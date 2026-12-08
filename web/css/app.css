@@ -24,6 +24,7 @@ button:disabled { cursor: default; }
 a { color: var(--go-dark); font-weight: 600; }
 .icon { width: 26px; height: 26px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .grow { flex: 1; min-width: 0; }
+.log { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; user-select: text; }
 .hint { font-size: 15px; color: var(--soft); }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .row.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

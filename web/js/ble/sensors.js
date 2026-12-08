@@ -4,6 +4,14 @@ import { CRR, RHO, cda } from '../engine/physics.js';
 import { Crank, U, bikeData, cyclingPower, fecData, heartRate, speedCadence, tell } from './parse.js';
 
 const FRESH = 3500; // ms: an older value is no value
+const CONNECT_MS = 15000; // Android may leave a connection, or any step after it, without an answer
+const STEP_MS = 8000;
+
+// A promise that fails when it takes too long; `what` says which one.
+function within(ms, what, promise) {
+  let timer;
+  return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(new Error(`${what}: no answer`)), ms); })]).finally(() => clearTimeout(timer));
+}
 const SERVICES = [U.ftms, U.fec, U.power, U.csc, U.hr];
 const FILTERS = {
   // A Tacx with FE-C may only announce its name.
@@ -22,10 +30,15 @@ class Sensors {
     this.sent = '';
     this.watchers = new Set();
     this.demo = null;
+    this.log = [];
   }
 
   watch(fn) { this.watchers.add(fn); return () => this.watchers.delete(fn); }
-  changed() { for (const fn of this.watchers) fn(); }
+  // Over a copy: a watcher may stop watching, or start again, as it is told.
+  changed() { for (const fn of [...this.watchers]) fn(); }
+
+  // What happened with the devices, to copy when something does not work.
+  say(text) { this.log.push(`${new Date().toTimeString().slice(0, 8)} ${text}`); if (this.log.length > 80) this.log.shift(); }
 
   // The latest values; what is too old is undefined.
   now() {
@@ -53,13 +66,15 @@ class Sensors {
     try {
       device = await navigator.bluetooth.requestDevice({ filters: FILTERS[kind], optionalServices: SERVICES });
     } catch (e) {
+      this.say(`${kind}: choosing: ${e.name} ${e.message}`);
       if (e.name === 'NotFoundError') return false;
       throw e;
     }
     this.forget(kind);
     if (kind === 'trainer') this.stopDemo();
     const slot = (this.slots[kind] = { name: device.name || '?', state: 'connecting', control: null, device });
-    device.addEventListener('gattserverdisconnected', () => this.#lost(kind, slot));
+    this.say(`${kind}: chose "${slot.name}"`);
+    device.addEventListener('gattserverdisconnected', () => { this.say(`${kind}: disconnected`); this.#lost(kind, slot); });
     await this.#connect(kind, slot);
     return true;
   }
@@ -73,50 +88,85 @@ class Sensors {
   }
 
   async #connect(kind, slot) {
+    slot.state = 'connecting';
+    slot.busy = false;
+    slot.control = slot.write = null;
     this.changed();
     try {
-      const gatt = await slot.device.gatt.connect();
-      const found = new Map((await gatt.getPrimaryServices()).map(s => [s.uuid, s]));
+      const gatt = await within(CONNECT_MS, 'connect', slot.device.gatt.connect());
+      const found = new Map((await within(CONNECT_MS, 'services', gatt.getPrimaryServices())).map(s => [s.uuid, s]));
       const service = id => found.get(typeof id === 'number' ? `0000${id.toString(16)}-0000-1000-8000-00805f9b34fb` : id);
-      const on = async (svc, chr, parse) => {
-        const c = await service(svc).getCharacteristic(chr);
-        c.addEventListener('characteristicvaluechanged', e => this.put(kind, parse(e.target.value)));
-        await c.startNotifications();
+      this.say(`${kind}: services ${[...found.keys()].map(u => u.slice(0, 8)).join(' ')}`);
+      const listen = async (svc, chr, hear) => {
+        const name = typeof chr === 'number' ? chr.toString(16) : chr.slice(0, 8);
+        const c = await within(STEP_MS, name, service(svc).getCharacteristic(chr));
+        c.addEventListener('characteristicvaluechanged', e => hear(e.target.value));
+        await within(STEP_MS, `${name} notify`, c.startNotifications());
+        return c;
       };
+      let first = true;
+      const on = (svc, chr, parse) => listen(svc, chr, v => {
+        const values = parse(v);
+        if (first) { first = false; this.say(`${kind}: first data ${JSON.stringify(values)}`); }
+        this.put(kind, values);
+      });
       const crank = new Crank();
-      slot.control = slot.write = null;
-      if (kind === 'hr') {
-        await on(U.hr, U.hrData, heartRate);
-      } else if (kind === 'cadence') {
-        if (service(U.csc)) await on(U.csc, U.cscData, v => speedCadence(v, crank));
-        else await on(U.power, U.powerData, v => { const { cadence } = cyclingPower(v, crank); return cadence === undefined ? {} : { cadence }; });
-      } else if (service(U.ftms)) {
-        await on(U.ftms, U.bikeData, bikeData);
-        const c = await service(U.ftms).getCharacteristic(U.control);
-        // "Not permitted": another app had it; ask again before the next order.
-        c.addEventListener('characteristicvaluechanged', e => { if (e.target.value.getUint8(2) === 5) { this.sent = ''; slot.ask = true; } });
-        await c.startNotifications();
-        slot.write = async b => {
-          if (slot.ask) { slot.ask = false; await c.writeValueWithResponse(tell.request()); await c.writeValueWithResponse(tell.start()); }
-          await c.writeValueWithResponse(b);
-        };
-        slot.ask = true;
-        slot.control = 'ftms';
-      } else if (service(U.fec)) {
-        await on(U.fec, U.fecData, fecData);
-        const c = await service(U.fec).getCharacteristic(U.fecWrite);
-        slot.write = b => (c.properties.write ? c.writeValueWithResponse(b) : c.writeValueWithoutResponse(b));
-        slot.control = 'fec';
-      } else {
-        await on(U.power, U.powerData, v => cyclingPower(v, crank));
+      // The ways to talk to it, the best first; one that fails leaves the next.
+      const ways = {
+        hr: [[U.hr, () => on(U.hr, U.hrData, heartRate)]],
+        cadence: [
+          [U.csc, () => on(U.csc, U.cscData, v => speedCadence(v, crank))],
+          [U.power, () => on(U.power, U.powerData, v => { const { cadence } = cyclingPower(v, crank); return cadence === undefined ? {} : { cadence }; })],
+        ],
+        trainer: [
+          [U.ftms, () => this.#ftms(slot, on, listen)],
+          [U.fec, async () => {
+            await on(U.fec, U.fecData, fecData);
+            const c = await within(STEP_MS, 'fec write', service(U.fec).getCharacteristic(U.fecWrite));
+            slot.write = b => (c.properties.write ? c.writeValueWithResponse(b) : c.writeValueWithoutResponse(b));
+            slot.control = 'fec';
+          }],
+          [U.power, () => on(U.power, U.powerData, v => cyclingPower(v, crank))],
+        ],
+      }[kind].filter(([id]) => service(id));
+      if (!ways.length) throw new Error('no service we know');
+      for (const [i, [, open]] of ways.entries()) {
+        try {
+          await open();
+          break;
+        } catch (e) {
+          this.say(`${kind}: way ${i + 1} of ${ways.length}: ${e.message}`);
+          if (i === ways.length - 1 || !slot.device.gatt.connected) throw e;
+        }
       }
+      if (this.slots[kind] !== slot) return;
       slot.state = 'on';
+      slot.error = '';
       this.sent = '';
+      this.say(`${kind}: connected, control ${slot.control || 'none'}`);
       this.changed();
     } catch (e) {
+      this.say(`${kind}: ${e.name} ${e.message}`);
       slot.error = e.message;
+      slot.device.gatt.disconnect(); // what hangs is let go, or the next try hangs too
       this.#lost(kind, slot);
     }
+  }
+
+  async #ftms(slot, on, listen) {
+    await on(U.ftms, U.bikeData, bikeData);
+    // Answers to our orders: [0x80, order, result]. "Not permitted" (5): another
+    // app had control; ask again before the next order.
+    const c = await listen(U.ftms, U.control, v => {
+      if (v.getUint8(2) !== 1) this.say(`trainer: order ${v.getUint8(1)} answered ${v.getUint8(2)}`);
+      if (v.getUint8(2) === 5) { this.sent = ''; slot.ask = true; }
+    });
+    slot.write = async b => {
+      if (slot.ask) { slot.ask = false; await c.writeValueWithResponse(tell.request()); await c.writeValueWithResponse(tell.start()); }
+      await c.writeValueWithResponse(b);
+    };
+    slot.ask = true;
+    slot.control = 'ftms';
   }
 
   // Out of reach or asleep: try again for as long as the app is open.
@@ -144,9 +194,10 @@ class Sensors {
     if (key === this.sent) return;
     slot.busy = true;
     try {
-      for (const o of orders) await slot.write(o);
+      for (const o of orders) await within(STEP_MS, 'order', slot.write(o));
       this.sent = key;
-    } catch {
+    } catch (e) {
+      this.say(`trainer: order failed: ${e.message}`);
       this.sent = ''; // the next second tries again
     }
     slot.busy = false;

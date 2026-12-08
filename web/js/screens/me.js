@@ -46,11 +46,16 @@ const KINDS = () => [
   ['cadence', T('Trapfrequentie', 'Cadence'), T('Alleen nodig als je trainer die niet meet', 'Only if your trainer does not measure it')],
 ];
 
+// What the devices did, to send along when something does not work.
+async function copyLog() {
+  const text = [navigator.userAgent, ...sensors.log].join('\n');
+  try { await navigator.clipboard.writeText(text); note(T('Gekopieerd.', 'Copied.')); } catch { sheet(T('Logboek', 'Log'), () => h('pre', { class: 'log' }, text)); }
+}
+
 export function sensorSheet(app) {
-  let off = () => {};
+  let redraw;
   const d = sheet(T('Trainer en sensoren', 'Trainer and sensors'), draw => {
-    off();
-    off = sensors.watch(draw);
+    redraw = draw;
     const pair = async kind => {
       try { await sensors.pair(kind); } catch (e) {
         note(T('Bluetooth werkt niet. Staat het aan, en mag de browser het gebruiken?', 'Bluetooth does not work. Is it on, and may the browser use it?') + ` (${e.name})`, { ms: 6000, kind: 'bad' });
@@ -62,13 +67,15 @@ export function sensorSheet(app) {
         : T('Deze browser kan geen trainer verbinden. Gebruik Chrome of Edge.', 'This browser cannot connect a trainer. Use Chrome or Edge.'))),
       supported() && KINDS().map(([kind, name, hint]) => {
         const s = sensors.slots[kind];
-        const state = s && { connecting: T('Verbinden…', 'Connecting…'), on: kind === 'trainer' && !s.control ? T('Verbonden, zonder weerstand te regelen', 'Connected, resistance not controlled') : T('Verbonden', 'Connected'), lost: T('Weg, we zoeken hem. Trap even, dan wordt hij wakker.', 'Lost, looking for it. Pedal to wake it up.') }[s.state];
+        const state = s && { connecting: T('Verbinden…', 'Connecting…'), on: kind === 'trainer' && !s.control ? T('Verbonden, zonder weerstand te regelen', 'Connected, resistance not controlled') : T('Verbonden', 'Connected'), lost: T('Geen verbinding, we proberen het steeds opnieuw. Trap even, dan wordt hij wakker.', 'No connection, we keep trying. Pedal to wake it up.') }[s.state];
         return h('div', { class: 'field' }, h('i', { class: 'lamp ' + (s?.state || '') }), h('span', { class: 'grow' }, h('b', {}, s ? s.name : name), h('small', {}, state || hint)),
           s ? btn(T('Loskoppelen', 'Disconnect'), () => sensors.forget(kind)) : btn(T('Verbinden', 'Connect'), () => pair(kind), { cls: kind === 'trainer' ? 'go' : '' }));
       }),
       supported() && h('p', { class: 'hint' }, T('Sluit eerst andere apps die je trainer gebruiken, zoals Zwift of Tacx Training.', 'First close other apps that use your trainer, such as Zwift or Tacx Training.')),
       toggle(T('Proeftrainer', 'Demo trainer'), T('Rondkijken zonder fiets: de app trapt voor je', 'Look around without a bike: the app pedals for you'), !!sensors.demo, v => (v ? sensors.startDemo({ ftp: myFtp(), maxhr: me.maxhr }) : sensors.stopDemo())),
+      sensors.log.length > 0 && btn(T('Kopieer logboek', 'Copy log'), copyLog, { cls: 'wide' }),
     ];
   });
-  d.addEventListener('close', () => off());
+  const off = sensors.watch(() => redraw());
+  d.addEventListener('close', off);
 }
