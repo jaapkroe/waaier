@@ -60,6 +60,7 @@ let errors = [];
 for (const [size, [width, height]] of Object.entries(SIZES)) {
   const r = await rider(b, 'Wilhelmina', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { width, height });
   const { page } = r;
+  page.on('dialog', d => d.accept());
   const see = async screen => {
     await sleep(350);
     if (out) await page.screenshot({ path: `${out}/${size}-${screen}.png` });
@@ -74,7 +75,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Alleen rijden/); await see('solo');
   await page.getByRole('radio', { name: 'Training' }).click();
   await tap(/Wijzig/); await see('workouts');
-  await tap(/Maak je eigen/); await see('editor'); await page.getByRole('button', { name: 'Warming-up', exact: true }).click(); await tap('Trappen en hartslag'); await see('editor-ramp'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await tap(/Maak je eigen/); await see('editor'); await page.getByRole('button', { name: 'Warming-up', exact: true }).click(); await tap('Meer opties'); await tap('Trappen: meer'); await tap('Hartslag: meer'); await tap(/^Duur \d/); await see('editor-ramp'); for (let i = 0; i < 3; i++) await page.keyboard.press('Escape'); // the number, the editor, the list
+ 
   await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes'); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
   await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');

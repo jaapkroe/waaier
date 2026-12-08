@@ -143,6 +143,13 @@ test('a workout in blocks, and back', () => {
   assert.equal(W.load({ steps: [{ s: 3600, p: [0.5, 0.5] }] }), 25);
 });
 
+test('the time of a step: typed, and one up and down again', () => {
+  assert.deepEqual(['', '0', '5', '90', '330', '1000', '3:305'].map(W.typedTime), ['', '', '0:05', '0:90', '3:30', '10:00', '33:05']);
+  assert.deepEqual(['0:90', '3:30', '130:00'].map(W.fromMmss), [90, 210, 7800]);
+  assert.equal(W.mmss(7800), '130:00');
+  for (let s = 5; s < 14400; s = W.nextTime(s, 1)) assert.equal(W.nextTime(W.nextTime(s, 1), -1), s, `${s} s`);
+});
+
 test('the heart rate ceiling eases the watts and gives them back', () => {
   const g = new W.HrGuard();
   for (let i = 0; i < 60; i++) g.tick(170, 160);

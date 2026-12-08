@@ -60,10 +60,13 @@ export function note(text, { ms = 3500, kind = '' } = {}) {
 }
 
 // A sheet over the screen; closes with its button, Escape or a tap beside it.
-export function sheet(title, build) {
-  const d = h('dialog', { class: 'sheet', 'aria-label': title, onclick: e => { if (e.target === d) d.close(); }, onclose: () => d.remove() });
+// ask: says whether it may close that way, when there is something to lose.
+export function sheet(title, build, { ask = () => true } = {}) {
+  let down = null; // a drag that ends beside the sheet is not a tap there
+  const leave = () => { if (ask()) d.close(); };
+  const d = h('dialog', { class: 'sheet', 'aria-label': title, onpointerdown: e => { down = e.target; }, onclick: e => { if (e.target === d && down === d) leave(); }, oncancel: e => { if (e.target === d && !ask()) e.preventDefault(); }, onclose: () => d.remove() });
   const body = h('div', { class: 'sheet-body' });
-  const draw = () => fill(body, h('header', { class: 'sheet-head' }, h('h2', {}, title), btn(T('Sluiten', 'Close'), () => d.close(), { ic: 'close', bare: true, cls: 'quiet' })), build(draw, () => d.close()));
+  const draw = () => fill(body, h('header', { class: 'sheet-head' }, h('h2', {}, title), btn(T('Sluiten', 'Close'), leave, { ic: 'close', bare: true, cls: 'quiet' })), build(draw, () => d.close()));
   draw();
   d.append(body);
   document.body.append(d);

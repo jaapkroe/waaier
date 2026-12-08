@@ -1,11 +1,11 @@
 // Make a workout out of blocks: one step, or a few, ridden once or more.
-import { blocksOf, expand, length, load, valid, zone } from '../engine/workout.js';
+import { dial } from '../dial.js';
+import { blocksOf, expand, fromMmss, length, load, mmss, nextTime, typedTime, valid, zone } from '../engine/workout.js';
 import { myFtp } from '../session.js';
-import { T, ZONES, btn, fill, fmt, h, note, sheet } from '../ui.js';
+import { me, store } from '../store.js';
+import { T, ZONES, btn, choice, fill, fmt, h, note, sheet } from '../ui.js';
 import { bars } from './graphs.js';
 
-const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-const round = (x, by) => Math.round(x / by) * by;
 const KINDS = {
   warm: () => ({ n: 1, steps: [{ s: 600, p: [0.45, 0.75] }] }),
   block: () => ({ n: 1, steps: [{ s: 600, p: 0.75 }] }),
@@ -14,14 +14,7 @@ const KINDS = {
 };
 const isCool = b => b && b.n === 1 && b.steps.length === 1 && Array.isArray(b.steps[0].p) && b.steps[0].p[1] < b.steps[0].p[0];
 
-// The next duration up or down: by 5 s, 15 s, 30 s, 1 or 5 minutes as it grows.
-export function nextTime(s, dir) {
-  const at = dir > 0 ? s : s - 1;
-  const by = at < 60 ? 5 : at < 180 ? 15 : at < 600 ? 30 : at < 1800 ? 60 : 300;
-  return clamp(dir > 0 ? Math.floor(s / by) * by + by : Math.ceil(s / by) * by - by, 5, 14400);
-}
-
-const share = p => (Array.isArray(p) ? `${fmt.pct(p[0])} ${T('naar', 'to')} ${fmt.pct(p[1])}` : fmt.pct(p));
+const r4 = x => Math.round(x * 1e4) / 1e4;
 const colour = p => ZONES[zone(Array.isArray(p) ? (p[0] + p[1]) / 2 : p)];
 
 // workout: what to start from, or null. done(workout), or done(null) to
@@ -30,7 +23,11 @@ export function editor(workout, done, old = false) {
   const ftp = myFtp();
   const w = { name: workout?.name || T('Mijn training', 'My workout'), blocks: structuredClone(workout?.blocks || (workout ? blocksOf(workout.steps) : [KINDS.warm(), KINDS.interval(), KINDS.cool()])) };
   let open = workout ? -1 : 1;
-  const more = new WeakSet(); // the steps that show cadence and heart rate
+  const before = JSON.stringify(w);
+  const more = new WeakSet(); // the steps that show all there is to set
+  let inWatts = store.get('watts') === true; // how power is shown and typed; kept as a share of FTP either way
+  const power = p => (inWatts ? Math.round(p * ftp) + ' W' : fmt.pct(p));
+  const share = p => (Array.isArray(p) ? `${power(p[0])} ${T('naar', 'to')} ${power(p[1])}` : power(p));
   const top = h('div', { class: 'edit-top' });
   const list = h('ol', { class: 'blocks' });
 
@@ -51,42 +48,26 @@ export function editor(workout, done, old = false) {
     fill(top, graph, h('p', { class: 'hint' }, T(`${fmt.time(length(all))}, ${load(all)} TSS, voor jou tot ${Math.round(peak * ftp)} W`, `${fmt.time(length(all))}, ${load(all)} TSS, up to ${Math.round(peak * ftp)} W for you`)));
   }
 
-  // − value +, that also runs on while held. It changes in place: nothing
-  // moves under the finger.
-  function dial(label, read, turn, touched) {
-    const out = h('output', {});
-    const show = () => fill(out, h('small', {}, label), read());
-    const key = (dir, ic, word) => {
-      let timer = 0;
-      let held = false;
-      const go = fast => { turn(dir, fast); show(); touched(); overview(); };
-      const stop = () => clearTimeout(timer);
-      const run = () => { if (!b.isConnected) return; held = true; go(true); timer = setTimeout(run, 110); };
-      const b = btn(`${label}: ${word}`, () => { if (!held) go(false); held = false; }, { ic, bare: true, oncontextmenu: e => e.preventDefault(),
-        onpointerdown: () => { held = false; stop(); timer = setTimeout(run, 450); }, onpointerup: stop, onpointercancel: stop, onpointerleave: stop });
-      return b;
-    };
-    show();
-    return h('div', { class: 'dial', role: 'group', 'aria-label': label }, key(-1, 'minus', T('minder', 'less')), out, key(1, 'plus', T('meer', 'more')));
-  }
-
-  const watts = p => [fmt.pct(p), h('span', { class: 'own' }, Math.round(p * ftp) + ' W')];
-  // A tap is 1%, held it goes by 5%.
-  const turned = (p, dir, fast) => clamp(fast ? round(p + dir * 0.05, 0.05) : round(p + dir * 0.01, 0.01), 0.3, 2);
-
-  // Time and power; cadence and heart rate only when asked for.
-  function stepRow(b, st, j, touched) {
+  // The numbers of a step. After each change the block's name and the picture follow.
+  function stepRow(b, st, j, changed) {
     const ramp = Array.isArray(st.p);
     const extra = st.rpm || st.hr || more.has(st);
+    const watts = (label, get, set) => {
+      const unit = inWatts ? ftp : 100;
+      return dial({ label, get: () => get() * unit, set: v => { set(r4(v / unit)); changed(); }, lo: 0.2 * unit, hi: 3 * unit, step: inWatts ? 5 : 1,
+        show: () => (inWatts ? [power(get()), fmt.pct(get())] : [fmt.pct(get()), Math.round(get() * ftp) + ' W']) });
+    };
+    const maybe = (key, v) => { if (v) st[key] = v; else delete st[key]; changed(); };
     return h('li', { class: 'edit-step' + (ramp ? ' ramp' : '') },
-      dial(T('Duur', 'Time'), () => fmt.time(st.s), dir => { st.s = nextTime(st.s, dir); }, touched),
-      ramp ? [0, 1].map(k => dial(k ? T('Tot', 'To') : T('Van', 'From'), () => watts(st.p[k]), (dir, fast) => { st.p[k] = turned(st.p[k], dir, fast); }, touched))
-        : dial(T('Vermogen', 'Power'), () => watts(st.p), (dir, fast) => { st.p = turned(st.p, dir, fast); }, touched),
+      dial({ label: T('Duur', 'Time'), get: () => st.s, set: v => { st.s = v; changed(); }, lo: 5, hi: 14400, px: 12, next: nextTime, show: v => [mmss(v)], text: mmss, mask: typedTime, read: fromMmss }),
+      ramp ? [0, 1].map(k => watts(k ? T('Tot', 'To') : T('Van', 'From'), () => st.p[k], v => { st.p[k] = v; }))
+        : watts(T('Vermogen', 'Power'), () => st.p, v => { st.p = v; }),
       extra && [
-        dial(T('Trappen', 'Cadence'), () => (st.rpm ? st.rpm + ' rpm' : T('vrij', 'any')), dir => { const v = st.rpm ? st.rpm + dir * 5 : 90; if (v < 50 || v > 130) delete st.rpm; else st.rpm = v; }, touched),
-        dial(T('Hartslag', 'Heart rate'), () => (st.hr ? T('tot ', 'to ') + fmt.pct(st.hr) : T('vrij', 'any')), dir => { const v = st.hr ? round(st.hr + dir * 0.05, 0.05) : 0.85; if (v < 0.59 || v > 1.001) delete st.hr; else st.hr = round(v, 0.01); }, touched)],
-      (!extra || b.steps.length > 1) && h('div', { class: 'row' },
-        !extra && btn(T('Trappen en hartslag', 'Cadence and heart rate'), () => { more.add(st); render(); }, { ic: 'plus', cls: 'quiet' }),
+        dial({ label: T('Trappen', 'Cadence'), get: () => st.rpm || 0, set: v => maybe('rpm', Math.round(v)), lo: 40, hi: 150, step: 5, px: 14, free: 90, show: v => (v ? [String(v), 'rpm'] : [T('vrij', 'any')]) }),
+        dial({ label: T('Hartslag', 'Heart rate'), get: () => Math.round((st.hr || 0) * 100), set: v => maybe('hr', Math.round(v) / 100), lo: 50, hi: 100, free: 85, show: v => (v ? [T('tot ', 'to ') + v + '%', Math.round((v / 100) * me.maxhr) + ' bpm'] : [T('vrij', 'any')]) })],
+      h('div', { class: 'row' },
+        extra ? btn(ramp ? T('Maak gelijkmatig', 'Make it steady') : T('Laat oplopen', 'Make it a ramp'), () => { more.add(st); st.p = ramp ? r4((st.p[0] + st.p[1]) / 2) : [st.p, r4(Math.min(3, st.p + 0.2))]; render(); }, { cls: 'quiet' })
+          : btn(T('Meer opties', 'More options'), () => { more.add(st); render(); }, { ic: 'plus', cls: 'quiet' }),
         b.steps.length > 1 && btn(T('Stap weg', 'Remove step'), () => { b.steps.splice(j, 1); render(); }, { ic: 'trash', bare: true, cls: 'quiet' })));
   }
 
@@ -94,26 +75,32 @@ export function editor(workout, done, old = false) {
     const title = h('span', { class: 'grow' });
     const chip = h('i', { class: 'chip' });
     const name = () => {
-      const line = s => T(`${fmt.time(s.s)} op ${share(s.p)}`, `${fmt.time(s.s)} at ${share(s.p)}`);
+      const line = s => T(`${mmss(s.s)} op ${share(s.p)}`, `${mmss(s.s)} at ${share(s.p)}`);
       fill(title, h('b', {}, (b.n > 1 ? `${b.n} × ` : '') + line(b.steps[0])), b.steps.length > 1 && h('small', {}, T('en ', 'and ') + b.steps.slice(1).map(line).join(', ')));
       chip.style.background = colour(b.steps[0].p);
     };
     name();
+    const changed = () => { name(); overview(); };
     const move = to => { w.blocks.splice(to, 0, ...w.blocks.splice(i, 1)); open = to; render(); };
     return h('li', { class: 'block' + (open === i ? ' open' : '') },
       h('button', { type: 'button', class: 'pick', 'aria-expanded': String(open === i), onclick: () => { open = open === i ? -1 : i; render(); } }, chip, title, h('em', {}, open === i ? T('Klaar', 'Done') : T('Wijzig', 'Change'))),
       open === i && h('div', { class: 'block-edit' },
-        dial(T('Herhaal', 'Repeat'), () => b.n + '×', dir => { b.n = clamp(b.n + dir, 1, 30); }, name),
-        h('ol', { class: 'edit-steps' }, b.steps.map((s, j) => stepRow(b, s, j, name))),
+        dial({ label: T('Herhaal', 'Repeat'), get: () => b.n, set: v => { b.n = Math.round(v); changed(); }, lo: 1, hi: 60, px: 14, show: v => [v + '×'] }),
+        h('ol', { class: 'edit-steps' }, b.steps.map((s, j) => stepRow(b, s, j, changed))),
         h('div', { class: 'row' },
-          b.steps.length < 4 && btn(T('Stap erbij', 'Add a step'), () => { b.steps.push({ s: 120, p: 0.55 }); render(); }, { ic: 'plus' }),
+          b.steps.length < 10 && btn(T('Stap erbij', 'Add a step'), () => { b.steps.push({ s: 120, p: 0.55 }); render(); }, { ic: 'plus' }),
           i > 0 && btn(T('Eerder', 'Earlier'), () => move(i - 1)),
           i < w.blocks.length - 1 && btn(T('Later', 'Later'), () => move(i + 1)),
           btn(T('Kopie', 'Copy'), () => { w.blocks.splice(i + 1, 0, structuredClone(b)); open = i + 1; render(); }),
           w.blocks.length > 1 && btn(T('Blok weg', 'Remove block'), () => { w.blocks.splice(i, 1); open = -1; render(); }, { cls: 'danger' }))));
   }
 
-  function render() { overview(); fill(list, w.blocks.map(blockRow)); }
+  const unit = h('div', { class: 'field' });
+  function render() {
+    overview();
+    fill(unit, h('b', {}, T('Vermogen in', 'Power in')), choice(T('Vermogen in', 'Power in'), [[false, '% FTP'], [true, 'watt']], inWatts, v => { inWatts = v; store.set('watts', v); render(); }));
+    fill(list, w.blocks.map(blockRow));
+  }
 
   // Before the cool-down, when there is one: that stays last.
   const add = kind => {
@@ -135,11 +122,13 @@ export function editor(workout, done, old = false) {
     render();
     return [
       h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name),
-      top, list,
-      h('p', { class: 'hint' }, T('De percentages zijn van ieders eigen FTP. Houd − of + ingedrukt om sneller te gaan.', 'The percentages are of each rider’s own FTP. Hold − or + to go faster.')),
+      top, unit,
+      h('p', { class: 'hint' }, T('Tik op een getal om het te typen, of veeg eroverheen. Tijd typ je zonder dubbele punt: 330 is 3:30.', 'Tap a number to type it, or swipe across it. Type times without the colon: 330 is 3:30.')),
+      list,
+      h('p', { class: 'hint' }, T(`Dit zijn jouw watts, bij een FTP van ${ftp} W. Wie meerijdt, krijgt hetzelfde deel van de eigen FTP.`, `These are your watts, at an FTP of ${ftp} W. Who rides along gets the same share of their own FTP.`)),
       h('div', { class: 'adds', role: 'group', 'aria-label': T('Toevoegen', 'Add') }, [['warm', T('Warming-up', 'Warm-up')], ['block', T('Blok', 'Block')], ['interval', T('Interval', 'Intervals')], ['cool', T('Uitrijden', 'Cool-down')]].map(([k, text]) => btn(text, () => add(k), { ic: 'plus' }))),
       btn(T('Bewaar training', 'Save workout'), save, { cls: 'go wide big' }),
       old && btn(T('Verwijder training', 'Delete workout'), () => { if (confirm(T('Deze training verwijderen?', 'Delete this workout?'))) { close(); done(null); } }, { cls: 'wide danger' }),
     ];
-  });
+  }, { ask: () => JSON.stringify(w) === before || confirm(T('Sluiten zonder te bewaren?', 'Close without saving?')) });
 }

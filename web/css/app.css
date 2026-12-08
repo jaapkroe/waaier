@@ -109,8 +109,15 @@ a { color: var(--go-dark); font-weight: 600; }
 .edit-top .graph { height: 96px; cursor: pointer; }
 .dial { display: flex; align-items: center; min-height: 60px; background: #fff; border: 2px solid var(--line); border-radius: 10px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .dial .btn { min-width: 46px; min-height: 56px; padding: 0; border: 0; background: none; box-shadow: none; }
-.dial output { flex: 1; min-width: 48px; text-align: center; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.dial output small { display: block; font-size: 13px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.dial .num { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; min-width: 48px; min-height: 56px; text-align: center; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; touch-action: pan-y; cursor: ew-resize; }
+.dial .num b { white-space: nowrap; text-decoration: underline dotted 2px #8aa0ac; text-underline-offset: 4px; }
+.dial.drag { border-color: var(--go); }
+.dial .num small { display: block; font-size: 13px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.dial label.num { justify-content: flex-start; padding-top: 8px; }
+.dial input { position: absolute; inset: 0; font: inherit; color: inherit; width: 100%; padding: 0; border: 0; background: none; text-align: center; outline: none; user-select: text; -webkit-user-select: text; }
+.dial small + input { padding-top: 14px; }
+.dial:focus-within:has(input) { border-color: #1f6feb; }
+.field:not(.tall) > .dial { flex: 0 0 190px; }
 .dial .own { display: block; font-size: 13px; font-weight: 600; color: var(--soft); }
 .adds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .adds .btn { padding: 4px 8px; }

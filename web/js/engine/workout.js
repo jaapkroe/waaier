@@ -49,6 +49,23 @@ export function watts(ftp, share, { level = 1, adj = 1, effort = 1, guard = 1 } 
   return Math.round(Math.min(ftp * 2.5, Math.max(30, x)));
 }
 
+// The time of a step, in minutes and seconds also past the hour.
+export const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+export const fromMmss = text => { const [s, m = 0] = text.split(':').reverse().map(Number); return m * 60 + s; };
+
+// Digits fill it from the right, as on a microwave: 330 is 3:30.
+export function typedTime(text) {
+  const d = text.replace(/\D/g, '').replace(/^0+/, '').slice(0, 5);
+  return d && `${d.slice(0, -2) || 0}:${d.slice(-2).padStart(2, '0')}`;
+}
+
+// The next time up or down: by 5, 15 or 30 s, 1 or 5 minutes as it grows.
+export function nextTime(s, dir) {
+  const at = dir > 0 ? s : s - 1;
+  const by = at < 60 ? 5 : at < 180 ? 15 : at < 600 ? 30 : at < 1800 ? 60 : 300;
+  return Math.min(14400, Math.max(5, dir > 0 ? Math.floor(s / by) * by + by : Math.ceil(s / by) * by - by));
+}
+
 // How a workout is made: blocks of steps, each ridden n times over.
 export const expand = blocks => blocks.flatMap(b => Array.from({ length: b.n }, () => structuredClone(b.steps)).flat());
 

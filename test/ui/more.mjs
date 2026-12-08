@@ -64,9 +64,30 @@ try {
   await w.page.getByLabel('Naam').fill('Dinsdag');
   await press('Herhaal: meer');
   await w.page.getByRole('button', { name: 'Vermogen: meer' }).first().click();
-  await w.page.getByRole('button', { name: 'Trappen en hartslag' }).first().click();
+  await w.page.getByRole('button', { name: 'Meer opties' }).first().click();
   await w.page.getByRole('button', { name: 'Trappen: meer' }).first().click();
   await w.page.getByRole('button', { name: 'Hartslag: meer' }).first().click();
+  // Typed, one down and up again, and swiped.
+  const time = w.page.getByRole('button', { name: /^Duur \d/ }).nth(1);
+  await time.click();
+  await w.page.keyboard.type('107');
+  await w.page.keyboard.press('Enter');
+  for (const [key, then] of [['minder', '1:00'], ['minder', '0:55'], ['meer', '1:00'], ['meer', '1:07']]) {
+    await w.page.getByRole('button', { name: 'Duur: ' + key }).nth(1).click();
+    assert.equal(await time.getAttribute('aria-label'), 'Duur ' + then);
+  }
+  const box = await time.boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await w.page.mouse.move(x, y); await w.page.mouse.down(); await w.page.mouse.move(x + 10, y); await w.page.mouse.move(x + 60, y);
+  assert.equal(await time.getAttribute('aria-label'), 'Duur 2:00', 'four steps of 12 px');
+  await w.page.mouse.move(x + 10, y);
+  assert.equal(await time.getAttribute('aria-label'), 'Duur 1:07', 'and back');
+  await w.page.mouse.up();
+  await w.page.getByRole('radio', { name: 'watt' }).click();
+  await w.page.getByRole('button', { name: /^Vermogen \d/ }).nth(1).click();
+  await w.page.keyboard.type('125');
+  await w.page.getByRole('radio', { name: '% FTP' }).click();
+  assert.equal(await w.page.getByRole('button', { name: /^Vermogen \d/ }).nth(1).getAttribute('aria-label'), 'Vermogen 63%');
   const minus = w.page.getByRole('button', { name: 'Vermogen: minder' }).nth(1);
   await minus.scrollIntoViewIfNeeded();
   await minus.hover();
@@ -79,7 +100,8 @@ try {
   assert.deepEqual(own.blocks.map(x => x.n), [1, 1, 5, 1], 'warm-up, the block moved up, five times, cool-down');
   assert.equal(own.steps.length, 13);
   assert.deepEqual(own.steps[2], { s: 180, p: 1.11, rpm: 90, hr: 0.85 });
-  assert.ok(own.steps[3].p < 0.46, `held: ${own.steps[3].p}`);
+  assert.equal(own.steps[3].s, 67);
+  assert.ok(own.steps[3].p < 0.62 && own.steps[3].p > 0.5, `125 W, and then held: ${own.steps[3].p}`);
   await press('Start');
   await until('it is ridden', () => peek(w.page, '(app) => app.session?.elapsed > 1 && app.session.plan.workout.steps.length === 13'));
   await press('Stop');
