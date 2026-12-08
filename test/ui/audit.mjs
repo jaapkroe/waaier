@@ -1,0 +1,98 @@
+// Every screen at four sizes: touch targets of at least 44 px, text contrast
+// of at least 4.5 (3 for large text), nothing cut off or wider than the
+// screen, and buttons with names. node test/ui/audit.mjs [folder]
+import { mkdirSync } from 'node:fs';
+import { demo, launch, rider, serve, sleep } from './lib.mjs';
+
+const out = process.argv[2];
+if (out) mkdirSync(out, { recursive: true });
+const SIZES = { small: [320, 568], phone: [390, 780], sideways: [740, 360], tablet: [1280, 800] };
+const found = new Map();
+
+const check = () => {
+  const bad = [];
+  const top = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+  const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const rgb = s => { const m = s.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 0]; return { c: m.slice(0, 3), a: m[3] ?? 1 }; };
+  const name = e => `${e.tagName.toLowerCase()}.${e.className || ''} "${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30)}"`;
+  if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('the page is wider than the screen');
+  for (const e of top.querySelectorAll('button, a, input:not([hidden]), [role=switch]')) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || e.closest('[hidden]')) continue;
+    if ((r.width < 44 || r.height < 44) && e.tagName !== 'A' && e.type !== 'range') bad.push(`small target ${Math.round(r.width)}×${Math.round(r.height)} ${name(e)}`);
+    if (e.scrollWidth > e.clientWidth + 1 && e.tagName === 'BUTTON' && !e.closest('.tile')) bad.push(`the text does not fit ${name(e)}`);
+    for (const c of e.matches('.tile') ? [e.querySelector('.cap')] : []) if (c.getBoundingClientRect().bottom > r.bottom + 1) bad.push(`caption cut off ${name(e)}`);
+    if (r.right > innerWidth + 1 || r.left < -1) bad.push(`off the screen ${name(e)}`);
+    if (!(e.getAttribute('aria-label') || e.textContent.trim() || e.placeholder || e.closest('label'))) bad.push(`no name ${name(e)}`);
+    for (const o of top.querySelectorAll('button')) {
+      if (o === e || o.contains(e) || e.contains(o) || o.closest('.faces') || e.closest('.faces') || e.closest('.sheet-head, .lobby-go') || o.closest('.sheet-head, .lobby-go')) continue;
+      const q = o.getBoundingClientRect();
+      if (q.width && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 2) bad.push(`${name(e)} overlaps ${name(o)}`);
+    }
+  }
+  const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const e = walk.currentNode.parentElement;
+    if (!walk.currentNode.textContent.trim() || !e.getClientRects().length || e.closest('[aria-hidden=true]:not(.pack), .by, :disabled, noscript') || getComputedStyle(e).visibility === 'hidden') continue;
+    const st = getComputedStyle(e);
+    let b = e;
+    while (b && rgb(getComputedStyle(b).backgroundColor).a < 0.7) b = b.parentElement;
+    const bg = b ? rgb(getComputedStyle(b).backgroundColor).c : [233, 243, 248];
+    const [x, y] = [lum(rgb(st.color).c), lum(bg)].sort((p, q) => q - p);
+    const size = parseFloat(st.fontSize);
+    const ratio = (x + 0.05) / (y + 0.05);
+    if (ratio < (size >= 24 || (size >= 18.5 && st.fontWeight >= 700) ? 3 : 4.5)) bad.push(`contrast ${ratio.toFixed(1)} ${name(e)}`);
+    const range = document.createRange();
+    range.selectNodeContents(walk.currentNode);
+    const t = range.getBoundingClientRect();
+    for (let c = e; c && c !== top; c = c.parentElement) {
+      const cs = getComputedStyle(c);
+      if (cs.overflowX === 'hidden' || cs.overflowX === 'clip') { if (t.right > c.getBoundingClientRect().right + 2 && cs.textOverflow !== 'ellipsis') bad.push(`cut off ${name(e)}`); break; }
+    }
+    if (t.right > innerWidth + 2 && !e.closest('.faces')) bad.push(`text off the screen ${name(e)}`);
+  }
+  return [...new Set(bad)];
+};
+
+const stop = await serve();
+const b = await launch();
+let errors = [];
+for (const [size, [width, height]] of Object.entries(SIZES)) {
+  const r = await rider(b, 'Wilhelmina', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { width, height });
+  const { page } = r;
+  const see = async screen => {
+    await sleep(350);
+    if (out) await page.screenshot({ path: `${out}/${size}-${screen}.png` });
+    for (const x of await page.evaluate(check)) found.set(x + ' | ' + screen, [...(found.get(x + ' | ' + screen) || []), size]);
+  };
+  const tap = (name, o = {}) => page.getByRole('button', { name, ...o }).first().click();
+  await see('home');
+  await tap(/Meedoen/); await see('join'); await page.keyboard.press('Escape');
+  await tap(/Wilhelmina/); await see('me'); await page.keyboard.press('Escape');
+  await tap(/Trainer verbinden/); await see('sensors'); await page.keyboard.press('Escape');
+  await demo(page);
+  await tap(/Alleen rijden/); await see('solo');
+  await page.getByRole('radio', { name: 'Training' }).click();
+  await tap(/Wijzig/); await see('workouts');
+  await tap(/Maak er zelf/); await see('editor'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes'); await page.keyboard.press('Escape');
+  await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
+  await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');
+  await tap('Stop', { exact: true }); await see('stop'); await tap(/Stop en bewaar/); await sleep(300);
+  await tap(/Mijn ritten/); await see('rides'); await tap('Terug');
+  await tap(/Samen rijden/); await page.waitForSelector('.code');
+  const code = (await page.textContent('.code')).trim();
+  const friends = [];
+  for (const n of ['Christiaan', 'Bo', 'Marieke', 'Johannes']) friends.push(await rider(b, n, { ftp: 220, color: friends.length + 2 }, { path: code, width: 320, height: 300 }));
+  await page.waitForFunction(() => document.querySelectorAll('.rider').length === 5);
+  await see('lobby');
+  await page.getByRole('radio', { name: 'Training' }).click(); await sleep(200);
+  await tap(/Start de rit/); await sleep(7500); await see('group-coach');
+  errors = errors.concat(r.errors, ...friends.map(f => f.errors));
+  for (const f of [...friends, r]) await f.ctx.close();
+}
+await b.close();
+stop();
+for (const [x, sizes] of found) console.log(`${x} (${sizes.join(', ')})`);
+console.log(`${found.size} findings, ${errors.length} errors`, errors.slice(0, 3));
+process.exitCode = found.size || errors.length ? 1 : 0;

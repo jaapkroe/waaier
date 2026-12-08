@@ -1,0 +1,252 @@
+package main
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha1"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+const (
+	maxRooms    = 300
+	maxRiders   = 8         // a call is a connection between every two
+	maxMessage  = 400 << 10 // a long GPX route is the largest
+	maxConnsIP  = 24
+	msgRate     = 30               // messages a second, for one connection
+	missesPer   = 10 * time.Minute // wrong codes are counted over this long
+	maxMisses   = 25               // ... and this many is guessing
+	codeLetters = "ABCDEFGHJKLMNPRSTUVWXYZ"
+)
+
+// hub holds the rooms, and how often an address is here.
+type hub struct {
+	cfg    config
+	mu     sync.Mutex
+	rooms  map[string]*room
+	conns  map[string]int
+	misses map[string][]time.Time
+}
+
+func newHub(cfg config) *hub {
+	return &hub{cfg: cfg, rooms: map[string]*room{}, conns: map[string]int{}, misses: map[string][]time.Time{}}
+}
+
+func validCode(s string) bool {
+	return len(s) == 4 && strings.Trim(s, codeLetters) == ""
+}
+
+func randomHex(n int) string {
+	b := make([]byte, n)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// create makes a room with a code nobody has.
+func (h *hub) create() *room {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.rooms) >= maxRooms {
+		return nil
+	}
+	for {
+		b := make([]byte, 4)
+		rand.Read(b)
+		for i := range b {
+			b[i] = codeLetters[int(b[i])%len(codeLetters)]
+		}
+		if code := string(b); h.rooms[code] == nil {
+			r := newRoom(h, code)
+			h.rooms[code] = r
+			go r.run()
+			return r
+		}
+	}
+}
+
+func (h *hub) find(code string) *room {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.rooms[code]
+}
+
+func (h *hub) drop(r *room) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.rooms, r.code)
+}
+
+// missed counts a wrong code; guessing says the address had too many.
+func (h *hub) missed(ip string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.misses[ip] = append(h.misses[ip], time.Now())
+}
+
+func (h *hub) guessing(ip string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	recent := h.misses[ip][:0]
+	for _, t := range h.misses[ip] {
+		if time.Since(t) < missesPer {
+			recent = append(recent, t)
+		}
+	}
+	if len(recent) == 0 {
+		delete(h.misses, ip)
+		return false
+	}
+	h.misses[ip] = recent
+	return len(recent) >= maxMisses
+}
+
+// ice are the servers that help two browsers find each other: the two
+// public ones jannie uses, and your own TURN server when there is one, with
+// a name and password that last half a day (coturn's use-auth-secret).
+func (h *hub) ice() []map[string]any {
+	out := []map[string]any{{"urls": []string{"stun:stun.nextcloud.com:443", "stun:stun.linphone.org:3478"}}}
+	if h.cfg.TurnURL != "" && h.cfg.TurnSecret != "" {
+		user := fmt.Sprintf("%d:waaier", time.Now().Add(12*time.Hour).Unix())
+		m := hmac.New(sha1.New, []byte(h.cfg.TurnSecret))
+		m.Write([]byte(user))
+		out = append(out, map[string]any{"urls": strings.Split(h.cfg.TurnURL, ","), "username": user, "credential": base64.StdEncoding.EncodeToString(m.Sum(nil))})
+	}
+	return out
+}
+
+// clientIP trusts X-Real-IP: the port is published to the reverse proxy alone.
+func clientIP(r *http.Request) string {
+	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {
+		return ip
+	}
+	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+	return host
+}
+
+// client is one connection: a reader that handles messages, a writer with a
+// queue. A client too slow for its queue is closed, and comes back.
+type client struct {
+	hub   *hub
+	conn  *websocket.Conn
+	ip    string
+	out   chan []byte
+	quit  context.CancelFunc
+	room  *room  // set by the reader alone
+	rider *rider // ...
+}
+
+func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
+	ip := clientIP(r)
+	h.mu.Lock()
+	full := h.conns[ip] >= maxConnsIP
+	if !full {
+		h.conns[ip]++
+	}
+	h.mu.Unlock()
+	if full {
+		http.Error(w, "too many connections", http.StatusTooManyRequests)
+		return
+	}
+	defer func() {
+		h.mu.Lock()
+		if h.conns[ip]--; h.conns[ip] <= 0 {
+			delete(h.conns, ip)
+		}
+		h.mu.Unlock()
+	}()
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: h.cfg.Origins})
+	if err != nil {
+		return
+	}
+	conn.SetReadLimit(maxMessage)
+	ctx, cancel := context.WithCancel(context.Background())
+	c := &client{hub: h, conn: conn, ip: ip, out: make(chan []byte, 128), quit: cancel}
+	go c.write(ctx)
+	c.read(ctx)
+	if c.room != nil {
+		c.room.gone(c)
+	}
+	cancel()
+	conn.CloseNow()
+}
+
+func (c *client) write(ctx context.Context) {
+	ping := time.NewTicker(20 * time.Second)
+	defer ping.Stop()
+	for {
+		var err error
+		select {
+		case b := <-c.out:
+			err = c.timed(ctx, func(ctx context.Context) error { return c.conn.Write(ctx, websocket.MessageText, b) })
+		case <-ping.C:
+			err = c.timed(ctx, c.conn.Ping)
+		case <-ctx.Done():
+			return
+		}
+		if err != nil {
+			c.quit()
+			return
+		}
+	}
+}
+
+func (c *client) timed(ctx context.Context, fn func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return fn(ctx)
+}
+
+func (c *client) read(ctx context.Context) {
+	tokens, last := float64(2*msgRate), time.Now()
+	for {
+		_, b, err := c.conn.Read(ctx)
+		if err != nil {
+			return
+		}
+		now := time.Now()
+		tokens = min(2*msgRate, tokens+now.Sub(last).Seconds()*msgRate) - 1
+		last = now
+		if tokens < 0 {
+			return
+		}
+		var m message
+		if json.Unmarshal(b, &m) != nil {
+			continue
+		}
+		c.handle(&m)
+	}
+}
+
+func (c *client) send(v any) { c.raw(mustJSON(v)) }
+
+func (c *client) raw(b []byte) {
+	select {
+	case c.out <- b:
+	default:
+		c.quit()
+	}
+}
+
+func mustJSON(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(v)
+}

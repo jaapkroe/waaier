@@ -1,0 +1,28 @@
+name: test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: make test
+      - name: Browser
+        run: npm i --no-save playwright && npx playwright install --with-deps chromium
+      - run: node test/ui/group.mjs shots/group
+      - run: node test/ui/more.mjs
+      - run: node test/ui/audit.mjs shots/audit
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+          retention-days: 7

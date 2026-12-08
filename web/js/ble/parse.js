@@ -1,0 +1,113 @@
+// What trainers and sensors say over Bluetooth, and what a trainer is told.
+// Bytes in, numbers out: no Bluetooth here, so it is all tested.
+
+export const U = {
+  ftms: 0x1826, bikeData: 0x2ad2, control: 0x2ad9,
+  power: 0x1818, powerData: 0x2a63,
+  csc: 0x1816, cscData: 0x2a5b,
+  hr: 0x180d, hrData: 0x2a37,
+  // Tacx: ANT+ FE-C carried over Bluetooth, for trainers without FTMS.
+  fec: '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e',
+  fecData: '6e40fec2-b5a3-f393-e0a9-e50e24dcca9e',
+  fecWrite: '6e40fec3-b5a3-f393-e0a9-e50e24dcca9e',
+};
+
+// FTMS Indoor Bike Data: a field for every flag, in this order.
+export function bikeData(v) {
+  const flags = v.getUint16(0, true);
+  let i = 2;
+  const out = {};
+  const has = bit => flags & (1 << bit);
+  if (!has(0)) { out.speed = v.getUint16(i, true) / 360; i += 2; } // 0.01 km/h to m/s
+  if (has(1)) i += 2;
+  if (has(2)) { out.cadence = v.getUint16(i, true) / 2; i += 2; }
+  if (has(3)) i += 2;
+  if (has(4)) i += 3;
+  if (has(5)) i += 2;
+  if (has(6)) { out.power = v.getInt16(i, true); i += 2; }
+  if (has(7)) i += 2;
+  if (has(8)) i += 5;
+  if (has(9)) { const hr = v.getUint8(i); if (hr) out.hr = hr; i += 1; }
+  return out;
+}
+
+export function heartRate(v) {
+  return { hr: v.getUint8(0) & 1 ? v.getUint16(1, true) : v.getUint8(1) };
+}
+
+// Cadence from a crank's turns: [turns, time in 1/1024 s], both 16 bits and
+// rolling over. A crank that stands still sends the same again.
+export class Crank {
+  next(turns, time) {
+    const p = this.prev;
+    if (p && p[1] === time) return Date.now() - this.at > 2500 ? 0 : undefined;
+    this.prev = [turns, time];
+    this.at = Date.now();
+    if (!p) return undefined;
+    const rpm = (((turns - p[0]) & 0xffff) * 1024 * 60) / ((time - p[1]) & 0xffff);
+    return rpm < 250 ? Math.round(rpm) : undefined;
+  }
+}
+
+export function cyclingPower(v, crank) {
+  const flags = v.getUint16(0, true);
+  const out = { power: v.getInt16(2, true) };
+  let i = 4;
+  if (flags & 1) i += 1;
+  if (flags & 4) i += 2;
+  if (flags & 16) i += 6;
+  if (flags & 32) {
+    const c = crank.next(v.getUint16(i, true), v.getUint16(i + 2, true));
+    if (c !== undefined) out.cadence = c;
+  }
+  return out;
+}
+
+export function speedCadence(v, crank) {
+  const flags = v.getUint8(0);
+  if (!(flags & 2)) return {};
+  const i = flags & 1 ? 7 : 1;
+  const c = crank.next(v.getUint16(i, true), v.getUint16(i + 2, true));
+  return c === undefined ? {} : { cadence: c };
+}
+
+// An ANT+ FE-C message: A4, length, type, channel, 8 bytes of page, checksum.
+export function fecData(v) {
+  if (v.byteLength < 12 || v.getUint8(0) !== 0xa4) return {};
+  const page = v.getUint8(4);
+  if (page === 16) {
+    const s = v.getUint16(8, true);
+    return s === 0xffff ? {} : { speed: s / 1000 };
+  }
+  if (page !== 25) return {};
+  const out = {};
+  const cadence = v.getUint8(6);
+  const power = v.getUint16(9, true) & 0x0fff;
+  if (cadence !== 0xff) out.cadence = cadence;
+  if (power !== 0xfff) out.power = power;
+  return out;
+}
+
+function fec(...page) {
+  const m = [0xa4, 9, 0x4f, 5, ...page];
+  return Uint8Array.from([...m, m.reduce((a, b) => a ^ b)]);
+}
+const lo = x => x & 255;
+const hi = x => (x >> 8) & 255;
+
+export const tell = {
+  // FTMS Fitness Machine Control Point.
+  request: () => Uint8Array.of(0),
+  start: () => Uint8Array.of(7),
+  watts: w => { const x = Math.round(w); return Uint8Array.of(5, lo(x), hi(x)); },
+  // The road: grade as a fraction, and the wind's drag (cw = ρ·CdA,
+  // kg/m, the definition FTMS and FE-C share).
+  road: ({ grade, crr, cw }) => {
+    const g = Math.round(grade * 10000);
+    return Uint8Array.of(0x11, 0, 0, lo(g), hi(g), Math.round(crr * 10000), Math.min(255, Math.round(cw * 100)));
+  },
+  // The same three in FE-C: pages 49 (target power), 50 (wind), 51 (track).
+  fecWatts: w => { const x = Math.round(w * 4); return fec(49, 255, 255, 255, 255, 255, lo(x), hi(x)); },
+  fecWind: cw => fec(50, 255, 255, 255, 255, Math.min(186, Math.round(cw * 100)), 127, 100),
+  fecRoad: ({ grade, crr }) => { const g = Math.round((grade * 100 + 200) * 100); return fec(51, 255, 255, 255, 255, lo(g), hi(g), Math.round(crr / 5e-5)); },
+};

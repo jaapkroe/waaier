@@ -1,0 +1,336 @@
+// The drawn road: a red cycle path through the polder, or up a mountain,
+// with the riders on it. Also draws only the riders, over street photos.
+import { spot, turn } from '../engine/route.js';
+
+const CAM_BACK = 6.5; // m behind me
+const CAM_UP = 2.5;
+const WIDE = 1.9;     // half the path
+const FAR = 190;
+
+const hash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+
+export class World {
+  constructor(canvas) {
+    this.c = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.pedal = new Map(); // rider id → angle of the cranks
+  }
+
+  // s: {route, d, riders: [{id, d, color, name, cadence, side, lead, me}], eye, bare, dt}
+  // side and eye: metres right of the middle of the path, of a rider and of the camera.
+  draw(s) {
+    const { c, ctx } = this;
+    const ratio = Math.min(2, devicePixelRatio || 1);
+    const w = c.clientWidth;
+    const h = c.clientHeight;
+    if (!w || !h) return;
+    if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
+    if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const horizon = h * (s.bare ? 0.5 : s.horizon || 0.44);
+    const f = Math.max(h * 0.95, w * 0.5);
+    const cx = w * (s.center || 0.5);
+    const eye = s.eye || 0;
+    const road = this.#road(s);
+    const at = d => { // a place on the road → the screen
+      const z = d - road.from;
+      if (z < 1.2 || z > FAR) return null;
+      const i = Math.min(road.z.length - 2, road.z.findIndex((x, k) => road.z[k + 1] >= z));
+      const t = (z - road.z[i]) / (road.z[i + 1] - road.z[i]);
+      const x = road.x[i] + (road.x[i + 1] - road.x[i]) * t;
+      const y = road.y[i] + (road.y[i + 1] - road.y[i]) * t;
+      return { x: cx + (f * (x - eye)) / z, y: horizon + (f * (CAM_UP - y)) / z, k: f / z };
+    };
+    if (s.bare) ctx.clearRect(0, 0, w, h);
+    else this.#land(ctx, w, h, horizon, f, cx, road, at, s);
+    const riders = s.riders.map(r => ({ r, p: at(r.d) })).filter(o => o.p && o.r.d - road.from < 110).sort((a, b) => b.r.d - a.r.d);
+    for (const { r, p } of riders) {
+      const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
+      this.pedal.set(r.id, turned);
+      cyclist(ctx, p.x + (r.side || 0) * p.k, p.y, p.k, r, turned);
+    }
+    // Names: the front rider's first, then from near to far, where there is room.
+    const taken = [];
+    for (const { r, p } of [...riders].reverse().sort((a, b) => !!b.r.lead - !!a.r.lead)) if (!r.me && r.name && p.k >= 9) tag(ctx, p.x + (r.side || 0) * p.k, p.y, p.k, r, taken);
+  }
+
+  // The road ahead of the camera: how far it has turned aside and climbed.
+  #road({ route, d }) {
+    const from = d - CAM_BACK;
+    const start = spot(route, Math.max(0, from));
+    const out = { from, z: [], x: [], y: [], ele: start.ele, grade: start.grade, dir: start.dir };
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    let a = 0;
+    for (let step = 1.2; z < FAR; step *= 1.085) {
+      out.z.push(z);
+      out.x.push(x);
+      out.y.push(y);
+      const p = spot(route, Math.max(0, from + z));
+      // Follow bends softly: a hairpin would leave the screen at once.
+      a += (turn(start.dir, p.dir) * (Math.PI / 180) * 0.55 - a) * Math.min(1, step / 18);
+      x += Math.sin(Math.max(-1.1, Math.min(1.1, a))) * step;
+      y += (p.grade - start.grade * 0.45) * step;
+      z += step;
+    }
+    return out;
+  }
+
+  #land(ctx, w, h, horizon, f, cx, road, at, s) {
+    const high = Math.min(1, Math.max(0, (road.ele - 250) / 500));
+    const end = road.z.length - 1;
+    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, '#a9d6ee');
+    sky.addColorStop(1, '#f4fafc');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+    const pan = ((road.dir / 360) * 5 * w) % (5 * w); // the far view turns with the road
+    const edge = Math.min(horizon + 4, horizon + (f * (CAM_UP - road.y[end])) / road.z[end]);
+    clouds(ctx, w, horizon, pan, s.d);
+    if (high > 0) peaks(ctx, w, edge, pan, high);
+    if (high < 1) skyline(ctx, w, edge, pan, 1 - high);
+    ctx.fillStyle = mix('#b9d89a', '#a8c98f', high);
+    ctx.fillRect(0, edge - 1, w, h - edge + 1);
+    const P = i => ({ x: cx + (f * (road.x[i] - (s.eye || 0))) / road.z[i], y: horizon + (f * (CAM_UP - road.y[i])) / road.z[i], k: f / road.z[i] });
+    const quad = (a, b, l, r, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(a.x + l * a.k, a.y);
+      ctx.lineTo(b.x + l * b.k, b.y - 1.5);
+      ctx.lineTo(b.x + r * b.k, b.y - 1.5);
+      ctx.lineTo(a.x + r * a.k, a.y);
+      ctx.fill();
+    };
+    const props = [];
+    for (let i = Math.floor((road.from + FAR * 0.9) / 9); i * 9 > road.from + 2; i--) props.push(i);
+    const things = props.map(i => ({ i, p: at(i * 9) })).filter(o => o.p);
+    // What a crest hides is left out; then each layer is painted whole, from
+    // far to near, so no layer shows through the seams of another.
+    const seen = [];
+    const hidden = new Array(end + 1).fill(false);
+    let top = Infinity;
+    for (let i = 1; i < end; i++) {
+      const a = P(i);
+      const b = P(i + 1);
+      if ((hidden[i] = b.y > top - 0.2)) continue;
+      top = b.y;
+      seen.unshift({ a, b, strip: Math.floor((road.from + road.z[i]) / 7) % 2 === 0 });
+    }
+    for (const { a, b, strip } of seen) quad(a, b, -400, 400, strip ? mix('#b4d692', '#a3c589', high) : mix('#aed28c', '#9dc084', high));
+    if (!high) for (const { a, b } of seen) quad(a, b, 4.6, 6.4, '#9fd0e6'); // the ditch
+    for (const { a, b } of seen) quad(a, b, -WIDE - 0.35, WIDE + 0.35, '#d9dfcf');
+    for (const { a, b } of seen) quad(a, b, -WIDE, WIDE, '#c65d49');
+    const behind = m => hidden[road.z.findIndex((z, i) => i > 0 && road.from + z >= m) - 1];
+    // White dashes down the middle, 1 m in every 3.
+    ctx.fillStyle = '#fff';
+    for (let m = Math.ceil((road.from + 70) / 3) * 3; m > road.from + 1.5; m -= 3) {
+      const a = at(m);
+      const b = at(m + 1);
+      if (!a || !b || a.y < b.y || behind(m)) continue;
+      ctx.beginPath();
+      ctx.moveTo(a.x - 0.05 * a.k, a.y);
+      ctx.lineTo(b.x - 0.05 * b.k, b.y);
+      ctx.lineTo(b.x + 0.05 * b.k, b.y);
+      ctx.lineTo(a.x + 0.05 * a.k, a.y);
+      ctx.fill();
+    }
+    for (const t of things) if (!behind(t.i * 9)) thing(ctx, t, high);
+  }
+}
+
+function mix(a, b, t) {
+  const n = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+  const x = n(a);
+  const y = n(b);
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join()})`;
+}
+
+function clouds(ctx, w, horizon, pan, d) {
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 12; i++) {
+    const r = 18 + hash(i) * 46;
+    const x = ((hash(i + 40) * 5 * w - pan + d * 0.15) % (5 * w) + 5 * w) % (5 * w) - w * 0.5;
+    if (x > w * 1.3) continue;
+    const y = horizon * (0.12 + hash(i + 80) * 0.5);
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 1.9, r * 0.36, 0, 0, 7);
+    ctx.ellipse(x + r * 0.5, y - r * 0.25, r, r * 0.42, 0, 0, 7);
+    ctx.ellipse(x - r * 0.6, y - r * 0.15, r * 0.7, r * 0.3, 0, 0, 7);
+    ctx.fill();
+  }
+}
+
+function peaks(ctx, w, y, pan, high) {
+  for (const [k, color, tall] of [[0, '#c5d9e4', 0.34], [1, '#a9c4cf', 0.2]]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, y + 2);
+    const step = w / 5;
+    const off = (pan * (0.6 + k * 0.4)) % step;
+    const base = Math.floor((pan * (0.6 + k * 0.4)) / step);
+    for (let i = -1; i <= 7; i++) ctx.lineTo(i * step - off, y - (i & 1 ? 0.45 : 1) * (0.5 + 0.5 * hash(((base + i + 500) % 25) + k * 60)) * tall * y * high * 1.6);
+    ctx.lineTo(w, y + 2);
+    ctx.fill();
+  }
+}
+
+// Far trees, a church and a windmill.
+function skyline(ctx, w, y, pan, a) {
+  ctx.globalAlpha = a;
+  ctx.fillStyle = '#9dbfae';
+  const step = 26;
+  for (let i = Math.floor(pan / step) - 1; i * step - pan < w + step; i++) {
+    const n = ((i % 400) + 400) % 400;
+    const x = i * step - pan;
+    const t = 3 + hash(n) * 9;
+    ctx.fillRect(x, y - t, step + 1, t + 2);
+    if (n % 61 === 7) { // a church
+      ctx.fillRect(x, y - 24, 9, 24);
+      ctx.beginPath();
+      ctx.moveTo(x - 1, y - 24);
+      ctx.lineTo(x + 4.5, y - 44);
+      ctx.lineTo(x + 10, y - 24);
+      ctx.fill();
+    }
+    if (n % 83 === 30) { // a windmill
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 4, y - 24);
+      ctx.lineTo(x + 12, y - 24);
+      ctx.lineTo(x + 16, y);
+      ctx.fill();
+      ctx.strokeStyle = '#9dbfae';
+      ctx.lineWidth = 2;
+      for (const q of [0.4, 1.97]) {
+        ctx.beginPath();
+        ctx.moveTo(x + 8 - Math.cos(q) * 19, y - 25 - Math.sin(q) * 19);
+        ctx.lineTo(x + 8 + Math.cos(q) * 19, y - 25 + Math.sin(q) * 19);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// What stands along the road, the same every time one comes by.
+function thing(ctx, { i, p }, high) {
+  const r = hash(i);
+  const left = hash(i + 9) < 0.5;
+  const side = left ? -1 : 1;
+  const k = p.k;
+  if (i % 11 === 0) return post(ctx, p.x + 2.7 * k, p.y, k, 10 + (Math.abs(i) % 89));
+  if (r < 0.45) return undefined;
+  const x = p.x + side * (left ? 4 + r * 14 : 8 + r * 14) * k;
+  if (high > 0.5) return pine(ctx, x, p.y, k * (4 + r * 5));
+  if (r < 0.8) return poplar(ctx, x, p.y, k * (5 + r * 5));
+  return cow(ctx, p.x + side * (left ? 7 : 10) * (1 + r) * k, p.y, k);
+}
+
+// A cycling-node post, with its green ring.
+function post(ctx, x, y, k, n) {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(x - 0.05 * k, y - 1.5 * k, 0.1 * k, 1.5 * k);
+  ctx.beginPath();
+  ctx.arc(x, y - 1.6 * k, 0.28 * k, 0, 7);
+  ctx.fill();
+  ctx.strokeStyle = '#0b7a4b';
+  ctx.lineWidth = 0.07 * k;
+  ctx.stroke();
+  if (k < 28) return;
+  ctx.fillStyle = '#0b7a4b';
+  ctx.font = `800 ${0.28 * k}px Overpass, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText(n, x, y - 1.5 * k);
+}
+
+function poplar(ctx, x, y, s) {
+  ctx.fillStyle = '#8f7a5f';
+  ctx.fillRect(x - s * 0.02, y - s * 0.25, s * 0.04, s * 0.25);
+  ctx.fillStyle = '#6fae6b';
+  ctx.beginPath();
+  ctx.ellipse(x, y - s * 0.6, s * 0.14, s * 0.42, 0, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = '#83bd78';
+  ctx.beginPath();
+  ctx.ellipse(x - s * 0.03, y - s * 0.64, s * 0.08, s * 0.34, 0, 0, 7);
+  ctx.fill();
+}
+
+function pine(ctx, x, y, s) {
+  for (const [c, a, b, t] of [['#4f8f6b', 0.24, 0.12, 0.7], ['#5f9f78', 0.18, 0.42, 1]]) {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(x - s * a, y - s * b);
+    ctx.lineTo(x, y - s * t);
+    ctx.lineTo(x + s * a, y - s * b);
+    ctx.fill();
+  }
+}
+
+function cow(ctx, x, y, k) {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(x - 0.9 * k, y - 1.35 * k, 1.8 * k, 0.8 * k);
+  ctx.fillRect(x + 0.8 * k, y - 1.5 * k, 0.5 * k, 0.45 * k);
+  ctx.fillStyle = '#3c4a52';
+  ctx.fillRect(x - 0.6 * k, y - 1.35 * k, 0.5 * k, 0.5 * k);
+  ctx.fillRect(x + 0.2 * k, y - 1.1 * k, 0.45 * k, 0.5 * k);
+  for (const l of [-0.8, -0.55, 0.45, 0.7]) ctx.fillRect(x + l * k, y - 0.6 * k, 0.11 * k, 0.6 * k);
+}
+
+// A rider from behind, k pixels to the metre.
+function cyclist(ctx, x, y, k, r, a) {
+  const limb = (pts, width, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width * k;
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px * k, y - py * k) : ctx.moveTo(x + px * k, y - py * k)));
+    ctx.stroke();
+  };
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.fillStyle = 'rgba(40,50,50,.18)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, 0.34 * k, 0.07 * k, 0, 0, 7);
+  ctx.fill();
+  limb([[0, 0.03], [0, 0.66]], 0.05, '#22333b'); // the wheel
+  const sway = Math.sin(a) * 0.015;
+  for (const s of [-1, 1]) {
+    const foot = 0.3 + 0.16 * Math.sin(a + (s > 0 ? Math.PI : 0));
+    limb([[s * 0.1 + sway, 0.92], [s * 0.14, 0.42 + foot * 0.55]], 0.14, '#2b3b44');
+    limb([[s * 0.14, 0.42 + foot * 0.55], [s * 0.12, foot]], 0.095, '#e0b394');
+    limb([[s * 0.12, foot], [s * 0.12, foot - 0.04]], 0.1, '#fff');
+  }
+  for (const s of [-1, 1]) limb([[s * 0.17 + sway, 1.34], [s * 0.25, 1.1], [s * 0.2, 0.98]], 0.085, r.color); // arms
+  limb([[sway, 0.97], [0, 1.0]], 0.3, '#2b3b44');
+  ctx.fillStyle = r.color;
+  ctx.beginPath();
+  ctx.moveTo(x + (sway - 0.14) * k, y - 0.98 * k);
+  ctx.quadraticCurveTo(x + (sway - 0.26) * k, y - 1.3 * k, x + (sway - 0.16) * k, y - 1.43 * k);
+  ctx.lineTo(x + (sway + 0.16) * k, y - 1.43 * k);
+  ctx.quadraticCurveTo(x + (sway + 0.26) * k, y - 1.3 * k, x + (sway + 0.14) * k, y - 0.98 * k);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  ctx.fillRect(x + (sway - 0.2) * k, y - 1.27 * k, 0.4 * k, 0.07 * k);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.ellipse(x + sway * k, y - 1.56 * k, 0.12 * k, 0.14 * k, 0, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = r.color;
+  ctx.fillRect(x + (sway - 0.025) * k, y - 1.7 * k, 0.05 * k, 0.24 * k);
+}
+
+function tag(ctx, x, y, k, r, taken) {
+  const size = Math.max(12, Math.min(17, 0.2 * k));
+  ctx.font = `600 ${size}px Overpass, sans-serif`;
+  ctx.textAlign = 'center';
+  const w = ctx.measureText(r.name).width + size;
+  const top = y - 1.85 * k - size;
+  if (taken.some(t => Math.abs(t.x - x) < (t.w + w) / 2 + 2 && Math.abs(t.top - top) < size * 1.6)) return;
+  taken.push({ x, w, top });
+  ctx.fillStyle = r.lead ? '#ffd23f' : '#fff';
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, top, w, size * 1.45, 4);
+  ctx.fill();
+  ctx.fillStyle = '#14303d';
+  ctx.fillText(r.name, x, top + size * 1.06);
+}

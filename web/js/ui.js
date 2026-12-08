@@ -1,0 +1,123 @@
+// Small helpers for the screens: elements, icons, notes, sheets, numbers.
+import { store } from './store.js';
+
+export const lang = () => store.get('lang') || (navigator.language?.startsWith('nl') ? 'nl' : 'en');
+// Every text stands where it is used, in Dutch and in English.
+export const T = (nl, en) => (lang() === 'nl' ? nl : en);
+
+export function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'style') for (const [p, x] of Object.entries(v)) el.style.setProperty(p, x);
+    else if (k in el && k !== 'list' && typeof v !== 'string') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  add(el, kids);
+  return el;
+}
+function add(el, kids) { for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k); }
+export const fill = (el, ...kids) => { el.replaceChildren(); add(el, kids); return el; };
+
+const PATHS = {
+  mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4',
+  micOff: 'M9 9v2a3 3 0 0 0 5 2M15 10V6a3 3 0 0 0-5.8-1M6 11a6 6 0 0 0 9 5.2M18 11a6 6 0 0 1-.6 2.6M12 17v4M4 4l16 16',
+  cam: 'M4 7h10v10H4zM14 11l6-3v8l-6-3',
+  camOff: 'M9 7h5v5m0 5H4V7h1M14 11l6-3v8l-3-1.5M4 4l16 16',
+  plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', close: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7',
+  pause: 'M8 5v14M16 5v14', play: 'M8 5l11 7-11 7z', next: 'M6 5l9 7-9 7zM18 5v14',
+  gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', heart: 'M12 20S4 14.5 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5.500-8 11-8 11z',
+  share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', flag: 'M6 21V4h11l-2 4 2 4H6',
+  link: 'M9 15l6-6M8 11l-2 2a3.500 3.500 0 0 0 5 5l2-2M16 13l2-2a3.500 3.500 0 0 0-5-5l-2 2', check: 'M5 13l4 4L19 7', list: 'M5 6h14M5 12h14M5 18h14',
+  target: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', download: 'M12 4v11M8 11l4 4 4-4M5 20h14',
+};
+export function icon(name) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('class', 'icon');
+  s.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(s.namespaceURI, 'path');
+  p.setAttribute('d', PATHS[name]);
+  s.append(p);
+  return s;
+}
+
+// A button: text, an icon, or both. Without text the label is for screen readers.
+export function btn(label, onclick, { ic, cls = '', bare = false, ...props } = {}) {
+  return h('button', { type: 'button', class: 'btn ' + cls, onclick, ...(bare ? { 'aria-label': label, title: label } : {}), ...props }, ic && icon(ic), !bare && h('span', {}, label));
+}
+
+// A short message at the top; the newest replaces the last one.
+let noteTimer = 0;
+export function note(text, { ms = 3500, kind = '' } = {}) {
+  const el = document.getElementById('note');
+  clearTimeout(noteTimer);
+  el.className = 'note show ' + kind;
+  el.textContent = text;
+  noteTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+// A sheet over the screen; closes with its button, Escape or a tap beside it.
+export function sheet(title, build) {
+  const d = h('dialog', { class: 'sheet', 'aria-label': title, onclick: e => { if (e.target === d) d.close(); }, onclose: () => d.remove() });
+  const body = h('div', { class: 'sheet-body' });
+  const draw = () => fill(body, h('header', { class: 'sheet-head' }, h('h2', {}, title), btn(T('Sluiten', 'Close'), () => d.close(), { ic: 'close', bare: true, cls: 'quiet' })), build(draw, () => d.close()));
+  draw();
+  d.append(body);
+  document.body.append(d);
+  d.showModal();
+  return d;
+}
+
+// − value +, for tired fingers.
+export function stepper(label, text, change, { small = false, name = '' } = {}) {
+  return h('div', { class: 'stepper' + (small ? ' small' : ''), role: 'group', 'aria-label': label },
+    btn(`${label}: ${T('minder', 'less')}`, () => change(-1), { ic: 'minus', bare: true }),
+    h('output', {}, name && h('small', {}, name), text),
+    btn(`${label}: ${T('meer', 'more')}`, () => change(1), { ic: 'plus', bare: true }));
+}
+
+// One choice out of a few.
+export function choice(label, options, value, pick) {
+  return h('div', { class: 'choice', role: 'radiogroup', 'aria-label': label }, options.map(([v, text]) =>
+    h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === value), onclick: () => pick(v) }, text)));
+}
+
+export function toggle(label, hint, on, set) {
+  return h('button', { type: 'button', class: 'toggle', role: 'switch', 'aria-checked': String(!!on), onclick: () => set(!on) },
+    h('span', { class: 'toggle-text' }, h('b', {}, label), hint && h('small', {}, hint)), h('i', {}));
+}
+
+export const JERSEYS = ['#1f6feb', '#f08a24', '#1e9e6a', '#d6408a', '#7a4fd0', '#0f93a3', '#d9372c', '#8a5a2b'];
+export const ZONES = ['', '#a9bbc6', '#4c9be8', '#2fa86e', '#f2b705', '#f0791e', '#db3a34', '#8e3fa8'];
+
+export const fmt = {
+  time(s) {
+    s = Math.max(0, Math.round(s));
+    const hh = Math.floor(s / 3600);
+    const mm = Math.floor(s / 60) % 60;
+    return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(s % 60).padStart(2, '0');
+  },
+  num: (x, n = 0) => x.toLocaleString(lang(), { minimumFractionDigits: n, maximumFractionDigits: n }),
+  km: (m, n = 1) => fmt.num(m / 1000, n),
+  pct: x => Math.round(x * 100) + '%',
+  date: t => new Date(t).toLocaleDateString(lang(), { weekday: 'short', day: 'numeric', month: 'short' }),
+};
+
+// Beeps for the last seconds of a step, and one for its start.
+let audio;
+export function beep(high = false) {
+  if (store.get('sound') === false) return;
+  audio ||= new (window.AudioContext || window.webkitAudioContext)();
+  audio.resume();
+  const o = audio.createOscillator();
+  const g = audio.createGain();
+  const t = audio.currentTime;
+  o.frequency.value = high ? 880 : 560;
+  g.gain.setValueAtTime(0.12, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + (high ? 0.45 : 0.16));
+  o.connect(g).connect(audio.destination);
+  o.start(t);
+  o.stop(t + 0.5);
+}

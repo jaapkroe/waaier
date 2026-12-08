@@ -1,0 +1,16 @@
+// Keeps the app on the device, so a ride alone works without a network. The
+// network goes first: a new version shows at the next visit.
+const CACHE = 'waaier-1';
+const FILES = ['/', '/css/app.css', '/fonts/Overpass-ExtraBold.woff2', '/fonts/Overpass-Regular.woff2', '/fonts/Overpass-SemiBold.woff2', '/icon.svg', '/js/ble/parse.js', '/js/ble/sensors.js', '/js/call.js', '/js/engine/fit.js', '/js/engine/physics.js', '/js/engine/recorder.js', '/js/engine/ride.js', '/js/engine/route.js', '/js/engine/workout.js', '/js/main.js', '/js/net.js', '/js/screens/editor.js', '/js/screens/graphs.js', '/js/screens/home.js', '/js/screens/lobby.js', '/js/screens/me.js', '/js/screens/ride.js', '/js/screens/rides.js', '/js/session.js', '/js/store.js', '/js/strava.js', '/js/ui.js', '/js/view/street.js', '/js/view/world.js', '/manifest.webmanifest', '/routes.json'];
+
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname === '/ws') return;
+  const key = e.request.mode === 'navigate' && !u.pathname.includes('.') ? '/' : e.request;
+  e.respondWith(fetch(e.request).then(r => {
+    if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(key, copy))); }
+    return r;
+  }).catch(async () => (await caches.match(key)) || Response.error()));
+});

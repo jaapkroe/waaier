@@ -1,0 +1,113 @@
+// A group of three, in three browsers: the lobby, the call, a workout with a
+// coach, a route with drafting, a lost connection, the results. About two
+// minutes: node test/ui/group.mjs [folder for screenshots]
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
+
+const out = process.argv[2];
+if (out) mkdirSync(out, { recursive: true });
+const shot = async (r, name) => { if (out) await r.page.screenshot({ path: `${out}/${name}.png` }); };
+const stop = await serve();
+const b = await launch();
+const all = [];
+const until = async (what, fn, ms = 15000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn()) return; throw new Error('never: ' + what); };
+try {
+  const a = await rider(b, 'Jaap', { ftp: 260, kg: 75, color: 0, maxhr: 188 });
+  all.push(a);
+  await shot(a, 'home-phone');
+  await demo(a.page);
+  await a.page.getByRole('button', { name: /Samen rijden/ }).click();
+  const code = (await a.page.textContent('.code')).trim();
+  const s = await rider(b, 'Sanne', { ftp: 190, kg: 62, color: 3, maxhr: 192 }, { path: code, width: 844, height: 390 });
+  const c = await rider(b, 'Bram', { ftp: 310, kg: 84, color: 1, maxhr: 180 }, { path: code, width: 1180, height: 820 });
+  all.push(s, c);
+  await demo(s.page);
+  await demo(c.page);
+  for (const r of all) await r.page.getByRole('button', { name: /Bel mee/ }).click();
+  for (const r of all) await until(`${r.name} sees the others`, () => peek(r.page, '(app, net, call) => net.room?.riders.length === 3 && net.room.riders.every(x => x.ready && call.video(x.id)?.videoWidth > 0)'));
+  console.log('ok  three riders, everyone sees everyone');
+  await shot(a, 'lobby-phone');
+
+  // A workout, with Sanne as the coach.
+  await a.page.getByRole('radio', { name: 'Training' }).click();
+  await a.page.getByRole('button', { name: /Wijzig/ }).first().click();
+  await shot(a, 'workouts-phone');
+  await a.page.getByRole('button', { name: /VO2max/ }).click();
+  await a.page.getByRole('button', { name: /Geen coach/ }).click();
+  await a.page.locator('dialog').getByRole('button', { name: 'Sanne' }).click();
+  await until('Sanne coaches', () => peek(s.page, '(app, net) => net.room.coach === net.you'));
+  await shot(c, 'lobby-tablet');
+  await s.page.getByRole('button', { name: /Start de rit/ }).click();
+  for (const r of all) await until('the ride', () => peek(r.page, '(app) => app.session?.elapsed > 1'));
+  await s.page.getByRole('button', { name: 'Volgende stap' }).click();
+  const want = r => peek(r.page, '(app) => app.session.target().watts');
+  await until('115% of 260 W', async () => (await want(a)) === 299);
+  assert.equal(await want(c), 357, '115% of 310 W');
+  await s.page.getByRole('button', { name: /Niveau voor iedereen: minder/ }).click();
+  await until('95% of that', async () => (await want(a)) === 284);
+  await shot(a, 'coach-says-phone');
+  await s.page.getByRole('button', { name: /Niveau van Bram/ }).click();
+  await s.page.getByRole('button', { name: /Bram: minder/ }).click();
+  await until('Bram a little less', async () => (await want(c)) === Math.round(310 * 1.15 * 0.95 * 0.95));
+  assert.equal(await want(a), 284, 'the others stay as they were');
+  await s.page.keyboard.press('Escape');
+  await s.page.getByRole('button', { name: 'Extra doelen' }).click();
+  await s.page.getByRole('button', { name: /Trapfrequentie: meer/ }).click();
+  await s.page.getByRole('button', { name: /Hartslag: meer/ }).click();
+  await shot(s, 'targets-sideways');
+  await until('targets', () => peek(a.page, '(app) => { const t = app.session.target(); return t.rpm === 90 && t.hr === Math.round(188 * 0.85); }'));
+  await s.page.keyboard.press('Escape');
+  await a.page.getByRole('button', { name: /Mijn eigen niveau: minder/ }).click();
+  await until('Jaap takes it easier', async () => (await want(a)) === 270);
+  assert.equal(await a.page.getByRole('button', { name: 'Volgende stap' }).count(), 0, 'only the coach runs the workout');
+  console.log('ok  the coach sets level, step, cadence, heart rate and one rider; each gets their own watts');
+  await sleep(9000);
+  for (const r of all) await shot(r, 'training-' + r.name);
+
+  // The connection drops, and the ride goes on.
+  const before = await peek(a.page, '(app) => app.session.ride.d');
+  await a.page.evaluate(() => window.sockets.at(-1).close());
+  await until('Jaap is gone', () => peek(a.page, '(app, net) => !net.online'), 3000);
+  await until('Jaap is back', () => peek(a.page, '(app, net) => net.online && app.session && app.session.others.length === 2'), 25000);
+  assert.ok((await peek(a.page, '(app) => app.session.ride.d')) > before, 'and rode on meanwhile');
+  await until('the call is back', () => peek(a.page, '(app, net, call) => net.room.riders.every(x => call.video(x.id)?.videoWidth > 0)'), 25000);
+  console.log('ok  a lost connection: rode on, came back to the same place and the call');
+  await until('a ride worth saving', () => peek(a.page, '(app) => app.session.rec.samples.length > 34'), 30000);
+  await s.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await s.page.getByRole('button', { name: /Stop de rit voor/ }).click();
+  await a.page.waitForSelector('.stats');
+  await sleep(300);
+  await shot(a, 'results-phone');
+  await shot(c, 'results-tablet');
+  assert.equal(await peek(a.page, '(app) => app.session'), null);
+  for (const r of all) await r.page.getByRole('button', { name: 'Terug' }).click();
+
+  // A route, real legs: the front is for who pushes.
+  await a.page.getByRole('radio', { name: 'Route rijden' }).click();
+  for (const r of all) await legs(r.page, await peek(r.page, '(app, net) => Math.round(net.room.riders.find(x => x.id === net.you).ftp * 0.75)'));
+  await s.page.getByRole('button', { name: /Start de rit/ }).click();
+  await until('rolling', () => peek(a.page, '(app) => app.session?.rec.samples.length > 47'), 70000);
+  const spots = () => peek(a.page, '(app, net) => Object.fromEntries([[net.you, app.session.ride.d], ...app.session.others.map(o => [o.id, o.d])].map(([id, d]) => [net.room.riders.find(r => r.id === id).name, d]))');
+  const first = async () => Object.entries(await spots()).sort((x, y) => y[1] - x[1])[0][0];
+  const second = async () => Object.entries(await spots()).sort((x, y) => y[1] - x[1])[1][0];
+  for (const r of all) await shot(r, 'route-' + r.name);
+  const cf = await peek(c.page, '(app) => app.session.ride.cf');
+  assert.ok(cf < 0.7 || (await first()) === 'Bram', `Bram shelters: ${cf}`);
+  const name = await second();
+  const who = all.find(r => r.name === name);
+  await legs(who.page, (await peek(who.page, '(app) => app.session.ride.ftp')) * 1.3);
+  await until(`${name} pushes to the front`, async () => (await first()) === name, 25000);
+  console.log(`ok  drafting on the route, and ${name} pushed to the front`);
+  await sleep(1200);
+  await shot(who, 'attack-' + name);
+  assert.deepEqual(all.flatMap(r => r.errors), []);
+  console.log('ok  no errors in any browser');
+} catch (e) {
+  console.error('FAILED', e.message);
+  console.error(all.flatMap(r => r.errors).join('\n'));
+  for (const r of all) await shot(r, 'failed-' + r.name);
+  process.exitCode = 1;
+}
+await b.close();
+stop();

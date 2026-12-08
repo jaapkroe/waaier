@@ -1,0 +1,64 @@
+// Builds web/routes.json from scripts/routes.txt: node scripts/routes.mjs.
+// Every leg must be as long as its header says, end near the point asked
+// (Valhalla moves it to the nearest road) and start where the last one ended:
+// one wrong character in a shape moves everything after it.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { build, meters, pack } from '../web/js/engine/route.js';
+
+const NAMES = {
+  zeeland: { name: 'Oosterscheldekering', smooth: 500, hint: ['Vlak, en altijd wind', 'Flat, made for drafting'] },
+  zevenheuvelen: { name: 'Zevenheuvelenweg', smooth: 250, hint: ['Rondje Groesbeek en Berg en Dal', 'Rolling loop near Nijmegen'] },
+  cauberg: { name: 'Cauberg en Sibbe', smooth: 200, hint: ['Kort rondje, steile klim', 'Short loop, steep climb'] },
+  posbank: { name: 'Posbank', smooth: 250, back: true, hint: ['Op en neer, steeds opnieuw', 'Up and down, hill repeats'] },
+  alpe: { name: 'Alpe d’Huez', smooth: 400, hint: ['21 bochten omhoog', '21 hairpins to the top'] },
+};
+
+function decode(s) {
+  const out = [];
+  let i = 0;
+  let lat = 0;
+  let lon = 0;
+  const next = () => {
+    let r = 0;
+    let shift = 0;
+    let b;
+    do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << shift; shift += 5; } while (b >= 32);
+    return r & 1 ? ~(r >> 1) : r >> 1;
+  };
+  while (i < s.length) { lat += next(); lon += next(); out.push({ lat: lat / 1e6, lon: lon / 1e6 }); }
+  return out;
+}
+
+const lines = readFileSync(new URL('./routes.txt', import.meta.url), 'utf8').split('\n').filter(l => l && !l.startsWith('# ') && !l.startsWith('#\n'));
+const roads = {};
+let bad = 0;
+for (let i = 0; i < lines.length; i += 3) {
+  const [, id, km, every, lat, lon] = lines[i].split(' ');
+  const heights = lines[i + 1].split(',').map(Number);
+  const pts = decode(lines[i + 2].replaceAll('\\\\\\\\', '\\'));
+  let d = 0;
+  pts.forEach((p, k) => {
+    if (k) d += meters(pts[k - 1].lat, pts[k - 1].lon, p.lat, p.lon);
+    const h = Math.min(heights.length - 1, d / every);
+    const a = Math.floor(h);
+    p.ele = heights[a] + ((heights[a + 1] ?? heights[a]) - heights[a]) * (h - a);
+  });
+  const end = pts[pts.length - 1];
+  const miss = meters(end.lat, end.lon, +lat, +lon);
+  const prev = roads[id]?.at(-1);
+  const join = prev ? meters(prev.lat, prev.lon, pts[0].lat, pts[0].lon) : 0;
+  const ok = Math.abs(d / 1000 - km) < 0.05 && miss < 200 && join < 2;
+  if (!ok) bad++;
+  console.log(`${ok ? 'ok ' : 'BAD'} ${id}: ${(d / 1000).toFixed(3)} km (${km}), ends ${Math.round(miss)} m from the point asked`);
+  (roads[id] ||= []).push(...pts);
+}
+if (bad) process.exit(1);
+const out = Object.entries(NAMES).map(([id, m]) => {
+  const pts = m.back ? [...roads[id], ...roads[id].slice(0, -1).reverse()] : roads[id];
+  const r = build(m.name, pts, { smooth: m.smooth });
+  let top = 0;
+  for (let i = 10; i < r.n; i++) top = Math.max(top, (r.ele[i] - r.ele[i - 10]) / (10 * r.step));
+  console.log(`${id}: ${(r.total / 1000).toFixed(1)} km, ${r.gain} m up, steepest 100 m ${(top * 100).toFixed(1)}%, loop ${r.loop}`);
+  return { id, hint: m.hint, ...pack({ ...r, src: '© OpenStreetMap' }) };
+});
+writeFileSync(new URL('../web/routes.json', import.meta.url), JSON.stringify(out));

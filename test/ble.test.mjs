@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Crank, U, bikeData, cyclingPower, fecData, heartRate, speedCadence, tell } from '../web/js/ble/parse.js';
+import { ErgEase } from '../web/js/engine/workout.js';
+
+const view = (...b) => new DataView(Uint8Array.from(b).buffer);
+
+test('FTMS indoor bike data', () => {
+  // speed, cadence and power: 30.00 km/h, 90 rpm, 215 W
+  assert.deepEqual(bikeData(view(0x44, 0x00, 0xb8, 0x0b, 180, 0, 215, 0)), { speed: 3000 / 360, cadence: 90, power: 215 });
+  // every field up to the heart rate, no speed: the offsets add up
+  const all = [0xff, 0x03, 1, 1, 180, 0, 1, 1, 1, 1, 1, 1, 1, 44, 1, 1, 1, 1, 1, 1, 1, 1, 141];
+  assert.deepEqual(bikeData(view(...all)), { cadence: 90, power: 300, hr: 141 });
+});
+
+test('heart rate in one and two bytes', () => {
+  assert.equal(heartRate(view(0, 148)).hr, 148);
+  assert.equal(heartRate(view(1, 4, 1)).hr, 260);
+});
+
+test('cadence from crank turns, over the roll-over', () => {
+  const c = new Crank();
+  assert.equal(c.next(65535, 65000), undefined);
+  assert.equal(c.next(1, (65000 + 1365) & 0xffff), 90);
+  assert.deepEqual(cyclingPower(view(0x20, 0, 200, 0, 2, 0, 100, 0), new Crank()), { power: 200 });
+  const s = new Crank();
+  speedCadence(view(3, 0, 0, 0, 0, 0, 0, 10, 0, 0, 4), s);
+  assert.deepEqual(speedCadence(view(3, 0, 0, 0, 0, 0, 0, 12, 0, 0, 10), s), { cadence: 80 });
+});
+
+test('Tacx FE-C: data in, orders out', () => {
+  assert.deepEqual(fecData(view(0xa4, 9, 0x4e, 5, 25, 7, 88, 0, 0, 0xfa, 0x60, 0x30, 0)), { cadence: 88, power: 250 });
+  assert.deepEqual(fecData(view(0xa4, 9, 0x4e, 5, 16, 25, 0, 0, 0x28, 0x23, 255, 0x30, 0)), { speed: 9 });
+  const w = tell.fecWatts(250);
+  assert.deepEqual([...w.slice(0, 12)], [0xa4, 9, 0x4f, 5, 49, 255, 255, 255, 255, 255, 0xe8, 0x03]);
+  assert.equal(w.reduce((a, b) => a ^ b), 0, 'the checksum closes the message');
+  const r = tell.fecRoad({ grade: -0.05, crr: 0.005 });
+  assert.equal(r[9] + r[10] * 256, 19500);
+  assert.equal(r[11], 100);
+  assert.deepEqual([...tell.fecWind(0.38).slice(9, 12)], [38, 127, 100]);
+});
+
+test('FTMS orders', () => {
+  assert.deepEqual([...tell.watts(300)], [5, 44, 1]);
+  assert.deepEqual([...tell.road({ grade: 0.065, crr: 0.005, cw: 0.38 })], [0x11, 0, 0, 0x8a, 0x02, 50, 38]);
+  assert.deepEqual([...tell.road({ grade: -0.01, crr: 0.005, cw: 0.24 })], [0x11, 0, 0, 0x9c, 0xff, 50, 24]);
+});
+
+test('stalled legs get an easier target', () => {
+  const e = new ErgEase();
+  for (const c of [88, 45, 40]) assert.equal(e.tick(c), 1);
+  assert.equal(e.tick(35), 0.5);
+  for (let i = 0; i < 5; i++) e.tick(75);
+  assert.ok(Math.abs(e.x - 1) < 1e-9);
+  assert.equal(e.tick(undefined), 1);
+});
+
+// A trainer that speaks FTMS, behind the browser's Bluetooth API.
+test('a trainer is paired, read, driven, lost and found again', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const long = n => `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb`;
+  const wrote = [];
+  const char = uuid => Object.assign(new EventTarget(), {
+    uuid, properties: { write: true },
+    startNotifications: async () => {},
+    writeValueWithResponse: async b => { wrote.push([...b]); },
+    say(...b) { this.value = view(...b); this.dispatchEvent(new Event('characteristicvaluechanged')); },
+  });
+  const data = char(U.bikeData);
+  const control = char(U.control);
+  const ftms = { uuid: long(U.ftms), getCharacteristic: async id => (id === U.bikeData ? data : control) };
+  let connects = 0;
+  const device = Object.assign(new EventTarget(), { name: 'Tacx Neo 2T', gatt: { connect: async () => { connects++; return { getPrimaryServices: async () => [ftms] }; }, disconnect() {} } });
+  Object.defineProperty(globalThis, 'navigator', { value: { bluetooth: { requestDevice: async () => device } }, configurable: true });
+  const { sensors } = await import('../web/js/ble/sensors.js');
+  assert.equal(await sensors.pair('trainer'), true);
+  assert.equal(sensors.slots.trainer.state, 'on');
+  assert.equal(sensors.controls, true);
+  data.say(0x44, 0, 0xb8, 0x0b, 180, 0, 215, 0);
+  assert.equal(sensors.now().power, 215);
+  sensors.put('hr', { hr: 150 });
+  sensors.put('trainer', { hr: 99 });
+  assert.equal(sensors.now().hr, 150, 'the strap goes before the trainer');
+  await sensors.drive({ watts: 200 });
+  await sensors.drive({ watts: 200 });
+  assert.deepEqual(wrote, [[0], [7], [5, 200, 0]], 'takes control once, and says a thing once');
+  control.say(0x80, 5, 5);
+  await sensors.drive({ watts: 200 });
+  assert.deepEqual(wrote.slice(3), [[0], [7], [5, 200, 0]], 'takes control back');
+  device.dispatchEvent(new Event('gattserverdisconnected'));
+  assert.equal(sensors.slots.trainer.state, 'lost');
+  t.mock.timers.tick(3001);
+  await new Promise(r => setImmediate(r));
+  assert.equal(connects, 2);
+  assert.equal(sensors.slots.trainer.state, 'on');
+});

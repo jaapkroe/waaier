@@ -1,0 +1,30 @@
+SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
+UNITS := $(HOME)/.config/containers/systemd
+
+help: ## this list
+	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*## /\t/'
+
+dev: ## run from source on http://localhost:8111
+	go run ./server -web web
+
+test: ## the Go and JS tests
+	go vet ./... && go test ./...
+	node --test test/*.test.mjs
+
+ui: ## the browser checks (npm i --no-save playwright first)
+	node test/ui/group.mjs
+	node test/ui/more.mjs
+	node test/ui/audit.mjs
+
+image: ## build localhost/waaier:current
+	podman build --build-arg GIT_SHA=$(SHA) -t localhost/waaier:$(SHA) -t localhost/waaier:current .
+
+install: image ## build, install the unit and start it
+	mkdir -p $(UNITS) && cp deploy/waaier.container $(UNITS)/
+	[ -f $(HOME)/.config/waaier.env ] || install -m 600 deploy/waaier.env.example $(HOME)/.config/waaier.env
+	systemctl --user daemon-reload && systemctl --user restart waaier
+
+deploy: image ## build and restart
+	systemctl --user restart waaier
+
+.PHONY: help dev test ui image install deploy

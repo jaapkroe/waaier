@@ -1,0 +1,27 @@
+# Podman quadlet: ~/.config/containers/systemd/waaier.container (`make install`).
+# Rooms live in memory: a restart ends the rides in progress.
+#   logs: journalctl --user -u waaier
+[Unit]
+Description=Waaier, https://waaier.kroes.dev/
+
+[Container]
+Image=localhost/waaier:current
+ContainerName=waaier
+Pull=never
+# Only the reverse proxy may reach this: the server trusts its X-Real-IP.
+PublishPort=127.0.0.1:8111:8111
+# Everything in it is optional: deploy/waaier.env.example.
+EnvironmentFile=%h/.config/waaier.env
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+HealthCmd=["/waaier","-healthcheck","-addr","0.0.0.0:8111"]
+HealthInterval=60s
+HealthRetries=3
+HealthOnFailure=kill
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

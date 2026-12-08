@@ -1,0 +1,74 @@
+// About the rider, and the devices.
+import { sensors, supported } from '../ble/sensors.js';
+import { LEVELS } from '../engine/workout.js';
+import { changeMe } from '../main.js';
+import { myFtp } from '../session.js';
+import { me, store } from '../store.js';
+import { connect, linked, unlink } from '../strava.js';
+import { JERSEYS, T, btn, choice, fmt, h, lang, note, sheet, stepper, toggle } from '../ui.js';
+
+const LEVEL = () => ({ new: T('Net begonnen', 'Just started'), some: T('Af en toe', 'Now and then'), fit: T('Getraind', 'Trained'), race: T('Wedstrijd', 'Racing') });
+
+// first: the three questions before the first ride; `then` goes on.
+export function profileSheet(app, { first = false, then } = {}) {
+  sheet(first ? T('Eerst even over jou', 'First, about you') : T('Over jou', 'About you'), (draw, close) => {
+    const set = patch => { changeMe(patch); draw(); };
+    const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'), 'aria-label': T('Je naam', 'Your name'), oninput: () => changeMe({ name: name.value.trim() }) });
+    const known = me.ftp > 0;
+    return [
+      h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name),
+      h('div', { class: 'field' }, h('b', {}, T('Gewicht', 'Weight')), stepper(T('Gewicht', 'Weight'), me.kg + ' kg', x => set({ kg: Math.min(160, Math.max(35, me.kg + x)) }))),
+      h('div', { class: 'field tall' }, h('b', {}, T('Hoe sterk fiets je?', 'How strong a rider are you?')),
+        choice(T('Niveau', 'Level'), [...LEVELS.map(([id]) => [id, LEVEL()[id]]), ['ftp', T('Ik weet mijn FTP', 'I know my FTP')]], known ? 'ftp' : me.level, v => set(v === 'ftp' ? { ftp: myFtp() } : { level: v, ftp: 0 })),
+        known ? stepper('FTP', me.ftp + ' W', x => set({ ftp: Math.min(600, Math.max(50, me.ftp + x * 5)) }))
+          : h('p', { class: 'hint' }, T(`Trainingen rekenen voor jou met ${myFtp()} W. Preciezer weten? Doe de FTP-test bij de trainingen.`, `Workouts use ${myFtp()} W for you. To know better, do the FTP test in the workouts.`))),
+      first ? btn(T('Verder', 'Continue'), () => { if (!me.name) { name.focus(); note(T('Vul je naam in, dan herkennen de anderen je.', 'Fill in your name so the others know you.')); return; } close(); then(); }, { cls: 'go wide' }) : [
+        h('div', { class: 'field' }, h('b', {}, T('Maximale hartslag', 'Maximum heart rate')), stepper(T('Maximale hartslag', 'Maximum heart rate'), me.maxhr + '', x => set({ maxhr: Math.min(230, Math.max(120, me.maxhr + x)) }))),
+        h('div', { class: 'field tall' }, h('b', {}, T('Je trui', 'Your jersey')), h('div', { class: 'jerseys', role: 'radiogroup', 'aria-label': T('Je trui', 'Your jersey') }, JERSEYS.map((c, i) =>
+          h('button', { type: 'button', role: 'radio', 'aria-checked': String(me.color === i), 'aria-label': T(`Kleur ${i + 1}`, `Colour ${i + 1}`), style: { '--c': c }, onclick: () => set({ color: i }) })))),
+        h('h3', {}, T('Tijdens het rijden', 'While riding')),
+        h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hoe steil voelt een klim?', 'How steep does a climb feel?')), h('small', {}, T('Je snelheid blijft die van de echte helling', 'Your speed stays that of the real slope'))), stepper(T('Helling', 'Slope'), fmt.pct(me.steep), x => set({ steep: Math.min(1, Math.max(0, Math.round((me.steep + x * 0.1) * 10) / 10)) }))),
+        toggle(T('Trainer zet het vermogen', 'Trainer holds the watts'), T('ERG-stand in trainingen: je hoeft niet te schakelen', 'ERG mode in workouts: no shifting needed'), me.erg, v => set({ erg: v })),
+        toggle(T('Piepjes', 'Beeps'), T('Voor de laatste seconden van een stap', 'For the last seconds of a step'), store.get('sound') !== false, v => { store.set('sound', v); draw(); }),
+        app.config.google && h('div', { class: 'field tall' }, h('b', {}, T('Straatbeeld', 'Street view')), choice(T('Straatbeeld', 'Street view'), [['free', T('Open foto’s', 'Open photos')], ['google', 'Google']], me.street, v => set({ street: v })),
+          h('p', { class: 'hint' }, T('Google heeft bijna elke weg. Het ziet dan wel waar je rijdt.', 'Google has nearly every road, and then sees where you ride.'))),
+        app.config.strava && h('div', { class: 'field' }, h('b', {}, 'Strava'), linked() ? btn(T('Ontkoppelen', 'Disconnect'), () => { unlink(); draw(); }) : btn(T('Koppelen', 'Connect'), connect)),
+        h('div', { class: 'field' }, h('b', {}, T('Taal', 'Language')), choice(T('Taal', 'Language'), [['nl', 'Nederlands'], ['en', 'English']], lang(), v => { store.set('lang', v); location.reload(); })),
+        h('p', { class: 'hint' }, T('Je gegevens en ritten staan alleen op dit apparaat. Je groep ziet je naam, vermogen, FTP en hartslag.', 'Your details and rides are only on this device. Your group sees your name, power, FTP and heart rate.')),
+      ],
+    ];
+  });
+}
+
+const KINDS = () => [
+  ['trainer', T('Trainer', 'Trainer'), T('Tacx, Wahoo, Elite en andere met Bluetooth', 'Tacx, Wahoo, Elite and others with Bluetooth')],
+  ['hr', T('Hartslag', 'Heart rate'), T('Borstband, of een horloge dat zijn hartslag uitzendt', 'Chest strap, or a watch that broadcasts')],
+  ['cadence', T('Trapfrequentie', 'Cadence'), T('Alleen nodig als je trainer die niet meet', 'Only if your trainer does not measure it')],
+];
+
+export function sensorSheet(app) {
+  let off = () => {};
+  const d = sheet(T('Trainer en sensoren', 'Trainer and sensors'), draw => {
+    off();
+    off = sensors.watch(draw);
+    const pair = async kind => {
+      try { await sensors.pair(kind); } catch (e) {
+        note(T('Bluetooth werkt niet. Staat het aan, en mag de browser het gebruiken?', 'Bluetooth does not work. Is it on, and may the browser use it?') + ` (${e.name})`, { ms: 6000, kind: 'bad' });
+      }
+    };
+    return [
+      !supported() && h('div', { class: 'board alert' }, h('p', {}, /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+        ? T('Safari kan geen trainer verbinden. Meekijken, bellen en coachen kan wel. Fietsen kan met Chrome op een Android-telefoon of een computer.', 'Safari cannot connect a trainer. Watching, calling and coaching do work. To ride, use Chrome on an Android phone or a computer.')
+        : T('Deze browser kan geen trainer verbinden. Gebruik Chrome of Edge.', 'This browser cannot connect a trainer. Use Chrome or Edge.'))),
+      supported() && KINDS().map(([kind, name, hint]) => {
+        const s = sensors.slots[kind];
+        const state = s && { connecting: T('Verbinden…', 'Connecting…'), on: kind === 'trainer' && !s.control ? T('Verbonden, zonder weerstand te regelen', 'Connected, resistance not controlled') : T('Verbonden', 'Connected'), lost: T('Weg, we zoeken hem. Trap even, dan wordt hij wakker.', 'Lost, looking for it. Pedal to wake it up.') }[s.state];
+        return h('div', { class: 'field' }, h('i', { class: 'lamp ' + (s?.state || '') }), h('span', { class: 'grow' }, h('b', {}, s ? s.name : name), h('small', {}, state || hint)),
+          s ? btn(T('Loskoppelen', 'Disconnect'), () => sensors.forget(kind)) : btn(T('Verbinden', 'Connect'), () => pair(kind), { cls: kind === 'trainer' ? 'go' : '' }));
+      }),
+      supported() && h('p', { class: 'hint' }, T('Sluit eerst andere apps die je trainer gebruiken, zoals Zwift of Tacx Training.', 'First close other apps that use your trainer, such as Zwift or Tacx Training.')),
+      toggle(T('Proeftrainer', 'Demo trainer'), T('Rondkijken zonder fiets: de app trapt voor je', 'Look around without a bike: the app pedals for you'), !!sensors.demo, v => (v ? sensors.startDemo({ ftp: myFtp(), maxhr: me.maxhr }) : sensors.stopDemo())),
+    ];
+  });
+  d.addEventListener('close', () => off());
+}

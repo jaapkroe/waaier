@@ -1,0 +1,176 @@
+// The app: which screen shows, and what the room changes about it.
+import { sensors } from './ble/sensors.js';
+import { call } from './call.js';
+import { unpack } from './engine/route.js';
+import { net } from './net.js';
+import { home } from './screens/home.js';
+import { lobby } from './screens/lobby.js';
+import { profileSheet, sensorSheet } from './screens/me.js';
+import { rideScreen } from './screens/ride.js';
+import { list, summary } from './screens/rides.js';
+import { Session, keep, profile } from './session.js';
+import { Recorder } from './engine/recorder.js';
+import { me, saveMe, store } from './store.js';
+import { claim } from './strava.js';
+import { T, lang, note } from './ui.js';
+
+export const app = { screen: '', session: null, config: { offline: true }, roads: [], go, start, finish, open, refresh: () => shown?.refresh?.() };
+const root = document.getElementById('app');
+const SCREENS = { home, lobby, ride: rideScreen, summary, rides: list };
+let shown = null;
+
+// Every screen is made afresh: {el, refresh?, close?}.
+function go(name, arg, { push = true } = {}) {
+  shown?.close?.();
+  document.querySelectorAll('dialog').forEach(d => d.close());
+  app.screen = name;
+  document.body.dataset.screen = name;
+  shown = SCREENS[name](app, arg);
+  root.replaceChildren(shown.el);
+  root.scrollTop = 0;
+  const url = net.code ? '/' + net.code : '/';
+  const path = app.config.offline ? location.href : url;
+  if (push && (history.state?.screen !== name || location.pathname !== url)) history.pushState({ screen: name }, '', path);
+}
+
+addEventListener('popstate', () => {
+  if (document.querySelector('dialog[open]')) {
+    document.querySelectorAll('dialog').forEach(d => d.close());
+    history.pushState({ screen: app.screen }, '');
+  } else if (app.screen === 'ride') {
+    history.pushState({ screen: 'ride' }, '');
+    shown.leave();
+  } else if (app.screen === 'lobby') {
+    leaveRoom();
+  } else {
+    go('home', null, { push: false });
+  }
+});
+
+export function leaveRoom() {
+  call.hangup(false);
+  net.leave();
+  go('home');
+}
+
+// Into a room ('' makes one), after the first questions about the rider.
+function open(code) {
+  if (!me.name) { profileSheet(app, { first: true, then: () => open(code) }); return; }
+  note(T('Verbinden…', 'Connecting…'), { ms: 8000 });
+  net.join(code, profile());
+}
+
+// A ride alone, or the one the room has started.
+function start(solo, plan, route) {
+  app.session?.end();
+  app.session = new Session({ solo, plan, route });
+  go('ride');
+  wake();
+}
+
+async function finish() {
+  const s = app.session;
+  app.session = null;
+  lock?.release().catch(() => {});
+  lock = null;
+  const ride = await s.end().catch(() => null);
+  if (ride) go('summary', { ride, fresh: true });
+  else {
+    note(T('Te kort om te bewaren.', 'Too short to save.'));
+    go(net.room ? 'lobby' : 'home');
+  }
+}
+
+// ---------- the room ----------
+
+net.on('joined', () => {
+  document.getElementById('note').classList.remove('show');
+  call.joined();
+  net.profile(profile()); // a trainer may have come on meanwhile
+  if (app.screen !== 'ride' && app.screen !== 'summary') go('lobby');
+});
+let was = null;
+net.on('room', () => {
+  const r = net.room;
+  call.state(r);
+  const riding = r.phase === 'ride';
+  if (riding && !app.session && (was?.ride !== r.ride || was?.phase !== 'ride') && sameRoute(r)) {
+    start(false, r.plan, unpack(net.route));
+  } else if (!riding && app.session && !app.session.solo) {
+    note(T('De rit is gestopt.', 'The ride has ended.'));
+    finish();
+  }
+  if (!riding || app.session) was = { ride: r.ride, phase: r.phase };
+  shown?.refresh?.();
+});
+// The route comes in a message of its own, before or after the state.
+const sameRoute = r => !r.routeV || r.routeV === net.routeV;
+net.on('route', () => { if (net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) { start(false, net.room.plan, unpack(net.route)); was = { ride: net.room.ride, phase: 'ride' }; } shown?.refresh?.(); });
+net.on('rtc', m => call.rtc(m));
+net.on('lost', () => note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.'), { ms: 6000, kind: 'bad' }));
+net.on('error', ({ code, was: inRoom }) => {
+  note({
+    unknown: T('Deze code bestaat niet (meer). Vraag je groep om een nieuwe.', 'That code does not exist (any more). Ask your group for a new one.'),
+    full: T('De groep is vol: 8 rijders is het maximum.', 'The group is full: 8 riders is the maximum.'),
+    slow: T('Te vaak een verkeerde code. Probeer het over 10 minuten weer.', 'Too many wrong codes. Try again in 10 minutes.'),
+    elsewhere: T('Je rijdt nu mee op een ander scherm.', 'You joined on another screen.'),
+  }[code] || code, { ms: 6000, kind: 'bad' });
+  store.set('room', undefined);
+  if (inRoom) call.hangup(false);
+  if (app.session && !app.session.solo) finish();
+  else if (app.screen !== 'home') go('home');
+});
+
+let ready = false;
+sensors.watch(() => {
+  if (sensors.ready !== ready) { ready = sensors.ready; if (net.room) net.profile(profile()); }
+  shown?.refresh?.();
+});
+call.onchange(() => shown?.refresh?.());
+
+export function changeMe(patch) {
+  saveMe(patch);
+  if (net.room) net.profile(profile());
+  shown?.refresh?.();
+}
+
+// ---------- the device ----------
+
+let lock = null;
+async function wake() {
+  try { lock = await navigator.wakeLock?.request('screen'); } catch { /* the screen may sleep */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && app.session) wake(); });
+addEventListener('beforeunload', e => { if (app.session) e.preventDefault(); });
+
+// ---------- start ----------
+
+document.documentElement.lang = lang();
+app.sensors = () => sensorSheet(app);
+app.me = () => profileSheet(app);
+go('home', null, { push: false });
+history.replaceState({ screen: 'home' }, '');
+fetch('routes.json').then(r => r.json()).then(list => { app.roads = list; shown?.refresh?.(); }).catch(() => {});
+fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(async c => {
+  app.config = c;
+  const q = new URLSearchParams(location.search).get('strava');
+  if (q) {
+    history.replaceState(history.state, '', '/');
+    const ok = q === 'ok' && (await claim());
+    note(ok ? T('Strava is gekoppeld.', 'Strava is connected.') : T('Koppelen met Strava is niet gelukt.', 'Connecting to Strava did not work.'), { kind: ok ? '' : 'bad' });
+  }
+  const code = location.pathname.slice(1).toUpperCase();
+  if (/^[A-Z]{4}$/.test(code)) open(code);
+  shown?.refresh?.();
+}).catch(() => shown?.refresh?.());
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+// A ride that ended with the app, not with the finish.
+export function unfinished() {
+  const l = store.get('live');
+  return l?.rec.samples.length >= 60 && !app.session ? l : null;
+}
+export async function saveUnfinished(l) {
+  const ride = await keep(Recorder.from(l.rec), { lead: l.lead || 0, partners: [] });
+  if (ride) go('summary', { ride, fresh: true });
+}

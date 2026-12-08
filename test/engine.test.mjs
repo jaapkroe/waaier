@@ -1,0 +1,193 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { BIKE_LEN, draft, powerAt, speedAt, step } from '../web/js/engine/physics.js';
+import { Ride } from '../web/js/engine/ride.js';
+import * as W from '../web/js/engine/workout.js';
+import * as R from '../web/js/engine/route.js';
+import { Recorder, best, normalized, stats } from '../web/js/engine/recorder.js';
+
+const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
+
+// Riders that each move themselves, as on their phones; power by the second.
+function race(riders, secs, power, { grade = 0, act = () => {} } = {}) {
+  const dt = 0.1;
+  for (let i = 0; i < secs / dt; i++) {
+    act(i * dt, riders);
+    const seen = riders.map((r, id) => ({ id, d: r.d, v: r.v, off: r.off, pass: r.passing }));
+    riders.forEach((r, id) => r.step(dt, { power: power(id, i * dt), grade, others: seen.filter(o => o.id !== id) }));
+  }
+}
+// n riders in a line, already rolling at 200 W.
+const roll = (n, o = {}) => Array.from({ length: n }, (_, i) => Object.assign(new Ride({ ftp: 260, kg: 75, d: (n - i) * 2.4, ...o }), { v: 9.3, power: 200, usual: 200 }));
+const order = riders => riders.map((r, i) => [r.d, i]).sort((a, b) => b[0] - a[0]).map(x => x[1]).join('');
+
+test('speed is that of a real road', () => {
+  near(speedAt(200, 0, 75) * 3.6, 33.5, 1.5, '200 W on the flat');
+  near(speedAt(260, 0.08, 75) * 3.6, 12.9, 0.6, '260 W up 8%');
+  near(powerAt(speedAt(237, 0.03, 68), 0.03, 68), 237, 0.5);
+  let v = 0;
+  for (let i = 0; i < 1200; i++) v = step(v, 200, 0, 75, 1, 0.1);
+  near(v, speedAt(200, 0, 75), 0.05, 'two minutes after a standing start');
+});
+
+test('a wheel shelters, less with every metre, more in a longer line', () => {
+  near(draft(0), 0.62, 0.001);
+  assert.ok(draft(1) < draft(3) && draft(3) < draft(5.9));
+  assert.equal(draft(6.1), 1);
+  assert.ok(draft(0.5, 4) < draft(0.5, 2));
+});
+
+test('the rider behind holds the wheel on a quarter less power', () => {
+  const rs = roll(2);
+  race(rs, 240, id => (id ? 150 : 200));
+  assert.equal(order(rs), '01');
+  assert.ok(rs[0].d - rs[1].d < BIKE_LEN + 2, `gap ${rs[0].d - rs[1].d}`);
+  const alone = roll(2);
+  alone[0].d += 20;
+  race(alone, 240, id => (id ? 150 : 200));
+  assert.ok(alone[0].d - alone[1].d > 150, 'without the wheel that power is not enough');
+});
+
+test('equal legs sit on the wheel, pushing goes past and stays past', () => {
+  const rs = roll(2);
+  race(rs, 120, () => 200);
+  assert.equal(order(rs), '01', 'the same power does not ride over the wheel');
+  const before = rs[0].v;
+  race(rs, 25, id => (id ? 330 : 200));
+  assert.ok(rs[0].v > before - 0.3, 'who is passed does not brake');
+  assert.equal(order(rs), '10', 'a push takes the lead');
+  assert.ok(rs[1].d - rs[0].d >= BIKE_LEN);
+});
+
+test('the lead button needs the legs for it', () => {
+  const make = () => roll(2);
+  const strong = make();
+  race(strong, 60, () => 200);
+  strong[1].takeLead();
+  race(strong, 60, id => (id ? 260 : 200));
+  assert.equal(order(strong), '10');
+  const weak = make();
+  race(weak, 60, () => 200);
+  weak[1].takeLead();
+  race(weak, 60, id => (id ? 170 : 200));
+  assert.equal(order(weak), '01');
+  assert.equal(weak[1].lead, false, 'gives up, and may shelter again');
+});
+
+test('dropping back goes to the tail, the others ride on', () => {
+  const rs = roll(3);
+  race(rs, 60, () => 200);
+  assert.equal(order(rs), '012');
+  rs[0].dropBack();
+  race(rs, 60, () => 200);
+  assert.equal(order(rs), '120');
+  assert.equal(rs[0].off, false);
+  assert.ok(rs[1].d - rs[0].d < 15, 'and is still in the group');
+});
+
+test('two who attack at once do not stay side by side', () => {
+  for (const together of [false, true]) {
+    const rs = roll(3, { together });
+    rs[1].takeLead();
+    rs[2].takeLead();
+    race(rs, 120, () => 210);
+    const at = rs.map(r => r.d).sort((a, b) => b - a);
+    assert.ok(at[0] - at[1] > BIKE_LEN - 0.5 && at[1] - at[2] > BIKE_LEN - 0.5, `${together}: ${at.map(d => (d - at[0]).toFixed(1))}`);
+    assert.ok(rs.every(r => !r.passing));
+  }
+});
+
+test('equal effort: 80% of 160 W and of 320 W ride side by side', () => {
+  const rs = [new Ride({ ftp: 320, kg: 80, even: true, d: 2 }), new Ride({ ftp: 160, kg: 58, even: true })];
+  race(rs, 300, id => (id ? 128 : 256), { grade: 0.04 });
+  assert.ok(Math.abs(rs[0].d - rs[1].d) < 5);
+});
+
+test('kept together: a weak day stays in the group, the lead goes round', () => {
+  const rs = [0, 1, 2].map(i => new Ride({ ftp: 260, kg: 75, together: true, d: 5 - i * 2.4 })); // from a standstill
+  race(rs, 300, id => [230, 200, 110][id]);
+  assert.ok(Math.max(...rs.map(r => r.d)) - Math.min(...rs.map(r => r.d)) < 25);
+  const last = Number(order(rs)[2]);
+  rs[last].takeLead();
+  race(rs, 45, id => [230, 200, 110][id]);
+  assert.equal(order(rs)[0], String(last), 'the button needs no extra power');
+  race(rs, 60, id => [230, 200, 110][id]);
+  assert.equal(order(rs)[0], String(last), 'and the place is kept');
+  const second = Number(order(rs)[1]);
+  race(rs, 15, id => (id === second ? 350 : [230, 200, 110][id]));
+  assert.equal(order(rs)[0], String(second), 'until someone pushes past');
+});
+
+test('a workout gives each rider their own watts', () => {
+  const w = W.WORKOUTS.find(x => x.id === 'sweet');
+  assert.ok(W.WORKOUTS.every(W.valid));
+  const t = W.startOf(w, 1) + 60;
+  const a = W.at(w, t);
+  assert.equal(a.i, 1);
+  assert.equal(a.left, 540);
+  assert.equal(W.watts(260, a.p), 234);
+  assert.equal(W.watts(180, a.p, { level: 0.95, effort: 0.9 }), Math.round(180 * 0.9 * 0.95 * 0.9));
+  assert.ok(W.at(w, W.length(w) + 5).done);
+  near(W.at(w, 240).p, 0.585, 0.001, 'half of the warm-up');
+  assert.deepEqual([0.5, 0.7, 0.9, 1, 1.2, 1.3, 1.6].map(W.zone), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(W.elapsed({ pos: 10, at: 1000, run: true }, 6000), 15);
+  assert.equal(W.elapsed({ pos: 10, at: 1000, run: false }, 6000), 10);
+});
+
+test('the heart rate ceiling eases the watts and gives them back', () => {
+  const g = new W.HrGuard();
+  for (let i = 0; i < 60; i++) g.tick(170, 160);
+  near(g.x, 0.82, 0.001);
+  for (let i = 0; i < 400; i++) g.tick(150, 160);
+  assert.equal(g.x, 1);
+  for (let i = 0; i < 60; i++) g.tick(0, 160);
+  assert.equal(g.x, 1, 'no strap, no change');
+});
+
+test('a Zwift workout file', () => {
+  const w = W.fromZwo(`<workout_file><name>Tuesday &amp; co</name><workout><Warmup Duration="300" PowerLow="0.4" PowerHigh="0.75"/>
+    <SteadyState Duration="600" Power="0.88" Cadence="90"/><IntervalsT Repeat="3" OnDuration="30" OffDuration="15" OnPower="1.2" OffPower="0.5"/></workout></workout_file>`);
+  assert.equal(w.name, 'Tuesday & co');
+  assert.equal(w.steps.length, 8);
+  assert.deepEqual(w.steps[1], { s: 600, p: 0.88, rpm: 90 });
+  assert.equal(W.fromZwo('<html>'), null);
+});
+
+test('GPX in, the same road out, also over the wire', () => {
+  // 3 km north, up 5%, with 2 m of noise.
+  const pts = Array.from({ length: 151 }, (_, i) => `<trkpt lat="${51 + (i * 20) / 111195}" lon="5.9"><ele>${10 + i + (i % 2 ? 2 : 0)}</ele></trkpt>`).join('\n');
+  const g = R.parseGpx(`<gpx><metadata><name>file</name></metadata><trk><name>Klim</name><trkseg>${pts}</trkseg></trk></gpx>`);
+  assert.equal(g.name, 'Klim');
+  const r = R.build(g.name, g.points);
+  near(r.total, 3000, 5);
+  for (const road of [r, R.unpack(JSON.parse(JSON.stringify(R.pack(r))))]) {
+    const p = R.at(road, 1500);
+    near(p.grade, 0.05, 0.008, 'grade');
+    near(p.dir, 0, 0.5);
+    near(road.gain, 150, 12);
+    near(R.at(road, 3000 + 1500).grade, -0.05, 0.008, 'and back down');
+  }
+  assert.ok(R.build('flat', g.points.map(p => ({ ...p, ele: NaN }))).flat);
+  assert.equal(R.build('short', g.points.slice(0, 2)), null);
+  assert.equal(R.unpack({ lat: [1], lon: [1], ele: [1], step: 10 }), null);
+});
+
+test('our own roads', () => {
+  const roads = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url))).map(p => ({ id: p.id, ...R.unpack(p) }));
+  const by = id => roads.find(r => r.id === id);
+  near(by('alpe').gain, 1105, 25);
+  near(by('alpe').total, 13800, 30);
+  assert.ok(!by('alpe').loop && by('cauberg').loop && by('zevenheuvelen').loop && by('posbank').loop);
+  assert.ok(by('zeeland').gain < 45);
+});
+
+test('the numbers of a ride', () => {
+  assert.equal(normalized(Array(600).fill(200)), 200);
+  assert.equal(best([...Array(100).fill(100), ...Array(60).fill(300), ...Array(100).fill(100)], 60), 300);
+  const rec = new Recorder({ ftp: 200 });
+  for (let i = 0; i < 3600; i++) { rec.add({ power: 200, cadence: 90, hr: 150, v: 10, d: i * 10 }); rec.samples[i][0] = i; }
+  const s = stats(rec.samples, 200);
+  assert.equal(s.tss, 100);
+  assert.equal(s.kj, 720);
+});

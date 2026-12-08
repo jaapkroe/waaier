@@ -1,0 +1,134 @@
+// Workouts: steps in shares of FTP, so one plan fits everyone at the ride.
+// A step: {s: seconds, p: share of FTP or [from, to], rpm?, hr?} where hr is
+// a ceiling as a share of the rider's own maximum heart rate.
+
+const warm = (s = 480) => ({ s, p: [0.45, 0.72] });
+const cool = (s = 300) => ({ s, p: [0.6, 0.4] });
+const rep = (n, ...steps) => Array.from({ length: n }, () => steps).flat();
+const last = (n, work, rest) => [...rep(n - 1, work, rest), work];
+
+export const WORKOUTS = [
+  { id: 'easy', name: ['Rustig samen', 'Easy together'], steps: [warm(300), { s: 1800, p: 0.65, rpm: 88 }, cool()] },
+  { id: 'sweet', name: ['Sweetspot 3×10', 'Sweet spot 3×10'], steps: [warm(), ...last(3, { s: 600, p: 0.9 }, { s: 240, p: 0.55 }), cool()] },
+  { id: 'threshold', name: ['Drempel 4×8', 'Threshold 4×8'], steps: [warm(600), ...last(4, { s: 480, p: 1.02 }, { s: 180, p: 0.5 }), cool()] },
+  { id: 'overunder', name: ['Over en onder', 'Over-unders'], steps: [warm(), ...last(3, rep(3, { s: 120, p: 0.92 }, { s: 60, p: 1.08 }), [{ s: 240, p: 0.5 }]).flat(), cool()] },
+  { id: 'vo2', name: ['VO2max 5×3', 'VO2max 5×3'], steps: [warm(600), ...last(5, { s: 180, p: 1.15, rpm: 95 }, { s: 180, p: 0.45 }), cool()] },
+  { id: 'short', name: ['30/15’s', '30/15s'], steps: [warm(600), ...last(2, rep(10, { s: 30, p: 1.25 }, { s: 15, p: 0.5 }), [{ s: 240, p: 0.45 }]).flat(), cool()] },
+  { id: 'cadence', name: ['Souplesse', 'High cadence'], steps: [warm(300), ...last(5, { s: 180, p: 0.7, rpm: 105 }, { s: 120, p: 0.6, rpm: 85 }), cool()] },
+  { id: 'ramp', name: ['FTP-test (ramp)', 'FTP test (ramp)'], test: true, steps: [{ s: 300, p: 0.45 }, ...Array.from({ length: 20 }, (_, i) => ({ s: 60, p: round2(0.5 + i * 0.06) })), cool()] },
+];
+
+function round2(x) { return Math.round(x * 100) / 100; }
+
+export const length = w => w.steps.reduce((a, b) => a + b.s, 0);
+
+// The start of step i, in seconds.
+export const startOf = (w, i) => w.steps.slice(0, i).reduce((a, b) => a + b.s, 0);
+
+// Where second t of the workout is: the step, what is left of it, its share.
+export function at(w, t) {
+  let from = 0;
+  for (let i = 0; i < w.steps.length; i++) {
+    const step = w.steps[i];
+    if (t < from + step.s) {
+      const x = Math.max(0, t - from) / step.s;
+      const p = Array.isArray(step.p) ? step.p[0] + (step.p[1] - step.p[0]) * x : step.p;
+      return { i, step, left: from + step.s - Math.max(0, t), p, done: false };
+    }
+    from += step.s;
+  }
+  const step = w.steps[w.steps.length - 1];
+  return { i: w.steps.length, step, left: 0, p: 0.45, done: true };
+}
+
+// One rider's watts: the plan, the coach's level for all and for this rider,
+// and the rider's own effort today.
+export function watts(ftp, share, { level = 1, adj = 1, effort = 1, guard = 1 } = {}) {
+  const x = ftp * share * level * adj * effort * guard;
+  return Math.round(Math.min(ftp * 2.5, Math.max(30, x)));
+}
+
+// The seven training zones (Coggan), 1 to 7, for a share of FTP.
+export function zone(share) {
+  return [0.55, 0.75, 0.9, 1.05, 1.2, 1.5].filter(z => share > z).length + 1;
+}
+
+// Someone who does not know their FTP picks a level: W/kg.
+export const LEVELS = [['new', 1.7], ['some', 2.4], ['fit', 3.1], ['race', 3.9]];
+export const ftpFor = (level, kg) => Math.round(((LEVELS.find(l => l[0] === level) || LEVELS[1])[1] * kg) / 5) * 5;
+
+// The ramp test: 75% of the best minute.
+export const rampFtp = best60 => Math.round(best60 * 0.75);
+
+// Keeps a rider under a heart rate: 10 s above the ceiling takes 3% off the
+// watts, again every 10 s; 20 s at 4 beats below gives 2% back. Heart rate
+// answers slowly, so faster steps would swing. Call once a second.
+export class HrGuard {
+  constructor() { this.x = 1; this.over = 0; this.under = 0; }
+
+  tick(hr, ceiling) {
+    if (!ceiling) { this.x = 1; this.over = this.under = 0; return this.x; }
+    if (!hr) return this.x;
+    this.over = hr > ceiling ? this.over + 1 : 0;
+    this.under = hr <= ceiling - 4 ? this.under + 1 : 0;
+    if (this.over >= 10) { this.x = Math.max(0.55, this.x - 0.03); this.over = 0; }
+    if (this.under >= 20) { this.x = Math.min(1, this.x + 0.02); this.under = 0; }
+    return this.x;
+  }
+}
+
+// Legs that stall under a fixed target cannot get going again: under 50 rpm
+// for 3 s halves the target, above 60 rpm it comes back by a tenth a second.
+// Call once a second.
+export class ErgEase {
+  constructor() { this.x = 1; this.slow = 0; }
+
+  tick(cadence) {
+    if (cadence === undefined) return (this.x = 1);
+    this.slow = cadence < 50 ? this.slow + 1 : 0;
+    if (this.slow >= 3) this.x = 0.5;
+    else if (cadence > 60) this.x = Math.min(1, this.x + 0.1);
+    return this.x;
+  }
+}
+
+// The workout's clock as the server keeps it: {pos, at, run}; `now` in the
+// server's time, ms.
+export const elapsed = (c, now) => (c ? c.pos + (c.run ? Math.max(0, now - c.at) / 1000 : 0) : 0);
+
+// A workout from elsewhere (a Zwift .zwo file). Text in, workout out, or null.
+export function fromZwo(xml) {
+  const body = /<workout>([\s\S]*?)<\/workout>/i.exec(xml)?.[1];
+  if (!body) return null;
+  const name = unxml(/<name>([\s\S]*?)<\/name>/i.exec(xml)?.[1]?.trim() || 'Workout').slice(0, 40);
+  const steps = [];
+  for (const m of body.matchAll(/<(Warmup|Cooldown|Ramp|SteadyState|IntervalsT|FreeRide|MaxEffort)\b([^>]*)>/gi)) {
+    const a = k => { const v = new RegExp(`\\b${k}="([^"]*)"`, 'i').exec(m[2]); return v ? Number(v[1]) : undefined; };
+    const add = (s, p, rpm) => { if (s > 0) steps.push({ s: Math.round(s), p, ...(rpm ? { rpm: Math.round(rpm) } : {}) }); };
+    const lo = a('PowerLow');
+    const hi = a('PowerHigh');
+    switch (m[1].toLowerCase()) {
+      case 'warmup': case 'cooldown': case 'ramp': add(a('Duration'), [round2(lo ?? 0.5), round2(hi ?? 0.7)], a('Cadence')); break;
+      case 'steadystate': add(a('Duration'), round2(a('Power') ?? ((lo ?? 0.6) + (hi ?? lo ?? 0.6)) / 2), a('Cadence')); break;
+      case 'intervalst':
+        for (let i = 0; i < Math.min(60, a('Repeat') || 1); i++) {
+          add(a('OnDuration'), round2(a('OnPower') ?? 1), a('Cadence'));
+          add(a('OffDuration'), round2(a('OffPower') ?? 0.5), a('CadenceResting'));
+        }
+        break;
+      case 'maxeffort': add(a('Duration'), 1.5); break;
+      default: add(a('Duration'), 0.6);
+    }
+  }
+  return valid({ name, steps }) ? { name, steps } : null;
+}
+
+const unxml = s => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+
+// A workout from a friend's phone or a file is checked before it is used.
+export function valid(w) {
+  const num = (x, lo, hi) => typeof x === 'number' && x >= lo && x <= hi;
+  return !!w && Array.isArray(w.steps) && w.steps.length > 0 && w.steps.length <= 300 &&
+    w.steps.every(s => num(s.s, 1, 14400) && (Array.isArray(s.p) ? s.p.length === 2 && s.p.every(p => num(p, 0, 3)) : num(s.p, 0, 3)) &&
+      (s.rpm === undefined || num(s.rpm, 30, 200)) && (s.hr === undefined || num(s.hr, 0.4, 1)));
+}
