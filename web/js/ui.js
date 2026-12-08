@@ -30,6 +30,7 @@ const PATHS = {
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', heart: 'M12 20S4 14.5 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5.500-8 11-8 11z',
   share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', flag: 'M6 21V4h11l-2 4 2 4H6',
   link: 'M9 15l6-6M8 11l-2 2a3.500 3.500 0 0 0 5 5l2-2M16 13l2-2a3.500 3.500 0 0 0-5-5l-2 2', check: 'M5 13l4 4L19 7', list: 'M5 6h14M5 12h14M5 18h14',
+  edit: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3', bars: 'M5 19v-6M10 19V6M15 19v-9M20 19v-4',
   target: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', download: 'M12 4v11M8 11l4 4 4-4M5 20h14',
 };
 export function icon(name) {

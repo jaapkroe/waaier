@@ -16,16 +16,19 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **Drafting**: up to 49% less wind in the line. Push, and you take the lead.
 - **Roads**: five routes, or your own GPX, with street photos where there are
   any and a drawn road where there are none.
-- **Workouts**: eight to start with, make your own, or open a Zwift `.zwo`.
-- **Results**: to Strava, or as a FIT file for Garmin Connect. Rides stay on
-  your device.
+- **Workouts**: eight to start with, change one, build your own from blocks
+  and intervals, or open a Zwift `.zwo`.
+- **Results**: to Strava, or as a FIT file that you import at Garmin Connect
+  (it has no other way in). Rides stay on your device.
 
 ## What it runs on
 
 Connecting a trainer needs Web Bluetooth: Chrome or Edge on Android, Windows,
 macOS, ChromeOS, and Linux (there, switch on
 `chrome://flags/#enable-experimental-web-platform-features` if the button does
-nothing). **Not on an iPhone or iPad**: there you can join, call and coach.
+nothing). Safari on an iPhone or iPad has no Bluetooth: there you can
+join, call and coach. [Bluefy](https://apps.apple.com/app/id1492822055), a free
+browser that does have it, should let you ride; not tested yet.
 
 Trainers that speak FTMS (most since about 2019) or Tacx's FE-C over
 Bluetooth are controlled; one that only sends its power can ride along.

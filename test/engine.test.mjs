@@ -135,6 +135,14 @@ test('a workout gives each rider their own watts', () => {
   assert.equal(W.elapsed({ pos: 10, at: 1000, run: false }, 6000), 10);
 });
 
+test('a workout in blocks, and back', () => {
+  for (const w of W.WORKOUTS) assert.deepEqual(W.expand(W.blocksOf(w.steps)), w.steps, w.id);
+  const b = W.blocksOf(W.WORKOUTS.find(w => w.id === 'vo2').steps);
+  assert.deepEqual(b.map(x => [x.n, x.steps.length]), [[1, 1], [4, 2], [1, 1], [1, 1]], 'warm-up, 4 × on and off, the last one on, cool-down');
+  assert.equal(W.load({ steps: [{ s: 3600, p: 1 }] }), 100);
+  assert.equal(W.load({ steps: [{ s: 3600, p: [0.5, 0.5] }] }), 25);
+});
+
 test('the heart rate ceiling eases the watts and gives them back', () => {
   const g = new W.HrGuard();
   for (let i = 0; i < 60; i++) g.tick(170, 160);

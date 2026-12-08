@@ -1,6 +1,7 @@
 // Workouts: steps in shares of FTP, so one plan fits everyone at the ride.
 // A step: {s: seconds, p: share of FTP or [from, to], rpm?, hr?} where hr is
 // a ceiling as a share of the rider's own maximum heart rate.
+import { normalized } from './recorder.js';
 
 const warm = (s = 480) => ({ s, p: [0.45, 0.72] });
 const cool = (s = 300) => ({ s, p: [0.6, 0.4] });
@@ -46,6 +47,34 @@ export function at(w, t) {
 export function watts(ftp, share, { level = 1, adj = 1, effort = 1, guard = 1 } = {}) {
   const x = ftp * share * level * adj * effort * guard;
   return Math.round(Math.min(ftp * 2.5, Math.max(30, x)));
+}
+
+// How a workout is made: blocks of steps, each ridden n times over.
+export const expand = blocks => blocks.flatMap(b => Array.from({ length: b.n }, () => structuredClone(b.steps)).flat());
+
+// The blocks of a workout that has only steps: what comes back right after
+// itself, up to four steps long, is one block ridden more than once.
+export function blocksOf(steps) {
+  const key = steps.map(s => JSON.stringify([s.s, s.p, s.rpm, s.hr]));
+  const out = [];
+  for (let i = 0; i < steps.length;) {
+    let best = { len: 1, n: 1 };
+    for (let len = 1; len <= 4; len++) {
+      let n = 1;
+      while (i + (n + 1) * len <= steps.length && key.slice(i, i + len).every((k, j) => k === key[i + n * len + j])) n++;
+      if (n > 1 && n * len > best.n * best.len) best = { len, n };
+    }
+    out.push({ n: best.n, steps: structuredClone(steps.slice(i, i + best.len)) });
+    i += best.n * best.len;
+  }
+  return out;
+}
+
+// The training load (TSS) of a workout ridden as planned, counted as after a
+// ride. In thousandths of FTP, as normalized() rounds.
+export function load(w) {
+  const p = w.steps.flatMap(({ s, p: x }) => Array.from({ length: s }, (_, i) => 1000 * (Array.isArray(x) ? x[0] + ((x[1] - x[0]) * i) / s : x)));
+  return Math.round((p.length * (normalized(p) / 1000) ** 2) / 36);
 }
 
 // The seven training zones (Coggan), 1 to 7, for a share of FTP.

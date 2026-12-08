@@ -33,11 +33,20 @@ export function summary(app, { ride, fresh }) {
     sending = '';
     refresh();
   };
-  const save = () => {
-    const a = h('a', { href: URL.createObjectURL(new Blob([encode(ride)], { type: 'application/octet-stream' })), download: `waaier-${new Date(ride.id).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.fit` });
+  // The name has the local time, so it is easy to find among the downloads.
+  const two = n => String(n).padStart(2, '0');
+  const t = new Date(ride.id);
+  const name = `waaier-${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}-${two(t.getHours())}${two(t.getMinutes())}.fit`;
+  const file = new File([encode(ride)], name, { type: 'application/octet-stream' });
+  // An iPhone shares any file; Chrome on Android refuses FIT, and saves it.
+  const shares = !!navigator.canShare?.({ files: [file] });
+  const save = async () => {
+    if (shares) { try { await navigator.share({ files: [file] }); } catch { /* closed */ } return; }
+    const a = h('a', { href: URL.createObjectURL(file), download: name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   };
+  const garmin = () => { save(); if (!shares) window.open(GARMIN, '_blank', 'noopener'); };
 
   function refresh() {
     fill(el,
@@ -51,8 +60,11 @@ export function summary(app, { ride, fresh }) {
         s.hr > 0 && stat(s.hr, 'bpm', T('hartslag', 'heart rate')), s.cadence > 0 && stat(s.cadence, 'rpm', T('trapfrequentie', 'cadence')), s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
       h('div', { class: 'send' },
         app.config.strava && (ride.strava ? h('p', { class: 'done' }, T('Op Strava gezet', 'On Strava')) : btn(sending || (linked() ? T('Zet op Strava', 'Send to Strava') : T('Koppel Strava', 'Connect Strava')), strava, { cls: 'go wide', disabled: !!sending })),
-        btn(T('Bewaar als FIT-bestand', 'Save as FIT file'), save, { ic: 'download', cls: 'wide' }),
-        h('p', { class: 'hint' }, T('Garmin neemt ritten alleen als bestand aan. Bewaar het FIT-bestand en kies het op ', 'Garmin only takes rides as a file. Save the FIT file and pick it at '), h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('Garmin Connect, gegevens importeren', 'Garmin Connect, import data')), '.')));
+        btn(T('Zet op Garmin', 'Send to Garmin'), garmin, { cls: 'wide' + (app.config.strava ? '' : ' go') }),
+        h('p', { class: 'hint' }, shares ? [T('Kies ‘Bewaar in Bestanden’. Open daarna ', 'Choose ‘Save to Files’. Then open '), h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('importeren bij Garmin', 'import at Garmin')), T(' en kies ', ' and pick '), h('b', {}, name), '.']
+          : [T('Bewaart de rit en opent importeren bij Garmin. Kies daar ', 'Saves the ride and opens import at Garmin. There, pick '), h('b', {}, name), '.']),
+        h('p', { class: 'hint' }, T('Een geïmporteerde rit telt bij Garmin niet mee voor je trainingsbelasting. Moet dat wel, neem hem dan ook op met je horloge.', 'At Garmin an imported ride does not count for your training load. If it should, record it on your watch as well.')),
+        btn(shares ? T('Deel het FIT-bestand', 'Share the FIT file') : T('Bewaar alleen het FIT-bestand', 'Only save the FIT file'), save, { ic: shares ? 'share' : 'download', cls: 'wide' })));
   }
   refresh();
   return { el, refresh };

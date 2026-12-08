@@ -33,7 +33,7 @@ try {
   await a.page.getByRole('radio', { name: 'Training' }).click();
   await a.page.getByRole('button', { name: /Wijzig/ }).first().click();
   await shot(a, 'workouts-phone');
-  await a.page.getByRole('button', { name: /VO2max/ }).click();
+  await a.page.getByRole('button', { name: /^VO2max/ }).click();
   await a.page.getByRole('button', { name: /Geen coach/ }).click();
   await a.page.locator('dialog').getByRole('button', { name: 'Sanne' }).click();
   await until('Sanne coaches', () => peek(s.page, '(app, net) => net.room.coach === net.you'));

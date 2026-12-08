@@ -51,6 +51,45 @@ try {
   await demo(s.page);
   await until('and goes on', () => peek(s.page, '(app) => app.session.clock.run'));
   console.log('ok  alone: next step, undo, and the workout waits while nobody pedals');
+
+  // A workout of one's own: built, saved, ridden, and found back.
+  const w = await rider(b, 'Bouwer', { ftp: 200 });
+  all.push(w);
+  w.page.on('dialog', d => d.accept());
+  const press = (name, o = {}) => w.page.getByRole('button', { name, exact: true, ...o }).click();
+  const made = () => w.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.workouts') || '[]'));
+  await demo(w.page);
+  await press('Trainingen');
+  await press('Maak je eigen training');
+  await w.page.getByLabel('Naam').fill('Dinsdag');
+  await press('Herhaal: meer');
+  await w.page.getByRole('button', { name: 'Vermogen: meer' }).first().click();
+  await w.page.getByRole('button', { name: 'Trappen en hartslag' }).first().click();
+  await w.page.getByRole('button', { name: 'Trappen: meer' }).first().click();
+  await w.page.getByRole('button', { name: 'Hartslag: meer' }).first().click();
+  const minus = w.page.getByRole('button', { name: 'Vermogen: minder' }).nth(1);
+  await minus.scrollIntoViewIfNeeded();
+  await minus.hover();
+  await w.page.mouse.down(); await sleep(700); await w.page.mouse.up();
+  await press('Blok');
+  await press('Eerder');
+  await press('Bewaar training');
+  const [own] = await made();
+  assert.equal(own.name, 'Dinsdag');
+  assert.deepEqual(own.blocks.map(x => x.n), [1, 1, 5, 1], 'warm-up, the block moved up, five times, cool-down');
+  assert.equal(own.steps.length, 13);
+  assert.deepEqual(own.steps[2], { s: 180, p: 1.11, rpm: 90, hr: 0.85 });
+  assert.ok(own.steps[3].p < 0.46, `held: ${own.steps[3].p}`);
+  await press('Start');
+  await until('it is ridden', () => peek(w.page, '(app) => app.session?.elapsed > 1 && app.session.plan.workout.steps.length === 13'));
+  await press('Stop');
+  await press(/Stop en bewaar/);
+  await w.page.getByRole('button', { name: 'Terug' }).click().catch(() => {});
+  await press('Trainingen');
+  await press('Dinsdag aanpassen');
+  await press('Verwijder training');
+  assert.equal((await made()).length, 0);
+  console.log('ok  a workout of one’s own: built, saved, ridden, changed, deleted');
   assert.deepEqual(all.flatMap(r => r.errors), []);
 } catch (e) {
   console.error('FAILED', e.message, all.flatMap(r => r.errors));

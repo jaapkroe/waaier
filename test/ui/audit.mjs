@@ -74,7 +74,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Alleen rijden/); await see('solo');
   await page.getByRole('radio', { name: 'Training' }).click();
   await tap(/Wijzig/); await see('workouts');
-  await tap(/Maak er zelf/); await see('editor'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await tap(/Maak je eigen/); await see('editor'); await page.getByRole('button', { name: 'Warming-up', exact: true }).click(); await tap('Trappen en hartslag'); await see('editor-ramp'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes'); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
   await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');

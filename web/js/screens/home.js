@@ -4,7 +4,7 @@ import { saveUnfinished, unfinished } from '../main.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, fill, fmt, h, icon, sheet } from '../ui.js';
 import { World } from '../view/world.js';
-import { soloSheet } from './lobby.js';
+import { soloSheet, workoutSheet } from './lobby.js';
 
 export function home(app) {
   const canvas = h('canvas', { class: 'scene', 'aria-hidden': 'true' });
@@ -26,8 +26,9 @@ export function home(app) {
     fill(foot,
       left && h('div', { class: 'board alert' }, h('p', {}, T(`Er staat nog een rit van ${fmt.time(left.rec.samples.length)} open.`, `There is an unfinished ride of ${fmt.time(left.rec.samples.length)}.`)),
         h('div', { class: 'row' }, btn(T('Bewaren', 'Save'), () => saveUnfinished(left), { cls: 'go' }), btn(T('Weggooien', 'Discard'), () => { store.set('live', undefined); refresh(); }))),
-      h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp ' + (t?.state || (sensors.demo ? 'on' : '')) }),
+      h('button', { type: 'button', class: 'board line first', onclick: app.sensors }, h('i', { class: 'lamp ' + (t?.state || (sensors.demo ? 'on' : '')) }),
         h('span', {}, t ? t.name : sensors.demo ? T('Proeftrainer', 'Demo trainer') : T('Trainer verbinden', 'Connect your trainer'))),
+      h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => soloSheet(app, w)) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
       h('button', { type: 'button', class: 'board line', onclick: () => app.go('rides') }, icon('list'), h('span', {}, T('Mijn ritten', 'My rides'))));
   };
   refresh();

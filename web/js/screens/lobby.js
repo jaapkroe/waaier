@@ -2,7 +2,7 @@
 import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { build, pack, parseGpx, unpack } from '../engine/route.js';
-import { WORKOUTS, fromZwo, length } from '../engine/workout.js';
+import { WORKOUTS, fromZwo, length, load } from '../engine/workout.js';
 import { leaveRoom } from '../main.js';
 import { net } from '../net.js';
 import { myFtp } from '../session.js';
@@ -39,10 +39,12 @@ const top = w => Math.max(...w.steps.map(s => (Array.isArray(s.p) ? Math.max(...
 
 // ---------- a ride alone ----------
 
-export function soloSheet(app) {
-  if (!me.name) { profileSheet(app, { first: true, then: () => soloSheet(app) }); return; }
+// workout: one picked beforehand.
+export function soloSheet(app, workout) {
+  if (!me.name) { profileSheet(app, { first: true, then: () => soloSheet(app, workout) }); return; }
   const last = store.get('solo') || { plan: { ...DEFAULT, bots: 2 }, road: null };
   let { plan, road } = last;
+  if (workout) plan = { ...plan, mode: 'workout', workout };
   if (!road && plan.route !== 'open') road = app.roads.find(r => r.id === plan.route) || null;
   sheet(T('Alleen rijden', 'Ride alone'), (draw, close) => {
     const save = () => { store.set('solo', { plan, road: plan.route === 'gpx' ? road : null }); draw(); };
@@ -57,19 +59,25 @@ export function soloSheet(app) {
 
 // ---------- workouts and routes ----------
 
-function workoutSheet(app, done) {
-  sheet(T('Kies een training', 'Pick a workout'), (draw, close) => {
+// done(workout) with the one picked, or just made.
+export function workoutSheet(app, done) {
+  sheet(T('Trainingen', 'Workouts'), (draw, close) => {
     const mine = store.get('workouts') || [];
-    const row = (w, extra) => h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', onclick: () => { close(); done(plain(w)); } }, h('span', { class: 'grow' }, h('b', {}, nameOf(w)), h('small', {}, fmt.time(length(w)))), bars(w, { small: true })), extra);
-    const keepNew = w => { store.set('workouts', [...mine, w]); draw(); };
+    const pick = w => { close(); done(plain(w)); };
+    const keep = w => store.set('workouts', [w, ...mine]);
+    const row = (w, label, edit) => h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', onclick: () => pick(w) }, h('span', { class: 'grow' }, h('b', {}, nameOf(w)), h('small', {}, `${fmt.time(length(w))}, ${load(w)} TSS`)), bars(w, { small: true })), btn(label, edit, { ic: 'edit', bare: true, cls: 'quiet' }));
+    const made = w => { keep(w); pick(w); };
     const file = h('input', { type: 'file', accept: '.zwo', hidden: true, onchange: async () => {
       const w = fromZwo(await file.files[0].text());
-      if (w) keepNew(w); else note(T('Dit is geen .zwo-training.', 'This is not a .zwo workout.'), { kind: 'bad' });
+      if (w) { keep(w); draw(); } else note(T('Dit is geen .zwo-training.', 'This is not a .zwo workout.'), { kind: 'bad' });
     } });
     return [
-      h('div', { class: 'row' }, btn(T('Maak er zelf een', 'Make your own'), () => editor(null, keepNew), { ic: 'plus' }), btn(T('Open .zwo-bestand', 'Open .zwo file'), () => file.click()), file),
-      mine.map((w, i) => row(w, btn(T('Aanpassen', 'Edit'), () => editor(w, x => { store.set('workouts', x ? mine.map((o, k) => (k === i ? x : o)) : mine.filter((_, k) => k !== i)); draw(); }, true), { ic: 'gear', bare: true, cls: 'quiet' }))),
-      WORKOUTS.map(w => row(w)),
+      btn(T('Maak je eigen training', 'Make your own workout'), () => editor(null, made), { ic: 'plus', cls: 'go wide' }),
+      mine.length > 0 && h('h3', {}, T('Van jou', 'Yours')),
+      mine.map((w, i) => row(w, T(`${nameOf(w)} aanpassen`, `Edit ${nameOf(w)}`), () => editor(w, x => { store.set('workouts', x ? mine.map((o, k) => (k === i ? x : o)) : mine.filter((_, k) => k !== i)); draw(); }, true))),
+      h('h3', {}, T('Klaar om te rijden', 'Ready to ride')),
+      WORKOUTS.map(w => row(w, T(`Eigen versie van ${nameOf(w)} maken`, `Make your own version of ${nameOf(w)}`), () => editor({ name: T(`${nameOf(w)}, mijn versie`, `${nameOf(w)}, my version`), steps: w.steps }, made))),
+      btn(T('Open een .zwo-bestand van Zwift', 'Open a Zwift .zwo file'), () => file.click(), { cls: 'wide' }), file,
     ];
   });
 }

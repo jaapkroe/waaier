@@ -97,9 +97,23 @@ a { color: var(--go-dark); font-weight: 600; }
 .graph.tall { height: 130px; }
 .graph .ftp { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
 .hills polygon { fill: #7fb98a; }
-.steps { list-style: none; margin: 0; padding: 0; }
-.steps li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; padding: 8px 0; border-top: 2px solid var(--sky); }
-.ramp { min-width: 150px; text-align: center; font-weight: 600; }
+.blocks, .edit-steps { list-style: none; margin: 0; padding: 0; }
+.block { border-top: 2px solid var(--sky); }
+.block.open { background: #f4f9fb; border-radius: 10px; padding: 0 8px 12px; }
+.chip { width: 14px; align-self: stretch; margin: 8px 0; border-radius: 4px; flex: none; }
+.block-edit { display: flex; flex-direction: column; gap: 10px; }
+.edit-step { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 12px 0; border-top: 2px solid var(--line); }
+.edit-step.ramp > .dial:first-child, .edit-step > .row { grid-column: 1 / -1; }
+.edit-step > .row { justify-content: space-between; flex-wrap: nowrap; }
+.edit-step > .row .btn { padding: 4px 8px; }
+.edit-top .graph { height: 96px; cursor: pointer; }
+.dial { display: flex; align-items: center; min-height: 60px; background: #fff; border: 2px solid var(--line); border-radius: 10px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dial .btn { min-width: 46px; min-height: 56px; padding: 0; border: 0; background: none; box-shadow: none; }
+.dial output { flex: 1; min-width: 48px; text-align: center; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.dial output small { display: block; font-size: 13px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.dial .own { display: block; font-size: 13px; font-weight: 600; color: var(--soft); }
+.adds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.adds .btn { padding: 4px 8px; }
 
 /* ---------- home: the signpost ---------- */
 .home { position: relative; min-height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: calc(14px + var(--t)) calc(18px + var(--r)) calc(18px + var(--b)) calc(18px + var(--l)); overflow: hidden; }
@@ -121,7 +135,7 @@ a { color: var(--go-dark); font-weight: 600; }
 .sign:focus-visible { outline: none; box-shadow: inset 0 0 0 5px #1f6feb; }
 .home-foot { width: min(560px, 100%); margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .home-foot .line { font-weight: 600; line-height: 1.2; gap: 8px; padding: 8px 12px; }
-.home-foot .alert { grid-column: 1 / -1; }
+.home-foot .alert, .home-foot .first { grid-column: 1 / -1; }
 @media (orientation: landscape) and (min-width: 640px) {
   .post { margin: auto 0 auto 4vw; }
   .home-foot { margin: 0 0 0 4vw; width: min(440px, 100%); }
@@ -131,6 +145,8 @@ a { color: var(--go-dark); font-weight: 600; }
   .home h1 { font-size: 26px; }
   .post { gap: 6px; padding: 4px 0; }
   .sign { min-height: 62px; padding-top: 8px; padding-bottom: 6px; }
+  .home-foot { grid-template-columns: repeat(3, 1fr); width: min(600px, 100%); }
+  .home-foot .first { grid-column: auto; }
   .home-foot .line { min-height: 48px; padding: 4px 12px; }
 }
 

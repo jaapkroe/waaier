@@ -12,6 +12,8 @@ function within(ms, what, promise) {
   let timer;
   return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(new Error(`${what}: no answer`)), ms); })]).finally(() => clearTimeout(timer));
 }
+// Older browsers, and perhaps Bluefy on an iPhone, only know writeValue.
+const send = (c, b) => (c.writeValueWithResponse ? c.writeValueWithResponse(b) : c.writeValue(b));
 const SERVICES = [U.ftms, U.fec, U.power, U.csc, U.hr];
 const FILTERS = {
   // A Tacx with FE-C may only announce its name, and a prefix minds capitals.
@@ -124,7 +126,7 @@ class Sensors {
           [U.fec, async () => {
             await on(U.fec, U.fecData, fecData);
             const c = await within(STEP_MS, 'fec write', service(U.fec).getCharacteristic(U.fecWrite));
-            slot.write = b => (c.properties.write ? c.writeValueWithResponse(b) : c.writeValueWithoutResponse(b));
+            slot.write = b => (c.properties.write ? send(c, b) : c.writeValueWithoutResponse(b));
             slot.control = 'fec';
           }],
           [U.power, () => on(U.power, U.powerData, v => cyclingPower(v, crank))],
@@ -163,8 +165,8 @@ class Sensors {
       if (v.getUint8(2) === 5) { this.sent = ''; slot.ask = true; }
     });
     slot.write = async b => {
-      if (slot.ask) { slot.ask = false; await c.writeValueWithResponse(tell.request()); await c.writeValueWithResponse(tell.start()); }
-      await c.writeValueWithResponse(b);
+      if (slot.ask) { slot.ask = false; await send(c, tell.request()); await send(c, tell.start()); }
+      await send(c, b);
     };
     slot.ask = true;
     slot.control = 'ftms';

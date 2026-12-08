@@ -63,7 +63,7 @@ export function sensorSheet(app) {
     };
     return [
       !supported() && h('div', { class: 'board alert' }, h('p', {}, /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-        ? T('Safari kan geen trainer verbinden. Meekijken, bellen en coachen kan wel. Fietsen kan met Chrome op een Android-telefoon of een computer.', 'Safari cannot connect a trainer. Watching, calling and coaching do work. To ride, use Chrome on an Android phone or a computer.')
+        ? T('Safari kan geen trainer verbinden. Meekijken, bellen en coachen kan wel. Zelf fietsen: open deze pagina in Bluefy, een gratis browser uit de App Store die Bluetooth kan. Of gebruik Chrome op een Android-telefoon of computer.', 'Safari cannot connect a trainer. Watching, calling and coaching do work. To ride: open this page in Bluefy, a free browser from the App Store that has Bluetooth. Or use Chrome on an Android phone or computer.')
         : T('Deze browser kan geen trainer verbinden. Gebruik Chrome of Edge.', 'This browser cannot connect a trainer. Use Chrome or Edge.'))),
       supported() && KINDS().map(([kind, name, hint]) => {
         const s = sensors.slots[kind];
