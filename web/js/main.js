@@ -55,6 +55,7 @@ export function leaveRoom() {
 
 // Into a room ('' makes one), after the first questions about the rider.
 function open(code) {
+  if (app.config.offline) { note(T('De server is niet bereikbaar. Alleen rijden kan wel.', 'The server cannot be reached. Riding alone does work.'), { ms: 5000, kind: 'bad' }); return; }
   if (!me.name) { profileSheet(app, { first: true, then: () => open(code) }); return; }
   note(T('Verbinden…', 'Connecting…'), { ms: 8000 });
   net.join(code, profile());
