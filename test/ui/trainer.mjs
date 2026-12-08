@@ -17,7 +17,7 @@ const fake = kind => {
   const fec = service('6e40fec1-b5a3-f393-e0a9-e50e24dcca9e', { '6e40fec2-b5a3-f393-e0a9-e50e24dcca9e': char(0, [0xa4, 9, 0x4e, 5, 25, 7, 88, 0, 0, 0xfa, 0x60, 0x30, 0], 250), '6e40fec3-b5a3-f393-e0a9-e50e24dcca9e': char(0) });
   const device = Object.assign(new EventTarget(), { name: 'Tacx Neo 2T' });
   device.gatt = { connected: false, disconnect() { this.connected = false; }, connect: async () => { if (kind === 'deaf') await new Promise(() => {}); device.gatt.connected = true; return { getPrimaryServices: async () => [ftms, fec] }; } };
-  Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => device } });
+  Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; return device; } } });
 };
 
 const stop = await serve();
@@ -29,8 +29,12 @@ try {
     await r.page.evaluate(fake, kind);
     const { page } = r;
     await page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
-    await page.getByRole('button', { name: 'Verbinden', exact: true }).first().click({ noWaitAfter: true, timeout: 4000 });
+    // The FE-C one is found among all devices, the others by what they announce.
+    await page.getByRole('button', { name: kind === 'fec' ? /Toon alles/ : /^Verbinden$/ }).first().click({ noWaitAfter: true, timeout: 4000 });
     await answers(page, kind);
+    const asked = await page.evaluate(() => window.asked);
+    assert.equal(!!asked.acceptAllDevices, kind === 'fec');
+    assert.equal(!!asked.filters, kind !== 'fec', 'the browser refuses both at once');
     if (kind === 'deaf') {
       await page.getByText('Verbinden…').waitFor();
       await page.getByText('Geen verbinding').waitFor({ timeout: 18000 });

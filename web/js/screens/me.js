@@ -56,8 +56,8 @@ export function sensorSheet(app) {
   let redraw;
   const d = sheet(T('Trainer en sensoren', 'Trainer and sensors'), draw => {
     redraw = draw;
-    const pair = async kind => {
-      try { await sensors.pair(kind); } catch (e) {
+    const pair = async (kind, all) => {
+      try { await sensors.pair(kind, { all }); } catch (e) {
         note(T('Bluetooth werkt niet. Staat het aan, en mag de browser het gebruiken?', 'Bluetooth does not work. Is it on, and may the browser use it?') + ` (${e.name})`, { ms: 6000, kind: 'bad' });
       }
     };
@@ -71,7 +71,8 @@ export function sensorSheet(app) {
         return h('div', { class: 'field' }, h('i', { class: 'lamp ' + (s?.state || '') }), h('span', { class: 'grow' }, h('b', {}, s ? s.name : name), h('small', {}, state || hint)),
           s ? btn(T('Loskoppelen', 'Disconnect'), () => sensors.forget(kind)) : btn(T('Verbinden', 'Connect'), () => pair(kind), { cls: kind === 'trainer' ? 'go' : '' }));
       }),
-      supported() && h('p', { class: 'hint' }, T('Sluit eerst andere apps die je trainer gebruiken, zoals Zwift of Tacx Training.', 'First close other apps that use your trainer, such as Zwift or Tacx Training.')),
+      supported() && h('p', { class: 'hint' }, T('Dit gaat via Bluetooth, niet via ANT+. Een trainer praat met één app tegelijk: sluit Zwift en Tacx Training ook op je andere apparaten.', 'This uses Bluetooth, not ANT+. A trainer talks to one app at a time: close Zwift and Tacx Training on your other devices too.')),
+      supported() && !sensors.slots.trainer && btn(T('Trainer niet in de lijst? Toon alles', 'Trainer not listed? Show all'), () => pair('trainer', true), { cls: 'wide' }),
       toggle(T('Proeftrainer', 'Demo trainer'), T('Rondkijken zonder fiets: de app trapt voor je', 'Look around without a bike: the app pedals for you'), !!sensors.demo, v => (v ? sensors.startDemo({ ftp: myFtp(), maxhr: me.maxhr }) : sensors.stopDemo())),
       sensors.log.length > 0 && btn(T('Kopieer logboek', 'Copy log'), copyLog, { cls: 'wide' }),
     ];

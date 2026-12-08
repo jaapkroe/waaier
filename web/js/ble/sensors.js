@@ -60,11 +60,12 @@ class Sensors {
   get controls() { return !!this.demo || !!this.slots.trainer?.control; }
 
   // Asks the browser for a device; must follow a tap. False when the
-  // person closed the list.
-  async pair(kind) {
+  // person closed the list. all: every device in reach, for one that does
+  // not announce what it is.
+  async pair(kind, { all = false } = {}) {
     let device;
     try {
-      device = await navigator.bluetooth.requestDevice({ filters: FILTERS[kind], optionalServices: SERVICES });
+      device = await navigator.bluetooth.requestDevice({ ...(all ? { acceptAllDevices: true } : { filters: FILTERS[kind] }), optionalServices: SERVICES });
     } catch (e) {
       this.say(`${kind}: choosing: ${e.name} ${e.message}`);
       if (e.name === 'NotFoundError') return false;
