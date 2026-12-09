@@ -33,7 +33,7 @@ const check = () => {
   const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
     const e = walk.currentNode.parentElement;
-    if (!walk.currentNode.textContent.trim() || !e.getClientRects().length || e.closest('[aria-hidden=true]:not(.pack), .by, :disabled, noscript') || getComputedStyle(e).visibility === 'hidden') continue;
+    if (!walk.currentNode.textContent.trim() || !e.getClientRects().length || e.closest('[aria-hidden=true]:not(.pack), .by, .sr, :disabled, noscript') || getComputedStyle(e).visibility === 'hidden') continue;
     const st = getComputedStyle(e);
     let b = e;
     while (b && rgb(getComputedStyle(b).backgroundColor).a < 0.7) b = b.parentElement;

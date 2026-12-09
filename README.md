@@ -13,9 +13,12 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   to the next step, sets a cadence, caps the heart rate. The coach need not ride.
 - **Your own watts**: workouts go by your FTP, or your level and weight if
   you do not know it, and by how you feel today.
-- **Drafting**: up to 49% less wind in the line. Push, and you take the lead.
+- **Drafting**: up to 49% less wind in the line. Ride harder than the wheel,
+  and you take the lead.
 - **Roads**: five routes, or your own GPX, with street photos where there are
-  any and a drawn road where there are none.
+  any and a drawn road where there are none. A height profile shows the
+  slope, your VAM, the next climb and how far round; a loop goes round, any
+  other road is ridden back, until you stop.
 - **Workouts**: eight to start with, change one, build your own from blocks
   and intervals, or open a Zwift `.zwo`.
 - **Results**: to Strava or your own Endurain, or as a FIT file that you import

@@ -20,7 +20,7 @@ jobs:
       - run: node test/ui/group.mjs shots/group
       - run: node test/ui/trainer.mjs
       - run: node test/ui/more.mjs
-      - run: node test/ui/endurain.mjs
+      - run: node test/ui/results.mjs
       - run: node test/ui/audit.mjs shots/audit
       - uses: actions/upload-artifact@v7
         if: always()

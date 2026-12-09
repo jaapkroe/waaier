@@ -44,7 +44,7 @@ try {
   await until('the workout runs', () => peek(s.page, '(app) => app.session?.elapsed > 2'));
   await s.page.getByRole('button', { name: 'Volgende stap' }).click();
   await until('step 2', () => peek(s.page, '(app) => app.session.target().at.i === 1'));
-  await s.page.getByRole('button', { name: 'Toch terug' }).click();
+  await s.page.getByRole('button', { name: 'Terug naar de vorige stap' }).click();
   await until('undone', () => peek(s.page, '(app) => app.session.target().at.i === 0 && app.session.elapsed < 30'));
   await s.page.evaluate(async () => { const { sensors } = await import('/js/ble/sensors.js'); sensors.stopDemo(); });
   await until('it waits for the legs', () => peek(s.page, '(app) => !app.session.clock.run'));

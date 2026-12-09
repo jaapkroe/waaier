@@ -4,6 +4,7 @@ import { rampFtp } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { net } from '../net.js';
 import { rides } from '../store.js';
+import { sensors } from '../ble/sensors.js';
 import * as endurain from '../endurain.js';
 import { connect, linked, upload } from '../strava.js';
 import { endurainSheet } from './me.js';
@@ -62,15 +63,33 @@ export function summary(app, { ride, fresh }) {
   const t = new Date(ride.id);
   const name = `waaier-${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}-${two(t.getHours())}${two(t.getMinutes())}.fit`;
   const file = new File([encode(ride)], name, { type: 'application/octet-stream' });
-  // An iPhone shares any file; Chrome on Android refuses FIT, and saves it.
+  // An iPhone shares any file, and saves to Files that way. Elsewhere a
+  // download is the sure way: some browsers on Android say they can share a
+  // FIT file and then refuse.
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const shares = !!navigator.canShare?.({ files: [file] });
-  const save = async () => {
-    if (shares) { try { await navigator.share({ files: [file] }); } catch { /* closed */ } return; }
-    const a = h('a', { href: URL.createObjectURL(file), download: name });
+  let saved = false;
+  const download = () => {
+    const a = h('a', { href: URL.createObjectURL(file), download: name, hidden: true });
+    document.body.append(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    if (!saved) { saved = true; refresh(); }
   };
-  const garmin = () => { save(); if (!shares) window.open(GARMIN, '_blank', 'noopener'); };
+  // Refused at once is refused by the browser, not closed by you: then save it.
+  const share = async () => {
+    const t0 = performance.now();
+    try { await navigator.share({ files: [file] }); } catch (e) {
+      sensors.say(`share: ${e.name} ${e.message}`);
+      if (e.name !== 'AbortError' || performance.now() - t0 < 800) download();
+    }
+  };
+  const garmin = () => {
+    if (apple && shares) { share(); return; }
+    download();
+    window.open(GARMIN, '_blank', 'noopener');
+  };
 
   function refresh() {
     fill(el,
@@ -87,10 +106,13 @@ export function summary(app, { ride, fresh }) {
         app.config.endurain && (ride.endurain ? h('p', { class: 'done' }, T('Op Endurain gezet', 'On Endurain'), ride.endurain !== 'duplicate' && [' · ', h('a', { href: `${app.config.endurain}/activity/${ride.endurain}`, target: '_blank', rel: 'noopener' }, T('bekijk', 'view'))])
           : btn(toEndurain || (endurain.linked() ? T('Zet op Endurain', 'Send to Endurain') : T('Koppel Endurain', 'Connect Endurain')), sendEndurain, { cls: 'wide' + (first === 'endurain' ? ' go' : ''), disabled: !!toEndurain })),
         btn(T('Zet op Garmin', 'Send to Garmin'), garmin, { cls: 'wide' + (first === 'garmin' ? ' go' : '') }),
-        h('p', { class: 'hint' }, shares ? [T('Kies ‘Bewaar in Bestanden’. Open daarna ', 'Choose ‘Save to Files’. Then open '), h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('importeren bij Garmin', 'import at Garmin')), T(' en kies ', ' and pick '), h('b', {}, name), '.']
-          : [T('Bewaart de rit en opent importeren bij Garmin. Kies daar ', 'Saves the ride and opens import at Garmin. There, pick '), h('b', {}, name), '.']),
+        h('p', { class: 'hint' }, apple && shares && !saved ? [T('Kies ‘Bewaar in Bestanden’. Open daarna ', 'Choose ‘Save to Files’. Then open '), h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('importeren bij Garmin', 'import at Garmin')), T(' en kies ', ' and pick '), h('b', {}, name), '.']
+          : saved ? [T('Bewaard als ', 'Saved as '), h('b', {}, name), T(', bij je downloads. Kies dat bestand bij ', ', in your downloads. Pick that file at '), h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('importeren bij Garmin', 'import at Garmin')), '.']
+            : [T('Bewaart de rit en opent importeren bij Garmin. Kies daar ', 'Saves the ride and opens import at Garmin. There, pick '), h('b', {}, name), '.']),
         h('p', { class: 'hint' }, T('Een geïmporteerde rit telt bij Garmin niet mee voor je trainingsbelasting. Moet dat wel, neem hem dan ook op met je horloge.', 'At Garmin an imported ride does not count for your training load. If it should, record it on your watch as well.')),
-        btn(shares ? T('Deel het FIT-bestand', 'Share the FIT file') : T('Bewaar alleen het FIT-bestand', 'Only save the FIT file'), save, { ic: shares ? 'share' : 'download', cls: 'wide' })));
+        h('div', { class: 'row' },
+          btn(T('Bewaar het FIT-bestand', 'Save the FIT file'), download, { ic: 'download', cls: 'grow' }),
+          shares && btn(T('Deel', 'Share'), share, { ic: 'share', 'aria-label': T('Deel het FIT-bestand', 'Share the FIT file') }))));
   }
   refresh();
   return { el, refresh };

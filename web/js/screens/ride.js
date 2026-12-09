@@ -2,15 +2,16 @@
 import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { DRAFT_ZONE, BIKE_LEN } from '../engine/physics.js';
-import { place } from '../engine/route.js';
-import { length, zone } from '../engine/workout.js';
+import { spot } from '../engine/route.js';
+import { judge, length, powerMargin, zone } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { net } from '../net.js';
-import { me } from '../store.js';
+import { me, store } from '../store.js';
 import { JERSEYS, T, ZONES, btn, fill, fmt, h, icon, note, sheet, stepper } from '../ui.js';
+import { Course } from '../view/course.js';
 import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
-import { bars, profileLine } from './graphs.js';
+import { bars } from './graphs.js';
 
 const MINE = 0.75; // m right of the middle: where I ride on the path
 
@@ -33,8 +34,10 @@ export function rideScreen(app) {
   const acts = h('div', { class: 'acts' });
   const callEl = h('div', { class: 'callbtns' });
   const google = me.street === 'google' && app.config.google && s.route;
+  // The road's heights, when it has them: where I am, and what comes.
+  const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z) }) : null;
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') },
-    h('div', { class: 'view' }, google ? frame : streetEl, worldEl, by, hint, count, callEl),
+    h('div', { class: 'view' + (course ? ' has-course' : '') }, google ? frame : streetEl, worldEl, by, hint, count, course?.el, callEl),
     faces, h('div', { class: 'dash' }, h('div', { class: 'main' }, h('div', { class: 'watts' }, power, h('span', {}, 'W')), aim), h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h'), metric('km', 'km'))),
     packEl, planEl, h('div', { class: 'controls' }, coachEl, acts));
 
@@ -42,9 +45,9 @@ export function rideScreen(app) {
   const street = google ? new Google(frame, app.config.google) : s.route ? new Street(streetEl, app.config) : null;
   street?.setRoute(s.route);
 
-  // ---------- the plan: the workout, or the road ----------
+  // ---------- the plan: the workout; the road is in the profile above ----------
 
-  const graph = s.workout ? bars(s.workout) : s.route && !s.route.flat ? profileLine(s.route) : null;
+  const graph = s.workout ? bars(s.workout) : null;
   const head = h('i', { class: 'playhead' });
   const now = h('div', { class: 'step' });
   fill(planEl, now, graph && h('div', { class: 'graph-box' }, graph, head));
@@ -80,6 +83,7 @@ export function rideScreen(app) {
   const next = () => {
     const u = (undo = { pos: s.elapsed, at: Date.now() });
     s.skip(1);
+    note(T('Volgende stap. Per ongeluk? Tik op de pijl terug.', 'Next step. By accident? Tap the arrow back.'));
     refresh();
     setTimeout(() => { if (undo === u) { undo = null; refresh(); } }, 6000);
   };
@@ -114,35 +118,16 @@ export function rideScreen(app) {
     fill(coachEl, leads && (!s.solo || s.workout) && [
       s.workout && btn(c.run ? T('Pauze', 'Pause') : T('Verder', 'Resume'), () => s.op(c.run ? 'pause' : 'run'), { ic: c.run ? 'pause' : 'play', bare: true }),
       s.workout && stepper(T('Niveau voor iedereen', 'Level for everyone'), fmt.pct(c.level), x => s.op('level', Math.round((c.level + x * 0.05) * 100) / 100), { name: s.solo ? T('Zwaarte', 'Level') : T('Allemaal', 'Everyone') }),
-      s.workout && (undo ? btn(T('Toch terug', 'Undo'), () => { s.op('seek', undo.pos + (Date.now() - undo.at) / 1000); undo = null; refresh(); }, { ic: 'back', cls: 'undo' })
-        : btn(T('Volgende', 'Next step'), next, { ic: 'next', cls: 'go next-btn', 'aria-label': T('Volgende stap', 'Next step') })),
+      s.workout && (undo ? btn(T('Terug naar de vorige stap', 'Back to the step before'), () => { s.op('seek', undo.pos + (Date.now() - undo.at) / 1000); undo = null; refresh(); }, { ic: 'undo', bare: true, cls: 'undo next-btn' })
+        : btn(T('Volgende stap', 'Next step'), next, { ic: 'skip', bare: true, cls: 'go next-btn' })),
       btn(T('Doelen', 'Targets'), targetSheet, { ic: 'target', cls: 'aim-btn' + (c.rpm || c.hr ? ' on' : ''), 'aria-label': T('Extra doelen', 'Extra targets') }),
     ]);
     fill(callEl, !s.solo && call.supported() && (call.in ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'), { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }), btn(call.cam ? T('Camera uit', 'Camera off') : T('Camera aan', 'Camera on'), () => call.toggle('cam'), { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' })] : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })));
     fill(acts,
       s.workout && !leads && stepper(T('Mijn eigen niveau', 'My own level'), fmt.pct(me.effort), mine, { name: T('Ik', 'Me') }),
       !sensors.ready && supported() && !sensors.slots.trainer && btn(T('Trainer verbinden', 'Connect trainer'), app.sensors, { cls: 'undo' }),
-      group && sensors.ready && h('button', { type: 'button', class: 'btn lead-btn', onclick: lead }),
       sensors.demo && !s.erg && h('label', { class: 'legs' }, h('small', {}, T('Proefbenen', 'Demo legs')), h('input', { type: 'range', min: 0, max: Math.round(me.kg * 7), value: sensors.demo.watts, oninput: e => { sensors.demo.watts = +e.target.value; } })),
       btn(T('Stop', 'Stop'), stop, { cls: 'stop' }));
-    leadText();
-  }
-
-  const first = () => s.others.length > 0 && s.others.every(o => o.d < s.ride.d);
-  function lead() {
-    if (s.ride.off || s.ride.passing) { s.ride.off = s.ride.passing = s.ride.lead = false; } else if (first()) s.ride.dropBack();
-    else {
-      s.ride.takeLead();
-      if (!s.ride.together) note(T('Nu doortrappen: je zit in de wind.', 'Push now: you are in the wind.'), { ms: 2500 });
-    }
-    leadText();
-  }
-  function leadText() {
-    const b = acts.querySelector('.lead-btn');
-    if (!b) return;
-    const t = s.ride.off ? T('Je zakt terug', 'Dropping back') : s.ride.passing ? T('Naar voren…', 'Moving up…') : first() ? T('Laat je zakken', 'Drop back') : T('Pak de kop', 'Take the lead');
-    if (b.textContent !== t) b.textContent = t;
-    b.classList.toggle('busy', s.ride.off || s.ride.passing);
   }
 
   // What the coach changes is said, big, to everyone else.
@@ -164,6 +149,30 @@ export function rideScreen(app) {
   // ---------- numbers, four times a second ----------
 
   let trainer = sensors.slots.trainer?.state;
+  const offFor = { power: 0, rpm: 0, hr: 0 }; // how long each target has been missed
+  let told = '';    // the warning on screen
+  let fixed = 0;    // when a warning was put right
+  let tick = 0;
+  const labels = {};
+  let aimKey = '';
+  const heights = []; // [second, height] over the last minute: the VAM
+  let lap = '';
+  const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
+  const secs = x => `${Math.floor(x / 5) * 5} s`;
+
+  // What to say about the targets, once one has been missed for a while.
+  function coach({ jp, jr, jh, t, v }) {
+    if (jh && offFor.hr >= 5) return s.workout ? T(`Hartslag boven ${t.hr}. Rustiger: de watts zakken vanzelf mee.`, `Heart rate above ${t.hr}. Ease off: the watts come down by themselves.`) : T(`Hartslag boven ${t.hr}. Doe wat rustiger.`, `Heart rate above ${t.hr}. Ease off a little.`);
+    if (jp && offFor.power >= 8) {
+      if (s.erg) return (v.cadence || 0) < 60 ? T('De trainer haalt je doel niet: trap sneller.', 'The trainer cannot reach your target: pedal faster.') : '';
+      const n = Math.max(5, Math.round(Math.abs(jp.off) / 5) * 5);
+      return jp.way > 0 ? T(`Al ${secs(offFor.power)} onder je doel: trap ${n} W harder.`, `${secs(offFor.power)} under your target: push ${n} W more.`)
+        : T(`Al ${secs(offFor.power)} boven je doel: ${n} W rustiger, dan hou je het vol.`, `${secs(offFor.power)} over your target: ease off ${n} W, so it lasts.`);
+    }
+    if (jr && offFor.rpm >= 8) return jr.way > 0 ? T(`Trap sneller, naar ${t.rpm} rpm: schakel lichter.`, `Pedal faster, to ${t.rpm} rpm: shift easier.`) : T(`Trap rustiger, naar ${t.rpm} rpm: schakel zwaarder.`, `Pedal slower, to ${t.rpm} rpm: shift harder.`);
+    return '';
+  }
+
   function numbers() {
     if (!s.room) return;
     const state = sensors.slots.trainer?.state;
@@ -177,47 +186,92 @@ export function rideScreen(app) {
     const t = s.target();
     const r = s.ride;
     const w = Math.round(r.power * 0.5 + (v.power || 0) * 0.5);
+    const ms = performance.now();
+    const dt = tick ? Math.min(1, (ms - tick) / 1000) : 0;
+    tick = ms;
     power.textContent = w;
-    const set = (k, text, bad) => { if (small[k].textContent !== text) small[k].textContent = text; small[k].parentNode.className = `metric m-${k} ${bad || ''}`; };
-    set('rpm', v.cadence === undefined ? '–' : String(Math.round(v.cadence)), t.rpm && v.cadence !== undefined ? (v.cadence < t.rpm - 5 ? 'low' : v.cadence > t.rpm + 5 ? 'high' : 'good') : '');
-    set('hr', v.hr === undefined ? '–' : String(v.hr), t.hr && v.hr ? (v.hr > t.hr ? 'high' : 'good') : '');
-    small.rpm.nextSibling.textContent = t.rpm ? T(`doel ${t.rpm} rpm`, `aim ${t.rpm} rpm`) : 'rpm';
-    small.hr.nextSibling.textContent = t.hr ? T(`tot ${t.hr} bpm`, `max ${t.hr} bpm`) : 'bpm';
-    set('kmh', fmt.num(r.speed * 3.6, 1));
-    set('km', fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2));
+
+    // Each target judged: green on it, yellow near, red far off, with an
+    // arrow the way to go.
+    const a = t.at;
+    const riding = w > 20 || (v.cadence || 0) > 20;
+    const jp = s.workout && a && !a.done && s.clock.run && riding ? judge(w, t.watts, powerMargin(t.watts)) : null;
+    const jr = t.rpm && v.cadence !== undefined && riding ? judge(v.cadence, t.rpm, 5) : null;
+    const jh = t.hr && v.hr ? judge(v.hr, t.hr, 5, { ceiling: true }) : null;
+    for (const [k, j] of [['power', jp], ['rpm', jr], ['hr', jh]]) offFor[k] = j && j.state !== 'good' ? offFor[k] + dt : 0;
+    const put = (k, text, j, label) => {
+      if (small[k].textContent !== text) small[k].textContent = text;
+      const cls = `metric m-${k}` + (j ? ' t-' + j.state : '');
+      if (small[k].parentNode.className !== cls) small[k].parentNode.className = cls;
+      const key = JSON.stringify([label, j?.state, j?.way]);
+      if (labels[k] !== key) { labels[k] = key; fill(small[k].nextSibling, j && way(j), label); }
+    };
+    put('rpm', v.cadence === undefined ? '–' : String(Math.round(v.cadence)), jr, t.rpm ? T(`doel ${t.rpm}`, `aim ${t.rpm}`) + (jr ? '' : ' rpm') : 'rpm');
+    put('hr', v.hr === undefined ? '–' : String(v.hr), jh, t.hr ? T(`tot ${t.hr}`, `max ${t.hr}`) + (jh ? '' : ' bpm') : 'bpm');
+    put('kmh', fmt.num(r.speed * 3.6, 1), null, 'km/h');
+    put('km', fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2), null, 'km');
 
     el.style.setProperty('--zone', ZONES[zone((s.workout ? t.watts : w) / s.ride.ftp)]);
     if (s.workout) {
-      const a = t.at;
-      const off = w - t.watts;
-      const busy = w > 20 && Math.abs(off) > Math.max(12, t.watts * 0.08);
-      fill(aim, a.done ? T('Klaar. Rijd rustig uit.', 'Done. Spin easy.') : [T('doel ', 'target '), h('b', {}, t.watts + ' W'), busy && !s.erg && h('em', {}, off < 0 ? T('harder', 'push') : T('rustiger', 'ease off'))]);
+      const key = a.done ? 'done' : JSON.stringify([t.watts, jp?.state, jp?.way]);
+      if (key !== aimKey) {
+        aimKey = key;
+        const say = jp ? (jp.state === 'good' ? T('op doel', 'on target') : jp.way > 0 ? T('harder', 'push') : T('rustiger', 'ease off')) : '';
+        fill(aim, a.done ? T('Klaar. Rijd rustig uit.', 'Done. Spin easy.') : h('span', { class: 'goal' + (jp ? ' t-' + jp.state : ''), title: say }, jp && way(jp), h('span', {}, T('doel ', 'target '), h('b', {}, t.watts + ' W')), say && h('span', { class: 'sr' }, ', ' + say)));
+      }
       const next = s.workout.steps[a.i + 1];
       const share = x => (Array.isArray(x.p) ? `${fmt.pct(x.p[0])}–${fmt.pct(x.p[1])}` : fmt.pct(x.p));
       fill(now, h('strong', {}, a.done ? fmt.time(s.elapsed) : fmt.time(a.left)), h('span', {}, !s.clock.run ? T('Gepauzeerd', 'Paused') : next ? T(`daarna ${fmt.time(next.s)} op ${share(next)}`, `then ${fmt.time(next.s)} at ${share(next)}`) : a.done ? '' : T('laatste stap', 'last step')));
       head.style.left = `${Math.min(100, (s.elapsed / length(s.workout)) * 100)}%`;
     } else {
-      const g = s.grade;
       fill(aim, T(`${fmt.num((w / r.kg), 1)} W/kg`, `${fmt.num((w / r.kg), 1)} W/kg`));
-      fill(now, h('strong', {}, s.route && !s.route.flat ? fmt.num(g * 100, 1) + '%' : fmt.time(s.rec.samples.length)), h('span', {}, s.route ? s.route.name : T('Open weg', 'Open road')), s.route && !s.route.flat && h('span', {}, fmt.time(s.rec.samples.length)));
-      if (graph) head.style.left = `${(place(s.route, r.d || 0).x / s.route.total) * 100}%`;
+      fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, s.route ? s.route.name : T('Open weg', 'Open road')));
     }
 
-    const lead = [{ id: s.you, d: r.d }, ...s.others].sort((a, b) => b.d - a.d)[0];
+    // The road: the profile, the VAM over the last minute, a new lap.
+    if (course) {
+      const sec = s.rec.samples.length;
+      const ele = spot(s.route, r.d || 0).ele;
+      if (heights.at(-1)?.[0] !== sec) { heights.push([sec, ele]); if (heights.length > 61) heights.shift(); }
+      const [s0, e0] = heights[0];
+      const vam = sec - s0 >= 20 ? Math.max(0, ((ele - e0) / (sec - s0)) * 3600) : 0;
+      course.update({ d: r.d || 0, vam, color: JERSEYS[me.color], others: s.others.map(o => ({ d: o.d, color: s.room.riders.find(x => x.id === o.id)?.color })) });
+      const o = course.outlook;
+      const here = `${o.lap} ${o.back}`;
+      if (lap && here !== lap && r.speed > 0.5) {
+        note(o.back ? T('Eind van de route: je rijdt hem nu terug, tot je stopt.', 'End of the route: you now ride it back, until you stop.')
+          : s.route.loop ? T(`Ronde ${o.lap - 1} klaar. De route gaat rond tot je stopt.`, `Lap ${o.lap - 1} done. The route goes round until you stop.`)
+            : T('Terug bij de start: je rijdt hem weer heen.', 'Back at the start: you ride it out again.'), { ms: 5000 });
+      }
+      lap = here;
+    }
+
     for (const tile of faces.children) {
       const id = tile.dataset.id;
       const p = id === s.you ? { power: w, hr: v.hr } : s.others.find(o => o.id === id);
       const rider = s.room.riders.find(x => x.id === id);
-      tile.classList.toggle('first', lead.id === id && s.others.length > 0);
       const live = tile.querySelector('.live');
       if (call.lost(id)) continue;
       fill(live, p && (p.power > 0 || p.speed > 0.5 || id === s.you) ? [h('span', { class: 'w' }, Math.round(p.power) + ' W'), h('span', {}, fmt.pct(p.power / (rider?.ftp || 200))), p.hr > 0 && h('span', { class: 'beat' }, icon('heart'), p.hr)] : T('rijdt niet', 'not riding'));
     }
+
+    // One line about the targets, only when one has been missed for a
+    // while, and once more when it is put right. Riding free in a group: the
+    // shelter of the wheel.
+    let line = s.workout || t.rpm || t.hr ? coach({ jp, jr, jh, t, v }) : '';
+    if (line) { told = line; fixed = 0; } else if (told) { told = ''; fixed = ms; }
+    if (!line && fixed && ms - fixed < 3000) line = T('Goed zo, weer op doel.', 'Good, on target again.');
     const saved = Math.round((1 - r.cf) * 100);
-    hint.textContent = s.others.length ? (saved > 4 ? T(`${saved}% uit de wind`, `${saved}% less wind`) : r.passing ? T('In de wind, naar voren', 'In the wind, moving up') : lead.id === s.you ? T('Jij rijdt op kop', 'You are in the lead') : '') : '';
-    leadText();
+    if (!line && !s.workout && s.others.length && saved > 10) line = T(`${saved}% uit de wind`, `${saved}% less wind`);
+    if (hint.textContent !== line) hint.textContent = line;
+    hint.classList.toggle('warn', !!told);
+
     if (s.wait > 0) count.textContent = Math.ceil(s.wait);
-    else if (count.textContent) { count.textContent = ''; if (!sensors.ready) note(T('Geen trainer: je kijkt en coacht mee.', 'No trainer: you watch and coach.')); }
+    else if (count.textContent) {
+      count.textContent = '';
+      if (!sensors.ready) note(T('Geen trainer: je kijkt en coacht mee.', 'No trainer: you watch and coach.'));
+      else if (s.workout && course) note(T('De trainer volgt de training; de helling bepaalt alleen je snelheid.', 'The trainer follows the workout; the slope only sets your speed.'), { ms: 6000 });
+    }
   }
 
   // ---------- the group from above, front on the right ----------

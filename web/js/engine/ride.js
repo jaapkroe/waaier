@@ -1,16 +1,16 @@
 // My rider on the road. Every phone moves its own rider and hears where the
 // others are, so a slow connection never makes your own legs lag.
 //
-// others: [{id, d, v, off, pass}] at this moment: where, how fast its legs
-// take it, whether it swung off (dropping back: not a wheel to follow) and
-// whether it is passing someone.
+// others: [{id, d, v, off, pass, power, ftp}] at this moment: where, how fast
+// its legs take it, whether it swung off (dropping back: not a wheel to
+// follow), whether it is passing someone, and its watts and FTP.
 import { BIKE_LEN, DRAFT_ZONE, EVEN, draft, speedAt, step } from './physics.js';
 
 const HOLD = 0.5;         // m of wheel gap at which one sits on the wheel
 const BESIDE = -0.4;      // closer than this, one rides beside it, not behind it
 const PUSH_V = 0.4;       // m/s faster than the wheel, alone in the wind: that is an attack
 const PUSH_S = 2;         // ... for this long
-const SURGE = 1.15;       // kept together, an attack is this much above one's last half minute
+const HARDER = 1.05;      // kept together, riding this much harder than the wheel goes past it
 const FAIL_S = 5;         // an attack that gains nothing for this long is over
 const PASS_S = 25;        // ... and any attack is after this, so two do not ride side by side for ever
 const SETTLED_S = 40;     // kept together, nobody attacks before this: at the start every push is one
@@ -27,19 +27,24 @@ export class Ride {
     this.power = 0;       // smoothed over a second or so
     this.usual = 0;       // ... over half a minute
     this.passing = false; // out in the wind, on the way past
-    this.lead = false;    // ... all the way to the front, asked with the button
+    this.lead = false;    // ... all the way to the front (the company's turns)
     this.off = false;     // swung off, dropping to the back
     this.pushFor = 0;
     this.failFor = 0;
     this.passFor = 0;
     this.age = 0;
+    this.wheelId = null;  // the wheel ahead, and how hard it rides, smoothed
+    this.wheelEffort = 0;
   }
 
   // The rider the physics sees.
   get body() { return this.even ? EVEN.kg : this.kg; }
   watts(p) { return this.even ? (p / this.ftp) * EVEN.ftp : p; }
 
-  // The button: to the front from behind, to the back from the front.
+  // How hard: of one's own FTP for equal effort, in watts otherwise.
+  effort(power, ftp) { return this.even ? power / (ftp || this.ftp) : power; }
+
+  // For company: a turn at the front, and back to the tail after it.
   takeLead() { this.lead = this.passing = true; this.off = false; this.failFor = this.passFor = 0; }
   dropBack() { this.off = true; this.lead = this.passing = false; }
 
@@ -89,7 +94,13 @@ export class Ride {
       return;
     }
     if (wheel && !this.passing) {
-      const push = gap < 1.5 && solo > wheel.v + PUSH_V && (!this.together || (this.age > SETTLED_S && this.power > SURGE * this.usual));
+      // Kept together, everyone goes as fast, so speed tells nothing: who
+      // rides harder than the wheel goes past. Riding free, the legs do it.
+      const theirs = this.effort(wheel.power ?? 0, wheel.ftp);
+      if (wheel.id !== this.wheelId) { this.wheelId = wheel.id; this.wheelEffort = theirs; }
+      this.wheelEffort += (theirs - this.wheelEffort) * Math.min(1, dt / 2);
+      const harder = wheel.power === undefined ? solo > wheel.v + PUSH_V : this.effort(this.power) > HARDER * this.wheelEffort + (this.even ? 0.01 : 3);
+      const push = gap < 1.5 && (this.together ? this.age > SETTLED_S && harder : solo > wheel.v + PUSH_V);
       this.pushFor = push ? this.pushFor + dt : 0;
       if (this.pushFor >= PUSH_S) {
         this.passing = true;

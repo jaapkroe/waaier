@@ -1,5 +1,5 @@
-// Endurain played by a small server: connect with a key, ride, send, and
-// send again.
+// After a ride: the FIT file saved and shared, also where sharing is refused,
+// and Endurain, played by a small server: connect with a key, send, send again.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { demo, launch, rider, serve, sleep } from './lib.mjs';
@@ -88,6 +88,31 @@ try {
   assert.equal(revoked, 'link');
   assert.equal(await page.evaluate(() => localStorage.getItem('waaier.endurain')), null);
   console.log('ok  sent twice is one ride; a revoked key asks to connect again');
+
+  // A browser that says it can share a FIT file, and then refuses (Vivaldi on
+  // Android did): the file is saved instead. And to Garmin: saved, and the
+  // import page opened.
+  await page.evaluate(async () => {
+    navigator.canShare = () => true;
+    navigator.share = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+    const { rides } = await import('/js/store.js');
+    const { app } = await import('/js/main.js');
+    app.go('summary', { ride: (await rides.all())[0] });
+  });
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Deel het FIT-bestand' }).click()]);
+  assert.match(file.suggestedFilename(), /^waaier-\d{4}-\d\d-\d\d-\d{4}\.fit$/);
+  const bytes = await (await import('node:fs/promises')).readFile(await file.path());
+  assert.equal(bytes.subarray(8, 12).toString(), '.FIT');
+  await page.getByText(/^Bewaard als waaier-/).waitFor();
+  await page.context().route('https://connect.garmin.com/**', r => r.fulfill({ body: 'Garmin' }));
+  const [second, garmin] = await Promise.all([page.waitForEvent('download'), page.context().waitForEvent('page'), page.getByRole('button', { name: 'Zet op Garmin' }).click()]);
+  assert.equal(second.suggestedFilename(), file.suggestedFilename());
+  await garmin.waitForLoadState();
+  assert.equal(garmin.url(), 'https://connect.garmin.com/app/import-data');
+  await garmin.close();
+  const [plain] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Bewaar het FIT-bestand' }).click()]);
+  assert.equal(plain.suggestedFilename(), file.suggestedFilename());
+  console.log('ok  the FIT file is saved where sharing is refused; Garmin gets the file and its import page');
   assert.deepEqual(r.errors, []);
 } finally {
   await b.close();

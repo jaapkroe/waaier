@@ -32,12 +32,13 @@ So 38% less drag right behind a wheel. Two choices of ours:
 - **A longer line shelters more**: a tenth of the saving for every further
   rider in front, at most three: 38%, 42%, 46%, 49%.
 
-On the wheel you ride at its speed, half a metre behind it. You come past when
+On the wheel you ride at its speed, half a metre behind it. You come past
+when your power, alone in the wind, is 0.4 m/s faster than the wheel for 2 s.
+There is no button: ride harder and you take the lead.
 
-- your power, alone in the wind, is 0.4 m/s faster than the wheel for 2 s; or
-- you tap *Pak de kop*, and have the legs: 5 s without gaining ends the try.
-
-*Laat je zakken* rides at 95% of the group's speed until you are last.
+The company you ride with alone take turns: a turn at the front needs the
+legs (5 s without gaining ends it), and after it they drop back at 95% of the
+group's speed until they are last.
 
 A trainer that takes orders feels it too: it gets the slope (× your own
 setting, 50% at first) and the wind drag ρ·CdA·CF.
@@ -47,10 +48,32 @@ setting, 50% at first) and the wind drag ρ·CdA·CF.
 - **Gelijke inzet** (equal effort): every rider counts as one of 75 kg with an
   FTP of 240 W, so 80% of your FTP goes as fast as 80% of a friend's.
 - **Bij elkaar blijven** (keep together), always on in a workout and in the
-  first 45 s: everyone rides at the average of all legs. An attack is then
-  15% above your own last half minute.
+  first 45 s: everyone rides at the average of all legs, so speed tells
+  nothing. Who rides harder than the wheel ahead goes past it, one rider at a
+  time:
+
+      your effort > 1.05 · the wheel's effort + 1% FTP (equal effort) or + 3 W, for 2 s
+
+  The effort is a share of your own FTP with equal effort, watts otherwise;
+  the wheel's is smoothed over 2 s. Not in the first 40 s, when everyone
+  pushes off.
 
 ## Workouts
+
+In a workout the trainer follows the workout (ERG) or rides flat; the slope
+of the route only sets your speed.
+
+Targets are judged with a margin: power ± max(8 W, 5%), cadence ± 5 rpm,
+heart rate up to the ceiling. Within it is green, within twice it yellow,
+further red. A line about it comes after 8 s off target (5 s over the heart
+rate ceiling), and once more when it is put right.
+
+## The road ahead
+
+A climb is a rise of 10 m or more at 2% or more on average; a dip of less
+than 5 m does not end it, 300 m without getting higher does. It starts where
+the road begins to rise (1%). The profile looks 5 km ahead for the next one.
+VAM is the height gained over the last minute of riding, per hour.
 
     watts = FTP · step · everyone's level · your level by the coach · your own level · heart rate guard
 

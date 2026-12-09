@@ -66,6 +66,17 @@ export function nextTime(s, dir) {
   return Math.min(14400, Math.max(5, dir > 0 ? Math.floor(s / by) * by + by : Math.ceil(s / by) * by - by));
 }
 
+// How close to a target: 'good', 'near' (within twice the margin) or 'far',
+// and which way to go: 1 up, -1 down, 0 stay. A ceiling, such as a heart
+// rate, is good anywhere under it.
+export function judge(v, aim, margin, { ceiling = false } = {}) {
+  const off = v - aim;
+  const a = ceiling ? Math.max(0, off) : Math.abs(off);
+  const good = ceiling ? off <= 0 : a <= margin;
+  return { state: good ? 'good' : a <= (ceiling ? margin : 2 * margin) ? 'near' : 'far', way: good ? 0 : off < 0 ? 1 : -1, off };
+}
+export const powerMargin = watts => Math.max(8, watts * 0.05);
+
 // How a workout is made: blocks of steps, each ridden n times over.
 export const expand = blocks => blocks.flatMap(b => Array.from({ length: b.n }, () => structuredClone(b.steps)).flat());
 

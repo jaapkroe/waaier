@@ -15,7 +15,7 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/group.mjs
 	node test/ui/trainer.mjs
 	node test/ui/more.mjs
-	node test/ui/endurain.mjs
+	node test/ui/results.mjs
 	node test/ui/audit.mjs
 
 # --pull=newer: a Go fix published under the same tag reaches the next build.

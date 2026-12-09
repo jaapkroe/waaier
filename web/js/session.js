@@ -97,8 +97,8 @@ export class Session {
 
   // The others as my rider sees them.
   #seen(dt) {
-    if (!this.solo) return others(dt);
-    return this.bots.map(b => ({ id: b.id, d: b.ride.d, v: b.ride.v, speed: b.ride.speed, off: b.ride.off, pass: b.ride.passing, power: b.ride.power, cadence: b.ride.v > 1 ? 88 : 0, hr: 0 }));
+    if (!this.solo) return others(dt).map(o => ({ ...o, ftp: this.room.riders.find(r => r.id === o.id)?.ftp }));
+    return this.bots.map(b => ({ id: b.id, d: b.ride.d, v: b.ride.v, speed: b.ride.speed, off: b.ride.off, pass: b.ride.passing, power: b.ride.power, ftp: b.ride.ftp, cadence: b.ride.v > 1 ? 88 : 0, hr: 0 }));
   }
 
   // Where I start: in line with the others, or, when they already ride, at
@@ -150,7 +150,7 @@ export class Session {
   #bots(dt) {
     for (const b of this.bots) {
       b.turnAt -= dt;
-      const all = [{ id: 'me', d: this.ride.d, v: this.ride.v, off: this.ride.off, pass: this.ride.passing }, ...this.bots.filter(o => o !== b).map(o => ({ id: o.id, d: o.ride.d, v: o.ride.v, off: o.ride.off, pass: o.ride.passing }))];
+      const all = [{ id: 'me', d: this.ride.d, v: this.ride.v, off: this.ride.off, pass: this.ride.passing, power: this.ride.power, ftp: this.ride.ftp }, ...this.bots.filter(o => o !== b).map(o => ({ id: o.id, d: o.ride.d, v: o.ride.v, off: o.ride.off, pass: o.ride.passing, power: o.ride.power, ftp: o.ride.ftp }))];
       const first = all.every(o => o.d < b.ride.d);
       if (b.turnAt < 0) {
         b.turnAt = 70 + Math.random() * 60;

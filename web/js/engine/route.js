@@ -119,6 +119,69 @@ export function at(r, d) {
   return { lat: mix(r.lat), lon: mix(r.lon), ele: mix(r.ele), grade, dir, laps, x, back };
 }
 
+// The heights of the road as it is ridden, every `step` m from `back` m
+// behind d to `len` m ahead: round a loop, and back from the end of a road.
+export function ahead(r, d, { back = 0, len = 2000, step = 20 } = {}) {
+  const out = [];
+  for (let x = -back; x <= len + 1e-6; x += step) out.push(at(r, Math.max(0, d + x)).ele);
+  return out;
+}
+
+// The climbs in a run of heights: rises of `gain` m or more at `grade` or
+// more on average. A dip of less than `dip` m does not end a climb; `flat`
+// m without getting any higher does.
+// [{from, to, gain, grade}], from and to as indexes.
+export function climbs(e, step, { dip = 5, gain = 10, grade = 0.02, flat = 300 } = {}) {
+  const turns = [];
+  let lo = 0;
+  let hi = 0;
+  let i = 1;
+  for (; i < e.length; i++) {
+    if (e[i] < e[lo]) lo = i;
+    if (e[i] > e[hi]) hi = i;
+    if (e[hi] - e[lo] >= dip) break;
+  }
+  if (i >= e.length) return [];
+  let up = lo < hi;
+  turns.push(up ? lo : hi);
+  let c = up ? hi : lo;
+  for (i++; i < e.length; i++) {
+    if (up ? e[i] > e[c] : e[i] < e[c]) c = i;
+    else if (Math.abs(e[i] - e[c]) >= dip || (up && (i - c) * step > flat)) { turns.push(c); up = !up; c = i; }
+  }
+  turns.push(c);
+  const out = [];
+  for (let k = 0; k + 1 < turns.length; k++) {
+    let [a, b] = [turns[k], turns[k + 1]];
+    // It starts where the road begins to rise, not somewhere on the flat before it.
+    while (a < b && e[a + 1] - e[a] < 0.01 * step) a++;
+    const g = e[b] - e[a];
+    if (g >= gain && g / ((b - a) * step) >= grade) out.push({ from: a, to: b, gain: g, grade: g / ((b - a) * step) });
+  }
+  return out;
+}
+
+// What lies ahead of d: the climb one is on (to its top) or the next one
+// within `look` m, how far round this lap or to the end of the road, and
+// which lap. Everything in metres from here.
+export function outlook(r, d, { look = 5000, step = 20 } = {}) {
+  const back = 300;
+  const e = ahead(r, d, { back, len: look, step });
+  const here = back / step;
+  const cs = climbs(e, step);
+  const on = cs.find(c => c.from <= here && c.to > here);
+  const next = cs.find(c => c.from > here);
+  const p = place(r, Math.max(0, d));
+  return {
+    top: on ? { in: (on.to - here) * step, gain: e[on.to] - e[here], grade: on.grade } : null,
+    climb: next ? { in: (next.from - here) * step, len: (next.to - next.from) * step, gain: next.gain, grade: next.grade } : null,
+    toGo: r.loop || p.back ? (r.loop ? r.total - p.x : p.x) : r.total - p.x,
+    lap: r.loop ? p.laps + 1 : Math.floor(p.laps / 2) + 1,
+    back: p.back,
+    x: p.x,
+  };
+}
+
 // For the wire and the phone's memory: differences as whole numbers.
 export function pack(r) {
   const diff = (a, k) => { let p = 0; return a.map(v => { const q = Math.round(v * k); const o = q - p; p = q; return o; }); };

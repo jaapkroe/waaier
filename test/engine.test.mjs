@@ -15,7 +15,7 @@ function race(riders, secs, power, { grade = 0, act = () => {} } = {}) {
   const dt = 0.1;
   for (let i = 0; i < secs / dt; i++) {
     act(i * dt, riders);
-    const seen = riders.map((r, id) => ({ id, d: r.d, v: r.v, off: r.off, pass: r.passing }));
+    const seen = riders.map((r, id) => ({ id, d: r.d, v: r.v, off: r.off, pass: r.passing, power: r.power, ftp: r.ftp }));
     riders.forEach((r, id) => r.step(dt, { power: power(id, i * dt), grade, others: seen.filter(o => o.id !== id) }));
   }
 }
@@ -61,7 +61,7 @@ test('equal legs sit on the wheel, pushing goes past and stays past', () => {
   assert.ok(rs[1].d - rs[0].d >= BIKE_LEN);
 });
 
-test('the lead button needs the legs for it', () => {
+test('a turn at the front needs the legs for it', () => {
   const make = () => roll(2);
   const strong = make();
   race(strong, 60, () => 200);
@@ -105,19 +105,31 @@ test('equal effort: 80% of 160 W and of 320 W ride side by side', () => {
   assert.ok(Math.abs(rs[0].d - rs[1].d) < 5);
 });
 
-test('kept together: a weak day stays in the group, the lead goes round', () => {
+test('kept together: a weak day stays in the group, who rides hardest leads', () => {
   const rs = [0, 1, 2].map(i => new Ride({ ftp: 260, kg: 75, together: true, d: 5 - i * 2.4 })); // from a standstill
-  race(rs, 300, id => [230, 200, 110][id]);
+  const legs = [230, 200, 110];
+  race(rs, 300, id => legs[id]);
   assert.ok(Math.max(...rs.map(r => r.d)) - Math.min(...rs.map(r => r.d)) < 25);
-  const last = Number(order(rs)[2]);
-  rs[last].takeLead();
-  race(rs, 45, id => [230, 200, 110][id]);
-  assert.equal(order(rs)[0], String(last), 'the button needs no extra power');
-  race(rs, 60, id => [230, 200, 110][id]);
-  assert.equal(order(rs)[0], String(last), 'and the place is kept');
-  const second = Number(order(rs)[1]);
-  race(rs, 15, id => (id === second ? 350 : [230, 200, 110][id]));
-  assert.equal(order(rs)[0], String(second), 'until someone pushes past');
+  assert.equal(order(rs), '012', 'the hardest at the front');
+  legs[2] = 250;
+  race(rs, 45, id => legs[id]);
+  assert.equal(order(rs)[0], '2', 'from the back to the front, one by one, without a button');
+  race(rs, 60, id => legs[id]);
+  assert.equal(order(rs)[0], '2', 'and the place is kept');
+  legs[2] = 225; // a little less than the wheel it was: no change
+  race(rs, 30, id => legs[id]);
+  assert.equal(order(rs)[0], '2');
+  legs[2] = 150;
+  race(rs, 45, id => legs[id]);
+  assert.equal(order(rs)[0], '0', 'easing off: the next one goes past');
+});
+
+test('kept together, equal effort: of each one’s own FTP', () => {
+  const rs = [new Ride({ ftp: 300, kg: 75, even: true, together: true, d: 5 }), new Ride({ ftp: 200, kg: 75, even: true, together: true, d: 2.6 })];
+  race(rs, 120, id => (id ? 160 : 240)); // both 80%
+  assert.equal(order(rs), '01', '160 W is not harder than 240 W here');
+  race(rs, 30, id => (id ? 180 : 240)); // 90% against 80%
+  assert.equal(order(rs), '10');
 });
 
 test('a workout gives each rider their own watts', () => {
@@ -149,6 +161,13 @@ test('the time of a step: typed, and one up and down again', () => {
   assert.deepEqual(['0:90', '3:30', '130:00'].map(W.fromMmss), [90, 210, 7800]);
   assert.equal(W.mmss(7800), '130:00');
   for (let s = 5; s < 14400; s = W.nextTime(s, 1)) assert.equal(W.nextTime(W.nextTime(s, 1), -1), s, `${s} s`);
+});
+
+test('how close to a target', () => {
+  const st = (...a) => { const j = W.judge(...a); return j.state + j.way; };
+  assert.deepEqual([140, 150, 165, 175, 200].map(v => st(v, 160, W.powerMargin(160))), ['far1', 'near1', 'good0', 'near-1', 'far-1']);
+  assert.deepEqual([150, 160, 163, 170].map(v => st(v, 160, 5, { ceiling: true })), ['good0', 'good0', 'near-1', 'far-1']);
+  assert.equal(W.powerMargin(100), 8);
 });
 
 test('the heart rate ceiling eases the watts and gives them back', () => {
@@ -187,6 +206,37 @@ test('GPX in, the same road out, also over the wire', () => {
   assert.ok(R.build('flat', g.points.map(p => ({ ...p, ele: NaN }))).flat);
   assert.equal(R.build('short', g.points.slice(0, 2)), null);
   assert.equal(R.unpack({ lat: [1], lon: [1], ele: [1], step: 10 }), null);
+});
+
+test('the road ahead: the next climb, the top, the lap', () => {
+  // 1 km flat, 1 km up 5%, 1 km flat with a 3 m bump, 1 km down: a loop.
+  const ele = x => (x < 1000 ? 0 : x < 2000 ? (x - 1000) * 0.05 : x < 3000 ? 50 + (x > 2400 && x < 2600 ? 3 : 0) : 50 - (x - 3000) * 0.05);
+  const pts = Array.from({ length: 401 }, (_, i) => ({ lat: 51 + (i * 10) / 111195, lon: 5.9, ele: ele(i * 10) }));
+  const r = R.build('heuvel', pts, { smooth: 20, loop: true });
+  const cs = R.climbs(R.ahead(r, 0, { len: 3990, step: 20 }), 20);
+  assert.equal(cs.length, 1, 'one climb: the bump is too small for one');
+  near(cs[0].from * 20, 1000, 60);
+  near(cs[0].gain, 50, 3);
+  const a = R.outlook(r, 400);
+  near(a.climb.in, 600, 60, 'climb in');
+  near(a.climb.len, 1000, 80);
+  near(a.climb.grade, 0.05, 0.005);
+  assert.equal(a.top, null);
+  assert.equal(a.lap, 1);
+  near(a.toGo, r.total - 400, 1);
+  const b = R.outlook(r, 1500);
+  near(b.top.in, 500, 60, 'top in');
+  near(b.top.gain, 25, 3);
+  const c = R.outlook(r, r.total + 200);
+  assert.equal(c.lap, 2, 'round again');
+  // A road that is not a loop is ridden back from its end, and out again from its start.
+  const out = R.build('heen', pts.slice(0, 301), { smooth: 20, loop: false });
+  const d = R.outlook(out, out.total + 1500);
+  assert.ok(d.back);
+  near(d.toGo, out.total - 1500, 1, 'back to the start');
+  assert.equal(d.top, null, 'riding back, the climb is a descent');
+  near(d.climb.in, 2500, 60, 'and after turning at the start, it comes again');
+  assert.equal(R.outlook(out, 2 * out.total + 10).lap, 2);
 });
 
 test('our own roads', () => {
