@@ -17,11 +17,16 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/more.mjs
 	node test/ui/audit.mjs
 
+# --pull=newer: a Go fix published under the same tag reaches the next build.
 image: ## build localhost/waaier:current
-	podman build --build-arg GIT_SHA=$(SHA) -t localhost/waaier:$(SHA) -t localhost/waaier:current .
+	podman build --pull=newer --build-arg GIT_SHA=$(SHA) -t localhost/waaier:$(SHA) -t localhost/waaier:current .
 
+# Turns on the unit's Secret= line of each podman secret that exists.
 install: image ## build, install the unit and start it
 	mkdir -p $(UNITS) && cp deploy/waaier.container $(UNITS)/
+	for s in $$(sed -n 's/^#Secret=\([^,]*\),.*/\1/p' deploy/waaier.container); do \
+		! podman secret exists $$s || sed -i "s/^#Secret=$$s,/Secret=$$s,/" $(UNITS)/waaier.container; \
+	done
 	[ -f $(HOME)/.config/waaier.env ] || install -m 600 deploy/waaier.env.example $(HOME)/.config/waaier.env
 	systemctl --user daemon-reload && systemctl --user restart waaier
 

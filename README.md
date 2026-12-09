@@ -42,7 +42,8 @@ On a server with podman, behind a reverse proxy with https and websockets:
     make install    # builds the image, installs the user unit, starts it on 127.0.0.1:8111
 
 Photos in the Netherlands, Strava, TURN and Google are optional, and set in
-`~/.config/waaier.env` ([the example](deploy/waaier.env.example)).
+`~/.config/waaier.env` ([the example](deploy/waaier.env.example)); the Strava
+and TURN secrets are podman secrets ([the unit](deploy/waaier.container)).
 
 In Nginx Proxy Manager: a proxy host for `waaier.kroes.dev` to
 `127.0.0.1:8111`, *Websockets Support* on, and a certificate.
