@@ -4,7 +4,9 @@ import { rampFtp } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { net } from '../net.js';
 import { rides } from '../store.js';
+import * as endurain from '../endurain.js';
 import { connect, linked, upload } from '../strava.js';
+import { endurainSheet } from './me.js';
 import { T, btn, fill, fmt, h, note } from '../ui.js';
 import { powerBars } from './graphs.js';
 
@@ -33,6 +35,28 @@ export function summary(app, { ride, fresh }) {
     sending = '';
     refresh();
   };
+  let toEndurain = '';
+  const sendEndurain = async () => {
+    if (!endurain.linked()) { endurainSheet(app, sendEndurain); return; }
+    toEndurain = T('Bezig met versturen…', 'Sending…');
+    refresh();
+    try {
+      ride.endurain = await endurain.upload(ride);
+      note(ride.endurain === 'duplicate' ? T('Deze rit stond al op Endurain.', 'This ride was on Endurain already.') : T('Staat op Endurain.', 'It is on Endurain.'));
+    } catch (e) {
+      const why = { link: T('Koppel Endurain opnieuw en verstuur dan nog eens.', 'Connect Endurain again, then send once more.'),
+        scope: T('Deze sleutel mag geen ritten toevoegen. Maak er een met ‘Activiteitsbestanden uploaden’.', 'This key may not add rides. Make one with ‘Upload activity files’.'),
+        busy: T('Endurain is nog bezig. Kijk daar over een minuut.', 'Endurain is still working. Look there in a minute.'),
+        invalid_file: T('Endurain kon dit bestand niet lezen.', 'Endurain could not read this file.') };
+      note(why[e.message] || T('Versturen lukt niet. De rit blijft hier bewaard.', 'Sending failed. The ride stays saved here.') + ` (${e.message})`, { ms: 6000, kind: 'bad' });
+    }
+    if (ride.endurain) await rides.put(ride);
+    toEndurain = '';
+    refresh();
+  };
+  // The first way out is the big one.
+  const first = app.config.strava ? 'strava' : app.config.endurain ? 'endurain' : 'garmin';
+
   // The name has the local time, so it is easy to find among the downloads.
   const two = n => String(n).padStart(2, '0');
   const t = new Date(ride.id);
@@ -60,7 +84,9 @@ export function summary(app, { ride, fresh }) {
         s.hr > 0 && stat(s.hr, 'bpm', T('hartslag', 'heart rate')), s.cadence > 0 && stat(s.cadence, 'rpm', T('trapfrequentie', 'cadence')), s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
       h('div', { class: 'send' },
         app.config.strava && (ride.strava ? h('p', { class: 'done' }, T('Op Strava gezet', 'On Strava')) : btn(sending || (linked() ? T('Zet op Strava', 'Send to Strava') : T('Koppel Strava', 'Connect Strava')), strava, { cls: 'go wide', disabled: !!sending })),
-        btn(T('Zet op Garmin', 'Send to Garmin'), garmin, { cls: 'wide' + (app.config.strava ? '' : ' go') }),
+        app.config.endurain && (ride.endurain ? h('p', { class: 'done' }, T('Op Endurain gezet', 'On Endurain'), ride.endurain !== 'duplicate' && [' · ', h('a', { href: `${app.config.endurain}/activity/${ride.endurain}`, target: '_blank', rel: 'noopener' }, T('bekijk', 'view'))])
+          : btn(toEndurain || (endurain.linked() ? T('Zet op Endurain', 'Send to Endurain') : T('Koppel Endurain', 'Connect Endurain')), sendEndurain, { cls: 'wide' + (first === 'endurain' ? ' go' : ''), disabled: !!toEndurain })),
+        btn(T('Zet op Garmin', 'Send to Garmin'), garmin, { cls: 'wide' + (first === 'garmin' ? ' go' : '') }),
         h('p', { class: 'hint' }, shares ? [T('Kies ‘Bewaar in Bestanden’. Open daarna ', 'Choose ‘Save to Files’. Then open '), h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('importeren bij Garmin', 'import at Garmin')), T(' en kies ', ' and pick '), h('b', {}, name), '.']
           : [T('Bewaart de rit en opent importeren bij Garmin. Kies daar ', 'Saves the ride and opens import at Garmin. There, pick '), h('b', {}, name), '.']),
         h('p', { class: 'hint' }, T('Een geïmporteerde rit telt bij Garmin niet mee voor je trainingsbelasting. Moet dat wel, neem hem dan ook op met je horloge.', 'At Garmin an imported ride does not count for your training load. If it should, record it on your watch as well.')),

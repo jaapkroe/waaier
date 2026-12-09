@@ -18,8 +18,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   any and a drawn road where there are none.
 - **Workouts**: eight to start with, change one, build your own from blocks
   and intervals, or open a Zwift `.zwo`.
-- **Results**: to Strava, or as a FIT file that you import at Garmin Connect
-  (it has no other way in). Rides stay on your device.
+- **Results**: to Strava or your own Endurain, or as a FIT file that you import
+  at Garmin Connect (it has no other way in). Rides stay on your device.
 
 ## What it runs on
 
@@ -41,9 +41,9 @@ On a server with podman, behind a reverse proxy with https and websockets:
 
     make install    # builds the image, installs the user unit, starts it on 127.0.0.1:8111
 
-Photos in the Netherlands, Strava, TURN and Google are optional, and set in
-`~/.config/waaier.env` ([the example](deploy/waaier.env.example)); the Strava
-and TURN secrets are podman secrets ([the unit](deploy/waaier.container)).
+Photos in the Netherlands, Strava, Endurain, TURN and Google are optional,
+and set in `~/.config/waaier.env` ([the example](deploy/waaier.env.example));
+the Strava and TURN secrets are podman secrets ([the unit](deploy/waaier.container)).
 
 In Nginx Proxy Manager: a proxy host for `waaier.kroes.dev` to
 `127.0.0.1:8111`, *Websockets Support* on, and a certificate.

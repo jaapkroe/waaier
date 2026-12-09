@@ -9,6 +9,13 @@ const U16 = [0x84, 2];
 const S32 = [0x85, 4];
 const U32 = [0x86, 4];
 const U32Z = [0x8c, 4];
+// Text: its bytes in UTF-8, ending in a 0, cut whole characters at a time.
+const STR = 0x07;
+export function utf8(text, most = 64) {
+  const out = [];
+  for (const ch of text) { const b = new TextEncoder().encode(ch); if (out.length + b.length > most - 1) break; out.push(...b); }
+  return [...out, 0];
+}
 const NONE = { 0x00: 0xff, 0x02: 0xff, 0x84: 0xffff, 0x85: 0x7fffffff, 0x86: 0xffffffff, 0x8c: 0 };
 
 const CRC = [0x0000, 0xcc01, 0xd801, 0x1400, 0xf001, 0x3c00, 0x2800, 0xe401, 0xa001, 0x6c00, 0x7800, 0xb401, 0x5000, 0x9c01, 0x8801, 0x4400];
@@ -26,7 +33,7 @@ class Writer {
 
   // fields: [[number, type, value]]; null is "not known".
   message(global, fields) {
-    const key = global + ':' + fields.map(f => f[0]).join();
+    const key = global + ':' + fields.map(f => f[0] + '/' + f[1][1]).join();
     let local = this.kinds.indexOf(key);
     if (local < 0) {
       local = this.kinds.push(key) - 1;
@@ -35,6 +42,7 @@ class Writer {
     }
     this.out.push(local);
     for (const [, [type, size], value] of fields) {
+      if (type === STR) { this.out.push(...value); continue; }
       let v = value == null || Number.isNaN(value) ? NONE[type] : Math.round(value);
       if (value != null && size < 4) v = Math.min(256 ** size - 2, Math.max(0, v));
       for (let i = 0; i < size; i++) this.out.push((v >> (8 * i)) & 255);
@@ -56,7 +64,7 @@ class Writer {
 const semi = deg => (deg == null ? null : (deg * 2 ** 31) / 180);
 const some = x => x || null;
 
-// ride: {meta: {start, ftp}, samples, laps}. A ride on a map is a virtual
+// ride: {meta: {start, ftp, name}, samples, laps}. A ride on a map is a virtual
 // activity (58), so that nobody takes a KOM from the sofa; without a map it
 // is indoor cycling (6).
 export function encode(ride) {
@@ -66,6 +74,8 @@ export function encode(ride) {
   const end = t0 + (samples.length ? samples[samples.length - 1][0] : 0);
   const w = new Writer();
   w.message(0, [[0, ENUM, 4], [1, U16, 255], [2, U16, 1], [3, U32Z, (t0 % 0x7fffffff) || 1], [4, U32, t0]]);
+  // The name, as a workout: that is where Endurain and others look for it.
+  if (meta.name) { const name = utf8(meta.name); w.message(26, [[4, ENUM, 2], [8, [STR, name.length], name]]); }
   w.message(21, [[253, U32, t0], [0, ENUM, 0], [1, ENUM, 0]]);
   const zero = samples[0]?.[5] || 0;
   for (const [t, power, cadence, hr, v, d, lat, lon, ele] of samples) {

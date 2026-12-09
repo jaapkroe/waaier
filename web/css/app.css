@@ -184,6 +184,8 @@ a { color: var(--go-dark); font-weight: 600; }
 .stat strong small { font-weight: 600; font-size: 17px; margin-left: 4px; }
 .stat span { font-size: 15px; color: var(--soft); }
 .send { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.how { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 8px; }
+.text.wide { max-width: none; }
 .done { font-weight: 800; color: var(--go-dark); text-align: center; padding: 14px; }
 .empty { padding: 40px 10px; text-align: center; font-size: 19px; }
 

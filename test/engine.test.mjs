@@ -6,6 +6,7 @@ import { Ride } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
 import { Recorder, best, normalized, stats } from '../web/js/engine/recorder.js';
+import { crc, encode, utf8 } from '../web/js/engine/fit.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 
@@ -205,4 +206,15 @@ test('the numbers of a ride', () => {
   const s = stats(rec.samples, 200);
   assert.equal(s.tss, 100);
   assert.equal(s.kj, 720);
+});
+
+test('a ride as a FIT file, with its name', () => {
+  const rec = new Recorder({ ftp: 200, name: 'Dinsdag, rondje Ooij' });
+  for (let i = 0; i < 120; i++) { rec.add({ power: 200, cadence: 90, hr: 0, v: 10, d: i * 10 }); rec.samples[i][0] = i; }
+  const ride = { meta: rec.meta, samples: rec.samples, laps: rec.laps };
+  const fit = encode(ride);
+  assert.equal(String.fromCharCode(...fit.slice(8, 12)), '.FIT');
+  assert.equal(crc(fit), 0, 'the CRC at the end makes the whole file add up to 0');
+  assert.ok(Buffer.from(fit).includes(Buffer.from('Dinsdag, rondje Ooij\0')));
+  assert.deepEqual(utf8('één', 5), [0xc3, 0xa9, 0xc3, 0xa9, 0], 'whole characters only');
 });

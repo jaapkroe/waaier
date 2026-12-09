@@ -33,3 +33,21 @@ who is away for 20 s is replaced; a place is kept for 30 minutes.
 server passes uploads on and keeps tokens at most five minutes, until the
 browser that asked picks them up. A ride on a map becomes a `VirtualRide`, so
 it counts for no segments.
+
+**Endurain.** With `ENDURAIN_URL` set, riders can send rides to that one
+Endurain (0.21 or newer). Endurain lets no browser from another site send its
+`X-API-Key` header, so the server passes three requests on, and nothing else:
+
+| Waaier | Endurain |
+| --- | --- |
+| `GET /api/endurain/check` | `GET /api/v1/jobs?kind=activity_upload&num_records=1`: does the key work |
+| `POST /api/endurain/upload?id=` | `POST /api/v1/activities/upload`, field `file`, `Idempotency-Key: waaier-<id>` |
+| `GET /api/endurain/jobs/{uuid}` | `GET /api/v1/jobs/{uuid}`, until `succeeded` or `failed` |
+
+Each rider makes a key in their own Endurain, with only `activities:upload`.
+It stays on their phone and travels in the `X-API-Key` header of these
+requests; the server checks its form and keeps it nowhere. A ride sent twice
+has the same `Idempotency-Key`, and Endurain skips a ride it has already (the
+job then fails with `no_activities_found`, which the app reads as "there
+already"). The FIT file carries the ride's name as its workout name, which is
+where Endurain looks for it.

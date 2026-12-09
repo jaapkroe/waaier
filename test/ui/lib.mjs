@@ -8,8 +8,9 @@ const { chromium } = (() => { for (const p of ['playwright', '/opt/node22/lib/no
 export const PORT = 18111;
 export const URL = `http://localhost:${PORT}/`;
 
-export async function serve() {
-  const s = spawn('go', ['run', './server', '-addr', `127.0.0.1:${PORT}`, '-web', 'web'], { stdio: 'inherit', detached: true });
+// env: more settings for the server, as in waaier.env.
+export async function serve(env = {}) {
+  const s = spawn('go', ['run', './server', '-addr', `127.0.0.1:${PORT}`, '-web', 'web'], { stdio: 'inherit', detached: true, env: { ...process.env, ...env } });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(URL + 'api/health')).ok) break; } catch { await new Promise(r => setTimeout(r, 300)); } }
   return () => { try { process.kill(-s.pid); } catch { /* gone */ } };
 }

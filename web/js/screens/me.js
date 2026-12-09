@@ -5,6 +5,7 @@ import { LEVELS } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { myFtp } from '../session.js';
 import { me, store } from '../store.js';
+import * as endurain from '../endurain.js';
 import { connect, linked, unlink } from '../strava.js';
 import { JERSEYS, T, btn, choice, fmt, h, lang, note, sheet, toggle } from '../ui.js';
 
@@ -35,9 +36,40 @@ export function profileSheet(app, { first = false, then } = {}) {
         app.config.google && h('div', { class: 'field tall' }, h('b', {}, T('Straatbeeld', 'Street view')), choice(T('Straatbeeld', 'Street view'), [['free', T('Open foto’s', 'Open photos')], ['google', 'Google']], me.street, v => set({ street: v })),
           h('p', { class: 'hint' }, T('Google heeft bijna elke weg. Het ziet dan wel waar je rijdt.', 'Google has nearly every road, and then sees where you ride.'))),
         app.config.strava && h('div', { class: 'field' }, h('b', {}, 'Strava'), linked() ? btn(T('Ontkoppelen', 'Disconnect'), () => { unlink(); draw(); }) : btn(T('Koppelen', 'Connect'), connect)),
+        app.config.endurain && h('div', { class: 'field' }, h('b', {}, 'Endurain'), endurain.linked() ? btn(T('Ontkoppelen', 'Disconnect'), () => { endurain.unlink(); draw(); }, { 'aria-label': T('Endurain ontkoppelen', 'Disconnect Endurain') }) : btn(T('Koppelen', 'Connect'), () => endurainSheet(app, draw), { 'aria-label': T('Endurain koppelen', 'Connect Endurain') })),
         h('div', { class: 'field' }, h('b', {}, T('Taal', 'Language')), choice(T('Taal', 'Language'), [['nl', 'Nederlands'], ['en', 'English']], lang(), v => { store.set('lang', v); location.reload(); })),
         h('p', { class: 'hint' }, T('Je gegevens en ritten staan alleen op dit apparaat. Je groep ziet je naam, vermogen, FTP en hartslag.', 'Your details and rides are only on this device. Your group sees your name, power, FTP and heart rate.')),
       ],
+    ];
+  });
+}
+
+// The rider pastes an API key made in their own Endurain. done() after it worked.
+export function endurainSheet(app, done) {
+  const base = app.config.endurain;
+  sheet(T('Endurain koppelen', 'Connect Endurain'), (draw, close) => {
+    const key = h('input', { class: 'text wide', type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, placeholder: 'endurain_…', 'aria-label': T('API-sleutel', 'API key') });
+    const why = h('p', { class: 'hint', role: 'status' });
+    const go = async () => {
+      const k = endurain.tidy(key.value);
+      if (!endurain.looksRight(k)) { why.textContent = T('Dit lijkt geen Endurain-sleutel. Die begint met endurain_ en is 52 tekens lang.', 'This does not look like an Endurain key. It starts with endurain_ and is 52 characters long.'); key.focus(); return; }
+      why.textContent = T('Even kijken bij Endurain…', 'Checking with Endurain…');
+      const r = await endurain.link(k);
+      if (r === 'ok') { close(); note(T('Endurain is gekoppeld.', 'Endurain is connected.')); done?.(); return; }
+      why.textContent = r === 'key' ? T('Endurain kent deze sleutel niet. Is hij verlopen of ingetrokken? Maak dan een nieuwe.', 'Endurain does not know this key. Has it expired or been revoked? Then make a new one.')
+        : T('Endurain is nu niet bereikbaar. Probeer het straks nog eens.', 'Endurain cannot be reached now. Try again later.');
+    };
+    key.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    return [
+      h('ol', { class: 'how' },
+        h('li', {}, T('Open ', 'Open '), h('a', { href: base + '/settings/security', target: '_blank', rel: 'noopener' }, T('Beveiliging in je Endurain', 'Security in your Endurain')), '.'),
+        h('li', {}, T('Kies Sessies en toegang, en dan ‘API-sleutel aanmaken’.', 'Choose Sessions & access, then ‘Create API key’.')),
+        h('li', {}, T('Zet bij Machtigingen alleen ', 'Under Permissions, turn on only '), h('b', {}, T('Activiteitsbestanden uploaden', 'Upload activity files')), T(' aan. Dan kan Waaier ritten toevoegen, en verder niets.', '. Then Waaier can add rides, and nothing else.')),
+        h('li', {}, T('Kopieer de sleutel en plak hem hier.', 'Copy the key and paste it here.'))),
+      h('label', { class: 'field tall' }, h('b', {}, T('API-sleutel', 'API key')), key),
+      why,
+      btn(T('Koppel Endurain', 'Connect Endurain'), go, { cls: 'go wide' }),
+      h('p', { class: 'hint' }, T('De sleutel blijft op dit apparaat. Waaier geeft hem alleen mee als je een rit verstuurt.', 'The key stays on this device. Waaier only passes it along when you send a ride.')),
     ];
   });
 }

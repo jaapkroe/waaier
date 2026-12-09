@@ -256,3 +256,79 @@ func TestStrava(t *testing.T) {
 		t.Errorf("any file goes: %d", res.StatusCode)
 	}
 }
+
+// Endurain played by a small server: the key, the file and the job go
+// through, and nothing else.
+func TestEndurain(t *testing.T) {
+	key := "endurain_" + strings.Repeat("a", 43)
+	var got []string
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.RequestURI()+" "+r.Header.Get("X-API-Key")+" "+r.Header.Get("Idempotency-Key"))
+		if r.Header.Get("X-API-Key") != key {
+			w.WriteHeader(401)
+			return
+		}
+		switch {
+		case r.URL.Path == "/api/v1/activities/upload":
+			f, h, err := r.FormFile("file")
+			b, _ := io.ReadAll(f)
+			if err != nil || h.Filename != "waaier-77.fit" || !strings.Contains(string(b), ".FIT") {
+				t.Errorf("upload %v %q", err, b)
+			}
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(202)
+			w.Write([]byte(`{"id":"0c0f8e0e-3f0b-4a50-9a58-6a1d0a2d5d11","status":"queued"}`))
+		default:
+			w.Write([]byte(`{"status":"succeeded","activity_ids":["7c9e6679-7425-40de-944b-e07fc1f90ae7"]}`))
+		}
+	}))
+	defer fake.Close()
+	if endurainBase("ftp://x") != "" || endurainBase(" https://e.example/ ") != "https://e.example" {
+		t.Error("ENDURAIN_URL")
+	}
+	mux := http.NewServeMux()
+	(&endurain{base: fake.URL}).routes(mux)
+	s := httptest.NewServer(mux)
+	defer s.Close()
+	do := func(method, path, k string, body string) *http.Response {
+		req, _ := http.NewRequest(method, s.URL+path, strings.NewReader(body))
+		if k != "" {
+			req.Header.Set("X-API-Key", k)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	fit := "\x0e\x20\x00\x00\x00\x00\x00\x00.FIT\x00\x00"
+	for _, c := range []struct {
+		method, path, key, body string
+		want                    int
+	}{
+		{"GET", "/api/endurain/check", key, "", 200},
+		{"GET", "/api/endurain/check", "endurain_" + strings.Repeat("b", 43), "", 401},
+		{"GET", "/api/endurain/check", "", "", 401},
+		{"GET", "/api/endurain/check", "endurain_short", "", 401},
+		{"POST", "/api/endurain/upload?id=77", key, fit, 202},
+		{"POST", "/api/endurain/upload?id=77", key, "<html>", 400},
+		{"POST", "/api/endurain/upload?id=../x", key, fit, 400},
+		{"GET", "/api/endurain/jobs/0c0f8e0e-3f0b-4a50-9a58-6a1d0a2d5d11", key, "", 200},
+		{"GET", "/api/endurain/jobs/..%2Fusers", key, "", 404},
+	} {
+		if res := do(c.method, c.path, c.key, c.body); res.StatusCode != c.want {
+			t.Errorf("%s %s: %d, not %d", c.method, c.path, res.StatusCode, c.want)
+		} else if c.want == 202 && res.Header.Get("Retry-After") != "1" {
+			t.Error("Retry-After")
+		}
+	}
+	want := []string{
+		"GET /api/v1/jobs?kind=activity_upload&num_records=1 " + key + " ",
+		"GET /api/v1/jobs?kind=activity_upload&num_records=1 endurain_" + strings.Repeat("b", 43) + " ",
+		"POST /api/v1/activities/upload " + key + " waaier-77",
+		"GET /api/v1/jobs/0c0f8e0e-3f0b-4a50-9a58-6a1d0a2d5d11 " + key + " ",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("Endurain got\n%s", strings.Join(got, "\n"))
+	}
+}

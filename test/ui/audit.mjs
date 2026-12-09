@@ -54,7 +54,7 @@ const check = () => {
   return [...new Set(bad)];
 };
 
-const stop = await serve();
+const stop = await serve({ ENDURAIN_URL: 'https://endurain.example' });
 const b = await launch();
 let errors = [];
 for (const [size, [width, height]] of Object.entries(SIZES)) {
@@ -69,7 +69,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   const tap = (name, o = {}) => page.getByRole('button', { name, ...o }).first().click();
   await see('home');
   await tap(/Meedoen/); await see('join'); await page.keyboard.press('Escape');
-  await tap(/Wilhelmina/); await see('me'); await page.keyboard.press('Escape');
+  await tap(/Wilhelmina/); await see('me'); await tap('Endurain koppelen'); await see('endurain'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await tap(/Trainer verbinden/); await see('sensors'); await page.keyboard.press('Escape');
   await demo(page);
   await tap(/Alleen rijden/); await see('solo');
