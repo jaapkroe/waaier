@@ -320,7 +320,10 @@ export function rideScreen(app) {
     const dt = last ? Math.min(0.2, (t - last) / 1000) : 0;
     last = t;
     if (t - slow > 250) { slow = t; numbers(); refresh(); }
-    const d = s.ride.d ?? 8;
+    // Positions move on 20 times a second; drawn more often, each is carried
+    // on at its speed for the time since, so nothing stutters.
+    const since = Math.max(0, Math.min(0.12, (performance.now() - s.last) / 1000));
+    const d = (s.ride.d ?? 8) + (s.ride.d == null ? 0 : s.ride.speed * since);
     street?.update(d);
     const bare = !!street?.live;
     el.classList.toggle('photos', bare);
@@ -328,7 +331,7 @@ export function rideScreen(app) {
     const cad = sensors.now().cadence || 0;
     // Those ahead fan out to the left, as in an echelon, so each is seen; who
     // rides behind me is in the strip below.
-    const line = s.others.filter(o => o.d > d - 0.6).sort((a, b) => a.d - b.d);
+    const line = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since })).filter(o => o.d > d - 0.6).sort((a, b) => a.d - b.d);
     const mine = side('me', MINE + (s.ride.passing ? -0.5 : s.ride.off ? 0.5 : 0), dt);
     world.draw({
       route: s.route, d, dt, bare, eye: mine, riders: [

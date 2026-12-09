@@ -203,3 +203,13 @@ export function unpack(p) {
 export const OPEN = { id: 'open', name: '', loop: true, flat: true, step: 1000, n: 2, lat: null, total: 1000, gain: 0, ele: [0, 0] };
 export const open = () => ({ lat: null, lon: null, ele: 0, grade: 0, dir: 0, laps: 0, x: 0, back: false });
 export const spot = (r, d) => (r?.lat ? at(r, d) : open());
+
+// Which way the road runs at d, in degrees, from where it is 12 m behind to
+// 12 m ahead. It turns smoothly, where the heading of each 10 m piece jumps
+// a few degrees at every point: the drawn road and the far view jumped with it.
+export function heading(r, d) {
+  if (!r?.lat) return 0;
+  const a = at(r, Math.max(0, d - 12));
+  const b = at(r, d + 12);
+  return bearing(a.lat, a.lon, b.lat, b.lon);
+}

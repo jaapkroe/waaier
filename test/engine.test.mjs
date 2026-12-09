@@ -239,6 +239,18 @@ test('the road ahead: the next climb, the top, the lap', () => {
   assert.equal(R.outlook(out, 2 * out.total + 10).lap, 2);
 });
 
+test('the heading of the road turns smoothly', () => {
+  const r = R.unpack(JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url))).find(p => p.id === 'nk2026'));
+  let jump = 0;
+  let old = 0;
+  for (let d = 20; d < r.total - 20; d += 0.25) {
+    jump = Math.max(jump, Math.abs(R.turn(R.heading(r, d), R.heading(r, d + 0.25))));
+    old = Math.max(old, Math.abs(R.turn(R.at(r, d).dir, R.at(r, d + 0.25).dir)));
+  }
+  assert.ok(jump < 3.5, `at most ${jump.toFixed(2)}° in a quarter metre, even round a right-angled corner`);
+  assert.ok(old > 20 * jump, `where each piece of road jumped up to ${old.toFixed(1)}°`);
+});
+
 test('our own roads', () => {
   const roads = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url))).map(p => ({ id: p.id, ...R.unpack(p) }));
   const by = id => roads.find(r => r.id === id);
