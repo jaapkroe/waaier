@@ -15,7 +15,7 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   you do not know it, and by how you feel today.
 - **Drafting**: up to 49% less wind in the line. Ride harder than the wheel,
   and you take the lead.
-- **Roads**: five routes, or your own GPX, with street photos where there are
+- **Roads**: six routes, among them the lap of the 2026 nationals, or your own GPX, with street photos where there are
   any and a drawn road where there are none. A height profile shows the
   slope, your VAM, the next climb and how far round; a loop goes round, any
   other road is ridden back, until you stop.
@@ -56,5 +56,6 @@ In Nginx Proxy Manager: a proxy host for `waaier.kroes.dev` to
 [How fast you go](docs/physics.md), [the server](docs/server.md).
 
 The call comes from [jannie](https://github.com/jaapkroe/jannie). Routes:
-© OpenStreetMap contributors (ODbL), by Valhalla. Typeface: Overpass (OFL).
+© OpenStreetMap contributors (ODbL), by Valhalla; the NK 2026 lap as
+the Omloop der Zevenheuvelen published it. Typeface: Overpass (OFL).
 Waaier is free software under the [AGPL-3.0](LICENSE).

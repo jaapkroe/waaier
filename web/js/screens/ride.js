@@ -5,6 +5,7 @@ import { DRAFT_ZONE, BIKE_LEN } from '../engine/physics.js';
 import { spot } from '../engine/route.js';
 import { judge, length, powerMargin, zone } from '../engine/workout.js';
 import { changeMe } from '../main.js';
+import { profileSheet } from './me.js';
 import { net } from '../net.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, ZONES, btn, fill, fmt, h, icon, note, sheet, stepper } from '../ui.js';
@@ -33,11 +34,14 @@ export function rideScreen(app) {
   const coachEl = h('div', { class: 'coachbar', role: 'group', 'aria-label': T('Coach', 'Coach') });
   const acts = h('div', { class: 'acts' });
   const callEl = h('div', { class: 'callbtns' });
+  // Settings: tap your own name; alone, there is no name, so a button.
+  const settings = () => profileSheet(app, { riding: true, workout: !!s.workout });
+  const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   const google = me.street === 'google' && app.config.google && s.route;
   // The road's heights, when it has them: where I am, and what comes.
   const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z) }) : null;
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') },
-    h('div', { class: 'view' + (course ? ' has-course' : '') }, google ? frame : streetEl, worldEl, by, hint, count, course?.el, callEl),
+    h('div', { class: 'view' + (course ? ' has-course' : '') }, google ? frame : streetEl, worldEl, by, hint, count, course?.el, callEl, gear),
     faces, h('div', { class: 'dash' }, h('div', { class: 'main' }, h('div', { class: 'watts' }, power, h('span', {}, 'W')), aim), h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h'), metric('km', 'km'))),
     packEl, planEl, h('div', { class: 'controls' }, coachEl, acts));
 
@@ -56,7 +60,6 @@ export function rideScreen(app) {
 
   const mine = x => changeMe({ effort: Math.min(1.3, Math.max(0.5, Math.round((me.effort + x * 0.05) * 100) / 100)) });
   const riderSheet = r => sheet(r.name, draw => {
-    if (r.id === s.you) return [h('p', {}, T('Jouw eigen niveau vandaag. De anderen merken er niets van.', 'Your own level today. The others are not affected.')), h('div', { class: 'field' }, h('b', {}, T('Mijn niveau', 'My level')), stepper(T('Mijn eigen niveau', 'My own level'), fmt.pct(me.effort), x => { mine(x); draw(); }))];
     const adj = s.clock.adj?.[r.id] || 1;
     return [h('p', {}, T('Maak het voor één rijder zwaarder of lichter. Iedereen ziet alleen zijn eigen watts.', 'Make it harder or easier for one rider. Everyone sees only their own watts.')),
       h('div', { class: 'field' }, h('b', {}, T(`Niveau van ${r.name}`, `Level of ${r.name}`)), stepper(r.name, fmt.pct(adj), x => { s.op('adj', Math.round((adj + x * 0.05) * 100) / 100, r.id); setTimeout(draw, 150); }))];
@@ -104,30 +107,34 @@ export function rideScreen(app) {
     if (group) {
       fill(faces, order.map(r => {
         const v = call.video(r.id);
-        const tap = s.leads && !!s.workout && !s.solo;
-        const f = h(tap ? 'button' : 'div', { type: tap ? 'button' : null, class: 'tile' + (r.on ? '' : ' away'), 'data-id': r.id, style: { '--c': JERSEYS[r.color] }, 'aria-label': tap ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`) : null, onclick: tap ? () => riderSheet(r) : null },
-          h('div', { class: 'shot' + (r.id === s.you ? ' self' : '') }, v || h('i', { class: 'jersey' }), r.call && !r.call.mic && icon('micOff')),
-          h('div', { class: 'cap' }, h('b', {}, h('span', {}, r.id === s.you ? T('Jij', 'You') : r.name), r.id === room.coach && h('em', {}, 'Coach')), h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : '')));
+        const mineTile = r.id === s.you;
+        const tap = mineTile || (s.leads && !!s.workout && !s.solo);
+        const f = h(tap ? 'button' : 'div', { type: tap ? 'button' : null, class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : ''), 'data-id': r.id, style: { '--c': JERSEYS[r.color] }, 'aria-label': mineTile ? T('Jij: instellingen', 'You: settings') : tap ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`) : null, onclick: mineTile ? settings : tap ? () => riderSheet(r) : null },
+          h('div', { class: 'shot' + (mineTile ? ' self' : '') }, v || h('i', { class: 'jersey' }), r.call && !r.call.mic && icon('micOff')),
+          h('div', { class: 'cap' }, h('b', {}, h('span', {}, mineTile ? T('Jij', 'You') : r.name), r.id === room.coach && h('em', {}, 'Coach'), mineTile && icon('tune')), h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : '')));
         v?.play().catch(() => {});
         return f;
       }));
     } else fill(faces);
 
     const leads = s.leads;
-    el.classList.toggle('coaching', leads && (!s.solo || !!s.workout));
-    fill(coachEl, leads && (!s.solo || s.workout) && [
+    // The coach's bar has Stop at its end; without it, the row below does.
+    const bar = leads && (!s.solo || !!s.workout);
+    el.classList.toggle('coaching', bar);
+    fill(coachEl, bar && [
       s.workout && btn(c.run ? T('Pauze', 'Pause') : T('Verder', 'Resume'), () => s.op(c.run ? 'pause' : 'run'), { ic: c.run ? 'pause' : 'play', bare: true }),
       s.workout && stepper(T('Niveau voor iedereen', 'Level for everyone'), fmt.pct(c.level), x => s.op('level', Math.round((c.level + x * 0.05) * 100) / 100), { name: s.solo ? T('Zwaarte', 'Level') : T('Allemaal', 'Everyone') }),
       s.workout && (undo ? btn(T('Terug naar de vorige stap', 'Back to the step before'), () => { s.op('seek', undo.pos + (Date.now() - undo.at) / 1000); undo = null; refresh(); }, { ic: 'undo', bare: true, cls: 'undo next-btn' })
         : btn(T('Volgende stap', 'Next step'), next, { ic: 'skip', bare: true, cls: 'go next-btn' })),
       btn(T('Doelen', 'Targets'), targetSheet, { ic: 'target', cls: 'aim-btn' + (c.rpm || c.hr ? ' on' : ''), 'aria-label': T('Extra doelen', 'Extra targets') }),
+      btn(T('Stop', 'Stop'), stop, { cls: 'stop' }),
     ]);
     fill(callEl, !s.solo && call.supported() && (call.in ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'), { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }), btn(call.cam ? T('Camera uit', 'Camera off') : T('Camera aan', 'Camera on'), () => call.toggle('cam'), { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' })] : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })));
     fill(acts,
       s.workout && !leads && stepper(T('Mijn eigen niveau', 'My own level'), fmt.pct(me.effort), mine, { name: T('Ik', 'Me') }),
       !sensors.ready && supported() && !sensors.slots.trainer && btn(T('Trainer verbinden', 'Connect trainer'), app.sensors, { cls: 'undo' }),
       sensors.demo && !s.erg && h('label', { class: 'legs' }, h('small', {}, T('Proefbenen', 'Demo legs')), h('input', { type: 'range', min: 0, max: Math.round(me.kg * 7), value: sensors.demo.watts, oninput: e => { sensors.demo.watts = +e.target.value; } })),
-      btn(T('Stop', 'Stop'), stop, { cls: 'stop' }));
+      !bar && btn(T('Stop', 'Stop'), stop, { cls: 'stop' }));
   }
 
   // What the coach changes is said, big, to everyone else.
@@ -270,7 +277,8 @@ export function rideScreen(app) {
     else if (count.textContent) {
       count.textContent = '';
       if (!sensors.ready) note(T('Geen trainer: je kijkt en coacht mee.', 'No trainer: you watch and coach.'));
-      else if (s.workout && course) note(T('De trainer volgt de training; de helling bepaalt alleen je snelheid.', 'The trainer follows the workout; the slope only sets your speed.'), { ms: 6000 });
+      else if (s.workout && course) note(s.erg ? T('De trainer volgt de training; de helling bepaalt alleen je snelheid. Anders? Dat kies je bij Instellingen.', 'The trainer follows the workout; the slope only sets your speed. Other? Choose it in Settings.')
+        : T('De trainer volgt de route: je voelt de helling en trapt je doel zelf.', 'The trainer follows the route: you feel the slope and ride your target yourself.'), { ms: 6000 });
     }
   }
 

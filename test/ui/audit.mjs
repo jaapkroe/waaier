@@ -80,6 +80,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes'); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
   await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');
+  await tap('Jij: instellingen'); await see('ride-settings'); await page.keyboard.press('Escape');
   await tap('Stop', { exact: true }); await see('stop'); await tap(/Stop en bewaar/); await sleep(300);
   await tap(/Mijn ritten/); await see('rides'); await tap('Terug');
   await tap(/Samen rijden/); await page.waitForSelector('.code');

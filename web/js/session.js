@@ -86,7 +86,7 @@ export class Session {
   // ---------- riding ----------
 
   #addBots(n) {
-    const names = ['Ria', 'Henk', 'Fleur', 'Joop'];
+    const names = ['Vos', 'Van der Poel', 'Vollering', 'Pogačar'];
     for (let i = 0; i < n; i++) {
       const color = JERSEYS.map((_, k) => k).filter(k => k !== me.color)[i];
       this.local.riders.push({ id: 'bot' + i, name: names[i], color, ftp: 240, maxhr: 185, on: true, bot: true });
@@ -171,8 +171,12 @@ export class Session {
     this.pace += ((s.power || 0) / myFtp() - this.pace) * 0.04;
     const ease = this.ease.tick(s.cadence);
     const r = this.ride;
+    // Settings changed on the way count from now.
+    r.ftp = myFtp();
+    r.kg = me.kg;
+    // The trainer follows the workout (ERG), or else the route.
     if (this.erg) sensors.drive({ watts: Math.round(goal.watts * ease) });
-    else sensors.drive({ grade: this.workout ? 0 : clamp(this.grade * me.steep, -0.1, 0.2), kg: me.kg, cf: this.workout ? 1 : r.cf });
+    else sensors.drive({ grade: clamp(this.grade * me.steep, -0.1, 0.2), kg: me.kg, cf: r.cf });
     if (this.others.length && this.others.every(o => o.d < r.d)) this.leadSecs++;
 
     // Alone, the workout waits while you do not pedal.

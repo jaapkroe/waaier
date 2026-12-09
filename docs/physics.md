@@ -60,8 +60,9 @@ setting, 50% at first) and the wind drag ρ·CdA·CF.
 
 ## Workouts
 
-In a workout the trainer follows the workout (ERG) or rides flat; the slope
-of the route only sets your speed.
+In a workout the trainer follows the workout (ERG): the slope of the route
+then only sets your speed. Or, as each rider chooses in the settings, it
+follows the route as on a free ride, and you ride your target yourself.
 
 Targets are judged with a margin: power ± max(8 W, 5%), cadence ± 5 rpm,
 heart rate up to the ceiling. Within it is green, within twice it yellow,

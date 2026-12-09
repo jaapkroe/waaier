@@ -51,6 +51,16 @@ try {
       if (kind === 'ftms') assert.deepEqual(wrote.slice(0, 3).map(w => w[0]), [0, 7, 5], 'takes control, starts, sets watts');
       else assert.ok(wrote.length && wrote.every(w => w[4] === 49), 'sets watts');
       console.log(`ok  ${kind}: connected in the sheet, ${power} W on the screen, the trainer gets its target`);
+      if (kind === 'ftms') {
+        // On the way: settings, and the trainer follows the route instead.
+        await page.getByRole('button', { name: 'Instellingen' }).click();
+        await page.getByRole('radio', { name: 'de route' }).click();
+        await page.keyboard.press('Escape');
+        const from = await page.evaluate(() => window.wrote.length);
+        await page.waitForFunction(n => window.wrote.slice(n).some(w => w[0] === 0x11), from, { timeout: 5000 });
+        assert.ok(await page.evaluate(n => window.wrote.slice(n).every(w => w[0] !== 5), from + 1), 'no more watts set');
+        console.log('ok  settings on the way: the trainer follows the route instead of the workout');
+      }
     }
     assert.deepEqual(r.errors, []);
     await r.ctx.close();

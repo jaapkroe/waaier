@@ -230,7 +230,7 @@ a { color: var(--go-dark); font-weight: 600; }
 .shelter:empty, .count:empty { display: none; }
 .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; font-weight: 800; color: #fff; background: rgba(20, 48, 61, .35); }
 .faces { grid-area: view; align-self: start; justify-self: stretch; display: flex; gap: 8px; padding: calc(8px + var(--t)) 8px 0; z-index: 2; overflow-x: auto; scrollbar-width: none; }
-.tile { flex: 0 0 106px; background: var(--paper); border-radius: 8px; overflow: hidden; border: 3px solid var(--paper); }
+.tile { flex: 0 1 106px; min-width: 88px; background: var(--paper); border-radius: 8px; overflow: hidden; border: 3px solid var(--paper); }
 .tile.first { border-color: var(--lead); }
 .tile.away { opacity: .6; }
 .shot { position: relative; aspect-ratio: 4 / 3; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 22%, #fff); overflow: hidden; border-radius: 4px; }
@@ -289,10 +289,15 @@ a { color: var(--go-dark); font-weight: 600; }
 .acts { justify-content: space-between; padding-bottom: 12px; }
 .acts .stepper, .coachbar .stepper { flex: none; }
 .acts .stop { margin-left: auto; }
+.acts:empty { display: none; }
 .controls output { line-height: 1.05; }
 .controls output small { display: block; font-size: 13px; font-weight: 600; line-height: 1; }
 .controls .stepper output { min-width: 68px; }
 .callbtns { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 8px; z-index: 3; }
+.gear-btn { position: absolute; top: calc(8px + var(--t)); right: 8px; z-index: 3; }
+.ride:not(.alone) .gear-btn { display: none; }
+.tile.mine { text-align: left; cursor: pointer; }
+.cap .icon { width: 18px; height: 18px; flex: none; margin-left: auto; }
 .coachbar .next-btn { min-width: 56px; padding: 0; justify-content: center; }
 .coachbar .next-btn .icon { width: 30px; height: 30px; }
 .legs { flex: 1 1 120px; display: flex; flex-direction: column; }
@@ -304,9 +309,10 @@ a { color: var(--go-dark); font-weight: 600; }
   .many .cap b { font-size: 14px; }
   .many .live { font-size: 13px; gap: 5px; }
 }
-@media (orientation: portrait) and (max-width: 480px) { .coachbar .aim-btn span { display: none; } .coachbar .aim-btn { padding: 0; } .coachbar .btn { padding-inline: 4px; } .coachbar { flex-wrap: nowrap; gap: 6px; } .coachbar .stepper output { min-width: 60px; } }
+@media (orientation: portrait) and (max-width: 480px) { .coachbar .aim-btn span { display: none; } .coachbar .aim-btn { padding: 0; } .coachbar .btn { padding-inline: 4px; } .coachbar { flex-wrap: nowrap; gap: 4px; padding-inline: 8px; } .coachbar .btn { min-width: 44px; } .coachbar .stepper output { min-width: 56px; } .coachbar .stop { margin-left: auto; padding-inline: 6px; } }
 @media (orientation: portrait) and (max-height: 700px) { .many .tile:last-child { display: none; } .coachbar, .acts { padding-block: 4px; } .view { --course: 64px; } .c-top { font-size: 14px; line-height: 18px; } }
 @media (max-width: 360px) {
+  .coachbar { flex-wrap: wrap; }
   .home h1 { font-size: 26px; gap: 6px; }
   .mark { width: 34px; height: 27px; }
   .coachbar .btn { min-width: 44px; }

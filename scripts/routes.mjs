@@ -1,13 +1,17 @@
-// Builds web/routes.json from scripts/routes.txt: node scripts/routes.mjs.
+// Builds web/routes.json from scripts/routes.txt, and a GPX file or two:
+// node scripts/routes.mjs.
 // Every leg must be as long as its header says, end near the point asked
 // (Valhalla moves it to the nearest road) and start where the last one ended:
 // one wrong character in a shape moves everything after it.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { build, meters, pack } from '../web/js/engine/route.js';
+import { build, meters, pack, parseGpx } from '../web/js/engine/route.js';
 
 const NAMES = {
   zeeland: { name: 'Oosterscheldekering', smooth: 500, hint: ['Vlak, en altijd wind', 'Flat, made for drafting'] },
   zevenheuvelen: { name: 'Zevenheuvelenweg', smooth: 250, hint: ['Rondje Groesbeek en Berg en Dal', 'Rolling loop near Nijmegen'] },
+  // The lap of the Dutch championship of 28 June 2026, as the organisers
+  // (Omloop der Zevenheuvelen) published it, made with komoot.
+  nk2026: { name: 'NK 2026', smooth: 100, gpx: 'nk2026.gpx', src: 'Omloop der Zevenheuvelen, komoot, © OpenStreetMap', hint: ['De NK-ronde: Van Randwijckweg en Oude Holleweg', 'The 2026 nationals lap near Nijmegen'] },
   cauberg: { name: 'Cauberg en Sibbe', smooth: 200, hint: ['Kort rondje, steile klim', 'Short loop, steep climb'] },
   posbank: { name: 'Posbank', smooth: 250, back: true, hint: ['Op en neer, steeds opnieuw', 'Up and down, hill repeats'] },
   alpe: { name: 'Alpe d’Huez', smooth: 400, hint: ['21 bochten omhoog', '21 hairpins to the top'] },
@@ -53,12 +57,13 @@ for (let i = 0; i < lines.length; i += 3) {
   (roads[id] ||= []).push(...pts);
 }
 if (bad) process.exit(1);
+for (const [id, m] of Object.entries(NAMES)) if (m.gpx) roads[id] = parseGpx(readFileSync(new URL(m.gpx, import.meta.url), 'utf8')).points;
 const out = Object.entries(NAMES).map(([id, m]) => {
   const pts = m.back ? [...roads[id], ...roads[id].slice(0, -1).reverse()] : roads[id];
   const r = build(m.name, pts, { smooth: m.smooth });
   let top = 0;
   for (let i = 10; i < r.n; i++) top = Math.max(top, (r.ele[i] - r.ele[i - 10]) / (10 * r.step));
   console.log(`${id}: ${(r.total / 1000).toFixed(1)} km, ${r.gain} m up, steepest 100 m ${(top * 100).toFixed(1)}%, loop ${r.loop}`);
-  return { id, hint: m.hint, ...pack({ ...r, src: '© OpenStreetMap' }) };
+  return { id, hint: m.hint, ...pack({ ...r, src: m.src || '© OpenStreetMap' }) };
 });
 writeFileSync(new URL('../web/routes.json', import.meta.url), JSON.stringify(out));

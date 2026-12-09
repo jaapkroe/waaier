@@ -20,7 +20,7 @@ export function home(app) {
 
   const refresh = () => {
     fill(el.querySelector('.me-slot'), h('button', { type: 'button', class: 'me-btn', onclick: app.me },
-      h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }), h('span', {}, me.name || T('Over jou', 'About you'))));
+      h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }), h('span', {}, me.name || T('Instellingen', 'Settings'))));
     const left = unfinished();
     const t = sensors.slots.trainer;
     fill(foot,

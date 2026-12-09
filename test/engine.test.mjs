@@ -246,6 +246,9 @@ test('our own roads', () => {
   near(by('alpe').total, 13800, 30);
   assert.ok(!by('alpe').loop && by('cauberg').loop && by('zevenheuvelen').loop && by('posbank').loop);
   assert.ok(by('zeeland').gain < 45);
+  near(by('nk2026').total, 10800, 60, 'the NK 2026 lap');
+  assert.ok(by('nk2026').loop);
+  assert.equal(R.climbs(R.ahead(by('nk2026'), 0, { len: by('nk2026').total, step: 20 }), 20).length, 2, 'Oude Holleweg and Van Randwijckweg');
 });
 
 test('the numbers of a ride', () => {
