@@ -46,7 +46,9 @@ export function soloSheet(app, workout) {
   let { plan, road } = last;
   if (workout) plan = { ...plan, mode: 'workout', workout };
   if (!road && plan.route !== 'open') road = app.roads.find(r => r.id === plan.route) || null;
-  sheet(T('Alleen rijden', 'Ride alone'), (draw, close) => {
+  let redraw;
+  const d = sheet(T('Alleen rijden', 'Ride alone'), (draw, close) => {
+    redraw = draw;
     const save = () => { store.set('solo', { plan, road: plan.route === 'gpx' ? road : null }); draw(); };
     const route = unpack(road);
     return [
@@ -55,6 +57,11 @@ export function soloSheet(app, workout) {
         : [btn(T('Trainer verbinden', 'Connect your trainer'), app.sensors, { cls: 'go wide big' }), h('p', { class: 'hint' }, T('Nog geen fiets bij de hand? Zet daar de proeftrainer aan.', 'No bike at hand? Switch on the demo trainer there.'))],
     ];
   });
+  // A trainer connected (or the demo one switched on) from here: Start
+  // shows at once, not only after closing and opening this again.
+  let ready = sensors.ready;
+  const off = sensors.watch(() => { if (sensors.ready !== ready) { ready = sensors.ready; redraw(); } });
+  d.addEventListener('close', off);
 }
 
 // ---------- workouts and routes ----------

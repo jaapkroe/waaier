@@ -70,6 +70,16 @@ try {
   await d.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: 4000 });
   await answers(d.page, 'demo trainer');
   console.log('ok  the demo trainer switches on in the sheet');
+  // From the sheet to ride alone: Start is there as soon as the sheet over it closes.
+  const e = await rider(b, 'Jaap', { ftp: 260 });
+  await e.page.getByRole('button', { name: /^Alleen rijden/ }).click();
+  const solo = e.page.getByRole('dialog', { name: 'Alleen rijden' });
+  await solo.getByRole('button', { name: 'Trainer verbinden' }).click();
+  await e.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: 4000 });
+  await e.page.keyboard.press('Escape');
+  await solo.getByRole('button', { name: 'Start', exact: true }).waitFor({ timeout: 3000 });
+  assert.deepEqual(e.errors, []);
+  console.log('ok  ride alone: Start shows once the demo trainer is on, without going back');
 } catch (e) {
   console.error('FAILED', e.message);
   process.exitCode = 1;
