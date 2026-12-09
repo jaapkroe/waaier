@@ -6,6 +6,11 @@ const CAM_BACK = 6.5; // m behind me
 const CAM_UP = 2.5;
 const WIDE = 1.9;     // half the path
 const FAR = 190;
+// Slopes look flatter on a screen than on the road: drawn this much steeper.
+const STEEP = 2.5;
+// The camera leans with the road by this much of the (drawn) slope, so the
+// horizon drops as you climb and rises as you go down.
+const LEAN = 0.6;
 
 const hash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
@@ -14,6 +19,29 @@ export class World {
     this.c = canvas;
     this.ctx = canvas.getContext('2d');
     this.pedal = new Map(); // rider id → angle of the cranks
+    this.lean = 0;          // the camera's slope, smoothed
+    this.land = { at: -1e9, hills: 0 };
+  }
+
+  // How hilly the land around d is: 0 a polder, 1 hills. The heights a
+  // kilometre each way (round a loop), worked out again every 50 m; and a
+  // hilly route as a whole (more than some 10 m up a kilometre) is hills all
+  // the way, also on its flatter bits.
+  #hills(route, d) {
+    if (!route?.lat || route.flat) return 0;
+    if (Math.abs(d - this.land.at) < 50) return this.land.hills;
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let x = -1000; x <= 1000; x += 100) {
+      const at = route.loop ? (((d + x) % route.total) + route.total) % route.total : Math.max(0, d + x);
+      const e = spot(route, at).ele;
+      lo = Math.min(lo, e);
+      hi = Math.max(hi, e);
+    }
+    const here = (hi - lo - 8) / 20;
+    const all = ((route.gain / route.total) * 1000 - 4) / 6;
+    this.land = { at: d, hills: Math.min(1, Math.max(0, here, all)) };
+    return this.land.hills;
   }
 
   // s: {route, d, riders: [{id, d, color, name, cadence, side, lead, me}], eye, bare, dt}
@@ -27,11 +55,13 @@ export class World {
     if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
     if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const horizon = h * (s.bare ? 0.5 : s.horizon || 0.44);
     const f = Math.max(h * 0.95, w * 0.5);
     const cx = w * (s.center || 0.5);
     const eye = s.eye || 0;
     const road = this.#road(s);
+    this.lean += (road.lean - this.lean) * Math.min(1, (s.dt || 0.03) * 1.5);
+    const horizon = h * (s.bare ? 0.5 : s.horizon || 0.44) + f * Math.max(-0.15, Math.min(0.15, this.lean));
+    road.hills = this.#hills(s.route, s.d);
     const at = d => { // a place on the road → the screen
       const z = d - road.from;
       if (z < 1.2 || z > FAR) return null;
@@ -58,7 +88,7 @@ export class World {
   #road({ route, d }) {
     const from = d - CAM_BACK;
     const start = spot(route, Math.max(0, from));
-    const out = { from, z: [], x: [], y: [], ele: start.ele, grade: start.grade, dir: start.dir };
+    const out = { from, z: [], x: [], y: [], ele: start.ele, grade: start.grade, dir: start.dir, lean: start.grade * STEEP * LEAN };
     let x = 0;
     let y = 0;
     let z = 0;
@@ -69,9 +99,9 @@ export class World {
       out.y.push(y);
       const p = spot(route, Math.max(0, from + z));
       // Follow bends softly: a hairpin would leave the screen at once.
-      a += (turn(start.dir, p.dir) * (Math.PI / 180) * 0.55 - a) * Math.min(1, step / 18);
-      x += Math.sin(Math.max(-1.1, Math.min(1.1, a))) * step;
-      y += (p.grade - start.grade * 0.45) * step;
+      a += (turn(start.dir, p.dir) * (Math.PI / 180) * 0.75 - a) * Math.min(1, step / 18);
+      x += Math.sin(Math.max(-1.2, Math.min(1.2, a))) * step;
+      y += p.grade * STEEP * step;
       z += step;
     }
     return out;
@@ -79,6 +109,7 @@ export class World {
 
   #land(ctx, w, h, horizon, f, cx, road, at, s) {
     const high = Math.min(1, Math.max(0, (road.ele - 250) / 500));
+    const hills = road.hills * (1 - high);
     const end = road.z.length - 1;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
     sky.addColorStop(0, '#a9d6ee');
@@ -89,8 +120,9 @@ export class World {
     const edge = Math.min(horizon + 4, horizon + (f * (CAM_UP - road.y[end])) / road.z[end]);
     clouds(ctx, w, horizon, pan, s.d);
     if (high > 0) peaks(ctx, w, edge, pan, high);
-    if (high < 1) skyline(ctx, w, edge, pan, 1 - high);
-    ctx.fillStyle = mix('#b9d89a', '#a8c98f', high);
+    if (hills > 0) rolling(ctx, w, edge, pan, hills);
+    if (high < 1 && hills < 1) skyline(ctx, w, edge, pan, (1 - high) * (1 - hills));
+    ctx.fillStyle = mix(mix('#b9d89a', '#a6cc8c', hills), '#a8c98f', high);
     ctx.fillRect(0, edge - 1, w, h - edge + 1);
     const P = i => ({ x: cx + (f * (road.x[i] - (s.eye || 0))) / road.z[i], y: horizon + (f * (CAM_UP - road.y[i])) / road.z[i], k: f / road.z[i] });
     const quad = (a, b, l, r, color) => {
@@ -117,8 +149,8 @@ export class World {
       top = b.y;
       seen.unshift({ a, b, strip: Math.floor((road.from + road.z[i]) / 7) % 2 === 0 });
     }
-    for (const { a, b, strip } of seen) quad(a, b, -400, 400, strip ? mix('#b4d692', '#a3c589', high) : mix('#aed28c', '#9dc084', high));
-    if (!high) for (const { a, b } of seen) quad(a, b, 4.6, 6.4, '#9fd0e6'); // the ditch
+    for (const { a, b, strip } of seen) quad(a, b, -400, 400, strip ? mix(mix('#b4d692', '#a2c98a', hills), '#a3c589', high) : mix(mix('#aed28c', '#9cc384', hills), '#9dc084', high));
+    if (!high && hills < 0.5) for (const { a, b } of seen) quad(a, b, 4.6, 6.4, '#9fd0e6'); // the ditch
     for (const { a, b } of seen) quad(a, b, -WIDE - 0.35, WIDE + 0.35, '#d9dfcf');
     for (const { a, b } of seen) quad(a, b, -WIDE, WIDE, '#c65d49');
     const behind = m => hidden[road.z.findIndex((z, i) => i > 0 && road.from + z >= m) - 1];
@@ -135,7 +167,7 @@ export class World {
       ctx.lineTo(a.x + 0.05 * a.k, a.y);
       ctx.fill();
     }
-    for (const t of things) if (!behind(t.i * 9)) thing(ctx, t, high);
+    for (const t of things) if (!behind(t.i * 9)) thing(ctx, t, high, hills);
   }
 }
 
@@ -213,13 +245,21 @@ function skyline(ctx, w, y, pan, a) {
   ctx.globalAlpha = 1;
 }
 
-// What stands along the road, the same every time one comes by.
-function thing(ctx, { i, p }, high) {
+// What stands along the road, the same every time one comes by: in the
+// polder poplars and cows, in the hills a wood on both sides, up high pines.
+function thing(ctx, { i, p }, high, hills) {
   const r = hash(i);
   const left = hash(i + 9) < 0.5;
   const side = left ? -1 : 1;
   const k = p.k;
   if (i % 11 === 0) return post(ctx, p.x + 2.7 * k, p.y, k, 10 + (Math.abs(i) % 89));
+  if (high <= 0.5 && hills > 0.5) {
+    if (r < 0.12) return undefined;
+    const near = p.x + side * (3.4 + r * 9) * k;
+    if (hash(i + 3) < 0.55) oak(ctx, near, p.y, k * (6 + r * 6));
+    oak(ctx, p.x - side * (4 + hash(i + 5) * 10) * k, p.y, k * (6 + hash(i + 7) * 5));
+    return undefined;
+  }
   if (r < 0.45) return undefined;
   const x = p.x + side * (left ? 4 + r * 14 : 8 + r * 14) * k;
   if (high > 0.5) return pine(ctx, x, p.y, k * (4 + r * 5));
@@ -242,6 +282,41 @@ function post(ctx, x, y, k, n) {
   ctx.font = `800 ${0.28 * k}px Overpass, sans-serif`;
   ctx.textAlign = 'center';
   ctx.fillText(n, x, y - 1.5 * k);
+}
+
+// Rolling hills far off, two layers, wooded.
+function rolling(ctx, w, y, pan, a) {
+  ctx.globalAlpha = a;
+  for (const [k, color, tall] of [[0, '#a8c6a6', 0.13], [1, '#8fb68c', 0.08]]) {
+    const off = pan * (0.5 + k * 0.4);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, y + 2);
+    for (let x = 0; x <= w + 8; x += 8) {
+      const u = (x + off) / w;
+      const bump = 0.55 + 0.25 * Math.sin(u * 5.1 + k * 2) + 0.2 * Math.sin(u * 13.7 + k * 5);
+      ctx.lineTo(x, y - bump * tall * y);
+    }
+    ctx.lineTo(w, y + 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// A broad tree: an oak or a beech, as in the woods near Nijmegen.
+function oak(ctx, x, y, s) {
+  ctx.fillStyle = '#7d6a52';
+  ctx.fillRect(x - s * 0.03, y - s * 0.35, s * 0.06, s * 0.35);
+  ctx.fillStyle = '#5f9a5c';
+  ctx.beginPath();
+  ctx.ellipse(x, y - s * 0.62, s * 0.3, s * 0.3, 0, 0, 7);
+  ctx.ellipse(x - s * 0.18, y - s * 0.5, s * 0.2, s * 0.18, 0, 0, 7);
+  ctx.ellipse(x + s * 0.2, y - s * 0.52, s * 0.19, s * 0.17, 0, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = '#74ad68';
+  ctx.beginPath();
+  ctx.ellipse(x - s * 0.06, y - s * 0.7, s * 0.16, s * 0.14, 0, 0, 7);
+  ctx.fill();
 }
 
 function poplar(ctx, x, y, s) {

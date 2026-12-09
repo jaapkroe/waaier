@@ -86,7 +86,7 @@ export class Session {
   // ---------- riding ----------
 
   #addBots(n) {
-    const names = ['Vos', 'Van der Poel', 'Vollering', 'Pogačar'];
+    const names = ['Marianne', 'Mathieu', 'Demi', 'Tadej']; // Vos, Van der Poel, Vollering, Pogačar
     for (let i = 0; i < n; i++) {
       const color = JERSEYS.map((_, k) => k).filter(k => k !== me.color)[i];
       this.local.riders.push({ id: 'bot' + i, name: names[i], color, ftp: 240, maxhr: 185, on: true, bot: true });
