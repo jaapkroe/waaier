@@ -36,9 +36,20 @@ On the wheel you ride at its speed, half a metre behind it. You come past
 when your power, alone in the wind, is 0.4 m/s faster than the wheel for 2 s.
 There is no button: ride harder and you take the lead.
 
-The company you ride with alone take turns: a turn at the front needs the
-legs (5 s without gaining ends it), and after it they drop back at 95% of the
-group's speed until they are last.
+The company you ride with alone (up to four) ride steadily: in a workout at
+its step as written, times your own *level today* but not the workout's
+*Zwaarte*, which is yours to change; on the open road at your effort over the
+last minute (after 20 s; 60% before). Each has a mood of its own, up to 6%
+either way, that changes every 25 to 60 s. Kept together, who rides harder
+than the wheel goes past (below), so ride easier than them and they go to the
+front, ride harder and they stay behind you. One more than 15 m ahead of you
+rides 2% of FTP easier for every metre beyond; riding free and more than 20 m
+behind you, 0.5% harder a metre, at most 15%. Their legs turn at
+78 + 12 × effort rpm, ± 5.
+
+A rider stands on the pedals above 150% of their FTP and sits down again
+below 130%. A trainer that gives no cadence turns the legs at 85 rpm while it
+gives power.
 
 A trainer that takes orders feels it too: it gets the slope (× your own
 setting, 50% at first) and the wind drag ρ·CdA·CF.

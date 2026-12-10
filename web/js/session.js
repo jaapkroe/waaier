@@ -1,6 +1,7 @@
 // A ride under way, alone or in a room: my rider, the workout's clock, the
 // trainer's orders and the recording.
 import { sensors } from './ble/sensors.js';
+import { Company, companyEffort } from './engine/company.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { Ride } from './engine/ride.js';
 import { spot } from './engine/route.js';
@@ -32,8 +33,8 @@ export class Session {
     this.idle = 0;
     this.leadSecs = 0;
     this.others = [];
-    this.bots = [];
-    this.pace = 0;
+    this.company = null;
+    this.avg = null; // my effort over the last minute or so, of FTP
     const live = store.get('live');
     const again = live && !solo && live.code === net.code && live.ride === this.rideNo;
     this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), kg: me.kg, name: this.title(), road: route?.name || '', code: solo ? '' : net.code });
@@ -86,19 +87,18 @@ export class Session {
   // ---------- riding ----------
 
   #addBots(n) {
-    const names = ['Marianne', 'Mathieu', 'Demi', 'Tadej']; // Vos, Van der Poel, Vollering, Pogačar
-    for (let i = 0; i < n; i++) {
-      const color = JERSEYS.map((_, k) => k).filter(k => k !== me.color)[i];
-      this.local.riders.push({ id: 'bot' + i, name: names[i], color, ftp: 240, maxhr: 185, on: true, bot: true });
-      this.bots.push({ id: 'bot' + i, ride: new Ride({ ftp: 240, kg: 75, even: true, together: true, d: 10 + i * 2.3 }), mood: 0, turnAt: 60 + i * 45 });
-    }
-    if (n) this.ride.even = true;
+    if (!n) return;
+    const names = ['Marianne', 'Mathieu', 'Demi', 'Tadej'].slice(0, n); // Vos, Van der Poel, Vollering, Pogačar
+    this.company = new Company(names);
+    const colors = JERSEYS.map((_, k) => k).filter(k => k !== me.color);
+    names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, color: colors[i], ftp: 240, maxhr: 185, on: true, bot: true }));
+    this.ride.even = true;
   }
 
   // The others as my rider sees them.
   #seen(dt) {
     if (!this.solo) return others(dt).map(o => ({ ...o, ftp: this.room.riders.find(r => r.id === o.id)?.ftp }));
-    return this.bots.map(b => ({ id: b.id, d: b.ride.d, v: b.ride.v, speed: b.ride.speed, off: b.ride.off, pass: b.ride.passing, power: b.ride.power, ftp: b.ride.ftp, cadence: b.ride.v > 1 ? 88 : 0, hr: 0 }));
+    return this.company?.seen() || [];
   }
 
   // Where I start: in line with the others, or, when they already ride, at
@@ -112,7 +112,7 @@ export class Session {
     const riding = this.others.filter(o => o.d > 60);
     const line = this.room.riders.filter(r => !r.bot);
     const i = Math.max(0, line.findIndex(r => r.id === this.you));
-    this.ride.d = this.bots.length ? 7.7 : riding.length ? Math.max(this.from, Math.min(...riding.map(o => o.d)) - 3) : this.from || 8 + (line.length - 1 - i) * 2.3;
+    this.ride.d = this.company ? 7.7 : riding.length ? Math.max(this.from, Math.min(...riding.map(o => o.d)) - 3) : this.from || 8 + (line.length - 1 - i) * 2.3;
     return true;
   }
 
@@ -127,9 +127,11 @@ export class Session {
     const s = sensors.now();
     const riding = this.rec.samples.length;
     this.ride.together = !!this.plan.together || !!this.workout || riding < NEUTRAL;
+    const effort = this.company && companyEffort({ at: this.workout && W.at(this.workout, this.elapsed), setting: me.effort || 1, avg: this.avg, secs: riding });
     while (dt > 0) {
       const step = Math.min(0.1, dt);
-      this.#bots(step);
+      const r = this.ride;
+      this.company?.step(step, { effort, grade: this.grade, together: r.together, me: { id: 'me', d: r.d, v: r.v, off: r.off, pass: r.passing, power: r.power, ftp: r.ftp } });
       this.ride.step(step, { power: s.power || 0, grade: this.grade, others: this.others });
       dt -= step;
     }
@@ -145,30 +147,11 @@ export class Session {
 
   get grade() { return spot(this.route, this.ride.d || 0).grade; }
 
-  // Company for a ride alone: at my own effort, more or less, each with a
-  // turn at the front.
-  #bots(dt) {
-    for (const b of this.bots) {
-      b.turnAt -= dt;
-      const all = [{ id: 'me', d: this.ride.d, v: this.ride.v, off: this.ride.off, pass: this.ride.passing, power: this.ride.power, ftp: this.ride.ftp }, ...this.bots.filter(o => o !== b).map(o => ({ id: o.id, d: o.ride.d, v: o.ride.v, off: o.ride.off, pass: o.ride.passing, power: o.ride.power, ftp: o.ride.ftp }))];
-      const first = all.every(o => o.d < b.ride.d);
-      if (b.turnAt < 0) {
-        b.turnAt = 70 + Math.random() * 60;
-        b.mood = Math.random() * 0.06 - 0.03;
-        if (first) b.ride.dropBack(); else if (Math.random() < 0.6) b.ride.takeLead();
-      }
-      const mine = this.rec.samples.length > 20 ? this.pace : 0.6;
-      const back = Math.max(0, b.ride.d - this.ride.d - 15) * 0.02; // wait for me
-      const extra = b.ride.passing ? 0.14 : 0;
-      b.ride.together = this.ride.together;
-      b.ride.step(dt, { power: 240 * clamp((first || extra ? mine : mine * 0.8) + b.mood + extra - back, 0.2, 1.3), grade: this.grade, others: all });
-    }
-  }
-
   #second(s) {
     const goal = this.target();
     this.hr.tick(s.hr, goal.hr);
-    this.pace += ((s.power || 0) / myFtp() - this.pace) * 0.04;
+    const effort = (s.power || 0) / myFtp();
+    this.avg = this.avg === null ? (effort || null) : this.avg + (effort - this.avg) / 60;
     const ease = this.ease.tick(s.cadence);
     const r = this.ride;
     // Settings changed on the way count from now.

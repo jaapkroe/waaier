@@ -45,7 +45,7 @@ export class World {
     return this.land.hills;
   }
 
-  // s: {route, d, riders: [{id, d, color, name, cadence, side, lead, me}], eye, bare, dt}
+  // s: {route, d, riders: [{id, d, color, name, cadence, stand, side, lead, me}], eye, bare, dt}
   // side and eye: metres right of the middle of the path, of a rider and of the camera.
   draw(s) {
     const { c, ctx } = this;
@@ -360,7 +360,9 @@ function cow(ctx, x, y, k) {
   for (const l of [-0.8, -0.55, 0.45, 0.7]) ctx.fillRect(x + l * k, y - 0.6 * k, 0.11 * k, 0.6 * k);
 }
 
-// A rider from behind, k pixels to the metre.
+// A rider from behind, k pixels to the metre; a: the cranks' angle. Out of
+// the saddle (r.stand, 0 to 1) the rider is higher and the bike rocks from
+// side to side under them with each stroke.
 function cyclist(ctx, x, y, k, r, a) {
   const limb = (pts, width, color) => {
     ctx.strokeStyle = color;
@@ -369,36 +371,43 @@ function cyclist(ctx, x, y, k, r, a) {
     pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px * k, y - py * k) : ctx.moveTo(x + px * k, y - py * k)));
     ctx.stroke();
   };
+  const up = r.stand || 0;
+  const lift = up * 0.2;
+  const rock = Math.sin(a) * up * 0.12; // how far the bike leans, per metre of height
+  const sway = Math.sin(a) * (0.015 + up * 0.02);
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.fillStyle = 'rgba(40,50,50,.18)';
   ctx.beginPath();
   ctx.ellipse(x, y, 0.34 * k, 0.07 * k, 0, 0, 7);
   ctx.fill();
-  limb([[0, 0.03], [0, 0.66]], 0.05, '#22333b'); // the wheel
-  const sway = Math.sin(a) * 0.015;
+  limb([[0, 0.03], [rock * 0.66, 0.66]], 0.05, '#22333b'); // the wheel
+  if (up > 0.3) limb([[rock * 0.92 - 0.06, 0.93], [rock * 0.92 + 0.06, 0.93]], 0.08, '#22333b'); // the saddle, in sight
   for (const s of [-1, 1]) {
     const foot = 0.3 + 0.16 * Math.sin(a + (s > 0 ? Math.PI : 0));
-    limb([[s * 0.1 + sway, 0.92], [s * 0.14, 0.42 + foot * 0.55]], 0.14, '#2b3b44');
-    limb([[s * 0.14, 0.42 + foot * 0.55], [s * 0.12, foot]], 0.095, '#e0b394');
-    limb([[s * 0.12, foot], [s * 0.12, foot - 0.04]], 0.1, '#fff');
+    const knee = [s * 0.14 + rock * 0.5, 0.42 + foot * 0.55 + lift * 0.7];
+    const ankle = [s * 0.12 + rock * foot, foot];
+    limb([[s * 0.1 + sway, 0.92 + lift], knee], 0.14, '#2b3b44');
+    limb([knee, ankle], 0.095, '#e0b394');
+    limb([ankle, [ankle[0], foot - 0.04]], 0.1, '#fff');
   }
-  for (const s of [-1, 1]) limb([[s * 0.17 + sway, 1.34], [s * 0.25, 1.1], [s * 0.2, 0.98]], 0.085, r.color); // arms
-  limb([[sway, 0.97], [0, 1.0]], 0.3, '#2b3b44');
+  for (const s of [-1, 1]) limb([[s * 0.17 + sway, 1.34 + lift], [s * 0.25 + rock * 1.1, 1.1 + lift * 0.4], [s * 0.2 + rock, 0.98]], 0.085, r.color); // arms
+  limb([[sway, 0.97 + lift], [0, 1.0 + lift]], 0.3, '#2b3b44');
+  const top = (dy, dx = 0) => [x + (sway + dx) * k, y - (dy + lift) * k];
   ctx.fillStyle = r.color;
   ctx.beginPath();
-  ctx.moveTo(x + (sway - 0.14) * k, y - 0.98 * k);
-  ctx.quadraticCurveTo(x + (sway - 0.26) * k, y - 1.3 * k, x + (sway - 0.16) * k, y - 1.43 * k);
-  ctx.lineTo(x + (sway + 0.16) * k, y - 1.43 * k);
-  ctx.quadraticCurveTo(x + (sway + 0.26) * k, y - 1.3 * k, x + (sway + 0.14) * k, y - 0.98 * k);
+  ctx.moveTo(...top(0.98, -0.14));
+  ctx.quadraticCurveTo(...top(1.3, -0.26), ...top(1.43, -0.16));
+  ctx.lineTo(...top(1.43, 0.16));
+  ctx.quadraticCurveTo(...top(1.3, 0.26), ...top(0.98, 0.14));
   ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.9)';
-  ctx.fillRect(x + (sway - 0.2) * k, y - 1.27 * k, 0.4 * k, 0.07 * k);
+  ctx.fillRect(...top(1.27, -0.2), 0.4 * k, 0.07 * k);
   ctx.fillStyle = '#fff';
   ctx.beginPath();
-  ctx.ellipse(x + sway * k, y - 1.56 * k, 0.12 * k, 0.14 * k, 0, 0, 7);
+  ctx.ellipse(...top(1.56), 0.12 * k, 0.14 * k, 0, 0, 7);
   ctx.fill();
   ctx.fillStyle = r.color;
-  ctx.fillRect(x + (sway - 0.025) * k, y - 1.7 * k, 0.05 * k, 0.24 * k);
+  ctx.fillRect(...top(1.7, -0.025), 0.05 * k, 0.24 * k);
 }
 
 function tag(ctx, x, y, k, r, taken) {

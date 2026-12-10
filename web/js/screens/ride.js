@@ -8,13 +8,42 @@ import { changeMe } from '../main.js';
 import { profileSheet } from './me.js';
 import { net } from '../net.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, ZONES, btn, fill, fmt, h, icon, note, sheet, stepper } from '../ui.js';
+import { JERSEYS, T, ZONES, btn, fill, fmt, h, icon, inkOn, lang, note, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
 import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
 import { bars } from './graphs.js';
 
 const MINE = 0.75; // m right of the middle: where I ride on the path
+const STAND = 1.5;  // of FTP: a rider stands on the pedals from here
+const SIT = 1.3;    // ... and sits down again below this
+const HISTORY = 120; // s of power and heart rate behind their numbers
+// What a tile shows; a tap gives the next.
+const FIELDS = { power: ['w', 'wkg'], speed: ['kmh', 'vam'], dist: ['km', 'time', 'clock'] };
+
+// A short history behind a number: the last HISTORY seconds, quietly.
+function spark(cls) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ class: 'spark ' + cls, viewBox: `0 0 ${HISTORY} 40`, preserveAspectRatio: 'none', 'aria-hidden': 'true' })) el.setAttribute(k, v);
+  const area = document.createElementNS(NS, 'path');
+  const line = document.createElementNS(NS, 'path');
+  area.setAttribute('class', 'area');
+  line.setAttribute('class', 'line');
+  el.append(area, line);
+  return {
+    el,
+    // values: oldest first, 0 for none; lo and hi: the range drawn.
+    draw(values, lo, hi) {
+      const pts = values.map((v, i) => [HISTORY - values.length + i, v > 0 ? 39 - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * 36 : null]).filter(p => p[1] !== null);
+      el.style.visibility = pts.length > 1 ? '' : 'hidden';
+      if (pts.length < 2) return;
+      const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y.toFixed(1)}`).join('');
+      line.setAttribute('d', d);
+      area.setAttribute('d', `${d}L${pts.at(-1)[0]} 40L${pts[0][0]} 40Z`);
+    },
+  };
+}
 
 export function rideScreen(app) {
   const s = app.session;
@@ -27,9 +56,17 @@ export function rideScreen(app) {
   const faces = h('div', { class: 'faces' });
   const packEl = h('div', { class: 'pack', 'aria-hidden': 'true' });
   const power = h('strong', { class: 'power' }, '0');
+  const powerUnit = h('span', {}, 'W');
   const aim = h('div', { class: 'aim' });
   const small = {};
-  const metric = (k, unit) => h('div', { class: 'metric m-' + k }, (small[k] = h('b', {}, '–')), h('span', {}, unit));
+  const sparks = { power: spark('s-power'), hr: spark('s-hr') };
+  const shows = { power: 'w', speed: 'kmh', dist: 'km' };
+  for (const [k, v] of Object.entries(store.get('fields') || {})) if (FIELDS[k]?.includes(v)) shows[k] = v;
+  const flip = k => { shows[k] = FIELDS[k][(FIELDS[k].indexOf(shows[k]) + 1) % FIELDS[k].length]; store.set('fields', { ...shows }); numbers(); };
+  const tapHint = () => h('span', { class: 'sr' }, T(', tik om te wisselen', ', tap to switch'));
+  const metric = (k, unit, flips) => h(flips ? 'button' : 'div', { type: flips ? 'button' : null, class: 'metric m-' + k, onclick: flips ? () => flip(flips) : null },
+    (small[k] = h('b', {}, '–')), h('span', {}, unit), flips && tapHint(), k === 'hr' && sparks.hr.el);
+  const watts = h('button', { type: 'button', class: 'watts', onclick: () => flip('power') }, sparks.power.el, power, powerUnit, tapHint());
   const planEl = h('div', { class: 'plan' });
   const coachEl = h('div', { class: 'coachbar', role: 'group', 'aria-label': T('Coach', 'Coach') });
   const acts = h('div', { class: 'acts' });
@@ -42,7 +79,7 @@ export function rideScreen(app) {
   const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z) }) : null;
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') },
     h('div', { class: 'view' + (course ? ' has-course' : '') }, google ? frame : streetEl, worldEl, by, hint, count, course?.el, callEl, gear),
-    faces, h('div', { class: 'dash' }, h('div', { class: 'main' }, h('div', { class: 'watts' }, power, h('span', {}, 'W')), aim), h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h'), metric('km', 'km'))),
+    faces, h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim), h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h', 'speed'), metric('km', 'km', 'dist'))),
     packEl, planEl, h('div', { class: 'controls' }, coachEl, acts));
 
   const world = new World(worldEl);
@@ -163,6 +200,7 @@ export function rideScreen(app) {
   const labels = {};
   let aimKey = '';
   const heights = []; // [second, height] over the last minute: the VAM
+  let drawnSec = -1;  // the second the histories were drawn for
   let lap = '';
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
   const secs = x => `${Math.floor(x / 5) * 5} s`;
@@ -196,7 +234,11 @@ export function rideScreen(app) {
     const ms = performance.now();
     const dt = tick ? Math.min(1, (ms - tick) / 1000) : 0;
     tick = ms;
-    power.textContent = w;
+    const perKg = shows.power === 'wkg';
+    const inUnit = x => (perKg ? fmt.num(x / r.kg, 1) : String(Math.round(x)));
+    const text = inUnit(w);
+    if (power.textContent !== text) power.textContent = text;
+    if (powerUnit.textContent !== (perKg ? 'W/kg' : 'W')) powerUnit.textContent = perKg ? 'W/kg' : 'W';
 
     // Each target judged: green on it, yellow near, red far off, with an
     // arrow the way to go.
@@ -208,40 +250,59 @@ export function rideScreen(app) {
     for (const [k, j] of [['power', jp], ['rpm', jr], ['hr', jh]]) offFor[k] = j && j.state !== 'good' ? offFor[k] + dt : 0;
     const put = (k, text, j, label) => {
       if (small[k].textContent !== text) small[k].textContent = text;
-      const cls = `metric m-${k}` + (j ? ' t-' + j.state : '');
+      const cls = `metric m-${k}` + (j ? ' t-' + j.state : '') + (text.length > 5 ? ' long' : '');
       if (small[k].parentNode.className !== cls) small[k].parentNode.className = cls;
       const key = JSON.stringify([label, j?.state, j?.way]);
       if (labels[k] !== key) { labels[k] = key; fill(small[k].nextSibling, j && way(j), label); }
     };
     put('rpm', v.cadence === undefined ? '–' : String(Math.round(v.cadence)), jr, t.rpm ? T(`doel ${t.rpm}`, `aim ${t.rpm}`) + (jr ? '' : ' rpm') : 'rpm');
     put('hr', v.hr === undefined ? '–' : String(v.hr), jh, t.hr ? T(`tot ${t.hr}`, `max ${t.hr}`) + (jh ? '' : ' bpm') : 'bpm');
-    put('kmh', fmt.num(r.speed * 3.6, 1), null, 'km/h');
-    put('km', fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2), null, 'km');
+    // The VAM: metres climbed an hour, over the last minute of the road.
+    const sec = s.rec.samples.length;
+    let vam = null;
+    if (course) {
+      const ele = spot(s.route, r.d || 0).ele;
+      if (heights.at(-1)?.[0] !== sec) { heights.push([sec, ele]); if (heights.length > 61) heights.shift(); }
+      const [s0, e0] = heights[0];
+      vam = sec - s0 >= 20 ? Math.max(0, ((ele - e0) / (sec - s0)) * 3600) : 0;
+    }
+    if (shows.speed === 'vam') put('kmh', vam === null ? '–' : String(Math.round(vam)), null, T('VAM m/u', 'VAM m/h'));
+    else put('kmh', fmt.num(r.speed * 3.6, 1), null, 'km/h');
+    if (shows.dist === 'time') put('km', fmt.time(sec), null, T('tijd', 'time'));
+    else if (shows.dist === 'clock') put('km', new Date().toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }), null, T('klok', 'clock'));
+    else put('km', fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2), null, 'km');
+
+    // Power and heart rate over the last two minutes, behind their numbers.
+    if (sec !== drawnSec) {
+      drawnSec = sec;
+      const last = s.rec.samples.slice(-HISTORY);
+      const pw = last.map(x => x[1]);
+      sparks.power.draw(pw, 0, Math.max(r.ftp * 1.3, ...pw));
+      const hb = last.map(x => x[3]);
+      const beats = hb.filter(x => x > 0);
+      sparks.hr.draw(hb, Math.min(...beats) - 8, Math.max(...beats) + 8);
+    }
 
     el.style.setProperty('--zone', ZONES[zone((s.workout ? t.watts : w) / s.ride.ftp)]);
     if (s.workout) {
-      const key = a.done ? 'done' : JSON.stringify([t.watts, jp?.state, jp?.way]);
+      const key = a.done ? 'done' : JSON.stringify([t.watts, jp?.state, jp?.way, perKg]);
       if (key !== aimKey) {
         aimKey = key;
         const say = jp ? (jp.state === 'good' ? T('op doel', 'on target') : jp.way > 0 ? T('harder', 'push') : T('rustiger', 'ease off')) : '';
-        fill(aim, a.done ? T('Klaar. Rijd rustig uit.', 'Done. Spin easy.') : h('span', { class: 'goal' + (jp ? ' t-' + jp.state : ''), title: say }, jp && way(jp), h('span', {}, T('doel ', 'target '), h('b', {}, t.watts + ' W')), say && h('span', { class: 'sr' }, ', ' + say)));
+        fill(aim, a.done ? T('Klaar. Rijd rustig uit.', 'Done. Spin easy.') : h('span', { class: 'goal' + (jp ? ' t-' + jp.state : ''), title: say }, jp && way(jp), h('span', {}, T('doel ', 'target '), h('b', {}, inUnit(t.watts) + (perKg ? ' W/kg' : ' W'))), say && h('span', { class: 'sr' }, ', ' + say)));
       }
       const next = s.workout.steps[a.i + 1];
       const share = x => (Array.isArray(x.p) ? `${fmt.pct(x.p[0])}–${fmt.pct(x.p[1])}` : fmt.pct(x.p));
       fill(now, h('strong', {}, a.done ? fmt.time(s.elapsed) : fmt.time(a.left)), h('span', {}, !s.clock.run ? T('Gepauzeerd', 'Paused') : next ? T(`daarna ${fmt.time(next.s)} op ${share(next)}`, `then ${fmt.time(next.s)} at ${share(next)}`) : a.done ? '' : T('laatste stap', 'last step')));
       head.style.left = `${Math.min(100, (s.elapsed / length(s.workout)) * 100)}%`;
     } else {
-      fill(aim, T(`${fmt.num((w / r.kg), 1)} W/kg`, `${fmt.num((w / r.kg), 1)} W/kg`));
+      const other = perKg ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
+      if (aim.textContent !== other) aim.textContent = other;
       fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, s.route ? s.route.name : T('Open weg', 'Open road')));
     }
 
     // The road: the profile, the VAM over the last minute, a new lap.
     if (course) {
-      const sec = s.rec.samples.length;
-      const ele = spot(s.route, r.d || 0).ele;
-      if (heights.at(-1)?.[0] !== sec) { heights.push([sec, ele]); if (heights.length > 61) heights.shift(); }
-      const [s0, e0] = heights[0];
-      const vam = sec - s0 >= 20 ? Math.max(0, ((ele - e0) / (sec - s0)) * 3600) : 0;
       course.update({ d: r.d || 0, vam, color: JERSEYS[me.color], others: s.others.map(o => ({ d: o.d, color: s.room.riders.find(x => x.id === o.id)?.color })) });
       const o = course.outlook;
       const here = `${o.lap} ${o.back}`;
@@ -293,7 +354,7 @@ export function rideScreen(app) {
     const tail = Math.max(all[all.length - 1].d, head - 60);
     const k = Math.min(30, (wide - 84) / Math.max(12, head - tail));
     while (packEl.children.length > all.length) packEl.lastChild.remove();
-    while (packEl.children.length < all.length) packEl.append(h('div', { class: 'dot' }, h('u', {}), h('i', {}), h('b', {})));
+    while (packEl.children.length < all.length) packEl.append(h('div', { class: 'dot' }, h('u', {}), h('i', {})));
     all.forEach((o, i) => {
       const e = packEl.children[i];
       const r = s.room?.riders.find(x => x.id === o.id);
@@ -302,10 +363,11 @@ export function rideScreen(app) {
       e.style.transform = `translate(${x}px, ${o.pass ? -9 : o.off ? 9 : 0}px)`;
       e.className = 'dot' + (o.me ? ' me' : '') + (i === 0 ? ' first' : '');
       e.style.setProperty('--c', JERSEYS[r.color]);
+      e.style.setProperty('--on', inkOn(JERSEYS[r.color]));
       e.style.setProperty('--wake', `${Math.round((BIKE_LEN + DRAFT_ZONE * 0.7) * k)}px`);
-      const far = head - o.d > 60;
-      const name = (o.me ? T('Jij', 'You') : r.name) + (far ? ` ${Math.round(head - o.d)} m` : '');
-      if (e.lastChild.textContent !== name) e.lastChild.textContent = name;
+      // Only the first letter, in the dot: names under them ran into each other.
+      const first = ([...(r.name || '').trim()][0] || '?').toUpperCase();
+      if (e.lastChild.textContent !== first) e.lastChild.textContent = first;
     });
   }
 
@@ -328,15 +390,17 @@ export function rideScreen(app) {
     const bare = !!street?.live;
     el.classList.toggle('photos', bare);
     if (by.textContent !== (bare ? street.by : '')) by.textContent = bare ? street.by : '';
-    const cad = sensors.now().cadence || 0;
+    const v = sensors.now();
+    // A trainer that gives no cadence still turns the legs while it gets power.
+    const cad = v.cadence ?? ((v.power || 0) > 20 ? 85 : 0);
     // Those ahead fan out to the left, as in an echelon, so each is seen; who
     // rides behind me is in the strip below.
     const line = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since })).filter(o => o.d > d - 0.6).sort((a, b) => a.d - b.d);
     const mine = side('me', MINE + (s.ride.passing ? -0.5 : s.ride.off ? 0.5 : 0), dt);
     world.draw({
       route: s.route, d, dt, bare, eye: mine, riders: [
-        { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, side: mine },
-        ...line.map((o, i) => { const r = s.room?.riders.find(x => x.id === o.id); return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: r?.name, cadence: o.cadence, lead: i === line.length - 1, side: side(o.id, o.off ? 1.6 : MINE - 0.78 * ((i % 3) + 1), dt) }; }),
+        { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine },
+        ...line.map((o, i) => { const r = s.room?.riders.find(x => x.id === o.id); return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: r?.name, cadence: o.cadence, stand: stand(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1, side: side(o.id, o.off ? 1.6 : MINE - 0.78 * ((i % 3) + 1), dt) }; }),
       ],
     });
     drawPack();
@@ -344,6 +408,17 @@ export function rideScreen(app) {
   // Moves a rider across the path without a jump.
   const sides = new Map();
   const side = (id, to, dt) => { const x = sides.get(id) ?? to; const n = x + (to - x) * Math.min(1, dt * 1.8); sides.set(id, n); return n; };
+  // Standing on the pedals above STAND of FTP, seated again below SIT, and
+  // the change in a fifth of a second.
+  const stands = new Map();
+  const stand = (id, watts, ftp, cadence, dt) => {
+    const o = stands.get(id) || { up: false, x: 0 };
+    const e = (watts || 0) / (ftp || 250);
+    o.up = cadence > 30 && (e >= STAND || (o.up && e >= SIT));
+    o.x += ((o.up ? 1 : 0) - o.x) * Math.min(1, dt * 5);
+    stands.set(id, o);
+    return o.x;
+  };
   refresh();
   numbers();
   raf = requestAnimationFrame(loop);

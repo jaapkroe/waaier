@@ -51,6 +51,19 @@ try {
   await demo(s.page);
   await until('and goes on', () => peek(s.page, '(app) => app.session.clock.run'));
   console.log('ok  alone: next step, undo, and the workout waits while nobody pedals');
+  // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time, the clock.
+  const tile = cls => s.page.locator(cls);
+  await tile('button.watts').click();
+  await tile('button.m-kmh').click();
+  await tile('button.m-km').click();
+  await until('W/kg, VAM and time', async () => /W\/kg/.test(await tile('.watts').innerText()) && /VAM/.test(await tile('.m-kmh').innerText()) && /^\d+:\d\d\n/.test(await tile('.m-km').innerText()));
+  await tile('button.m-km').click();
+  await until('the clock', async () => (await tile('.m-km').innerText()).includes('klok'));
+  await tile('button.m-km').click();
+  assert.deepEqual(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.fields'))), { power: 'wkg', speed: 'vam', dist: 'km' });
+  assert.match(await s.page.locator('.goal').innerText(), /W\/kg/, 'the target in W/kg too');
+  assert.equal(await s.page.locator('.pack .dot i').first().innerText().then(t => t.length), 1, 'one letter in a dot');
+  console.log('ok  the numbers switch with a tap: W/kg, VAM, time and clock; one letter in each dot');
 
   // A workout of one's own: built, saved, ridden, and found back.
   const w = await rider(b, 'Bouwer', { ftp: 200 });

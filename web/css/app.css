@@ -249,18 +249,24 @@ a.btn { text-decoration: none; }
 .beat .icon { width: 13px; height: 13px; stroke-width: 3; }
 
 /* The group from above: each rider leaves a wake to shelter in. */
-.pack { grid-area: pack; position: relative; height: 54px; background: linear-gradient(#f7fafb 0 8px, var(--path) 8px 34px, #f7fafb 34px); overflow: hidden; }
+.pack { grid-area: pack; position: relative; height: 44px; background: linear-gradient(#f7fafb 0 9px, var(--path) 9px 35px, #f7fafb 35px); overflow: hidden; }
 .pack[hidden] { display: none; }
-.dot { position: absolute; left: 0; top: 10px; width: 0; will-change: transform; }
-.dot i { position: absolute; left: -11px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--c); border: 3px solid #fff; }
+.dot { position: absolute; left: 0; top: 9px; width: 0; will-change: transform; }
+.dot i { position: absolute; left: -13px; top: 0; width: 26px; height: 26px; display: grid; place-items: center; padding-top: 2px; border-radius: 50%; background: var(--c); border: 3px solid #fff; color: var(--on, #fff); font: normal 800 13px/1 Overpass, system-ui, sans-serif; }
 .dot.me i { box-shadow: 0 0 0 3px var(--ink); }
 .dot.first i { border-color: var(--lead); }
-.dot u { position: absolute; right: 0; top: 2px; height: 18px; width: var(--wake); background: linear-gradient(270deg, rgba(255, 255, 255, .55), transparent); clip-path: polygon(100% 15%, 0 0, 0 100%, 100% 85%); }
-.dot b { position: absolute; top: 25px; left: 0; transform: translateX(-50%); font-size: 13px; line-height: 18px; white-space: nowrap; font-weight: 600; }
-.dot.me b { font-weight: 800; }
+.dot u { position: absolute; right: 0; top: 4px; height: 18px; width: var(--wake); background: linear-gradient(270deg, rgba(255, 255, 255, .55), transparent); clip-path: polygon(100% 15%, 0 0, 0 100%, 100% 85%); }
 
 .dash { grid-area: dash; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px 2px; border-top: 8px solid var(--zone, var(--line)); transition: border-color .4s; }
-.watts { display: flex; align-items: baseline; gap: 4px; font-weight: 800; }
+.watts { display: flex; align-items: baseline; gap: 4px; font-weight: 800; min-height: 44px; padding: 0 6px; margin: 0 -6px; border-radius: 8px; }
+.watts, .metric { position: relative; isolation: isolate; }
+.spark { position: absolute; z-index: -1; left: 0; bottom: 0; width: 100%; height: 72%; pointer-events: none; }
+.spark .line { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.s-power .area { fill: var(--zone, var(--line)); opacity: .28; }
+.s-power .line { stroke: var(--ink); opacity: .2; }
+.s-hr .area { fill: var(--bad); opacity: .08; }
+.s-hr .line { stroke: var(--bad); opacity: .45; }
+button.metric { min-height: 44px; }
 .power { font-size: clamp(64px, 21vw, 104px); line-height: .92; letter-spacing: -.03em; }
 .watts span { font-size: 24px; }
 .aim { font-size: 19px; min-height: 27px; white-space: nowrap; }
@@ -271,7 +277,9 @@ a.btn { text-decoration: none; }
 .t-near { background: #ffe8a3; border-color: #b07a00; }
 .t-far { background: #f9d2cd; border-color: #b3261e; }
 .metrics { display: grid; grid-template-columns: auto auto; gap: 4px 20px; }
-.metric b { display: block; font-size: 34px; line-height: 1; min-width: 2ch; }
+.metric { font-size: 34px; }
+.metric b { display: block; font-size: 1em; line-height: 1; min-width: 2ch; }
+.metric.long b { font-size: .74em; line-height: 1.35; }
 .metric span { font-size: 14px; color: var(--soft); white-space: nowrap; }
 .metric { border: 2px solid transparent; border-radius: 8px; padding: 2px 6px 0; margin: -4px -8px; }
 .metric span { display: flex; align-items: center; gap: 2px; }
@@ -330,7 +338,7 @@ a.btn { text-decoration: none; }
   .dash { flex-direction: column; align-items: flex-start; justify-content: center; gap: 5vh; border-top: 0; border-left: 10px solid var(--zone, var(--line)); padding: 10px 12px 4px; }
   .power { font-size: clamp(56px, min(8.3vw, 26vh), 150px); }
   .watts span { font-size: clamp(18px, 2.6vw, 34px); }
-  .metric b { font-size: clamp(24px, min(3.7vw, 10vh), 58px); }
+  .metric { font-size: clamp(24px, min(3.7vw, 10vh), 58px); }
   .metrics { gap: 8px 14px; }
   .faces { grid-area: faces; flex-direction: column; width: clamp(112px, 17vw, 230px); align-self: stretch; overflow: hidden auto; padding: 8px; background: var(--paper); }
   .alone .faces { display: none; }
@@ -348,7 +356,7 @@ a.btn { text-decoration: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   .ride { grid-template: "dash view faces" minmax(0, 1fr) "dash pack faces" auto "dash plan faces" auto "controls controls controls" auto / minmax(150px, 22%) minmax(0, 1fr) auto; }
   .dash { gap: 2vh; padding-right: 4px; }
-  .metrics { gap: 6px 10px; }
+  .metrics { gap: 6px 16px; }
   .metric span { font-size: 13px; }
   .tile { position: relative; flex: 1 1 0; min-height: 52px; max-height: 104px; }
   .shot { aspect-ratio: auto; height: 100%; }
@@ -357,7 +365,6 @@ a.btn { text-decoration: none; }
   .cap b, .live { font-size: 13px; }
   .live { gap: 5px; }
   .shot .icon { bottom: auto; top: 4px; }
-  .pack { height: 50px; }
   .graph-box .graph { height: 34px; }
   .step strong { font-size: 24px; }
   .step span { font-size: 14px; }
@@ -373,7 +380,6 @@ a.btn { text-decoration: none; }
   .graph-box .graph { height: 84px; }
   .step strong { font-size: 46px; }
   .step span { font-size: 20px; }
-  .pack { height: 62px; }
   .cap b { font-size: 18px; }
   .live { font-size: 17px; }
   .controls .btn, .callbtns .btn { min-height: 60px; min-width: 60px; font-size: 18px; }

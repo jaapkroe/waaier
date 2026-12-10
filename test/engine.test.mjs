@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BIKE_LEN, draft, powerAt, speedAt, step } from '../web/js/engine/physics.js';
+import { Company, MOOD, companyEffort } from '../web/js/engine/company.js';
 import { Ride } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
@@ -85,6 +86,39 @@ test('dropping back goes to the tail, the others ride on', () => {
   assert.equal(order(rs), '120');
   assert.equal(rs[0].off, false);
   assert.ok(rs[1].d - rs[0].d < 15, 'and is still in the group');
+});
+
+// The same random numbers every time.
+const seeded = (x = 7) => () => ((x = (x * 16807) % 2147483647) / 2147483647);
+
+test('the company goes to the front when you ride easier, and stays behind when you ride harder', () => {
+  const company = new Company(['M', 'T', 'D', 'A'], { random: seeded() });
+  const me = new Ride({ ftp: 260, kg: 75, even: true, together: true, d: 7.7 });
+  const ride = (secs, mine) => {
+    for (let t = 0; t < secs; t += 0.1) {
+      company.step(0.1, { effort: 0.8, me: { id: 'me', d: me.d, v: me.v, off: me.off, pass: me.passing, power: me.power, ftp: me.ftp } });
+      me.step(0.1, { power: 260 * mine, grade: 0, others: company.seen() });
+    }
+  };
+  const place = () => company.seen().filter(o => o.d > me.d).length; // how many ride ahead of me
+  ride(60, 0.8);
+  ride(240, 0.7);
+  assert.equal(place(), 4, 'easier than the workout: all four go past');
+  ride(300, 0.9);
+  assert.equal(place(), 0, 'harder: I go past them all, and none comes back');
+  ride(240, 0.9);
+  assert.equal(place(), 0);
+  const bots = company.bots;
+  assert.ok(bots.every(b => Math.abs(b.mood) <= MOOD), 'moods stay within reach');
+  assert.ok(bots.every(b => b.cadence > 80 && b.cadence < 100), bots.map(b => b.cadence.toFixed(0)).join(' '));
+  assert.equal(new Set(bots.map(b => b.mood.toFixed(3))).size, 4, 'each in a mood of its own');
+});
+
+test('the company rides the workout as written, or my last minute', () => {
+  assert.equal(companyEffort({ at: { p: 0.9, done: false }, setting: 0.95, avg: 1.2, secs: 300 }), 0.9 * 0.95);
+  assert.equal(companyEffort({ at: { p: 0.45, done: true }, avg: 0.7, secs: 300 }), 0.7, 'after the workout: my pace');
+  assert.equal(companyEffort({ avg: 0.7, secs: 10 }), 0.6, 'at the start, before there is a minute');
+  assert.equal(companyEffort({ avg: 3, secs: 100 }), 1.2);
 });
 
 test('two who attack at once do not stay side by side', () => {
