@@ -81,17 +81,25 @@ try {
   await solo.getByRole('button', { name: 'Start', exact: true }).waitFor({ timeout: 3000 });
   assert.deepEqual(e.errors, []);
   console.log('ok  ride alone: Start shows once the demo trainer is on, without going back');
-  // Safari on an iPhone, without Bluetooth: the sheet points to the app.
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'nl', hasTouch: true,
-    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' });
-  await ctx.addInitScript(() => Object.defineProperty(navigator, 'bluetooth', { value: undefined }));
-  const phone = await ctx.newPage();
-  await phone.goto(URL);
-  await phone.getByRole('button', { name: /Trainer verbinden/ }).click();
-  await phone.getByText(/Zelf fietsen kan met de Waaier-app voor iPhone/).waitFor({ timeout: 4000 });
-  assert.equal(await phone.getByRole('link', { name: 'Waaier-app via TestFlight' }).getAttribute('href'), APP);
-  await ctx.close();
-  console.log('ok  Safari on an iPhone: the sheet points to the app, with the TestFlight link');
+  // An iPhone without Bluetooth: Safari and the web app on the home screen
+  // point to the app; the app itself, should its Bluetooth be missing, says so.
+  const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+  for (const [what, ua, standalone, says, link] of [
+    ['Safari', SAFARI, false, /Zelf fietsen kan met de Waaier-app voor iPhone/, true],
+    ['the web app', SAFARI, true, /Dit is Waaier als webapp op je beginscherm/, true],
+    ['the app', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Waaier/1.0', false, /De Waaier-app kon Bluetooth niet klaarzetten/, false],
+  ]) {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'nl', hasTouch: true, userAgent: ua });
+    await ctx.addInitScript(s => { Object.defineProperty(navigator, 'bluetooth', { value: undefined }); if (s) Object.defineProperty(navigator, 'standalone', { value: true }); }, standalone);
+    const phone = await ctx.newPage();
+    await phone.goto(URL);
+    await phone.getByRole('button', { name: /Trainer verbinden/ }).click();
+    await phone.getByText(says).waitFor({ timeout: 4000 });
+    const to = phone.getByRole('link', { name: 'Waaier-app via TestFlight' });
+    assert.equal(link ? await to.getAttribute('href') : await to.count(), link ? APP : 0, what);
+    await ctx.close();
+  }
+  console.log('ok  an iPhone without Bluetooth: Safari and the home-screen web app point to the app; the app says what is wrong');
 } catch (e) {
   console.error('FAILED', e.message);
   process.exitCode = 1;

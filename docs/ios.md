@@ -110,5 +110,10 @@ The icon is `web/icon.svg`, square: `node scripts/ios-icon.mjs`.
    review of the first build. Set that link as `IOS_APP_URL` on the server,
    and Safari on an iPhone points to it.
 
+A web app of Waaier on the home screen (Safari's *Add to Home Screen*) has
+the same name and icon as the app, but no Bluetooth: the sensor sheet says
+which of the three it is, Safari, the web app or the app, from
+`navigator.standalone` and the app's user agent.
+
 Apple's reviewers must be able to reach the site: a server that turns away
 data centres may turn them away too.

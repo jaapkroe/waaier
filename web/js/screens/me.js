@@ -100,6 +100,20 @@ async function copyLog() {
   try { await navigator.clipboard.writeText(text); note(T('Gekopieerd.', 'Copied.')); } catch { sheet(T('Logboek', 'Log'), () => h('pre', { class: 'log' }, text)); }
 }
 
+// Why there is no Bluetooth here, and where there is. Every browser on an
+// iPhone is Safari inside; the app (docs/ios.md) brings Bluetooth, and its
+// user agent ends in Waaier/<version>. A web app on the home screen has the
+// same icon as the app, and no Bluetooth either.
+function noBluetooth(app) {
+  const ua = navigator.userAgent;
+  const box = (text, link) => h('div', { class: 'board alert' }, h('p', {}, text),
+    link && app.config?.ios && h('a', { class: 'btn go', href: app.config.ios, target: '_blank', rel: 'noopener' }, T('Waaier-app via TestFlight', 'Waaier app via TestFlight')));
+  if (/ Waaier\//.test(ua)) return box(T('De Waaier-app kon Bluetooth niet klaarzetten. Sluit de app helemaal af (omhoog vegen) en open hem opnieuw. Helpt dat niet, laat het weten.', 'The Waaier app could not set up Bluetooth. Close the app fully (swipe it up) and open it again. If that does not help, let us know.'));
+  if (!(/iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1))) return box(T('Deze browser kan geen trainer verbinden. Gebruik Chrome of Edge.', 'This browser cannot connect a trainer. Use Chrome or Edge.'));
+  if (navigator.standalone) return box(T('Dit is Waaier als webapp op je beginscherm, en die kan geen trainer verbinden. De Waaier-app uit TestFlight kan dat wel: open die vanuit TestFlight. Ze hebben hetzelfde pictogram, dus verwijder deze webapp gerust.', 'This is Waaier as a web app on your home screen, which cannot connect a trainer. The Waaier app from TestFlight can: open it from TestFlight. They share the icon, so feel free to remove this web app.'), true);
+  return box(T('Safari kan geen trainer verbinden. Meekijken, bellen en coachen kan wel. Zelf fietsen kan met de Waaier-app voor iPhone en iPad, of met Chrome op Android of een computer.', 'Safari cannot connect a trainer. Watching, calling and coaching do work. To ride, use the Waaier app for iPhone and iPad, or Chrome on Android or a computer.'), true);
+}
+
 export function sensorSheet(app) {
   let redraw;
   const d = sheet(T('Trainer en sensoren', 'Trainer and sensors'), draw => {
@@ -110,11 +124,7 @@ export function sensorSheet(app) {
       }
     };
     return [
-      !supported() && (/iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-        // Every browser on an iPhone is Safari inside: the app (docs/ios.md) brings Bluetooth.
-        ? h('div', { class: 'board alert' }, h('p', {}, T('Safari kan geen trainer verbinden. Meekijken, bellen en coachen kan wel. Zelf fietsen kan met de Waaier-app voor iPhone en iPad, of met Chrome op Android of een computer.', 'Safari cannot connect a trainer. Watching, calling and coaching do work. To ride, use the Waaier app for iPhone and iPad, or Chrome on Android or a computer.')),
-          app.config?.ios && h('a', { class: 'btn go', href: app.config.ios, target: '_blank', rel: 'noopener' }, T('Waaier-app via TestFlight', 'Waaier app via TestFlight')))
-        : h('div', { class: 'board alert' }, h('p', {}, T('Deze browser kan geen trainer verbinden. Gebruik Chrome of Edge.', 'This browser cannot connect a trainer. Use Chrome or Edge.')))),
+      !supported() && noBluetooth(app),
       supported() && KINDS().map(([kind, name, hint]) => {
         const s = sensors.slots[kind];
         const state = s && { connecting: T('Verbinden…', 'Connecting…'), on: kind === 'trainer' && !s.control ? T('Verbonden, zonder weerstand te regelen', 'Connected, resistance not controlled') : T('Verbonden', 'Connected'), lost: T('Geen verbinding, we proberen het steeds opnieuw. Trap even, dan wordt hij wakker.', 'No connection, we keep trying. Pedal to wake it up.') }[s.state];
