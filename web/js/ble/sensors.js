@@ -12,7 +12,7 @@ function within(ms, what, promise) {
   let timer;
   return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(new Error(`${what}: no answer`)), ms); })]).finally(() => clearTimeout(timer));
 }
-// Older browsers, and perhaps Bluefy on an iPhone, only know writeValue.
+// Older browsers only know writeValue.
 const send = (c, b) => (c.writeValueWithResponse ? c.writeValueWithResponse(b) : c.writeValue(b));
 const SERVICES = [U.ftms, U.fec, U.power, U.csc, U.hr];
 const FILTERS = {

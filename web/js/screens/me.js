@@ -110,9 +110,11 @@ export function sensorSheet(app) {
       }
     };
     return [
-      !supported() && h('div', { class: 'board alert' }, h('p', {}, /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-        ? T('Safari kan geen trainer verbinden. Meekijken, bellen en coachen kan wel. Zelf fietsen: open deze pagina in Bluefy, een gratis browser uit de App Store die Bluetooth kan. Of gebruik Chrome op een Android-telefoon of computer.', 'Safari cannot connect a trainer. Watching, calling and coaching do work. To ride: open this page in Bluefy, a free browser from the App Store that has Bluetooth. Or use Chrome on an Android phone or computer.')
-        : T('Deze browser kan geen trainer verbinden. Gebruik Chrome of Edge.', 'This browser cannot connect a trainer. Use Chrome or Edge.'))),
+      !supported() && (/iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+        // Every browser on an iPhone is Safari inside: the app (docs/ios.md) brings Bluetooth.
+        ? h('div', { class: 'board alert' }, h('p', {}, T('Safari kan geen trainer verbinden. Meekijken, bellen en coachen kan wel. Zelf fietsen kan met de Waaier-app voor iPhone en iPad, of met Chrome op Android of een computer.', 'Safari cannot connect a trainer. Watching, calling and coaching do work. To ride, use the Waaier app for iPhone and iPad, or Chrome on Android or a computer.')),
+          app.config?.ios && h('a', { class: 'btn go', href: app.config.ios, target: '_blank', rel: 'noopener' }, T('Waaier-app via TestFlight', 'Waaier app via TestFlight')))
+        : h('div', { class: 'board alert' }, h('p', {}, T('Deze browser kan geen trainer verbinden. Gebruik Chrome of Edge.', 'This browser cannot connect a trainer. Use Chrome or Edge.')))),
       supported() && KINDS().map(([kind, name, hint]) => {
         const s = sensors.slots[kind];
         const state = s && { connecting: T('Verbinden…', 'Connecting…'), on: kind === 'trainer' && !s.control ? T('Verbonden, zonder weerstand te regelen', 'Connected, resistance not controlled') : T('Verbonden', 'Connected'), lost: T('Geen verbinding, we proberen het steeds opnieuw. Trap even, dan wordt hij wakker.', 'No connection, we keep trying. Pedal to wake it up.') }[s.state];

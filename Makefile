@@ -18,6 +18,9 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/results.mjs
 	node test/ui/audit.mjs
 
+ios: ## the iPhone app's Xcode project, on a Mac with XcodeGen (docs/ios.md)
+	cd ios && APP_BUILD=$${APP_BUILD:-1} xcodegen
+
 # --pull=newer: a Go fix published under the same tag reaches the next build.
 image: ## build localhost/waaier:current
 	podman build --pull=newer --build-arg GIT_SHA=$(SHA) -t localhost/waaier:$(SHA) -t localhost/waaier:current .
@@ -34,4 +37,4 @@ install: image ## build, install the unit and start it
 deploy: image ## build and restart
 	systemctl --user restart waaier
 
-.PHONY: help dev test ui image install deploy
+.PHONY: help dev test ui ios image install deploy

@@ -283,7 +283,7 @@ func TestEndurain(t *testing.T) {
 		}
 	}))
 	defer fake.Close()
-	if endurainBase("ftp://x") != "" || endurainBase(" https://e.example/ ") != "https://e.example" {
+	if address("ftp://x") != "" || address(" https://e.example/ ") != "https://e.example" {
 		t.Error("ENDURAIN_URL")
 	}
 	mux := http.NewServeMux()

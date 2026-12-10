@@ -2,3 +2,7 @@ node_modules
 shots
 *.fit
 *.env
+# made by XcodeGen and xcodebuild (make ios, the ios workflow)
+ios/Waaier.xcodeproj
+ios/Waaier/Info.plist
+build

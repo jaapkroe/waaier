@@ -51,3 +51,8 @@ has the same `Idempotency-Key`, and Endurain skips a ride it has already (the
 job then fails with `no_activities_found`, which the app reads as "there
 already"). The FIT file carries the ride's name as its workout name, which is
 where Endurain looks for it.
+
+**The iPhone app** ([docs/ios.md](ios.md)) is this site, and the server sees
+it as Safari with `Waaier/<version>` at the end of the user agent. With
+`IOS_APP_URL` set, the public TestFlight link, `GET /api/config` says it as
+`ios`, and Safari on an iPhone links to the app.

@@ -74,6 +74,7 @@ type config struct {
 	TurnURL, TurnSecret    string   // TURN_URL, TURN_SECRET: coturn's static-auth-secret
 	Origins                []string // ORIGINS: other sites that may connect, comma-separated
 	Endurain               string   // ENDURAIN_URL: the Endurain rides may be sent to
+	IOSApp                 string   // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
 }
 
 func fromEnv() config {
@@ -81,7 +82,7 @@ func fromEnv() config {
 		StravaID: os.Getenv("STRAVA_CLIENT_ID"), StravaSecret: os.Getenv("STRAVA_CLIENT_SECRET"),
 		Mapillary: os.Getenv("MAPILLARY_TOKEN"), Google: os.Getenv("GOOGLE_MAPS_KEY"),
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
-		Endurain: endurainBase(os.Getenv("ENDURAIN_URL")),
+		Endurain: address(os.Getenv("ENDURAIN_URL")), IOSApp: address(os.Getenv("IOS_APP_URL")),
 	}
 	if os.Getenv("ENDURAIN_URL") != "" && c.Endurain == "" {
 		log.Printf("ENDURAIN_URL is not an http(s) address; Endurain is off")
@@ -97,7 +98,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 	mux.HandleFunc("GET /ws", h.serveWS)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) { fmt.Fprintln(w, "ok") })
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]any{"strava": h.cfg.StravaID != "" && h.cfg.StravaSecret != "", "mapillary": h.cfg.Mapillary, "google": h.cfg.Google, "endurain": h.cfg.Endurain, "version": version})
+		writeJSON(w, map[string]any{"strava": h.cfg.StravaID != "" && h.cfg.StravaSecret != "", "mapillary": h.cfg.Mapillary, "google": h.cfg.Google, "endurain": h.cfg.Endurain, "ios": h.cfg.IOSApp, "version": version})
 	})
 	newStrava(h.cfg).routes(mux)
 	(&endurain{base: h.cfg.Endurain}).routes(mux)

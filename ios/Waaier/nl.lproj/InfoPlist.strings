@@ -1,0 +1,4 @@
+/* Wat iOS laat zien als het de eerste keer vraagt (project.yml). */
+"NSBluetoothAlwaysUsageDescription" = "Om je fietstrainer, hartslagband en cadanssensor te verbinden.";
+"NSCameraUsageDescription" = "Zodat de anderen in je groep je zien als je je camera aanzet.";
+"NSMicrophoneUsageDescription" = "Zodat de anderen in je groep je horen als je meebelt.";

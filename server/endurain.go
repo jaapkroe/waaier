@@ -24,8 +24,9 @@ var (
 	rideID      = regexp.MustCompile(`^[0-9]{1,16}$`)
 )
 
-// endurainBase checks ENDURAIN_URL: https, or http, and a host. "" turns it off.
-func endurainBase(v string) string {
+// address checks an address from the environment (ENDURAIN_URL,
+// IOS_APP_URL): https, or http, and a host. "" turns it off.
+func address(v string) string {
 	u, err := url.Parse(strings.TrimRight(strings.TrimSpace(v), "/"))
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.User != nil {
 		return ""

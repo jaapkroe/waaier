@@ -1,0 +1,126 @@
+# The iPhone and iPad app (docs/ios.md) on GitHub's macOS runners: a build
+# and the probe (UITests) on a simulator, against the server run on the
+# runner, and an unsigned archive for a device. On a change of the app or
+# the bridge, and by hand. A run by hand with "testflight", or a tag ios-v*,
+# also sends the build to TestFlight, with the App Store Connect API key in
+# the repository's secrets. Errors become annotations of the run.
+name: ios
+on:
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: Send the build to TestFlight
+        type: boolean
+        default: false
+  push:
+    branches: ['**']
+    tags: ['ios-v*']
+    paths:
+      - 'ios/**'
+      - 'web/js/ble/**'
+      - '.github/workflows/ios.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    # App Store Connect takes only builds made with the newest iOS SDK; this
+    # image has Xcode 27.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Project
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          # The build number rises with every run, as App Store Connect wants.
+          cd ios && APP_BUILD=${{ github.run_number }} xcodegen
+      - name: Server for the probe
+        run: |
+          go build -o waaier-server ./server
+          ./waaier-server -web web > server.log 2>&1 &
+          for i in $(seq 30); do curl -fs localhost:8111/api/health && exit 0; sleep 1; done
+          cat server.log; echo "::error::the server did not start"; exit 1
+      - name: Build and probe on a simulator
+        run: |
+          # An iPhone of the newest runtime the selected Xcode's SDK supports.
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          udid=$(xcrun simctl list devices available -j | SDK=$sdk python3 -c '
+          import json, os, re, sys
+          sdk = [int(x) for x in os.environ["SDK"].split(".")][:2]
+          d = json.load(sys.stdin)["devices"]
+          ios = []
+          for r in d:
+              m = re.search(r"iOS-(\d+)-(\d+)", r)
+              if m and [int(m[1]), int(m[2])] <= sdk:
+                  ios.append(([int(m[1]), int(m[2])], r))
+          ios.sort()
+          udid = next((x["udid"] for _, r in reversed(ios) for x in d[r] if x["name"].startswith("iPhone")), None)
+          if not udid:
+              sys.exit("::error::no iPhone simulator for iOS %s among %s" % (os.environ["SDK"], ", ".join(d)))
+          print(udid)')
+          set -o pipefail
+          xcodebuild test -project ios/Waaier.xcodeproj -scheme Waaier \
+            -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | tail -40 || {
+            grep -E 'error:|failed|XCTAssert|Fatal' test.log | head -20 | sed 's/^/::error::/'; exit 1; }
+      - name: Archive for a device, unsigned
+        run: |
+          set -o pipefail
+          xcodebuild archive -project ios/Waaier.xcodeproj -scheme Waaier \
+            -destination 'generic/platform=iOS' -archivePath build/Waaier.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | tee archive.log | tail -20 || { grep -E 'error:' archive.log | head -20 | sed 's/^/::error::/'; exit 1; }
+          app=build/Waaier.xcarchive/Products/Applications/Waaier.app
+          # App Store Connect refuses an app without its privacy manifest,
+          # and the app is nothing without its bridge.
+          for f in PrivacyInfo.xcprivacy bridge.js; do
+            [ -f "$app/$f" ] || { echo "::error::the app has no $f"; exit 1; }
+          done
+      # The archive is built unsigned: signing it with the API key would have
+      # Apple issue a new development certificate on every run. An ad hoc
+      # signature gives the app the entitlements the export keeps; the export
+      # signs it for the App Store with the team's cloud-managed distribution
+      # certificate (the key needs the Admin role) and uploads it.
+      - name: Upload to TestFlight
+        if: inputs.testflight || startsWith(github.ref, 'refs/tags/ios-v')
+        env:
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for s in APP_STORE_CONNECT_API:ASC_KEY ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID:TEAM; do
+            [ -n "$(printenv "${s#*:}")" ] || { echo "::error::the repository has no secret ${s%%:*}"; exit 1; }
+          done
+          # A pasted ID may carry a newline or a space.
+          ASC_KEY_ID=$(printf %s "$ASC_KEY_ID" | tr -d '[:space:]')
+          ASC_ISSUER_ID=$(printf %s "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          TEAM=$(printf %s "$TEAM" | tr -d '[:space:]')
+          app=build/Waaier.xcarchive/Products/Applications/Waaier.app
+          info() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
+          key=$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8
+          printf '%s\n' "$ASC_KEY" > "$key"
+          chmod 600 "$key"
+          plist='<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>'
+          printf '%s<key>application-identifier</key><string>%s</string><key>com.apple.developer.team-identifier</key><string>%s</string></dict></plist>\n' \
+            "$plist" "$TEAM.$(info CFBundleIdentifier)" "$TEAM" > "$RUNNER_TEMP/app.entitlements"
+          printf '%s<key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>signingStyle</key><string>automatic</string><key>teamID</key><string>%s</string><key>manageAppVersionAndBuildNumber</key><false/></dict></plist>\n' \
+            "$plist" "$TEAM" > "$RUNNER_TEMP/export.plist"
+          for f in "$app"/Frameworks/*; do
+            [ ! -e "$f" ] || codesign --force --sign - --timestamp=none "$f"
+          done
+          codesign --force --sign - --timestamp=none --generate-entitlement-der \
+            --entitlements "$RUNNER_TEMP/app.entitlements" "$app"
+          set -o pipefail
+          xcodebuild -exportArchive -archivePath build/Waaier.xcarchive -exportPath build/export \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 \
+            | tee export.log | tail -30 || { grep -iE 'error' export.log | head -20 | sed 's/^/::error::/'; exit 1; }
+          echo "::notice::$(info CFBundleIdentifier) $(info CFBundleShortVersionString) ($(info CFBundleVersion)) is uploaded; App Store Connect processes it before TestFlight offers it"
+      - name: What went wrong
+        if: failure()
+        run: |
+          tail -40 server.log 2>/dev/null || true

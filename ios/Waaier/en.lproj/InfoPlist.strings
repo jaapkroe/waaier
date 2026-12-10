@@ -1,0 +1,4 @@
+/* What iOS shows when it first asks (project.yml). */
+"NSBluetoothAlwaysUsageDescription" = "To connect your home trainer, heart rate strap and cadence sensor.";
+"NSCameraUsageDescription" = "So the others in your group see you when you turn on your camera.";
+"NSMicrophoneUsageDescription" = "So the others in your group hear you on a call.";

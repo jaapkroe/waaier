@@ -2,7 +2,7 @@
 // Bluetooth in the browser: one that works, one whose FTMS fails but that has
 // FE-C, and one that never answers. About half a minute.
 import assert from 'node:assert/strict';
-import { launch, rider, serve, sleep } from './lib.mjs';
+import { URL, launch, rider, serve, sleep } from './lib.mjs';
 
 const fake = kind => {
   const long = n => (typeof n === 'number' ? `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb` : n);
@@ -20,7 +20,8 @@ const fake = kind => {
   Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; return device; } } });
 };
 
-const stop = await serve();
+const APP = 'https://testflight.apple.com/join/Waaier01';
+const stop = await serve({ IOS_APP_URL: APP });
 const b = await launch();
 const answers = (page, what) => Promise.race([page.evaluate(() => true), sleep(5000).then(() => { throw new Error('the page hangs: ' + what); })]);
 try {
@@ -80,6 +81,17 @@ try {
   await solo.getByRole('button', { name: 'Start', exact: true }).waitFor({ timeout: 3000 });
   assert.deepEqual(e.errors, []);
   console.log('ok  ride alone: Start shows once the demo trainer is on, without going back');
+  // Safari on an iPhone, without Bluetooth: the sheet points to the app.
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'nl', hasTouch: true,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' });
+  await ctx.addInitScript(() => Object.defineProperty(navigator, 'bluetooth', { value: undefined }));
+  const phone = await ctx.newPage();
+  await phone.goto(URL);
+  await phone.getByRole('button', { name: /Trainer verbinden/ }).click();
+  await phone.getByText(/Zelf fietsen kan met de Waaier-app voor iPhone/).waitFor({ timeout: 4000 });
+  assert.equal(await phone.getByRole('link', { name: 'Waaier-app via TestFlight' }).getAttribute('href'), APP);
+  await ctx.close();
+  console.log('ok  Safari on an iPhone: the sheet points to the app, with the TestFlight link');
 } catch (e) {
   console.error('FAILED', e.message);
   process.exitCode = 1;

@@ -37,6 +37,7 @@ a { color: var(--go-dark); font-weight: 600; }
 .btn.go { background: var(--go); color: #fff; box-shadow: none; }
 .btn.go:active { background: var(--go-dark); }
 .btn.go:disabled { background: #7a8f99; }
+a.btn { text-decoration: none; }
 .btn.wide { width: 100%; }
 .btn.big { min-height: 64px; font-size: 21px; font-weight: 800; }
 .btn.quiet { box-shadow: none; background: none; }
