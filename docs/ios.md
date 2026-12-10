@@ -96,7 +96,7 @@ The icon is `web/icon.svg`, square: `node scripts/ios-icon.mjs`.
 ## TestFlight, once
 
 1. [Identifiers](https://developer.apple.com/account/resources/identifiers/list):
-   an App ID `dev.kroes.waaier`, no capabilities needed.
+   an App ID `nl.yannie.waaier`, no capabilities needed.
 2. [App Store Connect](https://appstoreconnect.apple.com/apps), *New App*:
    iOS, name *Waaier*, that bundle ID, SKU `waaier`.
 3. The API key under *Users and Access*, *Integrations*, with the Admin role

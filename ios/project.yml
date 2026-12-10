@@ -60,7 +60,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.kroes.waaier
+        PRODUCT_BUNDLE_IDENTIFIER: nl.yannie.waaier
         PRODUCT_NAME: Waaier
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -75,7 +75,7 @@ targets:
       - target: Waaier
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.kroes.waaier.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: nl.yannie.waaier.uitests
         TEST_TARGET_NAME: Waaier
         GENERATE_INFOPLIST_FILE: YES
 schemes:
