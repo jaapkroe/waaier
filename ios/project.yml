@@ -12,6 +12,9 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "${APP_BUILD}"
+    # The site the app shows, https://...: given to xcodebuild, not kept here
+    # (the workflow takes it from the secret APP_SERVER_WAAIER).
+    WAAIER_SITE: ""
 targets:
   Waaier:
     type: application
@@ -33,6 +36,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.healthcare-fitness
+        WaaierSite: $(WAAIER_SITE)
         ITSAppUsesNonExemptEncryption: false
         # What iOS shows when it first asks; in Dutch in nl.lproj.
         NSBluetoothAlwaysUsageDescription: "To connect your home trainer, heart rate strap and cadence sensor."

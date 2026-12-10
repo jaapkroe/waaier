@@ -58,7 +58,7 @@ const ops = {
 globalThis.window = globalThis;
 globalThis.webkit = { messageHandlers: { waaier: { postMessage: async m => { sent.push(structuredClone(m)); return (await ops[m.op]?.(m)) ?? null; } } } };
 globalThis.document = Object.assign(new EventTarget(), { hidden: false });
-globalThis.location = { href: 'https://waaier.kroes.dev/ABCD' };
+globalThis.location = { href: 'https://waaier.example.org/ABCD' };
 Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true, writable: true });
 vm.runInThisContext(readFileSync(new URL('../ios/Waaier/bridge.js', import.meta.url), 'utf8'));
 const { sensors, supported } = await import('../web/js/ble/sensors.js');
@@ -169,7 +169,7 @@ test('a ride is shared as a file, and closing the sheet is an AbortError', async
   await navigator.share({ files: [new File([Uint8Array.of(14, 16, 0, 255)], 'waaier-2026-12-10-0930.fit')] });
   assert.deepEqual(st.shared.files, [{ name: 'waaier-2026-12-10-0930.fit', data: b64([14, 16, 0, 255]) }]);
   await navigator.share({ title: 'Waaier', text: 'Fiets je mee?', url: '/ABCD' });
-  assert.deepEqual(st.shared, { op: 'share', files: [], title: 'Waaier', text: 'Fiets je mee?', url: 'https://waaier.kroes.dev/ABCD' });
+  assert.deepEqual(st.shared, { op: 'share', files: [], title: 'Waaier', text: 'Fiets je mee?', url: 'https://waaier.example.org/ABCD' });
   st.cancel = true;
   await assert.rejects(navigator.share({ text: 'x' }), { name: 'AbortError' });
   await assert.rejects(navigator.share({}), TypeError);

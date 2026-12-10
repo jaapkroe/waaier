@@ -22,8 +22,11 @@ struct WebScreen: UIViewControllerRepresentable {
 }
 
 enum Shell {
-    // The site. A debug build takes another at launch, `-base <url>`: the
-    // probe's server on the Mac (UITests), or one on the local network.
+    // The site: WaaierSite in Info.plist, from the build setting WAAIER_SITE
+    // (the workflow gives the secret APP_SERVER_WAAIER; the repository holds
+    // no address). A debug build takes another at launch, `-base <url>`: the
+    // probe's server on the Mac (UITests), or one on the local network. A
+    // build without one shows that Waaier cannot be reached.
     static let base: URL = {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
@@ -31,7 +34,11 @@ enum Shell {
             return url
         }
         #endif
-        return URL(string: "https://waaier.kroes.dev")!
+        if let s = Bundle.main.object(forInfoDictionaryKey: "WaaierSite") as? String,
+           let url = URL(string: s.trimmingCharacters(in: .whitespacesAndNewlines)), url.scheme == "https", url.host != nil {
+            return url
+        }
+        return URL(string: "https://site.invalid")!
     }()
 
     // The probe's launch argument: the page shows on top what it has.

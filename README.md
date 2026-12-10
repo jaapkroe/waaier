@@ -52,7 +52,7 @@ the Strava and TURN secrets are podman secrets ([the unit](deploy/waaier.contain
 The iPhone app is built by the `ios` workflow on GitHub, which also sends it
 to TestFlight; on a Mac, `make ios` makes the Xcode project ([how](docs/ios.md)).
 
-In Nginx Proxy Manager: a proxy host for `waaier.kroes.dev` to
+In Nginx Proxy Manager: a proxy host for your domain (`waaier.example.org`) to
 `127.0.0.1:8111`, *Websockets Support* on, and a certificate.
 
 ## More

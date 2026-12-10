@@ -3,7 +3,9 @@ import UIKit
 import WebKit
 
 // The site in a WKWebView (docs/ios.md). Its own pages, and Strava's while
-// it is linked, stay in the app; any other address opens in Safari. The
+// it is linked, stay in the app; any other address opens in Safari. Where
+// the first load is sent on (a site that moved, behind a redirect) becomes
+// the site. The
 // shell injects bridge.js before the page's scripts, and the page talks to
 // the shell through the message handler `waaier`; answers come back as the
 // promise of postMessage, the devices' news through window.__waaier. The
@@ -34,6 +36,8 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     private var lastGone: Date?
     private var list: UIViewController?
     private var downloads: [ObjectIdentifier: URL] = [:]
+    private var site = Shell.base
+    private var committed = false
     private let bluetooth = Bluetooth()
 
     override func loadView() {
@@ -95,18 +99,17 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
 
     // ---------- where the page may go ----------
 
-    static func own(_ url: URL) -> Bool {
-        url.scheme == Shell.base.scheme && url.host?.lowercased() == Shell.base.host?.lowercased() && url.port == Shell.base.port
+    func own(_ url: URL) -> Bool {
+        url.scheme == site.scheme && url.host?.lowercased() == site.host?.lowercased() && url.port == site.port
     }
 
-    static func own(_ origin: WKSecurityOrigin) -> Bool {
-        origin.protocol == Shell.base.scheme && origin.host.lowercased() == Shell.base.host?.lowercased()
-            && origin.port == (Shell.base.port ?? 0)
+    func own(_ origin: WKSecurityOrigin) -> Bool {
+        origin.protocol == site.scheme && origin.host.lowercased() == site.host?.lowercased() && origin.port == (site.port ?? 0)
     }
 
     // Linking Strava is a round trip through its pages, back to ours, in
     // the same page store (strava.js keeps a secret there).
-    static func stays(_ url: URL) -> Bool {
+    func stays(_ url: URL) -> Bool {
         if own(url) { return true }
         guard url.scheme == "https", let host = url.host?.lowercased() else { return false }
         return host == "strava.com" || host.hasSuffix(".strava.com")
@@ -118,7 +121,16 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         if action.shouldPerformDownload { return decisionHandler(.download) }
         // Frames in the page (Street View) load what the page puts in them.
         if let frame = action.targetFrame, !frame.isMainFrame { return decisionHandler(.allow) }
-        if ["about", "blob", "data"].contains(url.scheme ?? "") || Self.stays(url) { return decisionHandler(.allow) }
+        if ["about", "blob", "data"].contains(url.scheme ?? "") || stays(url) { return decisionHandler(.allow) }
+        // Before the first page: the site's own redirect, to where it lives now.
+        if !committed, action.navigationType == .other, url.scheme == site.scheme, let host = url.host {
+            var moved = URLComponents()
+            moved.scheme = site.scheme
+            moved.host = host
+            moved.port = url.port
+            site = moved.url ?? site
+            return decisionHandler(.allow)
+        }
         if ["http", "https", "mailto", "tel", "itms-beta", "itms-apps"].contains(url.scheme ?? "") { UIApplication.shared.open(url) }
         decisionHandler(.cancel)
     }
@@ -134,13 +146,14 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
-            if Self.stays(url) { webView.load(action.request) } else if url.scheme == "https" || url.scheme == "http" { UIApplication.shared.open(url) }
+            if stays(url) { webView.load(action.request) } else if url.scheme == "https" || url.scheme == "http" { UIApplication.shared.open(url) }
         }
         return nil
     }
 
     // A new page: the old one's Bluetooth connections go, as in a browser.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        committed = true
         bluetooth.reset()
     }
 
@@ -175,7 +188,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             guard let self else { return }
             self.problem?.removeFromSuperview()
             self.problem = nil
-            self.web.load(URLRequest(url: self.web.url.flatMap { Self.own($0) ? $0 : nil } ?? Shell.base))
+            self.web.load(URLRequest(url: self.web.url.flatMap { self.own($0) ? $0 : nil } ?? self.site))
         })
         let stack = UIStackView(arrangedSubviews: [text, again])
         stack.axis = .vertical
@@ -209,7 +222,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             return
         }
         lastGone = Date()
-        webView.load(URLRequest(url: webView.url.flatMap { Self.own($0) ? $0 : nil } ?? Shell.base))
+        webView.load(URLRequest(url: webView.url.flatMap { own($0) ? $0 : nil } ?? site))
     }
 
     // ---------- camera, microphone, dialogs ----------
@@ -219,7 +232,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
                  initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        decisionHandler(frame.isMainFrame && Self.own(origin) ? .grant : .deny)
+        decisionHandler(frame.isMainFrame && own(origin) ? .grant : .deny)
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
@@ -255,7 +268,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
-        guard message.frameInfo.isMainFrame, Self.own(message.frameInfo.securityOrigin) else {
+        guard message.frameInfo.isMainFrame, own(message.frameInfo.securityOrigin) else {
             return replyHandler(nil, "SecurityError: Not from Waaier's own page.")
         }
         guard let m = message.body as? [String: Any], let op = m["op"] as? String else {
@@ -276,7 +289,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
 
     // What a device said, or that it dropped off, to the page (bridge.js).
     private func send(_ event: [String: Any]) {
-        guard let url = web.url, Self.own(url) else { return }
+        guard let url = web.url, own(url) else { return }
         web.callAsyncJavaScript("window.__waaier?.(e)", arguments: ["e": event], in: nil, in: .page, completionHandler: nil)
     }
 

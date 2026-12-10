@@ -2,7 +2,7 @@
 # Rooms live in memory: a restart ends the rides in progress.
 #   logs: journalctl --user -u waaier
 [Unit]
-Description=Waaier, https://waaier.kroes.dev/
+Description=Waaier, riding the home trainer together
 
 [Container]
 Image=localhost/waaier:current

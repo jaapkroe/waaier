@@ -1,14 +1,15 @@
 import XCTest
 
 // The app's probe on a simulator (docs/ios.md), against the server the
-// workflow starts on the Mac at localhost:8111: the site comes up in the
-// app, the bridge is in it and the shell answers it, and the page offers
-// to connect a trainer, as it does where there is Web Bluetooth. Asks for
+// workflow starts on the Mac at localhost:8111, reached through a redirect
+// from 127.0.0.1:8112, as a site that moved: the site comes up in the app,
+// the bridge is in it and the shell answers it, and the page offers to
+// connect a trainer, as it does where there is Web Bluetooth. Asks for
 // nothing; the simulator has no Bluetooth. About half a minute.
 final class ProbeTests: XCTestCase {
     func testThePageHasBluetooth() {
         let app = XCUIApplication()
-        app.launchArguments = ["-base", "http://localhost:8111", "-probe"]
+        app.launchArguments = ["-base", "http://127.0.0.1:8112", "-probe"]
         app.launch()
 
         let probe = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'probe:'")).firstMatch
