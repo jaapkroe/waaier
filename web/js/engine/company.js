@@ -6,6 +6,34 @@
 import { Ride } from './ride.js';
 
 export const MOOD = 0.06;
+
+// Who may come along: first names of known riders, each with a letter of
+// its own, since the strip shows only that letter.
+export const RIDERS = [
+  'Annemiek', // van Vleuten
+  'Demi', // Vollering
+  'Elisa', // Longo Borghini
+  'Fem', // van Empel
+  'Jonas', // Vingegaard
+  'Kasia', // Niewiadoma
+  'Lotte', // Kopecky
+  'Marianne', // Vos
+  'Puck', // Pieterse
+  'Remco', // Evenepoel
+  'Tadej', // Pogačar
+  'Wout', // van Aert
+];
+
+// n of them, at random, none with the first letter of my name.
+export function pickRiders(n, { mine = '', random = Math.random } = {}) {
+  const letter = (mine.trim()[0] || '').toUpperCase();
+  const pool = RIDERS.filter(r => r[0] !== letter);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, n);
+}
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 // What the company rides at, of FTP: in a workout its step as written (at),

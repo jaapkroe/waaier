@@ -1,7 +1,7 @@
 // A ride under way, alone or in a room: my rider, the workout's clock, the
 // trainer's orders and the recording.
 import { sensors } from './ble/sensors.js';
-import { Company, companyEffort } from './engine/company.js';
+import { Company, companyEffort, pickRiders } from './engine/company.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { Ride } from './engine/ride.js';
 import { spot } from './engine/route.js';
@@ -88,7 +88,7 @@ export class Session {
 
   #addBots(n) {
     if (!n) return;
-    const names = ['Marianne', 'Mathieu', 'Demi', 'Tadej'].slice(0, n); // Vos, Van der Poel, Vollering, Pogačar
+    const names = pickRiders(n, { mine: me.name || '' });
     this.company = new Company(names);
     const colors = JERSEYS.map((_, k) => k).filter(k => k !== me.color);
     names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, color: colors[i], ftp: 240, maxhr: 185, on: true, bot: true }));

@@ -36,10 +36,11 @@ On the wheel you ride at its speed, half a metre behind it. You come past
 when your power, alone in the wind, is 0.4 m/s faster than the wheel for 2 s.
 There is no button: ride harder and you take the lead.
 
-The company you ride with alone (up to four) ride steadily: in a workout at
-its step as written, times your own *level today* but not the workout's
-*Zwaarte*, which is yours to change; on the open road at your effort over the
-last minute (after 20 s; 60% before). Each has a mood of its own, up to 6%
+The company you ride with alone (up to four, picked at random from twelve
+known riders, each with a first letter of its own and none with yours) ride
+steadily: in a workout at its step as written, times your own *level today*
+but not the workout's *Zwaarte*, which is yours to change; on the open road
+at your effort over the last minute (after 20 s; 60% before). Each has a mood of its own, up to 6%
 either way, that changes every 25 to 60 s. Kept together, who rides harder
 than the wheel goes past (below), so ride easier than them and they go to the
 front, ride harder and they stay behind you. One more than 15 m ahead of you

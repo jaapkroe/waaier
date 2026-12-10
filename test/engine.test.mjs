@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BIKE_LEN, draft, powerAt, speedAt, step } from '../web/js/engine/physics.js';
-import { Company, MOOD, companyEffort } from '../web/js/engine/company.js';
+import { Company, MOOD, RIDERS, companyEffort, pickRiders } from '../web/js/engine/company.js';
 import { Ride } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
@@ -112,6 +112,16 @@ test('the company goes to the front when you ride easier, and stays behind when 
   assert.ok(bots.every(b => Math.abs(b.mood) <= MOOD), 'moods stay within reach');
   assert.ok(bots.every(b => b.cadence > 80 && b.cadence < 100), bots.map(b => b.cadence.toFixed(0)).join(' '));
   assert.equal(new Set(bots.map(b => b.mood.toFixed(3))).size, 4, 'each in a mood of its own');
+});
+
+test('the company: a letter each, at random, none with mine', () => {
+  assert.equal(new Set(RIDERS.map(r => r[0])).size, RIDERS.length, 'every first letter once');
+  const random = seeded(3);
+  const rides = Array.from({ length: 20 }, () => pickRiders(4, { mine: 'Jaap', random }));
+  assert.ok(rides.every(r => r.length === 4 && new Set(r).size === 4 && !r.some(n => n[0] === 'J')));
+  assert.ok(new Set(rides.map(r => r.join())).size > 15, 'not the same company every time');
+  assert.ok(new Set(rides.flat()).size === RIDERS.length - 1, 'everyone comes along some time');
+  assert.equal(pickRiders(2, { mine: '' }).length, 2);
 });
 
 test('the company rides the workout as written, or my last minute', () => {
