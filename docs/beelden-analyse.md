@@ -29,7 +29,9 @@ kloppen.
   herkenningspunten, tijd van de dag, seizoen en weer. Het werkt op 100% van de ritten,
   ook met een eigen GPX, offline, op elk toestel en zonder derde partij. En het houdt
   wat samen rijden goed maakt: de achtervolgcamera, het wiel dat je volgt, de waaier.
-  Gemiddeld 8,4 van 10; de nummer twee haalt 6,4.
+  Gemiddeld 8,4 van 10; de nummer twee haalt 6,4. Hoe het eruit kan zien, met echte
+  haarspeldbochten en een camera die bij een klim mee omhoog kijkt: de
+  [mockups](mockups/o8/README.md).
 - **De open foto’s eerst repareren, dan pas uitbreiden (O1).** Snel en goedkoop:
   - de horizon uit de foto zelf halen;
   - zacht overvloeien bij een gat;

@@ -1,0 +1,309 @@
+# Bakes what the O8 mockups draw, per built-in route: the ground's height,
+# what covers it (forest, heath, water, houses...), the buildings, trees,
+# hedges and walls, and the other roads near the route. A prototype of the
+# bake step O8 would add to scripts/routes.mjs; here in Python because
+# Overture Maps comes as GeoParquet.
+#
+#   python3 -m venv /tmp/v && /tmp/v/bin/pip install pyarrow shapely numpy pillow
+#   node docs/mockups/o8/routes.mjs > /tmp/routes.json   (the routes as points)
+#   /tmp/v/bin/python docs/mockups/o8/bake.py /tmp/routes.json [route ...]
+#
+# Data: Overture Maps 2026-11-18 (from OpenStreetMap, ODbL; land cover from
+# ESA WorldCover, CC BY 4.0) and Terrarium elevation tiles (Mapzen/AWS
+# open data: SRTM, GMTED, EU-DEM and others; see their attribution).
+import io, json, math, os, sys, urllib.request
+import numpy as np
+from PIL import Image, ImageDraw
+import pyarrow.dataset as ds
+import pyarrow.compute as pc
+from pyarrow import fs
+import shapely
+from shapely.geometry import LineString, Point, box
+
+OVERTURE = 'overturemaps-us-west-2/release/2026-11-18.0/'
+TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
+M = 111195.08  # m per degree of latitude, as route.js
+CELL = 5.0     # m per cell of the ground grids
+
+# What covers the ground; the renderer has the colours.
+GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK = range(15)
+
+ROUTES = {
+    'alpe': dict(margin=3000, zoom=13, far=True),
+    'zeeland': dict(margin=900, zoom=14, far=False),
+    'posbank': dict(margin=900, zoom=14, far=False),
+    'cauberg': dict(margin=900, zoom=14, far=False),
+    'zevenheuvelen': dict(margin=900, zoom=14, far=False),
+    'nk2026': dict(margin=900, zoom=14, far=False),
+}
+
+
+def tile_xy(lat, lon, z):
+    n = 2 ** z
+    x = (lon + 180) / 360 * n
+    y = (1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2 * n
+    return x, y
+
+
+def fetch_tile(z, x, y, cache=os.environ.get('TILE_CACHE', '/tmp/terrarium-tiles')):
+    os.makedirs(cache, exist_ok=True)
+    p = f'{cache}/{z}-{x}-{y}.png'
+    if not os.path.exists(p):
+        with urllib.request.urlopen(TILES.format(z=z, x=x, y=y), timeout=60) as r:
+            open(p, 'wb').write(r.read())
+    a = np.asarray(Image.open(p).convert('RGB')).astype(np.float64)
+    return a[:, :, 0] * 256 + a[:, :, 1] + a[:, :, 2] / 256 - 32768
+
+
+def heights(lat, lon, z):
+    """Heights at arrays of lat/lon, bilinear from Terrarium tiles at zoom z."""
+    x, y = tile_xy(lat, lon, z)
+    x0, y0 = int(np.floor(x.min())), int(np.floor(y.min()))
+    x1, y1 = int(np.floor(x.max())), int(np.floor(y.max()))
+    big = np.zeros(((y1 - y0 + 1) * 256, (x1 - x0 + 1) * 256))
+    for ty in range(y0, y1 + 1):
+        for tx in range(x0, x1 + 1):
+            big[(ty - y0) * 256:(ty - y0 + 1) * 256, (tx - x0) * 256:(tx - x0 + 1) * 256] = fetch_tile(z, tx, ty)
+    px = (x - x0) * 256 - 0.5
+    py = (y - y0) * 256 - 0.5
+    i = np.clip(np.floor(px).astype(int), 0, big.shape[1] - 2)
+    j = np.clip(np.floor(py).astype(int), 0, big.shape[0] - 2)
+    fx = np.clip(px - i, 0, 1)
+    fy = np.clip(py - j, 0, 1)
+    return (big[j, i] * (1 - fx) * (1 - fy) + big[j, i + 1] * fx * (1 - fy) + big[j + 1, i] * (1 - fx) * fy + big[j + 1, i + 1] * fx * fy)
+
+
+def terrarium(h):
+    v = np.clip(h + 32768, 0, 65535.99)
+    r = np.floor(v / 256)
+    g = np.floor(v - r * 256)
+    b = np.floor((v - r * 256 - g) * 256)
+    return Image.fromarray(np.stack([r, g, b], -1).astype(np.uint8), 'RGB')
+
+
+def read(theme, bbox, cols):
+    s3 = fs.S3FileSystem(anonymous=True, region='us-west-2')
+    d = ds.dataset(OVERTURE + theme, filesystem=s3, format='parquet')
+    w, s, e, n = bbox
+    f = (pc.field('bbox', 'xmin') < e) & (pc.field('bbox', 'xmax') > w) & (pc.field('bbox', 'ymin') < n) & (pc.field('bbox', 'ymax') > s)
+    t = d.to_table(columns=[c for c in cols if c in d.schema.names], filter=f)
+    rows = t.to_pylist()
+    for r in rows:
+        r['geom'] = shapely.from_wkb(r.pop('geometry'))
+    return rows
+
+
+def land_class(theme, sub, cls, row):
+    if theme == 'cover':
+        return {'forest': FOREST, 'grass': MEADOW, 'crop': FARM, 'shrub': HEATH, 'urban': TOWN, 'barren': ROCK,
+                'snow': SNOW, 'wetland': WET, 'moss': HEATH, 'mangrove': WET}.get(sub)
+    if theme == 'use':
+        if sub == 'agriculture':
+            return {'farmland': FARM, 'meadow': MEADOW, 'orchard': ORCHARD, 'vineyard': ORCHARD, 'farmyard': TOWN}.get(cls, FARM)
+        if sub in ('residential',):
+            return TOWN
+        if sub in ('developed', 'transportation', 'military', 'construction', 'education', 'medical', 'religious'):
+            return PAVED if cls in ('industrial', 'retail', 'commercial', 'parking', 'railway') else TOWN
+        if sub in ('managed', 'recreation', 'park', 'golf', 'cemetery', 'campground', 'entertainment'):
+            return PARK
+        if sub == 'horticulture':
+            return ORCHARD
+        return None
+    if theme == 'land':
+        if sub in ('forest', 'tree') and row['geom'].geom_type.endswith('Polygon'):
+            return FOREST
+        if sub == 'shrub':
+            return HEATH
+        if sub in ('sand',) or cls in ('beach', 'dune', 'sand'):
+            return SAND
+        if cls in ('bare_rock', 'scree', 'stone', 'cliff', 'shingle', 'rock', 'rocks'):
+            return ROCK
+        if sub == 'glacier' or cls == 'glacier':
+            return SNOW
+        if sub == 'wetland':
+            return WET
+        if sub == 'grass':
+            return MEADOW
+        return None
+    if theme == 'water':
+        if not row['geom'].geom_type.endswith('Polygon'):
+            return None
+        return SEA if (row.get('is_salt') or sub in ('ocean', 'physical') or cls in ('sea', 'ocean', 'bay', 'strait')) else WATER
+    return None
+
+
+def main():
+    routes = {r['id']: r for r in json.load(open(sys.argv[1]))}
+    want = sys.argv[2:] or list(ROUTES)
+    out_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
+    for rid in want:
+        cfg = ROUTES[rid]
+        r = routes[rid]
+        lat0, lon0 = r['lat'][0], r['lon'][0]
+        kx = M * math.cos(math.radians(lat0))
+        to_xy = lambda lon, lat: ((lon - lon0) * kx, (lat - lat0) * M)
+        xs = [(lo - lon0) * kx for lo in r['lon']]
+        ys = [(la - lat0) * M for la in r['lat']]
+        mg = cfg['margin']
+        x0, x1 = math.floor((min(xs) - mg) / CELL) * CELL, math.ceil((max(xs) + mg) / CELL) * CELL
+        y0, y1 = math.floor((min(ys) - mg) / CELL) * CELL, math.ceil((max(ys) + mg) / CELL) * CELL
+        W, H = int((x1 - x0) / CELL), int((y1 - y0) / CELL)
+        bbox = (lon0 + x0 / kx, lat0 + y0 / M, lon0 + x1 / kx, lat0 + y1 / M)
+        print(rid, f'{W}x{H} cells', bbox, flush=True)
+        line_ll = LineString(list(zip(r['lon'], r['lat'])))
+        line = LineString(list(zip(xs, ys)))
+        local = lambda g: shapely.transform(g, lambda c: np.column_stack(((c[:, 0] - lon0) * kx, (c[:, 1] - lat0) * M)))
+        clip = box(*bbox)
+
+        # The ground: row 0 is the north edge.
+        gx = x0 + (np.arange(W) + 0.5) * CELL
+        gy = y1 - (np.arange(H) + 0.5) * CELL
+        GX, GY = np.meshgrid(gx, gy)
+        dem = heights(lat0 + GY / M, lon0 + GX / kx, cfg['zoom'])
+
+        cls = np.full((H, W), GRASS, np.uint8)
+
+        def paint(geom, c):
+            if geom.is_empty:
+                return
+            polys = [geom] if geom.geom_type == 'Polygon' else [g for g in getattr(geom, 'geoms', []) if g.geom_type == 'Polygon']
+            for p in polys:
+                minx, miny, maxx, maxy = p.bounds
+                i0, i1 = max(0, int((minx - x0) / CELL)), min(W, int((maxx - x0) / CELL) + 1)
+                j0, j1 = max(0, int((y1 - maxy) / CELL)), min(H, int((y1 - miny) / CELL) + 1)
+                if i1 <= i0 or j1 <= j0:
+                    continue
+                m = Image.new('1', (i1 - i0, j1 - j0), 0)
+                dr = ImageDraw.Draw(m)
+                ring = lambda cs: [((x - x0) / CELL - i0, (y1 - y) / CELL - j0) for x, y in cs]
+                dr.polygon(ring(p.exterior.coords), fill=1)
+                for h in p.interiors:
+                    dr.polygon(ring(h.coords), fill=0)
+                a = np.asarray(m, bool)
+                cls[j0:j1, i0:i1][a] = c
+
+        # Sea where no land is: the coast's land polygons, when there are any.
+        landpolys = []
+        layers = []
+        for theme, path in (('cover', 'theme=base/type=land_cover'), ('use', 'theme=base/type=land_use'), ('land', 'theme=base/type=land'), ('water', 'theme=base/type=water')):
+            rows = read(path, bbox, ['subtype', 'class', 'geometry', 'is_salt'])
+            print(' ', theme, len(rows), flush=True)
+            for row in rows:
+                if theme == 'land' and row['subtype'] == 'land':
+                    landpolys.append(row['geom'])
+                    continue
+                c = land_class(theme, row['subtype'], row.get('class'), row)
+                if c is not None:
+                    layers.append((theme, c, row['geom']))
+        if landpolys:
+            cls[:] = SEA
+            for g in landpolys:
+                paint(local(g.intersection(clip)), GRASS)
+        order = {'cover': 0, 'use': 1, 'land': 2, 'water': 3}
+        # Big areas first, so that a wood inside farmland stays a wood.
+        layers.sort(key=lambda t: (order[t[0]], -t[2].area))
+        for theme, c, g in layers:
+            paint(local(g.intersection(clip)), c)
+
+        near = line_ll.buffer(300 / M)
+        # Buildings within 300 m, as rectangles with a height and a roof.
+        houses = []
+        for b in read('theme=buildings/type=building', bbox, ['class', 'height', 'num_floors', 'roof_shape', 'roof_height', 'geometry', 'facade_color', 'roof_color']):
+            g = b['geom']
+            if not g.intersects(near):
+                continue
+            g = local(g)
+            if g.area < 12:
+                continue
+            rect = g.minimum_rotated_rectangle
+            cs = list(rect.exterior.coords)[:4]
+            e1 = (cs[1][0] - cs[0][0], cs[1][1] - cs[0][1])
+            e2 = (cs[2][0] - cs[1][0], cs[2][1] - cs[1][1])
+            l1, l2 = math.hypot(*e1), math.hypot(*e2)
+            ang = math.atan2(e1[1], e1[0]) if l1 >= l2 else math.atan2(e2[1], e2[0])
+            ht = b['height'] or ((b['num_floors'] or 0) * 3 + 1.5 if b['num_floors'] else None)
+            kind = b['class'] or ''
+            if not ht:
+                ht = {'garage': 2.6, 'garages': 2.6, 'shed': 2.6, 'hut': 3, 'roof': 3, 'church': 14, 'apartments': 12}.get(kind, 6.5 if g.area < 400 else 8)
+            roof = b['roof_shape'] or ('gabled' if g.area < 300 and kind not in ('garage', 'garages', 'roof') else 'flat')
+            c = rect.centroid
+            houses.append([round(c.x, 1), round(c.y, 1), round(max(l1, l2), 1), round(min(l1, l2), 1), round(ang, 3), round(ht, 1), roof, kind, round(float(line.distance(c)), 1)])
+        print('  houses', len(houses), flush=True)
+
+        # Single trees, tree rows, hedges, walls, fences and guard rails.
+        trees, lines = [], []
+        for row in read('theme=base/type=land', bbox, ['subtype', 'class', 'geometry']):
+            if row['subtype'] != 'tree' or not row['geom'].intersects(near):
+                continue
+            g = local(row['geom'])
+            if g.geom_type == 'Point':
+                trees.append([round(g.x, 1), round(g.y, 1)])
+            elif g.geom_type == 'LineString':
+                for k in np.arange(0, g.length, 7):
+                    p = g.interpolate(k)
+                    trees.append([round(p.x, 1), round(p.y, 1)])
+        for row in read('theme=base/type=infrastructure', bbox, ['subtype', 'class', 'geometry', 'height']):
+            g = row['geom']
+            if not g.intersects(near):
+                continue
+            if row['subtype'] == 'barrier' and row['class'] in ('hedge', 'wall', 'fence', 'guard_rail', 'retaining_wall', 'city_wall', 'jersey_barrier') and g.geom_type == 'LineString':
+                lines.append([row['class'], [[round(x, 1), round(y, 1)] for x, y in local(g).coords]])
+            if row['subtype'] == 'power' and row['class'] in ('generator', 'tower', 'plant') and g.geom_type == 'Point':
+                p = local(g)
+                lines.append([row['class'], [[round(p.x, 1), round(p.y, 1)]]])
+        print('  trees', len(trees), 'lines', len(lines), flush=True)
+
+        # Other roads within 200 m, and what the route itself rides on.
+        roads = []
+        mine = []
+        for s in read('theme=transportation/type=segment', bbox, ['subtype', 'class', 'geometry', 'road_surface']):
+            if s['subtype'] != 'road' or not s['geom'].intersects(line_ll.buffer(200 / M)):
+                continue
+            g = local(s['geom'])
+            surf = (s['road_surface'] or [{}])[0].get('value') if s['road_surface'] else None
+            # Along the route for most of its length: the road the route is.
+            pts = [g.interpolate(k) for k in np.linspace(0, g.length, max(2, int(g.length / 10)))]
+            on = sum(line.distance(p) < 4 for p in pts) / len(pts)
+            if on > 0.6:
+                mine.append((g, s['class'], surf))
+                continue
+            roads.append([s['class'], surf, [[round(x, 1), round(y, 1)] for x, y in g.coords]])
+        # The route's own road class every 10 m.
+        own = []
+        for x, y in zip(xs, ys):
+            p = Point(x, y)
+            best = min(mine, key=lambda m: m[0].distance(p), default=None)
+            own.append([best[1], best[2]] if best is not None and best[0].distance(p) < 8 else [None, None])
+        print('  roads', len(roads), flush=True)
+
+        far = None
+        if cfg['far']:
+            R = 25000
+            n = 250
+            fx = np.linspace(-R, R, n) + (min(xs) + max(xs)) / 2
+            fy = np.linspace(R, -R, n) + (min(ys) + max(ys)) / 2
+            FX, FY = np.meshgrid(fx, fy)
+            fh = heights(lat0 + FY / M, lon0 + FX / kx, 10)
+            far = {'x0': float(fx[0]), 'y1': float(fy[0]), 'cell': float(fx[1] - fx[0]), 'w': n, 'h': n}
+
+        out = os.path.join(out_root, rid)
+        os.makedirs(out, exist_ok=True)
+        terrarium(dem).save(os.path.join(out, 'dem.png'))
+        Image.fromarray(cls, 'L').save(os.path.join(out, 'class.png'))
+        if far:
+            terrarium(fh).save(os.path.join(out, 'far.png'))
+        json.dump({'id': rid, 'lat0': lat0, 'lon0': lon0, 'cell': CELL, 'x0': x0, 'y1': y1, 'w': W, 'h': H, 'far': far,
+                   'houses': houses, 'trees': trees, 'lines': lines, 'roads': roads, 'own': own}, open(os.path.join(out, 'land.json'), 'w'))
+        # A look at the classes, for checking.
+        pal = np.array([[178, 214, 140], [222, 205, 140], [160, 205, 120], [70, 130, 80], [170, 120, 160], [235, 220, 170], [150, 145, 140],
+                        [215, 190, 175], [120, 180, 220], [70, 130, 190], [250, 250, 250], [120, 170, 150], [190, 210, 110], [180, 180, 180], [140, 200, 130]], np.uint8)
+        prev = pal[cls]
+        pim = Image.fromarray(prev, 'RGB')
+        d = ImageDraw.Draw(pim)
+        d.line([((x - x0) / CELL, (y1 - y) / CELL) for x, y in zip(xs, ys)], fill=(200, 30, 30), width=3)
+        pim.thumbnail((1200, 1200))
+        pim.save(os.path.join(out_root, f'{rid}-preview.png'))
+
+
+if __name__ == '__main__':
+    main()
