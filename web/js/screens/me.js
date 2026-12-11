@@ -12,8 +12,9 @@ import { JERSEYS, T, btn, choice, fmt, h, lang, note, sheet, toggle } from '../u
 const LEVEL = () => ({ new: T('Net begonnen', 'Just started'), some: T('Af en toe', 'Now and then'), fit: T('Getraind', 'Trained'), race: T('Wedstrijd', 'Racing') });
 
 // first: the three questions before the first ride; `then` goes on.
-// riding: on the bike, only what matters there; workout: one is under way.
-export function profileSheet(app, { first = false, then, riding = false, workout = false } = {}) {
+// riding: on the bike, only what matters there; workout: one is under way;
+// world: the route has a 3D world.
+export function profileSheet(app, { first = false, then, riding = false, workout = false, world = false } = {}) {
   sheet(first ? T('Eerst even over jou', 'First, about you') : T('Instellingen', 'Settings'), (draw, close) => {
     const set = patch => { changeMe(patch); draw(); };
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'), 'aria-label': T('Je naam', 'Your name'), oninput: () => changeMe({ name: name.value.trim() }) });
@@ -36,6 +37,9 @@ export function profileSheet(app, { first = false, then, riding = false, workout
       strength, weight, maxhr,
       workout && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Mijn niveau vandaag', 'My level today')), h('small', {}, T('Alleen voor jou; de anderen merken er niets van', 'Only for you; the others are not affected'))), number('effort', T('Mijn niveau vandaag', 'My level today'), 50, 130, '%', { step: 5, px: 14, get: () => Math.round(me.effort * 100), set: v => changeMe({ effort: Math.round(v / 5) * 0.05 }) })),
       h('h3', {}, T('De trainer', 'The trainer')), follows, steep, beeps,
+      h('h3', {}, T('Beeld', 'View')),
+      world && toggle(T('3D-wereld (proef)', '3D world (trial)'), T('Getekend uit de echte omgeving. Vraagt meer van je telefoon.', 'Drawn from the real surroundings. Asks more of your phone.'), store.get('world3d') === true, v => { store.set('world3d', v); draw(); app.refresh(); }),
+      toggle(T('Meter', 'Meter'), T('Beelden per seconde en rekentijd. Tik erop voor scherper of grover.', 'Frames a second and computing time. Tap it for sharper or coarser.'), store.get('meter') === true, v => { store.set('meter', v); draw(); app.refresh(); }),
     ];
     return [
       h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name),

@@ -1,0 +1,785 @@
+// The world along a route, built once and from then on only drawn: the
+// ground, the road and what stands beside it, as triangles for the GPU
+// (view/world3d.js). From a route's surroundings, baked and packed
+// beforehand (docs/mockups/o8/pack.py). No DOM: a worker runs it, and the
+// tests.
+//
+// The camera never leaves the road, so the ground can be fine near the road
+// and coarse away from it, once, instead of anew for every frame: tiles of
+// 160 m, of 10 m cells near the road and of 80 m ones far from it. A tile
+// hangs a skirt from its edges, so no gap shows where it meets a coarser one.
+import { at, turn } from './route.js';
+
+const M = 111195.08;  // m to a degree of latitude, as the bake has it
+export const EX = 1.25; // heights are drawn this much bigger: slopes look flat on a screen
+const TILE = 16;      // cells of the height grid to a tile's side
+const BLOCK = 8;      // tiles to a block's side: what is left out, or drawn, at once
+const FAR_BLOCK = 6400; // m: the far ground's blocks
+const ROAD_STEP = 2.5;  // m between the road's cross-sections
+export const KINDS = ['road', 'mark', 'near', 'far']; // the meshes of a block, in the order drawn
+// Trees, in groves of GROVE m: those near the camera in full, the others
+// plainer (view/world3d.js), as a grove is near or far.
+export const TREES = ['pine', 'broad'];
+const GROVE = 400;
+const SUN = (() => { const s = [-0.35, -0.55, 0.75]; const n = Math.hypot(...s); return s.map(v => v / n); })();
+const AMB = 0.62;     // the light in the shade
+
+const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK] = [...Array(15).keys()];
+
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// 0..1 for a pair of whole numbers: the same each time, and quick.
+const hash2 = (a, b) => {
+  let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+// Smooth noise, 0..1, at a scale of s metres.
+function noise(x, y, s) {
+  const X = x / s, Y = y / s, i = Math.floor(X), j = Math.floor(Y), u = X - i, v = Y - j;
+  const f = t => t * t * (3 - 2 * t);
+  const a = hash2(i, j), b = hash2(i + 1, j), c = hash2(i, j + 1), d = hash2(i + 1, j + 1);
+  return a + (b - a) * f(u) + (c - a) * f(v) + (a - b - c + d) * f(u) * f(v);
+}
+export const light = (nx, ny, nz) => AMB + (1 - AMB) * 1.25 * Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]);
+
+// Each class of ground: two colours, mixed by noise (FARM: one of five fields).
+const GROUND = {
+  [GRASS]: ['#a8cf86', '#bcd99b', 0.6], [MEADOW]: ['#a8cf86', '#bcd99b', 0.6], [PARK]: ['#b4d896', '#b4d896', 0],
+  [FOREST]: ['#4f8a55', '#5f9a5c', 1], [HEATH]: ['#94876a', '#a07f97', 1], [SAND]: ['#ebdcae', '#ebdcae', 0],
+  [ROCK]: ['#a29d95', '#b9b4aa', 1], [TOWN]: ['#b5cf98', '#c9d1b0', 1], [PAVED]: ['#c9c6be', '#c9c6be', 0],
+  [WATER]: ['#79b6d8', '#79b6d8', 0], [SEA]: ['#5d9cc6', '#6eaad0', 1], [SNOW]: ['#f3f6f9', '#f3f6f9', 0],
+  [WET]: ['#9cc4a4', '#9cc4a4', 0], [ORCHARD]: ['#b7d58a', '#b7d58a', 0],
+};
+for (const k in GROUND) GROUND[k] = [hex(GROUND[k][0]), hex(GROUND[k][1]), GROUND[k][2]];
+const FIELDS = ['#e3d28f', '#a8cf7e', '#c8d98a', '#b6d38c', '#d9c27c'].map(hex);
+// Adds the colour of ground of class k, times wt, to acc.
+function paint(acc, k, n, wt) {
+  if (k === FARM) { const c = FIELDS[Math.min(4, Math.floor(n * 5))]; acc[0] += c[0] * wt; acc[1] += c[1] * wt; acc[2] += c[2] * wt; return; }
+  const [a, b, m] = GROUND[k] || GROUND[GRASS];
+  const t = n * m;
+  for (let i = 0; i < 3; i++) acc[i] += (a[i] + (b[i] - a[i]) * t) * wt;
+}
+
+// How a place looks: walls, roofs, the road and paths.
+const STYLE = {
+  nl: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: '#c65d49', road: '#7d8188', verge: '#d9dfcf' },
+  marl: { walls: ['#e6d5a2', '#dccb93', '#efe3bd', '#d9c48a', '#c7876a'], roofs: ['#4f5560', '#5a5c66', '#6b4f44'], path: '#c65d49', road: '#7a7e86', verge: '#d9dfcf' },
+  alps: { walls: ['#efe8da', '#e5dccb', '#d9cbb2', '#f4efe4', '#c9b79a'], roofs: ['#5e6066', '#6c6e75', '#80664f'], path: '#8a8d93', road: '#7c7f86', verge: '#b9b2a2' },
+};
+
+// ---------- the packed data ----------
+
+// The file, gunzipped: a u32 with the header's length, the header as JSON,
+// and the grids at their offsets.
+export function decode(buf) {
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, new DataView(buf).getUint32(0, true))));
+  // Heights: decimetres above base, each the step from the one to its left
+  // (the first of a row: from the first of the row above), wrapping round.
+  const heights = g => {
+    const raw = new Uint16Array(buf, g.at, g.w * g.h);
+    const out = new Float32Array(g.w * g.h);
+    let row = 0;
+    for (let j = 0; j < g.h; j++) {
+      const k0 = j * g.w;
+      row = (row + raw[k0]) & 0xffff;
+      let q = row;
+      out[k0] = g.base + q / 10;
+      for (let i = 1; i < g.w; i++) { q = (q + raw[k0 + i]) & 0xffff; out[k0 + i] = g.base + q / 10; }
+    }
+    return out;
+  };
+  return {
+    ...head,
+    near: new Grid(head.near, heights(head.near)),
+    cls: new Grid(head.cls, new Uint8Array(buf, head.cls.at, head.cls.w * head.cls.h)),
+    far: head.far ? new Grid(head.far, heights(head.far)) : null,
+  };
+}
+
+// Sample (i, j) of a grid lies at x0 + (i + 0.5)·cell east, y1 − (j + 0.5)·cell north.
+export class Grid {
+  constructor(g, data) { Object.assign(this, { x0: g.x0, y1: g.y1, cell: g.cell, w: g.w, h: g.h, data }); }
+  x(i) { return this.x0 + (i + 0.5) * this.cell; }
+  y(j) { return this.y1 - (j + 0.5) * this.cell; }
+  inside(x, y) { return x >= this.x0 && x <= this.x0 + this.w * this.cell && y <= this.y1 && y >= this.y1 - this.h * this.cell; }
+  // Bilinear, held at the edge.
+  at(x, y) {
+    const fi = Math.min(this.w - 1.001, Math.max(0, (x - this.x0) / this.cell - 0.5));
+    const fj = Math.min(this.h - 1.001, Math.max(0, (this.y1 - y) / this.cell - 0.5));
+    const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j, k = j * this.w + i, g = this.data;
+    return g[k] * (1 - u) * (1 - v) + g[k + 1] * u * (1 - v) + g[k + this.w] * (1 - u) * v + g[k + this.w + 1] * u * v;
+  }
+  // The nearest sample, or -1 outside.
+  nearest(x, y) {
+    const i = Math.floor((x - this.x0) / this.cell), j = Math.floor((this.y1 - y) / this.cell);
+    return i < 0 || j < 0 || i >= this.w || j >= this.h ? -1 : this.data[j * this.w + i];
+  }
+}
+
+// ---------- growing typed arrays ----------
+
+class Mesh {
+  constructor() { this.p = new Float32Array(3 * 1024); this.c = new Uint8Array(4 * 1024); this.i = new Uint32Array(3 * 1024); this.nv = 0; this.ni = 0; }
+  v(x, y, z, r, g, b) {
+    if (this.nv * 3 + 3 > this.p.length) { const p = new Float32Array(this.p.length * 2); p.set(this.p); this.p = p; const c = new Uint8Array(this.c.length * 2); c.set(this.c); this.c = c; }
+    const o = this.nv * 3, q = this.nv * 4;
+    this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z;
+    this.c[q] = Math.max(0, Math.min(255, Math.round(r))); this.c[q + 1] = Math.max(0, Math.min(255, Math.round(g))); this.c[q + 2] = Math.max(0, Math.min(255, Math.round(b))); this.c[q + 3] = 255;
+    return this.nv++;
+  }
+  tri(a, b, c) {
+    if (this.ni + 3 > this.i.length) { const i = new Uint32Array(this.i.length * 2); i.set(this.i); this.i = i; }
+    this.i[this.ni++] = a; this.i[this.ni++] = b; this.i[this.ni++] = c;
+  }
+  quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); }
+}
+
+// Instances: 8 floats each (x, y, z, size, r, g, b, 0).
+class Many {
+  constructor() { this.a = new Float32Array(8 * 256); this.n = 0; }
+  add(x, y, z, s, r, g, b) {
+    if (this.n * 8 + 8 > this.a.length) { const a = new Float32Array(this.a.length * 2); a.set(this.a); this.a = a; }
+    this.a.set([x, y, z, s, r / 255, g / 255, b / 255, 0], this.n * 8);
+    this.n++;
+  }
+}
+
+// ---------- the road ----------
+
+// How wide the route's own road is, and how it is marked.
+function roadOf([k, surf], style) {
+  const S = STYLE[style];
+  const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass/.test(surf);
+  if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: style === 'alps' ? S.road : S.path, mid: true, edge: false };
+  if (k === 'track') return { w: 3, colour: loose ? '#bfa983' : '#8b8e93', mid: false, edge: false };
+  if (k === 'primary' || k === 'trunk') return { w: 7, colour: S.road, mid: true, edge: true };
+  if (k === 'secondary') return { w: 6.4, colour: S.road, mid: true, edge: true };
+  if (k === 'tertiary') return { w: 5.8, colour: S.road, mid: true, edge: true };
+  if (k === 'residential' || k === 'living_street' || k === 'unclassified') return { w: 5, colour: S.road, mid: false, edge: false };
+  if (k === 'service') return { w: 3.6, colour: S.road, mid: false, edge: false };
+  return { w: style === 'alps' ? 6.4 : 3.4, colour: style === 'alps' ? S.road : S.path, mid: true, edge: style === 'alps' };
+}
+
+// The roads and paths beside it: narrower, and a pavement is no red cycle path.
+function sideOf([k, surf], style) {
+  const S = STYLE[style];
+  const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass|sand/.test(surf);
+  if (k === 'cycleway') return { w: 2.4, colour: style === 'alps' ? S.road : S.path };
+  if (k === 'footway' || k === 'pedestrian' || k === 'steps' || k === 'sidewalk') return { w: 1.6, colour: '#cbc5b9' };
+  if (k === 'path' || k === 'bridleway') return { w: style === 'alps' ? 1 : 1.4, colour: style === 'alps' ? '#aaa684' : loose || !surf ? '#c8b48d' : '#cbc5b9' };
+  if (k === 'track') return { w: 2.6, colour: style === 'alps' ? '#aaa684' : loose || !surf ? '#bba57f' : '#8b8e93' };
+  return roadOf([k, surf], style);
+}
+
+// The hairpins of a climb: where the road turns more than 130° within 60 m.
+export function hairpins(route) {
+  const out = [];
+  for (let d = 30; d < route.total - 30; d += 10) {
+    const t = turn(at(route, d - 30).dir, at(route, d + 30).dir);
+    if (Math.abs(t) > 130) {
+      const l = out.at(-1);
+      if (l && d - l.last <= 30) { l.last = d; if (Math.abs(t) > Math.abs(l.turn)) { l.turn = t; l.d = d; } } else out.push({ d, turn: t, last: d });
+    }
+  }
+  return out.filter(b => b.d < route.total - 200);
+}
+
+// ---------- the camera ----------
+
+export const BACK = 7;   // m behind me, along the road
+export const UP = 2.4;   // m above the road
+export const LOOK = 20;  // m ahead, where it looks
+export const DOWN = 0.1; // rad below that: the near road stays in view
+export const NEAR = 1.5; // m: nothing nearer is drawn
+export const FAR = 30000;
+const wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+
+// Where d is on the route, in metres east and north of (lat0, lon0), and
+// which way the road runs there (rad, clockwise from north). A curve
+// through the route's points (Catmull-Rom): they are 10 m apart, and a
+// hairpin drawn straight from one to the next has corners, and turns the
+// camera and the riders in jerks.
+export function placer(route, lat0, lon0) {
+  const kx = M * Math.cos((lat0 * Math.PI) / 180), n = route.n;
+  const X = Float64Array.from(route.lon, v => (v - lon0) * kx), Y = Float64Array.from(route.lat, v => (v - lat0) * M);
+  const k = i => (route.loop ? (((i % (n - 1)) + (n - 1)) % (n - 1)) : Math.max(0, Math.min(n - 1, i)));
+  return d => {
+    const p = at(route, d);
+    const u = p.x / route.step, i = Math.min(n - 2, Math.floor(u)), f = u - i, f2 = f * f, f3 = f2 * f;
+    const a = k(i - 1), b = k(i), c = k(i + 1), e = k(i + 2);
+    const pos = (A, B, C, D) => 0.5 * (2 * B + (C - A) * f + (2 * A - 5 * B + 4 * C - D) * f2 + (3 * B - A - 3 * C + D) * f3);
+    const slope = (A, B, C, D) => 0.5 * (C - A + 2 * (2 * A - 5 * B + 4 * C - D) * f + 3 * (3 * B - A - 3 * C + D) * f2);
+    const dir = Math.atan2(slope(X[a], X[b], X[c], X[e]), slope(Y[a], Y[b], Y[c], Y[e])) + (p.back ? Math.PI : 0);
+    return { x: pos(X[a], X[b], X[c], X[e]), y: pos(Y[a], Y[b], Y[c], Y[e]), z: p.ele, dir };
+  };
+}
+
+// The camera for a rider at d, eye m right of the middle: on the road behind,
+// above it, and looking a little ahead and down; when climbing it looks up
+// with the road. It turns after the road softly (was: the camera dt s ago),
+// and into a bend no further than `room` rad past me, so I stay in sight.
+export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3) {
+  const c = place(Math.max(0, d - BACK)), t = place(d + LOOK), me = place(d);
+  const toMe = Math.atan2(me.x - c.x, me.y - c.y);
+  const want = toMe + Math.max(-room, Math.min(room, wrap(Math.atan2(t.x - c.x, t.y - c.y) - toMe)));
+  const up = Math.atan2((t.z - c.z) * EX - UP + 1, Math.hypot(t.x - c.x, t.y - c.y)) - DOWN;
+  const yaw = was ? was.yaw + wrap(want - was.yaw) * Math.min(1, dt * 3) : want;
+  const pitch = was ? was.pitch + (up - was.pitch) * Math.min(1, dt * 2) : up;
+  return { x: c.x + Math.cos(c.dir) * eye, y: c.y - Math.sin(c.dir) * eye, ground: c.z, z: c.z + UP, yaw: wrap(yaw), pitch };
+}
+
+// What the camera sees on a w × h screen (CSS px). m: the matrix for the
+// GPU, column by column, of a point relative to the camera with its height
+// already drawn EX higher about cam.ground (the shaders do that); project:
+// the same for one point → [x, y, depth, px per m], or null behind the camera.
+export function lens(cam, w, h) {
+  const F = Math.max(h * 0.95, w * 0.5);
+  const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
+  const ax = (2 * F) / w, ay = (2 * F) / h, A = (FAR + NEAR) / (FAR - NEAR), B = (-2 * FAR * NEAR) / (FAR - NEAR);
+  // right = cy·dx − sy·dy; up = −sy·sp·dx − cy·sp·dy + cp·dz; ahead = sy·cp·dx + cy·cp·dy + sp·dz
+  const m = new Float32Array([
+    ax * cy, -ay * sy * sp, A * sy * cp, sy * cp,
+    -ax * sy, -ay * cy * sp, A * cy * cp, cy * cp,
+    0, ay * cp, A * sp, sp,
+    0, 0, B, 0,
+  ]);
+  const lift = z => cam.ground + (z - cam.ground) * EX - cam.z;
+  const project = (x, y, z) => {
+    const dx = x - cam.x, dy = y - cam.y, dz = lift(z);
+    const f0 = dx * sy + dy * cy, f = f0 * cp + dz * sp;
+    if (f < NEAR) return null;
+    return [w / 2 + (F * (dx * cy - dy * sy)) / f, h / 2 - (F * (-f0 * sp + dz * cp)) / f, f, F / f];
+  };
+  return { m, F, project, lift, horizon: h / 2 + F * Math.tan(cam.pitch) };
+}
+
+// How far round the camera may look past me on a w × h screen: I stay in
+// the middle half.
+export const room = (w, h) => Math.min(0.3, Math.atan((w * 0.25) / Math.max(h * 0.95, w * 0.5)));
+
+// Whether the ground hides (x, y, z) from the camera: a hill, or the far
+// side of a hairpin below. ground: a Grid of the ground's heights.
+export function hidden(ground, cam, x, y, z) {
+  const zz = cam.ground + (z - cam.ground) * EX + 0.6;
+  for (let t = 0.1; t < 0.96; t += 0.06) {
+    const px = cam.x + (x - cam.x) * t, py = cam.y + (y - cam.y) * t;
+    if (!ground.inside(px, py)) continue;
+    if (cam.ground + (ground.at(px, py) - cam.ground) * EX > cam.z + (zz - cam.z) * t) return true;
+  }
+  return false;
+}
+
+// How far ahead a box (minx, miny, minz, maxx, maxy, maxz, at o) is at its
+// nearest corner; Infinity when it is out of sight: all its corners beyond
+// one edge of the screen, or behind the camera.
+export function sight(view, cam, box, o = 0) {
+  const { m } = view;
+  let left = 0, right = 0, below = 0, above = 0, behind = 0, near = Infinity;
+  for (let c = 0; c < 8; c++) {
+    const dx = box[o + (c & 1 ? 3 : 0)] - cam.x, dy = box[o + (c & 2 ? 4 : 1)] - cam.y, dz = view.lift(box[o + (c & 4 ? 5 : 2)]);
+    const X = m[0] * dx + m[4] * dy, Y = m[1] * dx + m[5] * dy + m[9] * dz, W = m[3] * dx + m[7] * dy + m[11] * dz;
+    if (X < -W) left++;
+    if (X > W) right++;
+    if (Y < -W) below++;
+    if (Y > W) above++;
+    if (W < NEAR) behind++;
+    near = Math.min(near, W);
+  }
+  return left === 8 || right === 8 || below === 8 || above === 8 || behind === 8 ? Infinity : Math.max(0, near);
+}
+
+// ---------- building it all ----------
+
+// world: decode()'s; route: unpacked (engine/route.js). Returns typed arrays
+// for the GPU, and what is drawn over it (signs) and needs the ground.
+export function build(world, route) {
+  const t0 = Date.now();
+  const style = world.style || 'nl';
+  const S = STYLE[style];
+  const { near, cls, far } = world;
+  const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
+
+  // The road every ROAD_STEP m: where, how high, which way, what kind.
+  const road = [];
+  const place = placer(route, world.lat0, world.lon0);
+  for (let d = 0; d <= route.total + 1e-6; d += ROAD_STEP) {
+    const own = world.own?.[Math.min(world.own.length - 1, Math.round(d / route.step))] || [];
+    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), q: roadOf(own, style) });
+  }
+  // The road's samples in buckets of 25 m, to find the nearest quickly.
+  const BUCKET = 25;
+  const buckets = new Map();
+  road.forEach((p, n) => { const key = `${Math.floor(p.x / BUCKET)},${Math.floor(p.y / BUCKET)}`; (buckets.get(key) || buckets.set(key, []).get(key)).push(n); });
+  const nearRoad = (x, y, R) => {
+    let best = Infinity, at2 = -1;
+    const r = Math.ceil(R / BUCKET), bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
+    for (let i = bx - r; i <= bx + r; i++) for (let j = by - r; j <= by + r; j++) for (const n of buckets.get(`${i},${j}`) || []) { const d = Math.hypot(road[n].x - x, road[n].y - y); if (d < best) { best = d; at2 = n; } }
+    return { d: best, n: at2 };
+  };
+
+  // The ground under and beside the road follows the road's height (cut and
+  // fill): flat to 8 m, the land itself from 40 m. Water keeps its own.
+  const R = 45;
+  const N = near.w * near.h;
+  const dist = new Float32Array(N).fill(1e9), top = new Float32Array(N), from = new Float32Array(N), cap = new Float32Array(N).fill(Infinity);
+  for (const p of road) {
+    const ci = (p.x - near.x0) / near.cell - 0.5, cj = (near.y1 - p.y) / near.cell - 0.5, r = Math.ceil(R / near.cell);
+    for (let j = Math.max(0, Math.floor(cj) - r); j <= Math.min(near.h - 1, Math.ceil(cj) + r); j++) {
+      for (let i = Math.max(0, Math.floor(ci) - r); i <= Math.min(near.w - 1, Math.ceil(ci) + r); i++) {
+        const dd = Math.hypot((i - ci) * near.cell, (j - cj) * near.cell), k = j * near.w + i;
+        // Under the road itself a hand lower, so it never shows through between samples.
+        if (dd < dist[k]) { dist[k] = dd; top[k] = p.z - (dd < p.q.w / 2 + 3 ? 0.2 : 0); from[k] = p.d; }
+      }
+    }
+  }
+  // And it never comes up through the road. In a hairpin, ground of 10 m
+  // between the two legs follows the one nearer, and can stand up through
+  // the other: within a cell of a road, it stays under that road too.
+  for (const p of road) {
+    const under = p.q.w / 2 + near.cell * 1.2;
+    const ci = (p.x - near.x0) / near.cell - 0.5, cj = (near.y1 - p.y) / near.cell - 0.5, r = Math.ceil(under / near.cell);
+    for (let j = Math.max(0, Math.floor(cj) - r); j <= Math.min(near.h - 1, Math.ceil(cj) + r); j++) {
+      for (let i = Math.max(0, Math.floor(ci) - r); i <= Math.min(near.w - 1, Math.ceil(ci) + r); i++) {
+        const k = j * near.w + i;
+        if (Math.abs(p.d - from[k]) > under + 1 && Math.hypot((i - ci) * near.cell, (j - cj) * near.cell) < under) cap[k] = Math.min(cap[k], p.z - 0.3);
+      }
+    }
+  }
+  // The height map and the route's own heights can differ by tens of
+  // metres over a stretch (a map of 10 m to 30 m on a steep face; a route's
+  // heights from elsewhere): the land round the road is moved to the road's
+  // height, smoothly, and less and less up to 300 m from it. On a grid of
+  // 50 m, from the difference every 25 m of road, each weighed by how near.
+  const shift = (() => {
+    const C = 50, cw = Math.ceil((near.w * near.cell) / C) + 1, ch = Math.ceil((near.h * near.cell) / C) + 1;
+    const B = 300, bins = new Map();
+    for (const p of road.filter((_, n) => n % 10 === 0)) {
+      const key = `${Math.floor(p.x / B)},${Math.floor(p.y / B)}`;
+      (bins.get(key) || bins.set(key, []).get(key)).push([p.x, p.y, p.z - near.at(p.x, p.y)]);
+    }
+    const out = new Float32Array(cw * ch);
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+      const x = near.x0 + i * C, y = near.y1 - j * C, bx = Math.floor(x / B), by = Math.floor(y / B);
+      let sw = 0, so = 0, dmin = Infinity;
+      for (let a = bx - 1; a <= bx + 1; a++) for (let b = by - 1; b <= by + 1; b++) for (const [px, py, o] of bins.get(`${a},${b}`) || []) {
+        const q = (px - x) ** 2 + (py - y) ** 2;
+        if (q > 90000) continue;
+        const w = Math.exp(-q / 12800);
+        sw += w; so += w * o;
+        if (q < dmin) dmin = q;
+      }
+      out[j * cw + i] = sw > 0 ? (so / sw) * smooth(300, 100, Math.sqrt(dmin)) : 0;
+    }
+    return new Grid({ x0: near.x0 - C / 2, y1: near.y1 + C / 2, cell: C, w: cw, h: ch }, out);
+  })();
+  const wet = k => k === WATER || k === SEA;
+  const land = new Float32Array(N), ground = new Float32Array(N);
+  for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
+    const k = j * near.w + i, water = wet(cls.nearest(near.x(i), near.y(j)));
+    const dem = (land[k] = near.data[k] + (water ? 0 : shift.at(near.x(i), near.y(j))));
+    ground[k] = Math.min(cap[k], dist[k] > 1e8 || water ? dem : top[k] + (dem - top[k]) * smooth(8, 40, dist[k]));
+  }
+  const G = new Grid(near, ground), L = new Grid(near, land);
+  const D = (x, y) => { const i = Math.floor((x - near.x0) / near.cell), j = Math.floor((near.y1 - y) / near.cell); return i < 0 || j < 0 || i >= near.w || j >= near.h ? 1e9 : dist[j * near.w + i]; };
+
+  // Blocks: what is left out, or drawn, at once. Each has a mesh per kind:
+  // road (and paths, and walls), mark (the lines on it), near (the ground
+  // round the road, and houses), far (the ground beyond).
+  const blocks = new Map();
+  const blockSize = BLOCK * TILE * near.cell;
+  const blockAt = (x, y, size = blockSize, far = 0) => {
+    const bx = Math.floor(x / size), by = Math.floor(y / size), key = `${far}:${bx},${by}`;
+    let b = blocks.get(key);
+    if (!b) blocks.set(key, (b = { far, bx, by, box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], m: {}, trees: {} }));
+    return b;
+  };
+  const meshOf = (b, kind) => b.m[kind] || (b.m[kind] = new Mesh());
+  const grow = (b, x, y, z) => { const o = b.box; o[0] = Math.min(o[0], x); o[1] = Math.min(o[1], y); o[2] = Math.min(o[2], z); o[3] = Math.max(o[3], x); o[4] = Math.max(o[4], y); o[5] = Math.max(o[5], z); };
+
+  // How far each sample is from the road: exactly near it, beyond that as
+  // a chamfer, in two sweeps of the grid (a few % too far at most).
+  const reach = dist.slice();
+  {
+    const w = near.w, c1 = near.cell, c2 = near.cell * Math.SQRT2;
+    for (let j = 0; j < near.h; j++) for (let i = 0; i < w; i++) {
+      const k = j * w + i;
+      let v = reach[k];
+      if (i > 0) v = Math.min(v, reach[k - 1] + c1);
+      if (j > 0) { v = Math.min(v, reach[k - w] + c1); if (i > 0) v = Math.min(v, reach[k - w - 1] + c2); if (i < w - 1) v = Math.min(v, reach[k - w + 1] + c2); }
+      reach[k] = v;
+    }
+    for (let j = near.h - 1; j >= 0; j--) for (let i = w - 1; i >= 0; i--) {
+      const k = j * w + i;
+      let v = reach[k];
+      if (i < w - 1) v = Math.min(v, reach[k + 1] + c1);
+      if (j < near.h - 1) { v = Math.min(v, reach[k + w] + c1); if (i < w - 1) v = Math.min(v, reach[k + w + 1] + c2); if (i > 0) v = Math.min(v, reach[k + w - 1] + c2); }
+      reach[k] = v;
+    }
+  }
+  const far2 = (x, y) => { const i = Math.floor((x - near.x0) / near.cell), j = Math.floor((near.y1 - y) / near.cell); return i < 0 || j < 0 || i >= near.w || j >= near.h ? 1e9 : reach[j * near.w + i]; };
+
+  // How far each tile is from the road, which sets how fine it is.
+  const tw = Math.ceil((near.w - 1) / TILE), th = Math.ceil((near.h - 1) / TILE);
+  const tileFar = new Float32Array(tw * th).fill(1e9);
+  for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
+    let v = 1e9;
+    for (let j = tj * TILE; j <= Math.min(near.h - 1, (tj + 1) * TILE); j++) for (let i = ti * TILE; i <= Math.min(near.w - 1, (ti + 1) * TILE); i++) v = Math.min(v, reach[j * near.w + i]);
+    tileFar[tj * tw + ti] = v;
+  }
+  const stepOf = far => (far < 200 ? 1 : far < 700 ? 2 : far < 1800 ? 4 : 8);
+  const tileStep = (ti, tj) => (ti < 0 || tj < 0 || ti >= tw || tj >= th ? 0 : stepOf(tileFar[tj * tw + ti]));
+
+  // The colour of the ground round (x, y), over `foot` m each way: its
+  // classes, a slope too steep for grass, snow up high, and the light.
+  const acc = [0, 0, 0];
+  const colour = (x, y, z, foot, nx, ny, nz, dRoad) => {
+    acc[0] = acc[1] = acc[2] = 0;
+    const wx = (noise(x, y, 14) - 0.5) * 6, wy = (noise(y + 50, x, 14) - 0.5) * 6;
+    let wild = 0, water = 0, outside = 0;
+    const n25 = noise(x, y, 25), n70 = noise(x, y, 70);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      let k = cls.nearest(x + a * foot + wx, y + b * foot + wy);
+      if (k < 0) { outside++; k = z > 1950 ? MEADOW : FOREST; }
+      if (k === HEATH && style === 'alps') k = MEADOW; // alpine scrub, not heather
+      if (k === FOREST || k === MEADOW || k === GRASS) wild++;
+      if (wet(k)) water++;
+      paint(acc, k, k === FARM ? n70 : n25, 1 / 9);
+    }
+    const steep = 1 - nz;
+    let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : 0;
+    if (outside) rock = Math.max(rock, Math.min(1, smooth(2250, 2500, z) + smooth(0.35, 0.6, steep)) * (outside / 9));
+    const snow = Math.max(smooth(2850, 3050, z), smooth(2650, 2800, z) * (1 - smooth(0.2, 0.45, steep)));
+    const rk = GROUND[ROCK][0];
+    for (let i = 0; i < 3; i++) {
+      acc[i] += (rk[i] - acc[i]) * rock;
+      acc[i] += (243 - acc[i]) * snow;
+    }
+    const l = water > 4 ? 1.05 : light(nx, ny, nz);
+    return [acc[0] * l, acc[1] * l, acc[2] * l];
+  };
+
+  // ---------- the near ground, tile by tile ----------
+  const gi = (i, j) => ground[Math.min(near.h - 1, Math.max(0, j)) * near.w + Math.min(near.w - 1, Math.max(0, i))];
+  for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
+    const s = tileStep(ti, tj);
+    const run = (a, b) => { const out = []; for (let v = a; v < b; v += s) out.push(v); out.push(b); return out; };
+    const is = run(ti * TILE, Math.min(near.w - 1, (ti + 1) * TILE)), js = run(tj * TILE, Math.min(near.h - 1, (tj + 1) * TILE));
+    const b = blockAt(near.x(ti * TILE + TILE / 2), near.y(tj * TILE + TILE / 2));
+    const m = meshOf(b, 'near');
+    const ids = [];
+    const e = s * near.cell;
+    for (const j of js) {
+      const row = [];
+      for (const i of is) {
+        const x = near.x(i), y = near.y(j), z = gi(i, j);
+        let nx = -((gi(i + s, j) - gi(i - s, j)) * EX) / (2 * e), ny = ((gi(i, j + s) - gi(i, j - s)) * EX) / (2 * e), nz = 1;
+        const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
+        const c = colour(x, y, z, Math.max(2.5, e / 2), nx, ny, nz, dist[j * near.w + i]);
+        row.push(m.v(x, y, z, c[0], c[1], c[2]));
+        grow(b, x, y, z);
+      }
+      ids.push(row);
+    }
+    for (let r = 0; r + 1 < ids.length; r++) for (let q = 0; q + 1 < ids[r].length; q++) m.quad(ids[r][q], ids[r][q + 1], ids[r + 1][q + 1], ids[r + 1][q]);
+    // The skirt, down from each edge.
+    const drop = 2 + e * 0.35;
+    const skirt = edge => {
+      const low = edge.map(n => { grow(b, m.p[n * 3], m.p[n * 3 + 1], m.p[n * 3 + 2] - drop); return m.v(m.p[n * 3], m.p[n * 3 + 1], m.p[n * 3 + 2] - drop, m.c[n * 4] * 0.9, m.c[n * 4 + 1] * 0.9, m.c[n * 4 + 2] * 0.9); });
+      for (let q = 0; q + 1 < edge.length; q++) m.quad(edge[q], edge[q + 1], low[q + 1], low[q]);
+    };
+    // Only where the next tile is of another fineness: else they meet exactly.
+    if (tileStep(ti, tj - 1) !== s) skirt(ids[0]);
+    if (tileStep(ti, tj + 1) !== s) skirt(ids.at(-1));
+    if (tileStep(ti - 1, tj) !== s) skirt(ids.map(r => r[0]));
+    if (tileStep(ti + 1, tj) !== s) skirt(ids.map(r => r.at(-1)));
+  }
+
+  // ---------- the far ground, round it all ----------
+  if (far) {
+    const shrink = 100;
+    const inNear = (x, y) => x > near.x0 + shrink && x < near.x0 + near.w * near.cell - shrink && y < near.y1 - shrink && y > near.y1 - near.h * near.cell + shrink;
+    const fz = (i, j) => far.data[Math.min(far.h - 1, Math.max(0, j)) * far.w + Math.min(far.w - 1, Math.max(0, i))];
+    const keep = (i, j) => [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => !inNear(far.x(i + a), far.y(j + b)));
+    const ids = new Map();
+    let tags = 0;
+    const vert = (b, m, i, j) => {
+      const key = m.tag * 1e6 + j * far.w + i;
+      if (ids.has(key)) return ids.get(key);
+      const x = far.x(i), y = far.y(j);
+      // Under the near ground, it keeps out of its way.
+      const z = fz(i, j) - (inNear(x, y) ? 25 : 0);
+      const e = far.cell;
+      let nx = -((fz(i + 1, j) - fz(i - 1, j)) * EX) / (2 * e), ny = ((fz(i, j + 1) - fz(i, j - 1)) * EX) / (2 * e), nz = 1;
+      const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
+      const c = colour(x, y, z, e / 2, nx, ny, nz, 1e9);
+      const n = m.v(x, y, z, c[0], c[1], c[2]);
+      grow(b, x, y, z);
+      ids.set(key, n);
+      return n;
+    };
+    for (let j = 0; j + 1 < far.h; j++) for (let i = 0; i + 1 < far.w; i++) {
+      if (!keep(i, j)) continue;
+      const b = blockAt(far.x(i), far.y(j), FAR_BLOCK, 1);
+      const m = meshOf(b, 'far');
+      m.tag ??= tags++;
+      m.quad(vert(b, m, i, j), vert(b, m, i + 1, j), vert(b, m, i + 1, j + 1), vert(b, m, i, j + 1));
+    }
+  }
+
+  // ---------- the road ----------
+  const sun = light(0, 0, 1);
+  const asphaltOf = new Map();
+  const tone = c => { if (!asphaltOf.has(c)) asphaltOf.set(c, hex(c).map(v => v * sun)); return asphaltOf.get(c); };
+  const verge = hex(S.verge).map(v => v * sun);
+  const white = [255, 255, 255].map(v => v * Math.min(1, sun));
+  // Its cross-sections: every 2.5 m in a bend, further apart where it runs
+  // straight and even, as long as no point between strays more than 3 cm.
+  const keep = [0];
+  const same = (p, q) => p.q.w === q.q.w && p.q.colour === q.q.colour && p.q.edge === q.q.edge;
+  const stray = (a, c, p) => {
+    const t = (p.d - a.d) / (c.d - a.d), dx = c.x - a.x, dy = c.y - a.y, l = Math.hypot(dx, dy) || 1;
+    return Math.max(Math.abs(((p.x - a.x) * dy - (p.y - a.y) * dx) / l), Math.abs(a.z + (c.z - a.z) * t - p.z), Math.abs(wrap(c.dir - p.dir)) * 4);
+  };
+  for (let a = 0, b = 1; b < road.length - 1; b++) {
+    let ok = road[b + 1].d - road[a].d <= 20 && same(road[a], road[b + 1]);
+    for (let i = a + 1; ok && i <= b; i++) ok = stray(road[a], road[b + 1], road[i]) < 0.03;
+    if (!ok) { keep.push(b); a = b; }
+  }
+  keep.push(road.length - 1);
+  for (let n = 0; n + 1 < keep.length; n++) {
+    const A = road[keep[n]], B = road[keep[n + 1]];
+    const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2);
+    const m = meshOf(b, 'road'), mk = meshOf(b, 'mark');
+    const side = (p, off, dz = 0) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, p.z + dz];
+    const strip = (mesh, a0, a1, b0, b1, c) => {
+      const pa = side(A, a0), pb = side(A, a1), qb = side(B, b1), qa = side(B, b0);
+      const v = [pa, pb, qb, qa].map(([x, y, z]) => { grow(b, x, y, z); return mesh.v(x, y, z, c[0], c[1], c[2]); });
+      mesh.quad(v[0], v[1], v[2], v[3]);
+    };
+    const wa = A.q.w / 2, wb = B.q.w / 2;
+    strip(m, -wa - 0.45, -wa, -wb - 0.45, -wb, verge);
+    strip(m, wa, wa + 0.45, wb, wb + 0.45, verge);
+    strip(m, -wa, wa, -wb, wb, tone(B.q.colour));
+    if (B.q.edge) { strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, white); strip(mk, wa - 0.3, wa - 0.18, wb - 0.3, wb - 0.18, white); }
+    // A low stone wall where the ground falls away beside a mountain road,
+    // but not inside a hairpin.
+    if (style === 'alps') {
+      const bend = turn(at(route, Math.max(0, A.d - 8)).dir, at(route, Math.min(route.total, A.d + 8)).dir);
+      for (const e of [-1, 1]) {
+        if (Math.abs(bend) > 25 && Math.sign(bend) === e) continue;
+        const [gx, gy] = side(A, e * (wa + 4));
+        if (L.at(gx, gy) >= A.z - 1.2) continue;
+        const stone = hex(Math.floor(A.d / 4) % 2 ? '#a9a398' : '#b3ada1');
+        const w0 = e * (wa + 0.5), w1 = e * (wa + 0.9), v0 = e * (wb + 0.5), v1 = e * (wb + 0.9);
+        const face = (o0, o1, p0, p1, z0, z1, k) => {
+          const pts = [side(A, o0, z0), side(A, o1, z1), side(B, p1, z1), side(B, p0, z0)];
+          const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, stone[0] * k, stone[1] * k, stone[2] * k); });
+          m.quad(v[0], v[1], v[2], v[3]);
+        };
+        face(w0, w0, v0, v0, 0, 0.6, 0.85); // facing the road
+        face(w0, w1, v0, v1, 0.6, 0.6, 1);  // the top
+        face(w1, w1, v1, v1, 0.6, -1.5, 0.7); // facing away, down the slope
+      }
+    }
+  }
+
+  // The dashes down the middle: 3 m of every 12.
+  for (let n = 0; n < road.length; n++) {
+    const A = road[n];
+    if (!A.q.mid || A.d % 12 >= ROAD_STEP - 1e-6 || n + 1 >= road.length) continue;
+    const B = road[Math.min(road.length - 1, n + 1)], C = road[Math.min(road.length - 1, n + 2)];
+    const E = { ...B, x: B.x + (C.x - B.x) * 0.2, y: B.y + (C.y - B.y) * 0.2, z: B.z + (C.z - B.z) * 0.2 };
+    const b = blockAt((A.x + E.x) / 2, (A.y + E.y) / 2);
+    const mk = meshOf(b, 'mark');
+    const v = [[A, -0.06], [E, -0.06], [E, 0.06], [A, 0.06]].map(([p, o]) => { const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o; grow(b, x, y, p.z); return mk.v(x, y, p.z, white[0], white[1], white[2]); });
+    mk.quad(v[0], v[1], v[2], v[3]);
+  }
+
+  // Other roads and paths, on the ground; not where they run under ours.
+  for (const [k, surf, pts] of world.roads || []) {
+    const q = sideOf([k, surf], style);
+    const c = hex(q.colour).map(v => v * sun);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      if (len < 0.1) continue;
+      const n = Math.max(1, Math.ceil(len / 6));
+      const rx = (y1 - y0) / len, ry = -(x1 - x0) / len, hw = q.w / 2;
+      for (let s = 0; s < n; s++) {
+        const ax = x0 + ((x1 - x0) * s) / n, ay = y0 + ((y1 - y0) * s) / n, bx = x0 + ((x1 - x0) * (s + 1)) / n, by = y0 + ((y1 - y0) * (s + 1)) / n;
+        if (!near.inside(ax, ay) || D((ax + bx) / 2, (ay + by) / 2) < q.w / 2 + 6) continue;
+        const b = blockAt((ax + bx) / 2, (ay + by) / 2);
+        const m = meshOf(b, 'road');
+        const za = G.at(ax, ay), zb = G.at(bx, by);
+        const v = [[ax - rx * hw, ay - ry * hw, za], [bx - rx * hw, by - ry * hw, zb], [bx + rx * hw, by + ry * hw, zb], [ax + rx * hw, ay + ry * hw, za]].map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2]); });
+        m.quad(v[0], v[1], v[2], v[3]);
+      }
+    }
+  }
+
+  // ---------- houses, where they stand ----------
+  const PITCHED = new Set(['gabled', 'hipped', 'pyramidal', 'gambrel', 'mansard']);
+  for (const [hx, hy, len, wid, ang, ht, roof, kind] of world.houses || []) {
+    if (!near.inside(hx, hy)) continue;
+    const b = blockAt(hx, hy);
+    const m = meshOf(b, 'near');
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const corners = [[-len / 2, -wid / 2], [len / 2, -wid / 2], [len / 2, wid / 2], [-len / 2, wid / 2]].map(([u, v]) => [hx + u * ca - v * sa, hy + u * sa + v * ca]);
+    const inWater = wet(cls.nearest(hx, hy));
+    const z0 = Math.min(...corners.map(([x, y]) => G.at(x, y))) - 0.3;
+    const pitched = !inWater && PITCHED.has(roof);
+    const rh = pitched ? Math.min(6, wid * 0.42) : 0;
+    const zt = z0 + 0.3 + (ht || 6);
+    const wall = hex(inWater ? '#e2dfd7' : S.walls[Math.floor(hash(hx * 0.37 + hy * 1.3) * S.walls.length)]);
+    const roofC = hex(inWater ? '#8e8c86' : S.roofs[Math.floor(hash(hx + hy) * S.roofs.length)]);
+    const put = (pts, c, nx, ny, nz) => { const l = light(nx, ny, nz); return pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, c[0] * l, c[1] * l, c[2] * l); }); };
+    for (let i = 0; i < 4; i++) {
+      const [ax, ay] = corners[i], [cx, cy] = corners[(i + 1) % 4];
+      const l = Math.hypot(cx - ax, cy - ay) || 1, nx = (cy - ay) / l, ny = -(cx - ax) / l;
+      const v = put([[ax, ay, z0], [cx, cy, z0], [cx, cy, zt], [ax, ay, zt]], wall, nx, ny, 0.15);
+      m.quad(v[0], v[1], v[2], v[3]);
+      if (pitched && i % 2 === 1) { // the gable
+        const g = put([[ax, ay, zt], [cx, cy, zt], [(ax + cx) / 2, (ay + cy) / 2, zt + rh]], wall, nx, ny, 0.15);
+        m.tri(g[0], g[1], g[2]);
+      }
+    }
+    if (pitched) {
+      const r0 = [(corners[0][0] + corners[3][0]) / 2, (corners[0][1] + corners[3][1]) / 2], r1 = [(corners[1][0] + corners[2][0]) / 2, (corners[1][1] + corners[2][1]) / 2];
+      for (const [i, j, ra, rb] of [[0, 1, r0, r1], [2, 3, r1, r0]]) {
+        const [ax, ay] = corners[i], [cx, cy] = corners[j];
+        const mx = (ax + cx) / 2 - hx, my = (ay + cy) / 2 - hy, ml = Math.hypot(mx, my) || 1;
+        const sl = Math.hypot(wid / 2, rh);
+        const v = put([[ax, ay, zt], [cx, cy, zt], [rb[0], rb[1], zt + rh], [ra[0], ra[1], zt + rh]], roofC, (mx / ml) * (rh / sl), (my / ml) * (rh / sl), wid / 2 / sl);
+        m.quad(v[0], v[1], v[2], v[3]);
+      }
+    } else {
+      const v = put(corners.map(([x, y]) => [x, y, zt]), roofC.map(c => c * 0.6 + 80), 0, 0, 1);
+      m.quad(v[0], v[1], v[2], v[3]);
+    }
+    if (kind === 'church' || kind === 'chapel') { // a tower and its spire
+      const [x, y] = corners[0];
+      const t = 1.6, tz = zt + 12, sp = 9;
+      const sq = [[x - t, y - t], [x + t, y - t], [x + t, y + t], [x - t, y + t]];
+      for (let i = 0; i < 4; i++) {
+        const [ax, ay] = sq[i], [cx, cy] = sq[(i + 1) % 4], l = Math.hypot(cx - ax, cy - ay), nx = (cy - ay) / l, ny = -(cx - ax) / l;
+        const v = put([[ax, ay, z0], [cx, cy, z0], [cx, cy, tz], [ax, ay, tz]], wall, nx, ny, 0.15);
+        m.quad(v[0], v[1], v[2], v[3]);
+        const s = put([[ax, ay, tz], [cx, cy, tz], [x, y, tz + sp]], roofC, nx * 0.9, ny * 0.9, 0.3);
+        m.tri(s[0], s[1], s[2]);
+      }
+    }
+  }
+
+  // ---------- trees: the real ones, and what the land grows ----------
+  // Close to the road as dense as the land is; further off fewer but as
+  // many as it takes to look like a wood; none beyond 900 m.
+  const DENSE = { [FOREST]: 0.55, [PARK]: 0.07, [TOWN]: 0.05, [MEADOW]: 0.008, [GRASS]: 0.02, [FARM]: 0.003, [HEATH]: 0.035, [ORCHARD]: 0.35, [WET]: 0.04 };
+  const LEAF = { pine: ['#3f7356', '#4c8462', '#5b9470'].map(hex), broad: ['#5f9a5c', '#6aa562', '#558f55'].map(hex), birch: [hex('#8fbf6a')] };
+  let treeCount = 0;
+  const plant = (x, y, kind, size, seed) => {
+    // Not on the road, nor so near it that the camera rides into one.
+    const hit = far2(x, y) < 25 ? nearRoad(x, y, 14) : null;
+    const dRoad = hit ? hit.d : far2(x, y);
+    if (hit && hit.n >= 0 && dRoad < road[hit.n].q.w / 2 + 5) return;
+    // Not on the steep cut beside the road.
+    if (dRoad < 30 && Math.abs(G.at(x + 3, y) - G.at(x - 3, y)) + Math.abs(G.at(x, y + 3) - G.at(x, y - 3)) > 5) return;
+    const model = kind === 'pine' ? 'pine' : 'broad';
+    const leaves = LEAF[kind] || LEAF.broad;
+    const c = leaves[Math.floor(hash(seed * 3.1) * leaves.length)];
+    const b = blockAt(x, y, GROVE, 2);
+    const z = G.at(x, y) - 0.3;
+    (b.trees[model] ||= new Many()).add(x, y, z, size, c[0], c[1], c[2]);
+    grow(b, x - size * 0.4, y - size * 0.4, z);
+    grow(b, x + size * 0.4, y + size * 0.4, z + size);
+    treeCount++;
+  };
+  for (const [x, y] of world.trees || []) if (near.inside(x, y)) plant(x, y, 'broad', 9 + hash(x) * 7, x + y);
+  for (const [lo, hi, S2] of [[0, 70, 6], [70, 300, 9], [300, 900, 14]]) {
+    for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
+      const f = tileFar[tj * tw + ti];
+      if (f >= hi || f + TILE * near.cell * 1.5 < lo) continue;
+      const xa = near.x(ti * TILE) - near.cell / 2, ya = near.y(Math.min(near.h - 1, (tj + 1) * TILE)) - near.cell / 2;
+      const size = TILE * near.cell;
+      for (let gx = Math.floor(xa / S2); gx * S2 < xa + size; gx++) for (let gy = Math.floor(ya / S2); gy * S2 < ya + size; gy++) {
+        const x = (gx + hash2(gy, gx)) * S2, y = (gy + hash2(gx + 7, gy - 3)) * S2;
+        if (x < xa || x >= xa + size || y < ya || y >= ya + size) continue;
+        const dd = far2(x, y);
+        if (dd < lo || dd >= hi) continue;
+        const k = cls.nearest(x, y);
+        if (hash2(gx, gy) > (DENSE[k] || 0)) continue;
+        const z = G.at(x, y);
+        const kind = style === 'alps' ? (z > 1500 || hash2(gx + 1, gy * 9) < 0.55 ? 'pine' : 'broad') : k === HEATH ? (hash2(gx * 5, gy) < 0.6 ? 'birch' : 'pine') : k === FOREST && hash2(gx, gy - 1) < 0.25 ? 'pine' : 'broad';
+        const grown = kind === 'pine' ? 12 : 11;
+        plant(x, y, kind, grown * (0.7 + hash2(gy * 13, gx) * 0.6) * (S2 > 6 ? 1.1 : 1), gx * 31 + gy);
+      }
+    }
+  }
+
+  // ---------- the signs on a climb: its hairpins, and every kilometre ----------
+  const signs = [];
+  if (style === 'alps') {
+    const bends = hairpins(route);
+    bends.forEach((bd, i) => {
+      const { x, y, z, dir } = place(bd.d), e = bd.turn > 0 ? 1 : -1, w = 5.2;
+      signs.push({ kind: 'bend', n: bends.length - i, ele: Math.round(z), x: x + Math.cos(dir) * e * w, y: y - Math.sin(dir) * e * w, z });
+    });
+    for (let km = 1; km * 1000 < route.total; km++) {
+      const d0 = km * 1000, { x, y, z, dir } = place(d0), q = place(Math.min(route.total - 1e-6, d0 + 1000));
+      signs.push({ kind: 'km', left: Math.round((route.total - d0) / 1000), grade: ((q.z - z) / Math.max(1, Math.min(1000, route.total - d0))) * 100, x: x + Math.cos(dir) * 4.4, y: y - Math.sin(dir) * 4.4, z });
+    }
+  }
+
+  // ---------- all in a few arrays ----------
+  // Kind by kind, and within a kind block by block, row by row: the blocks
+  // in sight next to each other in a row are then one draw.
+  const order = (a, b) => a.far - b.far || a.by - b.by || a.bx - b.bx;
+  const list = [...blocks.values()].filter(b => b.far < 2).sort(order);
+  const groves = [...blocks.values()].filter(b => b.far === 2).sort(order);
+  const boxes = new Float32Array(list.length * 6), groveBoxes = new Float32Array(groves.length * 6);
+  list.forEach((b, n) => boxes.set(b.box, n * 6));
+  groves.forEach((b, n) => groveBoxes.set(b.box, n * 6));
+  let nv = 0, ni = 0;
+  const nt = Object.fromEntries(TREES.map(k => [k, 0]));
+  for (const b of list) for (const m of Object.values(b.m)) { nv += m.nv; ni += m.ni; }
+  for (const b of groves) for (const k in b.trees) nt[k] += b.trees[k].n;
+  const pos = new Float32Array(nv * 3), col = new Uint8Array(nv * 4), idx = new Uint32Array(ni);
+  const trees = Object.fromEntries(TREES.map(k => [k, new Float32Array(nt[k] * 8)]));
+  // Per kind: [block, first, count] after each other; count in indices, or in trees.
+  const runs = {};
+  let v0 = 0, i0 = 0;
+  for (const kind of KINDS) {
+    const r = [];
+    for (let n = 0; n < list.length; n++) {
+      const m = list[n].m[kind];
+      if (!m || !m.ni) continue;
+      pos.set(m.p.subarray(0, m.nv * 3), v0 * 3);
+      col.set(m.c.subarray(0, m.nv * 4), v0 * 4);
+      for (let i = 0; i < m.ni; i++) idx[i0 + i] = m.i[i] + v0;
+      r.push(n, i0, m.ni);
+      v0 += m.nv; i0 += m.ni;
+    }
+    runs[kind] = Int32Array.from(r);
+  }
+  for (const kind of TREES) {
+    const r = [];
+    let t0 = 0;
+    for (let n = 0; n < groves.length; n++) {
+      const t = groves[n].trees[kind];
+      if (!t || !t.n) continue;
+      trees[kind].set(t.a.subarray(0, t.n * 8), t0 * 8);
+      r.push(n, t0, t.n);
+      t0 += t.n;
+    }
+    runs[kind] = Int32Array.from(r);
+  }
+  return {
+    pos, col, idx, trees, runs, boxes, groves: groveBoxes, signs,
+    ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
+    lat0: world.lat0, lon0: world.lon0, style, fog: world.fog || 3500, by: world.by || '',
+    // m right of the middle of the road, where the riders' path would be
+    lane: Math.max(0, road.map(p => p.q.w).sort((a, b) => a - b)[road.length >> 1] / 2 - 1.9),
+    stats: { vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, ms: Date.now() - t0 },
+  };
+}

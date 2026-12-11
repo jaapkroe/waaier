@@ -10,8 +10,10 @@ import { net } from '../net.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, ZONES, btn, fill, fmt, h, icon, inkOn, lang, note, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
+import { Meter } from '../view/meter.js';
 import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
+import { World3D, worldOf } from '../view/world3d.js';
 import { bars } from './graphs.js';
 
 const MINE = 0.75; // m right of the middle: where I ride on the path
@@ -72,7 +74,7 @@ export function rideScreen(app) {
   const acts = h('div', { class: 'acts' });
   const callEl = h('div', { class: 'callbtns' });
   // Settings: tap your own name; alone, there is no name, so a button.
-  const settings = () => profileSheet(app, { riding: true, workout: !!s.workout });
+  const settings = () => profileSheet(app, { riding: true, workout: !!s.workout, world: !!worldOf(s.plan?.route) });
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   const google = me.street === 'google' && app.config.google && s.route;
   // The road's heights, when it has them: where I am, and what comes.
@@ -85,6 +87,26 @@ export function rideScreen(app) {
   const world = new World(worldEl);
   const street = google ? new Google(frame, app.config.google) : s.route ? new Street(streetEl, app.config) : null;
   street?.setRoute(s.route);
+
+  // The 3D world, as a trial, where the route has one and the rider wants
+  // it; until it is built, or where it cannot be, the drawn one. And the
+  // meter of what drawing costs, for who wants to see.
+  let world3d = null;
+  let meter = null;
+  const view = el.querySelector('.view');
+  function pickWorld() {
+    const id = store.get('world3d') === true && s.route ? worldOf(s.plan?.route) : null;
+    if (id && !world3d) world3d = new World3D(world, id, s.route);
+    if (world3d?.failed) {
+      note(T('De 3D-wereld lukt hier niet; de getekende weg gaat door.', 'The 3D world does not work here; the drawn road goes on.'));
+      console.warn('3D:', world3d.failed);
+      store.set('world3d', false);
+    }
+    if (world3d && (!id || world3d.failed)) { world3d.close(); world3d = null; }
+    const wants = store.get('meter') === true;
+    if (wants && !meter) view.append((meter = new Meter(() => world3d?.sharper())).el);
+    if (!wants && meter) { meter.el.remove(); meter = null; }
+  }
 
   // ---------- the plan: the workout; the road is in the profile above ----------
 
@@ -130,6 +152,7 @@ export function rideScreen(app) {
 
   let drawn = '';
   function refresh() {
+    pickWorld();
     const room = s.room;
     if (!room) return;
     const c = s.clock;
@@ -379,6 +402,7 @@ export function rideScreen(app) {
   const loop = t => {
     raf = requestAnimationFrame(loop);
     if (t - last < 30) return;
+    const t0 = performance.now();
     const dt = last ? Math.min(0.2, (t - last) / 1000) : 0;
     last = t;
     if (t - slow > 250) { slow = t; numbers(); refresh(); }
@@ -386,10 +410,15 @@ export function rideScreen(app) {
     // on at its speed for the time since, so nothing stutters.
     const since = Math.max(0, Math.min(0.12, (performance.now() - s.last) / 1000));
     const d = (s.ride.d ?? 8) + (s.ride.d == null ? 0 : s.ride.speed * since);
-    street?.update(d);
-    const bare = !!street?.live;
+    // In 3D, no photos: none are fetched either.
+    const three = !!world3d?.ready;
+    if (!three) street?.update(d);
+    const bare = !three && !!street?.live;
     el.classList.toggle('photos', bare);
-    if (by.textContent !== (bare ? street.by : '')) by.textContent = bare ? street.by : '';
+    // Whose photos, or whose map the 3D world is made from.
+    const credit = bare ? street.by : three ? world3d.by : '';
+    el.classList.toggle('credited', !!credit);
+    if (by.textContent !== credit) by.textContent = credit;
     const v = sensors.now();
     // A trainer that gives no cadence still turns the legs while it gets power.
     const cad = v.cadence ?? ((v.power || 0) > 20 ? 85 : 0);
@@ -397,13 +426,14 @@ export function rideScreen(app) {
     // rides behind me is in the strip below.
     const line = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since })).filter(o => o.d > d - 0.6).sort((a, b) => a.d - b.d);
     const mine = side('me', MINE + (s.ride.passing ? -0.5 : s.ride.off ? 0.5 : 0), dt);
-    world.draw({
+    (three ? world3d : world).draw({
       route: s.route, d, dt, bare, eye: mine, riders: [
         { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine },
         ...line.map((o, i) => { const r = s.room?.riders.find(x => x.id === o.id); return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: r?.name, cadence: o.cadence, stand: stand(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1, side: side(o.id, o.off ? 1.6 : MINE - 0.78 * ((i % 3) + 1), dt) }; }),
       ],
     });
     drawPack();
+    meter?.add(performance.now() - t0, three ? world3d : null);
   };
   // Moves a rider across the path without a jump.
   const sides = new Map();
@@ -422,5 +452,5 @@ export function rideScreen(app) {
   refresh();
   numbers();
   raf = requestAnimationFrame(loop);
-  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); street?.close?.(); } };
+  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); street?.close?.(); world3d?.close(); } };
 }

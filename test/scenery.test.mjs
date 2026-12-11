@@ -1,0 +1,178 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import * as S from '../web/js/engine/scenery.js';
+import * as R from '../web/js/engine/route.js';
+
+const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
+const M = 111195.08;
+
+// A packed world as pack.py makes it, before gzip: heights (m) and classes per row.
+function pack(head, rows, classes) {
+  const h = rows.length, w = rows[0].length;
+  const base = Math.floor(Math.min(...rows.flat())) - 1;
+  const q = rows.map(r => r.map(v => Math.round((v - base) * 10)));
+  const d = new Uint16Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) d[j * w + i] = ((i ? q[j][i] - q[j][i - 1] : j ? q[j][0] - q[j - 1][0] : q[0][0]) + 65536) % 65536;
+  const cls = Uint8Array.from(classes.flat());
+  const full = { ...head, near: { ...head.near, w, h, base }, cls: { ...head.cls, w: classes[0].length, h: classes.length }, far: null };
+  let text, at;
+  for (let tries = 0; tries < 3; tries++) {
+    text = new TextEncoder().encode(JSON.stringify(full));
+    at = Math.ceil((4 + text.length) / 4) * 4;
+    full.near.at = at;
+    full.cls.at = Math.ceil((at + d.byteLength) / 4) * 4;
+  }
+  text = new TextEncoder().encode(JSON.stringify(full));
+  const buf = new ArrayBuffer(full.cls.at + cls.length);
+  new DataView(buf).setUint32(0, text.length, true);
+  new Uint8Array(buf, 4).set(text);
+  new Uint8Array(buf, full.near.at).set(new Uint8Array(d.buffer));
+  new Uint8Array(buf, full.cls.at).set(cls);
+  return buf;
+}
+
+const alpe = (() => {
+  const b = gunzipSync(readFileSync(new URL('../web/worlds/alpe.bin', import.meta.url)));
+  const roads = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
+  return { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: R.unpack(roads.find(r => r.id === 'alpe')) };
+})();
+let built = null;
+const alpeBuilt = () => (built ||= S.build(alpe.world, alpe.route));
+
+test('a packed world unpacks to its heights, also where they go down steeply', () => {
+  const rows = [[100, 100.5, 99.9, 3000], [101, 2.3, 150, 149.9], [0.1, 0.2, 4000, 3999.9]];
+  const head = { v: 1, id: 't', lat0: 45, lon0: 6, style: 'alps', near: { x0: -20, y1: 15, cell: 10 }, cls: { x0: -20, y1: 15, cell: 5 }, houses: [], trees: [], roads: [], own: [] };
+  const w = S.decode(pack(head, rows, [[1, 2, 3, 4, 5, 6, 7, 8], [3, 3, 3, 3, 3, 3, 3, 3]]));
+  rows.forEach((r, j) => r.forEach((v, i) => near(w.near.data[j * 4 + i], v, 0.051, `(${i}, ${j})`)));
+  assert.equal(w.style, 'alps');
+  assert.equal(w.cls.data[2], 3);
+  // Sample (i, j) lies at the middle of its cell.
+  assert.equal(w.near.x(0), -15);
+  assert.equal(w.near.y(0), 10);
+  near(w.near.at(-15, 10), 100, 0.051);
+  near(w.near.at(-10, 10), 100.25, 0.051, 'between two samples');
+  assert.equal(w.cls.nearest(-19, 14), 1);
+  assert.equal(w.cls.nearest(-21, 14), -1, 'outside');
+});
+
+test('the Alpe world lies under its route: the ground is as high as the road', () => {
+  const { world, route } = alpe;
+  assert.equal(world.style, 'alps');
+  const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
+  let worst = 0;
+  for (let d = 0; d < route.total; d += 250) {
+    const p = R.at(route, d);
+    const x = (p.lon - world.lon0) * kx, y = (p.lat - world.lat0) * M;
+    assert.ok(world.near.inside(x, y), `d ${d} is in the world`);
+    worst = Math.max(worst, Math.abs(world.near.at(x, y) - p.ele));
+  }
+  assert.ok(worst < 25, `the height map is off the road by ${worst.toFixed(1)} m somewhere`);
+});
+
+test('the built world: every triangle in one run of its kind, each block holding its own', () => {
+  const s = alpeBuilt();
+  const nv = s.pos.length / 3;
+  assert.ok(s.idx.every(i => i < nv));
+  let at = 0;
+  for (const kind of S.KINDS) {
+    const r = s.runs[kind];
+    for (let i = 0; i < r.length; i += 3) {
+      assert.equal(r[i + 1], at, `${kind} runs on`);
+      at += r[i + 2];
+      const box = s.boxes.subarray(r[i] * 6, r[i] * 6 + 6);
+      for (let k = r[i + 1]; k < r[i + 1] + r[i + 2]; k += 97) {
+        const v = s.idx[k] * 3;
+        for (let c = 0; c < 3; c++) assert.ok(s.pos[v + c] >= box[c] - 1e-3 && s.pos[v + c] <= box[c + 3] + 1e-3, `${kind}: a corner outside its block`);
+      }
+    }
+  }
+  assert.equal(at, s.idx.length);
+  for (const kind of S.TREES) {
+    let n = 0;
+    for (let i = 0; i < s.runs[kind].length; i += 3) { assert.equal(s.runs[kind][i + 1], n); n += s.runs[kind][i + 2]; }
+    assert.equal(n * 8, s.trees[kind].length);
+  }
+  assert.ok(s.stats.triangles < 600000, `${s.stats.triangles} triangles`);
+});
+
+test('the ground is cut to the road: as high, and never through it, also in a hairpin', () => {
+  const s = alpeBuilt(), g = new S.Grid(s.ground, s.ground.data), place = S.placer(alpe.route, s.lat0, s.lon0);
+  let close = 0, all = 0;
+  for (let d = 0; d < alpe.route.total; d += 5) {
+    const p = place(d);
+    for (const off of [-3, 0, 3]) {
+      const z = g.at(p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off);
+      assert.ok(z <= p.z + 0.08, `the ground through the road (drawn 0.1 m up) at ${d} m: ${(z - p.z).toFixed(2)} m`);
+      all++;
+      if (z > p.z - 1) close++;
+    }
+  }
+  assert.ok(close / all > 0.9, `the ground near the road's height at ${Math.round((close / all) * 100)}%`);
+});
+
+test('trees stand off the road; the climb has its 21 hairpins and a post every kilometre', () => {
+  const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
+  const road = [];
+  for (let d = 0; d < alpe.route.total; d += 2) road.push(place(d));
+  for (const kind of S.TREES) {
+    const t = s.trees[kind];
+    for (let i = 0; i < t.length; i += 8 * 13) {
+      const gap = Math.min(...road.map(p => Math.hypot(p.x - t[i], p.y - t[i + 1])));
+      assert.ok(gap > 7, `a ${kind} ${gap.toFixed(1)} m from the road`);
+    }
+  }
+  const bends = s.signs.filter(g => g.kind === 'bend');
+  assert.deepEqual(bends.map(b => b.n), Array.from({ length: 21 }, (_, i) => 21 - i));
+  assert.ok(bends[0].ele < bends[20].ele, 'counted down to the top');
+  assert.equal(s.signs.filter(g => g.kind === 'km').length, Math.floor(alpe.route.total / 1000));
+  near(s.lane, 1.3, 0.01, 'the riders keep right on a road 6.4 m wide');
+});
+
+test('the camera rides behind me and looks ahead along the road, up a climb', () => {
+  const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
+  const d = 3000;
+  let cam = null;
+  for (let t = d - 60; t <= d; t += 0.2) cam = S.camera(place, t, 0, cam, 1 / 30);
+  const me = place(d), back = place(d - S.BACK);
+  near(Math.hypot(cam.x - back.x, cam.y - back.y), 0, 0.01, 'on the road behind');
+  near(cam.z - back.z, S.UP, 1e-9);
+  const view = S.lens(cam, 400, 600);
+  const q = view.project(me.x, me.y, me.z);
+  assert.ok(q && q[1] > 300 && Math.abs(q[0] - 200) < 60, `I am in sight, low in the middle: ${q}`);
+  assert.equal(view.project(back.x - Math.sin(cam.yaw) * 20, back.y - Math.cos(cam.yaw) * 20, back.z), null, 'behind the camera');
+  // The GPU's matrix puts a point where project does.
+  const p = place(d + 80);
+  const dx = p.x - cam.x, dy = p.y - cam.y, dz = view.lift(p.z), m = view.m;
+  const X = m[0] * dx + m[4] * dy + m[8] * dz, Y = m[1] * dx + m[5] * dy + m[9] * dz, Z = m[2] * dx + m[6] * dy + m[10] * dz + m[14], W = m[3] * dx + m[7] * dy + m[11] * dz;
+  const r = view.project(p.x, p.y, p.z);
+  near(200 + (X / W) * 200, r[0], 1e-3);
+  near(300 - (Y / W) * 300, r[1], 1e-3);
+  assert.ok(Z / W > -1 && Z / W < 1, 'between near and far');
+  // A box at the road ahead is in sight; one behind is not.
+  assert.ok(S.sight(view, cam, [p.x - 5, p.y - 5, p.z, p.x + 5, p.y + 5, p.z + 2]) < 100);
+  const b = [back.x - Math.sin(cam.yaw) * 50, back.y - Math.cos(cam.yaw) * 50];
+  assert.equal(S.sight(view, cam, [b[0] - 5, b[1] - 5, back.z, b[0] + 5, b[1] + 5, back.z + 2]), Infinity);
+  // In a hairpin it looks round, but keeps me in the middle half of a phone held upright.
+  for (const bend of [1130, 3530, 9920]) {
+    let c = null;
+    for (let t = bend - 60; t <= bend + 10; t += 0.2) {
+      c = S.camera(place, t, 0, c, 1 / 30, S.room(390, 550));
+      const x = S.lens(c, 390, 550).project(place(t).x, place(t).y, place(t).z)[0];
+      assert.ok(x > 390 * 0.2 && x < 390 * 0.8, `in the hairpin at ${bend}, at ${t.toFixed(0)} m I am at ${x.toFixed(0)} px of 390`);
+    }
+  }
+  // Turning softly: a camera that looked the other way has turned only part of the way.
+  const was = { ...cam, yaw: cam.yaw + Math.PI / 2 };
+  const next = S.camera(place, d, 0, was, 1 / 30);
+  assert.ok(Math.abs(next.yaw - cam.yaw) > 1, 'not at once');
+});
+
+test('a hill hides what lies behind it', () => {
+  const rows = Array.from({ length: 21 }, () => Array.from({ length: 21 }, (_, i) => (i === 10 ? 100 : 0)));
+  const g = new S.Grid({ x0: 0, y1: 210, cell: 10, w: 21, h: 21 }, Float32Array.from(rows.flat()));
+  const cam = { x: 15, y: 105, ground: 0, z: 2.4, yaw: Math.PI / 2, pitch: 0 };
+  assert.equal(S.hidden(g, cam, 195, 105, 0), true);
+  assert.equal(S.hidden(g, cam, 80, 105, 0), false);
+});

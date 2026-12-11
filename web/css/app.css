@@ -196,17 +196,24 @@ a.btn { text-decoration: none; }
 .view canvas, .view iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .street { visibility: hidden; }
 .photos .street { visibility: visible; }
-.world { pointer-events: none; }
+.world, .world3d { pointer-events: none; }
+/* The meter: top left, alone; else the faces are there, and it sits over the profile. */
+.meter { position: absolute; top: calc(8px + var(--t)); left: 8px; z-index: 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 44px; min-height: 44px; padding: 5px 9px; border: 0; border-radius: 6px; background: #14303d; color: #fff; font: 600 12px/15px Overpass, sans-serif; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
+.meter:empty::before { content: '…'; }
+.ride:not(.alone) .meter { top: auto; bottom: 8px; }
+.ride:not(.alone) .has-course .meter { bottom: calc(var(--course) + 16px); }
+.ride.credited:not(.alone) .has-course .meter { bottom: calc(var(--course) + 38px); }
+.ride:not(.alone) .view:has(.meter) .shelter { translate: 0 -64px; }
 .by { position: absolute; left: 8px; bottom: 6px; font-size: 12px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 .view { --course: 78px; }
 .shelter { position: absolute; left: 10px; bottom: 10px; max-width: min(340px, calc(100% - 20px)); padding: 7px 12px 4px; border-radius: 6px; background: var(--paper); font-weight: 800; font-size: 18px; line-height: 1.15; }
 .shelter.warn { border-left: 8px solid var(--lead); }
-.photos .shelter { bottom: 28px; }
+.credited .shelter { bottom: 28px; }
 .has-course .shelter, .has-course .callbtns { bottom: calc(var(--course) + 16px); }
-.photos.has-course .shelter, .photos.has-course .callbtns { bottom: calc(var(--course) + 38px); }
+.credited .has-course .shelter, .credited .has-course .callbtns { bottom: calc(var(--course) + 38px); }
 .course { position: absolute; left: 8px; right: 8px; bottom: 8px; height: var(--course); display: flex; flex-direction: column; gap: 2px; padding: 4px 10px 6px; border-radius: 8px; background: rgba(255, 255, 255, .93); cursor: zoom-in; z-index: 2; }
 .course.all { cursor: zoom-out; }
-.photos .course { bottom: 30px; }
+.credited .course { bottom: 30px; }
 .c-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 15px; line-height: 20px; white-space: nowrap; overflow: hidden; }
 .c-left b { font-size: 19px; }
 .c-right { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
@@ -217,15 +224,16 @@ a.btn { text-decoration: none; }
   .course { height: 50px; padding: 2px 8px 4px; gap: 0; }
   .c-top { font-size: 13px; line-height: 17px; }
   .c-left b { font-size: 15px; }
-  .has-course .shelter, .has-course .callbtns { bottom: 66px; }
-  .photos .course { bottom: 24px; }
-  .photos.has-course .shelter, .photos.has-course .callbtns { bottom: 82px; }
+  .has-course .shelter, .has-course .callbtns, .ride:not(.alone) .has-course .meter { bottom: 66px; }
+  .credited .course { bottom: 24px; }
+  .credited .has-course .shelter, .credited .has-course .callbtns, .ride.credited:not(.alone) .has-course .meter { bottom: 82px; }
   .shelter { font-size: 15px; padding: 5px 10px 2px; }
 }
 /* Too low for both the road and the profile: the road. */
 @container view (max-height: 210px) {
   .course { display: none; }
-  .has-course .shelter, .has-course .callbtns { bottom: 10px; }
+  .has-course .shelter, .has-course .callbtns, .ride:not(.alone) .has-course .meter { bottom: 10px; }
+  .credited .has-course .shelter, .credited .has-course .callbtns, .ride.credited:not(.alone) .has-course .meter { bottom: 28px; }
 }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .shelter:empty, .count:empty { display: none; }

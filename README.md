@@ -57,7 +57,7 @@ In Nginx Proxy Manager: a proxy host for your domain (`waaier.example.org`) to
 
 ## More
 
-[How fast you go](docs/physics.md), [the server](docs/server.md), [the iPhone app](docs/ios.md).
+[How fast you go](docs/physics.md), [the server](docs/server.md), [the iPhone app](docs/ios.md), [the 3D world](docs/world3d.md).
 
 The call comes from [jannie](https://github.com/jaapkroe/jannie). Routes:
 © OpenStreetMap contributors (ODbL), by Valhalla; the NK 2026 lap as
