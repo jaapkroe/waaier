@@ -16,6 +16,7 @@ const TILE = 16;      // cells of the height grid to a tile's side
 const BLOCK = 8;      // tiles to a block's side: what is left out, or drawn, at once
 const FAR_BLOCK = 6400; // m: the far ground's blocks
 const ROAD_STEP = 2.5;  // m between the road's cross-sections
+const MIN_PIECE = 20;  // m: a scrap of a side road left between cuts is not drawn
 export const KINDS = ['road', 'mark', 'near', 'far']; // the meshes of a block, in the order drawn
 // Trees, in groves of GROVE m: those near the camera in full, the others
 // plainer (view/world3d.js), as a grove is near or far.
@@ -332,7 +333,11 @@ export function build(world, route) {
   // The road every ROAD_STEP m: where, how high, which way, what kind.
   const road = [];
   const place = placer(route, world.lat0, world.lon0);
-  for (let d = 0; d <= route.total + 1e-6; d += ROAD_STEP) {
+  // And one at its very end, so a lap's road runs on into its start.
+  const ds = [];
+  for (let d = 0; d <= route.total + 1e-6; d += ROAD_STEP) ds.push(d);
+  if (ds.at(-1) < route.total - 0.05) ds.push(route.total);
+  for (const d of ds) {
     const own = world.own?.[Math.min(world.own.length - 1, Math.round(d / route.step))] || [];
     road.push({ d, ...place(Math.min(d, route.total - 1e-6)), q: roadOf(own, style) });
   }
@@ -351,19 +356,58 @@ export function build(world, route) {
     return { d: best, n: at2 };
   };
 
-  // The ground under and beside the road follows the road's height (cut and
-  // fill): flat to 8 m, the land itself from 40 m. Water keeps its own.
-  const R = 45;
+  const wet = k => k === WATER || k === SEA;
   const N = near.w * near.h;
+  // Water lies flat: each cell of it as low as the lowest water within
+  // 150 m. A map's heights can be older than its water (a channel dug
+  // since), and a cell on the shore can have the land's height: else the
+  // water stands up its banks in steps, or on a slope.
+  const flat = Float32Array.from(near.data), isWet = new Uint8Array(N);
+  {
+    const { w, h } = near, r = Math.round(150 / near.cell), row = new Float32Array(N).fill(Infinity);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) isWet[j * w + i] = wet(cls.nearest(near.x(i), near.y(j))) ? 1 : 0;
+    for (let j = 0; j < h; j++) {
+      if (!isWet.subarray(j * w, (j + 1) * w).includes(1)) continue;
+      for (let i = 0; i < w; i++) {
+        let m = Infinity;
+        for (let x = Math.max(0, i - r); x <= Math.min(w - 1, i + r); x++) if (isWet[j * w + x]) m = Math.min(m, near.data[j * w + x]);
+        row[j * w + i] = m;
+      }
+    }
+    for (let k = 0; k < N; k++) {
+      if (!isWet[k]) continue;
+      const i = k % w, j = (k - i) / w;
+      for (let y = Math.max(0, j - r); y <= Math.min(h - 1, j + r); y++) flat[k] = Math.min(flat[k], row[y * w + i]);
+    }
+  }
+  const F = new Grid(near, flat);
+  // Bridges: where the road runs 3 m or more over the land, or over water,
+  // for 20 m or more, and over water somewhere on the way. There the land
+  // is not filled up to the road (else a bridge is a dike): it stays, under
+  // a deck on piers.
+  const deck = new Uint8Array(road.length);
+  const over = p => p.z - F.at(p.x, p.y) >= 3 || wet(cls.nearest(p.x, p.y));
+  for (let a = 0; a < road.length;) {
+    if (!over(road[a])) { a++; continue; }
+    let b = a, water = false;
+    for (; b < road.length && over(road[b]); b++) water ||= wet(cls.nearest(road[b].x, road[b].y));
+    if (water && road[b - 1].d - road[a].d >= 20) deck.fill(1, a, b);
+    a = b;
+  }
+
+  // The ground under and beside the road follows the road's height (cut and
+  // fill): flat to 8 m, the land itself from 40 m. Water keeps its own, and
+  // the land under a bridge.
+  const R = 45;
   const dist = new Float32Array(N).fill(1e9), top = new Float32Array(N), from = new Float32Array(N), cap = new Float32Array(N).fill(Infinity);
-  const zn = new Float32Array(N);
-  for (const p of road) {
+  const zn = new Float32Array(N), bridged = new Uint8Array(N);
+  for (const [n, p] of road.entries()) {
     const ci = (p.x - near.x0) / near.cell - 0.5, cj = (near.y1 - p.y) / near.cell - 0.5, r = Math.ceil(R / near.cell);
     for (let j = Math.max(0, Math.floor(cj) - r); j <= Math.min(near.h - 1, Math.ceil(cj) + r); j++) {
       for (let i = Math.max(0, Math.floor(ci) - r); i <= Math.min(near.w - 1, Math.ceil(ci) + r); i++) {
         const dd = Math.hypot((i - ci) * near.cell, (j - cj) * near.cell), k = j * near.w + i;
         // Under the road itself a hand lower, so it never shows through between samples.
-        if (dd < dist[k]) { dist[k] = dd; top[k] = p.z - (dd < p.q.w / 2 + 3 ? 0.2 : 0); from[k] = p.d; zn[k] = p.z; }
+        if (dd < dist[k]) { dist[k] = dd; top[k] = p.z - (dd < p.q.w / 2 + 3 ? 0.2 : 0); from[k] = p.d; zn[k] = p.z; bridged[k] = deck[n]; }
       }
     }
   }
@@ -404,7 +448,7 @@ export function build(world, route) {
   const shift = (() => {
     const C = 50, cw = Math.ceil((near.w * near.cell) / C) + 1, ch = Math.ceil((near.h * near.cell) / C) + 1;
     const B = 300, bins = new Map();
-    for (const p of road.filter((_, n) => n % 10 === 0)) {
+    for (const p of road.filter((_, n) => n % 10 === 0 && !deck[n])) {
       const key = `${Math.floor(p.x / B)},${Math.floor(p.y / B)}`;
       (bins.get(key) || bins.set(key, []).get(key)).push([p.x, p.y, p.z - near.at(p.x, p.y)]);
     }
@@ -423,12 +467,11 @@ export function build(world, route) {
     }
     return new Grid({ x0: near.x0 - C / 2, y1: near.y1 + C / 2, cell: C, w: cw, h: ch }, out);
   })();
-  const wet = k => k === WATER || k === SEA;
   const land = new Float32Array(N), ground = new Float32Array(N);
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
-    const k = j * near.w + i, water = wet(cls.nearest(near.x(i), near.y(j)));
-    const dem = (land[k] = near.data[k] + (water ? 0 : shift.at(near.x(i), near.y(j))));
-    ground[k] = Math.min(cap[k], dist[k] > 1e8 || water ? dem : top[k] + (dem - top[k]) * smooth(8, 40, dist[k]));
+    const k = j * near.w + i, water = isWet[k];
+    const dem = (land[k] = water ? flat[k] : near.data[k] + shift.at(near.x(i), near.y(j)));
+    ground[k] = Math.min(cap[k], dist[k] > 1e8 || water || bridged[k] ? dem : top[k] + (dem - top[k]) * smooth(8, 40, dist[k]));
   }
   const G = new Grid(near, ground), L = new Grid(near, land);
   const D = (x, y) => { const i = Math.floor((x - near.x0) / near.cell), j = Math.floor((near.y1 - y) / near.cell); return i < 0 || j < 0 || i >= near.w || j >= near.h ? 1e9 : dist[j * near.w + i]; };
@@ -617,8 +660,9 @@ export function build(world, route) {
     const key = n * 2 + (e > 0 ? 1 : 0);
     if (banks.has(key)) return banks.get(key);
     const p = road[n], o0 = p.q.w / 2 + 0.45;
-    // Over water the edge of a deck, or of a quay: 1.1 m of concrete, straight down.
-    if (wetBy(p, e)) {
+    // On a bridge, or over water, the edge of a deck, or of a quay: 1.1 m
+    // of concrete, straight down.
+    if (deck[n] || wetBy(p, e)) {
       const l = light(Math.cos(p.dir) * e, -Math.sin(p.dir) * e, 0);
       const out = { o0, o1: o0 + 0.05, z: p.z - 1.1, drop: 1.1, c: CONCRETE.map(v => v * l) };
       banks.set(key, out);
@@ -689,9 +733,9 @@ export function build(world, route) {
         face(w1, w1, v1, v1, 0.6, -1.5, 0.7); // facing away, down the slope
       }
     } else {
-      // Over water, a parapet of concrete each side.
+      // On a bridge, or over water, a parapet of concrete each side.
       for (const e of [-1, 1]) {
-        if (!wetBy(A, e) || !wetBy(B, e)) continue;
+        if (!(deck[keep[n]] && deck[keep[n + 1]]) && !(wetBy(A, e) && wetBy(B, e))) continue;
         const w0 = e * (wa + 0.3), w1 = e * (wa + 0.5), v0 = e * (wb + 0.3), v1 = e * (wb + 0.5);
         const face = (o0, o1, p0, p1, z0, z1, k) => {
           const pts = [side(A, o0, z0), side(A, o1, z1), side(B, p1, z1), side(B, p0, z0)];
@@ -702,6 +746,100 @@ export function build(world, route) {
         face(w0, w1, v0, v1, 1.05, 1.05, 1);
         face(w1, w1, v1, v1, 1.05, -1.1, 0.75);
       }
+    }
+  }
+  // Where a bridge spans water (not the sea) for 250 m or more, an arch
+  // over the middle of it (below), at most 290 m long, with no piers under.
+  const spans = [];
+  const river = n => deck[n] && cls.nearest(road[n].x, road[n].y) === WATER;
+  for (let a = 0; a < road.length;) {
+    if (!river(a)) { a++; continue; }
+    let b = a + 1;
+    for (let gap = 0; b < road.length && gap * ROAD_STEP <= 10; b++) gap = river(b) ? 0 : gap + 1;
+    while (!river(b - 1)) b--;
+    const run = road[b - 1].d - road[a].d, L = Math.min(run - 40, 290);
+    if (run >= 250 && !twice[a]) spans.push([road[a].d + (run - L) / 2, L]);
+    a = b;
+  }
+  // The piers of a bridge, every 40 m: a wall of concrete across under the
+  // deck, down into the land or the water.
+  let piers = 0;
+  for (let n = 0, last = -Infinity; n < road.length; n++) {
+    const p = road[n];
+    if (!deck[n] || twice[n] || p.d - last < 40 || spans.some(([d0, L]) => p.d > d0 - 5 && p.d < d0 + L + 5)) continue;
+    const z1 = p.z - 1.1, z0 = G.at(p.x, p.y) - 0.5;
+    if (z1 - z0 < 2) continue;
+    last = p.d;
+    piers++;
+    const b = blockAt(p.x, p.y), m = meshOf(b, 'road');
+    const ux = Math.sin(p.dir), uy = Math.cos(p.dir), rx = Math.cos(p.dir), ry = -Math.sin(p.dir), a = 0.7, w = p.q.w / 2 - 0.2;
+    const c = [[-a, -w], [a, -w], [a, w], [-a, w]].map(([u, v]) => [p.x + ux * u + rx * v, p.y + uy * u + ry * v]);
+    for (let i = 0; i < 4; i++) {
+      const [x0, y0] = c[i], [x1, y1] = c[(i + 1) % 4], len = Math.hypot(x1 - x0, y1 - y0);
+      const l = light((y1 - y0) / len, -(x1 - x0) / len, 0);
+      const v = [[x0, y0, z0], [x1, y1, z0], [x1, y1, z1], [x0, y0, z1]].map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, CONCRETE[0] * l, CONCRETE[1] * l, CONCRETE[2] * l); });
+      m.quad(v[0], v[1], v[2], v[3]);
+    }
+  }
+  // The arch over a river: of steel, a sixth as high as it is long; its
+  // ribs beside our road and beyond the roadway of the bridge, or each side
+  // of ours if it has none, with hangers down to the deck and braces
+  // between the ribs overhead.
+  const STEEL = hex('#8e9ca4');
+  for (const [d0, L] of spans) arch(d0, L);
+  const bridges = { decks: deck.reduce((t, v, n) => t + (v && !deck[n - 1] ? 1 : 0), 0), piers, arches: spans.length };
+  function arch(d0, L) {
+    const n0 = Math.round(d0 / ROAD_STEP), n1 = Math.round((d0 + L) / ROAD_STEP), wa = road[n0].q.w / 2;
+    // How far the roadway of the bridge lies to the right of ours (- left).
+    const offs = [];
+    for (const [k, surf, pts, bridge] of world.roads || []) {
+      if (!bridge || /cycleway|footway|path|bridleway|steps|pedestrian/.test(k)) continue;
+      const hw = sideOf([k, surf], style).w / 2;
+      for (const [x, y] of pts) {
+        const hit = nearRoad(x, y, 40);
+        if (hit.n < n0 || hit.n > n1) continue;
+        const p = road[hit.n], o = (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir);
+        offs.push(o + Math.sign(o) * hw);
+      }
+    }
+    const e = offs.length ? Math.sign(offs.reduce((t, o) => t + o, 0)) || 1 : 0;
+    const ribs = e ? [e * (wa + 0.9), e * (Math.max(...offs.map(o => o * e)) + 0.9)] : [-(wa + 0.9), wa + 0.9];
+    const H = L / 6, N = 32;
+    const at3 = (t, o, up = 0) => {
+      const p = place(d0 + L * t);
+      return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + 4 * H * t * (1 - t) + up, p.dir];
+    };
+    const quad = (pts, nx, ny, nz) => {
+      const b = blockAt((pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2), m = meshOf(b, 'road'), l = light(nx, ny, nz);
+      const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, STEEL[0] * l, STEEL[1] * l, STEEL[2] * l); });
+      m.quad(v[0], v[1], v[2], v[3]);
+    };
+    for (const o of ribs) {
+      for (let i = 0; i < N; i++) {
+        // A box 1 m across and 1.6 m high, from one point of the rib to the next.
+        const [ax, ay, az, ad] = at3(i / N, o), [bx, by, bz, bd] = at3((i + 1) / N, o);
+        const ra = [Math.cos(ad) * 0.5, -Math.sin(ad) * 0.5], rb = [Math.cos(bd) * 0.5, -Math.sin(bd) * 0.5];
+        const P = (q, r, s, dz) => [q[0] + r[0] * s, q[1] + r[1] * s, q[2] + dz];
+        const A = [ax, ay, az], B = [bx, by, bz];
+        quad([P(A, ra, -1, 0.8), P(A, ra, 1, 0.8), P(B, rb, 1, 0.8), P(B, rb, -1, 0.8)], 0, 0, 1);
+        quad([P(A, ra, -1, -0.8), P(A, ra, 1, -0.8), P(B, rb, 1, -0.8), P(B, rb, -1, -0.8)], 0, 0, -1);
+        for (const s2 of [-1, 1]) quad([P(A, ra, s2, -0.8), P(B, rb, s2, -0.8), P(B, rb, s2, 0.8), P(A, ra, s2, 0.8)], ra[0] * 2 * s2, ra[1] * 2 * s2, 0);
+      }
+      // Hangers every 12 m, where the rib is 3 m or more over the deck.
+      for (let t = 12 / L; t < 1; t += 12 / L) {
+        const [x, y, z, dir] = at3(t, o), base = place(d0 + L * t).z + 1.05;
+        if (z - 0.8 - base < 3) continue;
+        const ux = Math.sin(dir) * 0.12, uy = Math.cos(dir) * 0.12;
+        quad([[x - ux, y - uy, base], [x + ux, y + uy, base], [x + ux, y + uy, z - 0.8], [x - ux, y - uy, z - 0.8]], Math.cos(dir), -Math.sin(dir), 0);
+      }
+    }
+    // Braces between the ribs overhead, where one rides 8 m or more under them.
+    for (let t = 0.1; t < 0.95; t += 24 / L) {
+      const [x0, y0, z0] = at3(t, ribs[0], -0.8), [x1, y1, z1, dir] = at3(t, ribs[1], -0.8);
+      if (z0 - place(d0 + L * t).z < 8) continue;
+      const ux = Math.sin(dir) * 0.4, uy = Math.cos(dir) * 0.4;
+      quad([[x0 - ux, y0 - uy, z0], [x0 + ux, y0 + uy, z0], [x1 + ux, y1 + uy, z1], [x1 - ux, y1 - uy, z1]], 0, 0, -1);
+      quad([[x0 - ux, y0 - uy, z0], [x1 - ux, y1 - uy, z1], [x1 - ux, y1 - uy, z1 + 0.8], [x0 - ux, y0 - uy, z0 + 0.8]], -Math.sin(dir), -Math.cos(dir), 0);
     }
   }
 
@@ -720,6 +858,9 @@ export function build(world, route) {
   // Other roads and paths, on the ground; not where they run under ours.
   // A bridge not on the ground but at its deck: beside ours (the road over
   // the same bridge) as high as ours, else straight from end to end.
+  // Where a road ends at another: there its piece is kept, however short.
+  const ends = new Map(), key = ([x, y]) => `${Math.round(x)},${Math.round(y)}`;
+  for (const [, , pts] of world.roads || []) for (const e of [pts[0], pts.at(-1)]) ends.set(key(e), (ends.get(key(e)) || 0) + 1);
   for (const [k, surf, pts, bridge] of world.roads || []) {
     const q = sideOf([k, surf], style);
     const c = hex(q.colour).map(v => v * sun);
@@ -736,21 +877,38 @@ export function build(world, route) {
         return z0 + ((z1 - z0) * best) / all;
       };
     }
+    // In pieces of some 6 m; not where it runs under our road or beside it
+    // (a cycle path along it is left out whole, not in scraps), nor on the
+    // water but on a bridge (a path over the flats at low tide, a quay mapped
+    // in the river). A short piece left between those is a scrap, unless it
+    // ends at another road.
+    const hw = q.w / 2, cut = [];
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-      const len = Math.hypot(x1 - x0, y1 - y0);
-      if (len < 0.1) continue;
-      const n = Math.max(1, Math.ceil(len / 6));
-      const rx = (y1 - y0) / len, ry = -(x1 - x0) / len, hw = q.w / 2;
+      const l = Math.hypot(x1 - x0, y1 - y0);
+      if (l < 0.1) continue;
+      const n = Math.max(1, Math.ceil(l / 6));
+      const rx = (y1 - y0) / l, ry = -(x1 - x0) / l;
       for (let s = 0; s < n; s++) {
         const ax = x0 + ((x1 - x0) * s) / n, ay = y0 + ((y1 - y0) * s) / n, bx = x0 + ((x1 - x0) * (s + 1)) / n, by = y0 + ((y1 - y0) * (s + 1)) / n;
-        if (!near.inside(ax, ay) || D((ax + bx) / 2, (ay + by) / 2) < q.w / 2 + 6) continue;
+        const mx = (ax + bx) / 2, my = (ay + by) / 2, dd = D(mx, my);
+        cut.push({ ax, ay, bx, by, rx, ry, l: l / n, along: dd < hw + 9, off: !near.inside(ax, ay) || dd < hw + 6 || (!bridge && wet(cls.nearest(mx, my))) });
+      }
+    }
+    if (!cut.length || cut.filter(c => c.along).length > cut.length * 0.6) continue;
+    const joined = [ends.get(key(pts[0])) > 1, ends.get(key(pts.at(-1))) > 1];
+    for (let i = 0; i < cut.length;) {
+      if (cut[i].off) { i++; continue; }
+      let j = i, len = 0;
+      while (j < cut.length && !cut[j].off) len += cut[j++].l;
+      if (len >= MIN_PIECE || (i === 0 && joined[0]) || (j === cut.length && joined[1])) for (const { ax, ay, bx, by, rx, ry } of cut.slice(i, j)) {
         const b = blockAt((ax + bx) / 2, (ay + by) / 2);
         const m = meshOf(b, 'road');
         const za = zOf(ax, ay), zb = zOf(bx, by);
         const v = [[ax - rx * hw, ay - ry * hw, za], [bx - rx * hw, by - ry * hw, zb], [bx + rx * hw, by + ry * hw, zb], [ax + rx * hw, ay + ry * hw, za]].map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2]); });
         m.quad(v[0], v[1], v[2], v[3]);
       }
+      i = j;
     }
   }
 
@@ -886,18 +1044,35 @@ export function build(world, route) {
   }
 
   // ---------- the signs on a climb: its hairpins, and every kilometre ----------
+  // On the verge, in front of a wall (it is drawn over the picture, so
+  // behind one it would seem to stand on it): the board of a hairpin on the
+  // side where it is seen on the way up to it; a post on the right, or
+  // where the land rises if a wall stands there.
   const signs = [];
+  const half = d => road[Math.min(road.length - 1, Math.round(d / ROAD_STEP))].q.w / 2;
   if (signsOf.has('bends')) {
     const bends = hairpins(route);
     bends.forEach((bd, i) => {
-      const { x, y, z, dir } = place(bd.d), e = bd.turn > 0 ? 1 : -1, w = 5.2;
-      signs.push({ kind: 'bend', n: bends.length - i, ele: Math.round(z), x: x + Math.cos(dir) * e * w, y: y - Math.sin(dir) * e * w, z });
+      const { x, y, z, dir } = place(bd.d), w = half(bd.d) + 0.25;
+      // On the way up to it, how often its board is seen on the inside and
+      // on the outside, and how far off the middle of the picture: where it
+      // is seen most and nearest the middle.
+      const at2 = e => ({ x: x + Math.cos(dir) * e * w, y: y - Math.sin(dir) * e * w });
+      const seen = e => [60, 45, 30, 20].reduce((n, b) => {
+        if (bd.d <= b) return n;
+        const c = camera(place, bd.d - b), p = at2(e);
+        return hidden(G, c, p.x, p.y, z + 2) ? n : n + 1 - Math.abs(wrap(Math.atan2(p.x - c.x, p.y - c.y) - c.yaw)) / 2;
+      }, 0);
+      const inside = bd.turn > 0 ? 1 : -1, e = seen(-inside) > seen(inside) ? -inside : inside;
+      signs.push({ kind: 'bend', n: bends.length - i, ele: Math.round(z), ...at2(e), z });
     });
   }
   if (signsOf.has('km')) {
     for (let km = 1; km * 1000 < route.total; km++) {
-      const d0 = km * 1000, { x, y, z, dir } = place(d0), q = place(Math.min(route.total - 1e-6, d0 + 1000));
-      signs.push({ kind: 'km', left: Math.round((route.total - d0) / 1000), grade: ((q.z - z) / Math.max(1, Math.min(1000, route.total - d0))) * 100, x: x + Math.cos(dir) * 4.4, y: y - Math.sin(dir) * 4.4, z });
+      const d0 = km * 1000, { x, y, z, dir } = place(d0), q = place(Math.min(route.total - 1e-6, d0 + 1000)), wa = half(d0);
+      const falls = e => L.at(x + Math.cos(dir) * e * (wa + 4), y - Math.sin(dir) * e * (wa + 4)) < z - 1.2;
+      const e = hill && falls(1) && !falls(-1) ? -1 : 1, w = wa + 0.25;
+      signs.push({ kind: 'km', left: Math.round((route.total - d0) / 1000), grade: ((q.z - z) / Math.max(1, Math.min(1000, route.total - d0))) * 100, x: x + Math.cos(dir) * e * w, y: y - Math.sin(dir) * e * w, z });
     }
   }
 
@@ -950,6 +1125,6 @@ export function build(world, route) {
     lat0: world.lat0, lon0: world.lon0, style, fog: world.fog || 3500, by: world.by || '',
     // m right of the middle of the road, where the riders' path would be
     lane: Math.max(0, road.map(p => p.q.w).sort((a, b) => a - b)[road.length >> 1] / 2 - 1.9),
-    stats: { vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, houses, ms: Date.now() - t0 },
+    stats: { vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, houses, bridges, ms: Date.now() - t0 },
   };
 }

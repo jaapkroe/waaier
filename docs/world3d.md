@@ -74,10 +74,16 @@ than 3 cm off). Each section has:
 - a dash down the middle, 3 m in every 12;
 - in the mountains, a low stone wall where the land falls away, but not on
   the inside of a hairpin;
-- over water, a bridge: the deck's edge 1.1 m of concrete straight down, and
-  a parapet each side. A road beside ours on the same bridge (the cars on
-  the Waalbrug) lies at our height; another bridge goes straight from end to
-  end.
+- on a bridge, the deck's edge 1.1 m of concrete straight down, and a
+  parapet each side. A bridge is where the road runs 3 m or more over the
+  land, or over water, for 20 m or more, and over water somewhere on the
+  way. Under it the land is not filled up to the road (that made the
+  Waalbrug a dike): a pier stands every 40 m. Over 250 m or more of river
+  (not the sea) there is a steel arch: at most 290 m long and a sixth of
+  that high, a rib beside our road and one beyond the roadway of the
+  bridge, with hangers and braces (the Waalbrug and De Oversteek). A road
+  beside ours on the same bridge (the cars on the Waalbrug) lies at our
+  height; another bridge goes straight from end to end.
 - a bank under each edge, down to the ground where the land falls away: out
   at 1 in 1, in the colour of the land; where another leg of the road comes
   first, it ends there, steeper, as a stone wall. Without it, the leg above
@@ -86,7 +92,10 @@ than 3 cm off). Each section has:
   side at the same height (out and back), there is none.
 
 Where the road is ridden a second time (out and back, or a lap's end on its
-start), it is drawn once.
+start), it is drawn once. A lap's road runs on to its very end, into its
+start: the last section is not 2.5 m but what is left. And a lap ends at the
+height it starts (`engine/route.js` spreads what the smoothing leaves over
+the lap): else there is a step of up to a metre across the line.
 
 **The ground.**
 
@@ -102,7 +111,11 @@ start), it is drawn once.
    samples, 10 m apart: one up the bank of a cutting would lift the grass
    through the road's edge. So each sample of a square the road crosses
    stays a hand under the road.
-4. Water keeps its own height: under a bridge, and beside a dam.
+4. Water keeps its own height, and lies flat: each cell of it as low as the
+   lowest water within 150 m. A height map can be older than its water (the
+   Spiegelwaal at Lent was dug since), and a cell on the shore can have the
+   land's height: else the water stands up its banks in steps, or on a
+   slope.
 
 **Tiles.** The ground is cut into tiles of 160 m. A tile is fine or coarse
 by how near the road it comes:
@@ -131,6 +144,12 @@ that moves 26 of some 1000 and leaves out 4; in Nijmegen 5 and 5 of 4600.
 A building out in the water, or a works building by it (the piers of the
 Oosterscheldekering), is concrete with a flat top.
 
+**Other roads.** On the ground, or at their deck. Not where they run under
+ours or beside it: a cycle path along our road is left out whole, not in
+scraps. Not on the water but on a bridge (a path over the flats at low
+tide, a quay mapped in the river). A piece shorter than 20 m left between
+those is left out too, unless it ends at another road.
+
 **Trees.** As dense as the land has woods, out to 900 m. Within 5 m of the
 road's edge there are none, nor on a steep cut beside it. They are kept in
 groves of 400 m.
@@ -144,7 +163,7 @@ groves of 400 m.
 
 For the Alpe that comes to 390 000 corners, 395 000 triangles and 23 000
 trees, built in 0.6 s on a computer, a few seconds on a phone. The other
-worlds are smaller: 260 000 to 400 000 triangles, 0.2 to 0.5 s. The data goes to the page as typed arrays,
+worlds are smaller: 260 000 to 400 000 triangles, 0.3 to 0.6 s. The data goes to the page as typed arrays,
 handed over without a copy.
 
 ## Drawing it (`web/js/view/world3d.js`)
@@ -152,6 +171,11 @@ handed over without a copy.
 One WebGL2 canvas, under the drawn world's 2D canvas. The riders, the signs
 and the names go on the 2D canvas as before, with the same rider; a rider in
 a bend is drawn from the side.
+The signs stand on the verge, in front of any wall: drawn over the
+picture, a sign behind a wall seems to stand on it. A hairpin's board is on
+the side of the bend from which it is seen most, and nearest the middle of
+the picture, on the way up to it; a kilometre post on the right, or on the
+left where the land falls away to the right and not to the left.
 A hairpin's board stays wholly in the picture while its post is, by
 sliding along its post, and its text is made smaller where it would not fit
 on it. The text of a sign is there from afar, small, so it does not pop up

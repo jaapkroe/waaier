@@ -174,6 +174,34 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
   });
 }
 
+test('a bridge is a deck on piers over the land, not a dike; an arch over the Waal', () => {
+  const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
+  const g = new S.Grid(s.ground, s.ground.data);
+  assert.equal(s.stats.bridges.arches, 2, `the Waalbrug and De Oversteek: ${JSON.stringify(s.stats.bridges)}`);
+  assert.ok(s.stats.bridges.piers >= 10, JSON.stringify(s.stats.bridges));
+  // On the Waalbrug over the bank to the south and over the river, and on De Oversteek.
+  for (const d of [1740, 1950, 5750]) {
+    const p = place(d);
+    for (const off of [-8, 0, 8]) assert.ok(p.z - g.at(p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off) > 5, `ground ${off} m off the deck at ${d} m`);
+  }
+  for (const id of ['alpe', 'ballon']) {
+    const w = load(id);
+    assert.equal(S.build(w.world, w.route).stats.bridges.decks, 0, `${id}: no bridges`);
+  }
+});
+
+test('the signs of a climb stand on its verge, not on the wall beyond it', () => {
+  for (const id of ['alpe', 'ballon']) {
+    const w = id === 'alpe' ? alpe : load(id), s = id === 'alpe' ? alpeBuilt() : S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0);
+    const line = [];
+    for (let d = 0; d < w.route.total; d += 1) line.push(place(d));
+    for (const g of s.signs) {
+      const off = Math.min(...line.map(p => Math.hypot(p.x - g.x, p.y - g.y)));
+      assert.ok(off < 3.9, `${id}: a ${g.kind} sign ${off.toFixed(1)} m from the middle of the road`);
+    }
+  }
+});
+
 test('every route has a world', () => {
   assert.deepEqual(IDS, ROUTES.map(r => r.id));
 });

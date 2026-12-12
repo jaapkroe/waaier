@@ -283,6 +283,24 @@ test('the road ahead: the next climb, the top, the lap', () => {
   assert.equal(R.outlook(out, 2 * out.total + 10).lap, 2);
 });
 
+test('a loop ends at the height it starts, without a step at the line', () => {
+  // Round a square of 1 km a side, with a GPS height that drifts 2 m up.
+  const side = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+  const pts = [];
+  for (let i = 0; i <= 400; i++) {
+    const s = side[Math.min(3, Math.floor(i / 100))];
+    const l = pts[pts.length - 1] || { y: 0, x: 0 };
+    const y = i ? l.y + s[0] * 10 : 0, x = i ? l.x + s[1] * 10 : 0;
+    pts.push({ y, x, lat: 51 + y / 111195, lon: 5.9 + x / 69960, ele: 10 + 5 * Math.sin(i / 30) + i / 200 });
+  }
+  const r = R.build('rondje', pts, { smooth: 60 });
+  assert.ok(r.loop);
+  for (const road of [r, R.unpack(JSON.parse(JSON.stringify(R.pack(r))))]) {
+    near(road.ele[road.n - 1], road.ele[0], 0.01, 'the same height at the line');
+    near(R.at(road, road.total - 1).ele, R.at(road, road.total + 1).ele, 0.15, 'over the line');
+  }
+});
+
 test('the heading of the road turns smoothly', () => {
   const r = R.unpack(JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url))).find(p => p.id === 'nk2026'));
   let jump = 0;

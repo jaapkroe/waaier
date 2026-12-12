@@ -17,7 +17,7 @@ const NAMES = {
   alpe: { name: 'Alpe d’Huez', smooth: 400, hint: ['21 bochten omhoog', '21 hairpins to the top'] },
   // Made with docs/mockups/o8/route.py over the roads of Overture Maps,
   // where Valhalla could not be reached.
-  ballon: { name: 'Ballon d’Alsace', smooth: 300, gpx: 'ballon.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['De Vogezen: de eerste berg van de Tour, 1905', 'The Vosges: the Tour’s first mountain, 1905'] },
+  ballon: { name: 'Ballon d’Alsace', smooth: 500, gpx: 'ballon.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['De Vogezen: de eerste berg van de Tour, 1905', 'The Vosges: the Tour’s first mountain, 1905'] },
   mook: { name: 'Sint Jansberg', smooth: 200, gpx: 'mook.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['Rondje Mook, over de Sint Jansberg', 'A lap from Mook, over the Sint Jansberg'] },
   nijmegen: { name: 'Nijmegen, twee bruggen', smooth: 150, gpx: 'nijmegen.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['Door de stad, over de Waal en terug', 'Through town, over the Waal and back'] },
 };

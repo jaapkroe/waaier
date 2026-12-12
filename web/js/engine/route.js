@@ -91,6 +91,12 @@ function box(a, half, loop) {
 }
 
 function finish(r) {
+  // A loop ends where it starts, also in height: what is left over after
+  // the smoothing is spread over the lap, so there is no step at the line.
+  if (r.loop && !r.flat) {
+    const dz = r.ele[0] - r.ele[r.n - 1];
+    r.ele = r.ele.map((v, i) => v + dz * i / (r.n - 1));
+  }
   r.gain = 0;
   for (let i = 1; i < r.n; i++) r.gain += Math.max(0, r.ele[i] - r.ele[i - 1]);
   r.gain = Math.round(r.gain);
