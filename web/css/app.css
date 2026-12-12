@@ -201,24 +201,17 @@ a.btn { text-decoration: none; }
 .street { visibility: hidden; }
 .photos .street { visibility: visible; }
 .world, .world3d { pointer-events: none; }
-/* Top right: 3D or 2D, the meter, the settings. */
+/* Top right: the settings. */
 .tools { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 6px; }
 .alone .tools { top: calc(8px + var(--t)); }
-.tool, .look, .tools .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border-radius: 8px; background: var(--glass); box-shadow: none; }
-.tool .icon, .tools .btn .icon { width: 24px; height: 24px; }
-.tool[aria-checked=true] { background: var(--ink); color: #fff; }
-.look { gap: 2px; padding: 0 4px; font-weight: 800; font-size: 14px; line-height: 1; }
-.look span { padding: 6px 6px 4px; border-radius: 5px; color: var(--soft); }
-.look[aria-checked=true] span:first-child, .look[aria-checked=false] span:last-child { background: var(--ink); color: #fff; }
-/* The meter: top left, small. */
-.meter { position: absolute; top: 8px; left: 8px; z-index: 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 44px; min-height: 44px; padding: 3px 7px; border: 0; border-radius: 6px; background: rgba(20, 48, 61, .72); color: #fff; font: 600 11px/14px Overpass, sans-serif; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
+.tools .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border-radius: 8px; background: var(--glass); box-shadow: none; }
+.tools .btn .icon { width: 24px; height: 24px; }
+/* The meter: top left, small, clear of the settings. */
+.meter { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 68px); z-index: 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 44px; min-height: 44px; padding: 3px 7px; border: 0; border-radius: 6px; background: rgba(20, 48, 61, .72); color: #fff; font: 600 11px/14px Overpass, sans-serif; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
 .meter:empty::before { content: '…'; }
 .alone .meter { top: calc(8px + var(--t)); }
-/* Too narrow for it beside the buttons: under them. */
-@container view (max-width: 520px) { .meter { top: 58px; } .alone .meter { top: calc(58px + var(--t)); } }
 /* Narrow, in a group with the call: its first line only, clear of the call's buttons. */
 @container view (max-width: 480px) { .ride:not(.alone) .view:has(.callbtns > *) .meter span + span { display: none; } }
-.meter { max-width: calc(100% - 16px); }
 .meter span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .by { position: absolute; left: 8px; right: 8px; bottom: 6px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .view { --course: 70px; }

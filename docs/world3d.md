@@ -4,10 +4,9 @@ Every route in 3D, from its real surroundings: the ground, the road, the
 houses of the villages and towns, trees where the land has woods, water and
 bridges. The Alpe d’Huez has its 21 hairpins with their signs, the Ballon
 d’Alsace a post every kilometre. It is on unless you choose otherwise, at
-the normal detail. On the way, *3D | 2D* top right over the picture switches
-between it and the drawn road in one tap; the gauge beside it switches the
-[meter](#the-meter), which measures what it costs. Before a ride: *Settings →
-View → World*, *Detail* and *Meter*.
+the normal detail. *Settings → View → World* has 3D or 2D (the drawn road),
+*Detail* and the [meter](#the-meter), which measures what it costs: before a
+ride, and on the way (the button top right, or tap your own name).
 
 It has three levels of detail (*Settings → View → Detail*, in 3D):
 
@@ -342,8 +341,8 @@ That is the case:
 
 ## The meter
 
-Switched on with the gauge top right over the picture, or in *Settings →
-View → Meter* before a ride. Once a second, it shows:
+Switched on in *Settings → View → Meter*, before a ride or on the way. Once
+a second, it shows:
 
 - frames drawn a second;
 - the main thread's time a frame, on average and at most;
@@ -354,8 +353,8 @@ View → Meter* before a ride. Once a second, it shows:
 - the level of detail;
 - how long building took.
 
-Top left, or under the buttons where the picture is narrow; there, in a
-group with the call's buttons, only its first line. Tap it for sharper or
+Top left; on a narrow screen in a group with the call's buttons beside
+it, only its first line. Tap it for sharper or
 coarser: 1, 1.5, 2, … up to the screen's own.
 
 It also measures the drawn road, to compare.

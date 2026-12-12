@@ -82,7 +82,8 @@ try {
   assert.deepEqual(e.errors, []);
   console.log('ok  ride alone: Start shows once the demo trainer is on, without going back');
   // The 3D world on the Alpe, on by default: built meanwhile, then drawn; the
-  // meter, switched on over the picture, says what it costs; 2D and back.
+  // meter, switched on in the settings on the way, says what it costs; 2D
+  // there too, and back.
   const f = await rider(b, 'Jaap', { ftp: 260 });
   await f.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
   await f.page.reload();
@@ -91,19 +92,24 @@ try {
   await f.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: 4000 });
   await f.page.keyboard.press('Escape');
   await f.page.getByRole('button', { name: 'Start', exact: true }).click();
-  const look = f.page.getByRole('switch', { name: '3D-wereld' });
-  assert.equal(await look.getAttribute('aria-checked'), 'true', '3D by default');
-  await f.page.getByRole('switch', { name: 'Meter' }).click();
+  const settings = f.page.getByRole('button', { name: 'Instellingen', exact: true });
+  await settings.click();
+  assert.equal(await f.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
+  await f.page.getByRole('switch', { name: /^Meter/ }).click();
+  await f.page.keyboard.press('Escape');
   await f.page.waitForSelector('canvas.world3d:not([hidden])', { timeout: 20000 });
   await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
   assert.equal(await f.page.evaluate(() => document.querySelector('.ride').classList.contains('photos')), false, 'no photos meanwhile');
-  await look.click();
+  await settings.click();
+  await f.page.getByRole('radio', { name: '2D' }).click();
+  await f.page.keyboard.press('Escape');
   await f.page.waitForFunction(() => !document.querySelector('canvas.world3d') && /^2D/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
-  assert.equal(await look.getAttribute('aria-checked'), 'false');
-  await look.click();
+  await settings.click();
+  await f.page.getByRole('radio', { name: '3D' }).click();
+  await f.page.keyboard.press('Escape');
   await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 20000 });
   assert.deepEqual(f.errors, []);
-  console.log('ok  the 3D world on the Alpe: on by default, built, drawn, the meter says 3D; 2D with a tap, the drawn road, and back');
+  console.log('ok  the 3D world on the Alpe: on by default, built, drawn; the meter on in the settings says 3D; 2D there, the drawn road, and back');
   // Before the ride, in the settings: the world, its detail and the meter.
   // On a phone with a rider along, the meter says all it measures.
   const g = await rider(b, 'Jaap', { ftp: 260 });

@@ -79,12 +79,8 @@ export function rideScreen(app) {
   const google = me.street === 'google' && app.config.google && s.route;
   // The road's heights, when it has them: where I am, and what comes.
   const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z) }) : null;
-  // Over the picture, top right: 3D or 2D where the route has a world, the
-  // meter, the settings.
-  const has3d = !!(s.route && worldOf(s.plan?.route));
-  const look = h('button', { type: 'button', role: 'switch', class: 'look', 'aria-label': T('3D-wereld', '3D world'), onclick: () => { store.set('world3d', store.get('world3d') === false); pickWorld(); } }, h('span', {}, '3D'), h('span', {}, '2D'));
-  const gauge = h('button', { type: 'button', role: 'switch', class: 'tool', 'aria-label': T('Meter', 'Meter'), title: T('Meter: wat het tekenen kost', 'Meter: what drawing costs'), onclick: () => { store.set('meter', store.get('meter') !== true); pickWorld(); } }, icon('gauge'));
-  const tools = h('div', { class: 'tools' }, has3d && look, gauge, gear);
+  // Over the picture, top right: the settings (3D or 2D and the meter are there).
+  const tools = h('div', { class: 'tools' }, gear);
   // The picture fills the screen; all else lies over it.
   const scene = h('div', { class: 'scene' }, google ? frame : streetEl, worldEl);
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') },
@@ -117,8 +113,6 @@ export function rideScreen(app) {
     const wants = store.get('meter') === true;
     if (wants && !meter) view.append((meter = new Meter(() => world3d?.sharper())).el);
     if (!wants && meter) { meter.el.remove(); meter = null; }
-    look.setAttribute('aria-checked', String(store.get('world3d') !== false));
-    gauge.setAttribute('aria-checked', String(wants));
   }
   // The part of the picture the numbers leave free, from the top of the
   // screen: the camera aims at it.

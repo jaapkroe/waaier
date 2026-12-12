@@ -61,7 +61,7 @@ export function profileSheet(app, { first = false, then, riding = false, workout
         h('h3', {}, T('Tijdens het rijden', 'While riding')),
         follows, steep, beeps,
         h('h3', {}, T('Beeld', 'View')), view(true),
-        h('p', { class: 'hint' }, T('Dit alles ook onderweg: met de knop rechtsboven, of tik op je eigen naam. Daar ook 3D of 2D, en de meter, met één tik.', 'All this on the way too: with the button top right, or tap your own name. There too 3D or 2D, and the meter, in one tap.')),
+        h('p', { class: 'hint' }, T('Dit alles ook onderweg: met de knop rechtsboven, of tik op je eigen naam.', 'All this on the way too: with the button top right, or tap your own name.')),
         app.config.google && h('div', { class: 'field tall' }, h('b', {}, T('Straatbeeld', 'Street view')), choice(T('Straatbeeld', 'Street view'), [['free', T('Open foto’s', 'Open photos')], ['google', 'Google']], me.street, v => set({ street: v })),
           h('p', { class: 'hint' }, T('Google heeft bijna elke weg. Het ziet dan wel waar je rijdt.', 'Google has nearly every road, and then sees where you ride.'))),
         app.config.strava && h('div', { class: 'field' }, h('b', {}, 'Strava'), linked() ? btn(T('Ontkoppelen', 'Disconnect'), () => { unlink(); draw(); }) : btn(T('Koppelen', 'Connect'), connect)),

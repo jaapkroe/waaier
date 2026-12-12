@@ -17,8 +17,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   and you take the lead.
 - **Roads**: nine routes, among them the lap of the 2026 nationals, the Alpe
   d’Huez, the Ballon d’Alsace and a lap through Nijmegen over the Waal, or
-  your own GPX. In the route's real surroundings in 3D, or with a tap in 2D:
-  street photos where there are any, else a drawn road. The picture fills
+  your own GPX. In the route's real surroundings in 3D, or in 2D: street
+  photos where there are any, else a drawn road. The picture fills
   the screen, the numbers over it. A height profile shows the
   slope, your VAM, the next climb and how far round; a loop goes round, any
   other road is ridden back, until you stop.
