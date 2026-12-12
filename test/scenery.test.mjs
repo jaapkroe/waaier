@@ -112,6 +112,59 @@ test('the ground is cut to the road: as high, and never through it, also in a ha
   assert.ok(close / all > 0.9, `the ground near the road's height at ${Math.round((close / all) * 100)}%`);
 });
 
+// The vertices of the triangles of one kind: [block, first, count] runs.
+function* triangles(s, kind) {
+  const r = s.runs[kind];
+  for (let i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n += 3) yield [r[i], n];
+}
+
+test('no house stands on the road, though the map has some a few metres off', () => {
+  const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
+  const cells = new Map();
+  for (let d = 0; d < alpe.route.total; d += 2) { const p = place(d), k = `${Math.floor(p.x / 10)},${Math.floor(p.y / 10)}`; (cells.get(k) || cells.set(k, []).get(k)).push(p); }
+  const seen = new Set();
+  for (const [, n] of triangles(s, 'near')) for (let k = 0; k < 3; k++) {
+    const v = s.idx[n + k];
+    if (seen.has(v)) continue;
+    seen.add(v);
+    const x = s.pos[v * 3], y = s.pos[v * 3 + 1], z = s.pos[v * 3 + 2], gx = Math.floor(x / 10), gy = Math.floor(y / 10);
+    for (let a = gx - 1; a <= gx + 1; a++) for (let b = gy - 1; b <= gy + 1; b++) for (const p of cells.get(`${a},${b}`) || []) {
+      assert.ok(Math.hypot(p.x - x, p.y - y) >= 3.5 || z <= p.z + 0.5, `something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
+    }
+  }
+  assert.ok(s.stats.houses.moved > 0 && s.stats.houses.left < s.stats.houses.kept / 100, JSON.stringify(s.stats.houses));
+});
+
+test('in a hairpin the road above shows a bank, never its underside', () => {
+  const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
+  const kinds = [...triangles(s, 'near'), ...triangles(s, 'road')];
+  // From the camera 50 m before each hairpin, to points just under the
+  // edges of the leg above it, 40 to 160 m after: something is in the way.
+  for (const bd of S.hairpins(alpe.route)) {
+    const cam = S.camera(place, bd.d - 50, s.lane + 0.75), Z = z => cam.ground + (z - cam.ground) * S.EX;
+    for (let t = 40; t <= 160; t += 10) for (const e of [-1, 1]) {
+      const U = place(bd.d + t), off = e * 3.65;
+      const dx = U.x + Math.cos(U.dir) * off - cam.x, dy = U.y - Math.sin(U.dir) * off - cam.y, dz = Z(U.z - 0.6) - cam.z, L = Math.hypot(dx, dy, dz);
+      let hit = false;
+      for (const [blk, n] of kinds) {
+        const box = s.boxes.subarray(blk * 6, blk * 6 + 6);
+        if (box[3] < cam.x + Math.min(0, dx) || box[0] > cam.x + Math.max(0, dx) || box[4] < cam.y + Math.min(0, dy) || box[1] > cam.y + Math.max(0, dy)) continue;
+        const [a, b, c] = [0, 1, 2].map(k => { const v = s.idx[n + k] * 3; return [s.pos[v] - cam.x, s.pos[v + 1] - cam.y, Z(s.pos[v + 2]) - cam.z]; });
+        if (Math.max(a[0], b[0], c[0]) < Math.min(0, dx) || Math.min(a[0], b[0], c[0]) > Math.max(0, dx) || Math.max(a[1], b[1], c[1]) < Math.min(0, dy) || Math.min(a[1], b[1], c[1]) > Math.max(0, dy)) continue;
+        // Möller and Trumbore: where the line from the camera meets the triangle.
+        const u = [dx / L, dy / L, dz / L], e1 = b.map((q, i) => q - a[i]), e2 = c.map((q, i) => q - a[i]);
+        const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+        const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+        const pv = cross(u, e2), det = dot(e1, pv);
+        if (Math.abs(det) < 1e-9) continue;
+        const sv = a.map(q => -q), w1 = dot(sv, pv) / det, qv = cross(sv, e1), w2 = dot(u, qv) / det, at2 = dot(e2, qv) / det;
+        if (w1 >= 0 && w2 >= 0 && w1 + w2 <= 1 && at2 > 0.5 && at2 < L - 0.05) { hit = true; break; }
+      }
+      assert.ok(hit, `under the road ${t} m after hairpin ${bd.d}, on its ${e > 0 ? 'right' : 'left'}, in sight`);
+    }
+  }
+});
+
 test('trees stand off the road; the climb has its 21 hairpins and a post every kilometre', () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const road = [];

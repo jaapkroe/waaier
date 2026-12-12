@@ -312,10 +312,14 @@ export function build(world, route) {
   const BUCKET = 25;
   const buckets = new Map();
   road.forEach((p, n) => { const key = `${Math.floor(p.x / BUCKET)},${Math.floor(p.y / BUCKET)}`; (buckets.get(key) || buckets.set(key, []).get(key)).push(n); });
+  // Each sample of the road within R m of (x, y).
+  const around = (x, y, R, fn) => {
+    const r = Math.ceil(R / BUCKET), bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
+    for (let i = bx - r; i <= bx + r; i++) for (let j = by - r; j <= by + r; j++) for (const n of buckets.get(`${i},${j}`) || []) fn(road[n], n);
+  };
   const nearRoad = (x, y, R) => {
     let best = Infinity, at2 = -1;
-    const r = Math.ceil(R / BUCKET), bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
-    for (let i = bx - r; i <= bx + r; i++) for (let j = by - r; j <= by + r; j++) for (const n of buckets.get(`${i},${j}`) || []) { const d = Math.hypot(road[n].x - x, road[n].y - y); if (d < best) { best = d; at2 = n; } }
+    around(x, y, R, (p, n) => { const d = Math.hypot(p.x - x, p.y - y); if (d < best) { best = d; at2 = n; } });
     return { d: best, n: at2 };
   };
 
@@ -548,6 +552,38 @@ export function build(world, route) {
     if (!ok) { keep.push(b); a = b; }
   }
   keep.push(road.length - 1);
+  // The bank under each edge of the road, down to the ground: where the land
+  // falls away, and above all in a hairpin, where the ground between the two
+  // legs stays under the lower one. From below, a road above is a slope of
+  // the land round it, and never its underside: out at 1 down to 1 across
+  // till it meets the ground. Where another stretch of the road comes near
+  // first, it ends there, steeper: a wall of stone.
+  const STONE = hex('#a8a296');
+  const across = (p, off) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off];
+  const otherLeg = (x, y, d) => { let hit = false; around(x, y, 10, p => { if (!hit && Math.abs(p.d - d) > 40 && Math.hypot(p.x - x, p.y - y) < p.q.w / 2 + 1) hit = true; }); return hit; };
+  const banks = new Map();
+  const bankOf = (n, e) => {
+    const key = n * 2 + (e > 0 ? 1 : 0);
+    if (banks.has(key)) return banks.get(key);
+    const p = road[n], o0 = p.q.w / 2 + 0.45;
+    let s = 0.5, z = 0;
+    for (; s <= 30; s += 0.5) {
+      const [x, y] = across(p, e * (o0 + s)), g = G.at(x, y);
+      if (otherLeg(x, y, p.d)) { s = Math.max(0.5, s - 0.5); z = G.at(...across(p, e * (o0 + s))); break; }
+      z = g;
+      if (p.z - s <= g) break;
+    }
+    s = Math.min(s, 30);
+    // A hand into the ground, so no slit shows between the two.
+    z = Math.min(z, p.z) - 0.4;
+    const [x, y] = across(p, e * (o0 + s)), drop = p.z - z;
+    const h = Math.hypot(drop * EX, s), nx = (Math.cos(p.dir) * e * drop * EX) / h, ny = (-Math.sin(p.dir) * e * drop * EX) / h, nz = s / h;
+    const c = colour(x, y, z, 2.5, nx, ny, nz, 0), l = light(nx, ny, nz);
+    const t = smooth(3, 6, drop / s) * smooth(1, 2, drop);
+    const out = { o0, o1: o0 + s, z, drop, c: c.map((v, i) => v + (STONE[i] * l - v) * t) };
+    banks.set(key, out);
+    return out;
+  };
   for (let n = 0; n + 1 < keep.length; n++) {
     const A = road[keep[n]], B = road[keep[n + 1]];
     const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2);
@@ -562,6 +598,14 @@ export function build(world, route) {
     strip(m, -wa - 0.45, -wa, -wb - 0.45, -wb, verge);
     strip(m, wa, wa + 0.45, wb, wb + 0.45, verge);
     strip(m, -wa, wa, -wb, wb, tone(B.q.colour));
+    // The banks, where there is more than a hand of them to see.
+    for (const e of [-1, 1]) {
+      const p = bankOf(keep[n], e), q = bankOf(keep[n + 1], e);
+      if (p.drop < 0.7 && q.drop < 0.7) continue;
+      const pts = [[...across(A, e * p.o0), A.z], [...across(A, e * p.o1), p.z], [...across(B, e * q.o1), q.z], [...across(B, e * q.o0), B.z]];
+      const v = pts.map(([x, y, z], i) => { const c = i < 2 ? p.c : q.c; grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2]); });
+      m.quad(v[0], v[1], v[2], v[3]);
+    }
     if (B.q.edge) { strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, white); strip(mk, wa - 0.3, wa - 0.18, wb - 0.3, wb - 0.18, white); }
     // A low stone wall where the ground falls away beside a mountain road,
     // but not inside a hairpin.
@@ -621,8 +665,38 @@ export function build(world, route) {
 
   // ---------- houses, where they stand ----------
   const PITCHED = new Set(['gabled', 'hipped', 'pyramidal', 'gambrel', 'mansard']);
-  for (const [hx, hy, len, wid, ang, ht, roof, kind] of world.houses || []) {
+  // Never on the road: the map's houses and the route's line can lie a few
+  // metres apart. How far a house at (x, y) stands into the road and its
+  // verge (and 1 m beyond), and the bit of road it stands in most.
+  const into = (x, y, len, wid, ca, sa) => {
+    let most = 0, at2 = null;
+    around(x, y, Math.hypot(len, wid) / 2 + 12, p => {
+      const dx = p.x - x, dy = p.y - y, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
+      const by = p.q.w / 2 + 1.5 - Math.hypot(Math.max(0, Math.abs(u) - len / 2), Math.max(0, Math.abs(v) - wid / 2));
+      if (by > most) { most = by; at2 = p; }
+    });
+    return { most, at: at2 };
+  };
+  const houses = { kept: 0, moved: 0, left: 0 };
+  for (let [hx, hy, len, wid, ang, ht, roof, kind] of world.houses || []) {
     if (!near.inside(hx, hy)) continue;
+    {
+      // A church's tower stands out over its corner.
+      const tower = kind === 'church' || kind === 'chapel' ? 3.2 : 0;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      let hit = into(hx, hy, len + tower, wid + tower, ca, sa);
+      // A little in: moved off, straight away from the road. Far in, or still
+      // in after (in a hairpin, into the other leg): left out.
+      if (hit.most > 0 && hit.most <= 4) {
+        const p = hit.at, rx = Math.cos(p.dir), ry = -Math.sin(p.dir), e = (hx - p.x) * rx + (hy - p.y) * ry >= 0 ? 1 : -1;
+        hx += e * rx * (hit.most + 0.2);
+        hy += e * ry * (hit.most + 0.2);
+        hit = into(hx, hy, len + tower, wid + tower, ca, sa);
+        if (hit.most <= 0) houses.moved++;
+      }
+      if (hit.most > 0) { houses.left++; continue; }
+      houses.kept++;
+    }
     const b = blockAt(hx, hy);
     const m = meshOf(b, 'near');
     const ca = Math.cos(ang), sa = Math.sin(ang);
@@ -780,6 +854,6 @@ export function build(world, route) {
     lat0: world.lat0, lon0: world.lon0, style, fog: world.fog || 3500, by: world.by || '',
     // m right of the middle of the road, where the riders' path would be
     lane: Math.max(0, road.map(p => p.q.w).sort((a, b) => a - b)[road.length >> 1] / 2 - 1.9),
-    stats: { vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, ms: Date.now() - t0 },
+    stats: { vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, houses, ms: Date.now() - t0 },
   };
 }

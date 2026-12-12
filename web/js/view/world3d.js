@@ -348,7 +348,7 @@ export class World3D {
       if (Math.abs(g.x - cam.x) > 400 || Math.abs(g.y - cam.y) > 400) continue;
       const q = view.project(g.x, g.y, g.z);
       if (!q || q[3] < 2 || q[0] < -100 || q[0] > w + 100 || hidden(ground, cam, g.x, g.y, g.z + 2)) continue;
-      items.push({ depth: q[2], fn: () => (g.kind === 'bend' ? bendSign(ctx, q, g.n, g.ele) : kmPost(ctx, q, g.left, g.grade)) });
+      items.push({ depth: q[2], fn: () => (g.kind === 'bend' ? bendSign(ctx, q, g.n, g.ele, w) : kmPost(ctx, q, g.left, g.grade)) });
     }
     const yaw = (cam.yaw * 180) / Math.PI;
     const shown = [];
@@ -454,20 +454,31 @@ function sideways(ctx, x, y, k, r, a, dir, sq) {
 
 // The sign at each hairpin of the Alpe: its number, counted down to the
 // top, and how high it is (as on the real ones).
-function bendSign(ctx, [x, y, , k], n, ele) {
+function bendSign(ctx, [x, y, , k], n, ele, w) {
+  // The board wholly in the picture, and still on its post: else none.
+  const bw = 1.5 * k;
+  const lo = Math.max(4 + bw / 2, x - bw / 2 + 0.08 * k), hi = Math.min(w - 4 - bw / 2, x + bw / 2 - 0.08 * k);
+  if (lo > hi) return;
+  const bx = Math.min(hi, Math.max(lo, x));
   ctx.fillStyle = '#d8d8d8';
   ctx.fillRect(x - 0.05 * k, y - 2.3 * k, 0.1 * k, 2.3 * k);
   ctx.fillStyle = '#1f4e8c';
   ctx.beginPath();
-  ctx.roundRect(x - 0.6 * k, y - 2.95 * k, 1.2 * k, 0.8 * k, 0.07 * k);
+  ctx.roundRect(bx - bw / 2, y - 2.95 * k, bw, 0.8 * k, 0.07 * k);
   ctx.fill();
   if (k < 14) return;
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
-  ctx.font = `800 ${0.33 * k}px Overpass, sans-serif`;
-  ctx.fillText(`Virage ${n}`, x, y - 2.58 * k);
-  ctx.font = `600 ${0.19 * k}px Overpass, sans-serif`;
-  ctx.fillText(`alt. ${ele} m`, x, y - 2.31 * k);
+  fit(ctx, `Virage ${n}`, 800, 0.33 * k, bw * 0.86, bx, y - 2.58 * k);
+  fit(ctx, `alt. ${ele} m`, 600, 0.19 * k, bw * 0.86, bx, y - 2.31 * k);
+}
+
+// A line of text no wider than room: smaller where it has to be.
+function fit(ctx, text, weight, size, room, x, y) {
+  ctx.font = `${weight} ${size}px Overpass, sans-serif`;
+  const tw = ctx.measureText(text).width;
+  if (tw > room) ctx.font = `${weight} ${(size * room) / tw}px Overpass, sans-serif`;
+  ctx.fillText(text, x, y);
 }
 
 // A kilometre post: how far to the top, and how steep the next kilometre.
@@ -481,8 +492,6 @@ function kmPost(ctx, [x, y, , k], left, grade) {
   if (k < 16) return;
   ctx.fillStyle = '#14303d';
   ctx.textAlign = 'center';
-  ctx.font = `800 ${0.2 * k}px Overpass, sans-serif`;
-  ctx.fillText(`${left} km`, x, y - 0.55 * k);
-  ctx.font = `600 ${0.13 * k}px Overpass, sans-serif`;
-  ctx.fillText(`${grade.toFixed(1).replace('.', ',')}%`, x, y - 0.32 * k);
+  fit(ctx, `${left} km`, 800, 0.2 * k, 0.38 * k, x, y - 0.55 * k);
+  fit(ctx, `${grade.toFixed(1).replace('.', ',')}%`, 600, 0.13 * k, 0.38 * k, x, y - 0.32 * k);
 }

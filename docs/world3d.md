@@ -51,6 +51,11 @@ than 3 cm off). Each section has:
 - the asphalt, 6.4 m wide, with verges and edge lines;
 - a dash down the middle, 3 m in every 12;
 - a low stone wall where the land falls away, but not on the inside of a hairpin.
+- a bank under each edge, down to the ground where the land falls away: out
+  at 1 in 1, in the colour of the land; where another leg of the road comes
+  first, it ends there, steeper, as a stone wall. Without it, the leg above
+  a hairpin hangs in the air over the ground kept under the leg below (see
+  3 below), and from below you see its underside.
 
 **The ground.**
 
@@ -84,6 +89,11 @@ per frame. Each corner gets:
 - rock where it is steep, and snow from 2850 m;
 - the sun from the south-west.
 
+**Houses.** From the map, which can lie a few metres off the route's line.
+A house that stands into the road, or within 1 m of its verge, is moved
+straight off it, if that is 4 m or less; else it is left out. On the Alpe
+that moves 26 of some 1000 and leaves out 4.
+
 **Trees.** As dense as the land has woods, out to 900 m. Within 5 m of the
 road's edge there are none, nor on a steep cut beside it. They are kept in
 groves of 400 m.
@@ -95,7 +105,7 @@ groves of 400 m.
 - the near ground and houses;
 - the far ground.
 
-For the Alpe that comes to 380 000 corners, 390 000 triangles and 23 000
+For the Alpe that comes to 390 000 corners, 395 000 triangles and 23 000
 trees, built in 0.6 s on a computer, a few seconds on a phone. The data goes to the page as typed arrays,
 handed over without a copy.
 
@@ -104,6 +114,9 @@ handed over without a copy.
 One WebGL2 canvas, under the drawn world's 2D canvas. The riders, the signs
 and the names go on the 2D canvas as before, with the same rider; a rider in
 a bend is drawn from the side.
+A hairpin's board stays wholly in the picture while its post is, by
+sliding along its post, and its text is made smaller where it would not fit
+on it. A name over a rider stays in the picture too.
 
 The camera:
 

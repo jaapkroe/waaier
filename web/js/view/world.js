@@ -418,6 +418,10 @@ export function tag(ctx, x, y, k, r, taken) {
   ctx.textAlign = 'center';
   const w = ctx.measureText(r.name).width + size;
   const top = y - 1.85 * k - size;
+  // Wholly in the picture, over a rider who is in it.
+  const room = ctx.canvas.clientWidth || Infinity;
+  if (x < 0 || x > room) return;
+  x = Math.max(w / 2 + 4, Math.min(room - w / 2 - 4, x));
   if (taken.some(t => Math.abs(t.x - x) < (t.w + w) / 2 + 2 && Math.abs(t.top - top) < size * 1.6)) return;
   taken.push({ x, w, top });
   ctx.fillStyle = r.lead ? '#ffd23f' : '#fff';
