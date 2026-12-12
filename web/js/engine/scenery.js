@@ -24,7 +24,7 @@ const GROVE = 400;
 const SUN = (() => { const s = [-0.35, -0.55, 0.75]; const n = Math.hypot(...s); return s.map(v => v / n); })();
 const AMB = 0.62;     // the light in the shade
 
-const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK] = [...Array(15).keys()];
+const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB] = [...Array(16).keys()];
 
 const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -50,14 +50,14 @@ const GROUND = {
   [FOREST]: ['#4f8a55', '#5f9a5c', 1], [HEATH]: ['#94876a', '#a07f97', 1], [SAND]: ['#ebdcae', '#ebdcae', 0],
   [ROCK]: ['#a29d95', '#b9b4aa', 1], [TOWN]: ['#b5cf98', '#c9d1b0', 1], [PAVED]: ['#c9c6be', '#c9c6be', 0],
   [WATER]: ['#79b6d8', '#79b6d8', 0], [SEA]: ['#5d9cc6', '#6eaad0', 1], [SNOW]: ['#f3f6f9', '#f3f6f9', 0],
-  [WET]: ['#9cc4a4', '#9cc4a4', 0], [ORCHARD]: ['#b7d58a', '#b7d58a', 0],
+  [WET]: ['#9cc4a4', '#9cc4a4', 0], [ORCHARD]: ['#b7d58a', '#b7d58a', 0], [SCRUB]: ['#8fa86c', '#a1b57c', 1],
 };
 for (const k in GROUND) GROUND[k] = [hex(GROUND[k][0]), hex(GROUND[k][1]), GROUND[k][2]];
 const FIELDS = ['#e3d28f', '#a8cf7e', '#c8d98a', '#b6d38c', '#d9c27c'].map(hex);
 // Adds the colour of ground of class k, times wt, to acc.
-function paint(acc, k, n, wt) {
+function paint(acc, k, n, wt, own = GROUND) {
   if (k === FARM) { const c = FIELDS[Math.min(4, Math.floor(n * 5))]; acc[0] += c[0] * wt; acc[1] += c[1] * wt; acc[2] += c[2] * wt; return; }
-  const [a, b, m] = GROUND[k] || GROUND[GRASS];
+  const [a, b, m] = own[k] || GROUND[k] || GROUND[GRASS];
   const t = n * m;
   for (let i = 0; i < 3; i++) acc[i] += (a[i] + (b[i] - a[i]) * t) * wt;
 }
@@ -67,7 +67,14 @@ const STYLE = {
   nl: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: '#c65d49', road: '#7d8188', verge: '#d9dfcf' },
   marl: { walls: ['#e6d5a2', '#dccb93', '#efe3bd', '#d9c48a', '#c7876a'], roofs: ['#4f5560', '#5a5c66', '#6b4f44'], path: '#c65d49', road: '#7a7e86', verge: '#d9dfcf' },
   alps: { walls: ['#efe8da', '#e5dccb', '#d9cbb2', '#f4efe4', '#c9b79a'], roofs: ['#5e6066', '#6c6e75', '#80664f'], path: '#8a8d93', road: '#7c7f86', verge: '#b9b2a2' },
+  // Rendered walls in pale colours, roofs of red-brown tiles.
+  vosges: { walls: ['#eee5d3', '#e7d6bb', '#f3ecdc', '#dcc7a6', '#e6d3c3'], roofs: ['#9b4b36', '#8a4232', '#6f5a51', '#5e6066'], path: '#8a8d93', road: '#7c7f86', verge: '#b9b2a2' },
+  // Dutch, by the sea: its scrub is dune grass and buckthorn, not heather in
+  // bloom; its bare ground sand, not rock.
+  coast: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: '#c65d49', road: '#7d8188', verge: '#d9dfcf',
+    ground: { [HEATH]: ['#a9b489', '#bcc095', 1], [SCRUB]: ['#a3ad80', '#b4b98e', 1], [ROCK]: ['#d3caa9', '#ddd5b8', 1] } },
 };
+for (const s of Object.values(STYLE)) for (const k in s.ground || {}) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
 
 // ---------- the packed data ----------
 
@@ -149,27 +156,30 @@ class Many {
 // ---------- the road ----------
 
 // How wide the route's own road is, and how it is marked.
+// Mountains: grey roads, no red cycle paths; walls where the land falls away.
+const MOUNTAINS = new Set(['alps', 'vosges']);
+
 function roadOf([k, surf], style) {
-  const S = STYLE[style];
+  const S = STYLE[style], hill = MOUNTAINS.has(style);
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass/.test(surf);
-  if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: style === 'alps' ? S.road : S.path, mid: true, edge: false };
+  if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mid: true, edge: false };
   if (k === 'track') return { w: 3, colour: loose ? '#bfa983' : '#8b8e93', mid: false, edge: false };
   if (k === 'primary' || k === 'trunk') return { w: 7, colour: S.road, mid: true, edge: true };
   if (k === 'secondary') return { w: 6.4, colour: S.road, mid: true, edge: true };
   if (k === 'tertiary') return { w: 5.8, colour: S.road, mid: true, edge: true };
   if (k === 'residential' || k === 'living_street' || k === 'unclassified') return { w: 5, colour: S.road, mid: false, edge: false };
   if (k === 'service') return { w: 3.6, colour: S.road, mid: false, edge: false };
-  return { w: style === 'alps' ? 6.4 : 3.4, colour: style === 'alps' ? S.road : S.path, mid: true, edge: style === 'alps' };
+  return { w: hill ? 6.4 : 3.4, colour: hill ? S.road : S.path, mid: true, edge: hill };
 }
 
 // The roads and paths beside it: narrower, and a pavement is no red cycle path.
 function sideOf([k, surf], style) {
-  const S = STYLE[style];
+  const S = STYLE[style], hill = MOUNTAINS.has(style);
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass|sand/.test(surf);
-  if (k === 'cycleway') return { w: 2.4, colour: style === 'alps' ? S.road : S.path };
+  if (k === 'cycleway') return { w: 2.4, colour: hill ? S.road : S.path };
   if (k === 'footway' || k === 'pedestrian' || k === 'steps' || k === 'sidewalk') return { w: 1.6, colour: '#cbc5b9' };
-  if (k === 'path' || k === 'bridleway') return { w: style === 'alps' ? 1 : 1.4, colour: style === 'alps' ? '#aaa684' : loose || !surf ? '#c8b48d' : '#cbc5b9' };
-  if (k === 'track') return { w: 2.6, colour: style === 'alps' ? '#aaa684' : loose || !surf ? '#bba57f' : '#8b8e93' };
+  if (k === 'path' || k === 'bridleway') return { w: hill ? 1 : 1.4, colour: hill ? '#aaa684' : loose || !surf ? '#c8b48d' : '#cbc5b9' };
+  if (k === 'track') return { w: 2.6, colour: hill ? '#aaa684' : loose || !surf ? '#bba57f' : '#8b8e93' };
   return roadOf([k, surf], style);
 }
 
@@ -205,15 +215,22 @@ export function placer(route, lat0, lon0) {
   const kx = M * Math.cos((lat0 * Math.PI) / 180), n = route.n;
   const X = Float64Array.from(route.lon, v => (v - lon0) * kx), Y = Float64Array.from(route.lat, v => (v - lat0) * M);
   const k = i => (route.loop ? (((i % (n - 1)) + (n - 1)) % (n - 1)) : Math.max(0, Math.min(n - 1, i)));
-  return d => {
+  const fn = d => {
     const p = at(route, d);
     const u = p.x / route.step, i = Math.min(n - 2, Math.floor(u)), f = u - i, f2 = f * f, f3 = f2 * f;
     const a = k(i - 1), b = k(i), c = k(i + 1), e = k(i + 2);
     const pos = (A, B, C, D) => 0.5 * (2 * B + (C - A) * f + (2 * A - 5 * B + 4 * C - D) * f2 + (3 * B - A - 3 * C + D) * f3);
     const slope = (A, B, C, D) => 0.5 * (C - A + 2 * (2 * A - 5 * B + 4 * C - D) * f + 3 * (3 * B - A - 3 * C + D) * f2);
-    const dir = Math.atan2(slope(X[a], X[b], X[c], X[e]), slope(Y[a], Y[b], Y[c], Y[e])) + (p.back ? Math.PI : 0);
+    let sx = slope(X[a], X[b], X[c], X[e]), sy = slope(Y[a], Y[b], Y[c], Y[e]);
+    // On the point where the road turns back on itself (the start of a lap
+    // with a stem out and back), no way: then the way to the next point.
+    if (Math.abs(sx) + Math.abs(sy) < 1e-6) { sx = X[c] - X[b]; sy = Y[c] - Y[b]; }
+    const dir = Math.atan2(sx, sy) + (p.back ? Math.PI : 0);
     return { x: pos(X[a], X[b], X[c], X[e]), y: pos(Y[a], Y[b], Y[c], Y[e]), z: p.ele, dir };
   };
+  fn.loop = route.loop;
+  fn.total = route.total;
+  return fn;
 }
 
 // The camera for a rider at d, eye m right of the middle: on the road behind,
@@ -221,7 +238,15 @@ export function placer(route, lat0, lon0) {
 // with the road. It turns after the road softly (was: the camera dt s ago),
 // and into a bend no further than `room` rad past me, so I stay in sight.
 export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3) {
-  const c = place(Math.max(0, d - BACK)), t = place(d + LOOK), me = place(d);
+  // At the start: on a loop, on the end of the lap, if that runs on into
+  // the start; else (a road, a lap that ends back down its stem) on the
+  // line back from the road's first metre.
+  let c = d >= BACK ? place(d - BACK) : null;
+  if (!c) {
+    const s = place(0), end = place.loop ? place(d - BACK + place.total) : null;
+    c = end && Math.abs(wrap(end.dir - s.dir)) < 1 ? end : { ...s, x: s.x - Math.sin(s.dir) * (BACK - d), y: s.y - Math.cos(s.dir) * (BACK - d) };
+  }
+  const t = place(d + LOOK), me = place(d);
   const toMe = Math.atan2(me.x - c.x, me.y - c.y);
   const want = toMe + Math.max(-room, Math.min(room, wrap(Math.atan2(t.x - c.x, t.y - c.y) - toMe)));
   const up = Math.atan2((t.z - c.z) * EX - UP + 1, Math.hypot(t.x - c.x, t.y - c.y)) - DOWN;
@@ -297,7 +322,10 @@ export function sight(view, cam, box, o = 0) {
 export function build(world, route) {
   const t0 = Date.now();
   const style = world.style || 'nl';
-  const S = STYLE[style];
+  const S = STYLE[style], hill = MOUNTAINS.has(style);
+  // Which signs stand along it: the numbered hairpins of the Alpe ('bends'),
+  // a post every kilometre of a climb ('km').
+  const signsOf = new Set((world.signs ?? (style === 'alps' ? 'bends km' : '')).split(' '));
   const { near, cls, far } = world;
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
 
@@ -328,13 +356,30 @@ export function build(world, route) {
   const R = 45;
   const N = near.w * near.h;
   const dist = new Float32Array(N).fill(1e9), top = new Float32Array(N), from = new Float32Array(N), cap = new Float32Array(N).fill(Infinity);
+  const zn = new Float32Array(N);
   for (const p of road) {
     const ci = (p.x - near.x0) / near.cell - 0.5, cj = (near.y1 - p.y) / near.cell - 0.5, r = Math.ceil(R / near.cell);
     for (let j = Math.max(0, Math.floor(cj) - r); j <= Math.min(near.h - 1, Math.ceil(cj) + r); j++) {
       for (let i = Math.max(0, Math.floor(ci) - r); i <= Math.min(near.w - 1, Math.ceil(ci) + r); i++) {
         const dd = Math.hypot((i - ci) * near.cell, (j - cj) * near.cell), k = j * near.w + i;
         // Under the road itself a hand lower, so it never shows through between samples.
-        if (dd < dist[k]) { dist[k] = dd; top[k] = p.z - (dd < p.q.w / 2 + 3 ? 0.2 : 0); from[k] = p.d; }
+        if (dd < dist[k]) { dist[k] = dd; top[k] = p.z - (dd < p.q.w / 2 + 3 ? 0.2 : 0); from[k] = p.d; zn[k] = p.z; }
+      }
+    }
+  }
+  // The ground between four samples is drawn straight between them: one of
+  // them 10 m up the bank of a cutting lifts the grass through the road's
+  // edge. Each sample of a square the road crosses stays a hand under it.
+  for (const p of road) {
+    const half = p.q.w / 2 + 0.45, n = Math.ceil((2 * half) / (near.cell / 3));
+    for (let s = 0; s <= n; s++) {
+      const o = -half + (2 * half * s) / n;
+      const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
+      const i0 = Math.floor((x - near.x0) / near.cell - 0.5), j0 = Math.floor((near.y1 - y) / near.cell - 0.5);
+      for (const [i, j] of [[i0, j0], [i0 + 1, j0], [i0, j0 + 1], [i0 + 1, j0 + 1]]) {
+        if (i < 0 || j < 0 || i >= near.w || j >= near.h) continue;
+        const k = j * near.w + i;
+        cap[k] = Math.min(cap[k], zn[k] - 0.2);
       }
     }
   }
@@ -446,10 +491,10 @@ export function build(world, route) {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       let k = cls.nearest(x + a * foot + wx, y + b * foot + wy);
       if (k < 0) { outside++; k = z > 1950 ? MEADOW : FOREST; }
-      if (k === HEATH && style === 'alps') k = MEADOW; // alpine scrub, not heather
-      if (k === FOREST || k === MEADOW || k === GRASS) wild++;
+      if ((k === HEATH || k === SCRUB) && hill) k = MEADOW; // mountain scrub and pasture, not heather
+      if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB) wild++;
       if (wet(k)) water++;
-      paint(acc, k, k === FARM ? n70 : n25, 1 / 9);
+      paint(acc, k, k === FARM ? n70 : n25, 1 / 9, S.ground);
     }
     const steep = 1 - nz;
     let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : 0;
@@ -552,6 +597,12 @@ export function build(world, route) {
     if (!ok) { keep.push(b); a = b; }
   }
   keep.push(road.length - 1);
+  // Where the road has been ridden before, more than 40 m back (out and
+  // back, or a lap's end on its start): it is there already, drawn once.
+  const twice = road.map(A => { let hit = false; around(A.x, A.y, 2, p => { if (!hit && p.d < A.d - 40 && Math.hypot(p.x - A.x, p.y - A.y) < 1) hit = true; }); return hit; });
+  // Water beside the road, 1 m off its verge: a bridge, or a quay.
+  const wetBy = (p, e) => wet(cls.nearest(...across(p, e * (p.q.w / 2 + 1.45))));
+  const CONCRETE = hex('#bdbab2');
   // The bank under each edge of the road, down to the ground: where the land
   // falls away, and above all in a hairpin, where the ground between the two
   // legs stays under the lower one. From below, a road above is a slope of
@@ -560,16 +611,26 @@ export function build(world, route) {
   // first, it ends there, steeper: a wall of stone.
   const STONE = hex('#a8a296');
   const across = (p, off) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off];
-  const otherLeg = (x, y, d) => { let hit = false; around(x, y, 10, p => { if (!hit && Math.abs(p.d - d) > 40 && Math.hypot(p.x - x, p.y - y) < p.q.w / 2 + 1) hit = true; }); return hit; };
+  const otherLeg = (x, y, d) => { let hit = null; around(x, y, 10, p => { if (!hit && Math.abs(p.d - d) > 40 && Math.hypot(p.x - x, p.y - y) < p.q.w / 2 + 1) hit = p; }); return hit; };
   const banks = new Map();
   const bankOf = (n, e) => {
     const key = n * 2 + (e > 0 ? 1 : 0);
     if (banks.has(key)) return banks.get(key);
     const p = road[n], o0 = p.q.w / 2 + 0.45;
+    // Over water the edge of a deck, or of a quay: 1.1 m of concrete, straight down.
+    if (wetBy(p, e)) {
+      const l = light(Math.cos(p.dir) * e, -Math.sin(p.dir) * e, 0);
+      const out = { o0, o1: o0 + 0.05, z: p.z - 1.1, drop: 1.1, c: CONCRETE.map(v => v * l) };
+      banks.set(key, out);
+      return out;
+    }
     let s = 0.5, z = 0;
     for (; s <= 30; s += 0.5) {
       const [x, y] = across(p, e * (o0 + s)), g = G.at(x, y);
-      if (otherLeg(x, y, p.d)) { s = Math.max(0.5, s - 0.5); z = G.at(...across(p, e * (o0 + s))); break; }
+      const leg = otherLeg(x, y, p.d);
+      // Beside it, as high (out and back a few metres apart): no bank between.
+      if (leg && Math.abs(leg.z - p.z) < 1) { s = 0.5; z = p.z; break; }
+      if (leg) { s = Math.max(0.5, s - 0.5); z = G.at(...across(p, e * (o0 + s))); break; }
       z = g;
       if (p.z - s <= g) break;
     }
@@ -586,6 +647,7 @@ export function build(world, route) {
   };
   for (let n = 0; n + 1 < keep.length; n++) {
     const A = road[keep[n]], B = road[keep[n + 1]];
+    if (twice[keep[n]] && twice[keep[n + 1]]) continue;
     const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2);
     const m = meshOf(b, 'road'), mk = meshOf(b, 'mark');
     const side = (p, off, dz = 0) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, p.z + dz];
@@ -609,7 +671,7 @@ export function build(world, route) {
     if (B.q.edge) { strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, white); strip(mk, wa - 0.3, wa - 0.18, wb - 0.3, wb - 0.18, white); }
     // A low stone wall where the ground falls away beside a mountain road,
     // but not inside a hairpin.
-    if (style === 'alps') {
+    if (hill) {
       const bend = turn(at(route, Math.max(0, A.d - 8)).dir, at(route, Math.min(route.total, A.d + 8)).dir);
       for (const e of [-1, 1]) {
         if (Math.abs(bend) > 25 && Math.sign(bend) === e) continue;
@@ -626,13 +688,27 @@ export function build(world, route) {
         face(w0, w1, v0, v1, 0.6, 0.6, 1);  // the top
         face(w1, w1, v1, v1, 0.6, -1.5, 0.7); // facing away, down the slope
       }
+    } else {
+      // Over water, a parapet of concrete each side.
+      for (const e of [-1, 1]) {
+        if (!wetBy(A, e) || !wetBy(B, e)) continue;
+        const w0 = e * (wa + 0.3), w1 = e * (wa + 0.5), v0 = e * (wb + 0.3), v1 = e * (wb + 0.5);
+        const face = (o0, o1, p0, p1, z0, z1, k) => {
+          const pts = [side(A, o0, z0), side(A, o1, z1), side(B, p1, z1), side(B, p0, z0)];
+          const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, CONCRETE[0] * k, CONCRETE[1] * k, CONCRETE[2] * k); });
+          m.quad(v[0], v[1], v[2], v[3]);
+        };
+        face(w0, w0, v0, v0, 0, 1.05, 0.85);
+        face(w0, w1, v0, v1, 1.05, 1.05, 1);
+        face(w1, w1, v1, v1, 1.05, -1.1, 0.75);
+      }
     }
   }
 
   // The dashes down the middle: 3 m of every 12.
   for (let n = 0; n < road.length; n++) {
     const A = road[n];
-    if (!A.q.mid || A.d % 12 >= ROAD_STEP - 1e-6 || n + 1 >= road.length) continue;
+    if (!A.q.mid || twice[n] || A.d % 12 >= ROAD_STEP - 1e-6 || n + 1 >= road.length) continue;
     const B = road[Math.min(road.length - 1, n + 1)], C = road[Math.min(road.length - 1, n + 2)];
     const E = { ...B, x: B.x + (C.x - B.x) * 0.2, y: B.y + (C.y - B.y) * 0.2, z: B.z + (C.z - B.z) * 0.2 };
     const b = blockAt((A.x + E.x) / 2, (A.y + E.y) / 2);
@@ -642,9 +718,24 @@ export function build(world, route) {
   }
 
   // Other roads and paths, on the ground; not where they run under ours.
-  for (const [k, surf, pts] of world.roads || []) {
+  // A bridge not on the ground but at its deck: beside ours (the road over
+  // the same bridge) as high as ours, else straight from end to end.
+  for (const [k, surf, pts, bridge] of world.roads || []) {
     const q = sideOf([k, surf], style);
     const c = hex(q.colour).map(v => v * sun);
+    let zOf = (x, y) => G.at(x, y);
+    if (bridge) {
+      const run = [0];
+      for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const z0 = G.at(...pts[0]), z1 = G.at(...pts.at(-1)), all = run.at(-1) || 1;
+      zOf = (x, y) => {
+        const hit = nearRoad(x, y, 30);
+        if (hit.n >= 0) return road[hit.n].z - 0.05;
+        let best = 0, bd = Infinity;
+        for (let i = 0; i < pts.length; i++) { const dd = Math.hypot(pts[i][0] - x, pts[i][1] - y); if (dd < bd) { bd = dd; best = run[i]; } }
+        return z0 + ((z1 - z0) * best) / all;
+      };
+    }
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
       const len = Math.hypot(x1 - x0, y1 - y0);
@@ -656,7 +747,7 @@ export function build(world, route) {
         if (!near.inside(ax, ay) || D((ax + bx) / 2, (ay + by) / 2) < q.w / 2 + 6) continue;
         const b = blockAt((ax + bx) / 2, (ay + by) / 2);
         const m = meshOf(b, 'road');
-        const za = G.at(ax, ay), zb = G.at(bx, by);
+        const za = zOf(ax, ay), zb = zOf(bx, by);
         const v = [[ax - rx * hw, ay - ry * hw, za], [bx - rx * hw, by - ry * hw, zb], [bx + rx * hw, by + ry * hw, zb], [ax + rx * hw, ay + ry * hw, za]].map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2]); });
         m.quad(v[0], v[1], v[2], v[3]);
       }
@@ -701,7 +792,10 @@ export function build(world, route) {
     const m = meshOf(b, 'near');
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const corners = [[-len / 2, -wid / 2], [len / 2, -wid / 2], [len / 2, wid / 2], [-len / 2, wid / 2]].map(([u, v]) => [hx + u * ca - v * sa, hy + u * sa + v * ca]);
-    const inWater = wet(cls.nearest(hx, hy));
+    // In the water, or out in it with water both sides, or a works building
+    // by it (the piers of a storm barrier, a lock): concrete, with a flat top.
+    const r = Math.max(len, wid) / 2 + 6, wa = (a, c) => wet(cls.nearest(hx + a, hy + c));
+    const inWater = wet(cls.nearest(hx, hy)) || (wa(r, 0) && wa(-r, 0)) || (wa(0, r) && wa(0, -r)) || (kind === 'service' && (wa(r, 0) || wa(-r, 0) || wa(0, r) || wa(0, -r)));
     const z0 = Math.min(...corners.map(([x, y]) => G.at(x, y))) - 0.3;
     const pitched = !inWater && PITCHED.has(roof);
     const rh = pitched ? Math.min(6, wid * 0.42) : 0;
@@ -749,7 +843,7 @@ export function build(world, route) {
   // ---------- trees: the real ones, and what the land grows ----------
   // Close to the road as dense as the land is; further off fewer but as
   // many as it takes to look like a wood; none beyond 900 m.
-  const DENSE = { [FOREST]: 0.55, [PARK]: 0.07, [TOWN]: 0.05, [MEADOW]: 0.008, [GRASS]: 0.02, [FARM]: 0.003, [HEATH]: 0.035, [ORCHARD]: 0.35, [WET]: 0.04 };
+  const DENSE = { [FOREST]: 0.55, [PARK]: 0.07, [TOWN]: 0.05, [MEADOW]: 0.008, [GRASS]: 0.02, [FARM]: 0.003, [HEATH]: 0.035, [SCRUB]: 0.06, [ORCHARD]: 0.35, [WET]: 0.04 };
   const LEAF = { pine: ['#3f7356', '#4c8462', '#5b9470'].map(hex), broad: ['#5f9a5c', '#6aa562', '#558f55'].map(hex), birch: [hex('#8fbf6a')] };
   let treeCount = 0;
   const plant = (x, y, kind, size, seed) => {
@@ -784,7 +878,7 @@ export function build(world, route) {
         const k = cls.nearest(x, y);
         if (hash2(gx, gy) > (DENSE[k] || 0)) continue;
         const z = G.at(x, y);
-        const kind = style === 'alps' ? (z > 1500 || hash2(gx + 1, gy * 9) < 0.55 ? 'pine' : 'broad') : k === HEATH ? (hash2(gx * 5, gy) < 0.6 ? 'birch' : 'pine') : k === FOREST && hash2(gx, gy - 1) < 0.25 ? 'pine' : 'broad';
+        const kind = style === 'alps' ? (z > 1500 || hash2(gx + 1, gy * 9) < 0.55 ? 'pine' : 'broad') : style === 'vosges' ? (z > 1050 || hash2(gx + 1, gy * 9) < 0.5 ? 'pine' : 'broad') : k === HEATH ? (hash2(gx * 5, gy) < 0.6 ? 'birch' : 'pine') : k === FOREST && hash2(gx, gy - 1) < 0.25 ? 'pine' : 'broad';
         const grown = kind === 'pine' ? 12 : 11;
         plant(x, y, kind, grown * (0.7 + hash2(gy * 13, gx) * 0.6) * (S2 > 6 ? 1.1 : 1), gx * 31 + gy);
       }
@@ -793,12 +887,14 @@ export function build(world, route) {
 
   // ---------- the signs on a climb: its hairpins, and every kilometre ----------
   const signs = [];
-  if (style === 'alps') {
+  if (signsOf.has('bends')) {
     const bends = hairpins(route);
     bends.forEach((bd, i) => {
       const { x, y, z, dir } = place(bd.d), e = bd.turn > 0 ? 1 : -1, w = 5.2;
       signs.push({ kind: 'bend', n: bends.length - i, ele: Math.round(z), x: x + Math.cos(dir) * e * w, y: y - Math.sin(dir) * e * w, z });
     });
+  }
+  if (signsOf.has('km')) {
     for (let km = 1; km * 1000 < route.total; km++) {
       const d0 = km * 1000, { x, y, z, dir } = place(d0), q = place(Math.min(route.total - 1e-6, d0 + 1000));
       signs.push({ kind: 'km', left: Math.round((route.total - d0) / 1000), grade: ((q.z - z) / Math.max(1, Math.min(1000, route.total - d0))) * 100, x: x + Math.cos(dir) * 4.4, y: y - Math.sin(dir) * 4.4, z });

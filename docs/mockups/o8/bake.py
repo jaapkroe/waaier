@@ -18,6 +18,7 @@ import pyarrow.dataset as ds
 import pyarrow.compute as pc
 from pyarrow import fs
 import shapely
+import shapely.ops
 from shapely.geometry import LineString, Point, box
 
 OVERTURE = 'overturemaps-us-west-2/release/2026-11-18.0/'
@@ -26,7 +27,7 @@ M = 111195.08  # m per degree of latitude, as route.js
 CELL = 5.0     # m per cell of the ground grids
 
 # What covers the ground; the renderer has the colours.
-GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK = range(15)
+GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB = range(16)
 
 ROUTES = {
     'alpe': dict(margin=3000, zoom=13, far=True),
@@ -35,6 +36,9 @@ ROUTES = {
     'cauberg': dict(margin=900, zoom=14, far=False),
     'zevenheuvelen': dict(margin=900, zoom=14, far=False),
     'nk2026': dict(margin=900, zoom=14, far=False),
+    'ballon': dict(margin=3000, zoom=14, far=True),
+    'nijmegen': dict(margin=900, zoom=15, far=False),
+    'mook': dict(margin=900, zoom=15, far=False),
 }
 
 
@@ -95,8 +99,10 @@ def read(theme, bbox, cols):
 
 def land_class(theme, sub, cls, row):
     if theme == 'cover':
-        return {'forest': FOREST, 'grass': MEADOW, 'crop': FARM, 'shrub': HEATH, 'urban': TOWN, 'barren': ROCK,
-                'snow': SNOW, 'wetland': WET, 'moss': HEATH, 'mangrove': WET}.get(sub)
+        # Shrubs seen from space are hedges, scrub and young wood: heather is
+        # only where the map says heath.
+        return {'forest': FOREST, 'grass': MEADOW, 'crop': FARM, 'shrub': SCRUB, 'urban': TOWN, 'barren': ROCK,
+                'snow': SNOW, 'wetland': WET, 'moss': MEADOW, 'mangrove': WET}.get(sub)
     if theme == 'use':
         if sub == 'agriculture':
             return {'farmland': FARM, 'meadow': MEADOW, 'orchard': ORCHARD, 'vineyard': ORCHARD, 'farmyard': TOWN}.get(cls, FARM)
@@ -113,7 +119,7 @@ def land_class(theme, sub, cls, row):
         if sub in ('forest', 'tree') and row['geom'].geom_type.endswith('Polygon'):
             return FOREST
         if sub == 'shrub':
-            return HEATH
+            return HEATH if cls in ('heath', 'heathland') else SCRUB
         if sub in ('sand',) or cls in ('beach', 'dune', 'sand'):
             return SAND
         if cls in ('bare_rock', 'scree', 'stone', 'cliff', 'shingle', 'rock', 'rocks'):
@@ -256,7 +262,7 @@ def main():
         # Other roads within 200 m, and what the route itself rides on.
         roads = []
         mine = []
-        for s in read('theme=transportation/type=segment', bbox, ['subtype', 'class', 'geometry', 'road_surface']):
+        for s in read('theme=transportation/type=segment', bbox, ['subtype', 'class', 'geometry', 'road_surface', 'road_flags']):
             if s['subtype'] != 'road' or not s['geom'].intersects(line_ll.buffer(200 / M)):
                 continue
             g = local(s['geom'])
@@ -267,7 +273,23 @@ def main():
             if on > 0.6:
                 mine.append((g, s['class'], surf))
                 continue
-            roads.append([s['class'], surf, [[round(x, 1), round(y, 1)] for x, y in g.coords]])
+            # A bridge's stretch apart, marked: it is not on the ground under it.
+            spans = sorted(tuple(f['between'] or (0, 1)) for f in s['road_flags'] or [] if 'is_bridge' in f['values'])
+            cuts, at = [], 0
+            for a, b in spans:
+                if a > at:
+                    cuts.append((at, a, False))
+                cuts.append((max(a, at), b, True))
+                at = max(at, b)
+            if at < 1:
+                cuts.append((at, 1, False))
+            for a, b, bridge in cuts:
+                if b - a < 1e-6:
+                    continue
+                part = shapely.ops.substring(g, a, b, normalized=True)
+                if part.geom_type != 'LineString' or part.length < 1:
+                    continue
+                roads.append([s['class'], surf, [[round(x, 1), round(y, 1)] for x, y in part.coords]] + ([1] if bridge else []))
         # The route's own road class every 10 m.
         own = []
         for x, y in zip(xs, ys):
@@ -296,7 +318,7 @@ def main():
                    'houses': houses, 'trees': trees, 'lines': lines, 'roads': roads, 'own': own}, open(os.path.join(out, 'land.json'), 'w'))
         # A look at the classes, for checking.
         pal = np.array([[178, 214, 140], [222, 205, 140], [160, 205, 120], [70, 130, 80], [170, 120, 160], [235, 220, 170], [150, 145, 140],
-                        [215, 190, 175], [120, 180, 220], [70, 130, 190], [250, 250, 250], [120, 170, 150], [190, 210, 110], [180, 180, 180], [140, 200, 130]], np.uint8)
+                        [215, 190, 175], [120, 180, 220], [70, 130, 190], [250, 250, 250], [120, 170, 150], [190, 210, 110], [180, 180, 180], [140, 200, 130], [140, 165, 105]], np.uint8)
         prev = pal[cls]
         pim = Image.fromarray(prev, 'RGB')
         d = ImageDraw.Draw(pim)

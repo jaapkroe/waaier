@@ -204,6 +204,8 @@ a.btn { text-decoration: none; }
 .ride:not(.alone) .has-course .meter { bottom: calc(var(--course) + 16px); }
 .ride.credited:not(.alone) .has-course .meter { bottom: calc(var(--course) + 38px); }
 .ride:not(.alone) .view:has(.meter) .shelter { translate: 0 -64px; }
+/* Beside the call buttons on a narrow screen: its first line only. */
+@container view (max-width: 480px) { .ride:not(.alone) .meter span + span { display: none; } }
 .by { position: absolute; left: 8px; bottom: 6px; font-size: 12px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 .view { --course: 78px; }
 .shelter { position: absolute; left: 10px; bottom: 10px; max-width: min(340px, calc(100% - 20px)); padding: 7px 12px 4px; border-radius: 6px; background: var(--paper); font-weight: 800; font-size: 18px; line-height: 1.15; }

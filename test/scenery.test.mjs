@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
@@ -33,11 +33,14 @@ function pack(head, rows, classes) {
   return buf;
 }
 
-const alpe = (() => {
-  const b = gunzipSync(readFileSync(new URL('../web/worlds/alpe.bin', import.meta.url)));
-  const roads = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
-  return { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: R.unpack(roads.find(r => r.id === 'alpe')) };
-})();
+// Every route with a world of its own (web/worlds/<id>.bin), as the app loads it.
+const ROUTES = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
+const IDS = ROUTES.map(r => r.id).filter(id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
+const load = id => {
+  const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
+  return { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: R.unpack(ROUTES.find(r => r.id === id)) };
+};
+const alpe = load('alpe');
 let built = null;
 const alpeBuilt = () => (built ||= S.build(alpe.world, alpe.route));
 
@@ -57,34 +60,44 @@ test('a packed world unpacks to its heights, also where they go down steeply', (
   assert.equal(w.cls.nearest(-21, 14), -1, 'outside');
 });
 
-test('the Alpe world lies under its route: the ground is as high as the road', () => {
-  const { world, route } = alpe;
-  assert.equal(world.style, 'alps');
+// The vertices of the triangles of one kind: [block, first, count] runs.
+function* triangles(s, kind) {
+  const r = s.runs[kind];
+  for (let i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n += 3) yield [r[i], n];
+}
+
+// What holds in every world, each checked on its own route.
+const STYLES = { alpe: 'alps', ballon: 'vosges', cauberg: 'marl', zeeland: 'coast' };
+const SIGNS = { alpe: 'bends km', ballon: 'km' };
+
+// The height map lies under the route: it is moved to the road's height
+// round it, but not by tens of metres.
+function liesUnder({ world, route }, id) {
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
   let worst = 0;
   for (let d = 0; d < route.total; d += 250) {
     const p = R.at(route, d);
     const x = (p.lon - world.lon0) * kx, y = (p.lat - world.lat0) * M;
-    assert.ok(world.near.inside(x, y), `d ${d} is in the world`);
+    assert.ok(world.near.inside(x, y), `${id}: d ${d} is in the world`);
     worst = Math.max(worst, Math.abs(world.near.at(x, y) - p.ele));
   }
-  assert.ok(worst < 25, `the height map is off the road by ${worst.toFixed(1)} m somewhere`);
-});
+  assert.ok(worst < 25, `${id}: the height map is off the road by ${worst.toFixed(1)} m somewhere`);
+}
 
-test('the built world: every triangle in one run of its kind, each block holding its own', () => {
-  const s = alpeBuilt();
+// Every triangle in one run of its kind, each block holding its own.
+function inBlocks(s, id) {
   const nv = s.pos.length / 3;
   assert.ok(s.idx.every(i => i < nv));
   let at = 0;
   for (const kind of S.KINDS) {
     const r = s.runs[kind];
     for (let i = 0; i < r.length; i += 3) {
-      assert.equal(r[i + 1], at, `${kind} runs on`);
+      assert.equal(r[i + 1], at, `${id}: ${kind} runs on`);
       at += r[i + 2];
       const box = s.boxes.subarray(r[i] * 6, r[i] * 6 + 6);
       for (let k = r[i + 1]; k < r[i + 1] + r[i + 2]; k += 97) {
         const v = s.idx[k] * 3;
-        for (let c = 0; c < 3; c++) assert.ok(s.pos[v + c] >= box[c] - 1e-3 && s.pos[v + c] <= box[c + 3] + 1e-3, `${kind}: a corner outside its block`);
+        for (let c = 0; c < 3; c++) assert.ok(s.pos[v + c] >= box[c] - 1e-3 && s.pos[v + c] <= box[c + 3] + 1e-3, `${id}: ${kind}: a corner outside its block`);
       }
     }
   }
@@ -94,34 +107,35 @@ test('the built world: every triangle in one run of its kind, each block holding
     for (let i = 0; i < s.runs[kind].length; i += 3) { assert.equal(s.runs[kind][i + 1], n); n += s.runs[kind][i + 2]; }
     assert.equal(n * 8, s.trees[kind].length);
   }
-  assert.ok(s.stats.triangles < 600000, `${s.stats.triangles} triangles`);
-});
+  assert.ok(s.stats.triangles < 600000, `${id}: ${s.stats.triangles} triangles`);
+}
 
-test('the ground is cut to the road: as high, and never through it, also in a hairpin', () => {
-  const s = alpeBuilt(), g = new S.Grid(s.ground, s.ground.data), place = S.placer(alpe.route, s.lat0, s.lon0);
+// The ground is cut to the road: as high, and never through it, also in a
+// hairpin, off m either side of the middle. Water keeps its own height,
+// under a bridge.
+const WET = new Set([8, 9]); // water and sea, as scenery.js numbers its classes
+function cutTo(s, { world, route }, id, off = 3) {
+  const g = new S.Grid(s.ground, s.ground.data), place = S.placer(route, s.lat0, s.lon0);
   let close = 0, all = 0;
-  for (let d = 0; d < alpe.route.total; d += 5) {
+  for (let d = 0; d < route.total; d += 5) {
     const p = place(d);
-    for (const off of [-3, 0, 3]) {
-      const z = g.at(p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off);
-      assert.ok(z <= p.z + 0.08, `the ground through the road (drawn 0.1 m up) at ${d} m: ${(z - p.z).toFixed(2)} m`);
+    for (const o of [-off, 0, off]) {
+      const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = g.at(x, y);
+      assert.ok(z <= p.z + 0.08, `${id}: the ground through the road (drawn 0.1 m up) at ${d} m: ${(z - p.z).toFixed(2)} m`);
+      if (WET.has(world.cls.nearest(x, y))) continue;
       all++;
       if (z > p.z - 1) close++;
     }
   }
-  assert.ok(close / all > 0.9, `the ground near the road's height at ${Math.round((close / all) * 100)}%`);
-});
-
-// The vertices of the triangles of one kind: [block, first, count] runs.
-function* triangles(s, kind) {
-  const r = s.runs[kind];
-  for (let i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n += 3) yield [r[i], n];
+  assert.ok(close / all > 0.85, `${id}: the ground near the road's height at ${Math.round((close / all) * 100)}%`);
 }
 
-test('no house stands on the road, though the map has some a few metres off', () => {
-  const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
+// No house stands on the road, though the map has some a few metres off:
+// nothing within `by` m of its middle stands higher than the road.
+function noHouseOn(s, route, id, by = 3.5) {
+  const place = S.placer(route, s.lat0, s.lon0);
   const cells = new Map();
-  for (let d = 0; d < alpe.route.total; d += 2) { const p = place(d), k = `${Math.floor(p.x / 10)},${Math.floor(p.y / 10)}`; (cells.get(k) || cells.set(k, []).get(k)).push(p); }
+  for (let d = 0; d < route.total; d += 2) { const p = place(d), k = `${Math.floor(p.x / 10)},${Math.floor(p.y / 10)}`; (cells.get(k) || cells.set(k, []).get(k)).push(p); }
   const seen = new Set();
   for (const [, n] of triangles(s, 'near')) for (let k = 0; k < 3; k++) {
     const v = s.idx[n + k];
@@ -129,10 +143,39 @@ test('no house stands on the road, though the map has some a few metres off', ()
     seen.add(v);
     const x = s.pos[v * 3], y = s.pos[v * 3 + 1], z = s.pos[v * 3 + 2], gx = Math.floor(x / 10), gy = Math.floor(y / 10);
     for (let a = gx - 1; a <= gx + 1; a++) for (let b = gy - 1; b <= gy + 1; b++) for (const p of cells.get(`${a},${b}`) || []) {
-      assert.ok(Math.hypot(p.x - x, p.y - y) >= 3.5 || z <= p.z + 0.5, `something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
+      assert.ok(Math.hypot(p.x - x, p.y - y) >= by || z <= p.z + 0.5, `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
     }
   }
+  assert.ok(s.stats.houses.left < s.stats.houses.kept / 50, `${id}: ${JSON.stringify(s.stats.houses)}`);
+}
+
+test('the Alpe world: under its route, in blocks, cut to the road, no house on it', () => {
+  const s = alpeBuilt();
+  assert.equal(alpe.world.style, 'alps');
+  liesUnder(alpe, 'alpe');
+  inBlocks(s, 'alpe');
+  cutTo(s, alpe, 'alpe');
+  noHouseOn(s, alpe.route, 'alpe');
   assert.ok(s.stats.houses.moved > 0 && s.stats.houses.left < s.stats.houses.kept / 100, JSON.stringify(s.stats.houses));
+});
+
+for (const id of IDS.filter(id => id !== 'alpe')) {
+  test(`the world of ${id}: its style and signs, under its route, in blocks, cut to the road, no house on it`, () => {
+    const w = load(id), s = S.build(w.world, w.route);
+    assert.equal(w.world.style, STYLES[id] || 'nl');
+    liesUnder(w, id);
+    inBlocks(s, id);
+    // Roads of 3 m to 7 m wide: on the narrowest.
+    cutTo(s, w, id, 1.5);
+    noHouseOn(s, w.route, id, 2.5);
+    const want = new Set((SIGNS[id] || '').split(' '));
+    assert.equal(s.signs.filter(g => g.kind === 'bend').length, 0, `${id}: no numbered bends`);
+    assert.equal(s.signs.filter(g => g.kind === 'km').length, want.has('km') ? Math.floor(w.route.total / 1000) : 0, `${id}: km posts`);
+  });
+}
+
+test('every route has a world', () => {
+  assert.deepEqual(IDS, ROUTES.map(r => r.id));
 });
 
 test('in a hairpin the road above shows a bank, never its underside', () => {

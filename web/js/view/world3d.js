@@ -14,7 +14,7 @@ import { store } from '../store.js';
 import { cyclist, tag } from './world.js';
 
 // The routes of routes.json that have a world (web/worlds/<id>.bin).
-const WORLDS = new Set(['alpe']);
+const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenheuvelen', 'nk2026', 'cauberg', 'posbank']);
 export const worldOf = id => (WORLDS.has(id) ? id : null);
 
 // How sharp: pixels to a CSS pixel, at most the screen's own.
@@ -466,7 +466,7 @@ function bendSign(ctx, [x, y, , k], n, ele, w) {
   ctx.beginPath();
   ctx.roundRect(bx - bw / 2, y - 2.95 * k, bw, 0.8 * k, 0.07 * k);
   ctx.fill();
-  if (k < 14) return;
+  if (k < 4) return; // Text from afar too: small, but there, so it never pops up late.
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
   fit(ctx, `Virage ${n}`, 800, 0.33 * k, bw * 0.86, bx, y - 2.58 * k);
@@ -489,7 +489,7 @@ function kmPost(ctx, [x, y, , k], left, grade) {
   ctx.fill();
   ctx.fillStyle = '#f2c94c';
   ctx.fillRect(x - 0.22 * k, y - k, 0.44 * k, 0.22 * k);
-  if (k < 16) return;
+  if (k < 5) return;
   ctx.fillStyle = '#14303d';
   ctx.textAlign = 'center';
   fit(ctx, `${left} km`, 800, 0.2 * k, 0.38 * k, x, y - 0.55 * k);

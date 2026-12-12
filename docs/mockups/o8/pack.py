@@ -16,8 +16,12 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, '..', '..', '..', 'web', 'worlds')
-# How a place looks (scene.js's PLACES): its houses and roads, and how far one sees.
-PLACES = {'alpe': ('alps', 14000), 'zeeland': ('nl', 4500), 'posbank': ('nl', 3500), 'cauberg': ('marl', 3500), 'zevenheuvelen': ('nl', 3500), 'nk2026': ('nl', 3500)}
+# How a place looks (scene.js's PLACES): its houses and roads, how far one
+# sees, and which signs stand along it (the Alpe's numbered hairpins, a post
+# every kilometre of a climb).
+PLACES = {'alpe': ('alps', 14000, 'bends km'), 'ballon': ('vosges', 9000, 'km'), 'zeeland': ('coast', 4500, ''), 'posbank': ('nl', 3500, ''),
+          'cauberg': ('marl', 3500, ''), 'zevenheuvelen': ('nl', 3500, ''), 'nk2026': ('nl', 3500, ''), 'mook': ('nl', 3500, ''),
+          'nijmegen': ('nl', 3000, '')}
 
 
 def terrarium(path):
@@ -51,7 +55,7 @@ def pack(rid):
     grids = [('near', near_bytes), ('cls', cls.tobytes())]
     head = {
         'v': 1, 'id': rid, 'lat0': land['lat0'], 'lon0': land['lon0'],
-        'style': PLACES.get(rid, ('nl', 3500))[0], 'fog': PLACES.get(rid, ('nl', 3500))[1],
+        'style': PLACES.get(rid, ('nl', 3500, ''))[0], 'fog': PLACES.get(rid, ('nl', 3500, ''))[1], 'signs': PLACES.get(rid, ('nl', 3500, ''))[2],
         # Shown under the world, as the sources ask.
         'by': '© OpenStreetMap, Overture Maps, ESA WorldCover, Mapzen',
         'near': {'x0': land['x0'], 'y1': land['y1'], 'cell': land['cell'] * 2, 'w': w2, 'h': h2, 'base': base},
@@ -88,5 +92,5 @@ def pack(rid):
     print(out, f'{len(body) / 1e6:.1f} MB → {os.path.getsize(out) / 1e6:.2f} MB', f'near {w2}×{h2}', f'classes {w}×{h}', f'houses {len(head["houses"])}', f'trees {len(head["trees"])}')
 
 
-for rid in sys.argv[1:] or ['alpe']:
+for rid in sys.argv[1:] or list(PLACES):
     pack(rid)

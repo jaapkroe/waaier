@@ -15,8 +15,10 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   you do not know it, and by how you feel today.
 - **Drafting**: up to 49% less wind in the line. Ride harder than the wheel,
   and you take the lead.
-- **Roads**: six routes, among them the lap of the 2026 nationals, or your own GPX, with street photos where there are
-  any and a drawn road where there are none. A height profile shows the
+- **Roads**: nine routes, among them the lap of the 2026 nationals, the Alpe
+  d’Huez, the Ballon d’Alsace and a lap through Nijmegen over the Waal, or
+  your own GPX. With street photos where there are any, a drawn road where
+  there are none, or (a trial) the route's real surroundings in 3D. A height profile shows the
   slope, your VAM, the next climb and how far round; a loop goes round, any
   other road is ridden back, until you stop.
 - **Workouts**: eight to start with, change one, build your own from blocks
@@ -60,6 +62,6 @@ In Nginx Proxy Manager: a proxy host for your domain (`waaier.example.org`) to
 [How fast you go](docs/physics.md), [the server](docs/server.md), [the iPhone app](docs/ios.md), [the 3D world](docs/world3d.md).
 
 The call comes from [jannie](https://github.com/jaapkroe/jannie). Routes:
-© OpenStreetMap contributors (ODbL), by Valhalla; the NK 2026 lap as
-the Omloop der Zevenheuvelen published it. Typeface: Overpass (OFL).
+© OpenStreetMap contributors (ODbL), by Valhalla, or over the roads of
+Overture Maps; the NK 2026 lap as the Omloop der Zevenheuvelen published it. Typeface: Overpass (OFL).
 Waaier is free software under the [AGPL-3.0](LICENSE).

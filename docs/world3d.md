@@ -1,10 +1,26 @@
 # The 3D world (a trial)
 
-The Alpe d’Huez in 3D, from its real surroundings: the ground, the road
-with its 21 hairpins and their signs, the houses of the villages, and trees
-where the land has woods. Switch it on while riding the Alpe: *Settings →
-View → 3D world (trial)*. *Meter* shows what it costs. It is a trial: one
-route, and the drawn road stays the default.
+Every route in 3D, from its real surroundings: the ground, the road, the
+houses of the villages and towns, trees where the land has woods, water and
+bridges. The Alpe d’Huez has its 21 hairpins with their signs, the Ballon
+d’Alsace a post every kilometre. Switch it on while riding: *Settings →
+View → 3D world (trial)*. *Meter* shows what it costs. It is a trial: the
+drawn road stays the default.
+
+| Route | Style | Signs | World |
+|---|---|---|---|
+| Alpe d’Huez | `alps` | hairpins, km | 0.8 MB |
+| Ballon d’Alsace | `vosges` | km | 0.7 MB |
+| Oosterscheldekering | `coast` | | 0.15 MB |
+| Zevenheuvelenweg, NK 2026, Sint Jansberg, Posbank | `nl` | | 0.1–0.3 MB |
+| Nijmegen, twee bruggen | `nl` | | 0.2 MB |
+| Cauberg en Sibbe | `marl` | | 0.1 MB |
+
+The styles set the walls, the roofs and the roads: brick in the
+Netherlands, marl in Limburg, pale render and red tiles in the Vosges.
+Mountains (`alps`, `vosges`) have low stone walls where the land falls
+away, and no heather. On the coast, scrub is dune grass and bare ground is
+sand.
 
 <img src="screenshots/alpe-3d-bocht.jpg" width="300" alt="Hairpin 20 of the Alpe d’Huez in 3D, with its sign, trees and the valley"> <img src="screenshots/alpe-3d-haarspeld.jpg" width="300" alt="Out of hairpin 16: the road climbs on along the wooded slope">
 
@@ -16,6 +32,7 @@ each frame only says where the camera is.
 
 ## From the map to the app
 
+    route.py  Overture's roads → scripts/<id>.gpx, for a route Valhalla cannot reach
     bake.py   OpenStreetMap (Overture), ESA WorldCover, Terrarium heights → data/<id>/
     pack.py   data/<id>/ → web/worlds/<id>.bin (0.8 MB for the Alpe)
 
@@ -37,8 +54,12 @@ The grids:
 
 Sample (i, j) of a grid lies at x0 + (i + ½)·cell east and y1 − (j + ½)·cell
 north of (lat0, lon0). The header also has the houses, the trees on the map,
-the other roads, the class of the route's own road at each of its points,
-the style (`alps`), how far one sees, and the credit shown under the world.
+the other roads (and which of their parts are a bridge), the class of the
+route's own road at each of its points, the style, the signs (`bends km`),
+how far one sees, and the credit shown under the world.
+
+The land is one of 16 classes. Heath is only where the map says heath:
+shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
@@ -48,14 +69,24 @@ the camera and riders turn in jerks. A section is cut every 2.5 m in bends,
 and up to 20 m apart where the road runs straight and even (no point more
 than 3 cm off). Each section has:
 
-- the asphalt, 6.4 m wide, with verges and edge lines;
+- the asphalt, as wide as its kind of road (3 m to 7 m; a cycle path red in
+  the Netherlands), with verges, and edge lines on the bigger roads;
 - a dash down the middle, 3 m in every 12;
-- a low stone wall where the land falls away, but not on the inside of a hairpin.
+- in the mountains, a low stone wall where the land falls away, but not on
+  the inside of a hairpin;
+- over water, a bridge: the deck's edge 1.1 m of concrete straight down, and
+  a parapet each side. A road beside ours on the same bridge (the cars on
+  the Waalbrug) lies at our height; another bridge goes straight from end to
+  end.
 - a bank under each edge, down to the ground where the land falls away: out
   at 1 in 1, in the colour of the land; where another leg of the road comes
   first, it ends there, steeper, as a stone wall. Without it, the leg above
   a hairpin hangs in the air over the ground kept under the leg below (see
-  3 below), and from below you see its underside.
+  3 below), and from below you see its underside. Between two legs side by
+  side at the same height (out and back), there is none.
+
+Where the road is ridden a second time (out and back, or a lap's end on its
+start), it is drawn once.
 
 **The ground.**
 
@@ -67,7 +98,11 @@ than 3 cm off). Each section has:
    from 40 m. Under the road it is 20 cm lower.
 3. The ground never stands up through the road. In a hairpin, the ground
    between the two legs follows the nearer one. So within a cell of any leg,
-   it stays under that leg too.
+   it stays under that leg too. And the ground is drawn straight between its
+   samples, 10 m apart: one up the bank of a cutting would lift the grass
+   through the road's edge. So each sample of a square the road crosses
+   stays a hand under the road.
+4. Water keeps its own height: under a bridge, and beside a dam.
 
 **Tiles.** The ground is cut into tiles of 160 m. A tile is fine or coarse
 by how near the road it comes:
@@ -92,7 +127,9 @@ per frame. Each corner gets:
 **Houses.** From the map, which can lie a few metres off the route's line.
 A house that stands into the road, or within 1 m of its verge, is moved
 straight off it, if that is 4 m or less; else it is left out. On the Alpe
-that moves 26 of some 1000 and leaves out 4.
+that moves 26 of some 1000 and leaves out 4; in Nijmegen 5 and 5 of 4600.
+A building out in the water, or a works building by it (the piers of the
+Oosterscheldekering), is concrete with a flat top.
 
 **Trees.** As dense as the land has woods, out to 900 m. Within 5 m of the
 road's edge there are none, nor on a steep cut beside it. They are kept in
@@ -106,7 +143,8 @@ groves of 400 m.
 - the far ground.
 
 For the Alpe that comes to 390 000 corners, 395 000 triangles and 23 000
-trees, built in 0.6 s on a computer, a few seconds on a phone. The data goes to the page as typed arrays,
+trees, built in 0.6 s on a computer, a few seconds on a phone. The other
+worlds are smaller: 260 000 to 400 000 triangles, 0.2 to 0.5 s. The data goes to the page as typed arrays,
 handed over without a copy.
 
 ## Drawing it (`web/js/view/world3d.js`)
@@ -116,11 +154,14 @@ and the names go on the 2D canvas as before, with the same rider; a rider in
 a bend is drawn from the side.
 A hairpin's board stays wholly in the picture while its post is, by
 sliding along its post, and its text is made smaller where it would not fit
-on it. A name over a rider stays in the picture too.
+on it. The text of a sign is there from afar, small, so it does not pop up
+late. A name over a rider stays in the picture too.
 
 The camera:
 
-- rides 7 m behind on the road, 2.4 m up;
+- rides 7 m behind on the road, 2.4 m up; at the start of a lap on the
+  lap's end, at the start of a road (or of a lap that ends back down its
+  stem) on the line back from it;
 - looks 20 m ahead, 0.1 rad down;
 - looks up with a climb, and turns after the road softly;
 - in a hairpin, turns no further than keeps you in sight.
@@ -140,7 +181,8 @@ Each frame:
 4. The sky is one triangle, drawn last, behind everything else.
 5. Haze over the distance.
 
-On the Alpe that is 110 000 to 250 000 triangles in about 20 draws. Of the
+On the Alpe that is 110 000 to 250 000 triangles in about 20 draws; on the
+other routes 50 000 to 300 000, in 8 to 25. Of the
 main thread it takes 0.5–1 ms a frame. While nothing moves, the 3D picture is
 not drawn again.
 Pixels: 1.5 per CSS pixel, or fewer where the screen has fewer.

@@ -45,8 +45,9 @@ de weg naar de bovenrand:
 | Wat voor weg de route zelf is (fietspad, provinciale weg) | Overture Maps |
 | Het terrein | Terrarium-hoogtetegels; voor Alpe d’Huez ook de bergen tot 25 km ver |
 
-Met de hand toegevoegd zijn alleen de borden van Alpe d’Huez: *Virage n* in de
-haarspeldbochten, die uit de vorm van de route volgen, en de kilometerpaaltjes.
+Met de hand toegevoegd zijn alleen de borden: op Alpe d’Huez *Virage n* in de
+haarspeldbochten, die uit de vorm van de route volgen, en op Alpe d’Huez en de
+Ballon d’Alsace de kilometerpaaltjes.
 
 ![Alpe d’Huez op 1.490 m](beelden/alpe-hoog.jpg)
 ![Alpe d’Huez, avondlicht](beelden/alpe-avond.jpg)
@@ -59,11 +60,18 @@ haarspeldbochten, die uit de vorm van de route volgen, en de kilometerpaaltjes.
 
 ```sh
 python3 -m venv /tmp/v && /tmp/v/bin/pip install pyarrow shapely numpy pillow
+/tmp/v/bin/python docs/mockups/o8/route.py ballon               # → scripts/ballon.gpx, zie onder
+node scripts/routes.mjs                                         # → web/routes.json
 node docs/mockups/o8/routes.mjs > /tmp/routes.json
-/tmp/v/bin/python docs/mockups/o8/bake.py /tmp/routes.json     # → data/, ±10 min
+/tmp/v/bin/python docs/mockups/o8/bake.py /tmp/routes.json     # → data/, ±15 min
 node docs/mockups/o8/shoot.mjs                                  # → beelden/, met Playwright
-/tmp/v/bin/python docs/mockups/o8/pack.py alpe                  # → web/worlds/alpe.bin, voor de app
+/tmp/v/bin/python docs/mockups/o8/pack.py                       # → web/worlds/<id>.bin, voor de app
 ```
+
+`route.py` legt een route over de wegen van Overture Maps, langs de punten die
+erin staan: voor de Ballon d’Alsace, Sint Jansberg en Nijmegen, toen Valhalla
+niet te bereiken was. Het kiest fietspaden boven drukke wegen, slaat tunnels over
+en geeft bruggen hun hoogte: rechtdoor van oever naar oever, met een lichte bolling.
 
 De scènes staan in `scenes.mjs`. Een losse scène bekijken: serveer de repository en open
 `docs/mockups/o8/index.html?route=alpe&d=2270`. Daarbij kun je meegeven:
