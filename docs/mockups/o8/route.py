@@ -33,6 +33,13 @@ ROUTES = {
     # the Groesbeekseweg: a lap.
     'mook': dict(name='Sint Jansberg', bbox=(5.86, 51.72, 5.97, 51.775), zoom=15, roads=ROAD,
                  via=[(51.7532, 5.8852), (51.7383, 5.9196), (51.7487, 5.9348), (51.7610, 5.9006), (51.7532, 5.8852)]),
+    # Valkenburg: up the Cauberg, a loop through Sibbe (in and out by
+    # different roads, not there and back), down past the Geul: a lap.
+    'cauberg': dict(name='Cauberg en Sibbe', bbox=(5.80, 50.838, 5.842, 50.870), zoom=15, roads=ROAD,
+                    via=[(50.8649, 5.83045), (50.86221, 5.82877), (50.86121, 5.82413), (50.85845, 5.82198), (50.8566, 5.8189),
+                         (50.8569, 5.81616), (50.8573, 5.81124), (50.85491, 5.81252), (50.85211, 5.81406), (50.84913, 5.81538),
+                         (50.84782, 5.81765), (50.84504, 5.82602), (50.8455, 5.8200), (50.84894, 5.8189), (50.8517, 5.8212),
+                         (50.85418, 5.82404), (50.85697, 5.82624), (50.85938, 5.8294), (50.86226, 5.82977), (50.8649, 5.83045)]),
     # The D465 from Saint-Maurice-sur-Moselle up to the col of the Ballon d'Alsace.
     'ballon': dict(name="Ballon d'Alsace", bbox=(6.78, 47.79, 6.90, 47.875), zoom=14, roads={'secondary': 1.0}, top=True,
                    via=[(47.8567, 6.8252), (47.8101, 6.8464)]),

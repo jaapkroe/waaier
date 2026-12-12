@@ -27,7 +27,41 @@ M = 111195.08  # m per degree of latitude, as route.js
 CELL = 5.0     # m per cell of the ground grids
 
 # What covers the ground; the renderer has the colours.
-GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB = range(16)
+GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH = range(18)
+HOUSES = 450   # m from the route: buildings
+THINGS = 300   # m: street furniture, fences, hedges, ditches, places
+TALL = 1500    # m: what is seen from afar (towers, pylons and their lines, lifts)
+ROADS = 600    # m: other roads and railways
+
+# Places (Overture's basic_category) → what a building is used as, or what
+# stands there: a terrace, a shop window, a hotel, a church, a monument.
+def poi_kind(cat):
+    if not cat:
+        return None
+    if cat in ('cafe', 'coffee_shop', 'bar', 'pub', 'casual_eatery', 'restaurant', 'fast_food_restaurant', 'ice_cream_shop', 'brewery', 'beer_garden', 'wine_bar', 'bakery', 'tea_room', 'food_truck_stand'):
+        return 'cafe'
+    if cat in ('hotel', 'lodging', 'bed_and_breakfast', 'resort', 'motel', 'hostel', 'inn', 'private_lodging'):
+        return 'hotel'
+    if cat in ('christian_place_of_worship', 'religious_organization', 'place_of_worship', 'church_cathedral'):
+        return 'church'
+    if cat in ('monument', 'memorial_site', 'historic_site', 'landmark_and_historical_building', 'castle'):
+        return 'monument'
+    if cat in ('museum', 'art_gallery'):
+        return 'museum'
+    if cat.endswith('_store') or cat in ('shopping', 'supermarket', 'convenience_store', 'pharmacy_and_drug_store', 'bicycle_shop'):
+        return 'shop'
+    return None
+
+
+# Infrastructure kept as points (street furniture, towers) and as lines.
+POINTS = {'street_lamp', 'bollard', 'bench', 'bus_stop', 'traffic_signals', 'crossing', 'waste_basket', 'artwork', 'viewpoint',
+          'information', 'communication_tower', 'mobile_phone_tower', 'bell_tower', 'defensive', 'lighting', 'water_tower', 'lighthouse',
+          'observation', 'cooling', 'power_tower', 'power_pole', 'generator', 'pylon', 'aerialway_station', 'cattle_grid', 'gate',
+          'lift_gate', 'cycle_barrier', 'flagpole', 'cross', 'wayside_cross', 'wayside_shrine', 'fountain', 'bicycle_parking'}
+LINES = {'hedge', 'wall', 'fence', 'guard_rail', 'retaining_wall', 'city_wall', 'jersey_barrier', 'power_line', 'minor_line',
+         'gondola', 'chair_lift', 'cable_car', 'drag_lift', 'platter', 't-bar', 'rope_tow', 'mixed_lift', 'goods'}
+TALLS = {'communication_tower', 'mobile_phone_tower', 'bell_tower', 'water_tower', 'lighthouse', 'observation', 'cooling', 'power_tower',
+         'generator', 'pylon', 'power_line', 'gondola', 'chair_lift', 'cable_car', 'drag_lift', 'platter', 't-bar', 'mixed_lift', 'goods', 'defensive'}
 
 ROUTES = {
     'alpe': dict(margin=3000, zoom=13, far=True),
@@ -110,7 +144,11 @@ def land_class(theme, sub, cls, row):
             return TOWN
         if sub in ('developed', 'transportation', 'military', 'construction', 'education', 'medical', 'religious'):
             return PAVED if cls in ('industrial', 'retail', 'commercial', 'parking', 'railway') else TOWN
-        if sub in ('managed', 'recreation', 'park', 'golf', 'cemetery', 'campground', 'entertainment'):
+        if sub == 'cemetery':
+            return CEMETERY
+        if sub == 'recreation' and cls == 'pitch':
+            return PITCH
+        if sub in ('managed', 'recreation', 'park', 'golf', 'campground', 'entertainment'):
             return PARK
         if sub == 'horticulture':
             return ORCHARD
@@ -211,14 +249,29 @@ def main():
         for theme, c, g in layers:
             paint(local(g.intersection(clip)), c)
 
-        near = line_ll.buffer(300 / M)
-        # Buildings within 300 m, as rectangles with a height and a roof.
-        houses = []
-        for b in read('theme=buildings/type=building', bbox, ['class', 'height', 'num_floors', 'roof_shape', 'roof_height', 'geometry', 'facade_color', 'roof_color']):
+        buf = lambda m: line_ll.buffer(m / M)
+        near, things, tall, wide = buf(HOUSES), buf(THINGS), buf(TALL), buf(ROADS)
+        # Places: what a building is used as, or what stands on its own.
+        pois = []
+        for pl in read('theme=places/type=place', bbox, ['basic_category', 'confidence', 'names', 'geometry']):
+            k = poi_kind(pl.get('basic_category'))
+            if not k or (pl['confidence'] or 0) < 0.5 or not pl['geom'].intersects(near):
+                continue
+            g = local(pl['geom'])
+            pois.append([round(g.x, 1), round(g.y, 1), k, ((pl['names'] or {}).get('primary') or '')[:40]])
+        print('  places', len(pois), flush=True)
+        RANK = {'church': 5, 'hotel': 4, 'cafe': 3, 'museum': 2, 'shop': 1, 'monument': 0}
+        # Buildings within HOUSES m, as rectangles with a height and a roof;
+        # with their own outline where they are not rectangles.
+        houses, shapes = [], []
+        for b in read('theme=buildings/type=building', bbox, ['subtype', 'class', 'height', 'min_height', 'num_floors', 'roof_shape', 'roof_height', 'geometry',
+                                                              'facade_color', 'roof_color', 'facade_material', 'roof_material', 'names', 'is_underground']):
             g = b['geom']
-            if not g.intersects(near):
+            if b.get('is_underground') or not g.intersects(near):
                 continue
             g = local(g)
+            if g.geom_type == 'MultiPolygon':
+                g = max(g.geoms, key=lambda q: q.area)
             if g.area < 12:
                 continue
             rect = g.minimum_rotated_rectangle
@@ -233,11 +286,54 @@ def main():
                 ht = {'garage': 2.6, 'garages': 2.6, 'shed': 2.6, 'hut': 3, 'roof': 3, 'church': 14, 'apartments': 12}.get(kind, 6.5 if g.area < 400 else 8)
             roof = b['roof_shape'] or ('gabled' if g.area < 300 and kind not in ('garage', 'garages', 'roof') else 'flat')
             c = rect.centroid
-            houses.append([round(c.x, 1), round(c.y, 1), round(max(l1, l2), 1), round(min(l1, l2), 1), round(ang, 3), round(ht, 1), roof, kind, round(float(line.distance(c)), 1)])
+            extra = {k: v for k, v in (('s', b['subtype']), ('f', b['num_floors']), ('min', b['min_height']), ('fc', b['facade_color']), ('rc', b['roof_color']),
+                                         ('fm', b['facade_material']), ('rm', b['roof_material']), ('rh', b['roof_height'])) if v}
+            if b['height']:
+                extra['h'] = 1
+            name = (b['names'] or {}).get('primary')
+            if name and kind in ('church', 'chapel', 'cathedral', 'windmill', 'castle', 'tower', 'water_tower'):
+                extra['n'] = name[:40]
+            if g.area / max(rect.area, 1e-6) < 0.85:
+                q = g.simplify(0.4)
+                ring = list(q.exterior.coords)[:-1]
+                if 4 <= len(ring) <= 24:
+                    extra['poly'] = [[round(x, 1), round(y, 1)] for x, y in ring]
+            houses.append([round(c.x, 1), round(c.y, 1), round(max(l1, l2), 1), round(min(l1, l2), 1), round(ang, 3), round(ht, 1), roof, kind, round(float(line.distance(c)), 1), extra])
+            shapes.append(g)
+        # Each place in (or by) its building: the building is a café, a shop...
+        tree = shapely.STRtree(shapes) if shapes else None
+        free = []
+        for x, y, k, name in pois:
+            hit = tree.query(Point(x, y).buffer(6), predicate='intersects') if tree is not None else []
+            best = min(hit, key=lambda i: shapes[i].distance(Point(x, y)), default=None)
+            if best is None:
+                free.append([x, y, k, name])
+                continue
+            ex = houses[best][9]
+            if RANK[k] > RANK.get(ex.get('use'), -1):
+                ex['use'] = k
+                if name and k in ('cafe', 'hotel', 'church', 'museum'):
+                    ex['n'] = name
+        pois = free
+        # Parts of buildings: towers and spires (a church's tower, mapped apart).
+        parts = []
+        for b in read('theme=buildings/type=building_part', bbox, ['height', 'min_height', 'roof_shape', 'roof_height', 'geometry', 'facade_color', 'roof_color']):
+            g = b['geom']
+            if not g.intersects(near) or not b['height']:
+                continue
+            g = local(g)
+            if g.geom_type == 'MultiPolygon':
+                g = max(g.geoms, key=lambda q: q.area)
+            ring = list(g.simplify(0.3).exterior.coords)[:-1]
+            if len(ring) > 24:
+                continue
+            parts.append([[[round(x, 1), round(y, 1)] for x, y in ring], b['height'], b['min_height'] or 0, b['roof_shape'] or '', b['roof_height'] or 0, b['facade_color'] or '', b['roof_color'] or ''])
+        print('  parts', len(parts), 'free places', len(pois), flush=True)
         print('  houses', len(houses), flush=True)
 
-        # Single trees, tree rows, hedges, walls, fences and guard rails.
-        trees, lines = [], []
+        # Single trees, tree rows; street furniture, towers and pylons; hedges,
+        # walls, fences, guard rails, power lines and lifts; ditches and streams.
+        trees, lines, points, streams = [], [], [], []
         for row in read('theme=base/type=land', bbox, ['subtype', 'class', 'geometry']):
             if row['subtype'] != 'tree' or not row['geom'].intersects(near):
                 continue
@@ -249,23 +345,51 @@ def main():
                     p = g.interpolate(k)
                     trees.append([round(p.x, 1), round(p.y, 1)])
         for row in read('theme=base/type=infrastructure', bbox, ['subtype', 'class', 'geometry', 'height']):
-            g = row['geom']
-            if not g.intersects(near):
+            g, k = row['geom'], row['class']
+            if not g.intersects(tall if k in TALLS else things):
                 continue
-            if row['subtype'] == 'barrier' and row['class'] in ('hedge', 'wall', 'fence', 'guard_rail', 'retaining_wall', 'city_wall', 'jersey_barrier') and g.geom_type == 'LineString':
-                lines.append([row['class'], [[round(x, 1), round(y, 1)] for x, y in local(g).coords]])
-            if row['subtype'] == 'power' and row['class'] in ('generator', 'tower', 'plant') and g.geom_type == 'Point':
+            if row['subtype'] == 'tower' and k not in POINTS:
+                k = 'tower'
+            if g.geom_type == 'Point' and (k in POINTS or k == 'tower'):
                 p = local(g)
-                lines.append([row['class'], [[round(p.x, 1), round(p.y, 1)]]])
+                points.append([k, round(p.x, 1), round(p.y, 1)] + ([round(row['height'], 1)] if row.get('height') else []))
+            elif g.geom_type == 'LineString' and k in LINES:
+                lines.append([k, [[round(x, 1), round(y, 1)] for x, y in local(g).coords]])
+            elif g.geom_type.endswith('Polygon') and (k in POINTS or k == 'tower'):
+                p = local(g).centroid
+                points.append([k, round(p.x, 1), round(p.y, 1)] + ([round(row['height'], 1)] if row.get('height') else []))
+        for row in read('theme=base/type=water', bbox, ['subtype', 'class', 'geometry']):
+            g = row['geom']
+            if g.geom_type != 'LineString' or not g.intersects(things):
+                continue
+            streams.append([row['class'] or row['subtype'] or '', [[round(x, 1), round(y, 1)] for x, y in local(g).coords]])
+        # Towns and villages: their names, for the sign where the road comes in.
+        towns = []
+        for row in read('theme=divisions/type=division', bbox, ['subtype', 'class', 'names', 'geometry']):
+            if row['subtype'] not in ('locality', 'neighborhood', 'macrohood') or row['geom'].geom_type != 'Point':
+                continue
+            name = (row['names'] or {}).get('primary')
+            if name:
+                p = local(row['geom'])
+                towns.append([round(p.x, 1), round(p.y, 1), name[:40], row['subtype'], row.get('class') or ''])
+        print('  points', len(points), 'streams', len(streams), 'towns', len(towns), flush=True)
         print('  trees', len(trees), 'lines', len(lines), flush=True)
 
         # Other roads within 200 m, and what the route itself rides on.
         roads = []
         mine = []
-        for s in read('theme=transportation/type=segment', bbox, ['subtype', 'class', 'geometry', 'road_surface', 'road_flags']):
-            if s['subtype'] != 'road' or not s['geom'].intersects(line_ll.buffer(200 / M)):
+        rails = []
+        for s in read('theme=transportation/type=segment', bbox, ['subtype', 'class', 'subclass', 'geometry', 'road_surface', 'road_flags', 'rail_flags']):
+            if s['subtype'] not in ('road', 'rail') or not s['geom'].intersects(wide):
                 continue
             g = local(s['geom'])
+            if s['subtype'] == 'rail':
+                flags = s.get('rail_flags') or s.get('road_flags') or []
+                if s['class'] in ('subway',) or any('is_tunnel' in f['values'] and not f['between'] for f in flags):
+                    continue
+                br = any('is_bridge' in f['values'] for f in flags)
+                rails.append([s['class'] or '', [[round(x, 1), round(y, 1)] for x, y in g.coords]] + ([1] if br else []))
+                continue
             surf = (s['road_surface'] or [{}])[0].get('value') if s['road_surface'] else None
             # Along the route for most of its length: the road the route is.
             pts = [g.interpolate(k) for k in np.linspace(0, g.length, max(2, int(g.length / 10)))]
@@ -273,8 +397,11 @@ def main():
             if on > 0.6:
                 mine.append((g, s['class'], surf))
                 continue
-            # A bridge's stretch apart, marked: it is not on the ground under it.
-            spans = sorted(tuple(f['between'] or (0, 1)) for f in s['road_flags'] or [] if 'is_bridge' in f['values'])
+            # A bridge's stretch apart, marked: it is not on the ground under it;
+            # a tunnel's left out.
+            flags = s['road_flags'] or []
+            spans = sorted(tuple(f['between'] or (0, 1)) for f in flags if 'is_bridge' in f['values'])
+            tunnels = [tuple(f['between'] or (0, 1)) for f in flags if 'is_tunnel' in f['values']]
             cuts, at = [], 0
             for a, b in spans:
                 if a > at:
@@ -284,19 +411,19 @@ def main():
             if at < 1:
                 cuts.append((at, 1, False))
             for a, b, bridge in cuts:
-                if b - a < 1e-6:
+                if b - a < 1e-6 or any(ta <= a + 1e-6 and tb >= b - 1e-6 for ta, tb in tunnels):
                     continue
                 part = shapely.ops.substring(g, a, b, normalized=True)
                 if part.geom_type != 'LineString' or part.length < 1:
                     continue
-                roads.append([s['class'], surf, [[round(x, 1), round(y, 1)] for x, y in part.coords]] + ([1] if bridge else []))
+                roads.append([s['class'], surf, [[round(x, 1), round(y, 1)] for x, y in part.coords]] + ([1] if bridge else ([0] if s.get('subclass') == 'sidewalk' else [])) + (['sidewalk'] if s.get('subclass') == 'sidewalk' else []))
         # The route's own road class every 10 m.
         own = []
         for x, y in zip(xs, ys):
             p = Point(x, y)
             best = min(mine, key=lambda m: m[0].distance(p), default=None)
             own.append([best[1], best[2]] if best is not None and best[0].distance(p) < 8 else [None, None])
-        print('  roads', len(roads), flush=True)
+        print('  roads', len(roads), 'rails', len(rails), flush=True)
 
         far = None
         if cfg['far']:
@@ -315,10 +442,11 @@ def main():
         if far:
             terrarium(fh).save(os.path.join(out, 'far.png'))
         json.dump({'id': rid, 'lat0': lat0, 'lon0': lon0, 'cell': CELL, 'x0': x0, 'y1': y1, 'w': W, 'h': H, 'far': far,
-                   'houses': houses, 'trees': trees, 'lines': lines, 'roads': roads, 'own': own}, open(os.path.join(out, 'land.json'), 'w'))
+                   'houses': houses, 'parts': parts, 'pois': pois, 'points': points, 'trees': trees, 'lines': lines, 'streams': streams, 'rails': rails,
+                   'towns': towns, 'roads': roads, 'own': own}, open(os.path.join(out, 'land.json'), 'w'))
         # A look at the classes, for checking.
         pal = np.array([[178, 214, 140], [222, 205, 140], [160, 205, 120], [70, 130, 80], [170, 120, 160], [235, 220, 170], [150, 145, 140],
-                        [215, 190, 175], [120, 180, 220], [70, 130, 190], [250, 250, 250], [120, 170, 150], [190, 210, 110], [180, 180, 180], [140, 200, 130], [140, 165, 105]], np.uint8)
+                        [215, 190, 175], [120, 180, 220], [70, 130, 190], [250, 250, 250], [120, 170, 150], [190, 210, 110], [180, 180, 180], [140, 200, 130], [140, 165, 105], [120, 140, 120], [90, 200, 90]], np.uint8)
         prev = pal[cls]
         pim = Image.fromarray(prev, 'RGB')
         d = ImageDraw.Draw(pim)

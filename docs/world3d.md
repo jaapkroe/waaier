@@ -58,16 +58,22 @@ the other roads (and which of their parts are a bridge), the class of the
 route's own road at each of its points, the style, the signs (`bends km`),
 how far one sees, and the credit shown under the world.
 
-The land is one of 16 classes. Heath is only where the map says heath:
+The land is one of 18 classes (with cemeteries and sports pitches). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
-**The road.** A Catmull-Rom curve through the route's points, which are
-10 m apart: drawn straight from point to point, a hairpin has corners, and
-the camera and riders turn in jerks. A section is cut every 2.5 m in bends,
-and up to 20 m apart where the road runs straight and even (no point more
-than 3 cm off). Each section has:
+**The road.** The route's points lie 10 m apart, each rounded to 1e-5° in
+`routes.json`: up to half a metre off the map. A curve through them all
+wobbles, most on a long straight like a bridge. So the line is thinned
+first (Douglas–Peucker: no point of it more than 1.2 m off), and its
+corners rounded (a circle that cuts them by 2 m at most, or by less where
+the legs are short): straight stays straight, and a hairpin is a curve. The
+route's distance is carried over to it (each point of the route to where it
+lies on the line), so the camera and the riders ride the same line. A part
+ridden twice (out and back) is moved onto the first time it is ridden. A
+section is cut every 2.5 m in bends, and up to 20 m apart where the road
+runs straight and even (no point more than 3 cm off). Each section has:
 
 - the asphalt, as wide as its kind of road (3 m to 7 m; a cycle path red in
   the Netherlands), with verges, and edge lines on the bigger roads;
@@ -78,7 +84,9 @@ than 3 cm off). Each section has:
   parapet each side. A bridge is where the road runs 3 m or more over the
   land, or over water, for 20 m or more, and over water somewhere on the
   way. Under it the land is not filled up to the road (that made the
-  Waalbrug a dike): a pier stands every 40 m. Over 250 m or more of river
+  Waalbrug a dike): a pier stands every 40 m. Where another road of the map
+  lies on the same bridge beside ours (the cars on the Waalbrug and De
+  Oversteek), the deck is as wide as both, with a steel rail between. Over 250 m or more of river
   (not the sea) there is a steel arch: at most 290 m long and a sixth of
   that high, a rib beside our road and one beyond the roadway of the
   bridge, with hangers and braces (the Waalbrug and De Oversteek). A road
@@ -144,11 +152,20 @@ that moves 26 of some 1000 and leaves out 4; in Nijmegen 5 and 5 of 4600.
 A building out in the water, or a works building by it (the piers of the
 Oosterscheldekering), is concrete with a flat top.
 
-**Other roads.** On the ground, or at their deck. Not where they run under
-ours or beside it: a cycle path along our road is left out whole, not in
-scraps. Not on the water but on a bridge (a path over the flats at low
-tide, a quay mapped in the river). A piece shorter than 20 m left between
-those is left out too, unless it ends at another road.
+**Other roads.** On the ground, or at their deck, each a band with mitred
+corners, 2 m apart near our road and 6 m further. Where one runs under ours
+it is left out there, and where it runs along ours (the same road mapped
+twice) too; one beside ours is narrowed on our side so the two never
+overlap. Not on the water but on a bridge. A piece shorter than 20 m left
+between those is left out, unless it ends at another road or under ours.
+Where roads meet, each end has a round cap, so a junction has no gap.
+
+**The route itself** (`engine/route.js`). A route made from a map's roads
+can turn into a side street and come straight back (a via point a little
+off its way). Such a spur, up to 30 m each way (1 km for our own routes,
+`scripts/routes.mjs`), is cut out: where the way turns back on itself and
+runs back within 6 m of where it came, then parts. A route that rides out
+and back as a whole is kept.
 
 **Trees.** As dense as the land has woods, out to 900 m. Within 5 m of the
 road's edge there are none, nor on a steep cut beside it. They are kept in

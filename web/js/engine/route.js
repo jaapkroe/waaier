@@ -37,15 +37,18 @@ export function parseGpx(xml) {
 
 // Builds a route of points {lat, lon, ele}. Heights are smoothed over about
 // `smooth` metres: what a GPS or a height map adds in noise would be felt as
-// walls. Without heights the route is flat (`flat`).
-export function build(name, points, { smooth = 120, loop } = {}) {
-  const pts = [];
+// walls. Without heights the route is flat (`flat`). A spur, out and straight
+// back the same way for up to `spurs` m (a router sent to a point just off
+// the way, a GPS's jump), is cut out.
+export function build(name, points, { smooth = 120, loop, spurs = 30 } = {}) {
+  let pts = [];
   for (const p of points) {
     const l = pts[pts.length - 1];
     const d = l ? meters(l.lat, l.lon, p.lat, p.lon) : 0;
     if (l && d < 0.5) continue;
     pts.push({ ...p, d: l ? l.d + d : 0 });
   }
+  pts = unspur(pts, spurs);
   const total = pts.length > 1 ? pts[pts.length - 1].d : 0;
   if (total < 200) return null;
   const known = pts.filter(p => Number.isFinite(p.ele));
@@ -73,6 +76,48 @@ export function build(name, points, { smooth = 120, loop } = {}) {
     r.ele = box(box(r.ele, half, r.loop), half, r.loop);
   }
   return finish(r);
+}
+
+// Cuts out each spur: where the way turns back on itself and runs back
+// within 6 m of where it came, for at most `most` m each way. Its points
+// are {lat, lon, d}, d the distance along.
+export function unspur(pts, most) {
+  for (let pass = 0; pass < 20; pass++) {
+    const n = pts.length;
+    if (n < 3 || !(most > 0)) return pts;
+    const total = pts[n - 1].d;
+    let k = 0;
+    // Where d is: a point between two of them.
+    const pos = d => {
+      while (k > 0 && pts[k].d > d) k--;
+      while (k < n - 2 && pts[k + 1].d < d) k++;
+      const a = pts[k], b = pts[k + 1], t = b.d > a.d ? Math.min(1, Math.max(0, (d - a.d) / (b.d - a.d))) : 0;
+      return { lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t, ele: Number.isFinite(a.ele) && Number.isFinite(b.ele) ? a.ele + (b.ele - a.ele) * t : a.ele, d };
+    };
+    let cut = null;
+    for (let j = 1; j < n - 1 && !cut; j++) {
+      const d = pts[j].d;
+      if (d < 5 || d > total - 5) continue;
+      const a = pos(d - 5), b = pos(d + 5);
+      if (meters(a.lat, a.lon, b.lat, b.lon) > 3) continue;
+      // How far back it runs the same way. Longer than `most`, or back to
+      // the start or on to the end: not a spur but the route (out and back).
+      let s = 5, apart = false;
+      while (s + 2 <= most && d - s - 2 > 0 && d + s + 2 < total) {
+        const p = pos(d - s - 2), q = pos(d + s + 2);
+        if (meters(p.lat, p.lon, q.lat, q.lon) > 6) { apart = true; break; }
+        s += 2;
+      }
+      if (apart) cut = [d - s, d + s];
+    }
+    if (!cut) return pts;
+    const [a, b] = cut.map(pos);
+    const out = [...pts.filter(p => p.d < cut[0]), a];
+    const join = meters(a.lat, a.lon, b.lat, b.lon), shift = cut[1] - cut[0] - join;
+    for (const p of [b, ...pts.filter(p => p.d > cut[1])]) out.push({ ...p, d: p.d - shift });
+    pts = out;
+  }
+  return pts;
 }
 
 function box(a, half, loop) {

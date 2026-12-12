@@ -12,7 +12,9 @@ const NAMES = {
   // The lap of the Dutch championship of 28 June 2026, as the organisers
   // (Omloop der Zevenheuvelen) published it, made with komoot.
   nk2026: { name: 'NK 2026', smooth: 100, gpx: 'nk2026.gpx', src: 'Omloop der Zevenheuvelen, komoot, © OpenStreetMap', hint: ['De NK-ronde: Van Randwijckweg en Oude Holleweg', 'The 2026 nationals lap near Nijmegen'] },
-  cauberg: { name: 'Cauberg en Sibbe', smooth: 200, hint: ['Kort rondje, steile klim', 'Short loop, steep climb'] },
+  // Made with docs/mockups/o8/route.py: Valhalla had it ride into Sibbe and
+  // back out the same way; now a loop through the village.
+  cauberg: { name: 'Cauberg en Sibbe', smooth: 200, gpx: 'cauberg.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['Kort rondje, steile klim', 'Short loop, steep climb'] },
   posbank: { name: 'Posbank', smooth: 250, back: true, hint: ['Op en neer, steeds opnieuw', 'Up and down, hill repeats'] },
   alpe: { name: 'Alpe d’Huez', smooth: 400, hint: ['21 bochten omhoog', '21 hairpins to the top'] },
   // Made with docs/mockups/o8/route.py over the roads of Overture Maps,
@@ -65,7 +67,9 @@ if (bad) process.exit(1);
 for (const [id, m] of Object.entries(NAMES)) if (m.gpx) roads[id] = parseGpx(readFileSync(new URL(m.gpx, import.meta.url), 'utf8')).points;
 const out = Object.entries(NAMES).map(([id, m]) => {
   const pts = m.back ? [...roads[id], ...roads[id].slice(0, -1).reverse()] : roads[id];
-  const r = build(m.name, pts, { smooth: m.smooth });
+  // Where a router was sent to a point off the way, it rides there and back:
+  // cut out (not the turn of an out-and-back route, which is longer).
+  const r = build(m.name, pts, { smooth: m.smooth, spurs: 1000 });
   let top = 0;
   for (let i = 10; i < r.n; i++) top = Math.max(top, (r.ele[i] - r.ele[i - 10]) / (10 * r.step));
   console.log(`${id}: ${(r.total / 1000).toFixed(1)} km, ${r.gain} m up, steepest 100 m ${(top * 100).toFixed(1)}%, loop ${r.loop}`);

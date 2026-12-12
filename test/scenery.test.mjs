@@ -174,6 +174,48 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
   });
 }
 
+test('a straight road is drawn straight, whatever the rounding of its points', () => {
+  // Points every 10 m along a straight line at 20° north of east, rounded to
+  // 1e-5° as routes.json packs them (up to some 0.5 m off), and a corner of
+  // 90° after 300 m.
+  const M0 = 111195.08, kx = M0 * Math.cos((51 * Math.PI) / 180), u = [Math.cos(0.35), Math.sin(0.35)];
+  const pts = [];
+  for (let i = 0; i <= 30; i++) pts.push([i * 10 * u[0], i * 10 * u[1]]);
+  for (let i = 1; i <= 30; i++) pts.push([300 * u[0] - i * 10 * u[1], 300 * u[1] + i * 10 * u[0]]);
+  const round = v => Math.round(v * 1e5) / 1e5;
+  const r = R.build('recht', pts.map(([x, y]) => ({ lat: round(51 + y / M0), lon: round(5.9 + x / kx), ele: 10 })), { smooth: 0 });
+  const place = S.placer(r, 51, 5.9);
+  // Straight: off the line from its start to the corner by a few cm, and
+  // that line within the rounding of the map's.
+  const a = place(5), b = place(285), L = Math.hypot(b.x - a.x, b.y - a.y), across = p => -p.x * u[1] + p.y * u[0];
+  let off = 0, turn = 0;
+  for (let d = 5; d < 285; d += 0.5) {
+    const p = place(d), q = place(d + 0.5);
+    off = Math.max(off, Math.abs(((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / L));
+    turn = Math.max(turn, Math.abs(Math.atan2(Math.sin(q.dir - p.dir), Math.cos(q.dir - p.dir))));
+  }
+  assert.ok(off < 0.05, `${off.toFixed(2)} m off a straight line`);
+  assert.ok(Math.abs(across(a)) < 0.6 && Math.abs(across(b)) < 0.6, `${across(a).toFixed(2)} m, ${across(b).toFixed(2)} m off the map's line`);
+  assert.ok(turn < 0.002, `turns ${((turn * 180) / Math.PI).toFixed(2)}° in half a metre on the straight`);
+  // The corner: round, within some 2 m of the map's, and on along the new way.
+  const cx = 300 * u[0], cy = 300 * u[1];
+  const c = Math.min(...Array.from({ length: 200 }, (_, i) => { const p = place(250 + i * 0.5); return Math.hypot(p.x - cx, p.y - cy); }));
+  assert.ok(c < 2.6 && c > 0.3, `the corner cut by ${c.toFixed(2)} m`);
+  const p = place(450);
+  near((p.x - cx) * u[0] + (p.y - cy) * u[1], 0, 0.6, 'along the second leg');
+});
+
+test('the Waalbrug is straight, and its roadway lies beside the cycle path', () => {
+  const nij = load('nijmegen'), place = S.placer(nij.route, nij.world.lat0, nij.world.lon0);
+  const a = place(1760), b = place(2040), L = Math.hypot(b.x - a.x, b.y - a.y);
+  let off = 0;
+  for (let d = 1760; d <= 2040; d += 1) { const p = place(d); off = Math.max(off, Math.abs(((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / L)); }
+  assert.ok(off < 0.6, `${off.toFixed(2)} m off the straight line over the bridge`);
+  // The cars' roadway on the deck beside the cycle path, over the Waalbrug and De Oversteek.
+  const s = S.build(nij.world, nij.route);
+  assert.ok(s.stats.bridges.shared > 900, JSON.stringify(s.stats.bridges));
+});
+
 test('a bridge is a deck on piers over the land, not a dike; an arch over the Waal', () => {
   const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
   const g = new S.Grid(s.ground, s.ground.data);
