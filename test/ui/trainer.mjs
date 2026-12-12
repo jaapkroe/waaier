@@ -2,7 +2,7 @@
 // Bluetooth in the browser: one that works, one whose FTMS fails but that has
 // FE-C, and one that never answers. About half a minute.
 import assert from 'node:assert/strict';
-import { URL, launch, rider, serve, sleep } from './lib.mjs';
+import { URL, demo, launch, rider, serve, sleep } from './lib.mjs';
 
 const fake = kind => {
   const long = n => (typeof n === 'number' ? `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb` : n);
@@ -104,6 +104,25 @@ try {
   await f.page.waitForFunction(() => !document.querySelector('canvas.world3d') && /^2D/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
   assert.deepEqual(f.errors, []);
   console.log('ok  the 3D world on the Alpe: on in the settings on the way, built, drawn, the meter says 3D; off again, the drawn road');
+  // Before the ride, in the settings: the 3D world, its detail and the meter.
+  // On a phone with a rider along, the meter says all it measures.
+  const g = await rider(b, 'Jaap', { ftp: 260 });
+  await g.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
+  await g.page.reload();
+  await g.page.getByRole('button', { name: /^Jaap/ }).click();
+  await g.page.getByRole('switch', { name: /3D-wereld/ }).click();
+  await g.page.getByRole('radio', { name: 'Hoog' }).click();
+  await g.page.getByRole('switch', { name: /^Meter/ }).click();
+  await g.page.keyboard.press('Escape');
+  await demo(g.page);
+  await g.page.getByRole('button', { name: /^Alleen rijden/ }).click();
+  await g.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await g.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 25000 });
+  const lines = await g.page.$$eval('.meter span', s => s.filter(e => e.offsetHeight).map(e => e.textContent));
+  assert.equal(lines.length, 3, lines.join(' | '));
+  assert.match(lines[2], /k △ .* hoog · bouw/);
+  assert.deepEqual(g.errors, []);
+  console.log('ok  the 3D world, its detail and the meter switched on before the ride; the meter says all it measures');
   // An iPhone without Bluetooth: Safari and the web app on the home screen
   // point to the app; the app itself, should its Bluetooth be missing, says so.
   const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';

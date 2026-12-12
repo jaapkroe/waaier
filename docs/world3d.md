@@ -3,11 +3,13 @@
 Every route in 3D, from its real surroundings: the ground, the road, the
 houses of the villages and towns, trees where the land has woods, water and
 bridges. The Alpe d’Huez has its 21 hairpins with their signs, the Ballon
-d’Alsace a post every kilometre. Switch it on while riding: *Settings →
-View → 3D world (trial)*. *Meter* shows what it costs. It is a trial: the
-drawn road stays the default.
+d’Alsace a post every kilometre. Switch it on in *Settings → View → 3D
+world (trial)*, before a ride or on the way (tap your own name, or alone
+the button top right). *Meter*, next to it, measures what it costs. It is a
+trial: the drawn road stays the default.
 
-It has three levels of detail (*Settings → View → Detail of the 3D world*, once it is on):
+It has three levels of detail (*Settings → View → Detail of the 3D world*,
+once it is on):
 
 | | Low | Normal (default) | High |
 |---|---|---|---|
@@ -334,7 +336,8 @@ That is the case:
 
 ## The meter
 
-Once a second, it shows:
+Switched on in *Settings → View → Meter*, before a ride or on the way. Once
+a second, it shows:
 
 - frames drawn a second;
 - the main thread's time a frame, on average and at most;
@@ -342,8 +345,11 @@ Once a second, it shows:
 - the GPU's time, where the browser tells it (`EXT_disjoint_timer_query_webgl2`);
 - triangles and draws;
 - the pixels per CSS pixel;
+- the level of detail;
 - how long building took.
 
-Tap it for sharper or coarser: 1, 1.5, 2, … up to the screen's own.
+Top left when riding alone; else over the profile, in full, or only its
+first line on a narrow screen with the call's buttons beside it. Tap it for
+sharper or coarser: 1, 1.5, 2, … up to the screen's own.
 
 It also measures the drawn road, to compare.
