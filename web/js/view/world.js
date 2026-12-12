@@ -363,7 +363,8 @@ function cow(ctx, x, y, k) {
 // A rider from behind, k pixels to the metre; a: the cranks' angle. Out of
 // the saddle (r.stand, 0 to 1) the rider is higher and the bike rocks from
 // side to side under them with each stroke.
-function cyclist(ctx, x, y, k, r, a) {
+// A rider from behind, standing on the road at (x, y), k px to a metre; a: the cranks.
+export function cyclist(ctx, x, y, k, r, a) {
   const limb = (pts, width, color) => {
     ctx.strokeStyle = color;
     ctx.lineWidth = width * k;
@@ -410,12 +411,17 @@ function cyclist(ctx, x, y, k, r, a) {
   ctx.fillRect(...top(1.7, -0.025), 0.05 * k, 0.24 * k);
 }
 
-function tag(ctx, x, y, k, r, taken) {
+// A rider's name over their head, where no other is yet (taken).
+export function tag(ctx, x, y, k, r, taken) {
   const size = Math.max(12, Math.min(17, 0.2 * k));
   ctx.font = `600 ${size}px Overpass, sans-serif`;
   ctx.textAlign = 'center';
   const w = ctx.measureText(r.name).width + size;
   const top = y - 1.85 * k - size;
+  // Wholly in the picture, over a rider who is in it.
+  const room = ctx.canvas.clientWidth || Infinity;
+  if (x < 0 || x > room) return;
+  x = Math.max(w / 2 + 4, Math.min(room - w / 2 - 4, x));
   if (taken.some(t => Math.abs(t.x - x) < (t.w + w) / 2 + 2 && Math.abs(t.top - top) < size * 1.6)) return;
   taken.push({ x, w, top });
   ctx.fillStyle = r.lead ? '#ffd23f' : '#fff';

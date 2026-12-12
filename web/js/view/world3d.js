@@ -1,0 +1,610 @@
+// The world along a route in 3D, as a trial: the ground, the road, houses
+// and trees as triangles on the GPU (WebGL2), built once by a worker at the
+// start (engine/scenery.js) and from then on only drawn; the riders, the
+// signs and the names over it on the drawn world's own canvas. While it
+// builds, and where it cannot (no WebGL2, the GPU gone), the drawn world
+// goes on: `ready` and `failed` say which.
+//
+// Cheap on purpose, for a phone on a trainer for an hour: a few dozen draws
+// a frame, no light worked out per frame (it is in the colours), what is out
+// of sight left out by the block, and nothing drawn at all while nothing moves.
+import { turn } from '../engine/route.js';
+import { EX, Grid, KINDS, TREES, camera, hidden, lens, light, placer, room, sight } from '../engine/scenery.js';
+import { store } from '../store.js';
+import { cyclist, tag } from './world.js';
+
+// The routes of routes.json that have a world (web/worlds/<id>.bin).
+const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenheuvelen', 'nk2026', 'cauberg', 'posbank']);
+export const worldOf = id => (WORLDS.has(id) ? id : null);
+
+// How sharp: pixels to a CSS pixel, at most the screen's own.
+export const SCALES = [1, 1.5, 2, 3];
+// How much is drawn (engine/things.js's DETAIL): 0 low, 1 normal, 2 high.
+export const detail3d = () => { const d = store.get('detail3d'); return d === 0 || d === 2 ? d : 1; };
+// m: groves nearer than FULL have their trees in full; none beyond FAR, they shrink away before.
+const TREES_AT = [{ full: 150, far: 900 }, { full: 200, far: 1000 }, { full: 330, far: 1300 }];
+const SKY = { top: [0.56, 0.77, 0.91], low: [0.86, 0.93, 0.96], haze: [0.87, 0.91, 0.93] };
+
+const MESH_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec4 aCol;
+uniform mat4 uM;
+uniform vec3 uCam;
+uniform float uBase;
+uniform float uLift;
+uniform vec3 uHaze;
+uniform float uFog;
+out vec3 vCol;
+void main() {
+  vec3 p = vec3(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${EX.toFixed(3)} - uCam.z);
+  float d = length(p);
+  p.z += uLift * (1.0 + d * 0.004);
+  gl_Position = uM * vec4(p, 1.0);
+  vCol = mix(aCol.rgb, uHaze, 1.0 - exp(-d / uFog));
+}`;
+
+const TREE_VS = `#version 300 es
+layout(location = 0) in vec4 aPos;
+layout(location = 2) in vec4 aAt;
+layout(location = 3) in vec4 aLeaf;
+uniform mat4 uM;
+uniform vec3 uCam;
+uniform float uBase;
+uniform vec3 uHaze;
+uniform float uFog;
+uniform float uFar;
+out vec3 vCol;
+void main() {
+  vec3 b = vec3(aAt.xy - uCam.xy, uBase + (aAt.z - uBase) * ${EX.toFixed(3)} - uCam.z);
+  float d = length(b);
+  float s = aAt.w * smoothstep(uFar, uFar * 0.7, d);
+  // Each tree turned its own way.
+  float c = cos(aLeaf.w), n = sin(aLeaf.w);
+  vec3 q = vec3(c * aPos.x - n * aPos.y, n * aPos.x + c * aPos.y, aPos.z);
+  gl_Position = s > 0.05 ? uM * vec4(b + q * s, 1.0) : vec4(0.0, 0.0, -2.0, 1.0);
+  // The leaves (light over 0), or the bark: brown, a birch's white, a pine's orange.
+  float t = -aPos.w;
+  vec3 col = aPos.w > 0.0 ? aLeaf.rgb * aPos.w : t > 4.0 ? vec3(0.6, 0.38, 0.25) * (t - 4.0) : t > 2.0 ? vec3(0.86, 0.85, 0.8) * (t - 2.0) : vec3(0.36, 0.29, 0.23) * t;
+  vCol = mix(col, uHaze, 1.0 - exp(-d / uFog));
+}`;
+
+const FLAT_FS = `#version 300 es
+precision mediump float;
+in vec3 vCol;
+out vec4 o;
+void main() { o = vec4(vCol, 1.0); }`;
+
+// The sky: one triangle over the whole screen, behind all else, drawn last
+// so only what nothing covers is coloured.
+const SKY_VS = `#version 300 es
+layout(location = 0) in vec2 aXY;
+out float vY;
+void main() { gl_Position = vec4(aXY, 1.0, 1.0); vY = aXY.y; }`;
+const SKY_FS = `#version 300 es
+precision mediump float;
+in float vY;
+uniform float uHorizon;
+uniform vec3 uTop;
+uniform vec3 uLow;
+uniform vec3 uHaze;
+out vec4 o;
+void main() {
+  float t = clamp((vY - uHorizon) / max(0.05, 1.0 - uHorizon), 0.0, 1.0);
+  o = vec4(vY < uHorizon ? uHaze : mix(uLow, uTop, sqrt(t)), 1.0);
+}`;
+
+export class World3D {
+  // overlay: the drawn World, whose canvas the riders go on.
+  constructor(overlay, id, route) {
+    this.ov = overlay;
+    this.route = route;
+    this.ready = false;
+    this.failed = '';
+    this.cam = null;
+    this.pedal = new Map();
+    this.drawn = '';
+    this.frame = { tris: 0, draws: 0, gpu: null, drew: false };
+    this.built = null;
+    this.c = document.createElement('canvas');
+    this.c.className = 'world3d';
+    this.c.setAttribute('aria-hidden', 'true');
+    this.c.hidden = true;
+    overlay.c.before(this.c);
+    const gl = (this.gl = this.c.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: false }));
+    if (!gl) { this.failed = 'webgl2'; return; }
+    this.c.addEventListener('webglcontextlost', () => { this.failed = 'lost'; this.ready = false; });
+    this.worker = new Worker(new URL('./scenery-worker.js', import.meta.url), { type: 'module' });
+    this.worker.onmessage = e => this.#take(e.data);
+    this.worker.onerror = e => { this.failed = e.message || 'worker'; };
+    this.detail = detail3d();
+    this.worker.postMessage({ url: new URL(`../../worlds/${id}.bin`, import.meta.url).href, route, detail: this.detail });
+  }
+
+  get scale() {
+    const most = Math.max(1, devicePixelRatio || 1);
+    return Math.min(most, store.get('scale3d') || 1.5);
+  }
+
+  // The next sharpness, round: the meter's tap.
+  sharper() {
+    const most = Math.max(1, devicePixelRatio || 1);
+    const steps = [...new Set([...SCALES.filter(s => s < most), most])];
+    const now = steps.findIndex(s => s >= this.scale - 0.01);
+    store.set('scale3d', steps[(now + 1) % steps.length]);
+    this.drawn = '';
+  }
+
+  close() {
+    this.worker?.terminate();
+    const gl = this.gl;
+    if (gl && !gl.isContextLost()) {
+      for (const b of this.buffers || []) gl.deleteBuffer(b);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+    this.c.remove();
+    this.ready = false;
+  }
+
+  #take(m) {
+    this.worker.terminate();
+    this.worker = null;
+    if (m.error) { this.failed = m.error; return; }
+    if (this.failed) return;
+    try {
+      this.#upload(m);
+    } catch (e) {
+      this.failed = String(e?.message || e);
+      return;
+    }
+    this.place = placer(this.route, m.lat0, m.lon0);
+    this.ground = new Grid(m.ground, m.ground.data);
+    this.signs = m.signs;
+    this.lane = m.lane;
+    this.fog = m.fog;
+    this.style = m.style;
+    this.by = m.by;
+    this.built = m.stats;
+    this.c.hidden = false;
+    this.ready = true;
+  }
+
+  #program(vs, fs) {
+    const gl = this.gl;
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
+    return { p, u };
+  }
+
+  #upload(m) {
+    const gl = this.gl;
+    const buffers = (this.buffers = []);
+    const buffer = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); buffers.push(b); return b; };
+    this.mesh = this.#program(MESH_VS, FLAT_FS);
+    this.tree = this.#program(TREE_VS, FLAT_FS);
+    this.sky = this.#program(SKY_VS, SKY_FS);
+    // The ground, the road, the houses: all in one.
+    this.vao = gl.createVertexArray();
+    gl.bindVertexArray(this.vao);
+    buffer(gl.ARRAY_BUFFER, m.pos);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    buffer(gl.ARRAY_BUFFER, m.col);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+    buffer(gl.ELEMENT_ARRAY_BUFFER, m.idx);
+    // Trees: one model each, as many times as there are trees.
+    this.trees = {};
+    for (const kind of TREES) {
+      const inst = buffer(gl.ARRAY_BUFFER, m.trees[kind].length ? m.trees[kind] : new Float32Array(8));
+      // In full, and plain: the same trees, each with its own model.
+      this.trees[kind] = [false, true].map(far => {
+        const shape = model(kind, far, this.detail);
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+        buffer(gl.ARRAY_BUFFER, shape);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+        for (const a of [2, 3]) { gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); }
+        return { vao, inst, n: shape.length / 4, far };
+      });
+    }
+    this.skyVao = gl.createVertexArray();
+    gl.bindVertexArray(this.skyVao);
+    buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]));
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    this.runs = m.runs;
+    this.boxes = m.boxes;
+    this.near = new Float32Array(m.boxes.length / 6);
+    this.groves = m.groves;
+    this.groveNear = new Float32Array(m.groves.length / 6);
+    this.decos = m.decos;
+    this.decoNear = new Float32Array(m.decos.length / 6);
+    this.decoFar = m.decoFar;
+    this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    this.queries = [];
+  }
+
+  // s: as World's: {route, d, dt, eye, riders}
+  draw(s) {
+    if (!this.ready) return;
+    const t0 = performance.now();
+    const w = this.c.clientWidth, h = this.c.clientHeight;
+    if (!w || !h) return;
+    this.cam = camera(this.place, s.d, (s.eye || 0) + this.lane, this.cam, s.dt || 0.03, room(w, h));
+    const view = lens(this.cam, w, h);
+    const cam = this.cam;
+    const scale = this.scale;
+    const key = [cam.x.toFixed(2), cam.y.toFixed(2), cam.z.toFixed(2), cam.yaw.toFixed(4), cam.pitch.toFixed(4), w, h, scale].join();
+    this.frame.drew = key !== this.drawn;
+    if (this.frame.drew) { this.drawn = key; this.#render(view, w, h, scale); }
+    this.#readTimer();
+    this.#overlay(view, w, h, s);
+    this.frame.js = performance.now() - t0;
+  }
+
+  #render(view, w, h, scale) {
+    const { gl, cam } = this;
+    const W = Math.round(w * scale), H = Math.round(h * scale);
+    if (this.c.width !== W) this.c.width = W;
+    if (this.c.height !== H) this.c.height = H;
+    const timing = this.timer && this.queries.length < 4 ? gl.createQuery() : null;
+    if (timing) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, timing);
+    gl.viewport(0, 0, W, H);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.clearColor(...SKY.haze, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    for (let n = 0; n < this.near.length; n++) this.near[n] = sight(view, cam, this.boxes, n * 6);
+    for (let n = 0; n < this.groveNear.length; n++) this.groveNear[n] = sight(view, cam, this.groves, n * 6);
+    for (let n = 0; n < this.decoNear.length; n++) this.decoNear[n] = sight(view, cam, this.decos, n * 6);
+    let tris = 0, draws = 0;
+    for (const k of [...KINDS, 'deco', ...TREES]) this.frame[k] = 0;
+    const common = ({ u }) => {
+      gl.uniformMatrix4fv(u.uM, false, view.m);
+      gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
+      gl.uniform1f(u.uBase, cam.ground);
+      gl.uniform3f(u.uHaze, ...SKY.haze);
+      gl.uniform1f(u.uFog, this.fog);
+    };
+    // Blocks in sight, from lo to hi m ahead, that lie next to each other are one draw.
+    const each = (runs, lo, hi, draw, near = this.near) => {
+      let first = -1, count = 0;
+      for (let i = 0; i < runs.length; i += 3) {
+        if (near[runs[i]] >= hi || near[runs[i]] < lo) continue;
+        if (first >= 0 && runs[i + 1] === first + count) { count += runs[i + 2]; continue; }
+        if (first >= 0) draw(first, count);
+        first = runs[i + 1];
+        count = runs[i + 2];
+      }
+      if (first >= 0) draw(first, count);
+    };
+    gl.useProgram(this.mesh.p);
+    common(this.mesh);
+    gl.bindVertexArray(this.vao);
+    for (const kind of KINDS) {
+      // The road lies on the ground: 10 cm over it, and more further off,
+      // where the depth buffer is coarser; the lines over the road.
+      const lift = kind === 'road' ? 1 : kind === 'mark' ? 2 : 0;
+      gl.uniform1f(this.mesh.u.uLift, lift ? 0.07 + lift * 0.03 : 0);
+      if (lift) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-lift, -2 * lift); } else gl.disable(gl.POLYGON_OFFSET_FILL);
+      each(this.runs[kind], 0, Infinity, (first, count) => {
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
+        tris += count / 3;
+        draws++;
+        this.frame[kind] += count / 3;
+      });
+    }
+    // What is drawn only near: windows on their walls, lamps, hedges; a
+    // little in front of what they lie on.
+    gl.uniform1f(this.mesh.u.uLift, 0);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(-1, -3);
+    each(this.runs.deco, 0, this.decoFar, (first, count) => {
+      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
+      tris += count / 3;
+      draws++;
+      this.frame.deco += count / 3;
+    }, this.decoNear);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.useProgram(this.tree.p);
+    common(this.tree);
+    const at = TREES_AT[this.detail];
+    gl.uniform1f(this.tree.u.uFar, at.far);
+    for (const kind of TREES) for (const t of this.trees[kind]) {
+      gl.bindVertexArray(t.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, t.inst);
+      each(this.runs[kind], t.far ? at.full : 0, t.far ? at.far : at.full, (first, count) => {
+        gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, first * 32);
+        gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 32, first * 32 + 16);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, t.n, count);
+        tris += (count * t.n) / 3;
+        draws++;
+        this.frame[kind] += (count * t.n) / 3;
+      }, this.groveNear);
+    }
+    gl.useProgram(this.sky.p);
+    gl.bindVertexArray(this.skyVao);
+    gl.uniform1f(this.sky.u.uHorizon, 1 - (2 * view.horizon) / h);
+    gl.uniform3f(this.sky.u.uTop, ...SKY.top);
+    gl.uniform3f(this.sky.u.uLow, ...SKY.low);
+    gl.uniform3f(this.sky.u.uHaze, ...SKY.haze);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    draws++;
+    gl.bindVertexArray(null);
+    if (timing) { gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.queries.push(timing); }
+    this.frame.tris = Math.round(tris);
+    this.frame.draws = draws;
+  }
+
+  // What the GPU took for a frame some frames ago, where it says.
+  #readTimer() {
+    const { gl, timer } = this;
+    const q = this.queries[0];
+    if (!q || !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return;
+    if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) this.frame.gpu = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
+    gl.deleteQuery(q);
+    this.queries.shift();
+  }
+
+  // Riders, signs and names, on the 2D canvas over the GPU's.
+  #overlay(view, w, h, s) {
+    const { c, ctx } = this.ov;
+    const ratio = Math.min(2, devicePixelRatio || 1);
+    if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
+    if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const { cam, ground } = this;
+    const items = [];
+    for (const g of this.signs) {
+      if (Math.abs(g.x - cam.x) > 400 || Math.abs(g.y - cam.y) > 400) continue;
+      const q = view.project(g.x, g.y, g.z);
+      if (!q || q[3] < 2 || q[0] < -100 || q[0] > w + 100 || hidden(ground, cam, g.x, g.y, g.z + 2)) continue;
+      items.push({ depth: q[2], fn: () => (g.kind === 'bend' ? bendSign(ctx, q, g.n, g.ele, w) : g.kind === 'town' ? townSign(ctx, q, g.name, this.style) : kmPost(ctx, q, g.left, g.grade)) });
+    }
+    const yaw = (cam.yaw * 180) / Math.PI;
+    const shown = [];
+    for (const r of s.riders) {
+      const p = this.place(r.d);
+      const off = (r.side || 0) + this.lane;
+      const x = p.x + Math.cos(p.dir) * off, y = p.y - Math.sin(p.dir) * off;
+      const q = view.project(x, y, p.z + 0.04);
+      if (!q || q[2] > 300 || (!r.me && hidden(ground, cam, x, y, p.z + 1))) continue;
+      const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
+      this.pedal.set(r.id, turned);
+      const rel = turn(yaw, (p.dir * 180) / Math.PI);
+      shown.push({ r, q });
+      items.push({ depth: q[2], fn: () => (Math.abs(rel) < 42 || Math.abs(rel) > 150 ? cyclist(ctx, q[0], q[1], q[3], r, turned) : sideways(ctx, q[0], q[1], q[3], r, turned, rel > 0 ? 1 : -1, Math.min(1, Math.abs(Math.sin((rel * Math.PI) / 180))))) });
+    }
+    items.sort((a, b) => b.depth - a.depth);
+    for (const it of items) it.fn();
+    // Names: the front rider's first, then from near to far, where there is room.
+    const taken = [];
+    for (const { r, q } of shown.sort((a, b) => !!b.r.lead - !!a.r.lead || a.q[2] - b.q[2])) if (!r.me && r.name && q[3] >= 9) tag(ctx, q[0], q[1], q[3], r, taken);
+  }
+}
+
+// A tree 1 m tall, as [x, y, z, light] for each corner of each face. The
+// light over 0 for the leaves; under it the bark: −light brown, −(2 +
+// light) a birch's white, −(4 + light) a pine's orange. In full, and plainer
+// further off; at low detail the plain cones of old.
+function model(kind, far, detail = 1) {
+  const out = [];
+  const face = (pts, w) => { for (let i = 1; i + 1 < pts.length; i++) out.push(...pts[0], w, ...pts[i], w, ...pts[i + 1], w); };
+  const shade = (n, tone = 1, i = 0) => { const l = Math.hypot(...n) || 1; const j = 0.9 + 0.2 * (((Math.sin(i * 12.9898 + tone * 78.233) * 43758.5453) % 1 + 1) % 1); return light(n[0] / l, n[1] / l, n[2] / l) * tone * j; };
+  // A cone from a ring of n at z to a point at tip.
+  const cone = (z, r, tip, n, tone = 1, turn0 = 0) => {
+    for (let i = 0; i < n; i++) {
+      const a = ((i + turn0) / n) * Math.PI * 2, b = ((i + 1 + turn0) / n) * Math.PI * 2, m = (a + b) / 2, hh = tip - z;
+      face([[Math.cos(a) * r, Math.sin(a) * r, z], [Math.cos(b) * r, Math.sin(b) * r, z], [0, 0, tip]], shade([Math.cos(m) * Math.abs(hh), Math.sin(m) * Math.abs(hh), Math.sign(hh) * r], tone, i));
+    }
+  };
+  // A trunk from z0 to z1, its bark `bark` (0 brown, 2 birch, 4 pine).
+  const trunk = (z0, z1, r0, r1, bark = 0, n = 5) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.4, b = ((i + 1) / n) * Math.PI * 2 + 0.4, m = (a + b) / 2;
+      const w = -(bark + light(Math.cos(m), Math.sin(m), 0.1));
+      face([[Math.cos(a) * r0, Math.sin(a) * r0, z0], [Math.cos(b) * r0, Math.sin(b) * r0, z0], [Math.cos(b) * r1, Math.sin(b) * r1, z1], [Math.cos(a) * r1, Math.sin(a) * r1, z1]], w);
+    }
+  };
+  // A branch from a to b, square.
+  const branch = (a, b, r, bark = 0) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], u = [-d[1], d[0], 0], ul = Math.hypot(...u) || 1;
+    const p = [u[0] / ul * r, u[1] / ul * r, 0], q = [0, 0, r];
+    const sq = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([s, t]) => [p[0] * s + q[0] * t, p[1] * s + q[1] * t, p[2] * s + q[2] * t]);
+    for (let i = 0; i < 4; i++) { const o = sq[i], o2 = sq[(i + 1) % 4]; face([[a[0] + o[0], a[1] + o[1], a[2] + o[2]], [a[0] + o2[0], a[1] + o2[1], a[2] + o2[2]], [b[0] + o2[0], b[1] + o2[1], b[2] + o2[2]], [b[0] + o[0], b[1] + o[1], b[2] + o[2]]], -(bark + 0.8)); }
+  };
+  // A lump of leaves: an icosahedron near (20 faces), an octahedron far off
+  // (8), each corner pushed in or out a little so no two look alike.
+  const ICO = (() => {
+    const t = (1 + Math.sqrt(5)) / 2;
+    const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(p => { const l = Math.hypot(...p); return p.map(c => c / l); });
+    const f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    return { v, f };
+  })();
+  const OCTA = { v: [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], f: [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]] };
+  const blob = (x, y, z, rx, ry, rz, n, tone = 1, seed = 0) => {
+    const { v, f } = n > 6 ? ICO : OCTA;
+    const jit = i => 0.88 + 0.24 * (((Math.sin((i + 1) * 91.7 + seed * 13.3 + x * 57 + z * 23) * 43758.5453) % 1 + 1) % 1);
+    const p = v.map((c, i) => { const k = jit(i); return [x + c[0] * rx * k, y + c[1] * ry * k, z + c[2] * rz * k]; });
+    f.forEach(([a, b, c], i) => {
+      const A = p[a], B = p[b], C = p[c];
+      let nn = [(B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])];
+      // Outward: away from the lump's middle.
+      const m = [(A[0] + B[0] + C[0]) / 3 - x, (A[1] + B[1] + C[1]) / 3 - y, (A[2] + B[2] + C[2]) / 3 - z];
+      if (nn[0] * m[0] + nn[1] * m[1] + nn[2] * m[2] < 0) nn = nn.map(q => -q);
+      face([A, B, C], shade(nn, tone, i + seed * 7));
+    });
+  };
+  if (detail === 0) {
+    // As of old: two cones, four sides far off and six near.
+    const sides = far ? 4 : 6;
+    const old = (z, r, tip, t0) => cone(z, r, tip, sides, 1, t0);
+    if (kind === 'pine' || kind === 'fir') { if (far) old(0.05, 0.32, 1, 0); else { trunk(0, 0.25, 0.05, 0.05, 0, 4); old(0.12, 0.34, 0.72, 0); old(0.45, 0.24, 1, 0.5); } }
+    else if (kind === 'poplar') { if (!far) trunk(0, 0.2, 0.04, 0.04, 0, 4); old(0.45, 0.16, 1, 0); old(0.45, 0.16, 0.1, 0); }
+    else if (kind === 'bush') { old(0.5, 0.5, 1, 0); old(0.5, 0.5, 0, 0); }
+    else { if (!far) trunk(0, 0.4, 0.06, 0.06, kind === 'birch' ? 2 : 0, 4); old(0.6, 0.42, 1, 0); old(0.6, 0.42, far ? 0.15 : 0.3, 0); }
+    return new Float32Array(out);
+  }
+  const n = far ? 5 : 7;
+  switch (kind) {
+    case 'broad': // oak, beech, lime: a round crown of lumps on a short trunk
+      if (!far) { trunk(0, 0.45, 0.04, 0.026); branch([0, 0, 0.36], [0.15, 0.05, 0.58], 0.014); branch([0, 0, 0.4], [-0.1, -0.12, 0.6], 0.012); }
+      else trunk(0, 0.42, 0.04, 0.03, 0, 3);
+      blob(0, 0, 0.66, 0.34, 0.34, 0.3, n);
+      if (!far) { blob(0.2, 0.08, 0.6, 0.21, 0.21, 0.19, 7, 1.04, 1); blob(-0.16, -0.12, 0.62, 0.2, 0.2, 0.18, 7, 0.97, 2); }
+      break;
+    case 'pine': // Scots pine: a tall bare trunk, a flat crown at the top
+      trunk(0, 0.8, 0.03, 0.018, 4, far ? 3 : 5);
+      blob(0.02, 0, 0.84, 0.24, 0.22, 0.11, n, 0.95);
+      if (!far) { blob(0.15, 0.06, 0.75, 0.14, 0.13, 0.07, 7, 0.9, 1); blob(-0.12, -0.08, 0.93, 0.13, 0.12, 0.07, 7, 1, 2); branch([0, 0, 0.62], [0.14, 0.05, 0.74], 0.01, 4); }
+      break;
+    case 'fir': // spruce and fir: dark tiers to a point
+      if (far) { cone(0.05, 0.3, 1, 5, 0.95); break; }
+      trunk(0, 0.12, 0.035, 0.03);
+      for (let i = 0; i < 5; i++) cone(0.08 + i * 0.17, 0.33 * (1 - i * 0.18), 0.08 + i * 0.17 + 0.34, 7, 0.95, i * 0.5);
+      break;
+    case 'poplar': // a Lombardy poplar: a tall narrow column
+      trunk(0, 0.16, 0.03, 0.025, 0, far ? 3 : 5);
+      blob(0, 0, 0.56, 0.13, 0.13, 0.45, n);
+      if (!far) blob(0.03, 0.02, 0.84, 0.08, 0.08, 0.15, 7, 1.05, 1);
+      break;
+    case 'birch': // a slender white trunk, a light thin crown
+      trunk(0, 0.8, 0.022, 0.01, 2, far ? 3 : 5);
+      blob(0.04, 0, 0.7, 0.19, 0.19, 0.22, n, 1.03);
+      if (!far) { blob(-0.08, 0.06, 0.87, 0.13, 0.13, 0.12, 7, 1.06, 1); blob(0.02, -0.1, 0.55, 0.13, 0.13, 0.11, 7, 1, 2); }
+      break;
+    case 'willow': // a pollard willow: a thick stump, a mop of thin twigs
+      trunk(0, 0.5, 0.09, 0.08, 0, far ? 4 : 6);
+      blob(0, 0, 0.74, 0.42, 0.42, 0.3, n, 1.05);
+      break;
+    case 'fruit': // an apple or pear: a short trunk, a wide low crown
+      trunk(0, 0.38, 0.05, 0.04, 0, far ? 3 : 5);
+      blob(0, 0, 0.64, 0.47, 0.47, 0.3, n);
+      break;
+    case 'bush':
+      blob(0, 0, 0.42, 0.58, 0.52, 0.45, n);
+      break;
+  }
+  return new Float32Array(out);
+}
+
+// A rider from the side, in a bend: dir 1 riding to the right; sq how
+// much from the side (1 wholly).
+function sideways(ctx, x, y, k, r, a, dir, sq) {
+  const W = 0.34;
+  const X = u => x + dir * u * k * sq;
+  const Y = v => y - v * k;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.fillStyle = 'rgba(40,50,50,.18)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, (0.6 * sq + 0.25) * k, 0.07 * k, 0, 0, 7);
+  ctx.fill();
+  ctx.strokeStyle = '#22333b';
+  ctx.lineWidth = 0.045 * k;
+  for (const u of [-0.5, 0.5]) {
+    ctx.beginPath();
+    ctx.ellipse(X(u), Y(W), Math.max(0.5, W * k * sq), W * k, 0, 0, 7);
+    ctx.stroke();
+  }
+  const line = (pts, width, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width * k;
+    ctx.beginPath();
+    pts.forEach(([u, v], i) => (i ? ctx.lineTo(X(u), Y(v)) : ctx.moveTo(X(u), Y(v))));
+    ctx.stroke();
+  };
+  line([[-0.5, W], [-0.05, W], [0.4, 0.8], [-0.1, 0.78], [-0.05, W]], 0.04, r.color);
+  line([[0.5, W], [0.4, 0.8], [0.46, 0.9]], 0.04, '#22333b');
+  const hip = [-0.12, 0.98 + (r.stand || 0) * 0.15];
+  for (const s of [0, Math.PI]) {
+    const fx = -0.05 + Math.cos(a + s) * 0.17, fy = W + Math.sin(a + s) * 0.17;
+    const knee = [(hip[0] + fx) / 2 + 0.18, (hip[1] + fy) / 2 + 0.12];
+    line([hip, knee], 0.12, '#2b3b44');
+    line([knee, [fx, fy]], 0.085, '#e0b394');
+  }
+  line([hip, [0.28, 1.32]], 0.26, r.color);
+  line([[0.24, 1.3], [0.4, 1.05], [0.46, 0.92]], 0.075, r.color);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.ellipse(X(0.36), Y(1.5), 0.13 * k * Math.max(0.6, sq), 0.12 * k, 0, 0, 7);
+  ctx.fill();
+}
+
+// The sign at each hairpin of the Alpe: its number, counted down to the
+// top, and how high it is (as on the real ones).
+function bendSign(ctx, [x, y, , k], n, ele, w) {
+  // The board wholly in the picture, and still on its post: else none.
+  const bw = 1.5 * k;
+  const lo = Math.max(4 + bw / 2, x - bw / 2 + 0.08 * k), hi = Math.min(w - 4 - bw / 2, x + bw / 2 - 0.08 * k);
+  if (lo > hi) return;
+  const bx = Math.min(hi, Math.max(lo, x));
+  ctx.fillStyle = '#d8d8d8';
+  ctx.fillRect(x - 0.05 * k, y - 2.3 * k, 0.1 * k, 2.3 * k);
+  ctx.fillStyle = '#1f4e8c';
+  ctx.beginPath();
+  ctx.roundRect(bx - bw / 2, y - 2.95 * k, bw, 0.8 * k, 0.07 * k);
+  ctx.fill();
+  if (k < 4) return; // Text from afar too: small, but there, so it never pops up late.
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  fit(ctx, `Virage ${n}`, 800, 0.33 * k, bw * 0.86, bx, y - 2.58 * k);
+  fit(ctx, `alt. ${ele} m`, 600, 0.19 * k, bw * 0.86, bx, y - 2.31 * k);
+}
+
+// The name of a town where the road comes in: white on blue in the
+// Netherlands, black on white with a red rim in France.
+function townSign(ctx, [x, y, , k], name, style) {
+  const fr = style === 'alps' || style === 'vosges';
+  const bw = Math.min(2.4, 0.5 + name.length * 0.13) * k, bh = 0.75 * k, top = y - 2.6 * k;
+  ctx.fillStyle = '#9aa0a6';
+  for (const e of [-0.3, 0.3]) ctx.fillRect(x + e * bw - 0.03 * k, top + bh, 0.06 * k, 2.6 * k - bh);
+  ctx.fillStyle = fr ? '#c8102e' : '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(x - bw / 2, top, bw, bh, 0.06 * k);
+  ctx.fill();
+  ctx.fillStyle = fr ? '#ffffff' : '#1d4f91';
+  ctx.beginPath();
+  ctx.roundRect(x - bw / 2 + 0.05 * k, top + 0.05 * k, bw - 0.1 * k, bh - 0.1 * k, 0.04 * k);
+  ctx.fill();
+  if (k < 3) return;
+  ctx.fillStyle = fr ? '#111111' : '#ffffff';
+  ctx.textAlign = 'center';
+  fit(ctx, fr ? name.toUpperCase() : name, 700, 0.36 * k, bw - 0.25 * k, x, top + 0.5 * k);
+}
+
+// A line of text no wider than room: smaller where it has to be.
+function fit(ctx, text, weight, size, room, x, y) {
+  ctx.font = `${weight} ${size}px Overpass, sans-serif`;
+  const tw = ctx.measureText(text).width;
+  if (tw > room) ctx.font = `${weight} ${(size * room) / tw}px Overpass, sans-serif`;
+  ctx.fillText(text, x, y);
+}
+
+// A kilometre post: how far to the top, and how steep the next kilometre.
+function kmPost(ctx, [x, y, , k], left, grade) {
+  ctx.fillStyle = '#f4f2ec';
+  ctx.beginPath();
+  ctx.roundRect(x - 0.22 * k, y - k, 0.44 * k, k, 0.05 * k);
+  ctx.fill();
+  ctx.fillStyle = '#f2c94c';
+  ctx.fillRect(x - 0.22 * k, y - k, 0.44 * k, 0.22 * k);
+  if (k < 5) return;
+  ctx.fillStyle = '#14303d';
+  ctx.textAlign = 'center';
+  fit(ctx, `${left} km`, 800, 0.2 * k, 0.38 * k, x, y - 0.55 * k);
+  fit(ctx, `${grade.toFixed(1).replace('.', ',')}%`, 600, 0.13 * k, 0.38 * k, x, y - 0.32 * k);
+}

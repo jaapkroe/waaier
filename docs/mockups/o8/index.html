@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Waaier O8 mockup</title>
+<style>
+@font-face { font-family: Overpass; font-weight: 400; src: url(../../../web/fonts/Overpass-Regular.woff2) format('woff2'); }
+@font-face { font-family: Overpass; font-weight: 600; src: url(../../../web/fonts/Overpass-SemiBold.woff2) format('woff2'); }
+@font-face { font-family: Overpass; font-weight: 800; src: url(../../../web/fonts/Overpass-ExtraBold.woff2) format('woff2'); }
+html, body { margin: 0; background: #14303d; font-family: Overpass, sans-serif; }
+canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<canvas id="c"></canvas>
+<script type="module">
+// ?route=alpe&d=2290&light=day&season=summer&now=1 (now: draw today's world.js instead; pitch=flat: a camera that does not look up)
+import { BACK, DOWN, LOOK, Land, UP, camera, draw } from './scene.js';
+import { World } from '../../../web/js/view/world.js';
+
+const q = new URLSearchParams(location.search);
+const id = q.get('route') || 'alpe';
+const d = Number(q.get('d') || 2290);
+const JERSEYS = ['#1f6feb', '#e8590c', '#2f9e44', '#d6336c', '#7048e8', '#f59f00', '#0c8599', '#495057'];
+const MINE = Number(q.get('eye') ?? 1.1);
+// Me, and three ahead in a waaier.
+const riders = [
+  { me: true, d, side: MINE, color: JERSEYS[0], crank: 0.6 },
+  { d: d + 4.5, side: MINE - 0.7, color: JERSEYS[1], name: 'Ria', crank: 2.1 },
+  { d: d + 8.5, side: MINE + 0.2, color: JERSEYS[2], name: 'Henk', crank: 4.0, stand: Number(q.get('stand') || 0) },
+  { d: d + 13, side: MINE - 0.9, color: JERSEYS[3], name: 'Fleur', crank: 5.2, lead: true },
+];
+await document.fonts.load('800 20px Overpass');
+await document.fonts.load('600 20px Overpass');
+const c = document.getElementById('c');
+const w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1;
+c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+const ctx = c.getContext('2d');
+const land = await Land.load(id, '.');
+if (q.get('now')) {
+  const world = new World(c);
+  const old = riders.map((r, i) => ({ id: i, d: r.d, me: r.me, color: r.color, name: r.name, lead: r.lead, cadence: 85, stand: r.stand || 0, side: r.me ? 0.75 : 0.75 - 0.78 * i }));
+  for (let i = 0; i < 40; i++) world.draw({ route: land.route, d, dt: 0.1, eye: 0.75, riders: old });
+  world.draw({ route: land.route, d, dt: 0, eye: 0.75, riders: old });
+  const cap = q.get('caption');
+  if (cap) { ctx.font = '600 13px Overpass, sans-serif'; ctx.fillStyle = 'rgba(20,48,61,.78)'; const tw = ctx.measureText(cap).width; ctx.beginPath(); ctx.roundRect(8, h - 30, tw + 16, 22, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(cap, 16, h - 14); }
+} else {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cam = camera(land, d, { speed: Number(q.get('speed') || 6), eye: MINE });
+  const t0 = performance.now();
+  // {pitch}: how far the camera looks up from where it looks on the flat; {grade}: the slope here.
+  const flat = Math.atan2(1 - UP, BACK + LOOK) - DOWN;
+  if (q.get('pitch') === 'flat') cam.pitch = flat; // to compare: a camera that does not look up
+  const caption = (q.get('caption') || '').replace('{pitch}', `${Math.round(((cam.pitch - flat) * 180) / Math.PI)}°`).replace('{grade}', `${(land.P(d + 10).grade * 100).toFixed(1).replace('.', ',')}%`);
+  draw(ctx, w, h, land, cam, { riders, light: q.get('light') || 'day', season: q.get('season') || 'summer', caption });
+  window.ms = performance.now() - t0;
+  window.cam = cam;
+}
+window.done = true;
+</script>

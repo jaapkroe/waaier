@@ -283,6 +283,24 @@ test('the road ahead: the next climb, the top, the lap', () => {
   assert.equal(R.outlook(out, 2 * out.total + 10).lap, 2);
 });
 
+test('a loop ends at the height it starts, without a step at the line', () => {
+  // Round a square of 1 km a side, with a GPS height that drifts 2 m up.
+  const side = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+  const pts = [];
+  for (let i = 0; i <= 400; i++) {
+    const s = side[Math.min(3, Math.floor(i / 100))];
+    const l = pts[pts.length - 1] || { y: 0, x: 0 };
+    const y = i ? l.y + s[0] * 10 : 0, x = i ? l.x + s[1] * 10 : 0;
+    pts.push({ y, x, lat: 51 + y / 111195, lon: 5.9 + x / 69960, ele: 10 + 5 * Math.sin(i / 30) + i / 200 });
+  }
+  const r = R.build('rondje', pts, { smooth: 60 });
+  assert.ok(r.loop);
+  for (const road of [r, R.unpack(JSON.parse(JSON.stringify(R.pack(r))))]) {
+    near(road.ele[road.n - 1], road.ele[0], 0.01, 'the same height at the line');
+    near(R.at(road, road.total - 1).ele, R.at(road, road.total + 1).ele, 0.15, 'over the line');
+  }
+});
+
 test('the heading of the road turns smoothly', () => {
   const r = R.unpack(JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url))).find(p => p.id === 'nk2026'));
   let jump = 0;
@@ -293,6 +311,25 @@ test('the heading of the road turns smoothly', () => {
   }
   assert.ok(jump < 3.5, `at most ${jump.toFixed(2)}° in a quarter metre, even round a right-angled corner`);
   assert.ok(old > 20 * jump, `where each piece of road jumped up to ${old.toFixed(1)}°`);
+});
+
+test('a spur into a side street and straight back is cut out; a route out and back is kept', () => {
+  // East 1 km, with 60 m up a side street to the north and back at 500 m.
+  const pts = [];
+  const at = (x, y) => ({ lat: 51 + y / 111195, lon: 5.9 + x / 69960, ele: 10 });
+  for (let x = 0; x <= 500; x += 10) pts.push(at(x, 0));
+  for (let y = 10; y <= 60; y += 10) pts.push(at(500.5, y));
+  for (let y = 50; y >= 10; y -= 10) pts.push(at(499.5, y));
+  for (let x = 500; x <= 1000; x += 10) pts.push(at(x, 0));
+  const r = R.build('spur', pts, { spurs: 200 });
+  near(r.total, 1000, 15, 'without the 120 m up and down the side street');
+  const north = Math.max(...Array.from({ length: r.n }, (_, i) => (r.lat[i] - 51) * 111195));
+  assert.ok(north < 5, `no longer ${north.toFixed(0)} m up the side street`);
+  // Out 500 m and back the same way: that is the ride, not a spur.
+  const back = [];
+  for (let x = 0; x <= 500; x += 10) back.push(at(x, 0));
+  for (let x = 490; x >= 0; x -= 10) back.push(at(x, 1));
+  near(R.build('heen en terug', back, { spurs: 1000 }).total, 1000, 15, 'out and back');
 });
 
 test('our own roads', () => {

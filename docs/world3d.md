@@ -1,0 +1,355 @@
+# The 3D world (a trial)
+
+Every route in 3D, from its real surroundings: the ground, the road, the
+houses of the villages and towns, trees where the land has woods, water and
+bridges. The Alpe d’Huez has its 21 hairpins with their signs, the Ballon
+d’Alsace a post every kilometre. Switch it on in *Settings → View → 3D
+world (trial)*, before a ride or on the way (tap your own name, or alone
+the button top right). *Meter*, next to it, measures what it costs. It is a
+trial: the drawn road stays the default.
+
+It has three levels of detail (*Settings → View → Detail of the 3D world*,
+once it is on):
+
+| | Low | Normal (default) | High |
+|---|---|---|---|
+| Houses | boxes with their roofs | and windows, doors, shop fronts within 220 m | within 450 m; dormers, chimneys, solar panels |
+| Things of the map | towers, wind turbines, churches | and benches, lamps, bus stops, statues within 150 m | within 280 m; bins, bollards, bike racks, gates |
+| Fences, hedges, wires | — | within 450 m | within 800 m |
+| Trees | cones, out to 900 m | eight kinds, full within 200 m, out to 1000 m | full within 330 m, out to 1300 m; more bushes |
+
+Higher costs more: on the Cauberg some 220 000, 420 000 and 540 000
+triangles in the picture; building Nijmegen 0.9, 1.2 and 1.4 s on a
+computer.
+
+| Route | Style | Signs | World |
+|---|---|---|---|
+| Alpe d’Huez | `alps` | hairpins, km | 0.8 MB |
+| Ballon d’Alsace | `vosges` | km | 0.7 MB |
+| Oosterscheldekering | `coast` | | 0.15 MB |
+| Zevenheuvelenweg, NK 2026, Sint Jansberg, Posbank | `nl` | | 0.1–0.3 MB |
+| Nijmegen, twee bruggen | `nl` | | 0.2 MB |
+| Cauberg en Sibbe | `marl` | | 0.1 MB |
+
+The styles set the walls, the roofs and the roads: brick in the
+Netherlands, marl in Limburg, pale render and red tiles in the Vosges.
+Mountains (`alps`, `vosges`) have low stone walls where the land falls
+away, and no heather. On the coast, scrub is dune grass and bare ground is
+sand.
+
+<img src="screenshots/alpe-3d-bocht.jpg" width="300" alt="Hairpin 20 of the Alpe d’Huez in 3D, with its sign, trees and the valley"> <img src="screenshots/alpe-3d-haarspeld.jpg" width="300" alt="Out of hairpin 16: the road climbs on along the wooded slope">
+
+In headless Chromium with software rendering (no GPU), at 1.5 pixels per CSS pixel.
+
+Only drawing, never working out, happens while riding. The world is built
+once, by a worker, at the start. After that it is triangles on the GPU, and
+each frame only says where the camera is.
+
+## From the map to the app
+
+    route.py  Overture's roads → scripts/<id>.gpx, for a route Valhalla cannot reach
+    bake.py   OpenStreetMap (Overture), ESA WorldCover, Terrarium heights → data/<id>/
+    pack.py   data/<id>/ → web/worlds/<id>.bin (0.8 MB for the Alpe)
+
+Both are in `docs/mockups/o8/` ([how](mockups/o8/README.md#maken)).
+
+`<id>.bin` is gzip with the following inside:
+
+- a little-endian u32 with the length of the header;
+- the header, as JSON;
+- the grids, each at its offset and 4-byte aligned.
+
+The grids:
+
+- **near:** heights every 10 m, as decimetres above `base`. Each value is the
+  step from the one to its left; the first of a row is the step from the first
+  of the row above. The steps are u16 that wrap round.
+- **cls:** the kind of land every 5 m, one byte each.
+- **far:** heights every 200 m round it, packed as near.
+
+Sample (i, j) of a grid lies at x0 + (i + ½)·cell east and y1 − (j + ½)·cell
+north of (lat0, lon0). The header also has the houses, the trees on the map,
+the other roads (and which of their parts are a bridge), the class of the
+route's own road at each of its points, the style, the signs (`bends km`),
+how far one sees, and the credit shown under the world. And what else the
+map has near the road:
+
+- `points`: wind turbines (with their hub's height), towers, masts,
+  statues and monuments, crosses, fountains, benches, lamps, bus stops,
+  traffic lights, bins, bollards;
+- `lines`: power lines and their poles, lifts, hedges, walls, fences,
+  guard rails, city walls;
+- `streams` (streams, ditches, drains, canals) and `rails` (with their
+  bridges);
+- `parts`: the parts of a building (a church's tower, its spire);
+- `pois`: cafés, shops, churches and monuments by name;
+- `towns`: the names of the places round it, for their signs.
+
+A house carries what the map knows of it: its height, its roof's shape,
+the colour and material of its walls and roof, its use (shop, café,
+church, farm).
+
+The land is one of 18 classes (with cemeteries and sports pitches). Heath is only where the map says heath:
+shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
+
+## Building it (`web/js/engine/scenery.js`, in a worker)
+
+**The road.** The route's points lie 10 m apart, each rounded to 1e-5° in
+`routes.json`: up to half a metre off the map. A curve through them all
+wobbles, most on a long straight like a bridge. So the line is thinned
+first (Douglas–Peucker: no point of it more than 1.2 m off), and its
+corners rounded (a circle that cuts them by 2 m at most, or by less where
+the legs are short): straight stays straight, and a hairpin is a curve. The
+route's distance is carried over to it (each point of the route to where it
+lies on the line), so the camera and the riders ride the same line. A part
+ridden twice (out and back) is moved onto the first time it is ridden. A
+section is cut every 2.5 m in bends, and up to 20 m apart where the road
+runs straight and even (no point more than 3 cm off). Each section has:
+
+- the asphalt, as wide as its kind of road (3 m to 7 m; a cycle path red in
+  the Netherlands), with verges, and edge lines on the bigger roads;
+- a dash down the middle, 3 m in every 12;
+- in the mountains, a low stone wall where the land falls away, but not on
+  the inside of a hairpin;
+- on a bridge, the deck's edge 1.1 m of concrete straight down, and a
+  parapet each side. A bridge is where the road runs 3 m or more over the
+  land, or over water, for 20 m or more, and over water somewhere on the
+  way. Under it the land is not filled up to the road (that made the
+  Waalbrug a dike): a pier stands every 40 m. Where another road of the map
+  lies on the same bridge beside ours (the cars on the Waalbrug and De
+  Oversteek), the deck is as wide as both, with a steel rail between. Over 250 m or more of river
+  (not the sea) there is a steel arch: at most 290 m long and a sixth of
+  that high, a rib beside our road and one beyond the roadway of the
+  bridge, with hangers and braces (the Waalbrug and De Oversteek). A road
+  beside ours on the same bridge (the cars on the Waalbrug) lies at our
+  height; another bridge goes straight from end to end.
+- a bank under each edge, down to the ground where the land falls away: out
+  at 1 in 1, in the colour of the land; where another leg of the road comes
+  first, it ends there, steeper, as a stone wall. Without it, the leg above
+  a hairpin hangs in the air over the ground kept under the leg below (see
+  3 below), and from below you see its underside. Between two legs side by
+  side at the same height (out and back), there is none.
+
+Where the road is ridden a second time (out and back, or a lap's end on its
+start), it is drawn once. A lap's road runs on to its very end, into its
+start: the last section is not 2.5 m but what is left. And a lap ends at the
+height it starts (`engine/route.js` spreads what the smoothing leaves over
+the lap): else there is a step of up to a metre across the line.
+
+**The ground.**
+
+1. The height map and the route's heights differ by up to 25 m over whole
+   stretches. So the land is moved to the road's height near the road: a
+   weighted mean of the differences, every 25 m of road, on a 50 m grid. The
+   move is complete up to 100 m from the road and fades out by 300 m.
+2. Cut and fill: flat at the road's height up to 8 m from it, the land itself
+   from 40 m. Under the road it is 20 cm lower.
+3. The ground never stands up through the road. In a hairpin, the ground
+   between the two legs follows the nearer one. So within a cell of any leg,
+   it stays under that leg too. And the ground is drawn straight between its
+   samples, 10 m apart: one up the bank of a cutting would lift the grass
+   through the road's edge. So each sample of a square the road crosses
+   stays a hand under the road.
+4. Water keeps its own height, and lies flat: each cell of it as low as the
+   lowest water within 150 m. A height map can be older than its water (the
+   Spiegelwaal at Lent was dug since), and a cell on the shore can have the
+   land's height: else the water stands up its banks in steps, or on a
+   slope.
+
+**Tiles.** The ground is cut into tiles of 160 m. A tile is fine or coarse
+by how near the road it comes:
+
+| Distance to the road | Cell |
+|---|---|
+| under 200 m | 10 m |
+| under 700 m | 20 m |
+| under 1800 m | 40 m |
+| further | 80 m |
+
+Where a tile meets a tile of another cell size, it hangs a skirt, so no gap
+shows. The far ground goes on round it at 200 m.
+
+**Colour.** The light is baked into the colours, so no light is worked out
+per frame. Each corner gets:
+
+- the colour of its land, mixed over its cell;
+- rock where it is steep, and snow from 2850 m;
+- the sun from the south-west.
+
+**Houses.** From the map, which can lie a few metres off the route's line.
+A house that stands into the road, or within 1 m of its verge, is moved
+straight off it, if that is 4 m or less; else it is left out. On the Alpe
+that moves 26 of some 1000 and leaves out 4; in Nijmegen 5 and 5 of 4600.
+A building out in the water, or a works building by it (the piers of the
+Oosterscheldekering), is concrete with a flat top.
+
+**What a house looks like** (`web/js/engine/things.js`). Its walls and roof
+in the colour or material the map gives, else the place's: brick in the
+Netherlands (farms too), marl in Limburg, render and slate in the
+mountains. Its roof gabled, hipped, a pyramid, a lean-to or flat, with
+eaves; a footprint that is no rectangle has its own outline, flat on top.
+Near the road (see the levels above):
+
+- windows on each floor of each wall, as many as fit, with white frames in
+  the Netherlands, shutters in the Vosges and the Alps, a wooden balcony on
+  an Alpine house;
+- a door on the side that faces the street, in a colour of the place;
+  a barn door in a farm, a garage door in a garage;
+- a shop, a café or a hotel: a glass front, a name board, an awning, and
+  for a café a terrace with parasols where there is room in front of it;
+- a church: a nave with a steep roof, and at its west end a tower with a
+  spire or a saddle roof, in slate or copper, a clock and a cross, tall
+  windows; a chapel has a little turret on its ridge;
+- a windmill with its sails;
+- at the high detail: dormers, a chimney, solar panels on the south side
+  of a roof in the Netherlands.
+
+**Things of the map.** Where the map has them, not on the road and not on
+a roof: wind turbines as tall as mapped, facing the south-west wind; water
+towers, bell towers, lighthouses, masts; monuments and statues; crosses
+and shrines by the road; fountains, benches, bus shelters, traffic lights,
+lamps. A crossing on our road is a zebra.
+
+**Lines.** Power lines on lattice pylons, a minor one on wooden poles, each
+where the map has its points, and none in the road; their wires hang 3 %
+of the span. A lift has its masts and its cable. Hedges, walls, fences and
+guard rails follow the map. A stream or ditch has its banks and water, a
+railway its ballast, rails and (in the Netherlands) the masts of its
+wires; a railway bridge over our road keeps 4 m clear under it. In town
+there is a lamp every 32 m where the map has none, and on a bridge every
+36 m each side.
+
+**Town signs.** Where the road comes into a built-up place (most of the
+land round it town, and houses), a sign with the name of the nearest place
+of the map: white on blue in the Netherlands, black on white with a red rim
+in France. Not twice for the same place within 2.5 km.
+
+**Other roads.** On the ground, or at their deck, each a band with mitred
+corners, 2 m apart near our road and 6 m further. Where one runs under ours
+it is left out there, and where it runs along ours (the same road mapped
+twice) too; one beside ours is narrowed on our side so the two never
+overlap. Not on the water but on a bridge. A piece shorter than 20 m left
+between those is left out, unless it ends at another road or under ours.
+Where roads meet, each end has a round cap, so a junction has no gap.
+
+**The route itself** (`engine/route.js`). A route made from a map's roads
+can turn into a side street and come straight back (a via point a little
+off its way). Such a spur, up to 30 m each way (1 km for our own routes,
+`scripts/routes.mjs`), is cut out: where the way turns back on itself and
+runs back within 6 m of where it came, then parts. A route that rides out
+and back as a whole is kept.
+
+**Trees.** As dense as the land has woods, out to 900 m (1300 m at the
+high detail). Within 5 m of the road's edge there are none (a fir, whose
+lowest boughs reach a third of its height out, further), nor on a steep
+cut beside it, nor in a house. Which kind grows where:
+
+| Where | Kinds |
+|---|---|
+| Alps, Vosges | firs (all of them high up), beeches lower down |
+| heath | Scots pine and birch |
+| wet land | willows, birches |
+| woods | oak and beech, some pine and birch (on the coast more pine) |
+| fields and meadows | poplars and willows; in Limburg fruit trees |
+| orchards | fruit trees |
+| along a ditch | pollard willows |
+
+Each is its own shape (a broad crown of a few lumps, a pine's crown high on
+its bare trunk, a fir's tiers, a poplar's column), turned and sized at
+random; under trees and in scrub there are bushes. A birch's trunk is white,
+a pine's orange-brown. They are kept in groves of 400 m.
+
+**Blocks.** All of it is gathered by blocks of 1280 m, in four meshes:
+
+- road, paths and walls;
+- the lines;
+- the near ground and houses;
+- the far ground.
+
+What is small (windows, doors, lamps, fences, wires) is kept apart, in
+blocks of 320 m, and drawn only near: within 450 m, or 800 m at the high
+detail.
+
+For the Alpe that comes to 390 000 corners, 395 000 triangles and 23 000
+trees, built in 0.6 s on a computer, a few seconds on a phone. The other
+worlds are smaller: 260 000 to 400 000 triangles, 0.3 to 0.6 s. The data goes to the page as typed arrays,
+handed over without a copy.
+
+## Drawing it (`web/js/view/world3d.js`)
+
+One WebGL2 canvas, under the drawn world's 2D canvas. The riders, the signs
+and the names go on the 2D canvas as before, with the same rider; a rider in
+a bend is drawn from the side.
+The signs stand on the verge, in front of any wall: drawn over the
+picture, a sign behind a wall seems to stand on it. A hairpin's board is on
+the side of the bend from which it is seen most, and nearest the middle of
+the picture, on the way up to it; a kilometre post on the right, or on the
+left where the land falls away to the right and not to the left.
+A hairpin's board stays wholly in the picture while its post is, by
+sliding along its post, and its text is made smaller where it would not fit
+on it. The text of a sign is there from afar, small, so it does not pop up
+late. A name over a rider stays in the picture too.
+
+The camera:
+
+- rides 7 m behind on the road, 2.4 m up; at the start of a lap on the
+  lap's end, at the start of a road (or of a lap that ends back down its
+  stem) on the line back from it;
+- looks 20 m ahead, 0.1 rad down;
+- looks up with a climb, and turns after the road softly;
+- in a hairpin, turns no further than keeps you in sight.
+
+Heights are drawn 1.25× (slopes look flat on a screen), in the shader, about
+the ground under the camera.
+
+Each frame:
+
+1. A block out of sight is left out, by its box. Blocks in sight that lie
+   next to each other in the buffer are one draw.
+2. The road is drawn 10 cm up, and further up further off, with a polygon
+   offset; the lines on top of it.
+3. Trees in groves within 150 m are in full: at the low detail six sides
+   and a trunk, 20 triangles; else their own shape, of some 40 to 100. The
+   rest are simpler and have no trunk, and shrink away towards 900 m (1000 m,
+   1300 m). Each tree is turned its own way.
+4. The small things of the blocks of 320 m near enough, a hand in front of
+   their wall (a polygon offset), so a window never flickers in it.
+5. The sky is one triangle, drawn last, behind everything else.
+6. Haze over the distance.
+
+On the Alpe that is 110 000 to 250 000 triangles in about 20 draws; on the
+other routes 50 000 to 300 000, in 8 to 25. Of the
+main thread it takes 0.5–1 ms a frame. While nothing moves, the 3D picture is
+not drawn again.
+Pixels: 1.5 per CSS pixel, or fewer where the screen has fewer.
+
+A world is made for a route of `routes.json` by its id (`worldOf` in
+`world3d.js`), and only when the route lies in it.
+
+Where it cannot be drawn, the drawn road goes on and the setting goes off.
+That is the case:
+
+- without WebGL2;
+- without module workers;
+- without `DecompressionStream`;
+- when the GPU is lost.
+
+## The meter
+
+Switched on in *Settings → View → Meter*, before a ride or on the way. Once
+a second, it shows:
+
+- frames drawn a second;
+- the main thread's time a frame, on average and at most;
+- how much of a second that is (CPU %);
+- the GPU's time, where the browser tells it (`EXT_disjoint_timer_query_webgl2`);
+- triangles and draws;
+- the pixels per CSS pixel;
+- the level of detail;
+- how long building took.
+
+Top left when riding alone; else over the profile, in full, or only its
+first line on a narrow screen with the call's buttons beside it. Tap it for
+sharper or coarser: 1, 1.5, 2, … up to the screen's own.
+
+It also measures the drawn road, to compare.
