@@ -1,14 +1,13 @@
 // On the bike. Big numbers, few buttons, nothing to aim at.
 import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
-import { DRAFT_ZONE, BIKE_LEN } from '../engine/physics.js';
 import { spot } from '../engine/route.js';
 import { judge, length, powerMargin, zone } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { profileSheet } from './me.js';
 import { net } from '../net.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, ZONES, btn, fill, fmt, h, icon, inkOn, lang, note, sheet, stepper } from '../ui.js';
+import { JERSEYS, T, ZONES, btn, fill, fmt, h, icon, inkOn, note, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
 import { Meter } from '../view/meter.js';
 import { Google, Street } from '../view/street.js';
@@ -56,7 +55,6 @@ export function rideScreen(app) {
   const count = h('div', { class: 'count', 'aria-live': 'assertive' });
   const hint = h('div', { class: 'shelter', 'aria-live': 'off' });
   const faces = h('div', { class: 'faces' });
-  const packEl = h('div', { class: 'pack', 'aria-hidden': 'true' });
   const power = h('strong', { class: 'power' }, '0');
   const powerUnit = h('span', {}, 'W');
   const aim = h('div', { class: 'aim' });
@@ -87,7 +85,7 @@ export function rideScreen(app) {
     scene,
     h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, course?.el, callEl, tools),
     faces, h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim), h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h', 'speed'), metric('km', 'km', 'dist'))),
-    packEl, planEl, h('div', { class: 'controls' }, coachEl, acts));
+    planEl, h('div', { class: 'controls' }, coachEl, acts));
 
   const world = new World(worldEl);
   const street = google ? new Google(frame, app.config.google) : s.route ? new Street(streetEl, app.config) : null;
@@ -307,7 +305,7 @@ export function rideScreen(app) {
     if (shows.speed === 'vam') put('kmh', vam === null ? '–' : String(Math.round(vam)), null, T('VAM m/u', 'VAM m/h'));
     else put('kmh', fmt.num(r.speed * 3.6, 1), null, 'km/h');
     if (shows.dist === 'time') put('km', fmt.time(sec), null, T('tijd', 'time'));
-    else if (shows.dist === 'clock') put('km', new Date().toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }), null, T('klok', 'clock'));
+    else if (shows.dist === 'clock') put('km', fmt.clock(new Date()), null, T('klok', 'clock'));
     else put('km', fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2), null, 'km');
 
     // Power and heart rate over the last two minutes, behind their numbers.
@@ -341,7 +339,7 @@ export function rideScreen(app) {
 
     // The road: the profile, the VAM over the last minute, a new lap.
     if (course) {
-      course.update({ d: r.d || 0, vam, color: JERSEYS[me.color], others: s.others.map(o => ({ d: o.d, color: s.room.riders.find(x => x.id === o.id)?.color })) });
+      course.update({ d: r.d || 0, vam });
       const o = course.outlook;
       const here = `${o.lap} ${o.back}`;
       if (lap && here !== lap && r.speed > 0.5) {
@@ -381,34 +379,6 @@ export function rideScreen(app) {
     }
   }
 
-  // ---------- the group from above, front on the right ----------
-
-  function drawPack() {
-    const all = [{ id: s.you, d: s.ride.d || 0, off: s.ride.off, pass: s.ride.passing, me: true }, ...s.others].sort((a, b) => b.d - a.d);
-    packEl.hidden = all.length < 2;
-    if (all.length < 2) return;
-    const wide = packEl.clientWidth;
-    const head = all[0].d;
-    const tail = Math.max(all[all.length - 1].d, head - 60);
-    const k = Math.min(30, (wide - 84) / Math.max(12, head - tail));
-    while (packEl.children.length > all.length) packEl.lastChild.remove();
-    while (packEl.children.length < all.length) packEl.append(h('div', { class: 'dot' }, h('u', {}), h('i', {})));
-    all.forEach((o, i) => {
-      const e = packEl.children[i];
-      const r = s.room?.riders.find(x => x.id === o.id);
-      if (!r) return;
-      const x = wide - 42 - Math.min(wide - 84, (head - o.d) * k);
-      e.style.transform = `translate(${x}px, ${o.pass ? -9 : o.off ? 9 : 0}px)`;
-      e.className = 'dot' + (o.me ? ' me' : '') + (i === 0 ? ' first' : '');
-      e.style.setProperty('--c', JERSEYS[r.color]);
-      e.style.setProperty('--on', inkOn(JERSEYS[r.color]));
-      e.style.setProperty('--wake', `${Math.round((BIKE_LEN + DRAFT_ZONE * 0.7) * k)}px`);
-      // Only the first letter, in the dot: names under them ran into each other.
-      const first = ([...(r.name || '').trim()][0] || '?').toUpperCase();
-      if (e.lastChild.textContent !== first) e.lastChild.textContent = first;
-    });
-  }
-
   // ---------- every frame ----------
 
   let raf = 0;
@@ -438,7 +408,7 @@ export function rideScreen(app) {
     // A trainer that gives no cadence still turns the legs while it gets power.
     const cad = v.cadence ?? ((v.power || 0) > 20 ? 85 : 0);
     // Those ahead fan out to the left, as in an echelon, so each is seen; who
-    // rides behind me is in the strip below.
+    // rides behind me is on the profile.
     const line = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since })).filter(o => o.d > d - 0.6).sort((a, b) => a.d - b.d);
     const mine = side('me', MINE + (s.ride.passing ? -0.5 : s.ride.off ? 0.5 : 0), dt);
     (three ? world3d : world).draw({
@@ -447,7 +417,8 @@ export function rideScreen(app) {
         ...line.map((o, i) => { const r = s.room?.riders.find(x => x.id === o.id); return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: r?.name, cadence: o.cadence, stand: stand(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1, side: side(o.id, o.off ? 1.6 : MINE - 0.78 * ((i % 3) + 1), dt) }; }),
       ],
     });
-    drawPack();
+    // On the profile: all of us, a dot each.
+    course?.draw(d, [{ d, color: me.color, name: me.name, me: true }, ...s.others.map(o => { const r = s.room?.riders.find(x => x.id === o.id); return { d: o.d + (o.speed || 0) * since, color: r?.color, name: r?.name }; })]);
     meter?.add(performance.now() - t0, three ? world3d : null);
   };
   // Moves a rider across the path without a jump.

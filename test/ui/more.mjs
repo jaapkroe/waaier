@@ -58,12 +58,17 @@ try {
   await tile('button.m-km').click();
   await until('W/kg, VAM and time', async () => /W\/kg/.test(await tile('.watts').innerText()) && /VAM/.test(await tile('.m-kmh').innerText()) && /^\d+:\d\d\n/.test(await tile('.m-km').innerText()));
   await tile('button.m-km').click();
-  await until('the clock', async () => (await tile('.m-km').innerText()).includes('klok'));
+  await until('the clock, of 24 hours', async () => /^\d\d:\d\d\nklok/.test(await tile('.m-km').innerText()));
   await tile('button.m-km').click();
   assert.deepEqual(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.fields'))), { power: 'wkg', speed: 'vam', dist: 'km' });
   assert.match(await s.page.locator('.goal').innerText(), /W\/kg/, 'the target in W/kg too');
-  assert.equal(await s.page.locator('.pack .dot i').first().innerText().then(t => t.length), 1, 'one letter in a dot');
-  console.log('ok  the numbers switch with a tap: W/kg, VAM, time and clock; one letter in each dot');
+  // The profile: 200 m, 2 km, the whole route, and round again; it stays so.
+  const zooms = [];
+  for (let i = 0; i < 3; i++) { await s.page.locator('.course').click(); zooms.push(await s.page.locator('.course').getAttribute('data-zoom')); }
+  assert.deepEqual(zooms, ['all', 'close', 'near']);
+  assert.equal(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.zoom'))), 'near');
+  assert.equal(await s.page.locator('.pack').count(), 0, 'no strip under it');
+  console.log('ok  the numbers switch with a tap: W/kg, VAM, time and a 24-hour clock; the profile at 200 m, 2 km, all');
 
   // A workout of one's own: built, saved, ridden, and found back.
   const w = await rider(b, 'Bouwer', { ftp: 200 });

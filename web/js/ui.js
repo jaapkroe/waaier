@@ -113,6 +113,8 @@ export const fmt = {
   km: (m, n = 1) => fmt.num(m / 1000, n),
   pct: x => Math.round(x * 100) + '%',
   date: t => new Date(t).toLocaleDateString(lang(), { weekday: 'short', day: 'numeric', month: 'short' }),
+  // The time of day on a 24-hour clock, in every language: 07:05, 19:45.
+  clock: t => [t.getHours(), t.getMinutes()].map(n => String(n).padStart(2, '0')).join(':'),
 };
 
 // Beeps for the last seconds of a step, and one for its start.

@@ -193,7 +193,7 @@ a.btn { text-decoration: none; }
 /* ---------- the ride ---------- */
 /* The picture fills the screen at every size; the riders, the numbers and
    the buttons lie over it, light and see-through, and take little room. */
-.ride { --glass: rgba(255, 255, 255, .74); height: 100%; display: grid; background: var(--sky); grid-template: "faces" auto "view" minmax(120px, 1fr) "pack" auto "dash" auto "plan" auto "controls" auto / minmax(0, 1fr); padding: 0 var(--r) var(--b) var(--l); position: relative; overflow: hidden; }
+.ride { --glass: rgba(255, 255, 255, .74); height: 100%; display: grid; background: var(--sky); grid-template: "faces" auto "view" minmax(120px, 1fr) "dash" auto "plan" auto "controls" auto / minmax(0, 1fr); padding: 0 var(--r) var(--b) var(--l); position: relative; overflow: hidden; }
 .scene { grid-row: 1 / -1; grid-column: 1 / -1; position: relative; overflow: hidden; margin: 0 calc(-1 * var(--r)) calc(-1 * var(--b)) calc(-1 * var(--l)); background: var(--sky); }
 .scene canvas, .scene iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .view { grid-area: view; position: relative; overflow: hidden; min-height: 0; z-index: 1; pointer-events: none; }
@@ -214,14 +214,14 @@ a.btn { text-decoration: none; }
 @container view (max-width: 480px) { .ride:not(.alone) .view:has(.callbtns > *) .meter span + span { display: none; } }
 .meter span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .by { position: absolute; left: 8px; right: 8px; bottom: 6px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.view { --course: 70px; }
+.view { --course: 84px; }
 .shelter { position: absolute; left: 10px; bottom: 10px; max-width: min(340px, calc(100% - 20px)); padding: 6px 12px 3px; border-radius: 6px; background: var(--glass); font-weight: 800; font-size: 17px; line-height: 1.15; }
 .shelter.warn { border-left: 8px solid var(--lead); }
 .credited .shelter { bottom: 28px; }
 .has-course .shelter, .has-course .callbtns { bottom: calc(var(--course) + 16px); }
 .credited .has-course .shelter, .credited .has-course .callbtns { bottom: calc(var(--course) + 38px); }
-.course { position: absolute; left: 8px; right: 8px; bottom: 8px; height: var(--course); display: flex; flex-direction: column; gap: 2px; padding: 4px 10px 6px; border-radius: 8px; background: var(--glass); cursor: zoom-in; z-index: 2; }
-.course.all { cursor: zoom-out; }
+.course { position: absolute; left: 8px; right: 8px; bottom: 8px; height: var(--course); display: flex; flex-direction: column; gap: 2px; padding: 4px 10px 6px; border-radius: 8px; background: var(--glass); cursor: zoom-out; z-index: 2; }
+.course.all { cursor: zoom-in; }
 .credited .course { bottom: 30px; }
 .c-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; line-height: 19px; white-space: nowrap; overflow: hidden; }
 .c-left b { font-size: 17px; }
@@ -230,16 +230,16 @@ a.btn { text-decoration: none; }
 /* A low view keeps most of the road: a slimmer profile. */
 .view { container: view / size; }
 @container view (max-height: 260px) {
-  .course { height: 50px; padding: 2px 8px 4px; gap: 0; }
+  .course { height: 60px; padding: 2px 8px 4px; gap: 0; }
   .c-top { font-size: 13px; line-height: 17px; }
   .c-left b { font-size: 15px; }
-  .has-course .shelter, .has-course .callbtns { bottom: 66px; }
+  .has-course .shelter, .has-course .callbtns { bottom: 76px; }
   .credited .course { bottom: 24px; }
-  .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 82px; }
+  .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 92px; }
   .shelter { font-size: 15px; padding: 5px 10px 2px; }
 }
-/* Too low for both the road and the profile: the road. */
-@container view (max-height: 210px) {
+/* Too low for both the road and the profile (and on it the riders): the road. */
+@container view (max-height: 180px) {
   .course { display: none; }
   .has-course .shelter, .has-course .callbtns { bottom: 10px; }
   .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 28px; }
@@ -280,15 +280,6 @@ a.btn { text-decoration: none; }
   .many .idle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); text-overflow: ellipsis; }
 }
 @media (max-width: 360px) { .shot { width: 30px; height: 30px; } .tile { gap: 4px; } .faces { gap: 4px; padding-inline: 6px; } }
-
-/* The group from above: each rider leaves a wake to shelter in. */
-.pack { grid-area: pack; z-index: 2; position: relative; height: 36px; background: linear-gradient(transparent 0 5px, rgba(198, 91, 71, .82) 5px 31px, transparent 31px); overflow: hidden; }
-.pack[hidden] { display: none; }
-.dot { position: absolute; left: 0; top: 5px; width: 0; will-change: transform; }
-.dot i { position: absolute; left: -13px; top: 0; width: 26px; height: 26px; display: grid; place-items: center; padding-top: 2px; border-radius: 50%; background: var(--c); border: 3px solid #fff; color: var(--on, #fff); font: normal 800 13px/1 Overpass, system-ui, sans-serif; }
-.dot.me i { box-shadow: 0 0 0 3px var(--ink); }
-.dot.first i { border-color: var(--lead); }
-.dot u { position: absolute; right: 0; top: 4px; height: 18px; width: var(--wake); background: linear-gradient(270deg, rgba(255, 255, 255, .55), transparent); clip-path: polygon(100% 15%, 0 0, 0 100%, 100% 85%); }
 
 /* The numbers, the plan and the buttons: one light pane over the picture. */
 .dash, .plan, .controls { z-index: 2; background: var(--glass); }
@@ -358,8 +349,8 @@ button.metric { min-height: 44px; }
 /* Sideways, and on a tablet: the numbers in a pane on the left, the riders
    in a row at the top, the picture behind it all. */
 @media (orientation: landscape) {
-  .ride { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "dash pack" auto "plan controls" auto / minmax(150px, 21%) minmax(0, 1fr); }
-  .ride.training { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "dash pack" auto "plan plan" auto "controls controls" auto / minmax(150px, 21%) minmax(0, 1fr); }
+  .ride { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan controls" auto / minmax(150px, 21%) minmax(0, 1fr); }
+  .ride.training { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan plan" auto "controls controls" auto / minmax(150px, 21%) minmax(0, 1fr); }
   .dash { align-self: end; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3vh; margin: 8px 0 8px 8px; border-top: 0; border-left: 6px solid var(--zone, var(--line)); border-radius: 8px; padding: 8px 10px 6px; }
   .power { font-size: clamp(44px, min(6.5vw, 18vh), 120px); }
   .watts span { font-size: clamp(16px, 2vw, 28px); }
@@ -375,8 +366,8 @@ button.metric { min-height: 44px; }
   .coachbar { justify-content: flex-start; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  .ride { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "dash pack" auto "plan controls" auto / minmax(140px, 20%) minmax(0, 1fr); }
-  .ride.training { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "dash pack" auto "plan plan" auto "controls controls" auto / minmax(140px, 20%) minmax(0, 1fr); }
+  .ride { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan controls" auto / minmax(140px, 20%) minmax(0, 1fr); }
+  .ride.training { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan plan" auto "controls controls" auto / minmax(140px, 20%) minmax(0, 1fr); }
   .dash { gap: 1.5vh; padding: 6px 8px 4px; }
   .metrics { gap: 4px 14px; }
   .metric span { font-size: 12px; }
