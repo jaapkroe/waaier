@@ -33,15 +33,16 @@ export function profileSheet(app, { first = false, then, riding = false, workout
         : h('p', { class: 'hint' }, T(`Trainingen rekenen voor jou met ${myFtp()} W. Preciezer weten? Doe de FTP-test bij de trainingen.`, `Workouts use ${myFtp()} W for you. To know better, do the FTP test in the workouts.`)));
     const weight = h('div', { class: 'field' }, h('b', {}, T('Gewicht', 'Weight')), number('kg', T('Gewicht', 'Weight'), 35, 160, ' kg'));
     const maxhr = h('div', { class: 'field' }, h('b', {}, T('Maximale hartslag', 'Maximum heart rate')), number('maxhr', T('Maximale hartslag', 'Maximum heart rate'), 120, 230, ''));
-    // The 3D world, its detail, and the meter of what drawing costs: on the
-    // way where the route has a world (the meter always), and before a ride
-    // for every route.
+    // The picture: 3D or 2D, how much detail, and the meter of what drawing
+    // costs. On the way where the route has a world (the meter always), and
+    // before a ride for every route. 3D at the normal detail unless chosen.
+    const three = store.get('world3d') !== false;
     const view = all => [
-      (all || world) && toggle(T('3D-wereld (proef)', '3D world (trial)'), !all ? T('Getekend uit de echte omgeving. Vraagt meer van je telefoon.', 'Drawn from the real surroundings. Asks more of your phone.') : T('Op routes met een eigen wereld, getekend uit de echte omgeving. Vraagt meer van je telefoon.', 'On routes with a world of their own, drawn from the real surroundings. Asks more of your phone.'), store.get('world3d') === true, v => { store.set('world3d', v); draw(); app.refresh(); }),
-      (all || world) && store.get('world3d') === true && h('div', { class: 'field tall' }, h('b', {}, T('Detail van de 3D-wereld', 'Detail of the 3D world')),
-        choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'), [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(), v => { store.set('detail3d', v); draw(); app.refresh(); }),
-        h('p', { class: 'hint' }, T('Hoger: ramen, deuren, terrasjes, lantaarns en meer bomen, verder weg. Kost meer rekenwerk.', 'Higher: windows, doors, terraces, lamps and more trees, further off. Costs more computing.'))),
-      toggle(T('Meter', 'Meter'), T('Meet wat het tekenen kost: beelden per seconde, rekentijd, driehoeken, hoe lang het bouwen duurde. Tik erop voor scherper of grover.', 'Measures what drawing costs: frames a second, computing time, triangles, how long building took. Tap it for sharper or coarser.'), store.get('meter') === true, v => { store.set('meter', v); draw(); app.refresh(); }),
+      (all || world) && h('div', { class: 'field' }, h('b', {}, T('Wereld', 'World')),
+        choice(T('Wereld', 'World'), [[true, '3D'], [false, '2D']], three, v => { store.set('world3d', v); draw(); app.refresh(); })),
+      (all || world) && three && h('div', { class: 'field' }, h('b', {}, 'Detail'),
+        choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'), [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(), v => { store.set('detail3d', v); draw(); app.refresh(); })),
+      toggle(T('Meter', 'Meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'), store.get('meter') === true, v => { store.set('meter', v); draw(); app.refresh(); }),
     ];
     // On the bike: it all counts from the next second.
     if (riding) return [
@@ -60,7 +61,7 @@ export function profileSheet(app, { first = false, then, riding = false, workout
         h('h3', {}, T('Tijdens het rijden', 'While riding')),
         follows, steep, beeps,
         h('h3', {}, T('Beeld', 'View')), view(true),
-        h('p', { class: 'hint' }, T('Dit alles ook onderweg: tik op je eigen naam, of, als je alleen rijdt, op de knop rechtsboven.', 'All this on the way too: tap your own name, or, riding alone, the button top right.')),
+        h('p', { class: 'hint' }, T('Dit alles ook onderweg: met de knop rechtsboven, of tik op je eigen naam. Daar ook 3D of 2D, en de meter, met één tik.', 'All this on the way too: with the button top right, or tap your own name. There too 3D or 2D, and the meter, in one tap.')),
         app.config.google && h('div', { class: 'field tall' }, h('b', {}, T('Straatbeeld', 'Street view')), choice(T('Straatbeeld', 'Street view'), [['free', T('Open foto’s', 'Open photos')], ['google', 'Google']], me.street, v => set({ street: v })),
           h('p', { class: 'hint' }, T('Google heeft bijna elke weg. Het ziet dan wel waar je rijdt.', 'Google has nearly every road, and then sees where you ride.'))),
         app.config.strava && h('div', { class: 'field' }, h('b', {}, 'Strava'), linked() ? btn(T('Ontkoppelen', 'Disconnect'), () => { unlink(); draw(); }) : btn(T('Koppelen', 'Connect'), connect)),

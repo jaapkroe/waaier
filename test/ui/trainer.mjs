@@ -54,7 +54,7 @@ try {
       console.log(`ok  ${kind}: connected in the sheet, ${power} W on the screen, the trainer gets its target`);
       if (kind === 'ftms') {
         // On the way: settings, and the trainer follows the route instead.
-        await page.getByRole('button', { name: 'Instellingen' }).click();
+        await page.getByRole('button', { name: 'Instellingen', exact: true }).click();
         await page.getByRole('radio', { name: 'de route' }).click();
         await page.keyboard.press('Escape');
         const from = await page.evaluate(() => window.wrote.length);
@@ -81,8 +81,8 @@ try {
   await solo.getByRole('button', { name: 'Start', exact: true }).waitFor({ timeout: 3000 });
   assert.deepEqual(e.errors, []);
   console.log('ok  ride alone: Start shows once the demo trainer is on, without going back');
-  // The 3D world (a trial) on the Alpe: switched on in the settings on the
-  // way, built meanwhile, then drawn; the meter says what it costs.
+  // The 3D world on the Alpe, on by default: built meanwhile, then drawn; the
+  // meter, switched on over the picture, says what it costs; 2D and back.
   const f = await rider(b, 'Jaap', { ftp: 260 });
   await f.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
   await f.page.reload();
@@ -91,26 +91,30 @@ try {
   await f.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: 4000 });
   await f.page.keyboard.press('Escape');
   await f.page.getByRole('button', { name: 'Start', exact: true }).click();
-  await f.page.getByRole('button', { name: 'Instellingen' }).click();
-  await f.page.getByRole('switch', { name: /3D-wereld/ }).click();
-  await f.page.getByRole('switch', { name: /^Meter/ }).click();
-  await f.page.keyboard.press('Escape');
+  const look = f.page.getByRole('switch', { name: '3D-wereld' });
+  assert.equal(await look.getAttribute('aria-checked'), 'true', '3D by default');
+  await f.page.getByRole('switch', { name: 'Meter' }).click();
   await f.page.waitForSelector('canvas.world3d:not([hidden])', { timeout: 20000 });
   await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
   assert.equal(await f.page.evaluate(() => document.querySelector('.ride').classList.contains('photos')), false, 'no photos meanwhile');
-  await f.page.getByRole('button', { name: 'Instellingen' }).click();
-  await f.page.getByRole('switch', { name: /3D-wereld/ }).click();
-  await f.page.keyboard.press('Escape');
+  await look.click();
   await f.page.waitForFunction(() => !document.querySelector('canvas.world3d') && /^2D/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
+  assert.equal(await look.getAttribute('aria-checked'), 'false');
+  await look.click();
+  await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 20000 });
   assert.deepEqual(f.errors, []);
-  console.log('ok  the 3D world on the Alpe: on in the settings on the way, built, drawn, the meter says 3D; off again, the drawn road');
-  // Before the ride, in the settings: the 3D world, its detail and the meter.
+  console.log('ok  the 3D world on the Alpe: on by default, built, drawn, the meter says 3D; 2D with a tap, the drawn road, and back');
+  // Before the ride, in the settings: the world, its detail and the meter.
   // On a phone with a rider along, the meter says all it measures.
   const g = await rider(b, 'Jaap', { ftp: 260 });
   await g.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
   await g.page.reload();
   await g.page.getByRole('button', { name: /^Jaap/ }).click();
-  await g.page.getByRole('switch', { name: /3D-wereld/ }).click();
+  assert.equal(await g.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
+  assert.equal(await g.page.getByRole('radio', { name: 'Normaal' }).getAttribute('aria-checked'), 'true', 'normal detail by default');
+  await g.page.getByRole('radio', { name: '2D' }).click();
+  await g.page.getByRole('radio', { name: 'Hoog' }).waitFor({ state: 'detached', timeout: 2000 });
+  await g.page.getByRole('radio', { name: '3D' }).click();
   await g.page.getByRole('radio', { name: 'Hoog' }).click();
   await g.page.getByRole('switch', { name: /^Meter/ }).click();
   await g.page.keyboard.press('Escape');
@@ -122,7 +126,7 @@ try {
   assert.equal(lines.length, 3, lines.join(' | '));
   assert.match(lines[2], /k △ .* hoog · bouw/);
   assert.deepEqual(g.errors, []);
-  console.log('ok  the 3D world, its detail and the meter switched on before the ride; the meter says all it measures');
+  console.log('ok  the world, its detail and the meter chosen before the ride; the meter says all it measures');
   // An iPhone without Bluetooth: Safari and the web app on the home screen
   // point to the app; the app itself, should its Bluetooth be missing, says so.
   const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';

@@ -13,14 +13,17 @@ const b = await launch();
 const all = [];
 const until = async (what, fn, ms = 15000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn()) return; throw new Error('never: ' + what); };
 try {
-  const a = await rider(b, 'Jaap', { ftp: 260, kg: 75, color: 0, maxhr: 188 });
+  // The drawn road: three browsers drawing the 3D world in software on one
+  // machine would slow each other down, and the riders with them.
+  const set = { world3d: false };
+  const a = await rider(b, 'Jaap', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { set });
   all.push(a);
   await shot(a, 'home-phone');
   await demo(a.page);
   await a.page.getByRole('button', { name: /Samen rijden/ }).click();
   const code = (await a.page.textContent('.code')).trim();
-  const s = await rider(b, 'Sanne', { ftp: 190, kg: 62, color: 3, maxhr: 192 }, { path: code, width: 844, height: 390 });
-  const c = await rider(b, 'Bram', { ftp: 310, kg: 84, color: 1, maxhr: 180 }, { path: code, width: 1180, height: 820 });
+  const s = await rider(b, 'Sanne', { ftp: 190, kg: 62, color: 3, maxhr: 192 }, { path: code, width: 844, height: 390, set });
+  const c = await rider(b, 'Bram', { ftp: 310, kg: 84, color: 1, maxhr: 180 }, { path: code, width: 1180, height: 820, set });
   all.push(s, c);
   await demo(s.page);
   await demo(c.page);

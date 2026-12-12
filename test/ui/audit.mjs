@@ -22,7 +22,8 @@ const check = () => {
     if ((r.width < 44 || r.height < 44) && e.tagName !== 'A' && e.type !== 'range') bad.push(`small target ${Math.round(r.width)}×${Math.round(r.height)} ${name(e)}`);
     if (e.scrollWidth > e.clientWidth + 1 && e.tagName === 'BUTTON' && !e.closest('.tile')) bad.push(`the text does not fit ${name(e)}`);
     for (const c of e.matches('.tile') ? [e.querySelector('.cap')] : []) if (c.getBoundingClientRect().bottom > r.bottom + 1) bad.push(`caption cut off ${name(e)}`);
-    if (r.right > innerWidth + 1 || r.left < -1) bad.push(`off the screen ${name(e)}`);
+    // The row of riders scrolls when more ride than fit.
+    if ((r.right > innerWidth + 1 || r.left < -1) && !e.closest('.faces')) bad.push(`off the screen ${name(e)}`);
     if (!(e.getAttribute('aria-label') || e.textContent.trim() || e.placeholder || e.closest('label'))) bad.push(`no name ${name(e)}`);
     for (const o of top.querySelectorAll('button')) {
       if (o === e || o.contains(e) || e.contains(o) || o.closest('.faces') || e.closest('.faces') || e.closest('.sheet-head, .lobby-go') || o.closest('.sheet-head, .lobby-go')) continue;

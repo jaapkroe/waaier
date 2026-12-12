@@ -17,10 +17,11 @@ export async function serve(env = {}) {
 
 export const launch = () => chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
 
-export async function rider(browser, name, me = {}, { width = 390, height = 844, lang = 'nl', path = '', touch = true } = {}) {
+// set: other settings to start with, as { world3d: false }.
+export async function rider(browser, name, me = {}, { width = 390, height = 844, lang = 'nl', path = '', touch = true, set = {} } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, locale: lang, permissions: ['camera', 'microphone'] });
   const errors = [];
-  await ctx.addInitScript(([m]) => { if (!localStorage.getItem('waaier.me')) localStorage.setItem('waaier.me', JSON.stringify(m)); }, [{ name, ...me }]);
+  await ctx.addInitScript(([m, o]) => { for (const [k, v] of Object.entries({ me: m, ...o })) if (localStorage.getItem('waaier.' + k) === null) localStorage.setItem('waaier.' + k, JSON.stringify(v)); }, [{ name, ...me }, set]);
   await ctx.addInitScript(() => { const W = WebSocket; window.sockets = []; window.WebSocket = class extends W { constructor(...x) { super(...x); window.sockets.push(this); } }; });
   // Street photos come from outside: not here.
   await ctx.route(u => !/localhost/.test(u.hostname) && !u.protocol.startsWith('blob'), r => r.abort());

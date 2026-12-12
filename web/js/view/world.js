@@ -56,8 +56,10 @@ export class World {
     if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
     if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const f = Math.max(h * 0.95, w * 0.5);
-    const cx = w * (s.center || 0.5);
+    // Made for the part the numbers leave free (over photos: all of it).
+    const fr = !s.bare && s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
+    const f = Math.max(fr.h * 0.95, fr.w * 0.5);
+    const cx = fr.x + fr.w * (s.center || 0.5);
     const eye = s.eye || 0;
     // The camera turns after the road, softly.
     const want = heading(s.route, s.d);
@@ -65,7 +67,7 @@ export class World {
     else this.look += turn(((this.look % 360) + 360) % 360, want) * Math.min(1, (s.dt || 0.03) * 2.5);
     const road = this.#road(s, this.look);
     this.lean += (road.lean - this.lean) * Math.min(1, (s.dt || 0.03) * 1.5);
-    const horizon = h * (s.bare ? 0.5 : s.horizon || 0.44) + f * Math.max(-0.15, Math.min(0.15, this.lean));
+    const horizon = fr.y + fr.h * (s.bare ? 0.5 : s.horizon || 0.44) + f * Math.max(-0.15, Math.min(0.15, this.lean));
     road.hills = this.#hills(s.route, s.d);
     const at = d => { // a place on the road → the screen
       const z = d - road.from;

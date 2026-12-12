@@ -73,14 +73,23 @@ export function rideScreen(app) {
   const coachEl = h('div', { class: 'coachbar', role: 'group', 'aria-label': T('Coach', 'Coach') });
   const acts = h('div', { class: 'acts' });
   const callEl = h('div', { class: 'callbtns' });
-  // Settings: tap your own name; alone, there is no name, so a button.
+  // Settings: tap your own name, or the button top right.
   const settings = () => profileSheet(app, { riding: true, workout: !!s.workout, world: !!worldOf(s.plan?.route) });
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   const google = me.street === 'google' && app.config.google && s.route;
   // The road's heights, when it has them: where I am, and what comes.
   const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z) }) : null;
+  // Over the picture, top right: 3D or 2D where the route has a world, the
+  // meter, the settings.
+  const has3d = !!(s.route && worldOf(s.plan?.route));
+  const look = h('button', { type: 'button', role: 'switch', class: 'look', 'aria-label': T('3D-wereld', '3D world'), onclick: () => { store.set('world3d', store.get('world3d') === false); pickWorld(); } }, h('span', {}, '3D'), h('span', {}, '2D'));
+  const gauge = h('button', { type: 'button', role: 'switch', class: 'tool', 'aria-label': T('Meter', 'Meter'), title: T('Meter: wat het tekenen kost', 'Meter: what drawing costs'), onclick: () => { store.set('meter', store.get('meter') !== true); pickWorld(); } }, icon('gauge'));
+  const tools = h('div', { class: 'tools' }, has3d && look, gauge, gear);
+  // The picture fills the screen; all else lies over it.
+  const scene = h('div', { class: 'scene' }, google ? frame : streetEl, worldEl);
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') },
-    h('div', { class: 'view' + (course ? ' has-course' : '') }, google ? frame : streetEl, worldEl, by, hint, count, course?.el, callEl, gear),
+    scene,
+    h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, course?.el, callEl, tools),
     faces, h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim), h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h', 'speed'), metric('km', 'km', 'dist'))),
     packEl, planEl, h('div', { class: 'controls' }, coachEl, acts));
 
@@ -88,14 +97,14 @@ export function rideScreen(app) {
   const street = google ? new Google(frame, app.config.google) : s.route ? new Street(streetEl, app.config) : null;
   street?.setRoute(s.route);
 
-  // The 3D world, as a trial, where the route has one and the rider wants
-  // it; until it is built, or where it cannot be, the drawn one. And the
-  // meter of what drawing costs, for who wants to see.
+  // The 3D world where the route has one, unless the rider chose 2D; until
+  // it is built, or where it cannot be, the drawn one. And the meter of what
+  // drawing costs, for who wants to see.
   let world3d = null;
   let meter = null;
   const view = el.querySelector('.view');
   function pickWorld() {
-    const id = store.get('world3d') === true && s.route ? worldOf(s.plan?.route) : null;
+    const id = store.get('world3d') !== false && s.route ? worldOf(s.plan?.route) : null;
     // Another level of detail: built anew.
     if (world3d && world3d.detail !== detail3d()) { world3d.close(); world3d = null; }
     if (id && !world3d) world3d = new World3D(world, id, s.route);
@@ -108,7 +117,16 @@ export function rideScreen(app) {
     const wants = store.get('meter') === true;
     if (wants && !meter) view.append((meter = new Meter(() => world3d?.sharper())).el);
     if (!wants && meter) { meter.el.remove(); meter = null; }
+    look.setAttribute('aria-checked', String(store.get('world3d') !== false));
+    gauge.setAttribute('aria-checked', String(wants));
   }
+  // The part of the picture the numbers leave free, from the top of the
+  // screen: the camera aims at it.
+  let free = null;
+  const measure = () => {
+    const a = scene.getBoundingClientRect(), v = view.getBoundingClientRect();
+    free = { x: Math.round(v.left - a.left), y: 0, w: Math.round(v.width), h: Math.round(v.bottom - a.top) };
+  };
 
   // ---------- the plan: the workout; the road is in the profile above ----------
 
@@ -155,6 +173,7 @@ export function rideScreen(app) {
   let drawn = '';
   function refresh() {
     pickWorld();
+    measure();
     const room = s.room;
     if (!room) return;
     const c = s.clock;
@@ -171,8 +190,8 @@ export function rideScreen(app) {
         const v = call.video(r.id);
         const mineTile = r.id === s.you;
         const tap = mineTile || (s.leads && !!s.workout && !s.solo);
-        const f = h(tap ? 'button' : 'div', { type: tap ? 'button' : null, class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : ''), 'data-id': r.id, style: { '--c': JERSEYS[r.color] }, 'aria-label': mineTile ? T('Jij: instellingen', 'You: settings') : tap ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`) : null, onclick: mineTile ? settings : tap ? () => riderSheet(r) : null },
-          h('div', { class: 'shot' + (mineTile ? ' self' : '') }, v || h('i', { class: 'jersey' }), r.call && !r.call.mic && icon('micOff')),
+        const f = h(tap ? 'button' : 'div', { type: tap ? 'button' : null, class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : ''), 'data-id': r.id, style: { '--c': JERSEYS[r.color], '--on': inkOn(JERSEYS[r.color]) }, 'aria-label': mineTile ? T('Jij: instellingen', 'You: settings') : tap ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`) : null, onclick: mineTile ? settings : tap ? () => riderSheet(r) : null },
+          h('div', { class: 'shot' + (mineTile ? ' self' : '') }, v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(r.name || '').trim()][0] || '?').toUpperCase()), r.call && !r.call.mic && icon('micOff')),
           h('div', { class: 'cap' }, h('b', {}, h('span', {}, mineTile ? T('Jij', 'You') : r.name), r.id === room.coach && h('em', {}, 'Coach'), mineTile && icon('tune')), h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : '')));
         v?.play().catch(() => {});
         return f;
@@ -345,7 +364,7 @@ export function rideScreen(app) {
       const rider = s.room.riders.find(x => x.id === id);
       const live = tile.querySelector('.live');
       if (call.lost(id)) continue;
-      fill(live, p && (p.power > 0 || p.speed > 0.5 || id === s.you) ? [h('span', { class: 'w' }, Math.round(p.power) + ' W'), h('span', {}, fmt.pct(p.power / (rider?.ftp || 200))), p.hr > 0 && h('span', { class: 'beat' }, icon('heart'), p.hr)] : T('rijdt niet', 'not riding'));
+      fill(live, p && (p.power > 0 || p.speed > 0.5 || id === s.you) ? [h('span', { class: 'w' }, Math.round(p.power) + ' W'), h('span', {}, fmt.pct(p.power / (rider?.ftp || 200))), p.hr > 0 && h('span', { class: 'beat' }, icon('heart'), p.hr)] : h('span', { class: 'idle' }, T('rijdt niet', 'not riding')));
     }
 
     // One line about the targets, only when one has been missed for a
@@ -429,7 +448,7 @@ export function rideScreen(app) {
     const line = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since })).filter(o => o.d > d - 0.6).sort((a, b) => a.d - b.d);
     const mine = side('me', MINE + (s.ride.passing ? -0.5 : s.ride.off ? 0.5 : 0), dt);
     (three ? world3d : world).draw({
-      route: s.route, d, dt, bare, eye: mine, riders: [
+      route: s.route, d, dt, bare, eye: mine, frame: free, riders: [
         { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine },
         ...line.map((o, i) => { const r = s.room?.riders.find(x => x.id === o.id); return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: r?.name, cadence: o.cadence, stand: stand(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1, side: side(o.id, o.off ? 1.6 : MINE - 0.78 * ((i % 3) + 1), dt) }; }),
       ],

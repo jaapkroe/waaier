@@ -406,8 +406,11 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3) {
 // GPU, column by column, of a point relative to the camera with its height
 // already drawn EX higher about cam.ground (the shaders do that); project:
 // the same for one point → [x, y, depth, px per m], or null behind the camera.
-export function lens(cam, w, h) {
-  const F = Math.max(h * 0.95, w * 0.5);
+// fr: the part of the screen the picture is made for ({x, y, w, h}), where
+// the numbers over it leave it free; the rest of the screen shows more of
+// the same around it.
+export function lens(cam, w, h, fr = { x: 0, y: 0, w, h }) {
+  const F = Math.max(fr.h * 0.95, fr.w * 0.5), mx = fr.x + fr.w / 2, my = fr.y + fr.h / 2;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
   const ax = (2 * F) / w, ay = (2 * F) / h, A = (FAR + NEAR) / (FAR - NEAR), B = (-2 * FAR * NEAR) / (FAR - NEAR);
   // right = cy·dx − sy·dy; up = −sy·sp·dx − cy·sp·dy + cp·dz; ahead = sy·cp·dx + cy·cp·dy + sp·dz
@@ -417,14 +420,17 @@ export function lens(cam, w, h) {
     0, ay * cp, A * sp, sp,
     0, 0, B, 0,
   ]);
+  // Its middle off the screen's: x and y moved on by that much of the depth.
+  const kx = (2 * mx) / w - 1, ky = 1 - (2 * my) / h;
+  for (let c = 0; c < 16; c += 4) { m[c] += kx * m[c + 3]; m[c + 1] += ky * m[c + 3]; }
   const lift = z => cam.ground + (z - cam.ground) * EX - cam.z;
   const project = (x, y, z) => {
     const dx = x - cam.x, dy = y - cam.y, dz = lift(z);
     const f0 = dx * sy + dy * cy, f = f0 * cp + dz * sp;
     if (f < NEAR) return null;
-    return [w / 2 + (F * (dx * cy - dy * sy)) / f, h / 2 - (F * (-f0 * sp + dz * cp)) / f, f, F / f];
+    return [mx + (F * (dx * cy - dy * sy)) / f, my - (F * (-f0 * sp + dz * cp)) / f, f, F / f];
   };
-  return { m, F, project, lift, horizon: h / 2 + F * Math.tan(cam.pitch) };
+  return { m, F, project, lift, horizon: my + F * Math.tan(cam.pitch) };
 }
 
 // How far round the camera may look past me on a w × h screen: I stay in
@@ -451,7 +457,7 @@ export function sight(view, cam, box, o = 0) {
   let left = 0, right = 0, below = 0, above = 0, behind = 0, near = Infinity;
   for (let c = 0; c < 8; c++) {
     const dx = box[o + (c & 1 ? 3 : 0)] - cam.x, dy = box[o + (c & 2 ? 4 : 1)] - cam.y, dz = view.lift(box[o + (c & 4 ? 5 : 2)]);
-    const X = m[0] * dx + m[4] * dy, Y = m[1] * dx + m[5] * dy + m[9] * dz, W = m[3] * dx + m[7] * dy + m[11] * dz;
+    const X = m[0] * dx + m[4] * dy + m[8] * dz, Y = m[1] * dx + m[5] * dy + m[9] * dz, W = m[3] * dx + m[7] * dy + m[11] * dz;
     if (X < -W) left++;
     if (X > W) right++;
     if (Y < -W) below++;

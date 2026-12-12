@@ -1,15 +1,15 @@
-# The 3D world (a trial)
+# The 3D world
 
 Every route in 3D, from its real surroundings: the ground, the road, the
 houses of the villages and towns, trees where the land has woods, water and
 bridges. The Alpe d’Huez has its 21 hairpins with their signs, the Ballon
-d’Alsace a post every kilometre. Switch it on in *Settings → View → 3D
-world (trial)*, before a ride or on the way (tap your own name, or alone
-the button top right). *Meter*, next to it, measures what it costs. It is a
-trial: the drawn road stays the default.
+d’Alsace a post every kilometre. It is on unless you choose otherwise, at
+the normal detail. On the way, *3D | 2D* top right over the picture switches
+between it and the drawn road in one tap; the gauge beside it switches the
+[meter](#the-meter), which measures what it costs. Before a ride: *Settings →
+View → World*, *Detail* and *Meter*.
 
-It has three levels of detail (*Settings → View → Detail of the 3D world*,
-once it is on):
+It has three levels of detail (*Settings → View → Detail*, in 3D):
 
 | | Low | Normal (default) | High |
 |---|---|---|---|
@@ -277,6 +277,12 @@ handed over without a copy.
 
 ## Drawing it (`web/js/view/world3d.js`)
 
+The picture fills the screen, edge to edge; the riders' row, the numbers,
+the profile and the buttons lie over it, see-through. The camera aims at
+the part left free between them (`lens(cam, w, h, frame)` moves the middle
+of the picture there), so you ride in the middle of what you see, on any
+screen. The drawn road does the same.
+
 One WebGL2 canvas, under the drawn world's 2D canvas. The riders, the signs
 and the names go on the 2D canvas as before, with the same rider; a rider in
 a bend is drawn from the side.
@@ -336,8 +342,8 @@ That is the case:
 
 ## The meter
 
-Switched on in *Settings → View → Meter*, before a ride or on the way. Once
-a second, it shows:
+Switched on with the gauge top right over the picture, or in *Settings →
+View → Meter* before a ride. Once a second, it shows:
 
 - frames drawn a second;
 - the main thread's time a frame, on average and at most;
@@ -348,8 +354,8 @@ a second, it shows:
 - the level of detail;
 - how long building took.
 
-Top left when riding alone; else over the profile, in full, or only its
-first line on a narrow screen with the call's buttons beside it. Tap it for
-sharper or coarser: 1, 1.5, 2, … up to the screen's own.
+Top left, or under the buttons where the picture is narrow; there, in a
+group with the call's buttons, only its first line. Tap it for sharper or
+coarser: 1, 1.5, 2, … up to the screen's own.
 
 It also measures the drawn road, to compare.

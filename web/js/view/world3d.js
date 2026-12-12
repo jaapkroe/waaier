@@ -1,4 +1,4 @@
-// The world along a route in 3D, as a trial: the ground, the road, houses
+// The world along a route in 3D: the ground, the road, houses
 // and trees as triangles on the GPU (WebGL2), built once by a worker at the
 // start (engine/scenery.js) and from then on only drawn; the riders, the
 // signs and the names over it on the drawn world's own canvas. While it
@@ -243,11 +243,14 @@ export class World3D {
     const t0 = performance.now();
     const w = this.c.clientWidth, h = this.c.clientHeight;
     if (!w || !h) return;
-    this.cam = camera(this.place, s.d, (s.eye || 0) + this.lane, this.cam, s.dt || 0.03, room(w, h));
-    const view = lens(this.cam, w, h);
+    // The part of the screen the numbers leave free: the picture is made
+    // for that, and goes on under them.
+    const fr = s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
+    this.cam = camera(this.place, s.d, (s.eye || 0) + this.lane, this.cam, s.dt || 0.03, room(fr.w, fr.h));
+    const view = lens(this.cam, w, h, fr);
     const cam = this.cam;
     const scale = this.scale;
-    const key = [cam.x.toFixed(2), cam.y.toFixed(2), cam.z.toFixed(2), cam.yaw.toFixed(4), cam.pitch.toFixed(4), w, h, scale].join();
+    const key = [cam.x.toFixed(2), cam.y.toFixed(2), cam.z.toFixed(2), cam.yaw.toFixed(4), cam.pitch.toFixed(4), w, h, scale, fr.x, fr.y, fr.w, fr.h].join();
     this.frame.drew = key !== this.drawn;
     if (this.frame.drew) { this.drawn = key; this.#render(view, w, h, scale); }
     this.#readTimer();

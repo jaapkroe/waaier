@@ -342,6 +342,16 @@ test('the camera rides behind me and looks ahead along the road, up a climb', ()
   near(200 + (X / W) * 200, r[0], 1e-3);
   near(300 - (Y / W) * 300, r[1], 1e-3);
   assert.ok(Z / W > -1 && Z / W < 1, 'between near and far');
+  // Made for the screen's top 360 px, the numbers over the rest: I am low
+  // in that part, the horizon in it; the matrix still puts it where project does.
+  const v2 = S.lens(cam, 400, 600, { x: 0, y: 0, w: 400, h: 360 }), q2 = v2.project(me.x, me.y, me.z), r2 = v2.project(p.x, p.y, p.z), m2 = v2.m;
+  assert.ok(q2[1] > 180 && q2[1] < 360, `I am low in the top part: ${q2}`);
+  near(v2.horizon, 180 + 342 * Math.tan(cam.pitch), 1e-6);
+  const X2 = m2[0] * dx + m2[4] * dy + m2[8] * dz, Y2 = m2[1] * dx + m2[5] * dy + m2[9] * dz, W2 = m2[3] * dx + m2[7] * dy + m2[11] * dz;
+  near(200 + (X2 / W2) * 200, r2[0], 1e-3);
+  near(300 - (Y2 / W2) * 300, r2[1], 1e-3);
+  // Beside a column of numbers on the left: the middle moves right.
+  near(S.lens(cam, 800, 400, { x: 200, y: 0, w: 600, h: 400 }).project(p.x, p.y, p.z)[0] - 500, S.lens(cam, 600, 400).project(p.x, p.y, p.z)[0] - 300, 1e-6);
   // A box at the road ahead is in sight; one behind is not.
   assert.ok(S.sight(view, cam, [p.x - 5, p.y - 5, p.z, p.x + 5, p.y + 5, p.z + 2]) < 100);
   const b = [back.x - Math.sin(cam.yaw) * 50, back.y - Math.cos(cam.yaw) * 50];
