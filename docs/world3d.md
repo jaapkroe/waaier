@@ -7,6 +7,19 @@ d’Alsace a post every kilometre. Switch it on while riding: *Settings →
 View → 3D world (trial)*. *Meter* shows what it costs. It is a trial: the
 drawn road stays the default.
 
+It has three levels of detail (*Settings → View → Detail of the 3D world*, once it is on):
+
+| | Low | Normal (default) | High |
+|---|---|---|---|
+| Houses | boxes with their roofs | and windows, doors, shop fronts within 220 m | within 450 m; dormers, chimneys, solar panels |
+| Things of the map | towers, wind turbines, churches | and benches, lamps, bus stops, statues within 150 m | within 280 m; bins, bollards, bike racks, gates |
+| Fences, hedges, wires | — | within 450 m | within 800 m |
+| Trees | cones, out to 900 m | eight kinds, full within 200 m, out to 1000 m | full within 330 m, out to 1300 m; more bushes |
+
+Higher costs more: on the Cauberg some 220 000, 420 000 and 540 000
+triangles in the picture; building Nijmegen 0.9, 1.2 and 1.4 s on a
+computer.
+
 | Route | Style | Signs | World |
 |---|---|---|---|
 | Alpe d’Huez | `alps` | hairpins, km | 0.8 MB |
@@ -56,7 +69,23 @@ Sample (i, j) of a grid lies at x0 + (i + ½)·cell east and y1 − (j + ½)·ce
 north of (lat0, lon0). The header also has the houses, the trees on the map,
 the other roads (and which of their parts are a bridge), the class of the
 route's own road at each of its points, the style, the signs (`bends km`),
-how far one sees, and the credit shown under the world.
+how far one sees, and the credit shown under the world. And what else the
+map has near the road:
+
+- `points`: wind turbines (with their hub's height), towers, masts,
+  statues and monuments, crosses, fountains, benches, lamps, bus stops,
+  traffic lights, bins, bollards;
+- `lines`: power lines and their poles, lifts, hedges, walls, fences,
+  guard rails, city walls;
+- `streams` (streams, ditches, drains, canals) and `rails` (with their
+  bridges);
+- `parts`: the parts of a building (a church's tower, its spire);
+- `pois`: cafés, shops, churches and monuments by name;
+- `towns`: the names of the places round it, for their signs.
+
+A house carries what the map knows of it: its height, its roof's shape,
+the colour and material of its walls and roof, its use (shop, café,
+church, farm).
 
 The land is one of 18 classes (with cemeteries and sports pitches). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
@@ -152,6 +181,47 @@ that moves 26 of some 1000 and leaves out 4; in Nijmegen 5 and 5 of 4600.
 A building out in the water, or a works building by it (the piers of the
 Oosterscheldekering), is concrete with a flat top.
 
+**What a house looks like** (`web/js/engine/things.js`). Its walls and roof
+in the colour or material the map gives, else the place's: brick in the
+Netherlands (farms too), marl in Limburg, render and slate in the
+mountains. Its roof gabled, hipped, a pyramid, a lean-to or flat, with
+eaves; a footprint that is no rectangle has its own outline, flat on top.
+Near the road (see the levels above):
+
+- windows on each floor of each wall, as many as fit, with white frames in
+  the Netherlands, shutters in the Vosges and the Alps, a wooden balcony on
+  an Alpine house;
+- a door on the side that faces the street, in a colour of the place;
+  a barn door in a farm, a garage door in a garage;
+- a shop, a café or a hotel: a glass front, a name board, an awning, and
+  for a café a terrace with parasols where there is room in front of it;
+- a church: a nave with a steep roof, and at its west end a tower with a
+  spire or a saddle roof, in slate or copper, a clock and a cross, tall
+  windows; a chapel has a little turret on its ridge;
+- a windmill with its sails;
+- at the high detail: dormers, a chimney, solar panels on the south side
+  of a roof in the Netherlands.
+
+**Things of the map.** Where the map has them, not on the road and not on
+a roof: wind turbines as tall as mapped, facing the south-west wind; water
+towers, bell towers, lighthouses, masts; monuments and statues; crosses
+and shrines by the road; fountains, benches, bus shelters, traffic lights,
+lamps. A crossing on our road is a zebra.
+
+**Lines.** Power lines on lattice pylons, a minor one on wooden poles, each
+where the map has its points, and none in the road; their wires hang 3 %
+of the span. A lift has its masts and its cable. Hedges, walls, fences and
+guard rails follow the map. A stream or ditch has its banks and water, a
+railway its ballast, rails and (in the Netherlands) the masts of its
+wires; a railway bridge over our road keeps 4 m clear under it. In town
+there is a lamp every 32 m where the map has none, and on a bridge every
+36 m each side.
+
+**Town signs.** Where the road comes into a built-up place (most of the
+land round it town, and houses), a sign with the name of the nearest place
+of the map: white on blue in the Netherlands, black on white with a red rim
+in France. Not twice for the same place within 2.5 km.
+
 **Other roads.** On the ground, or at their deck, each a band with mitred
 corners, 2 m apart near our road and 6 m further. Where one runs under ours
 it is left out there, and where it runs along ours (the same road mapped
@@ -167,9 +237,25 @@ off its way). Such a spur, up to 30 m each way (1 km for our own routes,
 runs back within 6 m of where it came, then parts. A route that rides out
 and back as a whole is kept.
 
-**Trees.** As dense as the land has woods, out to 900 m. Within 5 m of the
-road's edge there are none, nor on a steep cut beside it. They are kept in
-groves of 400 m.
+**Trees.** As dense as the land has woods, out to 900 m (1300 m at the
+high detail). Within 5 m of the road's edge there are none (a fir, whose
+lowest boughs reach a third of its height out, further), nor on a steep
+cut beside it, nor in a house. Which kind grows where:
+
+| Where | Kinds |
+|---|---|
+| Alps, Vosges | firs (all of them high up), beeches lower down |
+| heath | Scots pine and birch |
+| wet land | willows, birches |
+| woods | oak and beech, some pine and birch (on the coast more pine) |
+| fields and meadows | poplars and willows; in Limburg fruit trees |
+| orchards | fruit trees |
+| along a ditch | pollard willows |
+
+Each is its own shape (a broad crown of a few lumps, a pine's crown high on
+its bare trunk, a fir's tiers, a poplar's column), turned and sized at
+random; under trees and in scrub there are bushes. A birch's trunk is white,
+a pine's orange-brown. They are kept in groves of 400 m.
 
 **Blocks.** All of it is gathered by blocks of 1280 m, in four meshes:
 
@@ -177,6 +263,10 @@ groves of 400 m.
 - the lines;
 - the near ground and houses;
 - the far ground.
+
+What is small (windows, doors, lamps, fences, wires) is kept apart, in
+blocks of 320 m, and drawn only near: within 450 m, or 800 m at the high
+detail.
 
 For the Alpe that comes to 390 000 corners, 395 000 triangles and 23 000
 trees, built in 0.6 s on a computer, a few seconds on a phone. The other
@@ -216,11 +306,14 @@ Each frame:
    next to each other in the buffer are one draw.
 2. The road is drawn 10 cm up, and further up further off, with a polygon
    offset; the lines on top of it.
-3. Trees in groves within 150 m are in full: six sides and a trunk, 20
-   triangles. The rest have four sides and no trunk, and shrink away from
-   630 m to 900 m.
-4. The sky is one triangle, drawn last, behind everything else.
-5. Haze over the distance.
+3. Trees in groves within 150 m are in full: at the low detail six sides
+   and a trunk, 20 triangles; else their own shape, of some 40 to 100. The
+   rest are simpler and have no trunk, and shrink away towards 900 m (1000 m,
+   1300 m). Each tree is turned its own way.
+4. The small things of the blocks of 320 m near enough, a hand in front of
+   their wall (a polygon offset), so a window never flickers in it.
+5. The sky is one triangle, drawn last, behind everything else.
+6. Haze over the distance.
 
 On the Alpe that is 110 000 to 250 000 triangles in about 20 draws; on the
 other routes 50 000 to 300 000, in 8 to 25. Of the

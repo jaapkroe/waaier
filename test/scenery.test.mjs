@@ -89,12 +89,12 @@ function inBlocks(s, id) {
   const nv = s.pos.length / 3;
   assert.ok(s.idx.every(i => i < nv));
   let at = 0;
-  for (const kind of S.KINDS) {
-    const r = s.runs[kind];
+  for (const kind of [...S.KINDS, 'deco']) {
+    const r = s.runs[kind], boxes = kind === 'deco' ? s.decos : s.boxes;
     for (let i = 0; i < r.length; i += 3) {
       assert.equal(r[i + 1], at, `${id}: ${kind} runs on`);
       at += r[i + 2];
-      const box = s.boxes.subarray(r[i] * 6, r[i] * 6 + 6);
+      const box = boxes.subarray(r[i] * 6, r[i] * 6 + 6);
       for (let k = r[i + 1]; k < r[i + 1] + r[i + 2]; k += 97) {
         const v = s.idx[k] * 3;
         for (let c = 0; c < 3; c++) assert.ok(s.pos[v + c] >= box[c] - 1e-3 && s.pos[v + c] <= box[c + 3] + 1e-3, `${id}: ${kind}: a corner outside its block`);
@@ -107,7 +107,8 @@ function inBlocks(s, id) {
     for (let i = 0; i < s.runs[kind].length; i += 3) { assert.equal(s.runs[kind][i + 1], n); n += s.runs[kind][i + 2]; }
     assert.equal(n * 8, s.trees[kind].length);
   }
-  assert.ok(s.stats.triangles < 600000, `${id}: ${s.stats.triangles} triangles`);
+  // At normal detail; low has some 40 % of it.
+  assert.ok(s.stats.triangles < 1200000, `${id}: ${s.stats.triangles} triangles`);
 }
 
 // The ground is cut to the road: as high, and never through it, also in a
@@ -171,8 +172,33 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     const want = new Set((SIGNS[id] || '').split(' '));
     assert.equal(s.signs.filter(g => g.kind === 'bend').length, 0, `${id}: no numbered bends`);
     assert.equal(s.signs.filter(g => g.kind === 'km').length, want.has('km') ? Math.floor(w.route.total / 1000) : 0, `${id}: km posts`);
+    // The places it rides into, by name; the windmills of Zeeland, as tall
+    // as the map has them.
+    const towns = s.signs.filter(g => g.kind === 'town').map(g => g.name);
+    for (const name of TOWNS[id] || []) assert.ok(towns.includes(name), `${id}: a sign for ${name} among ${towns}`);
+    if (id === 'zeeland') {
+      let tall = 0;
+      const g = new S.Grid(s.ground, s.ground.data);
+      for (const [, n] of triangles(s, 'near')) { const v = s.idx[n] * 3; if (s.pos[v + 2] - g.at(s.pos[v], s.pos[v + 1]) > 100) tall++; }
+      assert.ok(tall > 100, `${id}: ${tall} triangles over 100 m up`);
+    }
   });
 }
+const TOWNS = { nijmegen: ['Lent', 'Nijmegen'], cauberg: ['Valkenburg'], mook: ['Plasmolen', 'Groesbeek'] };
+
+test('three levels of detail: low draws nothing small, high more than normal', () => {
+  const w = load('cauberg'), tris = s => s.runs.deco.reduce((t, v, i) => t + (i % 3 === 2 ? v / 3 : 0), 0);
+  const [low, normal, high] = [0, 1, 2].map(detail => S.build(w.world, w.route, { detail }));
+  assert.deepEqual([low.detail, normal.detail, high.detail], [0, 1, 2]);
+  assert.equal(tris(low), 0, 'no windows, lamps or fences at the low detail');
+  assert.ok(tris(normal) > 20000, `${tris(normal)} small triangles at the normal detail`);
+  assert.ok(tris(high) > tris(normal) * 1.1, `${tris(high)} at the high detail, ${tris(normal)} at the normal`);
+  assert.ok(high.decoFar > normal.decoFar && normal.decoFar > 0);
+  const trees = s => Object.values(s.trees).reduce((t, a) => t + a.length / 8, 0);
+  assert.ok(trees(high) > trees(normal) && trees(normal) >= trees(low), `trees ${trees(low)}, ${trees(normal)}, ${trees(high)}`);
+  // The kinds of tree: more than the one of the low detail.
+  assert.ok(Object.values(normal.trees).filter(a => a.length).length >= 4, Object.keys(normal.trees).join());
+});
 
 test('a straight road is drawn straight, whatever the rounding of its points', () => {
   // Points every 10 m along a straight line at 20° north of east, rounded to
@@ -237,7 +263,7 @@ test('the signs of a climb stand on its verge, not on the wall beyond it', () =>
     const w = id === 'alpe' ? alpe : load(id), s = id === 'alpe' ? alpeBuilt() : S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0);
     const line = [];
     for (let d = 0; d < w.route.total; d += 1) line.push(place(d));
-    for (const g of s.signs) {
+    for (const g of s.signs.filter(g => g.kind === 'bend' || g.kind === 'km')) {
       const off = Math.min(...line.map(p => Math.hypot(p.x - g.x, p.y - g.y)));
       assert.ok(off < 3.9, `${id}: a ${g.kind} sign ${off.toFixed(1)} m from the middle of the road`);
     }
@@ -286,7 +312,7 @@ test('trees stand off the road; the climb has its 21 hairpins and a post every k
     const t = s.trees[kind];
     for (let i = 0; i < t.length; i += 8 * 13) {
       const gap = Math.min(...road.map(p => Math.hypot(p.x - t[i], p.y - t[i + 1])));
-      assert.ok(gap > 7, `a ${kind} ${gap.toFixed(1)} m from the road`);
+      assert.ok(gap > (kind === 'bush' ? 4.5 : 7), `a ${kind} ${gap.toFixed(1)} m from the road`);
     }
   }
   const bends = s.signs.filter(g => g.kind === 'bend');

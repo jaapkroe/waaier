@@ -13,7 +13,7 @@ import { Course } from '../view/course.js';
 import { Meter } from '../view/meter.js';
 import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
-import { World3D, worldOf } from '../view/world3d.js';
+import { World3D, detail3d, worldOf } from '../view/world3d.js';
 import { bars } from './graphs.js';
 
 const MINE = 0.75; // m right of the middle: where I ride on the path
@@ -96,6 +96,8 @@ export function rideScreen(app) {
   const view = el.querySelector('.view');
   function pickWorld() {
     const id = store.get('world3d') === true && s.route ? worldOf(s.plan?.route) : null;
+    // Another level of detail: built anew.
+    if (world3d && world3d.detail !== detail3d()) { world3d.close(); world3d = null; }
     if (id && !world3d) world3d = new World3D(world, id, s.route);
     if (world3d?.failed) {
       note(T('De 3D-wereld lukt hier niet; de getekende weg gaat door.', 'The 3D world does not work here; the drawn road goes on.'));

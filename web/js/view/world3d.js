@@ -19,8 +19,10 @@ export const worldOf = id => (WORLDS.has(id) ? id : null);
 
 // How sharp: pixels to a CSS pixel, at most the screen's own.
 export const SCALES = [1, 1.5, 2, 3];
-const TREE_FAR = 900; // m: no trees beyond; they shrink away before
-const TREE_FULL = 150; // m: groves nearer than this have their trees in full
+// How much is drawn (engine/things.js's DETAIL): 0 low, 1 normal, 2 high.
+export const detail3d = () => { const d = store.get('detail3d'); return d === 0 || d === 2 ? d : 1; };
+// m: groves nearer than FULL have their trees in full; none beyond FAR, they shrink away before.
+const TREES_AT = [{ full: 150, far: 900 }, { full: 200, far: 1000 }, { full: 330, far: 1300 }];
 const SKY = { top: [0.56, 0.77, 0.91], low: [0.86, 0.93, 0.96], haze: [0.87, 0.91, 0.93] };
 
 const MESH_VS = `#version 300 es
@@ -56,9 +58,14 @@ void main() {
   vec3 b = vec3(aAt.xy - uCam.xy, uBase + (aAt.z - uBase) * ${EX.toFixed(3)} - uCam.z);
   float d = length(b);
   float s = aAt.w * smoothstep(uFar, uFar * 0.7, d);
-  gl_Position = s > 0.05 ? uM * vec4(b + aPos.xyz * s, 1.0) : vec4(0.0, 0.0, -2.0, 1.0);
-  vec3 c = aPos.w < 0.0 ? vec3(0.36, 0.29, 0.23) * -aPos.w : aLeaf.rgb * aPos.w;
-  vCol = mix(c, uHaze, 1.0 - exp(-d / uFog));
+  // Each tree turned its own way.
+  float c = cos(aLeaf.w), n = sin(aLeaf.w);
+  vec3 q = vec3(c * aPos.x - n * aPos.y, n * aPos.x + c * aPos.y, aPos.z);
+  gl_Position = s > 0.05 ? uM * vec4(b + q * s, 1.0) : vec4(0.0, 0.0, -2.0, 1.0);
+  // The leaves (light over 0), or the bark: brown, a birch's white, a pine's orange.
+  float t = -aPos.w;
+  vec3 col = aPos.w > 0.0 ? aLeaf.rgb * aPos.w : t > 4.0 ? vec3(0.6, 0.38, 0.25) * (t - 4.0) : t > 2.0 ? vec3(0.86, 0.85, 0.8) * (t - 2.0) : vec3(0.36, 0.29, 0.23) * t;
+  vCol = mix(col, uHaze, 1.0 - exp(-d / uFog));
 }`;
 
 const FLAT_FS = `#version 300 es
@@ -109,7 +116,8 @@ export class World3D {
     this.worker = new Worker(new URL('./scenery-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = e => this.#take(e.data);
     this.worker.onerror = e => { this.failed = e.message || 'worker'; };
-    this.worker.postMessage({ url: new URL(`../../worlds/${id}.bin`, import.meta.url).href, route });
+    this.detail = detail3d();
+    this.worker.postMessage({ url: new URL(`../../worlds/${id}.bin`, import.meta.url).href, route, detail: this.detail });
   }
 
   get scale() {
@@ -153,6 +161,7 @@ export class World3D {
     this.signs = m.signs;
     this.lane = m.lane;
     this.fog = m.fog;
+    this.style = m.style;
     this.by = m.by;
     this.built = m.stats;
     this.c.hidden = false;
@@ -199,7 +208,7 @@ export class World3D {
       const inst = buffer(gl.ARRAY_BUFFER, m.trees[kind].length ? m.trees[kind] : new Float32Array(8));
       // In full, and plain: the same trees, each with its own model.
       this.trees[kind] = [false, true].map(far => {
-        const shape = model(kind, far);
+        const shape = model(kind, far, this.detail);
         const vao = gl.createVertexArray();
         gl.bindVertexArray(vao);
         buffer(gl.ARRAY_BUFFER, shape);
@@ -221,6 +230,9 @@ export class World3D {
     this.near = new Float32Array(m.boxes.length / 6);
     this.groves = m.groves;
     this.groveNear = new Float32Array(m.groves.length / 6);
+    this.decos = m.decos;
+    this.decoNear = new Float32Array(m.decos.length / 6);
+    this.decoFar = m.decoFar;
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.queries = [];
   }
@@ -257,8 +269,9 @@ export class World3D {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     for (let n = 0; n < this.near.length; n++) this.near[n] = sight(view, cam, this.boxes, n * 6);
     for (let n = 0; n < this.groveNear.length; n++) this.groveNear[n] = sight(view, cam, this.groves, n * 6);
+    for (let n = 0; n < this.decoNear.length; n++) this.decoNear[n] = sight(view, cam, this.decos, n * 6);
     let tris = 0, draws = 0;
-    for (const k of [...KINDS, ...TREES]) this.frame[k] = 0;
+    for (const k of [...KINDS, 'deco', ...TREES]) this.frame[k] = 0;
     const common = ({ u }) => {
       gl.uniformMatrix4fv(u.uM, false, view.m);
       gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
@@ -294,14 +307,26 @@ export class World3D {
         this.frame[kind] += count / 3;
       });
     }
+    // What is drawn only near: windows on their walls, lamps, hedges; a
+    // little in front of what they lie on.
+    gl.uniform1f(this.mesh.u.uLift, 0);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(-1, -3);
+    each(this.runs.deco, 0, this.decoFar, (first, count) => {
+      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
+      tris += count / 3;
+      draws++;
+      this.frame.deco += count / 3;
+    }, this.decoNear);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.useProgram(this.tree.p);
     common(this.tree);
-    gl.uniform1f(this.tree.u.uFar, TREE_FAR);
+    const at = TREES_AT[this.detail];
+    gl.uniform1f(this.tree.u.uFar, at.far);
     for (const kind of TREES) for (const t of this.trees[kind]) {
       gl.bindVertexArray(t.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, t.inst);
-      each(this.runs[kind], t.far ? TREE_FULL : 0, t.far ? TREE_FAR : TREE_FULL, (first, count) => {
+      each(this.runs[kind], t.far ? at.full : 0, t.far ? at.far : at.full, (first, count) => {
         gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, first * 32);
         gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 32, first * 32 + 16);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, t.n, count);
@@ -348,7 +373,7 @@ export class World3D {
       if (Math.abs(g.x - cam.x) > 400 || Math.abs(g.y - cam.y) > 400) continue;
       const q = view.project(g.x, g.y, g.z);
       if (!q || q[3] < 2 || q[0] < -100 || q[0] > w + 100 || hidden(ground, cam, g.x, g.y, g.z + 2)) continue;
-      items.push({ depth: q[2], fn: () => (g.kind === 'bend' ? bendSign(ctx, q, g.n, g.ele, w) : kmPost(ctx, q, g.left, g.grade)) });
+      items.push({ depth: q[2], fn: () => (g.kind === 'bend' ? bendSign(ctx, q, g.n, g.ele, w) : g.kind === 'town' ? townSign(ctx, q, g.name, this.style) : kmPost(ctx, q, g.left, g.grade)) });
     }
     const yaw = (cam.yaw * 180) / Math.PI;
     const shown = [];
@@ -372,40 +397,107 @@ export class World3D {
   }
 }
 
-// A tree 1 m tall, as [x, y, z, light] for each corner of each face; the
-// light below 0 for the trunk. In full six sides and a trunk; further off
-// four sides, and no trunk.
-function model(kind, far) {
+// A tree 1 m tall, as [x, y, z, light] for each corner of each face. The
+// light over 0 for the leaves; under it the bark: −light brown, −(2 +
+// light) a birch's white, −(4 + light) a pine's orange. In full, and plainer
+// further off; at low detail the plain cones of old.
+function model(kind, far, detail = 1) {
   const out = [];
-  const sides = far ? 4 : 6;
-  const ring = (z, r, turn0) => Array.from({ length: sides }, (_, i) => { const a = ((i + turn0) / sides) * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, z]; });
-  // A cone from a ring to a point above (or below) it.
-  const cone = (z, r, tip, turn0 = 0) => {
-    const p = ring(z, r, turn0);
-    for (let i = 0; i < sides; i++) {
-      const a = p[i], b = p[(i + 1) % sides], mid = ((i + 0.5 + turn0) / sides) * Math.PI * 2;
-      const hh = tip - z;
-      const n = [Math.cos(mid) * Math.abs(hh), Math.sin(mid) * Math.abs(hh), Math.sign(hh) * r];
-      const l = Math.hypot(...n);
-      const shade = light(n[0] / l, n[1] / l, n[2] / l);
-      out.push(...a, shade, ...b, shade, 0, 0, tip, shade);
+  const face = (pts, w) => { for (let i = 1; i + 1 < pts.length; i++) out.push(...pts[0], w, ...pts[i], w, ...pts[i + 1], w); };
+  const shade = (n, tone = 1, i = 0) => { const l = Math.hypot(...n) || 1; const j = 0.9 + 0.2 * (((Math.sin(i * 12.9898 + tone * 78.233) * 43758.5453) % 1 + 1) % 1); return light(n[0] / l, n[1] / l, n[2] / l) * tone * j; };
+  // A cone from a ring of n at z to a point at tip.
+  const cone = (z, r, tip, n, tone = 1, turn0 = 0) => {
+    for (let i = 0; i < n; i++) {
+      const a = ((i + turn0) / n) * Math.PI * 2, b = ((i + 1 + turn0) / n) * Math.PI * 2, m = (a + b) / 2, hh = tip - z;
+      face([[Math.cos(a) * r, Math.sin(a) * r, z], [Math.cos(b) * r, Math.sin(b) * r, z], [0, 0, tip]], shade([Math.cos(m) * Math.abs(hh), Math.sin(m) * Math.abs(hh), Math.sign(hh) * r], tone, i));
     }
   };
-  const trunk = (top, r) => {
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4, b = ((i + 1) / 4) * Math.PI * 2 + Math.PI / 4, mid = (a + b) / 2;
-      const shade = -light(Math.cos(mid), Math.sin(mid), 0);
-      const A = [Math.cos(a) * r, Math.sin(a) * r], B = [Math.cos(b) * r, Math.sin(b) * r];
-      out.push(...A, 0, shade, ...B, 0, shade, ...B, top, shade, ...A, 0, shade, ...B, top, shade, ...A, top, shade);
+  // A trunk from z0 to z1, its bark `bark` (0 brown, 2 birch, 4 pine).
+  const trunk = (z0, z1, r0, r1, bark = 0, n = 5) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.4, b = ((i + 1) / n) * Math.PI * 2 + 0.4, m = (a + b) / 2;
+      const w = -(bark + light(Math.cos(m), Math.sin(m), 0.1));
+      face([[Math.cos(a) * r0, Math.sin(a) * r0, z0], [Math.cos(b) * r0, Math.sin(b) * r0, z0], [Math.cos(b) * r1, Math.sin(b) * r1, z1], [Math.cos(a) * r1, Math.sin(a) * r1, z1]], w);
     }
   };
-  if (kind === 'pine') {
-    if (far) cone(0.05, 0.32, 1);
-    else { trunk(0.25, 0.05); cone(0.12, 0.34, 0.72); cone(0.45, 0.24, 1, 0.5); }
-  } else {
-    if (!far) trunk(0.4, 0.06);
-    cone(0.6, 0.42, 1);
-    cone(0.6, 0.42, far ? 0.15 : 0.3);
+  // A branch from a to b, square.
+  const branch = (a, b, r, bark = 0) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], u = [-d[1], d[0], 0], ul = Math.hypot(...u) || 1;
+    const p = [u[0] / ul * r, u[1] / ul * r, 0], q = [0, 0, r];
+    const sq = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([s, t]) => [p[0] * s + q[0] * t, p[1] * s + q[1] * t, p[2] * s + q[2] * t]);
+    for (let i = 0; i < 4; i++) { const o = sq[i], o2 = sq[(i + 1) % 4]; face([[a[0] + o[0], a[1] + o[1], a[2] + o[2]], [a[0] + o2[0], a[1] + o2[1], a[2] + o2[2]], [b[0] + o2[0], b[1] + o2[1], b[2] + o2[2]], [b[0] + o[0], b[1] + o[1], b[2] + o[2]]], -(bark + 0.8)); }
+  };
+  // A lump of leaves: an icosahedron near (20 faces), an octahedron far off
+  // (8), each corner pushed in or out a little so no two look alike.
+  const ICO = (() => {
+    const t = (1 + Math.sqrt(5)) / 2;
+    const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(p => { const l = Math.hypot(...p); return p.map(c => c / l); });
+    const f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    return { v, f };
+  })();
+  const OCTA = { v: [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], f: [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]] };
+  const blob = (x, y, z, rx, ry, rz, n, tone = 1, seed = 0) => {
+    const { v, f } = n > 6 ? ICO : OCTA;
+    const jit = i => 0.88 + 0.24 * (((Math.sin((i + 1) * 91.7 + seed * 13.3 + x * 57 + z * 23) * 43758.5453) % 1 + 1) % 1);
+    const p = v.map((c, i) => { const k = jit(i); return [x + c[0] * rx * k, y + c[1] * ry * k, z + c[2] * rz * k]; });
+    f.forEach(([a, b, c], i) => {
+      const A = p[a], B = p[b], C = p[c];
+      let nn = [(B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])];
+      // Outward: away from the lump's middle.
+      const m = [(A[0] + B[0] + C[0]) / 3 - x, (A[1] + B[1] + C[1]) / 3 - y, (A[2] + B[2] + C[2]) / 3 - z];
+      if (nn[0] * m[0] + nn[1] * m[1] + nn[2] * m[2] < 0) nn = nn.map(q => -q);
+      face([A, B, C], shade(nn, tone, i + seed * 7));
+    });
+  };
+  if (detail === 0) {
+    // As of old: two cones, four sides far off and six near.
+    const sides = far ? 4 : 6;
+    const old = (z, r, tip, t0) => cone(z, r, tip, sides, 1, t0);
+    if (kind === 'pine' || kind === 'fir') { if (far) old(0.05, 0.32, 1, 0); else { trunk(0, 0.25, 0.05, 0.05, 0, 4); old(0.12, 0.34, 0.72, 0); old(0.45, 0.24, 1, 0.5); } }
+    else if (kind === 'poplar') { if (!far) trunk(0, 0.2, 0.04, 0.04, 0, 4); old(0.45, 0.16, 1, 0); old(0.45, 0.16, 0.1, 0); }
+    else if (kind === 'bush') { old(0.5, 0.5, 1, 0); old(0.5, 0.5, 0, 0); }
+    else { if (!far) trunk(0, 0.4, 0.06, 0.06, kind === 'birch' ? 2 : 0, 4); old(0.6, 0.42, 1, 0); old(0.6, 0.42, far ? 0.15 : 0.3, 0); }
+    return new Float32Array(out);
+  }
+  const n = far ? 5 : 7;
+  switch (kind) {
+    case 'broad': // oak, beech, lime: a round crown of lumps on a short trunk
+      if (!far) { trunk(0, 0.45, 0.04, 0.026); branch([0, 0, 0.36], [0.15, 0.05, 0.58], 0.014); branch([0, 0, 0.4], [-0.1, -0.12, 0.6], 0.012); }
+      else trunk(0, 0.42, 0.04, 0.03, 0, 3);
+      blob(0, 0, 0.66, 0.34, 0.34, 0.3, n);
+      if (!far) { blob(0.2, 0.08, 0.6, 0.21, 0.21, 0.19, 7, 1.04, 1); blob(-0.16, -0.12, 0.62, 0.2, 0.2, 0.18, 7, 0.97, 2); }
+      break;
+    case 'pine': // Scots pine: a tall bare trunk, a flat crown at the top
+      trunk(0, 0.8, 0.03, 0.018, 4, far ? 3 : 5);
+      blob(0.02, 0, 0.84, 0.24, 0.22, 0.11, n, 0.95);
+      if (!far) { blob(0.15, 0.06, 0.75, 0.14, 0.13, 0.07, 7, 0.9, 1); blob(-0.12, -0.08, 0.93, 0.13, 0.12, 0.07, 7, 1, 2); branch([0, 0, 0.62], [0.14, 0.05, 0.74], 0.01, 4); }
+      break;
+    case 'fir': // spruce and fir: dark tiers to a point
+      if (far) { cone(0.05, 0.3, 1, 5, 0.95); break; }
+      trunk(0, 0.12, 0.035, 0.03);
+      for (let i = 0; i < 5; i++) cone(0.08 + i * 0.17, 0.33 * (1 - i * 0.18), 0.08 + i * 0.17 + 0.34, 7, 0.95, i * 0.5);
+      break;
+    case 'poplar': // a Lombardy poplar: a tall narrow column
+      trunk(0, 0.16, 0.03, 0.025, 0, far ? 3 : 5);
+      blob(0, 0, 0.56, 0.13, 0.13, 0.45, n);
+      if (!far) blob(0.03, 0.02, 0.84, 0.08, 0.08, 0.15, 7, 1.05, 1);
+      break;
+    case 'birch': // a slender white trunk, a light thin crown
+      trunk(0, 0.8, 0.022, 0.01, 2, far ? 3 : 5);
+      blob(0.04, 0, 0.7, 0.19, 0.19, 0.22, n, 1.03);
+      if (!far) { blob(-0.08, 0.06, 0.87, 0.13, 0.13, 0.12, 7, 1.06, 1); blob(0.02, -0.1, 0.55, 0.13, 0.13, 0.11, 7, 1, 2); }
+      break;
+    case 'willow': // a pollard willow: a thick stump, a mop of thin twigs
+      trunk(0, 0.5, 0.09, 0.08, 0, far ? 4 : 6);
+      blob(0, 0, 0.74, 0.42, 0.42, 0.3, n, 1.05);
+      break;
+    case 'fruit': // an apple or pear: a short trunk, a wide low crown
+      trunk(0, 0.38, 0.05, 0.04, 0, far ? 3 : 5);
+      blob(0, 0, 0.64, 0.47, 0.47, 0.3, n);
+      break;
+    case 'bush':
+      blob(0, 0, 0.42, 0.58, 0.52, 0.45, n);
+      break;
   }
   return new Float32Array(out);
 }
@@ -471,6 +563,27 @@ function bendSign(ctx, [x, y, , k], n, ele, w) {
   ctx.textAlign = 'center';
   fit(ctx, `Virage ${n}`, 800, 0.33 * k, bw * 0.86, bx, y - 2.58 * k);
   fit(ctx, `alt. ${ele} m`, 600, 0.19 * k, bw * 0.86, bx, y - 2.31 * k);
+}
+
+// The name of a town where the road comes in: white on blue in the
+// Netherlands, black on white with a red rim in France.
+function townSign(ctx, [x, y, , k], name, style) {
+  const fr = style === 'alps' || style === 'vosges';
+  const bw = Math.min(2.4, 0.5 + name.length * 0.13) * k, bh = 0.75 * k, top = y - 2.6 * k;
+  ctx.fillStyle = '#9aa0a6';
+  for (const e of [-0.3, 0.3]) ctx.fillRect(x + e * bw - 0.03 * k, top + bh, 0.06 * k, 2.6 * k - bh);
+  ctx.fillStyle = fr ? '#c8102e' : '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(x - bw / 2, top, bw, bh, 0.06 * k);
+  ctx.fill();
+  ctx.fillStyle = fr ? '#ffffff' : '#1d4f91';
+  ctx.beginPath();
+  ctx.roundRect(x - bw / 2 + 0.05 * k, top + 0.05 * k, bw - 0.1 * k, bh - 0.1 * k, 0.04 * k);
+  ctx.fill();
+  if (k < 3) return;
+  ctx.fillStyle = fr ? '#111111' : '#ffffff';
+  ctx.textAlign = 'center';
+  fit(ctx, fr ? name.toUpperCase() : name, 700, 0.36 * k, bw - 0.25 * k, x, top + 0.5 * k);
 }
 
 // A line of text no wider than room: smaller where it has to be.

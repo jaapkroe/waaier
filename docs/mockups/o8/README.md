@@ -41,6 +41,10 @@ de weg naar de bovenrand:
 | De pijlerkoppen van de Oosterscheldekering | Overture Maps; gebouwen die in het water staan, tekent de mockup als beton |
 | Losse bomen en bomenrijen | Overture Maps |
 | Hagen, muren, hekken (zoals langs de weg over de Posbank) en windmolens | Overture Maps |
+| Kleur en materiaal van muren en daken, het gebruik van een gebouw (winkel, café, kerk, boerderij), de delen van een kerk | Overture Maps |
+| Windturbines met hun ashoogte, torens, masten, beelden en monumenten, kruisen, banken, lantaarns, bushokjes | Overture Maps (`infrastructure`, met de OSM-tags uit `source_tags`: `generator:source=wind` en `height:hub`, `artwork_type`, `tower:type`) |
+| Hoogspanningslijnen, kabelbanen, beken en sloten, spoorlijnen | Overture Maps |
+| De namen van de plaatsen, voor de plaatsnaamborden | Overture Maps (`divisions`) |
 | De andere wegen en fietspaden | Overture Maps |
 | Wat voor weg de route zelf is (fietspad, provinciale weg) | Overture Maps |
 | Het terrein | Terrarium-hoogtetegels; voor Alpe d’Huez ook de bergen tot 25 km ver |

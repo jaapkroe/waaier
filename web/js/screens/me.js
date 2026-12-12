@@ -8,6 +8,7 @@ import { me, store } from '../store.js';
 import * as endurain from '../endurain.js';
 import { connect, linked, unlink } from '../strava.js';
 import { JERSEYS, T, btn, choice, fmt, h, lang, note, sheet, toggle } from '../ui.js';
+import { detail3d } from '../view/world3d.js';
 
 const LEVEL = () => ({ new: T('Net begonnen', 'Just started'), some: T('Af en toe', 'Now and then'), fit: T('Getraind', 'Trained'), race: T('Wedstrijd', 'Racing') });
 
@@ -39,6 +40,9 @@ export function profileSheet(app, { first = false, then, riding = false, workout
       h('h3', {}, T('De trainer', 'The trainer')), follows, steep, beeps,
       h('h3', {}, T('Beeld', 'View')),
       world && toggle(T('3D-wereld (proef)', '3D world (trial)'), T('Getekend uit de echte omgeving. Vraagt meer van je telefoon.', 'Drawn from the real surroundings. Asks more of your phone.'), store.get('world3d') === true, v => { store.set('world3d', v); draw(); app.refresh(); }),
+      world && store.get('world3d') === true && h('div', { class: 'field tall' }, h('b', {}, T('Detail van de 3D-wereld', 'Detail of the 3D world')),
+        choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'), [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(), v => { store.set('detail3d', v); draw(); app.refresh(); }),
+        h('p', { class: 'hint' }, T('Hoger: ramen, deuren, terrasjes, lantaarns en meer bomen, verder weg. Kost meer rekenwerk.', 'Higher: windows, doors, terraces, lamps and more trees, further off. Costs more computing.'))),
       toggle(T('Meter', 'Meter'), T('Beelden per seconde en rekentijd. Tik erop voor scherper of grover.', 'Frames a second and computing time. Tap it for sharper or coarser.'), store.get('meter') === true, v => { store.set('meter', v); draw(); app.refresh(); }),
     ];
     return [

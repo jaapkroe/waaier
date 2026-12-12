@@ -31,7 +31,7 @@ export class Meter {
     const lines = [
       `${three ? '3D' : '2D'} · ${Math.round(this.n / secs)} fps · CPU ${Math.round((this.busy / (secs * 1000)) * 100)}%`,
       `JS ${num(this.busy / this.n)} ms · max ${num(this.most)}${this.gpuN ? ` · GPU ${num(this.gpu / this.gpuN)}` : ''}`,
-      three && `${Math.round(f.tris / 1000)}k △ · ${f.draws} draws · ×${num(w.scale)} · ${T('bouw', 'build')} ${num((b.ms + b.load) / 1000)} s`,
+      three && `${Math.round(f.tris / 1000)}k △ · ${f.draws} draws · ×${num(w.scale)} · ${[T('laag', 'low'), T('normaal', 'normal'), T('hoog', 'high')][w.detail] ?? ''} · ${T('bouw', 'build')} ${num((b.ms + b.load) / 1000)} s`,
     ].filter(Boolean);
     this.el.replaceChildren(...lines.map(l => h('span', {}, l)));
     this.el.disabled = !three;

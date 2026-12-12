@@ -53,6 +53,13 @@ def poi_kind(cat):
     return None
 
 
+def num(v):
+    try:
+        return float(str(v).split()[0].replace(',', '.'))
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
 # Infrastructure kept as points (street furniture, towers) and as lines.
 POINTS = {'street_lamp', 'bollard', 'bench', 'bus_stop', 'traffic_signals', 'crossing', 'waste_basket', 'artwork', 'viewpoint',
           'information', 'communication_tower', 'mobile_phone_tower', 'bell_tower', 'defensive', 'lighting', 'water_tower', 'lighthouse',
@@ -344,15 +351,30 @@ def main():
                 for k in np.arange(0, g.length, 7):
                     p = g.interpolate(k)
                     trees.append([round(p.x, 1), round(p.y, 1)])
-        for row in read('theme=base/type=infrastructure', bbox, ['subtype', 'class', 'geometry', 'height']):
+        for row in read('theme=base/type=infrastructure', bbox, ['subtype', 'class', 'geometry', 'height', 'source_tags']):
             g, k = row['geom'], row['class']
             if not g.intersects(tall if k in TALLS else things):
                 continue
             if row['subtype'] == 'tower' and k not in POINTS:
                 k = 'tower'
-            if g.geom_type == 'Point' and (k in POINTS or k == 'tower'):
+            tags = dict(row.get('source_tags') or [])
+            more = []
+            # A generator is a wind turbine (with its hub's height), or solar
+            # panels on a roof: those are left out.
+            if k == 'generator':
+                if tags.get('generator:source') != 'wind':
+                    continue
+                k = 'wind_turbine'
+                hub = num(tags.get('height:hub'))
+                more = [round(hub, 1)] if hub else []
+            if k == 'artwork' and tags.get('artwork_type') in ('statue', 'bust'):
+                k = 'statue'
+            if k == 'tower' and tags.get('tower:type') in ('bell_tower', 'communication', 'observation', 'cooling', 'lighting', 'defensive', 'watchtower'):
+                k = {'communication': 'communication_tower', 'watchtower': 'observation'}.get(tags['tower:type'], tags['tower:type'])
+            if g.geom_type == 'Point' and (k in POINTS or k in ('tower', 'wind_turbine', 'statue')):
                 p = local(g)
-                points.append([k, round(p.x, 1), round(p.y, 1)] + ([round(row['height'], 1)] if row.get('height') else []))
+                h = row.get('height') or num(tags.get('height'))
+                points.append([k, round(p.x, 1), round(p.y, 1)] + ([round(h, 1)] if h else [0] if more else []) + more)
             elif g.geom_type == 'LineString' and k in LINES:
                 lines.append([k, [[round(x, 1), round(y, 1)] for x, y in local(g).coords]])
             elif g.geom_type.endswith('Polygon') and (k in POINTS or k == 'tower'):
