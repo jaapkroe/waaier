@@ -1,6 +1,6 @@
 // A group of three, in three browsers: the lobby, the call, a workout with a
-// coach, a route with drafting, a lost connection, the results. About two
-// minutes: node test/ui/group.mjs [folder for screenshots]
+// coach, a route with drafting, a lost connection, the results, a race to a
+// line. About four minutes: node test/ui/group.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
@@ -145,6 +145,38 @@ try {
   console.log(`ok  drafting on the route, and ${name} pushed to the front`);
   await sleep(1200);
   await shot(who, 'attack-' + name);
+  assert.match(await who.page.locator('.race').innerText(), /^1e van 3\n/, 'the place, on the bike');
+  await until('the yellow ring for who is in front', () => a.page.evaluate(n => document.querySelector('.tile.first')?.textContent.includes(n === 'Jaap' ? 'Jij' : n), name), 5000);
+
+  // A race to a line: the coach sets a finish, which turns equal effort off
+  // and is told to the others. Who is in stops and saves; the result there
+  // grows as the others come in, through the room.
+  await s.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await s.page.getByRole('button', { name: /Stop de rit voor/ }).click();
+  for (const r of all) await r.page.getByRole('button', { name: 'Terug' }).click();
+  await s.page.getByRole('button', { name: 'Finish: meer' }).click();
+  await until('a race', () => peek(a.page, '(app, net) => net.room.plan.finish?.laps === 1 && net.room.plan.even === false'));
+  await c.page.getByText(/^Een wedstrijd: de finish is na 1 ronde, [\d,]+ km\.$/).waitFor();
+  // A short one, for the check.
+  await peek(s.page, "(app, net) => net.send({ t: 'plan', plan: { ...net.room.plan, finish: { km: 0.7 } } })");
+  await until('the short line', () => peek(a.page, '(app, net) => net.room.plan.finish?.km === 0.7'));
+  await legs(a.page, 330);
+  await legs(c.page, 330);
+  await legs(s.page, 70);
+  await s.page.getByRole('button', { name: /Start de rit/ }).click();
+  await until('Jaap is in', () => peek(a.page, '(app) => app.session?.times.fin > 0'), 120000);
+  await until('in, and where', async () => /^Binnen: [12]e van 3\n\d:\d\d$/.test(await a.page.locator('.race').innerText()), 5000);
+  await until('the others know', () => peek(c.page, '(app, net) => net.room.riders.find(r => r.name === "Jaap").times?.fin > 0'), 5000);
+  await a.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await a.page.getByRole('button', { name: /Stop en bewaar mijn rit/ }).click();
+  const result = a.page.locator('.board', { has: a.page.getByRole('heading', { name: 'Uitslag' }) }).locator('.places li');
+  await until('the result', async () => (await result.count()) === 3, 5000);
+  assert.match(await result.nth(2).innerText(), /^–\s+Sanne\s+niet binnen$/);
+  await shot(a, 'result-phone');
+  await until('Sanne is in', () => peek(s.page, '(app) => app.session?.times.fin > 0'), 120000);
+  await until('and on Jaap’s result', async () => /^3\s+Sanne\s+\+[\d,:]+( s)?$/.test(await result.nth(2).innerText()), 5000);
+  await until('kept with his ride', () => a.page.evaluate(async () => { const { rides } = await import('/js/store.js'); const [r] = await rides.all(); return r.meta.race.riders.find(x => x.name === 'Sanne').times.fin > 0; }), 5000);
+  console.log('ok  a race to a line: the place on the bike, the times through the room, a result that grows as the others come in');
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites: no photos unless chosen');
   console.log('ok  no errors in any browser, and nothing asked of another site');

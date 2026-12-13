@@ -47,15 +47,16 @@ function planBoard(app, ctx) {
     // A race: to a line, after laps or kilometres. It rides on real watts
     // and kilos, unless equal effort is put on again.
     can && !train && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Finish', 'Finish')),
-      h('small', {}, line ? T(`Een wedstrijd van ${fmt.km(line)} km: wie is het eerst binnen?`, `A race of ${fmt.km(line)} km: who is in first?`)
-        : T('Geen: je rijdt tot je stopt', 'None: you ride until you stop'))),
+      h('small', {}, !line ? T('Geen: je rijdt tot je stopt', 'None: you ride until you stop')
+        : solo && !plan.bots ? T(`${kmOf(line)} km tegen de klok: je tijd telt.`, `${kmOf(line)} km against the clock: your time counts.`)
+          : T(`Een wedstrijd van ${kmOf(line)} km: wie is het eerst binnen?`, `A race of ${kmOf(line)} km: who is in first?`))),
       stepper(T('Finish', 'Finish'), finishText(plan.finish, road), x => {
         const all = finishes(road);
         const f = all[Math.min(all.length - 1, Math.max(0, all.findIndex(o => same(o, plan.finish)) + x))];
         set({ ...plan, finish: f || undefined, ...(f && !line ? { even: false } : {}) });
       }, { small: true })),
-    !can && !train && line > 0 && h('p', { class: 'hint' }, T(`Een wedstrijd: de finish is na ${finishText(plan.finish, road)}, ${fmt.km(line)} km.`,
-      `A race: the finish is after ${finishText(plan.finish, road)}, ${fmt.km(line)} km.`)),
+    !can && !train && line > 0 && h('p', { class: 'hint' }, T(`Een wedstrijd: de finish is na ${finishText(plan.finish, road)}`,
+      `A race: the finish is after ${finishText(plan.finish, road)}`) + (plan.finish.km ? '.' : `, ${kmOf(line)} km.`)),
     !train && line > 0 && plan.even && h('p', { class: 'hint' }, T('Met gelijke inzet telt ieders eigen FTP: eerlijk als die klopt. De uitslag zegt wiens FTP geschat is.',
       'With equal effort everyone’s own FTP counts: fair when it is right. The result says whose FTP is estimated.')),
     can && (solo || !train) && toggle(T('Gelijke inzet', 'Equal effort'),
@@ -84,6 +85,7 @@ function planBoard(app, ctx) {
 }
 
 // An end of a ride in a few words.
+const kmOf = m => fmt.km(m, m % 1000 ? 1 : 0);
 const same = (a, b) => (a?.laps || 0) === (b?.laps || 0) && (a?.km || 0) === (b?.km || 0);
 function finishText(f, road) {
   if (!finishLine(f, road)) return T('geen', 'none');

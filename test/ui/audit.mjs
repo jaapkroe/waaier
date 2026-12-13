@@ -89,6 +89,23 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Jij: instellingen'); await see('ride-settings'); await page.keyboard.press('Escape');
   await tap('Stop', { exact: true }); await see('stop'); await tap(/Stop en bewaar/); await sleep(300);
   await tap(/Mijn ritten/); await see('rides'); await tap('Terug');
+  // A race alone up the Alpe against the company: the box on the bike, and
+  // after it the result, the climbs, the times and what it earned.
+  await tap(/Alleen rijden/); await page.getByRole('radio', { name: 'Route rijden' }).click(); await tap('Finish: meer'); await see('solo-race');
+  await tap('Start', { exact: true }); await page.locator('.race strong').waitFor({ timeout: 10000 }); await see('solo-race-ride');
+  await page.evaluate(async () => {
+    const { app } = await import('/js/main.js');
+    const s = app.session;
+    const { samples } = s.rec;
+    for (let i = 0; !samples.length && i < 100; i++) await new Promise(r => setTimeout(r, 100));
+    while (samples.length < 40) samples.push([...samples.at(-1)]);
+    // Times as if it was ridden: in, a climb, a record beaten.
+    s.times = { fin: 3605, k1: 3100, s: 70 };
+    s.records.push({ id: 'k1', secs: 3100, was: 3200, pr: true }, { id: 's', secs: 70, was: 0, pr: false }, { id: 'fin', secs: 3605, was: 3500, pr: false });
+    s.local.riders.slice(1).forEach((r, i) => { r.times = { fin: 3600 + i * 40, k1: 3090 + i * 30, s: 72 }; });
+  });
+  await tap('Stop', { exact: true }); await tap(/Stop en bewaar/); await page.locator('.places').first().waitFor(); await page.locator('.badges').waitFor(); await see('summary-race');
+  await tap('Terug'); await tap(/Mijn ritten/); await page.locator('.badges').waitFor(); await see('rides-race'); await tap('Terug');
   await tap(/Samen rijden/); await page.waitForSelector('.code');
   const code = (await page.textContent('.code')).trim();
   const friends = [];

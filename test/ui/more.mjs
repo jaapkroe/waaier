@@ -1,7 +1,8 @@
 // What group.mjs leaves out: a GPX file of one's own, a late rider, the app
-// reloaded during a ride, a ride alone with a workout that waits. About a minute.
+// reloaded during a ride, a ride alone with a workout that waits, a race
+// alone against company. About three minutes.
 import assert from 'node:assert/strict';
-import { demo, launch, peek, rider, serve, sleep } from './lib.mjs';
+import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
 
 const stop = await serve();
 const b = await launch();
@@ -262,6 +263,69 @@ try {
   await press('Verwijder training');
   assert.equal((await made()).length, 0);
   console.log('ok  a workout of one’s own: built, saved, ridden, changed, deleted');
+
+  // A race alone, against company of a fixed level: a finish turns equal
+  // effort off; on the bike the place, the gaps and the line, and who leads
+  // is told so; after it the result, the time against the record, badges.
+  const q = await rider(b, 'Racer', { ftp: 250, kg: 70 }, { set: { world3d: false } });
+  all.push(q);
+  const tap = (name, o = {}) => q.page.getByRole('button', { name, exact: true, ...o }).click();
+  await demo(q.page);
+  await legs(q.page, 300);
+  await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  const sheet = q.page.getByRole('dialog', { name: 'Alleen rijden' });
+  const even = sheet.getByRole('switch', { name: /^Gelijke inzet/ });
+  await even.click();
+  assert.equal(await even.getAttribute('aria-checked'), 'true');
+  await tap('Finish: meer');
+  await sheet.getByText(/^Een wedstrijd van [\d,]+ km: wie is het eerst binnen\?$/).waitFor();
+  assert.equal(await sheet.getByRole('group', { name: 'Finish' }).innerText(), '1 ronde');
+  assert.equal(await even.getAttribute('aria-checked'), 'false', 'a race rides on real watts');
+  await tap('Tempo van de rijmaatjes: meer');
+  await tap('Tempo van de rijmaatjes: meer');
+  assert.match(await sheet.getByRole('group', { name: 'Tempo van de rijmaatjes' }).innerText(), /^W\/kg\s+2,0$/);
+  assert.deepEqual(await q.page.evaluate(() => { const p = JSON.parse(localStorage.getItem('waaier.solo')).plan; return [p.finish, p.pace, p.bots, p.even]; }),
+    [{ laps: 1 }, 2, 2, false]);
+  // A short line, for the check, and a record to beat on it.
+  await q.page.keyboard.press('Escape');
+  await q.page.evaluate(() => {
+    const solo = JSON.parse(localStorage.getItem('waaier.solo'));
+    localStorage.setItem('waaier.solo', JSON.stringify({ ...solo, plan: { ...solo.plan, finish: { km: 0.6 } } }));
+    localStorage.setItem('waaier.records', JSON.stringify({ 'zevenheuvelen:fin:600': { secs: 999, at: 1 } }));
+  });
+  await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await tap('Start');
+  const raceBox = () => q.page.locator('.race').innerText().catch(() => '');
+  await until('the race box', async () => /^\de van 3\n/.test(await raceBox()) && /finish over/.test(await raceBox()), 15000);
+  let lead = false;
+  let gap = false;
+  await until('in first', async () => {
+    lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Jij trekt|Je gaat naar voren)$/.test(await q.page.locator('.shelter').innerText());
+    gap ||= /^1e van 3\n.+\n\d+ s\n/.test(await raceBox());
+    return /^Binnen: 1e van 3\n\d:\d\d$/.test(await raceBox());
+  }, 100000);
+  assert.ok(lead, 'at the front it says so, in yellow');
+  assert.ok(gap, 'the gap to who is behind, in seconds');
+  await until('the company in too', () => peek(q.page, '(app) => app.session.room.riders.every(r => r.times?.fin > 0)'), 40000);
+  await tap('Stop');
+  await tap(/Stop en bewaar/);
+  const result = q.page.locator('.board', { has: q.page.getByRole('heading', { name: 'Uitslag' }) });
+  await result.waitFor();
+  const places = await result.locator('.places li').allInnerTexts();
+  assert.equal(places.length, 3);
+  assert.match(places[0], /^1\s+Racer \(jij\)\s+\d:\d\d$/);
+  assert.match(places[2], /^3\s+\S+\s+\+[\d,]+ s$/);
+  await result.getByText('Gereden op echte watts en kilo’s: eerlijk, zoals buiten.').waitFor();
+  const times = q.page.locator('.board', { has: q.page.getByRole('heading', { name: 'Jouw tijden' }) });
+  assert.match(await times.locator('li').first().innerText(), /^Finish · 0,6 km\s+\d:\d\d\s+PR!$/);
+  const won = () => q.page.locator('.badges li').allInnerTexts();
+  await until('badges', async () => (await won()).length === 4);
+  assert.deepEqual(await won(), ['Eerste rit', 'Over de streep', 'Gewonnen', 'Een record']);
+  await tap('Terug');
+  await tap('Mijn ritten');
+  await q.page.getByText(/· 1e van 3 · PR!$/).waitFor();
+  assert.deepEqual(await won(), ['Eerste rit', 'Over de streep', 'Gewonnen', 'Een record']);
+  console.log('ok  a race alone against company of 2 W/kg: real watts, the place, the gap, who leads; the result, a PR and badges after it');
   assert.deepEqual(all.flatMap(r => r.errors), []);
 } catch (e) {
   console.error('FAILED', e.message, all.flatMap(r => r.errors));
