@@ -132,6 +132,11 @@ bike without a smart trainer the meter alone is enough to ride.
   finish. A time that beats an earlier one is a PR.
 - **Streak**: weeks in a row, from Monday, with a ride, up to this week, or
   up to the last one while this week has none yet.
+- **Badges**, from the rides on the device: the first ride, the first with
+  others, the first race to the line, a win (of two or more), a PR, 100 and
+  1000 km in all, 4 and 12 weeks in a row.
+- **After the ride**: the result kept with it is brought up to date from the
+  room as the others come in, until the next start.
 
 ## Workouts
 

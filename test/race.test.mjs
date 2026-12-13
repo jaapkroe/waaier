@@ -113,6 +113,11 @@ test('the result: who is in first, the gaps, and who is not in yet', () => {
   const res = X.result([{ id: 'a', times: { k1: 80 } }, { id: 'b', times: { fin: 612.5 } }, { id: 'c', times: { fin: 600 } }, { id: 'd' }]);
   assert.deepEqual(res.map(r => [r.id, r.place, r.secs, r.behind]), [['c', 1, 600, 0], ['b', 2, 612.5, 12.5], ['a', 0, 0, 0], ['d', 0, 0, 0]]);
   assert.deepEqual(X.ranking([{ id: 'a', times: { k1: 80 } }, { id: 'b', times: { k1: 75, fin: 1 } }, { id: 'c', times: {} }], 'k1').map(r => [r.id, r.secs]), [['b', 75], ['a', 80]]);
+  // Kept with my ride when I was in second; then the room says who came in after.
+  const race = { line: 5000, riders: [{ id: 'a', times: { fin: 590 } }, { id: 'me', me: true, times: { fin: 600 } }, { id: 'b', times: { k1: 70 } }], place: 2, of: 3 };
+  assert.equal(X.update(race, [{ id: 'a', times: { fin: 590 } }, { id: 'b', times: { k1: 70 } }]), null, 'nothing new');
+  const late = X.update(race, [{ id: 'b', times: { k1: 70, fin: 580 } }, { id: 'me', times: { fin: 1 } }, { id: 'x', times: { fin: 1 } }]);
+  assert.deepEqual([late.place, late.of, late.line, late.riders.map(r => r.times.fin).join()], [3, 3, 5000, '590,600,580'], 'mine stay mine; who was not in the race is not');
 });
 
 test('records: the best per road, and a PR only when one is beaten', () => {

@@ -204,6 +204,18 @@ a.btn { text-decoration: none; }
 .how { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 8px; }
 .text.wide { max-width: none; }
 .done { font-weight: 800; color: var(--go-dark); text-align: center; padding: 14px; }
+/* A race after the ride: places, times, records, what it earned. */
+.places, .times, .badges { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.places li, .times li { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.places li.me { font-weight: 700; }
+.places .n { width: 22px; text-align: right; font-weight: 800; flex: none; }
+.places .grow, .times .grow { min-width: 0; overflow-wrap: anywhere; }
+.places small, .times small { display: block; font-size: 14px; color: var(--soft); }
+.places .jersey { width: 18px; height: 18px; }
+.times em { font-style: normal; font-weight: 800; font-size: 15px; padding: 3px 8px 1px; border-radius: 5px; background: var(--lead); }
+.stretch { display: flex; flex-direction: column; gap: 4px; }
+.badges { flex-direction: row; flex-wrap: wrap; }
+.badges li { padding: 5px 12px 3px; border-radius: 16px; background: var(--lead); font-weight: 700; font-size: 15px; }
 .empty { padding: 40px 10px; text-align: center; font-size: 19px; }
 
 /* ---------- the ride ---------- */

@@ -144,6 +144,20 @@ export function result(riders) {
     .map(r => ({ ...r, place: 0, secs: 0, behind: 0 }))];
 }
 
+// A race kept with a ride, brought up to date from the room as the others
+// come in after me: their times, so the places. Null when nothing is new.
+export function update(race, riders) {
+  let news = false;
+  const list = race.riders.map(r => {
+    const x = !r.me && riders.find(y => y.id === r.id);
+    const times = x?.times && { ...r.times, ...x.times };
+    if (!times || Object.keys(times).every(k => times[k] === r.times?.[k])) return r;
+    news = true;
+    return { ...r, times };
+  });
+  return news ? { ...race, riders: list, place: result(list).find(r => r.me)?.place || 0 } : null;
+}
+
 // Who was quickest over a stretch: [{times: {id: secs}}] → those with a
 // time for it, quickest first, each with its secs.
 export const ranking = (riders, id) => riders.filter(r => r.times?.[id] > 0).map(r => ({ ...r, secs: r.times[id] })).sort((a, b) => a.secs - b.secs);

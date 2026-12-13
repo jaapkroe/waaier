@@ -57,7 +57,7 @@ export class Session {
     this.segs = this.workout ? [] : segments(route);
     this.road = roadKey(plan.route, route);
     this.times = {};   // mine in this ride: at the finish, the best over each stretch
-    this.records = []; // each time of mine, and what it was in the book: {id, secs, was, pr}
+    this.records = []; // each time of mine, and what it was in the book: {id, secs, was, pr, end: a lap to the end of a road}
     this.news = [];    // ... for the screen to say
     this.trails = new Map(); // id: where each one was when, for the gaps
     const live = store.get('live');
@@ -166,7 +166,7 @@ export class Session {
     const book = store.get('records') || {};
     const was = record(book, id === 'lap' ? this.road : id === 'fin' ? `${this.road}:fin:${this.finish}` : `${this.road}:${id}`, secs);
     store.set('records', book);
-    this.records.push({ id, secs, ...was });
+    this.records.push({ id, secs, ...was, ...(id === 'lap' && !this.route.loop ? { end: true } : {}) });
     this.news.push({ id, secs, ...was });
   }
 
