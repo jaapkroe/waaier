@@ -340,6 +340,21 @@ That is the case:
 - without `DecompressionStream`;
 - when the GPU is lost.
 
+## Water in the drawn road
+
+The drawn road (`web/js/view/world.js`) loads no world, but it knows from
+`routes.json` where the road has water on both sides: `water`, a list of
+`[from, to, piers]` in metres, made from the route's world by `waters` in
+`scenery.js` when `node scripts/routes.mjs` builds the routes. Every 10 m a
+side is wet when two of four spots, 15 to 60 m out, are water or sea, so a
+ditch is no water; where the road itself lies over the water it is on piers
+(a bridge, the barrier in the Oosterschelde), else on a dam. A stretch counts
+from 60 m, and a gap of 20 m in it is closed. On a dam the grass runs down
+to the water each side, with stones where it meets it; on piers the deck
+has a rail each side and a pier every 24 m, and the water lies 6 m below.
+Nothing of the land (trees, cows, ditches) stands in the water, and the far
+view turns to water. A GPX of your own has no world, and no water.
+
 ## The resource meter
 
 Off unless chosen: *Settings → View → Resource meter*, before a ride or on the way. Once

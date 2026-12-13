@@ -217,6 +217,42 @@ export function hairpins(route) {
   return out.filter(b => b.d < route.total - 200);
 }
 
+// For the drawn road, which has no map: where the road runs with water on
+// both sides, [[from, to, piers]] in m. piers 1: over the water itself (a
+// bridge, the barrier in the Oosterschelde), else 0 (a dam). A side is wet
+// in two of four spots out to 60 m: a ditch is no water. Every 10 m; a
+// stretch of 60 m or more, a gap of 20 m in it is closed.
+export function waters(world, route) {
+  const wet = k => k === WATER || k === SEA;
+  const place = placer(route, world.lat0, world.lon0);
+  const marks = [];
+  for (let d = 0; d < route.total; d += 10) {
+    const p = place(d);
+    const at = off => wet(world.cls.nearest(p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off));
+    const side = e => [15, 25, 40, 60].filter(o => at(e * o)).length >= 2;
+    marks.push(at(0) ? 2 : side(-1) && side(1) ? 1 : 0);
+  }
+  for (let i = 1; i < marks.length - 1; i++) {
+    if (marks[i] || !marks[i - 1]) continue;
+    const j = marks.findIndex((m, k) => k > i && m);
+    if (j > 0 && j - i <= 2) marks.fill(1, i, j);
+  }
+  const out = [];
+  for (let i = 0; i < marks.length;) {
+    let j = i;
+    while (j < marks.length && marks[j] === marks[i]) j++;
+    if (marks[i]) out.push([i * 10, Math.min(j * 10, Math.floor(route.total)), marks[i] - 1]);
+    i = j;
+  }
+  // Whole stretches of water (dam and piers together) of 60 m or more.
+  return out.filter((w, k) => {
+    let a = k, b = k;
+    while (a > 0 && out[a - 1][1] === out[a][0]) a--;
+    while (b < out.length - 1 && out[b + 1][0] === out[b][1]) b++;
+    return out[b][1] - out[a][0] >= 60;
+  });
+}
+
 // ---------- the camera ----------
 
 export const BACK = 7;   // m behind me, along the road

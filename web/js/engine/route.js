@@ -243,7 +243,8 @@ export function outlook(r, d, { look = 5000, step = 20, most = 40000 } = {}) {
 // For the wire and the phone's memory: differences as whole numbers.
 export function pack(r) {
   const diff = (a, k) => { let p = 0; return a.map(v => { const q = Math.round(v * k); const o = q - p; p = q; return o; }); };
-  return { name: r.name, loop: r.loop, step: r.step, flat: r.flat, src: r.src, lat: diff(r.lat, 1e5), lon: diff(r.lon, 1e5), ele: diff(r.ele, 10) };
+  return { name: r.name, loop: r.loop, step: r.step, flat: r.flat, src: r.src, lat: diff(r.lat, 1e5), lon: diff(r.lon, 1e5), ele: diff(r.ele, 10),
+    water: r.water?.length ? r.water : undefined };
 }
 
 export function unpack(p) {
@@ -253,6 +254,9 @@ export function unpack(p) {
   const n = p.lat.length;
   const r = { name: String(p.name || '').slice(0, 60), loop: !!p.loop, flat: !!p.flat, src: p.src, step: p.step, n, lat: sum(p.lat, 1e5),
     lon: sum(p.lon, 1e5), ele: sum(p.ele, 10), total: p.step * (n - 1) };
+  // Where the road has water on both sides, for the drawn road: [[from, to, piers]].
+  r.water = (Array.isArray(p.water) ? p.water.slice(0, 100) : [])
+    .filter(w => Array.isArray(w) && w.length === 3 && w.every(Number.isFinite) && w[0] >= 0 && w[0] < w[1]).map(([a, b, k]) => [a, b, k ? 1 : 0]);
   // The rounded heights step by 0.1 m: smooth that away again.
   if (!r.flat) r.ele = box(r.ele, Math.max(1, Math.round(15 / r.step)), r.loop);
   return finish(r);

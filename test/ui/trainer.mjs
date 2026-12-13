@@ -198,6 +198,25 @@ try {
   assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.scale3d')), '0.75');
   assert.deepEqual(g.errors, []);
   console.log('ok  the world, its detail and the meter chosen before the ride; the meter says all it measures, and a tap goes coarser than 1');
+  // The drawn road on the Oosterscheldekering: water each side on the
+  // barrier, the land of Neeltje Jans between.
+  const by = await g.page.evaluate(async () => {
+    const [{ World }, { unpack }, { app }] = await Promise.all([import('/js/view/world.js'), import('/js/engine/route.js'), import('/js/main.js')]);
+    const route = unpack(app.roads.find(r => r.id === 'zeeland'));
+    const c = document.body.appendChild(document.createElement('canvas'));
+    c.style.cssText = 'position: fixed; left: 0; top: 0; width: 400px; height: 250px';
+    const w = new World(c);
+    const side = d => {
+      w.draw({ route, d, riders: [], dt: 0.03 });
+      const [, g, b] = c.getContext('2d').getImageData(5, c.height - 5, 1, 1).data;
+      return b > g ? 'water' : 'land';
+    };
+    const out = [1100, 5000, 8000].map(side);
+    c.remove();
+    return out;
+  });
+  assert.deepEqual(by, ['water', 'land', 'water']);
+  console.log('ok  the drawn road on the Oosterscheldekering: water each side on the barrier, land between');
   // An iPhone without Bluetooth: Safari and the web app on the home screen
   // point to the app; the app itself, should its Bluetooth be missing, says so.
   const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';

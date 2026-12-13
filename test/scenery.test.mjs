@@ -270,6 +270,47 @@ test('the signs of a climb stand on its verge, not on the wall beyond it', () =>
   }
 });
 
+test('the drawn road knows where water lies on both sides: a dam, a bridge, and a ditch is no water', () => {
+  // Due east for 600 m: ditches each side, then water beyond 6 m each side
+  // (a dam), land, and water under the road too (on piers).
+  const M0 = 111195.08, kx = M0 * Math.cos((51 * Math.PI) / 180);
+  const r = R.build('dam', Array.from({ length: 61 }, (_, i) => ({ lat: 51, lon: 5.9 + (i * 10) / kx, ele: 1 })), { smooth: 0 });
+  const g = { x0: -50, y1: 100, cell: 5, w: 150, h: 40 };
+  const cls = new Uint8Array(g.w * g.h);
+  for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) {
+    const x = g.x0 + (i + 0.5) * g.cell, y = g.y1 - (j + 0.5) * g.cell;
+    if (x < 200 && Math.abs(Math.abs(y) - 22.5) < 1) cls[j * g.w + i] = 8;
+    if (x >= 200 && x < 400 && Math.abs(y) > 6) cls[j * g.w + i] = 9;
+    if (x >= 450 && x < 520) cls[j * g.w + i] = 8;
+  }
+  const w = S.waters({ lat0: 51, lon0: 5.9, cls: new S.Grid(g, cls) }, r);
+  const on = d => w.find(([a, b]) => d >= a && d < b)?.[2];
+  assert.equal(on(100), undefined, `a ditch: ${JSON.stringify(w)}`);
+  assert.equal(on(300), 0, 'a dam');
+  assert.equal(on(430), undefined, 'land between');
+  assert.equal(on(485), 1, 'on piers');
+  for (const [a, b] of w) assert.ok(b > a && a % 10 === 0, JSON.stringify(w));
+  near(w.find(x => x[2] === 0)[0], 200, 10, 'from');
+  near(w.find(x => x[2] === 0)[1], 400, 10, 'to');
+});
+
+test('the Oosterscheldekering and the bridges of Nijmegen on piers in the drawn road, as routes.json has them', () => {
+  const on = (w, d) => w.find(([a, b]) => d >= a && d < b)?.[2];
+  const z = R.unpack(ROUTES.find(r => r.id === 'zeeland')).water;
+  for (const d of [1000, 2800, 8000]) assert.equal(on(z, d), 1, `on the barrier at ${d} m: ${JSON.stringify(z)}`);
+  for (const d of [300, 5000, 10500]) assert.equal(on(z, d), undefined, `on land at ${d} m`);
+  const n = R.unpack(ROUTES.find(r => r.id === 'nijmegen')).water;
+  for (const d of [1950, 5750]) assert.equal(on(n, d), 1, 'the Waalbrug and De Oversteek');
+  // Made from the worlds: node scripts/routes.mjs when one changes.
+  for (const id of IDS) {
+    const x = id === 'alpe' ? alpe : load(id);
+    assert.deepEqual(x.route.water, S.waters(x.world, x.route), id);
+  }
+  // From another: only stretches as they should be.
+  assert.deepEqual(R.unpack({ ...ROUTES[0], water: [[10, 50, 1], [60, 40, 0], 'x', [1, 2], [0, 5, 'a'], [100, 200, 7]] }).water, [[10, 50, 1], [100, 200, 1]]);
+  assert.deepEqual(R.unpack({ ...ROUTES[0], water: undefined }).water, []);
+});
+
 test('every route has a world', () => {
   assert.deepEqual(IDS, ROUTES.map(r => r.id));
 });

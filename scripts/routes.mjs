@@ -3,8 +3,10 @@
 // Every leg must be as long as its header says, end near the point asked
 // (Valhalla moves it to the nearest road) and start where the last one ended:
 // one wrong character in a shape moves everything after it.
-import { readFileSync, writeFileSync } from 'node:fs';
-import { build, meters, pack, parseGpx } from '../web/js/engine/route.js';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { build, meters, pack, parseGpx, unpack } from '../web/js/engine/route.js';
+import * as scenery from '../web/js/engine/scenery.js';
 
 const NAMES = {
   zeeland: { name: 'Oosterscheldekering', smooth: 500, hint: ['Vlak, en altijd wind', 'Flat, made for drafting'] },
@@ -73,6 +75,15 @@ const out = Object.entries(NAMES).map(([id, m]) => {
   let top = 0;
   for (let i = 10; i < r.n; i++) top = Math.max(top, (r.ele[i] - r.ele[i - 10]) / (10 * r.step));
   console.log(`${id}: ${(r.total / 1000).toFixed(1)} km, ${r.gain} m up, steepest 100 m ${(top * 100).toFixed(1)}%, loop ${r.loop}`);
-  return { id, hint: m.hint, ...pack({ ...r, src: m.src || '© OpenStreetMap' }) };
+  // Water on both sides, for the drawn road, from the route's 3D world: on
+  // the route as the app unpacks it.
+  const world = new URL(`../web/worlds/${id}.bin`, import.meta.url);
+  let water;
+  if (existsSync(world)) {
+    const b = gunzipSync(readFileSync(world));
+    water = scenery.waters(scenery.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), unpack(pack(r)));
+    if (water.length) console.log(`${id}: water on both sides ${water.map(([a, b, k]) => `${a}–${b} m${k ? ' on piers' : ''}`).join(', ')}`);
+  }
+  return { id, hint: m.hint, ...pack({ ...r, src: m.src || '© OpenStreetMap', water }) };
 });
 writeFileSync(new URL('../web/routes.json', import.meta.url), JSON.stringify(out));
