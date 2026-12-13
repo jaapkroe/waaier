@@ -41,6 +41,7 @@ type message struct {
 
 	Person string `json:"person"` // the browser's own key, the same in every tab
 	As     string `json:"as"`     // join in this place, of a rider who is away, once let
+	New    bool   `json:"new"`    // ... or as someone new, though a rider who is away has my name
 	Ok     bool   `json:"ok"`
 }
 
@@ -563,7 +564,8 @@ func (r *room) rename(from, to string) {
 // each tab) gives the same place back; without it, a place of the same
 // person that is away (the tab was closed). A newcomer gets a new place,
 // unless the room is locked or full, or asks for the place of a rider who
-// is away (as): on another screen, once the host or coach says yes.
+// is away (as): on another screen, once the host or coach says yes. Who has
+// the name of a rider who is away is asked first if that is them.
 func (c *client) join(m *message) {
 	if c.room != nil || m.Rider == nil {
 		return
@@ -612,7 +614,6 @@ func (c *client) join(m *message) {
 			p = o
 		}
 	}
-	var same []map[string]string // places of riders away with my name: one may be mine
 	if o := r.byID(m.As); p == nil && o != nil && !o.On && person != "" {
 		o.refuse()
 		o.asker, o.Ask, o.askP = c, m.Rider.Name, person
@@ -624,6 +625,10 @@ func (c *client) join(m *message) {
 	if p == nil {
 		if r.locked {
 			c.send(map[string]any{"t": "error", "code": "locked", "away": r.awayList("")})
+			return
+		}
+		if same := r.awayList(m.Rider.Name); person != "" && !m.New && len(same) > 0 {
+			c.send(map[string]any{"t": "away", "away": same})
 			return
 		}
 		if len(r.riders) >= maxRiders {
@@ -640,7 +645,6 @@ func (c *client) join(m *message) {
 			}
 			r.remove(long)
 		}
-		same = r.awayList(m.Rider.Name)
 		p = &rider{ID: randomHex(4), key: randomHex(16)}
 		p.person = cmp.Or(person, p.key)
 		r.riders = append(r.riders, p)
@@ -658,7 +662,7 @@ func (c *client) join(m *message) {
 	}
 	r.roles(now)
 	c.room, c.rider = r, p
-	c.send(map[string]any{"t": "joined", "code": r.code, "you": p.ID, "key": p.key, "ice": r.hub.ice(), "away": same})
+	c.send(map[string]any{"t": "joined", "code": r.code, "you": p.ID, "key": p.key, "ice": r.hub.ice()})
 	if r.routeV > 0 {
 		c.raw(r.routeMsg())
 	}

@@ -61,6 +61,16 @@ func (v *view) on(id string) bool {
 	return false
 }
 
+// ask: who asks for this rider's place.
+func (v *view) ask(id string) string {
+	for _, r := range v.Room.Riders {
+		if r.ID == id {
+			return r.Ask
+		}
+	}
+	return ""
+}
+
 func (v *view) has(id string) bool {
 	for _, r := range v.Room.Riders {
 		if r.ID == id {
@@ -133,7 +143,7 @@ func join(t *testing.T, s *httptest.Server, code, key, name string) *phone {
 func enter(t *testing.T, s *httptest.Server, code, key, person, name string, more ...string) (*phone, *view) {
 	p := dial(t, s)
 	p.say(`{"t":"join","code":"` + code + `","key":"` + key + `","person":"` + person + `","rider":{"name":"` + name + `"}` + strings.Join(more, "") + `}`)
-	v := p.until("an answer", func(v *view) bool { return v.T == "joined" || v.T == "error" || v.T == "wait" })
+	v := p.until("an answer", func(v *view) bool { return v.T == "joined" || v.T == "error" || v.T == "wait" || v.T == "away" })
 	p.me, p.key, p.code = v.You, v.Key, v.Code
 	return p, v
 }
@@ -701,23 +711,32 @@ func TestGoingOnOnAnotherScreen(t *testing.T) {
 	a.until("Sanne away", func(v *view) bool { return !v.on(b.me) && v.Room.Coach == b.me })
 	away(h, a.code, b.me, awayAfter+time.Second)
 	a.until("no coach", func(v *view) bool { return v.Room.Coach == "" })
-	// A newcomer with her name hears of the place.
+	// A newcomer with her name is asked first, an older app is not.
 	l, v := enter(t, s, a.code, "", lotte, "sanne")
-	if v.T != "joined" || len(v.Away) != 1 || v.Away[0]["id"] != b.me {
-		t.Fatalf("away %v", v.Away)
+	if v.T != "away" || len(v.Away) != 1 || v.Away[0]["id"] != b.me {
+		t.Fatalf("%s %v", v.T, v.Away)
 	}
-	l.say(`{"t":"leave"}`)
-	l.said()
+	if n, v := enter(t, s, a.code, "", lotte, "Sanne", `,"new":true`); v.T != "joined" || n.me == b.me {
+		t.Errorf("new: %s %s", v.T, v.Code)
+	} else {
+		n.say(`{"t":"leave"}`)
+		n.said()
+	}
+	if _, v := enter(t, s, a.code, "", "", "Sanne"); v.T != "joined" {
+		t.Errorf("an older app: %s %s", v.T, v.Code)
+	}
 	// No, then yes.
-	l, v = enter(t, s, a.code, "", lotte, "Sanne", `,"as":"`+b.me+`"`)
+	l.say(`{"t":"join","code":"` + a.code + `","person":"` + lotte + `","rider":{"name":"Sanne"},"as":"` + b.me + `"}`)
+	v = l.until("wait", func(v *view) bool { return v.T == "wait" || v.T == "error" })
 	if v.T != "wait" || v.Name != "Sanne" {
 		t.Fatalf("%s %s", v.T, v.Code)
 	}
-	a.until("asked", func(v *view) bool { return len(v.Room.Riders) == 2 && v.Room.Riders[1].Ask == "Sanne" })
+	a.until("asked", func(v *view) bool { return v.ask(b.me) == "Sanne" })
 	a.say(`{"t":"let","id":"` + b.me + `"}`)
 	l.until("no", func(v *view) bool { return v.T == "error" && v.Code == "refused" })
+	a.until("no more", func(v *view) bool { return v.T == "room" && v.ask(b.me) == "" })
 	l, _ = enter(t, s, a.code, "", lotte, "Sanne", `,"as":"`+b.me+`"`)
-	a.until("asked again", func(v *view) bool { return len(v.Room.Riders) == 2 && v.Room.Riders[1].Ask == "Sanne" })
+	a.until("asked again", func(v *view) bool { return v.ask(b.me) == "Sanne" })
 	a.say(`{"t":"let","id":"` + b.me + `","ok":true}`)
 	seat := l.until("the place", func(v *view) bool { return v.T == "seat" })
 	if seat.D != 1234.5 {
@@ -727,7 +746,7 @@ func TestGoingOnOnAnotherScreen(t *testing.T) {
 	if v := l.until("joined", func(v *view) bool { return v.T == "joined" }); v.You != b.me {
 		t.Errorf("another place: %s", v.You)
 	}
-	a.until("the coach on her laptop", func(v *view) bool { return v.Room.Coach == b.me && v.on(b.me) && v.Room.Riders[1].Ask == "" })
+	a.until("the coach on her laptop", func(v *view) bool { return v.Room.Coach == b.me && v.on(b.me) && v.ask(b.me) == "" })
 	// The phone, charged again: its key is no longer the place's.
 	p, v := enter(t, s, a.code, b.key, sanne, "Sanne")
 	if v.T != "joined" || p.me == b.me {
@@ -740,7 +759,7 @@ func TestGoingOnOnAnotherScreen(t *testing.T) {
 	l.conn.CloseNow()
 	a.until("away", func(v *view) bool { return !v.on(b.me) })
 	x, _ := enter(t, s, a.code, "", bram, "Sanne", `,"as":"`+b.me+`"`)
-	a.until("asked", func(v *view) bool { return v.Room.Riders[1].Ask == "Sanne" })
+	a.until("asked", func(v *view) bool { return v.ask(b.me) == "Sanne" })
 	x.conn.CloseNow()
-	a.until("no longer", func(v *view) bool { return v.Room.Riders[1].Ask == "" })
+	a.until("no longer", func(v *view) bool { return v.ask(b.me) == "" })
 }

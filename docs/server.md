@@ -6,7 +6,7 @@ says what a message is.
 
 | From the phone | |
 |---|---|
-| `join {code, key, person, rider, as}` | into a room; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes |
+| `join {code, key, person, rider, as, new}` | into a room; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes; `new`: no, someone new |
 | `me {rider}` | name, FTP (`est` when it is a guess), maximum heart rate, colour, trainer ready. No weight |
 | `plan`, `route`, `coach {id}`, `start`, `stop` | host or coach. `coach` hands the role over, or with no `id` takes it away |
 | `host {id}` | the host hands the role over, to a rider who is here |
@@ -20,7 +20,8 @@ says what a message is.
 
 | To the phone | |
 |---|---|
-| `joined` | your place, its key, the STUN and TURN servers (below); `away`, places of riders who are away with your name |
+| `joined` | your place, its key, the STUN and TURN servers (below) |
+| `away {away}` | before a place: riders who are away have your name. Is one you? Join again with `as` or `new` |
 | `wait`, `seat {code, key, d}` | your question for a place is asked; yes: join with that key, and ride on from `d` metres |
 | `room` | everything about the room, after every change; a place someone asks for has their name in `ask` |
 | `route` | the route, when it changes |
@@ -39,7 +40,9 @@ of who has been away longest, over 2 minutes, goes to a newcomer.
 `sessionStorage`, so two tabs are two riders and a reload keeps its place.
 The person is the browser's: a random key in `localStorage`, the same in
 every tab, never shown to the others. A tab that was closed and opened
-again has no place key, and gets the place of its person that is away. The
+again has no place key, and gets the place of its person that is away. A
+duplicated tab has a copy of the other's key: it asks the other tabs
+(`BroadcastChannel`), and comes in anew when one has that place. The
 host's and the coach's roles are the person's too. Who is away for 20 s is
 stood in for (the host) or without (the coach: the host leads), and has the
 role back on return, from any tab, until they hand it over or leave. A
@@ -50,9 +53,10 @@ that sends no `person` is a person of one place, as before.
 **On another screen.** When a phone dies, the rider goes on on a laptop,
 another person. Its `join` hears of the places of riders who are away with
 the same name (`away`; with `full` and `locked`, of all who are away), and
-with `as` it asks for one. The host and coach see the name in `ask`; with
-`let ok` the place, its last spot on the road and its roles go to the
-laptop, with a new key, so the phone, back again, is someone new.
+with `as` it asks for one; an older app, without `person`, is not asked.
+The host and coach see the name in `ask`; with `let ok` the place, its last
+spot on the road and its roles go to the laptop, with a new key, so the
+phone, back again, is someone new.
 
 **Whose address.** The limits count the address a connection comes from.
 Behind a reverse proxy that is the proxy's, so the server takes the address
