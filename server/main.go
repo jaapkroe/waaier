@@ -1,6 +1,7 @@
 // Waaier's server: the web app, the rooms people ride in, and the parts of
-// Strava that need a secret. Rooms live in memory; there are no accounts and
-// nothing is stored. docs/server.md has the protocol.
+// Strava that need a secret. Rooms live in memory; there are no accounts.
+// With -games, the rides of groups go into a game log that jannie's admin
+// reads. docs/server.md has the protocol and the log.
 package main
 
 import (
@@ -36,6 +37,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8111", "address to listen on")
 	dir := flag.String("web", "", "serve the app from this folder instead of the one built in")
 	health := flag.Bool("healthcheck", false, "ask the running server whether it is well")
+	games := flag.String("games", "", "write the game log, of the rides of groups, into this folder")
 	flag.Parse()
 	if *health {
 		_, port, _ := strings.Cut(*addr, ":")
@@ -51,7 +53,9 @@ func main() {
 	} else {
 		web, _ = fs.Sub(waaier.Web, "web")
 	}
-	srv := &http.Server{Addr: *addr, Handler: routes(newHub(fromEnv()), web), ReadHeaderTimeout: 10 * time.Second}
+	h := newHub(fromEnv())
+	h.games = newGameLog(*games)
+	srv := &http.Server{Addr: *addr, Handler: routes(h, web), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		stop := make(chan os.Signal, 1)
 		signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
@@ -64,6 +68,7 @@ func main() {
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+	h.games.close() // what is queued, written
 }
 
 // config is what the environment sets; everything is optional.

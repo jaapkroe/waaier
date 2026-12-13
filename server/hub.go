@@ -32,6 +32,7 @@ const (
 // hub holds the rooms, and how often an address is here.
 type hub struct {
 	cfg    config
+	games  *gameLog // nil: no game log
 	mu     sync.Mutex
 	rooms  map[string]*room
 	conns  map[string]int
@@ -136,13 +137,14 @@ func clientIP(r *http.Request) string {
 // client is one connection: a reader that handles messages, a writer with a
 // queue. A client too slow for its queue is closed, and comes back.
 type client struct {
-	hub   *hub
-	conn  *websocket.Conn
-	ip    string
-	out   chan []byte
-	quit  context.CancelFunc
-	room  *room  // set by the reader alone
-	rider *rider // ...
+	hub    *hub
+	conn   *websocket.Conn
+	ip     string
+	out    chan []byte
+	quit   context.CancelFunc
+	device string // the browser, as the game log names it
+	room   *room  // set by the reader alone
+	rider  *rider // ...
 }
 
 func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
@@ -170,7 +172,7 @@ func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 	conn.SetReadLimit(maxMessage)
 	ctx, cancel := context.WithCancel(context.Background())
-	c := &client{hub: h, conn: conn, ip: ip, out: make(chan []byte, 128), quit: cancel}
+	c := &client{hub: h, conn: conn, ip: ip, device: cut(r.UserAgent(), 300), out: make(chan []byte, 128), quit: cancel}
 	go c.write(ctx)
 	c.read(ctx)
 	if c.room != nil {

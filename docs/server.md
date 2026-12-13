@@ -1,13 +1,13 @@
 # The server
 
-One Go binary with the web app inside. Rooms live in memory, there are no
-accounts, and nothing is written down. JSON over a websocket at `/ws`, `t`
-says what a message is.
+One Go binary with the web app inside. Rooms live in memory and there are no
+accounts; with `-games` the rides of groups go into a [game log](#game-log).
+JSON over a websocket at `/ws`, `t` says what a message is.
 
 | From the phone | |
 |---|---|
 | `join {code, key, rider}` | into a room; no code opens one. `key` gives the same place back |
-| `me {rider}` | name, FTP, maximum heart rate, own level, colour, trainer ready. No weight |
+| `me {rider}` | name, FTP, maximum heart rate, colour, trainer ready. No weight |
 | `plan`, `route`, `coach`, `start`, `stop` | host or coach |
 | `clock {op, x, id}` | the coach, or the host without one: `run` `pause` `seek` `level` `rpm` `hr` `adj` |
 | `pos {p}` | 4 a second: metres, legs' speed, speed, watts, rpm, bpm, flags (1 dropping back, 2 passing) |
@@ -28,6 +28,39 @@ Each phone measures its offset to the server's clock and works out the rest.
 Limits: 8 riders to a room (a call is a connection between every two), 300
 rooms, 30 messages a second, 25 wrong codes in 10 minutes. A host or coach
 who is away for 20 s is replaced; a place is kept for 30 minutes.
+
+## Game log
+
+With `-games DIR` (in production the volume `waaier-games`, mounted at
+`/data`), the server writes the rides of groups in the format of jannie's
+game log, so that [jannie's admin](https://github.com/jaapkroe/jannie/blob/main/docs/admin.md)
+shows Waaier as one of its games: one JSON line per event, appended to
+`games-YYYY-MM.jsonl` (UTC month) by one writer behind a queue of 4096 lines
+(a full queue drops a line and says so in the server's log). It keeps 12
+months: older month files go when the server starts and every hour. A ride
+alone never reaches the server, and is in no log.
+
+Records, each starting with `t`, the `match` id (16 hex digits) and `at`
+(UTC), in that order:
+
+- `match`: a ride starts. `version`, `room` (the code), `game` `waaier`,
+  `opts` (the plan in short: `mode`, `route`, `even`, `together`, the name of
+  the `workout`), and `players`: `{seat, name, ip, device}` for everyone in
+  the room, the device the browser's User-Agent cut at 300 bytes.
+- `seat`: a rider came in during the ride, on a seat of their own
+  (`hand` 0, `player`).
+- `end`: the ride is over: stopped for everyone, the last rider left, or
+  nobody moved for 10 minutes. `total` is how far each seat rode, in metres,
+  and `winner` the seat that rode furthest, -1 when more did. A rider who
+  came in late makes it a match of another shape for the admin, which then
+  counts no winner.
+- `close`: the room went, or the ride ended, with nobody having ridden
+  (`reason` `leeg`).
+
+For the admin, mount the volume in its unit as one of its games, next to
+the lines `make admin-install` writes there:
+
+    Volume=waaier-games:/games/waaier
 
 **Strava.** The app's secret is here, a rider's tokens are on their phone: the
 server passes uploads on and keeps tokens at most five minutes, until the

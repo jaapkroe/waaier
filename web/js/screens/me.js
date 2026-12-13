@@ -61,7 +61,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         app.config.strava && h('div', { class: 'field' }, h('b', {}, 'Strava'), linked() ? btn(T('Ontkoppelen', 'Disconnect'), () => { unlink(); draw(); }) : btn(T('Koppelen', 'Connect'), connect)),
         app.config.endurain && h('div', { class: 'field' }, h('b', {}, 'Endurain'), endurain.linked() ? btn(T('Ontkoppelen', 'Disconnect'), () => { endurain.unlink(); draw(); }, { 'aria-label': T('Endurain ontkoppelen', 'Disconnect Endurain') }) : btn(T('Koppelen', 'Connect'), () => endurainSheet(app, draw), { 'aria-label': T('Endurain koppelen', 'Connect Endurain') })),
         h('div', { class: 'field' }, h('b', {}, T('Taal', 'Language')), choice(T('Taal', 'Language'), [['nl', 'Nederlands'], ['en', 'English']], lang(), v => { store.set('lang', v); location.reload(); })),
-        h('p', { class: 'hint' }, T('Je gegevens en ritten staan alleen op dit apparaat. Je groep ziet je naam, vermogen, FTP en hartslag.', 'Your details and rides are only on this device. Your group sees your name, power, FTP and heart rate.')),
+        h('p', { class: 'hint' }, T('Je gegevens en ritten staan alleen op dit apparaat. Je groep ziet je naam, vermogen, FTP en hartslag. Van een groepsrit houdt de server een jaar lang bij wie meereed (naam, adres, browser) en hoe ver.', 'Your details and rides are only on this device. Your group sees your name, power, FTP and heart rate. Of a group ride the server keeps for a year who rode (name, address, browser) and how far.')),
       ],
     ];
   });

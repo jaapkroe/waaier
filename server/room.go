@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ const (
 	forgetRide = 30 * time.Minute       // a rider away for this long has left
 	closeAfter = 15 * time.Minute       // an empty room closes
 	countdown  = 5 * time.Second        // between the start and the ride
+	rideIdle   = 10 * time.Minute       // a ride nobody has moved in for this long is over, for the game log
 	maxPlan    = 64 << 10
 	maxSDP     = 16 << 10
 )
@@ -98,6 +100,29 @@ type rider struct {
 	pos    []float64
 	posAt  time.Time
 	fresh  bool
+
+	// For the game log: the seat in the ride (-1: none), and where the
+	// rider was first and last in it, in metres.
+	seat    int
+	from, m float64
+	moved   bool
+}
+
+// player is the rider as the game log names them.
+func (p *rider) player() logPlayer {
+	out := logPlayer{Seat: p.seat, Name: p.Name}
+	if p.client != nil {
+		out.IP, out.Device = p.client.ip, p.client.device
+	}
+	return out
+}
+
+// ridden is how far the rider rode in this ride, in whole metres.
+func (p *rider) ridden() int {
+	if !p.moved {
+		return 0
+	}
+	return int(math.Round(max(0, p.m-p.from)))
 }
 
 // clock is the workout as the coach leads it: Pos seconds at At (ms), going
@@ -134,6 +159,12 @@ type room struct {
 	routeV int
 	clock  clock
 	empty  time.Time
+
+	// The ride in the game log: its id ("" when none is open), its riders
+	// by seat, and when anyone last moved in it.
+	match  string
+	seats  []*rider
+	lastAt time.Time
 }
 
 func newRoom(h *hub, code string) *room {
@@ -198,8 +229,15 @@ func (r *room) beat(now time.Time) bool {
 	} else if r.empty.IsZero() {
 		r.empty = now
 	}
+	if r.match != "" && now.Sub(r.lastAt) > rideIdle {
+		r.logEnd(now)
+	}
 	if online == 0 {
-		return now.Sub(r.empty) < closeAfter
+		if now.Sub(r.empty) >= closeAfter {
+			r.logClose(now, "leeg")
+			return false
+		}
+		return true
 	}
 	if r.succeed(now) || changed {
 		r.all(r.state())
@@ -283,6 +321,12 @@ func (c *client) handle(m *message) {
 	case "pos": // several times a second, so first; nobody hears it before the next tick
 		if len(m.P) == 7 && r.phase == "ride" {
 			p.pos, p.posAt, p.fresh = m.P, time.Now(), true
+			if r.match != "" && p.seat >= 0 && m.P[0] == m.P[0] {
+				if !p.moved {
+					p.from, p.moved = m.P[0], true
+				}
+				p.m, r.lastAt = m.P[0], p.posAt
+			}
 		}
 		return
 	case "rtc":
@@ -335,11 +379,13 @@ func (c *client) handle(m *message) {
 		for _, o := range r.riders {
 			o.pos = nil
 		}
+		r.logMatch(time.Now())
 	case "stop":
 		if !boss || r.phase != "ride" {
 			return
 		}
 		r.phase = "lobby"
+		r.logEnd(time.Now())
 	case "clock":
 		if !r.leads(p) || r.phase != "ride" || !r.turn(m) {
 			return
@@ -354,6 +400,9 @@ func (c *client) handle(m *message) {
 		p.client, p.On = nil, false
 		c.room, c.rider = nil, nil
 		r.succeed(time.Now())
+		if len(r.riders) == 0 {
+			r.logEnd(time.Now())
+		}
 	default:
 		return
 	}
@@ -440,7 +489,7 @@ func (c *client) join(m *message) {
 			c.fail("full")
 			return
 		}
-		p = &rider{ID: randomHex(4), key: randomHex(16)}
+		p = &rider{ID: randomHex(4), key: randomHex(16), seat: -1}
 		r.riders = append(r.riders, p)
 	} else if old := p.client; old != nil {
 		old.send(map[string]string{"t": "error", "code": "elsewhere"})
@@ -448,6 +497,9 @@ func (c *client) join(m *message) {
 	p.profile, p.client, p.On, p.Call = *m.Rider, c, true, nil
 	if r.host == "" {
 		r.host = p.ID
+	}
+	if r.match != "" && p.seat < 0 {
+		r.logSeat(time.Now(), p)
 	}
 	c.room, c.rider = r, p
 	c.send(map[string]any{"t": "joined", "code": r.code, "you": p.ID, "key": p.key, "ice": r.hub.ice()})

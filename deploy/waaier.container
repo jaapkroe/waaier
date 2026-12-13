@@ -1,6 +1,9 @@
 # Podman quadlet: ~/.config/containers/systemd/waaier.container (`make install`).
-# Rooms live in memory: a restart ends the rides in progress.
+# Rooms live in memory: a restart ends the rides in progress. The game log of
+# the rides of groups goes to the named volume waaier-games, owned by the
+# server's user (:U), which jannie's admin reads (docs/server.md, "Game log").
 #   logs: journalctl --user -u waaier
+#   game log: podman volume inspect waaier-games --format '{{.Mountpoint}}'
 [Unit]
 Description=Waaier, riding the home trainer together
 
@@ -17,6 +20,8 @@ EnvironmentFile=%h/.config/waaier.env
 #   printf %s 'the secret' | podman secret create waaier-strava-secret -
 #Secret=waaier-strava-secret,type=env,target=STRAVA_CLIENT_SECRET
 #Secret=waaier-turn-secret,type=env,target=TURN_SECRET
+Volume=waaier-games:/data:U
+Exec=-games /data
 ReadOnly=true
 NoNewPrivileges=true
 DropCapability=ALL
