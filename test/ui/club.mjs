@@ -1,6 +1,7 @@
 // A club and more than the room holds, in two browsers and four bare
-// sockets: a fixed name and link, a ride each week, a newcomer who watches,
-// levels set before the start, the club on the home screen; an open ride,
+// sockets: a fixed name and link, a ride each week, a newcomer who watches
+// and coaches from her screen, levels set before the start, the club on the
+// home screen; an open ride,
 // a group that rides along with it, and a phone beside a laptop.
 // About a minute: node test/ui/club.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
@@ -69,6 +70,10 @@ try {
   await until('Lid 2 at 95%', async () => /niveau 95%/.test(await h.page.textContent('.echelon')));
   await h.page.keyboard.press('Escape');
   await shot(h, 'club-levels');
+  // She coaches, without a bike.
+  await h.page.getByRole('button', { name: /Geen coach/ }).click();
+  await h.page.locator('dialog').getByRole('button', { name: 'Lotte' }).click();
+  await until('Lotte coaches', () => peek(l.page, '(app, net) => net.room.coach === net.you'));
   await demo(h.page);
   await h.page.getByRole('button', { name: /Start de rit/ }).click();
   await until('the ride', () => peek(l.page, '(app) => app.session?.elapsed > 1'));
@@ -80,13 +85,24 @@ try {
   const lotte = await peek(l.page, '(app, net) => net.you');
   assert.ok(!(await peek(h.page, `(app) => app.session.others.some(o => o.id === '${lotte}')`)), 'who watches is not on the road');
   assert.equal(await peek(h.page, `(app) => app.session.others.find(o => o.id === '${ws[0].me}').aim`), 160, 'their target, for the coach');
-  await until('her tile says so', async () => /kijkt mee/.test(await h.page.locator(`.faces .tile[data-id="${lotte}"]`).textContent()));
+  // Who watches and coaches has no rider: no tile out of the call, no
+  // numbers of her own; her screen is the coach's, with everyone's.
+  assert.equal(await h.page.locator(`.faces .tile[data-id="${lotte}"]`).count(), 0, 'no tile out of the call');
   await shot(h, 'club-ride');
-  console.log('ok  full: a newcomer watches, beside the road; levels set before the start stay; targets reach the coach');
+  await l.page.locator('.ride.watching.boarded .cboard').waitFor();
+  for (const s of ws) s.send(JSON.stringify({ t: 'pos', p: [40, 5, 5, 150, 85, 130, 0, 160] }));
+  await until('the coach sees each one', () => l.page.locator('.cb-row').evaluateAll(rows => rows.length === 5 && rows.filter(r => /^150$/.test(r.querySelector('.cb-w b').textContent) && /te laag.*doel 160 W/.test(r.querySelector('.cb-state').textContent)).length === 4));
+  assert.equal(await l.page.locator('.cb-row', { hasText: 'Lid 2' }).locator('.cb-name small').textContent(), 'niveau 95%');
+  await shot(l, 'club-coach-board');
+  await l.page.getByRole('button', { name: 'De weg' }).click();
+  await until('the road, behind the group', () => l.page.evaluate(() => !document.querySelector('.ride.boarded') && getComputedStyle(document.querySelector('.dash')).display === 'none'));
+  assert.equal(await peek(l.page, '(app) => app.session.ride.d'), null, 'no place on the road');
+  await shot(l, 'club-watch-road');
+  console.log('ok  full: a newcomer watches and coaches, beside the road, from her screen; levels set before the start stay; targets reach the coach');
   for (const s of ws) s.close();
   // Home: the club, and its next ride.
   await l.page.getByRole('button', { name: 'Stop', exact: true }).click();
-  await l.page.getByRole('button', { name: /Stop en bewaar/ }).click();
+  await l.page.getByRole('button', { name: 'Stop met kijken' }).click();
   await until('Lotte in the lobby', () => l.page.evaluate(() => !!document.querySelector('.lobby')));
   await l.page.getByRole('button', { name: 'Groep verlaten' }).click();
   await l.page.locator('.home-foot .club').waitFor();

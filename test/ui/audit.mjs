@@ -15,6 +15,8 @@ const check = () => {
   const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const rgb = s => { const m = s.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 0]; return { c: m.slice(0, 3), a: m[3] ?? 1 }; };
   const name = e => `${e.tagName.toLowerCase()}.${e.className || ''} "${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30)}"`;
+  // The coach's screen scrolls: what lies beyond its edges is not there.
+  const box = e => { const r = e.getBoundingClientRect(); const c = e.closest('.cboard')?.getBoundingClientRect(); return c ? { left: r.left, right: r.right, top: Math.max(r.top, c.top), bottom: Math.min(r.bottom, c.bottom), width: r.width } : r; };
   if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('the page is wider than the screen');
   for (const e of top.querySelectorAll('button, a, input:not([hidden]), [role=switch]')) {
     const r = e.getBoundingClientRect();
@@ -27,8 +29,8 @@ const check = () => {
     if (!(e.getAttribute('aria-label') || e.textContent.trim() || e.placeholder || e.closest('label'))) bad.push(`no name ${name(e)}`);
     for (const o of top.querySelectorAll('button')) {
       if (o === e || o.contains(e) || e.contains(o) || o.closest('.faces') || e.closest('.faces') || e.closest('.sheet-head, .lobby-go') || o.closest('.sheet-head, .lobby-go')) continue;
-      const q = o.getBoundingClientRect();
-      if (q.width && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 2) bad.push(`${name(e)} overlaps ${name(o)}`);
+      const [p, q] = [box(e), box(o)];
+      if (q.width && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) bad.push(`${name(e)} overlaps ${name(o)}`);
     }
   }
   const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
@@ -139,6 +141,21 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.locator('.faces .tile.asked').click(); await see('ride-ask-sheet');
   await page.locator('dialog[open]').getByRole('button', { name: 'Nee', exact: true }).click();
   friends[2] = asker;
+  // The coach's screen, her word big on every screen, the messages; a
+  // rider's own level, and another rider's tile.
+  const jo = friends[3].page;
+  await tap('Coachscherm'); await see('coach-board');
+  await tap('Aan iedereen'); await see('say'); await tap('Sprint!');
+  await jo.locator('.shout.show').waitFor(); await look(jo, 'shout');
+  await tap('Rijscherm');
+  await tap('Berichten'); await see('chat'); await page.keyboard.press('Escape');
+  await jo.getByRole('button', { name: 'Mijn eigen niveau: meer' }).waitFor(); await look(jo, 'ride-own');
+  await jo.locator('.faces .tile[aria-label^="Wilhelmina"]').click(); await look(jo, 'rider-bits'); await jo.keyboard.press('Escape');
+  // After the ride, the group's numbers side by side; and who leads, for the others.
+  await page.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (!samples.length) await new Promise(r => setTimeout(r, 200)); while (samples.length < 40) samples.push([...samples.at(-1)]); });
+  await tap('Stop', { exact: true }); await tap('Stop de rit voor iedereen');
+  await tap('De groep na de rit'); await page.locator('dialog .gsum').waitFor(); await see('group-after'); await page.keyboard.press('Escape');
+  await jo.waitForSelector('.lobby'); await jo.getByRole('button', { name: /Geen coach/ }).click(); await look(jo, 'lead');
   errors = errors.concat(r.errors, mate.errors, ...friends.map(f => f.errors));
   for (const f of [...friends, mate, r]) await f.ctx.close();
 
