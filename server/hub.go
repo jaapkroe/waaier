@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -110,11 +111,14 @@ func (h *hub) guessing(ip string) bool {
 	return len(recent) >= maxMisses
 }
 
-// ice are the servers that help two browsers find each other: the two
-// public ones jannie uses, and your own TURN server when there is one, with
-// a name and password that last half a day (coturn's use-auth-secret).
+// ice are the servers that help two browsers find each other: the STUN
+// servers (stuns, in main.go), and your own TURN server when there is one,
+// with a name and password that last half a day (coturn's use-auth-secret).
 func (h *hub) ice() []map[string]any {
-	out := []map[string]any{{"urls": []string{"stun:stun.nextcloud.com:443", "stun:stun.linphone.org:3478"}}}
+	out := []map[string]any{}
+	if len(h.cfg.Stun) > 0 {
+		out = append(out, map[string]any{"urls": h.cfg.Stun})
+	}
 	if h.cfg.TurnURL != "" && h.cfg.TurnSecret != "" {
 		user := fmt.Sprintf("%d:waaier", time.Now().Add(12*time.Hour).Unix())
 		m := hmac.New(sha1.New, []byte(h.cfg.TurnSecret))
@@ -124,13 +128,48 @@ func (h *hub) ice() []map[string]any {
 	return out
 }
 
-// clientIP trusts X-Real-IP: the port is published to the reverse proxy alone.
-func clientIP(r *http.Request) string {
-	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {
-		return ip
-	}
+// clientIP is the address a connection comes from, for the limits: the
+// peer's, or, when that is a proxy we trust (TRUSTED_PROXIES), the address
+// it names: the last in X-Forwarded-For that is not a proxy of ours (the
+// nearest when all are, as when any address is trusted), else X-Real-IP.
+// Anyone else could name any address, and so dodge the limits.
+func (h *hub) clientIP(r *http.Request) string {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
-	return host
+	peer, err := netip.ParseAddr(host)
+	if err != nil || !h.trusts(peer) {
+		return host
+	}
+	var near netip.Addr
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(hops) - 1; i >= 0; i-- {
+		ip, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+		if err != nil {
+			break
+		}
+		if ip = ip.Unmap(); !h.trusts(ip) {
+			return ip.String()
+		}
+		if !near.IsValid() {
+			near = ip
+		}
+	}
+	if near.IsValid() {
+		return near.String()
+	}
+	if ip, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("X-Real-IP"))); err == nil {
+		return ip.Unmap().String()
+	}
+	return peer.Unmap().String()
+}
+
+func (h *hub) trusts(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	for _, p := range h.cfg.Proxies {
+		if p.Contains(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 // client is one connection: a reader that handles messages, a writer with a
@@ -146,7 +185,7 @@ type client struct {
 }
 
 func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
+	ip := h.clientIP(r)
 	h.mu.Lock()
 	full := h.conns[ip] >= maxConnsIP
 	if !full {

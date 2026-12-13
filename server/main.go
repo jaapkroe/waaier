@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"strings"
@@ -21,10 +22,17 @@ import (
 
 var version = "dev"
 
-const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-	"connect-src 'self' wss: https://graph.mapillary.com https://api.panoramax.xyz; " +
-	"img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; frame-src 'self'; " +
-	"frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'none'"
+// cspFor: the street photos' two hosts only where the server offers them.
+func cspFor(photos bool) string {
+	street := ""
+	if photos {
+		street = " https://graph.mapillary.com https://api.panoramax.xyz"
+	}
+	return "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+		"connect-src 'self' wss:" + street + "; " +
+		"img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; frame-src 'self'; " +
+		"frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'none'"
+}
 
 // streetview.html alone loads Google's script, in a frame, and only for
 // someone who chose Google's street view.
@@ -68,18 +76,22 @@ func main() {
 
 // config is what the environment sets; everything is optional.
 type config struct {
-	StravaID, StravaSecret string   // STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET
-	Mapillary              string   // MAPILLARY_TOKEN: street photos, a free token
-	Google                 string   // GOOGLE_MAPS_KEY: Google Street View, for who picks it
-	TurnURL, TurnSecret    string   // TURN_URL, TURN_SECRET: coturn's static-auth-secret
-	Origins                []string // ORIGINS: other sites that may connect, comma-separated
-	Endurain               string   // ENDURAIN_URL: the Endurain rides may be sent to
-	IOSApp                 string   // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
+	StravaID, StravaSecret string         // STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET
+	Photos                 bool           // STREET_PHOTOS: open street photos offered, unless off
+	Mapillary              string         // MAPILLARY_TOKEN: street photos, a free token
+	Google                 string         // GOOGLE_MAPS_KEY: Google Street View, for who picks it
+	TurnURL, TurnSecret    string         // TURN_URL, TURN_SECRET: coturn's static-auth-secret
+	Stun                   []string       // STUN_URLS, see stuns
+	Proxies                []netip.Prefix // TRUSTED_PROXIES, see proxies
+	Origins                []string       // ORIGINS: other sites that may connect, comma-separated
+	Endurain               string         // ENDURAIN_URL: the Endurain rides may be sent to
+	IOSApp                 string         // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
 }
 
 func fromEnv() config {
 	c := config{
 		StravaID: os.Getenv("STRAVA_CLIENT_ID"), StravaSecret: os.Getenv("STRAVA_CLIENT_SECRET"),
+		Photos:    !off(os.Getenv("STREET_PHOTOS")),
 		Mapillary: os.Getenv("MAPILLARY_TOKEN"), Google: os.Getenv("GOOGLE_MAPS_KEY"),
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
 		Endurain: address(os.Getenv("ENDURAIN_URL")), IOSApp: address(os.Getenv("IOS_APP_URL")),
@@ -90,7 +102,73 @@ func fromEnv() config {
 	if o := os.Getenv("ORIGINS"); o != "" {
 		c.Origins = strings.Split(o, ",")
 	}
+	stun, set := os.LookupEnv("STUN_URLS")
+	c.Stun = stuns(stun, set, c.TurnURL)
+	trusted, set := os.LookupEnv("TRUSTED_PROXIES")
+	c.Proxies = proxies(trusted, set)
 	return c
+}
+
+// off: a switch set to no.
+func off(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "off", "0", "false", "no":
+		return true
+	}
+	return false
+}
+
+// stuns are the STUN servers a call starts with, which see each caller's
+// address: STUN_URLS when it is set (empty: none); else your own TURN
+// server, which is a STUN server too; else the two public ones jannie uses.
+func stuns(v string, set bool, turn string) []string {
+	var out []string
+	if !set {
+		for _, u := range strings.Split(turn, ",") {
+			if u, ok := strings.CutPrefix(strings.TrimSpace(u), "turn:"); ok {
+				u, _, _ = strings.Cut(u, "?")
+				out = append(out, "stun:"+u)
+			}
+		}
+		if turn != "" {
+			return out
+		}
+		return []string{"stun:stun.nextcloud.com:443", "stun:stun.linphone.org:3478"}
+	}
+	for _, u := range strings.Split(v, ",") {
+		if u = strings.TrimSpace(u); strings.HasPrefix(u, "stun:") || strings.HasPrefix(u, "stuns:") {
+			out = append(out, u)
+		} else if u != "" {
+			log.Printf("STUN_URLS: %q is not a stun: address; left out", u)
+		}
+	}
+	return out
+}
+
+// proxies are the reverse proxies whose word on the client's address counts:
+// TRUSTED_PROXIES, addresses or CIDRs, comma-separated (empty: none); this
+// machine alone when it is not set.
+func proxies(v string, set bool) []netip.Prefix {
+	if !set {
+		v = "127.0.0.0/8,::1"
+	}
+	var out []netip.Prefix
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); s == "" {
+			continue
+		}
+		p, err := netip.ParsePrefix(s)
+		if a, e := netip.ParseAddr(s); e == nil {
+			a = a.Unmap()
+			p, err = a.Prefix(a.BitLen())
+		}
+		if err != nil {
+			log.Printf("TRUSTED_PROXIES: %q is no address or CIDR; left out", s)
+			continue
+		}
+		out = append(out, p.Masked())
+	}
+	return out
 }
 
 func routes(h *hub, web fs.FS) http.Handler {
@@ -98,14 +176,20 @@ func routes(h *hub, web fs.FS) http.Handler {
 	mux.HandleFunc("GET /ws", h.serveWS)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) { fmt.Fprintln(w, "ok") })
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]any{"strava": h.cfg.StravaID != "" && h.cfg.StravaSecret != "", "mapillary": h.cfg.Mapillary, "google": h.cfg.Google, "endurain": h.cfg.Endurain, "ios": h.cfg.IOSApp, "version": version})
+		mapillary := ""
+		if h.cfg.Photos {
+			mapillary = h.cfg.Mapillary
+		}
+		writeJSON(w, map[string]any{"strava": h.cfg.StravaID != "" && h.cfg.StravaSecret != "", "photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
+			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ios": h.cfg.IOSApp, "version": version})
 	})
 	newStrava(h.cfg).routes(mux)
 	(&endurain{base: h.cfg.Endurain}).routes(mux)
 	files := http.FileServerFS(web)
+	policy := cspFor(h.cfg.Photos)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		head := w.Header()
-		head.Set("Content-Security-Policy", csp)
+		head.Set("Content-Security-Policy", policy)
 		head.Set("X-Content-Type-Options", "nosniff")
 		head.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		head.Set("Permissions-Policy", "bluetooth=(self), camera=(self), microphone=(self), screen-wake-lock=(self), geolocation=(), payment=()")

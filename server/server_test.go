@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,7 +19,8 @@ import (
 )
 
 func serve(t *testing.T) (*httptest.Server, *hub) {
-	h := newHub(config{TurnURL: "turn:turn.example:3478", TurnSecret: "s"})
+	turn := "turn:turn.example:3478"
+	h := newHub(config{TurnURL: turn, TurnSecret: "s", Stun: stuns("", false, turn)})
 	s := httptest.NewServer(routes(h, fstest.MapFS{"index.html": {Data: []byte("the app")}}))
 	t.Cleanup(s.Close)
 	return s, h
@@ -89,6 +91,8 @@ func join(t *testing.T, s *httptest.Server, code, key, name string) *phone {
 	p.me, p.key, p.code = v.You, v.Key, v.Code
 	if len(v.Ice) != 2 || v.Ice[1]["credential"] == "" {
 		t.Errorf("no TURN server in %v", v.Ice)
+	} else if fmt.Sprint(v.Ice[0]["urls"]) != "[stun:turn.example:3478]" {
+		t.Errorf("STUN of another than our TURN server: %v", v.Ice[0])
 	}
 	return p
 }
@@ -195,6 +199,95 @@ func TestLimits(t *testing.T) {
 	}
 	p.say(`{"t":"join","code":"` + a.code + `","rider":{"name":"x"}}`)
 	p.until("full", func(v *view) bool { return v.Code == "full" })
+}
+
+// STUN servers see every caller's address: the ones the server is told,
+// else its own TURN server, and the public two only without either.
+func TestStunServers(t *testing.T) {
+	for _, c := range []struct {
+		v    string
+		set  bool
+		turn string
+		want string
+	}{
+		{"", false, "", "[stun:stun.nextcloud.com:443 stun:stun.linphone.org:3478]"},
+		{"", false, "turn:turn.example:3478?transport=udp,turns:turn.example:5349", "[stun:turn.example:3478]"},
+		{"", false, "turns:turn.example:5349", "[]"},
+		{"", true, "", "[]"},
+		{" stun:stun.example:3478, stun.other.example ,stuns:stun.example:5349", true, "turn:turn.example:3478", "[stun:stun.example:3478 stuns:stun.example:5349]"},
+	} {
+		if got := fmt.Sprint(stuns(c.v, c.set, c.turn)); got != c.want {
+			t.Errorf("STUN_URLS=%q (set %v), TURN_URL=%q: %s, not %s", c.v, c.set, c.turn, got, c.want)
+		}
+	}
+	h := newHub(config{})
+	if len(h.ice()) != 0 {
+		t.Errorf("ice %v", h.ice())
+	}
+}
+
+// Who a connection is from: what a proxy of ours says, else the peer itself.
+func TestClientIP(t *testing.T) {
+	ask := func(peer string, head ...string) *http.Request {
+		r := httptest.NewRequest("GET", "/ws", nil)
+		r.RemoteAddr = peer
+		for i := 0; i < len(head); i += 2 {
+			r.Header.Add(head[i], head[i+1])
+		}
+		return r
+	}
+	local := newHub(config{Proxies: proxies("", false)})
+	net10 := newHub(config{Proxies: proxies(" 10.89.0.0/16, 192.0.2.7 ,nonsense", true)})
+	none := newHub(config{Proxies: proxies("", true)})
+	every := newHub(config{Proxies: proxies("0.0.0.0/0,::/0", true)})
+	for _, c := range []struct {
+		h    *hub
+		r    *http.Request
+		want string
+	}{
+		{local, ask("127.0.0.1:5000", "X-Real-IP", "203.0.113.9"), "203.0.113.9"},
+		{local, ask("[::1]:5000", "X-Forwarded-For", "203.0.113.9"), "203.0.113.9"},
+		{local, ask("[::ffff:127.0.0.1]:5000", "X-Real-IP", "::ffff:203.0.113.9"), "203.0.113.9"},
+		// Not from a proxy of ours: what it says does not count.
+		{local, ask("198.51.100.4:5000", "X-Real-IP", "203.0.113.9", "X-Forwarded-For", "203.0.113.9"), "198.51.100.4"},
+		{none, ask("127.0.0.1:5000", "X-Real-IP", "203.0.113.9"), "127.0.0.1"},
+		// A client that names an address itself: the proxy adds the true one last.
+		{net10, ask("10.89.0.3:5000", "X-Forwarded-For", "1.2.3.4, 203.0.113.9", "X-Real-IP", "1.2.3.4"), "203.0.113.9"},
+		{net10, ask("10.89.0.3:5000", "X-Forwarded-For", "1.2.3.4", "X-Forwarded-For", "203.0.113.9, 192.0.2.7"), "203.0.113.9"},
+		{net10, ask("10.89.0.3:5000", "X-Real-IP", "nonsense"), "10.89.0.3"},
+		{net10, ask("127.0.0.1:5000", "X-Real-IP", "203.0.113.9"), "127.0.0.1"},
+		// Any peer trusted, as behind a port only the proxy reaches: what it added.
+		{every, ask("10.0.2.100:5000", "X-Forwarded-For", "1.2.3.4, 203.0.113.9"), "203.0.113.9"},
+		{every, ask("169.254.1.2:5000", "X-Real-IP", "203.0.113.9"), "203.0.113.9"},
+		{every, ask("[fd00::1]:5000"), "fd00::1"},
+	} {
+		if got := c.h.clientIP(c.r); got != c.want {
+			t.Errorf("%s %v: %s, not %s", c.r.RemoteAddr, c.r.Header, got, c.want)
+		}
+	}
+}
+
+// STREET_PHOTOS=off: the app offers no open photos, and may fetch none.
+func TestNoStreetPhotos(t *testing.T) {
+	for _, photos := range []bool{true, false} {
+		s := httptest.NewServer(routes(newHub(config{Photos: photos, Mapillary: "MLY|x"}), fstest.MapFS{"index.html": {Data: []byte("the app")}}))
+		var c struct {
+			Photos    bool
+			Mapillary string
+		}
+		res, _ := http.Get(s.URL + "/api/config")
+		json.NewDecoder(res.Body).Decode(&c)
+		res, _ = http.Get(s.URL + "/")
+		csp := res.Header.Get("Content-Security-Policy")
+		s.Close()
+		if c.Photos != photos || (c.Mapillary != "") != photos || strings.Contains(csp, "panoramax") != photos || !strings.Contains(csp, "connect-src 'self' wss:") {
+			t.Errorf("photos %v: %+v, %s", photos, c, csp)
+		}
+	}
+	t.Setenv("STREET_PHOTOS", "Off")
+	if fromEnv().Photos || off("") || off("on") {
+		t.Error("STREET_PHOTOS")
+	}
 }
 
 func TestARoomsAddressIsTheApp(t *testing.T) {

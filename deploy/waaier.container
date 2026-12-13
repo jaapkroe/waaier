@@ -8,8 +8,10 @@ Description=Waaier, riding the home trainer together
 Image=localhost/waaier:current
 ContainerName=waaier
 Pull=never
-# Only the reverse proxy may reach this: the server trusts its X-Real-IP.
+# Only the reverse proxy may reach this, from wherever podman makes it come:
+# the server trusts the address it names (X-Forwarded-For, X-Real-IP).
 PublishPort=127.0.0.1:8111:8111
+Environment=TRUSTED_PROXIES=0.0.0.0/0,::/0
 # Optional settings, which browsers see anyway: deploy/waaier.env.example.
 EnvironmentFile=%h/.config/waaier.env
 # The two secrets, also optional. Podman will not start a container whose

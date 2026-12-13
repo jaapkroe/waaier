@@ -16,7 +16,7 @@ says what a message is.
 
 | To the phone | |
 |---|---|
-| `joined` | your place, its key, the STUN and TURN servers |
+| `joined` | your place, its key, the STUN and TURN servers (below) |
 | `room` | everything about the room, after every change |
 | `route` | the route, when it changes |
 | `pack` | everyone's last `pos` and its age in ms, 4 a second |
@@ -26,8 +26,41 @@ The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
 
 Limits: 8 riders to a room (a call is a connection between every two), 300
-rooms, 30 messages a second, 25 wrong codes in 10 minutes. A host or coach
-who is away for 20 s is replaced; a place is kept for 30 minutes.
+rooms, 30 messages a second, 25 wrong codes in 10 minutes, 24 connections
+from one address. A host or coach who is away for 20 s is replaced; a place
+is kept for 30 minutes.
+
+**Whose address.** The limits count the address a connection comes from.
+Behind a reverse proxy that is the proxy's, so the server takes the address
+the proxy names, but only from a proxy it trusts: `TRUSTED_PROXIES`,
+addresses or CIDRs, comma-separated; this machine (`127.0.0.0/8`, `::1`)
+when it is not set, nobody when it is empty. From a trusted proxy it takes
+the last address in `X-Forwarded-For` that is not a trusted proxy itself
+(the last one of all when they all are, as with `0.0.0.0/0,::/0`), else
+`X-Real-IP`. Nginx Proxy Manager, Caddy and Traefik all add the client's
+address last. Anyone else's headers are ignored: they could name any
+address, and so dodge the limits.
+
+**STUN and TURN.** A call needs a STUN server, which sees the address of
+every caller, and where two cannot reach each other a TURN server, which
+passes on their sound and video, encrypted. `joined` brings both, in the
+form of `RTCPeerConnection`'s `iceServers`:
+
+- STUN: `STUN_URLS`, comma-separated `stun:` addresses, when it is set (empty:
+  none). Else the `turn:` addresses of `TURN_URL` as `stun:` ones (coturn is
+  a STUN server too), so no one else sees the callers. Else the two public
+  ones jannie uses, `stun.nextcloud.com:443` and `stun.linphone.org:3478`.
+- TURN: `TURN_URL` with `TURN_SECRET`, coturn's `static-auth-secret`, as a
+  name and password that last 12 hours (`use-auth-secret`).
+
+`GET /api/config` says the STUN addresses too (`stun`), so that the
+settings can say who sees a caller's address.
+
+**Street photos.** Riders who choose them, in 2D, on one of the app's own
+routes, ask Mapillary and Panoramax for the photos along the road; never for
+a GPX route. `STREET_PHOTOS=off` takes them away: `GET /api/config` says
+`photos: false` and gives no Mapillary token, the app offers no open photos,
+and the Content-Security-Policy no longer lets a page reach those two hosts.
 
 **Strava.** The app's secret is here, a rider's tokens are on their phone: the
 server passes uploads on and keeps tokens at most five minutes, until the
