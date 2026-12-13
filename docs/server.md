@@ -6,9 +6,13 @@ says what a message is.
 
 | From the phone | |
 |---|---|
-| `join {code, key, rider}` | into a room; no code opens one. `key` gives the same place back |
+| `join {code, key, person, rider, as}` | into a room; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes |
 | `me {rider}` | name, FTP (`est` when it is a guess), maximum heart rate, colour, trainer ready. No weight |
-| `plan`, `route`, `coach`, `start`, `stop` | host or coach |
+| `plan`, `route`, `coach {id}`, `start`, `stop` | host or coach. `coach` hands the role over, or with no `id` takes it away |
+| `host {id}` | the host hands the role over, to a rider who is here |
+| `free {id}`, `kick {id}` | host or coach: frees the place of a rider who is away; puts a person out, every place of theirs, not to come back. Not yourself, not the host |
+| `lock`, `unlock` | host or coach: nobody new comes in; who was there still comes back |
+| `let {id, ok}` | host or coach: yes or no to who asks for that place (`as`) |
 | `clock {op, x, id}` | the coach, or the host without one: `run` `pause` `seek` `level` `rpm` `hr` `lt` `adj`. `hr` is a ceiling of each one's maximum heart rate, `lt` of their threshold; one at a time |
 | `pos {p}` | 4 a second: metres, legs' speed, speed, watts, rpm, bpm, flags (1 dropping back, 2 passing) |
 | `call`, `rtc` | who is in the call, and the WebRTC descriptions, as in jannie |
@@ -16,19 +20,39 @@ says what a message is.
 
 | To the phone | |
 |---|---|
-| `joined` | your place, its key, the STUN and TURN servers (below) |
-| `room` | everything about the room, after every change |
+| `joined` | your place, its key, the STUN and TURN servers (below); `away`, places of riders who are away with your name |
+| `wait`, `seat {code, key, d}` | your question for a place is asked; yes: join with that key, and ride on from `d` metres |
+| `room` | everything about the room, after every change; a place someone asks for has their name in `ask` |
 | `route` | the route, when it changes |
 | `pack` | everyone's last `pos` and its age in ms, 4 a second |
-| `rtc`, `pong`, `error` | |
+| `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away), `out`, `elsewhere` (your place is taken up on another screen), `refused` |
 
 The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
 
 Limits: 8 riders to a room (a call is a connection between every two), 300
 rooms, 30 messages a second, 25 wrong codes in 10 minutes, 24 connections
-from one address. A host or coach who is away for 20 s is replaced; a place
-is kept for 30 minutes.
+from one address. A place is kept for 30 minutes; in a full room, the place
+of who has been away longest, over 2 minutes, goes to a newcomer.
+
+**Places and roles.** A place is a tab's: its key is in the tab's
+`sessionStorage`, so two tabs are two riders and a reload keeps its place.
+The person is the browser's: a random key in `localStorage`, the same in
+every tab, never shown to the others. A tab that was closed and opened
+again has no place key, and gets the place of its person that is away. The
+host's and the coach's roles are the person's too. Who is away for 20 s is
+stood in for (the host) or without (the coach: the host leads), and has the
+role back on return, from any tab, until they hand it over or leave. A
+person who is put out may not come back with that key; who clears the
+browser comes back as someone new, so lock the room as well. An older app
+that sends no `person` is a person of one place, as before.
+
+**On another screen.** When a phone dies, the rider goes on on a laptop,
+another person. Its `join` hears of the places of riders who are away with
+the same name (`away`; with `full` and `locked`, of all who are away), and
+with `as` it asks for one. The host and coach see the name in `ask`; with
+`let ok` the place, its last spot on the road and its roles go to the
+laptop, with a new key, so the phone, back again, is someone new.
 
 **Whose address.** The limits count the address a connection comes from.
 Behind a reverse proxy that is the proxy's, so the server takes the address

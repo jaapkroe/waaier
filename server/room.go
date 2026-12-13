@@ -1,7 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -10,8 +12,9 @@ import (
 
 const (
 	tick       = 250 * time.Millisecond // how often everyone hears where the others are
-	awayAfter  = 20 * time.Second       // a host or coach away for this long is replaced
+	awayAfter  = 20 * time.Second       // a host or coach away for this long is replaced, until back
 	forgetRide = 30 * time.Minute       // a rider away for this long has left
+	freeAfter  = 2 * time.Minute        // ... or this long, when the room is full and someone new comes
 	closeAfter = 15 * time.Minute       // an empty room closes
 	countdown  = 5 * time.Second        // between the start and the ride
 	maxPlan    = 64 << 10
@@ -35,6 +38,10 @@ type message struct {
 	Mic   bool            `json:"mic"`
 	Cam   bool            `json:"cam"`
 	C     float64         `json:"c"`
+
+	Person string `json:"person"` // the browser's own key, the same in every tab
+	As     string `json:"as"`     // join in this place, of a rider who is away, once let
+	Ok     bool   `json:"ok"`
 }
 
 type desc struct {
@@ -93,8 +100,13 @@ type rider struct {
 	On   bool  `json:"on"`
 	Call *call `json:"call,omitempty"`
 
+	Ask string `json:"ask,omitempty"` // the name of who asks to ride on in this place, on another screen
+
 	key    string
+	person string // whose place it is: the key of their browser, else (an older app) the place's own
 	client *client
+	asker  *client // who asks for this place (Ask), until the host or coach says yes or no
+	askP   string  // ... and their person
 	away   time.Time
 	pos    []float64
 	posAt  time.Time
@@ -129,6 +141,8 @@ type room struct {
 	riders []*rider
 	host   string
 	coach  string
+	hostP  string // the roles are a person's: who comes back, has theirs back
+	coachP string
 	phase  string // lobby or ride
 	ride   int    // counts the rides, so a phone knows a new one
 	plan   json.RawMessage
@@ -136,10 +150,12 @@ type room struct {
 	routeV int
 	clock  clock
 	empty  time.Time
+	locked bool            // nobody new comes in
+	out    map[string]bool // the persons and places put out, who may not come back
 }
 
 func newRoom(h *hub, code string) *room {
-	return &room{hub: h, code: code, phase: "lobby", plan: json.RawMessage("{}"), clock: clock{Level: 1}, empty: time.Now()}
+	return &room{hub: h, code: code, phase: "lobby", plan: json.RawMessage("{}"), clock: clock{Level: 1}, empty: time.Now(), out: map[string]bool{}}
 }
 
 func (r *room) byID(id string) *rider {
@@ -154,7 +170,7 @@ func (r *room) byID(id string) *rider {
 func (r *room) state() []byte {
 	return mustJSON(map[string]any{"t": "room", "now": time.Now().UnixMilli(), "room": map[string]any{
 		"code": r.code, "riders": r.riders, "host": r.host, "coach": r.coach, "phase": r.phase, "ride": r.ride,
-		"plan": r.plan, "routeV": r.routeV, "clock": r.clock,
+		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "locked": r.locked,
 	}})
 }
 
@@ -189,6 +205,7 @@ func (r *room) beat(now time.Time) bool {
 		if p.On {
 			online++
 		} else if now.Sub(p.away) > forgetRide {
+			p.refuse()
 			changed = true
 			continue
 		}
@@ -203,7 +220,7 @@ func (r *room) beat(now time.Time) bool {
 	if online == 0 {
 		return now.Sub(r.empty) < closeAfter
 	}
-	if r.succeed(now) || changed {
+	if r.roles(now) || changed {
 		r.all(r.state())
 	}
 	if r.phase == "ride" {
@@ -224,26 +241,98 @@ func (r *room) beat(now time.Time) bool {
 	return true
 }
 
-// succeed gives a role to someone who is there when its holder is not.
-func (r *room) succeed(now time.Time) bool {
+// roles says who has the host's and the coach's role now. A role is a
+// person's (hostP, coachP): while they are away someone who is there stands
+// in as host, and there is no coach; who comes back has theirs back, until
+// they hand it over or leave.
+func (r *room) roles(now time.Time) bool {
 	missing := func(id string) bool {
 		p := r.byID(id)
 		return p == nil || !p.On && now.Sub(p.away) > awayAfter
 	}
-	changed := false
+	was := r.host + " " + r.coach
 	if r.coach != "" && missing(r.coach) {
 		r.coach = ""
-		changed = true
 	}
-	if missing(r.host) {
+	if p := r.here(r.coachP); r.coach == "" && p != nil {
+		r.coach = p.ID
+	}
+	if p, h := r.here(r.hostP), r.byID(r.host); p != nil && (h == nil || h.person != r.hostP || missing(r.host)) {
+		r.host = p.ID
+	} else if missing(r.host) {
 		for _, p := range r.riders {
 			if p.On {
 				r.host = p.ID
-				return true
+				if r.hostP == "" {
+					r.hostP = p.person
+				}
+				break
 			}
 		}
 	}
-	return changed
+	return was != r.host+" "+r.coach
+}
+
+// here: a place of this person that is here now.
+func (r *room) here(person string) *rider {
+	for _, p := range r.riders {
+		if person != "" && p.person == person && p.On {
+			return p
+		}
+	}
+	return nil
+}
+
+// remove takes a place away; who asked for it hears no.
+func (r *room) remove(p *rider) {
+	r.riders = slices.DeleteFunc(r.riders, func(o *rider) bool { return o == p })
+	p.refuse()
+}
+
+// refuse: the one who asked for this place does not get it.
+func (p *rider) refuse() {
+	if p.asker != nil {
+		p.asker.fail("refused")
+	}
+	p.asker, p.Ask, p.askP = nil, "", ""
+}
+
+// forget: who left drops their roles, unless they are still here in another tab.
+func (r *room) forget(person string) {
+	for _, p := range r.riders {
+		if p.person == person {
+			return
+		}
+	}
+	if r.hostP == person {
+		r.hostP = ""
+	}
+	if r.coachP == person {
+		r.coachP = ""
+	}
+}
+
+// unask: who asked for a place has gone, or asks again.
+func (r *room) unask(c *client) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, p := range r.riders {
+		if p.asker == c {
+			p.asker, p.Ask, p.askP = nil, "", ""
+			r.all(r.state())
+		}
+	}
+}
+
+// awayList: the places of riders who are away, for who may be one of them.
+func (r *room) awayList(name string) []map[string]string {
+	out := []map[string]string{}
+	for _, p := range r.riders {
+		if !p.On && (name == "" || strings.EqualFold(p.Name, name)) {
+			out = append(out, map[string]string{"id": p.ID, "name": p.Name})
+		}
+	}
+	return out
 }
 
 // gone: the connection ended; the place is kept.
@@ -277,10 +366,11 @@ func (c *client) handle(m *message) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if p.client != c { // the same rider came in elsewhere
+	if p.client != c { // the same rider came in elsewhere, or was put out
 		return
 	}
 	boss := p.ID == r.host || p.ID == r.coach
+	o := r.byID(m.ID) // the rider a message is about
 	switch m.T {
 	case "pos": // several times a second, so first; nobody hears it before the next tick
 		if len(m.P) == 7 && r.phase == "ride" {
@@ -322,11 +412,67 @@ func (c *client) handle(m *message) {
 		r.all(r.state())
 		r.all(r.routeMsg())
 		return
-	case "coach":
-		if !boss || m.ID != "" && r.byID(m.ID) == nil {
+	case "coach": // hands the role over, or takes it away
+		if !boss || m.ID != "" && o == nil {
 			return
 		}
-		r.coach = m.ID
+		r.coach, r.coachP = m.ID, ""
+		if o != nil {
+			r.coachP = o.person
+		}
+	case "host": // the host hands the role over, to one who is here
+		if p.ID != r.host || o == nil || !o.On {
+			return
+		}
+		r.host, r.hostP = o.ID, o.person
+	case "free": // a place of one who is away is free for another
+		if !boss || o == nil || o.On {
+			return
+		}
+		r.remove(o)
+		r.roles(time.Now())
+	case "kick": // out, every place of that person, and they may not come back
+		if h := r.byID(r.host); !boss || o == nil || o.person == p.person || h != nil && o.person == h.person {
+			return
+		}
+		for _, q := range slices.Clone(r.riders) {
+			if q.person == o.person {
+				r.out[q.key] = true
+				r.remove(q)
+				if q.client != nil {
+					q.client.fail("out")
+				}
+				q.client, q.On = nil, false
+			}
+		}
+		r.out[o.person] = true
+		r.forget(o.person)
+		r.roles(time.Now())
+	case "lock", "unlock":
+		if !boss {
+			return
+		}
+		r.locked = m.T == "lock"
+	case "let": // yes or no to who asks for a place, on another screen
+		if !boss || o == nil || o.asker == nil {
+			return
+		}
+		if !m.Ok || o.On {
+			o.refuse()
+			break
+		}
+		// A new key: the old screen, when it comes back, is someone else.
+		// Where it was on the road, for the new one to go on from there.
+		a := o.asker
+		o.key = randomHex(16)
+		r.rename(o.person, o.askP)
+		o.person = o.askP
+		o.asker, o.Ask, o.askP = nil, "", ""
+		d := 0.0
+		if r.phase == "ride" && o.pos != nil {
+			d = o.pos[0]
+		}
+		a.send(map[string]any{"t": "seat", "code": r.code, "key": o.key, "d": d})
 	case "start":
 		if !boss || r.phase == "ride" {
 			return
@@ -347,15 +493,11 @@ func (c *client) handle(m *message) {
 			return
 		}
 	case "leave":
-		for i, o := range r.riders {
-			if o == p {
-				r.riders = append(r.riders[:i], r.riders[i+1:]...)
-				break
-			}
-		}
+		r.remove(p)
 		p.client, p.On = nil, false
 		c.room, c.rider = nil, nil
-		r.succeed(time.Now())
+		r.forget(p.person)
+		r.roles(time.Now())
 	default:
 		return
 	}
@@ -407,13 +549,34 @@ func (r *room) routeMsg() []byte {
 	return mustJSON(map[string]any{"t": "route", "v": r.routeV, "route": route})
 }
 
-// join opens a room (no code) or comes into one; with the key of an earlier
-// visit the rider gets the same place back.
+// rename: a place goes to another person, and its roles with it.
+func (r *room) rename(from, to string) {
+	if r.hostP == from {
+		r.hostP = to
+	}
+	if r.coachP == from {
+		r.coachP = to
+	}
+}
+
+// join opens a room (no code) or comes into one. The place's key (one for
+// each tab) gives the same place back; without it, a place of the same
+// person that is away (the tab was closed). A newcomer gets a new place,
+// unless the room is locked or full, or asks for the place of a rider who
+// is away (as): on another screen, once the host or coach says yes.
 func (c *client) join(m *message) {
 	if c.room != nil || m.Rider == nil {
 		return
 	}
+	if c.asked != nil {
+		c.asked.unask(c)
+		c.asked = nil
+	}
 	m.Rider.clean()
+	person := m.Person
+	if len(person) < 16 || len(person) > 64 {
+		person = ""
+	}
 	var r *room
 	if code := strings.ToUpper(m.Code); code == "" {
 		if r = c.hub.create(); r == nil {
@@ -433,28 +596,69 @@ func (c *client) join(m *message) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.out[person] || r.out[m.Key] {
+		c.fail("out")
+		return
+	}
+	now := time.Now()
 	var p *rider
 	for _, o := range r.riders {
 		if m.Key != "" && o.key == m.Key {
 			p = o
 		}
 	}
+	for _, o := range r.riders {
+		if p == nil && person != "" && o.person == person && !o.On {
+			p = o
+		}
+	}
+	var same []map[string]string // places of riders away with my name: one may be mine
+	if o := r.byID(m.As); p == nil && o != nil && !o.On && person != "" {
+		o.refuse()
+		o.asker, o.Ask, o.askP = c, m.Rider.Name, person
+		c.asked = r
+		c.send(map[string]string{"t": "wait", "name": o.Name})
+		r.all(r.state())
+		return
+	}
 	if p == nil {
-		if len(r.riders) >= maxRiders {
-			c.fail("full")
+		if r.locked {
+			c.send(map[string]any{"t": "error", "code": "locked", "away": r.awayList("")})
 			return
 		}
+		if len(r.riders) >= maxRiders {
+			// Full: the place of who is longest away, a while, is for the newcomer.
+			var long *rider
+			for _, o := range r.riders {
+				if !o.On && now.Sub(o.away) > freeAfter && (long == nil || o.away.Before(long.away)) {
+					long = o
+				}
+			}
+			if long == nil {
+				c.send(map[string]any{"t": "error", "code": "full", "away": r.awayList("")})
+				return
+			}
+			r.remove(long)
+		}
+		same = r.awayList(m.Rider.Name)
 		p = &rider{ID: randomHex(4), key: randomHex(16)}
+		p.person = cmp.Or(person, p.key)
 		r.riders = append(r.riders, p)
 	} else if old := p.client; old != nil {
 		old.send(map[string]string{"t": "error", "code": "elsewhere"})
 	}
+	if person != "" && p.person != person { // an older app's place, now with the browser's key
+		r.rename(p.person, person)
+		p.person = person
+	}
+	p.refuse() // back on its own screen
 	p.profile, p.client, p.On, p.Call = *m.Rider, c, true, nil
 	if r.host == "" {
-		r.host = p.ID
+		r.host, r.hostP = p.ID, p.person
 	}
+	r.roles(now)
 	c.room, c.rider = r, p
-	c.send(map[string]any{"t": "joined", "code": r.code, "you": p.ID, "key": p.key, "ice": r.hub.ice()})
+	c.send(map[string]any{"t": "joined", "code": r.code, "you": p.ID, "key": p.key, "ice": r.hub.ice(), "away": same})
 	if r.routeV > 0 {
 		c.raw(r.routeMsg())
 	}

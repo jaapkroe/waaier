@@ -44,7 +44,30 @@ type view struct {
 		Riders                   []rider
 		Clock                    clock
 		Plan                     json.RawMessage
+		Locked                   bool
 	}
+	Away []map[string]string
+	Name string
+	D    float64
+}
+
+// on: is this rider in the room, and here?
+func (v *view) on(id string) bool {
+	for _, r := range v.Room.Riders {
+		if r.ID == id {
+			return r.On
+		}
+	}
+	return false
+}
+
+func (v *view) has(id string) bool {
+	for _, r := range v.Room.Riders {
+		if r.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 func dial(t *testing.T, s *httptest.Server) *phone {
@@ -61,6 +84,14 @@ func (p *phone) say(v string) {
 	if err := p.conn.Write(context.Background(), websocket.MessageText, []byte(v)); err != nil {
 		p.t.Fatal(err)
 	}
+}
+
+// said: what was said before has been heard (a connection's messages are
+// handled in turn, those of two not).
+func (p *phone) said() {
+	p.t.Helper()
+	p.say(`{"t":"ping","c":7}`)
+	p.until("pong", func(v *view) bool { return v.T == "pong" })
 }
 
 // until reads on to the first message that ok accepts.
@@ -96,6 +127,31 @@ func join(t *testing.T, s *httptest.Server, code, key, name string) *phone {
 	}
 	return p
 }
+
+// enter is a join from a browser with a person key, that may not get in:
+// the first answer.
+func enter(t *testing.T, s *httptest.Server, code, key, person, name string, more ...string) (*phone, *view) {
+	p := dial(t, s)
+	p.say(`{"t":"join","code":"` + code + `","key":"` + key + `","person":"` + person + `","rider":{"name":"` + name + `"}` + strings.Join(more, "") + `}`)
+	v := p.until("an answer", func(v *view) bool { return v.T == "joined" || v.T == "error" || v.T == "wait" })
+	p.me, p.key, p.code = v.You, v.Key, v.Code
+	return p, v
+}
+
+// away: as if the rider had been gone this long.
+func away(h *hub, code, id string, d time.Duration) {
+	r := h.find(code)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.byID(id).away = time.Now().Add(-d)
+}
+
+var (
+	jaap  = strings.Repeat("a", 32)
+	sanne = strings.Repeat("b", 32)
+	bram  = strings.Repeat("c", 32)
+	lotte = strings.Repeat("d", 32)
+)
 
 func TestARideWithACoach(t *testing.T) {
 	s, _ := serve(t)
@@ -434,4 +490,257 @@ func TestEndurain(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("Endurain got\n%s", strings.Join(got, "\n"))
 	}
+}
+
+// The roles are a person's: a coach or host who was away for longer than
+// awayAfter has theirs back on return, from the same tab or a new one,
+// until they leave.
+func TestRolesComeBackWithThePerson(t *testing.T) {
+	s, h := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	a.say(`{"t":"coach","id":"` + b.me + `"}`)
+	a.until("coach", func(v *view) bool { return v.Room.Coach == b.me })
+	b.conn.CloseNow()
+	a.until("away", func(v *view) bool { return !v.on(b.me) })
+	away(h, a.code, b.me, awayAfter+time.Second)
+	a.until("no coach", func(v *view) bool { return v.Room.Coach == "" })
+	// A new tab, without the place's key: the same place, the role back.
+	again, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	if again.me != b.me {
+		t.Error("another place")
+	}
+	a.until("the coach again", func(v *view) bool { return v.Room.Coach == b.me && v.on(b.me) })
+	// The host too: someone stands in, and gives it back.
+	a.conn.CloseNow()
+	again.until("away", func(v *view) bool { return !v.on(a.me) })
+	away(h, a.code, a.me, awayAfter+time.Second)
+	again.until("Sanne stands in", func(v *view) bool { return v.Room.Host == b.me })
+	back, _ := enter(t, s, a.code, a.key, jaap, "Jaap")
+	if back.me != a.me {
+		t.Error("another place for the host")
+	}
+	again.until("the host again", func(v *view) bool { return v.Room.Host == a.me && v.Room.Coach == b.me })
+	// Who leaves on purpose leaves the role.
+	again.say(`{"t":"leave"}`)
+	back.until("Sanne left", func(v *view) bool { return !v.has(b.me) && v.Room.Coach == "" })
+	third, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	if v := back.until("Sanne in", func(v *view) bool { return v.on(third.me) }); v.Room.Coach != "" || third.me == b.me {
+		t.Errorf("coach %q after leaving", v.Room.Coach)
+	}
+}
+
+// The coach hands the role over during the ride, the host theirs, only to
+// one who is here; who no longer has it may no longer lead.
+func TestHandingOver(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	c, _ := enter(t, s, a.code, "", bram, "Bram")
+	c.say(`{"t":"coach","id":"` + c.me + `"}`) // not his to give
+	c.said()
+	a.say(`{"t":"coach","id":"` + b.me + `"}`)
+	b.until("Sanne coaches", func(v *view) bool { return v.Room.Coach == b.me })
+	b.say(`{"t":"start"}`)
+	b.say(`{"t":"coach","id":"` + c.me + `"}`)
+	a.until("Bram coaches", func(v *view) bool { return v.Room.Coach == c.me && v.Room.Phase == "ride" })
+	b.say(`{"t":"clock","op":"level","x":0.9}`) // no longer hers
+	b.said()
+	c.say(`{"t":"clock","op":"level","x":1.1}`)
+	if k := a.until("level", func(v *view) bool { return v.Room.Clock.Level != 1 }).Room.Clock; k.Level != 1.1 {
+		t.Errorf("level %v", k.Level)
+	}
+	b.say(`{"t":"host","id":"` + b.me + `"}`) // only the host hands that over
+	c.say(`{"t":"host","id":"` + c.me + `"}`)
+	b.said()
+	c.said()
+	b.conn.CloseNow()
+	a.until("Sanne away", func(v *view) bool { return !v.on(b.me) })
+	a.say(`{"t":"host","id":"` + b.me + `"}`) // not to one who is away
+	a.say(`{"t":"host","id":"` + c.me + `"}`)
+	v := c.until("Bram hosts", func(v *view) bool { return v.Room.Host != a.me })
+	if v.Room.Host != c.me {
+		t.Errorf("host %q", v.Room.Host)
+	}
+	a.say(`{"t":"host","id":"` + a.me + `"}`) // no longer his
+	a.say(`{"t":"coach","id":""}`)            // ... nor this
+	a.said()
+	c.say(`{"t":"lock"}`)
+	if v := a.until("locked", func(v *view) bool { return v.Room.Locked }); v.Room.Host != c.me || v.Room.Coach != c.me {
+		t.Errorf("host %q, coach %q", v.Room.Host, v.Room.Coach)
+	}
+}
+
+// The host or coach frees the place of one who is away, and puts out one
+// who is here: that person may not come back. Nobody puts out the host.
+func TestFreeAndKick(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	c, _ := enter(t, s, a.code, "", bram, "Bram")
+	d, _ := enter(t, s, a.code, "", lotte, "Lotte")
+	b.say(`{"t":"kick","id":"` + c.me + `"}`) // not hers
+	b.said()
+	a.say(`{"t":"coach","id":"` + b.me + `"}`)
+	b.until("Sanne coaches", func(v *view) bool { return v.Room.Coach == b.me })
+	b.say(`{"t":"kick","id":"` + a.me + `"}`) // the host stays
+	a.say(`{"t":"free","id":"` + c.me + `"}`) // he is here: only put out
+	b.said()
+	a.said()
+	d.conn.CloseNow()
+	a.until("Lotte away", func(v *view) bool { return v.has(d.me) && !v.on(d.me) && v.has(c.me) })
+	b.say(`{"t":"free","id":"` + d.me + `"}`)
+	a.until("Lotte's place free", func(v *view) bool { return !v.has(d.me) })
+	b.say(`{"t":"kick","id":"` + c.me + `"}`)
+	c.until("out", func(v *view) bool { return v.T == "error" && v.Code == "out" })
+	if v := a.until("Bram out", func(v *view) bool { return !v.has(c.me) }); len(v.Room.Riders) != 2 || v.Room.Host != a.me {
+		t.Errorf("riders %v", v.Room.Riders)
+	}
+	for _, key := range []string{c.key, ""} {
+		if _, v := enter(t, s, a.code, key, bram, "Bram"); v.Code != "out" {
+			t.Errorf("Bram back with %q: %s %s", key, v.T, v.Code)
+		}
+	}
+	if _, v := enter(t, s, a.code, c.key, "", "Bram"); v.Code != "out" {
+		t.Errorf("Bram back with his place's key: %s %s", v.T, v.Code)
+	}
+	// Lotte's place is free: she comes in anew.
+	if e, v := enter(t, s, a.code, d.key, lotte, "Lotte"); v.T != "joined" || e.me == d.me {
+		t.Errorf("Lotte: %s %s", v.T, v.Code)
+	}
+}
+
+// A locked room lets nobody new in; who was there comes back.
+func TestLock(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	b.say(`{"t":"lock"}`) // not hers
+	b.said()
+	a.say(`{"t":"lock"}`)
+	b.until("locked", func(v *view) bool { return v.Room.Locked })
+	b.conn.CloseNow()
+	a.until("Sanne away", func(v *view) bool { return v.has(b.me) && !v.on(b.me) })
+	if _, v := enter(t, s, a.code, "", bram, "Bram"); v.Code != "locked" || len(v.Away) != 1 || v.Away[0]["name"] != "Sanne" {
+		t.Errorf("Bram: %s %s %v", v.T, v.Code, v.Away)
+	}
+	if e, v := enter(t, s, a.code, b.key, sanne, "Sanne"); v.T != "joined" || e.me != b.me {
+		t.Errorf("Sanne back: %s %s", v.T, v.Code)
+	}
+	a.say(`{"t":"unlock"}`)
+	a.until("open", func(v *view) bool { return !v.Room.Locked })
+	if _, v := enter(t, s, a.code, "", bram, "Bram"); v.T != "joined" {
+		t.Errorf("Bram: %s %s", v.T, v.Code)
+	}
+}
+
+// A full room: the place of who is away for longer than freeAfter goes to
+// a newcomer, the one away longest.
+func TestAFullRoomFreesAPlace(t *testing.T) {
+	s, h := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	ps := []*phone{a}
+	for i := 1; i < maxRiders; i++ {
+		p, _ := enter(t, s, a.code, "", fmt.Sprintf("%032d", i), fmt.Sprint("x", i))
+		ps = append(ps, p)
+	}
+	ps[3].conn.CloseNow()
+	ps[5].conn.CloseNow()
+	a.until("two away", func(v *view) bool { return v.has(ps[5].me) && !v.on(ps[3].me) && !v.on(ps[5].me) })
+	if _, v := enter(t, s, a.code, "", lotte, "Lotte"); v.Code != "full" || len(v.Away) != 2 {
+		t.Errorf("Lotte: %s %s %v", v.T, v.Code, v.Away)
+	}
+	away(h, a.code, ps[3].me, freeAfter+time.Second)
+	away(h, a.code, ps[5].me, freeAfter+time.Minute)
+	if _, v := enter(t, s, a.code, "", lotte, "Lotte"); v.T != "joined" {
+		t.Errorf("Lotte: %s %s", v.T, v.Code)
+	}
+	if v := a.until("Lotte in", func(v *view) bool { return v.Room.Riders[maxRiders-1].Name == "Lotte" }); v.has(ps[5].me) || !v.has(ps[3].me) || len(v.Room.Riders) != maxRiders {
+		t.Errorf("riders %v", v.Room.Riders)
+	}
+}
+
+// Two tabs of one browser: one person, two places. Neither puts the other
+// out, a reload keeps its place, and a tab that was closed comes back.
+func TestTwoTabs(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	b2, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	if b2.me == b.me {
+		t.Fatal("one place for two tabs")
+	}
+	a.until("both", func(v *view) bool { return v.on(b.me) && v.on(b2.me) })
+	b2.conn.CloseNow()
+	a.until("the second closed", func(v *view) bool { return !v.on(b2.me) })
+	if r, _ := enter(t, s, a.code, b.key, sanne, "Sanne"); r.me != b.me { // a reload
+		t.Error("the first lost its place")
+	}
+	if r, _ := enter(t, s, a.code, "", sanne, "Sanne"); r.me != b2.me { // the closed tab, opened again
+		t.Error("the closed tab has another place")
+	}
+	// An older app, without a person key, as before.
+	if r, _ := enter(t, s, a.code, a.key, "", "Jaap"); r.me != a.me {
+		t.Error("an older app lost its place")
+	}
+}
+
+// Going on on another screen: the phone died, the laptop asks for its
+// place, the host says yes. Its place, its role; the phone, back, is
+// someone else.
+func TestGoingOnOnAnotherScreen(t *testing.T) {
+	s, h := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	a.say(`{"t":"coach","id":"` + b.me + `"}`)
+	a.say(`{"t":"start"}`)
+	b.until("the ride", func(v *view) bool { return v.Room.Coach == b.me && v.Room.Phase == "ride" })
+	b.say(`{"t":"pos","p":[1234.5,9,9,200,90,140,0]}`)
+	b.said()
+	b.conn.CloseNow()
+	a.until("Sanne away", func(v *view) bool { return !v.on(b.me) && v.Room.Coach == b.me })
+	away(h, a.code, b.me, awayAfter+time.Second)
+	a.until("no coach", func(v *view) bool { return v.Room.Coach == "" })
+	// A newcomer with her name hears of the place.
+	l, v := enter(t, s, a.code, "", lotte, "sanne")
+	if v.T != "joined" || len(v.Away) != 1 || v.Away[0]["id"] != b.me {
+		t.Fatalf("away %v", v.Away)
+	}
+	l.say(`{"t":"leave"}`)
+	l.said()
+	// No, then yes.
+	l, v = enter(t, s, a.code, "", lotte, "Sanne", `,"as":"`+b.me+`"`)
+	if v.T != "wait" || v.Name != "Sanne" {
+		t.Fatalf("%s %s", v.T, v.Code)
+	}
+	a.until("asked", func(v *view) bool { return len(v.Room.Riders) == 2 && v.Room.Riders[1].Ask == "Sanne" })
+	a.say(`{"t":"let","id":"` + b.me + `"}`)
+	l.until("no", func(v *view) bool { return v.T == "error" && v.Code == "refused" })
+	l, _ = enter(t, s, a.code, "", lotte, "Sanne", `,"as":"`+b.me+`"`)
+	a.until("asked again", func(v *view) bool { return len(v.Room.Riders) == 2 && v.Room.Riders[1].Ask == "Sanne" })
+	a.say(`{"t":"let","id":"` + b.me + `","ok":true}`)
+	seat := l.until("the place", func(v *view) bool { return v.T == "seat" })
+	if seat.D != 1234.5 {
+		t.Errorf("from %v on the road", seat.D)
+	}
+	l.say(`{"t":"join","code":"` + seat.Code + `","key":"` + seat.Key + `","person":"` + lotte + `","rider":{"name":"Sanne"}}`)
+	if v := l.until("joined", func(v *view) bool { return v.T == "joined" }); v.You != b.me {
+		t.Errorf("another place: %s", v.You)
+	}
+	a.until("the coach on her laptop", func(v *view) bool { return v.Room.Coach == b.me && v.on(b.me) && v.Room.Riders[1].Ask == "" })
+	// The phone, charged again: its key is no longer the place's.
+	p, v := enter(t, s, a.code, b.key, sanne, "Sanne")
+	if v.T != "joined" || p.me == b.me {
+		t.Errorf("the phone: %s %s %s", v.T, v.Code, p.me)
+	}
+	if v := a.until("the phone", func(v *view) bool { return v.on(p.me) }); v.Room.Coach != b.me {
+		t.Errorf("the coach is %q", v.Room.Coach)
+	}
+	// Who asks and goes, asks no more.
+	l.conn.CloseNow()
+	a.until("away", func(v *view) bool { return !v.on(b.me) })
+	x, _ := enter(t, s, a.code, "", bram, "Sanne", `,"as":"`+b.me+`"`)
+	a.until("asked", func(v *view) bool { return v.Room.Riders[1].Ask == "Sanne" })
+	x.conn.CloseNow()
+	a.until("no longer", func(v *view) bool { return v.Room.Riders[1].Ask == "" })
 }

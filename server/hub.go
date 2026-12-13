@@ -182,6 +182,7 @@ type client struct {
 	quit  context.CancelFunc
 	room  *room  // set by the reader alone
 	rider *rider // ...
+	asked *room  // ... where it asks for a place (join as)
 }
 
 func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
@@ -214,6 +215,9 @@ func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
 	c.read(ctx)
 	if c.room != nil {
 		c.room.gone(c)
+	}
+	if c.asked != nil {
+		c.asked.unask(c)
 	}
 	cancel()
 	conn.CloseNow()
