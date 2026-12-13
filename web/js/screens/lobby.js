@@ -2,6 +2,7 @@
 import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { PACES } from '../engine/company.js';
+import { finishLine, finishes, roadKey } from '../engine/race.js';
 import { build, pack, parseGpx, unpack } from '../engine/route.js';
 import { WORKOUTS, fromZwo, length, load, watts } from '../engine/workout.js';
 import { leaveRoom } from '../main.js';
@@ -24,6 +25,10 @@ function planBoard(app, ctx) {
   const most = w && watts(myFtp(), top(w), { map: me.map });
   const guess = me.ftp ? '' : T(' (je FTP is geschat)', ' (your FTP is estimated)');
   const pace = PACES.includes(plan.pace) ? plan.pace : 0;
+  const line = train ? 0 : finishLine(plan.finish, road);
+  // My best time on this road, shown before the start: a lap, or up to its end.
+  const rec = road && (store.get('records') || {})[roadKey(plan.route, road)];
+  const best = rec ? T(`. Jouw beste ${road.loop ? 'ronde' : 'tijd'}: ${fmt.time(rec.secs)}`, `. Your best ${road.loop ? 'lap' : 'time'}: ${fmt.time(rec.secs)}`) : '';
   const pick = (text, sub, art, fn) => h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? fn : null },
     h('span', { class: 'grow' }, h('b', {}, text), h('small', {}, sub)), art, can && h('em', {}, T('Wijzig', 'Change')));
   return [
@@ -36,9 +41,23 @@ function planBoard(app, ctx) {
       () => workoutSheet(app, x => set({ ...plan, workout: x }))),
     train && w?.test && testInfo(solo),
     pick(road ? road.name : T('Open weg', 'Open road'), road
-      ? T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`)
+      ? T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) + best
       : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
       () => routeSheet(app, ctx.setRoad)),
+    // A race: to a line, after laps or kilometres. It rides on real watts
+    // and kilos, unless equal effort is put on again.
+    can && !train && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Finish', 'Finish')),
+      h('small', {}, line ? T(`Een wedstrijd van ${fmt.km(line)} km: wie is het eerst binnen?`, `A race of ${fmt.km(line)} km: who is in first?`)
+        : T('Geen: je rijdt tot je stopt', 'None: you ride until you stop'))),
+      stepper(T('Finish', 'Finish'), finishText(plan.finish, road), x => {
+        const all = finishes(road);
+        const f = all[Math.min(all.length - 1, Math.max(0, all.findIndex(o => same(o, plan.finish)) + x))];
+        set({ ...plan, finish: f || undefined, ...(f && !line ? { even: false } : {}) });
+      }, { small: true })),
+    !can && !train && line > 0 && h('p', { class: 'hint' }, T(`Een wedstrijd: de finish is na ${finishText(plan.finish, road)}, ${fmt.km(line)} km.`,
+      `A race: the finish is after ${finishText(plan.finish, road)}, ${fmt.km(line)} km.`)),
+    !train && line > 0 && plan.even && h('p', { class: 'hint' }, T('Met gelijke inzet telt ieders eigen FTP: eerlijk als die klopt. De uitslag zegt wiens FTP geschat is.',
+      'With equal effort everyone’s own FTP counts: fair when it is right. The result says whose FTP is estimated.')),
     can && (solo || !train) && toggle(T('Gelijke inzet', 'Equal effort'),
       solo ? T('Aan: je snelheid volgt je inzet, niet je gewicht. Uit: echte watts en kilo’s, dus je gewicht telt.',
       'On: your speed follows your effort, not your weight. Off: real watts and kilos, so your weight counts.')
@@ -62,6 +81,15 @@ function planBoard(app, ctx) {
       stepper(T('Tempo van de rijmaatjes', 'Pace of the company'), pace ? fmt.num(pace, 1) : T('zoals jij', 'like you'),
         x => set({ ...plan, pace: PACES[Math.min(PACES.length - 1, Math.max(0, PACES.indexOf(pace) + x))] }), { small: true, name: pace ? 'W/kg' : '' })),
   ];
+}
+
+// An end of a ride in a few words.
+const same = (a, b) => (a?.laps || 0) === (b?.laps || 0) && (a?.km || 0) === (b?.km || 0);
+function finishText(f, road) {
+  if (!finishLine(f, road)) return T('geen', 'none');
+  if (f.km) return `${f.km} km`;
+  if (road.loop) return f.laps === 1 ? T('1 ronde', '1 lap') : T(`${f.laps} ronden`, `${f.laps} laps`);
+  return f.laps === 1 ? T('het eind', 'the end') : f.laps === 2 ? T('heen en terug', 'there and back') : `${f.laps}×`;
 }
 
 const plain = w => ({ name: nameOf(w), steps: w.steps, ...(w.test ? { test: true } : {}) });

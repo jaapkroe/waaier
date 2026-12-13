@@ -21,6 +21,30 @@ test('the gap in seconds: the distance at the speed of the one behind', () => {
   assert.equal(X.leads(me, [{ d: 300 }]), false, 'alone up the road is not leading a group');
 });
 
+test('the gap at one spot: how long ago the one ahead was where the one behind is, which a hill does not stretch', () => {
+  const trail = new X.Trail();
+  const short = new X.Trail(5);
+  // 10 m/s, then up a hill at 4 m/s from 100 m on.
+  for (let t = 0; t <= 30; t += 0.5) [trail, short].forEach(x => x.add(t <= 10 ? t * 10 : 100 + (t - 10) * 4, t));
+  assert.deepEqual([trail.d.length, short.d.length], [31, 5], 'a point a second, the last ones');
+  near(trail.when(170), 27.5, 1e-9, 'between two points');
+  assert.equal(short.when(150), null, 'before what it keeps');
+  assert.equal(trail.when(190), null, 'beyond where it is');
+  const ahead = { d: 180, speed: 4, trail };
+  // 10 s behind, on the flat at 10 m/s: 100 m apart, not 25 s.
+  near(X.gap(ahead, { d: 140, speed: 10 }, 30), 10, 1e-9);
+  assert.equal(X.gap(ahead, { d: 140, speed: 10 }), 4, 'without the time now: the distance at its speed');
+  assert.equal(X.gap(ahead, { d: 60, speed: 10 }, 30), 24);
+  assert.equal(X.gap({ ...ahead, trail: short }, { d: 60, speed: 10 }, 30), 12, 'beyond the trail: the distance at its speed');
+  const { ahead: a } = X.around({ d: 140, speed: 10 }, [ahead], 30);
+  near(a.secs, 10, 1e-9, 'around() too');
+  trail.add(185, 31);
+  trail.add(184, 31.4);
+  assert.equal(trail.d.at(-1), 185, 'a step back (a late position) is no point');
+  trail.add(5, 40);
+  assert.deepEqual([trail.d, trail.t], [[5], [40]], 'back at the start: a new trail');
+});
+
 test('a finish after laps or kilometres', () => {
   const loop = roads.zevenheuvelen;
   const road = roads.alpe;
@@ -85,6 +109,12 @@ test('times over a lap, a climb, the sprint and to the finish', () => {
   assert.deepEqual(seen.map(e => e.id), ['k1', 's']);
 });
 
+test('the result: who is in first, the gaps, and who is not in yet', () => {
+  const res = X.result([{ id: 'a', times: { k1: 80 } }, { id: 'b', times: { fin: 612.5 } }, { id: 'c', times: { fin: 600 } }, { id: 'd' }]);
+  assert.deepEqual(res.map(r => [r.id, r.place, r.secs, r.behind]), [['c', 1, 600, 0], ['b', 2, 612.5, 12.5], ['a', 0, 0, 0], ['d', 0, 0, 0]]);
+  assert.deepEqual(X.ranking([{ id: 'a', times: { k1: 80 } }, { id: 'b', times: { k1: 75, fin: 1 } }, { id: 'c', times: {} }], 'k1').map(r => [r.id, r.secs]), [['b', 75], ['a', 80]]);
+});
+
 test('records: the best per road, and a PR only when one is beaten', () => {
   const book = {};
   assert.equal(X.roadKey('cauberg', roads.cauberg), 'cauberg');
@@ -106,8 +136,8 @@ test('weeks in a row and what riding earns', () => {
   const ride = (t, dist, meta = {}) => ({ id: t, stats: { dist }, meta });
   const rides = [
     ride(day(2026, 11, 2), 40000), ride(day(2026, 11, 9), 40000, { partners: ['Sanne'] }),
-    ride(day(2026, 11, 16), 30000, { race: { place: 2, of: 3 }, prs: [{ pr: false }] }),
-    ride(day(2026, 11, 23), 20000, { race: { place: 1, of: 1 }, prs: [{ pr: true }] }),
+    ride(day(2026, 11, 16), 30000, { race: { place: 2, of: 3 }, records: [{ pr: false }] }),
+    ride(day(2026, 11, 23), 20000, { race: { place: 1, of: 1 }, records: [{ pr: true }] }),
     ride(day(2026, 11, 30), 10000, { race: { place: 1, of: 4 } }),
   ];
   const got = X.earned(rides.reverse());

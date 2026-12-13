@@ -4,6 +4,7 @@ import { sensors } from './ble/sensors.js';
 import { Company, companyEffort, lastMinute, pickRiders } from './engine/company.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE } from './engine/physics.js';
+import { Splits, Trail, finishLine, record, result, roadKey, segments } from './engine/race.js';
 import { Ride } from './engine/ride.js';
 import { spot } from './engine/route.js';
 import * as W from './engine/workout.js';
@@ -33,7 +34,7 @@ export class Session {
     this.workout = W.valid(plan.workout) ? plan.workout : null;
     this.rideNo = solo ? 0 : net.room.ride;
     if (solo) {
-      this.local = { riders: [{ id: 'me', ...profile(), on: true }], host: 'me', coach: '', clock: { pos: 0, at: Date.now() + 3000, run: true, level: 1 } };
+      this.local = { riders: [{ id: 'me', ...profile(), on: true, times: {} }], host: 'me', coach: '', clock: { pos: 0, at: Date.now() + 3000, run: true, level: 1 } };
     }
     this.you = solo ? 'me' : net.you;
     this.begins = this.clock.at;
@@ -50,12 +51,21 @@ export class Session {
     this.others = [];
     this.company = null;
     this.avg = null; // my effort over the last minute or so, of FTP
+    // A race: a line to cross, and times over the stretches of the road, mine
+    // and the company's; not in a workout. And the record book on this device.
+    this.finish = this.workout ? 0 : finishLine(plan.finish, route);
+    this.segs = this.workout ? [] : segments(route);
+    this.road = roadKey(plan.route, route);
+    this.times = {};   // mine in this ride: at the finish, the best over each stretch
+    this.records = []; // each time of mine, and what it was in the book: {id, secs, was, pr}
+    this.news = [];    // ... for the screen to say
+    this.trails = new Map(); // id: where each one was when, for the gaps
     const live = store.get('live');
     const again = live && !solo && live.code === net.code && live.ride === this.rideNo;
     this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), est: !me.ftp, kg: me.kg, name: this.title(), road: route?.name || '', code: solo ? '' : net.code });
     this.ride = new Ride({ ftp: myFtp(), kg: me.kg, even: !!plan.even, together: true, d: null });
     this.from = again ? live.d : 0; // where the app was before it was reloaded
-    if (again) this.leadSecs = live.lead || 0;
+    if (again) Object.assign(this, { leadSecs: live.lead || 0, times: live.times || {}, records: live.records || [] });
     // A test is watched from the start, the countdown too: who comes in
     // past its first stairs missed them.
     if (this.test) this.watch = new W.RampWatch(this.workout, this.clock, this.now(), { joined: !again });
@@ -70,6 +80,7 @@ export class Session {
   get clock() { return (this.solo ? this.local : net.room).clock; }
   now() { return this.solo ? Date.now() : net.now(); }
   get wait() { return Math.max(0, (this.begins - this.now()) / 1000); }
+  get since() { return (this.now() - this.begins) / 1000; }
   get elapsed() { return W.elapsed(this.clock, this.now()); }
   get leads() { const r = this.room; return r.coach ? r.coach === this.you : r.host === this.you; }
   get erg() { return !!this.workout && me.erg && sensors.controls; }
@@ -137,7 +148,55 @@ export class Session {
     const line = this.room.riders.filter(r => !r.bot);
     const i = Math.max(0, line.findIndex(r => r.id === this.you));
     this.ride.d = this.company ? 7.7 : riding.length ? Math.max(this.from, Math.min(...riding.map(o => o.d)) - 3) : this.from || 8 + (line.length - 1 - i) * 2.3;
+    const timer = d => (this.workout ? null : new Splits(this.route, { finish: this.finish, segs: this.segs, start: { d, t: this.since } }));
+    this.splits = timer(this.ride.d);
+    this.botSplits = this.company?.bots.map(b => timer(b.ride.d));
     return true;
+  }
+
+  // A time of mine: to the room, as the best of this ride; and to the record
+  // book, the screen told what it was before.
+  #timed({ id, secs }) {
+    secs = round(secs, 1);
+    if (id !== 'lap' && !(this.times[id] <= secs)) {
+      this.times[id] = secs;
+      if (this.solo) this.local.riders[0].times = { ...this.times };
+      else net.send({ t: 'time', id, x: secs });
+    }
+    const book = store.get('records') || {};
+    const was = record(book, id === 'lap' ? this.road : id === 'fin' ? `${this.road}:fin:${this.finish}` : `${this.road}:${id}`, secs);
+    store.set('records', book);
+    this.records.push({ id, secs, ...was });
+    this.news.push({ id, secs, ...was });
+  }
+
+  // The company's times, as the room keeps everyone's.
+  #botTimed(id, { id: k, secs }) {
+    const r = this.local.riders.find(x => x.id === id);
+    if (k !== 'lap' && r && !(r.times?.[k] <= secs)) r.times = { ...r.times, [k]: round(secs, 1) };
+  }
+
+  // Everyone in the race as the screen shows it: me and who rides on the
+  // road, and who has finished and rides no more: [{id, d, speed, name,
+  // color, est, times, fin, trail, me}].
+  get racers() {
+    const r = this.ride;
+    const on = [{ id: this.you, d: r.d ?? 0, speed: r.speed, me: true }, ...this.others.filter(o => o.v > 0.5 || o.d > 30)];
+    const gone = this.room.riders.filter(x => x.times?.fin > 0 && !on.some(o => o.id === x.id)).map(x => ({ id: x.id, d: this.finish, speed: 0 }));
+    return [...on, ...gone].map(o => {
+      const x = this.room.riders.find(y => y.id === o.id);
+      const times = o.me ? { ...x?.times, ...this.times } : x?.times || {};
+      return { ...o, name: x?.name || '?', color: x?.color, est: !!x?.est, times, fin: times.fin || 0, trail: this.trails.get(o.id) };
+    });
+  }
+
+  // The race for the results: where the line was, equal effort or not, the
+  // stretches, and each one's times; place and of: mine, and how many rode.
+  race() {
+    if (!this.finish && !this.segs.length) return null;
+    const riders = this.racers.map(({ id, name, color, est, times, me: mine }) => ({ id, name, color, est, times, ...(mine ? { me: true } : {}) }));
+    const res = result(riders);
+    return { line: this.finish, even: !!this.plan.even, ride: this.rideNo, segs: this.segs, riders, place: res.find(x => x.me)?.place || 0, of: riders.length };
   }
 
   tick() {
@@ -152,6 +211,8 @@ export class Session {
     const riding = this.rec.samples.length;
     this.ride.together = !!this.plan.together || !!this.workout || riding < NEUTRAL;
     const effort = this.company && companyEffort({ at: this.workout && W.at(this.workout, this.elapsed), avg: this.avg, secs: riding });
+    const d0 = this.ride.d;
+    const bots = this.company?.bots.map(b => b.ride.d);
     while (dt > 0) {
       const step = Math.min(0.1, dt);
       const r = this.ride;
@@ -159,6 +220,16 @@ export class Session {
       this.ride.step(step, { power: s.power || 0, grade: this.grade, others: this.others });
       dt -= step;
     }
+    // The times of what was ridden meanwhile: from the last tick to now.
+    const t1 = this.since;
+    const t0 = this.at ?? t1;
+    this.at = t1;
+    for (const o of [{ id: this.you, d: this.ride.d }, ...this.others]) {
+      if (!this.trails.has(o.id)) this.trails.set(o.id, new Trail());
+      this.trails.get(o.id).add(o.d, t1);
+    }
+    for (const e of this.splits?.step(d0, this.ride.d, t0, t1) || []) this.#timed(e);
+    this.company?.bots.forEach((b, i) => { for (const e of this.botSplits[i]?.step(bots[i], b.ride.d, t0, t1) || []) this.#botTimed(b.id, e); });
     this.secs += (t - (this.lastSec || t)) / 1000;
     this.lastSec = t;
     while (this.secs >= 1) { this.secs -= 1; this.#second(s); }
@@ -213,7 +284,9 @@ export class Session {
       this.step = goal.at.i;
     }
     if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d)) });
-    if (this.rec.samples.length % 10 === 9) store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs });
+    if (this.rec.samples.length % 10 === 9) {
+      store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, times: this.times, records: this.records });
+    }
   }
 
   // Why a test gives no FTP: '' when it does.
@@ -226,7 +299,9 @@ export class Session {
     clearInterval(this.timer);
     sensors.drive({ grade: 0, kg: me.kg, cf: 1 });
     const test = this.test || !!this.why ? { test: true, ...(this.testOff ? { off: this.testOff } : {}), ...(this.watch?.top ? { top: true } : {}) } : {};
-    return keep(this.rec, { lead: this.leadSecs, ...test, partners: this.room?.riders.filter(r => r.id !== this.you && !r.bot).map(r => r.name) || [] });
+    const race = this.race();
+    return keep(this.rec, { lead: this.leadSecs, ...test, partners: this.room?.riders.filter(r => r.id !== this.you && !r.bot).map(r => r.name) || [],
+      ...(race ? { race } : {}), ...(this.records.length ? { records: this.records } : {}) });
   }
 }
 

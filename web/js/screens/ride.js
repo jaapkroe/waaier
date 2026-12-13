@@ -1,13 +1,14 @@
 // On the bike. Big numbers, few buttons, nothing to aim at.
 import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
+import { around, leads, standings } from '../engine/race.js';
 import { spot } from '../engine/route.js';
 import { afterStairs, hrZone, judge, length, powerMargin, stairsOf, startOf, zone } from '../engine/workout.js';
 import { profileSheet } from './me.js';
 import { net } from '../net.js';
 import { GEARS, myFtp, myMaxHr } from '../session.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, icon, inkOn, note, sheet, stepper } from '../ui.js';
+import { JERSEYS, T, ZONES, beep, btn, choice, fill, fmt, h, icon, inkOn, note, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
 import { Meter } from '../view/meter.js';
 import { Google, Street } from '../view/street.js';
@@ -54,6 +55,8 @@ export function rideScreen(app) {
   const by = h('small', { class: 'by' });
   const count = h('div', { class: 'count', 'aria-live': 'assertive' });
   const hint = h('div', { class: 'shelter', 'aria-live': 'off' });
+  // The race: my place, who is just ahead and behind and how far in seconds, the line.
+  const race = h('div', { class: 'race' });
   const faces = h('div', { class: 'faces' });
   const power = h('strong', { class: 'power' }, '0');
   const powerUnit = h('span', {}, 'W');
@@ -75,14 +78,14 @@ export function rideScreen(app) {
   const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route) });
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   // The road's heights, when it has them: where I am, and what comes.
-  const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z) }) : null;
+  const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z), finish: s.finish }) : null;
   // Over the picture, top right: the settings (3D or 2D and the meter are there).
   const tools = h('div', { class: 'tools' }, gear);
   // The picture fills the screen; all else lies over it.
   const scene = h('div', { class: 'scene' }, streetEl, worldEl);
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') },
     scene,
-    h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, course?.el, callEl, tools),
+    h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, race, course?.el, callEl, tools),
     faces, h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim),
       h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h', 'speed'), metric('km', 'km', 'dist'))),
     planEl, h('div', { class: 'controls' }, coachEl, acts));
@@ -338,6 +341,63 @@ export function rideScreen(app) {
     return '';
   }
 
+  // ---------- the race ----------
+
+  const nth = n => T(`${n}e`, n + (Math.floor(n / 10) % 10 === 1 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'));
+  const secsOf = x => (x < 60 ? `${Math.round(x)} s` : fmt.time(x));
+  const far = m => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : fmt.km(m, 1) + ' km');
+  const stretch = x => (x.kind === 'sprint' ? T('Sprint', 'Sprint') : T(`Klim ${x.id.slice(1)}`, `Climb ${x.id.slice(1)}`));
+  let raceKey = '';
+  let toldLead = false; // what leading is, said once a ride
+  let wasLead = false;
+
+  // The box top left: my place of how many, the gaps to the riders just
+  // ahead and behind, the line, a climb or sprint under way. What I do at
+  // the front, for the line over the road: 'pass', 'lead' or ''.
+  function racing() {
+    const all = s.racers;
+    const mine = all.find(o => o.me);
+    const rest = all.filter(o => !o.me);
+    const at = s.splits?.now(s.since)[0];
+    // In a workout everyone is kept together: no race.
+    if (s.workout || s.ride.d == null || (!rest.length && !s.finish && !at)) { fill(race); raceKey = ''; return ''; }
+    const place = standings(all).indexOf(mine) + 1;
+    const { ahead, behind } = around(mine, rest, s.since);
+    const gapOf = (o, up) => o && h('span', { class: 'gap' }, icon(up ? 'up' : 'down'), h('b', {}, o.name),
+      o.secs < 1 ? (up ? T('in het wiel', 'on the wheel') : T('in je wiel', 'on your wheel')) : secsOf(o.secs));
+    const lines = mine.fin ? [h('strong', {}, rest.length ? T(`Binnen: ${nth(place)} van ${all.length}`, `In: ${nth(place)} of ${all.length}`)
+      : T('Binnen', 'In')), h('span', {}, fmt.time(mine.fin))]
+      : [rest.length > 0 && h('strong', {}, T(`${nth(place)} van ${all.length}`, `${nth(place)} of ${all.length}`)), gapOf(ahead, true), gapOf(behind, false),
+        s.finish > 0 && h('span', {}, T(`finish over ${far(s.finish - mine.d)}`, `finish in ${far(s.finish - mine.d)}`)),
+        at && h('span', {}, `${stretch(at)} · ${fmt.time(at.secs)}`)];
+    const key = lines.map(x => x?.textContent || '').join('|');
+    if (key !== raceKey) { raceKey = key; fill(race, lines); }
+    if (mine.fin) return '';
+    const near = rest.some(o => !o.fin && o.d > mine.d && o.d - mine.d < 40);
+    return s.ride.passing && near ? 'pass' : leads(mine, rest) ? 'lead' : '';
+  }
+
+  // What the ride says of itself: the finish, a record, a climb or sprint done.
+  function news() {
+    for (const n of s.news.splice(0)) {
+      const was = n.pr ? T(`, ${secsOf(n.was - n.secs)} sneller dan je record.`, `, ${secsOf(n.was - n.secs)} faster than your record.`)
+        : n.was ? T(`. Je record: ${fmt.time(n.was)}.`, `. Your record: ${fmt.time(n.was)}.`) : '.';
+      if (n.id === 'fin') {
+        const all = s.racers;
+        const place = standings(all).findIndex(o => o.me) + 1;
+        const time = fmt.time(n.secs);
+        note((all.length > 1 ? T(`Finish! Je bent ${nth(place)} van ${all.length}, in ${time}`, `Finish! You are ${nth(place)} of ${all.length}, in ${time}`)
+          : T(`Finish! In ${time}`, `Finish! In ${time}`)) + was, { ms: 9000 });
+        beep(true);
+      } else if (n.id === 'lap') {
+        if (n.pr) note(T(`Record! Een ronde in ${fmt.time(n.secs)}`, `Record! A lap in ${fmt.time(n.secs)}`) + was, { ms: 8000 });
+      } else {
+        const x = s.segs.find(o => o.id === n.id);
+        if (x) note(`${n.pr ? T('Record! ', 'Record! ') : ''}${stretch(x)}: ${fmt.time(n.secs)}${was}`, { ms: 8000 });
+      }
+    }
+  }
+
   function numbers() {
     if (!s.room) return;
     const state = sensors.slots.trainer?.state;
@@ -436,7 +496,12 @@ export function rideScreen(app) {
       course.update({ d: r.d || 0, vam });
       const o = course.outlook;
       const here = `${o.lap} ${o.back}`;
-      if (lap && here !== lap && r.speed > 0.5) {
+      // To a finish: how many laps to go, the last one said.
+      const left = s.finish > (r.d || 0) ? Math.ceil((s.finish - r.d) / s.route.total - 0.001) : 0;
+      if (lap && here !== lap && r.speed > 0.5 && left) {
+        note(left === 1 ? T('Laatste ronde!', 'Last lap!') : o.back ? T('Eind van de route: nu terug naar de finish.', 'End of the route: now back to the finish.')
+          : T(`Ronde ${o.lap - 1} klaar. Nog ${left} te gaan.`, `Lap ${o.lap - 1} done. ${left} to go.`), { ms: 5000 });
+      } else if (lap && here !== lap && r.speed > 0.5 && !s.finish) {
         note(o.back ? T('Eind van de route: je rijdt hem nu terug, tot je stopt.', 'End of the route: you now ride it back, until you stop.')
           : s.route.loop ? T(`Ronde ${o.lap - 1} klaar. De route gaat rond tot je stopt.`, `Lap ${o.lap - 1} done. The route goes round until you stop.`)
             : T('Terug bij de start: je rijdt hem weer heen.', 'Back at the start: you ride it out again.'), { ms: 5000 });
@@ -444,8 +509,11 @@ export function rideScreen(app) {
       lap = here;
     }
 
+    // The one at the front, ringed yellow, as on the profile.
+    const head = s.others.length ? [{ id: s.you, d: r.d ?? 0 }, ...s.others].reduce((a, b) => (b.d > a.d ? b : a)).id : '';
     for (const tile of faces.children) {
       const id = tile.dataset.id;
+      tile.classList.toggle('first', id === head);
       const p = id === s.you ? { power: w, hr: v.hr } : s.others.find(o => o.id === id);
       const rider = s.room.riders.find(x => x.id === id);
       const live = tile.querySelector('.live');
@@ -464,12 +532,24 @@ export function rideScreen(app) {
     if (!line && fixed && ms - fixed < 3000) line = T('Goed zo, weer op doel.', 'Good, on target again.');
     const saved = Math.round((1 - r.cf) * 100);
     if (!line && !s.workout && s.others.length && saved > 10) line = T(`${saved}% uit de wind`, `${saved}% less wind`);
+    // On the way to the front, or at it: the wind is yours. What that means, once.
+    const front = racing();
+    news();
+    const lead = !line && front ? (front === 'lead' ? T('Jij trekt', 'You lead') : T('Je gaat naar voren', 'You go to the front')) : '';
+    if (lead) line = lead;
+    if (front === 'lead' && !wasLead && !toldLead && s.wait === 0) {
+      toldLead = true;
+      note(T('Jij trekt: de anderen zitten in je wiel. Kop afgeven? Rij een paar tellen duidelijk rustiger, dan komt de volgende erlangs.',
+        'You lead: the others sit on your wheel. Hand it over? Ride clearly easier for a few seconds, and the next one comes past.'), { ms: 9000 });
+    }
+    wasLead = front === 'lead';
     // Else the coach's last word, once its note is gone.
     const quiet = !line && said && !document.getElementById('note').classList.contains('show');
     if (quiet) line = said;
     if (hint.textContent !== line) hint.textContent = line;
     hint.classList.toggle('warn', !!told);
     hint.classList.toggle('said', !!quiet);
+    hint.classList.toggle('lead', !!lead);
 
     if (s.wait > 0) count.textContent = Math.ceil(s.wait);
     else if (count.textContent) {
@@ -490,7 +570,14 @@ export function rideScreen(app) {
               'The trainer follows the workout; the slope only sets your speed. Other? Choose it in Settings.')
             : T('De trainer volgt de route: je voelt de helling en trapt je doel zelf.',
               'The trainer follows the route: you feel the slope and ride your target yourself.'));
-        [guessed, follows].filter(Boolean).forEach((text, i) => setTimeout(() => { if (el.isConnected) note(text, { ms: 8000 }); }, i * 8000));
+        // The time to beat, at the start: to this finish, or of a lap.
+        const book = store.get('records') || {};
+        const fin = s.finish && book[`${s.road}:fin:${s.finish}`];
+        const lapRec = !s.workout && s.route?.lat && book[s.road];
+        const best = fin ? T(`Jouw record tot deze finish: ${fmt.time(fin.secs)}. Succes!`, `Your record to this finish: ${fmt.time(fin.secs)}. Good luck!`)
+          : lapRec && T(`Jouw beste ${s.route.loop ? 'ronde' : 'tijd'} hier: ${fmt.time(lapRec.secs)}. Succes!`,
+            `Your best ${s.route.loop ? 'lap' : 'time'} here: ${fmt.time(lapRec.secs)}. Good luck!`);
+        [guessed, follows, best].filter(Boolean).forEach((text, i) => setTimeout(() => { if (el.isConnected) note(text, { ms: 8000 }); }, i * 8000));
       }
     }
   }

@@ -27,8 +27,10 @@ const length = m => (m < 1000 ? `${m} m` : `${m / 1000} km`);
 
 export class Course {
   // route: with heights. zoom: 'close', 'near' or 'all'; changed(zoom) after a tap.
-  constructor(route, { zoom = 'near', changed } = {}) {
+  // finish: where the ride ends, in metres from the start; 0 for no end.
+  constructor(route, { zoom = 'near', changed, finish = 0 } = {}) {
     this.route = route;
+    this.finish = finish;
     this.zoom = NEXT[zoom] ? zoom : 'near';
     this.canvas = h('canvas', { 'aria-hidden': 'true' });
     this.left = h('span', { class: 'c-left' });
@@ -116,6 +118,9 @@ export class Course {
     g.stroke();
     const height = x => { const f = (x / w) * (e.length - 1); const i = Math.max(0, Math.min(e.length - 2, Math.floor(f))); return yOf(e[i] + (e[i + 1] - e[i]) * (f - i)); };
     this.#scale(g, w, hgt, wide);
+    // The finish: a chequered post across the road, where it is in view.
+    const fx = this.finish > 0 && (z ? xOf(this.finish) : (place(r, this.finish).x / r.total) * w);
+    if (fx !== false && fx >= 0 && fx <= w) flag(g, Math.min(w - 4, Math.max(4, fx)), hgt);
     // The riders, a dot each with the first letter of the name, on the road,
     // the first ringed yellow and me ringed dark. Too close together to tell
     // apart, they lie side by side as beads, front on the right, about where
@@ -190,6 +195,17 @@ export function beads(dots, gap, lo = -Infinity, hi = Infinity) {
   for (let i = 1; i < out.length; i++) out[i].x = Math.max(out[i].x, out[i - 1].x + gap);
   for (let i = out.length - 2; i >= 0; i--) out[i].x = Math.min(out[i].x, out[i + 1].x - gap);
   return out;
+}
+
+// A finish post: black and white squares from the road to the top.
+function flag(g, x, hgt) {
+  const sq = 4;
+  for (let y = 0, i = 0; y < hgt; y += sq, i++) {
+    g.fillStyle = i % 2 ? '#fff' : INK;
+    g.fillRect(x - sq, y, sq, sq);
+    g.fillStyle = i % 2 ? INK : '#fff';
+    g.fillRect(x, y, sq, sq);
+  }
 }
 
 function dot(g, x, y, r, fill, ring, letter, me) {
