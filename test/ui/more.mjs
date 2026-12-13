@@ -72,6 +72,23 @@ try {
   assert.match(await dial.innerText(), /^295 W\s+geschat$/, '3.9 W/kg of 75 kg');
   assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
   console.log('ok  the settings afterwards: the FTP one number, the level one plain choice that guesses it again');
+  // Another language: the screen and the settings anew, the page is not
+  // reloaded, so the demo trainer stays on.
+  await v.page.keyboard.press('Escape');
+  await demo(v.page);
+  await v.page.getByRole('button', { name: /^Vast/ }).click();
+  await v.page.getByRole('radio', { name: 'English' }).click();
+  await v.page.getByRole('dialog', { name: 'Settings' }).waitFor({ timeout: 3000 });
+  assert.equal(await v.page.getByRole('radio', { name: 'English' }).getAttribute('aria-checked'), 'true');
+  await v.page.keyboard.press('Escape');
+  await v.page.getByRole('button', { name: /Ride together/ }).waitFor({ timeout: 3000 });
+  assert.equal(await v.page.evaluate(() => document.documentElement.lang), 'en');
+  assert.ok(await v.page.evaluate(async () => !!(await import('/js/ble/sensors.js')).sensors.demo), 'the demo trainer still on');
+  await v.page.getByRole('button', { name: 'Demo trainer' }).waitFor();
+  await v.page.getByRole('button', { name: /^Vast/ }).click();
+  await v.page.getByRole('radio', { name: 'Nederlands' }).click();
+  await v.page.getByRole('dialog', { name: 'Instellingen' }).waitFor({ timeout: 3000 });
+  console.log('ok  another language without reloading: the screen and the settings anew, the demo trainer still on');
 
   // Who had open photos before they were a choice ('free', unasked): off
   // now, asked once; the settings say what each choice sends where.

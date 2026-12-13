@@ -24,6 +24,7 @@ function go(name, arg, { push = true } = {}) {
   shown?.close?.();
   document.querySelectorAll('dialog').forEach(d => d.close());
   app.screen = name;
+  app.arg = arg;
   document.body.dataset.screen = name;
   shown = SCREENS[name](app, arg);
   root.replaceChildren(shown.el);

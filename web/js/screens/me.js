@@ -24,7 +24,7 @@ const LEVEL = () => ({
 // riding: on the bike, only what matters there;
 // world: the route has a 3D world.
 export function profileSheet(app, { first = false, then, riding = false, world = false } = {}) {
-  sheet(first ? T('Eerst even over jou', 'First, about you') : T('Instellingen', 'Settings'), (draw, close) => {
+  return sheet(first ? T('Eerst even over jou', 'First, about you') : T('Instellingen', 'Settings'), (draw, close) => {
     const set = patch => { changeMe(patch); draw(); };
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'), 'aria-label': T('Je naam', 'Your name'), oninput: () => changeMe({ name: name.value.trim() }) });
     const number = (key, label, lo, hi, unit, o) => dial({ label, named: false, get: () => me[key], set: v => changeMe({ [key]: Math.round(v) }), lo, hi, show: v => [v + unit], ...o });
@@ -116,7 +116,15 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         h('p', { class: 'hint' }, T('Dit alles ook onderweg: met de knop rechtsboven, of tik op je eigen naam.', 'All this on the way too: with the button top right, or tap your own name.')),
         app.config.strava && h('div', { class: 'field' }, h('b', {}, 'Strava'), linked() ? btn(T('Ontkoppelen', 'Disconnect'), () => { unlink(); draw(); }) : btn(T('Koppelen', 'Connect'), connect)),
         app.config.endurain && h('div', { class: 'field' }, h('b', {}, 'Endurain'), endurain.linked() ? btn(T('Ontkoppelen', 'Disconnect'), () => { endurain.unlink(); draw(); }, { 'aria-label': T('Endurain ontkoppelen', 'Disconnect Endurain') }) : btn(T('Koppelen', 'Connect'), () => endurainSheet(app, draw), { 'aria-label': T('Endurain koppelen', 'Connect Endurain') })),
-        h('div', { class: 'field' }, h('b', {}, T('Taal', 'Language')), choice(T('Taal', 'Language'), [['nl', 'Nederlands'], ['en', 'English']], lang(), v => { store.set('lang', v); location.reload(); })),
+        // Another language: the screen and this sheet anew, not the page, so
+        // a trainer, the demo one too, a group and a call stay as they are.
+        h('div', { class: 'field lang' }, h('b', {}, T('Taal', 'Language')), choice(T('Taal', 'Language'), [['nl', 'Nederlands'], ['en', 'English']], lang(), v => {
+          if (v === lang()) return;
+          store.set('lang', v);
+          document.documentElement.lang = v;
+          app.go(app.screen, app.arg, { push: false });
+          profileSheet(app).querySelector('.lang').scrollIntoView({ block: 'center' });
+        })),
         h('h3', {}, T('Wat gaat waarheen', 'What goes where')), where(app),
       ],
     ];
