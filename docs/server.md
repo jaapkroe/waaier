@@ -38,8 +38,11 @@ when it is not set, nobody when it is empty. From a trusted proxy it takes
 the last address in `X-Forwarded-For` that is not a trusted proxy itself
 (the last one of all when they all are, as with `0.0.0.0/0,::/0`), else
 `X-Real-IP`. Nginx Proxy Manager, Caddy and Traefik all add the client's
-address last. Anyone else's headers are ignored: they could name any
-address, and so dodge the limits.
+address last. A proxy that sets only `X-Real-IP` passes on the client's own
+`X-Forwarded-For`, which then counts: with nginx of your own,
+`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. `X-Real-IP`
+does not go first, as Caddy passes on a client's own. Anyone else's headers
+are ignored: they could name any address, and so dodge the limits.
 
 **STUN and TURN.** A call needs a STUN server, which sees the address of
 every caller, and where two cannot reach each other a TURN server, which

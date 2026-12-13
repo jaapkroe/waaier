@@ -10,7 +10,8 @@ services:
     #build: { context: .., dockerfile: Containerfile }
     restart: unless-stopped
     # Only the reverse proxy may reach this, so the address it names counts
-    # (X-Forwarded-For, X-Real-IP) wherever it comes from.
+    # wherever it comes from: it must set X-Forwarded-For or add to it
+    # (README); X-Real-IP counts only without one.
     ports:
       - 127.0.0.1:8111:8111
     environment:

@@ -111,7 +111,10 @@ in Dutch and English, to adapt and put online.
 address, which the limits count. The server believes `X-Forwarded-For` and
 `X-Real-IP` only from a proxy in `TRUSTED_PROXIES`: this machine when it is
 not set. The unit and the compose file trust any address, as only the proxy
-reaches the port.
+reaches the port. So the proxy must set `X-Forwarded-For` or add the rider's
+address to it: the last address there counts before `X-Real-IP`, and one the
+rider wrote could dodge the limits. Nginx Proxy Manager, Caddy and Traefik do
+that by themselves.
 
 - Nginx Proxy Manager: a proxy host for your domain (`waaier.example.org`) to
   `127.0.0.1:8111`, *Websockets Support* on, and a certificate.
@@ -124,6 +127,18 @@ reaches the port.
 - Traefik, which does websockets by itself: the labels in
   [compose.yaml](deploy/compose.yaml), on a network Traefik shares, without
   publishing the port.
+- Nginx of your own, besides https: the Host header, websockets, and the
+  rider's address added to `X-Forwarded-For` (`X-Real-IP` alone is not
+  enough):
+
+      location / {
+          proxy_pass http://127.0.0.1:8111;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $http_connection;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      }
 
 ## More
 
