@@ -24,7 +24,9 @@ type led struct {
 	named        string
 	routeV, ride int
 	phase        string
-	clock        clock // without Adj: each room's own
+	clock        clock  // without Adj: each room's own
+	said         []byte // the coach's last word to everyone,
+	saidN        int    // ... counted
 }
 
 // links is a room's part in it.
@@ -51,7 +53,7 @@ type trailer struct {
 func (r *room) publish() {
 	k := r.clock
 	k.Adj = nil
-	r.led.Store(&led{plan: r.plan, route: r.route, named: r.named, routeV: r.routeV, ride: r.ride, phase: r.phase, clock: k})
+	r.led.Store(&led{plan: r.plan, route: r.route, named: r.named, routeV: r.routeV, ride: r.ride, phase: r.phase, clock: k, said: r.said, saidN: r.saidN})
 }
 
 // trailList: the rooms that follow this one, for its state.
@@ -149,6 +151,7 @@ func (r *room) takeOver() (changed, route bool) {
 	if x.phase == "ride" && (r.phase != "ride" || was == nil || x.ride != was.ride) {
 		r.phase = "ride" // a new ride
 		r.ride++
+		r.sums = nil
 		for _, o := range r.riders {
 			o.pos = nil
 		}
@@ -158,5 +161,9 @@ func (r *room) takeOver() (changed, route bool) {
 	adj := r.clock.Adj
 	r.clock = x.clock
 	r.clock.Adj = adj
+	r.owns()
+	if was != nil && x.saidN != was.saidN && x.said != nil {
+		r.all(x.said) // the coach's word, here too
+	}
 	return true, route
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"encoding/json"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -20,7 +21,16 @@ const (
 	countdown  = 5 * time.Second        // between the start and the ride
 	maxPlan    = 64 << 10
 	maxSDP     = 16 << 10
+	ownLimit   = 0.05            // how far a rider may set their own level, unless the coach says otherwise
+	maxOwn     = 0.1             // ... and at most
+	maxText    = 60              // characters in a message
+	talkMost   = 6               // messages, thumbs and the coach's words in a row,
+	talkEvery  = 2 * time.Second // ... then one each this long
 )
+
+// phrases are what the app says in each rider's own language (say, chat);
+// count is the coach's countdown.
+var phrases = map[string]bool{"count": true, "sprint": true, "push": true, "easy": true, "last": true, "drink": true, "well": true, "nice": true, "wait": true, "slow": true, "stop": true, "back": true}
 
 // message is anything a client sends; T says what, and which fields count.
 type message struct {
@@ -46,6 +56,50 @@ type message struct {
 	Ok     bool   `json:"ok"`
 	When   *when  `json:"when"`
 	Mate   string `json:"mate"` // join as a rider's second screen, with the key they got (mate.go)
+	K      string `json:"k"`    // say, chat: one of the phrases
+	N      int    `json:"n"`    // ... a countdown of this many seconds
+	Text   string `json:"text"` // ... or a message as typed
+	S      *sum   `json:"s"`    // a rider's own numbers of the ride
+}
+
+// sum is a rider's own numbers of a ride, as their phone made them, for the
+// group's overview after it. Whose they are, the room says.
+type sum struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Color   int    `json:"color"`
+	Ftp     int    `json:"ftp"`
+	Est     bool   `json:"est,omitempty"`
+	MaxHr   int    `json:"maxhr"`
+	Secs    int    `json:"secs"`    // ridden
+	Dist    int    `json:"dist"`    // m
+	Power   int    `json:"power"`   // W, on average
+	Np      int    `json:"np"`      // W, normalized
+	Hr      int    `json:"hr"`      // bpm, on average
+	On      int    `json:"on"`      // s on target,
+	Aimed   int    `json:"aimed"`   // ... of the seconds with one
+	Zones   []int  `json:"zones"`   // s in each power zone, 1 to 7
+	HrZones []int  `json:"hrzones"` // s in each heart rate zone, 1 to 5
+}
+
+func (s *sum) clean() {
+	const day = 86400
+	s.Secs = min(day, max(0, s.Secs))
+	s.Dist = min(1000000, max(0, s.Dist))
+	s.Power, s.Np = min(3000, max(0, s.Power)), min(3000, max(0, s.Np))
+	s.Hr = min(250, max(0, s.Hr))
+	s.Aimed = min(s.Secs, max(0, s.Aimed))
+	s.On = min(s.Aimed, max(0, s.On))
+	s.Zones, s.HrZones = secs(s.Zones, 7, day), secs(s.HrZones, 5, day)
+}
+
+// secs: n numbers of seconds, each 0 to most.
+func secs(a []int, n, most int) []int {
+	out := make([]int, n)
+	for i := range min(n, len(a)) {
+		out[i] = min(most, max(0, a[i]))
+	}
+	return out
 }
 
 // when is a club's ride each week: a weekday (0 is Sunday) and a time, in
@@ -133,6 +187,8 @@ type rider struct {
 	fresh  bool
 	mate   string  // the key of this rider's second screen (mate.go)
 	mateC  *client // ... and that screen
+	talk   float64 // messages they may still send in a row (talks)
+	talkAt time.Time
 }
 
 // clock is the workout as the coach leads it: Pos seconds at At (ms), going
@@ -146,6 +202,7 @@ type clock struct {
 	Rpm   float64            `json:"rpm,omitempty"` // extra targets: cadence,
 	Hr    float64            `json:"hr,omitempty"`  // and a ceiling, as a share of each rider's maximum
 	Lt    float64            `json:"lt,omitempty"`  // ... or of their threshold heart rate
+	Own   float64            `json:"own,omitempty"` // how far each rider may set their own level, either way
 }
 
 func (c *clock) now(t time.Time) float64 {
@@ -183,10 +240,14 @@ type room struct {
 	links                     // following another room, or followed (follow.go)
 
 	nay map[string]time.Time // the persons who heard no to their ask for a place, and when
+
+	sums  []sum  // each rider's own numbers of the last ride, for the overview after it
+	said  []byte // the coach's last word to everyone, for the rooms that follow this one
+	saidN int    // ... counted
 }
 
 func newRoom(h *hub, code string) *room {
-	return &room{hub: h, code: code, phase: "lobby", plan: json.RawMessage("{}"), clock: clock{Level: 1}, empty: time.Now(), out: map[string]bool{}, adjP: map[string]float64{}, nay: map[string]time.Time{}}
+	return &room{hub: h, code: code, phase: "lobby", plan: json.RawMessage("{}"), clock: clock{Level: 1, Own: ownLimit}, empty: time.Now(), out: map[string]bool{}, adjP: map[string]float64{}, nay: map[string]time.Time{}}
 }
 
 func (r *room) byID(id string) *rider {
@@ -203,7 +264,7 @@ func (r *room) state() []byte {
 	return mustJSON(map[string]any{"t": "room", "now": time.Now().UnixMilli(), "room": map[string]any{
 		"code": r.code, "riders": r.riders, "host": r.host, "coach": r.coach, "phase": r.phase, "ride": r.ride,
 		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "locked": r.locked, "club": r.club, "when": r.when,
-		"open": r.open, "follows": r.leadAs, "trail": r.trailList(),
+		"open": r.open, "follows": r.leadAs, "trail": r.trailList(), "sums": r.sums,
 	}})
 }
 
@@ -335,8 +396,8 @@ func (r *room) sleep() {
 		p.refuse()
 		p.unmate()
 	}
-	r.riders, r.phase, r.locked, r.idle = nil, "lobby", false, true
-	r.clock = clock{Level: 1}
+	r.riders, r.phase, r.locked, r.idle, r.sums = nil, "lobby", false, true, nil
+	r.clock = clock{Level: 1, Own: ownLimit}
 	r.publish() // for who follows it
 }
 
@@ -526,6 +587,7 @@ func (c *client) handle(m *message) {
 		}
 		m.Rider.clean()
 		m.Rider.Watch = r.kind(p, m.Rider.Watch)
+		m.Rider.Own = r.own(m.Rider.Own)
 		p.profile = *m.Rider
 		if p.Watch {
 			p.pos = nil // off the road
@@ -649,6 +711,56 @@ func (c *client) handle(m *message) {
 			r.all(r.routeMsg())
 			return
 		}
+	case "say", "chat": // who leads, to everyone (or one: to), big on the screen; anyone, to everyone
+		text := short(m.Text, maxText)
+		if m.T == "say" && !r.leads(p) || m.K == "" && text == "" || m.K != "" && !phrases[m.K] || m.K == "count" && m.T != "say" {
+			return
+		}
+		o := r.byID(m.To)
+		if m.To != "" && (o == nil || m.T != "say") {
+			return
+		}
+		if !p.talks(time.Now()) {
+			c.send(map[string]string{"t": "no", "code": "talk"})
+			return
+		}
+		out := map[string]any{"t": m.T, "from": p.ID, "name": p.Name, "k": m.K}
+		if m.K == "" {
+			out["text"] = text
+		}
+		if m.K == "count" { // counted down on every screen from the same moment
+			out["n"], out["at"] = min(60, max(3, m.N)), time.Now().UnixMilli()
+		}
+		if o != nil {
+			out["to"] = o.ID
+			o.tell(mustJSON(out))
+			return
+		}
+		b := mustJSON(out)
+		r.all(b)
+		if m.T == "say" { // the rooms that follow this one hear it too
+			r.said, r.saidN = b, r.saidN+1
+			r.publish()
+		}
+		return
+	case "cheer": // a thumbs-up, on one rider's screen
+		if o == nil || o == p {
+			return
+		}
+		if !p.talks(time.Now()) {
+			c.send(map[string]string{"t": "no", "code": "talk"})
+			return
+		}
+		o.tell(mustJSON(map[string]any{"t": "cheer", "from": p.ID, "name": p.Name}))
+		return
+	case "sum": // a rider's own numbers of the ride, for everyone's overview after it
+		if m.S == nil || p.Watch || r.ride == 0 || len(r.sums) >= 2*mostRiders {
+			return
+		}
+		s := *m.S
+		s.clean()
+		s.ID, s.Name, s.Color, s.Ftp, s.Est, s.MaxHr = p.ID, p.Name, p.Color, p.Ftp, p.Est, p.MaxHr
+		r.sums = append(slices.DeleteFunc(r.sums, func(x sum) bool { return x.ID == p.ID }), s)
 	case "lock", "unlock":
 		if !boss {
 			return
@@ -692,7 +804,8 @@ func (c *client) handle(m *message) {
 		r.phase = "ride"
 		r.ride++
 		// Each one's own level stays, from ride to ride.
-		r.clock = clock{At: time.Now().Add(countdown).UnixMilli(), Run: true, Level: 1, Adj: r.clock.Adj}
+		r.clock = clock{At: time.Now().Add(countdown).UnixMilli(), Run: true, Level: 1, Adj: r.clock.Adj, Own: r.clock.Own}
+		r.sums = nil
 		for _, o := range r.riders {
 			o.pos = nil
 		}
@@ -701,8 +814,8 @@ func (c *client) handle(m *message) {
 			return
 		}
 		r.phase = "lobby"
-	case "clock": // in the ride; a rider's own level before it too
-		if !r.leads(p) || r.phase != "ride" && m.Op != "adj" || !r.turn(m) {
+	case "clock": // in the ride; a rider's own level, and how far riders may set their own, before it too
+		if !r.leads(p) || r.phase != "ride" && m.Op != "adj" && m.Op != "own" || !r.turn(m) {
 			return
 		}
 	case "leave": // and the roles; a club's stay, for next time
@@ -756,10 +869,58 @@ func (r *room) turn(m *message) bool {
 			delete(k.Adj, m.ID)
 			delete(r.adjP, o.person)
 		}
+	case "own": // how far each rider may set their own level: 0 not at all
+		k.Own = clamp(m.X, 0, maxOwn)
+		r.owns()
 	default:
 		return false
 	}
 	return true
+}
+
+// own: a rider's own level as far as the coach allows it (clock.Own, either
+// way); 0 when it is as planned.
+func (r *room) own(x float64) float64 {
+	if x == 0 || r.clock.Own == 0 {
+		return 0
+	}
+	if x = clamp(x, 1-r.clock.Own, 1+r.clock.Own); math.Abs(x-1) < 0.001 {
+		return 0
+	}
+	return x
+}
+
+// owns: everyone's own level within what is allowed now.
+func (r *room) owns() {
+	for _, p := range r.riders {
+		p.Own = r.own(p.Own)
+	}
+}
+
+// talks: may this rider send a message, or a thumbs-up, now? A few in a
+// row, then one every talkEvery.
+func (p *rider) talks(now time.Time) bool {
+	if p.talkAt.IsZero() {
+		p.talk = talkMost
+	} else {
+		p.talk = min(talkMost, p.talk+now.Sub(p.talkAt).Seconds()/talkEvery.Seconds())
+	}
+	p.talkAt = now
+	if p.talk < 1 {
+		return false
+	}
+	p.talk--
+	return true
+}
+
+// tell: to this rider alone, and their second screen.
+func (p *rider) tell(b []byte) {
+	if p.client != nil {
+		p.client.raw(b)
+	}
+	if p.mateC != nil {
+		p.mateC.raw(b)
+	}
 }
 
 // listed: what the list of open rides shows of this room; nil when it is
@@ -947,6 +1108,7 @@ func (c *client) join(m *message) {
 	}
 	p.refuse() // back on its own screen
 	m.Rider.Watch = r.kind(p, m.Rider.Watch)
+	m.Rider.Own = r.own(m.Rider.Own)
 	p.profile, p.client, p.On, p.Call = *m.Rider, c, true, nil
 	if x, ok := r.adjP[p.person]; ok { // their level, from an earlier ride here
 		if r.clock.Adj == nil {

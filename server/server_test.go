@@ -55,6 +55,7 @@ type view struct {
 		Open                     bool
 		Follows                  string
 		Trail                    []trailer
+		Sums                     []sum
 	}
 	Away  []map[string]string
 	Name  string
@@ -62,6 +63,11 @@ type view struct {
 	Max   int
 	Watch bool
 	Op    string
+	K     string
+	N     int
+	At    int64
+	Text  string
+	To    string
 }
 
 // rider: one in the room, or nil.
@@ -1252,4 +1258,135 @@ func TestSecondScreen(t *testing.T) {
 	n.until("joined", func(v *view) bool { return v.T == "joined" })
 	a.say(`{"t":"leave"}`)
 	n.until("gone", func(v *view) bool { return v.T == "error" && v.Code == "gone" })
+}
+
+// The coach's word, big on every screen or on one; the riders' own, small;
+// a thumbs-up for one. Short, printable, and not too many.
+func TestWords(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	c, _ := enter(t, s, a.code, "", bram, "Bram")
+	// words: what a phone hears, up to the first that ok takes.
+	words := func(p *phone, what string, ok func(v *view) bool) []*view {
+		t.Helper()
+		var heard []*view
+		p.until(what, func(v *view) bool {
+			if v.T == "say" || v.T == "chat" || v.T == "cheer" {
+				heard = append(heard, v)
+				return ok(v)
+			}
+			return false
+		})
+		return heard
+	}
+	b.say(`{"t":"say","k":"sprint"}`) // not hers: Jaap leads
+	b.said()
+	a.say(`{"t":"say","k":"bogus"}`)
+	a.say(`{"t":"say","k":"sprint"}`)
+	if v := words(c, "sprint", func(v *view) bool { return true }); v[0].T != "say" || v[0].From != a.me || v[0].Name != "Jaap" || v[0].K != "sprint" {
+		t.Errorf("say %+v", v[0])
+	}
+	a.say(`{"t":"say","k":"count","n":100}`)
+	if v := words(c, "a countdown", func(v *view) bool { return true })[0]; v.K != "count" || v.N != 60 || v.At == 0 {
+		t.Errorf("countdown %+v", v)
+	}
+	a.say(`{"t":"say","text":"  Nog\n 10 s!  ","to":"` + b.me + `"}`)
+	if v := words(b, "to her", func(v *view) bool { return v.To != "" }); v[len(v)-1].Text != "Nog 10 s!" || v[len(v)-1].To != b.me {
+		t.Errorf("to one %+v", v[len(v)-1])
+	}
+	c.say(`{"t":"chat","k":"count","n":5}`) // the coach's alone
+	c.say(`{"t":"chat","text":"` + strings.Repeat("ha", 50) + `"}`)
+	if v := words(c, "his own chat", func(v *view) bool { return v.T == "chat" }); len(v) != 1 || v[0].From != c.me || len(v[0].Text) != maxText || v[0].K != "" {
+		t.Errorf("chat %+v", v)
+	}
+	c.say(`{"t":"cheer","id":"` + b.me + `"}`)
+	if v := words(b, "a thumbs-up", func(v *view) bool { return v.T == "cheer" }); len(v) != 2 || v[0].T != "chat" || v[1].From != c.me || v[1].Name != "Bram" {
+		t.Errorf("cheer %+v", v)
+	}
+	// Jaap heard neither the word to Sanne nor the thumbs-up; Bram not the word.
+	a.say(`{"t":"chat","k":"nice"}`)
+	for _, p := range []*phone{a, c} {
+		v := words(p, "the chat", func(v *view) bool { return v.K == "nice" })
+		for _, x := range v {
+			if x.To != "" || x.T == "cheer" {
+				t.Errorf("heard %+v", x)
+			}
+		}
+	}
+	// Too many in a row: no.
+	for range talkMost {
+		c.say(`{"t":"chat","k":"wait"}`)
+	}
+	c.until("too many", func(v *view) bool { return v.T == "no" && v.Code == "talk" })
+	// The coach's word reaches a group that rides along.
+	d, _ := enter(t, s, "", "", lotte, "Lotte")
+	e, _ := enter(t, s, d.code, "", strings.Repeat("e", 32), "Eva")
+	d.say(`{"t":"follow","code":"` + a.code + `"}`)
+	e.until("following", func(v *view) bool { return v.Room.Follows == a.code })
+	a.say(`{"t":"say","k":"last"}`)
+	if v := words(e, "the coach of both", func(v *view) bool { return true })[0]; v.K != "last" || v.Name != "Jaap" {
+		t.Errorf("following %+v", v)
+	}
+}
+
+// A rider's own level in a workout, as far as the coach allows it.
+func TestOwnLevel(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	own := func(x string) {
+		b.say(`{"t":"me","rider":{"name":"Sanne","ftp":200,"maxhr":190,"own":` + x + `}}`)
+		b.said()
+	}
+	mine := func(what string, ok func(own, limit float64) bool) {
+		t.Helper()
+		a.until(what, func(v *view) bool {
+			r := v.rider(b.me)
+			return v.T == "room" && r != nil && ok(r.Own, v.Room.Clock.Own)
+		})
+	}
+	own("1.2")
+	mine("5% at most", func(x, l float64) bool { return x == 1.05 && l == ownLimit })
+	b.say(`{"t":"clock","op":"own","x":0.1}`) // not hers
+	a.say(`{"t":"clock","op":"own","x":0.02}`)
+	mine("2% now", func(x, l float64) bool { return x == 1.02 && l == 0.02 })
+	a.say(`{"t":"clock","op":"own","x":0}`)
+	mine("none", func(x, l float64) bool { return x == 0 && l == 0 })
+	own("0.9")
+	mine("still none", func(x, l float64) bool { return x == 0 && l == 0 })
+	a.say(`{"t":"clock","op":"own","x":0.5}`)
+	a.said()
+	own("0.95")
+	mine("10% at most", func(x, l float64) bool { return x == 0.95 && l == maxOwn })
+	a.say(`{"t":"start"}`)
+	mine("in the ride", func(x, l float64) bool { return x == 0.95 && l == maxOwn })
+}
+
+// After the ride, each rider's own numbers, for everyone's overview; whose
+// they are the room says. A new ride starts without them.
+func TestSums(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	c := dial(t, s)
+	c.say(`{"t":"join","code":"` + a.code + `","person":"` + bram + `","rider":{"name":"Bram","watch":true}}`)
+	c.until("joined", func(v *view) bool { return v.T == "joined" })
+	nums := `{"t":"sum","s":{"id":"x","name":"Eva","ftp":900,"secs":600,"dist":5000,"power":210,"np":222,"hr":150,"on":700,"aimed":500,"zones":[60,-5,600000,0,0,0,0,9,9],"hrzones":[1]}}`
+	b.say(nums) // before any ride: nothing
+	b.said()
+	b.say(`{"t":"me","rider":{"name":"Sanne","ftp":190,"est":true,"maxhr":192,"color":3}}`)
+	a.say(`{"t":"start"}`)
+	a.until("ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	c.say(nums) // who watches rode nothing
+	b.say(nums)
+	a.say(`{"t":"stop"}`)
+	v := a.until("her numbers", func(v *view) bool { return v.Room.Phase == "lobby" && len(v.Room.Sums) > 0 })
+	want := sum{ID: b.me, Name: "Sanne", Color: 3, Ftp: 190, Est: true, MaxHr: 192, Secs: 600, Dist: 5000, Power: 210, Np: 222, Hr: 150, On: 500, Aimed: 500,
+		Zones: []int{60, 0, 86400, 0, 0, 0, 0}, HrZones: []int{1, 0, 0, 0, 0}}
+	if got := fmt.Sprintf("%+v", v.Room.Sums); len(v.Room.Sums) != 1 || got != fmt.Sprintf("%+v", []sum{want}) {
+		t.Errorf("sums %s", got)
+	}
+	a.say(`{"t":"start"}`)
+	a.until("a new ride, without", func(v *view) bool { return v.Room.Phase == "ride" && len(v.Room.Sums) == 0 })
 }
