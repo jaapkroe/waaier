@@ -51,6 +51,13 @@ export function around(me, others, now) {
   return { ahead: ahead ? { ...ahead, secs: gap(ahead, me, now) } : null, behind: behind ? { ...behind, secs: gap(me, behind, now) } : null };
 }
 
+// Every other one on the road, from the front to the back: ahead of me
+// (up) or not, how far in metres, and the gap in seconds at now.
+export function gaps(me, others, now) {
+  return others.filter(o => !o.fin).sort((a, b) => b.d - a.d)
+    .map(o => ({ ...o, up: o.d > me.d, m: Math.abs(o.d - me.d), secs: o.d > me.d ? gap(o, me, now) : gap(me, o, now) }));
+}
+
 // At the front of a group: nobody near ahead, someone near behind.
 export const leads = (me, others) => !others.some(o => !o.fin && o.d > me.d && o.d - me.d < GROUP) && others.some(o => !o.fin && o.d <= me.d && me.d - o.d < GROUP);
 

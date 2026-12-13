@@ -51,6 +51,74 @@ export function at(w, t) {
   return { i: w.steps.length, step, left: 0, p: 0.45, done: true };
 }
 
+// What comes after second t: the next step, and in how many seconds it
+// starts; null in the last step and after it.
+export function nextStep(w, t) {
+  const a = at(w, t);
+  const step = w.steps[a.i + 1];
+  return a.done || !step ? null : { i: a.i + 1, step, in: a.left };
+}
+
+// How long the workout still runs after second t.
+export const remaining = (w, t) => Math.max(0, length(w) - Math.max(0, t));
+
+// The intervals as a rider counts them: the runs of hard steps, a step hard
+// when its share is over the middle of the lowest and the highest steady
+// step. Over and under in a row is one interval. [[first, end]], the end not
+// in it; none when there are fewer than two, nothing to count then.
+export function intervals(w) {
+  const steady = w.steps.filter(s => !Array.isArray(s.p)).map(s => s.p);
+  const [lo, hi] = [Math.min(...steady), Math.max(...steady)];
+  if (!(hi - lo >= 0.05)) return [];
+  const out = [];
+  w.steps.forEach((s, i) => {
+    if ((Array.isArray(s.p) ? (s.p[0] + s.p[1]) / 2 : s.p) <= (lo + hi) / 2) return;
+    if (out.at(-1)?.[1] === i) out.at(-1)[1] = i + 1;
+    else out.push([i, i + 1]);
+  });
+  return out.length > 1 ? out : [];
+}
+
+// Step i among the intervals: the one under way or the last one done (0
+// before the first), of how many, and whether step i is in one.
+export function intervalOf(w, i, all = intervals(w)) {
+  const n = all.filter(([a]) => a <= i).length;
+  return { n, of: all.length, on: n > 0 && i < all[n - 1][1] };
+}
+
+// What was ridden against the workout's clock, for a line over its bars:
+// the average of each slice of `every` seconds, in watts or a share of FTP. Back to an earlier
+// slice, what lay ahead of it goes, to be ridden again; one slice back is
+// the clock put right, not a step back.
+export class Trace {
+  constructor(every = 5) { this.every = every; this.slices = []; this.last = -1; }
+
+  add(t, x) {
+    let i = Math.max(0, Math.floor(t / this.every));
+    if (i === this.last - 1) i = this.last;
+    if (i !== this.last) {
+      if (i < this.last) this.slices.length = i;
+      this.slices[i] = { sum: 0, n: 0 };
+      this.last = i;
+    }
+    this.slices[i].sum += x || 0;
+    this.slices[i].n++;
+  }
+
+  // The runs of slices ridden one after the other, broken where steps were
+  // skipped: [[[t, x]]], t the middle of a slice.
+  runs() {
+    const out = [];
+    let prev = -2;
+    this.slices.forEach((s, i) => {
+      if (i !== prev + 1) out.push([]);
+      out.at(-1).push([(i + 0.5) * this.every, s.sum / s.n]);
+      prev = i;
+    });
+    return out;
+  }
+}
+
 // One rider's watts: the plan, the coach's level for all and for this
 // rider, and the guard of the heart rate. map: the best minute of a ramp
 // test, for the steps above FTP.

@@ -300,6 +300,55 @@ test('a workout in blocks, and back', () => {
   assert.equal(W.load({ steps: [{ s: 3600, p: [0.5, 0.5] }] }), 25);
 });
 
+test('on the bike in a workout: what comes next, how long still, which interval', () => {
+  const vo2 = W.WORKOUTS.find(x => x.id === 'vo2');
+  const t = W.startOf(vo2, 1) + 100;
+  assert.deepEqual(W.nextStep(vo2, t), { i: 2, step: { s: 180, p: 0.45 }, in: 80 });
+  assert.equal(W.nextStep(vo2, W.length(vo2) - 10), null, 'the last step');
+  assert.equal(W.nextStep(vo2, W.length(vo2) + 10), null, 'done');
+  assert.equal(W.remaining(vo2, t), W.length(vo2) - t);
+  assert.equal(W.remaining(vo2, W.length(vo2) + 10), 0);
+  const count = id => W.intervals(W.WORKOUTS.find(x => x.id === id)).length;
+  assert.deepEqual(['easy', 'sweet', 'threshold', 'overunder', 'vo2', 'short', 'cadence', 'ramp'].map(count), [0, 3, 4, 3, 5, 20, 5, 0],
+    'a steady ride and a ramp test have nothing to count; over and under in a row is one');
+  assert.deepEqual(W.intervalOf(vo2, 0), { n: 0, of: 5, on: false }, 'the warm-up');
+  assert.deepEqual(W.intervalOf(vo2, 3), { n: 2, of: 5, on: true });
+  assert.deepEqual(W.intervalOf(vo2, 4), { n: 2, of: 5, on: false }, 'the rest after the second');
+  assert.deepEqual(W.intervalOf(vo2, vo2.steps.length - 1), { n: 5, of: 5, on: false }, 'cooling down');
+  // A workout of one's own in ramps only, or two steps alike: nothing to count.
+  assert.deepEqual(W.intervals({ steps: [{ s: 60, p: [0.5, 1] }, { s: 60, p: [1, 0.5] }] }), []);
+  assert.deepEqual(W.intervals({ steps: [{ s: 60, p: 0.7 }, { s: 60, p: 0.72 }, { s: 60, p: 0.7 }] }), []);
+});
+
+test('the line of what was ridden over the workout, and the average of the step', () => {
+  const tr = new W.Trace(5);
+  for (let t = 0; t < 20; t++) tr.add(t, t < 10 ? 100 : 200);
+  assert.deepEqual(tr.runs(), [[[2.5, 100], [7.5, 100], [12.5, 200], [17.5, 200]]]);
+  // A step skipped: a gap in the line. Back: what lay ahead goes.
+  for (let t = 40; t < 45; t++) tr.add(t, 300);
+  assert.deepEqual(tr.runs().map(r => r.length), [4, 1]);
+  for (let t = 15; t < 20; t++) tr.add(t, 150);
+  assert.deepEqual(tr.runs(), [[[2.5, 100], [7.5, 100], [12.5, 200], [17.5, 150]]]);
+  // The clock put right by a little is no step back.
+  tr.add(20.2, 180);
+  tr.add(19.9, 180);
+  assert.deepEqual(tr.runs()[0].at(-1), [22.5, 180]);
+  // Paused and pedalling on: the same slice.
+  for (let i = 0; i < 4; i++) tr.add(21, 120);
+  assert.deepEqual(tr.runs()[0].at(-1), [22.5, 140]);
+  // A share of FTP stays a share: nothing rounded away.
+  const sh = new W.Trace(5);
+  sh.add(0, 0.9);
+  assert.deepEqual(sh.runs(), [[[2.5, 0.9]]]);
+
+  const rec = new Recorder({ ftp: 200 });
+  assert.deepEqual(rec.current(), { secs: 0, watts: 0 });
+  for (let i = 0; i < 30; i++) rec.add({ power: 100 });
+  rec.lap();
+  for (let i = 0; i < 20; i++) rec.add({ power: i < 10 ? 250 : 270 });
+  assert.deepEqual(rec.current(), { secs: 20, watts: 260 }, 'the step under way, not the one before');
+});
+
 test('the time of a step: typed, and one up and down again', () => {
   assert.deepEqual(['', '0', '5', '90', '330', '1000', '3:305'].map(W.typedTime), ['', '', '0:05', '0:90', '3:30', '10:00', '33:05']);
   assert.deepEqual(['0:90', '3:30', '130:00'].map(W.fromMmss), [90, 210, 7800]);

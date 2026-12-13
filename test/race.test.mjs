@@ -15,6 +15,8 @@ test('the gap in seconds: the distance at the speed of the one behind', () => {
   const { ahead, behind } = X.around(me, others);
   assert.deepEqual([ahead.id, ahead.secs, behind.id, behind.secs], ['b', 2, 'c', 5], 'the nearest each way; the finished one rides no more');
   assert.deepEqual(X.around(me, []), { ahead: null, behind: null });
+  // Everyone, from the front to the back, in metres and seconds.
+  assert.deepEqual(X.gaps(me, others).map(o => [o.id, o.up, o.m, o.secs]), [['a', true, 40, 4], ['b', true, 20, 2], ['c', false, 30, 5]]);
   assert.deepEqual(X.standings([...others, { id: 'me', ...me }, { id: 'e', d: 950, fin: 280 }]).map(o => o.id).join(''), 'edabmec');
   assert.equal(X.leads(me, [{ d: 480 }, { d: 300 }]), true, 'someone in my wheel, nobody near ahead');
   assert.equal(X.leads(me, [{ d: 480 }, { d: 520 }]), false);
