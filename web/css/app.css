@@ -386,7 +386,7 @@ button.metric { min-height: 44px; }
   .watts span { font-size: clamp(16px, 2vw, 28px); }
   .metric { font-size: clamp(20px, min(3vw, 8vh), 46px); }
   .metrics { gap: 6px 14px; }
-  .controls { display: flex; align-items: center; justify-content: space-between; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
   .plan { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; }
   .ride:not(.training) .plan { display: flex; align-items: center; }
   .step { flex-direction: column; flex-wrap: nowrap; gap: 0; align-items: flex-start; min-width: 130px; }
@@ -408,7 +408,8 @@ button.metric { min-height: 44px; }
   .step span, .step .mode { font-size: 13px; }
   .coachbar, .acts { padding: 2px 8px 4px; flex-wrap: nowrap; }
   .coachbar .btn:has(> .icon:only-child), .acts .btn:has(> .icon:only-child) { padding: 0; min-width: 44px; }
-  .coachbar .tool { padding-inline: 10px; gap: 6px; }
+  .coachbar .tool { flex-direction: column; gap: 0; padding: 0 8px; font-size: 14px; line-height: 1.1; }
+  .coachbar .tool .icon, .coachbar .next-btn .icon { width: 22px; height: 22px; }
   .shelter { font-size: 15px; bottom: 6px; padding: 5px 10px 2px; }
   .view { --course: 56px; }
   .c-top { font-size: 13px; line-height: 17px; }
