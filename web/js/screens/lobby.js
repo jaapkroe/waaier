@@ -192,8 +192,11 @@ function riderRow(p, i, r, boss) {
 function callRow() {
   if (!call.supported()) return null;
   if (!call.in) return btn(T('Bel mee met beeld en geluid', 'Join the video call'), () => call.join(), { ic: 'cam', cls: 'wide' });
-  return [h('div', { class: 'row three' }, btn(T('Microfoon', 'Microphone'), () => call.toggle('mic'), { ic: call.mic ? 'mic' : 'micOff', 'aria-pressed': String(call.mic), disabled: call.busy }), btn(T('Camera', 'Camera'), () => call.toggle('cam'), { ic: call.cam ? 'cam' : 'camOff', 'aria-pressed': String(call.cam), disabled: call.busy }), btn(T('Ophangen', 'Hang up'), () => call.hangup())),
-    call.up > 0 && btn(T('Vergelijk de veiligheidscode', 'Compare the safety code'), codesSheet, { ic: 'check', cls: 'wide quiet' })];
+  return [h('div', { class: 'row three' },
+    btn(T('Microfoon', 'Microphone'), () => call.toggle('mic'), { ic: call.mic ? 'mic' : 'micOff', 'aria-pressed': String(call.mic), disabled: call.busy }),
+    btn(T('Camera', 'Camera'), () => call.toggle('cam'), { ic: call.cam ? 'cam' : 'camOff', 'aria-pressed': String(call.cam), disabled: call.busy }),
+    btn(T('Ophangen', 'Hang up'), () => call.hangup())),
+  call.up > 0 && btn(T('Vergelijk de veiligheidscode', 'Compare the safety code'), codesSheet, { ic: 'check', cls: 'wide quiet' })];
 }
 
 // The call is end-to-end only if nobody passed on other keys: the server
@@ -202,10 +205,13 @@ async function codesSheet() {
   const codes = await call.codes();
   const name = id => net.room?.riders.find(r => r.id === id)?.name || '?';
   sheet(T('Veiligheidscode', 'Safety code'), () => [
-    h('p', {}, T('Vergelijk de code met die op het scherm van de ander, hardop of naast elkaar. Is hij gelijk, dan hoort en ziet niemand anders mee, ook de server niet. Is hij anders, hang dan op.', 'Compare the code with the one on the other’s screen, aloud or side by side. If it is the same, nobody else hears or sees you, not even the server. If it differs, hang up.')),
+    h('p', {}, T('Vergelijk de code met die op het scherm van de ander, hardop of naast elkaar. Is hij gelijk, dan hoort en ziet niemand anders mee, '
+      + 'ook de server niet. Is hij anders, hang dan op.', 'Compare the code with the one on the other’s screen, aloud or side by side. If it is the same, '
+      + 'nobody else hears or sees you, not even the server. If it differs, hang up.')),
     codes.map(c => h('div', { class: 'field' }, h('b', {}, name(c.rider)), h('strong', { class: 'safety' }, c.code))),
     !codes.length && h('p', { class: 'hint' }, T('Nog met niemand verbonden.', 'Not connected to anyone yet.')),
-    h('p', { class: 'hint' }, T('Met elke ander een eigen code. Na een nieuwe verbinding is hij anders.', 'Each other rider has a code of their own. After a new connection it differs.')),
+    h('p', { class: 'hint' }, T('Met elke ander een eigen code. Na een nieuwe verbinding is hij anders.',
+      'Each other rider has a code of their own. After a new connection it differs.')),
   ]);
 }
 

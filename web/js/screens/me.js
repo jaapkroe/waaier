@@ -90,7 +90,9 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         steep,
         toggle(T('Gelijke inzet als je alleen rijdt', 'Equal effort when you ride alone'), T('Aan: je snelheid volgt je inzet, niet je gewicht. Uit: echte watts en kilo’s, dus je gewicht telt.', 'On: your speed follows your effort, not your weight. Off: real watts and kilos, so your weight counts.'),
           alone.plan.even, v => { store.set('solo', { ...alone, plan: { ...alone.plan, even: v } }); draw(); }),
-        app.config.photos && toggle(T('Straatfoto’s', 'Street photos'), T('Echte foto’s van de weg, in 2D. Mapillary en Panoramax krijgen dan je IP-adres en de stukken route die je rijdt.', 'Real photos of the road, in 2D. Mapillary and Panoramax then get your IP address and the stretches of road you ride.'),
+        app.config.photos && toggle(T('Straatfoto’s', 'Street photos'),
+          T('Echte foto’s van de weg, in 2D. Mapillary en Panoramax krijgen dan je IP-adres en de stukken route die je rijdt.',
+            'Real photos of the road, in 2D. Mapillary and Panoramax then get your IP address and the stretches of road you ride.'),
           me.street === 'open', v => set({ street: v ? 'open' : 'off' })),
         btn(T('Verder', 'Continue'), () => { if (!me.name) { name.focus(); note(T('Vul je naam in, dan herkennen de anderen je.', 'Fill in your name so the others know you.')); return; } close(); then(); }, { cls: 'go wide' }),
       ];
@@ -122,12 +124,15 @@ function streetField(app, set) {
   const now = options.some(o => o[0] === me.street) ? me.street : 'off';
   const said = {
     off: T('De getekende weg. Hiervoor gaat er niets naar een ander.', 'The drawn road. Nothing goes to anyone else for it.'),
-    open: T('Foto’s van vrijwilligers, in 2D en nooit bij een eigen GPX-route. Mapillary en Panoramax krijgen dan je IP-adres en de stukken route die je rijdt.', 'Photos by volunteers, in 2D and never on a GPX route of your own. Mapillary and Panoramax then get your IP address and the stretches of road you ride.'),
-    google: T('Google heeft bijna elke weg, in 2D en nooit bij een eigen GPX-route. Google ziet dan je route en je IP-adres.', 'Google has nearly every road, in 2D and never on a GPX route of your own. Google then sees your route and your IP address.'),
+    open: T('Foto’s van vrijwilligers, in 2D en nooit bij een eigen GPX-route. Mapillary en Panoramax krijgen dan je IP-adres en de stukken route die je rijdt.',
+      'Photos by volunteers, in 2D and never on a GPX route of your own. Mapillary and Panoramax then get your IP address and the stretches of road you ride.'),
+    google: T('Google heeft bijna elke weg, in 2D en nooit bij een eigen GPX-route. Google ziet dan je route en je IP-adres.',
+      'Google has nearly every road, in 2D and never on a GPX route of your own. Google then sees your route and your IP address.'),
   };
   return h('div', { class: 'field tall' }, h('b', {}, T('Straatbeeld', 'Street view')),
     options.length > 1 && choice(T('Straatbeeld', 'Street view'), options, now, v => set({ street: v })),
-    h('p', { class: 'hint' }, options.length > 1 ? said[now] : T('Deze server biedt geen straatfoto’s: je rijdt over de getekende weg.', 'This server offers no street photos: you ride the drawn road.')));
+    h('p', { class: 'hint' }, options.length > 1 ? said[now]
+      : T('Deze server biedt geen straatfoto’s: je rijdt over de getekende weg.', 'This server offers no street photos: you ride the drawn road.')));
 }
 
 // Honestly, who sees what. The STUN servers are the server's (GET /api/config).
@@ -135,9 +140,13 @@ function where(app) {
   const stun = [...new Set((app.config.stun || []).map(u => u.replace(/^stuns?:/, '').replace(/:\d+$/, '')))].join(', ');
   const send = ['Strava', 'Endurain'].filter(x => app.config[x.toLowerCase()]).join(T(' of ', ' or '));
   return h('ul', { class: 'how hint' }, [
-    T('Je ritten en instellingen staan alleen op dit apparaat. De server bewaart niets: een groep bestaat alleen in zijn geheugen.', 'Your rides and settings are only on this device. The server keeps nothing: a group lives only in its memory.'),
-    T('Je groep ziet je naam, FTP en maximale hartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. Je gewicht niet.', 'Your group sees your name, FTP and maximum heart rate, and on the way your power, cadence, heart rate and where you ride. Not your weight.'),
-    T('Bellen gaat versleuteld van toestel naar toestel. Wie meebelt, ziet daarbij je IP-adres', 'A call goes encrypted from device to device. Whoever is in it sees your IP address') + (stun ? T(`, en de STUN-server (${stun}) ook.`, `, and so does the STUN server (${stun}).`) : '.'),
+    T('Je ritten en instellingen staan alleen op dit apparaat. De server bewaart niets: een groep bestaat alleen in zijn geheugen.',
+      'Your rides and settings are only on this device. The server keeps nothing: a group lives only in its memory.'),
+    T('Je groep ziet je naam, FTP en maximale hartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. Je gewicht niet.',
+      'Your group sees your name, FTP and maximum heart rate, and on the way your power, cadence, heart rate and where you ride. Not your weight.'),
+    T('Bellen gaat versleuteld van toestel naar toestel. Wie meebelt, ziet daarbij je IP-adres',
+      'A call goes encrypted from device to device. Whoever is in it sees your IP address')
+      + (stun ? T(`, en de STUN-server (${stun}) ook.`, `, and so does the STUN server (${stun}).`) : '.'),
     send && T(`Naar ${send} gaat een rit alleen als jij hem stuurt.`, `A ride goes to ${send} only when you send it.`),
   ].filter(Boolean).map(x => h('li', {}, x)));
 }
@@ -147,9 +156,12 @@ function where(app) {
 export function photosSheet() {
   store.set('ask', undefined);
   sheet(T('Straatfoto’s', 'Street photos'), (_, close) => [
-    h('p', {}, T('Op een route in 2D kun je echte foto’s van de weg zien, van vrijwilligers. Ze staan nu uit, tot je ze zelf aanzet.', 'On a route in 2D you can see real photos of the road, by volunteers. They are off now, until you switch them on yourself.')),
-    h('p', { class: 'hint' }, T('Staan ze aan, dan krijgen Mapillary en Panoramax je IP-adres en de stukken route die je rijdt. Nooit bij een eigen GPX-route, en niet in 3D.', 'With them on, Mapillary and Panoramax get your IP address and the stretches of road you ride. Never on a GPX route of your own, and not in 3D.')),
-    h('div', { class: 'row' }, btn(T('Laat ze uit', 'Keep them off'), close, { cls: 'go' }), btn(T('Zet ze aan', 'Switch them on'), () => { changeMe({ street: 'open' }); close(); })),
+    h('p', {}, T('Op een route in 2D kun je echte foto’s van de weg zien, van vrijwilligers. Ze staan nu uit, tot je ze zelf aanzet.',
+      'On a route in 2D you can see real photos of the road, by volunteers. They are off now, until you switch them on yourself.')),
+    h('p', { class: 'hint' }, T('Staan ze aan, dan krijgen Mapillary en Panoramax je IP-adres en de stukken route die je rijdt. Nooit bij een eigen GPX-route, en niet in 3D.',
+      'With them on, Mapillary and Panoramax get your IP address and the stretches of road you ride. Never on a GPX route of your own, and not in 3D.')),
+    h('div', { class: 'row' }, btn(T('Laat ze uit', 'Keep them off'), close, { cls: 'go' }),
+      btn(T('Zet ze aan', 'Switch them on'), () => { changeMe({ street: 'open' }); close(); })),
     h('p', { class: 'hint' }, T('Je kunt het altijd veranderen bij Instellingen, onder Straatbeeld.', 'You can always change it in Settings, under Street view.')),
   ]);
 }
