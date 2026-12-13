@@ -8,6 +8,7 @@ import { net } from '../net.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, ZONES, btn, fill, fmt, h, icon, inkOn, note, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
+import { Loading } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
 import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
@@ -95,6 +96,7 @@ export function rideScreen(app) {
   // drawing costs, for who wants to see.
   let world3d = null;
   let meter = null;
+  let loading = null;
   const view = el.querySelector('.view');
   function pickWorld() {
     const id = store.get('world3d') !== false && s.route ? worldOf(s.plan?.route) : null;
@@ -107,6 +109,9 @@ export function rideScreen(app) {
       store.set('world3d', false);
     }
     if (world3d && (!id || world3d.failed)) { world3d.close(); world3d = null; }
+    // While it builds: how far it is.
+    if (loading && loading.of !== world3d) { loading.el.remove(); loading = null; }
+    if (world3d && !world3d.ready && !loading) { count.before((loading = new Loading()).el); loading.of = world3d; }
     const wants = store.get('resources') === true;
     if (wants && !meter) view.append((meter = new Meter(() => world3d?.sharper())).el);
     if (!wants && meter) { meter.el.remove(); meter = null; }
@@ -394,6 +399,8 @@ export function rideScreen(app) {
     const d = (s.ride.d ?? 8) + (s.ride.d == null ? 0 : s.ride.speed * since);
     // In 3D, no photos: none are fetched either.
     const three = !!world3d?.ready;
+    if (loading && three) { loading.done(); loading = null; }
+    else if (loading) loading.update(world3d.progress, t0);
     if (!three) street?.update(d);
     const bare = !three && !!street?.live;
     el.classList.toggle('photos', bare);

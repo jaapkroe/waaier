@@ -3,7 +3,7 @@
 // start (engine/scenery.js) and from then on only drawn; the riders, the
 // signs and the names over it on the drawn world's own canvas. While it
 // builds, and where it cannot (no WebGL2, the GPU gone), the drawn world
-// goes on: `ready` and `failed` say which.
+// goes on: `ready` and `failed` say which, and `progress` how far it is.
 //
 // Cheap on purpose, for a phone on a trainer for an hour: a few dozen draws
 // a frame, no light worked out per frame (it is in the colours), what is out
@@ -114,7 +114,10 @@ export class World3D {
     if (!gl) { this.failed = 'webgl2'; return; }
     this.c.addEventListener('webglcontextlost', () => { this.failed = 'lost'; this.ready = false; });
     this.worker = new Worker(new URL('./scenery-worker.js', import.meta.url), { type: 'module' });
-    this.worker.onmessage = e => this.#take(e.data);
+    // How far the build is: its stage, and how far of all as it began (at)
+    // and once it is done (to), 0..1; since when (t).
+    this.progress = { stage: 'fetch', at: 0, to: 0.22, t: performance.now() };
+    this.worker.onmessage = e => (e.data.progress ? (this.progress = { ...e.data.progress, t: performance.now() }) : this.#take(e.data));
     this.worker.onerror = e => { this.failed = e.message || 'worker'; };
     this.detail = detail3d();
     this.worker.postMessage({ url: new URL(`../../worlds/${id}.bin`, import.meta.url).href, route, detail: this.detail });

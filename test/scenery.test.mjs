@@ -200,6 +200,13 @@ test('three levels of detail: low draws nothing small, high more than normal', (
   assert.ok(Object.values(normal.trees).filter(a => a.length).length >= 4, Object.keys(normal.trees).join());
 });
 
+test('the build tells each of its stages as it begins, in order; their shares make the whole', () => {
+  const w = load('posbank'), told = [];
+  S.build(w.world, w.route, { detail: 0, step: k => told.push(k) });
+  assert.deepEqual(told, S.STAGES.map(([k]) => k));
+  near(S.STAGES.reduce((t, [, share]) => t + share, 0), 1, 1e-9, 'the shares');
+});
+
 test('a straight road is drawn straight, whatever the rounding of its points', () => {
   // Points every 10 m along a straight line at 20° north of east, rounded to
   // 1e-5° as routes.json packs them (up to some 0.5 m off), and a corner of

@@ -244,6 +244,16 @@ a.btn { text-decoration: none; }
   .has-course .shelter, .has-course .callbtns { bottom: 10px; }
   .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 28px; }
 }
+/* While the 3D world is built: a bar, how far, and what is being done. */
+.loading { position: absolute; left: 50%; top: max(56px, 16%); z-index: 2; transform: translateX(-50%); width: min(360px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 5px; padding: 10px 14px 9px; border-radius: 10px; background: var(--glass); pointer-events: none; transition: opacity .6s .5s; }
+.loading.done { opacity: 0; }
+.l-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 17px; line-height: 1.2; }
+.l-pct { font-variant-numeric: tabular-nums; }
+.l-track { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.l-track i { display: block; height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, var(--go), var(--lead)); transition: width .25s; }
+.l-say { font-weight: 600; font-size: 15px; line-height: 1.25; min-height: 1.25em; }
+.loading small { font-size: 13px; }
+@container view (max-height: 260px) { .loading { top: 8px; padding: 6px 12px; gap: 3px; } .loading small { display: none; } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .shelter:empty, .count:empty { display: none; }
 .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; font-weight: 800; color: #fff; background: rgba(20, 48, 61, .35); }

@@ -275,6 +275,18 @@ trees, built in 0.6 s on a computer, a few seconds on a phone. The other
 worlds are smaller: 260 000 to 400 000 triangles, 0.3 to 0.6 s. The data goes to the page as typed arrays,
 handed over without a copy.
 
+**While it builds** the ride goes on, on the drawn road, and a bar over the
+picture (`web/js/view/loading.js`) says how far it is and what is being
+done: the map fetched (by its bytes, when the server gives its size),
+unfolded, then the stages of `build` (`STAGES`: the water, the hills, the
+grass, the road, the other roads, the houses, the lamps and benches, the
+trees, the signs, all packed). `build(world, route, { step })` calls
+`step(stage)` as each begins; the worker sends `{progress: {stage, at, to}}`
+on, how far of all as it begins and once it is done, by each stage's share
+of the time (measured on the worlds here: the water takes longest in
+Zeeland, the houses in Nijmegen). Between two words the bar creeps on
+towards the stage's end, never to it. Built: full, "Klaar", and gone.
+
 ## Drawing it (`web/js/view/world3d.js`)
 
 The picture fills the screen, edge to edge; the riders' row, the numbers,

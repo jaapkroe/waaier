@@ -1,14 +1,46 @@
 // Builds the world of a route (engine/scenery.js) away from the ride, which
 // keeps going meanwhile. Once, at the start: then it is only drawn.
-// In: {url, route, detail}. Out: the meshes, their buffers handed over, or {error}.
-import { build, decode } from '../engine/scenery.js';
+// In: {url, route, detail}. Out: {progress: {stage, at, to}} as it goes (at
+// and to: how far of all, 0..1, as the stage begins and once it is done),
+// then the meshes, their buffers handed over, or {error}.
+import { STAGES, build, decode } from '../engine/scenery.js';
+
+// How far of all: the download up to FETCH, unpacking it up to BUILD, the
+// build by the shares of its stages up to UPLOAD, then onto the GPU.
+const FETCH = 0.22, BUILD = 0.28, UPLOAD = 0.97;
+const tell = (stage, at, to) => postMessage({ progress: { stage, at, to } });
+const SPANS = {};
+let c = BUILD;
+for (const [k, share] of STAGES) SPANS[k] = [c, (c += share * (UPLOAD - BUILD))];
+
+// The file, telling how much of it is in, when the server says its size.
+async function download(url) {
+  tell('fetch', 0, FETCH);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  const size = +res.headers.get('content-length') || 0;
+  if (!size || !res.body) return res.arrayBuffer();
+  const parts = [], reader = res.body.getReader();
+  let got = 0, told = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    got += value.length;
+    const f = Math.min(1, got / size);
+    if (f - told >= 0.05) { told = f; tell('fetch', FETCH * f, FETCH); }
+  }
+  const all = new Uint8Array(got);
+  let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.length; }
+  return all.buffer;
+}
 
 self.onmessage = async ({ data: { url, route, detail } }) => {
   try {
     const t0 = performance.now();
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`${url}: ${res.status}`);
-    const packed = await res.arrayBuffer();
+    const packed = await download(url);
+    tell('unpack', FETCH, BUILD);
     const raw = await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const t1 = performance.now();
     const world = decode(raw);
@@ -16,7 +48,8 @@ self.onmessage = async ({ data: { url, route, detail } }) => {
     const kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180);
     const x = (route.lon[0] - world.lon0) * kx, y = (route.lat[0] - world.lat0) * 111195.08;
     if (!world.near.inside(x, y)) throw new Error('the route is not in this world');
-    const out = build(world, route, { detail });
+    const out = build(world, route, { detail, step: k => tell(k, ...SPANS[k]) });
+    tell('upload', UPLOAD, 1);
     out.stats.load = Math.round(t1 - t0);
     out.stats.ms = Math.round(performance.now() - t1);
     out.stats.kb = Math.round(packed.byteLength / 1024);
