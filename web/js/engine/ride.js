@@ -4,13 +4,15 @@
 // others: [{id, d, v, off, pass, power, ftp}] at this moment: where, how fast
 // its legs take it, whether it swung off (dropping back: not a wheel to
 // follow), whether it is passing someone, and its watts and FTP.
-import { BIKE_LEN, DRAFT_ZONE, EVEN, draft, speedAt, step } from './physics.js';
+import { BIKE_LEN, DRAFT_ZONE, EVEN, draft, step } from './physics.js';
 
 const HOLD = 0.5;         // m of wheel gap at which one sits on the wheel
 const BESIDE = -0.4;      // closer than this, one rides beside it, not behind it
-const PUSH_V = 0.4;       // m/s faster than the wheel, alone in the wind: that is an attack
-const PUSH_S = 2;         // ... for this long
-const HARDER = 1.05;      // kept together, riding this much harder than the wheel goes past it
+// Holding a wheel at a steady power keeps you there: only clearly harder,
+// for a few seconds, goes past, not a wheel that eases a few per cent.
+const PUSH_V = 0.5;       // m/s faster than the wheel, alone in the wind: that is an attack
+const PUSH_S = 3;         // ... for this long
+const HARDER = 1.1;       // kept together, riding this much harder than the wheel goes past it
 const FAIL_S = 5;         // an attack that gains nothing for this long is over
 const PASS_S = 25;        // ... and any attack is after this, so two do not ride side by side for ever
 const SETTLED_S = 40;     // kept together, nobody attacks before this: at the start every push is one
@@ -23,6 +25,7 @@ export class Ride {
   constructor({ ftp, kg, even = false, together = false, d = 0, eta = 1 }) {
     Object.assign(this, { ftp, kg, even, together, d, eta });
     this.v = 0;           // what the legs give
+    this.alone = 0;       // ... out in the wind, from how fast they went: a start or a hill as for the wheel
     this.speed = 0;       // how fast it goes: the group's speed, kept together
     this.cf = 1;          // the share of the wind that is left
     this.power = 0;       // smoothed over a second or so
@@ -62,7 +65,8 @@ export class Ride {
     // Half beside someone who stays there: we are the one to slot in behind.
     const half = !this.passing && !this.off && ahead.find(o => o !== wheel && !o.pass && o.d - this.d - BIKE_LEN <= BESIDE);
 
-    this.#decide(dt, { solo: wheel ? speedAt(w, grade, kg) : 0, wheel, gap, ahead, others });
+    this.alone = step(this.alone, w, grade, kg, 1, dt);
+    this.#decide(dt, { solo: this.alone, wheel, gap, ahead, others });
 
     const behind = wheel && !this.passing && !this.off;
     const cf = behind ? draft(gap, line(this.d, wheels)) : 1;
@@ -81,6 +85,7 @@ export class Ride {
       }
       this.speed = this.v;
     }
+    if (this.cf > 0.97) this.alone = this.v;
     this.d += this.speed * dt;
     return this;
   }

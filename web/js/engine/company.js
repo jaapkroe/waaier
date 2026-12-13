@@ -2,7 +2,8 @@
 // the company's effort, each in a mood of its own that wanders, up to MOOD
 // either way. Kept together, who rides harder than the wheel goes past
 // (ride.js): ride easier than they do and they go to the front, ride harder
-// and they stay behind you.
+// and they stay behind you. Or a company of a fixed level, in W/kg: a group
+// that rides its own pace, to hang on to or be dropped by.
 import { Ride } from './ride.js';
 
 export const MOOD = 0.06;
@@ -38,17 +39,27 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 // What the company rides at, of FTP: in a workout its step as written (at),
 // not the level, which is mine to change; on the open road my effort over
-// the last minute (avg), once I have ridden 20 s.
+// the last minute (avg), once I have ridden 10 s.
 export function companyEffort({ at, avg, secs }) {
   if (at && !at.done) return at.p;
-  return secs > 20 && avg ? clamp(avg, 0.35, 1.2) : 0.6;
+  return secs > 10 && avg ? clamp(avg, 0.35, 1.2) : 0.6;
 }
+
+// My effort over the last minute, of FTP, with this second's (effort) the
+// n-th: in the first minute the mean of all so far, so that the start from
+// a standstill is soon forgotten, not followed for a minute below my pace.
+export const lastMinute = (avg, effort, n) => (avg == null || n <= 1 ? effort : avg + (effort - avg) / Math.min(60, n));
+
+// The fixed levels to choose from, in W/kg; 0 rides at mine.
+export const PACES = [0, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 
 export class Company {
   // names: one bot each; ftp, kg and even: as my rider, so that at my effort
-  // they go as fast as I do. random: for a test that wants the same ride twice.
-  constructor(names, { ftp = 240, kg = 75, even = true, random = Math.random } = {}) {
+  // they go as fast as I do. wkg: a fixed level instead, of my weight.
+  // random: for a test that wants the same ride twice.
+  constructor(names, { ftp = 240, kg = 75, even = true, wkg = 0, random = Math.random } = {}) {
     this.random = random;
+    this.wkg = wkg;
     this.bots = names.map((name, i) => ({
       id: 'bot' + i, name, ride: new Ride({ ftp, kg, even, together: true, d: 10 + i * 2.3 }),
       mood: 0, aim: 0, moodAt: i * 7, spin: 0, cadence: 88,
@@ -66,10 +77,13 @@ export class Company {
       }
       b.mood += (b.aim - b.mood) * Math.min(1, dt / 6);
       // Far ahead of me a bot waits; riding free and dropped, it closes up.
+      // At a fixed level it does neither: it rides its own pace.
       const ahead = b.ride.d - me.d;
-      const wait = Math.max(0, ahead - 15) * 0.02;
-      const chase = together ? 0 : clamp((-ahead - 20) * 0.005, 0, 0.15);
-      const mine = clamp(effort * (1 + b.mood) - wait + chase, 0.2, 2.5);
+      const fixed = this.wkg > 0;
+      const wait = fixed ? 0 : Math.max(0, ahead - 15) * 0.02;
+      const chase = together || fixed ? 0 : clamp((-ahead - 20) * 0.005, 0, 0.15);
+      const base = fixed ? (this.wkg * b.ride.kg) / b.ride.ftp : effort;
+      const mine = clamp(base * (1 + b.mood) - wait + chase, 0.2, 2.5);
       // Legs a little faster the harder it goes: 85 rpm at 60%, 95 at 140%.
       b.cadence += (clamp(78 + 12 * mine + b.spin, 70, 115) - b.cadence) * Math.min(1, dt / 3);
       b.ride.together = together;

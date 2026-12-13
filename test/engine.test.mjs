@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BIKE_LEN, DRIVE, draft, powerAt, speedAt, step } from '../web/js/engine/physics.js';
-import { Company, MOOD, RIDERS, companyEffort, pickRiders } from '../web/js/engine/company.js';
+import { Company, MOOD, RIDERS, companyEffort, lastMinute, pickRiders } from '../web/js/engine/company.js';
 import { Ride } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
@@ -115,9 +115,10 @@ test('the company goes to the front when you ride easier, and stays behind when 
   ride(60, 0.8);
   ride(240, 0.7);
   assert.equal(place(), 4, 'easier than the workout: all four go past');
-  ride(300, 0.9);
+  // Clearly harder than each, in a mood of 6% up too.
+  ride(300, 0.95);
   assert.equal(place(), 0, 'harder: I go past them all, and none comes back');
-  ride(240, 0.9);
+  ride(240, 0.95);
   assert.equal(place(), 0);
   const bots = company.bots;
   assert.ok(bots.every(b => Math.abs(b.mood) <= MOOD), 'moods stay within reach');
@@ -140,6 +141,67 @@ test('the company rides the workout as written, or my last minute', () => {
   assert.equal(companyEffort({ at: { p: 0.45, done: true }, avg: 0.7, secs: 300 }), 0.7, 'after the workout: my pace');
   assert.equal(companyEffort({ avg: 0.7, secs: 10 }), 0.6, 'at the start, before there is a minute');
   assert.equal(companyEffort({ avg: 3, secs: 100 }), 1.2);
+});
+
+// Alone with company, as the session rides it: a start from a standstill,
+// the legs of a demo trainer (±6 W), kept together for the first 45 s, the
+// company at my last minute.
+function withCompany(n, { grade = 0, watts, wkg = 0, secs = 300, seed = 7, even = false }) {
+  const ftp = 265, kg = 72;
+  const me = new Ride({ ftp, kg, even, together: true, d: 7.7 });
+  const company = new Company(Array.from({ length: n }, (_, i) => 'ABCD'[i]), { ftp, kg, even, wkg, random: seeded(seed) });
+  const noise = seeded(seed + 1);
+  let avg = null, p = 0, front = 0;
+  for (let t = 0; t < secs; t++) {
+    p += (watts(t) - p) * 0.4;
+    const power = Math.max(0, p + (noise() - 0.5) * 12);
+    const effort = companyEffort({ avg, secs: t });
+    me.together = t < 45;
+    for (let k = 0; k < 10; k++) {
+      company.step(0.1, { effort, grade, together: me.together, me: { id: 'me', d: me.d, v: me.v, off: me.off, pass: me.passing, power: me.power, ftp } });
+      me.step(0.1, { power, grade, others: company.seen() });
+    }
+    avg = lastMinute(avg, power / ftp, t + 1);
+    if (company.seen().every(o => o.d < me.d)) front++;
+  }
+  return { me, company, front };
+}
+
+test('holding a wheel at a steady power keeps you there; who eases off clearly gives up the lead', () => {
+  for (const grade of [0, 0.05]) {
+    for (const seed of [3, 7, 11, 19, 23]) {
+      const { front } = withCompany(2, { grade, seed, watts: () => 220 });
+      assert.equal(front, 0, `${grade} ${seed}: in the wheel at 83% for 5 minutes, never out in front`);
+    }
+  }
+  // The first minute is soon followed: not the start from a standstill.
+  let avg = null;
+  [0.2, 0.6, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8].forEach((e, i) => { avg = lastMinute(avg, e, i + 1); });
+  near(avg, 0.72, 0.001);
+  for (let i = 10; i < 200; i++) avg = lastMinute(avg, 0.5, i + 1);
+  near(avg, 0.5, 0.01, 'a minute on, only the last one counts');
+  // At the front at 85%, then at half: the one behind at 85% goes past, kept
+  // together at once, riding free once the wheel has slowed down.
+  for (const together of [false, true]) {
+    const rs = roll(2, { together, ftp: 260 });
+    let level = 0;
+    race(rs, 60, () => 220);
+    assert.equal(order(rs), '01');
+    race(rs, 25, id => (id ? 220 : 130), { act: (t, r) => { if (!level && r[1].d > r[0].d) level = t; } });
+    assert.equal(order(rs), '10', `together ${together}: the lead given up`);
+    assert.ok(level < (together ? 10 : 20), `together ${together}: level after ${level.toFixed(1)} s`);
+  }
+});
+
+test('company of a fixed level rides its own pace: hang on, or be dropped', () => {
+  const kept = withCompany(2, { wkg: 3, watts: () => 3 * 72, secs: 600 });
+  const gaps = kept.company.seen().map(o => o.d - kept.me.d);
+  assert.ok(gaps.every(g => Math.abs(g) < 20), `at their level: in the group ${gaps.map(Math.round)}`);
+  const dropped = withCompany(2, { wkg: 3.5, watts: () => 2.5 * 72, secs: 600 });
+  const away = dropped.company.seen().map(o => o.d - dropped.me.d);
+  assert.ok(away.every(g => g > 300), `a whole W/kg below: dropped, and they do not wait ${away.map(Math.round)}`);
+  const slow = withCompany(2, { wkg: 2, watts: () => 3 * 72, secs: 600 });
+  assert.ok(slow.company.seen().every(o => slow.me.d - o.d > 300), 'above them: away, and they do not chase');
 });
 
 test('two who attack at once do not stay side by side', () => {

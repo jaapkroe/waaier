@@ -1,7 +1,7 @@
 // A ride under way, alone or in a room: my rider, the workout's clock, the
 // trainer's orders and the recording.
 import { sensors } from './ble/sensors.js';
-import { Company, companyEffort, pickRiders } from './engine/company.js';
+import { Company, companyEffort, lastMinute, pickRiders } from './engine/company.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE } from './engine/physics.js';
 import { Ride } from './engine/ride.js';
@@ -114,7 +114,7 @@ export class Session {
   #addBots(n) {
     if (!n) return;
     const names = pickRiders(n, { mine: me.name || '' });
-    this.company = new Company(names, { ftp: myFtp(), kg: me.kg, even: this.ride.even });
+    this.company = new Company(names, { ftp: myFtp(), kg: me.kg, even: this.ride.even, wkg: this.workout ? 0 : this.plan.pace || 0 });
     const colors = JERSEYS.map((_, k) => k).filter(k => k !== me.color);
     names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, color: colors[i], ftp: myFtp(), maxhr: 185, on: true, bot: true }));
   }
@@ -176,7 +176,7 @@ export class Session {
     const goal = this.target();
     this.hr.tick(s.hr, goal.hr);
     const effort = (s.power || 0) / myFtp();
-    this.avg = this.avg === null ? (effort || null) : this.avg + (effort - this.avg) / 60;
+    if (effort || this.avg !== null) this.avg = lastMinute(this.avg, effort, (this.felt = (this.felt || 0) + 1));
     const ease = this.ease.tick(s.cadence);
     const r = this.ride;
     // Settings changed on the way count from now.

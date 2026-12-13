@@ -1,6 +1,7 @@
 // Before the ride: who is there, what we ride, who coaches.
 import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
+import { PACES } from '../engine/company.js';
 import { build, pack, parseGpx, unpack } from '../engine/route.js';
 import { WORKOUTS, fromZwo, length, load, watts } from '../engine/workout.js';
 import { leaveRoom } from '../main.js';
@@ -22,6 +23,7 @@ function planBoard(app, ctx) {
   const w = plan.workout;
   const most = w && watts(myFtp(), top(w), { map: me.map });
   const guess = me.ftp ? '' : T(' (je FTP is geschat)', ' (your FTP is estimated)');
+  const pace = PACES.includes(plan.pace) ? plan.pace : 0;
   const pick = (text, sub, art, fn) => h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? fn : null },
     h('span', { class: 'grow' }, h('b', {}, text), h('small', {}, sub)), art, can && h('em', {}, T('Wijzig', 'Change')));
   return [
@@ -49,9 +51,16 @@ function planBoard(app, ctx) {
       : T('Echte watts en kilo’s', 'Real watts and kilos'), plan.together ? T(', en we blijven bij elkaar.', ', and we keep together.')
       : T('. Blijf in het wiel, anders word je gelost.', '. Stay on the wheel or get dropped.')]),
     solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company')),
-      h('small', {}, T('Rijden op jouw niveau, om in het wiel te zitten', 'Ride at your level, for a wheel to sit on'))),
+      h('small', {}, pace ? T('Een groep om aan te haken', 'A group to hang on to')
+        : T('Rijden op jouw niveau, om in het wiel te zitten', 'Ride at your level, for a wheel to sit on'))),
       stepper(T('Rijmaatjes', 'Company'), String(plan.bots || 0), x => set({ ...plan, bots: Math.min(4, Math.max(0, (plan.bots || 0) + x)) }),
       { small: true })),
+    // Their own pace, or mine: in a workout they ride its steps.
+    solo && !train && plan.bots > 0 && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hun tempo', 'Their pace')),
+      h('small', {}, pace ? T(`${Math.round(pace * me.kg)} W bij jouw gewicht. Ze wachten niet op je.`, `${Math.round(pace * me.kg)} W at your weight. They do not wait.`)
+        : T('Zoals jij: ze volgen je, en wachten als je wegrijdt', 'Like you: they follow you, and wait when you ride away'))),
+      stepper(T('Tempo van de rijmaatjes', 'Pace of the company'), pace ? fmt.num(pace, 1) : T('zoals jij', 'like you'),
+        x => set({ ...plan, pace: PACES[Math.min(PACES.length - 1, Math.max(0, PACES.indexOf(pace) + x))] }), { small: true, name: pace ? 'W/kg' : '' })),
   ];
 }
 

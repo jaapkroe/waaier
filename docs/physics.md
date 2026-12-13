@@ -34,8 +34,13 @@ So 38% less drag right behind a wheel. Two choices of ours:
   rider in front, at most three: 38%, 42%, 46%, 49%.
 
 On the wheel you ride at its speed, half a metre behind it. You come past
-when your power, alone in the wind, is 0.4 m/s faster than the wheel for 2 s.
-There is no button: ride harder and you take the lead.
+when your power, alone in the wind, would go 0.5 m/s faster than the wheel
+for 3 s: the speed your legs would have out in the wind, from where they
+were, so after a start or over a hill it is that of the wheel too, not of a
+steady ride. Holding the wheel at a steady power keeps you there while the
+wheel eases a few per cent; only clearly harder goes past. There is no
+button: ride harder and you take the lead. Ride clearly softer at the front
+and the one behind comes past: that is how you give up the lead.
 
 The company you ride with alone (up to four, picked at random from twelve
 known riders, each with a first letter of its own and none with yours) have
@@ -43,13 +48,20 @@ your FTP and your weight, and ride as you do (equal effort or not), so at your
 effort they go as fast as you. They ride
 steadily: in a workout at its step as written, not times the workout's
 *Zwaarte*, which is yours to change; on the open road
-at your effort over the last minute (after 20 s; 60% before). Each has a mood of its own, up to 6%
+at your effort over the last minute (after 10 s; 60% before; in the first
+minute the mean of all so far, so the start from a standstill is soon
+forgotten). Each has a mood of its own, up to 6%
 either way, that changes every 25 to 60 s. Kept together, who rides harder
 than the wheel goes past (below), so ride easier than them and they go to the
 front, ride harder and they stay behind you. One more than 15 m ahead of you
 rides 2% of FTP easier for every metre beyond; riding free and more than 20 m
 behind you, 0.5% harder a metre, at most 15%. Their legs turn at
 78 + 12 × effort rpm, ± 5.
+
+Or the company rides **a fixed level** you choose, 1.5 to 5 W/kg of your
+weight (in a workout it rides the step): a group at its own pace, with the
+same moods, that neither waits nor chases. Hang on in the wheel, or be
+dropped.
 
 A rider stands on the pedals above 150% of their FTP and sits down again
 below 130%. A trainer that gives no cadence turns the legs at 85 rpm while it
@@ -84,7 +96,7 @@ bike without a smart trainer the meter alone is enough to ride.
   nothing. Who rides harder than the wheel ahead goes past it, one rider at a
   time:
 
-      your effort > 1.05 · the wheel's effort + 1% FTP (equal effort) or + 3 W, for 2 s
+      your effort > 1.1 · the wheel's effort + 1% FTP (equal effort) or + 3 W, for 3 s
 
   The effort is a share of your own FTP with equal effort, watts otherwise;
   the wheel's is smoothed over 2 s. Not in the first 40 s, when everyone
