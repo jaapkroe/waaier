@@ -268,6 +268,8 @@ export function rideScreen(app) {
   let drawnSec = -1;  // the second the histories were drawn for
   let lap = '';
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
+  // Which ride it is: equal effort, or real watts and kilos.
+  const mode = () => (s.ride.even ? T('Gelijke inzet', 'Equal effort') : T('Echte watts en kilo’s', 'Real watts and kilos'));
   const secs = x => `${Math.floor(x / 5) * 5} s`;
 
   // What to say about the targets, once one has been missed for a while.
@@ -359,13 +361,14 @@ export function rideScreen(app) {
       }
       const next = s.workout.steps[a.i + 1];
       const share = x => (Array.isArray(x.p) ? `${fmt.pct(x.p[0])}–${fmt.pct(x.p[1])}` : fmt.pct(x.p));
-      fill(now, h('strong', {}, a.done ? fmt.time(s.elapsed) : fmt.time(a.left)), h('span', {}, !s.clock.run ? T('Gepauzeerd', 'Paused') : next ? T(`daarna ${fmt.time(next.s)} op ${share(next)}`, `then ${fmt.time(next.s)} at ${share(next)}`) : a.done ? '' : T('laatste stap', 'last step')));
+      // On a route, which ride it is too: the speed differs.
+      fill(now, h('strong', {}, a.done ? fmt.time(s.elapsed) : fmt.time(a.left)), h('span', {}, !s.clock.run ? T('Gepauzeerd', 'Paused') : next ? T(`daarna ${fmt.time(next.s)} op ${share(next)}`, `then ${fmt.time(next.s)} at ${share(next)}`) : a.done ? '' : T('laatste stap', 'last step')),
+        s.route && h('small', { class: 'mode' }, mode()));
       head.style.left = `${Math.min(100, (s.elapsed / length(s.workout)) * 100)}%`;
     } else {
       const other = perKg ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;
-      // Which ride it is: equal effort, or real watts and kilos.
-      fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, (s.ride.even ? T('Gelijke inzet', 'Equal effort') : T('Echte watts en kilo’s', 'Real watts and kilos')) + ' · ' + (s.route ? s.route.name : T('Open weg', 'Open road'))));
+      fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, mode() + ' · ' + (s.route ? s.route.name : T('Open weg', 'Open road'))));
     }
 
     // The road: the profile, the VAM over the last minute, a new lap.
@@ -405,9 +408,12 @@ export function rideScreen(app) {
     else if (count.textContent) {
       count.textContent = '';
       if (!sensors.ready) note(T('Geen trainer: je kijkt en coacht mee.', 'No trainer: you watch and coach.'));
-      else if (s.workout && !me.ftp) note(T(`Je doelen rekenen met een geschatte FTP van ${myFtp()} W. Weet je hem? Zet hem bij Instellingen, rechtsboven.`, `Your targets use an estimated FTP of ${myFtp()} W. Know yours? Set it in Settings, top right.`), { ms: 8000 });
-      else if (s.workout && course) note(s.erg ? T('De trainer volgt de training; de helling bepaalt alleen je snelheid. Anders? Dat kies je bij Instellingen.', 'The trainer follows the workout; the slope only sets your speed. Other? Choose it in Settings.')
-        : T('De trainer volgt de route: je voelt de helling en trapt je doel zelf.', 'The trainer follows the route: you feel the slope and ride your target yourself.'), { ms: 6000 });
+      // A guessed FTP, and what the trainer follows: one after the other.
+      else [
+        s.workout && !me.ftp && T(`Je doelen rekenen met een geschatte FTP van ${myFtp()} W. Weet je hem? Zet hem bij Instellingen, rechtsboven.`, `Your targets use an estimated FTP of ${myFtp()} W. Know yours? Set it in Settings, top right.`),
+        s.workout && course && (s.erg ? T('De trainer volgt de training; de helling bepaalt alleen je snelheid. Anders? Dat kies je bij Instellingen.', 'The trainer follows the workout; the slope only sets your speed. Other? Choose it in Settings.')
+          : T('De trainer volgt de route: je voelt de helling en trapt je doel zelf.', 'The trainer follows the route: you feel the slope and ride your target yourself.')),
+      ].filter(Boolean).forEach((text, i) => setTimeout(() => { if (el.isConnected) note(text, { ms: 8000 }); }, i * 8000));
     }
   }
 

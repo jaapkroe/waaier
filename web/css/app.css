@@ -316,9 +316,11 @@ button.metric { min-height: 44px; }
 .metric span { display: flex; align-items: center; gap: 2px; }
 .metric[class*=' t-'] span { color: var(--ink); font-weight: 800; }
 .plan { grid-area: plan; padding: 2px 14px 4px; }
-.step { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; overflow: hidden; }
+.step { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; white-space: nowrap; overflow: hidden; }
 .step strong { font-size: 22px; line-height: 1.15; }
-.step span { font-size: 14px; color: var(--soft); }
+.step span, .step .mode { font-size: 14px; color: var(--soft); }
+/* Which ride it is: at the end of the line, or under it where it does not fit. */
+.step .mode { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .graph-box { position: relative; }
 .graph-box .graph { height: 34px; }
 .playhead { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px #fff; }
@@ -364,9 +366,10 @@ button.metric { min-height: 44px; }
   .controls { display: flex; align-items: center; justify-content: space-between; }
   .plan { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; }
   .ride:not(.training) .plan { display: flex; align-items: center; }
-  .step { flex-direction: column; gap: 0; align-items: flex-start; min-width: 130px; }
+  .step { flex-direction: column; flex-wrap: nowrap; gap: 0; align-items: flex-start; min-width: 130px; }
   .step span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .step span + span { display: none; }
+  .step .mode { margin-left: 0; max-width: 100%; }
   .acts { justify-content: flex-end; flex: 1; }
   .coachbar { justify-content: flex-start; }
 }
@@ -379,7 +382,7 @@ button.metric { min-height: 44px; }
   .faces { padding-top: calc(4px + var(--t)); }
   .graph-box .graph { height: 28px; }
   .step strong { font-size: 20px; }
-  .step span { font-size: 13px; }
+  .step span, .step .mode { font-size: 13px; }
   .coachbar, .acts { padding: 2px 8px 4px; flex-wrap: nowrap; }
   .coachbar .btn:has(> .icon:only-child), .acts .btn:has(> .icon:only-child) { padding: 0; min-width: 44px; }
   .shelter { font-size: 15px; bottom: 6px; padding: 5px 10px 2px; }
@@ -389,7 +392,7 @@ button.metric { min-height: 44px; }
 @media (min-width: 900px) and (min-height: 600px) {
   .graph-box .graph { height: 60px; }
   .step strong { font-size: 34px; }
-  .step span { font-size: 18px; }
+  .step span, .step .mode { font-size: 18px; }
   .cap b { font-size: 15px; }
   .live { font-size: 14px; }
   .tile { height: 52px; max-width: 170px; }
