@@ -10,6 +10,7 @@ import { connect, linked, upload } from '../strava.js';
 import { endurainSheet } from './me.js';
 import { T, btn, fill, fmt, h, note } from '../ui.js';
 import { powerBars } from './graphs.js';
+import { groupSheet } from './coach.js';
 
 const GARMIN = 'https://connect.garmin.com/app/import-data';
 
@@ -104,6 +105,8 @@ export function summary(app, { ride, fresh }) {
     fill(el,
       h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go(fresh ? (net.room ? 'lobby' : 'home') : 'rides'), { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, m.name)),
       h('p', { class: 'when' }, fmt.date(ride.id), m.partners?.length ? T(', met ', ', with ') + m.partners.join(', ') : '', '. ', fresh && T('Bewaard op dit apparaat.', 'Saved on this device.')),
+      // Ridden in a group: everyone's ride beside it, as their numbers come in.
+      fresh && !!m.code && m.code === net.code && btn(T('De groep na de rit', 'The group after the ride'), groupSheet, { ic: 'bars', cls: 'wide' }),
       h('div', { class: 'stats main' }, stat(fmt.time(s.secs), '', T('gereden', 'ridden')), stat(fmt.km(s.dist), 'km', T('afstand', 'distance')), stat(s.power, 'W', T('gemiddeld', 'average'))),
       h('div', { class: 'board' }, powerBars(ride.samples.map(x => x[1]), m.ftp || 200), h('p', { class: 'hint' }, T(`Vermogen. De lijn is je ${est}FTP, ${m.ftp} W.`, `Power. The line is your ${est}FTP, ${m.ftp} W.`),
         m.est && !ftp && T(' Doe de FTP-test bij Trainingen, of zet je eigen FTP bij Instellingen.', ' Do the FTP test in Workouts, or set your own FTP in Settings.'))),

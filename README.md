@@ -15,6 +15,13 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   the start too, and it stays from ride to ride), goes to the next step, sets
   a cadence, caps the heart rate. Sees each rider's FTP, and whether it is a
   guess. The coach need not ride.
+- **The coach's screen**: each rider in a row with watts and share of FTP
+  over 3 s, their own target and whether they are on it, cadence, heart rate
+  and level; the coach's word or a countdown big on every screen, to all or
+  to one. Riders give a thumbs-up, send a short word, and set their own level
+  a little up or down, as far as the coach allows. After the ride, everyone's
+  numbers side by side: time, distance, share of FTP, heart rate, time on
+  target and in each zone; the watts and a file for a spreadsheet for who leads.
 - **Clubs**: a fixed link, `/c/<name>`, that works every week; the group
   stays open with its plan, route and coach, shows the next ride and puts
   it in your calendar.

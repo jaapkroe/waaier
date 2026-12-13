@@ -3,6 +3,7 @@ import { sensors } from './ble/sensors.js';
 import { call } from './call.js';
 import { unpack } from './engine/route.js';
 import { net } from './net.js';
+import { cheered, groupSheet, heard, hush, leadNote, shout } from './screens/coach.js';
 import { home } from './screens/home.js';
 import { askers, awaySheet, clubs, lobby, waitSheet } from './screens/lobby.js';
 import { photosSheet, profileSheet, sensorSheet } from './screens/me.js';
@@ -80,8 +81,15 @@ async function finish() {
   lock?.release().catch(() => {});
   lock = null;
   const ride = await s.end().catch(() => null);
+  hush();
+  // My ride in a few numbers, for the group's overview after it.
+  if (ride && s.sum && net.room) net.send({ t: 'sum', s: s.sum });
   if (ride) go('summary', { ride, fresh: true });
-  else {
+  else if (s.watching && net.room) {
+    // Who watched has nothing to save: the group after the ride instead.
+    go('lobby');
+    if (net.room.phase !== 'ride') groupSheet();
+  } else {
     note(T('Te kort om te bewaren.', 'Too short to save.'));
     go(net.room ? 'lobby' : 'home');
   }
@@ -125,12 +133,17 @@ net.on('room', () => {
     clubs.keep(r);
   }
   askers(r, app.screen === 'ride');
+  leadNote(r);
   shown?.refresh?.();
 });
 // The route comes in a message of its own, before or after the state.
 const sameRoute = r => !r.routeV || r.routeV === net.routeV;
 net.on('route', () => { if (!net.mate && net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) { start(false, net.room.plan, unpack(net.route)); was = { ride: net.room.ride, phase: 'ride' }; } shown?.refresh?.(); });
 net.on('rtc', m => call.rtc(m));
+// Words: the coach's big on the screen, the riders' small; a thumbs-up.
+net.on('say', shout);
+net.on('chat', heard);
+net.on('cheer', cheered);
 // From my second screen: the call, here.
 net.on('remote', ({ op }) => {
   if (op === 'call') { if (!call.in && call.supported()) call.join(); } else if (op === 'hangup') call.hangup();
@@ -143,6 +156,7 @@ net.on('no', m => note({
   unknown: T('Die groep bestaat niet (meer). Kijk de code na.', 'That group does not exist (any more). Check the code.'),
   chain: T('Dat kan niet: die groep rijdt zelf al mee met een andere, of er rijdt een groep met jullie mee.', 'That cannot be: that group already rides along with another, or a group rides along with yours.'),
   slow: T('Te veel verkeerde codes. Wacht even.', 'Too many wrong codes. Wait a while.'),
+  talk: T('Even rustig: je stuurt veel berichten achter elkaar. Over een paar tellen kan het weer.', 'Easy: you send many messages in a row. In a few seconds you can again.'),
 }[m.code] || m.code, { ms: 6000, kind: 'bad' }));
 net.on('lost', () => note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.'), { ms: 6000, kind: 'bad' }));
 net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {

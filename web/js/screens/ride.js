@@ -1,11 +1,12 @@
 // On the bike. Big numbers, few buttons, nothing to aim at.
 import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
+import { Mean } from '../engine/group.js';
 import { spot } from '../engine/route.js';
 import { afterStairs, hrZone, judge, length, powerMargin, stairsOf, startOf, zone } from '../engine/workout.js';
 import { profileSheet } from './me.js';
 import { net } from '../net.js';
-import { GEARS, myFtp, myMaxHr } from '../session.js';
+import { GEARS, myFtp, myMaxHr, setOwn } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, icon, inkOn, note, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
@@ -15,6 +16,7 @@ import { World } from '../view/world.js';
 import { World3D, detail3d, worldOf } from '../view/world3d.js';
 import { bars } from './graphs.js';
 import { lockToggle, seatActs } from './lobby.js';
+import { chatSheet, coachBoard, modeText, ownText, riderBits } from './coach.js';
 
 const MINE = 0.75; // m right of the middle: where I ride on the path
 const STAND = 1.5;  // of FTP: a rider stands on the pedals from here
@@ -87,6 +89,14 @@ export function rideScreen(app) {
     faces, h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim), h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h', 'speed'), metric('km', 'km', 'dist'))),
     planEl, h('div', { class: 'controls' }, coachEl, acts));
 
+  // The coach's screen: everyone's numbers, instead of the road. Who leads
+  // without a bike starts there; who rides opens it top right.
+  let boardOn = s.watching && s.leads;
+  const board = s.solo ? null : coachBoard(s, { open: x => riderSheet(x), road: () => { boardOn = false; refresh(); } });
+  if (board) el.append(board.el);
+  // Who watches has no rider: the road follows the group.
+  let look = null;
+
   const world = new World(worldEl);
 
   // The 3D world where the route has one, unless the rider chose 2D; until
@@ -149,11 +159,13 @@ export function rideScreen(app) {
     const adj = s.clock.adj?.[r.id] || 1;
     // Who asks for the place is answered first.
     const group = boss() && [h('h3', {}, T('In de groep', 'In the group')), seatActs(s.room, r, close), lockToggle(s.room, () => setTimeout(draw, 150))];
-    return [!!r.ask && group, s.leads && s.workout && [
+    return [riderBits(s, r, close), !!r.ask && group, s.leads && s.workout && !r.watch && [
       h('p', {}, T('Maak het voor één rijder zwaarder of lichter. Iedereen ziet alleen zijn eigen watts.',
         'Make it harder or easier for one rider. Everyone sees only their own watts.')),
       h('div', { class: 'field' }, h('b', {}, T(`Niveau van ${r.name}`, `Level of ${r.name}`)),
         stepper(r.name, fmt.pct(adj), x => { s.op('adj', Math.round((adj + x * 0.05) * 100) / 100, r.id); setTimeout(draw, 150); })),
+      // What the rider set themselves comes on top: the coach sees it.
+      r.own && h('p', { class: 'hint' }, T(`Eigen niveau van ${r.name}: ${ownText(r.own)}, bovenop dit.`, `${r.name}’s own level: ${ownText(r.own)}, on top of this.`)),
       // A guessed FTP is often off: the coach is the one to see it.
       r.est && h('p', { class: 'hint' }, T(`De FTP van ${r.name} is geschat: ${r.ftp} W. Te zwaar of te licht? Dan helpt dit.`,
         `${r.name}’s FTP is estimated: ${r.ftp} W. Too hard or too easy? This helps.`))],
@@ -176,11 +188,15 @@ export function rideScreen(app) {
       h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hartslag hooguit', 'Heart rate at most')), h('small', {}, s.workout ? of + T('. Wie erboven komt, krijgt vanzelf minder watt.', '. Above it, the watts ease off by themselves.') : of)), stepper(T('Hartslag', 'Heart rate'), hr ? fmt.pct(hr) : T('uit', 'off'), x => put(by, hr ? (hr + x * 0.05 > top + 0.001 ? 0 : Math.max(0.6, Math.round((hr + x * 0.05) * 100) / 100)) : by === 'lt' ? 0.95 : 0.85))),
       h('div', { class: 'field' }, h('b', {}, T('Hartslag in % van', 'Heart rate as % of')), choice(T('Hartslag in % van', 'Heart rate as % of'), [['hr', T('maximum', 'maximum')], ['lt', T('drempel', 'threshold')]], by, v => { kind = v; if (v === by) return; if (hr) { s.op(by, 0); put(v, Math.min(v === 'lt' ? 1.1 : 1, hr)); } else draw(); })),
       (rpm > 0 || hr > 0) && btn(T('Beide uit', 'Both off'), () => { s.op('rpm', 0); put(by, 0); }, { cls: 'wide' }),
+      // How far each rider may make the workout harder or easier themselves.
+      !s.solo && s.workout && !s.test && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Eigen niveau', 'Own level')), h('small', {}, T('Zo ver mag ieder het zelf zwaarder of lichter zetten', 'How far each rider may make it harder or easier themselves'))),
+        stepper(T('Eigen niveau', 'Own level'), c.own ? '±' + fmt.pct(c.own) : T('uit', 'off'), x => put('own', Math.min(0.1, Math.max(0, Math.round(((c.own || 0) + x * 0.01) * 100) / 100))))),
     ];
   });
   const stop = () => sheet(T('Stoppen met rijden?', 'Stop riding?'), (_, close) => [
     btn(T('Verder rijden', 'Keep riding'), close, { cls: 'wide big' }),
-    btn(T('Stop en bewaar mijn rit', 'Stop and save my ride'), () => { close(); app.finish(); }, { cls: 'go wide big' }),
+    s.watching ? btn(T('Stop met kijken', 'Stop watching'), () => { close(); app.finish(); }, { cls: 'go wide big' })
+      : btn(T('Stop en bewaar mijn rit', 'Stop and save my ride'), () => { close(); app.finish(); }, { cls: 'go wide big' }),
     !s.solo && !net.room?.follows && (net.room?.host === s.you || net.room?.coach === s.you) && btn(T('Stop de rit voor iedereen', 'Stop the ride for everyone'), () => { close(); net.send({ t: 'stop' }); }, { cls: 'wide danger' }),
   ]);
 
@@ -212,35 +228,45 @@ export function rideScreen(app) {
     // A ramp test, alone: on its stairs, who cannot go on ends it.
     const st = s.test && s.solo && stairsOf(s.workout);
     const climbing = !!st && s.elapsed >= startOf(s.workout, st.from) && s.elapsed < afterStairs(s.workout);
-    const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask]), s.you, room.coach, room.host, c.run, c.level, c.rpm, c.hr, c.lt, call.in, call.mic, call.cam, call.busy, !!sensors.demo, sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout), climbing, s.shifts, s.gear]);
+    if (!s.leads && !s.watching) boardOn = false;
+    const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask, r.watch, !!r.call, r.own]), s.you, room.coach, room.host, c.run, c.level, c.rpm, c.hr, c.lt, c.own, call.in, call.mic, call.cam, call.busy, !!sensors.demo, sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout), climbing, s.shifts, s.gear, boardOn, s.leads, s.watching]);
     if (key === drawn) return;
     drawn = key;
-    // Faces: the others first, me last.
+    el.classList.toggle('boarded', !!board && boardOn);
+    el.classList.toggle('watching', s.watching);
+    if (boardOn) board.reset(); // the pictures go there
+    // Faces: the others first, me last. Who watches without a bike only
+    // when in the call; not me then: I have no rider.
+    const shown = room.riders.filter(r => !r.watch || (r.call && r.id !== s.you));
     const group = room.riders.length > 1;
     el.classList.toggle('alone', !group);
-    el.classList.toggle('many', room.riders.length > 4);
-    const order = [...room.riders.filter(r => r.id !== s.you), ...room.riders.filter(r => r.id === s.you)];
+    el.classList.toggle('many', shown.length > 2);
+    const order = [...shown.filter(r => r.id !== s.you), ...shown.filter(r => r.id === s.you)];
     if (group) {
       fill(faces, order.map(r => {
-        const v = call.video(r.id);
+        const v = boardOn ? null : call.video(r.id);
         const mineTile = r.id === s.you;
-        const level = s.leads && !!s.workout && !s.solo;
-        const tap = mineTile || level || boss();
+        const level = s.leads && !!s.workout && !s.solo && !r.watch;
         // Someone asks for this place: the host and the coach say yes or no
         // here. Its border says so; a word more would squeeze the others.
         const asks = !!r.ask && boss();
         const label = mineTile ? T('Jij: instellingen', 'You: settings') : asks ? T(`${r.ask} vraagt om de plek van ${r.name}`, `${r.ask} asks for ${r.name}’s place`)
           : level ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`)
-          : tap ? T(`${r.name}: rol en plek`, `${r.name}: role and place`) : null;
-        const f = h(tap ? 'button' : 'div', { type: tap ? 'button' : null, class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : '') + (asks ? ' asked' : ''), 'data-id': r.id,
-          style: { '--c': JERSEYS[r.color], '--on': inkOn(JERSEYS[r.color]) }, 'aria-label': label, onclick: mineTile ? settings : tap ? () => riderSheet(r) : null },
+          : boss() ? T(`${r.name}: rol en plek`, `${r.name}: role and place`) : T(`${r.name}: duim omhoog, beeld en uitleg`, `${r.name}: thumbs-up, picture and what it means`);
+        // Every tile is a button: the picture large, a thumbs-up, what its
+        // share means; for the coach and the host more.
+        const f = h('button', { type: 'button', class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : '') + (asks ? ' asked' : ''), 'data-id': r.id,
+          style: { '--c': JERSEYS[r.color], '--on': inkOn(JERSEYS[r.color]) }, 'aria-label': label, onclick: mineTile ? settings : () => riderSheet(r) },
           h('div', { class: 'shot' + (mineTile ? ' self' : '') }, v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(r.name || '').trim()][0] || '?').toUpperCase()), r.call && !r.call.mic && icon('micOff')),
-          h('div', { class: 'cap' }, h('b', {}, h('span', {}, mineTile ? T('Jij', 'You') : r.name), r.id === room.coach && h('em', {}, 'Coach'), mineTile && icon('tune')), h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : '')));
+          h('div', { class: 'cap' }, h('b', {}, h('span', {}, mineTile ? T('Jij', 'You') : r.name), r.id === room.coach && h('em', {}, 'Coach'), mineTile && icon('tune')), h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : r.watch ? h('span', { class: 'role' }, r.id === room.coach ? T('coacht', 'coaches') : T('kijkt mee', 'watching')) : '')));
         v?.play().catch(() => {});
         return f;
       }));
     } else fill(faces);
 
+    // Top right: the coach's screen for who leads, the messages, the settings.
+    fill(tools, board && s.leads && !boardOn && btn(T('Coachscherm', 'Coach screen'), () => { boardOn = true; refresh(); board.update(); }, { ic: 'list', bare: true, cls: 'board-btn' }),
+      !s.solo && btn(T('Berichten', 'Messages'), chatSheet, { ic: 'chat', bare: true }), gear);
     const leads = s.leads;
     // The coach's bar has Stop at its end; without it, the row below does.
     const bar = leads && (!s.solo || !!s.workout);
@@ -263,6 +289,8 @@ export function rideScreen(app) {
       !sensors.ready && supported() && !sensors.slots.trainer && btn(T('Trainer verbinden', 'Connect trainer'), app.sensors, { cls: 'undo' }),
       // Virtual gears, for a trainer with one cog: lighter or heavier than the road.
       sensors.ready && s.shifts && stepper(T('Versnelling', 'Gear'), String(s.gear + GEARS + 1), x => { s.gear = Math.min(GEARS, Math.max(-GEARS, s.gear + x)); refresh(); }, { small: true, name: T('Versnelling', 'Gear') }),
+      // A little harder or easier than the coach's, as far as allowed.
+      !s.solo && s.workout && !s.test && !leads && !s.watching && c.own > 0 && stepper(T('Mijn eigen niveau', 'My own level'), ownText(s.own), x => { setOwn(Math.min(1 + c.own, Math.max(1 - c.own, Math.round((s.own + x * 0.01) * 100) / 100))); setTimeout(refresh, 150); }, { small: true, name: T('Eigen', 'Own') }),
       sensors.demo && !s.erg && h('label', { class: 'legs' }, h('small', {}, T('Proefbenen', 'Demo legs')), h('input', { type: 'range', min: 0, max: Math.round(me.kg * 7), value: sensors.demo.watts, oninput: e => { sensors.demo.watts = +e.target.value; } })),
       !bar && btn(T('Stop', 'Stop'), stop, { cls: 'stop' }));
   }
@@ -282,7 +310,8 @@ export function rideScreen(app) {
           : c.run !== heard.run ? (c.run ? T('Coach: verder', 'Coach: resume') : T('Coach: pauze', 'Coach: pause'))
             : c.rpm !== heard.rpm ? (c.rpm ? T(`Coach: trap ${c.rpm} rpm`, `Coach: pedal at ${c.rpm} rpm`) : T('Coach: trapfrequentie vrij', 'Coach: any cadence'))
               : c.hr !== heard.hr || c.lt !== heard.lt ? (c.hr || c.lt ? T(`Coach: hartslag tot ${s.target().hr}`, `Coach: heart rate up to ${s.target().hr}`) : T('Coach: hartslag vrij', 'Coach: no heart rate limit'))
-                : '';
+                : c.own !== heard.own && s.workout && !s.test && !s.watching ? (c.own ? T(`Coach: je mag je eigen niveau tot ${fmt.pct(c.own)} hoger of lager zetten, onderaan`, `Coach: you may set your own level up to ${fmt.pct(c.own)} higher or lower, at the bottom`) : T('Coach: geen eigen niveau meer', 'Coach: no own level any more'))
+                  : '';
       if (say) { said = say; note(say, { ms: 8000 }); }
     }
     heard = { ...c, adj: { ...c.adj } };
@@ -301,6 +330,7 @@ export function rideScreen(app) {
   let drawnSec = -1;  // the second the histories were drawn for
   let lap = '';
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
+  const shares = new Mean();
   // Which ride it is: equal effort, or real watts and kilos.
   const mode = () => (s.ride.even ? T('Gelijke inzet', 'Equal effort') : T('Echte watts en kilo’s', 'Real watts and kilos'));
   const secs = x => `${Math.floor(x / 5) * 5} s`;
@@ -406,7 +436,7 @@ export function rideScreen(app) {
 
     // The road: the profile, the VAM over the last minute, a new lap.
     if (course) {
-      course.update({ d: r.d || 0, vam });
+      course.update({ d: s.watching ? look ?? 0 : r.d || 0, vam });
       const o = course.outlook;
       const here = `${o.lap} ${o.back}`;
       if (lap && here !== lap && r.speed > 0.5) {
@@ -417,14 +447,17 @@ export function rideScreen(app) {
       lap = here;
     }
 
+    // Each one's share of their FTP, over 3 s, as the coach's screen has it.
     for (const tile of faces.children) {
       const id = tile.dataset.id;
-      const p = id === s.you ? { power: w, hr: v.hr } : s.others.find(o => o.id === id);
+      const p = id === s.you ? { power: v.power || 0, hr: v.hr } : s.others.find(o => o.id === id);
       const rider = s.room.riders.find(x => x.id === id);
       const live = tile.querySelector('.live');
-      if (call.lost(id)) continue;
-      fill(live, p && (p.power > 0 || p.speed > 0.5 || id === s.you) ? [h('span', { class: 'w' }, Math.round(p.power) + ' W'), h('span', {}, fmt.pct(p.power / (rider?.ftp || 200))), p.hr > 0 && h('span', { class: 'beat' }, icon('heart'), p.hr)] : h('span', { class: 'idle' }, rider?.watch ? T('kijkt mee', 'watching') : T('rijdt niet', 'not riding')));
+      if (call.lost(id) || rider?.watch) continue;
+      const x = p ? shares.add(id, ms, p.power) : 0;
+      fill(live, p && (p.power > 0 || p.speed > 0.5 || id === s.you) ? [h('span', { class: 'w' }, Math.round(x) + ' W'), h('span', { class: 'pct' }, fmt.pct(x / (rider?.ftp || 200)) + ' FTP'), p.hr > 0 && h('span', { class: 'beat' }, icon('heart'), p.hr)] : h('span', { class: 'idle' }, T('rijdt niet', 'not riding')));
     }
+    if (boardOn) board.update();
 
     // One line about the targets, only when one has been missed for a
     // while, and once more when it is put right. Riding free in a group: the
@@ -444,10 +477,15 @@ export function rideScreen(app) {
     if (s.wait > 0) count.textContent = Math.ceil(s.wait);
     else if (count.textContent) {
       count.textContent = '';
-      if (!sensors.ready) note(T('Geen trainer: je kijkt en coacht mee.', 'No trainer: you watch and coach.'));
+      if (s.watching) {
+        note(s.leads ? T('Je leidt de training zonder fiets: hier zie je ieders getallen. Op De weg volg je de groep.', 'You lead the workout without a bike: here you see everyone’s numbers. On The road you follow the group.')
+          : T('Je kijkt mee zonder fiets: de weg volgt de groep.', 'You watch without a bike: the road follows the group.'), { ms: 8000 });
+      } else if (!sensors.ready) note(T('Geen trainer: je kijkt en coacht mee.', 'No trainer: you watch and coach.'));
       // A guessed FTP, and what the trainer follows: one after the other.
       // A trainer that only measures follows nothing: you shift yourself.
       else [
+        // A group's ride on a road: which ride it is, and when it is fair.
+        !s.solo && s.route && !s.workout && modeText(s.plan, s.room.riders),
         s.workout && !me.ftp && T(`Je doelen rekenen met een geschatte FTP van ${myFtp()} W. Weet je hem? Zet hem bij Instellingen, rechtsboven.`, `Your targets use an estimated FTP of ${myFtp()} W. Know yours? Set it in Settings, top right.`),
         !sensors.controls ? (s.workout || course) && (s.workout ? T('Je trainer regelt zelf geen weerstand: schakel zelf, en trap je doel.', 'Your trainer controls no resistance itself: shift yourself, and ride your target.')
           : T('Je trainer regelt zelf geen weerstand: je voelt de helling niet, je snelheid volgt hem wel. Schakel zelf.', 'Your trainer controls no resistance itself: you do not feel the slope, your speed does follow it. Shift yourself.'))
@@ -472,7 +510,7 @@ export function rideScreen(app) {
     // Positions move on 20 times a second; drawn more often, each is carried
     // on at its speed for the time since, so nothing stutters.
     const since = Math.max(0, Math.min(0.12, (performance.now() - s.last) / 1000));
-    const d = (s.ride.d ?? 8) + (s.ride.d == null ? 0 : s.ride.speed * since);
+    const d = s.watching ? follow(since, dt) : (s.ride.d ?? 8) + (s.ride.d == null ? 0 : s.ride.speed * since);
     // In 3D there is no street (pickStreet): no photos, none fetched.
     const three = !!world3d?.ready;
     street?.update(d);
@@ -491,13 +529,21 @@ export function rideScreen(app) {
     const mine = side('me', MINE + (s.ride.passing ? -0.5 : s.ride.off ? 0.5 : 0), dt);
     (three ? world3d : world).draw({
       route: s.route, d, dt, bare, eye: mine, frame: free, riders: [
-        { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine },
+        !s.watching && { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine },
         ...line.map((o, i) => { const r = s.room?.riders.find(x => x.id === o.id); return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: r?.name, cadence: o.cadence, stand: stand(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1, side: side(o.id, o.off ? 1.6 : MINE - 0.78 * ((i % 3) + 1), dt) }; }),
-      ],
+      ].filter(Boolean),
     });
-    // On the profile: all of us, a dot each.
-    course?.draw(d, [{ d, color: me.color, name: me.name, me: true }, ...s.others.map(o => { const r = s.room?.riders.find(x => x.id === o.id); return { d: o.d + (o.speed || 0) * since, color: r?.color, name: r?.name }; })]);
+    // On the profile: all of us, a dot each; who watches has none.
+    course?.draw(d, [!s.watching && { d, color: me.color, name: me.name, me: true }, ...s.others.map(o => { const r = s.room?.riders.find(x => x.id === o.id); return { d: o.d + (o.speed || 0) * since, color: r?.color, name: r?.name }; })].filter(Boolean));
     meter?.add(performance.now() - t0, three ? world3d : null);
+  };
+  // Who watches: just behind the middle of the group, gliding along with it.
+  const follow = (since, dt) => {
+    const at = s.others.map(o => o.d + (o.speed || 0) * since).sort((a, b) => a - b);
+    if (!at.length) return look ?? 8;
+    const to = at[Math.floor((at.length - 1) / 2)] - 6;
+    look = look === null || Math.abs(to - look) > 200 ? to : look + (to - look) * Math.min(1, dt * 2);
+    return look;
   };
   // Moves a rider across the path without a jump.
   const sides = new Map();

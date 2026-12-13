@@ -2,6 +2,7 @@
 // trainer's orders and the recording.
 import { sensors } from './ble/sensors.js';
 import { Company, companyEffort, pickRiders } from './engine/company.js';
+import { OnTarget, sumOf } from './engine/group.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE } from './engine/physics.js';
 import { Ride } from './engine/ride.js';
@@ -25,7 +26,12 @@ export const myMaxHr = () => me.maxhr || (me.age ? W.tanaka(me.age) : 185);
 export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 // est: the FTP is a guess, for the coach and the others to know; the
 // threshold heart rate for a ceiling of it; watch: no place on the road.
-export const profile = () => ({ name: me.name || '?', ftp: myFtp(), est: !me.ftp, maxhr: myMaxHr(), lthr: myLthr(), color: me.color, ready: sensors.ready, ...(net.watch ? { watch: true } : {}) });
+export const profile = () => ({ name: me.name || '?', ftp: myFtp(), est: !me.ftp, maxhr: myMaxHr(), lthr: myLthr(), color: me.color, ready: sensors.ready, ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
+// My own level in a group's workout, a little above or below the coach's,
+// as far as the coach allows: in this room only.
+let own = { code: '', x: 1 };
+export const myOwn = () => (own.code && own.code === net.code ? own.x : 1);
+export const setOwn = x => { own = { code: net.code, x }; net.profile(profile()); };
 
 export class Session {
   // plan: {workout, route, even, together, bots}; route: unpacked, or null for the open road.
@@ -60,6 +66,7 @@ export class Session {
     this.from = again ? live.d : solo ? 0 : net.from; // where the app was before it was reloaded, or the place taken over
     net.from = 0;
     if (again) this.leadSecs = live.lead || 0;
+    this.hit = new OnTarget(again ? live.on : 0, again ? live.aimed : 0); // time on target, for the group's overview
     // A test is watched from the start, the countdown too: who comes in
     // past its first stairs missed them.
     if (this.test) this.watch = new W.RampWatch(this.workout, this.clock, this.now(), { joined: !again });
@@ -77,6 +84,8 @@ export class Session {
   get elapsed() { return W.elapsed(this.clock, this.now()); }
   // A group that rides along with another is led by that one's coach.
   get leads() { const r = this.room; return !r.follows && (r.coach ? r.coach === this.you : r.host === this.you); }
+  // Watching, without a bike: a coach who does not ride, say. No rider of my own.
+  get watching() { return !this.solo && !!this.room?.riders.find(r => r.id === this.you)?.watch; }
   get erg() { return !!this.workout && me.erg && sensors.controls; }
   // Virtual gears: where the trainer follows the road, and one does.
   get shifts() { return !this.erg && sensors.controls; }
@@ -110,9 +119,12 @@ export class Session {
     const hr = own.hr ? own.hr * myMaxHr() : own.lt ? own.lt * myLthr() : 0;
     return {
       at: a, rpm: c.rpm || (a && !a.done ? a.step.rpm : 0) || 0, hr: Math.round(hr),
-      watts: a ? W.watts(myFtp(), a.p, { level: c.level, adj: c.adj?.[this.you] || 1, guard: this.hr.x, map: this.test ? 0 : me.map }) : 0,
+      watts: a ? W.watts(myFtp(), a.p, { level: c.level, adj: (c.adj?.[this.you] || 1) * this.own, guard: this.hr.x, map: this.test ? 0 : me.map }) : 0,
     };
   }
+
+  // My own level on top of the coach's, as the server allows it; not in a test.
+  get own() { return this.test || this.solo ? 1 : this.room.riders.find(r => r.id === this.you)?.own || 1; }
 
   // ---------- riding ----------
 
@@ -152,6 +164,7 @@ export class Session {
     if (!this.room) return;
     if (this.wait > 0) return;
     this.others = this.#seen(dt);
+    if (this.watching) return;
     if (!this.#place()) return;
     const s = sensors.now();
     const riding = this.rec.samples.length;
@@ -182,6 +195,7 @@ export class Session {
     const goal = this.target();
     this.aim = Math.round(goal.watts);
     this.hr.tick(s.hr, goal.hr);
+    this.hit.tick(s.power, this.clock.run && goal.at && !goal.at.done ? goal.watts : 0);
     const effort = (s.power || 0) / myFtp();
     this.avg = this.avg === null ? (effort || null) : this.avg + (effort - this.avg) / 60;
     const ease = this.ease.tick(s.cadence);
@@ -220,7 +234,7 @@ export class Session {
       this.step = goal.at.i;
     }
     if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d)) });
-    if (this.rec.samples.length % 10 === 9) store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, you: this.you });
+    if (this.rec.samples.length % 10 === 9) store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, you: this.you, on: this.hit.on, aimed: this.hit.aimed });
   }
 
   // Why a test gives no FTP: '' when it does.
@@ -233,6 +247,8 @@ export class Session {
     clearInterval(this.timer);
     sensors.drive({ grade: 0, kg: me.kg, cf: 1 });
     const test = this.test || !!this.why ? { test: true, ...(this.testOff ? { off: this.testOff } : {}), ...(this.watch?.top ? { top: true } : {}) } : {};
+    // My ride in a few numbers for the group's overview (main.js sends it).
+    if (!this.solo && this.rec.samples.length) this.sum = sumOf(this.rec.samples, stats(this.rec.samples, this.rec.meta.ftp), { ftp: this.rec.meta.ftp, maxhr: myMaxHr(), lthr: me.lthr || 0, on: this.hit.on, aimed: this.hit.aimed });
     return keep(this.rec, { lead: this.leadSecs, ...test, partners: this.room?.riders.filter(r => r.id !== this.you && !r.bot && !r.watch).map(r => r.name) || [] });
   }
 }
