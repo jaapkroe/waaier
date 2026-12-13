@@ -17,8 +17,9 @@ const fake = kind => {
   const fec = service('6e40fec1-b5a3-f393-e0a9-e50e24dcca9e', { '6e40fec2-b5a3-f393-e0a9-e50e24dcca9e': char(0, [0xa4, 9, 0x4e, 5, 25, 7, 88, 0, 0, 0xfa, 0x60, 0x30, 0], 250), '6e40fec3-b5a3-f393-e0a9-e50e24dcca9e': char(0) });
   // Power pedals: Cycling Power only, 230 W.
   const power = service(0x1818, { [0x2a63]: char(0, [0, 0, 230, 0], 250) });
-  const device = Object.assign(new EventTarget(), { name: kind === 'meter' ? 'Assioma' : 'Tacx Neo 2T' });
-  device.gatt = { connected: false, disconnect() { this.connected = false; }, connect: async () => { if (kind === 'deaf') await new Promise(() => {}); device.gatt.connected = true; return { getPrimaryServices: async () => (kind === 'meter' ? [power] : [ftms, fec]) }; } };
+  // A trainer that only sends its power: it controls nothing.
+  const device = Object.assign(new EventTarget(), { name: { meter: 'Assioma', power: 'Elite Qubo Power' }[kind] || 'Tacx Neo 2T' });
+  device.gatt = { connected: false, disconnect() { this.connected = false; }, connect: async () => { if (kind === 'deaf') await new Promise(() => {}); device.gatt.connected = true; return { getPrimaryServices: async () => (kind === 'meter' || kind === 'power' ? [power] : [ftms, fec]) }; } };
   Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; return device; } } });
 };
 
@@ -27,7 +28,7 @@ const stop = await serve({ IOS_APP_URL: APP });
 const b = await launch();
 const answers = (page, what) => Promise.race([page.evaluate(() => true), sleep(5000).then(() => { throw new Error('the page hangs: ' + what); })]);
 try {
-  for (const kind of ['ftms', 'fec', 'deaf']) {
+  for (const kind of ['ftms', 'fec', 'power', 'deaf']) {
     const r = await rider(b, 'Jaap', { ftp: 260 });
     await r.page.evaluate(fake, kind);
     const { page } = r;
@@ -43,17 +44,23 @@ try {
       await page.getByText('Geen verbinding').waitFor({ timeout: 18000 });
       console.log('ok  a trainer that never answers is given up and tried again');
     } else {
-      await page.getByText('Verbonden', { exact: true }).waitFor({ timeout: 5000 });
+      await page.getByText(kind === 'power' ? 'Verbonden. Hij regelt geen weerstand: je schakelt zelf' : 'Verbonden', { exact: true }).waitFor({ timeout: 5000 });
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: /Alleen rijden/ }).click();
       await page.getByRole('radio', { name: 'Training' }).click();
       await page.getByRole('button', { name: 'Start', exact: true }).click();
-      const power = kind === 'ftms' ? '215' : '250';
+      const power = { ftms: '215', fec: '250', power: '230' }[kind];
       await page.waitForFunction(p => document.querySelector('.power')?.textContent === p, power, { timeout: 15000 });
       const wrote = await page.evaluate(() => window.wrote);
       if (kind === 'ftms') assert.deepEqual(wrote.slice(0, 3).map(w => w[0]), [0, 7, 5], 'takes control, starts, sets watts');
-      else assert.ok(wrote[0][4] === 55 && wrote.length > 1 && wrote.slice(1).every(w => w[4] === 49), 'tells the weight once, then sets watts');
-      console.log(`ok  ${kind}: connected in the sheet, ${power} W on the screen, the trainer gets its target`);
+      else if (kind === 'fec') assert.ok(wrote[0][4] === 55 && wrote.length > 1 && wrote.slice(1).every(w => w[4] === 49), 'tells the weight once, then sets watts');
+      else {
+        // It follows neither the workout nor the route, and is not said to.
+        assert.deepEqual(wrote, []);
+        await page.waitForFunction(() => /^Je trainer regelt zelf geen weerstand: schakel zelf/.test(document.getElementById('note').textContent), null, { timeout: 8000 });
+        assert.equal(await page.getByText(/volgt de (route|training)/).count(), 0);
+      }
+      console.log(`ok  ${kind}: connected in the sheet, ${power} W on the screen, ${kind === 'power' ? 'and you shift yourself' : 'the trainer gets its target'}`);
       if (kind === 'ftms') {
         // On the way: settings, and the trainer follows the route instead.
         await page.getByRole('button', { name: 'Instellingen', exact: true }).click();
@@ -182,6 +189,39 @@ try {
     await ctx.close();
   }
   console.log('ok  an iPhone without Bluetooth: Safari and the home-screen web app point to the app; the app says what is wrong');
+  // A computer without Bluetooth to use: why, what to do about it, and what
+  // works meanwhile. Chrome on Linux has it behind a switch, Firefox has none,
+  // a laptop may have no Bluetooth LE; Chrome says so when asked, or refuses.
+  const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  for (const [what, ua, bt, says] of [
+    ['Chrome on Linux without the switch', LINUX, null, /Chrome op Linux heeft Bluetooth voor websites achter een schakelaar/],
+    ['Chrome on Linux that refuses', LINUX, { error: 'Web Bluetooth API globally disabled.' }, /Chrome op Linux heeft Bluetooth voor websites achter een schakelaar/],
+    ['Firefox', 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', null, /Firefox kan geen trainer verbinden/],
+    ['a laptop that says it has no Bluetooth', WINDOWS, { available: false }, /Dit apparaat heeft geen Bluetooth LE/],
+    ['a laptop whose adapter is not there', WINDOWS, { error: 'Bluetooth adapter not available.' }, /Dit apparaat heeft geen Bluetooth LE/],
+  ]) {
+    const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, locale: 'nl', userAgent: ua, permissions: ['clipboard-read', 'clipboard-write'] });
+    await ctx.addInitScript(o => Object.defineProperty(navigator, 'bluetooth', { value: o && { getAvailability: async () => o.available !== false, requestDevice: async () => { throw new DOMException(o.error, 'NotFoundError'); } } }), bt);
+    const pc = await ctx.newPage();
+    const errors = [];
+    pc.on('pageerror', e => errors.push(e.message));
+    await pc.goto(URL);
+    await pc.getByRole('button', { name: /Trainer verbinden/ }).click();
+    if (bt?.error) await pc.getByRole('button', { name: 'Verbinden', exact: true }).first().click();
+    await pc.getByText(says).waitFor({ timeout: 4000 });
+    await pc.getByText(/Meedoen met een groep, bellen en coachen kan hier wel/).waitFor();
+    if (ua === LINUX) {
+      await pc.getByText('chrome://flags/#enable-experimental-web-platform-features', { exact: true }).waitFor();
+      await pc.getByRole('button', { name: 'Kopieer het adres' }).click();
+      await pc.waitForFunction(() => /Gekopieerd|Kopiëren lukt niet/.test(document.getElementById('note').textContent));
+    }
+    if (ua === WINDOWS) await pc.getByText(/Windows 10 of nieuwer, met een Bluetooth-dongle .* Een trainer met alleen ANT\+ kan niet/).waitFor();
+    assert.equal(await pc.getByRole('switch', { name: /Proeftrainer/ }).count(), 1, `${what}: the demo trainer still`);
+    assert.deepEqual(errors, [], what);
+    await ctx.close();
+  }
+  console.log('ok  a computer without Bluetooth to use says why: the switch in Chrome on Linux, Firefox, a laptop without Bluetooth LE (a dongle, not ANT+)');
 } catch (e) {
   console.error('FAILED', e.message);
   process.exitCode = 1;

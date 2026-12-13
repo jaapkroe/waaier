@@ -150,3 +150,37 @@ test('FE-C hears the weight; a power meter goes before the trainer', async () =>
   assert.ok(!sensors.atCrank);
   sensors.forget('trainer');
 });
+
+// Chrome refuses in one kind of error; its message says why. Closing the
+// list says nothing; no Bluetooth to use is said once, and what to do.
+test('why the browser chose no device', async () => {
+  const { refusal, sensors } = await import('../web/js/ble/sensors.js');
+  const no = (msg, name = 'NotFoundError') => Object.assign(new Error(msg), { name });
+  assert.equal(refusal(no('User cancelled the requestDevice() chooser.')), '');
+  assert.equal(refusal(no('Bluetooth adapter not available.')), 'radio');
+  assert.equal(refusal(no('Bluetooth Low Energy not available.')), 'radio');
+  assert.equal(refusal(no('Web Bluetooth API globally disabled.')), 'flag');
+  assert.equal(refusal(no('Web Bluetooth is not supported on this platform.', 'NotSupportedError')), 'flag');
+  assert.equal(refusal(no('User or their enterprise policy has disabled Web Bluetooth.')), 'denied');
+  assert.equal(refusal(no('User denied the browser permission to scan for Bluetooth devices.')), 'denied');
+  assert.equal(refusal(no('Bluetooth is off.', 'NotAllowedError')), 'other');
+  let available = true;
+  let why = no('Bluetooth adapter not available.');
+  Object.defineProperty(globalThis, 'navigator', { value: { bluetooth: { requestDevice: async () => { throw why; }, getAvailability: async () => available } }, configurable: true });
+  let told = 0;
+  const off = sensors.watch(() => told++);
+  assert.equal(await sensors.pair('trainer'), false, 'no device, no error to show');
+  assert.equal(sensors.none, 'radio');
+  assert.equal(told, 1);
+  why = no('User cancelled the requestDevice() chooser.');
+  assert.equal(await sensors.pair('trainer'), false);
+  assert.equal(sensors.none, 'radio', 'closing the list changes nothing');
+  why = no('Bluetooth is off.', 'NotAllowedError');
+  await assert.rejects(sensors.pair('trainer'), /off/, 'the sheet says it in a note');
+  sensors.none = '';
+  available = false;
+  await sensors.check();
+  assert.equal(sensors.none, 'radio', 'a device without Bluetooth says so when asked');
+  off();
+  sensors.none = '';
+});

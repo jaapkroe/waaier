@@ -409,10 +409,13 @@ export function rideScreen(app) {
       count.textContent = '';
       if (!sensors.ready) note(T('Geen trainer: je kijkt en coacht mee.', 'No trainer: you watch and coach.'));
       // A guessed FTP, and what the trainer follows: one after the other.
+      // A trainer that only measures follows nothing: you shift yourself.
       else [
         s.workout && !me.ftp && T(`Je doelen rekenen met een geschatte FTP van ${myFtp()} W. Weet je hem? Zet hem bij Instellingen, rechtsboven.`, `Your targets use an estimated FTP of ${myFtp()} W. Know yours? Set it in Settings, top right.`),
-        s.workout && course && (s.erg ? T('De trainer volgt de training; de helling bepaalt alleen je snelheid. Anders? Dat kies je bij Instellingen.', 'The trainer follows the workout; the slope only sets your speed. Other? Choose it in Settings.')
-          : T('De trainer volgt de route: je voelt de helling en trapt je doel zelf.', 'The trainer follows the route: you feel the slope and ride your target yourself.')),
+        !sensors.controls ? (s.workout || course) && (s.workout ? T('Je trainer regelt zelf geen weerstand: schakel zelf, en trap je doel.', 'Your trainer controls no resistance itself: shift yourself, and ride your target.')
+          : T('Je trainer regelt zelf geen weerstand: je voelt de helling niet, je snelheid volgt hem wel. Schakel zelf.', 'Your trainer controls no resistance itself: you do not feel the slope, your speed does follow it. Shift yourself.'))
+          : s.workout && course && (s.erg ? T('De trainer volgt de training; de helling bepaalt alleen je snelheid. Anders? Dat kies je bij Instellingen.', 'The trainer follows the workout; the slope only sets your speed. Other? Choose it in Settings.')
+            : T('De trainer volgt de route: je voelt de helling en trapt je doel zelf.', 'The trainer follows the route: you feel the slope and ride your target yourself.')),
       ].filter(Boolean).forEach((text, i) => setTimeout(() => { if (el.isConnected) note(text, { ms: 8000 }); }, i * 8000));
     }
   }

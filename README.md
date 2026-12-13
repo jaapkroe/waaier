@@ -40,13 +40,17 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 Connecting a trainer needs Web Bluetooth: Chrome or Edge on Android, Windows,
 macOS, ChromeOS, and Linux (there, switch on
 `chrome://flags/#enable-experimental-web-platform-features` if the button does
-nothing). Safari on an iPhone or iPad has no Bluetooth, nor has any other
-browser there: in them you can join, call and coach. To ride on an iPhone or
-iPad there is the Waaier app, through TestFlight: the same site, with
-Bluetooth added ([how](docs/ios.md)).
+nothing; the app says so there). A computer needs Bluetooth LE (4.0 or newer):
+a laptop without it can use a USB dongle, on Windows 10 or newer. Firefox has
+no Web Bluetooth. Safari on an iPhone or iPad has no Bluetooth, nor has any
+other browser there: in them you can join, call and coach. To ride on an
+iPhone or iPad there is the Waaier app, through TestFlight: the same site,
+with Bluetooth added ([how](docs/ios.md)). Where a trainer cannot be
+connected, the trainer sheet says why and what to do.
 
 Trainers that speak FTMS (most since about 2019) or Tacx's FE-C over
-Bluetooth are controlled; one that only sends its power can ride along.
+Bluetooth are controlled; one that only sends its power can ride along, and
+then you shift yourself. ANT+ cannot: browsers have no way to it.
 
 ## Run it
 

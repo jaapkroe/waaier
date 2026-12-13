@@ -33,7 +33,8 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const unset = v => (v ? [String(v)] : ['–', T('niet ingevuld', 'not set')]);
     const follows = h('div', { class: 'field tall' }, h('b', {}, T('In een training volgt de trainer', 'In a workout the trainer follows')),
       choice(T('In een training volgt de trainer', 'In a workout the trainer follows'), [[true, T('de training', 'the workout')], [false, T('de route', 'the route')]], me.erg, v => set({ erg: v })),
-      h('p', { class: 'hint' }, me.erg ? T('Hij zet zelf je vermogen: je hoeft niet te schakelen. De helling bepaalt alleen je snelheid.', 'It sets your power itself: no shifting. The slope only sets your speed.')
+      h('p', { class: 'hint' }, sensors.ready && !sensors.controls ? T('Je trainer regelt zelf geen weerstand, dus hij volgt geen van beide: je schakelt zelf.', 'Your trainer controls no resistance itself, so it follows neither: you shift yourself.')
+        : me.erg ? T('Hij zet zelf je vermogen: je hoeft niet te schakelen. De helling bepaalt alleen je snelheid.', 'It sets your power itself: no shifting. The slope only sets your speed.')
         : T('Je voelt de helling, en trapt je doel zelf. Buiten een training volgt hij altijd de route.', 'You feel the slope, and ride your target yourself. Outside a workout it always follows the route.')));
     const steep = h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hoe steil voelt een klim?', 'How steep does a climb feel?')), h('small', {}, T('Je snelheid blijft die van de echte helling', 'Your speed stays that of the real slope'))), number('steep', T('Helling', 'Slope'), 0, 100, '%', { step: 10, px: 14, get: () => Math.round(me.steep * 100), set: v => changeMe({ steep: Math.round(v) / 100 }) }));
     const beeps = toggle(T('Piepjes', 'Beeps'), T('Voor de laatste seconden van een stap', 'For the last seconds of a step'), store.get('sound') !== false, v => { store.set('sound', v); draw(); });
@@ -217,15 +218,34 @@ async function copyLog() {
 // Why there is no Bluetooth here, and where there is. Every browser on an
 // iPhone is Safari inside; the app (docs/ios.md) brings Bluetooth, and its
 // user agent ends in Waaier/<version>. A web app on the home screen has the
-// same icon as the app, and no Bluetooth either.
-function noBluetooth(app) {
+// same icon as the app, and no Bluetooth either. Elsewhere: Firefox has none;
+// Chrome on Linux has it behind a switch; a laptop may have no Bluetooth LE.
+// why: sensors.none, or 'api' when the browser has no Web Bluetooth.
+const FLAG = 'chrome://flags/#enable-experimental-web-platform-features';
+function noBluetooth(app, why) {
   const ua = navigator.userAgent;
-  const box = (text, link) => h('div', { class: 'board alert' }, h('p', {}, text),
+  const box = (text, link, ...more) => h('div', { class: 'board alert' }, h('p', {}, text), ...more,
     link && app.config?.ios && h('a', { class: 'btn go', href: app.config.ios, target: '_blank', rel: 'noopener' }, T('Waaier-app via TestFlight', 'Waaier app via TestFlight')));
+  const rest = T(' Meedoen met een groep, bellen en coachen kan hier wel.', ' Joining a group, calling and coaching do work here.');
   if (/ Waaier\//.test(ua)) return box(T('De Waaier-app kon Bluetooth niet klaarzetten. Sluit de app helemaal af (omhoog vegen) en open hem opnieuw. Helpt dat niet, laat het weten.', 'The Waaier app could not set up Bluetooth. Close the app fully (swipe it up) and open it again. If that does not help, let us know.'));
-  if (!(/iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1))) return box(T('Deze browser kan geen trainer verbinden. Gebruik Chrome of Edge.', 'This browser cannot connect a trainer. Use Chrome or Edge.'));
-  if (navigator.standalone) return box(T('Dit is Waaier als webapp op je beginscherm, en die kan geen trainer verbinden. De Waaier-app uit TestFlight kan dat wel: open die vanuit TestFlight. Ze hebben hetzelfde pictogram, dus verwijder deze webapp gerust.', 'This is Waaier as a web app on your home screen, which cannot connect a trainer. The Waaier app from TestFlight can: open it from TestFlight. They share the icon, so feel free to remove this web app.'), true);
-  return box(T('Safari kan geen trainer verbinden. Meekijken, bellen en coachen kan wel. Zelf fietsen kan met de Waaier-app voor iPhone en iPad, of met Chrome op Android of een computer.', 'Safari cannot connect a trainer. Watching, calling and coaching do work. To ride, use the Waaier app for iPhone and iPad, or Chrome on Android or a computer.'), true);
+  if (/iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1)) {
+    if (navigator.standalone) return box(T('Dit is Waaier als webapp op je beginscherm, en die kan geen trainer verbinden. De Waaier-app uit TestFlight kan dat wel: open die vanuit TestFlight. Ze hebben hetzelfde pictogram, dus verwijder deze webapp gerust.', 'This is Waaier as a web app on your home screen, which cannot connect a trainer. The Waaier app from TestFlight can: open it from TestFlight. They share the icon, so feel free to remove this web app.'), true);
+    return box(T('Safari kan geen trainer verbinden. Meekijken, bellen en coachen kan wel. Zelf fietsen kan met de Waaier-app voor iPhone en iPad, of met Chrome op Android of een computer.', 'Safari cannot connect a trainer. Watching, calling and coaching do work. To ride, use the Waaier app for iPhone and iPad, or Chrome on Android or a computer.'), true);
+  }
+  if (why === 'radio') return box(T('Dit apparaat heeft geen Bluetooth LE, dus geen trainer.', 'This device has no Bluetooth LE, so no trainer.') + rest,
+    false, h('p', {}, T('Op een laptop of pc: Windows 10 of nieuwer, met een Bluetooth-dongle van 4.0 of nieuwer (een tientje), werkt wel. Een trainer met alleen ANT+ kan niet: een browser kent geen ANT+.',
+      'On a laptop or PC: Windows 10 or newer, with a Bluetooth dongle of 4.0 or newer (about ten euros), does work. A trainer with only ANT+ cannot: a browser knows no ANT+.')));
+  if (why === 'denied') return box(T('Deze browser mag Bluetooth niet gebruiken. Sta het toe bij de site-instellingen (het slotje voor het adres), of in de instellingen van je systeem.', 'This browser may not use Bluetooth. Allow it in the site settings (the lock before the address), or in your system’s settings.') + rest);
+  if (/Firefox\//.test(ua)) return box(T('Firefox kan geen trainer verbinden: het kent geen Bluetooth voor websites. Gebruik Chrome of Edge.', 'Firefox cannot connect a trainer: it has no Bluetooth for websites. Use Chrome or Edge.') + rest);
+  // Chrome on Linux: Web Bluetooth waits behind a switch. A page cannot open
+  // chrome:// itself: the address to copy.
+  if (/Linux/.test(ua) && !/Android/.test(ua) && /Chrom/.test(ua)) {
+    const copy = async () => { try { await navigator.clipboard.writeText(FLAG); note(T('Gekopieerd. Plak het in de adresbalk.', 'Copied. Paste it in the address bar.')); } catch { note(T('Kopiëren lukt niet: selecteer het adres.', 'Copying does not work: select the address.'), { kind: 'bad' }); } };
+    return box(T('Chrome op Linux heeft Bluetooth voor websites achter een schakelaar. Open dit adres, zet de schakelaar op Enabled en start Chrome opnieuw:', 'Chrome on Linux has Bluetooth for websites behind a switch. Open this address, set the switch to Enabled and restart Chrome:'),
+      false, h('p', { class: 'flag' }, FLAG), btn(T('Kopieer het adres', 'Copy the address'), copy), h('p', { class: 'hint' }, T('Werkt de knop Verbinden daarna nog niet, dan heeft je computer misschien geen Bluetooth LE: een dongle van 4.0 of nieuwer helpt.', 'If Connect still does nothing after that, your computer may have no Bluetooth LE: a dongle of 4.0 or newer helps.') + rest));
+  }
+  if (why === 'flag') return box(T('Bluetooth voor websites staat uit in deze browser. Gebruik Chrome of Edge.', 'Bluetooth for websites is off in this browser. Use Chrome or Edge.') + rest);
+  return box(T('Deze browser kan geen trainer verbinden. Gebruik Chrome of Edge.', 'This browser cannot connect a trainer. Use Chrome or Edge.') + rest);
 }
 
 export function sensorSheet(app) {
@@ -238,10 +258,10 @@ export function sensorSheet(app) {
       }
     };
     return [
-      !supported() && noBluetooth(app),
+      (!supported() || sensors.none) && noBluetooth(app, supported() ? sensors.none : 'api'),
       supported() && KINDS().map(([kind, name, hint]) => {
         const s = sensors.slots[kind];
-        const on = kind === 'trainer' && !s?.control ? T('Verbonden, zonder weerstand te regelen', 'Connected, resistance not controlled')
+        const on = kind === 'trainer' && !s?.control ? T('Verbonden. Hij regelt geen weerstand: je schakelt zelf', 'Connected. It controls no resistance: you shift yourself')
           : kind === 'meter' ? (sensors.controls ? T('Verbonden: zijn watts tellen, de trainer volgt ze', 'Connected: its watts count, the trainer follows them') : T('Verbonden: zijn watts tellen', 'Connected: its watts count')) : T('Verbonden', 'Connected');
         const state = s && { connecting: T('Verbinden…', 'Connecting…'), on, lost: T('Geen verbinding, we proberen het steeds opnieuw. Trap even, dan wordt hij wakker.', 'No connection, we keep trying. Pedal to wake it up.') }[s.state];
         return h('div', { class: 'field' }, h('i', { class: 'lamp ' + (s?.state || '') }), h('span', { class: 'grow' }, h('b', {}, s ? s.name : name), h('small', {}, state || hint)),
@@ -255,4 +275,5 @@ export function sensorSheet(app) {
   });
   const off = sensors.watch(() => redraw());
   d.addEventListener('close', off);
+  if (supported()) sensors.check();
 }

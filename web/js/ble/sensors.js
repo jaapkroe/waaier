@@ -25,6 +25,20 @@ const FILTERS = {
 
 export const supported = () => !!navigator.bluetooth?.requestDevice;
 
+// Why the browser gave no device: '' when the person closed its list, else
+// why there is no Bluetooth to use here. Chrome says each as a NotFoundError;
+// its message tells which. 'flag': off in Chrome itself (on Linux, until a
+// switch in chrome://flags); 'radio': no Bluetooth LE in this device;
+// 'denied': the browser may not use it.
+export function refusal(e) {
+  const m = `${e?.name} ${e?.message}`;
+  if (/cancel/i.test(m)) return '';
+  if (/globally disabled|NotSupportedError/i.test(m)) return 'flag';
+  if (/adapter|low energy/i.test(m)) return 'radio';
+  if (/denied|disabled|policy|permission/i.test(m)) return 'denied';
+  return e?.name === 'NotFoundError' ? '' : 'other';
+}
+
 class Sensors {
   constructor() {
     this.slots = {};  // kind → {name, state: 'connecting' | 'on' | 'lost', control: 'ftms' | 'fec' | null, device}
@@ -35,6 +49,7 @@ class Sensors {
     this.watchers = new Set();
     this.demo = null;
     this.log = [];
+    this.none = ''; // why Bluetooth cannot be used here, as refusal() says
   }
 
   watch(fn) { this.watchers.add(fn); return () => this.watchers.delete(fn); }
@@ -80,9 +95,13 @@ class Sensors {
       device = await navigator.bluetooth.requestDevice({ ...(all ? { acceptAllDevices: true } : { filters: FILTERS[kind] }), optionalServices: SERVICES });
     } catch (e) {
       this.say(`${kind}: choosing: ${e.name} ${e.message}`);
-      if (e.name === 'NotFoundError') return false;
-      throw e;
+      const why = refusal(e);
+      if (why === 'other') throw e;
+      // No Bluetooth to use: the sheet says why, and what works instead.
+      if (why && why !== this.none) { this.none = why; this.changed(); }
+      return false;
     }
+    this.none = '';
     this.forget(kind);
     if (kind === 'trainer') this.stopDemo();
     const slot = (this.slots[kind] = { name: device.name || '?', state: 'connecting', control: null, device });
@@ -90,6 +109,13 @@ class Sensors {
     device.addEventListener('gattserverdisconnected', () => { this.say(`${kind}: disconnected`); this.#lost(kind, slot); });
     await this.#connect(kind, slot);
     return true;
+  }
+
+  // Whether this device has Bluetooth at all: a laptop without it says so
+  // only when asked. Off counts as there.
+  async check() {
+    const there = await navigator.bluetooth?.getAvailability?.().catch(() => true);
+    if (there === false && !this.none) { this.none = 'radio'; this.say('no Bluetooth here'); this.changed(); }
   }
 
   forget(kind) {
