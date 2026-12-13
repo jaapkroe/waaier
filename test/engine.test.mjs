@@ -288,6 +288,106 @@ test('the ramp test goes on until you stop, and counts only as ridden', () => {
   assert.ok(!W.isTest(W.WORKOUTS.find(x => x.id === 'sweet')));
 });
 
+test('a ramp test counts only as ridden: skips, an undo, a stall, level, heart rate, too short, the top', () => {
+  const ramp = W.WORKOUTS.find(x => x.id === 'ramp');
+  const a = W.startOf(ramp, 1); // the first stair
+  // The clock as the server keeps it, after a countdown of 3 s, watched once a
+  // second; seek sets it by hand, a stall is a phone that did not tick.
+  const watch = (o = {}, pos = 0) => {
+    const c = { pos, at: 3000, run: true };
+    let now = 0;
+    const w = new W.RampWatch(ramp, c, now, o);
+    return {
+      w, c,
+      ride(n, x) { let deep = false; for (let i = 0; i < n; i++) { now += 1000; deep = w.tick(c, now, x); } return deep; },
+      seek(to) { Object.assign(c, { pos: to, at: now }); },
+      pause(run = false) { Object.assign(c, { pos: W.elapsed(c, now), at: now, run }); },
+      stall(n) { now += n * 1000; },
+      get t() { return W.elapsed(c, now); },
+    };
+  };
+  let r = watch();
+  r.ride(3 + a + 10 * 60);
+  assert.equal(r.w.off, '', 'warm-up and ten stairs');
+  assert.equal(r.w.high, 11);
+  r = watch();
+  assert.equal(r.ride(3 + a + 3 * 60 - 1), false, 'on the third stair an end is too soon');
+  assert.equal(r.ride(1), true, 'from the fourth it counts');
+  r = watch();
+  r.ride(3 + a + 2 * 60 + 20);
+  r.seek(W.afterStairs(ramp)); // 'I cannot go on' on the third stair
+  r.ride(30);
+  assert.equal(r.w.off, 'short');
+  r = watch();
+  r.ride(3 + 240); // and stopped
+  assert.equal(r.w.off, 'short', 'the warm-up is no test');
+  // Skipped and taken back within the undo's seconds: ridden after all.
+  r = watch();
+  r.ride(3 + 30);
+  r.seek(a);
+  r.ride(4);
+  r.seek(30 + 4);
+  r.ride(a + 5 * 60);
+  assert.equal(r.w.off, '', 'an undo puts a skip right');
+  // Two skips, and only the second taken back.
+  r = watch();
+  r.ride(3 + a + 2 * 60 + 10);
+  const first = r.t;
+  r.seek(a + 3 * 60);
+  r.ride(10);
+  const second = r.t;
+  r.seek(a + 4 * 60);
+  r.ride(3);
+  r.seek(second + 3);
+  r.ride(5 * 60);
+  assert.equal(r.w.off, 'skip', `the rest of the third stair from ${first} s is still skipped`);
+  // A phone that stalls and catches up skipped nothing; nor did a pause.
+  r = watch();
+  r.ride(3 + 100);
+  r.stall(40);
+  r.ride(a);
+  r.stall(25);
+  r.ride(1);
+  r.pause();
+  r.ride(120);
+  r.pause(true); // and on again
+  r.ride(5 * 60);
+  assert.equal(r.w.off, '', 'a stall in the warm-up and on the stairs, and a pause');
+  // But a skip in a stall is a skip.
+  r = watch();
+  r.ride(3 + a + 60);
+  r.stall(20);
+  r.seek(a + 5 * 60);
+  r.ride(5 * 60);
+  assert.equal(r.w.off, 'skip');
+  // The level, on the stairs only, and a heart rate ceiling that held the watts back.
+  r = watch();
+  r.ride(3 + a - 1, { level: 0.9 });
+  r.ride(5 * 60);
+  assert.equal(r.w.off, '', 'a lighter warm-up is fine');
+  r.ride(1, { level: 1.05 });
+  assert.equal(r.w.off, 'level');
+  r = watch();
+  r.ride(3 + a + 5 * 60);
+  r.ride(1, { guard: 0.97 });
+  assert.equal(r.w.off, 'hr');
+  // Who comes in past the first stairs missed them; back after a reload, not.
+  assert.equal(watch({}, a + 100).w.off, 'skip');
+  r = watch({ joined: false }, a + 8 * 60 + 10);
+  assert.equal(r.w.high, 9);
+  r.ride(60);
+  assert.equal(r.w.off, '');
+  // To the top as the clock ran: the FTP is at least that. Ended, not.
+  r = watch();
+  r.ride(3 + W.afterStairs(ramp) + 5);
+  assert.ok(r.w.top && r.w.off === '');
+  r = watch();
+  r.ride(3 + a + 600);
+  r.seek(W.afterStairs(ramp));
+  r.ride(30);
+  assert.ok(!r.w.top && r.w.off === '');
+});
+
 test('the heart: a maximum from the age, the zones, and a power meter matched', () => {
   assert.deepEqual([20, 40, 65].map(W.tanaka), [194, 180, 163]);
   assert.deepEqual([100, 120, 140, 150, 170].map(b => W.hrZone(b, { max: 180 })), [1, 2, 3, 4, 5]);

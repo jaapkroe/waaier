@@ -58,10 +58,7 @@ export class Session {
     if (again) this.leadSecs = live.lead || 0;
     // A test is watched from the start, the countdown too: who comes in
     // past its first stairs missed them.
-    if (this.test && !again) {
-      this.was = this.elapsed;
-      if (this.was > W.startOf(this.workout, W.stairsOf(this.workout).from) + 30) this.skipped = -Infinity;
-    }
+    if (this.test) this.watch = new W.RampWatch(this.workout, this.clock, this.now(), { joined: !again });
     if (solo) this.#addBots(plan.bots || 0);
     else if (!again) forgetSpots();
     this.last = performance.now();
@@ -185,7 +182,13 @@ export class Session {
     r.ftp = myFtp();
     r.kg = me.kg;
     r.eta = sensors.atCrank ? DRIVE : 1;
-    if (this.test) this.#watch(goal);
+    // A ramp test: ridden as one? Alone, legs that stall from the fourth
+    // stair on end it: the cool-down.
+    const c = this.clock;
+    if (this.watch?.tick(c, this.now(), { level: (c.level || 1) * (c.adj?.[this.you] || 1), guard: this.hr.x }) && this.solo && this.ease.x < 1 && c.run) {
+      this.done();
+      note(T('Je kon het niet meer vasthouden: de test is klaar. Rij rustig uit.', 'You could no longer hold it: the test is over. Spin easy.'), { ms: 8000 });
+    }
     // The trainer follows the workout (ERG), or else the route. A power
     // meter of one's own is what counts: the trainer is told what makes it right.
     const meter = sensors.atCrank && this.match.tick(s.power, sensors.own('trainer', 'power'));
@@ -212,41 +215,16 @@ export class Session {
     if (this.rec.samples.length % 10 === 9) store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs });
   }
 
-  // A ramp test counts when its stairs were ridden as they come: not
-  // skipped (an undo within 10 s puts that right), at 100%, and no heart rate
-  // ceiling holding the watts back. Alone, legs that stall end it: the cool-down.
-  #watch(goal) {
-    const t = this.elapsed;
-    const w = this.workout;
-    const st = W.stairsOf(w);
-    const was = this.was ?? t;
-    this.was = t;
-    const jump = t > was + 2.5 ? W.testJump(w, was, t) : null;
-    if (jump === 'skip') this.skipped = was;
-    if (t < was - 2.5 && this.skipped !== undefined && t <= this.skipped + 10) this.skipped = undefined;
-    const a = goal.at;
-    const on = a.i >= st.from && a.i < st.from + st.n;
-    if (on && (this.clock.level !== 1 || (this.clock.adj?.[this.you] || 1) !== 1)) this.leveled = true;
-    if (on && this.hr.x < 1) this.held = true;
-    // Past the last stair as the clock ran: the whole ramp, so the FTP is at least that.
-    if (!jump && a.i === st.from + st.n && this.stair === a.i - 1) this.top = true;
-    this.stair = a.i;
-    if (this.solo && on && a.i >= st.from + 3 && this.ease.x < 1 && this.clock.run) {
-      this.done();
-      note(T('Je kon het niet meer vasthouden: de test is klaar. Rij rustig uit.', 'You could no longer hold it: the test is over. Spin easy.'), { ms: 8000 });
-    }
-  }
-
   // Why a test gives no FTP: '' when it does.
   get testOff() {
-    return this.why || (this.skipped !== undefined ? 'skip' : this.leveled ? 'level' : this.held ? 'hr' : '');
+    return this.why || this.watch?.off || '';
   }
 
   // Stops the ride; the saved ride, or null when it was nothing.
   async end() {
     clearInterval(this.timer);
     sensors.drive({ grade: 0, kg: me.kg, cf: 1 });
-    const test = this.test || !!this.why ? { test: true, ...(this.testOff ? { off: this.testOff } : {}), ...(this.top ? { top: true } : {}) } : {};
+    const test = this.test || !!this.why ? { test: true, ...(this.testOff ? { off: this.testOff } : {}), ...(this.watch?.top ? { top: true } : {}) } : {};
     return keep(this.rec, { lead: this.leadSecs, ...test, partners: this.room?.riders.filter(r => r.id !== this.you && !r.bot).map(r => r.name) || [] });
   }
 }

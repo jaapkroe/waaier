@@ -26,6 +26,7 @@ export function summary(app, { ride, fresh }) {
     level: T('De zwaarte stond niet op 100%, dus de trappen waren niet die van de test.', 'The level was not at 100%, so the stairs were not those of the test.'),
     hr: T('Een hartslagplafond hield je watts tegen.', 'A heart rate ceiling held your watts back.'),
     changed: T('In deze versie van de test zijn de trappen veranderd. Alleen de warming-up en het uitrijden mogen anders.', 'In this version of the test the stairs were changed. Only the warm-up and the cool-down may differ.'),
+    short: T('Je stopte voordat de trappen echt begonnen. De rekenregel heeft er minstens vier nodig.', 'You stopped before the stairs really began. The rule needs at least four of them.'),
   }[m.off];
   const est = m.est ? T('geschatte ', 'estimated ') : '';
 

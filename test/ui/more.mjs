@@ -142,6 +142,12 @@ try {
   await t.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('the test runs', () => peek(t.page, '(app) => app.session?.elapsed > 2 && app.session.test'));
   assert.equal(await t.page.getByRole('button', { name: /^Zwaarte/ }).count(), 0, 'no level in a test');
+  // Skipped, and taken back: as if nothing happened. Then skipped for good.
+  const off = () => peek(t.page, '(app) => app.session.testOff');
+  await t.page.getByRole('button', { name: 'Volgende stap' }).click();
+  await until('a skip', async () => (await off()) === 'skip');
+  await t.page.getByRole('button', { name: 'Terug naar de vorige stap' }).click();
+  await until('taken back', async () => (await off()) === 'short');
   await t.page.getByRole('button', { name: 'Volgende stap' }).click();
   await t.page.getByRole('button', { name: 'Terug naar de vorige stap' }).waitFor({ timeout: 3000 });
   const enough = t.page.getByRole('button', { name: 'Ik kan niet meer' });
@@ -152,8 +158,19 @@ try {
   await t.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await t.page.getByRole('button', { name: /Stop en bewaar/ }).click();
   await t.page.getByText('Geen FTP uit deze test.').waitFor();
+  await t.page.getByText(/Er zijn stappen overgeslagen/).waitFor();
   assert.equal(await t.page.getByRole('button', { name: /^Reken voortaan met/ }).count(), 0, 'no FTP to take');
-  console.log('ok  the FTP test alone: told how and when not, no level, a skipped warm-up gives no FTP and says why');
+  // Stopped in the warm-up: no FTP of the warm-up's best minute.
+  await t.page.getByRole('button', { name: 'Terug' }).click();
+  await t.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await t.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await until('the test again', () => peek(t.page, '(app) => app.session?.elapsed > 2 && app.session.test'));
+  await t.page.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (samples.length < 40) samples.push([...samples.at(-1)]); });
+  await t.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await t.page.getByRole('button', { name: /Stop en bewaar/ }).click();
+  await t.page.getByText(/Je stopte voordat de trappen echt begonnen/).waitFor();
+  assert.equal(await t.page.getByRole('button', { name: /^Reken voortaan met/ }).count(), 0, 'no FTP of the warm-up');
+  console.log('ok  the FTP test alone: told how and when not, no level; a skip taken back counts not, a skip does, and so does a stop in the warm-up, each said');
 
   // A workout of one's own: built, saved, ridden, and found back.
   const w = await rider(b, 'Bouwer', { ftp: 200 });

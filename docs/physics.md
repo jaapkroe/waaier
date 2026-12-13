@@ -127,18 +127,21 @@ VAM is the height gained over the last minute of riding, per hour.
 
 5 minutes at 45%, then a minute at 50% of FTP and 6% more every minute, up to
 296%, so a guess far too low still finds your end. Alone, legs under 50 rpm
-for 3 s (or ‘I cannot go on’) end it from the fourth stair on: the cool-down.
+for 3 s end it from the fourth stair on, ‘I cannot go on’ on any: the cool-down.
 In a group the clock is the coach's; who is done stops.
 
     FTP = 0.75 · the best minute
 
-It gives no FTP, and says why, when stairs or the warm-up were skipped (an
-undo within 10 s puts that right), the level was not 100%, or a heart rate
-ceiling held the watts back. Equal effort changes the speed only, not the
-watts: it does not count. An own version keeps its result while its stairs
-stay as they are (10 or more in a row); changed, it says so. Ridden to the
-last stair, the FTP is at least that. Taken, the best minute is kept too, as
-MAP.
+It gives no FTP, and says why, when stairs or the warm-up were skipped, the
+level was not 100% on the stairs, a heart rate ceiling held the watts back,
+or it ended before the fourth stair (the best minute is then the warm-up's).
+A skip is the clock set forward by hand in the warm-up or on the stairs (from
+the stairs to the cool-down is the end), not a phone that stalled and catches
+up. Set back to 10 s or less after where a skip began (the undo), or before
+it, that skip is ridden after all; each skip counts on its own. Equal effort changes the speed only, not the watts:
+it does not count. An own version keeps its result while its stairs stay as
+they are (10 or more in a row); changed, it says so. Ridden to the last
+stair, the FTP is at least that. Taken, the best minute is kept too, as MAP.
 
 ## Heart rate
 

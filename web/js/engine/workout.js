@@ -164,6 +164,63 @@ export function testJump(w, from, to) {
 // Where the stairs end: the cool-down, for who can no longer go on.
 export const afterStairs = w => { const st = stairsOf(w); return st ? startOf(w, st.from + st.n) : length(w); };
 
+// Ended before the fourth stair, a test says nothing yet: the best minute is
+// still the warm-up's. From there, legs that stall end it.
+export const SHORT = 4;
+
+// Watches a ramp test, a second at a time, for whether it was ridden as one:
+// up from the warm-up, SHORT stairs at least, nothing skipped, at 100%, and
+// no heart rate ceiling holding the watts back. A skip is the clock set
+// anew by hand: a phone that stalled and catches up skipped nothing. Back to
+// where a skip began, or before it (the undo), and it is ridden after all.
+export class RampWatch {
+  // c: the workout's clock, {pos, at, run}; now: in its time. joined: the
+  // rider comes in now, not back after a reload: past the first stairs, they
+  // missed them.
+  constructor(w, c, now, { joined = true } = {}) {
+    this.w = w;
+    this.st = stairsOf(w);
+    this.c = { pos: c.pos, at: c.at, run: c.run };
+    const t = elapsed(c, now);
+    this.skips = joined && t > startOf(w, this.st.from) + 30 ? [-Infinity] : []; // where each skip began
+    this.i = at(w, t).i;
+    this.high = this.#nth(this.i); // the highest stair reached, from 1
+    this.leveled = this.held = this.top = false;
+  }
+
+  // The stair of step i, from 1; 0 before the stairs.
+  #nth(i) { return Math.max(0, Math.min(this.st.n, i - this.st.from + 1)); }
+
+  // Once a second. level: the share of the plan this rider gets (everyone's
+  // level times their own); guard: the heart rate guard's. True from the
+  // SHORT-th stair on: there, who cannot go on is done.
+  tick(c, now, { level = 1, guard = 1 } = {}) {
+    const { w, st } = this;
+    let jump = null;
+    if (c.pos !== this.c.pos || c.at !== this.c.at) {
+      const from = elapsed(this.c, c.at); // where the clock was when it was set
+      if (c.pos > from + 2.5) jump = testJump(w, from, c.pos);
+      if (jump === 'skip') this.skips.push(from);
+      if (c.pos < from - 2.5) this.skips = this.skips.filter(s => c.pos > s + 10);
+    }
+    this.c = { pos: c.pos, at: c.at, run: c.run };
+    const { i } = at(w, elapsed(c, now));
+    const on = i >= st.from && i < st.from + st.n;
+    if (on && level !== 1) this.leveled = true;
+    if (on && guard < 1) this.held = true;
+    // Up as the clock ran. Past the last stair: the whole ramp, so the FTP is at least that.
+    if (!jump && i > this.i) {
+      this.high = Math.max(this.high, this.#nth(i));
+      if (i === st.from + st.n && this.i === i - 1) this.top = true;
+    }
+    this.i = i;
+    return on && this.#nth(i) >= SHORT;
+  }
+
+  // Why it gives no FTP: '' when it does.
+  get off() { return this.skips.length ? 'skip' : this.leveled ? 'level' : this.held ? 'hr' : this.high < SHORT ? 'short' : ''; }
+}
+
 // The heart: a maximum from the age (Tanaka, 2001), and the zones, 1 to 5,
 // of the threshold heart rate (Friel) when it is known, else of the maximum.
 export const tanaka = age => Math.round(208 - 0.7 * age);
