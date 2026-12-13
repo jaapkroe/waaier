@@ -1,0 +1,41 @@
+# The server's image (Containerfile) on ghcr.io/<owner>/waaier: for a tag
+# v1.2.0 as 1.2.0 and latest, and by hand as the branch it runs on. Never on
+# an ordinary push. The run's own token may write the package, nothing else.
+name: image
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  image:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The registry wants the name in lower case.
+          image=ghcr.io/$(printf %s "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')/waaier
+          sha=$(git rev-parse --short HEAD)
+          case "$GITHUB_REF" in
+            refs/tags/v*) tags="${GITHUB_REF_NAME#v} latest" ;;
+            *) tags=$(printf %s "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9_.-' '-') ;;
+          esac
+          # The tests run in the build, as with make image. The source label
+          # ties the package to this repository.
+          docker build --pull -f Containerfile --build-arg GIT_SHA="$sha" \
+            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            -t "$image:$sha" .
+          printf %s "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image:$sha"
+          for t in $tags; do
+            docker tag "$image:$sha" "$image:$t"
+            docker push "$image:$t"
+          done
+          echo "::notice::$image: $sha $tags"

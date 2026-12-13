@@ -1,0 +1,101 @@
+# Privacy statement: an example for who hosts Waaier
+
+An example, in Dutch and English, for whoever runs a Waaier server. Fill in
+what is in [brackets], leave out what your server does not offer, say what
+your reverse proxy keeps, and put it where your riders find it. It
+describes Waaier as it is in this repository ([the server](server.md)); it is
+not legal advice.
+
+## Nederlands
+
+**Wie.** [Naam] beheert Waaier op [waaier.example.org]. Vragen:
+[e-mailadres].
+
+**Geen account, niets bewaard.** Je maakt geen account. Je naam, gewicht,
+FTP, hartslag, instellingen en ritten staan alleen in je browser, op je eigen
+toestel. Wij zien ze niet. Je wist ze met de sitegegevens van je browser.
+
+**De server** bewaart niets op schijf en houdt geen toegangslog bij. Een
+groep bestaat alleen in zijn geheugen: een lege groep sluit na 15 minuten,
+een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook alleen in
+zijn geheugen, verbindingen en verkeerde codes per IP-adres, die laatste 10
+minuten lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
+[zo lang] / bewaart niets.]
+
+**Je groep** ziet je naam, je FTP (en of die geschat is), je maximale
+hartslag en je kleur, en tijdens de rit je vermogen, trapfrequentie,
+hartslag, snelheid en waar je rijdt. Niet je gewicht. Iedereen in de groep
+ziet de route, ook een eigen GPX-bestand.
+
+**Bellen** is een keuze. Geluid en beeld gaan versleuteld (DTLS-SRTP)
+rechtstreeks van toestel naar toestel; de anderen in het gesprek zien daarbij
+je IP-adres. De STUN-server [stun.example.org] ziet je IP-adres, om de weg te
+vinden. Lukt een directe verbinding niet, dan gaat het gesprek versleuteld
+via onze TURN-server [turn.example.org]: die ziet je IP-adres en hoeveel je
+verstuurt, niet wat. De server geeft de beschrijvingen van het gesprek door;
+met de veiligheidscode in de groep zie je dat niemand meekijkt.
+
+**Straatfoto’s** zijn een keuze, in 2D, en nooit bij een eigen GPX-route.
+Zet je ze aan, dan krijgen Mapillary (van Meta) en Panoramax je IP-adres en
+de stukken route die je rijdt, onder hun eigen voorwaarden.
+
+**Google Street View** is een keuze. Kies je het, dan ziet Google je route
+en je IP-adres, onder de voorwaarden van Google.
+
+**Strava en Endurain**: een rit gaat er alleen heen als jij hem verstuurt.
+Je sleutels staan op je toestel; de server geeft ze bij het versturen door en
+bewaart ze niet. Strava’s sleutels houdt hij hooguit vijf minuten vast, tot
+je browser ze ophaalt.
+
+**Geen cookies, geen trackers, geen advertenties.**
+
+**Je rechten.** Omdat de server niets over je bewaart, is er bij ons niets
+in te zien, te verbeteren of te wissen. Wat op je toestel staat, beheer je
+zelf. Een klacht kun je indienen bij de Autoriteit Persoonsgegevens.
+
+## English
+
+**Who.** [Name] runs Waaier at [waaier.example.org]. Questions:
+[e-mail address].
+
+**No account, nothing kept.** You make no account. Your name, weight, FTP,
+heart rate, settings and rides are only in your browser, on your own device.
+We do not see them. You delete them with your browser's site data.
+
+**The server** writes nothing to disk and keeps no access log. A group lives
+only in its memory: an empty group closes after 15 minutes, a place is kept
+for 30 minutes. To limit abuse it counts, also only in its memory,
+connections and wrong codes per IP address, the latter for 10 minutes.
+[Our reverse proxy keeps IP addresses and the addresses asked for [for how
+long] / keeps nothing.]
+
+**Your group** sees your name, your FTP (and whether it is estimated), your
+maximum heart rate and your colour, and during the ride your power, cadence,
+heart rate, speed and where you ride. Not your weight. Everyone in the group
+sees the route, a GPX file of your own too.
+
+**Calls** are a choice. Sound and video go encrypted (DTLS-SRTP) straight from
+device to device; the others in the call see your IP address. The STUN
+server [stun.example.org] sees your IP address, to find the way. Where a
+direct connection does not work, the call goes encrypted through our TURN
+server [turn.example.org]: it sees your IP address and how much you send, not
+what. The server passes on the call's descriptions; the safety code in the
+group shows that nobody listens in.
+
+**Street photos** are a choice, in 2D, and never on a GPX route of your own.
+Switched on, Mapillary (of Meta) and Panoramax get your IP address and the
+stretches of road you ride, under their own terms.
+
+**Google Street View** is a choice. Chosen, Google sees your route and your
+IP address, under Google's terms.
+
+**Strava and Endurain**: a ride goes there only when you send it. Your keys
+are on your device; the server passes them on when you send and keeps them
+nowhere. Strava's it holds for five minutes at most, until your browser
+picks them up.
+
+**No cookies, no trackers, no ads.**
+
+**Your rights.** As the server keeps nothing about you, there is nothing
+with us to see, correct or delete. What is on your device is yours to
+manage. You can complain to your data protection authority.

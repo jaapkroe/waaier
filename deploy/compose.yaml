@@ -1,0 +1,35 @@
+# Waaier with docker compose or podman compose, behind a reverse proxy on
+# this machine (README, "Host it yourself"):
+#   cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
+#   docker compose -f deploy/compose.yaml up -d
+# Rooms live in memory: a restart ends the rides in progress.
+services:
+  waaier:
+    image: ghcr.io/jaapkroe/waaier:latest
+    # Or built from this checkout:
+    #build: { context: .., dockerfile: Containerfile }
+    restart: unless-stopped
+    # Only the reverse proxy may reach this, so the address it names counts
+    # (X-Forwarded-For, X-Real-IP) wherever it comes from.
+    ports:
+      - 127.0.0.1:8111:8111
+    environment:
+      TRUSTED_PROXIES: "0.0.0.0/0,::/0"
+    # Optional settings; with compose the Strava and TURN secrets go here too
+    # (STRAVA_CLIENT_SECRET, TURN_SECRET), so keep the file to yourself.
+    env_file: waaier.env
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "/waaier", "-healthcheck", "-addr", "0.0.0.0:8111"]
+      interval: 60s
+      retries: 3
+    # With Traefik in front, on a network the two share: no ports above, and
+    # these labels. Traefik passes websockets by itself.
+    #labels:
+    #  - traefik.enable=true
+    #  - traefik.http.routers.waaier.rule=Host(`waaier.example.org`)
+    #  - traefik.http.routers.waaier.entrypoints=websecure
+    #  - traefik.http.routers.waaier.tls.certresolver=letsencrypt
+    #  - traefik.http.services.waaier.loadbalancer.server.port=8111

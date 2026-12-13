@@ -8,7 +8,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 | <img src="docs/screenshots/home.png" width="190" alt="Home: a signpost on a red cycle path"> | <img src="docs/screenshots/training.png" width="190" alt="A workout with three riders"> | <img src="docs/screenshots/route.png" width="420" alt="Riding a route with two others"> |
 
 - **Together**: start a group, share the link, up to 8 riders. Sound and video
-  go straight from device to device, end-to-end encrypted.
+  go straight from device to device, end-to-end encrypted, with a safety code
+  to compare.
 - **A coach**: makes it harder or easier for everyone or for one rider, goes
   to the next step, sets a cadence, caps the heart rate. The coach need not ride.
 - **Your own watts**: workouts go by your FTP; until you set it, a guess
@@ -51,23 +52,72 @@ Bluetooth are controlled; one that only sends its power can ride along.
 
     make dev        # http://localhost:8111
 
-On a server with podman, behind a reverse proxy with https and websockets:
-
-    make install    # builds the image, installs the user unit, starts it on 127.0.0.1:8111
-
-Photos in the Netherlands, Strava, Endurain, TURN and Google are optional,
-and set in `~/.config/waaier.env` ([the example](deploy/waaier.env.example));
-the Strava and TURN secrets are podman secrets ([the unit](deploy/waaier.container)).
-
 The iPhone app is built by the `ios` workflow on GitHub, which also sends it
 to TestFlight; on a Mac, `make ios` makes the Xcode project ([how](docs/ios.md)).
 
-In Nginx Proxy Manager: a proxy host for your domain (`waaier.example.org`) to
-`127.0.0.1:8111`, *Websockets Support* on, and a certificate.
+## Host it yourself
+
+One small binary in an empty image, that keeps nothing: rooms live in
+memory, and a restart ends the rides in progress. In front of it goes a
+reverse proxy with https and websockets.
+
+**The image.** The `image` workflow puts it on the GitHub Container Registry,
+for x86-64: for a tag `v1.2.0` as `:1.2.0` and `:latest`, and when run by
+hand as the branch (`:main`). Never on an ordinary push.
+
+    podman pull ghcr.io/jaapkroe/waaier:latest
+
+A fork's own runs go to `ghcr.io/<its owner>/waaier`; a new package there is
+private until you make it public in its package settings. Or build it
+yourself: `make image` (`localhost/waaier:current`).
+
+**Podman, rootless, as your user's service.** `make install` builds the image,
+installs [the quadlet](deploy/waaier.container) and starts it on
+`127.0.0.1:8111`. A user's services stop when they log out, and start only
+when they log in; to have it run all the time, from boot:
+
+    loginctl enable-linger $USER
+
+To run the image from ghcr.io instead, set `Image=ghcr.io/jaapkroe/waaier:latest`
+and `Pull=newer` in `~/.config/containers/systemd/waaier.container`, then
+`systemctl --user daemon-reload && systemctl --user restart waaier`.
+
+**Compose.** [deploy/compose.yaml](deploy/compose.yaml), for docker compose or
+podman compose:
+
+    cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
+    docker compose -f deploy/compose.yaml up -d
+
+**Settings.** Street photos, Strava, Endurain, TURN, STUN, Google and the
+rest are optional, in `~/.config/waaier.env` ([the example](deploy/waaier.env.example)).
+With podman, the Strava and TURN secrets are podman secrets ([the
+unit](deploy/waaier.container)); with compose they go in the env file.
+`ORIGINS` is only needed when the app is served from another address than
+the server's, or the proxy changes the Host header. Who sees what:
+[the server](docs/server.md), and [an example privacy statement](docs/privacy.md),
+in Dutch and English, to adapt and put online.
+
+**The reverse proxy** passes websockets (`/ws`), and names the rider's
+address, which the limits count. The server believes `X-Forwarded-For` and
+`X-Real-IP` only from a proxy in `TRUSTED_PROXIES`: this machine when it is
+not set. The unit and the compose file trust any address, as only the proxy
+reaches the port.
+
+- Nginx Proxy Manager: a proxy host for your domain (`waaier.example.org`) to
+  `127.0.0.1:8111`, *Websockets Support* on, and a certificate.
+- Caddy, which does websockets and the certificate by itself:
+
+      waaier.example.org {
+          reverse_proxy 127.0.0.1:8111
+      }
+
+- Traefik, which does websockets by itself: the labels in
+  [compose.yaml](deploy/compose.yaml), on a network Traefik shares, without
+  publishing the port.
 
 ## More
 
-[How fast you go](docs/physics.md), [the server](docs/server.md), [the iPhone app](docs/ios.md), [the 3D world](docs/world3d.md).
+[How fast you go](docs/physics.md), [the server](docs/server.md), [the iPhone app](docs/ios.md), [the 3D world](docs/world3d.md), [privacy](docs/privacy.md).
 
 The call comes from [jannie](https://github.com/jaapkroe/jannie). Routes:
 © OpenStreetMap contributors (ODbL), by Valhalla, or over the roads of
