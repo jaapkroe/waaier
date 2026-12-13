@@ -145,6 +145,49 @@ func TestARideWithACoach(t *testing.T) {
 	a.until("lobby", func(v *view) bool { return v.Room.Phase == "lobby" && v.Room.Coach != "" })
 }
 
+// A race: each rider's times reach everyone, and stay until the next start.
+func TestRaceTimes(t *testing.T) {
+	s, _ := serve(t)
+	a := join(t, s, "", "", "Jaap")
+	b := join(t, s, a.code, "", "Sanne")
+	b.say(`{"t":"time","id":"fin","x":600}`) // no ride yet
+	b.say(`{"t":"ping","c":1}`)
+	b.until("pong", func(v *view) bool { return v.T == "pong" })
+	a.say(`{"t":"start"}`)
+	a.until("ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	b.say(`{"t":"time","id":"k1","x":84.5}`)
+	b.say(`{"t":"time","id":"FIN!","x":1}`)
+	b.say(`{"t":"time","id":"s","x":-3}`)
+	b.say(`{"t":"time","id":"toolong","x":3}`)
+	b.say(`{"t":"time","id":"fin","x":612.3}`)
+	of := func(v *view, id string) map[string]float64 {
+		for _, r := range v.Room.Riders {
+			if r.ID == id {
+				return r.Times
+			}
+		}
+		return nil
+	}
+	v := a.until("times", func(v *view) bool { return of(v, b.me)["fin"] > 0 })
+	if got := of(v, b.me); len(got) != 2 || got["k1"] != 84.5 || got["fin"] != 612.3 {
+		t.Errorf("times %v", got)
+	}
+	for i := 0; i < maxTimes+4; i++ {
+		b.say(fmt.Sprintf(`{"t":"time","id":"k%d","x":%d}`, i+2, 60+i))
+	}
+	v = a.until("many", func(v *view) bool { return of(v, b.me)["k5"] > 0 && len(of(v, b.me)) == maxTimes })
+	a.say(`{"t":"stop"}`)
+	v = a.until("lobby", func(v *view) bool { return v.Room.Phase == "lobby" })
+	if of(v, b.me)["fin"] != 612.3 {
+		t.Error("the result is gone after the ride")
+	}
+	a.say(`{"t":"start"}`)
+	v = a.until("again", func(v *view) bool { return v.Room.Phase == "ride" })
+	if len(of(v, b.me)) != 0 {
+		t.Errorf("times of the last ride in the next: %v", of(v, b.me))
+	}
+}
+
 func TestComingBackAndTakingOver(t *testing.T) {
 	s, h := serve(t)
 	a := join(t, s, "", "", "Jaap")

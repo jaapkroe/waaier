@@ -102,6 +102,35 @@ bike without a smart trainer the meter alone is enough to ride.
   the wheel's is smoothed over 2 s. Not in the first 40 s, when everyone
   pushes off.
 
+## Racing
+
+`web/js/engine/race.js`.
+
+- **Gaps** in seconds: the metres to the rider ahead or behind, at the speed
+  of the one behind (1.5 m/s at least): how long they take to where the
+  other is now. 30 m at 36 km/h is 3 s.
+- **Place**: who has finished, by time, then who is furthest on. Who does
+  not ride, as a coach without a trainer, is not counted.
+- **Leading**: nobody within 40 m ahead, someone within 40 m behind. To give
+  up the lead, ride clearly softer (above).
+- **A finish**, chosen before the ride: after a number of laps of a loop, at
+  the end of a road that is no loop (or back at the start), or after a number
+  of kilometres. It lies that far from the start line; the grid is a few
+  metres behind it. A race rides on real watts and kilos unless equal
+  effort is switched on again, and the result then says so, and whose FTP
+  is a guess: with equal effort, an FTP set too low rides faster.
+- **Times**: of each lap (the first from the start, when you start on the
+  line), each climb of 20 m or more over the whole route (as in *The road
+  ahead*, below), the sprint (the last 500 m to the line or the end of the
+  road, unless they rise 15 m or more) and the finish. A stretch counts when
+  it is ridden whole and forward, in one lap; down a road that is no loop it
+  is not a climb. The moment is found between two positions, ten a second.
+- **Records** stay on the device: the best lap of each road (one of ours by
+  name, a GPX by its name and length), each climb and sprint of it, and each
+  finish. A time that beats an earlier one is a PR.
+- **Streak**: weeks in a row, from Monday, with a ride, up to this week, or
+  up to the last one while this week has none yet.
+
 ## Workouts
 
 In a workout the trainer follows the workout (ERG): the slope of the route

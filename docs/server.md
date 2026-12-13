@@ -11,6 +11,7 @@ says what a message is.
 | `plan`, `route`, `coach`, `start`, `stop` | host or coach |
 | `clock {op, x, id}` | the coach, or the host without one: `run` `pause` `seek` `level` `rpm` `hr` `lt` `adj`. `hr` is a ceiling of each one's maximum heart rate, `lt` of their threshold; one at a time |
 | `pos {p}` | 4 a second: metres, legs' speed, speed, watts, rpm, bpm, flags (1 dropping back, 2 passing) |
+| `time {id, x}` | a time of your own in this ride, in seconds: `fin` at the finish, `k1`, `k2`, … over a climb, `s` over the sprint. In the rider's `times` in `room` until the next `start`; 16 at most |
 | `call`, `rtc` | who is in the call, and the WebRTC descriptions, as in jannie |
 | `leave`, `ping` | |
 
@@ -24,6 +25,12 @@ says what a message is.
 
 The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
+
+**A race.** The plan can have a finish (`finish`: `{laps}` or `{km}`), and
+each phone times its own rider, as it moves it: at the line, and over the
+climbs and the sprint (docs/physics.md). It says so with `time`; the server
+keeps what it is told, one number per name, and passes it on in the room. So
+everyone sees one result, and it is still there in the lobby after the ride.
 
 Limits: 8 riders to a room (a call is a connection between every two), 300
 rooms, 30 messages a second, 25 wrong codes in 10 minutes, 24 connections

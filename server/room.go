@@ -16,6 +16,7 @@ const (
 	countdown  = 5 * time.Second        // between the start and the ride
 	maxPlan    = 64 << 10
 	maxSDP     = 16 << 10
+	maxTimes   = 16 // a rider's times in one ride: the finish, the climbs, the sprint
 )
 
 // message is anything a client sends; T says what, and which fields count.
@@ -90,8 +91,9 @@ type call struct {
 type rider struct {
 	ID string `json:"id"`
 	profile
-	On   bool  `json:"on"`
-	Call *call `json:"call,omitempty"`
+	On    bool               `json:"on"`
+	Call  *call              `json:"call,omitempty"`
+	Times map[string]float64 `json:"times,omitempty"` // this ride's, in seconds: fin, k1, s, …
 
 	key    string
 	client *client
@@ -335,7 +337,7 @@ func (c *client) handle(m *message) {
 		r.ride++
 		r.clock = clock{At: time.Now().Add(countdown).UnixMilli(), Run: true, Level: 1}
 		for _, o := range r.riders {
-			o.pos = nil
+			o.pos, o.Times = nil, nil
 		}
 	case "stop":
 		if !boss || r.phase != "ride" {
@@ -346,6 +348,17 @@ func (c *client) handle(m *message) {
 		if !r.leads(p) || r.phase != "ride" || !r.turn(m) {
 			return
 		}
+	case "time": // one's own, measured on one's own phone, as the positions are
+		if r.phase != "ride" || !timeID(m.ID) || !(m.X > 0 && m.X < 86400) {
+			return
+		}
+		if _, ok := p.Times[m.ID]; !ok && len(p.Times) >= maxTimes {
+			return
+		}
+		if p.Times == nil {
+			p.Times = map[string]float64{}
+		}
+		p.Times[m.ID] = m.X
 	case "leave":
 		for i, o := range r.riders {
 			if o == p {
@@ -360,6 +373,19 @@ func (c *client) handle(m *message) {
 		return
 	}
 	r.all(r.state())
+}
+
+// timeID: fin, or a stretch of the road as k1 or s; a few letters and digits.
+func timeID(id string) bool {
+	if len(id) == 0 || len(id) > 6 {
+		return false
+	}
+	for _, c := range id {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') {
+			return false
+		}
+	}
+	return true
 }
 
 // turn is what the coach does to the workout.
