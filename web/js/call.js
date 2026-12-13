@@ -160,7 +160,8 @@ async function devices(want) {
     t.addEventListener('ended', () => { if (t === mic) { mic = null; micOn = false; } if (t === cam) { cam = null; camOn = false; } sync(); });
   }
   if (error) {
-    note(error === 'NotAllowedError' ? T('Geen toegang tot camera of microfoon. Sta dat toe bij het slotje in de adresbalk.', 'No access to the camera or microphone. Allow it at the lock in the address bar.')
+    note(error === 'NotAllowedError' ? T('Geen toegang tot camera of microfoon. Sta dat toe bij het slotje in de adresbalk.',
+      'No access to the camera or microphone. Allow it at the lock in the address bar.')
       : error === 'NotFoundError' ? T('Geen camera of microfoon gevonden.', 'No camera or microphone found.')
         : T('Camera of microfoon is in gebruik door een andere app.', 'Another app is using the camera or microphone.'), { ms: 6000, kind: 'bad' });
   }

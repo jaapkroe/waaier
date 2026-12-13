@@ -57,7 +57,8 @@ export function leaveRoom() {
 
 // Into a room ('' makes one), after the first questions about the rider.
 function open(code) {
-  if (app.config.offline) { note(T('De server is niet bereikbaar. Alleen rijden kan wel.', 'The server cannot be reached. Riding alone does work.'), { ms: 5000, kind: 'bad' }); return; }
+  if (app.config.offline) { note(T('De server is niet bereikbaar. Alleen rijden kan wel.', 'The server cannot be reached. Riding alone does work.'),
+    { ms: 5000, kind: 'bad' }); return; }
   if (!me.name) { profileSheet(app, { first: true, then: () => open(code) }); return; }
   note(T('Verbinden…', 'Connecting…'), { ms: 8000 });
   net.join(code, profile());
@@ -108,7 +109,8 @@ net.on('room', () => {
 });
 // The route comes in a message of its own, before or after the state.
 const sameRoute = r => !r.routeV || r.routeV === net.routeV;
-net.on('route', () => { if (net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) { start(false, net.room.plan, unpack(net.route)); was = { ride: net.room.ride, phase: 'ride' }; } shown?.refresh?.(); });
+net.on('route', () => { if (net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) {
+  start(false, net.room.plan, unpack(net.route)); was = { ride: net.room.ride, phase: 'ride' }; } shown?.refresh?.(); });
 net.on('rtc', m => call.rtc(m));
 net.on('lost', () => note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.'), { ms: 6000, kind: 'bad' }));
 net.on('error', ({ code, was: inRoom }) => {

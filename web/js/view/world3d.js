@@ -392,7 +392,8 @@ export class World3D {
       if (Math.abs(g.x - cam.x) > 400 || Math.abs(g.y - cam.y) > 400) continue;
       const q = view.project(g.x, g.y, g.z);
       if (!q || q[3] < 2 || q[0] < -100 || q[0] > w + 100 || hidden(ground, cam, g.x, g.y, g.z + 2)) continue;
-      items.push({ depth: q[2], fn: () => (g.kind === 'bend' ? bendSign(ctx, q, g.n, g.ele, w) : g.kind === 'town' ? townSign(ctx, q, g.name, this.style) : kmPost(ctx, q, g.left, g.grade)) });
+      items.push({ depth: q[2], fn: () => (g.kind === 'bend' ? bendSign(ctx, q, g.n, g.ele, w) : g.kind === 'town'
+        ? townSign(ctx, q, g.name, this.style) : kmPost(ctx, q, g.left, g.grade)) });
     }
     const yaw = (cam.yaw * 180) / Math.PI;
     const shown = [];
@@ -406,7 +407,8 @@ export class World3D {
       this.pedal.set(r.id, turned);
       const rel = turn(yaw, (p.dir * 180) / Math.PI);
       shown.push({ r, q });
-      items.push({ depth: q[2], fn: () => (Math.abs(rel) < 42 || Math.abs(rel) > 150 ? cyclist(ctx, q[0], q[1], q[3], r, turned) : sideways(ctx, q[0], q[1], q[3], r, turned, rel > 0 ? 1 : -1, Math.min(1, Math.abs(Math.sin((rel * Math.PI) / 180))))) });
+      items.push({ depth: q[2], fn: () => (Math.abs(rel) < 42 || Math.abs(rel) > 150 ? cyclist(ctx, q[0], q[1], q[3], r, turned)
+        : sideways(ctx, q[0], q[1], q[3], r, turned, rel > 0 ? 1 : -1, Math.min(1, Math.abs(Math.sin((rel * Math.PI) / 180))))) });
     }
     items.sort((a, b) => b.depth - a.depth);
     for (const it of items) it.fn();
@@ -423,12 +425,15 @@ export class World3D {
 function model(kind, far, detail = 1) {
   const out = [];
   const face = (pts, w) => { for (let i = 1; i + 1 < pts.length; i++) out.push(...pts[0], w, ...pts[i], w, ...pts[i + 1], w); };
-  const shade = (n, tone = 1, i = 0) => { const l = Math.hypot(...n) || 1; const j = 0.9 + 0.2 * (((Math.sin(i * 12.9898 + tone * 78.233) * 43758.5453) % 1 + 1) % 1); return light(n[0] / l, n[1] / l, n[2] / l) * tone * j; };
+  const shade = (n, tone = 1, i = 0) => { const l = Math.hypot(...n) || 1;
+    const j = 0.9 + 0.2 * (((Math.sin(i * 12.9898 + tone * 78.233) * 43758.5453) % 1 + 1) % 1); return light(n[0] / l, n[1] / l, n[2] / l) * tone * j;
+    };
   // A cone from a ring of n at z to a point at tip.
   const cone = (z, r, tip, n, tone = 1, turn0 = 0) => {
     for (let i = 0; i < n; i++) {
       const a = ((i + turn0) / n) * Math.PI * 2, b = ((i + 1 + turn0) / n) * Math.PI * 2, m = (a + b) / 2, hh = tip - z;
-      face([[Math.cos(a) * r, Math.sin(a) * r, z], [Math.cos(b) * r, Math.sin(b) * r, z], [0, 0, tip]], shade([Math.cos(m) * Math.abs(hh), Math.sin(m) * Math.abs(hh), Math.sign(hh) * r], tone, i));
+      face([[Math.cos(a) * r, Math.sin(a) * r, z], [Math.cos(b) * r, Math.sin(b) * r, z], [0, 0, tip]],
+        shade([Math.cos(m) * Math.abs(hh), Math.sin(m) * Math.abs(hh), Math.sign(hh) * r], tone, i));
     }
   };
   // A trunk from z0 to z1, its bark `bark` (0 brown, 2 birch, 4 pine).
@@ -436,7 +441,8 @@ function model(kind, far, detail = 1) {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + 0.4, b = ((i + 1) / n) * Math.PI * 2 + 0.4, m = (a + b) / 2;
       const w = -(bark + light(Math.cos(m), Math.sin(m), 0.1));
-      face([[Math.cos(a) * r0, Math.sin(a) * r0, z0], [Math.cos(b) * r0, Math.sin(b) * r0, z0], [Math.cos(b) * r1, Math.sin(b) * r1, z1], [Math.cos(a) * r1, Math.sin(a) * r1, z1]], w);
+      face([[Math.cos(a) * r0, Math.sin(a) * r0, z0], [Math.cos(b) * r0, Math.sin(b) * r0, z0], [Math.cos(b) * r1, Math.sin(b) * r1, z1],
+        [Math.cos(a) * r1, Math.sin(a) * r1, z1]], w);
     }
   };
   // A branch from a to b, square.
@@ -444,24 +450,30 @@ function model(kind, far, detail = 1) {
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], u = [-d[1], d[0], 0], ul = Math.hypot(...u) || 1;
     const p = [u[0] / ul * r, u[1] / ul * r, 0], q = [0, 0, r];
     const sq = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([s, t]) => [p[0] * s + q[0] * t, p[1] * s + q[1] * t, p[2] * s + q[2] * t]);
-    for (let i = 0; i < 4; i++) { const o = sq[i], o2 = sq[(i + 1) % 4]; face([[a[0] + o[0], a[1] + o[1], a[2] + o[2]], [a[0] + o2[0], a[1] + o2[1], a[2] + o2[2]], [b[0] + o2[0], b[1] + o2[1], b[2] + o2[2]], [b[0] + o[0], b[1] + o[1], b[2] + o[2]]], -(bark + 0.8)); }
+    for (let i = 0; i < 4; i++) { const o = sq[i], o2 = sq[(i + 1) % 4];
+      face([[a[0] + o[0], a[1] + o[1], a[2] + o[2]], [a[0] + o2[0], a[1] + o2[1], a[2] + o2[2]], [b[0] + o2[0], b[1] + o2[1], b[2] + o2[2]],
+      [b[0] + o[0], b[1] + o[1], b[2] + o[2]]], -(bark + 0.8)); }
   };
   // A lump of leaves: an icosahedron near (20 faces), an octahedron far off
   // (8), each corner pushed in or out a little so no two look alike.
   const ICO = (() => {
     const t = (1 + Math.sqrt(5)) / 2;
-    const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(p => { const l = Math.hypot(...p); return p.map(c => c / l); });
-    const f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1],
+      [-t, 0, 1]].map(p => { const l = Math.hypot(...p); return p.map(c => c / l); });
+    const f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4],
+      [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
     return { v, f };
   })();
-  const OCTA = { v: [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], f: [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]] };
+  const OCTA = { v: [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
+    f: [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]] };
   const blob = (x, y, z, rx, ry, rz, n, tone = 1, seed = 0) => {
     const { v, f } = n > 6 ? ICO : OCTA;
     const jit = i => 0.88 + 0.24 * (((Math.sin((i + 1) * 91.7 + seed * 13.3 + x * 57 + z * 23) * 43758.5453) % 1 + 1) % 1);
     const p = v.map((c, i) => { const k = jit(i); return [x + c[0] * rx * k, y + c[1] * ry * k, z + c[2] * rz * k]; });
     f.forEach(([a, b, c], i) => {
       const A = p[a], B = p[b], C = p[c];
-      let nn = [(B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])];
+      let nn = [(B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]),
+        (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])];
       // Outward: away from the lump's middle.
       const m = [(A[0] + B[0] + C[0]) / 3 - x, (A[1] + B[1] + C[1]) / 3 - y, (A[2] + B[2] + C[2]) / 3 - z];
       if (nn[0] * m[0] + nn[1] * m[1] + nn[2] * m[2] < 0) nn = nn.map(q => -q);

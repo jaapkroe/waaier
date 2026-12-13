@@ -8,7 +8,8 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 // next(v, dir): the next one, when that is not simply v + step. text(v) is
 // what the typing starts with, mask(text) tidies it on the way, read(text)
 // makes it a number. named: the label shows inside.
-export function dial({ label, get, set, lo, hi, step = 1, px = 8, free = 0, named = true, show, next, text = v => String(Math.round(v)), mask, read = s => parseFloat(s.replace(',', '.')) }) {
+export function dial({ label, get, set, lo, hi, step = 1, px = 8, free = 0, named = true, show, next, text = v => String(Math.round(v)), mask,
+  read = s => parseFloat(s.replace(',', '.')) }) {
   const el = h('div', { class: 'dial', role: 'group', 'aria-label': label });
   // What − and + passed, so that the other one goes back the same way.
   let trail = [];

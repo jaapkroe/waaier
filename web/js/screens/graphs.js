@@ -20,7 +20,8 @@ export function bars(w, { small = false, hot = null } = {}) {
     const [a, b] = Array.isArray(step.p) ? step.p : [step.p, step.p];
     const y = p => H - (p / top) * H;
     const gap = Math.min(step.s * 0.12, total * 0.004);
-    s.append(svg('polygon', { points: `${x},${H} ${x},${y(a)} ${x + step.s - gap},${y(b)} ${x + step.s - gap},${H}`, fill: ZONES[zone((a + b) / 2)], opacity: !hot || hot(i) ? 1 : 0.4 }));
+    s.append(svg('polygon', { points: `${x},${H} ${x},${y(a)} ${x + step.s - gap},${y(b)} ${x + step.s - gap},${H}`,
+      fill: ZONES[zone((a + b) / 2)], opacity: !hot || hot(i) ? 1 : 0.4 }));
     x += step.s;
   }
   return s;
@@ -32,7 +33,8 @@ export function profileLine(r, { small = false } = {}) {
   const lo = Math.min(...e);
   const span = Math.max(40, Math.max(...e) - lo);
   const pts = e.map((y, i) => `${(i / n) * 1000},${94 - ((y - lo) / span) * 84}`).join(' ');
-  return svg('svg', { class: 'graph hills' + (small ? ' small' : ''), viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('polygon', { points: `0,100 ${pts} 1000,100` }));
+  return svg('svg', { class: 'graph hills' + (small ? ' small' : ''), viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+    svg('polygon', { points: `0,100 ${pts} 1000,100` }));
 }
 
 // The power of a ride: the average of each slice, in the colour of its zone.

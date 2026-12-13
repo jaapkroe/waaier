@@ -22,11 +22,14 @@ export function summary(app, { ride, fresh }) {
   // A ramp test: its FTP, unless it was not ridden as one, and then why.
   const ftp = m.test && !m.off && s.best60 ? rampFtp(s.best60) : 0;
   const off = m.test && {
-    skip: T('Er zijn stappen overgeslagen. De rekenregel klopt alleen als je de warming-up en elke trap rijdt.', 'Steps were skipped. The rule only holds when you ride the warm-up and every stair.'),
+    skip: T('Er zijn stappen overgeslagen. De rekenregel klopt alleen als je de warming-up en elke trap rijdt.',
+      'Steps were skipped. The rule only holds when you ride the warm-up and every stair.'),
     level: T('De zwaarte stond niet op 100%, dus de trappen waren niet die van de test.', 'The level was not at 100%, so the stairs were not those of the test.'),
     hr: T('Een hartslagplafond hield je watts tegen.', 'A heart rate ceiling held your watts back.'),
-    changed: T('In deze versie van de test zijn de trappen veranderd. Alleen de warming-up en het uitrijden mogen anders.', 'In this version of the test the stairs were changed. Only the warm-up and the cool-down may differ.'),
-    short: T('Je stopte voordat de trappen echt begonnen. De rekenregel heeft er minstens vier nodig.', 'You stopped before the stairs really began. The rule needs at least four of them.'),
+    changed: T('In deze versie van de test zijn de trappen veranderd. Alleen de warming-up en het uitrijden mogen anders.',
+      'In this version of the test the stairs were changed. Only the warm-up and the cool-down may differ.'),
+    short: T('Je stopte voordat de trappen echt begonnen. De rekenregel heeft er minstens vier nodig.',
+      'You stopped before the stairs really began. The rule needs at least four of them.'),
   }[m.off];
   const est = m.est ? T('geschatte ', 'estimated ') : '';
 
@@ -39,7 +42,10 @@ export function summary(app, { ride, fresh }) {
       note(T('Staat op Strava.', 'It is on Strava.'));
     } catch (e) {
       if (e.message === 'duplicate') { ride.strava = 'yes'; note(T('Deze rit stond al op Strava.', 'This ride was on Strava already.')); }
-      else note(e.message === 'link' ? T('Koppel Strava opnieuw en verstuur dan nog eens.', 'Connect Strava again, then send once more.') : e.message === 'busy' ? T('Strava is nog bezig. Kijk daar over een minuut.', 'Strava is still working. Look there in a minute.') : T('Versturen lukt niet. De rit blijft hier bewaard.', 'Sending failed. The ride stays saved here.') + ` (${e.message})`, { ms: 6000, kind: 'bad' });
+      else note(e.message === 'link' ? T('Koppel Strava opnieuw en verstuur dan nog eens.', 'Connect Strava again, then send once more.')
+        : e.message === 'busy' ? T('Strava is nog bezig. Kijk daar over een minuut.', 'Strava is still working. Look there in a minute.')
+        : T('Versturen lukt niet. De rit blijft hier bewaard.', 'Sending failed. The ride stays saved here.') + ` (${e.message})`,
+        { ms: 6000, kind: 'bad' });
     }
     if (ride.strava) await rides.put(ride);
     sending = '';
@@ -102,28 +108,49 @@ export function summary(app, { ride, fresh }) {
 
   function refresh() {
     fill(el,
-      h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go(fresh ? (net.room ? 'lobby' : 'home') : 'rides'), { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, m.name)),
-      h('p', { class: 'when' }, fmt.date(ride.id), m.partners?.length ? T(', met ', ', with ') + m.partners.join(', ') : '', '. ', fresh && T('Bewaard op dit apparaat.', 'Saved on this device.')),
-      h('div', { class: 'stats main' }, stat(fmt.time(s.secs), '', T('gereden', 'ridden')), stat(fmt.km(s.dist), 'km', T('afstand', 'distance')), stat(s.power, 'W', T('gemiddeld', 'average'))),
-      h('div', { class: 'board' }, powerBars(ride.samples.map(x => x[1]), m.ftp || 200), h('p', { class: 'hint' }, T(`Vermogen. De lijn is je ${est}FTP, ${m.ftp} W.`, `Power. The line is your ${est}FTP, ${m.ftp} W.`),
+      h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go(fresh ? (net.room ? 'lobby' : 'home') : 'rides'),
+        { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, m.name)),
+      h('p', { class: 'when' }, fmt.date(ride.id), m.partners?.length ? T(', met ', ', with ') + m.partners.join(', ') : '', '. ',
+        fresh && T('Bewaard op dit apparaat.', 'Saved on this device.')),
+      h('div', { class: 'stats main' }, stat(fmt.time(s.secs), '', T('gereden', 'ridden')),
+        stat(fmt.km(s.dist), 'km', T('afstand', 'distance')), stat(s.power, 'W', T('gemiddeld', 'average'))),
+      h('div', { class: 'board' }, powerBars(ride.samples.map(x => x[1]), m.ftp || 200),
+        h('p', { class: 'hint' }, T(`Vermogen. De lijn is je ${est}FTP, ${m.ftp} W.`, `Power. The line is your ${est}FTP, ${m.ftp} W.`),
         m.est && !ftp && T(' Doe de FTP-test bij Trainingen, of zet je eigen FTP bij Instellingen.', ' Do the FTP test in Workouts, or set your own FTP in Settings.'))),
       // The FTP, and the best minute it comes from: work above FTP leans on it.
-      ftp > 0 && h('div', { class: 'board alert' }, h('p', {}, h('b', {}, T(`Je FTP volgens deze test: ${ftp} W. `, `Your FTP by this test: ${ftp} W. `)), T('Dat is 75% van je beste minuut.', 'That is 75% of your best minute.'),
-        m.top && T(' Je hebt de hele test uitgereden, dus hij is minstens zo hoog. Doe hem nog eens met deze FTP.', ' You rode the whole test, so it is at least this high. Do it again with this FTP.')),
+      ftp > 0 && h('div', { class: 'board alert' }, h('p', {},
+        h('b', {}, T(`Je FTP volgens deze test: ${ftp} W. `, `Your FTP by this test: ${ftp} W. `)),
+        T('Dat is 75% van je beste minuut.', 'That is 75% of your best minute.'),
+        m.top && T(' Je hebt de hele test uitgereden, dus hij is minstens zo hoog. Doe hem nog eens met deze FTP.',
+          ' You rode the whole test, so it is at least this high. Do it again with this FTP.')),
         btn(T(`Reken voortaan met ${ftp} W`, `Use ${ftp} W from now on`), () => { changeMe({ ftp, map: s.best60 }); note(T('Aangepast.', 'Changed.')); }, { cls: 'go' })),
       off && h('div', { class: 'board alert' }, h('p', {}, h('b', {}, T('Geen FTP uit deze test. ', 'No FTP from this test. ')), off)),
       h('div', { class: 'stats' },
-        stat(s.np, 'W', T('genormaliseerd', 'normalized')), stat(fmt.pct(s.if), '', T(`van je ${est}FTP`, `of your ${est}FTP`)), stat(s.tss, '', T('trainingsbelasting (TSS)', 'training load (TSS)')), stat(s.kj, 'kJ', T('arbeid', 'work')),
-        s.hr > 0 && stat(s.hr, 'bpm', T('hartslag', 'heart rate')), s.cadence > 0 && stat(s.cadence, 'rpm', T('trapfrequentie', 'cadence')), s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
+        stat(s.np, 'W', T('genormaliseerd', 'normalized')), stat(fmt.pct(s.if), '', T(`van je ${est}FTP`, `of your ${est}FTP`)),
+          stat(s.tss, '', T('trainingsbelasting (TSS)', 'training load (TSS)')), stat(s.kj, 'kJ', T('arbeid', 'work')),
+        s.hr > 0 && stat(s.hr, 'bpm', T('hartslag', 'heart rate')), s.cadence > 0 && stat(s.cadence, 'rpm', T('trapfrequentie', 'cadence')),
+          s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
       h('div', { class: 'send' },
-        app.config.strava && (ride.strava ? h('p', { class: 'done' }, T('Op Strava gezet', 'On Strava')) : btn(sending || (linked() ? T('Zet op Strava', 'Send to Strava') : T('Koppel Strava', 'Connect Strava')), strava, { cls: 'go wide', disabled: !!sending })),
-        app.config.endurain && (ride.endurain ? h('p', { class: 'done' }, T('Op Endurain gezet', 'On Endurain'), ride.endurain !== 'duplicate' && [' · ', h('a', { href: `${app.config.endurain}/activity/${ride.endurain}`, target: '_blank', rel: 'noopener' }, T('bekijk', 'view'))])
-          : btn(toEndurain || (endurain.linked() ? T('Zet op Endurain', 'Send to Endurain') : T('Koppel Endurain', 'Connect Endurain')), sendEndurain, { cls: 'wide' + (first === 'endurain' ? ' go' : ''), disabled: !!toEndurain })),
+        app.config.strava && (ride.strava ? h('p', { class: 'done' }, T('Op Strava gezet', 'On Strava'))
+          : btn(sending || (linked() ? T('Zet op Strava', 'Send to Strava') : T('Koppel Strava', 'Connect Strava')), strava,
+          { cls: 'go wide', disabled: !!sending })),
+        app.config.endurain && (ride.endurain ? h('p', { class: 'done' }, T('Op Endurain gezet', 'On Endurain'),
+          ride.endurain !== 'duplicate' && [' · ', h('a', { href: `${app.config.endurain}/activity/${ride.endurain}`, target: '_blank',
+          rel: 'noopener' }, T('bekijk', 'view'))])
+          : btn(toEndurain || (endurain.linked() ? T('Zet op Endurain', 'Send to Endurain') : T('Koppel Endurain', 'Connect Endurain')),
+            sendEndurain, { cls: 'wide' + (first === 'endurain' ? ' go' : ''), disabled: !!toEndurain })),
         btn(T('Zet op Garmin', 'Send to Garmin'), garmin, { cls: 'wide' + (first === 'garmin' ? ' go' : '') }),
-        h('p', { class: 'hint' }, apple && shares && !saved ? [T('Kies ‘Bewaar in Bestanden’. Open daarna ', 'Choose ‘Save to Files’. Then open '), h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('importeren bij Garmin', 'import at Garmin')), T(' en kies ', ' and pick '), h('b', {}, name), '.']
-          : saved ? [T('Bewaard als ', 'Saved as '), h('b', {}, name), T(', bij je downloads. Kies dat bestand bij ', ', in your downloads. Pick that file at '), h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('importeren bij Garmin', 'import at Garmin')), '.']
+        h('p', { class: 'hint' }, apple && shares && !saved
+          ? [T('Kies ‘Bewaar in Bestanden’. Open daarna ', 'Choose ‘Save to Files’. Then open '),
+          h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('importeren bij Garmin', 'import at Garmin')), T(' en kies ', ' and pick '),
+          h('b', {}, name), '.']
+          : saved ? [T('Bewaard als ', 'Saved as '), h('b', {}, name),
+            T(', bij je downloads. Kies dat bestand bij ', ', in your downloads. Pick that file at '),
+            h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('importeren bij Garmin', 'import at Garmin')), '.']
             : [T('Bewaart de rit en opent importeren bij Garmin. Kies daar ', 'Saves the ride and opens import at Garmin. There, pick '), h('b', {}, name), '.']),
-        h('p', { class: 'hint' }, T('Een geïmporteerde rit telt bij Garmin niet mee voor je trainingsbelasting. Moet dat wel, neem hem dan ook op met je horloge.', 'At Garmin an imported ride does not count for your training load. If it should, record it on your watch as well.')),
+        h('p', { class: 'hint' },
+          T('Een geïmporteerde rit telt bij Garmin niet mee voor je trainingsbelasting. Moet dat wel, neem hem dan ook op met je horloge.',
+          'At Garmin an imported ride does not count for your training load. If it should, record it on your watch as well.')),
         h('div', { class: 'row' },
           btn(T('Bewaar het FIT-bestand', 'Save the FIT file'), download, { ic: 'download', cls: 'grow' }),
           shares && btn(T('Deel', 'Share'), share, { ic: 'share', 'aria-label': T('Deel het FIT-bestand', 'Share the FIT file') }))));
@@ -138,8 +165,13 @@ export function list(app) {
     const all = await rides.all().catch(() => []);
     fill(el, h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go('home'), { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, T('Mijn ritten', 'My rides'))),
       !all.length && h('p', { class: 'empty' }, T('Nog geen ritten. Na je eerste rit staat hij hier.', 'No rides yet. Your first one will be here.')),
-      all.map(r => h('div', { class: 'list-row board' }, h('button', { type: 'button', class: 'pick', onclick: () => app.go('summary', { ride: r }) }, h('span', { class: 'grow' }, h('b', {}, r.meta.name), h('small', {}, fmt.date(r.id))), h('span', { class: 'nums' }, fmt.time(r.stats.secs)), h('span', { class: 'nums' }, r.stats.power + ' W')),
-        btn(T('Verwijder rit', 'Delete ride'), async () => { if (confirm(T('Deze rit voorgoed verwijderen?', 'Delete this ride for good?'))) { await rides.drop(r.id); refresh(); } }, { ic: 'trash', bare: true, cls: 'quiet' }))));
+      all.map(r => h('div', { class: 'list-row board' },
+        h('button', { type: 'button', class: 'pick', onclick: () => app.go('summary', { ride: r }) },
+        h('span', { class: 'grow' }, h('b', {}, r.meta.name), h('small', {}, fmt.date(r.id))), h('span', { class: 'nums' }, fmt.time(r.stats.secs)),
+        h('span', { class: 'nums' }, r.stats.power + ' W')),
+        btn(T('Verwijder rit', 'Delete ride'), async () => {
+          if (confirm(T('Deze rit voorgoed verwijderen?', 'Delete this ride for good?'))) { await rides.drop(r.id); refresh(); } },
+          { ic: 'trash', bare: true, cls: 'quiet' }))));
   };
   refresh();
   return { el };

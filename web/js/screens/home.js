@@ -11,7 +11,8 @@ export function home(app) {
   const foot = h('div', { class: 'home-foot' });
   const sign = (text, sub, fn, cls = '') => h('button', { type: 'button', class: 'sign ' + cls, onclick: fn }, h('b', {}, text), h('small', {}, sub));
   const el = h('section', { class: 'home' }, canvas,
-    h('header', { class: 'home-head' }, h('h1', {}, mark(), 'Waaier'), h('div', { class: 'me-slot' }), h('p', { class: 'tagline' }, T('Samen fietsen op je trainer', 'Ride your trainer together'))),
+    h('header', { class: 'home-head' }, h('h1', {}, mark(), 'Waaier'), h('div', { class: 'me-slot' }),
+      h('p', { class: 'tagline' }, T('Samen fietsen op je trainer', 'Ride your trainer together'))),
     h('nav', { class: 'post', 'aria-label': 'Menu' },
       sign(T('Samen rijden', 'Ride together'), T('Begin een groep en deel de code', 'Start a group and share the code'), () => app.open(''), 'go'),
       sign(T('Meedoen', 'Join in'), T('Met de code van je groep', 'With your group’s code'), () => joinSheet(app), 'left'),
@@ -24,8 +25,11 @@ export function home(app) {
     const left = unfinished();
     const t = sensors.slots.trainer || sensors.slots.meter; // pedals that measure ride too
     fill(foot,
-      left && h('div', { class: 'board alert' }, h('p', {}, T(`Er staat nog een rit van ${fmt.time(left.rec.samples.length)} open.`, `There is an unfinished ride of ${fmt.time(left.rec.samples.length)}.`)),
-        h('div', { class: 'row' }, btn(T('Bewaren', 'Save'), () => saveUnfinished(left), { cls: 'go' }), btn(T('Weggooien', 'Discard'), () => { store.set('live', undefined); refresh(); }))),
+      left && h('div', { class: 'board alert' }, h('p', {},
+        T(`Er staat nog een rit van ${fmt.time(left.rec.samples.length)} open.`,
+        `There is an unfinished ride of ${fmt.time(left.rec.samples.length)}.`)),
+        h('div', { class: 'row' }, btn(T('Bewaren', 'Save'), () => saveUnfinished(left), { cls: 'go' }),
+          btn(T('Weggooien', 'Discard'), () => { store.set('live', undefined); refresh(); }))),
       h('button', { type: 'button', class: 'board line first', onclick: app.sensors }, h('i', { class: 'lamp ' + (t?.state || (sensors.demo ? 'on' : '')) }),
         h('span', {}, t ? t.name : sensors.demo ? T('Proeftrainer', 'Demo trainer') : T('Trainer verbinden', 'Connect your trainer'))),
       h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => soloSheet(app, w)) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
@@ -47,7 +51,9 @@ export function home(app) {
     if (!still) d += dt * 6;
     const tall = canvas.clientHeight > canvas.clientWidth;
     // The echelon: each a little behind and beside the next.
-    world.draw({ route: null, d, dt: still ? 0 : dt, horizon: tall ? 0.3 : 0.36, center: tall ? 0.5 : 0.72, riders: [0, 1, 2, 3].map(i => ({ id: i, d: d + 13 - i * 2.1, side: -0.85 + i * 0.62, color: JERSEYS[(me.color + [1, 6, 4, 0][i]) % 8], cadence: 84 + i })) });
+    world.draw({ route: null, d, dt: still ? 0 : dt, horizon: tall ? 0.3 : 0.36, center: tall ? 0.5 : 0.72,
+      riders: [0, 1, 2, 3].map(i => ({ id: i, d: d + 13 - i * 2.1, side: -0.85 + i * 0.62, color: JERSEYS[(me.color + [1, 6, 4, 0][i]) % 8],
+      cadence: 84 + i })) });
     if (still) cancelAnimationFrame(raf);
   };
   raf = requestAnimationFrame(frame);
@@ -66,10 +72,12 @@ export function mark() {
 
 function joinSheet(app) {
   sheet(T('Meedoen', 'Join in'), (_, close) => {
-    const input = h('input', { class: 'code-in', maxlength: 4, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': T('Code van 4 letters', '4-letter code'), placeholder: 'ABCD',
+    const input = h('input', { class: 'code-in', maxlength: 4, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
+      'aria-label': T('Code van 4 letters', '4-letter code'), placeholder: 'ABCD',
       oninput: () => { input.value = input.value.toUpperCase().replace(/[^A-Z]/g, ''); go.disabled = input.value.length < 4; } });
     const go = h('button', { type: 'submit', class: 'btn go wide', disabled: true }, T('Naar de groep', 'To the group'));
-    const form = h('form', { onsubmit: e => { e.preventDefault(); close(); app.open(input.value); } }, h('p', {}, T('Typ de code die je van je groep kreeg.', 'Type the code your group gave you.')), input, go);
+    const form = h('form', { onsubmit: e => { e.preventDefault(); close(); app.open(input.value); } },
+      h('p', {}, T('Typ de code die je van je groep kreeg.', 'Type the code your group gave you.')), input, go);
     setTimeout(() => input.focus(), 50);
     return form;
   });

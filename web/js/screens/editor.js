@@ -21,7 +21,8 @@ const colour = p => ZONES[zone(Array.isArray(p) ? (p[0] + p[1]) / 2 : p)];
 // delete it, when `old` says it is one's own already.
 export function editor(workout, done, old = false) {
   const ftp = myFtp();
-  const w = { name: workout?.name || T('Mijn training', 'My workout'), blocks: structuredClone(workout?.blocks || (workout ? blocksOf(workout.steps) : [KINDS.warm(), KINDS.interval(), KINDS.cool()])) };
+  const w = { name: workout?.name || T('Mijn training', 'My workout'),
+    blocks: structuredClone(workout?.blocks || (workout ? blocksOf(workout.steps) : [KINDS.warm(), KINDS.interval(), KINDS.cool()])) };
   let open = workout ? -1 : 1;
   const before = JSON.stringify(w);
   const more = new WeakSet(); // the steps that show all there is to set
@@ -45,7 +46,8 @@ export function editor(workout, done, old = false) {
       const i = steps.findIndex(s => (t -= s.s) < 0);
       if (i >= 0) { open = owner[i]; render(); list.children[open]?.scrollIntoView({ block: 'nearest' }); }
     });
-    fill(top, graph, h('p', { class: 'hint' }, T(`${fmt.time(length(all))}, ${load(all)} TSS, voor jou tot ${Math.round(peak * ftp)} W`, `${fmt.time(length(all))}, ${load(all)} TSS, up to ${Math.round(peak * ftp)} W for you`)));
+    fill(top, graph, h('p', { class: 'hint' }, T(`${fmt.time(length(all))}, ${load(all)} TSS, voor jou tot ${Math.round(peak * ftp)} W`,
+      `${fmt.time(length(all))}, ${load(all)} TSS, up to ${Math.round(peak * ftp)} W for you`)));
   }
 
   // The numbers of a step. After each change the block's name and the picture follow.
@@ -59,12 +61,15 @@ export function editor(workout, done, old = false) {
     };
     const maybe = (key, v) => { if (v) st[key] = v; else delete st[key]; changed(); };
     return h('li', { class: 'edit-step' + (ramp ? ' ramp' : '') },
-      dial({ label: T('Duur', 'Time'), get: () => st.s, set: v => { st.s = v; changed(); }, lo: 5, hi: 14400, px: 12, next: nextTime, show: v => [mmss(v)], text: mmss, mask: typedTime, read: fromMmss }),
+      dial({ label: T('Duur', 'Time'), get: () => st.s, set: v => { st.s = v; changed(); }, lo: 5, hi: 14400, px: 12, next: nextTime,
+        show: v => [mmss(v)], text: mmss, mask: typedTime, read: fromMmss }),
       ramp ? [0, 1].map(k => watts(k ? T('Tot', 'To') : T('Van', 'From'), () => st.p[k], v => { st.p[k] = v; }))
         : watts(T('Vermogen', 'Power'), () => st.p, v => { st.p = v; }),
       extra && [
-        dial({ label: T('Trappen', 'Cadence'), get: () => st.rpm || 0, set: v => maybe('rpm', Math.round(v)), lo: 40, hi: 150, step: 5, px: 14, free: 90, show: v => (v ? [String(v), 'rpm'] : [T('vrij', 'any')]) }),
-        dial({ label: T('Hartslag', 'Heart rate'), get: () => Math.round((st.hr || st.lt || 0) * 100), set: v => maybe(st.lt ? 'lt' : 'hr', Math.round(v) / 100), lo: 50, hi: st.lt ? 110 : 100, free: 85,
+        dial({ label: T('Trappen', 'Cadence'), get: () => st.rpm || 0, set: v => maybe('rpm', Math.round(v)), lo: 40, hi: 150, step: 5,
+          px: 14, free: 90, show: v => (v ? [String(v), 'rpm'] : [T('vrij', 'any')]) }),
+        dial({ label: T('Hartslag', 'Heart rate'), get: () => Math.round((st.hr || st.lt || 0) * 100),
+          set: v => maybe(st.lt ? 'lt' : 'hr', Math.round(v) / 100), lo: 50, hi: st.lt ? 110 : 100, free: 85,
           show: v => (v ? [T('tot ', 'to ') + v + '%', Math.round((v / 100) * (st.lt ? myLthr() : myMaxHr())) + ' bpm'] : [T('vrij', 'any')]) }),
         // Of the maximum, or of the threshold heart rate.
         (st.hr || st.lt) && choice(T('Hartslag in % van', 'Heart rate as % of'), [['hr', T('maximum', 'maximum')], ['lt', T('drempel', 'threshold')]], st.lt ? 'lt' : 'hr', v => {
@@ -76,7 +81,8 @@ export function editor(workout, done, old = false) {
           render();
         })],
       h('div', { class: 'row' },
-        extra ? btn(ramp ? T('Maak gelijkmatig', 'Make it steady') : T('Laat oplopen', 'Make it a ramp'), () => { more.add(st); st.p = ramp ? r4((st.p[0] + st.p[1]) / 2) : [st.p, r4(Math.min(3, st.p + 0.2))]; render(); }, { cls: 'quiet' })
+        extra ? btn(ramp ? T('Maak gelijkmatig', 'Make it steady') : T('Laat oplopen', 'Make it a ramp'),
+          () => { more.add(st); st.p = ramp ? r4((st.p[0] + st.p[1]) / 2) : [st.p, r4(Math.min(3, st.p + 0.2))]; render(); }, { cls: 'quiet' })
           : btn(T('Meer opties', 'More options'), () => { more.add(st); render(); }, { ic: 'plus', cls: 'quiet' }),
         b.steps.length > 1 && btn(T('Stap weg', 'Remove step'), () => { b.steps.splice(j, 1); render(); }, { ic: 'trash', bare: true, cls: 'quiet' })));
   }
@@ -93,7 +99,9 @@ export function editor(workout, done, old = false) {
     const changed = () => { name(); overview(); };
     const move = to => { w.blocks.splice(to, 0, ...w.blocks.splice(i, 1)); open = to; render(); };
     return h('li', { class: 'block' + (open === i ? ' open' : '') },
-      h('button', { type: 'button', class: 'pick', 'aria-expanded': String(open === i), onclick: () => { open = open === i ? -1 : i; render(); } }, chip, title, h('em', {}, open === i ? T('Klaar', 'Done') : T('Wijzig', 'Change'))),
+      h('button', { type: 'button', class: 'pick', 'aria-expanded': String(open === i),
+        onclick: () => { open = open === i ? -1 : i; render(); } }, chip, title,
+        h('em', {}, open === i ? T('Klaar', 'Done') : T('Wijzig', 'Change'))),
       open === i && h('div', { class: 'block-edit' },
         dial({ label: T('Herhaal', 'Repeat'), get: () => b.n, set: v => { b.n = Math.round(v); changed(); }, lo: 1, hi: 60, px: 14, show: v => [v + '×'] }),
         h('ol', { class: 'edit-steps' }, b.steps.map((s, j) => stepRow(b, s, j, changed))),
@@ -108,7 +116,8 @@ export function editor(workout, done, old = false) {
   const unit = h('div', { class: 'field' });
   function render() {
     overview();
-    fill(unit, h('b', {}, T('Vermogen in', 'Power in')), choice(T('Vermogen in', 'Power in'), [[false, '% FTP'], [true, 'watt']], inWatts, v => { inWatts = v; store.set('watts', v); render(); }));
+    fill(unit, h('b', {}, T('Vermogen in', 'Power in')),
+      choice(T('Vermogen in', 'Power in'), [[false, '% FTP'], [true, 'watt']], inWatts, v => { inWatts = v; store.set('watts', v); render(); }));
     fill(list, w.blocks.map(blockRow));
   }
 
@@ -134,12 +143,17 @@ export function editor(workout, done, old = false) {
     return [
       h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name),
       top, unit,
-      h('p', { class: 'hint' }, T('Tik op een getal om het te typen, of veeg eroverheen. Tijd typ je zonder dubbele punt: 330 is 3:30.', 'Tap a number to type it, or swipe across it. Type times without the colon: 330 is 3:30.')),
+      h('p', { class: 'hint' }, T('Tik op een getal om het te typen, of veeg eroverheen. Tijd typ je zonder dubbele punt: 330 is 3:30.',
+        'Tap a number to type it, or swipe across it. Type times without the colon: 330 is 3:30.')),
       list,
-      h('p', { class: 'hint' }, T(`Dit zijn jouw watts, bij een FTP van ${ftp} W. Wie meerijdt, krijgt hetzelfde deel van de eigen FTP.`, `These are your watts, at an FTP of ${ftp} W. Who rides along gets the same share of their own FTP.`)),
-      h('div', { class: 'adds', role: 'group', 'aria-label': T('Toevoegen', 'Add') }, [['warm', T('Warming-up', 'Warm-up')], ['block', T('Blok', 'Block')], ['interval', T('Interval', 'Intervals')], ['cool', T('Uitrijden', 'Cool-down')]].map(([k, text]) => btn(text, () => add(k), { ic: 'plus' }))),
+      h('p', { class: 'hint' }, T(`Dit zijn jouw watts, bij een FTP van ${ftp} W. Wie meerijdt, krijgt hetzelfde deel van de eigen FTP.`,
+        `These are your watts, at an FTP of ${ftp} W. Who rides along gets the same share of their own FTP.`)),
+      h('div', { class: 'adds', role: 'group', 'aria-label': T('Toevoegen', 'Add') },
+        [['warm', T('Warming-up', 'Warm-up')], ['block', T('Blok', 'Block')], ['interval', T('Interval', 'Intervals')],
+        ['cool', T('Uitrijden', 'Cool-down')]].map(([k, text]) => btn(text, () => add(k), { ic: 'plus' }))),
       btn(T('Bewaar training', 'Save workout'), save, { cls: 'go wide big' }),
-      old && btn(T('Verwijder training', 'Delete workout'), () => { if (confirm(T('Deze training verwijderen?', 'Delete this workout?'))) { close(); done(null); } }, { cls: 'wide danger' }),
+      old && btn(T('Verwijder training', 'Delete workout'),
+        () => { if (confirm(T('Deze training verwijderen?', 'Delete this workout?'))) { close(); done(null); } }, { cls: 'wide danger' }),
     ];
   }, { ask: () => JSON.stringify(w) === before || confirm(T('Sluiten zonder te bewaren?', 'Close without saving?')) });
 }

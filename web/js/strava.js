@@ -3,7 +3,8 @@
 import { encode } from './engine/fit.js';
 import { store } from './store.js';
 
-const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
+const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  .then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
 
 export const linked = () => !!store.get('strava');
 export const unlink = () => store.set('strava', undefined);

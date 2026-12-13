@@ -165,7 +165,8 @@ export class Session {
     if (!this.solo && t - (this.told || 0) > 240) {
       this.told = t;
       const r = this.ride;
-      net.send({ t: 'pos', p: [round(r.d, 2), round(r.v, 2), round(r.speed, 2), Math.round(s.power || 0), Math.round(s.cadence || 0), Math.round(s.hr || 0), (r.off ? 1 : 0) | (r.passing ? 2 : 0)] });
+      net.send({ t: 'pos', p: [round(r.d, 2), round(r.v, 2), round(r.speed, 2), Math.round(s.power || 0), Math.round(s.cadence || 0),
+        Math.round(s.hr || 0), (r.off ? 1 : 0) | (r.passing ? 2 : 0)] });
     }
   }
 

@@ -17,7 +17,8 @@ const send = (c, b) => (c.writeValueWithResponse ? c.writeValueWithResponse(b) :
 const SERVICES = [U.ftms, U.fec, U.power, U.csc, U.hr];
 const FILTERS = {
   // A Tacx with FE-C may only announce its name, and a prefix minds capitals.
-  trainer: [{ services: [U.ftms] }, { services: [U.fec] }, { services: [U.power] }, { services: [U.csc] }, ...['Tacx', 'TACX', 'tacx', 'Neo', 'NEO'].map(namePrefix => ({ namePrefix }))],
+  trainer: [{ services: [U.ftms] }, { services: [U.fec] }, { services: [U.power] }, { services: [U.csc] },
+    ...['Tacx', 'TACX', 'tacx', 'Neo', 'NEO'].map(namePrefix => ({ namePrefix }))],
   hr: [{ services: [U.hr] }],
   cadence: [{ services: [U.csc] }, { services: [U.power] }],
   meter: [{ services: [U.power] }],

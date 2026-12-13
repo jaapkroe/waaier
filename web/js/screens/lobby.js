@@ -22,18 +22,36 @@ function planBoard(app, ctx) {
   const w = plan.workout;
   const most = w && watts(myFtp(), top(w), { map: me.map });
   const guess = me.ftp ? '' : T(' (je FTP is geschat)', ' (your FTP is estimated)');
-  const pick = (text, sub, art, fn) => h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? fn : null }, h('span', { class: 'grow' }, h('b', {}, text), h('small', {}, sub)), art, can && h('em', {}, T('Wijzig', 'Change')));
+  const pick = (text, sub, art, fn) => h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? fn : null },
+    h('span', { class: 'grow' }, h('b', {}, text), h('small', {}, sub)), art, can && h('em', {}, T('Wijzig', 'Change')));
   return [
-    can ? choice(T('Wat gaan we doen?', 'What shall we do?'), [['ride', T('Route rijden', 'Ride a route')], ['workout', T('Training', 'Workout')]], plan.mode, mode => set({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(WORKOUTS[1]) : undefined }))
+    can ? choice(T('Wat gaan we doen?', 'What shall we do?'),
+      [['ride', T('Route rijden', 'Ride a route')], ['workout', T('Training', 'Workout')]], plan.mode,
+      mode => set({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(WORKOUTS[1]) : undefined }))
       : h('h2', {}, train ? T('Training', 'Workout') : T('Route rijden', 'Ride a route')),
-    train && w && pick(w.name, w.test ? untilDone() : T(`${fmt.time(length(w))}, voor jou tot ${most} W`, `${fmt.time(length(w))}, up to ${most} W for you`) + guess, bars(w, { small: true }), () => workoutSheet(app, x => set({ ...plan, workout: x }))),
+    train && w && pick(w.name, w.test ? untilDone() : T(`${fmt.time(length(w))}, voor jou tot ${most} W`,
+      `${fmt.time(length(w))}, up to ${most} W for you`) + guess, bars(w, { small: true }),
+      () => workoutSheet(app, x => set({ ...plan, workout: x }))),
     train && w?.test && testInfo(solo),
-    pick(road ? road.name : T('Open weg', 'Open road'), road ? T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }), () => routeSheet(app, ctx.setRoad)),
-    can && (solo || !train) && toggle(T('Gelijke inzet', 'Equal effort'), solo ? T('Aan: je snelheid volgt je inzet, niet je gewicht. Uit: echte watts en kilo’s, dus je gewicht telt.', 'On: your speed follows your effort, not your weight. Off: real watts and kilos, so your weight counts.')
-      : T('Wie op 80% van zijn kunnen rijdt, gaat even hard. Uit: echte watts en kilo’s.', 'Riding at 80% of what you can goes equally fast. Off: real watts and kilos.'), plan.even, v => set({ ...plan, even: v })),
-    can && !train && !solo && toggle(T('Bij elkaar blijven', 'Keep together'), T('Niemand wordt gelost. Kop overnemen kan wel.', 'Nobody gets dropped. You can still take the lead.'), plan.together, v => set({ ...plan, together: v })),
-    !can && !train && h('p', { class: 'hint' }, [plan.even ? T('Gelijke inzet', 'Equal effort') : T('Echte watts en kilo’s', 'Real watts and kilos'), plan.together ? T(', en we blijven bij elkaar.', ', and we keep together.') : T('. Blijf in het wiel, anders word je gelost.', '. Stay on the wheel or get dropped.')]),
-    solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company')), h('small', {}, T('Rijden op jouw niveau, om in het wiel te zitten', 'Ride at your level, for a wheel to sit on'))), stepper(T('Rijmaatjes', 'Company'), String(plan.bots || 0), x => set({ ...plan, bots: Math.min(4, Math.max(0, (plan.bots || 0) + x)) }), { small: true })),
+    pick(road ? road.name : T('Open weg', 'Open road'), road
+      ? T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`)
+      : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
+      () => routeSheet(app, ctx.setRoad)),
+    can && (solo || !train) && toggle(T('Gelijke inzet', 'Equal effort'),
+      solo ? T('Aan: je snelheid volgt je inzet, niet je gewicht. Uit: echte watts en kilo’s, dus je gewicht telt.',
+      'On: your speed follows your effort, not your weight. Off: real watts and kilos, so your weight counts.')
+      : T('Wie op 80% van zijn kunnen rijdt, gaat even hard. Uit: echte watts en kilo’s.',
+        'Riding at 80% of what you can goes equally fast. Off: real watts and kilos.'), plan.even, v => set({ ...plan, even: v })),
+    can && !train && !solo && toggle(T('Bij elkaar blijven', 'Keep together'),
+      T('Niemand wordt gelost. Kop overnemen kan wel.', 'Nobody gets dropped. You can still take the lead.'), plan.together,
+      v => set({ ...plan, together: v })),
+    !can && !train && h('p', { class: 'hint' }, [plan.even ? T('Gelijke inzet', 'Equal effort')
+      : T('Echte watts en kilo’s', 'Real watts and kilos'), plan.together ? T(', en we blijven bij elkaar.', ', and we keep together.')
+      : T('. Blijf in het wiel, anders word je gelost.', '. Stay on the wheel or get dropped.')]),
+    solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company')),
+      h('small', {}, T('Rijden op jouw niveau, om in het wiel te zitten', 'Ride at your level, for a wheel to sit on'))),
+      stepper(T('Rijmaatjes', 'Company'), String(plan.bots || 0), x => set({ ...plan, bots: Math.min(4, Math.max(0, (plan.bots || 0) + x)) }),
+      { small: true })),
   ];
 }
 
@@ -46,11 +64,15 @@ const untilDone = () => T('Zo’n 25 minuten: elke minuut zwaarder, tot je niet 
 // is the coach's: who is done stops their own ride.
 function testInfo(solo) {
   return h('div', { class: 'board alert' },
-    h('p', {}, T('Eerst 5 minuten inrijden. Dan rij je elke minuut 6% zwaarder, tot je niet meer kunt: het eind is alles wat je hebt. ', 'First 5 minutes of warming up. Then every minute is 6% harder, until you cannot go on: the end is all you have. '),
-      solo ? T('Hou je je trapfrequentie niet meer vast, tik dan op ‘Ik kan niet meer’ en rij rustig uit. ', 'When you can no longer hold your cadence, tap ‘I cannot go on’ and spin easy. ')
+    h('p', {}, T('Eerst 5 minuten inrijden. Dan rij je elke minuut 6% zwaarder, tot je niet meer kunt: het eind is alles wat je hebt. ',
+      'First 5 minutes of warming up. Then every minute is 6% harder, until you cannot go on: the end is all you have. '),
+      solo ? T('Hou je je trapfrequentie niet meer vast, tik dan op ‘Ik kan niet meer’ en rij rustig uit. ',
+        'When you can no longer hold your cadence, tap ‘I cannot go on’ and spin easy. ')
         : T('Hou je je trapfrequentie niet meer vast, tik dan op Stop en bewaar je rit. ', 'When you can no longer hold your cadence, tap Stop and save your ride. '),
       T('Je FTP is 75% van je beste minuut.', 'Your FTP is 75% of your best minute.')),
-    h('p', {}, h('b', {}, T('Niet als je ziek bent. ', 'Not when you are ill. ')), T('Heb je hartklachten, vraag dan eerst je arts. Stop meteen bij duizeligheid, pijn op de borst of als je je niet goed voelt.', 'With heart trouble, ask your doctor first. Stop at once if you feel dizzy, have chest pain or feel unwell.')));
+    h('p', {}, h('b', {}, T('Niet als je ziek bent. ', 'Not when you are ill. ')),
+      T('Heb je hartklachten, vraag dan eerst je arts. Stop meteen bij duizeligheid, pijn op de borst of als je je niet goed voelt.',
+      'With heart trouble, ask your doctor first. Stop at once if you feel dizzy, have chest pain or feel unwell.')));
 }
 
 // A ride alone as it was last set up. Equal effort was on there unseen
@@ -76,7 +98,9 @@ export function soloSheet(app, workout) {
     return [
       planBoard(app, { plan, road: route, can: true, solo: true, set: p => { plan = p; save(); }, setRoad: (id, r) => { plan = { ...plan, route: id }; road = r; save(); } }),
       sensors.ready ? btn(T('Start', 'Start'), () => { close(); app.start(true, plan, route); }, { cls: 'go wide big' })
-        : [btn(T('Trainer verbinden', 'Connect your trainer'), app.sensors, { cls: 'go wide big' }), h('p', { class: 'hint' }, T('Nog geen fiets bij de hand? Zet daar de proeftrainer aan.', 'No bike at hand? Switch on the demo trainer there.'))],
+        : [btn(T('Trainer verbinden', 'Connect your trainer'), app.sensors, { cls: 'go wide big' }),
+          h('p', { class: 'hint' }, T('Nog geen fiets bij de hand? Zet daar de proeftrainer aan.',
+          'No bike at hand? Switch on the demo trainer there.'))],
     ];
   });
   // A trainer connected (or the demo one switched on) from here: Start
@@ -94,7 +118,10 @@ export function workoutSheet(app, done) {
     const mine = store.get('workouts') || [];
     const pick = w => { close(); done(plain(w)); };
     const keep = w => store.set('workouts', [w, ...mine]);
-    const row = (w, label, edit) => h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', onclick: () => pick(w) }, h('span', { class: 'grow' }, h('b', {}, nameOf(w)), h('small', {}, w.test ? untilDone() : `${fmt.time(length(w))}, ${load(w)} TSS`)), bars(w, { small: true })), btn(label, edit, { ic: 'edit', bare: true, cls: 'quiet' }));
+    const row = (w, label, edit) => h('div', { class: 'list-row' },
+      h('button', { type: 'button', class: 'pick', onclick: () => pick(w) },
+      h('span', { class: 'grow' }, h('b', {}, nameOf(w)), h('small', {}, w.test ? untilDone() : `${fmt.time(length(w))}, ${load(w)} TSS`)),
+      bars(w, { small: true })), btn(label, edit, { ic: 'edit', bare: true, cls: 'quiet' }));
     const made = w => { keep(w); pick(w); };
     const file = h('input', { type: 'file', accept: '.zwo', hidden: true, onchange: async () => {
       const w = fromZwo(await file.files[0].text());
@@ -103,9 +130,11 @@ export function workoutSheet(app, done) {
     return [
       btn(T('Maak je eigen training', 'Make your own workout'), () => editor(null, made), { ic: 'plus', cls: 'go wide' }),
       mine.length > 0 && h('h3', {}, T('Van jou', 'Yours')),
-      mine.map((w, i) => row(w, T(`${nameOf(w)} aanpassen`, `Edit ${nameOf(w)}`), () => editor(w, x => { store.set('workouts', x ? mine.map((o, k) => (k === i ? x : o)) : mine.filter((_, k) => k !== i)); draw(); }, true))),
+      mine.map((w, i) => row(w, T(`${nameOf(w)} aanpassen`, `Edit ${nameOf(w)}`),
+        () => editor(w, x => { store.set('workouts', x ? mine.map((o, k) => (k === i ? x : o)) : mine.filter((_, k) => k !== i)); draw(); }, true))),
       h('h3', {}, T('Klaar om te rijden', 'Ready to ride')),
-      WORKOUTS.map(w => row(w, T(`Eigen versie van ${nameOf(w)} maken`, `Make your own version of ${nameOf(w)}`), () => editor({ name: T(`${nameOf(w)}, mijn versie`, `${nameOf(w)}, my version`), steps: w.steps, ...(w.test ? { test: true } : {}) }, made))),
+      WORKOUTS.map(w => row(w, T(`Eigen versie van ${nameOf(w)} maken`, `Make your own version of ${nameOf(w)}`),
+        () => editor({ name: T(`${nameOf(w)}, mijn versie`, `${nameOf(w)}, my version`), steps: w.steps, ...(w.test ? { test: true } : {}) }, made))),
       btn(T('Open een .zwo-bestand van Zwift', 'Open a Zwift .zwo file'), () => file.click(), { cls: 'wide' }), file,
     ];
   });
@@ -116,7 +145,10 @@ function routeSheet(app, done) {
     const mine = store.get('routes') || [];
     const row = (p, hint, extra) => {
       const r = unpack(p);
-      return r && h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', onclick: () => { close(); done(p.id || 'gpx', p); } }, h('span', { class: 'grow' }, h('b', {}, r.name), h('small', {}, `${fmt.km(r.total)} km, ${r.gain} m. ${hint}`)), !r.flat && profileLine(r, { small: true })), extra);
+      return r && h('div', { class: 'list-row' }, h('button',
+        { type: 'button', class: 'pick', onclick: () => { close(); done(p.id || 'gpx', p); } },
+        h('span', { class: 'grow' }, h('b', {}, r.name), h('small', {}, `${fmt.km(r.total)} km, ${r.gain} m. ${hint}`)),
+        !r.flat && profileLine(r, { small: true })), extra);
     };
     const file = h('input', { type: 'file', accept: '.gpx,application/gpx+xml', hidden: true, onchange: async () => {
       const f = file.files[0];
@@ -131,9 +163,13 @@ function routeSheet(app, done) {
     } });
     return [
       btn(T('Open een GPX-bestand', 'Open a GPX file'), () => file.click(), { ic: 'plus', cls: 'go wide' }), file,
-      h('p', { class: 'hint' }, T('In een groep zien de anderen ook waar je route begint. Laat hem niet bij je voordeur starten.', 'In a group the others see where your route starts. Do not start it at your front door.')),
-      mine.map((p, i) => row(p, '', btn(T('Verwijderen', 'Delete'), () => { store.set('routes', mine.filter((_, k) => k !== i)); draw(); }, { ic: 'trash', bare: true, cls: 'quiet' }))),
-      h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', onclick: () => { close(); done('open', null); } }, h('span', { class: 'grow' }, h('b', {}, T('Open weg', 'Open road')), h('small', {}, T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'))))),
+      h('p', { class: 'hint' }, T('In een groep zien de anderen ook waar je route begint. Laat hem niet bij je voordeur starten.',
+        'In a group the others see where your route starts. Do not start it at your front door.')),
+      mine.map((p, i) => row(p, '', btn(T('Verwijderen', 'Delete'), () => { store.set('routes', mine.filter((_, k) => k !== i)); draw(); },
+        { ic: 'trash', bare: true, cls: 'quiet' }))),
+      h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', onclick: () => { close(); done('open', null); } },
+        h('span', { class: 'grow' }, h('b', {}, T('Open weg', 'Open road')),
+        h('small', {}, T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'))))),
       app.roads.map(p => row(p, p.hint[lang() === 'nl' ? 0 : 1])),
       h('p', { class: 'hint' }, 'Routes: © OpenStreetMap'),
     ];
@@ -162,20 +198,36 @@ export function lobby(app) {
     const riding = r.phase === 'ride';
     const set = p => { store.set('plan', { ...p, route: p.route === 'gpx' ? 'open' : p.route }); net.send({ t: 'plan', plan: p }); };
     fill(el,
-      h('header', { class: 'bar' }, btn(T('Verlaten', 'Leave'), leaveRoom, { ic: 'back', cls: 'quiet tool', 'aria-label': T('Groep verlaten', 'Leave the group') }), h('h1', {}, T('Jullie groep', 'Your group')), h('button', { type: 'button', class: 'me-btn', onclick: app.me }, h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }), h('span', {}, me.name))),
+      h('header', { class: 'bar' }, btn(T('Verlaten', 'Leave'), leaveRoom,
+        { ic: 'back', cls: 'quiet tool', 'aria-label': T('Groep verlaten', 'Leave the group') }), h('h1', {}, T('Jullie groep', 'Your group')),
+        h('button', { type: 'button', class: 'me-btn', onclick: app.me }, h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }),
+        h('span', {}, me.name))),
       h('div', { class: 'lobby-cols' },
         h('div', { class: 'col' },
-          h('div', { class: 'board invite' }, h('span', {}, h('small', {}, T('Code om mee te doen', 'Code to join')), h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)), btn(T('Deel link', 'Share link'), () => share(r.code), { ic: 'share', cls: 'go' })),
+          h('div', { class: 'board invite' }, h('span', {}, h('small', {}, T('Code om mee te doen', 'Code to join')),
+            h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)),
+            btn(T('Deel link', 'Share link'), () => share(r.code), { ic: 'share', cls: 'go' })),
           h('div', { class: 'echelon' }, r.riders.map((p, i) => riderRow(p, i, r, boss))),
-          r.riders.length < 2 && h('p', { class: 'hint' }, T('Je bent de eerste. Deel de link, dan sluiten de anderen achter je aan.', 'You are the first. Share the link and the others line up behind you.')),
+          r.riders.length < 2 && h('p', { class: 'hint' },
+            T('Je bent de eerste. Deel de link, dan sluiten de anderen achter je aan.',
+            'You are the first. Share the link and the others line up behind you.')),
           callRow()),
         h('div', { class: 'col' },
-          h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding, set, setRoad: (id, p) => { set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); } })),
-          h('button', { type: 'button', class: 'board line', disabled: !boss, onclick: () => coachSheet(r) }, icon('target'), h('span', { class: 'grow' }, h('b', {}, coach ? T(`${coach.name} is de coach`, `${coach.name} is the coach`) : T('Geen coach', 'No coach')), h('small', {}, coach ? T('Bepaalt het tempo en de doelen voor iedereen', 'Sets the pace and the targets for everyone') : boss ? T('Jij bedient de training. Tik om iemand coach te maken.', 'You run the workout. Tap to make someone the coach.') : T('De starter van de groep bedient de training', 'Whoever started the group runs the workout')))),
-          !sensors.ready && h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp' }), h('span', { class: 'grow' }, h('b', {}, T('Trainer verbinden', 'Connect your trainer')), h('small', {}, T('Alleen coachen of kijken kan ook zonder', 'Not needed to coach or watch')))))),
+          h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding, set,
+            setRoad: (id, p) => { set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); } })),
+          h('button', { type: 'button', class: 'board line', disabled: !boss, onclick: () => coachSheet(r) }, icon('target'),
+            h('span', { class: 'grow' },
+              h('b', {}, coach ? T(`${coach.name} is de coach`, `${coach.name} is the coach`) : T('Geen coach', 'No coach')),
+              h('small', {}, coach ? T('Bepaalt het tempo en de doelen voor iedereen', 'Sets the pace and the targets for everyone')
+                : boss ? T('Jij bedient de training. Tik om iemand coach te maken.', 'You run the workout. Tap to make someone the coach.')
+                  : T('De starter van de groep bedient de training', 'Whoever started the group runs the workout')))),
+          !sensors.ready && h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp' }),
+            h('span', { class: 'grow' }, h('b', {}, T('Trainer verbinden', 'Connect your trainer')),
+            h('small', {}, T('Alleen coachen of kijken kan ook zonder', 'Not needed to coach or watch')))))),
       h('footer', { class: 'lobby-go' }, riding ? btn(T('Aansluiten bij de rit', 'Join the ride'), () => app.start(false, r.plan, road), { cls: 'go wide big' })
         : boss ? btn(T('Start de rit', 'Start the ride'), () => net.send({ t: 'start' }), { cls: 'go wide big' })
-          : h('p', { class: 'wait' }, T(`Wachten tot ${(coach || r.riders.find(x => x.id === r.host))?.name} start`, `Waiting for ${(coach || r.riders.find(x => x.id === r.host))?.name} to start`))));
+          : h('p', { class: 'wait' }, T(`Wachten tot ${(coach || r.riders.find(x => x.id === r.host))?.name} start`,
+            `Waiting for ${(coach || r.riders.find(x => x.id === r.host))?.name} to start`))));
     const v = el.querySelectorAll('[data-face]');
     for (const f of v) { const video = call.video(f.dataset.face); if (video) { f.replaceChildren(video); video.play().catch(() => {}); } }
   };
@@ -186,7 +238,10 @@ export function lobby(app) {
 function riderRow(p, i, r, boss) {
   const what = p.id === r.coach ? T('Coach', 'Coach') : '';
   return h('button', { type: 'button', class: 'rider' + (p.on ? '' : ' away'), style: { '--i': i, '--c': JERSEYS[p.color] }, disabled: !boss, onclick: () => coachSheet(r) },
-    h('span', { class: 'face', 'data-face': p.id }, h('i', { class: 'jersey' })), h('span', { class: 'grow' }, h('b', {}, p.name + (p.id === net.you ? T(' (jij)', ' (you)') : '')), h('small', {}, !p.on ? T('Even weg', 'Away') : p.ready ? T('Trainer klaar', 'Trainer ready') : T('Zonder trainer', 'No trainer'))), what && h('em', {}, what));
+    h('span', { class: 'face', 'data-face': p.id }, h('i', { class: 'jersey' })),
+      h('span', { class: 'grow' }, h('b', {}, p.name + (p.id === net.you ? T(' (jij)', ' (you)') : '')),
+      h('small', {}, !p.on ? T('Even weg', 'Away') : p.ready ? T('Trainer klaar', 'Trainer ready') : T('Zonder trainer', 'No trainer'))),
+      what && h('em', {}, what));
 }
 
 function callRow() {
@@ -217,7 +272,9 @@ async function codesSheet() {
 
 export function coachSheet(r) {
   sheet(T('Wie is de coach?', 'Who is the coach?'), (_, close) => [
-    h('p', {}, T('De coach bepaalt het plan: zwaarder of lichter, de volgende stap, en extra doelen voor trapfrequentie en hartslag. Meefietsen hoeft niet.', 'The coach runs the plan: harder or easier, the next step, and extra targets for cadence and heart rate. The coach need not ride.')),
+    h('p', {},
+      T('De coach bepaalt het plan: zwaarder of lichter, de volgende stap, en extra doelen voor trapfrequentie en hartslag. Meefietsen hoeft niet.',
+      'The coach runs the plan: harder or easier, the next step, and extra targets for cadence and heart rate. The coach need not ride.')),
     r.riders.map(p => btn(p.name, () => { net.send({ t: 'coach', id: p.id }); close(); }, { cls: 'wide' + (p.id === r.coach ? ' go' : '') })),
     btn(T('Geen coach', 'No coach'), () => { net.send({ t: 'coach', id: '' }); close(); }, { cls: 'wide' + (r.coach ? '' : ' go') }),
   ]);
@@ -225,6 +282,7 @@ export function coachSheet(r) {
 
 async function share(code) {
   const url = `${location.origin}/${code}`;
-  if (navigator.share) { try { await navigator.share({ title: 'Waaier', text: T('Fiets je mee?', 'Coming for a ride?'), url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (navigator.share) { try { await navigator.share({ title: 'Waaier', text: T('Fiets je mee?', 'Coming for a ride?'), url }); return;
+    } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); note(T('Link gekopieerd.', 'Link copied.')); } catch { note(url, { ms: 8000 }); }
 }

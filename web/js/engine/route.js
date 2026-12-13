@@ -251,7 +251,8 @@ export function unpack(p) {
   if (!p || !ok(p.lat) || !ok(p.lon) || !ok(p.ele) || p.lat.length !== p.lon.length || p.lat.length !== p.ele.length || !(p.step > 0.5 && p.step < 500)) return null;
   const sum = (a, k) => { let s = 0; return a.map(v => (s += v) / k); };
   const n = p.lat.length;
-  const r = { name: String(p.name || '').slice(0, 60), loop: !!p.loop, flat: !!p.flat, src: p.src, step: p.step, n, lat: sum(p.lat, 1e5), lon: sum(p.lon, 1e5), ele: sum(p.ele, 10), total: p.step * (n - 1) };
+  const r = { name: String(p.name || '').slice(0, 60), loop: !!p.loop, flat: !!p.flat, src: p.src, step: p.step, n, lat: sum(p.lat, 1e5),
+    lon: sum(p.lon, 1e5), ele: sum(p.ele, 10), total: p.step * (n - 1) };
   // The rounded heights step by 0.1 m: smooth that away again.
   if (!r.flat) r.ele = box(r.ele, Math.max(1, Math.round(15 / r.step)), r.loop);
   return finish(r);

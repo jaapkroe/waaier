@@ -33,7 +33,8 @@ export class Course {
     this.canvas = h('canvas', { 'aria-hidden': 'true' });
     this.left = h('span', { class: 'c-left' });
     this.right = h('span', { class: 'c-right' });
-    this.el = h('button', { type: 'button', class: 'course', 'aria-label': '', onclick: () => { this.zoom = NEXT[this.zoom]; changed?.(this.zoom); this.drawn = ''; this.last && this.update(this.last); } },
+    this.el = h('button', { type: 'button', class: 'course', 'aria-label': '',
+      onclick: () => { this.zoom = NEXT[this.zoom]; changed?.(this.zoom); this.drawn = ''; this.last && this.update(this.last); } },
       h('span', { class: 'c-top' }, this.left, this.right), this.canvas);
     this.outlook = null;
     this.drawn = '';
@@ -50,13 +51,16 @@ export class Course {
     fill2(this.left, h('b', {}, fmt.num(grade * 100, 1) + '%'), vam >= 100 && grade > 0.015 && h('span', {}, ` VAM ${Math.round(vam / 10) * 10}`));
     let what;
     if (this.zoom === 'all') {
-      what = (r.loop ? T(`ronde ${o.lap} · `, `lap ${o.lap} · `) : '') + `${fmt.km(r.loop || !o.back ? r.total - o.toGo : r.total - o.x, 1)} / ${fmt.km(r.total, 1)} km` + (o.back ? T(' terug', ' back') : '');
+      const done = r.loop || !o.back ? r.total - o.toGo : r.total - o.x;
+      what = (r.loop ? T(`ronde ${o.lap} · `, `lap ${o.lap} · `) : '') + `${fmt.km(done, 1)} / ${fmt.km(r.total, 1)} km` + (o.back ? T(' terug', ' back') : '');
     } else if (o.top) what = T(`top over ${far(o.top.in)} · ${Math.round(o.top.gain)} m`, `top in ${far(o.top.in)} · ${Math.round(o.top.gain)} m`);
-    else if (o.climb && o.climb.in < 3000) what = T(`klim over ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`, `climb in ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`);
+    else if (o.climb && o.climb.in < 3000) what = T(`klim over ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`,
+      `climb in ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`);
     else if (r.loop) what = T(`ronde ${o.lap} · nog ${far(o.toGo)}`, `lap ${o.lap} · ${far(o.toGo)} to go`);
     else what = o.back ? T(`terug · nog ${far(o.toGo)}`, `back · ${far(o.toGo)} to go`) : T(`nog ${far(o.toGo)} tot het eind`, `${far(o.toGo)} to the end`);
     fill2(this.right, what);
-    const tap = { close: T('Tik voor de komende 2 km.', 'Tap for the next 2 km.'), near: T('Tik voor de hele route.', 'Tap for the whole route.'), all: T('Tik voor de 200 m om je heen.', 'Tap for the 200 m around you.') };
+    const tap = { close: T('Tik voor de komende 2 km.', 'Tap for the next 2 km.'), near: T('Tik voor de hele route.', 'Tap for the whole route.'),
+      all: T('Tik voor de 200 m om je heen.', 'Tap for the 200 m around you.') };
     this.el.setAttribute('aria-label', `${this.left.textContent}, ${what}. ${tap[this.zoom]}`);
     this.el.dataset.zoom = this.zoom;
   }
@@ -129,7 +133,8 @@ export class Course {
       g.stroke();
     }
     for (const o of [...dots.filter(o => !o.me), ...dots.filter(o => o.me)]) {
-      dot(g, o.x, Math.max(R + 1, height(o.x) - R - 1), R, JERSEYS[o.color] || '#888888', o.me ? INK : o.lead ? LEAD : '#fff', ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
+      dot(g, o.x, Math.max(R + 1, height(o.x) - R - 1), R, JERSEYS[o.color] || '#888888', o.me ? INK : o.lead ? LEAD : '#fff',
+        ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
     }
   }
 

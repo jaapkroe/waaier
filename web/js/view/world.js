@@ -158,7 +158,8 @@ export class World {
       top = b.y;
       seen.unshift({ a, b, strip: Math.floor((road.from + road.z[i]) / 7) % 2 === 0 });
     }
-    for (const { a, b, strip } of seen) quad(a, b, -400, 400, strip ? mix(mix('#b4d692', '#a2c98a', hills), '#a3c589', high) : mix(mix('#aed28c', '#9cc384', hills), '#9dc084', high));
+    for (const { a, b, strip } of seen) quad(a, b, -400, 400,
+      strip ? mix(mix('#b4d692', '#a2c98a', hills), '#a3c589', high) : mix(mix('#aed28c', '#9cc384', hills), '#9dc084', high));
     if (!high && hills < 0.5) for (const { a, b } of seen) quad(a, b, 4.6, 6.4, '#9fd0e6'); // the ditch
     for (const { a, b } of seen) quad(a, b, -WIDE - 0.35, WIDE + 0.35, '#d9dfcf');
     for (const { a, b } of seen) quad(a, b, -WIDE, WIDE, '#c65d49');
