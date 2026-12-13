@@ -12,7 +12,10 @@ import { Session, keep, profile } from './session.js';
 import { Recorder } from './engine/recorder.js';
 import { me, saveMe, store } from './store.js';
 import { claim } from './strava.js';
-import { T, lang, note } from './ui.js';
+import { T, lang, note, theme } from './ui.js';
+
+// The look chosen, before anything shows.
+theme();
 
 export const app = { screen: '', session: null, config: { offline: true }, roads: [], go, start, finish, open, refresh: () => shown?.refresh?.() };
 const root = document.getElementById('app');

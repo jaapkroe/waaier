@@ -2,7 +2,7 @@
 import { sensors } from '../ble/sensors.js';
 import { saveUnfinished, unfinished } from '../main.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, btn, fill, fmt, h, icon, sheet } from '../ui.js';
+import { JERSEYS, T, THEMES, btn, fill, fmt, h, icon, sheet, theme } from '../ui.js';
 import { World } from '../view/world.js';
 import { soloSheet, workoutSheet } from './lobby.js';
 
@@ -26,10 +26,19 @@ export function home(app) {
     fill(foot,
       left && h('div', { class: 'board alert' }, h('p', {}, T(`Er staat nog een rit van ${fmt.time(left.rec.samples.length)} open.`, `There is an unfinished ride of ${fmt.time(left.rec.samples.length)}.`)),
         h('div', { class: 'row' }, btn(T('Bewaren', 'Save'), () => saveUnfinished(left), { cls: 'go' }), btn(T('Weggooien', 'Discard'), () => { store.set('live', undefined); refresh(); }))),
-      h('button', { type: 'button', class: 'board line first', onclick: app.sensors }, h('i', { class: 'lamp ' + (t?.state || (sensors.demo ? 'on' : '')) }),
-        h('span', {}, t ? t.name : sensors.demo ? T('Proeftrainer', 'Demo trainer') : T('Trainer verbinden', 'Connect your trainer'))),
+      h('div', { class: 'first' },
+        h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp ' + (t?.state || (sensors.demo ? 'on' : '')) }),
+          h('span', {}, t ? t.name : sensors.demo ? T('Proeftrainer', 'Demo trainer') : T('Trainer verbinden', 'Connect your trainer'))),
+        look()),
       h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => soloSheet(app, w)) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
       h('button', { type: 'button', class: 'board line', onclick: () => app.go('rides') }, icon('list'), h('span', {}, T('Mijn ritten', 'My rides'))));
+  };
+  // The look: dark, light or colour, the next one at a tap.
+  const look = () => {
+    const now = theme(), names = Object.keys(THEMES), next = names[(names.indexOf(now) + 1) % names.length];
+    const [ic, name] = THEMES[now];
+    const say = T(`Kleuren: ${name()}. Tik voor ${THEMES[next][1]().toLowerCase()}.`, `Colours: ${name()}. Tap for ${THEMES[next][1]().toLowerCase()}.`);
+    return h('button', { type: 'button', class: 'look', 'aria-label': say, title: say, onclick: e => { const had = document.activeElement === e.currentTarget; theme(next); refresh(); if (had) el.querySelector('.look').focus(); } }, icon(ic), h('span', {}, name()));
   };
   refresh();
 

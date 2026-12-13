@@ -32,7 +32,8 @@ const PATHS = {
   share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', flag: 'M6 21V4h11l-2 4 2 4H6',
   link: 'M9 15l6-6M8 11l-2 2a3.500 3.500 0 0 0 5 5l2-2M16 13l2-2a3.500 3.500 0 0 0-5-5l-2 2', check: 'M5 13l4 4L19 7', list: 'M5 6h14M5 12h14M5 18h14',
   edit: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3', bars: 'M5 19v-6M10 19V6M15 19v-9M20 19v-4',
-target: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', download: 'M12 4v11M8 11l4 4 4-4M5 20h14',
+sun: 'M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', moon: 'M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z',
+  jersey: 'M9 3.5L3.5 6.5l2 4.5 2.5-1v10.5h8V10l2.5 1 2-4.5L15 3.5a3 3 0 0 1-6 0z', target: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', download: 'M12 4v11M8 11l4 4 4-4M5 20h14',
 };
 export function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -92,6 +93,16 @@ export function choice(label, options, value, pick) {
 export function toggle(label, hint, on, set) {
   return h('button', { type: 'button', class: 'toggle', role: 'switch', 'aria-checked': String(!!on), onclick: () => set(!on) },
     h('span', { class: 'toggle-text' }, h('b', {}, label), hint && h('small', {}, hint)), h('i', {}));
+}
+
+// The look of the screens: dark, to start with; light; or colour (retro: the
+// colours of old racing bikes). On <html>, for the CSS. With a name: chosen.
+export const THEMES = { dark: ['moon', () => T('Donker', 'Dark')], light: ['sun', () => T('Licht', 'Light')], retro: ['jersey', () => T('Kleur', 'Colour')] };
+export function theme(set) {
+  if (set) store.set('theme', set);
+  const t = THEMES[store.get('theme')] ? store.get('theme') : 'dark';
+  document.documentElement.dataset.theme = t;
+  return t;
 }
 
 export const JERSEYS = ['#1f6feb', '#f08a24', '#1e9e6a', '#d6408a', '#7a4fd0', '#0f93a3', '#d9372c', '#8a5a2b'];

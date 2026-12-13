@@ -17,6 +17,8 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/more.mjs
 	node test/ui/results.mjs
 	node test/ui/audit.mjs
+	THEME=light node test/ui/audit.mjs
+	THEME=retro node test/ui/audit.mjs
 
 ios: ## the iPhone app's Xcode project, on a Mac with XcodeGen (docs/ios.md)
 	cd ios && APP_BUILD=$${APP_BUILD:-1} xcodegen

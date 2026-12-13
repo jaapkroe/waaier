@@ -23,11 +23,17 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   slope, your VAM, the next climb, how far round and who rides where: the
   200 m around you, the next 2 km or the whole route, a tap from one to the
   next, with a scale bar. A loop goes round, any other road is ridden back,
-  until you stop.
+  until you stop. The 3D world is built at the start, with a bar of how far
+  it is; meanwhile you ride the drawn road.
 - **Workouts**: eight to start with, change one, build your own from blocks
   and intervals, or open a Zwift `.zwo`.
 - **Results**: to Strava or your own Endurain, or as a FIT file that you import
   at Garmin Connect (it has no other way in). Rides stay on your device.
+- **Three looks**, a tap on the home screen: dark (to start with), light, or
+  colour: the cream, celeste, yellow and red of old racing jerseys, with the
+  champion's bands.
+- **A log of the group rides** for [jannie](https://github.com/jaapkroe/jannie)'s
+  admin: who rode, and how far ([the format](docs/server.md#game-log)).
 
 ## What it runs on
 

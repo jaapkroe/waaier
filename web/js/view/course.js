@@ -74,7 +74,15 @@ export class Course {
     const wide = z ? z.back + z.len : r.total;
     // Where on the canvas: on the road around me, or on the route as a whole.
     const xOf = z ? dd => ((dd - d + z.back) / wide) * w : dd => (place(r, Math.max(0, dd)).x / r.total) * w;
-    const key = [this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((d * w * 2) / wide), ...riders.map(o => Math.round(xOf(o.d) * 2))].join();
+    // The ink and paper of the look chosen (app.css), anew when it changes.
+    const look = document.documentElement.dataset.theme || '';
+    if (look !== this.look) {
+      const css = getComputedStyle(this.el);
+      this.look = look;
+      this.ink = css.getPropertyValue('--ink').trim() || INK;
+      this.paper = css.getPropertyValue('--paper').trim() || '#fff';
+    }
+    const key = [look, this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((d * w * 2) / wide), ...riders.map(o => Math.round(xOf(o.d) * 2))].join();
     if (key === this.drawn) return;
     this.drawn = key;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(hgt * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(hgt * dpr); }
@@ -105,7 +113,7 @@ export class Course {
       g.lineTo(px(i + 1) + 0.5, hgt);
       g.fill();
     }
-    g.strokeStyle = INK;
+    g.strokeStyle = this.ink;
     g.lineWidth = 2;
     g.beginPath();
     e.forEach((v, i) => (i ? g.lineTo(px(i), yOf(v)) : g.moveTo(px(i), yOf(v))));
@@ -121,7 +129,7 @@ export class Course {
     const dots = beads(riders.map(o => ({ ...o, x: xOf(o.d), lead: riders.length > 1 && o.d === front })).filter(o => o.x >= -R && o.x <= w + R), R * 1.8, R, w - R);
     const mine = dots.find(o => o.me);
     if (mine) {
-      g.strokeStyle = INK;
+      g.strokeStyle = this.ink;
       g.lineWidth = 1.5;
       g.beginPath();
       g.moveTo(mine.x, 0);
@@ -129,7 +137,7 @@ export class Course {
       g.stroke();
     }
     for (const o of [...dots.filter(o => !o.me), ...dots.filter(o => o.me)]) {
-      dot(g, o.x, Math.max(R + 1, height(o.x) - R - 1), R, JERSEYS[o.color] || '#888888', o.me ? INK : o.lead ? LEAD : '#fff', ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
+      dot(g, o.x, Math.max(R + 1, height(o.x) - R - 1), R, JERSEYS[o.color] || '#888888', o.me ? this.ink : o.lead ? LEAD : '#fff', ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
     }
   }
 
@@ -143,15 +151,17 @@ export class Course {
     const x1 = w - 6;
     const x0 = x1 - len;
     const y = hgt - 5;
-    g.fillStyle = 'rgba(255, 255, 255, .85)';
+    g.fillStyle = this.paper;
+    g.globalAlpha = 0.85;
     g.beginPath();
     g.roundRect(x0 - tw - 10, y - 13, len + tw + 14, 16, 4);
     g.fill();
-    g.fillStyle = INK;
+    g.globalAlpha = 1;
+    g.fillStyle = this.ink;
     g.textBaseline = 'alphabetic';
     g.textAlign = 'right';
     g.fillText(text, x0 - 4, y);
-    g.strokeStyle = INK;
+    g.strokeStyle = this.ink;
     g.lineWidth = 2;
     g.beginPath();
     g.moveTo(x0, y - 7);

@@ -1,6 +1,7 @@
 // Every screen at four sizes: touch targets of at least 44 px, text contrast
 // of at least 4.5 (3 for large text), nothing cut off or wider than the
-// screen, and buttons with names. node test/ui/audit.mjs [folder]
+// screen, and buttons with names. node test/ui/audit.mjs [folder]; THEME=light
+// or THEME=retro for those looks (dark, else).
 import { mkdirSync } from 'node:fs';
 import { demo, launch, rider, serve, sleep } from './lib.mjs';
 
@@ -8,6 +9,8 @@ const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 const SIZES = { small: [320, 568], phone: [390, 780], sideways: [740, 360], tablet: [1280, 800] };
 const found = new Map();
+// THEME=light or retro: in that look (dark, else).
+const set = process.env.THEME ? { theme: process.env.THEME } : {};
 
 const check = () => {
   const bad = [];
@@ -59,7 +62,7 @@ const stop = await serve({ ENDURAIN_URL: 'https://endurain.example' });
 const b = await launch();
 let errors = [];
 for (const [size, [width, height]] of Object.entries(SIZES)) {
-  const r = await rider(b, 'Wilhelmina', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { width, height });
+  const r = await rider(b, 'Wilhelmina', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { width, height, set });
   const { page } = r;
   page.on('dialog', d => d.accept());
   const see = async screen => {
@@ -89,7 +92,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Samen rijden/); await page.waitForSelector('.code');
   const code = (await page.textContent('.code')).trim();
   const friends = [];
-  for (const n of ['Christiaan', 'Bo', 'Marieke', 'Johannes']) friends.push(await rider(b, n, { ftp: 220, color: friends.length + 2 }, { path: code, width: 320, height: 300 }));
+  for (const n of ['Christiaan', 'Bo', 'Marieke', 'Johannes']) friends.push(await rider(b, n, { ftp: 220, color: friends.length + 2 }, { path: code, width: 320, height: 300, set }));
   await page.waitForFunction(() => document.querySelectorAll('.rider').length === 5);
   await see('lobby');
   await page.getByRole('radio', { name: 'Training' }).click(); await sleep(200);
