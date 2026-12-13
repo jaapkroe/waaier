@@ -17,7 +17,7 @@ says what a message is.
 | `lock`, `unlock` | host or coach: nobody new comes in; who was there still comes back |
 | `follow {code}` | host or coach: the room rides along with another, by its code or a club's name: it takes over that room's plan, route, start and stop and the coach's clock; no code: no more (`no {code}`: `unknown`, `chain`, `slow`) |
 | `open {ok}` | host or coach: the room is on the list of open rides, or off it (ignored with `OPEN_RIDES=off`) |
-| `club {code}` | host or coach: the room becomes a club's, under that name, which stays (`no {code: taken}` when it is not free) |
+| `club {code}` | host or coach: the room becomes a club's, under that name, which stays. `no {code}`: `taken` when it is not free (counted as a wrong code), `clubs` when there are clubs enough, `slow` |
 | `when {when}` | host or coach of a club: its ride each week, `{day, min}`: a weekday (0 is Sunday) and minutes after midnight, in each rider's own time; `null`: no fixed time |
 | `let {id, ok}` | host or coach: yes or no to who asks for that place (`as`) |
 | `clock {op, x, id}` | the coach, or the host without one: `run` `pause` `seek` `level` `rpm` `hr` `lt` `adj` `own`. `hr` is a ceiling of each one's maximum heart rate, `lt` of their threshold; one at a time. `adj`, one rider's own level, also before the start: it is the person's, and stays from ride to ride in the room. `own`, also before the start: how far each rider may set their own level, either way, 0 to 0.1 (5% in a new room; 0: not); a rider's `own` beyond it is brought back to it |
@@ -35,7 +35,7 @@ says what a message is.
 | `away {away}` | before a place: riders who are away have your name. Is one you? Join again with `as` or `new` |
 | `wait`, `seat {code, key, d}` | your question for a place is asked; yes: join with that key, and ride on from `d` metres |
 | `room` | everything about the room, after every change; a place someone asks for has their name in `ask`; a club's room has its name in `club`, and its ride each week in `when`; `open` when it is on the list of open rides; `follows`, the code of the room it rides along with; `trail`, the rooms that ride along with this one (`club` or `host`, and `riders`); `sums`, the riders' own numbers of the last ride (`sum`), with whose they are (`id`, `name`, `color`, `ftp`, `est`, `maxhr`), until the next starts |
-| `no {code}` | for one who stays in the room: `taken`, a club's name that is not free; `unknown`, `chain` (that room rides along itself, or one rides along with this one) and `slow`, for `follow`; `talk`, too many words or thumbs in a row |
+| `no {code}` | for one who stays in the room: `taken`, a club's name that is not free, and `clubs`, no more clubs (on the server, or named from this address); `unknown`, `chain` (that room rides along itself, or one rides along with this one) and `slow`, for `follow` and `club`; `talk`, too many words or thumbs in a row |
 | `route` | the route, when it changes |
 | `say`, `chat {from, name, k, n, at, text, to}` | as sent, with who sent it; a countdown has `at`, the server's time it began, so every screen counts down alike. `cheer {from, name}` to the one it is for |
 | `pack` | everyone's last `pos` and its age in ms, 4 a second; every phone gets the same, in the same order |
@@ -46,11 +46,12 @@ Each phone measures its offset to the server's clock and works out the rest.
 
 Limits: 16 riders to a room (`MAX_RIDERS`, 2 to 24), and 4 who watch; 300
 rooms, 30 messages a second, 6 words or thumbs-up in a row (`say`, `chat`,
-`cheer`) and then one every 2 s, 25 wrong codes in 10 minutes, 40 connections
-from one address (a club in one hall is one address). A place is kept for 30
-minutes; in a full room, the place of who has been away longest, over 2
-minutes, goes to a newcomer (a watcher's to a watcher). `GET /api/config`
-says the two limits (`riders`, `watchers`).
+`cheer`) and then one every 2 s, 25 wrong codes in 10 minutes, 64 connections
+from one address (a club in one hall is one address, with a second screen
+for each rider). A place is kept for 30 minutes; in a full room, the place
+of who has been away longest, over 2 minutes, goes to a newcomer (a
+watcher's to a watcher). `GET /api/config` says the two limits (`riders`,
+`watchers`).
 
 **A club's room.** A host or coach gives the room a name of 6 to 24 small
 letters, digits and dashes (`club`). It keeps its code too, and is at
@@ -61,8 +62,14 @@ the coach's (also of who left on purpose) and each one's own level, for the
 next time; it is unlocked. Someone coming wakes it. A room keeps all this
 in memory: `CLUBS` names clubs that are there after a restart too, each with
 its weekly ride if it has one, comma-separated, as
-`CLUBS=wtc-de-waaier thu 19:30, dinsdagteam`. At most 50 clubs, among the
-300 rooms. The app shows the next ride in the lobby and on the home screen
+`CLUBS=wtc-de-waaier thu 19:30, dinsdagteam`. A club made in the app is gone
+after a restart, and after eight weeks asleep with nobody coming: its name
+is free again (the app says so when it is made). At most 50 clubs, among
+the 300 rooms, those of `CLUBS` too (past 50 they are left out, and the log
+says so); one address names at most 5. A name that is taken counts as a
+wrong code, as it tells that the club is there.
+
+The app shows the next ride in the lobby and on the home screen
 of who rode with the club, and makes a calendar file of it (`.ics`, every
 week, at that hour in one's own time) on the phone: nothing is sent for
 that. Whoever has the name can come in, as with a code: a name that is

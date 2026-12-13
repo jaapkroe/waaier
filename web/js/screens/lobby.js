@@ -440,6 +440,9 @@ function clubSheet() {
       h('p', {}, T('Geef jullie groep een naam van 6 tot 24 letters, cijfers of streepjes. De link blijft werken, elke week: de groep blijft open als iedereen weg is, met het plan, de route en de coach.',
         'Give your group a name of 6 to 24 letters, digits or dashes. The link keeps working, every week: the group stays open when everyone has gone, with its plan, route and coach.')),
       input,
+      // Rooms live in memory: only the clubs the admin names (CLUBS) come back after a restart.
+      h('p', { class: 'hint' }, T('De link werkt tot de server opnieuw opstart, of tot er acht weken niemand komt. Moet hij altijd blijven? Vraag de beheerder van deze server hem vast te zetten.',
+        'The link works until the server restarts, or until nobody comes for eight weeks. Should it stay for good? Ask the admin of this server to make it fixed.')),
       h('p', { class: 'hint' }, T('Wie de link heeft, kan meedoen. Kies een naam die niet zomaar te raden is, of zet de groep op slot als iedereen er is.', 'Whoever has the link can join. Pick a name that is not easy to guess, or lock the group once everyone is in.')),
       go);
   });

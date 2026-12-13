@@ -1079,6 +1079,66 @@ func TestClubs(t *testing.T) {
 	}
 }
 
+// A club's name: one that is taken counts as a wrong code, as it tells
+// which clubs there are; one address names only so many. A club named in
+// the app that slept eight weeks, nobody coming, goes; one of CLUBS stays.
+func TestClubNames(t *testing.T) {
+	s, h := serve(t, func(c *config) { c.Clubs = []clubConf{{name: "dinsdag-team"}} })
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	for i := 0; i < maxMisses; i++ {
+		a.say(`{"t":"club","code":"dinsdag-team"}`)
+		a.until("taken", func(v *view) bool { return v.T == "no" && v.Code == "taken" })
+	}
+	a.say(`{"t":"club","code":"nog-een-club"}`)
+	a.until("slow", func(v *view) bool { return v.T == "no" && v.Code == "slow" })
+	h.mu.Lock()
+	h.misses = map[string][]time.Time{}
+	h.mu.Unlock()
+	var made []*phone
+	for i := range clubsIP {
+		p, _ := enter(t, s, "", "", jaap, "Jaap")
+		p.say(`{"t":"club","code":"club-nr-` + fmt.Sprint(i) + `"}`)
+		p.until("a club", func(v *view) bool { return v.Room.Club != "" })
+		made = append(made, p)
+	}
+	a.say(`{"t":"club","code":"nog-een-club"}`)
+	a.until("clubs enough", func(v *view) bool { return v.T == "no" && v.Code == "clubs" })
+	// The first sleeps, eight weeks long; the next new room sweeps it away.
+	p := made[0]
+	p.say(`{"t":"leave"}`)
+	p.said()
+	r := h.find("club-nr-0")
+	r.mu.Lock()
+	r.empty = time.Now().Add(-closeAfter - time.Second)
+	r.mu.Unlock()
+	soon(t, "asleep", func() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.idle })
+	for _, c := range []*room{r, h.find("dinsdag-team")} {
+		c.mu.Lock()
+		c.empty = time.Now().Add(-clubSleep - time.Hour)
+		c.mu.Unlock()
+	}
+	enter(t, s, "", "", bram, "Bram")
+	if h.find("club-nr-0") != nil || h.find(p.code) != nil || h.find("dinsdag-team") == nil {
+		t.Error("the old club is there, or the fixed one gone")
+	}
+	if _, v := enter(t, s, "club-nr-0", "", sanne, "Sanne"); v.Code != "unknown" {
+		t.Errorf("gone, yet %s %s", v.T, v.Code)
+	}
+	a.say(`{"t":"club","code":"club-nr-0"}`)
+	if v := a.until("a club", func(v *view) bool { return v.T == "no" || v.Room.Club != "" }); v.Room.Club != "club-nr-0" {
+		t.Errorf("the name is not free: %s %s", v.T, v.Code)
+	}
+	// CLUBS: no more than there may be clubs.
+	var many []clubConf
+	for i := range maxClubs + 1 {
+		many = append(many, clubConf{name: fmt.Sprintf("club-%03d", i)})
+	}
+	_, h = serve(t, func(c *config) { c.Clubs = many })
+	if h.clubs != maxClubs || h.find("club-050") != nil {
+		t.Errorf("%d clubs", h.clubs)
+	}
+}
+
 // CLUBS: clubs there from the start, with their time; asleep until someone comes.
 func TestClubsFromTheStart(t *testing.T) {
 	got := clubs(" wtc-de-waaier thu 19:30, dinsdag-team ,bad, ABCDEFG mon 7:05,x y z,  ,team-two fri 25:00, team-three sun 7")

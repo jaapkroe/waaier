@@ -18,6 +18,7 @@ const (
 	freeAfter  = 2 * time.Minute        // ... or this long, when the room is full and someone new comes
 	askAgain   = time.Minute            // who heard no asks for a place again after this
 	closeAfter = 15 * time.Minute       // an empty room closes; a club's sleeps
+	clubSleep  = 56 * 24 * time.Hour    // ... and one named in the app, asleep eight weeks, goes (hub.sweep)
 	countdown  = 5 * time.Second        // between the start and the ride
 	maxPlan    = 64 << 10
 	maxSDP     = 16 << 10
@@ -233,6 +234,7 @@ type room struct {
 	out    map[string]bool    // the persons and places put out, who may not come back
 	adjP   map[string]float64 // each person's own level (clock.Adj), from ride to ride
 	club   string             // a club's name: at /c/<name>, and it stays when empty
+	fixed  bool               // ... for good: of CLUBS
 	when   *when              // ... and its ride each week
 	idle   bool               // ... asleep: nobody there for a while
 	open   bool               // listed for everyone on this server (hub.list), to join without a code
@@ -668,12 +670,21 @@ func (c *client) handle(m *message) {
 		if !boss || r.club != "" {
 			return
 		}
-		if name := strings.ToLower(m.Code); r.hub.name(r, name) {
-			r.club = name
-		} else {
-			c.send(map[string]string{"t": "no", "code": "taken"})
+		// A name that is taken counts as a wrong code: else it would tell,
+		// over and over, which clubs there are.
+		if r.hub.guessing(c.ip) {
+			c.send(map[string]string{"t": "no", "code": "slow"})
 			return
 		}
+		name := strings.ToLower(m.Code)
+		if no := r.hub.name(r, name, c.ip); no != "" {
+			if no == "taken" {
+				r.hub.missed(c.ip)
+			}
+			c.send(map[string]string{"t": "no", "code": no})
+			return
+		}
+		r.club = name
 	case "when": // a club's ride each week, or none
 		if !boss || r.club == "" || m.When != nil && (m.When.Day < 0 || m.When.Day > 6 || m.When.Min < 0 || m.When.Min >= 24*60) {
 			return
@@ -1049,6 +1060,10 @@ func (c *client) join(m *message) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.closed.Load() { // it closed, or went (hub.sweep), as it was found
+		c.fail("unknown")
+		return
+	}
 	if r.idle { // a club's room, asleep
 		r.idle = false
 		go r.run()

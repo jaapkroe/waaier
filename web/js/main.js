@@ -155,6 +155,7 @@ net.on('remote', ({ op }) => {
 // No, from the room, for one who stays in it.
 net.on('no', m => note({
   taken: T('Die naam is al in gebruik, of kan niet. Kies een andere.', 'That name is taken, or cannot be. Pick another.'),
+  clubs: T('Er kan nu geen clublink meer bij: deze server heeft er genoeg, of er zijn er al veel van jouw netwerk.', 'No more club links can be made now: this server has enough, or many came from your network already.'),
   unknown: T('Die groep bestaat niet (meer). Kijk de code na.', 'That group does not exist (any more). Check the code.'),
   chain: T('Dat kan niet: die groep rijdt zelf al mee met een andere, of er rijdt een groep met jullie mee.', 'That cannot be: that group already rides along with another, or a group rides along with yours.'),
   slow: T('Te veel verkeerde codes. Wacht even.', 'Too many wrong codes. Wait a while.'),

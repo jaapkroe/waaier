@@ -33,6 +33,7 @@ try {
   await h.page.getByRole('textbox', { name: 'Naam van de club' }).fill('WTC de Waaier!');
   assert.equal(await h.page.getByRole('textbox', { name: 'Naam van de club' }).inputValue(), 'wtcdewaaier');
   await h.page.getByRole('textbox', { name: 'Naam van de club' }).fill('wtc-de-waaier');
+  assert.match(await h.page.textContent('dialog'), /De link werkt tot de server opnieuw opstart, of tot er acht weken niemand komt/, 'how long it lasts');
   await shot(h, 'club-sheet');
   await h.page.getByRole('button', { name: 'Maak de link' }).click();
   await until('a club', async () => (await h.page.textContent('.code')) === 'wtc-de-waaier');

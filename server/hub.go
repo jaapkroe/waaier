@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/netip"
@@ -24,11 +25,12 @@ import (
 const (
 	maxRooms    = 300
 	maxClubs    = 50               // club rooms stay when empty, so not too many
+	clubsIP     = 5                // ... and one address names at most this many of them
 	defRiders   = 16               // riders to a room, unless MAX_RIDERS says otherwise,
 	mostRiders  = 24               // ... up to this: the call connects each to at most 8 (call.js)
 	maxWatchers = 4                // who watch or coach, without a place on the road
 	maxMessage  = 400 << 10        // a long GPX route is the largest
-	maxConnsIP  = 40               // a club in one hall shares one address: its riders, watchers and a tab or two
+	maxConnsIP  = 64               // a club in one hall shares one address: 24 riders, each with a second screen, watchers and a tab or two
 	maxListed   = 30               // open rides on the list (hub.list)
 	msgRate     = 30               // messages a second, for one connection
 	missesPer   = 10 * time.Minute // wrong codes are counted over this long
@@ -42,6 +44,7 @@ type hub struct {
 	mu     sync.Mutex
 	rooms  map[string]*room // by code, and a club's by its name too
 	clubs  int
+	namers map[string]string // a club named in the app: the address it was named from
 	conns  map[string]int
 	misses map[string][]time.Time
 }
@@ -50,15 +53,21 @@ func newHub(cfg config) *hub {
 	if cfg.Riders == 0 {
 		cfg.Riders = defRiders
 	}
-	h := &hub{cfg: cfg, rooms: map[string]*room{}, conns: map[string]int{}, misses: map[string][]time.Time{}}
-	// The clubs of CLUBS are there from the start, asleep until someone comes.
+	h := &hub{cfg: cfg, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, misses: map[string][]time.Time{}}
+	// The clubs of CLUBS are there from the start, asleep until someone
+	// comes, and stay; as many as there may be clubs.
 	for _, c := range cfg.Clubs {
-		if h.rooms[c.name] == nil {
-			r := newRoom(h, h.fresh())
-			r.club, r.when, r.idle = c.name, c.when, true
-			h.rooms[r.code], h.rooms[c.name] = r, r
-			h.clubs++
+		if h.rooms[c.name] != nil {
+			continue
 		}
+		if h.clubs >= maxClubs {
+			log.Printf("CLUBS: more than %d clubs; %s left out", maxClubs, c.name)
+			continue
+		}
+		r := newRoom(h, h.fresh())
+		r.club, r.when, r.idle, r.fixed = c.name, c.when, true, true
+		h.rooms[r.code], h.rooms[c.name] = r, r
+		h.clubs++
 	}
 	return h
 }
@@ -88,6 +97,7 @@ func randomHex(n int) string {
 
 // create makes a room with a code nobody has.
 func (h *hub) create() *room {
+	h.sweep(time.Now())
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.rooms)-h.clubs >= maxRooms {
@@ -113,17 +123,56 @@ func (h *hub) fresh() string {
 	}
 }
 
-// name: a room becomes a club's, found by its name as well as its code;
-// false when the name is taken, or there are clubs enough.
-func (h *hub) name(r *room, name string) bool {
+// name: a room becomes a club's, found by its name as well as its code.
+// Else why not, for the app: "taken", the name is (or is no name), or
+// "clubs", there are clubs enough, on the server or named from this address.
+func (h *hub) name(r *room, name, ip string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if !validClub(name) || h.rooms[name] != nil || h.clubs >= maxClubs {
-		return false
+	if !validClub(name) || h.rooms[name] != nil {
+		return "taken"
+	}
+	n := 0
+	for _, by := range h.namers {
+		if by == ip {
+			n++
+		}
+	}
+	if h.clubs >= maxClubs || n >= clubsIP {
+		return "clubs"
 	}
 	h.rooms[name] = r
+	h.namers[name] = ip
 	h.clubs++
-	return true
+	return ""
+}
+
+// sweep: a club named in the app that has slept for clubSleep, nobody
+// coming, goes, and its name is free again; those of CLUBS stay. Each room
+// is looked at under its own lock, before the hub's.
+func (h *hub) sweep(now time.Time) {
+	h.mu.Lock()
+	var clubs []*room
+	for k, r := range h.rooms {
+		if k != r.code {
+			clubs = append(clubs, r)
+		}
+	}
+	h.mu.Unlock()
+	for _, r := range clubs {
+		r.mu.Lock()
+		if r.idle && !r.fixed && now.Sub(r.empty) > clubSleep {
+			r.idle = false
+			r.closed.Store(true) // who follows it goes their own way; who just found it, finds nothing
+			h.mu.Lock()
+			delete(h.rooms, r.code)
+			delete(h.rooms, r.club)
+			delete(h.namers, r.club)
+			h.clubs--
+			h.mu.Unlock()
+		}
+		r.mu.Unlock()
+	}
 }
 
 // list: the open rides, most riders first. The rooms are copied out first:
