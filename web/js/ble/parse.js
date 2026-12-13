@@ -110,4 +110,12 @@ export const tell = {
   fecWatts: w => { const x = Math.round(w * 4); return fec(49, 255, 255, 255, 255, 255, lo(x), hi(x)); },
   fecWind: cw => fec(50, 255, 255, 255, 255, Math.min(186, Math.round(cw * 100)), 127, 100),
   fecRoad: ({ grade, crr }) => { const g = Math.round((grade * 100 + 200) * 100); return fec(51, 255, 255, 255, 255, lo(g), hi(g), Math.round(crr / 5e-5)); },
+  // Page 55, the user: the rider in 0.01 kg, the bike in 0.05 kg over a
+  // nibble and a byte, a wheel of 0.70 m, no gear ratio. The trainer climbs
+  // with this weight. FTMS has no such field: it is told the slope only.
+  fecUser: (kg, bike) => {
+    const w = Math.round(kg * 100);
+    const b = Math.round(bike / 0.05);
+    return fec(55, lo(w), hi(w), 255, (b & 15) << 4, b >> 4, 70, 0);
+  },
 };

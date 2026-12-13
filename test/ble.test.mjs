@@ -38,6 +38,11 @@ test('Tacx FE-C: data in, orders out', () => {
   assert.equal(r[9] + r[10] * 256, 19500);
   assert.equal(r[11], 100);
   assert.deepEqual([...tell.fecWind(0.38).slice(9, 12)], [38, 127, 100]);
+  // Page 55: 72.5 kg of rider in 0.01 kg, 9 kg of bike in 0.05 kg (180: a
+  // nibble 4, a byte 11), a wheel of 0.70 m, no gear ratio.
+  const u = tell.fecUser(72.5, 9);
+  assert.deepEqual([...u.slice(0, 12)], [0xa4, 9, 0x4f, 5, 55, 0x52, 0x1c, 255, 0x40, 0x0b, 70, 0]);
+  assert.equal(u.reduce((a, b) => a ^ b), 0);
 });
 
 test('FTMS orders', () => {
@@ -93,4 +98,55 @@ test('a trainer is paired, read, driven, lost and found again', async t => {
   await new Promise(r => setImmediate(r));
   assert.equal(connects, 2);
   assert.equal(sensors.slots.trainer.state, 'on');
+});
+
+// A Tacx with only FE-C: it is told the rider's weight once, and again when
+// it changes; a virtual gear makes the road lighter. Then a power meter of
+// one's own beside it: its watts count, the trainer's are kept apart.
+test('FE-C hears the weight; a power meter goes before the trainer', async () => {
+  const wrote = [];
+  const char = () => Object.assign(new EventTarget(), {
+    properties: { write: true },
+    startNotifications: async () => {},
+    writeValueWithResponse: async b => { wrote.push([...b]); },
+    say(...b) { this.value = view(...b); this.dispatchEvent(new Event('characteristicvaluechanged')); },
+  });
+  const data = char();
+  const fec = { uuid: U.fec, getCharacteristic: async id => (id === U.fecData ? data : char()) };
+  const device = (name, services) => Object.assign(new EventTarget(), { name, gatt: { connected: true, connect: async () => ({ getPrimaryServices: async () => services }), disconnect() {} } });
+  const choose = d => Object.defineProperty(globalThis, 'navigator', { value: { bluetooth: { requestDevice: async () => d } }, configurable: true });
+  choose(device('Tacx Flux', [fec]));
+  const { sensors } = await import('../web/js/ble/sensors.js');
+  await sensors.pair('trainer');
+  assert.equal(sensors.slots.trainer.control, 'fec');
+  const pages = () => wrote.splice(0).map(w => w[4]);
+  await sensors.drive({ grade: 0.05, kg: 72, cf: 1 });
+  assert.deepEqual(pages(), [55, 50, 51], 'the weight first');
+  await sensors.drive({ grade: 0.05, kg: 72, cf: 1 });
+  await sensors.drive({ grade: 0.05, kg: 72, cf: 1 });
+  assert.ok(pages().every(p => p !== 55), 'and not again');
+  await sensors.drive({ grade: 0.05, kg: 73, cf: 1, gear: 0.5 });
+  const sent = wrote.splice(0);
+  assert.deepEqual(sent.map(w => w[4]), [55, 50, 51], 'a new weight');
+  assert.equal(sent[2][9] + sent[2][10] * 256, (2.5 + 200) * 100, 'half the slope in a light gear');
+  await sensors.drive({ grade: -0.04, kg: 73, cf: 1, gear: 0.5 });
+  const down = wrote.splice(0)[1];
+  assert.equal(down[9] + down[10] * 256, (-8 + 200) * 100, 'down a hill, a light gear makes it steeper');
+  await sensors.drive({ watts: 200, kg: 73 });
+  assert.deepEqual(pages(), [49]);
+
+  const pdata = char();
+  const power = { uuid: '00001818-0000-1000-8000-00805f9b34fb', getCharacteristic: async () => pdata };
+  choose(device('Assioma', [power]));
+  await sensors.pair('meter');
+  assert.equal(sensors.slots.meter.state, 'on');
+  data.say(0xa4, 9, 0x4e, 5, 25, 7, 88, 0, 0, 0xfa, 0x60, 0x30, 0); // the trainer: 250 W
+  pdata.say(0, 0, 238, 0);
+  data.say(0xa4, 9, 0x4e, 5, 25, 7, 88, 0, 0, 0xfa, 0x60, 0x30, 0);
+  assert.equal(sensors.now().power, 238, 'the meter counts');
+  assert.equal(sensors.own('trainer', 'power'), 250, 'the trainer’s own, beside it');
+  assert.ok(sensors.atCrank);
+  sensors.forget('meter');
+  assert.ok(!sensors.atCrank);
+  sensors.forget('trainer');
 });

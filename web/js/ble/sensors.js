@@ -1,6 +1,6 @@
-// The trainer, the heart rate strap and the cadence sensor, over Web
-// Bluetooth, and a pretend trainer to look around without one.
-import { CRR, RHO, cda } from '../engine/physics.js';
+// The trainer, the heart rate strap, the cadence sensor and a power meter,
+// over Web Bluetooth, and a pretend trainer to look around without one.
+import { BIKE_KG, CRR, RHO, cda } from '../engine/physics.js';
 import { Crank, U, bikeData, cyclingPower, fecData, heartRate, speedCadence, tell } from './parse.js';
 
 const FRESH = 3500; // ms: an older value is no value
@@ -20,6 +20,7 @@ const FILTERS = {
   trainer: [{ services: [U.ftms] }, { services: [U.fec] }, { services: [U.power] }, { services: [U.csc] }, ...['Tacx', 'TACX', 'tacx', 'Neo', 'NEO'].map(namePrefix => ({ namePrefix }))],
   hr: [{ services: [U.hr] }],
   cadence: [{ services: [U.csc] }, { services: [U.power] }],
+  meter: [{ services: [U.power] }],
 };
 
 export const supported = () => !!navigator.bluetooth?.requestDevice;
@@ -28,6 +29,7 @@ class Sensors {
   constructor() {
     this.slots = {};  // kind → {name, state: 'connecting' | 'on' | 'lost', control: 'ftms' | 'fec' | null, device}
     this.live = {};   // field → [value, when, from]
+    this.by = {};     // kind → its latest values and when, a trainer's watts beside a meter's
     this.want = null; // what the trainer should do: {watts} or {grade, cw}
     this.sent = '';
     this.watchers = new Set();
@@ -49,14 +51,21 @@ class Sensors {
     return out;
   }
 
-  // A strap or cadence sensor of its own goes before what the trainer says.
+  // A strap, cadence sensor or power meter of its own goes before what the
+  // trainer says.
   put(kind, values) {
+    this.by[kind] = { ...this.by[kind], ...values, at: Date.now() };
     for (const [k, v] of Object.entries(values)) {
       const cur = this.live[k];
       if (cur && cur[2] !== kind && kind === 'trainer' && Date.now() - cur[1] < FRESH) continue;
       this.live[k] = [v, Date.now(), kind];
     }
   }
+
+  // What one device said, fresh, as a trainer's own watts next to a meter.
+  own(kind, k) { const o = this.by[kind]; return o && Date.now() - o.at < FRESH ? o[k] : undefined; }
+  // The watts come from a power meter at the crank or pedals: before the chain.
+  get atCrank() { return this.own('meter', 'power') !== undefined; }
 
   get ready() { return this.slots.trainer?.state === 'on' || !!this.demo; }
   get controls() { return !!this.demo || !!this.slots.trainer?.control; }
@@ -86,6 +95,7 @@ class Sensors {
     const slot = this.slots[kind];
     delete this.slots[kind];
     for (const [k, v] of Object.entries(this.live)) if (v[2] === kind) delete this.live[k];
+    delete this.by[kind];
     slot?.device?.gatt?.disconnect();
     this.changed();
   }
@@ -94,6 +104,7 @@ class Sensors {
     slot.state = 'connecting';
     slot.busy = false;
     slot.control = slot.write = null;
+    slot.kg = 0;
     this.changed();
     try {
       const gatt = await within(CONNECT_MS, 'connect', slot.device.gatt.connect());
@@ -131,6 +142,7 @@ class Sensors {
           }],
           [U.power, () => on(U.power, U.powerData, v => cyclingPower(v, crank))],
         ],
+        meter: [[U.power, () => on(U.power, U.powerData, v => cyclingPower(v, crank))]],
       }[kind].filter(([id]) => service(id));
       if (!ways.length) throw new Error('no service we know');
       for (const [i, [, open]] of ways.entries()) {
@@ -184,21 +196,28 @@ class Sensors {
   }
 
   // What the trainer should do, called every second: a fixed power, or the
-  // road under the wheels. cf is the share of the wind a wheel leaves.
+  // road under the wheels. cf is the share of the wind a wheel leaves; gear,
+  // a virtual gear for a trainer with one cog, makes all of the road's pull
+  // lighter (< 1) or heavier: down a hill too, so there less steep.
   async drive(want) {
     this.want = want;
-    if (this.demo) this.demo.target = want?.watts ?? null;
+    if (this.demo) Object.assign(this.demo, { target: want?.watts ?? null, gear: want?.gear || 1 });
     const slot = this.slots.trainer;
     if (!want || !slot?.write || slot.state !== 'on' || slot.busy) return;
-    const road = want.watts === undefined && { grade: want.grade, crr: CRR, cw: RHO * cda(want.kg) * want.cf };
+    const k = want.gear || 1;
+    const road = want.watts === undefined && { grade: want.grade * (want.grade > 0 ? k : 1 / k), crr: CRR * k, cw: RHO * cda(want.kg) * want.cf * k };
     const orders = !road ? [slot.control === 'ftms' ? tell.watts(want.watts) : tell.fecWatts(want.watts)]
       : slot.control === 'ftms' ? [tell.road(road)] : [tell.fecWind(road.cw), tell.fecRoad(road)];
+    // A Tacx climbs with the weight it was told: once, and when it changes.
+    const kg = slot.control === 'fec' && want.kg && slot.kg !== want.kg ? want.kg : 0;
+    if (kg) orders.unshift(tell.fecUser(kg, BIKE_KG));
     const key = orders.join('|');
     if (key === this.sent) return;
     slot.busy = true;
     try {
       for (const o of orders) await within(STEP_MS, 'order', slot.write(o));
       this.sent = key;
+      if (kg) slot.kg = kg;
     } catch (e) {
       this.say(`trainer: order failed: ${e.message}`);
       this.sent = ''; // the next second tries again
@@ -215,10 +234,11 @@ class Demo {
   constructor(sensors, { ftp, maxhr }) {
     this.watts = Math.round(ftp * 0.7);
     this.target = null;
+    this.gear = 1;
     this.power = 0;
     this.hr = 90;
     this.timer = setInterval(() => {
-      const goal = this.target ?? this.watts;
+      const goal = this.target ?? this.watts * this.gear;
       this.power += (goal - this.power) * 0.4;
       this.hr += (maxhr * (0.5 + 0.4 * Math.min(1.2, this.power / ftp)) - this.hr) * 0.02;
       const p = Math.max(0, this.power + (Math.random() - 0.5) * 12);
