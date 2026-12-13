@@ -61,8 +61,6 @@ try {
   await shot(s, 'targets-sideways');
   await until('targets', () => peek(a.page, '(app) => { const t = app.session.target(); return t.rpm === 90 && t.hr === Math.round(188 * 0.85); }'));
   await s.page.keyboard.press('Escape');
-  await a.page.getByRole('button', { name: /Mijn eigen niveau: minder/ }).click();
-  await until('Jaap takes it easier', async () => (await want(a)) === 270);
   assert.equal(await a.page.getByRole('button', { name: 'Volgende stap' }).count(), 0, 'only the coach runs the workout');
   console.log('ok  the coach sets level, step, cadence, heart rate and one rider; each gets their own watts');
   await sleep(9000);

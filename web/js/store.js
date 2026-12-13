@@ -6,7 +6,7 @@ export const store = {
   set(k, v) { try { if (v === undefined) localStorage.removeItem(P + k); else localStorage.setItem(P + k, JSON.stringify(v)); return true; } catch { return false; } },
 };
 
-const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 185, effort: 1, color: Math.floor(Math.random() * 8), steep: 0.5, erg: true, view: 'street', street: 'free' };
+const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 185, color: Math.floor(Math.random() * 8), steep: 0.5, erg: true, view: 'street', street: 'free' };
 export const me = { ...DEFAULT, ...store.get('me') };
 export const saveMe = patch => { Object.assign(me, patch); store.set('me', me); };
 

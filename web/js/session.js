@@ -14,7 +14,7 @@ const NEUTRAL = 45; // s: everyone gets away together
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg);
-export const profile = () => ({ name: me.name || '?', ftp: myFtp(), maxhr: me.maxhr, effort: me.effort, color: me.color, ready: sensors.ready });
+export const profile = () => ({ name: me.name || '?', ftp: myFtp(), maxhr: me.maxhr, color: me.color, ready: sensors.ready });
 
 export class Session {
   // plan: {workout, route, even, together, bots}; route: unpacked, or null for the open road.
@@ -80,7 +80,7 @@ export class Session {
     const hr = c.hr || a?.step.hr;
     return {
       at: a, rpm: c.rpm || (a && !a.done ? a.step.rpm : 0) || 0, hr: hr ? Math.round(hr * me.maxhr) : 0,
-      watts: a ? W.watts(myFtp(), a.p, { level: c.level, adj: c.adj?.[this.you] || 1, effort: me.effort, guard: this.hr.x }) : 0,
+      watts: a ? W.watts(myFtp(), a.p, { level: c.level, adj: c.adj?.[this.you] || 1, guard: this.hr.x }) : 0,
     };
   }
 
@@ -127,7 +127,7 @@ export class Session {
     const s = sensors.now();
     const riding = this.rec.samples.length;
     this.ride.together = !!this.plan.together || !!this.workout || riding < NEUTRAL;
-    const effort = this.company && companyEffort({ at: this.workout && W.at(this.workout, this.elapsed), setting: me.effort || 1, avg: this.avg, secs: riding });
+    const effort = this.company && companyEffort({ at: this.workout && W.at(this.workout, this.elapsed), avg: this.avg, secs: riding });
     while (dt > 0) {
       const step = Math.min(0.1, dt);
       const r = this.ride;

@@ -42,10 +42,10 @@ export function at(w, t) {
   return { i: w.steps.length, step, left: 0, p: 0.45, done: true };
 }
 
-// One rider's watts: the plan, the coach's level for all and for this rider,
-// and the rider's own effort today.
-export function watts(ftp, share, { level = 1, adj = 1, effort = 1, guard = 1 } = {}) {
-  const x = ftp * share * level * adj * effort * guard;
+// One rider's watts: the plan, the coach's level for all and for this
+// rider, and the guard of the heart rate.
+export function watts(ftp, share, { level = 1, adj = 1, guard = 1 } = {}) {
+  const x = ftp * share * level * adj * guard;
   return Math.round(Math.min(ftp * 2.5, Math.max(30, x)));
 }
 

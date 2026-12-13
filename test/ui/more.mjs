@@ -14,7 +14,9 @@ try {
   a.page.on('dialog', d => d.accept());
   await a.page.getByRole('button', { name: /Samen rijden/ }).click();
   await a.page.getByPlaceholder('Je naam').fill('Jaap');
-  await a.page.getByRole('radio', { name: 'Getraind' }).click();
+  // The FTP: one number, a guess from the weight until it is set.
+  await a.page.getByRole('button', { name: 'FTP: meer' }).click();
+  assert.equal(await a.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 185, '2.4 W/kg of 75 kg, and 5 more');
   await a.page.getByRole('button', { name: 'Verder' }).click();
   const code = (await a.page.textContent('.code')).trim();
   await demo(a.page);

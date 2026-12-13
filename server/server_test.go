@@ -81,7 +81,7 @@ func (p *phone) until(what string, ok func(*view) bool) *view {
 
 func join(t *testing.T, s *httptest.Server, code, key, name string) *phone {
 	p := dial(t, s)
-	p.say(`{"t":"join","code":"` + code + `","key":"` + key + `","rider":{"name":"` + name + `","ftp":250,"maxhr":185,"effort":1}}`)
+	p.say(`{"t":"join","code":"` + code + `","key":"` + key + `","rider":{"name":"` + name + `","ftp":250,"maxhr":185}}`)
 	v := p.until("joined", func(v *view) bool { return v.T == "joined" || v.T == "error" })
 	if v.T == "error" {
 		t.Fatalf("join: %s", v.Code)

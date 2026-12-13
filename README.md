@@ -11,8 +11,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   go straight from device to device, end-to-end encrypted.
 - **A coach**: makes it harder or easier for everyone or for one rider, goes
   to the next step, sets a cadence, caps the heart rate. The coach need not ride.
-- **Your own watts**: workouts go by your FTP, or your level and weight if
-  you do not know it, and by how you feel today.
+- **Your own watts**: workouts go by your FTP; until you set it, a guess
+  from your weight.
 - **Drafting**: up to 49% less wind in the line. Ride harder than the wheel,
   and you take the lead.
 - **Roads**: nine routes, among them the lap of the 2026 nationals, the Alpe

@@ -5,7 +5,8 @@ houses of the villages and towns, trees where the land has woods, water and
 bridges. The Alpe d’Huez has its 21 hairpins with their signs, the Ballon
 d’Alsace a post every kilometre. It is on unless you choose otherwise, at
 the normal detail. *Settings → View → World* has 3D or 2D (the drawn road),
-*Detail* and the [meter](#the-meter), which measures what it costs: before a
+*Detail* and the [resource meter](#the-resource-meter), off unless chosen, which
+measures what it costs: before a
 ride, and on the way (the button top right, or tap your own name).
 
 It has three levels of detail (*Settings → View → Detail*, in 3D):
@@ -339,9 +340,9 @@ That is the case:
 - without `DecompressionStream`;
 - when the GPU is lost.
 
-## The meter
+## The resource meter
 
-Switched on in *Settings → View → Meter*, before a ride or on the way. Once
+Off unless chosen: *Settings → View → Resource meter*, before a ride or on the way. Once
 a second, it shows:
 
 - frames drawn a second;

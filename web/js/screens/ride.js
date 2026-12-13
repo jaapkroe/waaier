@@ -3,7 +3,6 @@ import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { spot } from '../engine/route.js';
 import { judge, length, powerMargin, zone } from '../engine/workout.js';
-import { changeMe } from '../main.js';
 import { profileSheet } from './me.js';
 import { net } from '../net.js';
 import { me, store } from '../store.js';
@@ -72,7 +71,7 @@ export function rideScreen(app) {
   const acts = h('div', { class: 'acts' });
   const callEl = h('div', { class: 'callbtns' });
   // Settings: tap your own name, or the button top right.
-  const settings = () => profileSheet(app, { riding: true, workout: !!s.workout, world: !!worldOf(s.plan?.route) });
+  const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route) });
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   const google = me.street === 'google' && app.config.google && s.route;
   // The road's heights, when it has them: where I am, and what comes.
@@ -108,7 +107,7 @@ export function rideScreen(app) {
       store.set('world3d', false);
     }
     if (world3d && (!id || world3d.failed)) { world3d.close(); world3d = null; }
-    const wants = store.get('meter') === true;
+    const wants = store.get('resources') === true;
     if (wants && !meter) view.append((meter = new Meter(() => world3d?.sharper())).el);
     if (!wants && meter) { meter.el.remove(); meter = null; }
   }
@@ -129,7 +128,6 @@ export function rideScreen(app) {
 
   // ---------- slow things: buttons, faces; when the room or the call changes ----------
 
-  const mine = x => changeMe({ effort: Math.min(1.3, Math.max(0.5, Math.round((me.effort + x * 0.05) * 100) / 100)) });
   const riderSheet = r => sheet(r.name, draw => {
     const adj = s.clock.adj?.[r.id] || 1;
     return [h('p', {}, T('Maak het voor één rijder zwaarder of lichter. Iedereen ziet alleen zijn eigen watts.', 'Make it harder or easier for one rider. Everyone sees only their own watts.')),
@@ -169,7 +167,7 @@ export function rideScreen(app) {
     const room = s.room;
     if (!room) return;
     const c = s.clock;
-    const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic]), room.coach, room.host, c.run, c.level, c.rpm, c.hr, me.effort, call.in, call.mic, call.cam, call.busy, !!sensors.demo, sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout)]);
+    const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic]), room.coach, room.host, c.run, c.level, c.rpm, c.hr, call.in, call.mic, call.cam, call.busy, !!sensors.demo, sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout)]);
     if (key === drawn) return;
     drawn = key;
     // Faces: the others first, me last.
@@ -204,7 +202,6 @@ export function rideScreen(app) {
     ]);
     fill(callEl, !s.solo && call.supported() && (call.in ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'), { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }), btn(call.cam ? T('Camera uit', 'Camera off') : T('Camera aan', 'Camera on'), () => call.toggle('cam'), { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' })] : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })));
     fill(acts,
-      s.workout && !leads && stepper(T('Mijn eigen niveau', 'My own level'), fmt.pct(me.effort), mine, { name: T('Ik', 'Me') }),
       !sensors.ready && supported() && !sensors.slots.trainer && btn(T('Trainer verbinden', 'Connect trainer'), app.sensors, { cls: 'undo' }),
       sensors.demo && !s.erg && h('label', { class: 'legs' }, h('small', {}, T('Proefbenen', 'Demo legs')), h('input', { type: 'range', min: 0, max: Math.round(me.kg * 7), value: sensors.demo.watts, oninput: e => { sensors.demo.watts = +e.target.value; } })),
       !bar && btn(T('Stop', 'Stop'), stop, { cls: 'stop' }));

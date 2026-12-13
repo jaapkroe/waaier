@@ -125,7 +125,7 @@ test('the company: a letter each, at random, none with mine', () => {
 });
 
 test('the company rides the workout as written, or my last minute', () => {
-  assert.equal(companyEffort({ at: { p: 0.9, done: false }, setting: 0.95, avg: 1.2, secs: 300 }), 0.9 * 0.95);
+  assert.equal(companyEffort({ at: { p: 0.9, done: false }, avg: 1.2, secs: 300 }), 0.9, 'in a workout: its step');
   assert.equal(companyEffort({ at: { p: 0.45, done: true }, avg: 0.7, secs: 300 }), 0.7, 'after the workout: my pace');
   assert.equal(companyEffort({ avg: 0.7, secs: 10 }), 0.6, 'at the start, before there is a minute');
   assert.equal(companyEffort({ avg: 3, secs: 100 }), 1.2);
@@ -184,7 +184,7 @@ test('a workout gives each rider their own watts', () => {
   assert.equal(a.i, 1);
   assert.equal(a.left, 540);
   assert.equal(W.watts(260, a.p), 234);
-  assert.equal(W.watts(180, a.p, { level: 0.95, effort: 0.9 }), Math.round(180 * 0.9 * 0.95 * 0.9));
+  assert.equal(W.watts(180, a.p, { level: 0.95, adj: 0.9 }), Math.round(180 * 0.9 * 0.95 * 0.9));
   assert.ok(W.at(w, W.length(w) + 5).done);
   near(W.at(w, 240).p, 0.585, 0.001, 'half of the warm-up');
   assert.deepEqual([0.5, 0.7, 0.9, 1, 1.2, 1.3, 1.6].map(W.zone), [1, 2, 3, 4, 5, 6, 7]);

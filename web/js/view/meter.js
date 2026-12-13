@@ -8,7 +8,7 @@ const num = (v, d = 1) => (lang() === 'nl' ? v.toFixed(d).replace('.', ',') : v.
 
 export class Meter {
   constructor(tap) {
-    this.el = h('button', { type: 'button', class: 'meter', onclick: tap, 'aria-label': T('Meter: tik voor scherpte', 'Meter: tap for sharpness') });
+    this.el = h('button', { type: 'button', class: 'meter', onclick: tap, 'aria-label': T('Resourcemeter: tik voor scherpte', 'Resource meter: tap for sharpness') });
     this.from = performance.now();
     this.n = 0;
     this.busy = 0;

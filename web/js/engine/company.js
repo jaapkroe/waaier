@@ -37,10 +37,10 @@ export function pickRiders(n, { mine = '', random = Math.random } = {}) {
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 // What the company rides at, of FTP: in a workout its step as written (at),
-// with my own effort setting but not the level, which is mine to change; on
-// the open road my effort over the last minute (avg), once I have ridden 20 s.
-export function companyEffort({ at, setting = 1, avg, secs }) {
-  if (at && !at.done) return at.p * setting;
+// not the level, which is mine to change; on the open road my effort over
+// the last minute (avg), once I have ridden 20 s.
+export function companyEffort({ at, avg, secs }) {
+  if (at && !at.done) return at.p;
   return secs > 20 && avg ? clamp(avg, 0.35, 1.2) : 0.6;
 }
 

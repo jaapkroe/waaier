@@ -38,8 +38,8 @@ There is no button: ride harder and you take the lead.
 
 The company you ride with alone (up to four, picked at random from twelve
 known riders, each with a first letter of its own and none with yours) ride
-steadily: in a workout at its step as written, times your own *level today*
-but not the workout's *Zwaarte*, which is yours to change; on the open road
+steadily: in a workout at its step as written, not times the workout's
+*Zwaarte*, which is yours to change; on the open road
 at your effort over the last minute (after 20 s; 60% before). Each has a mood of its own, up to 6%
 either way, that changes every 25 to 60 s. Kept together, who rides harder
 than the wheel goes past (below), so ride easier than them and they go to the
@@ -88,11 +88,12 @@ than 5 m does not end it, 300 m without getting higher does. It starts where
 the road begins to rise (1%). The profile looks 5 km ahead for the next one.
 VAM is the height gained over the last minute of riding, per hour.
 
-    watts = FTP · step · everyone's level · your level by the coach · your own level · heart rate guard
+    watts = FTP · step · everyone's level · your level by the coach · heart rate guard
 
 - **Heart rate guard**: 10 s above the ceiling takes off 3%, again every 10 s,
   down to 55%; 20 s at 4 beats below it gives back 2%.
 - **Stalled legs**: under 50 rpm for 3 s halves the target; above 60 rpm it
   comes back by a tenth a second.
-- **FTP without a test**: weight × 1.7, 2.4, 3.1 or 3.9 W/kg by level.
+- **FTP until you set it**: weight × 2.4 W/kg (1.7, 3.1 or 3.9 for who
+  chose another level before).
   The ramp test gives 75% of the best minute.

@@ -45,12 +45,11 @@ type desc struct {
 // profile is what a rider shows the others: what the coach needs to set
 // targets. The weight stays on the phone.
 type profile struct {
-	Name   string  `json:"name"`
-	Ftp    int     `json:"ftp"`
-	MaxHr  int     `json:"maxhr"`
-	Effort float64 `json:"effort"`
-	Color  int     `json:"color"`
-	Ready  bool    `json:"ready"` // a trainer is connected
+	Name  string `json:"name"`
+	Ftp   int    `json:"ftp"`
+	MaxHr int    `json:"maxhr"`
+	Color int    `json:"color"`
+	Ready bool   `json:"ready"` // a trainer is connected
 }
 
 func (p *profile) clean() {
@@ -69,7 +68,6 @@ func (p *profile) clean() {
 	p.Name = name
 	p.Ftp = min(600, max(50, p.Ftp))
 	p.MaxHr = min(230, max(100, p.MaxHr))
-	p.Effort = clamp(p.Effort, 0.4, 1.3)
 	p.Color = min(7, max(0, p.Color))
 }
 

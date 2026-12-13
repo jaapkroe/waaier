@@ -95,7 +95,7 @@ try {
   const settings = f.page.getByRole('button', { name: 'Instellingen', exact: true });
   await settings.click();
   assert.equal(await f.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
-  await f.page.getByRole('switch', { name: /^Meter/ }).click();
+  await f.page.getByRole('switch', { name: /^Resourcemeter/ }).click();
   await f.page.keyboard.press('Escape');
   await f.page.waitForSelector('canvas.world3d:not([hidden])', { timeout: 20000 });
   await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
@@ -122,7 +122,7 @@ try {
   await g.page.getByRole('radio', { name: 'Hoog' }).waitFor({ state: 'detached', timeout: 2000 });
   await g.page.getByRole('radio', { name: '3D' }).click();
   await g.page.getByRole('radio', { name: 'Hoog' }).click();
-  await g.page.getByRole('switch', { name: /^Meter/ }).click();
+  await g.page.getByRole('switch', { name: /^Resourcemeter/ }).click();
   await g.page.keyboard.press('Escape');
   await demo(g.page);
   await g.page.getByRole('button', { name: /^Alleen rijden/ }).click();

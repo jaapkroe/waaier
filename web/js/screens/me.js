@@ -1,7 +1,6 @@
 // About the rider, and the devices.
 import { sensors, supported } from '../ble/sensors.js';
 import { dial } from '../dial.js';
-import { LEVELS } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { myFtp } from '../session.js';
 import { me, store } from '../store.js';
@@ -10,31 +9,27 @@ import { connect, linked, unlink } from '../strava.js';
 import { JERSEYS, T, btn, choice, fmt, h, lang, note, sheet, toggle } from '../ui.js';
 import { detail3d } from '../view/world3d.js';
 
-const LEVEL = () => ({ new: T('Net begonnen', 'Just started'), some: T('Af en toe', 'Now and then'), fit: T('Getraind', 'Trained'), race: T('Wedstrijd', 'Racing') });
-
 // first: the three questions before the first ride; `then` goes on.
-// riding: on the bike, only what matters there; workout: one is under way;
+// riding: on the bike, only what matters there;
 // world: the route has a 3D world.
-export function profileSheet(app, { first = false, then, riding = false, workout = false, world = false } = {}) {
+export function profileSheet(app, { first = false, then, riding = false, world = false } = {}) {
   sheet(first ? T('Eerst even over jou', 'First, about you') : T('Instellingen', 'Settings'), (draw, close) => {
     const set = patch => { changeMe(patch); draw(); };
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'), 'aria-label': T('Je naam', 'Your name'), oninput: () => changeMe({ name: name.value.trim() }) });
     const number = (key, label, lo, hi, unit, o) => dial({ label, named: false, get: () => me[key], set: v => changeMe({ [key]: Math.round(v) }), lo, hi, show: v => [v + unit], ...o });
-    const known = me.ftp > 0;
     const follows = h('div', { class: 'field tall' }, h('b', {}, T('In een training volgt de trainer', 'In a workout the trainer follows')),
       choice(T('In een training volgt de trainer', 'In a workout the trainer follows'), [[true, T('de training', 'the workout')], [false, T('de route', 'the route')]], me.erg, v => set({ erg: v })),
       h('p', { class: 'hint' }, me.erg ? T('Hij zet zelf je vermogen: je hoeft niet te schakelen. De helling bepaalt alleen je snelheid.', 'It sets your power itself: no shifting. The slope only sets your speed.')
         : T('Je voelt de helling, en trapt je doel zelf. Buiten een training volgt hij altijd de route.', 'You feel the slope, and ride your target yourself. Outside a workout it always follows the route.')));
     const steep = h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hoe steil voelt een klim?', 'How steep does a climb feel?')), h('small', {}, T('Je snelheid blijft die van de echte helling', 'Your speed stays that of the real slope'))), number('steep', T('Helling', 'Slope'), 0, 100, '%', { step: 10, px: 14, get: () => Math.round(me.steep * 100), set: v => changeMe({ steep: Math.round(v) / 100 }) }));
     const beeps = toggle(T('Piepjes', 'Beeps'), T('Voor de laatste seconden van een stap', 'For the last seconds of a step'), store.get('sound') !== false, v => { store.set('sound', v); draw(); });
-    const strength = h('div', { class: 'field tall' }, h('b', {}, T('Hoe sterk fiets je?', 'How strong a rider are you?')),
-      choice(T('Niveau', 'Level'), [...LEVELS.map(([id]) => [id, LEVEL()[id]]), ['ftp', T('Ik weet mijn FTP', 'I know my FTP')]], known ? 'ftp' : me.level, v => set(v === 'ftp' ? { ftp: myFtp() } : { level: v, ftp: 0 })),
-      known ? number('ftp', 'FTP', 50, 600, ' W', { step: 5 })
-        : h('p', { class: 'hint' }, T(`Trainingen rekenen voor jou met ${myFtp()} W. Preciezer weten? Doe de FTP-test bij de trainingen.`, `Workouts use ${myFtp()} W for you. To know better, do the FTP test in the workouts.`)));
+    // The FTP, one number. Until it is set, a guess from the weight.
+    const ftp = h('div', { class: 'field' }, h('span', {}, h('b', {}, 'FTP'), h('small', {}, T('Weet je hem niet? Doe de FTP-test bij de trainingen', 'Not sure? Do the FTP test in the workouts'))),
+      number('ftp', 'FTP', 50, 600, ' W', { step: 5, get: () => myFtp() }));
     const weight = h('div', { class: 'field' }, h('b', {}, T('Gewicht', 'Weight')), number('kg', T('Gewicht', 'Weight'), 35, 160, ' kg'));
     const maxhr = h('div', { class: 'field' }, h('b', {}, T('Maximale hartslag', 'Maximum heart rate')), number('maxhr', T('Maximale hartslag', 'Maximum heart rate'), 120, 230, ''));
-    // The picture: 3D or 2D, how much detail, and the meter of what drawing
-    // costs. On the way where the route has a world (the meter always), and
+    // The picture: 3D or 2D, how much detail, and the resource meter of what
+    // drawing costs. On the way where the route has a world (the meter always), and
     // before a ride for every route. 3D at the normal detail unless chosen.
     const three = store.get('world3d') !== false;
     const view = all => [
@@ -42,18 +37,17 @@ export function profileSheet(app, { first = false, then, riding = false, workout
         choice(T('Wereld', 'World'), [[true, '3D'], [false, '2D']], three, v => { store.set('world3d', v); draw(); app.refresh(); })),
       (all || world) && three && h('div', { class: 'field' }, h('b', {}, 'Detail'),
         choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'), [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(), v => { store.set('detail3d', v); draw(); app.refresh(); })),
-      toggle(T('Meter', 'Meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'), store.get('meter') === true, v => { store.set('meter', v); draw(); app.refresh(); }),
+      toggle(T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'), store.get('resources') === true, v => { store.set('resources', v); draw(); app.refresh(); }),
     ];
     // On the bike: it all counts from the next second.
     if (riding) return [
-      strength, weight, maxhr,
-      workout && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Mijn niveau vandaag', 'My level today')), h('small', {}, T('Alleen voor jou; de anderen merken er niets van', 'Only for you; the others are not affected'))), number('effort', T('Mijn niveau vandaag', 'My level today'), 50, 130, '%', { step: 5, px: 14, get: () => Math.round(me.effort * 100), set: v => changeMe({ effort: Math.round(v / 5) * 0.05 }) })),
+      ftp, weight, maxhr,
       h('h3', {}, T('De trainer', 'The trainer')), follows, steep, beeps,
       h('h3', {}, T('Beeld', 'View')), view(false),
     ];
     return [
       h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name),
-      weight, strength,
+      weight, ftp,
       first ? btn(T('Verder', 'Continue'), () => { if (!me.name) { name.focus(); note(T('Vul je naam in, dan herkennen de anderen je.', 'Fill in your name so the others know you.')); return; } close(); then(); }, { cls: 'go wide' }) : [
         maxhr,
         h('div', { class: 'field tall' }, h('b', {}, T('Je trui', 'Your jersey')), h('div', { class: 'jerseys', role: 'radiogroup', 'aria-label': T('Je trui', 'Your jersey') }, JERSEYS.map((c, i) =>
