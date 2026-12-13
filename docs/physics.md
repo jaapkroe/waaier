@@ -10,13 +10,13 @@ and `ride.js`.
 | | |
 |---|---|
 | m | rider + 9 kg of bike |
-| η | 0.97 |
+| η | 1: a trainer measures at the hub, after the chain. 0.97 for the watts of a power meter at the crank or pedals, before it |
 | Crr | 0.005 |
 | ρ | 1.2 kg/m³ |
 | CdA | 0.32 m² at 75 kg, × (kg/75)^0.425 (Du Bois body surface) |
 | CF | the share of the air drag that is left, 1 in the wind |
 
-200 W and 75 kg: 33.5 km/h on the flat. Nobody goes faster than 79 km/h.
+200 W and 75 kg: 34.0 km/h on the flat. Nobody goes faster than 79 km/h.
 
 ## In the wheel
 
@@ -27,8 +27,9 @@ wheel gap d of 0 to 3 m:
 
 So 38% less drag right behind a wheel. Two choices of ours:
 
-- **The zone is twice as long**: 6 m for the 3 m measured. Positions arrive
-  four times a second, and nobody can steer.
+- **The zone is twice as long**: 6 m for the 3 m measured (d is half the
+  gap), so 35%, 29%, 22% and 12% less at 2, 3, 4 and 5 m. Positions arrive
+  four times a second, and nobody can steer; it is closer to the road too.
 - **A longer line shelters more**: a tenth of the saving for every further
   rider in front, at most three: 38%, 42%, 46%, 49%.
 
@@ -37,7 +38,9 @@ when your power, alone in the wind, is 0.4 m/s faster than the wheel for 2 s.
 There is no button: ride harder and you take the lead.
 
 The company you ride with alone (up to four, picked at random from twelve
-known riders, each with a first letter of its own and none with yours) ride
+known riders, each with a first letter of its own and none with yours) have
+your FTP and your weight, and ride as you do (equal effort or not), so at your
+effort they go as fast as you. They ride
 steadily: in a workout at its step as written, not times the workout's
 *Zwaarte*, which is yours to change; on the open road
 at your effort over the last minute (after 20 s; 60% before). Each has a mood of its own, up to 6%
@@ -53,12 +56,28 @@ below 130%. A trainer that gives no cadence turns the legs at 85 rpm while it
 gives power.
 
 A trainer that takes orders feels it too: it gets the slope (× your own
-setting, 50% at first) and the wind drag ρ·CdA·CF.
+setting, 50% at first) and the wind drag ρ·CdA·CF. A Tacx over FE-C also gets
+your weight and 9 kg of bike (page 55), when it connects and when the weight
+changes, so it climbs with your kilos; FTMS has no field for it.
+
+**Virtual gears**, for a trainer with one cog: where the trainer follows the
+road, − and + on the screen make all it is told (slope, rolling, wind)
+1.12 times lighter or heavier a gear, five either way; down a hill, a heavier
+gear makes the slope less steep. Your speed still comes from your watts.
+
+**A power meter of your own** (Bluetooth Cycling Power) goes before the
+trainer's watts: it is recorded and moves you (η 0.97). In a workout the
+trainer is told the target less the meter's lead over the trainer (PowerMatch),
+averaged while pedalling over 20 s, at most a quarter of the target.
 
 ## Together
 
 - **Gelijke inzet** (equal effort): every rider counts as one of 75 kg with an
-  FTP of 240 W, so 80% of your FTP goes as fast as 80% of a friend's.
+  FTP of 240 W, so 80% of your FTP goes as fast as 80% of a friend's. Fair
+  only when everyone's FTP is right. Alone it is off unless you switch it on:
+  real watts and kilos, so up the Alpe at 95% of FTP a climber of 58 kg
+  (4.5 W/kg) goes far faster than a beginner of 110 kg (2.1 W/kg). The ride
+  screen says which one you ride.
 - **Bij elkaar blijven** (keep together), always on in a workout and in the
   first 45 s: everyone rides at the average of all legs, so speed tells
   nothing. Who rides harder than the wheel ahead goes past it, one rider at a
@@ -88,12 +107,52 @@ than 5 m does not end it, 300 m without getting higher does. It starts where
 the road begins to rise (1%). The profile looks 5 km ahead for the next one.
 VAM is the height gained over the last minute of riding, per hour.
 
-    watts = FTP · step · everyone's level · your level by the coach · heart rate guard
+    watts = base · step · everyone's level · your level by the coach · heart rate guard
 
+- **Base**: your FTP. With the best minute of a ramp test (MAP), work above
+  FTP leans on that, as 4DP aims VO2max work at MAP: from a step of 100% to
+  120% the base goes from the FTP to 0.75 · MAP, the FTP that minute stands
+  for, and stays there above. A typed FTP and a ramp of a while ago may differ.
 - **Heart rate guard**: 10 s above the ceiling takes off 3%, again every 10 s,
   down to 55%; 20 s at 4 beats below it gives back 2%.
 - **Stalled legs**: under 50 rpm for 3 s halves the target; above 60 rpm it
   comes back by a tenth a second.
-- **FTP until you set it**: weight × 2.4 W/kg (1.7, 3.1 or 3.9 for who
-  chose another level before).
-  The ramp test gives 75% of the best minute.
+- **FTP until you set it**: a guess from your level and weight, said so
+  everywhere it shows. W/kg at 75 kg (1.7 just started, 2.4 now and then, 3.1
+  trained, 3.9 racing), times (kg/75)^(2/3), to 5 W: power grows less than
+  weight does (allometric), so a heavy beginner is not asked too much.
+  2.4 W/kg: 150 W at 58 kg, 180 W at 75, 230 W at 110.
+
+## The ramp test
+
+5 minutes at 45%, then a minute at 50% of FTP and 6% more every minute, up to
+296%, so a guess far too low still finds your end. Alone, legs under 50 rpm
+for 3 s (or ‘I cannot go on’) end it from the fourth stair on: the cool-down.
+In a group the clock is the coach's; who is done stops.
+
+    FTP = 0.75 · the best minute
+
+It gives no FTP, and says why, when stairs or the warm-up were skipped (an
+undo within 10 s puts that right), the level was not 100%, or a heart rate
+ceiling held the watts back. Equal effort changes the speed only, not the
+watts: it does not count. An own version keeps its result while its stairs
+stay as they are (10 or more in a row); changed, it says so. Ridden to the
+last stair, the FTP is at least that. Taken, the best minute is kept too, as
+MAP.
+
+## Heart rate
+
+Your maximum, or else 208 − 0.7 · age (Tanaka, 2001), or else 185, said to be
+a guess. The threshold heart rate (LTHR), when you know it, or else 90% of the
+maximum. A ceiling, in a step or by the coach, is a share of each rider's
+maximum or of their threshold heart rate.
+
+| Zone | of the maximum | of the threshold (Friel) |
+|---|---|---|
+| 1 | under 60% | under 81% |
+| 2 | 60–70% | 81–89% |
+| 3 | 70–80% | 90–93% |
+| 4 | 80–90% | 94–99% |
+| 5 | 90% and up | 100% and up |
+
+With a threshold heart rate the zones are of that.

@@ -9,7 +9,10 @@ export const BIKE_LEN = 1.7;   // m, one rider's place on the road
 export const DRAFT_ZONE = 6;   // m of wheel gap in which a wheel shelters
 export const MAX_V = 22;       // m/s, 79 km/h: nobody gets faster downhill
 
-const ETA = 0.97;              // drivetrain
+// A trainer measures at the hub, after the chain: its watts move the bike as
+// they are. A power meter at the crank or pedals measures before it, and the
+// chain takes this much (ride.js).
+export const DRIVE = 0.97;
 const STRETCH = 2;             // the measured 3 m of shelter, stretched to DRAFT_ZONE
 
 // Everyone is this rider in a ride of equal effort: 100% of your own FTP
@@ -38,7 +41,7 @@ export function drag(v, grade, kg, cf = 1) {
 }
 
 // The power it takes to hold v.
-export const powerAt = (v, grade, kg, cf = 1) => Math.max(0, (drag(v, grade, kg, cf) * v) / ETA);
+export const powerAt = (v, grade, kg, cf = 1) => Math.max(0, drag(v, grade, kg, cf) * v);
 
 // The speed that a power holds: bisection, as the power grows with v
 // wherever it is above zero.
@@ -47,7 +50,7 @@ export function speedAt(power, grade, kg, cf = 1) {
   let hi = MAX_V;
   for (let i = 0; i < 22; i++) {
     const v = (lo + hi) / 2;
-    if ((drag(v, grade, kg, cf) * v) / ETA < power) lo = v;
+    if (drag(v, grade, kg, cf) * v < power) lo = v;
     else hi = v;
   }
   return lo;
@@ -56,7 +59,7 @@ export function speedAt(power, grade, kg, cf = 1) {
 // One step of dt seconds. Below walking pace the push is that of 1.5 m/s,
 // so a standing start does not divide by zero.
 export function step(v, power, grade, kg, cf, dt) {
-  const push = (power * ETA) / Math.max(1.5, v);
+  const push = power / Math.max(1.5, v);
   const a = (push - drag(v, grade, kg, cf)) / (kg + BIKE_KG);
   return Math.min(MAX_V, Math.max(0, v + a * dt));
 }

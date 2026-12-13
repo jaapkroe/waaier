@@ -1,12 +1,21 @@
 // Workouts: steps in shares of FTP, so one plan fits everyone at the ride.
-// A step: {s: seconds, p: share of FTP or [from, to], rpm?, hr?} where hr is
-// a ceiling as a share of the rider's own maximum heart rate.
+// A step: {s: seconds, p: share of FTP or [from, to], rpm?, hr?, lt?} where hr
+// is a ceiling as a share of the rider's own maximum heart rate, lt one of
+// their threshold heart rate.
 import { normalized } from './recorder.js';
 
 const warm = (s = 480) => ({ s, p: [0.45, 0.72] });
 const cool = (s = 300) => ({ s, p: [0.6, 0.4] });
 const rep = (n, ...steps) => Array.from({ length: n }, () => steps).flat();
 const last = (n, work, rest) => [...rep(n - 1, work, rest), work];
+
+// The ramp test: a minute at 50% of FTP, and 6% more every minute until you
+// cannot go on. Up to 296%, so a guess far too low still finds the end.
+const STAIR = 60;
+const FIRST = 0.5;
+const UP = 0.06;
+const STAIRS = 42;
+const stairs = n => Array.from({ length: n }, (_, i) => ({ s: STAIR, p: round2(FIRST + i * UP) }));
 
 export const WORKOUTS = [
   { id: 'easy', name: ['Rustig samen', 'Easy together'], steps: [warm(300), { s: 1800, p: 0.65, rpm: 88 }, cool()] },
@@ -16,7 +25,7 @@ export const WORKOUTS = [
   { id: 'vo2', name: ['VO2max 5×3', 'VO2max 5×3'], steps: [warm(600), ...last(5, { s: 180, p: 1.15, rpm: 95 }, { s: 180, p: 0.45 }), cool()] },
   { id: 'short', name: ['30/15’s', '30/15s'], steps: [warm(600), ...last(2, rep(10, { s: 30, p: 1.25 }, { s: 15, p: 0.5 }), [{ s: 240, p: 0.45 }]).flat(), cool()] },
   { id: 'cadence', name: ['Souplesse', 'High cadence'], steps: [warm(300), ...last(5, { s: 180, p: 0.7, rpm: 105 }, { s: 120, p: 0.6, rpm: 85 }), cool()] },
-  { id: 'ramp', name: ['FTP-test (ramp)', 'FTP test (ramp)'], test: true, steps: [{ s: 300, p: 0.45 }, ...Array.from({ length: 20 }, (_, i) => ({ s: 60, p: round2(0.5 + i * 0.06) })), cool()] },
+  { id: 'ramp', name: ['FTP-test (ramp)', 'FTP test (ramp)'], test: true, steps: [{ s: 300, p: 0.45 }, ...stairs(STAIRS), cool()] },
 ];
 
 function round2(x) { return Math.round(x * 100) / 100; }
@@ -43,10 +52,21 @@ export function at(w, t) {
 }
 
 // One rider's watts: the plan, the coach's level for all and for this
-// rider, and the guard of the heart rate.
-export function watts(ftp, share, { level = 1, adj = 1, guard = 1 } = {}) {
-  const x = ftp * share * level * adj * guard;
-  return Math.round(Math.min(ftp * 2.5, Math.max(30, x)));
+// rider, and the guard of the heart rate. map: the best minute of a ramp
+// test, for the steps above FTP.
+export function watts(ftp, share, { level = 1, adj = 1, guard = 1, map = 0 } = {}) {
+  const b = base(ftp, share, map);
+  return Math.round(Math.min(b * 3, Math.max(30, b * share * level * adj * guard)));
+}
+
+// What a share is of. Up to FTP: the FTP. VO2max and anaerobic work leans on
+// what the ramp showed above it, as 4DP aims such work at MAP: from 100% to
+// 120% the FTP gives way to 75% of the best minute, the FTP that minute
+// stands for. Without a ramp, the FTP all the way.
+export function base(ftp, share, map = 0) {
+  if (!map) return ftp;
+  const w = Math.min(1, Math.max(0, (share - 1) / 0.2));
+  return ftp + w * (rampFtp(map) - ftp);
 }
 
 // The time of a step, in minutes and seconds also past the hour.
@@ -83,7 +103,7 @@ export const expand = blocks => blocks.flatMap(b => Array.from({ length: b.n }, 
 // The blocks of a workout that has only steps: what comes back right after
 // itself, up to four steps long, is one block ridden more than once.
 export function blocksOf(steps) {
-  const key = steps.map(s => JSON.stringify([s.s, s.p, s.rpm, s.hr]));
+  const key = steps.map(s => JSON.stringify([s.s, s.p, s.rpm, s.hr, s.lt]));
   const out = [];
   for (let i = 0; i < steps.length;) {
     let best = { len: 1, n: 1 };
@@ -110,12 +130,46 @@ export function zone(share) {
   return [0.55, 0.75, 0.9, 1.05, 1.2, 1.5].filter(z => share > z).length + 1;
 }
 
-// Someone who does not know their FTP picks a level: W/kg.
+// Someone who does not know their FTP picks a level: W/kg at 75 kg. Power
+// grows less than weight does, as kg^(2/3) (allometric): a heavy beginner is
+// not asked for the watts of a light racer.
 export const LEVELS = [['new', 1.7], ['some', 2.4], ['fit', 3.1], ['race', 3.9]];
-export const ftpFor = (level, kg) => Math.round(((LEVELS.find(l => l[0] === level) || LEVELS[1])[1] * kg) / 5) * 5;
+export const ftpFor = (level, kg) => Math.round(((LEVELS.find(l => l[0] === level) || LEVELS[1])[1] * 75 * (kg / 75) ** (2 / 3)) / 5) * 5;
 
 // The ramp test: 75% of the best minute.
 export const rampFtp = best60 => Math.round(best60 * 0.75);
+
+// The stairs of a ramp test in a workout: the first and how many follow
+// unchanged, or null. An own version keeps its result while they stay.
+export function stairsOf(w) {
+  const i = w?.steps.findIndex(s => s.s === STAIR && s.p === FIRST && !s.hr && !s.lt) ?? -1;
+  if (i < 0) return null;
+  let n = 0;
+  for (let st = w.steps[i]; st && st.s === STAIR && st.p === round2(FIRST + n * UP) && !st.hr && !st.lt; st = w.steps[i + ++n]);
+  return { from: i, n };
+}
+// Fewer stairs in a row, and the 75% no longer holds.
+export const isTest = w => (stairsOf(w)?.n || 0) >= 10;
+
+// The clock jumped forward from second `from` to `to` in a test: 'end' from
+// the stairs to past them (you could not go on), 'skip' when stairs or the
+// warm-up were passed over; then the test gives no FTP.
+export function testJump(w, from, to) {
+  const st = stairsOf(w);
+  if (!st || to <= from) return null;
+  const a = startOf(w, st.from);
+  return to >= startOf(w, st.from + st.n) && from >= a ? 'end' : 'skip';
+}
+
+// Where the stairs end: the cool-down, for who can no longer go on.
+export const afterStairs = w => { const st = stairsOf(w); return st ? startOf(w, st.from + st.n) : length(w); };
+
+// The heart: a maximum from the age (Tanaka, 2001), and the zones, 1 to 5,
+// of the threshold heart rate (Friel) when it is known, else of the maximum.
+export const tanaka = age => Math.round(208 - 0.7 * age);
+export function hrZone(bpm, { max, lthr = 0 }) {
+  return (lthr ? [0.81, 0.9, 0.94, 1].map(z => z * lthr) : [0.6, 0.7, 0.8, 0.9].map(z => z * max)).filter(z => bpm >= z).length + 1;
+}
 
 // Keeps a rider under a heart rate: 10 s above the ceiling takes 3% off the
 // watts, again every 10 s; 20 s at 4 beats below gives 2% back. Heart rate
@@ -147,6 +201,21 @@ export class ErgEase {
     else if (cadence > 60) this.x = Math.min(1, this.x + 0.1);
     return this.x;
   }
+}
+
+// A power meter of one's own counts, and the trainer is told what makes it
+// right (PowerMatch): the target less the meter's lead over the trainer,
+// averaged while pedalling, over 20 s once there are that many, and at
+// most a quarter of the target. Call once a second.
+export class PowerMatch {
+  constructor() { this.off = 0; this.n = 0; }
+
+  tick(meter, trainer) {
+    if (meter > 30 && trainer > 30) { this.n = Math.min(20, this.n + 1); this.off += (meter - trainer - this.off) / this.n; }
+    return this.off;
+  }
+
+  target(w) { return Math.round(w - Math.min(w / 4, Math.max(-w / 4, this.off))); }
 }
 
 // The workout's clock as the server keeps it: {pos, at, run}; `now` in the
@@ -187,5 +256,5 @@ export function valid(w) {
   const num = (x, lo, hi) => typeof x === 'number' && x >= lo && x <= hi;
   return !!w && Array.isArray(w.steps) && w.steps.length > 0 && w.steps.length <= 300 &&
     w.steps.every(s => num(s.s, 1, 14400) && (Array.isArray(s.p) ? s.p.length === 2 && s.p.every(p => num(p, 0, 3)) : num(s.p, 0, 3)) &&
-      (s.rpm === undefined || num(s.rpm, 30, 200)) && (s.hr === undefined || num(s.hr, 0.4, 1)));
+      (s.rpm === undefined || num(s.rpm, 30, 200)) && (s.hr === undefined || num(s.hr, 0.4, 1)) && (s.lt === undefined || num(s.lt, 0.5, 1.2)));
 }

@@ -45,11 +45,12 @@ export function companyEffort({ at, avg, secs }) {
 }
 
 export class Company {
-  // names: one bot each. random: for a test that wants the same ride twice.
-  constructor(names, { ftp = 240, kg = 75, random = Math.random } = {}) {
+  // names: one bot each; ftp, kg and even: as my rider, so that at my effort
+  // they go as fast as I do. random: for a test that wants the same ride twice.
+  constructor(names, { ftp = 240, kg = 75, even = true, random = Math.random } = {}) {
     this.random = random;
     this.bots = names.map((name, i) => ({
-      id: 'bot' + i, name, ride: new Ride({ ftp, kg, even: true, together: true, d: 10 + i * 2.3 }),
+      id: 'bot' + i, name, ride: new Ride({ ftp, kg, even, together: true, d: 10 + i * 2.3 }),
       mood: 0, aim: 0, moodAt: i * 7, spin: 0, cadence: 88,
     }));
   }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BIKE_LEN, draft, powerAt, speedAt, step } from '../web/js/engine/physics.js';
+import { BIKE_LEN, DRIVE, draft, powerAt, speedAt, step } from '../web/js/engine/physics.js';
 import { Company, MOOD, RIDERS, companyEffort, pickRiders } from '../web/js/engine/company.js';
 import { Ride } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
@@ -25,8 +25,10 @@ const roll = (n, o = {}) => Array.from({ length: n }, (_, i) => Object.assign(ne
 const order = riders => riders.map((r, i) => [r.d, i]).sort((a, b) => b[0] - a[0]).map(x => x[1]).join('');
 
 test('speed is that of a real road', () => {
-  near(speedAt(200, 0, 75) * 3.6, 33.5, 1.5, '200 W on the flat');
-  near(speedAt(260, 0.08, 75) * 3.6, 12.9, 0.6, '260 W up 8%');
+  // A trainer's watts are at the hub: nothing more is lost to the chain.
+  near(speedAt(200, 0, 75) * 3.6, 34.0, 0.1, '200 W on the flat');
+  near(speedAt(260, 0.08, 75) * 3.6, 12.95, 0.05, '260 W up 8%');
+  near(powerAt(10, 0, 75), 0.5 * 1.2 * 0.32 * 1000 + 84 * 9.80665 * 0.005 * 10, 1, 'all the power goes into the road');
   near(powerAt(speedAt(237, 0.03, 68), 0.03, 68), 237, 0.5);
   let v = 0;
   for (let i = 0; i < 1200; i++) v = step(v, 200, 0, 75, 1, 0.1);
@@ -35,9 +37,18 @@ test('speed is that of a real road', () => {
 
 test('a wheel shelters, less with every metre, more in a longer line', () => {
   near(draft(0), 0.62, 0.001);
+  assert.deepEqual([2, 3, 4, 5].map(g => Math.round(100 * (1 - draft(g)))), [35, 29, 22, 12], 'Olds stretched to 6 m');
   assert.ok(draft(1) < draft(3) && draft(3) < draft(5.9));
   assert.equal(draft(6.1), 1);
   assert.ok(draft(0.5, 4) < draft(0.5, 2));
+});
+
+test('a power meter at the crank loses 3% in the chain, a trainer nothing', () => {
+  const [hub, crank] = [1, DRIVE].map(eta => new Ride({ ftp: 250, kg: 75, eta }));
+  race([hub], 120, () => 200);
+  race([crank], 120, () => 200);
+  near(hub.v, speedAt(200, 0, 75), 0.05);
+  near(crank.v, speedAt(194, 0, 75), 0.05);
 });
 
 test('the rider behind holds the wheel on a quarter less power', () => {
@@ -149,6 +160,23 @@ test('equal effort: 80% of 160 W and of 320 W ride side by side', () => {
   assert.ok(Math.abs(rs[0].d - rs[1].d) < 5);
 });
 
+test('real watts and kilos: up the Alpe the light climber goes faster; equal effort, as fast', () => {
+  for (const even of [false, true]) {
+    const rs = [new Ride({ ftp: 261, kg: 58, even, d: 2 }), new Ride({ ftp: 231, kg: 110, even })];
+    race(rs, 300, id => 0.95 * rs[id].ftp, { grade: 0.08 });
+    const gap = rs[0].d - rs[1].d;
+    assert.ok(even ? Math.abs(gap - 2) < 3 : gap > 400, `${even}: ${gap.toFixed(0)} m`);
+  }
+  // Company alone rides as I do: at my effort, as fast as I go.
+  const me = new Ride({ ftp: 261, kg: 58, together: false, d: 7.7 });
+  const company = new Company(['M'], { ftp: 261, kg: 58, even: false, random: seeded() });
+  for (let t = 0; t < 300; t += 0.1) {
+    company.step(0.1, { effort: 0.9, together: false, grade: 0.08, me: { id: 'me', d: me.d, v: me.v, off: me.off, pass: me.passing, power: me.power, ftp: me.ftp } });
+    me.step(0.1, { power: 0.9 * 261, grade: 0.08, others: company.seen() });
+  }
+  assert.ok(Math.abs(company.seen()[0].d - me.d) < 25, `${(company.seen()[0].d - me.d).toFixed(0)} m apart`);
+});
+
 test('kept together: a weak day stays in the group, who rides hardest leads', () => {
   const rs = [0, 1, 2].map(i => new Ride({ ftp: 260, kg: 75, together: true, d: 5 - i * 2.4 })); // from a standstill
   const legs = [230, 200, 110];
@@ -186,6 +214,12 @@ test('a workout gives each rider their own watts', () => {
   assert.equal(W.watts(260, a.p), 234);
   assert.equal(W.watts(180, a.p, { level: 0.95, adj: 0.9 }), Math.round(180 * 0.9 * 0.95 * 0.9));
   assert.ok(W.at(w, W.length(w) + 5).done);
+  // Above FTP the best minute of a ramp counts, from 100% to fully at 120%.
+  assert.equal(W.watts(250, 0.9, { map: 400 }), 225, 'under FTP: the FTP');
+  assert.equal(W.watts(250, 1.1, { map: 400 }), 303, 'half way');
+  assert.equal(W.watts(250, 1.25, { map: 400 }), 375, '125% of 0.75 × 400 W');
+  assert.equal(W.watts(250, 1.25), 313, 'without a ramp, the FTP');
+  assert.equal(W.watts(200, 2.96), 592, 'the last stair of the ramp');
   near(W.at(w, 240).p, 0.585, 0.001, 'half of the warm-up');
   assert.deepEqual([0.5, 0.7, 0.9, 1, 1.2, 1.3, 1.6].map(W.zone), [1, 2, 3, 4, 5, 6, 7]);
   assert.equal(W.elapsed({ pos: 10, at: 1000, run: true }, 6000), 15);
@@ -222,6 +256,52 @@ test('the heart rate ceiling eases the watts and gives them back', () => {
   assert.equal(g.x, 1);
   for (let i = 0; i < 60; i++) g.tick(0, 160);
   assert.equal(g.x, 1, 'no strap, no change');
+});
+
+test('the FTP until it is known: a level, allometric in the weight', () => {
+  assert.deepEqual([58, 75, 110].map(kg => W.ftpFor('some', kg)), [150, 180, 230], '2.4 W/kg at 75 kg, × (kg/75)^(2/3)');
+  assert.equal(W.ftpFor('race', 75), 295);
+  assert.equal(W.ftpFor('?', 75), 180, 'an unknown level is now and then');
+  assert.equal(W.rampFtp(347), 260);
+});
+
+test('the ramp test goes on until you stop, and counts only as ridden', () => {
+  const ramp = W.WORKOUTS.find(x => x.id === 'ramp');
+  assert.deepEqual(W.stairsOf(ramp), { from: 1, n: 42 });
+  assert.equal(ramp.steps[42].p, 2.96, 'no end at 164%: on to 296%');
+  assert.ok(W.isTest(ramp) && W.valid(ramp));
+  const a = W.startOf(ramp, 1);
+  const b = W.afterStairs(ramp);
+  assert.equal(b, 300 + 42 * 60);
+  assert.equal(W.testJump(ramp, a + 600, b), 'end', 'from the stairs to the cool-down: you could not go on');
+  assert.equal(W.testJump(ramp, 30, a), 'skip', 'past the warm-up');
+  assert.equal(W.testJump(ramp, a + 60, a + 240), 'skip', 'over stairs');
+  assert.equal(W.testJump(ramp, 30, b), 'skip', 'from the warm-up straight to the end');
+  assert.equal(W.testJump(ramp, a + 240, a + 60), null, 'back is no skip');
+  // An own version keeps its result while its stairs stay; changed, it is no test.
+  const own = { name: 'x', test: true, steps: [{ s: 600, p: [0.4, 0.6] }, ...ramp.steps.slice(1)] };
+  assert.ok(W.isTest(own));
+  assert.ok(W.isTest({ steps: W.expand(W.blocksOf(own.steps)) }), 'through the editor and back');
+  const changed = structuredClone(own);
+  changed.steps[5].p = 0.8;
+  assert.ok(!W.isTest(changed));
+  assert.ok(!W.isTest(W.WORKOUTS.find(x => x.id === 'sweet')));
+});
+
+test('the heart: a maximum from the age, the zones, and a power meter matched', () => {
+  assert.deepEqual([20, 40, 65].map(W.tanaka), [194, 180, 163]);
+  assert.deepEqual([100, 120, 140, 150, 170].map(b => W.hrZone(b, { max: 180 })), [1, 2, 3, 4, 5]);
+  assert.deepEqual([120, 135, 150, 157, 168].map(b => W.hrZone(b, { max: 180, lthr: 165 })), [1, 2, 3, 4, 5], 'of the threshold (Friel)');
+  // The meter reads 12 W more than the trainer: the trainer is told 12 W less.
+  const m = new W.PowerMatch();
+  for (let i = 0; i < 30; i++) m.tick(212 + (i % 3) - 1, 200);
+  near(m.off, 12, 0.5);
+  assert.equal(m.target(250), 238);
+  m.tick(0, 200);
+  near(m.off, 12, 0.5, 'not while freewheeling');
+  const wild = new W.PowerMatch();
+  for (let i = 0; i < 30; i++) wild.tick(400, 200);
+  assert.equal(wild.target(200), 150, 'at most a quarter');
 });
 
 test('a Zwift workout file', () => {

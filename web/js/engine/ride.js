@@ -19,8 +19,9 @@ const PASS_V = 0.9;       // m/s: how fast one goes to the front or the back of 
 const DROP_V = 0.95;      // of the group's speed, while dropping back
 
 export class Ride {
-  constructor({ ftp, kg, even = false, together = false, d = 0 }) {
-    Object.assign(this, { ftp, kg, even, together, d });
+  // eta: what of the watts reaches the wheel, DRIVE for a crank power meter.
+  constructor({ ftp, kg, even = false, together = false, d = 0, eta = 1 }) {
+    Object.assign(this, { ftp, kg, even, together, d, eta });
     this.v = 0;           // what the legs give
     this.speed = 0;       // how fast it goes: the group's speed, kept together
     this.cf = 1;          // the share of the wind that is left
@@ -39,7 +40,7 @@ export class Ride {
 
   // The rider the physics sees.
   get body() { return this.even ? EVEN.kg : this.kg; }
-  watts(p) { return this.even ? (p / this.ftp) * EVEN.ftp : p; }
+  watts(p) { return this.even ? (p / this.ftp) * EVEN.ftp : p * this.eta; }
 
   // How hard: of one's own FTP for equal effort, in watts otherwise.
   effort(power, ftp) { return this.even ? power / (ftp || this.ftp) : power; }
