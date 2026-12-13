@@ -67,7 +67,8 @@ class Sensors {
   // The watts come from a power meter at the crank or pedals: before the chain.
   get atCrank() { return this.own('meter', 'power') !== undefined; }
 
-  get ready() { return this.slots.trainer?.state === 'on' || !!this.demo; }
+  // Ready to ride: a trainer, or a power meter on a bike without a smart trainer.
+  get ready() { return this.slots.trainer?.state === 'on' || this.slots.meter?.state === 'on' || !!this.demo; }
   get controls() { return !!this.demo || !!this.slots.trainer?.control; }
 
   // Asks the browser for a device; must follow a tap. False when the

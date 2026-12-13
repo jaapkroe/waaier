@@ -22,7 +22,7 @@ export function home(app) {
     fill(el.querySelector('.me-slot'), h('button', { type: 'button', class: 'me-btn', onclick: app.me },
       h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }), h('span', {}, me.name || T('Instellingen', 'Settings'))));
     const left = unfinished();
-    const t = sensors.slots.trainer;
+    const t = sensors.slots.trainer || sensors.slots.meter; // pedals that measure ride too
     fill(foot,
       left && h('div', { class: 'board alert' }, h('p', {}, T(`Er staat nog een rit van ${fmt.time(left.rec.samples.length)} open.`, `There is an unfinished ride of ${fmt.time(left.rec.samples.length)}.`)),
         h('div', { class: 'row' }, btn(T('Bewaren', 'Save'), () => saveUnfinished(left), { cls: 'go' }), btn(T('Weggooien', 'Discard'), () => { store.set('live', undefined); refresh(); }))),

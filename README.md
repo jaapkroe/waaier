@@ -18,7 +18,7 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   threshold.
 - **Your trainer**: Bluetooth FTMS, or Tacx FE-C (which also hears your
   weight). Virtual gears for a trainer with one cog, and a power meter of your
-  own whose watts count.
+  own whose watts count, with a smart trainer or without one.
 - **Drafting**: up to 49% less wind in the line. Ride harder than the wheel,
   and you take the lead.
 - **Roads**: nine routes, among them the lap of the 2026 nationals, the Alpe

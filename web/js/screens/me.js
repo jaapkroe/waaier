@@ -205,7 +205,7 @@ const KINDS = () => [
   ['trainer', T('Trainer', 'Trainer'), T('Tacx, Wahoo, Elite en andere met Bluetooth', 'Tacx, Wahoo, Elite and others with Bluetooth')],
   ['hr', T('Hartslag', 'Heart rate'), T('Borstband, of een horloge dat zijn hartslag uitzendt', 'Chest strap, or a watch that broadcasts')],
   ['cadence', T('Trapfrequentie', 'Cadence'), T('Alleen nodig als je trainer die niet meet', 'Only if your trainer does not measure it')],
-  ['meter', T('Vermogensmeter', 'Power meter'), T('Pedalen of crank. Zijn watts tellen, en de trainer volgt ze', 'Pedals or crank. Its watts count, and the trainer follows them')],
+  ['meter', T('Vermogensmeter', 'Power meter'), T('Pedalen of crank. Zijn watts tellen; een slimme trainer volgt ze', 'Pedals or crank. Its watts count; a smart trainer follows them')],
 ];
 
 // What the devices did, to send along when something does not work.
@@ -242,7 +242,7 @@ export function sensorSheet(app) {
       supported() && KINDS().map(([kind, name, hint]) => {
         const s = sensors.slots[kind];
         const on = kind === 'trainer' && !s?.control ? T('Verbonden, zonder weerstand te regelen', 'Connected, resistance not controlled')
-          : kind === 'meter' && sensors.controls ? T('Verbonden: zijn watts tellen, de trainer volgt ze', 'Connected: its watts count, the trainer follows them') : T('Verbonden', 'Connected');
+          : kind === 'meter' ? (sensors.controls ? T('Verbonden: zijn watts tellen, de trainer volgt ze', 'Connected: its watts count, the trainer follows them') : T('Verbonden: zijn watts tellen', 'Connected: its watts count')) : T('Verbonden', 'Connected');
         const state = s && { connecting: T('Verbinden…', 'Connecting…'), on, lost: T('Geen verbinding, we proberen het steeds opnieuw. Trap even, dan wordt hij wakker.', 'No connection, we keep trying. Pedal to wake it up.') }[s.state];
         return h('div', { class: 'field' }, h('i', { class: 'lamp ' + (s?.state || '') }), h('span', { class: 'grow' }, h('b', {}, s ? s.name : name), h('small', {}, state || hint)),
           s ? btn(T('Loskoppelen', 'Disconnect'), () => sensors.forget(kind)) : btn(T('Verbinden', 'Connect'), () => pair(kind), { cls: kind === 'trainer' ? 'go' : '' }));

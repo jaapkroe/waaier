@@ -68,7 +68,8 @@ gear makes the slope less steep. Your speed still comes from your watts.
 **A power meter of your own** (Bluetooth Cycling Power) goes before the
 trainer's watts: it is recorded and moves you (η 0.97). In a workout the
 trainer is told the target less the meter's lead over the trainer (PowerMatch),
-averaged while pedalling over 20 s, at most a quarter of the target.
+averaged while pedalling over 20 s, at most a quarter of the target. On a
+bike without a smart trainer the meter alone is enough to ride.
 
 ## Together
 

@@ -15,8 +15,10 @@ const fake = kind => {
   const service = (id, chars) => ({ uuid: long(id), getCharacteristic: async c => { if (!chars[c]) throw new DOMException('No Characteristics matching', 'NotFoundError'); return chars[c]; } });
   const ftms = service(0x1826, kind === 'fec' ? {} : { [0x2ad2]: char(0, [0x44, 0, 0xb8, 0x0b, 180, 0, 215, 0], 250), [0x2ad9]: char(0) });
   const fec = service('6e40fec1-b5a3-f393-e0a9-e50e24dcca9e', { '6e40fec2-b5a3-f393-e0a9-e50e24dcca9e': char(0, [0xa4, 9, 0x4e, 5, 25, 7, 88, 0, 0, 0xfa, 0x60, 0x30, 0], 250), '6e40fec3-b5a3-f393-e0a9-e50e24dcca9e': char(0) });
-  const device = Object.assign(new EventTarget(), { name: 'Tacx Neo 2T' });
-  device.gatt = { connected: false, disconnect() { this.connected = false; }, connect: async () => { if (kind === 'deaf') await new Promise(() => {}); device.gatt.connected = true; return { getPrimaryServices: async () => [ftms, fec] }; } };
+  // Power pedals: Cycling Power only, 230 W.
+  const power = service(0x1818, { [0x2a63]: char(0, [0, 0, 230, 0], 250) });
+  const device = Object.assign(new EventTarget(), { name: kind === 'meter' ? 'Assioma' : 'Tacx Neo 2T' });
+  device.gatt = { connected: false, disconnect() { this.connected = false; }, connect: async () => { if (kind === 'deaf') await new Promise(() => {}); device.gatt.connected = true; return { getPrimaryServices: async () => (kind === 'meter' ? [power] : [ftms, fec]) }; } };
   Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; return device; } } });
 };
 
@@ -71,6 +73,22 @@ try {
     assert.deepEqual(r.errors, []);
     await r.ctx.close();
   }
+  // Power pedals on a bike without a smart trainer: enough to ride.
+  const m = await rider(b, 'Jaap', { ftp: 260 });
+  await m.page.evaluate(fake, 'meter');
+  await m.page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
+  await m.page.locator('.field', { hasText: 'Vermogensmeter' }).getByRole('button', { name: 'Verbinden' }).click({ noWaitAfter: true, timeout: 4000 });
+  await answers(m.page, 'meter');
+  await m.page.getByText('Verbonden: zijn watts tellen', { exact: true }).waitFor({ timeout: 5000 });
+  await m.page.keyboard.press('Escape');
+  await m.page.getByRole('button', { name: /Assioma/ }).waitFor({ timeout: 3000 });
+  await m.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await m.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await m.page.waitForFunction(() => document.querySelector('.power')?.textContent === '230', null, { timeout: 15000 });
+  assert.equal(await m.page.getByText(/^Geen trainer/).count(), 0);
+  assert.deepEqual(m.errors, []);
+  await m.ctx.close();
+  console.log('ok  power pedals alone: connected as a meter, Start, and their watts on the screen');
   const d = await rider(b, 'Jaap', { ftp: 260 });
   await d.page.getByRole('button', { name: /Trainer verbinden/ }).click();
   await d.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: 4000 });
