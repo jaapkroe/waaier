@@ -4,7 +4,7 @@ import { call } from './call.js';
 import { unpack } from './engine/route.js';
 import { net } from './net.js';
 import { home } from './screens/home.js';
-import { lobby } from './screens/lobby.js';
+import { askers, awaySheet, lobby, waitSheet } from './screens/lobby.js';
 import { photosSheet, profileSheet, sensorSheet } from './screens/me.js';
 import { rideScreen } from './screens/ride.js';
 import { list, summary } from './screens/rides.js';
@@ -91,6 +91,9 @@ net.on('joined', () => {
   net.profile(profile()); // a trainer may have come on meanwhile
   if (app.screen !== 'ride' && app.screen !== 'summary') go('lobby');
 });
+// My name, away: perhaps me, on a screen that is gone. Asked before I am in.
+net.on('away', m => { document.getElementById('note').classList.remove('show'); awaySheet('', m.away, ''); });
+net.on('wait', m => waitSheet(m.name));
 let was = null;
 net.on('room', () => {
   const r = net.room;
@@ -103,6 +106,7 @@ net.on('room', () => {
     finish();
   }
   if (!riding || app.session) was = { ride: r.ride, phase: r.phase };
+  askers(r);
   shown?.refresh?.();
 });
 // The route comes in a message of its own, before or after the state.
@@ -110,17 +114,22 @@ const sameRoute = r => !r.routeV || r.routeV === net.routeV;
 net.on('route', () => { if (net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) { start(false, net.room.plan, unpack(net.route)); was = { ride: net.room.ride, phase: 'ride' }; } shown?.refresh?.(); });
 net.on('rtc', m => call.rtc(m));
 net.on('lost', () => note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.'), { ms: 6000, kind: 'bad' }));
-net.on('error', ({ code, was: inRoom }) => {
+net.on('error', ({ code, was: inRoom, away, room }) => {
+  document.querySelectorAll('dialog').forEach(d => d.close()); // waiting for a yes, too
   note({
     unknown: T('Deze code bestaat niet (meer). Vraag je groep om een nieuwe.', 'That code does not exist (any more). Ask your group for a new one.'),
     full: T('De groep is vol: 8 rijders is het maximum.', 'The group is full: 8 riders is the maximum.'),
+    locked: T('De groep is op slot: er kan niemand nieuw bij.', 'The group is locked: nobody new can join.'),
     slow: T('Te vaak een verkeerde code. Probeer het over 10 minuten weer.', 'Too many wrong codes. Try again in 10 minutes.'),
     elsewhere: T('Je rijdt nu mee op een ander scherm.', 'You joined on another screen.'),
+    out: T('Je bent uit deze groep gezet.', 'You were removed from this group.'),
+    refused: T('Dat mocht niet: de host of coach zei nee, of de plek is er niet meer.', 'Not this time: the host or coach said no, or the place is gone.'),
   }[code] || code, { ms: 6000, kind: 'bad' });
-  store.set('room', undefined);
   if (inRoom) call.hangup(false);
   if (app.session && !app.session.solo) finish();
   else if (app.screen !== 'home') go('home');
+  // Full or locked: one of those away may be me, on another screen.
+  if (away.length && app.screen === 'home') awaySheet(room, away, code);
 });
 
 let ready = false;

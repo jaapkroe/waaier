@@ -54,7 +54,8 @@ export class Session {
     const again = live && !solo && live.code === net.code && live.ride === this.rideNo;
     this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), est: !me.ftp, kg: me.kg, name: this.title(), road: route?.name || '', code: solo ? '' : net.code });
     this.ride = new Ride({ ftp: myFtp(), kg: me.kg, even: !!plan.even, together: true, d: null });
-    this.from = again ? live.d : 0; // where the app was before it was reloaded
+    this.from = again ? live.d : solo ? 0 : net.from; // where the app was before it was reloaded, or the place taken over
+    net.from = 0;
     if (again) this.leadSecs = live.lead || 0;
     // A test is watched from the start, the countdown too: who comes in
     // past its first stairs missed them.

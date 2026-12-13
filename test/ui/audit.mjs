@@ -93,6 +93,20 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   for (const n of ['Christiaan', 'Bo', 'Marieke', 'Johannes']) friends.push(await rider(b, n, { ftp: 220, color: friends.length + 2 }, { path: code, width: 320, height: 300 }));
   await page.waitForFunction(() => document.querySelectorAll('.rider').length === 5);
   await see('lobby');
+  // What the host can do about a rider: the roles, the place, out.
+  await page.locator('.rider', { hasText: 'Christiaan' }).click(); await see('seat');
+  await tap('Uit de groep zetten'); await see('kick'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  // A screen gone: its rider, on another, asks for the place, and the host says yes.
+  await friends[3].ctx.close();
+  await page.waitForFunction(() => document.querySelectorAll('.rider.away').length === 1);
+  const again = await rider(b, 'Johannes', { ftp: 220, color: 5 }, { path: code, width, height });
+  const asks = again.page.getByRole('dialog', { name: 'Reed je al mee?' });
+  await asks.waitFor(); await look(again.page, 'away');
+  await asks.getByRole('button', { name: 'Johannes', exact: true }).click();
+  await again.page.getByRole('dialog', { name: 'Even wachten' }).waitFor(); await look(again.page, 'wait');
+  await page.getByRole('dialog', { name: 'Verder op een ander scherm?' }).waitFor(); await see('ask');
+  await tap('Ja, dat is Johannes'); await again.page.waitForSelector('.lobby');
+  friends[3] = again;
   // Two in the call, and the safety code they compare; then off again.
   await tap(/Bel mee/); await friends[0].page.getByRole('button', { name: /Bel mee/ }).click();
   await page.getByRole('button', { name: 'Vergelijk de veiligheidscode' }).waitFor({ timeout: 20000 });
@@ -100,6 +114,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Ophangen'); await friends[0].page.getByRole('button', { name: 'Ophangen' }).click();
   await page.getByRole('radio', { name: 'Training' }).click(); await sleep(200);
   await tap(/Start de rit/); await sleep(7500); await see('group-coach');
+  await tap('Niveau van Christiaan aanpassen'); await see('ride-rider'); await page.keyboard.press('Escape');
   errors = errors.concat(r.errors, ...friends.map(f => f.errors));
   for (const f of [...friends, r]) await f.ctx.close();
 

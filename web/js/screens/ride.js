@@ -14,6 +14,7 @@ import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
 import { World3D, detail3d, worldOf } from '../view/world3d.js';
 import { bars } from './graphs.js';
+import { lockToggle, seatActs } from './lobby.js';
 
 const MINE = 0.75; // m right of the middle: where I ride on the path
 const STAND = 1.5;  // of FTP: a rider stands on the pedals from here
@@ -141,12 +142,20 @@ export function rideScreen(app) {
 
   // ---------- slow things: buttons, faces; when the room or the call changes ----------
 
-  const riderSheet = r => sheet(r.name, draw => {
+  // The host and the coach: the roles, the places, the lock, during the ride too.
+  const boss = () => !s.solo && !!s.room && (s.room.host === s.you || s.room.coach === s.you);
+  const riderSheet = was => sheet(was.name, (draw, close) => {
+    const r = s.room?.riders.find(x => x.id === was.id) || was; // as it is now: away, asked for
     const adj = s.clock.adj?.[r.id] || 1;
-    return [h('p', {}, T('Maak het voor één rijder zwaarder of lichter. Iedereen ziet alleen zijn eigen watts.', 'Make it harder or easier for one rider. Everyone sees only their own watts.')),
-      h('div', { class: 'field' }, h('b', {}, T(`Niveau van ${r.name}`, `Level of ${r.name}`)), stepper(r.name, fmt.pct(adj), x => { s.op('adj', Math.round((adj + x * 0.05) * 100) / 100, r.id); setTimeout(draw, 150); })),
+    return [s.leads && s.workout && [
+      h('p', {}, T('Maak het voor één rijder zwaarder of lichter. Iedereen ziet alleen zijn eigen watts.',
+        'Make it harder or easier for one rider. Everyone sees only their own watts.')),
+      h('div', { class: 'field' }, h('b', {}, T(`Niveau van ${r.name}`, `Level of ${r.name}`)),
+        stepper(r.name, fmt.pct(adj), x => { s.op('adj', Math.round((adj + x * 0.05) * 100) / 100, r.id); setTimeout(draw, 150); })),
       // A guessed FTP is often off: the coach is the one to see it.
-      r.est && h('p', { class: 'hint' }, T(`De FTP van ${r.name} is geschat: ${r.ftp} W. Te zwaar of te licht? Dan helpt dit.`, `${r.name}’s FTP is estimated: ${r.ftp} W. Too hard or too easy? This helps.`))];
+      r.est && h('p', { class: 'hint' }, T(`De FTP van ${r.name} is geschat: ${r.ftp} W. Te zwaar of te licht? Dan helpt dit.`,
+        `${r.name}’s FTP is estimated: ${r.ftp} W. Too hard or too easy? This helps.`))],
+    boss() && [h('h3', {}, T('In de groep', 'In the group')), seatActs(s.room, r, close), lockToggle(s.room, () => setTimeout(draw, 150))]];
   });
   // A ceiling of the heart rate is a share of each rider's maximum (hr), or
   // of their threshold heart rate (lt), which may go a little over it. Which
@@ -213,8 +222,12 @@ export function rideScreen(app) {
       fill(faces, order.map(r => {
         const v = call.video(r.id);
         const mineTile = r.id === s.you;
-        const tap = mineTile || (s.leads && !!s.workout && !s.solo);
-        const f = h(tap ? 'button' : 'div', { type: tap ? 'button' : null, class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : ''), 'data-id': r.id, style: { '--c': JERSEYS[r.color], '--on': inkOn(JERSEYS[r.color]) }, 'aria-label': mineTile ? T('Jij: instellingen', 'You: settings') : tap ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`) : null, onclick: mineTile ? settings : tap ? () => riderSheet(r) : null },
+        const level = s.leads && !!s.workout && !s.solo;
+        const tap = mineTile || level || boss();
+        const label = mineTile ? T('Jij: instellingen', 'You: settings') : level ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`)
+          : tap ? T(`${r.name}: rol en plek`, `${r.name}: role and place`) : null;
+        const f = h(tap ? 'button' : 'div', { type: tap ? 'button' : null, class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : ''), 'data-id': r.id,
+          style: { '--c': JERSEYS[r.color], '--on': inkOn(JERSEYS[r.color]) }, 'aria-label': label, onclick: mineTile ? settings : tap ? () => riderSheet(r) : null },
           h('div', { class: 'shot' + (mineTile ? ' self' : '') }, v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(r.name || '').trim()][0] || '?').toUpperCase()), r.call && !r.call.mic && icon('micOff')),
           h('div', { class: 'cap' }, h('b', {}, h('span', {}, mineTile ? T('Jij', 'You') : r.name), r.id === room.coach && h('em', {}, 'Coach'), mineTile && icon('tune')), h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : '')));
         v?.play().catch(() => {});

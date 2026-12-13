@@ -4,23 +4,53 @@ import { store } from './store.js';
 
 const handlers = {};
 let ws = null;
-let want = null;   // {code, rider}: the room to be in
+let want = null;   // {code, rider, as, fresh}: the room to be in, and the place asked for there, or none
 let tries = 0;
 let offset = null; // the server's clock minus ours, ms
 let trip = Infinity;
 
+// Who I am: a random key of this browser, the same in every tab, never
+// shown to the others. The host's and the coach's roles are the person's.
+const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+const person = store.get('person') || hex(16);
+store.set('person', person);
+
+// My place in the room, {code, key}: the tab's own, so two tabs are two
+// riders, and a reload keeps its place. It was the browser's before.
+const seat = {
+  get() { try { return JSON.parse(sessionStorage.getItem('waaier.seat')) ?? undefined; } catch { return undefined; } },
+  set(v) { try { if (v) sessionStorage.setItem('waaier.seat', JSON.stringify(v)); else sessionStorage.removeItem('waaier.seat'); } catch { /* not kept */ } },
+};
+if (store.get('room')) { if (!seat.get()) seat.set(store.get('room')); store.set('room', undefined); }
+
 export const net = {
   room: null, you: '', code: '', ice: [], route: null, routeV: 0, online: false,
+  from: 0, // where on the road a place taken over on another screen was
   on(t, fn) { handlers[t] = fn; },
   now: () => Date.now() + (offset || 0),
 
-  // code '' opens a new room.
-  join(code, rider) { this.drop(); want = { code, rider }; tries = 0; connect(); },
-  leave() { send({ t: 'leave' }); store.set('room', undefined); this.drop(); },
-  drop() { want = null; ws?.close(); ws = null; this.room = null; this.code = ''; this.route = null; this.routeV = 0; this.online = false; spots.clear(); },
+  // code '' opens a new room. as: the place of a rider who is away, to ride
+  // on in from this screen, once the host or coach says yes.
+  join(code, rider, as = '') { this.drop(); want = { code, rider, as }; tries = 0; connect(); },
+  // Riders who are away have my name (away): one of them (as), or someone new ('').
+  ask(as) { if (!want) return; Object.assign(want, { as, fresh: !as }); if (ws?.readyState === 1) hello(ws); },
+  leave() { send({ t: 'leave' }); seat.set(undefined); this.drop(); },
+  drop() { want = null; ws?.close(); ws = null; this.room = null; this.code = ''; this.route = null; this.routeV = 0; this.online = false; this.from = 0; spots.clear(); },
   send,
   profile(rider) { if (want) want.rider = rider; send({ t: 'me', rider }); },
 };
+
+// A duplicated tab has a copy of the other's place: the one that had it
+// keeps it, this one comes in as a rider of its own.
+const tabs = globalThis.BroadcastChannel ? new BroadcastChannel('waaier.seat') : null;
+if (tabs) {
+  tabs.onmessage = ({ data }) => {
+    const k = seat.get()?.key;
+    if (k && data.ask === k) tabs.postMessage({ mine: k });
+    else if (k && data.mine === k && !net.online) seat.set(undefined);
+  };
+  if (seat.get()) tabs.postMessage({ ask: seat.get().key });
+}
 
 function send(m) { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); }
 const emit = (t, m) => handlers[t]?.(m);
@@ -28,9 +58,7 @@ const emit = (t, m) => handlers[t]?.(m);
 function connect() {
   const s = (ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'));
   s.onopen = () => {
-    const mine = store.get('room');
-    const code = net.code || want.code;
-    s.send(JSON.stringify({ t: 'join', code, key: mine?.code === code ? mine.key : '', rider: want.rider }));
+    hello(s);
     trip = Infinity;
     ping(s);
   };
@@ -40,6 +68,14 @@ function connect() {
     if (net.online) { net.online = false; emit('lost'); }
     setTimeout(() => { if (s === ws && want) connect(); }, Math.min(8000, 500 * 2 ** tries++));
   };
+}
+
+// Into the room: with my place's key when I have one there.
+function hello(s) {
+  const mine = seat.get();
+  const code = net.code || want.code;
+  const key = mine?.code === code ? mine.key : '';
+  s.send(JSON.stringify({ t: 'join', code, key, person, rider: want.rider, ...(want.as ? { as: want.as } : {}), ...(want.fresh ? { new: true } : {}) }));
 }
 
 function ping(s) {
@@ -59,8 +95,14 @@ function hear(m) {
     case 'joined':
       tries = 0;
       Object.assign(net, { you: m.you, code: m.code, ice: m.ice, online: true });
-      store.set('room', { code: m.code, key: m.key });
-      emit('joined');
+      seat.set({ code: m.code, key: m.key });
+      emit('joined', m);
+      return;
+    case 'seat': // yes: the place asked for is mine, from where it was on the road
+      seat.set({ code: m.code, key: m.key });
+      want.as = '';
+      net.from = m.d || 0;
+      hello(ws);
       return;
     case 'room':
       offset ??= m.now - Date.now();
@@ -72,8 +114,10 @@ function hear(m) {
     case 'pack': pack(m.r); return;
     case 'error': {
       const was = net.online;
+      const room = want?.code || net.code;
       net.drop();
-      emit('error', { code: m.code, was });
+      seat.set(undefined);
+      emit('error', { code: m.code, was, away: m.away || [], room });
       return;
     }
     default: emit(m.t, m);

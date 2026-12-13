@@ -1,9 +1,10 @@
 // A group of three, in three browsers: the lobby, the call, a workout with a
-// coach, a route with drafting, a lost connection, the results. About two
-// minutes: node test/ui/group.mjs [folder for screenshots]
+// coach, a route with drafting, a lost connection, the results; the roles
+// handed over, two tabs, a place taken up on another screen, one put out.
+// About three minutes: node test/ui/group.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
+import { URL, demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -145,6 +146,74 @@ try {
   console.log(`ok  drafting on the route, and ${name} pushed to the front`);
   await sleep(1200);
   await shot(who, 'attack-' + name);
+
+  // The roles during the ride: the coach hands hers to Bram, the host his to Sanne.
+  const ids = Object.fromEntries(await peek(a.page, '(app, net) => net.room.riders.map(r => [r.name, r.id])'));
+  const tile = (r, id) => r.page.locator(`.faces .tile[data-id="${id}"]`);
+  const dialog = r => r.page.locator('dialog[open]').last();
+  await tile(s, ids.Bram).click();
+  await shot(s, 'rider-sheet-sideways');
+  await dialog(s).getByRole('button', { name: 'Maak Bram coach' }).click();
+  for (const r of all) await until(`${r.name} sees Bram coach`, () => peek(r.page, `(app, net) => net.room.coach === '${ids.Bram}'`));
+  await tile(a, ids.Sanne).click();
+  await dialog(a).getByRole('button', { name: 'Maak Sanne host' }).click();
+  await until('Sanne hosts', () => peek(s.page, `(app, net) => net.room.host === '${ids.Sanne}'`));
+  await until('Jaap no longer leads', async () => (await a.page.locator('.faces button.tile:not(.mine)').count()) === 0);
+  console.log('ok  in the ride the coach hands her role over, the host his');
+
+  // Two tabs of one browser are two riders; a reload keeps its place, and a
+  // duplicated tab, with a copy of the other's place, takes a new one.
+  const tab = async (seat = null) => {
+    const p = await c.ctx.newPage();
+    p.on('pageerror', e => c.errors.push(`Bram, another tab: ${e.stack || e.message}`));
+    if (seat) await p.addInitScript(v => sessionStorage.setItem('waaier.seat', v), seat);
+    await p.goto(URL + code);
+    await until('another tab in the room', () => peek(p, '(app, net) => net.online && !!app.session'));
+    return p;
+  };
+  const you = p => peek(p, '(app, net) => net.you');
+  const other = await tab();
+  const two = await you(other);
+  await other.reload();
+  await until('the reload in its place', async () => (await peek(other, '(app, net) => net.online')) && (await you(other)) === two);
+  const copy = await tab(await c.page.evaluate(() => sessionStorage.getItem('waaier.seat')));
+  const three = await you(copy);
+  assert.equal(new Set([ids.Bram, two, three]).size, 3, 'three tabs, three places');
+  assert.ok(await peek(c.page, `(app, net) => net.online && net.you === '${ids.Bram}' && net.room.riders.length === 5`), 'the first tab keeps its place');
+  await copy.close();
+  await until('the copy away', () => peek(s.page, `(app, net) => net.room.riders.some(r => r.id === '${three}' && !r.on)`));
+  await tile(s, three).click();
+  await dialog(s).getByRole('button', { name: 'Plek vrijgeven' }).click();
+  await until('its place free', () => peek(a.page, `(app, net) => !net.room.riders.some(r => r.id === '${three}')`));
+  console.log('ok  two tabs, two places; a reload keeps its own, a duplicated tab takes a new one; a place freed');
+
+  // The second tab's screen is gone; Bram goes on on another: asks for his
+  // place, the host says yes, and he rides on in it.
+  await other.close();
+  await until('the second tab away', () => peek(s.page, `(app, net) => net.room.riders.some(r => r.id === '${two}' && !r.on)`));
+  const laptop = await rider(b, 'Bram', { ftp: 310, kg: 84, color: 1, maxhr: 180 }, { path: code, width: 1180, height: 820, set });
+  all.push(laptop);
+  await laptop.page.getByRole('dialog', { name: 'Reed je al mee?' }).getByRole('button', { name: 'Bram', exact: true }).click();
+  await laptop.page.getByRole('dialog', { name: 'Even wachten' }).waitFor();
+  const ask = s.page.getByRole('dialog', { name: 'Verder op een ander scherm?' });
+  await ask.waitFor();
+  await shot(s, 'ask-sideways');
+  await ask.getByRole('button', { name: 'Ja, dat is Bram' }).click();
+  await until('the laptop in that place', async () => (await peek(laptop.page, '(app, net) => net.online && !!app.session')) && (await you(laptop.page)) === two, 20000);
+  await until('the coach\'s question gone too', async () => (await c.page.getByRole('dialog', { name: 'Verder op een ander scherm?' }).count()) === 0);
+  console.log('ok  a screen gone: its rider asks for the place on another, and rides on in it');
+
+  // Out: the host puts Jaap out, and he cannot come back.
+  await tile(s, ids.Jaap).click();
+  await dialog(s).getByRole('button', { name: 'Uit de groep zetten' }).click();
+  await dialog(s).getByRole('button', { name: 'Ja, zet Jaap eruit' }).click();
+  await until('Jaap out', () => peek(s.page, `(app, net) => !net.room.riders.some(r => r.id === '${ids.Jaap}')`));
+  const noteOf2 = p => p.evaluate(() => document.getElementById('note').textContent);
+  await until('Jaap hears it', async () => (await noteOf2(a.page)) === 'Je bent uit deze groep gezet.');
+  await until('Jaap off the road', () => peek(a.page, '(app, net) => !app.session && !net.online'));
+  await a.page.goto(URL + code);
+  await until('Jaap kept out', async () => (await noteOf2(a.page)) === 'Je bent uit deze groep gezet.' && !(await peek(a.page, '(app, net) => net.online')));
+  console.log('ok  the host puts one out, who cannot come back');
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites: no photos unless chosen');
   console.log('ok  no errors in any browser, and nothing asked of another site');

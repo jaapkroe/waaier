@@ -5,7 +5,7 @@ import { build, pack, parseGpx, unpack } from '../engine/route.js';
 import { WORKOUTS, fromZwo, length, load, watts } from '../engine/workout.js';
 import { leaveRoom } from '../main.js';
 import { net } from '../net.js';
-import { myFtp } from '../session.js';
+import { myFtp, profile } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, fill, fmt, h, icon, lang, note, sheet, stepper, toggle } from '../ui.js';
 import { editor } from './editor.js';
@@ -167,7 +167,12 @@ export function lobby(app) {
         h('div', { class: 'col' },
           h('div', { class: 'board invite' }, h('span', {}, h('small', {}, T('Code om mee te doen', 'Code to join')), h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)), btn(T('Deel link', 'Share link'), () => share(r.code), { ic: 'share', cls: 'go' })),
           h('div', { class: 'echelon' }, r.riders.map((p, i) => riderRow(p, i, r, boss))),
+          r.riders.filter(p => p.ask).map(p => h('p', { class: 'hint' },
+            T(`${p.ask} vraagt om de plek van ${p.name}, op een ander scherm.`, `${p.ask} asks for ${p.name}’s place, on another screen.`))),
           r.riders.length < 2 && h('p', { class: 'hint' }, T('Je bent de eerste. Deel de link, dan sluiten de anderen achter je aan.', 'You are the first. Share the link and the others line up behind you.')),
+          // Once the others are there: nobody new.
+          boss ? (r.riders.length > 1 || r.locked) && h('div', { class: 'board' }, lockToggle(r))
+            : r.locked && h('p', { class: 'hint' }, T('De groep is op slot: er komt niemand nieuw bij.', 'The group is locked: nobody new joins.')),
           callRow()),
         h('div', { class: 'col' },
           h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding, set, setRoad: (id, p) => { set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); } })),
@@ -185,7 +190,7 @@ export function lobby(app) {
 
 function riderRow(p, i, r, boss) {
   const what = p.id === r.coach ? T('Coach', 'Coach') : '';
-  return h('button', { type: 'button', class: 'rider' + (p.on ? '' : ' away'), style: { '--i': i, '--c': JERSEYS[p.color] }, disabled: !boss, onclick: () => coachSheet(r) },
+  return h('button', { type: 'button', class: 'rider' + (p.on ? '' : ' away'), style: { '--i': i, '--c': JERSEYS[p.color] }, disabled: !boss, onclick: () => seatSheet(r, p) },
     h('span', { class: 'face', 'data-face': p.id }, h('i', { class: 'jersey' })), h('span', { class: 'grow' }, h('b', {}, p.name + (p.id === net.you ? T(' (jij)', ' (you)') : '')), h('small', {}, !p.on ? T('Even weg', 'Away') : p.ready ? T('Trainer klaar', 'Trainer ready') : T('Zonder trainer', 'No trainer'))), what && h('em', {}, what));
 }
 
@@ -221,6 +226,76 @@ export function coachSheet(r) {
     r.riders.map(p => btn(p.name, () => { net.send({ t: 'coach', id: p.id }); close(); }, { cls: 'wide' + (p.id === r.coach ? ' go' : '') })),
     btn(T('Geen coach', 'No coach'), () => { net.send({ t: 'coach', id: '' }); close(); }, { cls: 'wide' + (r.coach ? '' : ' go') }),
   ]);
+}
+
+// ---------- the roles and the places: the host's and the coach's ----------
+
+const seatSheet = (r, p) => sheet(p.name, (_, close) => seatActs(r, p, close));
+
+// What the host or coach can do about one rider (p): make them coach, or
+// host; free the place of one who is away, put out one who is here; and say
+// yes or no to who asks for the place, on another screen.
+export function seatActs(r, p, close) {
+  const mine = p.id === net.you;
+  const say = m => { net.send(m); close(); };
+  return [
+    p.ask && h('div', { class: 'board alert' },
+      h('p', {}, T(`${p.ask} vraagt om de plek van ${p.name}, om verder te rijden op een ander scherm.`, `${p.ask} asks for ${p.name}’s place, to ride on on another screen.`)),
+      btn(T(`Ja, dat is ${p.name}`, `Yes, that is ${p.name}`), () => say({ t: 'let', id: p.id, ok: true }), { cls: 'go wide' }),
+      btn(T('Nee', 'No'), () => say({ t: 'let', id: p.id, ok: false }), { cls: 'wide' })),
+    p.id === r.coach ? btn(T('Geen coach meer', 'No coach any more'), () => say({ t: 'coach', id: '' }), { cls: 'wide' })
+      : btn(T(`Maak ${p.name} coach`, `Make ${p.name} the coach`), () => say({ t: 'coach', id: p.id }), { ic: 'target', cls: 'wide' }),
+    r.host === net.you && !mine && p.on && btn(T(`Maak ${p.name} host`, `Make ${p.name} the host`), () => say({ t: 'host', id: p.id }), { cls: 'wide' }),
+    !p.on ? [btn(T('Plek vrijgeven', 'Free the place'), () => say({ t: 'free', id: p.id }), { ic: 'trash', cls: 'wide' }),
+      h('p', { class: 'hint' }, T(`Komt ${p.name} terug, dan als nieuwe rijder.`, `If ${p.name} comes back, it is as a new rider.`))]
+      : !mine && p.id !== r.host && btn(T('Uit de groep zetten', 'Remove from the group'), () => sheet(T(`${p.name} uit de groep zetten?`, `Remove ${p.name}?`), (_, back) => [
+        h('p', {}, T(`${p.name} kan dan niet meer terug in deze groep. Zet de groep ook op slot, dan komt er niemand nieuw bij.`,
+          `${p.name} then cannot come back into this group. Lock the group too, and nobody new joins.`)),
+        btn(T('Nee, laat maar', 'No, leave it'), back, { cls: 'wide big' }),
+        btn(T(`Ja, zet ${p.name} eruit`, `Yes, remove ${p.name}`), () => { back(); say({ t: 'kick', id: p.id }); }, { cls: 'wide danger' }),
+      ]), { cls: 'wide danger' }),
+  ];
+}
+
+// The room on lock: nobody new comes in; who was there comes back.
+export const lockToggle = (r, then) => toggle(T('Groep op slot', 'Lock the group'),
+  T('Niemand nieuw komt erbij. Wie al meereed, kan terug.', 'Nobody new joins. Who rode along can come back.'),
+  r.locked, v => { net.send({ t: v ? 'lock' : 'unlock' }); then?.(); });
+
+// A phone died, and its rider goes on here: which of the riders who are
+// away is it? why: 'full' or 'locked', or '' when my name is among them,
+// before I am in: then closed, I come in as someone new.
+export function awaySheet(code, away, why) {
+  let picked = false;
+  const pick = id => { picked = true; if (why) net.join(code, profile(), id); else net.ask(id); };
+  const d = sheet(T('Reed je al mee?', 'Were you riding already?'), (_, close) => [
+    h('p', {}, why === 'full' ? T('De groep is vol. ', 'The group is full. ') : why === 'locked' ? T('De groep is op slot. ', 'The group is locked. ') : '',
+      T('Reed je mee op een ander scherm, dat weg is? Kies je naam: dan rij je verder op je plek, als de host of coach ja zegt.',
+        'Were you riding on another screen, which is gone? Pick your name: you ride on in your place, once the host or coach says yes.')),
+    away.map(p => btn(p.name, () => { close(); pick(p.id); }, { cls: 'wide' })),
+    btn(why ? T('Nee', 'No') : T('Nee, ik ben nieuw', 'No, I am new'), close, { cls: 'wide quiet' }),
+  ]);
+  d.addEventListener('close', () => { if (!picked && !why) net.ask(''); });
+}
+
+// Asked: until the host or coach says yes or no. Closed, I ask no more.
+export function waitSheet(name) {
+  const d = sheet(T('Even wachten', 'One moment'), (_, close) => [
+    h('p', {}, T(`Je vraagt om de plek van ${name}. De host of coach ziet het en zegt ja of nee.`, `You ask for ${name}’s place. The host or coach sees it and says yes or no.`)),
+    btn(T('Niet meer vragen', 'Stop asking'), close, { cls: 'wide' }),
+  ]);
+  d.addEventListener('close', () => { if (!net.online) net.drop(); });
+}
+
+// Someone asks for a place: the host and the coach are asked, once each
+// time; answered, by the one or the other, the question goes.
+const asked = new Map(); // the place and who asks for it → the sheet
+export function askers(r) {
+  for (const [k, d] of asked) if (!r.riders.some(p => p.id + p.ask === k)) { d.close(); asked.delete(k); }
+  if (r.host !== net.you && r.coach !== net.you) return;
+  for (const p of r.riders.filter(x => x.ask && !asked.has(x.id + x.ask))) {
+    asked.set(p.id + p.ask, sheet(T('Verder op een ander scherm?', 'On another screen?'), (_, close) => seatActs(r, p, close).slice(0, 1)));
+  }
 }
 
 async function share(code) {

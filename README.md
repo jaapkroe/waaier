@@ -12,6 +12,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   to compare.
 - **A coach**: makes it harder or easier for everyone or for one rider, goes
   to the next step, sets a cadence, caps the heart rate. The coach need not ride.
+- **Places and roles**: who drops out comes back to their place and role,
+  also on another screen when a phone dies. The host or coach hands a role
+  over, frees a place, puts someone out, or locks the group.
 - **Your own watts**: workouts go by your FTP; until you set it, a guess
   from your level and weight, marked as one. The FTP test (a ramp) goes on
   until you cannot. Your heart rate from your maximum, your age or your
