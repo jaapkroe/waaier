@@ -1,6 +1,6 @@
 // A club and more than the room holds, in two browsers and four bare
 // sockets: a fixed name and link, a ride each week, a newcomer who watches,
-// levels set before the start, the club on the home screen.
+// levels set before the start, the club on the home screen; an open ride.
 // About a minute: node test/ui/club.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -96,6 +96,24 @@ try {
   await l.page.getByRole('dialog', { name: 'Reed je al mee?' }).getByRole('button', { name: 'Kijk mee, zonder fiets' }).click();
   await until('back in the club', () => l.page.evaluate(() => !!document.querySelector('.lobby') && location.pathname === '/c/wtc-de-waaier'));
   console.log('ok  the club on the home screen, with its next ride, and back in');
+
+  // An open ride: on the home screen of anyone on this server.
+  const o = await rider(b, 'Bram', { ftp: 310, color: 1 }, { set, width: 390, height: 844 });
+  all.push(o);
+  await o.page.getByRole('button', { name: /Samen rijden/ }).click();
+  await o.page.waitForSelector('.code');
+  await o.page.getByRole('switch', { name: /Open rit/ }).click();
+  await until('open', () => peek(o.page, '(app, net) => net.room.open'));
+  const m = await rider(b, 'Mila', { ftp: 200, color: 6 }, { set, width: 390, height: 844 });
+  all.push(m);
+  const line = m.page.locator('.home-foot .club', { hasText: 'De groep van Bram' });
+  await line.waitFor();
+  assert.match(await line.textContent(), / · 1 van 5 · in de lobby$/);
+  await shot(m, 'open-home');
+  await line.click();
+  await until('Mila with Bram', () => peek(o.page, '(app, net) => net.room.riders.length === 2'));
+  assert.match(await m.page.textContent('.lobby'), /Open rit: iedereen op deze server ziet de groep/);
+  console.log('ok  an open ride: on the home screen, joined without a code');
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
   console.log('ok  no errors in any browser, and nothing asked of another site');

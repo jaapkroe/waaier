@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -12,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +29,7 @@ const (
 	maxWatchers = 4                // who watch or coach, without a place on the road
 	maxMessage  = 400 << 10        // a long GPX route is the largest
 	maxConnsIP  = 40               // a club in one hall shares one address: its riders, watchers and a tab or two
+	maxListed   = 30               // open rides on the list (hub.list)
 	msgRate     = 30               // messages a second, for one connection
 	missesPer   = 10 * time.Minute // wrong codes are counted over this long
 	maxMisses   = 25               // ... and this many is guessing
@@ -121,6 +124,32 @@ func (h *hub) name(r *room, name string) bool {
 	h.rooms[name] = r
 	h.clubs++
 	return true
+}
+
+// list: the open rides, most riders first. The rooms are copied out first:
+// a room's lock comes before the hub's, never after.
+func (h *hub) list() []map[string]any {
+	out := []map[string]any{}
+	if h.cfg.NoOpen {
+		return out
+	}
+	h.mu.Lock()
+	rooms := make([]*room, 0, len(h.rooms))
+	for k, r := range h.rooms {
+		if k == r.code { // a club's is there under its name too
+			rooms = append(rooms, r)
+		}
+	}
+	h.mu.Unlock()
+	for _, r := range rooms {
+		if e := r.listed(); e != nil {
+			out = append(out, e)
+		}
+	}
+	slices.SortFunc(out, func(a, b map[string]any) int {
+		return cmp.Or(cmp.Compare(b["riders"].(int), a["riders"].(int)), cmp.Compare(a["code"].(string), b["code"].(string)))
+	})
+	return out[:min(len(out), maxListed)]
 }
 
 func (h *hub) find(code string) *room {

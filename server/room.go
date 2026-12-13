@@ -174,6 +174,8 @@ type room struct {
 	club   string             // a club's name: at /c/<name>, and it stays when empty
 	when   *when              // ... and its ride each week
 	idle   bool               // ... asleep: nobody there for a while
+	open   bool               // listed for everyone on this server (hub.list), to join without a code
+	named  string             // the route's name, for that list
 }
 
 func newRoom(h *hub, code string) *room {
@@ -193,6 +195,7 @@ func (r *room) state() []byte {
 	return mustJSON(map[string]any{"t": "room", "now": time.Now().UnixMilli(), "room": map[string]any{
 		"code": r.code, "riders": r.riders, "host": r.host, "coach": r.coach, "phase": r.phase, "ride": r.ride,
 		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "locked": r.locked, "club": r.club, "when": r.when,
+		"open": r.open,
 	}})
 }
 
@@ -500,6 +503,7 @@ func (c *client) handle(m *message) {
 		}
 		r.route = m.Route
 		r.routeV++
+		r.named = routeName(m.Route)
 		r.all(r.state())
 		r.all(r.routeMsg())
 		return
@@ -555,6 +559,11 @@ func (c *client) handle(m *message) {
 			return
 		}
 		r.when = m.When
+	case "open": // on the list of open rides, or off it; never when the server says no
+		if !boss || r.hub.cfg.NoOpen {
+			return
+		}
+		r.open = m.Ok
 	case "lock", "unlock":
 		if !boss {
 			return
@@ -655,6 +664,65 @@ func (r *room) turn(m *message) bool {
 		return false
 	}
 	return true
+}
+
+// listed: what the list of open rides shows of this room; nil when it is
+// not open, or locked, or full, or nobody is there (but a club's, asleep,
+// which has a ride each week). Names come as people typed them.
+func (r *room) listed() map[string]any {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	on := 0
+	for _, p := range r.riders {
+		if p.On && !p.Watch {
+			on++
+		}
+	}
+	if !r.open || r.locked || r.count(false) >= r.limit(false) || on == 0 && r.club == "" {
+		return nil
+	}
+	var plan struct {
+		Mode    string `json:"mode"`
+		Route   string `json:"route"`
+		Workout struct {
+			Name string `json:"name"`
+		} `json:"workout"`
+	}
+	json.Unmarshal(r.plan, &plan)
+	e := map[string]any{"code": cmp.Or(r.club, r.code), "club": r.club, "when": r.when, "riders": on, "max": r.limit(false), "ride": r.phase == "ride"}
+	if h := r.byID(r.host); h != nil {
+		e["host"] = h.Name
+	}
+	if plan.Route != "open" && r.named != "" {
+		e["route"] = r.named
+	}
+	if plan.Mode == "workout" {
+		e["workout"] = short(plan.Workout.Name, 40)
+	}
+	return e
+}
+
+// routeName: the name a route carries (pack, in route.js).
+func routeName(b json.RawMessage) string {
+	var x struct {
+		Name string `json:"name"`
+	}
+	json.Unmarshal(b, &x)
+	return short(x.Name, 40)
+}
+
+// short: printable, trimmed, at most n characters.
+func short(s string, n int) string {
+	s = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, s))
+	if r := []rune(s); len(r) > n {
+		s = string(r[:n])
+	}
+	return s
 }
 
 func (r *room) routeMsg() []byte {

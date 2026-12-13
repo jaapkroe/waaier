@@ -19,7 +19,14 @@ export function home(app) {
       sign(T('Alleen rijden', 'Ride alone'), T('Training of route, ook met rijmaatjes', 'Workout or route, with company if you like'), () => soloSheet(app))),
     foot);
 
+  // The open rides on this server: to join without a code.
+  let open = [];
+  let looked = false;
+  const look = () => fetch('/api/open').then(r => (r.ok ? r.json() : [])).then(x => { open = x; refresh(); }).catch(() => {});
+  const every = setInterval(() => app.config.open && look(), 20000);
+
   const refresh = () => {
+    if (app.config.open && !looked) { looked = true; look(); }
     fill(el.querySelector('.me-slot'), h('button', { type: 'button', class: 'me-btn', onclick: app.me },
       h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }), h('span', {}, me.name || T('Instellingen', 'Settings'))));
     const left = unfinished();
@@ -30,6 +37,9 @@ export function home(app) {
       // The clubs ridden with: to their room, and when they ride next.
       clubs.all().map(c => h('button', { type: 'button', class: 'board line club', onclick: () => app.open(c.name) }, icon('flag'),
         h('span', { class: 'grow' }, h('b', {}, c.name), h('small', {}, c.when ? nextText(c.when) : T('Naar de clubrit', 'To the club ride'))))),
+      open.length > 0 && h('h2', { class: 'foot-head' }, T('Open ritten', 'Open rides')),
+      open.map(o => h('button', { type: 'button', class: 'board line club', onclick: () => app.open(o.code) }, icon('play'),
+        h('span', { class: 'grow' }, h('b', {}, o.club || (o.host ? T(`De groep van ${o.host}`, `${o.host}’s group`) : T('Een groep', 'A group'))), h('small', {}, openText(o))))),
       h('button', { type: 'button', class: 'board line first', onclick: app.sensors }, h('i', { class: 'lamp ' + (t?.state || (sensors.demo ? 'on' : '')) }),
         h('span', {}, t ? t.name : sensors.demo ? T('Proeftrainer', 'Demo trainer') : T('Trainer verbinden', 'Connect your trainer'))),
       h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => soloSheet(app, w)) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
@@ -55,8 +65,13 @@ export function home(app) {
     if (still) cancelAnimationFrame(raf);
   };
   raf = requestAnimationFrame(frame);
-  return { el, refresh, close: () => cancelAnimationFrame(raf) };
+  return { el, refresh, close: () => { cancelAnimationFrame(raf); clearInterval(every); } };
 }
+
+// An open ride, said: "Sweetspot 3×10 · 3 van 16 · rijdt nu".
+const openText = o => [o.workout || o.route || T('Vrij rijden', 'Free ride'),
+  T(`${o.riders} van ${o.max}`, `${o.riders} of ${o.max}`),
+  o.ride ? T('rijdt nu', 'riding now') : o.when ? nextText(o.when) : T('in de lobby', 'in the lobby')].join(' · ');
 
 // The mark: four riders in an echelon.
 export function mark() {

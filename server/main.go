@@ -90,6 +90,7 @@ type config struct {
 	IOSApp                 string         // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
 	Riders                 int            // MAX_RIDERS: riders to a room, see riders
 	Clubs                  []clubConf     // CLUBS: club rooms there from the start, see clubs
+	NoOpen                 bool           // OPEN_RIDES=off: no group is on the list of open rides
 }
 
 // clubConf is a club's room of CLUBS: its name, and its ride each week.
@@ -106,6 +107,7 @@ func fromEnv() config {
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
 		Endurain: address(os.Getenv("ENDURAIN_URL")), IOSApp: address(os.Getenv("IOS_APP_URL")),
 		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")),
+		NoOpen: off(os.Getenv("OPEN_RIDES")),
 	}
 	if os.Getenv("ENDURAIN_URL") != "" && c.Endurain == "" {
 		log.Printf("ENDURAIN_URL is not an http(s) address; Endurain is off")
@@ -239,8 +241,10 @@ func routes(h *hub, web fs.FS) http.Handler {
 		}
 		writeJSON(w, map[string]any{"strava": h.cfg.StravaID != "" && h.cfg.StravaSecret != "", "photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
 			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ios": h.cfg.IOSApp, "version": version,
-			"riders": h.cfg.Riders, "watchers": maxWatchers})
+			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen})
 	})
+	// The open rides, for everyone's home screen.
+	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })
 	newStrava(h.cfg).routes(mux)
 	(&endurain{base: h.cfg.Endurain}).routes(mux)
 	files := http.FileServerFS(web)

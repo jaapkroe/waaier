@@ -98,6 +98,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Maak er een vaste clublink van'); await page.getByRole('textbox', { name: 'Naam van de club' }).fill('club-' + size); await see('club');
   await tap('Maak de link'); await page.waitForSelector('.code.club');
   await tap('Kies een vaste tijd'); await see('when'); await tap('Bewaar');
+  // Open: the next size's home screen lists it.
+  await page.getByRole('switch', { name: /Open rit/ }).click();
   await page.getByRole('button', { name: 'In je agenda' }).waitFor(); await see('club-lobby');
   // What the host can do about a rider: the roles, the place, out.
   await page.locator('.rider', { hasText: 'Christiaan' }).click(); await see('seat');
@@ -148,7 +150,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await press('Start', { exact: true }); await sleep(3000);
   await press('Volgende stap'); await np.getByRole('button', { name: 'Ik kan niet meer' }).waitFor({ timeout: 10000 }); await look(np, 'ride-test');
   // Kept from 30 seconds on: these few made more.
-  await np.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (samples.length < 40) samples.push([...samples.at(-1)]); });
+  await np.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (!samples.length) await new Promise(r => setTimeout(r, 200)); while (samples.length < 40) samples.push([...samples.at(-1)]); });
   await press('Ik kan niet meer');
   await press('Stop', { exact: true }); await press(/Stop en bewaar/); await np.getByText('Geen FTP uit deze test.').waitFor(); await look(np, 'summary-test');
   errors = errors.concat(n.errors);

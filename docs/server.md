@@ -12,6 +12,7 @@ says what a message is.
 | `host {id}` | the host hands the role over, to a rider who is here |
 | `free {id}`, `kick {id}` | host or coach: frees the place of a rider who is away; puts a person out, every place of theirs, not to come back. Not yourself, not the host |
 | `lock`, `unlock` | host or coach: nobody new comes in; who was there still comes back |
+| `open {ok}` | host or coach: the room is on the list of open rides, or off it (ignored with `OPEN_RIDES=off`) |
 | `club {code}` | host or coach: the room becomes a club's, under that name, which stays (`no {code: taken}` when it is not free) |
 | `when {when}` | host or coach of a club: its ride each week, `{day, min}`: a weekday (0 is Sunday) and minutes after midnight, in each rider's own time; `null`: no fixed time |
 | `let {id, ok}` | host or coach: yes or no to who asks for that place (`as`) |
@@ -25,7 +26,7 @@ says what a message is.
 | `joined` | your place, its key, the STUN and TURN servers (below) |
 | `away {away}` | before a place: riders who are away have your name. Is one you? Join again with `as` or `new` |
 | `wait`, `seat {code, key, d}` | your question for a place is asked; yes: join with that key, and ride on from `d` metres |
-| `room` | everything about the room, after every change; a place someone asks for has their name in `ask`; a club's room has its name in `club`, and its ride each week in `when` |
+| `room` | everything about the room, after every change; a place someone asks for has their name in `ask`; a club's room has its name in `club`, and its ride each week in `when`; `open` when it is on the list of open rides |
 | `no {code}` | for one who stays in the room: `taken`, a club's name that is not free |
 | `route` | the route, when it changes |
 | `pack` | everyone's last `pos` and its age in ms, 4 a second |
@@ -56,6 +57,18 @@ of who rode with the club, and makes a calendar file of it (`.ics`, every
 week, at that hour in one's own time) on the phone: nothing is sent for
 that. Whoever has the name can come in, as with a code: a name that is
 easy to guess is easy to find, so lock the group once everyone is in.
+
+**Open rides.** A host or coach can put the room on the list of open rides
+(`open`), off by default. `GET /api/open` is that list, for everyone's home
+screen: of each room that is open, not locked and not full, and has someone
+in it (a club's, asleep, too): `code` (a club's name for a club), `club`,
+`when`, `host` (the host's name), `route` and `workout` (their names, as
+typed, at most 40 characters), `riders` on the road and `max`, and `ride`
+when they are riding. Most riders first, at most 30. Anyone who sees it can
+come in without being given the code: the list shows the host's name to
+everyone on the server, so the app says so beside the switch.
+`OPEN_RIDES=off` keeps every room off the list; `GET /api/config` says
+whether there is one (`open`).
 
 **Watching.** A coach who does not ride, or someone who looks on, takes no
 place on the road: `watch` in the rider's profile, at `join` or later with

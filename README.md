@@ -18,6 +18,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **Clubs**: a fixed link, `/c/<name>`, that works every week; the group
   stays open with its plan, route and coach, shows the next ride and puts
   it in your calendar.
+- **Open rides**: a host can put the group on the home screen of everyone on
+  the server, to join without a code; off by default, and `OPEN_RIDES=off`
+  turns it off for the server.
 - **Places and roles**: who drops out comes back to their place and role,
   also on another screen when a phone dies. The host or coach hands a role
   over, frees a place, puts someone out, or locks the group.

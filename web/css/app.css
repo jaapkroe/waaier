@@ -149,7 +149,8 @@ a.btn { text-decoration: none; }
 .sign:focus-visible { outline: none; box-shadow: inset 0 0 0 5px #1f6feb; }
 .home-foot { width: min(560px, 100%); margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .home-foot .line { font-weight: 600; line-height: 1.2; gap: 8px; padding: 8px 12px; }
-.home-foot .alert, .home-foot .first, .home-foot .club { grid-column: 1 / -1; }
+.home-foot .alert, .home-foot .first, .home-foot .club, .home-foot .foot-head { grid-column: 1 / -1; }
+.foot-head { font-size: 16px; margin: 6px 0 -4px; }
 @media (orientation: landscape) and (min-width: 640px) {
   .post { margin: auto 0 auto 4vw; }
   .home-foot { margin: 0 0 0 4vw; width: min(440px, 100%); }

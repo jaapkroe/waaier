@@ -52,6 +52,7 @@ type view struct {
 		Locked                   bool
 		Club                     string
 		When                     *when
+		Open                     bool
 	}
 	Away  []map[string]string
 	Name  string
@@ -976,5 +977,66 @@ func TestClubsFromTheStart(t *testing.T) {
 	}
 	if v := a.until("room", func(v *view) bool { return v.T == "room" }); v.Room.Host != a.me || v.Room.Club != "wtc-de-waaier" || v.Room.When.Min != 1170 {
 		t.Errorf("room %+v", v.Room)
+	}
+}
+
+// Open rides: on the list for everyone on the server, until locked or full;
+// a club's asleep too. OPEN_RIDES=off: never.
+func TestOpenRides(t *testing.T) {
+	list := func(s *httptest.Server) (out []map[string]any) {
+		res, err := http.Get(s.URL + "/api/open")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		json.NewDecoder(res.Body).Decode(&out)
+		return out
+	}
+	s, h := serve(t, func(c *config) { c.Riders = 2; c.Clubs = []clubConf{{"dinsdag-team", &when{2, 1200}}} })
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, "", "", sanne, "Sanne")
+	a.say(`{"t":"plan","plan":{"mode":"workout","route":"alpe","workout":{"name":"Sweetspot\u0007 3x10"}}}`)
+	a.say(`{"t":"route","route":{"name":"Alpe d'Huez","lat":[1,1]}}`)
+	a.say(`{"t":"open","ok":true}`)
+	a.until("open", func(v *view) bool { return v.Room.Open })
+	b.say(`{"t":"open","ok":false}`) // Sanne's group is not open: not on the list
+	got := list(s)
+	if len(got) != 1 || got[0]["code"] != a.code || got[0]["host"] != "Jaap" || got[0]["route"] != "Alpe d'Huez" || got[0]["workout"] != "Sweetspot 3x10" || got[0]["riders"] != 1.0 || got[0]["max"] != 2.0 || got[0]["ride"] != false {
+		t.Errorf("list %v", got)
+	}
+	// Joined without a code but the one on the list; full, and off it.
+	c, v := enter(t, s, got[0]["code"].(string), "", bram, "Bram")
+	if v.T != "joined" {
+		t.Fatalf("%s %s", v.T, v.Code)
+	}
+	a.until("Bram", func(v *view) bool { return v.on(c.me) })
+	if got := list(s); len(got) != 0 {
+		t.Errorf("full, yet %v", got)
+	}
+	c.say(`{"t":"leave"}`)
+	a.until("one", func(v *view) bool { return len(v.Room.Riders) == 1 })
+	a.say(`{"t":"lock"}`)
+	a.until("locked", func(v *view) bool { return v.Room.Locked })
+	if got := list(s); len(got) != 0 {
+		t.Errorf("locked, yet %v", got)
+	}
+	// A club asleep, with its ride each week.
+	r := h.find("dinsdag-team")
+	r.mu.Lock()
+	r.open = true
+	r.mu.Unlock()
+	if got := list(s); len(got) != 1 || got[0]["code"] != "dinsdag-team" || got[0]["when"] == nil {
+		t.Errorf("club %v", got)
+	}
+	// The server says no.
+	s, _ = serve(t, func(c *config) { c.NoOpen = true })
+	d, _ := enter(t, s, "", "", jaap, "Jaap")
+	d.say(`{"t":"open","ok":true}`)
+	d.say(`{"t":"lock"}`)
+	if v := d.until("locked", func(v *view) bool { return v.Room.Locked }); v.Room.Open {
+		t.Error("opened, while the server says no")
+	}
+	if got := list(s); len(got) != 0 {
+		t.Errorf("listed %v", got)
 	}
 }
