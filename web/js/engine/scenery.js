@@ -468,6 +468,42 @@ export function sight(view, cam, box, o = 0) {
   return left === 8 || right === 8 || below === 8 || above === 8 || behind === 8 ? Infinity : Math.max(0, near);
 }
 
+// How sharp to draw, pixels to a CSS pixel, so a weak GPU keeps up: one of
+// `steps`, from coarse to the chosen sharpness (the last). Over each two
+// seconds of frames drawn, more than SLOW ms a frame is a step coarser; less
+// than FAST ms, a step sharper again, but not within `wait` of going coarser,
+// which doubles each time (to 2 minutes), so it does not swing to and fro.
+// The ride draws at most every 30 ms: 33 or 40 ms a frame is keeping up.
+const SLOW = 55, FAST = 45;
+export class Pace {
+  constructor(steps) {
+    this.steps = steps;
+    this.top = steps[steps.length - 1];
+    this.i = steps.length - 1;
+    this.ms = 0;
+    this.n = 0;
+    this.wait = 20000;
+    this.until = 0;
+  }
+
+  get scale() { return this.steps[this.i]; }
+
+  // gap: ms since the frame drawn before this one; now: ms.
+  frame(gap, now) {
+    if (!(gap > 0 && gap < 1000)) return; // a pause, a hidden page: not a frame's time
+    this.ms += gap;
+    this.n++;
+    if (this.ms < 2000) return;
+    const per = this.ms / this.n;
+    this.ms = this.n = 0;
+    if (per > SLOW && this.i > 0) {
+      this.i--;
+      this.until = now + this.wait;
+      this.wait = Math.min(120000, this.wait * 2);
+    } else if (per < FAST && this.i < this.steps.length - 1 && now >= this.until) this.i++;
+  }
+}
+
 // ---------- building it all ----------
 
 // world: decode()'s; route: unpacked (engine/route.js). Returns typed arrays

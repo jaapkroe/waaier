@@ -345,17 +345,28 @@ That is the case:
 Off unless chosen: *Settings → View → Resource meter*, before a ride or on the way. Once
 a second, it shows:
 
-- frames drawn a second;
-- the main thread's time a frame, on average and at most;
-- how much of a second that is (CPU %);
+- frames drawn a second, and the time from one to the next;
+- the main thread's time a frame, on average and at most, and how much of
+  all the time that is (not the CPU's: the page's own work, drawing included);
 - the GPU's time, where the browser tells it (`EXT_disjoint_timer_query_webgl2`);
 - triangles and draws;
-- the pixels per CSS pixel;
+- the pixels per CSS pixel, with *auto* when it went coarser by itself;
 - the level of detail;
 - how long building took.
 
 Top left; on a narrow screen in a group with the call's buttons beside
 it, only its first line. Tap it for sharper or
-coarser: 1, 1.5, 2, … up to the screen's own.
+coarser: 0.5, 0.75, 1, 1.5, 2, … up to the screen's own.
+
+### Sharpness by itself
+
+A weak GPU, or software rendering, may draw 10 frames a second. Then the
+world is drawn coarser by itself (`Pace` in `engine/scenery.js`), never
+sharper than chosen. Over each two seconds of moving pictures: more than
+55 ms from one to the next is a step coarser (down to 0.5); less than
+45 ms, a step sharper again, but not within 20 s of going coarser. That
+wait doubles each time it goes coarser, up to two minutes, so it does not
+swing to and fro. The ride draws at most every 30 ms, so 33 or 40 ms is
+keeping up. A pause, or a hidden page, is no frame.
 
 It also measures the drawn road, to compare.

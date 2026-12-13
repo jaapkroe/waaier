@@ -378,3 +378,39 @@ test('a hill hides what lies behind it', () => {
   assert.equal(S.hidden(g, cam, 195, 105, 0), true);
   assert.equal(S.hidden(g, cam, 80, 105, 0), false);
 });
+
+// A weak GPU: 10 frames a second at the chosen sharpness. It goes coarser
+// until it keeps up, sharper again later when it does, and not to and fro.
+test('the sharpness follows the frame rate, never above the chosen one', () => {
+  const p = new S.Pace([0.5, 0.75, 1, 1.5]);
+  let t = 0;
+  // `secs` of frames `ms` apart. It judges every two seconds of frames.
+  const run = (ms, secs) => { for (const end = t + secs * 1000; t < end; t += ms) p.frame(ms, t); };
+  assert.equal(p.scale, 1.5, 'the chosen one first');
+  run(100, 1.9);
+  assert.equal(p.scale, 1.5, 'not on a moment');
+  run(100, 0.1);
+  assert.equal(p.scale, 1, 'a step coarser after two seconds');
+  run(100, 4);
+  assert.equal(p.scale, 0.5, 'and down to the coarsest');
+  run(100, 4);
+  assert.equal(p.scale, 0.5, 'not below it');
+  run(40, 10);
+  assert.equal(p.scale, 0.5, 'keeping up, but it only just had to go coarser');
+  run(40, 120);
+  assert.equal(p.scale, 1.5, 'later, sharper again, up to the chosen one');
+  run(40, 10);
+  assert.equal(p.scale, 1.5, 'never above it');
+  p.frame(5000, t);
+  p.frame(NaN, t);
+  assert.equal(p.n, 0, 'a pause is no frame');
+  // Coarser once more: now it waits two minutes before it tries sharper.
+  run(80, 2);
+  assert.equal(p.scale, 1);
+  assert.equal(p.until - t, 120000 - 80);
+  run(40, 116);
+  assert.equal(p.scale, 1);
+  run(40, 6);
+  assert.equal(p.scale, 1.5);
+  assert.equal(new S.Pace([1]).scale, 1);
+});

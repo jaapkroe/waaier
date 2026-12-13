@@ -9,7 +9,7 @@
 // a frame, no light worked out per frame (it is in the colours), what is out
 // of sight left out by the block, and nothing drawn at all while nothing moves.
 import { turn } from '../engine/route.js';
-import { EX, Grid, KINDS, TREES, camera, hidden, lens, light, placer, room, sight } from '../engine/scenery.js';
+import { EX, Grid, KINDS, Pace, TREES, camera, hidden, lens, light, placer, room, sight } from '../engine/scenery.js';
 import { store } from '../store.js';
 import { cyclist, tag } from './world.js';
 
@@ -17,8 +17,9 @@ import { cyclist, tag } from './world.js';
 const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenheuvelen', 'nk2026', 'cauberg', 'posbank']);
 export const worldOf = id => (WORLDS.has(id) ? id : null);
 
-// How sharp: pixels to a CSS pixel, at most the screen's own.
-export const SCALES = [1, 1.5, 2, 3];
+// How sharp: pixels to a CSS pixel, at most the screen's own. Below 1 for a
+// weak GPU; while frames are slow it goes coarser by itself (Pace).
+export const SCALES = [0.5, 0.75, 1, 1.5, 2, 3];
 // How much is drawn (engine/things.js's DETAIL): 0 low, 1 normal, 2 high.
 export const detail3d = () => { const d = store.get('detail3d'); return d === 0 || d === 2 ? d : 1; };
 // m: groves nearer than FULL have their trees in full; none beyond FAR, they shrink away before.
@@ -103,6 +104,8 @@ export class World3D {
     this.cam = null;
     this.pedal = new Map();
     this.drawn = '';
+    this.went = 0; // when the last picture was drawn, while it moves
+    this.pace = null;
     this.frame = { tris: 0, draws: 0, gpu: null, drew: false };
     this.built = null;
     this.c = document.createElement('canvas');
@@ -120,16 +123,26 @@ export class World3D {
     this.worker.postMessage({ url: new URL(`../../worlds/${id}.bin`, import.meta.url).href, route, detail: this.detail });
   }
 
-  get scale() {
+  // The sharpness chosen, and the one drawn: that, or coarser while the
+  // frames are slow.
+  get chosen() {
     const most = Math.max(1, devicePixelRatio || 1);
     return Math.min(most, store.get('scale3d') || 1.5);
   }
+
+  get scale() {
+    const c = this.chosen;
+    if (this.pace?.top !== c) this.pace = new Pace([...SCALES.filter(s => s < c), c]);
+    return this.pace.scale;
+  }
+
+  get coarser() { return this.scale < this.chosen; }
 
   // The next sharpness, round: the meter's tap.
   sharper() {
     const most = Math.max(1, devicePixelRatio || 1);
     const steps = [...new Set([...SCALES.filter(s => s < most), most])];
-    const now = steps.findIndex(s => s >= this.scale - 0.01);
+    const now = steps.findIndex(s => s >= this.chosen - 0.01);
     store.set('scale3d', steps[(now + 1) % steps.length]);
     this.drawn = '';
   }
@@ -253,6 +266,9 @@ export class World3D {
     const key = [cam.x.toFixed(2), cam.y.toFixed(2), cam.z.toFixed(2), cam.yaw.toFixed(4), cam.pitch.toFixed(4), w, h, scale, fr.x, fr.y, fr.w, fr.h].join();
     this.frame.drew = key !== this.drawn;
     if (this.frame.drew) { this.drawn = key; this.#render(view, w, h, scale); }
+    // The time from one picture to the next, while it moves, sets the pace.
+    if (this.frame.drew && this.went) this.pace.frame(t0 - this.went, t0);
+    this.went = this.frame.drew ? t0 : 0;
     this.#readTimer();
     this.#overlay(view, w, h, s);
     this.frame.js = performance.now() - t0;

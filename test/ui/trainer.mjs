@@ -168,8 +168,22 @@ try {
   const lines = await g.page.$$eval('.meter span', s => s.filter(e => e.offsetHeight).map(e => e.textContent));
   assert.equal(lines.length, 3, lines.join(' | '));
   assert.match(lines[2], /k △ .* hoog · bouw/);
+  // What each figure is: the time from frame to frame, the page's own share.
+  assert.match(lines[0], /^3D · \d+ fps · per beeld \d+ ms$/);
+  assert.match(lines[1], /^JS \d+,\d ms · max \d+,\d · \d+% van de tijd/);
+  assert.match(lines[2], /· ×(0,5|0,75|1)( auto)? ·/, 'a screen of 1 pixel a CSS pixel: 1 at most');
+  // Coarser than 1 on a tap, round from the sharpest; not coarser by itself
+  // than the coarsest.
+  const sharp = async x => {
+    await g.page.locator('.meter').click();
+    await g.page.waitForFunction(x => document.querySelector('.meter span:nth-child(3)')?.textContent.includes(`· ×${x} ·`), x, { timeout: 5000 });
+  };
+  await g.page.evaluate(() => localStorage.setItem('waaier.scale3d', '1'));
+  await sharp('0,5');
+  await sharp('0,75');
+  assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.scale3d')), '0.75');
   assert.deepEqual(g.errors, []);
-  console.log('ok  the world, its detail and the meter chosen before the ride; the meter says all it measures');
+  console.log('ok  the world, its detail and the meter chosen before the ride; the meter says all it measures, and a tap goes coarser than 1');
   // An iPhone without Bluetooth: Safari and the web app on the home screen
   // point to the app; the app itself, should its Bluetooth be missing, says so.
   const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
