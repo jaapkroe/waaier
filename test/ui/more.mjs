@@ -92,7 +92,7 @@ try {
   await o.page.getByText(/Mapillary en Panoramax krijgen dan je IP-adres/).waitFor();
   await o.page.getByText(/de STUN-server \(stun\.nextcloud\.com, stun\.linphone\.org\) ook/).waitFor();
   assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).street), 'open');
-  console.log('ok  street photos: who had them unasked is asked once; in the settings off, open or Google, each saying what goes where');
+  console.log('ok  street photos: who had them unasked is asked once; in the settings off or open photos, each saying what goes where');
 
   const s = await rider(b, 'Solo', { ftp: 250 });
   all.push(s);

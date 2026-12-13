@@ -142,15 +142,16 @@ function where(app) {
   ].filter(Boolean).map(x => h('li', {}, x)));
 }
 
-// Once, for who rode before street photos were a choice: they are off now.
+// Once, for who rode before street photos were a choice: they are off now,
+// and stay off whatever happens to the sheet.
 export function photosSheet() {
-  const d = sheet(T('Straatfoto’s', 'Street photos'), (draw, close) => [
+  store.set('ask', undefined);
+  sheet(T('Straatfoto’s', 'Street photos'), (_, close) => [
     h('p', {}, T('Op een route in 2D kun je echte foto’s van de weg zien, van vrijwilligers. Ze staan nu uit, tot je ze zelf aanzet.', 'On a route in 2D you can see real photos of the road, by volunteers. They are off now, until you switch them on yourself.')),
     h('p', { class: 'hint' }, T('Staan ze aan, dan krijgen Mapillary en Panoramax je IP-adres en de stukken route die je rijdt. Nooit bij een eigen GPX-route, en niet in 3D.', 'With them on, Mapillary and Panoramax get your IP address and the stretches of road you ride. Never on a GPX route of your own, and not in 3D.')),
     h('div', { class: 'row' }, btn(T('Laat ze uit', 'Keep them off'), close, { cls: 'go' }), btn(T('Zet ze aan', 'Switch them on'), () => { changeMe({ street: 'open' }); close(); })),
     h('p', { class: 'hint' }, T('Je kunt het altijd veranderen bij Instellingen, onder Straatbeeld.', 'You can always change it in Settings, under Street view.')),
   ]);
-  d.addEventListener('close', () => store.set('ask', undefined));
 }
 
 // The rider pastes an API key made in their own Endurain. done() after it worked.
