@@ -2,10 +2,10 @@
 import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { spot } from '../engine/route.js';
-import { afterStairs, judge, length, powerMargin, stairsOf, startOf, zone } from '../engine/workout.js';
+import { afterStairs, hrZone, judge, length, powerMargin, stairsOf, startOf, zone } from '../engine/workout.js';
 import { profileSheet } from './me.js';
 import { net } from '../net.js';
-import { GEARS, myFtp } from '../session.js';
+import { GEARS, myFtp, myMaxHr } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, icon, inkOn, note, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
@@ -149,19 +149,21 @@ export function rideScreen(app) {
       r.est && h('p', { class: 'hint' }, T(`De FTP van ${r.name} is geschat: ${r.ftp} W. Te zwaar of te licht? Dan helpt dit.`, `${r.name}’s FTP is estimated: ${r.ftp} W. Too hard or too easy? This helps.`))];
   });
   // A ceiling of the heart rate is a share of each rider's maximum (hr), or
-  // of their threshold heart rate (lt), which may go a little over it.
+  // of their threshold heart rate (lt), which may go a little over it. Which
+  // one can be chosen before there is a ceiling: kept here until then.
+  let kind = 'hr';
   const targetSheet = () => sheet(T('Extra doelen', 'Extra targets'), draw => {
     const c = s.clock;
     const put = (op, x) => { s.op(op, x); setTimeout(draw, 150); };
     const rpm = c.rpm || 0;
-    const by = c.lt ? 'lt' : 'hr';
+    const by = (kind = c.lt ? 'lt' : c.hr ? 'hr' : kind);
     const hr = c[by] || 0;
     const top = by === 'lt' ? 1.1 : 1;
     const of = by === 'lt' ? T('Van ieders eigen drempelhartslag', 'Of each rider’s own threshold heart rate') : T('Van ieders eigen maximum', 'Of each rider’s own maximum');
     return [
       h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Trapfrequentie', 'Cadence')), h('small', {}, T('Voor iedereen gelijk', 'The same for everyone'))), stepper(T('Trapfrequentie', 'Cadence'), rpm ? rpm + ' rpm' : T('uit', 'off'), x => put('rpm', rpm ? (rpm + x * 5 < 60 ? 0 : Math.min(120, rpm + x * 5)) : 90))),
-      h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hartslag hooguit', 'Heart rate at most')), h('small', {}, s.workout ? of + T('. Wie erboven komt, krijgt vanzelf minder watt.', '. Above it, the watts ease off by themselves.') : of)), stepper(T('Hartslag', 'Heart rate'), hr ? fmt.pct(hr) : T('uit', 'off'), x => put(by, hr ? (hr + x * 0.05 > top + 0.001 ? 0 : Math.max(0.6, Math.round((hr + x * 0.05) * 100) / 100)) : 0.85))),
-      h('div', { class: 'field' }, h('b', {}, T('Hartslag in % van', 'Heart rate as % of')), choice(T('Hartslag in % van', 'Heart rate as % of'), [['hr', T('maximum', 'maximum')], ['lt', T('drempel', 'threshold')]], by, v => { if (v !== by) { s.op(by, 0); put(v, hr ? Math.min(v === 'lt' ? 1.1 : 1, hr) : 0); } })),
+      h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hartslag hooguit', 'Heart rate at most')), h('small', {}, s.workout ? of + T('. Wie erboven komt, krijgt vanzelf minder watt.', '. Above it, the watts ease off by themselves.') : of)), stepper(T('Hartslag', 'Heart rate'), hr ? fmt.pct(hr) : T('uit', 'off'), x => put(by, hr ? (hr + x * 0.05 > top + 0.001 ? 0 : Math.max(0.6, Math.round((hr + x * 0.05) * 100) / 100)) : by === 'lt' ? 0.95 : 0.85))),
+      h('div', { class: 'field' }, h('b', {}, T('Hartslag in % van', 'Heart rate as % of')), choice(T('Hartslag in % van', 'Heart rate as % of'), [['hr', T('maximum', 'maximum')], ['lt', T('drempel', 'threshold')]], by, v => { kind = v; if (v === by) return; if (hr) { s.op(by, 0); put(v, Math.min(v === 'lt' ? 1.1 : 1, hr)); } else draw(); })),
       (rpm > 0 || hr > 0) && btn(T('Beide uit', 'Both off'), () => { s.op('rpm', 0); put(by, 0); }, { cls: 'wide' }),
     ];
   });
@@ -225,7 +227,7 @@ export function rideScreen(app) {
       s.workout && (undo ? btn(T('Terug naar de vorige stap', 'Back to the step before'), () => { s.op('seek', undo.pos + (Date.now() - undo.at) / 1000); undo = null; refresh(); }, { ic: 'undo', bare: true, cls: 'undo next-btn' })
         : climbing ? btn(T('Ik kan niet meer', 'I cannot go on'), () => { s.done(); note(T('De test is klaar. Rij rustig uit.', 'The test is over. Spin easy.')); }, { cls: 'go' })
           : btn(T('Volgende stap', 'Next step'), next, { ic: 'skip', bare: true, cls: 'go next-btn' })),
-      btn(T('Doelen', 'Targets'), targetSheet, { ic: 'target', cls: 'aim-btn' + (c.rpm || c.hr ? ' on' : ''), 'aria-label': T('Extra doelen', 'Extra targets') }),
+      btn(T('Doelen', 'Targets'), targetSheet, { ic: 'target', cls: 'aim-btn' + (c.rpm || c.hr || c.lt ? ' on' : ''), 'aria-label': T('Extra doelen', 'Extra targets') }),
       btn(T('Stop', 'Stop'), stop, { cls: 'stop' }),
     ]);
     fill(callEl, !s.solo && call.supported() && (call.in ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'), { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }), btn(call.cam ? T('Camera uit', 'Camera off') : T('Camera aan', 'Camera on'), () => call.toggle('cam'), { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' })] : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })));
@@ -319,7 +321,8 @@ export function rideScreen(app) {
       if (labels[k] !== key) { labels[k] = key; fill(small[k].nextSibling, j && way(j), label); }
     };
     put('rpm', v.cadence === undefined ? '–' : String(Math.round(v.cadence)), jr, t.rpm ? T(`doel ${t.rpm}`, `aim ${t.rpm}`) + (jr ? '' : ' rpm') : 'rpm');
-    put('hr', v.hr === undefined ? '–' : String(v.hr), jh, t.hr ? T(`tot ${t.hr}`, `max ${t.hr}`) + (jh ? '' : ' bpm') : 'bpm');
+    // Under a ceiling, the ceiling; else the zone, of the threshold when it is known.
+    put('hr', v.hr === undefined ? '–' : String(v.hr), jh, t.hr ? T(`tot ${t.hr}`, `max ${t.hr}`) + (jh ? '' : ' bpm') : v.hr ? 'bpm · zone ' + hrZone(v.hr, { max: myMaxHr(), lthr: me.lthr }) : 'bpm');
     // The VAM: metres climbed an hour, over the last minute of the road.
     const sec = s.rec.samples.length;
     let vam = null;

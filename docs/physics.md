@@ -162,4 +162,5 @@ maximum or of their threshold heart rate.
 | 4 | 80–90% | 94–99% |
 | 5 | 90% and up | 100% and up |
 
-With a threshold heart rate the zones are of that.
+With a threshold heart rate the zones are of that. On the bike the zone shows
+under the heart rate, unless a ceiling is set: then the ceiling does.

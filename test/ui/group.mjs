@@ -71,13 +71,28 @@ try {
   assert.equal(await want(a), 284, 'the others stay as they were');
   await s.page.keyboard.press('Escape');
   await s.page.getByRole('button', { name: 'Extra doelen' }).click();
+  // The threshold chosen before there is a ceiling, and kept: the first + is of it.
+  const lt = () => peek(s.page, '(app, net) => net.room.clock.lt || 0');
+  await s.page.getByRole('radio', { name: 'drempel' }).click();
+  assert.equal(await s.page.getByRole('radio', { name: 'drempel' }).getAttribute('aria-checked'), 'true', 'it stays on the threshold');
+  await s.page.getByRole('button', { name: /Hartslag: meer/ }).click();
+  await until('95% of the threshold', () => peek(a.page, '(app) => app.session.target().hr === Math.round(0.95 * Math.round(0.9 * 188))'));
+  await until('Targets is on', async () => / on/.test(await s.page.locator('.aim-btn').getAttribute('class')));
+  for (const x of [1, 1.05, 1.1, 0]) {
+    await sleep(250);
+    await s.page.getByRole('button', { name: /Hartslag: meer/ }).click();
+    await until(`the threshold at ${x}`, async () => (await lt()) === x);
+  }
+  await sleep(250);
+  assert.equal(await s.page.getByRole('radio', { name: 'drempel' }).getAttribute('aria-checked'), 'true', 'off, still of the threshold');
+  await s.page.getByRole('radio', { name: 'maximum' }).click();
   await s.page.getByRole('button', { name: /Trapfrequentie: meer/ }).click();
   await s.page.getByRole('button', { name: /Hartslag: meer/ }).click();
   await shot(s, 'targets-sideways');
   await until('targets', () => peek(a.page, '(app) => { const t = app.session.target(); return t.rpm === 90 && t.hr === Math.round(188 * 0.85); }'));
   await s.page.keyboard.press('Escape');
   assert.equal(await a.page.getByRole('button', { name: 'Volgende stap' }).count(), 0, 'only the coach runs the workout');
-  console.log('ok  the coach sets level, step, cadence, heart rate and one rider; each gets their own watts');
+  console.log('ok  the coach sets level, step, cadence, heart rate (of the threshold too) and one rider; each gets their own watts');
   await sleep(9000);
   for (const r of all) await shot(r, 'training-' + r.name);
 
