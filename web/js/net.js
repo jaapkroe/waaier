@@ -28,6 +28,7 @@ export const net = {
   room: null, you: '', code: '', ice: [], route: null, routeV: 0, online: false,
   from: 0, // where on the road a place taken over on another screen was
   watch: false, // I watch or coach: no place on the road, a place in the call
+  mate: '', // the key I am a rider's second screen with, a phone beside the laptop: you is theirs
   on(t, fn) { handlers[t] = fn; },
   now: () => Date.now() + (offset || 0),
 
@@ -42,7 +43,9 @@ export const net = {
   // Riders who are away have my name (away): one of them (as), or someone new ('').
   ask(as) { if (!want) return; Object.assign(want, { as, fresh: !as }); if (ws?.readyState === 1) hello(ws); },
   leave() { send({ t: 'leave' }); seat.set(undefined); this.drop(); },
-  drop() { want = null; ws?.close(); ws = null; this.room = null; this.code = ''; this.route = null; this.routeV = 0; this.online = false; this.from = 0; this.watch = false; this.at = undefined; spots.clear(); },
+  // As the second screen of the rider whose key this is: no place of my own.
+  pair(code, key) { this.drop(); this.mate = key; want = { code, mate: key }; tries = 0; connect(); },
+  drop() { want = null; ws?.close(); ws = null; this.room = null; this.code = ''; this.route = null; this.routeV = 0; this.online = false; this.from = 0; this.watch = false; this.mate = ''; this.at = undefined; spots.clear(); },
   send,
   profile(rider) { if (want) want.rider = rider; send({ t: 'me', rider }); },
   // The room's address: /ABCD, or a club's /c/<name>.
@@ -81,6 +84,7 @@ function connect() {
 
 // Into the room: with my place's key when I have one there.
 function hello(s) {
+  if (want.mate) { s.send(JSON.stringify({ t: 'join', code: net.code || want.code, mate: want.mate })); return; }
   const mine = seat.get();
   const code = net.code || want.code;
   const key = mine?.code === code ? mine.key : '';
@@ -103,6 +107,7 @@ function hear(m) {
     }
     case 'joined':
       tries = 0;
+      if (m.mate) { Object.assign(net, { you: m.you, code: m.code, online: true }); emit('joined', m); return; }
       Object.assign(net, { you: m.you, code: m.code, ice: m.ice, online: true });
       seat.set({ code: m.code, key: m.key, ...(net.watch ? { watch: true } : {}) });
       emit('joined', m);
@@ -139,7 +144,7 @@ const spots = new Map(); // rider id → what it last said, when, and where we s
 
 function pack(list) {
   for (const [id, age, p] of list) {
-    if (id === net.you) continue;
+    if (id === net.you && !net.mate) continue;
     const [d, v, speed, power, cadence, hr, flags, aim = 0] = p; // aim: their own target, W
     const s = spots.get(id) || { id, show: d + (speed * age) / 1000 };
     spots.set(id, Object.assign(s, { d, v, speed, power, cadence, hr, aim, off: !!(flags & 1), pass: !!(flags & 2), at: performance.now() - age - Math.min(150, trip / 2 || 0) }));
@@ -160,10 +165,12 @@ export function others(dt) {
   }
   return out;
 }
+// What a rider last said: on a second screen, the rider's own numbers.
+export const spotOf = id => spots.get(id);
 export const forgetSpots = () => { spots.clear(); net.at = undefined; };
 // Where a rider is on the road, me too (net.at), as far as we know: metres.
 export function where(id) {
-  if (id === net.you) return net.at;
+  if (id === net.you && !net.mate) return net.at;
   const s = spots.get(id);
   return s && performance.now() - s.at < 8000 ? s.d : undefined;
 }

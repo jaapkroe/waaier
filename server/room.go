@@ -44,6 +44,7 @@ type message struct {
 	New    bool   `json:"new"`    // ... or as someone new, though a rider who is away has my name
 	Ok     bool   `json:"ok"`
 	When   *when  `json:"when"`
+	Mate   string `json:"mate"` // join as a rider's second screen, with the key they got (mate.go)
 }
 
 // when is a club's ride each week: a weekday (0 is Sunday) and a time, in
@@ -129,6 +130,8 @@ type rider struct {
 	pos    []float64
 	posAt  time.Time
 	fresh  bool
+	mate   string  // the key of this rider's second screen (mate.go)
+	mateC  *client // ... and that screen
 }
 
 // clock is the workout as the coach leads it: Pos seconds at At (ms), going
@@ -206,6 +209,9 @@ func (r *room) all(b []byte) {
 		if p.client != nil {
 			p.client.raw(b)
 		}
+		if p.mateC != nil {
+			p.mateC.raw(b)
+		}
 	}
 }
 
@@ -232,6 +238,7 @@ func (r *room) beat(now time.Time) bool {
 			online++
 		} else if now.Sub(p.away) > forgetRide {
 			p.refuse()
+			p.unmate()
 			changed = true
 			continue
 		}
@@ -249,6 +256,9 @@ func (r *room) beat(now time.Time) bool {
 		}
 		r.unfollow()
 		if r.club == "" {
+			for _, p := range r.riders {
+				p.unmate()
+			}
 			r.hub.drop(r)
 			r.closed.Store(true)
 		} else {
@@ -320,6 +330,7 @@ func (r *room) roles(now time.Time) bool {
 func (r *room) sleep() {
 	for _, p := range r.riders {
 		p.refuse()
+		p.unmate()
 	}
 	r.riders, r.phase, r.locked, r.idle = nil, "lobby", false, true
 	r.clock = clock{Level: 1}
@@ -341,6 +352,7 @@ func (r *room) remove(p *rider) {
 	r.riders = slices.DeleteFunc(r.riders, func(o *rider) bool { return o == p })
 	delete(r.clock.Adj, p.ID)
 	p.refuse()
+	p.unmate()
 }
 
 // limit: how many riders there may be, or watchers (watch).
@@ -443,6 +455,9 @@ func (r *room) gone(c *client) {
 		p.client, p.On, p.Call, p.away = nil, false, nil, time.Now()
 		r.all(r.state())
 	}
+	if p := c.mate; p != nil && p.mateC == c {
+		p.mateC = nil
+	}
 }
 
 // leads: may this rider set the pace of the workout? The coach, and without
@@ -466,6 +481,12 @@ func (c *client) handle(m *message) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if c.mate != nil {
+		if m.T == "remote" {
+			c.remote(m)
+		}
+		return
+	}
 	if p.client != c { // the same rider came in elsewhere, or was put out
 		return
 	}
@@ -533,6 +554,14 @@ func (c *client) handle(m *message) {
 			return
 		}
 		r.host, r.hostP = o.ID, o.person
+	case "mate": // a key for a second screen, a phone beside the laptop
+		p.mate = mateKey()
+		if p.mateC != nil {
+			p.mateC.fail("gone")
+			p.mateC = nil
+		}
+		c.send(map[string]string{"t": "mate", "key": p.mate})
+		return
 	case "free": // a place of one who is away is free for another
 		if !boss || o == nil || o.On {
 			return
@@ -796,6 +825,10 @@ func (r *room) rename(from, to string) {
 // is away (as): on another screen, once the host or coach says yes. Who has
 // the name of a rider who is away is asked first if that is them.
 func (c *client) join(m *message) {
+	if c.room == nil && m.Mate != "" {
+		c.pair(m)
+		return
+	}
 	if c.room != nil || m.Rider == nil {
 		return
 	}

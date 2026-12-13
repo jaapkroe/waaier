@@ -260,6 +260,7 @@ type client struct {
 	room  *room  // set by the reader alone
 	rider *rider // ...
 	asked *room  // ... where it asks for a place (join as)
+	mate  *rider // ... a second screen: of this rider (mate.go)
 }
 
 func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {

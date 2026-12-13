@@ -102,6 +102,11 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // Open: the next size's home screen lists it.
   await page.getByRole('switch', { name: /Open rit/ }).click();
   await page.getByRole('button', { name: 'In je agenda' }).waitFor(); await see('club-lobby');
+  // Her phone as a second screen, beside her laptop.
+  await tap('Telefoon als tweede scherm'); await page.locator('dialog .link-text').waitFor(); await see('mate-sheet');
+  const link = new URL(await page.textContent('dialog .link-text')); await page.keyboard.press('Escape');
+  const mate = await rider(b, 'Wilhelmina', { ftp: 260, color: 0 }, { path: link.pathname.slice(1) + link.search, width, height });
+  await mate.page.getByRole('heading', { name: 'Tweede scherm' }).waitFor(); await look(mate.page, 'mate');
   // What the host can do about a rider: the roles, the place, out.
   await page.locator('.rider', { hasText: 'Christiaan' }).click(); await see('seat');
   await tap('Uit de groep zetten'); await see('kick'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
@@ -123,9 +128,10 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Ophangen'); await friends[0].page.getByRole('button', { name: 'Ophangen' }).click();
   await page.getByRole('radio', { name: 'Training' }).click(); await sleep(200);
   await tap(/Start de rit/); await sleep(7500); await see('group-coach');
+  await look(mate.page, 'mate-ride');
   await tap('Niveau van Christiaan aanpassen'); await see('ride-rider'); await page.keyboard.press('Escape');
-  errors = errors.concat(r.errors, ...friends.map(f => f.errors));
-  for (const f of [...friends, r]) await f.ctx.close();
+  errors = errors.concat(r.errors, mate.errors, ...friends.map(f => f.errors));
+  for (const f of [...friends, mate, r]) await f.ctx.close();
 
   // Who had open photos unasked before they were a choice: asked once.
   const o = await rider(b, 'Oud', { ftp: 250, street: 'free' }, { width, height });

@@ -7,6 +7,9 @@ says what a message is.
 | From the phone | |
 |---|---|
 | `join {code, key, person, rider, as, new}` | into a room, by its code or a club's name; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes; `new`: no, someone new |
+| `join {code, mate}` | as a rider's second screen, with the key they got (`mate`); no rider, no place |
+| `mate` | a key for a second screen of this rider: answered with `mate {key}`; a new key ends the old screen |
+| `remote {op}` | from a second screen: `mic`, `cam`, `call` or `hangup`, passed on to the rider's own screen as `remote {op}`; a second screen may send nothing else |
 | `me {rider}` | name, FTP (`est` when it is a guess), maximum and threshold heart rate (`lthr`), colour, trainer ready, `own`: the rider's own level in a workout on top of the coach's (0.8 to 1.2), `watch`: watches or coaches, no place on the road (when there is room for that). No weight |
 | `plan`, `route`, `coach {id}`, `start`, `stop` | host or coach. `coach` hands the role over, or with no `id` takes it away |
 | `host {id}` | the host hands the role over, to a rider who is here |
@@ -24,14 +27,14 @@ says what a message is.
 
 | To the phone | |
 |---|---|
-| `joined` | your place, its key, the STUN and TURN servers (below) |
+| `joined` | your place, its key, the STUN and TURN servers (below); a second screen gets `mate` and the rider's place in `you` |
 | `away {away}` | before a place: riders who are away have your name. Is one you? Join again with `as` or `new` |
 | `wait`, `seat {code, key, d}` | your question for a place is asked; yes: join with that key, and ride on from `d` metres |
 | `room` | everything about the room, after every change; a place someone asks for has their name in `ask`; a club's room has its name in `club`, and its ride each week in `when`; `open` when it is on the list of open rides; `follows`, the code of the room it rides along with; `trail`, the rooms that ride along with this one (`club` or `host`, and `riders`) |
 | `no {code}` | for one who stays in the room: `taken`, a club's name that is not free; `unknown`, `chain` (that room rides along itself, or one rides along with this one) and `slow`, for `follow` |
 | `route` | the route, when it changes |
 | `pack` | everyone's last `pos` and its age in ms, 4 a second |
-| `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away; `full` with `max`, the riders a room takes, and `watch` when there is room to watch), `out`, `elsewhere` (your place is taken up on another screen), `refused` |
+| `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away; `full` with `max`, the riders a room takes, and `watch` when there is room to watch), `out`, `elsewhere` (your place is taken up on another screen), `refused`; for a second screen `mate` (no such key) and `gone` (the rider left, or asked a new key) |
 
 The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
@@ -84,6 +87,15 @@ not lock each other: the one that leads leaves what it is at with each
 change, and one that follows takes it over on its next beat (a quarter of
 a second). When it closes, the others go their own way; a code given for
 `follow` counts as one for `join` against guessing.
+
+**A second screen.** A rider on a laptop can have a phone beside it, for
+the numbers in large and the call (`mate`). The key is six digits, and
+counts as a code against guessing; the link to it is the room's address
+with `?mate=<key>`. The phone takes no place and is not seen by the
+others: it hears what everyone in the room hears (`room`, `route`, `pack`,
+the rider's own numbers among them), and can only switch the rider's call
+on the laptop on and off (`remote`). One for each rider: a new key, or
+the rider leaving, ends it.
 
 **Watching.** A coach who does not ride, or someone who looks on, takes no
 place on the road: `watch` in the rider's profile, at `join` or later with

@@ -1,7 +1,7 @@
 // A club and more than the room holds, in two browsers and four bare
 // sockets: a fixed name and link, a ride each week, a newcomer who watches,
 // levels set before the start, the club on the home screen; an open ride,
-// and a group that rides along with it.
+// a group that rides along with it, and a phone beside a laptop.
 // About a minute: node test/ui/club.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -142,6 +142,31 @@ try {
   await o.page.getByRole('button', { name: 'Stop de rit voor iedereen' }).click();
   await until('both stop', () => peek(k.page, '(app, net) => net.room.phase === "lobby" && !app.session'));
   console.log('ok  two groups, one coach: one workout, one start, one clock');
+
+  // Kees's phone beside his laptop: his numbers, and his call.
+  await k.page.getByRole('button', { name: 'Telefoon als tweede scherm' }).click();
+  const link = k.page.locator('dialog .link-text');
+  await link.waitFor();
+  await shot(k, 'mate-sheet');
+  const url = new URL(await link.textContent());
+  assert.match(url.search, /^\?mate=\d{6}$/);
+  await k.page.keyboard.press('Escape');
+  const ph = await rider(b, 'Kees', { ftp: 240, color: 2 }, { set, path: url.pathname.slice(1) + url.search, width: 390, height: 844 });
+  all.push(ph);
+  await ph.page.getByRole('heading', { name: 'Tweede scherm' }).waitFor();
+  await ph.page.getByRole('button', { name: 'Bel mee op je laptop' }).click();
+  await until('the call on the laptop', () => peek(k.page, '(app, net, call) => call.in'));
+  await ph.page.getByRole('button', { name: 'Microfoon' }).waitFor();
+  assert.equal(await peek(k.page, '(app, net) => net.room.riders.length'), 1, 'no place of its own');
+  await o.page.getByRole('button', { name: /Start de rit/ }).click();
+  await until('his numbers', async () => /Vermogen/.test(await ph.page.textContent('.mate')));
+  assert.match(await ph.page.textContent('.mate-nums .big'), /^\d+W/);
+  await shot(ph, 'mate');
+  await ph.page.getByRole('button', { name: 'Ophangen' }).click();
+  await until('hung up', async () => !(await peek(k.page, '(app, net, call) => call.in')));
+  await o.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await o.page.getByRole('button', { name: 'Stop de rit voor iedereen' }).click();
+  console.log('ok  a phone beside the laptop: the numbers, the call, no place');
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
   console.log('ok  no errors in any browser, and nothing asked of another site');

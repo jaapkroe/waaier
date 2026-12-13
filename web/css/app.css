@@ -179,6 +179,14 @@ a.btn { text-decoration: none; }
 .code { font-size: 44px; letter-spacing: .12em; line-height: 1.1; }
 .code.club, .code-in.club { font-size: 26px; letter-spacing: 0; overflow-wrap: anywhere; text-transform: none; }
 .code-in.club { padding-top: 4px; }
+.link-text { font-weight: 600; overflow-wrap: anywhere; user-select: all; }
+.mate { max-width: 640px; margin: 0 auto; padding: calc(8px + var(--t)) calc(16px + var(--r)) calc(20px + var(--b)) calc(16px + var(--l)); display: flex; flex-direction: column; gap: 12px; }
+.mate-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mate-nums .num { background: var(--paper); border-radius: 10px; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.mate-nums .num b { font-size: 40px; font-weight: 800; line-height: 1.1; }
+.mate-nums .num span { flex-basis: 100%; color: var(--soft); font-size: 15px; }
+.mate-nums .big { grid-column: 1 / -1; }
+.mate-nums .big b { font-size: 88px; }
 .safety { font-size: 26px; font-weight: 800; letter-spacing: .08em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .echelon { display: flex; flex-direction: column; gap: 8px; }
 .rider { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 6px 16px 6px 8px; background: var(--paper); border-radius: 10px; margin-left: calc(var(--i) * min(14px, 2.6vw)); border-left: 8px solid var(--c); }

@@ -61,6 +61,7 @@ type view struct {
 	D     float64
 	Max   int
 	Watch bool
+	Op    string
 }
 
 // rider: one in the room, or nil.
@@ -1098,4 +1099,47 @@ func TestLinkedGroups(t *testing.T) {
 	r.empty = time.Now().Add(-closeAfter - time.Second)
 	r.mu.Unlock()
 	c.until("its own way", func(v *view) bool { return v.Room.Follows == "" })
+}
+
+// A second screen: a phone beside the laptop, with the key the rider got.
+// It hears the room and works the rider's call; it takes no place.
+func TestSecondScreen(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	a.say(`{"t":"mate"}`)
+	key := a.until("a key", func(v *view) bool { return v.T == "mate" }).Key
+	if len(key) != 6 || strings.Trim(key, "0123456789") != "" {
+		t.Fatalf("key %q", key)
+	}
+	bad := dial(t, s)
+	bad.say(`{"t":"join","code":"` + a.code + `","mate":"x` + key[1:] + `"}`)
+	if v := bad.until("no", func(v *view) bool { return v.T == "error" }); v.Code != "mate" {
+		t.Errorf("a wrong key: %s", v.Code)
+	}
+	m := dial(t, s)
+	m.say(`{"t":"join","code":"` + strings.ToLower(a.code) + `","mate":"` + key + `"}`)
+	if v := m.until("joined", func(v *view) bool { return v.T == "joined" || v.T == "error" }); v.T != "joined" || v.You != a.me {
+		t.Fatalf("%s %s %s", v.T, v.Code, v.You)
+	}
+	m.until("the room", func(v *view) bool { return v.T == "room" && len(v.Room.Riders) == 1 })
+	m.say(`{"t":"plan","plan":{"mode":"ride"}}`) // not a rider: nothing but the call
+	m.say(`{"t":"remote","op":"kick"}`)
+	m.say(`{"t":"remote","op":"mic"}`)
+	if v := a.until("remote", func(v *view) bool { return v.T == "remote" || v.T == "room" }); v.T != "remote" || v.Op != "mic" {
+		t.Errorf("%s %s", v.T, v.Op)
+	}
+	a.say(`{"t":"start"}`)
+	a.say(`{"t":"pos","p":[10,5,5,210,90,140,0,200]}`)
+	if v := m.until("the numbers", func(v *view) bool { return v.T == "pack" }); v.R[0][0] != a.me {
+		t.Errorf("pack %v", v.R)
+	}
+	// A new key: the old screen is no more; the rider gone: nor is the new one.
+	a.say(`{"t":"mate"}`)
+	m.until("gone", func(v *view) bool { return v.T == "error" && v.Code == "gone" })
+	key = a.until("a key", func(v *view) bool { return v.T == "mate" }).Key
+	n := dial(t, s)
+	n.say(`{"t":"join","code":"` + a.code + `","mate":"` + key + `"}`)
+	n.until("joined", func(v *view) bool { return v.T == "joined" })
+	a.say(`{"t":"leave"}`)
+	n.until("gone", func(v *view) bool { return v.T == "error" && v.Code == "gone" })
 }

@@ -183,7 +183,9 @@ export function lobby(app) {
           // Open: on everyone's home screen, to join without a code.
           app.config.open && (boss ? h('div', { class: 'board' }, openToggle(r))
             : r.open && h('p', { class: 'hint' }, T('Open rit: iedereen op deze server ziet de groep, en kan meedoen.', 'Open ride: everyone on this server sees the group, and can join.'))),
-          callRow()),
+          callRow(),
+          // A phone beside the laptop: big numbers, and the call from there.
+          !mine?.watch && btn(T('Telefoon als tweede scherm', 'Phone as a second screen'), mateSheet, { ic: 'link', cls: 'wide quiet' })),
         h('div', { class: 'col' },
           h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding && !r.follows, set, setRoad: (id, p) => { set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); } })),
           h('button', { type: 'button', class: 'board line', disabled: !boss, onclick: () => coachSheet(r) }, icon('target'), h('span', { class: 'grow' }, h('b', {}, coach ? T(`${coach.name} is de coach`, `${coach.name} is the coach`) : T('Geen coach', 'No coach')), h('small', {}, coach ? T('Bepaalt het tempo en de doelen voor iedereen', 'Sets the pace and the targets for everyone') : boss ? T('Jij bedient de training. Tik om iemand coach te maken.', 'You run the workout. Tap to make someone the coach.') : T('De starter van de groep bedient de training', 'Whoever started the group runs the workout')))),
@@ -456,7 +458,27 @@ function calendar(r) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
-async function share(url) {
-  if (navigator.share) { try { await navigator.share({ title: 'Waaier', text: T('Fiets je mee?', 'Coming for a ride?'), url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+// A second screen: a link with a key, for this rider alone; a new one ends the old.
+function mateSheet() {
+  let key = '';
+  let redraw = null;
+  net.on('mate', m => { key = m.key; redraw?.(); });
+  net.send({ t: 'mate' });
+  sheet(T('Telefoon als tweede scherm', 'Phone as a second screen'), draw => {
+    redraw = draw;
+    const url = key && location.origin + net.path() + '?mate=' + key;
+    return [
+      h('p', {}, T('Open deze link op je telefoon. Die toont je vermogen, doel, cadans en hartslag groot, en zet het gesprek op deze laptop aan en uit. Hij neemt geen plek in de groep in.',
+        'Open this link on your phone. It shows your power, target, cadence and heart rate large, and switches the call on this laptop on and off. It takes no place in the group.')),
+      key ? h('p', { class: 'link-text' }, url) : h('p', { class: 'hint' }, T('Even wachten…', 'One moment…')),
+      key && btn(T('Deel link', 'Share link'), () => share(url, T('Mijn tweede scherm', 'My second screen')), { ic: 'share', cls: 'go wide' }),
+      h('p', { class: 'hint' }, T('Wie de link heeft, ziet je getallen en zet je microfoon en camera aan en uit: deel hem alleen met jezelf. Een nieuwe link maakt de oude ongeldig.',
+        'Whoever has the link sees your numbers and switches your microphone and camera: share it only with yourself. A new link ends the old one.')),
+    ];
+  });
+}
+
+async function share(url, text = T('Fiets je mee?', 'Coming for a ride?')) {
+  if (navigator.share) { try { await navigator.share({ title: 'Waaier', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); note(T('Link gekopieerd.', 'Link copied.')); } catch { note(url, { ms: 8000 }); }
 }
