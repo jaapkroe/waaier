@@ -112,7 +112,10 @@ VAM is the height gained over the last minute of riding, per hour.
 - **Base**: your FTP. With the best minute of a ramp test (MAP), work above
   FTP leans on that, as 4DP aims VO2max work at MAP: from a step of 100% to
   120% the base goes from the FTP to 0.75 · MAP, the FTP that minute stands
-  for, and stays there above. A typed FTP and a ramp of a while ago may differ.
+  for, and stays there above. A typed FTP and a ramp of a while ago may differ,
+  but only so far: when 0.75 · MAP is under 90% or over 120% of the FTP, the
+  minute is of another time and the base stays the FTP. So a step above FTP
+  never gets fewer watts than one at FTP. Picking a level again drops MAP.
 - **Heart rate guard**: 10 s above the ceiling takes off 3%, again every 10 s,
   down to 55%; 20 s at 4 beats below it gives back 2%.
 - **Stalled legs**: under 50 rpm for 3 s halves the target; above 60 rpm it

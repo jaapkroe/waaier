@@ -1,7 +1,7 @@
 // About the rider, and the devices.
 import { sensors, supported } from '../ble/sensors.js';
 import { dial } from '../dial.js';
-import { LEVELS } from '../engine/workout.js';
+import { LEVELS, fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { myFtp, myMaxHr } from '../session.js';
 import { me, store } from '../store.js';
@@ -39,7 +39,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const beeps = toggle(T('Piepjes', 'Beeps'), T('Voor de laatste seconden van een stap', 'For the last seconds of a step'), store.get('sound') !== false, v => { store.set('sound', v); draw(); });
     // The FTP, one number. Until it is set, a guess from the level and the
     // weight, said so, and it follows the weight. Set, the hint says so too.
-    const ftpDial = number('ftp', 'FTP', 50, 600, ' W', { step: 5, get: myFtp, show: v => [v + ' W', !me.ftp && guessed], set: v => { const was = me.ftp; changeMe({ ftp: Math.round(v) }); if (!was) draw(); } });
+    const ftpDial = number('ftp', 'FTP', 50, 600, ' W', { step: 5, get: myFtp, show: v => [v + ' W', !me.ftp && guessed], set: v => { const was = me.ftp; changeMe({ ftp: Math.round(v) }); if (!was) draw(); else fit(); } });
     const ftp = field('FTP', me.ftp ? T('Wat je een uur lang volhoudt', 'What you can hold for an hour') : T('Geschat uit je niveau en gewicht. Weet je hem? Typ hem. Of doe de FTP-test bij Trainingen.', 'Estimated from your level and weight. Know it? Type it. Or do the FTP test in Workouts.'), ftpDial);
     const guess = h('p', { class: 'hint', 'aria-live': 'polite' });
     const say = () => { guess.textContent = T(`Dan schatten we je FTP op ${myFtp()} W: wat je een uur lang volhoudt. Trainingen rekenen ermee. Preciezer? Doe later de FTP-test bij Trainingen.`, `Then we estimate your FTP at ${myFtp()} W: what you can hold for an hour. Workouts use it. To know better, do the FTP test in Workouts later.`); };
@@ -51,11 +51,16 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const maxhr = field(T('Maximale hartslag', 'Maximum heart rate'), !me.maxhr && T('Weet je hem? Typ hem. Anders schatten we hem uit je leeftijd.', 'Know it? Type it. Otherwise we estimate it from your age.'), hrDial);
     const age = field(T('Leeftijd', 'Age'), T('Voor de schatting van je maximale hartslag', 'To estimate your maximum heart rate'), number('age', T('Leeftijd', 'Age'), 12, 99, '', { free: 40, show: unset, set: v => { changeMe({ age: Math.round(v) }); hrDial.update(); } }));
     const lthr = field(T('Drempelhartslag', 'Threshold heart rate'), T('Je hartslag op je FTP. Dan kan een plafond ook in % daarvan.', 'Your heart rate at your FTP. Then a ceiling can be a % of it.'), number('lthr', T('Drempelhartslag', 'Threshold heart rate'), 100, 220, '', { free: Math.round(0.9 * myMaxHr()), show: unset }));
-    // How strong, as one plain choice: picked, the FTP is guessed from it again.
+    // How strong, as one plain choice: picked, the FTP is guessed from it
+    // again, and the best minute of a test goes with the FTP it gave.
     const level = h('div', { class: 'field tall' }, h('span', {}, h('b', {}, T('Niveau', 'Level')), me.ftp > 0 && h('small', {}, T('Kies er een, dan schatten we je FTP weer', 'Pick one to have your FTP estimated again'))),
-      choice(T('Niveau', 'Level'), LEVELS.map(([id]) => [id, LEVEL()[id][0]]), me.ftp ? '' : me.level, v => set({ level: v, ftp: 0 })));
-    // The best minute of a ramp test, kept with its FTP: work above FTP leans on it.
-    const map = me.map > 0 && field(T('Beste minuut', 'Best minute'), T('Uit de FTP-test. Stappen boven je FTP rekenen ermee.', 'From the FTP test. Steps above your FTP use it.'), number('map', T('Beste minuut', 'Best minute'), 100, 1500, ' W', { step: 5, free: 1, show: v => (v ? [v + ' W'] : unset(v)), set: v => set({ map: Math.round(v) }) }));
+      choice(T('Niveau', 'Level'), LEVELS.map(([id]) => [id, LEVEL()[id][0]]), me.ftp ? '' : me.level, v => set({ level: v, ftp: 0, map: 0 })));
+    // The best minute of a ramp test, kept with its FTP: work above FTP leans
+    // on it, while the two fit.
+    const fitted = h('small', { 'aria-live': 'polite' });
+    const fit = () => { fitted.textContent = !me.map ? '' : fits(myFtp(), me.map) ? T('Uit de FTP-test. Stappen boven je FTP rekenen ermee.', 'From the FTP test. Steps above your FTP use it.') : T('Past niet bij je FTP, dus telt nu niet mee. Doe de test nog eens.', 'It does not fit your FTP, so it does not count now. Do the test again.'); };
+    fit();
+    const map = me.map > 0 && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Beste minuut', 'Best minute')), fitted), number('map', T('Beste minuut', 'Best minute'), 100, 1500, ' W', { step: 5, free: 1, show: v => (v ? [v + ' W'] : unset(v)), set: v => { changeMe({ map: Math.round(v) }); fit(); } }));
     // The picture: 3D or 2D, how much detail, and the resource meter of what
     // drawing costs. On the way where the route has a world (the meter always), and
     // before a ride for every route. 3D at the normal detail unless chosen.

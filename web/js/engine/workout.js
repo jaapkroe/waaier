@@ -62,12 +62,17 @@ export function watts(ftp, share, { level = 1, adj = 1, guard = 1, map = 0 } = {
 // What a share is of. Up to FTP: the FTP. VO2max and anaerobic work leans on
 // what the ramp showed above it, as 4DP aims such work at MAP: from 100% to
 // 120% the FTP gives way to 75% of the best minute, the FTP that minute
-// stands for. Without a ramp, the FTP all the way.
+// stands for. Without a ramp, the FTP all the way; and so with a best minute
+// that does not fit the FTP.
 export function base(ftp, share, map = 0) {
-  if (!map) return ftp;
+  if (!fits(ftp, map)) return ftp;
   const w = Math.min(1, Math.max(0, (share - 1) / 0.2));
   return ftp + w * (rampFtp(map) - ftp);
 }
+// A best minute fits an FTP when the FTP it stands for is 90% to 120% of it.
+// Else it is of another time, and lower it would make a step above FTP
+// lighter than FTP itself.
+export const fits = (ftp, map) => rampFtp(map) >= 0.9 * ftp && rampFtp(map) <= 1.2 * ftp;
 
 // The time of a step, in minutes and seconds also past the hour.
 export const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;

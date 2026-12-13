@@ -219,6 +219,10 @@ test('a workout gives each rider their own watts', () => {
   assert.equal(W.watts(250, 1.1, { map: 400 }), 303, 'half way');
   assert.equal(W.watts(250, 1.25, { map: 400 }), 375, '125% of 0.75 × 400 W');
   assert.equal(W.watts(250, 1.25), 313, 'without a ramp, the FTP');
+  // A best minute that does not fit the FTP is of another time: not used.
+  assert.deepEqual([1, 1.05, 1.1, 1.15, 1.2].map(p => W.watts(300, p, { map: 300 })), [300, 315, 330, 345, 360], 'too low: a step above FTP stays above it');
+  assert.equal(W.watts(220, 1.2, { map: 400 }), 264, 'too high, from fitter days');
+  assert.ok(W.fits(250, 400) && W.fits(300, 360) && !W.fits(300, 300) && !W.fits(200, 90));
   assert.equal(W.watts(200, 2.96), 592, 'the last stair of the ramp');
   near(W.at(w, 240).p, 0.585, 0.001, 'half of the warm-up');
   assert.deepEqual([0.5, 0.7, 0.9, 1, 1.2, 1.3, 1.6].map(W.zone), [1, 2, 3, 4, 5, 6, 7]);
