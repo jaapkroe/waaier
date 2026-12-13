@@ -47,6 +47,7 @@ type desc struct {
 type profile struct {
 	Name  string `json:"name"`
 	Ftp   int    `json:"ftp"`
+	Est   bool   `json:"est,omitempty"` // the FTP is a guess from level and weight
 	MaxHr int    `json:"maxhr"`
 	Color int    `json:"color"`
 	Ready bool   `json:"ready"` // a trainer is connected
@@ -110,6 +111,7 @@ type clock struct {
 	Adj   map[string]float64 `json:"adj,omitempty"` // for one rider, on top
 	Rpm   float64            `json:"rpm,omitempty"` // extra targets: cadence,
 	Hr    float64            `json:"hr,omitempty"`  // and a ceiling, as a share of each rider's maximum
+	Lt    float64            `json:"lt,omitempty"`  // ... or of their threshold heart rate
 }
 
 func (c *clock) now(t time.Time) float64 {
@@ -376,10 +378,12 @@ func (r *room) turn(m *message) bool {
 		if m.X > 0 {
 			k.Rpm = clamp(m.X, 40, 140)
 		}
-	case "hr":
-		k.Hr = 0
-		if m.X > 0 {
+	case "hr", "lt": // one ceiling at a time
+		k.Hr, k.Lt = 0, 0
+		if m.X > 0 && m.Op == "hr" {
 			k.Hr = clamp(m.X, 0.5, 1)
+		} else if m.X > 0 {
+			k.Lt = clamp(m.X, 0.5, 1.2)
 		}
 	case "adj":
 		if r.byID(m.ID) == nil {

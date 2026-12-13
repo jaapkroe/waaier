@@ -121,6 +121,16 @@ func TestARideWithACoach(t *testing.T) {
 	if k.Level != 0.95 || k.Run || k.Pos < 600 || k.Pos > 601 || k.Rpm != 95 || k.Hr != 0.85 || k.Adj[a.me] != 1.05 {
 		t.Errorf("clock %+v", k)
 	}
+	// One ceiling at a time: of the threshold heart rate instead.
+	b.say(`{"t":"clock","op":"lt","x":1.5}`)
+	if k := a.until("threshold", func(v *view) bool { return v.Room.Clock.Lt > 0 }).Room.Clock; k.Hr != 0 || k.Lt != 1.2 {
+		t.Errorf("ceiling %+v", k)
+	}
+	// An FTP that is a guess says so.
+	a.say(`{"t":"me","rider":{"name":"Jaap","ftp":175,"est":true,"maxhr":180}}`)
+	if r := b.until("guess", func(v *view) bool { return len(v.Room.Riders) > 0 && v.Room.Riders[0].Ftp == 175 }).Room.Riders[0]; !r.Est || r.MaxHr != 180 {
+		t.Errorf("rider %+v", r.profile)
+	}
 
 	b.say(`{"t":"pos","p":[120.5,9.1,9.1,210,90,150,0]}`)
 	v := a.until("positions", func(v *view) bool { return v.T == "pack" })

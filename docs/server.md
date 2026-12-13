@@ -7,9 +7,9 @@ says what a message is.
 | From the phone | |
 |---|---|
 | `join {code, key, rider}` | into a room; no code opens one. `key` gives the same place back |
-| `me {rider}` | name, FTP, maximum heart rate, own level, colour, trainer ready. No weight |
+| `me {rider}` | name, FTP (`est` when it is a guess), maximum heart rate, colour, trainer ready. No weight |
 | `plan`, `route`, `coach`, `start`, `stop` | host or coach |
-| `clock {op, x, id}` | the coach, or the host without one: `run` `pause` `seek` `level` `rpm` `hr` `adj` |
+| `clock {op, x, id}` | the coach, or the host without one: `run` `pause` `seek` `level` `rpm` `hr` `lt` `adj`. `hr` is a ceiling of each one's maximum heart rate, `lt` of their threshold; one at a time |
 | `pos {p}` | 4 a second: metres, legs' speed, speed, watts, rpm, bpm, flags (1 dropping back, 2 passing) |
 | `call`, `rtc` | who is in the call, and the WebRTC descriptions, as in jannie |
 | `leave`, `ping` | |
