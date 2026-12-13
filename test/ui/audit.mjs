@@ -62,11 +62,12 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   const r = await rider(b, 'Wilhelmina', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { width, height });
   const { page } = r;
   page.on('dialog', d => d.accept());
-  const see = async screen => {
+  const look = async (p, screen) => {
     await sleep(350);
-    if (out) await page.screenshot({ path: `${out}/${size}-${screen}.png` });
-    for (const x of await page.evaluate(check)) found.set(x + ' | ' + screen, [...(found.get(x + ' | ' + screen) || []), size]);
+    if (out) await p.screenshot({ path: `${out}/${size}-${screen}.png` });
+    for (const x of await p.evaluate(check)) found.set(x + ' | ' + screen, [...(found.get(x + ' | ' + screen) || []), size]);
   };
+  const see = screen => look(page, screen);
   const tap = (name, o = {}) => page.getByRole('button', { name, ...o }).first().click();
   await see('home');
   await tap(/Meedoen/); await see('join'); await page.keyboard.press('Escape');
@@ -96,6 +97,29 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Start de rit/); await sleep(7500); await see('group-coach');
   errors = errors.concat(r.errors, ...friends.map(f => f.errors));
   for (const f of [...friends, r]) await f.ctx.close();
+
+  // The first time: the questions, once. Then the FTP test alone, on the
+  // route's resistance with a virtual gear, and what it gave.
+  const n = await rider(b, '', { ftp: 0, erg: false }, { width, height });
+  const np = n.page;
+  const press = (name, o = {}) => np.getByRole('button', { name, ...o }).first().click();
+  await demo(np);
+  await press(/Alleen rijden/); await look(np, 'first');
+  await np.getByRole('radio', { name: /^Ik weet mijn FTP/ }).click(); await look(np, 'first-own');
+  await np.getByRole('radio', { name: /^Af en toe/ }).click();
+  await np.getByPlaceholder('Je naam').fill('Nieuw');
+  await press('Verder');
+  await np.getByRole('radio', { name: 'Training' }).click();
+  await np.locator('dialog button.pick').first().click();
+  await press(/^FTP-test/); await look(np, 'solo-test');
+  await press('Start', { exact: true }); await sleep(3000);
+  await press('Volgende stap'); await np.getByRole('button', { name: 'Ik kan niet meer' }).waitFor({ timeout: 10000 }); await look(np, 'ride-test');
+  // Kept from 30 seconds on: these few made more.
+  await np.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (samples.length < 40) samples.push([...samples.at(-1)]); });
+  await press('Ik kan niet meer');
+  await press('Stop', { exact: true }); await press(/Stop en bewaar/); await np.getByText('Geen FTP uit deze test.').waitFor(); await look(np, 'summary-test');
+  errors = errors.concat(n.errors);
+  await n.ctx.close();
 }
 await b.close();
 stop();

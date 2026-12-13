@@ -14,9 +14,25 @@ try {
   a.page.on('dialog', d => d.accept());
   await a.page.getByRole('button', { name: /Samen rijden/ }).click();
   await a.page.getByPlaceholder('Je naam').fill('Jaap');
-  // The FTP: one number, a guess from the weight until it is set.
+  // The first time only: how one rides now, in plain words, gives a guess of
+  // the FTP that follows the weight; or one's own FTP. The age guesses the
+  // heart; equal effort alone is off.
+  const said = () => a.page.locator('dialog p.hint[aria-live]').innerText();
+  const mine = () => a.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')));
+  assert.match(await said(), / 180 W/, '2.4 W/kg of 75 kg');
+  await a.page.getByRole('button', { name: /^Gewicht \d/ }).click();
+  await a.page.keyboard.type('61');
+  await a.page.keyboard.press('Enter');
+  assert.match(await said(), / 155 W/, 'lighter: less, but not in proportion');
+  await a.page.getByRole('radio', { name: /^Getraind/ }).click();
+  assert.match(await said(), / 205 W/);
+  await a.page.getByRole('button', { name: 'Leeftijd: meer' }).click();
+  assert.match(await a.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^180\s+geschat$/, '208 − 0.7 × 40');
+  assert.equal(await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false');
+  await a.page.getByRole('radio', { name: /^Ik weet mijn FTP/ }).click();
   await a.page.getByRole('button', { name: 'FTP: meer' }).click();
-  assert.equal(await a.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 185, '2.4 W/kg of 75 kg, and 5 more');
+  const m = await mine();
+  assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr], [61, 'fit', 210, 40, 0]);
   await a.page.getByRole('button', { name: 'Verder' }).click();
   const code = (await a.page.textContent('.code')).trim();
   await demo(a.page);
@@ -29,13 +45,27 @@ try {
   all.push(c);
   await demo(c.page);
   await until('the late one is in the group, on the same road', () => peek(c.page, '(app) => app.session?.route.name === "Mijn rondje" && app.session.others.length === 1 && Math.abs(app.session.ride.d - app.session.others[0].d) < 15'));
-  console.log('ok  first questions, own GPX, and a late rider joins at the back of the group');
+  console.log('ok  first questions: the level in plain words, the FTP it guesses, or one’s own; own GPX, and a late rider joins at the back of the group');
   const had = await peek(a.page, '(app) => app.session.rec.samples.length');
   await a.page.reload();
   await until('back in the ride, with the group', () => peek(a.page, '(app) => app.session?.others.length === 1 && Math.abs(app.session.ride.d - app.session.others[0].d) < 40'));
   const has = await peek(a.page, '(app) => app.session.rec.samples.length');
   assert.ok(has > had - 12 && has > 10, `${has} of ${had} seconds kept`);
   console.log(`ok  reloaded during the ride: back in it, ${has} of ${had} seconds kept`);
+
+  // Afterwards, in the settings: the FTP as one number, the level a plain
+  // choice; picked, the FTP is a guess again, and says so.
+  const v = await rider(b, 'Vast', { ftp: 250 });
+  all.push(v);
+  await v.page.getByRole('button', { name: /^Vast/ }).click();
+  const dial = v.page.getByRole('button', { name: /^FTP \d/ });
+  assert.equal(await dial.innerText(), '250 W');
+  assert.equal(await v.page.getByRole('radio', { checked: true, name: /Net begonnen|Af en toe|Getraind|Wedstrijd/ }).count(), 0, 'an FTP of one’s own: no level');
+  assert.equal(await v.page.getByText('Hoe fiets je nu?').count(), 0, 'not the first questions');
+  await v.page.getByRole('radio', { name: 'Wedstrijd' }).click();
+  assert.match(await dial.innerText(), /^295 W\s+geschat$/, '3.9 W/kg of 75 kg');
+  assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
+  console.log('ok  the settings afterwards: the FTP one number, the level one plain choice that guesses it again');
 
   const s = await rider(b, 'Solo', { ftp: 250 });
   all.push(s);
@@ -71,6 +101,32 @@ try {
   assert.equal(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.zoom'))), 'near');
   assert.equal(await s.page.locator('.pack').count(), 0, 'no strip under it');
   console.log('ok  the numbers switch with a tap: W/kg, VAM, time and a 24-hour clock; the profile at 200 m, 2 km, all');
+
+  // The FTP test alone: told before what it is and when not to; the warm-up
+  // skipped, so no FTP from it, and said why; 'Ik kan niet meer' ends it.
+  const t = await rider(b, 'Test', { ftp: 250 });
+  all.push(t);
+  await demo(t.page);
+  await t.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await t.page.getByRole('radio', { name: 'Training' }).click();
+  await t.page.locator('dialog button.pick').first().click();
+  await t.page.getByRole('button', { name: /^FTP-test \(ramp\)/ }).click();
+  await t.page.getByText('Niet als je ziek bent.').waitFor();
+  await t.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await until('the test runs', () => peek(t.page, '(app) => app.session?.elapsed > 2 && app.session.test'));
+  assert.equal(await t.page.getByRole('button', { name: /^Zwaarte/ }).count(), 0, 'no level in a test');
+  await t.page.getByRole('button', { name: 'Volgende stap' }).click();
+  await t.page.getByRole('button', { name: 'Terug naar de vorige stap' }).waitFor({ timeout: 3000 });
+  const enough = t.page.getByRole('button', { name: 'Ik kan niet meer' });
+  await enough.waitFor({ timeout: 10000 });
+  await sleep(31000); // a ride is kept from 30 seconds on
+  await enough.click();
+  await until('cooling down', () => peek(t.page, '(app) => app.session.target().at.i === app.session.workout.steps.length - 1'));
+  await t.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await t.page.getByRole('button', { name: /Stop en bewaar/ }).click();
+  await t.page.getByText('Geen FTP uit deze test.').waitFor();
+  assert.equal(await t.page.getByRole('button', { name: /^Reken voortaan met/ }).count(), 0, 'no FTP to take');
+  console.log('ok  the FTP test alone: told how and when not, no level, a skipped warm-up gives no FTP and says why');
 
   // A workout of one's own: built, saved, ridden, and found back.
   const w = await rider(b, 'Bouwer', { ftp: 200 });

@@ -50,7 +50,7 @@ try {
       await page.waitForFunction(p => document.querySelector('.power')?.textContent === p, power, { timeout: 15000 });
       const wrote = await page.evaluate(() => window.wrote);
       if (kind === 'ftms') assert.deepEqual(wrote.slice(0, 3).map(w => w[0]), [0, 7, 5], 'takes control, starts, sets watts');
-      else assert.ok(wrote.length && wrote.every(w => w[4] === 49), 'sets watts');
+      else assert.ok(wrote[0][4] === 55 && wrote.length > 1 && wrote.slice(1).every(w => w[4] === 49), 'tells the weight once, then sets watts');
       console.log(`ok  ${kind}: connected in the sheet, ${power} W on the screen, the trainer gets its target`);
       if (kind === 'ftms') {
         // On the way: settings, and the trainer follows the route instead.
@@ -60,7 +60,12 @@ try {
         const from = await page.evaluate(() => window.wrote.length);
         await page.waitForFunction(n => window.wrote.slice(n).some(w => w[0] === 0x11), from, { timeout: 5000 });
         assert.ok(await page.evaluate(n => window.wrote.slice(n).every(w => w[0] !== 5), from + 1), 'no more watts set');
-        console.log('ok  settings on the way: the trainer follows the route instead of the workout');
+        // A virtual gear up: the road weighs 12% more, in its rolling resistance too.
+        const crr = () => page.evaluate(() => window.wrote.filter(w => w[0] === 0x11).at(-1)[5]);
+        assert.equal(await crr(), 50, '0.005');
+        await page.getByRole('button', { name: 'Versnelling: meer' }).click();
+        await page.waitForFunction(() => window.wrote.filter(w => w[0] === 0x11).at(-1)[5] === 56, null, { timeout: 5000 });
+        console.log('ok  settings on the way: the trainer follows the route instead of the workout, with a virtual gear');
       }
     }
     assert.deepEqual(r.errors, []);

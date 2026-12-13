@@ -1,15 +1,26 @@
 // About the rider, and the devices.
 import { sensors, supported } from '../ble/sensors.js';
 import { dial } from '../dial.js';
+import { LEVELS } from '../engine/workout.js';
 import { changeMe } from '../main.js';
-import { myFtp } from '../session.js';
+import { myFtp, myMaxHr } from '../session.js';
 import { me, store } from '../store.js';
 import * as endurain from '../endurain.js';
 import { connect, linked, unlink } from '../strava.js';
 import { JERSEYS, T, btn, choice, fmt, h, lang, note, sheet, toggle } from '../ui.js';
 import { detail3d } from '../view/world3d.js';
+import { soloPlan } from './lobby.js';
 
-// first: the three questions before the first ride; `then` goes on.
+// How a rider who does not know their FTP rides now: in plain words, and
+// what that means.
+const LEVEL = () => ({
+  new: [T('Net begonnen', 'Just started'), T('Ik fiets weinig, of pas sinds kort', 'I ride little, or only since lately')],
+  some: [T('Af en toe', 'Now and then'), T('Een rondje van een uur gaat prima', 'An hour’s ride is fine')],
+  fit: [T('Getraind', 'Trained'), T('Ik train een paar keer per week', 'I train a few times a week')],
+  race: [T('Wedstrijd', 'Racing'), T('Ik rijd wedstrijden of train met een plan', 'I race, or train with a plan')],
+});
+
+// first: the questions before the first ride, once; `then` goes on.
 // riding: on the bike, only what matters there;
 // world: the route has a 3D world.
 export function profileSheet(app, { first = false, then, riding = false, world = false } = {}) {
@@ -17,17 +28,34 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const set = patch => { changeMe(patch); draw(); };
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'), 'aria-label': T('Je naam', 'Your name'), oninput: () => changeMe({ name: name.value.trim() }) });
     const number = (key, label, lo, hi, unit, o) => dial({ label, named: false, get: () => me[key], set: v => changeMe({ [key]: Math.round(v) }), lo, hi, show: v => [v + unit], ...o });
+    const field = (label, hint, ...kids) => h('div', { class: 'field' }, h('span', {}, h('b', {}, label), hint && h('small', {}, hint)), ...kids);
+    const guessed = T('geschat', 'estimated');
+    const unset = v => (v ? [String(v)] : ['–', T('niet ingevuld', 'not set')]);
     const follows = h('div', { class: 'field tall' }, h('b', {}, T('In een training volgt de trainer', 'In a workout the trainer follows')),
       choice(T('In een training volgt de trainer', 'In a workout the trainer follows'), [[true, T('de training', 'the workout')], [false, T('de route', 'the route')]], me.erg, v => set({ erg: v })),
       h('p', { class: 'hint' }, me.erg ? T('Hij zet zelf je vermogen: je hoeft niet te schakelen. De helling bepaalt alleen je snelheid.', 'It sets your power itself: no shifting. The slope only sets your speed.')
         : T('Je voelt de helling, en trapt je doel zelf. Buiten een training volgt hij altijd de route.', 'You feel the slope, and ride your target yourself. Outside a workout it always follows the route.')));
     const steep = h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hoe steil voelt een klim?', 'How steep does a climb feel?')), h('small', {}, T('Je snelheid blijft die van de echte helling', 'Your speed stays that of the real slope'))), number('steep', T('Helling', 'Slope'), 0, 100, '%', { step: 10, px: 14, get: () => Math.round(me.steep * 100), set: v => changeMe({ steep: Math.round(v) / 100 }) }));
     const beeps = toggle(T('Piepjes', 'Beeps'), T('Voor de laatste seconden van een stap', 'For the last seconds of a step'), store.get('sound') !== false, v => { store.set('sound', v); draw(); });
-    // The FTP, one number. Until it is set, a guess from the weight.
-    const ftp = h('div', { class: 'field' }, h('span', {}, h('b', {}, 'FTP'), h('small', {}, T('Weet je hem niet? Doe de FTP-test bij de trainingen', 'Not sure? Do the FTP test in the workouts'))),
-      number('ftp', 'FTP', 50, 600, ' W', { step: 5, get: () => myFtp() }));
-    const weight = h('div', { class: 'field' }, h('b', {}, T('Gewicht', 'Weight')), number('kg', T('Gewicht', 'Weight'), 35, 160, ' kg'));
-    const maxhr = h('div', { class: 'field' }, h('b', {}, T('Maximale hartslag', 'Maximum heart rate')), number('maxhr', T('Maximale hartslag', 'Maximum heart rate'), 120, 230, ''));
+    // The FTP, one number. Until it is set, a guess from the level and the
+    // weight, said so, and it follows the weight. Set, the hint says so too.
+    const ftpDial = number('ftp', 'FTP', 50, 600, ' W', { step: 5, get: myFtp, show: v => [v + ' W', !me.ftp && guessed], set: v => { const was = me.ftp; changeMe({ ftp: Math.round(v) }); if (!was) draw(); } });
+    const ftp = field('FTP', me.ftp ? T('Wat je een uur lang volhoudt', 'What you can hold for an hour') : T('Geschat uit je niveau en gewicht. Weet je hem? Typ hem. Of doe de FTP-test bij Trainingen.', 'Estimated from your level and weight. Know it? Type it. Or do the FTP test in Workouts.'), ftpDial);
+    const guess = h('p', { class: 'hint', 'aria-live': 'polite' });
+    const say = () => { guess.textContent = T(`Dan schatten we je FTP op ${myFtp()} W: wat je een uur lang volhoudt. Trainingen rekenen ermee. Preciezer? Doe later de FTP-test bij Trainingen.`, `Then we estimate your FTP at ${myFtp()} W: what you can hold for an hour. Workouts use it. To know better, do the FTP test in Workouts later.`); };
+    say();
+    const weight = h('div', { class: 'field' }, h('b', {}, T('Gewicht', 'Weight')), number('kg', T('Gewicht', 'Weight'), 35, 160, ' kg', { set: v => { changeMe({ kg: Math.round(v) }); ftpDial.update(); say(); } }));
+    // The heart: a maximum of one's own, or a guess from the age. The
+    // threshold heart rate, for who knows it, for ceilings and zones.
+    const hrDial = number('maxhr', T('Maximale hartslag', 'Maximum heart rate'), 120, 230, '', { get: myMaxHr, show: v => [String(v), !me.maxhr && guessed], set: v => { const was = me.maxhr; changeMe({ maxhr: Math.round(v) }); if (!was) draw(); } });
+    const maxhr = field(T('Maximale hartslag', 'Maximum heart rate'), !me.maxhr && T('Weet je hem? Typ hem. Anders schatten we hem uit je leeftijd.', 'Know it? Type it. Otherwise we estimate it from your age.'), hrDial);
+    const age = field(T('Leeftijd', 'Age'), T('Voor de schatting van je maximale hartslag', 'To estimate your maximum heart rate'), number('age', T('Leeftijd', 'Age'), 12, 99, '', { free: 40, show: unset, set: v => { changeMe({ age: Math.round(v) }); hrDial.update(); } }));
+    const lthr = field(T('Drempelhartslag', 'Threshold heart rate'), T('Je hartslag op je FTP. Dan kan een plafond ook in % daarvan.', 'Your heart rate at your FTP. Then a ceiling can be a % of it.'), number('lthr', T('Drempelhartslag', 'Threshold heart rate'), 100, 220, '', { free: Math.round(0.9 * myMaxHr()), show: unset }));
+    // How strong, as one plain choice: picked, the FTP is guessed from it again.
+    const level = h('div', { class: 'field tall' }, h('span', {}, h('b', {}, T('Niveau', 'Level')), me.ftp > 0 && h('small', {}, T('Kies er een, dan schatten we je FTP weer', 'Pick one to have your FTP estimated again'))),
+      choice(T('Niveau', 'Level'), LEVELS.map(([id]) => [id, LEVEL()[id][0]]), me.ftp ? '' : me.level, v => set({ level: v, ftp: 0 })));
+    // The best minute of a ramp test, kept with its FTP: work above FTP leans on it.
+    const map = me.map > 0 && field(T('Beste minuut', 'Best minute'), T('Uit de FTP-test. Stappen boven je FTP rekenen ermee.', 'From the FTP test. Steps above your FTP use it.'), number('map', T('Beste minuut', 'Best minute'), 100, 1500, ' W', { step: 5, free: 1, show: v => (v ? [v + ' W'] : unset(v)), set: v => set({ map: Math.round(v) }) }));
     // The picture: 3D or 2D, how much detail, and the resource meter of what
     // drawing costs. On the way where the route has a world (the meter always), and
     // before a ride for every route. 3D at the normal detail unless chosen.
@@ -45,13 +73,32 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       h('h3', {}, T('De trainer', 'The trainer')), follows, steep, beeps,
       h('h3', {}, T('Beeld', 'View')), view(false),
     ];
+    const named = h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name);
+    // The first time only: how you ride now, in plain words, or your own FTP;
+    // the heart; and how the road should feel. It does not come back.
+    if (first) {
+      const alone = soloPlan();
+      return [
+        h('p', {}, T('Een paar vragen, zodat trainingen en je snelheid bij je passen. Alles kun je later veranderen bij Instellingen.', 'A few questions, so that workouts and your speed suit you. You can change it all later in Settings.')),
+        named, weight,
+        h('div', { class: 'field tall' }, h('b', {}, T('Hoe fiets je nu?', 'How do you ride now?')),
+          choice(T('Hoe fiets je nu?', 'How do you ride now?'), [...LEVELS.map(([id]) => [id, ...LEVEL()[id]]), ['own', T('Ik weet mijn FTP', 'I know my FTP'), T('Uit een test of een andere app', 'From a test or another app')]], me.ftp ? 'own' : me.level, v => set(v === 'own' ? { ftp: myFtp() } : { level: v, ftp: 0 })),
+          me.ftp ? ftp : guess),
+        age, maxhr,
+        h('h3', {}, T('Op de fiets', 'On the bike')),
+        steep,
+        toggle(T('Gelijke inzet als je alleen rijdt', 'Equal effort when you ride alone'), T('Aan: je snelheid volgt je inzet, niet je gewicht. Uit: echte watts en kilo’s, dus je gewicht telt.', 'On: your speed follows your effort, not your weight. Off: real watts and kilos, so your weight counts.'),
+          alone.plan.even, v => { store.set('solo', { ...alone, plan: { ...alone.plan, even: v } }); draw(); }),
+        btn(T('Verder', 'Continue'), () => { if (!me.name) { name.focus(); note(T('Vul je naam in, dan herkennen de anderen je.', 'Fill in your name so the others know you.')); return; } close(); then(); }, { cls: 'go wide' }),
+      ];
+    }
     return [
-      h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name),
-      weight, ftp,
-      first ? btn(T('Verder', 'Continue'), () => { if (!me.name) { name.focus(); note(T('Vul je naam in, dan herkennen de anderen je.', 'Fill in your name so the others know you.')); return; } close(); then(); }, { cls: 'go wide' }) : [
-        maxhr,
-        h('div', { class: 'field tall' }, h('b', {}, T('Je trui', 'Your jersey')), h('div', { class: 'jerseys', role: 'radiogroup', 'aria-label': T('Je trui', 'Your jersey') }, JERSEYS.map((c, i) =>
-          h('button', { type: 'button', role: 'radio', 'aria-checked': String(me.color === i), 'aria-label': T(`Kleur ${i + 1}`, `Colour ${i + 1}`), style: { '--c': c }, onclick: () => set({ color: i }) })))),
+      named,
+      h('div', { class: 'field tall' }, h('b', {}, T('Je trui', 'Your jersey')), h('div', { class: 'jerseys', role: 'radiogroup', 'aria-label': T('Je trui', 'Your jersey') }, JERSEYS.map((c, i) =>
+        h('button', { type: 'button', role: 'radio', 'aria-checked': String(me.color === i), 'aria-label': T(`Kleur ${i + 1}`, `Colour ${i + 1}`), style: { '--c': c }, onclick: () => set({ color: i }) })))),
+      weight, ftp, level, map,
+      h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr,
+      [
         h('h3', {}, T('Tijdens het rijden', 'While riding')),
         follows, steep, beeps,
         h('h3', {}, T('Beeld', 'View')), view(true),
@@ -101,6 +148,7 @@ const KINDS = () => [
   ['trainer', T('Trainer', 'Trainer'), T('Tacx, Wahoo, Elite en andere met Bluetooth', 'Tacx, Wahoo, Elite and others with Bluetooth')],
   ['hr', T('Hartslag', 'Heart rate'), T('Borstband, of een horloge dat zijn hartslag uitzendt', 'Chest strap, or a watch that broadcasts')],
   ['cadence', T('Trapfrequentie', 'Cadence'), T('Alleen nodig als je trainer die niet meet', 'Only if your trainer does not measure it')],
+  ['meter', T('Vermogensmeter', 'Power meter'), T('Pedalen of crank. Zijn watts tellen, en de trainer volgt ze', 'Pedals or crank. Its watts count, and the trainer follows them')],
 ];
 
 // What the devices did, to send along when something does not work.
@@ -136,13 +184,15 @@ export function sensorSheet(app) {
       !supported() && noBluetooth(app),
       supported() && KINDS().map(([kind, name, hint]) => {
         const s = sensors.slots[kind];
-        const state = s && { connecting: T('Verbinden…', 'Connecting…'), on: kind === 'trainer' && !s.control ? T('Verbonden, zonder weerstand te regelen', 'Connected, resistance not controlled') : T('Verbonden', 'Connected'), lost: T('Geen verbinding, we proberen het steeds opnieuw. Trap even, dan wordt hij wakker.', 'No connection, we keep trying. Pedal to wake it up.') }[s.state];
+        const on = kind === 'trainer' && !s?.control ? T('Verbonden, zonder weerstand te regelen', 'Connected, resistance not controlled')
+          : kind === 'meter' && sensors.controls ? T('Verbonden: zijn watts tellen, de trainer volgt ze', 'Connected: its watts count, the trainer follows them') : T('Verbonden', 'Connected');
+        const state = s && { connecting: T('Verbinden…', 'Connecting…'), on, lost: T('Geen verbinding, we proberen het steeds opnieuw. Trap even, dan wordt hij wakker.', 'No connection, we keep trying. Pedal to wake it up.') }[s.state];
         return h('div', { class: 'field' }, h('i', { class: 'lamp ' + (s?.state || '') }), h('span', { class: 'grow' }, h('b', {}, s ? s.name : name), h('small', {}, state || hint)),
           s ? btn(T('Loskoppelen', 'Disconnect'), () => sensors.forget(kind)) : btn(T('Verbinden', 'Connect'), () => pair(kind), { cls: kind === 'trainer' ? 'go' : '' }));
       }),
       supported() && h('p', { class: 'hint' }, T('Dit gaat via Bluetooth, niet via ANT+. Een trainer praat met één app tegelijk: sluit Zwift en Tacx Training ook op je andere apparaten.', 'This uses Bluetooth, not ANT+. A trainer talks to one app at a time: close Zwift and Tacx Training on your other devices too.')),
       supported() && !sensors.slots.trainer && btn(T('Trainer niet in de lijst? Toon alles', 'Trainer not listed? Show all'), () => pair('trainer', true), { cls: 'wide' }),
-      toggle(T('Proeftrainer', 'Demo trainer'), T('Rondkijken zonder fiets: de app trapt voor je', 'Look around without a bike: the app pedals for you'), !!sensors.demo, v => (v ? sensors.startDemo({ ftp: myFtp(), maxhr: me.maxhr }) : sensors.stopDemo())),
+      toggle(T('Proeftrainer', 'Demo trainer'), T('Rondkijken zonder fiets: de app trapt voor je', 'Look around without a bike: the app pedals for you'), !!sensors.demo, v => (v ? sensors.startDemo({ ftp: myFtp(), maxhr: myMaxHr() }) : sensors.stopDemo())),
       sensors.log.length > 0 && btn(T('Kopieer logboek', 'Copy log'), copyLog, { cls: 'wide' }),
     ];
   });

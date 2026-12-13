@@ -80,6 +80,10 @@ a.btn { text-decoration: none; }
 .choice { display: flex; flex-wrap: wrap; gap: 8px; }
 .choice button { flex: 1 1 auto; min-height: 48px; padding: 6px 14px; border-radius: 8px; text-align: center; font-weight: 600; box-shadow: inset 0 0 0 2px var(--line); background: var(--paper); }
 .choice [aria-checked=true] { background: var(--ink); color: #fff; box-shadow: none; }
+.choice.rows { flex-direction: column; }
+.choice.rows button { text-align: left; }
+.choice.rows b, .choice.rows small { display: block; }
+.choice [aria-checked=true] small { color: var(--line); }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; width: 100%; }
 .toggle i { flex: none; width: 56px; height: 34px; border-radius: 17px; background: #8aa0ac; position: relative; transition: background .15s; }
 .toggle i::after { content: ''; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .15s; }

@@ -95,5 +95,6 @@ export function dial({ label, get, set, lo, hi, step = 1, px = 8, free = 0, name
 
   draw();
   el.append(key(-1, 'minus', T('minder', 'less')), num, key(1, 'plus', T('meer', 'more')));
+  el.update = draw; // when what get() gives changed elsewhere
   return el;
 }

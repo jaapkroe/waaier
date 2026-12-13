@@ -1,8 +1,8 @@
 // Make a workout out of blocks: one step, or a few, ridden once or more.
 import { dial } from '../dial.js';
 import { blocksOf, expand, fromMmss, length, load, mmss, nextTime, typedTime, valid, zone } from '../engine/workout.js';
-import { myFtp } from '../session.js';
-import { me, store } from '../store.js';
+import { myFtp, myLthr, myMaxHr } from '../session.js';
+import { store } from '../store.js';
 import { T, ZONES, btn, choice, fill, fmt, h, note, sheet } from '../ui.js';
 import { bars } from './graphs.js';
 
@@ -51,7 +51,7 @@ export function editor(workout, done, old = false) {
   // The numbers of a step. After each change the block's name and the picture follow.
   function stepRow(b, st, j, changed) {
     const ramp = Array.isArray(st.p);
-    const extra = st.rpm || st.hr || more.has(st);
+    const extra = st.rpm || st.hr || st.lt || more.has(st);
     const watts = (label, get, set) => {
       const unit = inWatts ? ftp : 100;
       return dial({ label, get: () => get() * unit, set: v => { set(r4(v / unit)); changed(); }, lo: 0.2 * unit, hi: 3 * unit, step: inWatts ? 5 : 1,
@@ -64,7 +64,17 @@ export function editor(workout, done, old = false) {
         : watts(T('Vermogen', 'Power'), () => st.p, v => { st.p = v; }),
       extra && [
         dial({ label: T('Trappen', 'Cadence'), get: () => st.rpm || 0, set: v => maybe('rpm', Math.round(v)), lo: 40, hi: 150, step: 5, px: 14, free: 90, show: v => (v ? [String(v), 'rpm'] : [T('vrij', 'any')]) }),
-        dial({ label: T('Hartslag', 'Heart rate'), get: () => Math.round((st.hr || 0) * 100), set: v => maybe('hr', Math.round(v) / 100), lo: 50, hi: 100, free: 85, show: v => (v ? [T('tot ', 'to ') + v + '%', Math.round((v / 100) * me.maxhr) + ' bpm'] : [T('vrij', 'any')]) })],
+        dial({ label: T('Hartslag', 'Heart rate'), get: () => Math.round((st.hr || st.lt || 0) * 100), set: v => maybe(st.lt ? 'lt' : 'hr', Math.round(v) / 100), lo: 50, hi: st.lt ? 110 : 100, free: 85,
+          show: v => (v ? [T('tot ', 'to ') + v + '%', Math.round((v / 100) * (st.lt ? myLthr() : myMaxHr())) + ' bpm'] : [T('vrij', 'any')]) }),
+        // Of the maximum, or of the threshold heart rate.
+        (st.hr || st.lt) && choice(T('Hartslag in % van', 'Heart rate as % of'), [['hr', T('maximum', 'maximum')], ['lt', T('drempel', 'threshold')]], st.lt ? 'lt' : 'hr', v => {
+          const x = st.hr || st.lt;
+          delete st.hr;
+          delete st.lt;
+          st[v] = v === 'hr' ? Math.min(1, x) : x;
+          changed();
+          render();
+        })],
       h('div', { class: 'row' },
         extra ? btn(ramp ? T('Maak gelijkmatig', 'Make it steady') : T('Laat oplopen', 'Make it a ramp'), () => { more.add(st); st.p = ramp ? r4((st.p[0] + st.p[1]) / 2) : [st.p, r4(Math.min(3, st.p + 0.2))]; render(); }, { cls: 'quiet' })
           : btn(T('Meer opties', 'More options'), () => { more.add(st); render(); }, { ic: 'plus', cls: 'quiet' }),
@@ -114,7 +124,8 @@ export function editor(workout, done, old = false) {
   sheet(old ? T('Training aanpassen', 'Edit workout') : T('Training maken', 'Make a workout'), (_, close) => {
     const name = h('input', { class: 'text', value: w.name, maxlength: 40, 'aria-label': T('Naam', 'Name'), oninput: () => { w.name = name.value; } });
     const save = () => {
-      const out = { name: w.name.trim() || T('Mijn training', 'My workout'), blocks: w.blocks, steps: expand(w.blocks) };
+      // A version of the FTP test stays one: its stairs say whether it still counts.
+      const out = { name: w.name.trim() || T('Mijn training', 'My workout'), blocks: w.blocks, steps: expand(w.blocks), ...(workout?.test ? { test: true } : {}) };
       if (!valid(out)) { note(T('Te lang: een training heeft hooguit 300 stappen.', 'Too long: a workout has at most 300 steps.'), { kind: 'bad' }); return; }
       close();
       done(out);

@@ -19,7 +19,15 @@ export function summary(app, { ride, fresh }) {
   const m = ride.meta;
   let sending = '';
   const stat = (v, unit, label) => h('div', { class: 'stat' }, h('strong', {}, v, unit && h('small', {}, unit)), h('span', {}, label));
-  const ftp = m.test && s.best60 ? rampFtp(s.best60) : 0;
+  // A ramp test: its FTP, unless it was not ridden as one, and then why.
+  const ftp = m.test && !m.off && s.best60 ? rampFtp(s.best60) : 0;
+  const off = m.test && {
+    skip: T('Er zijn stappen overgeslagen. De rekenregel klopt alleen als je de warming-up en elke trap rijdt.', 'Steps were skipped. The rule only holds when you ride the warm-up and every stair.'),
+    level: T('De zwaarte stond niet op 100%, dus de trappen waren niet die van de test.', 'The level was not at 100%, so the stairs were not those of the test.'),
+    hr: T('Een hartslagplafond hield je watts tegen.', 'A heart rate ceiling held your watts back.'),
+    changed: T('In deze versie van de test zijn de trappen veranderd. Alleen de warming-up en het uitrijden mogen anders.', 'In this version of the test the stairs were changed. Only the warm-up and the cool-down may differ.'),
+  }[m.off];
+  const est = m.est ? T('geschatte ', 'estimated ') : '';
 
   const strava = async () => {
     if (!linked()) { connect(); return; }
@@ -96,10 +104,15 @@ export function summary(app, { ride, fresh }) {
       h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go(fresh ? (net.room ? 'lobby' : 'home') : 'rides'), { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, m.name)),
       h('p', { class: 'when' }, fmt.date(ride.id), m.partners?.length ? T(', met ', ', with ') + m.partners.join(', ') : '', '. ', fresh && T('Bewaard op dit apparaat.', 'Saved on this device.')),
       h('div', { class: 'stats main' }, stat(fmt.time(s.secs), '', T('gereden', 'ridden')), stat(fmt.km(s.dist), 'km', T('afstand', 'distance')), stat(s.power, 'W', T('gemiddeld', 'average'))),
-      h('div', { class: 'board' }, powerBars(ride.samples.map(x => x[1]), m.ftp || 200), h('p', { class: 'hint' }, T(`Vermogen. De lijn is je FTP, ${m.ftp} W.`, `Power. The line is your FTP, ${m.ftp} W.`))),
-      ftp > 0 && h('div', { class: 'board alert' }, h('p', {}, h('b', {}, T(`Je FTP volgens deze test: ${ftp} W. `, `Your FTP by this test: ${ftp} W. `)), T('Dat is 75% van je beste minuut.', 'That is 75% of your best minute.')), btn(T(`Reken voortaan met ${ftp} W`, `Use ${ftp} W from now on`), () => { changeMe({ ftp }); note(T('Aangepast.', 'Changed.')); }, { cls: 'go' })),
+      h('div', { class: 'board' }, powerBars(ride.samples.map(x => x[1]), m.ftp || 200), h('p', { class: 'hint' }, T(`Vermogen. De lijn is je ${est}FTP, ${m.ftp} W.`, `Power. The line is your ${est}FTP, ${m.ftp} W.`),
+        m.est && !ftp && T(' Doe de FTP-test bij Trainingen, of zet je eigen FTP bij Instellingen.', ' Do the FTP test in Workouts, or set your own FTP in Settings.'))),
+      // The FTP, and the best minute it comes from: work above FTP leans on it.
+      ftp > 0 && h('div', { class: 'board alert' }, h('p', {}, h('b', {}, T(`Je FTP volgens deze test: ${ftp} W. `, `Your FTP by this test: ${ftp} W. `)), T('Dat is 75% van je beste minuut.', 'That is 75% of your best minute.'),
+        m.top && T(' Je hebt de hele test uitgereden, dus hij is minstens zo hoog. Doe hem nog eens met deze FTP.', ' You rode the whole test, so it is at least this high. Do it again with this FTP.')),
+        btn(T(`Reken voortaan met ${ftp} W`, `Use ${ftp} W from now on`), () => { changeMe({ ftp, map: s.best60 }); note(T('Aangepast.', 'Changed.')); }, { cls: 'go' })),
+      off && h('div', { class: 'board alert' }, h('p', {}, h('b', {}, T('Geen FTP uit deze test. ', 'No FTP from this test. ')), off)),
       h('div', { class: 'stats' },
-        stat(s.np, 'W', T('genormaliseerd', 'normalized')), stat(fmt.pct(s.if), '', T('van je FTP', 'of your FTP')), stat(s.tss, '', T('trainingsbelasting (TSS)', 'training load (TSS)')), stat(s.kj, 'kJ', T('arbeid', 'work')),
+        stat(s.np, 'W', T('genormaliseerd', 'normalized')), stat(fmt.pct(s.if), '', T(`van je ${est}FTP`, `of your ${est}FTP`)), stat(s.tss, '', T('trainingsbelasting (TSS)', 'training load (TSS)')), stat(s.kj, 'kJ', T('arbeid', 'work')),
         s.hr > 0 && stat(s.hr, 'bpm', T('hartslag', 'heart rate')), s.cadence > 0 && stat(s.cadence, 'rpm', T('trapfrequentie', 'cadence')), s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
       h('div', { class: 'send' },
         app.config.strava && (ride.strava ? h('p', { class: 'done' }, T('Op Strava gezet', 'On Strava')) : btn(sending || (linked() ? T('Zet op Strava', 'Send to Strava') : T('Koppel Strava', 'Connect Strava')), strava, { cls: 'go wide', disabled: !!sending })),

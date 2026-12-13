@@ -34,7 +34,7 @@ export async function rider(browser, name, me = {}, { width = 390, height = 844,
 
 // The demo trainer, as a person switches it on.
 export async function demo(page) {
-  await page.evaluate(async () => { const { sensors } = await import('/js/ble/sensors.js'); const s = await import('/js/session.js'); const { me } = await import('/js/store.js'); sensors.startDemo({ ftp: s.myFtp(), maxhr: me.maxhr }); });
+  await page.evaluate(async () => { const { sensors } = await import('/js/ble/sensors.js'); const s = await import('/js/session.js'); sensors.startDemo({ ftp: s.myFtp(), maxhr: s.myMaxHr() }); });
 }
 export const legs = (page, watts) => page.evaluate(async w => { (await import('/js/ble/sensors.js')).sensors.demo.watts = w; }, watts);
 export const peek = (page, fn) => page.evaluate(`(async () => { const { app } = await import('/js/main.js'); const { net } = await import('/js/net.js'); const { call } = await import('/js/call.js'); return (${fn})(app, net, call); })()`);

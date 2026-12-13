@@ -83,10 +83,11 @@ export function stepper(label, text, change, { small = false, name = '' } = {}) 
     btn(`${label}: ${T('meer', 'more')}`, () => change(1), { ic: 'plus', bare: true }));
 }
 
-// One choice out of a few.
+// One choice out of a few: [value, text], or [value, text, what it means],
+// which puts them one under the other.
 export function choice(label, options, value, pick) {
-  return h('div', { class: 'choice', role: 'radiogroup', 'aria-label': label }, options.map(([v, text]) =>
-    h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === value), onclick: () => pick(v) }, text)));
+  return h('div', { class: 'choice' + (options.some(o => o[2]) ? ' rows' : ''), role: 'radiogroup', 'aria-label': label }, options.map(([v, text, sub]) =>
+    h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === value), onclick: () => pick(v) }, sub ? [h('b', {}, text), h('small', {}, sub)] : text)));
 }
 
 export function toggle(label, hint, on, set) {

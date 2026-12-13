@@ -12,7 +12,12 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **A coach**: makes it harder or easier for everyone or for one rider, goes
   to the next step, sets a cadence, caps the heart rate. The coach need not ride.
 - **Your own watts**: workouts go by your FTP; until you set it, a guess
-  from your weight.
+  from your level and weight, marked as one. The FTP test (a ramp) goes on
+  until you cannot. Your heart rate from your maximum, your age or your
+  threshold.
+- **Your trainer**: Bluetooth FTMS, or Tacx FE-C (which also hears your
+  weight). Virtual gears for a trainer with one cog, and a power meter of your
+  own whose watts count.
 - **Drafting**: up to 49% less wind in the line. Ride harder than the wheel,
   and you take the lead.
 - **Roads**: nine routes, among them the lap of the 2026 nationals, the Alpe
