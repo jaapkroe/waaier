@@ -51,8 +51,10 @@ export class Session {
     this.others = [];
     this.company = null;
     this.avg = null; // my effort over the last minute or so, of FTP
+    // Where this place was before a reload: not another tab's, in the same
+    // ride (an older app's says no place).
     const live = store.get('live');
-    const again = live && !solo && live.code === net.code && live.ride === this.rideNo;
+    const again = live && !solo && live.code === net.code && live.ride === this.rideNo && (live.you || net.you) === net.you;
     this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), est: !me.ftp, kg: me.kg, name: this.title(), road: route?.name || '', code: solo ? '' : net.code });
     this.ride = new Ride({ ftp: myFtp(), kg: me.kg, even: !!plan.even, together: true, d: null });
     this.from = again ? live.d : solo ? 0 : net.from; // where the app was before it was reloaded, or the place taken over
@@ -218,7 +220,7 @@ export class Session {
       this.step = goal.at.i;
     }
     if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d)) });
-    if (this.rec.samples.length % 10 === 9) store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs });
+    if (this.rec.samples.length % 10 === 9) store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, you: this.you });
   }
 
   // Why a test gives no FTP: '' when it does.

@@ -147,7 +147,9 @@ export function rideScreen(app) {
   const riderSheet = was => sheet(was.name, (draw, close) => {
     const r = s.room?.riders.find(x => x.id === was.id) || was; // as it is now: away, asked for
     const adj = s.clock.adj?.[r.id] || 1;
-    return [s.leads && s.workout && [
+    // Who asks for the place is answered first.
+    const group = boss() && [h('h3', {}, T('In de groep', 'In the group')), seatActs(s.room, r, close), lockToggle(s.room, () => setTimeout(draw, 150))];
+    return [!!r.ask && group, s.leads && s.workout && [
       h('p', {}, T('Maak het voor één rijder zwaarder of lichter. Iedereen ziet alleen zijn eigen watts.',
         'Make it harder or easier for one rider. Everyone sees only their own watts.')),
       h('div', { class: 'field' }, h('b', {}, T(`Niveau van ${r.name}`, `Level of ${r.name}`)),
@@ -155,7 +157,7 @@ export function rideScreen(app) {
       // A guessed FTP is often off: the coach is the one to see it.
       r.est && h('p', { class: 'hint' }, T(`De FTP van ${r.name} is geschat: ${r.ftp} W. Te zwaar of te licht? Dan helpt dit.`,
         `${r.name}’s FTP is estimated: ${r.ftp} W. Too hard or too easy? This helps.`))],
-    boss() && [h('h3', {}, T('In de groep', 'In the group')), seatActs(s.room, r, close), lockToggle(s.room, () => setTimeout(draw, 150))]];
+    !r.ask && group];
   });
   // A ceiling of the heart rate is a share of each rider's maximum (hr), or
   // of their threshold heart rate (lt), which may go a little over it. Which
@@ -210,7 +212,7 @@ export function rideScreen(app) {
     // A ramp test, alone: on its stairs, who cannot go on ends it.
     const st = s.test && s.solo && stairsOf(s.workout);
     const climbing = !!st && s.elapsed >= startOf(s.workout, st.from) && s.elapsed < afterStairs(s.workout);
-    const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic]), room.coach, room.host, c.run, c.level, c.rpm, c.hr, c.lt, call.in, call.mic, call.cam, call.busy, !!sensors.demo, sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout), climbing, s.shifts, s.gear]);
+    const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask]), s.you, room.coach, room.host, c.run, c.level, c.rpm, c.hr, c.lt, call.in, call.mic, call.cam, call.busy, !!sensors.demo, sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout), climbing, s.shifts, s.gear]);
     if (key === drawn) return;
     drawn = key;
     // Faces: the others first, me last.
@@ -224,9 +226,13 @@ export function rideScreen(app) {
         const mineTile = r.id === s.you;
         const level = s.leads && !!s.workout && !s.solo;
         const tap = mineTile || level || boss();
-        const label = mineTile ? T('Jij: instellingen', 'You: settings') : level ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`)
+        // Someone asks for this place: the host and the coach say yes or no
+        // here. Its border says so; a word more would squeeze the others.
+        const asks = !!r.ask && boss();
+        const label = mineTile ? T('Jij: instellingen', 'You: settings') : asks ? T(`${r.ask} vraagt om de plek van ${r.name}`, `${r.ask} asks for ${r.name}’s place`)
+          : level ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`)
           : tap ? T(`${r.name}: rol en plek`, `${r.name}: role and place`) : null;
-        const f = h(tap ? 'button' : 'div', { type: tap ? 'button' : null, class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : ''), 'data-id': r.id,
+        const f = h(tap ? 'button' : 'div', { type: tap ? 'button' : null, class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : '') + (asks ? ' asked' : ''), 'data-id': r.id,
           style: { '--c': JERSEYS[r.color], '--on': inkOn(JERSEYS[r.color]) }, 'aria-label': label, onclick: mineTile ? settings : tap ? () => riderSheet(r) : null },
           h('div', { class: 'shot' + (mineTile ? ' self' : '') }, v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(r.name || '').trim()][0] || '?').toUpperCase()), r.call && !r.call.mic && icon('micOff')),
           h('div', { class: 'cap' }, h('b', {}, h('span', {}, mineTile ? T('Jij', 'You') : r.name), r.id === room.coach && h('em', {}, 'Coach'), mineTile && icon('tune')), h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : '')));

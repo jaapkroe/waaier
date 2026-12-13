@@ -1,6 +1,7 @@
 // A group of three, in three browsers: the lobby, the call, a workout with a
 // coach, a route with drafting, a lost connection, the results; the roles
-// handed over, two tabs, a place taken up on another screen, one put out.
+// handed over, two tabs, a place taken up on another screen, one freed and
+// back, one put out.
 // About three minutes: node test/ui/group.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -179,6 +180,9 @@ try {
   const copy = await tab(await c.page.evaluate(() => sessionStorage.getItem('waaier.seat')));
   const three = await you(copy);
   assert.equal(new Set([ids.Bram, two, three]).size, 3, 'three tabs, three places');
+  // Each its own recording, not the first tab's, which it keeps (live).
+  const started = p => peek(p, '(app) => app.session.rec.meta.start');
+  assert.equal(new Set([await started(c.page), await started(other), await started(copy)]).size, 3, 'three tabs, three recordings');
   assert.ok(await peek(c.page, `(app, net) => net.online && net.you === '${ids.Bram}' && net.room.riders.length === 5`), 'the first tab keeps its place');
   await copy.close();
   await until('the copy away', () => peek(s.page, `(app, net) => net.room.riders.some(r => r.id === '${three}' && !r.on)`));
@@ -195,13 +199,35 @@ try {
   all.push(laptop);
   await laptop.page.getByRole('dialog', { name: 'Reed je al mee?' }).getByRole('button', { name: 'Bram', exact: true }).click();
   await laptop.page.getByRole('dialog', { name: 'Even wachten' }).waitFor();
-  const ask = s.page.getByRole('dialog', { name: 'Verder op een ander scherm?' });
-  await ask.waitFor();
+  // On the bike no sheet in the way: a note, and the place's tile asks.
+  const asks = r => r.page.locator(`.faces .tile.asked[data-id="${two}"]`);
+  await until('Sanne hears it', async () => /^Bram vraagt om de plek van Bram\. Tik op Bram/.test(await noteOf(s)));
+  await asks(s).waitFor();
+  await asks(c).waitFor();
   await shot(s, 'ask-sideways');
-  await ask.getByRole('button', { name: 'Ja, dat is Bram' }).click();
+  assert.equal((await s.page.getByRole('dialog').count()) + (await c.page.getByRole('dialog').count()), 0, 'no sheet on the bike');
+  await tile(s, two).click();
+  await dialog(s).getByRole('button', { name: 'Ja, dat is Bram' }).click();
   await until('the laptop in that place', async () => (await peek(laptop.page, '(app, net) => net.online && !!app.session')) && (await you(laptop.page)) === two, 20000);
-  await until('the coach\'s question gone too', async () => (await c.page.getByRole('dialog', { name: 'Verder op een ander scherm?' }).count()) === 0);
+  await until('the coach\'s tile asks no more', async () => (await asks(c).count()) === 0);
+  assert.equal(await peek(c.page, '(app, net) => net.room.coach === net.you'), true, 'the coach is still Bram, here');
   console.log('ok  a screen gone: its rider asks for the place on another, and rides on in it');
+
+  // Bram's place is freed while his connection is gone: back, he rides on
+  // in a new place, and is still the coach, with the coach's tools.
+  let hold = true;
+  await c.page.routeWebSocket(/\/ws$/, ws => { if (hold) ws.close(); else ws.connectToServer(); });
+  await c.page.evaluate(() => window.sockets.at(-1).close());
+  await until('Bram away', () => peek(s.page, `(app, net) => net.room.riders.some(r => r.id === '${ids.Bram}' && !r.on)`));
+  await tile(s, ids.Bram).click();
+  await dialog(s).getByRole('button', { name: 'Plek vrijgeven' }).click();
+  await until('his place free', () => peek(s.page, `(app, net) => !net.room.riders.some(r => r.id === '${ids.Bram}')`));
+  hold = false;
+  await until('Bram back, in a new place', () => peek(c.page, `(app, net) => net.online && net.you !== '${ids.Bram}' && app.session?.you === net.you && net.room.coach === net.you`), 25000);
+  assert.match(await noteOf(c), /^Je plek was intussen vrijgegeven/);
+  await c.page.getByRole('button', { name: 'Extra doelen' }).waitFor();
+  await until('his own tile, not a stranger\'s', async () => (await c.page.locator('.faces .tile.mine').getAttribute('data-id')) === (await you(c.page)));
+  console.log('ok  a place freed while its rider was away: back in a new one, still the coach');
 
   // Out: the host puts Jaap out, and he cannot come back.
   await tile(s, ids.Jaap).click();

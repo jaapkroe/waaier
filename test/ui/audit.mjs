@@ -130,6 +130,15 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Start de rit/); await sleep(7500); await see('group-coach');
   await look(mate.page, 'mate-ride');
   await tap('Niveau van Christiaan aanpassen'); await see('ride-rider'); await page.keyboard.press('Escape');
+  // In the ride, someone asks for the place of one who is away: no sheet, the tile says it.
+  await friends[2].ctx.close();
+  await page.waitForSelector('.faces .tile.away');
+  const asker = await rider(b, 'Marieke', { ftp: 220, color: 4 }, { path: code, width: 320, height: 300 });
+  await asker.page.getByRole('dialog', { name: 'Reed je al mee?' }).getByRole('button', { name: 'Marieke', exact: true }).click();
+  await page.waitForSelector('.faces .tile.asked'); await see('ride-ask');
+  await page.locator('.faces .tile.asked').click(); await see('ride-ask-sheet');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Nee', exact: true }).click();
+  friends[2] = asker;
   errors = errors.concat(r.errors, mate.errors, ...friends.map(f => f.errors));
   for (const f of [...friends, mate, r]) await f.ctx.close();
 

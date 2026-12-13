@@ -347,13 +347,15 @@ export function waitSheet(name) {
 }
 
 // Someone asks for a place: the host and the coach are asked, once each
-// time; answered, by the one or the other, the question goes.
-const asked = new Map(); // the place and who asks for it → the sheet
-export function askers(r) {
-  for (const [k, d] of asked) if (!r.riders.some(p => p.id + p.ask === k)) { d.close(); asked.delete(k); }
+// time; answered, by the one or the other, the question goes. On the bike
+// (riding) a sheet would be in the way: a note, and the tile says it.
+const asked = new Map(); // the place and who asks for it → the sheet, or null
+export function askers(r, riding = false) {
+  for (const [k, d] of asked) if (!r.riders.some(p => p.id + p.ask === k)) { d?.close(); asked.delete(k); }
   if (r.host !== net.you && r.coach !== net.you) return;
   for (const p of r.riders.filter(x => x.ask && !asked.has(x.id + x.ask))) {
-    asked.set(p.id + p.ask, sheet(T('Verder op een ander scherm?', 'On another screen?'), (_, close) => seatActs(r, p, close).slice(0, 1)));
+    if (riding) note(T(`${p.ask} vraagt om de plek van ${p.name}. Tik op ${p.name} voor ja of nee.`, `${p.ask} asks for ${p.name}’s place. Tap ${p.name} for yes or no.`), { ms: 8000 });
+    asked.set(p.id + p.ask, riding ? null : sheet(T('Verder op een ander scherm?', 'On another screen?'), (_, close) => seatActs(r, p, close).slice(0, 1)));
   }
 }
 

@@ -94,6 +94,13 @@ net.on('joined', () => {
   if (net.mate) { go('mate'); return; }
   call.joined();
   net.profile(profile()); // a trainer may have come on meanwhile
+  // In the ride, back in another place: mine was freed meanwhile, or taken
+  // up on another screen. My roles come along, from the server.
+  const s = app.session;
+  if (s && !s.solo && s.you !== net.you) {
+    s.you = net.you;
+    note(T('Je plek was intussen vrijgegeven. Je rijdt verder als nieuwe rijder.', 'Your place was freed meanwhile. You ride on as a new rider.'), { ms: 8000 });
+  }
   if (app.screen !== 'ride' && app.screen !== 'summary') go('lobby');
 });
 // My name, away: perhaps me, on a screen that is gone. Asked before I am in.
@@ -117,7 +124,7 @@ net.on('room', () => {
     if (location.pathname !== net.path() && !app.config.offline) history.replaceState(history.state, '', net.path());
     clubs.keep(r);
   }
-  askers(r);
+  askers(r, app.screen === 'ride');
   shown?.refresh?.();
 });
 // The route comes in a message of its own, before or after the state.
