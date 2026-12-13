@@ -90,6 +90,13 @@ export const call = {
     return null;
   },
   lost: id => [...peers.values()].some(p => p.rider === id && p.failed),
+  // How many connections are up.
+  get up() { return [...peers.values()].filter(p => p.up).length; },
+  // The safety code with each rider the call is up with: [{rider, code}].
+  async codes() {
+    const up = [...peers.values()].filter(p => p.up && p.pc);
+    return (await Promise.all(up.map(async p => ({ rider: p.rider, code: await safety(p.pc) })))).filter(x => x.code);
+  },
 
   async rtc(m) {
     const p = peers.get(m.from);
@@ -115,6 +122,17 @@ export const call = {
     }
   },
 };
+
+// A code from the keys of both ends (the DTLS fingerprints in the two
+// descriptions), the same on both devices. Said aloud and equal, nobody sits
+// in between: not the server that passed the descriptions on, nor its admin.
+async function safety(pc) {
+  const key = d => /^a=fingerprint:(.+)$/m.exec(d?.sdp || '')?.[1].trim().toUpperCase();
+  const a = key(pc.localDescription), b = key(pc.remoteDescription);
+  if (!a || !b || !crypto.subtle) return '';
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode([a, b].sort().join(' ')));
+  return String(new DataView(hash).getUint32(0) % 1e8).padStart(8, '0').replace(/^(\d{4})/, '$1 ');
+}
 
 const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
 function tell() { me.sentAt = Date.now(); net.send({ t: 'call', id: me.id, mic: micOn, cam: camOn }); }

@@ -31,6 +31,21 @@ try {
   for (const r of all) await until(`${r.name} sees the others`, () => peek(r.page, '(app, net, call) => net.room?.riders.length === 3 && net.room.riders.every(x => x.ready && call.video(x.id)?.videoWidth > 0)'));
   console.log('ok  three riders, everyone sees everyone');
   await shot(a, 'lobby-phone');
+  // A safety code for each two, from their keys: the same on both screens.
+  const codes = {};
+  for (const r of all) {
+    await r.page.getByRole('button', { name: 'Vergelijk de veiligheidscode' }).click();
+    const d = r.page.getByRole('dialog', { name: 'Veiligheidscode' });
+    await d.locator('.safety').nth(1).waitFor();
+    codes[r.name] = Object.fromEntries(await d.locator('.field').evaluateAll(fs => fs.map(f => [f.querySelector('b').textContent, f.querySelector('.safety').textContent])));
+    await r.page.keyboard.press('Escape');
+  }
+  for (const [x, y] of [['Jaap', 'Sanne'], ['Jaap', 'Bram'], ['Sanne', 'Bram']]) {
+    assert.match(codes[x][y] || '', /^\d{4} \d{4}$/);
+    assert.equal(codes[x][y], codes[y][x], `${x} and ${y} see one code`);
+  }
+  assert.notEqual(codes.Jaap.Sanne, codes.Jaap.Bram);
+  console.log('ok  the safety code of each two in the call is the same on both screens');
 
   // A workout, with Sanne as the coach.
   await a.page.getByRole('radio', { name: 'Training' }).click();

@@ -93,6 +93,11 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   for (const n of ['Christiaan', 'Bo', 'Marieke', 'Johannes']) friends.push(await rider(b, n, { ftp: 220, color: friends.length + 2 }, { path: code, width: 320, height: 300 }));
   await page.waitForFunction(() => document.querySelectorAll('.rider').length === 5);
   await see('lobby');
+  // Two in the call, and the safety code they compare; then off again.
+  await tap(/Bel mee/); await friends[0].page.getByRole('button', { name: /Bel mee/ }).click();
+  await page.getByRole('button', { name: 'Vergelijk de veiligheidscode' }).waitFor({ timeout: 20000 });
+  await tap('Vergelijk de veiligheidscode'); await page.locator('dialog .safety').waitFor(); await see('safety'); await page.keyboard.press('Escape');
+  await tap('Ophangen'); await friends[0].page.getByRole('button', { name: 'Ophangen' }).click();
   await page.getByRole('radio', { name: 'Training' }).click(); await sleep(200);
   await tap(/Start de rit/); await sleep(7500); await see('group-coach');
   errors = errors.concat(r.errors, ...friends.map(f => f.errors));

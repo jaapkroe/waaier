@@ -56,6 +56,15 @@ form of `RTCPeerConnection`'s `iceServers`:
 `GET /api/config` says the STUN addresses too (`stun`), so that the
 settings can say who sees a caller's address.
 
+**The safety code.** Sound and video are encrypted between the two devices
+(DTLS-SRTP), but the server passes on the descriptions, and with them the
+key of each end (its DTLS fingerprint). A server that swapped those could
+sit in between. So the lobby shows, for each other rider in the call, a
+code: SHA-256 over the two fingerprints, sorted and joined with a space, its
+first four bytes as a number modulo 10^8, eight digits. Both see the same
+code only when the keys came through as they were sent. A new connection
+has new keys, and another code.
+
 **Street photos.** Riders who choose them, in 2D, on one of the app's own
 routes, ask Mapillary and Panoramax for the photos along the road; never for
 a GPX route. `STREET_PHOTOS=off` takes them away: `GET /api/config` says
