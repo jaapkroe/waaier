@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PEERS, peers, pick } from '../web/js/engine/mesh.js';
+import { PEERS, SLACK, peers, pick } from '../web/js/engine/mesh.js';
 import { ics, linkOf, nextRide, validClub } from '../web/js/engine/club.js';
 import { Mean, OnTarget, csv, leadChange, leaderOf, sumOf } from '../web/js/engine/group.js';
 import { stats } from '../web/js/engine/recorder.js';
@@ -45,6 +45,48 @@ test('on the road, those nearest each other', () => {
   const more = ids(20);
   assert.equal(peers(more, 'r0', { coach: 'r0', at }).size, 2 * PEERS);
   assert.ok(!peers(more, 'r19', { coach: 'r0', at }).has('r0'));
+});
+
+test('a phone a pack behind: a connection that is up stays, at both ends', () => {
+  // A bunch of 9 to 24, 0.5 to 3.5 m apart, now and then a gap; a quarter
+  // of a second later all are some 2 to 3.5 m on, each a bit more or less.
+  // The connections that came up, one phone (a) works out again from the
+  // new pack, the other (b) from the old.
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  let kept = 0, gone = 0;
+  for (let t = 0; t < 100; t++) {
+    const all = ids(9 + Math.floor(rnd() * 16));
+    const coach = rnd() < 0.5 ? all[Math.floor(rnd() * all.length)] : '';
+    const was = {};
+    let d = 1000;
+    for (const id of all) was[id] = d += 0.5 + rnd() * (rnd() < 0.2 ? 15 : 3);
+    if (coach && rnd() < 0.5) delete was[coach]; // a coach who does not ride
+    const on = 2 + rnd() * 1.5;
+    const now = Object.fromEntries(Object.entries(was).map(([id, x]) => [id, x + on + (rnd() - 0.5) * 0.5]));
+    const up = agreed(all, { coach, at: id => was[id] });
+    for (const a of all) {
+      for (const b of up[a]) {
+        const ka = peers(all, a, { coach, at: id => now[id], up: id => up[a].has(id) }).has(b);
+        const kb = peers(all, b, { coach, at: id => was[id], up: id => up[b].has(id) }).has(a);
+        assert.equal(ka, kb, `${a} and ${b}, a pack apart`);
+        if (ka) kept++; else gone++;
+      }
+    }
+    for (const a of all) assert.ok(peers(all, a, { coach, at: id => now[id], up: id => up[a].has(id) }).size <= (a === coach ? 2 * PEERS : PEERS) + SLACK);
+  }
+  assert.ok(kept > 20 * gone, `kept ${kept}, gone ${gone}`);
+});
+
+test('the same pack on every phone: past a rider, those nearest; a connection that is up, a little longer', () => {
+  // Twelve in a line, 1.5 m apart; r0 rides up past the others.
+  const all = ids(12);
+  for (let x = -3; x <= 20; x += 0.5) {
+    const at = id => (id === 'r0' ? x : +id.slice(1) * 1.5);
+    const of = agreed(all, { at });
+    const up = agreed(all, { at, up: id => true }); // all were up: who is kept, both ends agree
+    for (const id of all) assert.ok(up[id].size <= PEERS + SLACK && [...of[id]].every(o => up[id].has(o)));
+  }
 });
 
 test('a club rides each week: the next ride, and its calendar entry', () => {

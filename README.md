@@ -10,7 +10,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **Together**: start a group, share the link, up to 16 riders, and four who
   watch or coach without riding. Sound and video go straight from device to
   device, end-to-end encrypted, with a safety code to compare; in a large
-  group each phone calls the coach and the 8 nearest on the road.
+  group each phone calls at most 8 others: the coach and the nearest on the
+  road.
 - **A coach**: makes it harder or easier for everyone or for one rider (before
   the start too, and it stays from ride to ride), goes to the next step, sets
   a cadence, caps the heart rate. Sees each rider's FTP, and whether it is a

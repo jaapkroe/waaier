@@ -45,7 +45,7 @@ export const net = {
   leave() { send({ t: 'leave' }); seat.set(undefined); this.drop(); },
   // As the second screen of the rider whose key this is: no place of my own.
   pair(code, key) { this.drop(); this.mate = key; want = { code, mate: key }; tries = 0; connect(); },
-  drop() { want = null; ws?.close(); ws = null; this.room = null; this.code = ''; this.route = null; this.routeV = 0; this.online = false; this.from = 0; this.watch = false; this.mate = ''; this.at = undefined; spots.clear(); },
+  drop() { want = null; ws?.close(); ws = null; this.room = null; this.code = ''; this.route = null; this.routeV = 0; this.online = false; this.from = 0; this.watch = false; this.mate = ''; spots.clear(); road.clear(); },
   send,
   profile(rider) { if (want) want.rider = rider; send({ t: 'me', rider }); },
   // The room's address: /ABCD, or a club's /c/<name>.
@@ -125,7 +125,7 @@ function hear(m) {
       emit('room');
       return;
     case 'route': net.route = m.route; net.routeV = m.v; emit('route'); return;
-    case 'pack': pack(m.r); return;
+    case 'pack': pack(m.r); emit('pack'); return;
     case 'error': {
       const was = net.online;
       const room = want?.code || net.code;
@@ -141,8 +141,11 @@ function hear(m) {
 // ---------- where the others are ----------
 
 const spots = new Map(); // rider id → what it last said, when, and where we show it
+const road = new Map();  // rider id → metres, as the last pack said: mine too, the same on every phone
 
 function pack(list) {
+  road.clear();
+  for (const [id, , p] of list) road.set(id, p[0]);
   for (const [id, age, p] of list) {
     if (id === net.you && !net.mate) continue;
     const [d, v, speed, power, cadence, hr, flags, aim = 0] = p; // aim: their own target, W
@@ -167,10 +170,8 @@ export function others(dt) {
 }
 // What a rider last said: on a second screen, the rider's own numbers.
 export const spotOf = id => spots.get(id);
-export const forgetSpots = () => { spots.clear(); net.at = undefined; };
-// Where a rider is on the road, me too (net.at), as far as we know: metres.
-export function where(id) {
-  if (id === net.you && !net.mate) return net.at;
-  const s = spots.get(id);
-  return s && performance.now() - s.at < 8000 ? s.d : undefined;
-}
+export const forgetSpots = () => spots.clear();
+// Where a rider is on the road, me too, as the last pack said: metres. Not
+// as fresh as my own, but every phone had that pack, and so picks whom to
+// call alike (call.js).
+export const where = id => road.get(id);

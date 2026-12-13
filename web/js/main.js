@@ -140,6 +140,8 @@ net.on('room', () => {
 const sameRoute = r => !r.routeV || r.routeV === net.routeV;
 net.on('route', () => { if (!net.mate && net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) { start(false, net.room.plan, unpack(net.route)); was = { ride: net.room.ride, phase: 'ride' }; } shown?.refresh?.(); });
 net.on('rtc', m => call.rtc(m));
+// On the road the nearest change: who calls whom is looked at again.
+net.on('pack', () => { if (!net.mate && net.room?.phase === 'ride') call.state(net.room); });
 // Words: the coach's big on the screen, the riders' small; a thumbs-up.
 net.on('say', shout);
 net.on('chat', heard);

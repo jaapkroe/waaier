@@ -38,7 +38,7 @@ says what a message is.
 | `no {code}` | for one who stays in the room: `taken`, a club's name that is not free; `unknown`, `chain` (that room rides along itself, or one rides along with this one) and `slow`, for `follow`; `talk`, too many words or thumbs in a row |
 | `route` | the route, when it changes |
 | `say`, `chat {from, name, k, n, at, text, to}` | as sent, with who sent it; a countdown has `at`, the server's time it began, so every screen counts down alike. `cheer {from, name}` to the one it is for |
-| `pack` | everyone's last `pos` and its age in ms, 4 a second |
+| `pack` | everyone's last `pos` and its age in ms, 4 a second; every phone gets the same, in the same order |
 | `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away; `full` with `max`, the riders a room takes, and `watch` when there is room to watch), `out`, `elsewhere` (your place is taken up on another screen), `refused`; for a second screen `mate` (no such key) and `gone` (the rider left, or asked a new key) |
 
 The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
@@ -115,11 +115,14 @@ the road. A newcomer to a room full of riders hears so (`full`, with
 a connection between every two, and a phone keeps up with about 8. So with
 more in the call each device connects to at most 8 others (`web/js/engine/mesh.js`):
 it picks the coach first, then, in the ride, the riders nearest to it on the
-road (from `pack`), else the first in the room; two connect when each picks
-the other, which both work out alike. The coach picks 16, to be heard by
-most: a coach of a large group had best use a laptop. The others ride on
-the road and in the list without video, and the app says why. In the ride
-the choice is made again every 10 s.
+road, else the first in the room; two connect when each picks the other.
+Both work it out alike: from the places in the last `pack`, one's own too,
+which every phone has had, and after the same messages. A connection that
+is up stays while each is among the other's first 10, so riding past each
+other, or a phone a pack behind, does not end it. The coach picks 16, to be
+heard by most: a coach of a large group had best use a laptop. The others
+ride on the road and in the list without video, and the app says why. In
+the ride the choice is made again with every `pack`.
 
 **What the coach sees.** Of each rider: the FTP (and whether it is a guess),
 the maximum and threshold heart rate and their own level (`room`), their

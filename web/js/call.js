@@ -73,8 +73,9 @@ export const call = {
     tell();
   },
 
-  // Every state of the room decides the connections: with everyone, or
-  // with more than a phone can take, with whom each picks (mesh.js).
+  // Every state of the room decides the connections, and in the ride every
+  // pack: with everyone, or with more than a phone can take, with whom each
+  // picks (mesh.js). Every phone has the same of both, in the same order.
   state(room) {
     const mine = room.riders.find(r => r.id === net.you)?.call;
     if (me && (!mine || mine.id !== me.id || mine.mic !== micOn || mine.cam !== camOn) && Date.now() - me.sentAt > RESEND_MS) tell();
@@ -82,7 +83,8 @@ export const call = {
     far = 0;
     if (me && mine?.id === me.id) {
       const ins = room.riders.filter(r => r.call && r.on);
-      const near = pairs(ins.map(r => r.id), net.you, { coach: room.coach, at: room.phase === 'ride' ? where : () => undefined });
+      const up = new Set([...peers.values()].filter(p => p.up).map(p => p.rider));
+      const near = pairs(ins.map(r => r.id), net.you, { coach: room.coach, at: room.phase === 'ride' ? where : () => undefined, up: id => up.has(id) });
       for (const r of ins) if (r.id !== net.you) { if (near.has(r.id)) want.set(r.call.id, r); else far++; }
     }
     if (far && !told) {
@@ -149,9 +151,6 @@ async function safety(pc) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode([a, b].sort().join(' ')));
   return String(new DataView(hash).getUint32(0) % 1e8).padStart(8, '0').replace(/^(\d{4})/, '$1 ');
 }
-
-// On the road the nearest change: who calls whom is looked at again.
-setInterval(() => { if (me && net.room?.phase === 'ride') call.state(net.room); }, 10000);
 
 const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
 function tell() { me.sentAt = Date.now(); net.send({ t: 'call', id: me.id, mic: micOn, cam: camOn }); }
