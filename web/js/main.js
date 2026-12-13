@@ -5,7 +5,7 @@ import { unpack } from './engine/route.js';
 import { net } from './net.js';
 import { home } from './screens/home.js';
 import { lobby } from './screens/lobby.js';
-import { profileSheet, sensorSheet } from './screens/me.js';
+import { photosSheet, profileSheet, sensorSheet } from './screens/me.js';
 import { rideScreen } from './screens/ride.js';
 import { list, summary } from './screens/rides.js';
 import { Session, keep, profile } from './session.js';
@@ -162,6 +162,7 @@ fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(async 
   }
   const code = location.pathname.slice(1).toUpperCase();
   if (/^[A-Z]{4}$/.test(code)) open(code);
+  else if (store.get('ask') === 'street' && c.photos) photosSheet();
   shown?.refresh?.();
 }).catch(() => shown?.refresh?.());
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});

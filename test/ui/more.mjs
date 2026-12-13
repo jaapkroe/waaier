@@ -29,10 +29,14 @@ try {
   await a.page.getByRole('button', { name: 'Leeftijd: meer' }).click();
   assert.match(await a.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^180\s+geschat$/, '208 − 0.7 × 40');
   assert.equal(await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false');
+  // Street photos only for who switches them on: on here, for the GPX below.
+  const photos = a.page.getByRole('switch', { name: /^Straatfoto’s/ });
+  assert.equal(await photos.getAttribute('aria-checked'), 'false');
+  await photos.click();
   await a.page.getByRole('radio', { name: /^Ik weet mijn FTP/ }).click();
   await a.page.getByRole('button', { name: 'FTP: meer' }).click();
   const m = await mine();
-  assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr], [61, 'fit', 210, 40, 0]);
+  assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr, m.street], [61, 'fit', 210, 40, 0, 'open']);
   await a.page.getByRole('button', { name: 'Verder' }).click();
   const code = (await a.page.textContent('.code')).trim();
   await demo(a.page);
@@ -41,11 +45,13 @@ try {
   await until('the route', () => peek(a.page, '(app, net) => net.route?.name === "Mijn rondje" && net.room.plan.route === "gpx"'));
   await a.page.getByRole('button', { name: /Start de rit/ }).click();
   await until('riding', () => peek(a.page, '(app) => app.session.ride.d > 90'), 40000);
-  const c = await rider(b, 'Laat', { ftp: 200 }, { path: code });
+  const c = await rider(b, 'Laat', { ftp: 200, street: 'open' }, { path: code });
   all.push(c);
   await demo(c.page);
   await until('the late one is in the group, on the same road', () => peek(c.page, '(app) => app.session?.route.name === "Mijn rondje" && app.session.others.length === 1 && Math.abs(app.session.ride.d - app.session.others[0].d) < 15'));
-  console.log('ok  first questions: the level in plain words, the FTP it guesses, or one’s own; own GPX, and a late rider joins at the back of the group');
+  await sleep(1500);
+  assert.deepEqual([...a.outside, ...c.outside], [], 'no photos of a GPX route: it may start at home');
+  console.log('ok  first questions: the level in plain words, the FTP it guesses, or one’s own, photos off unless chosen; own GPX without photos, and a late rider joins at the back of the group');
   const had = await peek(a.page, '(app) => app.session.rec.samples.length');
   await a.page.reload();
   await until('back in the ride, with the group', () => peek(a.page, '(app) => app.session?.others.length === 1 && Math.abs(app.session.ride.d - app.session.others[0].d) < 40'));
@@ -66,6 +72,27 @@ try {
   assert.match(await dial.innerText(), /^295 W\s+geschat$/, '3.9 W/kg of 75 kg');
   assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
   console.log('ok  the settings afterwards: the FTP one number, the level one plain choice that guesses it again');
+
+  // Who had open photos before they were a choice ('free', unasked): off
+  // now, asked once; the settings say what each choice sends where.
+  const o = await rider(b, 'Oud', { ftp: 250, street: 'free' });
+  all.push(o);
+  const ask = o.page.getByRole('dialog', { name: 'Straatfoto’s' });
+  await ask.waitFor({ timeout: 5000 });
+  assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).street), 'off');
+  await ask.getByRole('button', { name: 'Laat ze uit' }).click();
+  await o.page.reload();
+  await o.page.waitForFunction(async () => (await import('/js/main.js')).app.config.photos === true);
+  await sleep(300);
+  assert.equal(await o.page.getByRole('dialog').count(), 0, 'asked once');
+  await o.page.getByRole('button', { name: /^Oud/ }).click();
+  assert.equal(await o.page.getByRole('radio', { name: 'Uit', exact: true }).getAttribute('aria-checked'), 'true');
+  await o.page.getByText('Hiervoor gaat er niets naar een ander.').waitFor();
+  await o.page.getByRole('radio', { name: 'Open foto’s' }).click();
+  await o.page.getByText(/Mapillary en Panoramax krijgen dan je IP-adres/).waitFor();
+  await o.page.getByText(/de STUN-server \(stun\.nextcloud\.com, stun\.linphone\.org\) ook/).waitFor();
+  assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).street), 'open');
+  console.log('ok  street photos: who had them unasked is asked once; in the settings off, open or Google, each saying what goes where');
 
   const s = await rider(b, 'Solo', { ftp: 250 });
   all.push(s);

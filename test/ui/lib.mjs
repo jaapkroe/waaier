@@ -23,13 +23,14 @@ export async function rider(browser, name, me = {}, { width = 390, height = 844,
   const errors = [];
   await ctx.addInitScript(([m, o]) => { for (const [k, v] of Object.entries({ me: m, ...o })) if (localStorage.getItem('waaier.' + k) === null) localStorage.setItem('waaier.' + k, JSON.stringify(v)); }, [{ name, ...me }, set]);
   await ctx.addInitScript(() => { const W = WebSocket; window.sockets = []; window.WebSocket = class extends W { constructor(...x) { super(...x); window.sockets.push(this); } }; });
-  // Street photos come from outside: not here.
-  await ctx.route(u => !/localhost/.test(u.hostname) && !u.protocol.startsWith('blob'), r => r.abort());
+  // Street photos come from outside: not here. What was asked is kept.
+  const outside = [];
+  await ctx.route(u => !/localhost/.test(u.hostname) && !u.protocol.startsWith('blob'), r => { outside.push(r.request().url()); r.abort(); });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`${name}: ${e.stack || e.message}`));
   page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|Failed to load resource/.test(m.text())) errors.push(`${name}: ${m.text()}`); });
   await page.goto(URL + path);
-  return { page, errors, name, ctx };
+  return { page, errors, name, ctx, outside };
 }
 
 // The demo trainer, as a person switches it on.

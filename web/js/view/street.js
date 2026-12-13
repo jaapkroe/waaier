@@ -83,6 +83,13 @@ export class Street {
     this.now = this.next = null;
   }
 
+  // Asks nothing more, and lets the photos go.
+  close() {
+    for (const p of this.photos) if (p.tex) this.gl.deleteTexture(p.tex);
+    this.setRoute(null);
+    this.live = false;
+  }
+
   // The road between two lengths, with a little room around it.
   #box(a, b) {
     let w = 180, s = 90, e = -180, n = -90;
@@ -98,17 +105,18 @@ export class Street {
   async #ask(k) {
     this.stretches.set(k, null);
     const a = k * STRETCH;
+    const route = this.route;
     const box = this.#box(a, a + STRETCH);
     const asks = [this.tokens.mapillary && SOURCES.mapillary(box, this.tokens.mapillary), SOURCES.panoramax(box)].filter(Boolean);
     const got = await Promise.allSettled(asks);
+    // Another route meanwhile, or none: closed.
+    if (route !== this.route) return;
     if (got.every(g => g.status === 'rejected')) {
       // Offline, or a source that is down: again later, at most a few times.
       if (++this.fails < 6) setTimeout(() => this.stretches.delete(k), 5000 * this.fails);
       return;
     }
-    const route = this.route;
     const list = choose(route, a, a + STRETCH, got.flatMap(g => g.value || []), this.stretches.get(k - 1)?.at(-1));
-    if (route !== this.route) return;
     this.stretches.set(k, list);
     this.photos = [...this.stretches.entries()].sort((x, y) => x[0] - y[0]).flatMap(x => x[1] || []);
   }

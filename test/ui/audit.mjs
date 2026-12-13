@@ -98,6 +98,13 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   errors = errors.concat(r.errors, ...friends.map(f => f.errors));
   for (const f of [...friends, r]) await f.ctx.close();
 
+  // Who had open photos unasked before they were a choice: asked once.
+  const o = await rider(b, 'Oud', { ftp: 250, street: 'free' }, { width, height });
+  await o.page.getByRole('dialog', { name: 'Straatfoto’s' }).waitFor({ timeout: 5000 });
+  await look(o.page, 'photos-ask');
+  errors = errors.concat(o.errors);
+  await o.ctx.close();
+
   // The first time: the questions, once. Then the FTP test alone, on the
   // route's resistance with a virtual gear, and what it gave.
   const n = await rider(b, '', { ftp: 0, erg: false }, { width, height });

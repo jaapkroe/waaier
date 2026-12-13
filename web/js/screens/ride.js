@@ -74,13 +74,12 @@ export function rideScreen(app) {
   // Settings: tap your own name, or the button top right.
   const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route) });
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
-  const google = me.street === 'google' && app.config.google && s.route;
   // The road's heights, when it has them: where I am, and what comes.
   const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z) }) : null;
   // Over the picture, top right: the settings (3D or 2D and the meter are there).
   const tools = h('div', { class: 'tools' }, gear);
   // The picture fills the screen; all else lies over it.
-  const scene = h('div', { class: 'scene' }, google ? frame : streetEl, worldEl);
+  const scene = h('div', { class: 'scene' }, streetEl, worldEl);
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') },
     scene,
     h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, course?.el, callEl, tools),
@@ -88,8 +87,6 @@ export function rideScreen(app) {
     planEl, h('div', { class: 'controls' }, coachEl, acts));
 
   const world = new World(worldEl);
-  const street = google ? new Google(frame, app.config.google) : s.route ? new Street(streetEl, app.config) : null;
-  street?.setRoute(s.route);
 
   // The 3D world where the route has one, unless the rider chose 2D; until
   // it is built, or where it cannot be, the drawn one. And the meter of what
@@ -111,6 +108,21 @@ export function rideScreen(app) {
     const wants = store.get('resources') === true;
     if (wants && !meter) view.append((meter = new Meter(() => world3d?.sharper())).el);
     if (!wants && meter) { meter.el.remove(); meter = null; }
+    pickStreet();
+  }
+  // Street photos for who chose them, where the server offers them, and only
+  // on one of our routes: one's own GPX tells where it starts, often at home.
+  // Never while the 3D world is built or shown: nothing is asked then.
+  let street = null;
+  function pickStreet() {
+    const ours = !!s.route?.lat && app.roads.some(r => r.id === s.plan?.route);
+    const kind = !ours || world3d ? '' : me.street === 'google' && app.config.google ? 'google' : me.street === 'open' && app.config.photos ? 'open' : '';
+    if (street && street.kind !== kind) { street.close(); street = null; }
+    if (!kind || street) return;
+    scene.firstChild.replaceWith(kind === 'google' ? frame : streetEl);
+    street = kind === 'google' ? new Google(frame, app.config.google) : new Street(streetEl, app.config);
+    street.kind = kind;
+    street.setRoute(s.route);
   }
   // The part of the picture the numbers leave free, from the top of the
   // screen: the camera aims at it.
@@ -412,10 +424,10 @@ export function rideScreen(app) {
     // on at its speed for the time since, so nothing stutters.
     const since = Math.max(0, Math.min(0.12, (performance.now() - s.last) / 1000));
     const d = (s.ride.d ?? 8) + (s.ride.d == null ? 0 : s.ride.speed * since);
-    // In 3D, no photos: none are fetched either.
+    // In 3D there is no street (pickStreet): no photos, none fetched.
     const three = !!world3d?.ready;
-    if (!three) street?.update(d);
-    const bare = !three && !!street?.live;
+    street?.update(d);
+    const bare = !!street?.live;
     el.classList.toggle('photos', bare);
     // Whose photos, or whose map the 3D world is made from.
     const credit = bare ? street.by : three ? world3d.by : '';
@@ -455,5 +467,5 @@ export function rideScreen(app) {
   refresh();
   numbers();
   raf = requestAnimationFrame(loop);
-  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); street?.close?.(); world3d?.close(); } };
+  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); street?.close(); world3d?.close(); } };
 }

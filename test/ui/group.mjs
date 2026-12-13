@@ -103,7 +103,8 @@ try {
   await sleep(1200);
   await shot(who, 'attack-' + name);
   assert.deepEqual(all.flatMap(r => r.errors), []);
-  console.log('ok  no errors in any browser');
+  assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites: no photos unless chosen');
+  console.log('ok  no errors in any browser, and nothing asked of another site');
 } catch (e) {
   console.error('FAILED', e.message);
   console.error(all.flatMap(r => r.errors).join('\n'));

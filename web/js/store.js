@@ -8,10 +8,19 @@ export const store = {
 
 // 0 is not known: ftp, maxhr, age, lthr (threshold heart rate) and map (the
 // best minute of a ramp test). level: for the guess of the FTP until then.
-const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 0, age: 0, lthr: 0, map: 0, color: Math.floor(Math.random() * 8), steep: 0.5, erg: true, view: 'street', street: 'free' };
+// street: the picture of the road in 2D: 'off' (drawn), 'open' (open street
+// photos) or 'google'; photos only for who chose them.
+const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 0, age: 0, lthr: 0, map: 0, color: Math.floor(Math.random() * 8), steep: 0.5, erg: true, street: 'off' };
 const saved = store.get('me');
 // Before the age was asked, everyone had 185 unasked: that was a guess.
 if (saved && saved.age === undefined && saved.maxhr === 185) saved.maxhr = 0;
+// Open photos were on for everyone ('free') before they were a choice: off
+// now, and asked once (photosSheet in me.js), as nobody knows who chose them.
+if (saved?.street === 'free') {
+  saved.street = 'off';
+  store.set('ask', 'street');
+  store.set('me', saved);
+}
 export const me = { ...DEFAULT, ...saved };
 export const saveMe = patch => { Object.assign(me, patch); store.set('me', me); };
 

@@ -65,6 +65,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         choice(T('Wereld', 'World'), [[true, '3D'], [false, '2D']], three, v => { store.set('world3d', v); draw(); app.refresh(); })),
       (all || world) && three && h('div', { class: 'field' }, h('b', {}, 'Detail'),
         choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'), [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(), v => { store.set('detail3d', v); draw(); app.refresh(); })),
+      streetField(app, set),
       toggle(T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'), store.get('resources') === true, v => { store.set('resources', v); draw(); app.refresh(); }),
     ];
     // On the bike: it all counts from the next second.
@@ -89,6 +90,8 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         steep,
         toggle(T('Gelijke inzet als je alleen rijdt', 'Equal effort when you ride alone'), T('Aan: je snelheid volgt je inzet, niet je gewicht. Uit: echte watts en kilo’s, dus je gewicht telt.', 'On: your speed follows your effort, not your weight. Off: real watts and kilos, so your weight counts.'),
           alone.plan.even, v => { store.set('solo', { ...alone, plan: { ...alone.plan, even: v } }); draw(); }),
+        app.config.photos && toggle(T('Straatfoto’s', 'Street photos'), T('Echte foto’s van de weg, in 2D. Mapillary en Panoramax krijgen dan je IP-adres en de stukken route die je rijdt.', 'Real photos of the road, in 2D. Mapillary and Panoramax then get your IP address and the stretches of road you ride.'),
+          me.street === 'open', v => set({ street: v ? 'open' : 'off' })),
         btn(T('Verder', 'Continue'), () => { if (!me.name) { name.focus(); note(T('Vul je naam in, dan herkennen de anderen je.', 'Fill in your name so the others know you.')); return; } close(); then(); }, { cls: 'go wide' }),
       ];
     }
@@ -103,15 +106,51 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         follows, steep, beeps,
         h('h3', {}, T('Beeld', 'View')), view(true),
         h('p', { class: 'hint' }, T('Dit alles ook onderweg: met de knop rechtsboven, of tik op je eigen naam.', 'All this on the way too: with the button top right, or tap your own name.')),
-        app.config.google && h('div', { class: 'field tall' }, h('b', {}, T('Straatbeeld', 'Street view')), choice(T('Straatbeeld', 'Street view'), [['free', T('Open foto’s', 'Open photos')], ['google', 'Google']], me.street, v => set({ street: v })),
-          h('p', { class: 'hint' }, T('Google heeft bijna elke weg. Het ziet dan wel waar je rijdt.', 'Google has nearly every road, and then sees where you ride.'))),
         app.config.strava && h('div', { class: 'field' }, h('b', {}, 'Strava'), linked() ? btn(T('Ontkoppelen', 'Disconnect'), () => { unlink(); draw(); }) : btn(T('Koppelen', 'Connect'), connect)),
         app.config.endurain && h('div', { class: 'field' }, h('b', {}, 'Endurain'), endurain.linked() ? btn(T('Ontkoppelen', 'Disconnect'), () => { endurain.unlink(); draw(); }, { 'aria-label': T('Endurain ontkoppelen', 'Disconnect Endurain') }) : btn(T('Koppelen', 'Connect'), () => endurainSheet(app, draw), { 'aria-label': T('Endurain koppelen', 'Connect Endurain') })),
         h('div', { class: 'field' }, h('b', {}, T('Taal', 'Language')), choice(T('Taal', 'Language'), [['nl', 'Nederlands'], ['en', 'English']], lang(), v => { store.set('lang', v); location.reload(); })),
-        h('p', { class: 'hint' }, T('Je gegevens en ritten staan alleen op dit apparaat. Je groep ziet je naam, vermogen, FTP en hartslag.', 'Your details and rides are only on this device. Your group sees your name, power, FTP and heart rate.')),
+        h('h3', {}, T('Wat gaat waarheen', 'What goes where')), where(app),
       ],
     ];
   });
+}
+
+// The picture of the road in 2D, and what each choice sends where. Open
+// photos where the server offers them, Google where it has a key.
+function streetField(app, set) {
+  const options = [['off', T('Uit', 'Off')], app.config.photos && ['open', T('Open foto’s', 'Open photos')], app.config.google && ['google', 'Google']].filter(Boolean);
+  const now = options.some(o => o[0] === me.street) ? me.street : 'off';
+  const said = {
+    off: T('De getekende weg. Hiervoor gaat er niets naar een ander.', 'The drawn road. Nothing goes to anyone else for it.'),
+    open: T('Foto’s van vrijwilligers, in 2D en nooit bij een eigen GPX-route. Mapillary en Panoramax krijgen dan je IP-adres en de stukken route die je rijdt.', 'Photos by volunteers, in 2D and never on a GPX route of your own. Mapillary and Panoramax then get your IP address and the stretches of road you ride.'),
+    google: T('Google heeft bijna elke weg, in 2D en nooit bij een eigen GPX-route. Google ziet dan je route en je IP-adres.', 'Google has nearly every road, in 2D and never on a GPX route of your own. Google then sees your route and your IP address.'),
+  };
+  return h('div', { class: 'field tall' }, h('b', {}, T('Straatbeeld', 'Street view')),
+    options.length > 1 && choice(T('Straatbeeld', 'Street view'), options, now, v => set({ street: v })),
+    h('p', { class: 'hint' }, options.length > 1 ? said[now] : T('Deze server biedt geen straatfoto’s: je rijdt over de getekende weg.', 'This server offers no street photos: you ride the drawn road.')));
+}
+
+// Honestly, who sees what. The STUN servers are the server's (GET /api/config).
+function where(app) {
+  const stun = [...new Set((app.config.stun || []).map(u => u.replace(/^stuns?:/, '').replace(/:\d+$/, '')))].join(', ');
+  const send = ['Strava', 'Endurain'].filter(x => app.config[x.toLowerCase()]).join(T(' of ', ' or '));
+  return h('ul', { class: 'how hint' }, [
+    T('Je ritten en instellingen staan alleen op dit apparaat. De server bewaart niets: een groep bestaat alleen in zijn geheugen.', 'Your rides and settings are only on this device. The server keeps nothing: a group lives only in its memory.'),
+    T('Je groep ziet je naam, FTP en maximale hartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. Je gewicht niet.', 'Your group sees your name, FTP and maximum heart rate, and on the way your power, cadence, heart rate and where you ride. Not your weight.'),
+    T('Bellen gaat versleuteld van toestel naar toestel. Wie meebelt, ziet daarbij je IP-adres', 'A call goes encrypted from device to device. Whoever is in it sees your IP address') + (stun ? T(`, en de STUN-server (${stun}) ook.`, `, and so does the STUN server (${stun}).`) : '.'),
+    send && T(`Naar ${send} gaat een rit alleen als jij hem stuurt.`, `A ride goes to ${send} only when you send it.`),
+  ].filter(Boolean).map(x => h('li', {}, x)));
+}
+
+// Once, for who rode before street photos were a choice: they are off now.
+export function photosSheet() {
+  const d = sheet(T('Straatfoto’s', 'Street photos'), (draw, close) => [
+    h('p', {}, T('Op een route in 2D kun je echte foto’s van de weg zien, van vrijwilligers. Ze staan nu uit, tot je ze zelf aanzet.', 'On a route in 2D you can see real photos of the road, by volunteers. They are off now, until you switch them on yourself.')),
+    h('p', { class: 'hint' }, T('Staan ze aan, dan krijgen Mapillary en Panoramax je IP-adres en de stukken route die je rijdt. Nooit bij een eigen GPX-route, en niet in 3D.', 'With them on, Mapillary and Panoramax get your IP address and the stretches of road you ride. Never on a GPX route of your own, and not in 3D.')),
+    h('div', { class: 'row' }, btn(T('Laat ze uit', 'Keep them off'), close, { cls: 'go' }), btn(T('Zet ze aan', 'Switch them on'), () => { changeMe({ street: 'open' }); close(); })),
+    h('p', { class: 'hint' }, T('Je kunt het altijd veranderen bij Instellingen, onder Straatbeeld.', 'You can always change it in Settings, under Street view.')),
+  ]);
+  d.addEventListener('close', () => store.set('ask', undefined));
 }
 
 // The rider pastes an API key made in their own Endurain. done() after it worked.
