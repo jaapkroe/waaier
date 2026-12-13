@@ -23,21 +23,24 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   power and you stay in it; ride clearly harder for a few seconds and you take
   the lead, ride softer and you hand it over.
 - **A race**: to a line after a number of laps or kilometres, on real watts
-  and kilos. On the bike your place and the gaps in seconds; after it the
-  result, the quickest up each climb and in the sprint, and your records and
-  a few badges, kept on your device. Alone, against company of a level you
-  choose.
+  and kilos. On the bike your place and the gaps in seconds and metres;
+  after it the result, the quickest up each climb and in the sprint, and
+  your records and a few badges, kept on your device. Alone, against
+  company of a level you choose.
 - **Roads**: nine routes, among them the lap of the 2026 nationals, the Alpe
   d’Huez, the Ballon d’Alsace and a lap through Nijmegen over the Waal, or
   your own GPX. In the route's real surroundings in 3D, or in 2D: a drawn
-  road, or street photos for who chooses them (never on a GPX route of your
-  own). The picture fills the screen, the numbers over it. A height profile shows the
+  road, with water on both sides over a dam or a bridge, or street photos for
+  who chooses them (never on a GPX route of your own). The picture fills the
+  screen, the numbers over it, big ones if you like. A height profile shows the
   slope, your VAM, the next climb, how far round and who rides where: the
   200 m around you, the next 2 km or the whole route, a tap from one to the
   next, with a scale bar. A loop goes round, any other road is ridden back,
   until you stop or reach the finish.
 - **Workouts**: eight to start with, change one, build your own from blocks
-  and intervals, or open a Zwift `.zwo`.
+  and intervals, or open a Zwift `.zwo`. On the bike the next step in your
+  watts, which interval of how many, your average and your line over the
+  bars; ERG and the level by 1% a tap away.
 - **Results**: to Strava or your own Endurain, or as a FIT file that you import
   at Garmin Connect (it has no other way in). Rides stay on your device.
 
