@@ -1,13 +1,14 @@
 # Waaier with docker compose or podman compose, behind a reverse proxy on
 # this machine (README, "Host it yourself"):
 #   cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
-#   docker compose -f deploy/compose.yaml up -d
+#   docker compose -f deploy/compose.yaml up -d --build
 # Rooms live in memory: a restart ends the rides in progress.
 services:
   waaier:
-    image: ghcr.io/jaapkroe/waaier:latest
-    # Or built from this checkout:
-    #build: { context: .., dockerfile: Containerfile }
+    # Built from this checkout. Once a v tag has put the image on ghcr.io and
+    # its package is public, this line can take the build's place:
+    #image: ghcr.io/jaapkroe/waaier:latest
+    build: { context: .., dockerfile: Containerfile }
     restart: unless-stopped
     # Only the reverse proxy may reach this, so the address it names counts
     # wherever it comes from: it must set X-Forwarded-For or add to it

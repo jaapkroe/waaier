@@ -71,9 +71,11 @@ hand as the branch (`:main`). Never on an ordinary push.
 
     podman pull ghcr.io/jaapkroe/waaier:latest
 
-A fork's own runs go to `ghcr.io/<its owner>/waaier`; a new package there is
-private until you make it public in its package settings. Or build it
-yourself: `make image` (`localhost/waaier:current`).
+That works once a `v` tag has been pushed and the package made public: a new
+package on ghcr.io is private until its owner makes it public in its package
+settings, here as in a fork (whose runs go to `ghcr.io/<its owner>/waaier`).
+Until then, or by choice, build it yourself: `make image`
+(`localhost/waaier:current`).
 
 **Podman, rootless, as your user's service.** `make install` builds the image,
 installs [the quadlet](deploy/waaier.container) and starts it on
@@ -93,10 +95,11 @@ alone. To run the image from ghcr.io instead:
     systemctl --user daemon-reload && systemctl --user restart waaier
 
 **Compose.** [deploy/compose.yaml](deploy/compose.yaml), for docker compose or
-podman compose:
+podman compose. It builds the image from this checkout; once the image is on
+ghcr.io, its `image:` line can take its place.
 
     cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
-    docker compose -f deploy/compose.yaml up -d
+    docker compose -f deploy/compose.yaml up -d --build
 
 **Settings.** Street photos, Strava, Endurain, TURN, STUN, Google and the
 rest are optional, in `~/.config/waaier.env` ([the example](deploy/waaier.env.example)).
