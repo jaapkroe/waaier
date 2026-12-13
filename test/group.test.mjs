@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PEERS, peers, pick } from '../web/js/engine/mesh.js';
 import { ics, linkOf, nextRide, validClub } from '../web/js/engine/club.js';
+import { Mean, OnTarget, csv, leadChange, leaderOf, sumOf } from '../web/js/engine/group.js';
+import { stats } from '../web/js/engine/recorder.js';
 
 const ids = n => Array.from({ length: n }, (_, i) => 'r' + i);
 // Each two agree: a connects to b when b connects to a.
@@ -69,4 +71,63 @@ test('a club name, and the address of a room', () => {
   assert.equal(linkOf('ABCD'), '/ABCD');
   assert.equal(linkOf('wtc-de-waaier'), '/c/wtc-de-waaier');
   assert.equal(linkOf(''), '/');
+});
+
+test('a share of the FTP over three seconds, not each pedal stroke', () => {
+  const m = new Mean();
+  assert.equal(m.add('a', 0, 200), 200);
+  assert.equal(m.add('a', 1000, 400), 300);
+  assert.equal(m.add('b', 1000, 100), 100, 'each rider their own');
+  assert.equal(m.add('a', 3000, 300), 300);
+  assert.equal(m.add('a', 3500, 100), (400 + 300 + 100) / 3, 'the first is over three seconds old');
+  assert.equal(m.add('a', 9000, 0), 0, 'a long gap: only now');
+});
+
+test('time on target: of the seconds with one, over the last three seconds', () => {
+  const o = new OnTarget();
+  for (const w of [200, 200, 200]) o.tick(w, 0);
+  assert.deepEqual([o.on, o.aimed], [0, 0], 'no target, nothing counted');
+  for (const w of [200, 200, 200]) o.tick(w, 205);
+  for (const w of [260, 0]) o.tick(w, 205); // (200 + 200 + 260) / 3 is 15 W over, more than 5%
+  assert.deepEqual([o.on, o.aimed], [3, 5]);
+  const again = new OnTarget(3, 5);
+  again.tick(153, 160);
+  assert.deepEqual([again.on, again.aimed], [4, 6], 'carried on after a reload; 7 W under 160 is on it');
+});
+
+test('a ride in the numbers of the overview: time in each power and heart rate zone', () => {
+  // [t, power, cadence, hr, v, d, lat, lon, ele]: 10 s easy, 10 s at FTP, 5 s flat out.
+  const samples = [...Array(10).fill(100), ...Array(10).fill(250), ...Array(5).fill(500)].map((w, i) => [i, w, 90, i < 5 ? 0 : 120 + i * 2, 9, 100 + i * 9, null, null, 0]);
+  const s = sumOf(samples, stats(samples, 250), { ftp: 250, maxhr: 200, on: 12, aimed: 20 });
+  assert.deepEqual(s.zones, [10, 0, 0, 10, 0, 0, 5]);
+  assert.deepEqual(s.hrzones, [0, 5, 10, 5, 0], 'from 60% of 200: zone 2 is 120 to 140; none without a heart rate');
+  assert.deepEqual([s.secs, s.dist, s.power, s.on, s.aimed], [25, 216, 240, 12, 20]);
+  const t = sumOf(samples, stats(samples, 250), { ftp: 250, maxhr: 200, lthr: 160 });
+  assert.deepEqual(t.hrzones, [0, 7, 4, 4, 5], 'of the threshold heart rate, when it is known');
+});
+
+test('the overview as a file for a spreadsheet: quoted, and never a formula', () => {
+  const labels = { name: 'Naam', secs: 'Tijd (s)', km: 'km', power: 'Gem. W', np: 'NP', ftp: 'FTP', pct: '% FTP', hr: 'Hartslag', maxhr: 'Max', on: 'Op doel (s)', aimed: 'Met doel (s)', zone: 'Zone', hrzone: 'Hartslagzone' };
+  const one = { name: 'Jaap', secs: 600, dist: 5123, power: 200, np: 210, ftp: 250, hr: 140, maxhr: 190, on: 300, aimed: 400, zones: [1, 2, 3, 4, 5, 6, 7], hrzones: [1, 2, 3, 4, 5] };
+  const text = csv([one, { ...one, name: '=1+1, "ja"' }], labels);
+  const lines = text.split('\r\n');
+  assert.equal(lines.length, 4, 'a head, two riders, and the end of the last line');
+  assert.equal(lines[0].split(',').length, 23);
+  assert.equal(lines[1], 'Jaap,600,5.12,200,210,250,84,140,190,300,400,1,2,3,4,5,6,7,1,2,3,4,5');
+  assert.ok(lines[2].startsWith(`"'=1+1, ""ja""",600,`), lines[2]);
+});
+
+test('who leads, and why that changed', () => {
+  const room = (coach, host, riders, follows = '') => ({ coach, host, follows, riders: riders.map(([id, on]) => ({ id, on })) });
+  assert.equal(leaderOf(room('', 'h', [])), 'h');
+  assert.equal(leaderOf(room('c', 'h', [])), 'c');
+  assert.equal(leaderOf(room('c', 'h', [], 'ABCD')), '', 'riding along: their coach leads');
+  const both = [['s', true], ['j', true]];
+  assert.equal(leadChange(null, room('s', 's', both)), null, 'the first state says nothing');
+  assert.equal(leadChange(room('s', 's', both), room('s', 'j', both)), null, 'the host changed, the coach still leads');
+  assert.deepEqual(leadChange(room('s', 's', both), room('j', 's', both)), { who: 'j', was: 's', why: 'given' });
+  assert.deepEqual(leadChange(room('s', 's', [['s', false], ['j', true]]), room('', 'j', [['s', false], ['j', true]])), { who: 'j', was: 's', why: 'away' });
+  assert.deepEqual(leadChange(room('', 'j', [['s', false], ['j', true]]), room('s', 's', both)), { who: 's', was: 'j', why: 'back' });
+  assert.deepEqual(leadChange(room('', 'j', [['j', true]]), room('n', 'n', [['n', true], ['j', true]])), { who: 'n', was: 'j', why: 'back' }, 'back in a new place');
+  assert.deepEqual(leadChange(room('s', 's', both), room('', 'j', [['j', true]])), { who: 'j', was: 's', why: 'left' });
 });
