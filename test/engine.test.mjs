@@ -467,6 +467,22 @@ test('the road ahead: the next climb, the top, the lap', () => {
   assert.equal(R.outlook(out, 2 * out.total + 10).lap, 2);
 });
 
+test('the top of a long climb is its real top, not where the look ends', () => {
+  // 1 km flat, 14 km up 7.5%, 2 km down: an Alpe, further than the 5 km looked at first.
+  const ele = x => (x < 1000 ? 0 : x < 15000 ? (x - 1000) * 0.075 : 1050 - (x - 15000) * 0.075);
+  const pts = Array.from({ length: 1701 }, (_, i) => ({ lat: 51 + (i * 10) / 111195, lon: 5.9, ele: ele(i * 10) }));
+  const r = R.build('alpe', pts, { smooth: 20, loop: false });
+  const a = R.outlook(r, 1500);
+  near(a.top.in, 13500, 60, 'top in');
+  near(a.top.gain, 1012, 10);
+  const b = R.outlook(r, 0);
+  near(b.climb.len, 14000, 80, 'the next climb, all of it');
+  near(b.climb.gain, 1050, 10);
+  near(R.outlook(r, 14000).top.in, 1000, 60, 'near the top as before');
+  // Never further than `most`.
+  near(R.outlook(r, 1500, { most: 5000 }).top.in, 5000, 300);
+});
+
 test('a loop ends at the height it starts, without a step at the line', () => {
   // Round a square of 1 km a side, with a GPS height that drifts 2 m up.
   const side = [[0, 1], [1, 0], [0, -1], [-1, 0]];

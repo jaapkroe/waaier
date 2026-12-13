@@ -106,6 +106,9 @@ rate ceiling), and once more when it is put right.
 A climb is a rise of 10 m or more at 2% or more on average; a dip of less
 than 5 m does not end it, 300 m without getting higher does. It starts where
 the road begins to rise (1%). The profile looks 5 km ahead for the next one.
+A climb that still rises where that look ends is followed further, up to
+40 km, so "top in" is the real top of a long climb (13.7 km at the foot of
+the Alpe), not the end of the look.
 VAM is the height gained over the last minute of riding, per hour.
 
     watts = base · step · everyone's level · your level by the coach · heart rate guard

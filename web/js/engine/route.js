@@ -214,14 +214,21 @@ export function climbs(e, step, { dip = 5, gain = 10, grade = 0.02, flat = 300 }
 
 // What lies ahead of d: the climb one is on (to its top) or the next one
 // within `look` m, how far round this lap or to the end of the road, and
-// which lap. Everything in metres from here.
-export function outlook(r, d, { look = 5000, step = 20 } = {}) {
+// which lap. Everything in metres from here. A climb that still rises where
+// the look ends goes on: then it looks further, up to `most` m, so the top
+// of a long climb is its real one, not the end of the look.
+export function outlook(r, d, { look = 5000, step = 20, most = 40000 } = {}) {
   const back = 300;
-  const e = ahead(r, d, { back, len: look, step });
   const here = back / step;
-  const cs = climbs(e, step);
-  const on = cs.find(c => c.from <= here && c.to > here);
-  const next = cs.find(c => c.from > here);
+  let e, on, next;
+  for (let len = look; ; len *= 2) {
+    e = ahead(r, d, { back, len, step });
+    const cs = climbs(e, step);
+    on = cs.find(c => c.from <= here && c.to > here);
+    next = cs.find(c => c.from > here);
+    const c = on || next;
+    if (!c || (e.length - 1 - c.to) * step > 300 || len >= most) break;
+  }
   const p = place(r, Math.max(0, d));
   return {
     top: on ? { in: (on.to - here) * step, gain: e[on.to] - e[here], grade: on.grade } : null,
