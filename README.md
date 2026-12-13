@@ -19,8 +19,14 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **Your trainer**: Bluetooth FTMS, or Tacx FE-C (which also hears your
   weight). Virtual gears for a trainer with one cog, and a power meter of your
   own whose watts count, with a smart trainer or without one.
-- **Drafting**: up to 49% less wind in the line. Ride harder than the wheel,
-  and you take the lead.
+- **Drafting**: up to 49% less wind in the line. Hold a wheel at a steady
+  power and you stay in it; ride clearly harder for a few seconds and you take
+  the lead, ride softer and you hand it over.
+- **A race**: to a line after a number of laps or kilometres, on real watts
+  and kilos. On the bike your place and the gaps in seconds; after it the
+  result, the quickest up each climb and in the sprint, and your records and
+  a few badges, kept on your device. Alone, against company of a level you
+  choose.
 - **Roads**: nine routes, among them the lap of the 2026 nationals, the Alpe
   d’Huez, the Ballon d’Alsace and a lap through Nijmegen over the Waal, or
   your own GPX. In the route's real surroundings in 3D, or in 2D: a drawn
@@ -29,7 +35,7 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   slope, your VAM, the next climb, how far round and who rides where: the
   200 m around you, the next 2 km or the whole route, a tap from one to the
   next, with a scale bar. A loop goes round, any other road is ridden back,
-  until you stop.
+  until you stop or reach the finish.
 - **Workouts**: eight to start with, change one, build your own from blocks
   and intervals, or open a Zwift `.zwo`.
 - **Results**: to Strava or your own Endurain, or as a FIT file that you import
