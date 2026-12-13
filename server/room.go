@@ -15,6 +15,7 @@ const (
 	awayAfter  = 20 * time.Second       // a host or coach away for this long is replaced, until back
 	forgetRide = 30 * time.Minute       // a rider away for this long has left
 	freeAfter  = 2 * time.Minute        // ... or this long, when the room is full and someone new comes
+	askAgain   = time.Minute            // who heard no asks for a place again after this
 	closeAfter = 15 * time.Minute       // an empty room closes; a club's sleeps
 	countdown  = 5 * time.Second        // between the start and the ride
 	maxPlan    = 64 << 10
@@ -180,10 +181,12 @@ type room struct {
 	open   bool               // listed for everyone on this server (hub.list), to join without a code
 	named  string             // the route's name, for that list
 	links                     // following another room, or followed (follow.go)
+
+	nay map[string]time.Time // the persons who heard no to their ask for a place, and when
 }
 
 func newRoom(h *hub, code string) *room {
-	return &room{hub: h, code: code, phase: "lobby", plan: json.RawMessage("{}"), clock: clock{Level: 1}, empty: time.Now(), out: map[string]bool{}, adjP: map[string]float64{}}
+	return &room{hub: h, code: code, phase: "lobby", plan: json.RawMessage("{}"), clock: clock{Level: 1}, empty: time.Now(), out: map[string]bool{}, adjP: map[string]float64{}, nay: map[string]time.Time{}}
 }
 
 func (r *room) byID(id string) *rider {
@@ -294,15 +297,15 @@ func (r *room) beat(now time.Time) bool {
 
 // roles says who has the host's and the coach's role now. A role is a
 // person's (hostP, coachP): while they are away someone who is there stands
-// in as host, and there is no coach; who comes back has theirs back, until
-// they hand it over or leave.
+// in as host, and there is no coach, or one the stand-in made it for now;
+// who comes back has theirs back, until they hand it over or leave.
 func (r *room) roles(now time.Time) bool {
 	missing := func(id string) bool {
 		p := r.byID(id)
 		return p == nil || !p.On && now.Sub(p.away) > awayAfter
 	}
 	was := r.host + " " + r.coach
-	if r.coach != "" && missing(r.coach) {
+	if c := r.byID(r.coach); r.coach != "" && (missing(r.coach) || c.person != r.coachP && r.here(r.coachP) != nil) {
 		r.coach = ""
 	}
 	if p := r.here(r.coachP); r.coach == "" && p != nil {
@@ -409,10 +412,11 @@ func (p *rider) refuse() {
 	p.asker, p.Ask, p.askP = nil, "", ""
 }
 
-// forget: who left drops their roles, unless they are still here in another tab.
+// forget: who left drops their roles, unless they are still here in another
+// tab; a tab that is away does not count, or the roles would come back with it.
 func (r *room) forget(person string) {
 	for _, p := range r.riders {
-		if p.person == person {
+		if p.person == person && p.On {
 			return
 		}
 	}
@@ -542,18 +546,28 @@ func (c *client) handle(m *message) {
 		r.all(r.routeMsg())
 		return
 	case "coach": // hands the role over, or takes it away
-		if !boss || m.ID != "" && o == nil {
+		// One who stands in for the host does so only for now: the role
+		// stays the coach's, who has it back on return, and is not theirs
+		// to give while the coach is here.
+		mine := p.ID == r.coach || r.hostP == "" || p.person == r.hostP
+		if !boss || m.ID != "" && o == nil || !mine && r.here(r.coachP) != nil {
 			return
 		}
-		r.coach, r.coachP = m.ID, ""
-		if o != nil {
-			r.coachP = o.person
+		r.coach = m.ID
+		if mine || r.coachP == "" {
+			r.coachP = ""
+			if o != nil {
+				r.coachP = o.person
+			}
 		}
-	case "host": // the host hands the role over, to one who is here
+	case "host": // the host hands the role over, to one who is here; who stands in, only for now
 		if p.ID != r.host || o == nil || !o.On {
 			return
 		}
-		r.host, r.hostP = o.ID, o.person
+		if r.hostP == "" || p.person == r.hostP {
+			r.hostP = o.person
+		}
+		r.host = o.ID
 	case "mate": // a key for a second screen, a phone beside the laptop
 		p.mate = mateKey()
 		if p.mateC != nil {
@@ -569,7 +583,7 @@ func (c *client) handle(m *message) {
 		r.remove(o)
 		r.roles(time.Now())
 	case "kick": // out, every place of that person, and they may not come back
-		if h := r.byID(r.host); !boss || o == nil || o.person == p.person || h != nil && o.person == h.person {
+		if h := r.byID(r.host); !boss || o == nil || o.person == p.person || o.person == r.hostP || h != nil && o.person == h.person {
 			return
 		}
 		for _, q := range slices.Clone(r.riders) {
@@ -645,6 +659,14 @@ func (c *client) handle(m *message) {
 			return
 		}
 		if !m.Ok || o.On {
+			if !m.Ok { // they may ask again in a while, not at once
+				for k, t := range r.nay {
+					if time.Since(t) > askAgain {
+						delete(r.nay, k)
+					}
+				}
+				r.nay[o.askP] = time.Now()
+			}
 			o.refuse()
 			break
 		}
@@ -882,6 +904,13 @@ func (c *client) join(m *message) {
 		}
 	}
 	if o := r.byID(m.As); p == nil && o != nil && !o.On && person != "" {
+		// Each ask counts as a wrong code: who asks again and again soon
+		// waits (slow). Who heard no waits a while first.
+		c.hub.missed(c.ip)
+		if time.Since(r.nay[person]) < askAgain {
+			c.fail("refused")
+			return
+		}
 		o.refuse()
 		o.asker, o.Ask, o.askP = c, m.Rider.Name, person
 		c.asked = r

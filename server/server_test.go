@@ -758,6 +758,16 @@ func TestGoingOnOnAnotherScreen(t *testing.T) {
 	a.say(`{"t":"let","id":"` + b.me + `"}`)
 	l.until("no", func(v *view) bool { return v.T == "error" && v.Code == "refused" })
 	a.until("no more", func(v *view) bool { return v.T == "room" && v.ask(b.me) == "" })
+	// Not again at once: a while later.
+	if _, v := enter(t, s, a.code, "", lotte, "Sanne", `,"as":"`+b.me+`"`); v.T != "error" || v.Code != "refused" {
+		t.Errorf("again at once: %s %s", v.T, v.Code)
+	}
+	func() {
+		r := h.find(a.code)
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.nay[lotte] = time.Now().Add(-askAgain)
+	}()
 	l, _ = enter(t, s, a.code, "", lotte, "Sanne", `,"as":"`+b.me+`"`)
 	a.until("asked again", func(v *view) bool { return v.ask(b.me) == "Sanne" })
 	a.say(`{"t":"let","id":"` + b.me + `","ok":true}`)
@@ -785,6 +795,84 @@ func TestGoingOnOnAnotherScreen(t *testing.T) {
 	a.until("asked", func(v *view) bool { return v.ask(b.me) == "Sanne" })
 	x.conn.CloseNow()
 	a.until("no longer", func(v *view) bool { return v.ask(b.me) == "" })
+}
+
+// One who stands in for the host does so for now: the host's person is not
+// put out, and the roles they hand on come back to whose they are.
+func TestStandingIn(t *testing.T) {
+	s, h := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	c, _ := enter(t, s, a.code, "", bram, "Bram")
+	d, _ := enter(t, s, a.code, "", lotte, "Lotte")
+	a.say(`{"t":"coach","id":"` + d.me + `"}`)
+	b.until("Lotte coaches", func(v *view) bool { return v.Room.Coach == d.me })
+	a.conn.CloseNow()
+	b.until("Jaap away", func(v *view) bool { return !v.on(a.me) })
+	away(h, a.code, a.me, awayAfter+time.Second)
+	b.until("Sanne stands in", func(v *view) bool { return v.Room.Host == b.me })
+	b.say(`{"t":"kick","id":"` + a.me + `"}`) // the host, though away
+	d.say(`{"t":"kick","id":"` + a.me + `"}`)
+	b.say(`{"t":"coach","id":"` + c.me + `"}`) // the coach is here: hers
+	b.said()
+	d.said()
+	d.conn.CloseNow()
+	b.until("Lotte away", func(v *view) bool { return !v.on(d.me) && v.Room.Coach == d.me && v.has(a.me) })
+	away(h, a.code, d.me, awayAfter+time.Second)
+	b.until("no coach", func(v *view) bool { return v.Room.Coach == "" })
+	// For now: Bram coaches, and hosts.
+	b.say(`{"t":"coach","id":"` + c.me + `"}`)
+	b.until("Bram coaches", func(v *view) bool { return v.Room.Coach == c.me })
+	b.say(`{"t":"host","id":"` + c.me + `"}`)
+	b.until("Bram hosts", func(v *view) bool { return v.Room.Host == c.me })
+	if _, v := enter(t, s, a.code, d.key, lotte, "Lotte"); v.T != "joined" {
+		t.Fatalf("Lotte: %s %s", v.T, v.Code)
+	}
+	b.until("the coach hers again", func(v *view) bool { return v.Room.Coach == d.me && v.on(d.me) })
+	if _, v := enter(t, s, a.code, a.key, jaap, "Jaap"); v.T != "joined" {
+		t.Fatalf("Jaap: %s %s", v.T, v.Code)
+	}
+	b.until("the host his again", func(v *view) bool { return v.Room.Host == a.me && v.on(a.me) })
+}
+
+// Who leaves on purpose leaves the roles, though a tab of theirs that was
+// closed is still held.
+func TestLeavingWithATabAway(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	b2, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	a.say(`{"t":"coach","id":"` + b.me + `"}`)
+	a.until("Sanne coaches", func(v *view) bool { return v.Room.Coach == b.me })
+	b2.conn.CloseNow()
+	a.until("her second tab away", func(v *view) bool { return !v.on(b2.me) })
+	b.say(`{"t":"leave"}`)
+	a.until("Sanne left", func(v *view) bool { return !v.has(b.me) && v.Room.Coach == "" })
+	if again, v := enter(t, s, a.code, b2.key, sanne, "Sanne"); v.T != "joined" || again.me != b2.me {
+		t.Fatalf("the tab back: %s %s", v.T, v.Code)
+	}
+	if v := a.until("the tab back", func(v *view) bool { return v.on(b2.me) }); v.Room.Coach != "" {
+		t.Errorf("the role came back with it: %q", v.Room.Coach)
+	}
+}
+
+// Asking for a place counts as a wrong code: who asks on and on waits.
+func TestAskingOnAndOn(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	b.conn.CloseNow()
+	a.until("Sanne away", func(v *view) bool { return !v.on(b.me) })
+	for i := range maxMisses {
+		p, v := enter(t, s, a.code, "", fmt.Sprintf("%032d", i), "Sanne", `,"as":"`+b.me+`"`)
+		if v.T != "wait" {
+			t.Fatalf("ask %d: %s %s", i, v.T, v.Code)
+		}
+		p.conn.CloseNow()
+	}
+	if _, v := enter(t, s, a.code, "", lotte, "Sanne", `,"as":"`+b.me+`"`); v.Code != "slow" {
+		t.Errorf("asked on: %s %s", v.T, v.Code)
+	}
 }
 
 // Watchers (a coach who does not ride, someone who looks on) take no place

@@ -11,9 +11,9 @@ says what a message is.
 | `mate` | a key for a second screen of this rider: answered with `mate {key}`; a new key ends the old screen |
 | `remote {op}` | from a second screen: `mic`, `cam`, `call` or `hangup`, passed on to the rider's own screen as `remote {op}`; a second screen may send nothing else |
 | `me {rider}` | name, FTP (`est` when it is a guess), maximum and threshold heart rate (`lthr`), colour, trainer ready, `own`: the rider's own level in a workout on top of the coach's (0.8 to 1.2), `watch`: watches or coaches, no place on the road (when there is room for that). No weight |
-| `plan`, `route`, `coach {id}`, `start`, `stop` | host or coach. `coach` hands the role over, or with no `id` takes it away |
-| `host {id}` | the host hands the role over, to a rider who is here |
-| `free {id}`, `kick {id}` | host or coach: frees the place of a rider who is away; puts a person out, every place of theirs, not to come back. Not yourself, not the host |
+| `plan`, `route`, `coach {id}`, `start`, `stop` | host or coach. `coach` hands the role over, or with no `id` takes it away; one who stands in for the host, only while the coach is away, and for so long |
+| `host {id}` | the host hands the role over, to a rider who is here; one who stands in, only until the host is back |
+| `free {id}`, `kick {id}` | host or coach: frees the place of a rider who is away; puts a person out, every place of theirs, not to come back. Not yourself, not the host, also while away |
 | `lock`, `unlock` | host or coach: nobody new comes in; who was there still comes back |
 | `follow {code}` | host or coach: the room rides along with another, by its code or a club's name: it takes over that room's plan, route, start and stop and the coach's clock; no code: no more (`no {code}`: `unknown`, `chain`, `slow`) |
 | `open {ok}` | host or coach: the room is on the list of open rides, or off it (ignored with `OPEN_RIDES=off`) |
@@ -130,7 +130,9 @@ duplicated tab has a copy of the other's key: it asks the other tabs
 (`BroadcastChannel`), and comes in anew when one has that place. The
 host's and the coach's roles are the person's too. Who is away for 20 s is
 stood in for (the host) or without (the coach: the host leads), and has the
-role back on return, from any tab, until they hand it over or leave. A
+role back on return, from any tab, until they hand it over or leave (a tab
+of theirs that is away does not keep it). Who stands in hands on only for
+now: the host and the coach have theirs back on return. A
 person who is put out may not come back with that key; who clears the
 browser comes back as someone new, so lock the room as well. An older app
 that sends no `person` is a person of one place, as before.
@@ -141,7 +143,8 @@ the same name (`away`; with `full` and `locked`, of all who are away), and
 with `as` it asks for one; an older app, without `person`, is not asked.
 The host and coach see the name in `ask`; with `let ok` the place, its last
 spot on the road and its roles go to the laptop, with a new key, so the
-phone, back again, is someone new.
+phone, back again, is someone new. Each ask counts as a wrong code against
+guessing, and who hears no may ask again after a minute (`refused` before).
 
 **Whose address.** The limits count the address a connection comes from.
 Behind a reverse proxy that is the proxy's, so the server takes the address
