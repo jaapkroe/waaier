@@ -672,9 +672,12 @@ func (c *client) handle(m *message) {
 		}
 		// A new key: the old screen, when it comes back, is someone else.
 		// Where it was on the road, for the new one to go on from there.
+		// The roles go with it, unless that person is still here in a tab.
 		a := o.asker
 		o.key = randomHex(16)
-		r.rename(o.person, o.askP)
+		if r.here(o.person) == nil {
+			r.rename(o.person, o.askP)
+		}
 		o.person = o.askP
 		o.asker, o.Ask, o.askP = nil, "", ""
 		d := 0.0

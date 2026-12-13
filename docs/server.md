@@ -142,7 +142,8 @@ another person. Its `join` hears of the places of riders who are away with
 the same name (`away`; with `full` and `locked`, of all who are away), and
 with `as` it asks for one; an older app, without `person`, is not asked.
 The host and coach see the name in `ask`; with `let ok` the place, its last
-spot on the road and its roles go to the laptop, with a new key, so the
+spot on the road and its roles (unless that person is still here in another
+tab) go to the laptop, with a new key, so the
 phone, back again, is someone new. Each ask counts as a wrong code against
 guessing, and who hears no may ask again after a minute (`refused` before).
 

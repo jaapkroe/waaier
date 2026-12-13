@@ -856,6 +856,28 @@ func TestLeavingWithATabAway(t *testing.T) {
 	}
 }
 
+// A tab of the coach is taken up on another screen while the coach rides
+// on in another: the role stays where she is.
+func TestTakingUpATabOfOneStillHere(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	b2, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	a.say(`{"t":"coach","id":"` + b.me + `"}`)
+	a.until("Sanne coaches", func(v *view) bool { return v.Room.Coach == b.me })
+	b2.conn.CloseNow()
+	a.until("her second tab away", func(v *view) bool { return !v.on(b2.me) })
+	l, _ := enter(t, s, a.code, "", lotte, "Sanne", `,"as":"`+b2.me+`"`)
+	a.until("asked", func(v *view) bool { return v.ask(b2.me) == "Sanne" })
+	a.say(`{"t":"let","id":"` + b2.me + `","ok":true}`)
+	seat := l.until("the place", func(v *view) bool { return v.T == "seat" })
+	l.say(`{"t":"join","code":"` + seat.Code + `","key":"` + seat.Key + `","person":"` + lotte + `","rider":{"name":"Sanne"}}`)
+	l.until("joined", func(v *view) bool { return v.T == "joined" })
+	if v := a.until("the laptop in", func(v *view) bool { return v.on(b2.me) }); v.Room.Coach != b.me {
+		t.Errorf("the coach is %q", v.Room.Coach)
+	}
+}
+
 // Asking for a place counts as a wrong code: who asks on and on waits.
 func TestAskingOnAndOn(t *testing.T) {
 	s, _ := serve(t)
