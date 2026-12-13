@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -88,6 +89,13 @@ type config struct {
 	Endurain               string         // ENDURAIN_URL: the Endurain rides may be sent to
 	IOSApp                 string         // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
 	Riders                 int            // MAX_RIDERS: riders to a room, see riders
+	Clubs                  []clubConf     // CLUBS: club rooms there from the start, see clubs
+}
+
+// clubConf is a club's room of CLUBS: its name, and its ride each week.
+type clubConf struct {
+	name string
+	when *when
 }
 
 func fromEnv() config {
@@ -97,7 +105,7 @@ func fromEnv() config {
 		Mapillary: os.Getenv("MAPILLARY_TOKEN"), Google: os.Getenv("GOOGLE_MAPS_KEY"),
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
 		Endurain: address(os.Getenv("ENDURAIN_URL")), IOSApp: address(os.Getenv("IOS_APP_URL")),
-		Riders: riders(os.Getenv("MAX_RIDERS")),
+		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")),
 	}
 	if os.Getenv("ENDURAIN_URL") != "" && c.Endurain == "" {
 		log.Printf("ENDURAIN_URL is not an http(s) address; Endurain is off")
@@ -137,6 +145,35 @@ func riders(v string) int {
 	}
 	return n
 }
+
+// clubs are the club rooms of CLUBS, comma-separated: a name, and when the
+// club rides each week a day and a time, as "wtc-de-waaier thu 19:30". They
+// are there after a restart too, with that time; the rest a club keeps
+// (its plan, route, coach) only until a restart.
+func clubs(v string) []clubConf {
+	var out []clubConf
+	for _, s := range strings.Split(v, ",") {
+		f := strings.Fields(strings.ToLower(s))
+		if len(f) == 0 {
+			continue
+		}
+		c, ok := clubConf{name: f[0]}, validClub(f[0]) && (len(f) == 1 || len(f) == 3)
+		if ok && len(f) == 3 {
+			var hh, mm int
+			_, err := fmt.Sscanf(f[2], "%d:%d", &hh, &mm)
+			c.when = &when{Day: slices.Index(days, f[1]), Min: hh*60 + mm}
+			ok = err == nil && c.when.Day >= 0 && hh >= 0 && hh < 24 && mm >= 0 && mm < 60
+		}
+		if !ok {
+			log.Printf("CLUBS: %q is not a name, or a name, a day (mon to sun) and a time; left out", strings.TrimSpace(s))
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+var days = []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
 
 // stuns are the STUN servers a call starts with, which see each caller's
 // address: STUN_URLS when it is set (empty: none); else your own TURN
@@ -221,8 +258,9 @@ func routes(h *hub, web fs.FS) http.Handler {
 		if r.URL.Path == "/streetview.html" {
 			head.Set("Content-Security-Policy", cspGoogle)
 		}
-		// /ABCD is the app, at that room.
-		if validCode(strings.ToUpper(strings.Trim(r.URL.Path, "/"))) {
+		// /ABCD is the app, at that room; /c/<name> at a club's.
+		p := strings.Trim(r.URL.Path, "/")
+		if name, club := strings.CutPrefix(p, "c/"); validCode(strings.ToUpper(p)) || club && validClub(name) {
 			r.URL.Path = "/"
 		}
 		files.ServeHTTP(w, r)

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PEERS, peers, pick } from '../web/js/engine/mesh.js';
+import { ics, linkOf, nextRide, validClub } from '../web/js/engine/club.js';
 
 const ids = n => Array.from({ length: n }, (_, i) => 'r' + i);
 // Each two agree: a connects to b when b connects to a.
@@ -42,4 +43,30 @@ test('on the road, those nearest each other', () => {
   const more = ids(20);
   assert.equal(peers(more, 'r0', { coach: 'r0', at }).size, 2 * PEERS);
   assert.ok(!peers(more, 'r19', { coach: 'r0', at }).has('r0'));
+});
+
+test('a club rides each week: the next ride, and its calendar entry', () => {
+  const thu = { day: 4, min: 19 * 60 + 30 };
+  const at = (...a) => new Date(2026, 11, ...a);
+  assert.deepEqual(nextRide(thu, at(13, 12)), at(17, 19, 30), 'Sunday: this Thursday');
+  assert.deepEqual(nextRide(thu, at(17, 20, 15)), at(17, 19, 30), 'under way: today');
+  assert.deepEqual(nextRide(thu, at(17, 20, 45)), at(24, 19, 30), 'over: next week');
+  assert.deepEqual(nextRide({ day: 0, min: 9 * 60 }, at(13, 8)), at(13, 9));
+  const url = 'https://waaier.example.org/c/wtc-de-waaier';
+  const cal = ics({ name: 'wtc-de-waaier', url, when: thu, title: 'Waaier: wtc-de-waaier', text: 'Samen fietsen, met de link:', now: at(13, 12) });
+  assert.ok(cal.startsWith('BEGIN:VCALENDAR\r\n') && cal.endsWith('END:VCALENDAR\r\n'));
+  for (const line of cal.split('\r\n')) assert.ok(line.length <= 75, line);
+  const unfolded = cal.replace(/\r\n /g, '');
+  assert.match(unfolded, /\r\nDTSTART:20261217T193000\r\n/, 'in floating time');
+  assert.match(unfolded, /\r\nRRULE:FREQ=WEEKLY\r\n/);
+  assert.match(unfolded, /\r\nUID:wtc-de-waaier@waaier\.example\.org\r\n/);
+  assert.ok(unfolded.includes(`DESCRIPTION:Samen fietsen\\, met de link:\\n${url}\r\n`));
+});
+
+test('a club name, and the address of a room', () => {
+  for (const ok of ['wtc-de-waaier', 'abc123', 'a'.repeat(24)]) assert.ok(validClub(ok), ok);
+  for (const no of ['ABCD', 'abcde', 'Wtc-waaier', 'wtc_waaier', 'a'.repeat(25), 'wtc waaier']) assert.ok(!validClub(no), no);
+  assert.equal(linkOf('ABCD'), '/ABCD');
+  assert.equal(linkOf('wtc-de-waaier'), '/c/wtc-de-waaier');
+  assert.equal(linkOf(''), '/');
 });

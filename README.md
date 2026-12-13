@@ -15,6 +15,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   the start too, and it stays from ride to ride), goes to the next step, sets
   a cadence, caps the heart rate. Sees each rider's FTP, and whether it is a
   guess. The coach need not ride.
+- **Clubs**: a fixed link, `/c/<name>`, that works every week; the group
+  stays open with its plan, route and coach, shows the next ride and puts
+  it in your calendar.
 - **Places and roles**: who drops out comes back to their place and role,
   also on another screen when a phone dies. The host or coach hands a role
   over, frees a place, puts someone out, or locks the group.

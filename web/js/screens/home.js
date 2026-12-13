@@ -4,7 +4,8 @@ import { saveUnfinished, unfinished } from '../main.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, fill, fmt, h, icon, sheet } from '../ui.js';
 import { World } from '../view/world.js';
-import { soloSheet, workoutSheet } from './lobby.js';
+import { validClub } from '../engine/club.js';
+import { clubs, nextText, soloSheet, workoutSheet } from './lobby.js';
 
 export function home(app) {
   const canvas = h('canvas', { class: 'scene', 'aria-hidden': 'true' });
@@ -26,6 +27,9 @@ export function home(app) {
     fill(foot,
       left && h('div', { class: 'board alert' }, h('p', {}, T(`Er staat nog een rit van ${fmt.time(left.rec.samples.length)} open.`, `There is an unfinished ride of ${fmt.time(left.rec.samples.length)}.`)),
         h('div', { class: 'row' }, btn(T('Bewaren', 'Save'), () => saveUnfinished(left), { cls: 'go' }), btn(T('Weggooien', 'Discard'), () => { store.set('live', undefined); refresh(); }))),
+      // The clubs ridden with: to their room, and when they ride next.
+      clubs.all().map(c => h('button', { type: 'button', class: 'board line club', onclick: () => app.open(c.name) }, icon('flag'),
+        h('span', { class: 'grow' }, h('b', {}, c.name), h('small', {}, c.when ? nextText(c.when) : T('Naar de clubrit', 'To the club ride'))))),
       h('button', { type: 'button', class: 'board line first', onclick: app.sensors }, h('i', { class: 'lamp ' + (t?.state || (sensors.demo ? 'on' : '')) }),
         h('span', {}, t ? t.name : sensors.demo ? T('Proeftrainer', 'Demo trainer') : T('Trainer verbinden', 'Connect your trainer'))),
       h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => soloSheet(app, w)) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
@@ -66,10 +70,16 @@ export function mark() {
 
 function joinSheet(app) {
   sheet(T('Meedoen', 'Join in'), (_, close) => {
-    const input = h('input', { class: 'code-in', maxlength: 4, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': T('Code van 4 letters', '4-letter code'), placeholder: 'ABCD',
-      oninput: () => { input.value = input.value.toUpperCase().replace(/[^A-Z]/g, ''); go.disabled = input.value.length < 4; } });
+    // A code of four letters, or a club's name: small letters, as it is.
+    const input = h('input', { class: 'code-in', maxlength: 24, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': T('Code van 4 letters, of de naam van je club', '4-letter code, or your club’s name'), placeholder: 'ABCD',
+      oninput: () => {
+        const v = input.value.replace(/[^A-Za-z0-9-]/g, '');
+        input.value = /^[A-Za-z]{0,4}$/.test(v) ? v.toUpperCase() : v.toLowerCase();
+        input.classList.toggle('club', input.value.length > 4);
+        go.disabled = !/^[A-Z]{4}$/.test(input.value) && !validClub(input.value);
+      } });
     const go = h('button', { type: 'submit', class: 'btn go wide', disabled: true }, T('Naar de groep', 'To the group'));
-    const form = h('form', { onsubmit: e => { e.preventDefault(); close(); app.open(input.value); } }, h('p', {}, T('Typ de code die je van je groep kreeg.', 'Type the code your group gave you.')), input, go);
+    const form = h('form', { onsubmit: e => { e.preventDefault(); close(); app.open(input.value); } }, h('p', {}, T('Typ de code die je van je groep kreeg, of de naam van je club.', 'Type the code your group gave you, or your club’s name.')), input, go);
     setTimeout(() => input.focus(), 50);
     return form;
   });

@@ -21,6 +21,7 @@ import (
 
 const (
 	maxRooms    = 300
+	maxClubs    = 50               // club rooms stay when empty, so not too many
 	defRiders   = 16               // riders to a room, unless MAX_RIDERS says otherwise,
 	mostRiders  = 24               // ... up to this: the call connects each to at most 8 (call.js)
 	maxWatchers = 4                // who watch or coach, without a place on the road
@@ -36,7 +37,8 @@ const (
 type hub struct {
 	cfg    config
 	mu     sync.Mutex
-	rooms  map[string]*room
+	rooms  map[string]*room // by code, and a club's by its name too
+	clubs  int
 	conns  map[string]int
 	misses map[string][]time.Time
 }
@@ -45,11 +47,34 @@ func newHub(cfg config) *hub {
 	if cfg.Riders == 0 {
 		cfg.Riders = defRiders
 	}
-	return &hub{cfg: cfg, rooms: map[string]*room{}, conns: map[string]int{}, misses: map[string][]time.Time{}}
+	h := &hub{cfg: cfg, rooms: map[string]*room{}, conns: map[string]int{}, misses: map[string][]time.Time{}}
+	// The clubs of CLUBS are there from the start, asleep until someone comes.
+	for _, c := range cfg.Clubs {
+		if h.rooms[c.name] == nil {
+			r := newRoom(h, h.fresh())
+			r.club, r.when, r.idle = c.name, c.when, true
+			h.rooms[r.code], h.rooms[c.name] = r, r
+			h.clubs++
+		}
+	}
+	return h
 }
 
 func validCode(s string) bool {
 	return len(s) == 4 && strings.Trim(s, codeLetters) == ""
+}
+
+// validClub: a club's name, 6 to 24 small letters, digits and dashes.
+func validClub(s string) bool {
+	return len(s) >= 6 && len(s) <= 24 && strings.Trim(s, "abcdefghijklmnopqrstuvwxyz0123456789-") == ""
+}
+
+// norm: a code as typed (ABCD, in any case) or a club's name, as it is kept.
+func norm(code string) string {
+	if len(code) > 4 {
+		return strings.ToLower(code)
+	}
+	return strings.ToUpper(code)
 }
 
 func randomHex(n int) string {
@@ -62,9 +87,17 @@ func randomHex(n int) string {
 func (h *hub) create() *room {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.rooms) >= maxRooms {
+	if len(h.rooms)-h.clubs >= maxRooms {
 		return nil
 	}
+	r := newRoom(h, h.fresh())
+	h.rooms[r.code] = r
+	go r.run()
+	return r
+}
+
+// fresh: a code nobody has.
+func (h *hub) fresh() string {
 	for {
 		b := make([]byte, 4)
 		rand.Read(b)
@@ -72,12 +105,22 @@ func (h *hub) create() *room {
 			b[i] = codeLetters[int(b[i])%len(codeLetters)]
 		}
 		if code := string(b); h.rooms[code] == nil {
-			r := newRoom(h, code)
-			h.rooms[code] = r
-			go r.run()
-			return r
+			return code
 		}
 	}
+}
+
+// name: a room becomes a club's, found by its name as well as its code;
+// false when the name is taken, or there are clubs enough.
+func (h *hub) name(r *room, name string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !validClub(name) || h.rooms[name] != nil || h.clubs >= maxClubs {
+		return false
+	}
+	h.rooms[name] = r
+	h.clubs++
+	return true
 }
 
 func (h *hub) find(code string) *room {

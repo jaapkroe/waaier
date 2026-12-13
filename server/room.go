@@ -15,7 +15,7 @@ const (
 	awayAfter  = 20 * time.Second       // a host or coach away for this long is replaced, until back
 	forgetRide = 30 * time.Minute       // a rider away for this long has left
 	freeAfter  = 2 * time.Minute        // ... or this long, when the room is full and someone new comes
-	closeAfter = 15 * time.Minute       // an empty room closes
+	closeAfter = 15 * time.Minute       // an empty room closes; a club's sleeps
 	countdown  = 5 * time.Second        // between the start and the ride
 	maxPlan    = 64 << 10
 	maxSDP     = 16 << 10
@@ -43,6 +43,14 @@ type message struct {
 	As     string `json:"as"`     // join in this place, of a rider who is away, once let
 	New    bool   `json:"new"`    // ... or as someone new, though a rider who is away has my name
 	Ok     bool   `json:"ok"`
+	When   *when  `json:"when"`
+}
+
+// when is a club's ride each week: a weekday (0 is Sunday) and a time, in
+// minutes after midnight, in each rider's own time.
+type when struct {
+	Day int `json:"day"`
+	Min int `json:"min"`
 }
 
 type desc struct {
@@ -163,6 +171,9 @@ type room struct {
 	locked bool               // nobody new comes in
 	out    map[string]bool    // the persons and places put out, who may not come back
 	adjP   map[string]float64 // each person's own level (clock.Adj), from ride to ride
+	club   string             // a club's name: at /c/<name>, and it stays when empty
+	when   *when              // ... and its ride each week
+	idle   bool               // ... asleep: nobody there for a while
 }
 
 func newRoom(h *hub, code string) *room {
@@ -181,7 +192,7 @@ func (r *room) byID(id string) *rider {
 func (r *room) state() []byte {
 	return mustJSON(map[string]any{"t": "room", "now": time.Now().UnixMilli(), "room": map[string]any{
 		"code": r.code, "riders": r.riders, "host": r.host, "coach": r.coach, "phase": r.phase, "ride": r.ride,
-		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "locked": r.locked,
+		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "locked": r.locked, "club": r.club, "when": r.when,
 	}})
 }
 
@@ -199,13 +210,12 @@ func (r *room) run() {
 	defer t.Stop()
 	for now := range t.C {
 		if !r.beat(now) {
-			r.hub.drop(r)
 			return
 		}
 	}
 }
 
-// beat is one tick; false once the room may close.
+// beat is one tick; false once the room has closed, or a club's sleeps.
 func (r *room) beat(now time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -229,7 +239,15 @@ func (r *room) beat(now time.Time) bool {
 		r.empty = now
 	}
 	if online == 0 {
-		return now.Sub(r.empty) < closeAfter
+		if now.Sub(r.empty) < closeAfter {
+			return true
+		}
+		if r.club == "" {
+			r.hub.drop(r)
+		} else {
+			r.sleep()
+		}
+		return false
 	}
 	if r.roles(now) || changed {
 		r.all(r.state())
@@ -282,6 +300,17 @@ func (r *room) roles(now time.Time) bool {
 		}
 	}
 	return was != r.host+" "+r.coach
+}
+
+// sleep: a club's room that everyone left keeps its name, plan, route, time
+// and roles (hostP, coachP) and each one's level for the next ride, and lets
+// the places go; it wakes when someone comes (join).
+func (r *room) sleep() {
+	for _, p := range r.riders {
+		p.refuse()
+	}
+	r.riders, r.phase, r.locked, r.idle = nil, "lobby", false, true
+	r.clock = clock{Level: 1}
 }
 
 // here: a place of this person that is here now.
@@ -511,6 +540,21 @@ func (c *client) handle(m *message) {
 		r.out[o.person] = true
 		r.forget(o.person)
 		r.roles(time.Now())
+	case "club": // the room becomes a club's, under a name of its own that stays
+		if !boss || r.club != "" {
+			return
+		}
+		if name := strings.ToLower(m.Code); r.hub.name(r, name) {
+			r.club = name
+		} else {
+			c.send(map[string]string{"t": "no", "code": "taken"})
+			return
+		}
+	case "when": // a club's ride each week, or none
+		if !boss || r.club == "" || m.When != nil && (m.When.Day < 0 || m.When.Day > 6 || m.When.Min < 0 || m.When.Min >= 24*60) {
+			return
+		}
+		r.when = m.When
 	case "lock", "unlock":
 		if !boss {
 			return
@@ -556,11 +600,13 @@ func (c *client) handle(m *message) {
 		if !r.leads(p) || r.phase != "ride" && m.Op != "adj" || !r.turn(m) {
 			return
 		}
-	case "leave":
+	case "leave": // and the roles; a club's stay, for next time
 		r.remove(p)
 		p.client, p.On = nil, false
 		c.room, c.rider = nil, nil
-		r.forget(p.person)
+		if r.club == "" {
+			r.forget(p.person)
+		}
 		r.roles(time.Now())
 	default:
 		return
@@ -653,7 +699,8 @@ func (c *client) join(m *message) {
 		person = ""
 	}
 	var r *room
-	if code := strings.ToUpper(m.Code); code == "" {
+	code := norm(m.Code)
+	if code == "" {
 		if r = c.hub.create(); r == nil {
 			c.fail("full")
 			return
@@ -671,6 +718,10 @@ func (c *client) join(m *message) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.idle { // a club's room, asleep
+		r.idle = false
+		go r.run()
+	}
 	if r.out[person] || r.out[m.Key] {
 		c.fail("out")
 		return
@@ -733,7 +784,7 @@ func (c *client) join(m *message) {
 	}
 	r.roles(now)
 	c.room, c.rider = r, p
-	c.send(map[string]any{"t": "joined", "code": r.code, "you": p.ID, "key": p.key, "ice": r.hub.ice()})
+	c.send(map[string]any{"t": "joined", "code": cmp.Or(code, r.code), "you": p.ID, "key": p.key, "ice": r.hub.ice()})
 	if r.routeV > 0 {
 		c.raw(r.routeMsg())
 	}

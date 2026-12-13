@@ -4,7 +4,7 @@ import { call } from './call.js';
 import { unpack } from './engine/route.js';
 import { net } from './net.js';
 import { home } from './screens/home.js';
-import { askers, awaySheet, lobby, waitSheet } from './screens/lobby.js';
+import { askers, awaySheet, clubs, lobby, waitSheet } from './screens/lobby.js';
 import { photosSheet, profileSheet, sensorSheet } from './screens/me.js';
 import { rideScreen } from './screens/ride.js';
 import { list, summary } from './screens/rides.js';
@@ -29,7 +29,7 @@ function go(name, arg, { push = true } = {}) {
   root.replaceChildren(shown.el);
   root.scrollTop = 0;
   placeNote();
-  const url = net.code ? '/' + net.code : '/';
+  const url = net.path();
   const path = app.config.offline ? location.href : url;
   if (push && (history.state?.screen !== name || location.pathname !== url)) history.pushState({ screen: name }, '', path);
 }
@@ -106,6 +106,11 @@ net.on('room', () => {
     finish();
   }
   if (!riding || app.session) was = { ride: r.ride, phase: r.phase };
+  // A club's room: its own address, and on the home screen next time.
+  if (r.club) {
+    if (location.pathname !== net.path() && !app.config.offline) history.replaceState(history.state, '', net.path());
+    clubs.keep(r);
+  }
   askers(r);
   shown?.refresh?.();
 });
@@ -113,6 +118,8 @@ net.on('room', () => {
 const sameRoute = r => !r.routeV || r.routeV === net.routeV;
 net.on('route', () => { if (net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) { start(false, net.room.plan, unpack(net.route)); was = { ride: net.room.ride, phase: 'ride' }; } shown?.refresh?.(); });
 net.on('rtc', m => call.rtc(m));
+// No, from the room, for one who stays in it.
+net.on('no', m => note({ taken: T('Die naam is al in gebruik, of kan niet. Kies een andere.', 'That name is taken, or cannot be. Pick another.') }[m.code] || m.code, { ms: 6000, kind: 'bad' }));
 net.on('lost', () => note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.'), { ms: 6000, kind: 'bad' }));
 net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
   document.querySelectorAll('dialog').forEach(d => d.close()); // waiting for a yes, too
@@ -126,6 +133,7 @@ net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
     refused: T('Dat mocht niet: de host of coach zei nee, of de plek is er niet meer.', 'Not this time: the host or coach said no, or the place is gone.'),
   }[code] || code, { ms: 6000, kind: 'bad' });
   if (inRoom) call.hangup(false);
+  if (code === 'unknown') clubs.forget(room); // a club this server no longer has
   if (app.session && !app.session.solo) finish();
   else if (app.screen !== 'home') go('home');
   // Full or locked: one of those away may be me, on another screen; or
@@ -171,8 +179,11 @@ fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(async 
     const ok = q === 'ok' && (await claim());
     note(ok ? T('Strava is gekoppeld.', 'Strava is connected.') : T('Koppelen met Strava is niet gelukt.', 'Connecting to Strava did not work.'), { kind: ok ? '' : 'bad' });
   }
+  // /ABCD is a room, /c/<name> a club's.
   const code = location.pathname.slice(1).toUpperCase();
-  if (/^[A-Z]{4}$/.test(code)) open(code);
+  const club = /^\/c\/([a-z0-9-]{6,24})\/?$/.exec(location.pathname)?.[1];
+  if (club) open(club);
+  else if (/^[A-Z]{4}$/.test(code)) open(code);
   else if (store.get('ask') === 'street' && c.photos) photosSheet();
   shown?.refresh?.();
 }).catch(() => shown?.refresh?.());

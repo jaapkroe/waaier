@@ -149,7 +149,7 @@ a.btn { text-decoration: none; }
 .sign:focus-visible { outline: none; box-shadow: inset 0 0 0 5px #1f6feb; }
 .home-foot { width: min(560px, 100%); margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .home-foot .line { font-weight: 600; line-height: 1.2; gap: 8px; padding: 8px 12px; }
-.home-foot .alert, .home-foot .first { grid-column: 1 / -1; }
+.home-foot .alert, .home-foot .first, .home-foot .club { grid-column: 1 / -1; }
 @media (orientation: landscape) and (min-width: 640px) {
   .post { margin: auto 0 auto 4vw; }
   .home-foot { margin: 0 0 0 4vw; width: min(440px, 100%); }
@@ -176,6 +176,8 @@ a.btn { text-decoration: none; }
 .invite { flex-direction: row; align-items: center; justify-content: space-between; }
 .invite small { display: block; }
 .code { font-size: 44px; letter-spacing: .12em; line-height: 1.1; }
+.code.club, .code-in.club { font-size: 26px; letter-spacing: 0; overflow-wrap: anywhere; text-transform: none; }
+.code-in.club { padding-top: 4px; }
 .safety { font-size: 26px; font-weight: 800; letter-spacing: .08em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .echelon { display: flex; flex-direction: column; gap: 8px; }
 .rider { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 6px 16px 6px 8px; background: var(--paper); border-radius: 10px; margin-left: calc(var(--i) * min(14px, 2.6vw)); border-left: 8px solid var(--c); }

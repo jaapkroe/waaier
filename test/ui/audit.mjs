@@ -59,7 +59,8 @@ const stop = await serve({ ENDURAIN_URL: 'https://endurain.example' });
 const b = await launch();
 let errors = [];
 for (const [size, [width, height]] of Object.entries(SIZES)) {
-  const r = await rider(b, 'Wilhelmina', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { width, height });
+  // A club she rides with, on the home screen.
+  const r = await rider(b, 'Wilhelmina', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { width, height, set: { clubs: [{ name: 'wtc-de-waaier', when: { day: 4, min: 1170 } }] } });
   const { page } = r;
   page.on('dialog', d => d.accept());
   const look = async (p, screen) => {
@@ -93,6 +94,11 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   for (const n of ['Christiaan', 'Bo', 'Marieke', 'Johannes']) friends.push(await rider(b, n, { ftp: 220, color: friends.length + 2 }, { path: code, width: 320, height: 300 }));
   await page.waitForFunction(() => document.querySelectorAll('.rider').length === 5);
   await see('lobby');
+  // The group made the club's: its name, and when it rides.
+  await tap('Maak er een vaste clublink van'); await page.getByRole('textbox', { name: 'Naam van de club' }).fill('club-' + size); await see('club');
+  await tap('Maak de link'); await page.waitForSelector('.code.club');
+  await tap('Kies een vaste tijd'); await see('when'); await tap('Bewaar');
+  await page.getByRole('button', { name: 'In je agenda' }).waitFor(); await see('club-lobby');
   // What the host can do about a rider: the roles, the place, out.
   await page.locator('.rider', { hasText: 'Christiaan' }).click(); await see('seat');
   await tap('Uit de groep zetten'); await see('kick'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');

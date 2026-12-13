@@ -1,5 +1,6 @@
 // The room on the server: who is there, the plan, the coach's clock, and
 // where everyone rides.
+import { linkOf } from './engine/club.js';
 import { store } from './store.js';
 
 const handlers = {};
@@ -44,6 +45,8 @@ export const net = {
   drop() { want = null; ws?.close(); ws = null; this.room = null; this.code = ''; this.route = null; this.routeV = 0; this.online = false; this.from = 0; this.watch = false; this.at = undefined; spots.clear(); },
   send,
   profile(rider) { if (want) want.rider = rider; send({ t: 'me', rider }); },
+  // The room's address: /ABCD, or a club's /c/<name>.
+  path() { return linkOf(this.room?.club || this.code); },
 };
 
 // A duplicated tab has a copy of the other's place: the one that had it

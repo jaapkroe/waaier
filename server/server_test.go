@@ -50,6 +50,8 @@ type view struct {
 		Clock                    clock
 		Plan                     json.RawMessage
 		Locked                   bool
+		Club                     string
+		When                     *when
 	}
 	Away  []map[string]string
 	Name  string
@@ -887,5 +889,92 @@ func TestProfile(t *testing.T) {
 		if got := riders(v); got != want {
 			t.Errorf("MAX_RIDERS=%q: %d, not %d", v, got, want)
 		}
+	}
+}
+
+// soon: until ok, for a while.
+func soon(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for t0 := time.Now(); !ok(); time.Sleep(20 * time.Millisecond) {
+		if time.Since(t0) > 3*time.Second {
+			t.Fatalf("never %s", what)
+		}
+	}
+}
+
+// A club's room has a name that stays, at /c/<name>, and a ride each week;
+// empty, it sleeps instead of closing, and keeps its plan and its roles.
+func TestClubs(t *testing.T) {
+	s, h := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	o, _ := enter(t, s, "", "", bram, "Bram")
+	b.say(`{"t":"club","code":"wtc-de-waaier"}`) // not hers
+	b.said()
+	o.say(`{"t":"club","code":"ABC"}`)
+	if v := o.until("no", func(v *view) bool { return v.T == "no" }); v.Code != "taken" {
+		t.Errorf("no %s", v.Code)
+	}
+	a.say(`{"t":"club","code":"WTC-de-Waaier"}`)
+	a.say(`{"t":"coach","id":"` + b.me + `"}`)
+	a.say(`{"t":"plan","plan":{"mode":"workout"}}`)
+	a.say(`{"t":"when","when":{"day":7,"min":0}}`) // no such day
+	a.say(`{"t":"when","when":{"day":4,"min":1170}}`)
+	v := b.until("a club", func(v *view) bool { return v.Room.When != nil })
+	if v.Room.Club != "wtc-de-waaier" || *v.Room.When != (when{4, 1170}) || v.Room.Coach != b.me {
+		t.Errorf("room %+v", v.Room)
+	}
+	o.say(`{"t":"club","code":"wtc-de-waaier"}`) // taken
+	o.until("taken", func(v *view) bool { return v.T == "no" && v.Code == "taken" })
+	if e, v := enter(t, s, "Wtc-De-Waaier", "", lotte, "Lotte"); v.T != "joined" || v.Code != "wtc-de-waaier" {
+		t.Errorf("by its name: %s %s", v.T, v.Code)
+	} else {
+		e.say(`{"t":"leave"}`)
+		e.said()
+	}
+	// Everyone gone a while, the coach too: it sleeps, and keeps what it had.
+	for _, p := range []*phone{a, b} {
+		p.say(`{"t":"leave"}`)
+		p.said()
+	}
+	r := h.find("wtc-de-waaier")
+	r.mu.Lock()
+	r.empty = time.Now().Add(-closeAfter - time.Second)
+	r.mu.Unlock()
+	soon(t, "asleep", func() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.idle })
+	if h.find(a.code) != r || h.find("wtc-de-waaier") != r {
+		t.Fatal("the club is gone")
+	}
+	// Next week: the coach is the coach again, the host the host.
+	c, _ := enter(t, s, "wtc-de-waaier", "", sanne, "Sanne")
+	d, _ := enter(t, s, "wtc-de-waaier", "", jaap, "Jaap")
+	v = c.until("both", func(v *view) bool { return v.on(d.me) })
+	if v.Room.Coach != c.me || v.Room.Host != d.me || len(v.Room.Riders) != 2 || string(v.Room.Plan) != `{"mode":"workout"}` || v.Room.When == nil {
+		t.Errorf("room %+v", v.Room)
+	}
+	for path, want := range map[string]int{"/c/wtc-de-waaier": 200, "/c/any-other-club/": 200, "/c/ABC": 404, "/c/abc": 404} {
+		if res, err := http.Get(s.URL + path); err != nil || res.StatusCode != want {
+			t.Errorf("%s: %v %v", path, res.StatusCode, err)
+		}
+	}
+}
+
+// CLUBS: clubs there from the start, with their time; asleep until someone comes.
+func TestClubsFromTheStart(t *testing.T) {
+	got := clubs(" wtc-de-waaier thu 19:30, dinsdag-team ,bad, ABCDEFG mon 7:05,x y z,  ,team-two fri 25:00, team-three sun 7")
+	if fmt.Sprintf("%d %s %v %s %v %s %v", len(got), got[0].name, *got[0].when, got[1].name, got[1].when, got[2].name, *got[2].when) != "3 wtc-de-waaier {4 1170} dinsdag-team <nil> abcdefg {1 425}" {
+		t.Errorf("clubs %v", got)
+	}
+	s, h := serve(t, func(c *config) { c.Clubs = got })
+	r := h.find("dinsdag-team")
+	if r == nil || !r.idle {
+		t.Fatal("no club")
+	}
+	a, v := enter(t, s, "wtc-de-waaier", "", jaap, "Jaap")
+	if v.T != "joined" {
+		t.Fatalf("%s %s", v.T, v.Code)
+	}
+	if v := a.until("room", func(v *view) bool { return v.T == "room" }); v.Room.Host != a.me || v.Room.Club != "wtc-de-waaier" || v.Room.When.Min != 1170 {
+		t.Errorf("room %+v", v.Room)
 	}
 }

@@ -1,0 +1,109 @@
+// A club and more than the room holds, in two browsers and four bare
+// sockets: a fixed name and link, a ride each week, a newcomer who watches,
+// levels set before the start, the club on the home screen.
+// About a minute: node test/ui/club.mjs [folder for screenshots]
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { PORT, demo, launch, peek, rider, serve, sleep } from './lib.mjs';
+
+const out = process.argv[2];
+if (out) mkdirSync(out, { recursive: true });
+const shot = async (r, name) => { if (out) await r.page.screenshot({ path: `${out}/${name}.png` }); };
+// Five places: four riders without a browser fill the room.
+const stop = await serve({ MAX_RIDERS: '5' });
+const b = await launch();
+const all = [];
+const until = async (what, fn, ms = 15000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn()) return; throw new Error('never: ' + what); };
+// A rider without a browser, as a club fills up.
+const bare = (code, name, i) => new Promise((ok, no) => {
+  const s = new WebSocket(`ws://localhost:${PORT}/ws`);
+  s.onopen = () => s.send(JSON.stringify({ t: 'join', code, person: String(i).padStart(32, '0'), rider: { name, ftp: 200 + i * 10, est: i === 1, maxhr: 180 + i } }));
+  s.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'joined') ok(Object.assign(s, { me: m.you })); if (m.t === 'error') no(new Error(m.code)); };
+});
+// The drawn road, as in group.mjs.
+const set = { world3d: false };
+try {
+  const h = await rider(b, 'Sanne', { ftp: 190, kg: 62, color: 3, maxhr: 192 }, { set, width: 390, height: 844 });
+  all.push(h);
+  await h.page.getByRole('button', { name: /Samen rijden/ }).click();
+  await h.page.waitForSelector('.code');
+  await h.page.getByRole('button', { name: 'Maak er een vaste clublink van' }).click();
+  await h.page.getByRole('textbox', { name: 'Naam van de club' }).fill('WTC de Waaier!');
+  assert.equal(await h.page.getByRole('textbox', { name: 'Naam van de club' }).inputValue(), 'wtcdewaaier');
+  await h.page.getByRole('textbox', { name: 'Naam van de club' }).fill('wtc-de-waaier');
+  await shot(h, 'club-sheet');
+  await h.page.getByRole('button', { name: 'Maak de link' }).click();
+  await until('a club', async () => (await h.page.textContent('.code')) === 'wtc-de-waaier');
+  await until('its address', () => h.page.evaluate(() => location.pathname === '/c/wtc-de-waaier'));
+  await h.page.getByRole('button', { name: 'Kies een vaste tijd' }).click();
+  await h.page.getByRole('button', { name: 'Tijd: meer' }).click();
+  const day = await h.page.locator('dialog output').first().textContent();
+  await h.page.getByRole('button', { name: 'Bewaar' }).click();
+  await until('the next ride', async () => /Volgende rit: .*19:45/.test(await h.page.textContent('.lobby')));
+  assert.match(await h.page.textContent('.lobby'), new RegExp(`Elke ${day}, om 19:45`));
+  const [dl] = await Promise.all([h.page.waitForEvent('download'), h.page.getByRole('button', { name: 'In je agenda' }).click()]);
+  const cal = readFileSync(await dl.path(), 'utf8');
+  assert.equal(dl.suggestedFilename(), 'wtc-de-waaier.ics');
+  assert.match(cal.replace(/\r\n /g, ''), /DTSTART:\d{8}T194500\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY/);
+  assert.match(cal.replace(/\r\n /g, ''), /URL:http:\/\/localhost:\d+\/c\/wtc-de-waaier/);
+  await shot(h, 'club-lobby');
+  console.log('ok  a club: a fixed name and link, a ride each week, into the calendar');
+
+  // Full of riders: a newcomer may watch, and is not on the road.
+  const ws = [];
+  for (let i = 1; i <= 4; i++) ws.push(await bare('wtc-de-waaier', 'Lid ' + i, i));
+  await h.page.getByRole('radio', { name: 'Training' }).click();
+  await until('the leader sees FTPs', async () => /FTP 210 W, geschat · hartslag max 181/.test(await h.page.textContent('.echelon')));
+  const l = await rider(b, 'Lotte', { ftp: 230, color: 5 }, { set, path: 'c/wtc-de-waaier', width: 390, height: 844 });
+  all.push(l);
+  const full = l.page.getByRole('dialog', { name: 'De groep is vol' });
+  await full.waitFor();
+  await shot(l, 'club-full');
+  await full.getByRole('button', { name: 'Kijk mee, zonder fiets' }).click();
+  await until('Lotte watches', async () => /Kijkt mee, fietst niet/.test(await h.page.textContent('.echelon')));
+  assert.equal(await l.page.getByRole('switch', { name: /Ik fiets niet mee/ }).getAttribute('aria-checked'), 'true');
+  // The level of one before the start, kept in the ride.
+  await h.page.locator('.rider', { hasText: 'Lid 2' }).click();
+  await h.page.getByRole('button', { name: 'Lid 2: minder' }).click();
+  await until('Lid 2 at 95%', async () => /niveau 95%/.test(await h.page.textContent('.echelon')));
+  await h.page.keyboard.press('Escape');
+  await shot(h, 'club-levels');
+  await demo(h.page);
+  await h.page.getByRole('button', { name: /Start de rit/ }).click();
+  await until('the ride', () => peek(l.page, '(app) => app.session?.elapsed > 1'));
+  const lid2 = ws[1].me;
+  assert.equal(await peek(h.page, `(app, net) => net.room.clock.adj['${lid2}']`), 0.95);
+  for (const s of ws) s.send(JSON.stringify({ t: 'pos', p: [20, 5, 5, 150, 85, 130, 0, 160] }));
+  await until('the others on the road', () => peek(h.page, '(app) => app.session.others.length === 4'));
+  await sleep(2000);
+  const lotte = await peek(l.page, '(app, net) => net.you');
+  assert.ok(!(await peek(h.page, `(app) => app.session.others.some(o => o.id === '${lotte}')`)), 'who watches is not on the road');
+  assert.equal(await peek(h.page, `(app) => app.session.others.find(o => o.id === '${ws[0].me}').aim`), 160, 'their target, for the coach');
+  await until('her tile says so', async () => /kijkt mee/.test(await h.page.locator(`.faces .tile[data-id="${lotte}"]`).textContent()));
+  await shot(h, 'club-ride');
+  console.log('ok  full: a newcomer watches, beside the road; levels set before the start stay; targets reach the coach');
+  for (const s of ws) s.close();
+  // Home: the club, and its next ride.
+  await l.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await l.page.getByRole('button', { name: /Stop en bewaar/ }).click();
+  await until('Lotte in the lobby', () => l.page.evaluate(() => !!document.querySelector('.lobby')));
+  await l.page.getByRole('button', { name: 'Groep verlaten' }).click();
+  await l.page.locator('.home-foot .club').waitFor();
+  assert.match(await l.page.textContent('.home-foot .club'), /wtc-de-waaier.*Volgende rit:.*19:45/);
+  await shot(l, 'club-home');
+  await l.page.locator('.home-foot .club').click();
+  // Four who rode are away, not gone: their places wait, so she watches.
+  await l.page.getByRole('dialog', { name: 'Reed je al mee?' }).getByRole('button', { name: 'Kijk mee, zonder fiets' }).click();
+  await until('back in the club', () => l.page.evaluate(() => !!document.querySelector('.lobby') && location.pathname === '/c/wtc-de-waaier'));
+  console.log('ok  the club on the home screen, with its next ride, and back in');
+  assert.deepEqual(all.flatMap(r => r.errors), []);
+  assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
+  console.log('ok  no errors in any browser, and nothing asked of another site');
+} catch (e) {
+  console.error('FAILED', e.message);
+  console.error(all.flatMap(r => r.errors).join('\n'));
+  for (const r of all) await shot(r, 'failed-' + r.name);
+  process.exitCode = 1;
+}
+await b.close();
+stop();

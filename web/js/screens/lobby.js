@@ -1,6 +1,7 @@
 // Before the ride: who is there, what we ride, who coaches.
 import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
+import { ics, linkOf, nextRide, validClub } from '../engine/club.js';
 import { build, pack, parseGpx, unpack } from '../engine/route.js';
 import { WORKOUTS, fromZwo, length, load, watts } from '../engine/workout.js';
 import { leaveRoom } from '../main.js';
@@ -166,7 +167,9 @@ export function lobby(app) {
       h('header', { class: 'bar' }, btn(T('Verlaten', 'Leave'), leaveRoom, { ic: 'back', cls: 'quiet tool', 'aria-label': T('Groep verlaten', 'Leave the group') }), h('h1', {}, T('Jullie groep', 'Your group')), h('button', { type: 'button', class: 'me-btn', onclick: app.me }, h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }), h('span', {}, me.name))),
       h('div', { class: 'lobby-cols' },
         h('div', { class: 'col' },
-          h('div', { class: 'board invite' }, h('span', {}, h('small', {}, T('Code om mee te doen', 'Code to join')), h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)), btn(T('Deel link', 'Share link'), () => share(r.code), { ic: 'share', cls: 'go' })),
+          h('div', { class: 'board invite' }, h('span', { class: 'grow' }, h('small', {}, r.club ? T('Vaste link van de club', 'The club’s fixed link') : T('Code om mee te doen', 'Code to join')),
+            r.club ? h('strong', { class: 'code club' }, r.club) : h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)), btn(T('Deel link', 'Share link'), () => share(location.origin + net.path()), { ic: 'share', cls: 'go' })),
+          r.club ? clubBoard(r, boss) : boss && btn(T('Maak er een vaste clublink van', 'Make it a fixed club link'), clubSheet, { ic: 'link', cls: 'wide quiet' }),
           h('div', { class: 'echelon' }, r.riders.map((p, i) => riderRow(p, i, r, boss))),
           r.riders.filter(p => p.ask).map(p => h('p', { class: 'hint' },
             T(`${p.ask} vraagt om de plek van ${p.name}, op een ander scherm.`, `${p.ask} asks for ${p.name}’s place, on another screen.`))),
@@ -341,8 +344,76 @@ export function askers(r) {
   }
 }
 
-async function share(code) {
-  const url = `${location.origin}/${code}`;
+// ---------- a club's room ----------
+
+// The clubs this device rode with, newest first, for the home screen: the
+// name, and the ride each week.
+export const clubs = {
+  all: () => store.get('clubs') || [],
+  keep(r) {
+    const one = { name: r.club, when: r.when || null };
+    const was = clubs.all();
+    if (JSON.stringify(was[0]) !== JSON.stringify(one)) store.set('clubs', [one, ...was.filter(c => c.name !== r.club)].slice(0, 3));
+  },
+  forget: name => store.set('clubs', clubs.all().filter(c => c.name !== name)),
+};
+
+const weekday = day => new Date(2026, 0, 4 + day).toLocaleDateString(lang(), { weekday: 'long' }); // 4 January 2026 is a Sunday
+// The next ride, said: "Volgende rit: do 17 dec, 19:30".
+export const nextText = when => { const t = nextRide(when); return T(`Volgende rit: ${fmt.date(t)}, ${fmt.clock(t)}`, `Next ride: ${fmt.date(t)}, ${fmt.clock(t)}`); };
+
+// When the club rides, into one's own calendar, and for the host or coach to set.
+function clubBoard(r, boss) {
+  const w = r.when;
+  return h('div', { class: 'board' },
+    h('p', {}, h('b', {}, w ? nextText(w) : T('Nog geen vaste tijd', 'No fixed time yet')), h('br'),
+      h('small', {}, (w ? T(`Elke ${weekday(w.day)}, om ${clockOf(w.min)}. `, `Every ${weekday(w.day)}, at ${clockOf(w.min)}. `) : '')
+        + T('De groep blijft open, ook als iedereen weg is: met het plan, de route en de coach.', 'The group stays open, also when everyone has gone: with its plan, route and coach.'))),
+    (w || boss) && h('div', { class: 'row' }, w && btn(T('In je agenda', 'To your calendar'), () => calendar(r), { ic: 'download' }), boss && btn(w ? T('Andere tijd', 'Other time') : T('Kies een vaste tijd', 'Pick a fixed time'), () => whenSheet(r), { ic: 'edit' })));
+}
+
+const clockOf = min => fmt.clock(new Date(2026, 0, 4, 0, min));
+
+// The room becomes the club's: a name that stays, and a link that always works.
+function clubSheet() {
+  sheet(T('Vaste clublink', 'Fixed club link'), (_, close) => {
+    const input = h('input', { class: 'text wide', maxlength: 24, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'wtc-de-waaier', 'aria-label': T('Naam van de club', 'Name of the club'),
+      oninput: () => { input.value = input.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); go.disabled = !validClub(input.value); } });
+    const go = h('button', { type: 'submit', class: 'btn go wide', disabled: true }, T('Maak de link', 'Make the link'));
+    setTimeout(() => input.focus(), 50);
+    return h('form', { class: 'col', onsubmit: e => { e.preventDefault(); net.send({ t: 'club', code: input.value }); close(); } },
+      h('p', {}, T('Geef jullie groep een naam van 6 tot 24 letters, cijfers of streepjes. De link blijft werken, elke week: de groep blijft open als iedereen weg is, met het plan, de route en de coach.',
+        'Give your group a name of 6 to 24 letters, digits or dashes. The link keeps working, every week: the group stays open when everyone has gone, with its plan, route and coach.')),
+      input,
+      h('p', { class: 'hint' }, T('Wie de link heeft, kan meedoen. Kies een naam die niet zomaar te raden is, of zet de groep op slot als iedereen er is.', 'Whoever has the link can join. Pick a name that is not easy to guess, or lock the group once everyone is in.')),
+      go);
+  });
+}
+
+// The ride each week: a day and a time, in everyone's own time.
+function whenSheet(r) {
+  let w = r.when || { day: new Date().getDay(), min: 19 * 60 + 30 };
+  sheet(T('Wanneer rijden jullie?', 'When do you ride?'), (draw, close) => [
+    h('div', { class: 'field' }, h('b', {}, T('Dag', 'Day')), stepper(T('Dag', 'Day'), weekday(w.day), x => { w = { ...w, day: (w.day + x + 7) % 7 }; draw(); })),
+    h('div', { class: 'field' }, h('b', {}, T('Tijd', 'Time')), stepper(T('Tijd', 'Time'), clockOf(w.min), x => { w = { ...w, min: (w.min + x * 15 + 1440) % 1440 }; draw(); })),
+    h('p', { class: 'hint' }, T('Elke week. Iedereen ziet de volgende rit, en kan hem in zijn agenda zetten.', 'Every week. Everyone sees the next ride, and can put it in their calendar.')),
+    btn(T('Bewaar', 'Save'), () => { net.send({ t: 'when', when: w }); close(); }, { cls: 'go wide' }),
+    r.when && btn(T('Geen vaste tijd', 'No fixed time'), () => { net.send({ t: 'when', when: null }); close(); }, { cls: 'wide' }),
+  ]);
+}
+
+// The ride each week into one's own calendar: a file made here; nothing is sent.
+function calendar(r) {
+  const url = location.origin + linkOf(r.club);
+  const text = ics({ name: r.club, url, when: r.when, title: T(`Fietsen met ${r.club}`, `Riding with ${r.club}`), text: T('Samen op de hometrainer, met Waaier:', 'Together on the home trainer, with Waaier:') });
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), download: r.club + '.ics', hidden: true });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+async function share(url) {
   if (navigator.share) { try { await navigator.share({ title: 'Waaier', text: T('Fiets je mee?', 'Coming for a ride?'), url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); note(T('Link gekopieerd.', 'Link copied.')); } catch { note(url, { ms: 8000 }); }
 }
