@@ -65,6 +65,13 @@ try {
   await s.page.getByRole('button', { name: /Niveau voor iedereen: minder/ }).click();
   await until('95% of that', async () => (await want(a)) === 284);
   await shot(a, 'coach-says-phone');
+  // The coach's word stays 8 s, to be read on the bike; then it stays in the
+  // line over the road, until the next.
+  const noteOf = r => r.page.evaluate(() => { const n = document.getElementById('note'); return n.classList.contains('show') ? n.textContent : ''; });
+  await until('the coach says it', async () => (await noteOf(a)) === 'Coach: iedereen 95%', 3000);
+  await sleep(5000);
+  assert.equal(await noteOf(a), 'Coach: iedereen 95%', 'still there after 5 s');
+  await until('then in the line over the road', () => a.page.evaluate(() => document.querySelector('.shelter').textContent === 'Coach: iedereen 95%'), 6000);
   await s.page.getByRole('button', { name: /Niveau van Bram/ }).click();
   await s.page.getByRole('button', { name: /Bram: minder/ }).click();
   await until('Bram a little less', async () => (await want(c)) === Math.round(310 * 1.15 * 0.95 * 0.95));
@@ -109,6 +116,12 @@ try {
   await s.page.getByRole('button', { name: /Stop de rit voor/ }).click();
   await a.page.waitForSelector('.stats');
   await sleep(300);
+  // The note that says so lies under the results' title, not over it.
+  for (const r of [a, c]) {
+    const [text, top, under] = await r.page.evaluate(() => { const n = document.getElementById('note'); return [n.textContent, n.getBoundingClientRect().top, document.querySelector('#app h1').getBoundingClientRect().bottom]; });
+    assert.equal(text, 'De rit is gestopt.');
+    assert.ok(top >= under, `${r.name}: the note under the title (${top} ${under})`);
+  }
   await shot(a, 'results-phone');
   await shot(c, 'results-tablet');
   assert.equal(await peek(a.page, '(app) => app.session'), null);

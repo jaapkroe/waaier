@@ -162,7 +162,7 @@ export function lobby(app) {
     const riding = r.phase === 'ride';
     const set = p => { store.set('plan', { ...p, route: p.route === 'gpx' ? 'open' : p.route }); net.send({ t: 'plan', plan: p }); };
     fill(el,
-      h('header', { class: 'bar' }, btn(T('Groep verlaten', 'Leave the group'), leaveRoom, { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, T('Jullie groep', 'Your group')), h('button', { type: 'button', class: 'me-btn', onclick: app.me }, h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }), h('span', {}, me.name))),
+      h('header', { class: 'bar' }, btn(T('Verlaten', 'Leave'), leaveRoom, { ic: 'back', cls: 'quiet tool', 'aria-label': T('Groep verlaten', 'Leave the group') }), h('h1', {}, T('Jullie groep', 'Your group')), h('button', { type: 'button', class: 'me-btn', onclick: app.me }, h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }), h('span', {}, me.name))),
       h('div', { class: 'lobby-cols' },
         h('div', { class: 'col' },
           h('div', { class: 'board invite' }, h('span', {}, h('small', {}, T('Code om mee te doen', 'Code to join')), h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)), btn(T('Deel link', 'Share link'), () => share(r.code), { ic: 'share', cls: 'go' })),

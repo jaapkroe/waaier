@@ -101,15 +101,28 @@ try {
   await s.page.getByRole('radio', { name: 'Training' }).click();
   await s.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('the workout runs', () => peek(s.page, '(app) => app.session?.elapsed > 2'));
-  await s.page.getByRole('button', { name: 'Volgende stap' }).click();
-  await until('step 2', () => peek(s.page, '(app) => app.session.target().at.i === 1'));
-  await s.page.getByRole('button', { name: 'Terug naar de vorige stap' }).click();
+  // Next and back side by side, always: a skip taken back as if it never
+  // was; two taps on, two steps; back, later on, to the start of the step.
+  const step = () => peek(s.page, '(app) => app.session.target().at.i');
+  const nextStep = s.page.getByRole('button', { name: 'Volgende stap' });
+  const stepBack = s.page.getByRole('button', { name: 'Stap terug' });
+  await nextStep.click();
+  await until('step 2', async () => (await step()) === 1);
+  assert.equal(await nextStep.count(), 1, 'next stays where it was');
+  await stepBack.click();
   await until('undone', () => peek(s.page, '(app) => app.session.target().at.i === 0 && app.session.elapsed < 30'));
+  await nextStep.click();
+  await nextStep.click();
+  await until('two steps on', async () => (await step()) === 2);
+  await sleep(6500);
+  await stepBack.click();
+  await until('the start of the step', () => peek(s.page, '(app) => { const a = app.session.target().at; return a.i === 2 && a.step.s - a.left < 2; }'));
+  assert.equal(await s.page.locator('.coachbar .btn .icon + span').count(), 4, 'pause, back, next and targets, each with its name');
   await s.page.evaluate(async () => { const { sensors } = await import('/js/ble/sensors.js'); sensors.stopDemo(); });
   await until('it waits for the legs', () => peek(s.page, '(app) => !app.session.clock.run'));
   await demo(s.page);
   await until('and goes on', () => peek(s.page, '(app) => app.session.clock.run'));
-  console.log('ok  alone: next step, undo, and the workout waits while nobody pedals');
+  console.log('ok  alone: next and back side by side, an undone skip, two steps on, back to the start, and the workout waits while nobody pedals');
   // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time, the clock.
   const tile = cls => s.page.locator(cls);
   await tile('button.watts').click();
@@ -146,10 +159,10 @@ try {
   const off = () => peek(t.page, '(app) => app.session.testOff');
   await t.page.getByRole('button', { name: 'Volgende stap' }).click();
   await until('a skip', async () => (await off()) === 'skip');
-  await t.page.getByRole('button', { name: 'Terug naar de vorige stap' }).click();
+  await t.page.getByRole('button', { name: 'Stap terug' }).click();
   await until('taken back', async () => (await off()) === 'short');
   await t.page.getByRole('button', { name: 'Volgende stap' }).click();
-  await t.page.getByRole('button', { name: 'Terug naar de vorige stap' }).waitFor({ timeout: 3000 });
+  await t.page.getByRole('button', { name: 'Stap terug' }).waitFor({ timeout: 3000 });
   const enough = t.page.getByRole('button', { name: 'Ik kan niet meer' });
   await enough.waitFor({ timeout: 10000 });
   await sleep(31000); // a ride is kept from 30 seconds on

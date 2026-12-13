@@ -26,7 +26,7 @@ const PATHS = {
   cam: 'M4 7h10v10H4zM14 11l6-3v8l-6-3',
   camOff: 'M9 7h5v5m0 5H4V7h1M14 11l6-3v8l-3-1.5M4 4l16 16',
   plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', close: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7',
-  pause: 'M8 5v14M16 5v14', play: 'M8 5l11 7-11 7z', next: 'M6 5l9 7-9 7zM18 5v14', skip: 'M3 6l8 6-8 6zM13 6l8 6-8 6z', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4',
+  pause: 'M8 5v14M16 5v14', play: 'M8 5l11 7-11 7z', next: 'M6 5l9 7-9 7zM18 5v14', skip: 'M3 6l8 6-8 6zM13 6l8 6-8 6z', prev: 'M21 6l-8 6 8 6zM11 6l-8 6 8 6z', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4',
   up: 'M12 19V5M6 11l6-6 6 6', tune: 'M4 7h9M17 7h3M15 4.5v5M4 17h3M11 17h9M9 14.5v5', down: 'M12 5v14M6 13l6 6 6-6', check: 'M5 12l5 5 9-10',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', heart: 'M12 20S4 14.5 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5.500-8 11-8 11z',
   share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', flag: 'M6 21V4h11l-2 4 2 4H6',
@@ -55,9 +55,22 @@ let noteTimer = 0;
 export function note(text, { ms = 3500, kind = '' } = {}) {
   const el = document.getElementById('note');
   clearTimeout(noteTimer);
+  placeNote();
   el.className = 'note show ' + kind;
   el.textContent = text;
   noteTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+// The message lies under the title of the screen or of the sheet on top,
+// never over it; again when either changes under it. In an open sheet it
+// goes in the sheet: else the sheet hides it, and it is not read out.
+export function placeNote() {
+  const el = document.getElementById('note');
+  const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+  if (el.parentNode !== host) host.prepend(el);
+  const head = host === document.body ? document.querySelector('#app h1') : host.querySelector('.sheet-head');
+  const r = head?.getBoundingClientRect();
+  el.style.top = r?.height && r.bottom > 0 && r.bottom < innerHeight / 3 ? `${Math.round(r.bottom + 4)}px` : '';
 }
 
 // A sheet over the screen; closes with its button, Escape or a tap beside it.
@@ -65,7 +78,7 @@ export function note(text, { ms = 3500, kind = '' } = {}) {
 export function sheet(title, build, { ask = () => true } = {}) {
   let down = null; // a drag that ends beside the sheet is not a tap there
   const leave = () => { if (ask()) d.close(); };
-  const d = h('dialog', { class: 'sheet', 'aria-label': title, onpointerdown: e => { down = e.target; }, onclick: e => { if (e.target === d && down === d) leave(); }, oncancel: e => { if (e.target === d && !ask()) e.preventDefault(); }, onclose: () => d.remove() });
+  const d = h('dialog', { class: 'sheet', 'aria-label': title, onpointerdown: e => { down = e.target; }, onclick: e => { if (e.target === d && down === d) leave(); }, oncancel: e => { if (e.target === d && !ask()) e.preventDefault(); }, onclose: () => { placeNote(); d.remove(); } });
   const body = h('div', { class: 'sheet-body' });
   const draw = () => fill(body, h('header', { class: 'sheet-head' }, h('h2', {}, title), btn(T('Sluiten', 'Close'), leave, { ic: 'close', bare: true, cls: 'quiet' })), build(draw, () => d.close()));
   draw();

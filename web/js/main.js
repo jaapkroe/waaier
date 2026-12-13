@@ -12,7 +12,7 @@ import { Session, keep, profile } from './session.js';
 import { Recorder } from './engine/recorder.js';
 import { me, saveMe, store } from './store.js';
 import { claim } from './strava.js';
-import { T, lang, note } from './ui.js';
+import { T, lang, note, placeNote } from './ui.js';
 
 export const app = { screen: '', session: null, config: { offline: true }, roads: [], go, start, finish, open, refresh: () => shown?.refresh?.() };
 const root = document.getElementById('app');
@@ -28,6 +28,7 @@ function go(name, arg, { push = true } = {}) {
   shown = SCREENS[name](app, arg);
   root.replaceChildren(shown.el);
   root.scrollTop = 0;
+  placeNote();
   const url = net.code ? '/' + net.code : '/';
   const path = app.config.offline ? location.href : url;
   if (push && (history.state?.screen !== name || location.pathname !== url)) history.pushState({ screen: name }, '', path);

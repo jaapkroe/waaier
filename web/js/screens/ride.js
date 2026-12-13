@@ -173,14 +173,22 @@ export function rideScreen(app) {
     !s.solo && (net.room?.host === s.you || net.room?.coach === s.you) && btn(T('Stop de rit voor iedereen', 'Stop the ride for everyone'), () => { close(); net.send({ t: 'stop' }); }, { cls: 'wide danger' }),
   ]);
 
-  // A step skipped by accident can be taken back for a few seconds.
+  // Next and back are two buttons, side by side, always there. Back just
+  // after a skip takes it back as if it never was; else to the start of
+  // this step, or within its first seconds to the one before.
   let undo = null;
   const next = () => {
     const u = (undo = { pos: s.elapsed, at: Date.now() });
     s.skip(1);
-    note(T('Volgende stap. Per ongeluk? Tik op de pijl terug.', 'Next step. By accident? Tap the arrow back.'));
+    note(T('Volgende stap. Per ongeluk? Tik op Terug.', 'Next step. By accident? Tap Back.'));
     refresh();
     setTimeout(() => { if (undo === u) { undo = null; refresh(); } }, 6000);
+  };
+  const back = () => {
+    if (undo) s.op('seek', undo.pos + (Date.now() - undo.at) / 1000);
+    else s.skip(-1);
+    undo = null;
+    refresh();
   };
 
   let drawn = '';
@@ -218,16 +226,17 @@ export function rideScreen(app) {
     // The coach's bar has Stop at its end; without it, the row below does.
     const bar = leads && (!s.solo || !!s.workout);
     el.classList.toggle('coaching', bar);
+    // Each tool with its name, not an icon alone: what it does is read.
     fill(coachEl, bar && [
-      s.workout && btn(c.run ? T('Pauze', 'Pause') : T('Verder', 'Resume'), () => s.op(c.run ? 'pause' : 'run'), { ic: c.run ? 'pause' : 'play', bare: true }),
+      s.workout && btn(c.run ? T('Pauze', 'Pause') : T('Verder', 'Resume'), () => s.op(c.run ? 'pause' : 'run'), { ic: c.run ? 'pause' : 'play', cls: 'tool' }),
       // A test is ridden as it is: no level to change.
       s.workout && !s.test && stepper(T('Niveau voor iedereen', 'Level for everyone'), fmt.pct(c.level), x => s.op('level', Math.round((c.level + x * 0.05) * 100) / 100), { name: s.solo ? T('Zwaarte', 'Level') : T('Allemaal', 'Everyone') }),
-      // A step skipped by mistake can be undone, into a test too; on its
-      // stairs, who cannot go on ends it.
-      s.workout && (undo ? btn(T('Terug naar de vorige stap', 'Back to the step before'), () => { s.op('seek', undo.pos + (Date.now() - undo.at) / 1000); undo = null; refresh(); }, { ic: 'undo', bare: true, cls: 'undo next-btn' })
-        : climbing ? btn(T('Ik kan niet meer', 'I cannot go on'), () => { s.done(); note(T('De test is klaar. Rij rustig uit.', 'The test is over. Spin easy.')); }, { cls: 'go' })
-          : btn(T('Volgende stap', 'Next step'), next, { ic: 'skip', bare: true, cls: 'go next-btn' })),
-      btn(T('Doelen', 'Targets'), targetSheet, { ic: 'target', cls: 'aim-btn' + (c.rpm || c.hr || c.lt ? ' on' : ''), 'aria-label': T('Extra doelen', 'Extra targets') }),
+      // Back, into a test too; yellow while it takes a skip back.
+      s.workout && btn(T('Terug', 'Back'), back, { ic: 'prev', cls: 'tool' + (undo ? ' undo' : ''), 'aria-label': T('Stap terug', 'Step back') }),
+      // On a test's stairs, who cannot go on ends it.
+      s.workout && (climbing ? btn(T('Ik kan niet meer', 'I cannot go on'), () => { s.done(); note(T('De test is klaar. Rij rustig uit.', 'The test is over. Spin easy.')); }, { cls: 'go' })
+        : btn(T('Volgende', 'Next'), next, { ic: 'skip', cls: 'go tool next-btn', 'aria-label': T('Volgende stap', 'Next step') })),
+      btn(T('Doelen', 'Targets'), targetSheet, { ic: 'target', cls: 'tool aim-btn' + (c.rpm || c.hr || c.lt ? ' on' : ''), 'aria-label': T('Extra doelen', 'Extra targets') }),
       btn(T('Stop', 'Stop'), stop, { cls: 'stop' }),
     ]);
     fill(callEl, !s.solo && call.supported() && (call.in ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'), { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }), btn(call.cam ? T('Camera uit', 'Camera off') : T('Camera aan', 'Camera on'), () => call.toggle('cam'), { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' })] : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })));
@@ -239,18 +248,23 @@ export function rideScreen(app) {
       !bar && btn(T('Stop', 'Stop'), stop, { cls: 'stop' }));
   }
 
-  // What the coach changes is said, big, to everyone else.
+  // What the coach changes is said, big, to everyone else, long enough to
+  // read on the bike; then it stays in the line over the road (said), until
+  // the coach says something else.
   let heard = { ...s.clock };
+  let said = '';
   function listen() {
     const c = s.clock;
     if (!s.leads) {
       const a = c.adj?.[s.you] || 1;
       const b = heard.adj?.[s.you] || 1;
-      if (c.level !== heard.level) note(T(`Coach: iedereen ${fmt.pct(c.level)}`, `Coach: everyone ${fmt.pct(c.level)}`));
-      else if (a !== b) note(T(`Coach: jij ${fmt.pct(a)}`, `Coach: you ${fmt.pct(a)}`));
-      else if (c.run !== heard.run) note(c.run ? T('Coach: verder', 'Coach: resume') : T('Coach: pauze', 'Coach: pause'));
-      else if (c.rpm !== heard.rpm) note(c.rpm ? T(`Coach: trap ${c.rpm} rpm`, `Coach: pedal at ${c.rpm} rpm`) : T('Coach: trapfrequentie vrij', 'Coach: any cadence'));
-      else if (c.hr !== heard.hr || c.lt !== heard.lt) note(c.hr || c.lt ? T(`Coach: hartslag tot ${s.target().hr}`, `Coach: heart rate up to ${s.target().hr}`) : T('Coach: hartslag vrij', 'Coach: no heart rate limit'));
+      const say = c.level !== heard.level ? T(`Coach: iedereen ${fmt.pct(c.level)}`, `Coach: everyone ${fmt.pct(c.level)}`)
+        : a !== b ? T(`Coach: jij ${fmt.pct(a)}`, `Coach: you ${fmt.pct(a)}`)
+          : c.run !== heard.run ? (c.run ? T('Coach: verder', 'Coach: resume') : T('Coach: pauze', 'Coach: pause'))
+            : c.rpm !== heard.rpm ? (c.rpm ? T(`Coach: trap ${c.rpm} rpm`, `Coach: pedal at ${c.rpm} rpm`) : T('Coach: trapfrequentie vrij', 'Coach: any cadence'))
+              : c.hr !== heard.hr || c.lt !== heard.lt ? (c.hr || c.lt ? T(`Coach: hartslag tot ${s.target().hr}`, `Coach: heart rate up to ${s.target().hr}`) : T('Coach: hartslag vrij', 'Coach: no heart rate limit'))
+                : '';
+      if (say) { said = say; note(say, { ms: 8000 }); }
     }
     heard = { ...c, adj: { ...c.adj } };
   }
@@ -401,8 +415,12 @@ export function rideScreen(app) {
     if (!line && fixed && ms - fixed < 3000) line = T('Goed zo, weer op doel.', 'Good, on target again.');
     const saved = Math.round((1 - r.cf) * 100);
     if (!line && !s.workout && s.others.length && saved > 10) line = T(`${saved}% uit de wind`, `${saved}% less wind`);
+    // Else the coach's last word, once its note is gone.
+    const quiet = !line && said && !document.getElementById('note').classList.contains('show');
+    if (quiet) line = said;
     if (hint.textContent !== line) hint.textContent = line;
     hint.classList.toggle('warn', !!told);
+    hint.classList.toggle('said', !!quiet);
 
     if (s.wait > 0) count.textContent = Math.ceil(s.wait);
     else if (count.textContent) {

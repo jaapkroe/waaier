@@ -167,6 +167,8 @@ a.btn { text-decoration: none; }
 /* ---------- lobby and pages ---------- */
 .bar { display: flex; align-items: center; gap: 6px; min-height: 56px; }
 .bar h1 { flex: 1; min-width: 0; }
+/* Leaving the group, named: an arrow alone could be any back. */
+.bar .tool { flex-direction: column; gap: 0; padding: 2px 6px; font-size: 14px; line-height: 1.1; }
 .lobby, .page { max-width: 1040px; margin: 0 auto; padding: calc(8px + var(--t)) calc(16px + var(--r)) calc(28px + var(--b)) calc(16px + var(--l)); }
 .lobby-cols { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
 @media (min-width: 760px) { .lobby-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; } }
@@ -224,6 +226,7 @@ a.btn { text-decoration: none; }
 .view { --course: 84px; }
 .shelter { position: absolute; left: 10px; bottom: 10px; max-width: min(340px, calc(100% - 20px)); padding: 6px 12px 3px; border-radius: 6px; background: var(--glass); font-weight: 800; font-size: 17px; line-height: 1.15; }
 .shelter.warn { border-left: 8px solid var(--lead); }
+.shelter.said { font-weight: 600; }
 .credited .shelter { bottom: 28px; }
 .has-course .shelter, .has-course .callbtns { bottom: calc(var(--course) + 16px); }
 .credited .has-course .shelter, .credited .has-course .callbtns { bottom: calc(var(--course) + 38px); }
@@ -340,12 +343,22 @@ button.metric { min-height: 44px; }
 .controls .stepper output { min-width: 64px; }
 .callbtns { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 8px; z-index: 3; }
 .callbtns .btn { min-width: 44px; min-height: 44px; background: var(--glass); }
-.coachbar .next-btn { min-width: 52px; padding: 0; justify-content: center; }
+.coachbar .tool { padding-inline: 14px; }
 .coachbar .next-btn .icon { width: 28px; height: 28px; }
 .legs { flex: 1 1 120px; display: flex; flex-direction: column; }
 .legs input { width: 100%; height: 30px; accent-color: var(--go); }
 
-@media (orientation: portrait) and (max-width: 480px) { .coachbar .aim-btn span { display: none; } .coachbar .aim-btn { padding: 0; } .coachbar .btn { padding-inline: 4px; } .coachbar { flex-wrap: nowrap; gap: 4px; padding-inline: 8px; } .coachbar .stepper output { min-width: 56px; } .coachbar .stop { margin-left: auto; padding-inline: 6px; } }
+/* A phone upright: the tools in a row, each its icon over its name; under
+   them the level, and Stop at the end. */
+@media (orientation: portrait) and (max-width: 480px) {
+  .coachbar { gap: 4px; padding-inline: 8px; }
+  .coachbar .btn { padding-inline: 4px; }
+  .coachbar .tool { flex: 0 1 23%; flex-direction: column; gap: 0; font-size: 14px; line-height: 1.1; }
+  .coachbar .tool .icon, .coachbar .next-btn .icon { width: 24px; height: 24px; }
+  .coachbar .stepper { order: 1; }
+  .coachbar .stepper output { min-width: 56px; }
+  .coachbar .stop { order: 2; margin-left: auto; padding-inline: 12px; }
+}
 @media (orientation: portrait) and (max-height: 700px) { .view { --course: 60px; } .c-top { font-size: 13px; line-height: 17px; } }
 @media (max-width: 360px) {
   .coachbar { flex-wrap: wrap; }
@@ -387,6 +400,7 @@ button.metric { min-height: 44px; }
   .step span, .step .mode { font-size: 13px; }
   .coachbar, .acts { padding: 2px 8px 4px; flex-wrap: nowrap; }
   .coachbar .btn:has(> .icon:only-child), .acts .btn:has(> .icon:only-child) { padding: 0; min-width: 44px; }
+  .coachbar .tool { padding-inline: 10px; gap: 6px; }
   .shelter { font-size: 15px; bottom: 6px; padding: 5px 10px 2px; }
   .view { --course: 56px; }
   .c-top { font-size: 13px; line-height: 17px; }
