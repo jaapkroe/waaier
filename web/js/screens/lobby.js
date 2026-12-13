@@ -260,10 +260,13 @@ async function codesSheet() {
   const codes = await call.codes();
   const name = id => net.room?.riders.find(r => r.id === id)?.name || '?';
   sheet(T('Veiligheidscode', 'Safety code'), () => [
-    h('p', {}, T('Vergelijk de code met die op het scherm van de ander, hardop of naast elkaar. Is hij gelijk, dan hoort en ziet niemand anders mee, '
-      + 'ook de server niet. Is hij anders, hang dan op.', 'Compare the code with the one on the other’s screen, aloud or side by side. If it is the same, '
-      + 'nobody else hears or sees you, not even the server. If it differs, hang up.')),
-    codes.map(c => h('div', { class: 'field' }, h('b', {}, name(c.rider)), h('strong', { class: 'safety' }, c.code))),
+    h('p', {}, T('Vergelijk de code met die op het scherm van de ander, hardop of naast elkaar, alle zestien cijfers. '
+      + 'Is hij gelijk, dan hoort en ziet niemand anders mee, ook de server niet. Is hij anders, hang dan op.',
+    'Compare the code with the one on the other’s screen, aloud or side by side, all sixteen digits. '
+      + 'If it is the same, nobody else hears or sees you, not even the server. If it differs, hang up.')),
+    // Sixteen digits on two lines of two groups, read as one.
+    codes.map(c => h('div', { class: 'field' }, h('b', {}, name(c.rider)),
+      h('strong', { class: 'safety' }, h('span', {}, c.code.slice(0, 9)), ' ', h('span', {}, c.code.slice(10))))),
     !codes.length && h('p', { class: 'hint' }, T('Nog met niemand verbonden.', 'Not connected to anyone yet.')),
     h('p', { class: 'hint' }, T('Met elke ander een eigen code. Na een nieuwe verbinding is hij anders.',
       'Each other rider has a code of their own. After a new connection it differs.')),

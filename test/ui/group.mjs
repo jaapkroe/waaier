@@ -41,7 +41,7 @@ try {
     await r.page.keyboard.press('Escape');
   }
   for (const [x, y] of [['Jaap', 'Sanne'], ['Jaap', 'Bram'], ['Sanne', 'Bram']]) {
-    assert.match(codes[x][y] || '', /^\d{4} \d{4}$/);
+    assert.match(codes[x][y] || '', /^\d{4} \d{4} \d{4} \d{4}$/);
     assert.equal(codes[x][y], codes[y][x], `${x} and ${y} see one code`);
   }
   assert.notEqual(codes.Jaap.Sanne, codes.Jaap.Bram);

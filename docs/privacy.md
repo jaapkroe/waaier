@@ -33,7 +33,8 @@ je IP-adres. De STUN-server [stun.example.org] ziet je IP-adres, om de weg te
 vinden. Lukt een directe verbinding niet, dan gaat het gesprek versleuteld
 via onze TURN-server [turn.example.org]: die ziet je IP-adres en hoeveel je
 verstuurt, niet wat. De server geeft de beschrijvingen van het gesprek door;
-met de veiligheidscode in de groep zie je dat niemand meekijkt.
+vergelijk je de veiligheidscode in de groep, dan weet je dat niemand
+meekijkt, ook wij niet.
 
 **Straatfoto’s** zijn een keuze, in 2D, en nooit bij een eigen GPX-route.
 Zet je ze aan, dan krijgen Mapillary (van Meta) en Panoramax je IP-adres en
@@ -79,8 +80,8 @@ device to device; the others in the call see your IP address. The STUN
 server [stun.example.org] sees your IP address, to find the way. Where a
 direct connection does not work, the call goes encrypted through our TURN
 server [turn.example.org]: it sees your IP address and how much you send, not
-what. The server passes on the call's descriptions; the safety code in the
-group shows that nobody listens in.
+what. The server passes on the call's descriptions; compare the safety code
+in the group, and you know that nobody listens in, not even us.
 
 **Street photos** are a choice, in 2D, and never on a GPX route of your own.
 Switched on, Mapillary (of Meta) and Panoramax get your IP address and the

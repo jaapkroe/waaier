@@ -61,9 +61,13 @@ settings can say who sees a caller's address.
 key of each end (its DTLS fingerprint). A server that swapped those could
 sit in between. So the lobby shows, for each other rider in the call, a
 code: SHA-256 over the two fingerprints, sorted and joined with a space, its
-first four bytes as a number modulo 10^8, eight digits. Both see the same
-code only when the keys came through as they were sent. A new connection
-has new keys, and another code.
+first eight bytes as a number modulo 10^16, sixteen digits in four groups.
+Both see the same code only when the keys came through as they were sent. A
+server that swapped them sees the second key before it passes its own on to
+the first rider, and could try keys of its own until both codes match: that
+is why the code is 53 bits long. Some 10^16 tries take far longer than the
+20 s in which a connection must be up. A new connection has new keys, and
+another code.
 
 **Street photos.** Riders who choose them, in 2D, on one of the app's own
 routes, ask Mapillary and Panoramax for the photos along the road; never for

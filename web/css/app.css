@@ -182,7 +182,8 @@ a.btn { text-decoration: none; }
 .invite { flex-direction: row; align-items: center; justify-content: space-between; }
 .invite small { display: block; }
 .code { font-size: 44px; letter-spacing: .12em; line-height: 1.1; }
-.safety { font-size: 26px; font-weight: 800; letter-spacing: .08em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.safety { font-size: 26px; font-weight: 800; letter-spacing: .08em; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.safety span { display: block; }
 .echelon { display: flex; flex-direction: column; gap: 8px; }
 .rider { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 6px 16px 6px 8px; background: var(--paper); border-radius: 10px; margin-left: calc(var(--i) * min(14px, 2.6vw)); border-left: 8px solid var(--c); }
 .rider em, .cap em { font-style: normal; font-weight: 600; font-size: 14px; padding: 3px 8px 1px; border-radius: 5px; background: var(--lead); }
