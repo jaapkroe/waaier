@@ -13,7 +13,7 @@ const svg = (tag, props, ...kids) => {
 export function bars(w, { small = false, hot = null } = {}) {
   const total = length(w);
   const H = 100;
-  const top = Math.max(1.1, ...w.steps.map(s => Math.max(...[s.p].flat())));
+  const top = topOf(w);
   const s = svg('svg', { class: 'graph' + (small ? ' small' : ''), viewBox: `0 0 ${total} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   let x = 0;
   for (const [i, step] of w.steps.entries()) {
@@ -25,6 +25,19 @@ export function bars(w, { small = false, hot = null } = {}) {
     x += step.s;
   }
   return s;
+}
+
+// The share of FTP at the top of a workout's bars.
+const topOf = w => Math.max(1.1, ...w.steps.map(s => Math.max(...[s.p].flat())));
+
+// What was ridden, over a workout's bars: runs of [second, share of the
+// plan], as Trace gives them, in a white rim so it shows on every colour.
+export function ridden(graph, w, runs) {
+  const top = topOf(w);
+  const d = runs.map(r => r.map(([t, p], i) => `${i ? 'L' : 'M'}${t} ${(100 - Math.min(1, p / top) * 100).toFixed(1)}`).join('')
+    + (r.length === 1 ? 'l0 0' : '')).join('');
+  if (!graph.querySelector('.ridden')) graph.append(svg('path', { class: 'ridden rim' }), svg('path', { class: 'ridden' }));
+  for (const l of graph.querySelectorAll('.ridden')) l.setAttribute('d', d);
 }
 
 export function profileLine(r, { small = false } = {}) {

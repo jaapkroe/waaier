@@ -75,6 +75,18 @@ try {
         await page.getByRole('button', { name: 'Versnelling: meer' }).click();
         await page.waitForFunction(() => window.wrote.filter(w => w[0] === 0x11).at(-1)[5] === 56, null, { timeout: 5000 });
         console.log('ok  settings on the way: the trainer follows the route instead of the workout, with a virtual gear');
+        // ERG on the ride screen: on, the trainer gets watts again; off, the road.
+        const erg = page.locator('.erg-btn');
+        assert.equal(await erg.getAttribute('aria-pressed'), 'false');
+        let n = await page.evaluate(() => window.wrote.length);
+        await erg.click();
+        await page.waitForFunction(n => window.wrote.slice(n).some(w => w[0] === 5), n, { timeout: 5000 });
+        await page.getByRole('button', { name: 'Versnelling: meer' }).waitFor({ state: 'detached', timeout: 3000 });
+        n = await page.evaluate(() => window.wrote.length);
+        await erg.click();
+        await page.waitForFunction(n => window.wrote.slice(n).some(w => w[0] === 0x11), n, { timeout: 5000 });
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).erg), false);
+        console.log('ok  ERG on and off on the ride screen: watts for the trainer, then the road again');
       }
     }
     assert.deepEqual(r.errors, []);

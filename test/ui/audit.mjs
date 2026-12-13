@@ -85,14 +85,17 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
  
   await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes'); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
+  await tap('Grote cijfers'); await see('solo-training-big'); await tap('Grote cijfers');
   await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');
   await tap('Jij: instellingen'); await see('ride-settings'); await page.keyboard.press('Escape');
   await tap('Stop', { exact: true }); await see('stop'); await tap(/Stop en bewaar/); await sleep(300);
   await tap(/Mijn ritten/); await see('rides'); await tap('Terug');
   // A race alone up the Alpe against the company: the box on the bike, and
   // after it the result, the climbs, the times and what it earned.
-  await tap(/Alleen rijden/); await page.getByRole('radio', { name: 'Route rijden' }).click(); await tap('Finish: meer'); await see('solo-race');
+  await tap(/Alleen rijden/); await page.getByRole('radio', { name: 'Route rijden' }).click(); await tap('Finish: meer'); await tap('Rijmaatjes: meer'); await tap('Rijmaatjes: meer'); await see('solo-race');
   await tap('Start', { exact: true }); await page.locator('.race strong').waitFor({ timeout: 10000 }); await see('solo-race-ride');
+  await tap('Alle 4'); await see('solo-race-all'); await tap('Minder', { exact: true });
+  await tap('Grote cijfers'); await see('solo-race-big'); await tap('Grote cijfers');
   await page.evaluate(async () => {
     const { app } = await import('/js/main.js');
     const s = app.session;

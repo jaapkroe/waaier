@@ -62,20 +62,24 @@ try {
   const want = r => peek(r.page, '(app) => app.session.target().watts');
   await until('115% of 260 W', async () => (await want(a)) === 299);
   assert.equal(await want(c), 357, '115% of 310 W');
-  await s.page.getByRole('button', { name: /Niveau voor iedereen: minder/ }).click();
-  await until('95% of that', async () => (await want(a)) === 284);
+  // The level by 1%: taps quicker than the room answers add up.
+  for (let i = 0; i < 3; i++) await s.page.getByRole('button', { name: /Niveau voor iedereen: minder/ }).click();
+  await until('97% of that', () => peek(a.page, '(app, net) => net.room.clock.level === 0.97'));
+  await s.page.getByRole('button', { name: /Niveau voor iedereen: meer/ }).click();
+  await s.page.getByRole('button', { name: /Niveau voor iedereen: meer/ }).click();
+  await until('99% of that', async () => (await want(a)) === 296);
   await shot(a, 'coach-says-phone');
   // The coach's word stays 8 s, to be read on the bike; then it stays in the
   // line over the road, until the next.
   const noteOf = r => r.page.evaluate(() => { const n = document.getElementById('note'); return n.classList.contains('show') ? n.textContent : ''; });
-  await until('the coach says it', async () => (await noteOf(a)) === 'Coach: iedereen 95%', 3000);
+  await until('the coach says it', async () => (await noteOf(a)) === 'Coach: iedereen 99%', 3000);
   await sleep(5000);
-  assert.equal(await noteOf(a), 'Coach: iedereen 95%', 'still there after 5 s');
-  await until('then in the line over the road', () => a.page.evaluate(() => document.querySelector('.shelter').textContent === 'Coach: iedereen 95%'), 6000);
+  assert.equal(await noteOf(a), 'Coach: iedereen 99%', 'still there after 5 s');
+  await until('then in the line over the road', () => a.page.evaluate(() => document.querySelector('.shelter').textContent === 'Coach: iedereen 99%'), 6000);
   await s.page.getByRole('button', { name: /Niveau van Bram/ }).click();
   await s.page.getByRole('button', { name: /Bram: minder/ }).click();
-  await until('Bram a little less', async () => (await want(c)) === Math.round(310 * 1.15 * 0.95 * 0.95));
-  assert.equal(await want(a), 284, 'the others stay as they were');
+  await until('Bram a little less', async () => (await want(c)) === Math.round(310 * 1.15 * 0.99 * 0.95));
+  assert.equal(await want(a), 296, 'the others stay as they were');
   await s.page.keyboard.press('Escape');
   await s.page.getByRole('button', { name: 'Extra doelen' }).click();
   // The threshold chosen before there is a ceiling, and kept: the first + is of it.
@@ -99,7 +103,7 @@ try {
   await until('targets', () => peek(a.page, '(app) => { const t = app.session.target(); return t.rpm === 90 && t.hr === Math.round(188 * 0.85); }'));
   await s.page.keyboard.press('Escape');
   assert.equal(await a.page.getByRole('button', { name: 'Volgende stap' }).count(), 0, 'only the coach runs the workout');
-  console.log('ok  the coach sets level, step, cadence, heart rate (of the threshold too) and one rider; each gets their own watts');
+  console.log('ok  the coach sets level (by 1%), step, cadence, heart rate (of the threshold too) and one rider; each gets their own watts');
   await sleep(9000);
   for (const r of all) await shot(r, 'training-' + r.name);
 
@@ -146,6 +150,10 @@ try {
   await sleep(1200);
   await shot(who, 'attack-' + name);
   assert.match(await who.page.locator('.race').innerText(), /^1e van 3\n/, 'the place, on the bike');
+  // The gap to each of the others, in seconds and metres; no targets to set
+  // on a ride without a workout.
+  await until('the gaps to both', async () => (await a.page.locator('.race .gap').allTextContents()).filter(t => /^(Sanne|Bram)(in (het|je) wiel|\d+ s( · [\d,]+ k?m)?)$/.test(t)).length === 2, 5000);
+  assert.equal(await s.page.getByRole('button', { name: 'Extra doelen' }).count(), 0, 'no targets without a workout');
   await until('the yellow ring for who is in front', () => a.page.evaluate(n => document.querySelector('.tile.first')?.textContent.includes(n === 'Jaap' ? 'Jij' : n), name), 5000);
 
   // A race to a line: the coach sets a finish, which turns equal effort off

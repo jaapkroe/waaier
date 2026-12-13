@@ -116,8 +116,14 @@ export class Session {
     const hr = own.hr ? own.hr * myMaxHr() : own.lt ? own.lt * myLthr() : 0;
     return {
       at: a, rpm: c.rpm || (a && !a.done ? a.step.rpm : 0) || 0, hr: Math.round(hr),
-      watts: a ? W.watts(myFtp(), a.p, { level: c.level, adj: c.adj?.[this.you] || 1, guard: this.hr.x, map: this.test ? 0 : me.map }) : 0,
+      watts: a ? this.wattsAt(a.p) : 0,
     };
+  }
+
+  // My watts for a share of FTP as things are now: the levels, the guard.
+  wattsAt(p) {
+    const c = this.clock;
+    return W.watts(myFtp(), p, { level: c.level, adj: c.adj?.[this.you] || 1, guard: this.hr.x, map: this.test ? 0 : me.map });
   }
 
   // ---------- riding ----------

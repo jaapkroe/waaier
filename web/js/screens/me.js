@@ -49,6 +49,10 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       set: v => changeMe({ steep: Math.round(v) / 100 }) }));
     const beeps = toggle(T('Piepjes', 'Beeps'), T('Voor de laatste seconden van een stap', 'For the last seconds of a step'),
       store.get('sound') !== false, v => { store.set('sound', v); draw(); });
+    // Big numbers on the bike, for eyes that want them; on the way with Aa too.
+    const bigs = toggle(T('Grote cijfers', 'Big numbers'), T('Vermogen, hartslag, snelheid en tijd groter, met minder beeld. Onderweg ook met Aa, rechtsboven.',
+      'Power, heart rate, speed and time larger, with less picture. On the way also with Aa, top right.'), store.get('big') === true,
+      v => { store.set('big', v); draw(); app.refresh(); });
     // The FTP, one number. Until it is set, a guess from the level and the
     // weight, said so, and it follows the weight. Set, the hint says so too.
     const ftpDial = number('ftp', 'FTP', 50, 600, ' W', { step: 5, get: myFtp, show: v => [v + ' W', !me.ftp && guessed],
@@ -113,7 +117,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     if (riding) return [
       ftp, weight, maxhr,
       h('h3', {}, T('De trainer', 'The trainer')), follows, steep, beeps,
-      h('h3', {}, T('Beeld', 'View')), view(false),
+      h('h3', {}, T('Beeld', 'View')), bigs, view(false),
     ];
     const named = h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name);
     // The first time only: how you ride now, in plain words, or your own FTP;
@@ -163,7 +167,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       [
         h('h3', {}, T('Tijdens het rijden', 'While riding')),
         follows, steep, beeps,
-        h('h3', {}, T('Beeld', 'View')), view(true),
+        h('h3', {}, T('Beeld', 'View')), bigs, view(true),
         h('p', { class: 'hint' }, T('Dit alles ook onderweg: met de knop rechtsboven, of tik op je eigen naam.',
           'All this on the way too: with the button top right, or tap your own name.')),
         app.config.strava && h('div', { class: 'field' }, h('b', {}, 'Strava'),

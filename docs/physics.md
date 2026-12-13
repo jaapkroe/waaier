@@ -110,7 +110,10 @@ bike without a smart trainer the meter alone is enough to ride.
   where the one behind is now, so a hill between them does not stretch the
   gap. The screen keeps where each one was, a point a second for ten
   minutes; further back, or just joined: the metres at the speed of the one
-  behind (1.5 m/s at least). 30 m at 36 km/h is 3 s.
+  behind (1.5 m/s at least). 30 m at 36 km/h is 3 s. On the bike the
+  metres between go with it (by 5 m up to 100 m, then by 10 m, from 950 m
+  in km); under a second it says on the wheel. Of more than three others
+  the box shows who rides just ahead and behind, and all of them on a tap.
 - **Place**: who has finished, by time, then who is furthest on. Who does
   not ride, as a coach without a trainer, is not counted.
 - **Leading**: nobody within 40 m ahead, someone within 40 m behind. To give
@@ -141,8 +144,24 @@ bike without a smart trainer the meter alone is enough to ride.
 ## Workouts
 
 In a workout the trainer follows the workout (ERG): the slope of the route
-then only sets your speed. Or, as each rider chooses in the settings, it
-follows the route as on a free ride, and you ride your target yourself.
+then only sets your speed. Or, as each rider chooses in the settings or with
+a tap on the bike, it follows the route as on a free ride, and you ride your
+target yourself. Everyone's level (Zwaarte) goes by 1%, from 50% to 150%.
+
+`web/js/engine/workout.js`, on the bike:
+
+- **Intervals**: the hard steps, those above the middle between the lowest
+  and the highest steady step (a ramp by its middle), counted as runs of
+  such steps. Less than 5% between lowest and highest, or fewer than two
+  runs, and there is nothing to count. Sweet spot 3×10 has 3, VO2max 5×3
+  has 5, 30/15s 20; Rustig samen and the ramp test none.
+- **Next**: the next step in your own watts, as the level makes them, and
+  the time of the whole workout still to go.
+- **Your average** of the step under way: the mean power since it began,
+  shown from 3 s on.
+- **What you rode**, as a line over the bars: per 5 s your power as a share
+  of your target, times the step's share of FTP. So on target is on the bar,
+  whatever the level. Back to an earlier step, what lay ahead of it goes.
 
 Targets are judged with a margin: power ± max(8 W, 5%), cadence ± 5 rpm,
 heart rate up to the ceiling. Within it is green, within twice it yellow,
