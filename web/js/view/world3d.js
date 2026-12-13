@@ -425,9 +425,11 @@ export class World3D {
 function model(kind, far, detail = 1) {
   const out = [];
   const face = (pts, w) => { for (let i = 1; i + 1 < pts.length; i++) out.push(...pts[0], w, ...pts[i], w, ...pts[i + 1], w); };
-  const shade = (n, tone = 1, i = 0) => { const l = Math.hypot(...n) || 1;
-    const j = 0.9 + 0.2 * (((Math.sin(i * 12.9898 + tone * 78.233) * 43758.5453) % 1 + 1) % 1); return light(n[0] / l, n[1] / l, n[2] / l) * tone * j;
-    };
+  const shade = (n, tone = 1, i = 0) => {
+    const l = Math.hypot(...n) || 1;
+    const j = 0.9 + 0.2 * (((Math.sin(i * 12.9898 + tone * 78.233) * 43758.5453) % 1 + 1) % 1);
+    return light(n[0] / l, n[1] / l, n[2] / l) * tone * j;
+  };
   // A cone from a ring of n at z to a point at tip.
   const cone = (z, r, tip, n, tone = 1, turn0 = 0) => {
     for (let i = 0; i < n; i++) {
@@ -450,9 +452,11 @@ function model(kind, far, detail = 1) {
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], u = [-d[1], d[0], 0], ul = Math.hypot(...u) || 1;
     const p = [u[0] / ul * r, u[1] / ul * r, 0], q = [0, 0, r];
     const sq = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([s, t]) => [p[0] * s + q[0] * t, p[1] * s + q[1] * t, p[2] * s + q[2] * t]);
-    for (let i = 0; i < 4; i++) { const o = sq[i], o2 = sq[(i + 1) % 4];
-      face([[a[0] + o[0], a[1] + o[1], a[2] + o[2]], [a[0] + o2[0], a[1] + o2[1], a[2] + o2[2]], [b[0] + o2[0], b[1] + o2[1], b[2] + o2[2]],
-      [b[0] + o[0], b[1] + o[1], b[2] + o[2]]], -(bark + 0.8)); }
+    for (let i = 0; i < 4; i++) {
+      const o = sq[i], o2 = sq[(i + 1) % 4];
+      face([[a[0] + o[0], a[1] + o[1], a[2] + o[2]], [a[0] + o2[0], a[1] + o2[1], a[2] + o2[2]],
+        [b[0] + o2[0], b[1] + o2[1], b[2] + o2[2]], [b[0] + o[0], b[1] + o[1], b[2] + o[2]]], -(bark + 0.8));
+    }
   };
   // A lump of leaves: an icosahedron near (20 faces), an octahedron far off
   // (8), each corner pushed in or out a little so no two look alike.

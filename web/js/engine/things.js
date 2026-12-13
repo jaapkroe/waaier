@@ -100,8 +100,11 @@ export class Pen {
       this.face([l1, l0, up(l0), up(l1)], c, [-dy / L, dx / L, 0.15]);
       this.face([up(l0), up(r0), up(r1), up(l1)], top, [0, 0, 1]);
     }
-    const end = (i, s) => { const [l, r] = side[i]; const n = unit([pts[i][0] - pts[i - s][0], pts[i][1] - pts[i - s][1], 0.15]);
-      this.face([l, r, [r[0], r[1], r[2] + h], [l[0], l[1], l[2] + h]], c, n); };
+    const end = (i, s) => {
+      const [l, r] = side[i];
+      const n = unit([pts[i][0] - pts[i - s][0], pts[i][1] - pts[i - s][1], 0.15]);
+      this.face([l, r, [r[0], r[1], r[2] + h], [l[0], l[1], l[2] + h]], c, n);
+    };
     if (pts.length > 1) { end(0, -1); end(pts.length - 1, 1); }
   }
   // A ribbon standing h high along [x, y, z] points: a rail, a wire.
@@ -205,8 +208,9 @@ export function house(ctx, h) {
   const P = ctx.pen(x, y, 'near'), D = ctx.detail > 0 && h.near < ctx.glass ? ctx.pen(x, y, 'deco') : null;
   const look = LOOKS[ctx.style] || LOOKS.nl, seed = h.seed;
   const use = more.use || (kind === 'church' || kind === 'chapel' || kind === 'cathedral' ? 'church' : kind === 'hotel' ? 'hotel' : kind === 'retail' ? 'shop' : '');
-  if (use === 'church' && !wet && (kind === 'church' || kind === 'chapel' || kind === 'cathedral' || len * wid > 150)) return church(ctx, h, P, D,
-    look, kind === 'chapel' || len * wid < 150);
+  if (use === 'church' && !wet && (kind === 'church' || kind === 'chapel' || kind === 'cathedral' || len * wid > 150)) {
+    return church(ctx, h, P, D, look, kind === 'chapel' || len * wid < 150);
+  }
   if (kind === 'windmill' && !wet) return mill(ctx, h, P);
   const ca = Math.cos(ang), sa = Math.sin(ang);
   const at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z];
@@ -269,8 +273,10 @@ export function house(ctx, h) {
   if (!D || wet && kind !== 'houseboat') return;
   const floors = Math.max(1, Math.min(more.f || 99, Math.round((wh - 0.3) / 2.9)));
   const blind = BLIND.has(kind), big = BIG.has(kind) || (len * wid > 600 && shape !== 'gabled');
-  const facing = h.street ? ring.map((a, i) => { const b = ring[(i + 1) % ring.length],
-    l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return ((b[1] - a[1]) * h.street[0] - (b[0] - a[0]) * h.street[1]) / l; }) : ring.map(() => 0);
+  const facing = h.street ? ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return ((b[1] - a[1]) * h.street[0] - (b[0] - a[0]) * h.street[1]) / l;
+  }) : ring.map(() => 0);
   const front = facing.indexOf(Math.max(...facing));
   const garage = kind === 'garage' || kind === 'garages' || kind === 'carport';
   ring.forEach((a, i) => {
@@ -505,8 +511,9 @@ function clock(D, a, b, w, z, r) {
   const n = outOf(a, b, w), c = onWall(a, b, w, w / 2, 0.07, z);
   const ux = (b[0] - a[0]) / w, uy = (b[1] - a[1]) / w;
   const ring = (rr, o) => Array.from({ length: 8 }, (_, i) => {
-    const t = (i / 8) * 2 * Math.PI + Math.PI / 8; return [c[0] + ux * Math.cos(t) * rr + n[0] * o, c[1] + uy * Math.cos(t) * rr + n[1] * o,
-    c[2] + Math.sin(t) * rr]; });
+    const t = (i / 8) * 2 * Math.PI + Math.PI / 8;
+    return [c[0] + ux * Math.cos(t) * rr + n[0] * o, c[1] + uy * Math.cos(t) * rr + n[1] * o, c[2] + Math.sin(t) * rr];
+  });
   D.face(ring(r * 1.15, 0), DARK, n);
   D.face(ring(r, 0.02), WHITE, n);
 }
@@ -555,19 +562,29 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
       return;
     }
     case 'communication_tower': case 'mobile_phone_tower': case 'tower': case 'observation': case 'bell_tower': case 'water_tower': case 'lighthouse': {
-      if (kind === 'water_tower') { const H = ht || 30; P.cyl(x, y, z, z + H * 0.72, 3.5, 3, 12, hex('#a8644f'));
-        P.cyl(x, y, z + H * 0.72, z + H, 6.5, 6.5, 12, hex('#b8b1a5'), hex('#6d6a66')); return; }
+      if (kind === 'water_tower') {
+        const H = ht || 30;
+        P.cyl(x, y, z, z + H * 0.72, 3.5, 3, 12, hex('#a8644f'));
+        P.cyl(x, y, z + H * 0.72, z + H, 6.5, 6.5, 12, hex('#b8b1a5'), hex('#6d6a66'));
+        return;
+      }
       if (kind === 'bell_tower') { const H = ht || 18; P.box(x, y, z, 4, 4, H, dir, pick(BRICK, seed)); P.cyl(x, y, z + H, z + H + 6, 2.9, 0, 4, SLATE); return; }
       if (kind === 'lighthouse') { const H = ht || 30; P.cyl(x, y, z, z + H, 3, 2.2, 10, hex('#c43c32')); P.cyl(x, y, z + H, z + H + 3, 2.4, 2.4, 10, WHITE, DARK); return; }
       // A mast: a tall one of concrete, else of steel, red and white from 60 m.
       const H = ht || (kind === 'tower' || kind === 'observation' ? 20 : 0);
       if (!H) return; // on a roof, most likely
-      if (H >= 120) { P.cyl(x, y, z, z + H * 0.8, 6, 3, 12, hex('#c9c6be'));
+      if (H >= 120) {
+        P.cyl(x, y, z, z + H * 0.8, 6, 3, 12, hex('#c9c6be'));
         P.cyl(x, y, z + H * 0.62, z + H * 0.7, 9, 9, 12, hex('#d8d6d0'), hex('#9a978f'));
-        P.cyl(x, y, z + H * 0.8, z + H, 1.2, 0.4, 6, hex('#c43c32')); return; }
+        P.cyl(x, y, z + H * 0.8, z + H, 1.2, 0.4, 6, hex('#c43c32'));
+        return;
+      }
       const bands = H >= 60 ? 7 : 1;
-      for (let k = 0; k < bands; k++) { const z0 = z + (H * k) / bands, z1 = z + (H * (k + 1)) / bands, r0 = 1.5 * (1 - (0.7 * k) / bands),
-        r1 = 1.5 * (1 - (0.7 * (k + 1)) / bands); P.cyl(x, y, z0, z1, r0, r1, 4, bands > 1 && k % 2 ? hex('#c43c32') : hex('#d6d6d2')); }
+      for (let k = 0; k < bands; k++) {
+        const z0 = z + (H * k) / bands, z1 = z + (H * (k + 1)) / bands;
+        const r0 = 1.5 * (1 - (0.7 * k) / bands), r1 = 1.5 * (1 - (0.7 * (k + 1)) / bands);
+        P.cyl(x, y, z0, z1, r0, r1, 4, bands > 1 && k % 2 ? hex('#c43c32') : hex('#d6d6d2'));
+      }
       if (kind === 'observation') P.box(x, y, z + H, 4, 4, 0.4, dir, WOOD);
       return;
     }
@@ -580,8 +597,12 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
   if (near > ctx.furniture) return;
   switch (kind) {
     case 'street_lamp': case 'lighting': lamp(D, x, y, z, dir, ctx.style); return;
-    case 'bench': D.box(x, y, z + 0.42, 1.8, 0.45, 0.06, dir, WOOD); D.box(x - sa * 0.22, y + ca * 0.22, z + 0.48, 1.8, 0.06, 0.45, dir, WOOD);
-      for (const e of [-0.75, 0.75]) D.box(x + ca * e, y + sa * e, z, 0.08, 0.45, 0.42, dir, DARK); return;
+    case 'bench': {
+      D.box(x, y, z + 0.42, 1.8, 0.45, 0.06, dir, WOOD);
+      D.box(x - sa * 0.22, y + ca * 0.22, z + 0.48, 1.8, 0.06, 0.45, dir, WOOD);
+      for (const e of [-0.75, 0.75]) D.box(x + ca * e, y + sa * e, z, 0.08, 0.45, 0.42, dir, DARK);
+      return;
+    }
     case 'bus_stop': {
       // A shelter of glass, its back to the road, and the stop's sign.
       const g = hex('#a9c0cc');
@@ -592,9 +613,12 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
       D.box(x + ca * 2.2 + sa * 0.5, y + sa * 2.2 - ca * 0.5, z + 2.1, 0.5, 0.05, 0.5, dir, ctx.style === 'vosges' || ctx.style === 'alps' ? hex('#2d5d8a') : hex('#e3c23a'));
       return;
     }
-    case 'traffic_signals': D.box(x, y, z, 0.12, 0.12, 3.2, dir, DARK); D.box(x, y, z + 2.2, 0.32, 0.25, 0.95, dir, hex('#2a2a2a'));
-      for (const [k, c] of [[0, '#cc3333'], [1, '#d9a326'], [2, '#33aa33']]) D.box(x + sa * 0.13, y - ca * 0.13, z + 2.85 - k * 0.3, 0.16, 0.02, 0.16,
-      dir, hex(c)); return;
+    case 'traffic_signals': {
+      D.box(x, y, z, 0.12, 0.12, 3.2, dir, DARK);
+      D.box(x, y, z + 2.2, 0.32, 0.25, 0.95, dir, hex('#2a2a2a'));
+      for (const [k, c] of [[0, '#cc3333'], [1, '#d9a326'], [2, '#33aa33']]) D.box(x + sa * 0.13, y - ca * 0.13, z + 2.85 - k * 0.3, 0.16, 0.02, 0.16, dir, hex(c));
+      return;
+    }
     case 'artwork': case 'statue': case 'monument': memorial(D, P, kind, x, y, z, dir, seed); return;
     case 'fountain': D.cyl(x, y, z, z + 0.5, 2.5, 2.5, 10, STONE, hex('#6fa5c4')); D.cyl(x, y, z + 0.5, z + 1.6, 0.35, 0.25, 6, STONE); return;
     case 'information': D.box(x, y, z, 0.1, 0.1, 1.9, dir, WOOD); D.box(x, y, z + 1.0, 1.2, 0.06, 0.9, dir, hex('#3f5a46')); return;
@@ -658,12 +682,23 @@ export function along(ctx, kind, pts, near) {
   const [x0, y0] = pts[0];
   switch (kind) {
     case 'hedge': if (d > 0) D(x0, y0).band(pts, 0.9, 1.3 + hash(x0) * 0.5, hex('#4c7a43'), hex('#5f8f50')); return;
-    case 'wall': case 'retaining_wall': if (d > 0) D(x0, y0).band(pts, 0.4, kind === 'wall' ? 1.5 : 1.1,
-      ctx.style === 'marl' ? hex('#d9c99a') : ctx.style === 'nl' || ctx.style === 'coast' ? pick(BRICK, x0) : STONE); return;
+    case 'wall': case 'retaining_wall': {
+      if (d > 0) {
+        const c = ctx.style === 'marl' ? hex('#d9c99a') : ctx.style === 'nl' || ctx.style === 'coast' ? pick(BRICK, x0) : STONE;
+        D(x0, y0).band(pts, 0.4, kind === 'wall' ? 1.5 : 1.1, c);
+      }
+      return;
+    }
     case 'city_wall': P(x0, y0).band(pts, 1.6, 6, ctx.style === 'marl' ? hex('#d9c99a') : hex('#9c6a55'), hex('#8f8a80')); return;
-    case 'fence': if (d > 0) { const Q = D(x0, y0); const c = ctx.style === 'alps' || ctx.style === 'vosges' ? WOOD : hex('#4d5a52');
-      Q.ribbon(pts.map(([x, y, z]) => [x, y, z + 0.45]), 0.08, c); Q.ribbon(pts.map(([x, y, z]) => [x, y, z + 1.0]), 0.08, c);
-      posts(Q, pts, 2.5, 1.1, 0.05, c); } return;
+    case 'fence': {
+      if (d > 0) {
+        const Q = D(x0, y0), c = ctx.style === 'alps' || ctx.style === 'vosges' ? WOOD : hex('#4d5a52');
+        Q.ribbon(pts.map(([x, y, z]) => [x, y, z + 0.45]), 0.08, c);
+        Q.ribbon(pts.map(([x, y, z]) => [x, y, z + 1.0]), 0.08, c);
+        posts(Q, pts, 2.5, 1.1, 0.05, c);
+      }
+      return;
+    }
     case 'guard_rail': if (d > 0) { const Q = D(x0, y0); Q.ribbon(pts.map(([x, y, z]) => [x, y, z + 0.45]), 0.3, STEEL); posts(Q, pts, 4, 0.75, 0.06, STEEL); } return;
     case 'power_line': case 'minor_line': return powerLine(ctx, kind, pts);
     case 'gondola': case 'chair_lift': case 'cable_car': case 'mixed_lift': return lift(ctx, pts, near);
@@ -698,8 +733,10 @@ function powerLine(ctx, kind, pts) {
       continue;
     }
     // Four legs from a square 7 m wide to one of 1.5 m, braced; two arms.
-    const leg = (s, t, f) => { const w = 3.5 * (1 - f) + 0.75 * f;
-      return [x + (Math.cos(dir) * s - Math.sin(dir) * t) * w, y + (Math.sin(dir) * s + Math.cos(dir) * t) * w, z + H * f]; };
+    const leg = (s, t, f) => {
+      const w = 3.5 * (1 - f) + 0.75 * f;
+      return [x + (Math.cos(dir) * s - Math.sin(dir) * t) * w, y + (Math.sin(dir) * s + Math.cos(dir) * t) * w, z + H * f];
+    };
     const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
     for (const [s, t] of corners) P.beam(leg(s, t, 0), leg(s, t, 1), 0.18, STEEL);
     if (ctx.detail > 0) for (let k = 0; k < 4; k++) for (const [f0, f1] of [[0, 0.3], [0.3, 0.6], [0.6, 0.85]]) {
@@ -740,8 +777,11 @@ function lift(ctx, pts, near, H = 12) {
     const a = tops[i][k], b = tops[i + 1][k], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(2, Math.ceil(l / 20)), line = [];
     for (let j = 0; j <= n; j++) { const t = j / n; line.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - 0.08 * l * t * (1 - t)]); }
     if (ctx.detail > 0) ctx.pen(a[0], a[1], 'deco').ribbon(line, 0.08, DARK);
-    if (ctx.detail > 1 && near < 600) for (let s = 15; s < l; s += 30) { const t = s / l,
-      p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - 0.08 * l * t * (1 - t)];
-      ctx.pen(p[0], p[1], 'deco').box(p[0], p[1], p[2] - 2.4, 1.6, 0.7, 0.9, Math.atan2(b[1] - a[1], b[0] - a[0]), hex('#3d5a80')); }
+    if (ctx.detail > 1 && near < 600) {
+      for (let s = 15; s < l; s += 30) {
+        const t = s / l, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - 0.08 * l * t * (1 - t)];
+        ctx.pen(p[0], p[1], 'deco').box(p[0], p[1], p[2] - 2.4, 1.6, 0.7, 0.9, Math.atan2(b[1] - a[1], b[0] - a[0]), hex('#3d5a80'));
+      }
+    }
   }
 }

@@ -145,12 +145,16 @@ export class Grid {
 class Mesh {
   constructor() { this.p = new Float32Array(3 * 1024); this.c = new Uint8Array(4 * 1024); this.i = new Uint32Array(3 * 1024); this.nv = 0; this.ni = 0; }
   v(x, y, z, r, g, b) {
-    if (this.nv * 3 + 3 > this.p.length) { const p = new Float32Array(this.p.length * 2); p.set(this.p); this.p = p;
-      const c = new Uint8Array(this.c.length * 2); c.set(this.c); this.c = c; }
+    if (this.nv * 3 + 3 > this.p.length) {
+      const p = new Float32Array(this.p.length * 2); p.set(this.p); this.p = p;
+      const c = new Uint8Array(this.c.length * 2); c.set(this.c); this.c = c;
+    }
     const o = this.nv * 3, q = this.nv * 4;
     this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z;
-    this.c[q] = Math.max(0, Math.min(255, Math.round(r))); this.c[q + 1] = Math.max(0, Math.min(255, Math.round(g)));
-      this.c[q + 2] = Math.max(0, Math.min(255, Math.round(b))); this.c[q + 3] = 255;
+    this.c[q] = Math.max(0, Math.min(255, Math.round(r)));
+    this.c[q + 1] = Math.max(0, Math.min(255, Math.round(g)));
+    this.c[q + 2] = Math.max(0, Math.min(255, Math.round(b)));
+    this.c[q + 3] = 255;
     return this.nv++;
   }
   tri(a, b, c) {
@@ -709,8 +713,10 @@ export function build(world, route, { detail = 1 } = {}) {
     ground[k] = Math.min(cap[k], dist[k] > 1e8 || water || bridged[k] ? dem : top[k] + (dem - top[k]) * smooth(8, 40, dist[k]));
   }
   const G = new Grid(near, ground), L = new Grid(near, land);
-  const D = (x, y) => { const i = Math.floor((x - near.x0) / near.cell),
-    j = Math.floor((near.y1 - y) / near.cell); return i < 0 || j < 0 || i >= near.w || j >= near.h ? 1e9 : dist[j * near.w + i]; };
+  const D = (x, y) => {
+    const i = Math.floor((x - near.x0) / near.cell), j = Math.floor((near.y1 - y) / near.cell);
+    return i < 0 || j < 0 || i >= near.w || j >= near.h ? 1e9 : dist[j * near.w + i];
+  };
 
   // Blocks: what is left out, or drawn, at once. Each has a mesh per kind:
   // road (and paths, and walls), mark (the lines on it), near (the ground
@@ -724,8 +730,11 @@ export function build(world, route, { detail = 1 } = {}) {
     return b;
   };
   const meshOf = (b, kind) => b.m[kind] || (b.m[kind] = new Mesh());
-  const grow = (b, x, y, z) => { const o = b.box; o[0] = Math.min(o[0], x); o[1] = Math.min(o[1], y); o[2] = Math.min(o[2], z);
-    o[3] = Math.max(o[3], x); o[4] = Math.max(o[4], y); o[5] = Math.max(o[5], z); };
+  const grow = (b, x, y, z) => {
+    const o = b.box;
+    o[0] = Math.min(o[0], x); o[1] = Math.min(o[1], y); o[2] = Math.min(o[2], z);
+    o[3] = Math.max(o[3], x); o[4] = Math.max(o[4], y); o[5] = Math.max(o[5], z);
+  };
 
   // How far each sample is from the road: exactly near it, beyond that as
   // a chamfer, in two sweeps of the grid (a few % too far at most).
@@ -747,8 +756,10 @@ export function build(world, route, { detail = 1 } = {}) {
       reach[k] = v;
     }
   }
-  const far2 = (x, y) => { const i = Math.floor((x - near.x0) / near.cell),
-    j = Math.floor((near.y1 - y) / near.cell); return i < 0 || j < 0 || i >= near.w || j >= near.h ? 1e9 : reach[j * near.w + i]; };
+  const far2 = (x, y) => {
+    const i = Math.floor((x - near.x0) / near.cell), j = Math.floor((near.y1 - y) / near.cell);
+    return i < 0 || j < 0 || i >= near.w || j >= near.h ? 1e9 : reach[j * near.w + i];
+  };
 
   // How far each tile is from the road, which sets how fine it is.
   const tw = Math.ceil((near.w - 1) / TILE), th = Math.ceil((near.h - 1) / TILE);
@@ -818,8 +829,10 @@ export function build(world, route, { detail = 1 } = {}) {
     // The skirt, down from each edge.
     const drop = 2 + e * 0.35;
     const skirt = edge => {
-      const low = edge.map(n => { grow(b, m.p[n * 3], m.p[n * 3 + 1], m.p[n * 3 + 2] - drop);
-        return m.v(m.p[n * 3], m.p[n * 3 + 1], m.p[n * 3 + 2] - drop, m.c[n * 4] * 0.9, m.c[n * 4 + 1] * 0.9, m.c[n * 4 + 2] * 0.9); });
+      const low = edge.map(n => {
+        grow(b, m.p[n * 3], m.p[n * 3 + 1], m.p[n * 3 + 2] - drop);
+        return m.v(m.p[n * 3], m.p[n * 3 + 1], m.p[n * 3 + 2] - drop, m.c[n * 4] * 0.9, m.c[n * 4 + 1] * 0.9, m.c[n * 4 + 2] * 0.9);
+      });
       for (let q = 0; q + 1 < edge.length; q++) m.quad(edge[q], edge[q + 1], low[q + 1], low[q]);
     };
     // Only where the next tile is of another fineness: else they meet exactly.
@@ -895,8 +908,11 @@ export function build(world, route, { detail = 1 } = {}) {
   // first, it ends there, steeper: a wall of stone.
   const STONE = hex('#a8a296');
   const across = (p, off) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off];
-  const otherLeg = (x, y, d) => { let hit = null; around(x, y, 10,
-    p => { if (!hit && Math.abs(p.d - d) > 40 && Math.hypot(p.x - x, p.y - y) < p.q.w / 2 + 1) hit = p; }); return hit; };
+  const otherLeg = (x, y, d) => {
+    let hit = null;
+    around(x, y, 10, p => { if (!hit && Math.abs(p.d - d) > 40 && Math.hypot(p.x - x, p.y - y) < p.q.w / 2 + 1) hit = p; });
+    return hit;
+  };
   const banks = new Map();
   const bankOf = (n, e) => {
     const key = n * 2 + (e > 0 ? 1 : 0);
@@ -1027,8 +1043,10 @@ export function build(world, route, { detail = 1 } = {}) {
     for (let i = 0; i < 4; i++) {
       const [x0, y0] = c[i], [x1, y1] = c[(i + 1) % 4], len = Math.hypot(x1 - x0, y1 - y0);
       const l = light((y1 - y0) / len, -(x1 - x0) / len, 0);
-      const v = [[x0, y0, z0], [x1, y1, z0], [x1, y1, z1],
-        [x0, y0, z1]].map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, CONCRETE[0] * l, CONCRETE[1] * l, CONCRETE[2] * l); });
+      const v = [[x0, y0, z0], [x1, y1, z0], [x1, y1, z1], [x0, y0, z1]].map(([x, y, z]) => {
+        grow(b, x, y, z);
+        return m.v(x, y, z, CONCRETE[0] * l, CONCRETE[1] * l, CONCRETE[2] * l);
+      });
       m.quad(v[0], v[1], v[2], v[3]);
     }
   }
@@ -1205,8 +1223,11 @@ export function build(world, route, { detail = 1 } = {}) {
           if ((t !== 0 && t !== n - 1) || !(ends.get(key(t ? pts.at(-1) : pts[0])) > 1) || P[t].under) continue;
           const A = P[t], b = blockAt(A.x, A.y), m = meshOf(b, 'road'), r = Math.min(A.left, A.right), z = A.z - 0.03;
           const mid = m.v(A.x, A.y, z, c[0], c[1], c[2]);
-          const ring = Array.from({ length: 10 }, (_, u) => { const a2 = (u / 10) * Math.PI * 2, x = A.x + Math.cos(a2) * r,
-            y = A.y + Math.sin(a2) * r; grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2]); });
+          const ring = Array.from({ length: 10 }, (_, u) => {
+            const a2 = (u / 10) * Math.PI * 2, x = A.x + Math.cos(a2) * r, y = A.y + Math.sin(a2) * r;
+            grow(b, x, y, z);
+            return m.v(x, y, z, c[0], c[1], c[2]);
+          });
           for (let u = 0; u < 10; u++) m.tri(mid, ring[(u + 1) % 10], ring[u]);
         }
       }
@@ -1350,8 +1371,11 @@ export function build(world, route, { detail = 1 } = {}) {
     thing(ctx, kind, x, y, G.at(x, y) - 0.05, ht, more, far2(x, y), facing(x, y));
   }
   // Monuments of the places list, without a building of their own.
-  for (const [x, y, kind] of world.pois || []) if (kind === 'monument' && near.inside(x, y) && !inHouse(x, y)
-    && nearRoad(x, y, 10).d > 6) thing(ctx, 'monument', x, y, G.at(x, y) - 0.05, 0, 0, far2(x, y), facing(x, y));
+  for (const [x, y, kind] of world.pois || []) {
+    if (kind === 'monument' && near.inside(x, y) && !inHouse(x, y) && nearRoad(x, y, 10).d > 6) {
+      thing(ctx, 'monument', x, y, G.at(x, y) - 0.05, 0, 0, far2(x, y), facing(x, y));
+    }
+  }
   // A line in pieces of 4 m at most, each point on the ground; cut where it
   // runs on our road (a hedge mapped up to the kerb).
   const onGround = (pts, step, keep = () => true) => {
@@ -1425,8 +1449,11 @@ export function build(world, route, { detail = 1 } = {}) {
       penAt(run[0][0], run[0][1], 'road').strip(run.map(([x, y, z]) => [x, y, z + 0.02]), 3.4, BALLAST);
       const m = penAt(run[0][0], run[0][1], 'mark');
       for (const e of [-0.72, 0.72]) {
-        const line = run.map((p, i) => { const q = run[Math.min(run.length - 1, i + 1)], o = run[Math.max(0, i - 1)], dx = q[0] - o[0],
-          dy = q[1] - o[1], l = Math.hypot(dx, dy) || 1; return [p[0] - (dy / l) * e, p[1] + (dx / l) * e, p[2] + 0.12]; });
+        const line = run.map((p, i) => {
+          const q = run[Math.min(run.length - 1, i + 1)], o = run[Math.max(0, i - 1)];
+          const dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy) || 1;
+          return [p[0] - (dy / l) * e, p[1] + (dx / l) * e, p[2] + 0.12];
+        });
         m.strip(line, 0.12, RAILC);
       }
       if (detail > 0 && !MOUNTAINS.has(style)) {
@@ -1449,17 +1476,25 @@ export function build(world, route, { detail = 1 } = {}) {
   if (detail > 0) {
     const lamps = (world.points || []).filter(([k]) => k === 'street_lamp');
     const mapped = (x, y) => lamps.some(([, lx, ly]) => Math.abs(lx - x) < 25 && Math.abs(ly - y) < 25);
-    const town = (x, y) => { let n = 0; for (const [a, b] of [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]]) {
-      const k = cls.nearest(x + a, y + b); if (k === TOWN || k === PAVED) n++; } return n >= 3; };
+    const town = (x, y) => {
+      let n = 0;
+      for (const [a, b] of [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]]) {
+        const k = cls.nearest(x + a, y + b);
+        if (k === TOWN || k === PAVED) n++;
+      }
+      return n >= 3;
+    };
     let next = 0;
     for (let n = 0; n < road.length; n++) {
       const p = road[n];
       if (p.d < next || twice[n]) continue;
       if (deck[n]) {
         next = p.d + 36;
-        for (const e of [-1, 1]) { const o = edgeOf(n, e) - 0.3;
+        for (const e of [-1, 1]) {
+          const o = edgeOf(n, e) - 0.3;
           lamp(penAt(p.x, p.y, 'deco'), p.x + Math.cos(p.dir) * o * e, p.y - Math.sin(p.dir) * o * e, p.z,
-          Math.atan2(e * Math.sin(p.dir), -e * Math.cos(p.dir)) + Math.PI / 2, style); }
+            Math.atan2(e * Math.sin(p.dir), -e * Math.cos(p.dir)) + Math.PI / 2, style);
+        }
         continue;
       }
       if (!town(p.x, p.y) || mapped(p.x, p.y)) continue;

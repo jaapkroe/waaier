@@ -324,7 +324,11 @@ export function coachSheet(r) {
 
 async function share(code) {
   const url = `${location.origin}/${code}`;
-  if (navigator.share) { try { await navigator.share({ title: 'Waaier', text: T('Fiets je mee?', 'Coming for a ride?'), url }); return;
-    } catch (e) { if (e.name === 'AbortError') return; } }
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Waaier', text: T('Fiets je mee?', 'Coming for a ride?'), url });
+      return;
+    } catch (e) { if (e.name === 'AbortError') return; }
+  }
   try { await navigator.clipboard.writeText(url); note(T('Link gekopieerd.', 'Link copied.')); } catch { note(url, { ms: 8000 }); }
 }

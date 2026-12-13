@@ -267,8 +267,8 @@ export function list(app) {
         h('span', { class: 'grow' }, h('b', {}, r.meta.name), h('small', {}, fmt.date(r.id), mark(r.meta))), h('span', { class: 'nums' }, fmt.time(r.stats.secs)),
         h('span', { class: 'nums' }, r.stats.power + ' W')),
         btn(T('Verwijder rit', 'Delete ride'), async () => {
-          if (confirm(T('Deze rit voorgoed verwijderen?', 'Delete this ride for good?'))) { await rides.drop(r.id); refresh(); } },
-          { ic: 'trash', bare: true, cls: 'quiet' }))));
+          if (confirm(T('Deze rit voorgoed verwijderen?', 'Delete this ride for good?'))) { await rides.drop(r.id); refresh(); }
+        }, { ic: 'trash', bare: true, cls: 'quiet' }))));
   };
   refresh();
   return { el };

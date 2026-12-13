@@ -85,10 +85,11 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     // The best minute of a ramp test, kept with its FTP: work above FTP leans
     // on it, while the two fit.
     const fitted = h('small', { 'aria-live': 'polite' });
-    const fit = () => { fitted.textContent = !me.map ? '' : fits(myFtp(), me.map)
-      ? T('Uit de FTP-test. Stappen boven je FTP rekenen ermee.', 'From the FTP test. Steps above your FTP use it.')
-      : T('Past niet bij je FTP, dus telt nu niet mee. Doe de test nog eens.',
-      'It does not fit your FTP, so it does not count now. Do the test again.'); };
+    const fit = () => {
+      fitted.textContent = !me.map ? '' : fits(myFtp(), me.map)
+        ? T('Uit de FTP-test. Stappen boven je FTP rekenen ermee.', 'From the FTP test. Steps above your FTP use it.')
+        : T('Past niet bij je FTP, dus telt nu niet mee. Doe de test nog eens.', 'It does not fit your FTP, so it does not count now. Do the test again.');
+    };
     fit();
     const map = me.map > 0 && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Beste minuut', 'Best minute')), fitted),
       number('map', T('Beste minuut', 'Best minute'), 100, 1500, ' W',
@@ -140,9 +141,15 @@ export function profileSheet(app, { first = false, then, riding = false, world =
           T('Echte foto’s van de weg, in 2D. Mapillary en Panoramax krijgen dan je IP-adres en de stukken route die je rijdt.',
             'Real photos of the road, in 2D. Mapillary and Panoramax then get your IP address and the stretches of road you ride.'),
           me.street === 'open', v => set({ street: v ? 'open' : 'off' })),
-        btn(T('Verder', 'Continue'), () => { if (!me.name) {
-          name.focus(); note(T('Vul je naam in, dan herkennen de anderen je.', 'Fill in your name so the others know you.')); return; } close();
-          then(); }, { cls: 'go wide' }),
+        btn(T('Verder', 'Continue'), () => {
+          if (!me.name) {
+            name.focus();
+            note(T('Vul je naam in, dan herkennen de anderen je.', 'Fill in your name so the others know you.'));
+            return;
+          }
+          close();
+          then();
+        }, { cls: 'go wide' }),
       ];
     }
     return [
@@ -238,8 +245,12 @@ export function endurainSheet(app, done) {
     const why = h('p', { class: 'hint', role: 'status' });
     const go = async () => {
       const k = endurain.tidy(key.value);
-      if (!endurain.looksRight(k)) { why.textContent = T('Dit lijkt geen Endurain-sleutel. Die begint met endurain_ en is 52 tekens lang.',
-        'This does not look like an Endurain key. It starts with endurain_ and is 52 characters long.'); key.focus(); return; }
+      if (!endurain.looksRight(k)) {
+        why.textContent = T('Dit lijkt geen Endurain-sleutel. Die begint met endurain_ en is 52 tekens lang.',
+          'This does not look like an Endurain key. It starts with endurain_ and is 52 characters long.');
+        key.focus();
+        return;
+      }
       why.textContent = T('Even kijken bij Endurain…', 'Checking with Endurain…');
       const r = await endurain.link(k);
       if (r === 'ok') { close(); note(T('Endurain is gekoppeld.', 'Endurain is connected.')); done?.(); return; }
