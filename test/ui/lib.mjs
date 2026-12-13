@@ -5,7 +5,8 @@ import { spawn } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const { chromium } = (() => { for (const p of ['playwright', '/opt/node22/lib/node_modules/playwright']) { try { return require(p); } catch { /* the next */ } } throw new Error('npm i playwright'); })();
 
-export const PORT = 18111;
+// WAAIER_UI_PORT: another port, for checks that run beside others.
+export const PORT = Number(process.env.WAAIER_UI_PORT) || 18111;
 export const URL = `http://localhost:${PORT}/`;
 
 // env: more settings for the server, as in waaier.env.
