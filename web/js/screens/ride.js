@@ -179,7 +179,7 @@ export function rideScreen(app) {
   const stop = () => sheet(T('Stoppen met rijden?', 'Stop riding?'), (_, close) => [
     btn(T('Verder rijden', 'Keep riding'), close, { cls: 'wide big' }),
     btn(T('Stop en bewaar mijn rit', 'Stop and save my ride'), () => { close(); app.finish(); }, { cls: 'go wide big' }),
-    !s.solo && (net.room?.host === s.you || net.room?.coach === s.you) && btn(T('Stop de rit voor iedereen', 'Stop the ride for everyone'), () => { close(); net.send({ t: 'stop' }); }, { cls: 'wide danger' }),
+    !s.solo && !net.room?.follows && (net.room?.host === s.you || net.room?.coach === s.you) && btn(T('Stop de rit voor iedereen', 'Stop the ride for everyone'), () => { close(); net.send({ t: 'stop' }); }, { cls: 'wide danger' }),
   ]);
 
   // Next and back are two buttons, side by side, always there. Back just

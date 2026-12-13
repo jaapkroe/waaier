@@ -1,6 +1,7 @@
 // A club and more than the room holds, in two browsers and four bare
 // sockets: a fixed name and link, a ride each week, a newcomer who watches,
-// levels set before the start, the club on the home screen; an open ride.
+// levels set before the start, the club on the home screen; an open ride,
+// and a group that rides along with it.
 // About a minute: node test/ui/club.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -114,6 +115,33 @@ try {
   await until('Mila with Bram', () => peek(o.page, '(app, net) => net.room.riders.length === 2'));
   assert.match(await m.page.textContent('.lobby'), /Open rit: iedereen op deze server ziet de groep/);
   console.log('ok  an open ride: on the home screen, joined without a code');
+
+  // Two groups, one coach: Kees's rides along with Bram's.
+  const oc = await peek(o.page, '(app, net) => net.room.code');
+  const k = await rider(b, 'Kees', { ftp: 240, color: 2 }, { set, width: 390, height: 844 });
+  all.push(k);
+  await k.page.getByRole('button', { name: /Samen rijden/ }).click();
+  await k.page.waitForSelector('.code');
+  await k.page.getByRole('button', { name: 'Rij mee met een andere groep' }).click();
+  await shot(k, 'follow-sheet');
+  await k.page.getByRole('textbox', { name: 'Code van de andere groep' }).fill(oc.toLowerCase());
+  await k.page.getByRole('button', { name: 'Rij mee', exact: true }).click();
+  await until('riding along', async () => (await k.page.textContent('.lobby')).includes(`Jullie rijden mee met groep ${oc}`));
+  await until('Bram sees them', async () => /De groep van Kees rijdt mee op jullie training en klok, met 1 op de fiets/.test(await o.page.textContent('.lobby')));
+  assert.equal(await k.page.getByRole('button', { name: /Start de rit/ }).count(), 0);
+  await o.page.getByRole('radio', { name: 'Training' }).click();
+  await until('the same workout', async () => (await peek(k.page, '(app, net) => net.room.plan.workout?.name')) === (await peek(o.page, '(app, net) => net.room.plan.workout?.name')));
+  await shot(k, 'follow-lobby');
+  await shot(o, 'lead-lobby');
+  for (const r of [o, m, k]) await demo(r.page);
+  await o.page.getByRole('button', { name: /Start de rit/ }).click();
+  await until('both ride', () => peek(k.page, '(app) => app.session?.elapsed > 1'));
+  assert.equal(await peek(k.page, '(app, net) => net.room.clock.at'), await peek(o.page, '(app, net) => net.room.clock.at'), 'one clock');
+  assert.ok(!(await peek(k.page, '(app) => app.session.leads')), 'Bram leads');
+  await o.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await o.page.getByRole('button', { name: 'Stop de rit voor iedereen' }).click();
+  await until('both stop', () => peek(k.page, '(app, net) => net.room.phase === "lobby" && !app.session'));
+  console.log('ok  two groups, one coach: one workout, one start, one clock');
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
   console.log('ok  no errors in any browser, and nothing asked of another site');

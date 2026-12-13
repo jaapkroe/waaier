@@ -98,6 +98,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Maak er een vaste clublink van'); await page.getByRole('textbox', { name: 'Naam van de club' }).fill('club-' + size); await see('club');
   await tap('Maak de link'); await page.waitForSelector('.code.club');
   await tap('Kies een vaste tijd'); await see('when'); await tap('Bewaar');
+  await tap('Rij mee met een andere groep'); await see('follow'); await page.keyboard.press('Escape');
   // Open: the next size's home screen lists it.
   await page.getByRole('switch', { name: /Open rit/ }).click();
   await page.getByRole('button', { name: 'In je agenda' }).waitFor(); await see('club-lobby');

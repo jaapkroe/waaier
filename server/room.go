@@ -176,6 +176,7 @@ type room struct {
 	idle   bool               // ... asleep: nobody there for a while
 	open   bool               // listed for everyone on this server (hub.list), to join without a code
 	named  string             // the route's name, for that list
+	links                     // following another room, or followed (follow.go)
 }
 
 func newRoom(h *hub, code string) *room {
@@ -192,10 +193,11 @@ func (r *room) byID(id string) *rider {
 }
 
 func (r *room) state() []byte {
+	r.publish()
 	return mustJSON(map[string]any{"t": "room", "now": time.Now().UnixMilli(), "room": map[string]any{
 		"code": r.code, "riders": r.riders, "host": r.host, "coach": r.coach, "phase": r.phase, "ride": r.ride,
 		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "locked": r.locked, "club": r.club, "when": r.when,
-		"open": r.open,
+		"open": r.open, "follows": r.leadAs, "trail": r.trailList(),
 	}})
 }
 
@@ -245,15 +247,22 @@ func (r *room) beat(now time.Time) bool {
 		if now.Sub(r.empty) < closeAfter {
 			return true
 		}
+		r.unfollow()
 		if r.club == "" {
 			r.hub.drop(r)
+			r.closed.Store(true)
 		} else {
 			r.sleep()
 		}
 		return false
 	}
-	if r.roles(now) || changed {
+	poked := r.poke.Swap(false)
+	follows, route := r.takeOver()
+	if r.roles(now) || changed || poked || follows {
 		r.all(r.state())
+	}
+	if route {
+		r.all(r.routeMsg())
 	}
 	if r.phase == "ride" {
 		pack := [][]any{}
@@ -314,6 +323,7 @@ func (r *room) sleep() {
 	}
 	r.riders, r.phase, r.locked, r.idle = nil, "lobby", false, true
 	r.clock = clock{Level: 1}
+	r.publish() // for who follows it
 }
 
 // here: a place of this person that is here now.
@@ -461,6 +471,9 @@ func (c *client) handle(m *message) {
 	}
 	boss := p.ID == r.host || p.ID == r.coach
 	o := r.byID(m.ID) // the rider a message is about
+	if r.lead.Load() != nil && (m.T == "plan" || m.T == "route" || m.T == "start" || m.T == "stop" || m.T == "clock" && m.Op != "adj") {
+		return // the room it follows says
+	}
 	switch m.T {
 	case "pos": // several times a second, so first; nobody hears it before the next tick
 		if (len(m.P) == 7 || len(m.P) == 8) && r.phase == "ride" && !p.Watch {
@@ -564,6 +577,35 @@ func (c *client) handle(m *message) {
 			return
 		}
 		r.open = m.Ok
+	case "follow": // the plan, route, ride and clock of another room, whose coach leads both; no code: no more
+		if !boss {
+			return
+		}
+		if m.Code == "" {
+			r.unfollow()
+			break
+		}
+		if r.hub.guessing(c.ip) {
+			c.send(map[string]string{"t": "no", "code": "slow"})
+			return
+		}
+		code := norm(m.Code)
+		l := r.hub.find(code)
+		if l == nil {
+			r.hub.missed(c.ip)
+			c.send(map[string]string{"t": "no", "code": "unknown"})
+			return
+		}
+		if !r.hub.link(r, l) {
+			c.send(map[string]string{"t": "no", "code": "chain"})
+			return
+		}
+		r.leadAs = code
+		if _, route := r.takeOver(); route {
+			r.all(r.state())
+			r.all(r.routeMsg())
+			return
+		}
 	case "lock", "unlock":
 		if !boss {
 			return

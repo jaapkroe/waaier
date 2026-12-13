@@ -53,6 +53,8 @@ type view struct {
 		Club                     string
 		When                     *when
 		Open                     bool
+		Follows                  string
+		Trail                    []trailer
 	}
 	Away  []map[string]string
 	Name  string
@@ -1039,4 +1041,61 @@ func TestOpenRides(t *testing.T) {
 	if got := list(s); len(got) != 0 {
 		t.Errorf("listed %v", got)
 	}
+}
+
+// Linked groups: one room follows another, whose coach leads both; one
+// clock, one plan and route, one start. No chains.
+func TestLinkedGroups(t *testing.T) {
+	s, h := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, "", "", sanne, "Sanne")
+	c, _ := enter(t, s, b.code, "", bram, "Bram")
+	o, _ := enter(t, s, "", "", lotte, "Lotte")
+	c.say(`{"t":"follow","code":"` + a.code + `"}`) // not his to say
+	c.said()
+	b.say(`{"t":"follow","code":"QQQQ"}`)
+	b.until("unknown", func(v *view) bool { return v.T == "no" && v.Code == "unknown" })
+	a.say(`{"t":"plan","plan":{"mode":"workout"}}`)
+	a.say(`{"t":"route","route":{"name":"Alpe"}}`)
+	a.said()
+	b.say(`{"t":"follow","code":"` + strings.ToLower(a.code) + `"}`)
+	b.until("the route", func(v *view) bool { return v.T == "route" && string(v.Route) == `{"name":"Alpe"}` })
+	if v := c.until("following", func(v *view) bool { return v.Room.Follows != "" }); v.Room.Follows != a.code || string(v.Room.Plan) != `{"mode":"workout"}` {
+		t.Errorf("room %+v", v.Room)
+	}
+	if v := a.until("the trail", func(v *view) bool { return len(v.Room.Trail) == 1 && v.Room.Trail[0].Riders == 2 }); v.Room.Trail[0].Host != "Sanne" {
+		t.Errorf("trail %+v", v.Room.Trail)
+	}
+	// No chains: who is followed follows nobody, and nobody follows one who follows.
+	a.say(`{"t":"follow","code":"` + o.code + `"}`)
+	a.until("a chain", func(v *view) bool { return v.T == "no" && v.Code == "chain" })
+	o.say(`{"t":"follow","code":"` + b.code + `"}`)
+	o.until("a chain", func(v *view) bool { return v.T == "no" && v.Code == "chain" })
+	// Its own plan and start are not the room's to say; a rider's own level is.
+	b.say(`{"t":"plan","plan":{"mode":"ride"}}`)
+	b.say(`{"t":"start"}`)
+	b.say(`{"t":"clock","op":"adj","id":"` + c.me + `","x":0.9}`)
+	c.until("his level", func(v *view) bool { return v.Room.Clock.Adj[c.me] == 0.9 })
+	a.say(`{"t":"start"}`)
+	a.say(`{"t":"clock","op":"level","x":1.1}`)
+	va := a.until("the level", func(v *view) bool { return v.Room.Clock.Level == 1.1 })
+	vc := c.until("the level", func(v *view) bool { return v.Room.Clock.Level == 1.1 })
+	if vc.Room.Phase != "ride" || string(vc.Room.Plan) != `{"mode":"workout"}` || vc.Room.Clock.At != va.Room.Clock.At || vc.Room.Clock.Adj[c.me] != 0.9 {
+		t.Errorf("following %+v, leading %+v", vc.Room, va.Room)
+	}
+	a.say(`{"t":"stop"}`)
+	c.until("the lobby", func(v *view) bool { return v.Room.Phase == "lobby" })
+	b.say(`{"t":"follow","code":""}`)
+	c.until("its own way", func(v *view) bool { return v.Room.Follows == "" })
+	a.until("no trail", func(v *view) bool { return v.T == "room" && len(v.Room.Trail) == 0 })
+	// The room it follows closes: it goes its own way.
+	b.say(`{"t":"follow","code":"` + o.code + `"}`)
+	c.until("following Lotte", func(v *view) bool { return v.Room.Follows == o.code })
+	o.say(`{"t":"leave"}`)
+	o.said()
+	r := h.find(o.code)
+	r.mu.Lock()
+	r.empty = time.Now().Add(-closeAfter - time.Second)
+	r.mu.Unlock()
+	c.until("its own way", func(v *view) bool { return v.Room.Follows == "" })
 }

@@ -170,6 +170,9 @@ export function lobby(app) {
           h('div', { class: 'board invite' }, h('span', { class: 'grow' }, h('small', {}, r.club ? T('Vaste link van de club', 'The club’s fixed link') : T('Code om mee te doen', 'Code to join')),
             r.club ? h('strong', { class: 'code club' }, r.club) : h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)), btn(T('Deel link', 'Share link'), () => share(location.origin + net.path()), { ic: 'share', cls: 'go' })),
           r.club ? clubBoard(r, boss) : boss && btn(T('Maak er een vaste clublink van', 'Make it a fixed club link'), clubSheet, { ic: 'link', cls: 'wide quiet' }),
+          // Two groups, one coach: this one rides along with another, or others with this one.
+          r.follows ? followBoard(r, boss) : boss && !r.trail?.length && btn(T('Rij mee met een andere groep', 'Ride along with another group'), followSheet, { ic: 'link', cls: 'wide quiet' }),
+          (r.trail || []).map(t => h('p', { class: 'hint' }, trailText(t))),
           h('div', { class: 'echelon' }, r.riders.map((p, i) => riderRow(p, i, r, boss))),
           r.riders.filter(p => p.ask).map(p => h('p', { class: 'hint' },
             T(`${p.ask} vraagt om de plek van ${p.name}, op een ander scherm.`, `${p.ask} asks for ${p.name}’s place, on another screen.`))),
@@ -182,12 +185,13 @@ export function lobby(app) {
             : r.open && h('p', { class: 'hint' }, T('Open rit: iedereen op deze server ziet de groep, en kan meedoen.', 'Open ride: everyone on this server sees the group, and can join.'))),
           callRow()),
         h('div', { class: 'col' },
-          h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding, set, setRoad: (id, p) => { set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); } })),
+          h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding && !r.follows, set, setRoad: (id, p) => { set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); } })),
           h('button', { type: 'button', class: 'board line', disabled: !boss, onclick: () => coachSheet(r) }, icon('target'), h('span', { class: 'grow' }, h('b', {}, coach ? T(`${coach.name} is de coach`, `${coach.name} is the coach`) : T('Geen coach', 'No coach')), h('small', {}, coach ? T('Bepaalt het tempo en de doelen voor iedereen', 'Sets the pace and the targets for everyone') : boss ? T('Jij bedient de training. Tik om iemand coach te maken.', 'You run the workout. Tap to make someone the coach.') : T('De starter van de groep bedient de training', 'Whoever started the group runs the workout')))),
           // Watching or coaching from the side takes no place on the road.
           h('div', { class: 'board' }, toggle(T('Ik fiets niet mee', 'I am not riding'), T('Kijken of coachen: geen plek op de weg, wel in het gesprek.', 'Watch or coach: no place on the road, but in the call.'), !!mine?.watch, v => watchMe(app, r, v))),
           !sensors.ready && !mine?.watch && h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp' }), h('span', { class: 'grow' }, h('b', {}, T('Trainer verbinden', 'Connect your trainer')), h('small', {}, T('Alleen coachen of kijken kan ook zonder', 'Not needed to coach or watch')))))),
       h('footer', { class: 'lobby-go' }, riding ? btn(T('Aansluiten bij de rit', 'Join the ride'), () => app.start(false, r.plan, road), { cls: 'go wide big' })
+        : r.follows ? h('p', { class: 'wait' }, T(`Wachten tot groep ${r.follows} start`, `Waiting for group ${r.follows} to start`))
         : boss ? btn(T('Start de rit', 'Start the ride'), () => net.send({ t: 'start' }), { cls: 'go wide big' })
           : h('p', { class: 'wait' }, T(`Wachten tot ${(coach || r.riders.find(x => x.id === r.host))?.name} start`, `Waiting for ${(coach || r.riders.find(x => x.id === r.host))?.name} to start`))));
     const v = el.querySelectorAll('[data-face]');
@@ -380,6 +384,38 @@ function clubBoard(r, boss) {
 }
 
 const clockOf = min => fmt.clock(new Date(2026, 0, 4, 0, min));
+
+// ---------- two groups, one coach ----------
+
+// Riding along: the other group's coach sets the workout, route and start.
+const followBoard = (r, boss) => h('div', { class: 'board' },
+  h('p', {}, h('b', {}, T(`Jullie rijden mee met groep ${r.follows}`, `You ride along with group ${r.follows}`)), h('br'),
+    h('small', {}, T('Hun coach bepaalt de training, de route en de start, voor beide groepen. Jullie rijden op je eigen weg en in je eigen gesprek; ieders eigen niveau stel je hier in.',
+      'Their coach sets the workout, the route and the start, for both groups. You ride on your own road and in your own call; each rider’s own level is set here.'))),
+  boss && btn(T('Niet meer meerijden', 'Stop riding along'), () => net.send({ t: 'follow', code: '' }), { cls: 'wide' }));
+
+const trailText = t => (t.club
+  ? T(`${t.club} rijdt mee op jullie training en klok, met ${t.riders} op de fiets.`, `${t.club} rides along on your workout and clock, with ${t.riders} on the bike.`)
+  : T(`De groep van ${t.host || '?'} rijdt mee op jullie training en klok, met ${t.riders} op de fiets.`, `${t.host || '?'}’s group rides along on your workout and clock, with ${t.riders} on the bike.`));
+
+// The code of the group whose coach leads both.
+function followSheet() {
+  sheet(T('Rij mee met een andere groep', 'Ride along with another group'), (_, close) => {
+    const input = h('input', { class: 'code-in', maxlength: 24, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'ABCD', 'aria-label': T('Code van de andere groep', 'Code of the other group'),
+      oninput: () => {
+        const v = input.value.replace(/[^A-Za-z0-9-]/g, '');
+        input.value = /^[A-Za-z]{0,4}$/.test(v) ? v.toUpperCase() : v.toLowerCase();
+        input.classList.toggle('club', input.value.length > 4);
+        go.disabled = !/^[A-Z]{4}$/.test(input.value) && !validClub(input.value);
+      } });
+    const go = h('button', { type: 'submit', class: 'btn go wide', disabled: true }, T('Rij mee', 'Ride along'));
+    setTimeout(() => input.focus(), 50);
+    return h('form', { class: 'col', onsubmit: e => { e.preventDefault(); net.send({ t: 'follow', code: input.value }); close(); } },
+      h('p', {}, T('Typ de code van de groep die jullie meeneemt, of de naam van hun club. Hun coach bepaalt dan de training, de route en de start, voor beide groepen; jullie blijven op je eigen weg en in je eigen gesprek.',
+        'Type the code of the group that takes you along, or their club’s name. Their coach then sets the workout, the route and the start, for both groups; you stay on your own road and in your own call.')),
+      input, go);
+  });
+}
 
 // The room becomes the club's: a name that stays, and a link that always works.
 function clubSheet() {

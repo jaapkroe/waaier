@@ -1,0 +1,162 @@
+package main
+
+import (
+	"cmp"
+	"encoding/json"
+	"slices"
+	"sync"
+	"sync/atomic"
+)
+
+// Linked groups: a room follows another (follow) and takes over its plan,
+// route, ride and clock, so that one coach leads both. Each room keeps its
+// own riders, road and call, and each rider their own level. One room
+// leads, the others follow it: no chains.
+//
+// The rooms do not lock each other: the room that leads leaves what it is
+// at in led with each state, and one that follows takes it over on its
+// beat. A room's trail is under its own small lock, taken last of all.
+
+// led is what a room that follows takes over, as the room it follows last
+// changed it.
+type led struct {
+	plan, route  json.RawMessage
+	named        string
+	routeV, ride int
+	phase        string
+	clock        clock // without Adj: each room's own
+}
+
+// links is a room's part in it.
+type links struct {
+	lead   atomic.Pointer[room] // the room this one follows
+	leadAs string               // ... its code or name, as typed, to show
+	seen   *led                 // ... what was taken over last
+	told   trailer              // ... what it was told of this room
+	led    atomic.Pointer[led]  // what the rooms that follow this one take over
+	closed atomic.Bool          // this room is gone: who followed goes their own way
+	poke   atomic.Bool          // the trail changed: everyone here hears so
+	tmu    sync.Mutex
+	trail  map[*room]trailer // the rooms that follow this one
+}
+
+// trailer is a room that follows, as the room it follows shows it.
+type trailer struct {
+	Club   string `json:"club,omitempty"`
+	Host   string `json:"host,omitempty"`
+	Riders int    `json:"riders"`
+}
+
+// publish: what the rooms that follow take over, as of now; with each state.
+func (r *room) publish() {
+	k := r.clock
+	k.Adj = nil
+	r.led.Store(&led{plan: r.plan, route: r.route, named: r.named, routeV: r.routeV, ride: r.ride, phase: r.phase, clock: k})
+}
+
+// trailList: the rooms that follow this one, for its state.
+func (r *room) trailList() []trailer {
+	r.tmu.Lock()
+	defer r.tmu.Unlock()
+	var out []trailer
+	for _, t := range r.trail {
+		out = append(out, t)
+	}
+	slices.SortFunc(out, func(a, b trailer) int { return cmp.Compare(a.Club+a.Host, b.Club+b.Host) })
+	return out
+}
+
+// trailer: this room, as the room it follows shows it.
+func (r *room) trailer() trailer {
+	t := trailer{Club: r.club}
+	if h := r.byID(r.host); h != nil && r.club == "" {
+		t.Host = h.Name
+	}
+	for _, p := range r.riders {
+		if p.On && !p.Watch {
+			t.Riders++
+		}
+	}
+	return t
+}
+
+// link: r follows l; false when l is r, or that would make a chain. The
+// hub's lock keeps two rooms from following each other at once.
+func (h *hub) link(r, l *room) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	r.tmu.Lock()
+	followed := len(r.trail) > 0
+	r.tmu.Unlock()
+	if l == r || followed || l.lead.Load() != nil || l.closed.Load() {
+		return false
+	}
+	r.unfollow()
+	r.lead.Store(l)
+	r.told = r.trailer()
+	l.tmu.Lock()
+	if l.trail == nil {
+		l.trail = map[*room]trailer{}
+	}
+	l.trail[r] = r.told
+	l.tmu.Unlock()
+	l.poke.Store(true)
+	return true
+}
+
+// unfollow: this room goes its own way again.
+func (r *room) unfollow() {
+	if l := r.lead.Swap(nil); l != nil {
+		l.tmu.Lock()
+		delete(l.trail, r)
+		l.tmu.Unlock()
+		l.poke.Store(true)
+	}
+	r.leadAs, r.seen, r.told = "", nil, trailer{}
+}
+
+// takeOver, on each beat: what changed in the room this one follows changes
+// here too. changed: the state is new; route: the route too.
+func (r *room) takeOver() (changed, route bool) {
+	l := r.lead.Load()
+	if l == nil {
+		return false, false
+	}
+	if l.closed.Load() {
+		r.unfollow()
+		return true, false
+	}
+	if t := r.trailer(); t != r.told {
+		r.told = t
+		l.tmu.Lock()
+		if _, ok := l.trail[r]; ok {
+			l.trail[r] = t
+		}
+		l.tmu.Unlock()
+		l.poke.Store(true)
+	}
+	x := l.led.Load()
+	if x == nil || x == r.seen {
+		return false, false
+	}
+	was := r.seen
+	r.seen = x
+	r.plan = x.plan
+	if route = was == nil || x.routeV != was.routeV; route {
+		r.route, r.named = x.route, x.named
+		r.routeV++
+	}
+	if x.phase == "ride" && (r.phase != "ride" || was == nil || x.ride != was.ride) {
+		r.phase = "ride" // a new ride
+		r.ride++
+		for _, o := range r.riders {
+			o.pos = nil
+		}
+	} else if x.phase != "ride" {
+		r.phase = "lobby"
+	}
+	adj := r.clock.Adj
+	r.clock = x.clock
+	r.clock.Adj = adj
+	return true, route
+}

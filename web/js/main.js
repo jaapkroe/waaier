@@ -119,7 +119,12 @@ const sameRoute = r => !r.routeV || r.routeV === net.routeV;
 net.on('route', () => { if (net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) { start(false, net.room.plan, unpack(net.route)); was = { ride: net.room.ride, phase: 'ride' }; } shown?.refresh?.(); });
 net.on('rtc', m => call.rtc(m));
 // No, from the room, for one who stays in it.
-net.on('no', m => note({ taken: T('Die naam is al in gebruik, of kan niet. Kies een andere.', 'That name is taken, or cannot be. Pick another.') }[m.code] || m.code, { ms: 6000, kind: 'bad' }));
+net.on('no', m => note({
+  taken: T('Die naam is al in gebruik, of kan niet. Kies een andere.', 'That name is taken, or cannot be. Pick another.'),
+  unknown: T('Die groep bestaat niet (meer). Kijk de code na.', 'That group does not exist (any more). Check the code.'),
+  chain: T('Dat kan niet: die groep rijdt zelf al mee met een andere, of er rijdt een groep met jullie mee.', 'That cannot be: that group already rides along with another, or a group rides along with yours.'),
+  slow: T('Te veel verkeerde codes. Wacht even.', 'Too many wrong codes. Wait a while.'),
+}[m.code] || m.code, { ms: 6000, kind: 'bad' }));
 net.on('lost', () => note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.'), { ms: 6000, kind: 'bad' }));
 net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
   document.querySelectorAll('dialog').forEach(d => d.close()); // waiting for a yes, too

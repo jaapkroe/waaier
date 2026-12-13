@@ -12,6 +12,7 @@ says what a message is.
 | `host {id}` | the host hands the role over, to a rider who is here |
 | `free {id}`, `kick {id}` | host or coach: frees the place of a rider who is away; puts a person out, every place of theirs, not to come back. Not yourself, not the host |
 | `lock`, `unlock` | host or coach: nobody new comes in; who was there still comes back |
+| `follow {code}` | host or coach: the room rides along with another, by its code or a club's name: it takes over that room's plan, route, start and stop and the coach's clock; no code: no more (`no {code}`: `unknown`, `chain`, `slow`) |
 | `open {ok}` | host or coach: the room is on the list of open rides, or off it (ignored with `OPEN_RIDES=off`) |
 | `club {code}` | host or coach: the room becomes a club's, under that name, which stays (`no {code: taken}` when it is not free) |
 | `when {when}` | host or coach of a club: its ride each week, `{day, min}`: a weekday (0 is Sunday) and minutes after midnight, in each rider's own time; `null`: no fixed time |
@@ -26,8 +27,8 @@ says what a message is.
 | `joined` | your place, its key, the STUN and TURN servers (below) |
 | `away {away}` | before a place: riders who are away have your name. Is one you? Join again with `as` or `new` |
 | `wait`, `seat {code, key, d}` | your question for a place is asked; yes: join with that key, and ride on from `d` metres |
-| `room` | everything about the room, after every change; a place someone asks for has their name in `ask`; a club's room has its name in `club`, and its ride each week in `when`; `open` when it is on the list of open rides |
-| `no {code}` | for one who stays in the room: `taken`, a club's name that is not free |
+| `room` | everything about the room, after every change; a place someone asks for has their name in `ask`; a club's room has its name in `club`, and its ride each week in `when`; `open` when it is on the list of open rides; `follows`, the code of the room it rides along with; `trail`, the rooms that ride along with this one (`club` or `host`, and `riders`) |
+| `no {code}` | for one who stays in the room: `taken`, a club's name that is not free; `unknown`, `chain` (that room rides along itself, or one rides along with this one) and `slow`, for `follow` |
 | `route` | the route, when it changes |
 | `pack` | everyone's last `pos` and its age in ms, 4 a second |
 | `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away; `full` with `max`, the riders a room takes, and `watch` when there is room to watch), `out`, `elsewhere` (your place is taken up on another screen), `refused` |
@@ -69,6 +70,20 @@ come in without being given the code: the list shows the host's name to
 everyone on the server, so the app says so beside the switch.
 `OPEN_RIDES=off` keeps every room off the list; `GET /api/config` says
 whether there is one (`open`).
+
+**Two groups, one coach.** A group can ride along with another (`follow`):
+two clubs, or a group too large for one room. It takes over the plan, the
+route, the start and the stop and the clock of the room it follows, so the
+coach there leads both: the level, the step, the cadence, the heart rate.
+Its own host or coach cannot change those meanwhile; each rider's own level
+(`adj`) stays the room's own, and so do the riders, the road and the call:
+the two groups do not see or hear each other. The room that leads shows who
+ride along (`trail`). One room leads, the others follow it: a room that is
+followed follows none, and one that follows is not followed. The rooms do
+not lock each other: the one that leads leaves what it is at with each
+change, and one that follows takes it over on its next beat (a quarter of
+a second). When it closes, the others go their own way; a code given for
+`follow` counts as one for `join` against guessing.
 
 **Watching.** A coach who does not ride, or someone who looks on, takes no
 place on the road: `watch` in the rider's profile, at `join` or later with

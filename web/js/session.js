@@ -73,7 +73,8 @@ export class Session {
   now() { return this.solo ? Date.now() : net.now(); }
   get wait() { return Math.max(0, (this.begins - this.now()) / 1000); }
   get elapsed() { return W.elapsed(this.clock, this.now()); }
-  get leads() { const r = this.room; return r.coach ? r.coach === this.you : r.host === this.you; }
+  // A group that rides along with another is led by that one's coach.
+  get leads() { const r = this.room; return !r.follows && (r.coach ? r.coach === this.you : r.host === this.you); }
   get erg() { return !!this.workout && me.erg && sensors.controls; }
   // Virtual gears: where the trainer follows the road, and one does.
   get shifts() { return !this.erg && sensors.controls; }
