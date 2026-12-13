@@ -510,10 +510,10 @@ export function rideScreen(app) {
     }
 
     // The one at the front, ringed yellow, as on the profile.
-    const head = s.others.length ? [{ id: s.you, d: r.d ?? 0 }, ...s.others].reduce((a, b) => (b.d > a.d ? b : a)).id : '';
+    const furthest = s.others.length ? [{ id: s.you, d: r.d ?? 0 }, ...s.others].reduce((a, b) => (b.d > a.d ? b : a)).id : '';
     for (const tile of faces.children) {
       const id = tile.dataset.id;
-      tile.classList.toggle('first', id === head);
+      tile.classList.toggle('first', id === furthest);
       const p = id === s.you ? { power: w, hr: v.hr } : s.others.find(o => o.id === id);
       const rider = s.room.riders.find(x => x.id === id);
       const live = tile.querySelector('.live');
