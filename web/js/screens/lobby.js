@@ -468,7 +468,8 @@ function calendar(r) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
-// A second screen: a link with a key, for this rider alone; a new one ends the old.
+// A second screen: a link with a key, for this rider alone; the same each
+// time the sheet opens, until a new one, which ends the old.
 function mateSheet() {
   let key = '';
   let redraw = null;
@@ -482,8 +483,10 @@ function mateSheet() {
         'Open this link on your phone. It shows your power, target, cadence and heart rate large, and switches the call on this laptop on and off. It takes no place in the group.')),
       key ? h('p', { class: 'link-text' }, url) : h('p', { class: 'hint' }, T('Even wachten…', 'One moment…')),
       key && btn(T('Deel link', 'Share link'), () => share(url, T('Mijn tweede scherm', 'My second screen')), { ic: 'share', cls: 'go wide' }),
-      h('p', { class: 'hint' }, T('Wie de link heeft, ziet je getallen en zet je microfoon en camera aan en uit: deel hem alleen met jezelf. Een nieuwe link maakt de oude ongeldig.',
-        'Whoever has the link sees your numbers and switches your microphone and camera: share it only with yourself. A new link ends the old one.')),
+      h('p', { class: 'hint' }, T('Wie de link heeft, ziet je getallen en zet je microfoon en camera aan en uit: deel hem alleen met jezelf.',
+        'Whoever has the link sees your numbers and switches your microphone and camera: share it only with yourself.')),
+      key && btn(T('Nieuwe link', 'New link'), () => { key = ''; draw(); net.send({ t: 'mate', new: true }); }, { cls: 'wide quiet' }),
+      h('p', { class: 'hint' }, T('Een nieuwe link maakt de oude ongeldig: de telefoon die hem nu gebruikt, stopt.', 'A new link ends the old one: the phone that uses it now stops.')),
     ];
   });
 }

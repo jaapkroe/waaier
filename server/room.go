@@ -630,11 +630,13 @@ func (c *client) handle(m *message) {
 			r.hostP = o.person
 		}
 		r.host = o.ID
-	case "mate": // a key for a second screen, a phone beside the laptop
-		p.mate = mateKey()
-		if p.mateC != nil {
-			p.mateC.fail("gone")
-			p.mateC = nil
+	case "mate": // the key for a second screen, a phone beside the laptop; new: a new one, which ends the old
+		if p.mate == "" || m.New {
+			p.mate = mateKey()
+			if p.mateC != nil {
+				p.mateC.fail("gone")
+				p.mateC = nil
+			}
 		}
 		c.send(map[string]string{"t": "mate", "key": p.mate})
 		return

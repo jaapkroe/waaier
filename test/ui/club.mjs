@@ -182,7 +182,17 @@ try {
   await until('hung up', async () => !(await peek(k.page, '(app, net, call) => call.in')));
   await o.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await o.page.getByRole('button', { name: 'Stop de rit voor iedereen' }).click();
-  console.log('ok  a phone beside the laptop: the numbers, the call, no place');
+  // The sheet again, to see the link: the same, and the phone goes on; a new one ends it.
+  await until('Kees in the lobby', () => k.page.evaluate(() => !!document.querySelector('.lobby')), 20000);
+  await k.page.getByRole('button', { name: 'Telefoon als tweede scherm' }).click();
+  await until('the same link', async () => (await link.textContent()) === url.href);
+  await sleep(500);
+  assert.equal(await ph.page.getByRole('heading', { name: 'Tweede scherm' }).count(), 1, 'the phone goes on');
+  await k.page.getByRole('button', { name: 'Nieuwe link' }).click();
+  await until('a new link', async () => /\?mate=\d{6}$/.test((await link.textContent()) || '') && (await link.textContent()) !== url.href);
+  await until('the phone stops', async () => /^Je tweede scherm is gestopt/.test(await ph.page.evaluate(() => document.getElementById('note').textContent)));
+  await k.page.keyboard.press('Escape');
+  console.log('ok  a phone beside the laptop: the numbers, the call, no place; the same link until a new one');
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
   console.log('ok  no errors in any browser, and nothing asked of another site');

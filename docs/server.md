@@ -8,7 +8,7 @@ says what a message is.
 |---|---|
 | `join {code, key, person, rider, as, new}` | into a room, by its code or a club's name; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes; `new`: no, someone new |
 | `join {code, mate}` | as a rider's second screen, with the key they got (`mate`); no rider, no place |
-| `mate` | a key for a second screen of this rider: answered with `mate {key}`; a new key ends the old screen |
+| `mate {new}` | the key for a second screen of this rider: answered with `mate {key}`, the same each time; `new`: a new key, which ends the old screen |
 | `remote {op}` | from a second screen: `mic`, `cam`, `call` or `hangup`, passed on to the rider's own screen as `remote {op}`; a second screen may send nothing else |
 | `me {rider}` | name, FTP (`est` when it is a guess), maximum and threshold heart rate (`lthr`), colour, trainer ready, `own`: the rider's own level in a workout on top of the coach's, as far as the coach allows (`clock.own`; 0: as planned), `watch`: watches or coaches, no place on the road (when there is room for that). No weight |
 | `plan`, `route`, `coach {id}`, `start`, `stop` | host or coach. `coach` hands the role over, or with no `id` takes it away; one who stands in for the host, only while the coach is away, and for so long |
@@ -95,7 +95,8 @@ a second). When it closes, the others go their own way; a code given for
 `follow` counts as one for `join` against guessing.
 
 **A second screen.** A rider on a laptop can have a phone beside it, for
-the numbers in large and the call (`mate`). The key is six digits, and
+the numbers in large and the call (`mate`). The key is six digits, the
+same each time it is asked for until the rider asks a new one, and
 counts as a code against guessing; the link to it is the room's address
 with `?mate=<key>`. The phone takes no place and is not seen by the
 others: it hears what everyone in the room hears (`room`, `route`, `pack`,

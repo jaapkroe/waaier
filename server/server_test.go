@@ -1249,8 +1249,15 @@ func TestSecondScreen(t *testing.T) {
 	if v := m.until("the numbers", func(v *view) bool { return v.T == "pack" }); v.R[0][0] != a.me {
 		t.Errorf("pack %v", v.R)
 	}
-	// A new key: the old screen is no more; the rider gone: nor is the new one.
+	// Asked again, to see the link: the same key, the screen goes on.
 	a.say(`{"t":"mate"}`)
+	if v := a.until("the key", func(v *view) bool { return v.T == "mate" }); v.Key != key {
+		t.Errorf("a key of %s, not %s", v.Key, key)
+	}
+	m.say(`{"t":"remote","op":"cam"}`)
+	a.until("remote", func(v *view) bool { return v.T == "remote" && v.Op == "cam" })
+	// A new key: the old screen is no more; the rider gone: nor is the new one.
+	a.say(`{"t":"mate","new":true}`)
 	m.until("gone", func(v *view) bool { return v.T == "error" && v.Code == "gone" })
 	key = a.until("a key", func(v *view) bool { return v.T == "mate" }).Key
 	n := dial(t, s)
