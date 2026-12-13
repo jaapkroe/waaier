@@ -18,9 +18,14 @@ import (
 	"github.com/coder/websocket"
 )
 
-func serve(t *testing.T) (*httptest.Server, *hub) {
+// serve: a server; set changes its settings.
+func serve(t *testing.T, set ...func(*config)) (*httptest.Server, *hub) {
 	turn := "turn:turn.example:3478"
-	h := newHub(config{TurnURL: turn, TurnSecret: "s", Stun: stuns("", false, turn)})
+	cfg := config{TurnURL: turn, TurnSecret: "s", Stun: stuns("", false, turn)}
+	for _, f := range set {
+		f(&cfg)
+	}
+	h := newHub(cfg)
 	s := httptest.NewServer(routes(h, fstest.MapFS{"index.html": {Data: []byte("the app")}}))
 	t.Cleanup(s.Close)
 	return s, h
@@ -46,9 +51,21 @@ type view struct {
 		Plan                     json.RawMessage
 		Locked                   bool
 	}
-	Away []map[string]string
-	Name string
-	D    float64
+	Away  []map[string]string
+	Name  string
+	D     float64
+	Max   int
+	Watch bool
+}
+
+// rider: one in the room, or nil.
+func (v *view) rider(id string) *rider {
+	for i, r := range v.Room.Riders {
+		if r.ID == id {
+			return &v.Room.Riders[i]
+		}
+	}
+	return nil
 }
 
 // on: is this rider in the room, and here?
@@ -260,7 +277,7 @@ func TestLimits(t *testing.T) {
 	if v := a.until("room", func(v *view) bool { return v.T == "room" }); v.Room.Riders[0].Name != strings.Repeat("a", 16) {
 		t.Errorf("name %q", v.Room.Riders[0].Name)
 	}
-	for i := 1; i < maxRiders; i++ {
+	for i := 1; i < defRiders; i++ {
 		join(t, s, a.code, "", "x")
 	}
 	p.say(`{"t":"join","code":"` + a.code + `","rider":{"name":"x"}}`)
@@ -650,7 +667,7 @@ func TestAFullRoomFreesAPlace(t *testing.T) {
 	s, h := serve(t)
 	a, _ := enter(t, s, "", "", jaap, "Jaap")
 	ps := []*phone{a}
-	for i := 1; i < maxRiders; i++ {
+	for i := 1; i < defRiders; i++ {
 		p, _ := enter(t, s, a.code, "", fmt.Sprintf("%032d", i), fmt.Sprint("x", i))
 		ps = append(ps, p)
 	}
@@ -665,7 +682,7 @@ func TestAFullRoomFreesAPlace(t *testing.T) {
 	if _, v := enter(t, s, a.code, "", lotte, "Lotte"); v.T != "joined" {
 		t.Errorf("Lotte: %s %s", v.T, v.Code)
 	}
-	if v := a.until("Lotte in", func(v *view) bool { return v.Room.Riders[maxRiders-1].Name == "Lotte" }); v.has(ps[5].me) || !v.has(ps[3].me) || len(v.Room.Riders) != maxRiders {
+	if v := a.until("Lotte in", func(v *view) bool { return v.Room.Riders[defRiders-1].Name == "Lotte" }); v.has(ps[5].me) || !v.has(ps[3].me) || len(v.Room.Riders) != defRiders {
 		t.Errorf("riders %v", v.Room.Riders)
 	}
 }
@@ -762,4 +779,113 @@ func TestGoingOnOnAnotherScreen(t *testing.T) {
 	a.until("asked", func(v *view) bool { return v.ask(b.me) == "Sanne" })
 	x.conn.CloseNow()
 	a.until("no longer", func(v *view) bool { return v.ask(b.me) == "" })
+}
+
+// Watchers (a coach who does not ride, someone who looks on) take no place
+// on the road, and have places of their own: four.
+func TestWatchers(t *testing.T) {
+	s, _ := serve(t, func(c *config) { c.Riders = 2 })
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	if _, v := enter(t, s, a.code, "", bram, "Bram"); v.Code != "full" || v.Max != 2 || !v.Watch {
+		t.Errorf("Bram as a rider: %s %s %d %v", v.T, v.Code, v.Max, v.Watch)
+	}
+	look := func(person, name string) (*phone, *view) {
+		p := dial(t, s)
+		p.say(`{"t":"join","code":"` + a.code + `","person":"` + person + `","rider":{"name":"` + name + `","watch":true}}`)
+		v := p.until("an answer", func(v *view) bool { return v.T == "joined" || v.T == "error" })
+		p.me, p.key, p.code = v.You, v.Key, v.Code
+		return p, v
+	}
+	c, v := look(bram, "Bram")
+	if v.T != "joined" {
+		t.Fatalf("Bram to watch: %s %s", v.T, v.Code)
+	}
+	for i := range maxWatchers - 1 {
+		if _, v := look(fmt.Sprintf("%032d", i), "x"); v.T != "joined" {
+			t.Errorf("watcher %d: %s %s", i, v.T, v.Code)
+		}
+	}
+	if _, v := look(lotte, "Lotte"); v.Code != "full" || v.Watch {
+		t.Errorf("a fifth watcher: %s %s %v", v.T, v.Code, v.Watch)
+	}
+	// A rider may not watch while all who may are there; a watcher not
+	// ride while the road is full.
+	b.say(`{"t":"me","rider":{"name":"Sanne","watch":true}}`)
+	c.say(`{"t":"me","rider":{"name":"Bram","watch":false}}`)
+	b.said()
+	c.said()
+	if v := a.until("room", func(v *view) bool { return v.T == "room" && v.on(c.me) }); v.rider(b.me).Watch || !v.rider(c.me).Watch {
+		t.Errorf("Sanne %+v, Bram %+v", v.rider(b.me).profile, v.rider(c.me).profile)
+	}
+	// On the road only who rides.
+	a.say(`{"t":"start"}`)
+	a.until("ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	c.say(`{"t":"pos","p":[10,1,1,0,0,0,0]}`)
+	b.say(`{"t":"pos","p":[20,9,9,200,90,140,0,210]}`)
+	if v := a.until("pack", func(v *view) bool { return v.T == "pack" }); len(v.R) != 1 || v.R[0][0] != b.me || len(v.R[0][2].([]any)) != 8 {
+		t.Errorf("pack %v", v.R)
+	}
+	// Sanne off the road, to coach from the side: Bram rides.
+	c.say(`{"t":"leave"}`)
+	c.said()
+	b.say(`{"t":"me","rider":{"name":"Sanne","watch":true}}`)
+	b.said()
+	d, v := enter(t, s, a.code, "", lotte, "Lotte")
+	if v.T != "joined" {
+		t.Errorf("Lotte: %s %s", v.T, v.Code)
+	}
+	if v := a.until("Lotte", func(v *view) bool { return v.on(d.me) }); !v.rider(b.me).Watch || v.rider(d.me).Watch {
+		t.Errorf("riders %v", v.Room.Riders)
+	}
+}
+
+// The coach sets a rider's own level before the start too; it stays with
+// that person from ride to ride, in a new place too.
+func TestLevelsStay(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	b.say(`{"t":"clock","op":"adj","id":"` + a.me + `","x":0.8}`) // not hers
+	b.said()
+	a.say(`{"t":"clock","op":"level","x":1.2}`) // for everyone only in the ride
+	a.say(`{"t":"clock","op":"adj","id":"` + b.me + `","x":0.9}`)
+	if k := b.until("her level", func(v *view) bool { return v.Room.Clock.Adj != nil }).Room.Clock; k.Adj[b.me] != 0.9 || k.Adj[a.me] != 0 || k.Level != 1 {
+		t.Errorf("clock %+v", k)
+	}
+	for range 2 {
+		a.say(`{"t":"start"}`)
+		if k := b.until("ride", func(v *view) bool { return v.Room.Phase == "ride" }).Room.Clock; k.Adj[b.me] != 0.9 || !k.Run {
+			t.Errorf("in the ride: %+v", k)
+		}
+		a.say(`{"t":"stop"}`)
+		b.until("lobby", func(v *view) bool { return v.Room.Phase == "lobby" })
+	}
+	b.say(`{"t":"leave"}`)
+	a.until("gone", func(v *view) bool { return !v.has(b.me) && v.Room.Clock.Adj[b.me] == 0 })
+	c, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	if c.me == b.me {
+		t.Fatal("the same place")
+	}
+	a.until("her level, in her new place", func(v *view) bool { return v.Room.Clock.Adj[c.me] == 0.9 })
+	a.say(`{"t":"clock","op":"adj","id":"` + c.me + `","x":1}`)
+	a.until("as planned", func(v *view) bool { _, ok := v.Room.Clock.Adj[c.me]; return v.T == "room" && !ok })
+}
+
+// What the coach needs of a rider: the threshold heart rate, their own level.
+func TestProfile(t *testing.T) {
+	for _, c := range []struct{ in, want profile }{
+		{profile{Name: "a", Lthr: 300, Own: 2}, profile{Name: "a", Ftp: 50, MaxHr: 100, Lthr: 220, Own: 1.2}},
+		{profile{Name: "a", Ftp: 250, MaxHr: 190, Lthr: 0, Own: 0, Watch: true}, profile{Name: "a", Ftp: 250, MaxHr: 190, Watch: true}},
+		{profile{Name: "a", Lthr: 20, Own: 0.5}, profile{Name: "a", Ftp: 50, MaxHr: 100, Lthr: 80, Own: 0.8}},
+	} {
+		if c.in.clean(); c.in != c.want {
+			t.Errorf("%+v, not %+v", c.in, c.want)
+		}
+	}
+	for v, want := range map[string]int{"": 16, " 12 ": 12, "40": 24, "1": 2, "many": 16} {
+		if got := riders(v); got != want {
+			t.Errorf("MAX_RIDERS=%q: %d, not %d", v, got, want)
+		}
+	}
 }

@@ -15,8 +15,8 @@ const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toStr
 const person = store.get('person') || hex(16);
 store.set('person', person);
 
-// My place in the room, {code, key}: the tab's own, so two tabs are two
-// riders, and a reload keeps its place. It was the browser's before.
+// My place in the room, {code, key, watch}: the tab's own, so two tabs are
+// two riders, and a reload keeps its place. It was the browser's before.
 const seat = {
   get() { try { return JSON.parse(sessionStorage.getItem('waaier.seat')) ?? undefined; } catch { return undefined; } },
   set(v) { try { if (v) sessionStorage.setItem('waaier.seat', JSON.stringify(v)); else sessionStorage.removeItem('waaier.seat'); } catch { /* not kept */ } },
@@ -26,16 +26,22 @@ if (store.get('room')) { if (!seat.get()) seat.set(store.get('room')); store.set
 export const net = {
   room: null, you: '', code: '', ice: [], route: null, routeV: 0, online: false,
   from: 0, // where on the road a place taken over on another screen was
+  watch: false, // I watch or coach: no place on the road, a place in the call
   on(t, fn) { handlers[t] = fn; },
   now: () => Date.now() + (offset || 0),
 
   // code '' opens a new room. as: the place of a rider who is away, to ride
-  // on in from this screen, once the host or coach says yes.
-  join(code, rider, as = '') { this.drop(); want = { code, rider, as }; tries = 0; connect(); },
+  // on in from this screen, once the host or coach says yes. watch: to watch
+  // or coach, as this tab did there before a reload.
+  join(code, rider, as = '', watch = !!code && seat.get()?.code === code && !!seat.get()?.watch) {
+    this.drop(); this.watch = watch; want = { code, rider: { ...rider, watch }, as }; tries = 0; connect();
+  },
+  // To watch or ride, from now on; the server says whether there was room.
+  look(watch) { this.watch = watch; const s = seat.get(); if (s) seat.set({ ...s, watch }); },
   // Riders who are away have my name (away): one of them (as), or someone new ('').
   ask(as) { if (!want) return; Object.assign(want, { as, fresh: !as }); if (ws?.readyState === 1) hello(ws); },
   leave() { send({ t: 'leave' }); seat.set(undefined); this.drop(); },
-  drop() { want = null; ws?.close(); ws = null; this.room = null; this.code = ''; this.route = null; this.routeV = 0; this.online = false; this.from = 0; spots.clear(); },
+  drop() { want = null; ws?.close(); ws = null; this.room = null; this.code = ''; this.route = null; this.routeV = 0; this.online = false; this.from = 0; this.watch = false; this.at = undefined; spots.clear(); },
   send,
   profile(rider) { if (want) want.rider = rider; send({ t: 'me', rider }); },
 };
@@ -95,7 +101,7 @@ function hear(m) {
     case 'joined':
       tries = 0;
       Object.assign(net, { you: m.you, code: m.code, ice: m.ice, online: true });
-      seat.set({ code: m.code, key: m.key });
+      seat.set({ code: m.code, key: m.key, ...(net.watch ? { watch: true } : {}) });
       emit('joined', m);
       return;
     case 'seat': // yes: the place asked for is mine, from where it was on the road
@@ -117,7 +123,7 @@ function hear(m) {
       const room = want?.code || net.code;
       net.drop();
       seat.set(undefined);
-      emit('error', { code: m.code, was, away: m.away || [], room });
+      emit('error', { code: m.code, was, away: m.away || [], room, max: m.max, watch: !!m.watch });
       return;
     }
     default: emit(m.t, m);
@@ -131,9 +137,9 @@ const spots = new Map(); // rider id → what it last said, when, and where we s
 function pack(list) {
   for (const [id, age, p] of list) {
     if (id === net.you) continue;
-    const [d, v, speed, power, cadence, hr, flags] = p;
+    const [d, v, speed, power, cadence, hr, flags, aim = 0] = p; // aim: their own target, W
     const s = spots.get(id) || { id, show: d + (speed * age) / 1000 };
-    spots.set(id, Object.assign(s, { d, v, speed, power, cadence, hr, off: !!(flags & 1), pass: !!(flags & 2), at: performance.now() - age - Math.min(150, trip / 2 || 0) }));
+    spots.set(id, Object.assign(s, { d, v, speed, power, cadence, hr, aim, off: !!(flags & 1), pass: !!(flags & 2), at: performance.now() - age - Math.min(150, trip / 2 || 0) }));
   }
 }
 
@@ -151,4 +157,10 @@ export function others(dt) {
   }
   return out;
 }
-export const forgetSpots = () => spots.clear();
+export const forgetSpots = () => { spots.clear(); net.at = undefined; };
+// Where a rider is on the road, me too (net.at), as far as we know: metres.
+export function where(id) {
+  if (id === net.you) return net.at;
+  const s = spots.get(id);
+  return s && performance.now() - s.at < 8000 ? s.d : undefined;
+}

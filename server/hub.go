@@ -21,9 +21,11 @@ import (
 
 const (
 	maxRooms    = 300
-	maxRiders   = 8         // a call is a connection between every two
-	maxMessage  = 400 << 10 // a long GPX route is the largest
-	maxConnsIP  = 24
+	defRiders   = 16               // riders to a room, unless MAX_RIDERS says otherwise,
+	mostRiders  = 24               // ... up to this: the call connects each to at most 8 (call.js)
+	maxWatchers = 4                // who watch or coach, without a place on the road
+	maxMessage  = 400 << 10        // a long GPX route is the largest
+	maxConnsIP  = 40               // a club in one hall shares one address: its riders, watchers and a tab or two
 	msgRate     = 30               // messages a second, for one connection
 	missesPer   = 10 * time.Minute // wrong codes are counted over this long
 	maxMisses   = 25               // ... and this many is guessing
@@ -40,6 +42,9 @@ type hub struct {
 }
 
 func newHub(cfg config) *hub {
+	if cfg.Riders == 0 {
+		cfg.Riders = defRiders
+	}
 	return &hub{cfg: cfg, rooms: map[string]*room{}, conns: map[string]int{}, misses: map[string][]time.Time{}}
 }
 

@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -86,6 +87,7 @@ type config struct {
 	Origins                []string       // ORIGINS: other sites that may connect, comma-separated
 	Endurain               string         // ENDURAIN_URL: the Endurain rides may be sent to
 	IOSApp                 string         // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
+	Riders                 int            // MAX_RIDERS: riders to a room, see riders
 }
 
 func fromEnv() config {
@@ -95,6 +97,7 @@ func fromEnv() config {
 		Mapillary: os.Getenv("MAPILLARY_TOKEN"), Google: os.Getenv("GOOGLE_MAPS_KEY"),
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
 		Endurain: address(os.Getenv("ENDURAIN_URL")), IOSApp: address(os.Getenv("IOS_APP_URL")),
+		Riders: riders(os.Getenv("MAX_RIDERS")),
 	}
 	if os.Getenv("ENDURAIN_URL") != "" && c.Endurain == "" {
 		log.Printf("ENDURAIN_URL is not an http(s) address; Endurain is off")
@@ -116,6 +119,23 @@ func off(v string) bool {
 		return true
 	}
 	return false
+}
+
+// riders: how many ride in one room, MAX_RIDERS; 16 when it is not set, and
+// never more than 24, as more phones in one call do not keep up.
+func riders(v string) int {
+	if v = strings.TrimSpace(v); v == "" {
+		return defRiders
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 2 || n > mostRiders {
+		n = min(mostRiders, max(2, n))
+		if err != nil {
+			n = defRiders
+		}
+		log.Printf("MAX_RIDERS: %q is not 2 to %d; %d it is", v, mostRiders, n)
+	}
+	return n
 }
 
 // stuns are the STUN servers a call starts with, which see each caller's
@@ -181,7 +201,8 @@ func routes(h *hub, web fs.FS) http.Handler {
 			mapillary = h.cfg.Mapillary
 		}
 		writeJSON(w, map[string]any{"strava": h.cfg.StravaID != "" && h.cfg.StravaSecret != "", "photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
-			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ios": h.cfg.IOSApp, "version": version})
+			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ios": h.cfg.IOSApp, "version": version,
+			"riders": h.cfg.Riders, "watchers": maxWatchers})
 	})
 	newStrava(h.cfg).routes(mux)
 	(&endurain{base: h.cfg.Endurain}).routes(mux)

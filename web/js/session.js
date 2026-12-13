@@ -23,8 +23,9 @@ export const gearOf = g => 1.12 ** g;
 export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg);
 export const myMaxHr = () => me.maxhr || (me.age ? W.tanaka(me.age) : 185);
 export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
-// est: the FTP is a guess, for the coach and the others to know.
-export const profile = () => ({ name: me.name || '?', ftp: myFtp(), est: !me.ftp, maxhr: myMaxHr(), color: me.color, ready: sensors.ready });
+// est: the FTP is a guess, for the coach and the others to know; the
+// threshold heart rate for a ceiling of it; watch: no place on the road.
+export const profile = () => ({ name: me.name || '?', ftp: myFtp(), est: !me.ftp, maxhr: myMaxHr(), lthr: myLthr(), color: me.color, ready: sensors.ready, ...(net.watch ? { watch: true } : {}) });
 
 export class Session {
   // plan: {workout, route, even, together, bots}; route: unpacked, or null for the open road.
@@ -130,12 +131,12 @@ export class Session {
   // the back of the group. False until we know where they are.
   #place() {
     if (this.ride.d != null) return true;
-    if (!this.solo && this.room.riders.length > 1 && !this.others.length && this.wait === 0 && this.now() - this.begins > 1500) {
+    if (!this.solo && this.room.riders.filter(r => !r.watch).length > 1 && !this.others.length && this.wait === 0 && this.now() - this.begins > 1500) {
       this.looked = (this.looked || 0) + 1;
       if (this.looked < 30) return false;
     }
     const riding = this.others.filter(o => o.d > 60);
-    const line = this.room.riders.filter(r => !r.bot);
+    const line = this.room.riders.filter(r => !r.bot && !r.watch);
     const i = Math.max(0, line.findIndex(r => r.id === this.you));
     this.ride.d = this.company ? 7.7 : riding.length ? Math.max(this.from, Math.min(...riding.map(o => o.d)) - 3) : this.from || 8 + (line.length - 1 - i) * 2.3;
     return true;
@@ -163,10 +164,12 @@ export class Session {
     this.secs += (t - (this.lastSec || t)) / 1000;
     this.lastSec = t;
     while (this.secs >= 1) { this.secs -= 1; this.#second(s); }
-    if (!this.solo && t - (this.told || 0) > 240) {
+    // Where I am and what I do, my target too, for the coach; not who watches.
+    if (!this.solo && t - (this.told || 0) > 240 && !this.room.riders.find(r => r.id === this.you)?.watch) {
       this.told = t;
       const r = this.ride;
-      net.send({ t: 'pos', p: [round(r.d, 2), round(r.v, 2), round(r.speed, 2), Math.round(s.power || 0), Math.round(s.cadence || 0), Math.round(s.hr || 0), (r.off ? 1 : 0) | (r.passing ? 2 : 0)] });
+      net.at = r.d;
+      net.send({ t: 'pos', p: [round(r.d, 2), round(r.v, 2), round(r.speed, 2), Math.round(s.power || 0), Math.round(s.cadence || 0), Math.round(s.hr || 0), (r.off ? 1 : 0) | (r.passing ? 2 : 0), this.aim || 0] });
     }
   }
 
@@ -174,6 +177,7 @@ export class Session {
 
   #second(s) {
     const goal = this.target();
+    this.aim = Math.round(goal.watts);
     this.hr.tick(s.hr, goal.hr);
     const effort = (s.power || 0) / myFtp();
     this.avg = this.avg === null ? (effort || null) : this.avg + (effort - this.avg) / 60;
@@ -226,7 +230,7 @@ export class Session {
     clearInterval(this.timer);
     sensors.drive({ grade: 0, kg: me.kg, cf: 1 });
     const test = this.test || !!this.why ? { test: true, ...(this.testOff ? { off: this.testOff } : {}), ...(this.watch?.top ? { top: true } : {}) } : {};
-    return keep(this.rec, { lead: this.leadSecs, ...test, partners: this.room?.riders.filter(r => r.id !== this.you && !r.bot).map(r => r.name) || [] });
+    return keep(this.rec, { lead: this.leadSecs, ...test, partners: this.room?.riders.filter(r => r.id !== this.you && !r.bot && !r.watch).map(r => r.name) || [] });
   }
 }
 

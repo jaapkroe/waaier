@@ -53,12 +53,15 @@ type desc struct {
 // profile is what a rider shows the others: what the coach needs to set
 // targets. The weight stays on the phone.
 type profile struct {
-	Name  string `json:"name"`
-	Ftp   int    `json:"ftp"`
-	Est   bool   `json:"est,omitempty"` // the FTP is a guess from level and weight
-	MaxHr int    `json:"maxhr"`
-	Color int    `json:"color"`
-	Ready bool   `json:"ready"` // a trainer is connected
+	Name  string  `json:"name"`
+	Ftp   int     `json:"ftp"`
+	Est   bool    `json:"est,omitempty"` // the FTP is a guess from level and weight
+	MaxHr int     `json:"maxhr"`
+	Lthr  int     `json:"lthr,omitempty"` // the threshold heart rate, for a ceiling of it (clock.Lt)
+	Own   float64 `json:"own,omitempty"`  // the rider's own level in a workout, on top of the coach's
+	Color int     `json:"color"`
+	Ready bool    `json:"ready"`           // a trainer is connected
+	Watch bool    `json:"watch,omitempty"` // watches or coaches: no place on the road
 }
 
 func (p *profile) clean() {
@@ -77,6 +80,12 @@ func (p *profile) clean() {
 	p.Name = name
 	p.Ftp = min(600, max(50, p.Ftp))
 	p.MaxHr = min(230, max(100, p.MaxHr))
+	if p.Lthr != 0 {
+		p.Lthr = min(220, max(80, p.Lthr))
+	}
+	if p.Own != 0 {
+		p.Own = clamp(p.Own, 0.8, 1.2)
+	}
 	p.Color = min(7, max(0, p.Color))
 }
 
@@ -151,12 +160,13 @@ type room struct {
 	routeV int
 	clock  clock
 	empty  time.Time
-	locked bool            // nobody new comes in
-	out    map[string]bool // the persons and places put out, who may not come back
+	locked bool               // nobody new comes in
+	out    map[string]bool    // the persons and places put out, who may not come back
+	adjP   map[string]float64 // each person's own level (clock.Adj), from ride to ride
 }
 
 func newRoom(h *hub, code string) *room {
-	return &room{hub: h, code: code, phase: "lobby", plan: json.RawMessage("{}"), clock: clock{Level: 1}, empty: time.Now(), out: map[string]bool{}}
+	return &room{hub: h, code: code, phase: "lobby", plan: json.RawMessage("{}"), clock: clock{Level: 1}, empty: time.Now(), out: map[string]bool{}, adjP: map[string]float64{}}
 }
 
 func (r *room) byID(id string) *rider {
@@ -287,7 +297,54 @@ func (r *room) here(person string) *rider {
 // remove takes a place away; who asked for it hears no.
 func (r *room) remove(p *rider) {
 	r.riders = slices.DeleteFunc(r.riders, func(o *rider) bool { return o == p })
+	delete(r.clock.Adj, p.ID)
 	p.refuse()
+}
+
+// limit: how many riders there may be, or watchers (watch).
+func (r *room) limit(watch bool) int {
+	if watch {
+		return maxWatchers
+	}
+	return r.hub.cfg.Riders
+}
+
+// count: the places of riders, or of watchers.
+func (r *room) count(watch bool) int {
+	n := 0
+	for _, p := range r.riders {
+		if p.Watch == watch {
+			n++
+		}
+	}
+	return n
+}
+
+// kind: a place may become a rider's or a watcher's when there is room for
+// one more of that; else it stays what it was.
+func (r *room) kind(p *rider, watch bool) bool {
+	if watch == p.Watch || r.count(watch) < r.limit(watch) {
+		return watch
+	}
+	return p.Watch
+}
+
+// seat: room for one more rider or watcher; full, the place of the one of
+// that kind who is away longest, a while, goes to them.
+func (r *room) seat(watch bool, now time.Time) bool {
+	if r.count(watch) < r.limit(watch) {
+		return true
+	}
+	var long *rider
+	for _, o := range r.riders {
+		if o.Watch == watch && !o.On && now.Sub(o.away) > freeAfter && (long == nil || o.away.Before(long.away)) {
+			long = o
+		}
+	}
+	if long != nil {
+		r.remove(long)
+	}
+	return long != nil
 }
 
 // refuse: the one who asked for this place does not get it.
@@ -374,7 +431,7 @@ func (c *client) handle(m *message) {
 	o := r.byID(m.ID) // the rider a message is about
 	switch m.T {
 	case "pos": // several times a second, so first; nobody hears it before the next tick
-		if len(m.P) == 7 && r.phase == "ride" {
+		if (len(m.P) == 7 || len(m.P) == 8) && r.phase == "ride" && !p.Watch {
 			p.pos, p.posAt, p.fresh = m.P, time.Now(), true
 		}
 		return
@@ -398,7 +455,11 @@ func (c *client) handle(m *message) {
 			return
 		}
 		m.Rider.clean()
+		m.Rider.Watch = r.kind(p, m.Rider.Watch)
 		p.profile = *m.Rider
+		if p.Watch {
+			p.pos = nil // off the road
+		}
 	case "plan":
 		if !boss || len(m.Plan) == 0 || len(m.Plan) > maxPlan || m.Plan[0] != '{' {
 			return
@@ -439,6 +500,7 @@ func (c *client) handle(m *message) {
 		for _, q := range slices.Clone(r.riders) {
 			if q.person == o.person {
 				r.out[q.key] = true
+				delete(r.adjP, q.person)
 				r.remove(q)
 				if q.client != nil {
 					q.client.fail("out")
@@ -480,7 +542,8 @@ func (c *client) handle(m *message) {
 		}
 		r.phase = "ride"
 		r.ride++
-		r.clock = clock{At: time.Now().Add(countdown).UnixMilli(), Run: true, Level: 1}
+		// Each one's own level stays, from ride to ride.
+		r.clock = clock{At: time.Now().Add(countdown).UnixMilli(), Run: true, Level: 1, Adj: r.clock.Adj}
 		for _, o := range r.riders {
 			o.pos = nil
 		}
@@ -489,8 +552,8 @@ func (c *client) handle(m *message) {
 			return
 		}
 		r.phase = "lobby"
-	case "clock":
-		if !r.leads(p) || r.phase != "ride" || !r.turn(m) {
+	case "clock": // in the ride; a rider's own level before it too
+		if !r.leads(p) || r.phase != "ride" && m.Op != "adj" || !r.turn(m) {
 			return
 		}
 	case "leave":
@@ -528,14 +591,20 @@ func (r *room) turn(m *message) bool {
 		} else if m.X > 0 {
 			k.Lt = clamp(m.X, 0.5, 1.2)
 		}
-	case "adj":
-		if r.byID(m.ID) == nil {
+	case "adj": // the person's, for the rides to come too
+		o := r.byID(m.ID)
+		if o == nil {
 			return false
 		}
 		if k.Adj == nil {
 			k.Adj = map[string]float64{}
 		}
 		k.Adj[m.ID] = clamp(m.X, 0.5, 1.5)
+		r.adjP[o.person] = k.Adj[m.ID]
+		if k.Adj[m.ID] == 1 {
+			delete(k.Adj, m.ID)
+			delete(r.adjP, o.person)
+		}
 	default:
 		return false
 	}
@@ -552,6 +621,10 @@ func (r *room) routeMsg() []byte {
 
 // rename: a place goes to another person, and its roles with it.
 func (r *room) rename(from, to string) {
+	if x, ok := r.adjP[from]; ok {
+		delete(r.adjP, from)
+		r.adjP[to] = x
+	}
 	if r.hostP == from {
 		r.hostP = to
 	}
@@ -631,21 +704,12 @@ func (c *client) join(m *message) {
 			c.send(map[string]any{"t": "away", "away": same})
 			return
 		}
-		if len(r.riders) >= maxRiders {
-			// Full: the place of who is longest away, a while, is for the newcomer.
-			var long *rider
-			for _, o := range r.riders {
-				if !o.On && now.Sub(o.away) > freeAfter && (long == nil || o.away.Before(long.away)) {
-					long = o
-				}
-			}
-			if long == nil {
-				c.send(map[string]any{"t": "error", "code": "full", "away": r.awayList("")})
-				return
-			}
-			r.remove(long)
+		if !r.seat(m.Rider.Watch, now) {
+			// Full; there may be room to watch, or one who is away is me.
+			c.send(map[string]any{"t": "error", "code": "full", "away": r.awayList(""), "max": r.hub.cfg.Riders, "watch": !m.Rider.Watch && r.count(true) < maxWatchers})
+			return
 		}
-		p = &rider{ID: randomHex(4), key: randomHex(16)}
+		p = &rider{ID: randomHex(4), key: randomHex(16), profile: profile{Watch: m.Rider.Watch}}
 		p.person = cmp.Or(person, p.key)
 		r.riders = append(r.riders, p)
 	} else if old := p.client; old != nil {
@@ -656,7 +720,14 @@ func (c *client) join(m *message) {
 		p.person = person
 	}
 	p.refuse() // back on its own screen
+	m.Rider.Watch = r.kind(p, m.Rider.Watch)
 	p.profile, p.client, p.On, p.Call = *m.Rider, c, true, nil
+	if x, ok := r.adjP[p.person]; ok { // their level, from an earlier ride here
+		if r.clock.Adj == nil {
+			r.clock.Adj = map[string]float64{}
+		}
+		r.clock.Adj[p.ID] = x
+	}
 	if r.host == "" {
 		r.host, r.hostP = p.ID, p.person
 	}

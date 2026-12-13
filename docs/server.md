@@ -7,14 +7,14 @@ says what a message is.
 | From the phone | |
 |---|---|
 | `join {code, key, person, rider, as, new}` | into a room; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes; `new`: no, someone new |
-| `me {rider}` | name, FTP (`est` when it is a guess), maximum heart rate, colour, trainer ready. No weight |
+| `me {rider}` | name, FTP (`est` when it is a guess), maximum and threshold heart rate (`lthr`), colour, trainer ready, `own`: the rider's own level in a workout on top of the coach's (0.8 to 1.2), `watch`: watches or coaches, no place on the road (when there is room for that). No weight |
 | `plan`, `route`, `coach {id}`, `start`, `stop` | host or coach. `coach` hands the role over, or with no `id` takes it away |
 | `host {id}` | the host hands the role over, to a rider who is here |
 | `free {id}`, `kick {id}` | host or coach: frees the place of a rider who is away; puts a person out, every place of theirs, not to come back. Not yourself, not the host |
 | `lock`, `unlock` | host or coach: nobody new comes in; who was there still comes back |
 | `let {id, ok}` | host or coach: yes or no to who asks for that place (`as`) |
-| `clock {op, x, id}` | the coach, or the host without one: `run` `pause` `seek` `level` `rpm` `hr` `lt` `adj`. `hr` is a ceiling of each one's maximum heart rate, `lt` of their threshold; one at a time |
-| `pos {p}` | 4 a second: metres, legs' speed, speed, watts, rpm, bpm, flags (1 dropping back, 2 passing) |
+| `clock {op, x, id}` | the coach, or the host without one: `run` `pause` `seek` `level` `rpm` `hr` `lt` `adj`. `hr` is a ceiling of each one's maximum heart rate, `lt` of their threshold; one at a time. `adj`, one rider's own level, also before the start: it is the person's, and stays from ride to ride in the room |
+| `pos {p}` | 4 a second: metres, legs' speed, speed, watts, rpm, bpm, flags (1 dropping back, 2 passing), and the rider's own target in watts (0 without one; an older app leaves it out). Not from who watches |
 | `call`, `rtc` | who is in the call, and the WebRTC descriptions, as in jannie |
 | `leave`, `ping` | |
 
@@ -26,15 +26,41 @@ says what a message is.
 | `room` | everything about the room, after every change; a place someone asks for has their name in `ask` |
 | `route` | the route, when it changes |
 | `pack` | everyone's last `pos` and its age in ms, 4 a second |
-| `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away), `out`, `elsewhere` (your place is taken up on another screen), `refused` |
+| `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away; `full` with `max`, the riders a room takes, and `watch` when there is room to watch), `out`, `elsewhere` (your place is taken up on another screen), `refused` |
 
 The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
 
-Limits: 8 riders to a room (a call is a connection between every two), 300
-rooms, 30 messages a second, 25 wrong codes in 10 minutes, 24 connections
-from one address. A place is kept for 30 minutes; in a full room, the place
-of who has been away longest, over 2 minutes, goes to a newcomer.
+Limits: 16 riders to a room (`MAX_RIDERS`, 2 to 24), and 4 who watch; 300
+rooms, 30 messages a second, 25 wrong codes in 10 minutes, 40 connections
+from one address (a club in one hall is one address). A place is kept for 30
+minutes; in a full room, the place of who has been away longest, over 2
+minutes, goes to a newcomer (a watcher's to a watcher). `GET /api/config`
+says the two limits (`riders`, `watchers`).
+
+**Watching.** A coach who does not ride, or someone who looks on, takes no
+place on the road: `watch` in the rider's profile, at `join` or later with
+`me`. Watchers have places of their own, four; a place becomes a rider's or
+a watcher's only when there is room for one more of that, else it stays
+what it was. They are in the call, but send no `pos`, so nobody sees them on
+the road. A newcomer to a room full of riders hears so (`full`, with
+`watch`), and may come in to watch.
+
+**The call in a large group.** Sound and video go from device to device,
+a connection between every two, and a phone keeps up with about 8. So with
+more in the call each device connects to at most 8 others (`web/js/engine/mesh.js`):
+it picks the coach first, then, in the ride, the riders nearest to it on the
+road (from `pack`), else the first in the room; two connect when each picks
+the other, which both work out alike. The coach picks 16, to be heard by
+most: a coach of a large group had best use a laptop. The others ride on
+the road and in the list without video, and the app says why. In the ride
+the choice is made again every 10 s.
+
+**What the coach sees.** Of each rider: the FTP (and whether it is a guess),
+the maximum and threshold heart rate and their own level (`room`), their
+watts, cadence, heart rate and own target now (`pack`), and the level the
+coach set for them (`clock.adj`). The rest, as the share of the FTP, each
+phone works out.
 
 **Places and roles.** A place is a tab's: its key is in the tab's
 `sessionStorage`, so two tabs are two riders and a reload keeps its place.

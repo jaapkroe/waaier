@@ -114,11 +114,11 @@ const sameRoute = r => !r.routeV || r.routeV === net.routeV;
 net.on('route', () => { if (net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) { start(false, net.room.plan, unpack(net.route)); was = { ride: net.room.ride, phase: 'ride' }; } shown?.refresh?.(); });
 net.on('rtc', m => call.rtc(m));
 net.on('lost', () => note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.'), { ms: 6000, kind: 'bad' }));
-net.on('error', ({ code, was: inRoom, away, room }) => {
+net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
   document.querySelectorAll('dialog').forEach(d => d.close()); // waiting for a yes, too
   note({
     unknown: T('Deze code bestaat niet (meer). Vraag je groep om een nieuwe.', 'That code does not exist (any more). Ask your group for a new one.'),
-    full: T('De groep is vol: 8 rijders is het maximum.', 'The group is full: 8 riders is the maximum.'),
+    full: T(`De groep is vol: ${max || 16} rijders is het maximum.`, `The group is full: ${max || 16} riders is the maximum.`),
     locked: T('De groep is op slot: er kan niemand nieuw bij.', 'The group is locked: nobody new can join.'),
     slow: T('Te vaak een verkeerde code. Probeer het over 10 minuten weer.', 'Too many wrong codes. Try again in 10 minutes.'),
     elsewhere: T('Je rijdt nu mee op een ander scherm.', 'You joined on another screen.'),
@@ -128,8 +128,9 @@ net.on('error', ({ code, was: inRoom, away, room }) => {
   if (inRoom) call.hangup(false);
   if (app.session && !app.session.solo) finish();
   else if (app.screen !== 'home') go('home');
-  // Full or locked: one of those away may be me, on another screen.
-  if (away.length && app.screen === 'home') awaySheet(room, away, code);
+  // Full or locked: one of those away may be me, on another screen; or
+  // there is room to watch.
+  if ((away.length || watch) && app.screen === 'home') awaySheet(room, away, code, watch);
 });
 
 let ready = false;

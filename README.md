@@ -7,11 +7,14 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/home.png" width="190" alt="Home: a signpost on a red cycle path"> | <img src="docs/screenshots/training.png" width="190" alt="A workout with three riders"> | <img src="docs/screenshots/route.png" width="420" alt="Riding a route with two others"> |
 
-- **Together**: start a group, share the link, up to 8 riders. Sound and video
-  go straight from device to device, end-to-end encrypted, with a safety code
-  to compare.
-- **A coach**: makes it harder or easier for everyone or for one rider, goes
-  to the next step, sets a cadence, caps the heart rate. The coach need not ride.
+- **Together**: start a group, share the link, up to 16 riders, and four who
+  watch or coach without riding. Sound and video go straight from device to
+  device, end-to-end encrypted, with a safety code to compare; in a large
+  group each phone calls the coach and the 8 nearest on the road.
+- **A coach**: makes it harder or easier for everyone or for one rider (before
+  the start too, and it stays from ride to ride), goes to the next step, sets
+  a cadence, caps the heart rate. Sees each rider's FTP, and whether it is a
+  guess. The coach need not ride.
 - **Places and roles**: who drops out comes back to their place and role,
   also on another screen when a phone dies. The host or coach hands a role
   over, frees a place, puts someone out, or locks the group.
