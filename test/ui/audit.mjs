@@ -156,6 +156,10 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Stop', { exact: true }); await tap('Stop de rit voor iedereen');
   await tap('De groep na de rit'); await page.locator('dialog .gsum').waitFor(); await see('group-after'); await page.keyboard.press('Escape');
   await jo.waitForSelector('.lobby'); await jo.getByRole('button', { name: /Geen coach/ }).click(); await look(jo, 'lead');
+  // One put out, and who may come back.
+  await tap('Terug'); await page.waitForSelector('.lobby');
+  await page.locator('.rider', { hasText: 'Christiaan' }).click(); await tap('Uit de groep zetten'); await tap('Ja, zet Christiaan eruit');
+  await page.getByRole('button', { name: 'Christiaan mag terug' }).waitFor(); await see('out');
   errors = errors.concat(r.errors, mate.errors, ...friends.map(f => f.errors));
   for (const f of [...friends, mate, r]) await f.ctx.close();
 

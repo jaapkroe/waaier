@@ -153,6 +153,8 @@ export function lobby(app) {
     const r = net.room;
     if (!r) return;
     const boss = r.host === net.you || r.coach === net.you;
+    // What stays of a club is its own host's and coach's, not one's who stands in.
+    const keeps = boss && !r.stands?.includes(net.you);
     if (boss && !r.plan.mode && !asked) {
       asked = true;
       const was = store.get('plan') || DEFAULT;
@@ -172,19 +174,24 @@ export function lobby(app) {
         h('div', { class: 'col' },
           h('div', { class: 'board invite' }, h('span', { class: 'grow' }, h('small', {}, r.club ? T('Vaste link van de club', 'The club’s fixed link') : T('Code om mee te doen', 'Code to join')),
             r.club ? h('strong', { class: 'code club' }, r.club) : h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)), btn(T('Deel link', 'Share link'), () => share(location.origin + net.path()), { ic: 'share', cls: 'go' })),
-          r.club ? clubBoard(r, boss) : boss && btn(T('Maak er een vaste clublink van', 'Make it a fixed club link'), clubSheet, { ic: 'link', cls: 'wide quiet' }),
+          r.club ? clubBoard(r, keeps) : boss && btn(T('Maak er een vaste clublink van', 'Make it a fixed club link'), clubSheet, { ic: 'link', cls: 'wide quiet' }),
+          boss && !keeps && h('p', { class: 'hint' }, T('Je neemt het over tot de host van de club er is. De vaste tijd, de open rit, meerijden en wie eruit moet, laat je aan de club zelf.',
+            'You stand in until the club’s host is here. The fixed time, the open ride, riding along and who must leave are for the club itself.')),
           // Two groups, one coach: this one rides along with another, or others with this one.
-          r.follows ? followBoard(r, boss) : boss && !r.trail?.length && btn(T('Rij mee met een andere groep', 'Ride along with another group'), followSheet, { ic: 'link', cls: 'wide quiet' }),
+          r.follows ? followBoard(r, keeps) : keeps && !r.trail?.length && btn(T('Rij mee met een andere groep', 'Ride along with another group'), followSheet, { ic: 'link', cls: 'wide quiet' }),
           (r.trail || []).map(t => h('p', { class: 'hint' }, trailText(t))),
           h('div', { class: 'echelon' }, r.riders.map((p, i) => riderRow(p, i, r, boss))),
           r.riders.filter(p => p.ask).map(p => h('p', { class: 'hint' },
             T(`${p.ask} vraagt om de plek van ${p.name}, op een ander scherm.`, `${p.ask} asks for ${p.name}’s place, on another screen.`))),
+          // Who was put out, this time: the host or coach may let them back.
+          keeps && r.out?.length > 0 && h('div', { class: 'board' }, h('b', {}, T('Uit de groep gezet', 'Removed from the group')),
+            r.out.map(k => h('div', { class: 'field' }, h('span', {}, k.name), btn(T('Mag terug', 'May come back'), () => net.send({ t: 'unkick', id: k.id }), { cls: 'quiet', 'aria-label': T(`${k.name} mag terug`, `${k.name} may come back`) })))),
           r.riders.length < 2 && h('p', { class: 'hint' }, T('Je bent de eerste. Deel de link, dan sluiten de anderen achter je aan.', 'You are the first. Share the link and the others line up behind you.')),
           // Once the others are there: nobody new.
           boss ? (r.riders.length > 1 || r.locked) && h('div', { class: 'board' }, lockToggle(r))
             : r.locked && h('p', { class: 'hint' }, T('De groep is op slot: er komt niemand nieuw bij.', 'The group is locked: nobody new joins.')),
           // Open: on everyone's home screen, to join without a code.
-          app.config.open && (boss ? h('div', { class: 'board' }, openToggle(r))
+          app.config.open && (keeps ? h('div', { class: 'board' }, openToggle(r))
             : r.open && h('p', { class: 'hint' }, T('Open rit: iedereen op deze server ziet de groep, en kan meedoen.', 'Open ride: everyone on this server sees the group, and can join.'))),
           callRow(),
           // A phone beside the laptop: big numbers, and the call from there.
@@ -308,9 +315,9 @@ export function seatActs(r, p, close) {
     r.host === net.you && !mine && p.on && btn(T(`Maak ${p.name} host`, `Make ${p.name} the host`), () => say({ t: 'host', id: p.id }), { cls: 'wide' }),
     !p.on ? [btn(T('Plek vrijgeven', 'Free the place'), () => say({ t: 'free', id: p.id }), { ic: 'trash', cls: 'wide' }),
       h('p', { class: 'hint' }, T(`Komt ${p.name} terug, dan als nieuwe rijder.`, `If ${p.name} comes back, it is as a new rider.`))]
-      : !mine && p.id !== r.host && btn(T('Uit de groep zetten', 'Remove from the group'), () => sheet(T(`${p.name} uit de groep zetten?`, `Remove ${p.name}?`), (_, back) => [
-        h('p', {}, T(`${p.name} kan dan niet meer terug in deze groep. Zet de groep ook op slot, dan komt er niemand nieuw bij.`,
-          `${p.name} then cannot come back into this group. Lock the group too, and nobody new joins.`)),
+      : !mine && p.id !== r.host && !r.stands?.includes(net.you) && btn(T('Uit de groep zetten', 'Remove from the group'), () => sheet(T(`${p.name} uit de groep zetten?`, `Remove ${p.name}?`), (_, back) => [
+        h('p', {}, T(`${p.name} kan dan niet meer terug in deze groep, tot je het weer toestaat. Zet de groep ook op slot, dan komt er niemand nieuw bij.`,
+          `${p.name} then cannot come back into this group, until you allow it again. Lock the group too, and nobody new joins.`)),
         btn(T('Nee, laat maar', 'No, leave it'), back, { cls: 'wide big' }),
         btn(T(`Ja, zet ${p.name} eruit`, `Yes, remove ${p.name}`), () => { back(); say({ t: 'kick', id: p.id }); }, { cls: 'wide danger' }),
       ]), { cls: 'wide danger' }),

@@ -110,6 +110,12 @@ type when struct {
 	Min int `json:"min"`
 }
 
+// kicked is one put out, as the room shows it: their name, not their keys.
+type kicked struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 type desc struct {
 	Type string `json:"type"`
 	SDP  string `json:"sdp"`
@@ -231,7 +237,8 @@ type room struct {
 	clock  clock
 	empty  time.Time
 	locked bool               // nobody new comes in
-	out    map[string]bool    // the persons and places put out, who may not come back
+	out    map[string]string  // the persons and places put out, who may not come back: by whose kick
+	kicked []kicked           // ... who they are, for the host or coach to let back (unkick)
 	adjP   map[string]float64 // each person's own level (clock.Adj), from ride to ride
 	club   string             // a club's name: at /c/<name>, and it stays when empty
 	fixed  bool               // ... for good: of CLUBS
@@ -249,7 +256,7 @@ type room struct {
 }
 
 func newRoom(h *hub, code string) *room {
-	return &room{hub: h, code: code, phase: "lobby", plan: json.RawMessage("{}"), clock: clock{Level: 1, Own: ownLimit}, empty: time.Now(), out: map[string]bool{}, adjP: map[string]float64{}, nay: map[string]time.Time{}}
+	return &room{hub: h, code: code, phase: "lobby", plan: json.RawMessage("{}"), clock: clock{Level: 1, Own: ownLimit}, empty: time.Now(), out: map[string]string{}, adjP: map[string]float64{}, nay: map[string]time.Time{}}
 }
 
 func (r *room) byID(id string) *rider {
@@ -266,7 +273,7 @@ func (r *room) state() []byte {
 	return mustJSON(map[string]any{"t": "room", "now": time.Now().UnixMilli(), "room": map[string]any{
 		"code": r.code, "riders": r.riders, "host": r.host, "coach": r.coach, "phase": r.phase, "ride": r.ride,
 		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "locked": r.locked, "club": r.club, "when": r.when,
-		"open": r.open, "follows": r.leadAs, "trail": r.trailList(), "sums": r.sums,
+		"open": r.open, "follows": r.leadAs, "trail": r.trailList(), "sums": r.sums, "out": r.kicked, "stands": r.stands(),
 	}})
 }
 
@@ -392,15 +399,37 @@ func (r *room) roles(now time.Time) bool {
 
 // sleep: a club's room that everyone left keeps its name, plan, route, time
 // and roles (hostP, coachP) and each one's level for the next ride, and lets
-// the places go; it wakes when someone comes (join).
+// the places go; it wakes when someone comes (join). Who was put out, was
+// so for this time: they may come next time.
 func (r *room) sleep() {
 	for _, p := range r.riders {
 		p.refuse()
 		p.unmate()
 	}
 	r.riders, r.phase, r.locked, r.idle, r.sums = nil, "lobby", false, true, nil
+	r.out, r.kicked = map[string]string{}, nil
 	r.clock = clock{Level: 1, Own: ownLimit}
 	r.publish() // for who follows it
+}
+
+// keeps: may this rider change what stays of a club: its time, the list of
+// open rides, riding along, who is out? Its own host or coach (hostP,
+// coachP, or whom they handed it to), not one who stands in for them now,
+// who may have come first by chance. In another room, the host or coach.
+func (r *room) keeps(p *rider) bool {
+	boss := p.ID == r.host || p.ID == r.coach
+	return boss && (r.club == "" || p.person == r.hostP || p.person == r.coachP)
+}
+
+// stands: the host and coach who only stand in, in a club (keeps), for the app.
+func (r *room) stands() []string {
+	var out []string
+	for _, id := range []string{r.host, r.coach} {
+		if p := r.byID(id); p != nil && !r.keeps(p) && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // here: a place of this person that is here now.
@@ -618,7 +647,7 @@ func (c *client) handle(m *message) {
 			return
 		}
 		r.coach = m.ID
-		if mine || r.coachP == "" {
+		if mine || r.coachP == "" && r.club == "" { // in a club, who stands in makes a coach for now
 			r.coachP = ""
 			if o != nil {
 				r.coachP = o.person
@@ -648,13 +677,15 @@ func (c *client) handle(m *message) {
 		}
 		r.remove(o)
 		r.roles(time.Now())
-	case "kick": // out, every place of that person, and they may not come back
-		if h := r.byID(r.host); !boss || o == nil || o.person == p.person || o.person == r.hostP || h != nil && o.person == h.person {
+	case "kick": // out, every place of that person, and they may not come back, this time
+		if h := r.byID(r.host); !r.keeps(p) || o == nil || o.person == p.person || o.person == r.hostP || h != nil && o.person == h.person {
 			return
 		}
+		k := kicked{ID: randomHex(4), Name: o.Name}
+		r.kicked = append(r.kicked, k)
 		for _, q := range slices.Clone(r.riders) {
 			if q.person == o.person {
-				r.out[q.key] = true
+				r.out[q.key] = k.ID
 				delete(r.adjP, q.person)
 				r.remove(q)
 				if q.client != nil {
@@ -663,9 +694,19 @@ func (c *client) handle(m *message) {
 				q.client, q.On = nil, false
 			}
 		}
-		r.out[o.person] = true
+		r.out[o.person] = k.ID
 		r.forget(o.person)
 		r.roles(time.Now())
+	case "unkick": // who was put out may come back
+		if !r.keeps(p) {
+			return
+		}
+		for x, id := range r.out {
+			if id == m.ID {
+				delete(r.out, x)
+			}
+		}
+		r.kicked = slices.DeleteFunc(r.kicked, func(k kicked) bool { return k.ID == m.ID })
 	case "club": // the room becomes a club's, under a name of its own that stays
 		if !boss || r.club != "" {
 			return
@@ -686,17 +727,17 @@ func (c *client) handle(m *message) {
 		}
 		r.club = name
 	case "when": // a club's ride each week, or none
-		if !boss || r.club == "" || m.When != nil && (m.When.Day < 0 || m.When.Day > 6 || m.When.Min < 0 || m.When.Min >= 24*60) {
+		if !r.keeps(p) || r.club == "" || m.When != nil && (m.When.Day < 0 || m.When.Day > 6 || m.When.Min < 0 || m.When.Min >= 24*60) {
 			return
 		}
 		r.when = m.When
 	case "open": // on the list of open rides, or off it; never when the server says no
-		if !boss || r.hub.cfg.NoOpen {
+		if !r.keeps(p) || r.hub.cfg.NoOpen {
 			return
 		}
 		r.open = m.Ok
 	case "follow": // the plan, route, ride and clock of another room, whose coach leads both; no code: no more
-		if !boss {
+		if !r.keeps(p) {
 			return
 		}
 		if m.Code == "" {
@@ -1068,7 +1109,7 @@ func (c *client) join(m *message) {
 		r.idle = false
 		go r.run()
 	}
-	if r.out[person] || r.out[m.Key] {
+	if r.out[person] != "" || r.out[m.Key] != "" {
 		c.fail("out")
 		return
 	}
@@ -1100,7 +1141,9 @@ func (c *client) join(m *message) {
 		return
 	}
 	if p == nil {
-		if r.locked {
+		// The host's and the coach's own come in, also when it is locked: a
+		// club's that slept has no places, and one who stood in may lock it.
+		if own := person != "" && (person == r.hostP || person == r.coachP); r.locked && !own {
 			c.send(map[string]any{"t": "error", "code": "locked", "away": r.awayList("")})
 			return
 		}

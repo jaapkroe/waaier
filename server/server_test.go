@@ -56,6 +56,8 @@ type view struct {
 		Follows                  string
 		Trail                    []trailer
 		Sums                     []sum
+		Out                      []kicked
+		Stands                   []string
 	}
 	Away  []map[string]string
 	Name  string
@@ -1137,6 +1139,70 @@ func TestClubNames(t *testing.T) {
 	if h.clubs != maxClubs || h.find("club-050") != nil {
 		t.Errorf("%d clubs", h.clubs)
 	}
+}
+
+// In a club, what stays of it (its time, the list of open rides, riding
+// along, who is out) is its own host's and coach's to change, not one's who
+// stands in, having come first. Who was put out may come back next time,
+// or when let back.
+func TestAClubsOwn(t *testing.T) {
+	s, h := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	o, _ := enter(t, s, "", "", lotte, "Lotte")
+	a.say(`{"t":"club","code":"wtc-de-waaier"}`)
+	a.say(`{"t":"kick","id":"` + b.me + `"}`)
+	b.until("out", func(v *view) bool { return v.T == "error" && v.Code == "out" })
+	v := a.until("Sanne out", func(v *view) bool { return len(v.Room.Out) == 1 })
+	if v.Room.Club != "wtc-de-waaier" || v.Room.Out[0].Name != "Sanne" || len(v.Room.Stands) != 0 {
+		t.Errorf("room %+v", v.Room)
+	}
+	if _, v := enter(t, s, "wtc-de-waaier", "", sanne, "Sanne"); v.Code != "out" {
+		t.Errorf("Sanne: %s %s", v.T, v.Code)
+	}
+	a.say(`{"t":"unkick","id":"` + v.Room.Out[0].ID + `"}`)
+	a.until("let back", func(v *view) bool { return v.T == "room" && len(v.Room.Out) == 0 })
+	b, v = enter(t, s, "wtc-de-waaier", "", sanne, "Sanne")
+	if v.T != "joined" {
+		t.Fatalf("Sanne back: %s %s", v.T, v.Code)
+	}
+	a.say(`{"t":"kick","id":"` + b.me + `"}`)
+	b.until("out again", func(v *view) bool { return v.T == "error" && v.Code == "out" })
+	// Everyone gone, it sleeps: who was out, was so this time.
+	a.say(`{"t":"leave"}`)
+	a.said()
+	r := h.find("wtc-de-waaier")
+	r.mu.Lock()
+	r.empty = time.Now().Add(-closeAfter - time.Second)
+	r.mu.Unlock()
+	soon(t, "asleep", func() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.idle })
+	// Bram comes first, and stands in: what stays is not his.
+	c, _ := enter(t, s, "wtc-de-waaier", "", bram, "Bram")
+	if v := c.until("Bram stands in", func(v *view) bool { return v.Room.Host == c.me }); fmt.Sprint(v.Room.Stands) != "["+c.me+"]" || len(v.Room.Out) != 0 {
+		t.Errorf("room %+v", v.Room)
+	}
+	c.say(`{"t":"when","when":{"day":1,"min":60}}`)
+	c.say(`{"t":"open","ok":true}`)
+	c.say(`{"t":"follow","code":"` + o.code + `"}`)
+	c.say(`{"t":"coach","id":"` + c.me + `"}`) // for now
+	c.said()
+	b, v = enter(t, s, "wtc-de-waaier", "", sanne, "Sanne")
+	if v.T != "joined" {
+		t.Fatalf("Sanne, next time: %s %s", v.T, v.Code)
+	}
+	c.say(`{"t":"kick","id":"` + b.me + `"}`)
+	c.say(`{"t":"lock"}`) // his to do, for now; the club's own still come in
+	c.until("locked", func(v *view) bool { return v.Room.Locked })
+	d, v := enter(t, s, "wtc-de-waaier", "", jaap, "Jaap")
+	if v.T != "joined" {
+		t.Fatalf("Jaap, locked out: %s %s", v.T, v.Code)
+	}
+	v = d.until("Jaap hosts", func(v *view) bool { return v.Room.Host == d.me })
+	if v.Room.When != nil || v.Room.Open || v.Room.Follows != "" || !v.on(b.me) || v.Room.Coach != c.me || fmt.Sprint(v.Room.Stands) != "["+c.me+"]" {
+		t.Errorf("room %+v", v.Room)
+	}
+	d.say(`{"t":"when","when":{"day":1,"min":60}}`)
+	d.until("his time", func(v *view) bool { return v.Room.When != nil })
 }
 
 // CLUBS: clubs there from the start, with their time; asleep until someone comes.

@@ -133,6 +133,21 @@ try {
   assert.match(await m.page.textContent('.lobby'), /Open rit: iedereen op deze server ziet de groep/);
   console.log('ok  an open ride: on the home screen, joined without a code');
 
+  // Out by mistake: Bram puts Mila out, and lets her back.
+  await o.page.locator('.rider', { hasText: 'Mila' }).click();
+  await o.page.getByRole('button', { name: 'Uit de groep zetten' }).click();
+  await o.page.getByRole('button', { name: 'Ja, zet Mila eruit' }).click();
+  await until('Mila out', async () => (await m.page.evaluate(() => document.getElementById('note').textContent)) === 'Je bent uit deze groep gezet.');
+  await o.page.keyboard.press('Escape');
+  const back = o.page.getByRole('button', { name: 'Mila mag terug' });
+  await back.waitFor();
+  await shot(o, 'out-lobby');
+  await back.click();
+  await until('nobody out', async () => !(await o.page.textContent('.lobby')).includes('Uit de groep gezet'));
+  await m.page.locator('.home-foot .club', { hasText: 'De groep van Bram' }).click();
+  await until('Mila back with Bram', () => peek(o.page, '(app, net) => net.room.riders.length === 2'));
+  console.log('ok  one put out by mistake is let back');
+
   // Two groups, one coach: Kees's rides along with Bram's.
   const oc = await peek(o.page, '(app, net) => net.room.code');
   const k = await rider(b, 'Kees', { ftp: 240, color: 2 }, { set, width: 390, height: 844 });
@@ -194,6 +209,22 @@ try {
   await until('the phone stops', async () => /^Je tweede scherm is gestopt/.test(await ph.page.evaluate(() => document.getElementById('note').textContent)));
   await k.page.keyboard.press('Escape');
   console.log('ok  a phone beside the laptop: the numbers, the call, no place; the same link until a new one');
+
+  // A club whose host is away: who comes first stands in, for the ride,
+  // but its time, the list and riding along are the club's own.
+  const host = await bare('', 'Gerrit', 9);
+  host.send(JSON.stringify({ t: 'club', code: 'proef-club' }));
+  host.send(JSON.stringify({ t: 'leave' }));
+  await sleep(300);
+  const st = await rider(b, 'Joris', { ftp: 280, color: 4 }, { set, path: 'c/proef-club', width: 390, height: 844 });
+  all.push(st);
+  await until('Joris stands in', async () => /Je neemt het over tot de host van de club er is/.test(await st.page.textContent('.lobby')));
+  assert.equal(await st.page.getByRole('button', { name: /Start de rit/ }).count(), 1, 'he starts the ride');
+  for (const name of ['Kies een vaste tijd', 'Rij mee met een andere groep']) assert.equal(await st.page.getByRole('button', { name }).count(), 0, name);
+  assert.equal(await st.page.getByRole('switch', { name: /Open rit/ }).count(), 0, 'no open ride');
+  await shot(st, 'club-stand-in');
+  host.close();
+  console.log('ok  a club\'s host away: one stands in, for the ride only');
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
   console.log('ok  no errors in any browser, and nothing asked of another site');
