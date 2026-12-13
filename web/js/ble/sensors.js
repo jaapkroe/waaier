@@ -30,7 +30,8 @@ export const supported = () => !!navigator.bluetooth?.requestDevice;
 // why there is no Bluetooth to use here. Chrome says each as a NotFoundError;
 // its message tells which. 'flag': off in Chrome itself (on Linux, until a
 // switch in chrome://flags); 'radio': no Bluetooth LE in this device;
-// 'denied': the browser may not use it.
+// 'denied': the browser may not use it. (A fourth, 'unavailable', is not a
+// refusal: see check.)
 export function refusal(e) {
   const m = `${e?.name} ${e?.message}`;
   if (/cancel/i.test(m)) return '';
@@ -50,7 +51,7 @@ class Sensors {
     this.watchers = new Set();
     this.demo = null;
     this.log = [];
-    this.none = ''; // why Bluetooth cannot be used here, as refusal() says
+    this.none = ''; // why Bluetooth cannot be used here, as refusal() and check() say
   }
 
   watch(fn) { this.watchers.add(fn); return () => this.watchers.delete(fn); }
@@ -97,7 +98,9 @@ class Sensors {
     } catch (e) {
       this.say(`${kind}: choosing: ${e.name} ${e.message}`);
       const why = refusal(e);
-      if (why === 'other') throw e;
+      // In the app iOS asks at the first tap, and a no comes as an error:
+      // then Bluetooth is no longer available, and the sheet says where to allow it.
+      if (why === 'other') { await this.check(); throw e; }
       // No Bluetooth to use: the sheet says why, and what works instead.
       if (why && why !== this.none) { this.none = why; this.changed(); }
       return false;
@@ -112,11 +115,18 @@ class Sensors {
     return true;
   }
 
-  // Whether this device has Bluetooth at all: a laptop without it says so
-  // only when asked. Off counts as there.
+  // Whether Bluetooth can be used here; off counts as yes. A no says too
+  // little: no Bluetooth LE in this device, or the browser (in the app: iOS)
+  // may not use it. That is 'unavailable', until a refusal says which. A yes
+  // again takes back what a no says: a dongle went in, say.
   async check() {
-    const there = await navigator.bluetooth?.getAvailability?.().catch(() => true);
-    if (there === false && !this.none) { this.none = 'radio'; this.say('no Bluetooth here'); this.changed(); }
+    const there = await navigator.bluetooth?.getAvailability?.().catch(() => undefined);
+    const none = there === false ? this.none || 'unavailable'
+      : there && (this.none === 'unavailable' || this.none === 'radio') ? '' : this.none;
+    if (none === this.none) return;
+    this.none = none;
+    this.say(none ? 'Bluetooth cannot be used here' : 'Bluetooth can be used again');
+    this.changed();
   }
 
   forget(kind) {

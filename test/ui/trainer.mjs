@@ -207,15 +207,22 @@ try {
   console.log('ok  an iPhone without Bluetooth: Safari and the home-screen web app point to the app; the app says what is wrong');
   // A computer without Bluetooth to use: why, what to do about it, and what
   // works meanwhile. Chrome on Linux has it behind a switch, Firefox has none,
-  // a laptop may have no Bluetooth LE; Chrome says so when asked, or refuses.
+  // a laptop may have no Bluetooth LE or the site may not use it; Chrome says
+  // no when asked to both, and a refusal says which. The app, when iOS holds
+  // Bluetooth back, points to its Settings.
   const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
   const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-  for (const [what, ua, bt, says] of [
+  const DONGLE = /Windows 10 of nieuwer, met een Bluetooth-dongle .* Een trainer met alleen ANT\+ kan niet/;
+  for (const [what, ua, bt, says, also] of [
     ['Chrome on Linux without the switch', LINUX, null, /Chrome op Linux heeft Bluetooth voor websites achter een schakelaar/],
     ['Chrome on Linux that refuses', LINUX, { error: 'Web Bluetooth API globally disabled.' }, /Chrome op Linux heeft Bluetooth voor websites achter een schakelaar/],
     ['Firefox', 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', null, /Firefox kan geen trainer verbinden/],
-    ['a laptop that says it has no Bluetooth', WINDOWS, { available: false }, /Dit apparaat heeft geen Bluetooth LE/],
-    ['a laptop whose adapter is not there', WINDOWS, { error: 'Bluetooth adapter not available.' }, /Dit apparaat heeft geen Bluetooth LE/],
+    ['a laptop that says no', WINDOWS, { available: false }, /de browser mag het niet gebruiken, of dit apparaat heeft geen Bluetooth LE/, /Mag de browser het niet\? Sta het toe/],
+    ['a laptop whose adapter is not there', WINDOWS, { error: 'Bluetooth adapter not available.' }, /Dit apparaat heeft geen Bluetooth LE, dus/, DONGLE],
+    ['a laptop that says no and has no adapter', WINDOWS, { available: false, error: 'Bluetooth adapter not available.' }, /Dit apparaat heeft geen Bluetooth LE, dus/, DONGLE],
+    ['a site that may not', WINDOWS, { available: false, error: 'User or their enterprise policy has disabled Web Bluetooth.' }, /Deze browser mag Bluetooth niet gebruiken/],
+    ['the app, not allowed', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Waaier/1.0',
+      { available: false }, /Waaier mag Bluetooth niet gebruiken. Open Instellingen, kies Waaier en zet Bluetooth aan/],
   ]) {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, locale: 'nl', userAgent: ua, permissions: ['clipboard-read', 'clipboard-write'] });
     await ctx.addInitScript(o => Object.defineProperty(navigator, 'bluetooth', { value: o && { getAvailability: async () => o.available !== false, requestDevice: async () => { throw new DOMException(o.error, 'NotFoundError'); } } }), bt);
@@ -224,6 +231,7 @@ try {
     pc.on('pageerror', e => errors.push(e.message));
     await pc.goto(URL);
     await pc.getByRole('button', { name: /Trainer verbinden/ }).click();
+    if (bt?.available === false) await pc.getByText(/de browser mag het niet gebruiken|Waaier mag Bluetooth niet/).waitFor({ timeout: 4000 });
     if (bt?.error) await pc.getByRole('button', { name: 'Verbinden', exact: true }).first().click();
     await pc.getByText(says).waitFor({ timeout: 4000 });
     await pc.getByText(/Meedoen met een groep, bellen en coachen kan hier wel/).waitFor();
@@ -232,12 +240,15 @@ try {
       await pc.getByRole('button', { name: 'Kopieer het adres' }).click();
       await pc.waitForFunction(() => /Gekopieerd|Kopiëren lukt niet/.test(document.getElementById('note').textContent));
     }
-    if (ua === WINDOWS) await pc.getByText(/Windows 10 of nieuwer, met een Bluetooth-dongle .* Een trainer met alleen ANT\+ kan niet/).waitFor();
+    if (also) await pc.getByText(also).waitFor();
+    assert.equal(await pc.locator('dialog .board.alert').count(), 1, `${what}: one box`);
+    assert.equal(await pc.getByText(/klaarzetten/).count(), 0, `${what}: not a restart`);
     assert.equal(await pc.getByRole('switch', { name: /Proeftrainer/ }).count(), 1, `${what}: the demo trainer still`);
     assert.deepEqual(errors, [], what);
     await ctx.close();
   }
-  console.log('ok  a computer without Bluetooth to use says why: the switch in Chrome on Linux, Firefox, a laptop without Bluetooth LE (a dongle, not ANT+)');
+  console.log('ok  without Bluetooth to use the sheet says why: the switch in Chrome on Linux, Firefox, no Bluetooth LE (a dongle, not ANT+) '
+    + 'or not allowed, and narrows it on a tap; the app points to its Settings');
 } catch (e) {
   console.error('FAILED', e.message);
   process.exitCode = 1;

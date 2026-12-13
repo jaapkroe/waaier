@@ -284,8 +284,9 @@ async function copyLog() {
 // iPhone is Safari inside; the app (docs/ios.md) brings Bluetooth, and its
 // user agent ends in Waaier/<version>. A web app on the home screen has the
 // same icon as the app, and no Bluetooth either. Elsewhere: Firefox has none;
-// Chrome on Linux has it behind a switch; a laptop may have no Bluetooth LE.
-// why: sensors.none, or 'api' when the browser has no Web Bluetooth.
+// Chrome on Linux has it behind a switch; a laptop may have no Bluetooth LE,
+// or the browser may not use it. why: sensors.none, or 'api' when the
+// browser has no Web Bluetooth.
 const FLAG = 'chrome://flags/#enable-experimental-web-platform-features';
 function noBluetooth(app, why) {
   const ua = navigator.userAgent;
@@ -293,7 +294,17 @@ function noBluetooth(app, why) {
     link && app.config?.ios && h('a', { class: 'btn go', href: app.config.ios, target: '_blank', rel: 'noopener' },
       T('Waaier-app via TestFlight', 'Waaier app via TestFlight')));
   const rest = T(' Meedoen met een groep, bellen en coachen kan hier wel.', ' Joining a group, calling and coaching do work here.');
+  const allow = T('Sta het toe bij de site-instellingen (het slotje voor het adres), of in de instellingen van je systeem.',
+    'Allow it in the site settings (the lock before the address), or in your system’s settings.');
+  const dongle = T('Op een laptop of pc: Windows 10 of nieuwer, met een Bluetooth-dongle van 4.0 of nieuwer (een tientje), werkt wel. ',
+    'On a laptop or PC: Windows 10 or newer, with a Bluetooth dongle of 4.0 or newer (about ten euros), does work. ')
+    + T('Een trainer met alleen ANT+ kan niet: een browser kent geen ANT+.', 'A trainer with only ANT+ cannot: a browser knows no ANT+.');
   if (/ Waaier\//.test(ua)) {
+    // Its Bluetooth is there, so iOS holds it back: every iPhone has Bluetooth LE.
+    if (why !== 'api') {
+      return box(T('Waaier mag Bluetooth niet gebruiken. Open Instellingen, kies Waaier en zet Bluetooth aan.',
+        'Waaier may not use Bluetooth. Open Settings, choose Waaier and turn on Bluetooth.') + rest);
+    }
     return box(T('De Waaier-app kon Bluetooth niet klaarzetten. Sluit de app helemaal af (omhoog vegen) en open hem opnieuw. ',
       'The Waaier app could not set up Bluetooth. Close the app fully (swipe it up) and open it again. ')
       + T('Helpt dat niet, laat het weten.', 'If that does not help, let us know.'));
@@ -312,14 +323,16 @@ function noBluetooth(app, why) {
   }
   if (why === 'radio') {
     return box(T('Dit apparaat heeft geen Bluetooth LE, dus geen trainer.', 'This device has no Bluetooth LE, so no trainer.') + rest, false,
-      h('p', {}, T('Op een laptop of pc: Windows 10 of nieuwer, met een Bluetooth-dongle van 4.0 of nieuwer (een tientje), werkt wel. ',
-        'On a laptop or PC: Windows 10 or newer, with a Bluetooth dongle of 4.0 or newer (about ten euros), does work. ')
-        + T('Een trainer met alleen ANT+ kan niet: een browser kent geen ANT+.', 'A trainer with only ANT+ cannot: a browser knows no ANT+.')));
+      h('p', {}, dongle));
   }
-  if (why === 'denied') {
-    return box(T('Deze browser mag Bluetooth niet gebruiken. Sta het toe bij de site-instellingen (het slotje voor het adres), of in de instellingen van je systeem.',
-      'This browser may not use Bluetooth. Allow it in the site settings (the lock before the address), or in your system’s settings.') + rest);
+  // Chrome says no when asked in both cases; a tap on Connect tells which.
+  if (why === 'unavailable') {
+    return box(T('Bluetooth werkt hier niet: de browser mag het niet gebruiken, of dit apparaat heeft geen Bluetooth LE.',
+      'Bluetooth does not work here: the browser may not use it, or this device has no Bluetooth LE.') + rest, false,
+      h('p', {}, T('Mag de browser het niet? ', 'Is the browser not allowed? ') + allow),
+      h('p', {}, T('Geen Bluetooth LE? ', 'No Bluetooth LE? ') + dongle));
   }
+  if (why === 'denied') return box(T('Deze browser mag Bluetooth niet gebruiken. ', 'This browser may not use Bluetooth. ') + allow + rest);
   if (/Firefox\//.test(ua)) {
     return box(T('Firefox kan geen trainer verbinden: het kent geen Bluetooth voor websites. Gebruik Chrome of Edge.',
       'Firefox cannot connect a trainer: it has no Bluetooth for websites. Use Chrome or Edge.') + rest);
