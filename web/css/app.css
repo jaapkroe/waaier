@@ -131,11 +131,13 @@ a.btn { text-decoration: none; }
 
 /* ---------- home: the signpost ---------- */
 .home { position: relative; min-height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: calc(14px + var(--t)) calc(18px + var(--r)) calc(18px + var(--b)) calc(18px + var(--l)); overflow: hidden; }
-.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.home > .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 .home > :not(.scene) { position: relative; }
-.home-head { display: flex; align-items: center; justify-content: space-between; }
+.home-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .home h1 { display: flex; align-items: center; gap: 10px; font-size: 34px; }
 .mark { width: 46px; height: 37px; color: var(--go); }
+/* What Waaier is, in one line, under its name. */
+.tagline { flex: 1 0 100%; font-weight: 600; padding-left: 56px; line-height: 1.2; }
 .me-btn span { overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
 .me-btn { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 14px 4px 10px; border-radius: 24px; background: var(--paper); font-weight: 600; white-space: nowrap; }
 .post { width: min(360px, 100%); margin: auto auto 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 0 20px; }
@@ -153,6 +155,10 @@ a.btn { text-decoration: none; }
 @media (orientation: landscape) and (min-width: 640px) {
   .post { margin: auto 0 auto 4vw; }
   .home-foot { margin: 0 0 0 4vw; width: min(440px, 100%); }
+}
+@media (max-height: 620px) {
+  .home { gap: 8px; }
+  .post { padding: 8px 0 12px; }
 }
 @media (max-height: 460px) {
   .home { gap: 4px; padding-top: calc(6px + var(--t)); padding-bottom: calc(8px + var(--b)); }
@@ -203,8 +209,9 @@ a.btn { text-decoration: none; }
 /* The picture fills the screen at every size; the riders, the numbers and
    the buttons lie over it, light and see-through, and take little room. */
 .ride { --glass: rgba(255, 255, 255, .74); height: 100%; display: grid; background: var(--sky); grid-template: "faces" auto "view" minmax(120px, 1fr) "dash" auto "plan" auto "controls" auto / minmax(0, 1fr); padding: 0 var(--r) var(--b) var(--l); position: relative; overflow: hidden; }
-.scene { grid-row: 1 / -1; grid-column: 1 / -1; position: relative; overflow: hidden; margin: 0 calc(-1 * var(--r)) calc(-1 * var(--b)) calc(-1 * var(--l)); background: var(--sky); }
-.scene canvas, .scene iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* The ride's own: the home's .scene is its canvas, behind the signpost. */
+.ride > .scene { grid-row: 1 / -1; grid-column: 1 / -1; position: relative; overflow: hidden; margin: 0 calc(-1 * var(--r)) calc(-1 * var(--b)) calc(-1 * var(--l)); background: var(--sky); }
+.ride > .scene canvas, .ride > .scene iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .view { grid-area: view; position: relative; overflow: hidden; min-height: 0; z-index: 1; pointer-events: none; }
 .view > * { pointer-events: auto; }
 .street { visibility: hidden; }
@@ -364,6 +371,7 @@ button.metric { min-height: 44px; }
   .coachbar { flex-wrap: wrap; }
   .home h1 { font-size: 26px; gap: 6px; }
   .mark { width: 34px; height: 27px; }
+  .tagline { padding-left: 40px; font-size: 15px; }
   .coachbar .stepper output { min-width: 52px; font-size: 18px; }
   .sheet .field { flex-wrap: wrap; }
 }

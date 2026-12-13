@@ -6,7 +6,7 @@ import { demo, launch, rider, serve, sleep } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
-const SIZES = { small: [320, 568], phone: [390, 780], sideways: [740, 360], tablet: [1280, 800] };
+const SIZES = { small: [320, 568], phone: [390, 780], sideways: [740, 360], tablet: [1280, 800], ipad: [1024, 768], ipadAir: [1180, 820] };
 const found = new Map();
 
 const check = () => {
@@ -70,6 +70,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   const see = screen => look(page, screen);
   const tap = (name, o = {}) => page.getByRole('button', { name, ...o }).first().click();
   await see('home');
+  // The signpost and what is under it, all on the screen: no scrolling to find them.
+  if (await page.evaluate(() => [...document.querySelectorAll('.home button')].some(e => e.getBoundingClientRect().bottom > innerHeight + 1))) found.set('below the screen | home', [...(found.get('below the screen | home') || []), size]);
   await tap(/Meedoen/); await see('join'); await page.keyboard.press('Escape');
   await tap(/Wilhelmina/); await see('me'); await tap('Endurain koppelen'); await see('endurain'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await tap(/Trainer verbinden/); await see('sensors'); await page.keyboard.press('Escape');
@@ -126,8 +128,12 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await press(/^FTP-test/); await look(np, 'solo-test');
   await press('Start', { exact: true }); await sleep(3000);
   await press('Volgende stap'); await np.getByRole('button', { name: 'Ik kan niet meer' }).waitFor({ timeout: 10000 }); await look(np, 'ride-test');
-  // Kept from 30 seconds on: these few made more.
-  await np.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (samples.length < 40) samples.push([...samples.at(-1)]); });
+  // Kept from 30 seconds on: these few made more, once there is one.
+  await np.evaluate(async () => {
+    const { app } = await import('/js/main.js'); const { samples } = app.session.rec;
+    for (let i = 0; !samples.length && i < 100; i++) await new Promise(r => setTimeout(r, 100)); // a slow machine: the first one
+    while (samples.length < 40) samples.push([...samples.at(-1)]);
+  });
   await press('Ik kan niet meer');
   await press('Stop', { exact: true }); await press(/Stop en bewaar/); await np.getByText('Geen FTP uit deze test.').waitFor(); await look(np, 'summary-test');
   errors = errors.concat(n.errors);
