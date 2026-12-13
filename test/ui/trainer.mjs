@@ -141,9 +141,11 @@ try {
   await settings.click();
   await f.page.getByRole('radio', { name: '3D' }).click();
   await f.page.keyboard.press('Escape');
-  const asked = photos();
+  const asked = photos(), t3d = Date.now();
   await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 20000 });
-  await sleep(1500);
+  // The photos asked for in 2D failed here; a street left open asks again
+  // within 5 s (after 5, 10 and 15 s), so that long is waited for.
+  await sleep(Math.max(1500, t3d + 6000 - Date.now()));
   assert.equal(photos(), asked, 'none asked for in 3D again');
   assert.deepEqual(f.errors, []);
   console.log('ok  the 3D world on the Alpe: on by default, built, drawn; the meter on in the settings says 3D; 2D there, the drawn road and the chosen photos, and back without them');
