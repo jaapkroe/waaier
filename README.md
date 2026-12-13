@@ -82,9 +82,15 @@ when they log in; to have it run all the time, from boot:
 
     loginctl enable-linger $USER
 
-To run the image from ghcr.io instead, set `Image=ghcr.io/jaapkroe/waaier:latest`
-and `Pull=newer` in `~/.config/containers/systemd/waaier.container`, then
-`systemctl --user daemon-reload && systemctl --user restart waaier`.
+To update, `git pull && make deploy`: it builds the image, renews the unit
+and restarts it. `make install` and `make deploy` copy the unit afresh each
+time, so a change of your own goes in a drop-in next to it, which they leave
+alone. To run the image from ghcr.io instead:
+
+    mkdir -p ~/.config/containers/systemd/waaier.container.d
+    printf '[Container]\nImage=ghcr.io/jaapkroe/waaier:latest\nPull=newer\n' \
+      > ~/.config/containers/systemd/waaier.container.d/image.conf
+    systemctl --user daemon-reload && systemctl --user restart waaier
 
 **Compose.** [deploy/compose.yaml](deploy/compose.yaml), for docker compose or
 podman compose:

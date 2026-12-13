@@ -1,4 +1,6 @@
 # Podman quadlet: ~/.config/containers/systemd/waaier.container (`make install`).
+# make install and make deploy copy it afresh: changes of your own go in a
+# drop-in, ~/.config/containers/systemd/waaier.container.d/*.conf (README).
 # Rooms live in memory: a restart ends the rides in progress.
 #   logs: journalctl --user -u waaier
 [Unit]
