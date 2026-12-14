@@ -92,6 +92,25 @@ const WORDS = {
     T('Ze rijden zoals jij, of in een vast tempo dat je kiest, in W/kg. Dan wachten ze niet: blijf in het wiel, of laat ze gaan.',
       'They ride as you do, or at a fixed pace you pick, in W/kg. Then they do not wait: stay on the wheel, or let them go.'),
     T('Niemand ziet je: ze bestaan alleen op dit scherm.', 'Nobody sees you: they only exist on this screen.')],
+  aim: () => [T('Op doel', 'On target'),
+    T('Je trapt op doel als je vermogen, gemiddeld over 3 seconden, binnen 5% van je eigen doel ligt, en minstens binnen 8 watt.',
+      'You pedal on target when your power, averaged over 3 seconds, is within 5% of your own target, and within 8 watts at least.'),
+    T('Tijd op doel telt de seconden met een doel: niet in een pauze, niet na het eind van de training.',
+      'Time on target counts the seconds with a target: not in a pause, not after the end of the workout.'),
+    T('Op het coachscherm ziet de coach van ieder of die op doel trapt, te laag of te hoog: in een kleur, een pijl en een woord.',
+      'On the coach screen the coach sees of everyone whether they are on target, too low or too high: in a colour, an arrow and a word.')],
+  own: () => [T('Eigen niveau', 'Own level'),
+    T('In een groepstraining zet je de training voor jezelf iets zwaarder of lichter, bovenop wat de coach voor iedereen zet.',
+      'In a group workout you make the workout a little harder or easier for yourself, on top of what the coach sets for everyone.'),
+    T('Hoe ver dat mag, kiest de coach: in een nieuwe groep 5% erbij of eraf, hooguit 10%, of helemaal niet. De coach ziet wat je kiest.',
+      'How far you may, the coach chooses: in a new group 5% either way, 10% at most, or not at all. The coach sees what you choose.')],
+  watch: () => [T('Meekijken zonder fiets', 'Watching without a bike'),
+    T('Wie meekijkt of coacht zonder fiets, heeft geen plek op de weg, wel in het gesprek. De weg volgt de groep.',
+      'Who watches or coaches without a bike has no place on the road, but is in the call. The road follows the group.'),
+    T('Je rijdt in geen wedstrijd mee, en er wordt geen rit van je bewaard of verstuurd: je hebt niet gefietst.',
+      'You ride in no race, and no ride of yours is kept or sent: you did not ride.'),
+    T('Leid je de training zonder trainer, dan coach je bij de start vanaf de kant, met ieders getallen op het coachscherm.',
+      'Lead the workout without a trainer, and at the start you coach from the side, with everyone’s numbers on the coach screen.')],
   np: () => [T('Genormaliseerd vermogen (NP)', 'Normalized power (NP)'),
     T('Wat de rit van je vroeg, alsof je hem op één vast vermogen had gereden.', 'What the ride asked of you, as if you had ridden it at one steady power.'),
     T('Wisselend rijden kost meer dan gelijkmatig op hetzelfde gemiddelde. Versnel je en rust je, dan ligt het boven je gemiddelde.',
@@ -122,7 +141,7 @@ const WORDS = {
 };
 
 // The words of the ride screen, for its settings.
-export const RIDE = ['wkg', 'pct', 'zones', 'cadence', 'vam', 'heart', 'erg', 'level', 'even', 'together', 'draft', 'company', 'ftp'];
+export const RIDE = ['wkg', 'pct', 'zones', 'cadence', 'vam', 'heart', 'erg', 'level', 'even', 'together', 'draft', 'company', 'aim', 'own', 'watch', 'ftp'];
 export const KEYS = Object.keys(WORDS);
 export const word = key => WORDS[key]();
 

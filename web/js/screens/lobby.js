@@ -418,7 +418,7 @@ export function lobby(app) {
           // Watching or coaching from the side takes no place on the road.
           h('div', { class: 'board' }, toggle(T('Ik fiets niet mee', 'I am not riding'),
             T('Kijken of coachen: geen plek op de weg, wel in het gesprek.', 'Watch or coach: no place on the road, but in the call.'), !!mine?.watch,
-            v => watchMe(app, r, v))),
+            v => watchMe(app, r, v), ask('watch'))),
           !sensors.ready && !mine?.watch && h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp' }),
             h('span', { class: 'grow' }, h('b', {}, T('Trainer verbinden', 'Connect your trainer')),
             h('small', {}, leads(r) && !r.follows ? T('Zonder trainer coach je vanaf de kant: bij de start fiets je niet mee, je ziet ieders getallen.',

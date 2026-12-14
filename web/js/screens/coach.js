@@ -186,7 +186,9 @@ export function riderBits(s, x, close) {
 export function coachBoard(s, { open, road }) {
   const mean = new Mean();
   const head = h('div', { class: 'cb-head' });
-  const tally = h('p', { class: 'cb-tally', 'aria-live': 'off' });
+  // How many on target, too low, too high; with a ? for what on target is.
+  const tallyText = new Text();
+  const tally = h('p', { class: 'cb-tally beside', 'aria-live': 'off' }, h('span', {}, tallyText), ask('aim'));
   const list = h('div', { class: 'cb-rows', role: 'list' });
   const el = h('section', { class: 'cboard', 'aria-label': T('Coachscherm', 'Coach screen') }, head, tally, list);
   let shape = '';
@@ -278,7 +280,7 @@ export function coachBoard(s, { open, road }) {
       riders.length && T(`${riders.length} op de fiets`, `${riders.length} on the bike`), running && T(`${n.good} op doel`, `${n.good} on target`),
       n.low && T(`${n.low} te laag`, `${n.low} too low`), n.high && T(`${n.high} te hoog`, `${n.high} too high`),
       n.away && T(`${n.away} even weg`, `${n.away} away`)].filter(Boolean).join(' · ');
-    if (tally.textContent !== line) tally.textContent = line;
+    if (tallyText.data !== line) tallyText.data = line;
   }
   return { el, update, reset: () => { shape = ''; } };
 }
@@ -297,8 +299,9 @@ function ceiling(c, at, x) {
 export function modeText(plan, riders = []) {
   return (plan.even ? T('Gelijke inzet: wie op 80% van zijn kunnen rijdt, gaat even hard. ', 'Equal effort: riding at 80% of what you can goes equally fast. ')
     + fairText(riders, !!plan.finish) + ' ' : T('Echte watts en kilo’s: je gewicht telt, zoals buiten. ', 'Real watts and kilos: your weight counts, as outside. '))
-    + (plan.together ? T('We blijven bij elkaar: niemand wordt gelost, kop overnemen kan wel.', 'We keep together: nobody gets dropped, you can still take the lead.')
-      : T('Blijf in het wiel, anders word je gelost.', 'Stay on the wheel, or get dropped.'));
+    + (plan.together ? T('We blijven bij elkaar: niemand raakt achter, van plek wisselen en vooraan rijden kan wel.',
+      'We keep together: nobody falls behind, you can still change places and ride at the front.')
+      : T('Blijf in het wiel, anders raak je achter.', 'Stay on the wheel, or you fall behind.'));
 }
 
 // race: to a line, whose result says it.
@@ -432,7 +435,7 @@ export function groupSheet(watched = false) {
         + 'Op doel: binnen 5% (minstens 8 W) van het eigen doel, over 3 seconden. ', 'The time in each zone, from zone 1 (very easy) to the highest. '
         + 'On target: within 5% (at least 8 W) of one’s own target, over 3 seconds. ')
         + (lead ? T('Alleen wie de training leidt, ziet de watts.', 'Only who leads the workout sees the watts.')
-          : T('De watts ziet alleen wie de training leidt.', 'Only who leads the workout sees the watts.'))),
+          : T('De watts ziet alleen wie de training leidt.', 'Only who leads the workout sees the watts.')), ask('aim')),
       lead && sums.length > 0 && btn(T('Bewaar als bestand voor een spreadsheet', 'Save as a file for a spreadsheet'), () => save(sums), { ic: 'download', cls: 'wide' }),
     ];
   });

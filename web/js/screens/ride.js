@@ -237,7 +237,7 @@ export function rideScreen(app) {
         v => { kind = v; if (v === by) return; if (hr) { s.op(by, 0); put(v, Math.min(v === 'lt' ? 1.1 : 1, hr)); } else draw(); })),
       (rpm > 0 || hr > 0) && btn(T('Beide uit', 'Both off'), () => { s.op('rpm', 0); put(by, 0); }, { cls: 'wide' }),
       // How far each rider may make the workout harder or easier themselves.
-      !s.solo && s.workout && !s.test && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Eigen niveau', 'Own level')),
+      !s.solo && s.workout && !s.test && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Eigen niveau', 'Own level'), ask('own')),
         h('small', {}, T('Zo ver mag ieder het zelf zwaarder of lichter zetten', 'How far each rider may make it harder or easier themselves'))),
         stepper(T('Eigen niveau', 'Own level'), c.own ? '±' + fmt.pct(c.own) : T('uit', 'off'),
           x => put('own', Math.min(0.1, Math.max(0, Math.round(((c.own || 0) + x * 0.01) * 100) / 100))))),
@@ -395,7 +395,7 @@ export function rideScreen(app) {
       // A little harder or easier than the coach's, as far as allowed.
       !s.solo && s.workout && !s.test && !leads && !s.watching && c.own > 0 && stepper(T('Mijn eigen niveau', 'My own level'), ownText(s.own),
         x => { setOwn(Math.min(1 + c.own, Math.max(1 - c.own, Math.round((s.own + x * 0.01) * 100) / 100))); setTimeout(refresh, 150); },
-        { small: true, name: T('Eigen', 'Own') }),
+        { small: true, name: T('Eigen', 'Own'), about: meaning('own') }),
       sensors.demo && !s.erg && h('label', { class: 'legs' }, h('small', {}, T('Proefbenen', 'Demo legs')),
         h('input', { type: 'range', min: 0, max: Math.round(me.kg * 7), value: sensors.demo.watts,
           oninput: e => { sensors.demo.watts = +e.target.value; } })),
