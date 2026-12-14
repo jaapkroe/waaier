@@ -59,6 +59,16 @@ test('a workout file stays a workout file: words short, no markup', () => {
   assert.equal(w.steps[0].say.length, W.SAYS);
   assert.equal(w.steps[0].say[0][1].length, W.WORDS);
   assert.ok(!W.valid({ steps: [{ s: 60, p: 0.5, say: [[70, 'na het eind']] }] }));
+  // In all, no more than goes to a group in one message: the first ones stay.
+  const wordy = Array.from({ length: 300 }, () => ({ s: 600, p: 1, say: Array.from({ length: 10 }, (_, k) => [k, 'x'.repeat(200)]) }));
+  assert.ok(!W.valid({ steps: wordy }));
+  const zwo = `<workout_file><workout>${wordy.map(() => `<SteadyState Duration="600" Power="1">${
+    Array.from({ length: 10 }, (_, k) => `<textevent timeoffset="${k}" message="${'x'.repeat(200)}"/>`).join('')}</SteadyState>`).join('')}</workout></workout_file>`;
+  const kept = F.fromZwo(zwo).steps.flatMap(st => st.say || []);
+  assert.deepEqual([kept.length, kept.reduce((a, x) => a + x[1].length, 0)], [W.TALK / 200, W.TALK]);
+  assert.equal(JSON.stringify(F.fromZwo(zwo)).length < 64 << 10, true, 'to the group in one message');
+  assert.deepEqual(F.fromZwo('<workout_file><name>a&#1;b</name><workout><SteadyState Duration="60" Power="0.5"/></workout></workout_file>').name, 'a b',
+    'no control characters');
   assert.ok(!W.valid({ steps: [{ s: 60, p: 0.5, free: 'ja' }] }));
   assert.ok(!W.valid({ steps: [{ s: 60, p: 0.5 }], about: { nl: 'x' } }));
 });

@@ -36,8 +36,9 @@ ride again: one sent while it was away never came.
 
 Limits: 8 riders to a room (a call is a connection between every two), 300
 rooms, 30 messages a second, 25 wrong codes in 10 minutes, 24 connections
-from one address. A host or coach who is away for 20 s is replaced; a place
-is kept for 30 minutes.
+from one address. A `plan` over 64 KiB is ignored: the app keeps a
+workout's words within it, 200 of them and 8000 letters together. A host or
+coach who is away for 20 s is replaced; a place is kept for 30 minutes.
 
 **Whose address.** The limits count the address a connection comes from.
 Behind a reverse proxy that is the proxy's, so the server takes the address

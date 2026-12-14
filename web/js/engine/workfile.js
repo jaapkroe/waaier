@@ -2,7 +2,7 @@
 // older trainer software (TrainerRoad, Golden Cheetah and the like). Out:
 // .zwo, which Zwift and intervals.icu read. A FIT workout, for a Garmin, is
 // made in fit.js.
-import { ABOUT, SAYS, WORDS, blocksOf, valid } from './workout.js';
+import { ABOUT, SAYS, WORDS, blocksOf, talk, valid } from './workout.js';
 
 const NAME = 40; // as long as a name in the editor
 const r4 = x => Math.round(x * 1e4) / 1e4;
@@ -11,8 +11,8 @@ const share = x => r4(Math.min(3, Math.max(0, x)));
 const unxml = s => s.replace(/<!\[CDATA\[|\]\]>/g, '')
   .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => { const c = parseInt(n, x ? 16 : 10); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ''; })
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
-// Words from a file: on one line, and cut where the app stops.
-const clean = (s, most) => unxml(s || '').replace(/\s+/g, ' ').trim().slice(0, most).replace(/[\ud800-\udbff]$/, '');
+// Words from a file: on one line, without control characters, and cut where the app stops.
+const clean = (s, most) => unxml(s || '').replace(/[\s\0-\x1f\x7f]+/g, ' ').trim().slice(0, most).replace(/[\ud800-\udbff]$/, '');
 const attr = (s, k) => {
   const m = new RegExp(`\\b${k}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(s);
   return m ? unxml(m[1] ?? m[2]) : undefined;
@@ -32,7 +32,8 @@ function place(steps, words) {
 
 // A Zwift workout. Ramps stay ramps; a warm-up goes up and a cool-down down,
 // however the file has them. FreeRide has no target, MaxEffort is all you
-// have; the words (textevents) come at their time. name: if it has none.
+// have; the words (textevents) come at their time, as many as a workout
+// may hold. name: if it has none.
 export function fromZwo(xml, { name = '' } = {}) {
   const body = /<workout>([\s\S]*?)<\/workout>/i.exec(xml)?.[1];
   if (!body) return null;
@@ -67,7 +68,8 @@ export function fromZwo(xml, { name = '' } = {}) {
     steps.push(...part);
   }
   const about = clean(/<description>([\s\S]*?)<\/description>/i.exec(xml)?.[1], ABOUT);
-  const w = { name: clean(/<name>([\s\S]*?)<\/name>/i.exec(xml)?.[1], NAME) || clean(name.replace(/\.zwo\s*$/i, ''), NAME) || 'Workout', steps, ...(about ? { about } : {}) };
+  const w = { name: clean(/<name>([\s\S]*?)<\/name>/i.exec(xml)?.[1], NAME) || clean(name.replace(/\.zwo\s*$/i, ''), NAME) || 'Workout',
+    steps: talk(steps), ...(about ? { about } : {}) };
   return valid(w) ? w : null;
 }
 
@@ -107,7 +109,7 @@ export function fromErg(text, { name = '', ftp = 0 } = {}) {
     return m ? [Number(m[0]), clean(m[1], WORDS)] : [NaN, ''];
   }));
   const about = clean(field('DESCRIPTION'), ABOUT);
-  const w = { name: clean((field('FILE NAME') || name).replace(/\.(erg|mrc)\s*$/i, ''), NAME) || 'Workout', steps, ...(about ? { about } : {}) };
+  const w = { name: clean((field('FILE NAME') || name).replace(/\.(erg|mrc)\s*$/i, ''), NAME) || 'Workout', steps: talk(steps), ...(about ? { about } : {}) };
   return valid(w) ? w : null;
 }
 

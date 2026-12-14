@@ -316,6 +316,14 @@ test('a workout in blocks, and back', () => {
   assert.deepEqual(b.map(x => [x.n, x.steps.length]), [[1, 1], [4, 2], [1, 1], [1, 1]], 'warm-up, 4 × on and off, the last one on, cool-down');
   assert.equal(W.load({ steps: [{ s: 3600, p: 1 }] }), 100);
   assert.equal(W.load({ steps: [{ s: 3600, p: [0.5, 0.5] }] }), 25);
+  // A step from a file with words made shorter than where they come: they
+  // stay out of the workout, and in the block for when it grows again.
+  const block = { n: 2, steps: [{ s: 240, p: 0.9, say: [[10, 'Rustig ademen'], [300, 'Halverwege']] }] };
+  assert.deepEqual(W.expand([block]), [{ s: 240, p: 0.9, say: [[10, 'Rustig ademen']] }, { s: 240, p: 0.9, say: [[10, 'Rustig ademen']] }]);
+  assert.ok(W.valid({ steps: W.expand([block]) }));
+  assert.equal(block.steps[0].say.length, 2);
+  block.steps[0].say.shift();
+  assert.deepEqual(W.expand([block])[0], { s: 240, p: 0.9 }, 'no words left: none at all');
 });
 
 test('on the bike in a workout: what comes next, how long still, which interval', () => {

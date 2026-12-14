@@ -218,8 +218,23 @@ export function judge(v, aim, margin, { ceiling = false } = {}) {
 }
 export const powerMargin = watts => Math.max(8, watts * 0.05);
 
-// How a workout is made: blocks of steps, each ridden n times over.
-export const expand = blocks => blocks.flatMap(b => Array.from({ length: b.n }, () => structuredClone(b.steps)).flat());
+// How a workout is made: blocks of steps, each ridden n times over. Words
+// past the end of a step made shorter stay out, kept in the block for when
+// it is made longer again; and those past what a workout may hold.
+export const expand = blocks => talk(blocks.flatMap(b => Array.from({ length: b.n }, () => structuredClone(b.steps)).flat()));
+
+// The words a run of steps keeps, the first ones: each in its step, at most
+// TALKS of them and TALK letters together. Changes the steps.
+export function talk(steps) {
+  let n = 0;
+  let letters = 0;
+  for (const st of steps) {
+    if (!st.say) continue;
+    st.say = st.say.filter(([t, x]) => t <= st.s && ++n <= TALKS && (letters += x.length) <= TALK);
+    if (!st.say.length) delete st.say;
+  }
+  return steps;
+}
 
 // The blocks of a workout that has only steps: what comes back right after
 // itself, up to four steps long, is one block ridden more than once.
@@ -401,17 +416,23 @@ export class PowerMatch {
 export const elapsed = (c, now) => (c ? c.pos + (c.run ? Math.max(0, now - c.at) / 1000 : 0) : 0);
 
 // A workout from a friend's phone or a file is checked before it is used:
-// its words too, few and short, as they go to everyone in the group.
+// its words too, few and short, as they go to everyone in the group in one
+// message, of 64 KiB at most: SAYS in a step, of WORDS letters, TALKS and
+// TALK letters in all.
 export const SAYS = 10;
 export const WORDS = 200;
+export const TALKS = 200;
+export const TALK = 8000;
 export const ABOUT = 400;
 export function valid(w) {
   const num = (x, lo, hi) => typeof x === 'number' && x >= lo && x <= hi;
   const text = (x, most) => typeof x === 'string' && x.length <= most;
-  return !!w && Array.isArray(w.steps) && w.steps.length > 0 && w.steps.length <= 300 &&
+  const ok = !!w && Array.isArray(w.steps) && w.steps.length > 0 && w.steps.length <= 300 &&
     (w.about === undefined || text(w.about, ABOUT) || (Array.isArray(w.about) && w.about.length === 2 && w.about.every(a => text(a, ABOUT)))) &&
     w.steps.every(s => num(s.s, 1, 14400) && (Array.isArray(s.p) ? s.p.length === 2 && s.p.every(p => num(p, 0, 3)) : num(s.p, 0, 3)) &&
       (s.rpm === undefined || num(s.rpm, 30, 200)) && (s.hr === undefined || num(s.hr, 0.4, 1)) && (s.lt === undefined || num(s.lt, 0.5, 1.2)) &&
       (s.free === undefined || s.free === true) && (s.max === undefined || s.max === true) &&
       (s.say === undefined || (Array.isArray(s.say) && s.say.length <= SAYS && s.say.every(x => Array.isArray(x) && num(x[0], 0, s.s) && text(x[1], WORDS)))));
+  const said = ok ? w.steps.flatMap(s => s.say || []) : [];
+  return ok && said.length <= TALKS && said.reduce((a, x) => a + x[1].length, 0) <= TALK;
 }
