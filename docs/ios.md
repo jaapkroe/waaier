@@ -117,6 +117,18 @@ The icon is `web/icon.svg`, square: `node scripts/ios-icon.mjs`.
    review of the first build. Set that link as `IOS_APP_URL` on the server,
    and Safari on an iPhone points to it.
 
+What a rider sees. Safari on an iPhone or iPad, and the web app on the home
+screen, say in the trainer sheet that Apple lets no website use Bluetooth,
+with a button to the link and *Stap voor stap*: a sheet that says what
+TestFlight is (Apple's own app to try apps before they are in the store,
+free, no account with Waaier) and the four steps: install TestFlight, open
+the invitation on this device, open Waaier, say yes to Bluetooth. A build
+from TestFlight works for 90 days. A server without `IOS_APP_URL` says so
+honestly: it offers no app; ask whoever showed you Waaier for a link, or
+connect the trainer with Chrome on a laptop or an Android phone and join
+with the iPhone for picture and sound. A link that is not TestFlight's (the
+App Store's, below) is offered as the App Store, without TestFlight's steps.
+
 A web app of Waaier on the home screen (Safari's *Add to Home Screen*) has
 the same name and icon as the app, but no Bluetooth: the sensor sheet says
 which of the three it is, Safari, the web app or the app, from
@@ -124,3 +136,4 @@ which of the three it is, Safari, the web app or the app, from
 
 Apple's reviewers must be able to reach the site: a server that turns away
 data centres may turn them away too.
+

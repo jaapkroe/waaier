@@ -2,7 +2,7 @@
 // of at least 4.5 (3 for large text), nothing cut off or wider than the
 // screen, and buttons with names. node test/ui/audit.mjs [folder]
 import { mkdirSync } from 'node:fs';
-import { demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
+import { URL as HOME, demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -55,7 +55,7 @@ const check = () => {
   return [...new Set(bad)];
 };
 
-const stop = await serve({ ENDURAIN_URL: 'https://endurain.example', ENDURAIN_OPEN: '1' });
+const stop = await serve({ ENDURAIN_URL: 'https://endurain.example', ENDURAIN_OPEN: '1', IOS_APP_URL: 'https://testflight.apple.com/join/Waaier01' });
 // intervals.icu, played in the browser: a workout on today's calendar, and one without steps.
 const ZWO = Buffer.from('<workout_file><name>Drempel 2×20</name><workout><Warmup Duration="600" PowerLow="0.5" PowerHigh="0.75"/>'
   + '<SteadyState Duration="1200" Power="0.95"/><SteadyState Duration="300" Power="0.55"/><SteadyState Duration="1200" Power="0.95"/></workout></workout_file>').toString('base64');
@@ -167,6 +167,22 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.locator('.step .avg').waitFor({ timeout: 10000 }); await see('group-coach-rest');
   errors = errors.concat(r.errors, ...friends.map(f => f.errors));
   for (const f of [...friends, r]) await f.ctx.close();
+
+  // Safari on an iPhone: no Bluetooth, the app step by step; or, where
+  // the server has no link to it, what to do.
+  for (const link of [true, false]) {
+    const ctx = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, locale: 'nl',
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' });
+    await ctx.addInitScript(() => { Object.defineProperty(navigator, 'bluetooth', { value: undefined }); localStorage.setItem('waaier.me', '{"name":"Ina","ftp":200}'); });
+    const ip = await ctx.newPage();
+    ip.on('pageerror', e => errors.push(`iPhone: ${e.message}`));
+    await ip.goto(HOME);
+    await ip.waitForFunction(async () => (await import('/js/main.js')).app.config.version !== undefined);
+    if (!link) await ip.evaluate(async () => { (await import('/js/main.js')).app.config.ios = ''; });
+    await ip.getByRole('button', { name: /Trainer verbinden/ }).click(); await look(ip, link ? 'sensors-iphone' : 'sensors-iphone-nolink');
+    if (link) { await ip.getByRole('button', { name: /Stap voor stap/ }).click(); await look(ip, 'testflight'); }
+    await ctx.close();
+  }
 
   // Who had open photos unasked before they were a choice: asked once.
   const o = await rider(b, 'Oud', { ftp: 250, street: 'free' }, { width, height });

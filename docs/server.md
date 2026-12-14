@@ -155,5 +155,7 @@ shows, but does not count for the load.
 
 **The iPhone app** ([docs/ios.md](ios.md)) is this site, and the server sees
 it as Safari with `Waaier/<version>` at the end of the user agent. With
-`IOS_APP_URL` set, the public TestFlight link, `GET /api/config` says it as
-`ios`, and Safari on an iPhone links to the app.
+`IOS_APP_URL` set, the public TestFlight link (or the App Store's, once it is
+there), `GET /api/config` says it as `ios`, and Safari on an iPhone links to
+the app, with the steps to get it. Without it, Safari says this server
+offers no app, and what to do instead.

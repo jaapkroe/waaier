@@ -408,6 +408,39 @@ async function copyLog() {
   try { await navigator.clipboard.writeText(text); note(T('Gekopieerd.', 'Copied.')); } catch { sheet(T('Logboek', 'Log'), () => h('pre', { class: 'log' }, text)); }
 }
 
+// The app on an iPhone or iPad, step by step: from TestFlight (Apple's
+// app for apps on trial), or from the App Store once it is there. ios: the
+// server's link to it (IOS_APP_URL).
+const FLIGHT = 'https://apps.apple.com/app/testflight/id899247664';
+const testflight = ios => /^https:\/\/testflight\.apple\.com\//.test(ios || '');
+function appSheet(ios, device) {
+  const flight = testflight(ios);
+  sheet(T(`De Waaier-app op je ${device}`, `The Waaier app on your ${device}`), () => [
+    h('p', {}, T('De app is deze zelfde Waaier, met Bluetooth erbij. ', 'The app is this same Waaier, with Bluetooth added. '),
+      flight ? T('Hij staat nog niet in de App Store: je krijgt hem via TestFlight, de app van Apple zelf om apps uit te proberen voor ze in de winkel staan. '
+        + 'Het is gratis, en een account bij Waaier is er niet voor nodig.',
+      'It is not in the App Store yet: you get it through TestFlight, Apple’s own app to try apps before they are in the store. '
+        + 'It is free, and needs no account with Waaier.') : ''),
+    h('ol', { class: 'how' },
+      flight && h('li', {}, T('Installeer TestFlight uit de App Store: ', 'Install TestFlight from the App Store: '),
+        h('a', { href: FLIGHT, target: '_blank', rel: 'noopener' }, T('TestFlight in de App Store', 'TestFlight in the App Store')), '.'),
+      h('li', {}, flight ? T(`Open de uitnodiging hieronder, op deze ${device}. TestFlight gaat open: accepteer de uitnodiging en installeer Waaier.`,
+        `Open the invitation below, on this ${device}. TestFlight opens: accept the invitation and install Waaier.`)
+        : T('Installeer Waaier met de knop hieronder.', 'Install Waaier with the button below.')),
+      h('li', {}, T('Open Waaier, met het pictogram op je beginscherm', 'Open Waaier, with the icon on your home screen')
+        + (flight ? T(' of vanuit TestFlight', ' or from TestFlight') : '') + T('. Je ziet hetzelfde als hier.', '. You see the same as here.')),
+      h('li', {}, T('Tik op Trainer verbinden. Vraagt Waaier of hij Bluetooth mag gebruiken, zeg dan ja. Om te bellen vraagt hij ook naar je camera en microfoon.',
+        'Tap Connect your trainer. When Waaier asks to use Bluetooth, say yes. For a call it also asks for your camera and microphone.'))),
+    h('a', { class: 'btn go wide', href: ios, target: '_blank', rel: 'noopener' },
+      flight ? T('Open de uitnodiging', 'Open the invitation') : T('Waaier in de App Store', 'Waaier in the App Store')),
+    flight && h('p', { class: 'hint' }, T('Een versie uit TestFlight werkt 90 dagen; TestFlight zegt het als er een nieuwe is. '
+      + 'Werkt hij niet meer, vraag dan wie je Waaier liet zien om een nieuwe.',
+    'A version from TestFlight works for 90 days; TestFlight says when there is a new one. If it no longer works, ask whoever showed you Waaier for a new one.')),
+    h('p', { class: 'hint' }, T('Je instellingen en ritten in Safari en in de app staan los van elkaar. Zet ze over met een back-up, bij Mijn ritten.',
+      'Your settings and rides in Safari and in the app are kept apart. Move them with a backup, in My rides.')),
+  ]);
+}
+
 // Why there is no Bluetooth here, and where there is. Every browser on an
 // iPhone is Safari inside; the app (docs/ios.md) brings Bluetooth, and its
 // user agent ends in Waaier/<version>. A web app on the home screen has the
@@ -418,9 +451,7 @@ async function copyLog() {
 const FLAG = 'chrome://flags/#enable-experimental-web-platform-features';
 function noBluetooth(app, why) {
   const ua = navigator.userAgent;
-  const box = (text, link, ...more) => h('div', { class: 'board alert' }, h('p', {}, text), ...more,
-    link && app.config?.ios && h('a', { class: 'btn go', href: app.config.ios, target: '_blank', rel: 'noopener' },
-      T('Waaier-app via TestFlight', 'Waaier app via TestFlight')));
+  const box = (text, ...more) => h('div', { class: 'board alert' }, h('p', {}, text), ...more);
   const rest = T(' Meedoen met een groep, bellen en coachen kan hier wel.', ' Joining a group, calling and coaching do work here.');
   const allow = T('Sta het toe bij de site-instellingen (het slotje voor het adres), of in de instellingen van je systeem.',
     'Allow it in the site settings (the lock before the address), or in your system’s settings.');
@@ -438,19 +469,31 @@ function noBluetooth(app, why) {
       + T('Helpt dat niet, laat het weten.', 'If that does not help, let us know.'));
   }
   if (/iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1)) {
+    const device = /iPhone/.test(ua) ? 'iPhone' : 'iPad';
+    const ios = app.config?.ios;
+    const flight = testflight(ios);
+    // The way to the app; or, where this server offers none, honestly so,
+    // and what to do then.
+    const way = ios ? [h('a', { class: 'btn go', href: ios, target: '_blank', rel: 'noopener' },
+      flight ? T('Waaier-app via TestFlight', 'Waaier app via TestFlight') : T('Waaier in de App Store', 'Waaier in the App Store')),
+    btn(T('Hoe gaat dat? Stap voor stap', 'How does that go? Step by step'), () => appSheet(ios, device), { ic: 'list' })]
+      : [h('p', {}, T('Deze server biedt de app niet aan: hij heeft er geen link naar. Vraag wie je Waaier liet zien of er een link naar de app is.',
+        'This server does not offer the app: it has no link to it. Ask whoever showed you Waaier whether there is a link to the app.')),
+      h('p', {}, T(`Of verbind je trainer met Chrome op een laptop of een Android-telefoon. Je ${device} kan dan meedoen voor beeld en geluid.`,
+        `Or connect your trainer with Chrome on a laptop or an Android phone. Your ${device} can then join for picture and sound.`))];
     if (navigator.standalone) {
       return box(T('Dit is Waaier als webapp op je beginscherm, en die kan geen trainer verbinden. ',
         'This is Waaier as a web app on your home screen, which cannot connect a trainer. ')
-        + T('De Waaier-app uit TestFlight kan dat wel: open die vanuit TestFlight. Ze hebben hetzelfde pictogram, dus verwijder deze webapp gerust.',
-          'The Waaier app from TestFlight can: open it from TestFlight. They share the icon, so feel free to remove this web app.'), true);
+        + T(`De Waaier-app voor ${device} kan dat wel. Ze hebben hetzelfde pictogram: heb je de app al, open die dan, en verwijder deze webapp gerust.`,
+          `The Waaier app for ${device} can. They share the icon: if you have the app, open that, and feel free to remove this web app.`), way);
     }
-    return box(T('Safari kan geen trainer verbinden. Meekijken, bellen en coachen kan wel. ',
-      'Safari cannot connect a trainer. Watching, calling and coaching do work. ')
+    return box(T('Safari kan geen trainer verbinden: Apple laat websites op een iPhone en iPad geen Bluetooth gebruiken. Meekijken, bellen en coachen kan wel. ',
+      'Safari cannot connect a trainer: Apple lets no website on an iPhone or iPad use Bluetooth. Watching, calling and coaching do work. ')
       + T('Zelf fietsen kan met de Waaier-app voor iPhone en iPad, of met Chrome op Android of een computer.',
-        'To ride, use the Waaier app for iPhone and iPad, or Chrome on Android or a computer.'), true);
+        'To ride, use the Waaier app for iPhone and iPad, or Chrome on Android or a computer.'), way);
   }
   if (why === 'radio') {
-    return box(T('Dit apparaat heeft geen Bluetooth LE, dus geen trainer.', 'This device has no Bluetooth LE, so no trainer.') + rest, false,
+    return box(T('Dit apparaat heeft geen Bluetooth LE, dus geen trainer.', 'This device has no Bluetooth LE, so no trainer.') + rest,
       h('p', {}, dongle));
   }
   // Chrome says no when asked in both cases; a tap on Connect tells which.
