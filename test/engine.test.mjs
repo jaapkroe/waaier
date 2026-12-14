@@ -8,6 +8,7 @@ import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
 import { Recorder, best, normalized, stats } from '../web/js/engine/recorder.js';
 import { crc, encode, utf8 } from '../web/js/engine/fit.js';
+import { SCHEDULES, next, ridden } from '../web/js/engine/schedule.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 
@@ -694,4 +695,23 @@ test('our workouts: each says what it is for; long rides, and openers', () => {
   assert.ok(W.load(by('long120')) > W.load(by('long90')));
   assert.equal(W.intervals(by('long90')).length, 0, 'steady: nothing to count');
   assert.equal(W.intervals(by('openers')).length, 6, 'three of a minute, three sprints');
+});
+
+test('training plans: the next one, and on after riding it', () => {
+  for (const s of SCHEDULES) {
+    assert.ok(s.weeks.length >= 4 && s.weeks.length <= 8, s.id);
+    assert.ok(s.weeks.flat().every(id => W.WORKOUTS.some(w => w.id === id)), s.id);
+  }
+  assert.equal(next(null), null);
+  let at = { id: 'start', n: 0 };
+  assert.deepEqual(next(at), { plan: SCHEDULES[0], id: 'easy', week: 1, of: 4, nth: 1, per: 3, done: false });
+  assert.equal(ridden(at, 'easy', 0.5), at, 'half of it is not done');
+  assert.equal(ridden(at, 'sweet', 1), at, 'another workout is not the next');
+  at = ridden(at, 'easy', 0.9);
+  assert.deepEqual([next(at).id, next(at).nth], ['cadence', 2]);
+  at = { id: 'start', n: 11 };
+  assert.deepEqual([next(at).id, next(at).week], ['ramp', 4]);
+  at = ridden(at, 'ramp', 1);
+  assert.ok(next(at).done);
+  assert.equal(ridden(at, 'easy', 1), at, 'done is done');
 });

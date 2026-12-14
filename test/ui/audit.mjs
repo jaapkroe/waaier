@@ -81,6 +81,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Alleen rijden/); await see('solo');
   await page.getByRole('radio', { name: 'Training' }).click();
   await tap(/Wijzig/); await see('workouts');
+  // A plan of a few weeks, and the next of it ready in the list.
+  await tap(/^Volg een schema/); await see('plans'); await tap('Begin met dit schema'); await see('workouts-plan');
   await tap(/Maak je eigen/); await see('editor'); await page.getByRole('button', { name: 'Warming-up', exact: true }).click(); await tap('Meer opties'); await tap('Trappen: meer'); await tap('Hartslag: meer'); await tap(/^Duur \d/); await see('editor-ramp'); for (let i = 0; i < 3; i++) await page.keyboard.press('Escape'); // the number, the editor, the list
  
   await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes'); await page.keyboard.press('Escape');

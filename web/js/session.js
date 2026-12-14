@@ -7,6 +7,7 @@ import { DRIVE } from './engine/physics.js';
 import { Splits, Trail, finishLine, record, result, roadKey, segments } from './engine/race.js';
 import { Ride } from './engine/ride.js';
 import { spot } from './engine/route.js';
+import { next, ridden } from './engine/schedule.js';
 import * as W from './engine/workout.js';
 import { forgetSpots, net, others } from './net.js';
 import { me, rides, store } from './store.js';
@@ -315,8 +316,19 @@ export class Session {
     sensors.drive({ grade: 0, kg: me.kg, cf: 1 });
     const test = this.test || !!this.why ? { test: true, ...(this.testOff ? { off: this.testOff } : {}), ...(this.watch?.top ? { top: true } : {}) } : {};
     const race = this.race();
-    return keep(this.rec, { lead: this.leadSecs, ...test, partners: this.room?.riders.filter(r => r.id !== this.you && !r.bot).map(r => r.name) || [],
+    const ride = await keep(this.rec, { lead: this.leadSecs, ...test, partners: this.room?.riders.filter(r => r.id !== this.you && !r.bot).map(r => r.name) || [],
       ...(race ? { race } : {}), ...(this.records.length ? { records: this.records } : {}) });
+    // The next workout of my plan, ridden for the most part: on to the one after.
+    const at = store.get('schedule');
+    const then = ride && this.workout && ridden(at, this.workout.id, this.rec.samples.length / W.length(this.workout));
+    if (then && then !== at) {
+      store.set('schedule', then);
+      const x = next(then);
+      const name = !x.done && T(...W.WORKOUTS.find(w => w.id === x.id).name);
+      note(x.done ? T('Je schema is klaar. Goed gedaan!', 'Your plan is done. Well done!')
+        : T(`Gedaan voor je schema. Volgende keer: ${name}.`, `Done for your plan. Next time: ${name}.`), { ms: 6000 });
+    }
+    return ride;
   }
 }
 

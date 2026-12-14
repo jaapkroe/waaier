@@ -347,6 +347,39 @@ try {
   await until('a target again', () => peek(z.page, '(app) => app.session.erg && app.session.target().watts > 0'));
   console.log('ok  workout files: .zwo with ramps, free, all out, words and its description; .erg in watts; out as .zwo and FIT; ridden free with the trainer let go');
 
+  // A plan: the next workout ready in the list; ridden for the most part,
+  // on to the one after. The slope chosen with the road, with what it means.
+  const pl = await rider(b, 'Schema', { ftp: 250 }, { set: { world3d: false } });
+  all.push(pl);
+  const pp = (name, o = {}) => pl.page.getByRole('button', { name, exact: true, ...o }).first().click();
+  await demo(pl.page);
+  await pp('Trainingen');
+  await pl.page.getByRole('button', { name: /^Volg een schema/ }).click();
+  await pl.page.getByRole('radio', { name: /^Basis/ }).click();
+  await pl.page.getByText('Week 6').waitFor();
+  await pp('Begin met dit schema');
+  const planned = pl.page.locator('.plan-next');
+  assert.match(await planned.innerText(), /^Basis, week 1 van 6: training 1 van 3\s+FTP-test \(ramp\)/);
+  await pp('Sla deze over');
+  assert.match(await planned.innerText(), /^Basis, week 1 van 6: training 2 van 3\s+Rustig samen/);
+  await planned.locator('button.pick').click();
+  await pl.page.getByText('Een half uur rustig doortrappen', { exact: false }).waitFor();
+  assert.equal(await pl.page.getByRole('button', { name: 'Helling: meer' }).count(), 0, 'a workout on ERG feels no slope');
+  await pl.page.getByRole('radio', { name: 'Route rijden' }).click();
+  await pl.page.getByText('100% is de echte helling, 50% half zo steil: 8% voelt dan als 4%.', { exact: false }).waitFor();
+  await pp('Helling: meer');
+  assert.equal(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).steep), 0.6);
+  assert.equal(await pl.page.getByRole('group', { name: 'Helling' }).locator('output').innerText(), '60%');
+  await pl.page.getByRole('radio', { name: 'Training' }).click();
+  await pp('Start');
+  await until('riding the plan’s next', () => peek(pl.page, '(app) => app.session?.workout?.id === "easy" && app.session.rec.samples.length > 0'));
+  await pl.page.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (samples.length < 2000) samples.push([...samples.at(-1)]); });
+  await pp('Stop');
+  await pp(/Stop en bewaar/);
+  await pl.page.getByText('Gedaan voor je schema. Volgende keer: Duurrit 90 min.').waitFor();
+  assert.deepEqual(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.schedule'))), { id: 'base', n: 2 });
+  console.log('ok  a plan: the next workout ready, skipped or ridden, then the one after; the slope with the road, 100% the real one');
+
   // Of many others, the gaps to who rides just ahead and behind; to all
   // of them on a tap, and back.
   const many = await rider(b, 'Vier', { ftp: 250 }, { set: { world3d: false } });

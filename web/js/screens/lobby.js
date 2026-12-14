@@ -4,6 +4,7 @@ import { call } from '../call.js';
 import { PACES } from '../engine/company.js';
 import { finishLine, finishes, roadKey } from '../engine/race.js';
 import { build, pack, parseGpx, unpack } from '../engine/route.js';
+import { SCHEDULES, next } from '../engine/schedule.js';
 import { fromFile, needsFtp } from '../engine/workfile.js';
 import { WORKOUTS, length, load, watts } from '../engine/workout.js';
 import { changeMe, leaveRoom } from '../main.js';
@@ -39,7 +40,7 @@ function planBoard(app, ctx) {
   return [
     can ? choice(T('Wat gaan we doen?', 'What shall we do?'),
       [['ride', T('Route rijden', 'Ride a route')], ['workout', T('Training', 'Workout')]], plan.mode,
-      mode => set({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(WORKOUTS.find(x => x.id === 'sweet')) : undefined }))
+      mode => set({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(suggested()) : undefined }))
       : h('h2', {}, train ? T('Training', 'Workout') : T('Route rijden', 'Ride a route')),
     train && w && pick(w.name, w.test ? untilDone() : T(`${fmt.time(length(w))}, voor jou tot ${most} W`,
       `${fmt.time(length(w))}, up to ${most} W for you`) + guess, bars(w, { small: true }),
@@ -108,7 +109,11 @@ function finishText(f, road) {
   return f.laps === 1 ? T('het eind', 'the end') : f.laps === 2 ? T('heen en terug', 'there and back') : `${f.laps}×`;
 }
 
-const plain = w => ({ name: nameOf(w), steps: w.steps, ...(w.about ? { about: w.about } : {}), ...(w.test ? { test: true } : {}) });
+// What a ride takes of a workout: one of ours keeps its id, for a plan to see it was ridden.
+const plain = w => ({ name: nameOf(w), steps: w.steps, ...(w.id ? { id: w.id } : {}), ...(w.about ? { about: w.about } : {}), ...(w.test ? { test: true } : {}) });
+// The workout to start from: the next one of a plan, or sweet spot.
+const ours = id => WORKOUTS.find(w => w.id === id);
+const suggested = () => ours(next(store.get('schedule'))?.id) || ours('sweet');
 const top = w => Math.max(...w.steps.map(s => (Array.isArray(s.p) ? Math.max(...s.p) : s.p)));
 // A ramp test has no end of its own: you ride until you cannot go on.
 const untilDone = () => T('Zo’n 25 minuten: elke minuut zwaarder, tot je niet meer kunt', 'About 25 minutes: harder every minute, until you cannot go on');
@@ -192,6 +197,7 @@ export function workoutSheet(app, done) {
         `${w.name} is added. The file names no FTP: its watts count as shares of your ${myFtp()} W.`) : T(`${w.name} staat erbij.`, `${w.name} is added.`), { ms: 6000 });
     } });
     return [
+      planRow(draw, pick),
       btn(T('Maak je eigen training', 'Make your own workout'), () => editor(null, made), { ic: 'plus', cls: 'go wide' }),
       mine.length > 0 && h('h3', {}, T('Van jou', 'Yours')),
       mine.map((w, i) => row(w, T(`${nameOf(w)} aanpassen`, `Edit ${nameOf(w)}`),
@@ -202,6 +208,54 @@ export function workoutSheet(app, done) {
       btn(T('Open een bestand: .zwo, .erg of .mrc', 'Open a file: .zwo, .erg or .mrc'), () => file.click(), { cls: 'wide' }), file,
       h('p', { class: 'hint' }, T('Van Zwift, intervals.icu, TrainerRoad en andere. Een training van jou gaat er ook weer uit, als .zwo of voor je Garmin: tik op het potlood.',
         'From Zwift, intervals.icu, TrainerRoad and others. A workout of yours goes out again too, as .zwo or for your Garmin: tap the pencil.')),
+    ];
+  });
+}
+
+// A plan of a few weeks: the next workout in it, ready to ride; or one to follow.
+function planRow(draw, pick) {
+  const at = store.get('schedule');
+  const x = next(at);
+  const plans = () => scheduleSheet(draw);
+  if (!x) {
+    return h('button', { type: 'button', class: 'board line', onclick: plans }, icon('list'), h('span', { class: 'grow' },
+      h('b', {}, T('Volg een schema', 'Follow a plan')),
+      h('small', {}, T('Een paar weken, elke week drie trainingen. Hier staat steeds de volgende klaar.',
+        'A few weeks, three workouts a week. The next one is always ready here.'))));
+  }
+  const w = ours(x.id);
+  return h('div', { class: 'board plan-next' },
+    x.done ? h('p', {}, T(`Je schema ${inLang(x.plan.name)} is klaar. Goed gedaan! Kies een nieuw schema, of rij vrij.`,
+      `Your plan ${inLang(x.plan.name)} is done. Well done! Pick a new plan, or ride as you like.`))
+      : h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', onclick: () => pick(w) },
+        h('span', { class: 'grow' }, h('small', {}, T(`${inLang(x.plan.name)}, week ${x.week} van ${x.of}: training ${x.nth} van ${x.per}`,
+          `${inLang(x.plan.name)}, week ${x.week} of ${x.of}: workout ${x.nth} of ${x.per}`)), h('b', {}, nameOf(w))),
+        bars(w, { small: true }), h('small', { class: 'about' }, aboutOf(w)))),
+    h('div', { class: 'row' },
+      !x.done && btn(T('Sla deze over', 'Skip this one'), () => { store.set('schedule', { ...at, n: (at.n || 0) + 1 }); draw(); }, { cls: 'quiet' }),
+      btn(T('Schema’s', 'Plans'), plans, { ic: 'list', cls: 'quiet' })));
+}
+
+// The plans, each week of one, and starting or stopping it.
+function scheduleSheet(done) {
+  let shown = store.get('schedule')?.id || SCHEDULES[0].id;
+  sheet(T('Trainingsschema', 'Training plan'), (draw, close) => {
+    const at = store.get('schedule');
+    const p = SCHEDULES.find(x => x.id === shown);
+    const mine = at?.id === p.id;
+    let k = 0;
+    return [
+      h('p', {}, T('Elke week drie trainingen, in een vaste volgorde. Rij ze wanneer het je past: bij Trainingen staat steeds de volgende klaar. '
+        + 'Rij je hem voor het grootste deel, dan komt de volgende.',
+      'Three workouts a week, in a fixed order. Ride them when it suits you: in Workouts the next one is always ready. '
+        + 'Ride most of it, and the next one comes up.')),
+      h('div', { class: 'field tall' }, h('b', {}, T('Schema', 'Plan')),
+        choice(T('Schema', 'Plan'), SCHEDULES.map(x => [x.id, inLang(x.name), T(`${x.weeks.length} weken. `, `${x.weeks.length} weeks. `) + inLang(x.about)]),
+          shown, v => { shown = v; draw(); })),
+      h('ol', { class: 'weeks' }, p.weeks.map((wk, i) => h('li', {}, h('b', {}, T(`Week ${i + 1}`, `Week ${i + 1}`)),
+        h('span', {}, wk.map(id => (mine && k++ < at.n ? '✓ ' : '') + nameOf(ours(id))).join(', '))))),
+      mine ? btn(T('Stop met dit schema', 'Stop this plan'), () => { store.set('schedule', undefined); close(); done(); }, { cls: 'wide danger' })
+        : btn(T('Begin met dit schema', 'Start this plan'), () => { store.set('schedule', { id: p.id, n: 0 }); close(); done(); }, { cls: 'go wide' }),
     ];
   });
 }

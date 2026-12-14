@@ -180,6 +180,9 @@ yours. Out as a FIT workout, a step's power is a range of its share ± 5% of
 FTP, a ramp from its start to its end, so the device fills in its own FTP;
 cadence ± 5 rpm.
 
+**Plans** (`web/js/engine/schedule.js`): the next workout of a plan comes
+when the one it put on top is ridden for 80% of its length or more.
+
 ## The road ahead
 
 A climb is a rise of 10 m or more at 2% or more on average; a dip of less
