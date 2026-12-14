@@ -78,6 +78,7 @@ test('times over a lap, a climb, the sprint and to the finish', () => {
   const fin = X.finishLine({ laps: 2 }, r);
   const sp = new X.Splits(r, { finish: fin, start: { d: 8, t: 0 } });
   const got = [];
+  const together = []; // what ends in the same step: the screen says it in one note
   // 10 m/s, in steps of a tenth of a second, and one long one of 4 s.
   let d = 8;
   let t = 0;
@@ -86,7 +87,9 @@ test('times over a lap, a climb, the sprint and to the finish', () => {
     const [d0, t0] = [d, t];
     d += 10 * dt;
     t += dt;
-    got.push(...sp.step(d0, d, t0, t));
+    const e = sp.step(d0, d, t0, t);
+    if (e.length > 1) together.push(e.map(x => x.id).join(' '));
+    got.push(...e);
     if (Math.abs(d - (r.total + k1.from + 300)) < 0.5) assert.deepEqual(sp.now(t).map(x => [x.id, Math.round(x.secs)]), [['k1', 30]], 'on the climb');
   }
   const of = id => got.filter(e => e.id === id).map(e => Math.round(e.secs * 10) / 10);
@@ -97,6 +100,7 @@ test('times over a lap, a climb, the sprint and to the finish', () => {
   assert.deepEqual(of('s'), [1, 2].map(() => tenth((s.to - s.from) / 10)));
   near(of('fin')[0], (fin - 8) / 10, 0.05, 'the finish, once');
   assert.equal(of('fin').length, 1);
+  assert.deepEqual(together, ['lap s', 'fin lap s'], 'the sprint ends on the line, the finish first');
 
   // A road that is no loop: up, and down the same way, which is not timed.
   const a = roads.alpe;

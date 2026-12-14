@@ -264,6 +264,17 @@ test('kept together: a weak day stays in the group, who rides hardest leads', ()
   assert.equal(order(rs)[0], '0', 'easing off: the next one goes past');
 });
 
+test('kept together, nobody gets past in the first 40 s; riding free, at once', () => {
+  const rs = [0, 1].map(i => new Ride({ ftp: 260, kg: 75, together: true, d: 5 - i * 2.4 }));
+  race(rs, 38, id => (id ? 250 : 150));
+  assert.ok(!rs[1].open, 'not open yet');
+  assert.equal(order(rs), '01', 'harder from the start, and still behind');
+  race(rs, 20, id => (id ? 250 : 150));
+  assert.ok(rs[1].open, 'open');
+  assert.equal(order(rs), '10', 'then past');
+  assert.ok(new Ride({ ftp: 260, kg: 75 }).open, 'riding free');
+});
+
 test('kept together, equal effort: of each one’s own FTP', () => {
   const rs = [new Ride({ ftp: 300, kg: 75, even: true, together: true, d: 5 }), new Ride({ ftp: 200, kg: 75, even: true, together: true, d: 2.6 })];
   race(rs, 120, id => (id ? 160 : 240)); // both 80%

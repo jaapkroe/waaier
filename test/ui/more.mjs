@@ -350,14 +350,25 @@ try {
   await until('the race box', async () => /^\de van 3\n/.test(await raceBox()) && /finish over/.test(await raceBox()), 15000);
   let lead = false;
   let gap = false;
+  const handed = []; // when how to hand over the lead was said: could one get past then?
+  const noteText = () => q.page.locator('#note.show').innerText().catch(() => '');
   await until('in first', async () => {
     lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Jij trekt|Je gaat naar voren)$/.test(await q.page.locator('.shelter').innerText());
     gap ||= /^1e van 3\n.+\n\d+ s · \d+ m\n/.test(await raceBox());
+    if (!handed.length && /^Jij trekt: /.test(await noteText())) handed.push(await peek(q.page, '(app) => [app.session.ride.open, Math.round(app.session.ride.age)]'));
     return /^Binnen: 1e van 3\n\d:\d\d$/.test(await raceBox());
   }, 100000);
   assert.ok(lead, 'at the front it says so, in yellow');
   assert.ok(gap, 'the gap to who is behind, in seconds and metres');
+  assert.ok(handed.every(([open]) => open), `how to hand over, only once one can get past: ${handed}`);
   await until('the company in too', () => peek(q.page, '(app) => app.session.room.riders.every(r => r.times?.fin > 0)'), 40000);
+  // At the line the sprint, the lap and the finish end at once: one note,
+  // the finish first, not the sprint over it.
+  await peek(q.page, `(app) => app.session.news.push({ id: 'lap', secs: 754, pr: true, was: 800 }, { id: 's', secs: 45.2 }, { id: 'fin', secs: 754 })`);
+  await until('one note at the line', async () => /^Finish! Je bent 1e van 3, in 12:34\. Record! Een ronde in 12:34, 46 s sneller dan je record\. Sprint: 0:45\.$/
+    .test(await noteText()), 3000);
+  // Two laps more for the list of my times: each counted once.
+  await peek(q.page, `(app) => app.session.records.push({ id: 'lap', secs: 754, was: 800, pr: true }, { id: 'lap', secs: 760, was: 754 })`);
   await tap('Stop');
   await tap(/Stop en bewaar/);
   const result = q.page.locator('.board', { has: q.page.getByRole('heading', { name: 'Uitslag' }) });
@@ -369,6 +380,7 @@ try {
   await result.getByText('Gereden op echte watts en kilo’s: eerlijk, zoals buiten.').waitFor();
   const times = q.page.locator('.board', { has: q.page.getByRole('heading', { name: 'Jouw tijden' }) });
   assert.match(await times.locator('li').first().innerText(), /^Finish · 0,6 km\s+\d:\d\d\s+PR!$/);
+  assert.deepEqual((await times.locator('li .grow').allInnerTexts()).filter(x => /^Ronde/.test(x)), ['Ronde 1', 'Ronde 2']);
   const won = () => q.page.locator('.badges li').allInnerTexts();
   await until('badges', async () => (await won()).length === 4);
   assert.deepEqual(await won(), ['Eerste rit', 'Over de streep', 'Gewonnen', 'Een record']);
@@ -376,7 +388,8 @@ try {
   await tap('Mijn ritten');
   await q.page.getByText(/· 1e van 3 · PR!$/).waitFor();
   assert.deepEqual(await won(), ['Eerste rit', 'Over de streep', 'Gewonnen', 'Een record']);
-  console.log('ok  a race alone against company of 2 W/kg: real watts, the place, the gap, who leads; the result, a PR and badges after it');
+  const told = handed.length ? ` (how to hand over at ${handed[0][1]} s)` : '';
+  console.log(`ok  a race alone against company of 2 W/kg: real watts, the place, the gap, who leads${told}; the line in one note; the result, laps, a PR and badges after it`);
   assert.deepEqual(all.flatMap(r => r.errors), []);
 } catch (e) {
   console.error('FAILED', e.message, all.flatMap(r => r.errors));

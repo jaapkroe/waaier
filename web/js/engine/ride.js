@@ -48,6 +48,10 @@ export class Ride {
   // How hard: of one's own FTP for equal effort, in watts otherwise.
   effort(power, ftp) { return this.even ? power / (ftp || this.ftp) : power; }
 
+  // Whether one can get past now: kept together, not before the start has
+  // settled.
+  get open() { return !this.together || this.age > SETTLED_S; }
+
   // For company: a turn at the front, and back to the tail after it.
   takeLead() { this.lead = this.passing = true; this.off = false; this.failFor = this.passFor = 0; }
   dropBack() { this.off = true; this.lead = this.passing = false; }

@@ -398,7 +398,6 @@ export function rideScreen(app) {
   const stretch = x => (x.kind === 'sprint' ? T('Sprint', 'Sprint') : T(`Klim ${x.id.slice(1)}`, `Climb ${x.id.slice(1)}`));
   let raceKey = '';
   let toldLead = false; // what leading is, said once a ride
-  let wasLead = false;
 
   // The box top left: my place of how many, the gaps to the others (to
   // the riders just ahead and behind, of many), the line, a climb or sprint
@@ -434,8 +433,10 @@ export function rideScreen(app) {
     return s.ride.passing && near ? 'pass' : leads(mine, rest) ? 'lead' : '';
   }
 
-  // What the ride says of itself: the finish, a record, a climb or sprint done.
+  // What the ride says of itself: the finish, a record, a climb or sprint
+  // done; [text, ms] each, for say().
   function news() {
+    const out = [];
     for (const n of s.news.splice(0)) {
       const was = n.pr ? T(`, ${secsOf(n.was - n.secs)} sneller dan je record.`, `, ${secsOf(n.was - n.secs)} faster than your record.`)
         : n.was ? T(`. Je record: ${fmt.time(n.was)}.`, `. Your record: ${fmt.time(n.was)}.`) : '.';
@@ -443,16 +444,27 @@ export function rideScreen(app) {
         const all = s.racers;
         const place = standings(all).findIndex(o => o.me) + 1;
         const time = fmt.time(n.secs);
-        note((all.length > 1 ? T(`Finish! Je bent ${nth(place)} van ${all.length}, in ${time}`, `Finish! You are ${nth(place)} of ${all.length}, in ${time}`)
-          : T(`Finish! In ${time}`, `Finish! In ${time}`)) + was, { ms: 9000 });
+        // The finish first: at the line a lap and the sprint end with it.
+        out.unshift([(all.length > 1 ? T(`Finish! Je bent ${nth(place)} van ${all.length}, in ${time}`, `Finish! You are ${nth(place)} of ${all.length}, in ${time}`)
+          : T(`Finish! In ${time}`, `Finish! In ${time}`)) + was, 9000]);
         beep(true);
       } else if (n.id === 'lap') {
-        if (n.pr) note(T(`Record! Een ronde in ${fmt.time(n.secs)}`, `Record! A lap in ${fmt.time(n.secs)}`) + was, { ms: 8000 });
+        const time = fmt.time(n.secs);
+        const what = s.route.loop ? T(`Een ronde in ${time}`, `A lap in ${time}`) : T(`De hele route in ${time}`, `The whole route in ${time}`);
+        if (n.pr) out.push([T('Record! ', 'Record! ') + what + was, 8000]);
       } else {
         const x = s.segs.find(o => o.id === n.id);
-        if (x) note(`${n.pr ? T('Record! ', 'Record! ') : ''}${stretch(x)}: ${fmt.time(n.secs)}${was}`, { ms: 8000 });
+        if (x) out.push([`${n.pr ? T('Record! ', 'Record! ') : ''}${stretch(x)}: ${fmt.time(n.secs)}${was}`, 8000]);
       }
     }
+    return out;
+  }
+
+  // All the ride says at one moment in one note: at the line the finish, the
+  // lap, a record and the sprint come together, and a note of each would put
+  // out the one before at once.
+  function say(list) {
+    if (list.length) note(list.map(x => x[0]).join(' '), { ms: Math.max(...list.map(x => x[1])) });
   }
 
   function numbers() {
@@ -464,6 +476,7 @@ export function rideScreen(app) {
       trainer = state;
     }
     listen();
+    const says = []; // what the ride says now, in one note: say()
     const v = sensors.now();
     const t = s.target();
     const r = s.ride;
@@ -573,13 +586,14 @@ export function rideScreen(app) {
       const here = `${o.lap} ${o.back}`;
       // To a finish: how many laps to go, the last one said.
       const left = s.finish > (r.d || 0) ? Math.ceil((s.finish - r.d) / s.route.total - 0.001) : 0;
+      // At the end of a road that is no loop, the last leg is the way back.
       if (lap && here !== lap && r.speed > 0.5 && left) {
-        note(left === 1 ? T('Laatste ronde!', 'Last lap!') : o.back ? T('Eind van de route: nu terug naar de finish.', 'End of the route: now back to the finish.')
-          : T(`Ronde ${o.lap - 1} klaar. Nog ${left} te gaan.`, `Lap ${o.lap - 1} done. ${left} to go.`), { ms: 5000 });
+        says.push([o.back ? T('Eind van de route: nu terug naar de finish.', 'End of the route: now back to the finish.') : left === 1 ? T('Laatste ronde!', 'Last lap!')
+          : T(`Ronde ${o.lap - 1} klaar. Nog ${left} te gaan.`, `Lap ${o.lap - 1} done. ${left} to go.`), 5000]);
       } else if (lap && here !== lap && r.speed > 0.5 && !s.finish) {
-        note(o.back ? T('Eind van de route: je rijdt hem nu terug, tot je stopt.', 'End of the route: you now ride it back, until you stop.')
+        says.push([o.back ? T('Eind van de route: je rijdt hem nu terug, tot je stopt.', 'End of the route: you now ride it back, until you stop.')
           : s.route.loop ? T(`Ronde ${o.lap - 1} klaar. De route gaat rond tot je stopt.`, `Lap ${o.lap - 1} done. The route goes round until you stop.`)
-            : T('Terug bij de start: je rijdt hem weer heen.', 'Back at the start: you ride it out again.'), { ms: 5000 });
+            : T('Terug bij de start: je rijdt hem weer heen.', 'Back at the start: you ride it out again.'), 5000]);
       }
       lap = here;
     }
@@ -609,15 +623,18 @@ export function rideScreen(app) {
     if (!line && !s.workout && s.others.length && saved > 10) line = T(`${saved}% uit de wind`, `${saved}% less wind`);
     // On the way to the front, or at it: the wind is yours. What that means, once.
     const front = racing();
-    news();
+    says.push(...news());
     const lead = !line && front ? (front === 'lead' ? T('Jij trekt', 'You lead') : T('Je gaat naar voren', 'You go to the front')) : '';
     if (lead) line = lead;
-    if (front === 'lead' && !wasLead && !toldLead && s.wait === 0) {
+    // How to hand over, once one can get past (not in the first seconds,
+    // when all get away together), and not over another note.
+    const busy = says.length || document.getElementById('note').classList.contains('show');
+    if (front === 'lead' && !toldLead && s.wait === 0 && r.open && !busy) {
       toldLead = true;
-      note(T('Jij trekt: de anderen zitten in je wiel. Kop afgeven? Rij een paar tellen duidelijk rustiger, dan komt de volgende erlangs.',
-        'You lead: the others sit on your wheel. Hand it over? Ride clearly easier for a few seconds, and the next one comes past.'), { ms: 9000 });
+      says.push([T('Jij trekt: de anderen zitten in je wiel. Kop afgeven? Rij een paar tellen duidelijk rustiger, dan komt de volgende erlangs.',
+        'You lead: the others sit on your wheel. Hand it over? Ride clearly easier for a few seconds, and the next one comes past.'), 9000]);
     }
-    wasLead = front === 'lead';
+    say(says);
     // Else the coach's last word, once its note is gone.
     const quiet = !line && said && !document.getElementById('note').classList.contains('show');
     if (quiet) line = said;
