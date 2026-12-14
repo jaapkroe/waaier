@@ -427,11 +427,15 @@ export function summary(app, { ride, fresh }) {
       h('p', { class: 'hint' }, T('Zelf kan ook: zet het bestand op ', 'Or yourself: put the file on '), or(yourself), '.'),
       Object.keys(WAYS).some(x => WAYS[x].on() && WAYS[x].linked() && !auto(x))
         && h('p', { class: 'hint' }, T('Elke rit vanzelf versturen? Dat kies je bij Instellingen, onder Je ritten.',
-          'Each ride sent by itself? Choose it in Settings, under Your rides.')));
+          'Each ride sent by itself? Choose it in Settings, under Your rides.')),
+      m.demo && Object.keys(WAYS).some(x => WAYS[x].on() && WAYS[x].linked() && auto(x) && !ride[x])
+        && h('p', { class: 'hint' }, T('Gereden op de proeftrainer: deze rit gaat niet vanzelf. Met een tik gaat hij wel.',
+          'Ridden on the demo trainer: this ride does not go by itself. A tap sends it.')));
   };
   refresh();
-  // What was chosen to go by itself goes once, when the ride is new.
-  if (fresh && !sent.has(ride.id)) {
+  // What was chosen to go by itself goes once, when the ride is new. Not a
+  // ride the demo trainer pedalled: a test, or one to show, is no training.
+  if (fresh && !m.demo && !sent.has(ride.id)) {
     sent.add(ride.id);
     (async () => { for (const x of Object.keys(WAYS)) if (WAYS[x].on() && WAYS[x].linked() && auto(x) && !ride[x]) await send(x); })();
   }

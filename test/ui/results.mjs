@@ -1,7 +1,8 @@
 // After a ride: the FIT file saved and shared, also where sharing is refused,
-// and Endurain, played by a small server: connect with a key, the ride sent by
-// itself, sent again. Endurain of one's own; intervals.icu, played in the
-// browser: connect, send with a few lines, today's workout from its calendar.
+// and Endurain, played by a small server: connect with a key, a ride on the
+// demo trainer kept back, a ride sent by itself, sent again. Endurain of
+// one's own; intervals.icu, played in the browser: connect, send with a few
+// lines, today's workout from its calendar.
 // Strava first, by hand where the server has no link. The numbers of a ride,
 // an FTP to take, and the rides before: by week, fitness and form, the FTP
 // over time, the records. All rides in one file, and back on another device.
@@ -64,13 +65,29 @@ try {
   console.log('ok  Endurain connected with a key; a wrong one is told apart');
   await page.keyboard.press('Escape');
 
-  // A short ride: on Endurain by itself, without a tap.
+  // A short ride on the demo trainer: a test, not training, so it goes
+  // nowhere by itself; a tap would send it.
   await demo(page);
   await page.getByRole('button', { name: /^Alleen rijden/ }).click();
   await press('Start');
   await sleep(33000); // a ride is kept from 30 seconds on
   await press('Stop');
   await press(/Stop en bewaar/);
+  await page.getByText('Gereden op de proeftrainer: deze rit gaat niet vanzelf. Met een tik gaat hij wel.').waitFor();
+  await page.getByRole('button', { name: 'Zet op Endurain', exact: true }).waitFor();
+  await sleep(1500);
+  assert.equal(seen.filter(x => x.url === '/api/v1/activities/upload').length, 0, 'not by itself');
+  assert.equal(await page.evaluate(async () => (await (await import('/js/store.js')).rides.all())[0].meta.demo), true, 'kept as a demo ride');
+  console.log('ok  a ride on the demo trainer is not sent by itself, and says so');
+
+  // The same ride as if on a real trainer: on Endurain by itself, without a tap.
+  await page.evaluate(async () => {
+    const { rides } = await import('/js/store.js');
+    const [ride] = await rides.all();
+    delete ride.meta.demo;
+    await rides.put(ride);
+    (await import('/js/main.js')).app.go('summary', { ride, fresh: true });
+  });
   const done = page.locator('.done', { hasText: 'Op Endurain gezet' });
   await done.waitFor({ timeout: 15000 }).catch(async e => { await page.screenshot({ path: '/tmp/endurain-fail.png' }); console.log(seen.map(x => [x.method, x.url, x.key?.slice(0, 12)]), r.errors); throw e; });
   assert.equal(await done.getByRole('link', { name: 'bekijk' }).getAttribute('href'), `${BASE}/activity/7c9e6679-7425-40de-944b-e07fc1f90ae7`);

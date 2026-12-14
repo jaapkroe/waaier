@@ -218,7 +218,8 @@ function streetField(app, set) {
 export const auto = x => store.get('auto')?.[x] === true;
 const setAuto = (x, v) => store.set('auto', { ...store.get('auto'), [x]: v });
 const byItself = (name, on, set) => toggle(T(`Elke rit vanzelf naar ${name}`, `Each ride to ${name} by itself`),
-  T('Zodra je stopt. Uit: alleen als je hem zelf verstuurt.', 'As soon as you stop. Off: only when you send it yourself.'), on, set);
+  T('Zodra je stopt, maar niet van de proeftrainer. Uit: alleen als je hem zelf verstuurt.',
+    'As soon as you stop, but not from the demo trainer. Off: only when you send it yourself.'), on, set);
 
 // Where rides may go from here: each linked or not, and whether each ride goes
 // by itself; and where they are kept.

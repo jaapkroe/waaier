@@ -311,6 +311,8 @@ export class Session {
     // In a workout: the target and the step, to hold the intervals against
     // afterwards; not while its clock stands, as those seconds are no part of it.
     const plan = goal.at && !goal.at.done && this.clock.run ? { aim: goal.watts, step: goal.at.i } : {};
+    // The demo trainer pedalled (some of) it: a ride that goes nowhere by itself.
+    if (sensors.demo) this.rec.meta.demo = true;
     if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d)), ...plan });
     if (this.rec.samples.length % 10 === 9) {
       store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, times: this.times, records: this.records });
