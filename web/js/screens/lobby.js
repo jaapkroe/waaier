@@ -81,12 +81,16 @@ function planBoard(app, ctx) {
     can && !train && !solo && toggle(T('Bij elkaar blijven', 'Keep together'),
       T('Niemand raakt achter. Van plek wisselen en vooraan rijden kan wel.', 'Nobody falls behind. You can still change places and ride at the front.'), plan.together,
       v => set({ ...plan, together: v }), ask('together')),
-    !can && !train && h('p', { class: 'hint' }, [plan.even ? T('Gelijke inzet', 'Equal effort')
-      : T('Echte watts en kilo’s', 'Real watts and kilos'), plan.together ? T(', en we blijven bij elkaar.', ', and we keep together.')
-      : T('. Blijf in het wiel, anders word je gelost.', '. Stay on the wheel or get dropped.')]),
+    // Who joins sees what the host chose, each with its ? as the host's
+    // switches have; a line each, so the two ? lie apart.
+    !can && !train && h('div', {},
+      h('p', { class: 'hint beside' }, h('span', {}, plan.even ? T('We rijden met gelijke inzet.', 'We ride with equal effort.')
+        : T('We rijden op echte watts en kilo’s.', 'We ride on real watts and kilos.')), ask('even')),
+      h('p', { class: 'hint beside' }, plan.together ? [h('span', {}, T('We blijven bij elkaar.', 'We keep together.')), ask('together')]
+        : [h('span', {}, T('Blijf in het wiel, anders raak je achter.', 'Stay on the wheel, or you fall behind.')), ask('draft')])),
     solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company'), ask('company')),
       h('small', {}, pace ? T('Een groep in een vast tempo, om bij te blijven', 'A group at a fixed pace, to keep up with')
-        : T('Rijders van de app op jouw niveau: een wiel om achter te zitten', 'Riders of the app at your level: a wheel to sit behind'))),
+        : T('Computerrijders op jouw niveau: een wiel om achter te zitten', 'Computer riders at your level: a wheel to sit behind'))),
       stepper(T('Rijmaatjes', 'Company'), String(plan.bots || 0), x => set({ ...plan, bots: Math.min(4, Math.max(0, (plan.bots || 0) + x)) }),
       { small: true })),
     // Their own pace, or mine: in a workout they ride its steps.
