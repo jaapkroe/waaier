@@ -176,6 +176,14 @@ export class Session {
     this.news.push({ id, secs, ...was });
   }
 
+  // Back after a lost connection: my times again, as what was sent meanwhile
+  // never came. The room keeps one of each, so twice does no harm; not to a
+  // ride that is no longer mine.
+  resend() {
+    if (this.solo || net.room?.phase !== 'ride' || net.room.ride !== this.rideNo) return;
+    for (const [id, x] of Object.entries(this.times)) net.send({ t: 'time', id, x });
+  }
+
   // The company's times, as the room keeps everyone's.
   #botTimed(id, { id: k, secs }) {
     const r = this.local.riders.find(x => x.id === id);

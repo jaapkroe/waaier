@@ -31,6 +31,8 @@ each phone times its own rider, as it moves it: at the line, and over the
 climbs and the sprint (docs/physics.md). It says so with `time`; the server
 keeps what it is told, one number per name, and passes it on in the room. So
 everyone sees one result, and it is still there in the lobby after the ride.
+A phone that comes back after a lost connection sends all its times of the
+ride again: one sent while it was away never came.
 
 Limits: 8 riders to a room (a call is a connection between every two), 300
 rooms, 30 messages a second, 25 wrong codes in 10 minutes, 24 connections

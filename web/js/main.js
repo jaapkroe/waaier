@@ -89,16 +89,19 @@ async function finish() {
 
 // ---------- the room ----------
 
+let rejoined = false; // the first state after a join says which ride runs
 net.on('joined', () => {
   document.getElementById('note').classList.remove('show');
   call.joined();
   net.profile(profile()); // a trainer may have come on meanwhile
+  rejoined = true;
   if (app.screen !== 'ride' && app.screen !== 'summary') go('lobby');
 });
 let was = null;
 net.on('room', () => {
   const r = net.room;
   call.state(r);
+  if (rejoined) { rejoined = false; app.session?.resend(); }
   const riding = r.phase === 'ride';
   if (riding && !app.session && (was?.ride !== r.ride || was?.phase !== 'ride') && sameRoute(r)) {
     start(false, r.plan, unpack(net.route));
