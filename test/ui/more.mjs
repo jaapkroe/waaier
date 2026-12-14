@@ -336,6 +336,7 @@ try {
   // Ridden: its words at their second; free and all out without a target,
   // and the trainer lets go.
   await z.page.getByRole('button', { name: /^Vrij & vol/ }).first().click();
+  await z.page.locator('dialog[aria-label="Trainingen"]').waitFor({ state: 'detached' });
   await z.page.getByText('Om te proberen.').waitFor();
   await zap('Start');
   await until('the file’s own words, at their second', async () => (await z.page.locator('#note').innerText()) === 'Daar gaan we', 30000);
@@ -363,6 +364,7 @@ try {
   await pp('Sla deze over');
   assert.match(await planned.innerText(), /^Basis, week 1 van 6: training 2 van 3\s+Rustig samen/);
   await planned.locator('button.pick').click();
+  await pl.page.locator('dialog[aria-label="Trainingen"]').waitFor({ state: 'detached' });
   await pl.page.getByText('Een half uur rustig doortrappen', { exact: false }).waitFor();
   assert.equal(await pl.page.getByRole('button', { name: 'Helling: meer' }).count(), 0, 'a workout on ERG feels no slope');
   await pl.page.getByRole('radio', { name: 'Route rijden' }).click();
