@@ -325,7 +325,7 @@ try {
   await until('she coaches from the side', () => peek(sv.page, '(app, net) => net.room.riders.find(r => r.id === net.you)?.watch && app.session?.watching'));
   await sv.page.locator('.cboard').waitFor();
   assert.equal(await sv.page.locator('.dash').isVisible(), false, 'no numbers of her own');
-  assert.match(await sv.page.locator('.plan').innerText(), /daarna [\d:]+ op \d+%/, 'the next step as a share of the FTP');
+  await until('the next step as a share of the FTP', async () => /daarna [\d:]+ op \d+%/.test(await sv.page.locator('.plan').innerText()));
   await shot(sv, 'coach-side');
   await sv.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await sv.page.getByRole('button', { name: /Stop de rit voor iedereen/ }).click();
