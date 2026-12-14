@@ -3,6 +3,8 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,40 +13,10 @@ import (
 	"time"
 )
 
-// A ride of a group in the game log, as jannie's admin reads it: the match
-// with its riders and plan, a rider who comes in late on a seat of their
-// own, and the end with how far each seat rode. Every line starts with t,
+// records reads the game log of this month: every line starts with t,
 // match and at.
-func TestGameLog(t *testing.T) {
-	s, h := serve(t)
-	dir := t.TempDir()
-	h.games = startGameLog(dir, time.Now)
-	a := join(t, s, "", "", "Jaap")
-	b := join(t, s, a.code, "", "Sanne")
-	a.say(`{"t":"plan","plan":{"mode":"workout","route":"nk2026","even":true,"together":false,"workout":{"name":"Sweet spot","steps":[]}}}`)
-	a.say(`{"t":"start"}`)
-	b.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
-	a.say(`{"t":"pos","p":[10,0,0,0,0,0,0]}`)
-	b.say(`{"t":"pos","p":[5,0,0,0,0,0,0]}`)
-	c := join(t, s, a.code, "", "Bram")
-	c.until("in the ride", func(v *view) bool { return v.Room.Phase == "ride" })
-	a.say(`{"t":"pos","p":[130,0,0,0,0,0,0]}`)
-	b.say(`{"t":"pos","p":[95,0,0,0,0,0,0]}`)
-	a.until("both rode on", func(v *view) bool {
-		if v.T != "pack" || len(v.R) != 2 {
-			return false
-		}
-		for _, r := range v.R {
-			if p, _ := r[2].([]any); len(p) == 0 || p[0].(float64) < 90 {
-				return false
-			}
-		}
-		return true
-	})
-	a.say(`{"t":"stop"}`)
-	b.until("the end", func(v *view) bool { return v.Room.Phase == "lobby" })
-	h.games.close()
-
+func records(t *testing.T, dir string) []map[string]any {
+	t.Helper()
 	f, err := os.Open(filepath.Join(dir, "games-"+time.Now().UTC().Format("2006-01")+".jsonl"))
 	if err != nil {
 		t.Fatal(err)
@@ -60,35 +32,234 @@ func TestGameLog(t *testing.T) {
 		json.Unmarshal(sc.Bytes(), &m)
 		recs = append(recs, m)
 	}
-	var kinds []string
+	return recs
+}
+
+func kinds(recs []map[string]any) string {
+	var out []string
 	for _, r := range recs {
-		kinds = append(kinds, r["t"].(string))
+		out = append(out, r["t"].(string))
 	}
-	if strings.Join(kinds, " ") != "match seat end" {
-		t.Fatalf("records %v", kinds)
+	return strings.Join(out, " ")
+}
+
+// counted: the countdown is over, and the ride is in the log.
+func counted(t *testing.T, h *hub, code string) {
+	t.Helper()
+	r := h.find(code)
+	r.mu.Lock()
+	r.listAt = time.Time{}
+	r.mu.Unlock()
+	soon(t, "the match in the log", func() bool {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		return r.logged
+	})
+}
+
+// A ride of a group in the game log, as jannie's admin reads it: the match
+// with who ride and the plan, a rider who comes in late on a seat of their
+// own, and the end with how far each seat rode. Who watches, or turns to
+// coaching from the side in the countdown, and a second screen, have no
+// seat; who leaves and comes back in the ride has the same one.
+func TestGameLog(t *testing.T) {
+	s, h := serve(t)
+	config := func() string {
+		res, err := http.Get(s.URL + "/api/config")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return string(b)
 	}
-	m := recs[0]
-	if m["game"] != "waaier" || m["room"] != a.code || m["version"] != version {
-		t.Errorf("match %v", m)
+	if !strings.Contains(config(), `"games":false`) {
+		t.Errorf("a log without -games: %s", config())
 	}
-	opts, _ := json.Marshal(m["opts"])
+	dir := t.TempDir()
+	h.games = startGameLog(dir, time.Now)
+	if !strings.Contains(config(), `"games":true`) {
+		t.Errorf("no log with -games: %s", config())
+	}
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	x, _ := enter(t, s, a.code, "", bram, "Bram")
+	w := dial(t, s)
+	w.say(`{"t":"join","code":"` + a.code + `","person":"` + lotte + `","rider":{"name":"Lotte","watch":true}}`)
+	w.until("joined", func(v *view) bool { return v.T == "joined" })
+	a.say(`{"t":"mate"}`)
+	key := a.until("a key", func(v *view) bool { return v.T == "mate" }).Key
+	m := dial(t, s)
+	m.say(`{"t":"join","code":"` + a.code + `","mate":"` + key + `"}`)
+	m.until("joined", func(v *view) bool { return v.T == "joined" })
+	a.say(`{"t":"plan","plan":{"mode":"workout","route":"nk2026","even":true,"together":false,"workout":{"name":"Sweet spot","steps":[]}}}`)
+	a.say(`{"t":"start"}`)
+	b.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	x.say(`{"t":"me","rider":{"name":"Bram","watch":true}}`) // no trainer: from the side
+	x.said()
+	counted(t, h, a.code)
+	a.say(`{"t":"pos","p":[10,0,0,0,0,0,0]}`)
+	b.say(`{"t":"pos","p":[5,0,0,0,0,0,0]}`)
+	w.say(`{"t":"pos","p":[500,0,0,0,0,0,0]}`)
+	m.say(`{"t":"pos","p":[900,0,0,0,0,0,0]}`)
+	b.say(`{"t":"pos","p":[95,0,0,0,0,0,0]}`)
+	b.said()
+	// Sanne leaves and comes back in a new place: her seat; Dirk comes late.
+	b.say(`{"t":"leave"}`)
+	b.said()
+	b, _ = enter(t, s, a.code, "", sanne, "Sanne")
+	b.say(`{"t":"pos","p":[200,0,0,0,0,0,0]}`)
+	b.say(`{"t":"pos","p":[230,0,0,0,0,0,0]}`)
+	b.said()
+	d, _ := enter(t, s, a.code, "", strings.Repeat("e", 32), "Dirk")
+	d.say(`{"t":"pos","p":[40,0,0,0,0,0,0]}`)
+	d.say(`{"t":"pos","p":[100,0,0,0,0,0,0]}`)
+	d.said()
+	a.say(`{"t":"pos","p":[150,0,0,0,0,0,0]}`)
+	a.said()
+	// Bram has a trainer after all: on a seat of his own from now.
+	x.say(`{"t":"me","rider":{"name":"Bram"}}`)
+	x.say(`{"t":"pos","p":[0,0,0,0,0,0,0]}`)
+	x.say(`{"t":"pos","p":[25,0,0,0,0,0,0]}`)
+	x.said()
+	a.say(`{"t":"stop"}`)
+	a.said()
+	h.games.close()
+
+	recs := records(t, dir)
+	if kinds(recs) != "match seat seat end" {
+		t.Fatalf("records %v", recs)
+	}
+	mr := recs[0]
+	if mr["game"] != "waaier" || mr["room"] != a.code || mr["version"] != version {
+		t.Errorf("match %v", mr)
+	}
+	opts, _ := json.Marshal(mr["opts"])
 	if string(opts) != `{"even":true,"mode":"workout","route":"nk2026","together":false,"workout":"Sweet spot"}` {
 		t.Errorf("opts %s", opts)
 	}
-	players, _ := json.Marshal(m["players"])
+	players, _ := json.Marshal(mr["players"])
 	if string(players) != `[{"device":"Go-http-client/1.1","ip":"127.0.0.1","name":"Jaap","seat":0},{"device":"Go-http-client/1.1","ip":"127.0.0.1","name":"Sanne","seat":1}]` {
 		t.Errorf("players %s", players)
 	}
-	if p := recs[1]["player"].(map[string]any); p["name"] != "Bram" || p["seat"] != 2.0 {
+	if p := recs[1]["player"].(map[string]any); p["name"] != "Dirk" || p["seat"] != 2.0 {
 		t.Errorf("seat %v", recs[1])
 	}
 	for _, r := range recs {
-		if r["match"] != m["match"] {
+		if r["match"] != mr["match"] {
 			t.Errorf("another match: %v", r)
 		}
 	}
-	if total, _ := json.Marshal(recs[2]["total"]); string(total) != "[120,90,0]" || recs[2]["winner"] != 0.0 {
+	if p := recs[2]["player"].(map[string]any); p["name"] != "Bram" || p["seat"] != 3.0 {
+		t.Errorf("seat %v", recs[2])
+	}
+	if total, _ := json.Marshal(recs[3]["total"]); string(total) != "[140,120,60,25]" || recs[3]["winner"] != 0.0 {
+		t.Errorf("end %v", recs[3])
+	}
+}
+
+// A race: who was first over the line won, not who rode furthest. A place
+// handed to another person (let) puts them on a seat of their own, from
+// where it was; a ride stopped in its countdown was never in the log.
+func TestGameLogRace(t *testing.T) {
+	s, h := serve(t)
+	dir := t.TempDir()
+	h.games = startGameLog(dir, time.Now)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	a.say(`{"t":"start"}`)
+	a.say(`{"t":"stop"}`)
+	a.said()
+	a.say(`{"t":"start"}`)
+	b.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	counted(t, h, a.code)
+	a.say(`{"t":"pos","p":[0,0,0,0,0,0,0]}`)
+	b.say(`{"t":"pos","p":[0,0,0,0,0,0,0]}`)
+	a.say(`{"t":"pos","p":[1000,0,0,0,0,0,0]}`)
+	a.say(`{"t":"time","id":"fin","x":101}`)
+	b.say(`{"t":"pos","p":[1000,0,0,0,0,0,0]}`)
+	b.say(`{"t":"time","id":"fin","x":100}`)
+	b.said()
+	a.say(`{"t":"pos","p":[1200,0,0,0,0,0,0]}`)
+	a.said()
+	// Sanne's phone dies; Lotte rides on in her place.
+	b.conn.CloseNow()
+	a.until("Sanne away", func(v *view) bool { return v.T == "room" && !v.on(b.me) })
+	l, v := enter(t, s, a.code, "", lotte, "Lotte", `,"as":"`+b.me+`"`)
+	if v.T != "wait" {
+		t.Fatalf("ask: %s %s", v.T, v.Code)
+	}
+	a.until("asked", func(v *view) bool { return v.ask(b.me) == "Lotte" })
+	a.say(`{"t":"let","id":"` + b.me + `","ok":true}`)
+	seat := l.until("the place", func(v *view) bool { return v.T == "seat" })
+	l.say(`{"t":"join","code":"` + seat.Code + `","key":"` + seat.Key + `","person":"` + lotte + `","rider":{"name":"Lotte"}}`)
+	l.until("joined", func(v *view) bool { return v.T == "joined" })
+	l.say(`{"t":"pos","p":[1000,0,0,0,0,0,0]}`)
+	l.say(`{"t":"pos","p":[1050,0,0,0,0,0,0]}`)
+	l.said()
+	a.say(`{"t":"stop"}`)
+	a.said()
+	h.games.close()
+
+	recs := records(t, dir)
+	if kinds(recs) != "match seat end" {
+		t.Fatalf("records %v", recs)
+	}
+	if p := recs[1]["player"].(map[string]any); p["name"] != "Lotte" || p["seat"] != 2.0 {
+		t.Errorf("seat %v", recs[1])
+	}
+	if total, _ := json.Marshal(recs[2]["total"]); string(total) != "[1200,1000,50]" || recs[2]["winner"] != 1.0 {
 		t.Errorf("end %v", recs[2])
+	}
+}
+
+// A group that rides along with another has its own ride in the log, from
+// the same start, with its own riders.
+func TestGameLogLinkedGroups(t *testing.T) {
+	s, h := serve(t)
+	dir := t.TempDir()
+	h.games = startGameLog(dir, time.Now)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, "", "", sanne, "Sanne")
+	b.say(`{"t":"follow","code":"` + a.code + `"}`)
+	b.until("following", func(v *view) bool { return v.Room.Follows != "" })
+	a.say(`{"t":"start"}`)
+	b.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	counted(t, h, a.code)
+	counted(t, h, b.code)
+	a.say(`{"t":"pos","p":[10,0,0,0,0,0,0]}`)
+	b.say(`{"t":"pos","p":[10,0,0,0,0,0,0]}`)
+	a.say(`{"t":"pos","p":[30,0,0,0,0,0,0]}`)
+	b.say(`{"t":"pos","p":[50,0,0,0,0,0,0]}`)
+	a.said()
+	b.said()
+	a.say(`{"t":"stop"}`)
+	b.until("the lobby", func(v *view) bool { return v.Room.Phase == "lobby" })
+	h.games.close()
+
+	recs := records(t, dir)
+	if kinds(recs) != "match match end end" {
+		t.Fatalf("records %v", recs)
+	}
+	rides := map[string]string{}
+	for _, r := range recs {
+		if r["t"] == "match" {
+			players, _ := json.Marshal(r["players"])
+			rides[r["match"].(string)] = r["room"].(string) + " " + string(players)
+		}
+		if r["t"] == "end" {
+			total, _ := json.Marshal(r["total"])
+			rides[r["match"].(string)] += " " + string(total)
+		}
+	}
+	want := map[string]bool{
+		a.code + ` [{"device":"Go-http-client/1.1","ip":"127.0.0.1","name":"Jaap","seat":0}] [20]`:  true,
+		b.code + ` [{"device":"Go-http-client/1.1","ip":"127.0.0.1","name":"Sanne","seat":0}] [40]`: true,
+	}
+	for _, r := range rides {
+		if !want[r] {
+			t.Errorf("ride %s", r)
+		}
 	}
 }
 
@@ -99,15 +270,21 @@ func TestGameLogEnds(t *testing.T) {
 	h := newHub(config{})
 	h.games = startGameLog(dir, time.Now)
 	r := newRoom(h, "ABCD")
-	x, y := &rider{seat: -1}, &rider{seat: -1}
+	x, y := &rider{On: true, person: "x"}, &rider{On: true, person: "y"}
 	x.Name, y.Name = "X", "Y"
 	r.riders = []*rider{x, y}
 	now := time.Now()
 	r.logMatch(now)
-	x.from, x.m, x.moved = 0, 50.4, true
-	y.from, y.m, y.moved = 10, 60.2, true
+	r.listMatch(now.Add(countdown))
+	x.pos, y.pos = []float64{0}, []float64{10}
+	r.moves(x)
+	r.moves(y)
+	x.pos, y.pos = []float64{50.4}, []float64{60.2}
+	r.moves(x)
+	r.moves(y)
 	r.logEnd(now)
 	r.logMatch(now)
+	r.listMatch(now.Add(countdown))
 	r.logEnd(now)
 	h.games.close()
 	b, _ := os.ReadFile(filepath.Join(dir, "games-"+now.UTC().Format("2006-01")+".jsonl"))

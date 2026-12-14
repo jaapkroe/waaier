@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // Linked groups: a room follows another (follow) and takes over its plan,
@@ -201,7 +202,8 @@ func (r *room) takeOver() (changed, route bool) {
 		r.route, r.named = x.route, x.named
 		r.routeV++
 	}
-	if x.phase == "ride" && (r.phase != "ride" || was == nil || x.ride != was.ride) {
+	ride := x.phase == "ride" && (r.phase != "ride" || was == nil || x.ride != was.ride)
+	if ride {
 		r.phase = "ride" // a new ride
 		r.ride++
 		r.sums, r.done = nil, nil
@@ -209,11 +211,17 @@ func (r *room) takeOver() (changed, route bool) {
 			o.pos, o.Times = nil, nil
 		}
 	} else if x.phase != "ride" {
+		if r.phase == "ride" {
+			r.logEnd(time.Now())
+		}
 		r.phase = "lobby"
 	}
 	adj := r.clock.Adj
 	r.clock = x.clock
 	r.clock.Adj = adj
+	if ride { // in the game log a ride of this room's own, from the same start
+		r.logMatch(time.Now())
+	}
 	r.owns()
 	if was != nil && x.saidN != was.saidN && x.said != nil {
 		r.all(x.said) // the coach's word, here too

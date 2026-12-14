@@ -221,29 +221,7 @@ type rider struct {
 	mateC  *client // ... and that screen
 	talk   float64 // messages they may still send in a row (talks)
 	talkAt time.Time
-
-	// For the game log: the seat in the ride (-1: none), and where the
-	// rider was first and last in it, in metres.
-	seat    int
-	from, m float64
-	moved   bool
-}
-
-// player is the rider as the game log names them.
-func (p *rider) player() logPlayer {
-	out := logPlayer{Seat: p.seat, Name: p.Name}
-	if p.client != nil {
-		out.IP, out.Device = p.client.ip, p.client.device
-	}
-	return out
-}
-
-// ridden is how far the rider rode in this ride, in whole metres.
-func (p *rider) ridden() int {
-	if !p.moved {
-		return 0
-	}
-	return int(math.Round(max(0, p.m-p.from)))
+	st     *seat // its seat in the game log's ride, while it rides on it (gamelog.go)
 }
 
 // clock is the workout as the coach leads it: Pos seconds at At (ms), going
@@ -312,10 +290,13 @@ type room struct {
 	said  []byte // the coach's last word to everyone, for the rooms that follow this one
 	saidN int    // ... counted
 
-	// The ride in the game log: its id ("" when none is open), its riders
-	// by seat, and when anyone last moved in it.
+	// The ride in the game log (gamelog.go): its id ("" when none is open),
+	// when it is written (the end of the countdown) and whether it is, its
+	// seats, and when anyone last moved in it.
 	match  string
-	seats  []*rider
+	listAt time.Time
+	logged bool
+	seats  []*seat
 	lastAt time.Time
 }
 
@@ -375,6 +356,7 @@ func (r *room) beat(now time.Time) bool {
 			online++
 		} else if now.Sub(p.away) > forgetRide {
 			r.ran(p)
+			r.unsit(p)
 			p.refuse()
 			p.unmate()
 			changed = true
@@ -388,6 +370,7 @@ func (r *room) beat(now time.Time) bool {
 	} else if r.empty.IsZero() {
 		r.empty = now
 	}
+	r.listMatch(now)
 	if r.match != "" && now.Sub(r.lastAt) > rideIdle {
 		r.logEnd(now)
 	}
@@ -524,6 +507,7 @@ func (r *room) here(person string) *rider {
 // remove takes a place away; who asked for it hears no.
 func (r *room) remove(p *rider) {
 	r.ran(p)
+	r.unsit(p)
 	r.riders = slices.DeleteFunc(r.riders, func(o *rider) bool { return o == p })
 	delete(r.clock.Adj, p.ID)
 	p.refuse()
@@ -696,12 +680,7 @@ func (c *client) handle(m *message) {
 	case "pos": // several times a second, so first; nobody hears it before the next tick
 		if (len(m.P) == 7 || len(m.P) == 8) && r.phase == "ride" && !p.Watch {
 			p.pos, p.posAt, p.fresh = m.P, time.Now(), true
-			if r.match != "" && p.seat >= 0 && m.P[0] == m.P[0] {
-				if !p.moved {
-					p.from, p.moved = m.P[0], true
-				}
-				p.m, r.lastAt = m.P[0], p.posAt
-			}
+			r.moves(p)
 		}
 		return
 	case "rtc":
@@ -735,6 +714,11 @@ func (c *client) handle(m *message) {
 		p.profile = *m.Rider
 		if watched && !p.Watch { // on the road again: what was ridden too
 			r.back(p)
+		}
+		if p.Watch { // the game log: a seat of who rides
+			r.unsit(p)
+		} else {
+			r.sit(p, time.Now())
 		}
 	case "plan":
 		if !boss || len(m.Plan) == 0 || len(m.Plan) > maxPlan || m.Plan[0] != '{' {
@@ -972,6 +956,7 @@ func (c *client) handle(m *message) {
 		if r.here(o.person) == nil {
 			r.rename(o.person, o.askP, p.person == r.hostP)
 		}
+		r.unsit(o) // in the game log, another person rides on from here
 		o.person = o.askP
 		o.asker, o.Ask, o.askP = nil, "", ""
 		d := 0.0
@@ -1014,6 +999,9 @@ func (c *client) handle(m *message) {
 			p.Times = map[string]float64{}
 		}
 		p.Times[m.ID] = m.X
+		if m.ID == "fin" {
+			r.finish(p, m.X)
+		}
 	case "leave": // and the roles; a club's stay, for next time
 		r.remove(p)
 		p.client, p.On = nil, false
@@ -1022,7 +1010,7 @@ func (c *client) handle(m *message) {
 			r.forget(p.person)
 		}
 		r.roles(time.Now())
-		if len(r.riders) == 0 {
+		if !slices.ContainsFunc(r.riders, func(o *rider) bool { return !o.Watch }) { // the last who rode
 			r.logEnd(time.Now())
 		}
 	default:
@@ -1403,7 +1391,7 @@ func (c *client) join(m *message) {
 			c.send(map[string]any{"t": "error", "code": "full", "away": same, "max": r.hub.cfg.Riders, "watch": !m.Rider.Watch && r.count(true) < maxWatchers})
 			return
 		}
-		p = &rider{ID: randomHex(4), key: randomHex(16), profile: profile{Watch: m.Rider.Watch}, seat: -1}
+		p = &rider{ID: randomHex(4), key: randomHex(16), profile: profile{Watch: m.Rider.Watch}}
 		p.person = cmp.Or(person, p.key)
 		r.riders = append(r.riders, p)
 		// Back in the same ride in a new place: the times of the one that went.
@@ -1413,6 +1401,11 @@ func (c *client) join(m *message) {
 	}
 	if person != "" && p.person != person { // an older app's place, now with the browser's key
 		r.rename(p.person, person, true)
+		for _, s := range r.seats {
+			if s.person == p.person {
+				s.person = person
+			}
+		}
 		p.person = person
 	}
 	p.refuse() // back on its own screen
@@ -1438,9 +1431,7 @@ func (c *client) join(m *message) {
 		}
 	}
 	r.roles(now)
-	if r.match != "" && p.seat < 0 {
-		r.logSeat(now, p)
-	}
+	r.sit(p, now)
 	c.room, c.rider = r, p
 	c.send(map[string]any{"t": "joined", "code": cmp.Or(code, r.code), "you": p.ID, "key": p.key, "ice": r.hub.ice()})
 	if r.routeV > 0 {

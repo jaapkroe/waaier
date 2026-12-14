@@ -293,7 +293,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 		}
 		writeJSON(w, map[string]any{"strava": h.cfg.StravaID != "" && h.cfg.StravaSecret != "", "photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
 			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ownEndurain": h.cfg.EndurainOpen, "intervals": h.cfg.Intervals, "ios": h.cfg.IOSApp, "version": version,
-			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen})
+			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil})
 	})
 	// The open rides, for everyone's home screen.
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })

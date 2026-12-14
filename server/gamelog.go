@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -209,8 +210,8 @@ type logStop struct {
 }
 
 // logEnd: the ride is over, stopped for everyone or by the last rider.
-// total is how far each seat rode, in metres; winner the seat that rode
-// furthest, -1 when more did.
+// total is how far each seat rode, in metres; winner the seat first over
+// the line in a race, else the one that rode furthest; -1 when more did.
 type logEnd struct {
 	T      string    `json:"t"` // "end"
 	Match  string    `json:"match"`
@@ -231,41 +232,185 @@ type logClose struct {
 
 // ---- what a room writes ------------------------------------------------------
 // The room's lock is held.
+//
+// A seat is a person's, who rides: not who watches or coaches from the side,
+// nor a second screen, which is no one in the room. Who leaves and comes
+// back in the ride, in their place or in a new one, has the same seat; a
+// place handed to another person (let) puts that person on a seat of their
+// own, from where the place was. Who turns to watching keeps what they rode.
 
-// logMatch opens the ride in the log, with everyone in the room on a seat.
+// seat is one in the ride: whose, the place that rides on it now, and how
+// far it rode.
+type seat struct {
+	player  logPlayer // as they came in
+	person  string
+	by      *rider  // the place that rides on it now; nil: none
+	from, m float64 // where that place was first and last, in metres
+	moved   bool    // ... it has moved
+	before  float64 // metres ridden in places before it: of this person, or before watching
+	fin     float64 // seconds to the finish, as the rider's phone timed it; 0: none
+}
+
+// maxSeats: the seats in one ride; past it, who comes in is in no seat.
+const maxSeats = 4 * mostRiders
+
+// stop: the place riding on the seat goes, and what it rode stays.
+func (s *seat) stop() {
+	if s.moved {
+		s.before += max(0, s.m-s.from)
+	}
+	s.by, s.moved = nil, false
+}
+
+// ridden is how far the seat rode in this ride, in whole metres.
+func (s *seat) ridden() int {
+	d := s.before
+	if s.moved {
+		d += max(0, s.m-s.from)
+	}
+	return int(math.Round(d))
+}
+
+// rode: the seat moved at all.
+func (s *seat) rode() bool { return s.moved || s.before > 0 }
+
+// player is the rider as the game log names them: the name, and the address
+// (as the limits count it, from a trusted proxy) and browser of their screen.
+func (p *rider) player() logPlayer {
+	out := logPlayer{Name: p.Name}
+	if p.client != nil {
+		out.IP, out.Device = p.client.ip, p.client.device
+	}
+	return out
+}
+
+// logMatch opens a ride in the log as it starts. Its match record goes when
+// the countdown ends (listMatch), with who rides then: who leads without a
+// trainer turns to watching at the start, and is no player.
 func (r *room) logMatch(now time.Time) {
 	r.logEnd(now) // one left open, should a ride start again without its end
-	r.match, r.seats, r.lastAt = randomHex(8), nil, now
+	for _, p := range r.riders {
+		p.st = nil
+	}
+	r.match, r.seats, r.logged, r.lastAt = randomHex(8), nil, false, now
+	r.listAt = time.UnixMilli(r.clock.At)
+}
+
+// listMatch writes the match record once the countdown is over, with a seat
+// for each who rides then.
+func (r *room) listMatch(now time.Time) {
+	if r.match == "" || r.logged || now.Before(r.listAt) {
+		return
+	}
+	r.logged, r.lastAt = true, now
 	players := []logPlayer{}
 	for _, p := range r.riders {
-		p.seat, p.moved = len(r.seats), false
-		r.seats = append(r.seats, p)
-		players = append(players, p.player())
+		if s, made := r.seatFor(p); made {
+			players = append(players, s.player)
+		}
 	}
 	r.hub.games.write(logMatch{T: "match", Match: r.match, At: now.UTC(), Version: version, Room: r.code, Game: "waaier", Opts: r.opts(), Players: players})
 }
 
-// logSeat gives a rider who comes in during the ride a seat of their own.
-func (r *room) logSeat(now time.Time, p *rider) {
-	p.seat, p.moved = len(r.seats), false
-	r.seats = append(r.seats, p)
-	r.hub.games.write(logSeat{T: "seat", Match: r.match, At: now.UTC(), Player: p.player()})
+// seatFor puts a place that rides on its person's seat, a new one when they
+// have none yet in this ride (made).
+func (r *room) seatFor(p *rider) (s *seat, made bool) {
+	if r.match == "" || !r.logged || p.Watch || !p.On {
+		return nil, false
+	}
+	if s = p.st; s != nil && s.by == p && s.person == p.person {
+		return s, false
+	}
+	r.unsit(p)
+	for _, x := range r.seats {
+		if x.person == p.person {
+			s = x
+		}
+	}
+	if s == nil {
+		if len(r.seats) >= maxSeats {
+			return nil, false
+		}
+		s, made = &seat{player: p.player(), person: p.person}, true
+		s.player.Seat = len(r.seats)
+		r.seats = append(r.seats, s)
+	}
+	if s.by != nil { // another place of this person rode on it: this one rides on
+		s.by.st = nil
+		s.stop()
+	}
+	s.by, p.st = p, s
+	return s, made
 }
 
-// logEnd closes the ride with how far each seat rode; a ride nobody moved
-// in is closed as left instead.
+// sit: a place rides, during the ride: it came in, came back, or stopped
+// watching. A person new to the ride has a seat record.
+func (r *room) sit(p *rider, now time.Time) {
+	if s, made := r.seatFor(p); made {
+		r.hub.games.write(logSeat{T: "seat", Match: r.match, At: now.UTC(), Player: s.player})
+	}
+}
+
+// unsit: a place rides no more on its seat: it went, watches, or is another
+// person's now; what it rode stays the seat's.
+func (r *room) unsit(p *rider) {
+	if s := p.st; s != nil {
+		if s.by == p {
+			s.stop()
+		}
+		p.st = nil
+	}
+}
+
+// moves: where the place is now, as its phone says (pos).
+func (r *room) moves(p *rider) {
+	s, x := p.st, p.pos[0]
+	if s == nil || s.by != p || !(x >= 0 && x < 1e7) {
+		return
+	}
+	if !s.moved {
+		s.from, s.moved = x, true
+	}
+	s.m, r.lastAt = x, p.posAt
+}
+
+// finish: the place's time at the line (time fin), for the race's winner.
+func (r *room) finish(p *rider, x float64) {
+	if s := p.st; s != nil && s.by == p && (s.fin == 0 || x < s.fin) {
+		s.fin = x
+	}
+}
+
+// logEnd closes the ride with how far each seat rode, and who won: the
+// first over the line in a race, else who rode furthest. A ride nobody
+// moved in is closed as left instead; one stopped in its countdown was
+// never written.
 func (r *room) logEnd(now time.Time) {
 	if r.match == "" {
 		return
 	}
+	if !r.logged {
+		r.unlog()
+		return
+	}
 	total := make([]int, len(r.seats))
-	best, winner, moved := -1, -1, false
-	for i, p := range r.seats {
-		total[i] = p.ridden()
-		moved = moved || p.moved
-		if total[i] > best {
-			best, winner = total[i], i
-		} else if total[i] == best {
+	best, winner, moved, fin := -1, -1, false, 0.0
+	for i, s := range r.seats {
+		total[i] = s.ridden()
+		moved = moved || s.rode()
+		if s.fin > 0 && (fin == 0 || s.fin < fin) {
+			fin, winner = s.fin, i
+		} else if s.fin > 0 && s.fin == fin {
+			winner = -1
+		}
+	}
+	for i, t := range total {
+		if fin > 0 {
+			break // a race: who was first over the line
+		}
+		if t > best {
+			best, winner = t, i
+		} else if t == best {
 			winner = -1
 		}
 	}
@@ -274,7 +419,7 @@ func (r *room) logEnd(now time.Time) {
 		return
 	}
 	r.hub.games.write(logEnd{T: "end", Match: r.match, At: now.UTC(), Total: total, Winner: winner})
-	r.match = ""
+	r.unlog()
 }
 
 // logClose: the room goes, or the ride ends, with nobody having ridden.
@@ -282,8 +427,18 @@ func (r *room) logClose(now time.Time, reason string) {
 	if r.match == "" {
 		return
 	}
-	r.hub.games.write(logClose{T: "close", Match: r.match, At: now.UTC(), Reason: reason})
-	r.match = ""
+	if r.logged {
+		r.hub.games.write(logClose{T: "close", Match: r.match, At: now.UTC(), Reason: reason})
+	}
+	r.unlog()
+}
+
+// unlog: no ride open in the log.
+func (r *room) unlog() {
+	for _, p := range r.riders {
+		p.st = nil
+	}
+	r.match, r.seats, r.logged = "", nil, false
 }
 
 // opts is the plan in short: a ride or a workout, which route and which

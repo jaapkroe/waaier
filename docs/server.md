@@ -416,31 +416,47 @@ offers no app, and what to do instead.
 
 ## Game log
 
-With `-games DIR` (in production the volume `waaier-games`, mounted at
-`/data`), the server writes the rides of groups in the format of jannie's
-game log, so that [jannie's admin](https://github.com/jaapkroe/jannie/blob/main/docs/admin.md)
+With `-games DIR` (the podman unit sets it: the volume `waaier-games`,
+mounted at `/data`), the server writes the rides of groups in the format of
+jannie's game log, so that [jannie's admin](https://github.com/jaapkroe/jannie/blob/main/docs/admin.md)
 shows Waaier as one of its games: one JSON line per event, appended to
 `games-YYYY-MM.jsonl` (UTC month) by one writer behind a queue of 4096 lines
 (a full queue drops a line and says so in the server's log). It keeps 12
-months: older month files go when the server starts and every hour. A ride
-alone never reaches the server, and is in no log.
+months: older month files go when the server starts and every hour.
+Without `-games` nothing of the sort is written anywhere. A ride alone never
+reaches the server, and is in no log. `GET /api/config` says whether there
+is one (`games`), and the settings say so to each rider.
+
+Of each who rides it keeps the name they ride under, their address as the
+limits count it (from a trusted proxy, see "Whose address"; an IPv6 address
+by its /64), their browser (the User-Agent, cut at 300 bytes) and how far
+they rode. A seat is a person's who rides: who watches, or coaches from the
+side, has none, nor has a second screen, which is no one in the room. Who
+leaves and comes back in the same ride, in their place or in a new one,
+has the same seat; who turns to watching keeps what they rode, and who
+stops watching gets a seat then. A place handed to another person (`let`)
+puts that person on a seat of their own, from where the place was. A group
+that rides along with another (`follow`) has a ride of its own in the log,
+from the same start. A ride has at most 96 seats.
 
 Records, each starting with `t`, the `match` id (16 hex digits) and `at`
 (UTC), in that order:
 
-- `match`: a ride starts. `version`, `room` (the code), `game` `waaier`,
-  `opts` (the plan in short: `mode`, `route`, `even`, `together`, the name of
-  the `workout`), and `players`: `{seat, name, ip, device}` for everyone in
-  the room, the device the browser's User-Agent cut at 300 bytes.
-- `seat`: a rider came in during the ride, on a seat of their own
-  (`hand` 0, `player`).
-- `end`: the ride is over: stopped for everyone, the last rider left, or
+- `match`: the ride's countdown is over (who leads without a trainer has
+  turned to watching by then). `version`, `room` (the code), `game`
+  `waaier`, `opts` (the plan in short: `mode`, `route`, `even`, `together`,
+  the name of the `workout`), and `players`: `{seat, name, ip, device}` for
+  each who rides then.
+- `seat`: someone rides who had no seat in this ride yet: they came in, or
+  stopped watching (`hand` 0, `player`).
+- `end`: the ride is over: stopped for everyone, the last who rode left, or
   nobody moved for 10 minutes. `total` is how far each seat rode, in metres,
-  and `winner` the seat that rode furthest, -1 when more did. A rider who
-  came in late makes it a match of another shape for the admin, which then
-  counts no winner.
+  in every place it rode in. `winner`: in a race the seat first over the
+  line (its `time fin`), else the seat that rode furthest; -1 when more did.
+  A rider who came in late makes it a match of another shape for the admin,
+  which then counts no winner.
 - `close`: the room went, or the ride ended, with nobody having ridden
-  (`reason` `leeg`).
+  (`reason` `leeg`). A ride stopped in its countdown is in no log.
 
 For the admin, mount the volume in its unit as one of its games, next to
 the lines `make admin-install` writes there:
