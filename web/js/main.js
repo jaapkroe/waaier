@@ -269,14 +269,18 @@ fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(async 
   // /ABCD is a room, /c/<name> a club's.
   const code = location.pathname.slice(1).toUpperCase();
   const club = /^\/c\/([a-z0-9-]{6,24})\/?$/.exec(location.pathname)?.[1];
-  // ?host=: the key CLUBS gives a club's host, out of the address bar. The
-  // next join there tries it; this device keeps it for that club only once
-  // the server says it is right, so a link with a made-up key changes nothing.
-  const own = new URLSearchParams(location.search).get('host');
+  // #host=: the key CLUBS gives a club's host, out of the address bar. After
+  // the #, so that the browser sends it to no server or proxy log; ?host= of
+  // an older link works too. The next join there tries it; this device keeps
+  // it for that club only once the server says it is right, so a link with a
+  // made-up key changes nothing.
+  const own = new URLSearchParams(location.hash.slice(1)).get('host') || new URLSearchParams(location.search).get('host');
   if (club && /^[a-z0-9]{16,64}$/i.test(own)) {
     net.own(club, own.toLowerCase());
     history.replaceState(history.state, '', location.pathname);
   }
+  // The link opened where the club is open already: only the # changed.
+  addEventListener('hashchange', () => { if (/[#&]host=/.test(location.hash)) location.reload(); });
   // ?mate=: this phone is the second screen of a rider on a laptop; or was,
   // in this tab, before a reload.
   const mate = new URLSearchParams(location.search).get('mate') || net.paired(club || code);

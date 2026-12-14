@@ -94,7 +94,9 @@ in memory: `CLUBS` names clubs that are there after a restart too, each with
 its weekly ride if it has one, and the key of its host, comma-separated, as
 `CLUBS=wtc-de-waaier thu 19:30 host=<key>, dinsdagteam`. The key is 16 to 64
 letters and digits of your own (`openssl rand -hex 12`); who opens
-`/c/<name>?host=<key>` once is the club's host on that device, which keeps
+`/c/<name>#host=<key>` once is the club's host on that device (after the
+`#`, so the key reaches no server or proxy log; `?host=` of an older link
+works too), which keeps
 the key for that club (not in the address bar) and sends it with each `join`
 there (`own`): after every restart too, and also when the club is locked.
 The device keeps a key from a link only once the server says it is right

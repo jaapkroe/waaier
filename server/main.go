@@ -173,7 +173,7 @@ func riders(v string) int {
 // clubs are the club rooms of CLUBS, comma-separated: a name, and when the
 // club rides each week a day and a time, as "wtc-de-waaier thu 19:30"; and
 // last the key of its host, as "host=<16 to 64 letters and digits>": who
-// opens /c/<name>?host=<key> is its host. They are there after a restart
+// opens /c/<name>#host=<key> is its host. They are there after a restart
 // too, with that time and key; the rest a club keeps (its plan, route,
 // coach) only until a restart. Without a key nobody is its host for good:
 // who comes first only stands in, after every restart.

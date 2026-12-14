@@ -327,15 +327,21 @@ try {
   // A club of CLUBS: who comes first only stands in; its host comes with
   // the key of the link, which leaves the address bar and stays on her device.
   const first = await bare('dinsdag-team', 'Henk', 10);
-  const own = await rider(b, 'Ria', { ftp: 220, color: 6 }, { set, path: 'c/dinsdag-team?host=' + KEY, width: 390, height: 844 });
+  const own = await rider(b, 'Ria', { ftp: 220, color: 6 }, { set, width: 390, height: 844 });
   all.push(own);
+  // The key after the #: the browser asks no server for it.
+  const asked = [];
+  own.page.on('request', r => asked.push(r.url()));
+  await own.page.goto(`http://localhost:${PORT}/c/dinsdag-team#host=${KEY}`);
   await until('Ria hosts', () => peek(own.page, '(app, net) => net.room?.host === net.you && !net.room.stands?.length'));
-  assert.equal(await own.page.evaluate(() => location.pathname + location.search), '/c/dinsdag-team', 'no key in the address bar');
+  assert.equal(await own.page.evaluate(() => location.pathname + location.search + location.hash), '/c/dinsdag-team', 'no key in the address bar');
+  assert.ok(asked.length > 0 && !asked.some(u => u.includes(KEY)), 'nor in any address asked of the server');
   await own.page.getByRole('button', { name: 'Kies een vaste tijd' }).waitFor();
   const kept = () => own.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.owns') || '{}')['dinsdag-team'] ?? '');
   assert.equal(await kept(), KEY, 'the key kept, once right');
-  // A link with a made-up key, from a member: the kept key stays. One that
-  // the server says is wrong (the key in CLUBS changed) is sent no more.
+  // A link with a made-up key, from a member (an older one, with ?host=):
+  // the kept key stays. One that the server says is wrong (the key in CLUBS
+  // changed) is sent no more.
   await own.page.goto(`http://localhost:${PORT}/c/dinsdag-team?host=${'f'.repeat(20)}`);
   await until('Ria back as host', () => peek(own.page, '(app, net) => net.room?.host === net.you'));
   assert.equal(await kept(), KEY, 'a made-up key leaves the kept one');
