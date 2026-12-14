@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -578,22 +579,38 @@ func TestStrava(t *testing.T) {
 	st.routes(mux)
 	s := httptest.NewServer(mux)
 	defer s.Close()
-	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	browser := func() *http.Client {
+		j, _ := cookiejar.New(nil)
+		return &http.Client{Jar: j, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
+	c := browser()
 
 	sum := sha256.Sum256([]byte("mine"))
 	state := hex.EncodeToString(sum[:])
 	res, _ := c.Get(s.URL + "/api/strava/start?s=" + state)
-	if to, _ := url.Parse(res.Header.Get("Location")); to.Query().Get("state") != state {
+	if to, _ := url.Parse(res.Header.Get("Location")); to.Query().Get("state") != state || to.Query().Get("approval_prompt") != "force" {
 		t.Errorf("to %s", to)
+	}
+	// Back in another browser, without the cookie: nothing waits.
+	if res, _ = browser().Get(s.URL + "/api/strava/back?code=x&scope=read,activity:write&state=" + state); res.Header.Get("Location") != "/?strava=no" {
+		t.Errorf("back elsewhere to %s", res.Header.Get("Location"))
 	}
 	res, _ = c.Get(s.URL + "/api/strava/back?code=x&scope=read,activity:write&state=" + state)
 	if res.Header.Get("Location") != "/?strava=ok" {
 		t.Errorf("back to %s", res.Header.Get("Location"))
 	}
+	// Who knows the secret, in another browser, gets nothing.
+	if res, _ = browser().Post(s.URL+"/api/strava/claim", "application/json", strings.NewReader(`{"secret":"mine"}`)); res.StatusCode != 404 {
+		t.Errorf("claimed elsewhere: %d", res.StatusCode)
+	}
 	for i, want := range []int{404, 200, 404} {
 		res, _ = c.Post(s.URL+"/api/strava/claim", "application/json", strings.NewReader(`{"secret":"`+[]string{"other", "mine", "mine"}[i]+`"}`))
 		if res.StatusCode != want {
 			t.Errorf("claim %d: %d", i, res.StatusCode)
+		}
+		if i == 0 { // a wrong secret let the cookie go: start again
+			c.Get(s.URL + "/api/strava/start?s=" + state)
+			c.Get(s.URL + "/api/strava/back?code=x&scope=read,activity:write&state=" + state)
 		}
 	}
 	req, _ := http.NewRequest("POST", s.URL+"/api/strava/upload?name=Rit&id=77", strings.NewReader("\x0e\x20\x00\x00\x00\x00\x00\x00.FIT\x00\x00"))
@@ -606,6 +623,40 @@ func TestStrava(t *testing.T) {
 	}
 	if res, _ = c.Post(s.URL+"/api/strava/upload", "", strings.NewReader("<html>")); res.StatusCode != 400 {
 		t.Errorf("any file goes: %d", res.StatusCode)
+	}
+}
+
+// A link to start with someone else's hash in it: Strava (that asks
+// nothing of one who linked before, played here) sends the browser that
+// followed it back, and who knows the secret gets none of its tokens.
+func TestStravaTokensAreTheBrowsers(t *testing.T) {
+	var waaier *httptest.Server
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/oauth/authorize":
+			back, _ := url.Parse(r.URL.Query().Get("redirect_uri"))
+			q := url.Values{"state": {r.URL.Query().Get("state")}, "code": {"theirs"}, "scope": {"read,activity:write"}}
+			http.Redirect(w, r, waaier.URL+back.Path+"?"+q.Encode(), http.StatusFound)
+		case "/oauth/token":
+			w.Write([]byte(`{"access_token":"THEIRS","refresh_token":"R","expires_at":5}`))
+		}
+	}))
+	defer fake.Close()
+	st := newStrava(config{StravaID: "1", StravaSecret: "shh"})
+	st.base = fake.URL
+	mux := http.NewServeMux()
+	st.routes(mux)
+	waaier = httptest.NewServer(mux)
+	defer waaier.Close()
+	sum := sha256.Sum256([]byte("a stranger's"))
+	j, _ := cookiejar.New(nil)
+	res, err := (&http.Client{Jar: j}).Get(waaier.URL + "/api/strava/start?s=" + hex.EncodeToString(sum[:]))
+	if err != nil || res.Request.URL.RequestURI() != "/?strava=ok" {
+		t.Fatalf("the rider's browser ends at %v (%v)", res.Request.URL, err)
+	}
+	res, _ = http.Post(waaier.URL+"/api/strava/claim", "application/json", strings.NewReader(`{"secret":"a stranger's"}`))
+	if b, _ := io.ReadAll(res.Body); res.StatusCode != 404 || strings.Contains(string(b), "THEIRS") {
+		t.Errorf("the stranger claims: %d %s", res.StatusCode, b)
 	}
 }
 

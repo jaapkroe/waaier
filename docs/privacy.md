@@ -67,7 +67,9 @@ naar Strava en intervals.icu een paar regels erbij: de route of training, met
 hoeveel anderen (niet wie), je vermogen en TSS. Je sleutels, en het adres
 van een eigen Endurain, staan op je toestel; de server geeft ze bij het
 versturen door en bewaart ze niet. Strava’s sleutels houdt hij hooguit vijf
-minuten vast, tot je browser ze ophaalt. Is intervals.icu gekoppeld, dan
+minuten vast, tot je browser ze ophaalt; alleen de browser die naar Strava
+ging, die daarvoor tien minuten één cookie krijgt met een willekeurig
+nummer. Is intervals.icu gekoppeld, dan
 haalt de app daar ook je fietstraining van vandaag op.
 
 **Een back-up** van je ritten en instellingen maak je zelf, als bestand op je
@@ -76,7 +78,8 @@ groep is: zijn willekeurige nummer, de sleutel van een club waarvan je host
 bent, je plek, een tweede scherm. Een ander toestel met een kopie zou daar
 dezelfde persoon zijn, met dezelfde rol.
 
-**Geen cookies, geen trackers, geen advertenties.**
+**Geen cookies** (maar die ene bij het koppelen van Strava), **geen
+trackers, geen advertenties.**
 
 **Je rechten.** Omdat de server niets over je bewaart, is er bij ons niets
 in te zien, te verbeteren of te wissen. Wat op je toestel staat, beheer je
@@ -142,7 +145,9 @@ Strava and intervals.icu a few lines about it: the route or workout, with how
 many others (not who), your power and TSS. Your keys, and the address of an
 Endurain of your own, are on your device; the server passes them on when you
 send and keeps them nowhere. Strava's it holds for five minutes at most,
-until your browser picks them up. With intervals.icu connected, the app also
+until your browser picks them up; only the browser that went to Strava,
+which for that gets one cookie with a random number, for ten minutes. With
+intervals.icu connected, the app also
 fetches your bike workout of today there.
 
 **A backup** of your rides and settings you make yourself, as a file on your
@@ -151,7 +156,8 @@ random number, the key of a club you host, your place, a second screen.
 Another device with a copy would be the same person there, with the same
 role.
 
-**No cookies, no trackers, no ads.**
+**No cookies** (but that one when you link Strava), **no trackers, no
+ads.**
 
 **Your rights.** As the server keeps nothing about you, there is nothing
 with us to see, correct or delete. What is on your device is yours to

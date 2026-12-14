@@ -300,7 +300,13 @@ and the Content-Security-Policy no longer lets a page reach those two hosts.
 
 **Strava.** The app's secret is here, a rider's tokens are on their phone: the
 server passes uploads on and keeps tokens at most five minutes, until the
-browser that asked picks them up. A ride on a map becomes a `VirtualRide`, so
+browser that asked picks them up. That browser alone: `start` takes the
+hash of a secret the app keeps (`s`), and sets one cookie,
+`__Host-waaier-strava` (HttpOnly, Secure, SameSite=Lax, ten minutes), with a
+random number of the server's; the tokens wait for both, and `claim`
+needs the secret and the cookie. A link to `start` with someone else's hash
+in it so links the browser that followed it, not the one who made the
+link. Strava asks the rider each time (`approval_prompt=force`). A ride on a map becomes a `VirtualRide`, so
 it counts for no segments. An upload carries the ride's name (100 letters at
 most) and a few lines about it (`description`, 1000 at most): the route or
 workout, how many rode along (not who), the average power, NP and TSS.

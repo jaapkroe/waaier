@@ -19,7 +19,8 @@ const maxFit = 6 << 20
 
 // strava does what needs the app's secret, and passes uploads on (Strava
 // answers no browser from another site). A person's tokens stay on their own
-// phone: here they wait at most five minutes to be picked up.
+// phone: here they wait at most five minutes to be picked up, by the
+// browser that went to Strava for them.
 type strava struct {
 	id, secret string
 	base       string // https://www.strava.com; a test sets its own
@@ -55,8 +56,26 @@ func (s *strava) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/strava/virtual/{id}", s.virtual)
 }
 
+// onThisMachine: reached as this machine itself: http, no Secure cookie.
+func onThisMachine(r *http.Request) bool {
+	return strings.HasPrefix(r.Host, "127.0.0.1") || strings.HasPrefix(r.Host, "localhost")
+}
+
+// cookie: the one cookie, which ties the way back from Strava to the
+// browser that went there (start).
+func cookie(r *http.Request) string {
+	if onThisMachine(r) {
+		return "waaier-strava"
+	}
+	return "__Host-waaier-strava"
+}
+
 // start sends the browser to Strava. s is the hash of a secret the browser
-// keeps: only who started can pick up the tokens.
+// keeps, and a cookie gets a random number of the server's own: the tokens
+// wait for both. A link to here with someone else's hash in it ends at the
+// browser that followed it, which knows no secret, and the one who knows it
+// has not the cookie. Strava asks every time, so that nobody is linked
+// without seeing it.
 func (s *strava) start(w http.ResponseWriter, r *http.Request) {
 	state := r.URL.Query().Get("s")
 	if !hexHash.MatchString(state) {
@@ -64,32 +83,51 @@ func (s *strava) start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scheme := "https"
-	if strings.HasPrefix(r.Host, "127.0.0.1") || strings.HasPrefix(r.Host, "localhost") {
+	if onThisMachine(r) {
 		scheme = "http"
 	}
-	q := url.Values{"client_id": {s.id}, "response_type": {"code"}, "approval_prompt": {"auto"}, "scope": {"read,activity:write"},
+	s.tidy()
+	http.SetCookie(w, &http.Cookie{Name: cookie(r), Value: randomHex(16), Path: "/", MaxAge: 600, HttpOnly: true, Secure: !onThisMachine(r), SameSite: http.SameSiteLaxMode})
+	q := url.Values{"client_id": {s.id}, "response_type": {"code"}, "approval_prompt": {"force"}, "scope": {"read,activity:write"},
 		"state": {state}, "redirect_uri": {scheme + "://" + r.Host + "/api/strava/back"}}
 	http.Redirect(w, r, s.base+"/oauth/authorize?"+q.Encode(), http.StatusFound)
+}
+
+// waits: where the tokens of this state wait, for the browser of this
+// request; "" without its cookie.
+func waits(r *http.Request, state string) string {
+	c, err := r.Cookie(cookie(r))
+	if err != nil || len(c.Value) != 32 {
+		return ""
+	}
+	return state + c.Value
 }
 
 func (s *strava) back(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	state, code := q.Get("state"), q.Get("code")
 	result := "no"
-	if hexHash.MatchString(state) && code != "" && strings.Contains(q.Get("scope"), "activity:write") {
+	if k := waits(r, state); k != "" && hexHash.MatchString(state) && code != "" && strings.Contains(q.Get("scope"), "activity:write") {
 		if b, status := s.token(url.Values{"grant_type": {"authorization_code"}, "code": {code}}); status == http.StatusOK {
+			s.tidy()
 			s.mu.Lock()
-			for k, v := range s.wait {
-				if time.Since(v.at) > 5*time.Minute {
-					delete(s.wait, k)
-				}
-			}
-			s.wait[state] = waiting{b, time.Now()}
+			s.wait[k] = waiting{b, time.Now()}
 			s.mu.Unlock()
 			result = "ok"
 		}
 	}
 	http.Redirect(w, r, "/?strava="+result, http.StatusFound)
+}
+
+// tidy: tokens nobody picked up in five minutes go.
+func (s *strava) tidy() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, v := range s.wait {
+		if time.Since(v.at) > 5*time.Minute {
+			delete(s.wait, k)
+		}
+	}
 }
 
 func (s *strava) token(v url.Values) (json.RawMessage, int) {
@@ -118,12 +156,14 @@ func (s *strava) claim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h := sha256.Sum256([]byte(in.Secret))
-	state := hex.EncodeToString(h[:])
+	k := waits(r, hex.EncodeToString(h[:]))
+	http.SetCookie(w, &http.Cookie{Name: cookie(r), Path: "/", MaxAge: -1, HttpOnly: true, Secure: !onThisMachine(r), SameSite: http.SameSiteLaxMode})
+	s.tidy()
 	s.mu.Lock()
-	t, ok := s.wait[state]
-	delete(s.wait, state)
+	t, ok := s.wait[k]
+	delete(s.wait, k)
 	s.mu.Unlock()
-	if !ok || time.Since(t.at) > 5*time.Minute {
+	if k == "" || !ok || time.Since(t.at) > 5*time.Minute {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
