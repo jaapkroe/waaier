@@ -316,6 +316,51 @@ a GPX route. `STREET_PHOTOS=off` takes them away: `GET /api/config` says
 `photos: false` and gives no Mapillary token, the app offers no open photos,
 and the Content-Security-Policy no longer lets a page reach those two hosts.
 
+**The map's tiles.** After a ride the road is drawn on a map: CyclOSM,
+OpenStreetMap's bike map, unless `TILE_URL` names another source. The
+browser loads nothing from another site, so the server fetches the tiles and
+serves them as its own, at `GET /api/tiles/{z}/{x}/{y}.png`. The tile host
+sees this server and which tiles it asks for, those of where riders rode;
+not who rode there, nor their address: nothing of the rider's request goes
+along but the tile. The server names itself, as the hosts' usage policies
+ask: `User-Agent: Waaier/<version> (+https://github.com/jaapkroe/waaier)`.
+
+- Only a tile the map may ask for: `z` from 3 to 17, `x` and `y` from 0 to
+  2^z − 1, whole numbers without a leading zero, then `.png`. Anything else
+  is a 404, and the host is not asked.
+- Each tile is kept on disk and asked for again only after four weeks; the
+  browser may keep it a week. They go in `TILE_DIR`, in a folder of the
+  source's own, so another `TILE_URL` starts afresh; without it in this
+  user's cache folder (on Linux `~/.cache/waaier/tiles`). The image sets
+  `/cache`, which the unit keeps in the volume `waaier-tiles` and the
+  compose file in `tiles`. Past `TILE_CACHE_MB` (256 when not set) the
+  oldest go, until three quarters of it are left; once an hour the tiles of
+  more than four weeks go, of an earlier source too. Only what the server
+  put there goes (a source's folder of 12 hex digits, in it `z/x/y`): any
+  other file in `TILE_DIR` stays. A folder the server cannot write turns
+  the tiles off, and the log says so: a host is not to be asked at every
+  look.
+- The host is asked for 4 tiles at once at most, of everyone; a request
+  waits 10 s for its turn, then hears 503. One address (an IPv6 /64 counts
+  as one) may have 120 tiles fetched at once and then one more each 3 s, an
+  IPv6 /56 twice that; past that a 429 with `Retry-After`. A tile that is
+  kept does not count. What an address may still have fetched is kept, in
+  memory, until it has all again, 6 minutes at most. So nobody can use the
+  server to pull a whole country.
+- A tile the host does not have is a 404; an answer that is no picture (PNG,
+  JPEG or WebP, 1 MiB at most), or none within 20 s, a 502, unless an older
+  copy is kept: that one comes instead.
+- `TILES=off` takes it away: there is no `/api/tiles`, and `GET /api/config`
+  says `tiles: null`. The map is then the road on an empty ground, as it is
+  when not one tile comes (offline). Else it says `tiles: {credit, host}`:
+  the source's name for the credit in the map's corner, after
+  OpenStreetMap's ("© OpenStreetMap contributors, CyclOSM"), and the host,
+  which the settings name under What goes where.
+- `TILE_URL` has `{z}`, `{x}` and `{y}` in it, and may have `{s}`, which
+  becomes `a`, `b` or `c`. Choose a source whose usage policy allows this,
+  and set `TILE_CREDIT` to its name as its licence asks: CyclOSM's is
+  there by default, another has none until you set it.
+
 **Strava.** The app's secret is here, a rider's tokens are on their phone: the
 server passes uploads on and keeps tokens at most five minutes, until the
 browser that asked picks them up. That browser alone: `start` takes the

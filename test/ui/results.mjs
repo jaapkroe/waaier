@@ -6,10 +6,11 @@
 // Strava first, by hand where the server has no link. The numbers of a ride,
 // an FTP to take, and the rides before: by week, fitness and form, the FTP
 // over time, the records. All rides in one file, and back on another device.
+// The road on the map: tiles of a tile host played here, through the server.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
+import { PORT, demo, launch, pastRides, rider, serve, sleep, tileHost } from './lib.mjs';
 
 const KEY = 'endurain_' + 'k'.repeat(43);
 const seen = [];
@@ -36,9 +37,10 @@ const fake = createServer((req, res) => {
     json(200, job[1].length ? { status: 'succeeded', activity_ids: job[1] } : { status: 'failed', error_code: 'no_activities_found', activity_ids: [] });
   });
 });
-await new Promise(r => fake.listen(18112, '127.0.0.1', r));
-const BASE = 'http://127.0.0.1:18112';
-const stop = await serve({ ENDURAIN_URL: BASE, ENDURAIN_OPEN: '1' });
+await new Promise(r => fake.listen(PORT + 1, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${PORT + 1}`;
+const tiles = await tileHost();
+const stop = await serve({ ENDURAIN_URL: BASE, ENDURAIN_OPEN: '1', TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' });
 const b = await launch();
 try {
   const r = await rider(b, 'Jaap', { ftp: 250 });
@@ -277,8 +279,46 @@ try {
   assert.equal(await zones.count(), 12, 'seven of power, five of the heart');
   assert.match(await zones.nth(4).innerText(), /^5 VO2max\s+1\d:\d\d\s+\d+%$/);
   await board('Tijd per zone').getByText('Zones van je maximale hartslag, 188.').waitFor();
-  assert.equal(await board('Waar je reed').locator('svg.map polyline').count(), 2);
+  assert.equal(await board('Waar je reed').locator('.map polyline').count(), 2);
   assert.equal(await board('Waar je reed').locator('svg.hills').count(), 1);
+  // The road on the map's tiles: at the zoom that shows it whole, nothing
+  // cut off, the tiles under all of it; at a phone's width and wider.
+  const onMap = async () => {
+    const map = board('Waar je reed').locator('.map.tiled');
+    await map.locator('.tiles img').first().waitFor();
+    await jp.waitForFunction(() => [...document.querySelectorAll('.map .tiles img')].every(i => i.complete && i.naturalWidth === 256));
+    return map.evaluate(m => {
+      m.scrollIntoView({ block: 'center' });
+      const box = m.getBoundingClientRect();
+      const tiles = [...m.querySelectorAll('.tiles img')].map(i => i.getBoundingClientRect());
+      const road = m.querySelector('svg polyline:not(.rim)');
+      const pts = road.getAttribute('points').split(' ').map(p => p.split(',').map(Number));
+      const credit = m.querySelector('.credit').getBoundingClientRect();
+      const top = document.elementFromPoint(box.left + pts[0][0], box.top + pts[0][1]);
+      return { w: box.width, h: box.height, src: m.querySelector('.tiles img').getAttribute('src'), n: tiles.length,
+        covered: Math.min(...tiles.map(t => t.left)) <= box.left && Math.max(...tiles.map(t => t.right)) >= box.right
+          && Math.min(...tiles.map(t => t.top)) <= box.top && Math.max(...tiles.map(t => t.bottom)) >= box.bottom,
+        inside: pts.every(([x, y]) => x >= 8 && x <= box.width - 8 && y >= 8 && y <= credit.top - box.top),
+        wide: Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])), high: Math.max(...pts.map(p => p[1])) - Math.min(...pts.map(p => p[1])),
+        over: top.closest('svg') !== null, credit: m.querySelector('.credit').innerText, inCredit: credit.left >= box.left && credit.right <= box.right };
+    });
+  };
+  const phone = await onMap();
+  assert.ok(phone.covered && phone.inside && phone.over && phone.inCredit, JSON.stringify(phone));
+  assert.equal(phone.credit, '© OpenStreetMap-bijdragers, CyclOSM', 'the credit the licence asks');
+  const [, zoom] = /^\/api\/tiles\/(\d+)\/\d+\/\d+\.png$/.exec(phone.src);
+  assert.ok(phone.wide > (phone.w - 40) / 2 || phone.high > (phone.h - 62) / 2, `the road fills the map at zoom ${zoom}: ${phone.wide}×${phone.high}`);
+  await jp.setViewportSize({ width: 1024, height: 800 });
+  await jp.waitForFunction(w => document.querySelector('.map.tiled')?.getBoundingClientRect().width > w, phone.w);
+  const wide = await onMap();
+  assert.ok(wide.covered && wide.inside && wide.over && wide.w > phone.w, JSON.stringify(wide));
+  await jp.setViewportSize({ width: 390, height: 844 });
+  // Through the server: the host was asked as Waaier, without the rider's
+  // address, and the browser asked nothing outside.
+  const atZ = tiles.asked.filter(x => x.url.includes(`/${zoom}/`));
+  assert.ok(atZ.length >= phone.n && atZ.every(x => /^\/[abc]\//.test(x.url)), tiles.asked.map(x => x.url).join());
+  assert.ok(tiles.asked.every(x => /^Waaier\/\S+ \(\+https:\/\/github\.com\/jaapkroe\/waaier\)$/.test(x.head['user-agent']) && !x.head['x-forwarded-for']));
+  assert.deepEqual(j.outside, []);
   await jp.getByRole('button', { name: /intensiteit \(IF\)/ }).click();
   await jp.getByRole('dialog', { name: 'Intensiteit (IF)' }).getByText(/^In deze rit: \d+ W gedeeld door je FTP van 250 W\.$/).waitFor();
   await jp.keyboard.press('Escape');
@@ -373,6 +413,19 @@ try {
   assert.equal(await take.count(), 0);
   console.log('ok  a ramp test gives its FTP, taken once; not again once the FTP is set since');
 
+  // Offline, or the server cannot reach the tile host: the road as without
+  // tiles, on a device that has none of them yet.
+  const off = await rider(b, 'Zonder kaart', { ftp: 250 });
+  await off.ctx.route('**/api/tiles/**', r => r.abort());
+  const offRide = await pastRides(off.page);
+  await off.page.evaluate(async id => { const { rides } = await import('/js/store.js'); (await import('/js/main.js')).app.go('summary', { ride: await rides.get(id) }); }, offRide);
+  const bare = off.page.locator('.board', { has: off.page.getByRole('heading', { name: 'Waar je reed', exact: true }) });
+  await bare.locator('.map > svg.map polyline').first().waitFor();
+  assert.equal(await bare.locator('.map.tiled, .credit').count(), 0);
+  assert.deepEqual(off.errors, []);
+  await off.ctx.close();
+  console.log('ok  the road on the map\'s tiles, whole, at a phone\'s width and wider, with the credit; through the server, and without them the road alone');
+
   // All rides in one file, and all as FIT files in a zip; the file back on a
   // device without rides: the rides and the settings; again, none twice.
   await jp.evaluate(async () => (await import('/js/main.js')).app.go('rides'));
@@ -429,4 +482,5 @@ try {
   await b.close();
   stop();
   fake.close();
+  tiles.close();
 }

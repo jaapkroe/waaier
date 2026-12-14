@@ -278,6 +278,11 @@ function where(app) {
     app.config.google && T('Google, als je het kiest bij Straatbeeld: Google ziet je route en je IP-adres.',
       'Google, if you choose it under Street view: Google sees your route and your IP address.')
       + (me.street === 'google' ? T(' Het staat aan.', ' It is on.') : ''),
+    // The map under a ride: its tiles through the server (GET /api/tiles).
+    app.config.tiles && T(`De kaart onder een rit haalt deze server bij ${app.config.tiles.host}: alleen de stukjes van waar je reed, zonder je IP-adres. `
+      + 'Hij bewaart ze vier weken, zonder wie ze vroeg.',
+    `This server fetches the map under a ride from ${app.config.tiles.host}: only the pieces of where you rode, without your IP address. `
+      + 'It keeps them four weeks, without who asked for them.'),
     T('Bellen gaat versleuteld van toestel naar toestel. Wie meebelt, ziet daarbij je IP-adres',
       'A call goes encrypted from device to device. Whoever is in it sees your IP address')
       + (stun ? T(`, en de STUN-server (${stun}) ook.`, `, and so does the STUN server (${stun}).`) : '.'),

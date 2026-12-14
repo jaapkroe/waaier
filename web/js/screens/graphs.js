@@ -1,7 +1,8 @@
 // A workout as bars in the colours of the zones, a route as its heights;
 // after a ride its power, heart and legs over the time, the road from above.
+import { cover, fit, place } from '../engine/tiles.js';
 import { length, zone } from '../engine/workout.js';
-import { ZONES, fmt, h } from '../ui.js';
+import { T, ZONES, fill, fmt, h } from '../ui.js';
 
 const svg = (tag, props, ...kids) => {
   const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -109,21 +110,75 @@ export function zoneBars(times, names, colors) {
 }
 
 // The road ridden seen from above, where it was on the map, north up; the
-// start green, the end dark. Null off the map.
-export function track(samples) {
+// start green, the end dark. Null off the map. With tiles ({ credit }, from
+// GET /api/config) on the map itself, through the server, which names its
+// source; else, and when not one tile comes, on an empty ground.
+export function track(samples, tiles) {
   const p = samples.filter(s => s[6] != null);
   if (p.length < 2) return null;
-  const k = Math.cos((p[0][6] * Math.PI) / 180);
   const every = Math.ceil(p.length / 800);
-  const xy = p.filter((_, i) => i % every === 0 || i === p.length - 1).map(s => [s[7] * k, -s[6]]);
+  const ll = p.filter((_, i) => i % every === 0 || i === p.length - 1).map(s => [s[6], s[7]]);
+  return tiles ? tiled(ll, tiles.credit) : bare(ll);
+}
+
+// The road, in a rim of the look's paper; the end and the start in one too.
+const road = (pts, start, end) => {
+  const dot = ([x, y], cls) => svg('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}l0 0`, class: cls });
+  const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  return [svg('polyline', { points: line, class: 'rim' }), svg('polyline', { points: line }), dot(end, 'ring'), dot(end, 'end'), dot(start, 'ring'), dot(start, 'start')];
+};
+
+// The road alone, as large as it goes in the box.
+function bare(ll) {
+  const [lat0, lon0] = ll[0];
+  const k = Math.cos((lat0 * Math.PI) / 180);
+  // From the start, in 100,000ths of a degree east and north, about a metre: road() rounds to tenths.
+  const xy = ll.map(([lat, lon]) => [(lon - lon0) * k * 1e5, (lat0 - lat) * 1e5]);
   const [xs, ys] = [xy.map(q => q[0]), xy.map(q => q[1])];
   const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
   const [w, ht] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
-  const pad = Math.max(w, ht, 2e-4) * 0.08;
-  const pts = xy.map(([x, y]) => `${x.toFixed(6)},${y.toFixed(6)}`).join(' ');
-  const dot = ([x, y], cls) => svg('path', { d: `M${x.toFixed(6)} ${y.toFixed(6)}l0 0`, class: cls });
+  const pad = Math.max(w, ht, 20) * 0.08;
   return svg('svg', { class: 'map', viewBox: `${x0 - pad} ${y0 - pad} ${w + 2 * pad} ${ht + 2 * pad}`, 'aria-hidden': 'true' },
-    svg('polyline', { points: pts, class: 'rim' }), svg('polyline', { points: pts }), dot(xy.at(-1), 'end'), dot(xy[0], 'start'));
+    ...road(xy, xy[0], xy.at(-1)));
+}
+
+// Room around the road, and under it for the credit, in pixels.
+const PAD = 20;
+const CREDIT = 22;
+
+// The road on the map's tiles, at the zoom that shows it whole in the box as
+// it is now; again when the box changes, as a phone turns.
+function tiled(ll, credit) {
+  const layer = h('div', { class: 'tiles', 'aria-hidden': 'true' });
+  const over = svg('svg', { 'aria-hidden': 'true' });
+  const box = h('div', { class: 'map tiled' }, layer, over,
+    h('small', { class: 'credit' }, '© ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' },
+      T('OpenStreetMap-bijdragers', 'OpenStreetMap contributors')), credit ? `, ${credit}` : ''));
+  let [size, drawn] = ['', 0];
+  const seen = new ResizeObserver(([e]) => {
+    const [w, ht] = [Math.round(e.contentRect.width), Math.round(e.contentRect.height)];
+    if (w < 60 || ht < 60 || size === `${w}×${ht}`) return; // gone from the screen, or as it was
+    size = `${w}×${ht}`;
+    const v = fit(ll, w, ht, [PAD, PAD, PAD + CREDIT, PAD]);
+    // None of them come (offline, or the server cannot reach its source): the road as without.
+    let [left, got] = [0, 0];
+    const now = ++drawn;
+    const miss = () => {
+      if (--left > 0 || got || now !== drawn) return;
+      seen.disconnect();
+      fill(box, bare(ll));
+      box.className = 'map';
+    };
+    const tiles = cover(v).map(t => h('img', { src: `/api/tiles/${t.z}/${t.x}/${t.y}.png`, alt: '', draggable: 'false',
+      style: { left: `${t.left}px`, top: `${t.top}px` }, onload: () => { got++; left--; }, onerror: miss }));
+    left = tiles.length;
+    fill(layer, tiles);
+    over.setAttribute('viewBox', `0 0 ${w} ${ht}`);
+    const pts = ll.map(q => place(v, q));
+    fill(over, road(pts, pts[0], pts.at(-1)));
+  });
+  seen.observe(box);
+  return box;
 }
 
 // The height of the road ridden over its distance, as profileLine draws a

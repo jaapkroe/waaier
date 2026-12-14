@@ -7,13 +7,14 @@
    (retro), the one to start with: the colours of old racing bikes and
    jerseys, cream, celeste, the yellow jersey, the champion's bands; dark;
    and light. Every colour of the screens is one of these; what is a picture
-   (the world, the photos) stays as it is. Text on each of its backgrounds
+   (the world, the photos) stays as it is, but the map's tiles go a little
+   paler (--tiles), so that the road on them stands out. Text on each of its backgrounds
    reads at 4.5:1. The page is in colour until main.js says otherwise. */
 :root {
   --ink: #22223b; --soft: #5a5566; --line: #e0d3b8; --sky: #efe5cf; --paper: #fbf6ea;
   --field: #fffdf7; --tint: #f6efdf; --mute: #9a917f; --alert: #f6e2a4; --focus: #2a5fa8;
   --go: #1d6b66; --go-dark: #154f4b; --go-text: #155a55; --lead: #f2b81c; --on-lead: #22223b;
-  --bad: #a8321e; --bad-bg: #a8321e; --path: #c65b47; --glass: rgba(251, 246, 234, .78);
+  --bad: #a8321e; --bad-bg: #a8321e; --path: #c65b47; --glass: rgba(251, 246, 234, .78); --tiles: sepia(.25) saturate(.75);
   --good-bg: #d7ecd9; --good: #2f7d4a; --near-bg: #f8e3a6; --near: #a8740a; --far-bg: #f3d0c4; --far: #a8321e;
   --heart: #b8322a; --spin: #2a5fa8; --ctl: #2a5fa8; --atl: #c8641e;
   --bands: linear-gradient(#2a5fa8 0 20%, #c8312b 20% 40%, #1d1d1d 40% 60%, #f2c230 60% 80%, #2f8f4e 80%);
@@ -26,7 +27,7 @@
   --ink: #e7eff3; --soft: #a6bac4; --line: #2e4752; --sky: #0d1a20; --paper: #172a33;
   --field: #0f2129; --tint: #13252d; --mute: #6d8794; --alert: #3b3314; --focus: #7ab4ff;
   --go: #0f7d4f; --go-dark: #0b6340; --go-text: #63d29b; --lead: #ffd23f; --on-lead: #14303d;
-  --bad: #ff8a7e; --bad-bg: #b3261e; --glass: rgba(13, 26, 32, .8);
+  --bad: #ff8a7e; --bad-bg: #b3261e; --glass: rgba(13, 26, 32, .8); --tiles: brightness(.85) saturate(.75);
   --good-bg: #123d29; --good: #3fbf7f; --near-bg: #3d3210; --near: #e6b400; --far-bg: #4a1f1b; --far: #ff7b6e;
   --heart: #ff6b63; --spin: #6aa6ff; --ctl: #6aa6ff; --atl: #ff9a4d;
   color-scheme: dark;
@@ -35,7 +36,7 @@
   --ink: #14303d; --soft: #4f6875; --line: #d3e0e7; --sky: #e9f3f8; --paper: #fff;
   --field: #fff; --tint: #f4f9fb; --mute: #8aa0ac; --alert: #fff4cc; --focus: #1f6feb;
   --go: #0b7a4b; --go-dark: #086239; --go-text: #086239; --lead: #ffd23f; --on-lead: #14303d;
-  --bad: #b3261e; --bad-bg: #b3261e; --glass: rgba(255, 255, 255, .74);
+  --bad: #b3261e; --bad-bg: #b3261e; --glass: rgba(255, 255, 255, .74); --tiles: saturate(.75);
   --good-bg: #d4f0de; --good: #1c8a4f; --near-bg: #ffe8a3; --near: #b07a00; --far-bg: #f9d2cd; --far: #b3261e;
   --heart: #db3a34; --spin: #1f6feb; --ctl: #1f6feb; --atl: #f0791e;
   color-scheme: light;
@@ -316,12 +317,21 @@ a.btn { text-decoration: none; }
 .zones .share i { display: block; height: 100%; }
 .zones .nums { min-width: 3.6em; text-align: right; }
 .zones small { min-width: 2.6em; text-align: right; font-size: 14px; }
-.map { display: block; width: 100%; height: 220px; border-radius: 8px; background: var(--tint); }
+/* The road from above: on the map's tiles, which the server fetches, with
+   their credit in a corner; or alone, on the look's ground. */
+.map { position: relative; display: block; width: 100%; height: 220px; border-radius: 8px; background: var(--tint); overflow: hidden; }
+.map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map .tiles img { position: absolute; width: 256px; height: 256px; max-width: none; filter: var(--tiles); user-select: none; -webkit-user-select: none; }
 .map polyline, .map path { fill: none; stroke: var(--path); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.map.tiled polyline { stroke-width: 5; }
 .map .rim { stroke: var(--paper); stroke-width: 8; }
+.map.tiled .rim { stroke-width: 9; }
 .map .start, .map .end { stroke-width: 16; }
+.map .ring { stroke: var(--paper); stroke-width: 21; }
 .map .start { stroke: var(--go); }
 .map .end { stroke: var(--ink); }
+.map .credit { position: absolute; right: 0; bottom: 0; max-width: 100%; padding: 1px 8px 2px; border-top-left-radius: 8px; background: var(--paper); color: var(--ink); font-size: 13px; }
+.map .credit a { color: inherit; font-weight: inherit; }
 .reps .good { color: var(--go-text); }
 .reps .far { color: var(--bad); }
 .rpe .choice { gap: 6px; }

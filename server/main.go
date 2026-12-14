@@ -1,8 +1,9 @@
 // Waaier's server: the web app, the rooms people ride in, the parts of
-// Strava that need a secret, and rides passed on to Endurain and
-// intervals.icu. Rooms live in memory; there are no accounts. With -games,
-// the rides of groups go into a game log that jannie's admin reads; without
-// it nothing of a ride is kept. docs/server.md has the protocol and the log.
+// Strava that need a secret, rides passed on to Endurain and intervals.icu,
+// and the tiles of the map under a ride. Rooms live in memory; there are no
+// accounts. With -games, the rides of groups go into a game log that
+// jannie's admin reads; without it nothing of a ride is kept. docs/server.md
+// has the protocol and the log.
 package main
 
 import (
@@ -106,6 +107,10 @@ type config struct {
 	Riders                 int            // MAX_RIDERS: riders to a room, see riders
 	Clubs                  []clubConf     // CLUBS: club rooms there from the start, see clubs
 	NoOpen                 bool           // OPEN_RIDES=off: no group is on the list of open rides
+	TileURL                string         // TILE_URL: the map's tiles, CyclOSM's when not set; "" with TILES=off: none
+	TileCredit             string         // TILE_CREDIT: the name of their source, beside OpenStreetMap's
+	TileDir                string         // TILE_DIR: where they are kept
+	TileMB                 int64          // TILE_CACHE_MB: how much of them, at most
 }
 
 // clubConf is a club's room of CLUBS: its name, its ride each week, and
@@ -125,7 +130,13 @@ func fromEnv() config {
 		Endurain: address(os.Getenv("ENDURAIN_URL")), IOSApp: address(os.Getenv("IOS_APP_URL")),
 		EndurainOpen: on(os.Getenv("ENDURAIN_OPEN")), Intervals: !off(os.Getenv("INTERVALS_ICU")),
 		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")),
-		NoOpen: off(os.Getenv("OPEN_RIDES")),
+		NoOpen:  off(os.Getenv("OPEN_RIDES")),
+		TileURL: tileSource(os.Getenv("TILES"), os.Getenv("TILE_URL")), TileDir: tileDir(os.Getenv("TILE_DIR")), TileMB: tileSize(os.Getenv("TILE_CACHE_MB")),
+	}
+	// CyclOSM's own name, unless TILE_URL names another source and
+	// TILE_CREDIT does not say whose it is.
+	if c.TileCredit = strings.TrimSpace(os.Getenv("TILE_CREDIT")); c.TileCredit == "" && c.TileURL == cyclosm {
+		c.TileCredit = "CyclOSM"
 	}
 	if os.Getenv("ENDURAIN_URL") != "" && c.Endurain == "" {
 		log.Printf("ENDURAIN_URL is not an http(s) address; Endurain is off")
@@ -284,6 +295,7 @@ func proxies(v string, set bool) []netip.Prefix {
 
 func routes(h *hub, web fs.FS) http.Handler {
 	mux := http.NewServeMux()
+	tl := newTiles(h.cfg, h.clientIP)
 	mux.HandleFunc("GET /ws", h.serveWS)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) { fmt.Fprintln(w, "ok") })
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
@@ -293,7 +305,8 @@ func routes(h *hub, web fs.FS) http.Handler {
 		}
 		writeJSON(w, map[string]any{"strava": h.cfg.StravaID != "" && h.cfg.StravaSecret != "", "photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
 			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ownEndurain": h.cfg.EndurainOpen, "intervals": h.cfg.Intervals, "ios": h.cfg.IOSApp, "version": version,
-			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil})
+			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil,
+			"tiles": tl.about()})
 	})
 	// The open rides, for everyone's home screen.
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })
@@ -308,6 +321,10 @@ func routes(h *hub, web fs.FS) http.Handler {
 		iv.routes(mux)
 	}
 	h.also = append(h.also, en.tidy, st.ask.tidy, st.sent.tidy, iv.ask.tidy, func(time.Time) { st.tidy() }) // the allowances of the relays, and what Strava was sent
+	if tl != nil {
+		tl.routes(mux)
+		h.also = append(h.also, tl.tidy)
+	}
 	files := http.FileServerFS(web)
 	policy := cspFor(h.cfg.Photos)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {

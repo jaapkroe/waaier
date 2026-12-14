@@ -243,9 +243,12 @@ function zoneBoard(ride, est) {
           : T(`Zones van je maximale hartslag, ${heart.max}.`, `Zones of your maximum heart rate, ${heart.max}.`))]);
 }
 
-// Where the road went, from above, and its heights.
-function roadBoard(ride) {
-  const map = track(ride.samples);
+// Where the road went, from above, and its heights. The map is made once
+// for each ride: a redraw of the page keeps its tiles.
+const maps = new WeakMap();
+function roadBoard(ride, tiles) {
+  if (!maps.has(ride.samples)) maps.set(ride.samples, track(ride.samples, tiles));
+  const map = maps.get(ride.samples);
   if (!map) return null;
   const e = ride.samples.filter(x => x[6] != null).map(x => x[8]);
   const [lo, hi] = [Math.round(Math.min(...e)), Math.round(Math.max(...e))];
@@ -397,7 +400,7 @@ export function summary(app, { ride, fresh }) {
         s.cadence > 0 && stat(s.cadence, 'rpm', T('trapfrequentie', 'cadence'), meaning('cadence')),
         s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
       h('p', { class: 'hint' }, T('Tik op een woord met puntjes eronder voor wat het betekent.', 'Tap a word with dots under it for what it means.')),
-      effortBoard(ride, before), repBoard(ride), zoneBoard(ride, est), roadBoard(ride),
+      effortBoard(ride, before), repBoard(ride), zoneBoard(ride, est), roadBoard(ride, app.config.tiles),
       sendBoard());
   }
   // Each way out: sent, or a button; a link to the ride where there is one.
