@@ -302,7 +302,8 @@ and, in a workout, the target and the step.
       CTL += (TSS − CTL) / 42    ATL += (TSS − ATL) / 7    TSB = CTL − ATL
 
   with the TSS of that day's rides (0 on a day without), at the end of the
-  day. Shown for the last 12 weeks.
+  day. Shown for the last 12 weeks, or since the first ride when that is
+  less than two weeks ago.
 - **FTP over time**: the FTP each ride was ridden with, where it changed,
   and the one now.
 - **The road**: the points of the ride on the map, north up, and its height

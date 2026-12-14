@@ -215,6 +215,19 @@ try {
   await page.context().unroute('**/api/endurain/check');
   await page.keyboard.press('Escape');
   console.log('ok  an Endurain of one\'s own: its address goes along, one that will not do is told');
+
+  // New here: fitness and form since the first ride, not over 0 weeks.
+  await page.evaluate(async () => {
+    const { rides } = await import('/js/store.js');
+    const { Recorder, stats } = await import('/js/engine/recorder.js');
+    const rec = new Recorder({ start: Date.now() - 3 * 864e5, ftp: 250, kg: 72, name: 'Eerste' });
+    for (let k = 0; k < 3600; k++) { rec.add({ power: 200, cadence: 90, v: 9, d: k * 9 }); rec.samples.at(-1)[0] = k; }
+    await rides.put({ id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, 250) });
+    (await import('/js/main.js')).app.go('rides');
+  });
+  await page.getByRole('radio', { name: 'Verloop' }).click();
+  await page.locator('.board', { has: page.getByRole('heading', { name: 'Fitheid en vorm' }) }).getByText(/^fitheid vermoeidheid, sinds \d+ \w+\.$/).waitFor();
+  console.log('ok  a new rider: fitness and form since the first ride');
   assert.deepEqual(r.errors, []);
 
   // The numbers of a workout just ridden: power, heart and legs on one time,

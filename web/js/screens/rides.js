@@ -476,6 +476,8 @@ function loadBoard(all) {
   if (!days.some(d => d.tss > 0)) return null;
   const [ctl, atl, tsb] = [now.ctl, now.atl, now.tsb].map(Math.round);
   const est = all.some(r => r.meta.est && r.id >= days[0].t);
+  // Under two weeks: from the first ride, not over 0 or 1 weeks.
+  const since = new Date(days[0].t).toLocaleDateString(lang(), { day: 'numeric', month: 'long' });
   const about = explain(T('Fitheid, vermoeidheid en vorm', 'Fitness, fatigue and form'),
     T('Elke rit telt met zijn trainingsbelasting (TSS): een uur op je FTP is 100.', 'Each ride counts with its training load (TSS): an hour at your FTP is 100.'),
     T('Fitheid (CTL) is je belasting per dag, gemiddeld over zo’n zes weken. Die groeit langzaam als je vaak rijdt, en zakt langzaam als je stopt.',
@@ -498,7 +500,8 @@ function loadBoard(all) {
       stat(signed(tsb), '', T('vorm', 'form'), about)),
     loadLines(days),
     h('p', { class: 'hint' }, h('i', { class: 'key ctl' }), T('fitheid', 'fitness'), ' ', h('i', { class: 'key atl' }), T('vermoeidheid', 'fatigue'),
-      T(`, de laatste ${Math.round(days.length / 7)} weken.`, `, the last ${Math.round(days.length / 7)} weeks.`)),
+      days.length < 14 ? T(`, sinds ${since}.`, `, since ${since}.`)
+        : T(`, de laatste ${Math.round(days.length / 7)} weken.`, `, the last ${Math.round(days.length / 7)} weeks.`)),
     h('p', {}, say), btn(T('Wat betekent dit?', 'What does this mean?'), about, { cls: 'wide' }));
 }
 
