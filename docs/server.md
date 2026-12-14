@@ -96,15 +96,15 @@ start, the lock; a coach they make is one for now. The room says who
 stands in (`stands`). The club's own host and coach come in also when it
 is locked. Who was put out may come again once the club has slept.
 
-The app shows the next ride in the lobby and on the home screen
-of who rode with the club, and makes a calendar file of it (`.ics`, every
+The app shows the next ride in the lobby and, under Join in on the home
+screen, to who rode with the club, and makes a calendar file of it (`.ics`, every
 week, at that hour in one's own time) on the phone: nothing is sent for
 that. Whoever has the name can come in, as with a code: a name that is
 easy to guess is easy to find, so lock the group once everyone is in.
 
 **Open rides.** A host or coach can put the room on the list of open rides
 (`open`), off by default. `GET /api/open` is that list, for everyone's home
-screen: of each room that is open, not locked and not full, and has someone
+screen, under Join in: of each room that is open, not locked and not full, and has someone
 in it (a club's, asleep, too): `code` (a club's name for a club), `club`,
 `when`, `host` (the host's name), `route` and `workout` (their names, as
 typed, at most 40 characters), `riders` on the road and `max`, and `ride`

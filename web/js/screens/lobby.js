@@ -275,7 +275,7 @@ export function lobby(app) {
           // Once the others are there: nobody new.
           boss ? (r.riders.length > 1 || r.locked) && h('div', { class: 'board' }, lockToggle(r))
             : r.locked && h('p', { class: 'hint' }, T('De groep is op slot: er komt niemand nieuw bij.', 'The group is locked: nobody new joins.')),
-          // Open: on everyone's home screen, to join without a code.
+          // Open: for everyone, under Meedoen on the home screen, to join without a code.
           app.config.open && (keeps ? h('div', { class: 'board' }, openToggle(r))
             : r.open && h('p', { class: 'hint' },
               T('Open rit: iedereen op deze server ziet de groep, en kan meedoen.', 'Open ride: everyone on this server sees the group, and can join.'))),
@@ -455,8 +455,8 @@ export function seatActs(r, p, close) {
 
 // The room on lock: nobody new comes in; who was there comes back.
 const openToggle = r => toggle(T('Open rit', 'Open ride'),
-  T('Iedereen op deze server ziet de groep op het beginscherm, met de naam van de host en de route, en kan zonder code meedoen.',
-    'Everyone on this server sees the group on their home screen, with the host’s name and the route, and can join without a code.'),
+  T('Iedereen op deze server ziet de groep bij Meedoen, met de naam van de host en de route, en kan zonder code meedoen.',
+    'Everyone on this server sees the group under Join in, with the host’s name and the route, and can join without a code.'),
   !!r.open, v => net.send({ t: 'open', ok: v }));
 
 export const lockToggle = (r, then) => toggle(T('Groep op slot', 'Lock the group'),

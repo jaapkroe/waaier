@@ -117,14 +117,16 @@ try {
   await l.page.getByRole('button', { name: 'Stop met kijken' }).click();
   await until('Lotte in the lobby', () => l.page.evaluate(() => !!document.querySelector('.lobby')));
   await l.page.getByRole('button', { name: 'Groep verlaten' }).click();
-  await l.page.locator('.home-foot .club').waitFor();
-  assert.match(await l.page.textContent('.home-foot .club'), /wtc-de-waaier.*Volgende rit:.*19:45/);
+  // Under Meedoen, so that the signpost fits on the screen.
+  await l.page.getByRole('button', { name: /^Meedoen\s+Club, open rit of code$/ }).click();
+  const club = l.page.locator('dialog .club', { hasText: 'wtc-de-waaier' });
+  assert.match(await club.textContent(), /wtc-de-waaier.*Volgende rit:.*19:45/);
   await shot(l, 'club-home');
-  await l.page.locator('.home-foot .club').click();
+  await club.click();
   // Four who rode are away, not gone: their places wait, so she watches.
   await l.page.getByRole('dialog', { name: 'Reed je al mee?' }).getByRole('button', { name: 'Kijk mee, zonder fiets' }).click();
   await until('back in the club', () => l.page.evaluate(() => !!document.querySelector('.lobby') && location.pathname === '/c/wtc-de-waaier'));
-  console.log('ok  the club on the home screen, with its next ride, and back in');
+  console.log('ok  the club on the home screen, under Meedoen, with its next ride, and back in');
 
   // An open ride: on the home screen of anyone on this server.
   const o = await rider(b, 'Bram', { ftp: 310, color: 1 }, { set, width: 390, height: 844 });
@@ -135,7 +137,8 @@ try {
   await until('open', () => peek(o.page, '(app, net) => net.room.open'));
   const m = await rider(b, 'Mila', { ftp: 200, color: 6 }, { set, width: 390, height: 844 });
   all.push(m);
-  const line = m.page.locator('.home-foot .club', { hasText: 'De groep van Bram' });
+  await m.page.getByRole('button', { name: /^Meedoen/ }).click();
+  const line = m.page.locator('dialog .club', { hasText: 'De groep van Bram' });
   await line.waitFor();
   assert.match(await line.textContent(), / · 1 van 5 · in de lobby$/);
   await shot(m, 'open-home');
@@ -155,7 +158,8 @@ try {
   await shot(o, 'out-lobby');
   await back.click();
   await until('nobody out', async () => !(await o.page.textContent('.lobby')).includes('Uit de groep gezet'));
-  await m.page.locator('.home-foot .club', { hasText: 'De groep van Bram' }).click();
+  await m.page.getByRole('button', { name: /^Meedoen/ }).click();
+  await m.page.locator('dialog .club', { hasText: 'De groep van Bram' }).click();
   await until('Mila back with Bram', () => peek(o.page, '(app, net) => net.room.riders.length === 2'));
   console.log('ok  one put out by mistake is let back');
 

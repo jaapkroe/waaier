@@ -61,9 +61,12 @@ const stop = await serve({ ENDURAIN_URL: 'https://endurain.example' });
 const b = await launch();
 let errors = [];
 for (const [size, [width, height]] of Object.entries(SIZES)) {
-  // A club she rides with, on the home screen.
+  // A club she rides with, under Meedoen on the home screen.
   const r = await rider(b, 'Wilhelmina', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { width, height, set: { clubs: [{ name: 'wtc-de-waaier', when: { day: 4, min: 1170 } }] } });
   const { page } = r;
+  // Each size a home of its own, as one address names at most five clubs:
+  // the server takes the address a proxy on this machine names.
+  await r.ctx.setExtraHTTPHeaders({ 'X-Forwarded-For': `10.0.0.${Object.keys(SIZES).indexOf(size) + 1}` });
   page.on('dialog', d => d.accept());
   const look = async (p, screen) => {
     await sleep(350);
@@ -123,7 +126,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Maak de link'); await page.waitForSelector('.code.club');
   await tap('Kies een vaste tijd'); await see('when'); await tap('Bewaar');
   await tap('Rij mee met een andere groep'); await see('follow'); await page.keyboard.press('Escape');
-  // Open: the next size's home screen lists it.
+  // Open: under Meedoen on the next size's home screen.
   await page.getByRole('switch', { name: /Open rit/ }).click();
   await page.getByRole('button', { name: 'In je agenda' }).waitFor(); await see('club-lobby');
   // Her phone as a second screen, beside her laptop.

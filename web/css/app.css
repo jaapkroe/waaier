@@ -151,8 +151,7 @@ a.btn { text-decoration: none; }
 .sign:focus-visible { outline: none; box-shadow: inset 0 0 0 5px #1f6feb; }
 .home-foot { width: min(560px, 100%); margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .home-foot .line { font-weight: 600; line-height: 1.2; gap: 8px; padding: 8px 12px; }
-.home-foot .alert, .home-foot .first, .home-foot .club, .home-foot .foot-head { grid-column: 1 / -1; }
-.foot-head { font-size: 16px; margin: 6px 0 -4px; }
+.home-foot .alert, .home-foot .first { grid-column: 1 / -1; }
 @media (orientation: landscape) and (min-width: 640px) {
   .post { margin: auto 0 auto 4vw; }
   .home-foot { margin: 0 0 0 4vw; width: min(440px, 100%); }
@@ -306,6 +305,12 @@ a.btn { text-decoration: none; }
 .view:has(.meter) .race { top: 60px; }
 .alone .view:has(.meter) .race { top: calc(60px + var(--t)); }
 @container view (max-height: 260px) { .race { font-size: 14px; padding: 3px 8px 1px; } .race strong { font-size: 17px; } }
+/* More tools top right in a group (the coach's screen, the messages): the
+   meter makes room, and on a narrow screen the race box goes under them. */
+.view:has(.tools > :nth-child(3)) .meter { max-width: calc(100% - 168px); }
+.view:has(.tools > :nth-child(4)) .meter { max-width: calc(100% - 218px); }
+@container view (max-width: 370px) { .view:has(.tools > :nth-child(3)) .race { top: 60px; } }
+@container view (max-width: 420px) { .view:has(.tools > :nth-child(4)) .race { top: 60px; } }
 /* At the front: the wind is yours. */
 .shelter.lead { background: var(--lead); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -348,6 +353,17 @@ a.btn { text-decoration: none; }
   .many .beat { display: none; }
 }
 @media (max-width: 520px) and (orientation: portrait) and (min-height: 700px) { .many .faces { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Narrow and short, a small phone: the numbers and the plan need the
+   height, so the tiles stay one row high, each name in its letter and its
+   label; more than fit scroll sideways. */
+@media (max-width: 520px) and (max-height: 599px) {
+  .many .faces { display: flex; flex-wrap: nowrap; }
+  .many .tile { flex-direction: row; justify-content: flex-start; height: 44px; gap: 4px; padding: 3px 7px 3px 3px; border-radius: 22px; }
+  .many .shot { width: 30px; height: 30px; }
+  .many .cap { width: auto; text-align: left; }
+  .many .cap b span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .many .idle { display: none; } /* the tile is pale, and its label says who */
+}
 @media (max-width: 360px) { .shot { width: 30px; height: 30px; } .tile { gap: 4px; } .faces { gap: 4px; padding-inline: 6px; } }
 /* Wider, with the height for it, the picture larger; a phone sideways
    keeps its height for the road: a tap on a tile shows the picture large. */
@@ -478,7 +494,8 @@ button.metric { min-height: 44px; }
   .ride.training { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan plan" auto "controls controls" auto / minmax(140px, 20%) minmax(0, 1fr); }
   .dash { gap: 1.5vh; padding: 6px 8px 4px; }
   .metrics { gap: 4px 14px; }
-  .metric span { font-size: 13px; }
+  /* A label may take two lines: the pane keeps to its column. */
+  .metric span { font-size: 13px; white-space: normal; line-height: 1.15; }
   .faces { padding-top: calc(4px + var(--t)); }
   .graph-box .graph { height: 28px; }
   .step strong { font-size: 22px; }
