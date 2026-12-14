@@ -367,7 +367,7 @@ export function rideScreen(app) {
   let lap = '';
   let planKey = ''; // the plan's lines as drawn
   let heardAt = null; // the workout's second up to which its words were said
-  let stepNow = -1;   // the step, to say once that it has no target
+  let stepNow;        // the step, to say once that it has no target; -1 before the start and after the end
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
   // Which ride it is: equal effort, or real watts and kilos.
   const mode = () => (s.ride.even ? T('Gelijke inzet', 'Equal effort') : T('Echte watts en kilo’s', 'Real watts and kilos'));
@@ -479,6 +479,7 @@ export function rideScreen(app) {
     }
     listen();
     const says = []; // what the ride says now, in one note: say()
+    const wait = s.wait; // once: the first words and the start's notes see the same countdown
     const v = sensors.now();
     const t = s.target();
     const r = s.ride;
@@ -584,15 +585,20 @@ export function rideScreen(app) {
       }
       head.style.left = `${Math.min(100, (s.elapsed / length(s.workout)) * 100)}%`;
       // The workout's own words at their second, as it runs; not those skipped
-      // over. A step without a target says so as it starts.
+      // over. After the countdown or a jump, from where the clock was just
+      // set: the words at the very start of the workout, or of a step skipped
+      // to, are said too. A step without a target says so as it starts, the
+      // first one too.
       const tw = s.elapsed;
-      if (heardAt !== null && s.wait === 0 && tw - heardAt < 2) says.push(...words(s.workout, heardAt, tw).map(x => [x, 10000]));
-      heardAt = tw;
-      if (!a.done && a.i !== stepNow && stepNow >= 0 && free && s.clock.run) {
+      const c = s.clock;
+      const from = heardAt !== null && tw >= heardAt && tw - heardAt < 2 ? heardAt : tw - c.pos < 2 ? c.pos - 0.01 : null;
+      if (from !== null && wait === 0) says.push(...words(s.workout, from, tw).map(x => [x, 10000]));
+      heardAt = wait === 0 ? tw : null;
+      if (!a.done && a.i !== stepNow && stepNow !== undefined && free && s.clock.run && wait === 0) {
         says.push([(a.step.max ? T('Alles wat je hebt!', 'All you have!') : T('Vrij rijden: geen doel, rij zoals je wilt.', 'Ride free: no target, ride as you like.'))
           + (me.erg && sensors.controls ? T(' De trainer laat je even los.', ' The trainer lets go for now.') : ''), 6000]);
       }
-      stepNow = a.done ? -1 : a.i;
+      stepNow = a.done || wait > 0 ? -1 : a.i;
     } else {
       const other = perKg ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;
@@ -649,7 +655,7 @@ export function rideScreen(app) {
     // How to hand over, once one can get past (not in the first seconds,
     // when all get away together), and not over another note.
     const busy = says.length || document.getElementById('note').classList.contains('show');
-    if (front === 'lead' && !toldLead && s.wait === 0 && r.open && !busy) {
+    if (front === 'lead' && !toldLead && wait === 0 && r.open && !busy) {
       toldLead = true;
       says.push([T('Jij trekt: de anderen zitten in je wiel. Kop afgeven? Rij een paar tellen duidelijk rustiger, dan komt de volgende erlangs.',
         'You lead: the others sit on your wheel. Hand it over? Ride clearly easier for a few seconds, and the next one comes past.'), 9000]);
@@ -663,7 +669,7 @@ export function rideScreen(app) {
     hint.classList.toggle('said', !!quiet);
     hint.classList.toggle('lead', !!lead);
 
-    if (s.wait > 0) count.textContent = Math.ceil(s.wait);
+    if (wait > 0) count.textContent = Math.ceil(wait);
     else if (count.textContent) {
       count.textContent = '';
       if (!sensors.ready) note(T('Geen trainer: je kijkt en coacht mee.', 'No trainer: you watch and coach.'));
@@ -689,7 +695,9 @@ export function rideScreen(app) {
         const best = fin ? T(`Jouw record tot deze finish: ${fmt.time(fin.secs)}. Succes!`, `Your record to this finish: ${fmt.time(fin.secs)}. Good luck!`)
           : lapRec && T(`Jouw beste ${s.route.loop ? 'ronde' : 'tijd'} hier: ${fmt.time(lapRec.secs)}. Succes!`,
             `Your best ${s.route.loop ? 'lap' : 'time'} here: ${fmt.time(lapRec.secs)}. Good luck!`);
-        [guessed, follows, best].filter(Boolean).forEach((text, i) => setTimeout(() => { if (el.isConnected) note(text, { ms: 8000 }); }, i * 8000));
+        // After what the workout itself says at its start.
+        const first = Math.max(0, ...says.map(x => x[1]));
+        [guessed, follows, best].filter(Boolean).forEach((text, i) => setTimeout(() => { if (el.isConnected) note(text, { ms: 8000 }); }, first + i * 8000));
       }
     }
   }

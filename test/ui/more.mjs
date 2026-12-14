@@ -329,7 +329,7 @@ try {
   await z.page.getByText('De dag voor een wedstrijd of tocht', { exact: false }).waitFor();
   const pickFile = (name, text) => z.page.locator('dialog input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
   await pickFile('vrij.zwo', `<workout_file><name>Vrij &amp; vol</name><description>Om te proberen.</description><workout>
-    <Warmup Duration="20" PowerLow="0.4" PowerHigh="0.6"><textevent timeoffset="4" message="Daar gaan we"/></Warmup>
+    <Warmup Duration="20" PowerLow="0.4" PowerHigh="0.6"><textevent timeoffset="0" message="Daar gaan we"/></Warmup>
     <FreeRide Duration="8"/><MaxEffort Duration="8"/><Cooldown Duration="60" PowerLow="0.3" PowerHigh="0.6"/></workout></workout_file>`);
   await z.page.getByText('Om te proberen.').waitFor();
   await pickFile('kort.erg', '[COURSE HEADER]\nMINUTES WATTS\n[END COURSE HEADER]\n[COURSE DATA]\n0 125\n5 125\n5 250\n8 250\n[END COURSE DATA]');
@@ -355,14 +355,25 @@ try {
   await z.page.locator('dialog[aria-label="Trainingen"]').waitFor({ state: 'detached' });
   await z.page.getByText('Om te proberen.').waitFor();
   await zap('Start');
-  await until('the file’s own words, at their second', async () => (await z.page.locator('#note').innerText()) === 'Daar gaan we', 30000);
-  await until('riding free', () => peek(z.page, '(app) => app.session.elapsed > 20.5 && app.session.elapsed < 27 && !app.session.erg && !app.session.target().watts'));
+  await until('the file’s own words, at their second: the very first', async () => (await z.page.locator('#note').innerText()) === 'Daar gaan we', 30000);
+  await until('riding free', () => peek(z.page, '(app) => app.session.elapsed > 20.5 && app.session.elapsed < 27 && !app.session.erg && !app.session.target().watts'), 30000);
   assert.equal(await z.page.locator('.aim').innerText(), 'Vrij rijden');
   await until('the trainer let go, and said so', async () => /^Vrij rijden: geen doel.*De trainer laat je even los\.$/.test(await z.page.locator('#note').innerText()));
   await until('all out', async () => (await z.page.locator('.aim').innerText()) === 'Alles wat je hebt!');
   assert.equal(await peek(z.page, '(app) => app.session.erg'), false);
   await until('a target again', () => peek(z.page, '(app) => app.session.erg && app.session.target().watts > 0'));
-  console.log('ok  workout files: .zwo with ramps, free, all out, words and its description; .erg in watts; out as .zwo and FIT; ridden free with the trainer let go');
+  // One that starts free, with words at its first second: both said at the start.
+  await zap('Stop');
+  await zap(/Stop en bewaar/);
+  await zap('Terug');
+  await zap('Trainingen');
+  await pickFile('los.zwo', `<workout_file><name>Los</name><workout><FreeRide Duration="30"><textevent timeoffset="0" message="Welkom."/></FreeRide>
+    <SteadyState Duration="60" Power="0.6"/></workout></workout_file>`);
+  await z.page.getByRole('button', { name: /^Los/ }).first().click();
+  await z.page.locator('dialog[aria-label="Trainingen"]').waitFor({ state: 'detached' });
+  await zap('Start');
+  await until('words and riding free, at once', async () => /^Welkom\. Vrij rijden: geen doel.*De trainer laat je even los\.$/.test(await z.page.locator('#note').innerText()), 15000);
+  console.log('ok  workout files: .zwo with ramps, free, all out, words and its description; .erg in watts; out as .zwo and FIT; ridden free with the trainer let go, from the first second on');
 
   // A plan: the next workout ready in the list; ridden for the most part,
   // on to the one after. The slope chosen with the road, with what it means.
