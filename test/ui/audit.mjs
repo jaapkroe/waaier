@@ -1,7 +1,8 @@
 // Every screen at four sizes: touch targets of at least 44 px, text contrast
 // of at least 4.5 (3 for large text), nothing cut off or wider than the
-// screen, and buttons with names. node test/ui/audit.mjs [folder]; THEME=light
-// or THEME=retro for those looks (dark, else), as in every check (lib.mjs).
+// screen, and buttons with names. node test/ui/audit.mjs [folder], in the
+// default look, Colour; THEME=dark or THEME=light for another, as in every
+// check (lib.mjs).
 import { mkdirSync } from 'node:fs';
 import { URL as HOME, LOOK, demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
 

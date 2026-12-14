@@ -136,12 +136,13 @@ export function toggle(label, hint, on, set, beside) {
   return beside ? h('div', { class: 'beside' }, el, beside) : el;
 }
 
-// The look of the screens: dark, to start with; light; or colour (retro: the
-// colours of old racing bikes). On <html>, for the CSS. With a name: chosen.
-export const THEMES = { dark: ['moon', () => T('Donker', 'Dark')], light: ['sun', () => T('Licht', 'Light')], retro: ['jersey', () => T('Kleur', 'Colour')] };
+// The look of the screens: colour (retro: the colours of old racing bikes),
+// to start with; dark; or light. On <html>, for the CSS. With a name: chosen,
+// and kept: who chose one keeps it.
+export const THEMES = { retro: ['jersey', () => T('Kleur', 'Colour')], dark: ['moon', () => T('Donker', 'Dark')], light: ['sun', () => T('Licht', 'Light')] };
 export function theme(set) {
   if (set) store.set('theme', set);
-  const t = THEMES[store.get('theme')] ? store.get('theme') : 'dark';
+  const t = THEMES[store.get('theme')] ? store.get('theme') : 'retro';
   document.documentElement.dataset.theme = t;
   return t;
 }

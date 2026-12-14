@@ -49,7 +49,7 @@ export function home(app) {
       h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => soloSheet(app, w)) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
       h('button', { type: 'button', class: 'board line', onclick: () => app.go('rides') }, icon('list'), h('span', {}, T('Mijn ritten', 'My rides'))));
   };
-  // The look: dark, light or colour, the next one at a tap.
+  // The look: colour, dark or light, the next one at a tap.
   const look = () => {
     const now = theme(), names = Object.keys(THEMES), next = names[(names.indexOf(now) + 1) % names.length];
     const [ic, name] = THEMES[now];

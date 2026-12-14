@@ -15,6 +15,31 @@ try {
   const a = await rider(b, '', { ftp: 0 });
   all.push(a);
   a.page.on('dialog', d => d.accept());
+  // A new device is in colour, the page's own colours too before the app
+  // says so; the look button goes round all three, and a look chosen stays.
+  if (!process.env.THEME) {
+    const look = a.page.locator('.look'), now = () => a.page.evaluate(() => document.documentElement.dataset.theme);
+    assert.equal(await now(), 'retro');
+    assert.equal(await a.page.evaluate(() => {
+      const el = document.documentElement, was = el.dataset.theme;
+      delete el.dataset.theme;
+      const bg = getComputedStyle(document.body).backgroundColor;
+      el.dataset.theme = was;
+      return bg;
+    }), 'rgb(239, 229, 207)', 'without the app the page is in colour too');
+    assert.equal(await look.getAttribute('aria-label'), 'Kleuren: Kleur. Tik voor donker.');
+    for (const t of ['dark', 'light', 'retro', 'dark']) {
+      await look.click();
+      assert.equal(await now(), t);
+    }
+    await a.page.reload();
+    assert.equal(await now(), 'dark', 'chosen, and kept');
+    for (const t of ['light', 'retro']) {
+      await look.click();
+      assert.equal(await now(), t);
+    }
+    console.log('ok  a new device is in colour; the look button goes round colour, dark and light; a look chosen stays');
+  }
   await a.page.getByRole('button', { name: /Samen rijden/ }).click();
   await a.page.getByPlaceholder('Je naam').fill('Jaap');
   // The first time only: how one rides now, in plain words, gives a guess of

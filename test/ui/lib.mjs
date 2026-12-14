@@ -26,7 +26,8 @@ export const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) Ap
 export const LOOK = process.env.THEME ? { theme: process.env.THEME } : {};
 
 // set: other settings to start with, as { world3d: false }. iphone: as Safari on an iPhone.
-// The wide view's one-off tip counts as seen, so it crowds out no other note.
+// The one-off tips (the wide view, the gears) count as seen, so they crowd
+// out no other note.
 export async function rider(browser, name, me = {}, { width = 390, height = 844, lang = 'nl', path = '', touch = true, set = {}, iphone = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, locale: lang, permissions: ['camera', 'microphone'],
     ...(iphone ? { userAgent: IPHONE } : {}) });

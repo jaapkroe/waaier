@@ -5,7 +5,7 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 
 | Home | A workout | Up Alpe d’Huez |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/home.png" width="190" alt="Home: a signpost on a red cycle path"> | <img src="docs/screenshots/training.png" width="190" alt="A workout with three riders"> | <img src="docs/screenshots/route.png" width="420" alt="Riding a route with two others"> |
+| <img src="docs/screenshots/home.png" width="190" alt="Home: a signpost on a red cycle path"> | <img src="docs/screenshots/training.png" width="190" alt="A workout with three riders"> | <img src="docs/screenshots/route.png" width="420" alt="Riding a route with three others"> |
 
 - **Together**: start a group, share the link, up to 16 riders, and four who
   watch or coach without riding. Sound and video go straight from device to
@@ -105,9 +105,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   out. Rides stay on your device: keep them all in one file and put it back
   on another device, where they join the rides there, none twice; or take
   them all out as FIT files.
-- **Three looks**, a tap on the home screen: dark (to start with), light, or
-  colour: the cream, celeste, yellow and red of old racing jerseys, with the
-  champion's bands.
+- **Three looks**, a tap on the home screen: colour (to start with): the
+  cream, celeste, yellow and red of old racing jerseys, with the champion's
+  bands; dark; or light. A look you chose stays.
 - **A log of the group rides** for [jannie](https://github.com/jaapkroe/jannie)'s
   admin, when the server is started with `-games`: who rode, and how far
   ([the format](docs/server.md#game-log), [what it keeps](docs/privacy.md)).
