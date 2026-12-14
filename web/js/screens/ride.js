@@ -3,7 +3,8 @@ import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { gaps, leads, standings } from '../engine/race.js';
 import { spot } from '../engine/route.js';
-import { Trace, afterStairs, hrZone, intervalOf, intervals, judge, length, nextStep, powerMargin, remaining, stairsOf, startOf, zone } from '../engine/workout.js';
+import { Trace, afterStairs, hrZone, intervalOf, intervals, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zone }
+  from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { profileSheet } from './me.js';
 import { net } from '../net.js';
@@ -366,6 +367,8 @@ export function rideScreen(app) {
   let drawnSec = -1;  // the second the histories were drawn for
   let lap = '';
   let planKey = ''; // the plan's lines as drawn
+  let heardAt = null; // the workout's second up to which its words were said
+  let stepNow = -1;   // the step, to say once that it has no target
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
   // Which ride it is: equal effort, or real watts and kilos.
   const mode = () => (s.ride.even ? T('Gelijke inzet', 'Equal effort') : T('Echte watts en kilo’s', 'Real watts and kilos'));
@@ -494,7 +497,7 @@ export function rideScreen(app) {
     // arrow the way to go.
     const a = t.at;
     const riding = w > 20 || (v.cadence || 0) > 20;
-    const jp = s.workout && a && !a.done && s.clock.run && riding ? judge(w, t.watts, powerMargin(t.watts)) : null;
+    const jp = s.workout && a && !a.done && s.clock.run && riding && t.watts ? judge(w, t.watts, powerMargin(t.watts)) : null;
     const jr = t.rpm && v.cadence !== undefined && riding ? judge(v.cadence, t.rpm, 5) : null;
     const jh = t.hr && v.hr ? judge(v.hr, t.hr, 5, { ceiling: true }) : null;
     for (const [k, j] of [['power', jp], ['rpm', jr], ['hr', jh]]) offFor[k] = j && j.state !== 'good' ? offFor[k] + dt : 0;
@@ -535,19 +538,21 @@ export function rideScreen(app) {
       sparks.hr.draw(hb, Math.min(...beats) - 8, Math.max(...beats) + 8);
       // Over the workout's bars, what I rode: my power as a share of the
       // plan, so on target is on the bar, whatever the level.
-      if (trace && sec && s.clock.run && !a.done && t.watts) {
-        trace.add(s.elapsed, (last.at(-1)[1] / t.watts) * a.p);
+      // Without a target, of FTP.
+      if (trace && sec && s.clock.run && !a.done && (t.watts || loose(a.step))) {
+        trace.add(s.elapsed, t.watts ? (last.at(-1)[1] / t.watts) * a.p : last.at(-1)[1] / s.ride.ftp);
         ridden(graph, s.workout, trace.runs());
       }
     }
 
-    el.style.setProperty('--zone', ZONES[zone((s.workout ? t.watts : w) / s.ride.ftp)]);
+    el.style.setProperty('--zone', ZONES[zone((t.watts || w) / s.ride.ftp)]);
     if (s.workout) {
-      const key = a.done ? 'done' : JSON.stringify([t.watts, jp?.state, jp?.way, perKg]);
+      const free = !a.done && loose(a.step) && (a.step.max ? T('Alles wat je hebt!', 'All you have!') : T('Vrij rijden', 'Ride free'));
+      const key = a.done ? 'done' : JSON.stringify([t.watts, jp?.state, jp?.way, perKg, free]);
       if (key !== aimKey) {
         aimKey = key;
         const say = jp ? (jp.state === 'good' ? T('op doel', 'on target') : jp.way > 0 ? T('harder', 'push') : T('rustiger', 'ease off')) : '';
-        fill(aim, a.done ? T('Klaar. Rijd rustig uit.', 'Done. Spin easy.')
+        fill(aim, a.done ? T('Klaar. Rijd rustig uit.', 'Done. Spin easy.') : free ? h('span', { class: 'goal' }, h('b', {}, free))
           : h('span', { class: 'goal' + (jp ? ' t-' + jp.state : ''), title: say }, jp && way(jp),
           h('span', {}, T('doel ', 'target '), h('b', {}, inUnit(t.watts) + (perKg ? ' W/kg' : ' W'))),
           say && h('span', { class: 'sr' }, ', ' + say)));
@@ -556,12 +561,14 @@ export function rideScreen(app) {
       // what comes, in my watts, and how long the whole still runs. On a
       // route, which ride it is too: the speed differs.
       const nx = nextStep(s.workout, s.elapsed);
-      const aimOf = x => [x.p].flat().map(p => inUnit(s.wattsAt(p))).join('–') + (perKg ? ' W/kg' : ' W');
+      const aimOf = x => (x.max ? T('alles wat je hebt', 'all you have') : x.free ? T('vrij', 'free')
+        : [x.p].flat().map(p => inUnit(s.wattsAt(p))).join('–') + (perKg ? ' W/kg' : ' W'));
       const rep = !a.done && intervalOf(s.workout, a.i, reps);
       const mine = s.rec.current();
       const avg = !a.done && mine.secs >= 3 && inUnit(mine.watts) + (perKg ? ' W/kg' : ' W');
-      const next = !s.clock.run ? T('Gepauzeerd', 'Paused') : nx ? T(`daarna ${fmt.time(nx.step.s)} op ${aimOf(nx.step)}`,
-        `then ${fmt.time(nx.step.s)} at ${aimOf(nx.step)}`) : a.done ? '' : T('laatste stap', 'last step');
+      const next = !s.clock.run ? T('Gepauzeerd', 'Paused') : nx ? (loose(nx.step) ? T(`daarna ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`,
+        `then ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`) : T(`daarna ${fmt.time(nx.step.s)} op ${aimOf(nx.step)}`, `then ${fmt.time(nx.step.s)} at ${aimOf(nx.step)}`))
+        : a.done ? '' : T('laatste stap', 'last step');
       const togo = !a.done && fmt.time(remaining(s.workout, s.elapsed));
       const lines = JSON.stringify([a.done ? fmt.time(s.elapsed) : fmt.time(a.left), rep?.n, avg, next, togo, mode()]);
       if (lines !== planKey) {
@@ -573,6 +580,16 @@ export function rideScreen(app) {
           s.route && h('small', { class: 'mode' }, mode()));
       }
       head.style.left = `${Math.min(100, (s.elapsed / length(s.workout)) * 100)}%`;
+      // The workout's own words at their second, as it runs; not those skipped
+      // over. A step without a target says so as it starts.
+      const tw = s.elapsed;
+      if (heardAt !== null && s.wait === 0 && tw - heardAt < 2) says.push(...words(s.workout, heardAt, tw).map(x => [x, 10000]));
+      heardAt = tw;
+      if (!a.done && a.i !== stepNow && stepNow >= 0 && free && s.clock.run) {
+        says.push([(a.step.max ? T('Alles wat je hebt!', 'All you have!') : T('Vrij rijden: geen doel, rij zoals je wilt.', 'Ride free: no target, ride as you like.'))
+          + (me.erg && sensors.controls ? T(' De trainer laat je even los.', ' The trainer lets go for now.') : ''), 6000]);
+      }
+      stepNow = a.done ? -1 : a.i;
     } else {
       const other = perKg ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;

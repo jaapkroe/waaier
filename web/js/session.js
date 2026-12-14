@@ -83,7 +83,8 @@ export class Session {
   get since() { return (this.now() - this.begins) / 1000; }
   get elapsed() { return W.elapsed(this.clock, this.now()); }
   get leads() { const r = this.room; return r.coach ? r.coach === this.you : r.host === this.you; }
-  get erg() { return !!this.workout && me.erg && sensors.controls; }
+  // Not in a step without a target: the trainer lets go, as on the road.
+  get erg() { return !!this.workout && me.erg && sensors.controls && !W.loose(W.at(this.workout, this.elapsed).step); }
   // Virtual gears: where the trainer follows the road, and one does.
   get shifts() { return !this.erg && sensors.controls; }
 
@@ -116,7 +117,7 @@ export class Session {
     const hr = own.hr ? own.hr * myMaxHr() : own.lt ? own.lt * myLthr() : 0;
     return {
       at: a, rpm: c.rpm || (a && !a.done ? a.step.rpm : 0) || 0, hr: Math.round(hr),
-      watts: a ? this.wattsAt(a.p) : 0,
+      watts: a && !W.loose(a.step) ? this.wattsAt(a.p) : 0,
     };
   }
 

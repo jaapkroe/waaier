@@ -536,15 +536,6 @@ test('the heart: a maximum from the age, the zones, and a power meter matched', 
   assert.equal(wild.target(200), 150, 'at most a quarter');
 });
 
-test('a Zwift workout file', () => {
-  const w = W.fromZwo(`<workout_file><name>Tuesday &amp; co</name><workout><Warmup Duration="300" PowerLow="0.4" PowerHigh="0.75"/>
-    <SteadyState Duration="600" Power="0.88" Cadence="90"/><IntervalsT Repeat="3" OnDuration="30" OffDuration="15" OnPower="1.2" OffPower="0.5"/></workout></workout_file>`);
-  assert.equal(w.name, 'Tuesday & co');
-  assert.equal(w.steps.length, 8);
-  assert.deepEqual(w.steps[1], { s: 600, p: 0.88, rpm: 90 });
-  assert.equal(W.fromZwo('<html>'), null);
-});
-
 test('GPX in, the same road out, also over the wire', () => {
   // 3 km north, up 5%, with 2 m of noise.
   const pts = Array.from({ length: 151 }, (_, i) => `<trkpt lat="${51 + (i * 20) / 111195}" lon="5.9"><ele>${10 + i + (i % 2 ? 2 : 0)}</ele></trkpt>`).join('\n');

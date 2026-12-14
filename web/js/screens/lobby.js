@@ -4,7 +4,8 @@ import { call } from '../call.js';
 import { PACES } from '../engine/company.js';
 import { finishLine, finishes, roadKey } from '../engine/race.js';
 import { build, pack, parseGpx, unpack } from '../engine/route.js';
-import { WORKOUTS, fromZwo, length, load, watts } from '../engine/workout.js';
+import { fromFile, needsFtp } from '../engine/workfile.js';
+import { WORKOUTS, length, load, watts } from '../engine/workout.js';
 import { leaveRoom } from '../main.js';
 import { net } from '../net.js';
 import { myFtp } from '../session.js';
@@ -168,9 +169,17 @@ export function workoutSheet(app, done) {
         bars(w, { small: true }), w.about && h('small', { class: 'about' }, aboutOf(w))),
       btn(label, edit, { ic: 'edit', bare: true, cls: 'quiet' }));
     const made = w => { keep(w); pick(w); };
-    const file = h('input', { type: 'file', accept: '.zwo', hidden: true, onchange: async () => {
-      const w = fromZwo(await file.files[0].text());
-      if (w) { keep(w); draw(); } else note(T('Dit is geen .zwo-training.', 'This is not a .zwo workout.'), { kind: 'bad' });
+    // A file from elsewhere: watts in one that names no FTP are shares of mine.
+    const file = h('input', { type: 'file', accept: '.zwo,.erg,.mrc', hidden: true, onchange: async () => {
+      const f = file.files[0];
+      file.value = '';
+      const text = await f.text();
+      const w = fromFile(text, { name: f.name, ftp: myFtp() });
+      if (!w) { note(T('Hier staat geen training in die we kunnen lezen.', 'There is no workout in this file that we can read.'), { kind: 'bad' }); return; }
+      keep(w);
+      draw();
+      note(needsFtp(text, f.name) ? T(`${w.name} staat erbij. Het bestand noemt geen FTP: de watts tellen als delen van jouw ${myFtp()} W.`,
+        `${w.name} is added. The file names no FTP: its watts count as shares of your ${myFtp()} W.`) : T(`${w.name} staat erbij.`, `${w.name} is added.`), { ms: 6000 });
     } });
     return [
       btn(T('Maak je eigen training', 'Make your own workout'), () => editor(null, made), { ic: 'plus', cls: 'go wide' }),
@@ -180,7 +189,8 @@ export function workoutSheet(app, done) {
       h('h3', {}, T('Klaar om te rijden', 'Ready to ride')),
       WORKOUTS.map(w => row(w, T(`Eigen versie van ${nameOf(w)} maken`, `Make your own version of ${nameOf(w)}`),
         () => editor({ name: T(`${nameOf(w)}, mijn versie`, `${nameOf(w)}, my version`), steps: w.steps, about: w.about, ...(w.test ? { test: true } : {}) }, made))),
-      btn(T('Open een .zwo-bestand van Zwift', 'Open a Zwift .zwo file'), () => file.click(), { cls: 'wide' }), file,
+      btn(T('Open een bestand: .zwo, .erg of .mrc', 'Open a file: .zwo, .erg or .mrc'), () => file.click(), { cls: 'wide' }), file,
+      h('p', { class: 'hint' }, T('Van Zwift, intervals.icu, TrainerRoad en andere.', 'From Zwift, intervals.icu, TrainerRoad and others.')),
     ];
   });
 }

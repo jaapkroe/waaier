@@ -9,7 +9,7 @@ const svg = (tag, props, ...kids) => {
   return e;
 };
 
-// hot: which steps stand out, for the editor.
+// hot: which steps stand out, for the editor. Riding free is grey: no target.
 export function bars(w, { small = false, hot = null } = {}) {
   const total = length(w);
   const H = 100;
@@ -21,7 +21,7 @@ export function bars(w, { small = false, hot = null } = {}) {
     const y = p => H - (p / top) * H;
     const gap = Math.min(step.s * 0.12, total * 0.004);
     s.append(svg('polygon', { points: `${x},${H} ${x},${y(a)} ${x + step.s - gap},${y(b)} ${x + step.s - gap},${H}`,
-      fill: ZONES[zone((a + b) / 2)], opacity: !hot || hot(i) ? 1 : 0.4 }));
+      fill: step.free ? ZONES[1] : ZONES[zone((a + b) / 2)], opacity: !hot || hot(i) ? 1 : 0.4 }));
     x += step.s;
   }
   return s;

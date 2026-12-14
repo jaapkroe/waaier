@@ -1,6 +1,6 @@
 // Make a workout out of blocks: one step, or a few, ridden once or more.
 import { dial } from '../dial.js';
-import { blocksOf, expand, fromMmss, length, load, mmss, nextTime, typedTime, valid, zone } from '../engine/workout.js';
+import { blocksOf, expand, fromMmss, length, load, loose, mmss, nextTime, typedTime, valid, zone } from '../engine/workout.js';
 import { myFtp, myLthr, myMaxHr } from '../session.js';
 import { store } from '../store.js';
 import { T, ZONES, btn, choice, fill, fmt, h, note, sheet } from '../ui.js';
@@ -29,6 +29,7 @@ export function editor(workout, done, old = false) {
   let inWatts = store.get('watts') === true; // how power is shown and typed; kept as a share of FTP either way
   const power = p => (inWatts ? Math.round(p * ftp) + ' W' : fmt.pct(p));
   const share = p => (Array.isArray(p) ? `${power(p[0])} ${T('naar', 'to')} ${power(p[1])}` : power(p));
+  const free = st => (st.max ? T('alles wat je hebt', 'all you have') : T('vrij', 'free'));
   const top = h('div', { class: 'edit-top' });
   const list = h('ol', { class: 'blocks' });
 
@@ -53,6 +54,16 @@ export function editor(workout, done, old = false) {
   // The numbers of a step. After each change the block's name and the picture follow.
   function stepRow(b, st, j, changed) {
     const ramp = Array.isArray(st.p);
+    // From a file: no target, ride free or all out. A tap gives it one.
+    if (loose(st)) {
+      return h('li', { class: 'edit-step' },
+        dial({ label: T('Duur', 'Time'), get: () => st.s, set: v => { st.s = v; changed(); }, lo: 5, hi: 14400, px: 12, next: nextTime,
+          show: v => [mmss(v)], text: mmss, mask: typedTime, read: fromMmss }),
+        h('p', { class: 'hint' }, st.max ? T('Alles wat je hebt, zonder doel.', 'All you have, without a target.')
+          : T('Vrij rijden, zonder doel. De trainer laat je los.', 'Ride free, without a target. The trainer lets go.')),
+        h('div', { class: 'row' }, btn(T('Geef een doel', 'Give it a target'), () => { delete st.free; delete st.max; render(); }, { cls: 'quiet' }),
+          b.steps.length > 1 && btn(T('Stap weg', 'Remove step'), () => { b.steps.splice(j, 1); render(); }, { ic: 'trash', bare: true, cls: 'quiet' })));
+    }
     const extra = st.rpm || st.hr || st.lt || more.has(st);
     const watts = (label, get, set) => {
       const unit = inWatts ? ftp : 100;
@@ -91,7 +102,7 @@ export function editor(workout, done, old = false) {
     const title = h('span', { class: 'grow' });
     const chip = h('i', { class: 'chip' });
     const name = () => {
-      const line = s => T(`${mmss(s.s)} op ${share(s.p)}`, `${mmss(s.s)} at ${share(s.p)}`);
+      const line = s => (loose(s) ? `${mmss(s.s)} ${free(s)}` : T(`${mmss(s.s)} op ${share(s.p)}`, `${mmss(s.s)} at ${share(s.p)}`));
       fill(title, h('b', {}, (b.n > 1 ? `${b.n} × ` : '') + line(b.steps[0])), b.steps.length > 1 && h('small', {}, T('en ', 'and ') + b.steps.slice(1).map(line).join(', ')));
       chip.style.background = colour(b.steps[0].p);
     };

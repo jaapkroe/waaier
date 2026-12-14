@@ -170,6 +170,14 @@ heart rate up to the ceiling. Within it is green, within twice it yellow,
 further red. A line about it comes after 8 s off target (5 s over the heart
 rate ceiling), and once more when it is put right.
 
+A step of free riding or of all you have has no target: ERG lets go and the
+trainer follows the route. Its bar is drawn at 60% and 150% of FTP, and its
+load counts that way too.
+
+**Files** (`web/js/engine/workfile.js`). A `.zwo` is in shares of FTP; an
+`.mrc` in percent; an `.erg` in watts, divided by the FTP in its head, or else
+yours.
+
 ## The road ahead
 
 A climb is a rise of 10 m or more at 2% or more on average; a dip of less

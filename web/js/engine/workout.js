@@ -1,8 +1,10 @@
 // Workouts: steps in shares of FTP, so one plan fits everyone at the ride.
-// A step: {s: seconds, p: share of FTP or [from, to], rpm?, hr?, lt?} where hr
-// is a ceiling as a share of the rider's own maximum heart rate, lt one of
-// their threshold heart rate. A workout: {name, steps, about?}, about what it
-// is for, in a sentence or two.
+// A step: {s: seconds, p: share of FTP or [from, to], rpm?, hr?, lt?, free?,
+// max?, say?} where hr is a ceiling as a share of the rider's own maximum
+// heart rate, lt one of their threshold heart rate. free: no target, ride as
+// you like; max: all you have; p is then a guess, for the picture and the
+// load. say: [[second in the step, words]], shown on the bike then. A
+// workout: {name, steps, about?}, about what it is for, in a sentence or two.
 import { normalized } from './recorder.js';
 
 const warm = (s = 480) => ({ s, p: [0.45, 0.72] });
@@ -64,6 +66,9 @@ export const length = w => w.steps.reduce((a, b) => a + b.s, 0);
 // The start of step i, in seconds.
 export const startOf = (w, i) => w.steps.slice(0, i).reduce((a, b) => a + b.s, 0);
 
+// A step without a target: ride free, or all you have. The trainer lets go.
+export const loose = step => !!(step?.free || step?.max);
+
 // Where second t of the workout is: the step, what is left of it, its share.
 export function at(w, t) {
   let from = 0;
@@ -91,17 +96,28 @@ export function nextStep(w, t) {
 // How long the workout still runs after second t.
 export const remaining = (w, t) => Math.max(0, length(w) - Math.max(0, t));
 
+// The words of the workout from just after second t0 up to t1, to show then.
+export function words(w, t0, t1) {
+  const out = [];
+  let from = 0;
+  for (const step of w.steps) {
+    for (const [t, text] of step.say || []) if (from + t > t0 && from + t <= t1) out.push(text);
+    from += step.s;
+  }
+  return out;
+}
+
 // The intervals as a rider counts them: the runs of hard steps, a step hard
 // when its share is over the middle of the lowest and the highest steady
 // step. Over and under in a row is one interval. [[first, end]], the end not
 // in it; none when there are fewer than two, nothing to count then.
 export function intervals(w) {
-  const steady = w.steps.filter(s => !Array.isArray(s.p)).map(s => s.p);
+  const steady = w.steps.filter(s => !Array.isArray(s.p) && !loose(s)).map(s => s.p);
   const [lo, hi] = [Math.min(...steady), Math.max(...steady)];
   if (!(hi - lo >= 0.05)) return [];
   const out = [];
   w.steps.forEach((s, i) => {
-    if ((Array.isArray(s.p) ? (s.p[0] + s.p[1]) / 2 : s.p) <= (lo + hi) / 2) return;
+    if (s.free || (Array.isArray(s.p) ? (s.p[0] + s.p[1]) / 2 : s.p) <= (lo + hi) / 2) return;
     if (out.at(-1)?.[1] === i) out.at(-1)[1] = i + 1;
     else out.push([i, i + 1]);
   });
@@ -205,7 +221,7 @@ export const expand = blocks => blocks.flatMap(b => Array.from({ length: b.n }, 
 // The blocks of a workout that has only steps: what comes back right after
 // itself, up to four steps long, is one block ridden more than once.
 export function blocksOf(steps) {
-  const key = steps.map(s => JSON.stringify([s.s, s.p, s.rpm, s.hr, s.lt]));
+  const key = steps.map(s => JSON.stringify([s.s, s.p, s.rpm, s.hr, s.lt, s.free, s.max, s.say]));
   const out = [];
   for (let i = 0; i < steps.length;) {
     let best = { len: 1, n: 1 };
@@ -381,37 +397,10 @@ export class PowerMatch {
 // server's time, ms.
 export const elapsed = (c, now) => (c ? c.pos + (c.run ? Math.max(0, now - c.at) / 1000 : 0) : 0);
 
-// A workout from elsewhere (a Zwift .zwo file). Text in, workout out, or null.
-export function fromZwo(xml) {
-  const body = /<workout>([\s\S]*?)<\/workout>/i.exec(xml)?.[1];
-  if (!body) return null;
-  const name = unxml(/<name>([\s\S]*?)<\/name>/i.exec(xml)?.[1]?.trim() || 'Workout').slice(0, 40);
-  const steps = [];
-  for (const m of body.matchAll(/<(Warmup|Cooldown|Ramp|SteadyState|IntervalsT|FreeRide|MaxEffort)\b([^>]*)>/gi)) {
-    const a = k => { const v = new RegExp(`\\b${k}="([^"]*)"`, 'i').exec(m[2]); return v ? Number(v[1]) : undefined; };
-    const add = (s, p, rpm) => { if (s > 0) steps.push({ s: Math.round(s), p, ...(rpm ? { rpm: Math.round(rpm) } : {}) }); };
-    const lo = a('PowerLow');
-    const hi = a('PowerHigh');
-    switch (m[1].toLowerCase()) {
-      case 'warmup': case 'cooldown': case 'ramp': add(a('Duration'), [round2(lo ?? 0.5), round2(hi ?? 0.7)], a('Cadence')); break;
-      case 'steadystate': add(a('Duration'), round2(a('Power') ?? ((lo ?? 0.6) + (hi ?? lo ?? 0.6)) / 2), a('Cadence')); break;
-      case 'intervalst':
-        for (let i = 0; i < Math.min(60, a('Repeat') || 1); i++) {
-          add(a('OnDuration'), round2(a('OnPower') ?? 1), a('Cadence'));
-          add(a('OffDuration'), round2(a('OffPower') ?? 0.5), a('CadenceResting'));
-        }
-        break;
-      case 'maxeffort': add(a('Duration'), 1.5); break;
-      default: add(a('Duration'), 0.6);
-    }
-  }
-  return valid({ name, steps }) ? { name, steps } : null;
-}
-
-const unxml = s => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
-
 // A workout from a friend's phone or a file is checked before it is used:
-// what it is for too, short, as it goes to everyone in the group.
+// its words too, few and short, as they go to everyone in the group.
+export const SAYS = 10;
+export const WORDS = 200;
 export const ABOUT = 400;
 export function valid(w) {
   const num = (x, lo, hi) => typeof x === 'number' && x >= lo && x <= hi;
@@ -419,5 +408,7 @@ export function valid(w) {
   return !!w && Array.isArray(w.steps) && w.steps.length > 0 && w.steps.length <= 300 &&
     (w.about === undefined || text(w.about, ABOUT) || (Array.isArray(w.about) && w.about.length === 2 && w.about.every(a => text(a, ABOUT)))) &&
     w.steps.every(s => num(s.s, 1, 14400) && (Array.isArray(s.p) ? s.p.length === 2 && s.p.every(p => num(p, 0, 3)) : num(s.p, 0, 3)) &&
-      (s.rpm === undefined || num(s.rpm, 30, 200)) && (s.hr === undefined || num(s.hr, 0.4, 1)) && (s.lt === undefined || num(s.lt, 0.5, 1.2)));
+      (s.rpm === undefined || num(s.rpm, 30, 200)) && (s.hr === undefined || num(s.hr, 0.4, 1)) && (s.lt === undefined || num(s.lt, 0.5, 1.2)) &&
+      (s.free === undefined || s.free === true) && (s.max === undefined || s.max === true) &&
+      (s.say === undefined || (Array.isArray(s.say) && s.say.length <= SAYS && s.say.every(x => Array.isArray(x) && num(x[0], 0, s.s) && text(x[1], WORDS)))));
 }

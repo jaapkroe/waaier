@@ -298,6 +298,42 @@ try {
   assert.equal((await made()).length, 0);
   console.log('ok  a workout of one’s own: built, saved, ridden, changed, deleted');
 
+  // Files from elsewhere: a .zwo with ramps, riding free, all out and words
+  // of its own; an .erg in watts that names no FTP. Ours each say in a
+  // sentence what they are for.
+  const z = await rider(b, 'Bestand', { ftp: 250 }, { set: { world3d: false } });
+  all.push(z);
+  z.page.on('dialog', d => d.accept());
+  const zap = (name, o = {}) => z.page.getByRole('button', { name, exact: true, ...o }).first().click();
+  await demo(z.page);
+  await zap('Trainingen');
+  await z.page.getByText('Anderhalf uur rustig, af en toe met snelle benen', { exact: false }).waitFor();
+  await z.page.getByText('De dag voor een wedstrijd of tocht', { exact: false }).waitFor();
+  const pickFile = (name, text) => z.page.locator('dialog input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+  await pickFile('vrij.zwo', `<workout_file><name>Vrij &amp; vol</name><description>Om te proberen.</description><workout>
+    <Warmup Duration="20" PowerLow="0.4" PowerHigh="0.6"><textevent timeoffset="4" message="Daar gaan we"/></Warmup>
+    <FreeRide Duration="8"/><MaxEffort Duration="8"/><Cooldown Duration="60" PowerLow="0.3" PowerHigh="0.6"/></workout></workout_file>`);
+  await z.page.getByText('Om te proberen.').waitFor();
+  await pickFile('kort.erg', '[COURSE HEADER]\nMINUTES WATTS\n[END COURSE HEADER]\n[COURSE DATA]\n0 125\n5 125\n5 250\n8 250\n[END COURSE DATA]');
+  await z.page.getByText('Het bestand noemt geen FTP: de watts tellen als delen van jouw 250 W.', { exact: false }).waitFor();
+  const kept = await z.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.workouts')));
+  assert.deepEqual(kept.map(x => x.name), ['kort', 'Vrij & vol']);
+  assert.deepEqual(kept[0].steps, [{ s: 300, p: 0.5 }, { s: 180, p: 1 }]);
+  assert.deepEqual(kept[1].steps.slice(1, 3), [{ s: 8, p: 0.6, free: true }, { s: 8, p: 1.5, max: true }]);
+  // Ridden: its words at their second; free and all out without a target,
+  // and the trainer lets go.
+  await z.page.getByRole('button', { name: /^Vrij & vol/ }).first().click();
+  await z.page.getByText('Om te proberen.').waitFor();
+  await zap('Start');
+  await until('the file’s own words, at their second', async () => (await z.page.locator('#note').innerText()) === 'Daar gaan we', 30000);
+  await until('riding free', () => peek(z.page, '(app) => app.session.elapsed > 20.5 && app.session.elapsed < 27 && !app.session.erg && !app.session.target().watts'));
+  assert.equal(await z.page.locator('.aim').innerText(), 'Vrij rijden');
+  await until('the trainer let go, and said so', async () => /^Vrij rijden: geen doel.*De trainer laat je even los\.$/.test(await z.page.locator('#note').innerText()));
+  await until('all out', async () => (await z.page.locator('.aim').innerText()) === 'Alles wat je hebt!');
+  assert.equal(await peek(z.page, '(app) => app.session.erg'), false);
+  await until('a target again', () => peek(z.page, '(app) => app.session.erg && app.session.target().watts > 0'));
+  console.log('ok  workout files: .zwo with ramps, free, all out, words and its description; .erg in watts; ridden free with the trainer let go');
+
   // Of many others, the gaps to who rides just ahead and behind; to all
   // of them on a tap, and back.
   const many = await rider(b, 'Vier', { ftp: 250 }, { set: { world3d: false } });

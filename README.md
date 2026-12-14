@@ -39,9 +39,10 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   until you stop or reach the finish.
 - **Workouts**: eleven to start with, each with a sentence on what it does;
   change one, build your own from blocks and intervals, or open a Zwift
-  `.zwo`. On the bike the next step in your watts, which interval of how
-  many, your average and your line over the bars; ERG and the level by 1% a
-  tap away.
+  `.zwo`, an `.erg` or an `.mrc` (ramps, free riding and the texts at their
+  time come along). On the bike the next step in your watts, which interval
+  of how many, your average and your line over the bars; ERG and the level
+  by 1% a tap away.
 - **Results**: to Strava or your own Endurain, or as a FIT file that you import
   at Garmin Connect (it has no other way in). Rides stay on your device.
 
