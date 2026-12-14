@@ -100,6 +100,17 @@ try {
         await page.waitForFunction(n => window.wrote.slice(n).some(w => w[0] === 0x11), n, { timeout: 5000 });
         assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).erg), false);
         console.log('ok  ERG on and off on the ride screen: watts for the trainer, then the road again');
+        // Paused, the seconds ridden are no part of a step: they count for no interval.
+        const tags = from => page.evaluate(async x => (await import('/js/main.js')).app.session.rec.samples.slice(x).map(y => y.length), from);
+        await page.getByRole('button', { name: 'Pauze', exact: true }).click();
+        const paused = await page.evaluate(async () => (await import('/js/main.js')).app.session.rec.samples.length);
+        await sleep(2500);
+        const still = await tags(paused);
+        assert.ok(still.length >= 2 && still.every(x => x === 9), `no step while paused: ${still}`);
+        await page.getByRole('button', { name: 'Verder', exact: true }).click();
+        await sleep(1500);
+        assert.equal((await tags(paused)).at(-1), 11, 'its step again once it runs');
+        console.log('ok  paused, the seconds ridden count for no step of the workout');
       }
     }
     assert.deepEqual(r.errors, []);

@@ -282,8 +282,9 @@ and, in a workout, the target and the step.
   More than in any ride before it on the device is a PR.
 - **Intervals**, as counted on the bike (*Workouts*): the average power of
   each against the average of its targets, second by second, so a level the
-  coach changed counts as it was. On target within max(8 W, 5%), as on the
-  bike. All you have has no target.
+  coach changed counts as it was. The seconds the workout's clock stands
+  (paused, or alone when you stop pedalling) count for no interval. On
+  target within max(8 W, 5%), as on the bike. All you have has no target.
 - **An FTP to take**: after a ramp test ridden as one, 0.75 · the best minute
   (*The ramp test*); a test that gives none gives none here either. After any
   other ride, 0.95 · the best 20 minutes, when that is more than the FTP now:
