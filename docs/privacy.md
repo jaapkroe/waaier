@@ -31,6 +31,19 @@ trapfrequentie, hartslag, snelheid, waar je rijdt en in een wedstrijd je
 tijden. Niet je gewicht. Iedereen in de groep
 ziet de route, ook een eigen GPX-bestand.
 
+**Na de rit** stuurt je telefoon de groep een paar getallen van je rit: tijd,
+afstand, je vermogen als deel van je FTP, hartslag, tijd op doel en de tijd
+in elke zone; je watts laat de app alleen zien aan wie de training leidt.
+De server houdt ze in zijn geheugen tot de volgende rit begint. Wie
+meekijkt zonder fiets, stuurt niets.
+
+**Een open rit** kiest de host of de coach: dan ziet iedereen op deze server
+de groep, met de naam van de host, de route en de training, en kan hij
+zonder code meedoen. **Een club** sluit niet als hij leeg is, maar slaapt:
+zijn naam, plan, route, vaste tijd en wie er host en coach zijn (dat
+willekeurige nummer) blijven in het geheugen van de server, tot die opnieuw
+start of er acht weken niemand kwam.
+
 **Bellen** is een keuze. Geluid en beeld gaan versleuteld (DTLS-SRTP)
 rechtstreeks van toestel naar toestel; de anderen in het gesprek zien daarbij
 je IP-adres. De STUN-server [stun.example.org] ziet je IP-adres, om de weg te
@@ -93,6 +106,19 @@ they are estimated), your threshold heart rate and your colour, and during
 the ride your power, cadence, heart rate, speed, where you ride and in a race
 your times. Not your weight. Everyone in the group
 sees the route, a GPX file of your own too.
+
+**After the ride** your phone sends the group a few numbers of your ride:
+time, distance, your power as a share of your FTP, heart rate, time on
+target and the time in each zone; the app shows your watts only to who
+leads the workout. The server holds them in its memory until the next ride
+starts. Who watches without a bike sends none.
+
+**An open ride** is the host's or the coach's choice: then everyone on this
+server sees the group, with the host's name, the route and the workout, and
+can join without a code. **A club** does not close when it is empty, but
+sleeps: its name, plan, route, weekly time and who its host and coach are
+(that random number) stay in the server's memory, until it restarts or
+nobody came for eight weeks.
 
 **Calls** are a choice. Sound and video go encrypted (DTLS-SRTP) straight from
 device to device; the others in the call see your IP address. The STUN
