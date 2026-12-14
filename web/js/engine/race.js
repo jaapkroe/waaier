@@ -184,12 +184,12 @@ export function record(book, key, secs, at = Date.now()) {
 // The record book as a list, by road, the road of the newest record first:
 // [{road, gpx, times: [{id, line, secs, at}]}]. The keys are the road's (a
 // lap, or the whole of a road that is no loop: 'lap'), a stretch of it
-// ('road:k1', 'road:s') or a finish ('road:fin:metres'); gpx: the name of
-// one's own GPX, else null.
+// ('road:k1', 'road:s') or a finish ('road:fin:metres'; laps of a road
+// are metres with a fraction); gpx: the name of one's own GPX, else null.
 export function roadRecords(book) {
   const roads = new Map();
   for (const [key, { secs, at }] of Object.entries(book || {})) {
-    const [, road, seg, line] = /^(.*?)(?::(k\d+|s)|:fin:(\d+))?$/.exec(key);
+    const [, road, seg, line] = /^(.*?)(?::(k\d+|s)|:fin:(\d+(?:\.\d+)?))?$/.exec(key);
     if (!roads.has(road)) roads.set(road, []);
     roads.get(road).push({ id: seg || (line ? 'fin' : 'lap'), line: +line || 0, secs, at: at || 0 });
   }

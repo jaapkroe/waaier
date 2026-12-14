@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as H from '../web/js/engine/history.js';
-import { roadRecords } from '../web/js/engine/race.js';
+import { finishLine, roadRecords } from '../web/js/engine/race.js';
 import { Recorder, stats } from '../web/js/engine/recorder.js';
 import * as W from '../web/js/engine/workout.js';
 
@@ -137,6 +137,12 @@ test('the record book as a list by road: laps, climbs, the sprint and finishes',
   assert.deepEqual(list[1].times.map(x => [x.id, x.line, x.secs]), [['lap', 0, 3500], ['k1', 0, 400], ['k2', 0, 300], ['k10', 0, 90], ['fin', 13800, 3600]]);
   assert.deepEqual(list[0].times.map(x => x.id), ['lap', 's'], 'a colon in the name of a GPX');
   assert.deepEqual(roadRecords(undefined), []);
+  // Laps of a loop end at metres with a fraction: the finish of that road.
+  const line = finishLine({ laps: 2 }, { lat: [0], total: 14762.553076457354 });
+  const laps = roadRecords({ zevenheuvelen: { secs: 2000, at: 4 }, [`zevenheuvelen:fin:${line}`]: { secs: 3600, at: 5 },
+    [`gpx:Ooij:6730:fin:${line / 4}`]: { secs: 900, at: 3 } });
+  assert.deepEqual(laps.map(r => [r.road, r.times.map(x => [x.id, x.line])]),
+    [['zevenheuvelen', [['lap', 0], ['fin', line]]], ['gpx:Ooij:6730', [['fin', line / 4]]]]);
 });
 
 test('a few lines about a ride, for where it is sent: how many rode along, not who', () => {
