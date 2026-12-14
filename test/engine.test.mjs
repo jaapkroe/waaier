@@ -127,6 +127,15 @@ test('the company goes to the front when you ride easier, and stays behind when 
   assert.equal(new Set(bots.map(b => b.mood.toFixed(3))).size, 4, 'each in a mood of its own');
 });
 
+test('the company sees each other where they are, and rides half a metre apart, not beside', () => {
+  const company = new Company(['A', 'B', 'C'], { ftp: 250, kg: 72, even: false, wkg: 4, random: seeded(3) });
+  // The first one first: the others step after it has moved on.
+  company.bots.forEach((b, i) => Object.assign(b.ride, { d: 100 - i * 2.2, v: 11, speed: 11, alone: 11, power: 288 }));
+  for (let t = 0; t < 60; t += 0.1) company.step(0.1, { effort: 0.6, together: false, me: { id: 'me', d: 1e5, v: 11, power: 300, ftp: 250 } });
+  const at = company.seen().map(o => o.d).sort((a, b) => b - a);
+  for (let i = 1; i < at.length; i++) near(at[i - 1] - at[i] - BIKE_LEN, 0.5, 0.15, `wheel gap ${i}`);
+});
+
 test('the company: a letter each, at random, none with mine', () => {
   assert.equal(new Set(RIDERS.map(r => r[0])).size, RIDERS.length, 'every first letter once');
   const random = seeded(3);
