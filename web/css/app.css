@@ -201,6 +201,8 @@ a.btn { text-decoration: none; }
 .col { display: flex; flex-direction: column; gap: 12px; align-content: start; }
 .invite { flex-direction: row; align-items: center; justify-content: space-between; }
 .invite small { display: block; }
+/* The code whole beside the button, which wraps its words instead. */
+.invite > .grow { min-width: min-content; }
 .code { font-size: 44px; letter-spacing: .12em; line-height: 1.1; }
 .code.club, .code-in.club { font-size: 26px; letter-spacing: 0; overflow-wrap: anywhere; text-transform: none; }
 .code-in.club { padding-top: 4px; }
