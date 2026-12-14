@@ -218,12 +218,13 @@ export class Session {
   // road, and who has finished and rides no more: [{id, d, speed, name,
   // color, est, times, fin, trail, me}].
   // Who watches rides in no race; a place that went in it, freed or off the
-  // road, is still in it with its times (the room's done). Put out, or on
-  // another screen, the room is gone: the ride ends with the one last seen.
+  // road, is still in it with its times (the room's done), also as a watcher
+  // under the same id. Put out, or on another screen, the room is gone: the
+  // ride ends with the one last seen.
   get racers() {
     const r = this.ride;
     const room = this.room || this.seenRoom;
-    const all = [...room.riders, ...(room.done || [])];
+    const all = [...room.riders.filter(x => !x.watch), ...(room.done || [])];
     const on = [...(this.watching ? [] : [{ id: this.you, d: r.d ?? 0, speed: r.speed, me: true }]), ...this.others.filter(o => o.v > 0.5 || o.d > 30)];
     const gone = all.filter(x => x.times?.fin > 0 && !on.some(o => o.id === x.id)).map(x => ({ id: x.id, d: this.finish, speed: 0 }));
     return [...on, ...gone].map(o => {

@@ -183,6 +183,10 @@ try {
       && s.racers.length === 2 && !s.racers.some(o => o.me);
   }`));
   assert.equal(await m.page.locator('.race strong').textContent(), '', 'no place of her own');
+  // Lid 5, in, turns to watching the others finish: his time stays in the race.
+  lid.send(JSON.stringify({ t: 'me', rider: { name: 'Lid 5', ftp: 250, maxhr: 185, watch: true } }));
+  await until('Lid watches, in the race with his time', () => peek(o.page, `(app, net) => net.room.riders.find(r => r.name === 'Lid 5')?.watch
+    && app.session.racers.find(x => x.name === 'Lid 5')?.fin === 300 && app.session.race().riders.find(x => x.name === 'Lid 5')?.times.fin === 300`));
   await o.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await o.page.getByRole('button', { name: /Stop de rit voor/ }).click();
   const after = m.page.getByRole('dialog', { name: 'De groep na de rit' });
@@ -194,7 +198,7 @@ try {
   await until('Mila rides again', () => peek(o.page, '(app, net) => !net.room.riders.find(r => r.name === "Mila")?.watch'));
   lid.send(JSON.stringify({ t: 'leave' }));
   lid.close();
-  console.log('ok  a race while one watches: she rides in none, and sees its result after');
+  console.log('ok  a race while one watches: she rides in none, and sees its result after; who turns to watching keeps his time');
 
   // Two groups, one coach: Kees's rides along with Bram's.
   const oc = await peek(o.page, '(app, net) => net.room.code');

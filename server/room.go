@@ -467,14 +467,24 @@ func (r *room) remove(p *rider) {
 	p.unmate()
 }
 
-// ran: a place that goes during the ride, freed or left or off the road,
-// leaves its times in the result (done); who comes back in a new place has
-// them back (join).
+// ran: a place that goes during the ride or in the lobby after it, freed or
+// left or off the road, leaves its times in the result (done) until the next
+// start, which clears them all; who comes back in a new place, or rides
+// again in this one, has them back (back).
 func (r *room) ran(p *rider) {
-	if r.phase != "ride" || p.Watch || len(p.Times) == 0 || len(r.done) >= 2*mostRiders {
+	if p.Watch || len(p.Times) == 0 || len(r.done) >= 2*mostRiders {
 		return
 	}
 	r.done = append(r.done, ran{ID: p.ID, Name: p.Name, Color: p.Color, Est: p.Est, Times: p.Times, person: p.person})
+}
+
+// back: a rider's times of this ride that went into done, theirs again, so
+// that done holds none of a place that rides.
+func (r *room) back(p *rider) {
+	if i := slices.IndexFunc(r.done, func(x ran) bool { return x.person == p.person }); i >= 0 && !p.Watch {
+		p.Times = r.done[i].Times
+		r.done = slices.Delete(r.done, i, i+1)
+	}
 }
 
 // limit: how many riders there may be, or watchers (watch).
@@ -646,11 +656,15 @@ func (c *client) handle(m *message) {
 		m.Rider.clean()
 		m.Rider.Watch = r.kind(p, m.Rider.Watch)
 		m.Rider.Own = r.own(m.Rider.Own)
+		watched := p.Watch
 		if m.Rider.Watch && !p.Watch { // off the road; what was ridden stays in the result
 			r.ran(p)
 			p.pos, p.Times = nil, nil
 		}
 		p.profile = *m.Rider
+		if watched && !p.Watch { // on the road again: what was ridden too
+			r.back(p)
+		}
 	case "plan":
 		if !boss || len(m.Plan) == 0 || len(m.Plan) > maxPlan || m.Plan[0] != '{' {
 			return
@@ -1213,10 +1227,7 @@ func (c *client) join(m *message) {
 		p.person = cmp.Or(person, p.key)
 		r.riders = append(r.riders, p)
 		// Back in the same ride in a new place: the times of the one that went.
-		if i := slices.IndexFunc(r.done, func(x ran) bool { return x.person == person }); person != "" && i >= 0 && !p.Watch {
-			p.Times = r.done[i].Times
-			r.done = slices.Delete(r.done, i, i+1)
-		}
+		r.back(p)
 	} else if old := p.client; old != nil {
 		old.send(map[string]string{"t": "error", "code": "elsewhere"})
 	}

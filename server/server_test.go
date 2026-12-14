@@ -304,11 +304,15 @@ func TestRaceTimesOfPlacesThatGo(t *testing.T) {
 	a, _ := enter(t, s, "", "", jaap, "Jaap")
 	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
 	c, _ := enter(t, s, a.code, "", bram, "Bram")
+	d, _ := enter(t, s, a.code, "", lotte, "Lotte")
 	a.say(`{"t":"start"}`)
 	a.until("ride", func(v *view) bool { return v.Room.Phase == "ride" })
 	b.say(`{"t":"time","id":"fin","x":600}`)
 	c.say(`{"t":"time","id":"fin","x":630}`)
-	a.until("times", func(v *view) bool { return v.rider(b.me).Times["fin"] > 0 && v.rider(c.me).Times["fin"] > 0 })
+	d.say(`{"t":"time","id":"fin","x":640}`)
+	a.until("times", func(v *view) bool {
+		return v.rider(b.me).Times["fin"] > 0 && v.rider(c.me).Times["fin"] > 0 && v.rider(d.me).Times["fin"] > 0
+	})
 	// Sanne's phone is gone, and her place freed: her time stays.
 	b.conn.CloseNow()
 	a.until("Sanne away", func(v *view) bool { return v.has(b.me) && !v.on(b.me) })
@@ -348,6 +352,25 @@ func TestRaceTimesOfPlacesThatGo(t *testing.T) {
 	}
 	a.say(`{"t":"stop"}`)
 	a.until("lobby", func(v *view) bool { return v.Room.Phase == "lobby" && len(v.Room.Done) == 1 })
+	// In the lobby after the ride the result stays too: who turns to
+	// watching keeps their time in done, has it back riding again, and
+	// keeps it when leaving.
+	lotteDone := func(v *view) float64 {
+		for _, x := range v.Room.Done {
+			if x.ID == d.me {
+				return x.Times["fin"]
+			}
+		}
+		return 0
+	}
+	d.say(`{"t":"me","rider":{"name":"Lotte","watch":true}}`)
+	a.until("Lotte watches", func(v *view) bool { return v.rider(d.me).Watch && len(v.Room.Done) == 2 && lotteDone(v) == 640 })
+	d.say(`{"t":"me","rider":{"name":"Lotte"}}`)
+	a.until("Lotte rides", func(v *view) bool {
+		return !v.rider(d.me).Watch && v.rider(d.me).Times["fin"] == 640 && len(v.Room.Done) == 1 && lotteDone(v) == 0
+	})
+	d.say(`{"t":"leave"}`)
+	a.until("Lotte left", func(v *view) bool { return !v.has(d.me) && len(v.Room.Done) == 2 && lotteDone(v) == 640 })
 	a.say(`{"t":"start"}`)
 	a.until("a new ride", func(v *view) bool { return v.Room.Phase == "ride" && len(v.Room.Done) == 0 })
 }

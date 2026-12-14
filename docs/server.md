@@ -36,7 +36,7 @@ says what a message is.
 | `joined` | your place, its key, the STUN and TURN servers (below); a second screen gets `mate` and the rider's place in `you` |
 | `away {away}` | before a place: riders who are away have your name. Is one you? Join again with `as` or `new` |
 | `wait`, `seat {code, key, d}` | your question for a place is asked; yes: join with that key, and ride on from `d` metres |
-| `room` | everything about the room, after every change; a place someone asks for has their name in `ask`; a club's room has its name in `club`, and its ride each week in `when`; `open` when it is on the list of open rides; `follows`, the code of the room it rides along with; `trail`, the rooms that ride along with this one (`club` or `host`, and `riders`); `out`, who was put out (`id`, `name`); `stands`, in a club, the host and coach who only stand in; `done`, the places that went during the ride with their times (`id`, `name`, `color`, `est`, `times`), for its result, until the next starts; `sums`, the riders' own numbers of the last ride (`sum`), with whose they are (`id`, `name`, `color`, `ftp`, `est`, `maxhr`), until the next starts |
+| `room` | everything about the room, after every change; a place someone asks for has their name in `ask`; a club's room has its name in `club`, and its ride each week in `when`; `open` when it is on the list of open rides; `follows`, the code of the room it rides along with; `trail`, the rooms that ride along with this one (`club` or `host`, and `riders`); `out`, who was put out (`id`, `name`); `stands`, in a club, the host and coach who only stand in; `done`, the places that went during the ride or after it, or watch now, with their times (`id`, `name`, `color`, `est`, `times`), for its result, until the next starts; `sums`, the riders' own numbers of the last ride (`sum`), with whose they are (`id`, `name`, `color`, `ftp`, `est`, `maxhr`), until the next starts |
 | `no {code}` | for one who stays in the room: `taken`, a club's name that is not free, and `clubs`, no more clubs (on the server, or named from this address); `unknown`, `chain` (that room rides along itself, or one rides along with this one) and `slow`, for `follow` and `club`; `talk`, too many words or thumbs in a row |
 | `route` | the route, when it changes |
 | `say`, `chat {from, name, k, n, at, text, to}` | as sent, with who sent it; a countdown has `at`, the server's time it began, so every screen counts down alike. `cheer {from, name}` to the one it is for |
@@ -55,11 +55,13 @@ A phone that comes back after a lost connection sends all its times of the
 ride again: one sent while it was away never came.
 
 Who watches rides in no race and has no times. A place that goes during the
-ride, freed by the host or coach, given to a newcomer in a full room, left,
-forgotten after 30 minutes or turned to watching, takes its times into
-`done`: its rider is still in the result, until the next start. Who comes
-back into the ride in a new place has them back there, and `done` loses
-them; the app finds a rider who rode on in a new place by the name in a
+ride or in the lobby after it, freed by the host or coach, given to a
+newcomer in a full room, left, forgotten after 30 minutes or turned to
+watching, takes its times into `done`: its rider is still in the result,
+until the next start. Who comes back in a new place, or rides again in the
+place that watched, has them back there, and `done` loses them; so `done`
+has no times of a place that rides, and a watcher's are in `done` under the
+same id. The app finds a rider who rode on in a new place by the name in a
 result it keeps. Who is put out is in no result.
 
 Limits: 16 riders to a room (`MAX_RIDERS`, 2 to 24), and 4 who watch; 300

@@ -88,10 +88,11 @@ export function summary(app, { ride, fresh }) {
   const s = ride.stats;
   const m = ride.meta;
   let sending = '';
-  // Who comes in after me: the room still has their times, until the next start.
+  // Who comes in after me: the room still has their times, until the next
+  // start; who turned to watching, in done.
   const later = () => {
     const r = net.room;
-    const x = m.race && r && m.code && m.code === net.code && r.ride === m.race.ride && update(m.race, [...r.riders, ...(r.done || [])]);
+    const x = m.race && r && m.code && m.code === net.code && r.ride === m.race.ride && update(m.race, [...r.riders.filter(x => !x.watch), ...(r.done || [])]);
     if (x) { m.race = x; rides.put(ride).catch(() => {}); }
   };
   // What this ride earned, and the weeks in a row.
