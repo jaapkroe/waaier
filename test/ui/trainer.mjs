@@ -255,18 +255,23 @@ try {
   });
   assert.deepEqual(by, ['water', 'land', 'water', 'water', 'land']);
   console.log('ok  the drawn road on the Oosterscheldekering: water each side on the barrier, land between, there and back');
-  // An iPhone without Bluetooth: Safari and the web app on the home screen
-  // point to the app, with the way there step by step; the app itself,
-  // should its Bluetooth be missing, says so. A server without a link to
-  // the app says that honestly, and what to do; an iPad is called one.
+  // An iPhone without Bluetooth: Safari, Chrome there and the web app on
+  // the home screen point to the app, with the way there step by step; the
+  // app itself, should its Bluetooth be missing, says so. A server without
+  // a link to the app says that honestly, and what to do; one with a link
+  // to the App Store offers that, without TestFlight; an iPad is called one.
   const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+  const CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1';
   const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+  const STORE = 'https://apps.apple.com/app/id123';
   for (const [what, ua, standalone, says, link, ios = APP] of [
     ['Safari', SAFARI, false, /Zelf fietsen kan met de Waaier-app voor iPhone/, true],
+    ['Chrome on an iPhone', CHROME, false, /^Op een iPhone of iPad kan geen browser een trainer verbinden, ook Chrome niet/, true],
     ['the web app', SAFARI, true, /Dit is Waaier als webapp op je beginscherm/, true],
     ['the app', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Waaier/1.0', false, /De Waaier-app kon Bluetooth niet klaarzetten/, false],
     ['Safari on a server without the app', SAFARI, false, /Deze server biedt de app niet aan/, false, ''],
     ['Safari on an iPad', IPAD, false, /Zelf fietsen kan met de Waaier-app voor iPhone en iPad/, true],
+    ['Safari with the app in the App Store', SAFARI, false, /Zelf fietsen kan met de Waaier-app voor iPhone/, true, STORE],
   ]) {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'nl', hasTouch: true, userAgent: ua });
     await ctx.addInitScript(s => { Object.defineProperty(navigator, 'bluetooth', { value: undefined }); if (s) Object.defineProperty(navigator, 'standalone', { value: true }); }, standalone);
@@ -276,8 +281,9 @@ try {
     if (ios !== APP) await phone.evaluate(async x => { (await import('/js/main.js')).app.config.ios = x; }, ios);
     await phone.getByRole('button', { name: /Trainer verbinden/ }).click();
     await phone.getByText(says).waitFor({ timeout: 4000 });
-    const to = phone.getByRole('link', { name: 'Waaier-app via TestFlight' });
-    assert.equal(link ? await to.getAttribute('href') : await to.count(), link ? APP : 0, what);
+    const flight = ios === APP;
+    const to = phone.getByRole('link', { name: flight ? 'Waaier-app via TestFlight' : 'Waaier in de App Store' });
+    assert.equal(link ? await to.getAttribute('href') : await to.count(), link ? ios : 0, what);
     if (!ios) {
       await phone.getByText(/Of verbind je trainer met Chrome op een laptop of een Android-telefoon. Je iPhone kan dan meedoen/).waitFor();
       assert.equal(await phone.getByRole('button', { name: /Stap voor stap/ }).count(), 0, what);
@@ -286,15 +292,24 @@ try {
       const device = ua === IPAD ? 'iPad' : 'iPhone';
       await phone.getByRole('button', { name: /Stap voor stap/ }).click();
       const steps = phone.getByRole('dialog', { name: `De Waaier-app op je ${device}` });
-      assert.deepEqual((await steps.locator('ol li').allInnerTexts()).map(x => x.split(/[ :.]/)[0]), ['Installeer', 'Open', 'Open', 'Tik'], what);
-      await steps.getByText(`Open de uitnodiging hieronder, op deze ${device}.`, { exact: false }).waitFor();
-      assert.equal(await steps.getByRole('link', { name: 'Open de uitnodiging' }).getAttribute('href'), APP, what);
-      assert.match(await steps.getByRole('link', { name: 'TestFlight in de App Store' }).getAttribute('href'), /^https:\/\/apps\.apple\.com\//);
+      const firsts = (await steps.locator('ol li').allInnerTexts()).map(x => x.split(/[ :.]/)[0]);
+      if (flight) {
+        assert.deepEqual(firsts, ['Installeer', 'Open', 'Open', 'Tik'], what);
+        await steps.getByText(`Open de uitnodiging hieronder, op deze ${device}.`, { exact: false }).waitFor();
+        assert.equal(await steps.getByRole('link', { name: 'Open de uitnodiging' }).getAttribute('href'), APP, what);
+        assert.match(await steps.getByRole('link', { name: 'TestFlight in de App Store' }).getAttribute('href'), /^https:\/\/apps\.apple\.com\//);
+      } else {
+        // The store: install it there, and no word of TestFlight.
+        assert.deepEqual(firsts, ['Installeer', 'Open', 'Tik'], what);
+        await steps.getByText('Installeer Waaier met de knop hieronder.').waitFor();
+        assert.equal(await steps.getByRole('link', { name: 'Waaier in de App Store' }).getAttribute('href'), STORE, what);
+        assert.equal(await steps.getByText(/TestFlight/).count(), 0, what);
+      }
     }
     await ctx.close();
   }
-  console.log('ok  an iPhone or iPad without Bluetooth: Safari and the home-screen web app point to the app, step by step through TestFlight; '
-    + 'a server without the app says so and what to do; the app says what is wrong');
+  console.log('ok  an iPhone or iPad without Bluetooth: Safari, Chrome there and the home-screen web app point to the app, step by step through TestFlight '
+    + 'or from the App Store; a server without the app says so and what to do; the app says what is wrong');
   // A computer without Bluetooth to use: why, what to do about it, and what
   // works meanwhile. Chrome on Linux has it behind a switch, Firefox has none,
   // a laptop may have no Bluetooth LE or the site may not use it; Chrome says

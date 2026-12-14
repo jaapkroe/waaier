@@ -437,8 +437,8 @@ function appSheet(ios, device) {
     flight && h('p', { class: 'hint' }, T('Een versie uit TestFlight werkt 90 dagen; TestFlight zegt het als er een nieuwe is. '
       + 'Werkt hij niet meer, vraag dan wie je Waaier liet zien om een nieuwe.',
     'A version from TestFlight works for 90 days; TestFlight says when there is a new one. If it no longer works, ask whoever showed you Waaier for a new one.')),
-    h('p', { class: 'hint' }, T('Je instellingen en ritten in Safari en in de app staan los van elkaar. Zet ze over met een back-up, bij Mijn ritten.',
-      'Your settings and rides in Safari and in the app are kept apart. Move them with a backup, in My rides.')),
+    h('p', { class: 'hint' }, T('Je instellingen en ritten in de browser en in de app staan los van elkaar. Zet ze over met een back-up, bij Mijn ritten.',
+      'Your settings and rides in the browser and in the app are kept apart. Move them with a backup, in My rides.')),
   ]);
 }
 
@@ -488,8 +488,10 @@ function noBluetooth(app, why) {
         + T(`De Waaier-app voor ${device} kan dat wel. Ze hebben hetzelfde pictogram: heb je de app al, open die dan, en verwijder deze webapp gerust.`,
           `The Waaier app for ${device} can. They share the icon: if you have the app, open that, and feel free to remove this web app.`), way);
     }
-    return box(T('Safari kan geen trainer verbinden: Apple laat websites op een iPhone en iPad geen Bluetooth gebruiken. Meekijken, bellen en coachen kan wel. ',
-      'Safari cannot connect a trainer: Apple lets no website on an iPhone or iPad use Bluetooth. Watching, calling and coaching do work. ')
+    return box(T('Op een iPhone of iPad kan geen browser een trainer verbinden, ook Chrome niet: Apple laat websites daar geen Bluetooth gebruiken. '
+      + 'Meekijken, bellen en coachen kan wel. ',
+    'On an iPhone or iPad no browser can connect a trainer, not even Chrome: Apple lets no website there use Bluetooth. '
+      + 'Watching, calling and coaching do work. ')
       + T('Zelf fietsen kan met de Waaier-app voor iPhone en iPad, of met Chrome op Android of een computer.',
         'To ride, use the Waaier app for iPhone and iPad, or Chrome on Android or a computer.'), way);
   }
