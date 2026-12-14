@@ -152,6 +152,10 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   for (const n of ['Christiaan', 'Bo', 'Marieke', 'Johannes']) friends.push(await rider(b, n, { ftp: 220, color: friends.length + 2 }, { path: code, width: 320, height: 300 }));
   await page.waitForFunction(() => document.querySelectorAll('.rider').length === 5);
   await see('lobby');
+  // Who joins: what the host chose, each with its ?; on the bike later, the
+  // others' tiles to tap for what their % is.
+  const joined = friends[1].page;
+  await joined.setViewportSize({ width, height }); await look(joined, 'lobby-joined');
   // Two in the call, and the safety code they compare; then off again.
   await tap(/Bel mee/); await friends[0].page.getByRole('button', { name: /Bel mee/ }).click();
   await page.getByRole('button', { name: 'Vergelijk de veiligheidscode' }).waitFor({ timeout: 20000 });
@@ -165,6 +169,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Volgende stap'); await page.locator('.rep:not(.off)').waitFor({ timeout: 10000 }); await see('group-coach-interval');
   await tap('Volgende stap'); await page.locator('.rep.off').waitFor({ timeout: 10000 });
   await page.locator('.step .avg').waitFor({ timeout: 10000 }); await see('group-coach-rest');
+  await look(joined, 'group-rider');
+  await joined.getByRole('button', { name: /^Wilhelmina\b.*tik voor wat de cijfers zeggen$/ }).click(); await look(joined, 'tile-pct');
   errors = errors.concat(r.errors, ...friends.map(f => f.errors));
   for (const f of [...friends, r]) await f.ctx.close();
 

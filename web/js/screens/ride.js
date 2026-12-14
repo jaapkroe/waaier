@@ -57,7 +57,11 @@ export function rideScreen(app) {
   const frame = h('iframe', { class: 'street', title: 'Street View', tabindex: '-1' });
   const by = h('small', { class: 'by' });
   const count = h('div', { class: 'count', 'aria-live': 'assertive' });
-  const hint = h('div', { class: 'shelter', 'aria-live': 'off' });
+  // One line over the road. Beside how much out of the wind, a ? for what
+  // that is; the words change in place, so a tap on it is not lost.
+  const hintText = new Text();
+  const hint = h('div', { class: 'shelter', 'aria-live': 'off' }, hintText);
+  const windAsk = ask('draft');
   // The race: my place, who is just ahead and behind and how far in seconds
   // and metres, the line. A few others: all of them; more: all on a tap.
   // The button beside the place, not under it: no row more over the road.
@@ -74,7 +78,15 @@ export function rideScreen(app) {
   const sparks = { power: spark('s-power'), hr: spark('s-hr') };
   const shows = { power: 'w', speed: 'kmh', dist: 'km' };
   for (const [k, v] of Object.entries(store.get('fields') || {})) if (FIELDS[k]?.includes(v)) shows[k] = v;
-  const flip = k => { shows[k] = FIELDS[k][(FIELDS[k].indexOf(shows[k]) + 1) % FIELDS[k].length]; store.set('fields', { ...shows }); numbers(); };
+  // A number that is not plain says what it is, as it comes.
+  const SAYS = { wkg: () => T('W/kg: je watts gedeeld door je gewicht.', 'W/kg: your watts divided by your weight.'),
+    vam: () => T('VAM: hoeveel meter je per uur klimt, over de laatste minuut.', 'VAM: how many metres an hour you climb, over the last minute.') };
+  const flip = k => {
+    shows[k] = FIELDS[k][(FIELDS[k].indexOf(shows[k]) + 1) % FIELDS[k].length];
+    store.set('fields', { ...shows });
+    if (SAYS[shows[k]]) note(SAYS[shows[k]]());
+    numbers();
+  };
   const tapHint = () => h('span', { class: 'sr' }, T(', tik om te wisselen', ', tap to switch'));
   const metric = (k, unit, flips) => h(flips ? 'button' : 'div', { type: flips ? 'button' : null, class: 'metric m-' + k, onclick: flips ? () => flip(flips) : null },
     (small[k] = h('b', {}, '–')), h('span', {}, unit), flips && tapHint(), k === 'hr' && sparks.hr.el);
@@ -272,18 +284,23 @@ export function rideScreen(app) {
       fill(faces, order.map(r => {
         const v = call.video(r.id);
         const mineTile = r.id === s.you;
-        const tap = mineTile || (s.leads && !!s.workout && !s.solo);
-        const f = h(tap ? 'button' : 'div', { type: tap ? 'button' : null, class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : ''),
+        // Mine: my settings. Another's: for the coach their level; for the
+        // rest what the % on it means.
+        const tunes = !mineTile && s.leads && !!s.workout && !s.solo;
+        const f = h('button', { type: 'button', class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : ''),
           'data-id': r.id, style: { '--c': JERSEYS[r.color], '--on': inkOn(JERSEYS[r.color]) },
           'aria-label': mineTile ? T('Jij: instellingen', 'You: settings')
-            : tap ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`) : null,
-          onclick: mineTile ? settings : tap ? () => riderSheet(r) : null },
+            : tunes ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`) : null,
+          onclick: mineTile ? settings : tunes ? () => riderSheet(r)
+            : meaning('pct', T(`Op de tegel van ${r.name}: de watts, het % van de eigen FTP en de hartslag.`,
+              `On ${r.name}’s tile: the watts, the % of their own FTP and the heart rate.`)) },
           h('div', { class: 'shot' + (mineTile ? ' self' : '') },
             v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(r.name || '').trim()][0] || '?').toUpperCase()),
             r.call && !r.call.mic && icon('micOff')),
           h('div', { class: 'cap' }, h('b', {}, h('span', {}, mineTile ? T('Jij', 'You') : r.name),
             r.id === room.coach && h('em', {}, 'Coach'), mineTile && icon('tune')),
-            h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : '')));
+            h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : '')),
+          !mineTile && !tunes && h('span', { class: 'sr' }, T(', tik voor wat de cijfers zeggen', ', tap for what the numbers say')));
         v?.play().catch(() => {});
         return f;
       }));
@@ -648,7 +665,8 @@ export function rideScreen(app) {
     if (line) { told = line; fixed = 0; } else if (told) { told = ''; fixed = ms; }
     if (!line && fixed && ms - fixed < 3000) line = T('Goed zo, weer op doel.', 'Good, on target again.');
     const saved = Math.round((1 - r.cf) * 100);
-    if (!line && !s.workout && s.others.length && saved > 10) line = T(`${saved}% uit de wind`, `${saved}% less wind`);
+    const air = !line && !s.workout && s.others.length > 0 && saved > 10;
+    if (air) line = T(`${saved}% uit de wind`, `${saved}% less wind`);
     // On the way to the front, or at it: the wind is yours. What that means, once.
     const front = racing();
     says.push(...news());
@@ -666,7 +684,8 @@ export function rideScreen(app) {
     // Else the coach's last word, once its note is gone.
     const quiet = !line && said && !document.getElementById('note').classList.contains('show');
     if (quiet) line = said;
-    if (hint.textContent !== line) hint.textContent = line;
+    if (hintText.data !== line) hintText.data = line;
+    if ((windAsk.parentNode === hint) !== air) { if (air) hint.append(windAsk); else windAsk.remove(); }
     hint.classList.toggle('warn', !!told);
     hint.classList.toggle('said', !!quiet);
     hint.classList.toggle('lead', !!lead);

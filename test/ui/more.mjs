@@ -209,10 +209,14 @@ try {
   assert.deepEqual(await s.page.evaluate(() => window.avgs), [], 'no average of the rest in the interval');
   await until('my average of the interval', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
   console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; the workout by 1%, explained on a tap; ERG and big numbers with a tap; on to the next interval without the average of the rest');
-  // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time, the clock.
+  // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time,
+  // the clock. What W/kg and VAM are is said as they come.
   const tile = cls => s.page.locator(cls);
+  const shown = () => s.page.locator('#note.show').textContent();
   await tile('button.watts').click();
+  assert.equal(await shown(), 'W/kg: je watts gedeeld door je gewicht.');
   await tile('button.m-kmh').click();
+  assert.equal(await shown(), 'VAM: hoeveel meter je per uur klimt, over de laatste minuut.');
   await tile('button.m-km').click();
   await until('W/kg, VAM and time', async () => /W\/kg/.test(await tile('.watts').innerText()) && /VAM/.test(await tile('.m-kmh').innerText()) && /^\d+:\d\d\n/.test(await tile('.m-km').innerText()));
   await tile('button.m-km').click();
@@ -226,7 +230,7 @@ try {
   assert.deepEqual(zooms, ['all', 'close', 'near']);
   assert.equal(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.zoom'))), 'near');
   assert.equal(await s.page.locator('.pack').count(), 0, 'no strip under it');
-  console.log('ok  the numbers switch with a tap: W/kg, VAM, time and a 24-hour clock; the profile at 200 m, 2 km, all');
+  console.log('ok  the numbers switch with a tap: W/kg and VAM, each said what it is, time and a 24-hour clock; the profile at 200 m, 2 km, all');
 
   // The FTP test alone: told before what it is and when not to; the warm-up
   // skipped, so no FTP from it, and said why; 'Ik kan niet meer' ends it.

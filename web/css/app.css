@@ -335,6 +335,8 @@ a.btn { text-decoration: none; }
 /* Too low for both the road and the profile (and on it the riders): the road. */
 @container view (max-height: 180px) {
   .course { display: none; }
+  /* No room for its ? beside the race: the words say it in the settings. */
+  .shelter .ask { display: none; }
   .has-course .shelter, .has-course .callbtns { bottom: 10px; }
   .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 28px; }
 }

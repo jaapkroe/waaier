@@ -114,7 +114,12 @@ try {
   await until('targets', () => peek(a.page, '(app) => { const t = app.session.target(); return t.rpm === 90 && t.hr === Math.round(188 * 0.85); }'));
   await s.page.keyboard.press('Escape');
   assert.equal(await a.page.getByRole('button', { name: 'Volgende stap' }).count(), 0, 'only the coach runs the workout');
-  console.log('ok  the coach sets level (by 1%), step, cadence, heart rate (of the threshold too) and one rider; each gets their own watts');
+  // Who is not the coach taps another's tile for what its % is.
+  await a.page.getByRole('button', { name: /^Bram\b.*tik voor wat de cijfers zeggen$/ }).click();
+  await a.page.getByRole('dialog', { name: '% van je FTP' }).getByText('Op de tegel van Bram: de watts, het % van de eigen FTP en de hartslag.').waitFor();
+  await a.page.keyboard.press('Escape');
+  console.log('ok  the coach sets level (by 1%), step, cadence, heart rate (of the threshold too) and one rider; each gets their own watts; '
+    + 'the others tap a tile for what its % is');
   await sleep(9000);
   for (const r of all) await shot(r, 'training-' + r.name);
 
@@ -153,6 +158,14 @@ try {
   for (const r of all) await shot(r, 'route-' + r.name);
   const cf = await peek(c.page, '(app) => app.session.ride.cf');
   assert.ok(cf < 0.7 || (await first()) === 'Bram', `Bram shelters: ${cf}`);
+  // How much out of the wind, with a ? beside it for what that is.
+  const asks = r => r.page.locator('.shelter').getByRole('button', { name: 'Uitleg: Uit de wind' });
+  let sheltered;
+  await until('out of the wind, with its ?', async () => { for (const r of all) if (await asks(r).count()) return (sheltered = r); }, 10000);
+  assert.match(await sheltered.page.locator('.shelter').innerText(), /^\d+% uit de wind$/);
+  await asks(sheltered).click();
+  await sheltered.page.getByRole('dialog', { name: 'Uit de wind' }).getByText(/vlak achter een ander, in het wiel/).waitFor();
+  await sheltered.page.keyboard.press('Escape');
   const name = await second();
   const who = all.find(r => r.name === name);
   await legs(who.page, (await peek(who.page, '(app) => app.session.ride.ftp')) * 1.3);
