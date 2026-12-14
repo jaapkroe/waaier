@@ -57,7 +57,8 @@ try {
   await page.getByText('Endurain kent deze sleutel niet').waitFor();
   await field.fill(' ' + KEY.slice(0, 20) + '\n' + KEY.slice(20) + ' ');
   const itself = page.getByRole('switch', { name: /^Elke rit vanzelf naar Endurain/ });
-  assert.equal(await itself.getAttribute('aria-checked'), 'true', 'each ride by itself, unless chosen otherwise');
+  assert.equal(await itself.getAttribute('aria-checked'), 'false', 'a ride goes only where its rider chose');
+  await itself.click();
   await press('Koppel Endurain');
   await page.getByRole('button', { name: 'Endurain ontkoppelen' }).waitFor();
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.endurain'))), KEY, 'pasted with a break, kept whole');

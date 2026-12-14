@@ -88,13 +88,17 @@ export class Session {
     this.records = []; // each time of mine, and what it was in the book: {id, secs, was, pr, end: a lap to the end of a road}
     this.news = [];    // ... for the screen to say
     this.trails = new Map(); // id: where each one was when, for the gaps
+    // A GPX of another's, the host's, not on this device: where it starts
+    // may be their home. It is ridden, but kept without its places and its
+    // name, so that it goes to no Strava or the like of mine.
+    this.foreign = !solo && plan.route === 'gpx' && !(store.get('routes') || []).some(p => JSON.stringify(p) === JSON.stringify(net.route));
     // Where this place was before a reload: not another tab's, in the same
     // ride (an older app's says no place).
     const live = store.get('live');
     const again = live && !solo && live.code === net.code && live.ride === this.rideNo && (live.you || net.you) === net.you;
     // For after the ride: the heart's zones of what was known now, and the
     // intervals as counted on the bike.
-    this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), est: !me.ftp, kg: me.kg, name: this.title(), road: route?.name || '',
+    this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), est: !me.ftp, kg: me.kg, name: this.title(), road: (!this.foreign && route?.name) || '',
       code: solo ? '' : net.code, maxhr: myMaxHr(), lthr: me.lthr || 0, ...(me.maxhr || me.lthr ? {} : { hrEst: true }),
       ...(this.reps.length ? { reps: this.reps } : {}) });
     this.ride = new Ride({ ftp: myFtp(), kg: me.kg, even: !!plan.even, together: true, d: null });
@@ -111,7 +115,7 @@ export class Session {
     this.timer = setInterval(() => this.tick(), 50);
   }
 
-  title() { return this.workout ? this.workout.name : this.route?.name || T('Vrije rit', 'Free ride'); }
+  title() { return this.workout ? this.workout.name : this.foreign ? T('Groepsrit', 'Group ride') : this.route?.name || T('Vrije rit', 'Free ride'); }
   get room() { return this.solo ? this.local : net.room; }
   get clock() { return (this.solo ? this.local : net.room).clock; }
   now() { return this.solo ? Date.now() : net.now(); }
@@ -364,7 +368,7 @@ export class Session {
     const plan = goal.at && !goal.at.done && this.clock.run ? { aim: goal.watts, step: goal.at.i } : {};
     // The demo trainer pedalled (some of) it: a ride that goes nowhere by itself.
     if (sensors.demo) this.rec.meta.demo = true;
-    if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d)), ...plan });
+    if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d), this.foreign), ...plan });
     if (this.rec.samples.length % 10 === 9) {
       store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, you: this.you,
         on: this.hit.on, aimed: this.hit.aimed, times: this.times, records: this.records });
@@ -405,7 +409,7 @@ export class Session {
 }
 
 const round = (x, n) => Math.round(x * 10 ** n) / 10 ** n;
-const onMap = p => ({ lat: p.lat, lon: p.lon, ele: p.ele });
+const onMap = (p, away) => (away ? { ele: p.ele } : { lat: p.lat, lon: p.lon, ele: p.ele });
 
 // Saves a recording on this device.
 export async function keep(rec, extra = {}) {

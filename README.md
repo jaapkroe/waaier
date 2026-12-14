@@ -81,8 +81,10 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   after a ramp test, or after a ride whose best 20 minutes say it is higher.
   In My rides: time, distance and work by week and by month, fitness, fatigue
   and form over the weeks, your FTP over time, and your records of power and
-  of each road. To Strava, intervals.icu or your own Endurain, with a tap or by
-  itself after each ride (a ride on the demo trainer only with a tap). Strava
+  of each road. To Strava, intervals.icu or your own Endurain, with a tap or,
+  when you switch it on, by itself after each ride (a ride on the demo
+  trainer only with a tap; another's GPX route goes along without its places
+  or name). Strava
   and intervals.icu get a few lines about it (the route or workout, how many
   rode along, the power and the TSS); Endurain gets its name only, as a key
   that may only upload cannot add more. Or as a FIT file that you put on

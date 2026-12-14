@@ -73,10 +73,16 @@ try {
   await until('the late one is in the group, on the same road', () => peek(c.page, '(app) => app.session?.route.name === "Mijn rondje" && app.session.others.length === 1 && Math.abs(app.session.ride.d - app.session.others[0].d) < 15'));
   await sleep(1500);
   assert.deepEqual([...a.outside, ...c.outside], [], 'no photos of a GPX route: it may start at home');
+  // The host's own GPX: the late rider rides it, but keeps no place of it, nor its name, for a Strava of hers.
+  await until('her ride kept', () => peek(c.page, '(app) => app.session.rec.samples.length > 2'));
+  assert.deepEqual(await peek(c.page, '(app) => { const s = app.session; const x = s.rec.samples.at(-1); return [s.foreign, x[6], x[7], x[8] > 0, s.rec.meta.road, s.rec.meta.name]; }'),
+    [true, null, null, true, '', 'Groepsrit']);
+  assert.ok(await peek(a.page, '(app) => !app.session.foreign && app.session.rec.samples.at(-1)[6] > 51'), 'the host keeps his own');
   console.log('ok  first questions: the level in plain words, the FTP it guesses, or one’s own, photos off unless chosen; own GPX without photos, and a late rider joins at the back of the group');
   const had = await peek(a.page, '(app) => app.session.rec.samples.length');
   await a.page.reload();
   await until('back in the ride, with the group', () => peek(a.page, '(app) => app.session?.others.length === 1 && Math.abs(app.session.ride.d - app.session.others[0].d) < 40'));
+  assert.equal(await peek(a.page, '(app) => app.session.foreign'), false, 'his own GPX, after a reload too');
   const has = await peek(a.page, '(app) => app.session.rec.samples.length');
   assert.ok(has > had - 12 && has > 10, `${has} of ${had} seconds kept`);
   console.log(`ok  reloaded during the ride: back in it, ${has} of ${had} seconds kept`);

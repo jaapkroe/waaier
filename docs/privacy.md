@@ -34,7 +34,9 @@ gewicht en niveau, een geschatte maximale hartslag uit je leeftijd, en uit
 het precieze getal zijn die terug te rekenen: daarom krijgt de groep een
 geschatte FTP alleen afgerond op 25 W, en een geschatte maximale hartslag
 niet (de groep rekent dan met 185). Iedereen in de groep
-ziet de route, ook een eigen GPX-bestand.
+ziet de route, ook een eigen GPX-bestand; hun ritten bewaren de GPX van een
+ander wel zonder plaatsen en zonder zijn naam, zodat hij met hun rit nergens
+heen gaat.
 
 **Na de rit** stuurt je telefoon de groep een paar getallen van je rit: tijd,
 afstand, je vermogen als deel van je FTP, hartslag, tijd op doel en de tijd
@@ -121,7 +123,9 @@ weight and level, an estimated maximum heart rate from your age, and the
 exact number gives those back: so the group gets an estimated FTP only
 rounded to 25 W, and an estimated maximum heart rate not (the group then
 counts with 185). Everyone in the group
-sees the route, a GPX file of your own too.
+sees the route, a GPX file of your own too; their rides keep another's GPX
+without its places and without its name, so that it goes nowhere with
+their ride.
 
 **After the ride** your phone sends the group a few numbers of your ride:
 time, distance, your power as a share of your FTP, heart rate, time on

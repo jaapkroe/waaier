@@ -329,8 +329,10 @@ function routeSheet(app, done) {
     } });
     return [
       btn(T('Open een GPX-bestand', 'Open a GPX file'), () => file.click(), { ic: 'plus', cls: 'go wide' }), file,
-      h('p', { class: 'hint' }, T('In een groep zien de anderen ook waar je route begint. Laat hem niet bij je voordeur starten.',
-        'In a group the others see where your route starts. Do not start it at your front door.')),
+      h('p', { class: 'hint' }, T('In een groep zien de anderen ook waar je route begint. Laat hem niet bij je voordeur starten. '
+        + 'Hun ritten bewaren hem zonder plaatsen en zonder naam, en sturen hem zo nergens heen.',
+      'In a group the others see where your route starts. Do not start it at your front door. '
+        + 'Their rides keep it without places and without its name, and so send it nowhere.')),
       mine.map((p, i) => row(p, '', btn(T('Verwijderen', 'Delete'), () => { store.set('routes', mine.filter((_, k) => k !== i)); draw(); },
         { ic: 'trash', bare: true, cls: 'quiet' }))),
       h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', onclick: () => { close(); done('open', null); } },

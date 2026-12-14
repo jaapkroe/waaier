@@ -280,7 +280,7 @@ export function photosSheet() {
 
 // Strava: first whether each ride goes by itself, then to Strava to allow it.
 export function stravaSheet() {
-  let want = true;
+  let want = false; // a ride goes only where its rider chose
   sheet(T('Strava koppelen', 'Connect Strava'), draw => [
     h('p', {}, T('Je gaat naar Strava om Waaier toe te laten. Daarna kom je hier terug.', 'You go to Strava to let Waaier in. Then you come back here.')),
     byItself('Strava', want, v => { want = v; draw(); }),
@@ -293,7 +293,7 @@ export function stravaSheet() {
 // intervals.icu: the rider copies their athlete id and API key from its
 // settings. done() after it worked.
 export function intervalsSheet(done) {
-  let [id, key, want] = ['', '', true];
+  let [id, key, want] = ['', '', false];
   sheet(T('intervals.icu koppelen', 'Connect intervals.icu'), (draw, close) => {
     const field = (label, o) => h('input', { class: 'text wide', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, 'aria-label': label, ...o });
     const who = field(T('Atleet-ID', 'Athlete ID'), { value: id, placeholder: 'i12345', oninput: () => { id = who.value; } });
@@ -339,7 +339,7 @@ export function intervalsSheet(done) {
 // allows it, at an address of their own. done() after it worked.
 export function endurainSheet(app, done) {
   const open = !!app.config.ownEndurain;
-  let [at, typed, want] = [endurain.own(), '', true];
+  let [at, typed, want] = [endurain.own(), '', false];
   sheet(T('Endurain koppelen', 'Connect Endurain'), (draw, close) => {
     // The link to its settings follows the address as it is typed.
     const security = h('a', { target: '_blank', rel: 'noopener' }, T('Beveiliging in je Endurain', 'Security in your Endurain'));
