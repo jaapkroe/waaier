@@ -4,7 +4,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -228,6 +230,63 @@ func TestOwnEndurain(t *testing.T) {
 	// Nowhere to send to: no routes at all.
 	if s := ask(&endurain{out: out}, "https://mine.example.org", key); s != 404 {
 		t.Errorf("no Endurain, yet %d", s)
+	}
+
+	// Asked too often from one address, or an IPv6 /64, or with too many
+	// under way: 429, and the Endurain is not asked. The server's own
+	// Endurain is not counted.
+	from := "198.51.100.7"
+	lim := &endurain{base: fake.URL, open: true, out: out, who: func(*http.Request) string { return from }}
+	tooMany := func(why string) {
+		t.Helper()
+		n := len(got)
+		if s := ask(lim, "https://mine.example.org", key); s != 429 || len(got) != n {
+			t.Errorf("%s: %d, and the Endurain asked %d times", why, s, len(got)-n)
+		}
+	}
+	for i := 0; i < ownBurst; i++ {
+		if s := ask(lim, "https://mine.example.org", key); s != 200 {
+			t.Fatalf("request %d: %d", i, s)
+		}
+	}
+	tooMany("one address")
+	if s := ask(lim, "", key); s != 200 {
+		t.Errorf("the server's own Endurain: %d", s)
+	}
+	for i := 0; i < ownBurst; i++ {
+		from = fmt.Sprintf("2001:db8:1:2::%x", i+1)
+		if s := ask(lim, "https://mine.example.org", key); s != 200 {
+			t.Fatalf("request %d from %s: %d", i, from, s)
+		}
+	}
+	from = "2001:db8:1:2:aaaa::1"
+	tooMany("one /64")
+	from = "2001:db8:1:3::1"
+	if s := ask(lim, "https://mine.example.org", key); s != 200 {
+		t.Errorf("another /64: %d", s)
+	}
+	lim.busy = ownBusy
+	tooMany("too many under way")
+	if lim.busy = 0; ask(lim, "https://mine.example.org", key) != 200 || lim.busy != 0 {
+		t.Errorf("done, yet %d under way", lim.busy)
+	}
+
+	// This machine's own networks are not the internet to it: its public
+	// address, a home network of global IPv6 addresses. Not known: refused.
+	defer func(f func() ([]net.Addr, error)) { local = f }(local)
+	local = func() ([]net.Addr, error) {
+		return []net.Addr{&net.IPNet{IP: net.ParseIP("185.199.108.10").To4(), Mask: net.CIDRMask(32, 32)},
+			&net.IPNet{IP: net.ParseIP("2a02:a46:1:2::5"), Mask: net.CIDRMask(64, 128)}}, nil
+	}
+	for a, want := range map[string]bool{"185.199.108.10:443": false, "185.199.108.153:443": true, "[2a02:a46:1:2::99]:443": false,
+		"[::ffff:185.199.108.10]:443": false, "[2a02:a46:1:3::1]:443": true} {
+		if (guard("tcp", a, nil) == nil) != want {
+			t.Errorf("guard(%s) is not %v, with this machine's networks", a, want)
+		}
+	}
+	local = func() ([]net.Addr, error) { return nil, errors.New("no interfaces") }
+	if guard("tcp", "8.8.8.8:443", nil) == nil {
+		t.Error("this machine's networks unknown, yet 8.8.8.8 let through")
 	}
 }
 

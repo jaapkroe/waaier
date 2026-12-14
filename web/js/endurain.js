@@ -58,6 +58,7 @@ export async function upload(ride) {
   for (let i = 0; i < 30 && (job.status === 'queued' || job.status === 'running'); i++) {
     await wait(Math.min(5, Math.max(1, after)) * 1000);
     const r = await fetch('/api/endurain/jobs/' + id, { headers });
+    if (r.status === 429) { after = 5; continue; } // asked too often: the job goes on meanwhile
     if (!r.ok) throw new Error('Endurain ' + r.status);
     after = Number(r.headers.get('Retry-After')) || 2;
     job = await r.json();

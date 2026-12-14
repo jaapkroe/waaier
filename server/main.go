@@ -196,7 +196,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ownEndurain": h.cfg.EndurainOpen, "intervals": h.cfg.Intervals, "ios": h.cfg.IOSApp, "version": version})
 	})
 	newStrava(h.cfg).routes(mux)
-	(&endurain{base: h.cfg.Endurain, open: h.cfg.EndurainOpen, out: outward()}).routes(mux)
+	(&endurain{base: h.cfg.Endurain, open: h.cfg.EndurainOpen, out: outward(), who: h.clientIP}).routes(mux)
 	if h.cfg.Intervals {
 		(&intervals{base: "https://intervals.icu"}).routes(mux)
 	}

@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -21,9 +22,28 @@ import (
 // the address of their own, stay on their phone and only travel along with a
 // request; this server keeps nothing.
 type endurain struct {
-	base string       // https://endurain.example.org, without a slash at the end; "" for none
-	open bool         // a rider may name their own, in the X-Endurain header
-	out  *http.Client // to a rider's own: see outward
+	base string                     // https://endurain.example.org, without a slash at the end; "" for none
+	open bool                       // a rider may name their own, in the X-Endurain header
+	out  *http.Client               // to a rider's own: see outward
+	who  func(*http.Request) string // the address asking (clientIP), for the limits on a rider's own
+
+	mu   sync.Mutex
+	left map[string]allowance // per address, an IPv6 /64: what it may still ask of an Endurain of its own
+	busy int                  // such requests under way, of everyone
+}
+
+// An Endurain a rider names makes this server ask a host it does not know:
+// so not too often, nor too much at once. One ride is a check, an upload
+// and its job followed, at most 32 requests.
+const (
+	ownBurst = 40               // requests one address may make at once
+	ownEvery = 15 * time.Second // ... and one more each this long
+	ownBusy  = 8                // under way at once, of everyone
+)
+
+type allowance struct {
+	n  float64
+	at time.Time
 }
 
 var (
@@ -84,11 +104,30 @@ func public(a netip.Addr) bool {
 
 var errNotPublic = errors.New("not a public address on port 443")
 
+// local lists the networks of this machine's own interfaces.
+var local = net.InterfaceAddrs
+
+// ours: an address in one of those. This machine's own public address, and
+// a home network of global IPv6 addresses behind a router's firewall, are
+// in reach from here but need not be from the internet. Unknown is ours.
+func ours(a netip.Addr) bool {
+	nets, err := local()
+	if err != nil {
+		return true
+	}
+	for _, n := range nets {
+		if p, err := netip.ParsePrefix(n.String()); err == nil && p.Masked().Contains(a.Unmap()) {
+			return true
+		}
+	}
+	return false
+}
+
 // guard runs as each connection to a rider's own Endurain is made, on the
 // address the name was resolved to.
 func guard(_, address string, _ syscall.RawConn) error {
 	ap, err := netip.ParseAddrPort(address)
-	if err != nil || ap.Port() != 443 || !public(ap.Addr()) {
+	if err != nil || ap.Port() != 443 || !public(ap.Addr()) || ours(ap.Addr()) {
 		return errNotPublic
 	}
 	return nil
@@ -110,6 +149,9 @@ func outward() *http.Client {
 func (e *endurain) routes(mux *http.ServeMux) {
 	if e.base == "" && !e.open {
 		return
+	}
+	if e.who == nil {
+		e.who = func(r *http.Request) string { host, _, _ := net.SplitHostPort(r.RemoteAddr); return host }
 	}
 	mux.HandleFunc("GET /api/endurain/check", e.check)
 	mux.HandleFunc("POST /api/endurain/upload", e.upload)
@@ -165,6 +207,12 @@ func (e *endurain) pass(w http.ResponseWriter, r *http.Request, method, path, ki
 			http.Error(w, "not an https address", http.StatusBadRequest)
 			return
 		}
+		if !e.take(e.who(r)) {
+			w.Header().Set("Retry-After", "60")
+			http.Error(w, "too many requests to an Endurain of your own", http.StatusTooManyRequests)
+			return
+		}
+		defer e.done()
 	} else if base == "" {
 		http.Error(w, "no Endurain", http.StatusNotFound)
 		return
@@ -194,4 +242,47 @@ func (e *endurain) pass(w http.ResponseWriter, r *http.Request, method, path, ki
 	}
 	w.WriteHeader(res.StatusCode)
 	io.Copy(w, io.LimitReader(res.Body, 1<<20))
+}
+
+// take counts a request to a rider's own Endurain: false when the address
+// asked too much of late, or too many are under way. Each taken is done.
+func (e *endurain) take(ip string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if a, err := netip.ParseAddr(ip); err == nil && !a.Unmap().Is4() {
+		p, _ := a.Prefix(64)
+		ip = p.String()
+	}
+	now := time.Now()
+	if e.left == nil {
+		e.left = map[string]allowance{}
+	}
+	a, ok := e.left[ip]
+	if !ok {
+		a = allowance{ownBurst, now}
+	}
+	a.n = min(ownBurst, a.n+now.Sub(a.at).Seconds()/ownEvery.Seconds())
+	a.at = now
+	if a.n < 1 || e.busy >= ownBusy {
+		e.left[ip] = a
+		return false
+	}
+	a.n--
+	e.left[ip] = a
+	e.busy++
+	// Who has all again need not be kept.
+	if len(e.left) > 256 {
+		for k, x := range e.left {
+			if now.Sub(x.at) > ownBurst*ownEvery {
+				delete(e.left, k)
+			}
+		}
+	}
+	return true
+}
+
+func (e *endurain) done() {
+	e.mu.Lock()
+	e.busy--
+	e.mu.Unlock()
 }
