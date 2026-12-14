@@ -233,3 +233,29 @@ func TestTheStateRateHolds(t *testing.T) {
 		t.Errorf("%d states in %v; at most %d", len(c.out), took, most)
 	}
 }
+
+// After a burst, a change goes out with the next beat, not one later: the
+// beat sends a state left waiting on credit.
+func TestAChangeAfterABurstGoesWithTheNextBeat(t *testing.T) {
+	r := newRoom(newHub(config{}), "ABCD")
+	c := &client{out: make(chan []byte, 4096), quit: func() {}}
+	p := &rider{On: true, person: jaap, client: c}
+	p.ID, p.Name = "a", "Jaap"
+	r.riders, r.host, r.hostP = []*rider{p}, "a", jaap
+	r.beat(time.Now())
+	r.mu.Lock()
+	for range stateBurst + 1 { // the burst, and one change left waiting
+		r.changed()
+	}
+	r.mu.Unlock()
+	for len(c.out) > 0 {
+		<-c.out
+	}
+	if !r.dirty {
+		t.Fatal("the last change did not wait")
+	}
+	r.beat(time.Now().Add(tick / 4)) // the next beat, a quarter of the budget back
+	if len(c.out) != 1 || r.dirty {
+		t.Errorf("with the next beat: %d states, waiting %v", len(c.out), r.dirty)
+	}
+}

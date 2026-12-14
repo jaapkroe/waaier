@@ -74,6 +74,8 @@ try {
 
   // A workout, with Sanne as the coach. Everyone reads what it is for.
   await a.page.getByRole('radio', { name: 'Training' }).click();
+  // Chosen once the room says so: then the first Wijzig is the workout's.
+  await until('a workout chosen', async () => (await a.page.getByRole('radio', { name: 'Training' }).getAttribute('aria-checked')) === 'true');
   await a.page.getByRole('button', { name: /Wijzig/ }).first().click();
   await shot(a, 'workouts-phone');
   await a.page.getByRole('button', { name: /^VO2max/ }).click();

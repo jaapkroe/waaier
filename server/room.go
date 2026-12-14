@@ -405,7 +405,7 @@ func (r *room) beat(now time.Time) bool {
 	}
 	poked := r.poke.Swap(false)
 	follows, route := r.takeOver()
-	if r.roles(now) || changed || poked || follows || r.dirty && r.spend(now) {
+	if r.roles(now) || changed || poked || follows || r.dirty && r.spend(now, true) {
 		r.flush()
 	}
 	if route || r.routeOut {
@@ -1038,7 +1038,7 @@ func (c *client) handle(m *message) {
 // message of anyone, 30 a second each, ended in it once: a plan of up to
 // 64 KiB and all, to up to some 60 screens.
 func (r *room) changed() {
-	if !r.spend(time.Now()) {
+	if !r.spend(time.Now(), false) {
 		r.dirty = true
 		r.publish() // for the rooms that follow this one, now
 		return
@@ -1047,11 +1047,13 @@ func (r *room) changed() {
 }
 
 // spend: one state to everyone, from the budget, if there is one; the beat
-// that sends a state left waiting spends from it too.
-func (r *room) spend(now time.Time) bool {
+// that sends a state left waiting spends from it too, on credit (less than
+// one, not nothing), so that it goes with the next beat after a burst, and
+// still some 4 a second at most.
+func (r *room) spend(now time.Time, credit bool) bool {
 	r.budget = min(stateBurst, r.budget+now.Sub(r.budgetAt).Seconds()/tick.Seconds())
 	r.budgetAt = now
-	if r.budget < 1 {
+	if r.budget < 1 && !(credit && r.budget > 0) {
 		return false
 	}
 	r.budget--
