@@ -22,6 +22,7 @@ const (
 	clubSleep  = 56 * 24 * time.Hour    // ... and one named in the app, asleep eight weeks, goes (hub.sweep),
 	newClub    = 8 * 24 * time.Hour     // ... or a week and a day, when nobody rode in it yet
 	countdown  = 5 * time.Second        // between the start and the ride
+	stateBurst = 8                      // states sent at once, then one each tick (changed)
 	maxPlan    = 64 << 10
 	maxSDP     = 16 << 10
 	ownLimit   = 0.05            // how far a rider may set their own level, unless the coach says otherwise
@@ -277,6 +278,11 @@ type room struct {
 
 	nay map[string]time.Time // the persons who heard no to their ask for a place, and when
 
+	budget   float64   // states that may go to everyone at once (changed),
+	budgetAt time.Time // ... as of then
+	dirty    bool      // the state changed, and goes with the next beat
+	routeOut bool      // the route changed, and goes with the next beat
+
 	sums  []sum  // each rider's own numbers of the last ride, for the overview after it
 	done  []ran  // places that went during the ride, with their times
 	said  []byte // the coach's last word to everyone, for the rooms that follow this one
@@ -370,10 +376,11 @@ func (r *room) beat(now time.Time) bool {
 	}
 	poked := r.poke.Swap(false)
 	follows, route := r.takeOver()
-	if r.roles(now) || changed || poked || follows {
-		r.all(r.state())
+	if r.roles(now) || changed || poked || follows || r.dirty {
+		r.flush()
 	}
-	if route {
+	if route || r.routeOut {
+		r.routeOut = false
 		r.all(r.routeMsg())
 	}
 	if r.phase == "ride" {
@@ -586,7 +593,7 @@ func (r *room) unask(c *client) {
 	for _, p := range r.riders {
 		if p.asker == c {
 			p.asker, p.Ask, p.askP = nil, "", ""
-			r.all(r.state())
+			r.changed()
 		}
 	}
 }
@@ -609,7 +616,7 @@ func (r *room) gone(c *client) {
 	defer r.mu.Unlock()
 	if p := c.rider; p != nil && p.client == c {
 		p.client, p.On, p.Call, p.away = nil, false, nil, time.Now()
-		r.all(r.state())
+		r.changed()
 	}
 	if p := c.mate; p != nil && p.mateC == c {
 		p.mateC = nil
@@ -701,8 +708,8 @@ func (c *client) handle(m *message) {
 		r.route = m.Route
 		r.routeV++
 		r.named = routeName(m.Route)
-		r.all(r.state())
-		r.all(r.routeMsg())
+		r.routeOut = true // with the next beat: a route is up to 400 KiB
+		r.changed()
 		return
 	case "coach": // hands the role over, or takes it away
 		// One who stands in for the host, or coaches for now, does so only
@@ -829,7 +836,7 @@ func (c *client) handle(m *message) {
 		}
 		r.leadAs = code
 		if _, route := r.takeOver(); route {
-			r.all(r.state())
+			r.flush()
 			r.all(r.routeMsg())
 			return
 		}
@@ -976,6 +983,29 @@ func (c *client) handle(m *message) {
 	default:
 		return
 	}
+	r.changed()
+}
+
+// changed: everyone hears the room's state, now or, when it changed often
+// of late, with the next beat: a few at once, then some 4 a second. Each
+// message of anyone, 30 a second each, ended in it once: a plan of up to
+// 64 KiB and all, to up to some 60 screens.
+func (r *room) changed() {
+	now := time.Now()
+	r.budget = min(stateBurst, r.budget+now.Sub(r.budgetAt).Seconds()/tick.Seconds())
+	r.budgetAt = now
+	if r.budget < 1 {
+		r.dirty = true
+		r.publish() // for the rooms that follow this one, now
+		return
+	}
+	r.budget--
+	r.flush()
+}
+
+// flush: everyone hears the state now.
+func (r *room) flush() {
+	r.dirty = false
 	r.all(r.state())
 }
 
@@ -1299,7 +1329,7 @@ func (c *client) join(m *message) {
 		o.asker, o.Ask, o.askP = c, m.Rider.Name, person
 		c.asked = r
 		c.send(map[string]string{"t": "wait", "name": o.Name})
-		r.all(r.state())
+		r.changed()
 		return
 	}
 	if p == nil {
@@ -1368,5 +1398,7 @@ func (c *client) join(m *message) {
 	if r.routeV > 0 {
 		c.raw(r.routeMsg())
 	}
-	r.all(r.state())
+	if r.changed(); r.dirty { // who comes in hears it now, the others with the beat
+		c.raw(r.state())
+	}
 }

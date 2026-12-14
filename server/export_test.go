@@ -371,7 +371,11 @@ func TestUploadsAreHeldIn(t *testing.T) {
 	}))
 	defer fake.Close()
 	mux := http.NewServeMux()
-	(&intervals{base: fake.URL, up: newGate(func(r *http.Request) string { return r.Header.Get("X-From") })}).routes(mux)
+	g := newGate(func(r *http.Request) string { return r.Header.Get("X-From") })
+	(&intervals{base: fake.URL, up: g}).routes(mux)
+	under := func(n int) func() bool {
+		return func() bool { g.mu.Lock(); defer g.mu.Unlock(); return g.n == n }
+	}
 	s := httptest.NewServer(mux)
 	defer s.Close()
 	var conns []net.Conn
@@ -403,13 +407,14 @@ func TestUploadsAreHeldIn(t *testing.T) {
 			t.Error("an upload under way was answered")
 		}
 	}
+	soon(t, "under way", under(ipUploads))
 	if _, answer := begin("a", key); answer() != "HTTP/1.1 429" {
 		t.Errorf("more than %d of one address", ipUploads)
 	}
 	for i := ipUploads; i < maxUploads; i++ {
 		begin(fmt.Sprint("b", i), key)
 	}
-	time.Sleep(100 * time.Millisecond)
+	soon(t, "all under way", under(maxUploads))
 	if _, answer := begin("c", key); answer() != "HTTP/1.1 429" {
 		t.Errorf("more than %d at once", maxUploads)
 	}

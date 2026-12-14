@@ -210,6 +210,7 @@ func TestARideWithACoach(t *testing.T) {
 		t.Errorf("route %s", v.Route)
 	}
 	b.say(`{"t":"start"}`) // not hers to start
+	b.said()
 	a.say(`{"t":"coach","id":"` + b.me + `"}`)
 	if v := b.until("coach", func(v *view) bool { return v.Room.Coach == b.me }); v.Room.Phase != "lobby" {
 		t.Error("a guest started the ride")
@@ -2131,6 +2132,38 @@ func TestOneAddressOpensAFewRooms(t *testing.T) {
 	}
 }
 
+// What the riders send often, each their own numbers, does not each go to
+// everyone with the whole state: a few at once, then some 4 a second.
+func TestTheStateGoesNotTooOften(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	var ps []*phone
+	for i, person := range []string{sanne, bram, lotte} {
+		p, _ := enter(t, s, a.code, "", person, fmt.Sprint("x", i))
+		ps = append(ps, p)
+	}
+	a.until("all in", func(v *view) bool { return len(v.Room.Riders) == 4 })
+	t0 := time.Now()
+	for i := range 40 { // within each one's 30 a second
+		for _, p := range ps {
+			p.say(fmt.Sprintf(`{"t":"me","rider":{"name":"x","ftp":%d}}`, 100+i))
+		}
+		time.Sleep(time.Second / 30)
+	}
+	took := time.Since(t0)
+	n := 0
+	for {
+		v := a.until("the last", func(v *view) bool { return v.T == "room" })
+		n++
+		if len(v.Room.Riders) == 4 && v.Room.Riders[3].Ftp == 139 && v.Room.Riders[1].Ftp == 139 {
+			break
+		}
+	}
+	if most := stateBurst + 2*int(took/tick) + 2; n > most {
+		t.Errorf("%d states for 120 messages in %v; at most %d", n, took, most)
+	}
+}
+
 // The list of open rides costs little, however often anyone asks: a plan
 // is read as it comes, not for each who looks, and the list is made at
 // most once in listFor.
@@ -2187,7 +2220,6 @@ func TestKeptOutHasAnEnd(t *testing.T) {
 	for i := range maxOut + 2 {
 		person := fmt.Sprintf("%032d", i)
 		p, _ := enter(t, s, a.code, "", person, fmt.Sprint("x", i))
-		a.until("in", func(v *view) bool { return v.on(p.me) })
 		a.say(`{"t":"kick","id":"` + p.me + `"}`)
 		p.until("out", func(v *view) bool { return v.T == "error" && v.Code == "out" })
 		p.conn.CloseNow()
