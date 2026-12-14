@@ -1,7 +1,7 @@
 // The profile's riders and scale, and the clock.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ZOOMS, scale, stacks } from '../web/js/view/course.js';
+import { ZOOMS, pile, scale, stacks } from '../web/js/view/course.js';
 import { fmt } from '../web/js/ui.js';
 
 test('every rider at the real place; too close together, one stack there, the front on top', () => {
@@ -36,6 +36,30 @@ test('the profile shows 200 m or 2 km around me, me at a third of it; the scale 
   }
   assert.equal(ZOOMS.near.step, 10, 'as many heights to draw as before');
   assert.deepEqual([200, 2000, 8800, 21000, 120000].map(scale), [50, 500, 2000, 5000, 20000]);
+});
+
+test('my letter reads in a tight stack: the dot above mine stays up, the front-most still on top', () => {
+  const R = 9;
+  const st = (n, m) => stacks(Array.from({ length: n }, (_, i) => ({ x: 100 - i, d: 100 - i, me: i === m })), 16)[0];
+  // The road high up: no room to spread, R/2 apart, as before when I am in front.
+  const top = pile(st(3, 0), R + 1, R, 60);
+  assert.deepEqual(top.ys.map(y => Math.round(y * 10) / 10), [10, 14.5, 19]);
+  // Me last of three: the one above me 1.4 R up, the front two tight, all in the canvas.
+  const last = pile(st(3, 2), R + 1, R, 60);
+  assert.deepEqual(last.shown.map(o => o.me), [false, false, true], 'the order stays');
+  assert.ok(last.ys[2] - last.ys[1] >= 1.4 * R - 1e-9);
+  assert.ok(last.ys[0] - R >= 1 && last.ys[2] + R <= 60);
+  // Me in the middle: room above me, the one behind me may hide under me.
+  const mid = pile(st(3, 1), R + 1, R, 60);
+  assert.ok(mid.ys[1] - mid.ys[0] >= 1.4 * R - 1e-9);
+  // A low canvas has no room for three so: the front one and me, +2.
+  const low = pile(st(4, 3), R + 1, R, 34);
+  assert.deepEqual(low.shown.map(o => o.d), [100, 97]);
+  assert.equal(low.more, 2);
+  assert.ok(low.ys[1] - low.ys[0] >= 1.4 * R - 1e-9 && low.ys[1] + R <= 35);
+  // On the road with room to spare: as before, up to 1.6 R apart.
+  const room = pile(st(3, 2), 50, R, 60);
+  assert.deepEqual(room.ys.map(y => Math.round(y * 10) / 10), [21.2, 35.6, 50]);
 });
 
 test('the clock goes round 24 hours, in every language', () => {

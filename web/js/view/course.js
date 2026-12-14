@@ -14,6 +14,9 @@ export const SLOPE = [[0.08, '#d64532'], [0.05, '#f0883e'], [0.02, '#f2c94c'], [
 const colour = g => SLOPE.find(([from]) => g >= from)[1];
 const LEAD = '#ffd23f';
 const INK = '#14303d';
+const MORE = '800 12px Overpass, system-ui, sans-serif';
+// How far the dot above mine in a stack stays up, in radii: my letter reads under it.
+const CLEAR = 1.4;
 
 const far = m => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : fmt.km(m, 1) + ' km');
 // A round length for the scale bar, at most a quarter of the width: 10 m, 20, 50,
@@ -150,20 +153,21 @@ export class Course {
       g.lineTo(mine.x, hgt);
       g.stroke();
     }
-    const all = stacks(dots, R * 1.8);
-    for (const st of [...all.filter(st => !st.all.includes(mine)), ...all.filter(st => st.all.includes(mine))]) {
+    // Each stack as a pile on the road, its +n beside the top (to the left
+    // at the right edge).
+    g.font = MORE;
+    const piles = stacks(dots, R * 1.8).map(st => {
       const x = Math.max(R, Math.min(w - R, st.x));
-      const k = st.shown.length;
-      // On the road, a pile of coins where the height is short.
-      const low = Math.max(R + 1, height(x) - R - 1);
-      const step = k > 1 ? Math.max(R * 0.5, Math.min(R * 1.6, (low - R - 1) / (k - 1))) : 0;
-      const bottom = Math.max(low, R + 1 + (k - 1) * step);
-      for (let i = k - 1; i >= 0; i--) {
+      const p = pile(st, Math.max(R + 1, height(x) - R - 1), R, hgt);
+      const tw = p.more ? g.measureText(`+${p.more}`).width + 8 : 0;
+      return { ...st, ...p, x, tw, at: x + R + 2 + tw <= w ? x + R + 2 : x - R - 2 - tw };
+    });
+    for (const st of [...piles.filter(st => !st.all.includes(mine)), ...piles.filter(st => st.all.includes(mine))]) {
+      for (let i = st.shown.length - 1; i >= 0; i--) {
         const o = st.shown[i];
-        dot(g, x, bottom - (k - 1 - i) * step, R, JERSEYS[o.color] || '#888888', o.me ? this.ink : o.lead ? this.lead : this.paper,
-          ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
+        dot(g, st.x, st.ys[i], R, JERSEYS[o.color] || '#888888', o.me ? this.ink : o.lead ? this.lead : this.paper, ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
       }
-      if (st.more) more(g, x, bottom - (k - 1) * step, R, w, `+${st.more}`, this.ink, this.paper);
+      if (st.more) more(g, st.at, st.ys[0], st.tw, `+${st.more}`, this.ink, this.paper);
     }
   }
 
@@ -218,11 +222,37 @@ export function stacks(dots, gap, most = 3) {
   });
 }
 
-// How many more in a stack: beside its top dot, in the look's ink on its paper.
-function more(g, x, y, r, w, text, ink, paper) {
-  g.font = '800 12px Overpass, system-ui, sans-serif';
-  const tw = g.measureText(text).width + 8;
-  const left = x + r + 2 + tw > w ? x - r - 2 - tw : x + r + 2;
+// A stack as a pile on the road: the middle of its bottom dot at low (px),
+// the top one whole in a canvas hgt high, each R/2 to 1.6R above the next as
+// there is room, the front-most on top, and the one just above me so far up
+// that my letter reads. No room for that with three: the front one and me,
+// +n the rest. → {shown, ys: the middle of each, more}
+export function pile(st, low, R, hgt) {
+  const fit = step => Math.max(R * 0.5, Math.min(R * 1.6, step));
+  const lay = shown => {
+    const k = shown.length;
+    const m = shown.findIndex(o => o.me);
+    let step = k > 1 ? fit((low - R - 1) / (k - 1)) : 0;
+    let mine = step;
+    if (m > 0 && step < CLEAR * R) {
+      mine = CLEAR * R;
+      if (k > 2) step = fit((low - R - 1 - mine) / (k - 2));
+    }
+    const steps = Array.from({ length: k - 1 }, (_, i) => (i + 1 === m ? mine : step));
+    let y = Math.max(low, R + 1 + steps.reduce((a, b) => a + b, 0));
+    const ys = [y];
+    for (let i = k - 2; i >= 0; i--) ys.unshift((y -= steps[i]));
+    return { shown, ys, more: st.all.length - k };
+  };
+  const p = lay(st.shown);
+  const m = st.shown.findIndex(o => o.me);
+  return m > 0 && st.shown.length > 2 && p.ys.at(-1) + R > hgt + 1 ? lay([st.shown[0], st.shown[m]]) : p;
+}
+
+// How many more in a stack: beside its top dot, from left, tw wide, in the
+// look's ink on its paper.
+function more(g, left, y, tw, text, ink, paper) {
+  g.font = MORE;
   g.fillStyle = paper;
   g.beginPath();
   g.roundRect(left, y - 8, tw, 16, 8);
