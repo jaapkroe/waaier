@@ -255,8 +255,10 @@ try {
   assert.equal(await s.page.locator('.pack').count(), 0, 'no strip under it');
   console.log('ok  the numbers switch with a tap: W/kg and VAM, each said what it is, time and a 24-hour clock; the profile at 200 m, 2 km, all');
   // On the profile each rider where they ride: me at 500 m, a third from the
-  // left, a group of five
-  // at 560 m (a stack of the front three, +2), one alone at 620 m.
+  // left, a group of five at 560 m (a stack of the front three, +2), one
+  // alone at 620 m; between each two groups the gap in seconds (at walking
+  // pace, as nobody has a speed here), clear of the dots, the +2 and the
+  // scale bar.
   const seen = await s.page.evaluate(async () => {
     const { Course } = await import('/js/view/course.js');
     const { build } = await import('/js/engine/route.js');
@@ -276,13 +278,19 @@ try {
     const [pr, pg, pb] = [1, 3, 5].map(i => parseInt(paper.slice(i, i + 2), 16));
     const px = [...g.getImageData(xOf(561) + 12, 0, 12, 50).data];
     const out = { me: column(xOf(500)), group: column(xOf(561)), alone: column(xOf(620)), between: column(xOf(590)),
-      more: Array.from({ length: px.length / 4 }, (_, i) => px.slice(i * 4, i * 4 + 3)).filter(([r, gg, bb]) => Math.abs(r - pr) + Math.abs(gg - pg) + Math.abs(bb - pb) < 9).length };
+      more: Array.from({ length: px.length / 4 }, (_, i) => px.slice(i * 4, i * 4 + 3)).filter(([r, gg, bb]) => Math.abs(r - pr) + Math.abs(gg - pg) + Math.abs(bb - pb) < 9).length,
+      tags: c.tags.map(t => [t.text, Math.round(t.x - t.w / 2), Math.round(t.x + t.w / 2), Math.round(t.y + 8)]), x: [500, 557, 561, 620].map(xOf) };
     c.el.remove();
     return out;
   });
   assert.deepEqual(seen, { ...seen, me: [0], group: [1, 2, 3], alone: [6], between: [] });
   assert.ok(seen.more > 30, '+2 beside the stack, on the look\'s paper');
-  console.log('ok  on the profile each rider where they ride; too close together a stack of the front three, +2 beside it');
+  const [[ahead, a0, a1, low], [behind, b0, b1]] = seen.tags;
+  assert.deepEqual([ahead, behind], ['39 s', '38 s'], '59 m and 57 m at 1.5 m/s');
+  assert.ok(a0 > seen.x[2] + 9 + 2 + 20 && a1 < seen.x[3] - 9, 'between the +2 and the one alone');
+  assert.ok(b0 > seen.x[0] + 9 && b1 < seen.x[1] - 9, 'between me and the group');
+  assert.ok(low <= 30, 'over the scale bar, 50 m bottom right');
+  console.log('ok  on the profile each rider where they ride, me at a third; too close together a stack of the front three, +2 beside it; the gaps between');
 
   // The FTP test alone: told before what it is and when not to; the warm-up
   // skipped, so no FTP from it, and said why; 'Ik kan niet meer' ends it.

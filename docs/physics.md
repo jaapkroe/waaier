@@ -117,6 +117,10 @@ bike without a smart trainer the meter alone is enough to ride.
   metres between go with it (by 5 m up to 100 m, then by 10 m, from 950 m
   in km); under a second it says on the wheel. Of more than three others
   the box shows who rides just ahead and behind, and all of them on a tap.
+  The height profile has the same gap between each two groups apart (a
+  stack of dots, or one alone): from the last of the one ahead to the first
+  of the one behind; on the whole route none where the road between them
+  is not the room between them, as beside one a lap ahead.
 - **Place**: who has finished, by time, then who is furthest on. Who
   stopped before the line counts too, where the last position of them was:
   so every phone, and the coach's, counts as many. Who does not ride, as a

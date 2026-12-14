@@ -1,7 +1,8 @@
 // The profile's riders and scale, and the clock.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ZOOMS, pile, scale, stacks } from '../web/js/view/course.js';
+import { Trail } from '../web/js/engine/race.js';
+import { ZOOMS, apart, pile, scale, secs, stacks, tags } from '../web/js/view/course.js';
 import { fmt } from '../web/js/ui.js';
 
 test('every rider at the real place; too close together, one stack there, the front on top', () => {
@@ -60,6 +61,45 @@ test('my letter reads in a tight stack: the dot above mine stays up, the front-m
   // On the road with room to spare: as before, up to 1.6 R apart.
   const room = pile(st(3, 2), 50, R, 60);
   assert.deepEqual(room.ys.map(y => Math.round(y * 10) / 10), [21.2, 35.6, 50]);
+});
+
+test('between two groups the gap in seconds, from the last of the one ahead to the first of the one behind', () => {
+  const at = (x, d, more = {}) => ({ x, d, ...more });
+  // 1 m a pixel: two at 300 and 290 m, one alone at 200, me with one more at 100 and 95.
+  const sts = stacks([at(300, 300, { speed: 10 }), at(290, 290, { speed: 10 }), at(200, 200, { speed: 8 }), at(100, 100, { speed: 10, me: true }), at(95, 95)], 16);
+  assert.deepEqual(sts.map(st => st.all.length), [2, 1, 2]);
+  assert.deepEqual(apart(sts, 1), [90 / 8, 100 / 10], 'the metres at the speed of the one behind');
+  assert.deepEqual(['', '1 s', '12 s', '59 s', '1:00', '1:05:00'], [0.4, 1, 11.6, 59.4, 59.6, 3900].map(secs));
+  // Where each was when, as the race box: how long ago the one ahead was where the one behind is.
+  const trail = new Trail();
+  for (let t = 0; t <= 30; t++) trail.add(t * 10, t);
+  const [b] = apart(stacks([at(290, 290, { trail }), at(200, 200, { speed: 8 })], 16), 1, 31);
+  assert.equal(b, 11, 'at 200 m at 20 s, 31 now');
+  // On the whole route of a loop one a lap ahead is near on the canvas, far on the road: no gap there.
+  assert.deepEqual(apart(stacks([at(150, 5150, { speed: 10 }), at(100, 100, { speed: 10 })], 16), 1), [null]);
+  // Ridden back, further on is to the left: the gap all the same.
+  assert.deepEqual(apart(stacks([at(150, 9850, { speed: 10 }), at(100, 9900, { speed: 10 })], 16), 1), [5]);
+});
+
+test('a gap goes between the groups, clear of the finish post and the scale bar, or not at all', () => {
+  const road = () => 40;
+  const hgt = 50;
+  // In the middle of the room, on the road.
+  assert.deepEqual(tags([{ from: 100, to: 160, w: 30 }], [], road, hgt), [{ x: 130, y: 30 }]);
+  // No room: none.
+  assert.deepEqual(tags([{ from: 100, to: 125, w: 30 }], [], road, hgt), [null]);
+  // The finish post in the middle: beside it, on the side nearest the middle.
+  const post = { x0: 124, y0: 0, x1: 136, y1: hgt };
+  assert.deepEqual(tags([{ from: 80, to: 170, w: 30 }], [post], road, hgt), [{ x: 109, y: 30 }]);
+  // The post leaves no room either side: none.
+  assert.deepEqual(tags([{ from: 100, to: 160, w: 30 }], [post], road, hgt), [null]);
+  // The scale bar under it: lifted over the bar.
+  const bar = { x0: 90, y0: 30, x1: 200, y1: hgt };
+  assert.deepEqual(tags([{ from: 100, to: 160, w: 30 }], [bar], road, hgt), [{ x: 130, y: 21 }]);
+  // Too low a canvas to lift it, but room beside the bar: there.
+  assert.deepEqual(tags([{ from: 40, to: 160, w: 30 }], [{ ...bar, y0: 14, y1: 34 }], () => 34, 34), [{ x: 75, y: 24 }]);
+  // Each room its own: the one with no place is left out, the rest stays.
+  assert.deepEqual(tags([{ from: 0, to: 20, w: 30 }, { from: 40, to: 80, w: 30 }], [], road, hgt), [null, { x: 60, y: 30 }]);
 });
 
 test('the clock goes round 24 hours, in every language', () => {

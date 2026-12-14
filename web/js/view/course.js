@@ -1,7 +1,9 @@
 // The road as a height profile, with who rides there: the 200 m or the 2 km
 // around me, me at a third of it, or the whole route, a tap from one to the
 // next. Above it the slope, the VAM, and what comes: the top, the next
-// climb, or how far round. A scale bar says how far is how wide.
+// climb, or how far round. A scale bar says how far is how wide; between
+// groups apart, how many seconds.
+import { gap } from '../engine/race.js';
 import { ahead, outlook, place } from '../engine/route.js';
 import { JERSEYS, T, fmt, h, inkOn } from '../ui.js';
 
@@ -15,10 +17,13 @@ const colour = g => SLOPE.find(([from]) => g >= from)[1];
 const LEAD = '#ffd23f';
 const INK = '#14303d';
 const MORE = '800 12px Overpass, system-ui, sans-serif';
+const TAG = '700 12px Overpass, system-ui, sans-serif';
 // How far the dot above mine in a stack stays up, in radii: my letter reads under it.
 const CLEAR = 1.4;
 
 const far = m => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : fmt.km(m, 1) + ' km');
+// A gap as the race box says it: 12 s, from a minute 1:05; under a second none.
+export const secs = t => { const s = Math.round(t); return s < 1 ? '' : s < 60 ? `${s} s` : fmt.time(s); };
 // A round length for the scale bar, at most a quarter of the width: 10 m, 20, 50,
 // 100, … 50 km.
 export function scale(metres) {
@@ -43,6 +48,7 @@ export class Course {
       h('span', { class: 'c-top' }, this.left, this.right), this.canvas);
     this.outlook = null;
     this.drawn = '';
+    this.tags = []; // the gaps drawn: [{x, y, w, text}]
   }
 
   // The words, a few times a second. d: where I am; vam: m an hour, or 0.
@@ -71,8 +77,9 @@ export class Course {
   }
 
   // The picture, every frame, only when something in it moved.
-  // riders: [{d, color, name, me}], me among them.
-  draw(d, riders = []) {
+  // riders: [{d, color, name, me, speed, trail}], me among them; now: the
+  // seconds since the start, for the gaps (race.js).
+  draw(d, riders = [], now = null) {
     const c = this.canvas;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = c.clientWidth;
@@ -95,7 +102,9 @@ export class Course {
       this.paper = css.getPropertyValue('--paper').trim() || '#fff';
       this.lead = css.getPropertyValue('--lead').trim() || LEAD;
     }
-    const key = [look, this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((from * w * 2) / wide), ...riders.map(o => Math.round(xOf(o.d) * 2))].join();
+    // The gaps count on while nobody moves: with any drawn, anew each second.
+    const key = [look, this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((from * w * 2) / wide), this.tags.length && Math.floor(now),
+      ...riders.map(o => Math.round(xOf(o.d) * 2))].join();
     if (key === this.drawn) return;
     this.drawn = key;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(hgt * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(hgt * dpr); }
@@ -132,10 +141,11 @@ export class Course {
     e.forEach((v, i) => (i ? g.lineTo(px(i), yOf(v)) : g.moveTo(px(i), yOf(v))));
     g.stroke();
     const height = x => { const f = (x / w) * (e.length - 1); const i = Math.max(0, Math.min(e.length - 2, Math.floor(f))); return yOf(e[i] + (e[i + 1] - e[i]) * (f - i)); };
-    this.#scale(g, w, hgt, wide);
+    const bar = this.#scale(g, w, hgt, wide);
     // The finish: a chequered post across the road, where it is in view.
     const fx = this.finish > 0 && (z ? xOf(this.finish) : (place(r, this.finish).x / r.total) * w);
-    if (fx !== false && fx >= 0 && fx <= w) flag(g, Math.min(w - 4, Math.max(4, fx)), hgt, this.ink, this.paper);
+    const post = fx !== false && fx >= 0 && fx <= w ? Math.min(w - 4, Math.max(4, fx)) : null;
+    if (post !== null) flag(g, post, hgt, this.ink, this.paper);
     // The riders, a dot each with the first letter of the name, where they
     // ride, the first ringed yellow and me in the ink. Too close together
     // to tell apart, they are one stack there: up to three dots, the
@@ -154,14 +164,27 @@ export class Course {
       g.stroke();
     }
     // Each stack as a pile on the road, its +n beside the top (to the left
-    // at the right edge).
+    // at the right edge), and from where to where it takes room: its dots,
+    // the +n, my line.
     g.font = MORE;
     const piles = stacks(dots, R * 1.8).map(st => {
       const x = Math.max(R, Math.min(w - R, st.x));
       const p = pile(st, Math.max(R + 1, height(x) - R - 1), R, hgt);
       const tw = p.more ? g.measureText(`+${p.more}`).width + 8 : 0;
-      return { ...st, ...p, x, tw, at: x + R + 2 + tw <= w ? x + R + 2 : x - R - 2 - tw };
+      const right = x + R + 2 + tw <= w;
+      const at = right ? x + R + 2 : x - R - 2 - tw;
+      const line = st.all.includes(mine) ? mine.x : x;
+      return { ...st, ...p, x, tw, at, l: Math.min(x - R, tw ? at : x, line - 1), r: Math.max(x + R, tw ? at + tw : x, line + 1) };
     });
+    // Between each two groups apart, the gap in seconds as the race box has
+    // it, in the room between them, clear of the post and the scale bar.
+    g.font = TAG;
+    const texts = apart(piles, wide / w, now).map(t => (t === null ? '' : secs(t)));
+    const rooms = texts.map((t, i) => ({ from: piles[i + 1].r + 3, to: piles[i].l - 3, w: t ? Math.ceil(g.measureText(t).width) + 10 : Infinity }));
+    const road = (x0, x1) => { let y = hgt; for (let x = x0; x < x1 + 4; x += 4) y = Math.min(y, height(Math.min(x, x1))); return y; };
+    const boxes = [bar, post !== null && { x0: post - 6, y0: 0, x1: post + 6, y1: hgt }].filter(Boolean);
+    this.tags = tags(rooms, boxes, road, hgt).flatMap((p, i) => (p ? [{ ...p, w: rooms[i].w, text: texts[i] }] : []));
+    for (const t of this.tags) tag(g, t, this.ink, this.paper);
     for (const st of [...piles.filter(st => !st.all.includes(mine)), ...piles.filter(st => st.all.includes(mine))]) {
       for (let i = st.shown.length - 1; i >= 0; i--) {
         const o = st.shown[i];
@@ -171,7 +194,8 @@ export class Course {
     }
   }
 
-  // How far is how wide: a bar of a round length, bottom right.
+  // How far is how wide: a bar of a round length, bottom right. → the room
+  // it takes, a little more: {x0, y0, x1, y1}.
   #scale(g, w, hgt, metres) {
     const m = scale(metres);
     const len = (m / metres) * w;
@@ -199,6 +223,7 @@ export class Course {
     g.lineTo(x1, y - 2);
     g.lineTo(x1, y - 7);
     g.stroke();
+    return { x0: x0 - tw - 12, y0: y - 15, x1: w, y1: hgt };
   }
 }
 
@@ -247,6 +272,57 @@ export function pile(st, low, R, hgt) {
   const p = lay(st.shown);
   const m = st.shown.findIndex(o => o.me);
   return m > 0 && st.shown.length > 2 && p.ys.at(-1) + R > hgt + 1 ? lay([st.shown[0], st.shown[m]]) : p;
+}
+
+// The seconds between each two stacks side by side (right to left, as
+// stacks gives them): from the last of the one ahead to the first of the
+// one behind, as the race box has them (race.js gap: who rides where when,
+// else metres and speed). Null where the road between them is not the room
+// between them on the canvas (per: metres a pixel), as with one a lap
+// ahead on the whole route.
+export function apart(sts, per, now = null) {
+  return sts.slice(1).map((b, i) => {
+    const p = sts[i].all.reduce((m, o) => (o.x < m.x ? o : m));
+    const q = b.all.reduce((m, o) => (o.x > m.x ? o : m));
+    if (Math.abs(Math.abs(p.d - q.d) - (p.x - q.x) * per) > per) return null;
+    return p.d >= q.d ? gap(p, q, now) : gap(q, p, now);
+  });
+}
+
+// Where each gap goes: in the room between two stacks ({from, to}, px), a
+// label w wide and 16 high, on the road (road(x0, x1): the highest y of it
+// there), as near the middle of the room as it can be without touching what
+// is in the way (boxes, [{x0, y0, x1, y1}]: the finish post, the scale bar),
+// else lifted over it; where neither is free, none. → [{x, y} or null], the
+// middle of each.
+export function tags(rooms, boxes, road, hgt) {
+  const half = 8;
+  const hits = (x, y, w) => boxes.some(b => x - w / 2 < b.x1 && x + w / 2 > b.x0 && y - half < b.y1 && y + half > b.y0);
+  return rooms.map(({ from, to, w }) => {
+    const mid = (from + to) / 2;
+    const xs = [mid, ...boxes.flatMap(b => [b.x0 - w / 2, b.x1 + w / 2])]
+      .filter(x => x - w / 2 >= from && x + w / 2 <= to).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+    for (const x of xs) {
+      const on = Math.max(half + 1, Math.min(hgt - half - 1, road(x - w / 2, x + w / 2) - half - 2));
+      for (const y of [on, ...boxes.map(b => b.y0 - half - 1).filter(y => y >= half + 1 && y < on)]) if (!hits(x, y, w)) return { x, y };
+    }
+    return null;
+  });
+}
+
+// A gap: in the look's ink on its paper, as the scale bar.
+function tag(g, { x, y, w, text }, ink, paper) {
+  g.font = TAG;
+  g.fillStyle = paper;
+  g.globalAlpha = 0.9;
+  g.beginPath();
+  g.roundRect(x - w / 2, y - 8, w, 16, 4);
+  g.fill();
+  g.globalAlpha = 1;
+  g.fillStyle = ink;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, x, y + 1);
 }
 
 // How many more in a stack: beside its top dot, from left, tw wide, in the
