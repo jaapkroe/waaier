@@ -14,6 +14,9 @@
   --go: #0f7d4f; --go-dark: #0b6340; --go-text: #63d29b; --lead: #ffd23f; --on-lead: #14303d;
   --bad: #ff8a7e; --bad-bg: #b3261e; --path: #c65b47; --glass: rgba(13, 26, 32, .8);
   --good-bg: #123d29; --good: #3fbf7f; --near-bg: #3d3210; --near: #e6b400; --far-bg: #4a1f1b; --far: #ff7b6e;
+  --heart: #ff6b63; --spin: #6aa6ff; --ctl: #6aa6ff; --atl: #ff9a4d;
+  /* The power zones, in every look the same: a bar, a block, the line under the numbers. */
+  --z1: #a9bbc6; --z2: #4c9be8; --z3: #2fa86e; --z4: #f2b705; --z5: #f0791e; --z6: #db3a34; --z7: #8e3fa8;
   --l: env(safe-area-inset-left); --r: env(safe-area-inset-right); --t: env(safe-area-inset-top); --b: env(safe-area-inset-bottom);
   color-scheme: dark;
 }
@@ -23,6 +26,7 @@
   --go: #0b7a4b; --go-dark: #086239; --go-text: #086239; --lead: #ffd23f; --on-lead: #14303d;
   --bad: #b3261e; --bad-bg: #b3261e; --glass: rgba(255, 255, 255, .74);
   --good-bg: #d4f0de; --good: #1c8a4f; --near-bg: #ffe8a3; --near: #b07a00; --far-bg: #f9d2cd; --far: #b3261e;
+  --heart: #db3a34; --spin: #1f6feb; --ctl: #1f6feb; --atl: #f0791e;
   color-scheme: light;
 }
 :root[data-theme=retro] {
@@ -31,6 +35,7 @@
   --go: #1d6b66; --go-dark: #154f4b; --go-text: #155a55; --lead: #f2b81c; --on-lead: #22223b;
   --bad: #a8321e; --bad-bg: #a8321e; --glass: rgba(251, 246, 234, .78);
   --good-bg: #d7ecd9; --good: #2f7d4a; --near-bg: #f8e3a6; --near: #a8740a; --far-bg: #f3d0c4; --far: #a8321e;
+  --heart: #b8322a; --spin: #2a5fa8; --ctl: #2a5fa8; --atl: #c8641e;
   --bands: linear-gradient(#2a5fa8 0 20%, #c8312b 20% 40%, #1d1d1d 40% 60%, #f2c230 60% 80%, #2f8f4e 80%);
   color-scheme: light;
 }
@@ -121,14 +126,14 @@ a.btn { text-decoration: none; }
 .toggle[aria-checked=true] i::after { left: 26px; }
 /* A ? beside a word says what it means: small to see, 44 px to tap; in a
    line of text it does not push the lines apart. */
-.btn.ask { min-width: 44px; min-height: 44px; margin: -11px -8px -11px -4px; padding: 0; vertical-align: middle; background: none; box-shadow: none; color: var(--go-dark); }
+.btn.ask { min-width: 44px; min-height: 44px; margin: -11px -8px -11px -4px; padding: 0; vertical-align: middle; background: none; box-shadow: none; color: var(--go-text); }
 .btn.ask .icon { width: 22px; height: 22px; }
 .beside { display: flex; align-items: center; gap: 4px; }
 .beside > .toggle { flex: 1; min-width: 0; }
 .beside > .ask { margin: 0 -8px 0 0; }
 /* A value to tap for what it is: dots under its name. */
 .stepper .about { display: flex; justify-content: center; min-height: 44px; border-radius: 8px; }
-.stepper .about small { text-decoration: underline dotted 2px #8aa0ac; text-underline-offset: 2px; padding-bottom: 4px; }
+.stepper .about small { text-decoration: underline dotted 2px var(--mute); text-underline-offset: 2px; padding-bottom: 4px; }
 .jerseys { display: flex; flex-wrap: wrap; gap: 10px; }
 .jerseys button { width: 52px; height: 52px; border-radius: 50%; background: var(--c); border: 4px solid var(--paper); }
 .jerseys [aria-checked=true] { box-shadow: 0 0 0 4px var(--ink); }
@@ -183,8 +188,9 @@ a.btn { text-decoration: none; }
 .home-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .home h1 { display: flex; align-items: center; gap: 10px; font-size: 34px; padding: 4px 16px 2px 10px; border-radius: 26px; background: var(--paper); }
 .mark { width: 46px; height: 37px; color: var(--go-text); }
-/* What Waaier is, in one line, under its name. */
-.tagline { flex: 1 0 100%; font-weight: 600; padding-left: 56px; line-height: 1.2; }
+/* What Waaier is, in one line, under its name; on paper, as the name, over the picture. */
+.tagline { flex: 1 0 100%; font-weight: 600; padding: 2px 0 0 56px; line-height: 1.2; }
+.tagline span { display: inline-block; padding: 2px 10px 0; border-radius: 12px; background: var(--paper); }
 .me-btn span { overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
 .me-btn { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 14px 4px 10px; border-radius: 24px; background: var(--paper); font-weight: 600; white-space: nowrap; }
 .post { width: min(360px, 100%); margin: auto auto 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 0 20px; }
@@ -204,7 +210,6 @@ a.btn { text-decoration: none; }
 /* The look: dark, light or retro, the next at a tap. */
 .look { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 66px; min-height: 52px; padding: 4px 8px; border-radius: 10px; background: var(--paper); font-weight: 600; font-size: 13px; line-height: 1.1; text-align: center; }
 .look .icon { width: 24px; height: 24px; }
-/* Retro: the champion's bands, along the top and on the first sign. */
 /* Retro: a sign each in the colours of old jerseys (celeste, the yellow
    jersey, red), their names in capitals, and the champion's bands. */
 :root[data-theme=retro] .home::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: var(--t); height: 10px; background: var(--bands); }
@@ -220,7 +225,7 @@ a.btn { text-decoration: none; }
 }
 @media (max-height: 620px) {
   .home { gap: 8px; }
-  .post { padding: 8px 0 12px; }
+  .post { padding: 6px 0 8px; }
 }
 @media (max-height: 460px) {
   .home { gap: 4px; padding-top: calc(6px + var(--t)); padding-bottom: calc(8px + var(--b)); }
@@ -230,6 +235,8 @@ a.btn { text-decoration: none; }
   .home-foot { grid-template-columns: repeat(3, 1fr); width: min(600px, 100%); }
   .home-foot .first { grid-column: auto; }
   .home-foot .line { min-height: 48px; padding: 4px 12px; }
+  .tagline { padding-top: 0; }
+  :root[data-theme=retro] .sign.go { padding-bottom: 14px; }
 }
 
 /* ---------- lobby and pages ---------- */
@@ -293,11 +300,11 @@ a.btn { text-decoration: none; }
 .empty { padding: 40px 10px; text-align: center; font-size: 19px; }
 /* The numbers of a ride: graphs on one time, zones, the road from above,
    how it felt; a word with dots under it is tapped for what it means. */
-.stat.term span { text-decoration: underline dotted 2px #8aa0ac; text-underline-offset: 4px; }
+.stat.term span { text-decoration: underline dotted 2px var(--mute); text-underline-offset: 4px; }
 .graph.trace { height: 56px; }
 .graph.trace path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.graph.heart path { stroke: #db3a34; }
-.graph.spin path { stroke: #1f6feb; }
+.graph.heart path { stroke: var(--heart); }
+.graph.spin path { stroke: var(--spin); }
 .axis { position: relative; height: 20px; font-size: 14px; color: var(--soft); }
 .axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .axis span:first-child { transform: none; }
@@ -308,13 +315,13 @@ a.btn { text-decoration: none; }
 .zones .share i { display: block; height: 100%; }
 .zones .nums { min-width: 3.6em; text-align: right; }
 .zones small { min-width: 2.6em; text-align: right; font-size: 14px; }
-.map { display: block; width: 100%; height: 220px; border-radius: 8px; background: #f4f9fb; }
+.map { display: block; width: 100%; height: 220px; border-radius: 8px; background: var(--tint); }
 .map polyline, .map path { fill: none; stroke: var(--path); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.map .rim { stroke: #fff; stroke-width: 8; }
+.map .rim { stroke: var(--paper); stroke-width: 8; }
 .map .start, .map .end { stroke-width: 16; }
 .map .start { stroke: var(--go); }
 .map .end { stroke: var(--ink); }
-.reps .good { color: var(--go-dark); }
+.reps .good { color: var(--go-text); }
 .reps .far { color: var(--bad); }
 .rpe .choice { gap: 6px; }
 .rpe .choice button { min-width: 48px; padding: 6px 4px; }
@@ -326,11 +333,11 @@ a.btn { text-decoration: none; }
 .sums th + th, .sums td + td { padding-left: 10px; }
 .sums .none td { color: var(--soft); font-weight: 400; }
 .graph.load path { fill: none; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.graph.load .ctl { stroke: #1f6feb; }
-.graph.load .atl { stroke: #f0791e; }
+.graph.load .ctl { stroke: var(--ctl); }
+.graph.load .atl { stroke: var(--atl); }
 .key { display: inline-block; width: 18px; height: 4px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
-.key.ctl { background: #1f6feb; }
-.key.atl { background: #f0791e; }
+.key.ctl { background: var(--ctl); }
+.key.atl { background: var(--atl); }
 
 /* ---------- the ride ---------- */
 /* The picture fills the screen at every size; the riders, the numbers and
@@ -353,7 +360,7 @@ a.btn { text-decoration: none; }
 .tools .btn .icon { width: 24px; height: 24px; }
 /* Big numbers, on or off: Aa, dark while on. */
 .tools .big-btn { font-size: 19px; font-weight: 800; }
-.tools .big-btn[aria-pressed=true] { background: var(--ink); color: #fff; }
+.tools .big-btn[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 /* The meter: top left, small, clear of big numbers and the settings. */
 .meter { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 118px); z-index: 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 44px; min-height: 44px; padding: 3px 7px; border: 0; border-radius: 6px; background: rgba(20, 48, 61, .72); color: #fff; font: 600 11px/14px Overpass, sans-serif; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
 .meter:empty::before { content: '…'; }
@@ -531,7 +538,7 @@ button.metric { min-height: 44px; }
 .step strong { font-size: 24px; line-height: 1.15; }
 .step span, .step .mode, .then { font-size: 16px; color: var(--soft); }
 .avg b { color: var(--ink); }
-.rep { align-self: center; padding: 2px 7px 0; border-radius: 6px; background: var(--ink); color: #fff; font-size: 16px; line-height: 1.2; }
+.rep { align-self: center; padding: 2px 7px 0; border-radius: 6px; background: var(--ink); color: var(--paper); font-size: 16px; line-height: 1.2; }
 /* Between intervals: how many are done, in a rim. */
 .rep.off { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
 .then { flex-wrap: nowrap; line-height: 1.3; }
@@ -588,7 +595,7 @@ button.metric { min-height: 44px; }
   .coachbar { flex-wrap: wrap; }
   .home h1 { font-size: 26px; gap: 6px; padding: 3px 12px 1px 8px; }
   .mark { width: 34px; height: 27px; }
-  .tagline { padding-left: 40px; font-size: 15px; }
+  .tagline { padding-left: 38px; font-size: 15px; }
   .coachbar .stepper output { min-width: 52px; font-size: 18px; }
   .sheet .field { flex-wrap: wrap; }
 }
@@ -721,9 +728,9 @@ button.metric { min-height: 44px; }
 @media (max-width: 360px) { .cb-face { width: 50px; } .cb-face .shot { width: 40px; height: 40px; } .cb-num { padding-inline: 3px; } .cb-num b { font-size: 22px; } }
 .live .role { font-weight: 600; }
 /* The coach's word: big, over everything, long enough to read on the bike. */
-.shout { position: fixed; z-index: 60; top: 32%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: min(560px, calc(100% - 24px)); padding: 14px 22px 12px; border-radius: 14px; background: var(--ink); color: #fff; text-align: center; pointer-events: none; }
+.shout { position: fixed; z-index: 60; top: 32%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: min(560px, calc(100% - 24px)); padding: 14px 22px 12px; border-radius: 14px; background: var(--ink); color: var(--paper); text-align: center; pointer-events: none; }
 .shout:not(.show) { display: none; }
-.shout small { display: block; font-size: 16px; font-weight: 600; color: #fff; }
+.shout small { display: block; font-size: 16px; font-weight: 600; color: var(--paper); }
 .shout strong { display: block; font-size: clamp(30px, 8vw, 52px); line-height: 1.1; overflow-wrap: anywhere; }
 .shout .count-down { font-size: clamp(80px, 26vw, 160px); line-height: 1; }
 .big-video { display: block; width: 100%; max-height: 60dvh; border-radius: 12px; background: #000; object-fit: contain; cursor: zoom-out; }
@@ -734,7 +741,7 @@ button.metric { min-height: 44px; }
 .say-form .text { flex: 1; min-width: 0; max-width: none; }
 .chats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .chats li { padding: 6px 10px; border-radius: 8px; background: var(--sky); overflow-wrap: anywhere; }
-.gsum { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-left: 8px solid var(--c); border-radius: 10px; background: #f4f9fb; }
+.gsum { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-left: 8px solid var(--c); border-radius: 10px; background: var(--tint); }
 .gsum .stat strong { font-size: 22px; }
 .zones { display: flex; flex-direction: column; gap: 3px; }
 .zbar { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--line); }

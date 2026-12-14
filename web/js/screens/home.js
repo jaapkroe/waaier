@@ -13,7 +13,7 @@ export function home(app) {
   const sign = (text, sub, fn, cls = '') => h('button', { type: 'button', class: 'sign ' + cls, onclick: fn }, h('b', {}, text), h('small', {}, sub));
   const el = h('section', { class: 'home' }, canvas,
     h('header', { class: 'home-head' }, h('h1', {}, mark(), 'Waaier'), h('div', { class: 'me-slot' }),
-      h('p', { class: 'tagline' }, T('Samen fietsen op je trainer', 'Ride your trainer together'))),
+      h('p', { class: 'tagline' }, h('span', {}, T('Samen fietsen op je trainer', 'Ride your trainer together')))),
     h('nav', { class: 'post', 'aria-label': 'Menu' },
       sign(T('Samen rijden', 'Ride together'), T('Begin een groep en deel de code', 'Start a group and share the code'), () => app.open(''), 'go'),
       sign(T('Meedoen', 'Join in'), T('Met de code van je groep', 'With your group’s code'), () => joinSheet(app, () => open, f => { relist = f; }), 'left'),

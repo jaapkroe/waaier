@@ -270,13 +270,17 @@ try {
     // The jerseys down a column, each once, top first.
     const column = x => [...new Set(Array.from({ length: 50 }, (_, y) => JERSEYS.indexOf(hex(g.getImageData(x, y, 1, 1).data))).filter(i => i >= 0))];
     const xOf = d => Math.round(((d - 440) / 200) * 300);
+    // The +n on the look's paper.
+    const paper = getComputedStyle(c.el).getPropertyValue('--paper').trim();
+    const [pr, pg, pb] = [1, 3, 5].map(i => parseInt(paper.slice(i, i + 2), 16));
+    const px = [...g.getImageData(xOf(561) + 12, 0, 12, 50).data];
     const out = { me: column(xOf(500)), group: column(xOf(561)), alone: column(xOf(620)), between: column(xOf(590)),
-      more: [...g.getImageData(xOf(561) + 12, 0, 12, 50).data].filter((v, i) => i % 4 === 0 && v > 240).length };
+      more: Array.from({ length: px.length / 4 }, (_, i) => px.slice(i * 4, i * 4 + 3)).filter(([r, gg, bb]) => Math.abs(r - pr) + Math.abs(gg - pg) + Math.abs(bb - pb) < 9).length };
     c.el.remove();
     return out;
   });
   assert.deepEqual(seen, { ...seen, me: [0], group: [1, 2, 3], alone: [6], between: [] });
-  assert.ok(seen.more > 30, '+2 beside the stack, on white');
+  assert.ok(seen.more > 30, '+2 beside the stack, on the look\'s paper');
   console.log('ok  on the profile each rider where they ride; too close together a stack of the front three, +2 beside it');
 
   // The FTP test alone: told before what it is and when not to; the warm-up

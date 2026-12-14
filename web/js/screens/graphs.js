@@ -22,7 +22,7 @@ export function bars(w, { small = false, hot = null } = {}) {
     const y = p => H - (p / top) * H;
     const gap = Math.min(step.s * 0.12, total * 0.004);
     s.append(svg('polygon', { points: `${x},${H} ${x},${y(a)} ${x + step.s - gap},${y(b)} ${x + step.s - gap},${H}`,
-      fill: step.free ? ZONES[1] : ZONES[zone((a + b) / 2)], opacity: !hot || hot(i) ? 1 : 0.4 }));
+      style: `fill: ${step.free ? ZONES[1] : ZONES[zone((a + b) / 2)]}`, opacity: !hot || hot(i) ? 1 : 0.4 }));
     x += step.s;
   }
   return s;
@@ -32,7 +32,7 @@ export function bars(w, { small = false, hot = null } = {}) {
 const topOf = w => Math.max(1.1, ...w.steps.map(s => Math.max(...[s.p].flat())));
 
 // What was ridden, over a workout's bars: runs of [second, share of the
-// plan], as Trace gives them, in a white rim so it shows on every colour.
+// plan], as Trace gives them, in a rim of the look's paper so it shows on every colour.
 export function ridden(graph, w, runs) {
   const top = topOf(w);
   const d = runs.map(r => r.map(([t, p], i) => `${i ? 'L' : 'M'}${t} ${(100 - Math.min(1, p / top) * 100).toFixed(1)}`).join('')
@@ -71,7 +71,7 @@ export function powerBars(power, ftp) {
   const s = svg('svg', { class: 'graph tall', viewBox: `0 0 ${n} 100`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   parts.forEach((p, i) => {
     const y = Math.min(100, ((p || 0) / top) * 100);
-    s.append(svg('rect', { x: i, y: 100 - y, width: 1.02, height: y, fill: ZONES[zone((p || 0) / ftp)] }));
+    s.append(svg('rect', { x: i, y: 100 - y, width: 1.02, height: y, style: `fill: ${ZONES[zone((p || 0) / ftp)]}` }));
   });
   s.append(svg('line', { x1: 0, x2: n, y1: 100 - (ftp / top) * 100, y2: 100 - (ftp / top) * 100, class: 'ftp' }));
   return s;

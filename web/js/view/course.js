@@ -80,13 +80,15 @@ export class Course {
     const wide = z ? z.back + z.len : r.total;
     // Where on the canvas: on the road around me, or on the route as a whole.
     const xOf = z ? dd => ((dd - d + z.back) / wide) * w : dd => (place(r, Math.max(0, dd)).x / r.total) * w;
-    // The ink and paper of the look chosen (app.css), anew when it changes.
+    // The ink, paper and leader's yellow of the look chosen (app.css), anew
+    // when it changes.
     const look = document.documentElement.dataset.theme || '';
     if (look !== this.look) {
       const css = getComputedStyle(this.el);
       this.look = look;
       this.ink = css.getPropertyValue('--ink').trim() || INK;
       this.paper = css.getPropertyValue('--paper').trim() || '#fff';
+      this.lead = css.getPropertyValue('--lead').trim() || LEAD;
     }
     const key = [look, this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((d * w * 2) / wide), ...riders.map(o => Math.round(xOf(o.d) * 2))].join();
     if (key === this.drawn) return;
@@ -128,9 +130,9 @@ export class Course {
     this.#scale(g, w, hgt, wide);
     // The finish: a chequered post across the road, where it is in view.
     const fx = this.finish > 0 && (z ? xOf(this.finish) : (place(r, this.finish).x / r.total) * w);
-    if (fx !== false && fx >= 0 && fx <= w) flag(g, Math.min(w - 4, Math.max(4, fx)), hgt);
+    if (fx !== false && fx >= 0 && fx <= w) flag(g, Math.min(w - 4, Math.max(4, fx)), hgt, this.ink, this.paper);
     // The riders, a dot each with the first letter of the name, where they
-    // ride, the first ringed yellow and me ringed dark. Too close together
+    // ride, the first ringed yellow and me in the ink. Too close together
     // to tell apart, they are one stack there: up to three dots, the
     // front-most on top, me always among them, and +n for the rest. A thin
     // line down from where I ride.
@@ -156,10 +158,10 @@ export class Course {
       const bottom = Math.max(low, R + 1 + (k - 1) * step);
       for (let i = k - 1; i >= 0; i--) {
         const o = st.shown[i];
-        dot(g, x, bottom - (k - 1 - i) * step, R, JERSEYS[o.color] || '#888888', o.me ? this.ink : o.lead ? LEAD : '#fff',
+        dot(g, x, bottom - (k - 1 - i) * step, R, JERSEYS[o.color] || '#888888', o.me ? this.ink : o.lead ? this.lead : this.paper,
           ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
       }
-      if (st.more) more(g, x, bottom - (k - 1) * step, R, w, `+${st.more}`);
+      if (st.more) more(g, x, bottom - (k - 1) * step, R, w, `+${st.more}`, this.ink, this.paper);
     }
   }
 
@@ -214,28 +216,28 @@ export function stacks(dots, gap, most = 3) {
   });
 }
 
-// How many more in a stack: beside its top dot, on white.
-function more(g, x, y, r, w, text) {
+// How many more in a stack: beside its top dot, in the look's ink on its paper.
+function more(g, x, y, r, w, text, ink, paper) {
   g.font = '800 12px Overpass, system-ui, sans-serif';
   const tw = g.measureText(text).width + 8;
   const left = x + r + 2 + tw > w ? x - r - 2 - tw : x + r + 2;
-  g.fillStyle = 'rgba(255, 255, 255, .92)';
+  g.fillStyle = paper;
   g.beginPath();
   g.roundRect(left, y - 8, tw, 16, 8);
   g.fill();
-  g.fillStyle = INK;
+  g.fillStyle = ink;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, left + tw / 2, y + 1);
 }
 
-// A finish post: black and white squares from the road to the top.
-function flag(g, x, hgt) {
+// A finish post: squares of the look's ink and paper from the road to the top.
+function flag(g, x, hgt, ink, paper) {
   const sq = 4;
   for (let y = 0, i = 0; y < hgt; y += sq, i++) {
-    g.fillStyle = i % 2 ? '#fff' : INK;
+    g.fillStyle = i % 2 ? paper : ink;
     g.fillRect(x - sq, y, sq, sq);
-    g.fillStyle = i % 2 ? INK : '#fff';
+    g.fillStyle = i % 2 ? ink : paper;
     g.fillRect(x, y, sq, sq);
   }
 }

@@ -152,7 +152,8 @@ export function inkOn(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5 ? '#fff' : '#000';
 }
-export const ZONES = ['', '#a9bbc6', '#4c9be8', '#2fa86e', '#f2b705', '#f0791e', '#db3a34', '#8e3fa8'];
+// The power zones' colours: variables of the looks (app.css), for a style.
+export const ZONES = ['', ...[1, 2, 3, 4, 5, 6, 7].map(z => `var(--z${z})`)];
 
 export const fmt = {
   time(s) {
