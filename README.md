@@ -68,7 +68,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   next, with a scale bar. A loop goes round, any other road is ridden back,
   until you stop or reach the finish. With the route you choose how steep it
   feels: 100% is the real slope, 50% half of it; your speed follows the real
-  road.
+  road. The 3D world is built at the start, with a bar of how far it is;
+  meanwhile you ride the drawn road.
 - **Workouts**: eleven to start with, each with a sentence on what it does;
   change one, build your own from blocks and intervals, or open a Zwift
   `.zwo`, an `.erg` or an `.mrc` (ramps, free riding and the texts at their
@@ -98,6 +99,12 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   out. Rides stay on your device: keep them all in one file and put it back
   on another device, where they join the rides there, none twice; or take
   them all out as FIT files.
+- **Three looks**, a tap on the home screen: dark (to start with), light, or
+  colour: the cream, celeste, yellow and red of old racing jerseys, with the
+  champion's bands.
+- **A log of the group rides** for [jannie](https://github.com/jaapkroe/jannie)'s
+  admin, when the server is started with `-games`: who rode, and how far
+  ([the format](docs/server.md#game-log), [what it keeps](docs/privacy.md)).
 
 ## What it runs on
 

@@ -23,6 +23,7 @@ const (
 	newClub    = 8 * 24 * time.Hour     // ... or a week and a day, when nobody rode in it yet
 	countdown  = 5 * time.Second        // between the start and the ride
 	stateBurst = 8                      // states sent at once, then one each tick (changed)
+	rideIdle   = 10 * time.Minute       // a ride nobody has moved in for this long is over, for the game log
 	maxPlan    = 64 << 10
 	maxSDP     = 16 << 10
 	ownLimit   = 0.05            // how far a rider may set their own level, unless the coach says otherwise
@@ -220,6 +221,29 @@ type rider struct {
 	mateC  *client // ... and that screen
 	talk   float64 // messages they may still send in a row (talks)
 	talkAt time.Time
+
+	// For the game log: the seat in the ride (-1: none), and where the
+	// rider was first and last in it, in metres.
+	seat    int
+	from, m float64
+	moved   bool
+}
+
+// player is the rider as the game log names them.
+func (p *rider) player() logPlayer {
+	out := logPlayer{Seat: p.seat, Name: p.Name}
+	if p.client != nil {
+		out.IP, out.Device = p.client.ip, p.client.device
+	}
+	return out
+}
+
+// ridden is how far the rider rode in this ride, in whole metres.
+func (p *rider) ridden() int {
+	if !p.moved {
+		return 0
+	}
+	return int(math.Round(max(0, p.m-p.from)))
 }
 
 // clock is the workout as the coach leads it: Pos seconds at At (ms), going
@@ -287,6 +311,12 @@ type room struct {
 	done  []ran  // places that went during the ride, with their times
 	said  []byte // the coach's last word to everyone, for the rooms that follow this one
 	saidN int    // ... counted
+
+	// The ride in the game log: its id ("" when none is open), its riders
+	// by seat, and when anyone last moved in it.
+	match  string
+	seats  []*rider
+	lastAt time.Time
 }
 
 func newRoom(h *hub, code string) *room {
@@ -358,10 +388,14 @@ func (r *room) beat(now time.Time) bool {
 	} else if r.empty.IsZero() {
 		r.empty = now
 	}
+	if r.match != "" && now.Sub(r.lastAt) > rideIdle {
+		r.logEnd(now)
+	}
 	if online == 0 {
 		if now.Sub(r.empty) < closeAfter {
 			return true
 		}
+		r.logClose(now, "leeg")
 		r.unfollow()
 		if r.club == "" {
 			for _, p := range r.riders {
@@ -662,6 +696,12 @@ func (c *client) handle(m *message) {
 	case "pos": // several times a second, so first; nobody hears it before the next tick
 		if (len(m.P) == 7 || len(m.P) == 8) && r.phase == "ride" && !p.Watch {
 			p.pos, p.posAt, p.fresh = m.P, time.Now(), true
+			if r.match != "" && p.seat >= 0 && m.P[0] == m.P[0] {
+				if !p.moved {
+					p.from, p.moved = m.P[0], true
+				}
+				p.m, r.lastAt = m.P[0], p.posAt
+			}
 		}
 		return
 	case "rtc":
@@ -952,11 +992,13 @@ func (c *client) handle(m *message) {
 		for _, o := range r.riders {
 			o.pos, o.Times = nil, nil
 		}
+		r.logMatch(time.Now())
 	case "stop":
 		if !boss || r.phase != "ride" {
 			return
 		}
 		r.phase = "lobby"
+		r.logEnd(time.Now())
 	case "clock": // in the ride; a rider's own level, and how far riders may set their own, before it too
 		if !r.leads(p) || r.phase != "ride" && m.Op != "adj" && m.Op != "own" || !r.turn(m) {
 			return
@@ -980,6 +1022,9 @@ func (c *client) handle(m *message) {
 			r.forget(p.person)
 		}
 		r.roles(time.Now())
+		if len(r.riders) == 0 {
+			r.logEnd(time.Now())
+		}
 	default:
 		return
 	}
@@ -1358,7 +1403,7 @@ func (c *client) join(m *message) {
 			c.send(map[string]any{"t": "error", "code": "full", "away": same, "max": r.hub.cfg.Riders, "watch": !m.Rider.Watch && r.count(true) < maxWatchers})
 			return
 		}
-		p = &rider{ID: randomHex(4), key: randomHex(16), profile: profile{Watch: m.Rider.Watch}}
+		p = &rider{ID: randomHex(4), key: randomHex(16), profile: profile{Watch: m.Rider.Watch}, seat: -1}
 		p.person = cmp.Or(person, p.key)
 		r.riders = append(r.riders, p)
 		// Back in the same ride in a new place: the times of the one that went.
@@ -1393,6 +1438,9 @@ func (c *client) join(m *message) {
 		}
 	}
 	r.roles(now)
+	if r.match != "" && p.seat < 0 {
+		r.logSeat(now, p)
+	}
 	c.room, c.rider = r, p
 	c.send(map[string]any{"t": "joined", "code": cmp.Or(code, r.code), "you": p.ID, "key": p.key, "ice": r.hub.ice()})
 	if r.routeV > 0 {

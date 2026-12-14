@@ -1,8 +1,9 @@
 // Every screen at four sizes: touch targets of at least 44 px, text contrast
 // of at least 4.5 (3 for large text), nothing cut off or wider than the
-// screen, and buttons with names. node test/ui/audit.mjs [folder]
+// screen, and buttons with names. node test/ui/audit.mjs [folder]; THEME=light
+// or THEME=retro for those looks (dark, else), as in every check (lib.mjs).
 import { mkdirSync } from 'node:fs';
-import { URL as HOME, demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
+import { URL as HOME, LOOK, demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -244,7 +245,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   for (const link of [true, false]) {
     const ctx = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, locale: 'nl',
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' });
-    await ctx.addInitScript(() => { Object.defineProperty(navigator, 'bluetooth', { value: undefined }); localStorage.setItem('waaier.me', '{"name":"Ina","ftp":200}'); });
+    await ctx.addInitScript(look => { Object.defineProperty(navigator, 'bluetooth', { value: undefined }); localStorage.setItem('waaier.me', '{"name":"Ina","ftp":200}'); if (look) localStorage.setItem('waaier.theme', JSON.stringify(look)); }, LOOK.theme || '');
     const ip = await ctx.newPage();
     ip.on('pageerror', e => errors.push(`iPhone: ${e.message}`));
     await ip.goto(HOME);

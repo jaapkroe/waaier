@@ -254,6 +254,8 @@ function where(app) {
   return h('ul', { class: 'how hint' }, [
     T('Je ritten en instellingen staan alleen op dit apparaat. De server bewaart niets: een groep bestaat alleen in zijn geheugen.',
       'Your rides and settings are only on this device. The server keeps nothing: a group lives only in its memory.'),
+    T('Van een groepsrit houdt de server een jaar lang bij wie meereed (naam, adres, browser) en hoe ver.',
+      'Of a group ride the server keeps for a year who rode (name, address, browser) and how far.'),
     T('Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. '
       + 'Je gewicht en leeftijd niet. Een geschatte FTP alleen afgerond op 25 W, en een geschatte maximale hartslag niet: ze komen uit je gewicht en je leeftijd.',
     'Your group sees your name, FTP, maximum and threshold heart rate, and on the way your power, cadence, heart rate and where you ride. '

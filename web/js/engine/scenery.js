@@ -573,8 +573,16 @@ export class Pace {
 
 // world: decode()'s; route: unpacked (engine/route.js). Returns typed arrays
 // for the GPU, and what is drawn over it (signs) and needs the ground.
-export function build(world, route, { detail = 1 } = {}) {
+// The stages of build, in order, each with its share of the time it takes
+// (about: a world of water takes longer over it, one of houses over those).
+// build calls its step(stage) as each begins; a bar of how far it is goes by
+// the shares.
+export const STAGES = [['water', 0.28], ['land', 0.25], ['ground', 0.08], ['road', 0.03], ['roads', 0.09], ['houses', 0.14], ['things', 0.03], ['trees', 0.06], ['signs', 0.01], ['pack', 0.03]];
+
+export function build(world, route, { detail = 1, step } = {}) {
   const t0 = Date.now();
+  // How far it is: step(stage) as each of STAGES begins.
+  const phase = stage => step?.(stage);
   const style = world.style || 'nl';
   const S = STYLE[style], hill = MOUNTAINS.has(style);
   // Which signs stand along it: the numbered hairpins of the Alpe ('bends'),
@@ -611,6 +619,7 @@ export function build(world, route, { detail = 1 } = {}) {
 
   const wet = k => k === WATER || k === SEA;
   const N = near.w * near.h;
+  phase('water');
   // Water lies flat: each cell of it as low as the lowest water within
   // 150 m. A map's heights can be older than its water (a channel dug
   // since), and a cell on the shore can have the land's height: else the
@@ -688,6 +697,7 @@ export function build(world, route, { detail = 1 } = {}) {
   // The outer edge of the deck, or of the road, each side (e: -1 left, 1 right).
   const edgeOf = (n, e) => { const r = beside[e > 0 ? 1 : 0][n]; return r > road[n].q.w / 2 + 1 ? r + 0.3 : road[n].q.w / 2 + 0.45; };
 
+  phase('land');
   // The ground under and beside the road follows the road's height (cut and
   // fill): flat to 8 m, the land itself from 40 m. Water keeps its own, and
   // the land under a bridge.
@@ -861,6 +871,7 @@ export function build(world, route, { detail = 1 } = {}) {
     return [acc[0] * l, acc[1] * l, acc[2] * l];
   };
 
+  phase('ground');
   // ---------- the near ground, tile by tile ----------
   const gi = (i, j) => ground[Math.min(near.h - 1, Math.max(0, j)) * near.w + Math.min(near.w - 1, Math.max(0, i))];
   for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
@@ -932,6 +943,7 @@ export function build(world, route, { detail = 1 } = {}) {
     }
   }
 
+  phase('road');
   // ---------- the road ----------
   const sun = light(0, 0, 1);
   const asphaltOf = new Map();
@@ -1189,6 +1201,7 @@ export function build(world, route, { detail = 1 } = {}) {
     mk.quad(v[0], v[1], v[2], v[3]);
   }
 
+  phase('roads');
   // ---------- other roads and paths ----------
   // On the ground, or at their bridge's deck. Each is one band, with mitred
   // corners and a round end where it meets another, so no gap shows at a
@@ -1350,6 +1363,7 @@ export function build(world, route, { detail = 1 } = {}) {
   const free = (x, y) => { const s = toStreet(x, y, 8); return (!s || s.d > 0.6) && !inHouse(x, y, 0.3); };
   const ctx = { pen: penAt, detail, style, glass: DET.glass, fine: DET.fine, furniture: DET.furniture, terrace: free };
 
+  phase('houses');
   // ---------- houses, where they stand ----------
   // Never on the road: the map's houses and the route's line can lie a few
   // metres apart. How far a house at (x, y) stands into the road and its
@@ -1404,6 +1418,7 @@ export function build(world, route, { detail = 1 } = {}) {
     });
   }
 
+  phase('things');
   // ---------- what stands on its own, and along lines ----------
   // Street furniture, towers, wind turbines, monuments; a zebra where one
   // crosses our road.
@@ -1563,6 +1578,7 @@ export function build(world, route, { detail = 1 } = {}) {
     }
   }
 
+  phase('trees');
   // ---------- trees: the real ones, and what the land grows ----------
   // Close to the road as dense as the land is; further off fewer but as
   // many as it takes to look like a wood; none beyond 900 m (1300 m at
@@ -1667,6 +1683,7 @@ export function build(world, route, { detail = 1 } = {}) {
     }
   }
 
+  phase('signs');
   // ---------- the signs on a climb: its hairpins, and every kilometre ----------
   // On the verge, in front of a wall (it is drawn over the picture, so
   // behind one it would seem to stand on it): the board of a hairpin on the
@@ -1734,6 +1751,7 @@ export function build(world, route, { detail = 1 } = {}) {
     }
   }
 
+  phase('pack');
   // ---------- all in a few arrays ----------
   // Kind by kind, and within a kind block by block, row by row: the blocks
   // in sight next to each other in a row are then one draw.

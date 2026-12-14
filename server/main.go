@@ -1,6 +1,8 @@
 // Waaier's server: the web app, the rooms people ride in, the parts of
-// Strava that need a secret, and rides passed on to Endurain and intervals.icu. Rooms live in memory; there are no accounts and
-// nothing is stored. docs/server.md has the protocol.
+// Strava that need a secret, and rides passed on to Endurain and
+// intervals.icu. Rooms live in memory; there are no accounts. With -games,
+// the rides of groups go into a game log that jannie's admin reads; without
+// it nothing of a ride is kept. docs/server.md has the protocol and the log.
 package main
 
 import (
@@ -46,6 +48,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8111", "address to listen on")
 	dir := flag.String("web", "", "serve the app from this folder instead of the one built in")
 	health := flag.Bool("healthcheck", false, "ask the running server whether it is well")
+	games := flag.String("games", "", "write the game log, of the rides of groups, into this folder")
 	flag.Parse()
 	if *health {
 		_, port, _ := strings.Cut(*addr, ":")
@@ -64,6 +67,7 @@ func main() {
 	// No ReadTimeout: a connection that becomes a WebSocket lasts. An upload
 	// has its own (upFor), and a connection idle between requests goes.
 	h := newHub(fromEnv())
+	h.games = newGameLog(*games)
 	go func() {
 		for now := range time.Tick(time.Minute) {
 			h.tidy(now)
@@ -82,6 +86,7 @@ func main() {
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+	h.games.close() // what is queued, written
 }
 
 // config is what the environment sets; everything is optional.
