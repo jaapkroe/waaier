@@ -33,7 +33,7 @@ function go(name, arg, { push = true } = {}) {
   root.scrollTop = 0;
   placeNote();
   const url = net.path();
-  const path = app.config.offline ? location.href : url + (net.mate ? '?mate=' + net.mate : '');
+  const path = app.config.offline ? location.href : url; // a second screen's key not in the address (net.paired)
   if (push && (history.state?.screen !== name || location.pathname !== url)) history.pushState({ screen: name }, '', path);
 }
 
@@ -251,9 +251,10 @@ fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(async 
     store.set('owns', { ...store.get('owns'), [club]: own.toLowerCase() });
     history.replaceState(history.state, '', location.pathname);
   }
-  // ?mate=: this phone is the second screen of a rider on a laptop.
-  const mate = new URLSearchParams(location.search).get('mate');
-  if (/^\d{6}$/.test(mate) && (club || /^[A-Z]{4}$/.test(code))) { note(T('Verbinden…', 'Connecting…'), { ms: 8000 }); net.pair(club || code, mate); }
+  // ?mate=: this phone is the second screen of a rider on a laptop; or was,
+  // in this tab, before a reload.
+  const mate = new URLSearchParams(location.search).get('mate') || net.paired(club || code);
+  if (/^[0-9a-f]{32}$/.test(mate) && (club || /^[A-Z]{4}$/.test(code))) { note(T('Verbinden…', 'Connecting…'), { ms: 8000 }); net.pair(club || code, mate); }
   else if (club) open(club);
   else if (/^[A-Z]{4}$/.test(code)) open(code);
   else if (store.get('ask') === 'street' && c.photos) photosSheet();

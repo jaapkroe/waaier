@@ -24,6 +24,13 @@ const seat = {
 };
 if (store.get('room')) { if (!seat.get()) seat.set(store.get('room')); store.set('room', undefined); }
 
+// As a second screen, {code, key}: the key this phone came in with, its own
+// to come back with (the link's works once), in the tab, not the address.
+const paired = {
+  get() { try { return JSON.parse(sessionStorage.getItem('waaier.mate')) ?? undefined; } catch { return undefined; } },
+  set(v) { try { if (v) sessionStorage.setItem('waaier.mate', JSON.stringify(v)); else sessionStorage.removeItem('waaier.mate'); } catch { /* not kept */ } },
+};
+
 export const net = {
   room: null, you: '', code: '', ice: [], route: null, routeV: 0, online: false,
   from: 0, // where on the road a place taken over on another screen was
@@ -45,11 +52,14 @@ export const net = {
   leave() { send({ t: 'leave' }); seat.set(undefined); this.drop(); },
   // As the second screen of the rider whose key this is: no place of my own.
   pair(code, key) { this.drop(); this.mate = key; want = { code, mate: key }; tries = 0; connect(); },
+  // The key this tab came in with as a second screen there, after a reload.
+  paired(code) { const p = paired.get(); return p?.code === code ? p.key : ''; },
   drop() {
     want = null;
     ws?.close();
     ws = null;
     Object.assign(this, { room: null, code: '', route: null, routeV: 0, online: false, from: 0, watch: false, mate: '' });
+    paired.set(undefined);
     spots.clear();
     road.clear();
   },
@@ -116,7 +126,12 @@ function hear(m) {
     }
     case 'joined':
       tries = 0;
-      if (m.mate) { Object.assign(net, { you: m.you, code: m.code, online: true }); emit('joined', m); return; }
+      if (m.mate) {
+        if (m.key) { want.mate = m.key; paired.set({ code: m.code, key: m.key }); }
+        Object.assign(net, { you: m.you, code: m.code, online: true, mate: want.mate });
+        emit('joined', m);
+        return;
+      }
       Object.assign(net, { you: m.you, code: m.code, ice: m.ice, online: true });
       seat.set({ code: m.code, key: m.key, ...(net.watch ? { watch: true } : {}) });
       emit('joined', m);

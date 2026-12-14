@@ -239,7 +239,7 @@ try {
   await link.waitFor();
   await shot(k, 'mate-sheet');
   const url = new URL(await link.textContent());
-  assert.match(url.search, /^\?mate=\d{6}$/);
+  assert.match(url.search, /^\?mate=[0-9a-f]{32}$/);
   await k.page.keyboard.press('Escape');
   const ph = await rider(b, 'Kees', { ftp: 240, color: 2 }, { set, path: url.pathname.slice(1) + url.search, width: 390, height: 844 });
   all.push(ph);
@@ -256,17 +256,23 @@ try {
   await until('hung up', async () => !(await peek(k.page, '(app, net, call) => call.in')));
   await o.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await o.page.getByRole('button', { name: 'Stop de rit voor iedereen' }).click();
-  // The sheet again, to see the link: the same, and the phone goes on; a new one ends it.
+  // The link worked once: the sheet shows a new one, the phone goes on, and
+  // after a reload too, with a key of its own that is not in the address.
   await until('Kees in the lobby', () => k.page.evaluate(() => !!document.querySelector('.lobby')), 20000);
   await k.page.getByRole('button', { name: 'Telefoon als tweede scherm' }).click();
-  await until('the same link', async () => (await link.textContent()) === url.href);
+  await until('another link', async () => /\?mate=[0-9a-f]{32}$/.test((await link.textContent()) || '') && (await link.textContent()) !== url.href);
+  const second = await link.textContent();
+  assert.equal(await ph.page.evaluate(() => location.search), '', 'no key in the address');
+  await ph.page.reload();
+  await ph.page.getByRole('heading', { name: 'Tweede scherm' }).waitFor();
   await sleep(500);
   assert.equal(await ph.page.getByRole('heading', { name: 'Tweede scherm' }).count(), 1, 'the phone goes on');
+  assert.equal(await link.textContent(), second, 'the new link unused');
   await k.page.getByRole('button', { name: 'Nieuwe link' }).click();
-  await until('a new link', async () => /\?mate=\d{6}$/.test((await link.textContent()) || '') && (await link.textContent()) !== url.href);
+  await until('a new link', async () => /\?mate=[0-9a-f]{32}$/.test((await link.textContent()) || '') && (await link.textContent()) !== second);
   await until('the phone stops', async () => /^Je tweede scherm is gestopt/.test(await ph.page.evaluate(() => document.getElementById('note').textContent)));
   await k.page.keyboard.press('Escape');
-  console.log('ok  a phone beside the laptop: the numbers, the call, no place; the same link until a new one');
+  console.log('ok  a phone beside the laptop: the numbers, the call, no place; a link that works once, and a phone that comes back');
 
   // A club whose host is away: who comes first stands in, for the ride,
   // but its time, the list and riding along are the club's own.

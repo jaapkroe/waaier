@@ -1508,13 +1508,14 @@ func TestLinkedGroups(t *testing.T) {
 }
 
 // A second screen: a phone beside the laptop, with the key the rider got.
-// It hears the room and works the rider's call; it takes no place.
+// It hears the room and works the rider's call; it takes no place. The key
+// of the link works once: the phone has one of its own to come back with.
 func TestSecondScreen(t *testing.T) {
 	s, _ := serve(t)
 	a, _ := enter(t, s, "", "", jaap, "Jaap")
 	a.say(`{"t":"mate"}`)
 	key := a.until("a key", func(v *view) bool { return v.T == "mate" }).Key
-	if len(key) != 6 || strings.Trim(key, "0123456789") != "" {
+	if len(key) != 32 || strings.Trim(key, "0123456789abcdef") != "" {
 		t.Fatalf("key %q", key)
 	}
 	bad := dial(t, s)
@@ -1524,10 +1525,21 @@ func TestSecondScreen(t *testing.T) {
 	}
 	m := dial(t, s)
 	m.say(`{"t":"join","code":"` + strings.ToLower(a.code) + `","mate":"` + key + `"}`)
-	if v := m.until("joined", func(v *view) bool { return v.T == "joined" || v.T == "error" }); v.T != "joined" || v.You != a.me {
-		t.Fatalf("%s %s %s", v.T, v.Code, v.You)
+	v := m.until("joined", func(v *view) bool { return v.T == "joined" || v.T == "error" })
+	if v.T != "joined" || v.You != a.me || len(v.Key) != 32 || v.Key == key {
+		t.Fatalf("%s %s %s %s", v.T, v.Code, v.You, v.Key)
+	}
+	own := v.Key
+	next := a.until("a new link", func(v *view) bool { return v.T == "mate" }).Key
+	if next == key || len(next) != 32 {
+		t.Errorf("the link %q, after %q", next, key)
 	}
 	m.until("the room", func(v *view) bool { return v.T == "room" && len(v.Room.Riders) == 1 })
+	used := dial(t, s)
+	used.say(`{"t":"join","code":"` + a.code + `","mate":"` + key + `"}`)
+	if v := used.until("no", func(v *view) bool { return v.T == "error" }); v.Code != "mate" {
+		t.Errorf("the link once more: %s", v.Code)
+	}
 	m.say(`{"t":"plan","plan":{"mode":"ride"}}`) // not a rider: nothing but the call
 	m.say(`{"t":"remote","op":"kick"}`)
 	m.say(`{"t":"remote","op":"mic"}`)
@@ -1539,10 +1551,17 @@ func TestSecondScreen(t *testing.T) {
 	if v := m.until("the numbers", func(v *view) bool { return v.T == "pack" }); v.R[0][0] != a.me {
 		t.Errorf("pack %v", v.R)
 	}
-	// Asked again, to see the link: the same key, the screen goes on.
+	// Asked again, to see the link: the new one, and the screen goes on;
+	// its connection lost, it comes back with its own key.
 	a.say(`{"t":"mate"}`)
-	if v := a.until("the key", func(v *view) bool { return v.T == "mate" }); v.Key != key {
-		t.Errorf("a key of %s, not %s", v.Key, key)
+	if v := a.until("the key", func(v *view) bool { return v.T == "mate" }); v.Key != next {
+		t.Errorf("a key of %s, not %s", v.Key, next)
+	}
+	m.conn.CloseNow()
+	m = dial(t, s)
+	m.say(`{"t":"join","code":"` + a.code + `","mate":"` + own + `"}`)
+	if v := m.until("back", func(v *view) bool { return v.T == "joined" || v.T == "error" }); v.T != "joined" || v.Key != own {
+		t.Fatalf("back: %s %s", v.T, v.Code)
 	}
 	m.say(`{"t":"remote","op":"cam"}`)
 	a.until("remote", func(v *view) bool { return v.T == "remote" && v.Op == "cam" })
@@ -1550,6 +1569,9 @@ func TestSecondScreen(t *testing.T) {
 	a.say(`{"t":"mate","new":true}`)
 	m.until("gone", func(v *view) bool { return v.T == "error" && v.Code == "gone" })
 	key = a.until("a key", func(v *view) bool { return v.T == "mate" }).Key
+	if key == next {
+		t.Error("the same link")
+	}
 	n := dial(t, s)
 	n.say(`{"t":"join","code":"` + a.code + `","mate":"` + key + `"}`)
 	n.until("joined", func(v *view) bool { return v.T == "joined" })

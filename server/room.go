@@ -210,7 +210,8 @@ type rider struct {
 	pos    []float64
 	posAt  time.Time
 	fresh  bool
-	mate   string  // the key of this rider's second screen (mate.go)
+	mate   string  // the key of this rider's second screen, in a link (mate.go)
+	mateR  string  // ... the key it came in with, for when it comes back
 	mateC  *client // ... and that screen
 	talk   float64 // messages they may still send in a row (talks)
 	talkAt time.Time
@@ -720,10 +721,12 @@ func (c *client) handle(m *message) {
 	case "mate": // the key for a second screen, a phone beside the laptop; new: a new one, which ends the old
 		if p.mate == "" || m.New {
 			p.mate = mateKey()
+		}
+		if m.New {
 			if p.mateC != nil {
 				p.mateC.fail("gone")
-				p.mateC = nil
 			}
+			p.mateC, p.mateR = nil, ""
 		}
 		c.send(map[string]string{"t": "mate", "key": p.mate})
 		return

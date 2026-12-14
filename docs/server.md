@@ -7,8 +7,8 @@ says what a message is.
 | From the phone | |
 |---|---|
 | `join {code, key, person, rider, as, new, own}` | into a room, by its code or a club's name; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes; `new`: no, someone new. `own`: the host's key of a club of `CLUBS` (below); a wrong one counts as a wrong code |
-| `join {code, mate}` | as a rider's second screen, with the key they got (`mate`); no rider, no place |
-| `mate {new}` | the key for a second screen of this rider: answered with `mate {key}`, the same each time; `new`: a new key, which ends the old screen |
+| `join {code, mate}` | as a rider's second screen, with the key they got (`mate`), or the one it got itself when it came in with that (`joined`); no rider, no place |
+| `mate {new}` | the key for a second screen of this rider: answered with `mate {key}`, the same each time until a screen comes in with it; `new`: a new key, which ends the screen |
 | `remote {op}` | from a second screen: `mic`, `cam`, `call` or `hangup`, passed on to the rider's own screen as `remote {op}`; a second screen may send nothing else |
 | `me {rider}` | name, FTP (`est` when it is a guess), maximum heart rate (`hrest` when it is a guess, from the age) and threshold heart rate (`lthr`), colour, trainer ready, `own`: the rider's own level in a workout on top of the coach's, as far as the coach allows (`clock.own`; 0: as planned), `watch`: watches or coaches, no place on the road (when there is room for that). No weight |
 | `plan`, `route`, `coach {id}`, `start`, `stop` | host or coach. `coach` hands the role over, or with no `id` takes it away; one who stands in for the host, or coaches for now, only while the coach is away, and for so long (also to themselves) |
@@ -33,7 +33,7 @@ says what a message is.
 
 | To the phone | |
 |---|---|
-| `joined` | your place, its key, the STUN and TURN servers (below); a second screen gets `mate` and the rider's place in `you` |
+| `joined` | your place, its key, the STUN and TURN servers (below); a second screen gets `mate`, the rider's place in `you` and in `key` a key of its own to come back with |
 | `away {away}` | before a place: riders who are away have your name. Is one you? Join again with `as` or `new` |
 | `wait`, `seat {code, key, d}` | your question for a place is asked; yes: join with that key, and ride on from `d` metres |
 | `room` | everything about the room, after every change; a place someone asks for has their name in `ask`; a club's room has its name in `club`, and its ride each week in `when`; `open` when it is on the list of open rides; `follows`, the code of the room it rides along with; `trail`, the rooms that ride along with this one (`club` or `host`, and `riders`); `out`, who was put out (`id`, `name`); `stands`, in a club, the host and coach who only stand in; `done`, the places that went during the ride or after it, or watch now, with their times (`id`, `name`, `color`, `est`, `times`), for its result, until the next starts; `sums`, the riders' own numbers of the last ride (`sum`), with whose they are (`id`, `name`, `color`, `ftp`, `est`, `maxhr`), until the next starts |
@@ -143,10 +143,14 @@ a second). When it closes, the others go their own way; a code given for
 `follow` counts as one for `join` against guessing.
 
 **A second screen.** A rider on a laptop can have a phone beside it, for
-the numbers in large and the call (`mate`). The key is six digits, the
-same each time it is asked for until the rider asks a new one, and
-counts as a code against guessing; the link to it is the room's address
-with `?mate=<key>`. The phone takes no place and is not seen by the
+the numbers in large and the call (`mate`). The key is 16 random bytes in
+hex, the same each time it is asked for until a phone comes in with it;
+the link to it is the room's address with `?mate=<key>`. A link is shared,
+and kept in histories and logs, so it works once: the phone that comes in
+with it gets a key of its own to come back with after a lost connection
+or a reload (`joined {key}`; the app keeps it in the tab, not in the
+address), and the rider a new link (`mate {key}`). A wrong key counts as a
+code against guessing. The phone takes no place and is not seen by the
 others: it hears what everyone in the room hears (`room`, `route`, `pack`,
 the rider's own numbers among them), and can only switch the rider's call
 on the laptop on and off (`remote`). One for each rider: a new key, or

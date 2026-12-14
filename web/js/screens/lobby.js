@@ -634,7 +634,8 @@ function calendar(r) {
 }
 
 // A second screen: a link with a key, for this rider alone; the same each
-// time the sheet opens, until a new one, which ends the old.
+// time the sheet opens, until a phone opens it (then the server sends a new
+// one), or a new one is asked, which ends the phone.
 function mateSheet() {
   let key = '';
   let redraw = null;
@@ -653,8 +654,8 @@ function mateSheet() {
       h('p', { class: 'hint' }, T('Wie de link heeft, ziet je getallen en zet je microfoon en camera aan en uit: deel hem alleen met jezelf.',
         'Whoever has the link sees your numbers and switches your microphone and camera: share it only with yourself.')),
       key && btn(T('Nieuwe link', 'New link'), () => { key = ''; draw(); net.send({ t: 'mate', new: true }); }, { cls: 'wide quiet' }),
-      h('p', { class: 'hint' }, T('Een nieuwe link maakt de oude ongeldig: de telefoon die hem nu gebruikt, stopt.',
-        'A new link ends the old one: the phone that uses it now stops.')),
+      h('p', { class: 'hint' }, T('Een link werkt één keer: de telefoon die hem opent, blijft verbonden, en hier staat dan een nieuwe. Nieuwe link stopt die telefoon.',
+        'A link works once: the phone that opens it stays connected, and a new one shows here. New link stops that phone.')),
     ];
   });
 }
