@@ -64,9 +64,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // A club she rides with, under Meedoen on the home screen.
   const r = await rider(b, 'Wilhelmina', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { width, height, set: { clubs: [{ name: 'wtc-de-waaier', when: { day: 4, min: 1170 } }] } });
   const { page } = r;
-  // Each size a home of its own, as one address names at most five clubs:
-  // the server takes the address a proxy on this machine names.
-  await r.ctx.setExtraHTTPHeaders({ 'X-Forwarded-For': `10.0.0.${Object.keys(SIZES).indexOf(size) + 1}` });
+  // Each size a home of its own, as one network (an IPv4 /24) names at most
+  // five clubs: the server takes the address a proxy on this machine names.
+  await r.ctx.setExtraHTTPHeaders({ 'X-Forwarded-For': `10.0.${Object.keys(SIZES).indexOf(size) + 1}.1` });
   page.on('dialog', d => d.accept());
   const look = async (p, screen) => {
     await sleep(350);
