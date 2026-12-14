@@ -55,14 +55,17 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   In My rides: time, distance and work by week and by month, fitness, fatigue
   and form over the weeks, your FTP over time, and your records of power and
   of each road. To Strava, intervals.icu or your own Endurain, with a tap or by
-  itself after each ride, with a few lines about it (the route or workout, how
-  many rode along, the power and the TSS); or as a FIT file that you put on
+  itself after each ride (a ride on the demo trainer only with a tap). Strava
+  and intervals.icu get a few lines about it (the route or workout, how many
+  rode along, the power and the TSS); Endurain gets its name only, as a key
+  that may only upload cannot add more. Or as a FIT file that you put on
   Strava or import at Garmin Connect yourself (Garmin has no other way in: a
   ride that counts for the training load comes only through Garmin's partner
-  API, which a server anyone can run cannot use). The workout of
-  today on your intervals.icu calendar is ready to ride. Rides stay on your
-  device: keep them all in one file and put it back on another device, where
-  they join the rides there, none twice; or take them all out as FIT files.
+  API, which a server anyone can run cannot use). Today's bike workout on
+  your intervals.icu calendar is ready to ride; a run or a swim there stays
+  out. Rides stay on your device: keep them all in one file and put it back
+  on another device, where they join the rides there, none twice; or take
+  them all out as FIT files.
 
 ## What it runs on
 
@@ -134,7 +137,8 @@ ghcr.io, its `image:` line can take its place.
     docker compose -f deploy/compose.yaml up -d --build
 
 **Settings.** Street photos, Strava, Endurain (yours, and with
-`ENDURAIN_OPEN=1` each rider's own), intervals.icu (on unless
+`ENDURAIN_OPEN=1` each rider's own, which makes the server a narrow relay:
+[docs/server.md](docs/server.md)), intervals.icu (on unless
 `INTERVALS_ICU=off`), TURN, STUN, Google and the rest are optional, in
 `~/.config/waaier.env` ([the example](deploy/waaier.env.example)).
 With podman, the Strava and TURN secrets are podman secrets ([the
