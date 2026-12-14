@@ -272,8 +272,13 @@ try {
   const you = p => peek(p, '(app, net) => net.you');
   const other = await tab();
   const two = await you(other);
+  // Its own level too, as far as the coach allows (1% still).
+  const ownOf = () => peek(other, `(app, net) => net.room.riders.find(r => r.id === '${two}')?.own || 1`);
+  await other.evaluate(async () => (await import('/js/session.js')).setOwn(1.01));
+  await until('its own level', async () => (await ownOf()) === 1.01);
   await other.reload();
   await until('the reload in its place', async () => (await peek(other, '(app, net) => net.online')) && (await you(other)) === two);
+  await until('and its own level', async () => (await ownOf()) === 1.01);
   const copy = await tab(await c.page.evaluate(() => sessionStorage.getItem('waaier.seat')));
   const three = await you(copy);
   assert.equal(new Set([ids.Bram, two, three]).size, 3, 'three tabs, three places');

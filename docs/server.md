@@ -161,6 +161,7 @@ the watts in the overview, only to who leads.
 
 **Places and roles.** A place is a tab's: its key is in the tab's
 `sessionStorage`, so two tabs are two riders and a reload keeps its place.
+The rider's own level in a workout is kept there too, and sent again in `me`.
 The person is the browser's: a random key in `localStorage`, the same in
 every tab, never shown to the others. A tab that was closed and opened
 again has no place key, and gets the place of its person that is away. A

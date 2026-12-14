@@ -28,10 +28,15 @@ export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 // threshold heart rate for a ceiling of it; watch: no place on the road.
 export const profile = () => ({ name: me.name || '?', ftp: myFtp(), est: !me.ftp, maxhr: myMaxHr(), lthr: myLthr(), color: me.color, ready: sensors.ready, ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
 // My own level in a group's workout, a little above or below the coach's,
-// as far as the coach allows: in this room only.
-let own = { code: '', x: 1 };
+// as far as the coach allows: in this room only. The tab keeps it, as it
+// keeps its place, so a reload in the ride keeps it too.
+let own = (() => { try { return JSON.parse(sessionStorage.getItem('waaier.own')) || { code: '', x: 1 }; } catch { return { code: '', x: 1 }; } })();
 export const myOwn = () => (own.code && own.code === net.code ? own.x : 1);
-export const setOwn = x => { own = { code: net.code, x }; net.profile(profile()); };
+export const setOwn = x => {
+  own = { code: net.code, x };
+  try { sessionStorage.setItem('waaier.own', JSON.stringify(own)); } catch { /* not kept */ }
+  net.profile(profile());
+};
 
 export class Session {
   // plan: {workout, route, even, together, bots}; route: unpacked, or null for the open road.

@@ -1482,8 +1482,11 @@ func TestOwnLevel(t *testing.T) {
 	own("1.2")
 	mine("5% at most", func(x, l float64) bool { return x == 1.05 && l == ownLimit })
 	b.say(`{"t":"clock","op":"own","x":0.1}`) // not hers
+	b.said()
+	own("0.9")
+	mine("still 5%", func(x, l float64) bool { return x == 0.95 && l == ownLimit })
 	a.say(`{"t":"clock","op":"own","x":0.02}`)
-	mine("2% now", func(x, l float64) bool { return x == 1.02 && l == 0.02 })
+	mine("2% now", func(x, l float64) bool { return x == 0.98 && l == 0.02 })
 	a.say(`{"t":"clock","op":"own","x":0}`)
 	mine("none", func(x, l float64) bool { return x == 0 && l == 0 })
 	own("0.9")
