@@ -224,9 +224,15 @@ try {
   await until('the same workout', async () => (await peek(k.page, '(app, net) => net.room.plan.workout?.name')) === (await peek(o.page, '(app, net) => net.room.plan.workout?.name')));
   await shot(k, 'follow-lobby');
   await shot(o, 'lead-lobby');
-  for (const r of [o, m, k]) await demo(r.page);
+  // Mila rides without a trainer, in a browser without Bluetooth: she is
+  // not sent to a button that is not there.
+  for (const r of [o, k]) await demo(r.page);
   await o.page.getByRole('button', { name: /Start de rit/ }).click();
   await until('both ride', () => peek(k.page, '(app) => app.session?.elapsed > 1'));
+  const noteOf = r => r.page.evaluate(() => document.getElementById('note').textContent);
+  await until('Mila told', async () => /^Geen trainer verbonden: je staat stil op de weg\. Deze browser kan geen trainer verbinden; wat wel werkt/.test(await noteOf(m)));
+  assert.equal(await m.page.getByRole('button', { name: 'Trainer verbinden' }).count(), 0, 'no button to connect one');
+  await shot(m, 'no-trainer');
   assert.equal(await peek(k.page, '(app, net) => net.room.clock.at'), await peek(o.page, '(app, net) => net.room.clock.at'), 'one clock');
   assert.ok(!(await peek(k.page, '(app) => app.session.leads')), 'Bram leads');
   await o.page.getByRole('button', { name: 'Stop', exact: true }).click();
@@ -333,6 +339,7 @@ try {
   await sv.page.getByRole('radio', { name: 'Training' }).click();
   await sv.page.getByRole('button', { name: /Start de rit/ }).click();
   await until('she coaches from the side', () => peek(sv.page, '(app, net) => net.room.riders.find(r => r.id === net.you)?.watch && app.session?.watching'));
+  await until('and is told so', async () => /^Geen trainer, dus je coacht vanaf de kant: .* Deze browser kan geen trainer verbinden/.test(await noteOf(sv)));
   await sv.page.locator('.cboard').waitFor();
   assert.equal(await sv.page.locator('.dash').isVisible(), false, 'no numbers of her own');
   await until('the next step as a share of the FTP', async () => /daarna [\d:]+ op \d+%/.test(await sv.page.locator('.plan').innerText()));

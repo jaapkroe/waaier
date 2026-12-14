@@ -704,15 +704,22 @@ export function rideScreen(app) {
     if (s.wait > 0) count.textContent = Math.ceil(s.wait);
     else if (count.textContent) {
       count.textContent = '';
+      // Without a trainer: the button below connects one, when there is one
+      // (acts); else a trainer is on its way, or the browser has no Bluetooth.
+      const fix = !supported() ? T('Deze browser kan geen trainer verbinden; wat wel werkt, staat bij Trainer verbinden op het beginscherm.',
+        'This browser cannot connect a trainer; what does work is under Connect your trainer on the home screen.')
+        : sensors.slots.trainer ? T('Trap even, dan wordt je trainer wakker.', 'Pedal to wake your trainer up.') : '';
       if (s.watching) {
-        note(app.sideline ? T('Geen trainer, dus je coacht vanaf de kant: hier zie je ieders getallen. Verbind je trainer om toch mee te fietsen.',
-          'No trainer, so you coach from the side: here you see everyone’s numbers. Connect your trainer to ride along after all.')
+        note(app.sideline ? T('Geen trainer, dus je coacht vanaf de kant: hier zie je ieders getallen. ',
+          'No trainer, so you coach from the side: here you see everyone’s numbers. ')
+          + (sensors.ready ? T('Fiets mee met de knop onderaan.', 'Ride along with the button below.')
+            : fix || T('Verbind je trainer om toch mee te fietsen.', 'Connect your trainer to ride along after all.'))
           : s.leads ? T('Je leidt de training zonder fiets: hier zie je ieders getallen. Op De weg volg je de groep.',
             'You lead the workout without a bike: here you see everyone’s numbers. On The road you follow the group.')
             : T('Je kijkt mee zonder fiets: de weg volgt de groep.', 'You watch without a bike: the road follows the group.'), { ms: 8000 });
       } else if (!sensors.ready) {
-        note(T('Geen trainer verbonden: je staat stil op de weg. Verbind hem met de knop onderaan.',
-          'No trainer connected: you stand still on the road. Connect it with the button below.'), { ms: 6000 });
+        note(T('Geen trainer verbonden: je staat stil op de weg. ', 'No trainer connected: you stand still on the road. ')
+          + (fix || T('Verbind hem met de knop onderaan.', 'Connect it with the button below.')), { ms: 6000 });
       }
       // A guessed FTP, and what the trainer follows: one after the other.
       // A trainer that only measures follows nothing: you shift yourself.
