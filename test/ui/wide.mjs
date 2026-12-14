@@ -10,11 +10,23 @@ try {
   const r = await rider(b, 'Jaap', { ftp: 250 }, { set: { wideSaid: false, solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
   const { page } = r;
   await demo(page);
+  // While the 3D world builds, a bar says how far it is; built, it goes.
+  await page.evaluate(() => {
+    window.bar = { seen: 0, most: 0 };
+    new MutationObserver(() => {
+      const el = document.querySelector('.loading');
+      if (el) { window.bar.seen++; window.bar.most = Math.max(window.bar.most, +el.getAttribute('aria-valuenow')); }
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-valuenow'] });
+  });
   await page.getByRole('button', { name: /Alleen rijden/ }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   // The first ride with others: once, how to get it.
   await until('the tip', () => page.evaluate(() => /^Tik op het beeld voor een wijd beeld/.test(document.getElementById('note').textContent)), 15000);
   await until('the 3D world', () => page.evaluate(() => !!document.querySelector('canvas.world3d') && !!document.querySelector('canvas.world').riders), 30000);
+  await until('the bar gone', () => page.evaluate(() => !document.querySelector('.loading')), 10000);
+  const bar = await page.evaluate(() => window.bar);
+  assert.ok(bar.seen > 0 && bar.most === 100, `the bar while it built, to 100%: ${JSON.stringify(bar)}`);
+  console.log('ok  a bar while the 3D world builds, full when it is built, and then gone');
   // Held still: me at 150 m, one just ahead, one 40 m behind.
   await peek(page, app => {
     const s = app.session;
