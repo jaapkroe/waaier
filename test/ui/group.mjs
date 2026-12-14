@@ -161,9 +161,17 @@ try {
   await sleep(1200);
   await shot(who, 'attack-' + name);
   assert.match(await who.page.locator('.race').innerText(), /^1e van 3\n/, 'the place, on the bike');
-  // The gap to each of the others, in seconds and metres; no targets to set
+  // The gap to each of the others, in seconds and metres: the metres left
+  // out only when less than 5 m apart (slow, up a hill). No targets to set
   // on a ride without a workout.
-  await until('the gaps to both', async () => (await a.page.locator('.race .gap').allTextContents()).filter(t => /^(Sanne|Bram)(in (het|je) wiel|\d+ s( · [\d,]+ k?m)?)$/.test(t)).length === 2, 5000);
+  const apart = () => peek(a.page, `async (app) => {
+    const { gaps } = await import('/js/engine/race.js');
+    const all = app.session.racers;
+    const m = Object.fromEntries(gaps(all.find(o => o.me), all.filter(o => !o.me), app.session.since).map(o => [o.name, o.m]));
+    return [...document.querySelectorAll('.race .gap')].map(g => [g.textContent, m[g.querySelector('b').textContent]]);
+  }`);
+  await until('the gaps to both', async () => (await apart()).filter(([t, m]) => /^(Sanne|Bram)(in (het|je) wiel|\d+ s · [\d,]+ k?m)$/.test(t)
+    || (/^(Sanne|Bram)\d+ s$/.test(t) && m < 8)).length === 2, 5000);
   assert.equal(await s.page.getByRole('button', { name: 'Extra doelen' }).count(), 0, 'no targets without a workout');
   await until('the yellow ring for who is in front', () => a.page.evaluate(n => document.querySelector('.tile.first')?.textContent.includes(n === 'Jaap' ? 'Jij' : n), name), 5000);
 
