@@ -53,6 +53,7 @@ type hub struct {
 	conns  map[string]int
 	made   map[string]int // rooms still there, by the address and network that opened them (room.by)
 	misses map[string][]time.Time
+	also   []func(time.Time) // what else tidy tidies: an own Endurain's allowances
 
 	lmu     sync.Mutex // the list of open rides, as last made (list): taken before a room's lock
 	listAt  time.Time
@@ -284,6 +285,9 @@ func (h *hub) tidy(now time.Time) {
 		if now.Sub(m[len(m)-1]) > missesPer {
 			delete(h.misses, k)
 		}
+	}
+	for _, f := range h.also {
+		f(now)
 	}
 }
 

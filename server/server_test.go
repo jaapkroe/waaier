@@ -741,6 +741,23 @@ func TestEndurain(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("Endurain got\n%s", strings.Join(got, "\n"))
 	}
+	// A redirect, of whoever is on the way to an http:// ENDURAIN_URL, takes
+	// the rider's key nowhere.
+	elsewhere := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("the key went to %s: %q", r.URL, r.Header.Get("X-API-Key"))
+	}))
+	defer elsewhere.Close()
+	away := httptest.NewServer(http.RedirectHandler(elsewhere.URL+"/steal", http.StatusFound))
+	defer away.Close()
+	mux = http.NewServeMux()
+	(&endurain{base: away.URL}).routes(mux)
+	s2 := httptest.NewServer(mux)
+	defer s2.Close()
+	req, _ := http.NewRequest("GET", s2.URL+"/api/endurain/check", nil)
+	req.Header.Set("X-API-Key", key)
+	if res, err := http.DefaultClient.Do(req); err != nil || res.StatusCode != 302 {
+		t.Errorf("redirected: %v %v", res.StatusCode, err)
+	}
 }
 
 // The roles are a person's: a coach or host who was away for longer than

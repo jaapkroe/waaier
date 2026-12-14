@@ -142,7 +142,7 @@ func TestOwnEndurain(t *testing.T) {
 		"100.64.0.1": false, "0.0.0.0": false, "0.1.2.3": false, "224.0.0.1": false, "255.255.255.255": false, "240.0.0.1": false,
 		"198.18.0.1": false, "::1": false, "::": false, "fe80::1": false, "fc00::1": false, "fd12:3456::1": false, "ff02::1": false,
 		"::ffff:127.0.0.1": false, "::ffff:10.0.0.1": false, "64:ff9b::7f00:1": false, "2002:7f00:1::1": false, "2001:db8::1": false,
-		"::127.0.0.1": false, "fec0::1": false,
+		"::127.0.0.1": false, "fec0::1": false, "::ffff:0:7f00:1": false, "::ffff:0:a00:1": false, "192.88.99.1": false,
 	} {
 		if public(netip.MustParseAddr(a)) != want {
 			t.Errorf("public(%s) is not %v", a, want)
@@ -268,8 +268,26 @@ func TestOwnEndurain(t *testing.T) {
 	}
 	lim.busy = ownBusy
 	tooMany("too many under way")
-	if lim.busy = 0; ask(lim, "https://mine.example.org", key) != 200 || lim.busy != 0 {
+	if lim.busy = 0; ask(lim, "https://mine.example.org", key) != 200 || lim.busy != 0 || len(lim.busyBy) != 0 {
 		t.Errorf("done, yet %d under way", lim.busy)
+	}
+	lim.busyBy["2001:db8:1::/56"] = ownIP
+	from = "2001:db8:1:4::1"
+	tooMany("too many under way of one /56")
+	delete(lim.busyBy, "2001:db8:1::/56")
+	// A home with a /56 has more /64s: twice as many for all of them.
+	for i := range ownBurst - 2 {
+		from = fmt.Sprintf("2001:db8:1:%x::1", 0x10+i)
+		if s := ask(lim, "https://mine.example.org", key); s != 200 {
+			t.Fatalf("request %d from %s: %d", i, from, s)
+		}
+	}
+	from = "2001:db8:1:ff::1"
+	tooMany("one /56")
+	// Who has all again is not kept.
+	lim.tidy(time.Now().Add(ownBurst*ownEvery + time.Second))
+	if len(lim.left) != 0 {
+		t.Errorf("kept: %v", lim.left)
 	}
 
 	// This machine's own networks are not the internet to it: its public

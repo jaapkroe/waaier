@@ -26,18 +26,20 @@ type endurain struct {
 	who  func(*http.Request) string // the address asking (clientIP), for the limits on a rider's own
 	up   *gate                      // uploads under way
 
-	mu   sync.Mutex
-	left map[string]allowance // per address, an IPv6 /64: what it may still ask of an Endurain of its own
-	busy int                  // such requests under way, of everyone
+	mu     sync.Mutex
+	left   map[string]allowance // per address, an IPv6 /64 and its /56: what it may still ask of an Endurain of its own
+	busy   int                  // such requests under way, of everyone,
+	busyBy map[string]int       // ... and of one address, an IPv6 /56
 }
 
 // An Endurain a rider names makes this server ask a host it does not know:
 // so not too often, nor too much at once. One ride is a check, an upload
 // and its job followed, at most 32 requests.
 const (
-	ownBurst = 40               // requests one address may make at once
-	ownEvery = 15 * time.Second // ... and one more each this long
-	ownBusy  = 8                // under way at once, of everyone
+	ownBurst = 40               // requests one address (an IPv6 /64) may make at once,
+	ownEvery = 15 * time.Second // ... and one more each this long; an IPv6 /56, a home's, twice that
+	ownBusy  = 8                // under way at once, of everyone,
+	ownIP    = 2                // ... and of one address (an IPv6 /56): it does not hold them all
 )
 
 type allowance struct {
@@ -79,7 +81,8 @@ var hostName = regexp.MustCompile(`^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?
 // netip methods in public know.
 var apart = func() (out []netip.Prefix) {
 	for _, p := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24",
-		"203.0.113.0/24", "240.0.0.0/4", "::/96", "64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/32", "2001:db8::/32", "2002::/16", "fec0::/10"} {
+		"203.0.113.0/24", "240.0.0.0/4", "192.88.99.0/24", "::/96", "::ffff:0:0:0/96", "64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/32",
+		"2001:db8::/32", "2002::/16", "fec0::/10"} {
 		out = append(out, netip.MustParsePrefix(p))
 	}
 	return out
@@ -87,7 +90,8 @@ var apart = func() (out []netip.Prefix) {
 
 // public: an address on the internet, not one of this machine or of the
 // networks around it: no loopback, private, link-local, shared (CGNAT),
-// unique local, multicast, nor one that wraps an IPv4 address.
+// unique local, multicast, nor one that wraps an IPv4 address. A NAT64 of
+// a prefix of its network's own wraps one unseen: docs/server.md.
 func public(a netip.Addr) bool {
 	a = a.Unmap()
 	if !a.IsGlobalUnicast() || a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsMulticast() || a.IsUnspecified() {
@@ -131,6 +135,10 @@ func guard(_, address string, _ syscall.RawConn) error {
 	}
 	return nil
 }
+
+// toOurs reaches the server's own Endurain (ENDURAIN_URL): as upstream, but
+// a redirect is not followed, as it would take the rider's key along.
+var toOurs = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 // outward reaches a rider's own Endurain: public addresses on port 443 only,
 // through no proxy (that would be the address checked), no redirect followed,
@@ -221,15 +229,18 @@ func (e *endurain) pass(w http.ResponseWriter, r *http.Request, method, path, ki
 			http.Error(w, "not an https address", http.StatusBadRequest)
 			return
 		}
-		if !e.take(e.who(r)) {
+		ip := e.who(r)
+		if !e.take(ip) {
 			w.Header().Set("Retry-After", "60")
 			http.Error(w, "too many requests to an Endurain of your own", http.StatusTooManyRequests)
 			return
 		}
-		defer e.done()
+		defer e.done(ip)
 	} else if base == "" {
 		http.Error(w, "no Endurain", http.StatusNotFound)
 		return
+	} else {
+		client = toOurs // the key goes to no other host
 	}
 	req := request(r, method, base+path, body)
 	req.Header.Set("X-API-Key", key)
@@ -263,40 +274,59 @@ func (e *endurain) pass(w http.ResponseWriter, r *http.Request, method, path, ki
 func (e *endurain) take(ip string) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if a, err := netip.ParseAddr(ip); err == nil && !a.Unmap().Is4() {
-		p, _ := a.Prefix(64)
-		ip = p.String()
-	}
 	now := time.Now()
 	if e.left == nil {
-		e.left = map[string]allowance{}
+		e.left, e.busyBy = map[string]allowance{}, map[string]int{}
 	}
-	a, ok := e.left[ip]
-	if !ok {
-		a = allowance{ownBurst, now}
-	}
-	a.n = min(ownBurst, a.n+now.Sub(a.at).Seconds()/ownEvery.Seconds())
-	a.at = now
-	if a.n < 1 || e.busy >= ownBusy {
-		e.left[ip] = a
+	one, home := netOf(ip, 32, 64), netOf(ip, 32, 56)
+	a, b := e.fill(one, ownBurst, ownEvery, now), e.fill(home, 2*ownBurst, ownEvery/2, now)
+	if a.n < 1 || b.n < 1 || e.busy >= ownBusy || e.busyBy[home] >= ownIP {
 		return false
 	}
-	a.n--
-	e.left[ip] = a
+	e.left[one] = allowance{a.n - 1, now}
+	if home != one {
+		e.left[home] = allowance{b.n - 1, now}
+	}
 	e.busy++
-	// Who has all again need not be kept.
+	e.busyBy[home]++
 	if len(e.left) > 256 {
-		for k, x := range e.left {
-			if now.Sub(x.at) > ownBurst*ownEvery {
-				delete(e.left, k)
-			}
-		}
+		e.forget(now)
 	}
 	return true
 }
 
-func (e *endurain) done() {
+// fill: what this address or network may still ask, now.
+func (e *endurain) fill(k string, most float64, every time.Duration, now time.Time) allowance {
+	a, ok := e.left[k]
+	if !ok {
+		return allowance{most, now}
+	}
+	a.n = min(most, a.n+now.Sub(a.at).Seconds()/every.Seconds())
+	e.left[k] = a
+	return a
+}
+
+// tidy, once a minute (hub.tidy): who has all again is not kept.
+func (e *endurain) tidy(now time.Time) {
 	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.forget(now)
+}
+
+func (e *endurain) forget(now time.Time) {
+	for k, x := range e.left {
+		if now.Sub(x.at) > ownBurst*ownEvery { // a /56 too: twice as much, twice as fast
+			delete(e.left, k)
+		}
+	}
+}
+
+func (e *endurain) done(ip string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	e.busy--
-	e.mu.Unlock()
+	home := netOf(ip, 32, 56)
+	if e.busyBy[home]--; e.busyBy[home] <= 0 {
+		delete(e.busyBy, home)
+	}
 }

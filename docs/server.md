@@ -342,8 +342,8 @@ with no path, query or user in it; each connection is checked as it is made,
 on the address the name led to, which must be on the internet: not loopback,
 private (10/8, 172.16/12, 192.168/16, fc00::/7), link-local (169.254/16,
 fe80::/10), shared (100.64/10), multicast, or a block set apart (0/8,
-192.0.0/24, the documentation blocks, 198.18/15, 240/4, NAT64 and 6to4,
-which wrap IPv4 addresses), nor in a network of this machine's own
+192.0.0/24, the documentation blocks, 198.18/15, 240/4, 192.88.99/24, NAT64,
+6to4 and IPv4-translated ::ffff:0:0:0/96, which wrap IPv4 addresses), nor in a network of this machine's own
 interfaces: its own public address, or a home network of global IPv6
 addresses behind a router's firewall, is in reach of the server but need not
 be of the internet. A name that leads elsewhere tomorrow is checked again
@@ -356,10 +356,20 @@ reaches it can have it ask any https host on the internet for those three
 paths, and read the status and up to 1 MiB of the answer. That is why it is
 off unless you switch it on, and why it is held in: one address (an IPv6
 /64 counts as one) may ask 40 at once and then one more each 15 s (a ride is
-a check, an upload and its job followed, at most 32), and 8 such requests at
-most are under way at once, of everyone. Past that the answer is a 429 with
-`Retry-After`; the server's own `ENDURAIN_URL` is not counted. An Endurain on
-the same network as the server goes in as `ENDURAIN_URL` instead.
+a check, an upload and its job followed, at most 32), an IPv6 /56, a home's,
+twice that; 8 such requests at most are under way at once, of everyone, and
+2 of one address (an IPv6 /56). Past that the answer is a 429 with
+`Retry-After`; the server's own `ENDURAIN_URL` is not counted. What an
+address may still ask is kept until it has all again, 10 minutes at most.
+An Endurain on the same network as the server goes in as `ENDURAIN_URL`
+instead. A server on an IPv6-only host behind a NAT64 of a prefix of its
+network's own (not 64:ff9b::/96) cannot see that an address wraps one of
+the IPv4 networks around it: there, leave `ENDURAIN_OPEN` off.
+
+The server's own `ENDURAIN_URL` is asked as it is: no redirect is followed
+there either, as it would take the rider's key to another host. An
+`http://` address there is for a network you trust: the key goes in the
+clear.
 
 **intervals.icu.** Riders can send rides to intervals.icu, and ride the
 workouts on their calendar there. The server passes four requests on, to

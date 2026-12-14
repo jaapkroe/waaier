@@ -18,8 +18,9 @@ toestel. Wij zien ze niet. Je wist ze met de sitegegevens van je browser.
 **De server** bewaart niets op schijf en houdt geen toegangslog bij. Een
 groep bestaat alleen in zijn geheugen: een lege groep sluit na 15 minuten,
 een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook alleen in
-zijn geheugen, verbindingen en verkeerde codes per IP-adres, die laatste 10
-minuten lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
+zijn geheugen, per IP-adres de verbindingen, de groepen die het opende en
+de ritten die het verstuurt, zolang die er zijn, en verkeerde codes en
+vragen aan een eigen Endurain 10 minuten lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
 [zo lang] / bewaart niets.] Je browser stuurt een willekeurig nummer mee,
 zodat je bij terugkomst je plek en je rol (host, coach) terugkrijgt en wie
 uit de groep is gezet er niet meer in komt; de groep houdt het vast zolang
@@ -98,8 +99,10 @@ We do not see them. You delete them with your browser's site data.
 
 **The server** writes nothing to disk and keeps no access log. A group lives
 only in its memory: an empty group closes after 15 minutes, a place is kept
-for 30 minutes. To limit abuse it counts, also only in its memory,
-connections and wrong codes per IP address, the latter for 10 minutes.
+for 30 minutes. To limit abuse it counts, also only in its memory, per IP
+address the connections, the groups it opened and the rides it is sending,
+while they are there, and wrong codes and requests to an Endurain of one's
+own for 10 minutes.
 [Our reverse proxy keeps IP addresses and the addresses asked for [for how
 long] / keeps nothing.] Your browser sends a random number along, so that
 you get your place and your role (host, coach) back when you return, and who
