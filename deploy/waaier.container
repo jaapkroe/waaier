@@ -6,6 +6,8 @@
 # server's user (:U), which jannie's admin reads (docs/server.md, "Game log"):
 # each rider's name, address and browser and how far they rode, kept twelve
 # months. To keep nothing of the sort, a drop-in with `Exec=-games ""`.
+# The map's tiles go to the volume waaier-tiles, mounted at /cache: of where
+# riders rode, not who; four weeks each, 256 MB at most (TILE_CACHE_MB).
 #   logs: journalctl --user -u waaier
 #   game log: podman volume inspect waaier-games --format '{{.Mountpoint}}'
 [Unit]
@@ -31,6 +33,7 @@ EnvironmentFile=%h/.config/waaier.env
 #Secret=waaier-turn-secret,type=env,target=TURN_SECRET
 Volume=waaier-games:/data:U
 Exec=-games /data
+Volume=waaier-tiles:/cache:U
 ReadOnly=true
 # Rooms and uploads live in memory: past this it restarts, the machine does not swap.
 PodmanArgs=--memory=1g
