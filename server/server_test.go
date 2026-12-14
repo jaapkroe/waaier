@@ -2003,8 +2003,10 @@ func dialFrom(t *testing.T, s *httptest.Server, ip string) *phone {
 }
 
 // The limits count an IPv6 address by its /64, which is one home's, and
-// clubs named from an IPv4 /24 together: taking a new address for each
-// try does not get round them. Wrong codes of addresses that went are let go.
+// clubs named from an IPv4 /24 or an IPv6 /48 together, as a home or a
+// hoster may have a /56 or a /48 whole: taking a new address or /64 for
+// each try does not get round them. Nor do wrong codes from many /64s of
+// one /48. Wrong codes of addresses that went are let go.
 func TestLimitsCountTheNetwork(t *testing.T) {
 	s, h := serve(t, func(c *config) { c.Proxies = proxies("", false) })
 	name := func(ip, club string) string {
@@ -2030,20 +2032,39 @@ func TestLimitsCountTheNetwork(t *testing.T) {
 	if no := name("198.51.100.200", "four-club-more"); no != "clubs" {
 		t.Errorf("one more from the /24: %q", no)
 	}
-	if no := name("2001:db8:0:1::1", "next-door"); no != "" {
-		t.Errorf("from the next /64: %q", no)
+	for i, ip := range []string{"2001:db8:0:1::1", "2001:db8:0:ff::1", "2001:db8:0:ffff::1"} {
+		if no := name(ip, fmt.Sprint("same-home-", i)); no != "clubs" {
+			t.Errorf("from %s, of the same /56 or /48: %q", ip, no)
+		}
+	}
+	if no := name("2001:db8:1::1", "next-door"); no != "" {
+		t.Errorf("from the next /48: %q", no)
+	}
+	wrong := func(ip string) string {
+		p := dialFrom(t, s, ip)
+		p.say(`{"t":"join","code":"ZZZZ","person":"` + jaap + `","rider":{"name":"Jaap"}}`)
+		v := p.until("an error", func(v *view) bool { return v.T == "error" })
+		p.conn.CloseNow()
+		return v.Code
 	}
 	// Wrong codes: as many from many addresses of one /64 are guessing.
 	for i := range maxMisses {
-		p := dialFrom(t, s, fmt.Sprintf("2001:db8:0:2::%x", i+1))
-		p.say(`{"t":"join","code":"ZZZZ","person":"` + jaap + `","rider":{"name":"Jaap"}}`)
-		p.until("unknown", func(v *view) bool { return v.T == "error" })
-		p.conn.CloseNow()
+		wrong(fmt.Sprintf("2001:db8:0:2::%x", i+1))
 	}
-	p := dialFrom(t, s, "2001:db8:0:2::ffff")
-	p.say(`{"t":"join","code":"ZZZZ","person":"` + jaap + `","rider":{"name":"Jaap"}}`)
-	if v := p.until("slow", func(v *view) bool { return v.T == "error" }); v.Code != "slow" {
-		t.Errorf("the next try of that /64: %s", v.Code)
+	if no := wrong("2001:db8:0:2::ffff"); no != "slow" {
+		t.Errorf("the next try of that /64: %s", no)
+	}
+	// ... and from many /64s of one /48, a few more.
+	for i := range wideMisses {
+		if no := wrong(fmt.Sprintf("2001:db8:5:%x::1", i+1)); no != "unknown" {
+			t.Fatalf("try %d of the /48: %s", i, no)
+		}
+	}
+	if no := wrong("2001:db8:5:ffff::1"); no != "slow" {
+		t.Errorf("the next try of that /48: %s", no)
+	}
+	if no := wrong("2001:db8:6::1"); no != "unknown" {
+		t.Errorf("from the next /48: %s", no)
 	}
 	h.mu.Lock()
 	for i := range 1000 {
@@ -2054,8 +2075,14 @@ func TestLimitsCountTheNetwork(t *testing.T) {
 	h.missed("203.0.113.1")
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.misses) != 2 || len(h.misses["2001:db8:0:2::/64"]) != maxMisses {
-		t.Errorf("%d addresses with wrong codes kept", len(h.misses))
+	stale := 0
+	for k := range h.misses {
+		if strings.HasPrefix(k, "192.0.2.") {
+			stale++
+		}
+	}
+	if stale > 0 || len(h.misses["2001:db8:0:2::/64"]) != maxMisses || len(h.misses["2001:db8:5::/48"]) != wideMisses || len(h.misses["203.0.113.1"]) != 1 {
+		t.Errorf("%d addresses with wrong codes kept, %d gone", len(h.misses), stale)
 	}
 }
 

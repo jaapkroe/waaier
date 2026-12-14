@@ -70,7 +70,9 @@ rooms, 30 messages a second, 6 words or thumbs-up in a row (`say`, `chat`,
 `cheer`) and then one every 2 s, 25 wrong codes in 10 minutes, 64 connections
 from one address (a club in one hall is one address, with a second screen
 for each rider). An IPv6 address counts by its /64, which is one home's or
-one phone's, so a new address for each try gets round none of these. A room keeps 48 who were put out (`out`; past that the
+one phone's, so a new address for each try gets round none of these; and as
+a home or a hoster may have a whole /48, so 65536 /64s, 100 wrong codes from
+one /48 in 10 minutes are guessing too. A room keeps 48 who were put out (`out`; past that the
 first put out may come back) and the own level of 96 persons (`adj`; past
 that, of who are there). A place is kept for 30 minutes; in a full room, the place
 of who has been away longest, over 2 minutes, goes to a newcomer (a
@@ -96,7 +98,8 @@ stands in, and what stays of it (below) nobody changes. A club made in the app i
 after a restart, and after eight weeks asleep with nobody coming: its name
 is free again (the app says so when it is made). At most 50 clubs, among
 the 300 rooms, those of `CLUBS` too (past 50 they are left out, and the log
-says so); one network names at most 5 (an IPv4 /24, an IPv6 /64). A name that is taken counts as a
+says so); one network names at most 5 (an IPv4 /24, an IPv6 /48: a home has
+a /56 or a /48 whole). A name that is taken counts as a
 wrong code, as it tells that the club is there.
 
 What stays of a club, its time, being on the list of open rides, riding
