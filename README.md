@@ -81,7 +81,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **Results**: your power, heart rate and cadence over the time ridden, the
   time in each zone, your best 5 seconds, 1, 5 and 20 minutes, each interval
   against its target, NP, IF and TSS with a tap for what they mean, how hard
-  it felt (1 to 10), and the road on a map with its heights. An FTP to take
+  it felt (1 to 10), and the road on a map with its heights: CyclOSM,
+  OpenStreetMap's bike map, which the server fetches for you. An FTP to take
   after a ramp test, or after a ride whose best 20 minutes say it is higher.
   In My rides: time, distance and work by week and by month, fitness, fatigue
   and form over the weeks, your FTP over time, and your records of power and
@@ -136,9 +137,10 @@ to TestFlight; on a Mac, `make ios` makes the Xcode project ([how](docs/ios.md))
 ## Host it yourself
 
 One small binary in an empty image. Rooms live in memory, and a restart
-ends the rides in progress. On disk it keeps nothing, but with `-games` a
-log of the rides of groups: of each who rode the name, address and browser
-and how far, for twelve months ([the format](docs/server.md#game-log)).
+ends the rides in progress. On disk it keeps the map's tiles of where riders
+rode, four weeks each and not who asked (in `/cache`, a volume), and with
+`-games` a log of the rides of groups: of each who rode the name, address
+and browser and how far, for twelve months ([the format](docs/server.md#game-log)).
 The podman unit sets it, for jannie's admin; without it nothing of the sort
 is kept, and the settings tell each rider which it is. In front of it goes
 a reverse proxy with https and websockets.
@@ -182,14 +184,17 @@ ghcr.io, its `image:` line can take its place.
 **Settings.** Street photos, Strava, Endurain (yours, and with
 `ENDURAIN_OPEN=1` each rider's own, which makes the server a narrow relay:
 [docs/server.md](docs/server.md)), intervals.icu (on unless
-`INTERVALS_ICU=off`), TURN, STUN, Google and the rest are optional, in
-`~/.config/waaier.env` ([the example](deploy/waaier.env.example)).
+`INTERVALS_ICU=off`), the map's tiles (CyclOSM unless `TILE_URL` names
+another source, off with `TILES=off`), TURN, STUN, Google and the rest are
+optional, in `~/.config/waaier.env` ([the example](deploy/waaier.env.example)).
 With podman, the Strava and TURN secrets are podman secrets ([the
 unit](deploy/waaier.container)); with compose they go in the env file.
 `ORIGINS` is only needed when the app is served from another address than
 the server's, or the proxy changes the Host header. Who sees what:
 [the server](docs/server.md), and [an example privacy statement](docs/privacy.md),
-in Dutch and English, to adapt and put online.
+in Dutch and English, to adapt and put online. For the map after a ride the
+server asks the tile host for the tiles of where you rode, without your
+address; the browser asks no one but the server.
 
 **The reverse proxy** passes websockets (`/ws`), and names the rider's
 address, which the limits count. The server believes `X-Forwarded-For` and
@@ -237,5 +242,7 @@ that by themselves.
 
 The call comes from [jannie](https://github.com/jaapkroe/jannie). Routes:
 © OpenStreetMap contributors (ODbL), by Valhalla, or over the roads of
-Overture Maps; the NK 2026 lap as the Omloop der Zevenheuvelen published it. Typeface: Overpass (OFL).
+Overture Maps; the NK 2026 lap as the Omloop der Zevenheuvelen published it.
+The map after a ride: [CyclOSM](https://www.cyclosm.org), © OpenStreetMap
+contributors. Typeface: Overpass (OFL).
 Waaier is free software under the [AGPL-3.0](LICENSE).

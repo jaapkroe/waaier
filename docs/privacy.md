@@ -15,13 +15,14 @@ not legal advice.
 FTP, hartslag, instellingen en ritten staan alleen in je browser, op je eigen
 toestel. Wij zien ze niet. Je wist ze met de sitegegevens van je browser.
 
-**De server** bewaart niets op schijf, behalve het spellog hieronder als
-hij dat bijhoudt, en houdt geen toegangslog bij. Een
+**De server** bewaart niets op schijf, behalve kaartstukjes (bij De kaart)
+en het spellog hieronder als hij dat bijhoudt, en houdt geen toegangslog bij. Een
 groep bestaat alleen in zijn geheugen: een lege groep sluit na 15 minuten,
 een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook alleen in
 zijn geheugen, per IP-adres de verbindingen, de groepen die het opende en
-de ritten die het verstuurt, zolang die er zijn, en verkeerde codes en
-vragen aan een eigen Endurain 10 minuten lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
+de ritten die het verstuurt, zolang die er zijn, verkeerde codes en
+vragen aan een eigen Endurain 10 minuten lang, en de kaartstukjes die het
+liet halen 6 minuten lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
 [zo lang] / bewaart niets.] Je browser stuurt een willekeurig nummer mee,
 zodat je bij terugkomst je plek en je rol (host, coach) terugkrijgt en wie
 uit de groep is gezet er niet meer in komt; de groep houdt het vast zolang
@@ -40,7 +41,7 @@ ander wel zonder plaatsen en zonder zijn naam, zodat hij met hun rit nergens
 heen gaat.
 
 **Het spellog** [als deze server het bijhoudt; laat dit anders weg, en
-zeg dan bij De server dat hij niets op schijf bewaart]. Van elke rit in een
+zeg dan bij De server dat hij niets anders dan kaartstukjes op schijf bewaart]. Van elke rit in een
 groep schrijft de server op wie meereed en hoe ver: je naam in de groep, je
 IP-adres (van een IPv6-adres het eerste deel, je /64), je browser (zijn
 User-Agent), het plan in het kort (rit of training, route, de naam van de
@@ -74,6 +75,12 @@ via onze TURN-server [turn.example.org]: die ziet je IP-adres en hoeveel je
 verstuurt, niet wat. De server geeft de beschrijvingen van het gesprek door;
 vergelijk je de veiligheidscode in de groep, dan weet je dat niemand
 meekijkt, ook wij niet.
+
+**De kaart** onder je rit, bij de uitslag, is [CyclOSM, de fietskaart van
+OpenStreetMap]. Je browser haalt hem bij onze server; die vraagt
+[tile-cyclosm.openstreetmap.fr] om de kaartstukjes van waar je reed, zonder
+je IP-adres en zonder wie je bent, en bewaart ze vier weken op schijf,
+zonder wie ze vroeg.
 
 **Straatfoto’s** zijn een keuze, in 2D, en nooit bij een eigen GPX-route.
 Zet je ze aan, dan krijgen Mapillary (van Meta) en Panoramax je IP-adres en
@@ -119,13 +126,13 @@ staat, beheer je zelf. Een klacht kun je indienen bij de Autoriteit Persoonsgege
 heart rate, settings and rides are only in your browser, on your own device.
 We do not see them. You delete them with your browser's site data.
 
-**The server** writes nothing to disk, but the game log below if it keeps
-one, and keeps no access log. A group lives
+**The server** writes nothing to disk, but pieces of map (under The map)
+and the game log below if it keeps one, and keeps no access log. A group lives
 only in its memory: an empty group closes after 15 minutes, a place is kept
 for 30 minutes. To limit abuse it counts, also only in its memory, per IP
 address the connections, the groups it opened and the rides it is sending,
-while they are there, and wrong codes and requests to an Endurain of one's
-own for 10 minutes.
+while they are there, wrong codes and requests to an Endurain of one's
+own for 10 minutes, and the pieces of map it had fetched for 6 minutes.
 [Our reverse proxy keeps IP addresses and the addresses asked for [for how
 long] / keeps nothing.] Your browser sends a random number along, so that
 you get your place and your role (host, coach) back when you return, and who
@@ -145,7 +152,7 @@ without its places and without its name, so that it goes nowhere with
 their ride.
 
 **The game log** [if this server keeps one; else leave this out, and say
-under The server that it writes nothing to disk]. Of each ride in a group
+under The server that it writes nothing to disk but pieces of map]. Of each ride in a group
 the server writes down who rode and how far: your name in the group, your
 IP address (of an IPv6 address the first part, your /64), your browser (its
 User-Agent), the plan in short (a ride or a workout, the route, the
@@ -177,6 +184,12 @@ direct connection does not work, the call goes encrypted through our TURN
 server [turn.example.org]: it sees your IP address and how much you send, not
 what. The server passes on the call's descriptions; compare the safety code
 in the group, and you know that nobody listens in, not even us.
+
+**The map** under your ride, with its results, is [CyclOSM, OpenStreetMap's
+bike map]. Your browser gets it from our server, which asks
+[tile-cyclosm.openstreetmap.fr] for the pieces of map of where you rode,
+without your IP address and without who you are, and keeps them on disk for
+four weeks, without who asked.
 
 **Street photos** are a choice, in 2D, and never on a GPX route of your own.
 Switched on, Mapillary (of Meta) and Panoramax get your IP address and the
