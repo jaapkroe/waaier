@@ -176,6 +176,10 @@ net.on('no', m => note({
   chain: T('Dat kan niet: die groep rijdt zelf al mee met een andere, of er rijdt een groep met jullie mee.',
     'That cannot be: that group already rides along with another, or a group rides along with yours.'),
   slow: T('Te veel verkeerde codes. Wacht even.', 'Too many wrong codes. Wait a while.'),
+  locked: T('Die groep is op slot: er kan geen groep meer meerijden.', 'That group is locked: no more groups can ride along.'),
+  full: T('Met die groep rijden al vier groepen mee: meer kan niet.', 'Four groups already ride along with that group: no more can.'),
+  refused: T('Die groep heeft jullie losgelaten: meerijden kan pas een volgende keer weer.', 'That group let you go: you can ride along again another time.'),
+  dropped: T('De groep waarmee jullie meereden, heeft jullie losgelaten: jullie rijden weer op jezelf.', 'The group you rode along with let you go: you ride on your own again.'),
   talk: T('Even rustig: je stuurt veel berichten achter elkaar. Over een paar tellen kan het weer.', 'Easy: you send many messages in a row. In a few seconds you can again.'),
 }[m.code] || m.code, { ms: 6000, kind: 'bad' }));
 net.on('lost', () => note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.'), { ms: 6000, kind: 'bad' }));

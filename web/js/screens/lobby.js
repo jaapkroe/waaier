@@ -260,7 +260,9 @@ export function lobby(app) {
           // Two groups, one coach: this one rides along with another, or others with this one.
           r.follows ? followBoard(r, keeps)
             : keeps && !r.trail?.length && btn(T('Rij mee met een andere groep', 'Ride along with another group'), followSheet, { ic: 'link', cls: 'wide quiet' }),
-          (r.trail || []).map(t => h('p', { class: 'hint' }, trailText(t))),
+          // ... which it may let go, if they are its own.
+          (r.trail || []).map(t => h('div', { class: 'field' }, h('p', { class: 'hint' }, trailText(t)),
+            keeps && btn(T('Laat los', 'Let go'), () => net.send({ t: 'drop', id: t.id }), { cls: 'quiet', style: { flex: 'none' }, 'aria-label': trailLet(t) }))),
           h('div', { class: 'echelon' }, r.riders.map((p, i) => riderRow(p, i, r, boss))),
           r.riders.filter(p => p.ask).map(p => h('p', { class: 'hint' },
             T(`${p.ask} vraagt om de plek van ${p.name}, op een ander scherm.`, `${p.ask} asks for ${p.name}’s place, on another screen.`))),
@@ -554,6 +556,7 @@ const followBoard = (r, boss) => h('div', { class: 'board' },
       + 'You ride on your own road and in your own call; each rider’s own level is set here.'))),
   boss && btn(T('Niet meer meerijden', 'Stop riding along'), () => net.send({ t: 'follow', code: '' }), { cls: 'wide' }));
 
+const trailLet = t => (t.club ? T(`Laat ${t.club} los`, `Let ${t.club} go`) : T(`Laat de groep van ${t.host || '?'} los`, `Let ${t.host || '?'}’s group go`));
 const trailText = t => (t.club
   ? T(`${t.club} rijdt mee op jullie training en klok, met ${t.riders} op de fiets.`,
     `${t.club} rides along on your workout and clock, with ${t.riders} on the bike.`)

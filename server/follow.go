@@ -11,7 +11,11 @@ import (
 // Linked groups: a room follows another (follow) and takes over its plan,
 // route, ride and clock, so that one coach leads both. Each room keeps its
 // own riders, road and call, and each rider their own level. One room
-// leads, the others follow it: no chains.
+// leads, the others follow it: no chains. What it hears, the plan and the
+// coach's words to everyone, is the room's: a locked room is followed by
+// no one new, it is followed by maxTrail rooms at most, and its own host
+// or coach can let one go (drop), which may then not follow it again
+// until it sleeps or closes.
 //
 // The rooms do not lock each other: the room that leads leaves what it is
 // at in led with each state, and one that follows takes it over on its
@@ -35,16 +39,21 @@ type links struct {
 	lead   atomic.Pointer[room] // the room this one follows
 	leadAs string               // ... its code or name, as typed, to show
 	seen   *led                 // ... what was taken over last
-	told   trailer              // ... what it was told of this room
+	told   trailer              // ... what it was told of this room, and the id it knows it by
 	led    atomic.Pointer[led]  // what the rooms that follow this one take over
 	closed atomic.Bool          // this room is gone: who followed goes their own way
+	shut   atomic.Bool          // it is locked: no room follows it anew
 	poke   atomic.Bool          // the trail changed: everyone here hears so
 	tmu    sync.Mutex
 	trail  map[*room]trailer // the rooms that follow this one
+	nope   map[string]bool   // ... and those let go, by code, until this one sleeps
 }
+
+const maxTrail = 4 // rooms that follow one
 
 // trailer is a room that follows, as the room it follows shows it.
 type trailer struct {
+	ID     string `json:"id"` // for drop
 	Club   string `json:"club,omitempty"`
 	Host   string `json:"host,omitempty"`
 	Riders int    `json:"riders"`
@@ -71,7 +80,7 @@ func (r *room) trailList() []trailer {
 
 // trailer: this room, as the room it follows shows it.
 func (r *room) trailer() trailer {
-	t := trailer{Club: r.club}
+	t := trailer{ID: r.told.ID, Club: r.club}
 	if h := r.byID(r.host); h != nil && r.club == "" {
 		t.Host = h.Name
 	}
@@ -83,19 +92,35 @@ func (r *room) trailer() trailer {
 	return t
 }
 
-// link: r follows l; false when l is r, or that would make a chain. The
+// link: r follows l; else why not: "chain" when l is r, or that would make
+// a chain, "locked", "full" (maxTrail), or "refused" when l let r go. The
 // hub's lock keeps two rooms from following each other at once.
-func (h *hub) link(r, l *room) bool {
+func (h *hub) link(r, l *room) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	r.tmu.Lock()
 	followed := len(r.trail) > 0
 	r.tmu.Unlock()
 	if l == r || followed || l.lead.Load() != nil || l.closed.Load() {
-		return false
+		return "chain"
+	}
+	if l.shut.Load() {
+		return "locked"
+	}
+	l.tmu.Lock()
+	_, in := l.trail[r]
+	no := l.nope[r.code]
+	full := !in && len(l.trail) >= maxTrail // others only go meanwhile: links are made under the hub's lock
+	l.tmu.Unlock()
+	if no {
+		return "refused"
+	}
+	if full {
+		return "full"
 	}
 	r.unfollow()
 	r.lead.Store(l)
+	r.told.ID = randomHex(4)
 	r.told = r.trailer()
 	l.tmu.Lock()
 	if l.trail == nil {
@@ -104,7 +129,23 @@ func (h *hub) link(r, l *room) bool {
 	l.trail[r] = r.told
 	l.tmu.Unlock()
 	l.poke.Store(true)
-	return true
+	return ""
+}
+
+// drop: the room that follows this one as id goes its own way (takeOver),
+// and may not follow again until this one sleeps or closes.
+func (r *room) drop(id string) {
+	r.tmu.Lock()
+	defer r.tmu.Unlock()
+	for f, t := range r.trail {
+		if t.ID == id {
+			delete(r.trail, f)
+			if r.nope == nil || len(r.nope) >= 4*maxTrail {
+				r.nope = map[string]bool{}
+			}
+			r.nope[f.code] = true
+		}
+	}
 }
 
 // unfollow: this room goes its own way again.
@@ -125,7 +166,18 @@ func (r *room) takeOver() (changed, route bool) {
 	if l == nil {
 		return false, false
 	}
-	if l.closed.Load() {
+	l.tmu.Lock()
+	_, in := l.trail[r]
+	l.tmu.Unlock()
+	if l.closed.Load() || !in { // gone, or it let this one go
+		if !l.closed.Load() { // the host and coach hear why
+			b := mustJSON(map[string]string{"t": "no", "code": "dropped"})
+			for i, id := range []string{r.host, r.coach} {
+				if p := r.byID(id); p != nil && (i == 0 || id != r.host) {
+					p.tell(b)
+				}
+			}
+		}
 		r.unfollow()
 		return true, false
 	}

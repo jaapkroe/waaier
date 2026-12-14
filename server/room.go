@@ -436,6 +436,10 @@ func (r *room) sleep() {
 	}
 	r.riders, r.phase, r.locked, r.idle, r.sums, r.done = nil, "lobby", false, true, nil, nil
 	r.out, r.kicked = map[string]string{}, nil
+	r.shut.Store(false)
+	r.tmu.Lock()
+	r.nope = nil // who was let go may follow it again next time
+	r.tmu.Unlock()
 	r.clock = clock{Level: 1, Own: ownLimit}
 	r.publish() // for who follows it
 }
@@ -813,8 +817,8 @@ func (c *client) handle(m *message) {
 			c.send(map[string]string{"t": "no", "code": "unknown"})
 			return
 		}
-		if !r.hub.link(r, l) {
-			c.send(map[string]string{"t": "no", "code": "chain"})
+		if no := r.hub.link(r, l); no != "" {
+			c.send(map[string]string{"t": "no", "code": no})
 			return
 		}
 		r.leadAs = code
@@ -878,6 +882,14 @@ func (c *client) handle(m *message) {
 			return
 		}
 		r.locked = m.T == "lock"
+		r.shut.Store(r.locked)
+	case "drop": // a room that follows this one goes its own way, and may not follow again this time
+		if !r.keeps(p) {
+			return
+		}
+		r.drop(m.ID)
+		r.poke.Store(true)
+		return
 	case "let": // yes or no to who asks for a place, on another screen
 		if !boss || o == nil || o.asker == nil {
 			return

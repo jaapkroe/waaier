@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -2055,5 +2056,52 @@ func TestLimitsCountTheNetwork(t *testing.T) {
 	defer h.mu.Unlock()
 	if len(h.misses) != 2 || len(h.misses["2001:db8:0:2::/64"]) != maxMisses {
 		t.Errorf("%d addresses with wrong codes kept", len(h.misses))
+	}
+}
+
+// What a room hears from the room it follows is that room's: a locked one
+// is followed by none anew, by maxTrail at most, and its own host or coach
+// lets one go, which may not follow it again this time.
+func TestFollowingIsTheLeadersToAllow(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	x, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	a.say(`{"t":"lock"}`)
+	a.until("locked", func(v *view) bool { return v.Room.Locked })
+	b, _ := enter(t, s, "", "", bram, "Bram")
+	b.say(`{"t":"follow","code":"` + a.code + `"}`)
+	if v := b.until("no", func(v *view) bool { return v.T == "no" }); v.Code != "locked" {
+		t.Errorf("following a locked room: %s", v.Code)
+	}
+	a.say(`{"t":"unlock"}`)
+	a.until("open", func(v *view) bool { return !v.Room.Locked })
+	var ps []*phone
+	for i := range maxTrail + 1 {
+		p, _ := enter(t, s, "", "", fmt.Sprintf("%032d", i), fmt.Sprint("host", i))
+		p.say(`{"t":"follow","code":"` + a.code + `"}`)
+		v := p.until("an answer", func(v *view) bool { return v.T == "no" || v.Room.Follows != "" })
+		if i < maxTrail && v.Room.Follows != a.code || i == maxTrail && v.Code != "full" {
+			t.Errorf("room %d: %s %s", i, v.T, v.Code)
+		}
+		ps = append(ps, p)
+	}
+	v := a.until("the trail", func(v *view) bool { return len(v.Room.Trail) == maxTrail })
+	id := ""
+	for _, tr := range v.Room.Trail {
+		if tr.Host == "host0" {
+			id = tr.ID
+		}
+	}
+	x.say(`{"t":"drop","id":"` + id + `"}`) // not hers
+	x.said()
+	a.say(`{"t":"drop","id":"` + id + `"}`)
+	ps[0].until("let go", func(v *view) bool { return v.T == "no" && v.Code == "dropped" })
+	ps[0].until("its own way", func(v *view) bool { return v.T == "room" && v.Room.Follows == "" })
+	if v := a.until("three", func(v *view) bool { return len(v.Room.Trail) == maxTrail-1 }); slices.ContainsFunc(v.Room.Trail, func(t trailer) bool { return t.Host == "host0" }) {
+		t.Errorf("trail %+v", v.Room.Trail)
+	}
+	ps[0].say(`{"t":"follow","code":"` + a.code + `"}`)
+	if v := ps[0].until("no", func(v *view) bool { return v.T == "no" }); v.Code != "refused" {
+		t.Errorf("again: %s", v.Code)
 	}
 }

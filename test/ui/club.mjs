@@ -274,6 +274,16 @@ try {
   await k.page.keyboard.press('Escape');
   console.log('ok  a phone beside the laptop: the numbers, the call, no place; a link that works once, and a phone that comes back');
 
+  // Bram lets Kees's group go: it rides on its own again.
+  await o.page.getByRole('button', { name: 'Laat de groep van Kees los' }).scrollIntoViewIfNeeded();
+  await shot(o, 'lead-trail');
+  await o.page.getByRole('button', { name: 'Laat de groep van Kees los' }).click();
+  await until('Kees hears it', async () => /^De groep waarmee jullie meereden, heeft jullie losgelaten/.test(await k.page.evaluate(() => document.getElementById('note').textContent)));
+  await until('on their own', () => peek(k.page, '(app, net) => !net.room.follows'));
+  await k.page.getByRole('button', { name: 'Rij mee met een andere groep' }).waitFor();
+  await until('nobody rides along', async () => (await o.page.getByRole('button', { name: /^Laat .* los$/ }).count()) === 0);
+  console.log('ok  the group that leads lets one that rides along go');
+
   // A club whose host is away: who comes first stands in, for the ride,
   // but its time, the list and riding along are the club's own.
   const host = await bare('', 'Gerrit', 9);
