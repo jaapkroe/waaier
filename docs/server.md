@@ -147,6 +147,12 @@ Forms are checked first: an id of `i` and digits, a key of 16 to 80 letters,
 digits, `-` and `_`, a date, a number. A FIT file of 6 MiB at most goes up,
 1 MiB of an answer comes back, within 30 s.
 
+**Garmin Connect** has no such way in. A ride that counts there for the
+training load and training status comes in through Garmin's partner API,
+open only to companies Garmin admits, not to a server anyone can run. So
+Waaier gives the FIT file, which a rider imports at Garmin Connect; there it
+shows, but does not count for the load.
+
 **The iPhone app** ([docs/ios.md](ios.md)) is this site, and the server sees
 it as Safari with `Waaier/<version>` at the end of the user agent. With
 `IOS_APP_URL` set, the public TestFlight link, `GET /api/config` says it as

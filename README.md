@@ -57,8 +57,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   of each road. To Strava, intervals.icu or your own Endurain, with a tap or by
   itself after each ride, with a few lines about it (the route or workout, how
   many rode along, the power and the TSS); or as a FIT file that you put on
-  Strava or import at Garmin Connect yourself (Garmin has no other way in, and
-  there an imported ride does not count for the training load). The workout of
+  Strava or import at Garmin Connect yourself (Garmin has no other way in: a
+  ride that counts for the training load comes only through Garmin's partner
+  API, which a server anyone can run cannot use). The workout of
   today on your intervals.icu calendar is ready to ride. Rides stay on your
   device: keep them all in one file and put it back on another device, where
   they join the rides there, none twice; or take them all out as FIT files.
