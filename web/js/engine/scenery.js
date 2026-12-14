@@ -577,7 +577,8 @@ export class Pace {
 // (about: a world of water takes longer over it, one of houses over those).
 // build calls its step(stage) as each begins; a bar of how far it is goes by
 // the shares.
-export const STAGES = [['water', 0.28], ['land', 0.25], ['ground', 0.08], ['road', 0.03], ['roads', 0.09], ['houses', 0.14], ['things', 0.03], ['trees', 0.06], ['signs', 0.01], ['pack', 0.03]];
+export const STAGES = [['water', 0.28], ['land', 0.25], ['ground', 0.08], ['road', 0.03], ['roads', 0.09], ['houses', 0.14], ['things', 0.03],
+  ['trees', 0.06], ['signs', 0.01], ['pack', 0.03]];
 
 export function build(world, route, { detail = 1, step } = {}) {
   const t0 = Date.now();

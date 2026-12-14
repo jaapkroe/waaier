@@ -28,7 +28,8 @@ export class Loading {
     this.bar = h('i');
     this.pct = h('b', { class: 'l-pct' }, '0%');
     this.say = h('span', { class: 'l-say' });
-    this.el = h('div', { class: 'loading', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0', 'aria-label': T('De 3D-wereld wordt gebouwd', 'Building the 3D world') },
+    this.el = h('div', { class: 'loading', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0',
+      'aria-label': T('De 3D-wereld wordt gebouwd', 'Building the 3D world') },
       h('div', { class: 'l-top' }, h('b', {}, T('De wereld wordt gebouwd', 'Building the world')), this.pct),
       h('div', { class: 'l-track' }, this.bar),
       this.say,

@@ -53,8 +53,10 @@ export function home(app) {
   const look = () => {
     const now = theme(), names = Object.keys(THEMES), next = names[(names.indexOf(now) + 1) % names.length];
     const [ic, name] = THEMES[now];
-    const say = T(`Kleuren: ${name()}. Tik voor ${THEMES[next][1]().toLowerCase()}.`, `Colours: ${name()}. Tap for ${THEMES[next][1]().toLowerCase()}.`);
-    return h('button', { type: 'button', class: 'look', 'aria-label': say, title: say, onclick: e => { const had = document.activeElement === e.currentTarget; theme(next); refresh(); if (had) el.querySelector('.look').focus(); } }, icon(ic), h('span', {}, name()));
+    const say = T(`Kleuren: ${name()}. Tik voor ${THEMES[next][1]().toLowerCase()}.`,
+      `Colours: ${name()}. Tap for ${THEMES[next][1]().toLowerCase()}.`);
+    const tap = e => { const had = document.activeElement === e.currentTarget; theme(next); refresh(); if (had) el.querySelector('.look').focus(); };
+    return h('button', { type: 'button', class: 'look', 'aria-label': say, title: say, onclick: tap }, icon(ic), h('span', {}, name()));
   };
   refresh();
 
