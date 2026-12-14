@@ -50,6 +50,7 @@ type view struct {
 	Ice                     []map[string]any
 	Room                    struct {
 		Code, Host, Coach, Phase string
+		Ride                     int
 		Riders                   []rider
 		Clock                    clock
 		Plan                     json.RawMessage

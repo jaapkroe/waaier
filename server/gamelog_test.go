@@ -171,7 +171,8 @@ func TestGameLogRace(t *testing.T) {
 	a.say(`{"t":"stop"}`)
 	a.said()
 	a.say(`{"t":"start"}`)
-	b.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	// The second start, not the first one's state still on its way.
+	b.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" && v.Room.Ride == 2 })
 	counted(t, h, a.code)
 	a.say(`{"t":"pos","p":[0,0,0,0,0,0,0]}`)
 	b.say(`{"t":"pos","p":[0,0,0,0,0,0,0]}`)
