@@ -15,8 +15,11 @@ export function dial({ label, get, set, lo, hi, step = 1, px = 8, free = 0, name
   let trail = [];
   const num = h('button', { type: 'button', class: 'num', title: T('Tik om te typen, of veeg opzij', 'Tap to type, or swipe sideways') });
   const draw = () => {
-    const [main, sub] = show(get());
+    const v = get();
+    const [main, sub] = show(v);
     num.setAttribute('aria-label', `${label} ${main}`);
+    // None of it yet: plain words, not a number to read.
+    num.classList.toggle('none', !!free && !v);
     fill(num, named && h('small', {}, label), h('b', {}, main), sub && h('span', { class: 'own' }, sub));
   };
   const put = v => { if (v !== get()) set(v); draw(); };

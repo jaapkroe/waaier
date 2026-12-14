@@ -34,7 +34,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       lo, hi, show: v => [v + unit], ...o });
     const field = (label, hint, ...kids) => h('div', { class: 'field' }, h('span', {}, h('b', {}, label), hint && h('small', {}, hint)), ...kids);
     const guessed = T('geschat', 'estimated');
-    const unset = v => (v ? [String(v)] : ['–', T('niet ingevuld', 'not set')]);
+    const unset = v => (v ? [String(v)] : [T('niet ingevuld', 'not set')]);
     const follows = h('div', { class: 'field tall' }, h('b', {}, T('In een training volgt de trainer', 'In a workout the trainer follows'), ask('erg')),
       choice(T('In een training volgt de trainer', 'In a workout the trainer follows'),
         [[true, T('de training', 'the workout')], [false, T('de route', 'the route')]], me.erg, v => set({ erg: v })),

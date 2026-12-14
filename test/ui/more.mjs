@@ -29,7 +29,12 @@ try {
   assert.match(await said(), / 155 W/, 'lighter: less, but not in proportion');
   await a.page.getByRole('radio', { name: /^Getraind/ }).click();
   assert.match(await said(), / 205 W/);
+  // Not set: said in words, not a dash to read as a number.
+  const age = a.page.getByRole('button', { name: /^Leeftijd [^:]/ });
+  assert.equal(await age.getAttribute('aria-label'), 'Leeftijd niet ingevuld');
+  assert.equal(await age.locator('b').evaluate(e => getComputedStyle(e).textDecorationLine), 'none', 'no dotted line under it');
   await a.page.getByRole('button', { name: 'Leeftijd: meer' }).click();
+  assert.notEqual(await age.locator('b').evaluate(e => getComputedStyle(e).textDecorationLine), 'none', 'a number to tap has it');
   assert.match(await a.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^180\s+geschat$/, '208 − 0.7 × 40');
   // A group hears neither guess as it is: they come from the weight and the age, and would give them back.
   assert.deepEqual(await a.page.evaluate(async () => {

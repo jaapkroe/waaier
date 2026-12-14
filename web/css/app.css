@@ -146,6 +146,7 @@ a.btn { text-decoration: none; }
 .dial:focus-within:has(input) { border-color: #1f6feb; }
 .field:not(.tall) > .dial { flex: 0 0 190px; }
 .dial .own { display: block; font-size: 13px; font-weight: 600; color: var(--soft); }
+.dial .num.none b { font-size: 15px; font-weight: 600; color: var(--soft); text-decoration: none; white-space: normal; }
 .adds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .adds .btn { padding: 4px 8px; }
 
