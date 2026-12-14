@@ -27,6 +27,19 @@ const APP = 'https://testflight.apple.com/join/Waaier01';
 const stop = await serve({ IOS_APP_URL: APP });
 const b = await launch();
 const answers = (page, what) => Promise.race([page.evaluate(() => true), sleep(5000).then(() => { throw new Error('the page hangs: ' + what); })]);
+// The race box lies under the resource meter, also with a notch: a top inset
+// of 47 px, which a browser here does not have.
+async function underMeter(page) {
+  const under = () => page.evaluate(() => {
+    const [m, r] = ['.meter', '.race'].map(x => document.querySelector(x).getBoundingClientRect());
+    return r.height > 0 && r.top >= m.bottom;
+  });
+  await page.waitForFunction(() => document.querySelector('.race')?.getBoundingClientRect().height > 0 && document.querySelector('.meter'), null, { timeout: 10000 });
+  assert.ok(await under(), 'the race box under the meter');
+  await page.evaluate(() => document.documentElement.style.setProperty('--t', '47px'));
+  assert.ok(await under(), 'and with a notch');
+  await page.evaluate(() => document.documentElement.style.removeProperty('--t'));
+}
 try {
   for (const kind of ['ftms', 'fec', 'power', 'deaf']) {
     const r = await rider(b, 'Jaap', { ftp: 260 });
@@ -186,6 +199,9 @@ try {
   assert.match(lines[0], /^3D · \d+ fps · per beeld \d+ ms$/);
   assert.match(lines[1], /^JS \d+,\d ms · max \d+,\d · \d+% van de tijd/);
   assert.match(lines[2], /· ×(0,5|0,75|1)( auto)? ·/, 'a screen of 1 pixel a CSS pixel: 1 at most');
+  // The race box, the rider along ahead or behind, under the meter; on a
+  // phone with a notch (the top inset) too.
+  await underMeter(g.page);
   // Coarser than 1 on a tap, round from the sharpest; not coarser by itself
   // than the coarsest.
   const sharp = async x => {
@@ -197,7 +213,17 @@ try {
   await sharp('0,75');
   assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.scale3d')), '0.75');
   assert.deepEqual(g.errors, []);
-  console.log('ok  the world, its detail and the meter chosen before the ride; the meter says all it measures, and a tap goes coarser than 1');
+  console.log('ok  the world, its detail and the meter chosen before the ride; the meter says all it measures, the race box under it, and a tap goes coarser than 1');
+  // Alone, without company, to a finish: the race box under the meter too.
+  const k = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false, resources: true, solo: { plan: { mode: 'ride', route: 'alpe', bots: 0, finish: { laps: 1 } }, road: null } } });
+  await demo(k.page);
+  await k.page.getByRole('button', { name: /^Alleen rijden/ }).click();
+  await k.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await underMeter(k.page);
+  assert.equal(await k.page.evaluate(() => document.querySelector('.ride').classList.contains('alone')), true);
+  assert.deepEqual(k.errors, []);
+  await k.ctx.close();
+  console.log('ok  alone to a finish with the meter: the race box under it, on a phone with a notch too');
   // The drawn road on the Oosterscheldekering: water each side on the
   // barrier, the land of Neeltje Jans between.
   const by = await g.page.evaluate(async () => {
