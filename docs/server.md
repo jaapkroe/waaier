@@ -6,7 +6,7 @@ says what a message is.
 
 | From the phone | |
 |---|---|
-| `join {code, key, person, rider, as, new, own}` | into a room, by its code or a club's name; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes; `new`: no, someone new. `own`: the host's key of a club of `CLUBS` (below); a wrong one counts as a wrong code |
+| `join {code, key, person, rider, as, new, own, take}` | into a room, by its code or a club's name; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes; `new`: no, someone new. `own`: the host's key of a club of `CLUBS` (below), and `take` with it when it comes from the club's link just opened; a wrong one counts as a wrong code |
 | `join {code, mate}` | as a rider's second screen, with the key they got (`mate`), or the one it got itself when it came in with that (`joined`); no rider, no place |
 | `mate {new}` | the key for a second screen of this rider: answered with `mate {key}`, the same each time until a screen comes in with it; `new`: a new key, which ends the screen |
 | `remote {op}` | from a second screen: `mic`, `cam`, `call` or `hangup`, passed on to the rider's own screen as `remote {op}`; a second screen may send nothing else |
@@ -93,6 +93,10 @@ letters and digits of your own (`openssl rand -hex 12`); who opens
 `/c/<name>?host=<key>` once is the club's host on that device, which keeps
 the key for that club (not in the address bar) and sends it with each `join`
 there (`own`): after every restart too, and also when the club is locked.
+A `join` with the key makes its holder host when the club has no host of its
+own, as after a restart; a reconnect does not undo a hand-over (`host`),
+which lasts until a restart, or until the key's holder opens the link
+again (`take`).
 Without a key the club is nobody's: who comes first after a restart only
 stands in, and what stays of it (below) nobody changes. A club made in the app is gone
 after a restart, and after eight weeks asleep with nobody coming: its name

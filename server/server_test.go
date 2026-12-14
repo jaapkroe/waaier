@@ -1889,6 +1889,29 @@ func TestTheKeyOfAClubOfCLUBS(t *testing.T) {
 	c.said()
 	j.say(`{"t":"kick","id":"` + c.me + `"}`)
 	c.until("out", func(v *view) bool { return v.T == "error" && v.Code == "out" })
+	// Jaap hands the role over, and comes back with the key, as the app
+	// does after each blip: Sanne stays its host. From the link (take) he
+	// is its host again.
+	j.say(`{"t":"unlock"}`)
+	j.until("open", func(v *view) bool { return !v.Room.Locked })
+	n, _ := enter(t, s, "wtc-de-waaier", "", sanne, "Sanne")
+	j.say(`{"t":"host","id":"` + n.me + `"}`)
+	n.until("Sanne hosts", func(v *view) bool { return v.Room.Host == n.me })
+	j.conn.CloseNow()
+	j, v = enter(t, s, "wtc-de-waaier", j.key, jaap, "Jaap", `,"own":"`+key+`"`)
+	if v = j.until("the room", func(v *view) bool { return v.T == "room" && v.on(j.me) }); v.Room.Host != n.me {
+		t.Errorf("Jaap back with the key: the host is %s, not Sanne", v.Room.Host)
+	}
+	if host, _ := roleOf(h, "wtc-de-waaier"); host != sanne {
+		t.Errorf("Jaap back with the key: the host is %q", host)
+	}
+	j.conn.CloseNow()
+	j, _ = enter(t, s, "wtc-de-waaier", j.key, jaap, "Jaap", `,"own":"`+key+`","take":true`)
+	j.until("Jaap hosts again", func(v *view) bool { return v.Room.Host == j.me })
+	enter(t, s, "wtc-de-waaier", "", lotte, "Lotte", `,"own":"wrong-key-of-lotte","take":true`)
+	if host, _ := roleOf(h, "wtc-de-waaier"); host != jaap {
+		t.Errorf("the host is %q", host)
+	}
 	// Without a key: whoever comes first stands in, and nobody is its host.
 	d, _ := enter(t, s, "dinsdag-team", "", lotte, "Lotte")
 	if v := d.until("Lotte stands in", func(v *view) bool { return v.Room.Host == d.me }); fmt.Sprint(v.Room.Stands) != "["+d.me+"]" {

@@ -61,7 +61,8 @@ type message struct {
 	Ok     bool   `json:"ok"`
 	When   *when  `json:"when"`
 	Mate   string `json:"mate"` // join as a rider's second screen, with the key they got (mate.go)
-	Own    string `json:"own"`  // join a club of CLUBS as its host, with the key CLUBS gave it
+	Own    string `json:"own"`  // join a club of CLUBS as its host, with the key CLUBS gave it,
+	Take   bool   `json:"take"` // ... from its link just opened: also when the role was handed on
 	K      string `json:"k"`    // say, chat: one of the phrases
 	N      int    `json:"n"`    // ... a countdown of this many seconds
 	Text   string `json:"text"` // ... or a message as typed
@@ -1338,7 +1339,10 @@ func (c *client) join(m *message) {
 		}
 		r.clock.Adj[p.ID] = x
 	}
-	if keyed {
+	// The key makes its holder host when the club has none of its own (after
+	// a restart), or from the link (take); not on each join, or a reconnect
+	// would undo a hand-over.
+	if keyed && (r.hostP == "" || m.Take) {
 		r.hostP = person
 	}
 	if r.host == "" {
