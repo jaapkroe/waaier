@@ -4,8 +4,9 @@ import { dial } from '../dial.js';
 import { workoutFit } from '../engine/fit.js';
 import { toZwo } from '../engine/workfile.js';
 import { blocksOf, expand, fromMmss, length, load, loose, mmss, nextTime, typedTime, valid, zone } from '../engine/workout.js';
+import { changeMe } from '../main.js';
 import { myFtp, myLthr, myMaxHr } from '../session.js';
-import { store } from '../store.js';
+import { me, store } from '../store.js';
 import { T, ZONES, btn, choice, fill, fmt, h, note, saveFile, sheet } from '../ui.js';
 import { bars } from './graphs.js';
 
@@ -23,7 +24,8 @@ const colour = p => ZONES[zone(Array.isArray(p) ? (p[0] + p[1]) / 2 : p)];
 // workout: what to start from, or null. done(workout), or done(null) to
 // delete it, when `old` says it is one's own already.
 export function editor(workout, done, old = false) {
-  const ftp = myFtp();
+  let ftp = myFtp();
+  const guess = !me.ftp; // a guess from level and weight: said so, and here to set
   const w = { name: workout?.name || T('Mijn training', 'My workout'),
     blocks: structuredClone(workout?.blocks || (workout ? blocksOf(workout.steps) : [KINDS.warm(), KINDS.interval(), KINDS.cool()])) };
   let open = workout ? -1 : 1;
@@ -50,8 +52,9 @@ export function editor(workout, done, old = false) {
       const i = steps.findIndex(s => (t -= s.s) < 0);
       if (i >= 0) { open = owner[i]; render(); list.children[open]?.scrollIntoView({ block: 'nearest' }); }
     });
+    const est = me.ftp ? '' : T(' (geschat)', ' (estimated)');
     fill(top, graph, h('p', { class: 'hint' }, T(`${fmt.time(length(all))}, ${load(all)} TSS, voor jou tot ${Math.round(peak * ftp)} W`,
-      `${fmt.time(length(all))}, ${load(all)} TSS, up to ${Math.round(peak * ftp)} W for you`)));
+      `${fmt.time(length(all))}, ${load(all)} TSS, up to ${Math.round(peak * ftp)} W for you`) + est));
   }
 
   // The numbers of a step. After each change the block's name and the picture follow.
@@ -128,8 +131,13 @@ export function editor(workout, done, old = false) {
   }
 
   const unit = h('div', { class: 'field' });
+  const yours = h('p', { class: 'hint' });
   function render() {
     overview();
+    yours.textContent = me.ftp ? T(`Dit zijn jouw watts, bij een FTP van ${ftp} W. Wie meerijdt, krijgt hetzelfde deel van de eigen FTP.`,
+      `These are your watts, at an FTP of ${ftp} W. Who rides along gets the same share of their own FTP.`)
+      : T(`Dit zijn jouw watts bij een geschatte FTP van ${ftp} W. Wie meerijdt, krijgt hetzelfde deel van de eigen FTP.`,
+        `These are your watts at an estimated FTP of ${ftp} W. Who rides along gets the same share of their own FTP.`);
     fill(unit, h('b', {}, T('Vermogen in', 'Power in')),
       choice(T('Vermogen in', 'Power in'), [[false, '% FTP'], [true, 'watt']], inWatts, v => { inWatts = v; store.set('watts', v); render(); }));
     fill(list, w.blocks.map(blockRow));
@@ -172,8 +180,12 @@ export function editor(workout, done, old = false) {
       h('p', { class: 'hint' }, T('Tik op een getal om het te typen, of veeg eroverheen. Tijd typ je zonder dubbele punt: 330 is 3:30.',
         'Tap a number to type it, or swipe across it. Type times without the colon: 330 is 3:30.')),
       list,
-      h('p', { class: 'hint' }, T(`Dit zijn jouw watts, bij een FTP van ${ftp} W. Wie meerijdt, krijgt hetzelfde deel van de eigen FTP.`,
-        `These are your watts, at an FTP of ${ftp} W. Who rides along gets the same share of their own FTP.`)),
+      yours,
+      guess && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Je FTP', 'Your FTP')),
+        h('small', {}, T('Geschat uit je niveau en gewicht. Weet je hem? Typ hem hier. Of doe de FTP-test bij Trainingen.',
+          'Estimated from your level and weight. Know it? Type it here. Or do the FTP test in Workouts.'))),
+      dial({ label: T('Je FTP', 'Your FTP'), named: false, get: () => ftp, lo: 50, hi: 600, step: 5,
+        show: v => [v + ' W', !me.ftp && T('geschat', 'estimated')], set: v => { ftp = Math.round(v); changeMe({ ftp }); render(); } })),
       h('div', { class: 'adds', role: 'group', 'aria-label': T('Toevoegen', 'Add') },
         [['warm', T('Warming-up', 'Warm-up')], ['block', T('Blok', 'Block')], ['interval', T('Interval', 'Intervals')],
         ['cool', T('Uitrijden', 'Cool-down')]].map(([k, text]) => btn(text, () => add(k), { ic: 'plus' }))),

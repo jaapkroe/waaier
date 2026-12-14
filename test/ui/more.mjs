@@ -347,7 +347,19 @@ try {
   await press('Dinsdag aanpassen');
   await press('Verwijder training');
   assert.equal((await made()).length, 0);
-  console.log('ok  a workout of one’s own: built, saved, ridden, changed, deleted');
+  // A guessed FTP is said to be one, and can be set right there.
+  await w.page.evaluate(async () => (await import('/js/main.js')).changeMe({ ftp: 0 }));
+  await press('Maak je eigen training');
+  await w.page.getByText(/W \(geschat\)$/).waitFor();
+  await w.page.getByText(/^Dit zijn jouw watts bij een geschatte FTP van \d+ W/).waitFor();
+  await w.page.getByRole('button', { name: /^Je FTP \d+ W$/ }).click();
+  await w.page.keyboard.type('230');
+  await w.page.keyboard.press('Enter');
+  await w.page.getByText('Dit zijn jouw watts, bij een FTP van 230 W.', { exact: false }).waitFor();
+  assert.equal(await w.page.getByText(/\(geschat\)$/).count(), 0, 'no guess any more');
+  assert.equal(await w.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 230, 'kept as the FTP');
+  await w.page.getByRole('dialog', { name: 'Training maken' }).getByRole('button', { name: 'Sluiten' }).click();
+  console.log('ok  a workout of one’s own: built, saved, ridden, changed, deleted; a guessed FTP said so, and set there');
 
   // Files from elsewhere: a .zwo with ramps, riding free, all out and words
   // of its own; an .erg in watts that names no FTP. Out again as .zwo and as
