@@ -268,6 +268,7 @@ try {
   // The link worked once: the sheet shows a new one, the phone goes on, and
   // after a reload too, with a key of its own that is not in the address.
   await until('Kees in the lobby', () => k.page.evaluate(() => !!document.querySelector('.lobby')), 20000);
+  assert.equal(await ph.page.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length), 0, 'the phone rode nothing, and keeps nothing');
   await k.page.getByRole('button', { name: 'Telefoon als tweede scherm' }).click();
   await until('another link', async () => /\?mate=[0-9a-f]{32}$/.test((await link.textContent()) || '') && (await link.textContent()) !== url.href);
   const second = await link.textContent();
@@ -332,8 +333,11 @@ try {
   // A coach on a laptop without a trainer: at the start she coaches from
   // the side, not on the road at 0 W; after the stop she sees the group.
   // With a trainer after all, she rides along during the next ride.
-  const sv = await rider(b, 'Sanne', { ftp: 200, color: 3 }, { set, width: 1180, height: 820 });
+  // intervals.icu linked, each ride to it by itself: she rides none, so nothing goes.
+  const sv = await rider(b, 'Sanne', { ftp: 200, color: 3 }, { set: { ...set, intervals: { id: 'i1', key: 'k'.repeat(24) }, auto: { intervals: true } }, width: 1180, height: 820 });
   all.push(sv);
+  const asked = [];
+  await sv.ctx.route('**/api/intervals/**', (route, req) => { asked.push(new URL(req.url()).pathname); route.fulfill({ contentType: 'application/json', body: '[]' }); });
   await sv.page.getByRole('button', { name: /Samen rijden/ }).click();
   await sv.page.waitForSelector('.code');
   const ruud = await bare(await sv.page.textContent('.code'), 'Ruud', 11);
@@ -350,6 +354,9 @@ try {
   await sv.page.getByRole('button', { name: /Stop de rit voor iedereen/ }).click();
   await sv.page.getByRole('dialog', { name: 'De groep na de rit' }).waitFor();
   await sv.page.keyboard.press('Escape');
+  // No ride of her own: none kept, none sent, no FTP from it.
+  assert.equal(await sv.page.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length), 0, 'nothing kept');
+  assert.ok(!asked.some(p => p.endsWith('/upload')), 'nothing sent');
   await sv.page.getByRole('button', { name: /Start de rit/ }).click();
   await until('watching again', () => peek(sv.page, '(app) => app.session?.watching && app.session.elapsed > 0'));
   await demo(sv.page);
