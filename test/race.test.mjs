@@ -120,6 +120,14 @@ test('the result: who is in first, the gaps, and who is not in yet', () => {
   assert.equal(X.update(race, [{ id: 'a', times: { fin: 590 } }, { id: 'b', times: { k1: 70 } }]), null, 'nothing new');
   const late = X.update(race, [{ id: 'b', times: { k1: 70, fin: 580 } }, { id: 'me', times: { fin: 1 } }, { id: 'x', times: { fin: 1 } }]);
   assert.deepEqual([late.place, late.of, late.line, late.riders.map(r => r.times.fin).join()], [3, 3, 5000, '590,600,580'], 'mine stay mine; who was not in the race is not');
+  // Sanne's place was freed, and she rode on in a new one: hers by her name,
+  // unless that could be two.
+  const named = { ...race, riders: race.riders.map((r, i) => ({ ...r, name: ['Jaap', 'Ik', 'Sanne'][i] })) };
+  const back = X.update(named, [{ id: 'a', name: 'Jaap', times: { fin: 590 } }, { id: 'b2', name: 'Sanne', times: { k1: 70, fin: 595 } }]);
+  assert.deepEqual(back.riders.map(r => [r.id, r.times.fin]), [['a', 590], ['me', 600], ['b2', 595]]);
+  assert.equal(back.place, 3);
+  assert.equal(X.update(back, [{ id: 'b2', name: 'Sanne', times: { k1: 70, fin: 595 } }]), null, 'then by her new place');
+  assert.equal(X.update(named, [{ id: 'b2', name: 'Sanne', times: { fin: 595 } }, { id: 'b3', name: 'Sanne', times: { fin: 640 } }]), null, 'two of that name: neither');
 });
 
 test('records: the best per road, and a PR only when one is beaten', () => {

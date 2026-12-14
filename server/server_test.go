@@ -58,6 +58,7 @@ type view struct {
 		Sums                     []sum
 		Out                      []kicked
 		Stands                   []string
+		Done                     []ran
 	}
 	Away  []map[string]string
 	Name  string
@@ -293,6 +294,62 @@ func TestRaceTimes(t *testing.T) {
 	if len(of(v, b.me)) != 0 {
 		t.Errorf("times of the last ride in the next: %v", of(v, b.me))
 	}
+}
+
+// A place that goes during the ride, freed or off the road, leaves its
+// times in the result until the next start; back in a new place, they are
+// its own again. Who watches has none; who is put out is in no result.
+func TestRaceTimesOfPlacesThatGo(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	c, _ := enter(t, s, a.code, "", bram, "Bram")
+	a.say(`{"t":"start"}`)
+	a.until("ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	b.say(`{"t":"time","id":"fin","x":600}`)
+	c.say(`{"t":"time","id":"fin","x":630}`)
+	a.until("times", func(v *view) bool { return v.rider(b.me).Times["fin"] > 0 && v.rider(c.me).Times["fin"] > 0 })
+	// Sanne's phone is gone, and her place freed: her time stays.
+	b.conn.CloseNow()
+	a.until("Sanne away", func(v *view) bool { return v.has(b.me) && !v.on(b.me) })
+	a.say(`{"t":"free","id":"` + b.me + `"}`)
+	v := a.until("her place free", func(v *view) bool { return !v.has(b.me) })
+	if len(v.Room.Done) != 1 || v.Room.Done[0].ID != b.me || v.Room.Done[0].Name != "Sanne" || v.Room.Done[0].Times["fin"] != 600 {
+		t.Errorf("done %+v", v.Room.Done)
+	}
+	// Back in a new place, her time is its own again.
+	b2, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	a.until("Sanne back", func(v *view) bool {
+		r := v.rider(b2.me)
+		return r != nil && r.Times["fin"] == 600 && len(v.Room.Done) == 0
+	})
+	// Bram goes to watch: his time goes with his place on the road, and one
+	// he sends now is not kept.
+	c.say(`{"t":"me","rider":{"name":"Bram","watch":true}}`)
+	a.until("Bram watches", func(v *view) bool {
+		r := v.rider(c.me)
+		return r.Watch && len(r.Times) == 0 && len(v.Room.Done) == 1 && v.Room.Done[0].Times["fin"] == 630
+	})
+	c.say(`{"t":"time","id":"k1","x":50}`)
+	c.said()
+	a.say(`{"t":"lock"}`)
+	if v := a.until("locked", func(v *view) bool { return v.Room.Locked }); len(v.rider(c.me).Times) != 0 {
+		t.Errorf("a watcher's times: %v", v.rider(c.me).Times)
+	}
+	// Put out, he is in no result.
+	a.say(`{"t":"kick","id":"` + c.me + `"}`)
+	if v := a.until("Bram out", func(v *view) bool { return !v.has(c.me) }); len(v.Room.Done) != 0 {
+		t.Errorf("done %+v", v.Room.Done)
+	}
+	// Who leaves keeps their time in this ride's result, until the next.
+	b2.say(`{"t":"leave"}`)
+	if v := a.until("Sanne left", func(v *view) bool { return !v.has(b2.me) }); len(v.Room.Done) != 1 || v.Room.Done[0].ID != b2.me {
+		t.Errorf("done %+v", v.Room.Done)
+	}
+	a.say(`{"t":"stop"}`)
+	a.until("lobby", func(v *view) bool { return v.Room.Phase == "lobby" && len(v.Room.Done) == 1 })
+	a.say(`{"t":"start"}`)
+	a.until("a new ride", func(v *view) bool { return v.Room.Phase == "ride" && len(v.Room.Done) == 0 })
 }
 
 func TestComingBackAndTakingOver(t *testing.T) {
@@ -1379,6 +1436,14 @@ func TestLinkedGroups(t *testing.T) {
 	if vc.Room.Phase != "ride" || string(vc.Room.Plan) != `{"mode":"workout"}` || vc.Room.Clock.At != va.Room.Clock.At || vc.Room.Clock.Adj[c.me] != 0.9 {
 		t.Errorf("following %+v, leading %+v", vc.Room, va.Room)
 	}
+	// A time of this ride stays in the lobby, until the next ride, which the
+	// room it follows starts.
+	c.say(`{"t":"time","id":"fin","x":300}`)
+	c.until("his time", func(v *view) bool { return v.rider(c.me).Times["fin"] == 300 })
+	a.say(`{"t":"stop"}`)
+	c.until("the lobby", func(v *view) bool { return v.Room.Phase == "lobby" && v.rider(c.me).Times["fin"] == 300 })
+	a.say(`{"t":"start"}`)
+	c.until("a new ride, without it", func(v *view) bool { return v.Room.Phase == "ride" && len(v.rider(c.me).Times) == 0 })
 	a.say(`{"t":"stop"}`)
 	c.until("the lobby", func(v *view) bool { return v.Room.Phase == "lobby" })
 	b.say(`{"t":"follow","code":""}`)

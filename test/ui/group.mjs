@@ -282,14 +282,16 @@ try {
   await until('kept with his ride', () => a.page.evaluate(async () => { const { rides } = await import('/js/store.js'); const [r] = await rides.all(); return r.meta.race.riders.find(x => x.name === 'Sanne').times.fin > 0; }), 5000);
   console.log('ok  a race to a line: the place on the bike, the times through the room, a result that grows as the others come in');
 
-  // Again on the road, without a line, for the roles and places.
+  // Again on the road, without a line, for the roles and places: a ride of
+  // its own, as those who are put out or ride on elsewhere end theirs.
   await s.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await s.page.getByRole('button', { name: /Stop de rit voor/ }).click();
   for (const r of all) await r.page.getByRole('button', { name: 'Terug' }).click();
   await peek(s.page, "(app, net) => { const { finish, ...plan } = net.room.plan; net.send({ t: 'plan', plan }); }");
   await until('no line', () => peek(a.page, '(app, net) => !net.room.plan.finish'));
   await s.page.getByRole('button', { name: /Start de rit/ }).click();
-  for (const r of all) await until('on the road again', () => peek(r.page, '(app) => app.session?.elapsed > 1'));
+  // Long enough to be kept, and past what the start says (who leads).
+  for (const r of all) await until('on the road again', () => peek(r.page, '(app) => app.session?.rec.samples.length > 34'), 60000);
 
   // The roles during the ride: the coach hands hers to Bram, the host his to Sanne.
   const ids = Object.fromEntries(await peek(a.page, '(app, net) => net.room.riders.map(r => [r.name, r.id])'));
@@ -376,7 +378,8 @@ try {
   hold = false;
   await until('Bram back, in a new place', () => peek(c.page, `(app, net) => net.online && net.you !== '${ids.Bram}' && app.session?.you === net.you && net.room.coach === net.you`), 25000);
   assert.match(await noteOf(c), /^Je plek was intussen vrijgegeven/);
-  await c.page.getByRole('button', { name: 'Extra doelen' }).waitFor();
+  // A ride without a workout has no targets: his tool here is the coach's screen.
+  await c.page.getByRole('button', { name: 'Coachscherm' }).waitFor();
   await until('his own tile, not a stranger\'s', async () => (await c.page.locator('.faces .tile.mine').getAttribute('data-id')) === (await you(c.page)));
   console.log('ok  a place freed while its rider was away: back in a new one, still the coach');
 

@@ -151,9 +151,9 @@ func (r *room) takeOver() (changed, route bool) {
 	if x.phase == "ride" && (r.phase != "ride" || was == nil || x.ride != was.ride) {
 		r.phase = "ride" // a new ride
 		r.ride++
-		r.sums = nil
+		r.sums, r.done = nil, nil
 		for _, o := range r.riders {
-			o.pos = nil
+			o.pos, o.Times = nil, nil
 		}
 	} else if x.phase != "ride" {
 		r.phase = "lobby"

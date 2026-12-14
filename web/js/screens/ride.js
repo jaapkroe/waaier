@@ -465,8 +465,14 @@ export function rideScreen(app) {
     const mine = all.find(o => o.me);
     const rest = all.filter(o => !o.me);
     const at = s.splits?.now(s.since)[0];
-    // In a workout everyone is kept together: no race.
-    if (s.workout || s.ride.d == null || (!rest.length && !s.finish && !at)) { fill(raceList); standing.textContent = ''; raceAll.hidden = true; raceKey = ''; return ''; }
+    // In a workout everyone is kept together: no race. Who watches rides in none.
+    if (s.workout || s.watching || s.ride.d == null || (!rest.length && !s.finish && !at)) {
+      fill(raceList);
+      standing.textContent = '';
+      raceAll.hidden = true;
+      raceKey = '';
+      return '';
+    }
     const place = standings(all).indexOf(mine) + 1;
     const others = gaps(mine, rest, s.since);
     const many = others.length > 3;
@@ -640,8 +646,9 @@ export function rideScreen(app) {
       lap = here;
     }
 
-    // The one at the front, ringed yellow, as on the profile.
-    const furthest = s.others.length ? [{ id: s.you, d: r.d ?? 0 }, ...s.others].reduce((a, b) => (b.d > a.d ? b : a)).id : '';
+    // The one at the front, ringed yellow, as on the profile; who watches is not on the road.
+    const road = [...(s.watching ? [] : [{ id: s.you, d: r.d ?? 0 }]), ...s.others];
+    const furthest = s.others.length ? road.reduce((a, b) => (b.d > a.d ? b : a)).id : '';
     // Each one's share of their FTP, over 3 s, as the coach's screen has it.
     for (const tile of faces.children) {
       const id = tile.dataset.id;

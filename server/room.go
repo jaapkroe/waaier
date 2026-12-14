@@ -111,6 +111,17 @@ type when struct {
 	Min int `json:"min"`
 }
 
+// ran is a place that went during the ride, with its times: still in the
+// ride's result, until the next start. Whose it was stays here.
+type ran struct {
+	ID     string             `json:"id"`
+	Name   string             `json:"name"`
+	Color  int                `json:"color"`
+	Est    bool               `json:"est,omitempty"`
+	Times  map[string]float64 `json:"times"`
+	person string
+}
+
 // kicked is one put out, as the room shows it: their name, not their keys.
 type kicked struct {
 	ID   string `json:"id"`
@@ -129,8 +140,9 @@ type profile struct {
 	Ftp   int     `json:"ftp"`
 	Est   bool    `json:"est,omitempty"` // the FTP is a guess from level and weight
 	MaxHr int     `json:"maxhr"`
-	Lthr  int     `json:"lthr,omitempty"` // the threshold heart rate, for a ceiling of it (clock.Lt)
-	Own   float64 `json:"own,omitempty"`  // the rider's own level in a workout, on top of the coach's
+	HrEst bool    `json:"hrest,omitempty"` // the maximum heart rate is a guess, from the age
+	Lthr  int     `json:"lthr,omitempty"`  // the threshold heart rate, for a ceiling of it (clock.Lt)
+	Own   float64 `json:"own,omitempty"`   // the rider's own level in a workout, on top of the coach's
 	Color int     `json:"color"`
 	Ready bool    `json:"ready"`           // a trainer is connected
 	Watch bool    `json:"watch,omitempty"` // watches or coaches: no place on the road
@@ -253,6 +265,7 @@ type room struct {
 	nay map[string]time.Time // the persons who heard no to their ask for a place, and when
 
 	sums  []sum  // each rider's own numbers of the last ride, for the overview after it
+	done  []ran  // places that went during the ride, with their times
 	said  []byte // the coach's last word to everyone, for the rooms that follow this one
 	saidN int    // ... counted
 }
@@ -275,7 +288,7 @@ func (r *room) state() []byte {
 	return mustJSON(map[string]any{"t": "room", "now": time.Now().UnixMilli(), "room": map[string]any{
 		"code": r.code, "riders": r.riders, "host": r.host, "coach": r.coach, "phase": r.phase, "ride": r.ride,
 		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "locked": r.locked, "club": r.club, "when": r.when,
-		"open": r.open, "follows": r.leadAs, "trail": r.trailList(), "sums": r.sums, "out": r.kicked, "stands": r.stands(),
+		"open": r.open, "follows": r.leadAs, "trail": r.trailList(), "sums": r.sums, "out": r.kicked, "stands": r.stands(), "done": r.done,
 	}})
 }
 
@@ -312,6 +325,7 @@ func (r *room) beat(now time.Time) bool {
 		if p.On {
 			online++
 		} else if now.Sub(p.away) > forgetRide {
+			r.ran(p)
 			p.refuse()
 			p.unmate()
 			changed = true
@@ -408,7 +422,7 @@ func (r *room) sleep() {
 		p.refuse()
 		p.unmate()
 	}
-	r.riders, r.phase, r.locked, r.idle, r.sums = nil, "lobby", false, true, nil
+	r.riders, r.phase, r.locked, r.idle, r.sums, r.done = nil, "lobby", false, true, nil, nil
 	r.out, r.kicked = map[string]string{}, nil
 	r.clock = clock{Level: 1, Own: ownLimit}
 	r.publish() // for who follows it
@@ -446,10 +460,21 @@ func (r *room) here(person string) *rider {
 
 // remove takes a place away; who asked for it hears no.
 func (r *room) remove(p *rider) {
+	r.ran(p)
 	r.riders = slices.DeleteFunc(r.riders, func(o *rider) bool { return o == p })
 	delete(r.clock.Adj, p.ID)
 	p.refuse()
 	p.unmate()
+}
+
+// ran: a place that goes during the ride, freed or left or off the road,
+// leaves its times in the result (done); who comes back in a new place has
+// them back (join).
+func (r *room) ran(p *rider) {
+	if r.phase != "ride" || p.Watch || len(p.Times) == 0 || len(r.done) >= 2*mostRiders {
+		return
+	}
+	r.done = append(r.done, ran{ID: p.ID, Name: p.Name, Color: p.Color, Est: p.Est, Times: p.Times, person: p.person})
 }
 
 // limit: how many riders there may be, or watchers (watch).
@@ -621,10 +646,11 @@ func (c *client) handle(m *message) {
 		m.Rider.clean()
 		m.Rider.Watch = r.kind(p, m.Rider.Watch)
 		m.Rider.Own = r.own(m.Rider.Own)
-		p.profile = *m.Rider
-		if p.Watch {
-			p.pos = nil // off the road
+		if m.Rider.Watch && !p.Watch { // off the road; what was ridden stays in the result
+			r.ran(p)
+			p.pos, p.Times = nil, nil
 		}
+		p.profile = *m.Rider
 	case "plan":
 		if !boss || len(m.Plan) == 0 || len(m.Plan) > maxPlan || m.Plan[0] != '{' {
 			return
@@ -697,6 +723,7 @@ func (c *client) handle(m *message) {
 			}
 		}
 		r.out[o.person] = k.ID
+		r.done = slices.DeleteFunc(r.done, func(x ran) bool { return x.person == o.person }) // nor in the result
 		r.forget(o.person)
 		r.roles(time.Now())
 	case "unkick": // who was put out may come back
@@ -861,7 +888,7 @@ func (c *client) handle(m *message) {
 		r.ride++
 		// Each one's own level stays, from ride to ride.
 		r.clock = clock{At: time.Now().Add(countdown).UnixMilli(), Run: true, Level: 1, Adj: r.clock.Adj, Own: r.clock.Own}
-		r.sums = nil
+		r.sums, r.done = nil, nil
 		for _, o := range r.riders {
 			o.pos, o.Times = nil, nil
 		}
@@ -874,8 +901,8 @@ func (c *client) handle(m *message) {
 		if !r.leads(p) || r.phase != "ride" && m.Op != "adj" && m.Op != "own" || !r.turn(m) {
 			return
 		}
-	case "time": // one's own, measured on one's own phone, as the positions are
-		if r.phase != "ride" || !timeID(m.ID) || !(m.X > 0 && m.X < 86400) {
+	case "time": // one's own, measured on one's own phone, as the positions are; not of who watches
+		if r.phase != "ride" || p.Watch || !timeID(m.ID) || !(m.X > 0 && m.X < 86400) {
 			return
 		}
 		if _, ok := p.Times[m.ID]; !ok && len(p.Times) >= maxTimes {
@@ -1185,6 +1212,11 @@ func (c *client) join(m *message) {
 		p = &rider{ID: randomHex(4), key: randomHex(16), profile: profile{Watch: m.Rider.Watch}}
 		p.person = cmp.Or(person, p.key)
 		r.riders = append(r.riders, p)
+		// Back in the same ride in a new place: the times of the one that went.
+		if i := slices.IndexFunc(r.done, func(x ran) bool { return x.person == person }); person != "" && i >= 0 && !p.Watch {
+			p.Times = r.done[i].Times
+			r.done = slices.Delete(r.done, i, i+1)
+		}
 	} else if old := p.client; old != nil {
 		old.send(map[string]string{"t": "error", "code": "elsewhere"})
 	}

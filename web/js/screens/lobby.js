@@ -59,7 +59,8 @@ function planBoard(app, ctx) {
       }, { small: true })),
     !can && !train && line > 0 && h('p', { class: 'hint' }, T(`Een wedstrijd: de finish is na ${finishText(plan.finish, road)}`,
       `A race: the finish is after ${finishText(plan.finish, road)}`) + (plan.finish.km ? '.' : `, ${kmOf(line)} km.`)),
-    !train && line > 0 && plan.even && h('p', { class: 'hint' }, T('Met gelijke inzet telt ieders eigen FTP: eerlijk als die klopt. De uitslag zegt wiens FTP geschat is.',
+    // In a group the riders' FTPs are named below (fairText).
+    solo && !train && line > 0 && plan.even && h('p', { class: 'hint' }, T('Met gelijke inzet telt ieders eigen FTP: eerlijk als die klopt. De uitslag zegt wiens FTP geschat is.',
       'With equal effort everyone’s own FTP counts: fair when it is right. The result says whose FTP is estimated.')),
     can && (solo || !train) && toggle(T('Gelijke inzet', 'Equal effort'),
       solo ? T('Aan: je snelheid volgt je inzet, niet je gewicht. Uit: echte watts en kilo’s, dus je gewicht telt.',
@@ -71,7 +72,7 @@ function planBoard(app, ctx) {
       v => set({ ...plan, together: v })),
     // Everyone knows which ride it is, and when equal effort is fair.
     !can && !train && h('p', { class: 'hint' }, modeText(plan, ctx.riders)),
-    can && !solo && !train && plan.even && h('p', { class: 'hint' }, fairText(ctx.riders)),
+    can && !solo && !train && plan.even && h('p', { class: 'hint' }, fairText(ctx.riders, line > 0)),
     solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company')),
       h('small', {}, pace ? T('Een groep om aan te haken', 'A group to hang on to')
         : T('Rijden op jouw niveau, om in het wiel te zitten', 'Ride at your level, for a wheel to sit on'))),
@@ -283,7 +284,8 @@ export function lobby(app) {
           !mine?.watch && btn(T('Telefoon als tweede scherm', 'Phone as a second screen'), mateSheet, { ic: 'link', cls: 'wide quiet' })),
         h('div', { class: 'col' },
           // The last ride, side by side, as each one's phone sent it.
-          !riding && r.sums?.length > 0 && btn(T('De groep na de vorige rit', 'The group after the last ride'), groupSheet, { ic: 'bars', cls: 'wide' }),
+          !riding && r.sums?.length > 0 && btn(T('De groep na de vorige rit', 'The group after the last ride'), () => groupSheet(!!mine?.watch),
+            { ic: 'bars', cls: 'wide' }),
           h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding && !r.follows, riders: r.riders, set,
             setRoad: (id, p) => { set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); } })),
           // Who leads, by name; for the others, a tap says what the coach can do.
@@ -341,7 +343,8 @@ function riderRow(p, i, r, boss) {
       h('small', {}, !p.on ? T('Even weg', 'Away') : p.watch ? T('Kijkt mee, fietst niet', 'Watching, not riding')
         : p.ready ? T('Trainer klaar', 'Trainer ready') : T('Zonder trainer', 'No trainer')),
       leads(r) && !p.watch && h('small', { class: 'ftp' },
-        T(`FTP ${p.ftp} W${p.est ? ', geschat' : ''} · hartslag max ${p.maxhr}`, `FTP ${p.ftp} W${p.est ? ', estimated' : ''} · heart rate max ${p.maxhr}`)
+        T(`FTP ${p.ftp} W${p.est ? ', geschat' : ''} · hartslag max ${p.maxhr}${p.hrest ? ', geschat' : ''}`,
+          `FTP ${p.ftp} W${p.est ? ', estimated' : ''} · heart rate max ${p.maxhr}${p.hrest ? ', estimated' : ''}`)
         + (adj !== 1 ? T(` · niveau ${fmt.pct(adj)}`, ` · level ${fmt.pct(adj)}`) : '') + own)),
       what && h('em', {}, what));
 }

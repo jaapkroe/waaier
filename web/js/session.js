@@ -25,10 +25,11 @@ export const gearOf = g => 1.12 ** g;
 export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg);
 export const myMaxHr = () => me.maxhr || (me.age ? W.tanaka(me.age) : 185);
 export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
-// est: the FTP is a guess, for the coach and the others to know; the
-// threshold heart rate for a ceiling of it; watch: no place on the road.
+// est, hrest: the FTP, the maximum heart rate is a guess, for the coach and
+// the others to know; the threshold heart rate for a ceiling of it; watch:
+// no place on the road.
 export const profile = () => ({ name: me.name || '?', ftp: myFtp(), est: !me.ftp, maxhr: myMaxHr(), lthr: myLthr(), color: me.color, ready: sensors.ready,
-  ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
+  ...(me.maxhr ? {} : { hrest: true }), ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
 // My own level in a group's workout, a little above or below the coach's,
 // as far as the coach allows: in this room only. The tab keeps it, as it
 // keeps its place, so a reload in the ride keeps it too.
@@ -216,12 +217,17 @@ export class Session {
   // Everyone in the race as the screen shows it: me and who rides on the
   // road, and who has finished and rides no more: [{id, d, speed, name,
   // color, est, times, fin, trail, me}].
+  // Who watches rides in no race; a place that went in it, freed or off the
+  // road, is still in it with its times (the room's done). Put out, or on
+  // another screen, the room is gone: the ride ends with the one last seen.
   get racers() {
     const r = this.ride;
-    const on = [{ id: this.you, d: r.d ?? 0, speed: r.speed, me: true }, ...this.others.filter(o => o.v > 0.5 || o.d > 30)];
-    const gone = this.room.riders.filter(x => x.times?.fin > 0 && !on.some(o => o.id === x.id)).map(x => ({ id: x.id, d: this.finish, speed: 0 }));
+    const room = this.room || this.seenRoom;
+    const all = [...room.riders, ...(room.done || [])];
+    const on = [...(this.watching ? [] : [{ id: this.you, d: r.d ?? 0, speed: r.speed, me: true }]), ...this.others.filter(o => o.v > 0.5 || o.d > 30)];
+    const gone = all.filter(x => x.times?.fin > 0 && !on.some(o => o.id === x.id)).map(x => ({ id: x.id, d: this.finish, speed: 0 }));
     return [...on, ...gone].map(o => {
-      const x = this.room.riders.find(y => y.id === o.id);
+      const x = all.find(y => y.id === o.id);
       const times = o.me ? { ...x?.times, ...this.times } : x?.times || {};
       return { ...o, name: x?.name || '?', color: x?.color, est: !!x?.est, times, fin: times.fin || 0, trail: this.trails.get(o.id) };
     });
@@ -241,6 +247,7 @@ export class Session {
     let dt = Math.min(5, (t - this.last) / 1000);
     this.last = t;
     if (!this.room) return;
+    this.seenRoom = this.room;
     if (this.wait > 0) return;
     this.others = this.#seen(dt);
     if (this.watching) return;
@@ -266,7 +273,7 @@ export class Session {
       if (!this.trails.has(o.id)) this.trails.set(o.id, new Trail());
       this.trails.get(o.id).add(o.d, t1);
     }
-    for (const e of this.splits?.step(d0, this.ride.d, t0, t1) || []) this.#timed(e);
+    if (!this.watching) for (const e of this.splits?.step(d0, this.ride.d, t0, t1) || []) this.#timed(e);
     this.company?.bots.forEach((b, i) => { for (const e of this.botSplits[i]?.step(bots[i], b.ride.d, t0, t1) || []) this.#botTimed(b.id, e); });
     this.secs += (t - (this.lastSec || t)) / 1000;
     this.lastSec = t;
@@ -347,8 +354,8 @@ export class Session {
         { ftp: this.rec.meta.ftp, maxhr: myMaxHr(), lthr: me.lthr || 0, on: this.hit.on, aimed: this.hit.aimed });
     }
     const race = this.race();
-    return keep(this.rec, { lead: this.leadSecs, ...test, partners: this.room?.riders.filter(r => r.id !== this.you && !r.bot && !r.watch).map(r => r.name) || [],
-      ...(race ? { race } : {}), ...(this.records.length ? { records: this.records } : {}) });
+    const partners = (this.room || this.seenRoom)?.riders.filter(r => r.id !== this.you && !r.bot && !r.watch).map(r => r.name) || [];
+    return keep(this.rec, { lead: this.leadSecs, ...test, partners, ...(race ? { race } : {}), ...(this.records.length ? { records: this.records } : {}) });
   }
 }
 

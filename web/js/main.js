@@ -92,7 +92,7 @@ async function finish() {
   else if (s.watching && net.room) {
     // Who watched has nothing to save: the group after the ride instead.
     go('lobby');
-    if (net.room.phase !== 'ride') groupSheet();
+    if (net.room.phase !== 'ride') groupSheet(true);
   } else {
     note(T('Te kort om te bewaren.', 'Too short to save.'));
     go(net.room ? 'lobby' : 'home');

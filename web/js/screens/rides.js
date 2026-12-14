@@ -34,7 +34,7 @@ const placed = (r, n, end) => h('li', { class: r.me ? 'me' : '' }, h('span', { c
   h('span', { class: 'grow' }, h('b', {}, r.name, r.me && T(' (jij)', ' (you)')), r.tag && h('small', {}, r.tag)), h('span', { class: 'nums' }, end));
 
 // Who was in first, the gaps, who is not in; and whether it was on real watts.
-function raceBoard(x) {
+export function raceBoard(x) {
   if (!x?.line || x.riders.length < 2) return null;
   const est = x.even && x.riders.some(r => r.est);
   return h('div', { class: 'board' }, h('h2', {}, T('Uitslag', 'Result')),
@@ -48,7 +48,7 @@ function raceBoard(x) {
 }
 
 // The climbs and the sprint: who was quickest of the group.
-function stretchBoard(x) {
+export function stretchBoard(x) {
   const segs = (x?.segs || []).map(o => ({ ...o, rank: ranking(x.riders, o.id) })).filter(o => o.rank.length > 1);
   if (!segs.length) return null;
   return h('div', { class: 'board' }, h('h2', {}, T('Klimmen en sprint', 'Climbs and sprint')), segs.map(o => {
@@ -91,7 +91,7 @@ export function summary(app, { ride, fresh }) {
   // Who comes in after me: the room still has their times, until the next start.
   const later = () => {
     const r = net.room;
-    const x = m.race && r && m.code && m.code === net.code && r.ride === m.race.ride && update(m.race, r.riders);
+    const x = m.race && r && m.code && m.code === net.code && r.ride === m.race.ride && update(m.race, [...r.riders, ...(r.done || [])]);
     if (x) { m.race = x; rides.put(ride).catch(() => {}); }
   };
   // What this ride earned, and the weeks in a row.
@@ -199,7 +199,8 @@ export function summary(app, { ride, fresh }) {
       h('p', { class: 'when' }, fmt.date(ride.id), m.partners?.length ? T(', met ', ', with ') + m.partners.join(', ') : '', '. ',
         fresh && T('Bewaard op dit apparaat.', 'Saved on this device.')),
       // Ridden in a group: everyone's ride beside it, as their numbers come in.
-      fresh && !!m.code && m.code === net.code && btn(T('De groep na de rit', 'The group after the ride'), groupSheet, { ic: 'bars', cls: 'wide' }),
+      fresh && !!m.code && m.code === net.code && btn(T('De groep na de rit', 'The group after the ride'), () => groupSheet(),
+        { ic: 'bars', cls: 'wide' }),
       h('div', { class: 'stats main' }, stat(fmt.time(s.secs), '', T('gereden', 'ridden')),
         stat(fmt.km(s.dist), 'km', T('afstand', 'distance')), stat(s.power, 'W', T('gemiddeld', 'average'))),
       raceBoard(m.race), stretchBoard(m.race), timesBoard(m),

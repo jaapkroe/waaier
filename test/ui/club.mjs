@@ -159,6 +159,39 @@ try {
   await until('Mila back with Bram', () => peek(o.page, '(app, net) => net.room.riders.length === 2'));
   console.log('ok  one put out by mistake is let back');
 
+  // A race while Mila watches: she rides in none, her time is not taken,
+  // and after it the group's numbers show her its result.
+  const bc = await peek(o.page, '(app, net) => net.room.code');
+  const lid = await bare(bc, 'Lid 5', 5);
+  await m.page.getByRole('switch', { name: /Ik fiets niet mee/ }).click();
+  await until('Mila watches', () => peek(o.page, '(app, net) => net.room.riders.find(r => r.name === "Mila")?.watch'));
+  await o.page.getByRole('button', { name: 'Finish: meer' }).click();
+  await until('a race', () => peek(m.page, '(app, net) => !!net.room.plan.finish'));
+  await o.page.getByRole('button', { name: /Start de rit/ }).click();
+  await until('Mila looks on', () => peek(m.page, '(app) => app.session?.watching && app.session.elapsed > 1'));
+  lid.send(JSON.stringify({ t: 'pos', p: [100, 8, 8, 200, 85, 130, 0] }));
+  lid.send(JSON.stringify({ t: 'time', id: 'fin', x: 300 }));
+  await peek(o.page, "(app, net) => net.send({ t: 'time', id: 'fin', x: 290 })");
+  await peek(m.page, "(app, net) => net.send({ t: 'time', id: 'fin', x: 100 })");
+  await until('the others in, not her', () => peek(m.page, `(app, net) => {
+    const s = app.session;
+    return net.room.riders.filter(r => r.times?.fin > 0).length === 2 && !net.room.riders.find(r => r.id === net.you).times
+      && s.racers.length === 2 && !s.racers.some(o => o.me);
+  }`));
+  assert.equal(await m.page.locator('.race strong').textContent(), '', 'no place of her own');
+  await o.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await o.page.getByRole('button', { name: /Stop de rit voor/ }).click();
+  const after = m.page.getByRole('dialog', { name: 'De groep na de rit' });
+  await after.getByRole('heading', { name: 'Uitslag' }).waitFor();
+  assert.deepEqual((await after.locator('.places li').allInnerTexts()).map(x => x.replace(/\s+/g, ' ')), ['1 Bram 4:50', '2 Lid 5 +10 s']);
+  await shot(m, 'watched-race');
+  await m.page.keyboard.press('Escape');
+  await m.page.getByRole('switch', { name: /Ik fiets niet mee/ }).click();
+  await until('Mila rides again', () => peek(o.page, '(app, net) => !net.room.riders.find(r => r.name === "Mila")?.watch'));
+  lid.send(JSON.stringify({ t: 'leave' }));
+  lid.close();
+  console.log('ok  a race while one watches: she rides in none, and sees its result after');
+
   // Two groups, one coach: Kees's rides along with Bram's.
   const oc = await peek(o.page, '(app, net) => net.room.code');
   const k = await rider(b, 'Kees', { ftp: 240, color: 2 }, { set, width: 390, height: 844 });

@@ -25,9 +25,10 @@ zodat je bij terugkomst je plek en je rol (host, coach) terugkrijgt en wie
 uit de groep is gezet er niet meer in komt; de groep houdt het vast zolang
 hij bestaat, de anderen zien het niet.
 
-**Je groep** ziet je naam, je FTP (en of die geschat is), je maximale
-hartslag en je kleur, en tijdens de rit je vermogen, trapfrequentie,
-hartslag, snelheid en waar je rijdt. Niet je gewicht. Iedereen in de groep
+**Je groep** ziet je naam, je FTP en je maximale hartslag (en of die geschat
+zijn), je drempelhartslag en je kleur, en tijdens de rit je vermogen,
+trapfrequentie, hartslag, snelheid, waar je rijdt en in een wedstrijd je
+tijden. Niet je gewicht. Iedereen in de groep
 ziet de route, ook een eigen GPX-bestand.
 
 **Bellen** is een keuze. Geluid en beeld gaan versleuteld (DTLS-SRTP)
@@ -76,9 +77,10 @@ you get your place and your role (host, coach) back when you return, and who
 was put out of the group stays out; the group keeps it while it exists, the
 others do not see it.
 
-**Your group** sees your name, your FTP (and whether it is estimated), your
-maximum heart rate and your colour, and during the ride your power, cadence,
-heart rate, speed and where you ride. Not your weight. Everyone in the group
+**Your group** sees your name, your FTP and maximum heart rate (and whether
+they are estimated), your threshold heart rate and your colour, and during
+the ride your power, cadence, heart rate, speed, where you ride and in a race
+your times. Not your weight. Everyone in the group
 sees the route, a GPX file of your own too.
 
 **Calls** are a choice. Sound and video go encrypted (DTLS-SRTP) straight from

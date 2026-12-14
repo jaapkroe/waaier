@@ -4,9 +4,12 @@
 import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { Mean, csv, leadChange, leaderOf } from '../engine/group.js';
+import { finishLine, segments } from '../engine/race.js';
+import { unpack } from '../engine/route.js';
 import { judge, powerMargin } from '../engine/workout.js';
 import { net } from '../net.js';
 import { JERSEYS, T, ZONES, beep, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
+import { raceBoard, stretchBoard } from './rides.js';
 
 // What the coach and the riders say with one tap, in each one's own
 // language; the server knows them by name (phrases in room.go).
@@ -289,16 +292,18 @@ function ceiling(c, at, x) {
 // start; equal effort is fair only when everyone's FTP is right.
 export function modeText(plan, riders = []) {
   return (plan.even ? T('Gelijke inzet: wie op 80% van zijn kunnen rijdt, gaat even hard. ', 'Equal effort: riding at 80% of what you can goes equally fast. ')
-    + fairText(riders) + ' ' : T('Echte watts en kilo’s: je gewicht telt, zoals buiten. ', 'Real watts and kilos: your weight counts, as outside. '))
+    + fairText(riders, !!plan.finish) + ' ' : T('Echte watts en kilo’s: je gewicht telt, zoals buiten. ', 'Real watts and kilos: your weight counts, as outside. '))
     + (plan.together ? T('We blijven bij elkaar: niemand wordt gelost, kop overnemen kan wel.', 'We keep together: nobody gets dropped, you can still take the lead.')
       : T('Blijf in het wiel, anders word je gelost.', 'Stay on the wheel, or get dropped.'));
 }
 
-export function fairText(riders = []) {
+// race: to a line, whose result says it.
+export function fairText(riders = [], race = false) {
   const est = riders.filter(r => r.est && !r.watch).map(r => r.name);
-  return est.length ? T(`Dat is alleen eerlijk als ieders FTP klopt; die van ${names(est)} is geschat.`,
+  return (est.length ? T(`Dat is alleen eerlijk als ieders FTP klopt; die van ${names(est)} is geschat.`,
     `That is only fair when everyone’s FTP is right; ${names(est)}’s is estimated.`)
-    : T('Dat is alleen eerlijk als ieders FTP klopt.', 'That is only fair when everyone’s FTP is right.');
+    : T('Dat is alleen eerlijk als ieders FTP klopt.', 'That is only fair when everyone’s FTP is right.'))
+    + (race ? T(' De uitslag zegt wiens FTP geschat is.', ' The result says whose FTP is estimated.') : '');
 }
 
 // For everyone: who leads, and what the coach can do.
@@ -357,19 +362,33 @@ export function leadNote(r) {
 // The heart rate zones' colours, on the power zones' scale.
 const HZ = [ZONES[1], ZONES[2], ZONES[3], ZONES[5], ZONES[6]];
 
+// The race as the room keeps it, everyone's times, for who watched it:
+// they have no ride of their own to show the result with.
+function roomRace(r) {
+  const road = r.plan.route === 'open' ? null : unpack(net.route);
+  const train = r.plan.mode === 'workout';
+  const riders = [...r.riders, ...(r.done || [])].filter(x => !x.watch && !x.bot)
+    .map(x => ({ id: x.id, name: x.name, color: x.color, est: !!x.est, times: x.times || {} }));
+  return { line: train ? 0 : finishLine(r.plan.finish, road), even: !!r.plan.even, segs: train || !road ? [] : segments(road), riders };
+}
+
 // After the ride: everyone's ride side by side, as each phone sent it (sum);
-// the watts only for who leads. Shown as the numbers come in.
-export function groupSheet() {
+// the watts only for who leads. Shown as the numbers come in. watched: for
+// who watched without a bike, the race's result too.
+export function groupSheet(watched = false) {
   let seen = '';
   let timer = 0;
+  const now = () => JSON.stringify([net.room?.sums || [], watched && [...(net.room?.riders || []), ...(net.room?.done || [])].map(x => x.times)]);
   const d = sheet(T('De groep na de rit', 'The group after the ride'), draw => {
     const r = net.room;
     const sums = r?.sums || [];
-    seen = JSON.stringify(sums);
+    const race = watched && r && roomRace(r);
+    seen = now();
     clearInterval(timer);
-    timer = setInterval(() => { if (!d.open) clearInterval(timer); else if (JSON.stringify(net.room?.sums || []) !== seen) draw(); }, 1000);
+    timer = setInterval(() => { if (!d.open) clearInterval(timer); else if (now() !== seen) draw(); }, 1000);
     const lead = !!r && leaderOf(r) === net.you;
     return [
+      race && [raceBoard(race), stretchBoard(race)],
       !sums.length && h('p', {}, T('Nog geen getallen: die komen zodra de rijders stoppen.', 'No numbers yet: they come as the riders stop.')),
       sums.map(x => h('div', { class: 'gsum', style: { '--c': JERSEYS[x.color] } },
         h('b', {}, x.name + (x.id === net.you ? T(' (jij)', ' (you)') : '')),
