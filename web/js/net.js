@@ -9,6 +9,12 @@ let want = null;   // {code, rider, as, fresh}: the room to be in, and the place
 let tries = 0;
 let offset = null; // the server's clock minus ours, ms
 let trip = Infinity;
+// The host's key of a club of CLUBS: kept on this device for that club
+// (owns) once the server says it is right, sent no more once it says it is
+// wrong (own). One from the club's link is tried first, and makes its
+// holder the host again (take); a wrong one leaves the kept key as it was.
+let tried = null; // {code, key}: from the link
+let sent = null;  // {code, key, take}: what the last join sent
 
 // Who I am: a random key of this browser, the same in every tab, never
 // shown to the others. The host's and the coach's roles are the person's.
@@ -54,6 +60,8 @@ export const net = {
   pair(code, key) { this.drop(); this.mate = key; want = { code, mate: key }; tries = 0; connect(); },
   // The key this tab came in with as a second screen there, after a reload.
   paired(code) { const p = paired.get(); return p?.code === code ? p.key : ''; },
+  // The host's key of a club of CLUBS, from its link: for the next join there.
+  own(code, key) { tried = { code, key }; },
   drop() {
     want = null;
     ws?.close();
@@ -105,9 +113,11 @@ function hello(s) {
   const mine = seat.get();
   const code = net.code || want.code;
   const key = mine?.code === code ? mine.key : '';
-  const own = store.get('owns')?.[code]; // the host's key of a club of CLUBS
-  s.send(JSON.stringify({ t: 'join', code, key, person, rider: want.rider, ...(own ? { own } : {}), ...(want.as ? { as: want.as } : {}),
-    ...(want.fresh ? { new: true } : {}) }));
+  const take = tried?.code === code;
+  const own = take ? tried.key : store.get('owns')?.[code];
+  sent = own ? { code, key: own, take } : null;
+  s.send(JSON.stringify({ t: 'join', code, key, person, rider: want.rider, ...(own ? { own } : {}), ...(take ? { take } : {}),
+    ...(want.as ? { as: want.as } : {}), ...(want.fresh ? { new: true } : {}) }));
 }
 
 function ping(s) {
@@ -124,8 +134,18 @@ function hear(m) {
       if (rtt < trip * 1.2) { trip = Math.min(trip, rtt); offset = m.now + rtt / 2 - Date.now(); }
       return;
     }
+    case 'own': { // was the host's key right?
+      if (!sent) return;
+      const owns = { ...store.get('owns') };
+      if (m.ok) owns[sent.code] = sent.key;
+      else if (!sent.take) delete owns[sent.code];
+      store.set('owns', owns);
+      if (sent.take && !m.ok) tried = null;
+      return;
+    }
     case 'joined':
       tries = 0;
+      if (sent?.take) tried = null; // the link's key did its work
       if (m.mate) {
         if (m.key) { want.mate = m.key; paired.set({ code: m.code, key: m.key }); }
         Object.assign(net, { you: m.you, code: m.code, online: true, mate: want.mate });

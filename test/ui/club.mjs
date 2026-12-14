@@ -309,8 +309,18 @@ try {
   await until('Ria hosts', () => peek(own.page, '(app, net) => net.room?.host === net.you && !net.room.stands?.length'));
   assert.equal(await own.page.evaluate(() => location.pathname + location.search), '/c/dinsdag-team', 'no key in the address bar');
   await own.page.getByRole('button', { name: 'Kies een vaste tijd' }).waitFor();
+  const kept = () => own.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.owns') || '{}')['dinsdag-team'] ?? '');
+  assert.equal(await kept(), KEY, 'the key kept, once right');
+  // A link with a made-up key, from a member: the kept key stays. One that
+  // the server says is wrong (the key in CLUBS changed) is sent no more.
+  await own.page.goto(`http://localhost:${PORT}/c/dinsdag-team?host=${'f'.repeat(20)}`);
+  await until('Ria back as host', () => peek(own.page, '(app, net) => net.room?.host === net.you'));
+  assert.equal(await kept(), KEY, 'a made-up key leaves the kept one');
+  await own.page.evaluate(() => localStorage.setItem('waaier.owns', JSON.stringify({ 'dinsdag-team': 'e'.repeat(20) })));
+  await own.page.reload();
+  await until('a wrong key dropped', async () => (await kept()) === '');
   first.close();
-  console.log('ok  a club of CLUBS: its host comes with the key of the link');
+  console.log('ok  a club of CLUBS: its host comes with the key of the link, kept only once right');
   // A coach on a laptop without a trainer: at the start she coaches from
   // the side, not on the road at 0 W; after the stop she sees the group.
   // With a trainer after all, she rides along during the next ride.

@@ -264,11 +264,12 @@ fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(async 
   // /ABCD is a room, /c/<name> a club's.
   const code = location.pathname.slice(1).toUpperCase();
   const club = /^\/c\/([a-z0-9-]{6,24})\/?$/.exec(location.pathname)?.[1];
-  // ?host=: the key CLUBS gives a club's host, kept on this device for that
-  // club, and out of the address bar (net.js sends it with each join there).
+  // ?host=: the key CLUBS gives a club's host, out of the address bar. The
+  // next join there tries it; this device keeps it for that club only once
+  // the server says it is right, so a link with a made-up key changes nothing.
   const own = new URLSearchParams(location.search).get('host');
   if (club && /^[a-z0-9]{16,64}$/i.test(own)) {
-    store.set('owns', { ...store.get('owns'), [club]: own.toLowerCase() });
+    net.own(club, own.toLowerCase());
     history.replaceState(history.state, '', location.pathname);
   }
   // ?mate=: this phone is the second screen of a rider on a laptop; or was,

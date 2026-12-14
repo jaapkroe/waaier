@@ -64,6 +64,7 @@ type view struct {
 		Done                     []ran
 	}
 	Away  []map[string]string
+	Ok    bool
 	Name  string
 	D     float64
 	Max   int
@@ -1923,6 +1924,26 @@ func TestTheKeyOfAClubOfCLUBS(t *testing.T) {
 	d.said()
 	if host, _ := roleOf(h, "dinsdag-team"); host != "" {
 		t.Errorf("the host is %q", host)
+	}
+	// The app hears whether its key is right (own), to keep it only then
+	// and send a wrong one no more; of a club without a key that it is not,
+	// which tells nothing, so is no wrong code.
+	misses := func() int { h.mu.Lock(); defer h.mu.Unlock(); return len(h.misses["127.0.0.1"]) }
+	ask := func(club, own string) bool {
+		p := dial(t, s)
+		defer p.conn.CloseNow()
+		p.say(`{"t":"join","code":"` + club + `","person":"` + strings.Repeat("e", 32) + `","rider":{"name":"Kees"},"own":"` + own + `"}`)
+		return p.until("own", func(v *view) bool { return v.T == "own" }).Ok
+	}
+	was := misses()
+	if !ask("wtc-de-waaier", key) || misses() != was {
+		t.Errorf("the key: not right, or a wrong code")
+	}
+	if ask("wtc-de-waaier", "0123456789abcdefwrong") || misses() != was+1 {
+		t.Errorf("a wrong key: right, or no wrong code")
+	}
+	if ok := ask("dinsdag-team", key); ok || misses() != was+1 {
+		t.Errorf("a key where there is none: %v, %d wrong codes", ok, misses()-was)
 	}
 }
 

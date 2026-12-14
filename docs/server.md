@@ -35,6 +35,7 @@ says what a message is.
 | To the phone | |
 |---|---|
 | `joined` | your place, its key, the STUN and TURN servers (below); a second screen gets `mate`, the rider's place in `you` and in `key` a key of its own to come back with |
+| `own {ok}` | to a `join` with `own`, before its answer: is the host's key right? Of a room without a key it is not, and that counts as no wrong code |
 | `away {away}` | before a place: riders who are away have your name. Is one you? Join again with `as` or `new` |
 | `wait`, `seat {code, key, d}` | your question for a place is asked; yes: join with that key, and ride on from `d` metres |
 | `room` | everything about the room, after every change; a place someone asks for has their name in `ask`; a club's room has its name in `club`, and its ride each week in `when`; `open` when it is on the list of open rides; `follows`, the code of the room it rides along with; `trail`, the rooms that ride along with this one (`id`, `club` or `host`, and `riders`); `out`, who was put out (`id`, `name`); `stands`, in a club, the host and coach who only stand in; `done`, the places that went during the ride or after it, or watch now, with their times (`id`, `name`, `color`, `est`, `times`), for its result, until the next starts; `sums`, the riders' own numbers of the last ride (`sum`), with whose they are (`id`, `name`, `color`, `ftp`, `est`, `maxhr`), until the next starts |
@@ -93,6 +94,10 @@ letters and digits of your own (`openssl rand -hex 12`); who opens
 `/c/<name>?host=<key>` once is the club's host on that device, which keeps
 the key for that club (not in the address bar) and sends it with each `join`
 there (`own`): after every restart too, and also when the club is locked.
+The device keeps a key from a link only once the server says it is right
+(`own {ok}`), so a link with a made-up key changes nothing, and drops a
+kept key it says is wrong (after the key in `CLUBS` changed), so it does
+not count as a wrong code at each reconnect.
 A `join` with the key makes its holder host when the club has no host of its
 own, as after a restart; a reconnect does not undo a hand-over (`host`),
 which lasts until a restart, or until the key's holder opens the link

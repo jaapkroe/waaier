@@ -1257,12 +1257,14 @@ func (c *client) join(m *message) {
 		return
 	}
 	// A club of CLUBS has the host its key names: who comes with it (own).
-	// A wrong key counts as a wrong code.
+	// A wrong key counts as a wrong code. The app is told, so that it keeps
+	// a key only once it is right, and sends a wrong one no more.
 	keyed := false
-	if r.ownKey != "" && m.Own != "" {
-		if keyed = person != "" && subtle.ConstantTimeCompare([]byte(m.Own), []byte(r.ownKey)) == 1; !keyed {
+	if m.Own != "" {
+		if keyed = r.ownKey != "" && person != "" && subtle.ConstantTimeCompare([]byte(m.Own), []byte(r.ownKey)) == 1; !keyed && r.ownKey != "" {
 			c.hub.missed(c.ip)
 		}
+		c.send(map[string]any{"t": "own", "ok": keyed})
 	}
 	now := time.Now()
 	var p *rider
