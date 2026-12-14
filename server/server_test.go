@@ -897,6 +897,12 @@ func TestGoingOnOnAnotherScreen(t *testing.T) {
 	b.until("the ride", func(v *view) bool { return v.Room.Coach == b.me && v.Room.Phase == "ride" })
 	b.say(`{"t":"pos","p":[1234.5,9,9,200,90,140,0]}`)
 	b.said()
+	// Her phone beside the laptop, a second screen.
+	b.say(`{"t":"mate"}`)
+	link := b.until("a key", func(v *view) bool { return v.T == "mate" }).Key
+	m := dial(t, s)
+	m.say(`{"t":"join","code":"` + a.code + `","mate":"` + link + `"}`)
+	mine := m.until("joined", func(v *view) bool { return v.T == "joined" }).Key
 	b.conn.CloseNow()
 	a.until("Sanne away", func(v *view) bool { return !v.on(b.me) && v.Room.Coach == b.me })
 	away(h, a.code, b.me, awayAfter+time.Second)
@@ -941,6 +947,14 @@ func TestGoingOnOnAnotherScreen(t *testing.T) {
 	seat := l.until("the place", func(v *view) bool { return v.T == "seat" })
 	if seat.D != 1234.5 {
 		t.Errorf("from %v on the road", seat.D)
+	}
+	// Sanne's phone works no call of Lotte's, hears nothing said to her
+	// alone, and does not come back.
+	m.until("gone", func(v *view) bool { return v.T == "error" && v.Code == "gone" })
+	again := dial(t, s)
+	again.say(`{"t":"join","code":"` + a.code + `","mate":"` + mine + `"}`)
+	if v := again.until("no", func(v *view) bool { return v.T == "joined" || v.T == "error" }); v.T != "error" || v.Code != "mate" {
+		t.Errorf("the old phone, back: %s %s", v.T, v.Code)
 	}
 	l.say(`{"t":"join","code":"` + seat.Code + `","key":"` + seat.Key + `","person":"` + lotte + `","rider":{"name":"Sanne"}}`)
 	if v := l.until("joined", func(v *view) bool { return v.T == "joined" }); v.You != b.me {

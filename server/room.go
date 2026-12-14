@@ -915,8 +915,10 @@ func (c *client) handle(m *message) {
 		// and only when the host's own person says yes: who stands in or
 		// coaches for now gives no role away, and the host's own is not had
 		// by asking (as tells nothing of who asks); it waits for its person.
+		// Its second screen is the old person's phone: it goes too.
 		a := o.asker
 		o.key = randomHex(16)
+		o.unmate()
 		if r.here(o.person) == nil {
 			r.rename(o.person, o.askP, p.person == r.hostP)
 		}

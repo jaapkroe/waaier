@@ -43,7 +43,7 @@ says what a message is.
 | `route` | the route, when it changes |
 | `say`, `chat {from, name, k, n, at, text, to}` | as sent, with who sent it; a countdown has `at`, the server's time it began, so every screen counts down alike. `cheer {from, name}` to the one it is for |
 | `pack` | everyone's last `pos` and its age in ms, 4 a second; every phone gets the same, in the same order |
-| `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away with your name; `full` with `max`, the riders a room takes, and `watch` when there is room to watch), `out`, `elsewhere` (your place is taken up on another screen), `refused`; for a second screen `mate` (no such key) and `gone` (the rider left, or asked a new key) |
+| `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away with your name; `full` with `max`, the riders a room takes, and `watch` when there is room to watch), `out`, `elsewhere` (your place is taken up on another screen), `refused`; for a second screen `mate` (no such key) and `gone` (the rider left, asked a new key, or the place went to someone else) |
 
 The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
@@ -171,8 +171,8 @@ address), and the rider a new link (`mate {key}`). A wrong key counts as a
 code against guessing. The phone takes no place and is not seen by the
 others: it hears what everyone in the room hears (`room`, `route`, `pack`,
 the rider's own numbers among them), and can only switch the rider's call
-on the laptop on and off (`remote`). One for each rider: a new key, or
-the rider leaving, ends it.
+on the laptop on and off (`remote`). One for each rider: a new key, the
+rider leaving, or the place going to someone else (`let`), ends it.
 
 **Watching.** A coach who does not ride, or someone who looks on, takes no
 place on the road: `watch` in the rider's profile, at `join` or later with
