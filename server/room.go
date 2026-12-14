@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"crypto/subtle"
 	"encoding/json"
 	"math"
 	"slices"
@@ -58,6 +59,7 @@ type message struct {
 	Ok     bool   `json:"ok"`
 	When   *when  `json:"when"`
 	Mate   string `json:"mate"` // join as a rider's second screen, with the key they got (mate.go)
+	Own    string `json:"own"`  // join a club of CLUBS as its host, with the key CLUBS gave it
 	K      string `json:"k"`    // say, chat: one of the phrases
 	N      int    `json:"n"`    // ... a countdown of this many seconds
 	Text   string `json:"text"` // ... or a message as typed
@@ -256,6 +258,7 @@ type room struct {
 	adjP   map[string]float64 // each person's own level (clock.Adj), from ride to ride
 	club   string             // a club's name: at /c/<name>, and it stays when empty
 	fixed  bool               // ... for good: of CLUBS
+	ownKey string             // ... whose host comes with this key (CLUBS host=), if any
 	when   *when              // ... and its ride each week
 	idle   bool               // ... asleep: nobody there for a while
 	open   bool               // listed for everyone on this server (hub.list), to join without a code
@@ -403,7 +406,7 @@ func (r *room) roles(now time.Time) bool {
 		for _, p := range r.riders {
 			if p.On {
 				r.host = p.ID
-				if r.hostP == "" {
+				if r.unowned() {
 					r.hostP = p.person
 				}
 				break
@@ -412,6 +415,11 @@ func (r *room) roles(now time.Time) bool {
 	}
 	return was != r.host+" "+r.coach
 }
+
+// unowned: the host's role is nobody's, and whoever is host now has it.
+// Not in a club of CLUBS: only its key (join own) makes one its host, so
+// that who comes first after a restart only stands in.
+func (r *room) unowned() bool { return r.hostP == "" && !r.fixed }
 
 // sleep: a club's room that everyone left keeps its name, plan, route, time
 // and roles (hostP, coachP) and each one's level for the next ride, and lets
@@ -569,11 +577,12 @@ func (r *room) unask(c *client) {
 	}
 }
 
-// awayList: the places of riders who are away, for who may be one of them.
+// awayList: the places of riders who are away with this name, for who may
+// be one of them.
 func (r *room) awayList(name string) []map[string]string {
 	out := []map[string]string{}
 	for _, p := range r.riders {
-		if !p.On && (name == "" || strings.EqualFold(p.Name, name)) {
+		if !p.On && strings.EqualFold(p.Name, name) {
 			out = append(out, map[string]string{"id": p.ID, "name": p.Name})
 		}
 	}
@@ -681,10 +690,11 @@ func (c *client) handle(m *message) {
 		r.all(r.routeMsg())
 		return
 	case "coach": // hands the role over, or takes it away
-		// One who stands in for the host does so only for now: the role
-		// stays the coach's, who has it back on return, and is not theirs
-		// to give while the coach is here.
-		mine := p.ID == r.coach || r.hostP == "" || p.person == r.hostP
+		// One who stands in for the host, or coaches for now, does so only
+		// for now: the role stays the coach's, who has it back on return,
+		// and is not theirs to give while the coach is here. Whose it is,
+		// is the person's, not the place's.
+		mine := r.coachP != "" && p.person == r.coachP || r.unowned() || p.person == r.hostP
 		if !boss || m.ID != "" && o == nil || !mine && r.here(r.coachP) != nil {
 			return
 		}
@@ -699,7 +709,7 @@ func (c *client) handle(m *message) {
 		if p.ID != r.host || o == nil || !o.On {
 			return
 		}
-		if r.hostP == "" || p.person == r.hostP {
+		if r.unowned() || p.person == r.hostP {
 			r.hostP = o.person
 		}
 		r.host = o.ID
@@ -881,11 +891,14 @@ func (c *client) handle(m *message) {
 		}
 		// A new key: the old screen, when it comes back, is someone else.
 		// Where it was on the road, for the new one to go on from there.
-		// The roles go with it, unless that person is still here in a tab.
+		// The roles go with it, unless that person is still here in a tab,
+		// and only when the host's own person says yes: who stands in or
+		// coaches for now gives no role away, and the host's own is not had
+		// by asking (as tells nothing of who asks); it waits for its person.
 		a := o.asker
 		o.key = randomHex(16)
 		if r.here(o.person) == nil {
-			r.rename(o.person, o.askP)
+			r.rename(o.person, o.askP, p.person == r.hostP)
 		}
 		o.person = o.askP
 		o.asker, o.Ask, o.askP = nil, "", ""
@@ -1111,11 +1124,15 @@ func (r *room) routeMsg() []byte {
 	return mustJSON(map[string]any{"t": "route", "v": r.routeV, "route": route})
 }
 
-// rename: a place goes to another person, and its roles with it.
-func (r *room) rename(from, to string) {
+// rename: a place goes to another person, its level with it, and its roles
+// too when they go (but the host's to one who is not the host's own).
+func (r *room) rename(from, to string, roles bool) {
 	if x, ok := r.adjP[from]; ok {
 		delete(r.adjP, from)
 		r.adjP[to] = x
+	}
+	if !roles {
+		return
 	}
 	if r.hostP == from {
 		r.hostP = to
@@ -1180,6 +1197,14 @@ func (c *client) join(m *message) {
 		c.fail("out")
 		return
 	}
+	// A club of CLUBS has the host its key names: who comes with it (own).
+	// A wrong key counts as a wrong code.
+	keyed := false
+	if r.ownKey != "" && m.Own != "" {
+		if keyed = person != "" && subtle.ConstantTimeCompare([]byte(m.Own), []byte(r.ownKey)) == 1; !keyed {
+			c.hub.missed(c.ip)
+		}
+	}
 	now := time.Now()
 	var p *rider
 	for _, o := range r.riders {
@@ -1208,19 +1233,29 @@ func (c *client) join(m *message) {
 		return
 	}
 	if p == nil {
+		// Who is away is told only to one with their name, who may be them:
+		// a stranger with the code learns no names, nor whose place to ask
+		// for. That a name is away, or that the room is locked, tells
+		// something too, so it counts as a wrong code.
+		same := r.awayList(m.Rider.Name)
 		// The host's and the coach's own come in, also when it is locked: a
 		// club's that slept has no places, and one who stood in may lock it.
-		if own := person != "" && (person == r.hostP || person == r.coachP); r.locked && !own {
-			c.send(map[string]any{"t": "error", "code": "locked", "away": r.awayList("")})
+		if own := person != "" && (person == r.hostP || person == r.coachP) || keyed; r.locked && !own {
+			c.hub.missed(c.ip)
+			c.send(map[string]any{"t": "error", "code": "locked", "away": same})
 			return
 		}
-		if same := r.awayList(m.Rider.Name); person != "" && !m.New && len(same) > 0 {
+		if person != "" && !m.New && len(same) > 0 {
+			c.hub.missed(c.ip)
 			c.send(map[string]any{"t": "away", "away": same})
 			return
 		}
 		if !r.seat(m.Rider.Watch, now) {
 			// Full; there may be room to watch, or one who is away is me.
-			c.send(map[string]any{"t": "error", "code": "full", "away": r.awayList(""), "max": r.hub.cfg.Riders, "watch": !m.Rider.Watch && r.count(true) < maxWatchers})
+			if len(same) > 0 {
+				c.hub.missed(c.ip)
+			}
+			c.send(map[string]any{"t": "error", "code": "full", "away": same, "max": r.hub.cfg.Riders, "watch": !m.Rider.Watch && r.count(true) < maxWatchers})
 			return
 		}
 		p = &rider{ID: randomHex(4), key: randomHex(16), profile: profile{Watch: m.Rider.Watch}}
@@ -1232,7 +1267,7 @@ func (c *client) join(m *message) {
 		old.send(map[string]string{"t": "error", "code": "elsewhere"})
 	}
 	if person != "" && p.person != person { // an older app's place, now with the browser's key
-		r.rename(p.person, person)
+		r.rename(p.person, person, true)
 		p.person = person
 	}
 	p.refuse() // back on its own screen
@@ -1245,8 +1280,14 @@ func (c *client) join(m *message) {
 		}
 		r.clock.Adj[p.ID] = x
 	}
+	if keyed {
+		r.hostP = person
+	}
 	if r.host == "" {
-		r.host, r.hostP = p.ID, p.person
+		r.host = p.ID
+		if r.unowned() {
+			r.hostP = p.person
+		}
 	}
 	r.roles(now)
 	c.room, c.rider = r, p

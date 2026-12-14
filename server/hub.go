@@ -65,7 +65,7 @@ func newHub(cfg config) *hub {
 			continue
 		}
 		r := newRoom(h, h.fresh())
-		r.club, r.when, r.idle, r.fixed = c.name, c.when, true, true
+		r.club, r.when, r.idle, r.fixed, r.ownKey = c.name, c.when, true, true, c.key
 		h.rooms[r.code], h.rooms[c.name] = r, r
 		h.clubs++
 	}

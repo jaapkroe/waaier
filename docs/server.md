@@ -6,12 +6,12 @@ says what a message is.
 
 | From the phone | |
 |---|---|
-| `join {code, key, person, rider, as, new}` | into a room, by its code or a club's name; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes; `new`: no, someone new |
+| `join {code, key, person, rider, as, new, own}` | into a room, by its code or a club's name; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes; `new`: no, someone new. `own`: the host's key of a club of `CLUBS` (below); a wrong one counts as a wrong code |
 | `join {code, mate}` | as a rider's second screen, with the key they got (`mate`); no rider, no place |
 | `mate {new}` | the key for a second screen of this rider: answered with `mate {key}`, the same each time; `new`: a new key, which ends the old screen |
 | `remote {op}` | from a second screen: `mic`, `cam`, `call` or `hangup`, passed on to the rider's own screen as `remote {op}`; a second screen may send nothing else |
 | `me {rider}` | name, FTP (`est` when it is a guess), maximum heart rate (`hrest` when it is a guess, from the age) and threshold heart rate (`lthr`), colour, trainer ready, `own`: the rider's own level in a workout on top of the coach's, as far as the coach allows (`clock.own`; 0: as planned), `watch`: watches or coaches, no place on the road (when there is room for that). No weight |
-| `plan`, `route`, `coach {id}`, `start`, `stop` | host or coach. `coach` hands the role over, or with no `id` takes it away; one who stands in for the host, only while the coach is away, and for so long |
+| `plan`, `route`, `coach {id}`, `start`, `stop` | host or coach. `coach` hands the role over, or with no `id` takes it away; one who stands in for the host, or coaches for now, only while the coach is away, and for so long (also to themselves) |
 | `host {id}` | the host hands the role over, to a rider who is here; one who stands in, only until the host is back |
 | `free {id}`, `kick {id}` | host or coach: frees the place of a rider who is away; puts a person out, every place of theirs, not to come back this time (in a club: until it sleeps). Not yourself, not the host, also while away |
 | `unkick {id}` | host or coach: who was put out (`out`) may come back |
@@ -20,7 +20,7 @@ says what a message is.
 | `open {ok}` | host or coach: the room is on the list of open rides, or off it (ignored with `OPEN_RIDES=off`) |
 | `club {code}` | host or coach: the room becomes a club's, under that name, which stays. `no {code}`: `taken` when it is not free (counted as a wrong code), `clubs` when there are clubs enough, `slow` |
 | `when {when}` | host or coach of a club (its own, see below): its ride each week, `{day, min}`: a weekday (0 is Sunday) and minutes after midnight, in each rider's own time; `null`: no fixed time |
-| `let {id, ok}` | host or coach: yes or no to who asks for that place (`as`) |
+| `let {id, ok}` | host or coach: yes or no to who asks for that place (`as`); its roles go with it only when the host's own person says yes, and never the host's |
 | `clock {op, x, id}` | the coach, or the host without one: `run` `pause` `seek` `level` `rpm` `hr` `lt` `adj` `own`. `hr` is a ceiling of each one's maximum heart rate, `lt` of their threshold; one at a time. `adj`, one rider's own level, also before the start: it is the person's, and stays from ride to ride in the room. `own`, also before the start: how far each rider may set their own level, either way, 0 to 0.1 (5% in a new room; 0: not); a rider's `own` beyond it is brought back to it |
 | `say {k, n, text, to}` | the coach, or the host without one: a word to everyone, shown big, or with `to` to one rider. `k` a phrase the app says in each one's own language (`sprint` `push` `easy` `last` `drink` `well` `nice` `wait` `slow` `stop` `back`), or `count`: a countdown of `n` seconds (3 to 60); else `text`, at most 60 printable characters |
 | `chat {k, text}` | anyone: a short word to the room, as `say` but small, and no countdown |
@@ -41,7 +41,7 @@ says what a message is.
 | `route` | the route, when it changes |
 | `say`, `chat {from, name, k, n, at, text, to}` | as sent, with who sent it; a countdown has `at`, the server's time it began, so every screen counts down alike. `cheer {from, name}` to the one it is for |
 | `pack` | everyone's last `pos` and its age in ms, 4 a second; every phone gets the same, in the same order |
-| `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away; `full` with `max`, the riders a room takes, and `watch` when there is room to watch), `out`, `elsewhere` (your place is taken up on another screen), `refused`; for a second screen `mate` (no such key) and `gone` (the rider left, or asked a new key) |
+| `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away with your name; `full` with `max`, the riders a room takes, and `watch` when there is room to watch), `out`, `elsewhere` (your place is taken up on another screen), `refused`; for a second screen `mate` (no such key) and `gone` (the rider left, or asked a new key) |
 
 The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
@@ -81,8 +81,14 @@ route, the time of the ride each week and the roles stay, the host's and
 the coach's (also of who left on purpose) and each one's own level, for the
 next time; it is unlocked. Someone coming wakes it. A room keeps all this
 in memory: `CLUBS` names clubs that are there after a restart too, each with
-its weekly ride if it has one, comma-separated, as
-`CLUBS=wtc-de-waaier thu 19:30, dinsdagteam`. A club made in the app is gone
+its weekly ride if it has one, and the key of its host, comma-separated, as
+`CLUBS=wtc-de-waaier thu 19:30 host=<key>, dinsdagteam`. The key is 16 to 64
+letters and digits of your own (`openssl rand -hex 12`); who opens
+`/c/<name>?host=<key>` once is the club's host on that device, which keeps
+the key for that club (not in the address bar) and sends it with each `join`
+there (`own`): after every restart too, and also when the club is locked.
+Without a key the club is nobody's: who comes first after a restart only
+stands in, and what stays of it (below) nobody changes. A club made in the app is gone
 after a restart, and after eight weeks asleep with nobody coming: its name
 is free again (the app says so when it is made). At most 50 clubs, among
 the 300 rooms, those of `CLUBS` too (past 50 they are left out, and the log
@@ -94,9 +100,10 @@ along with another and who is out (`when`, `open`, `follow`, `kick`,
 `unkick`), only its own host and coach change, the persons whose roles
 they are, or whom they hand a role over to. Who comes first to a club
 that slept stands in as host for the ride: the plan, the route, the
-start, the lock; a coach they make is one for now. The room says who
-stands in (`stands`). The club's own host and coach come in also when it
-is locked. Who was put out may come again once the club has slept.
+start, the lock; a coach they make is one for now, who hands it on for
+now too, to themselves as well. The room says who stands in (`stands`).
+The club's own host and coach come in also when it is locked. Who was
+put out may come again once the club has slept.
 
 The app shows the next ride in the lobby and, under Join in on the home
 screen, to who rode with the club, and makes a calendar file of it (`.ics`, every
@@ -198,13 +205,19 @@ that sends no `person` is a person of one place, as before.
 
 **On another screen.** When a phone dies, the rider goes on on a laptop,
 another person. Its `join` hears of the places of riders who are away with
-the same name (`away`; with `full` and `locked`, of all who are away), and
-with `as` it asks for one; an older app, without `person`, is not asked.
-The host and coach see the name in `ask`; with `let ok` the place, its last
-spot on the road and its roles (unless that person is still here in another
-tab) go to the laptop, with a new key, so the phone, back again, is someone
-new. Each ask counts as a wrong code against guessing, and who hears no may
-ask again after a minute (`refused` before).
+the same name (`away`, and with `full` and `locked`; of no others, so a
+stranger with the code learns no names), and with `as` it asks for one; an
+older app, without `person`, is not asked. The host and coach see the name
+in `ask`; with `let ok` the place, its last spot on the road and its own
+level go to the laptop, with a new key, so the phone, back again, is
+someone new. Its roles go too (unless that person is still here in another
+tab) only when the host's own person says yes, and the host's role never:
+the name in `ask` is typed, so who asks may be anyone, and one who only
+stands in has no role to give. The host's role waits for its person, who
+has it back from any screen of their own browser. Each ask counts as a
+wrong code against guessing, as does an answer that someone with your name
+is away, and `locked`; who hears no may ask again after a minute
+(`refused` before).
 
 **Whose address.** The limits count the address a connection comes from.
 Behind a reverse proxy that is the proxy's, so the server takes the address

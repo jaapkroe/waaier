@@ -11,8 +11,10 @@ import { PORT, demo, launch, peek, rider, serve, sleep } from './lib.mjs';
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 const shot = async (r, name) => { if (out) await r.page.screenshot({ path: `${out}/${name}.png` }); };
-// Five places: four riders without a browser fill the room.
-const stop = await serve({ MAX_RIDERS: '5' });
+// Five places: four riders without a browser fill the room. A club of
+// CLUBS, with the key of its host.
+const KEY = '0123456789abcdef0123';
+const stop = await serve({ MAX_RIDERS: '5', CLUBS: `dinsdag-team host=${KEY}` });
 const b = await launch();
 const all = [];
 const until = async (what, fn, ms = 15000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn()) return; throw new Error('never: ' + what); };
@@ -124,7 +126,11 @@ try {
   await shot(l, 'club-home');
   await club.click();
   // Four who rode are away, not gone: their places wait, so she watches.
-  await l.page.getByRole('dialog', { name: 'Reed je al mee?' }).getByRole('button', { name: 'Kijk mee, zonder fiets' }).click();
+  // Who they are she is not told: none has her name.
+  const vol = l.page.getByRole('dialog', { name: 'De groep is vol' });
+  await vol.waitFor();
+  assert.equal(await vol.getByRole('button', { name: /^Lid / }).count(), 0, 'no names of who is away');
+  await vol.getByRole('button', { name: 'Kijk mee, zonder fiets' }).click();
   await until('back in the club', () => l.page.evaluate(() => !!document.querySelector('.lobby') && location.pathname === '/c/wtc-de-waaier'));
   console.log('ok  the club on the home screen, under Meedoen, with its next ride, and back in');
 
@@ -277,6 +283,17 @@ try {
   await shot(st, 'club-stand-in');
   host.close();
   console.log('ok  a club\'s host away: one stands in, for the ride only');
+
+  // A club of CLUBS: who comes first only stands in; its host comes with
+  // the key of the link, which leaves the address bar and stays on her device.
+  const first = await bare('dinsdag-team', 'Henk', 10);
+  const own = await rider(b, 'Ria', { ftp: 220, color: 6 }, { set, path: 'c/dinsdag-team?host=' + KEY, width: 390, height: 844 });
+  all.push(own);
+  await until('Ria hosts', () => peek(own.page, '(app, net) => net.room?.host === net.you && !net.room.stands?.length'));
+  assert.equal(await own.page.evaluate(() => location.pathname + location.search), '/c/dinsdag-team', 'no key in the address bar');
+  await own.page.getByRole('button', { name: 'Kies een vaste tijd' }).waitFor();
+  first.close();
+  console.log('ok  a club of CLUBS: its host comes with the key of the link');
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
   console.log('ok  no errors in any browser, and nothing asked of another site');

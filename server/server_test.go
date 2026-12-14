@@ -795,8 +795,12 @@ func TestLock(t *testing.T) {
 	b.until("locked", func(v *view) bool { return v.Room.Locked })
 	b.conn.CloseNow()
 	a.until("Sanne away", func(v *view) bool { return v.has(b.me) && !v.on(b.me) })
-	if _, v := enter(t, s, a.code, "", bram, "Bram"); v.Code != "locked" || len(v.Away) != 1 || v.Away[0]["name"] != "Sanne" {
+	// A stranger hears of nobody who is away; one with her name, of her.
+	if _, v := enter(t, s, a.code, "", bram, "Bram"); v.Code != "locked" || len(v.Away) != 0 {
 		t.Errorf("Bram: %s %s %v", v.T, v.Code, v.Away)
+	}
+	if _, v := enter(t, s, a.code, "", lotte, "sanne"); v.Code != "locked" || len(v.Away) != 1 || v.Away[0]["name"] != "Sanne" {
+		t.Errorf("one named Sanne: %s %s %v", v.T, v.Code, v.Away)
 	}
 	if e, v := enter(t, s, a.code, b.key, sanne, "Sanne"); v.T != "joined" || e.me != b.me {
 		t.Errorf("Sanne back: %s %s", v.T, v.Code)
@@ -821,8 +825,11 @@ func TestAFullRoomFreesAPlace(t *testing.T) {
 	ps[3].conn.CloseNow()
 	ps[5].conn.CloseNow()
 	a.until("two away", func(v *view) bool { return v.has(ps[5].me) && !v.on(ps[3].me) && !v.on(ps[5].me) })
-	if _, v := enter(t, s, a.code, "", lotte, "Lotte"); v.Code != "full" || len(v.Away) != 2 {
+	if _, v := enter(t, s, a.code, "", lotte, "Lotte"); v.Code != "full" || len(v.Away) != 0 {
 		t.Errorf("Lotte: %s %s %v", v.T, v.Code, v.Away)
+	}
+	if _, v := enter(t, s, a.code, "", lotte, "x3", `,"new":true`); v.Code != "full" || len(v.Away) != 1 || v.Away[0]["id"] != ps[3].me {
+		t.Errorf("one named x3: %s %s %v", v.T, v.Code, v.Away)
 	}
 	away(h, a.code, ps[3].me, freeAfter+time.Second)
 	away(h, a.code, ps[5].me, freeAfter+time.Minute)
@@ -1370,7 +1377,7 @@ func TestOpenRides(t *testing.T) {
 		json.NewDecoder(res.Body).Decode(&out)
 		return out
 	}
-	s, h := serve(t, func(c *config) { c.Riders = 2; c.Clubs = []clubConf{{"dinsdag-team", &when{2, 1200}}} })
+	s, h := serve(t, func(c *config) { c.Riders = 2; c.Clubs = []clubConf{{name: "dinsdag-team", when: &when{2, 1200}}} })
 	a, _ := enter(t, s, "", "", jaap, "Jaap")
 	b, _ := enter(t, s, "", "", sanne, "Sanne")
 	a.say(`{"t":"plan","plan":{"mode":"workout","route":"alpe","workout":{"name":"Sweetspot\u0007 3x10"}}}`)
@@ -1666,4 +1673,191 @@ func TestSums(t *testing.T) {
 	}
 	a.say(`{"t":"start"}`)
 	a.until("a new ride, without", func(v *view) bool { return v.Room.Phase == "ride" && len(v.Room.Sums) == 0 })
+}
+
+// gone: the server has seen this rider go, and it is as if long ago.
+func gone(t *testing.T, h *hub, code, id string, d time.Duration) {
+	t.Helper()
+	r := h.find(code)
+	soon(t, "gone", func() bool { r.mu.Lock(); defer r.mu.Unlock(); p := r.byID(id); return p != nil && !p.On })
+	away(h, code, id, d)
+}
+
+// roleOf: whose the host's and the coach's roles are, as persons.
+func roleOf(h *hub, code string) (host, coach string) {
+	r := h.find(code)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.hostP, r.coachP
+}
+
+// Who stands in for a club's host makes a coach for now, and that coach,
+// one for now too, hands it on for now only: also to himself, twice.
+func TestACoachForNowStaysForNow(t *testing.T) {
+	s, h := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	a.say(`{"t":"club","code":"wtc-de-waaier"}`)
+	b.until("a club", func(v *view) bool { return v.Room.Club != "" })
+	a.conn.CloseNow()
+	gone(t, h, a.code, a.me, awayAfter+time.Second)
+	c, _ := enter(t, s, "wtc-de-waaier", "", bram, "Bram")
+	b.until("Sanne stands in", func(v *view) bool { return v.Room.Host == b.me && v.on(c.me) })
+	b.say(`{"t":"coach","id":"` + c.me + `"}`)
+	c.until("Bram coaches", func(v *view) bool { return v.Room.Coach == c.me })
+	c.say(`{"t":"coach","id":"` + c.me + `"}`)
+	c.say(`{"t":"coach","id":"` + c.me + `"}`)
+	c.say(`{"t":"when","when":{"day":2,"min":300}}`)
+	c.said()
+	if _, coach := roleOf(h, a.code); coach != "" {
+		t.Errorf("the club's coach is %q", coach)
+	}
+	j, _ := enter(t, s, "wtc-de-waaier", a.key, jaap, "Jaap")
+	v := c.until("Jaap hosts", func(v *view) bool { return v.Room.Host == j.me })
+	if v.Room.Coach != c.me || fmt.Sprint(v.Room.Stands) != "["+c.me+"]" || v.Room.When != nil {
+		t.Errorf("room %+v", v.Room)
+	}
+	c.say(`{"t":"kick","id":"` + b.me + `"}`) // not his
+	c.said()
+	j.say(`{"t":"lock"}`)
+	if v := j.until("locked", func(v *view) bool { return v.Room.Locked }); !v.on(b.me) {
+		t.Error("Sanne put out by a coach for now")
+	}
+	// In a room the coach, back, has the role back from one for now.
+	d, _ := enter(t, s, "", "", jaap, "Jaap")
+	e, _ := enter(t, s, d.code, "", sanne, "Sanne")
+	f, _ := enter(t, s, d.code, "", bram, "Bram")
+	d.say(`{"t":"coach","id":"` + e.me + `"}`)
+	f.until("Sanne coaches", func(v *view) bool { return v.Room.Coach == e.me })
+	d.conn.CloseNow()
+	e.conn.CloseNow()
+	gone(t, h, d.code, d.me, awayAfter+time.Second)
+	gone(t, h, d.code, e.me, awayAfter+time.Second)
+	f.until("Bram stands in", func(v *view) bool { return v.Room.Host == f.me && v.Room.Coach == "" })
+	f.say(`{"t":"coach","id":"` + f.me + `"}`)
+	f.until("for now", func(v *view) bool { return v.Room.Coach == f.me })
+	f.say(`{"t":"coach","id":"` + f.me + `"}`)
+	f.said()
+	if host, coach := roleOf(h, d.code); host != jaap || coach != sanne {
+		t.Errorf("host %q, coach %q", host, coach)
+	}
+	e2, _ := enter(t, s, d.code, e.key, sanne, "Sanne")
+	f.until("hers again", func(v *view) bool { return v.Room.Coach == e2.me })
+}
+
+// Who stands in lets one ride on in the host's place, but its role stays
+// the host's: not to her own second tab, nor to a stranger of a locked
+// room who asks under his name. The host, back, is host, and they are not.
+func TestAskingGivesNoHostsRole(t *testing.T) {
+	s, h := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	a.conn.CloseNow()
+	gone(t, h, a.code, a.me, awayAfter+time.Second)
+	b.until("Sanne stands in", func(v *view) bool { return v.Room.Host == b.me })
+	b2, v := enter(t, s, a.code, "", sanne, "Sanne", `,"as":"`+a.me+`"`)
+	if v.T != "wait" {
+		t.Fatalf("her second tab: %s %s", v.T, v.Code)
+	}
+	b.until("asked", func(v *view) bool { return v.ask(a.me) == "Sanne" })
+	b.say(`{"t":"let","id":"` + a.me + `","ok":true}`)
+	seat := b2.until("the place", func(v *view) bool { return v.T == "seat" })
+	b2.say(`{"t":"join","code":"` + seat.Code + `","key":"` + seat.Key + `","person":"` + sanne + `","rider":{"name":"Sanne"}}`)
+	b2.me = b2.until("joined", func(v *view) bool { return v.T == "joined" }).You
+	if host, _ := roleOf(h, a.code); host != jaap {
+		t.Errorf("the host's role is %q's", host)
+	}
+	j, _ := enter(t, s, a.code, a.key, jaap, "Jaap")
+	b.until("Jaap hosts", func(v *view) bool { return v.Room.Host == j.me })
+	b.say(`{"t":"kick","id":"` + j.me + `"}`)
+	b.said()
+	j.say(`{"t":"lock"}`)
+	if v := j.until("locked", func(v *view) bool { return v.Room.Locked }); !v.on(j.me) || v.Room.Host != j.me {
+		t.Errorf("room %+v", v.Room)
+	}
+	// Locked: a stranger hears of nobody away; under the host's name, of
+	// his place, and asks for it; who stands in says yes. Still no role.
+	j.conn.CloseNow()
+	gone(t, h, a.code, j.me, awayAfter+time.Second)
+	b.until("Sanne stands in again", func(v *view) bool { return v.Room.Host == b.me || v.Room.Host == b2.me })
+	if _, v := enter(t, s, a.code, "", bram, "Bram"); v.Code != "locked" || len(v.Away) != 0 {
+		t.Errorf("Bram: %s %s %v", v.T, v.Code, v.Away)
+	}
+	x, v := enter(t, s, a.code, "", bram, "Jaap")
+	if v.Code != "locked" || len(v.Away) != 1 || v.Away[0]["id"] != j.me {
+		t.Fatalf("as Jaap: %s %s %v", v.T, v.Code, v.Away)
+	}
+	x, v = enter(t, s, a.code, "", bram, "Jaap", `,"as":"`+j.me+`"`)
+	if v.T != "wait" {
+		t.Fatalf("as Jaap: %s %s", v.T, v.Code)
+	}
+	host := b
+	if v := b.until("asked", func(v *view) bool { return v.ask(j.me) == "Jaap" }); v.Room.Host == b2.me {
+		host = b2
+	}
+	host.say(`{"t":"let","id":"` + j.me + `","ok":true}`)
+	seat = x.until("the place", func(v *view) bool { return v.T == "seat" })
+	x.say(`{"t":"join","code":"` + seat.Code + `","key":"` + seat.Key + `","person":"` + bram + `","rider":{"name":"Jaap"}}`)
+	x.until("joined", func(v *view) bool { return v.T == "joined" })
+	if host, _ := roleOf(h, a.code); host != jaap {
+		t.Errorf("the host's role is %q's", host)
+	}
+	// Jaap, with his own browser, comes in though it is locked, hosts, and
+	// puts the stranger out.
+	j2, v := enter(t, s, a.code, j.key, jaap, "Jaap")
+	if v.T != "joined" {
+		t.Fatalf("Jaap locked out: %s %s", v.T, v.Code)
+	}
+	j2.until("Jaap hosts again", func(v *view) bool { return v.Room.Host == j2.me })
+	j2.say(`{"t":"kick","id":"` + j.me + `"}`)
+	x.until("out", func(v *view) bool { return v.T == "error" && v.Code == "out" })
+}
+
+// A club of CLUBS: who comes first only stands in, after every restart;
+// its host is who comes with the key of CLUBS (own), also when it is locked.
+func TestTheKeyOfAClubOfCLUBS(t *testing.T) {
+	key := "0123456789abcdefghij"
+	if got := clubs("wtc-de-waaier thu 19:30 host=" + key + ", dinsdag-team host=short, team-two HOST=" + strings.ToUpper(key)); len(got) != 2 ||
+		got[0].key != key || got[0].when == nil || got[1].name != "team-two" || got[1].key != key {
+		t.Fatalf("clubs %+v", got)
+	}
+	s, h := serve(t, func(c *config) { c.Clubs = clubs("wtc-de-waaier thu 19:30 host=" + key + ", dinsdag-team") })
+	c, _ := enter(t, s, "wtc-de-waaier", "", bram, "Bram")
+	if v := c.until("Bram stands in", func(v *view) bool { return v.Room.Host == c.me }); fmt.Sprint(v.Room.Stands) != "["+c.me+"]" {
+		t.Errorf("room %+v", v.Room)
+	}
+	c.say(`{"t":"host","id":"` + c.me + `"}`)
+	c.say(`{"t":"coach","id":"` + c.me + `"}`)
+	c.say(`{"t":"coach","id":"` + c.me + `"}`)
+	c.say(`{"t":"when","when":{"day":0,"min":300}}`)
+	c.say(`{"t":"lock"}`)
+	c.until("locked", func(v *view) bool { return v.Room.Locked })
+	if host, coach := roleOf(h, "wtc-de-waaier"); host != "" || coach != "" {
+		t.Errorf("host %q, coach %q", host, coach)
+	}
+	if _, v := enter(t, s, "wtc-de-waaier", "", sanne, "Sanne", `,"own":"wrong-key-of-sanne"`); v.Code != "locked" {
+		t.Errorf("a wrong key: %s %s", v.T, v.Code)
+	}
+	j, v := enter(t, s, "wtc-de-waaier", "", jaap, "Jaap", `,"own":"`+key+`"`)
+	if v.T != "joined" {
+		t.Fatalf("Jaap, with the key: %s %s", v.T, v.Code)
+	}
+	v = j.until("Jaap hosts", func(v *view) bool { return v.Room.Host == j.me })
+	if v.Room.When.Min != 1170 || fmt.Sprint(v.Room.Stands) != "["+c.me+"]" {
+		t.Errorf("room %+v", v.Room)
+	}
+	c.say(`{"t":"kick","id":"` + j.me + `"}`)
+	c.said()
+	j.say(`{"t":"kick","id":"` + c.me + `"}`)
+	c.until("out", func(v *view) bool { return v.T == "error" && v.Code == "out" })
+	// Without a key: whoever comes first stands in, and nobody is its host.
+	d, _ := enter(t, s, "dinsdag-team", "", lotte, "Lotte")
+	if v := d.until("Lotte stands in", func(v *view) bool { return v.Room.Host == d.me }); fmt.Sprint(v.Room.Stands) != "["+d.me+"]" {
+		t.Errorf("room %+v", v.Room)
+	}
+	d.say(`{"t":"host","id":"` + d.me + `"}`)
+	d.said()
+	if host, _ := roleOf(h, "dinsdag-team"); host != "" {
+		t.Errorf("the host is %q", host)
+	}
 }

@@ -95,7 +95,9 @@ function hello(s) {
   const mine = seat.get();
   const code = net.code || want.code;
   const key = mine?.code === code ? mine.key : '';
-  s.send(JSON.stringify({ t: 'join', code, key, person, rider: want.rider, ...(want.as ? { as: want.as } : {}), ...(want.fresh ? { new: true } : {}) }));
+  const own = store.get('owns')?.[code]; // the host's key of a club of CLUBS
+  s.send(JSON.stringify({ t: 'join', code, key, person, rider: want.rider, ...(own ? { own } : {}), ...(want.as ? { as: want.as } : {}),
+    ...(want.fresh ? { new: true } : {}) }));
 }
 
 function ping(s) {

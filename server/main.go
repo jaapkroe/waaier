@@ -93,10 +93,12 @@ type config struct {
 	NoOpen                 bool           // OPEN_RIDES=off: no group is on the list of open rides
 }
 
-// clubConf is a club's room of CLUBS: its name, and its ride each week.
+// clubConf is a club's room of CLUBS: its name, its ride each week, and
+// the key its host comes with.
 type clubConf struct {
 	name string
 	when *when
+	key  string
 }
 
 func fromEnv() config {
@@ -149,9 +151,12 @@ func riders(v string) int {
 }
 
 // clubs are the club rooms of CLUBS, comma-separated: a name, and when the
-// club rides each week a day and a time, as "wtc-de-waaier thu 19:30". They
-// are there after a restart too, with that time; the rest a club keeps
-// (its plan, route, coach) only until a restart.
+// club rides each week a day and a time, as "wtc-de-waaier thu 19:30"; and
+// last the key of its host, as "host=<16 to 64 letters and digits>": who
+// opens /c/<name>?host=<key> is its host. They are there after a restart
+// too, with that time and key; the rest a club keeps (its plan, route,
+// coach) only until a restart. Without a key nobody is its host for good:
+// who comes first only stands in, after every restart.
 func clubs(v string) []clubConf {
 	var out []clubConf
 	for _, s := range strings.Split(v, ",") {
@@ -159,15 +164,23 @@ func clubs(v string) []clubConf {
 		if len(f) == 0 {
 			continue
 		}
-		c, ok := clubConf{name: f[0]}, validClub(f[0]) && (len(f) == 1 || len(f) == 3)
+		key, keyed := strings.CutPrefix(f[len(f)-1], "host=")
+		if keyed {
+			f = f[:len(f)-1]
+		}
+		c, ok := clubConf{key: key}, len(f) > 0 && validClub(f[0]) && (len(f) == 1 || len(f) == 3) && (!keyed || validKey(key))
+		if len(f) > 0 {
+			c.name = f[0]
+		}
 		if ok && len(f) == 3 {
 			var hh, mm int
 			_, err := fmt.Sscanf(f[2], "%d:%d", &hh, &mm)
 			c.when = &when{Day: slices.Index(days, f[1]), Min: hh*60 + mm}
 			ok = err == nil && c.when.Day >= 0 && hh >= 0 && hh < 24 && mm >= 0 && mm < 60
 		}
-		if !ok {
-			log.Printf("CLUBS: %q is not a name, or a name, a day (mon to sun) and a time; left out", strings.TrimSpace(s))
+		if !ok { // not the key: the log is no place for it
+			log.Printf("CLUBS: %q is not a name, or a name, a day (mon to sun) and a time, then host= and a key of 16 to 64 letters and digits; left out",
+				strings.Join(f, " "))
 			continue
 		}
 		out = append(out, c)
@@ -176,6 +189,11 @@ func clubs(v string) []clubConf {
 }
 
 var days = []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
+
+// validKey: a club's host key of CLUBS, long enough not to be guessed.
+func validKey(s string) bool {
+	return len(s) >= 16 && len(s) <= 64 && strings.Trim(s, "abcdefghijklmnopqrstuvwxyz0123456789") == ""
+}
 
 // stuns are the STUN servers a call starts with, which see each caller's
 // address: STUN_URLS when it is set (empty: none); else your own TURN

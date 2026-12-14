@@ -26,7 +26,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **Clubs**: a fixed link, `/c/<name>`, that works every week; the group
   stays open with its plan, route and coach, shows the next ride and puts
   it in your calendar. One made in the app lasts until the server restarts;
-  `CLUBS` keeps one for good.
+  `CLUBS` keeps one for good, with a key for its host (`host=`, see
+  `deploy/waaier.env.example`).
 - **Two groups, one coach**: a group rides along with another: one workout,
   one start, one clock, led by that group's coach; each its own road and call.
 - **A second screen**: a phone beside your laptop shows your watts, target,
