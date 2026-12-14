@@ -84,6 +84,8 @@ const WORDS = {
       'Ride right behind another, on their wheel, and you catch less wind: up to about 40% less, behind a whole line nearly half.'),
     T('Op het rijscherm staat hoeveel je uit de wind zit. Sturen hoeft niet: rij ongeveer even hard als wie voor je rijdt, dan blijf je in het wiel.',
       'The ride screen says how much you are out of the wind. No steering: ride about as hard as the one ahead, and you stay on the wheel.'),
+    T('Kom je veel sneller aanrijden, dan ga je er meteen langs, zonder te remmen. Kom je er rustig bij, dan haak je aan in het wiel.',
+      'Come up much faster and you go straight past, without braking. Come up gently and you get on the wheel.'),
     T('Rij je duidelijk harder, dan kom je erlangs en vang jij de wind. Rij je vooraan duidelijk rustiger, dan neemt de volgende het over.',
       'Ride clearly harder and you come past, into the wind. Ride clearly easier at the front, and the next one takes over.')],
   company: () => [T('Rijmaatjes', 'Company'),
