@@ -480,8 +480,10 @@ function noBluetooth(app, why) {
     btn(T('Hoe gaat dat? Stap voor stap', 'How does that go? Step by step'), () => appSheet(ios, device), { ic: 'list' })]
       : [h('p', {}, T('Deze server biedt de app niet aan: hij heeft er geen link naar. Vraag wie je Waaier liet zien of er een link naar de app is.',
         'This server does not offer the app: it has no link to it. Ask whoever showed you Waaier whether there is a link to the app.')),
-      h('p', {}, T(`Of verbind je trainer met Chrome op een laptop of een Android-telefoon. Je ${device} kan dan meedoen voor beeld en geluid.`,
-        `Or connect your trainer with Chrome on a laptop or an Android phone. Your ${device} can then join for picture and sound.`))];
+      h('p', {}, T(`Of verbind je trainer met Chrome op een laptop of een Android-telefoon. Je ${device} kan dan meedoen voor beeld en geluid, `
+        + 'of als tweede scherm naast de laptop, met je getallen groot.',
+      `Or connect your trainer with Chrome on a laptop or an Android phone. Your ${device} can then join for picture and sound, `
+        + 'or as a second screen beside the laptop, with your numbers large.'))];
     if (navigator.standalone) {
       return box(T('Dit is Waaier als webapp op je beginscherm, en die kan geen trainer verbinden. ',
         'This is Waaier as a web app on your home screen, which cannot connect a trainer. ')
@@ -489,9 +491,9 @@ function noBluetooth(app, why) {
           `The Waaier app for ${device} can. They share the icon: if you have the app, open that, and feel free to remove this web app.`), way);
     }
     return box(T('Op een iPhone of iPad kan geen browser een trainer verbinden, ook Chrome niet: Apple laat websites daar geen Bluetooth gebruiken. '
-      + 'Meekijken, bellen en coachen kan wel. ',
+      + 'Meekijken, bellen, coachen en een tweede scherm naast je laptop kan wel: daar is geen Bluetooth voor nodig. ',
     'On an iPhone or iPad no browser can connect a trainer, not even Chrome: Apple lets no website there use Bluetooth. '
-      + 'Watching, calling and coaching do work. ')
+      + 'Watching, calling, coaching and a second screen beside your laptop do work: they need no Bluetooth. ')
       + T('Zelf fietsen kan met de Waaier-app voor iPhone en iPad, of met Chrome op Android of een computer.',
         'To ride, use the Waaier app for iPhone and iPad, or Chrome on Android or a computer.'), way);
   }

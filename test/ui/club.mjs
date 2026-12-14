@@ -59,7 +59,8 @@ try {
   for (let i = 1; i <= 4; i++) ws.push(await bare('wtc-de-waaier', 'Lid ' + i, i));
   await h.page.getByRole('radio', { name: 'Training' }).click();
   await until('the leader sees FTPs', async () => /FTP 210 W, geschat · hartslag max 181/.test(await h.page.textContent('.echelon')));
-  const l = await rider(b, 'Lotte', { ftp: 230, color: 5 }, { set, path: 'c/wtc-de-waaier', width: 390, height: 844 });
+  // On an iPhone: watching needs no Bluetooth.
+  const l = await rider(b, 'Lotte', { ftp: 230, color: 5 }, { set, path: 'c/wtc-de-waaier', width: 390, height: 844, iphone: true });
   all.push(l);
   const full = l.page.getByRole('dialog', { name: 'De groep is vol' });
   await full.waitFor();
@@ -248,7 +249,8 @@ try {
   const url = new URL(await link.textContent());
   assert.match(url.search, /^\?mate=[0-9a-f]{32}$/);
   await k.page.keyboard.press('Escape');
-  const ph = await rider(b, 'Kees', { ftp: 240, color: 2 }, { set, path: url.pathname.slice(1) + url.search, width: 390, height: 844 });
+  // An iPhone: a second screen needs no Bluetooth either.
+  const ph = await rider(b, 'Kees', { ftp: 240, color: 2 }, { set, path: url.pathname.slice(1) + url.search, width: 390, height: 844, iphone: true });
   all.push(ph);
   await ph.page.getByRole('heading', { name: 'Tweede scherm' }).waitFor();
   await ph.page.getByRole('button', { name: 'Bel mee op je laptop' }).click();
