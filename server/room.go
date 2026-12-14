@@ -29,6 +29,8 @@ const (
 	talkMost   = 6               // messages, thumbs and the coach's words in a row,
 	talkEvery  = 2 * time.Second // ... then one each this long
 	maxTimes   = 16              // a rider's times in one ride: the finish, the climbs, the sprint
+	maxOut     = 2 * mostRiders  // who are kept out (kicked): past it the first put out may come back
+	maxLevels  = 4 * mostRiders  // each person's own level, kept from ride to ride (adjP)
 )
 
 // phrases are what the app says in each rider's own language (say, chat);
@@ -653,10 +655,11 @@ func (c *client) handle(m *message) {
 			}
 		}
 		return
-	case "call":
+	case "call": // a session id of one's own: one taken by another would hear what is meant for them, and speak as them
+		taken := slices.ContainsFunc(r.riders, func(o *rider) bool { return o != p && o.Call != nil && o.Call.ID == m.ID })
 		if m.ID == "" {
 			p.Call = nil
-		} else if len(m.ID) >= 8 && len(m.ID) <= 32 {
+		} else if len(m.ID) >= 8 && len(m.ID) <= 32 && !taken {
 			p.Call = &call{ID: m.ID, Mic: m.Mic, Cam: m.Cam}
 		}
 	case "me":
@@ -736,6 +739,9 @@ func (c *client) handle(m *message) {
 		}
 		k := kicked{ID: randomHex(4), Name: o.Name}
 		r.kicked = append(r.kicked, k)
+		if len(r.kicked) > maxOut { // the list goes with every state: not without end
+			r.unkick(r.kicked[0].ID)
+		}
 		for _, q := range slices.Clone(r.riders) {
 			if q.person == o.person {
 				r.out[q.key] = k.ID
@@ -755,12 +761,7 @@ func (c *client) handle(m *message) {
 		if !r.keeps(p) {
 			return
 		}
-		for x, id := range r.out {
-			if id == m.ID {
-				delete(r.out, x)
-			}
-		}
-		r.kicked = slices.DeleteFunc(r.kicked, func(k kicked) bool { return k.ID == m.ID })
+		r.unkick(m.ID)
 	case "club": // the room becomes a club's, under a name of its own that stays
 		if !boss || r.club != "" {
 			return
@@ -954,6 +955,35 @@ func (c *client) handle(m *message) {
 	r.all(r.state())
 }
 
+// unkick: who was put out (kicked, by this id) may come back.
+func (r *room) unkick(id string) {
+	for x, k := range r.out {
+		if k == id {
+			delete(r.out, x)
+		}
+	}
+	r.kicked = slices.DeleteFunc(r.kicked, func(k kicked) bool { return k.ID == id })
+}
+
+// level: a person's own level (adj), kept for the rides to come; past
+// maxLevels only those of persons who have a place here now.
+func (r *room) level(person string, x float64) {
+	if x == 1 {
+		delete(r.adjP, person)
+		return
+	}
+	if _, ok := r.adjP[person]; !ok && len(r.adjP) >= maxLevels {
+		for k := range r.adjP {
+			if !slices.ContainsFunc(r.riders, func(p *rider) bool { return p.person == k }) {
+				delete(r.adjP, k)
+			}
+		}
+	}
+	if _, ok := r.adjP[person]; ok || len(r.adjP) < maxLevels {
+		r.adjP[person] = x
+	}
+}
+
 // timeID: fin, or a stretch of the road as k1 or s; a few letters and digits.
 func timeID(id string) bool {
 	if len(id) == 0 || len(id) > 6 {
@@ -999,10 +1029,9 @@ func (r *room) turn(m *message) bool {
 			k.Adj = map[string]float64{}
 		}
 		k.Adj[m.ID] = clamp(m.X, 0.5, 1.5)
-		r.adjP[o.person] = k.Adj[m.ID]
+		r.level(o.person, k.Adj[m.ID])
 		if k.Adj[m.ID] == 1 {
 			delete(k.Adj, m.ID)
-			delete(r.adjP, o.person)
 		}
 	case "own": // how far each rider may set their own level: 0 not at all
 		k.Own = clamp(m.X, 0, maxOwn)

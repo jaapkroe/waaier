@@ -28,7 +28,7 @@ says what a message is.
 | `sum {s}` | a rider, after the ride: their own numbers of it, for everyone's overview: `secs`, `dist` (m), `power`, `np` (W), `hr` (bpm), `on` (s on target, of `aimed`, the seconds with one), `zones` (s in each power zone, 7) and `hrzones` (s in each heart rate zone, 5). Not from who watches |
 | `pos {p}` | 4 a second: metres, legs' speed, speed, watts, rpm, bpm, flags (1 dropping back, 2 passing), and the rider's own target in watts (0 without one; an older app leaves it out). Not from who watches |
 | `time {id, x}` | a time of your own in this ride, in seconds: `fin` at the finish, `k1`, `k2`, … over a climb, `s` over the sprint. In the rider's `times` in `room` until the next `start`; 16 at most. Not from who watches |
-| `call`, `rtc` | who is in the call, and the WebRTC descriptions, as in jannie |
+| `call`, `rtc` | who is in the call, and the WebRTC descriptions, as in jannie; `call` with a session id another place in the room has is ignored, as that place would hear what is meant for the other, and speak as them |
 | `leave`, `ping` | |
 
 | To the phone | |
@@ -68,7 +68,9 @@ Limits: 16 riders to a room (`MAX_RIDERS`, 2 to 24), and 4 who watch; 300
 rooms, 30 messages a second, 6 words or thumbs-up in a row (`say`, `chat`,
 `cheer`) and then one every 2 s, 25 wrong codes in 10 minutes, 64 connections
 from one address (a club in one hall is one address, with a second screen
-for each rider). A place is kept for 30 minutes; in a full room, the place
+for each rider). A room keeps 48 who were put out (`out`; past that the
+first put out may come back) and the own level of 96 persons (`adj`; past
+that, of who are there). A place is kept for 30 minutes; in a full room, the place
 of who has been away longest, over 2 minutes, goes to a newcomer (a
 watcher's to a watcher). `GET /api/config` says the two limits (`riders`,
 `watchers`).

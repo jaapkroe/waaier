@@ -408,6 +408,21 @@ func TestCallReachesOnlyItsSession(t *testing.T) {
 	if v := b.until("offer", func(v *view) bool { return v.T == "rtc" }); v.From != "aaaaaaaa" {
 		t.Errorf("from %q", v.From)
 	}
+	// Sanne's session id is hers: Bram, taking it, hears nothing meant for
+	// her, and speaks as nobody.
+	c := join(t, s, a.code, "", "Bram")
+	c.say(`{"t":"call","id":"bbbbbbbb","mic":true}`)
+	c.say(`{"t":"rtc","to":"aaaaaaaa","desc":{"type":"answer","sdp":"as Sanne"}}`)
+	c.said()
+	a.say(`{"t":"rtc","to":"bbbbbbbb","desc":{"type":"offer","sdp":"to Sanne"}}`)
+	b.until("the offer", func(v *view) bool { return v.T == "rtc" })
+	a.say(`{"t":"lock"}`)
+	if v := c.until("locked", func(v *view) bool { return v.T == "rtc" || v.Room.Locked }); v.T == "rtc" || v.rider(c.me).Call != nil {
+		t.Errorf("Bram has Sanne's call: %+v", v)
+	}
+	if v := a.until("locked", func(v *view) bool { return v.T == "rtc" || v.Room.Locked }); v.T == "rtc" {
+		t.Errorf("Jaap heard Bram as Sanne: %+v", v)
+	}
 }
 
 func TestLimits(t *testing.T) {
@@ -1907,5 +1922,47 @@ func TestTheOpenListIsCheap(t *testing.T) {
 	r.mu.Unlock()
 	if got := get(); got[0]["code"] != r.code {
 		t.Errorf("made again at once: %v", got[0])
+	}
+}
+
+// Who is kept out has an end: past maxOut the first put out may come back,
+// and the room keeps the levels of so many persons at most.
+func TestKeptOutHasAnEnd(t *testing.T) {
+	s, h := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	var first string
+	for i := range maxOut + 2 {
+		person := fmt.Sprintf("%032d", i)
+		p, _ := enter(t, s, a.code, "", person, fmt.Sprint("x", i))
+		a.until("in", func(v *view) bool { return v.on(p.me) })
+		a.say(`{"t":"kick","id":"` + p.me + `"}`)
+		p.until("out", func(v *view) bool { return v.T == "error" && v.Code == "out" })
+		p.conn.CloseNow()
+		if i == 0 {
+			first = person
+		}
+	}
+	r := h.find(a.code)
+	r.mu.Lock()
+	kept, out := len(r.kicked), len(r.out)
+	r.mu.Unlock()
+	if kept != maxOut || out != 2*maxOut {
+		t.Errorf("%d put out, %d keys kept out", kept, out)
+	}
+	if _, v := enter(t, s, a.code, "", first, "x0"); v.T != "joined" {
+		t.Errorf("the first put out: %s %s", v.T, v.Code)
+	}
+	if _, v := enter(t, s, a.code, "", fmt.Sprintf("%032d", maxOut+1), "x"); v.Code != "out" {
+		t.Errorf("the last put out: %s %s", v.T, v.Code)
+	}
+	// Levels: of who is here, and of others only as far as there is room.
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for i := range 3 * maxLevels {
+		r.level(fmt.Sprintf("p%d", i), 1.1)
+	}
+	r.level(jaap, 0.9)
+	if len(r.adjP) > maxLevels || r.adjP[jaap] != 0.9 {
+		t.Errorf("%d levels kept, Jaap's %v", len(r.adjP), r.adjP[jaap])
 	}
 }
