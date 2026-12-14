@@ -187,3 +187,29 @@ test('a workout as a FIT workout file, for a Garmin', () => {
   const back = readFit(workoutFit(many)).slice(2);
   assert.deepEqual(back.map(s => s.fields[8].length), many.steps.map((_, i) => i + 1));
 });
+
+test('a crafted file is read at once: no line or element is looked for again to the end', async () => {
+  const { parseGpx } = await import('../web/js/engine/route.js');
+  const quick = (what, f) => {
+    const t0 = performance.now();
+    f();
+    assert.ok(performance.now() - t0 < 100, `${what}: ${Math.round(performance.now() - t0)} ms`);
+  };
+  // 100 000 empty lines in the header: each line start once over them all, before.
+  const erg = '[COURSE HEADER]' + '\n'.repeat(100000) + '[END COURSE HEADER]\n[COURSE DATA]\n0 100\n10 200\n[END COURSE DATA]';
+  quick('empty lines', () => assert.ok(F.fromFile(erg, { name: 'x.erg', ftp: 200 })));
+  quick('empty lines, the FTP', () => F.needsFtp(erg, 'x.erg'));
+  quick('starts without an end', () => F.fromFile('[COURSE DATA]'.repeat(50000), { ftp: 200 }));
+  // Elements that do not close, a lot of them.
+  quick('open steps', () => F.fromFile('<workout_file><workout>' + '<SteadyState Duration="60" Power="0.5">'.repeat(20000) + '</workout></workout_file>'));
+  quick('open points', () => parseGpx('<gpx><trk><trkseg>' + '<trkpt lat="1" lon="2">'.repeat(30000) + '</trkseg></trk></gpx>'));
+  quick('tracks without a name', () => parseGpx('<gpx>' + '<trk>'.repeat(100000)));
+  // As before: one not closed is left out, the rest read.
+  const w = F.fromZwo('<workout_file><workout><SteadyState Duration="60" Power="0.5"><SteadyState Duration="30" Power="0.8"/>'
+    + '<Warmup Duration="120" PowerLow="0.4" PowerHigh="0.6"><textevent timeoffset="10" message="Rustig"/></Warmup></workout></workout_file>');
+  assert.deepEqual(w.steps.map(s => [s.s, s.p]), [[30, 0.8], [120, [0.4, 0.6]]]);
+  assert.deepEqual(w.steps[1].say, [[10, 'Rustig']]);
+  const g = parseGpx('<gpx><metadata><name>Kaart</name></metadata><trk><name>Van huis</name><trkseg><gpx:trkpt lat="51.8" lon="5.9"><ele>10</ele></gpx:trkpt>'
+    + '<trkpt lat="51.81" lon="5.91"/><trkpt lat="9" lon="9"></trkseg></trk></gpx>');
+  assert.deepEqual([g.name, g.points.length, g.points[0].ele], ['Van huis', 2, 10]);
+});

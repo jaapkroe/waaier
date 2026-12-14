@@ -3,6 +3,7 @@
 // .zwo, which Zwift and intervals.icu read. A FIT workout, for a Garmin, is
 // made in fit.js.
 import { ABOUT, SAYS, WORDS, blocksOf, talk, valid } from './workout.js';
+import { between, elements } from './xml.js';
 
 const NAME = 40; // as long as a name in the editor
 const r4 = x => Math.round(x * 1e4) / 1e4;
@@ -35,14 +36,13 @@ function place(steps, words) {
 // have; the words (textevents) come at their time, as many as a workout
 // may hold. name: if it has none.
 export function fromZwo(xml, { name = '' } = {}) {
-  const body = /<workout>([\s\S]*?)<\/workout>/i.exec(xml)?.[1];
+  const body = between(xml, '<workout>', '</workout>');
   if (!body) return null;
   // A run is no ride, at any % of FTP.
-  const sport = clean(/<sportType>([\s\S]*?)<\/sportType>/i.exec(xml)?.[1], 20).toLowerCase();
+  const sport = clean(between(xml, '<sportType>', '</sportType>'), 20).toLowerCase();
   if (sport && sport !== 'bike') return null;
   const steps = [];
-  const EL = /<(Warmup|Cooldown|Ramp|SteadyState|SolidState|IntervalsT|FreeRide|MaxEffort)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1\s*>)/gi;
-  for (const [, kind, attrs, inner = ''] of body.matchAll(EL)) {
+  for (const [kind, attrs, inner] of elements(body, 'Warmup|Cooldown|Ramp|SteadyState|SolidState|IntervalsT|FreeRide|MaxEffort')) {
     const a = k => { const v = Number(attr(attrs, k) ?? NaN); return Number.isFinite(v) ? v : undefined; };
     const part = [];
     const add = (s, p, more = {}) => { if (s >= 1) part.push({ s: Math.round(Math.min(14400, s)), p, ...more }); };
@@ -70,18 +70,20 @@ export function fromZwo(xml, { name = '' } = {}) {
     place(part, [...inner.matchAll(/<textevent\b([^>]*)>/gi)].map(([, t]) => [Number(attr(t, 'timeoffset')), clean(attr(t, 'message'), WORDS)]));
     steps.push(...part);
   }
-  const about = clean(/<description>([\s\S]*?)<\/description>/i.exec(xml)?.[1], ABOUT);
-  const w = { name: clean(/<name>([\s\S]*?)<\/name>/i.exec(xml)?.[1], NAME) || clean(name.replace(/\.zwo\s*$/i, ''), NAME) || 'Workout',
+  const about = clean(between(xml, '<description>', '</description>'), ABOUT);
+  const w = { name: clean(between(xml, '<name>', '</name>'), NAME) || clean(name.replace(/\.zwo\s*$/i, ''), NAME) || 'Workout',
     steps: talk(steps), ...(about ? { about } : {}) };
   return valid(w) ? w : null;
 }
 
-// The FTP an .erg file names, or 0.
-export const ergFtp = text => { const v = Number(/^\s*FTP\s*=\s*([\d.]+)/im.exec(text)?.[1]); return v >= 50 && v <= 1000 ? v : 0; };
-const part = (text, k) => new RegExp(`\\[${k}\\]([\\s\\S]*?)\\[END ${k}\\]`, 'i').exec(text)?.[1] || '';
+// The FTP an .erg file names, or 0. Spaces at the start of a line are [ \t]:
+// \s takes line breaks too, and so from each line on over every empty line
+// after it (quadratic, on a file of empty lines).
+export const ergFtp = text => { const v = Number(/^[ \t]*FTP[ \t]*=[ \t]*([\d.]+)/im.exec(text)?.[1]); return v >= 50 && v <= 1000 ? v : 0; };
+const part = (text, k) => between(text, `\\[${k}\\]`, `\\[END ${k}\\]`) || '';
 // The units are those of the line over the columns, not a word in the
 // description; without that line, an .mrc is in percent.
-const cols = (head, k) => new RegExp(`^\\s*MINUTES\\s+${k}\\b`, 'im').test(head);
+const cols = (head, k) => new RegExp(`^[ \\t]*MINUTES[ \\t]+${k}\\b`, 'im').test(head);
 const percent = (head, name) => cols(head, 'PERCENT') || (!cols(head, 'WATTS') && /\.mrc$/i.test(name));
 // An .erg in watts that names no FTP: read as shares of the rider's.
 export const needsFtp = (text, name = '') => /\[COURSE DATA\]/i.test(text) && !percent(part(text, 'COURSE HEADER'), name) && !ergFtp(text);
@@ -92,7 +94,7 @@ export const needsFtp = (text, name = '') => /\[COURSE DATA\]/i.test(text) && !p
 // rider's). name: the file's.
 export function fromErg(text, { name = '', ftp = 0 } = {}) {
   const head = part(text, 'COURSE HEADER');
-  const field = k => new RegExp(`^\\s*${k}\\s*=\\s*(.*)$`, 'im').exec(head)?.[1];
+  const field = k => new RegExp(`^[ \\t]*${k}[ \\t]*=[ \\t]*(.*)$`, 'im').exec(head)?.[1];
   const of = percent(head, name) ? 100 : ergFtp(head) || ftp;
   if (!of) return null;
   const pts = part(text, 'COURSE DATA').split('\n').map(l => l.trim().split(/\s+/).slice(0, 2).map(Number)).filter(p => p.length === 2 && p.every(Number.isFinite));

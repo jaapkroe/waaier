@@ -207,6 +207,8 @@ export function workoutSheet(app, done) {
     const file = h('input', { type: 'file', accept: '.zwo,.erg,.mrc', hidden: true, onchange: async () => {
       const f = file.files[0];
       file.value = '';
+      // A workout is a few kB; intervals.icu's come in at 1 MB at most too.
+      if (f.size > 1 << 20) { note(T('Dit bestand is te groot voor een training: meer dan 1 MB.', 'This file is too large for a workout: over 1 MB.'), { kind: 'bad' }); return; }
       const text = await f.text();
       const w = fromFile(text, { name: f.name, ftp: myFtp() });
       if (!w) {
@@ -314,6 +316,8 @@ function routeSheet(app, done) {
     };
     const file = h('input', { type: 'file', accept: '.gpx,application/gpx+xml', hidden: true, onchange: async () => {
       const f = file.files[0];
+      // A ride of hours, each second a point, is a few MB.
+      if (f.size > 20 << 20) { note(T('Dit bestand is te groot voor een route: meer dan 20 MB.', 'This file is too large for a route: over 20 MB.'), { kind: 'bad' }); return; }
       const g = parseGpx(await f.text());
       const r = build(g.name || f.name.replace(/\.gpx$/i, ''), g.points);
       if (!r) { note(T('In dit bestand staat geen route.', 'There is no route in this file.'), { kind: 'bad' }); return; }

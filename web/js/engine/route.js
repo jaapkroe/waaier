@@ -1,6 +1,8 @@
 // Roads to ride: a GPX file or one of ours, as points at equal distances.
 // A route: {name, loop, step, n, lat[], lon[], ele[], total, gain}.
 
+import { between, elements } from './xml.js';
+
 const R = 6371008.8;
 const rad = Math.PI / 180;
 const MAX_POINTS = 6000;
@@ -24,14 +26,15 @@ export const turn = (a, b) => ((b - a + 540) % 360) - 180;
 
 // The points of a GPX file: its tracks, or its routes when it has none.
 export function parseGpx(xml) {
-  const read = tag => [...xml.matchAll(new RegExp(`<(?:\\w+:)?${tag}\\b([^>]*?)(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${tag}>)`, 'g'))].map(m => ({
-    lat: Number(/\blat\s*=\s*["']([^"']+)/.exec(m[1])?.[1]),
-    lon: Number(/\blon\s*=\s*["']([^"']+)/.exec(m[1])?.[1]),
-    ele: Number(/<(?:\w+:)?ele>\s*([-\d.eE+]+)/.exec(m[2] || '')?.[1] ?? NaN),
+  const read = tag => [...elements(xml, tag, { flags: '', prefix: '(?:\\w+:)?' })].map(([, at, inner]) => ({
+    lat: Number(/\blat\s*=\s*["']([^"']+)/.exec(at)?.[1]),
+    lon: Number(/\blon\s*=\s*["']([^"']+)/.exec(at)?.[1]),
+    ele: Number(/<(?:\w+:)?ele>\s*([-\d.eE+]+)/.exec(inner)?.[1] ?? NaN),
   })).filter(p => Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180);
   const trk = read('trkpt');
   const points = trk.length > 1 ? trk : read('rtept');
-  const name = (/<(?:trk|rte)>[\s\S]*?<name>([\s\S]*?)<\/name>/.exec(xml) || /<name>([\s\S]*?)<\/name>/.exec(xml))?.[1];
+  const on = /<(?:trk|rte)>/.exec(xml);
+  const name = (on && between(xml, '<name>', '</name>', { from: on.index, flags: '' })) ?? between(xml, '<name>', '</name>', { flags: '' });
   return { points, name: (name || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').trim().slice(0, 60) };
 }
 
