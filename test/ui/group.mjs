@@ -276,6 +276,9 @@ try {
   await until('Jaap is in', () => peek(a.page, '(app) => app.session?.times.fin > 0'), 120000);
   await until('in, and where', async () => /^Binnen: [12]e van 3\n\d:\d\d$/.test(await a.page.locator('.race').innerText()), 5000);
   await until('the others know', () => peek(c.page, '(app, net) => net.room.riders.find(r => r.name === "Jaap").times?.fin > 0'), 5000);
+  // Bram, as strong, comes in a moment after him (0.4 s): Jaap knows before
+  // he stops, as those not in yet are listed in no order of how far they got.
+  await until('Bram is in too', () => peek(a.page, '(app, net) => net.room.riders.find(r => r.name === "Bram").times?.fin > 0'), 15000);
   await a.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await a.page.getByRole('button', { name: /Stop en bewaar mijn rit/ }).click();
   const result = a.page.locator('.board', { has: a.page.getByRole('heading', { name: 'Uitslag' }) }).locator('.places li');
