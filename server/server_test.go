@@ -150,16 +150,6 @@ func TestRaceTimes(t *testing.T) {
 	s, _ := serve(t)
 	a := join(t, s, "", "", "Jaap")
 	b := join(t, s, a.code, "", "Sanne")
-	b.say(`{"t":"time","id":"fin","x":600}`) // no ride yet
-	b.say(`{"t":"ping","c":1}`)
-	b.until("pong", func(v *view) bool { return v.T == "pong" })
-	a.say(`{"t":"start"}`)
-	a.until("ride", func(v *view) bool { return v.Room.Phase == "ride" })
-	b.say(`{"t":"time","id":"k1","x":84.5}`)
-	b.say(`{"t":"time","id":"FIN!","x":1}`)
-	b.say(`{"t":"time","id":"s","x":-3}`)
-	b.say(`{"t":"time","id":"toolong","x":3}`)
-	b.say(`{"t":"time","id":"fin","x":612.3}`)
 	of := func(v *view, id string) map[string]float64 {
 		for _, r := range v.Room.Riders {
 			if r.ID == id {
@@ -168,18 +158,38 @@ func TestRaceTimes(t *testing.T) {
 		}
 		return nil
 	}
-	v := a.until("times", func(v *view) bool { return of(v, b.me)["fin"] > 0 })
+	// A time before the ride is not kept: the state that follows has none.
+	b.say(`{"t":"time","id":"fin","x":600}`)
+	b.say(`{"t":"me","rider":{"name":"Sanne","ftp":260,"maxhr":185}}`)
+	v := a.until("profile", func(v *view) bool {
+		return v.T == "room" && len(v.Room.Riders) == 2 && v.Room.Riders[1].Ftp == 260
+	})
+	if len(of(v, b.me)) != 0 {
+		t.Errorf("a time before the ride: %v", of(v, b.me))
+	}
+	a.say(`{"t":"start"}`)
+	a.until("ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	b.say(`{"t":"time","id":"k1","x":84.5}`)
+	b.say(`{"t":"time","id":"FIN!","x":1}`)
+	b.say(`{"t":"time","id":"s","x":-3}`)
+	b.say(`{"t":"time","id":"toolong","x":3}`)
+	b.say(`{"t":"time","id":"fin","x":612.3}`)
+	v = a.until("times", func(v *view) bool { return of(v, b.me)["fin"] > 0 })
 	if got := of(v, b.me); len(got) != 2 || got["k1"] != 84.5 || got["fin"] != 612.3 {
 		t.Errorf("times %v", got)
 	}
+	// More than fit: once all are in (the pong comes after them), the stop
+	// shows no more than maxTimes, and one already there still changes.
 	for i := 0; i < maxTimes+4; i++ {
 		b.say(fmt.Sprintf(`{"t":"time","id":"k%d","x":%d}`, i+2, 60+i))
 	}
-	v = a.until("many", func(v *view) bool { return of(v, b.me)["k5"] > 0 && len(of(v, b.me)) == maxTimes })
+	b.say(`{"t":"time","id":"fin","x":611}`)
+	b.say(`{"t":"ping","c":1}`)
+	b.until("pong", func(v *view) bool { return v.T == "pong" })
 	a.say(`{"t":"stop"}`)
 	v = a.until("lobby", func(v *view) bool { return v.Room.Phase == "lobby" })
-	if of(v, b.me)["fin"] != 612.3 {
-		t.Error("the result is gone after the ride")
+	if got := of(v, b.me); len(got) != maxTimes || got["fin"] != 611 || got["k1"] != 84.5 {
+		t.Errorf("%d times, of at most %d, after the ride: %v", len(got), maxTimes, got)
 	}
 	a.say(`{"t":"start"}`)
 	v = a.until("again", func(v *view) bool { return v.Room.Phase == "ride" })
