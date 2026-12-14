@@ -342,11 +342,12 @@ a.btn { text-decoration: none; }
   .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 100px; }
   .shelter { font-size: 15px; padding: 5px 10px 2px; }
 }
+/* No room for the wind's ? beside the race, as under tiles on two rows: the
+   words say it in the settings. */
+@container view (max-height: 220px) { .shelter .ask { display: none; } }
 /* Too low for both the road and the profile (and on it the riders): the road. */
 @container view (max-height: 180px) {
   .course { display: none; }
-  /* No room for its ? beside the race: the words say it in the settings. */
-  .shelter .ask { display: none; }
   .has-course .shelter, .has-course .callbtns { bottom: 10px; }
   .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 28px; }
 }
@@ -626,7 +627,8 @@ button.metric { min-height: 44px; }
 .cb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .cb-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .cb-acts .btn { min-height: 44px; min-width: 44px; padding-inline: 12px; }
-.cb-tally { font-size: 15px; font-weight: 600; color: var(--soft); min-height: 21px; }
+/* The tally and its ?, whole: not squeezed by the rows under it. */
+.cb-tally { flex: none; font-size: 15px; font-weight: 600; color: var(--soft); min-height: 21px; }
 .cb-rows { display: flex; flex-direction: column; gap: 6px; }
 .cb-row { display: flex; align-items: stretch; background: var(--paper); border-radius: 10px; border-left: 8px solid var(--c); }
 .cb-face { flex: none; display: grid; place-items: center; width: 58px; padding: 4px; }
