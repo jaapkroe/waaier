@@ -121,13 +121,14 @@ export class Course {
     // The finish: a chequered post across the road, where it is in view.
     const fx = this.finish > 0 && (z ? xOf(this.finish) : (place(r, this.finish).x / r.total) * w);
     if (fx !== false && fx >= 0 && fx <= w) flag(g, Math.min(w - 4, Math.max(4, fx)), hgt);
-    // The riders, a dot each with the first letter of the name, on the road,
-    // the first ringed yellow and me ringed dark. Too close together to tell
-    // apart, they lie side by side as beads, front on the right, about where
-    // they ride. A thin line down from me.
+    // The riders, a dot each with the first letter of the name, where they
+    // ride, the first ringed yellow and me ringed dark. Too close together
+    // to tell apart, they are one stack there: up to three dots, the
+    // front-most on top, me always among them, and +n for the rest. A thin
+    // line down from where I ride.
     const R = Math.max(6, Math.min(9, hgt / 3.6));
     const front = Math.max(...riders.map(o => o.d));
-    const dots = beads(riders.map(o => ({ ...o, x: xOf(o.d), lead: riders.length > 1 && o.d === front })).filter(o => o.x >= -R && o.x <= w + R), R * 1.8, R, w - R);
+    const dots = riders.map(o => ({ ...o, x: xOf(o.d), lead: riders.length > 1 && o.d === front })).filter(o => o.x >= -R && o.x <= w + R);
     const mine = dots.find(o => o.me);
     if (mine) {
       g.strokeStyle = INK;
@@ -137,9 +138,20 @@ export class Course {
       g.lineTo(mine.x, hgt);
       g.stroke();
     }
-    for (const o of [...dots.filter(o => !o.me), ...dots.filter(o => o.me)]) {
-      dot(g, o.x, Math.max(R + 1, height(o.x) - R - 1), R, JERSEYS[o.color] || '#888888', o.me ? INK : o.lead ? LEAD : '#fff',
-        ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
+    const all = stacks(dots, R * 1.8);
+    for (const st of [...all.filter(st => !st.all.includes(mine)), ...all.filter(st => st.all.includes(mine))]) {
+      const x = Math.max(R, Math.min(w - R, st.x));
+      const k = st.shown.length;
+      // On the road, a pile of coins where the height is short.
+      const low = Math.max(R + 1, height(x) - R - 1);
+      const step = k > 1 ? Math.max(R * 0.5, Math.min(R * 1.6, (low - R - 1) / (k - 1))) : 0;
+      const bottom = Math.max(low, R + 1 + (k - 1) * step);
+      for (let i = k - 1; i >= 0; i--) {
+        const o = st.shown[i];
+        dot(g, x, bottom - (k - 1 - i) * step, R, JERSEYS[o.color] || '#888888', o.me ? INK : o.lead ? LEAD : '#fff',
+          ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
+      }
+      if (st.more) more(g, x, bottom - (k - 1) * step, R, w, `+${st.more}`);
     }
   }
 
@@ -172,29 +184,39 @@ export class Course {
   }
 }
 
-// Dots at x, moved apart as little as may be so that no two are closer than
-// gap, in their order, and kept between lo and hi.
-export function beads(dots, gap, lo = -Infinity, hi = Infinity) {
-  const sorted = [...dots].sort((a, b) => a.x - b.x);
-  const runs = [];
-  for (const o of sorted) {
-    runs.push({ all: [o], at: o.x });
-    // A run sits where its dots want to be on average.
-    while (runs.length > 1) {
-      const [p, q] = runs.slice(-2);
-      if (p.at + p.all.length * gap <= q.at) break;
-      const all = [...p.all, ...q.all];
-      runs.splice(-2, 2, { all, at: all.reduce((s, d, i) => s + d.x - i * gap, 0) / all.length });
-    }
+// Riders at x (on the canvas) and d (on the road) as stacks: those less
+// than gap apart are one, at the x of the one most to the right, with all of
+// them front first, up to most of them shown (me always, when there), and
+// how many more.
+export function stacks(dots, gap, most = 3) {
+  const out = [];
+  for (const o of [...dots].sort((a, b) => b.x - a.x)) {
+    const last = out.at(-1);
+    if (last && last.x - o.x < gap) last.all.push(o);
+    else out.push({ x: o.x, all: [o] });
   }
-  const out = runs.flatMap(r => {
-    const at = Math.max(lo, Math.min(hi - (r.all.length - 1) * gap, r.at));
-    return r.all.map((d, i) => ({ ...d, x: at + i * gap }));
+  return out.map(({ x, all }) => {
+    all.sort((a, b) => b.d - a.d);
+    const shown = all.slice(0, most);
+    const me = all.find(o => o.me);
+    if (me && !shown.includes(me)) shown[most - 1] = me;
+    return { x, all, shown, more: all.length - shown.length };
   });
-  // Held in at the edges, a run may push into the next: apart once more.
-  for (let i = 1; i < out.length; i++) out[i].x = Math.max(out[i].x, out[i - 1].x + gap);
-  for (let i = out.length - 2; i >= 0; i--) out[i].x = Math.min(out[i].x, out[i + 1].x - gap);
-  return out;
+}
+
+// How many more in a stack: beside its top dot, on white.
+function more(g, x, y, r, w, text) {
+  g.font = '800 12px Overpass, system-ui, sans-serif';
+  const tw = g.measureText(text).width + 8;
+  const left = x + r + 2 + tw > w ? x - r - 2 - tw : x + r + 2;
+  g.fillStyle = 'rgba(255, 255, 255, .92)';
+  g.beginPath();
+  g.roundRect(left, y - 8, tw, 16, 8);
+  g.fill();
+  g.fillStyle = INK;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, left + tw / 2, y + 1);
 }
 
 // A finish post: black and white squares from the road to the top.

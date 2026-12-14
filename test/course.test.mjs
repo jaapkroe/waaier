@@ -1,18 +1,30 @@
 // The profile's riders and scale, and the clock.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ZOOMS, beads, scale } from '../web/js/view/course.js';
+import { ZOOMS, scale, stacks } from '../web/js/view/course.js';
 import { fmt } from '../web/js/ui.js';
 
-test('riders too close together lie side by side, in their order, about where they ride', () => {
-  const x = beads([{ x: 100, n: 'a' }, { x: 101, n: 'b' }, { x: 102, n: 'c' }, { x: 200, n: 'd' }], 16);
-  assert.deepEqual(x.map(o => o.n), ['a', 'b', 'c', 'd']);
-  assert.deepEqual(x.map(o => o.x), [85, 101, 117, 200], 'the three round where they are; the fourth stays');
-  // Kept in at the edges, and still apart.
-  assert.deepEqual(beads([{ x: 5 }, { x: 6 }], 16, 9, 300).map(o => o.x), [9, 25]);
-  assert.deepEqual(beads([{ x: 299 }, { x: 300 }, { x: 250 }], 16, 9, 300).map(o => o.x), [250, 284, 300]);
-  const many = beads(Array.from({ length: 9 }, (_, i) => ({ x: 300 - i * 0.5 })), 16, 9, 300);
-  for (let i = 1; i < many.length; i++) assert.ok(many[i].x - many[i - 1].x >= 16 - 1e-9);
+test('every rider at the real place; too close together, one stack there, the front on top', () => {
+  const at = (n, x, more = {}) => ({ n, x, d: x, ...more });
+  const s = stacks([at('a', 100), at('d', 200), at('b', 92), at('c', 85)], 16);
+  assert.deepEqual(s.map(st => st.x), [200, 100], 'where they ride, the one most ahead');
+  assert.deepEqual(s.map(st => st.shown.map(o => o.n)), [['d'], ['a', 'b', 'c']]);
+  assert.deepEqual(s.map(st => st.more), [0, 0]);
+  // Not a chain: 16 px from the first of a stack starts the next.
+  assert.deepEqual(stacks([at('a', 100), at('b', 90), at('c', 80), at('d', 70)], 16).map(st => [st.x, st.shown.length]), [[100, 2], [80, 2]]);
+});
+
+test('a stack shows three at most, me always among them, and how many more', () => {
+  const group = Array.from({ length: 6 }, (_, i) => ({ n: 'abcdef'[i], x: 100 - i, d: 100 - i, me: i === 4 }));
+  const [st] = stacks(group, 16);
+  assert.deepEqual(st.shown.map(o => o.n), ['a', 'b', 'e'], 'the front two, and me behind them');
+  assert.equal(st.more, 3);
+  assert.equal(st.x, 100);
+  const [front] = stacks(group.map(o => ({ ...o, me: o.n === 'b' })), 16);
+  assert.deepEqual(front.shown.map(o => o.n), ['a', 'b', 'c']);
+  // Ridden back on the whole route, further on the road is to the left: still the front on top.
+  const [back] = stacks([{ n: 'a', x: 50, d: 9000 }, { n: 'b', x: 55, d: 8990 }], 16);
+  assert.deepEqual(back.shown.map(o => o.n), ['a', 'b']);
 });
 
 test('the profile shows 200 m around me, or 2 km ahead; the scale bar a round length', () => {

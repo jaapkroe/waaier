@@ -254,6 +254,30 @@ try {
   assert.equal(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.zoom'))), 'near');
   assert.equal(await s.page.locator('.pack').count(), 0, 'no strip under it');
   console.log('ok  the numbers switch with a tap: W/kg and VAM, each said what it is, time and a 24-hour clock; the profile at 200 m, 2 km, all');
+  // On the profile each rider where they ride: me at 500 m, a group of five
+  // at 560 m (a stack of the front three, +2), one alone at 620 m.
+  const seen = await s.page.evaluate(async () => {
+    const { Course } = await import('/js/view/course.js');
+    const { build } = await import('/js/engine/route.js');
+    const { JERSEYS } = await import('/js/ui.js');
+    const road = build('Vlak', Array.from({ length: 200 }, (_, i) => ({ lat: 52 + i * 0.0001, lon: 5, ele: 0 })));
+    const c = new Course(road, { zoom: 'close' });
+    Object.assign(c.canvas.style, { display: 'block', width: '300px', height: '50px' });
+    document.body.append(c.el);
+    c.draw(500, [{ d: 500, color: 0, me: true }, ...[561, 560, 559, 558, 557].map((d, i) => ({ d, color: i + 1 })), { d: 620, color: 6 }]);
+    const g = c.canvas.getContext('2d');
+    const hex = ([r, gg, b]) => '#' + [r, gg, b].map(v => v.toString(16).padStart(2, '0')).join('');
+    // The jerseys down a column, each once, top first.
+    const column = x => [...new Set(Array.from({ length: 50 }, (_, y) => JERSEYS.indexOf(hex(g.getImageData(x, y, 1, 1).data))).filter(i => i >= 0))];
+    const xOf = d => Math.round(((d - 440) / 200) * 300);
+    const out = { me: column(xOf(500)), group: column(xOf(561)), alone: column(xOf(620)), between: column(xOf(590)),
+      more: [...g.getImageData(xOf(561) + 12, 0, 12, 50).data].filter((v, i) => i % 4 === 0 && v > 240).length };
+    c.el.remove();
+    return out;
+  });
+  assert.deepEqual(seen, { ...seen, me: [0], group: [1, 2, 3], alone: [6], between: [] });
+  assert.ok(seen.more > 30, '+2 beside the stack, on white');
+  console.log('ok  on the profile each rider where they ride; too close together a stack of the front three, +2 beside it');
 
   // The FTP test alone: told before what it is and when not to; the warm-up
   // skipped, so no FTP from it, and said why; 'Ik kan niet meer' ends it.
