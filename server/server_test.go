@@ -1966,3 +1966,72 @@ func TestKeptOutHasAnEnd(t *testing.T) {
 		t.Errorf("%d levels kept, Jaap's %v", len(r.adjP), r.adjP[jaap])
 	}
 }
+
+// dialFrom: a phone behind our own proxy, at this address.
+func dialFrom(t *testing.T, s *httptest.Server, ip string) *phone {
+	c, _, err := websocket.Dial(context.Background(), "ws"+strings.TrimPrefix(s.URL, "http")+"/ws",
+		&websocket.DialOptions{HTTPHeader: http.Header{"X-Forwarded-For": {ip}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.SetReadLimit(1 << 20)
+	t.Cleanup(func() { c.CloseNow() })
+	return &phone{t: t, conn: c}
+}
+
+// The limits count an IPv6 address by its /64, which is one home's, and
+// clubs named from an IPv4 /24 together: taking a new address for each
+// try does not get round them. Wrong codes of addresses that went are let go.
+func TestLimitsCountTheNetwork(t *testing.T) {
+	s, h := serve(t, func(c *config) { c.Proxies = proxies("", false) })
+	name := func(ip, club string) string {
+		p := dialFrom(t, s, ip)
+		p.say(`{"t":"join","person":"` + jaap + `","rider":{"name":"Jaap"}}`)
+		p.until("joined", func(v *view) bool { return v.T == "joined" })
+		p.say(`{"t":"club","code":"` + club + `"}`)
+		v := p.until("a club", func(v *view) bool { return v.T == "no" || v.Room.Club != "" })
+		p.conn.CloseNow()
+		return v.Code
+	}
+	for i := range clubsIP {
+		if no := name(fmt.Sprintf("2001:db8::%d", i+1), fmt.Sprintf("six-club-%d", i)); no != "" {
+			t.Fatalf("club %d: %s", i, no)
+		}
+		if no := name(fmt.Sprintf("198.51.100.%d", i+1), fmt.Sprintf("four-club-%d", i)); no != "" {
+			t.Fatalf("club %d: %s", i, no)
+		}
+	}
+	if no := name("2001:db8::99", "six-club-more"); no != "clubs" {
+		t.Errorf("one more from the /64: %q", no)
+	}
+	if no := name("198.51.100.200", "four-club-more"); no != "clubs" {
+		t.Errorf("one more from the /24: %q", no)
+	}
+	if no := name("2001:db8:0:1::1", "next-door"); no != "" {
+		t.Errorf("from the next /64: %q", no)
+	}
+	// Wrong codes: as many from many addresses of one /64 are guessing.
+	for i := range maxMisses {
+		p := dialFrom(t, s, fmt.Sprintf("2001:db8:0:2::%x", i+1))
+		p.say(`{"t":"join","code":"ZZZZ","person":"` + jaap + `","rider":{"name":"Jaap"}}`)
+		p.until("unknown", func(v *view) bool { return v.T == "error" })
+		p.conn.CloseNow()
+	}
+	p := dialFrom(t, s, "2001:db8:0:2::ffff")
+	p.say(`{"t":"join","code":"ZZZZ","person":"` + jaap + `","rider":{"name":"Jaap"}}`)
+	if v := p.until("slow", func(v *view) bool { return v.T == "error" }); v.Code != "slow" {
+		t.Errorf("the next try of that /64: %s", v.Code)
+	}
+	h.mu.Lock()
+	for i := range 1000 {
+		h.misses[fmt.Sprint("192.0.2.", i)] = []time.Time{time.Now().Add(-missesPer - time.Second)}
+	}
+	h.tidied = time.Time{}
+	h.mu.Unlock()
+	h.missed("203.0.113.1")
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.misses) != 2 || len(h.misses["2001:db8:0:2::/64"]) != maxMisses {
+		t.Errorf("%d addresses with wrong codes kept", len(h.misses))
+	}
+}

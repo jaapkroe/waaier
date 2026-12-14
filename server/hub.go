@@ -25,7 +25,7 @@ import (
 const (
 	maxRooms    = 300
 	maxClubs    = 50               // club rooms stay when empty, so not too many
-	clubsIP     = 5                // ... and one address names at most this many of them
+	clubsIP     = 5                // ... and one network (netOf, an IPv4 /24) names at most this many of them
 	defRiders   = 16               // riders to a room, unless MAX_RIDERS says otherwise,
 	mostRiders  = 24               // ... up to this: the call connects each to at most 8 (call.js)
 	maxWatchers = 4                // who watch or coach, without a place on the road
@@ -39,7 +39,8 @@ const (
 	codeLetters = "ABCDEFGHJKLMNPRSTUVWXYZ"
 )
 
-// hub holds the rooms, and how often an address is here.
+// hub holds the rooms, and how often an address is here: an IPv6 address
+// counts by its /64 (netOf).
 type hub struct {
 	cfg    config
 	mu     sync.Mutex
@@ -48,6 +49,7 @@ type hub struct {
 	namers map[string]string // a club named in the app: the address it was named from
 	conns  map[string]int
 	misses map[string][]time.Time
+	tidied time.Time // misses, of addresses that went, last let go
 
 	lmu     sync.Mutex // the list of open rides, as last made (list): taken before a room's lock
 	listAt  time.Time
@@ -140,7 +142,7 @@ func (h *hub) name(r *room, name, ip string) string {
 	}
 	n := 0
 	for _, by := range h.namers {
-		if by == ip {
+		if netOf(by, 24) == netOf(ip, 24) {
 			n++
 		}
 	}
@@ -226,11 +228,46 @@ func (h *hub) drop(r *room) {
 	delete(h.rooms, r.code)
 }
 
-// missed counts a wrong code; guessing says the address had too many.
+// missed counts a wrong code; guessing says the address had too many. Only
+// the last maxMisses count, and those of addresses that went are let go
+// once a minute, or they would be kept for good.
 func (h *hub) missed(ip string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.misses[ip] = append(h.misses[ip], time.Now())
+	now := time.Now()
+	m := append(h.misses[ip], now)
+	h.misses[ip] = m[max(0, len(m)-maxMisses):]
+	if now.Sub(h.tidied) < time.Minute {
+		return
+	}
+	h.tidied = now
+	for k, m := range h.misses {
+		if now.Sub(m[len(m)-1]) > missesPer {
+			delete(h.misses, k)
+		}
+	}
+}
+
+// netOf: what the limits count as one address. An IPv6 address by its /64,
+// which one home or phone has to itself, so that it cannot take a new one
+// for each try; an IPv4 address by its first v4 bits (32: itself).
+func netOf(ip string, v4 int) string {
+	a, err := netip.ParseAddr(ip)
+	if p, e := netip.ParsePrefix(ip); err != nil && e == nil {
+		a, err = p.Addr(), nil
+	}
+	if err != nil {
+		return ip
+	}
+	bits := 64
+	if a = a.Unmap(); a.Is4() {
+		bits = v4
+	}
+	if bits >= a.BitLen() {
+		return a.String()
+	}
+	p, _ := a.Prefix(bits)
+	return p.String()
 }
 
 func (h *hub) guessing(ip string) bool {
@@ -326,7 +363,7 @@ type client struct {
 }
 
 func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
-	ip := h.clientIP(r)
+	ip := netOf(h.clientIP(r), 32)
 	h.mu.Lock()
 	full := h.conns[ip] >= maxConnsIP
 	if !full {
