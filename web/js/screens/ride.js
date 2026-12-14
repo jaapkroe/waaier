@@ -902,11 +902,12 @@ export function rideScreen(app) {
         }),
       ].filter(Boolean),
     });
-    // On the profile: all of us, a dot each; who watches has none.
-    course?.draw(d, [!s.watching && { d, color: me.color, name: me.name, me: true }, ...s.others.map(o => {
+    // On the profile: all of us, a dot each; who watches has none. With the
+    // speeds and where each was when, for the gaps between the groups.
+    course?.draw(d, [!s.watching && { d, color: me.color, name: me.name, me: true, speed: s.ride.speed, trail: s.trails.get(s.you) }, ...s.others.map(o => {
       const r = s.room?.riders.find(x => x.id === o.id);
-      return { d: o.d + (o.speed || 0) * since, color: r?.color, name: r?.name };
-    })].filter(Boolean));
+      return { d: o.d + (o.speed || 0) * since, color: r?.color, name: r?.name, speed: o.speed, trail: s.trails.get(o.id) };
+    })].filter(Boolean), s.since);
     meter?.add(performance.now() - t0, three ? world3d : null);
   };
   // Who watches: just behind the middle of the group, gliding along with it.
