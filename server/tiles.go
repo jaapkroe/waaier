@@ -65,6 +65,7 @@ const (
 var (
 	tileWait = 10 * time.Second // a var: a test waits less
 	tileNum  = regexp.MustCompile(`^(0|[1-9][0-9]{0,6})$`)
+	tileSrc  = regexp.MustCompile(`^[0-9a-f]{12}$`) // a source's folder: the start of its address's SHA-256
 )
 
 // tileSource: TILE_URL, or CyclOSM's when it is not set; "" with TILES=off
@@ -303,6 +304,7 @@ func (t *tiles) keep(file string, b []byte, was int) {
 // clean counts what is kept, and takes away the tiles of more than four
 // weeks (of another TILE_URL too), the bits of a file that was never
 // finished, and past the cap the oldest tiles, to three quarters of it.
+// Only what the server put there (tileFile): TILE_DIR may hold more.
 func (t *tiles) clean(now time.Time) {
 	t.mu.Lock()
 	if t.sweeping {
@@ -319,7 +321,14 @@ func (t *tiles) clean(now time.Time) {
 	var all []file
 	var size int64
 	filepath.WalkDir(t.root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		rel, _ := filepath.Rel(t.root, p)
+		half, tile, dir := tileFile(rel)
+		switch {
+		case err != nil || p == t.root:
+			return nil
+		case d.IsDir() && !dir:
+			return fs.SkipDir // not the server's: left alone
+		case d.IsDir() || !half && !tile:
 			return nil
 		}
 		info, err := d.Info()
@@ -327,7 +336,7 @@ func (t *tiles) clean(now time.Time) {
 			return nil
 		}
 		age := now.Sub(info.ModTime())
-		if half := strings.HasPrefix(d.Name(), ".tmp-"); half && age > time.Minute || !half && age > tileKeep {
+		if half && age > time.Minute || !half && age > tileKeep {
 			os.Remove(p)
 			os.Remove(filepath.Dir(p)) // when it is empty now
 			return nil
@@ -351,6 +360,32 @@ func (t *tiles) clean(now time.Time) {
 	t.mu.Lock()
 	t.size, t.sweeping, t.swept = size, false, now
 	t.mu.Unlock()
+}
+
+// tileFile: what a path in TILE_DIR is to the server. Its own are a
+// source's folder (12 hex digits), in it z/x/y of numbers, and .tmp- files
+// in the source's folder or in a z/x one; anything else it leaves alone.
+func tileFile(rel string) (half, tile, dir bool) {
+	part := strings.Split(filepath.ToSlash(rel), "/")
+	if !tileSrc.MatchString(part[0]) {
+		return
+	}
+	for _, q := range part[1:min(len(part), 3)] {
+		if !tileNum.MatchString(q) {
+			if len(part) == 2 {
+				half = strings.HasPrefix(q, ".tmp-")
+			}
+			return
+		}
+	}
+	last := part[len(part)-1]
+	switch len(part) {
+	case 1, 2, 3:
+		dir = true
+	case 4:
+		half, tile = strings.HasPrefix(last, ".tmp-"), tileNum.MatchString(last)
+	}
+	return
 }
 
 // take counts a tile to fetch for an address: false when it had too many

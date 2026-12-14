@@ -269,7 +269,7 @@ func TestTilesHeldIn(t *testing.T) {
 
 // Past the cap the oldest tiles go, to three quarters of it; tiles of more
 // than four weeks go, of another source too, and so does what was never
-// finished.
+// finished. What else is in TILE_DIR stays, however old.
 func TestTilesSwept(t *testing.T) {
 	host := newTileHost(t)
 	dir := t.TempDir()
@@ -281,18 +281,22 @@ func TestTilesSwept(t *testing.T) {
 		at := time.Now().Add(time.Duration(i-10) * time.Hour)
 		os.Chtimes(filepath.Join(tl.dir, "10", fmt.Sprint(i), "300"), at, at)
 	}
-	other := filepath.Join(dir, "another", "5", "1", "1")
-	os.MkdirAll(filepath.Dir(other), 0o755)
-	os.WriteFile(other, fakeTile(1000), 0o644)
+	other := filepath.Join(dir, "0123456789ab", "5", "1", "1")
 	old := time.Now().Add(-tileKeep - time.Hour)
-	os.Chtimes(other, old, old)
+	theirs := []string{filepath.Join(dir, "games", "2026-01.jsonl"), filepath.Join(dir, "notes.txt"), filepath.Join(dir, "0123456789ab", "5", "1", "notes"),
+		filepath.Join(dir, "0123456789ab", "5", "x", "1"), filepath.Join(dir, "0123456789ab", "5", "2", "1", "2"), filepath.Join(dir, "0123456789abc", "5", "1", "1")}
+	for _, f := range append([]string{other}, theirs...) {
+		os.MkdirAll(filepath.Dir(f), 0o755)
+		os.WriteFile(f, fakeTile(1000), 0o644)
+		os.Chtimes(f, old, old)
+	}
 	half := filepath.Join(tl.dir, ".tmp-123")
 	os.WriteFile(half, []byte("x"), 0o644)
 	os.Chtimes(half, time.Now().Add(-time.Hour), time.Now().Add(-time.Hour))
 	tl.most = 5000
 	tl.clean(time.Now())
 	var left []string
-	filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+	filepath.WalkDir(tl.dir, func(p string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			left = append(left, strings.TrimPrefix(p, tl.dir+"/"))
 		}
@@ -300,6 +304,14 @@ func TestTilesSwept(t *testing.T) {
 	})
 	if strings.Join(left, " ") != "10/7/300 10/8/300 10/9/300" || tl.size != 3000 {
 		t.Errorf("left %v, %d bytes", left, tl.size)
+	}
+	for _, f := range theirs {
+		if _, err := os.Stat(f); err != nil {
+			t.Errorf("not the server's, but gone: %s", f)
+		}
+	}
+	if _, err := os.Stat(other); err == nil {
+		t.Error("an old tile of another source stays")
 	}
 	if _, err := os.Stat(filepath.Join(tl.dir, "10", "0")); err == nil {
 		t.Error("an empty folder stays")

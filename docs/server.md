@@ -322,9 +322,11 @@ ask: `User-Agent: Waaier/<version> (+https://github.com/jaapkroe/waaier)`.
   `/cache`, which the unit keeps in the volume `waaier-tiles` and the
   compose file in `tiles`. Past `TILE_CACHE_MB` (256 when not set) the
   oldest go, until three quarters of it are left; once an hour the tiles of
-  more than four weeks go, of an earlier source too. A folder the server
-  cannot write turns the tiles off, and the log says so: a host is not to
-  be asked at every look.
+  more than four weeks go, of an earlier source too. Only what the server
+  put there goes (a source's folder of 12 hex digits, in it `z/x/y`): any
+  other file in `TILE_DIR` stays. A folder the server cannot write turns
+  the tiles off, and the log says so: a host is not to be asked at every
+  look.
 - The host is asked for 4 tiles at once at most, of everyone; a request
   waits 10 s for its turn, then hears 503. One address (an IPv6 /64 counts
   as one) may have 120 tiles fetched at once and then one more each 3 s, an
