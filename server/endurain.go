@@ -1,10 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"errors"
 	"io"
-	"mime/multipart"
 	"net"
 	"net/http"
 	"net/netip"
@@ -26,6 +24,7 @@ type endurain struct {
 	open bool                       // a rider may name their own, in the X-Endurain header
 	out  *http.Client               // to a rider's own: see outward
 	who  func(*http.Request) string // the address asking (clientIP), for the limits on a rider's own
+	up   *gate                      // uploads under way
 
 	mu   sync.Mutex
 	left map[string]allowance // per address, an IPv6 /64: what it may still ask of an Endurain of its own
@@ -151,7 +150,10 @@ func (e *endurain) routes(mux *http.ServeMux) {
 		return
 	}
 	if e.who == nil {
-		e.who = func(r *http.Request) string { host, _, _ := net.SplitHostPort(r.RemoteAddr); return host }
+		e.who = peer
+	}
+	if e.up == nil {
+		e.up = newGate(e.who)
 	}
 	mux.HandleFunc("GET /api/endurain/check", e.check)
 	mux.HandleFunc("POST /api/endurain/upload", e.upload)
@@ -169,17 +171,29 @@ func (e *endurain) check(w http.ResponseWriter, r *http.Request) {
 // imported twice.
 func (e *endurain) upload(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
-	fit, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxFit))
-	if err != nil || len(fit) < 14 || string(fit[8:12]) != ".FIT" || !rideID.MatchString(id) {
+	if !endurainKey.MatchString(r.Header.Get("X-API-Key")) {
+		http.Error(w, "no key", http.StatusUnauthorized)
+		return
+	}
+	if !rideID.MatchString(id) {
 		http.Error(w, "not a FIT file", http.StatusBadRequest)
 		return
 	}
-	var body bytes.Buffer
-	f := multipart.NewWriter(&body)
-	part, _ := f.CreateFormFile("file", "waaier-"+id+".fit")
-	part.Write(fit)
-	f.Close()
-	e.pass(w, r, "POST", "/api/v1/activities/upload", f.FormDataContentType(), &body, "waaier-"+id)
+	if v := r.Header.Get("X-Endurain"); v == "" && e.base == "" || v != "" && (!e.open || own(v) == "") {
+		http.Error(w, "no such Endurain here", http.StatusBadRequest)
+		return
+	}
+	leave := e.up.enter(w, r)
+	if leave == nil {
+		return
+	}
+	defer leave()
+	fit := readFit(w, r)
+	if fit == nil {
+		return
+	}
+	body, n, kind := form(nil, "waaier-"+id+".fit", fit)
+	e.pass(w, r, "POST", "/api/v1/activities/upload", kind, sized{body, n}, "waaier-"+id)
 }
 
 func (e *endurain) job(w http.ResponseWriter, r *http.Request) {
@@ -217,7 +231,7 @@ func (e *endurain) pass(w http.ResponseWriter, r *http.Request, method, path, ki
 		http.Error(w, "no Endurain", http.StatusNotFound)
 		return
 	}
-	req, _ := http.NewRequestWithContext(r.Context(), method, base+path, body)
+	req := request(r, method, base+path, body)
 	req.Header.Set("X-API-Key", key)
 	req.Header.Set("Accept", "application/json")
 	if kind != "" {

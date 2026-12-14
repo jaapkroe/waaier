@@ -61,7 +61,9 @@ func main() {
 	} else {
 		web, _ = fs.Sub(waaier.Web, "web")
 	}
-	srv := &http.Server{Addr: *addr, Handler: routes(newHub(fromEnv()), web), ReadHeaderTimeout: 10 * time.Second}
+	// No ReadTimeout: a connection that becomes a WebSocket lasts. An upload
+	// has its own (upFor), and a connection idle between requests goes.
+	srv := &http.Server{Addr: *addr, Handler: routes(newHub(fromEnv()), web), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
 		stop := make(chan os.Signal, 1)
 		signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
@@ -284,10 +286,13 @@ func routes(h *hub, web fs.FS) http.Handler {
 	})
 	// The open rides, for everyone's home screen.
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })
-	newStrava(h.cfg).routes(mux)
-	(&endurain{base: h.cfg.Endurain, open: h.cfg.EndurainOpen, out: outward(), who: h.clientIP}).routes(mux)
+	up := newGate(h.clientIP) // the uploads of all three, counted together
+	st := newStrava(h.cfg)
+	st.up = up
+	st.routes(mux)
+	(&endurain{base: h.cfg.Endurain, open: h.cfg.EndurainOpen, out: outward(), who: h.clientIP, up: up}).routes(mux)
 	if h.cfg.Intervals {
-		(&intervals{base: "https://intervals.icu"}).routes(mux)
+		(&intervals{base: "https://intervals.icu", up: up}).routes(mux)
 	}
 	files := http.FileServerFS(web)
 	policy := cspFor(h.cfg.Photos)

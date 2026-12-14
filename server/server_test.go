@@ -614,15 +614,21 @@ func TestStrava(t *testing.T) {
 		}
 	}
 	req, _ := http.NewRequest("POST", s.URL+"/api/strava/upload?name=Rit&id=77", strings.NewReader("\x0e\x20\x00\x00\x00\x00\x00\x00.FIT\x00\x00"))
-	req.Header.Set("Authorization", "Bearer A")
+	token := "Bearer " + strings.Repeat("a1", 20)
+	req.Header.Set("Authorization", token)
 	if res, _ = c.Do(req); res.StatusCode != 201 {
 		t.Errorf("upload %d", res.StatusCode)
 	}
-	if got[len(got)-1] != "POST /api/v3/uploads Bearer A" {
+	if got[len(got)-1] != "POST /api/v3/uploads "+token {
 		t.Errorf("got %v", got)
 	}
-	if res, _ = c.Post(s.URL+"/api/strava/upload", "", strings.NewReader("<html>")); res.StatusCode != 400 {
+	req, _ = http.NewRequest("POST", s.URL+"/api/strava/upload?id=78", strings.NewReader("<html>"))
+	req.Header.Set("Authorization", token)
+	if res, _ = c.Do(req); res.StatusCode != 400 {
 		t.Errorf("any file goes: %d", res.StatusCode)
+	}
+	if res, _ = c.Post(s.URL+"/api/strava/upload?id=78", "", strings.NewReader(fakeFit)); res.StatusCode != 401 {
+		t.Errorf("without a token: %d", res.StatusCode)
 	}
 }
 

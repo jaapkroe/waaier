@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 const fakeFit = "\x0e\x20\x00\x00\x00\x00\x00\x00.FIT\x00\x00"
@@ -338,12 +339,98 @@ func TestStravaDescription(t *testing.T) {
 	s := httptest.NewServer(mux)
 	defer s.Close()
 	q := url.Values{"id": {"77"}, "name": {"Sweetspot 3×10"}, "description": {"Sweetspot 3×10 op de Posbank. " + strings.Repeat("x", 2000)}}
-	res, _ := http.Post(s.URL+"/api/strava/upload?"+q.Encode(), "", strings.NewReader(fakeFit))
+	post := func(q string) *http.Response {
+		req, _ := http.NewRequest("POST", s.URL+"/api/strava/upload?"+q, strings.NewReader(fakeFit))
+		req.Header.Set("Authorization", "Bearer "+strings.Repeat("a1", 20))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	res := post(q.Encode())
 	if res.StatusCode != 201 || form.Get("name") != "Sweetspot 3×10" || form.Get("external_id") != "waaier-77" ||
 		!strings.HasPrefix(form.Get("description"), "Sweetspot 3×10 op de Posbank.") || len([]rune(form.Get("description"))) != 1000 {
 		t.Errorf("%d %v", res.StatusCode, form)
 	}
-	if res, _ = http.Post(s.URL+"/api/strava/upload?id=x", "", strings.NewReader(fakeFit)); res.StatusCode != 400 {
+	if res = post("id=x"); res.StatusCode != 400 {
 		t.Errorf("an id of anything: %d", res.StatusCode)
 	}
+}
+
+// An upload is held in memory: the key's form is checked before the file
+// is read, and only a few are under way at once, of one address and of all.
+func TestUploadsAreHeldIn(t *testing.T) {
+	key := "abcdefghijklmnopqrstuvwx"
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ContentLength <= 0 {
+			t.Errorf("an upload of unknown length: %d", r.ContentLength)
+		}
+		io.Copy(io.Discard, r.Body)
+		w.WriteHeader(201)
+	}))
+	defer fake.Close()
+	mux := http.NewServeMux()
+	(&intervals{base: fake.URL, up: newGate(func(r *http.Request) string { return r.Header.Get("X-From") })}).routes(mux)
+	s := httptest.NewServer(mux)
+	defer s.Close()
+	var conns []net.Conn
+	defer func() { // before the server closes, which waits for them
+		for _, c := range conns {
+			c.Close()
+		}
+	}()
+	// begin: a request whose file comes slowly, 6 MiB said and 14 bytes sent.
+	begin := func(from, key string) (net.Conn, func() string) {
+		c, err := net.Dial("tcp", strings.TrimPrefix(s.URL, "http://"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		conns = append(conns, c)
+		fmt.Fprintf(c, "POST /api/intervals/upload?id=1 HTTP/1.1\r\nHost: x\r\nX-From: %s\r\nX-Athlete: i1\r\nX-API-Key: %s\r\nContent-Length: %d\r\n\r\n%s", from, key, maxFit, fakeFit)
+		return c, func() string {
+			c.SetReadDeadline(time.Now().Add(time.Second))
+			b := make([]byte, 12)
+			n, _ := io.ReadFull(c, b)
+			return string(b[:n])
+		}
+	}
+	if _, answer := begin("a", "no key"); answer() != "HTTP/1.1 401" {
+		t.Error("the file of one without a key is read")
+	}
+	for i := range ipUploads {
+		if _, answer := begin("a", key); i == 0 && answer() != "" {
+			t.Error("an upload under way was answered")
+		}
+	}
+	if _, answer := begin("a", key); answer() != "HTTP/1.1 429" {
+		t.Errorf("more than %d of one address", ipUploads)
+	}
+	for i := ipUploads; i < maxUploads; i++ {
+		begin(fmt.Sprint("b", i), key)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if _, answer := begin("c", key); answer() != "HTTP/1.1 429" {
+		t.Errorf("more than %d at once", maxUploads)
+	}
+	// A whole file, of known length, goes on as one.
+	whole := func() int {
+		req, _ := http.NewRequest("POST", s.URL+"/api/intervals/upload?id=2", strings.NewReader(fakeFit))
+		req.Header.Set("X-From", "a")
+		req.Header.Set("X-Athlete", "i1")
+		req.Header.Set("X-API-Key", key)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.StatusCode
+	}
+	if n := whole(); n != 429 {
+		t.Errorf("while full: %d", n)
+	}
+	for _, c := range conns {
+		c.Close()
+	}
+	conns = nil
+	soon(t, "room again", func() bool { return whole() == 201 })
 }

@@ -374,7 +374,15 @@ Basic auth, `API_KEY` and the key. `INTERVALS_ICU=off` takes it away
 
 Forms are checked first: an id of `i` and digits, a key of 16 to 80 letters,
 digits, `-` and `_`, a date, a number. A FIT file of 6 MiB at most goes up,
-1 MiB of an answer comes back, within 30 s. Of the day's workouts the app
+1 MiB of an answer comes back, within 30 s.
+
+**Uploads**, to all three, are held in memory while the file comes in and
+goes on. So the key's form (Strava's `Authorization: Bearer`, Endurain's
+`X-API-Key`, intervals.icu's two headers) is checked before the file is
+read; the file must be in within a minute; and 8 uploads at most are under
+way at once, 2 of one address (an IPv6 /64 counts as one). Past that the
+answer is a 429 with `Retry-After`. A connection idle between requests
+closes after two minutes. Of the day's workouts the app
 shows the rides only (a `type` that ends in `Ride`, or none): a triathlete's
 run and swim stay out, as does a `.zwo` whose `sportType` is not `bike`.
 

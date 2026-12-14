@@ -1,10 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"encoding/base64"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -16,6 +14,7 @@ import (
 // nothing, and reaches no other host than intervals.icu.
 type intervals struct {
 	base string // https://intervals.icu; a test sets its own
+	up   *gate
 }
 
 var (
@@ -27,6 +26,9 @@ var (
 func (i *intervals) routes(mux *http.ServeMux) {
 	if i.base == "" {
 		return
+	}
+	if i.up == nil {
+		i.up = newGate(nil)
 	}
 	mux.HandleFunc("GET /api/intervals/check", i.check)
 	mux.HandleFunc("POST /api/intervals/upload", i.upload)
@@ -45,16 +47,23 @@ func (i *intervals) check(w http.ResponseWriter, r *http.Request) {
 func (i *intervals) upload(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	id := q.Get("id")
-	fit, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxFit))
-	if err != nil || len(fit) < 14 || string(fit[8:12]) != ".FIT" || !rideID.MatchString(id) {
+	if !i.keyed(w, r) {
+		return
+	}
+	if !rideID.MatchString(id) {
 		http.Error(w, "not a FIT file", http.StatusBadRequest)
 		return
 	}
-	var body bytes.Buffer
-	f := multipart.NewWriter(&body)
-	part, _ := f.CreateFormFile("file", "waaier-"+id+".fit")
-	part.Write(fit)
-	f.Close()
+	leave := i.up.enter(w, r)
+	if leave == nil {
+		return
+	}
+	defer leave()
+	fit := readFit(w, r)
+	if fit == nil {
+		return
+	}
+	body, n, kind := form(nil, "waaier-"+id+".fit", fit)
 	v := url.Values{"external_id": {"waaier-" + id}}
 	if s := most(q.Get("name"), 100); s != "" {
 		v.Set("name", s)
@@ -62,7 +71,7 @@ func (i *intervals) upload(w http.ResponseWriter, r *http.Request) {
 	if s := most(q.Get("description"), 1000); s != "" {
 		v.Set("description", s)
 	}
-	i.pass(w, r, "POST", "/activities?"+v.Encode(), &body, f.FormDataContentType(), "application/json")
+	i.pass(w, r, "POST", "/activities?"+v.Encode(), sized{body, n}, kind, "application/json")
 }
 
 // today: the workouts on the rider's calendar that day, each also as a .zwo.
@@ -89,12 +98,11 @@ func (i *intervals) workout(w http.ResponseWriter, r *http.Request) {
 // auth with the name API_KEY and their key. The answer comes back as `as`;
 // with "" only its status.
 func (i *intervals) pass(w http.ResponseWriter, r *http.Request, method, path string, body io.Reader, kind, as string) {
-	id, key := r.Header.Get("X-Athlete"), r.Header.Get("X-API-Key")
-	if !athlete.MatchString(id) || !intervalKey.MatchString(key) {
-		http.Error(w, "no key", http.StatusUnauthorized)
+	if !i.keyed(w, r) {
 		return
 	}
-	req, _ := http.NewRequestWithContext(r.Context(), method, i.base+"/api/v1/athlete/"+id+path, body)
+	id, key := r.Header.Get("X-Athlete"), r.Header.Get("X-API-Key")
+	req := request(r, method, i.base+"/api/v1/athlete/"+id+path, body)
 	req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("API_KEY:"+key)))
 	req.Header.Set("Accept", "application/json")
 	if kind != "" {
@@ -114,6 +122,15 @@ func (i *intervals) pass(w http.ResponseWriter, r *http.Request, method, path st
 	if as != "" {
 		io.Copy(w, io.LimitReader(res.Body, 1<<20))
 	}
+}
+
+// keyed: an athlete's id and key, of their form; else a 401.
+func (i *intervals) keyed(w http.ResponseWriter, r *http.Request) bool {
+	if !athlete.MatchString(r.Header.Get("X-Athlete")) || !intervalKey.MatchString(r.Header.Get("X-API-Key")) {
+		http.Error(w, "no key", http.StatusUnauthorized)
+		return false
+	}
+	return true
 }
 
 // most: at most n letters.

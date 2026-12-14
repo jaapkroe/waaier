@@ -1,12 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -26,6 +24,7 @@ type strava struct {
 	base       string // https://www.strava.com; a test sets its own
 	mu         sync.Mutex
 	wait       map[string]waiting
+	up         *gate
 }
 
 type waiting struct {
@@ -40,12 +39,16 @@ func newStrava(c config) *strava {
 var (
 	hexHash  = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	number   = regexp.MustCompile(`^[0-9]{1,20}$`)
+	bearer   = regexp.MustCompile(`^Bearer [A-Za-z0-9._-]{20,200}$`) // a Strava token: 40 hex digits, for now
 	upstream = &http.Client{Timeout: 30 * time.Second}
 )
 
 func (s *strava) routes(mux *http.ServeMux) {
 	if s.id == "" || s.secret == "" {
 		return
+	}
+	if s.up == nil {
+		s.up = newGate(nil)
 	}
 	mux.HandleFunc("GET /api/strava/start", s.start)
 	mux.HandleFunc("GET /api/strava/back", s.back)
@@ -189,24 +192,30 @@ func (s *strava) refresh(w http.ResponseWriter, r *http.Request) {
 // a second activity.
 func (s *strava) upload(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	fit, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxFit))
-	if err != nil || len(fit) < 14 || string(fit[8:12]) != ".FIT" || !rideID.MatchString(q.Get("id")) {
+	if !bearer.MatchString(r.Header.Get("Authorization")) {
+		http.Error(w, "no key", http.StatusUnauthorized)
+		return
+	}
+	if !rideID.MatchString(q.Get("id")) {
 		http.Error(w, "not a FIT file", http.StatusBadRequest)
 		return
 	}
-	var body bytes.Buffer
-	f := multipart.NewWriter(&body)
-	f.WriteField("data_type", "fit")
-	f.WriteField("name", most(q.Get("name"), 100))
-	if d := most(q.Get("description"), 1000); d != "" {
-		f.WriteField("description", d)
+	leave := s.up.enter(w, r)
+	if leave == nil {
+		return
 	}
-	f.WriteField("external_id", "waaier-"+q.Get("id"))
-	f.WriteField("trainer", "1")
-	part, _ := f.CreateFormFile("file", "ride.fit")
-	part.Write(fit)
-	f.Close()
-	s.pass(w, r, "POST", "/api/v3/uploads", f.FormDataContentType(), &body)
+	defer leave()
+	fit := readFit(w, r)
+	if fit == nil {
+		return
+	}
+	fields := [][2]string{{"data_type", "fit"}, {"name", most(q.Get("name"), 100)}}
+	if d := most(q.Get("description"), 1000); d != "" {
+		fields = append(fields, [2]string{"description", d})
+	}
+	fields = append(fields, [2]string{"external_id", "waaier-" + q.Get("id")}, [2]string{"trainer", "1"})
+	body, n, kind := form(fields, "ride.fit", fit)
+	s.pass(w, r, "POST", "/api/v3/uploads", kind, sized{body, n})
 }
 
 func (s *strava) status(w http.ResponseWriter, r *http.Request) {
@@ -224,7 +233,11 @@ func (s *strava) virtual(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *strava) pass(w http.ResponseWriter, r *http.Request, method, path, kind string, body io.Reader) {
-	req, _ := http.NewRequestWithContext(r.Context(), method, s.base+path, body)
+	if !bearer.MatchString(r.Header.Get("Authorization")) {
+		http.Error(w, "no key", http.StatusUnauthorized)
+		return
+	}
+	req := request(r, method, s.base+path, body)
 	req.Header.Set("Authorization", r.Header.Get("Authorization"))
 	if kind != "" {
 		req.Header.Set("Content-Type", kind)
