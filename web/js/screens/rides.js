@@ -307,6 +307,7 @@ export function summary(app, { ride, fresh }) {
   async function send(x) {
     const w = WAYS[x];
     if (!w.linked()) { w.link(); return; }
+    if (busy[x]) return; // tapped while it went by itself, or the other way round
     busy[x] = true;
     refresh();
     try {
