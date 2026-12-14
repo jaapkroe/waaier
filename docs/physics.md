@@ -287,8 +287,11 @@ and, in a workout, the target and the step.
   target within max(8 W, 5%), as on the bike. All you have has no target.
 - **An FTP to take**: after a ramp test ridden as one, 0.75 · the best minute
   (*The ramp test*); a test that gives none gives none here either. After any
-  other ride, 0.95 · the best 20 minutes, when that is more than the FTP now:
-  a ride can show you are stronger, not that you are weaker.
+  other ride, 0.95 · the best 20 minutes, when that is more than the FTP it
+  was ridden with: a ride can show you are stronger, not that you are
+  weaker. Either is offered to take only by the newest ride, while the FTP
+  is still the one it was ridden with; an older ride says what it showed
+  then.
 - **How it felt**: 1 to 10, as Borg's CR10 for a whole session (RPE), kept
   with the ride.
 - **By week** (from Monday) **and by month**, on the device's clock: time,

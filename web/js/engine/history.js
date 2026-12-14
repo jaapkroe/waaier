@@ -54,8 +54,9 @@ export function against(samples, reps = []) {
 
 // The FTP a ride speaks for: a ramp test ridden as one, 75% of its best
 // minute; a test that was not gives none (meta.off says why). Any other
-// ride: 95% of its best 20 minutes, when that is more than the FTP now; a
-// ride can show you are stronger, not that you are weaker. Null: nothing new.
+// ride: 95% of its best 20 minutes, when that is more than `ftp` (the one it
+// was ridden with); a ride can show you are stronger, not that you are
+// weaker. Null: nothing new.
 export function ftpFrom(ride, ftp) {
   const { meta: m = {}, stats: s = {} } = ride;
   if (m.test) return !m.off && s.best60 ? { ftp: rampFtp(s.best60), by: 'ramp' } : null;

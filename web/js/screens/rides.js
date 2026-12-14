@@ -158,28 +158,40 @@ function graphBoard(ride, est, more) {
     more && T(' Doe de FTP-test bij Trainingen, of zet je eigen FTP bij Instellingen.', ' Do the FTP test in Workouts, or set your own FTP in Settings.')));
 }
 
+// The FTP a ride speaks for, against the FTP it was ridden with. Taken only
+// from the newest ride, while the FTP is still that one: an older ride, or
+// one after which the FTP was set, speaks of then.
+function ftpNews(ride, last) {
+  const m = ride.meta;
+  const x = ftpFrom(ride, m.ftp || myFtp());
+  return x && { ...x, taken: me.ftp === x.ftp, offer: me.ftp !== x.ftp && last && m.ftp === myFtp() };
+}
+
 // The FTP this ride speaks for, to take; or why a test gives none.
-function ftpBoard(ride) {
+function ftpBoard(ride, x) {
   const { meta: m, stats: s } = ride;
-  const x = ftpFrom(ride, myFtp());
-  const take = x && (me.ftp === x.ftp ? h('p', {}, T(`Je FTP staat nu op ${x.ftp} W.`, `Your FTP is now ${x.ftp} W.`))
-    : btn(T(`Reken voortaan met ${x.ftp} W`, `Use ${x.ftp} W from now on`), () => {
-      changeMe(x.by === 'ramp' ? { ftp: x.ftp, map: s.best60 } : { ftp: x.ftp });
-      note(T('Aangepast.', 'Changed.'));
-    }, { cls: 'go' }));
+  const now = myFtp();
+  const take = x?.offer ? btn(T(`Reken voortaan met ${x.ftp} W`, `Use ${x.ftp} W from now on`), () => {
+    changeMe(x.by === 'ramp' ? { ftp: x.ftp, map: s.best60 } : { ftp: x.ftp });
+    note(T('Aangepast.', 'Changed.'));
+  }, { cls: 'go' }) : x && h('p', {}, me.ftp ? T(`Je FTP staat nu op ${now} W.`, `Your FTP is now ${now} W.`)
+    : T(`Je FTP is nu geschat op ${now} W.`, `Your FTP is now estimated at ${now} W.`));
+  const cls = 'board' + (x?.offer || x?.taken ? ' alert' : '');
   // The FTP, and the best minute it comes from: work above FTP leans on it.
   if (x?.by === 'ramp') {
-    return h('div', { class: 'board alert' }, h('p', {},
+    return h('div', { class: cls }, h('p', {},
       h('b', {}, T(`Je FTP volgens deze test: ${x.ftp} W. `, `Your FTP by this test: ${x.ftp} W. `)),
       T('Dat is 75% van je beste minuut.', 'That is 75% of your best minute.'),
       m.top && T(' Je hebt de hele test uitgereden, dus hij is minstens zo hoog. Doe hem nog eens met deze FTP.',
         ' You rode the whole test, so it is at least this high. Do it again with this FTP.')), take);
   }
   if (x) {
-    return h('div', { class: 'board alert' }, h('p', {},
-      h('b', {}, T(`Je FTP is waarschijnlijk hoger: ${x.ftp} W. `, `Your FTP is probably higher: ${x.ftp} W. `)),
-      T(`Dat is 95% van je beste 20 minuten in deze rit, ${x.best} W. `, `That is 95% of your best 20 minutes in this ride, ${x.best} W. `),
-      me.ftp ? T(`Je FTP staat op ${myFtp()} W.`, `Your FTP is set at ${myFtp()} W.`) : T(`Je FTP is geschat op ${myFtp()} W.`, `Your FTP is estimated at ${myFtp()} W.`)),
+    return h('div', { class: cls }, h('p', {},
+      h('b', {}, x.offer ? T(`Je FTP is waarschijnlijk hoger: ${x.ftp} W. `, `Your FTP is probably higher: ${x.ftp} W. `)
+        : x.taken ? T(`Je FTP volgens deze rit: ${x.ftp} W. `, `Your FTP by this ride: ${x.ftp} W. `)
+          : T(`Volgens deze rit was je FTP toen ${x.ftp} W. `, `By this ride your FTP was ${x.ftp} W back then. `)),
+      T(`Dat is 95% van je beste 20 minuten in deze rit, ${x.best} W.`, `That is 95% of your best 20 minutes in this ride, ${x.best} W.`),
+      x.offer && (me.ftp ? T(` Je FTP staat op ${now} W.`, ` Your FTP is set at ${now} W.`) : T(` Je FTP is geschat op ${now} W.`, ` Your FTP is estimated at ${now} W.`))),
     take);
   }
   // A ramp test: no FTP, unless it was ridden as one, and then why.
@@ -282,7 +294,9 @@ export function summary(app, { ride, fresh }) {
   let won = [];
   let weeks = 0;
   let before = null;
+  let last = !!fresh; // the newest ride
   rides.all().then(all => {
+    last = all.every(r => r.id <= ride.id);
     const got = earned(all);
     won = BADGES.filter(b => got[b] === ride.id);
     weeks = streak(all.map(r => r.id));
@@ -367,6 +381,7 @@ export function summary(app, { ride, fresh }) {
 
   function refresh() {
     later();
+    const fx = ftpNews(ride, last);
     fill(el,
       h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go(fresh ? (net.room ? 'lobby' : 'home') : 'rides'),
         { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, m.name)),
@@ -378,8 +393,8 @@ export function summary(app, { ride, fresh }) {
       (won.length > 0 || (fresh && weeks > 1)) && h('div', { class: 'board' }, h('h2', {}, T('Verdiend', 'Earned')), won.length > 0 && badges(won),
         fresh && weeks > 1 && h('p', {}, T(`Je rijdt nu ${weeks} weken op rij.`, `You have ridden ${weeks} weeks in a row.`))),
       feltBoard(ride, refresh),
-      graphBoard(ride, est, m.est && !me.ftp && !ftpFrom(ride, myFtp())),
-      ftpBoard(ride),
+      graphBoard(ride, est, m.est && !me.ftp && !fx?.offer),
+      ftpBoard(ride, fx),
       h('div', { class: 'stats' },
         stat(s.np, 'W', T('genormaliseerd (NP)', 'normalized (NP)'), NP()), stat(fmt.num(s.if, 2), '', T('intensiteit (IF)', 'intensity (IF)'), IF(m, est)),
         stat(s.tss, '', T('belasting (TSS)', 'load (TSS)'), TSS(m, est)), stat(s.kj, 'kJ', T('arbeid', 'work')),

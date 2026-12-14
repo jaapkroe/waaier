@@ -261,26 +261,38 @@ try {
   assert.equal(await jp.getByRole('radio', { name: '7', exact: true }).getAttribute('aria-checked'), 'true');
   console.log('ok  how hard it felt, 1 to 10, kept with the ride');
 
-  // A hard ride: its best 20 minutes say the FTP is higher. Taken, it is said no more.
+  // A hard ride: its best 20 minutes say the FTP is higher. Taken, it is said to be set.
   const ridden = (name, watts, secs, meta = {}) => jp.evaluate(async ([n, w, t, m]) => {
-    const { rides } = await import('/js/store.js');
+    const { me, rides } = await import('/js/store.js');
     const { Recorder, stats } = await import('/js/engine/recorder.js');
-    const rec = new Recorder({ start: Date.now() - t * 1000, ftp: 250, kg: 72, name: n, ...m });
+    const rec = new Recorder({ start: Date.now() - t * 1000, ftp: me.ftp, kg: 72, name: n, ...m });
     for (let k = 0; k < t; k++) { rec.add({ power: w, cadence: 90, v: 10, d: k * 10 }); rec.samples.at(-1)[0] = k; }
-    await rides.put({ id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, 250) });
+    await rides.put({ id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, rec.meta.ftp) });
     return rec.meta.start;
   }, [name, watts, secs, meta]);
-  await at(await ridden('Hard', 300, 1500), { fresh: true });
+  const setFtp = ftp => jp.evaluate(async x => (await import('/js/main.js')).changeMe({ ftp: x }), ftp);
+  const take = jp.getByRole('button', { name: /^Reken voortaan met/ });
+  const hard = await ridden('Hard', 300, 1500);
+  await at(hard, { fresh: true });
   await jp.getByText('Je FTP is waarschijnlijk hoger: 285 W.').waitFor();
   await jp.getByText('Dat is 95% van je beste 20 minuten in deze rit, 300 W.').waitFor();
   await jp.getByRole('button', { name: 'Reken voortaan met 285 W' }).click();
   assert.equal(JSON.parse(await jp.evaluate(() => localStorage.getItem('waaier.me'))).ftp, 285);
-  await jp.getByText(/waarschijnlijk hoger/).waitFor({ state: 'detached' });
+  await jp.getByText('Je FTP staat nu op 285 W.').waitFor();
+  await jp.getByText('Je FTP volgens deze rit: 285 W.').waitFor();
+  assert.equal(await take.count(), 0);
   // A ramp test with stairs skipped gives none: not from its 20 minutes either.
   await at(await ridden('FTP-test (ramp)', 340, 1300, { test: true, off: 'skip' }));
   await jp.getByText('Geen FTP uit deze test.').waitFor();
-  assert.equal(await jp.getByRole('button', { name: /^Reken voortaan met/ }).count(), 0);
-  console.log('ok  an FTP to take from a hard 20 minutes; none after a ramp test with stairs skipped');
+  assert.equal(await take.count(), 0);
+  // A ride with one after it speaks of then: nothing to take from it.
+  await setFtp(250);
+  await at(hard);
+  await jp.getByText('Volgens deze rit was je FTP toen 285 W.').waitFor();
+  await jp.getByText('Je FTP staat nu op 250 W.').waitFor();
+  assert.equal(await take.count(), 0);
+  await setFtp(285);
+  console.log('ok  an FTP to take from a hard 20 minutes, said to be set once taken; none after a ramp test with stairs skipped, nor from an older ride');
 
   // The rides before: by week and month, fitness and form explained, the FTP
   // over time; the records of power, each to its ride, and of the roads.
@@ -316,7 +328,12 @@ try {
   await jp.getByRole('button', { name: 'Reken voortaan met 255 W' }).click();
   await jp.getByText('Je FTP staat nu op 255 W.').waitFor();
   assert.equal(JSON.parse(await jp.evaluate(() => localStorage.getItem('waaier.me'))).map, 340, 'and its best minute');
-  console.log('ok  a ramp test gives its FTP, taken once');
+  // The FTP set by hand since: the test no longer offers its own.
+  await setFtp(240);
+  await jp.getByText('Je FTP staat nu op 240 W.').waitFor();
+  await jp.getByText('Je FTP volgens deze test: 255 W.').waitFor();
+  assert.equal(await take.count(), 0);
+  console.log('ok  a ramp test gives its FTP, taken once; not again once the FTP is set since');
 
   // All rides in one file, and all as FIT files in a zip; the file back on a
   // device without rides: the rides and the settings; again, none twice.
