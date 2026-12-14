@@ -73,16 +73,18 @@ export function shout(m) {
 // The ride over, its words go too.
 export const hush = () => { clearInterval(shoutTimer); shoutEl?.classList.remove('show'); };
 
-// The riders' own words: a note, and the last few in the messages sheet.
-const chats = [];
+// The riders' own words: a note, and the last few in the messages sheet;
+// those of this group only, not of one left before.
+let chats = [];
 let chatList = null;
+const here = () => (chats = chats.filter(c => c.code === net.code));
 export function heard(m) {
-  chats.push(m);
+  here().push({ ...m, code: net.code });
   if (chats.length > 20) chats.shift();
   if (m.from !== net.you) note(`${m.name}: ${words(m)}`, { ms: 6000 });
   if (chatList) drawChats();
 }
-const drawChats = () => fill(chatList, chats.length ? chats.slice(-8).map(c => h('li', {}, h('b', {}, c.from === net.you ? T('Jij', 'You') : c.name), ' ', words(c)))
+const drawChats = () => fill(chatList, here().length ? chats.slice(-8).map(c => h('li', {}, h('b', {}, c.from === net.you ? T('Jij', 'You') : c.name), ' ', words(c)))
   : h('li', { class: 'hint' }, T('Nog niemand zei iets.', 'Nobody said anything yet.')));
 
 export const cheered = m => note(T(`${m.name} steekt een duim naar je op!`, `${m.name} gives you a thumbs-up!`), { ms: 5000 });
@@ -359,7 +361,7 @@ export function groupSheet() {
           x.aimed > 0 && stat(fmt.pct(x.on / x.aimed), T(`op doel, ${fmt.time(x.on)}`, `on target, ${fmt.time(x.on)}`))),
         zoneBar(x.zones, ZONES.slice(1), T('Vermogenszones', 'Power zones')),
         x.hrzones.some(Boolean) && zoneBar(x.hrzones, HZ, T('Hartslagzones', 'Heart rate zones')))),
-      sums.length > 0 && h('p', { class: 'hint' }, T('Per zone de tijd erin, van zone 1 (heel rustig) tot de hoogste. Op doel: binnen 5% van het eigen doel, over 3 seconden. ', 'The time in each zone, from zone 1 (very easy) to the highest. On target: within 5% of one’s own target, over 3 seconds. ')
+      sums.length > 0 && h('p', { class: 'hint' }, T('Per zone de tijd erin, van zone 1 (heel rustig) tot de hoogste. Op doel: binnen 5% (minstens 8 W) van het eigen doel, over 3 seconden. ', 'The time in each zone, from zone 1 (very easy) to the highest. On target: within 5% (at least 8 W) of one’s own target, over 3 seconds. ')
         + (lead ? T('Alleen wie de training leidt, ziet de watts.', 'Only who leads the workout sees the watts.') : T('De watts ziet alleen wie de training leidt.', 'Only who leads the workout sees the watts.'))),
       lead && sums.length > 0 && btn(T('Bewaar als bestand voor een spreadsheet', 'Save as a file for a spreadsheet'), () => save(sums), { ic: 'download', cls: 'wide' }),
     ];

@@ -339,6 +339,13 @@ try {
   const noteOf2 = p => p.evaluate(() => document.getElementById('note').textContent);
   await until('Jaap hears it', async () => (await noteOf2(a.page)) === 'Je bent uit deze groep gezet.');
   await until('Jaap off the road', () => peek(a.page, '(app, net) => !app.session && !net.online'));
+  // In a group of his own, no words of the one before.
+  await a.page.getByRole('button', { name: 'Terug' }).click();
+  await a.page.getByRole('button', { name: /Samen rijden/ }).click();
+  await a.page.getByRole('button', { name: /Start de rit/ }).click();
+  await a.page.getByRole('button', { name: 'Berichten' }).click();
+  assert.equal(await dialog(a).locator('.chats').textContent(), 'Nog niemand zei iets.', 'not Bram\'s words');
+  await a.page.keyboard.press('Escape');
   await a.page.goto(URL + code);
   await until('Jaap kept out', async () => (await noteOf2(a.page)) === 'Je bent uit deze groep gezet.' && !(await peek(a.page, '(app, net) => net.online')));
   console.log('ok  the host puts one out, who cannot come back');
