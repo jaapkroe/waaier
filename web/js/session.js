@@ -245,7 +245,8 @@ export class Session {
   // stretches, and each one's times; place and of: mine, and how many rode.
   race() {
     if (!this.finish && !this.segs.length) return null;
-    const riders = this.racers.map(({ id, name, color, est, times, me: mine }) => ({ id, name, color, est, times, ...(mine ? { me: true } : {}) }));
+    // How far each got, for the order of who is not in yet.
+    const riders = this.racers.map(({ id, name, color, est, times, d, me: mine }) => ({ id, name, color, est, times, d: Math.round(d || 0), ...(mine ? { me: true } : {}) }));
     const res = result(riders);
     return { line: this.finish, even: !!this.plan.even, ride: this.rideNo, segs: this.segs, riders, place: res.find(x => x.me)?.place || 0, of: riders.length };
   }

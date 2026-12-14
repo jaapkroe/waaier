@@ -141,21 +141,22 @@ export class Splits {
   now(t) { return this.all.filter(x => x.kind !== 'lap' && this.open.has(x.id)).map(x => ({ ...x, secs: t - this.open.get(x.id).t })); }
 }
 
-// The result of a race: riders [{times: {fin}}], who finished first by
-// time, then the others as they come; each with its place (0: not in) and
-// time behind the winner.
+// The result of a race: riders [{times: {fin}, d}], who finished first by
+// time, then who is not in yet by how far they got (d, metres, as last
+// known; who has none last); each with its place (0: not in) and time
+// behind the winner.
 export function result(riders) {
   const fin = riders.filter(r => r.times?.fin > 0).sort((a, b) => a.times.fin - b.times.fin);
   const win = fin[0]?.times.fin;
-  return [...fin.map((r, i) => ({ ...r, place: i + 1, secs: r.times.fin, behind: r.times.fin - win })), ...riders.filter(r => !(r.times?.fin > 0))
-    .map(r => ({ ...r, place: 0, secs: 0, behind: 0 }))];
+  const out = riders.filter(r => !(r.times?.fin > 0)).sort((a, b) => (b.d ?? -1) - (a.d ?? -1));
+  return [...fin.map((r, i) => ({ ...r, place: i + 1, secs: r.times.fin, behind: r.times.fin - win })), ...out.map(r => ({ ...r, place: 0, secs: 0, behind: 0 }))];
 }
 
 // A race kept with a ride, brought up to date from the room as the others
-// come in after me: their times, so the places. Null when nothing is new.
-// One whose place went, and who rode on in a new one, has a new id: theirs
-// by the name, when one rider of the race alone is missing with it and one
-// new in the room alone has it.
+// come in after me: their times, so the places, and how far who is not in
+// has got (d). Null when nothing is new. One whose place went, and who rode
+// on in a new one, has a new id: theirs by the name, when one rider of the
+// race alone is missing with it and one new in the room alone has it.
 export function update(race, riders) {
   let news = false;
   const lost = race.riders.filter(r => !r.me && !riders.some(y => y.id === r.id));
@@ -163,10 +164,12 @@ export function update(race, riders) {
   const one = (a, name) => (name && a.filter(x => x.name === name).length === 1 ? a.find(x => x.name === name) : null);
   const list = race.riders.map(r => {
     const x = !r.me && (riders.find(y => y.id === r.id) || (one(lost, r.name) && one(fresh, r.name)));
-    const times = x?.times && { ...r.times, ...x.times };
-    if (!times || (x.id === r.id && Object.keys(times).every(k => times[k] === r.times?.[k]))) return r;
+    if (!x || (!x.times && x.id !== r.id)) return r;
+    const times = { ...r.times, ...x.times };
+    const d = Number.isFinite(x.d) ? Math.round(x.d) : r.d;
+    if (x.id === r.id && d === r.d && Object.keys(times).every(k => times[k] === r.times?.[k])) return r;
     news = true;
-    return { ...r, id: x.id, times };
+    return { ...r, id: x.id, times, ...(d === undefined ? {} : { d }) };
   });
   return news ? { ...race, riders: list, place: result(list).find(r => r.me)?.place || 0 } : null;
 }

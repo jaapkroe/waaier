@@ -134,6 +134,17 @@ test('the result: who is in first, the gaps, and who is not in yet', () => {
   assert.equal(X.update(named, [{ id: 'b2', name: 'Sanne', times: { fin: 595 } }, { id: 'b3', name: 'Sanne', times: { fin: 640 } }]), null, 'two of that name: neither');
 });
 
+test('who is not in yet: the furthest first, as far as last known', () => {
+  const res = X.result([{ id: 'a', d: 900 }, { id: 'b', times: { fin: 600 } }, { id: 'c' }, { id: 'e', d: 4000, times: { k1: 80 } }, { id: 'f', d: 2500 }]);
+  assert.deepEqual(res.map(r => [r.id, r.place]), [['b', 1], ['e', 0], ['f', 0], ['a', 0], ['c', 0]], 'not as they first showed up');
+  // After the ride the room's last pack moves them on: the order follows.
+  const race = { line: 5000, riders: [{ id: 'me', me: true, times: { fin: 600 }, d: 5000 }, { id: 'a', times: {}, d: 1200 }, { id: 'b', times: {}, d: 3000 }], place: 1, of: 3 };
+  const on = X.update(race, [{ id: 'a', times: {}, d: 4100.4 }, { id: 'b', times: {}, d: 3000 }]);
+  assert.deepEqual(on.riders.map(r => r.d), [5000, 4100, 3000]);
+  assert.deepEqual(X.result(on.riders).map(r => r.id), ['me', 'a', 'b']);
+  assert.equal(X.update(on, [{ id: 'a', times: {}, d: 4100 }, { id: 'b', times: {} }]), null, 'nothing new: no distance is no news');
+});
+
 test('records: the best per road, and a PR only when one is beaten', () => {
   const book = {};
   assert.equal(X.roadKey('cauberg', roads.cauberg), 'cauberg');

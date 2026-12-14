@@ -4,7 +4,7 @@ import { encode } from '../engine/fit.js';
 import { EFFORTS, against, describe, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, totals, zoneTimes } from '../engine/history.js';
 import { BADGES, earned, ranking, result, roadRecords, streak, update } from '../engine/race.js';
 import { changeMe } from '../main.js';
-import { net } from '../net.js';
+import { net, where } from '../net.js';
 import { myFtp, myMaxHr } from '../session.js';
 import { me, rides, store } from '../store.js';
 import { sensors } from '../ble/sensors.js';
@@ -273,10 +273,12 @@ export function summary(app, { ride, fresh }) {
   const s = ride.stats;
   const m = ride.meta;
   // Who comes in after me: the room still has their times, until the next
-  // start; who turned to watching, in done.
+  // start; who turned to watching, in done. Who is not in yet, as far as
+  // the last pack had them.
   const later = () => {
     const r = net.room;
-    const x = m.race && r && m.code && m.code === net.code && r.ride === m.race.ride && update(m.race, [...r.riders.filter(x => !x.watch), ...(r.done || [])]);
+    const x = m.race && r && m.code && m.code === net.code && r.ride === m.race.ride
+      && update(m.race, [...r.riders.filter(x => !x.watch).map(x => ({ ...x, d: where(x.id) })), ...(r.done || [])]);
     if (x) { m.race = x; rides.put(ride).catch(() => {}); }
   };
   // What this ride earned, the weeks in a row, and the best powers before it.

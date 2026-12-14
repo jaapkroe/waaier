@@ -141,7 +141,9 @@ bike without a smart trainer the meter alone is enough to ride.
   others, the first race to the line, a win (of two or more), a PR, 100 and
   1000 km in all, 4 and 12 weeks in a row.
 - **After the ride**: the result kept with it is brought up to date from the
-  room as the others come in, until the next start.
+  room as the others come in, until the next start. Who is not in yet comes
+  after who is, the furthest first: as far as they had got when you stopped,
+  or as the last pack has them since.
 
 ## Workouts
 
