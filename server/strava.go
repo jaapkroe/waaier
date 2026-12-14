@@ -144,19 +144,23 @@ func (s *strava) refresh(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, b)
 }
 
-// upload passes a FIT file on. The external id makes a second try of the
-// same ride a duplicate at Strava, not a second activity.
+// upload passes a FIT file on, with its name and a few lines about it. The
+// external id makes a second try of the same ride a duplicate at Strava, not
+// a second activity.
 func (s *strava) upload(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
 	fit, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxFit))
-	if err != nil || len(fit) < 14 || string(fit[8:12]) != ".FIT" {
+	if err != nil || len(fit) < 14 || string(fit[8:12]) != ".FIT" || !rideID.MatchString(q.Get("id")) {
 		http.Error(w, "not a FIT file", http.StatusBadRequest)
 		return
 	}
-	q := r.URL.Query()
 	var body bytes.Buffer
 	f := multipart.NewWriter(&body)
 	f.WriteField("data_type", "fit")
-	f.WriteField("name", q.Get("name"))
+	f.WriteField("name", most(q.Get("name"), 100))
+	if d := most(q.Get("description"), 1000); d != "" {
+		f.WriteField("description", d)
+	}
 	f.WriteField("external_id", "waaier-"+q.Get("id"))
 	f.WriteField("trainer", "1")
 	part, _ := f.CreateFormFile("file", "ride.fit")

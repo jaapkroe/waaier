@@ -91,7 +91,9 @@ and the Content-Security-Policy no longer lets a page reach those two hosts.
 **Strava.** The app's secret is here, a rider's tokens are on their phone: the
 server passes uploads on and keeps tokens at most five minutes, until the
 browser that asked picks them up. A ride on a map becomes a `VirtualRide`, so
-it counts for no segments.
+it counts for no segments. An upload carries the ride's name (100 letters at
+most) and a few lines about it (`description`, 1000 at most): the route or
+workout, how many rode along (not who), the average power, NP and TSS.
 
 **Endurain.** With `ENDURAIN_URL` set, riders can send rides to that one
 Endurain (0.21 or newer). Endurain lets no browser from another site send its
@@ -109,7 +111,41 @@ requests; the server checks its form and keeps it nowhere. A ride sent twice
 has the same `Idempotency-Key`, and Endurain skips a ride it has already (the
 job then fails with `no_activities_found`, which the app reads as "there
 already"). The FIT file carries the ride's name as its workout name, which is
-where Endurain looks for it.
+where Endurain looks for it. A key that may only upload cannot add a
+description.
+
+**Your own Endurain.** With `ENDURAIN_OPEN=1` a rider may name an Endurain of
+their own (`GET /api/config` says `ownEndurain`). Its address goes along in
+an `X-Endurain` header with the same three requests, to the same three paths,
+and is kept nowhere either. The server turns it into a request of its own,
+so it guards what it reaches: only `https://` and a host name, on port 443,
+with no path, query or user in it; each connection is checked as it is made,
+on the address the name led to, which must be on the internet: not loopback,
+private (10/8, 172.16/12, 192.168/16, fc00::/7), link-local (169.254/16,
+fe80::/10), shared (100.64/10), multicast, or a block set apart (0/8,
+192.0.0/24, the documentation blocks, 198.18/15, 240/4, NAT64 and 6to4,
+which wrap IPv4 addresses). A name that leads elsewhere tomorrow is checked
+again then. No proxy in between, no redirect followed, 10 s to connect, 30 s
+for all. An address that will not do is a 400; without `ENDURAIN_OPEN` an
+`X-Endurain` header is one too.
+
+**intervals.icu.** Riders can send rides to intervals.icu, and ride the
+workouts on their calendar there. The server passes four requests on, to
+`https://intervals.icu` and nowhere else, as the rider: their athlete id
+(`i12345`) and API key travel in `X-Athlete` and `X-API-Key`, and go on as
+Basic auth, `API_KEY` and the key. `INTERVALS_ICU=off` takes it away
+(`GET /api/config` says `intervals`).
+
+| Waaier | intervals.icu, under `/api/v1/athlete/{id}` |
+| --- | --- |
+| `GET /api/intervals/check` | `GET` the athlete: only the status comes back, not what intervals.icu knows |
+| `POST /api/intervals/upload?id=&name=&description=` | `POST /activities`, field `file`, `external_id=waaier-<id>` |
+| `GET /api/intervals/today?day=2026-12-14` | `GET /events?category=WORKOUT&ext=zwo` of that day: the planned workouts, each as a `.zwo` |
+| `GET /api/intervals/workout/{id}` | `GET /events/{id}/download.zwo`, for one that came without |
+
+Forms are checked first: an id of `i` and digits, a key of 16 to 80 letters,
+digits, `-` and `_`, a date, a number. A FIT file of 6 MiB at most goes up,
+1 MiB of an answer comes back, within 30 s.
 
 **The iPhone app** ([docs/ios.md](ios.md)) is this site, and the server sees
 it as Safari with `Waaier/<version>` at the end of the user agent. With

@@ -1,5 +1,5 @@
-// Waaier's server: the web app, the rooms people ride in, and the parts of
-// Strava that need a secret. Rooms live in memory; there are no accounts and
+// Waaier's server: the web app, the rooms people ride in, the parts of
+// Strava that need a secret, and rides passed on to Endurain and intervals.icu. Rooms live in memory; there are no accounts and
 // nothing is stored. docs/server.md has the protocol.
 package main
 
@@ -85,6 +85,8 @@ type config struct {
 	Proxies                []netip.Prefix // TRUSTED_PROXIES, see proxies
 	Origins                []string       // ORIGINS: other sites that may connect, comma-separated
 	Endurain               string         // ENDURAIN_URL: the Endurain rides may be sent to
+	EndurainOpen           bool           // ENDURAIN_OPEN: a rider may name an Endurain of their own
+	Intervals              bool           // INTERVALS_ICU: rides to intervals.icu, unless off
 	IOSApp                 string         // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
 }
 
@@ -95,6 +97,7 @@ func fromEnv() config {
 		Mapillary: os.Getenv("MAPILLARY_TOKEN"), Google: os.Getenv("GOOGLE_MAPS_KEY"),
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
 		Endurain: address(os.Getenv("ENDURAIN_URL")), IOSApp: address(os.Getenv("IOS_APP_URL")),
+		EndurainOpen: on(os.Getenv("ENDURAIN_OPEN")), Intervals: !off(os.Getenv("INTERVALS_ICU")),
 	}
 	if os.Getenv("ENDURAIN_URL") != "" && c.Endurain == "" {
 		log.Printf("ENDURAIN_URL is not an http(s) address; Endurain is off")
@@ -113,6 +116,15 @@ func fromEnv() config {
 func off(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "off", "0", "false", "no":
+		return true
+	}
+	return false
+}
+
+// on: a switch set to yes.
+func on(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "on", "1", "true", "yes":
 		return true
 	}
 	return false
@@ -181,10 +193,13 @@ func routes(h *hub, web fs.FS) http.Handler {
 			mapillary = h.cfg.Mapillary
 		}
 		writeJSON(w, map[string]any{"strava": h.cfg.StravaID != "" && h.cfg.StravaSecret != "", "photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
-			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ios": h.cfg.IOSApp, "version": version})
+			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ownEndurain": h.cfg.EndurainOpen, "intervals": h.cfg.Intervals, "ios": h.cfg.IOSApp, "version": version})
 	})
 	newStrava(h.cfg).routes(mux)
-	(&endurain{base: h.cfg.Endurain}).routes(mux)
+	(&endurain{base: h.cfg.Endurain, open: h.cfg.EndurainOpen, out: outward()}).routes(mux)
+	if h.cfg.Intervals {
+		(&intervals{base: "https://intervals.icu"}).routes(mux)
+	}
 	files := http.FileServerFS(web)
 	policy := cspFor(h.cfg.Photos)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
