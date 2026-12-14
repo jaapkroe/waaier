@@ -21,6 +21,7 @@ const (
 	closeAfter = 15 * time.Minute       // an empty room closes; a club's sleeps
 	clubSleep  = 56 * 24 * time.Hour    // ... and one named in the app, asleep eight weeks, goes (hub.sweep),
 	newClub    = 8 * 24 * time.Hour     // ... or a week and a day, when nobody rode in it yet
+	farM       = 1000                   // m: a ride counts for a club (rode) once two of its places rode this far
 	countdown  = 5 * time.Second        // between the start and the ride
 	stateBurst = 8                      // states sent at once, then one each tick (changed)
 	rideIdle   = 10 * time.Minute       // a ride nobody has moved in for this long is over, for the game log
@@ -216,6 +217,8 @@ type rider struct {
 	pos    []float64
 	posAt  time.Time
 	fresh  bool
+	from   float64 // where it first said it was in this ride (pos), for far
+	far    bool    // ... it rode farM from there in this ride
 	mate   string  // the key of this rider's second screen, in a link (mate.go)
 	mateR  string  // ... the key it came in with, for when it comes back
 	mateC  *client // ... and that screen
@@ -272,7 +275,8 @@ type room struct {
 	ownKey string             // ... whose host comes with this key (CLUBS host=), if any
 	when   *when              // ... and its ride each week
 	idle   bool               // ... asleep: nobody there for a while
-	rode   bool               // a ride of two or more was started here
+	rode   bool               // a ride of two or more was ridden here: two places a kilometre each (far)
+	far    int                // ... the places that rode a kilometre in this ride
 	open   bool               // listed for everyone on this server (hub.list), to join without a code
 	named  string             // the route's name, for that list
 	shows  shown              // ... and what it shows of the plan, read once as it comes
@@ -460,6 +464,18 @@ func (r *room) roles(now time.Time) bool {
 		}
 	}
 	return was != r.host+" "+r.coach
+}
+
+// ridden: a ride of the room counts (rode, for a club's sleep) once two of
+// its places each rode farM in it, from where they first said they were:
+// not two tabs that were only there at the start. By what the phones say.
+func (r *room) ridden(p *rider) {
+	if r.rode || p.far || !(p.pos[0]-p.from >= farM) {
+		return
+	}
+	p.far = true
+	r.far++
+	r.rode = r.far >= 2
 }
 
 // unowned: the host's role is nobody's, and whoever is host now has it.
@@ -691,8 +707,12 @@ func (c *client) handle(m *message) {
 	switch m.T {
 	case "pos": // several times a second, so first; nobody hears it before the next tick
 		if (len(m.P) == 7 || len(m.P) == 8) && r.phase == "ride" && !p.Watch {
+			if p.pos == nil {
+				p.from = m.P[0]
+			}
 			p.pos, p.posAt, p.fresh = m.P, time.Now(), true
 			r.moves(p)
+			r.ridden(p)
 		}
 		return
 	case "rtc":
@@ -982,14 +1002,12 @@ func (c *client) handle(m *message) {
 		}
 		r.phase = "ride"
 		r.ride++
-		// A club sleeps long once it had a ride of two at least: one alone
-		// does not keep a name of the app's for eight weeks (sweep).
-		r.rode = r.rode || len(slices.DeleteFunc(slices.Clone(r.riders), func(o *rider) bool { return !o.On || o.Watch })) >= 2
+		r.far = 0
 		// Each one's own level stays, from ride to ride.
 		r.clock = clock{At: time.Now().Add(countdown).UnixMilli(), Run: true, Level: 1, Adj: r.clock.Adj, Own: r.clock.Own}
 		r.sums, r.done = nil, nil
 		for _, o := range r.riders {
-			o.pos, o.Times = nil, nil
+			o.pos, o.Times, o.far = nil, nil, false
 		}
 		r.logMatch(time.Now())
 	case "stop":

@@ -94,6 +94,32 @@ try {
   }
   assert.deepEqual(r.errors, []);
   await r.ctx.close();
+
+  // On its side (844 × 390), in 3D, round two hairpins of the Alpe with a
+  // group of six: I, the one ahead and those behind lie under nothing over
+  // the picture, the race then in one line, nor under the profile.
+  const q = await rider(b, 'Jaap', { ftp: 250 }, { width: 844, height: 390,
+    set: { wide: true, solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
+  await demo(q.page);
+  await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await q.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await until('the 3D world, on its side', () => q.page.evaluate(() => !!document.querySelector('canvas.world3d') && !document.querySelector('.loading')
+    && !!document.querySelector('canvas.world').riders), 60000);
+  for (const d of [2050, 2320]) {
+    await peek(q.page, `app => { const s = app.session; clearInterval(s.timer); Object.assign(s.ride, { d: ${d}, speed: 0 }); s.last = performance.now();
+      s.others = [5, -8, -15, -25, -40].map((x, i) => ({ id: 'bot' + i, d: ${d} + x, speed: 0, cadence: 80, power: 200 })); }`);
+    await sleep(4500);
+    const hid = await q.page.evaluate(() => (document.querySelector('canvas.world').riders || []).filter(x => {
+      const y = x.y - (1.85 * x.k) / 2, el = document.elementFromPoint(x.x, y);
+      return !el || !el.closest('.scene');
+    }).map(x => x.id));
+    assert.deepEqual(hid, [], `on its side in the hairpin at ${d}, under something`);
+    assert.equal(await q.page.evaluate(() => document.querySelector('canvas.world').riders.length), 6, `on its side in the hairpin at ${d}, all six drawn`);
+  }
+  assert.equal(await q.page.locator('.race').evaluate(e => getComputedStyle(e).flexDirection), 'row', 'the race in one line');
+  console.log('ok  on its side, 3D, round two hairpins: all six of us in the picture, under nothing; the race in one line');
+  assert.deepEqual(q.errors, []);
+  await q.ctx.close();
 } finally {
   await b.close();
   stop();

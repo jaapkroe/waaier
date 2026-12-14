@@ -210,6 +210,11 @@ test('a crafted file is read at once: no line or element is looked for again to 
   quick('words without an end', () => F.fromFile('<workout_file><workout><SteadyState Duration="60" Power="0.5">' + '<textevent '.repeat(50000)
     + '</SteadyState></workout></workout_file>', { name: 'x.zwo' }));
   quick('a > at the very end', () => parseGpx('<gpx>' + '<trkpt '.repeat(50000) + '>'));
+  // Words of an .mrc with a long run of spaces in them: each step of a lazy
+  // group went over the run again, before (a 78 KB line: 6 s).
+  const mrc = '[COURSE HEADER]\nMINUTES PERCENT\n[END COURSE HEADER]\n[COURSE DATA]\n0 50\n10 50\n[END COURSE DATA]\n[COURSE TEXT]\n'
+    + '60 a' + ' '.repeat(200000) + 'b  \n[END COURSE TEXT]\n';
+  quick('words with a run of spaces', () => assert.deepEqual(F.fromFile(mrc, { name: 'x.mrc' }).steps[0].say, [[60, 'a b']]));
   // As before: one not closed is left out, the rest read.
   const w = F.fromZwo('<workout_file><workout><SteadyState Duration="60" Power="0.5"><SteadyState Duration="30" Power="0.8"/>'
     + '<Warmup Duration="120" PowerLow="0.4" PowerHigh="0.6"><textevent timeoffset="10" message="Rustig"/></Warmup></workout></workout_file>');

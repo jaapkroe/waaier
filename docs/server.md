@@ -78,7 +78,10 @@ one phone's, so a new address for each try gets round none of these; and as
 a home or a hoster may have a whole /48, so 65536 /64s, 100 wrong codes from
 one /48 in 10 minutes are guessing too. A message is 400 KiB at most (a
 long GPX route is the largest); one of more than 16 KiB is read only while
-those coming in of everyone stay under 64 MiB together. Past any of these,
+those coming in of everyone stay under 64 MiB together (each counted as
+400 KiB), and only 8 of one address (an IPv6 /64), 8 of one IPv6 /56 and 16
+of one IPv4 /24 or IPv6 /48 at once; and it must be whole within 20 s, so
+that a few addresses cannot start them and hold that room. Past any of these,
 or past 30 messages a second, the connection closes, and the app connects
 again. A name is cut to 16 letters. A `plan` over 64 KiB is ignored: the app
 keeps a workout's words within it, 200 of them and 8000 letters together.
@@ -116,9 +119,11 @@ again (`take`).
 Without a key the club is nobody's: who comes first after a restart only
 stands in, and what stays of it (below) nobody changes. A club made in the app is gone
 after a restart, and after eight weeks asleep with nobody coming, or a week
-and a day when nobody rode in it yet, two at least (a ride started alone
-does not count): its name is free again (the app says so when it is
-made). The server keeps the network a club was named from (an
+and a day when nobody rode in it yet, two at least, a kilometre each from
+where their phones first said they were (`pos`; a ride alone, or two tabs
+that only started one, does not count): its name is free again (the app
+says so when it is made). The server goes by what the phones say: a script
+that says it rides keeps a name as a club would; `CLUBS` keeps one for good. The server keeps the network a club was named from (an
 IPv4 /24, an IPv6 /48), not the address, for as long as the club is there. At most 50 clubs, among
 the 300 rooms, those of `CLUBS` too (past 50 they are left out, and the log
 says so); one network names at most 5 (an IPv4 /24, an IPv6 /48: a home has
@@ -412,11 +417,15 @@ that the answer is a 429 with `Retry-After`.
 
 **The relays** that need no more than a key of the right form to ask a host
 elsewhere are counted per address too, each on its own: Strava's tokens
-(`back`, `refresh`, which carry the app's secret), intervals.icu's four and
-the server's own Endurain. One address (an IPv6 /64) may ask 60 at once and
+(`back`, `refresh`, which carry the app's secret), Strava's uploads,
+intervals.icu's four and the server's own Endurain. One address (an IPv6 /64) may ask 60 at once and
 then one each 2 s, an IPv6 /56 twice that; 16 are under way at most, of
 everyone, and 8 of one /56. Past that, a 429 with `Retry-After` (on the
-way back from Strava, `/?strava=no`), and the host is not asked. A connection idle between requests
+way back from Strava, `/?strava=no`), and the host is not asked. Strava's
+`upload/{id}` and `virtual/{id}` pass on only an upload that went to Strava
+from here within the hour, and the activity Strava made of it: the status
+40 times (the app asks 20 at most), `virtual` 3 times; past that a 429,
+and for any other id a 404, and Strava is not asked. A connection idle between requests
 closes after two minutes. Of the day's workouts the app
 shows the rides only (a `type` that ends in `Ride`, or none): a triathlete's
 run and swim stay out, as does a `.zwo` whose `sportType` is not `bike`.

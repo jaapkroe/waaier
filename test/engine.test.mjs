@@ -409,9 +409,13 @@ test('the heart rate ceiling eases the watts and gives them back', () => {
 });
 
 test('the FTP until it is known: a level, allometric in the weight', () => {
-  assert.deepEqual([58, 75, 110].map(kg => W.ftpFor('some', kg)), [150, 180, 230], '2.4 W/kg at 75 kg, × (kg/75)^(2/3)');
-  assert.equal(W.ftpFor('race', 75), 295);
-  assert.equal(W.ftpFor('?', 75), 180, 'an unknown level is now and then');
+  assert.deepEqual([58, 75, 110].map(kg => W.ftpFor('some', kg)), [150, 175, 225], '2.4 W/kg at 75 kg, × (kg/75)^(2/3), to 25 W');
+  assert.equal(W.ftpFor('race', 75), 300);
+  assert.equal(W.ftpFor('?', 75), 175, 'an unknown level is now and then');
+  // To 25 W, for every level and weight: what is ridden by (ERG) tells the
+  // weight no finer, as 71 to 79 kg are all 175 W now and then.
+  for (const [level] of W.LEVELS) for (let kg = 35; kg <= 160; kg++) assert.equal(W.ftpFor(level, kg) % 25, 0, `${level} ${kg} kg`);
+  assert.deepEqual(new Set([71, 73, 76, 79].map(kg => W.ftpFor('some', kg))), new Set([175]));
   assert.equal(W.rampFtp(347), 260);
 });
 

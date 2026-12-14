@@ -110,7 +110,9 @@ export function fromErg(text, { name = '', ftp = 0 } = {}) {
   }
   place(steps, part(text, 'COURSE TEXT').split('\n').map(l => {
     const tab = l.split('\t');
-    const m = tab.length > 1 ? tab : /^\s*([\d.]+)\s+(.*?)\s*$/.exec(l)?.slice(1);
+    // Trimmed first: a lazy group before a last \s* went over a run of
+    // spaces again at each step (quadratic, on a crafted line).
+    const m = tab.length > 1 ? tab : /^([\d.]+)\s+([\s\S]*)$/.exec(l.trim())?.slice(1);
     return m ? [Number(m[0]), clean(m[1], WORDS)] : [NaN, ''];
   }));
   const about = clean(field('DESCRIPTION'), ABOUT);

@@ -32,12 +32,15 @@ zijn), je drempelhartslag en je kleur, en tijdens de rit je vermogen,
 trapfrequentie, hartslag, snelheid, waar je rijdt en in een wedstrijd je
 tijden. Niet je gewicht en je leeftijd. Een geschatte FTP komt uit je
 gewicht en niveau, een geschatte maximale hartslag uit je leeftijd, en uit
-het precieze getal zijn die terug te rekenen: daarom krijgt de groep een
-geschatte FTP alleen afgerond op 25 W, en een geschatte maximale hartslag
-niet (de groep rekent dan met 185); ook je doel in een workout en je zones
-na de rit krijgt de groep van die afgeronde getallen. Maar in een rit op
-echte watts (een wedstrijd, of met gelijke inzet uit) kunnen de anderen je
-gewicht uitrekenen uit je vermogen en je snelheid. Iedereen in de groep
+het precieze getal zijn die terug te rekenen: daarom is een geschatte FTP
+afgerond op 25 W, en krijgt de groep een geschatte maximale hartslag niet
+(de groep rekent dan met 185). Je rijdt zelf ook met die afgeronde FTP, dus
+je doel in een workout, de watts van je trainer op ERG en je zones na de
+rit zeggen niet meer. Wel kan wie meekijkt, in een workout met een plafond
+voor je hartslag op ERG, aan het moment waarop je watts zakken ongeveer je
+geschatte maximum zien. En in een rit op echte watts (een wedstrijd, of met
+gelijke inzet uit) kunnen de anderen je gewicht uitrekenen uit je vermogen
+en je snelheid. Iedereen in de groep
 ziet de route, ook een eigen GPX-bestand; hun ritten bewaren de GPX van een
 ander wel zonder plaatsen en zonder zijn naam, zodat hij met hun rit nergens
 heen gaat.
@@ -142,12 +145,14 @@ they are estimated), your threshold heart rate and your colour, and during
 the ride your power, cadence, heart rate, speed, where you ride and in a race
 your times. Not your weight and age. An estimated FTP comes from your
 weight and level, an estimated maximum heart rate from your age, and the
-exact number gives those back: so the group gets an estimated FTP only
-rounded to 25 W, and an estimated maximum heart rate not (the group then
-counts with 185); your target in a workout and your zones after the ride
-too, the group gets of those rounded numbers. But in a ride on real watts
-(a race, or with equal effort off) the others can work out your weight from
-your power and your speed. Everyone in the group
+exact number gives those back: so an estimated FTP is rounded to 25 W,
+and the group does not get an estimated maximum heart rate (the group then
+counts with 185). You ride by that rounded FTP yourself too, so your target
+in a workout, your trainer's watts on ERG and your zones after the ride tell
+no more. But in a workout with a ceiling for your heart rate on ERG, who
+watches can see roughly your estimated maximum from the moment your watts
+drop. And in a ride on real watts (a race, or with equal effort off) the
+others can work out your weight from your power and your speed. Everyone in the group
 sees the route, a GPX file of your own too; their rides keep another's GPX
 without its places and without its name, so that it goes nowhere with
 their ride.

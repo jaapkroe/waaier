@@ -459,8 +459,13 @@ function wideAt(place, d, rel = [5, -8, -15, -25, -40], fr = { x: 0, y: 0, w: 39
   for (let i = 0; i < 80; i++) cam = S.camera(place, d, 0, cam, 0.05, S.room(fr.w, fr.h), back, S.half(fr));
   const view = S.lens(cam, fr.x + fr.w, fr.y + fr.h + 150, fr);
   const seen = x => { const p = place(x), q = view.project(p.x, p.y, p.z + 0.9); return !!q && q[0] >= fr.x && q[0] <= fr.x + fr.w && q[1] >= fr.y && q[1] <= fr.y + fr.h; };
+  // From the feet to the head, as world3d draws a rider.
+  const whole = x => {
+    const p = place(x), q = view.project(p.x, p.y, p.z + 0.04);
+    return !!q && q[0] >= fr.x && q[0] <= fr.x + fr.w && q[1] - 1.85 * q[3] >= fr.y && q[1] <= fr.y + fr.h;
+  };
   const p = place(d), q = view.project(p.x, p.y, p.z + 0.9);
-  return { cam, seen, tall: q ? 1.85 * q[3] : 0 };
+  return { cam, seen, whole, tall: q ? 1.85 * q[3] : 0 };
 }
 
 test('the wide view looks at the middle of my group: round a hairpin, and past the end of a road ridden back', () => {
@@ -484,12 +489,21 @@ test('the wide view looks at the middle of my group: round a hairpin, and past t
     assert.ok(v.cam.zoom > 0.8 && v.cam.z - v.cam.ground < S.upFor(S.wideBack(d, [d - 40])), `on its side, lower: lens ${v.cam.zoom.toFixed(2)}`);
     assert.ok(v.tall >= 10, `on its side I am ${v.tall.toFixed(1)} px`);
   }
+  // On its side round the hairpins, the picture under the race in one line
+  // and the buttons, over the profile (844 × 390): all of us, feet to head;
+  // the picture is flat, so who rides aside lies further up or down in it.
+  const low = { x: 177, y: 104, w: 667, h: 129 };
+  for (const d of [1160, 1850, 2050, 2320, 2670, 3540, 3900, 4660]) {
+    const v = wideAt(place, d, undefined, low);
+    for (const x of [5, 0, -8, -15, -25, -40]) assert.ok(v.whole(d + x), `on its side in the hairpin at ${d}, ${x} m`);
+    assert.ok(v.tall >= 18, `on its side in the hairpin at ${d} I am ${v.tall.toFixed(1)} px`);
+  }
   // Past the end, those behind me on both sides of where the camera stood:
   // it stands below us all, and does not look at its own feet.
   for (const past of [6, 16, 36]) {
     const d = alpe.route.total + past, v = wideAt(place, d);
     for (const x of [0, -8, -15, -25, -40]) assert.ok(v.seen(d + x), `${past} m past the end, ${x} m`);
-    assert.ok(v.cam.pitch > -0.8, `${past} m past the end it looks down ${v.cam.pitch.toFixed(2)} rad`);
+    assert.ok(v.cam.pitch > -0.85, `${past} m past the end it looks down ${v.cam.pitch.toFixed(2)} rad`);
   }
 });
 

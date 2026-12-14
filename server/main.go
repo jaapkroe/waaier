@@ -299,7 +299,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })
 	up := newGate(h.clientIP) // the uploads of all three, counted together
 	st := newStrava(h.cfg)
-	st.up, st.who, st.ask = up, h.clientIP, relayLimit()
+	st.up, st.who, st.ask, st.sent = up, h.clientIP, relayLimit(), relayLimit()
 	st.routes(mux)
 	en := &endurain{base: h.cfg.Endurain, open: h.cfg.EndurainOpen, out: outward(), who: h.clientIP, up: up}
 	en.routes(mux)
@@ -307,7 +307,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 	if h.cfg.Intervals {
 		iv.routes(mux)
 	}
-	h.also = append(h.also, en.tidy, st.ask.tidy, iv.ask.tidy) // the allowances of the relays
+	h.also = append(h.also, en.tidy, st.ask.tidy, st.sent.tidy, iv.ask.tidy, func(time.Time) { st.tidy() }) // the allowances of the relays, and what Strava was sent
 	files := http.FileServerFS(web)
 	policy := cspFor(h.cfg.Photos)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {

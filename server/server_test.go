@@ -15,6 +15,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -631,6 +632,104 @@ func TestStrava(t *testing.T) {
 	}
 	if res, _ = c.Post(s.URL+"/api/strava/upload?id=78", "", strings.NewReader(fakeFit)); res.StatusCode != 401 {
 		t.Errorf("without a token: %d", res.StatusCode)
+	}
+}
+
+// Strava is asked after an upload only when it went on from here: its
+// status so often, and its activity made virtual so often, for an hour.
+// Not an id anyone makes up, and the uploads themselves have an allowance.
+func TestStravaAsksAfterItsOwn(t *testing.T) {
+	var asked atomic.Int64
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		switch r.URL.Path {
+		case "/api/v3/uploads":
+			if r.Header.Get("Authorization") != "Bearer "+strings.Repeat("a1", 20) {
+				w.WriteHeader(401)
+				return
+			}
+			w.WriteHeader(201)
+			w.Write([]byte(`{"id":12345678901,"id_str":"12345678901","activity_id":null}`))
+		case "/api/v3/uploads/12345678901":
+			w.Write([]byte(`{"id":12345678901,"activity_id":987654321}`))
+		default:
+			w.Write([]byte(`{}`))
+		}
+	}))
+	defer fake.Close()
+	st := newStrava(config{StravaID: "1", StravaSecret: "shh"})
+	st.base = fake.URL
+	mux := http.NewServeMux()
+	st.routes(mux)
+	s := httptest.NewServer(mux)
+	defer s.Close()
+	do := func(method, path, token string) int {
+		var body io.Reader
+		if method == "POST" {
+			body = strings.NewReader(fakeFit)
+		}
+		req, _ := http.NewRequest(method, s.URL+path, body)
+		req.Header.Set("Authorization", token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	mine, made := "Bearer "+strings.Repeat("a1", 20), "Bearer "+strings.Repeat("f", 40)
+	// Made up: Strava is not asked.
+	for i := range 300 {
+		if c := do("GET", fmt.Sprintf("/api/strava/upload/%d", 1000+i), made); c != 404 {
+			t.Fatalf("status of a made-up upload: %d", c)
+		}
+		if c := do("PUT", fmt.Sprintf("/api/strava/virtual/%d", 1000+i), made); c != 404 {
+			t.Fatalf("a made-up activity: %d", c)
+		}
+	}
+	if n := asked.Load(); n != 0 {
+		t.Errorf("Strava asked %d times", n)
+	}
+	if c := do("POST", "/api/strava/upload?id=77", mine); c != 201 {
+		t.Fatalf("upload %d", c)
+	}
+	if c := do("GET", "/api/strava/upload/12345678901", ""); c != 401 {
+		t.Errorf("without a token: %d", c)
+	}
+	for i := range statusMost {
+		if c := do("GET", "/api/strava/upload/12345678901", mine); c != 200 {
+			t.Fatalf("status %d: %d", i, c)
+		}
+	}
+	if c := do("GET", "/api/strava/upload/12345678901", mine); c != 429 {
+		t.Errorf("status once too often: %d", c)
+	}
+	for i := range virtualMost {
+		if c := do("PUT", "/api/strava/virtual/987654321", mine); c != 200 {
+			t.Fatalf("virtual %d: %d", i, c)
+		}
+	}
+	if c := do("PUT", "/api/strava/virtual/987654321", mine); c != 429 {
+		t.Errorf("virtual once too often: %d", c)
+	}
+	if n := asked.Load(); n != 1+statusMost+virtualMost {
+		t.Errorf("Strava asked %d times", n)
+	}
+	// An hour later, it is forgotten.
+	st.mu.Lock()
+	st.ups["12345678901"] = relayed{at: time.Now().Add(-relayFor - time.Second)}
+	st.mu.Unlock()
+	st.tidy()
+	if c := do("GET", "/api/strava/upload/12345678901", mine); c != 404 || len(st.ups) != 0 {
+		t.Errorf("an hour later: %d, %d kept", c, len(st.ups))
+	}
+	// Uploads with a made-up token: 60 at once from one address, then a 429.
+	codes := map[int]int{}
+	for range 70 {
+		codes[do("POST", "/api/strava/upload?id=78", made)]++
+	}
+	if codes[401] < 59 || codes[401] > 61 || codes[401]+codes[429] != 70 || len(st.ups) != 0 { // 60, one gone above; one each 2 s
+		t.Errorf("uploads with a made-up token: %v", codes)
 	}
 }
 
@@ -1379,15 +1478,30 @@ func TestClubNames(t *testing.T) {
 		t.Errorf("gone, yet %s %s", v.T, v.Code)
 	}
 	// One in which nobody rode yet goes after a week and a day asleep, also
-	// when one started a ride alone; one that had a ride of two sleeps on.
+	// when one rode alone, or two started but did not ride a kilometre each
+	// (two tabs); one that had a ride of two sleeps on.
 	made[1].say(`{"t":"start"}`)
 	made[1].until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	made[1].say(`{"t":"pos","p":[10,0,0,0,0,0,0]}`)
+	made[1].say(`{"t":"pos","p":[5000,0,0,0,0,0,0]}`)
 	two, _ := enter(t, s, "club-nr-2", "", lotte, "Lotte")
 	made[2].say(`{"t":"start"}`)
 	made[2].until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
-	two.say(`{"t":"leave"}`)
-	two.said()
-	for i, name := range []string{"club-nr-1", "club-nr-2"} {
+	tabs, _ := enter(t, s, "club-nr-3", "", strings.Repeat("e", 32), "Eva")
+	made[3].say(`{"t":"start"}`)
+	made[3].until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	for _, p := range []*phone{made[2], two, made[3], tabs} {
+		p.say(`{"t":"pos","p":[600,0,0,0,0,0,0]}`)
+	}
+	made[3].say(`{"t":"pos","p":[1599,0,0,0,0,0,0]}`) // 999 m
+	tabs.say(`{"t":"pos","p":[1599,0,0,0,0,0,0]}`)
+	made[2].say(`{"t":"pos","p":[1600,0,0,0,0,0,0]}`)
+	two.say(`{"t":"pos","p":[1700,0,0,0,0,0,0]}`)
+	for _, p := range []*phone{two, tabs} {
+		p.say(`{"t":"leave"}`)
+		p.said()
+	}
+	for i, name := range []string{"club-nr-1", "club-nr-2", "club-nr-3"} {
 		made[i+1].say(`{"t":"leave"}`)
 		made[i+1].said()
 		r := h.find(name)
@@ -1400,8 +1514,8 @@ func TestClubNames(t *testing.T) {
 		r.mu.Unlock()
 	}
 	h.tidy(time.Now())
-	if h.find("club-nr-1") != nil || h.find("club-nr-2") == nil {
-		t.Error("a new club without a ride stays, or one with a ride goes")
+	if h.find("club-nr-1") != nil || h.find("club-nr-2") == nil || h.find("club-nr-3") != nil {
+		t.Error("a new club without a ride of two stays, or one with a ride goes")
 	}
 	a.say(`{"t":"club","code":"club-nr-0"}`)
 	if v := a.until("a club", func(v *view) bool { return v.T == "no" || v.Room.Club != "" }); v.Room.Club != "club-nr-0" {

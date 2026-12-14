@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -27,7 +28,24 @@ type strava struct {
 	up         *gate
 	who        func(*http.Request) string // the address asking (clientIP)
 	ask        *limit                     // token requests, which carry the app's secret
+	sent       *limit                     // uploads: with any token of the right form
+	ups, acts  map[string]relayed         // uploads passed on, and the activities they became (status, virtual)
 }
+
+// relayed: an upload this server passed on, or the activity Strava made of
+// it, and how often it was asked after. Only those are asked after (status,
+// virtual), so often, for an hour: not any number anyone makes up.
+type relayed struct {
+	at time.Time
+	n  int
+}
+
+const (
+	relayFor    = time.Hour
+	statusMost  = 40 // the app asks 20 times at most, 1.5 s apart
+	virtualMost = 3
+	relayedMost = 10000 // of each, under way
+)
 
 type waiting struct {
 	tokens json.RawMessage
@@ -35,7 +53,8 @@ type waiting struct {
 }
 
 func newStrava(c config) *strava {
-	return &strava{id: c.StravaID, secret: c.StravaSecret, base: "https://www.strava.com", wait: map[string]waiting{}}
+	return &strava{id: c.StravaID, secret: c.StravaSecret, base: "https://www.strava.com", wait: map[string]waiting{},
+		ups: map[string]relayed{}, acts: map[string]relayed{}}
 }
 
 var (
@@ -57,6 +76,9 @@ func (s *strava) routes(mux *http.ServeMux) {
 	}
 	if s.ask == nil {
 		s.ask = relayLimit()
+	}
+	if s.sent == nil {
+		s.sent = relayLimit()
 	}
 	mux.HandleFunc("GET /api/strava/start", s.start)
 	mux.HandleFunc("GET /api/strava/back", s.back)
@@ -133,7 +155,8 @@ func (s *strava) back(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/?strava="+result, http.StatusFound)
 }
 
-// tidy: tokens nobody picked up in five minutes go.
+// tidy: tokens nobody picked up in five minutes go, and uploads and
+// activities passed on an hour ago.
 func (s *strava) tidy() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -142,6 +165,62 @@ func (s *strava) tidy() {
 			delete(s.wait, k)
 		}
 	}
+	for _, m := range []map[string]relayed{s.ups, s.acts} {
+		for k, v := range m {
+			if time.Since(v.at) > relayFor {
+				delete(m, k)
+			}
+		}
+	}
+}
+
+// keep: an upload or activity id in Strava's answer (the first of keys
+// there is) may be asked after. Past relayedMost under way, not.
+func (s *strava) keep(m map[string]relayed, answer []byte, keys ...string) {
+	d := json.NewDecoder(bytes.NewReader(answer))
+	d.UseNumber()
+	var v map[string]any
+	if d.Decode(&v) != nil {
+		return
+	}
+	for _, k := range keys {
+		id := ""
+		switch x := v[k].(type) {
+		case json.Number:
+			id = x.String()
+		case string:
+			id = x
+		}
+		if !number.MatchString(id) {
+			continue
+		}
+		s.tidy()
+		s.mu.Lock()
+		if _, ok := m[id]; !ok && len(m) < relayedMost {
+			m[id] = relayed{at: time.Now()}
+		}
+		s.mu.Unlock()
+		return
+	}
+}
+
+// asked: the id was passed on here within the hour and is asked after once
+// more, at most so often; else a 404 or a 429, and Strava is not asked.
+func (s *strava) asked(w http.ResponseWriter, m map[string]relayed, id string, most int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	x, ok := m[id]
+	if !ok || time.Since(x.at) > relayFor {
+		http.Error(w, "not passed on here", http.StatusNotFound)
+		return false
+	}
+	if x.n >= most {
+		http.Error(w, "asked too often", http.StatusTooManyRequests)
+		return false
+	}
+	x.n++
+	m[id] = x
+	return true
 }
 
 func (s *strava) token(v url.Values) (json.RawMessage, int) {
@@ -216,6 +295,11 @@ func (s *strava) upload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not a FIT file", http.StatusBadRequest)
 		return
 	}
+	done := s.sent.let(w, s.who(r))
+	if done == nil {
+		return
+	}
+	defer done()
 	leave := s.up.enter(w, r)
 	if leave == nil {
 		return
@@ -231,27 +315,45 @@ func (s *strava) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	fields = append(fields, [2]string{"external_id", "waaier-" + q.Get("id")}, [2]string{"trainer", "1"})
 	body, n, kind := form(fields, "ride.fit", fit)
-	s.pass(w, r, "POST", "/api/v3/uploads", kind, sized{body, n})
+	if b := s.pass(w, r, "POST", "/api/v3/uploads", kind, sized{body, n}); b != nil {
+		s.keep(s.ups, b, "id_str", "id")
+		s.keep(s.acts, b, "activity_id")
+	}
 }
 
+// status: how an upload passed on here is getting on, and the activity it became.
 func (s *strava) status(w http.ResponseWriter, r *http.Request) {
-	if id := r.PathValue("id"); number.MatchString(id) {
-		s.pass(w, r, "GET", "/api/v3/uploads/"+id, "", nil)
+	id := r.PathValue("id")
+	if !number.MatchString(id) || !keyed(w, r) || !s.asked(w, s.ups, id, statusMost) {
+		return
+	}
+	if b := s.pass(w, r, "GET", "/api/v3/uploads/"+id, "", nil); b != nil {
+		s.keep(s.acts, b, "activity_id")
 	}
 }
 
 // virtual makes an activity a virtual ride: one on a real road must not
-// count for its segments.
+// count for its segments. Only one that came of an upload passed on here.
 func (s *strava) virtual(w http.ResponseWriter, r *http.Request) {
-	if id := r.PathValue("id"); number.MatchString(id) {
+	if id := r.PathValue("id"); number.MatchString(id) && keyed(w, r) && s.asked(w, s.acts, id, virtualMost) {
 		s.pass(w, r, "PUT", "/api/v3/activities/"+id, "application/json", strings.NewReader(`{"sport_type":"VirtualRide"}`))
 	}
 }
 
-func (s *strava) pass(w http.ResponseWriter, r *http.Request, method, path, kind string, body io.Reader) {
+// keyed: a token of the right form comes with the request, else a 401.
+func keyed(w http.ResponseWriter, r *http.Request) bool {
 	if !bearer.MatchString(r.Header.Get("Authorization")) {
 		http.Error(w, "no key", http.StatusUnauthorized)
-		return
+		return false
+	}
+	return true
+}
+
+// pass asks Strava as the rider, and passes the answer back; a good one
+// (2xx) is returned too, for the ids in it.
+func (s *strava) pass(w http.ResponseWriter, r *http.Request, method, path, kind string, body io.Reader) []byte {
+	if !keyed(w, r) {
+		return nil
 	}
 	req := request(r, method, s.base+path, body)
 	req.Header.Set("Authorization", r.Header.Get("Authorization"))
@@ -261,10 +363,15 @@ func (s *strava) pass(w http.ResponseWriter, r *http.Request, method, path, kind
 	res, err := upstream.Do(req)
 	if err != nil {
 		http.Error(w, "strava does not answer", http.StatusBadGateway)
-		return
+		return nil
 	}
 	defer res.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(res.StatusCode)
-	io.Copy(w, io.LimitReader(res.Body, 1<<20))
+	w.Write(b)
+	if res.StatusCode/100 != 2 {
+		return nil
+	}
+	return b
 }

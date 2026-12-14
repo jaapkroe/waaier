@@ -455,8 +455,11 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
   const t = place(d + LOOK), me = place(d);
   const tail = tailOf(back), k = Math.min(1, tail / 10);
   const last = k > 0 ? place(Math.max(0, d - tail)) : null;
-  // Who it frames: the last of us, me, and the one on my wheel ahead.
+  // Who it frames: the last of us, me, and the one on my wheel ahead; and
+  // the road between the last and me, every 8 m: round a hairpin who rides
+  // in the bend lies outside the three.
   const us = last ? [me, last, ...(WIDE.ahead ? [place(d + WIDE.ahead)] : [])] : [];
+  for (let x = d - tail + 8; last && x < d - 4; x += 8) us.push(place(x));
   // Which way, and how far up, a point is from the camera (z m over the
   // road there; the camera at.. m over its own).
   const dirTo = p => Math.atan2(p.x - c.x, p.y - c.y);
@@ -473,18 +476,22 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
     }
     if (was?.ground !== undefined) high = was.z - was.ground + (high - (was.z - was.ground)) * Math.min(1, dt * 2);
   }
-  const upTo = (p, z = 1) => upAt(p, high, z);
   const toMe = dirTo(me);
   let want = toMe + Math.max(-room, Math.min(room, wrap(dirTo(t) - toMe)));
   let up = Math.atan2((t.z - c.z) * EX - high + 1, Math.hypot(t.x - c.x, t.y - c.y)) - DOWN;
   if (last) { // the middle of us, as the camera sees us
-    const aside = us.map(p => wrap(dirTo(p) - toMe)), ups = us.map(p => upTo(p));
+    const aside = us.map(p => wrap(dirTo(p) - toMe));
     want += wrap(toMe + (Math.min(...aside) + Math.max(...aside)) / 2 - want) * k;
-    up += ((Math.min(...ups) + Math.max(...ups)) / 2 - up) * k;
   }
   // From one side of us to the other, at once: a cut, not a turn.
   if (was && Math.hypot(was.x - c.x, was.y - c.y) > 20) was = null;
   let yaw = was ? was.yaw + wrap(want - was.yaw) * Math.min(1, dt * 3) : want;
+  // How far up a point is in the picture (z m over the road there): the
+  // lens is flat, so a point aside of where it looks lies as far from its
+  // middle as one straight ahead as far as it is ahead, not as far away.
+  const upTo = (p, z) => Math.atan2((p.z - c.z) * EX - high + z, Math.max(1, (p.x - c.x) * Math.sin(yaw) + (p.y - c.y) * Math.cos(yaw)));
+  // The middle of us, from the lowest feet to the highest head.
+  if (last) up += ((Math.min(...us.map(p => upTo(p, 0))) + Math.max(...us.map(p => upTo(p, 2)))) / 2 - up) * k;
   const pitch = was ? was.pitch + (up - was.pitch) * Math.min(1, dt * 2) : up;
   let zoom = 1;
   if (last && half) {
@@ -493,7 +500,7 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
     const width = p => 1 / Math.max(1, Math.hypot(p.x - c.x, p.y - c.y));
     for (const p of us) {
       const aside = Math.abs(wrap(dirTo(p) - yaw)) + width(p), high2 = Math.max(Math.abs(upTo(p, 0) - pitch), Math.abs(upTo(p, 2) - pitch));
-      zoom = Math.min(zoom, half.w / Math.tan(Math.min(1.4, aside)), half.h / Math.tan(Math.min(1.4, high2)));
+      zoom = Math.min(zoom, half.w / Math.tan(Math.min(1.4, aside)), (0.95 * half.h) / Math.tan(Math.min(1.4, high2)));
     }
     zoom = Math.max(WIDE.least, zoom);
     if (was?.zoom) zoom = was.zoom + (zoom - was.zoom) * Math.min(1, dt * 2);

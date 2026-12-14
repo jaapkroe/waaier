@@ -47,13 +47,13 @@ try {
   // heart; equal effort alone is off.
   const said = () => a.page.locator('dialog p.hint[aria-live]').innerText();
   const mine = () => a.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')));
-  assert.match(await said(), / 180 W/, '2.4 W/kg of 75 kg');
+  assert.match(await said(), / 175 W/, '2.4 W/kg of 75 kg, to 25 W');
   await a.page.getByRole('button', { name: /^Gewicht \d/ }).click();
   await a.page.keyboard.type('61');
   await a.page.keyboard.press('Enter');
-  assert.match(await said(), / 155 W/, 'lighter: less, but not in proportion');
+  assert.match(await said(), / 150 W/, 'lighter: less, but not in proportion');
   await a.page.getByRole('radio', { name: /^Getraind/ }).click();
-  assert.match(await said(), / 205 W/);
+  assert.match(await said(), / 200 W/);
   // Not set: said in words, not a dash to read as a number.
   const age = a.page.getByRole('button', { name: /^Leeftijd [^:]/ });
   assert.equal(await age.getAttribute('aria-label'), 'Leeftijd niet ingevuld');
@@ -61,12 +61,14 @@ try {
   await a.page.getByRole('button', { name: 'Leeftijd: meer' }).click();
   assert.notEqual(await age.locator('b').evaluate(e => getComputedStyle(e).textDecorationLine), 'none', 'a number to tap has it');
   assert.match(await a.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^180\s+geschat$/, '208 − 0.7 × 40');
-  // A group hears neither guess as it is: they come from the weight and the age, and would give them back.
+  // A group hears no guess finer than 25 W, and none of the age: they come
+  // from the weight and the age, and would give them back. The FTP is the
+  // one ridden by too, so that the watts on ERG tell no more.
   assert.deepEqual(await a.page.evaluate(async () => {
     const s = await import('/js/session.js');
     const p = s.profile();
     return [p.ftp, p.est, p.maxhr, p.hrest, p.lthr, s.myFtp(), s.myMaxHr()];
-  }), [200, true, 185, true, 167, 205, 180]);
+  }), [200, true, 185, true, 167, 200, 180]);
   await a.page.getByText('Een groep ziet je FTP; een geschatte alleen afgerond op 25 W.', { exact: false }).waitFor();
   assert.equal(await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false');
   // A word explained where it stands, with a ?: the FTP; from there all the
@@ -88,7 +90,7 @@ try {
   await a.page.getByRole('radio', { name: /^Ik weet mijn FTP/ }).click();
   await a.page.getByRole('button', { name: 'FTP: meer' }).click();
   const m = await mine();
-  assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr, m.street], [61, 'fit', 210, 40, 0, 'open']);
+  assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr, m.street], [61, 'fit', 205, 40, 0, 'open']);
   await a.page.getByRole('button', { name: 'Verder' }).click();
   const code = (await a.page.textContent('.code')).trim();
   await demo(a.page);
@@ -127,7 +129,7 @@ try {
   assert.equal(await v.page.getByRole('radio', { checked: true, name: /Net begonnen|Af en toe|Getraind|Wedstrijd/ }).count(), 0, 'an FTP of one’s own: no level');
   assert.equal(await v.page.getByText('Hoe fiets je nu?').count(), 0, 'not the first questions');
   await v.page.getByRole('radio', { name: 'Wedstrijd' }).click();
-  assert.match(await dial.innerText(), /^295 W\s+geschat$/, '3.9 W/kg of 75 kg');
+  assert.match(await dial.innerText(), /^300 W\s+geschat$/, '3.9 W/kg of 75 kg, to 25 W');
   assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
   console.log('ok  the settings afterwards: the FTP one number, the level one plain choice that guesses it again');
   // Another language: the screen and the settings anew, the page is not

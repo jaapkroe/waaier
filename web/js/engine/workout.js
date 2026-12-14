@@ -268,9 +268,11 @@ export function zone(share) {
 
 // Someone who does not know their FTP picks a level: W/kg at 75 kg. Power
 // grows less than weight does, as kg^(2/3) (allometric): a heavy beginner is
-// not asked for the watts of a light racer.
+// not asked for the watts of a light racer. To 25 W: the guess is no finer
+// than that, and finer it would give the weight back to whoever sees the
+// watts it is ridden by (a group, in a workout on ERG).
 export const LEVELS = [['new', 1.7], ['some', 2.4], ['fit', 3.1], ['race', 3.9]];
-export const ftpFor = (level, kg) => Math.round(((LEVELS.find(l => l[0] === level) || LEVELS[1])[1] * 75 * (kg / 75) ** (2 / 3)) / 5) * 5;
+export const ftpFor = (level, kg) => Math.round(((LEVELS.find(l => l[0] === level) || LEVELS[1])[1] * 75 * (kg / 75) ** (2 / 3)) / 25) * 25;
 
 // The ramp test: 75% of the best minute.
 export const rampFtp = best60 => Math.round(best60 * 0.75);

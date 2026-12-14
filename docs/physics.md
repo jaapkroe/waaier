@@ -228,9 +228,11 @@ VAM is the height gained over the last minute of riding, per hour.
   comes back by a tenth a second.
 - **FTP until you set it**: a guess from your level and weight, said so
   everywhere it shows. W/kg at 75 kg (1.7 just started, 2.4 now and then, 3.1
-  trained, 3.9 racing), times (kg/75)^(2/3), to 5 W: power grows less than
-  weight does (allometric), so a heavy beginner is not asked too much.
-  2.4 W/kg: 150 W at 58 kg, 180 W at 75, 230 W at 110.
+  trained, 3.9 racing), times (kg/75)^(2/3), to 25 W: power grows less than
+  weight does (allometric), so a heavy beginner is not asked too much; and a
+  guess is no finer than that, so the watts it is ridden by (ERG, in a group)
+  do not give the weight back. 2.4 W/kg: 150 W at 58 kg, 175 W at 75, 225 W
+  at 110.
 
 ## The ramp test
 

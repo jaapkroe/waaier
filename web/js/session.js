@@ -22,9 +22,9 @@ export const gearOf = g => 1.12 ** g;
 // Only for who turned them on in Settings: off, the road as it is.
 export const gearsOn = () => store.get('gears') === true;
 
-// Until it is set, the FTP is a guess from the level and the weight; the
-// maximum heart rate one from the age (or 185); the threshold heart rate 90%
-// of the maximum.
+// Until it is set, the FTP is a guess from the level and the weight, to 25 W
+// (ftpFor); the maximum heart rate one from the age (or 185); the threshold
+// heart rate 90% of the maximum.
 export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg);
 export const myMaxHr = () => me.maxhr || (me.age ? W.tanaka(me.age) : 185);
 export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
@@ -34,13 +34,15 @@ export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 // meter: ready with a power meter only, no trainer, for the lobby to say so.
 // A guess goes to the group coarse: a guessed FTP comes from the weight and
 // a guessed maximum heart rate from the age, and the exact guess gives them
-// back. So a guessed FTP goes rounded to 25 W, and without a maximum of
-// one's own the group hears 185, as of one who gave no age; my own targets
-// keep the exact guess. What the group hears of them, and of my ride after
-// it, is of the same rounded numbers (pos, sum), else they would tell it.
+// back. A guessed FTP is itself no finer than 25 W, and I ride by the same
+// one the group hears: my targets, the trainer's watts on ERG, my target on
+// the coach's board (pos) and my zones after the ride (sum) agree, and tell
+// no more. Without a maximum of one's own the group hears 185, as of one who
+// gave no age; my own heart targets keep the guess from the age, and what
+// the group hears of my ride is of 185 (pos, sum).
 const told = () => {
   const maxhr = me.maxhr || 185;
-  return { ftp: me.ftp || Math.round(myFtp() / 25) * 25, maxhr, lthr: me.lthr || Math.round(0.9 * maxhr) };
+  return { ftp: myFtp(), maxhr, lthr: me.lthr || Math.round(0.9 * maxhr) };
 };
 export const profile = () => ({ name: me.name || '?', ...told(), est: !me.ftp, color: me.color, ready: sensors.ready,
   ...(sensors.ready && !sensors.demo && sensors.slots.trainer?.state !== 'on' ? { meter: true } : {}),
@@ -171,11 +173,10 @@ export class Session {
   get own() { return this.test || this.solo ? 1 : this.room.riders.find(r => r.id === this.you)?.own || 1; }
 
   // My watts for a share of FTP as things are now: the levels, mine too, the
-  // guard. ftp: another than mine, as the group heard it (told); guard: the
-  // guard's, 1 when it would tell a guessed maximum heart rate.
-  wattsAt(p, { ftp = myFtp(), guard = this.hr.x } = {}) {
+  // guard; guard: the guard's, 1 when it would tell a guessed maximum heart rate.
+  wattsAt(p, { guard = this.hr.x } = {}) {
     const c = this.clock;
-    return W.watts(ftp, p, { level: c.level, adj: (c.adj?.[this.you] || 1) * this.own, guard, map: this.test ? 0 : me.map });
+    return W.watts(myFtp(), p, { level: c.level, adj: (c.adj?.[this.you] || 1) * this.own, guard, map: this.test ? 0 : me.map });
   }
 
   // ---------- riding ----------
@@ -324,8 +325,9 @@ export class Session {
 
   #second(s) {
     const goal = this.target();
-    // My target for the coach's board (pos): of the FTP the group heard.
-    this.aim = goal.watts ? Math.round(this.wattsAt(goal.at.p, { ftp: told().ftp, guard: me.maxhr ? this.hr.x : 1 })) : 0;
+    // My target for the coach's board (pos): the one I ride by, of the FTP
+    // the group heard; not lowered by the guard of a guessed maximum heart rate.
+    this.aim = goal.watts ? Math.round(this.wattsAt(goal.at.p, { guard: me.maxhr ? this.hr.x : 1 })) : 0;
     this.hr.tick(s.hr, goal.hr);
     this.hit.tick(s.power, this.clock.run && goal.at && !goal.at.done ? goal.watts : 0);
     const effort = (s.power || 0) / myFtp();

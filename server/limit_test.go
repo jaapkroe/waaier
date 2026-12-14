@@ -147,6 +147,108 @@ func TestLargeMessagesHaveRoom(t *testing.T) {
 	}
 }
 
+// Large messages are under way only so many of one address and of one
+// network, and each must be whole in time: a few addresses that start them
+// and never end them do not hold everyone's room, and a host's own route
+// still goes through.
+func TestLargeMessagesOfFew(t *testing.T) {
+	s, h := serve(t, func(c *config) { c.Proxies = proxies("", false) })
+	h.bigFor = 3 * time.Second
+	ctx := context.Background()
+	// Starts a large message it never ends; what it returns closes when the
+	// connection has ended.
+	start := func(ip string) chan struct{} {
+		p := dialFrom(t, s, ip)
+		ended := make(chan struct{})
+		go func() {
+			defer close(ended)
+			for {
+				if _, _, err := p.conn.Read(ctx); err != nil {
+					return
+				}
+			}
+		}()
+		w, err := p.conn.Writer(ctx, websocket.MessageText)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Write([]byte(`{"t":"route","route":{"x":"` + strings.Repeat("a", 20<<10)))
+		// The frame goes, and is read: a pong, or the end.
+		pctx, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		go func() {
+			select {
+			case <-ended:
+				cancel()
+			case <-pctx.Done():
+			}
+		}()
+		p.conn.Ping(pctx)
+		return ended
+	}
+	held := func(k string) int {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.bigBy[k]
+	}
+	for range bigIP + 2 {
+		start("192.0.2.10")
+	}
+	soon(t, "the address's room taken", func() bool { return held("192.0.2.10") == bigIP })
+	for i := range 3 * bigIP {
+		start(fmt.Sprintf("192.0.2.%d", 20+i))
+	}
+	soon(t, "the network's", func() bool { return held("192.0.2.0/24") == bigWide })
+	for range bigIP + 2 {
+		start("2001:db8:aa:1::1")
+		start("2001:db8:aa:2::1")
+	}
+	soon(t, "of IPv6: its /56", func() bool { return held("2001:db8:aa::/56") == bigIP && held("2001:db8:aa::/48") == bigIP })
+	h.mu.Lock()
+	if h.big != (bigWide+bigIP)*maxMessage {
+		t.Errorf("%d held", h.big/maxMessage)
+	}
+	h.mu.Unlock()
+	// A host elsewhere: its route goes through.
+	route := func() string {
+		p := dialFrom(t, s, "203.0.113.9")
+		p.say(`{"t":"join","person":"` + strings.Repeat("h", 20) + `","rider":{"name":"Host"}}`)
+		p.until("joined", func(v *view) bool { return v.T == "joined" })
+		p.say(`{"t":"route","route":{"name":"mine","p":"` + strings.Repeat("b", 30<<10) + `"}}`)
+		rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		for {
+			_, b, err := p.conn.Read(rctx)
+			if err != nil {
+				return err.Error()
+			}
+			if strings.Contains(string(b), "bbbbbbbbbbbbbbbb") {
+				return "through"
+			}
+		}
+	}
+	if r := route(); r != "through" {
+		t.Errorf("a host's route: %s", r)
+	}
+	// Not whole in time: the connections end, and the room is free again.
+	for end := time.Now().Add(2 * h.bigFor); ; time.Sleep(50 * time.Millisecond) {
+		h.mu.Lock()
+		free := h.big == 0 && len(h.bigBy) == 0
+		h.mu.Unlock()
+		if free {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("the room is still held")
+		}
+	}
+	select {
+	case <-start("198.51.100.7"):
+	case <-time.After(2 * h.bigFor):
+		t.Error("a message not whole in time: the connection is still there")
+	}
+}
+
 // An upload counts for its /56 and /48 too, and its file has to keep
 // coming: one that stalls is answered at once, not after a minute.
 func TestUploadsCountTheNetwork(t *testing.T) {

@@ -28,6 +28,7 @@ const MINE = 0.75; // m right of the middle: where I ride on the path
 const STAND = 1.5;  // of FTP: a rider stands on the pedals from here
 const SIT = 1.3;    // ... and sits down again below this
 const HISTORY = 120; // s of power and heart rate behind their numbers
+const LOW = 400;     // px: a picture lower than this, a phone on its side, is low
 // What a tile shows; a tap gives the next.
 const FIELDS = { power: ['w', 'wkg'], speed: ['kmh', 'vam'], dist: ['km', 'time', 'clock'] };
 
@@ -118,11 +119,11 @@ export function rideScreen(app) {
   // only on it, gives the wide view and back: the camera further back and
   // higher, over who rides behind me. Kept on the device.
   let wide = store.get('wide') === true;
-  const flipWide = () => { wide = !wide; store.set('wide', wide); scene.setAttribute('aria-pressed', String(wide)); };
+  const flipWide = () => { wide = !wide; store.set('wide', wide); scene.setAttribute('aria-pressed', String(wide)); el.classList.toggle('wide', wide); };
   const scene = h('div', { class: 'scene', role: 'button', tabindex: '0', 'aria-pressed': String(wide),
     'aria-label': T('Wijd beeld, ook wie achter je rijdt', 'Wide view, also who rides behind you'), onclick: flipWide,
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipWide(); } } }, streetEl, worldEl);
-  const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') },
+  const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') + (wide ? ' wide' : '') },
     scene,
     h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, race, course?.el, callEl, tools),
     faces, h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim),
@@ -183,13 +184,18 @@ export function rideScreen(app) {
   // The part of the picture the numbers leave free, from the top of the
   // screen: the camera aims at it. In the wide view (between) it lies
   // under the tiles and over the profile, so that none of us is drawn
-  // under either.
+  // under either; in a low picture (a phone on its side) under the race and
+  // the buttons over its top too, the race then in one line (low, css).
   let free = null, between = null;
   const measure = () => {
     const a = scene.getBoundingClientRect(), v = view.getBoundingClientRect();
+    const low = v.height < LOW;
+    el.classList.toggle('low', low);
     free = { x: Math.round(v.left - a.left), y: 0, w: Math.round(v.width), h: Math.round(v.bottom - a.top) };
     const c = course?.el.getBoundingClientRect(), top = Math.round(v.top - a.top), end = c?.height ? Math.round(c.top - a.top - 4) : free.h;
-    between = end - top > free.h / 2 ? { ...free, y: top, h: end - top } : end > free.h / 2 ? { ...free, h: end } : free;
+    const over = !low ? top : Math.max(top, ...[race, tools, meter?.el].map(x => x?.getBoundingClientRect()).filter(r => r?.height).map(r => Math.round(r.bottom - a.top + 4)));
+    between = end - over > free.h / 3 ? { ...free, y: over, h: end - over } : end - top > free.h / 2 ? { ...free, y: top, h: end - top }
+      : end > free.h / 2 ? { ...free, h: end } : free;
   };
 
   // ---------- the plan: the workout; the road is in the profile above ----------

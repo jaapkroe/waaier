@@ -39,7 +39,10 @@ const (
 	wideConns   = 256              // ... an IPv6 /48 (wide), a home's or a hoster's,
 	maxConns    = 8000             // ... and everyone's, some 35 KiB each when idle: well under the server's memory
 	smallMsg    = 16 << 10         // a message of more, a route, is read only while there is room for it (big)
-	bigBytes    = 64 << 20         // ... of everyone at once
+	bigBytes    = 64 << 20         // ... of everyone at once,
+	bigIP       = 8                // ... and only so many under way of one address (an IPv6 /64, and its /56),
+	bigWide     = 16               // ... and of one network, an IPv4 /24 or an IPv6 /48;
+	bigWithin   = 20 * time.Second // ... each whole within this long, or the connection ends
 	maxListed   = 30               // open rides on the list (hub.list),
 	listFor     = time.Second      // ... made at most once in this long, however many ask
 	msgRate     = 30               // messages a second, for one connection
@@ -60,6 +63,8 @@ type hub struct {
 	namers map[string]string // a club named in the app: the network it was named from (an IPv4 /24, an IPv6 /48)
 	conns  map[string]int    // connections, by address (an IPv6 /64), /56 and /48, and "" of everyone
 	big    int               // bytes of large messages coming in now (bigBytes)
+	bigBy  map[string]int    // ... how many of each address and network (bigOf)
+	bigFor time.Duration     // ... each whole within this long (bigWithin; a test's own)
 	made   map[string]int    // rooms still there, by the address and network that opened them (room.by)
 	misses map[string][]time.Time
 	also   []func(time.Time) // what else tidy tidies: the relays' allowances (limit)
@@ -74,7 +79,8 @@ func newHub(cfg config) *hub {
 	if cfg.Riders == 0 {
 		cfg.Riders = defRiders
 	}
-	h := &hub{cfg: cfg, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, made: map[string]int{}, misses: map[string][]time.Time{}, listFor: listFor}
+	h := &hub{cfg: cfg, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, bigBy: map[string]int{}, bigFor: bigWithin,
+		made: map[string]int{}, misses: map[string][]time.Time{}, listFor: listFor}
 	// The clubs of CLUBS are there from the start, asleep until someone
 	// comes, and stay; as many as there may be clubs.
 	for _, c := range cfg.Clubs {
@@ -534,11 +540,27 @@ func (c *client) read(ctx context.Context) {
 
 var errBig = errors.New("no room for a large message now")
 
+// bigOf: what a large message from ip counts for, and how many of each may
+// be under way: of the address, its /56, its network.
+func bigOf(ip string) (keys []string, most []int) {
+	keys, most = []string{netOf(ip, 32, 64)}, []int{bigIP}
+	for _, n := range [][3]int{{32, 56, bigIP}, {24, 48, bigWide}} {
+		if k := netOf(ip, n[0], n[1]); k != keys[len(keys)-1] {
+			keys, most = append(keys, k), append(most, n[2])
+		}
+	}
+	return keys, most
+}
+
 // message reads the next message: of up to smallMsg at once, a larger one
 // (a route, of up to maxMessage) only while the large ones coming in of
-// everyone have room, else the connection ends (and comes back). done says
-// it is handled.
+// everyone, and of its address and network, have room, else the connection
+// ends (and comes back); and the large one must be whole within bigWithin,
+// else the connection ends too, so that none holds the room for long. done
+// says it is handled.
 func (c *client) message(ctx context.Context) (b []byte, done func(), err error) {
+	ctx, cancel := context.WithCancel(ctx) // for this message: the reader keeps it to the end
+	defer cancel()
 	_, rd, err := c.conn.Reader(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -547,10 +569,17 @@ func (c *client) message(ctx context.Context) (b []byte, done func(), err error)
 		return b, func() {}, err
 	}
 	h := c.hub
+	keys, most := bigOf(c.ip)
 	h.mu.Lock()
 	room := h.big+maxMessage <= bigBytes
+	for i, k := range keys {
+		room = room && h.bigBy[k] < most[i]
+	}
 	if room {
 		h.big += maxMessage
+		for _, k := range keys {
+			h.bigBy[k]++
+		}
 	}
 	h.mu.Unlock()
 	if !room {
@@ -559,9 +588,16 @@ func (c *client) message(ctx context.Context) (b []byte, done func(), err error)
 	done = func() {
 		h.mu.Lock()
 		h.big -= maxMessage
+		for _, k := range keys {
+			if h.bigBy[k]--; h.bigBy[k] <= 0 {
+				delete(h.bigBy, k)
+			}
+		}
 		h.mu.Unlock()
 	}
-	rest, err := io.ReadAll(rd) // the read limit ends it past maxMessage
+	late := time.AfterFunc(h.bigFor, cancel) // which closes the connection
+	rest, err := io.ReadAll(rd)              // the read limit ends it past maxMessage
+	late.Stop()
 	if err != nil {
 		done()
 		return nil, nil, err

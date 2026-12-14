@@ -322,14 +322,20 @@ the device until the next tap), takes the camera back over the rest of your
 group behind you (no gap over 10 m) and the nearest one coming up within
 80 m, with 15 m to spare, 90 m at most (`wideBack`), and 0.3 m higher for
 each metre further back (`upFor`). It then looks at the middle of the last
-of you, you and who rides 5 m ahead of you, through the usual lens, or one
-opened as far as it must (to 0.4 of it, in a hairpin) to keep you all in;
-you first. In a low picture (a phone on its side) it stands no higher than
-lets you all in through the usual lens. Just past the end of a road ridden
-back it stands on the way back, beyond the furthest of you, and looks back
-up. The picture it is made for lies between the riders' row and the
-profile, so nobody is drawn under them. You get a name tag ('Jij'), and so
-does everyone from 4 px a metre (else 9).
+of you, you, who rides 5 m ahead of you and the road between the last and
+you every 8 m (round a hairpin who rides in the bend lies outside the
+three), through the usual lens, or one opened as far as it must (to 0.4 of
+it) to keep you all in, feet to head with a little to spare; you first. Up
+and down are reckoned as the picture shows them: the picture is flat, so
+who rides aside of where it looks lies further up or down in it, as one
+straight ahead as far ahead. In a low picture (a phone on its side) it
+stands no higher than lets you all in through the usual lens. Just past
+the end of a road ridden back it stands on the way back, beyond the
+furthest of you, and looks back up. The picture it is made for lies
+between the riders' row and the profile, so nobody is drawn under them;
+in a low picture under the race and the buttons at its top too, the race
+then in one line (your place and the nearest gap; all on a tap). You get a
+name tag ('Jij'), and so does everyone from 4 px a metre (else 9).
 
 The drawn road does the same in its own way: the camera goes back as far,
 and up, the horizon rises up to a quarter of the picture, the road from the

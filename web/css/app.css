@@ -429,6 +429,11 @@ a.btn { text-decoration: none; }
 .view:has(.meter) .race { top: 60px; }
 .alone .view:has(.meter) .race { top: calc(60px + var(--t)); }
 @container view (max-height: 260px) { .race { font-size: 14px; padding: 3px 8px 1px; } .race strong { font-size: 17px; } }
+/* In the wide view on a low picture (a phone on its side): the race in one
+   line, the place and the nearest gap, so that the picture under it has
+   room for us all (the camera aims under it); all on a tap, as ever. */
+.ride.wide.low .race:not(:has(.all[aria-expanded=true])) { flex-direction: row; align-items: center; gap: 8px; max-width: min(72%, 440px); }
+.ride.wide.low .race:not(:has(.all[aria-expanded=true])) .list > :not(:first-child) { display: none; }
 /* More tools top right in a group (the coach's screen, the messages): the
    meter makes room, and on a narrow screen the race box goes under them. */
 .view:has(.tools > :nth-child(3)) .meter { max-width: calc(100% - 168px); }
