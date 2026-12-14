@@ -162,7 +162,8 @@ takes one of its builds. What to do, once:
   licences and terms.
 - [ ] **Age rating**: answer the questions as the app is. There is no open
   web browsing (other addresses open in Safari); riders in a group see and
-  hear each other in a call, with people who have its code.
+  hear each other in a call, with people who have its code, or anyone on
+  the server when the host made it an open ride (below).
 - [ ] **Pricing and Availability**: free; the countries.
 - [ ] **App Privacy**: a privacy policy URL is required: fill in
   [privacy.md](privacy.md) and put it on the site. Then the labels. The app
@@ -194,11 +195,27 @@ takes one of its builds. What to do, once:
   - The app is the site with what Safari lacks added natively: Bluetooth
     with its own device list, the share sheet for the ride's FIT file, the
     screen kept on. Say so: a reviewer may take an app that shows a site
-    for a mere web view (guideline 4.2). Groups are private: only who has
-    the code a host shares can join (guideline 1.2 asks apps where
-    strangers meet for a way to report and block them). Check that this
-    still holds for the server the reviewer uses: should it ever list rides
-    for anyone to join, say so instead, and how a host puts someone out.
+    for a mere web view (guideline 4.2).
+  - Who meets whom (guideline 1.2 asks apps where strangers meet for a way
+    to report and block them). A group is joined with the code its host
+    shares, unless the host or coach switches on *Open rit* (off in every
+    new group): then everyone on that server sees it under *Meedoen*, with
+    the host's name, the names of the route and the workout (as typed, at
+    most 40 characters), how many ride and when a club rides, and can join
+    without the code (`GET /api/open`, [server.md](server.md)). With
+    `OPEN_RIDES=off` the server lists no group at all. In a group riders see
+    each other's names (16 characters at most), short words (60, shown as
+    text, never as markup) and, in the call they choose to join, picture and
+    sound. The host or coach puts someone out: their name in the list,
+    *Uit de groep zetten*; they cannot come back this time (to a club's
+    group, until it sleeps), and *Mag terug* lets them. *Groep op slot*
+    lets nobody new in. Anyone can hang up, or leave the group. There is no
+    way in the app to report someone, nor for a rider who does not lead to
+    block one: the nearest are the host putting them out and the contact
+    address of the server's privacy statement ([privacy.md](privacy.md)),
+    which the support page should give too. Say so in the notes; and if
+    the server the app points to should list no strangers' rides, set
+    `OPEN_RIDES=off` on it.
   - The reviewers must reach the site, from Apple's network.
 - [ ] **The version**: 1.0, its build from TestFlight (a run of the `ios`
   workflow with *testflight*), then *Add for Review* and *Submit*. Release
