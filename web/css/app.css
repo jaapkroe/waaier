@@ -293,6 +293,7 @@ a.btn { text-decoration: none; }
 .race .icon { width: 16px; height: 16px; stroke-width: 3; }
 .alone .race { top: calc(8px + var(--t)); }
 .view:has(.meter) .race { top: 60px; }
+.alone .view:has(.meter) .race { top: calc(60px + var(--t)); }
 @container view (max-height: 260px) { .race { font-size: 14px; padding: 3px 8px 1px; } .race strong { font-size: 17px; } }
 /* At the front: the wind is yours. */
 .shelter.lead { background: var(--lead); }
