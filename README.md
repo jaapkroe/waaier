@@ -76,8 +76,9 @@ other browser there: in them you can join, call and coach. To ride on an
 iPhone or iPad there is the Waaier app, through TestFlight: the same site,
 with Bluetooth added ([how](docs/ios.md)). Safari there shows the way to it
 step by step, from the server's `IOS_APP_URL`; a server without one says so.
-Where a trainer cannot be connected, the trainer sheet says why and what to
-do.
+Getting it into the App Store takes the owner's Apple account: the
+checklist is in [docs/ios.md](docs/ios.md). Where a trainer cannot be
+connected, the trainer sheet says why and what to do.
 
 Trainers that speak FTMS (most since about 2019) or Tacx's FE-C over
 Bluetooth are controlled; one that only sends its power can ride along, and

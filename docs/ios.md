@@ -137,3 +137,61 @@ which of the three it is, Safari, the web app or the app, from
 Apple's reviewers must be able to reach the site: a server that turns away
 data centres may turn them away too.
 
+## The App Store: a checklist for the owner
+
+Putting Waaier in the App Store takes the owner's Apple account, and is done
+in App Store Connect, not here. TestFlight (above) must work first: the store
+takes one of its builds. What to do, once:
+
+- [ ] **Membership** of the Apple Developer Program, which the TestFlight
+  steps already need. As an organisation it needs a D-U-N-S number; as a
+  person, your own name is shown as the seller.
+- [ ] **App Information**: name *Waaier*, a subtitle (*Samen fietsen op je
+  trainer*), category *Health & Fitness* (`Info.plist` says
+  `healthcare-fitness`), Dutch and English as languages.
+- [ ] **Age rating**: answer the questions as the app is. There is no open
+  web browsing (other addresses open in Safari); riders in a group see and
+  hear each other in a call, with people who have its code.
+- [ ] **Pricing and Availability**: free; the countries.
+- [ ] **App Privacy**: a privacy policy URL is required: fill in
+  [privacy.md](privacy.md) and put it on the site. Then the labels. The app
+  itself collects nothing (`PrivacyInfo.xcprivacy`); the server keeps
+  nothing and has no access log, so as this repository is, *Data Not
+  Collected* fits. What you add is yours to weigh against Apple's
+  definitions: a reverse proxy that keeps IP addresses, your TURN server,
+  and what you switch on (street photos, Google, Strava, intervals.icu,
+  Endurain).
+- [ ] **Export compliance** is answered: `ITSAppUsesNonExemptEncryption` is
+  false (only the standard encryption of https and of the call).
+- [ ] **Screenshots**: the app runs on iPhone and iPad
+  (`TARGETED_DEVICE_FAMILY` 1,2), so a set for the largest iPhone (6.9",
+  1320 × 2868 or 1290 × 2796) and the largest iPad (13", 2064 × 2752 or
+  2048 × 2732). The Simulator makes them (⌘S): the demo trainer (*Trainer
+  verbinden*, *Proeftrainer*) rides without a bike; a group needs a second
+  simulator or browser with the code. Up to ten each; the ride screen, the
+  lobby with its code, a workout and the results say most.
+- [ ] **Description, keywords, support URL** (required: a page with a way to
+  reach you), and a copyright line.
+- [ ] **App Review Information**: no sign-in (there is no account). A
+  contact, and notes for the reviewer, for instance:
+  - Bluetooth is for a smart trainer, a heart rate strap and a cadence
+    sensor (the text iOS shows is in `Info.plist`, Dutch in `nl.lproj`).
+  - Without a trainer: *Trainer verbinden*, switch on *Proeftrainer*, then
+    *Alleen rijden* and *Start*: the app pedals itself.
+  - A group: *Samen rijden* on one device, *Meedoen* with the four letters
+    on another; camera and microphone are for the call in the group.
+  - The app is the site with what Safari lacks added natively: Bluetooth
+    with its own device list, the share sheet for the ride's FIT file, the
+    screen kept on. Say so: a reviewer may take an app that shows a site
+    for a mere web view (guideline 4.2). Groups are private: only who has
+    the code a host shares can join (guideline 1.2 asks apps where
+    strangers meet for a way to report and block them).
+  - The reviewers must reach the site, from Apple's network.
+- [ ] **The version**: 1.0, its build from TestFlight (a run of the `ios`
+  workflow with *testflight*), then *Add for Review* and *Submit*. Release
+  by hand or as soon as it is approved.
+- [ ] **Afterwards**: set `IOS_APP_URL` to the store's link
+  (`https://apps.apple.com/app/id...`): Safari on an iPhone then offers the
+  App Store, without TestFlight. A change of the site reaches the app at
+  once; a change in `ios/` needs a new build (its number rises by itself)
+  and a new version in App Store Connect.
