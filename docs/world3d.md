@@ -317,6 +317,26 @@ The camera:
 - looks up with a climb, and turns after the road softly;
 - in a hairpin, turns no further than keeps you in sight.
 
+The wide view, on a tap on the picture (not over street photos; it stays on
+the device until the next tap), takes the camera back over the rest of your
+group behind you (no gap over 10 m) and the nearest one coming up within
+80 m, with 15 m to spare, 90 m at most (`wideBack`), and 0.3 m higher for
+each metre further back (`upFor`). It then looks at the middle of the last
+of you, you and who rides 5 m ahead of you, through the usual lens, or one
+opened as far as it must (to 0.4 of it, in a hairpin) to keep you all in;
+you first. In a low picture (a phone on its side) it stands no higher than
+lets you all in through the usual lens. Just past the end of a road ridden
+back it stands on the way back, beyond the furthest of you, and looks back
+up. The picture it is made for lies between the riders' row and the
+profile, so nobody is drawn under them. You get a name tag ('Jij'), and so
+does everyone from 4 px a metre (else 9).
+
+The drawn road does the same in its own way: the camera goes back as far,
+and up, the horizon rises up to a quarter of the picture, the road from the
+camera to you is drawn straight (so who rides behind you is in sight round
+a hairpin too), and the camera is no higher than keeps the last of you over
+the frame's foot.
+
 Heights are drawn 1.25× (slopes look flat on a screen), in the shader, about
 the ground under the camera.
 

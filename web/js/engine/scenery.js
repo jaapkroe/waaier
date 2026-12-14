@@ -428,32 +428,94 @@ export function placer(route, lat0, lon0) {
 // with the road. It turns after the road softly (was: the camera dt s ago),
 // and into a bend no further than `room` rad past me, so I stay in sight.
 // back: m behind me, BACK unless the wide view (wideBack) wants more; the
-// further back, the higher (upFor), so it looks down over the group, and
-// the wider its lens (zoomFor).
-export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back = BACK) {
+// further back, the higher (upFor), so it looks down over the group. With
+// riders behind me in it, it looks at the middle of us (the last, tailOf;
+// me; who rides WIDE.ahead m ahead of me), not ahead of me: in a hairpin
+// those behind ride round beside the camera, and past the end of a road
+// ridden back the point ahead lies under it. half: how wide and high the
+// picture is from its middle at the usual lens (half()): given, the lens
+// opens as far as it has to, to WIDE.least, so that we stay in it, I
+// above all.
+export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back = BACK, half = null) {
   // At the start: on a loop, on the end of the lap, if that runs on into
   // the start; else (a road, a lap that ends back down its stem) on the
-  // line back from the road's first metre.
-  let c = d >= back ? place(d - back) : null;
+  // line back from the road's first metre. Just past the end of a road
+  // ridden back, those behind me ride on both sides of where the camera
+  // would stand: then it stands below us all, as far beyond the furthest
+  // from the end as WIDE.spare, on the way back, and looks back up at us
+  // (the wide view; the usual one is near enough). Just past the end that
+  // is where it stood; when it may stand behind me again, a cut.
+  const end = Math.floor(d / place.total) * place.total;
+  const turned = !place.loop && back > BACK && d - back >= 0 && d - back < end;
+  let c = turned ? place(end + Math.max(d - end, Math.abs(d - tailOf(back) - end)) + WIDE.spare) : d >= back ? place(d - back) : null;
   if (!c) {
     const s = place(0), end = place.loop ? place(d - back + place.total) : null;
     c = end && Math.abs(wrap(end.dir - s.dir)) < 1 ? end : { ...s, x: s.x - Math.sin(s.dir) * (back - d), y: s.y - Math.cos(s.dir) * (back - d) };
   }
-  const high = upFor(back);
   const t = place(d + LOOK), me = place(d);
-  const toMe = Math.atan2(me.x - c.x, me.y - c.y);
-  const want = toMe + Math.max(-room, Math.min(room, wrap(Math.atan2(t.x - c.x, t.y - c.y) - toMe)));
-  const up = Math.atan2((t.z - c.z) * EX - high + 1, Math.hypot(t.x - c.x, t.y - c.y)) - DOWN;
-  const yaw = was ? was.yaw + wrap(want - was.yaw) * Math.min(1, dt * 3) : want;
+  const tail = tailOf(back), k = Math.min(1, tail / 10);
+  const last = k > 0 ? place(Math.max(0, d - tail)) : null;
+  // Who it frames: the last of us, me, and the one on my wheel ahead.
+  const us = last ? [me, last, ...(WIDE.ahead ? [place(d + WIDE.ahead)] : [])] : [];
+  // Which way, and how far up, a point is from the camera (z m over the
+  // road there; the camera at.. m over its own).
+  const dirTo = p => Math.atan2(p.x - c.x, p.y - c.y);
+  const upAt = (p, at, z) => Math.atan2((p.z - c.z) * EX - at + z, Math.max(1, Math.hypot(p.x - c.x, p.y - c.y)));
+  // Higher the further back; but in a low picture (a phone on its side) no
+  // higher than lets us all in, from feet to heads, through the usual lens.
+  let high = upFor(back);
+  if (last && half) {
+    const fits = at => Math.max(...us.map(p => upAt(p, at, 2))) - Math.min(...us.map(p => upAt(p, at, 0))) <= 1.7 * Math.atan(half.h);
+    if (!fits(high)) {
+      let lo = UP, hi = high;
+      for (let i = 0; i < 12; i++) if (fits((lo + hi) / 2)) lo = (lo + hi) / 2; else hi = (lo + hi) / 2;
+      high = lo;
+    }
+    if (was?.ground !== undefined) high = was.z - was.ground + (high - (was.z - was.ground)) * Math.min(1, dt * 2);
+  }
+  const upTo = (p, z = 1) => upAt(p, high, z);
+  const toMe = dirTo(me);
+  let want = toMe + Math.max(-room, Math.min(room, wrap(dirTo(t) - toMe)));
+  let up = Math.atan2((t.z - c.z) * EX - high + 1, Math.hypot(t.x - c.x, t.y - c.y)) - DOWN;
+  if (last) { // the middle of us, as the camera sees us
+    const aside = us.map(p => wrap(dirTo(p) - toMe)), ups = us.map(p => upTo(p));
+    want += wrap(toMe + (Math.min(...aside) + Math.max(...aside)) / 2 - want) * k;
+    up += ((Math.min(...ups) + Math.max(...ups)) / 2 - up) * k;
+  }
+  // From one side of us to the other, at once: a cut, not a turn.
+  if (was && Math.hypot(was.x - c.x, was.y - c.y) > 20) was = null;
+  let yaw = was ? was.yaw + wrap(want - was.yaw) * Math.min(1, dt * 3) : want;
   const pitch = was ? was.pitch + (up - was.pitch) * Math.min(1, dt * 2) : up;
-  return { x: c.x + Math.cos(c.dir) * eye, y: c.y - Math.sin(c.dir) * eye, ground: c.z, z: c.z + high, yaw: wrap(yaw), pitch, zoom: zoomFor(back) };
+  let zoom = 1;
+  if (last && half) {
+    // All of us in, with a rider's width and height to spare: no narrower
+    // a lens than lets the furthest aside in.
+    const width = p => 1 / Math.max(1, Math.hypot(p.x - c.x, p.y - c.y));
+    for (const p of us) {
+      const aside = Math.abs(wrap(dirTo(p) - yaw)) + width(p), high2 = Math.max(Math.abs(upTo(p, 0) - pitch), Math.abs(upTo(p, 2) - pitch));
+      zoom = Math.min(zoom, half.w / Math.tan(Math.min(1.4, aside)), half.h / Math.tan(Math.min(1.4, high2)));
+    }
+    zoom = Math.max(WIDE.least, zoom);
+    if (was?.zoom) zoom = was.zoom + (zoom - was.zoom) * Math.min(1, dt * 2);
+    // Where even the widest is not enough (a hairpin): I stay in it.
+    const most = Math.atan(half.w / zoom) - width(me), off = wrap(toMe - yaw);
+    if (Math.abs(off) > most) yaw = toMe - Math.sign(off) * most;
+  }
+  return { x: c.x + Math.cos(c.dir) * eye, y: c.y - Math.sin(c.dir) * eye, ground: c.z, z: c.z + high, yaw: wrap(yaw), pitch, zoom };
 }
+
+// How wide and high a picture made for fr is from its middle, at the usual
+// lens: the tangents of its half angles (lens), for camera.
+export const half = fr => { const F = Math.max(fr.h * 0.95, fr.w * 0.5); return { w: fr.w / 2 / F, h: fr.h / 2 / F }; };
 
 // The wide view, on a tap: the camera back far enough to see the rest of my
 // group behind me (no gap over WIDE.group m) and the nearest one coming up
 // behind within WIDE.reach m, with WIDE.spare m to spare: alone that much,
 // at most WIDE.max. others: their places. Who watches gives the place followed.
-export const WIDE = { max: 90, reach: 80, group: 10, spare: 20 };
+// It looks at the middle of the last of us, me and who rides WIDE.ahead m
+// ahead, through the usual lens, or one down to WIDE.least as long where it
+// must (a bend), and rises WIDE.rise m for each m further back.
+export const WIDE = { max: 90, reach: 80, group: 10, spare: 15, ahead: 5, least: 0.4, rise: 0.3 };
 export function wideBack(d, others) {
   const back = others.filter(x => x < d).sort((a, b) => b - a);
   let tail = d;
@@ -462,10 +524,10 @@ export function wideBack(d, others) {
   const last = next !== undefined && d - next <= WIDE.reach ? next : tail;
   return Math.min(WIDE.max, d - last + WIDE.spare);
 }
-// How high the camera is, back m behind me: UP near, a fifth of the extra further.
-export const upFor = back => UP + Math.max(0, back - BACK) * 0.2;
-// ... and its lens: as it is near, 0.6 of that (wider) from 30 m further.
-export const zoomFor = back => 1 - 0.4 * Math.min(1, Math.max(0, back - BACK) / 30);
+// How far behind me the last one in the wide view is, the camera back m.
+export const tailOf = back => Math.max(0, back - WIDE.spare);
+// How high the camera is, back m behind me: UP near, WIDE.rise of the extra further.
+export const upFor = back => UP + Math.max(0, back - BACK) * WIDE.rise;
 
 // What the camera sees on a w × h screen (CSS px). m: the matrix for the
 // GPU, column by column, of a point relative to the camera with its height

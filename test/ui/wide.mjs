@@ -59,6 +59,18 @@ try {
     const far = await drawn();
     assert.ok(far.me < near.me / 3, `the camera further back: I am ${far.me.toFixed(1)} px a metre, was ${near.me.toFixed(1)}`);
     assert.equal(far.behind, true, 'the one 40 m behind is in sight');
+    // In a hairpin: who rides round it behind me too, and I.
+    const at = d => peek(page, `app => { const s = app.session; Object.assign(s.ride, { d: ${d}, speed: 0 }); s.others = [{ id: 'bot0', d: ${d + 5}, speed: 0, cadence: 80 }, { id: 'bot1', d: ${d - 8}, speed: 0, cadence: 80 }]; }`);
+    await at(2050);
+    await sleep(3500);
+    const round = await page.evaluate(() => {
+      const c = document.querySelector('canvas.world'), top = document.querySelector('.dash').getBoundingClientRect().top;
+      const on = x => !!x && x.x > 0 && x.x < c.clientWidth && x.y > 0 && x.y < top;
+      return { me: on(c.riders.find(x => x.id === 'me')), behind: on(c.riders.find(x => x.id === 'bot1')) };
+    });
+    assert.deepEqual(round, { me: true, behind: true }, 'in the hairpin, I and the one 8 m behind are in sight');
+    await at(150);
+    await sleep(3500);
     // A tile is a tile: it does not switch.
     await page.locator('.faces button').first().click();
     await page.keyboard.press('Escape');
@@ -70,7 +82,7 @@ try {
     assert.equal(await wide.getAttribute('aria-pressed'), 'false');
     await sleep(3500);
     assert.equal((await drawn()).behind, false, 'back to the normal view');
-    console.log(`ok  ${three ? '3D' : '2D'}: a tap on the picture gives the wide view, the one 40 m behind in sight; a tile does not switch; Enter back`);
+    console.log(`ok  ${three ? '3D' : '2D'}: a tap on the picture gives the wide view, the one 40 m behind in sight, in a hairpin the one 8 m behind; a tile does not switch; Enter back`);
     if (three) {
       await page.evaluate(() => localStorage.setItem('waaier.world3d', 'false'));
       await until('the drawn road', () => page.evaluate(() => !document.querySelector('canvas.world3d')), 5000);

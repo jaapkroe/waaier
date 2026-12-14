@@ -450,6 +450,49 @@ test('the wide view goes back over my group and who comes up behind, and higher'
   near(Math.hypot(c0.x - p0.x, c0.y - p0.y), 25, 0.01, 'back from the first metre');
 });
 
+// The wide view settled for a phone held upright, the picture's free part
+// 390 × 640 (or fr: on its side), who of a group at these places is in it,
+// and how tall I am.
+function wideAt(place, d, rel = [5, -8, -15, -25, -40], fr = { x: 0, y: 0, w: 390, h: 640 }) {
+  const others = rel.map(x => d + x), back = S.wideBack(d, others);
+  let cam = null;
+  for (let i = 0; i < 80; i++) cam = S.camera(place, d, 0, cam, 0.05, S.room(fr.w, fr.h), back, S.half(fr));
+  const view = S.lens(cam, fr.x + fr.w, fr.y + fr.h + 150, fr);
+  const seen = x => { const p = place(x), q = view.project(p.x, p.y, p.z + 0.9); return !!q && q[0] >= fr.x && q[0] <= fr.x + fr.w && q[1] >= fr.y && q[1] <= fr.y + fr.h; };
+  const p = place(d), q = view.project(p.x, p.y, p.z + 0.9);
+  return { cam, seen, tall: q ? 1.85 * q[3] : 0 };
+}
+
+test('the wide view looks at the middle of my group: round a hairpin, and past the end of a road ridden back', () => {
+  const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
+  // On a straight: all of us, and I am big enough to find.
+  const straight = wideAt(place, 3000);
+  for (const x of [3005, 3000, 2992, 2985, 2975, 2960]) assert.ok(straight.seen(x), `on a straight, ${x - 3000} m`);
+  assert.ok(straight.tall >= 14, `I am ${straight.tall.toFixed(1)} px`);
+  // In hairpins: those behind ride round beside the camera; it looks at us,
+  // and opens its lens as far as it has to (the one ahead may fall out).
+  for (const d of [1160, 1850, 2050, 2320, 3540]) {
+    const v = wideAt(place, d);
+    for (const x of [0, -8, -15, -25]) assert.ok(v.seen(d + x), `in the hairpin at ${d}, ${x} m`);
+  }
+  // A phone on its side, the picture between the tiles and the profile
+  // 670 × 190: the camera lower, so that we are not tiny.
+  const side = { x: 170, y: 50, w: 670, h: 190 };
+  for (const d of [600, 3000]) {
+    const v = wideAt(place, d, undefined, side);
+    for (const x of [5, 0, -8, -15, -25, -40]) assert.ok(v.seen(d + x), `on its side at ${d}, ${x} m`);
+    assert.ok(v.cam.zoom > 0.8 && v.cam.z - v.cam.ground < S.upFor(S.wideBack(d, [d - 40])), `on its side, lower: lens ${v.cam.zoom.toFixed(2)}`);
+    assert.ok(v.tall >= 10, `on its side I am ${v.tall.toFixed(1)} px`);
+  }
+  // Past the end, those behind me on both sides of where the camera stood:
+  // it stands below us all, and does not look at its own feet.
+  for (const past of [6, 16, 36]) {
+    const d = alpe.route.total + past, v = wideAt(place, d);
+    for (const x of [0, -8, -15, -25, -40]) assert.ok(v.seen(d + x), `${past} m past the end, ${x} m`);
+    assert.ok(v.cam.pitch > -0.8, `${past} m past the end it looks down ${v.cam.pitch.toFixed(2)} rad`);
+  }
+});
+
 test('a hill hides what lies behind it', () => {
   const rows = Array.from({ length: 21 }, () => Array.from({ length: 21 }, (_, i) => (i === 10 ? 100 : 0)));
   const g = new S.Grid({ x0: 0, y1: 210, cell: 10, w: 21, h: 21 }, Float32Array.from(rows.flat()));

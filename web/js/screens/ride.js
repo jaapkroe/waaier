@@ -181,11 +181,15 @@ export function rideScreen(app) {
     street.setRoute(s.route);
   }
   // The part of the picture the numbers leave free, from the top of the
-  // screen: the camera aims at it.
-  let free = null;
+  // screen: the camera aims at it. In the wide view (between) it lies
+  // under the tiles and over the profile, so that none of us is drawn
+  // under either.
+  let free = null, between = null;
   const measure = () => {
     const a = scene.getBoundingClientRect(), v = view.getBoundingClientRect();
     free = { x: Math.round(v.left - a.left), y: 0, w: Math.round(v.width), h: Math.round(v.bottom - a.top) };
+    const c = course?.el.getBoundingClientRect(), top = Math.round(v.top - a.top), end = c?.height ? Math.round(c.top - a.top - 4) : free.h;
+    between = end - top > free.h / 2 ? { ...free, y: top, h: end - top } : end > free.h / 2 ? { ...free, h: end } : free;
   };
 
   // ---------- the plan: the workout; the road is in the profile above ----------
@@ -864,17 +868,24 @@ export function rideScreen(app) {
     const to = wide && !bare ? wideBack(d, moved.map(o => o.d)) - BACK : 0;
     wider += (to - wider) * Math.min(1, dt * 1.5);
     // Those ahead fan out to the left, as in an echelon, so each is seen; who
-    // rides behind me is on the profile, and in the wide view in sight too.
+    // rides behind me is on the profile, and in the wide view in sight too,
+    // fanned out on their own: who comes into sight there moves no one ahead.
     const line = moved.filter(o => o.d > d - 0.6 - wider).sort((a, b) => a.d - b.d);
+    const ahead = line.filter(o => o.d > d - 0.6), behind = line.filter(o => o.d <= d - 0.6).reverse();
+    const lane = o => { const i = ahead.indexOf(o); return MINE - 0.78 * (((i < 0 ? behind.indexOf(o) : i) % 3) + 1); };
     const mine = side('me', MINE + (s.ride.passing ? -0.5 : s.ride.off ? 0.5 : 0), dt);
+    // The frame: between the tiles and the profile, as far as the camera has gone back.
+    const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
+    const frame = free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
     (three ? world3d : world).draw({
-      route: s.route, d, dt, bare, eye: mine, frame: free, wider, riders: [
-        !s.watching && { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine },
+      route: s.route, d, dt, bare, eye: mine, frame, wider, riders: [
+        !s.watching && { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine,
+          ...(wider > 5 ? { name: T('Jij', 'You') } : {}) },
         ...line.map((o, i) => {
           const r = s.room?.riders.find(x => x.id === o.id);
           return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: r?.name, cadence: o.cadence,
             stand: stand(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1,
-            side: side(o.id, o.off ? 1.6 : MINE - 0.78 * ((i % 3) + 1), dt) };
+            side: side(o.id, o.off ? 1.6 : lane(o), dt) };
         }),
       ].filter(Boolean),
     });

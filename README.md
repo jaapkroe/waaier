@@ -52,6 +52,7 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   the lead, ride softer and you hand it over.
 - **A wide view**: a tap on the picture takes the camera back and up, over
   the rest of your group and who comes up behind you; a second tap, back.
+  It stays on for later rides until you tap again. Not over street photos.
 - **A race**: to a line after a number of laps or kilometres, on real watts
   and kilos. On the bike your place and the gaps in seconds and metres;
   after it the result, the quickest up each climb and in the sprint, and

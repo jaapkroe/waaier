@@ -66,16 +66,19 @@ export class World {
     const f = Math.max(fr.h * 0.95, fr.w * 0.5);
     const cx = fr.x + fr.w * (s.center || 0.5);
     const eye = s.eye || 0;
-    // The camera turns after the road, softly; further back, after the road
-    // between it and me.
-    const want = heading(s.route, s.d - Math.max(0, s.wider || 0) / 2);
+    // The camera turns after the road, softly. Further back (the wide
+    // view) the road from it to me is drawn straight: in a hairpin it would
+    // turn round, and leave those behind me aside.
+    const more = Math.max(0, s.wider || 0), back = CAM_BACK + more, wide = Math.min(1, more / 40);
+    const want = heading(s.route, s.d);
     if (this.look === null) this.look = want;
     else this.look += turn(((this.look % 360) + 360) % 360, want) * Math.min(1, (s.dt || 0.03) * 2.5);
-    const more = Math.max(0, s.wider || 0), back = CAM_BACK + more, wide = Math.min(1, more / 40);
-    const up = CAM_UP + more * 0.2;
-    const road = this.#road(s, this.look, back);
+    const road = this.#road(s, this.look, back, more);
     this.lean += (road.lean - this.lean) * Math.min(1, (s.dt || 0.03) * 1.5);
     const horizon = fr.y + fr.h * ((s.bare ? 0.5 : s.horizon || 0.44) - 0.24 * wide) + f * Math.max(-0.15, Math.min(0.15, this.lean));
+    // Higher the further back, but not so high that the last of us, some
+    // 15 m ahead of the camera, is drawn under the frame (a phone on its side).
+    const up = Math.max(CAM_UP, Math.min(CAM_UP + more * 0.2, ((fr.y + fr.h - 6 - horizon) * Math.min(back, 15)) / f));
     road.hills = this.#hills(s.route, s.d);
     const at = d => { // a place on the road → the screen
       const z = d - road.from;
@@ -97,14 +100,19 @@ export class World {
       this.pedal.set(r.id, turned);
       cyclist(ctx, p.x + (r.side || 0) * p.k, p.y, p.k, r, turned);
     }
-    // Names: the front rider's first, then from near to far, where there is room.
-    const taken = [];
-    for (const { r, p } of [...riders].reverse().sort((a, b) => !!b.r.lead - !!a.r.lead)) if (!r.me && r.name && p.k >= 9) tag(ctx, p.x + (r.side || 0) * p.k, p.y, p.k, r, taken);
+    // Names: mine first (only the wide view gives me one), the front
+    // rider's, then from near to far, where there is room; in the wide view
+    // also of who is small.
+    const taken = [], least = more > 5 ? 4 : 9;
+    for (const { r, p } of [...riders].reverse().sort((a, b) => !!b.r.me - !!a.r.me || !!b.r.lead - !!a.r.lead)) {
+      if (r.name && (r.me || p.k >= least)) tag(ctx, p.x + (r.side || 0) * p.k, p.y, p.k, r, taken);
+    }
   }
 
   // The road ahead of the camera: how far it has turned aside and climbed.
-  // look: which way the camera looks, in degrees.
-  #road({ route, d }, look, back = CAM_BACK) {
+  // look: which way the camera looks, in degrees; straight: for so many m
+  // from the camera the road does not turn.
+  #road({ route, d }, look, back = CAM_BACK, straight = 0) {
     const from = d - back;
     const start = spot(route, Math.max(0, from));
     const ahead = ((look % 360) + 360) % 360;
@@ -119,7 +127,7 @@ export class World {
       out.y.push(y);
       const p = spot(route, Math.max(0, from + z));
       // Follow bends softly: a hairpin would leave the screen at once.
-      a += (turn(ahead, heading(route, from + z)) * (Math.PI / 180) * 0.75 - a) * Math.min(1, step / 18);
+      a += ((z < straight ? 0 : turn(ahead, heading(route, from + z)) * (Math.PI / 180) * 0.75) - a) * Math.min(1, step / 18);
       x += Math.sin(Math.max(-1.2, Math.min(1.2, a))) * step;
       y += p.grade * STEEP * step;
       z += step;
