@@ -15,7 +15,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **A coach**: makes it harder or easier for everyone or for one rider (before
   the start too, and it stays from ride to ride), goes to the next step, sets
   a cadence, caps the heart rate. Sees each rider's FTP, and whether it is a
-  guess. The coach need not ride.
+  guess. The coach need not ride: who leads without a trainer coaches from
+  the side, and can ride along once one is connected.
 - **The coach's screen**: each rider in a row with watts and share of FTP
   over 3 s, their own target and whether they are on it, cadence, heart rate
   and level; the coach's word or a countdown big on every screen, to all or

@@ -60,6 +60,10 @@ try {
   await shot(c, 'lobby-tablet');
   await s.page.getByRole('button', { name: /Start de rit/ }).click();
   for (const r of all) await until('the ride', () => peek(r.page, '(app) => app.session?.elapsed > 1'));
+  // The safety codes on the bike too: in a large group pairs are made on the road.
+  await a.page.locator('.callbtns').getByRole('button', { name: 'Vergelijk de veiligheidscode' }).click();
+  await a.page.getByRole('dialog', { name: 'Veiligheidscode' }).locator('.safety').nth(1).waitFor();
+  await a.page.keyboard.press('Escape');
   await s.page.getByRole('button', { name: 'Volgende stap' }).click();
   const want = r => peek(r.page, '(app) => app.session.target().watts');
   await until('115% of 260 W', async () => (await want(a)) === 299);
@@ -99,6 +103,7 @@ try {
   await s.page.getByRole('button', { name: 'Coachscherm' }).click();
   const board = s.page.locator('.cboard');
   await board.waitFor();
+  assert.equal(await board.getByRole('button', { name: 'Vergelijk de veiligheidscode' }).count(), 1, 'the codes on her screen too');
   await until('everyone\'s numbers', () => board.locator('.cb-row').evaluateAll(rows => rows.length === 3 && rows.every(r => /^\d+$/.test(r.querySelector('.cb-w b').textContent) && /op doel|te laag|te hoog/.test(r.querySelector('.cb-state').textContent))));
   assert.match(await board.locator('.cb-row', { hasText: 'Jaap' }).textContent(), /eigen \+1%/);
   assert.match(await board.locator('.cb-row', { hasText: 'Bram' }).textContent(), /niveau 95%.*doel 3\d\d W/);

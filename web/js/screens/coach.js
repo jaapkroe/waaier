@@ -198,7 +198,8 @@ export function coachBoard(s, { open, road }) {
           ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'),
             { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }),
           btn(call.cam ? T('Camera uit', 'Camera off') : T('Camera aan', 'Camera on'), () => call.toggle('cam'),
-            { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' })]
+            { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' }),
+          call.up > 0 && btn(T('Vergelijk de veiligheidscode', 'Compare the safety code'), codesSheet, { ic: 'check', bare: true })]
           : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })),
         btn(s.watching ? T('De weg', 'The road') : T('Rijscherm', 'Ride screen'), road, { ic: 'back' })));
     cells = new Map();
@@ -224,7 +225,7 @@ export function coachBoard(s, { open, road }) {
     if (!r) return;
     const riders = r.riders.filter(x => !x.watch && !x.bot);
     const key = JSON.stringify([riders.map(x => [x.id, x.name, x.color, !!call.video(x.id)]), s.you, s.watching,
-      call.supported() && [call.in, call.mic, call.cam, call.busy]]);
+      call.supported() && [call.in, call.mic, call.cam, call.busy, call.up > 0]]);
     if (key !== shape) { shape = key; build(riders); }
     const c = s.clock;
     const t = s.target(); // the cadence is everyone's; a heart rate ceiling each one's own
@@ -324,8 +325,10 @@ export function leadSheet(r) {
         T('Een bericht of een aftelling groot op ieders scherm zetten.', 'Put a message or a countdown big on everyone’s screen.'),
         T('De rit voor iedereen stoppen.', 'Stop the ride for everyone.'),
       ].map(x => h('li', {}, x))),
-      h('p', {}, T('De coach ziet van iedereen het vermogen, de trapfrequentie en de hartslag. De anderen zien van jou alleen hoeveel procent van je FTP je trapt, en je hartslag.',
-        'The coach sees everyone’s power, cadence and heart rate. The others see only what share of your FTP you pedal, and your heart rate.')),
+      h('p', {}, T('De coach ziet van iedereen het vermogen, de trapfrequentie en de hartslag. De telefoons van de anderen krijgen die ook binnen, '
+        + 'maar laten van jou alleen zien hoeveel procent van je FTP je trapt, en je hartslag.',
+      'The coach sees everyone’s power, cadence and heart rate. The others’ phones receive them too, but show of you only what share of your FTP you pedal, '
+        + 'and your heart rate.')),
       own > 0 && h('p', {}, T(`In een training zet je je eigen niveau zelf iets hoger of lager, tot ${fmt.pct(own)} erbij of eraf. De coach ziet het.`,
         `In a workout you set your own level a little higher or lower yourself, up to ${fmt.pct(own)} either way. The coach sees it.`)),
       h('p', { class: 'hint' }, T('Valt de coach weg, dan leidt de host tot de coach terug is. De host en de coach kunnen de rol ook doorgeven.',
@@ -357,6 +360,27 @@ export function leadNote(r) {
     given: (mine ? T(`Jij leidt nu de training, in plaats van ${was}.`, `You lead the workout now, instead of ${was}.`) + tools
       : T(`${who} leidt nu de training, in plaats van ${was}.`, `${who} leads the workout now, instead of ${was}.`)),
   }[ch.why], { ms: 8000 });
+}
+
+// The call is end-to-end only if nobody passed on other keys: the server
+// does pass the descriptions. A code per rider, to compare aloud: in the
+// lobby, on the bike and on the coach's screen, as pairs in a large group
+// are made on the road too.
+export async function codesSheet() {
+  const codes = await call.codes();
+  const name = id => net.room?.riders.find(r => r.id === id)?.name || '?';
+  sheet(T('Veiligheidscode', 'Safety code'), () => [
+    h('p', {}, T('Vergelijk de code met die op het scherm van de ander, hardop of naast elkaar, alle zestien cijfers. '
+      + 'Is hij gelijk, dan hoort en ziet niemand anders mee, ook de server niet. Is hij anders, hang dan op.',
+    'Compare the code with the one on the other’s screen, aloud or side by side, all sixteen digits. '
+      + 'If it is the same, nobody else hears or sees you, not even the server. If it differs, hang up.')),
+    // Sixteen digits on two lines of two groups, read as one.
+    codes.map(c => h('div', { class: 'field' }, h('b', {}, name(c.rider)),
+      h('strong', { class: 'safety' }, h('span', {}, c.code.slice(0, 9)), ' ', h('span', {}, c.code.slice(10))))),
+    !codes.length && h('p', { class: 'hint' }, T('Nog met niemand verbonden.', 'Not connected to anyone yet.')),
+    h('p', { class: 'hint' }, T('Met elke ander een eigen code. Na een nieuwe verbinding is hij anders.',
+      'Each other rider has a code of their own. After a new connection it differs.')),
+  ]);
 }
 
 // The heart rate zones' colours, on the power zones' scale.

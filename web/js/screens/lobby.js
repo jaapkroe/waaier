@@ -13,7 +13,7 @@ import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, fill, fmt, h, icon, lang, note, sheet, stepper, toggle } from '../ui.js';
 import { editor } from './editor.js';
 import { bars, profileLine } from './graphs.js';
-import { fairText, groupSheet, leadSheet, modeText, ownText } from './coach.js';
+import { codesSheet, fairText, groupSheet, leadSheet, modeText, ownText } from './coach.js';
 import { profileSheet } from './me.js';
 
 const nameOf = w => (Array.isArray(w.name) ? w.name[lang() === 'nl' ? 0 : 1] : w.name);
@@ -301,7 +301,9 @@ export function lobby(app) {
             v => watchMe(app, r, v))),
           !sensors.ready && !mine?.watch && h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp' }),
             h('span', { class: 'grow' }, h('b', {}, T('Trainer verbinden', 'Connect your trainer')),
-            h('small', {}, T('Alleen coachen of kijken kan ook zonder', 'Not needed to coach or watch')))))),
+            h('small', {}, leads(r) && !r.follows ? T('Zonder trainer coach je vanaf de kant: bij de start fiets je niet mee, je ziet ieders getallen.',
+              'Without a trainer you coach from the side: at the start you do not ride, you see everyone’s numbers.')
+              : T('Alleen coachen of kijken kan ook zonder', 'Not needed to coach or watch')))))),
       h('footer', { class: 'lobby-go' }, riding ? btn(T('Aansluiten bij de rit', 'Join the ride'), () => app.start(false, r.plan, road), { cls: 'go wide big' })
         : r.follows ? h('p', { class: 'wait' }, T(`Wachten tot groep ${r.follows} start`, `Waiting for group ${r.follows} to start`))
         : boss ? btn(T('Start de rit', 'Start the ride'), () => net.send({ t: 'start' }), { cls: 'go wide big' })
@@ -351,14 +353,16 @@ function riderRow(p, i, r, boss) {
       what && h('em', {}, what));
 }
 
-// Watch or coach without riding, or ride again: when there is room for it.
-function watchMe(app, r, v) {
+// Watch or coach without riding, or ride again: when there is room for it;
+// in the lobby, and on the bike. Chosen, not made so at the start.
+export function watchMe(app, r, v) {
   const most = v ? app.config.watchers || 4 : app.config.riders || 16;
   if (r.riders.filter(x => !!x.watch === v).length >= most) {
     note(v ? T(`Er kijken er al ${most} mee: meer kan niet.`, `${most} are watching already: no more can.`)
       : T('Op de weg is geen plek meer.', 'There is no place left on the road.'), { kind: 'bad' });
     return;
   }
+  app.sideline = false;
   net.look(v);
   net.profile(profile());
 }
@@ -387,25 +391,6 @@ function callRow() {
     + 'tegelijk bellen is te veel voor een telefoon: je hebt de coach, en op de weg wie het dichtst bij je rijdt.',
   `${call.far} in the call you do not see or hear. It goes from device to device, and calling more than 8 at once is too much for a phone: `
     + 'you have the coach, and on the road whoever rides nearest to you.'))];
-}
-
-// The call is end-to-end only if nobody passed on other keys: the server
-// does pass the descriptions. A code per rider, to compare aloud.
-async function codesSheet() {
-  const codes = await call.codes();
-  const name = id => net.room?.riders.find(r => r.id === id)?.name || '?';
-  sheet(T('Veiligheidscode', 'Safety code'), () => [
-    h('p', {}, T('Vergelijk de code met die op het scherm van de ander, hardop of naast elkaar, alle zestien cijfers. '
-      + 'Is hij gelijk, dan hoort en ziet niemand anders mee, ook de server niet. Is hij anders, hang dan op.',
-    'Compare the code with the one on the other’s screen, aloud or side by side, all sixteen digits. '
-      + 'If it is the same, nobody else hears or sees you, not even the server. If it differs, hang up.')),
-    // Sixteen digits on two lines of two groups, read as one.
-    codes.map(c => h('div', { class: 'field' }, h('b', {}, name(c.rider)),
-      h('strong', { class: 'safety' }, h('span', {}, c.code.slice(0, 9)), ' ', h('span', {}, c.code.slice(10))))),
-    !codes.length && h('p', { class: 'hint' }, T('Nog met niemand verbonden.', 'Not connected to anyone yet.')),
-    h('p', { class: 'hint' }, T('Met elke ander een eigen code. Na een nieuwe verbinding is hij anders.',
-      'Each other rider has a code of their own. After a new connection it differs.')),
-  ]);
 }
 
 export function coachSheet(r) {

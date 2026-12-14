@@ -162,7 +162,11 @@ the rider leaving, ends it.
 
 **Watching.** A coach who does not ride, or someone who looks on, takes no
 place on the road: `watch` in the rider's profile, at `join` or later with
-`me`. Watchers have places of their own, four; a place becomes a rider's or
+`me`, also during the ride (what was ridden stays in the result). The app
+does so at the start for who leads without a trainer, who would stand
+still on the road, and back again once one is connected (during the ride
+when they say so). Watchers have places of their own, four; a place
+becomes a rider's or
 a watcher's only when there is room for one more of that, else it stays
 what it was. They are in the call, but send no `pos`, so nobody sees them on
 the road. A newcomer to a room full of riders hears so (`full`, with

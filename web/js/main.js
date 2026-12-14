@@ -3,6 +3,7 @@ import { sensors } from './ble/sensors.js';
 import { call } from './call.js';
 import { unpack } from './engine/route.js';
 import { net } from './net.js';
+import { leaderOf } from './engine/group.js';
 import { cheered, groupSheet, heard, hush, leadNote, shout } from './screens/coach.js';
 import { home } from './screens/home.js';
 import { askers, awaySheet, clubs, lobby, waitSheet } from './screens/lobby.js';
@@ -71,8 +72,19 @@ function open(code) {
   net.join(code, profile());
 }
 
-// A ride alone, or the one the room has started.
+// A ride alone, or the one the room has started. Who leads it without a
+// trainer coaches from the side (app.sideline): no place on the road at
+// 0 W, but everyone's numbers. Only as it starts from the lobby: back after
+// a reload the trainer has yet to come back. A trainer that comes on in the
+// lobby puts them on the road again; on the bike a button does (ride.js).
 function start(solo, plan, route) {
+  const r = net.room;
+  if (!solo && r && was?.phase === 'lobby' && !sensors.ready && leaderOf(r) === net.you && !r.riders.find(x => x.id === net.you)?.watch
+    && r.riders.filter(x => x.watch).length < (app.config.watchers || 4)) {
+    app.sideline = true;
+    net.look(true);
+    net.profile(profile());
+  }
   app.session?.end();
   app.session = new Session({ solo, plan, route });
   go('ride');
@@ -209,7 +221,11 @@ net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
 
 let ready = false;
 sensors.watch(() => {
-  if (sensors.ready !== ready) { ready = sensors.ready; if (net.room) net.profile(profile()); }
+  if (sensors.ready !== ready) {
+    ready = sensors.ready;
+    if (ready && app.sideline && !app.session) { app.sideline = false; net.look(false); }
+    if (net.room) net.profile(profile());
+  }
   shown?.refresh?.();
 });
 call.onchange(() => shown?.refresh?.());

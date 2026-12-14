@@ -175,6 +175,7 @@ try {
   const lid = await bare(bc, 'Lid 5', 5);
   await m.page.getByRole('switch', { name: /Ik fiets niet mee/ }).click();
   await until('Mila watches', () => peek(o.page, '(app, net) => net.room.riders.find(r => r.name === "Mila")?.watch'));
+  await demo(o.page); // Bram rides: who leads without a trainer would coach from the side
   await o.page.getByRole('button', { name: 'Finish: meer' }).click();
   await until('a race', () => peek(m.page, '(app, net) => !!net.room.plan.finish'));
   await o.page.getByRole('button', { name: /Start de rit/ }).click();
@@ -310,6 +311,34 @@ try {
   await own.page.getByRole('button', { name: 'Kies een vaste tijd' }).waitFor();
   first.close();
   console.log('ok  a club of CLUBS: its host comes with the key of the link');
+  // A coach on a laptop without a trainer: at the start she coaches from
+  // the side, not on the road at 0 W; after the stop she sees the group.
+  // With a trainer after all, she rides along during the next ride.
+  const sv = await rider(b, 'Sanne', { ftp: 200, color: 3 }, { set, width: 1180, height: 820 });
+  all.push(sv);
+  await sv.page.getByRole('button', { name: /Samen rijden/ }).click();
+  await sv.page.waitForSelector('.code');
+  const ruud = await bare(await sv.page.textContent('.code'), 'Ruud', 11);
+  await sv.page.getByText(/^Zonder trainer coach je vanaf de kant/).waitFor();
+  await sv.page.getByRole('radio', { name: 'Training' }).click();
+  await sv.page.getByRole('button', { name: /Start de rit/ }).click();
+  await until('she coaches from the side', () => peek(sv.page, '(app, net) => net.room.riders.find(r => r.id === net.you)?.watch && app.session?.watching'));
+  await sv.page.locator('.cboard').waitFor();
+  assert.equal(await sv.page.locator('.dash').isVisible(), false, 'no numbers of her own');
+  assert.match(await sv.page.locator('.plan').innerText(), /daarna [\d:]+ op \d+%/, 'the next step as a share of the FTP');
+  await shot(sv, 'coach-side');
+  await sv.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await sv.page.getByRole('button', { name: /Stop de rit voor iedereen/ }).click();
+  await sv.page.getByRole('dialog', { name: 'De groep na de rit' }).waitFor();
+  await sv.page.keyboard.press('Escape');
+  await sv.page.getByRole('button', { name: /Start de rit/ }).click();
+  await until('watching again', () => peek(sv.page, '(app) => app.session?.watching && app.session.elapsed > 0'));
+  await demo(sv.page);
+  await sv.page.getByRole('button', { name: 'Fiets mee' }).click();
+  await until('she rides along', () => peek(sv.page, '(app, net) => !net.room.riders.find(r => r.id === net.you)?.watch && !app.session.watching && app.session.ride.d > 0'));
+  ruud.close();
+  console.log('ok  a coach without a trainer coaches from the side, sees the group after, and rides along with one');
+
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
   console.log('ok  no errors in any browser, and nothing asked of another site');

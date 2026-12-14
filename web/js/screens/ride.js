@@ -17,8 +17,8 @@ import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
 import { World3D, detail3d, worldOf } from '../view/world3d.js';
 import { bars, ridden } from './graphs.js';
-import { lockToggle, seatActs } from './lobby.js';
-import { chatSheet, coachBoard, modeText, ownText, riderBits } from './coach.js';
+import { lockToggle, seatActs, watchMe } from './lobby.js';
+import { chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits } from './coach.js';
 
 const MINE = 0.75; // m right of the middle: where I ride on the path
 const STAND = 1.5;  // of FTP: a rider stands on the pedals from here
@@ -108,8 +108,9 @@ export function rideScreen(app) {
     planEl, h('div', { class: 'controls' }, coachEl, acts));
 
   // The coach's screen: everyone's numbers, instead of the road. Who leads
-  // without a bike starts there; who rides opens it top right.
-  let boardOn = s.watching && s.leads;
+  // without a bike starts there (also when the start just made it so, and
+  // the room has yet to say: net.watch); who rides opens it top right.
+  let boardOn = (s.watching || net.watch) && s.leads;
   const board = s.solo ? null : coachBoard(s, { open: x => riderSheet(x), road: () => { boardOn = false; refresh(); } });
   if (board) el.append(board.el);
   // Who watches has no rider: the road follows the group.
@@ -289,7 +290,7 @@ export function rideScreen(app) {
     // word to everyone are the leader's.
     if (!s.leads) boardOn = false;
     const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask, r.watch, !!r.call, r.own]),
-      s.you, room.coach, room.host, room.follows, c.run, c.level, c.rpm, c.hr, c.lt, c.own, call.in, call.mic, call.cam, call.busy, !!sensors.demo,
+      s.you, room.coach, room.host, room.follows, c.run, c.level, c.rpm, c.hr, c.lt, c.own, call.in, call.mic, call.cam, call.busy, call.up > 0, !!sensors.demo,
       sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout), climbing, s.shifts, s.gear, boardOn, s.leads, s.watching]);
     if (key === drawn) return;
     drawn = key;
@@ -363,10 +364,16 @@ export function rideScreen(app) {
       ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'),
         { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }),
       btn(call.cam ? T('Camera uit', 'Camera off') : T('Camera aan', 'Camera on'), () => call.toggle('cam'),
-        { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' })]
+        { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' }),
+      // On the road new pairs are made: their codes are compared here.
+      call.up > 0 && btn(T('Vergelijk de veiligheidscode', 'Compare the safety code'), codesSheet, { ic: 'check', bare: true })]
       : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })));
     fill(acts,
       !sensors.ready && supported() && !sensors.slots.trainer && btn(T('Trainer verbinden', 'Connect trainer'), app.sensors, { cls: 'undo' }),
+      // Who leads without a trainer coaches from the side, and with one rides
+      // along: either way, during the ride too.
+      !s.solo && leads && !s.watching && !sensors.ready && btn(T('Coach zonder fiets', 'Coach without a bike'), () => watchMe(app, s.room, true)),
+      !s.solo && s.watching && sensors.ready && btn(T('Fiets mee', 'Ride along'), () => watchMe(app, s.room, false), { cls: 'go' }),
       !bar && erg,
       // Virtual gears, for a trainer with one cog: lighter or heavier than the road.
       sensors.ready && s.shifts && stepper(T('Versnelling', 'Gear'), String(s.gear + GEARS + 1),
@@ -603,9 +610,11 @@ export function rideScreen(app) {
       }
       // This step: how long still, which interval, my average so far. Then:
       // what comes, in my watts, and how long the whole still runs. On a
-      // route, which ride it is too: the speed differs.
+      // route, which ride it is too: the speed differs. Who watches has no
+      // watts of their own: a coach without a bike sees the share of the
+      // FTP, which means the same to every rider.
       const nx = nextStep(s.workout, s.elapsed);
-      const aimOf = x => [x.p].flat().map(p => inUnit(s.wattsAt(p))).join('–') + (perKg ? ' W/kg' : ' W');
+      const aimOf = x => (s.watching ? [x.p].flat().map(p => fmt.pct(p)).join('–') : [x.p].flat().map(p => inUnit(s.wattsAt(p))).join('–') + (perKg ? ' W/kg' : ' W'));
       const rep = !a.done && intervalOf(s.workout, a.i, reps);
       const mine = s.rec.current();
       const avg = !a.done && mine.secs >= 3 && inUnit(mine.watts) + (perKg ? ' W/kg' : ' W');
@@ -696,10 +705,15 @@ export function rideScreen(app) {
     else if (count.textContent) {
       count.textContent = '';
       if (s.watching) {
-        note(s.leads ? T('Je leidt de training zonder fiets: hier zie je ieders getallen. Op De weg volg je de groep.',
-          'You lead the workout without a bike: here you see everyone’s numbers. On The road you follow the group.')
-          : T('Je kijkt mee zonder fiets: de weg volgt de groep.', 'You watch without a bike: the road follows the group.'), { ms: 8000 });
-      } else if (!sensors.ready) note(T('Geen trainer: je kijkt en coacht mee.', 'No trainer: you watch and coach.'));
+        note(app.sideline ? T('Geen trainer, dus je coacht vanaf de kant: hier zie je ieders getallen. Verbind je trainer om toch mee te fietsen.',
+          'No trainer, so you coach from the side: here you see everyone’s numbers. Connect your trainer to ride along after all.')
+          : s.leads ? T('Je leidt de training zonder fiets: hier zie je ieders getallen. Op De weg volg je de groep.',
+            'You lead the workout without a bike: here you see everyone’s numbers. On The road you follow the group.')
+            : T('Je kijkt mee zonder fiets: de weg volgt de groep.', 'You watch without a bike: the road follows the group.'), { ms: 8000 });
+      } else if (!sensors.ready) {
+        note(T('Geen trainer verbonden: je staat stil op de weg. Verbind hem met de knop onderaan.',
+          'No trainer connected: you stand still on the road. Connect it with the button below.'), { ms: 6000 });
+      }
       // A guessed FTP, and what the trainer follows: one after the other.
       // A trainer that only measures follows nothing: you shift yourself.
       else {
