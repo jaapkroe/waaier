@@ -322,6 +322,7 @@ func (r *room) seatFor(p *rider) (s *seat, made bool) {
 		return s, false
 	}
 	r.unsit(p)
+	s = nil
 	for _, x := range r.seats {
 		if x.person == p.person {
 			s = x

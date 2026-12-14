@@ -310,3 +310,24 @@ func TestGameLogPrune(t *testing.T) {
 		t.Errorf("left %v", left)
 	}
 }
+
+// A place that is another person's now rides on a seat of that person's,
+// and the old seat keeps what it rode.
+func TestGameLogSeatOfThePerson(t *testing.T) {
+	r := newRoom(newHub(config{}), "ABCD")
+	x := &rider{On: true, person: "x"}
+	r.riders = []*rider{x}
+	now := time.Now()
+	r.logMatch(now)
+	r.listMatch(now.Add(countdown))
+	old := x.st
+	x.pos = []float64{40}
+	r.moves(x)
+	x.pos = []float64{100}
+	r.moves(x)
+	x.person = "z"
+	r.sit(x, now)
+	if x.st == old || x.st.person != "z" || len(r.seats) != 2 || old.by != nil || old.ridden() != 60 {
+		t.Errorf("seats %+v, %+v", old, x.st)
+	}
+}
