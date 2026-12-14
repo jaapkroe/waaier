@@ -330,12 +330,12 @@ try {
   const own = await rider(b, 'Ria', { ftp: 220, color: 6 }, { set, width: 390, height: 844 });
   all.push(own);
   // The key after the #: the browser asks no server for it.
-  const asked = [];
-  own.page.on('request', r => asked.push(r.url()));
+  const urls = [];
+  own.page.on('request', r => urls.push(r.url()));
   await own.page.goto(`http://localhost:${PORT}/c/dinsdag-team#host=${KEY}`);
   await until('Ria hosts', () => peek(own.page, '(app, net) => net.room?.host === net.you && !net.room.stands?.length'));
   assert.equal(await own.page.evaluate(() => location.pathname + location.search + location.hash), '/c/dinsdag-team', 'no key in the address bar');
-  assert.ok(asked.length > 0 && !asked.some(u => u.includes(KEY)), 'nor in any address asked of the server');
+  assert.ok(urls.length > 0 && !urls.some(u => u.includes(KEY)), 'nor in any address asked of the server');
   await own.page.getByRole('button', { name: 'Kies een vaste tijd' }).waitFor();
   const kept = () => own.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.owns') || '{}')['dinsdag-team'] ?? '');
   assert.equal(await kept(), KEY, 'the key kept, once right');
