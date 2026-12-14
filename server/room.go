@@ -272,7 +272,7 @@ type room struct {
 	ownKey string             // ... whose host comes with this key (CLUBS host=), if any
 	when   *when              // ... and its ride each week
 	idle   bool               // ... asleep: nobody there for a while
-	rode   bool               // a ride was started here
+	rode   bool               // a ride of two or more was started here
 	open   bool               // listed for everyone on this server (hub.list), to join without a code
 	named  string             // the route's name, for that list
 	shows  shown              // ... and what it shows of the plan, read once as it comes
@@ -405,7 +405,7 @@ func (r *room) beat(now time.Time) bool {
 	}
 	poked := r.poke.Swap(false)
 	follows, route := r.takeOver()
-	if r.roles(now) || changed || poked || follows || r.dirty {
+	if r.roles(now) || changed || poked || follows || r.dirty && r.spend(now) {
 		r.flush()
 	}
 	if route || r.routeOut {
@@ -982,7 +982,9 @@ func (c *client) handle(m *message) {
 		}
 		r.phase = "ride"
 		r.ride++
-		r.rode = true
+		// A club sleeps long once it had a ride of two at least: one alone
+		// does not keep a name of the app's for eight weeks (sweep).
+		r.rode = r.rode || len(slices.DeleteFunc(slices.Clone(r.riders), func(o *rider) bool { return !o.On || o.Watch })) >= 2
 		// Each one's own level stays, from ride to ride.
 		r.clock = clock{At: time.Now().Add(countdown).UnixMilli(), Run: true, Level: 1, Adj: r.clock.Adj, Own: r.clock.Own}
 		r.sums, r.done = nil, nil
@@ -1036,16 +1038,24 @@ func (c *client) handle(m *message) {
 // message of anyone, 30 a second each, ended in it once: a plan of up to
 // 64 KiB and all, to up to some 60 screens.
 func (r *room) changed() {
-	now := time.Now()
-	r.budget = min(stateBurst, r.budget+now.Sub(r.budgetAt).Seconds()/tick.Seconds())
-	r.budgetAt = now
-	if r.budget < 1 {
+	if !r.spend(time.Now()) {
 		r.dirty = true
 		r.publish() // for the rooms that follow this one, now
 		return
 	}
-	r.budget--
 	r.flush()
+}
+
+// spend: one state to everyone, from the budget, if there is one; the beat
+// that sends a state left waiting spends from it too.
+func (r *room) spend(now time.Time) bool {
+	r.budget = min(stateBurst, r.budget+now.Sub(r.budgetAt).Seconds()/tick.Seconds())
+	r.budgetAt = now
+	if r.budget < 1 {
+		return false
+	}
+	r.budget--
+	return true
 }
 
 // flush: everyone hears the state now.

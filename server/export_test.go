@@ -235,7 +235,7 @@ func TestOwnEndurain(t *testing.T) {
 
 	// Asked too often from one address, or an IPv6 /64, or with too many
 	// under way: 429, and the Endurain is not asked. The server's own
-	// Endurain is not counted.
+	// Endurain is counted apart.
 	from := "198.51.100.7"
 	lim := &endurain{base: fake.URL, open: true, out: out, who: func(*http.Request) string { return from }}
 	tooMany := func(why string) {
@@ -266,15 +266,15 @@ func TestOwnEndurain(t *testing.T) {
 	if s := ask(lim, "https://mine.example.org", key); s != 200 {
 		t.Errorf("another /64: %d", s)
 	}
-	lim.busy = ownBusy
+	lim.mine.n = ownBusy
 	tooMany("too many under way")
-	if lim.busy = 0; ask(lim, "https://mine.example.org", key) != 200 || lim.busy != 0 || len(lim.busyBy) != 0 {
-		t.Errorf("done, yet %d under way", lim.busy)
+	if lim.mine.n = 0; ask(lim, "https://mine.example.org", key) != 200 || lim.mine.n != 0 || len(lim.mine.busyBy) != 0 {
+		t.Errorf("done, yet %d under way", lim.mine.n)
 	}
-	lim.busyBy["2001:db8:1::/56"] = ownIP
+	lim.mine.busyBy["2001:db8:1::/56"] = ownIP
 	from = "2001:db8:1:4::1"
 	tooMany("too many under way of one /56")
-	delete(lim.busyBy, "2001:db8:1::/56")
+	delete(lim.mine.busyBy, "2001:db8:1::/56")
 	// A home with a /56 has more /64s: twice as many for all of them.
 	for i := range ownBurst - 2 {
 		from = fmt.Sprintf("2001:db8:1:%x::1", 0x10+i)
@@ -286,8 +286,19 @@ func TestOwnEndurain(t *testing.T) {
 	tooMany("one /56")
 	// Who has all again is not kept.
 	lim.tidy(time.Now().Add(ownBurst*ownEvery + time.Second))
-	if len(lim.left) != 0 {
-		t.Errorf("kept: %v", lim.left)
+	if len(lim.mine.left) != 0 {
+		t.Errorf("kept: %v", lim.mine.left)
+	}
+	// The server's own is asked with any key of the right form: counted
+	// too, more freely.
+	from = "198.51.100.9"
+	for i := range int(lim.ours.burst) {
+		if s := ask(lim, "", key); s != 200 {
+			t.Fatalf("request %d to the server's own: %d", i, s)
+		}
+	}
+	if n := len(got); ask(lim, "", key) != 429 || len(got) != n {
+		t.Errorf("the server's own Endurain, asked without end")
 	}
 
 	// This machine's own networks are not the internet to it: its public

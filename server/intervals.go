@@ -15,6 +15,8 @@ import (
 type intervals struct {
 	base string // https://intervals.icu; a test sets its own
 	up   *gate
+	who  func(*http.Request) string // the address asking (clientIP)
+	ask  *limit                     // what it asks, with any key of the right form
 }
 
 var (
@@ -29,6 +31,12 @@ func (i *intervals) routes(mux *http.ServeMux) {
 	}
 	if i.up == nil {
 		i.up = newGate(nil)
+	}
+	if i.who == nil {
+		i.who = peer
+	}
+	if i.ask == nil {
+		i.ask = relayLimit()
 	}
 	mux.HandleFunc("GET /api/intervals/check", i.check)
 	mux.HandleFunc("POST /api/intervals/upload", i.upload)
@@ -101,6 +109,11 @@ func (i *intervals) pass(w http.ResponseWriter, r *http.Request, method, path st
 	if !i.keyed(w, r) {
 		return
 	}
+	done := i.ask.let(w, i.who(r))
+	if done == nil {
+		return
+	}
+	defer done()
 	id, key := r.Header.Get("X-Athlete"), r.Header.Get("X-API-Key")
 	req := request(r, method, i.base+"/api/v1/athlete/"+id+path, body)
 	req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("API_KEY:"+key)))

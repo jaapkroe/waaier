@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 )
@@ -26,10 +25,8 @@ type endurain struct {
 	who  func(*http.Request) string // the address asking (clientIP), for the limits on a rider's own
 	up   *gate                      // uploads under way
 
-	mu     sync.Mutex
-	left   map[string]allowance // per address, an IPv6 /64 and its /56: what it may still ask of an Endurain of its own
-	busy   int                  // such requests under way, of everyone,
-	busyBy map[string]int       // ... and of one address, an IPv6 /56
+	mine *limit // requests to a rider's own, of one address and of everyone
+	ours *limit // ... and to the server's own: it too is asked with any key of the right form
 }
 
 // An Endurain a rider names makes this server ask a host it does not know:
@@ -41,11 +38,6 @@ const (
 	ownBusy  = 8                // under way at once, of everyone,
 	ownIP    = 2                // ... and of one address (an IPv6 /56): it does not hold them all
 )
-
-type allowance struct {
-	n  float64
-	at time.Time
-}
 
 var (
 	endurainKey = regexp.MustCompile(`^endurain_[A-Za-z0-9_-]{43}$`)
@@ -163,6 +155,7 @@ func (e *endurain) routes(mux *http.ServeMux) {
 	if e.up == nil {
 		e.up = newGate(e.who)
 	}
+	e.limits()
 	mux.HandleFunc("GET /api/endurain/check", e.check)
 	mux.HandleFunc("POST /api/endurain/upload", e.upload)
 	mux.HandleFunc("GET /api/endurain/jobs/{id}", e.job)
@@ -229,18 +222,21 @@ func (e *endurain) pass(w http.ResponseWriter, r *http.Request, method, path, ki
 			http.Error(w, "not an https address", http.StatusBadRequest)
 			return
 		}
-		ip := e.who(r)
-		if !e.take(ip) {
-			w.Header().Set("Retry-After", "60")
-			http.Error(w, "too many requests to an Endurain of your own", http.StatusTooManyRequests)
+		done := e.mine.let(w, e.who(r))
+		if done == nil {
 			return
 		}
-		defer e.done(ip)
+		defer done()
 	} else if base == "" {
 		http.Error(w, "no Endurain", http.StatusNotFound)
 		return
 	} else {
 		client = toOurs // the key goes to no other host
+		done := e.ours.let(w, e.who(r))
+		if done == nil {
+			return
+		}
+		defer done()
 	}
 	req := request(r, method, base+path, body)
 	req.Header.Set("X-API-Key", key)
@@ -269,64 +265,19 @@ func (e *endurain) pass(w http.ResponseWriter, r *http.Request, method, path, ki
 	io.Copy(w, io.LimitReader(res.Body, 1<<20))
 }
 
-// take counts a request to a rider's own Endurain: false when the address
-// asked too much of late, or too many are under way. Each taken is done.
-func (e *endurain) take(ip string) bool {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	now := time.Now()
-	if e.left == nil {
-		e.left, e.busyBy = map[string]allowance{}, map[string]int{}
-	}
-	one, home := netOf(ip, 32, 64), netOf(ip, 32, 56)
-	a, b := e.fill(one, ownBurst, ownEvery, now), e.fill(home, 2*ownBurst, ownEvery/2, now)
-	if a.n < 1 || b.n < 1 || e.busy >= ownBusy || e.busyBy[home] >= ownIP {
-		return false
-	}
-	e.left[one] = allowance{a.n - 1, now}
-	if home != one {
-		e.left[home] = allowance{b.n - 1, now}
-	}
-	e.busy++
-	e.busyBy[home]++
-	if len(e.left) > 256 {
-		e.forget(now)
-	}
-	return true
-}
-
-// fill: what this address or network may still ask, now.
-func (e *endurain) fill(k string, most float64, every time.Duration, now time.Time) allowance {
-	a, ok := e.left[k]
-	if !ok {
-		return allowance{most, now}
-	}
-	a.n = min(most, a.n+now.Sub(a.at).Seconds()/every.Seconds())
-	e.left[k] = a
-	return a
-}
-
 // tidy, once a minute (hub.tidy): who has all again is not kept.
 func (e *endurain) tidy(now time.Time) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.forget(now)
+	e.limits()
+	e.mine.tidy(now)
+	e.ours.tidy(now)
 }
 
-func (e *endurain) forget(now time.Time) {
-	for k, x := range e.left {
-		if now.Sub(x.at) > ownBurst*ownEvery { // a /56 too: twice as much, twice as fast
-			delete(e.left, k)
-		}
+// limits: what a rider's own Endurain and the server's own may be asked.
+func (e *endurain) limits() {
+	if e.mine == nil {
+		e.mine = &limit{burst: ownBurst, every: ownEvery, busy: ownBusy, busyIP: ownIP}
 	}
-}
-
-func (e *endurain) done(ip string) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.busy--
-	home := netOf(ip, 32, 56)
-	if e.busyBy[home]--; e.busyBy[home] <= 0 {
-		delete(e.busyBy, home)
+	if e.ours == nil {
+		e.ours = relayLimit()
 	}
 }

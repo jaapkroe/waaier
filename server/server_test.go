@@ -1378,10 +1378,15 @@ func TestClubNames(t *testing.T) {
 	if _, v := enter(t, s, "club-nr-0", "", sanne, "Sanne"); v.Code != "unknown" {
 		t.Errorf("gone, yet %s %s", v.T, v.Code)
 	}
-	// One in which nobody rode yet goes after a week and a day asleep; one
-	// that had a ride sleeps on.
+	// One in which nobody rode yet goes after a week and a day asleep, also
+	// when one started a ride alone; one that had a ride of two sleeps on.
+	made[1].say(`{"t":"start"}`)
+	made[1].until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	two, _ := enter(t, s, "club-nr-2", "", lotte, "Lotte")
 	made[2].say(`{"t":"start"}`)
 	made[2].until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	two.say(`{"t":"leave"}`)
+	two.said()
 	for i, name := range []string{"club-nr-1", "club-nr-2"} {
 		made[i+1].say(`{"t":"leave"}`)
 		made[i+1].said()
@@ -2111,6 +2116,16 @@ func TestOneAddressOpensAFewRooms(t *testing.T) {
 	if no := open("198.51.100.8"); no != "" {
 		t.Errorf("the next address: %q", no)
 	}
+	// An IPv4 /24 as a /48: some addresses of one network open no more.
+	for i := range wideRooms {
+		ip := fmt.Sprintf("192.0.2.%d", 10+i/roomsIP)
+		if no := open(ip); no != "" {
+			t.Fatalf("from %s: %s", ip, no)
+		}
+	}
+	if no := open("192.0.2.99"); no != "rooms" {
+		t.Errorf("one more of the /24: %q", no)
+	}
 	for i := range wideRooms {
 		ip := fmt.Sprintf("2001:db8:0:%x::1", i/roomsIP)
 		if no := open(ip); no != "" {
@@ -2177,7 +2192,7 @@ func TestTheStateGoesNotTooOften(t *testing.T) {
 			break
 		}
 	}
-	if most := stateBurst + 2*int(took/tick) + 2; n > most {
+	if most := stateBurst + int(took/tick) + 2; n > most {
 		t.Errorf("%d states for 120 messages in %v; at most %d", n, took, most)
 	}
 }
@@ -2189,7 +2204,7 @@ func TestTheOpenListIsCheap(t *testing.T) {
 	s, h := serve(t)
 	plan := json.RawMessage(`{"mode":"workout","workout":{"name":"Long","steps":[` + strings.Repeat(`{"secs":60,"p":0.9},`, 3000) + `{"secs":60,"p":0.5}]}}`)
 	for i := range maxRooms {
-		r, _ := h.create(fmt.Sprintf("10.0.%d.%d", i/250, i%250))
+		r, _ := h.create(fmt.Sprintf("10.%d.%d.1", i/250, i%250)) // a network each
 		r.mu.Lock()
 		p := &rider{ID: randomHex(4), profile: profile{Name: "Jaap"}, On: true}
 		c := &client{hub: h, out: make(chan []byte, 8), quit: func() {}, room: r, rider: p}

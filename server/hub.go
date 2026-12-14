@@ -9,7 +9,9 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -25,14 +27,19 @@ import (
 const (
 	maxRooms    = 300
 	roomsIP     = 5                // rooms one address (an IPv6 /64) has opened and that are still there, clubs aside,
-	wideRooms   = 20               // ... or one IPv6 /48 (wide)
+	wideRooms   = 20               // ... or one network, an IPv4 /24 or an IPv6 /48
 	maxClubs    = 50               // club rooms stay when empty, so not too many
 	clubsIP     = 5                // ... and one network (netOf: an IPv4 /24, an IPv6 /48) names at most this many of them
 	defRiders   = 16               // riders to a room, unless MAX_RIDERS says otherwise,
 	mostRiders  = 24               // ... up to this: the call connects each to at most 8 (call.js)
 	maxWatchers = 4                // who watch or coach, without a place on the road
 	maxMessage  = 400 << 10        // a long GPX route is the largest
-	maxConnsIP  = 64               // a club in one hall shares one address: 24 riders, each with a second screen, watchers and a tab or two
+	maxConnsIP  = 64               // a club in one hall shares one address: 24 riders, each with a second screen, watchers and a tab or two;
+	homeConns   = 128              // ... an IPv6 /56, a home's,
+	wideConns   = 256              // ... an IPv6 /48 (wide), a home's or a hoster's,
+	maxConns    = 8000             // ... and everyone's, some 35 KiB each when idle: well under the server's memory
+	smallMsg    = 16 << 10         // a message of more, a route, is read only while there is room for it (big)
+	bigBytes    = 64 << 20         // ... of everyone at once
 	maxListed   = 30               // open rides on the list (hub.list),
 	listFor     = time.Second      // ... made at most once in this long, however many ask
 	msgRate     = 30               // messages a second, for one connection
@@ -51,10 +58,11 @@ type hub struct {
 	rooms  map[string]*room // by code, and a club's by its name too
 	clubs  int
 	namers map[string]string // a club named in the app: the network it was named from (an IPv4 /24, an IPv6 /48)
-	conns  map[string]int
-	made   map[string]int // rooms still there, by the address and network that opened them (room.by)
+	conns  map[string]int    // connections, by address (an IPv6 /64), /56 and /48, and "" of everyone
+	big    int               // bytes of large messages coming in now (bigBytes)
+	made   map[string]int    // rooms still there, by the address and network that opened them (room.by)
 	misses map[string][]time.Time
-	also   []func(time.Time) // what else tidy tidies: an own Endurain's allowances
+	also   []func(time.Time) // what else tidy tidies: the relays' allowances (limit)
 
 	lmu     sync.Mutex // the list of open rides, as last made (list): taken before a room's lock
 	listAt  time.Time
@@ -110,7 +118,8 @@ func randomHex(n int) string {
 
 // create makes a room with a code nobody has, for one at this address
 // (netOf, an IPv6 /64). Else why not: "full", there are rooms enough on the
-// server, or "rooms", this address or its /48 has opened enough of them.
+// server, or "rooms", this address or its network (an IPv4 /24, an IPv6
+// /48) has opened enough of them.
 func (h *hub) create(ip string) (*room, string) {
 	h.sweep(time.Now())
 	h.mu.Lock()
@@ -119,7 +128,7 @@ func (h *hub) create(ip string) (*room, string) {
 		return nil, "full"
 	}
 	by := []string{ip}
-	if w := wide(ip); w != ip {
+	if w := netOf(ip, 24, 48); w != ip {
 		by = append(by, w)
 	}
 	if h.made[by[0]] >= roomsIP || len(by) > 1 && h.made[by[1]] >= wideRooms {
@@ -417,22 +426,42 @@ type client struct {
 	mate   *rider // ... a second screen: of this rider (mate.go)
 }
 
+// connsOf: what a connection from ip counts for, and how many of each may be.
+func connsOf(ip string) (keys []string, most []int) {
+	keys, most = []string{"", netOf(ip, 32, 64)}, []int{maxConns, maxConnsIP}
+	for _, n := range [][2]int{{56, homeConns}, {48, wideConns}} {
+		if k := netOf(ip, 32, n[0]); k != keys[len(keys)-1] {
+			keys, most = append(keys, k), append(most, n[1])
+		}
+	}
+	return keys, most
+}
+
 func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
 	ip := netOf(h.clientIP(r), 32, 64)
+	keys, most := connsOf(ip)
 	h.mu.Lock()
-	full := h.conns[ip] >= maxConnsIP
+	full := false
+	for i, k := range keys {
+		full = full || h.conns[k] >= most[i]
+	}
 	if !full {
-		h.conns[ip]++
+		for _, k := range keys {
+			h.conns[k]++
+		}
 	}
 	h.mu.Unlock()
 	if full {
+		w.Header().Set("Retry-After", "30")
 		http.Error(w, "too many connections", http.StatusTooManyRequests)
 		return
 	}
 	defer func() {
 		h.mu.Lock()
-		if h.conns[ip]--; h.conns[ip] <= 0 {
-			delete(h.conns, ip)
+		for _, k := range keys {
+			if h.conns[k]--; h.conns[k] <= 0 {
+				delete(h.conns, k)
+			}
 		}
 		h.mu.Unlock()
 	}()
@@ -484,7 +513,7 @@ func (c *client) timed(ctx context.Context, fn func(context.Context) error) erro
 func (c *client) read(ctx context.Context) {
 	tokens, last := float64(2*msgRate), time.Now()
 	for {
-		_, b, err := c.conn.Read(ctx)
+		b, done, err := c.message(ctx)
 		if err != nil {
 			return
 		}
@@ -492,14 +521,52 @@ func (c *client) read(ctx context.Context) {
 		tokens = min(2*msgRate, tokens+now.Sub(last).Seconds()*msgRate) - 1
 		last = now
 		if tokens < 0 {
+			done()
 			return
 		}
 		var m message
-		if json.Unmarshal(b, &m) != nil {
-			continue
+		if json.Unmarshal(b, &m) == nil {
+			c.handle(&m)
 		}
-		c.handle(&m)
+		done()
 	}
+}
+
+var errBig = errors.New("no room for a large message now")
+
+// message reads the next message: of up to smallMsg at once, a larger one
+// (a route, of up to maxMessage) only while the large ones coming in of
+// everyone have room, else the connection ends (and comes back). done says
+// it is handled.
+func (c *client) message(ctx context.Context) (b []byte, done func(), err error) {
+	_, rd, err := c.conn.Reader(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if b, err = io.ReadAll(io.LimitReader(rd, smallMsg+1)); err != nil || len(b) <= smallMsg {
+		return b, func() {}, err
+	}
+	h := c.hub
+	h.mu.Lock()
+	room := h.big+maxMessage <= bigBytes
+	if room {
+		h.big += maxMessage
+	}
+	h.mu.Unlock()
+	if !room {
+		return nil, nil, errBig
+	}
+	done = func() {
+		h.mu.Lock()
+		h.big -= maxMessage
+		h.mu.Unlock()
+	}
+	rest, err := io.ReadAll(rd) // the read limit ends it past maxMessage
+	if err != nil {
+		done()
+		return nil, nil, err
+	}
+	return append(b, rest...), done, nil
 }
 
 func (c *client) send(v any) { c.raw(mustJSON(v)) }

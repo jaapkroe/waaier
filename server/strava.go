@@ -25,6 +25,8 @@ type strava struct {
 	mu         sync.Mutex
 	wait       map[string]waiting
 	up         *gate
+	who        func(*http.Request) string // the address asking (clientIP)
+	ask        *limit                     // token requests, which carry the app's secret
 }
 
 type waiting struct {
@@ -49,6 +51,12 @@ func (s *strava) routes(mux *http.ServeMux) {
 	}
 	if s.up == nil {
 		s.up = newGate(nil)
+	}
+	if s.who == nil {
+		s.who = peer
+	}
+	if s.ask == nil {
+		s.ask = relayLimit()
 	}
 	mux.HandleFunc("GET /api/strava/start", s.start)
 	mux.HandleFunc("GET /api/strava/back", s.back)
@@ -110,8 +118,11 @@ func (s *strava) back(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	state, code := q.Get("state"), q.Get("code")
 	result := "no"
-	if k := waits(r, state); k != "" && hexHash.MatchString(state) && code != "" && strings.Contains(q.Get("scope"), "activity:write") {
-		if b, status := s.token(url.Values{"grant_type": {"authorization_code"}, "code": {code}}); status == http.StatusOK {
+	ip := s.who(r)
+	if k := waits(r, state); k != "" && hexHash.MatchString(state) && code != "" && strings.Contains(q.Get("scope"), "activity:write") && s.ask.take(ip) {
+		b, status := s.token(url.Values{"grant_type": {"authorization_code"}, "code": {code}})
+		s.ask.done(ip)
+		if status == http.StatusOK {
 			s.tidy()
 			s.mu.Lock()
 			s.wait[k] = waiting{b, time.Now()}
@@ -179,6 +190,11 @@ func (s *strava) refresh(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+	done := s.ask.let(w, s.who(r))
+	if done == nil {
+		return
+	}
+	defer done()
 	b, status := s.token(url.Values{"grant_type": {"refresh_token"}, "refresh_token": {in.Refresh}})
 	if status != http.StatusOK {
 		http.Error(w, "refused", status)

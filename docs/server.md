@@ -67,14 +67,20 @@ same id. The app finds a rider who rode on in a new place by the name in a
 result it keeps. Who is put out is in no result.
 
 Limits: 16 riders to a room (`MAX_RIDERS`, 2 to 24), and 4 who watch; 300
-rooms, of which one address opens 5 that are still there and one IPv6 /48
-20 (clubs aside; past it `error rooms`), 30 messages a second, 6 words or thumbs-up in a row (`say`, `chat`,
+rooms, of which one address opens 5 that are still there and one network
+(an IPv4 /24, an IPv6 /48) 20 (clubs aside; past it `error rooms`), 30
+messages a second (after 60 at once), 6 words or thumbs-up in a row (`say`, `chat`,
 `cheer`) and then one every 2 s, 25 wrong codes in 10 minutes, 64 connections
 from one address (a club in one hall is one address, with a second screen
-for each rider). An IPv6 address counts by its /64, which is one home's or
+for each rider), 128 from one IPv6 /56 and 256 from one /48, and 8000 of
+everyone, some 35 KiB each when idle (past it, a 429). An IPv6 address counts by its /64, which is one home's or
 one phone's, so a new address for each try gets round none of these; and as
 a home or a hoster may have a whole /48, so 65536 /64s, 100 wrong codes from
-one /48 in 10 minutes are guessing too. A `plan` over 64 KiB is ignored: the app
+one /48 in 10 minutes are guessing too. A message is 400 KiB at most (a
+long GPX route is the largest); one of more than 16 KiB is read only while
+those coming in of everyone stay under 64 MiB together. Past any of these,
+or past 30 messages a second, the connection closes, and the app connects
+again. A name is cut to 16 letters. A `plan` over 64 KiB is ignored: the app
 keeps a workout's words within it, 200 of them and 8000 letters together.
 A room keeps 48 who were put out (`out`; past that the
 first put out may come back) and the own level of 96 persons (`adj`; past
@@ -110,8 +116,9 @@ again (`take`).
 Without a key the club is nobody's: who comes first after a restart only
 stands in, and what stays of it (below) nobody changes. A club made in the app is gone
 after a restart, and after eight weeks asleep with nobody coming, or a week
-and a day when nobody rode in it yet: its name is free again (the app says
-so when it is made). The server keeps the network a club was named from (an
+and a day when nobody rode in it yet, two at least (a ride started alone
+does not count): its name is free again (the app says so when it is
+made). The server keeps the network a club was named from (an
 IPv4 /24, an IPv6 /48), not the address, for as long as the club is there. At most 50 clubs, among
 the 300 rooms, those of `CLUBS` too (past 50 they are left out, and the log
 says so); one network names at most 5 (an IPv4 /24, an IPv6 /48: a home has
@@ -361,7 +368,8 @@ off unless you switch it on, and why it is held in: one address (an IPv6
 a check, an upload and its job followed, at most 32), an IPv6 /56, a home's,
 twice that; 8 such requests at most are under way at once, of everyone, and
 2 of one address (an IPv6 /56). Past that the answer is a 429 with
-`Retry-After`; the server's own `ENDURAIN_URL` is not counted. What an
+`Retry-After`; the server's own `ENDURAIN_URL` is counted apart, as the
+relays below. What an
 address may still ask is kept until it has all again, 10 minutes at most.
 An Endurain on the same network as the server goes in as `ENDURAIN_URL`
 instead. A server on an IPv6-only host behind a NAT64 of a prefix of its
@@ -394,9 +402,19 @@ digits, `-` and `_`, a date, a number. A FIT file of 6 MiB at most goes up,
 **Uploads**, to all three, are held in memory while the file comes in and
 goes on. So the key's form (Strava's `Authorization: Bearer`, Endurain's
 `X-API-Key`, intervals.icu's two headers) is checked before the file is
-read; the file must be in within a minute; and 8 uploads at most are under
-way at once, 2 of one address (an IPv6 /64 counts as one). Past that the
-answer is a 429 with `Retry-After`. A connection idle between requests
+read; the file must keep coming: its first bytes within 10 s, then 32 KiB a
+second on average (a ride of an hour, some 200 KB, in 16 s), and all of it
+within a minute; and 8 uploads at most are under way at once, 2 of one
+address (an IPv6 /64 counts as one) or one IPv6 /56, 4 of one /48. Past
+that the answer is a 429 with `Retry-After`.
+
+**The relays** that need no more than a key of the right form to ask a host
+elsewhere are counted per address too, each on its own: Strava's tokens
+(`back`, `refresh`, which carry the app's secret), intervals.icu's four and
+the server's own Endurain. One address (an IPv6 /64) may ask 60 at once and
+then one each 2 s, an IPv6 /56 twice that; 16 are under way at most, of
+everyone, and 8 of one /56. Past that, a 429 with `Retry-After` (on the
+way back from Strava, `/?strava=no`), and the host is not asked. A connection idle between requests
 closes after two minutes. Of the day's workouts the app
 shows the rides only (a `type` that ends in `Ride`, or none): a triathlete's
 run and swim stay out, as does a `.zwo` whose `sportType` is not `bike`.
