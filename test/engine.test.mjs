@@ -63,6 +63,90 @@ test('the rider behind holds the wheel on a quarter less power', () => {
   assert.ok(alone[0].d - alone[1].d > 150, 'without the wheel that power is not enough');
 });
 
+// One already riding: at `v` m/s on `watts`.
+const rolling = (d, v, watts) => Object.assign(new Ride({ ftp: 260, kg: 75, d }), { v, speed: v, alone: v, power: watts });
+
+// A group of five on each other's wheels at 35 km/h, at the watts of the
+// front, and one more 30 m behind it at `from` m/s, on the watts that hold
+// `legs` m/s alone in the wind, for `secs`.
+function catchUp({ from, legs, secs, behind = 30 }) {
+  const v = 35 / 3.6;
+  const group = Array.from({ length: 5 }, (_, i) => rolling(100 + (4 - i) * 2.2, v, powerAt(v, 0, 75)));
+  const me = rolling(100 - behind, from, powerAt(legs, 0, 75));
+  const rs = [...group, me];
+  const seen = { slowest: from, brake: 0, groupSlowest: v, reach: null, past: null, passed: false };
+  let was = from;
+  race(rs, secs, id => powerAt(id < 5 ? v : legs, 0, 75), {
+    act: t => {
+      const last = Math.min(...group.map(r => r.d)), first = Math.max(...group.map(r => r.d));
+      if (seen.reach === null && me.d >= last - BIKE_LEN) seen.reach = t;
+      if (seen.reach !== null && seen.past === null) seen.slowest = Math.min(seen.slowest, me.v);
+      if (seen.past === null && me.d - BIKE_LEN > first) seen.past = t;
+      if (me.d > last) seen.passed = true;
+      seen.brake = Math.max(seen.brake, (was - me.v) / 0.1);
+      was = me.v;
+      seen.groupSlowest = Math.min(seen.groupSlowest, ...group.map(r => r.v));
+    },
+  });
+  return { group, me, rs, ...seen };
+}
+
+test('coming up fast, one rides round a group at once and past it, without braking', () => {
+  const v45 = 45 / 3.6;
+  const fast = catchUp({ from: v45, legs: v45, secs: 30 });
+  assert.ok(fast.slowest > v45 - 0.3, `no slower than ${(fast.slowest * 3.6).toFixed(1)} km/h, from 45`);
+  assert.ok(fast.past - fast.reach < 6, `past the five in ${(fast.past - fast.reach).toFixed(1)} s`);
+  assert.ok(fast.groupSlowest > 35 / 3.6 - 0.1, `the group does not brake for it: ${(fast.groupSlowest * 3.6).toFixed(2)} km/h`);
+  assert.ok(!fast.me.passing && fast.me.d > Math.max(...fast.group.map(r => r.d)) + 20, 'and is away');
+  // Up a climb as well: 20 km/h against 15 at 6%.
+  const v15 = 15 / 3.6, v20 = 20 / 3.6;
+  const [p15, p20] = [v15, v20].map(v => powerAt(v, 0.06, 75));
+  const up = Array.from({ length: 3 }, (_, i) => rolling(100 + (2 - i) * 2.2, v15, p15));
+  const me = rolling(90, v20, p20);
+  let slowest = v20;
+  race([...up, me], 30, id => (id < 3 ? p15 : p20), { grade: 0.06, act: () => { slowest = Math.min(slowest, me.v); } });
+  assert.ok(slowest > v20 - 0.2 && me.d > up[0].d + 10, `up the climb: ${(slowest * 3.6).toFixed(1)} km/h at the slowest`);
+});
+
+test('closing slowly, one gets on the train and stays; clearly harder still comes past', () => {
+  const v = 35 / 3.6;
+  // 0.5 m/s faster, on legs for 0.3 m/s more: on the wheel, easing off, and
+  // there for three minutes.
+  const slow = catchUp({ from: v + 0.5, legs: v + 0.3, secs: 240, behind: 10 });
+  assert.ok(!slow.passed && !slow.me.passing, 'behind the last one');
+  near(slow.me.v, v, 0.05, 'at the speed of the group');
+  near(Math.min(...slow.group.map(r => r.d)) - slow.me.d - BIKE_LEN, 0.5, 0.1, 'half a metre behind it');
+  assert.ok(slow.brake < 0.6, `easing off, ${slow.brake.toFixed(2)} m/s² at most`);
+  // Too fast to ease off, but on legs that do not go faster alone: a touch of
+  // the brakes, and on the wheel all the same.
+  const late = catchUp({ from: v + 2, legs: v + 0.2, secs: 60, behind: 15 });
+  assert.ok(!late.passed && late.brake < 2.5, `on the wheel, braking ${late.brake.toFixed(2)} m/s² at most`);
+  // On the wheel, clearly harder (1 m/s more alone): past the wheel, and the
+  // whole group, in under half a minute.
+  const { group, me, rs } = slow;
+  const hard = powerAt(v + 1, 0, 75);
+  let past = null;
+  race(rs, 40, id => (id < 5 ? powerAt(v, 0, 75) : hard), { act: t => { if (past === null && me.d - BIKE_LEN > Math.max(...group.map(r => r.d))) past = t; } });
+  assert.ok(past !== null && past < 30, `at the front after ${past?.toFixed(1)} s`);
+});
+
+test('the company rides round me as I ride round others: a group of a fixed level comes past, in a line', () => {
+  const me = Object.assign(rolling(200, 9, 150), { ftp: 250, kg: 72 });
+  const company = new Company(['A', 'B', 'C'], { ftp: 250, kg: 72, even: false, wkg: 4, random: seeded(3) });
+  company.bots.forEach((b, i) => Object.assign(b.ride, { d: 150 - i * 2.2, v: 11, speed: 11, alone: 11 }));
+  let slowest = Infinity;
+  for (let t = 0; t < 60; t += 0.1) {
+    const seen = company.seen();
+    company.step(0.1, { effort: 0.6, together: false, me: { id: 'me', d: me.d, v: me.v, off: me.off, pass: me.passing, power: me.power, ftp: me.ftp } });
+    me.step(0.1, { power: 150, grade: 0, others: seen });
+    for (const b of company.bots) if (Math.abs(b.ride.d - me.d) < 10) slowest = Math.min(slowest, b.ride.v);
+  }
+  const at = company.seen().map(o => o.d - me.d);
+  assert.ok(slowest > 10.7, `none brakes for me: ${(slowest * 3.6).toFixed(1)} km/h`);
+  assert.ok(at.every(d => d > 20), `all past ${at.map(Math.round)}`);
+  assert.ok(at[0] - at[1] > BIKE_LEN && at[1] - at[2] > BIKE_LEN && at[0] - at[2] < 6, `and still in a line, on each other's wheels ${at.map(d => d.toFixed(1))}`);
+});
+
 test('equal legs sit on the wheel, pushing goes past and stays past', () => {
   const rs = roll(2);
   race(rs, 120, () => 200);

@@ -33,14 +33,41 @@ So 38% less drag right behind a wheel. Two choices of ours:
 - **A longer line shelters more**: a tenth of the saving for every further
   rider in front, at most three: 38%, 42%, 46%, 49%.
 
-On the wheel you ride at its speed, half a metre behind it. You come past
-when your power, alone in the wind, would go 0.5 m/s faster than the wheel
-for 3 s: the speed your legs would have out in the wind, from where they
-were, so after a start or over a hill it is that of the wheel too, not of a
-steady ride. Holding the wheel at a steady power keeps you there while the
-wheel eases a few per cent; only clearly harder goes past. There is no
-button: ride harder and you take the lead. Ride clearly softer at the front
-and the one behind comes past: that is how you give up the lead.
+On the wheel you ride at its speed, half a metre behind it.
+
+**Coming up to a wheel** you ease off, as anyone does, and the drag alone
+takes about 0.2 m/s off a second: in the wheel at 35 km/h that is 16 N on
+84 kg. From 3 m behind it, where Olds measured the shelter to begin, to the
+half metre, easing off takes away
+
+    √(2 · 0.2 m/s² · 2.5 m) = 1 m/s (3.6 km/h)
+
+Closing slower than that, you catch the train: you ease onto the wheel and
+stay there. With a gap of g metres you close at most
+
+    min(√(2 · 0.2 · (g − 0.5)), 1.2 · (g − 0.5)) m/s
+
+Closing faster, you would have to brake, and nobody does whose power, alone
+in the wind, holds 0.5 m/s more than the wheel: riding free you swing out at
+once, as soon as the wheel is within the 6 m of shelter, and ride past
+without losing speed, past the whole group, while your speed or that power
+stays 0.5 m/s above each one's. Going round you keep a quarter of the
+shelter of who rides beside you or just ahead, at most 10% less drag: a
+little pull, no more. Who goes round behind another who goes round sits on
+that wheel out there, so a group passes in a line. With legs that are not
+faster you brake onto the wheel instead, at most 2 m/s², as when you slot in
+behind one you rode beside. The same holds for the company, and for
+everyone in a group, as each phone moves its own rider.
+
+From the wheel you come past when your power, alone in the wind, would go
+0.5 m/s faster than the wheel for 3 s: the speed your legs would have out
+in the wind, from where they were, so after a start or over a hill it is
+that of the wheel too, not of a steady ride. What easing off onto the wheel
+took was the speed you came with, not your legs: it does not count. Holding
+the wheel at a steady power keeps you there while the wheel eases a few per
+cent; only clearly harder goes past. There is no button: ride harder and you
+take the lead. Ride clearly softer at the front and the one behind comes
+past: that is how you give up the lead.
 
 The company you ride with alone (up to four, picked at random from twelve
 known riders, each with a first letter of its own and none with yours) have
@@ -96,8 +123,8 @@ bike without a smart trainer the meter alone is enough to ride.
   screen says which one you ride.
 - **Bij elkaar blijven** (keep together), always on in a workout and in the
   first 45 s: everyone rides at the average of all legs, so speed tells
-  nothing. Who rides harder than the wheel ahead goes past it, one rider at a
-  time:
+  nothing, and nobody comes up to a wheel faster. Who rides harder than the
+  wheel ahead goes past it, one rider at a time:
 
       your effort > 1.1 · the wheel's effort + 1% FTP (equal effort) or + 3 W, for 3 s
 
