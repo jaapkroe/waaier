@@ -43,10 +43,11 @@ async function token() {
   return { Authorization: 'Bearer ' + t.access };
 }
 
-// Uploads a ride; the activity's id at Strava. Throws 'duplicate', or why not.
-export async function upload(ride) {
+// Uploads a ride, with a few lines about it; the activity's id at Strava.
+// Throws 'duplicate', or why not.
+export async function upload(ride, about = '') {
   const headers = await token();
-  const q = new URLSearchParams({ name: ride.meta.name, id: ride.id });
+  const q = new URLSearchParams({ name: ride.meta.name, id: ride.id, description: about });
   const res = await fetch('/api/strava/upload?' + q, { method: 'POST', headers, body: encode(ride) });
   if (res.status === 401 || res.status === 403) { unlink(); throw new Error('link'); }
   if (!res.ok) throw new Error('Strava ' + res.status);

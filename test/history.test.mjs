@@ -138,3 +138,15 @@ test('the record book as a list by road: laps, climbs, the sprint and finishes',
   assert.deepEqual(list[0].times.map(x => x.id), ['lap', 's'], 'a colon in the name of a GPX');
   assert.deepEqual(roadRecords(undefined), []);
 });
+
+test('a few lines about a ride, for where it is sent: how many rode along, not who', () => {
+  const r = ride(1, Array(600).fill(200), { meta: { name: 'Sweetspot 3×10', road: 'Posbank', partners: ['Sem', 'Fenna'], race: { place: 2, of: 3 } } });
+  const [nl, en] = H.describe(r);
+  assert.equal(nl, `Sweetspot 3×10 op de route Posbank, met 2 anderen. 2e van 3. Gemiddeld 200 W, NP 200 W, TSS ${r.stats.tss}. Gereden met Waaier.`);
+  assert.equal(en, `Sweetspot 3×10 on the Posbank route, with 2 others. 2nd of 3. Average 200 W, NP 200 W, TSS ${r.stats.tss}. Ridden with Waaier.`);
+  assert.ok(!/Sem|Fenna/.test(nl + en));
+  const alone = H.describe(ride(1, Array(60).fill(100), { meta: { name: 'Posbank', road: 'Posbank', est: true, partners: [] } }));
+  assert.deepEqual(alone, ['Posbank. Gemiddeld 100 W, NP 100 W, TSS 0 (FTP geschat). Gereden met Waaier.',
+    'Posbank. Average 100 W, NP 100 W, TSS 0 (FTP estimated). Ridden with Waaier.']);
+  assert.match(H.describe(ride(1, [100], { meta: { name: 'X', partners: ['a'], race: { place: 11, of: 12 } } }))[1], /, with one other\. 11th of 12\./);
+});

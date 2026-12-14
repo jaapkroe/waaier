@@ -43,10 +43,14 @@ de stukken route die je rijdt, onder hun eigen voorwaarden.
 **Google Street View** is een keuze. Kies je het, dan ziet Google je route
 en je IP-adres, onder de voorwaarden van Google.
 
-**Strava en Endurain**: een rit gaat er alleen heen als jij hem verstuurt.
-Je sleutels staan op je toestel; de server geeft ze bij het versturen door en
-bewaart ze niet. Strava’s sleutels houdt hij hooguit vijf minuten vast, tot
-je browser ze ophaalt.
+**Strava, intervals.icu en Endurain**: een rit gaat er alleen heen als jij
+hem verstuurt, of vanzelf na elke rit als je dat kiest. Met zijn naam, en
+naar Strava en intervals.icu een paar regels erbij: de route of training, met
+hoeveel anderen (niet wie), je vermogen en TSS. Je sleutels, en het adres
+van een eigen Endurain, staan op je toestel; de server geeft ze bij het
+versturen door en bewaart ze niet. Strava’s sleutels houdt hij hooguit vijf
+minuten vast, tot je browser ze ophaalt. Is intervals.icu gekoppeld, dan
+haalt de app daar ook je training van vandaag op.
 
 **Geen cookies, geen trackers, geen advertenties.**
 
@@ -90,10 +94,14 @@ stretches of road you ride, under their own terms.
 **Google Street View** is a choice. Chosen, Google sees your route and your
 IP address, under Google's terms.
 
-**Strava and Endurain**: a ride goes there only when you send it. Your keys
-are on your device; the server passes them on when you send and keeps them
-nowhere. Strava's it holds for five minutes at most, until your browser
-picks them up.
+**Strava, intervals.icu and Endurain**: a ride goes there only when you send
+it, or by itself after each ride if you choose so. With its name, and to
+Strava and intervals.icu a few lines about it: the route or workout, with how
+many others (not who), your power and TSS. Your keys, and the address of an
+Endurain of your own, are on your device; the server passes them on when you
+send and keeps them nowhere. Strava's it holds for five minutes at most,
+until your browser picks them up. With intervals.icu connected, the app also
+fetches your workout of today there.
 
 **No cookies, no trackers, no ads.**
 

@@ -7,6 +7,7 @@ import { build, pack, parseGpx, unpack } from '../engine/route.js';
 import { SCHEDULES, next } from '../engine/schedule.js';
 import { fromFile, needsFtp } from '../engine/workfile.js';
 import { WORKOUTS, length, load, watts } from '../engine/workout.js';
+import * as icu from '../intervals.js';
 import { changeMe, leaveRoom } from '../main.js';
 import { net } from '../net.js';
 import { myFtp } from '../session.js';
@@ -176,7 +177,10 @@ export function soloSheet(app, workout) {
 
 // done(workout) with the one picked, or just made.
 export function workoutSheet(app, done) {
+  // Today's workouts on the intervals.icu calendar, asked as the sheet opens.
+  let today = app.config.intervals && icu.linked() ? null : 'off';
   sheet(T('Trainingen', 'Workouts'), (draw, close) => {
+    if (today === null) { today = 'wait'; icu.today().then(l => { today = l; }, e => { today = e.message; }).then(draw); }
     const mine = store.get('workouts') || [];
     const pick = w => { close(); done(plain(w)); };
     const keep = w => store.set('workouts', [w, ...mine]);
@@ -199,20 +203,37 @@ export function workoutSheet(app, done) {
       note(needsFtp(text, f.name) ? T(`${w.name} staat erbij. Het bestand noemt geen FTP: de watts tellen als delen van jouw ${myFtp()} W.`,
         `${w.name} is added. The file names no FTP: its watts count as shares of your ${myFtp()} W.`) : T(`${w.name} staat erbij.`, `${w.name} is added.`), { ms: 6000 });
     } });
+    const yours = w => T(`Eigen versie van ${nameOf(w)} maken`, `Make your own version of ${nameOf(w)}`);
+    const copy = w => () => editor({ name: T(`${nameOf(w)}, mijn versie`, `${nameOf(w)}, my version`), steps: w.steps, about: w.about, ...(w.test ? { test: true } : {}) }, made);
     return [
       planRow(draw, pick),
+      calendar(today, w => row(w, yours(w), copy(w))),
       btn(T('Maak je eigen training', 'Make your own workout'), () => editor(null, made), { ic: 'plus', cls: 'go wide' }),
       mine.length > 0 && h('h3', {}, T('Van jou', 'Yours')),
       mine.map((w, i) => row(w, T(`${nameOf(w)} aanpassen`, `Edit ${nameOf(w)}`),
         () => editor(w, x => { store.set('workouts', x ? mine.map((o, k) => (k === i ? x : o)) : mine.filter((_, k) => k !== i)); draw(); }, true))),
       h('h3', {}, T('Klaar om te rijden', 'Ready to ride')),
-      WORKOUTS.map(w => row(w, T(`Eigen versie van ${nameOf(w)} maken`, `Make your own version of ${nameOf(w)}`),
-        () => editor({ name: T(`${nameOf(w)}, mijn versie`, `${nameOf(w)}, my version`), steps: w.steps, about: w.about, ...(w.test ? { test: true } : {}) }, made))),
+      WORKOUTS.map(w => row(w, yours(w), copy(w))),
       btn(T('Open een bestand: .zwo, .erg of .mrc', 'Open a file: .zwo, .erg or .mrc'), () => file.click(), { cls: 'wide' }), file,
       h('p', { class: 'hint' }, T('Van Zwift, intervals.icu, TrainerRoad en andere. Een training van jou gaat er ook weer uit, als .zwo of voor je Garmin: tik op het potlood.',
         'From Zwift, intervals.icu, TrainerRoad and others. A workout of yours goes out again too, as .zwo or for your Garmin: tap the pencil.')),
     ];
   });
+}
+
+// The workouts on today's intervals.icu calendar, each ready to ride; or why
+// there are none. today: the list, 'wait', 'link', 'away', or 'off'.
+function calendar(today, row) {
+  if (today === 'off') return null;
+  const say = text => h('p', { class: 'hint' }, text);
+  const list = Array.isArray(today) ? today.map(e => ({ e, w: fromFile(e.text, { name: e.name }) })) : [];
+  return [h('h3', {}, T('Vandaag bij intervals.icu', 'Today at intervals.icu')),
+    today === 'wait' ? say(T('Even kijken in je kalender…', 'Looking at your calendar…'))
+      : today === 'link' ? say(T('intervals.icu kent je sleutel niet meer. Koppel het opnieuw bij Instellingen.',
+        'intervals.icu no longer knows your key. Connect it again in Settings.'))
+        : !Array.isArray(today) ? say(T('intervals.icu is nu niet bereikbaar.', 'intervals.icu cannot be reached now.'))
+          : !list.length ? say(T('Vandaag staat er geen training in je kalender.', 'There is no workout on your calendar today.'))
+            : list.map(({ e, w }) => (w ? row(w) : say(T(`${e.name || 'Een training'}: zonder stappen om te rijden.`, `${e.name || 'A workout'}: no steps to ride.`))))];
 }
 
 // A plan of a few weeks: the next workout in it, ready to ride; or one to follow.

@@ -54,8 +54,13 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   after a ramp test, or after a ride whose best 20 minutes say it is higher.
   In My rides: time, distance and work by week and by month, fitness, fatigue
   and form over the weeks, your FTP over time, and your records of power and
-  of each road. To Strava or your own Endurain, or as a FIT file that you
-  import at Garmin Connect (it has no other way in). Rides stay on your device.
+  of each road. To Strava, intervals.icu or your own Endurain, with a tap or by
+  itself after each ride, with a few lines about it (the route or workout, how
+  many rode along, the power and the TSS); or as a FIT file that you put on
+  Strava or import at Garmin Connect yourself (Garmin has no other way in, and
+  there an imported ride does not count for the training load). The workout of
+  today on your intervals.icu calendar is ready to ride. Rides stay on your
+  device.
 
 ## What it runs on
 
@@ -123,8 +128,10 @@ ghcr.io, its `image:` line can take its place.
     cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
     docker compose -f deploy/compose.yaml up -d --build
 
-**Settings.** Street photos, Strava, Endurain, TURN, STUN, Google and the
-rest are optional, in `~/.config/waaier.env` ([the example](deploy/waaier.env.example)).
+**Settings.** Street photos, Strava, Endurain (yours, and with
+`ENDURAIN_OPEN=1` each rider's own), intervals.icu (on unless
+`INTERVALS_ICU=off`), TURN, STUN, Google and the rest are optional, in
+`~/.config/waaier.env` ([the example](deploy/waaier.env.example)).
 With podman, the Strava and TURN secrets are podman secrets ([the
 unit](deploy/waaier.container)); with compose they go in the env file.
 `ORIGINS` is only needed when the app is served from another address than

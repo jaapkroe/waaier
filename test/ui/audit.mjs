@@ -55,7 +55,13 @@ const check = () => {
   return [...new Set(bad)];
 };
 
-const stop = await serve({ ENDURAIN_URL: 'https://endurain.example' });
+const stop = await serve({ ENDURAIN_URL: 'https://endurain.example', ENDURAIN_OPEN: '1' });
+// intervals.icu, played in the browser: a workout on today's calendar, and one without steps.
+const ZWO = Buffer.from('<workout_file><name>Drempel 2×20</name><workout><Warmup Duration="600" PowerLow="0.5" PowerHigh="0.75"/>'
+  + '<SteadyState Duration="1200" Power="0.95"/><SteadyState Duration="300" Power="0.55"/><SteadyState Duration="1200" Power="0.95"/></workout></workout_file>').toString('base64');
+const icu = (route, req) => route.fulfill(new URL(req.url()).pathname.endsWith('/today')
+  ? { contentType: 'application/json', body: JSON.stringify([{ id: 42, name: 'Drempel 2×20', workout_file_base64: ZWO }, { id: 43, name: 'Rustig' }]) }
+  : { status: 200, contentType: 'application/json', body: '{"id":"i7"}' });
 const b = await launch();
 let errors = [];
 for (const [size, [width, height]] of Object.entries(SIZES)) {
@@ -73,7 +79,13 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // The signpost and what is under it, all on the screen: no scrolling to find them.
   if (await page.evaluate(() => [...document.querySelectorAll('.home button')].some(e => e.getBoundingClientRect().bottom > innerHeight + 1))) found.set('below the screen | home', [...(found.get('below the screen | home') || []), size]);
   await tap(/Meedoen/); await see('join'); await page.keyboard.press('Escape');
-  await tap(/Wilhelmina/); await see('me'); await tap('Endurain koppelen'); await see('endurain'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await page.context().route('**/api/intervals/**', icu);
+  await tap(/Wilhelmina/); await see('me'); await tap('Endurain koppelen'); await see('endurain'); await page.keyboard.press('Escape');
+  // intervals.icu linked: its rides go by themselves, its workouts are in the list.
+  await tap('intervals.icu koppelen'); await see('intervals');
+  await page.getByLabel('Atleet-ID').fill('i1'); await page.getByLabel('API-sleutel').fill('k'.repeat(24)); await tap('Koppel intervals.icu');
+  await page.getByRole('button', { name: 'intervals.icu ontkoppelen' }).waitFor(); await see('me-linked'); await page.keyboard.press('Escape');
+  await page.evaluate(async () => (await import('/js/screens/me.js')).stravaSheet()); await see('strava'); await page.keyboard.press('Escape');
   await tap(/Trainer verbinden/); await see('sensors'); await page.keyboard.press('Escape');
   await demo(page);
   // Alone up the Alpe, in its 3D world, with the meter.

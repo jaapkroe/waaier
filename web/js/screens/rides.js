@@ -1,6 +1,6 @@
 // After the ride: the numbers, and where they go. And the rides before it.
 import { encode } from '../engine/fit.js';
-import { EFFORTS, against, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, totals, zoneTimes } from '../engine/history.js';
+import { EFFORTS, against, describe, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, totals, zoneTimes } from '../engine/history.js';
 import { BADGES, earned, ranking, result, roadRecords, streak, update } from '../engine/race.js';
 import { changeMe } from '../main.js';
 import { net } from '../net.js';
@@ -8,12 +8,33 @@ import { myFtp, myMaxHr } from '../session.js';
 import { me, rides, store } from '../store.js';
 import { sensors } from '../ble/sensors.js';
 import * as endurain from '../endurain.js';
-import { connect, linked, upload } from '../strava.js';
-import { endurainSheet } from './me.js';
+import * as icu from '../intervals.js';
+import * as strava from '../strava.js';
+import { auto, endurainSheet, intervalsSheet, stravaSheet } from './me.js';
 import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, lang, note, sheet } from '../ui.js';
 import { ftpSteps, heights, lineGraph, loadLines, powerBars, timeAxis, track, zoneBars } from './graphs.js';
 
 const GARMIN = 'https://connect.garmin.com/app/import-data';
+const STRAVA = 'https://www.strava.com/upload/select';
+// The rides that went by themselves, this time the app is open: once each.
+const sent = new Set();
+// Why a ride did not go, in a few words.
+const whyNot = (code, name) => ({
+  link: T(`Koppel ${name} opnieuw en verstuur dan nog eens.`, `Connect ${name} again, then send once more.`),
+  busy: T(`${name} is nog bezig. Kijk daar over een minuut.`, `${name} is still working. Look there in a minute.`),
+  scope: T('Deze sleutel mag geen ritten toevoegen. Maak er een met ‘Activiteitsbestanden uploaden’.',
+    'This key may not add rides. Make one with ‘Upload activity files’.'),
+  invalid_file: T('Endurain kon dit bestand niet lezen.', 'Endurain could not read this file.'),
+  address: T('Je Endurain is op dit adres niet te bereiken. Kijk het na bij Instellingen.', 'Your Endurain cannot be reached at this address. Check it in Settings.'),
+})[code] || T('Versturen lukt niet. De rit blijft hier bewaard.', 'Sending failed. The ride stays saved here.') + ` (${code})`;
+// a, b or c.
+const or = list => list.flatMap((x, i) => (i ? [i === list.length - 1 ? T(' of ', ' or ') : ', ', x] : [x]));
+// A file's name with the local time, so it is easy to find among the downloads.
+const two = n => String(n).padStart(2, '0');
+const stamp = (t, clock = true) => {
+  const d = new Date(t);
+  return `waaier-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` + (clock ? `-${two(d.getHours())}${two(d.getMinutes())}` : '');
+};
 
 // ---------- the race ----------
 
@@ -250,7 +271,6 @@ export function summary(app, { ride, fresh }) {
   const el = h('section', { class: 'page' });
   const s = ride.stats;
   const m = ride.meta;
-  let sending = '';
   // Who comes in after me: the room still has their times, until the next start.
   const later = () => {
     const r = net.room;
@@ -270,50 +290,42 @@ export function summary(app, { ride, fresh }) {
   }).catch(() => {});
   const est = m.est ? T('geschatte ', 'estimated ') : '';
 
-  const strava = async () => {
-    if (!linked()) { connect(); return; }
-    sending = T('Bezig met versturen…', 'Sending…');
+  // Where the ride may go: each that is linked, with a tap or by itself.
+  // About it, a few lines; Endurain takes none from a key that may only upload.
+  const about = T(...describe(ride));
+  const WAYS = {
+    strava: { name: 'Strava', on: () => !!app.config.strava, linked: strava.linked, up: () => strava.upload(ride, about), link: stravaSheet,
+      at: id => `https://www.strava.com/activities/${id}` },
+    intervals: { name: 'intervals.icu', on: () => !!app.config.intervals && icu.linked(), linked: icu.linked, up: () => icu.upload(ride, about),
+      link: () => intervalsSheet(() => send('intervals')), at: id => `https://intervals.icu/activities/${id}` },
+    endurain: { name: 'Endurain', on: () => !!(app.config.endurain || app.config.ownEndurain), linked: endurain.linked, up: () => endurain.upload(ride),
+      link: () => endurainSheet(app, () => send('endurain')), at: id => `${endurain.base(app.config)}/activity/${id}` },
+  };
+  const busy = {};
+  async function send(x) {
+    const w = WAYS[x];
+    if (!w.linked()) { w.link(); return; }
+    busy[x] = true;
     refresh();
     try {
-      ride.strava = String(await upload(ride));
-      note(T('Staat op Strava.', 'It is on Strava.'));
+      ride[x] = String(await w.up());
     } catch (e) {
-      if (e.message === 'duplicate') { ride.strava = 'yes'; note(T('Deze rit stond al op Strava.', 'This ride was on Strava already.')); }
-      else note(e.message === 'link' ? T('Koppel Strava opnieuw en verstuur dan nog eens.', 'Connect Strava again, then send once more.')
-        : e.message === 'busy' ? T('Strava is nog bezig. Kijk daar over een minuut.', 'Strava is still working. Look there in a minute.')
-        : T('Versturen lukt niet. De rit blijft hier bewaard.', 'Sending failed. The ride stays saved here.') + ` (${e.message})`,
-        { ms: 6000, kind: 'bad' });
+      if (e.message === 'duplicate') ride[x] = 'duplicate';
+      else note(whyNot(e.message, w.name), { ms: 6000, kind: 'bad' });
     }
-    if (ride.strava) await rides.put(ride);
-    sending = '';
-    refresh();
-  };
-  let toEndurain = '';
-  const sendEndurain = async () => {
-    if (!endurain.linked()) { endurainSheet(app, sendEndurain); return; }
-    toEndurain = T('Bezig met versturen…', 'Sending…');
-    refresh();
-    try {
-      ride.endurain = await endurain.upload(ride);
-      note(ride.endurain === 'duplicate' ? T('Deze rit stond al op Endurain.', 'This ride was on Endurain already.') : T('Staat op Endurain.', 'It is on Endurain.'));
-    } catch (e) {
-      const why = { link: T('Koppel Endurain opnieuw en verstuur dan nog eens.', 'Connect Endurain again, then send once more.'),
-        scope: T('Deze sleutel mag geen ritten toevoegen. Maak er een met ‘Activiteitsbestanden uploaden’.', 'This key may not add rides. Make one with ‘Upload activity files’.'),
-        busy: T('Endurain is nog bezig. Kijk daar over een minuut.', 'Endurain is still working. Look there in a minute.'),
-        invalid_file: T('Endurain kon dit bestand niet lezen.', 'Endurain could not read this file.') };
-      note(why[e.message] || T('Versturen lukt niet. De rit blijft hier bewaard.', 'Sending failed. The ride stays saved here.') + ` (${e.message})`, { ms: 6000, kind: 'bad' });
+    if (ride[x]) {
+      note(ride[x] === 'duplicate' ? T(`Deze rit stond al op ${w.name}.`, `This ride was on ${w.name} already.`) : T(`Staat op ${w.name}.`, `It is on ${w.name}.`));
+      await rides.put(ride).catch(() => {});
     }
-    if (ride.endurain) await rides.put(ride);
-    toEndurain = '';
+    busy[x] = false;
     refresh();
-  };
-  // The first way out is the big one.
-  const first = app.config.strava ? 'strava' : app.config.endurain ? 'endurain' : 'garmin';
+  }
+  // The first way out is the big one: one linked, else one the server offers,
+  // else Strava by hand.
+  const first = () => Object.keys(WAYS).find(x => WAYS[x].on() && WAYS[x].linked() && !ride[x])
+    || ['strava', 'endurain'].find(x => WAYS[x].on() && !ride[x]) || (app.config.strava ? '' : 'strava');
 
-  // The name has the local time, so it is easy to find among the downloads.
-  const two = n => String(n).padStart(2, '0');
-  const t = new Date(ride.id);
-  const name = `waaier-${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}-${two(t.getHours())}${two(t.getMinutes())}.fit`;
+  const name = stamp(ride.id) + '.fit';
   const file = new File([encode(ride)], name, { type: 'application/octet-stream' });
   // An iPhone shares any file, and saves to Files that way. Elsewhere a
   // download is the sure way: some browsers on Android say they can share a
@@ -337,10 +349,19 @@ export function summary(app, { ride, fresh }) {
       if (e.name !== 'AbortError' || performance.now() - t0 < 800) download();
     }
   };
-  const garmin = () => {
-    if (apple && shares) { share(); return; }
-    download();
-    window.open(GARMIN, '_blank', 'noopener');
+  // By hand: the file saved, and the page opened where it is put on.
+  const hand = app.config.strava ? ['garmin'] : ['strava', 'garmin'];
+  let site = ''; // the last of these
+  const page = x => ({ strava: [STRAVA, T('uploaden bij Strava', 'upload at Strava')], garmin: [GARMIN, T('importeren bij Garmin', 'import at Garmin')] })[x];
+  const to = x => h('a', { href: page(x)[0], target: '_blank', rel: 'noopener' }, page(x)[1]);
+  const byHand = x => () => {
+    site = x;
+    if (apple && shares) share();
+    else {
+      download();
+      window.open(page(x)[0], '_blank', 'noopener');
+    }
+    refresh();
   };
 
   function refresh() {
@@ -366,32 +387,51 @@ export function summary(app, { ride, fresh }) {
         s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
       h('p', { class: 'hint' }, T('Tik op NP, IF of TSS voor wat het betekent.', 'Tap NP, IF or TSS for what it means.')),
       effortBoard(ride, before), repBoard(ride), zoneBoard(ride, est), roadBoard(ride),
-      h('div', { class: 'send' },
-        app.config.strava && (ride.strava ? h('p', { class: 'done' }, T('Op Strava gezet', 'On Strava'))
-          : btn(sending || (linked() ? T('Zet op Strava', 'Send to Strava') : T('Koppel Strava', 'Connect Strava')), strava,
-          { cls: 'go wide', disabled: !!sending })),
-        app.config.endurain && (ride.endurain ? h('p', { class: 'done' }, T('Op Endurain gezet', 'On Endurain'),
-          ride.endurain !== 'duplicate' && [' · ', h('a', { href: `${app.config.endurain}/activity/${ride.endurain}`, target: '_blank',
-          rel: 'noopener' }, T('bekijk', 'view'))])
-          : btn(toEndurain || (endurain.linked() ? T('Zet op Endurain', 'Send to Endurain') : T('Koppel Endurain', 'Connect Endurain')),
-            sendEndurain, { cls: 'wide' + (first === 'endurain' ? ' go' : ''), disabled: !!toEndurain })),
-        btn(T('Zet op Garmin', 'Send to Garmin'), garmin, { cls: 'wide' + (first === 'garmin' ? ' go' : '') }),
-        h('p', { class: 'hint' }, apple && shares && !saved
-          ? [T('Kies ‘Bewaar in Bestanden’. Open daarna ', 'Choose ‘Save to Files’. Then open '),
-          h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('importeren bij Garmin', 'import at Garmin')), T(' en kies ', ' and pick '),
-          h('b', {}, name), '.']
-          : saved ? [T('Bewaard als ', 'Saved as '), h('b', {}, name),
-            T(', bij je downloads. Kies dat bestand bij ', ', in your downloads. Pick that file at '),
-            h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, T('importeren bij Garmin', 'import at Garmin')), '.']
-            : [T('Bewaart de rit en opent importeren bij Garmin. Kies daar ', 'Saves the ride and opens import at Garmin. There, pick '), h('b', {}, name), '.']),
-        h('p', { class: 'hint' },
-          T('Een geïmporteerde rit telt bij Garmin niet mee voor je trainingsbelasting. Moet dat wel, neem hem dan ook op met je horloge.',
-          'At Garmin an imported ride does not count for your training load. If it should, record it on your watch as well.')),
-        h('div', { class: 'row' },
-          btn(T('Bewaar het FIT-bestand', 'Save the FIT file'), download, { ic: 'download', cls: 'grow' }),
-          shares && btn(T('Deel', 'Share'), share, { ic: 'share', 'aria-label': T('Deel het FIT-bestand', 'Share the FIT file') }))));
+      sendBoard());
   }
+  // Each way out: sent, or a button; a link to the ride where there is one.
+  const way = x => {
+    const w = WAYS[x];
+    if (!w.on()) return null;
+    if (ride[x]) {
+      return h('p', { class: 'done' }, T(`Op ${w.name} gezet`, `On ${w.name}`), /^[\w-]+$/.test(ride[x]) && !['duplicate', 'yes'].includes(ride[x])
+        && [' · ', h('a', { href: w.at(ride[x]), target: '_blank', rel: 'noopener' }, T('bekijk', 'view'))]);
+    }
+    return btn(busy[x] ? T('Bezig met versturen…', 'Sending…') : w.linked() ? T(`Zet op ${w.name}`, `Send to ${w.name}`) : T(`Koppel ${w.name}`, `Connect ${w.name}`),
+      () => send(x), { cls: 'wide' + (first() === x ? ' go' : ''), disabled: !!busy[x] });
+  };
+  const sendBoard = () => {
+    const sites = site ? [to(site)] : hand.map(to);
+    const yourself = [!app.config.strava && h('a', { href: STRAVA, target: '_blank', rel: 'noopener' }, 'strava.com/upload'),
+      !WAYS.intervals.on() && h('a', { href: 'https://intervals.icu', target: '_blank', rel: 'noopener' }, 'intervals.icu'),
+      h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, 'Garmin Connect')].filter(Boolean);
+    return h('div', { class: 'send' },
+      app.config.strava ? way('strava') : btn(T('Zet op Strava', 'Send to Strava'), byHand('strava'), { cls: 'wide' + (first() === 'strava' ? ' go' : '') }),
+      way('intervals'), way('endurain'),
+      btn(T('Zet op Garmin', 'Send to Garmin'), byHand('garmin'), { cls: 'wide' }),
+      h('p', { class: 'hint' }, apple && shares && !saved
+        ? [T('Kies ‘Bewaar in Bestanden’. Open daarna ', 'Choose ‘Save to Files’. Then open '), or(sites), T(' en kies ', ' and pick '), h('b', {}, name), '.']
+        : saved ? [T('Bewaard als ', 'Saved as '), h('b', {}, name), T(', bij je downloads. Kies dat bestand bij ', ', in your downloads. Pick that file at '), or(sites), '.']
+          : hand.length > 1 ? [T('Voor Strava en Garmin bewaart Waaier de rit en opent de pagina om hem op te zetten. Kies daar ',
+            'For Strava and Garmin, Waaier saves the ride and opens the page to put it on. There, pick '), h('b', {}, name), '.']
+            : [T('Bewaart de rit en opent importeren bij Garmin. Kies daar ', 'Saves the ride and opens import at Garmin. There, pick '), h('b', {}, name), '.']),
+      h('p', { class: 'hint' },
+        T('Een geïmporteerde rit telt bij Garmin niet mee voor je trainingsbelasting. Moet dat wel, neem hem dan ook op met je horloge.',
+          'At Garmin an imported ride does not count for your training load. If it should, record it on your watch as well.')),
+      h('div', { class: 'row' },
+        btn(T('Bewaar het FIT-bestand', 'Save the FIT file'), download, { ic: 'download', cls: 'grow' }),
+        shares && btn(T('Deel', 'Share'), share, { ic: 'share', 'aria-label': T('Deel het FIT-bestand', 'Share the FIT file') })),
+      h('p', { class: 'hint' }, T('Zelf kan ook: zet het bestand op ', 'Or yourself: put the file on '), or(yourself), '.'),
+      Object.keys(WAYS).some(x => WAYS[x].on() && WAYS[x].linked() && !auto(x))
+        && h('p', { class: 'hint' }, T('Elke rit vanzelf versturen? Dat kies je bij Instellingen, onder Je ritten.',
+          'Each ride sent by itself? Choose it in Settings, under Your rides.')));
+  };
   refresh();
+  // What was chosen to go by itself goes once, when the ride is new.
+  if (fresh && !sent.has(ride.id)) {
+    sent.add(ride.id);
+    (async () => { for (const x of Object.keys(WAYS)) if (WAYS[x].on() && WAYS[x].linked() && auto(x) && !ride[x]) await send(x); })();
+  }
   return { el, refresh };
 }
 

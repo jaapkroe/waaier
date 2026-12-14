@@ -1,32 +1,54 @@
-// Endurain: each rider's own API key stays on this device. The server passes
-// the file on to the Endurain it knows; Endurain lets no browser send it there.
+// Endurain: each rider's own API key stays on this device, and so does the
+// address of their own Endurain, where the server allows one. The server
+// passes the file on; Endurain lets no browser send it there.
 import { encode } from './engine/fit.js';
 import { store } from './store.js';
 
 export const linked = () => !!store.get('endurain');
-export const unlink = () => store.set('endurain', undefined);
+export const unlink = () => { store.set('endurain', undefined); store.set('endurain.at', undefined); };
+// The rider's own Endurain: '' for the server's.
+export const own = () => store.get('endurain.at') || '';
+// Where the rides go, to link to them there.
+export const base = config => own() || config.endurain || '';
 // The key as Endurain makes it; spaces and line breaks from pasting go.
 export const tidy = text => text.replace(/\s+/g, '');
 export const looksRight = key => /^endurain_[A-Za-z0-9_-]{43}$/.test(key);
+// An address as typed, as the server takes it: https and a name, nothing
+// after it; https:// before a bare name. '' when it will not do.
+export function where(text) {
+  let t = text.trim().replace(/\/+$/, '');
+  if (!/^[a-z]+:\/\//i.test(t)) t = 'https://' + t;
+  try {
+    const u = new URL(t);
+    const ok = u.protocol === 'https:' && !u.port && !u.username && !u.password && u.pathname === '/' && !u.search && !u.hash && /\.[a-z]{2,63}$/i.test(u.hostname);
+    return ok && !/[?#]/.test(t) ? u.origin : '';
+  } catch { return ''; }
+}
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const head = (key, at) => ({ 'X-API-Key': key, ...(at ? { 'X-Endurain': at } : {}) });
 
-// 'ok', 'key' when Endurain does not know it, or 'away' when it cannot be reached.
-export async function link(key) {
-  const res = await fetch('/api/endurain/check', { headers: { 'X-API-Key': key } }).catch(() => null);
+// 'ok', 'key' when Endurain does not know it, 'address' when the server
+// will not go there, or 'away' when it cannot be reached. at: an Endurain of
+// one's own, '' for the server's.
+export async function link(key, at = '') {
+  const res = await fetch('/api/endurain/check', { headers: head(key, at) }).catch(() => null);
   if (!res || res.status >= 500) return 'away';
+  if (res.status === 400) return 'address';
   if (res.status === 401 || res.status === 403) return 'key';
   if (!res.ok) return 'away';
   store.set('endurain', key);
+  store.set('endurain.at', at || undefined);
   return 'ok';
 }
 
 // Sends a ride; the activity's id at Endurain, or 'duplicate' when it was
-// there already. Throws 'link', 'busy', or why not.
+// there already. Throws 'link', 'busy', 'address', or why not.
 export async function upload(ride) {
-  const headers = { 'X-API-Key': store.get('endurain') };
-  if (!headers['X-API-Key']) throw new Error('link');
+  if (!linked()) throw new Error('link');
+  const headers = head(store.get('endurain'), own());
   const res = await fetch('/api/endurain/upload?id=' + ride.id, { method: 'POST', headers, body: encode(ride) });
   if (res.status === 401) { unlink(); throw new Error('link'); }
+  if (res.status === 400 && own()) throw new Error('address');
   if (res.status === 403) throw new Error('scope');
   if (res.status === 409 || res.status === 429) throw new Error('busy');
   if (!res.ok) throw new Error('Endurain ' + res.status);

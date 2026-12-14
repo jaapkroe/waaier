@@ -129,3 +129,20 @@ export function powerRecords(rides, until = Infinity) {
   }
   return out;
 }
+
+// A few lines about a ride, for where it is sent: [Dutch, English]. The
+// route or workout, how many rode along but not who (anyone may read them
+// there), the place in a race, and the numbers.
+export function describe({ meta: m, stats: s }) {
+  const road = m.road && m.road !== m.name ? m.road : '';
+  const n = m.partners?.length || 0;
+  const race = m.race?.place > 0 && m.race.of > 1 ? m.race : null;
+  const est = m.est ? [' (FTP geschat)', ' (FTP estimated)'] : ['', ''];
+  const th = x => (Math.floor(x / 10) % 10 === 1 ? 'th' : ['th', 'st', 'nd', 'rd'][x % 10] || 'th');
+  return [
+    [`${m.name}${road ? ` op de route ${road}` : ''}${n ? `, met ${n === 1 ? 'één ander' : `${n} anderen`}` : ''}.`,
+      race && `${race.place}e van ${race.of}.`, `Gemiddeld ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[0]}.`, 'Gereden met Waaier.'],
+    [`${m.name}${road ? ` on the ${road} route` : ''}${n ? `, with ${n === 1 ? 'one other' : `${n} others`}` : ''}.`,
+      race && `${race.place}${th(race.place)} of ${race.of}.`, `Average ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[1]}.`, 'Ridden with Waaier.'],
+  ].map(x => x.filter(Boolean).join(' '));
+}

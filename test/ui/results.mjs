@@ -1,7 +1,10 @@
 // After a ride: the FIT file saved and shared, also where sharing is refused,
-// and Endurain, played by a small server: connect with a key, send, send again.
-// The numbers of a ride, an FTP to take, and the rides before: by week, fitness
-// and form, the FTP over time, the records.
+// and Endurain, played by a small server: connect with a key, the ride sent by
+// itself, sent again. Endurain of one's own; intervals.icu, played in the
+// browser: connect, send with a few lines, today's workout from its calendar.
+// Strava first, by hand where the server has no link. The numbers of a ride,
+// an FTP to take, and the rides before: by week, fitness and form, the FTP
+// over time, the records.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
@@ -33,7 +36,7 @@ const fake = createServer((req, res) => {
 });
 await new Promise(r => fake.listen(18112, '127.0.0.1', r));
 const BASE = 'http://127.0.0.1:18112';
-const stop = await serve({ ENDURAIN_URL: BASE });
+const stop = await serve({ ENDURAIN_URL: BASE, ENDURAIN_OPEN: '1' });
 const b = await launch();
 try {
   const r = await rider(b, 'Jaap', { ftp: 250 });
@@ -51,20 +54,22 @@ try {
   await press('Koppel Endurain');
   await page.getByText('Endurain kent deze sleutel niet').waitFor();
   await field.fill(' ' + KEY.slice(0, 20) + '\n' + KEY.slice(20) + ' ');
+  const itself = page.getByRole('switch', { name: /^Elke rit vanzelf naar Endurain/ });
+  assert.equal(await itself.getAttribute('aria-checked'), 'true', 'each ride by itself, unless chosen otherwise');
   await press('Koppel Endurain');
   await page.getByRole('button', { name: 'Endurain ontkoppelen' }).waitFor();
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.endurain'))), KEY, 'pasted with a break, kept whole');
+  assert.equal(await itself.getAttribute('aria-checked'), 'true', 'and so in the settings');
   console.log('ok  Endurain connected with a key; a wrong one is told apart');
   await page.keyboard.press('Escape');
 
-  // A short ride, then to Endurain.
+  // A short ride: on Endurain by itself, without a tap.
   await demo(page);
   await page.getByRole('button', { name: /^Alleen rijden/ }).click();
   await press('Start');
   await sleep(33000); // a ride is kept from 30 seconds on
   await press('Stop');
   await press(/Stop en bewaar/);
-  await press('Zet op Endurain');
   const done = page.locator('.done', { hasText: 'Op Endurain gezet' });
   await done.waitFor({ timeout: 15000 }).catch(async e => { await page.screenshot({ path: '/tmp/endurain-fail.png' }); console.log(seen.map(x => [x.method, x.url, x.key?.slice(0, 12)]), r.errors); throw e; });
   assert.equal(await done.getByRole('link', { name: 'bekijk' }).getAttribute('href'), `${BASE}/activity/7c9e6679-7425-40de-944b-e07fc1f90ae7`);
@@ -75,7 +80,8 @@ try {
   assert.ok(text.includes('name="file"; filename="waaier-') && text.includes('.FIT'), 'the FIT file, as the field Endurain reads');
   const name = await page.locator('h1').textContent();
   assert.ok(up.body.includes(Buffer.from(name + '\0')), `the ride's name "${name}" is in the file`);
-  console.log('ok  a ride sent to Endurain, followed until it is there, with a link to it');
+  assert.equal(seen.filter(x => x.url === '/api/v1/activities/upload').length, 1, 'once');
+  console.log('ok  a ride sent to Endurain by itself, followed until it is there, with a link to it');
 
   // Sent again: Endurain sees the same Idempotency-Key and makes nothing new.
   const again = await page.evaluate(async () => { const { rides } = await import('/js/store.js'); const [ride] = await rides.all(); return (await import('/js/endurain.js')).upload(ride).catch(e => 'error ' + e.message); });
@@ -106,6 +112,18 @@ try {
   const bytes = await (await import('node:fs/promises')).readFile(await file.path());
   assert.equal(bytes.subarray(8, 12).toString(), '.FIT');
   await page.getByText(/^Bewaard als waaier-/).waitFor();
+  // Without Strava on the server, Strava by hand comes first: the file saved,
+  // and its upload page opened.
+  assert.deepEqual(await page.locator('.send > button.btn').allInnerTexts(), ['Zet op Strava', 'Zet op Garmin'], 'Endurain has it already');
+  assert.equal(await page.locator('.send button.go').innerText(), 'Zet op Strava');
+  await page.getByText('Zelf kan ook: zet het bestand op strava.com/upload, intervals.icu of Garmin Connect.').waitFor();
+  await page.context().route('https://www.strava.com/**', r => r.fulfill({ body: 'Strava' }));
+  const [toStrava, stravaPage] = await Promise.all([page.waitForEvent('download'), page.context().waitForEvent('page'), page.getByRole('button', { name: 'Zet op Strava' }).click()]);
+  assert.equal(toStrava.suggestedFilename(), file.suggestedFilename());
+  await stravaPage.waitForLoadState();
+  assert.equal(stravaPage.url(), 'https://www.strava.com/upload/select');
+  await stravaPage.close();
+  await page.getByText(/Kies dat bestand bij uploaden bij Strava\.$/).waitFor();
   await page.context().route('https://connect.garmin.com/**', r => r.fulfill({ body: 'Garmin' }));
   const [second, garmin] = await Promise.all([page.waitForEvent('download'), page.context().waitForEvent('page'), page.getByRole('button', { name: 'Zet op Garmin' }).click()]);
   assert.equal(second.suggestedFilename(), file.suggestedFilename());
@@ -114,7 +132,88 @@ try {
   await garmin.close();
   const [plain] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Bewaar het FIT-bestand' }).click()]);
   assert.equal(plain.suggestedFilename(), file.suggestedFilename());
-  console.log('ok  the FIT file is saved where sharing is refused; Garmin gets the file and its import page');
+  console.log('ok  the FIT file is saved where sharing is refused; Strava by hand first, then Garmin, each gets the file and its page');
+
+  // intervals.icu, played in the browser: the server's part is a Go test.
+  const icu = [];
+  const zwo = '<workout_file><name>Drempel 2×20</name><workout><Warmup Duration="600" PowerLow="0.5" PowerHigh="0.75"/>'
+    + '<SteadyState Duration="1200" Power="0.95"/><SteadyState Duration="300" Power="0.55"/><SteadyState Duration="1200" Power="0.95"/></workout></workout_file>';
+  await page.context().route('**/api/intervals/**', (route, req) => {
+    const u = new URL(req.url());
+    icu.push({ path: u.pathname, q: u.searchParams, id: req.headers()['x-athlete'], key: req.headers()['x-api-key'], body: req.postDataBuffer() });
+    if (req.headers()['x-api-key'] !== 'k'.repeat(24)) return route.fulfill({ status: 401, body: 'no' });
+    if (u.pathname.endsWith('/check')) return route.fulfill({ status: 200, body: '' });
+    if (u.pathname.endsWith('/upload')) return route.fulfill({ status: 201, contentType: 'application/json', body: '{"id":"i77"}' });
+    if (u.pathname.endsWith('/today')) {
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 42, name: 'Drempel 2×20', workout_file_base64: Buffer.from(zwo).toString('base64') },
+        { id: 43, name: 'Rustig', workout_file_base64: '' }]) });
+    }
+    return route.fulfill({ status: 200, contentType: 'text/plain', body: '<workout_file><name>Rustig</name></workout_file>' });
+  });
+  await page.evaluate(async () => (await import('/js/main.js')).app.go('home'));
+  await page.locator('.me-btn').click();
+  await page.getByRole('button', { name: 'intervals.icu koppelen' }).click();
+  await page.getByLabel('Atleet-ID').fill(' 12345 ');
+  await page.getByLabel('API-sleutel').fill('k'.repeat(24));
+  await page.getByRole('switch', { name: /^Elke rit vanzelf naar intervals\.icu/ }).click();
+  await press('Koppel intervals.icu');
+  await page.getByRole('button', { name: 'intervals.icu ontkoppelen' }).waitFor();
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.intervals'))), { id: 'i12345', key: 'k'.repeat(24) });
+  await page.getByText('Is intervals.icu gekoppeld, dan haalt Trainingen daar je training van vandaag op.').waitFor();
+  await page.keyboard.press('Escape');
+  // Not chosen to go by itself: a tap sends it, with its name and a few lines.
+  await page.evaluate(async () => { const { rides } = await import('/js/store.js'); (await import('/js/main.js')).app.go('summary', { ride: (await rides.all())[0], fresh: true }); });
+  await page.getByText('Elke rit vanzelf versturen? Dat kies je bij Instellingen, onder Je ritten.').waitFor();
+  assert.equal(await page.locator('.send button.go').innerText(), 'Zet op intervals.icu', 'a linked one first');
+  await press('Zet op intervals.icu');
+  const atIcu = page.locator('.done', { hasText: 'Op intervals.icu gezet' });
+  await atIcu.waitFor();
+  assert.equal(await atIcu.getByRole('link', { name: 'bekijk' }).getAttribute('href'), 'https://intervals.icu/activities/i77');
+  const sentIcu = icu.find(x => x.path === '/api/intervals/upload');
+  assert.equal(sentIcu.id, 'i12345');
+  assert.equal(sentIcu.q.get('name'), name);
+  assert.match(sentIcu.q.get('description'), /^.+\. Gemiddeld \d+ W, NP \d+ W, TSS \d+\. Gereden met Waaier\.$/);
+  assert.equal(sentIcu.body.subarray(8, 12).toString(), '.FIT');
+  assert.equal(await page.evaluate(async () => (await (await import('/js/store.js')).rides.all())[0].intervals), 'i77', 'kept with the ride');
+  console.log('ok  intervals.icu connected with its id and key; a ride sent with a tap, its name and a few lines, and a link to it');
+
+  // Today's workout on its calendar, ready to ride; one without steps said so.
+  await page.evaluate(async () => (await import('/js/main.js')).app.go('home'));
+  await page.getByRole('button', { name: /^Alleen rijden/ }).click();
+  await page.getByRole('radio', { name: 'Training' }).click();
+  await page.getByRole('dialog', { name: 'Alleen rijden' }).getByRole('button', { name: /Wijzig/ }).first().click();
+  const list = page.getByRole('dialog', { name: 'Trainingen' });
+  await list.getByRole('heading', { name: 'Vandaag bij intervals.icu' }).waitFor();
+  await list.getByText('Rustig: zonder stappen om te rijden.').waitFor();
+  assert.match(icu.find(x => x.path === '/api/intervals/today').q.get('day'), /^\d{4}-\d\d-\d\d$/);
+  await list.getByRole('button', { name: /^Drempel 2×20\s+55:00/ }).click();
+  await page.getByRole('dialog', { name: 'Alleen rijden' }).getByText('Drempel 2×20').first().waitFor();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.workout.name), 'Drempel 2×20');
+  await page.keyboard.press('Escape');
+  console.log('ok  today\'s workout from the intervals.icu calendar, ready to ride');
+
+  // An Endurain of one's own, where the server allows it: the address goes
+  // along with the key; one that will not do is said so.
+  await page.evaluate(async () => (await import('/js/main.js')).app.go('home'));
+  await page.locator('.me-btn').click();
+  await page.getByRole('button', { name: 'Endurain koppelen' }).click(); // unlinked above, as revoked
+  const addr = page.getByLabel('Adres van je Endurain');
+  await page.getByText(`Leeg: die van deze server, ${BASE}.`).waitFor();
+  await addr.fill('http://thuis.example.org:8080');
+  await page.getByLabel('API-sleutel').fill(KEY);
+  await press('Koppel Endurain');
+  await page.getByText('Dit adres kan Waaier niet gebruiken.', { exact: false }).waitFor();
+  let asked = '';
+  await page.context().route('**/api/endurain/check', (route, req) => { asked = req.headers()['x-endurain']; route.fulfill({ status: 200, body: '{}' }); });
+  await addr.fill('Endurain.Thuis.example.org/');
+  assert.equal(await page.getByRole('link', { name: 'Beveiliging in je Endurain' }).getAttribute('href'), 'https://endurain.thuis.example.org/settings/security');
+  await press('Koppel Endurain');
+  await page.getByRole('button', { name: 'Endurain ontkoppelen' }).waitFor();
+  assert.equal(asked, 'https://endurain.thuis.example.org');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.endurain.at'))), 'https://endurain.thuis.example.org');
+  await page.context().unroute('**/api/endurain/check');
+  await page.keyboard.press('Escape');
+  console.log('ok  an Endurain of one\'s own: its address goes along, one that will not do is told');
   assert.deepEqual(r.errors, []);
 
   // The numbers of a workout just ridden: power, heart and legs on one time,
@@ -217,6 +316,7 @@ try {
   await jp.getByText('Je FTP staat nu op 255 W.').waitFor();
   assert.equal(JSON.parse(await jp.evaluate(() => localStorage.getItem('waaier.me'))).map, 340, 'and its best minute');
   console.log('ok  a ramp test gives its FTP, taken once');
+
   assert.deepEqual(j.errors, []);
 } finally {
   await b.close();
