@@ -134,6 +134,28 @@ try {
   await shot(c, 'chat-tablet');
   await c.page.keyboard.press('Escape');
   console.log('ok  a thumbs-up and a word among the riders');
+  // Eight on the road: on Sanne's phone sideways and Bram's laptop the
+  // tiles go on a row below, none out of sight, their own too.
+  const more = [];
+  for (let i = 1; i <= 5; i++) more.push(await new Promise((ok, no) => {
+    const w = new WebSocket(URL.replace(/^http/, 'ws') + 'ws');
+    w.onopen = () => w.send(JSON.stringify({ t: 'join', code, person: String(i).padStart(32, '0'), rider: { name: 'Renner ' + i, ftp: 200 } }));
+    w.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'joined') ok(w); if (m.t === 'error') no(new Error(m.code)); };
+  }));
+  const lines = r => r.page.evaluate(() => {
+    const f = document.querySelector('.faces').getBoundingClientRect();
+    const ts = [...document.querySelectorAll('.faces .tile')].map(t => t.getBoundingClientRect());
+    const seen = ts.length === 8 && !!document.querySelector('.faces .tile.mine') && ts.every(t => t.left >= Math.max(f.left, 0) - 1 && t.right <= Math.min(f.right, innerWidth) + 1 && t.bottom <= f.bottom + 1);
+    return seen ? new Set(ts.map(t => Math.round(t.top))).size : 0;
+  });
+  for (const r of all) await until(`${r.name}: all eight in sight`, async () => (await lines(r)) > 0);
+  assert.ok((await lines(s)) > 1, 'sideways, on a row below');
+  await shot(s, 'eight-sideways');
+  await shot(c, 'eight-tablet');
+  for (const w of more) w.send(JSON.stringify({ t: 'leave' }));
+  await until('the five gone', () => peek(a.page, '(app, net) => net.room.riders.length === 3'));
+  for (const w of more) w.close();
+  console.log('ok  eight riders: on a phone, sideways and on a laptop every tile in sight');
   await s.page.getByRole('button', { name: 'Extra doelen' }).click();
   // The threshold chosen before there is a ceiling, and kept: the first + is of it.
   const lt = () => peek(s.page, '(app, net) => net.room.clock.lt || 0');

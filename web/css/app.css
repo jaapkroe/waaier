@@ -269,8 +269,9 @@ a.btn { text-decoration: none; }
 .shelter:empty, .count:empty { display: none; }
 .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; font-weight: 800; color: #fff; background: rgba(20, 48, 61, .35); }
 
-/* The riders: small, in one row; more than fit, it scrolls. */
-.faces { grid-area: faces; z-index: 2; display: flex; gap: 6px; min-width: 0; padding: calc(6px + var(--t)) 8px 0; overflow-x: auto; scrollbar-width: none; }
+/* The riders: small, side by side; more than fit go on a row below, so
+   none is out of sight (sideways, on a tablet, on a laptop). */
+.faces { grid-area: faces; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; padding: calc(6px + var(--t)) 8px 0; overflow-x: auto; scrollbar-width: none; }
 .faces:empty { display: none; }
 .tile { flex: none; display: flex; align-items: center; gap: 5px; height: 44px; min-width: 58px; max-width: 150px; padding: 3px 8px 3px 3px; border-radius: 22px; background: var(--glass); border: 2px solid transparent; overflow: hidden; }
 .tile.first { border-color: var(--lead); }
@@ -305,6 +306,9 @@ a.btn { text-decoration: none; }
 }
 @media (max-width: 520px) and (orientation: portrait) and (min-height: 700px) { .many .faces { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 360px) { .shot { width: 30px; height: 30px; } .tile { gap: 4px; } .faces { gap: 4px; padding-inline: 6px; } }
+/* Wider, with the height for it, the picture larger; a phone sideways
+   keeps its height for the road: a tap on a tile shows the picture large. */
+@media (min-width: 521px) and (min-height: 501px) { .tile { height: 50px; } .shot { width: 40px; height: 40px; } }
 
 /* The numbers, the plan and the buttons: one light pane over the picture. */
 .dash, .plan, .controls { z-index: 2; background: var(--glass); }
