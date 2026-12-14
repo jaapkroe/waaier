@@ -202,6 +202,12 @@ test('company of a fixed level rides its own pace: hang on, or be dropped', () =
   assert.ok(away.every(g => g > 300), `a whole W/kg below: dropped, and they do not wait ${away.map(Math.round)}`);
   const slow = withCompany(2, { wkg: 2, watts: () => 3 * 72, secs: 600 });
   assert.ok(slow.company.seen().every(o => slow.me.d - o.d > 300), 'above them: away, and they do not chase');
+  // 5 W/kg with an FTP of 120 W at 75 kg: 375 W, more than three times my FTP.
+  for (const wkg of [4.5, 5]) {
+    const strong = new Company(['A', 'B'], { ftp: 120, kg: 75, even: false, wkg, random: seeded(5) });
+    for (let i = 0; i < 600; i++) strong.step(0.1, { effort: 0.6, together: false, me: { id: 'me', d: 0, v: 0, power: 0, ftp: 120 } });
+    for (const o of strong.seen()) near(o.power / (wkg * 75), 1, 0.07, `${wkg} W/kg as chosen, whatever my FTP`);
+  }
 });
 
 test('two who attack at once do not stay side by side', () => {

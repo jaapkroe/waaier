@@ -82,8 +82,8 @@ export class Company {
       const fixed = this.wkg > 0;
       const wait = fixed ? 0 : Math.max(0, ahead - 15) * 0.02;
       const chase = together || fixed ? 0 : clamp((-ahead - 20) * 0.005, 0, 0.15);
-      const base = fixed ? (this.wkg * b.ride.kg) / b.ride.ftp : effort;
-      const mine = clamp(base * (1 + b.mood) - wait + chase, 0.2, 2.5);
+      // A fixed level in its watts, whatever my FTP: no cap of mine on it.
+      const mine = fixed ? ((this.wkg * b.ride.kg) / b.ride.ftp) * (1 + b.mood) : clamp(effort * (1 + b.mood) - wait + chase, 0.2, 2.5);
       // Legs a little faster the harder it goes: 85 rpm at 60%, 95 at 140%.
       b.cadence += (clamp(78 + 12 * mine + b.spin, 70, 115) - b.cadence) * Math.min(1, dt / 3);
       b.ride.together = together;

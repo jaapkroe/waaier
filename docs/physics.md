@@ -61,7 +61,9 @@ behind you, 0.5% harder a metre, at most 15%. Their legs turn at
 Or the company rides **a fixed level** you choose, 1.5 to 5 W/kg of your
 weight (in a workout it rides the step): a group at its own pace, with the
 same moods, that neither waits nor chases. Hang on in the wheel, or be
-dropped.
+dropped. That level is ridden in watts, level × your weight, whatever your
+FTP: 5 W/kg is 375 W at 75 kg, also when your FTP is 150 W. Company at your
+effort rides between 20% and 250% of FTP.
 
 A rider stands on the pedals above 150% of their FTP and sits down again
 below 130%. A trainer that gives no cadence turns the legs at 85 rpm while it
