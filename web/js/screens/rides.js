@@ -577,8 +577,9 @@ function restore(app, text, here, done) {
       b.at > 0 && T(`, bewaard op ${fmt.date(b.at)}`, `, kept on ${fmt.date(b.at)}`), '. ',
       h('b', {}, add.length ? T(`Nieuw hier: ${rideCount(add.length)}.`, `New here: ${rideCount(add.length)}.`) : T('Ze staan hier allemaal al.', 'They are all here already.'))),
     toggle(T('Ook je instellingen', 'Your settings too'), T('Naam, gewicht, FTP, hartslag en hoe je rijdt. Uit: alleen wat hier nog niet is ingesteld. '
-      + 'Eigen trainingen, routes en records komen er altijd bij.',
-    'Name, weight, FTP, heart rate and how you ride. Off: only what is not set here yet. Own workouts, routes and records always join.'), all, v => { all = v; draw(); }),
+      + 'Eigen trainingen, routes, records en clubs komen er altijd bij. Straatfoto’s en elke rit vanzelf versturen kies je op elk apparaat zelf.',
+    'Name, weight, FTP, heart rate and how you ride. Off: only what is not set here yet. Own workouts, routes, records and clubs always join. '
+      + 'Street photos and sending each ride by itself you choose on each device.'), all, v => { all = v; draw(); }),
     btn(T('Zet ze erbij', 'Add them'), async () => {
       try { await rides.putAll([...add, ...marked]); } catch {
         note(T('Bewaren lukt niet. Is het apparaat vol?', 'Saving failed. Is the device full?'), { kind: 'bad', ms: 5000 });

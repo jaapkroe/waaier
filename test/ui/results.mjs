@@ -408,6 +408,21 @@ try {
   await np.getByRole('button', { name: 'Zet ze erbij' }).click();
   await np.getByText('Er was niets nieuws.').waitFor();
   assert.equal(await np.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length), count);
+  // A file made to break the app: a ride whose records are no list, a
+  // colour of no kind, a prototype of its own, a workout that is none.
+  const one = kept.rides[0];
+  const bad = JSON.stringify({ ...kept, rides: [{ ...one, id: one.id + 1, meta: { ...one.meta, records: {}, race: { place: 'x' } } }],
+    settings: { me: { color: 'x', name: 'Kwaad' }, workouts: [null] } }).replace('"color":"x"', '"color":"x","__proto__":{"evil":1}');
+  await np.locator('input[type=file]').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(bad) });
+  await np.getByRole('switch', { name: /^Ook je instellingen/ }).click();
+  await np.getByRole('button', { name: 'Zet ze erbij' }).click();
+  await np.getByText('1 rit erbij.').waitFor();
+  await np.locator('.list-row').nth(count).waitFor();
+  assert.equal(await np.getByRole('heading', { name: 'Mijn ritten' }).count(), 1, 'My rides still drawn');
+  assert.deepEqual(await np.evaluate(async () => {
+    const { me } = await import('/js/store.js');
+    return [me.name, typeof me.color, Object.getPrototypeOf(me) === Object.prototype, 'evil' in me];
+  }), ['Kwaad', 'number', true, false]);
   console.log(`ok  all ${count} rides in one file and as FIT files; back on a device without rides with the settings, and none twice`);
   assert.deepEqual([...j.errors, ...n.errors], []);
 } finally {

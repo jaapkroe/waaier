@@ -85,7 +85,8 @@ haalt de app daar ook je fietstraining van vandaag op.
 toestel. Je sleutels gaan er niet in mee, en ook niet wat je browser in een
 groep is: zijn willekeurige nummer, de sleutel van een club waarvan je host
 bent, je plek, een tweede scherm. Een ander toestel met een kopie zou daar
-dezelfde persoon zijn, met dezelfde rol.
+dezelfde persoon zijn, met dezelfde rol. Ook niet of je straatfoto’s wilt,
+of elke rit vanzelf wilt versturen: dat kies je op elk toestel zelf.
 
 **Geen cookies** (maar die ene bij het koppelen van Strava), **geen
 trackers, geen advertenties.**
@@ -173,7 +174,8 @@ fetches your bike workout of today there.
 device. Your keys do not go in it, nor what your browser is in a group: its
 random number, the key of a club you host, your place, a second screen.
 Another device with a copy would be the same person there, with the same
-role.
+role. Nor whether you want street photos, or each ride sent by itself: you
+choose that on each device.
 
 **No cookies** (but that one when you link Strava), **no trackers, no
 ads.**

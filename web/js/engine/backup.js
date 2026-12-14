@@ -4,6 +4,8 @@
 // began.
 import { validClub } from './club.js';
 import { stats } from './recorder.js';
+import { unpack } from './route.js';
+import { LEVELS, valid } from './workout.js';
 
 // What a backup takes of the settings. Never a key or a token of a link
 // (Strava, Endurain, intervals.icu), nor a ride under way; nor what this
@@ -11,8 +13,10 @@ import { stats } from './recorder.js';
 // key and a second screen's are the tab's. Another device with a copy
 // would be the same person there, with the same roles. The clubs ridden
 // with are their names and weekly times only, as anyone with the link has.
+// Nor what sends something to another by itself, chosen on each device:
+// street photos (me.street) and each ride sent by itself (auto).
 export const KEPT = ['me', 'lang', 'sound', 'big', 'world3d', 'detail3d', 'resources', 'scale3d', 'watts', 'fields', 'zoom', 'call',
-  'solo', 'plan', 'schedule', 'auto', 'workouts', 'routes', 'records', 'clubs'];
+  'solo', 'plan', 'schedule', 'workouts', 'routes', 'records', 'clubs'];
 // Marks of where a ride went, so it does not go twice from another device.
 const SENT = ['strava', 'endurain', 'intervals'];
 const MOST = 20000; // rides in one file, more than anyone rides in years
@@ -26,6 +30,61 @@ export function backup(rides, settings, at = Date.now()) {
 
 const num = x => typeof x === 'number' && Number.isFinite(x);
 const text = (x, n) => (typeof x === 'string' ? x.slice(0, n) : undefined);
+const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const within = (x, lo, hi) => num(x) && x >= lo && x <= hi;
+const flag = x => typeof x === 'boolean';
+const one = (...xs) => x => xs.includes(x);
+const list = (x, most, ok) => Array.isArray(x) && x.length <= most && x.every(ok);
+
+// What each setting must be to be taken from a file: of its own shape, as
+// the app makes it, or it stays out. A value of another kind broke screens
+// for good (records that were no list emptied My rides), and an own key
+// '__proto__' of me would have become its prototype.
+const ME = {
+  name: x => typeof x === 'string' && x.length <= 16, kg: x => within(x, 35, 160), level: one(...LEVELS.map(l => l[0])),
+  ftp: x => x === 0 || within(x, 50, 600), maxhr: x => x === 0 || within(x, 120, 230), age: x => x === 0 || within(x, 12, 99),
+  lthr: x => x === 0 || within(x, 100, 220), map: x => x === 0 || within(x, 100, 1500), color: x => Number.isInteger(x) && x >= 0 && x <= 7,
+  steep: x => within(x, 0, 1), erg: flag,
+};
+const plan = p => obj(p) && one('ride', 'workout')(p.mode) && typeof p.route === 'string' && p.route.length <= 64
+  && [p.even, p.together].every(x => x === undefined || flag(x)) && (p.workout === undefined || valid(p.workout))
+  && (p.finish === undefined || (obj(p.finish) && [p.finish.km, p.finish.laps].every(x => x === undefined || within(x, 0, 500))))
+  && [p.bots, p.pace].every(x => x === undefined || within(x, 0, 1000));
+const workout = w => obj(w) && typeof w.name === 'string' && w.name.length <= 100 && valid(w);
+const is = ok => x => (ok(x) ? x : undefined);
+// Of a list or a book, the entries of their kind; none: nothing.
+const some = (ok, most) => x => { const y = Array.isArray(x) ? x.filter(ok).slice(0, most) : []; return y.length ? y : undefined; };
+const record = ([k, r]) => k.length <= 200 && obj(r) && within(r.secs, 0, 1e6) && (r.at === undefined || num(r.at));
+const SHAPES = {
+  lang: is(one('nl', 'en')), sound: is(flag), big: is(flag), world3d: is(flag), resources: is(flag), watts: is(flag), detail3d: is(one(0, 1, 2)),
+  scale3d: is(x => within(x, 0.25, 4)), zoom: is(one('close', 'near', 'all')), call: is(x => obj(x) && flag(x.mic) && flag(x.cam)), plan: is(plan),
+  fields: is(x => obj(x) && Object.keys(x).length <= 12 && Object.values(x).every(v => typeof v === 'string' && v.length <= 12)),
+  solo: is(x => obj(x) && plan(x.plan) && (x.road == null || !!unpack(x.road)) && (x.v === undefined || Number.isInteger(x.v))),
+  schedule: is(x => obj(x) && typeof x.id === 'string' && x.id.length <= 40 && Number.isInteger(x.n ?? 0) && (x.n ?? 0) >= 0),
+  workouts: some(workout, 200), routes: some(r => !!unpack(r), 12), clubs: some(c => club(c), 3),
+  records: x => { const y = obj(x) ? Object.fromEntries(Object.entries(x).filter(record)) : {}; return Object.keys(y).length ? y : undefined; },
+};
+
+// A setting from a file, as it may be kept here, or undefined. Of me only
+// what the app has, each of its kind; never a key of its own (__proto__).
+function shaped(k, x) {
+  if (k !== 'me') return SHAPES[k]?.(x);
+  if (!obj(x)) return undefined;
+  const out = {};
+  for (const [key, ok] of Object.entries(ME)) if (Object.hasOwn(x, key) && ok(x[key])) out[key] = x[key];
+  return Object.keys(out).length ? out : undefined;
+}
+
+// What a ride keeps besides its numbers, for the screens that read it: the
+// race and its result, the intervals as counted, the times against records.
+const times = x => obj(x) && Object.values(x).every(num);
+const META = {
+  race: x => obj(x) && num(x.line) && Number.isInteger(x.place ?? 0) && Number.isInteger(x.of ?? 0) && (x.segs === undefined || list(x.segs, 100, obj))
+    && list(x.riders, 200, r => obj(r) && typeof r.name === 'string' && (r.times === undefined || times(r.times)) && (r.d === undefined || num(r.d))),
+  reps: x => list(x, 300, r => Array.isArray(r) && r.length === 2 && r.every(Number.isInteger)),
+  records: x => list(x, 200, r => obj(r) && typeof r.id === 'string' && num(r.secs)),
+  kg: num, maxhr: num, lthr: num, rpe: x => Number.isInteger(x) && x >= 1 && x <= 10,
+};
 
 // A ride from a file, as this app makes them, or null. Its numbers are worked
 // out again from its samples, so they fit them.
@@ -35,7 +94,8 @@ export function ride(r) {
   const meta = { ...r.meta, start: r.id, name: text(r.meta.name, 100) || 'Waaier', ftp: num(r.meta.ftp) ? r.meta.ftp : 0 };
   if (!Array.isArray(meta.partners) || !meta.partners.every(p => typeof p === 'string')) delete meta.partners;
   for (const k of ['road', 'code']) if (meta[k] !== undefined && typeof meta[k] !== 'string') delete meta[k];
-  for (const k of ['race', 'reps', 'records']) if (meta[k] !== undefined && (typeof meta[k] !== 'object' || meta[k] === null)) delete meta[k];
+  // Of what the screens read, as the app keeps it; else not at all.
+  for (const [k, ok] of Object.entries(META)) if (meta[k] !== undefined && !ok(meta[k])) delete meta[k];
   const laps = Array.isArray(r.laps) && r.laps.every(i => Number.isInteger(i) && i >= 0 && i <= r.samples.length) ? r.laps : [0];
   const out = { id: r.id, meta, samples: r.samples, laps, stats: stats(r.samples, meta.ftp) };
   for (const k of SENT) if (text(r[k], 64)) out[k] = text(r[k], 64);
@@ -48,7 +108,10 @@ export function read(json) {
   try { o = typeof json === 'string' ? JSON.parse(json) : json; } catch { return null; }
   if (!o || o.waaier !== 'backup' || !Array.isArray(o.rides)) return null;
   const settings = {};
-  for (const k of KEPT) if (o.settings && o.settings[k] !== undefined) settings[k] = o.settings[k];
+  for (const k of KEPT) {
+    const x = obj(o.settings) ? shaped(k, o.settings[k]) : undefined;
+    if (x !== undefined) settings[k] = x;
+  }
   const rides = o.rides.slice(0, MOST).map(ride).filter(Boolean);
   return { at: num(o.at) ? o.at : 0, settings, rides };
 }

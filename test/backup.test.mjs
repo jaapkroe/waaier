@@ -12,7 +12,7 @@ const ride = (id, watts = 200, n = 60, more = {}) => {
 };
 
 test('a backup keeps the rides and the settings, never a key of a link nor a ride under way', () => {
-  const settings = { me: { name: 'Lotte', ftp: 146 }, lang: 'nl', workouts: [{ name: 'Mijn', steps: [] }], strava: { access: 'A' },
+  const settings = { me: { name: 'Lotte', ftp: 146 }, lang: 'nl', workouts: [{ name: 'Mijn', steps: [{ s: 60, p: 0.5 }] }], strava: { access: 'A' },
     endurain: 'endurain_x', 'endurain.at': 'https://e.example.org', intervals: { id: 'i1', key: 'k' }, live: { rec: {} }, room: 'ABCD' };
   const b = B.backup([ride(1)], settings, 5);
   assert.deepEqual(Object.keys(b.settings).sort(), ['lang', 'me', 'workouts']);
@@ -71,6 +71,23 @@ test('settings put together: only what is missing here, unless all; own workouts
   assert.deepEqual(some.records, { posbank: { secs: 1400, at: 2 }, alpe: { secs: 3600, at: 1 }, nk: { secs: 900, at: 2 } });
   assert.deepEqual(B.settle(here, there, true).me, { name: 'Telefoon' });
   assert.deepEqual(B.settle(there, there, true).workouts, undefined, 'nothing new');
+});
+
+test('a setting or a ride of another kind than the app makes stays out: nothing breaks, nothing comes along unasked', () => {
+  const settings = JSON.parse(`{"me": {"name": {"a": 1}, "kg": -5, "color": "x", "ftp": 210, "street": "google", "__proto__": {"p": 1}, "evil": 1},
+    "workouts": [null, 42, {"name": "Goed", "steps": [{"s": 60, "p": 0.5}]}], "solo": "x", "zoom": {"a": 1}, "lang": "fr", "sound": false,
+    "auto": {"strava": true}, "records": {"posbank": {"secs": 1500, "at": 1}}, "routes": [{"name": "kapot"}], "plan": {"mode": "ride", "route": "alpe"}}`);
+  const r = { ...ride(5), meta: { ...ride(5).meta, records: {}, race: { place: 'x' }, reps: [[1, 2]], kg: 'zwaar', rpe: 7 } };
+  const back = B.read({ waaier: 'backup', v: 1, settings, rides: [r] });
+  assert.deepEqual(back.settings, { me: { ftp: 210 }, sound: false, records: { posbank: { secs: 1500, at: 1 } }, plan: { mode: 'ride', route: 'alpe' },
+    workouts: [{ name: 'Goed', steps: [{ s: 60, p: 0.5 }] }] }, 'of me only its own keys, each of its kind; of a list what is of its kind; the rest left out');
+  assert.equal(Object.getPrototypeOf(back.settings.me), Object.prototype);
+  assert.ok(!('evil' in back.settings.me) && !('street' in back.settings.me), 'nor photos chosen on another device');
+  assert.ok(!B.KEPT.includes('auto'), 'nor each ride sent by itself');
+  const m = back.rides[0].meta;
+  assert.ok(!('records' in m) && !('race' in m) && !('kg' in m));
+  assert.deepEqual([m.reps, m.rpe], [[[1, 2]], 7]);
+  assert.equal(B.read({ waaier: 'backup', settings: { workouts: [null], routes: [{}], records: { x: 1 } }, rides: [] }).settings.workouts, undefined, 'none of them: nothing');
 });
 
 test('the clubs ridden with come along, at most three, those here first', () => {
