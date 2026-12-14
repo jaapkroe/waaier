@@ -109,7 +109,7 @@ function connect() {
 
 // Into the room: with my place's key when I have one there.
 function hello(s) {
-  if (want.mate) { s.send(JSON.stringify({ t: 'join', code: net.code || want.code, mate: want.mate })); return; }
+  if (want.mate) { sent = null; s.send(JSON.stringify({ t: 'join', code: net.code || want.code, mate: want.mate })); return; }
   const mine = seat.get();
   const code = net.code || want.code;
   const key = mine?.code === code ? mine.key : '';
@@ -138,7 +138,7 @@ function hear(m) {
       if (!sent) return;
       const owns = { ...store.get('owns') };
       if (m.ok) owns[sent.code] = sent.key;
-      else if (!sent.take) delete owns[sent.code];
+      else if (!sent.take && owns[sent.code] === sent.key) delete owns[sent.code]; // not one another tab kept since
       store.set('owns', owns);
       if (sent.take && !m.ok) tried = null;
       return;
