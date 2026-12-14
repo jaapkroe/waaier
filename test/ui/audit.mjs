@@ -132,7 +132,15 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Terug'); await page.getByRole('radio', { name: 'Verloop' }).click(); await see('rides-progress');
   await tap('Wat betekent dit?'); await see('load'); await page.keyboard.press('Escape');
   await page.getByRole('radio', { name: 'Records' }).click(); await see('rides-records');
-  await page.getByRole('radio', { name: 'Ritten' }).click(); await tap('Terug');
+  await page.getByRole('radio', { name: 'Ritten' }).click();
+  // A backup put back: what is in it, and what is new here.
+  const kept = await page.evaluate(async () => {
+    const { backup } = await import('/js/engine/backup.js'); const { rides } = await import('/js/store.js');
+    return JSON.stringify(backup((await rides.all()).slice(0, 3).map(r => ({ ...r, id: r.id + 1 })), { lang: 'nl' }));
+  });
+  await page.locator('input[type=file]').setInputFiles({ name: 'waaier.json', mimeType: 'application/json', buffer: Buffer.from(kept) });
+  await page.getByRole('dialog', { name: 'Back-up terugzetten' }).waitFor(); await see('restore'); await page.keyboard.press('Escape');
+  await tap('Terug');
   await tap(/Samen rijden/); await page.waitForSelector('.code');
   const code = (await page.textContent('.code')).trim();
   const friends = [];

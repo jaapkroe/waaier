@@ -41,6 +41,8 @@ const run = async (mode, fn) => {
 };
 export const rides = {
   put: r => run('readwrite', s => s.put(r)),
+  // Many at once, in one go: all of them or none.
+  putAll: list => run('readwrite', s => { for (const r of list) s.put(r); return { result: list.length }; }),
   get: id => run('readonly', s => s.get(id)),
   all: async () => (await run('readonly', s => s.getAll())).sort((a, b) => b.id - a.id),
   drop: id => run('readwrite', s => s.delete(id)),

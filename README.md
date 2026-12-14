@@ -60,7 +60,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   Strava or import at Garmin Connect yourself (Garmin has no other way in, and
   there an imported ride does not count for the training load). The workout of
   today on your intervals.icu calendar is ready to ride. Rides stay on your
-  device.
+  device: keep them all in one file and put it back on another device, where
+  they join the rides there, none twice; or take them all out as FIT files.
 
 ## What it runs on
 

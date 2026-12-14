@@ -4,8 +4,9 @@
 // browser: connect, send with a few lines, today's workout from its calendar.
 // Strava first, by hand where the server has no link. The numbers of a ride,
 // an FTP to take, and the rides before: by week, fitness and form, the FTP
-// over time, the records.
+// over time, the records. All rides in one file, and back on another device.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
 
@@ -317,7 +318,43 @@ try {
   assert.equal(JSON.parse(await jp.evaluate(() => localStorage.getItem('waaier.me'))).map, 340, 'and its best minute');
   console.log('ok  a ramp test gives its FTP, taken once');
 
-  assert.deepEqual(j.errors, []);
+  // All rides in one file, and all as FIT files in a zip; the file back on a
+  // device without rides: the rides and the settings; again, none twice.
+  await jp.evaluate(async () => (await import('/js/main.js')).app.go('rides'));
+  await jp.getByRole('radio', { name: 'Ritten' }).click();
+  const count = await jp.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length);
+  const [json] = await Promise.all([jp.waitForEvent('download'), jp.getByRole('button', { name: 'Bewaar alles in één bestand' }).click()]);
+  assert.match(json.suggestedFilename(), /^waaier-\d{4}-\d\d-\d\d\.json$/);
+  const kept = JSON.parse(await readFile(await json.path(), 'utf8'));
+  assert.equal(kept.rides.length, count);
+  assert.equal(kept.settings.me.name, 'Joris');
+  const [zipped] = await Promise.all([jp.waitForEvent('download'), jp.getByRole('button', { name: 'Alle ritten als FIT (zip)' }).click()]);
+  assert.match(zipped.suggestedFilename(), /^waaier-\d{4}-\d\d-\d\d-fit\.zip$/);
+  const z = await readFile(await zipped.path());
+  assert.equal(z.readUInt32LE(0), 0x04034b50);
+  assert.equal(z.readUInt16LE(z.length - 12), count, 'a FIT file for each ride');
+  const n = await rider(b, 'Nieuw', { ftp: 0 });
+  const np = n.page;
+  await np.evaluate(async () => (await import('/js/main.js')).app.go('rides'));
+  await np.getByText('Nog geen ritten.', { exact: false }).waitFor();
+  await np.locator('input[type=file]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"rides":[]}') });
+  await np.getByText('Dit is geen back-up van Waaier.').waitFor();
+  await np.locator('input[type=file]').setInputFiles(await json.path());
+  const back = np.getByRole('dialog', { name: 'Back-up terugzetten' });
+  await back.getByText(`Nieuw hier: ${count} ritten.`).waitFor();
+  assert.equal(await back.getByRole('switch', { name: /^Ook je instellingen/ }).getAttribute('aria-checked'), 'true', 'on a device without rides');
+  await back.getByRole('button', { name: 'Zet ze erbij' }).click();
+  await np.getByText(`${count} ritten erbij.`).waitFor();
+  await np.locator('.list-row').nth(count - 1).waitFor();
+  assert.equal(await np.locator('.list-row').count(), count);
+  assert.equal(JSON.parse(await np.evaluate(() => localStorage.getItem('waaier.me'))).name, 'Joris');
+  await np.locator('input[type=file]').setInputFiles(await json.path());
+  await np.getByRole('dialog', { name: 'Back-up terugzetten' }).getByText('Ze staan hier allemaal al.').waitFor();
+  await np.getByRole('button', { name: 'Zet ze erbij' }).click();
+  await np.getByText('Er was niets nieuws.').waitFor();
+  assert.equal(await np.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length), count);
+  console.log(`ok  all ${count} rides in one file and as FIT files; back on a device without rides with the settings, and none twice`);
+  assert.deepEqual([...j.errors, ...n.errors], []);
 } finally {
   await b.close();
   stop();

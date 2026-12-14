@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { crc32 as zcrc } from 'node:zlib';
+import * as B from '../web/js/engine/backup.js';
+import { encode } from '../web/js/engine/fit.js';
+import { stats } from '../web/js/engine/recorder.js';
+
+const sample = (t, w) => [t, w, 90, 140, 10, t * 10, null, null, 0];
+const ride = (id, watts = 200, n = 60, more = {}) => {
+  const samples = Array.from({ length: n }, (_, t) => sample(t, watts));
+  return { id, meta: { start: id, ftp: 250, name: 'Rit', partners: [] }, samples, laps: [0], stats: stats(samples, 250), ...more };
+};
+
+test('a backup keeps the rides and the settings, never a key of a link nor a ride under way', () => {
+  const settings = { me: { name: 'Lotte', ftp: 146 }, lang: 'nl', workouts: [{ name: 'Mijn', steps: [] }], strava: { access: 'A' },
+    endurain: 'endurain_x', 'endurain.at': 'https://e.example.org', intervals: { id: 'i1', key: 'k' }, live: { rec: {} }, room: 'ABCD' };
+  const b = B.backup([ride(1)], settings, 5);
+  assert.deepEqual(Object.keys(b.settings).sort(), ['lang', 'me', 'workouts']);
+  assert.equal(b.at, 5);
+  const back = B.read(JSON.stringify(b));
+  assert.deepEqual(back.settings, b.settings);
+  assert.equal(back.rides.length, 1);
+  assert.deepEqual(back.rides[0].stats, ride(1).stats);
+});
+
+test('read back: what is no backup, or no ride, stays out; the numbers are worked out again', () => {
+  assert.equal(B.read('not json'), null);
+  assert.equal(B.read('{"rides":[]}'), null, 'not one of ours');
+  assert.equal(B.read({ waaier: 'backup', rides: 'x' }), null);
+  const fine = ride(10, 300);
+  const wrong = { ...ride(11), stats: { power: 9999 }, meta: { name: 7, partners: 'Sem', race: 3, ftp: '250' }, strava: '123', endurain: { a: 1 } };
+  const back = B.read({ waaier: 'backup', v: 1, rides: [fine, wrong, ride(12, 200, 10), ride(-1), { ...ride(13), samples: [[0, 'x']] }, null, ride(14.5)] });
+  assert.deepEqual(back.rides.map(r => r.id), [10, 11]);
+  const [a, b] = back.rides;
+  assert.equal(a.stats.power, 300);
+  assert.equal(b.stats.power, 200, 'its own numbers, from its samples');
+  assert.equal(b.meta.start, 11);
+  assert.equal(b.meta.name, 'Waaier');
+  assert.equal(b.meta.ftp, 0);
+  assert.ok(!('partners' in b.meta) && !('race' in b.meta));
+  assert.equal(b.strava, '123');
+  assert.ok(!('endurain' in b));
+  assert.equal(encode(b).subarray(8, 12).reduce((s, c) => s + String.fromCharCode(c), ''), '.FIT', 'and it makes a FIT file');
+});
+
+test('merged by ride: none twice, and where one went comes along', () => {
+  const here = [ride(1), ride(2, 200, 60, { strava: '9' })];
+  const there = [ride(2, 200, 60, { endurain: 'u' }), ride(3), ride(1), ride(3)];
+  const { add, marked } = B.merge(here, there);
+  assert.deepEqual(add.map(r => r.id), [3]);
+  assert.deepEqual(marked.map(r => [r.id, r.strava, r.endurain]), [[2, '9', 'u']]);
+  assert.deepEqual(B.merge(here, here), { add: [], marked: [] });
+});
+
+test('settings put together: only what is missing here, unless all; own workouts and records joined', () => {
+  const here = { me: { name: 'Laptop' }, workouts: [{ name: 'A' }], records: { posbank: { secs: 1500, at: 1 }, alpe: { secs: 3600, at: 1 } } };
+  const there = { me: { name: 'Telefoon' }, lang: 'en', workouts: [{ name: 'A' }, { name: 'B' }],
+    records: { posbank: { secs: 1400, at: 2 }, alpe: { secs: 3700, at: 2 }, nk: { secs: 900, at: 2 } } };
+  const some = B.settle(here, there);
+  assert.deepEqual(Object.keys(some).sort(), ['lang', 'records', 'workouts']);
+  assert.deepEqual(some.workouts, [{ name: 'A' }, { name: 'B' }]);
+  assert.deepEqual(some.records, { posbank: { secs: 1400, at: 2 }, alpe: { secs: 3600, at: 1 }, nk: { secs: 900, at: 2 } });
+  assert.deepEqual(B.settle(here, there, true).me, { name: 'Telefoon' });
+  assert.deepEqual(B.settle(there, there, true).workouts, undefined, 'nothing new');
+});
+
+test('a zip of FIT files, stored: each file whole, with its CRC, and a directory at the end', () => {
+  const files = [{ name: 'waaier-2026-12-14-0730.fit', bytes: encode(ride(Date.UTC(2026, 11, 14, 7, 30))), at: Date.UTC(2026, 11, 14, 7, 30) },
+    { name: 'rit é.fit', bytes: Uint8Array.from([1, 2, 3]), at: 0 }];
+  assert.equal(B.crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+  const z = B.zip(files);
+  const v = new DataView(z.buffer);
+  let at = 0;
+  for (const f of files) {
+    assert.equal(v.getUint32(at, true), 0x04034b50);
+    assert.equal(v.getUint16(at + 6, true), 0x0800, 'a name in UTF-8');
+    assert.equal(v.getUint32(at + 14, true), zcrc(f.bytes));
+    assert.equal(v.getUint32(at + 18, true), f.bytes.length);
+    const n = v.getUint16(at + 26, true);
+    assert.equal(new TextDecoder().decode(z.subarray(at + 30, at + 30 + n)), f.name);
+    assert.deepEqual(z.subarray(at + 30 + n, at + 30 + n + f.bytes.length), f.bytes);
+    at += 30 + n + f.bytes.length;
+  }
+  const end = z.length - 22;
+  assert.equal(v.getUint32(end, true), 0x06054b50);
+  assert.equal(v.getUint16(end + 10, true), 2);
+  assert.equal(v.getUint32(end + 16, true), at, 'the directory starts after the files');
+  assert.equal(v.getUint32(at, true), 0x02014b50);
+  assert.equal(v.getUint32(at + 42, true), 0, 'the first file at the start');
+});

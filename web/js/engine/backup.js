@@ -1,0 +1,127 @@
+// All rides and settings as one file, to keep or to move to another device,
+// and back again; and all rides as FIT files in one zip. A ride that is there
+// already is not taken twice: rides are the same by their id, the moment they
+// began.
+import { stats } from './recorder.js';
+
+// What a backup takes of the settings. Never a key or a token of a link
+// (Strava, Endurain, intervals.icu), nor a ride under way.
+export const KEPT = ['me', 'lang', 'sound', 'big', 'world3d', 'detail3d', 'resources', 'scale3d', 'watts', 'fields', 'zoom', 'call',
+  'solo', 'plan', 'schedule', 'auto', 'workouts', 'routes', 'records'];
+// Marks of where a ride went, so it does not go twice from another device.
+const SENT = ['strava', 'endurain', 'intervals'];
+const MOST = 20000; // rides in one file, more than anyone rides in years
+
+// The file: {waaier: 'backup', v, at, settings, rides}.
+export function backup(rides, settings, at = Date.now()) {
+  const kept = {};
+  for (const k of KEPT) if (settings[k] !== undefined) kept[k] = settings[k];
+  return { waaier: 'backup', v: 1, at, settings: kept, rides };
+}
+
+const num = x => typeof x === 'number' && Number.isFinite(x);
+const text = (x, n) => (typeof x === 'string' ? x.slice(0, n) : undefined);
+
+// A ride from a file, as this app makes them, or null. Its numbers are worked
+// out again from its samples, so they fit them.
+export function ride(r) {
+  if (!r || typeof r !== 'object' || !Number.isSafeInteger(r.id) || r.id <= 0 || !r.meta || typeof r.meta !== 'object' || !Array.isArray(r.samples)) return null;
+  if (r.samples.length < 30 || !r.samples.every(s => Array.isArray(s) && s.length >= 9 && s.length <= 11 && s.every(x => x === null || num(x)))) return null;
+  const meta = { ...r.meta, start: r.id, name: text(r.meta.name, 100) || 'Waaier', ftp: num(r.meta.ftp) ? r.meta.ftp : 0 };
+  if (!Array.isArray(meta.partners) || !meta.partners.every(p => typeof p === 'string')) delete meta.partners;
+  for (const k of ['road', 'code']) if (meta[k] !== undefined && typeof meta[k] !== 'string') delete meta[k];
+  for (const k of ['race', 'reps', 'records']) if (meta[k] !== undefined && (typeof meta[k] !== 'object' || meta[k] === null)) delete meta[k];
+  const laps = Array.isArray(r.laps) && r.laps.every(i => Number.isInteger(i) && i >= 0 && i <= r.samples.length) ? r.laps : [0];
+  const out = { id: r.id, meta, samples: r.samples, laps, stats: stats(r.samples, meta.ftp) };
+  for (const k of SENT) if (text(r[k], 64)) out[k] = text(r[k], 64);
+  return out;
+}
+
+// A backup read back: {at, settings, rides}, or null when it is none.
+export function read(json) {
+  let o;
+  try { o = typeof json === 'string' ? JSON.parse(json) : json; } catch { return null; }
+  if (!o || o.waaier !== 'backup' || !Array.isArray(o.rides)) return null;
+  const settings = {};
+  for (const k of KEPT) if (o.settings && o.settings[k] !== undefined) settings[k] = o.settings[k];
+  const rides = o.rides.slice(0, MOST).map(ride).filter(Boolean);
+  return { at: num(o.at) ? o.at : 0, settings, rides };
+}
+
+// What to put on this device: the rides it lacks, and those it has that went
+// somewhere from the other one (that mark comes along).
+export function merge(here, there) {
+  const have = new Map(here.map(r => [r.id, r]));
+  const add = [];
+  const marked = [];
+  for (const r of there) {
+    const x = have.get(r.id);
+    if (!x) { add.push(r); have.set(r.id, r); continue; }
+    const more = SENT.filter(k => r[k] && !x[k]);
+    if (more.length) marked.push({ ...x, ...Object.fromEntries(more.map(k => [k, r[k]])) });
+  }
+  return { add, marked };
+}
+
+// Settings from a backup over those here. all: the rider's own (name,
+// weight, FTP and the rest) too, else only what this device has none of. Own
+// workouts and routes are put together, the best time of each road kept.
+export function settle(here, there, all = false) {
+  const out = {};
+  for (const k of KEPT) {
+    const [a, b] = [here[k], there[k]];
+    if (b === undefined) continue;
+    if (k === 'workouts' || k === 'routes') {
+      const seen = new Set((a || []).map(x => JSON.stringify(x)));
+      const both = [...(a || []), ...(Array.isArray(b) ? b : []).filter(x => !seen.has(JSON.stringify(x)))];
+      if (both.length > (a || []).length) out[k] = k === 'routes' ? both.slice(0, 12) : both;
+    } else if (k === 'records') {
+      const best = { ...(a || {}) };
+      for (const [id, x] of Object.entries(b && typeof b === 'object' ? b : {})) if (num(x?.secs) && !(best[id]?.secs <= x.secs)) best[id] = x;
+      if (JSON.stringify(best) !== JSON.stringify(a || {})) out[k] = best;
+    } else if (all || a === undefined) out[k] = b;
+  }
+  return out;
+}
+
+// ---------- zip ----------
+
+const TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+export function crc32(bytes) {
+  let c = 0xffffffff;
+  for (const b of bytes) c = TABLE[(c ^ b) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+// Files as one zip, stored as they are: FIT files pack little, and every
+// system opens it. files: [{name, bytes, at}], at in ms, the local time.
+export function zip(files) {
+  const parts = [];
+  const central = [];
+  let at = 0;
+  const le = (n, size) => Array.from({ length: size }, (_, i) => (n >>> (8 * i)) & 255);
+  for (const f of files) {
+    const name = new TextEncoder().encode(f.name);
+    const d = new Date(f.at || Date.now());
+    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    const date = ((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    const c = crc32(f.bytes);
+    // version 2.0, bit 11: the name is UTF-8; no compression
+    const common = [...le(20, 2), ...le(0x0800, 2), ...le(0, 2), ...le(time, 2), ...le(date, 2), ...le(c, 4), ...le(f.bytes.length, 4), ...le(f.bytes.length, 4),
+      ...le(name.length, 2), ...le(0, 2)];
+    const head = Uint8Array.from([...le(0x04034b50, 4), ...common]);
+    central.push(Uint8Array.from([...le(0x02014b50, 4), ...le(20, 2), ...common, ...le(0, 2), ...le(0, 2), ...le(0, 2), ...le(0, 4), ...le(at, 4)]), name);
+    parts.push(head, name, f.bytes);
+    at += head.length + name.length + f.bytes.length;
+  }
+  const size = central.reduce((a, b) => a + b.length, 0);
+  const end = Uint8Array.from([...le(0x06054b50, 4), 0, 0, 0, 0, ...le(files.length, 2), ...le(files.length, 2), ...le(size, 4), ...le(at, 4), 0, 0]);
+  const out = new Uint8Array(at + size + end.length);
+  let i = 0;
+  for (const p of [...parts, ...central, end]) { out.set(p, i); i += p.length; }
+  return out;
+}

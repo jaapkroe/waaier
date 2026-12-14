@@ -1,4 +1,5 @@
 // After the ride: the numbers, and where they go. And the rides before it.
+import { KEPT, backup, merge, read, settle, zip } from '../engine/backup.js';
 import { encode } from '../engine/fit.js';
 import { EFFORTS, against, describe, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, totals, zoneTimes } from '../engine/history.js';
 import { BADGES, earned, ranking, result, roadRecords, streak, update } from '../engine/race.js';
@@ -11,7 +12,7 @@ import * as endurain from '../endurain.js';
 import * as icu from '../intervals.js';
 import * as strava from '../strava.js';
 import { auto, endurainSheet, intervalsSheet, stravaSheet } from './me.js';
-import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, lang, note, sheet } from '../ui.js';
+import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, lang, note, saveFile, sheet, toggle } from '../ui.js';
 import { ftpSteps, heights, lineGraph, loadLines, powerBars, timeAxis, track, zoneBars } from './graphs.js';
 
 const GARMIN = 'https://connect.garmin.com/app/import-data';
@@ -521,6 +522,74 @@ function recordBoards(app, all) {
     h('p', { class: 'hint' }, T('Je records staan op dit apparaat.', 'Your records stay on this device.')))];
 }
 
+// ---------- kept and moved ----------
+
+const rideCount = n => T(`${n} ${n === 1 ? 'rit' : 'ritten'}`, `${n} ${n === 1 ? 'ride' : 'rides'}`);
+const settings = () => Object.fromEntries(KEPT.map(k => [k, store.get(k)]));
+
+// All rides in one file, and back: to keep them, or to have them on another
+// device too. And all as FIT files, for another app.
+function keepBoard(app, all, done) {
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
+    const f = file.files[0];
+    file.value = '';
+    if (f) restore(app, await f.text().catch(() => ''), all, done);
+  } });
+  const fits = () => {
+    const seen = new Set();
+    const files = all.map(r => {
+      let n = stamp(r.id);
+      for (let k = 2; seen.has(n); k++) n = `${stamp(r.id)}-${k}`;
+      seen.add(n);
+      return { name: n + '.fit', bytes: encode(r), at: r.id };
+    });
+    saveFile(new File([zip(files)], stamp(Date.now(), false) + '-fit.zip', { type: 'application/zip' }));
+  };
+  return h('div', { class: 'board' }, h('h2', {}, T('Bewaren en verhuizen', 'Keep and move')),
+    h('p', { class: 'hint' }, T('Je ritten staan alleen op dit apparaat. Bewaar ze in één bestand. Op een ander apparaat zet je dat bestand terug: '
+      + 'de ritten komen bij die er al staan, geen twee keer dezelfde.',
+    'Your rides are only on this device. Keep them in one file. On another device you put that file back: '
+      + 'the rides join those already there, never the same one twice.')),
+    all.length > 0 && btn(T('Bewaar alles in één bestand', 'Keep all in one file'),
+      () => saveFile(new File([JSON.stringify(backup(all, settings()))], stamp(Date.now(), false) + '.json', { type: 'application/json' })),
+      { ic: 'download', cls: 'wide go' }),
+    btn(T('Zet een back-up terug', 'Put a backup back'), () => file.click(), { ic: 'up', cls: 'wide' }), file,
+    all.length > 0 && btn(T('Alle ritten als FIT (zip)', 'All rides as FIT (zip)'), fits, { ic: 'download', cls: 'wide' }),
+    h('p', { class: 'hint' }, T('In het bestand staan ook je instellingen en eigen trainingen. Je koppelingen met Strava, intervals.icu en Endurain niet: '
+      + 'die maak je op het andere apparaat opnieuw.',
+    'The file also holds your settings and own workouts. Not your links with Strava, intervals.icu and Endurain: you make those again on the other device.')));
+}
+
+// A backup read: what is new here, and whether the settings come too (they
+// do on a device without rides).
+function restore(app, text, here, done) {
+  const b = read(text);
+  if (!b) { note(T('Dit is geen back-up van Waaier.', 'This is not a Waaier backup.'), { kind: 'bad', ms: 5000 }); return; }
+  const { add, marked } = merge(here, b.rides);
+  let all = !here.length;
+  sheet(T('Back-up terugzetten', 'Put a backup back'), (draw, close) => [
+    h('p', {}, T(`In dit bestand: ${rideCount(b.rides.length)}`, `In this file: ${rideCount(b.rides.length)}`),
+      b.at > 0 && T(`, bewaard op ${fmt.date(b.at)}`, `, kept on ${fmt.date(b.at)}`), '. ',
+      h('b', {}, add.length ? T(`Nieuw hier: ${rideCount(add.length)}.`, `New here: ${rideCount(add.length)}.`) : T('Ze staan hier allemaal al.', 'They are all here already.'))),
+    toggle(T('Ook je instellingen', 'Your settings too'), T('Naam, gewicht, FTP, hartslag en hoe je rijdt. Uit: alleen wat hier nog niet is ingesteld. '
+      + 'Eigen trainingen, routes en records komen er altijd bij.',
+    'Name, weight, FTP, heart rate and how you ride. Off: only what is not set here yet. Own workouts, routes and records always join.'), all, v => { all = v; draw(); }),
+    btn(T('Zet ze erbij', 'Add them'), async () => {
+      try { await rides.putAll([...add, ...marked]); } catch {
+        note(T('Bewaren lukt niet. Is het apparaat vol?', 'Saving failed. Is the device full?'), { kind: 'bad', ms: 5000 });
+        return;
+      }
+      const patch = settle(settings(), b.settings, all);
+      const { me: mine, ...rest } = patch;
+      for (const [k, v] of Object.entries(rest)) store.set(k, v);
+      if (mine) changeMe(mine);
+      close();
+      note(add.length ? T(`${rideCount(add.length)} erbij.`, `${rideCount(add.length)} added.`) : T('Er was niets nieuws.', 'There was nothing new.'));
+      if (rest.lang) { document.documentElement.lang = lang(); app.go('rides', null, { push: false }); } else done();
+    }, { cls: 'go wide' }),
+  ]);
+}
+
 // Which part of Mijn ritten shows, kept while the app is open.
 let part = 'rides';
 let by = 'week';
@@ -537,7 +606,8 @@ export function list(app) {
     const mark = m => [m.race?.place > 0 && m.race.of > 1 && T(` · ${nth(m.race.place)} van ${m.race.of}`, ` · ${nth(m.race.place)} of ${m.race.of}`),
       m.records?.some(p => p.pr) && ' · PR!', m.rpe && T(` · gevoel ${m.rpe}/10`, ` · felt ${m.rpe}/10`)];
     fill(el, h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go('home'), { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, T('Mijn ritten', 'My rides'))),
-      !all.length && h('p', { class: 'empty' }, T('Nog geen ritten. Na je eerste rit staat hij hier.', 'No rides yet. Your first one will be here.')),
+      !all.length && [h('p', { class: 'empty' }, T('Nog geen ritten. Na je eerste rit staat hij hier.', 'No rides yet. Your first one will be here.')),
+        keepBoard(app, all, refresh)],
       all.length > 0 && [h('div', { class: 'board' },
         h('p', {}, h('b', {}, T(`${fmt.km(km, 0)} km in ${all.length} ${all.length === 1 ? 'rit' : 'ritten'}`,
           `${fmt.km(km, 0)} km in ${all.length} ${all.length === 1 ? 'ride' : 'rides'}`)),
@@ -554,7 +624,8 @@ export function list(app) {
         h('span', { class: 'nums' }, r.stats.power + ' W')),
         btn(T('Verwijder rit', 'Delete ride'), async () => {
           if (confirm(T('Deze rit voorgoed verwijderen?', 'Delete this ride for good?'))) { await rides.drop(r.id); refresh(); }
-        }, { ic: 'trash', bare: true, cls: 'quiet' })))]);
+        }, { ic: 'trash', bare: true, cls: 'quiet' }))),
+      part === 'rides' && keepBoard(app, all, refresh)]);
   };
   const refresh = async () => {
     all = await rides.all().catch(() => []);

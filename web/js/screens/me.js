@@ -212,7 +212,7 @@ const byItself = (name, on, set) => toggle(T(`Elke rit vanzelf naar ${name}`, `E
   T('Zodra je stopt. Uit: alleen als je hem zelf verstuurt.', 'As soon as you stop. Off: only when you send it yourself.'), on, set);
 
 // Where rides may go from here: each linked or not, and whether each ride goes
-// by itself.
+// by itself; and where they are kept.
 function ways(app, draw) {
   const way = (name, x, on, link, off) => [h('div', { class: 'field' }, h('b', {}, name),
     on ? btn(T('Ontkoppelen', 'Disconnect'), () => { off(); draw(); }, { 'aria-label': T(`${name} ontkoppelen`, `Disconnect ${name}`) })
@@ -222,6 +222,8 @@ function ways(app, draw) {
     app.config.strava && way('Strava', 'strava', linked(), stravaSheet, unlink),
     app.config.intervals && way('intervals.icu', 'intervals', icu.linked(), () => intervalsSheet(draw), icu.unlink),
     (app.config.endurain || app.config.ownEndurain) && way('Endurain', 'endurain', endurain.linked(), () => endurainSheet(app, draw), endurain.unlink),
+    h('p', { class: 'hint' }, T('Een back-up van al je ritten en instellingen, of ze naar een ander apparaat zetten: bij Mijn ritten.',
+      'A backup of all your rides and settings, or moving them to another device: in My rides.')),
   ];
 }
 
