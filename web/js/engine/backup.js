@@ -5,7 +5,10 @@
 import { stats } from './recorder.js';
 
 // What a backup takes of the settings. Never a key or a token of a link
-// (Strava, Endurain, intervals.icu), nor a ride under way.
+// (Strava, Endurain, intervals.icu), nor a ride under way; nor what this
+// browser is in a group: its person, a club's host key (owns); a place's
+// key and a second screen's are the tab's. Another device with a copy
+// would be the same person there, with the same roles.
 export const KEPT = ['me', 'lang', 'sound', 'big', 'world3d', 'detail3d', 'resources', 'scale3d', 'watts', 'fields', 'zoom', 'call',
   'solo', 'plan', 'schedule', 'auto', 'workouts', 'routes', 'records'];
 // Marks of where a ride went, so it does not go twice from another device.

@@ -23,6 +23,15 @@ test('a backup keeps the rides and the settings, never a key of a link nor a rid
   assert.deepEqual(back.rides[0].stats, ride(1).stats);
 });
 
+test('a backup carries nothing that is this browser in a group: not its person, a club key, a place', () => {
+  const settings = { me: { name: 'Lotte' }, person: 'f'.repeat(32), owns: { 'dinsdag-team': '0123456789abcdef0123' },
+    seat: { code: 'ABCD', key: 'k' }, mate: { code: 'ABCD', key: 'm' }, own: { code: 'ABCD', x: 1.02 } };
+  assert.deepEqual(Object.keys(B.backup([], settings).settings), ['me']);
+  // Nor from a file made to bring them.
+  assert.deepEqual(Object.keys(B.read({ waaier: 'backup', v: 1, settings, rides: [] }).settings), ['me']);
+  for (const k of ['person', 'owns', 'seat', 'mate', 'own', 'room']) assert.ok(!B.KEPT.includes(k), k);
+});
+
 test('read back: what is no backup, or no ride, stays out; the numbers are worked out again', () => {
   assert.equal(B.read('not json'), null);
   assert.equal(B.read('{"rides":[]}'), null, 'not one of ours');

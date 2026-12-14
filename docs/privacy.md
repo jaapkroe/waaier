@@ -58,7 +58,10 @@ minuten vast, tot je browser ze ophaalt. Is intervals.icu gekoppeld, dan
 haalt de app daar ook je fietstraining van vandaag op.
 
 **Een back-up** van je ritten en instellingen maak je zelf, als bestand op je
-toestel. Je sleutels gaan er niet in mee.
+toestel. Je sleutels gaan er niet in mee, en ook niet wat je browser in een
+groep is: zijn willekeurige nummer, de sleutel van een club waarvan je host
+bent, je plek, een tweede scherm. Een ander toestel met een kopie zou daar
+dezelfde persoon zijn, met dezelfde rol.
 
 **Geen cookies, geen trackers, geen advertenties.**
 
@@ -117,7 +120,10 @@ until your browser picks them up. With intervals.icu connected, the app also
 fetches your bike workout of today there.
 
 **A backup** of your rides and settings you make yourself, as a file on your
-device. Your keys do not go in it.
+device. Your keys do not go in it, nor what your browser is in a group: its
+random number, the key of a club you host, your place, a second screen.
+Another device with a copy would be the same person there, with the same
+role.
 
 **No cookies, no trackers, no ads.**
 
