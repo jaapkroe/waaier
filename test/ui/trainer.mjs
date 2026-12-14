@@ -46,6 +46,11 @@ try {
     await r.page.evaluate(fake, kind);
     const { page } = r;
     await page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
+    // What cannot work in a browser here, and what to do instead, where a rider with such a device looks.
+    if (kind === 'ftms') {
+      await page.getByText(/^Sturen \(Zwift Ride, Elite Sterzo\) en de knoppen van een Zwift Ride, Click of Play werken in Waaier niet.*zet Virtuele versnellingen aan/).waitFor({ timeout: 4000 });
+      console.log('ok  the trainer sheet says steering and the Zwift buttons do not work, and how to shift instead');
+    }
     // The FE-C one is found among all devices, the others by what they announce.
     await page.getByRole('button', { name: kind === 'fec' ? /Toon alles/ : /^Verbinden$/ }).first().click({ noWaitAfter: true, timeout: 4000 });
     await answers(page, kind);

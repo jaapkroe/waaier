@@ -824,9 +824,16 @@ export function rideScreen(app) {
         const wideTip = !store.get('wideSaid') && s.room.riders.length > 1 && store.set('wideSaid', true)
           && T('Tik op het beeld voor een wijd beeld, ook van wie achter je rijdt. Nog eens tikken: terug.',
             'Tap the picture for a wide view, also of who rides behind you. Tap again: back.');
+        // Shifting on the screen, once, for a trainer that takes orders, as
+        // long as nobody chose: it is off unless turned on (it was on).
+        const gearsTip = sensors.controls && !s.erg && store.get('gears') == null && !store.get('gearsSaid') && store.set('gearsSaid', true)
+          && T('Schakelen op het scherm (virtuele versnellingen) staat uit. '
+            + 'Een trainer met één tandwiel, zoals een Zwift Cog? Zet ze aan bij Instellingen, onder De trainer.',
+            'Shifting on the screen (virtual gears) is off. A trainer with one cog, such as a Zwift Cog? Turn them on in Settings, under The trainer.');
         // After what the workout itself says at its start.
         const first = Math.max(0, ...says.map(x => x[1]));
-        [fair, guessed, follows, best, wideTip].filter(Boolean).forEach((text, i) => setTimeout(() => { if (el.isConnected) note(text, { ms: 8000 }); }, first + i * 8000));
+        [fair, guessed, follows, best, wideTip, gearsTip].filter(Boolean)
+          .forEach((text, i) => setTimeout(() => { if (el.isConnected) note(text, { ms: 8000 }); }, first + i * 8000));
       }
     }
   }

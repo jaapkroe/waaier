@@ -21,7 +21,8 @@ export const launch = () => chromium.launch({ args: ['--use-fake-device-for-medi
 // Safari on an iPhone, which has no Bluetooth, as no browser there has.
 export const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
 
-// THEME=light or THEME=retro: every page in that look (dark, else).
+// THEME=dark or THEME=light: every page in that look; else the app's own
+// default, Colour (retro).
 export const LOOK = process.env.THEME ? { theme: process.env.THEME } : {};
 
 // set: other settings to start with, as { world3d: false }. iphone: as Safari on an iPhone.
@@ -31,7 +32,7 @@ export async function rider(browser, name, me = {}, { width = 390, height = 844,
     ...(iphone ? { userAgent: IPHONE } : {}) });
   if (iphone) await ctx.addInitScript(() => Object.defineProperty(navigator, 'bluetooth', { value: undefined }));
   const errors = [];
-  await ctx.addInitScript(([m, o]) => { for (const [k, v] of Object.entries({ me: m, wideSaid: true, ...o })) if (localStorage.getItem('waaier.' + k) === null) localStorage.setItem('waaier.' + k, JSON.stringify(v)); }, [{ name, ...me }, { ...LOOK, ...set }]);
+  await ctx.addInitScript(([m, o]) => { for (const [k, v] of Object.entries({ me: m, wideSaid: true, gearsSaid: true, ...o })) if (localStorage.getItem('waaier.' + k) === null) localStorage.setItem('waaier.' + k, JSON.stringify(v)); }, [{ name, ...me }, { ...LOOK, ...set }]);
   await ctx.addInitScript(() => { const W = WebSocket; window.sockets = []; window.WebSocket = class extends W { constructor(...x) { super(...x); window.sockets.push(this); } }; });
   // Street photos come from outside: not here. What was asked is kept.
   const outside = [];

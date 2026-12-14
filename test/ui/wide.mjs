@@ -7,7 +7,7 @@ const stop = await serve();
 const b = await launch();
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
 try {
-  const r = await rider(b, 'Jaap', { ftp: 250 }, { set: { wideSaid: false, solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
+  const r = await rider(b, 'Jaap', { ftp: 250 }, { set: { wideSaid: false, gearsSaid: false, solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
   const { page } = r;
   await demo(page);
   // While the 3D world builds, a bar says how far it is; built, it goes.
@@ -22,6 +22,10 @@ try {
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   // The first ride with others: once, how to get it.
   await until('the tip', () => page.evaluate(() => /^Tik op het beeld voor een wijd beeld/.test(document.getElementById('note').textContent)), 15000);
+  // With a trainer that takes orders, once: shifting on the screen is off, and where it goes on.
+  await until('the gears tip', () => page.evaluate(() => /^Schakelen op het scherm \(virtuele versnellingen\) staat uit\..*Instellingen, onder De trainer/.test(document.getElementById('note').textContent)), 12000);
+  assert.equal(await page.evaluate(() => localStorage.getItem('waaier.gearsSaid')), 'true');
+  console.log('ok  the first ride: how to get the wide view, then that shifting on the screen is off and where it goes on');
   await until('the 3D world', () => page.evaluate(() => !!document.querySelector('canvas.world3d') && !!document.querySelector('canvas.world').riders), 30000);
   await until('the bar gone', () => page.evaluate(() => !document.querySelector('.loading')), 10000);
   const bar = await page.evaluate(() => window.bar);

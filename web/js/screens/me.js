@@ -54,8 +54,8 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       store.get('sound') !== false, v => { store.set('sound', v); draw(); });
     // Virtual gears, off unless chosen: off, the gear is neutral at once.
     const gears = toggle(T('Virtuele versnellingen', 'Virtual gears'),
-      T('Voor een trainer met één tandwiel, of om op het scherm te schakelen. De versnellingen van je fiets werken altijd.',
-        'For a trainer with one cog, or to shift on the screen. Your bike’s own gears always work.'), store.get('gears') === true,
+      T('Voor een trainer met één tandwiel (zoals een Zwift Cog), of om op het scherm te schakelen. De versnellingen van je fiets werken altijd.',
+        'For a trainer with one cog (such as a Zwift Cog), or to shift on the screen. Your bike’s own gears always work.'), store.get('gears') === true,
       v => { store.set('gears', v); if (!v && app.session) app.session.gear = 0; draw(); app.refresh(); });
     // Big numbers on the bike, for eyes that want them; on the way with Aa too.
     const bigs = toggle(T('Grote cijfers', 'Big numbers'), T('Vermogen, hartslag, snelheid en tijd groter, met minder beeld. Onderweg ook met Aa, rechtsboven.',
@@ -593,6 +593,13 @@ export function sensorSheet(app) {
         && h('p', { class: 'hint' },
         T('Dit gaat via Bluetooth, niet via ANT+. Een trainer praat met één app tegelijk: sluit Zwift en Tacx Training ook op je andere apparaten.',
         'This uses Bluetooth, not ANT+. A trainer talks to one app at a time: close Zwift and Tacx Training on your other devices too.')),
+      // What cannot work, and what does instead.
+      supported()
+        && h('p', { class: 'hint' },
+        T('Sturen (Zwift Ride, Elite Sterzo) en de knoppen van een Zwift Ride, Click of Play werken in Waaier niet: hun makers houden geheim hoe ze praten. '
+          + 'Schakelen kan op het scherm: zet Virtuele versnellingen aan bij Instellingen, onder De trainer.',
+        'Steering (Zwift Ride, Elite Sterzo) and the buttons of a Zwift Ride, Click or Play do not work in Waaier: their makers keep how they talk closed. '
+          + 'You can shift on the screen: turn on Virtual gears in Settings, under The trainer.')),
       supported() && !sensors.slots.trainer && btn(T('Trainer niet in de lijst? Toon alles', 'Trainer not listed? Show all'), () => pair('trainer', true), { cls: 'wide' }),
       toggle(T('Proeftrainer', 'Demo trainer'), T('Rondkijken zonder fiets: de app trapt voor je',
         'Look around without a bike: the app pedals for you'), !!sensors.demo,

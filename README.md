@@ -44,9 +44,12 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   until you cannot. Your heart rate from your maximum, your age or your
   threshold.
 - **Your trainer**: Bluetooth FTMS, or Tacx FE-C (which also hears your
-  weight). Virtual gears, if you turn them on, for a trainer with one cog,
-  and a power meter of your own whose watts count, with a smart trainer or
-  without one.
+  weight). Virtual gears, if you turn them on, for a trainer with one cog
+  (such as a Zwift Cog), and a power meter of your own whose watts count,
+  with a smart trainer or without one. Steering (Zwift Ride, Elite Sterzo)
+  and the buttons of a Zwift Ride, Click or Play do not work in Waaier:
+  their makers keep how they talk closed. Shift on the screen instead, with
+  the virtual gears.
 - **Drafting**: up to 49% less wind in the line. Hold a wheel at a steady
   power and you stay in it; ride clearly harder for a few seconds and you take
   the lead, ride softer and you hand it over.
