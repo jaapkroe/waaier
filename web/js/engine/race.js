@@ -181,8 +181,27 @@ export function record(book, key, secs, at = Date.now()) {
   return { was, pr: !!was && secs < was };
 }
 
+// The record book as a list, by road, the road of the newest record first:
+// [{road, gpx, times: [{id, line, secs, at}]}]. The keys are the road's (a
+// lap, or the whole of a road that is no loop: 'lap'), a stretch of it
+// ('road:k1', 'road:s') or a finish ('road:fin:metres'); gpx: the name of
+// one's own GPX, else null.
+export function roadRecords(book) {
+  const roads = new Map();
+  for (const [key, { secs, at }] of Object.entries(book || {})) {
+    const [, road, seg, line] = /^(.*?)(?::(k\d+|s)|:fin:(\d+))?$/.exec(key);
+    if (!roads.has(road)) roads.set(road, []);
+    roads.get(road).push({ id: seg || (line ? 'fin' : 'lap'), line: +line || 0, secs, at: at || 0 });
+  }
+  const order = x => ({ lap: 0, s: 2, fin: 3 })[x.id] ?? 1;
+  return [...roads].map(([road, times]) => ({
+    road, gpx: /^gpx:(.*):\d+$/.exec(road)?.[1] ?? null,
+    times: times.sort((a, b) => order(a) - order(b) || a.line - b.line || a.id.localeCompare(b.id, 'en', { numeric: true })),
+  })).sort((a, b) => Math.max(...b.times.map(x => x.at)) - Math.max(...a.times.map(x => x.at)));
+}
+
 // The Monday a time falls in, at midnight, on this device's clock.
-const monday = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+export const monday = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
 const before = w => { const d = new Date(w); d.setDate(d.getDate() - 7); return d.getTime(); };
 
 // Weeks in a row with a ride, up to this one, or to the last while this

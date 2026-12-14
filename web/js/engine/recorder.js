@@ -1,6 +1,8 @@
 // What was ridden, a sample a second, and the numbers made of it.
 // A sample: [t, power, cadence, hr, v (m/s), d (m), lat, lon, ele], t in
-// seconds since the start; lat and lon are null off the map.
+// seconds since the start; lat and lon are null off the map. In a workout
+// two more: the target in watts (0 where there is none) and the step, so
+// the intervals can be held against their target afterwards.
 
 export class Recorder {
   constructor(meta = {}) {
@@ -10,10 +12,12 @@ export class Recorder {
   }
 
   add(s) {
-    this.samples.push([
+    const x = [
       Math.round((Date.now() - this.meta.start) / 1000), Math.round(s.power || 0), Math.round(s.cadence || 0), Math.round(s.hr || 0),
       r(s.v, 2), r(s.d, 1), s.lat == null ? null : r(s.lat, 6), s.lon == null ? null : r(s.lon, 6), r(s.ele || 0, 1),
-    ]);
+    ];
+    if (s.step != null) x.push(Math.round(s.aim || 0), s.step);
+    this.samples.push(x);
   }
 
   lap() { if (this.samples.length > this.laps[this.laps.length - 1]) this.laps.push(this.samples.length); }
@@ -73,7 +77,7 @@ export function stats(samples, ftp) {
     hr: Math.round(avg(hearts)), maxHr: max(hearts),
     v: secs ? dist / secs : 0, maxV: max(samples.map(s => s[4])),
     if: ftp ? np / ftp : 0, tss: ftp ? Math.round((secs * np * np) / (ftp * ftp * 36)) : 0,
-    best60: best(power, 60), best300: best(power, 300), best1200: best(power, 1200),
+    best5: best(power, 5), best60: best(power, 60), best300: best(power, 300), best1200: best(power, 1200),
   };
 }
 

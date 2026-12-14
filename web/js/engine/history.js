@@ -1,0 +1,131 @@
+// What rides tell afterwards. Of one: the time in each zone, the best
+// efforts and the intervals against their target, and the FTP it speaks for.
+// Of all on this device: the weeks and months, fitness and fatigue over the
+// weeks, the FTP over time and the best powers. docs/physics.md, "After the ride".
+import { monday } from './race.js';
+import { best } from './recorder.js';
+import { hrZone, judge, powerMargin, rampFtp, zone } from './workout.js';
+
+const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+
+// The efforts that count: a sprint, a minute, five, twenty, in seconds.
+export const EFFORTS = [5, 60, 300, 1200];
+
+// Seconds in each power zone, 1 to 7 (Coggan), of the FTP ridden with.
+export function zoneTimes(samples, ftp) {
+  const out = Array(7).fill(0);
+  if (ftp > 0) for (const s of samples) out[zone(s[1] / ftp) - 1]++;
+  return out;
+}
+
+// Seconds in each heart rate zone, 1 to 5, where it was measured.
+export function hrTimes(samples, heart) {
+  const out = Array(5).fill(0);
+  for (const s of samples) if (s[3] > 0) out[hrZone(s[3], heart) - 1]++;
+  return out;
+}
+
+// The best average power over each of EFFORTS: {5: W, 60: W, …}, 0 where the
+// ride was shorter. Kept with the ride since it has them; an older one has
+// its samples.
+export function efforts(ride) {
+  const s = ride.stats || {};
+  let power = null;
+  return Object.fromEntries(EFFORTS.map(d => [d, s['best' + d] ?? best((power ||= ride.samples.map(x => x[1])), d)]));
+}
+
+// The intervals of a workout against their targets. reps: [[first, end]]
+// of steps, as the rider counted them (workout.js intervals()); a sample
+// carries its target and step. [{n, secs, watts, aim, hr, cadence, state}]
+// for each one ridden, state as judge() gives it ('' with no target: all
+// you have).
+export function against(samples, reps = []) {
+  return reps.map(([a, b], i) => {
+    const xs = samples.filter(s => s[10] >= a && s[10] < b);
+    const aims = xs.filter(s => s[9] > 0).map(s => s[9]);
+    const watts = Math.round(avg(xs.map(s => s[1])));
+    const aim = Math.round(avg(aims));
+    return xs.length && {
+      n: i + 1, secs: xs.length, watts, aim, hr: Math.round(avg(xs.map(s => s[3]).filter(Boolean))),
+      cadence: Math.round(avg(xs.map(s => s[2]).filter(Boolean))), state: aim ? judge(watts, aim, powerMargin(aim)).state : '',
+    };
+  }).filter(Boolean);
+}
+
+// The FTP a ride speaks for: a ramp test ridden as one, 75% of its best
+// minute; a test that was not gives none (meta.off says why). Any other
+// ride: 95% of its best 20 minutes, when that is more than the FTP now; a
+// ride can show you are stronger, not that you are weaker. Null: nothing new.
+export function ftpFrom(ride, ftp) {
+  const { meta: m = {}, stats: s = {} } = ride;
+  if (m.test) return !m.off && s.best60 ? { ftp: rampFtp(s.best60), by: 'ramp' } : null;
+  const x = Math.round(0.95 * (s.best1200 || 0));
+  return x > ftp ? { ftp: x, by: 'twenty', best: s.best1200 } : null;
+}
+
+// ---------- all rides ----------
+
+const day = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const nextDay = t => { const d = new Date(t); d.setDate(d.getDate() + 1); return d.getTime(); };
+const month = t => { const d = new Date(day(t)); d.setDate(1); return d.getTime(); };
+const back = (t, by) => { const d = new Date(t); if (by === 'week') d.setDate(d.getDate() - 7); else d.setMonth(d.getMonth() - 1); return d.getTime(); };
+
+// The rides by week (from Monday) or by month, on this device's clock:
+// [{from, n, secs, dist, kj, tss}], the newest first, `count` of them up to
+// now, the empty ones too.
+export function totals(rides, { by = 'week', count = 8, now = Date.now() } = {}) {
+  const start = by === 'week' ? monday : month;
+  const out = [];
+  for (let t = start(now); out.length < count; t = start(back(t, by))) out.push({ from: t, n: 0, secs: 0, dist: 0, kj: 0, tss: 0 });
+  for (const r of rides) {
+    const x = out.find(o => o.from === start(r.id));
+    if (!x) continue;
+    x.n++;
+    for (const k of ['secs', 'dist', 'kj', 'tss']) x[k] += r.stats?.[k] || 0;
+  }
+  return out;
+}
+
+// Fitness, fatigue and form (CTL, ATL and TSB, as in Coggan's Performance
+// Manager): each day's TSS, averaged over 42 days and over 7, each day
+// taking a 42nd or a 7th of the difference; form is fitness less fatigue,
+// at the end of the day. [{t, tss, ctl, atl, tsb}] a day, from the first
+// ride, the last `days` up to today.
+export function load(rides, { days = 84, now = Date.now() } = {}) {
+  const tss = new Map();
+  for (const r of rides) tss.set(day(r.id), (tss.get(day(r.id)) || 0) + (r.stats?.tss || 0));
+  const out = [];
+  let [ctl, atl] = [0, 0];
+  for (let t = Math.min(day(now), ...tss.keys()); t <= day(now); t = nextDay(t)) {
+    const x = tss.get(t) || 0;
+    ctl += (x - ctl) / 42;
+    atl += (x - atl) / 7;
+    out.push({ t, tss: x, ctl, atl, tsb: ctl - atl });
+  }
+  return out.slice(-days);
+}
+
+// The FTP ridden with, where it changed: [{t, ftp, est}], the oldest first,
+// and the one now ({t, ftp, est}) at the end when it is new.
+export function ftpTrend(rides, now) {
+  const out = [];
+  for (const r of [...rides].sort((a, b) => a.id - b.id)) {
+    const x = { t: r.id, ftp: r.meta?.ftp || 0, est: !!r.meta?.est };
+    if (x.ftp && (out.at(-1)?.ftp !== x.ftp || out.at(-1).est !== x.est)) out.push(x);
+  }
+  if (now?.ftp && (out.at(-1)?.ftp !== now.ftp || out.at(-1).est !== !!now.est)) out.push({ t: now.t, ftp: now.ftp, est: !!now.est });
+  return out;
+}
+
+// The best power of each effort over the rides before `until` (all of them
+// without): {5: {watts, id}, …}, id the ride it was in; none for an effort
+// no ride was long enough for.
+export function powerRecords(rides, until = Infinity) {
+  const out = {};
+  for (const r of rides) {
+    if (r.id >= until) continue;
+    const e = efforts(r);
+    for (const d of EFFORTS) if (e[d] > (out[d]?.watts || 0)) out[d] = { watts: e[d], id: r.id };
+  }
+  return out;
+}

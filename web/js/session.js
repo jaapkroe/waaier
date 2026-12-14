@@ -64,7 +64,11 @@ export class Session {
     this.trails = new Map(); // id: where each one was when, for the gaps
     const live = store.get('live');
     const again = live && !solo && live.code === net.code && live.ride === this.rideNo;
-    this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), est: !me.ftp, kg: me.kg, name: this.title(), road: route?.name || '', code: solo ? '' : net.code });
+    // For after the ride: the heart's zones of what was known now, and the
+    // intervals as counted on the bike.
+    this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), est: !me.ftp, kg: me.kg, name: this.title(), road: route?.name || '',
+      code: solo ? '' : net.code, maxhr: myMaxHr(), lthr: me.lthr || 0, ...(me.maxhr || me.lthr ? {} : { hrEst: true }),
+      ...(this.reps.length ? { reps: this.reps } : {}) });
     this.ride = new Ride({ ftp: myFtp(), kg: me.kg, even: !!plan.even, together: true, d: null });
     this.from = again ? live.d : 0; // where the app was before it was reloaded
     if (again) Object.assign(this, { leadSecs: live.lead || 0, times: live.times || {}, records: live.records || [] });
@@ -304,7 +308,9 @@ export class Session {
       const { first } = W.intervalOf(this.workout, goal.at.i, this.reps);
       if (first !== this.part?.first) this.part = { first, at: this.rec.laps.at(-1) };
     }
-    if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d)) });
+    // In a workout: the target and the step, to hold the intervals against afterwards.
+    const plan = goal.at && !goal.at.done ? { aim: goal.watts, step: goal.at.i } : {};
+    if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d)), ...plan });
     if (this.rec.samples.length % 10 === 9) {
       store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, times: this.times, records: this.records });
     }

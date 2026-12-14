@@ -251,3 +251,51 @@ maximum or of their threshold heart rate.
 
 With a threshold heart rate the zones are of that. On the bike the zone shows
 under the heart rate, unless a ceiling is set: then the ceiling does.
+
+## After the ride
+
+`web/js/engine/history.js`, from what was kept of each second ridden (a pause
+keeps nothing): the power, cadence, heart rate, speed, where on the road
+and, in a workout, the target and the step.
+
+- **NP** (normalized power, Coggan): the fourth-power mean of the 30 s rolling
+  average. **IF** = NP / FTP. **TSS** = seconds · NP² / (FTP² · 36): an hour
+  at FTP is 100. Of the FTP ridden with; a guess is said to be one.
+- **Zones**: the seconds in each power zone, and in each heart rate zone
+  (above), of the maximum or threshold heart rate known when riding.
+
+  | Zone | of FTP |
+  |---|---|
+  | 1 Recovery | under 55% |
+  | 2 Endurance | 55–75% |
+  | 3 Tempo | 75–90% |
+  | 4 Threshold | 90–105% |
+  | 5 VO2max | 105–120% |
+  | 6 Anaerobic | 120–150% |
+  | 7 Sprint | over 150% |
+
+- **Best efforts**: the highest average power over 5 s, 1, 5 and 20 minutes.
+  More than in any ride before it on the device is a PR.
+- **Intervals**, as counted on the bike (*Workouts*): the average power of
+  each against the average of its targets, second by second, so a level the
+  coach changed counts as it was. On target within max(8 W, 5%), as on the
+  bike. All you have has no target.
+- **An FTP to take**: after a ramp test ridden as one, 0.75 · the best minute
+  (*The ramp test*); a test that gives none gives none here either. After any
+  other ride, 0.95 · the best 20 minutes, when that is more than the FTP now:
+  a ride can show you are stronger, not that you are weaker.
+- **How it felt**: 1 to 10, as Borg's CR10 for a whole session (RPE), kept
+  with the ride.
+- **By week** (from Monday) **and by month**, on the device's clock: time,
+  distance and work.
+- **Fitness, fatigue and form** (CTL, ATL and TSB, as Coggan's Performance
+  Manager): from the first ride on the device, every day
+
+      CTL += (TSS − CTL) / 42    ATL += (TSS − ATL) / 7    TSB = CTL − ATL
+
+  with the TSS of that day's rides (0 on a day without), at the end of the
+  day. Shown for the last 12 weeks.
+- **FTP over time**: the FTP each ride was ridden with, where it changed,
+  and the one now.
+- **The road**: the points of the ride on the map, north up, and its height
+  over the distance ridden.
