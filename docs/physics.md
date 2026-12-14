@@ -156,11 +156,13 @@ target yourself. Everyone's level (Zwaarte) goes by 1%, from 50% to 150%.
   and the highest steady step (a ramp by its middle), counted as runs of
   such steps. Less than 5% between lowest and highest, or fewer than two
   runs, and there is nothing to count. Sweet spot 3×10 has 3, VO2max 5×3
-  has 5, 30/15s 20; Rustig samen and the ramp test none.
+  has 5, 30/15s 20; Rustig samen and the ramp test none. The count shows
+  the one under way (2/5), or in the rest after it those done (2/5 klaar).
 - **Next**: the next step in your own watts, as the level makes them, and
   the time of the whole workout still to go.
 - **Your average** of the step under way: the mean power since it began,
-  shown from 3 s on.
+  shown from 3 s on. In an interval of several steps (over and under) it is
+  of the whole interval, from its first step.
 - **What you rode**, as a line over the bars: per 5 s your power as a share
   of your target, times the step's share of FTP. So on target is on the bar,
   whatever the level. Back to an earlier step, what lay ahead of it goes.

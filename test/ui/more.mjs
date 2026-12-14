@@ -144,10 +144,11 @@ try {
   await until('and goes on', () => peek(s.page, '(app) => app.session.clock.run'));
   console.log('ok  alone: next and back side by side, an undone skip, two steps on, back to the start, and the workout waits while nobody pedals');
   // In the rest after the first of three: what comes in watts, the time to
-  // go, the count, my average of the step, and what I rode over the bars.
+  // go, the count of those done, my average of the step, and what I rode
+  // over the bars.
   const then = () => s.page.locator('.then').innerText();
   await until('the next step in watts', async () => /^daarna 10:00 op 225 W\s+nog \d+:\d\d$/.test(await then()));
-  assert.equal(await s.page.locator('.rep').textContent(), 'interval 1/3');
+  assert.equal(await s.page.locator('.rep.off').textContent(), 'interval 1/3 klaar');
   await until('my average of the step', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
   await until('my power over the bars', async () => /L/.test(await s.page.locator('.graph .ridden:not(.rim)').getAttribute('d').catch(() => '')));
   const ys = [...(await s.page.locator('.graph .ridden:not(.rim)').getAttribute('d')).matchAll(/[ML][\d.]+ ([\d.]+)/g)].map(m => +m[1]);
@@ -176,7 +177,22 @@ try {
   await big.click();
   await s.page.keyboard.press('Escape');
   await until('normal numbers', () => s.page.evaluate(() => !document.querySelector('.ride').classList.contains('big')));
-  console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; Zwaarte by 1%; ERG and big numbers with a tap');
+  // On into the second: the count under way, and no average of the rest
+  // with it while the session begins the new one; its own after a while.
+  await s.page.evaluate(() => {
+    window.avgs = [];
+    new MutationObserver(() => {
+      const x = document.querySelector('.step .avg');
+      if (x && document.querySelector('.step .rep')?.textContent === 'interval 2/3') window.avgs.push(x.textContent);
+    }).observe(document.querySelector('.step'), { childList: true, subtree: true });
+  });
+  await nextStep.click();
+  await until('the second of three', async () => (await s.page.locator('.rep').textContent()) === 'interval 2/3');
+  assert.equal(await s.page.locator('.rep.off').count(), 0);
+  await sleep(1500);
+  assert.deepEqual(await s.page.evaluate(() => window.avgs), [], 'no average of the rest in the interval');
+  await until('my average of the interval', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
+  console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; Zwaarte by 1%; ERG and big numbers with a tap; on to the next interval without the average of the rest');
   // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time, the clock.
   const tile = cls => s.page.locator(cls);
   await tile('button.watts').click();

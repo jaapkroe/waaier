@@ -125,10 +125,13 @@ export function intervals(w) {
 }
 
 // Step i among the intervals: the one under way or the last one done (0
-// before the first), of how many, and whether step i is in one.
+// before the first), of how many, whether step i is in one, and the step
+// its average counts from: the interval's first (over and under are one),
+// else i itself.
 export function intervalOf(w, i, all = intervals(w)) {
   const n = all.filter(([a]) => a <= i).length;
-  return { n, of: all.length, on: n > 0 && i < all[n - 1][1] };
+  const on = n > 0 && i < all[n - 1][1];
+  return { n, of: all.length, on, first: on ? all[n - 1][0] : i };
 }
 
 // What was ridden against the workout's clock, for a line over its bars:

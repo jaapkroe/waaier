@@ -45,8 +45,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   time come along). Save one as `.zwo`, or as a FIT workout for a Garmin.
   Three plans of four to eight weeks, kept on your device, put the next one
   on top. On the bike the next step in your watts, which interval of how
-  many, your average and your line over the bars; ERG and the level by 1% a
-  tap away.
+  many, your average of it and your line over the bars; ERG and the level
+  by 1% a tap away.
 - **Results**: to Strava or your own Endurain, or as a FIT file that you import
   at Garmin Connect (it has no other way in). Rides stay on your device.
 

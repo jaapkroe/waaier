@@ -33,6 +33,7 @@ export class Session {
   constructor({ solo, plan, route }) {
     Object.assign(this, { solo, plan, route });
     this.workout = W.valid(plan.workout) ? plan.workout : null;
+    this.reps = this.workout ? W.intervals(this.workout) : [];
     this.rideNo = solo ? 0 : net.room.ride;
     if (solo) {
       this.local = { riders: [{ id: 'me', ...profile(), on: true, times: {} }], host: 'me', coach: '', clock: { pos: 0, at: Date.now() + 3000, run: true, level: 1 } };
@@ -298,6 +299,10 @@ export class Session {
       if (this.clock.run && !goal.at.done && left <= 3 && left > 0) beep();
       if (this.step !== undefined && goal.at.i !== this.step) { this.rec.lap(); beep(true); }
       this.step = goal.at.i;
+      // What my average on the screen is of: this step, or the whole
+      // interval of over and under; {first: its first step, at: its first sample}.
+      const { first } = W.intervalOf(this.workout, goal.at.i, this.reps);
+      if (first !== this.part?.first) this.part = { first, at: this.rec.laps.at(-1) };
     }
     if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d)) });
     if (this.rec.samples.length % 10 === 9) {

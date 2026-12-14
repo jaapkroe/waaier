@@ -329,10 +329,15 @@ test('on the bike in a workout: what comes next, how long still, which interval'
   const count = id => W.intervals(W.WORKOUTS.find(x => x.id === id)).length;
   assert.deepEqual(['easy', 'sweet', 'threshold', 'overunder', 'vo2', 'short', 'cadence', 'ramp'].map(count), [0, 3, 4, 3, 5, 20, 5, 0],
     'a steady ride and a ramp test have nothing to count; over and under in a row is one');
-  assert.deepEqual(W.intervalOf(vo2, 0), { n: 0, of: 5, on: false }, 'the warm-up');
-  assert.deepEqual(W.intervalOf(vo2, 3), { n: 2, of: 5, on: true });
-  assert.deepEqual(W.intervalOf(vo2, 4), { n: 2, of: 5, on: false }, 'the rest after the second');
-  assert.deepEqual(W.intervalOf(vo2, vo2.steps.length - 1), { n: 5, of: 5, on: false }, 'cooling down');
+  assert.deepEqual(W.intervalOf(vo2, 0), { n: 0, of: 5, on: false, first: 0 }, 'the warm-up');
+  assert.deepEqual(W.intervalOf(vo2, 3), { n: 2, of: 5, on: true, first: 3 });
+  assert.deepEqual(W.intervalOf(vo2, 4), { n: 2, of: 5, on: false, first: 4 }, 'the rest after the second');
+  assert.deepEqual(W.intervalOf(vo2, vo2.steps.length - 1), { n: 5, of: 5, on: false, first: vo2.steps.length - 1 }, 'cooling down');
+  // Over and under: one interval of six steps, averaged from its first.
+  const ou = W.WORKOUTS.find(x => x.id === 'overunder');
+  assert.deepEqual([1, 2, 6].map(i => W.intervalOf(ou, i)), [1, 2, 6].map(() => ({ n: 1, of: 3, on: true, first: 1 })));
+  assert.deepEqual(W.intervalOf(ou, 7), { n: 1, of: 3, on: false, first: 7 }, 'the rest after it');
+  assert.deepEqual(W.intervalOf(ou, 9), { n: 2, of: 3, on: true, first: 8 });
   // A workout of one's own in ramps only, or two steps alike: nothing to count.
   assert.deepEqual(W.intervals({ steps: [{ s: 60, p: [0.5, 1] }, { s: 60, p: [1, 0.5] }] }), []);
   assert.deepEqual(W.intervals({ steps: [{ s: 60, p: 0.7 }, { s: 60, p: 0.72 }, { s: 60, p: 0.7 }] }), []);
@@ -365,6 +370,10 @@ test('the line of what was ridden over the workout, and the average of the step'
   rec.lap();
   for (let i = 0; i < 20; i++) rec.add({ power: i < 10 ? 250 : 270 });
   assert.deepEqual(rec.current(), { secs: 20, watts: 260 }, 'the step under way, not the one before');
+  rec.lap();
+  for (let i = 0; i < 10; i++) rec.add({ power: 290 });
+  assert.deepEqual(rec.current(30), { secs: 30, watts: 270 }, 'over and under: from the interval\'s first step');
+  assert.deepEqual(rec.current(), { secs: 10, watts: 290 });
 });
 
 test('the time of a step: typed, and one up and down again', () => {

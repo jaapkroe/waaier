@@ -3,7 +3,7 @@ import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { gaps, leads, standings } from '../engine/race.js';
 import { spot } from '../engine/route.js';
-import { Trace, afterStairs, hrZone, intervalOf, intervals, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zone }
+import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zone }
   from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { profileSheet } from './me.js';
@@ -159,9 +159,8 @@ export function rideScreen(app) {
   // how long the whole still runs, which ride it is.
   const now = h('div', { class: 'step' });
   const then = h('div', { class: 'then' });
-  // What I rode, over the bars; the intervals to count.
+  // What I rode, over the bars.
   const trace = s.workout ? new Trace() : null;
-  const reps = s.workout ? intervals(s.workout) : [];
   fill(planEl, now, then, graph && h('div', { class: 'graph-box' }, graph, head));
 
   // ---------- slow things: buttons, faces; when the room or the call changes ----------
@@ -563,18 +562,22 @@ export function rideScreen(app) {
       const nx = nextStep(s.workout, s.elapsed);
       const aimOf = x => (x.max ? T('alles wat je hebt', 'all you have') : x.free ? T('vrij', 'free')
         : [x.p].flat().map(p => inUnit(s.wattsAt(p))).join('–') + (perKg ? ' W/kg' : ' W'));
-      const rep = !a.done && intervalOf(s.workout, a.i, reps);
-      const mine = s.rec.current();
-      const avg = !a.done && mine.secs >= 3 && inUnit(mine.watts) + (perKg ? ' W/kg' : ' W');
+      // Which interval: under way, or done and resting. My average: of the
+      // step, or of the whole interval of over and under; shown once the
+      // session has begun it (once a second), so never the one before's.
+      const rep = !a.done && intervalOf(s.workout, a.i, s.reps);
+      const mine = rep && s.part?.first === rep.first && s.rec.current(s.part.at);
+      const avg = mine?.secs >= 3 && inUnit(mine.watts) + (perKg ? ' W/kg' : ' W');
       const next = !s.clock.run ? T('Gepauzeerd', 'Paused') : nx ? (loose(nx.step) ? T(`daarna ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`,
         `then ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`) : T(`daarna ${fmt.time(nx.step.s)} op ${aimOf(nx.step)}`, `then ${fmt.time(nx.step.s)} at ${aimOf(nx.step)}`))
         : a.done ? '' : T('laatste stap', 'last step');
       const togo = !a.done && fmt.time(remaining(s.workout, s.elapsed));
-      const lines = JSON.stringify([a.done ? fmt.time(s.elapsed) : fmt.time(a.left), rep?.n, avg, next, togo, mode()]);
+      const lines = JSON.stringify([a.done ? fmt.time(s.elapsed) : fmt.time(a.left), rep?.n, rep?.on, avg, next, togo, mode()]);
       if (lines !== planKey) {
         planKey = lines;
         fill(now, h('strong', {}, a.done ? fmt.time(s.elapsed) : fmt.time(a.left)),
-          rep?.n > 0 && h('b', { class: 'rep' }, h('span', { class: 'sr' }, T('interval ', 'interval ')), `${rep.n}/${rep.of}`),
+          rep?.n > 0 && h('b', { class: 'rep' + (rep.on ? '' : ' off') }, h('span', { class: 'sr' }, T('interval ', 'interval ')),
+            rep.on ? `${rep.n}/${rep.of}` : T(`${rep.n}/${rep.of} klaar`, `${rep.n}/${rep.of} done`)),
           avg && h('span', { class: 'avg' }, T('gem. ', 'avg '), h('b', {}, avg)));
         fill(then, next && h('span', {}, next), togo && h('span', { class: 'togo' }, T(`nog ${togo}`, `${togo} to go`)),
           s.route && h('small', { class: 'mode' }, mode()));

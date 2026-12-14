@@ -18,9 +18,10 @@ export class Recorder {
 
   lap() { if (this.samples.length > this.laps[this.laps.length - 1]) this.laps.push(this.samples.length); }
 
-  // The lap under way, in a workout its step: how many seconds, at what average power.
-  current() {
-    const s = this.samples.slice(this.laps[this.laps.length - 1]);
+  // The lap under way (in a workout its step), or what was ridden from
+  // sample `from` on: how many seconds, at what average power.
+  current(from = this.laps[this.laps.length - 1]) {
+    const s = this.samples.slice(from);
     return { secs: s.length, watts: Math.round(avg(s.map(x => x[1]))) };
   }
 
