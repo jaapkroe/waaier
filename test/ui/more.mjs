@@ -247,14 +247,15 @@ try {
   await tile('button.m-km').click();
   assert.deepEqual(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.fields'))), { power: 'wkg', speed: 'vam', dist: 'km' });
   assert.match(await s.page.locator('.goal').innerText(), /W\/kg/, 'the target in W/kg too');
-  // The profile: 200 m, 2 km, the whole route, and round again; it stays so.
+  // The profile: 200 m and 2 km around me, the whole route, and round again; it stays so.
   const zooms = [];
   for (let i = 0; i < 3; i++) { await s.page.locator('.course').click(); zooms.push(await s.page.locator('.course').getAttribute('data-zoom')); }
   assert.deepEqual(zooms, ['all', 'close', 'near']);
   assert.equal(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.zoom'))), 'near');
   assert.equal(await s.page.locator('.pack').count(), 0, 'no strip under it');
   console.log('ok  the numbers switch with a tap: W/kg and VAM, each said what it is, time and a 24-hour clock; the profile at 200 m, 2 km, all');
-  // On the profile each rider where they ride: me at 500 m, a group of five
+  // On the profile each rider where they ride: me at 500 m, a third from the
+  // left, a group of five
   // at 560 m (a stack of the front three, +2), one alone at 620 m.
   const seen = await s.page.evaluate(async () => {
     const { Course } = await import('/js/view/course.js');
@@ -269,7 +270,7 @@ try {
     const hex = ([r, gg, b]) => '#' + [r, gg, b].map(v => v.toString(16).padStart(2, '0')).join('');
     // The jerseys down a column, each once, top first.
     const column = x => [...new Set(Array.from({ length: 50 }, (_, y) => JERSEYS.indexOf(hex(g.getImageData(x, y, 1, 1).data))).filter(i => i >= 0))];
-    const xOf = d => Math.round(((d - 440) / 200) * 300);
+    const xOf = d => Math.round(((d - 434) / 200) * 300);
     // The +n on the look's paper.
     const paper = getComputedStyle(c.el).getPropertyValue('--paper').trim();
     const [pr, pg, pb] = [1, 3, 5].map(i => parseInt(paper.slice(i, i + 2), 16));

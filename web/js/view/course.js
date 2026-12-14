@@ -1,13 +1,13 @@
-// The road as a height profile, with who rides there: the 200 m around me,
-// the next two kilometres, or the whole route, a tap from one to the next.
-// Above it the slope, the VAM, and what comes: the top, the next climb, or
-// how far round. A scale bar says how far is how wide.
+// The road as a height profile, with who rides there: the 200 m or the 2 km
+// around me, me at a third of it, or the whole route, a tap from one to the
+// next. Above it the slope, the VAM, and what comes: the top, the next
+// climb, or how far round. A scale bar says how far is how wide.
 import { ahead, outlook, place } from '../engine/route.js';
 import { JERSEYS, T, fmt, h, inkOn } from '../ui.js';
 
 // The two that follow the road: metres behind me, ahead, and a height every
-// so many metres.
-export const ZOOMS = { close: { back: 60, len: 140, step: 2 }, near: { back: 150, len: 1850, step: 10 } };
+// so many metres. Me at a third, to see who comes behind as well as ahead.
+export const ZOOMS = { close: { back: 66, len: 134, step: 2 }, near: { back: 650, len: 1350, step: 10 } };
 const NEXT = { close: 'near', near: 'all', all: 'close' };
 // Slope colours, as on the signs of a climb: steeper is warmer.
 export const SLOPE = [[0.08, '#d64532'], [0.05, '#f0883e'], [0.02, '#f2c94c'], [-0.02, '#b7d8a4'], [-1, '#b9d8ea']];
@@ -61,7 +61,7 @@ export class Course {
     else if (r.loop) what = T(`ronde ${o.lap} · nog ${far(o.toGo)}`, `lap ${o.lap} · ${far(o.toGo)} to go`);
     else what = o.back ? T(`terug · nog ${far(o.toGo)}`, `back · ${far(o.toGo)} to go`) : T(`nog ${far(o.toGo)} tot het eind`, `${far(o.toGo)} to the end`);
     fill2(this.right, what);
-    const tap = { close: T('Tik voor de komende 2 km.', 'Tap for the next 2 km.'), near: T('Tik voor de hele route.', 'Tap for the whole route.'),
+    const tap = { close: T('Tik voor de 2 km om je heen.', 'Tap for the 2 km around you.'), near: T('Tik voor de hele route.', 'Tap for the whole route.'),
       all: T('Tik voor de 200 m om je heen.', 'Tap for the 200 m around you.') };
     this.el.setAttribute('aria-label', `${this.left.textContent}, ${what}. ${tap[this.zoom]}`);
     this.el.dataset.zoom = this.zoom;
@@ -78,8 +78,10 @@ export class Course {
     const r = this.route;
     const z = ZOOMS[this.zoom];
     const wide = z ? z.back + z.len : r.total;
-    // Where on the canvas: on the road around me, or on the route as a whole.
-    const xOf = z ? dd => ((dd - d + z.back) / wide) * w : dd => (place(r, Math.max(0, dd)).x / r.total) * w;
+    // Where on the canvas: on the road around me, a third of it behind me (from
+    // the start while I am not so far yet), or on the route as a whole.
+    const from = z ? Math.max(Math.min(0, d), d - z.back) : 0;
+    const xOf = z ? dd => ((dd - from) / wide) * w : dd => (place(r, Math.max(0, dd)).x / r.total) * w;
     // The ink, paper and leader's yellow of the look chosen (app.css), anew
     // when it changes.
     const look = document.documentElement.dataset.theme || '';
@@ -90,7 +92,7 @@ export class Course {
       this.paper = css.getPropertyValue('--paper').trim() || '#fff';
       this.lead = css.getPropertyValue('--lead').trim() || LEAD;
     }
-    const key = [look, this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((d * w * 2) / wide), ...riders.map(o => Math.round(xOf(o.d) * 2))].join();
+    const key = [look, this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((from * w * 2) / wide), ...riders.map(o => Math.round(xOf(o.d) * 2))].join();
     if (key === this.drawn) return;
     this.drawn = key;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(hgt * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(hgt * dpr); }
@@ -98,7 +100,7 @@ export class Course {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, hgt);
     let e;
-    if (z) e = ahead(r, d, z);
+    if (z) e = ahead(r, from + z.back, z);
     else {
       const n = Math.max(2, Math.min(r.n, Math.round(w / 2)));
       e = Array.from({ length: n }, (_, i) => r.ele[Math.round((i / (n - 1)) * (r.n - 1))]);
