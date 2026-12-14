@@ -36,7 +36,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   slope, your VAM, the next climb, how far round and who rides where: the
   200 m around you, the next 2 km or the whole route, a tap from one to the
   next, with a scale bar. A loop goes round, any other road is ridden back,
-  until you stop or reach the finish.
+  until you stop or reach the finish. With the route you choose how steep it
+  feels: 100% is the real slope, 50% half of it; your speed follows the real
+  road.
 - **Workouts**: eleven to start with, each with a sentence on what it does;
   change one, build your own from blocks and intervals, or open a Zwift
   `.zwo`, an `.erg` or an `.mrc` (ramps, free riding and the texts at their

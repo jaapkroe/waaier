@@ -47,6 +47,15 @@ try {
   assert.notEqual(codes.Jaap.Sanne, codes.Jaap.Bram);
   console.log('ok  the safety code of each two in the call is the same on both screens');
 
+  // How steep a climb feels is each one's own, chosen with the road: also
+  // by who does not pick the road.
+  const steep = r => r.page.evaluate(async () => (await import('/js/store.js')).me.steep);
+  await c.page.getByRole('button', { name: 'Helling: meer' }).click();
+  await until('Bram’s slope', async () => (await steep(c)) === 0.6);
+  assert.equal(await c.page.getByRole('group', { name: 'Helling' }).locator('output').innerText(), '60%');
+  assert.equal(await steep(a), 0.5, 'only his');
+  console.log('ok  the slope chosen in the lobby with the road, by each rider for themselves');
+
   // A workout, with Sanne as the coach. Everyone reads what it is for.
   await a.page.getByRole('radio', { name: 'Training' }).click();
   await a.page.getByRole('button', { name: /Wijzig/ }).first().click();
@@ -56,6 +65,7 @@ try {
   await a.page.locator('dialog').getByRole('button', { name: 'Sanne' }).click();
   await until('Sanne coaches', () => peek(s.page, '(app, net) => net.room.coach === net.you'));
   await c.page.getByText('Vijf keer drie minuten heel hard, met evenveel rust', { exact: false }).waitFor();
+  assert.equal(await c.page.getByRole('button', { name: 'Helling: meer' }).count(), 0, 'a workout on ERG feels no slope');
   await shot(c, 'lobby-tablet');
   await s.page.getByRole('button', { name: /Start de rit/ }).click();
   for (const r of all) await until('the ride', () => peek(r.page, '(app) => app.session?.elapsed > 1'));

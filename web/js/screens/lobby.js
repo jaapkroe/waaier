@@ -6,7 +6,7 @@ import { finishLine, finishes, roadKey } from '../engine/race.js';
 import { build, pack, parseGpx, unpack } from '../engine/route.js';
 import { fromFile, needsFtp } from '../engine/workfile.js';
 import { WORKOUTS, length, load, watts } from '../engine/workout.js';
-import { leaveRoom } from '../main.js';
+import { changeMe, leaveRoom } from '../main.js';
 import { net } from '../net.js';
 import { myFtp } from '../session.js';
 import { me, store } from '../store.js';
@@ -21,7 +21,7 @@ const nameOf = w => inLang(w.name);
 const aboutOf = w => inLang(w.about) || '';
 const DEFAULT = { mode: 'ride', route: 'zevenheuvelen', even: true, together: false };
 
-// The plan of a ride, as three questions. ctx: {plan, road, set(plan), setRoad(packed), can, solo}
+// The plan of a ride, as three questions. ctx: {plan, road, set(plan), setRoad(packed), can, solo, redraw}
 function planBoard(app, ctx) {
   const { plan, road, set, can, solo } = ctx;
   const train = plan.mode === 'workout';
@@ -49,6 +49,12 @@ function planBoard(app, ctx) {
       ? T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) + best
       : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
       () => routeSheet(app, ctx.setRoad)),
+    // How steep a climb feels is each rider's own, chosen with the road;
+    // a workout on ERG feels none.
+    road && !road.flat && !(train && me.erg) && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Helling', 'Slope')),
+      h('small', {}, T('100% is de echte helling, 50% half zo steil: 8% voelt dan als 4%. Je snelheid volgt altijd de echte weg.',
+        '100% is the real slope, 50% half as steep: 8% then feels like 4%. Your speed always follows the real road.'))),
+      stepper(T('Helling', 'Slope'), fmt.pct(me.steep), x => { changeMe({ steep: steeper(me.steep, x) }); ctx.redraw?.(); }, { small: true })),
     // A race: to a line, after laps or kilometres. It rides on real watts
     // and kilos, unless equal effort is put on again.
     can && !train && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Finish', 'Finish')),
@@ -88,6 +94,9 @@ function planBoard(app, ctx) {
         x => set({ ...plan, pace: PACES[Math.min(PACES.length - 1, Math.max(0, PACES.indexOf(pace) + x))] }), { small: true, name: pace ? 'W/kg' : '' })),
   ];
 }
+
+// The slope by 10%, from 0 to 100%.
+const steeper = (x, by) => { const t = Math.round(x * 100); return Math.min(100, Math.max(0, by > 0 ? Math.floor(t / 10) * 10 + 10 : Math.ceil(t / 10) * 10 - 10)) / 100; };
 
 // An end of a ride in a few words.
 const kmOf = m => fmt.km(m, m % 1000 ? 1 : 0);
@@ -140,7 +149,8 @@ export function soloSheet(app, workout) {
     const save = () => { store.set('solo', { plan, road: plan.route === 'gpx' ? road : null, v: 2 }); draw(); };
     const route = unpack(road);
     return [
-      planBoard(app, { plan, road: route, can: true, solo: true, set: p => { plan = p; save(); }, setRoad: (id, r) => { plan = { ...plan, route: id }; road = r; save(); } }),
+      planBoard(app, { plan, road: route, can: true, solo: true, redraw: draw, set: p => { plan = p; save(); },
+        setRoad: (id, r) => { plan = { ...plan, route: id }; road = r; save(); } }),
       sensors.ready ? btn(T('Start', 'Start'), () => { close(); app.start(true, plan, route); }, { cls: 'go wide big' })
         : [btn(T('Trainer verbinden', 'Connect your trainer'), app.sensors, { cls: 'go wide big' }),
           h('p', { class: 'hint' }, T('Nog geen fiets bij de hand? Zet daar de proeftrainer aan.',
