@@ -417,6 +417,32 @@ test('the camera rides behind me and looks ahead along the road, up a climb', ()
   assert.ok(Math.abs(next.yaw - cam.yaw) > 1, 'not at once');
 });
 
+test('the wide view goes back over my group and who comes up behind, and higher', () => {
+  const { max, spare } = S.WIDE;
+  assert.equal(S.wideBack(500, []), spare, 'alone: a little back');
+  assert.equal(S.wideBack(500, [520, 495, 487, 478]), 500 - 478 + spare, 'the last of my group');
+  assert.equal(S.wideBack(500, [495, 440]), 500 - 440 + spare, 'one coming up 60 m behind');
+  assert.equal(S.wideBack(500, [495, 400]), 5 + spare, 'not one 100 m behind');
+  assert.equal(S.wideBack(500, [495, 485, 475, 465, 455, 445, 435, 425, 415, 405]), max, 'never further than the most');
+  const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
+  const d = 3000, back = S.wideBack(d, [d - 40]);
+  let cam = null;
+  for (let t = d - 60; t <= d; t += 0.2) cam = S.camera(place, t, 0, cam, 1 / 30, 0.3, back);
+  const at = place(d - back), me = place(d), behind = place(d - 40);
+  near(Math.hypot(cam.x - at.x, cam.y - at.y), 0, 0.01, 'further back on the road');
+  near(cam.z - at.z, S.upFor(back), 1e-9);
+  assert.ok(S.upFor(back) > S.UP + 5, 'and higher');
+  // Made for the top 400 px of a phone: me and the one 40 m behind both in it.
+  const view = S.lens(cam, 390, 844, { x: 0, y: 0, w: 390, h: 400 });
+  for (const p of [me, behind]) {
+    const q = view.project(p.x, p.y, p.z);
+    assert.ok(q && q[0] > 0 && q[0] < 390 && q[1] > 0 && q[1] < 400, `in sight: ${q}`);
+  }
+  // At the start of a road it stands on the line back from its first metre.
+  const c0 = S.camera(place, 5, 0, null, 0, 0.3, 30), p0 = place(0);
+  near(Math.hypot(c0.x - p0.x, c0.y - p0.y), 25, 0.01, 'back from the first metre');
+});
+
 test('a hill hides what lies behind it', () => {
   const rows = Array.from({ length: 21 }, () => Array.from({ length: 21 }, (_, i) => (i === 10 ? 100 : 0)));
   const g = new S.Grid({ x0: 0, y1: 210, cell: 10, w: 21, h: 21 }, Float32Array.from(rows.flat()));

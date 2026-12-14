@@ -49,8 +49,9 @@ export class World {
     return this.land.hills;
   }
 
-  // s: {route, d, riders: [{id, d, color, name, cadence, stand, side, lead, me}], eye, bare, dt}
+  // s: {route, d, riders: [{id, d, color, name, cadence, stand, side, lead, me}], eye, bare, dt, wider}
   // side and eye: metres right of the middle of the path, of a rider and of the camera.
+  // wider: m further back, for the wide view: higher too, with the horizon higher up.
   draw(s) {
     const { c, ctx } = this;
     const ratio = Math.min(2, devicePixelRatio || 1);
@@ -65,13 +66,16 @@ export class World {
     const f = Math.max(fr.h * 0.95, fr.w * 0.5);
     const cx = fr.x + fr.w * (s.center || 0.5);
     const eye = s.eye || 0;
-    // The camera turns after the road, softly.
-    const want = heading(s.route, s.d);
+    // The camera turns after the road, softly; further back, after the road
+    // between it and me.
+    const want = heading(s.route, s.d - Math.max(0, s.wider || 0) / 2);
     if (this.look === null) this.look = want;
     else this.look += turn(((this.look % 360) + 360) % 360, want) * Math.min(1, (s.dt || 0.03) * 2.5);
-    const road = this.#road(s, this.look);
+    const more = Math.max(0, s.wider || 0), back = CAM_BACK + more, wide = Math.min(1, more / 40);
+    const up = CAM_UP + more * 0.2;
+    const road = this.#road(s, this.look, back);
     this.lean += (road.lean - this.lean) * Math.min(1, (s.dt || 0.03) * 1.5);
-    const horizon = fr.y + fr.h * (s.bare ? 0.5 : s.horizon || 0.44) + f * Math.max(-0.15, Math.min(0.15, this.lean));
+    const horizon = fr.y + fr.h * ((s.bare ? 0.5 : s.horizon || 0.44) - 0.24 * wide) + f * Math.max(-0.15, Math.min(0.15, this.lean));
     road.hills = this.#hills(s.route, s.d);
     const at = d => { // a place on the road → the screen
       const z = d - road.from;
@@ -80,11 +84,14 @@ export class World {
       const t = (z - road.z[i]) / (road.z[i + 1] - road.z[i]);
       const x = road.x[i] + (road.x[i + 1] - road.x[i]) * t;
       const y = road.y[i] + (road.y[i + 1] - road.y[i]) * t;
-      return { x: cx + (f * (x - eye)) / z, y: horizon + (f * (CAM_UP - y)) / z, k: f / z };
+      return { x: cx + (f * (x - eye)) / z, y: horizon + (f * (up - y)) / z, k: f / z };
     };
+    road.up = up;
     if (s.bare) ctx.clearRect(0, 0, w, h);
     else this.#land(ctx, w, h, horizon, f, cx, road, at, s);
-    const riders = s.riders.map(r => ({ r, p: at(r.d) })).filter(o => o.p && o.r.d - road.from < 110).sort((a, b) => b.r.d - a.r.d);
+    const riders = s.riders.map(r => ({ r, p: at(r.d) })).filter(o => o.p && o.r.d - s.d < 104).sort((a, b) => b.r.d - a.r.d);
+    // Who was drawn where, for the checks.
+    c.riders = riders.map(({ r, p }) => ({ id: r.id, x: p.x + (r.side || 0) * p.k, y: p.y, k: p.k }));
     for (const { r, p } of riders) {
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
       this.pedal.set(r.id, turned);
@@ -97,8 +104,8 @@ export class World {
 
   // The road ahead of the camera: how far it has turned aside and climbed.
   // look: which way the camera looks, in degrees.
-  #road({ route, d }, look) {
-    const from = d - CAM_BACK;
+  #road({ route, d }, look, back = CAM_BACK) {
+    const from = d - back;
     const start = spot(route, Math.max(0, from));
     const ahead = ((look % 360) + 360) % 360;
     const out = { from, z: [], x: [], y: [], ele: start.ele, grade: start.grade, look, lean: start.grade * STEEP * LEAN };
@@ -130,7 +137,7 @@ export class World {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
     const pan = (road.look / 360) * 5 * w; // the far view turns with the road
-    const edge = Math.min(horizon + 4, horizon + (f * (CAM_UP - road.y[end])) / road.z[end]);
+    const edge = Math.min(horizon + 4, horizon + (f * (road.up - road.y[end])) / road.z[end]);
     clouds(ctx, w, horizon, pan, s.d);
     if (high > 0) peaks(ctx, w, edge, pan, high);
     if (hills > 0) rolling(ctx, w, edge, pan, hills);
@@ -140,7 +147,7 @@ export class World {
     if (high < 1 && hills < 1) skyline(ctx, w, edge, pan, (1 - high) * (1 - hills) * (1 - sea * 0.6));
     ctx.fillStyle = mix(mix(mix('#b9d89a', '#a6cc8c', hills), '#a8c98f', high), '#8cc0dc', sea);
     ctx.fillRect(0, edge - 1, w, h - edge + 1);
-    const P = i => ({ x: cx + (f * (road.x[i] - (s.eye || 0))) / road.z[i], y: horizon + (f * (CAM_UP - road.y[i])) / road.z[i], k: f / road.z[i] });
+    const P = i => ({ x: cx + (f * (road.x[i] - (s.eye || 0))) / road.z[i], y: horizon + (f * (road.up - road.y[i])) / road.z[i], k: f / road.z[i] });
     // From l to r m right of the middle, from a to b; down: m below the
     // road at l and at r (a dam's slope, the water).
     const quad = (a, b, l, r, color, dl = 0, dr = dl) => {

@@ -4,6 +4,7 @@ import { call } from '../call.js';
 import { Mean, leaderOf } from '../engine/group.js';
 import { gaps, leads, standings } from '../engine/race.js';
 import { spot } from '../engine/route.js';
+import { BACK, wideBack } from '../engine/scenery.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zone }
   from '../engine/workout.js';
 import { changeMe } from '../main.js';
@@ -112,8 +113,14 @@ export function rideScreen(app) {
     } }, 'Aa');
   // Over the picture, top right: big numbers, and the settings (3D or 2D and the meter are there).
   const tools = h('div', { class: 'tools' }, bigBtn, gear);
-  // The picture fills the screen; all else lies over it.
-  const scene = h('div', { class: 'scene' }, streetEl, worldEl);
+  // The picture fills the screen; all else lies over it. A tap on it, and
+  // only on it, gives the wide view and back: the camera further back and
+  // higher, over who rides behind me. Kept on the device.
+  let wide = store.get('wide') === true;
+  const flipWide = () => { wide = !wide; store.set('wide', wide); scene.setAttribute('aria-pressed', String(wide)); };
+  const scene = h('div', { class: 'scene', role: 'button', tabindex: '0', 'aria-pressed': String(wide),
+    'aria-label': T('Wijd beeld, ook wie achter je rijdt', 'Wide view, also who rides behind you'), onclick: flipWide,
+    onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipWide(); } } }, streetEl, worldEl);
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') },
     scene,
     h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, race, course?.el, callEl, tools),
@@ -804,9 +811,13 @@ export function rideScreen(app) {
         const best = fin ? T(`Jouw record tot deze finish: ${fmt.time(fin.secs)}. Succes!`, `Your record to this finish: ${fmt.time(fin.secs)}. Good luck!`)
           : lapRec && T(`Jouw beste ${s.route.loop ? 'ronde' : 'tijd'} hier: ${fmt.time(lapRec.secs)}. Succes!`,
             `Your best ${s.route.loop ? 'lap' : 'time'} here: ${fmt.time(lapRec.secs)}. Good luck!`);
+        // The wide view, once: the first ride with others on the road.
+        const wideTip = !store.get('wideSaid') && s.room.riders.length > 1 && store.set('wideSaid', true)
+          && T('Tik op het beeld voor een wijd beeld, ook van wie achter je rijdt. Nog eens tikken: terug.',
+            'Tap the picture for a wide view, also of who rides behind you. Tap again: back.');
         // After what the workout itself says at its start.
         const first = Math.max(0, ...says.map(x => x[1]));
-        [fair, guessed, follows, best].filter(Boolean).forEach((text, i) => setTimeout(() => { if (el.isConnected) note(text, { ms: 8000 }); }, first + i * 8000));
+        [fair, guessed, follows, best, wideTip].filter(Boolean).forEach((text, i) => setTimeout(() => { if (el.isConnected) note(text, { ms: 8000 }); }, first + i * 8000));
       }
     }
   }
@@ -816,6 +827,7 @@ export function rideScreen(app) {
   let raf = 0;
   let last = 0;
   let slow = 0;
+  let wider = 0; // m further back than usual: the wide view
   const loop = t => {
     raf = requestAnimationFrame(loop);
     if (t - last < 30) return;
@@ -839,12 +851,17 @@ export function rideScreen(app) {
     const v = sensors.now();
     // A trainer that gives no cadence still turns the legs while it gets power.
     const cad = v.cadence ?? ((v.power || 0) > 20 ? 85 : 0);
+    // The camera: BACK m behind me, or in the wide view (not over photos)
+    // back as far as who rides behind me, gliding there and back.
+    const moved = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since }));
+    const to = wide && !bare ? wideBack(d, moved.map(o => o.d)) - BACK : 0;
+    wider += (to - wider) * Math.min(1, dt * 1.5);
     // Those ahead fan out to the left, as in an echelon, so each is seen; who
-    // rides behind me is on the profile.
-    const line = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since })).filter(o => o.d > d - 0.6).sort((a, b) => a.d - b.d);
+    // rides behind me is on the profile, and in the wide view in sight too.
+    const line = moved.filter(o => o.d > d - 0.6 - wider).sort((a, b) => a.d - b.d);
     const mine = side('me', MINE + (s.ride.passing ? -0.5 : s.ride.off ? 0.5 : 0), dt);
     (three ? world3d : world).draw({
-      route: s.route, d, dt, bare, eye: mine, frame: free, riders: [
+      route: s.route, d, dt, bare, eye: mine, frame: free, wider, riders: [
         !s.watching && { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine },
         ...line.map((o, i) => {
           const r = s.room?.riders.find(x => x.id === o.id);

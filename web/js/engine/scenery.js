@@ -427,23 +427,45 @@ export function placer(route, lat0, lon0) {
 // above it, and looking a little ahead and down; when climbing it looks up
 // with the road. It turns after the road softly (was: the camera dt s ago),
 // and into a bend no further than `room` rad past me, so I stay in sight.
-export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3) {
+// back: m behind me, BACK unless the wide view (wideBack) wants more; the
+// further back, the higher (upFor), so it looks down over the group, and
+// the wider its lens (zoomFor).
+export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back = BACK) {
   // At the start: on a loop, on the end of the lap, if that runs on into
   // the start; else (a road, a lap that ends back down its stem) on the
   // line back from the road's first metre.
-  let c = d >= BACK ? place(d - BACK) : null;
+  let c = d >= back ? place(d - back) : null;
   if (!c) {
-    const s = place(0), end = place.loop ? place(d - BACK + place.total) : null;
-    c = end && Math.abs(wrap(end.dir - s.dir)) < 1 ? end : { ...s, x: s.x - Math.sin(s.dir) * (BACK - d), y: s.y - Math.cos(s.dir) * (BACK - d) };
+    const s = place(0), end = place.loop ? place(d - back + place.total) : null;
+    c = end && Math.abs(wrap(end.dir - s.dir)) < 1 ? end : { ...s, x: s.x - Math.sin(s.dir) * (back - d), y: s.y - Math.cos(s.dir) * (back - d) };
   }
+  const high = upFor(back);
   const t = place(d + LOOK), me = place(d);
   const toMe = Math.atan2(me.x - c.x, me.y - c.y);
   const want = toMe + Math.max(-room, Math.min(room, wrap(Math.atan2(t.x - c.x, t.y - c.y) - toMe)));
-  const up = Math.atan2((t.z - c.z) * EX - UP + 1, Math.hypot(t.x - c.x, t.y - c.y)) - DOWN;
+  const up = Math.atan2((t.z - c.z) * EX - high + 1, Math.hypot(t.x - c.x, t.y - c.y)) - DOWN;
   const yaw = was ? was.yaw + wrap(want - was.yaw) * Math.min(1, dt * 3) : want;
   const pitch = was ? was.pitch + (up - was.pitch) * Math.min(1, dt * 2) : up;
-  return { x: c.x + Math.cos(c.dir) * eye, y: c.y - Math.sin(c.dir) * eye, ground: c.z, z: c.z + UP, yaw: wrap(yaw), pitch };
+  return { x: c.x + Math.cos(c.dir) * eye, y: c.y - Math.sin(c.dir) * eye, ground: c.z, z: c.z + high, yaw: wrap(yaw), pitch, zoom: zoomFor(back) };
 }
+
+// The wide view, on a tap: the camera back far enough to see the rest of my
+// group behind me (no gap over WIDE.group m) and the nearest one coming up
+// behind within WIDE.reach m, with WIDE.spare m to spare: alone that much,
+// at most WIDE.max. others: their places. Who watches gives the place followed.
+export const WIDE = { max: 90, reach: 80, group: 10, spare: 20 };
+export function wideBack(d, others) {
+  const back = others.filter(x => x < d).sort((a, b) => b - a);
+  let tail = d;
+  for (const x of back) if (tail - x <= WIDE.group) tail = x; else break;
+  const next = back.find(x => x < tail);
+  const last = next !== undefined && d - next <= WIDE.reach ? next : tail;
+  return Math.min(WIDE.max, d - last + WIDE.spare);
+}
+// How high the camera is, back m behind me: UP near, a fifth of the extra further.
+export const upFor = back => UP + Math.max(0, back - BACK) * 0.2;
+// ... and its lens: as it is near, 0.6 of that (wider) from 30 m further.
+export const zoomFor = back => 1 - 0.4 * Math.min(1, Math.max(0, back - BACK) / 30);
 
 // What the camera sees on a w × h screen (CSS px). m: the matrix for the
 // GPU, column by column, of a point relative to the camera with its height
@@ -453,7 +475,7 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3) {
 // the numbers over it leave it free; the rest of the screen shows more of
 // the same around it.
 export function lens(cam, w, h, fr = { x: 0, y: 0, w, h }) {
-  const F = Math.max(fr.h * 0.95, fr.w * 0.5), mx = fr.x + fr.w / 2, my = fr.y + fr.h / 2;
+  const F = Math.max(fr.h * 0.95, fr.w * 0.5) * (cam.zoom || 1), mx = fr.x + fr.w / 2, my = fr.y + fr.h / 2;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
   const ax = (2 * F) / w, ay = (2 * F) / h, A = (FAR + NEAR) / (FAR - NEAR), B = (-2 * FAR * NEAR) / (FAR - NEAR);
   // right = cy·dx − sy·dy; up = −sy·sp·dx − cy·sp·dy + cp·dz; ahead = sy·cp·dx + cy·cp·dy + sp·dz

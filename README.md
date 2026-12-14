@@ -50,6 +50,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **Drafting**: up to 49% less wind in the line. Hold a wheel at a steady
   power and you stay in it; ride clearly harder for a few seconds and you take
   the lead, ride softer and you hand it over.
+- **A wide view**: a tap on the picture takes the camera back and up, over
+  the rest of your group and who comes up behind you; a second tap, back.
 - **A race**: to a line after a number of laps or kilometres, on real watts
   and kilos. On the bike your place and the gaps in seconds and metres;
   after it the result, the quickest up each climb and in the sprint, and

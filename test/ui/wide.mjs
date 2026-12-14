@@ -1,0 +1,72 @@
+// The wide view: a tap on the picture takes the camera back and up, over who
+// rides behind me; a tap on a tile does not switch it. In 3D and in 2D.
+import assert from 'node:assert/strict';
+import { demo, launch, peek, rider, serve, sleep } from './lib.mjs';
+
+const stop = await serve();
+const b = await launch();
+const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
+try {
+  const r = await rider(b, 'Jaap', { ftp: 250 }, { set: { solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
+  const { page } = r;
+  await demo(page);
+  await page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  // The first ride with others: once, how to get it.
+  await until('the tip', () => page.evaluate(() => /^Tik op het beeld voor een wijd beeld/.test(document.getElementById('note').textContent)), 15000);
+  await until('the 3D world', () => page.evaluate(() => !!document.querySelector('canvas.world3d') && !!document.querySelector('canvas.world').riders), 30000);
+  // Held still: me at 150 m, one just ahead, one 40 m behind.
+  await peek(page, app => {
+    const s = app.session;
+    clearInterval(s.timer);
+    Object.assign(s.ride, { d: 150, speed: 0 });
+    s.others = [{ id: 'bot0', d: 155, speed: 0, cadence: 80 }, { id: 'bot1', d: 110, speed: 0, cadence: 80 }];
+  });
+  const drawn = () => page.evaluate(() => {
+    const c = document.querySelector('canvas.world'), top = document.querySelector('.dash').getBoundingClientRect().top;
+    const on = x => !!x && x.x > 0 && x.x < c.clientWidth && x.y > 0 && x.y < top;
+    return { me: c.riders.find(x => x.id === 'me')?.k, behind: on(c.riders.find(x => x.id === 'bot1')) };
+  });
+  const wide = page.getByRole('button', { name: 'Wijd beeld, ook wie achter je rijdt' });
+  // A free spot on the picture, with nothing over it.
+  const free = () => page.evaluate(() => {
+    const scene = document.querySelector('.ride > .scene'), v = document.querySelector('.view').getBoundingClientRect();
+    for (let y = v.bottom - 20; y > v.top; y -= 10) for (let x = v.left + 20; x < v.right; x += 20) if (document.elementFromPoint(x, y) === scene) return { x, y };
+    return null;
+  });
+  for (const three of [true, false]) {
+    await sleep(1500);
+    const spot = await free();
+    assert.ok(spot, 'a free spot on the picture');
+    const near = await drawn();
+    assert.equal(await wide.getAttribute('aria-pressed'), 'false');
+    assert.equal(near.behind, false, 'the one 40 m behind is not in sight');
+    await page.touchscreen.tap(spot.x, spot.y);
+    assert.equal(await wide.getAttribute('aria-pressed'), 'true');
+    await sleep(3500);
+    const far = await drawn();
+    assert.ok(far.me < near.me / 3, `the camera further back: I am ${far.me.toFixed(1)} px a metre, was ${near.me.toFixed(1)}`);
+    assert.equal(far.behind, true, 'the one 40 m behind is in sight');
+    // A tile is a tile: it does not switch.
+    await page.locator('.faces button').first().click();
+    await page.keyboard.press('Escape');
+    assert.equal(await wide.getAttribute('aria-pressed'), 'true', 'a tile keeps its own function');
+    // Keyboard too: the picture is the button. And kept on the device.
+    assert.equal(await page.evaluate(() => localStorage.getItem('waaier.wide')), 'true');
+    await wide.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await wide.getAttribute('aria-pressed'), 'false');
+    await sleep(3500);
+    assert.equal((await drawn()).behind, false, 'back to the normal view');
+    console.log(`ok  ${three ? '3D' : '2D'}: a tap on the picture gives the wide view, the one 40 m behind in sight; a tile does not switch; Enter back`);
+    if (three) {
+      await page.evaluate(() => localStorage.setItem('waaier.world3d', 'false'));
+      await until('the drawn road', () => page.evaluate(() => !document.querySelector('canvas.world3d')), 5000);
+    }
+  }
+  assert.deepEqual(r.errors, []);
+  await r.ctx.close();
+} finally {
+  await b.close();
+  stop();
+}

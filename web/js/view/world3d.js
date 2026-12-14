@@ -9,7 +9,7 @@
 // a frame, no light worked out per frame (it is in the colours), what is out
 // of sight left out by the block, and nothing drawn at all while nothing moves.
 import { turn } from '../engine/route.js';
-import { EX, Grid, KINDS, Pace, TREES, camera, hidden, lens, light, placer, room, sight } from '../engine/scenery.js';
+import { BACK, EX, Grid, KINDS, Pace, TREES, camera, hidden, lens, light, placer, room, sight } from '../engine/scenery.js';
 import { store } from '../store.js';
 import { cyclist, tag } from './world.js';
 
@@ -250,7 +250,7 @@ export class World3D {
     this.queries = [];
   }
 
-  // s: as World's: {route, d, dt, eye, riders}
+  // s: as World's: {route, d, dt, eye, riders, wider}
   draw(s) {
     if (!this.ready) return;
     const t0 = performance.now();
@@ -259,7 +259,7 @@ export class World3D {
     // The part of the screen the numbers leave free: the picture is made
     // for that, and goes on under them.
     const fr = s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
-    this.cam = camera(this.place, s.d, (s.eye || 0) + this.lane, this.cam, s.dt || 0.03, room(fr.w, fr.h));
+    this.cam = camera(this.place, s.d, (s.eye || 0) + this.lane, this.cam, s.dt || 0.03, room(fr.w, fr.h), BACK + (s.wider || 0));
     const view = lens(this.cam, w, h, fr);
     const cam = this.cam;
     const scale = this.scale;
@@ -412,6 +412,7 @@ export class World3D {
     }
     items.sort((a, b) => b.depth - a.depth);
     for (const it of items) it.fn();
+    c.riders = shown.map(({ r, q }) => ({ id: r.id, x: q[0], y: q[1], k: q[3] })); // who was drawn where, for the checks
     // Names: the front rider's first, then from near to far, where there is room.
     const taken = [];
     for (const { r, q } of shown.sort((a, b) => !!b.r.lead - !!a.r.lead || a.q[2] - b.q[2])) if (!r.me && r.name && q[3] >= 9) tag(ctx, q[0], q[1], q[3], r, taken);
