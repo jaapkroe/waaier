@@ -332,3 +332,125 @@ func TestGameLogSeatOfThePerson(t *testing.T) {
 		t.Errorf("seats %+v, %+v", old, x.st)
 	}
 }
+
+// A group that lets go of the ride it rides along with and takes it up
+// again rides on in the same ride of the log: following back and forth
+// writes no new rides.
+func TestGameLogFollowsAgain(t *testing.T) {
+	s, h := serve(t)
+	dir := t.TempDir()
+	h.games = startGameLog(dir, time.Now)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, "", "", sanne, "Sanne")
+	a.say(`{"t":"start"}`)
+	a.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	counted(t, h, a.code)
+	for i := 0; i < 3; i++ {
+		b.say(`{"t":"follow","code":"` + a.code + `"}`)
+		b.until("following", func(v *view) bool { return v.Room.Follows != "" && v.Room.Phase == "ride" })
+		if i == 0 {
+			counted(t, h, b.code)
+		}
+		b.say(`{"t":"pos","p":[` + []string{"0", "100", "250"}[i] + `,0,0,0,0,0,0]}`)
+		b.say(`{"t":"pos","p":[` + []string{"40", "150", "300"}[i] + `,0,0,0,0,0,0]}`)
+		b.say(`{"t":"follow","code":""}`)
+		b.until("on its own", func(v *view) bool { return v.Room.Follows == "" })
+	}
+	a.say(`{"t":"pos","p":[0,0,0,0,0,0,0]}`)
+	a.say(`{"t":"pos","p":[30,0,0,0,0,0,0]}`)
+	a.said()
+	b.say(`{"t":"stop"}`)
+	b.until("the lobby", func(v *view) bool { return v.Room.Phase == "lobby" })
+	a.say(`{"t":"stop"}`)
+	a.said()
+	h.games.close()
+	recs := records(t, dir)
+	if kinds(recs) != "match match end end" {
+		t.Fatalf("records %v", kinds(recs))
+	}
+	for _, r := range recs {
+		if r["t"] == "end" && r["match"] != recs[0]["match"] {
+			if total, _ := json.Marshal(r["total"]); string(total) != "[140]" {
+				t.Errorf("the group that followed: %s", total)
+			}
+		}
+	}
+}
+
+// What one room writes is bounded however often it starts: past matchBurst
+// rides at once the next is left out, and past seatBurst newcomers too. A
+// ride in which riders stand still, their phones saying so, is closed as
+// left and ends after rideIdle.
+func TestGameLogBounds(t *testing.T) {
+	dir := t.TempDir()
+	h := newHub(config{})
+	h.games = startGameLog(dir, time.Now)
+	r := newRoom(h, "ABCD")
+	x := &rider{On: true, person: "x"}
+	r.riders = []*rider{x}
+	now := time.Now()
+	for i := 0; i < matchBurst+2; i++ {
+		r.logMatch(now)
+		r.listMatch(now)
+		if r.logged != (i < matchBurst) {
+			t.Errorf("ride %d logged %v", i, r.logged)
+		}
+	}
+	r.logEnd(now)
+	r.matchLeft = allowance{}
+	r.logMatch(now)
+	r.listMatch(now)
+	for i := 0; i < seatBurst+5; i++ {
+		p := &rider{On: true, person: strings.Repeat("p", 10) + string(rune('a'+i%26)) + string(rune('a'+i/26))}
+		r.riders = append(r.riders, p)
+		r.sit(p, now)
+	}
+	if len(r.seats) != 1+seatBurst {
+		t.Errorf("seats %d", len(r.seats))
+	}
+	x.posAt = now.Add(time.Minute)
+	for _, d := range []float64{12, 12, 12} {
+		x.pos = []float64{d}
+		r.moves(x)
+	}
+	if !r.lastAt.Equal(now) || x.st.rode() {
+		t.Errorf("standing still moves: %v %v", r.lastAt, x.st)
+	}
+	r.beat(now.Add(rideIdle + time.Second))
+	if r.match != "" {
+		t.Errorf("a still ride goes on")
+	}
+	h.games.close()
+	recs := records(t, dir)
+	want := strings.Repeat("match close ", matchBurst) + "match " + strings.Repeat("seat ", seatBurst) + "close"
+	if got := kinds(recs); got != want {
+		t.Errorf("records %s", got)
+	}
+}
+
+// A month file holds at most its bytes: past them lines are dropped. A
+// browser's name is plain letters, at most 300 bytes as written, and a <
+// is one byte.
+func TestGameLogSize(t *testing.T) {
+	dir := t.TempDir()
+	g := startGameLog(dir, time.Now)
+	g.most = 1000
+	ua := deviceOf(strings.Repeat("<", 200) + "\x01é\"" + strings.Repeat("\\", 200))
+	if want := strings.Repeat("<", 200) + `???"` + strings.Repeat(`\`, 47); ua != want {
+		t.Errorf("device %q", ua)
+	}
+	for i := 0; i < 3; i++ {
+		g.write(logSeat{T: "seat", Match: "0123456789abcdef", At: time.Now().UTC(), Player: logPlayer{Name: "<b>", Device: ua}})
+	}
+	g.close()
+	b, _ := os.ReadFile(filepath.Join(dir, "games-"+time.Now().UTC().Format("2006-01")+".jsonl"))
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	var rec struct{ Player logPlayer }
+	json.Unmarshal([]byte(lines[0]), &rec)
+	if len(lines) != 2 || len(b) > 1000 || !strings.Contains(lines[0], `"name":"<b>"`) || rec.Player.Device != ua {
+		t.Errorf("%d lines, %d bytes: %s", len(lines), len(b), lines[0])
+	}
+	if n := strings.Index(lines[0], `"device":"`); len(lines[0][n:]) > len(`"device":""}}`)+maxDevice {
+		t.Errorf("device of %d bytes", len(lines[0][n:]))
+	}
+}

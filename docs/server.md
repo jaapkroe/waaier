@@ -421,23 +421,33 @@ mounted at `/data`), the server writes the rides of groups in the format of
 jannie's game log, so that [jannie's admin](https://github.com/jaapkroe/jannie/blob/main/docs/admin.md)
 shows Waaier as one of its games: one JSON line per event, appended to
 `games-YYYY-MM.jsonl` (UTC month) by one writer behind a queue of 4096 lines
-(a full queue drops a line and says so in the server's log). It keeps 12
-months: older month files go when the server starts and every hour.
+(a full queue drops a line and says so in the server's log). A month file
+holds at most 64 MiB, some 6000 rides of 24 riders: past it, that month's
+lines are dropped, and the server's log says so once. It keeps 12 months:
+older month files go when the server starts and every hour, so the log
+stays under 800 MB, whoever rides how often.
 Without `-games` nothing of the sort is written anywhere. A ride alone never
 reaches the server, and is in no log. `GET /api/config` says whether there
 is one (`games`), and the settings say so to each rider.
 
 Of each who rides it keeps the name they ride under, their address as the
 limits count it (from a trusted proxy, see "Whose address"; an IPv6 address
-by its /64), their browser (the User-Agent, cut at 300 bytes) and how far
-they rode. A seat is a person's who rides: who watches, or coaches from the
+by its /64), their browser (the User-Agent in plain letters, any other a
+`?`, at most 300 bytes as written) and how far they rode. A seat is a person's who rides: who watches, or coaches from the
 side, has none, nor has a second screen, which is no one in the room. Who
 leaves and comes back in the same ride, in their place or in a new one,
 has the same seat; who turns to watching keeps what they rode, and who
 stops watching gets a seat then. A place handed to another person (`let`)
 puts that person on a seat of their own, from where the place was. A group
 that rides along with another (`follow`) has a ride of its own in the log,
-from the same start. A ride has at most 96 seats.
+from the same start; one that lets go and takes the same ride up again
+rides on in the same ride of the log. A ride has at most 96 seats.
+
+What one room writes is bounded, however often it starts, follows another
+or is joined: 6 rides at once, then one each 10 minutes (a ride past it is
+not in the log), and 24 riders who come in late, then 24 an hour (past it,
+one who comes in has no seat). The server's log says so once a room. A
+ride stopped in its countdown counts for none of this.
 
 Records, each starting with `t`, the `match` id (16 hex digits) and `at`
 (UTC), in that order:
@@ -450,13 +460,15 @@ Records, each starting with `t`, the `match` id (16 hex digits) and `at`
 - `seat`: someone rides who had no seat in this ride yet: they came in, or
   stopped watching (`hand` 0, `player`).
 - `end`: the ride is over: stopped for everyone, the last who rode left, or
-  nobody moved for 10 minutes. `total` is how far each seat rode, in metres,
+  nobody moved for 10 minutes. Moving is being elsewhere than the last
+  time: a phone that keeps saying the same place stands still. `total` is how far each seat rode, in metres,
   in every place it rode in. `winner`: in a race the seat first over the
   line (its `time fin`), else the seat that rode furthest; -1 when more did.
   A rider who came in late makes it a match of another shape for the admin,
   which then counts no winner.
-- `close`: the room went, or the ride ended, with nobody having ridden
-  (`reason` `leeg`). A ride stopped in its countdown is in no log.
+- `close`: the room went, or the ride ended, with nobody having ridden,
+  that is moved from where they first were (`reason` `leeg`). A ride
+  stopped in its countdown is in no log.
 
 For the admin, mount the volume in its unit as one of its games, next to
 the lines `make admin-install` writes there:

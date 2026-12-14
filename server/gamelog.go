@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"log"
 	"math"
@@ -18,9 +19,11 @@ import (
 // games-2026-12.jsonl, in dir. Lines go through a bounded queue to one
 // writer goroutine: a slow disk never holds up a room, and a full queue
 // drops lines (and says so in the server log) rather than block. The writer
-// keeps gameLogMonths of files (prune).
+// keeps gameLogMonths of files (prune), each of at most most bytes: past
+// it, lines are dropped, and the server log says so once that month.
 type gameLog struct {
 	dir  string
+	most int64 // bytes in one month file (gameLogCap; tests set less)
 	ch   chan []byte
 	done chan struct{}
 	now  func() time.Time // tests
@@ -30,6 +33,10 @@ type gameLog struct {
 }
 
 const gameLogQueue = 4096
+
+// gameLogCap: the most one month file holds, some 6000 rides of 24 riders,
+// so that twelve of them are well under a gigabyte, whoever rides how often.
+const gameLogCap = 64 << 20
 
 // gameLogMonths is how many month files the game log keeps: the current
 // month and the eleven before it. The writer prunes at its start and every
@@ -47,7 +54,7 @@ func startGameLog(dir string, now func() time.Time) *gameLog {
 	if dir == "" {
 		return nil
 	}
-	g := &gameLog{dir: dir, ch: make(chan []byte, gameLogQueue), done: make(chan struct{}), now: now}
+	g := &gameLog{dir: dir, most: gameLogCap, ch: make(chan []byte, gameLogQueue), done: make(chan struct{}), now: now}
 	go g.run()
 	return g
 }
@@ -57,8 +64,10 @@ func (g *gameLog) write(rec any) {
 	if g == nil {
 		return
 	}
-	b, err := json.Marshal(rec)
-	if err != nil {
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false) // a < is one byte, not six
+	if err := e.Encode(rec); err != nil {
 		log.Printf("game log: unencodable record: %v", err)
 		return
 	}
@@ -68,7 +77,7 @@ func (g *gameLog) write(rec any) {
 		return
 	}
 	select {
-	case g.ch <- append(b, '\n'):
+	case g.ch <- b.Bytes():
 	default:
 		log.Printf("game log: queue full, record dropped")
 	}
@@ -100,7 +109,8 @@ func (g *gameLog) run() {
 		}
 	}()
 	month := ""
-	failing := false
+	failing, full := false, false
+	var size int64 // of the month file
 	for {
 		var line []byte
 		select {
@@ -120,19 +130,36 @@ func (g *gameLog) run() {
 			}
 			month = m
 			var err error
+			var st os.FileInfo
 			if err = os.MkdirAll(g.dir, 0o755); err == nil {
 				f, err = os.OpenFile(filepath.Join(g.dir, "games-"+m+".jsonl"), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644)
 			}
+			if err == nil {
+				st, err = f.Stat()
+			}
 			if err != nil {
+				if f != nil {
+					f.Close()
+					f = nil
+				}
 				if !failing {
 					log.Printf("game log: cannot open %s: %v", g.dir, err)
 				}
 				failing = true
 				continue
 			}
-			failing = false
+			failing, full, size = false, false, st.Size()
 		}
-		if _, err := f.Write(line); err != nil && !failing {
+		if size+int64(len(line)) > g.most {
+			if !full {
+				log.Printf("game log: games-%s.jsonl has its %d bytes; more of this month is dropped", month, g.most)
+			}
+			full = true
+			continue
+		}
+		n, err := f.Write(line)
+		size += int64(n)
+		if err != nil && !failing {
 			log.Printf("game log: write failed: %v", err)
 			failing = true
 		}
@@ -169,7 +196,7 @@ func (g *gameLog) prune() {
 // game's own records by that start alone.
 
 // logPlayer is a rider in the match and seat records: the name, the
-// address and the browser (the User-Agent, cut at 300 bytes).
+// address and the browser (device).
 type logPlayer struct {
 	Seat   int    `json:"seat"`
 	Name   string `json:"name"`
@@ -246,7 +273,8 @@ type seat struct {
 	person  string
 	by      *rider  // the place that rides on it now; nil: none
 	from, m float64 // where that place was first and last, in metres
-	moved   bool    // ... it has moved
+	placed  bool    // ... it said where it is
+	moved   bool    // ... it has moved from there
 	before  float64 // metres ridden in places before it: of this person, or before watching
 	fin     float64 // seconds to the finish, as the rider's phone timed it; 0: none
 }
@@ -256,10 +284,17 @@ const maxSeats = 4 * mostRiders
 
 // stop: the place riding on the seat goes, and what it rode stays.
 func (s *seat) stop() {
+	s.bank()
+	s.by = nil
+}
+
+// bank: what the place rode so far stays the seat's, and it goes on from
+// where it next says it is.
+func (s *seat) bank() {
 	if s.moved {
 		s.before += max(0, s.m-s.from)
 	}
-	s.by, s.moved = nil, false
+	s.placed, s.moved = false, false
 }
 
 // ridden is how far the seat rode in this ride, in whole metres.
@@ -274,6 +309,30 @@ func (s *seat) ridden() int {
 // rode: the seat moved at all.
 func (s *seat) rode() bool { return s.moved || s.before > 0 }
 
+// maxDevice: the bytes of a browser's name in a record, as written.
+const maxDevice = 300
+
+// deviceOf is the browser (the User-Agent) as the game log names it: plain
+// letters (others are a ?), at most maxDevice bytes once written, \ and "
+// counting two.
+func deviceOf(ua string) string {
+	var b strings.Builder
+	n := 0
+	for i := 0; i < len(ua); i++ {
+		c, w := ua[i], 1
+		if c < 0x20 || c > 0x7e {
+			c = '?'
+		} else if c == '"' || c == '\\' {
+			w = 2
+		}
+		if n += w; n > maxDevice {
+			break
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
+}
+
 // player is the rider as the game log names them: the name, and the address
 // (as the limits count it, from a trusted proxy) and browser of their screen.
 func (p *rider) player() logPlayer {
@@ -282,6 +341,31 @@ func (p *rider) player() logPlayer {
 		out.IP, out.Device = p.client.ip, p.client.device
 	}
 	return out
+}
+
+// What one room writes is bounded, however often its rides start, follow
+// another or are joined: a match record of up to mostRiders players for
+// each of matchBurst rides, then one each matchEvery; and seat records for
+// seatBurst newcomers, then seatBurst an hour. A ride past it is not in the
+// log, nor is a newcomer past it (the server log says so once a room).
+const (
+	matchBurst = 6
+	matchEvery = 10 * time.Minute
+	seatBurst  = mostRiders
+	seatEvery  = time.Hour / seatBurst
+)
+
+// spend takes one from an allowance of at most most, one more each every.
+func spend(a *allowance, most float64, every time.Duration, now time.Time) bool {
+	if a.at.IsZero() {
+		a.n = most
+	}
+	a.n, a.at = min(most, a.n+now.Sub(a.at).Seconds()/every.Seconds()), now
+	if a.n < 1 {
+		return false
+	}
+	a.n--
+	return true
 }
 
 // logMatch opens a ride in the log as it starts. Its match record goes when
@@ -293,19 +377,25 @@ func (r *room) logMatch(now time.Time) {
 		p.st = nil
 	}
 	r.match, r.seats, r.logged, r.lastAt = randomHex(8), nil, false, now
-	r.listAt = time.UnixMilli(r.clock.At)
+	r.listAt, r.logOf = time.UnixMilli(r.clock.At), along{}
 }
 
 // listMatch writes the match record once the countdown is over, with a seat
-// for each who rides then.
+// for each who rides then; when the room has written rides enough of late,
+// the ride is not in the log.
 func (r *room) listMatch(now time.Time) {
 	if r.match == "" || r.logged || now.Before(r.listAt) {
+		return
+	}
+	if !spend(&r.matchLeft, matchBurst, matchEvery, now) {
+		r.unlog()
+		r.toMuch("rides")
 		return
 	}
 	r.logged, r.lastAt = true, now
 	players := []logPlayer{}
 	for _, p := range r.riders {
-		if s, made := r.seatFor(p); made {
+		if s, made := r.seatFor(p, false); made {
 			players = append(players, s.player)
 		}
 	}
@@ -313,8 +403,9 @@ func (r *room) listMatch(now time.Time) {
 }
 
 // seatFor puts a place that rides on its person's seat, a new one when they
-// have none yet in this ride (made).
-func (r *room) seatFor(p *rider) (s *seat, made bool) {
+// have none yet in this ride (made). A new one after the match record is
+// written (late) has a seat record of its own, and counts for seatLeft.
+func (r *room) seatFor(p *rider, late bool) (s *seat, made bool) {
 	if r.match == "" || !r.logged || p.Watch || !p.On {
 		return nil, false
 	}
@@ -329,7 +420,8 @@ func (r *room) seatFor(p *rider) (s *seat, made bool) {
 		}
 	}
 	if s == nil {
-		if len(r.seats) >= maxSeats {
+		if len(r.seats) >= maxSeats || late && !spend(&r.seatLeft, seatBurst, seatEvery, time.Now()) {
+			r.toMuch("newcomers")
 			return nil, false
 		}
 		s, made = &seat{player: p.player(), person: p.person}, true
@@ -347,7 +439,7 @@ func (r *room) seatFor(p *rider) (s *seat, made bool) {
 // sit: a place rides, during the ride: it came in, came back, or stopped
 // watching. A person new to the ride has a seat record.
 func (r *room) sit(p *rider, now time.Time) {
-	if s, made := r.seatFor(p); made {
+	if s, made := r.seatFor(p, true); made {
 		r.hub.games.write(logSeat{T: "seat", Match: r.match, At: now.UTC(), Player: s.player})
 	}
 }
@@ -363,16 +455,21 @@ func (r *room) unsit(p *rider) {
 	}
 }
 
-// moves: where the place is now, as its phone says (pos).
+// moves: where the place is now, as its phone says (pos). It rode once it
+// is elsewhere than where it first said it was; a ride whose riders stand
+// still, though their phones keep saying where, is not moving (rideIdle).
 func (r *room) moves(p *rider) {
 	s, x := p.st, p.pos[0]
 	if s == nil || s.by != p || !(x >= 0 && x < 1e7) {
 		return
 	}
-	if !s.moved {
-		s.from, s.moved = x, true
+	if !s.placed {
+		s.from, s.m, s.placed = x, x, true
+		return
 	}
-	s.m, r.lastAt = x, p.posAt
+	if x != s.m {
+		s.m, s.moved, r.lastAt = x, true, p.posAt
+	}
 }
 
 // finish: the place's time at the line (time fin), for the race's winner.
@@ -384,8 +481,8 @@ func (r *room) finish(p *rider, x float64) {
 
 // logEnd closes the ride with how far each seat rode, and who won: the
 // first over the line in a race, else who rode furthest. A ride nobody
-// moved in is closed as left instead; one stopped in its countdown was
-// never written.
+// moved in (moves) is closed as left instead; one stopped in its countdown
+// was never written.
 func (r *room) logEnd(now time.Time) {
 	if r.match == "" {
 		return
@@ -439,7 +536,16 @@ func (r *room) unlog() {
 	for _, p := range r.riders {
 		p.st = nil
 	}
-	r.match, r.seats, r.logged = "", nil, false
+	r.match, r.seats, r.logged, r.logOf = "", nil, false, along{}
+}
+
+// toMuch: the server log hears once of a room that rides or comes in more
+// often than the game log keeps.
+func (r *room) toMuch(what string) {
+	if !r.saidMuch {
+		r.saidMuch = true
+		log.Printf("game log: room %s starts more %s than the log keeps; some are left out", r.code, what)
+	}
 }
 
 // opts is the plan in short: a ride or a workout, which route and which

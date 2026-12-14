@@ -292,12 +292,24 @@ type room struct {
 
 	// The ride in the game log (gamelog.go): its id ("" when none is open),
 	// when it is written (the end of the countdown) and whether it is, its
-	// seats, and when anyone last moved in it.
-	match  string
-	listAt time.Time
-	logged bool
-	seats  []*seat
-	lastAt time.Time
+	// seats, when anyone last moved in it, and the ride of another room it
+	// rides along with. What the room may still write, and whether the
+	// server log heard it wrote too much.
+	match     string
+	listAt    time.Time
+	logged    bool
+	seats     []*seat
+	lastAt    time.Time
+	logOf     along
+	matchLeft allowance
+	seatLeft  allowance
+	saidMuch  bool
+}
+
+// along: a ride of another room (follow), by its room and number.
+type along struct {
+	l    *room
+	ride int
 }
 
 func newRoom(h *hub, code string) *room {

@@ -442,7 +442,7 @@ func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 	conn.SetReadLimit(maxMessage)
 	ctx, cancel := context.WithCancel(context.Background())
-	c := &client{hub: h, conn: conn, ip: ip, device: cut(r.UserAgent(), 300), out: make(chan []byte, 128), quit: cancel}
+	c := &client{hub: h, conn: conn, ip: ip, device: deviceOf(r.UserAgent()), out: make(chan []byte, 128), quit: cancel}
 	go c.write(ctx)
 	c.read(ctx)
 	if c.room != nil {

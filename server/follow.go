@@ -219,8 +219,15 @@ func (r *room) takeOver() (changed, route bool) {
 	adj := r.clock.Adj
 	r.clock = x.clock
 	r.clock.Adj = adj
-	if ride { // in the game log a ride of this room's own, from the same start
+	// In the game log a ride of this room's own, from the same start; the
+	// same one followed again, after letting go, goes on.
+	if of := (along{l, x.ride}); ride && (r.match == "" || r.logOf != of) {
 		r.logMatch(time.Now())
+		r.logOf = of
+	} else if ride {
+		for _, s := range r.seats {
+			s.bank()
+		}
 	}
 	r.owns()
 	if was != nil && x.saidN != was.saidN && x.said != nil {
