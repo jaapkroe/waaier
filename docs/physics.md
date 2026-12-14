@@ -74,10 +74,11 @@ setting, 100% at first) and the wind drag ρ·CdA·CF. A Tacx over FE-C also get
 your weight and 9 kg of bike (page 55), when it connects and when the weight
 changes, so it climbs with your kilos; FTMS has no field for it.
 
-**Virtual gears**, for a trainer with one cog: where the trainer follows the
-road, − and + on the screen make all it is told (slope, rolling, wind)
-1.12 times lighter or heavier a gear, five either way; down a hill, a heavier
-gear makes the slope less steep. Your speed still comes from your watts.
+**Virtual gears**, for a trainer with one cog: off unless chosen in
+Settings (off, the gear is neutral at once, factor 1). On, where the trainer
+follows the road, − and + on the screen make all it is told (slope, rolling,
+wind) 1.12 times lighter or heavier a gear, five either way; down a hill, a
+heavier gear makes the slope less steep. Your speed still comes from your watts.
 
 **A power meter of your own** (Bluetooth Cycling Power) goes before the
 trainer's watts: it is recorded and moves you (η 0.97). In a workout the

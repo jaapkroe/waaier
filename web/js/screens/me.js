@@ -52,6 +52,11 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       set: v => changeMe({ steep: Math.round(v) / 100 }) }));
     const beeps = toggle(T('Piepjes', 'Beeps'), T('Voor de laatste seconden van een stap', 'For the last seconds of a step'),
       store.get('sound') !== false, v => { store.set('sound', v); draw(); });
+    // Virtual gears, off unless chosen: off, the gear is neutral at once.
+    const gears = toggle(T('Virtuele versnellingen', 'Virtual gears'),
+      T('Voor een trainer met één tandwiel, of om op het scherm te schakelen. De versnellingen van je fiets werken altijd.',
+        'For a trainer with one cog, or to shift on the screen. Your bike’s own gears always work.'), store.get('gears') === true,
+      v => { store.set('gears', v); if (!v && app.session) app.session.gear = 0; draw(); app.refresh(); });
     // Big numbers on the bike, for eyes that want them; on the way with Aa too.
     const bigs = toggle(T('Grote cijfers', 'Big numbers'), T('Vermogen, hartslag, snelheid en tijd groter, met minder beeld. Onderweg ook met Aa, rechtsboven.',
       'Power, heart rate, speed and time larger, with less picture. On the way also with Aa, top right.'), store.get('big') === true,
@@ -129,7 +134,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     // On the bike: it all counts from the next second.
     if (riding) return [
       words(false), ftp, weight, maxhr,
-      h('h3', {}, T('De trainer', 'The trainer')), follows, steep, beeps,
+      h('h3', {}, T('De trainer', 'The trainer')), follows, steep, gears, beeps,
       h('h3', {}, T('Beeld', 'View')), bigs, view(false),
     ];
     const named = h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name);
@@ -179,7 +184,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr,
       [
         h('h3', {}, T('Tijdens het rijden', 'While riding')),
-        follows, steep, beeps,
+        follows, steep, gears, beeps,
         h('h3', {}, T('Beeld', 'View')), bigs, view(true),
         h('p', { class: 'hint' }, T('Dit alles ook onderweg: met de knop rechtsboven, of tik op je eigen naam.',
           'All this on the way too: with the button top right, or tap your own name.')),

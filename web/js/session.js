@@ -19,6 +19,8 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 // Virtual gears for a trainer with one cog: the road's pull, 12% a gear.
 export const GEARS = 5; // either way of the road as it is
 export const gearOf = g => 1.12 ** g;
+// Only for who turned them on in Settings: off, the road as it is.
+export const gearsOn = () => store.get('gears') === true;
 
 // Until it is set, the FTP is a guess from the level and the weight; the
 // maximum heart rate one from the age (or 185); the threshold heart rate 90%
@@ -128,8 +130,8 @@ export class Session {
   get watching() { return !this.solo && !!this.room?.riders.find(r => r.id === this.you)?.watch; }
   // Not in a step without a target: the trainer lets go, as on the road.
   get erg() { return !!this.workout && me.erg && sensors.controls && !W.loose(W.at(this.workout, this.elapsed).step); }
-  // Virtual gears: where the trainer follows the road, and one does.
-  get shifts() { return !this.erg && sensors.controls; }
+  // Virtual gears: where the trainer follows the road, one does, and they are on.
+  get shifts() { return !this.erg && sensors.controls && gearsOn(); }
 
   // ---------- the coach ----------
 
@@ -341,6 +343,7 @@ export class Session {
     // meter of one's own is what counts: the trainer is told what makes it right.
     const meter = sensors.atCrank && this.match.tick(s.power, sensors.own('trainer', 'power'));
     const aim = Math.round(goal.watts * ease);
+    if (!gearsOn()) this.gear = 0;
     if (this.erg) sensors.drive({ watts: meter === false ? aim : this.match.target(aim), kg: me.kg });
     else sensors.drive({ grade: clamp(this.grade * me.steep, -0.1, 0.2), kg: me.kg, cf: r.cf, gear: gearOf(this.gear) });
     if (this.others.length && this.others.every(o => o.d < r.d)) this.leadSecs++;

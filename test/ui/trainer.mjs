@@ -82,6 +82,13 @@ try {
         const from = await page.evaluate(() => window.wrote.length);
         await page.waitForFunction(n => window.wrote.slice(n).some(w => w[0] === 0x11), from, { timeout: 5000 });
         assert.ok(await page.evaluate(n => window.wrote.slice(n).every(w => w[0] !== 5), from + 1), 'no more watts set');
+        // Virtual gears are off unless chosen: no stepper until they are on.
+        assert.equal(await page.getByRole('button', { name: 'Versnelling: meer' }).count(), 0, 'no gears by default');
+        await page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+        const gears = page.getByRole('switch', { name: /Virtuele versnellingen/ });
+        assert.equal(await gears.getAttribute('aria-checked'), 'false');
+        await gears.click();
+        await page.keyboard.press('Escape');
         // A virtual gear up: the road weighs 12% more, in its rolling resistance too.
         const crr = () => page.evaluate(() => window.wrote.filter(w => w[0] === 0x11).at(-1)[5]);
         assert.equal(await crr(), 50, '0.005');
