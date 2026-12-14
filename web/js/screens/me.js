@@ -252,10 +252,15 @@ function where(app) {
   const send = [app.config.strava && 'Strava', app.config.intervals && 'intervals.icu', (app.config.endurain || app.config.ownEndurain) && 'Endurain']
     .filter(Boolean).join(', ').replace(/, ([^,]*)$/, T(' of $1', ' or $1'));
   return h('ul', { class: 'how hint' }, [
-    T('Je ritten en instellingen staan alleen op dit apparaat. De server bewaart niets: een groep bestaat alleen in zijn geheugen.',
-      'Your rides and settings are only on this device. The server keeps nothing: a group lives only in its memory.'),
-    T('Van een groepsrit houdt de server een jaar lang bij wie meereed (naam, adres, browser) en hoe ver.',
-      'Of a group ride the server keeps for a year who rode (name, address, browser) and how far.'),
+    T('Je ritten en instellingen staan alleen op dit apparaat. Een groep bestaat alleen in het geheugen van de server.',
+      'Your rides and settings are only on this device. A group lives only in the server’s memory.'),
+    // The game log (server -games): what the server keeps, or that it keeps nothing.
+    app.config.games
+      ? T('Van elke groepsrit houdt deze server twaalf maanden bij wie meereed en hoe ver: je naam, je IP-adres en je browser. '
+        + 'Niet wie alleen kijkt of coacht, en geen rit alleen.',
+      'Of each group ride this server keeps for twelve months who rode and how far: your name, your IP address and your browser. '
+        + 'Not who only watches or coaches, and no ride alone.')
+      : T('Deze server bewaart niets van je ritten, ook niet van een groepsrit.', 'This server keeps nothing of your rides, not of a group ride either.'),
     T('Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. '
       + 'Je gewicht en leeftijd niet. Een geschatte FTP alleen afgerond op 25 W, en een geschatte maximale hartslag niet: ze komen uit je gewicht en je leeftijd.',
     'Your group sees your name, FTP, maximum and threshold heart rate, and on the way your power, cadence, heart rate and where you ride. '

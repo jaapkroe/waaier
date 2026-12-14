@@ -167,11 +167,13 @@ takes one of its builds. What to do, once:
 - [ ] **Pricing and Availability**: free; the countries.
 - [ ] **App Privacy**: a privacy policy URL is required: fill in
   [privacy.md](privacy.md) and put it on the site. Then the labels. The app
-  itself collects nothing (`PrivacyInfo.xcprivacy`); the server keeps
-  nothing and has no access log, so as this repository is, *Data Not
+  itself collects nothing (`PrivacyInfo.xcprivacy`); the server without
+  `-games` keeps nothing and has no access log, so then *Data Not
   Collected* fits. What you add is yours to weigh against Apple's
-  definitions: a reverse proxy that keeps IP addresses, your TURN server,
-  and what you switch on (street photos, Google, Strava, intervals.icu,
+  definitions: the game log (`-games`, on in the podman unit: of each who
+  rides in a group the name, IP address and browser and how far, twelve
+  months), a reverse proxy that keeps IP addresses, your TURN server, and
+  what you switch on (street photos, Google, Strava, intervals.icu,
   Endurain).
 - [ ] **Export compliance** is answered: `ITSAppUsesNonExemptEncryption` is
   false (only the standard encryption of https and of the call).

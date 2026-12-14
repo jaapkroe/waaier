@@ -135,9 +135,13 @@ to TestFlight; on a Mac, `make ios` makes the Xcode project ([how](docs/ios.md))
 
 ## Host it yourself
 
-One small binary in an empty image, that keeps nothing: rooms live in
-memory, and a restart ends the rides in progress. In front of it goes a
-reverse proxy with https and websockets.
+One small binary in an empty image. Rooms live in memory, and a restart
+ends the rides in progress. On disk it keeps nothing, but with `-games` a
+log of the rides of groups: of each who rode the name, address and browser
+and how far, for twelve months ([the format](docs/server.md#game-log)).
+The podman unit sets it, for jannie's admin; without it nothing of the sort
+is kept, and the settings tell each rider which it is. In front of it goes
+a reverse proxy with https and websockets.
 
 **The image.** The `image` workflow puts it on the GitHub Container Registry,
 for x86-64: for a tag `v1.2.0` as `:1.2.0` and `:latest`, and when run by

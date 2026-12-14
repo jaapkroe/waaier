@@ -11,11 +11,12 @@ not legal advice.
 **Wie.** [Naam] beheert Waaier op [waaier.example.org]. Vragen:
 [e-mailadres].
 
-**Geen account, niets bewaard.** Je maakt geen account. Je naam, gewicht,
+**Geen account.** Je maakt geen account. Je naam, gewicht,
 FTP, hartslag, instellingen en ritten staan alleen in je browser, op je eigen
 toestel. Wij zien ze niet. Je wist ze met de sitegegevens van je browser.
 
-**De server** bewaart niets op schijf en houdt geen toegangslog bij. Een
+**De server** bewaart niets op schijf, behalve het spellog hieronder als
+hij dat bijhoudt, en houdt geen toegangslog bij. Een
 groep bestaat alleen in zijn geheugen: een lege groep sluit na 15 minuten,
 een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook alleen in
 zijn geheugen, per IP-adres de verbindingen, de groepen die het opende en
@@ -37,6 +38,18 @@ niet (de groep rekent dan met 185). Iedereen in de groep
 ziet de route, ook een eigen GPX-bestand; hun ritten bewaren de GPX van een
 ander wel zonder plaatsen en zonder zijn naam, zodat hij met hun rit nergens
 heen gaat.
+
+**Het spellog** [als deze server het bijhoudt; laat dit anders weg, en
+zeg dan bij De server dat hij niets op schijf bewaart]. Van elke rit in een
+groep schrijft de server op wie meereed en hoe ver: je naam in de groep, je
+IP-adres (van een IPv6-adres het eerste deel, je /64), je browser (zijn
+User-Agent), het plan in het kort (rit of training, route, de naam van de
+training) en hoeveel meter je reed. Wie alleen meekijkt of coacht zonder
+fiets en een tweede scherm staan er niet in, een rit alleen ook niet. Het
+blijft twaalf maanden en gaat dan weg. [Naam] gebruikt het voor [een
+overzicht van de ritten en om misbruik te zien], in [jannie's beheer]. In
+de instellingen van de app, onder Wat gaat waarheen, staat of deze server
+het bijhoudt.
 
 **Na de rit** stuurt je telefoon de groep een paar getallen van je rit: tijd,
 afstand, je vermogen als deel van je FTP, hartslag, tijd op doel en de tijd
@@ -91,20 +104,23 @@ of elke rit vanzelf wilt versturen: dat kies je op elk toestel zelf.
 **Geen cookies** (maar die ene bij het koppelen van Strava), **geen
 trackers, geen advertenties.**
 
-**Je rechten.** Omdat de server niets over je bewaart, is er bij ons niets
-in te zien, te verbeteren of te wissen. Wat op je toestel staat, beheer je
-zelf. Een klacht kun je indienen bij de Autoriteit Persoonsgegevens.
+**Je rechten.** Houdt deze server het spellog bij, dan staan daarin je
+naam, je IP-adres en je browser: vraag [e-mailadres] wat er over jou in
+staat, of om het te wissen. Verder bewaart de server niets over je, en is
+er bij ons niets in te zien, te verbeteren of te wissen. Wat op je toestel
+staat, beheer je zelf. Een klacht kun je indienen bij de Autoriteit Persoonsgegevens.
 
 ## English
 
 **Who.** [Name] runs Waaier at [waaier.example.org]. Questions:
 [e-mail address].
 
-**No account, nothing kept.** You make no account. Your name, weight, FTP,
+**No account.** You make no account. Your name, weight, FTP,
 heart rate, settings and rides are only in your browser, on your own device.
 We do not see them. You delete them with your browser's site data.
 
-**The server** writes nothing to disk and keeps no access log. A group lives
+**The server** writes nothing to disk, but the game log below if it keeps
+one, and keeps no access log. A group lives
 only in its memory: an empty group closes after 15 minutes, a place is kept
 for 30 minutes. To limit abuse it counts, also only in its memory, per IP
 address the connections, the groups it opened and the rides it is sending,
@@ -127,6 +143,17 @@ counts with 185). Everyone in the group
 sees the route, a GPX file of your own too; their rides keep another's GPX
 without its places and without its name, so that it goes nowhere with
 their ride.
+
+**The game log** [if this server keeps one; else leave this out, and say
+under The server that it writes nothing to disk]. Of each ride in a group
+the server writes down who rode and how far: your name in the group, your
+IP address (of an IPv6 address the first part, your /64), your browser (its
+User-Agent), the plan in short (a ride or a workout, the route, the
+workout's name) and how many metres you rode. Who only watches or coaches
+without a bike and a second screen are not in it, nor is a ride alone. It
+stays twelve months and then goes. [Name] uses it for [an overview of the
+rides and to see abuse], in [jannie's admin]. The app's settings, under What
+goes where, say whether this server keeps one.
 
 **After the ride** your phone sends the group a few numbers of your ride:
 time, distance, your power as a share of your FTP, heart rate, time on
@@ -180,6 +207,8 @@ choose that on each device.
 **No cookies** (but that one when you link Strava), **no trackers, no
 ads.**
 
-**Your rights.** As the server keeps nothing about you, there is nothing
-with us to see, correct or delete. What is on your device is yours to
-manage. You can complain to your data protection authority.
+**Your rights.** If this server keeps the game log, your name, IP address
+and browser are in it: ask [e-mail address] what is in it about you, or to
+delete it. Beyond that the server keeps nothing about you, and there is
+nothing with us to see, correct or delete. What is on your device is yours
+to manage. You can complain to your data protection authority.

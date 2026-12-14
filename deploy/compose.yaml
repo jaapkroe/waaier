@@ -2,7 +2,9 @@
 # this machine (README, "Host it yourself"):
 #   cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
 #   docker compose -f deploy/compose.yaml up -d --build
-# Rooms live in memory: a restart ends the rides in progress.
+# Rooms live in memory: a restart ends the rides in progress. No game log
+# here (docs/server.md, "Game log"): the server keeps nothing on disk. The
+# podman unit has one, for jannie's admin.
 services:
   waaier:
     # Built from this checkout. Once a v tag has put the image on ghcr.io and
