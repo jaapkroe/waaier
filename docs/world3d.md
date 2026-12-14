@@ -26,10 +26,10 @@ computer.
 |---|---|---|---|
 | Alpe d’Huez | `alps` | hairpins, km | 0.8 MB |
 | Ballon d’Alsace | `vosges` | km | 0.7 MB |
-| Oosterscheldekering | `coast` | | 0.15 MB |
-| Zevenheuvelenweg, NK 2026, Sint Jansberg, Posbank | `nl` | | 0.1–0.3 MB |
-| Nijmegen, twee bruggen | `nl` | | 0.2 MB |
-| Cauberg en Sibbe | `marl` | | 0.1 MB |
+| Oosterscheldekering | `coast` | | 0.18 MB |
+| Zevenheuvelenweg, NK 2026, Sint Jansberg, Posbank | `nl` | | 0.13–0.41 MB |
+| Nijmegen, twee bruggen | `nl` | | 0.37 MB |
+| Cauberg en Sibbe | `marl` | | 0.19 MB |
 
 The styles set the walls, the roofs and the roads: brick in the
 Netherlands, marl in Limburg, pale render and red tiles in the Vosges.

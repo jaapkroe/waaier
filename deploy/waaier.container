@@ -22,7 +22,8 @@ Pull=never
 # machine you share, see README, "The reverse proxy".
 PublishPort=127.0.0.1:8111:8111
 Environment=TRUSTED_PROXIES=0.0.0.0/0,::/0
-# Optional settings, which browsers see anyway: deploy/waaier.env.example.
+# Optional settings, mostly public, but CLUBS host keys are secrets: keep
+# the file to yourself. See deploy/waaier.env.example.
 EnvironmentFile=%h/.config/waaier.env
 # The two secrets, also optional. Podman will not start a container whose
 # secret is missing, so `make install` turns on the line of each one that exists:

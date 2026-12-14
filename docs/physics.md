@@ -70,7 +70,9 @@ below 130%. A trainer that gives no cadence turns the legs at 85 rpm while it
 gives power.
 
 A trainer that takes orders feels it too: it gets the slope (× your own
-setting, 100% at first) and the wind drag ρ·CdA·CF. A Tacx over FE-C also gets
+setting, 100% at first) and the wind drag ρ·CdA·CF. A road's slope counts up
+to 20% either way, for the speed too; a trainer is told at most 20% up and
+10% down; the setting goes from 0 to 100% in steps of 10. A Tacx over FE-C also gets
 your weight and 9 kg of bike (page 55), when it connects and when the weight
 changes, so it climbs with your kilos; FTMS has no field for it.
 
@@ -201,7 +203,8 @@ fifteen of them is less than half its length.
 
 A climb is a rise of 10 m or more at 2% or more on average; a dip of less
 than 5 m does not end it, 300 m without getting higher does. It starts where
-the road begins to rise (1%). The profile looks 5 km ahead for the next one.
+the road begins to rise (1%). The profile looks 5 km ahead for the next one,
+and names it from 3 km out.
 A climb that still rises where that look ends is followed further, up to
 40 km, so "top in" is the real top of a long climb (13.7 km at the foot of
 the Alpe), not the end of the look.

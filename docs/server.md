@@ -22,7 +22,7 @@ JSON over a websocket at `/ws`, `t` says what a message is.
 | `club {code}` | host or coach: the room becomes a club's, under that name, which stays. `no {code}`: `taken` when it is not free (counted as a wrong code), `clubs` when there are clubs enough, `slow` |
 | `when {when}` | host or coach of a club (its own, see below): its ride each week, `{day, min}`: a weekday (0 is Sunday) and minutes after midnight, in each rider's own time; `null`: no fixed time |
 | `let {id, ok}` | host or coach: yes or no to who asks for that place (`as`); its roles go with it only when the host's own person says yes, and never the host's |
-| `clock {op, x, id}` | the coach, or the host without one: `run` `pause` `seek` `level` `rpm` `hr` `lt` `adj` `own`. `hr` is a ceiling of each one's maximum heart rate, `lt` of their threshold; one at a time. `adj`, one rider's own level, also before the start: it is the person's, and stays from ride to ride in the room. `own`, also before the start: how far each rider may set their own level, either way, 0 to 0.1 (5% in a new room; 0: not); a rider's `own` beyond it is brought back to it |
+| `clock {op, x, id}` | the coach, or the host without one: `run` `pause` `seek` `level` `rpm` `hr` `lt` `adj` `own`. `hr` is a ceiling of each one's maximum heart rate, `lt` of their threshold; one at a time. `adj`, the coach's level for one rider, also before the start: it is the person's, and stays from ride to ride in the room. `own`, also before the start: how far each rider may set their own level, either way, 0 to 0.1 (5% in a new room; 0: not); a rider's `own` beyond it is brought back to it |
 | `say {k, n, text, to}` | the coach, or the host without one: a word to everyone, shown big, or with `to` to one rider. `k` a phrase the app says in each one's own language (`sprint` `push` `easy` `last` `drink` `well` `nice` `wait` `slow` `stop` `back`), or `count`: a countdown of `n` seconds (3 to 60); else `text`, at most 60 printable characters |
 | `chat {k, text}` | anyone: a short word to the room, as `say` but small, and no countdown |
 | `cheer {id}` | anyone: a thumbs-up, on that rider's screen |
@@ -83,8 +83,8 @@ or past 30 messages a second, the connection closes, and the app connects
 again. A name is cut to 16 letters. A `plan` over 64 KiB is ignored: the app
 keeps a workout's words within it, 200 of them and 8000 letters together.
 A room keeps 48 who were put out (`out`; past that the
-first put out may come back) and the own level of 96 persons (`adj`; past
-that, of who are there). A place is kept for 30 minutes; in a full room, the place
+first put out may come back) and the coach's level for one rider of 96
+persons (`adj`; past that, of who are there). A place is kept for 30 minutes; in a full room, the place
 of who has been away longest, over 2 minutes, goes to a newcomer (a
 watcher's to a watcher). `GET /api/config` says the two limits (`riders`,
 `watchers`).
@@ -94,8 +94,8 @@ letters, digits and dashes (`club`). It keeps its code too, and is at
 `/c/<name>`, which the server serves as the app. Empty for 15 minutes it
 does not close but sleeps: the places go, but the name, the plan, the
 route, the time of the ride each week and the roles stay, the host's and
-the coach's (also of who left on purpose) and each one's own level, for the
-next time; it is unlocked. Someone coming wakes it. A room keeps all this
+the coach's (also of who left on purpose) and the coach's level for each
+one (`adj`), for the next time; it is unlocked. Someone coming wakes it. A room keeps all this
 in memory: `CLUBS` names clubs that are there after a restart too, each with
 its weekly ride if it has one, and the key of its host, comma-separated, as
 `CLUBS=wtc-de-waaier thu 19:30 host=<key>, dinsdagteam`. The key is 16 to 64
@@ -125,15 +125,16 @@ says so); one network names at most 5 (an IPv4 /24, an IPv6 /48: a home has
 a /56 or a /48 whole). A name that is taken counts as a
 wrong code, as it tells that the club is there.
 
-What stays of a club, its time, being on the list of open rides, riding
-along with another and who is out (`when`, `open`, `follow`, `kick`,
-`unkick`), only its own host and coach change, the persons whose roles
+What a club keeps, its time and being on the list of open rides, and while
+it is awake riding along with another and who is out (`when`, `open`,
+`follow`, `kick`, `unkick`), only its own host and coach change, the persons whose roles
 they are, or whom they hand a role over to. Who comes first to a club
 that slept stands in as host for the ride: the plan, the route, the
 start, the lock; a coach they make is one for now, who hands it on for
 now too, to themselves as well. The room says who stands in (`stands`).
 The club's own host and coach come in also when it is locked. Who was
-put out may come again once the club has slept.
+put out may come again once the club has slept, and riding along ends when
+it sleeps: its host or coach sets it again for the next ride.
 
 The app shows the next ride in the lobby and, under Join in on the home
 screen, to who rode with the club, and makes a calendar file of it (`.ics`, every
@@ -159,8 +160,8 @@ whether there is one (`open`).
 two clubs, or a group too large for one room. It takes over the plan, the
 route, the start and the stop and the clock of the room it follows, so the
 coach there leads both: the level, the step, the cadence, the heart rate.
-Its own host or coach cannot change those meanwhile; each rider's own level
-(`adj`) stays the room's own, and so do the riders, the road and the call:
+Its own host or coach cannot change those meanwhile; the coach's level for
+each rider (`adj`) stays the room's own, and so do the riders, the road and the call:
 the two groups do not see or hear each other. The room that leads shows who
 ride along (`trail`). One room leads, the others follow it: a room that is
 followed follows none, and one that follows is not followed. The rooms do
@@ -321,7 +322,8 @@ in it so links the browser that followed it, not the one who made the
 link. Strava asks the rider each time (`approval_prompt=force`). A ride on a map becomes a `VirtualRide`, so
 it counts for no segments. An upload carries the ride's name (100 letters at
 most) and a few lines about it (`description`, 1000 at most): the route or
-workout, how many rode along (not who), the average power, NP and TSS.
+workout, how many rode along (not who), the place in a race ('3rd of 5'),
+the average power, NP and TSS, and '(FTP estimated)' when it is.
 
 **Endurain.** With `ENDURAIN_URL` set, riders can send rides to that one
 Endurain (0.21 or newer). Endurain lets no browser from another site send its
@@ -431,6 +433,22 @@ it as Safari with `Waaier/<version>` at the end of the user agent. With
 there), `GET /api/config` says it as `ios`, and Safari on an iPhone links to
 the app, with the steps to get it. Without it, Safari says this server
 offers no app, and what to do instead.
+
+**Its addresses and flags.** Besides `/ws`: `GET /api/health` answers `ok`
+(the health check of the unit and of compose, which run `waaier
+-healthcheck`); `GET /api/config` says what the app may use: `strava`
+(linking works), `photos`, `mapillary` (the token, when photos are on),
+`google`, `stun`, `endurain`, `ownEndurain`, `intervals`, `ios`, `version`,
+`riders`, `watchers`, `open` and `games`; `GET /api/open`, the open rides.
+Strava's under `/api/strava/`: `GET start`, `GET back`, `POST claim`,
+`POST refresh`, `POST upload`, `GET upload/{id}`, `PUT virtual/{id}`;
+intervals.icu's under `/api/intervals/`: `GET check`, `POST upload`,
+`GET today`, `GET workout/{id}`; Endurain's under `/api/endurain/`:
+`GET check`, `POST upload`, `GET jobs/{id}`. The app is at `/`, at
+`/<CODE>` (a room) and at `/c/<name>` (a club). Flags: `-addr`, where it
+listens (`127.0.0.1:8111`); `-web`, serve the app from that folder instead
+of the one built in; `-games`, the folder of the game log; `-healthcheck`,
+ask the running server whether it is well, and exit.
 
 ## Game log
 

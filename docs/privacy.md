@@ -67,7 +67,8 @@ zijn naam, plan, route, vaste tijd en wie er host en coach zijn (dat
 willekeurige nummer) blijven in het geheugen van de server, tot die opnieuw
 start of er acht weken niemand kwam (acht dagen, als er nog nooit gereden
 werd). Van wie hem in de app een naam gaf, houdt hij zolang alleen het
-netwerk bij (de eerste drie getallen van een IPv4-adres), niet het adres.
+netwerk bij (de eerste drie getallen van een IPv4-adres, van een IPv6-adres
+het eerste deel, zijn /48), niet het adres.
 
 **Bellen** is een keuze. Geluid en beeld gaan versleuteld (DTLS-SRTP)
 rechtstreeks van toestel naar toestel; de anderen in het gesprek zien daarbij
@@ -89,7 +90,8 @@ en je IP-adres, onder de voorwaarden van Google.
 hem verstuurt, of vanzelf na elke rit als je dat kiest; een rit op de
 proeftrainer nooit vanzelf. Met zijn naam, en
 naar Strava en intervals.icu een paar regels erbij: de route of training, met
-hoeveel anderen (niet wie), je vermogen en TSS. Je sleutels, en het adres
+hoeveel anderen (niet wie), je plaats in een wedstrijd, je vermogen en TSS,
+en of je FTP geschat is. Je sleutels, en het adres
 van een eigen Endurain, staan op je toestel; de server geeft ze bij het
 versturen door en bewaart ze niet. Strava’s sleutels houdt hij hooguit vijf
 minuten vast, tot je browser ze ophaalt; alleen de browser die naar Strava
@@ -174,7 +176,8 @@ sleeps: its name, plan, route, weekly time and who its host and coach are
 (that random number) stay in the server's memory, until it restarts or
 nobody came for eight weeks (eight days, when nobody ever rode in it). Of
 who named it in the app, it keeps for that long only the network (the first
-three numbers of an IPv4 address), not the address.
+three numbers of an IPv4 address, of an IPv6 address the first part, its
+/48), not the address.
 
 **Calls** are a choice. Sound and video go encrypted (DTLS-SRTP) straight from
 device to device; the others in the call see your IP address. The STUN
@@ -195,7 +198,8 @@ IP address, under Google's terms.
 it, or by itself after each ride if you choose so; a ride on the demo
 trainer never by itself. With its name, and to
 Strava and intervals.icu a few lines about it: the route or workout, with how
-many others (not who), your power and TSS. Your keys, and the address of an
+many others (not who), your place in a race, your power and TSS, and whether
+your FTP is estimated. Your keys, and the address of an
 Endurain of your own, are on your device; the server passes them on when you
 send and keeps them nowhere. Strava's it holds for five minutes at most,
 until your browser picks them up; only the browser that went to Strava,

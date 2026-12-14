@@ -10,8 +10,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **Together**: start a group, share the link, up to 16 riders, and four who
   watch or coach without riding. Sound and video go straight from device to
   device, end-to-end encrypted, with a safety code to compare; in a large
-  group each phone calls at most 8 others: the coach and the nearest on the
-  road.
+  group each phone calls at most 8 others (10 once connected; the coach's
+  phone 16): the coach and the nearest on the road.
 - **A coach**: makes it harder or easier for everyone or for one rider (before
   the start too, and it stays from ride to ride), goes to the next step, sets
   a cadence, caps the heart rate. Sees each rider's FTP, and whether it is a
@@ -26,7 +26,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   target and in each zone; the watts and a file for a spreadsheet for who leads.
 - **Clubs**: a fixed link, `/c/<name>`, that works every week; the group
   stays open with its plan, route and coach, shows the next ride and puts
-  it in your calendar. One made in the app lasts until the server restarts;
+  it in your calendar. One made in the app lasts until the server restarts,
+  or eight weeks without anyone (a week and a day if nobody rode in it yet);
   `CLUBS` keeps one for good, with a key for its host (`host=`, see
   `deploy/waaier.env.example`).
 - **Two groups, one coach**: a group rides along with another: one workout,
@@ -94,7 +95,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   trainer only with a tap; another's GPX route goes along without its places
   or name). Strava
   and intervals.icu get a few lines about it (the route or workout, how many
-  rode along, the power and the TSS); Endurain gets its name only, as a key
+  rode along, the place in a race, the power and the TSS, and whether the FTP
+  is estimated); Endurain gets its name only, as a key
   that may only upload cannot add more. Or as a FIT file that you put on
   Strava or import at Garmin Connect yourself (Garmin has no other way in: a
   ride that counts for the training load comes only through Garmin's partner
@@ -191,7 +193,10 @@ ghcr.io, its `image:` line can take its place.
 With podman, the Strava and TURN secrets are podman secrets ([the
 unit](deploy/waaier.container)); with compose they go in the env file.
 `ORIGINS` is only needed when the app is served from another address than
-the server's, or the proxy changes the Host header. Who sees what:
+the server's, or the proxy changes the Host header. Linking Strava needs the
+proxy to pass the Host header on, as the nginx example below does: the
+server makes Strava's return address of it, and with a Host of 127.0.0.1 it
+would be http, with a cookie that is not Secure. Who sees what:
 [the server](docs/server.md), and [an example privacy statement](docs/privacy.md),
 in Dutch and English, to adapt and put online.
 
