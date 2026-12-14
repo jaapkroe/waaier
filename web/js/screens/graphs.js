@@ -144,3 +144,23 @@ export function heights(samples) {
   return svg('svg', { class: 'graph hills', viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
     svg('polygon', { points: `0,100 ${pts} 1000,100` }));
 }
+
+// Fitness and fatigue over the days ([{ctl, atl}]), as two lines.
+export function loadLines(days) {
+  const top = Math.max(20, ...days.map(d => Math.max(d.ctl, d.atl))) * 1.1;
+  const n = Math.max(1, days.length - 1);
+  const line = k => days.map((d, i) => `${i ? 'L' : 'M'}${((i / n) * 1000).toFixed(1)} ${(100 - (d[k] / top) * 100).toFixed(1)}`).join('');
+  return svg('svg', { class: 'graph load', viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+    svg('path', { d: line('atl'), class: 'atl' }), svg('path', { d: line('ctl'), class: 'ctl' }));
+}
+
+// The FTP over time, as steps ([{t, ftp}], the oldest first) up to now.
+export function ftpSteps(points, now) {
+  const t0 = points[0].t;
+  const ftps = points.map(p => p.ftp);
+  const [lo, hi] = [Math.min(...ftps) - 10, Math.max(...ftps) + 10];
+  const x = t => (((t - t0) / Math.max(1, now - t0)) * 1000).toFixed(1);
+  const y = f => (90 - ((f - lo) / (hi - lo)) * 80).toFixed(1);
+  const d = points.map((p, i) => (i ? `H${x(p.t)}V${y(p.ftp)}` : `M0 ${y(p.ftp)}`)).join('') + 'H1000';
+  return svg('svg', { class: 'graph trace ftp-steps', viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { d }));
+}

@@ -52,8 +52,10 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   against its target, NP, IF and TSS with a tap for what they mean, how hard
   it felt (1 to 10), and the road on a map with its heights. An FTP to take
   after a ramp test, or after a ride whose best 20 minutes say it is higher.
-  To Strava or your own Endurain, or as a FIT file that you import at Garmin
-  Connect (it has no other way in). Rides stay on your device.
+  In My rides: time, distance and work by week and by month, fitness, fatigue
+  and form over the weeks, your FTP over time, and your records of power and
+  of each road. To Strava or your own Endurain, or as a FIT file that you
+  import at Garmin Connect (it has no other way in). Rides stay on your device.
 
 ## What it runs on
 

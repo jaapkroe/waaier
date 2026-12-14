@@ -254,6 +254,19 @@ a.btn { text-decoration: none; }
 .reps .far { color: var(--bad); }
 .rpe .choice { gap: 6px; }
 .rpe .choice button { min-width: 48px; padding: 6px 4px; }
+/* My rides: by week or month, fitness and form, the FTP over time. */
+.sums { width: 100%; border-collapse: collapse; font-size: 16px; }
+.sums th { padding: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--soft); text-align: right; }
+.sums td { padding: 5px 0 3px; border-top: 2px solid var(--sky); font-weight: 600; text-align: right; white-space: nowrap; }
+.sums th:first-child, .sums td:first-child { text-align: left; }
+.sums th + th, .sums td + td { padding-left: 10px; }
+.sums .none td { color: var(--soft); font-weight: 400; }
+.graph.load path { fill: none; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.graph.load .ctl { stroke: #1f6feb; }
+.graph.load .atl { stroke: #f0791e; }
+.key { display: inline-block; width: 18px; height: 4px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
+.key.ctl { background: #1f6feb; }
+.key.atl { background: #f0791e; }
 
 /* ---------- the ride ---------- */
 /* The picture fills the screen at every size; the riders, the numbers and

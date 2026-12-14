@@ -1,17 +1,17 @@
 // After the ride: the numbers, and where they go. And the rides before it.
 import { encode } from '../engine/fit.js';
-import { EFFORTS, against, efforts, ftpFrom, hrTimes, powerRecords, zoneTimes } from '../engine/history.js';
-import { BADGES, earned, ranking, result, streak, update } from '../engine/race.js';
+import { EFFORTS, against, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, totals, zoneTimes } from '../engine/history.js';
+import { BADGES, earned, ranking, result, roadRecords, streak, update } from '../engine/race.js';
 import { changeMe } from '../main.js';
 import { net } from '../net.js';
 import { myFtp, myMaxHr } from '../session.js';
-import { me, rides } from '../store.js';
+import { me, rides, store } from '../store.js';
 import { sensors } from '../ble/sensors.js';
 import * as endurain from '../endurain.js';
 import { connect, linked, upload } from '../strava.js';
 import { endurainSheet } from './me.js';
-import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, note, sheet } from '../ui.js';
-import { heights, lineGraph, powerBars, timeAxis, track, zoneBars } from './graphs.js';
+import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, lang, note, sheet } from '../ui.js';
+import { ftpSteps, heights, lineGraph, loadLines, powerBars, timeAxis, track, zoneBars } from './graphs.js';
 
 const GARMIN = 'https://connect.garmin.com/app/import-data';
 
@@ -395,30 +395,130 @@ export function summary(app, { ride, fresh }) {
   return { el, refresh };
 }
 
+// ---------- the rides before ----------
+
+const day = t => new Date(t).toLocaleDateString(lang(), { day: 'numeric', month: 'short' });
+const monthOf = t => new Date(t).toLocaleDateString(lang(), { month: 'long', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+const hours = s => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')} ${T('u', 'h')}`;
+const signed = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x);
+
+// Time, distance and work by week or by month, the empty ones too.
+function sumsBoard(all, by, pick) {
+  const rows = totals(all, { by, count: by === 'week' ? 8 : 6 });
+  return h('div', { class: 'board' }, h('h2', {}, by === 'week' ? T('Per week', 'By week') : T('Per maand', 'By month')),
+    choice(T('Per week of per maand', 'By week or by month'), [['week', T('Week', 'Week')], ['month', T('Maand', 'Month')]], by, pick),
+    h('table', { class: 'sums' }, h('thead', {}, h('tr', {}, h('th', {}, by === 'week' ? T('Vanaf', 'From') : T('Maand', 'Month')),
+      h('th', {}, T('Tijd', 'Time')), h('th', {}, 'km'), h('th', {}, 'kJ'))),
+    h('tbody', {}, rows.map(x => h('tr', { class: x.n ? '' : 'none' }, h('td', {}, by === 'week' ? day(x.from) : monthOf(x.from)),
+      h('td', {}, hours(x.secs)), h('td', {}, fmt.km(x.dist, 0)), h('td', {}, fmt.num(x.kj)))))));
+}
+
+// Fitness, fatigue and form over the last weeks, and what they mean.
+function loadBoard(all) {
+  const days = load(all, { days: 84 });
+  const now = days.at(-1);
+  if (!days.some(d => d.tss > 0)) return null;
+  const [ctl, atl, tsb] = [now.ctl, now.atl, now.tsb].map(Math.round);
+  const est = all.some(r => r.meta.est && r.id >= days[0].t);
+  const about = explain(T('Fitheid, vermoeidheid en vorm', 'Fitness, fatigue and form'),
+    T('Elke rit telt met zijn trainingsbelasting (TSS): een uur op je FTP is 100.', 'Each ride counts with its training load (TSS): an hour at your FTP is 100.'),
+    T('Fitheid (CTL) is je belasting per dag, gemiddeld over zo’n zes weken. Die groeit langzaam als je vaak rijdt, en zakt langzaam als je stopt.',
+      'Fitness (CTL) is your load per day, averaged over about six weeks. It grows slowly as you ride often, and drops slowly when you stop.'),
+    T('Vermoeidheid (ATL) is hetzelfde over een week. Die stijgt snel na zware dagen en zakt snel als je rust.',
+      'Fatigue (ATL) is the same over a week. It rises fast after hard days and drops fast when you rest.'),
+    T('Vorm (TSB) is fitheid min vermoeidheid. Onder nul ben je moe van het trainen: dat hoort erbij als je sterker wilt worden. '
+      + 'Rond nul of iets erboven ben je fris: zo begin je het liefst aan een tocht of een wedstrijd.',
+    'Form (TSB) is fitness minus fatigue. Below zero you are tired from training: that is part of getting stronger. '
+      + 'Around zero or a little above you are fresh: how you would like to start a big ride or a race.'),
+    T('Alleen de ritten op dit apparaat tellen. Rijd je ook buiten of met een andere app, dan weet Waaier dat niet.',
+      'Only the rides on this device count. Ride outside or with another app as well, and Waaier does not know it.'),
+    est && T('Bij een geschatte FTP zijn deze cijfers ook een schatting.', 'With an estimated FTP these numbers are an estimate too.'));
+  const say = tsb < -25 ? T('Je hebt veel gereden. Een paar rustige dagen, en je vorm komt.', 'You have ridden a lot. A few easy days, and your form comes.')
+    : tsb < -10 ? T('Je traint flink door. Wat moe zijn hoort erbij.', 'You are training hard. A little tired is part of it.')
+      : tsb <= 5 ? T('In balans: je traint, en je bent niet te moe.', 'In balance: you train, and you are not too tired.')
+        : T('Je bent fris en uitgerust.', 'You are fresh and rested.');
+  return h('div', { class: 'board' }, h('h2', {}, T('Fitheid en vorm', 'Fitness and form')),
+    h('div', { class: 'stats' }, stat(ctl, '', T('fitheid', 'fitness'), about), stat(atl, '', T('vermoeidheid', 'fatigue'), about),
+      stat(signed(tsb), '', T('vorm', 'form'), about)),
+    loadLines(days),
+    h('p', { class: 'hint' }, h('i', { class: 'key ctl' }), T('fitheid', 'fitness'), ' ', h('i', { class: 'key atl' }), T('vermoeidheid', 'fatigue'),
+      T(`, de laatste ${Math.round(days.length / 7)} weken.`, `, the last ${Math.round(days.length / 7)} weeks.`)),
+    h('p', {}, say), btn(T('Wat betekent dit?', 'What does this mean?'), about, { cls: 'wide' }));
+}
+
+// The FTP ridden with, and where it changed.
+function trendBoard(all) {
+  const now = Date.now();
+  const pts = ftpTrend(all, { t: now, ftp: myFtp(), est: !me.ftp });
+  if (!pts.length) return null;
+  return h('div', { class: 'board' }, h('h2', {}, T('Je FTP', 'Your FTP')), pts.length > 1 && ftpSteps(pts, now),
+    h('ul', { class: 'times' }, [...pts].reverse().slice(0, 6).map(p => h('li', {}, h('span', { class: 'grow' }, T(`vanaf ${day(p.t)}`, `from ${day(p.t)}`)),
+      h('span', { class: 'nums' }, `${p.ftp} W`), p.est && h('small', {}, T('geschat', 'estimated'))))),
+    h('p', { class: 'hint' }, T('De FTP waarmee je reed, en wanneer die veranderde.', 'The FTP you rode with, and when it changed.'),
+      !me.ftp && T(' Doe de FTP-test bij Trainingen voor een echte.', ' Do the FTP test in Workouts for a real one.')));
+}
+
+// The best powers over all rides, each to its ride; the best times of each road.
+function recordBoards(app, all) {
+  const best = powerRecords(all);
+  const ours = id => app.roads.find(r => r.id === id);
+  const roadName = x => x.gpx ?? (x.road === 'open' ? T('Open weg', 'Open road') : ours(x.road)?.name || x.road);
+  const lap = x => (x.gpx != null ? T('De route', 'The route') : ours(x.road)?.loop === false ? T('Hele route', 'Whole route') : T('Ronde', 'Lap'));
+  const roads = roadRecords(store.get('records'));
+  return [h('div', { class: 'board' }, h('h2', {}, T('Vermogen', 'Power')),
+    EFFORTS.some(d => best[d]) ? EFFORTS.filter(d => best[d]).map(d => {
+      const r = all.find(x => x.id === best[d].id);
+      return h('button', { type: 'button', class: 'pick', onclick: () => app.go('summary', { ride: r }) },
+        h('span', { class: 'grow' }, h('b', {}, effortName(d)), h('small', {}, `${r.meta.name}, ${fmt.date(r.id)}`)), h('span', { class: 'nums' }, `${best[d].watts} W`));
+    }) : h('p', {}, T('Nog geen.', 'None yet.')),
+    h('p', { class: 'hint' }, T('Je hoogste gemiddelde over 5 seconden, 1, 5 en 20 minuten. Tik voor de rit.',
+      'Your highest average over 5 seconds, 1, 5 and 20 minutes. Tap for the ride.'))),
+  h('div', { class: 'board' }, h('h2', {}, T('Tijden per route', 'Times per route')),
+    roads.length ? roads.map(x => h('div', { class: 'stretch' }, h('b', {}, roadName(x)), h('ul', { class: 'times' }, x.times.map(t => h('li', {},
+      h('span', { class: 'grow' }, t.id === 'lap' ? lap(x) : t.id === 'fin' ? T(`Finish · ${fmt.km(t.line)} km`, `Finish · ${fmt.km(t.line)} km`) : stretchName(t.id)),
+      h('span', { class: 'nums' }, fmt.time(t.secs)), t.at > 0 && h('small', {}, day(t.at)))))))
+      : h('p', {}, T('Nog geen. Rij een route: elke ronde, klim en sprint krijgt een tijd.', 'None yet. Ride a route: each lap, climb and sprint gets a time.')),
+    h('p', { class: 'hint' }, T('Je records staan op dit apparaat.', 'Your records stay on this device.')))];
+}
+
+// Which part of Mijn ritten shows, kept while the app is open.
+let part = 'rides';
+let by = 'week';
+
 export function list(app) {
   const el = h('section', { class: 'page' });
-  const refresh = async () => {
-    const all = await rides.all().catch(() => []);
+  let all = [];
+  const draw = () => {
     const got = earned(all);
     const weeks = streak(all.map(r => r.id));
     const km = all.reduce((a, r) => a + (r.stats.dist || 0), 0);
-    // Of a race: the place; a record beaten.
+    const week = totals(all, { count: 1 })[0];
+    // Of a race: the place; a record beaten; how it felt.
     const mark = m => [m.race?.place > 0 && m.race.of > 1 && T(` · ${nth(m.race.place)} van ${m.race.of}`, ` · ${nth(m.race.place)} of ${m.race.of}`),
-      m.records?.some(p => p.pr) && ' · PR!'];
+      m.records?.some(p => p.pr) && ' · PR!', m.rpe && T(` · gevoel ${m.rpe}/10`, ` · felt ${m.rpe}/10`)];
     fill(el, h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go('home'), { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, T('Mijn ritten', 'My rides'))),
       !all.length && h('p', { class: 'empty' }, T('Nog geen ritten. Na je eerste rit staat hij hier.', 'No rides yet. Your first one will be here.')),
-      all.length > 0 && h('div', { class: 'board' },
+      all.length > 0 && [h('div', { class: 'board' },
         h('p', {}, h('b', {}, T(`${fmt.km(km, 0)} km in ${all.length} ${all.length === 1 ? 'rit' : 'ritten'}`,
           `${fmt.km(km, 0)} km in ${all.length} ${all.length === 1 ? 'ride' : 'rides'}`)),
-          weeks > 1 ? T(`, ${weeks} weken op rij.`, `, ${weeks} weeks in a row.`) : '.'),
+          weeks > 1 ? T(`, ${weeks} weken op rij.`, `, ${weeks} weeks in a row.`) : '.',
+          week.n > 0 && T(` Deze week ${hours(week.secs)}, ${fmt.km(week.dist, 0)} km.`, ` This week ${hours(week.secs)}, ${fmt.km(week.dist, 0)} km.`)),
         badges(BADGES.filter(b => got[b]))),
-      all.map(r => h('div', { class: 'list-row board' },
+      choice(T('Wat wil je zien?', 'What would you like to see?'), [['rides', T('Ritten', 'Rides')], ['how', T('Verloop', 'Progress')],
+        ['best', T('Records', 'Records')]], part, x => { part = x; draw(); }),
+      part === 'how' && [sumsBoard(all, by, x => { by = x; draw(); }), loadBoard(all), trendBoard(all)],
+      part === 'best' && recordBoards(app, all),
+      part === 'rides' && all.map(r => h('div', { class: 'list-row board' },
         h('button', { type: 'button', class: 'pick', onclick: () => app.go('summary', { ride: r }) },
         h('span', { class: 'grow' }, h('b', {}, r.meta.name), h('small', {}, fmt.date(r.id), mark(r.meta))), h('span', { class: 'nums' }, fmt.time(r.stats.secs)),
         h('span', { class: 'nums' }, r.stats.power + ' W')),
         btn(T('Verwijder rit', 'Delete ride'), async () => {
           if (confirm(T('Deze rit voorgoed verwijderen?', 'Delete this ride for good?'))) { await rides.drop(r.id); refresh(); }
-        }, { ic: 'trash', bare: true, cls: 'quiet' }))));
+        }, { ic: 'trash', bare: true, cls: 'quiet' })))]);
+  };
+  const refresh = async () => {
+    all = await rides.all().catch(() => []);
+    draw();
   };
   refresh();
   return { el };

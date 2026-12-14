@@ -1,6 +1,7 @@
 // After a ride: the FIT file saved and shared, also where sharing is refused,
 // and Endurain, played by a small server: connect with a key, send, send again.
-// The numbers of a ride, and an FTP to take.
+// The numbers of a ride, an FTP to take, and the rides before: by week, fitness
+// and form, the FTP over time, the records.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
@@ -180,6 +181,34 @@ try {
   await jp.getByText('Geen FTP uit deze test.').waitFor();
   assert.equal(await jp.getByRole('button', { name: /^Reken voortaan met/ }).count(), 0);
   console.log('ok  an FTP to take from a hard 20 minutes; none after a ramp test with stairs skipped');
+
+  // The rides before: by week and month, fitness and form explained, the FTP
+  // over time; the records of power, each to its ride, and of the roads.
+  await jp.getByRole('button', { name: 'Terug' }).click();
+  await jp.getByText(/· gevoel 7\/10$/).waitFor();
+  await jp.getByRole('radio', { name: 'Verloop' }).click();
+  const weeks = await jp.locator('.sums tbody tr').allInnerTexts();
+  assert.equal(weeks.length, 8);
+  assert.match(weeks[0], /^\d+ \w+\.?\s+\d+:\d\d u\s+\d+\s+[\d.]+$/);
+  await jp.getByRole('radio', { name: 'Maand' }).click();
+  assert.equal(await jp.locator('.sums tbody tr').count(), 6);
+  const form = board('Fitheid en vorm');
+  assert.match(await form.locator('.stat').nth(2).innerText(), /^[+−]?\d+\nvorm$/);
+  await form.getByRole('button', { name: 'Wat betekent dit?' }).click();
+  await jp.getByRole('dialog', { name: 'Fitheid, vermoeidheid en vorm' }).getByText(/^Vorm \(TSB\) is fitheid min vermoeidheid/).waitFor();
+  await jp.keyboard.press('Escape');
+  const ftps = await board('Je FTP').locator('li').allInnerTexts();
+  assert.match(ftps[0], /^vanaf \d+ \w+\.?\s+285 W$/, 'the one taken now first');
+  assert.match(ftps.at(-1), /180 W\s+geschat$/, 'and a guess at the start');
+  assert.equal(await board('Je FTP').locator('svg.ftp-steps').count(), 1);
+  await jp.getByRole('radio', { name: 'Records' }).click();
+  const power = board('Vermogen').locator('button.pick');
+  assert.deepEqual((await power.allInnerTexts()).map(x => x.split('\n')[0]), ['5 s', '1 min', '5 min', '20 min']);
+  await board('Tijden per route').getByText('Posbank').waitFor();
+  assert.match(await board('Tijden per route').locator('li').first().innerText(), /^Ronde\s+25:00\s+\d+ \w+/);
+  await power.last().click();
+  await jp.locator('h1', { hasText: 'FTP-test (ramp)' }).waitFor();
+  console.log('ok  my rides by week and month, fitness and form explained, the FTP over time, records of power to their ride and of the road');
 
   // A ramp test ridden as one: its FTP, taken, and then said to be set.
   await at(await ridden('FTP-test (ramp)', 340, 600, { test: true }));

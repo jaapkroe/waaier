@@ -111,12 +111,16 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   });
   await tap('Stop', { exact: true }); await tap(/Stop en bewaar/); await page.locator('.places').first().waitFor(); await page.locator('.badges').waitFor(); await see('summary-race');
   await tap('Terug'); await tap(/Mijn ritten/); await page.locator('.badges').waitFor(); await see('rides-race'); await tap('Terug');
-  // The numbers of a workout, and a word explained.
+  // The numbers of a workout, a word explained, and the rides before: by
+  // week, fitness and form explained, the FTP over time, the records.
   const vo2 = await pastRides(page);
   await page.evaluate(async id => { const { rides } = await import('/js/store.js'); (await import('/js/main.js')).app.go('summary', { ride: await rides.get(id) }); }, vo2);
   await page.locator('svg.map').waitFor(); await see('summary-workout');
   await tap(/belasting \(TSS\)/); await see('explain'); await page.keyboard.press('Escape');
-  await tap('Terug'); await tap('Terug');
+  await tap('Terug'); await page.getByRole('radio', { name: 'Verloop' }).click(); await see('rides-progress');
+  await tap('Wat betekent dit?'); await see('load'); await page.keyboard.press('Escape');
+  await page.getByRole('radio', { name: 'Records' }).click(); await see('rides-records');
+  await page.getByRole('radio', { name: 'Ritten' }).click(); await tap('Terug');
   await tap(/Samen rijden/); await page.waitForSelector('.code');
   const code = (await page.textContent('.code')).trim();
   const friends = [];
