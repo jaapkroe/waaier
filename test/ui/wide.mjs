@@ -7,7 +7,7 @@ const stop = await serve();
 const b = await launch();
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
 try {
-  const r = await rider(b, 'Jaap', { ftp: 250 }, { set: { solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
+  const r = await rider(b, 'Jaap', { ftp: 250 }, { set: { wideSaid: false, solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
   const { page } = r;
   await demo(page);
   await page.getByRole('button', { name: /Alleen rijden/ }).click();
