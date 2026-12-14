@@ -2,7 +2,7 @@
 // and Endurain, played by a small server: connect with a key, a ride on the
 // demo trainer kept back, a ride sent by itself, sent again. Endurain of
 // one's own; intervals.icu, played in the browser: connect, send with a few
-// lines, today's workout from its calendar.
+// lines, today's bike workout from its calendar.
 // Strava first, by hand where the server has no link. The numbers of a ride,
 // an FTP to take, and the rides before: by week, fitness and form, the FTP
 // over time, the records. All rides in one file, and back on another device.
@@ -163,8 +163,9 @@ try {
     if (u.pathname.endsWith('/check')) return route.fulfill({ status: 200, body: '' });
     if (u.pathname.endsWith('/upload')) return route.fulfill({ status: 201, contentType: 'application/json', body: '{"id":"i77"}' });
     if (u.pathname.endsWith('/today')) {
-      return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 42, name: 'Drempel 2×20', workout_file_base64: Buffer.from(zwo).toString('base64') },
-        { id: 43, name: 'Rustig', workout_file_base64: '' }]) });
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 42, name: 'Drempel 2×20', type: 'VirtualRide', workout_file_base64: Buffer.from(zwo).toString('base64') },
+        { id: 43, name: 'Rustig', workout_file_base64: '' }, { id: 44, name: 'Duurloop', type: 'Run', workout_file_base64: Buffer.from(zwo.replace('</name>', '</name><sportType>run</sportType>')).toString('base64') },
+        { id: 45, name: 'Banen', type: 'Swim', workout_file_base64: '' }]) });
     }
     return route.fulfill({ status: 200, contentType: 'text/plain', body: '<workout_file><name>Rustig</name></workout_file>' });
   });
@@ -203,12 +204,14 @@ try {
   const list = page.getByRole('dialog', { name: 'Trainingen' });
   await list.getByRole('heading', { name: 'Vandaag bij intervals.icu' }).waitFor();
   await list.getByText('Rustig: zonder stappen om te rijden.').waitFor();
+  assert.equal(await list.getByText(/Duurloop|Banen/).count(), 0, 'a triathlete\'s run and swim stay out');
+  assert.equal(icu.filter(x => x.path.startsWith('/api/intervals/workout/')).map(x => x.path).join(), '/api/intervals/workout/43', 'nor asked for');
   assert.match(icu.find(x => x.path === '/api/intervals/today').q.get('day'), /^\d{4}-\d\d-\d\d$/);
   await list.getByRole('button', { name: /^Drempel 2×20\s+55:00/ }).click();
   await page.getByRole('dialog', { name: 'Alleen rijden' }).getByText('Drempel 2×20').first().waitFor();
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.workout.name), 'Drempel 2×20');
   await page.keyboard.press('Escape');
-  console.log('ok  today\'s workout from the intervals.icu calendar, ready to ride');
+  console.log('ok  today\'s workout from the intervals.icu calendar, ready to ride; a run and a swim stay out');
 
   // An Endurain of one's own, where the server allows it: the address goes
   // along with the key; one that will not do is said so.

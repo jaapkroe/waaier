@@ -47,6 +47,9 @@ test('a Zwift workout file, all of it', () => {
   assert.equal(F.fromZwo('<html>'), null);
   assert.equal(F.fromZwo('<workout_file><workout></workout></workout_file>'), null, 'no steps, no workout');
   assert.equal(F.fromZwo('<workout_file><workout><SteadyState Duration="60" Power="0.5"/></workout></workout_file>', { name: 'dinsdag.zwo' }).name, 'dinsdag');
+  assert.equal(F.fromZwo(ZWO.replace('<sportType>bike', '<sportType>run')), null, 'a run is no ride');
+  assert.equal(F.fromFile(ZWO.replace('<sportType>bike', '<sportType> Run ')), null);
+  assert.ok(F.fromZwo(ZWO.replace('<sportType>bike', '<sportType>Bike')), 'bike, however written');
 });
 
 test('a workout file stays a workout file: words short, no markup', () => {

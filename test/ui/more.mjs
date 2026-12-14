@@ -350,6 +350,9 @@ try {
   await z.page.getByText('Om te proberen.').waitFor();
   await pickFile('kort.erg', '[COURSE HEADER]\nMINUTES WATTS\n[END COURSE HEADER]\n[COURSE DATA]\n0 125\n5 125\n5 250\n8 250\n[END COURSE DATA]');
   await z.page.getByText('Het bestand noemt geen FTP: de watts tellen als delen van jouw 250 W.', { exact: false }).waitFor();
+  // A run from the same calendar is no ride.
+  await pickFile('loop.zwo', '<workout_file><name>Duurloop</name><sportType>run</sportType><workout><SteadyState Duration="1800" Power="0.7"/></workout></workout_file>');
+  await z.page.getByText('Dit is een looptraining. Waaier rijdt alleen op de fiets.').waitFor();
   const kept = await z.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.workouts')));
   assert.deepEqual(kept.map(x => x.name), ['kort', 'Vrij & vol']);
   assert.deepEqual(kept[0].steps, [{ s: 300, p: 0.5 }, { s: 180, p: 1 }]);

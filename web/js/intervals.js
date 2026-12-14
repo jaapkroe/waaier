@@ -41,7 +41,11 @@ export async function upload(ride, about = '') {
 
 const unbase64 = b => new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0)));
 
-// The workouts on the calendar today: [{id, name, text}], text a .zwo ('' if
+// A workout on the bike: Ride, VirtualRide, GravelRide and the like. A
+// triathlete's run and swim are on the same calendar.
+const bike = e => /^\d{1,20}$/.test(e?.id) && (!e.type || /Ride$/.test(e.type));
+
+// The rides on the calendar today: [{id, name, text}], text a .zwo ('' if
 // none came). Throws 'link' or 'away'.
 export async function today(now = new Date()) {
   const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
@@ -49,7 +53,7 @@ export async function today(now = new Date()) {
   if (res?.status === 401 || res?.status === 403) throw new Error('link');
   if (!res?.ok) throw new Error('away');
   const list = await res.json().catch(() => []);
-  return Promise.all((Array.isArray(list) ? list : []).filter(e => /^\d{1,20}$/.test(e?.id)).slice(0, 8).map(async e => {
+  return Promise.all((Array.isArray(list) ? list : []).filter(bike).slice(0, 8).map(async e => {
     let text = '';
     try { text = e.workout_file_base64 ? unbase64(e.workout_file_base64) : ''; } catch { /* asked for below */ }
     if (!text) text = await fetch('/api/intervals/workout/' + e.id, { headers: head() }).then(r => (r.ok ? r.text() : '')).catch(() => '');

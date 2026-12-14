@@ -51,7 +51,7 @@ hoeveel anderen (niet wie), je vermogen en TSS. Je sleutels, en het adres
 van een eigen Endurain, staan op je toestel; de server geeft ze bij het
 versturen door en bewaart ze niet. Strava’s sleutels houdt hij hooguit vijf
 minuten vast, tot je browser ze ophaalt. Is intervals.icu gekoppeld, dan
-haalt de app daar ook je training van vandaag op.
+haalt de app daar ook je fietstraining van vandaag op.
 
 **Een back-up** van je ritten en instellingen maak je zelf, als bestand op je
 toestel. Je sleutels gaan er niet in mee.
@@ -106,7 +106,7 @@ many others (not who), your power and TSS. Your keys, and the address of an
 Endurain of your own, are on your device; the server passes them on when you
 send and keeps them nowhere. Strava's it holds for five minutes at most,
 until your browser picks them up. With intervals.icu connected, the app also
-fetches your workout of today there.
+fetches your bike workout of today there.
 
 **A backup** of your rides and settings you make yourself, as a file on your
 device. Your keys do not go in it.

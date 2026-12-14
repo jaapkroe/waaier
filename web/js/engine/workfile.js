@@ -37,6 +37,9 @@ function place(steps, words) {
 export function fromZwo(xml, { name = '' } = {}) {
   const body = /<workout>([\s\S]*?)<\/workout>/i.exec(xml)?.[1];
   if (!body) return null;
+  // A run is no ride, at any % of FTP.
+  const sport = clean(/<sportType>([\s\S]*?)<\/sportType>/i.exec(xml)?.[1], 20).toLowerCase();
+  if (sport && sport !== 'bike') return null;
   const steps = [];
   const EL = /<(Warmup|Cooldown|Ramp|SteadyState|SolidState|IntervalsT|FreeRide|MaxEffort)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1\s*>)/gi;
   for (const [, kind, attrs, inner = ''] of body.matchAll(EL)) {

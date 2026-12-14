@@ -200,7 +200,11 @@ export function workoutSheet(app, done) {
       file.value = '';
       const text = await f.text();
       const w = fromFile(text, { name: f.name, ftp: myFtp() });
-      if (!w) { note(T('Hier staat geen training in die we kunnen lezen.', 'There is no workout in this file that we can read.'), { kind: 'bad' }); return; }
+      if (!w) {
+        note(/<sportType>\s*run/i.test(text) ? T('Dit is een looptraining. Waaier rijdt alleen op de fiets.', 'This is a running workout. Waaier only rides the bike.')
+          : T('Hier staat geen training in die we kunnen lezen.', 'There is no workout in this file that we can read.'), { kind: 'bad' });
+        return;
+      }
       keep(w);
       draw();
       note(needsFtp(text, f.name) ? T(`${w.name} staat erbij. Het bestand noemt geen FTP: de watts tellen als delen van jouw ${myFtp()} W.`,

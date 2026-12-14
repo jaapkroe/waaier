@@ -145,7 +145,9 @@ Basic auth, `API_KEY` and the key. `INTERVALS_ICU=off` takes it away
 
 Forms are checked first: an id of `i` and digits, a key of 16 to 80 letters,
 digits, `-` and `_`, a date, a number. A FIT file of 6 MiB at most goes up,
-1 MiB of an answer comes back, within 30 s.
+1 MiB of an answer comes back, within 30 s. Of the day's workouts the app
+shows the rides only (a `type` that ends in `Ride`, or none): a triathlete's
+run and swim stay out, as does a `.zwo` whose `sportType` is not `bike`.
 
 **Garmin Connect** has no such way in. A ride that counts there for the
 training load and training status comes in through Garmin's partner API,
