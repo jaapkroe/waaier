@@ -116,8 +116,10 @@ bike without a smart trainer the meter alone is enough to ride.
   metres between go with it (by 5 m up to 100 m, then by 10 m, from 950 m
   in km); under a second it says on the wheel. Of more than three others
   the box shows who rides just ahead and behind, and all of them on a tap.
-- **Place**: who has finished, by time, then who is furthest on. Who does
-  not ride, as a coach without a trainer, is not counted.
+- **Place**: who has finished, by time, then who is furthest on. Who
+  stopped before the line counts too, where the last position of them was:
+  so every phone, and the coach's, counts as many. Who does not ride, as a
+  coach without a trainer, is not counted.
 - **Leading**: nobody within 40 m ahead, someone within 40 m behind. To give
   up the lead, ride clearly softer (above).
 - **A finish**, chosen before the ride: after a number of laps of a loop, at
@@ -143,7 +145,8 @@ bike without a smart trainer the meter alone is enough to ride.
 - **After the ride**: the result kept with it is brought up to date from the
   room as the others come in, until the next start. Who is not in yet comes
   after who is, the furthest first: as far as they had got when you stopped,
-  or as the last pack has them since.
+  or as the last position of them since, also of who stopped riding and is
+  in the packs no more.
 
 ## Workouts
 

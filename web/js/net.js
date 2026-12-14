@@ -70,6 +70,7 @@ export const net = {
     paired.set(undefined);
     spots.clear();
     road.clear();
+    far.clear();
   },
   send,
   profile(rider) { if (want) want.rider = rider; send({ t: 'me', rider }); },
@@ -164,6 +165,7 @@ function hear(m) {
       return;
     case 'room':
       offset ??= m.now - Date.now();
+      if (net.room && net.room.ride !== m.room.ride) far.clear();
       net.room = m.room;
       for (const id of spots.keys()) if (!m.room.riders.some(r => r.id === id)) spots.delete(id);
       emit('room');
@@ -186,10 +188,11 @@ function hear(m) {
 
 const spots = new Map(); // rider id → what it last said, when, and where we show it
 const road = new Map();  // rider id → metres, as the last pack said: mine too, the same on every phone
+const far = new Map();   // ... and as the last pack that had them said, this ride: who stopped is in no pack
 
 function pack(list) {
   road.clear();
-  for (const [id, , p] of list) road.set(id, p[0]);
+  for (const [id, , p] of list) { road.set(id, p[0]); far.set(id, p[0]); }
   for (const [id, age, p] of list) {
     if (id === net.you && !net.mate) continue;
     const [d, v, speed, power, cadence, hr, flags, aim = 0] = p; // aim: their own target, W
@@ -219,3 +222,6 @@ export const forgetSpots = () => spots.clear();
 // as fresh as my own, but every phone had that pack, and so picks whom to
 // call alike (call.js).
 export const where = id => road.get(id);
+// How far a rider got this ride, as the last pack that had them said: also
+// of who stopped before the line, whom the packs leave out after 15 s.
+export const got = id => far.get(id);

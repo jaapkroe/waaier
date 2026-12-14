@@ -174,6 +174,9 @@ try {
   // and after it the group's numbers show her its result.
   const bc = await peek(o.page, '(app, net) => net.room.code');
   const lid = await bare(bc, 'Lid 5', 5);
+  // Lid 6 stops at 500 m, and the packs leave him out; Lid 7 rides on, slowly, to 300 m.
+  const quit = await bare(bc, 'Lid 6', 6);
+  const slow = await bare(bc, 'Lid 7', 7);
   await m.page.getByRole('switch', { name: /Ik fiets niet mee/ }).click();
   await until('Mila watches', () => peek(o.page, '(app, net) => net.room.riders.find(r => r.name === "Mila")?.watch'));
   await demo(o.page); // Bram rides: who leads without a trainer would coach from the side
@@ -183,30 +186,41 @@ try {
   await until('Mila looks on', () => peek(m.page, '(app) => app.session?.watching && app.session.elapsed > 1'));
   lid.send(JSON.stringify({ t: 'pos', p: [100, 8, 8, 200, 85, 130, 0] }));
   lid.send(JSON.stringify({ t: 'time', id: 'fin', x: 300 }));
+  quit.send(JSON.stringify({ t: 'pos', p: [500, 8, 8, 200, 85, 130, 0] }));
+  const slowly = setInterval(() => slow.send(JSON.stringify({ t: 'pos', p: [300, 3, 3, 90, 70, 110, 0] })), 400);
   await peek(o.page, "(app, net) => net.send({ t: 'time', id: 'fin', x: 290 })");
   await peek(m.page, "(app, net) => net.send({ t: 'time', id: 'fin', x: 100 })");
   await until('the others in, not her', () => peek(m.page, `(app, net) => {
     const s = app.session;
     return net.room.riders.filter(r => r.times?.fin > 0).length === 2 && !net.room.riders.find(r => r.id === net.you).times
-      && s.racers.length === 2 && !s.racers.some(o => o.me);
+      && s.racers.length === 4 && !s.racers.some(o => o.me);
   }`));
   assert.equal(await m.page.locator('.race strong').textContent(), '', 'no place of her own');
   // Lid 5, in, turns to watching the others finish: his time stays in the race.
   lid.send(JSON.stringify({ t: 'me', rider: { name: 'Lid 5', ftp: 250, maxhr: 185, watch: true } }));
   await until('Lid watches, in the race with his time', () => peek(o.page, `(app, net) => net.room.riders.find(r => r.name === 'Lid 5')?.watch
     && app.session.racers.find(x => x.name === 'Lid 5')?.fin === 300 && app.session.race().riders.find(x => x.name === 'Lid 5')?.times.fin === 300`));
+  await until('Lid 6 in no pack, still in the race', () => peek(m.page, `async (app, net) => {
+    const { where } = await import('/js/net.js');
+    return where('${quit.me}') === undefined && app.session.racers.find(x => x.name === 'Lid 6')?.d === 500;
+  }`), 25000);
   await o.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await o.page.getByRole('button', { name: /Stop de rit voor/ }).click();
+  clearInterval(slowly);
   const after = m.page.getByRole('dialog', { name: 'De groep na de rit' });
   await after.getByRole('heading', { name: 'Uitslag' }).waitFor();
-  assert.deepEqual((await after.locator('.places li').allInnerTexts()).map(x => x.replace(/\s+/g, ' ')), ['1 Bram 4:50', '2 Lid 5 +10 s']);
+  // Who is not in, the furthest first: also who stopped before the line.
+  assert.deepEqual((await after.locator('.places li').allInnerTexts()).map(x => x.replace(/\s+/g, ' ')),
+    ['1 Bram 4:50', '2 Lid 5 +10 s', '– Lid 6 niet binnen', '– Lid 7 niet binnen']);
   await shot(m, 'watched-race');
   await m.page.keyboard.press('Escape');
   await m.page.getByRole('switch', { name: /Ik fiets niet mee/ }).click();
   await until('Mila rides again', () => peek(o.page, '(app, net) => !net.room.riders.find(r => r.name === "Mila")?.watch'));
-  lid.send(JSON.stringify({ t: 'leave' }));
-  lid.close();
-  console.log('ok  a race while one watches: she rides in none, and sees its result after; who turns to watching keeps his time');
+  for (const x of [lid, quit, slow]) {
+    x.send(JSON.stringify({ t: 'leave' }));
+    x.close();
+  }
+  console.log('ok  a race while one watches: she rides in none, and sees its result after, who stopped by how far he got; who turns to watching keeps his time');
 
   // Two groups, one coach: Kees's rides along with Bram's.
   const oc = await peek(o.page, '(app, net) => net.room.code');

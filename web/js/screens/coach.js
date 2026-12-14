@@ -7,7 +7,7 @@ import { Mean, csv, leadChange, leaderOf } from '../engine/group.js';
 import { finishLine, segments } from '../engine/race.js';
 import { unpack } from '../engine/route.js';
 import { judge, powerMargin } from '../engine/workout.js';
-import { net, where } from '../net.js';
+import { got, net } from '../net.js';
 import { JERSEYS, T, ZONES, beep, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
 import { raceBoard, stretchBoard } from './rides.js';
 import { ask } from '../words.js';
@@ -394,12 +394,12 @@ const HZ = [ZONES[1], ZONES[2], ZONES[3], ZONES[5], ZONES[6]];
 
 // The race as the room keeps it, everyone's times, for who watched it:
 // they have no ride of their own to show the result with. Who is not in
-// yet, by how far the last pack had them.
+// yet, by how far they got: also who stopped, whom the packs left out.
 function roomRace(r) {
   const road = r.plan.route === 'open' ? null : unpack(net.route);
   const train = r.plan.mode === 'workout';
   const riders = [...r.riders, ...(r.done || [])].filter(x => !x.watch && !x.bot)
-    .map(x => ({ id: x.id, name: x.name, color: x.color, est: !!x.est, times: x.times || {}, d: where(x.id) }));
+    .map(x => ({ id: x.id, name: x.name, color: x.color, est: !!x.est, times: x.times || {}, d: got(x.id) }));
   return { line: train ? 0 : finishLine(r.plan.finish, road), even: !!r.plan.even, segs: train || !road ? [] : segments(road), riders };
 }
 

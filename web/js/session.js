@@ -10,7 +10,7 @@ import { Ride } from './engine/ride.js';
 import { spot } from './engine/route.js';
 import { next, ridden } from './engine/schedule.js';
 import * as W from './engine/workout.js';
-import { forgetSpots, net, others } from './net.js';
+import { forgetSpots, got, net, others } from './net.js';
 import { me, rides, store } from './store.js';
 import { JERSEYS, T, beep, note } from './ui.js';
 
@@ -224,8 +224,10 @@ export class Session {
   }
 
   // Everyone in the race as the screen shows it: me and who rides on the
-  // road, and who has finished and rides no more: [{id, d, speed, name,
-  // color, est, times, fin, trail, me}].
+  // road, who has finished and rides no more, and who stopped before the
+  // line, where they stopped: [{id, d, speed, name, color, est, times, fin,
+  // trail, me}]. So everyone counts in the place of how many, on every
+  // phone and the coach's.
   // Who watches rides in no race; a place that went in it, freed or off the
   // road, is still in it with its times (the room's done), also as a watcher
   // under the same id. Put out, or on another screen, the room is gone: the
@@ -235,7 +237,8 @@ export class Session {
     const room = this.room || this.seenRoom;
     const all = [...room.riders.filter(x => !x.watch), ...(room.done || [])];
     const on = [...(this.watching ? [] : [{ id: this.you, d: r.d ?? 0, speed: r.speed, me: true }]), ...this.others.filter(o => o.v > 0.5 || o.d > 30)];
-    const gone = all.filter(x => x.times?.fin > 0 && !on.some(o => o.id === x.id)).map(x => ({ id: x.id, d: this.finish, speed: 0 }));
+    const gone = all.filter(x => !on.some(o => o.id === x.id) && (x.times?.fin > 0 || got(x.id) > 30))
+      .map(x => ({ id: x.id, d: x.times?.fin > 0 ? this.finish : got(x.id), speed: 0 }));
     return [...on, ...gone].map(o => {
       const x = all.find(y => y.id === o.id);
       const times = o.me ? { ...x?.times, ...this.times } : x?.times || {};
