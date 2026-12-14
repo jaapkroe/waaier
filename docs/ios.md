@@ -151,6 +151,15 @@ takes one of its builds. What to do, once:
 - [ ] **App Information**: name *Waaier*, a subtitle (*Samen fietsen op je
   trainer*), category *Health & Fitness* (`Info.plist` says
   `healthcare-fitness`), Dutch and English as languages.
+- [ ] **Content Rights** (in App Information): yes, it contains, shows or
+  accesses third-party content. The routes and the 3D worlds (`web/worlds/`)
+  are made of open data (OpenStreetMap and others, see
+  [world3d.md](world3d.md)), credited in the app. Only when the server and
+  the rider switch them on: street photos from Mapillary and Panoramax, each
+  under its licence with its maker named on the picture, and Google Street
+  View (`streetview.html`), under Google's terms with your own key. Apple
+  then asks whether you have the rights it needs: weigh that against those
+  licences and terms.
 - [ ] **Age rating**: answer the questions as the app is. There is no open
   web browsing (other addresses open in Safari); riders in a group see and
   hear each other in a call, with people who have its code.
@@ -187,7 +196,9 @@ takes one of its builds. What to do, once:
     screen kept on. Say so: a reviewer may take an app that shows a site
     for a mere web view (guideline 4.2). Groups are private: only who has
     the code a host shares can join (guideline 1.2 asks apps where
-    strangers meet for a way to report and block them).
+    strangers meet for a way to report and block them). Check that this
+    still holds for the server the reviewer uses: should it ever list rides
+    for anyone to join, say so instead, and how a host puts someone out.
   - The reviewers must reach the site, from Apple's network.
 - [ ] **The version**: 1.0, its build from TestFlight (a run of the `ios`
   workflow with *testflight*), then *Add for Review* and *Submit*. Release
