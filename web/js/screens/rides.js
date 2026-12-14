@@ -63,9 +63,11 @@ function stretchBoard(x) {
 function timesBoard(m) {
   if (!m.records?.length) return null;
   let lap = 0;
+  // Counted once, outside T: it takes both words as they are made.
+  const next = () => { const n = ++lap; return T(`Ronde ${n}`, `Lap ${n}`); };
   return h('div', { class: 'board' }, h('h2', {}, T('Jouw tijden', 'Your times')),
     h('ul', { class: 'times' }, m.records.map(p => h('li', {},
-      h('span', { class: 'grow' }, p.id === 'lap' ? (p.end ? T('De hele route', 'The whole route') : T(`Ronde ${++lap}`, `Lap ${++lap}`))
+      h('span', { class: 'grow' }, p.id === 'lap' ? (p.end ? T('De hele route', 'The whole route') : next())
         : p.id === 'fin' && m.race?.line ? T(`Finish · ${fmt.km(m.race.line)} km`, `Finish · ${fmt.km(m.race.line)} km`) : stretchName(p.id, m.race?.segs)),
       h('span', { class: 'nums' }, fmt.time(p.secs)),
       p.pr ? h('em', {}, T('PR!', 'PR!')) : h('small', {}, p.was ? T(`record ${fmt.time(p.was)}`, `record ${fmt.time(p.was)}`) : T('eerste keer', 'first time'))))),
