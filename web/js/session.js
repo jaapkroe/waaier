@@ -27,7 +27,8 @@ export const myMaxHr = () => me.maxhr || (me.age ? W.tanaka(me.age) : 185);
 export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 // est: the FTP is a guess, for the coach and the others to know; the
 // threshold heart rate for a ceiling of it; watch: no place on the road.
-export const profile = () => ({ name: me.name || '?', ftp: myFtp(), est: !me.ftp, maxhr: myMaxHr(), lthr: myLthr(), color: me.color, ready: sensors.ready, ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
+export const profile = () => ({ name: me.name || '?', ftp: myFtp(), est: !me.ftp, maxhr: myMaxHr(), lthr: myLthr(), color: me.color, ready: sensors.ready,
+  ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
 // My own level in a group's workout, a little above or below the coach's,
 // as far as the coach allows: in this room only. The tab keeps it, as it
 // keeps its place, so a reload in the ride keeps it too.

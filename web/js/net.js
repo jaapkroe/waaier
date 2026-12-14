@@ -45,7 +45,14 @@ export const net = {
   leave() { send({ t: 'leave' }); seat.set(undefined); this.drop(); },
   // As the second screen of the rider whose key this is: no place of my own.
   pair(code, key) { this.drop(); this.mate = key; want = { code, mate: key }; tries = 0; connect(); },
-  drop() { want = null; ws?.close(); ws = null; this.room = null; this.code = ''; this.route = null; this.routeV = 0; this.online = false; this.from = 0; this.watch = false; this.mate = ''; spots.clear(); road.clear(); },
+  drop() {
+    want = null;
+    ws?.close();
+    ws = null;
+    Object.assign(this, { room: null, code: '', route: null, routeV: 0, online: false, from: 0, watch: false, mate: '' });
+    spots.clear();
+    road.clear();
+  },
   send,
   profile(rider) { if (want) want.rider = rider; send({ t: 'me', rider }); },
   // The room's address: /ABCD, or a club's /c/<name>.

@@ -161,16 +161,20 @@ net.on('chat', heard);
 net.on('cheer', cheered);
 // From my second screen: the call, here.
 net.on('remote', ({ op }) => {
-  if (op === 'call') { if (!call.in && call.supported()) call.join(); } else if (op === 'hangup') call.hangup();
+  if (op === 'call') {
+    if (!call.in && call.supported()) call.join();
+  } else if (op === 'hangup') call.hangup();
   else if (call.in && !call.busy) call.toggle(op);
   shown?.refresh?.();
 });
 // No, from the room, for one who stays in it.
 net.on('no', m => note({
   taken: T('Die naam is al in gebruik, of kan niet. Kies een andere.', 'That name is taken, or cannot be. Pick another.'),
-  clubs: T('Er kan nu geen clublink meer bij: deze server heeft er genoeg, of er zijn er al veel van jouw netwerk.', 'No more club links can be made now: this server has enough, or many came from your network already.'),
+  clubs: T('Er kan nu geen clublink meer bij: deze server heeft er genoeg, of er zijn er al veel van jouw netwerk.',
+    'No more club links can be made now: this server has enough, or many came from your network already.'),
   unknown: T('Die groep bestaat niet (meer). Kijk de code na.', 'That group does not exist (any more). Check the code.'),
-  chain: T('Dat kan niet: die groep rijdt zelf al mee met een andere, of er rijdt een groep met jullie mee.', 'That cannot be: that group already rides along with another, or a group rides along with yours.'),
+  chain: T('Dat kan niet: die groep rijdt zelf al mee met een andere, of er rijdt een groep met jullie mee.',
+    'That cannot be: that group already rides along with another, or a group rides along with yours.'),
   slow: T('Te veel verkeerde codes. Wacht even.', 'Too many wrong codes. Wait a while.'),
   talk: T('Even rustig: je stuurt veel berichten achter elkaar. Over een paar tellen kan het weer.', 'Easy: you send many messages in a row. In a few seconds you can again.'),
 }[m.code] || m.code, { ms: 6000, kind: 'bad' }));
@@ -185,8 +189,10 @@ net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
     elsewhere: T('Je rijdt nu mee op een ander scherm.', 'You joined on another screen.'),
     out: T('Je bent uit deze groep gezet.', 'You were removed from this group.'),
     refused: T('Dat mocht niet: de host of coach zei nee, of de plek is er niet meer.', 'Not this time: the host or coach said no, or the place is gone.'),
-    mate: T('Die link voor je tweede scherm werkt niet meer. Vraag een nieuwe op je laptop.', 'That link for your second screen no longer works. Ask for a new one on your laptop.'),
-    gone: T('Je tweede scherm is gestopt: je ging de groep uit, of vroeg een nieuwe link.', 'Your second screen has stopped: you left the group, or asked for a new link.'),
+    mate: T('Die link voor je tweede scherm werkt niet meer. Vraag een nieuwe op je laptop.',
+      'That link for your second screen no longer works. Ask for a new one on your laptop.'),
+    gone: T('Je tweede scherm is gestopt: je ging de groep uit, of vroeg een nieuwe link.',
+      'Your second screen has stopped: you left the group, or asked for a new link.'),
   }[code] || code, { ms: 6000, kind: 'bad' });
   if (inRoom) call.hangup(false);
   if (code === 'unknown') clubs.forget(room); // a club this server no longer has

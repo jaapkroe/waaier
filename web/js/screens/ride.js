@@ -223,8 +223,10 @@ export function rideScreen(app) {
         v => { kind = v; if (v === by) return; if (hr) { s.op(by, 0); put(v, Math.min(v === 'lt' ? 1.1 : 1, hr)); } else draw(); })),
       (rpm > 0 || hr > 0) && btn(T('Beide uit', 'Both off'), () => { s.op('rpm', 0); put(by, 0); }, { cls: 'wide' }),
       // How far each rider may make the workout harder or easier themselves.
-      !s.solo && s.workout && !s.test && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Eigen niveau', 'Own level')), h('small', {}, T('Zo ver mag ieder het zelf zwaarder of lichter zetten', 'How far each rider may make it harder or easier themselves'))),
-        stepper(T('Eigen niveau', 'Own level'), c.own ? '±' + fmt.pct(c.own) : T('uit', 'off'), x => put('own', Math.min(0.1, Math.max(0, Math.round(((c.own || 0) + x * 0.01) * 100) / 100))))),
+      !s.solo && s.workout && !s.test && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Eigen niveau', 'Own level')),
+        h('small', {}, T('Zo ver mag ieder het zelf zwaarder of lichter zetten', 'How far each rider may make it harder or easier themselves'))),
+        stepper(T('Eigen niveau', 'Own level'), c.own ? '±' + fmt.pct(c.own) : T('uit', 'off'),
+          x => put('own', Math.min(0.1, Math.max(0, Math.round(((c.own || 0) + x * 0.01) * 100) / 100))))),
     ];
   });
   const stop = () => sheet(T('Stoppen met rijden?', 'Stop riding?'), (_, close) => [
@@ -687,7 +689,8 @@ export function rideScreen(app) {
     else if (count.textContent) {
       count.textContent = '';
       if (s.watching) {
-        note(s.leads ? T('Je leidt de training zonder fiets: hier zie je ieders getallen. Op De weg volg je de groep.', 'You lead the workout without a bike: here you see everyone’s numbers. On The road you follow the group.')
+        note(s.leads ? T('Je leidt de training zonder fiets: hier zie je ieders getallen. Op De weg volg je de groep.',
+          'You lead the workout without a bike: here you see everyone’s numbers. On The road you follow the group.')
           : T('Je kijkt mee zonder fiets: de weg volgt de groep.', 'You watch without a bike: the road follows the group.'), { ms: 8000 });
       } else if (!sensors.ready) note(T('Geen trainer: je kijkt en coacht mee.', 'No trainer: you watch and coach.'));
       // A guessed FTP, and what the trainer follows: one after the other.

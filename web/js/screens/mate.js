@@ -26,7 +26,8 @@ export function mateScreen(app) {
           num(T('Hartslag', 'Heart rate'), s.hr || '–', T('slagen', 'bpm')),
           num(T('Snelheid', 'Speed'), (s.speed * 3.6).toFixed(1), 'km/h'),
           num(T('Tijd', 'Time'), fmt.time(Math.max(0, elapsed(r.clock, net.now()))), ''))
-          : h('p', { class: 'wait' }, r.phase === 'ride' ? T('Wachten op je laptop…', 'Waiting for your laptop…') : T('Klaar. Je getallen komen hier zodra de rit begint.', 'Ready. Your numbers show here once the ride starts.')),
+          : h('p', { class: 'wait' }, r.phase === 'ride' ? T('Wachten op je laptop…', 'Waiting for your laptop…')
+            : T('Klaar. Je getallen komen hier zodra de rit begint.', 'Ready. Your numbers show here once the ride starts.')),
       p && remote(p));
   };
   const timer = setInterval(refresh, 500);

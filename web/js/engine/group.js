@@ -47,8 +47,10 @@ export function sumOf(samples, stats, { ftp, maxhr, lthr = 0, on = 0, aimed = 0 
 // column names in the reader's language.
 export function csv(sums, labels) {
   const L = labels;
-  const head = [L.name, L.secs, L.km, L.power, L.np, L.ftp, L.pct, L.hr, L.maxhr, L.on, L.aimed, ...[1, 2, 3, 4, 5, 6, 7].map(z => `${L.zone} ${z}`), ...[1, 2, 3, 4, 5].map(z => `${L.hrzone} ${z}`)];
-  const rows = sums.map(s => [s.name, s.secs, (s.dist / 1000).toFixed(2), s.power, s.np, s.ftp, Math.round((100 * s.np) / s.ftp), s.hr, s.maxhr, s.on, s.aimed, ...s.zones, ...s.hrzones]);
+  const head = [L.name, L.secs, L.km, L.power, L.np, L.ftp, L.pct, L.hr, L.maxhr, L.on, L.aimed,
+    ...[1, 2, 3, 4, 5, 6, 7].map(z => `${L.zone} ${z}`), ...[1, 2, 3, 4, 5].map(z => `${L.hrzone} ${z}`)];
+  const rows = sums.map(s => [s.name, s.secs, (s.dist / 1000).toFixed(2), s.power, s.np, s.ftp, Math.round((100 * s.np) / s.ftp), s.hr, s.maxhr,
+    s.on, s.aimed, ...s.zones, ...s.hrzones]);
   // A name is as typed: quoted where it must be, and never a formula.
   const cell = v => {
     if (typeof v !== 'string') return String(v);

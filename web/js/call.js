@@ -85,7 +85,11 @@ export const call = {
       const ins = room.riders.filter(r => r.call && r.on);
       const up = new Set([...peers.values()].filter(p => p.up).map(p => p.rider));
       const near = pairs(ins.map(r => r.id), net.you, { coach: room.coach, at: room.phase === 'ride' ? where : () => undefined, up: id => up.has(id) });
-      for (const r of ins) if (r.id !== net.you) { if (near.has(r.id)) want.set(r.call.id, r); else far++; }
+      for (const r of ins) {
+        if (r.id === net.you) continue;
+        if (near.has(r.id)) want.set(r.call.id, r);
+        else far++;
+      }
     }
     if (far && !told) {
       told = true;

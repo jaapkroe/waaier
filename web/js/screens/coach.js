@@ -107,7 +107,8 @@ export function saySheet(to = null) {
     return [
       h('p', { class: 'hint' }, to ? T(`Groot op het scherm van ${to.name}, en alleen daar.`, `Big on ${to.name}’s screen, and only there.`)
         : T('Groot op ieders scherm, in ieders eigen taal.', 'Big on everyone’s screen, in their own language.')),
-      !to && [h('h3', {}, T('Aftellen', 'Count down')), h('div', { class: 'row three' }, [5, 10, 30].map(n => btn(`${n} s`, () => send({ k: 'count', n }), { 'aria-label': T(`Tel af van ${n} seconden`, `Count down ${n} seconds`) })))],
+      !to && [h('h3', {}, T('Aftellen', 'Count down')), h('div', { class: 'row three' },
+        [5, 10, 30].map(n => btn(`${n} s`, () => send({ k: 'count', n }), { 'aria-label': T(`Tel af van ${n} seconden`, `Count down ${n} seconds`) })))],
       h('h3', {}, T('Met één tik', 'With one tap')),
       h('div', { class: 'phrases' }, COACH.map(k => btn(T(...PHRASES[k]), () => send({ k })))),
       typed(T('Je eigen bericht', 'Your own message'), text => send({ text })),
@@ -148,8 +149,10 @@ export function bigVideo(id, name) {
 // ---------- in the ride: one rider ----------
 
 // What the share on a rider's tile means.
-export const pctText = () => T('Het percentage is hoe hard iemand nu trapt, als deel van de eigen FTP: het vermogen dat je ongeveer een uur volhoudt. Gemiddeld over 3 seconden. 100% is zwaar, 60 tot 75% is rustig duurtempo. Zo zie je hoe hard iedereen werkt, zonder de watts.',
-  'The percentage is how hard someone pedals now, as a share of their own FTP: the power you can hold for about an hour. Averaged over 3 seconds. 100% is hard, 60 to 75% an easy endurance pace. So you see how hard everyone works, without the watts.');
+export const pctText = () => T('Het percentage is hoe hard iemand nu trapt, als deel van de eigen FTP: het vermogen dat je ongeveer een uur volhoudt. '
+  + 'Gemiddeld over 3 seconden. 100% is zwaar, 60 tot 75% is rustig duurtempo. Zo zie je hoe hard iedereen werkt, zonder de watts.',
+'The percentage is how hard someone pedals now, as a share of their own FTP: the power you can hold for about an hour. '
+  + 'Averaged over 3 seconds. 100% is hard, 60 to 75% an easy endurance pace. So you see how hard everyone works, without the watts.');
 
 // What anyone can do about another rider in the ride: the picture large (a
 // tap on it and back), a thumbs-up, what the share on the tile means, who
@@ -162,7 +165,8 @@ export function riderBits(s, x, close) {
       !x.watch && btn(T('Duim omhoog', 'Thumbs-up'), () => { cheer(x); close(); }, { ic: 'thumb', cls: 'go grow' }),
       s.leads && btn(T(`Bericht aan ${x.name}`, `Message to ${x.name}`), () => { close(); saySheet(x); }, { ic: 'chat', cls: 'grow' })),
     !x.watch && h('p', { class: 'hint' }, pctText()),
-    r && leaderOf(r) === x.id && btn(T(`${x.name} leidt de training: wat kan de coach?`, `${x.name} leads the workout: what can the coach do?`), () => { close(); leadSheet(r); }, { cls: 'wide' }),
+    r && leaderOf(r) === x.id && btn(T(`${x.name} leidt de training: wat kan de coach?`, `${x.name} leads the workout: what can the coach do?`),
+      () => { close(); leadSheet(r); }, { cls: 'wide' }),
   ];
 }
 
@@ -187,8 +191,11 @@ export function coachBoard(s, { open, road }) {
     fill(head, h('h2', {}, T('De groep', 'The group')),
       h('div', { class: 'cb-acts' },
         btn(T('Aan iedereen', 'To everyone'), () => saySheet(), { ic: 'chat', cls: 'go' }),
-        call.supported() && (call.in ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'), { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }),
-          btn(call.cam ? T('Camera uit', 'Camera off') : T('Camera aan', 'Camera on'), () => call.toggle('cam'), { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' })]
+        call.supported() && (call.in
+          ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'),
+            { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }),
+          btn(call.cam ? T('Camera uit', 'Camera off') : T('Camera aan', 'Camera on'), () => call.toggle('cam'),
+            { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' })]
           : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })),
         btn(s.watching ? T('De weg', 'The road') : T('Rijscherm', 'Ride screen'), road, { ic: 'back' })));
     cells = new Map();
@@ -200,7 +207,8 @@ export function coachBoard(s, { open, road }) {
       v?.play().catch(() => {});
       cells.set(x.id, c);
       return h('div', { class: 'cb-row', role: 'listitem', 'data-id': x.id, style: { '--c': JERSEYS[x.color], '--on': inkOn(JERSEYS[x.color]) } },
-        v ? h('button', { type: 'button', class: 'cb-face', 'aria-label': T(`Beeld van ${x.name} groot`, `${x.name}’s picture large`), onclick: () => bigVideo(x.id, x.name) }, shot) : h('span', { class: 'cb-face' }, shot),
+        v ? h('button', { type: 'button', class: 'cb-face', 'aria-label': T(`Beeld van ${x.name} groot`, `${x.name}’s picture large`),
+          onclick: () => bigVideo(x.id, x.name) }, shot) : h('span', { class: 'cb-face' }, shot),
         h('button', { type: 'button', class: 'cb-main', onclick: () => open(x) },
           h('span', { class: 'cb-name' }, h('b', {}, x.id === s.you ? T('Jij', 'You') : x.name), (c.level = h('small', {}))),
           (c.state = h('span', { class: 'cb-state' })),
@@ -212,7 +220,8 @@ export function coachBoard(s, { open, road }) {
     const r = s.room;
     if (!r) return;
     const riders = r.riders.filter(x => !x.watch && !x.bot);
-    const key = JSON.stringify([riders.map(x => [x.id, x.name, x.color, !!call.video(x.id)]), s.you, s.watching, call.supported() && [call.in, call.mic, call.cam, call.busy]]);
+    const key = JSON.stringify([riders.map(x => [x.id, x.name, x.color, !!call.video(x.id)]), s.you, s.watching,
+      call.supported() && [call.in, call.mic, call.cam, call.busy]]);
     if (key !== shape) { shape = key; build(riders); }
     const c = s.clock;
     const t = s.target(); // the cadence is everyone's; a heart rate ceiling each one's own
@@ -224,7 +233,11 @@ export function coachBoard(s, { open, road }) {
       if (!e) continue;
       const v = x.id === s.you ? sensors.now() : null;
       const p = v ? { power: v.power || 0, cadence: v.cadence, hr: v.hr, aim: Math.round(t.watts) } : s.others.find(o => o.id === x.id);
-      const put = (k, text, j) => { if (e[k].textContent !== text) e[k].textContent = text; const cls = 'cb-num cb-' + k + (j ? ' t-' + j.state : ''); if (e[k].parentNode.className !== cls) e[k].parentNode.className = cls; };
+      const put = (k, text, j) => {
+        if (e[k].textContent !== text) e[k].textContent = text;
+        const cls = 'cb-num cb-' + k + (j ? ' t-' + j.state : '');
+        if (e[k].parentNode.className !== cls) e[k].parentNode.className = cls;
+      };
       const adj = c.adj?.[x.id] || 1;
       const level = T('niveau ', 'level ') + fmt.pct(adj) + (x.own ? T(', eigen ', ', own ') + ownText(x.own) : '');
       if (e.level.textContent !== level) e.level.textContent = level;
@@ -254,7 +267,10 @@ export function coachBoard(s, { open, road }) {
       }
       if (j) n[j.state === 'good' ? 'good' : j.way > 0 ? 'low' : 'high']++;
     }
-    const line = [s.wait > 0 && T(`Start over ${Math.ceil(s.wait)} s`, `Starts in ${Math.ceil(s.wait)} s`), riders.length && T(`${riders.length} op de fiets`, `${riders.length} on the bike`), running && T(`${n.good} op doel`, `${n.good} on target`), n.low && T(`${n.low} te laag`, `${n.low} too low`), n.high && T(`${n.high} te hoog`, `${n.high} too high`), n.away && T(`${n.away} even weg`, `${n.away} away`)].filter(Boolean).join(' · ');
+    const line = [s.wait > 0 && T(`Start over ${Math.ceil(s.wait)} s`, `Starts in ${Math.ceil(s.wait)} s`),
+      riders.length && T(`${riders.length} op de fiets`, `${riders.length} on the bike`), running && T(`${n.good} op doel`, `${n.good} on target`),
+      n.low && T(`${n.low} te laag`, `${n.low} too low`), n.high && T(`${n.high} te hoog`, `${n.high} too high`),
+      n.away && T(`${n.away} even weg`, `${n.away} away`)].filter(Boolean).join(' · ');
     if (tally.textContent !== line) tally.textContent = line;
   }
   return { el, update, reset: () => { shape = ''; } };
@@ -272,14 +288,16 @@ function ceiling(c, at, x) {
 // The ride's ways in a few words, for everyone, in the lobby and at the
 // start; equal effort is fair only when everyone's FTP is right.
 export function modeText(plan, riders = []) {
-  return (plan.even ? T('Gelijke inzet: wie op 80% van zijn kunnen rijdt, gaat even hard. ', 'Equal effort: riding at 80% of what you can goes equally fast. ') + fairText(riders) + ' '
-    : T('Echte watts en kilo’s: je gewicht telt, zoals buiten. ', 'Real watts and kilos: your weight counts, as outside. '))
-    + (plan.together ? T('We blijven bij elkaar: niemand wordt gelost, kop overnemen kan wel.', 'We keep together: nobody gets dropped, you can still take the lead.') : T('Blijf in het wiel, anders word je gelost.', 'Stay on the wheel, or get dropped.'));
+  return (plan.even ? T('Gelijke inzet: wie op 80% van zijn kunnen rijdt, gaat even hard. ', 'Equal effort: riding at 80% of what you can goes equally fast. ')
+    + fairText(riders) + ' ' : T('Echte watts en kilo’s: je gewicht telt, zoals buiten. ', 'Real watts and kilos: your weight counts, as outside. '))
+    + (plan.together ? T('We blijven bij elkaar: niemand wordt gelost, kop overnemen kan wel.', 'We keep together: nobody gets dropped, you can still take the lead.')
+      : T('Blijf in het wiel, anders word je gelost.', 'Stay on the wheel, or get dropped.'));
 }
 
 export function fairText(riders = []) {
   const est = riders.filter(r => r.est && !r.watch).map(r => r.name);
-  return est.length ? T(`Dat is alleen eerlijk als ieders FTP klopt; die van ${names(est)} is geschat.`, `That is only fair when everyone’s FTP is right; ${names(est)}’s is estimated.`)
+  return est.length ? T(`Dat is alleen eerlijk als ieders FTP klopt; die van ${names(est)} is geschat.`,
+    `That is only fair when everyone’s FTP is right; ${names(est)}’s is estimated.`)
     : T('Dat is alleen eerlijk als ieders FTP klopt.', 'That is only fair when everyone’s FTP is right.');
 }
 
@@ -329,8 +347,10 @@ export function leadNote(r) {
     back: T(`${who} is terug en leidt de training weer.`, `${who} is back and leads the workout again.`),
     away: (mine ? T(`${was} is even weg: jij leidt de training tot die terug is.`, `${was} is away: you lead the workout until they are back.`) + tools
       : T(`${was} is even weg: ${who} leidt de training tot die terug is.`, `${was} is away: ${who} leads the workout until they are back.`)),
-    left: (mine ? T(`${was} is weg: jij leidt nu de training.`, `${was} has gone: you lead the workout now.`) + tools : T(`${was} is weg: ${who} leidt nu de training.`, `${was} has gone: ${who} leads the workout now.`)),
-    given: (mine ? T(`Jij leidt nu de training, in plaats van ${was}.`, `You lead the workout now, instead of ${was}.`) + tools : T(`${who} leidt nu de training, in plaats van ${was}.`, `${who} leads the workout now, instead of ${was}.`)),
+    left: (mine ? T(`${was} is weg: jij leidt nu de training.`, `${was} has gone: you lead the workout now.`) + tools
+      : T(`${was} is weg: ${who} leidt nu de training.`, `${was} has gone: ${who} leads the workout now.`)),
+    given: (mine ? T(`Jij leidt nu de training, in plaats van ${was}.`, `You lead the workout now, instead of ${was}.`) + tools
+      : T(`${who} leidt nu de training, in plaats van ${was}.`, `${who} leads the workout now, instead of ${was}.`)),
   }[ch.why], { ms: 8000 });
 }
 
@@ -361,8 +381,11 @@ export function groupSheet() {
           x.aimed > 0 && stat(fmt.pct(x.on / x.aimed), T(`op doel, ${fmt.time(x.on)}`, `on target, ${fmt.time(x.on)}`))),
         zoneBar(x.zones, ZONES.slice(1), T('Vermogenszones', 'Power zones')),
         x.hrzones.some(Boolean) && zoneBar(x.hrzones, HZ, T('Hartslagzones', 'Heart rate zones')))),
-      sums.length > 0 && h('p', { class: 'hint' }, T('Per zone de tijd erin, van zone 1 (heel rustig) tot de hoogste. Op doel: binnen 5% (minstens 8 W) van het eigen doel, over 3 seconden. ', 'The time in each zone, from zone 1 (very easy) to the highest. On target: within 5% (at least 8 W) of one’s own target, over 3 seconds. ')
-        + (lead ? T('Alleen wie de training leidt, ziet de watts.', 'Only who leads the workout sees the watts.') : T('De watts ziet alleen wie de training leidt.', 'Only who leads the workout sees the watts.'))),
+      sums.length > 0 && h('p', { class: 'hint' }, T('Per zone de tijd erin, van zone 1 (heel rustig) tot de hoogste. '
+        + 'Op doel: binnen 5% (minstens 8 W) van het eigen doel, over 3 seconden. ', 'The time in each zone, from zone 1 (very easy) to the highest. '
+        + 'On target: within 5% (at least 8 W) of one’s own target, over 3 seconds. ')
+        + (lead ? T('Alleen wie de training leidt, ziet de watts.', 'Only who leads the workout sees the watts.')
+          : T('De watts ziet alleen wie de training leidt.', 'Only who leads the workout sees the watts.'))),
       lead && sums.length > 0 && btn(T('Bewaar als bestand voor een spreadsheet', 'Save as a file for a spreadsheet'), () => save(sums), { ic: 'download', cls: 'wide' }),
     ];
   });
@@ -382,10 +405,13 @@ function zoneBar(secs, colors, label) {
 
 // The overview into a file for a spreadsheet, made here: nothing is sent.
 function save(sums) {
-  const text = csv(sums, { name: T('Naam', 'Name'), secs: T('Tijd (s)', 'Time (s)'), km: 'km', power: T('Gemiddeld (W)', 'Average (W)'), np: T('Genormaliseerd (W)', 'Normalized (W)'), ftp: 'FTP (W)', pct: '% FTP',
-    hr: T('Hartslag', 'Heart rate'), maxhr: T('Max. hartslag', 'Max. heart rate'), on: T('Op doel (s)', 'On target (s)'), aimed: T('Met doel (s)', 'With a target (s)'), zone: T('Zone (s)', 'Zone (s)'), hrzone: T('Hartslagzone (s)', 'Heart rate zone (s)') });
+  const text = csv(sums, { name: T('Naam', 'Name'), secs: T('Tijd (s)', 'Time (s)'), km: 'km', power: T('Gemiddeld (W)', 'Average (W)'),
+    np: T('Genormaliseerd (W)', 'Normalized (W)'), ftp: 'FTP (W)', pct: '% FTP', hr: T('Hartslag', 'Heart rate'), maxhr: T('Max. hartslag', 'Max. heart rate'),
+    on: T('Op doel (s)', 'On target (s)'), aimed: T('Met doel (s)', 'With a target (s)'), zone: T('Zone (s)', 'Zone (s)'),
+    hrzone: T('Hartslagzone (s)', 'Heart rate zone (s)') });
   const day = new Date().toISOString().slice(0, 10);
-  const a = h('a', { href: URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' })), download: `waaier-${net.room?.club || net.code || 'groep'}-${day}.csv`, hidden: true });
+  const a = h('a', { href: URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' })), download: `waaier-${net.room?.club || net.code || 'groep'}-${day}.csv`,
+    hidden: true });
   document.body.append(a);
   a.click();
   a.remove();
