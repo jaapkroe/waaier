@@ -52,6 +52,22 @@ export function btn(label, onclick, { ic, cls = '', bare = false, ...props } = {
     ic && icon(ic), !bare && h('span', {}, label));
 }
 
+// A file to keep: on an iPhone or iPad shared, to Files or an app; elsewhere
+// downloaded. Refused at once is refused by the browser, not closed by you:
+// then it is downloaded after all.
+export async function saveFile(file) {
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (apple && navigator.canShare?.({ files: [file] })) {
+    const t0 = performance.now();
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError' && performance.now() - t0 >= 800) return; }
+  }
+  const a = h('a', { href: URL.createObjectURL(file), download: file.name, hidden: true });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
 // A short message at the top; the newest replaces the last one.
 let noteTimer = 0;
 export function note(text, { ms = 3500, kind = '' } = {}) {

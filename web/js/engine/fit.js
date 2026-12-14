@@ -1,6 +1,8 @@
-// A ride as a FIT activity, the file Garmin, Strava and the rest read.
-// Written by hand: a header, definition and data messages, and a CRC.
+// A ride as a FIT activity, the file Garmin, Strava and the rest read; and
+// a workout as a FIT workout, for a Garmin to ride. Written by hand: a
+// header, definition and data messages, and a CRC.
 import { stats } from './recorder.js';
+import { blocksOf } from './workout.js';
 
 const EPOCH = 631065600; // FIT counts seconds from 31 December 1989
 const ENUM = [0x00, 1];
@@ -29,14 +31,16 @@ export function crc(bytes) {
 }
 
 class Writer {
-  constructor() { this.out = []; this.kinds = []; }
+  constructor() { this.out = []; this.kinds = []; this.n = 0; }
 
-  // fields: [[number, type, value]]; null is "not known".
+  // fields: [[number, type, value]]; null is "not known". There are 16 local
+  // kinds: once all are taken, the oldest is defined anew.
   message(global, fields) {
     const key = global + ':' + fields.map(f => f[0] + '/' + f[1][1]).join();
     let local = this.kinds.indexOf(key);
     if (local < 0) {
-      local = this.kinds.push(key) - 1;
+      local = this.n++ % 16;
+      this.kinds[local] = key;
       this.out.push(0x40 | local, 0, 0, global & 255, global >> 8, fields.length);
       for (const [num, [type, size]] of fields) this.out.push(num, size, type);
     }
@@ -108,3 +112,47 @@ export function encode(ride) {
 const timer = samples => samples.length;
 // On a bike 1 kJ of work costs about 1 kcal of food.
 const kcal = s => s.work / 1000;
+
+// A workout as a FIT workout file (type 5): what a Garmin rides. Power stays
+// a share of FTP, in %, a range of 5% either way as on our screen, so the
+// device fills in its own FTP; a ramp is the range from its start to its
+// end. A step without a target is open; a block ridden more than once is a
+// repeat. Cadence is a second target. w: its name in words already; allOut:
+// the name of a step of all you have.
+export function workoutFit(w, { now = Date.now(), allOut = 'All out' } = {}) {
+  const t0 = Math.round(now / 1000) - EPOCH;
+  const out = new Writer();
+  out.message(0, [[0, ENUM, 5], [1, U16, 255], [2, U16, 1], [3, U32Z, (t0 % 0x7fffffff) || 1], [4, U32, t0]]);
+  const steps = [];
+  let i = 0; // in the workout's own steps
+  for (const b of blocksOf(w.steps)) {
+    const first = steps.length;
+    for (const st of b.steps) steps.push(step(st, i++, w.steps.length, allOut));
+    i += (b.n - 1) * b.steps.length;
+    if (b.n > 1) steps.push([[1, ENUM, 6], [2, U32, first], [4, U32, b.n]]);
+  }
+  const name = utf8(w.name, 32);
+  out.message(26, [[4, ENUM, 2], [6, U16, steps.length], [8, [STR, name.length], name]]);
+  steps.forEach((f, k) => out.message(27, [[254, U16, k], ...f]));
+  return out.bytes();
+}
+
+// The fields of one step: how long, what power, how it is meant.
+function step(st, i, n, allOut) {
+  const loose = st.free || st.max;
+  const [a, b] = [st.p].flat().length > 1 ? [...st.p].sort((x, y) => x - y) : [st.p * 0.95, st.p * 1.05];
+  const f = [[1, ENUM, 0], [2, U32, st.s * 1000], [3, ENUM, loose ? 2 : 4], [4, U32, loose ? null : 0],
+    [5, U32, loose ? null : Math.round(a * 100)], [6, U32, loose ? null : Math.round(b * 100)], [7, ENUM, intensity(st, i, n)]];
+  if (st.rpm) f.push([19, ENUM, 3], [20, U32, 0], [21, U32, st.rpm - 5], [22, U32, st.rpm + 5]);
+  // Words for the device's screen: all you have, and the file's own.
+  for (const [k, text, most] of [[0, st.max && allOut, 32], [8, st.say?.map(x => x[1]).join(' '), 64]]) {
+    if (text) { const s = utf8(text, most); f.push([k, [STR, s.length], s]); }
+  }
+  return f;
+}
+
+// 0 active, 1 rest, 2 warm-up, 3 cool-down.
+const intensity = (st, i, n) => {
+  const [a, b] = [st.p].flat().length > 1 ? st.p : [st.p, st.p];
+  return i === 0 && b > a ? 2 : i === n - 1 && b < a ? 3 : st.free || st.max ? 0 : Math.max(a, b) < 0.6 ? 1 : 0;
+};

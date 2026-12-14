@@ -190,7 +190,8 @@ export function workoutSheet(app, done) {
       WORKOUTS.map(w => row(w, T(`Eigen versie van ${nameOf(w)} maken`, `Make your own version of ${nameOf(w)}`),
         () => editor({ name: T(`${nameOf(w)}, mijn versie`, `${nameOf(w)}, my version`), steps: w.steps, about: w.about, ...(w.test ? { test: true } : {}) }, made))),
       btn(T('Open een bestand: .zwo, .erg of .mrc', 'Open a file: .zwo, .erg or .mrc'), () => file.click(), { cls: 'wide' }), file,
-      h('p', { class: 'hint' }, T('Van Zwift, intervals.icu, TrainerRoad en andere.', 'From Zwift, intervals.icu, TrainerRoad and others.')),
+      h('p', { class: 'hint' }, T('Van Zwift, intervals.icu, TrainerRoad en andere. Een training van jou gaat er ook weer uit, als .zwo of voor je Garmin: tik op het potlood.',
+        'From Zwift, intervals.icu, TrainerRoad and others. A workout of yours goes out again too, as .zwo or for your Garmin: tap the pencil.')),
     ];
   });
 }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as W from '../web/js/engine/workout.js';
 import * as F from '../web/js/engine/workfile.js';
+import { crc, workoutFit } from '../web/js/engine/fit.js';
 
 const ZWO = `<workout_file>
   <author>Joris</author>
@@ -97,4 +98,73 @@ MINUTES WATTS
   assert.equal(F.fromFile('just text'), null);
   assert.ok(F.needsFtp('[COURSE HEADER]\nMINUTES WATTS\n[END COURSE HEADER]\n[COURSE DATA]\n0 100\n1 100\n[END COURSE DATA]'));
   assert.ok(!F.needsFtp('[COURSE HEADER]\nMINUTES PERCENT\n[END COURSE HEADER]\n[COURSE DATA]\n0 50\n1 50\n[END COURSE DATA]'));
+});
+
+test('out as .zwo, and in again the same', () => {
+  const zwo = F.fromZwo(ZWO);
+  for (const w of [...W.WORKOUTS, zwo]) {
+    const text = F.toZwo({ ...w, name: [w.name].flat()[0], about: [w.about].flat()[0] });
+    const back = F.fromZwo(text);
+    assert.deepEqual(back.steps, w.steps, w.id || w.name);
+    assert.equal(back.name, [w.name].flat()[0]);
+  }
+  const vo2 = F.toZwo({ ...W.WORKOUTS.find(x => x.id === 'vo2'), name: 'VO2 & co' });
+  assert.match(vo2, /<IntervalsT Repeat="4" OnDuration="180" OffDuration="180" OnPower="1.15" OffPower="0.45" Cadence="95"\/>/);
+  assert.match(vo2, /<name>VO2 &amp; co<\/name>/);
+  assert.match(F.toZwo({ name: 'x', steps: zwo.steps }), /<FreeRide Duration="300"\/>\n {4}<MaxEffort Duration="20"\/>/);
+});
+
+// A FIT file read back: {global, fields: {number: value}} for each message.
+function readFit(bytes) {
+  assert.equal(String.fromCharCode(...bytes.slice(8, 12)), '.FIT');
+  assert.equal(crc(bytes), 0, 'the CRC adds up');
+  const v = new DataView(bytes.buffer, bytes.byteOffset);
+  const end = 14 + v.getUint32(4, true);
+  const defs = [];
+  const out = [];
+  for (let i = 14; i < end;) {
+    const head = bytes[i++];
+    if (head & 0x40) {
+      const n = bytes[i + 4];
+      defs[head & 15] = { global: v.getUint16(i + 2, true), fields: Array.from({ length: n }, (_, k) => [bytes[i + 5 + 3 * k], bytes[i + 6 + 3 * k], bytes[i + 7 + 3 * k]]) };
+      i += 5 + 3 * n;
+      continue;
+    }
+    const d = defs[head & 15];
+    const fields = {};
+    for (const [num, size, type] of d.fields) {
+      const b = bytes.slice(i, i + size);
+      fields[num] = type === 0x07 ? new TextDecoder().decode(b.slice(0, b.indexOf(0)))
+        : size === 1 ? b[0] : size === 2 ? v.getUint16(i, true) : v.getUint32(i, true);
+      i += size;
+    }
+    out.push({ global: d.global, fields });
+  }
+  return out;
+}
+
+test('a workout as a FIT workout file, for a Garmin', () => {
+  const vo2 = W.WORKOUTS.find(x => x.id === 'vo2');
+  const msgs = readFit(workoutFit({ ...vo2, name: 'VO2max 5×3' }, { now: Date.UTC(2026, 11, 14) }));
+  const [id, wkt, ...steps] = msgs;
+  assert.deepEqual([id.global, id.fields[0]], [0, 5], 'file_id of a workout');
+  assert.equal(id.fields[4], Date.UTC(2026, 11, 14) / 1000 - 631065600);
+  assert.deepEqual([wkt.global, wkt.fields[4], wkt.fields[8]], [26, 2, 'VO2max 5×3'], 'cycling, with its name');
+  assert.equal(wkt.fields[6], steps.length);
+  assert.ok(steps.every((s, k) => s.global === 27 && s.fields[254] === k));
+  // Warm-up, on and off, four times over, the last on, cool-down.
+  const f = steps.map(s => s.fields);
+  assert.deepEqual([f[0][1], f[0][2], f[0][3], f[0][5], f[0][6], f[0][7]], [0, 600000, 4, 45, 72, 2], 'a warm-up: 45 to 72% of FTP');
+  assert.deepEqual([f[1][2], f[1][5], f[1][6], f[1][19], f[1][21], f[1][22], f[1][7]], [180000, 109, 121, 3, 90, 100, 0], '115% within 5%, cadence 95');
+  assert.deepEqual([f[2][5], f[2][6], f[2][7]], [43, 47, 1], 'rest');
+  assert.deepEqual([f[3][1], f[3][2], f[3][4]], [6, 1, 4], 'back to step 1, four times in all');
+  assert.deepEqual([f[4][5], f[5][7], f.length], [109, 3, 6]);
+  // What has no target is open; all you have says so.
+  const loose = readFit(workoutFit({ name: 'x', steps: [{ s: 300, p: 0.6, free: true }, { s: 20, p: 1.5, max: true, say: [[0, 'Gaan!']] }] }, { allOut: 'Alles' }))
+    .slice(2).map(s => s.fields);
+  assert.deepEqual(loose.map(s => [s[3], s[5], s[0], s[8]]), [[2, 0xffffffff, undefined, undefined], [2, 0xffffffff, 'Alles', 'Gaan!']]);
+  // More kinds of message than FIT has room for at once: still read right.
+  const many = { name: 'x', steps: Array.from({ length: 40 }, (_, i) => ({ s: 60 + i, p: 0.5 + i / 100, say: [[0, 'w'.repeat(i + 1)]] })) };
+  const back = readFit(workoutFit(many)).slice(2);
+  assert.deepEqual(back.map(s => s.fields[8].length), many.steps.map((_, i) => i + 1));
 });

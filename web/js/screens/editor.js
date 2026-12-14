@@ -1,9 +1,12 @@
 // Make a workout out of blocks: one step, or a few, ridden once or more.
+// And take it out, as a file for Zwift or a Garmin.
 import { dial } from '../dial.js';
+import { workoutFit } from '../engine/fit.js';
+import { toZwo } from '../engine/workfile.js';
 import { blocksOf, expand, fromMmss, length, load, loose, mmss, nextTime, typedTime, valid, zone } from '../engine/workout.js';
 import { myFtp, myLthr, myMaxHr } from '../session.js';
 import { store } from '../store.js';
-import { T, ZONES, btn, choice, fill, fmt, h, note, sheet } from '../ui.js';
+import { T, ZONES, btn, choice, fill, fmt, h, note, saveFile, sheet } from '../ui.js';
 import { bars } from './graphs.js';
 
 const KINDS = {
@@ -141,6 +144,17 @@ export function editor(workout, done, old = false) {
     list.children[open].scrollIntoView({ block: 'center' });
   };
 
+  // What the editor holds now, as a file: its name, its words in this language.
+  const toFile = kind => {
+    const steps = expand(w.blocks);
+    const name = w.name.trim() || T('Mijn training', 'My workout');
+    const about = Array.isArray(workout?.about) ? T(...workout.about) : workout?.about || '';
+    if (!valid({ steps })) { note(T('Te lang: een training heeft hooguit 300 stappen.', 'Too long: a workout has at most 300 steps.'), { kind: 'bad' }); return; }
+    const file = name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'waaier';
+    saveFile(kind === 'zwo' ? new File([toZwo({ name, about, steps })], file + '.zwo', { type: 'application/xml' })
+      : new File([workoutFit({ name, steps }, { allOut: T('Alles wat je hebt', 'All out') })], file + '.fit', { type: 'application/octet-stream' }));
+  };
+
   sheet(old ? T('Training aanpassen', 'Edit workout') : T('Training maken', 'Make a workout'), (_, close) => {
     const name = h('input', { class: 'text', value: w.name, maxlength: 40, 'aria-label': T('Naam', 'Name'), oninput: () => { w.name = name.value; } });
     const save = () => {
@@ -164,6 +178,12 @@ export function editor(workout, done, old = false) {
         [['warm', T('Warming-up', 'Warm-up')], ['block', T('Blok', 'Block')], ['interval', T('Interval', 'Intervals')],
         ['cool', T('Uitrijden', 'Cool-down')]].map(([k, text]) => btn(text, () => add(k), { ic: 'plus' }))),
       btn(T('Bewaar training', 'Save workout'), save, { cls: 'go wide big' }),
+      h('h3', {}, T('Bewaar als bestand', 'Save as a file')),
+      h('p', { class: 'hint' }, T('Een .zwo lezen Zwift en intervals.icu. Een Garmin leest het FIT-bestand: zet het met een kabel in de map Garmin/NewFiles.',
+        'Zwift and intervals.icu read a .zwo. A Garmin reads the FIT file: copy it with a cable into the folder Garmin/NewFiles.')),
+      h('div', { class: 'row two' },
+        btn('.zwo', () => toFile('zwo'), { ic: 'download', 'aria-label': T('Bewaar als .zwo', 'Save as .zwo') }),
+        btn('FIT', () => toFile('fit'), { ic: 'download', 'aria-label': T('Bewaar als FIT', 'Save as FIT') })),
       old && btn(T('Verwijder training', 'Delete workout'),
         () => { if (confirm(T('Deze training verwijderen?', 'Delete this workout?'))) { close(); done(null); } }, { cls: 'wide danger' }),
     ];

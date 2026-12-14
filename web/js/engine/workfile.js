@@ -1,9 +1,12 @@
-// Workouts from files: Zwift's .zwo, and the .erg and .mrc of older trainer
-// software (TrainerRoad, Golden Cheetah and the like).
-import { ABOUT, SAYS, WORDS, valid } from './workout.js';
+// Workouts as files, in and out. In: Zwift's .zwo, and the .erg and .mrc of
+// older trainer software (TrainerRoad, Golden Cheetah and the like). Out:
+// .zwo, which Zwift and intervals.icu read. A FIT workout, for a Garmin, is
+// made in fit.js.
+import { ABOUT, SAYS, WORDS, blocksOf, valid } from './workout.js';
 
 const NAME = 40; // as long as a name in the editor
-const share = x => Math.round(Math.min(3, Math.max(0, x)) * 1e4) / 1e4;
+const r4 = x => Math.round(x * 1e4) / 1e4;
+const share = x => r4(Math.min(3, Math.max(0, x)));
 
 const unxml = s => s.replace(/<!\[CDATA\[|\]\]>/g, '')
   .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => { const c = parseInt(n, x ? 16 : 10); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ''; })
@@ -108,4 +111,35 @@ export function fromErg(text, { name = '', ftp = 0 } = {}) {
 // Any of the three, by what is in it.
 export function fromFile(text, o = {}) {
   return /<workout_file|<workout>/i.test(text) ? fromZwo(text, o) : /\[COURSE DATA\]/i.test(text) ? fromErg(text, o) : null;
+}
+
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// A workout as .zwo, its name and about in words already. A block of on and
+// off ridden over again is an IntervalsT. A ceiling of the heart rate has no
+// place in a .zwo: it stays out.
+export function toZwo(w) {
+  const els = [];
+  let i = 0;
+  for (const b of blocksOf(w.steps)) {
+    const [on, off] = b.steps;
+    if (b.n > 1 && b.steps.length === 2 && b.steps.every(st => !Array.isArray(st.p) && !st.free && !st.max && !st.say)) {
+      els.push(`<IntervalsT Repeat="${b.n}" OnDuration="${on.s}" OffDuration="${off.s}" OnPower="${r4(on.p)}" OffPower="${r4(off.p)}"`
+        + `${on.rpm ? ` Cadence="${on.rpm}"` : ''}${off.rpm ? ` CadenceResting="${off.rpm}"` : ''}/>`);
+      i += 2 * b.n;
+    } else for (const end = i + b.n * b.steps.length; i < end; i++) els.push(element(w.steps[i], i, w.steps.length));
+  }
+  return ['<workout_file>', '  <author>Waaier</author>', `  <name>${esc(w.name)}</name>`, `  <description>${esc(w.about || '')}</description>`,
+    '  <sportType>bike</sportType>', '  <workout>', ...els.map(e => '    ' + e), '  </workout>', '</workout_file>', ''].join('\n');
+}
+
+// One step: the first going up is the warm-up, the last going down the cool-down.
+function element(st, i, n) {
+  const cad = st.rpm ? ` Cadence="${st.rpm}"` : '';
+  const [tag, attrs] = st.free ? ['FreeRide', `Duration="${st.s}"${cad}`] : st.max ? ['MaxEffort', `Duration="${st.s}"`]
+    : Array.isArray(st.p) ? [i === 0 && st.p[1] > st.p[0] ? 'Warmup' : i === n - 1 && st.p[1] < st.p[0] ? 'Cooldown' : 'Ramp',
+      `Duration="${st.s}" PowerLow="${r4(st.p[0])}" PowerHigh="${r4(st.p[1])}"${cad}`]
+      : ['SteadyState', `Duration="${st.s}" Power="${r4(st.p)}"${cad}`];
+  const kids = (st.say || []).map(([t, m]) => `<textevent timeoffset="${t}" message="${esc(m)}"/>`);
+  return kids.length ? `<${tag} ${attrs}>${kids.join('')}</${tag}>` : `<${tag} ${attrs}/>`;
 }

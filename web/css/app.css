@@ -30,6 +30,8 @@ a { color: var(--go-dark); font-weight: 600; }
 .row.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .row.three .btn { padding: 4px; font-size: 15px; gap: 4px; }
 .row.three .icon { width: 22px; height: 22px; }
+.row.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row.two .btn { padding: 4px 8px; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; min-width: 52px; padding: 4px 18px; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); font-weight: 600; text-align: center; line-height: 1.15; }
 .btn:has(> .icon:only-child) { padding: 0; }

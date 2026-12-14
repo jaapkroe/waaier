@@ -2,6 +2,8 @@
 // reloaded during a ride, a ride alone with a workout that waits, a race
 // alone against company. About three minutes.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { crc } from '../../web/js/engine/fit.js';
 import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
 
 const stop = await serve();
@@ -299,8 +301,8 @@ try {
   console.log('ok  a workout of one’s own: built, saved, ridden, changed, deleted');
 
   // Files from elsewhere: a .zwo with ramps, riding free, all out and words
-  // of its own; an .erg in watts that names no FTP. Ours each say in a
-  // sentence what they are for.
+  // of its own; an .erg in watts that names no FTP. Out again as .zwo and as
+  // a FIT workout. Ours each say in a sentence what they are for.
   const z = await rider(b, 'Bestand', { ftp: 250 }, { set: { world3d: false } });
   all.push(z);
   z.page.on('dialog', d => d.accept());
@@ -320,6 +322,17 @@ try {
   assert.deepEqual(kept.map(x => x.name), ['kort', 'Vrij & vol']);
   assert.deepEqual(kept[0].steps, [{ s: 300, p: 0.5 }, { s: 180, p: 1 }]);
   assert.deepEqual(kept[1].steps.slice(1, 3), [{ s: 8, p: 0.6, free: true }, { s: 8, p: 1.5, max: true }]);
+  await zap('Vrij & vol aanpassen');
+  const saved = async name => { const d = z.page.waitForEvent('download'); await zap(name); return d; };
+  const zd = await saved('Bewaar als .zwo');
+  assert.equal(zd.suggestedFilename(), 'Vrij-vol.zwo');
+  assert.match(readFileSync(await zd.path(), 'utf8'), /<FreeRide Duration="8"\/>\s*<MaxEffort Duration="8"\/>/);
+  const fd = await saved('Bewaar als FIT');
+  const fit = readFileSync(await fd.path());
+  assert.equal(fd.suggestedFilename(), 'Vrij-vol.fit');
+  assert.equal(crc(fit), 0, 'a whole FIT file');
+  assert.ok(fit.includes(Buffer.from('Vrij & vol\0')) && fit.includes(Buffer.from('Alles wat je hebt\0')));
+  await z.page.keyboard.press('Escape');
   // Ridden: its words at their second; free and all out without a target,
   // and the trainer lets go.
   await z.page.getByRole('button', { name: /^Vrij & vol/ }).first().click();
@@ -332,7 +345,7 @@ try {
   await until('all out', async () => (await z.page.locator('.aim').innerText()) === 'Alles wat je hebt!');
   assert.equal(await peek(z.page, '(app) => app.session.erg'), false);
   await until('a target again', () => peek(z.page, '(app) => app.session.erg && app.session.target().watts > 0'));
-  console.log('ok  workout files: .zwo with ramps, free, all out, words and its description; .erg in watts; ridden free with the trainer let go');
+  console.log('ok  workout files: .zwo with ramps, free, all out, words and its description; .erg in watts; out as .zwo and FIT; ridden free with the trainer let go');
 
   // Of many others, the gaps to who rides just ahead and behind; to all
   // of them on a tap, and back.
