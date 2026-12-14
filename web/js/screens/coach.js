@@ -1,0 +1,465 @@
+// The coach and the group: the coach's screen, the coach's word big on every
+// screen, the riders' own small words and thumbs-up, a picture large, the
+// group after the ride, and who leads now and why.
+import { sensors } from '../ble/sensors.js';
+import { call } from '../call.js';
+import { Mean, csv, leadChange, leaderOf } from '../engine/group.js';
+import { finishLine, segments } from '../engine/race.js';
+import { unpack } from '../engine/route.js';
+import { judge, powerMargin } from '../engine/workout.js';
+import { net } from '../net.js';
+import { JERSEYS, T, ZONES, beep, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
+import { raceBoard, stretchBoard } from './rides.js';
+import { ask } from '../words.js';
+
+// What the coach and the riders say with one tap, in each one's own
+// language; the server knows them by name (phrases in room.go).
+const PHRASES = {
+  sprint: ['Sprint!', 'Sprint!'],
+  push: ['Nog even doorzetten!', 'Hang in there!'],
+  easy: ['Rustig aan, herstel.', 'Easy now, recover.'],
+  last: ['De laatste!', 'The last one!'],
+  drink: ['Even drinken.', 'Have a drink.'],
+  well: ['Goed gedaan, allemaal!', 'Well done, everyone!'],
+  nice: ['Lekker bezig!', 'Nice going!'],
+  wait: ['Wacht even op me.', 'Wait for me a moment.'],
+  slow: ['Iets rustiger graag.', 'A little easier, please.'],
+  stop: ['Ik stop even.', 'I stop for a moment.'],
+  back: ['Ik ben er weer.', 'I am back.'],
+};
+const COACH = ['sprint', 'push', 'easy', 'last', 'drink', 'well'];
+const RIDER = ['nice', 'wait', 'slow', 'stop', 'back'];
+const words = m => (PHRASES[m.k] ? T(...PHRASES[m.k]) : m.text || '');
+// A rider's own level on top of the coach's: +2%, −1%.
+export const ownText = x => (Math.abs(x - 1) < 0.005 ? '±0%' : (x > 1 ? '+' : '−') + Math.round(Math.abs(x - 1) * 100) + '%');
+// "Jaap", "Jaap en Bram", "Jaap, Bram en Eva".
+const names = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + T(' en ', ' and ') + a.at(-1));
+
+// ---------- words ----------
+
+// The coach's word: big over everything, long enough to read on the bike.
+// A countdown counts down from the same moment on every screen.
+let shoutEl = null;
+let shoutTimer = 0;
+// In an open sheet it goes in the sheet, as the note does; again when that closes.
+const place = () => {
+  const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+  if (shoutEl.parentNode !== host) host.append(shoutEl);
+};
+export function shout(m) {
+  shoutEl ||= h('div', { class: 'shout', role: 'status', 'aria-live': 'assertive' });
+  place();
+  clearInterval(shoutTimer);
+  const who = m.to ? T(`${m.name}, alleen aan jou`, `${m.name}, to you alone`) : m.name;
+  const hide = () => { clearInterval(shoutTimer); shoutEl.classList.remove('show'); };
+  shoutEl.classList.add('show');
+  if (m.k !== 'count') {
+    fill(shoutEl, h('small', {}, who), h('strong', {}, words(m)));
+    const end = Date.now() + 8000;
+    shoutTimer = setInterval(() => { place(); if (Date.now() > end) hide(); }, 250);
+    return;
+  }
+  const end = m.at + m.n * 1000;
+  let was = null;
+  const tick = () => {
+    const left = Math.ceil((end - net.now()) / 1000);
+    place();
+    if (left === was) return;
+    was = left;
+    fill(shoutEl, h('small', {}, who), h('strong', { class: 'count-down' }, left > 0 ? String(left) : T('Nu!', 'Go!')));
+    if (left >= 0 && left <= 3) beep(left === 0);
+    if (left < -2) hide();
+  };
+  tick();
+  shoutTimer = setInterval(tick, 100);
+}
+
+// The ride over, its words go too.
+export const hush = () => { clearInterval(shoutTimer); shoutEl?.classList.remove('show'); };
+
+// The riders' own words: a note, and the last few in the messages sheet;
+// those of this group only, not of one left before.
+let chats = [];
+let chatList = null;
+const here = () => (chats = chats.filter(c => c.code === net.code));
+export function heard(m) {
+  here().push({ ...m, code: net.code });
+  if (chats.length > 20) chats.shift();
+  if (m.from !== net.you) note(`${m.name}: ${words(m)}`, { ms: 6000 });
+  if (chatList) drawChats();
+}
+const drawChats = () => fill(chatList, here().length ? chats.slice(-8).map(c => h('li', {}, h('b', {}, c.from === net.you ? T('Jij', 'You') : c.name), ' ', words(c)))
+  : h('li', { class: 'hint' }, T('Nog niemand zei iets.', 'Nobody said anything yet.')));
+
+export const cheered = m => note(T(`${m.name} steekt een duim naar je op!`, `${m.name} gives you a thumbs-up!`), { ms: 5000 });
+export function cheer(x) {
+  net.send({ t: 'cheer', id: x.id });
+  note(T(`Duim omhoog voor ${x.name}.`, `Thumbs-up for ${x.name}.`));
+}
+
+// A short text of one's own: at most 60 characters, as the server keeps.
+function typed(label, send) {
+  const input = h('input', { class: 'text', maxlength: 60, autocomplete: 'off', enterkeyhint: 'send', placeholder: T('Typ zelf iets', 'Type something'), 'aria-label': label });
+  return h('form', { class: 'say-form', onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (t) { send(t); input.value = ''; } } },
+    input, h('button', { type: 'submit', class: 'btn go' }, T('Stuur', 'Send')));
+}
+
+// The coach's word, to everyone or to one rider (to): big on their screen.
+export function saySheet(to = null) {
+  sheet(to ? T(`Bericht aan ${to.name}`, `Message to ${to.name}`) : T('Aan iedereen', 'To everyone'), (_, close) => {
+    const send = m => { net.send({ t: 'say', ...m, ...(to ? { to: to.id } : {}) }); close(); };
+    return [
+      h('p', { class: 'hint' }, to ? T(`Groot op het scherm van ${to.name}, en alleen daar.`, `Big on ${to.name}’s screen, and only there.`)
+        : T('Groot op ieders scherm, in ieders eigen taal.', 'Big on everyone’s screen, in their own language.')),
+      !to && [h('h3', {}, T('Aftellen', 'Count down')), h('div', { class: 'row three' },
+        [5, 10, 30].map(n => btn(`${n} s`, () => send({ k: 'count', n }), { 'aria-label': T(`Tel af van ${n} seconden`, `Count down ${n} seconds`) })))],
+      h('h3', {}, T('Met één tik', 'With one tap')),
+      h('div', { class: 'phrases' }, COACH.map(k => btn(T(...PHRASES[k]), () => send({ k })))),
+      typed(T('Je eigen bericht', 'Your own message'), text => send({ text })),
+    ];
+  });
+}
+
+// The riders' own words to the room, small; and what was said.
+export function chatSheet() {
+  const d = sheet(T('Berichten', 'Messages'), () => {
+    chatList = h('ol', { class: 'chats', 'aria-live': 'polite' });
+    drawChats();
+    const send = m => net.send({ t: 'chat', ...m });
+    return [
+      chatList,
+      h('div', { class: 'phrases' }, RIDER.map(k => btn(T(...PHRASES[k]), () => send({ k })))),
+      typed(T('Je eigen bericht', 'Your own message'), text => send({ text })),
+      h('p', { class: 'hint' }, T('Iedereen in de groep ziet het, even bovenin.', 'Everyone in the group sees it, a moment, at the top.')),
+    ];
+  });
+  d.addEventListener('close', () => { chatList = null; });
+}
+
+// A rider's picture large, in a sheet; a tap on it, or closing, and back.
+// The sound stays where it is: this one is muted.
+const large = (id, close) => {
+  const src = call.video(id)?.srcObject;
+  if (!src) return null;
+  const v = h('video', { class: 'big-video' + (id === net.you ? ' self' : ''), autoplay: true, muted: true, playsinline: true, onclick: close });
+  v.srcObject = src;
+  v.play().catch(() => {});
+  return v;
+};
+export function bigVideo(id, name) {
+  if (call.video(id)) sheet(name, (_, close) => large(id, close));
+}
+
+// ---------- in the ride: one rider ----------
+
+// What the share on a rider's tile means.
+export const pctText = () => T('Het percentage is hoe hard iemand nu trapt, als deel van de eigen FTP: het vermogen dat je ongeveer een uur volhoudt. '
+  + 'Gemiddeld over 3 seconden. 100% is zwaar, 60 tot 75% is rustig duurtempo. Zo zie je hoe hard iedereen werkt, zonder de watts.',
+'The percentage is how hard someone pedals now, as a share of their own FTP: the power you can hold for about an hour. '
+  + 'Averaged over 3 seconds. 100% is hard, 60 to 75% an easy endurance pace. So you see how hard everyone works, without the watts.');
+
+// What anyone can do about another rider in the ride: the picture large (a
+// tap on it and back), a thumbs-up, what the share on the tile means, who
+// leads; who leads, a word to them alone.
+export function riderBits(s, x, close) {
+  const r = s.room;
+  return [
+    large(x.id, close),
+    x.id !== s.you && h('div', { class: 'row' },
+      !x.watch && btn(T('Duim omhoog', 'Thumbs-up'), () => { cheer(x); close(); }, { ic: 'thumb', cls: 'go grow' }),
+      s.leads && btn(T(`Bericht aan ${x.name}`, `Message to ${x.name}`), () => { close(); saySheet(x); }, { ic: 'chat', cls: 'grow' })),
+    // The word in the list of words, with what is on this tile.
+    !x.watch && h('p', { class: 'hint' }, pctText(), ask('pct', T(`Op de tegel van ${x.name}: de watts, het % van de eigen FTP en de hartslag.`,
+      `On ${x.name}’s tile: the watts, the % of their own FTP and the heart rate.`))),
+    r && leaderOf(r) === x.id && btn(T(`${x.name} leidt de training: wat kan de coach?`, `${x.name} leads the workout: what can the coach do?`),
+      () => { close(); leadSheet(r); }, { cls: 'wide' }),
+  ];
+}
+
+// ---------- the coach's screen ----------
+
+// Each rider in a row, with numbers big enough to read from the bike: the
+// watts and the share of the FTP over 3 s, their own target and whether
+// they are on it, in colour and in a word, the cadence, the heart rate and
+// its share of their maximum, and their level. A face: the picture large;
+// a row: the rider's level and a word to them (open). road: back to the road.
+export function coachBoard(s, { open, road }) {
+  const mean = new Mean();
+  const head = h('div', { class: 'cb-head' });
+  const tally = h('p', { class: 'cb-tally', 'aria-live': 'off' });
+  const list = h('div', { class: 'cb-rows', role: 'list' });
+  const el = h('section', { class: 'cboard', 'aria-label': T('Coachscherm', 'Coach screen') }, head, tally, list);
+  let shape = '';
+  let cells = new Map();
+  const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
+
+  function build(riders) {
+    fill(head, h('h2', {}, T('De groep', 'The group')),
+      h('div', { class: 'cb-acts' },
+        btn(T('Aan iedereen', 'To everyone'), () => saySheet(), { ic: 'chat', cls: 'go' }),
+        call.supported() && (call.in
+          ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'),
+            { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }),
+          btn(call.cam ? T('Camera uit', 'Camera off') : T('Camera aan', 'Camera on'), () => call.toggle('cam'),
+            { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' }),
+          call.up > 0 && btn(T('Vergelijk de veiligheidscode', 'Compare the safety code'), codesSheet, { ic: 'check', bare: true })]
+          : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })),
+        btn(s.watching ? T('De weg', 'The road') : T('Rijscherm', 'Ride screen'), road, { ic: 'back' })));
+    cells = new Map();
+    fill(list, riders.length ? riders.map(x => {
+      const v = call.video(x.id);
+      const c = {};
+      const num = (k, unit) => h('span', { class: 'cb-num cb-' + k }, (c[k] = h('b', {}, '–')), (c[k + 'u'] = h('small', {}, unit)));
+      const shot = h('span', { class: 'shot' }, v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(x.name || '').trim()][0] || '?').toUpperCase()));
+      v?.play().catch(() => {});
+      cells.set(x.id, c);
+      return h('div', { class: 'cb-row', role: 'listitem', 'data-id': x.id, style: { '--c': JERSEYS[x.color], '--on': inkOn(JERSEYS[x.color]) } },
+        v ? h('button', { type: 'button', class: 'cb-face', 'aria-label': T(`Beeld van ${x.name} groot`, `${x.name}’s picture large`),
+          onclick: () => bigVideo(x.id, x.name) }, shot) : h('span', { class: 'cb-face' }, shot),
+        h('button', { type: 'button', class: 'cb-main', onclick: () => open(x) },
+          h('span', { class: 'cb-name' }, h('b', {}, x.id === s.you ? T('Jij', 'You') : x.name), (c.level = h('small', {}))),
+          (c.state = h('span', { class: 'cb-state' })),
+          num('w', 'W'), num('pct', '% FTP'), num('rpm', 'rpm'), num('hr', T('hartslag', 'heart rate'))));
+    }) : h('p', { class: 'hint' }, T('Nog niemand op de fiets.', 'Nobody on the bike yet.')));
+  }
+
+  function update() {
+    const r = s.room;
+    if (!r) return;
+    const riders = r.riders.filter(x => !x.watch && !x.bot);
+    const key = JSON.stringify([riders.map(x => [x.id, x.name, x.color, !!call.video(x.id)]), s.you, s.watching,
+      call.supported() && [call.in, call.mic, call.cam, call.busy, call.up > 0]]);
+    if (key !== shape) { shape = key; build(riders); }
+    const c = s.clock;
+    const t = s.target(); // the cadence is everyone's; a heart rate ceiling each one's own
+    const running = !!s.workout && c.run && !!t.at && !t.at.done;
+    const now = performance.now();
+    const n = { good: 0, low: 0, high: 0, away: 0 };
+    for (const x of riders) {
+      const e = cells.get(x.id);
+      if (!e) continue;
+      const v = x.id === s.you ? sensors.now() : null;
+      const p = v ? { power: v.power || 0, cadence: v.cadence, hr: v.hr, aim: Math.round(t.watts) } : s.others.find(o => o.id === x.id);
+      const put = (k, text, j) => {
+        if (e[k].textContent !== text) e[k].textContent = text;
+        const cls = 'cb-num cb-' + k + (j ? ' t-' + j.state : '');
+        if (e[k].parentNode.className !== cls) e[k].parentNode.className = cls;
+      };
+      const adj = c.adj?.[x.id] || 1;
+      const level = T('niveau ', 'level ') + fmt.pct(adj) + (x.own ? T(', eigen ', ', own ') + ownText(x.own) : '');
+      if (e.level.textContent !== level) e.level.textContent = level;
+      if (!x.on || !p) {
+        if (!x.on) n.away++;
+        for (const k of ['w', 'pct', 'rpm', 'hr']) put(k, '–');
+        fill(e.state, h('span', { class: 'idle' }, !x.on ? T('even weg', 'away') : T('nog niets', 'nothing yet')));
+        e.state.className = 'cb-state';
+        continue;
+      }
+      const w = mean.add(x.id, now, p.power);
+      put('w', String(Math.round(w)));
+      put('pct', String(Math.round((100 * w) / (x.ftp || 200))));
+      put('rpm', p.cadence > 0 ? String(Math.round(p.cadence)) : '–', t.rpm && p.cadence > 0 ? judge(p.cadence, t.rpm, 5) : null);
+      const top = ceiling(c, t.at, x);
+      put('hr', p.hr > 0 ? String(p.hr) : '–', top && p.hr > 0 ? judge(p.hr, top, 5, { ceiling: true }) : null);
+      const hu = p.hr > 0 ? fmt.pct(p.hr / x.maxhr) + ' max' : T('hartslag', 'heart rate');
+      if (e.hru.textContent !== hu) e.hru.textContent = hu;
+      // On target, under or over it: a colour, an arrow and a word.
+      const j = running && p.aim > 0 ? judge(w, p.aim, powerMargin(p.aim)) : null;
+      const word = !j ? T('geen doel', 'no target') : j.state === 'good' ? T('op doel', 'on target') : j.way > 0 ? T('te laag', 'too low') : T('te hoog', 'too high');
+      const sk = JSON.stringify([word, j?.state, p.aim]);
+      if (e.state.dataset.k !== sk) {
+        e.state.dataset.k = sk;
+        e.state.className = 'cb-state' + (j ? ' t-' + j.state : '');
+        fill(e.state, j && way(j), h('span', {}, h('b', {}, word), p.aim > 0 && h('small', {}, T(`doel ${p.aim} W`, `target ${p.aim} W`))));
+      }
+      if (j) n[j.state === 'good' ? 'good' : j.way > 0 ? 'low' : 'high']++;
+    }
+    const line = [s.wait > 0 && T(`Start over ${Math.ceil(s.wait)} s`, `Starts in ${Math.ceil(s.wait)} s`),
+      riders.length && T(`${riders.length} op de fiets`, `${riders.length} on the bike`), running && T(`${n.good} op doel`, `${n.good} on target`),
+      n.low && T(`${n.low} te laag`, `${n.low} too low`), n.high && T(`${n.high} te hoog`, `${n.high} too high`),
+      n.away && T(`${n.away} even weg`, `${n.away} away`)].filter(Boolean).join(' · ');
+    if (tally.textContent !== line) tally.textContent = line;
+  }
+  return { el, update, reset: () => { shape = ''; } };
+}
+
+// A rider's heart rate ceiling: the coach's, else the step's, of their
+// maximum or their threshold.
+function ceiling(c, at, x) {
+  const own = c.hr || c.lt ? c : at && !at.done ? at.step : {};
+  return own.hr ? Math.round(own.hr * x.maxhr) : own.lt ? Math.round(own.lt * (x.lthr || 0.9 * x.maxhr)) : 0;
+}
+
+// ---------- before and after the ride ----------
+
+// The ride's ways in a few words, for everyone, in the lobby and at the
+// start; equal effort is fair only when everyone's FTP is right.
+export function modeText(plan, riders = []) {
+  return (plan.even ? T('Gelijke inzet: wie op 80% van zijn kunnen rijdt, gaat even hard. ', 'Equal effort: riding at 80% of what you can goes equally fast. ')
+    + fairText(riders, !!plan.finish) + ' ' : T('Echte watts en kilo’s: je gewicht telt, zoals buiten. ', 'Real watts and kilos: your weight counts, as outside. '))
+    + (plan.together ? T('We blijven bij elkaar: niemand wordt gelost, kop overnemen kan wel.', 'We keep together: nobody gets dropped, you can still take the lead.')
+      : T('Blijf in het wiel, anders word je gelost.', 'Stay on the wheel, or get dropped.'));
+}
+
+// race: to a line, whose result says it.
+export function fairText(riders = [], race = false) {
+  const est = riders.filter(r => r.est && !r.watch).map(r => r.name);
+  return (est.length ? T(`Dat is alleen eerlijk als ieders FTP klopt; die van ${names(est)} is geschat.`,
+    `That is only fair when everyone’s FTP is right; ${names(est)}’s is estimated.`)
+    : T('Dat is alleen eerlijk als ieders FTP klopt.', 'That is only fair when everyone’s FTP is right.'))
+    + (race ? T(' De uitslag zegt wiens FTP geschat is.', ' The result says whose FTP is estimated.') : '');
+}
+
+// For everyone: who leads, and what the coach can do.
+export function leadSheet(r) {
+  sheet(T('Wie leidt de training?', 'Who leads the workout?'), () => {
+    const name = id => r.riders.find(x => x.id === id)?.name || '?';
+    const own = r.clock?.own || 0;
+    return [
+      h('p', {}, h('b', {}, r.follows ? T(`De coach van groep ${r.follows} leidt jullie groep en die van hen.`, `The coach of group ${r.follows} leads your group and theirs.`)
+        : r.coach ? T(`${name(r.coach)} is de coach en leidt de training.`, `${name(r.coach)} is the coach and leads the workout.`)
+          : T(`${name(r.host)} leidt de training: er is geen coach, dus doet de host het.`, `${name(r.host)} leads the workout: there is no coach, so the host does.`))),
+      h('h3', {}, T('Wat de coach kan', 'What the coach can do')),
+      h('ul', { class: 'how' }, [
+        T('De training pauzeren, en weer verder laten gaan.', 'Pause the workout, and let it go on.'),
+        T('Alles zwaarder of lichter zetten, voor iedereen of voor één rijder.', 'Make it all harder or easier, for everyone or for one rider.'),
+        T('Naar de volgende stap, of terug.', 'Go to the next step, or back.'),
+        T('Een trapfrequentie of een grens voor de hartslag zetten.', 'Set a cadence, or a limit for the heart rate.'),
+        T('Een bericht of een aftelling groot op ieders scherm zetten.', 'Put a message or a countdown big on everyone’s screen.'),
+        T('De rit voor iedereen stoppen.', 'Stop the ride for everyone.'),
+      ].map(x => h('li', {}, x))),
+      h('p', {}, T('De coach ziet van iedereen het vermogen, de trapfrequentie en de hartslag. De telefoons van de anderen krijgen die ook binnen, '
+        + 'maar laten van jou alleen zien hoeveel procent van je FTP je trapt, en je hartslag.',
+      'The coach sees everyone’s power, cadence and heart rate. The others’ phones receive them too, but show of you only what share of your FTP you pedal, '
+        + 'and your heart rate.')),
+      own > 0 && h('p', {}, T(`In een training zet je je eigen niveau zelf iets hoger of lager, tot ${fmt.pct(own)} erbij of eraf. De coach ziet het.`,
+        `In a workout you set your own level a little higher or lower yourself, up to ${fmt.pct(own)} either way. The coach sees it.`)),
+      h('p', { class: 'hint' }, T('Valt de coach weg, dan leidt de host tot de coach terug is. De host en de coach kunnen de rol ook doorgeven.',
+        'If the coach drops out, the host leads until the coach is back. The host and the coach can also hand the role on.')),
+    ];
+  });
+}
+
+// Who leads now, and why, said to everyone when it changes; to the one
+// who leads now, that the coach's tools are theirs.
+let before = null;
+export function leadNote(r) {
+  const prev = before?.code === r.code ? before : null;
+  before = r;
+  const ch = leadChange(prev, r);
+  if (!ch) return;
+  const name = id => (r.riders.find(x => x.id === id) || prev.riders.find(x => x.id === id))?.name || '?';
+  const [who, was] = [name(ch.who), name(ch.was)];
+  const mine = ch.who === net.you;
+  // Back myself, I see my tools again; what happened to my place says more.
+  if (mine && ch.why === 'back') return;
+  const tools = T(' Je hebt de knoppen van de coach.', ' You have the coach’s tools.');
+  note({
+    back: T(`${who} is terug en leidt de training weer.`, `${who} is back and leads the workout again.`),
+    away: (mine ? T(`${was} is even weg: jij leidt de training tot die terug is.`, `${was} is away: you lead the workout until they are back.`) + tools
+      : T(`${was} is even weg: ${who} leidt de training tot die terug is.`, `${was} is away: ${who} leads the workout until they are back.`)),
+    left: (mine ? T(`${was} is weg: jij leidt nu de training.`, `${was} has gone: you lead the workout now.`) + tools
+      : T(`${was} is weg: ${who} leidt nu de training.`, `${was} has gone: ${who} leads the workout now.`)),
+    given: (mine ? T(`Jij leidt nu de training, in plaats van ${was}.`, `You lead the workout now, instead of ${was}.`) + tools
+      : T(`${who} leidt nu de training, in plaats van ${was}.`, `${who} leads the workout now, instead of ${was}.`)),
+  }[ch.why], { ms: 8000 });
+}
+
+// The call is end-to-end only if nobody passed on other keys: the server
+// does pass the descriptions. A code per rider, to compare aloud: in the
+// lobby, on the bike and on the coach's screen, as pairs in a large group
+// are made on the road too.
+export async function codesSheet() {
+  const codes = await call.codes();
+  const name = id => net.room?.riders.find(r => r.id === id)?.name || '?';
+  sheet(T('Veiligheidscode', 'Safety code'), () => [
+    h('p', {}, T('Vergelijk de code met die op het scherm van de ander, hardop of naast elkaar, alle zestien cijfers. '
+      + 'Is hij gelijk, dan hoort en ziet niemand anders mee, ook de server niet. Is hij anders, hang dan op.',
+    'Compare the code with the one on the other’s screen, aloud or side by side, all sixteen digits. '
+      + 'If it is the same, nobody else hears or sees you, not even the server. If it differs, hang up.')),
+    // Sixteen digits on two lines of two groups, read as one.
+    codes.map(c => h('div', { class: 'field' }, h('b', {}, name(c.rider)),
+      h('strong', { class: 'safety' }, h('span', {}, c.code.slice(0, 9)), ' ', h('span', {}, c.code.slice(10))))),
+    !codes.length && h('p', { class: 'hint' }, T('Nog met niemand verbonden.', 'Not connected to anyone yet.')),
+    h('p', { class: 'hint' }, T('Met elke ander een eigen code. Na een nieuwe verbinding is hij anders.',
+      'Each other rider has a code of their own. After a new connection it differs.')),
+  ]);
+}
+
+// The heart rate zones' colours, on the power zones' scale.
+const HZ = [ZONES[1], ZONES[2], ZONES[3], ZONES[5], ZONES[6]];
+
+// The race as the room keeps it, everyone's times, for who watched it:
+// they have no ride of their own to show the result with.
+function roomRace(r) {
+  const road = r.plan.route === 'open' ? null : unpack(net.route);
+  const train = r.plan.mode === 'workout';
+  const riders = [...r.riders, ...(r.done || [])].filter(x => !x.watch && !x.bot)
+    .map(x => ({ id: x.id, name: x.name, color: x.color, est: !!x.est, times: x.times || {} }));
+  return { line: train ? 0 : finishLine(r.plan.finish, road), even: !!r.plan.even, segs: train || !road ? [] : segments(road), riders };
+}
+
+// After the ride: everyone's ride side by side, as each phone sent it (sum);
+// the watts only for who leads. Shown as the numbers come in. watched: for
+// who watched without a bike, the race's result too.
+export function groupSheet(watched = false) {
+  let seen = '';
+  let timer = 0;
+  const now = () => JSON.stringify([net.room?.sums || [], watched && [...(net.room?.riders || []), ...(net.room?.done || [])].map(x => x.times)]);
+  const d = sheet(T('De groep na de rit', 'The group after the ride'), draw => {
+    const r = net.room;
+    const sums = r?.sums || [];
+    const race = watched && r && roomRace(r);
+    seen = now();
+    clearInterval(timer);
+    timer = setInterval(() => { if (!d.open) clearInterval(timer); else if (now() !== seen) draw(); }, 1000);
+    const lead = !!r && leaderOf(r) === net.you;
+    return [
+      race && [raceBoard(race), stretchBoard(race)],
+      !sums.length && h('p', {}, T('Nog geen getallen: die komen zodra de rijders stoppen.', 'No numbers yet: they come as the riders stop.')),
+      sums.map(x => h('div', { class: 'gsum', style: { '--c': JERSEYS[x.color] } },
+        h('b', {}, x.name + (x.id === net.you ? T(' (jij)', ' (you)') : '')),
+        h('div', { class: 'stats' },
+          stat(fmt.time(x.secs), T('gereden', 'ridden')), stat(fmt.km(x.dist), T('km', 'km')),
+          lead && stat(x.power + ' W', T('gemiddeld', 'average')), lead && stat(x.np + ' W', T('genormaliseerd', 'normalized')),
+          x.ftp > 0 && stat(fmt.pct(x.np / x.ftp), T('van de FTP', 'of the FTP') + (x.est ? T(', geschat', ', estimated') : '')),
+          x.hr > 0 && stat(x.hr, T(`hartslag, ${fmt.pct(x.hr / x.maxhr)} van max`, `heart rate, ${fmt.pct(x.hr / x.maxhr)} of max`)),
+          x.aimed > 0 && stat(fmt.pct(x.on / x.aimed), T(`op doel, ${fmt.time(x.on)}`, `on target, ${fmt.time(x.on)}`))),
+        zoneBar(x.zones, ZONES.slice(1), T('Vermogenszones', 'Power zones')),
+        x.hrzones.some(Boolean) && zoneBar(x.hrzones, HZ, T('Hartslagzones', 'Heart rate zones')))),
+      sums.length > 0 && h('p', { class: 'hint' }, T('Per zone de tijd erin, van zone 1 (heel rustig) tot de hoogste. '
+        + 'Op doel: binnen 5% (minstens 8 W) van het eigen doel, over 3 seconden. ', 'The time in each zone, from zone 1 (very easy) to the highest. '
+        + 'On target: within 5% (at least 8 W) of one’s own target, over 3 seconds. ')
+        + (lead ? T('Alleen wie de training leidt, ziet de watts.', 'Only who leads the workout sees the watts.')
+          : T('De watts ziet alleen wie de training leidt.', 'Only who leads the workout sees the watts.'))),
+      lead && sums.length > 0 && btn(T('Bewaar als bestand voor een spreadsheet', 'Save as a file for a spreadsheet'), () => save(sums), { ic: 'download', cls: 'wide' }),
+    ];
+  });
+  d.addEventListener('close', () => clearInterval(timer));
+}
+
+const stat = (v, label) => h('div', { class: 'stat' }, h('strong', {}, String(v)), h('span', {}, label));
+
+// The time in each zone: a bar to see, and the same in words.
+function zoneBar(secs, colors, label) {
+  const all = secs.reduce((a, b) => a + b, 0) || 1;
+  const said = secs.map((x, i) => x > 0 && `Z${i + 1} ${fmt.time(x)}`).filter(Boolean).join(' · ');
+  return h('div', { class: 'zones' },
+    h('div', { class: 'zbar', 'aria-hidden': 'true' }, secs.map((x, i) => x > 0 && h('i', { style: { width: (100 * x) / all + '%', background: colors[i] } }))),
+    h('small', {}, `${label}: ${said}`));
+}
+
+// The overview into a file for a spreadsheet, made here: nothing is sent.
+function save(sums) {
+  const text = csv(sums, { name: T('Naam', 'Name'), secs: T('Tijd (s)', 'Time (s)'), km: 'km', power: T('Gemiddeld (W)', 'Average (W)'),
+    np: T('Genormaliseerd (W)', 'Normalized (W)'), ftp: 'FTP (W)', pct: '% FTP', hr: T('Hartslag', 'Heart rate'), maxhr: T('Max. hartslag', 'Max. heart rate'),
+    on: T('Op doel (s)', 'On target (s)'), aimed: T('Met doel (s)', 'With a target (s)'), zone: T('Zone (s)', 'Zone (s)'),
+    hrzone: T('Hartslagzone (s)', 'Heart rate zone (s)') });
+  const day = new Date().toISOString().slice(0, 10);
+  const a = h('a', { href: URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' })), download: `waaier-${net.room?.club || net.code || 'groep'}-${day}.csv`,
+    hidden: true });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}

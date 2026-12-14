@@ -1,6 +1,7 @@
 // Before the ride: who is there, what we ride, who coaches.
 import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
+import { ics, linkOf, nextRide, validClub } from '../engine/club.js';
 import { PACES } from '../engine/company.js';
 import { finishLine, finishes, roadKey } from '../engine/race.js';
 import { build, pack, parseGpx, unpack } from '../engine/route.js';
@@ -10,12 +11,13 @@ import { WORKOUTS, length, load, watts } from '../engine/workout.js';
 import * as icu from '../intervals.js';
 import { changeMe, leaveRoom } from '../main.js';
 import { net } from '../net.js';
-import { myFtp } from '../session.js';
+import { myFtp, profile } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, fill, fmt, h, icon, lang, note, sheet, stepper, toggle } from '../ui.js';
 import { ask, meaning } from '../words.js';
 import { editor } from './editor.js';
 import { bars, profileLine } from './graphs.js';
+import { codesSheet, fairText, groupSheet, leadSheet, ownText } from './coach.js';
 import { profileSheet } from './me.js';
 
 // Words of our own come in both languages, those of a file in its own.
@@ -71,7 +73,8 @@ function planBoard(app, ctx) {
       }, { small: true })),
     !can && !train && line > 0 && h('p', { class: 'hint' }, T(`Een wedstrijd: de finish is na ${finishText(plan.finish, road)}`,
       `A race: the finish is after ${finishText(plan.finish, road)}`) + (plan.finish.km ? '.' : `, ${kmOf(line)} km.`)),
-    !train && line > 0 && plan.even && h('p', { class: 'hint' }, T('Met gelijke inzet telt ieders eigen FTP: eerlijk als die klopt. De uitslag zegt wiens FTP geschat is.',
+    // In a group the riders' FTPs are named below (fairText).
+    solo && !train && line > 0 && plan.even && h('p', { class: 'hint' }, T('Met gelijke inzet telt ieders eigen FTP: eerlijk als die klopt. De uitslag zegt wiens FTP geschat is.',
       'With equal effort everyone’s own FTP counts: fair when it is right. The result says whose FTP is estimated.')),
     can && (solo || !train) && toggle(T('Gelijke inzet', 'Equal effort'),
       solo ? T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: echte watts en kilo’s, zoals buiten, dus je gewicht telt.',
@@ -82,12 +85,14 @@ function planBoard(app, ctx) {
       T('Niemand raakt achter. Van plek wisselen en vooraan rijden kan wel.', 'Nobody falls behind. You can still change places and ride at the front.'), plan.together,
       v => set({ ...plan, together: v }), ask('together')),
     // Who joins sees what the host chose, each with its ? as the host's
-    // switches have; a line each, so the two ? lie apart.
+    // switches have; a line each, so the two ? lie apart. Everyone knows
+    // which ride it is, and when equal effort is fair.
     !can && !train && h('div', {},
-      h('p', { class: 'hint beside' }, h('span', {}, plan.even ? T('We rijden met gelijke inzet.', 'We ride with equal effort.')
+      h('p', { class: 'hint beside' }, h('span', {}, plan.even ? T('We rijden met gelijke inzet. ', 'We ride with equal effort. ') + fairText(ctx.riders, line > 0)
         : T('We rijden op echte watts en kilo’s.', 'We ride on real watts and kilos.')), ask('even')),
       h('p', { class: 'hint beside' }, plan.together ? [h('span', {}, T('We blijven bij elkaar.', 'We keep together.')), ask('together')]
         : [h('span', {}, T('Blijf in het wiel, anders raak je achter.', 'Stay on the wheel, or you fall behind.')), ask('draft')])),
+    can && !solo && !train && plan.even && h('p', { class: 'hint' }, fairText(ctx.riders, line > 0)),
     solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company'), ask('company')),
       h('small', {}, pace ? T('Een groep in een vast tempo, om bij te blijven', 'A group at a fixed pace, to keep up with')
         : T('Computerrijders op jouw niveau: een wiel om achter te zitten', 'Computer riders at your level: a wheel to sit behind'))),
@@ -342,6 +347,8 @@ export function lobby(app) {
     const r = net.room;
     if (!r) return;
     const boss = r.host === net.you || r.coach === net.you;
+    // What stays of a club is its own host's and coach's, not one's who stands in.
+    const keeps = boss && !r.stands?.includes(net.you);
     if (boss && !r.plan.mode && !asked) {
       asked = true;
       const was = store.get('plan') || DEFAULT;
@@ -352,6 +359,7 @@ export function lobby(app) {
     const plan = r.plan.mode ? r.plan : DEFAULT;
     const road = plan.route === 'open' ? null : unpack(net.route);
     const coach = r.riders.find(x => x.id === r.coach);
+    const mine = r.riders.find(x => x.id === net.you);
     const riding = r.phase === 'ride';
     const set = p => { store.set('plan', { ...p, route: p.route === 'gpx' ? 'open' : p.route }); net.send({ t: 'plan', plan: p }); };
     fill(el,
@@ -361,27 +369,63 @@ export function lobby(app) {
         h('span', {}, me.name))),
       h('div', { class: 'lobby-cols' },
         h('div', { class: 'col' },
-          h('div', { class: 'board invite' }, h('span', {}, h('small', {}, T('Code om mee te doen', 'Code to join')),
-            h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)),
-            btn(T('Deel link', 'Share link'), () => share(r.code), { ic: 'share', cls: 'go' })),
+          h('div', { class: 'board invite' }, h('span', { class: 'grow' },
+            h('small', {}, r.club ? T('Vaste link van de club', 'The club’s fixed link') : T('Code om mee te doen', 'Code to join')),
+            r.club ? h('strong', { class: 'code club' }, r.club) : h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)),
+            btn(T('Deel link', 'Share link'), () => share(location.origin + net.path()), { ic: 'share', cls: 'go' })),
+          r.club ? clubBoard(r, keeps) : boss && btn(T('Maak er een vaste clublink van', 'Make it a fixed club link'), clubSheet, { ic: 'link', cls: 'wide quiet' }),
+          boss && !keeps && h('p', { class: 'hint' },
+            T('Je neemt het over tot de host van de club er is. De vaste tijd, de open rit, meerijden en wie eruit moet, laat je aan de club zelf.',
+              'You stand in until the club’s host is here. The fixed time, the open ride, riding along and who must leave are for the club itself.')),
+          // Two groups, one coach: this one rides along with another, or others with this one.
+          r.follows ? followBoard(r, keeps)
+            : keeps && !r.trail?.length && btn(T('Rij mee met een andere groep', 'Ride along with another group'), followSheet, { ic: 'link', cls: 'wide quiet' }),
+          // ... which it may let go, if they are its own.
+          (r.trail || []).map(t => h('div', { class: 'field' }, h('p', { class: 'hint' }, trailText(t)),
+            keeps && btn(T('Laat los', 'Let go'), () => net.send({ t: 'drop', id: t.id }), { cls: 'quiet', style: { flex: 'none' }, 'aria-label': trailLet(t) }))),
           h('div', { class: 'echelon' }, r.riders.map((p, i) => riderRow(p, i, r, boss))),
+          r.riders.filter(p => p.ask).map(p => h('p', { class: 'hint' },
+            T(`${p.ask} vraagt om de plek van ${p.name}, op een ander scherm.`, `${p.ask} asks for ${p.name}’s place, on another screen.`))),
+          // Who was put out, this time: the host or coach may let them back.
+          keeps && r.out?.length > 0 && h('div', { class: 'board' }, h('b', {}, T('Uit de groep gezet', 'Removed from the group')),
+            r.out.map(k => h('div', { class: 'field' }, h('span', {}, k.name),
+              btn(T('Mag terug', 'May come back'), () => net.send({ t: 'unkick', id: k.id }),
+                { cls: 'quiet', 'aria-label': T(`${k.name} mag terug`, `${k.name} may come back`) })))),
           r.riders.length < 2 && h('p', { class: 'hint' },
             T('Je bent de eerste. Deel de link, dan sluiten de anderen achter je aan.',
             'You are the first. Share the link and the others line up behind you.')),
-          callRow()),
+          // Once the others are there: nobody new.
+          boss ? (r.riders.length > 1 || r.locked) && h('div', { class: 'board' }, lockToggle(r))
+            : r.locked && h('p', { class: 'hint' }, T('De groep is op slot: er komt niemand nieuw bij.', 'The group is locked: nobody new joins.')),
+          // Open: for everyone, under Meedoen on the home screen, to join without a code.
+          app.config.open && (keeps ? h('div', { class: 'board' }, openToggle(r))
+            : r.open && h('p', { class: 'hint' },
+              T('Open rit: iedereen op deze server ziet de groep, en kan meedoen.', 'Open ride: everyone on this server sees the group, and can join.'))),
+          callRow(),
+          // A phone beside the laptop: big numbers, and the call from there.
+          !mine?.watch && btn(T('Telefoon als tweede scherm', 'Phone as a second screen'), mateSheet, { ic: 'link', cls: 'wide quiet' })),
         h('div', { class: 'col' },
-          h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding, set,
+          // The last ride, side by side, as each one's phone sent it.
+          !riding && r.sums?.length > 0 && btn(T('De groep na de vorige rit', 'The group after the last ride'), () => groupSheet(!!mine?.watch),
+            { ic: 'bars', cls: 'wide' }),
+          h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding && !r.follows, riders: r.riders, set,
             setRoad: (id, p) => { set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); } })),
-          h('button', { type: 'button', class: 'board line', disabled: !boss, onclick: () => coachSheet(r) }, icon('target'),
+          // Who leads, by name; for the others, a tap says what the coach can do.
+          h('button', { type: 'button', class: 'board line', onclick: () => (boss ? coachSheet(r) : leadSheet(r)) }, icon('target'),
             h('span', { class: 'grow' },
               h('b', {}, coach ? T(`${coach.name} is de coach`, `${coach.name} is the coach`) : T('Geen coach', 'No coach')),
-              h('small', {}, coach ? T('Bepaalt het tempo en de doelen voor iedereen', 'Sets the pace and the targets for everyone')
-                : boss ? T('Jij bedient de training. Tik om iemand coach te maken.', 'You run the workout. Tap to make someone the coach.')
-                  : T('De starter van de groep bedient de training', 'Whoever started the group runs the workout')))),
-          !sensors.ready && h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp' }),
+              h('small', {}, leadText(r, coach, boss)))),
+          // Watching or coaching from the side takes no place on the road.
+          h('div', { class: 'board' }, toggle(T('Ik fiets niet mee', 'I am not riding'),
+            T('Kijken of coachen: geen plek op de weg, wel in het gesprek.', 'Watch or coach: no place on the road, but in the call.'), !!mine?.watch,
+            v => watchMe(app, r, v))),
+          !sensors.ready && !mine?.watch && h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp' }),
             h('span', { class: 'grow' }, h('b', {}, T('Trainer verbinden', 'Connect your trainer')),
-            h('small', {}, T('Alleen coachen of kijken kan ook zonder', 'Not needed to coach or watch')))))),
+            h('small', {}, leads(r) && !r.follows ? T('Zonder trainer coach je vanaf de kant: bij de start fiets je niet mee, je ziet ieders getallen.',
+              'Without a trainer you coach from the side: at the start you do not ride, you see everyone’s numbers.')
+              : T('Alleen coachen of kijken kan ook zonder', 'Not needed to coach or watch')))))),
       h('footer', { class: 'lobby-go' }, riding ? btn(T('Aansluiten bij de rit', 'Join the ride'), () => app.start(false, r.plan, road), { cls: 'go wide big' })
+        : r.follows ? h('p', { class: 'wait' }, T(`Wachten tot groep ${r.follows} start`, `Waiting for group ${r.follows} to start`))
         : boss ? btn(T('Start de rit', 'Start the ride'), () => net.send({ t: 'start' }), { cls: 'go wide big' })
           : h('p', { class: 'wait' }, T(`Wachten tot ${(coach || r.riders.find(x => x.id === r.host))?.name} start`,
             `Waiting for ${(coach || r.riders.find(x => x.id === r.host))?.name} to start`))));
@@ -392,13 +436,66 @@ export function lobby(app) {
   return { el, refresh };
 }
 
+// Who leads the workout: the coach, and without one the host.
+const leads = r => (r.coach ? r.coach === net.you : r.host === net.you);
+
+// Under the coach's name: what the coach does, or who leads without one;
+// for the others, that a tap says more.
+function leadText(r, coach, boss) {
+  const host = r.riders.find(x => x.id === r.host)?.name || '?';
+  if (r.follows) {
+    return T(`De coach van groep ${r.follows} leidt de training. Tik voor wat die kan.`, `The coach of group ${r.follows} leads the workout. Tap for what they can do.`);
+  }
+  if (coach) {
+    return T('Bepaalt het tempo en de doelen voor iedereen', 'Sets the pace and the targets for everyone')
+      + (boss ? '' : T('. Tik voor wat de coach kan.', '. Tap for what the coach can do.'));
+  }
+  return boss ? T('Jij bedient de training. Tik om iemand coach te maken.', 'You run the workout. Tap to make someone the coach.')
+    : T(`${host} leidt de training, als host. Tik voor wat die kan.`, `${host} leads the workout, as the host. Tap for what they can do.`);
+}
+
+// A rider in the echelon; a second one behind the first eight. Who leads
+// sees each one's FTP (a guess, said so), maximum heart rate and own level.
 function riderRow(p, i, r, boss) {
   const what = p.id === r.coach ? T('Coach', 'Coach') : '';
-  return h('button', { type: 'button', class: 'rider' + (p.on ? '' : ' away'), style: { '--i': i, '--c': JERSEYS[p.color] }, disabled: !boss, onclick: () => coachSheet(r) },
+  const adj = r.clock.adj?.[p.id] || 1;
+  const own = p.own ? T(` · eigen ${ownText(p.own)}`, ` · own ${ownText(p.own)}`) : '';
+  return h('button', { type: 'button', class: 'rider' + (p.on ? '' : ' away'), style: { '--i': i % 8, '--c': JERSEYS[p.color] }, disabled: !boss,
+    onclick: () => seatSheet(r, p) },
     h('span', { class: 'face', 'data-face': p.id }, h('i', { class: 'jersey' })),
       h('span', { class: 'grow' }, h('b', {}, p.name + (p.id === net.you ? T(' (jij)', ' (you)') : '')),
-      h('small', {}, !p.on ? T('Even weg', 'Away') : p.ready ? T('Trainer klaar', 'Trainer ready') : T('Zonder trainer', 'No trainer'))),
+      h('small', {}, !p.on ? T('Even weg', 'Away') : p.watch ? T('Kijkt mee, fietst niet', 'Watching, not riding')
+        : p.ready ? T('Trainer klaar', 'Trainer ready') : T('Zonder trainer', 'No trainer')),
+      leads(r) && !p.watch && h('small', { class: 'ftp' },
+        T(`FTP ${p.ftp} W${p.est ? ', geschat' : ''} · hartslag max ${p.maxhr}${p.hrest ? ', geschat' : ''}`,
+          `FTP ${p.ftp} W${p.est ? ', estimated' : ''} · heart rate max ${p.maxhr}${p.hrest ? ', estimated' : ''}`)
+        + (adj !== 1 ? T(` · niveau ${fmt.pct(adj)}`, ` · level ${fmt.pct(adj)}`) : '') + own)),
       what && h('em', {}, what));
+}
+
+// Watch or coach without riding, or ride again: when there is room for it;
+// in the lobby, and on the bike. Chosen, not made so at the start.
+export function watchMe(app, r, v) {
+  const most = v ? app.config.watchers || 4 : app.config.riders || 16;
+  if (r.riders.filter(x => !!x.watch === v).length >= most) {
+    note(v ? T(`Er kijken er al ${most} mee: meer kan niet.`, `${most} are watching already: no more can.`)
+      : T('Op de weg is geen plek meer.', 'There is no place left on the road.'), { kind: 'bad' });
+    return;
+  }
+  app.sideline = false;
+  net.look(v);
+  net.profile(profile());
+}
+
+// One rider's own level, on top of everyone's: before the start too, and it
+// stays with them from ride to ride in this group.
+export function levelRow(r, p, draw) {
+  const adj = r.clock.adj?.[p.id] || 1;
+  return [h('div', { class: 'field' }, h('span', {}, h('b', {}, T(`Niveau van ${p.name}`, `Level of ${p.name}`)),
+    h('small', {}, T('Blijft voor de volgende ritten', 'Stays for the rides to come'))),
+    stepper(p.name, fmt.pct(adj), x => { net.send({ t: 'clock', op: 'adj', id: p.id, x: Math.round((adj + x * 0.05) * 100) / 100 }); setTimeout(draw, 150); })),
+  p.est && h('p', { class: 'hint' }, T(`De FTP van ${p.name} is geschat: ${p.ftp} W. Te zwaar of te licht? Dan helpt dit.`,
+    `${p.name}’s FTP is estimated: ${p.ftp} W. Too hard or too easy? This helps.`))];
 }
 
 function callRow() {
@@ -408,26 +505,12 @@ function callRow() {
     btn(T('Microfoon', 'Microphone'), () => call.toggle('mic'), { ic: call.mic ? 'mic' : 'micOff', 'aria-pressed': String(call.mic), disabled: call.busy }),
     btn(T('Camera', 'Camera'), () => call.toggle('cam'), { ic: call.cam ? 'cam' : 'camOff', 'aria-pressed': String(call.cam), disabled: call.busy }),
     btn(T('Ophangen', 'Hang up'), () => call.hangup())),
-  call.up > 0 && btn(T('Vergelijk de veiligheidscode', 'Compare the safety code'), codesSheet, { ic: 'check', cls: 'wide quiet' })];
-}
-
-// The call is end-to-end only if nobody passed on other keys: the server
-// does pass the descriptions. A code per rider, to compare aloud.
-async function codesSheet() {
-  const codes = await call.codes();
-  const name = id => net.room?.riders.find(r => r.id === id)?.name || '?';
-  sheet(T('Veiligheidscode', 'Safety code'), () => [
-    h('p', {}, T('Vergelijk de code met die op het scherm van de ander, hardop of naast elkaar, alle zestien cijfers. '
-      + 'Is hij gelijk, dan hoort en ziet niemand anders mee, ook de server niet. Is hij anders, hang dan op.',
-    'Compare the code with the one on the other’s screen, aloud or side by side, all sixteen digits. '
-      + 'If it is the same, nobody else hears or sees you, not even the server. If it differs, hang up.')),
-    // Sixteen digits on two lines of two groups, read as one.
-    codes.map(c => h('div', { class: 'field' }, h('b', {}, name(c.rider)),
-      h('strong', { class: 'safety' }, h('span', {}, c.code.slice(0, 9)), ' ', h('span', {}, c.code.slice(10))))),
-    !codes.length && h('p', { class: 'hint' }, T('Nog met niemand verbonden.', 'Not connected to anyone yet.')),
-    h('p', { class: 'hint' }, T('Met elke ander een eigen code. Na een nieuwe verbinding is hij anders.',
-      'Each other rider has a code of their own. After a new connection it differs.')),
-  ]);
+  call.up > 0 && btn(T('Vergelijk de veiligheidscode', 'Compare the safety code'), codesSheet, { ic: 'check', cls: 'wide quiet' }),
+  // Past eight a phone cannot keep up: why some are not seen or heard.
+  call.far > 0 && h('p', { class: 'hint' }, T(`${call.far} in het gesprek zie en hoor je niet. Het gaat van toestel naar toestel, en met meer dan 8 `
+    + 'tegelijk bellen is te veel voor een telefoon: je hebt de coach, en op de weg wie het dichtst bij je rijdt.',
+  `${call.far} in the call you do not see or hear. It goes from device to device, and calling more than 8 at once is too much for a phone: `
+    + 'you have the coach, and on the road whoever rides nearest to you.'))];
 }
 
 export function coachSheet(r) {
@@ -440,11 +523,256 @@ export function coachSheet(r) {
   ]);
 }
 
-async function share(code) {
-  const url = `${location.origin}/${code}`;
+// ---------- the roles and the places: the host's and the coach's ----------
+
+// As the room is now; in a workout, who leads sets the rider's own level here.
+const seatSheet = (r, p) => sheet(p.name, (draw, close) => {
+  const now = net.room || r;
+  const q = now.riders.find(x => x.id === p.id) || p;
+  return [leads(now) && now.plan.mode === 'workout' && !q.watch && levelRow(now, q, draw), seatActs(now, q, close)];
+});
+
+// What the host or coach can do about one rider (p): make them coach, or
+// host; free the place of one who is away, put out one who is here; and say
+// yes or no to who asks for the place, on another screen.
+export function seatActs(r, p, close) {
+  const mine = p.id === net.you;
+  const say = m => { net.send(m); close(); };
+  // Out, once asked again: they cannot come back by themselves.
+  const out = () => sheet(T(`${p.name} uit de groep zetten?`, `Remove ${p.name}?`), (_, back) => [
+    h('p', {}, T(`${p.name} kan dan niet meer terug in deze groep, tot je het weer toestaat. Zet de groep ook op slot, dan komt er niemand nieuw bij.`,
+      `${p.name} then cannot come back into this group, until you allow it again. Lock the group too, and nobody new joins.`)),
+    btn(T('Nee, laat maar', 'No, leave it'), back, { cls: 'wide big' }),
+    btn(T(`Ja, zet ${p.name} eruit`, `Yes, remove ${p.name}`), () => { back(); say({ t: 'kick', id: p.id }); }, { cls: 'wide danger' }),
+  ]);
+  return [
+    p.ask && h('div', { class: 'board alert' },
+      h('p', {}, T(`${p.ask} vraagt om de plek van ${p.name}, om verder te rijden op een ander scherm.`,
+        `${p.ask} asks for ${p.name}’s place, to ride on on another screen.`)),
+      btn(T(`Ja, dat is ${p.name}`, `Yes, that is ${p.name}`), () => say({ t: 'let', id: p.id, ok: true }), { cls: 'go wide' }),
+      btn(T('Nee', 'No'), () => say({ t: 'let', id: p.id, ok: false }), { cls: 'wide' })),
+    p.id === r.coach ? btn(T('Geen coach meer', 'No coach any more'), () => say({ t: 'coach', id: '' }), { cls: 'wide' })
+      : btn(T(`Maak ${p.name} coach`, `Make ${p.name} the coach`), () => say({ t: 'coach', id: p.id }), { ic: 'target', cls: 'wide' }),
+    r.host === net.you && !mine && p.on && btn(T(`Maak ${p.name} host`, `Make ${p.name} the host`), () => say({ t: 'host', id: p.id }), { cls: 'wide' }),
+    !p.on ? [btn(T('Plek vrijgeven', 'Free the place'), () => say({ t: 'free', id: p.id }), { ic: 'trash', cls: 'wide' }),
+      h('p', { class: 'hint' }, T(`Komt ${p.name} terug, dan als nieuwe rijder.`, `If ${p.name} comes back, it is as a new rider.`))]
+      : !mine && p.id !== r.host && !r.stands?.includes(net.you) && btn(T('Uit de groep zetten', 'Remove from the group'), out, { cls: 'wide danger' }),
+  ];
+}
+
+// The room on lock: nobody new comes in; who was there comes back.
+const openToggle = r => toggle(T('Open rit', 'Open ride'),
+  T('Iedereen op deze server ziet de groep bij Meedoen, met de naam van de host en de route, en kan zonder code meedoen.',
+    'Everyone on this server sees the group under Join in, with the host’s name and the route, and can join without a code.'),
+  !!r.open, v => net.send({ t: 'open', ok: v }));
+
+export const lockToggle = (r, then) => toggle(T('Groep op slot', 'Lock the group'),
+  T('Niemand nieuw komt erbij. Wie al meereed, kan terug.', 'Nobody new joins. Who rode along can come back.'),
+  r.locked, v => { net.send({ t: v ? 'lock' : 'unlock' }); then?.(); });
+
+// A phone died, and its rider goes on here: which of the riders who are
+// away is it? why: 'full' or 'locked', or '' when my name is among them,
+// before I am in: then closed, I come in as someone new. watch: the road is
+// full, but there is room to watch or coach.
+export function awaySheet(code, away, why, watch = false) {
+  let picked = false;
+  const pick = id => { picked = true; if (why) net.join(code, profile(), id); else net.ask(id); };
+  const d = sheet(away.length ? T('Reed je al mee?', 'Were you riding already?') : T('De groep is vol', 'The group is full'), (_, close) => [
+    away.length > 0 && h('p', {}, why === 'full' ? T('De groep is vol. ', 'The group is full. ') : why === 'locked' ? T('De groep is op slot. ', 'The group is locked. ') : '',
+      T('Reed je mee op een ander scherm, dat weg is? Kies je naam: dan rij je verder op je plek, als de host of coach ja zegt.',
+        'Were you riding on another screen, which is gone? Pick your name: you ride on in your place, once the host or coach says yes.')),
+    away.map(p => btn(p.name, () => { close(); pick(p.id); }, { cls: 'wide' })),
+    watch && [h('p', {}, T('Op de weg is geen plek meer. Kijken of coachen kan nog: je zit in het gesprek, maar rijdt niet mee.',
+      'There is no place left on the road. You can still watch or coach: you are in the call, but do not ride.')),
+      btn(T('Kijk mee, zonder fiets', 'Watch, without a bike'), () => { picked = true; close(); net.join(code, profile(), '', true); }, { ic: 'cam', cls: 'go wide' })],
+    btn(why ? T('Nee', 'No') : T('Nee, ik ben nieuw', 'No, I am new'), close, { cls: 'wide quiet' }),
+  ]);
+  d.addEventListener('close', () => { if (!picked && !why) net.ask(''); });
+}
+
+// Asked: until the host or coach says yes or no. Closed, I ask no more.
+export function waitSheet(name) {
+  const d = sheet(T('Even wachten', 'One moment'), (_, close) => [
+    h('p', {}, T(`Je vraagt om de plek van ${name}. De host of coach ziet het en zegt ja of nee.`, `You ask for ${name}’s place. The host or coach sees it and says yes or no.`)),
+    btn(T('Niet meer vragen', 'Stop asking'), close, { cls: 'wide' }),
+  ]);
+  d.addEventListener('close', () => { if (!net.online) net.drop(); });
+}
+
+// Someone asks for a place: the host and the coach are asked, once each
+// time; answered, by the one or the other, the question goes. On the bike
+// (riding) a sheet would be in the way: a note, and the tile says it.
+const asked = new Map(); // the place and who asks for it → the sheet, or null
+export function askers(r, riding = false) {
+  for (const [k, d] of asked) if (!r.riders.some(p => p.id + p.ask === k)) { d?.close(); asked.delete(k); }
+  if (r.host !== net.you && r.coach !== net.you) return;
+  for (const p of r.riders.filter(x => x.ask && !asked.has(x.id + x.ask))) {
+    if (riding) {
+      note(T(`${p.ask} vraagt om de plek van ${p.name}. Tik op ${p.name} voor ja of nee.`, `${p.ask} asks for ${p.name}’s place. Tap ${p.name} for yes or no.`),
+        { ms: 8000 });
+    }
+    asked.set(p.id + p.ask, riding ? null : sheet(T('Verder op een ander scherm?', 'On another screen?'), (_, close) => seatActs(r, p, close).slice(0, 1)));
+  }
+}
+
+// ---------- a club's room ----------
+
+// The clubs this device rode with, newest first, for the home screen: the
+// name, and the ride each week.
+export const clubs = {
+  all: () => store.get('clubs') || [],
+  keep(r) {
+    const one = { name: r.club, when: r.when || null };
+    const was = clubs.all();
+    if (JSON.stringify(was[0]) !== JSON.stringify(one)) store.set('clubs', [one, ...was.filter(c => c.name !== r.club)].slice(0, 3));
+  },
+  forget: name => store.set('clubs', clubs.all().filter(c => c.name !== name)),
+};
+
+const weekday = day => new Date(2026, 0, 4 + day).toLocaleDateString(lang(), { weekday: 'long' }); // 4 January 2026 is a Sunday
+// The next ride, said: "Volgende rit: do 17 dec, 19:30".
+export const nextText = when => {
+  const t = nextRide(when);
+  return T(`Volgende rit: ${fmt.date(t)}, ${fmt.clock(t)}`, `Next ride: ${fmt.date(t)}, ${fmt.clock(t)}`);
+};
+
+// When the club rides, into one's own calendar, and for the host or coach to set.
+function clubBoard(r, boss) {
+  const w = r.when;
+  return h('div', { class: 'board' },
+    h('p', {}, h('b', {}, w ? nextText(w) : T('Nog geen vaste tijd', 'No fixed time yet')), h('br'),
+      h('small', {}, (w ? T(`Elke ${weekday(w.day)}, om ${clockOf(w.min)}. `, `Every ${weekday(w.day)}, at ${clockOf(w.min)}. `) : '')
+        + T('De groep blijft open, ook als iedereen weg is: met het plan, de route en de coach.',
+          'The group stays open, also when everyone has gone: with its plan, route and coach.'))),
+    (w || boss) && h('div', { class: 'row' }, w && btn(T('In je agenda', 'To your calendar'), () => toCalendar(r), { ic: 'download' }),
+      boss && btn(w ? T('Andere tijd', 'Other time') : T('Kies een vaste tijd', 'Pick a fixed time'), () => whenSheet(r), { ic: 'edit' })));
+}
+
+const clockOf = min => fmt.clock(new Date(2026, 0, 4, 0, min));
+
+// ---------- two groups, one coach ----------
+
+// Riding along: the other group's coach sets the workout, route and start.
+const followBoard = (r, boss) => h('div', { class: 'board' },
+  h('p', {}, h('b', {}, T(`Jullie rijden mee met groep ${r.follows}`, `You ride along with group ${r.follows}`)), h('br'),
+    h('small', {}, T('Hun coach bepaalt de training, de route en de start, voor beide groepen. '
+      + 'Jullie rijden op je eigen weg en in je eigen gesprek; ieders eigen niveau stel je hier in.',
+    'Their coach sets the workout, the route and the start, for both groups. '
+      + 'You ride on your own road and in your own call; each rider’s own level is set here.'))),
+  boss && btn(T('Niet meer meerijden', 'Stop riding along'), () => net.send({ t: 'follow', code: '' }), { cls: 'wide' }));
+
+// The button's name starts with what it shows, for who speaks to it.
+const trailLet = t => (t.club ? T(`Laat los: ${t.club}`, `Let go: ${t.club}`) : T(`Laat los: de groep van ${t.host || '?'}`, `Let go: ${t.host || '?'}’s group`));
+const trailText = t => (t.club
+  ? T(`${t.club} rijdt mee op jullie training en klok, met ${t.riders} op de fiets.`,
+    `${t.club} rides along on your workout and clock, with ${t.riders} on the bike.`)
+  : T(`De groep van ${t.host || '?'} rijdt mee op jullie training en klok, met ${t.riders} op de fiets.`,
+    `${t.host || '?'}’s group rides along on your workout and clock, with ${t.riders} on the bike.`));
+
+// The code of the group whose coach leads both.
+function followSheet() {
+  sheet(T('Rij mee met een andere groep', 'Ride along with another group'), (_, close) => {
+    const input = h('input', { class: 'code-in', maxlength: 24, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'ABCD',
+      'aria-label': T('Code van de andere groep', 'Code of the other group'),
+      oninput: () => {
+        const v = input.value.replace(/[^A-Za-z0-9-]/g, '');
+        input.value = /^[A-Za-z]{0,4}$/.test(v) ? v.toUpperCase() : v.toLowerCase();
+        input.classList.toggle('club', input.value.length > 4);
+        go.disabled = !/^[A-Z]{4}$/.test(input.value) && !validClub(input.value);
+      } });
+    const go = h('button', { type: 'submit', class: 'btn go wide', disabled: true }, T('Rij mee', 'Ride along'));
+    setTimeout(() => input.focus(), 50);
+    return h('form', { class: 'col', onsubmit: e => { e.preventDefault(); net.send({ t: 'follow', code: input.value }); close(); } },
+      h('p', {}, T('Typ de code van de groep die jullie meeneemt, of de naam van hun club. Hun coach bepaalt dan de training, de route en de start, '
+        + 'voor beide groepen; jullie blijven op je eigen weg en in je eigen gesprek.',
+      'Type the code of the group that takes you along, or their club’s name. Their coach then sets the workout, the route and the start, '
+        + 'for both groups; you stay on your own road and in your own call.')),
+      input, go);
+  });
+}
+
+// The room becomes the club's: a name that stays, and a link that always works.
+function clubSheet() {
+  sheet(T('Vaste clublink', 'Fixed club link'), (_, close) => {
+    const input = h('input', { class: 'text wide', maxlength: 24, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'wtc-de-waaier',
+      'aria-label': T('Naam van de club', 'Name of the club'),
+      oninput: () => { input.value = input.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); go.disabled = !validClub(input.value); } });
+    const go = h('button', { type: 'submit', class: 'btn go wide', disabled: true }, T('Maak de link', 'Make the link'));
+    setTimeout(() => input.focus(), 50);
+    return h('form', { class: 'col', onsubmit: e => { e.preventDefault(); net.send({ t: 'club', code: input.value }); close(); } },
+      h('p', {}, T('Geef jullie groep een naam van 6 tot 24 letters, cijfers of streepjes. De link blijft werken, elke week: '
+        + 'de groep blijft open als iedereen weg is, met het plan, de route en de coach.',
+      'Give your group a name of 6 to 24 letters, digits or dashes. The link keeps working, every week: '
+        + 'the group stays open when everyone has gone, with its plan, route and coach.')),
+      input,
+      // Rooms live in memory: only the clubs the admin names (CLUBS) come back after a restart.
+      h('p', { class: 'hint' }, T('De link werkt tot de server opnieuw opstart, of tot er acht weken niemand komt. '
+        + 'Moet hij altijd blijven? Vraag de beheerder van deze server hem vast te zetten.',
+      'The link works until the server restarts, or until nobody comes for eight weeks. Should it stay for good? Ask the admin of this server to make it fixed.')),
+      h('p', { class: 'hint' }, T('Wie de link heeft, kan meedoen. Kies een naam die niet zomaar te raden is, of zet de groep op slot als iedereen er is.',
+        'Whoever has the link can join. Pick a name that is not easy to guess, or lock the group once everyone is in.')),
+      go);
+  });
+}
+
+// The ride each week: a day and a time, in everyone's own time.
+function whenSheet(r) {
+  let w = r.when || { day: new Date().getDay(), min: 19 * 60 + 30 };
+  sheet(T('Wanneer rijden jullie?', 'When do you ride?'), (draw, close) => [
+    h('div', { class: 'field' }, h('b', {}, T('Dag', 'Day')),
+      stepper(T('Dag', 'Day'), weekday(w.day), x => { w = { ...w, day: (w.day + x + 7) % 7 }; draw(); })),
+    h('div', { class: 'field' }, h('b', {}, T('Tijd', 'Time')),
+      stepper(T('Tijd', 'Time'), clockOf(w.min), x => { w = { ...w, min: (w.min + x * 15 + 1440) % 1440 }; draw(); })),
+    h('p', { class: 'hint' }, T('Elke week. Iedereen ziet de volgende rit, en kan hem in zijn agenda zetten.',
+      'Every week. Everyone sees the next ride, and can put it in their calendar.')),
+    btn(T('Bewaar', 'Save'), () => { net.send({ t: 'when', when: w }); close(); }, { cls: 'go wide' }),
+    r.when && btn(T('Geen vaste tijd', 'No fixed time'), () => { net.send({ t: 'when', when: null }); close(); }, { cls: 'wide' }),
+  ]);
+}
+
+// The ride each week into one's own calendar: a file made here; nothing is sent.
+function toCalendar(r) {
+  const url = location.origin + linkOf(r.club);
+  const text = ics({ name: r.club, url, when: r.when, title: T(`Fietsen met ${r.club}`, `Riding with ${r.club}`),
+    text: T('Samen op de hometrainer, met Waaier:', 'Together on the home trainer, with Waaier:') });
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), download: r.club + '.ics', hidden: true });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// A second screen: a link with a key, for this rider alone; the same each
+// time the sheet opens, until a phone opens it (then the server sends a new
+// one), or a new one is asked, which ends the phone.
+function mateSheet() {
+  let key = '';
+  let redraw = null;
+  net.on('mate', m => { key = m.key; redraw?.(); });
+  net.send({ t: 'mate' });
+  sheet(T('Telefoon als tweede scherm', 'Phone as a second screen'), draw => {
+    redraw = draw;
+    const url = key && location.origin + net.path() + '?mate=' + key;
+    return [
+      h('p', {}, T('Open deze link op je telefoon. Die toont je vermogen, doel, cadans en hartslag groot, en zet het gesprek op deze laptop aan en uit. '
+        + 'Hij neemt geen plek in de groep in.',
+      'Open this link on your phone. It shows your power, target, cadence and heart rate large, and switches the call on this laptop on and off. '
+        + 'It takes no place in the group.')),
+      key ? h('p', { class: 'link-text' }, url) : h('p', { class: 'hint' }, T('Even wachten…', 'One moment…')),
+      key && btn(T('Deel link', 'Share link'), () => share(url, T('Mijn tweede scherm', 'My second screen')), { ic: 'share', cls: 'go wide' }),
+      h('p', { class: 'hint' }, T('Wie de link heeft, ziet je getallen en zet je microfoon en camera aan en uit: deel hem alleen met jezelf.',
+        'Whoever has the link sees your numbers and switches your microphone and camera: share it only with yourself.')),
+      key && btn(T('Nieuwe link', 'New link'), () => { key = ''; draw(); net.send({ t: 'mate', new: true }); }, { cls: 'wide quiet' }),
+      h('p', { class: 'hint' }, T('Een link werkt één keer: de telefoon die hem opent, blijft verbonden, en hier staat dan een nieuwe. Nieuwe link stopt die telefoon.',
+        'A link works once: the phone that opens it stays connected, and a new one shows here. New link stops that phone.')),
+    ];
+  });
+}
+
+async function share(url, text = T('Fiets je mee?', 'Coming for a ride?')) {
   if (navigator.share) {
     try {
-      await navigator.share({ title: 'Waaier', text: T('Fiets je mee?', 'Coming for a ride?'), url });
+      await navigator.share({ title: 'Waaier', text, url });
       return;
     } catch (e) { if (e.name === 'AbortError') return; }
   }

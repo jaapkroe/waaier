@@ -20,11 +20,15 @@ groep bestaat alleen in zijn geheugen: een lege groep sluit na 15 minuten,
 een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook alleen in
 zijn geheugen, verbindingen en verkeerde codes per IP-adres, die laatste 10
 minuten lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
-[zo lang] / bewaart niets.]
+[zo lang] / bewaart niets.] Je browser stuurt een willekeurig nummer mee,
+zodat je bij terugkomst je plek en je rol (host, coach) terugkrijgt en wie
+uit de groep is gezet er niet meer in komt; de groep houdt het vast zolang
+hij bestaat, de anderen zien het niet.
 
-**Je groep** ziet je naam, je FTP (en of die geschat is), je maximale
-hartslag en je kleur, en tijdens de rit je vermogen, trapfrequentie,
-hartslag, snelheid en waar je rijdt. Niet je gewicht. Iedereen in de groep
+**Je groep** ziet je naam, je FTP en je maximale hartslag (en of die geschat
+zijn), je drempelhartslag en je kleur, en tijdens de rit je vermogen,
+trapfrequentie, hartslag, snelheid, waar je rijdt en in een wedstrijd je
+tijden. Niet je gewicht. Iedereen in de groep
 ziet de route, ook een eigen GPX-bestand.
 
 **Bellen** is een keuze. Geluid en beeld gaan versleuteld (DTLS-SRTP)
@@ -76,11 +80,15 @@ only in its memory: an empty group closes after 15 minutes, a place is kept
 for 30 minutes. To limit abuse it counts, also only in its memory,
 connections and wrong codes per IP address, the latter for 10 minutes.
 [Our reverse proxy keeps IP addresses and the addresses asked for [for how
-long] / keeps nothing.]
+long] / keeps nothing.] Your browser sends a random number along, so that
+you get your place and your role (host, coach) back when you return, and who
+was put out of the group stays out; the group keeps it while it exists, the
+others do not see it.
 
-**Your group** sees your name, your FTP (and whether it is estimated), your
-maximum heart rate and your colour, and during the ride your power, cadence,
-heart rate, speed and where you ride. Not your weight. Everyone in the group
+**Your group** sees your name, your FTP and maximum heart rate (and whether
+they are estimated), your threshold heart rate and your colour, and during
+the ride your power, cadence, heart rate, speed, where you ride and in a race
+your times. Not your weight. Everyone in the group
 sees the route, a GPX file of your own too.
 
 **Calls** are a choice. Sound and video go encrypted (DTLS-SRTP) straight from

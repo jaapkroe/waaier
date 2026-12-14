@@ -3,9 +3,12 @@ import { sensors } from './ble/sensors.js';
 import { call } from './call.js';
 import { unpack } from './engine/route.js';
 import { net } from './net.js';
+import { leaderOf } from './engine/group.js';
+import { cheered, groupSheet, heard, hush, leadNote, shout } from './screens/coach.js';
 import { home } from './screens/home.js';
-import { lobby } from './screens/lobby.js';
+import { askers, awaySheet, clubs, lobby, waitSheet } from './screens/lobby.js';
 import { photosSheet, profileSheet, sensorSheet } from './screens/me.js';
+import { mateScreen } from './screens/mate.js';
 import { rideScreen } from './screens/ride.js';
 import { list, summary } from './screens/rides.js';
 import { Session, keep, profile } from './session.js';
@@ -16,7 +19,7 @@ import { T, lang, note, placeNote } from './ui.js';
 
 export const app = { screen: '', session: null, config: { offline: true }, roads: [], go, start, finish, open, refresh: () => shown?.refresh?.() };
 const root = document.getElementById('app');
-const SCREENS = { home, lobby, ride: rideScreen, summary, rides: list };
+const SCREENS = { home, lobby, ride: rideScreen, summary, rides: list, mate: mateScreen };
 let shown = null;
 
 // Every screen is made afresh: {el, refresh?, close?}.
@@ -30,8 +33,8 @@ function go(name, arg, { push = true } = {}) {
   root.replaceChildren(shown.el);
   root.scrollTop = 0;
   placeNote();
-  const url = net.code ? '/' + net.code : '/';
-  const path = app.config.offline ? location.href : url;
+  const url = net.path();
+  const path = app.config.offline ? location.href : url; // a second screen's key not in the address (net.paired)
   if (push && (history.state?.screen !== name || location.pathname !== url)) history.pushState({ screen: name }, '', path);
 }
 
@@ -44,6 +47,9 @@ addEventListener('popstate', () => {
     shown.leave();
   } else if (app.screen === 'lobby') {
     leaveRoom();
+  } else if (app.screen === 'mate') {
+    net.drop();
+    go('home', null, { push: false });
   } else {
     go('home', null, { push: false });
   }
@@ -66,8 +72,19 @@ function open(code) {
   net.join(code, profile());
 }
 
-// A ride alone, or the one the room has started.
+// A ride alone, or the one the room has started. Who leads it without a
+// trainer coaches from the side (app.sideline): no place on the road at
+// 0 W, but everyone's numbers. Only as it starts from the lobby: back after
+// a reload the trainer has yet to come back. A trainer that comes on in the
+// lobby puts them on the road again; on the bike a button does (ride.js).
 function start(solo, plan, route) {
+  const r = net.room;
+  if (!solo && r && was?.phase === 'lobby' && !sensors.ready && leaderOf(r) === net.you && !r.riders.find(x => x.id === net.you)?.watch
+    && r.riders.filter(x => x.watch).length < (app.config.watchers || 4)) {
+    app.sideline = true;
+    net.look(true);
+    net.profile(profile());
+  }
   app.session?.end();
   app.session = new Session({ solo, plan, route });
   go('ride');
@@ -80,8 +97,15 @@ async function finish() {
   lock?.release().catch(() => {});
   lock = null;
   const ride = await s.end().catch(() => null);
+  hush();
+  // My ride in a few numbers, for the group's overview after it.
+  if (ride && s.sum && net.room) net.send({ t: 'sum', s: s.sum });
   if (ride) go('summary', { ride, fresh: true });
-  else {
+  else if (s.watching && net.room) {
+    // Who watched has nothing to save: the group after the ride instead.
+    go('lobby');
+    if (net.room.phase !== 'ride') groupSheet(true);
+  } else {
     note(T('Te kort om te bewaren.', 'Too short to save.'));
     go(net.room ? 'lobby' : 'home');
   }
@@ -92,13 +116,25 @@ async function finish() {
 let rejoined = false; // the first state after a join says which ride runs
 net.on('joined', () => {
   document.getElementById('note').classList.remove('show');
+  if (net.mate) { go('mate'); return; }
   call.joined();
   net.profile(profile()); // a trainer may have come on meanwhile
+  // In the ride, back in another place: mine was freed meanwhile, or taken
+  // up on another screen. My roles come along, from the server.
+  const s = app.session;
+  if (s && !s.solo && s.you !== net.you) {
+    s.you = net.you;
+    note(T('Je plek was intussen vrijgegeven. Je rijdt verder als nieuwe rijder.', 'Your place was freed meanwhile. You ride on as a new rider.'), { ms: 8000 });
+  }
   rejoined = true;
   if (app.screen !== 'ride' && app.screen !== 'summary') go('lobby');
 });
+// My name, away: perhaps me, on a screen that is gone. Asked before I am in.
+net.on('away', m => { document.getElementById('note').classList.remove('show'); awaySheet('', m.away, ''); });
+net.on('wait', m => waitSheet(m.name));
 let was = null;
 net.on('room', () => {
+  if (net.mate) { shown?.refresh?.(); return; } // a second screen rides nothing itself
   const r = net.room;
   call.state(r);
   if (rejoined) { rejoined = false; app.session?.resend(); }
@@ -110,35 +146,86 @@ net.on('room', () => {
     finish();
   }
   if (!riding || app.session) was = { ride: r.ride, phase: r.phase };
+  // A club's room: its own address, and on the home screen next time.
+  if (r.club) {
+    if (location.pathname !== net.path() && !app.config.offline) history.replaceState(history.state, '', net.path());
+    clubs.keep(r);
+  }
+  askers(r, app.screen === 'ride');
+  leadNote(r);
   shown?.refresh?.();
 });
 // The route comes in a message of its own, before or after the state.
 const sameRoute = r => !r.routeV || r.routeV === net.routeV;
 net.on('route', () => {
-  if (net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) {
+  if (!net.mate && net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) {
     start(false, net.room.plan, unpack(net.route));
     was = { ride: net.room.ride, phase: 'ride' };
   }
   shown?.refresh?.();
 });
 net.on('rtc', m => call.rtc(m));
+// On the road the nearest change: who calls whom is looked at again.
+net.on('pack', () => { if (!net.mate && net.room?.phase === 'ride') call.state(net.room); });
+// Words: the coach's big on the screen, the riders' small; a thumbs-up.
+net.on('say', shout);
+net.on('chat', heard);
+net.on('cheer', cheered);
+// From my second screen: the call, here.
+net.on('remote', ({ op }) => {
+  if (op === 'call') {
+    if (!call.in && call.supported()) call.join();
+  } else if (op === 'hangup') call.hangup();
+  else if (call.in && !call.busy) call.toggle(op);
+  shown?.refresh?.();
+});
+// No, from the room, for one who stays in it.
+net.on('no', m => note({
+  taken: T('Die naam is al in gebruik, of kan niet. Kies een andere.', 'That name is taken, or cannot be. Pick another.'),
+  clubs: T('Er kan nu geen clublink meer bij: deze server heeft er genoeg, of er zijn er al veel van jouw netwerk.',
+    'No more club links can be made now: this server has enough, or many came from your network already.'),
+  unknown: T('Die groep bestaat niet (meer). Kijk de code na.', 'That group does not exist (any more). Check the code.'),
+  chain: T('Dat kan niet: die groep rijdt zelf al mee met een andere, of er rijdt een groep met jullie mee.',
+    'That cannot be: that group already rides along with another, or a group rides along with yours.'),
+  slow: T('Te veel verkeerde codes. Wacht even.', 'Too many wrong codes. Wait a while.'),
+  locked: T('Die groep is op slot: er kan geen groep meer meerijden.', 'That group is locked: no more groups can ride along.'),
+  full: T('Met die groep rijden al vier groepen mee: meer kan niet.', 'Four groups already ride along with that group: no more can.'),
+  refused: T('Die groep heeft jullie losgelaten: meerijden kan pas een volgende keer weer.', 'That group let you go: you can ride along again another time.'),
+  dropped: T('De groep waarmee jullie meereden, heeft jullie losgelaten: jullie rijden weer op jezelf.', 'The group you rode along with let you go: you ride on your own again.'),
+  talk: T('Even rustig: je stuurt veel berichten achter elkaar. Over een paar tellen kan het weer.', 'Easy: you send many messages in a row. In a few seconds you can again.'),
+}[m.code] || m.code, { ms: 6000, kind: 'bad' }));
 net.on('lost', () => note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.'), { ms: 6000, kind: 'bad' }));
-net.on('error', ({ code, was: inRoom }) => {
+net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
+  document.querySelectorAll('dialog').forEach(d => d.close()); // waiting for a yes, too
   note({
     unknown: T('Deze code bestaat niet (meer). Vraag je groep om een nieuwe.', 'That code does not exist (any more). Ask your group for a new one.'),
-    full: T('De groep is vol: 8 rijders is het maximum.', 'The group is full: 8 riders is the maximum.'),
+    full: T(`De groep is vol: ${max || 16} rijders is het maximum.`, `The group is full: ${max || 16} riders is the maximum.`),
+    locked: T('De groep is op slot: er kan niemand nieuw bij.', 'The group is locked: nobody new can join.'),
     slow: T('Te vaak een verkeerde code. Probeer het over 10 minuten weer.', 'Too many wrong codes. Try again in 10 minutes.'),
     elsewhere: T('Je rijdt nu mee op een ander scherm.', 'You joined on another screen.'),
+    out: T('Je bent uit deze groep gezet.', 'You were removed from this group.'),
+    refused: T('Dat mocht niet: de host of coach zei nee, of de plek is er niet meer.', 'Not this time: the host or coach said no, or the place is gone.'),
+    mate: T('Die link voor je tweede scherm werkt niet meer. Vraag een nieuwe op je laptop.',
+      'That link for your second screen no longer works. Ask for a new one on your laptop.'),
+    gone: T('Je tweede scherm is gestopt: je ging de groep uit, of vroeg een nieuwe link.',
+      'Your second screen has stopped: you left the group, or asked for a new link.'),
   }[code] || code, { ms: 6000, kind: 'bad' });
-  store.set('room', undefined);
   if (inRoom) call.hangup(false);
+  if (code === 'unknown') clubs.forget(room); // a club this server no longer has
   if (app.session && !app.session.solo) finish();
   else if (app.screen !== 'home') go('home');
+  // Full or locked: one of those away may be me, on another screen; or
+  // there is room to watch.
+  if ((away.length || watch) && app.screen === 'home') awaySheet(room, away, code, watch);
 });
 
 let ready = false;
 sensors.watch(() => {
-  if (sensors.ready !== ready) { ready = sensors.ready; if (net.room) net.profile(profile()); }
+  if (sensors.ready !== ready) {
+    ready = sensors.ready;
+    if (ready && app.sideline && !app.session) { app.sideline = false; net.look(false); }
+    if (net.room) net.profile(profile());
+  }
   shown?.refresh?.();
 });
 call.onchange(() => shown?.refresh?.());
@@ -174,8 +261,23 @@ fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(async 
     const ok = q === 'ok' && (await claim());
     note(ok ? T('Strava is gekoppeld.', 'Strava is connected.') : T('Koppelen met Strava is niet gelukt.', 'Connecting to Strava did not work.'), { kind: ok ? '' : 'bad' });
   }
+  // /ABCD is a room, /c/<name> a club's.
   const code = location.pathname.slice(1).toUpperCase();
-  if (/^[A-Z]{4}$/.test(code)) open(code);
+  const club = /^\/c\/([a-z0-9-]{6,24})\/?$/.exec(location.pathname)?.[1];
+  // ?host=: the key CLUBS gives a club's host, out of the address bar. The
+  // next join there tries it; this device keeps it for that club only once
+  // the server says it is right, so a link with a made-up key changes nothing.
+  const own = new URLSearchParams(location.search).get('host');
+  if (club && /^[a-z0-9]{16,64}$/i.test(own)) {
+    net.own(club, own.toLowerCase());
+    history.replaceState(history.state, '', location.pathname);
+  }
+  // ?mate=: this phone is the second screen of a rider on a laptop; or was,
+  // in this tab, before a reload.
+  const mate = new URLSearchParams(location.search).get('mate') || net.paired(club || code);
+  if (/^[0-9a-f]{32}$/.test(mate) && (club || /^[A-Z]{4}$/.test(code))) { note(T('Verbinden…', 'Connecting…'), { ms: 8000 }); net.pair(club || code, mate); }
+  else if (club) open(club);
+  else if (/^[A-Z]{4}$/.test(code)) open(code);
   else if (store.get('ask') === 'street' && c.photos) photosSheet();
   shown?.refresh?.();
 }).catch(() => shown?.refresh?.());

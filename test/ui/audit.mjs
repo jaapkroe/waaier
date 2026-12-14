@@ -15,6 +15,8 @@ const check = () => {
   const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const rgb = s => { const m = s.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 0]; return { c: m.slice(0, 3), a: m[3] ?? 1 }; };
   const name = e => `${e.tagName.toLowerCase()}.${e.className || ''} "${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30)}"`;
+  // The coach's screen scrolls: what lies beyond its edges is not there.
+  const box = e => { const r = e.getBoundingClientRect(); const c = e.closest('.cboard')?.getBoundingClientRect(); return c ? { left: r.left, right: r.right, top: Math.max(r.top, c.top), bottom: Math.min(r.bottom, c.bottom), width: r.width } : r; };
   if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('the page is wider than the screen');
   for (const e of top.querySelectorAll('button, a, input:not([hidden]), [role=switch]')) {
     const r = e.getBoundingClientRect();
@@ -27,8 +29,8 @@ const check = () => {
     if (!(e.getAttribute('aria-label') || e.textContent.trim() || e.placeholder || e.closest('label'))) bad.push(`no name ${name(e)}`);
     for (const o of top.querySelectorAll('button')) {
       if (o === e || o.contains(e) || e.contains(o) || o.closest('.faces') || e.closest('.faces') || e.closest('.sheet-head, .lobby-go') || o.closest('.sheet-head, .lobby-go')) continue;
-      const q = o.getBoundingClientRect();
-      if (q.width && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 2) bad.push(`${name(e)} overlaps ${name(o)}`);
+      const [p, q] = [box(e), box(o)];
+      if (q.width && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) bad.push(`${name(e)} overlaps ${name(o)}`);
     }
   }
   const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
@@ -65,8 +67,12 @@ const icu = (route, req) => route.fulfill(new URL(req.url()).pathname.endsWith('
 const b = await launch();
 let errors = [];
 for (const [size, [width, height]] of Object.entries(SIZES)) {
-  const r = await rider(b, 'Wilhelmina', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { width, height });
+  // A club she rides with, under Meedoen on the home screen.
+  const r = await rider(b, 'Wilhelmina', { ftp: 260, kg: 75, color: 0, maxhr: 188 }, { width, height, set: { clubs: [{ name: 'wtc-de-waaier', when: { day: 4, min: 1170 } }] } });
   const { page } = r;
+  // Each size a home of its own, as one network (an IPv4 /24) names at most
+  // five clubs: the server takes the address a proxy on this machine names.
+  await r.ctx.setExtraHTTPHeaders({ 'X-Forwarded-For': `10.0.${Object.keys(SIZES).indexOf(size) + 1}.1` });
   page.on('dialog', d => d.accept());
   const look = async (p, screen) => {
     await sleep(350);
@@ -156,6 +162,33 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // others' tiles to tap for what their % is.
   const joined = friends[1].page;
   await joined.setViewportSize({ width, height }); await look(joined, 'lobby-joined');
+  // The group made the club's: its name, and when it rides.
+  await tap('Maak er een vaste clublink van'); await page.getByRole('textbox', { name: 'Naam van de club' }).fill('club-' + size); await see('club');
+  await tap('Maak de link'); await page.waitForSelector('.code.club');
+  await tap('Kies een vaste tijd'); await see('when'); await tap('Bewaar');
+  await tap('Rij mee met een andere groep'); await see('follow'); await page.keyboard.press('Escape');
+  // Open: under Meedoen on the next size's home screen.
+  await page.getByRole('switch', { name: /Open rit/ }).click();
+  await page.getByRole('button', { name: 'In je agenda' }).waitFor(); await see('club-lobby');
+  // Her phone as a second screen, beside her laptop.
+  await tap('Telefoon als tweede scherm'); await page.locator('dialog .link-text').waitFor(); await see('mate-sheet');
+  const link = new URL(await page.textContent('dialog .link-text')); await page.keyboard.press('Escape');
+  const mate = await rider(b, 'Wilhelmina', { ftp: 260, color: 0 }, { path: link.pathname.slice(1) + link.search, width, height });
+  await mate.page.getByRole('heading', { name: 'Tweede scherm' }).waitFor(); await look(mate.page, 'mate');
+  // What the host can do about a rider: the roles, the place, out.
+  await page.locator('.rider', { hasText: 'Christiaan' }).click(); await see('seat');
+  await tap('Uit de groep zetten'); await see('kick'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  // A screen gone: its rider, on another, asks for the place, and the host says yes.
+  await friends[3].ctx.close();
+  await page.waitForFunction(() => document.querySelectorAll('.rider.away').length === 1);
+  const again = await rider(b, 'Johannes', { ftp: 220, color: 5 }, { path: code, width, height });
+  const asks = again.page.getByRole('dialog', { name: 'Reed je al mee?' });
+  await asks.waitFor(); await look(again.page, 'away');
+  await asks.getByRole('button', { name: 'Johannes', exact: true }).click();
+  await again.page.getByRole('dialog', { name: 'Even wachten' }).waitFor(); await look(again.page, 'wait');
+  await page.getByRole('dialog', { name: 'Verder op een ander scherm?' }).waitFor(); await see('ask');
+  await tap('Ja, dat is Johannes'); await again.page.waitForSelector('.lobby');
+  friends[3] = again;
   // Two in the call, and the safety code they compare; then off again.
   await tap(/Bel mee/); await friends[0].page.getByRole('button', { name: /Bel mee/ }).click();
   await page.getByRole('button', { name: 'Vergelijk de veiligheidscode' }).waitFor({ timeout: 20000 });
@@ -164,15 +197,47 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.getByRole('radio', { name: 'Training' }).click(); await sleep(200);
   await tap(/Wijzig/); await tap(/^Sweetspot 3×10/);
   await tap(/Start de rit/); await sleep(7500); await see('group-coach');
+  await look(mate.page, 'mate-ride');
+  await tap('Niveau van Christiaan aanpassen'); await see('ride-rider'); await page.keyboard.press('Escape');
   // The first interval, its count; the rest after it, the count of those
   // done and my average.
   await tap('Volgende stap'); await page.locator('.rep:not(.off)').waitFor({ timeout: 10000 }); await see('group-coach-interval');
   await tap('Volgende stap'); await page.locator('.rep.off').waitFor({ timeout: 10000 });
   await page.locator('.step .avg').waitFor({ timeout: 10000 }); await see('group-coach-rest');
   await look(joined, 'group-rider');
-  await joined.getByRole('button', { name: /^Wilhelmina\b.*tik voor wat de cijfers zeggen$/ }).click(); await look(joined, 'tile-pct');
-  errors = errors.concat(r.errors, ...friends.map(f => f.errors));
-  for (const f of [...friends, r]) await f.ctx.close();
+  await joined.getByRole('button', { name: 'Wilhelmina: duim omhoog, beeld en uitleg' }).click();
+  await joined.getByRole('button', { name: 'Uitleg: % van je FTP' }).click(); await look(joined, 'tile-pct');
+  await joined.keyboard.press('Escape'); await joined.keyboard.press('Escape');
+  // In the ride, someone asks for the place of one who is away: no sheet, the tile says it.
+  await friends[2].ctx.close();
+  await page.waitForSelector('.faces .tile.away');
+  const asker = await rider(b, 'Marieke', { ftp: 220, color: 4 }, { path: code, width: 320, height: 300 });
+  await asker.page.getByRole('dialog', { name: 'Reed je al mee?' }).getByRole('button', { name: 'Marieke', exact: true }).click();
+  await page.waitForSelector('.faces .tile.asked'); await see('ride-ask');
+  await page.locator('.faces .tile.asked').click(); await see('ride-ask-sheet');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Nee', exact: true }).click();
+  friends[2] = asker;
+  // The coach's screen, her word big on every screen, the messages; a
+  // rider's own level, and another rider's tile.
+  const jo = friends[3].page;
+  await tap('Coachscherm'); await see('coach-board');
+  await tap('Aan iedereen'); await see('say'); await tap('Sprint!');
+  await jo.locator('.shout.show').waitFor(); await look(jo, 'shout');
+  await tap('Rijscherm');
+  await tap('Berichten'); await see('chat'); await page.keyboard.press('Escape');
+  await jo.getByRole('button', { name: 'Mijn eigen niveau: meer' }).waitFor(); await look(jo, 'ride-own');
+  await jo.locator('.faces .tile[aria-label^="Wilhelmina"]').click(); await look(jo, 'rider-bits'); await jo.keyboard.press('Escape');
+  // After the ride, the group's numbers side by side; and who leads, for the others.
+  await page.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (!samples.length) await new Promise(r => setTimeout(r, 200)); while (samples.length < 40) samples.push([...samples.at(-1)]); });
+  await tap('Stop', { exact: true }); await tap('Stop de rit voor iedereen');
+  await tap('De groep na de rit'); await page.locator('dialog .gsum').waitFor(); await see('group-after'); await page.keyboard.press('Escape');
+  await jo.waitForSelector('.lobby'); await jo.getByRole('button', { name: /Geen coach/ }).click(); await look(jo, 'lead');
+  // One put out, and who may come back.
+  await tap('Terug'); await page.waitForSelector('.lobby');
+  await page.locator('.rider', { hasText: 'Christiaan' }).click(); await tap('Uit de groep zetten'); await tap('Ja, zet Christiaan eruit');
+  await page.getByRole('button', { name: 'Christiaan mag terug' }).waitFor(); await see('out');
+  errors = errors.concat(r.errors, mate.errors, ...friends.map(f => f.errors));
+  for (const f of [...friends, mate, r]) await f.ctx.close();
 
   // Safari on an iPhone: no Bluetooth, the app step by step; or, where
   // the server has no link to it, what to do.

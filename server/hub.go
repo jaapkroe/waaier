@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -9,9 +10,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -21,30 +24,78 @@ import (
 
 const (
 	maxRooms    = 300
-	maxRiders   = 8         // a call is a connection between every two
-	maxMessage  = 400 << 10 // a long GPX route is the largest
-	maxConnsIP  = 24
+	maxClubs    = 50               // club rooms stay when empty, so not too many
+	clubsIP     = 5                // ... and one network (netOf: an IPv4 /24, an IPv6 /48) names at most this many of them
+	defRiders   = 16               // riders to a room, unless MAX_RIDERS says otherwise,
+	mostRiders  = 24               // ... up to this: the call connects each to at most 8 (call.js)
+	maxWatchers = 4                // who watch or coach, without a place on the road
+	maxMessage  = 400 << 10        // a long GPX route is the largest
+	maxConnsIP  = 64               // a club in one hall shares one address: 24 riders, each with a second screen, watchers and a tab or two
+	maxListed   = 30               // open rides on the list (hub.list),
+	listFor     = time.Second      // ... made at most once in this long, however many ask
 	msgRate     = 30               // messages a second, for one connection
 	missesPer   = 10 * time.Minute // wrong codes are counted over this long
-	maxMisses   = 25               // ... and this many is guessing
+	maxMisses   = 25               // ... and this many is guessing,
+	wideMisses  = 100              // ... or this many from one IPv6 /48 (wide), a home's or a hoster's
 	codeLetters = "ABCDEFGHJKLMNPRSTUVWXYZ"
 )
 
-// hub holds the rooms, and how often an address is here.
+// hub holds the rooms, and how often an address is here: an IPv6 address
+// counts by its /64 (netOf), and for some limits by its /48 too (wide).
 type hub struct {
 	cfg    config
 	mu     sync.Mutex
-	rooms  map[string]*room
+	rooms  map[string]*room // by code, and a club's by its name too
+	clubs  int
+	namers map[string]string // a club named in the app: the address it was named from
 	conns  map[string]int
 	misses map[string][]time.Time
+	tidied time.Time // misses, of addresses that went, last let go
+
+	lmu     sync.Mutex // the list of open rides, as last made (list): taken before a room's lock
+	listAt  time.Time
+	listed  []map[string]any
+	listFor time.Duration
 }
 
 func newHub(cfg config) *hub {
-	return &hub{cfg: cfg, rooms: map[string]*room{}, conns: map[string]int{}, misses: map[string][]time.Time{}}
+	if cfg.Riders == 0 {
+		cfg.Riders = defRiders
+	}
+	h := &hub{cfg: cfg, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, misses: map[string][]time.Time{}, listFor: listFor}
+	// The clubs of CLUBS are there from the start, asleep until someone
+	// comes, and stay; as many as there may be clubs.
+	for _, c := range cfg.Clubs {
+		if h.rooms[c.name] != nil {
+			continue
+		}
+		if h.clubs >= maxClubs {
+			log.Printf("CLUBS: more than %d clubs; %s left out", maxClubs, c.name)
+			continue
+		}
+		r := newRoom(h, h.fresh())
+		r.club, r.when, r.idle, r.fixed, r.ownKey = c.name, c.when, true, true, c.key
+		h.rooms[r.code], h.rooms[c.name] = r, r
+		h.clubs++
+	}
+	return h
 }
 
 func validCode(s string) bool {
 	return len(s) == 4 && strings.Trim(s, codeLetters) == ""
+}
+
+// validClub: a club's name, 6 to 24 small letters, digits and dashes.
+func validClub(s string) bool {
+	return len(s) >= 6 && len(s) <= 24 && strings.Trim(s, "abcdefghijklmnopqrstuvwxyz0123456789-") == ""
+}
+
+// norm: a code as typed (ABCD, in any case) or a club's name, as it is kept.
+func norm(code string) string {
+	if len(code) > 4 {
+		return strings.ToLower(code)
+	}
+	return strings.ToUpper(code)
 }
 
 func randomHex(n int) string {
@@ -55,11 +106,20 @@ func randomHex(n int) string {
 
 // create makes a room with a code nobody has.
 func (h *hub) create() *room {
+	h.sweep(time.Now())
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.rooms) >= maxRooms {
+	if len(h.rooms)-h.clubs >= maxRooms {
 		return nil
 	}
+	r := newRoom(h, h.fresh())
+	h.rooms[r.code] = r
+	go r.run()
+	return r
+}
+
+// fresh: a code nobody has.
+func (h *hub) fresh() string {
 	for {
 		b := make([]byte, 4)
 		rand.Read(b)
@@ -67,12 +127,94 @@ func (h *hub) create() *room {
 			b[i] = codeLetters[int(b[i])%len(codeLetters)]
 		}
 		if code := string(b); h.rooms[code] == nil {
-			r := newRoom(h, code)
-			h.rooms[code] = r
-			go r.run()
-			return r
+			return code
 		}
 	}
+}
+
+// name: a room becomes a club's, found by its name as well as its code.
+// Else why not, for the app: "taken", the name is (or is no name), or
+// "clubs", there are clubs enough, on the server or named from this address.
+func (h *hub) name(r *room, name, ip string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !validClub(name) || h.rooms[name] != nil {
+		return "taken"
+	}
+	n := 0
+	for _, by := range h.namers {
+		if netOf(by, 24, 48) == netOf(ip, 24, 48) {
+			n++
+		}
+	}
+	if h.clubs >= maxClubs || n >= clubsIP {
+		return "clubs"
+	}
+	h.rooms[name] = r
+	h.namers[name] = ip
+	h.clubs++
+	return ""
+}
+
+// sweep: a club named in the app that has slept for clubSleep, nobody
+// coming, goes, and its name is free again; those of CLUBS stay. Each room
+// is looked at under its own lock, before the hub's.
+func (h *hub) sweep(now time.Time) {
+	h.mu.Lock()
+	var clubs []*room
+	for k, r := range h.rooms {
+		if k != r.code {
+			clubs = append(clubs, r)
+		}
+	}
+	h.mu.Unlock()
+	for _, r := range clubs {
+		r.mu.Lock()
+		if r.idle && !r.fixed && now.Sub(r.empty) > clubSleep {
+			r.idle = false
+			r.closed.Store(true) // who follows it goes their own way; who just found it, finds nothing
+			h.mu.Lock()
+			delete(h.rooms, r.code)
+			delete(h.rooms, r.club)
+			delete(h.namers, r.club)
+			h.clubs--
+			h.mu.Unlock()
+		}
+		r.mu.Unlock()
+	}
+}
+
+// list: the open rides, most riders first; made again only after listFor,
+// as every home screen asks for it, and anyone may ask often. The rooms are
+// copied out first: a room's lock comes before the hub's, never after.
+func (h *hub) list() []map[string]any {
+	out := []map[string]any{}
+	if h.cfg.NoOpen {
+		return out
+	}
+	h.lmu.Lock()
+	defer h.lmu.Unlock()
+	if time.Since(h.listAt) < h.listFor {
+		return h.listed
+	}
+	h.mu.Lock()
+	rooms := make([]*room, 0, len(h.rooms))
+	for k, r := range h.rooms {
+		if k == r.code { // a club's is there under its name too
+			rooms = append(rooms, r)
+		}
+	}
+	h.mu.Unlock()
+	for _, r := range rooms {
+		if e := r.listed(); e != nil {
+			out = append(out, e)
+		}
+	}
+	slices.SortFunc(out, func(a, b map[string]any) int {
+		return cmp.Or(cmp.Compare(b["riders"].(int), a["riders"].(int)), cmp.Compare(a["code"].(string), b["code"].(string)))
+	})
+	h.listed, h.listAt = out[:min(len(out), maxListed)], time.Now()
+	return h.listed
 }
 
 func (h *hub) find(code string) *room {
@@ -87,28 +229,79 @@ func (h *hub) drop(r *room) {
 	delete(h.rooms, r.code)
 }
 
-// missed counts a wrong code; guessing says the address had too many.
+// missed counts a wrong code, of the address and of its /48 (wide); guessing
+// says either had too many. Only the last of each count, and those of
+// addresses that went are let go once a minute, or they would be kept for good.
 func (h *hub) missed(ip string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.misses[ip] = append(h.misses[ip], time.Now())
+	now := time.Now()
+	keep := func(k string, most int) {
+		m := append(h.misses[k], now)
+		h.misses[k] = m[max(0, len(m)-most):]
+	}
+	keep(ip, maxMisses)
+	if w := wide(ip); w != ip {
+		keep(w, wideMisses)
+	}
+	if now.Sub(h.tidied) < time.Minute {
+		return
+	}
+	h.tidied = now
+	for k, m := range h.misses {
+		if now.Sub(m[len(m)-1]) > missesPer {
+			delete(h.misses, k)
+		}
+	}
 }
+
+// netOf: what the limits count as one address. An IPv6 address by its
+// first v6 bits: its /64, which one home or phone has to itself, so that it
+// cannot take a new one for each try, or its /48, which a home or a hoster
+// may have whole; an IPv4 address by its first v4 bits (32: itself).
+func netOf(ip string, v4, v6 int) string {
+	a, err := netip.ParseAddr(ip)
+	if p, e := netip.ParsePrefix(ip); err != nil && e == nil {
+		a, err = p.Addr(), nil
+	}
+	if err != nil {
+		return ip
+	}
+	bits := v6
+	if a = a.Unmap(); a.Is4() {
+		bits = v4
+	}
+	if bits >= a.BitLen() {
+		return a.String()
+	}
+	p, _ := a.Prefix(bits)
+	return p.String()
+}
+
+// wide: the network of an address that the wrong codes are counted for too:
+// of IPv6 its /48, with 65536 /64s in it; of IPv4 the address itself.
+func wide(ip string) string { return netOf(ip, 32, 48) }
 
 func (h *hub) guessing(ip string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	recent := h.misses[ip][:0]
-	for _, t := range h.misses[ip] {
+	return h.recent(ip) >= maxMisses || h.recent(wide(ip)) >= wideMisses
+}
+
+// recent: the wrong codes of an address or network in the last missesPer.
+func (h *hub) recent(k string) int {
+	recent := h.misses[k][:0]
+	for _, t := range h.misses[k] {
 		if time.Since(t) < missesPer {
 			recent = append(recent, t)
 		}
 	}
 	if len(recent) == 0 {
-		delete(h.misses, ip)
-		return false
+		delete(h.misses, k)
+		return 0
 	}
-	h.misses[ip] = recent
-	return len(recent) >= maxMisses
+	h.misses[k] = recent
+	return len(recent)
 }
 
 // ice are the servers that help two browsers find each other: the STUN
@@ -182,10 +375,12 @@ type client struct {
 	quit  context.CancelFunc
 	room  *room  // set by the reader alone
 	rider *rider // ...
+	asked *room  // ... where it asks for a place (join as)
+	mate  *rider // ... a second screen: of this rider (mate.go)
 }
 
 func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
-	ip := h.clientIP(r)
+	ip := netOf(h.clientIP(r), 32, 64)
 	h.mu.Lock()
 	full := h.conns[ip] >= maxConnsIP
 	if !full {
@@ -214,6 +409,9 @@ func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
 	c.read(ctx)
 	if c.room != nil {
 		c.room.gone(c)
+	}
+	if c.asked != nil {
+		c.asked.unask(c)
 	}
 	cancel()
 	conn.CloseNow()

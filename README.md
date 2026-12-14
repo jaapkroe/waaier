@@ -7,11 +7,38 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/home.png" width="190" alt="Home: a signpost on a red cycle path"> | <img src="docs/screenshots/training.png" width="190" alt="A workout with three riders"> | <img src="docs/screenshots/route.png" width="420" alt="Riding a route with two others"> |
 
-- **Together**: start a group, share the link, up to 8 riders. Sound and video
-  go straight from device to device, end-to-end encrypted, with a safety code
-  to compare.
-- **A coach**: makes it harder or easier for everyone or for one rider, goes
-  to the next step, sets a cadence, caps the heart rate. The coach need not ride.
+- **Together**: start a group, share the link, up to 16 riders, and four who
+  watch or coach without riding. Sound and video go straight from device to
+  device, end-to-end encrypted, with a safety code to compare; in a large
+  group each phone calls at most 8 others: the coach and the nearest on the
+  road.
+- **A coach**: makes it harder or easier for everyone or for one rider (before
+  the start too, and it stays from ride to ride), goes to the next step, sets
+  a cadence, caps the heart rate. Sees each rider's FTP, and whether it is a
+  guess. The coach need not ride: who leads without a trainer coaches from
+  the side, and can ride along once one is connected.
+- **The coach's screen**: each rider in a row with watts and share of FTP
+  over 3 s, their own target and whether they are on it, cadence, heart rate
+  and level; the coach's word or a countdown big on every screen, to all or
+  to one. Riders give a thumbs-up, send a short word, and set their own level
+  a little up or down, as far as the coach allows. After the ride, everyone's
+  numbers side by side: time, distance, share of FTP, heart rate, time on
+  target and in each zone; the watts and a file for a spreadsheet for who leads.
+- **Clubs**: a fixed link, `/c/<name>`, that works every week; the group
+  stays open with its plan, route and coach, shows the next ride and puts
+  it in your calendar. One made in the app lasts until the server restarts;
+  `CLUBS` keeps one for good, with a key for its host (`host=`, see
+  `deploy/waaier.env.example`).
+- **Two groups, one coach**: a group rides along with another: one workout,
+  one start, one clock, led by that group's coach; each its own road and call.
+- **A second screen**: a phone beside your laptop shows your watts, target,
+  cadence and heart rate large, and switches the call on the laptop.
+- **Open rides**: a host can list the group for everyone on the server, under
+  Join in on the home screen, to join without a code; off by default, and
+  `OPEN_RIDES=off` turns it off for the server.
+- **Places and roles**: who drops out comes back to their place and role,
+  also on another screen when a phone dies. The host or coach hands a role
+  over, frees a place, puts someone out, or locks the group.
 - **Your own watts**: workouts go by your FTP; until you set it, a guess
   from your level and weight, marked as one. The FTP test (a ramp) goes on
   until you cannot. Your heart rate from your maximum, your age or your

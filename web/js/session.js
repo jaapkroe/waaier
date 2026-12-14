@@ -2,6 +2,7 @@
 // trainer's orders and the recording.
 import { sensors } from './ble/sensors.js';
 import { Company, companyEffort, lastMinute, pickRiders } from './engine/company.js';
+import { OnTarget, sumOf } from './engine/group.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE } from './engine/physics.js';
 import { Splits, Trail, finishLine, record, result, roadKey, segments } from './engine/race.js';
@@ -25,8 +26,21 @@ export const gearOf = g => 1.12 ** g;
 export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg);
 export const myMaxHr = () => me.maxhr || (me.age ? W.tanaka(me.age) : 185);
 export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
-// est: the FTP is a guess, for the coach and the others to know.
-export const profile = () => ({ name: me.name || '?', ftp: myFtp(), est: !me.ftp, maxhr: myMaxHr(), color: me.color, ready: sensors.ready });
+// est, hrest: the FTP, the maximum heart rate is a guess, for the coach and
+// the others to know; the threshold heart rate for a ceiling of it; watch:
+// no place on the road.
+export const profile = () => ({ name: me.name || '?', ftp: myFtp(), est: !me.ftp, maxhr: myMaxHr(), lthr: myLthr(), color: me.color, ready: sensors.ready,
+  ...(me.maxhr ? {} : { hrest: true }), ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
+// My own level in a group's workout, a little above or below the coach's,
+// as far as the coach allows: in this room only. The tab keeps it, as it
+// keeps its place, so a reload in the ride keeps it too.
+let own = (() => { try { return JSON.parse(sessionStorage.getItem('waaier.own')) || { code: '', x: 1 }; } catch { return { code: '', x: 1 }; } })();
+export const myOwn = () => (own.code && own.code === net.code ? own.x : 1);
+export const setOwn = x => {
+  own = { code: net.code, x };
+  try { sessionStorage.setItem('waaier.own', JSON.stringify(own)); } catch { /* not kept */ }
+  net.profile(profile());
+};
 
 export class Session {
   // plan: {workout, route, even, together, bots}; route: unpacked, or null for the open road.
@@ -62,16 +76,20 @@ export class Session {
     this.records = []; // each time of mine, and what it was in the book: {id, secs, was, pr, end: a lap to the end of a road}
     this.news = [];    // ... for the screen to say
     this.trails = new Map(); // id: where each one was when, for the gaps
+    // Where this place was before a reload: not another tab's, in the same
+    // ride (an older app's says no place).
     const live = store.get('live');
-    const again = live && !solo && live.code === net.code && live.ride === this.rideNo;
+    const again = live && !solo && live.code === net.code && live.ride === this.rideNo && (live.you || net.you) === net.you;
     // For after the ride: the heart's zones of what was known now, and the
     // intervals as counted on the bike.
     this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), est: !me.ftp, kg: me.kg, name: this.title(), road: route?.name || '',
       code: solo ? '' : net.code, maxhr: myMaxHr(), lthr: me.lthr || 0, ...(me.maxhr || me.lthr ? {} : { hrEst: true }),
       ...(this.reps.length ? { reps: this.reps } : {}) });
     this.ride = new Ride({ ftp: myFtp(), kg: me.kg, even: !!plan.even, together: true, d: null });
-    this.from = again ? live.d : 0; // where the app was before it was reloaded
+    this.from = again ? live.d : solo ? 0 : net.from; // where the app was before it was reloaded, or the place taken over
+    net.from = 0;
     if (again) Object.assign(this, { leadSecs: live.lead || 0, times: live.times || {}, records: live.records || [] });
+    this.hit = new OnTarget(again ? live.on : 0, again ? live.aimed : 0); // time on target, for the group's overview
     // A test is watched from the start, the countdown too: who comes in
     // past its first stairs missed them.
     if (this.test) this.watch = new W.RampWatch(this.workout, this.clock, this.now(), { joined: !again });
@@ -88,7 +106,10 @@ export class Session {
   get wait() { return Math.max(0, (this.begins - this.now()) / 1000); }
   get since() { return (this.now() - this.begins) / 1000; }
   get elapsed() { return W.elapsed(this.clock, this.now()); }
-  get leads() { const r = this.room; return r.coach ? r.coach === this.you : r.host === this.you; }
+  // A group that rides along with another is led by that one's coach.
+  get leads() { const r = this.room; return !r.follows && (r.coach ? r.coach === this.you : r.host === this.you); }
+  // Watching, without a bike: a coach who does not ride, say. No rider of my own.
+  get watching() { return !this.solo && !!this.room?.riders.find(r => r.id === this.you)?.watch; }
   // Not in a step without a target: the trainer lets go, as on the road.
   get erg() { return !!this.workout && me.erg && sensors.controls && !W.loose(W.at(this.workout, this.elapsed).step); }
   // Virtual gears: where the trainer follows the road, and one does.
@@ -127,10 +148,13 @@ export class Session {
     };
   }
 
-  // My watts for a share of FTP as things are now: the levels, the guard.
+  // My own level on top of the coach's, as the server allows it; not in a test.
+  get own() { return this.test || this.solo ? 1 : this.room.riders.find(r => r.id === this.you)?.own || 1; }
+
+  // My watts for a share of FTP as things are now: the levels, mine too, the guard.
   wattsAt(p) {
     const c = this.clock;
-    return W.watts(myFtp(), p, { level: c.level, adj: c.adj?.[this.you] || 1, guard: this.hr.x, map: this.test ? 0 : me.map });
+    return W.watts(myFtp(), p, { level: c.level, adj: (c.adj?.[this.you] || 1) * this.own, guard: this.hr.x, map: this.test ? 0 : me.map });
   }
 
   // ---------- riding ----------
@@ -153,12 +177,12 @@ export class Session {
   // the back of the group. False until we know where they are.
   #place() {
     if (this.ride.d != null) return true;
-    if (!this.solo && this.room.riders.length > 1 && !this.others.length && this.wait === 0 && this.now() - this.begins > 1500) {
+    if (!this.solo && this.room.riders.filter(r => !r.watch).length > 1 && !this.others.length && this.wait === 0 && this.now() - this.begins > 1500) {
       this.looked = (this.looked || 0) + 1;
       if (this.looked < 30) return false;
     }
     const riding = this.others.filter(o => o.d > 60);
-    const line = this.room.riders.filter(r => !r.bot);
+    const line = this.room.riders.filter(r => !r.bot && !r.watch);
     const i = Math.max(0, line.findIndex(r => r.id === this.you));
     this.ride.d = this.company ? 7.7 : riding.length ? Math.max(this.from, Math.min(...riding.map(o => o.d)) - 3) : this.from || 8 + (line.length - 1 - i) * 2.3;
     const timer = d => (this.workout ? null : new Splits(this.route, { finish: this.finish, segs: this.segs, start: { d, t: this.since } }));
@@ -200,12 +224,18 @@ export class Session {
   // Everyone in the race as the screen shows it: me and who rides on the
   // road, and who has finished and rides no more: [{id, d, speed, name,
   // color, est, times, fin, trail, me}].
+  // Who watches rides in no race; a place that went in it, freed or off the
+  // road, is still in it with its times (the room's done), also as a watcher
+  // under the same id. Put out, or on another screen, the room is gone: the
+  // ride ends with the one last seen.
   get racers() {
     const r = this.ride;
-    const on = [{ id: this.you, d: r.d ?? 0, speed: r.speed, me: true }, ...this.others.filter(o => o.v > 0.5 || o.d > 30)];
-    const gone = this.room.riders.filter(x => x.times?.fin > 0 && !on.some(o => o.id === x.id)).map(x => ({ id: x.id, d: this.finish, speed: 0 }));
+    const room = this.room || this.seenRoom;
+    const all = [...room.riders.filter(x => !x.watch), ...(room.done || [])];
+    const on = [...(this.watching ? [] : [{ id: this.you, d: r.d ?? 0, speed: r.speed, me: true }]), ...this.others.filter(o => o.v > 0.5 || o.d > 30)];
+    const gone = all.filter(x => x.times?.fin > 0 && !on.some(o => o.id === x.id)).map(x => ({ id: x.id, d: this.finish, speed: 0 }));
     return [...on, ...gone].map(o => {
-      const x = this.room.riders.find(y => y.id === o.id);
+      const x = all.find(y => y.id === o.id);
       const times = o.me ? { ...x?.times, ...this.times } : x?.times || {};
       return { ...o, name: x?.name || '?', color: x?.color, est: !!x?.est, times, fin: times.fin || 0, trail: this.trails.get(o.id) };
     });
@@ -225,8 +255,10 @@ export class Session {
     let dt = Math.min(5, (t - this.last) / 1000);
     this.last = t;
     if (!this.room) return;
+    this.seenRoom = this.room;
     if (this.wait > 0) return;
     this.others = this.#seen(dt);
+    if (this.watching) return;
     if (!this.#place()) return;
     const s = sensors.now();
     const riding = this.rec.samples.length;
@@ -249,16 +281,17 @@ export class Session {
       if (!this.trails.has(o.id)) this.trails.set(o.id, new Trail());
       this.trails.get(o.id).add(o.d, t1);
     }
-    for (const e of this.splits?.step(d0, this.ride.d, t0, t1) || []) this.#timed(e);
+    if (!this.watching) for (const e of this.splits?.step(d0, this.ride.d, t0, t1) || []) this.#timed(e);
     this.company?.bots.forEach((b, i) => { for (const e of this.botSplits[i]?.step(bots[i], b.ride.d, t0, t1) || []) this.#botTimed(b.id, e); });
     this.secs += (t - (this.lastSec || t)) / 1000;
     this.lastSec = t;
     while (this.secs >= 1) { this.secs -= 1; this.#second(s); }
-    if (!this.solo && t - (this.told || 0) > 240) {
+    // Where I am and what I do, my target too, for the coach; not who watches.
+    if (!this.solo && t - (this.told || 0) > 240 && !this.room.riders.find(r => r.id === this.you)?.watch) {
       this.told = t;
       const r = this.ride;
       net.send({ t: 'pos', p: [round(r.d, 2), round(r.v, 2), round(r.speed, 2), Math.round(s.power || 0), Math.round(s.cadence || 0),
-        Math.round(s.hr || 0), (r.off ? 1 : 0) | (r.passing ? 2 : 0)] });
+        Math.round(s.hr || 0), (r.off ? 1 : 0) | (r.passing ? 2 : 0), this.aim || 0] });
     }
   }
 
@@ -266,7 +299,9 @@ export class Session {
 
   #second(s) {
     const goal = this.target();
+    this.aim = Math.round(goal.watts);
     this.hr.tick(s.hr, goal.hr);
+    this.hit.tick(s.power, this.clock.run && goal.at && !goal.at.done ? goal.watts : 0);
     const effort = (s.power || 0) / myFtp();
     if (effort || this.avg !== null) this.avg = lastMinute(this.avg, effort, (this.felt = (this.felt || 0) + 1));
     const ease = this.ease.tick(s.cadence);
@@ -315,7 +350,8 @@ export class Session {
     if (sensors.demo) this.rec.meta.demo = true;
     if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d)), ...plan });
     if (this.rec.samples.length % 10 === 9) {
-      store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, times: this.times, records: this.records });
+      store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, you: this.you,
+        on: this.hit.on, aimed: this.hit.aimed, times: this.times, records: this.records });
     }
   }
 
@@ -329,9 +365,14 @@ export class Session {
     clearInterval(this.timer);
     sensors.drive({ grade: 0, kg: me.kg, cf: 1 });
     const test = this.test || !!this.why ? { test: true, ...(this.testOff ? { off: this.testOff } : {}), ...(this.watch?.top ? { top: true } : {}) } : {};
+    // My ride in a few numbers for the group's overview (main.js sends it).
+    if (!this.solo && this.rec.samples.length) {
+      this.sum = sumOf(this.rec.samples, stats(this.rec.samples, this.rec.meta.ftp),
+        { ftp: this.rec.meta.ftp, maxhr: myMaxHr(), lthr: me.lthr || 0, on: this.hit.on, aimed: this.hit.aimed });
+    }
     const race = this.race();
-    const ride = await keep(this.rec, { lead: this.leadSecs, ...test, partners: this.room?.riders.filter(r => r.id !== this.you && !r.bot).map(r => r.name) || [],
-      ...(race ? { race } : {}), ...(this.records.length ? { records: this.records } : {}) });
+    const partners = (this.room || this.seenRoom)?.riders.filter(r => r.id !== this.you && !r.bot && !r.watch).map(r => r.name) || [];
+    const ride = await keep(this.rec, { lead: this.leadSecs, ...test, partners, ...(race ? { race } : {}), ...(this.records.length ? { records: this.records } : {}) });
     // The next workout of my plan, ridden for the most part, or a test that
     // gave an FTP: on to the one after.
     const at = store.get('schedule');

@@ -1,7 +1,8 @@
 // The call: sound and video between the riders, straight from device to
 // device (WebRTC, one connection for every two). From jannie's call.js; the
 // server keeps who is in the call and passes the descriptions on.
-import { net } from './net.js';
+import { PEERS, peers as pairs } from './engine/mesh.js';
+import { net, where } from './net.js';
 import { store } from './store.js';
 import { T, note } from './ui.js';
 
@@ -21,6 +22,8 @@ let cam = null;
 let micOn = false;
 let camOn = false;
 let busy = false;
+let far = 0;       // in the call, but past what a phone connects to (mesh.js)
+let told = false;  // ... and that was said
 let changed = () => {};
 const peers = new Map(); // session id → {id, rider, offerer, pc, audio, video, up, failed, tries, timer, cam}
 const self = video(true);
@@ -56,7 +59,7 @@ export const call = {
     mic?.stop();
     cam?.stop();
     mic = cam = me = null;
-    micOn = camOn = busy = false;
+    micOn = camOn = busy = told = false;
     self.srcObject = null;
     if (say) net.send({ t: 'call', id: '' });
     changed();
@@ -70,12 +73,29 @@ export const call = {
     tell();
   },
 
-  // Every state of the room decides the connections.
+  // Every state of the room decides the connections, and in the ride every
+  // pack: with everyone, or with more than a phone can take, with whom each
+  // picks (mesh.js). Every phone has the same of both, in the same order.
   state(room) {
     const mine = room.riders.find(r => r.id === net.you)?.call;
     if (me && (!mine || mine.id !== me.id || mine.mic !== micOn || mine.cam !== camOn) && Date.now() - me.sentAt > RESEND_MS) tell();
     const want = new Map();
-    if (me && mine?.id === me.id) for (const r of room.riders) if (r.id !== net.you && r.call && r.on) want.set(r.call.id, r);
+    far = 0;
+    if (me && mine?.id === me.id) {
+      const ins = room.riders.filter(r => r.call && r.on);
+      const up = new Set([...peers.values()].filter(p => p.up).map(p => p.rider));
+      const near = pairs(ins.map(r => r.id), net.you, { coach: room.coach, at: room.phase === 'ride' ? where : () => undefined, up: id => up.has(id) });
+      for (const r of ins) {
+        if (r.id === net.you) continue;
+        if (near.has(r.id)) want.set(r.call.id, r);
+        else far++;
+      }
+    }
+    if (far && !told) {
+      told = true;
+      note(T(`Je ziet en hoort er ${far} niet: met meer dan ${PEERS} tegelijk bellen is te veel voor een telefoon. Je hebt de coach, en wie het dichtst bij je rijdt.`,
+        `You do not see or hear ${far} of them: calling more than ${PEERS} at once is too much for a phone. You have the coach, and whoever rides nearest to you.`), { ms: 8000 });
+    }
     for (const [id, p] of [...peers]) if (!want.has(id)) close(p);
     for (const [id, r] of want) {
       const p = peers.get(id) || add(id, r.id);
@@ -90,6 +110,8 @@ export const call = {
     return null;
   },
   lost: id => [...peers.values()].some(p => p.rider === id && p.failed),
+  // How many in the call this phone does not connect to: too many.
+  get far() { return far; },
   // How many connections are up.
   get up() { return [...peers.values()].filter(p => p.up).length; },
   // The safety code with each rider the call is up with: [{rider, code}].

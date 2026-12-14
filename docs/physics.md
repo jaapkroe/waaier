@@ -201,7 +201,7 @@ A climb that still rises where that look ends is followed further, up to
 the Alpe), not the end of the look.
 VAM is the height gained over the last minute of riding, per hour.
 
-    watts = base · step · everyone's level · your level by the coach · heart rate guard
+    watts = base · step · everyone's level · your level by the coach · your own level · heart rate guard
 
 - **Base**: your FTP. With the best minute of a ramp test (MAP), work above
   FTP leans on that, as 4DP aims VO2max work at MAP: from a step of 100% to
@@ -210,6 +210,9 @@ VAM is the height gained over the last minute of riding, per hour.
   but only so far: when 0.75 · MAP is under 90% or over 120% of the FTP, the
   minute is of another time and the base stays the FTP. So a step above FTP
   never gets fewer watts than one at FTP. Picking a level again drops MAP.
+- **Your own level**: in a group's workout, a step of 1% up or down, as far
+  as the coach allows: 5% either way unless the coach sets 0 to 10%. The
+  server holds it to that; the coach sees it. Not in a ramp test.
 - **Heart rate guard**: 10 s above the ceiling takes off 3%, again every 10 s,
   down to 55%; 20 s at 4 beats below it gives back 2%.
 - **Stalled legs**: under 50 rpm for 3 s halves the target; above 60 rpm it
@@ -310,3 +313,16 @@ and, in a workout, the target and the step.
   and the one now.
 - **The road**: the points of the ride on the map, north up, and its height
   over the distance ridden.
+
+## The group, as the coach sees it
+
+A rider's share of the FTP, on the tiles and the coach's screen, and the
+watts there, are the mean over the last 3 s, not each pedal stroke. On target
+is within max(8 W, 5%) of one's own target, as on the bike, judged once a
+second on the mean of the last three seconds; time on target counts the
+seconds with a target (a workout, not paused, not done). After the ride each
+phone sends its own numbers: time, distance, average and normalized watts,
+heart rate, time on target, and the seconds in each power zone (of the FTP,
+as the plan's colours: 55, 75, 90, 105, 120 and 150%) and heart rate zone
+(the table above). The share of the FTP there is the normalized watts over
+the FTP.

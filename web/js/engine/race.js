@@ -153,14 +153,20 @@ export function result(riders) {
 
 // A race kept with a ride, brought up to date from the room as the others
 // come in after me: their times, so the places. Null when nothing is new.
+// One whose place went, and who rode on in a new one, has a new id: theirs
+// by the name, when one rider of the race alone is missing with it and one
+// new in the room alone has it.
 export function update(race, riders) {
   let news = false;
+  const lost = race.riders.filter(r => !r.me && !riders.some(y => y.id === r.id));
+  const fresh = riders.filter(y => !race.riders.some(r => r.id === y.id));
+  const one = (a, name) => (name && a.filter(x => x.name === name).length === 1 ? a.find(x => x.name === name) : null);
   const list = race.riders.map(r => {
-    const x = !r.me && riders.find(y => y.id === r.id);
+    const x = !r.me && (riders.find(y => y.id === r.id) || (one(lost, r.name) && one(fresh, r.name)));
     const times = x?.times && { ...r.times, ...x.times };
-    if (!times || Object.keys(times).every(k => times[k] === r.times?.[k])) return r;
+    if (!times || (x.id === r.id && Object.keys(times).every(k => times[k] === r.times?.[k]))) return r;
     news = true;
-    return { ...r, times };
+    return { ...r, id: x.id, times };
   });
   return news ? { ...race, riders: list, place: result(list).find(r => r.me)?.place || 0 } : null;
 }

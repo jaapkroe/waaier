@@ -4,7 +4,8 @@ import { saveUnfinished, unfinished } from '../main.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, fill, fmt, h, icon, sheet } from '../ui.js';
 import { World } from '../view/world.js';
-import { soloSheet, workoutSheet } from './lobby.js';
+import { validClub } from '../engine/club.js';
+import { clubs, nextText, soloSheet, workoutSheet } from './lobby.js';
 
 export function home(app) {
   const canvas = h('canvas', { class: 'scene', 'aria-hidden': 'true' });
@@ -15,13 +16,24 @@ export function home(app) {
       h('p', { class: 'tagline' }, T('Samen fietsen op je trainer', 'Ride your trainer together'))),
     h('nav', { class: 'post', 'aria-label': 'Menu' },
       sign(T('Samen rijden', 'Ride together'), T('Begin een groep en deel de code', 'Start a group and share the code'), () => app.open(''), 'go'),
-      sign(T('Meedoen', 'Join in'), T('Met de code van je groep', 'With your group’s code'), () => joinSheet(app), 'left'),
+      sign(T('Meedoen', 'Join in'), T('Met de code van je groep', 'With your group’s code'), () => joinSheet(app, () => open, f => { relist = f; }), 'left'),
       sign(T('Alleen rijden', 'Ride alone'), T('Training of route, ook met rijmaatjes', 'Workout or route, with company if you like'), () => soloSheet(app))),
     foot);
 
+  // The open rides on this server: to join without a code. They and the
+  // clubs ridden with are under Meedoen: the signpost fits on the screen.
+  let open = [];
+  let looked = false;
+  let relist = null; // the open sheet's list, filled anew as they come
+  const look = () => fetch('/api/open').then(r => (r.ok ? r.json() : [])).then(x => { open = x; refresh(); relist?.(); }).catch(() => {});
+  const every = setInterval(() => app.config.open && look(), 20000);
+
   const refresh = () => {
+    if (app.config.open && !looked) { looked = true; look(); }
     fill(el.querySelector('.me-slot'), h('button', { type: 'button', class: 'me-btn', onclick: app.me },
       h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }), h('span', {}, me.name || T('Instellingen', 'Settings'))));
+    el.querySelector('.sign.left small').textContent = clubs.all().length || open.length ? T('Club, open rit of code', 'Club, open ride or code')
+      : T('Met de code van je groep', 'With your group’s code');
     const left = unfinished();
     const t = sensors.slots.trainer || sensors.slots.meter; // pedals that measure ride too
     fill(foot,
@@ -57,8 +69,13 @@ export function home(app) {
     if (still) cancelAnimationFrame(raf);
   };
   raf = requestAnimationFrame(frame);
-  return { el, refresh, close: () => cancelAnimationFrame(raf) };
+  return { el, refresh, close: () => { cancelAnimationFrame(raf); clearInterval(every); } };
 }
+
+// An open ride, said: "Sweetspot 3×10 · 3 van 16 · rijdt nu".
+const openText = o => [o.workout || o.route || T('Vrij rijden', 'Free ride'),
+  T(`${o.riders} van ${o.max}`, `${o.riders} of ${o.max}`),
+  o.ride ? T('rijdt nu', 'riding now') : o.when ? nextText(o.when) : T('in de lobby', 'in the lobby')].join(' · ');
 
 // The mark: four riders in an echelon.
 export function mark() {
@@ -70,15 +87,35 @@ export function mark() {
   return s;
 }
 
-function joinSheet(app) {
-  sheet(T('Meedoen', 'Join in'), (_, close) => {
-    const input = h('input', { class: 'code-in', maxlength: 4, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
-      'aria-label': T('Code van 4 letters', '4-letter code'), placeholder: 'ABCD',
-      oninput: () => { input.value = input.value.toUpperCase().replace(/[^A-Z]/g, ''); go.disabled = input.value.length < 4; } });
+// Join: the clubs ridden with, and when they ride next; the open rides on
+// this server (rides(), filled anew by relisted); or a code.
+function joinSheet(app, rides, relisted) {
+  const d = sheet(T('Meedoen', 'Join in'), (_, close) => {
+    const to = code => { close(); app.open(code); };
+    const line = (ic, name, sub, code) => h('button', { type: 'button', class: 'board line club', onclick: () => to(code) }, icon(ic),
+      h('span', { class: 'grow' }, h('b', {}, name), h('small', {}, sub)));
+    const list = h('div', { class: 'col' });
+    const relist = () => fill(list,
+      clubs.all().map(c => line('flag', c.name, c.when ? nextText(c.when) : T('Naar de clubrit', 'To the club ride'), c.name)),
+      rides().length > 0 && h('h3', {}, T('Open ritten', 'Open rides')),
+      rides().map(o => line('play', o.club || (o.host ? T(`De groep van ${o.host}`, `${o.host}’s group`) : T('Een groep', 'A group')), openText(o), o.code)));
+    relist();
+    relisted(relist);
+    // A code of four letters, or a club's name: small letters, as it is.
+    const input = h('input', { class: 'code-in', maxlength: 24, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
+      'aria-label': T('Code van 4 letters, of de naam van je club', '4-letter code, or your club’s name'), placeholder: 'ABCD',
+      oninput: () => {
+        const v = input.value.replace(/[^A-Za-z0-9-]/g, '');
+        input.value = /^[A-Za-z]{0,4}$/.test(v) ? v.toUpperCase() : v.toLowerCase();
+        input.classList.toggle('club', input.value.length > 4);
+        go.disabled = !/^[A-Z]{4}$/.test(input.value) && !validClub(input.value);
+      } });
     const go = h('button', { type: 'submit', class: 'btn go wide', disabled: true }, T('Naar de groep', 'To the group'));
-    const form = h('form', { onsubmit: e => { e.preventDefault(); close(); app.open(input.value); } },
-      h('p', {}, T('Typ de code die je van je groep kreeg.', 'Type the code your group gave you.')), input, go);
-    setTimeout(() => input.focus(), 50);
-    return form;
+    const form = h('form', { onsubmit: e => { e.preventDefault(); to(input.value); } },
+      h('p', {}, T('Typ de code die je van je groep kreeg, of de naam van je club.', 'Type the code your group gave you, or your club’s name.')), input, go);
+    // The keyboard would hide the list.
+    if (!clubs.all().length && !rides().length) setTimeout(() => input.focus(), 50);
+    return [list, form];
   });
+  d.addEventListener('close', () => relisted(null));
 }

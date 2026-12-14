@@ -13,6 +13,8 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -88,6 +90,17 @@ type config struct {
 	EndurainOpen           bool           // ENDURAIN_OPEN: a rider may name an Endurain of their own
 	Intervals              bool           // INTERVALS_ICU: rides to intervals.icu, unless off
 	IOSApp                 string         // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
+	Riders                 int            // MAX_RIDERS: riders to a room, see riders
+	Clubs                  []clubConf     // CLUBS: club rooms there from the start, see clubs
+	NoOpen                 bool           // OPEN_RIDES=off: no group is on the list of open rides
+}
+
+// clubConf is a club's room of CLUBS: its name, its ride each week, and
+// the key its host comes with.
+type clubConf struct {
+	name string
+	when *when
+	key  string
 }
 
 func fromEnv() config {
@@ -98,6 +111,8 @@ func fromEnv() config {
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
 		Endurain: address(os.Getenv("ENDURAIN_URL")), IOSApp: address(os.Getenv("IOS_APP_URL")),
 		EndurainOpen: on(os.Getenv("ENDURAIN_OPEN")), Intervals: !off(os.Getenv("INTERVALS_ICU")),
+		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")),
+		NoOpen: off(os.Getenv("OPEN_RIDES")),
 	}
 	if os.Getenv("ENDURAIN_URL") != "" && c.Endurain == "" {
 		log.Printf("ENDURAIN_URL is not an http(s) address; Endurain is off")
@@ -128,6 +143,77 @@ func on(v string) bool {
 		return true
 	}
 	return false
+}
+
+// riders: how many ride in one room, MAX_RIDERS; 16 when it is not set, and
+// never more than 24, as more phones in one call do not keep up.
+func riders(v string) int {
+	if v = strings.TrimSpace(v); v == "" {
+		return defRiders
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 2 || n > mostRiders {
+		n = min(mostRiders, max(2, n))
+		if err != nil {
+			n = defRiders
+		}
+		log.Printf("MAX_RIDERS: %q is not 2 to %d; %d it is", v, mostRiders, n)
+	}
+	return n
+}
+
+// clubs are the club rooms of CLUBS, comma-separated: a name, and when the
+// club rides each week a day and a time, as "wtc-de-waaier thu 19:30"; and
+// last the key of its host, as "host=<16 to 64 letters and digits>": who
+// opens /c/<name>?host=<key> is its host. They are there after a restart
+// too, with that time and key; the rest a club keeps (its plan, route,
+// coach) only until a restart. Without a key nobody is its host for good:
+// who comes first only stands in, after every restart.
+func clubs(v string) []clubConf {
+	var out []clubConf
+	for _, s := range strings.Split(v, ",") {
+		f := strings.Fields(strings.ToLower(s))
+		if len(f) == 0 {
+			continue
+		}
+		// The key last. Without host= there is none: CutPrefix gives the
+		// field back, a name or a time anyone could send.
+		var c clubConf
+		key, keyed := strings.CutPrefix(f[len(f)-1], "host=")
+		if keyed {
+			f, c.key = f[:len(f)-1], key
+		}
+		ok := len(f) > 0 && validClub(f[0]) && (len(f) == 1 || len(f) == 3) && (!keyed || validKey(key))
+		if len(f) > 0 {
+			c.name = f[0]
+		}
+		if ok && len(f) == 3 {
+			var hh, mm int
+			_, err := fmt.Sscanf(f[2], "%d:%d", &hh, &mm)
+			c.when = &when{Day: slices.Index(days, f[1]), Min: hh*60 + mm}
+			ok = err == nil && c.when.Day >= 0 && hh >= 0 && hh < 24 && mm >= 0 && mm < 60
+		}
+		if !ok { // without a key, wherever it stands: the log is no place for it
+			shown := strings.Fields(strings.ToLower(s))
+			for i, x := range shown {
+				if strings.HasPrefix(x, "host=") {
+					shown[i] = "host=…"
+				}
+			}
+			log.Printf("CLUBS: %q is not a name, or a name, a day (mon to sun) and a time, then host= and a key of 16 to 64 letters and digits; left out",
+				strings.Join(shown, " "))
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+var days = []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
+
+// validKey: a club's host key of CLUBS, long enough not to be guessed.
+func validKey(s string) bool {
+	return len(s) >= 16 && len(s) <= 64 && strings.Trim(s, "abcdefghijklmnopqrstuvwxyz0123456789") == ""
 }
 
 // stuns are the STUN servers a call starts with, which see each caller's
@@ -193,8 +279,11 @@ func routes(h *hub, web fs.FS) http.Handler {
 			mapillary = h.cfg.Mapillary
 		}
 		writeJSON(w, map[string]any{"strava": h.cfg.StravaID != "" && h.cfg.StravaSecret != "", "photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
-			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ownEndurain": h.cfg.EndurainOpen, "intervals": h.cfg.Intervals, "ios": h.cfg.IOSApp, "version": version})
+			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ownEndurain": h.cfg.EndurainOpen, "intervals": h.cfg.Intervals, "ios": h.cfg.IOSApp, "version": version,
+			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen})
 	})
+	// The open rides, for everyone's home screen.
+	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })
 	newStrava(h.cfg).routes(mux)
 	(&endurain{base: h.cfg.Endurain, open: h.cfg.EndurainOpen, out: outward(), who: h.clientIP}).routes(mux)
 	if h.cfg.Intervals {
@@ -215,8 +304,9 @@ func routes(h *hub, web fs.FS) http.Handler {
 		if r.URL.Path == "/streetview.html" {
 			head.Set("Content-Security-Policy", cspGoogle)
 		}
-		// /ABCD is the app, at that room.
-		if validCode(strings.ToUpper(strings.Trim(r.URL.Path, "/"))) {
+		// /ABCD is the app, at that room; /c/<name> at a club's.
+		p := strings.Trim(r.URL.Path, "/")
+		if name, club := strings.CutPrefix(p, "c/"); validCode(strings.ToUpper(p)) || club && validClub(name) {
 			r.URL.Path = "/"
 		}
 		files.ServeHTTP(w, r)

@@ -1,9 +1,11 @@
 // A group of three, in three browsers: the lobby, the call, a workout with a
-// coach, a route with drafting, a lost connection, the results, a race to a
-// line. About four minutes: node test/ui/group.mjs [folder for screenshots]
+// coach, her screen, her word and the riders' own, a route with drafting, a
+// lost connection, the results and the group's, a race to a line; the roles
+// handed over, two tabs, a place taken up on another screen, one freed and
+// back, one put out. About five minutes: node test/ui/group.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
-import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { URL, demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -69,6 +71,10 @@ try {
   await shot(c, 'lobby-tablet');
   await s.page.getByRole('button', { name: /Start de rit/ }).click();
   for (const r of all) await until('the ride', () => peek(r.page, '(app) => app.session?.elapsed > 1'));
+  // The safety codes on the bike too: in a large group pairs are made on the road.
+  await a.page.locator('.callbtns').getByRole('button', { name: 'Vergelijk de veiligheidscode' }).click();
+  await a.page.getByRole('dialog', { name: 'Veiligheidscode' }).locator('.safety').nth(1).waitFor();
+  await a.page.keyboard.press('Escape');
   await s.page.getByRole('button', { name: 'Volgende stap' }).click();
   const want = r => peek(r.page, '(app) => app.session.target().watts');
   await until('115% of 260 W', async () => (await want(a)) === 299);
@@ -92,6 +98,84 @@ try {
   await until('Bram a little less', async () => (await want(c)) === Math.round(310 * 1.15 * 0.99 * 0.95));
   assert.equal(await want(a), 296, 'the others stay as they were');
   await s.page.keyboard.press('Escape');
+  const open = r => r.page.locator('dialog[open]').last();
+  // Each rider a little harder or easier, as far as the coach allows.
+  for (let i = 0; i < 2; i++) { await a.page.getByRole('button', { name: 'Mijn eigen niveau: meer' }).click(); await sleep(300); }
+  await until('Jaap 2% more', async () => (await want(a)) === Math.round(260 * 1.15 * 0.99 * 1.02));
+  await s.page.getByRole('button', { name: 'Extra doelen' }).click();
+  for (let i = 0; i < 4; i++) { await open(s).getByRole('button', { name: 'Eigen niveau: minder' }).click(); await sleep(300); }
+  await until('1% at most now', async () => (await want(a)) === Math.round(260 * 1.15 * 0.99 * 1.01));
+  await s.page.keyboard.press('Escape');
+  assert.equal(await want(c), Math.round(310 * 1.15 * 0.99 * 0.95), 'Bram as he was');
+  console.log('ok  a rider sets their own level, as far as the coach allows');
+
+  // The coach's screen: each rider's numbers over 3 s, on target or not.
+  assert.equal(await a.page.getByRole('button', { name: 'Coachscherm' }).count(), 0, 'only for who leads');
+  await s.page.getByRole('button', { name: 'Coachscherm' }).click();
+  const board = s.page.locator('.cboard');
+  await board.waitFor();
+  assert.equal(await board.getByRole('button', { name: 'Vergelijk de veiligheidscode' }).count(), 1, 'the codes on her screen too');
+  await until('everyone\'s numbers', () => board.locator('.cb-row').evaluateAll(rows => rows.length === 3 && rows.every(r => /^\d+$/.test(r.querySelector('.cb-w b').textContent) && /op doel|te laag|te hoog/.test(r.querySelector('.cb-state').textContent))));
+  assert.match(await board.locator('.cb-row', { hasText: 'Jaap' }).textContent(), /eigen \+1%/);
+  assert.match(await board.locator('.cb-row', { hasText: 'Bram' }).textContent(), /niveau 95%.*doel 3\d\d W/);
+  await shot(s, 'coach-board-sideways');
+  // Her word, big on every screen: a countdown from the same moment, a
+  // phrase in each one's language, her own words to one rider alone.
+  const shout = r => r.page.evaluate(() => document.querySelector('.shout.show')?.textContent || '');
+  await board.getByRole('button', { name: 'Aan iedereen' }).click();
+  await shot(s, 'say-sideways');
+  await open(s).getByRole('button', { name: 'Tel af van 5 seconden' }).click();
+  await until('Jaap sees it count down', async () => /^Sanne[1-5]$/.test(await shout(a)), 3000);
+  await shot(a, 'countdown-phone');
+  await until('and go', async () => (await shout(a)) === 'SanneNu!', 8000);
+  assert.equal(await shout(c), 'SanneNu!', 'on every screen at once');
+  await board.getByRole('button', { name: 'Aan iedereen' }).click();
+  await open(s).getByRole('button', { name: 'Sprint!' }).click();
+  await until('Sprint!', async () => (await shout(c)) === 'SanneSprint!', 3000);
+  await board.locator('.cb-row', { hasText: 'Bram' }).locator('.cb-main').click();
+  await open(s).getByRole('button', { name: 'Bericht aan Bram' }).click();
+  await open(s).getByRole('textbox').fill('<b>Hou vol</b>, Bram');
+  await open(s).getByRole('button', { name: 'Stuur' }).click();
+  await until('to Bram alone', async () => (await shout(c)) === 'Sanne, alleen aan jou<b>Hou vol</b>, Bram', 3000);
+  assert.equal(await c.page.locator('.shout b').count(), 0, 'as text');
+  assert.equal(await shout(a), 'SanneSprint!', 'not to Jaap');
+  await shot(c, 'shout-tablet');
+  await board.getByRole('button', { name: 'Rijscherm' }).click();
+  await until('the road again', () => s.page.evaluate(() => !document.querySelector('.ride.boarded')));
+  console.log('ok  the coach\'s screen, and her word big on everyone\'s: a countdown, a phrase, to one alone');
+  // Among the riders: a thumbs-up, a word.
+  await a.page.locator('.faces .tile', { hasText: 'Sanne' }).click();
+  await open(a).getByRole('button', { name: 'Duim omhoog' }).click();
+  await until('Sanne gets it', async () => (await noteOf(s)) === 'Jaap steekt een duim naar je op!', 3000);
+  await c.page.getByRole('button', { name: 'Berichten' }).click();
+  await open(c).getByRole('button', { name: 'Lekker bezig!' }).click();
+  await until('Jaap reads it', async () => (await noteOf(a)) === 'Bram: Lekker bezig!', 3000);
+  await until('in Bram\'s list', async () => /Jij Lekker bezig!/.test(await open(c).textContent()), 3000);
+  await shot(c, 'chat-tablet');
+  await c.page.keyboard.press('Escape');
+  console.log('ok  a thumbs-up and a word among the riders');
+  // Eight on the road: on Sanne's phone sideways and Bram's laptop the
+  // tiles go on a row below, none out of sight, their own too.
+  const more = [];
+  for (let i = 1; i <= 5; i++) more.push(await new Promise((ok, no) => {
+    const w = new WebSocket(URL.replace(/^http/, 'ws') + 'ws');
+    w.onopen = () => w.send(JSON.stringify({ t: 'join', code, person: String(i).padStart(32, '0'), rider: { name: 'Renner ' + i, ftp: 200 } }));
+    w.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'joined') ok(w); if (m.t === 'error') no(new Error(m.code)); };
+  }));
+  const lines = r => r.page.evaluate(() => {
+    const f = document.querySelector('.faces').getBoundingClientRect();
+    const ts = [...document.querySelectorAll('.faces .tile')].map(t => t.getBoundingClientRect());
+    const seen = ts.length === 8 && !!document.querySelector('.faces .tile.mine') && ts.every(t => t.left >= Math.max(f.left, 0) - 1 && t.right <= Math.min(f.right, innerWidth) + 1 && t.bottom <= f.bottom + 1);
+    return seen ? new Set(ts.map(t => Math.round(t.top))).size : 0;
+  });
+  for (const r of all) await until(`${r.name}: all eight in sight`, async () => (await lines(r)) > 0);
+  assert.ok((await lines(s)) > 1, 'sideways, on a row below');
+  await shot(s, 'eight-sideways');
+  await shot(c, 'eight-tablet');
+  for (const w of more) w.send(JSON.stringify({ t: 'leave' }));
+  await until('the five gone', () => peek(a.page, '(app, net) => net.room.riders.length === 3'));
+  for (const w of more) w.close();
+  console.log('ok  eight riders: on a phone, sideways and on a laptop every tile in sight');
   await s.page.getByRole('button', { name: 'Extra doelen' }).click();
   // The threshold chosen before there is a ceiling, and kept: the first + is of it.
   const lt = () => peek(s.page, '(app, net) => net.room.clock.lt || 0');
@@ -114,9 +198,11 @@ try {
   await until('targets', () => peek(a.page, '(app) => { const t = app.session.target(); return t.rpm === 90 && t.hr === Math.round(188 * 0.85); }'));
   await s.page.keyboard.press('Escape');
   assert.equal(await a.page.getByRole('button', { name: 'Volgende stap' }).count(), 0, 'only the coach runs the workout');
-  // Who is not the coach taps another's tile for what its % is.
-  await a.page.getByRole('button', { name: /^Bram\b.*tik voor wat de cijfers zeggen$/ }).click();
+  // Who is not the coach taps another's tile, and there its ? for what its % is.
+  await a.page.getByRole('button', { name: 'Bram: rol en plek' }).click();
+  await a.page.getByRole('dialog', { name: 'Bram' }).getByRole('button', { name: 'Uitleg: % van je FTP' }).click();
   await a.page.getByRole('dialog', { name: '% van je FTP' }).getByText('Op de tegel van Bram: de watts, het % van de eigen FTP en de hartslag.').waitFor();
+  await a.page.keyboard.press('Escape');
   await a.page.keyboard.press('Escape');
   console.log('ok  the coach sets level (by 1%), step, cadence, heart rate (of the threshold too) and one rider; each gets their own watts; '
     + 'the others tap a tile for what its % is');
@@ -144,6 +230,23 @@ try {
   }
   await shot(a, 'results-phone');
   await shot(c, 'results-tablet');
+  // The group after the ride, as each phone sent it: the watts for who leads.
+  await a.page.getByRole('button', { name: 'De groep na de rit' }).click();
+  await until('three rides', async () => (await open(a).locator('.gsum').count()) === 3);
+  const sums = await open(a).textContent();
+  for (const x of [/Jaap \(jij\)/, /van de FTP/, /op doel, \d+:\d\d/, /Vermogenszones: Z\d \d+:\d\d/, /Hartslagzones: Z\d/]) assert.match(sums, x);
+  assert.doesNotMatch(sums, /genormaliseerd/, 'Jaap does not lead: no watts');
+  await shot(a, 'group-after-phone');
+  await s.page.getByRole('button', { name: 'De groep na de rit' }).click();
+  await until('three for Sanne too', async () => (await open(s).locator('.gsum').count()) === 3);
+  assert.match(await open(s).textContent(), /genormaliseerd/);
+  const [dl] = await Promise.all([s.page.waitForEvent('download'), open(s).getByRole('button', { name: 'Bewaar als bestand voor een spreadsheet' }).click()]);
+  assert.match(dl.suggestedFilename(), /^waaier-[A-Z]{4}-\d{4}-\d\d-\d\d\.csv$/);
+  const rows = readFileSync(await dl.path(), 'utf8').split('\r\n').filter(Boolean);
+  assert.equal(rows.length, 4, 'a head and three riders');
+  assert.match(rows[0], /^\ufeffNaam,Tijd \(s\),km,Gemiddeld \(W\)/);
+  for (const r of [a, s]) await r.page.keyboard.press('Escape');
+  console.log('ok  the group after the ride: time, distance, share of FTP, heart rate, on target, zones; the watts and a file for who leads');
   assert.equal(await peek(a.page, '(app) => app.session'), null);
   for (const r of all) await r.page.getByRole('button', { name: 'Terug' }).click();
 
@@ -159,11 +262,11 @@ try {
   const cf = await peek(c.page, '(app) => app.session.ride.cf');
   assert.ok(cf < 0.7 || (await first()) === 'Bram', `Bram shelters: ${cf}`);
   // How much out of the wind, with a ? beside it for what that is.
-  const asks = r => r.page.locator('.shelter').getByRole('button', { name: 'Uitleg: Uit de wind' });
+  const why = r => r.page.locator('.shelter').getByRole('button', { name: 'Uitleg: Uit de wind' });
   let sheltered;
-  await until('out of the wind, with its ?', async () => { for (const r of all) if (await asks(r).count()) return (sheltered = r); }, 10000);
+  await until('out of the wind, with its ?', async () => { for (const r of all) if (await why(r).count()) return (sheltered = r); }, 10000);
   assert.match(await sheltered.page.locator('.shelter').innerText(), /^\d+% uit de wind$/);
-  await asks(sheltered).click();
+  await why(sheltered).click();
   await sheltered.page.getByRole('dialog', { name: 'Uit de wind' }).getByText(/vlak achter een ander, in het wiel/).waitFor();
   await sheltered.page.keyboard.press('Escape');
   const name = await second();
@@ -207,6 +310,9 @@ try {
   await until('Jaap is in', () => peek(a.page, '(app) => app.session?.times.fin > 0'), 120000);
   await until('in, and where', async () => /^Binnen: [12]e van 3\n\d:\d\d$/.test(await a.page.locator('.race').innerText()), 5000);
   await until('the others know', () => peek(c.page, '(app, net) => net.room.riders.find(r => r.name === "Jaap").times?.fin > 0'), 5000);
+  // Bram, as strong, comes in a moment after him (0.4 s): Jaap knows before
+  // he stops, as those not in yet are listed in no order of how far they got.
+  await until('Bram is in too', () => peek(a.page, '(app, net) => net.room.riders.find(r => r.name === "Bram").times?.fin > 0'), 15000);
   await a.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await a.page.getByRole('button', { name: /Stop en bewaar mijn rit/ }).click();
   const result = a.page.locator('.board', { has: a.page.getByRole('heading', { name: 'Uitslag' }) }).locator('.places li');
@@ -223,6 +329,126 @@ try {
   await until('and on Jaap’s result', async () => /^3\s+Sanne\s+\+[\d,:]+( s)?$/.test(await result.nth(2).innerText()), 5000);
   await until('kept with his ride', () => a.page.evaluate(async () => { const { rides } = await import('/js/store.js'); const [r] = await rides.all(); return r.meta.race.riders.find(x => x.name === 'Sanne').times.fin > 0; }), 5000);
   console.log('ok  a race to a line: the place on the bike, the times through the room, again after a lost connection; a result that grows as the others come in');
+
+  // Again on the road, without a line, for the roles and places: a ride of
+  // its own, as those who are put out or ride on elsewhere end theirs.
+  await s.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await s.page.getByRole('button', { name: /Stop de rit voor/ }).click();
+  for (const r of all) await r.page.getByRole('button', { name: 'Terug' }).click();
+  await peek(s.page, "(app, net) => { const { finish, ...plan } = net.room.plan; net.send({ t: 'plan', plan }); }");
+  await until('no line', () => peek(a.page, '(app, net) => !net.room.plan.finish'));
+  await s.page.getByRole('button', { name: /Start de rit/ }).click();
+  // Long enough to be kept, and past what the start says (who leads).
+  for (const r of all) await until('on the road again', () => peek(r.page, '(app) => app.session?.rec.samples.length > 34'), 60000);
+
+  // The roles during the ride: the coach hands hers to Bram, the host his to Sanne.
+  const ids = Object.fromEntries(await peek(a.page, '(app, net) => net.room.riders.map(r => [r.name, r.id])'));
+  const tile = (r, id) => r.page.locator(`.faces .tile[data-id="${id}"]`);
+  const dialog = r => r.page.locator('dialog[open]').last();
+  await tile(s, ids.Bram).click();
+  await shot(s, 'rider-sheet-sideways');
+  await dialog(s).getByRole('button', { name: 'Maak Bram coach' }).click();
+  for (const r of all) await until(`${r.name} sees Bram coach`, () => peek(r.page, `(app, net) => net.room.coach === '${ids.Bram}'`));
+  // Who leads now, and why, said to everyone.
+  await until('Jaap hears who leads', async () => (await noteOf(a)) === 'Bram leidt nu de training, in plaats van Sanne.', 3000);
+  await until('Bram hears it is him', async () => (await noteOf(c)) === 'Jij leidt nu de training, in plaats van Sanne. Je hebt de knoppen van de coach.', 3000);
+  await tile(a, ids.Sanne).click();
+  await dialog(a).getByRole('button', { name: 'Maak Sanne host' }).click();
+  await until('Sanne hosts', () => peek(s.page, `(app, net) => net.room.host === '${ids.Sanne}'`));
+  await until('Jaap no longer leads', async () => (await a.page.locator('.faces .tile[aria-label$="rol en plek"]').count()) === 0);
+  console.log('ok  in the ride the coach hands her role over, the host his');
+
+  // Two tabs of one browser are two riders; a reload keeps its place, and a
+  // duplicated tab, with a copy of the other's place, takes a new one.
+  const tab = async (seat = null) => {
+    const p = await c.ctx.newPage();
+    p.on('pageerror', e => c.errors.push(`Bram, another tab: ${e.stack || e.message}`));
+    if (seat) await p.addInitScript(v => sessionStorage.setItem('waaier.seat', v), seat);
+    await p.goto(URL + code);
+    await until('another tab in the room', () => peek(p, '(app, net) => net.online && !!app.session'));
+    return p;
+  };
+  const you = p => peek(p, '(app, net) => net.you');
+  const other = await tab();
+  const two = await you(other);
+  // Its own level too, as far as the coach allows (1% still).
+  const ownOf = () => peek(other, `(app, net) => net.room.riders.find(r => r.id === '${two}')?.own || 1`);
+  await other.evaluate(async () => (await import('/js/session.js')).setOwn(1.01));
+  await until('its own level', async () => (await ownOf()) === 1.01);
+  await other.reload();
+  await until('the reload in its place', async () => (await peek(other, '(app, net) => net.online')) && (await you(other)) === two);
+  await until('and its own level', async () => (await ownOf()) === 1.01);
+  const copy = await tab(await c.page.evaluate(() => sessionStorage.getItem('waaier.seat')));
+  const three = await you(copy);
+  assert.equal(new Set([ids.Bram, two, three]).size, 3, 'three tabs, three places');
+  // Each its own recording, not the first tab's, which it keeps (live).
+  const started = p => peek(p, '(app) => app.session.rec.meta.start');
+  assert.equal(new Set([await started(c.page), await started(other), await started(copy)]).size, 3, 'three tabs, three recordings');
+  assert.ok(await peek(c.page, `(app, net) => net.online && net.you === '${ids.Bram}' && net.room.riders.length === 5`), 'the first tab keeps its place');
+  await copy.close();
+  await until('the copy away', () => peek(s.page, `(app, net) => net.room.riders.some(r => r.id === '${three}' && !r.on)`));
+  await tile(s, three).click();
+  await dialog(s).getByRole('button', { name: 'Plek vrijgeven' }).click();
+  await until('its place free', () => peek(a.page, `(app, net) => !net.room.riders.some(r => r.id === '${three}')`));
+  console.log('ok  two tabs, two places; a reload keeps its own, a duplicated tab takes a new one; a place freed');
+
+  // The second tab's screen is gone; Bram goes on on another: asks for his
+  // place, the host says yes, and he rides on in it.
+  await other.close();
+  await until('the second tab away', () => peek(s.page, `(app, net) => net.room.riders.some(r => r.id === '${two}' && !r.on)`));
+  const laptop = await rider(b, 'Bram', { ftp: 310, kg: 84, color: 1, maxhr: 180 }, { path: code, width: 1180, height: 820, set });
+  all.push(laptop);
+  await laptop.page.getByRole('dialog', { name: 'Reed je al mee?' }).getByRole('button', { name: 'Bram', exact: true }).click();
+  await laptop.page.getByRole('dialog', { name: 'Even wachten' }).waitFor();
+  // On the bike no sheet in the way: a note, and the place's tile asks.
+  const asks = r => r.page.locator(`.faces .tile.asked[data-id="${two}"]`);
+  await until('Sanne hears it', async () => /^Bram vraagt om de plek van Bram\. Tik op Bram/.test(await noteOf(s)));
+  await asks(s).waitFor();
+  await asks(c).waitFor();
+  await shot(s, 'ask-sideways');
+  assert.equal((await s.page.getByRole('dialog').count()) + (await c.page.getByRole('dialog').count()), 0, 'no sheet on the bike');
+  await tile(s, two).click();
+  await dialog(s).getByRole('button', { name: 'Ja, dat is Bram' }).click();
+  await until('the laptop in that place', async () => (await peek(laptop.page, '(app, net) => net.online && !!app.session')) && (await you(laptop.page)) === two, 20000);
+  await until('the coach\'s tile asks no more', async () => (await asks(c).count()) === 0);
+  assert.equal(await peek(c.page, '(app, net) => net.room.coach === net.you'), true, 'the coach is still Bram, here');
+  console.log('ok  a screen gone: its rider asks for the place on another, and rides on in it');
+
+  // Bram's place is freed while his connection is gone: back, he rides on
+  // in a new place, and is still the coach, with the coach's tools.
+  let hold = true;
+  await c.page.routeWebSocket(/\/ws$/, ws => { if (hold) ws.close(); else ws.connectToServer(); });
+  await c.page.evaluate(() => window.sockets.at(-1).close());
+  await until('Bram away', () => peek(s.page, `(app, net) => net.room.riders.some(r => r.id === '${ids.Bram}' && !r.on)`));
+  await tile(s, ids.Bram).click();
+  await dialog(s).getByRole('button', { name: 'Plek vrijgeven' }).click();
+  await until('his place free', () => peek(s.page, `(app, net) => !net.room.riders.some(r => r.id === '${ids.Bram}')`));
+  hold = false;
+  await until('Bram back, in a new place', () => peek(c.page, `(app, net) => net.online && net.you !== '${ids.Bram}' && app.session?.you === net.you && net.room.coach === net.you`), 25000);
+  assert.match(await noteOf(c), /^Je plek was intussen vrijgegeven/);
+  // A ride without a workout has no targets: his tool here is the coach's screen.
+  await c.page.getByRole('button', { name: 'Coachscherm' }).waitFor();
+  await until('his own tile, not a stranger\'s', async () => (await c.page.locator('.faces .tile.mine').getAttribute('data-id')) === (await you(c.page)));
+  console.log('ok  a place freed while its rider was away: back in a new one, still the coach');
+
+  // Out: the host puts Jaap out, and he cannot come back.
+  await tile(s, ids.Jaap).click();
+  await dialog(s).getByRole('button', { name: 'Uit de groep zetten' }).click();
+  await dialog(s).getByRole('button', { name: 'Ja, zet Jaap eruit' }).click();
+  await until('Jaap out', () => peek(s.page, `(app, net) => !net.room.riders.some(r => r.id === '${ids.Jaap}')`));
+  const noteOf2 = p => p.evaluate(() => document.getElementById('note').textContent);
+  await until('Jaap hears it', async () => (await noteOf2(a.page)) === 'Je bent uit deze groep gezet.');
+  await until('Jaap off the road', () => peek(a.page, '(app, net) => !app.session && !net.online'));
+  // In a group of his own, no words of the one before.
+  await a.page.getByRole('button', { name: 'Terug' }).click();
+  await a.page.getByRole('button', { name: /Samen rijden/ }).click();
+  await a.page.getByRole('button', { name: /Start de rit/ }).click();
+  await a.page.getByRole('button', { name: 'Berichten' }).click();
+  assert.equal(await dialog(a).locator('.chats').textContent(), 'Nog niemand zei iets.', 'not Bram\'s words');
+  await a.page.keyboard.press('Escape');
+  await a.page.goto(URL + code);
+  await until('Jaap kept out', async () => (await noteOf2(a.page)) === 'Je bent uit deze groep gezet.' && !(await peek(a.page, '(app, net) => net.online')));
+  console.log('ok  the host puts one out, who cannot come back');
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites: no photos unless chosen');
   console.log('ok  no errors in any browser, and nothing asked of another site');
