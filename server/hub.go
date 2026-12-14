@@ -31,7 +31,8 @@ const (
 	maxWatchers = 4                // who watch or coach, without a place on the road
 	maxMessage  = 400 << 10        // a long GPX route is the largest
 	maxConnsIP  = 64               // a club in one hall shares one address: 24 riders, each with a second screen, watchers and a tab or two
-	maxListed   = 30               // open rides on the list (hub.list)
+	maxListed   = 30               // open rides on the list (hub.list),
+	listFor     = time.Second      // ... made at most once in this long, however many ask
 	msgRate     = 30               // messages a second, for one connection
 	missesPer   = 10 * time.Minute // wrong codes are counted over this long
 	maxMisses   = 25               // ... and this many is guessing
@@ -47,13 +48,18 @@ type hub struct {
 	namers map[string]string // a club named in the app: the address it was named from
 	conns  map[string]int
 	misses map[string][]time.Time
+
+	lmu     sync.Mutex // the list of open rides, as last made (list): taken before a room's lock
+	listAt  time.Time
+	listed  []map[string]any
+	listFor time.Duration
 }
 
 func newHub(cfg config) *hub {
 	if cfg.Riders == 0 {
 		cfg.Riders = defRiders
 	}
-	h := &hub{cfg: cfg, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, misses: map[string][]time.Time{}}
+	h := &hub{cfg: cfg, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, misses: map[string][]time.Time{}, listFor: listFor}
 	// The clubs of CLUBS are there from the start, asleep until someone
 	// comes, and stay; as many as there may be clubs.
 	for _, c := range cfg.Clubs {
@@ -175,12 +181,18 @@ func (h *hub) sweep(now time.Time) {
 	}
 }
 
-// list: the open rides, most riders first. The rooms are copied out first:
-// a room's lock comes before the hub's, never after.
+// list: the open rides, most riders first; made again only after listFor,
+// as every home screen asks for it, and anyone may ask often. The rooms are
+// copied out first: a room's lock comes before the hub's, never after.
 func (h *hub) list() []map[string]any {
 	out := []map[string]any{}
 	if h.cfg.NoOpen {
 		return out
+	}
+	h.lmu.Lock()
+	defer h.lmu.Unlock()
+	if time.Since(h.listAt) < h.listFor {
+		return h.listed
 	}
 	h.mu.Lock()
 	rooms := make([]*room, 0, len(h.rooms))
@@ -198,7 +210,8 @@ func (h *hub) list() []map[string]any {
 	slices.SortFunc(out, func(a, b map[string]any) int {
 		return cmp.Or(cmp.Compare(b["riders"].(int), a["riders"].(int)), cmp.Compare(a["code"].(string), b["code"].(string)))
 	})
-	return out[:min(len(out), maxListed)]
+	h.listed, h.listAt = out[:min(len(out), maxListed)], time.Now()
+	return h.listed
 }
 
 func (h *hub) find(code string) *room {

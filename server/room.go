@@ -263,6 +263,7 @@ type room struct {
 	idle   bool               // ... asleep: nobody there for a while
 	open   bool               // listed for everyone on this server (hub.list), to join without a code
 	named  string             // the route's name, for that list
+	shows  shown              // ... and what it shows of the plan, read once as it comes
 	links                     // following another room, or followed (follow.go)
 
 	nay map[string]time.Time // the persons who heard no to their ask for a place, and when
@@ -678,7 +679,7 @@ func (c *client) handle(m *message) {
 		if !boss || len(m.Plan) == 0 || len(m.Plan) > maxPlan || m.Plan[0] != '{' {
 			return
 		}
-		r.plan = m.Plan
+		r.plan, r.shows = m.Plan, showing(m.Plan)
 	case "route":
 		if !boss || len(m.Route) == 0 || m.Route[0] != '{' {
 			return
@@ -1072,6 +1073,29 @@ func (r *room) listed() map[string]any {
 	if !r.open || r.locked || r.count(false) >= r.limit(false) || on == 0 && r.club == "" {
 		return nil
 	}
+	e := map[string]any{"code": cmp.Or(r.club, r.code), "club": r.club, "when": r.when, "riders": on, "max": r.limit(false), "ride": r.phase == "ride"}
+	if h := r.byID(r.host); h != nil {
+		e["host"] = h.Name
+	}
+	if !r.shows.open && r.named != "" {
+		e["route"] = r.named
+	}
+	if r.shows.workout {
+		e["workout"] = r.shows.name
+	}
+	return e
+}
+
+// shown is what the list of open rides shows of a plan.
+type shown struct {
+	open    bool   // the open road, no route
+	workout bool   // a workout,
+	name    string // ... and its name
+}
+
+// showing: read once, as the plan comes, and not for each who looks at the
+// list: a plan is up to 64 KiB.
+func showing(b json.RawMessage) shown {
 	var plan struct {
 		Mode    string `json:"mode"`
 		Route   string `json:"route"`
@@ -1079,18 +1103,8 @@ func (r *room) listed() map[string]any {
 			Name string `json:"name"`
 		} `json:"workout"`
 	}
-	json.Unmarshal(r.plan, &plan)
-	e := map[string]any{"code": cmp.Or(r.club, r.code), "club": r.club, "when": r.when, "riders": on, "max": r.limit(false), "ride": r.phase == "ride"}
-	if h := r.byID(r.host); h != nil {
-		e["host"] = h.Name
-	}
-	if plan.Route != "open" && r.named != "" {
-		e["route"] = r.named
-	}
-	if plan.Mode == "workout" {
-		e["workout"] = short(plan.Workout.Name, 40)
-	}
-	return e
+	json.Unmarshal(b, &plan)
+	return shown{open: plan.Route == "open", workout: plan.Mode == "workout", name: short(plan.Workout.Name, 40)}
 }
 
 // routeName: the name a route carries (pack, in route.js).

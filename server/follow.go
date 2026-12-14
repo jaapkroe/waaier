@@ -21,6 +21,7 @@ import (
 // changed it.
 type led struct {
 	plan, route  json.RawMessage
+	shows        shown
 	named        string
 	routeV, ride int
 	phase        string
@@ -53,7 +54,7 @@ type trailer struct {
 func (r *room) publish() {
 	k := r.clock
 	k.Adj = nil
-	r.led.Store(&led{plan: r.plan, route: r.route, named: r.named, routeV: r.routeV, ride: r.ride, phase: r.phase, clock: k, said: r.said, saidN: r.saidN})
+	r.led.Store(&led{plan: r.plan, shows: r.shows, route: r.route, named: r.named, routeV: r.routeV, ride: r.ride, phase: r.phase, clock: k, said: r.said, saidN: r.saidN})
 }
 
 // trailList: the rooms that follow this one, for its state.
@@ -143,7 +144,7 @@ func (r *room) takeOver() (changed, route bool) {
 	}
 	was := r.seen
 	r.seen = x
-	r.plan = x.plan
+	r.plan, r.shows = x.plan, x.shows
 	if route = was == nil || x.routeV != was.routeV; route {
 		r.route, r.named = x.route, x.named
 		r.routeV++

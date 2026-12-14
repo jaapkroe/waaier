@@ -1378,6 +1378,7 @@ func TestOpenRides(t *testing.T) {
 		return out
 	}
 	s, h := serve(t, func(c *config) { c.Riders = 2; c.Clubs = []clubConf{{name: "dinsdag-team", when: &when{2, 1200}}} })
+	h.listFor = 0 // as it is now, each time
 	a, _ := enter(t, s, "", "", jaap, "Jaap")
 	b, _ := enter(t, s, "", "", sanne, "Sanne")
 	a.say(`{"t":"plan","plan":{"mode":"workout","route":"alpe","workout":{"name":"Sweetspot\u0007 3x10"}}}`)
@@ -1859,5 +1860,52 @@ func TestTheKeyOfAClubOfCLUBS(t *testing.T) {
 	d.said()
 	if host, _ := roleOf(h, "dinsdag-team"); host != "" {
 		t.Errorf("the host is %q", host)
+	}
+}
+
+// The list of open rides costs little, however often anyone asks: a plan
+// is read as it comes, not for each who looks, and the list is made at
+// most once in listFor.
+func TestTheOpenListIsCheap(t *testing.T) {
+	s, h := serve(t)
+	plan := json.RawMessage(`{"mode":"workout","workout":{"name":"Long","steps":[` + strings.Repeat(`{"secs":60,"p":0.9},`, 3000) + `{"secs":60,"p":0.5}]}}`)
+	for range maxRooms {
+		r := h.create()
+		r.mu.Lock()
+		p := &rider{ID: randomHex(4), profile: profile{Name: "Jaap"}, On: true}
+		c := &client{hub: h, out: make(chan []byte, 8), quit: func() {}, room: r, rider: p}
+		p.client, r.riders, r.host = c, []*rider{p}, p.ID
+		r.mu.Unlock()
+		c.handle(&message{T: "plan", Plan: plan})
+		c.handle(&message{T: "open", Ok: true})
+	}
+	get := func() (out []map[string]any) {
+		res, err := http.Get(s.URL + "/api/open")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		json.NewDecoder(res.Body).Decode(&out)
+		return out
+	}
+	h.listFor = 0
+	t0 := time.Now()
+	for range 30 {
+		if got := get(); len(got) != maxListed || got[0]["workout"] != "Long" {
+			t.Fatalf("list %v", got)
+		}
+	}
+	if d := time.Since(t0); d > 1500*time.Millisecond {
+		t.Errorf("30 lists of %d rooms took %v", maxRooms, d)
+	}
+	// Made once in listFor: what changed meanwhile is on the next.
+	h.listFor = time.Hour
+	get()
+	r := h.find(get()[0]["code"].(string))
+	r.mu.Lock()
+	r.open = false
+	r.mu.Unlock()
+	if got := get(); got[0]["code"] != r.code {
+		t.Errorf("made again at once: %v", got[0])
 	}
 }

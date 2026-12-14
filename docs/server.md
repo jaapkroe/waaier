@@ -117,7 +117,9 @@ screen, under Join in: of each room that is open, not locked and not full, and h
 in it (a club's, asleep, too): `code` (a club's name for a club), `club`,
 `when`, `host` (the host's name), `route` and `workout` (their names, as
 typed, at most 40 characters), `riders` on the road and `max`, and `ride`
-when they are riding. Most riders first, at most 30. Anyone who sees it can
+when they are riding. Most riders first, at most 30. The list is made at
+most once a second, however many ask, and a plan is read for it once, as
+it comes. Anyone who sees it can
 come in without being given the code: the list shows the host's name to
 everyone on the server, so the app says so beside the switch.
 `OPEN_RIDES=off` keeps every room off the list; `GET /api/config` says
