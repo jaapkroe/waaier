@@ -181,10 +181,13 @@ try {
   await until('the result', async () => (await result.count()) === 3, 5000);
   assert.match(await result.nth(2).innerText(), /^–\s+Sanne\s+niet binnen$/);
   await shot(a, 'result-phone');
+  // Sanne crosses the line while her connection is away: the time sent then
+  // never came, so it goes again once she is back.
+  await peek(s.page, '(app) => { window.sockets.at(-1).close(); app.session.ride.d = app.session.finish - 0.5; }');
   await until('Sanne is in', () => peek(s.page, '(app) => app.session?.times.fin > 0'), 120000);
   await until('and on Jaap’s result', async () => /^3\s+Sanne\s+\+[\d,:]+( s)?$/.test(await result.nth(2).innerText()), 5000);
   await until('kept with his ride', () => a.page.evaluate(async () => { const { rides } = await import('/js/store.js'); const [r] = await rides.all(); return r.meta.race.riders.find(x => x.name === 'Sanne').times.fin > 0; }), 5000);
-  console.log('ok  a race to a line: the place on the bike, the times through the room, a result that grows as the others come in');
+  console.log('ok  a race to a line: the place on the bike, the times through the room, again after a lost connection; a result that grows as the others come in');
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites: no photos unless chosen');
   console.log('ok  no errors in any browser, and nothing asked of another site');
