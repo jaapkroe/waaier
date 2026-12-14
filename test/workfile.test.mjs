@@ -98,6 +98,12 @@ MINUTES WATTS
   assert.equal(F.fromFile('just text'), null);
   assert.ok(F.needsFtp('[COURSE HEADER]\nMINUTES WATTS\n[END COURSE HEADER]\n[COURSE DATA]\n0 100\n1 100\n[END COURSE DATA]'));
   assert.ok(!F.needsFtp('[COURSE HEADER]\nMINUTES PERCENT\n[END COURSE HEADER]\n[COURSE DATA]\n0 50\n1 50\n[END COURSE DATA]'));
+  // The units are those over the columns, not a word in the description.
+  const said = erg.replace('Kort en fel', '3x8 min at 105 percent of FTP').replace('FILE NAME = kort.erg', 'FILE NAME = percent.erg');
+  assert.deepEqual(F.fromFile(said, { name: 'kort.erg' }).steps.map(x => x.p), [0.5, 1, [0.4, 0.8]]);
+  assert.ok(F.needsFtp(said.replace('FTP = 250\n', '')));
+  assert.deepEqual(F.fromFile(mrc.replace('MINUTES PERCENT\n', ''), { name: 'opbouw.mrc' }).steps, [{ s: 600, p: [0.5, 0.75] }, { s: 210, p: 1 }],
+    'an .mrc without the line is in percent');
 });
 
 test('out as .zwo, and in again the same', () => {

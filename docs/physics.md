@@ -178,9 +178,11 @@ load counts that way too.
 
 **Files** (`web/js/engine/workfile.js`). A `.zwo` is in shares of FTP; an
 `.mrc` in percent; an `.erg` in watts, divided by the FTP in its head, or else
-yours. Out as a FIT workout, a step's power is a range of its share ± 5% of
-FTP, a ramp from its start to its end, so the device fills in its own FTP;
-cadence ± 5 rpm.
+yours. The line over the columns says which (`MINUTES PERCENT` or `MINUTES
+WATTS`), whatever the description says. Out as a FIT workout, a step's power
+is a range of its share ± 5% of that share (115% becomes 109–121%), a ramp
+from its start to its end, so the device fills in its own FTP; cadence ± 5
+rpm.
 
 **Plans** (`web/js/engine/schedule.js`): the next workout of a plan comes
 when the one it put on top is ridden for 80% of its length or more. The FTP

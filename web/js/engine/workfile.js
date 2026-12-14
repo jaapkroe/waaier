@@ -74,7 +74,10 @@ export function fromZwo(xml, { name = '' } = {}) {
 // The FTP an .erg file names, or 0.
 export const ergFtp = text => { const v = Number(/^\s*FTP\s*=\s*([\d.]+)/im.exec(text)?.[1]); return v >= 50 && v <= 1000 ? v : 0; };
 const part = (text, k) => new RegExp(`\\[${k}\\]([\\s\\S]*?)\\[END ${k}\\]`, 'i').exec(text)?.[1] || '';
-const percent = (head, name) => /PERCENT/i.test(head) || (!/WATTS/i.test(head) && /\.mrc$/i.test(name));
+// The units are those of the line over the columns, not a word in the
+// description; without that line, an .mrc is in percent.
+const cols = (head, k) => new RegExp(`^\\s*MINUTES\\s+${k}\\b`, 'im').test(head);
+const percent = (head, name) => cols(head, 'PERCENT') || (!cols(head, 'WATTS') && /\.mrc$/i.test(name));
 // An .erg in watts that names no FTP: read as shares of the rider's.
 export const needsFtp = (text, name = '') => /\[COURSE DATA\]/i.test(text) && !percent(part(text, 'COURSE HEADER'), name) && !ergFtp(text);
 
