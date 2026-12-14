@@ -175,7 +175,7 @@ try {
   await page.getByRole('button', { name: 'intervals.icu koppelen' }).click();
   await page.getByLabel('Atleet-ID').fill(' 12345 ');
   await page.getByLabel('API-sleutel').fill('k'.repeat(24));
-  await page.getByRole('switch', { name: /^Elke rit vanzelf naar intervals\.icu/ }).click();
+  assert.equal(await page.getByRole('switch', { name: /^Elke rit vanzelf naar intervals\.icu/ }).getAttribute('aria-checked'), 'false', 'off until chosen');
   await press('Koppel intervals.icu');
   await page.getByRole('button', { name: 'intervals.icu ontkoppelen' }).waitFor();
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.intervals'))), { id: 'i12345', key: 'k'.repeat(24) });
