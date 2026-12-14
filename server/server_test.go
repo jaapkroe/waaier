@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -1921,6 +1923,29 @@ func TestTheKeyOfAClubOfCLUBS(t *testing.T) {
 	d.said()
 	if host, _ := roleOf(h, "dinsdag-team"); host != "" {
 		t.Errorf("the host is %q", host)
+	}
+}
+
+// A club of CLUBS without a key has none: not its name, nor its time, which
+// anyone could send to be its host. No key goes to the log, wherever it stands.
+func TestCLUBSKeepsItsKeys(t *testing.T) {
+	var b strings.Builder
+	log.SetOutput(&b)
+	defer log.SetOutput(os.Stderr)
+	got := clubs("dinsdag-team, wtc-de-waaier thu 19:30, team-drie host=0123456789abcdefsecret thu 19:30")
+	if len(got) != 2 || got[0].key != "" || got[1].key != "" {
+		t.Errorf("clubs %+v", got)
+	}
+	if said := b.String(); strings.Contains(said, "secret") || !strings.Contains(said, `"team-drie host=… thu 19:30"`) {
+		t.Errorf("the log: %s", said)
+	}
+	s, h := serve(t, func(c *config) { c.Clubs = got })
+	enter(t, s, "dinsdag-team", "", jaap, "Jaap", `,"own":"dinsdag-team"`)
+	enter(t, s, "wtc-de-waaier", "", sanne, "Sanne", `,"own":"19:30"`)
+	for _, club := range []string{"dinsdag-team", "wtc-de-waaier"} {
+		if host, _ := roleOf(h, club); host != "" {
+			t.Errorf("%s has a host: %q", club, host)
+		}
 	}
 }
 

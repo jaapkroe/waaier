@@ -164,11 +164,14 @@ func clubs(v string) []clubConf {
 		if len(f) == 0 {
 			continue
 		}
+		// The key last. Without host= there is none: CutPrefix gives the
+		// field back, a name or a time anyone could send.
+		var c clubConf
 		key, keyed := strings.CutPrefix(f[len(f)-1], "host=")
 		if keyed {
-			f = f[:len(f)-1]
+			f, c.key = f[:len(f)-1], key
 		}
-		c, ok := clubConf{key: key}, len(f) > 0 && validClub(f[0]) && (len(f) == 1 || len(f) == 3) && (!keyed || validKey(key))
+		ok := len(f) > 0 && validClub(f[0]) && (len(f) == 1 || len(f) == 3) && (!keyed || validKey(key))
 		if len(f) > 0 {
 			c.name = f[0]
 		}
@@ -178,9 +181,15 @@ func clubs(v string) []clubConf {
 			c.when = &when{Day: slices.Index(days, f[1]), Min: hh*60 + mm}
 			ok = err == nil && c.when.Day >= 0 && hh >= 0 && hh < 24 && mm >= 0 && mm < 60
 		}
-		if !ok { // not the key: the log is no place for it
+		if !ok { // without a key, wherever it stands: the log is no place for it
+			shown := strings.Fields(strings.ToLower(s))
+			for i, x := range shown {
+				if strings.HasPrefix(x, "host=") {
+					shown[i] = "host=…"
+				}
+			}
 			log.Printf("CLUBS: %q is not a name, or a name, a day (mon to sun) and a time, then host= and a key of 16 to 64 letters and digits; left out",
-				strings.Join(f, " "))
+				strings.Join(shown, " "))
 			continue
 		}
 		out = append(out, c)
