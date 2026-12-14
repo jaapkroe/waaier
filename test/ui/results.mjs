@@ -259,12 +259,16 @@ try {
   assert.equal(await board('Waar je reed').locator('svg.map polyline').count(), 2);
   assert.equal(await board('Waar je reed').locator('svg.hills').count(), 1);
   await jp.getByRole('button', { name: /intensiteit \(IF\)/ }).click();
-  await jp.getByRole('dialog', { name: 'Intensiteit (IF)' }).getByText('Je genormaliseerd vermogen gedeeld door je FTP, 250 W.').waitFor();
+  await jp.getByRole('dialog', { name: 'Intensiteit (IF)' }).getByText(/^In deze rit: \d+ W gedeeld door je FTP van 250 W\.$/).waitFor();
+  await jp.keyboard.press('Escape');
+  // The zones, with a ? beside them: the same words as everywhere.
+  await board('Tijd per zone').getByRole('button', { name: 'Uitleg: Zones' }).click();
+  await jp.getByRole('dialog', { name: 'Zones' }).getByText(/^Je vermogen in zeven stukken, van je FTP: 1 herstel \(tot 55%\)/).waitFor();
   await jp.keyboard.press('Escape');
   await jp.getByRole('button', { name: /belasting \(TSS\)/ }).click();
   await jp.getByRole('dialog', { name: 'Trainingsbelasting (TSS)' }).getByText(/Een uur op je FTP is 100/).waitFor();
   await jp.keyboard.press('Escape');
-  console.log('ok  after a workout: the graphs on a time axis, best efforts with a PR, the intervals against target, zones, the map; IF and TSS on a tap');
+  console.log('ok  after a workout: the graphs on a time axis, best efforts with a PR, the intervals against target, zones, the map; IF, TSS and the zones on a tap');
 
   // How hard it felt, kept with the ride and shown in the list.
   await jp.getByRole('radio', { name: '7', exact: true }).click();

@@ -14,6 +14,7 @@ import * as strava from '../strava.js';
 import { auto, endurainSheet, intervalsSheet, stravaSheet } from './me.js';
 import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, lang, note, saveFile, sheet, toggle } from '../ui.js';
 import { ftpSteps, heights, lineGraph, loadLines, powerBars, timeAxis, track, zoneBars } from './graphs.js';
+import { ask, meaning } from '../words.js';
 
 const GARMIN = 'https://connect.garmin.com/app/import-data';
 const STRAVA = 'https://www.strava.com/upload/select';
@@ -107,9 +108,6 @@ const badges = list => h('ul', { class: 'badges' }, list.map(b => h('li', {}, ba
 
 // ---------- the numbers ----------
 
-// A word to tap for what it means: a sheet of a few plain lines.
-const explain = (title, ...lines) => () => sheet(title, () => lines.filter(Boolean).map(l => h('p', {}, l)));
-
 // A number and what it is; one with `about` is tapped for what it means.
 const stat = (v, unit, label, about) => h(about ? 'button' : 'div', { type: about && 'button', class: 'stat' + (about ? ' term' : ''), onclick: about },
   h('strong', {}, v, unit && h('small', {}, unit)), h('span', {}, label));
@@ -125,22 +123,11 @@ const FELT = () => [T('heel licht', 'very easy'), T('licht', 'easy'), T('matig',
   T('echt zwaar', 'really hard'), T('erg zwaar', 'very hard'), T('heel erg zwaar', 'very, very hard'), T('bijna alles', 'nearly all you had'),
   T('alles wat je had', 'all you had')];
 
-// What NP, IF and TSS mean, in a few words.
-const NP = () => explain(T('Genormaliseerd vermogen (NP)', 'Normalized power (NP)'),
-  T('Wat de rit van je vroeg, alsof je hem op één vast vermogen had gereden.', 'What the ride asked of you, as if you had ridden it at one steady power.'),
-  T('Wisselend rijden kost meer dan gelijkmatig op hetzelfde gemiddelde. Versnel je en rust je, dan ligt het boven je gemiddelde.',
-    'Riding up and down costs more than riding steady at the same average. Speed up and ease off, and it is above your average.'));
-const IF = (m, est) => explain(T('Intensiteit (IF)', 'Intensity (IF)'),
-  T(`Je genormaliseerd vermogen gedeeld door je ${est}FTP, ${m.ftp} W.`, `Your normalized power divided by your ${est}FTP, ${m.ftp} W.`),
-  T('1,00 is zo hard als je een uur volhoudt. Een rustige rit is rond 0,6, een stevige training rond 0,85, een tijdrit van een uur rond 1,0.',
-    '1.00 is as hard as you can hold for an hour. An easy ride is about 0.6, a firm workout about 0.85, a time trial of an hour about 1.0.'),
-  m.est && T('Je FTP is geschat, dus dit getal ook.', 'Your FTP is estimated, so this number is too.'));
-const TSS = (m, est) => explain(T('Trainingsbelasting (TSS)', 'Training load (TSS)'),
-  T('Hoe zwaar de rit telt: hoe lang, en hoe hard voor jou. Een uur op je FTP is 100.', 'How much the ride counts: how long, and how hard for you. An hour at your FTP is 100.'),
-  T('Onder de 150 ben je de dag erna meestal weer fris; ver daarboven kan het een paar dagen duren.',
-    'Under 150 you are usually fresh again the next day; far above it, it can take a few days.'),
-  T('Bij Mijn ritten tellen ze op tot je fitheid en vermoeidheid.', 'In My rides they add up to your fitness and fatigue.'),
-  m.est && T('Je FTP is geschat, dus dit getal ook.', 'Your FTP is estimated, so this number is too.'));
+// What NP, IF and TSS mean (words.js), and what they were in this ride.
+const guessed = m => m.est && T('Je FTP is geschat, dus dit getal ook.', 'Your FTP is estimated, so this number is too.');
+const IF = (ride, est) => meaning('if', T(`In deze rit: ${ride.stats.np} W gedeeld door je ${est}FTP van ${ride.meta.ftp} W.`,
+  `In this ride: ${ride.stats.np} W divided by your ${est}FTP of ${ride.meta.ftp} W.`), guessed(ride.meta));
+const TSS = m => meaning('tss', guessed(m));
 
 // Power, the heart and the legs, on one time.
 function graphBoard(ride, est, more) {
@@ -198,7 +185,7 @@ function ftpBoard(ride, x) {
   const off = m.test && {
     skip: T('Er zijn stappen overgeslagen. De rekenregel klopt alleen als je de warming-up en elke trap rijdt.',
       'Steps were skipped. The rule only holds when you ride the warm-up and every stair.'),
-    level: T('De zwaarte stond niet op 100%, dus de trappen waren niet die van de test.', 'The level was not at 100%, so the stairs were not those of the test.'),
+    level: T('De training stond niet op 100%, dus de trappen waren niet die van de test.', 'The workout was not at 100%, so the stairs were not those of the test.'),
     hr: T('Een hartslagplafond hield je watts tegen.', 'A heart rate ceiling held your watts back.'),
     changed: T('In deze versie van de test zijn de trappen veranderd. Alleen de warming-up en het uitrijden mogen anders.',
       'In this version of the test the stairs were changed. Only the warm-up and the cool-down may differ.'),
@@ -247,7 +234,7 @@ function zoneBoard(ride, est) {
   const guessed = m.maxhr ? m.hrEst : !me.maxhr;
   return h('div', { class: 'board' }, h('h2', {}, T('Tijd per zone', 'Time in each zone')),
     zoneBars(zoneTimes(samples, m.ftp), POWER_ZONES(), ZONES.slice(1)),
-    h('p', { class: 'hint' }, T(`Zones van je ${est}FTP, ${m.ftp} W.`, `Zones of your ${est}FTP, ${m.ftp} W.`)),
+    h('p', { class: 'hint' }, T(`Zones van je ${est}FTP, ${m.ftp} W.`, `Zones of your ${est}FTP, ${m.ftp} W.`), ask('zones')),
     s.hr > 0 && [h('h3', {}, T('Hartslag', 'Heart rate')), zoneBars(hrTimes(samples, heart), HEART_ZONES(), HEART),
       h('p', { class: 'hint' }, heart.lthr ? T(`Zones van je drempelhartslag, ${heart.lthr}.`, `Zones of your threshold heart rate, ${heart.lthr}.`)
         : guessed ? T(`Zones van je geschatte maximale hartslag, ${heart.max}. Vul hem in bij Instellingen.`,
@@ -396,12 +383,12 @@ export function summary(app, { ride, fresh }) {
       graphBoard(ride, est, m.est && !me.ftp && !fx?.offer),
       ftpBoard(ride, fx),
       h('div', { class: 'stats' },
-        stat(s.np, 'W', T('genormaliseerd (NP)', 'normalized (NP)'), NP()), stat(fmt.num(s.if, 2), '', T('intensiteit (IF)', 'intensity (IF)'), IF(m, est)),
-        stat(s.tss, '', T('belasting (TSS)', 'load (TSS)'), TSS(m, est)), stat(s.kj, 'kJ', T('arbeid', 'work')),
+        stat(s.np, 'W', T('genormaliseerd (NP)', 'normalized (NP)'), meaning('np')), stat(fmt.num(s.if, 2), '', T('intensiteit (IF)', 'intensity (IF)'), IF(ride, est)),
+        stat(s.tss, '', T('belasting (TSS)', 'load (TSS)'), TSS(m)), stat(s.kj, 'kJ', T('arbeid', 'work')),
         s.hr > 0 && stat(s.hr, 'bpm', T(`hartslag, hoogste ${s.maxHr}`, `heart rate, highest ${s.maxHr}`)),
-        s.cadence > 0 && stat(s.cadence, 'rpm', T('trapfrequentie', 'cadence')),
+        s.cadence > 0 && stat(s.cadence, 'rpm', T('trapfrequentie', 'cadence'), meaning('cadence')),
         s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
-      h('p', { class: 'hint' }, T('Tik op NP, IF of TSS voor wat het betekent.', 'Tap NP, IF or TSS for what it means.')),
+      h('p', { class: 'hint' }, T('Tik op een woord met puntjes eronder voor wat het betekent.', 'Tap a word with dots under it for what it means.')),
       effortBoard(ride, before), repBoard(ride), zoneBoard(ride, est), roadBoard(ride),
       sendBoard());
   }
@@ -478,19 +465,7 @@ function loadBoard(all) {
   const est = all.some(r => r.meta.est && r.id >= days[0].t);
   // Under two weeks: from the first ride, not over 0 or 1 weeks.
   const since = new Date(days[0].t).toLocaleDateString(lang(), { day: 'numeric', month: 'long' });
-  const about = explain(T('Fitheid, vermoeidheid en vorm', 'Fitness, fatigue and form'),
-    T('Elke rit telt met zijn trainingsbelasting (TSS): een uur op je FTP is 100.', 'Each ride counts with its training load (TSS): an hour at your FTP is 100.'),
-    T('Fitheid (CTL) is je belasting per dag, gemiddeld over zo’n zes weken. Die groeit langzaam als je vaak rijdt, en zakt langzaam als je stopt.',
-      'Fitness (CTL) is your load per day, averaged over about six weeks. It grows slowly as you ride often, and drops slowly when you stop.'),
-    T('Vermoeidheid (ATL) is hetzelfde over een week. Die stijgt snel na zware dagen en zakt snel als je rust.',
-      'Fatigue (ATL) is the same over a week. It rises fast after hard days and drops fast when you rest.'),
-    T('Vorm (TSB) is fitheid min vermoeidheid. Onder nul ben je moe van het trainen: dat hoort erbij als je sterker wilt worden. '
-      + 'Rond nul of iets erboven ben je fris: zo begin je het liefst aan een tocht of een wedstrijd.',
-    'Form (TSB) is fitness minus fatigue. Below zero you are tired from training: that is part of getting stronger. '
-      + 'Around zero or a little above you are fresh: how you would like to start a big ride or a race.'),
-    T('Alleen de ritten op dit apparaat tellen. Rijd je ook buiten of met een andere app, dan weet Waaier dat niet.',
-      'Only the rides on this device count. Ride outside or with another app as well, and Waaier does not know it.'),
-    est && T('Bij een geschatte FTP zijn deze cijfers ook een schatting.', 'With an estimated FTP these numbers are an estimate too.'));
+  const about = meaning('form', est && T('Bij een geschatte FTP zijn deze cijfers ook een schatting.', 'With an estimated FTP these numbers are an estimate too.'));
   const say = tsb < -25 ? T('Je hebt veel gereden. Een paar rustige dagen, en je vorm komt.', 'You have ridden a lot. A few easy days, and your form comes.')
     : tsb < -10 ? T('Je traint flink door. Wat moe zijn hoort erbij.', 'You are training hard. A little tired is part of it.')
       : tsb <= 5 ? T('In balans: je traint, en je bent niet te moe.', 'In balance: you train, and you are not too tired.')
@@ -514,7 +489,7 @@ function trendBoard(all) {
     h('ul', { class: 'times' }, [...pts].reverse().slice(0, 6).map(p => h('li', {}, h('span', { class: 'grow' }, T(`vanaf ${day(p.t)}`, `from ${day(p.t)}`)),
       h('span', { class: 'nums' }, `${p.ftp} W`), p.est && h('small', {}, T('geschat', 'estimated'))))),
     h('p', { class: 'hint' }, T('De FTP waarmee je reed, en wanneer die veranderde.', 'The FTP you rode with, and when it changed.'),
-      !me.ftp && T(' Doe de FTP-test bij Trainingen voor een echte.', ' Do the FTP test in Workouts for a real one.')));
+      !me.ftp && T(' Doe de FTP-test bij Trainingen voor een echte.', ' Do the FTP test in Workouts for a real one.'), ask('ftp')));
 }
 
 // The best powers over all rides, each to its ride; the best times of each road.

@@ -10,6 +10,7 @@ import * as icu from '../intervals.js';
 import { connect, linked, unlink } from '../strava.js';
 import { JERSEYS, T, btn, choice, fmt, h, lang, note, sheet, toggle } from '../ui.js';
 import { detail3d } from '../view/world3d.js';
+import { RIDE, ask, glossary } from '../words.js';
 import { soloPlan } from './lobby.js';
 
 // How a rider who does not know their FTP rides now: in plain words, and
@@ -34,7 +35,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const field = (label, hint, ...kids) => h('div', { class: 'field' }, h('span', {}, h('b', {}, label), hint && h('small', {}, hint)), ...kids);
     const guessed = T('geschat', 'estimated');
     const unset = v => (v ? [String(v)] : ['–', T('niet ingevuld', 'not set')]);
-    const follows = h('div', { class: 'field tall' }, h('b', {}, T('In een training volgt de trainer', 'In a workout the trainer follows')),
+    const follows = h('div', { class: 'field tall' }, h('b', {}, T('In een training volgt de trainer', 'In a workout the trainer follows'), ask('erg')),
       choice(T('In een training volgt de trainer', 'In a workout the trainer follows'),
         [[true, T('de training', 'the workout')], [false, T('de route', 'the route')]], me.erg, v => set({ erg: v })),
       h('p', { class: 'hint' }, sensors.ready && !sensors.controls
@@ -45,7 +46,8 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         : T('Je voelt de helling, en trapt je doel zelf. Buiten een training volgt hij altijd de route.',
           'You feel the slope, and ride your target yourself. Outside a workout it always follows the route.')));
     const steep = h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hoe steil voelt een klim?', 'How steep does a climb feel?')),
-      h('small', {}, T('Je snelheid blijft die van de echte helling', 'Your speed stays that of the real slope'))),
+      h('small', {}, T('Op 100% voel je de echte helling, op 50% voelt 8% als 4%. Je snelheid volgt altijd de echte weg.',
+        'At 100% you feel the real slope, at 50% 8% feels like 4%. Your speed always follows the real road.'))),
       number('steep', T('Helling', 'Slope'), 0, 100, '%', { step: 10, px: 14, get: () => Math.round(me.steep * 100),
       set: v => changeMe({ steep: Math.round(v) / 100 }) }));
     const beeps = toggle(T('Piepjes', 'Beeps'), T('Voor de laatste seconden van een stap', 'For the last seconds of a step'),
@@ -58,13 +60,17 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     // weight, said so, and it follows the weight. Set, the hint says so too.
     const ftpDial = number('ftp', 'FTP', 50, 600, ' W', { step: 5, get: myFtp, show: v => [v + ' W', !me.ftp && guessed],
       set: v => { const was = me.ftp; changeMe({ ftp: Math.round(v) }); if (!was) draw(); else fit(); } });
-    const ftp = field('FTP', me.ftp ? T('Wat je een uur lang volhoudt', 'What you can hold for an hour')
+    const ftp = field(['FTP', ask('ftp')], me.ftp ? T('Wat je een uur lang volhoudt', 'What you can hold for an hour')
       : T('Geschat uit je niveau en gewicht. Weet je hem? Typ hem. Of doe de FTP-test bij Trainingen.',
       'Estimated from your level and weight. Know it? Type it. Or do the FTP test in Workouts.'), ftpDial);
-    const guess = h('p', { class: 'hint', 'aria-live': 'polite' });
+    // The guess, in plain words, and that it may stay as it is.
+    const est = h('span');
+    const guess = h('p', { class: 'hint', 'aria-live': 'polite' }, est, ask('ftp'));
     const say = () => {
-      guess.textContent = T(`Dan schatten we je FTP op ${myFtp()} W: wat je een uur lang volhoudt. `, `Then we estimate your FTP at ${myFtp()} W: what you can hold for an hour. `)
-        + T('Trainingen rekenen ermee. Preciezer? Doe later de FTP-test bij Trainingen.', 'Workouts use it. To know better, do the FTP test in Workouts later.');
+      est.textContent = T(`Dan schatten we je FTP op ${myFtp()} W: het vermogen dat je een uur lang volhoudt. Trainingen rekenen ermee. `,
+        `Then we estimate your FTP at ${myFtp()} W: the power you can hold for an hour. Workouts use it. `)
+        + T('Laat hem gerust zo: rij je eens 20 minuten flink door, dan zegt Waaier het als hij hoger is.',
+          'Feel free to leave it: ride hard for 20 minutes once, and Waaier says so when it is higher.');
     };
     say();
     const weight = h('div', { class: 'field' }, h('b', {}, T('Gewicht', 'Weight')),
@@ -74,7 +80,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const hrDial = number('maxhr', T('Maximale hartslag', 'Maximum heart rate'), 120, 230, '',
       { get: myMaxHr, show: v => [String(v), !me.maxhr && guessed],
       set: v => { const was = me.maxhr; changeMe({ maxhr: Math.round(v) }); if (!was) draw(); } });
-    const maxhr = field(T('Maximale hartslag', 'Maximum heart rate'),
+    const maxhr = field([T('Maximale hartslag', 'Maximum heart rate'), ask('heart')],
       !me.maxhr && T('Weet je hem? Typ hem. Anders schatten we hem uit je leeftijd.', 'Know it? Type it. Otherwise we estimate it from your age.'),
       hrDial);
     const age = field(T('Leeftijd', 'Age'), T('Voor de schatting van je maximale hartslag', 'To estimate your maximum heart rate'),
@@ -114,9 +120,11 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       toggle(T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'),
         store.get('resources') === true, v => { store.set('resources', v); draw(); app.refresh(); }),
     ];
+    // What the words mean: on the bike those of the ride screen.
+    const words = all => btn(T('Wat betekent wat?', 'What does what mean?'), () => glossary(all ? undefined : RIDE), { ic: 'ask', cls: 'wide' });
     // On the bike: it all counts from the next second.
     if (riding) return [
-      ftp, weight, maxhr,
+      words(false), ftp, weight, maxhr,
       h('h3', {}, T('De trainer', 'The trainer')), follows, steep, beeps,
       h('h3', {}, T('Beeld', 'View')), bigs, view(false),
     ];
@@ -139,9 +147,9 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         h('h3', {}, T('Op de fiets', 'On the bike')),
         steep,
         toggle(T('Gelijke inzet als je alleen rijdt', 'Equal effort when you ride alone'),
-          T('Aan: je snelheid volgt je inzet, niet je gewicht. Uit: echte watts en kilo’s, dus je gewicht telt.',
-          'On: your speed follows your effort, not your weight. Off: real watts and kilos, so your weight counts.'),
-          alone.plan.even, v => { store.set('solo', { ...alone, plan: { ...alone.plan, even: v } }); draw(); }),
+          T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: echte watts en kilo’s, zoals buiten, dus je gewicht telt.',
+            'On: your speed depends on how hard you ride for what you can. Off: real watts and kilos, as outside, so your weight counts.'),
+          alone.plan.even, v => { store.set('solo', { ...alone, plan: { ...alone.plan, even: v } }); draw(); }, ask('even')),
         app.config.photos && toggle(T('Straatfoto’s', 'Street photos'),
           T('Echte foto’s van de weg, in 2D. Mapillary en Panoramax krijgen dan je IP-adres en de stukken route die je rijdt.',
             'Real photos of the road, in 2D. Mapillary and Panoramax then get your IP address and the stretches of road you ride.'),
@@ -171,6 +179,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         h('h3', {}, T('Beeld', 'View')), bigs, view(true),
         h('p', { class: 'hint' }, T('Dit alles ook onderweg: met de knop rechtsboven, of tik op je eigen naam.',
           'All this on the way too: with the button top right, or tap your own name.')),
+        h('h3', {}, T('Uitleg', 'Explained')), words(true),
         h('h3', {}, T('Je ritten', 'Your rides')), ways(app, draw),
         // Another language: the screen and this sheet anew, not the page, so
         // a trainer, the demo one too, a group and a call stay as they are.

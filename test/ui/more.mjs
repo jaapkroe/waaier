@@ -32,6 +32,18 @@ try {
   await a.page.getByRole('button', { name: 'Leeftijd: meer' }).click();
   assert.match(await a.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^180\s+geschat$/, '208 − 0.7 × 40');
   assert.equal(await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false');
+  // A word explained where it stands, with a ?: the FTP; from there all the
+  // words, each to tap, and not the list again from one of them.
+  await a.page.getByRole('button', { name: 'Uitleg: FTP' }).click();
+  await a.page.getByRole('dialog', { name: 'FTP', exact: true }).getByText(/een uur lang volhoudt/).waitFor();
+  await a.page.getByRole('button', { name: 'Meer woorden' }).click();
+  await a.page.getByRole('dialog', { name: 'Wat betekent wat?' }).getByRole('button', { name: /^Gelijke inzet/ }).click();
+  const explained = a.page.getByRole('dialog', { name: 'Gelijke inzet' });
+  await explained.getByText(/alleen als ieders FTP klopt/).waitFor();
+  assert.equal(await explained.getByRole('button', { name: 'Meer woorden' }).count(), 0);
+  for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape');
+  await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).waitFor();
+  assert.equal(await a.page.locator('dialog[open]').count(), 1, 'back on the first questions');
   // Street photos only for who switches them on: on here, for the GPX below.
   const photos = a.page.getByRole('switch', { name: /^Straatfoto’s/ });
   assert.equal(await photos.getAttribute('aria-checked'), 'false');
@@ -153,11 +165,15 @@ try {
   await until('my power over the bars', async () => /L/.test(await s.page.locator('.graph .ridden:not(.rim)').getAttribute('d').catch(() => '')));
   const ys = [...(await s.page.locator('.graph .ridden:not(.rim)').getAttribute('d')).matchAll(/[ML][\d.]+ ([\d.]+)/g)].map(m => +m[1]);
   assert.ok(ys.some(y => y > 20 && y < 80), `the warm-up and the rest as ridden, halfway up the bars: ${ys}`);
-  // Zwaarte by 1%, quick taps adding up; the next step follows it.
+  // The workout by 1%, quick taps adding up; the next step follows it. Its
+  // name says it is the workout, not the resistance, and so does a tap on it.
   for (let i = 0; i < 3; i++) await s.page.getByRole('button', { name: 'Niveau voor iedereen: meer' }).click();
   await until('103%', async () => /^daarna 10:00 op 232 W/.test(await then()));
   assert.equal(await peek(s.page, '(app) => app.session.clock.level'), 1.03);
-  assert.match(await s.page.getByRole('group', { name: 'Niveau voor iedereen' }).innerText(), /Zwaarte\s*103%/);
+  assert.match(await s.page.getByRole('group', { name: 'Niveau voor iedereen' }).innerText(), /Training\s*103%/);
+  await s.page.getByRole('button', { name: 'Niveau voor iedereen 103%: wat is dat?' }).click();
+  await s.page.getByRole('dialog', { name: 'De training in procenten' }).getByText(/niet de weerstand van je trainer/).waitFor();
+  await s.page.keyboard.press('Escape');
   // ERG off with a tap, and on again: as the setting.
   const erg = s.page.locator('.erg-btn');
   assert.equal(await erg.getAttribute('aria-pressed'), 'true');
@@ -192,7 +208,7 @@ try {
   await sleep(1500);
   assert.deepEqual(await s.page.evaluate(() => window.avgs), [], 'no average of the rest in the interval');
   await until('my average of the interval', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
-  console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; Zwaarte by 1%; ERG and big numbers with a tap; on to the next interval without the average of the rest');
+  console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; the workout by 1%, explained on a tap; ERG and big numbers with a tap; on to the next interval without the average of the rest');
   // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time, the clock.
   const tile = cls => s.page.locator(cls);
   await tile('button.watts').click();
@@ -224,7 +240,7 @@ try {
   await t.page.getByText('Niet als je ziek bent.').waitFor();
   await t.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('the test runs', () => peek(t.page, '(app) => app.session?.elapsed > 2 && app.session.test'));
-  assert.equal(await t.page.getByRole('button', { name: /^Zwaarte/ }).count(), 0, 'no level in a test');
+  assert.equal(await t.page.getByRole('group', { name: 'Niveau voor iedereen' }).count(), 0, 'no level in a test');
   // Skipped, and taken back: as if nothing happened. Then skipped for good.
   const off = () => peek(t.page, '(app) => app.session.testOff');
   await t.page.getByRole('button', { name: 'Volgende stap' }).click();

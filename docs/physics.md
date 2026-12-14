@@ -46,8 +46,8 @@ The company you ride with alone (up to four, picked at random from twelve
 known riders, each with a first letter of its own and none with yours) have
 your FTP and your weight, and ride as you do (equal effort or not), so at your
 effort they go as fast as you. They ride
-steadily: in a workout at its step as written, not times the workout's
-*Zwaarte*, which is yours to change; on the open road
+steadily: in a workout at its step as written, not times the level of the
+workout (*Training* in %, on the screen), which is yours to change; on the open road
 at your effort over the last minute (after 10 s; 60% before; in the first
 minute the mean of all so far, so the start from a standstill is soon
 forgotten). Each has a mood of its own, up to 6%
@@ -148,7 +148,9 @@ bike without a smart trainer the meter alone is enough to ride.
 In a workout the trainer follows the workout (ERG): the slope of the route
 then only sets your speed. Or, as each rider chooses in the settings or with
 a tap on the bike, it follows the route as on a free ride, and you ride your
-target yourself. Everyone's level (Zwaarte) goes by 1%, from 50% to 150%.
+target yourself. Everyone's level (*Training* in %, alone; *Allemaal*, for
+the coach) goes by 1%, from 50% to 150%: the watts of every target, not the
+trainer's resistance.
 
 `web/js/engine/workout.js`, on the bike:
 

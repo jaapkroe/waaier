@@ -34,6 +34,7 @@ const PATHS = {
   link: 'M9 15l6-6M8 11l-2 2a3.500 3.500 0 0 0 5 5l2-2M16 13l2-2a3.500 3.500 0 0 0-5-5l-2 2', check: 'M5 13l4 4L19 7', list: 'M5 6h14M5 12h14M5 18h14',
   edit: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3', bars: 'M5 19v-6M10 19V6M15 19v-9M20 19v-4',
 target: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', download: 'M12 4v11M8 11l4 4 4-4M5 20h14',
+  ask: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.6 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.4M12 17v.1',
 };
 export function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -109,11 +110,12 @@ export function sheet(title, build, { ask = () => true } = {}) {
   return d;
 }
 
-// − value +, for tired fingers.
-export function stepper(label, text, change, { small = false, name = '' } = {}) {
+// − value +, for tired fingers. about: a tap on the value says what it is.
+export function stepper(label, text, change, { small = false, name = '', about } = {}) {
+  const out = h('output', {}, name && h('small', {}, name), text);
   return h('div', { class: 'stepper' + (small ? ' small' : ''), role: 'group', 'aria-label': label },
     btn(`${label}: ${T('minder', 'less')}`, () => change(-1), { ic: 'minus', bare: true }),
-    h('output', {}, name && h('small', {}, name), text),
+    about ? h('button', { type: 'button', class: 'about', onclick: about, 'aria-label': `${label} ${text}: ${T('wat is dat?', 'what is that?')}` }, out) : out,
     btn(`${label}: ${T('meer', 'more')}`, () => change(1), { ic: 'plus', bare: true }));
 }
 
@@ -124,9 +126,11 @@ export function choice(label, options, value, pick) {
     h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === value), onclick: () => pick(v) }, sub ? [h('b', {}, text), h('small', {}, sub)] : text)));
 }
 
-export function toggle(label, hint, on, set) {
-  return h('button', { type: 'button', class: 'toggle', role: 'switch', 'aria-checked': String(!!on), onclick: () => set(!on) },
+// beside: an element next to the switch, not in it, as a ? that says what it means.
+export function toggle(label, hint, on, set, beside) {
+  const el = h('button', { type: 'button', class: 'toggle', role: 'switch', 'aria-checked': String(!!on), onclick: () => set(!on) },
     h('span', { class: 'toggle-text' }, h('b', {}, label), hint && h('small', {}, hint)), h('i', {}));
+  return beside ? h('div', { class: 'beside' }, el, beside) : el;
 }
 
 export const JERSEYS = ['#1f6feb', '#f08a24', '#1e9e6a', '#d6408a', '#7a4fd0', '#0f93a3', '#d9372c', '#8a5a2b'];

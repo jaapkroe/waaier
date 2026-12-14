@@ -13,6 +13,7 @@ import { net } from '../net.js';
 import { myFtp } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, fill, fmt, h, icon, lang, note, sheet, stepper, toggle } from '../ui.js';
+import { ask, meaning } from '../words.js';
 import { editor } from './editor.js';
 import { bars, profileLine } from './graphs.js';
 import { profileSheet } from './me.js';
@@ -73,19 +74,19 @@ function planBoard(app, ctx) {
     !train && line > 0 && plan.even && h('p', { class: 'hint' }, T('Met gelijke inzet telt ieders eigen FTP: eerlijk als die klopt. De uitslag zegt wiens FTP geschat is.',
       'With equal effort everyone’s own FTP counts: fair when it is right. The result says whose FTP is estimated.')),
     can && (solo || !train) && toggle(T('Gelijke inzet', 'Equal effort'),
-      solo ? T('Aan: je snelheid volgt je inzet, niet je gewicht. Uit: echte watts en kilo’s, dus je gewicht telt.',
-      'On: your speed follows your effort, not your weight. Off: real watts and kilos, so your weight counts.')
-      : T('Wie op 80% van zijn kunnen rijdt, gaat even hard. Uit: echte watts en kilo’s.',
-        'Riding at 80% of what you can goes equally fast. Off: real watts and kilos.'), plan.even, v => set({ ...plan, even: v })),
+      solo ? T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: echte watts en kilo’s, zoals buiten, dus je gewicht telt.',
+        'On: your speed depends on how hard you ride for what you can. Off: real watts and kilos, as outside, so your weight counts.')
+      : T('Wie op 80% van zijn kunnen rijdt, gaat even hard, sterk of niet. Uit: echte watts en kilo’s, zoals buiten.',
+        'Riding at 80% of what you can goes equally fast, strong or not. Off: real watts and kilos, as outside.'), plan.even, v => set({ ...plan, even: v }), ask('even')),
     can && !train && !solo && toggle(T('Bij elkaar blijven', 'Keep together'),
-      T('Niemand wordt gelost. Kop overnemen kan wel.', 'Nobody gets dropped. You can still take the lead.'), plan.together,
-      v => set({ ...plan, together: v })),
+      T('Niemand raakt achter. Van plek wisselen en vooraan rijden kan wel.', 'Nobody falls behind. You can still change places and ride at the front.'), plan.together,
+      v => set({ ...plan, together: v }), ask('together')),
     !can && !train && h('p', { class: 'hint' }, [plan.even ? T('Gelijke inzet', 'Equal effort')
       : T('Echte watts en kilo’s', 'Real watts and kilos'), plan.together ? T(', en we blijven bij elkaar.', ', and we keep together.')
       : T('. Blijf in het wiel, anders word je gelost.', '. Stay on the wheel or get dropped.')]),
-    solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company')),
-      h('small', {}, pace ? T('Een groep om aan te haken', 'A group to hang on to')
-        : T('Rijden op jouw niveau, om in het wiel te zitten', 'Ride at your level, for a wheel to sit on'))),
+    solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company'), ask('company')),
+      h('small', {}, pace ? T('Een groep in een vast tempo, om bij te blijven', 'A group at a fixed pace, to keep up with')
+        : T('Rijders van de app op jouw niveau: een wiel om achter te zitten', 'Riders of the app at your level: a wheel to sit behind'))),
       stepper(T('Rijmaatjes', 'Company'), String(plan.bots || 0), x => set({ ...plan, bots: Math.min(4, Math.max(0, (plan.bots || 0) + x)) }),
       { small: true })),
     // Their own pace, or mine: in a workout they ride its steps.
@@ -93,7 +94,8 @@ function planBoard(app, ctx) {
       h('small', {}, pace ? T(`${Math.round(pace * me.kg)} W bij jouw gewicht. Ze wachten niet op je.`, `${Math.round(pace * me.kg)} W at your weight. They do not wait.`)
         : T('Zoals jij: ze volgen je, en wachten als je wegrijdt', 'Like you: they follow you, and wait when you ride away'))),
       stepper(T('Tempo van de rijmaatjes', 'Pace of the company'), pace ? fmt.num(pace, 1) : T('zoals jij', 'like you'),
-        x => set({ ...plan, pace: PACES[Math.min(PACES.length - 1, Math.max(0, PACES.indexOf(pace) + x))] }), { small: true, name: pace ? 'W/kg' : '' })),
+        x => set({ ...plan, pace: PACES[Math.min(PACES.length - 1, Math.max(0, PACES.indexOf(pace) + x))] }),
+        { small: true, name: pace ? 'W/kg' : '', about: pace ? meaning('wkg') : null })),
   ];
 }
 
@@ -125,9 +127,10 @@ function testInfo(solo) {
   return h('div', { class: 'board alert' },
     h('p', {}, T('Eerst 5 minuten inrijden. Dan rij je elke minuut 6% zwaarder, tot je niet meer kunt: het eind is alles wat je hebt. ',
       'First 5 minutes of warming up. Then every minute is 6% harder, until you cannot go on: the end is all you have. '),
-      solo ? T('Hou je je trapfrequentie niet meer vast, tik dan op ‘Ik kan niet meer’ en rij rustig uit. ',
-        'When you can no longer hold your cadence, tap ‘I cannot go on’ and spin easy. ')
-        : T('Hou je je trapfrequentie niet meer vast, tik dan op Stop en bewaar je rit. ', 'When you can no longer hold your cadence, tap Stop and save your ride. '),
+      solo ? T('Lukt het niet meer om je pedalen vlot rond te krijgen, tik dan op ‘Ik kan niet meer’ en rij rustig uit. ',
+        'When you can no longer keep your pedals turning briskly, tap ‘I cannot go on’ and spin easy. ')
+        : T('Lukt het niet meer om je pedalen vlot rond te krijgen, tik dan op Stop en bewaar je rit. ',
+          'When you can no longer keep your pedals turning briskly, tap Stop and save your ride. '),
       T('Je FTP is 75% van je beste minuut.', 'Your FTP is 75% of your best minute.')),
     h('p', {}, h('b', {}, T('Niet als je ziek bent. ', 'Not when you are ill. ')),
       T('Heb je hartklachten, vraag dan eerst je arts. Stop meteen bij duizeligheid, pijn op de borst of als je je niet goed voelt.',
@@ -213,6 +216,8 @@ export function workoutSheet(app, done) {
       mine.map((w, i) => row(w, T(`${nameOf(w)} aanpassen`, `Edit ${nameOf(w)}`),
         () => editor(w, x => { store.set('workouts', x ? mine.map((o, k) => (k === i ? x : o)) : mine.filter((_, k) => k !== i)); draw(); }, true))),
       h('h3', {}, T('Klaar om te rijden', 'Ready to ride')),
+      h('p', { class: 'hint' }, T('Bij elk: hoe lang, en hoe zwaar hij telt (TSS). Een uur op je FTP is 100.',
+        'With each: how long, and how much it counts (TSS). An hour at your FTP is 100.'), ask('tss')),
       WORKOUTS.map(w => row(w, yours(w), copy(w))),
       btn(T('Open een bestand: .zwo, .erg of .mrc', 'Open a file: .zwo, .erg or .mrc'), () => file.click(), { cls: 'wide' }), file,
       h('p', { class: 'hint' }, T('Van Zwift, intervals.icu, TrainerRoad en andere. Een training van jou gaat er ook weer uit, als .zwo of voor je Garmin: tik op het potlood.',

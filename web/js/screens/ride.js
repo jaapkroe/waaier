@@ -17,6 +17,7 @@ import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
 import { World3D, detail3d, worldOf } from '../view/world3d.js';
 import { bars, ridden } from './graphs.js';
+import { ask, meaning } from '../words.js';
 
 const MINE = 0.75; // m right of the middle: where I ride on the path
 const STAND = 1.5;  // of FTP: a rider stands on the pedals from here
@@ -188,11 +189,11 @@ export function rideScreen(app) {
     const top = by === 'lt' ? 1.1 : 1;
     const of = by === 'lt' ? T('Van ieders eigen drempelhartslag', 'Of each rider’s own threshold heart rate') : T('Van ieders eigen maximum', 'Of each rider’s own maximum');
     return [
-      h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Trapfrequentie', 'Cadence')),
+      h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Trapfrequentie', 'Cadence'), ask('cadence')),
         h('small', {}, T('Voor iedereen gelijk', 'The same for everyone'))),
         stepper(T('Trapfrequentie', 'Cadence'), rpm ? rpm + ' rpm' : T('uit', 'off'),
         x => put('rpm', rpm ? (rpm + x * 5 < 60 ? 0 : Math.min(120, rpm + x * 5)) : 90))),
-      h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hartslag hooguit', 'Heart rate at most')),
+      h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hartslag hooguit', 'Heart rate at most'), ask('heart')),
         h('small', {}, s.workout ? of + T('. Wie erboven komt, krijgt vanzelf minder watt.', '. Above it, the watts ease off by themselves.') : of)),
         stepper(T('Hartslag', 'Heart rate'), hr ? fmt.pct(hr) : T('uit', 'off'),
         x => put(by, hr ? (hr + x * 0.05 > top + 0.001 ? 0 : Math.max(0.6, Math.round((hr + x * 0.05) * 100) / 100)) : by === 'lt' ? 0.95 : 0.85))),
@@ -299,9 +300,10 @@ export function rideScreen(app) {
     // Each tool with its name, not an icon alone: what it does is read.
     fill(coachEl, bar && [
       s.workout && btn(c.run ? T('Pauze', 'Pause') : T('Verder', 'Resume'), () => s.op(c.run ? 'pause' : 'run'), { ic: c.run ? 'pause' : 'play', cls: 'tool' }),
-      // A test is ridden as it is: no level to change.
+      // A test is ridden as it is: no level to change. Named what it changes,
+      // the workout, not the resistance; a tap on it says so.
       s.workout && !s.test && stepper(T('Niveau voor iedereen', 'Level for everyone'), fmt.pct(c.level), level,
-        { name: s.solo ? T('Zwaarte', 'Level') : T('Allemaal', 'Everyone') }),
+        { name: s.solo ? T('Training', 'Workout') : T('Allemaal', 'Everyone'), about: meaning('level') }),
       // Back, into a test too; yellow while it takes a skip back.
       s.workout && btn(T('Terug', 'Back'), back, { ic: 'prev', cls: 'tool' + (undo ? ' undo' : ''), 'aria-label': T('Stap terug', 'Step back') }),
       // On a test's stairs, who cannot go on ends it.

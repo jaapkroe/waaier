@@ -80,7 +80,11 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   if (await page.evaluate(() => [...document.querySelectorAll('.home button')].some(e => e.getBoundingClientRect().bottom > innerHeight + 1))) found.set('below the screen | home', [...(found.get('below the screen | home') || []), size]);
   await tap(/Meedoen/); await see('join'); await page.keyboard.press('Escape');
   await page.context().route('**/api/intervals/**', icu);
-  await tap(/Wilhelmina/); await see('me'); await tap('Endurain koppelen'); await see('endurain'); await page.keyboard.press('Escape');
+  await tap(/Wilhelmina/); await see('me');
+  // What the words mean: all of them, and one.
+  await tap('Wat betekent wat?'); await see('words'); await page.locator('dialog .pick').first().click(); await see('word');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await tap('Endurain koppelen'); await see('endurain'); await page.keyboard.press('Escape');
   // intervals.icu linked: its rides go by themselves, its workouts are in the list.
   await tap('intervals.icu koppelen'); await see('intervals');
   await page.getByLabel('Atleet-ID').fill('i1'); await page.getByLabel('API-sleutel').fill('k'.repeat(24)); await tap('Koppel intervals.icu');
@@ -99,6 +103,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
  
   await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes'); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
+  await tap(/^Niveau voor iedereen 100%: wat is dat/); await see('level'); await page.keyboard.press('Escape');
   await tap('Grote cijfers'); await see('solo-training-big'); await tap('Grote cijfers');
   await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');
   await tap('Jij: instellingen'); await see('ride-settings'); await page.keyboard.press('Escape');
@@ -177,6 +182,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   const press = (name, o = {}) => np.getByRole('button', { name, ...o }).first().click();
   await demo(np);
   await press(/Alleen rijden/); await look(np, 'first');
+  await press('Uitleg: FTP'); await look(np, 'first-ftp'); await np.keyboard.press('Escape');
   await np.getByRole('radio', { name: /^Ik weet mijn FTP/ }).click(); await look(np, 'first-own');
   await np.getByRole('radio', { name: /^Af en toe/ }).click();
   await np.getByPlaceholder('Je naam').fill('Nieuw');
