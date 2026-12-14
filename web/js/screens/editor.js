@@ -134,7 +134,8 @@ export function editor(workout, done, old = false) {
     const name = h('input', { class: 'text', value: w.name, maxlength: 40, 'aria-label': T('Naam', 'Name'), oninput: () => { w.name = name.value; } });
     const save = () => {
       // A version of the FTP test stays one: its stairs say whether it still counts.
-      const out = { name: w.name.trim() || T('Mijn training', 'My workout'), blocks: w.blocks, steps: expand(w.blocks), ...(workout?.test ? { test: true } : {}) };
+      const out = { name: w.name.trim() || T('Mijn training', 'My workout'), blocks: w.blocks, steps: expand(w.blocks),
+        ...(workout?.about ? { about: workout.about } : {}), ...(workout?.test ? { test: true } : {}) };
       if (!valid(out)) { note(T('Te lang: een training heeft hooguit 300 stappen.', 'Too long: a workout has at most 300 steps.'), { kind: 'bad' }); return; }
       close();
       done(out);

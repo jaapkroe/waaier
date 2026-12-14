@@ -37,10 +37,11 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   200 m around you, the next 2 km or the whole route, a tap from one to the
   next, with a scale bar. A loop goes round, any other road is ridden back,
   until you stop or reach the finish.
-- **Workouts**: eight to start with, change one, build your own from blocks
-  and intervals, or open a Zwift `.zwo`. On the bike the next step in your
-  watts, which interval of how many, your average and your line over the
-  bars; ERG and the level by 1% a tap away.
+- **Workouts**: eleven to start with, each with a sentence on what it does;
+  change one, build your own from blocks and intervals, or open a Zwift
+  `.zwo`. On the bike the next step in your watts, which interval of how
+  many, your average and your line over the bars; ERG and the level by 1% a
+  tap away.
 - **Results**: to Strava or your own Endurain, or as a FIT file that you import
   at Garmin Connect (it has no other way in). Rides stay on your device.
 

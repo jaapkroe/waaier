@@ -14,7 +14,10 @@ import { editor } from './editor.js';
 import { bars, profileLine } from './graphs.js';
 import { profileSheet } from './me.js';
 
-const nameOf = w => (Array.isArray(w.name) ? w.name[lang() === 'nl' ? 0 : 1] : w.name);
+// Words of our own come in both languages, those of a file in its own.
+const inLang = x => (Array.isArray(x) ? x[lang() === 'nl' ? 0 : 1] : x);
+const nameOf = w => inLang(w.name);
+const aboutOf = w => inLang(w.about) || '';
 const DEFAULT = { mode: 'ride', route: 'zevenheuvelen', even: true, together: false };
 
 // The plan of a ride, as three questions. ctx: {plan, road, set(plan), setRoad(packed), can, solo}
@@ -29,16 +32,17 @@ function planBoard(app, ctx) {
   // My best time on this road, shown before the start: a lap, or up to its end.
   const rec = road && (store.get('records') || {})[roadKey(plan.route, road)];
   const best = rec ? T(`. Jouw beste ${road.loop ? 'ronde' : 'tijd'}: ${fmt.time(rec.secs)}`, `. Your best ${road.loop ? 'lap' : 'time'}: ${fmt.time(rec.secs)}`) : '';
-  const pick = (text, sub, art, fn) => h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? fn : null },
-    h('span', { class: 'grow' }, h('b', {}, text), h('small', {}, sub)), art, can && h('em', {}, T('Wijzig', 'Change')));
+  const pick = (text, sub, art, fn, about) => h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? fn : null },
+    h('span', { class: 'grow' }, h('b', {}, text), h('small', {}, sub)), art, can && h('em', {}, T('Wijzig', 'Change')),
+    about && h('small', { class: 'about' }, about));
   return [
     can ? choice(T('Wat gaan we doen?', 'What shall we do?'),
       [['ride', T('Route rijden', 'Ride a route')], ['workout', T('Training', 'Workout')]], plan.mode,
-      mode => set({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(WORKOUTS[1]) : undefined }))
+      mode => set({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(WORKOUTS.find(x => x.id === 'sweet')) : undefined }))
       : h('h2', {}, train ? T('Training', 'Workout') : T('Route rijden', 'Ride a route')),
     train && w && pick(w.name, w.test ? untilDone() : T(`${fmt.time(length(w))}, voor jou tot ${most} W`,
       `${fmt.time(length(w))}, up to ${most} W for you`) + guess, bars(w, { small: true }),
-      () => workoutSheet(app, x => set({ ...plan, workout: x }))),
+      () => workoutSheet(app, x => set({ ...plan, workout: x })), aboutOf(w)),
     train && w?.test && testInfo(solo),
     pick(road ? road.name : T('Open weg', 'Open road'), road
       ? T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) + best
@@ -94,7 +98,7 @@ function finishText(f, road) {
   return f.laps === 1 ? T('het eind', 'the end') : f.laps === 2 ? T('heen en terug', 'there and back') : `${f.laps}×`;
 }
 
-const plain = w => ({ name: nameOf(w), steps: w.steps, ...(w.test ? { test: true } : {}) });
+const plain = w => ({ name: nameOf(w), steps: w.steps, ...(w.about ? { about: w.about } : {}), ...(w.test ? { test: true } : {}) });
 const top = w => Math.max(...w.steps.map(s => (Array.isArray(s.p) ? Math.max(...s.p) : s.p)));
 // A ramp test has no end of its own: you ride until you cannot go on.
 const untilDone = () => T('Zo’n 25 minuten: elke minuut zwaarder, tot je niet meer kunt', 'About 25 minutes: harder every minute, until you cannot go on');
@@ -157,10 +161,12 @@ export function workoutSheet(app, done) {
     const mine = store.get('workouts') || [];
     const pick = w => { close(); done(plain(w)); };
     const keep = w => store.set('workouts', [w, ...mine]);
+    // Its name, how long and hard, the picture; under it what it is for.
     const row = (w, label, edit) => h('div', { class: 'list-row' },
       h('button', { type: 'button', class: 'pick', onclick: () => pick(w) },
-      h('span', { class: 'grow' }, h('b', {}, nameOf(w)), h('small', {}, w.test ? untilDone() : `${fmt.time(length(w))}, ${load(w)} TSS`)),
-      bars(w, { small: true })), btn(label, edit, { ic: 'edit', bare: true, cls: 'quiet' }));
+        h('span', { class: 'grow' }, h('b', {}, nameOf(w)), h('small', {}, w.test ? untilDone() : `${fmt.time(length(w))}, ${load(w)} TSS`)),
+        bars(w, { small: true }), w.about && h('small', { class: 'about' }, aboutOf(w))),
+      btn(label, edit, { ic: 'edit', bare: true, cls: 'quiet' }));
     const made = w => { keep(w); pick(w); };
     const file = h('input', { type: 'file', accept: '.zwo', hidden: true, onchange: async () => {
       const w = fromZwo(await file.files[0].text());
@@ -173,7 +179,7 @@ export function workoutSheet(app, done) {
         () => editor(w, x => { store.set('workouts', x ? mine.map((o, k) => (k === i ? x : o)) : mine.filter((_, k) => k !== i)); draw(); }, true))),
       h('h3', {}, T('Klaar om te rijden', 'Ready to ride')),
       WORKOUTS.map(w => row(w, T(`Eigen versie van ${nameOf(w)} maken`, `Make your own version of ${nameOf(w)}`),
-        () => editor({ name: T(`${nameOf(w)}, mijn versie`, `${nameOf(w)}, my version`), steps: w.steps, ...(w.test ? { test: true } : {}) }, made))),
+        () => editor({ name: T(`${nameOf(w)}, mijn versie`, `${nameOf(w)}, my version`), steps: w.steps, about: w.about, ...(w.test ? { test: true } : {}) }, made))),
       btn(T('Open een .zwo-bestand van Zwift', 'Open a Zwift .zwo file'), () => file.click(), { cls: 'wide' }), file,
     ];
   });

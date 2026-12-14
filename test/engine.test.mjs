@@ -692,3 +692,15 @@ test('a ride as a FIT file, with its name', () => {
   assert.ok(Buffer.from(fit).includes(Buffer.from('Dinsdag, rondje Ooij\0')));
   assert.deepEqual(utf8('één', 5), [0xc3, 0xa9, 0xc3, 0xa9, 0], 'whole characters only');
 });
+
+test('our workouts: each says what it is for; long rides, and openers', () => {
+  for (const w of W.WORKOUTS) {
+    assert.ok(Array.isArray(w.about) && w.about.every(a => a.length > 30 && a.length <= W.ABOUT && /\.$/.test(a)), w.id);
+    assert.ok(W.valid(w), w.id);
+  }
+  const by = id => W.WORKOUTS.find(w => w.id === id);
+  assert.deepEqual(['long90', 'long120', 'openers'].map(id => W.length(by(id)) / 60), [90, 120, 30]);
+  assert.ok(W.load(by('long120')) > W.load(by('long90')));
+  assert.equal(W.intervals(by('long90')).length, 0, 'steady: nothing to count');
+  assert.equal(W.intervals(by('openers')).length, 6, 'three of a minute, three sprints');
+});

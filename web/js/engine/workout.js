@@ -1,7 +1,8 @@
 // Workouts: steps in shares of FTP, so one plan fits everyone at the ride.
 // A step: {s: seconds, p: share of FTP or [from, to], rpm?, hr?, lt?} where hr
 // is a ceiling as a share of the rider's own maximum heart rate, lt one of
-// their threshold heart rate.
+// their threshold heart rate. A workout: {name, steps, about?}, about what it
+// is for, in a sentence or two.
 import { normalized } from './recorder.js';
 
 const warm = (s = 480) => ({ s, p: [0.45, 0.72] });
@@ -17,15 +18,43 @@ const UP = 0.06;
 const STAIRS = 42;
 const stairs = n => Array.from({ length: n }, (_, i) => ({ s: STAIR, p: round2(FIRST + i * UP) }));
 
+// Each with what it is for and how it feels, in one plain sentence.
 export const WORKOUTS = [
-  { id: 'easy', name: ['Rustig samen', 'Easy together'], steps: [warm(300), { s: 1800, p: 0.65, rpm: 88 }, cool()] },
-  { id: 'sweet', name: ['Sweetspot 3×10', 'Sweet spot 3×10'], steps: [warm(), ...last(3, { s: 600, p: 0.9 }, { s: 240, p: 0.55 }), cool()] },
-  { id: 'threshold', name: ['Drempel 4×8', 'Threshold 4×8'], steps: [warm(600), ...last(4, { s: 480, p: 1.02 }, { s: 180, p: 0.5 }), cool()] },
-  { id: 'overunder', name: ['Over en onder', 'Over-unders'], steps: [warm(), ...last(3, rep(3, { s: 120, p: 0.92 }, { s: 60, p: 1.08 }), [{ s: 240, p: 0.5 }]).flat(), cool()] },
-  { id: 'vo2', name: ['VO2max 5×3', 'VO2max 5×3'], steps: [warm(600), ...last(5, { s: 180, p: 1.15, rpm: 95 }, { s: 180, p: 0.45 }), cool()] },
-  { id: 'short', name: ['30/15’s', '30/15s'], steps: [warm(600), ...last(2, rep(10, { s: 30, p: 1.25 }, { s: 15, p: 0.5 }), [{ s: 240, p: 0.45 }]).flat(), cool()] },
-  { id: 'cadence', name: ['Souplesse', 'High cadence'], steps: [warm(300), ...last(5, { s: 180, p: 0.7, rpm: 105 }, { s: 120, p: 0.6, rpm: 85 }), cool()] },
-  { id: 'ramp', name: ['FTP-test (ramp)', 'FTP test (ramp)'], test: true, steps: [{ s: 300, p: 0.45 }, ...stairs(STAIRS), cool()] },
+  { id: 'easy', name: ['Rustig samen', 'Easy together'], steps: [warm(300), { s: 1800, p: 0.65, rpm: 88 }, cool()],
+    about: ['Een half uur rustig doortrappen: goed voor je basis, en je kunt er makkelijk bij praten.',
+      'Half an hour of easy pedalling: good for your base, and easy enough to talk.'] },
+  { id: 'long90', name: ['Duurrit 90 min', 'Endurance 90 min'], steps: [warm(600), ...rep(3, { s: 1320, p: 0.68 }, { s: 180, p: 0.68, rpm: 100 }), cool()],
+    about: ['Anderhalf uur rustig, af en toe met snelle benen: zo bouw je uithoudingsvermogen, en praten kan nog.',
+      'An hour and a half easy, now and then with quick legs: this builds endurance, and you can still talk.'] },
+  { id: 'long120', name: ['Duurrit 2 uur', 'Endurance 2 h'], steps: [warm(600), ...rep(5, { s: 1080, p: 0.68 }, { s: 180, p: 0.68, rpm: 100 }), cool()],
+    about: ['Twee uur rustig, voor een lange tocht of je basis in de winter: het gaat om de tijd, niet om de watts.',
+      'Two hours easy, for a long ride or your winter base: it is about the time, not the watts.'] },
+  { id: 'sweet', name: ['Sweetspot 3×10', 'Sweet spot 3×10'], steps: [warm(), ...last(3, { s: 600, p: 0.9 }, { s: 240, p: 0.55 }), cool()],
+    about: ['Drie keer tien minuten net onder je grens: stevig maar vol te houden, en je wordt sterker op lange klimmen.',
+      'Three times ten minutes just under your limit: firm but doable, and you get stronger on long climbs.'] },
+  { id: 'threshold', name: ['Drempel 4×8', 'Threshold 4×8'], steps: [warm(600), ...last(4, { s: 480, p: 1.02 }, { s: 180, p: 0.5 }), cool()],
+    about: ['Vier keer acht minuten op je FTP: zwaar, praten gaat nog in losse woorden, en je FTP gaat omhoog.',
+      'Four times eight minutes at your FTP: hard, you speak in single words, and your FTP goes up.'] },
+  { id: 'overunder', name: ['Over en onder', 'Over-unders'],
+    steps: [warm(), ...last(3, rep(3, { s: 120, p: 0.92 }, { s: 60, p: 1.08 }), [{ s: 240, p: 0.5 }]).flat(), cool()],
+    about: ['Steeds twee minuten net onder en één net boven je FTP: je leert doorrijden als het zuur wordt.',
+      'Two minutes just under and one just over your FTP, again and again: you learn to keep going when it burns.'] },
+  { id: 'vo2', name: ['VO2max 5×3', 'VO2max 5×3'], steps: [warm(600), ...last(5, { s: 180, p: 1.15, rpm: 95 }, { s: 180, p: 0.45 }), cool()],
+    about: ['Vijf keer drie minuten heel hard, met evenveel rust: je hijgt, en je motor wordt groter.',
+      'Five times three minutes very hard, with as much rest: you gasp, and your engine grows.'] },
+  { id: 'short', name: ['30/15’s', '30/15s'], steps: [warm(600), ...last(2, rep(10, { s: 30, p: 1.25 }, { s: 15, p: 0.5 }), [{ s: 240, p: 0.45 }]).flat(), cool()],
+    about: ['Steeds 30 tellen hard en 15 rustig: kort en fel, en je wordt beter in aanzetten.',
+      'Thirty seconds hard and fifteen easy, again and again: short and fierce, and you get better at attacks.'] },
+  { id: 'cadence', name: ['Souplesse', 'High cadence'], steps: [warm(300), ...last(5, { s: 180, p: 0.7, rpm: 105 }, { s: 120, p: 0.6, rpm: 85 }), cool()],
+    about: ['Licht trappen met snelle benen: niet zwaar, wel goed voor een soepele, ronde trap.',
+      'Light gears and quick legs: not hard, but good for a smooth, round pedal stroke.'] },
+  { id: 'openers', name: ['Openers', 'Openers'],
+    steps: [warm(600), ...rep(3, { s: 60, p: 1.1, rpm: 100 }, { s: 120, p: 0.5 }), ...rep(3, { s: 15, p: 1.5 }, { s: 105, p: 0.5 }), cool()],
+    about: ['De dag voor een wedstrijd of tocht: kort, met een paar felle stukjes, zodat je benen wakker zijn maar niet moe.',
+      'The day before a race or a big ride: short, with a few sharp efforts, so your legs are awake but not tired.'] },
+  { id: 'ramp', name: ['FTP-test (ramp)', 'FTP test (ramp)'], test: true, steps: [{ s: 300, p: 0.45 }, ...stairs(STAIRS), cool()],
+    about: ['Zo meet je je FTP: daarna passen de trainingen en gelijke inzet echt bij jou.',
+      'This measures your FTP: after it, the workouts and equal effort truly fit you.'] },
 ];
 
 function round2(x) { return Math.round(x * 100) / 100; }
@@ -381,10 +410,14 @@ export function fromZwo(xml) {
 
 const unxml = s => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 
-// A workout from a friend's phone or a file is checked before it is used.
+// A workout from a friend's phone or a file is checked before it is used:
+// what it is for too, short, as it goes to everyone in the group.
+export const ABOUT = 400;
 export function valid(w) {
   const num = (x, lo, hi) => typeof x === 'number' && x >= lo && x <= hi;
+  const text = (x, most) => typeof x === 'string' && x.length <= most;
   return !!w && Array.isArray(w.steps) && w.steps.length > 0 && w.steps.length <= 300 &&
+    (w.about === undefined || text(w.about, ABOUT) || (Array.isArray(w.about) && w.about.length === 2 && w.about.every(a => text(a, ABOUT)))) &&
     w.steps.every(s => num(s.s, 1, 14400) && (Array.isArray(s.p) ? s.p.length === 2 && s.p.every(p => num(p, 0, 3)) : num(s.p, 0, 3)) &&
       (s.rpm === undefined || num(s.rpm, 30, 200)) && (s.hr === undefined || num(s.hr, 0.4, 1)) && (s.lt === undefined || num(s.lt, 0.5, 1.2)));
 }

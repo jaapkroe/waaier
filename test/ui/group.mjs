@@ -47,7 +47,7 @@ try {
   assert.notEqual(codes.Jaap.Sanne, codes.Jaap.Bram);
   console.log('ok  the safety code of each two in the call is the same on both screens');
 
-  // A workout, with Sanne as the coach.
+  // A workout, with Sanne as the coach. Everyone reads what it is for.
   await a.page.getByRole('radio', { name: 'Training' }).click();
   await a.page.getByRole('button', { name: /Wijzig/ }).first().click();
   await shot(a, 'workouts-phone');
@@ -55,6 +55,7 @@ try {
   await a.page.getByRole('button', { name: /Geen coach/ }).click();
   await a.page.locator('dialog').getByRole('button', { name: 'Sanne' }).click();
   await until('Sanne coaches', () => peek(s.page, '(app, net) => net.room.coach === net.you'));
+  await c.page.getByText('Vijf keer drie minuten heel hard, met evenveel rust', { exact: false }).waitFor();
   await shot(c, 'lobby-tablet');
   await s.page.getByRole('button', { name: /Start de rit/ }).click();
   for (const r of all) await until('the ride', () => peek(r.page, '(app) => app.session?.elapsed > 1'));

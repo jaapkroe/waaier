@@ -98,6 +98,8 @@ a.btn { text-decoration: none; }
 .pick em { font-style: normal; font-weight: 600; color: var(--go-dark); }
 .list-row { display: flex; align-items: center; border-top: 2px solid var(--sky); }
 .list-row.board { flex-direction: row; border: 0; padding: 4px 4px 4px 16px; }
+.pick:has(> .about) { flex-wrap: wrap; row-gap: 2px; }
+.pick > .about { flex: 1 0 100%; color: var(--ink); }
 .nums { font-weight: 600; white-space: nowrap; }
 .graph { display: block; width: 100%; height: 72px; }
 .graph.small { width: 96px; height: 36px; flex: none; }
