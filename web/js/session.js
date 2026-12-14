@@ -30,7 +30,16 @@ export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 // the others to know; the threshold heart rate for a ceiling of it; watch:
 // no place on the road.
 // meter: ready with a power meter only, no trainer, for the lobby to say so.
-export const profile = () => ({ name: me.name || '?', ftp: myFtp(), est: !me.ftp, maxhr: myMaxHr(), lthr: myLthr(), color: me.color, ready: sensors.ready,
+// A guess goes to the group coarse: a guessed FTP comes from the weight and
+// a guessed maximum heart rate from the age, and the exact guess gives them
+// back. So a guessed FTP goes rounded to 25 W, and without a maximum of
+// one's own the group hears 185, as of one who gave no age; my own targets
+// keep the exact guess.
+const told = () => {
+  const maxhr = me.maxhr || 185;
+  return { ftp: me.ftp || Math.round(myFtp() / 25) * 25, maxhr, lthr: me.lthr || Math.round(0.9 * maxhr) };
+};
+export const profile = () => ({ name: me.name || '?', ...told(), est: !me.ftp, color: me.color, ready: sensors.ready,
   ...(sensors.ready && !sensors.demo && sensors.slots.trainer?.state !== 'on' ? { meter: true } : {}),
   ...(me.maxhr ? {} : { hrest: true }), ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
 // My own level in a group's workout, a little above or below the coach's,
@@ -52,7 +61,8 @@ export class Session {
     this.reps = this.workout ? W.intervals(this.workout) : [];
     this.rideNo = solo ? 0 : net.room.ride;
     if (solo) {
-      this.local = { riders: [{ id: 'me', ...profile(), on: true, times: {} }], host: 'me', coach: '', clock: { pos: 0, at: Date.now() + 3000, run: true, level: 1 } };
+      this.local = { riders: [{ id: 'me', ...profile(), ftp: myFtp(), maxhr: myMaxHr(), lthr: myLthr(), on: true, times: {} }], host: 'me', coach: '',
+        clock: { pos: 0, at: Date.now() + 3000, run: true, level: 1 } };
     }
     this.you = solo ? 'me' : net.you;
     this.begins = this.clock.at;

@@ -73,8 +73,11 @@ export function profileSheet(app, { first = false, then, riding = false, world =
           'Feel free to leave it: ride hard for 20 minutes once, and Waaier says so when it is higher.');
     };
     say();
-    const weight = h('div', { class: 'field' }, h('b', {}, T('Gewicht', 'Weight')),
-      number('kg', T('Gewicht', 'Weight'), 35, 160, ' kg', { set: v => { changeMe({ kg: Math.round(v) }); ftpDial.update(); say(); } }));
+    // The weight, and the age below it, stay here: a group hears a guess of
+    // the FTP only rounded, and none of the heart rate (profile).
+    const weight = field(T('Gewicht', 'Weight'), T('Blijft op je toestel. Een groep ziet je FTP; een geschatte alleen afgerond op 25 W.',
+      'Stays on your device. A group sees your FTP; an estimated one only rounded to 25 W.'),
+    number('kg', T('Gewicht', 'Weight'), 35, 160, ' kg', { set: v => { changeMe({ kg: Math.round(v) }); ftpDial.update(); say(); } }));
     // The heart: a maximum of one's own, or a guess from the age. The
     // threshold heart rate, for who knows it, for ceilings and zones.
     const hrDial = number('maxhr', T('Maximale hartslag', 'Maximum heart rate'), 120, 230, '',
@@ -83,7 +86,8 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const maxhr = field([T('Maximale hartslag', 'Maximum heart rate'), ask('heart')],
       !me.maxhr && T('Weet je hem? Typ hem. Anders schatten we hem uit je leeftijd.', 'Know it? Type it. Otherwise we estimate it from your age.'),
       hrDial);
-    const age = field(T('Leeftijd', 'Age'), T('Voor de schatting van je maximale hartslag', 'To estimate your maximum heart rate'),
+    const age = field(T('Leeftijd', 'Age'), T('Voor de schatting van je maximale hartslag. Die blijft op je toestel: een groep hoort hem niet.',
+      'To estimate your maximum heart rate. That stays on your device: a group does not hear it.'),
       number('age', T('Leeftijd', 'Age'), 12, 99, '', { free: 40, show: unset, set: v => { changeMe({ age: Math.round(v) }); hrDial.update(); } }));
     const lthr = field(T('Drempelhartslag', 'Threshold heart rate'),
       T('Je hartslag op je FTP. Dan kan een plafond ook in % daarvan.', 'Your heart rate at your FTP. Then a ceiling can be a % of it.'),
@@ -245,8 +249,10 @@ function where(app) {
   return h('ul', { class: 'how hint' }, [
     T('Je ritten en instellingen staan alleen op dit apparaat. De server bewaart niets: een groep bestaat alleen in zijn geheugen.',
       'Your rides and settings are only on this device. The server keeps nothing: a group lives only in its memory.'),
-    T('Je groep ziet je naam, FTP en maximale hartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. Je gewicht niet.',
-      'Your group sees your name, FTP and maximum heart rate, and on the way your power, cadence, heart rate and where you ride. Not your weight.'),
+    T('Je groep ziet je naam, FTP en maximale hartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. Je gewicht en leeftijd niet. '
+      + 'Een geschatte FTP alleen afgerond op 25 W, en een geschatte maximale hartslag niet: ze komen uit je gewicht en je leeftijd.',
+    'Your group sees your name, FTP and maximum heart rate, and on the way your power, cadence, heart rate and where you ride. Not your weight and age. '
+      + 'An estimated FTP only rounded to 25 W, and an estimated maximum heart rate not: they come from your weight and your age.'),
     T('Bellen gaat versleuteld van toestel naar toestel. Wie meebelt, ziet daarbij je IP-adres',
       'A call goes encrypted from device to device. Whoever is in it sees your IP address')
       + (stun ? T(`, en de STUN-server (${stun}) ook.`, `, and so does the STUN server (${stun}).`) : '.'),

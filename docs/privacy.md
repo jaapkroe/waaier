@@ -29,7 +29,11 @@ hij bestaat, de anderen zien het niet.
 **Je groep** ziet je naam, je FTP en je maximale hartslag (en of die geschat
 zijn), je drempelhartslag en je kleur, en tijdens de rit je vermogen,
 trapfrequentie, hartslag, snelheid, waar je rijdt en in een wedstrijd je
-tijden. Niet je gewicht. Iedereen in de groep
+tijden. Niet je gewicht en je leeftijd. Een geschatte FTP komt uit je
+gewicht en niveau, een geschatte maximale hartslag uit je leeftijd, en uit
+het precieze getal zijn die terug te rekenen: daarom krijgt de groep een
+geschatte FTP alleen afgerond op 25 W, en een geschatte maximale hartslag
+niet (de groep rekent dan met 185). Iedereen in de groep
 ziet de route, ook een eigen GPX-bestand.
 
 **Na de rit** stuurt je telefoon de groep een paar getallen van je rit: tijd,
@@ -112,7 +116,11 @@ others do not see it.
 **Your group** sees your name, your FTP and maximum heart rate (and whether
 they are estimated), your threshold heart rate and your colour, and during
 the ride your power, cadence, heart rate, speed, where you ride and in a race
-your times. Not your weight. Everyone in the group
+your times. Not your weight and age. An estimated FTP comes from your
+weight and level, an estimated maximum heart rate from your age, and the
+exact number gives those back: so the group gets an estimated FTP only
+rounded to 25 W, and an estimated maximum heart rate not (the group then
+counts with 185). Everyone in the group
 sees the route, a GPX file of your own too.
 
 **After the ride** your phone sends the group a few numbers of your ride:

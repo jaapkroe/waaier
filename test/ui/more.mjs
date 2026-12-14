@@ -31,6 +31,13 @@ try {
   assert.match(await said(), / 205 W/);
   await a.page.getByRole('button', { name: 'Leeftijd: meer' }).click();
   assert.match(await a.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^180\s+geschat$/, '208 − 0.7 × 40');
+  // A group hears neither guess as it is: they come from the weight and the age, and would give them back.
+  assert.deepEqual(await a.page.evaluate(async () => {
+    const s = await import('/js/session.js');
+    const p = s.profile();
+    return [p.ftp, p.est, p.maxhr, p.hrest, p.lthr, s.myFtp(), s.myMaxHr()];
+  }), [200, true, 185, true, 167, 205, 180]);
+  await a.page.getByText('Een groep ziet je FTP; een geschatte alleen afgerond op 25 W.', { exact: false }).waitFor();
   assert.equal(await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false');
   // A word explained where it stands, with a ?: the FTP; from there all the
   // words, each to tap, and not the list again from one of them.

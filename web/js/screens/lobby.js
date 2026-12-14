@@ -471,8 +471,8 @@ function riderRow(p, i, r, boss) {
       h('small', {}, !p.on ? T('Even weg', 'Away') : p.watch ? T('Kijkt mee, fietst niet', 'Watching, not riding')
         : p.meter ? T('Vermogensmeter klaar', 'Power meter ready') : p.ready ? T('Trainer klaar', 'Trainer ready') : T('Zonder trainer', 'No trainer')),
       leads(r) && !p.watch && h('small', { class: 'ftp' },
-        T(`FTP ${p.ftp} W${p.est ? ', geschat' : ''} · hartslag max ${p.maxhr}${p.hrest ? ', geschat' : ''}`,
-          `FTP ${p.ftp} W${p.est ? ', estimated' : ''} · heart rate max ${p.maxhr}${p.hrest ? ', estimated' : ''}`)
+        T(`FTP ${p.ftp} W${p.est ? ', geschat' : ''} · ${p.hrest ? 'hartslag max niet gegeven' : 'hartslag max ' + p.maxhr}`,
+          `FTP ${p.ftp} W${p.est ? ', estimated' : ''} · ${p.hrest ? 'heart rate max not given' : 'heart rate max ' + p.maxhr}`)
         + (adj !== 1 ? T(` · niveau ${fmt.pct(adj)}`, ` · level ${fmt.pct(adj)}`) : '') + own)),
       what && h('em', {}, what));
 }
