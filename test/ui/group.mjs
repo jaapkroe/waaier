@@ -52,10 +52,10 @@ try {
   // How steep a climb feels is each one's own, chosen with the road: also
   // by who does not pick the road.
   const steep = r => r.page.evaluate(async () => (await import('/js/store.js')).me.steep);
-  await c.page.getByRole('button', { name: 'Helling: meer' }).click();
-  await until('Bram’s slope', async () => (await steep(c)) === 0.6);
-  assert.equal(await c.page.getByRole('group', { name: 'Helling' }).locator('output').innerText(), '60%');
-  assert.equal(await steep(a), 0.5, 'only his');
+  await c.page.getByRole('button', { name: 'Helling: minder' }).click();
+  await until('Bram’s slope', async () => (await steep(c)) === 0.9);
+  assert.equal(await c.page.getByRole('group', { name: 'Helling' }).locator('output').innerText(), '90%');
+  assert.equal(await steep(a), 1, 'only his');
   console.log('ok  the slope chosen in the lobby with the road, by each rider for themselves');
 
   // A power meter, no smart trainer: the lobby says so, not that a trainer is ready.

@@ -10,7 +10,7 @@ export const store = {
 // best minute of a ramp test). level: for the guess of the FTP until then.
 // street: the picture of the road in 2D: 'off' (drawn), 'open' (open street
 // photos) or 'google'; photos only for who chose them.
-const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 0, age: 0, lthr: 0, map: 0, color: Math.floor(Math.random() * 8), steep: 0.5, erg: true, street: 'off' };
+const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 0, age: 0, lthr: 0, map: 0, color: Math.floor(Math.random() * 8), steep: 1, erg: true, street: 'off' };
 const saved = store.get('me');
 // Before the age was asked, everyone had 185 unasked: that was a guess.
 if (saved && saved.age === undefined && saved.maxhr === 185) saved.maxhr = 0;
@@ -20,6 +20,12 @@ if (saved?.street === 'free') {
   saved.street = 'off';
   store.set('ask', 'street');
   store.set('me', saved);
+}
+// Climbs felt at 50% at first, as Zwift's trainer difficulty: at 100% now.
+// A 50% kept from then is that start, so 100% once; one chosen since stays.
+if (!store.get('steep.real')) {
+  if (saved?.steep === 0.5) { saved.steep = 1; store.set('me', saved); }
+  store.set('steep.real', true);
 }
 export const me = { ...DEFAULT, ...saved };
 export const saveMe = patch => { Object.assign(me, patch); store.set('me', me); };

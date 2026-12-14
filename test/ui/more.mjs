@@ -454,9 +454,9 @@ try {
   assert.equal(await pl.page.getByRole('button', { name: 'Helling: meer' }).count(), 0, 'a workout on ERG feels no slope');
   await pl.page.getByRole('radio', { name: 'Route rijden' }).click();
   await pl.page.getByText('100% is de echte helling, 50% half zo steil: 8% voelt dan als 4%.', { exact: false }).waitFor();
-  await pp('Helling: meer');
-  assert.equal(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).steep), 0.6);
-  assert.equal(await pl.page.getByRole('group', { name: 'Helling' }).locator('output').innerText(), '60%');
+  await pp('Helling: minder');
+  assert.equal(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).steep), 0.9);
+  assert.equal(await pl.page.getByRole('group', { name: 'Helling' }).locator('output').innerText(), '90%');
   await pl.page.getByRole('radio', { name: 'Training' }).click();
   await pp('Start');
   await until('riding the plan’s next', () => peek(pl.page, '(app) => app.session?.workout?.id === "easy" && app.session.rec.samples.length > 0'));

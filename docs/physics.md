@@ -70,7 +70,7 @@ below 130%. A trainer that gives no cadence turns the legs at 85 rpm while it
 gives power.
 
 A trainer that takes orders feels it too: it gets the slope (× your own
-setting, 50% at first) and the wind drag ρ·CdA·CF. A Tacx over FE-C also gets
+setting, 100% at first) and the wind drag ρ·CdA·CF. A Tacx over FE-C also gets
 your weight and 9 kg of bike (page 55), when it connects and when the weight
 changes, so it climbs with your kilos; FTMS has no field for it.
 
