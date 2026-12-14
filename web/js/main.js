@@ -199,7 +199,10 @@ net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
   document.querySelectorAll('dialog').forEach(d => d.close()); // waiting for a yes, too
   note({
     unknown: T('Deze code bestaat niet (meer). Vraag je groep om een nieuwe.', 'That code does not exist (any more). Ask your group for a new one.'),
-    full: T(`De groep is vol: ${max || 16} rijders is het maximum.`, `The group is full: ${max || 16} riders is the maximum.`),
+    full: room ? T(`De groep is vol: ${max || 16} rijders is het maximum.`, `The group is full: ${max || 16} riders is the maximum.`)
+      : T('Er rijden nu te veel groepen op deze server. Probeer het straks weer.', 'There are too many groups on this server now. Try again later.'),
+    rooms: T('Je opende al een paar groepen die er nog zijn. Doe mee met een daarvan, of probeer het over een kwartier weer.',
+      'You opened a few groups that are still there. Join one of them, or try again in a quarter of an hour.'),
     locked: T('De groep is op slot: er kan niemand nieuw bij.', 'The group is locked: nobody new can join.'),
     slow: T('Te vaak een verkeerde code. Probeer het over 10 minuten weer.', 'Too many wrong codes. Try again in 10 minutes.'),
     elsewhere: T('Je rijdt nu mee op een ander scherm.', 'You joined on another screen.'),

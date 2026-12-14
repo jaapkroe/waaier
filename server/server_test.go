@@ -1359,6 +1359,26 @@ func TestClubNames(t *testing.T) {
 	if _, v := enter(t, s, "club-nr-0", "", sanne, "Sanne"); v.Code != "unknown" {
 		t.Errorf("gone, yet %s %s", v.T, v.Code)
 	}
+	// One in which nobody rode yet goes after a week and a day asleep; one
+	// that had a ride sleeps on.
+	made[2].say(`{"t":"start"}`)
+	made[2].until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	for i, name := range []string{"club-nr-1", "club-nr-2"} {
+		made[i+1].say(`{"t":"leave"}`)
+		made[i+1].said()
+		r := h.find(name)
+		r.mu.Lock()
+		r.empty = time.Now().Add(-closeAfter - time.Second)
+		r.mu.Unlock()
+		soon(t, "asleep", func() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.idle })
+		r.mu.Lock()
+		r.empty = time.Now().Add(-newClub - time.Hour)
+		r.mu.Unlock()
+	}
+	h.tidy(time.Now())
+	if h.find("club-nr-1") != nil || h.find("club-nr-2") == nil {
+		t.Error("a new club without a ride stays, or one with a ride goes")
+	}
 	a.say(`{"t":"club","code":"club-nr-0"}`)
 	if v := a.until("a club", func(v *view) bool { return v.T == "no" || v.Room.Club != "" }); v.Room.Club != "club-nr-0" {
 		t.Errorf("the name is not free: %s %s", v.T, v.Code)
@@ -2044,14 +2064,81 @@ func TestCLUBSKeepsItsKeys(t *testing.T) {
 	}
 }
 
+// One address opens a few rooms at a time, and one IPv6 /48 a few more:
+// joining without a code and leaving, over and over, does not take every
+// room of the server. A room that closed counts no more, nor a club.
+func TestOneAddressOpensAFewRooms(t *testing.T) {
+	s, h := serve(t, func(c *config) { c.Proxies = proxies("", false) })
+	open := func(ip string) string {
+		p := dialFrom(t, s, ip)
+		p.say(`{"t":"join","person":"` + jaap + `","rider":{"name":"Jaap"}}`)
+		v := p.until("an answer", func(v *view) bool { return v.T == "joined" || v.T == "error" })
+		p.conn.CloseNow()
+		if v.T == "joined" { // away: the room stays, empty
+			return ""
+		}
+		return v.Code
+	}
+	for i := range roomsIP {
+		if no := open("198.51.100.7"); no != "" {
+			t.Fatalf("room %d: %s", i, no)
+		}
+	}
+	for range 20 {
+		if no := open("198.51.100.7"); no != "rooms" {
+			t.Fatalf("one more: %q", no)
+		}
+	}
+	if no := open("198.51.100.8"); no != "" {
+		t.Errorf("the next address: %q", no)
+	}
+	for i := range wideRooms {
+		ip := fmt.Sprintf("2001:db8:0:%x::1", i/roomsIP)
+		if no := open(ip); no != "" {
+			t.Fatalf("from %s: %s", ip, no)
+		}
+	}
+	if no := open("2001:db8:0:ff::1"); no != "rooms" {
+		t.Errorf("one more of the /48: %q", no)
+	}
+	// One closes: there is room again.
+	h.mu.Lock()
+	var r *room
+	for _, x := range h.rooms {
+		if slices.Contains(x.by, "198.51.100.7") {
+			r = x
+		}
+	}
+	h.mu.Unlock()
+	r.mu.Lock()
+	r.empty = time.Now().Add(-closeAfter)
+	r.mu.Unlock()
+	soon(t, "closed", func() bool { return h.find(r.code) == nil })
+	if no := open("198.51.100.7"); no != "" {
+		t.Errorf("after one closed: %q", no)
+	}
+	// A room that becomes a club counts no more for who opened it.
+	p := dialFrom(t, s, "198.51.100.8")
+	p.say(`{"t":"join","person":"` + jaap + `","rider":{"name":"Jaap"}}`)
+	p.until("joined", func(v *view) bool { return v.T == "joined" })
+	p.say(`{"t":"club","code":"rooms-club"}`)
+	p.until("a club", func(v *view) bool { return v.Room.Club != "" })
+	h.mu.Lock()
+	n := h.made["198.51.100.8"]
+	h.mu.Unlock()
+	if n != 1 {
+		t.Errorf("198.51.100.8 has %d rooms", n)
+	}
+}
+
 // The list of open rides costs little, however often anyone asks: a plan
 // is read as it comes, not for each who looks, and the list is made at
 // most once in listFor.
 func TestTheOpenListIsCheap(t *testing.T) {
 	s, h := serve(t)
 	plan := json.RawMessage(`{"mode":"workout","workout":{"name":"Long","steps":[` + strings.Repeat(`{"secs":60,"p":0.9},`, 3000) + `{"secs":60,"p":0.5}]}}`)
-	for range maxRooms {
-		r := h.create()
+	for i := range maxRooms {
+		r, _ := h.create(fmt.Sprintf("10.0.%d.%d", i/250, i%250))
 		r.mu.Lock()
 		p := &rider{ID: randomHex(4), profile: profile{Name: "Jaap"}, On: true}
 		c := &client{hub: h, out: make(chan []byte, 8), quit: func() {}, room: r, rider: p}
@@ -2169,6 +2256,12 @@ func TestLimitsCountTheNetwork(t *testing.T) {
 			t.Fatalf("club %d: %s", i, no)
 		}
 	}
+	h.mu.Lock()
+	by := h.namers["six-club-0"] + " " + h.namers["four-club-0"]
+	h.mu.Unlock()
+	if by != "2001:db8::/48 198.51.100.0/24" {
+		t.Errorf("clubs named from %s: no more than the network is kept", by)
+	}
 	if no := name("2001:db8::99", "six-club-more"); no != "clubs" {
 		t.Errorf("one more from the /64: %q", no)
 	}
@@ -2213,9 +2306,9 @@ func TestLimitsCountTheNetwork(t *testing.T) {
 	for i := range 1000 {
 		h.misses[fmt.Sprint("192.0.2.", i)] = []time.Time{time.Now().Add(-missesPer - time.Second)}
 	}
-	h.tidied = time.Time{}
 	h.mu.Unlock()
 	h.missed("203.0.113.1")
+	h.tidy(time.Now()) // once a minute, also when nobody misses
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	stale := 0
@@ -2233,7 +2326,7 @@ func TestLimitsCountTheNetwork(t *testing.T) {
 // is followed by none anew, by maxTrail at most, and its own host or coach
 // lets one go, which may not follow it again this time.
 func TestFollowingIsTheLeadersToAllow(t *testing.T) {
-	s, _ := serve(t)
+	s, _ := serve(t, func(c *config) { c.Proxies = proxies("", false) })
 	a, _ := enter(t, s, "", "", jaap, "Jaap")
 	x, _ := enter(t, s, a.code, "", sanne, "Sanne")
 	a.say(`{"t":"lock"}`)
@@ -2247,7 +2340,9 @@ func TestFollowingIsTheLeadersToAllow(t *testing.T) {
 	a.until("open", func(v *view) bool { return !v.Room.Locked })
 	var ps []*phone
 	for i := range maxTrail + 1 {
-		p, _ := enter(t, s, "", "", fmt.Sprintf("%032d", i), fmt.Sprint("host", i))
+		p := dialFrom(t, s, fmt.Sprint("198.51.100.", i+1)) // each in a hall of its own
+		p.say(`{"t":"join","person":"` + fmt.Sprintf("%032d", i) + `","rider":{"name":"host` + fmt.Sprint(i) + `"}}`)
+		p.until("joined", func(v *view) bool { return v.T == "joined" })
 		p.say(`{"t":"follow","code":"` + a.code + `"}`)
 		v := p.until("an answer", func(v *view) bool { return v.T == "no" || v.Room.Follows != "" })
 		if i < maxTrail && v.Room.Follows != a.code || i == maxTrail && v.Code != "full" {

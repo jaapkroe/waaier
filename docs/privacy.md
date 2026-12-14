@@ -42,7 +42,9 @@ de groep, met de naam van de host, de route en de training, en kan hij
 zonder code meedoen. **Een club** sluit niet als hij leeg is, maar slaapt:
 zijn naam, plan, route, vaste tijd en wie er host en coach zijn (dat
 willekeurige nummer) blijven in het geheugen van de server, tot die opnieuw
-start of er acht weken niemand kwam.
+start of er acht weken niemand kwam (acht dagen, als er nog nooit gereden
+werd). Van wie hem in de app een naam gaf, houdt hij zolang alleen het
+netwerk bij (de eerste drie getallen van een IPv4-adres), niet het adres.
 
 **Bellen** is een keuze. Geluid en beeld gaan versleuteld (DTLS-SRTP)
 rechtstreeks van toestel naar toestel; de anderen in het gesprek zien daarbij
@@ -121,7 +123,9 @@ server sees the group, with the host's name, the route and the workout, and
 can join without a code. **A club** does not close when it is empty, but
 sleeps: its name, plan, route, weekly time and who its host and coach are
 (that random number) stay in the server's memory, until it restarts or
-nobody came for eight weeks.
+nobody came for eight weeks (eight days, when nobody ever rode in it). Of
+who named it in the app, it keeps for that long only the network (the first
+three numbers of an IPv4 address), not the address.
 
 **Calls** are a choice. Sound and video go encrypted (DTLS-SRTP) straight from
 device to device; the others in the call see your IP address. The STUN

@@ -63,7 +63,13 @@ func main() {
 	}
 	// No ReadTimeout: a connection that becomes a WebSocket lasts. An upload
 	// has its own (upFor), and a connection idle between requests goes.
-	srv := &http.Server{Addr: *addr, Handler: routes(newHub(fromEnv()), web), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	h := newHub(fromEnv())
+	go func() {
+		for now := range time.Tick(time.Minute) {
+			h.tidy(now)
+		}
+	}()
+	srv := &http.Server{Addr: *addr, Handler: routes(h, web), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
 		stop := make(chan os.Signal, 1)
 		signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)

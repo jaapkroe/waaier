@@ -43,7 +43,7 @@ says what a message is.
 | `route` | the route, when it changes |
 | `say`, `chat {from, name, k, n, at, text, to}` | as sent, with who sent it; a countdown has `at`, the server's time it began, so every screen counts down alike. `cheer {from, name}` to the one it is for |
 | `pack` | everyone's last `pos` and its age in ms, 4 a second; every phone gets the same, in the same order |
-| `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `full` and `locked` (with `away`: the places of riders who are away with your name; `full` with `max`, the riders a room takes, and `watch` when there is room to watch), `out`, `elsewhere` (your place is taken up on another screen), `refused`; for a second screen `mate` (no such key) and `gone` (the rider left, asked a new key, or the place went to someone else) |
+| `rtc`, `pong`, `error {code}` | `unknown`, `slow`, `rooms` (with no code: this address opened rooms enough), `full` (with no code: the server has rooms enough) and `locked` (with `away`: the places of riders who are away with your name; `full` with `max`, the riders a room takes, and `watch` when there is room to watch), `out`, `elsewhere` (your place is taken up on another screen), `refused`; for a second screen `mate` (no such key) and `gone` (the rider left, asked a new key, or the place went to someone else) |
 
 The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
@@ -67,7 +67,8 @@ same id. The app finds a rider who rode on in a new place by the name in a
 result it keeps. Who is put out is in no result.
 
 Limits: 16 riders to a room (`MAX_RIDERS`, 2 to 24), and 4 who watch; 300
-rooms, 30 messages a second, 6 words or thumbs-up in a row (`say`, `chat`,
+rooms, of which one address opens 5 that are still there and one IPv6 /48
+20 (clubs aside; past it `error rooms`), 30 messages a second, 6 words or thumbs-up in a row (`say`, `chat`,
 `cheer`) and then one every 2 s, 25 wrong codes in 10 minutes, 64 connections
 from one address (a club in one hall is one address, with a second screen
 for each rider). An IPv6 address counts by its /64, which is one home's or
@@ -106,8 +107,10 @@ which lasts until a restart, or until the key's holder opens the link
 again (`take`).
 Without a key the club is nobody's: who comes first after a restart only
 stands in, and what stays of it (below) nobody changes. A club made in the app is gone
-after a restart, and after eight weeks asleep with nobody coming: its name
-is free again (the app says so when it is made). At most 50 clubs, among
+after a restart, and after eight weeks asleep with nobody coming, or a week
+and a day when nobody rode in it yet: its name is free again (the app says
+so when it is made). The server keeps the network a club was named from (an
+IPv4 /24, an IPv6 /48), not the address, for as long as the club is there. At most 50 clubs, among
 the 300 rooms, those of `CLUBS` too (past 50 they are left out, and the log
 says so); one network names at most 5 (an IPv4 /24, an IPv6 /48: a home has
 a /56 or a /48 whole). A name that is taken counts as a

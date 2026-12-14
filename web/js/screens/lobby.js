@@ -706,9 +706,10 @@ function clubSheet() {
         + 'the group stays open when everyone has gone, with its plan, route and coach.')),
       input,
       // Rooms live in memory: only the clubs the admin names (CLUBS) come back after a restart.
-      h('p', { class: 'hint' }, T('De link werkt tot de server opnieuw opstart, of tot er acht weken niemand komt. '
-        + 'Moet hij altijd blijven? Vraag de beheerder van deze server hem vast te zetten.',
-      'The link works until the server restarts, or until nobody comes for eight weeks. Should it stay for good? Ask the admin of this server to make it fixed.')),
+      h('p', { class: 'hint' }, T('De link werkt tot de server opnieuw opstart, of tot er acht weken niemand komt '
+        + '(een week en een dag, zolang er nog niet gereden is). Moet hij altijd blijven? Vraag de beheerder van deze server hem vast te zetten.',
+      'The link works until the server restarts, or until nobody comes for eight weeks (a week and a day, as long as nobody rode yet). '
+        + 'Should it stay for good? Ask the admin of this server to make it fixed.')),
       h('p', { class: 'hint' }, T('Wie de link heeft, kan meedoen. Kies een naam die niet zomaar te raden is, of zet de groep op slot als iedereen er is.',
         'Whoever has the link can join. Pick a name that is not easy to guess, or lock the group once everyone is in.')),
       go);

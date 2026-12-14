@@ -24,6 +24,8 @@ import (
 
 const (
 	maxRooms    = 300
+	roomsIP     = 5                // rooms one address (an IPv6 /64) has opened and that are still there, clubs aside,
+	wideRooms   = 20               // ... or one IPv6 /48 (wide)
 	maxClubs    = 50               // club rooms stay when empty, so not too many
 	clubsIP     = 5                // ... and one network (netOf: an IPv4 /24, an IPv6 /48) names at most this many of them
 	defRiders   = 16               // riders to a room, unless MAX_RIDERS says otherwise,
@@ -47,10 +49,10 @@ type hub struct {
 	mu     sync.Mutex
 	rooms  map[string]*room // by code, and a club's by its name too
 	clubs  int
-	namers map[string]string // a club named in the app: the address it was named from
+	namers map[string]string // a club named in the app: the network it was named from (an IPv4 /24, an IPv6 /48)
 	conns  map[string]int
+	made   map[string]int // rooms still there, by the address and network that opened them (room.by)
 	misses map[string][]time.Time
-	tidied time.Time // misses, of addresses that went, last let go
 
 	lmu     sync.Mutex // the list of open rides, as last made (list): taken before a room's lock
 	listAt  time.Time
@@ -62,7 +64,7 @@ func newHub(cfg config) *hub {
 	if cfg.Riders == 0 {
 		cfg.Riders = defRiders
 	}
-	h := &hub{cfg: cfg, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, misses: map[string][]time.Time{}, listFor: listFor}
+	h := &hub{cfg: cfg, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, made: map[string]int{}, misses: map[string][]time.Time{}, listFor: listFor}
 	// The clubs of CLUBS are there from the start, asleep until someone
 	// comes, and stay; as many as there may be clubs.
 	for _, c := range cfg.Clubs {
@@ -104,18 +106,41 @@ func randomHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-// create makes a room with a code nobody has.
-func (h *hub) create() *room {
+// create makes a room with a code nobody has, for one at this address
+// (netOf, an IPv6 /64). Else why not: "full", there are rooms enough on the
+// server, or "rooms", this address or its /48 has opened enough of them.
+func (h *hub) create(ip string) (*room, string) {
 	h.sweep(time.Now())
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.rooms)-h.clubs >= maxRooms {
-		return nil
+		return nil, "full"
+	}
+	by := []string{ip}
+	if w := wide(ip); w != ip {
+		by = append(by, w)
+	}
+	if h.made[by[0]] >= roomsIP || len(by) > 1 && h.made[by[1]] >= wideRooms {
+		return nil, "rooms"
 	}
 	r := newRoom(h, h.fresh())
 	h.rooms[r.code] = r
+	r.by = by
+	for _, k := range by {
+		h.made[k]++
+	}
 	go r.run()
-	return r
+	return r, ""
+}
+
+// unmade: the room no longer counts for whom opened it: it closed, or became a club.
+func (h *hub) unmade(r *room) {
+	for _, k := range r.by {
+		if h.made[k]--; h.made[k] <= 0 {
+			delete(h.made, k)
+		}
+	}
+	r.by = nil
 }
 
 // fresh: a code nobody has.
@@ -141,9 +166,9 @@ func (h *hub) name(r *room, name, ip string) string {
 	if !validClub(name) || h.rooms[name] != nil {
 		return "taken"
 	}
-	n := 0
+	n, from := 0, netOf(ip, 24, 48)
 	for _, by := range h.namers {
-		if netOf(by, 24, 48) == netOf(ip, 24, 48) {
+		if by == from {
 			n++
 		}
 	}
@@ -151,14 +176,16 @@ func (h *hub) name(r *room, name, ip string) string {
 		return "clubs"
 	}
 	h.rooms[name] = r
-	h.namers[name] = ip
+	h.namers[name] = from
 	h.clubs++
+	h.unmade(r)
 	return ""
 }
 
 // sweep: a club named in the app that has slept for clubSleep, nobody
-// coming, goes, and its name is free again; those of CLUBS stay. Each room
-// is looked at under its own lock, before the hub's.
+// coming, goes, and its name is free again; one in which nobody rode yet
+// after newClub; those of CLUBS stay. Each room is looked at under its own
+// lock, before the hub's.
 func (h *hub) sweep(now time.Time) {
 	h.mu.Lock()
 	var clubs []*room
@@ -170,7 +197,7 @@ func (h *hub) sweep(now time.Time) {
 	h.mu.Unlock()
 	for _, r := range clubs {
 		r.mu.Lock()
-		if r.idle && !r.fixed && now.Sub(r.empty) > clubSleep {
+		if r.idle && !r.fixed && (now.Sub(r.empty) > clubSleep || !r.rode && now.Sub(r.empty) > newClub) {
 			r.idle = false
 			r.closed.Store(true) // who follows it goes their own way; who just found it, finds nothing
 			h.mu.Lock()
@@ -227,11 +254,12 @@ func (h *hub) drop(r *room) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.rooms, r.code)
+	h.unmade(r)
 }
 
 // missed counts a wrong code, of the address and of its /48 (wide); guessing
-// says either had too many. Only the last of each count, and those of
-// addresses that went are let go once a minute, or they would be kept for good.
+// says either had too many. Only the last of each count is kept, and those
+// of addresses that went are let go (tidy), or they would be kept for good.
 func (h *hub) missed(ip string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -244,10 +272,14 @@ func (h *hub) missed(ip string) {
 	if w := wide(ip); w != ip {
 		keep(w, wideMisses)
 	}
-	if now.Sub(h.tidied) < time.Minute {
-		return
-	}
-	h.tidied = now
+}
+
+// tidy, once a minute (main): clubs that slept long enough go, and wrong
+// codes older than missesPer: kept no longer than the limits need them.
+func (h *hub) tidy(now time.Time) {
+	h.sweep(now)
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	for k, m := range h.misses {
 		if now.Sub(m[len(m)-1]) > missesPer {
 			delete(h.misses, k)

@@ -19,7 +19,8 @@ const (
 	freeAfter  = 2 * time.Minute        // ... or this long, when the room is full and someone new comes
 	askAgain   = time.Minute            // who heard no asks for a place again after this
 	closeAfter = 15 * time.Minute       // an empty room closes; a club's sleeps
-	clubSleep  = 56 * 24 * time.Hour    // ... and one named in the app, asleep eight weeks, goes (hub.sweep)
+	clubSleep  = 56 * 24 * time.Hour    // ... and one named in the app, asleep eight weeks, goes (hub.sweep),
+	newClub    = 8 * 24 * time.Hour     // ... or a week and a day, when nobody rode in it yet
 	countdown  = 5 * time.Second        // between the start and the ride
 	maxPlan    = 64 << 10
 	maxSDP     = 16 << 10
@@ -244,6 +245,7 @@ func (c *clock) now(t time.Time) float64 {
 type room struct {
 	hub  *hub
 	code string
+	by   []string // the address and network that opened it, while it counts for them (hub.made): the hub's to change
 
 	mu     sync.Mutex
 	riders []*rider
@@ -267,6 +269,7 @@ type room struct {
 	ownKey string             // ... whose host comes with this key (CLUBS host=), if any
 	when   *when              // ... and its ride each week
 	idle   bool               // ... asleep: nobody there for a while
+	rode   bool               // a ride was started here
 	open   bool               // listed for everyone on this server (hub.list), to join without a code
 	named  string             // the route's name, for that list
 	shows  shown              // ... and what it shows of the plan, read once as it comes
@@ -935,6 +938,7 @@ func (c *client) handle(m *message) {
 		}
 		r.phase = "ride"
 		r.ride++
+		r.rode = true
 		// Each one's own level stays, from ride to ride.
 		r.clock = clock{At: time.Now().Add(countdown).UnixMilli(), Run: true, Level: 1, Adj: r.clock.Adj, Own: r.clock.Own}
 		r.sums, r.done = nil, nil
@@ -1231,8 +1235,9 @@ func (c *client) join(m *message) {
 	var r *room
 	code := norm(m.Code)
 	if code == "" {
-		if r = c.hub.create(); r == nil {
-			c.fail("full")
+		var no string
+		if r, no = c.hub.create(c.ip); r == nil {
+			c.fail(no)
 			return
 		}
 	} else {
