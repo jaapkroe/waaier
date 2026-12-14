@@ -123,7 +123,13 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Vergelijk de veiligheidscode'); await page.locator('dialog .safety').waitFor(); await see('safety'); await page.keyboard.press('Escape');
   await tap('Ophangen'); await friends[0].page.getByRole('button', { name: 'Ophangen' }).click();
   await page.getByRole('radio', { name: 'Training' }).click(); await sleep(200);
+  await tap(/Wijzig/); await tap(/^Sweetspot 3×10/);
   await tap(/Start de rit/); await sleep(7500); await see('group-coach');
+  // The first interval, its count; the rest after it, the count of those
+  // done and my average.
+  await tap('Volgende stap'); await page.locator('.rep:not(.off)').waitFor({ timeout: 10000 }); await see('group-coach-interval');
+  await tap('Volgende stap'); await page.locator('.rep.off').waitFor({ timeout: 10000 });
+  await page.locator('.step .avg').waitFor({ timeout: 10000 }); await see('group-coach-rest');
   errors = errors.concat(r.errors, ...friends.map(f => f.errors));
   for (const f of [...friends, r]) await f.ctx.close();
 

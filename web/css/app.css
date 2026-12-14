@@ -469,8 +469,11 @@ button.metric { min-height: 44px; }
 @media (orientation: landscape) and (max-height: 500px) {
   .ride { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan controls" auto / minmax(140px, 20%) minmax(0, 1fr); }
   .ride.training { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan plan" auto "controls controls" auto / minmax(140px, 20%) minmax(0, 1fr); }
-  .dash { gap: 1.5vh; padding: 6px 8px 4px; }
-  .metrics { gap: 4px 14px; }
+  /* Tight: the numbers and 'bpm · zone 2' stay on the pane, their rims off
+     the profile beside it. */
+  .dash { gap: 1.5vh; padding: 6px 6px 4px; }
+  .metrics { gap: 4px 8px; }
+  .metric { margin: -4px; padding: 2px 2px 0; min-width: 44px; }
   .metric span { font-size: 13px; }
   .faces { padding-top: calc(4px + var(--t)); }
   .graph-box .graph { height: 28px; }
