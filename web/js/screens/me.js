@@ -249,10 +249,21 @@ function where(app) {
   return h('ul', { class: 'how hint' }, [
     T('Je ritten en instellingen staan alleen op dit apparaat. De server bewaart niets: een groep bestaat alleen in zijn geheugen.',
       'Your rides and settings are only on this device. The server keeps nothing: a group lives only in its memory.'),
-    T('Je groep ziet je naam, FTP en maximale hartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. Je gewicht en leeftijd niet. '
-      + 'Een geschatte FTP alleen afgerond op 25 W, en een geschatte maximale hartslag niet: ze komen uit je gewicht en je leeftijd.',
-    'Your group sees your name, FTP and maximum heart rate, and on the way your power, cadence, heart rate and where you ride. Not your weight and age. '
-      + 'An estimated FTP only rounded to 25 W, and an estimated maximum heart rate not: they come from your weight and your age.'),
+    T('Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. '
+      + 'Je gewicht en leeftijd niet. Een geschatte FTP alleen afgerond op 25 W, en een geschatte maximale hartslag niet: ze komen uit je gewicht en je leeftijd.',
+    'Your group sees your name, FTP, maximum and threshold heart rate, and on the way your power, cadence, heart rate and where you ride. '
+      + 'Not your weight and age. An estimated FTP only rounded to 25 W, and an estimated maximum heart rate not: they come from your weight and your age.'),
+    T('Na een rit in een groep krijgt de groep je rit in een paar getallen: tijd, afstand, gemiddeld en genormaliseerd vermogen, hartslag, '
+      + 'de tijd op je doel en in elke zone. Tot de volgende rit begint, en zonder je spoor.',
+    'After a ride in a group, the group gets your ride in a few numbers: time, distance, average and normalized power, heart rate, '
+      + 'the time on your target and in each zone. Until the next ride starts, and without your track.'),
+    // Each street view the server offers, chosen or not.
+    app.config.photos && T('Straatfoto’s, als je ze kiest bij Straatbeeld: Mapillary en Panoramax krijgen je IP-adres en de stukken route die je rijdt.',
+      'Street photos, if you choose them under Street view: Mapillary and Panoramax get your IP address and the stretches of road you ride.')
+      + (me.street === 'open' ? T(' Ze staan aan.', ' They are on.') : ''),
+    app.config.google && T('Google, als je het kiest bij Straatbeeld: Google ziet je route en je IP-adres.',
+      'Google, if you choose it under Street view: Google sees your route and your IP address.')
+      + (me.street === 'google' ? T(' Het staat aan.', ' It is on.') : ''),
     T('Bellen gaat versleuteld van toestel naar toestel. Wie meebelt, ziet daarbij je IP-adres',
       'A call goes encrypted from device to device. Whoever is in it sees your IP address')
       + (stun ? T(`, en de STUN-server (${stun}) ook.`, `, and so does the STUN server (${stun}).`) : '.'),

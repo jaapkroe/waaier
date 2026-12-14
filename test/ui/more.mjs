@@ -141,6 +141,11 @@ try {
   await o.page.getByRole('radio', { name: 'Open foto’s' }).click();
   await o.page.getByText(/Mapillary en Panoramax krijgen dan je IP-adres/).waitFor();
   await o.page.getByText(/de STUN-server \(stun\.nextcloud\.com, stun\.linphone\.org\) ook/).waitFor();
+  // The list says all of it: the threshold, the numbers after a group ride,
+  // and the photos, whether chosen or not.
+  await o.page.getByText(/^Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag/).waitFor();
+  await o.page.getByText(/^Na een rit in een groep krijgt de groep je rit in een paar getallen/).waitFor();
+  await o.page.getByText(/^Straatfoto’s, als je ze kiest bij Straatbeeld: .* Ze staan aan\.$/).waitFor();
   assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).street), 'open');
   console.log('ok  street photos: who had them unasked is asked once; in the settings off or open photos, each saying what goes where');
 
