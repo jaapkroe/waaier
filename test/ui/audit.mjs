@@ -3,7 +3,7 @@
 // screen, and buttons with names. node test/ui/audit.mjs [folder]; THEME=light
 // or THEME=retro for those looks (dark, else), as in every check (lib.mjs).
 import { mkdirSync } from 'node:fs';
-import { URL as HOME, LOOK, demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
+import { URL as HOME, LOOK, demo, launch, pastRides, rider, serve, sleep, tileHost } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -58,7 +58,10 @@ const check = () => {
   return [...new Set(bad)];
 };
 
-const stop = await serve({ ENDURAIN_URL: 'https://endurain.example', ENDURAIN_OPEN: '1', IOS_APP_URL: 'https://testflight.apple.com/join/Waaier01' });
+// The map's tiles from a tile host played here, through the server.
+const tiles = await tileHost();
+const stop = await serve({ ENDURAIN_URL: 'https://endurain.example', ENDURAIN_OPEN: '1', IOS_APP_URL: 'https://testflight.apple.com/join/Waaier01',
+  TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' });
 // intervals.icu, played in the browser: a workout on today's calendar, and one without steps.
 const ZWO = Buffer.from('<workout_file><name>Drempel 2×20</name><workout><Warmup Duration="600" PowerLow="0.5" PowerHigh="0.75"/>'
   + '<SteadyState Duration="1200" Power="0.95"/><SteadyState Duration="300" Power="0.55"/><SteadyState Duration="1200" Power="0.95"/></workout></workout_file>').toString('base64');
@@ -139,7 +142,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // week, fitness and form explained, the FTP over time, the records.
   const vo2 = await pastRides(page);
   await page.evaluate(async id => { const { rides } = await import('/js/store.js'); (await import('/js/main.js')).app.go('summary', { ride: await rides.get(id) }); }, vo2);
-  await page.locator('svg.map').waitFor(); await see('summary-workout');
+  await page.locator('.map.tiled .tiles img').first().waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll('.map .tiles img')].every(i => i.complete)); await see('summary-workout');
   await tap(/belasting \(TSS\)/); await see('explain'); await page.keyboard.press('Escape');
   await tap('Terug'); await page.getByRole('radio', { name: 'Verloop' }).click(); await see('rides-progress');
   await tap('Wat betekent dit?'); await see('load'); await page.keyboard.press('Escape');
@@ -293,6 +297,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
 }
 await b.close();
 stop();
+tiles.close();
 for (const [x, sizes] of found) console.log(`${x} (${sizes.join(', ')})`);
 console.log(`${found.size} findings, ${errors.length} errors`, errors.slice(0, 3));
 process.exitCode = found.size || errors.length ? 1 : 0;

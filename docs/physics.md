@@ -318,7 +318,16 @@ and, in a workout, the target and the step.
 - **FTP over time**: the FTP each ride was ridden with, where it changed,
   and the one now.
 - **The road**: the points of the ride on the map, north up, and its height
-  over the distance ridden.
+  over the distance ridden. On the map's tiles (docs/server.md) a point
+  (φ, λ) is where every web map puts it, Web Mercator in pixels at zoom z:
+
+      x = (λ + 180) / 360 · 256 · 2^z
+      y = (1/2 − ln((1 + sin φ) / (1 − sin φ)) / 4π) · 256 · 2^z
+
+  at the highest z from 3 to 17 at which the whole road fits in the box,
+  with 20 px around it and 42 below, for the credit; the middle of the road
+  in the middle of that room. Without tiles the road fills the box, east
+  scaled by cos φ of the start.
 
 ## The group, as the coach sees it
 

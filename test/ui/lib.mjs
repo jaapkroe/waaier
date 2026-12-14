@@ -1,6 +1,11 @@
 // Browsers for the checks: playwright from wherever it is installed.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 
 const require = createRequire(import.meta.url);
 const { chromium } = (() => { for (const p of ['playwright', '/opt/node22/lib/node_modules/playwright']) { try { return require(p); } catch { /* the next */ } } throw new Error('npm i playwright'); })();
@@ -9,11 +14,61 @@ const { chromium } = (() => { for (const p of ['playwright', '/opt/node22/lib/no
 export const PORT = Number(process.env.WAAIER_UI_PORT) || 18111;
 export const URL = `http://localhost:${PORT}/`;
 
-// env: more settings for the server, as in waaier.env.
+// env: more settings for the server, as in waaier.env. The map's tiles only
+// from a tile host of the check's own (tileHost), kept in a folder of this
+// run alone: the server reaches no other host.
 export async function serve(env = {}) {
-  const s = spawn('go', ['run', './server', '-addr', `127.0.0.1:${PORT}`, '-web', 'web'], { stdio: 'inherit', detached: true, env: { ...process.env, ...env } });
+  const dir = env.TILE_URL && mkdtempSync(join(tmpdir(), 'waaier-tiles-'));
+  const tiles = env.TILE_URL ? { TILES: 'on', TILE_DIR: dir } : { TILES: 'off' };
+  const s = spawn('go', ['run', './server', '-addr', `127.0.0.1:${PORT}`, '-web', 'web'], { stdio: 'inherit', detached: true, env: { ...process.env, ...tiles, ...env } });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(URL + 'api/health')).ok) break; } catch { await new Promise(r => setTimeout(r, 300)); } }
-  return () => { try { process.kill(-s.pid); } catch { /* gone */ } };
+  return () => { try { process.kill(-s.pid); } catch { /* gone */ } if (dir) rmSync(dir, { recursive: true, force: true }); };
+}
+
+// A tile host on this machine, for TILE_URL: for each tile a picture as a
+// map looks (land, a park, water, white roads, a bike route), whole across
+// the tiles. What it was asked, and with which headers, it keeps.
+export async function tileHost(port = PORT + 2) {
+  const asked = [];
+  const s = createServer((req, res) => {
+    asked.push({ url: req.url, head: req.headers });
+    const m = /^\/([abc])\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(req.url);
+    if (!m) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': 'image/png' });
+    res.end(mapTile(Number(m[3]), Number(m[4])));
+  });
+  await new Promise(r => s.listen(port, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${port}/{s}/{z}/{x}/{y}.png`, asked, close: () => s.close() };
+}
+
+function mapTile(tx, ty) {
+  const C = { land: [242, 239, 233], park: [200, 236, 192], water: [170, 211, 223], main: [252, 214, 164], mainEdge: [201, 154, 107],
+    road: [255, 255, 255], edge: [190, 190, 190], route: [60, 90, 230] };
+  const raw = Buffer.alloc(257 * 3 * 256);
+  for (let y = 0; y < 256; y++) {
+    raw[y * 769] = 0; // no filter
+    for (let x = 0; x < 256; x++) {
+      const [X, Y] = [tx * 256 + x, ty * 256 + y];
+      const [a, b, c, d] = [X % 230, Y % 270, X % 57, Y % 63];
+      const k = Math.abs(((Y + 0.5 * X) % 700) - 350) < 12 ? 'water' : (a < 9 || b < 9) ? (a === 0 || a === 8 || b === 0 || b === 8 ? 'mainEdge' : 'main')
+        : Math.abs((X - Y) % 520) < 2 ? 'route' : (c < 4 || d < 4) ? (c === 0 || c === 3 || d === 0 || d === 3 ? 'edge' : 'road')
+          : Math.sin(X / 70) * Math.sin(Y / 55) > 0.7 ? 'park' : 'land';
+      raw.set(C[k], y * 769 + 1 + x * 3);
+    }
+  }
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const n = Buffer.alloc(4);
+    n.writeUInt32BE(data.length);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc32(body));
+    return Buffer.concat([n, body, sum]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(256, 0);
+  head.writeUInt32BE(256, 4);
+  head.set([8, 2, 0, 0, 0], 8); // 8 bits, RGB
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
 export const launch = () => chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
