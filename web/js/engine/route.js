@@ -157,6 +157,16 @@ export function place(r, d) {
   return { x: back ? r.total - x : x, back, laps };
 }
 
+// Water on both sides at d as ridden (r.water, from the route's world): 0
+// none, 1 a dam, 2 on piers. Round a loop, and back from the end of a road:
+// the way back runs over the same dam.
+export function waterAt(r, d) {
+  if (!r?.water?.length) return 0;
+  const { x } = place(r, r.loop ? d : Math.max(0, d));
+  for (const [a, b, k] of r.water) if (x >= a && x < b) return 1 + k;
+  return 0;
+}
+
 export function at(r, d) {
   const { x, back, laps } = place(r, Math.max(0, d));
   const i = Math.min(r.n - 2, Math.floor(x / r.step));

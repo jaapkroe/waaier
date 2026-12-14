@@ -225,7 +225,8 @@ try {
   await k.ctx.close();
   console.log('ok  alone to a finish with the meter: the race box under it, on a phone with a notch too');
   // The drawn road on the Oosterscheldekering: water each side on the
-  // barrier, the land of Neeltje Jans between.
+  // barrier, the land of Neeltje Jans between; on the way back from the end
+  // as well.
   const by = await g.page.evaluate(async () => {
     const [{ World }, { unpack }, { app }] = await Promise.all([import('/js/view/world.js'), import('/js/engine/route.js'), import('/js/main.js')]);
     const route = unpack(app.roads.find(r => r.id === 'zeeland'));
@@ -237,12 +238,12 @@ try {
       const [, g, b] = c.getContext('2d').getImageData(5, c.height - 5, 1, 1).data;
       return b > g ? 'water' : 'land';
     };
-    const out = [1100, 5000, 8000].map(side);
+    const out = [1100, 5000, 8000, 2 * route.total - 1100, 2 * route.total - 5000].map(side);
     c.remove();
     return out;
   });
-  assert.deepEqual(by, ['water', 'land', 'water']);
-  console.log('ok  the drawn road on the Oosterscheldekering: water each side on the barrier, land between');
+  assert.deepEqual(by, ['water', 'land', 'water', 'water', 'land']);
+  console.log('ok  the drawn road on the Oosterscheldekering: water each side on the barrier, land between, there and back');
   // An iPhone without Bluetooth: Safari and the web app on the home screen
   // point to the app; the app itself, should its Bluetooth be missing, says so.
   const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';

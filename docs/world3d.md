@@ -349,11 +349,14 @@ The drawn road (`web/js/view/world.js`) loads no world, but it knows from
 side is wet when two of four spots, 15 to 60 m out, are water or sea, so a
 ditch is no water; where the road itself lies over the water it is on piers
 (a bridge, the barrier in the Oosterschelde), else on a dam. A stretch counts
-from 60 m, and a gap of 20 m in it is closed. On a dam the grass runs down
-to the water each side, with stones where it meets it; on piers the deck
-has a rail each side and a pier every 24 m, and the water lies 6 m below.
-Nothing of the land (trees, cows, ditches) stands in the water, and the far
-view turns to water. A GPX of your own has no world, and no water.
+from 60 m, and a gap of 20 m in it is closed. The metres are those of the
+road itself: `waterAt` in `route.js` finds them round a loop, and on the way
+back of a road that is no loop (the barrier is ridden there and back). On a
+dam the grass runs down to the water each side, with stones where it meets
+it; on piers the deck has a rail each side and a pier every 24 m, and the
+water lies 6 m below. Nothing of the land (trees, cows, ditches) stands in
+the water, and the far view turns to water. A GPX of your own has no world,
+and no water.
 
 ## The resource meter
 

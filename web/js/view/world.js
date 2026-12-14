@@ -1,7 +1,7 @@
 // The drawn road: a red cycle path through the polder, or up a mountain,
 // over a dam or a bridge with water on both sides, with the riders on it.
 // Also draws only the riders, over street photos.
-import { heading, spot, turn } from '../engine/route.js';
+import { heading, spot, turn, waterAt } from '../engine/route.js';
 
 const CAM_BACK = 6.5; // m behind me
 const CAM_UP = 2.5;
@@ -15,15 +15,8 @@ const LEAN = 0.6;
 
 const hash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
-// Water on both sides at m (route.water, from the route's world): 0 none,
-// 1 a dam, 2 on piers. The water lies this far below the road.
+// Below the road the water lies this far, by waterAt: none, a dam, on piers.
 const DROP = [0, 2.5, 6];
-function waterAt(route, m) {
-  if (!route?.water?.length) return 0;
-  const x = route.loop ? ((m % route.total) + route.total) % route.total : m;
-  for (const [a, b, k] of route.water) if (x >= a && x < b) return 1 + k;
-  return 0;
-}
 
 export class World {
   constructor(canvas) {

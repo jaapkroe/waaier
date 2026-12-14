@@ -299,6 +299,11 @@ test('the Oosterscheldekering and the bridges of Nijmegen on piers in the drawn 
   const z = R.unpack(ROUTES.find(r => r.id === 'zeeland')).water;
   for (const d of [1000, 2800, 8000]) assert.equal(on(z, d), 1, `on the barrier at ${d} m: ${JSON.stringify(z)}`);
   for (const d of [300, 5000, 10500]) assert.equal(on(z, d), undefined, `on land at ${d} m`);
+  // The barrier is no loop: ridden back from its end, over the same water.
+  const zr = R.unpack(ROUTES.find(r => r.id === 'zeeland'));
+  assert.equal(zr.loop, false);
+  for (const d of [1000, 2800, 8000]) assert.equal(R.waterAt(zr, 2 * zr.total - d), 2, `back on the barrier at ${d} m`);
+  for (const d of [300, 5000, 10500]) assert.equal(R.waterAt(zr, 2 * zr.total - d), 0, `back on land at ${d} m`);
   const n = R.unpack(ROUTES.find(r => r.id === 'nijmegen')).water;
   for (const d of [1950, 5750]) assert.equal(on(n, d), 1, 'the Waalbrug and De Oversteek');
   // Made from the worlds: node scripts/routes.mjs when one changes.

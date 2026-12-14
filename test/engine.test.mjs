@@ -556,6 +556,22 @@ test('GPX in, the same road out, also over the wire', () => {
   assert.equal(R.unpack({ lat: [1], lon: [1], ele: [1], step: 10 }), null);
 });
 
+test('water on both sides as the road is ridden: round a loop, and back from the end', () => {
+  const loop = { loop: true, total: 1000, water: [[0, 100, 0], [900, 1000, 1]] };
+  assert.equal(R.waterAt(loop, 50), 1, 'a dam');
+  assert.equal(R.waterAt(loop, 950), 2, 'on piers');
+  assert.equal(R.waterAt(loop, 500), 0);
+  assert.equal(R.waterAt(loop, -50), 2, 'behind the line: the end of the lap');
+  assert.equal(R.waterAt(loop, 2050), 1, 'the third lap');
+  const road = { loop: false, total: 1000, water: [[100, 200, 0]] };
+  assert.equal(R.waterAt(road, 150), 1, 'out');
+  assert.equal(R.waterAt(road, 1850), 1, 'back: 150 m from the start');
+  assert.equal(R.waterAt(road, 1150), 0, 'back: 850 m from the start');
+  assert.equal(R.waterAt(road, 2150), 1, 'out again');
+  assert.equal(R.waterAt(road, -50), 0, 'before the start');
+  assert.equal(R.waterAt({ loop: true, total: 1000 }, 50), 0, 'no water known');
+});
+
 test('the road ahead: the next climb, the top, the lap', () => {
   // 1 km flat, 1 km up 5%, 1 km flat with a 3 m bump, 1 km down: a loop.
   const ele = x => (x < 1000 ? 0 : x < 2000 ? (x - 1000) * 0.05 : x < 3000 ? 50 + (x > 2400 && x < 2600 ? 3 : 0) : 50 - (x - 3000) * 0.05);
