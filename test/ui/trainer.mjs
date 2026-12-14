@@ -75,6 +75,18 @@ try {
         await page.getByRole('button', { name: 'Versnelling: meer' }).click();
         await page.waitForFunction(() => window.wrote.filter(w => w[0] === 0x11).at(-1)[5] === 56, null, { timeout: 5000 });
         console.log('ok  settings on the way: the trainer follows the route instead of the workout, with a virtual gear');
+        // ERG on the ride screen: on, the trainer gets watts again; off, the road.
+        const erg = page.locator('.erg-btn');
+        assert.equal(await erg.getAttribute('aria-pressed'), 'false');
+        let n = await page.evaluate(() => window.wrote.length);
+        await erg.click();
+        await page.waitForFunction(n => window.wrote.slice(n).some(w => w[0] === 5), n, { timeout: 5000 });
+        await page.getByRole('button', { name: 'Versnelling: meer' }).waitFor({ state: 'detached', timeout: 3000 });
+        n = await page.evaluate(() => window.wrote.length);
+        await erg.click();
+        await page.waitForFunction(n => window.wrote.slice(n).some(w => w[0] === 0x11), n, { timeout: 5000 });
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).erg), false);
+        console.log('ok  ERG on and off on the ride screen: watts for the trainer, then the road again');
       }
     }
     assert.deepEqual(r.errors, []);
@@ -141,9 +153,11 @@ try {
   await settings.click();
   await f.page.getByRole('radio', { name: '3D' }).click();
   await f.page.keyboard.press('Escape');
-  const asked = photos();
+  const asked = photos(), t3d = Date.now();
   await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 20000 });
-  await sleep(1500);
+  // The photos asked for in 2D failed here; a street left open asks again
+  // within 5 s (after 5, 10 and 15 s), so that long is waited for.
+  await sleep(Math.max(1500, t3d + 6000 - Date.now()));
   assert.equal(photos(), asked, 'none asked for in 3D again');
   assert.deepEqual(f.errors, []);
   console.log('ok  the 3D world on the Alpe: on by default, built, drawn; the meter on in the settings says 3D; 2D there, the drawn road and the chosen photos, and back without them');
@@ -168,8 +182,41 @@ try {
   const lines = await g.page.$$eval('.meter span', s => s.filter(e => e.offsetHeight).map(e => e.textContent));
   assert.equal(lines.length, 3, lines.join(' | '));
   assert.match(lines[2], /k △ .* hoog · bouw/);
+  // What each figure is: the time from frame to frame, the page's own share.
+  assert.match(lines[0], /^3D · \d+ fps · per beeld \d+ ms$/);
+  assert.match(lines[1], /^JS \d+,\d ms · max \d+,\d · \d+% van de tijd/);
+  assert.match(lines[2], /· ×(0,5|0,75|1)( auto)? ·/, 'a screen of 1 pixel a CSS pixel: 1 at most');
+  // Coarser than 1 on a tap, round from the sharpest; not coarser by itself
+  // than the coarsest.
+  const sharp = async x => {
+    await g.page.locator('.meter').click();
+    await g.page.waitForFunction(x => document.querySelector('.meter span:nth-child(3)')?.textContent.includes(`· ×${x} ·`), x, { timeout: 5000 });
+  };
+  await g.page.evaluate(() => localStorage.setItem('waaier.scale3d', '1'));
+  await sharp('0,5');
+  await sharp('0,75');
+  assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.scale3d')), '0.75');
   assert.deepEqual(g.errors, []);
-  console.log('ok  the world, its detail and the meter chosen before the ride; the meter says all it measures');
+  console.log('ok  the world, its detail and the meter chosen before the ride; the meter says all it measures, and a tap goes coarser than 1');
+  // The drawn road on the Oosterscheldekering: water each side on the
+  // barrier, the land of Neeltje Jans between.
+  const by = await g.page.evaluate(async () => {
+    const [{ World }, { unpack }, { app }] = await Promise.all([import('/js/view/world.js'), import('/js/engine/route.js'), import('/js/main.js')]);
+    const route = unpack(app.roads.find(r => r.id === 'zeeland'));
+    const c = document.body.appendChild(document.createElement('canvas'));
+    c.style.cssText = 'position: fixed; left: 0; top: 0; width: 400px; height: 250px';
+    const w = new World(c);
+    const side = d => {
+      w.draw({ route, d, riders: [], dt: 0.03 });
+      const [, g, b] = c.getContext('2d').getImageData(5, c.height - 5, 1, 1).data;
+      return b > g ? 'water' : 'land';
+    };
+    const out = [1100, 5000, 8000].map(side);
+    c.remove();
+    return out;
+  });
+  assert.deepEqual(by, ['water', 'land', 'water']);
+  console.log('ok  the drawn road on the Oosterscheldekering: water each side on the barrier, land between');
   // An iPhone without Bluetooth: Safari and the web app on the home screen
   // point to the app; the app itself, should its Bluetooth be missing, says so.
   const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
@@ -191,15 +238,22 @@ try {
   console.log('ok  an iPhone without Bluetooth: Safari and the home-screen web app point to the app; the app says what is wrong');
   // A computer without Bluetooth to use: why, what to do about it, and what
   // works meanwhile. Chrome on Linux has it behind a switch, Firefox has none,
-  // a laptop may have no Bluetooth LE; Chrome says so when asked, or refuses.
+  // a laptop may have no Bluetooth LE or the site may not use it; Chrome says
+  // no when asked to both, and a refusal says which. The app, when iOS holds
+  // Bluetooth back, points to its Settings.
   const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
   const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-  for (const [what, ua, bt, says] of [
+  const DONGLE = /Windows 10 of nieuwer, met een Bluetooth-dongle .* Een trainer met alleen ANT\+ kan niet/;
+  for (const [what, ua, bt, says, also] of [
     ['Chrome on Linux without the switch', LINUX, null, /Chrome op Linux heeft Bluetooth voor websites achter een schakelaar/],
     ['Chrome on Linux that refuses', LINUX, { error: 'Web Bluetooth API globally disabled.' }, /Chrome op Linux heeft Bluetooth voor websites achter een schakelaar/],
     ['Firefox', 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', null, /Firefox kan geen trainer verbinden/],
-    ['a laptop that says it has no Bluetooth', WINDOWS, { available: false }, /Dit apparaat heeft geen Bluetooth LE/],
-    ['a laptop whose adapter is not there', WINDOWS, { error: 'Bluetooth adapter not available.' }, /Dit apparaat heeft geen Bluetooth LE/],
+    ['a laptop that says no', WINDOWS, { available: false }, /de browser mag het niet gebruiken, of dit apparaat heeft geen Bluetooth LE/, /Mag de browser het niet\? Sta het toe/],
+    ['a laptop whose adapter is not there', WINDOWS, { error: 'Bluetooth adapter not available.' }, /Dit apparaat heeft geen Bluetooth LE, dus/, DONGLE],
+    ['a laptop that says no and has no adapter', WINDOWS, { available: false, error: 'Bluetooth adapter not available.' }, /Dit apparaat heeft geen Bluetooth LE, dus/, DONGLE],
+    ['a site that may not', WINDOWS, { available: false, error: 'User or their enterprise policy has disabled Web Bluetooth.' }, /Deze browser mag Bluetooth niet gebruiken/],
+    ['the app, not allowed', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Waaier/1.0',
+      { available: false }, /Waaier mag Bluetooth niet gebruiken. Open Instellingen, kies Waaier en zet Bluetooth aan/],
   ]) {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, locale: 'nl', userAgent: ua, permissions: ['clipboard-read', 'clipboard-write'] });
     await ctx.addInitScript(o => Object.defineProperty(navigator, 'bluetooth', { value: o && { getAvailability: async () => o.available !== false, requestDevice: async () => { throw new DOMException(o.error, 'NotFoundError'); } } }), bt);
@@ -208,6 +262,7 @@ try {
     pc.on('pageerror', e => errors.push(e.message));
     await pc.goto(URL);
     await pc.getByRole('button', { name: /Trainer verbinden/ }).click();
+    if (bt?.available === false) await pc.getByText(/de browser mag het niet gebruiken|Waaier mag Bluetooth niet/).waitFor({ timeout: 4000 });
     if (bt?.error) await pc.getByRole('button', { name: 'Verbinden', exact: true }).first().click();
     await pc.getByText(says).waitFor({ timeout: 4000 });
     await pc.getByText(/Meedoen met een groep, bellen en coachen kan hier wel/).waitFor();
@@ -216,12 +271,15 @@ try {
       await pc.getByRole('button', { name: 'Kopieer het adres' }).click();
       await pc.waitForFunction(() => /Gekopieerd|Kopiëren lukt niet/.test(document.getElementById('note').textContent));
     }
-    if (ua === WINDOWS) await pc.getByText(/Windows 10 of nieuwer, met een Bluetooth-dongle .* Een trainer met alleen ANT\+ kan niet/).waitFor();
+    if (also) await pc.getByText(also).waitFor();
+    assert.equal(await pc.locator('dialog .board.alert').count(), 1, `${what}: one box`);
+    assert.equal(await pc.getByText(/klaarzetten/).count(), 0, `${what}: not a restart`);
     assert.equal(await pc.getByRole('switch', { name: /Proeftrainer/ }).count(), 1, `${what}: the demo trainer still`);
     assert.deepEqual(errors, [], what);
     await ctx.close();
   }
-  console.log('ok  a computer without Bluetooth to use says why: the switch in Chrome on Linux, Firefox, a laptop without Bluetooth LE (a dongle, not ANT+)');
+  console.log('ok  without Bluetooth to use the sheet says why: the switch in Chrome on Linux, Firefox, no Bluetooth LE (a dongle, not ANT+) '
+    + 'or not allowed, and narrows it on a tap; the app points to its Settings');
 } catch (e) {
   console.error('FAILED', e.message);
   process.exitCode = 1;

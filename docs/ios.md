@@ -52,7 +52,7 @@ DOMException a browser throws (`NotFoundError`, `NetworkError`,
 
 | Call | Gives | Answer |
 |---|---|---|
-| `available` | | whether Bluetooth may be there |
+| `available` | | whether Bluetooth may be there: no when iOS does not allow it, and the trainer sheet then points to Settings |
 | `request` | `filters [{services, name?, namePrefix?}]`, `all`, `optional` | `{id, name}` of the chosen device |
 | `connect`, `disconnect` | `id` | |
 | `services` | `id` | the services' UUIDs |

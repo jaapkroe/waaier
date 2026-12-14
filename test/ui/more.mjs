@@ -1,7 +1,8 @@
 // What group.mjs leaves out: a GPX file of one's own, a late rider, the app
-// reloaded during a ride, a ride alone with a workout that waits. About a minute.
+// reloaded during a ride, a ride alone with a workout that waits, a race
+// alone against company. About three minutes.
 import assert from 'node:assert/strict';
-import { demo, launch, peek, rider, serve, sleep } from './lib.mjs';
+import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
 
 const stop = await serve();
 const b = await launch();
@@ -72,6 +73,23 @@ try {
   assert.match(await dial.innerText(), /^295 W\s+geschat$/, '3.9 W/kg of 75 kg');
   assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
   console.log('ok  the settings afterwards: the FTP one number, the level one plain choice that guesses it again');
+  // Another language: the screen and the settings anew, the page is not
+  // reloaded, so the demo trainer stays on.
+  await v.page.keyboard.press('Escape');
+  await demo(v.page);
+  await v.page.getByRole('button', { name: /^Vast/ }).click();
+  await v.page.getByRole('radio', { name: 'English' }).click();
+  await v.page.getByRole('dialog', { name: 'Settings' }).waitFor({ timeout: 3000 });
+  assert.equal(await v.page.getByRole('radio', { name: 'English' }).getAttribute('aria-checked'), 'true');
+  await v.page.keyboard.press('Escape');
+  await v.page.getByRole('button', { name: /Ride together/ }).waitFor({ timeout: 3000 });
+  assert.equal(await v.page.evaluate(() => document.documentElement.lang), 'en');
+  assert.ok(await v.page.evaluate(async () => !!(await import('/js/ble/sensors.js')).sensors.demo), 'the demo trainer still on');
+  await v.page.getByRole('button', { name: 'Demo trainer' }).waitFor();
+  await v.page.getByRole('button', { name: /^Vast/ }).click();
+  await v.page.getByRole('radio', { name: 'Nederlands' }).click();
+  await v.page.getByRole('dialog', { name: 'Instellingen' }).waitFor({ timeout: 3000 });
+  console.log('ok  another language without reloading: the screen and the settings anew, the demo trainer still on');
 
   // Who had open photos before they were a choice ('free', unasked): off
   // now, asked once; the settings say what each choice sends where.
@@ -123,6 +141,40 @@ try {
   await demo(s.page);
   await until('and goes on', () => peek(s.page, '(app) => app.session.clock.run'));
   console.log('ok  alone: next and back side by side, an undone skip, two steps on, back to the start, and the workout waits while nobody pedals');
+  // In the rest after the first of three: what comes in watts, the time to
+  // go, the count, my average of the step, and what I rode over the bars.
+  const then = () => s.page.locator('.then').innerText();
+  await until('the next step in watts', async () => /^daarna 10:00 op 225 W\s+nog \d+:\d\d$/.test(await then()));
+  assert.equal(await s.page.locator('.rep').textContent(), 'interval 1/3');
+  await until('my average of the step', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
+  await until('my power over the bars', async () => /L/.test(await s.page.locator('.graph .ridden:not(.rim)').getAttribute('d').catch(() => '')));
+  const ys = [...(await s.page.locator('.graph .ridden:not(.rim)').getAttribute('d')).matchAll(/[ML][\d.]+ ([\d.]+)/g)].map(m => +m[1]);
+  assert.ok(ys.some(y => y > 20 && y < 80), `the warm-up and the rest as ridden, halfway up the bars: ${ys}`);
+  // Zwaarte by 1%, quick taps adding up; the next step follows it.
+  for (let i = 0; i < 3; i++) await s.page.getByRole('button', { name: 'Niveau voor iedereen: meer' }).click();
+  await until('103%', async () => /^daarna 10:00 op 232 W/.test(await then()));
+  assert.equal(await peek(s.page, '(app) => app.session.clock.level'), 1.03);
+  assert.match(await s.page.getByRole('group', { name: 'Niveau voor iedereen' }).innerText(), /Zwaarte\s*103%/);
+  // ERG off with a tap, and on again: as the setting.
+  const erg = s.page.locator('.erg-btn');
+  assert.equal(await erg.getAttribute('aria-pressed'), 'true');
+  await erg.click();
+  await until('ERG off', async () => (await erg.getAttribute('aria-pressed')) === 'false' && /ERG\s*uit/.test(await erg.innerText()));
+  assert.equal(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).erg), false);
+  assert.equal(await peek(s.page, '(app) => app.session.erg'), false);
+  await erg.click();
+  await until('ERG on', async () => (await erg.getAttribute('aria-pressed')) === 'true');
+  // Big numbers with Aa, kept for the next ride; in the settings too.
+  await s.page.getByRole('button', { name: 'Grote cijfers' }).click();
+  await until('big numbers', () => s.page.evaluate(() => document.querySelector('.ride').classList.contains('big')));
+  assert.equal(await s.page.evaluate(() => localStorage.getItem('waaier.big')), 'true');
+  await s.page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+  const big = s.page.getByRole('switch', { name: /^Grote cijfers/ });
+  assert.equal(await big.getAttribute('aria-checked'), 'true');
+  await big.click();
+  await s.page.keyboard.press('Escape');
+  await until('normal numbers', () => s.page.evaluate(() => !document.querySelector('.ride').classList.contains('big')));
+  console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; Zwaarte by 1%; ERG and big numbers with a tap');
   // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time, the clock.
   const tile = cls => s.page.locator(cls);
   await tile('button.watts').click();
@@ -245,6 +297,86 @@ try {
   await press('Verwijder training');
   assert.equal((await made()).length, 0);
   console.log('ok  a workout of one’s own: built, saved, ridden, changed, deleted');
+
+  // Of many others, the gaps to who rides just ahead and behind; to all
+  // of them on a tap, and back.
+  const many = await rider(b, 'Vier', { ftp: 250 }, { set: { world3d: false } });
+  all.push(many);
+  await demo(many.page);
+  await many.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'zevenheuvelen', even: true, together: false, bots: 4 }, road: null, v: 2 })));
+  await many.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await many.page.getByRole('button', { name: 'Start', exact: true }).click();
+  const everyone = many.page.getByRole('button', { name: 'Alle 4' });
+  await everyone.waitFor({ timeout: 15000 });
+  assert.ok((await many.page.locator('.race .gap').count()) <= 2, 'the nearest each way');
+  await everyone.click();
+  await until('all four', async () => (await many.page.locator('.race .gap').count()) === 4);
+  await many.page.getByRole('button', { name: 'Minder', exact: true }).click();
+  await until('the nearest again', async () => (await many.page.locator('.race .gap').count()) <= 2);
+  console.log('ok  of many, the gaps to who rides just ahead and behind, and to everyone on a tap');
+
+  // A race alone, against company of a fixed level: a finish turns equal
+  // effort off; on the bike the place, the gaps and the line, and who leads
+  // is told so; after it the result, the time against the record, badges.
+  const q = await rider(b, 'Racer', { ftp: 250, kg: 70 }, { set: { world3d: false } });
+  all.push(q);
+  const tap = (name, o = {}) => q.page.getByRole('button', { name, exact: true, ...o }).click();
+  await demo(q.page);
+  await legs(q.page, 300);
+  await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  const sheet = q.page.getByRole('dialog', { name: 'Alleen rijden' });
+  const even = sheet.getByRole('switch', { name: /^Gelijke inzet/ });
+  await even.click();
+  assert.equal(await even.getAttribute('aria-checked'), 'true');
+  await tap('Finish: meer');
+  await sheet.getByText(/^Een wedstrijd van [\d,]+ km: wie is het eerst binnen\?$/).waitFor();
+  assert.equal(await sheet.getByRole('group', { name: 'Finish' }).innerText(), '1 ronde');
+  assert.equal(await even.getAttribute('aria-checked'), 'false', 'a race rides on real watts');
+  await tap('Tempo van de rijmaatjes: meer');
+  await tap('Tempo van de rijmaatjes: meer');
+  assert.match(await sheet.getByRole('group', { name: 'Tempo van de rijmaatjes' }).innerText(), /^W\/kg\s+2,0$/);
+  assert.deepEqual(await q.page.evaluate(() => { const p = JSON.parse(localStorage.getItem('waaier.solo')).plan; return [p.finish, p.pace, p.bots, p.even]; }),
+    [{ laps: 1 }, 2, 2, false]);
+  // A short line, for the check, and a record to beat on it.
+  await q.page.keyboard.press('Escape');
+  await q.page.evaluate(() => {
+    const solo = JSON.parse(localStorage.getItem('waaier.solo'));
+    localStorage.setItem('waaier.solo', JSON.stringify({ ...solo, plan: { ...solo.plan, finish: { km: 0.6 } } }));
+    localStorage.setItem('waaier.records', JSON.stringify({ 'zevenheuvelen:fin:600': { secs: 999, at: 1 } }));
+  });
+  await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await tap('Start');
+  const raceBox = () => q.page.locator('.race').innerText().catch(() => '');
+  await until('the race box', async () => /^\de van 3\n/.test(await raceBox()) && /finish over/.test(await raceBox()), 15000);
+  let lead = false;
+  let gap = false;
+  await until('in first', async () => {
+    lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Jij trekt|Je gaat naar voren)$/.test(await q.page.locator('.shelter').innerText());
+    gap ||= /^1e van 3\n.+\n\d+ s · \d+ m\n/.test(await raceBox());
+    return /^Binnen: 1e van 3\n\d:\d\d$/.test(await raceBox());
+  }, 100000);
+  assert.ok(lead, 'at the front it says so, in yellow');
+  assert.ok(gap, 'the gap to who is behind, in seconds and metres');
+  await until('the company in too', () => peek(q.page, '(app) => app.session.room.riders.every(r => r.times?.fin > 0)'), 40000);
+  await tap('Stop');
+  await tap(/Stop en bewaar/);
+  const result = q.page.locator('.board', { has: q.page.getByRole('heading', { name: 'Uitslag' }) });
+  await result.waitFor();
+  const places = await result.locator('.places li').allInnerTexts();
+  assert.equal(places.length, 3);
+  assert.match(places[0], /^1\s+Racer \(jij\)\s+\d:\d\d$/);
+  assert.match(places[2], /^3\s+\S+\s+\+[\d,]+ s$/);
+  await result.getByText('Gereden op echte watts en kilo’s: eerlijk, zoals buiten.').waitFor();
+  const times = q.page.locator('.board', { has: q.page.getByRole('heading', { name: 'Jouw tijden' }) });
+  assert.match(await times.locator('li').first().innerText(), /^Finish · 0,6 km\s+\d:\d\d\s+PR!$/);
+  const won = () => q.page.locator('.badges li').allInnerTexts();
+  await until('badges', async () => (await won()).length === 4);
+  assert.deepEqual(await won(), ['Eerste rit', 'Over de streep', 'Gewonnen', 'Een record']);
+  await tap('Terug');
+  await tap('Mijn ritten');
+  await q.page.getByText(/· 1e van 3 · PR!$/).waitFor();
+  assert.deepEqual(await won(), ['Eerste rit', 'Over de streep', 'Gewonnen', 'Een record']);
+  console.log('ok  a race alone against company of 2 W/kg: real watts, the place, the gap, who leads; the result, a PR and badges after it');
   assert.deepEqual(all.flatMap(r => r.errors), []);
 } catch (e) {
   console.error('FAILED', e.message, all.flatMap(r => r.errors));

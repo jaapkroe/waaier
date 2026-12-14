@@ -44,19 +44,28 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **Your trainer**: Bluetooth FTMS, or Tacx FE-C (which also hears your
   weight). Virtual gears for a trainer with one cog, and a power meter of your
   own whose watts count, with a smart trainer or without one.
-- **Drafting**: up to 49% less wind in the line. Ride harder than the wheel,
-  and you take the lead.
+- **Drafting**: up to 49% less wind in the line. Hold a wheel at a steady
+  power and you stay in it; ride clearly harder for a few seconds and you take
+  the lead, ride softer and you hand it over.
+- **A race**: to a line after a number of laps or kilometres, on real watts
+  and kilos. On the bike your place and the gaps in seconds and metres;
+  after it the result, the quickest up each climb and in the sprint, and
+  your records and a few badges, kept on your device. Alone, against
+  company of a level you choose.
 - **Roads**: nine routes, among them the lap of the 2026 nationals, the Alpe
   d’Huez, the Ballon d’Alsace and a lap through Nijmegen over the Waal, or
   your own GPX. In the route's real surroundings in 3D, or in 2D: a drawn
-  road, or street photos for who chooses them (never on a GPX route of your
-  own). The picture fills the screen, the numbers over it. A height profile shows the
+  road, with water on both sides over a dam or a bridge, or street photos for
+  who chooses them (never on a GPX route of your own). The picture fills the
+  screen, the numbers over it, big ones if you like. A height profile shows the
   slope, your VAM, the next climb, how far round and who rides where: the
   200 m around you, the next 2 km or the whole route, a tap from one to the
   next, with a scale bar. A loop goes round, any other road is ridden back,
-  until you stop.
+  until you stop or reach the finish.
 - **Workouts**: eight to start with, change one, build your own from blocks
-  and intervals, or open a Zwift `.zwo`.
+  and intervals, or open a Zwift `.zwo`. On the bike the next step in your
+  watts, which interval of how many, your average and your line over the
+  bars; ERG and the level by 1% a tap away.
 - **Results**: to Strava or your own Endurain, or as a FIT file that you import
   at Garmin Connect (it has no other way in). Rides stay on your device.
 
@@ -96,9 +105,11 @@ hand as the branch (`:main`). Never on an ordinary push.
 
     podman pull ghcr.io/jaapkroe/waaier:latest
 
-A fork's own runs go to `ghcr.io/<its owner>/waaier`; a new package there is
-private until you make it public in its package settings. Or build it
-yourself: `make image` (`localhost/waaier:current`).
+That works once a `v` tag has been pushed and the package made public: a new
+package on ghcr.io is private until its owner makes it public in its package
+settings, here as in a fork (whose runs go to `ghcr.io/<its owner>/waaier`).
+Until then, or by choice, build it yourself: `make image`
+(`localhost/waaier:current`).
 
 **Podman, rootless, as your user's service.** `make install` builds the image,
 installs [the quadlet](deploy/waaier.container) and starts it on
@@ -107,15 +118,22 @@ when they log in; to have it run all the time, from boot:
 
     loginctl enable-linger $USER
 
-To run the image from ghcr.io instead, set `Image=ghcr.io/jaapkroe/waaier:latest`
-and `Pull=newer` in `~/.config/containers/systemd/waaier.container`, then
-`systemctl --user daemon-reload && systemctl --user restart waaier`.
+To update, `git pull && make deploy`: it builds the image, renews the unit
+and restarts it. `make install` and `make deploy` copy the unit afresh each
+time, so a change of your own goes in a drop-in next to it, which they leave
+alone. To run the image from ghcr.io instead:
+
+    mkdir -p ~/.config/containers/systemd/waaier.container.d
+    printf '[Container]\nImage=ghcr.io/jaapkroe/waaier:latest\nPull=newer\n' \
+      > ~/.config/containers/systemd/waaier.container.d/image.conf
+    systemctl --user daemon-reload && systemctl --user restart waaier
 
 **Compose.** [deploy/compose.yaml](deploy/compose.yaml), for docker compose or
-podman compose:
+podman compose. It builds the image from this checkout; once the image is on
+ghcr.io, its `image:` line can take its place.
 
     cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
-    docker compose -f deploy/compose.yaml up -d
+    docker compose -f deploy/compose.yaml up -d --build
 
 **Settings.** Street photos, Strava, Endurain, TURN, STUN, Google and the
 rest are optional, in `~/.config/waaier.env` ([the example](deploy/waaier.env.example)).
@@ -130,7 +148,10 @@ in Dutch and English, to adapt and put online.
 address, which the limits count. The server believes `X-Forwarded-For` and
 `X-Real-IP` only from a proxy in `TRUSTED_PROXIES`: this machine when it is
 not set. The unit and the compose file trust any address, as only the proxy
-reaches the port.
+reaches the port. So the proxy must set `X-Forwarded-For` or add the rider's
+address to it: the last address there counts before `X-Real-IP`, and one the
+rider wrote could dodge the limits. Nginx Proxy Manager, Caddy and Traefik do
+that by themselves.
 
 - Nginx Proxy Manager: a proxy host for your domain (`waaier.example.org`) to
   `127.0.0.1:8111`, *Websockets Support* on, and a certificate.
@@ -143,6 +164,18 @@ reaches the port.
 - Traefik, which does websockets by itself: the labels in
   [compose.yaml](deploy/compose.yaml), on a network Traefik shares, without
   publishing the port.
+- Nginx of your own, besides https: the Host header, websockets, and the
+  rider's address added to `X-Forwarded-For` (`X-Real-IP` alone is not
+  enough):
+
+      location / {
+          proxy_pass http://127.0.0.1:8111;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $http_connection;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      }
 
 ## More
 

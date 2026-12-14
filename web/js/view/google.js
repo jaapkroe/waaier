@@ -8,7 +8,8 @@ let busy = false;
 window.gm_authFailure = () => tell(false);
 window.ready = () => {
   const finder = new google.maps.StreetViewService();
-  pano = new google.maps.StreetViewPanorama(document.getElementById('v'), { disableDefaultUI: true, clickToGo: false, scrollwheel: false, showRoadLabels: false, motionTracking: false, zoom: 0.6 });
+  pano = new google.maps.StreetViewPanorama(document.getElementById('v'),
+    { disableDefaultUI: true, clickToGo: false, scrollwheel: false, showRoadLabels: false, motionTracking: false, zoom: 0.6 });
   const go = async () => {
     if (!want || busy) return;
     busy = true;

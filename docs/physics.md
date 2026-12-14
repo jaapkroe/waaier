@@ -34,8 +34,13 @@ So 38% less drag right behind a wheel. Two choices of ours:
   rider in front, at most three: 38%, 42%, 46%, 49%.
 
 On the wheel you ride at its speed, half a metre behind it. You come past
-when your power, alone in the wind, is 0.4 m/s faster than the wheel for 2 s.
-There is no button: ride harder and you take the lead.
+when your power, alone in the wind, would go 0.5 m/s faster than the wheel
+for 3 s: the speed your legs would have out in the wind, from where they
+were, so after a start or over a hill it is that of the wheel too, not of a
+steady ride. Holding the wheel at a steady power keeps you there while the
+wheel eases a few per cent; only clearly harder goes past. There is no
+button: ride harder and you take the lead. Ride clearly softer at the front
+and the one behind comes past: that is how you give up the lead.
 
 The company you ride with alone (up to four, picked at random from twelve
 known riders, each with a first letter of its own and none with yours) have
@@ -43,13 +48,22 @@ your FTP and your weight, and ride as you do (equal effort or not), so at your
 effort they go as fast as you. They ride
 steadily: in a workout at its step as written, not times the workout's
 *Zwaarte*, which is yours to change; on the open road
-at your effort over the last minute (after 20 s; 60% before). Each has a mood of its own, up to 6%
+at your effort over the last minute (after 10 s; 60% before; in the first
+minute the mean of all so far, so the start from a standstill is soon
+forgotten). Each has a mood of its own, up to 6%
 either way, that changes every 25 to 60 s. Kept together, who rides harder
 than the wheel goes past (below), so ride easier than them and they go to the
 front, ride harder and they stay behind you. One more than 15 m ahead of you
 rides 2% of FTP easier for every metre beyond; riding free and more than 20 m
 behind you, 0.5% harder a metre, at most 15%. Their legs turn at
 78 + 12 × effort rpm, ± 5.
+
+Or the company rides **a fixed level** you choose, 1.5 to 5 W/kg of your
+weight (in a workout it rides the step): a group at its own pace, with the
+same moods, that neither waits nor chases. Hang on in the wheel, or be
+dropped. That level is ridden in watts, level × your weight, whatever your
+FTP: 5 W/kg is 375 W at 75 kg, also when your FTP is 150 W. Company at your
+effort rides between 20% and 250% of FTP.
 
 A rider stands on the pedals above 150% of their FTP and sits down again
 below 130%. A trainer that gives no cadence turns the legs at 85 rpm while it
@@ -84,17 +98,72 @@ bike without a smart trainer the meter alone is enough to ride.
   nothing. Who rides harder than the wheel ahead goes past it, one rider at a
   time:
 
-      your effort > 1.05 · the wheel's effort + 1% FTP (equal effort) or + 3 W, for 2 s
+      your effort > 1.1 · the wheel's effort + 1% FTP (equal effort) or + 3 W, for 3 s
 
   The effort is a share of your own FTP with equal effort, watts otherwise;
   the wheel's is smoothed over 2 s. Not in the first 40 s, when everyone
   pushes off.
 
+## Racing
+
+`web/js/engine/race.js`.
+
+- **Gaps** in seconds, as a race gives them: how long ago the one ahead was
+  where the one behind is now, so a hill between them does not stretch the
+  gap. The screen keeps where each one was, a point a second for ten
+  minutes; further back, or just joined: the metres at the speed of the one
+  behind (1.5 m/s at least). 30 m at 36 km/h is 3 s. On the bike the
+  metres between go with it (by 5 m up to 100 m, then by 10 m, from 950 m
+  in km); under a second it says on the wheel. Of more than three others
+  the box shows who rides just ahead and behind, and all of them on a tap.
+- **Place**: who has finished, by time, then who is furthest on. Who does
+  not ride, as a coach without a trainer, is not counted.
+- **Leading**: nobody within 40 m ahead, someone within 40 m behind. To give
+  up the lead, ride clearly softer (above).
+- **A finish**, chosen before the ride: after a number of laps of a loop, at
+  the end of a road that is no loop (or back at the start), or after a number
+  of kilometres. It lies that far from the start line; the grid is a few
+  metres behind it. A race rides on real watts and kilos unless equal
+  effort is switched on again, and the result then says so, and whose FTP
+  is a guess: with equal effort, an FTP set too low rides faster.
+- **Times**: of each lap (the first from the start, when you start on the
+  line), each climb of 20 m or more over the whole route (as in *The road
+  ahead*, below), the sprint (the last 500 m to the line or the end of the
+  road, unless they rise 15 m or more) and the finish. A stretch counts when
+  it is ridden whole and forward, in one lap; down a road that is no loop it
+  is not a climb. The moment is found between two positions, ten a second.
+- **Records** stay on the device: the best lap of each road (one of ours by
+  name, a GPX by its name and length), each climb and sprint of it, and each
+  finish. A time that beats an earlier one is a PR.
+- **Streak**: weeks in a row, from Monday, with a ride, up to this week, or
+  up to the last one while this week has none yet.
+- **Badges**, from the rides on the device: the first ride, the first with
+  others, the first race to the line, a win (of two or more), a PR, 100 and
+  1000 km in all, 4 and 12 weeks in a row.
+- **After the ride**: the result kept with it is brought up to date from the
+  room as the others come in, until the next start.
+
 ## Workouts
 
 In a workout the trainer follows the workout (ERG): the slope of the route
-then only sets your speed. Or, as each rider chooses in the settings, it
-follows the route as on a free ride, and you ride your target yourself.
+then only sets your speed. Or, as each rider chooses in the settings or with
+a tap on the bike, it follows the route as on a free ride, and you ride your
+target yourself. Everyone's level (Zwaarte) goes by 1%, from 50% to 150%.
+
+`web/js/engine/workout.js`, on the bike:
+
+- **Intervals**: the hard steps, those above the middle between the lowest
+  and the highest steady step (a ramp by its middle), counted as runs of
+  such steps. Less than 5% between lowest and highest, or fewer than two
+  runs, and there is nothing to count. Sweet spot 3×10 has 3, VO2max 5×3
+  has 5, 30/15s 20; Rustig samen and the ramp test none.
+- **Next**: the next step in your own watts, as the level makes them, and
+  the time of the whole workout still to go.
+- **Your average** of the step under way: the mean power since it began,
+  shown from 3 s on.
+- **What you rode**, as a line over the bars: per 5 s your power as a share
+  of your target, times the step's share of FTP. So on target is on the bar,
+  whatever the level. Back to an earlier step, what lay ahead of it goes.
 
 Targets are judged with a margin: power ± max(8 W, 5%), cadence ± 5 rpm,
 heart rate up to the ceiling. Within it is green, within twice it yellow,

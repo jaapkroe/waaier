@@ -1,4 +1,6 @@
 # Podman quadlet: ~/.config/containers/systemd/waaier.container (`make install`).
+# make install and make deploy copy it afresh: changes of your own go in a
+# drop-in, ~/.config/containers/systemd/waaier.container.d/*.conf (README).
 # Rooms live in memory: a restart ends the rides in progress.
 #   logs: journalctl --user -u waaier
 [Unit]
@@ -9,7 +11,8 @@ Image=localhost/waaier:current
 ContainerName=waaier
 Pull=never
 # Only the reverse proxy may reach this, from wherever podman makes it come:
-# the server trusts the address it names (X-Forwarded-For, X-Real-IP).
+# the server trusts the address it names, so it must set X-Forwarded-For or
+# add to it (README); X-Real-IP counts only without one.
 PublishPort=127.0.0.1:8111:8111
 Environment=TRUSTED_PROXIES=0.0.0.0/0,::/0
 # Optional settings, which browsers see anyway: deploy/waaier.env.example.

@@ -18,6 +18,12 @@ export class Recorder {
 
   lap() { if (this.samples.length > this.laps[this.laps.length - 1]) this.laps.push(this.samples.length); }
 
+  // The lap under way, in a workout its step: how many seconds, at what average power.
+  current() {
+    const s = this.samples.slice(this.laps[this.laps.length - 1]);
+    return { secs: s.length, watts: Math.round(avg(s.map(x => x[1]))) };
+  }
+
   toJSON() { return { meta: this.meta, samples: this.samples, laps: this.laps }; }
   static from(o) { return Object.assign(new Recorder(), { meta: o.meta, samples: o.samples, laps: o.laps }); }
 }

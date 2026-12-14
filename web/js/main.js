@@ -26,6 +26,7 @@ function go(name, arg, { push = true } = {}) {
   shown?.close?.();
   document.querySelectorAll('dialog').forEach(d => d.close());
   app.screen = name;
+  app.arg = arg;
   document.body.dataset.screen = name;
   shown = SCREENS[name](app, arg);
   root.replaceChildren(shown.el);
@@ -61,7 +62,10 @@ export function leaveRoom() {
 
 // Into a room ('' makes one), after the first questions about the rider.
 function open(code) {
-  if (app.config.offline) { note(T('De server is niet bereikbaar. Alleen rijden kan wel.', 'The server cannot be reached. Riding alone does work.'), { ms: 5000, kind: 'bad' }); return; }
+  if (app.config.offline) {
+    note(T('De server is niet bereikbaar. Alleen rijden kan wel.', 'The server cannot be reached. Riding alone does work.'), { ms: 5000, kind: 'bad' });
+    return;
+  }
   if (!me.name) { profileSheet(app, { first: true, then: () => open(code) }); return; }
   note(T('Verbinden…', 'Connecting…'), { ms: 8000 });
   net.join(code, profile());
@@ -97,6 +101,7 @@ async function finish() {
 
 // ---------- the room ----------
 
+let rejoined = false; // the first state after a join says which ride runs
 net.on('joined', () => {
   document.getElementById('note').classList.remove('show');
   if (net.mate) { go('mate'); return; }
@@ -109,6 +114,7 @@ net.on('joined', () => {
     s.you = net.you;
     note(T('Je plek was intussen vrijgegeven. Je rijdt verder als nieuwe rijder.', 'Your place was freed meanwhile. You ride on as a new rider.'), { ms: 8000 });
   }
+  rejoined = true;
   if (app.screen !== 'ride' && app.screen !== 'summary') go('lobby');
 });
 // My name, away: perhaps me, on a screen that is gone. Asked before I am in.
@@ -119,6 +125,7 @@ net.on('room', () => {
   if (net.mate) { shown?.refresh?.(); return; } // a second screen rides nothing itself
   const r = net.room;
   call.state(r);
+  if (rejoined) { rejoined = false; app.session?.resend(); }
   const riding = r.phase === 'ride';
   if (riding && !app.session && (was?.ride !== r.ride || was?.phase !== 'ride') && sameRoute(r)) {
     start(false, r.plan, unpack(net.route));
@@ -138,7 +145,13 @@ net.on('room', () => {
 });
 // The route comes in a message of its own, before or after the state.
 const sameRoute = r => !r.routeV || r.routeV === net.routeV;
-net.on('route', () => { if (!net.mate && net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) { start(false, net.room.plan, unpack(net.route)); was = { ride: net.room.ride, phase: 'ride' }; } shown?.refresh?.(); });
+net.on('route', () => {
+  if (!net.mate && net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) {
+    start(false, net.room.plan, unpack(net.route));
+    was = { ride: net.room.ride, phase: 'ride' };
+  }
+  shown?.refresh?.();
+});
 net.on('rtc', m => call.rtc(m));
 // On the road the nearest change: who calls whom is looked at again.
 net.on('pack', () => { if (!net.mate && net.room?.phase === 'ride') call.state(net.room); });

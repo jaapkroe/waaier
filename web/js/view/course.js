@@ -27,13 +27,16 @@ const length = m => (m < 1000 ? `${m} m` : `${m / 1000} km`);
 
 export class Course {
   // route: with heights. zoom: 'close', 'near' or 'all'; changed(zoom) after a tap.
-  constructor(route, { zoom = 'near', changed } = {}) {
+  // finish: where the ride ends, in metres from the start; 0 for no end.
+  constructor(route, { zoom = 'near', changed, finish = 0 } = {}) {
     this.route = route;
+    this.finish = finish;
     this.zoom = NEXT[zoom] ? zoom : 'near';
     this.canvas = h('canvas', { 'aria-hidden': 'true' });
     this.left = h('span', { class: 'c-left' });
     this.right = h('span', { class: 'c-right' });
-    this.el = h('button', { type: 'button', class: 'course', 'aria-label': '', onclick: () => { this.zoom = NEXT[this.zoom]; changed?.(this.zoom); this.drawn = ''; this.last && this.update(this.last); } },
+    this.el = h('button', { type: 'button', class: 'course', 'aria-label': '',
+      onclick: () => { this.zoom = NEXT[this.zoom]; changed?.(this.zoom); this.drawn = ''; this.last && this.update(this.last); } },
       h('span', { class: 'c-top' }, this.left, this.right), this.canvas);
     this.outlook = null;
     this.drawn = '';
@@ -50,13 +53,16 @@ export class Course {
     fill2(this.left, h('b', {}, fmt.num(grade * 100, 1) + '%'), vam >= 100 && grade > 0.015 && h('span', {}, ` VAM ${Math.round(vam / 10) * 10}`));
     let what;
     if (this.zoom === 'all') {
-      what = (r.loop ? T(`ronde ${o.lap} · `, `lap ${o.lap} · `) : '') + `${fmt.km(r.loop || !o.back ? r.total - o.toGo : r.total - o.x, 1)} / ${fmt.km(r.total, 1)} km` + (o.back ? T(' terug', ' back') : '');
+      const done = r.loop || !o.back ? r.total - o.toGo : r.total - o.x;
+      what = (r.loop ? T(`ronde ${o.lap} · `, `lap ${o.lap} · `) : '') + `${fmt.km(done, 1)} / ${fmt.km(r.total, 1)} km` + (o.back ? T(' terug', ' back') : '');
     } else if (o.top) what = T(`top over ${far(o.top.in)} · ${Math.round(o.top.gain)} m`, `top in ${far(o.top.in)} · ${Math.round(o.top.gain)} m`);
-    else if (o.climb && o.climb.in < 3000) what = T(`klim over ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`, `climb in ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`);
+    else if (o.climb && o.climb.in < 3000) what = T(`klim over ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`,
+      `climb in ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`);
     else if (r.loop) what = T(`ronde ${o.lap} · nog ${far(o.toGo)}`, `lap ${o.lap} · ${far(o.toGo)} to go`);
     else what = o.back ? T(`terug · nog ${far(o.toGo)}`, `back · ${far(o.toGo)} to go`) : T(`nog ${far(o.toGo)} tot het eind`, `${far(o.toGo)} to the end`);
     fill2(this.right, what);
-    const tap = { close: T('Tik voor de komende 2 km.', 'Tap for the next 2 km.'), near: T('Tik voor de hele route.', 'Tap for the whole route.'), all: T('Tik voor de 200 m om je heen.', 'Tap for the 200 m around you.') };
+    const tap = { close: T('Tik voor de komende 2 km.', 'Tap for the next 2 km.'), near: T('Tik voor de hele route.', 'Tap for the whole route.'),
+      all: T('Tik voor de 200 m om je heen.', 'Tap for the 200 m around you.') };
     this.el.setAttribute('aria-label', `${this.left.textContent}, ${what}. ${tap[this.zoom]}`);
     this.el.dataset.zoom = this.zoom;
   }
@@ -112,6 +118,9 @@ export class Course {
     g.stroke();
     const height = x => { const f = (x / w) * (e.length - 1); const i = Math.max(0, Math.min(e.length - 2, Math.floor(f))); return yOf(e[i] + (e[i + 1] - e[i]) * (f - i)); };
     this.#scale(g, w, hgt, wide);
+    // The finish: a chequered post across the road, where it is in view.
+    const fx = this.finish > 0 && (z ? xOf(this.finish) : (place(r, this.finish).x / r.total) * w);
+    if (fx !== false && fx >= 0 && fx <= w) flag(g, Math.min(w - 4, Math.max(4, fx)), hgt);
     // The riders, a dot each with the first letter of the name, on the road,
     // the first ringed yellow and me ringed dark. Too close together to tell
     // apart, they lie side by side as beads, front on the right, about where
@@ -129,7 +138,8 @@ export class Course {
       g.stroke();
     }
     for (const o of [...dots.filter(o => !o.me), ...dots.filter(o => o.me)]) {
-      dot(g, o.x, Math.max(R + 1, height(o.x) - R - 1), R, JERSEYS[o.color] || '#888888', o.me ? INK : o.lead ? LEAD : '#fff', ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
+      dot(g, o.x, Math.max(R + 1, height(o.x) - R - 1), R, JERSEYS[o.color] || '#888888', o.me ? INK : o.lead ? LEAD : '#fff',
+        ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
     }
   }
 
@@ -185,6 +195,17 @@ export function beads(dots, gap, lo = -Infinity, hi = Infinity) {
   for (let i = 1; i < out.length; i++) out[i].x = Math.max(out[i].x, out[i - 1].x + gap);
   for (let i = out.length - 2; i >= 0; i--) out[i].x = Math.min(out[i].x, out[i + 1].x - gap);
   return out;
+}
+
+// A finish post: black and white squares from the road to the top.
+function flag(g, x, hgt) {
+  const sq = 4;
+  for (let y = 0, i = 0; y < hgt; y += sq, i++) {
+    g.fillStyle = i % 2 ? '#fff' : INK;
+    g.fillRect(x - sq, y, sq, sq);
+    g.fillStyle = i % 2 ? INK : '#fff';
+    g.fillRect(x, y, sq, sq);
+  }
 }
 
 function dot(g, x, y, r, fill, ring, letter, me) {

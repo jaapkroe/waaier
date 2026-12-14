@@ -27,6 +27,7 @@ says what a message is.
 | `cheer {id}` | anyone: a thumbs-up, on that rider's screen |
 | `sum {s}` | a rider, after the ride: their own numbers of it, for everyone's overview: `secs`, `dist` (m), `power`, `np` (W), `hr` (bpm), `on` (s on target, of `aimed`, the seconds with one), `zones` (s in each power zone, 7) and `hrzones` (s in each heart rate zone, 5). Not from who watches |
 | `pos {p}` | 4 a second: metres, legs' speed, speed, watts, rpm, bpm, flags (1 dropping back, 2 passing), and the rider's own target in watts (0 without one; an older app leaves it out). Not from who watches |
+| `time {id, x}` | a time of your own in this ride, in seconds: `fin` at the finish, `k1`, `k2`, … over a climb, `s` over the sprint. In the rider's `times` in `room` until the next `start`; 16 at most |
 | `call`, `rtc` | who is in the call, and the WebRTC descriptions, as in jannie |
 | `leave`, `ping` | |
 
@@ -44,6 +45,14 @@ says what a message is.
 
 The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
+
+**A race.** The plan can have a finish (`finish`: `{laps}` or `{km}`), and
+each phone times its own rider, as it moves it: at the line, and over the
+climbs and the sprint (docs/physics.md). It says so with `time`; the server
+keeps what it is told, one number per name, and passes it on in the room. So
+everyone sees one result, and it is still there in the lobby after the ride.
+A phone that comes back after a lost connection sends all its times of the
+ride again: one sent while it was away never came.
 
 Limits: 16 riders to a room (`MAX_RIDERS`, 2 to 24), and 4 who watch; 300
 rooms, 30 messages a second, 6 words or thumbs-up in a row (`say`, `chat`,
@@ -195,8 +204,11 @@ when it is not set, nobody when it is empty. From a trusted proxy it takes
 the last address in `X-Forwarded-For` that is not a trusted proxy itself
 (the last one of all when they all are, as with `0.0.0.0/0,::/0`), else
 `X-Real-IP`. Nginx Proxy Manager, Caddy and Traefik all add the client's
-address last. Anyone else's headers are ignored: they could name any
-address, and so dodge the limits.
+address last. A proxy that sets only `X-Real-IP` passes on the client's own
+`X-Forwarded-For`, which then counts: with nginx of your own,
+`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. `X-Real-IP`
+does not go first, as Caddy passes on a client's own. Anyone else's headers
+are ignored: they could name any address, and so dodge the limits.
 
 **STUN and TURN.** A call needs a STUN server, which sees the address of
 every caller, and where two cannot reach each other a TURN server, which
@@ -218,9 +230,13 @@ settings can say who sees a caller's address.
 key of each end (its DTLS fingerprint). A server that swapped those could
 sit in between. So the lobby shows, for each other rider in the call, a
 code: SHA-256 over the two fingerprints, sorted and joined with a space, its
-first four bytes as a number modulo 10^8, eight digits. Both see the same
-code only when the keys came through as they were sent. A new connection
-has new keys, and another code.
+first eight bytes as a number modulo 10^16, sixteen digits in four groups.
+Both see the same code only when the keys came through as they were sent. A
+server that swapped them sees the second key before it passes its own on to
+the first rider, and could try keys of its own until both codes match: that
+is why the code is 53 bits long. Some 10^16 tries take far longer than the
+20 s in which a connection must be up. A new connection has new keys, and
+another code.
 
 **Street photos.** Riders who choose them, in 2D, on one of the app's own
 routes, ask Mapillary and Panoramax for the photos along the road; never for

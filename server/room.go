@@ -27,6 +27,7 @@ const (
 	maxText    = 60              // characters in a message
 	talkMost   = 6               // messages, thumbs and the coach's words in a row,
 	talkEvery  = 2 * time.Second // ... then one each this long
+	maxTimes   = 16              // a rider's times in one ride: the finish, the climbs, the sprint
 )
 
 // phrases are what the app says in each rider's own language (say, chat);
@@ -178,8 +179,9 @@ type call struct {
 type rider struct {
 	ID string `json:"id"`
 	profile
-	On   bool  `json:"on"`
-	Call *call `json:"call,omitempty"`
+	On    bool               `json:"on"`
+	Call  *call              `json:"call,omitempty"`
+	Times map[string]float64 `json:"times,omitempty"` // this ride's, in seconds: fin, k1, s, …
 
 	Ask string `json:"ask,omitempty"` // the name of who asks to ride on in this place, on another screen
 
@@ -861,7 +863,7 @@ func (c *client) handle(m *message) {
 		r.clock = clock{At: time.Now().Add(countdown).UnixMilli(), Run: true, Level: 1, Adj: r.clock.Adj, Own: r.clock.Own}
 		r.sums = nil
 		for _, o := range r.riders {
-			o.pos = nil
+			o.pos, o.Times = nil, nil
 		}
 	case "stop":
 		if !boss || r.phase != "ride" {
@@ -872,6 +874,17 @@ func (c *client) handle(m *message) {
 		if !r.leads(p) || r.phase != "ride" && m.Op != "adj" && m.Op != "own" || !r.turn(m) {
 			return
 		}
+	case "time": // one's own, measured on one's own phone, as the positions are
+		if r.phase != "ride" || !timeID(m.ID) || !(m.X > 0 && m.X < 86400) {
+			return
+		}
+		if _, ok := p.Times[m.ID]; !ok && len(p.Times) >= maxTimes {
+			return
+		}
+		if p.Times == nil {
+			p.Times = map[string]float64{}
+		}
+		p.Times[m.ID] = m.X
 	case "leave": // and the roles; a club's stay, for next time
 		r.remove(p)
 		p.client, p.On = nil, false
@@ -884,6 +897,19 @@ func (c *client) handle(m *message) {
 		return
 	}
 	r.all(r.state())
+}
+
+// timeID: fin, or a stretch of the road as k1 or s; a few letters and digits.
+func timeID(id string) bool {
+	if len(id) == 0 || len(id) > 6 {
+		return false
+	}
+	for _, c := range id {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') {
+			return false
+		}
+	}
+	return true
 }
 
 // turn is what the coach does to the workout.

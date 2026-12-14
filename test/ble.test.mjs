@@ -177,10 +177,34 @@ test('why the browser chose no device', async () => {
   assert.equal(sensors.none, 'radio', 'closing the list changes nothing');
   why = no('Bluetooth is off.', 'NotAllowedError');
   await assert.rejects(sensors.pair('trainer'), /off/, 'the sheet says it in a note');
-  sensors.none = '';
+  assert.equal(sensors.none, '', 'and asks again: Bluetooth is there after all, a dongle in, say');
+  // No when asked: no Bluetooth LE, or not allowed (Chrome says no for a
+  // blocked site too, the app when iOS holds it back). A refusal says which.
   available = false;
   await sensors.check();
-  assert.equal(sensors.none, 'radio', 'a device without Bluetooth says so when asked');
+  assert.equal(sensors.none, 'unavailable', 'not a missing radio: it may only be not allowed');
+  why = no('User or their enterprise policy has disabled Web Bluetooth.');
+  await sensors.pair('trainer');
+  assert.equal(sensors.none, 'denied');
+  await sensors.check();
+  assert.equal(sensors.none, 'denied', 'asking again keeps what the refusal said');
+  available = true;
+  await sensors.check();
+  assert.equal(sensors.none, 'denied', 'there may still mean not allowed: Android may not let it scan');
+  why = no('Bluetooth adapter not available.');
+  await sensors.pair('trainer');
+  assert.equal(sensors.none, 'radio');
+  await sensors.check();
+  assert.equal(sensors.none, '', 'a radio after all');
+  // The app: iOS asks at the first tap; a no comes as an error, and from
+  // then on Bluetooth is not available.
+  why = no('Waaier may not use Bluetooth. Allow it in Settings, Waaier.', 'NotAllowedError');
+  navigator.bluetooth.requestDevice = async () => { available = false; throw why; };
+  await assert.rejects(sensors.pair('trainer'), /Settings/);
+  assert.equal(sensors.none, 'unavailable', 'the sheet says where to allow it, along with the note');
+  available = undefined;
+  await sensors.check();
+  assert.equal(sensors.none, 'unavailable', 'no answer changes nothing');
   off();
   sensors.none = '';
 });

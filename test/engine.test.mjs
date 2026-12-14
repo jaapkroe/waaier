@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BIKE_LEN, DRIVE, draft, powerAt, speedAt, step } from '../web/js/engine/physics.js';
-import { Company, MOOD, RIDERS, companyEffort, pickRiders } from '../web/js/engine/company.js';
+import { Company, MOOD, RIDERS, companyEffort, lastMinute, pickRiders } from '../web/js/engine/company.js';
 import { Ride } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
@@ -115,9 +115,10 @@ test('the company goes to the front when you ride easier, and stays behind when 
   ride(60, 0.8);
   ride(240, 0.7);
   assert.equal(place(), 4, 'easier than the workout: all four go past');
-  ride(300, 0.9);
+  // Clearly harder than each, in a mood of 6% up too.
+  ride(300, 0.95);
   assert.equal(place(), 0, 'harder: I go past them all, and none comes back');
-  ride(240, 0.9);
+  ride(240, 0.95);
   assert.equal(place(), 0);
   const bots = company.bots;
   assert.ok(bots.every(b => Math.abs(b.mood) <= MOOD), 'moods stay within reach');
@@ -140,6 +141,73 @@ test('the company rides the workout as written, or my last minute', () => {
   assert.equal(companyEffort({ at: { p: 0.45, done: true }, avg: 0.7, secs: 300 }), 0.7, 'after the workout: my pace');
   assert.equal(companyEffort({ avg: 0.7, secs: 10 }), 0.6, 'at the start, before there is a minute');
   assert.equal(companyEffort({ avg: 3, secs: 100 }), 1.2);
+});
+
+// Alone with company, as the session rides it: a start from a standstill,
+// the legs of a demo trainer (±6 W), kept together for the first 45 s, the
+// company at my last minute.
+function withCompany(n, { grade = 0, watts, wkg = 0, secs = 300, seed = 7, even = false }) {
+  const ftp = 265, kg = 72;
+  const me = new Ride({ ftp, kg, even, together: true, d: 7.7 });
+  const company = new Company(Array.from({ length: n }, (_, i) => 'ABCD'[i]), { ftp, kg, even, wkg, random: seeded(seed) });
+  const noise = seeded(seed + 1);
+  let avg = null, p = 0, front = 0;
+  for (let t = 0; t < secs; t++) {
+    p += (watts(t) - p) * 0.4;
+    const power = Math.max(0, p + (noise() - 0.5) * 12);
+    const effort = companyEffort({ avg, secs: t });
+    me.together = t < 45;
+    for (let k = 0; k < 10; k++) {
+      company.step(0.1, { effort, grade, together: me.together, me: { id: 'me', d: me.d, v: me.v, off: me.off, pass: me.passing, power: me.power, ftp } });
+      me.step(0.1, { power, grade, others: company.seen() });
+    }
+    avg = lastMinute(avg, power / ftp, t + 1);
+    if (company.seen().every(o => o.d < me.d)) front++;
+  }
+  return { me, company, front };
+}
+
+test('holding a wheel at a steady power keeps you there; who eases off clearly gives up the lead', () => {
+  for (const grade of [0, 0.05]) {
+    for (const seed of [3, 7, 11, 19, 23]) {
+      const { front } = withCompany(2, { grade, seed, watts: () => 220 });
+      assert.equal(front, 0, `${grade} ${seed}: in the wheel at 83% for 5 minutes, never out in front`);
+    }
+  }
+  // The first minute is soon followed: not the start from a standstill.
+  let avg = null;
+  [0.2, 0.6, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8].forEach((e, i) => { avg = lastMinute(avg, e, i + 1); });
+  near(avg, 0.72, 0.001);
+  for (let i = 10; i < 200; i++) avg = lastMinute(avg, 0.5, i + 1);
+  near(avg, 0.5, 0.01, 'a minute on, only the last one counts');
+  // At the front at 85%, then at half: the one behind at 85% goes past, kept
+  // together at once, riding free once the wheel has slowed down.
+  for (const together of [false, true]) {
+    const rs = roll(2, { together, ftp: 260 });
+    let level = 0;
+    race(rs, 60, () => 220);
+    assert.equal(order(rs), '01');
+    race(rs, 25, id => (id ? 220 : 130), { act: (t, r) => { if (!level && r[1].d > r[0].d) level = t; } });
+    assert.equal(order(rs), '10', `together ${together}: the lead given up`);
+    assert.ok(level < (together ? 10 : 20), `together ${together}: level after ${level.toFixed(1)} s`);
+  }
+});
+
+test('company of a fixed level rides its own pace: hang on, or be dropped', () => {
+  const kept = withCompany(2, { wkg: 3, watts: () => 3 * 72, secs: 600 });
+  const gaps = kept.company.seen().map(o => o.d - kept.me.d);
+  assert.ok(gaps.every(g => Math.abs(g) < 20), `at their level: in the group ${gaps.map(Math.round)}`);
+  const dropped = withCompany(2, { wkg: 3.5, watts: () => 2.5 * 72, secs: 600 });
+  const away = dropped.company.seen().map(o => o.d - dropped.me.d);
+  assert.ok(away.every(g => g > 300), `a whole W/kg below: dropped, and they do not wait ${away.map(Math.round)}`);
+  const slow = withCompany(2, { wkg: 2, watts: () => 3 * 72, secs: 600 });
+  assert.ok(slow.company.seen().every(o => slow.me.d - o.d > 300), 'above them: away, and they do not chase');
+  // 5 W/kg with an FTP of 120 W at 75 kg: 375 W, more than three times my FTP.
+  for (const wkg of [4.5, 5]) {
+    const strong = new Company(['A', 'B'], { ftp: 120, kg: 75, even: false, wkg, random: seeded(5) });
+    for (let i = 0; i < 600; i++) strong.step(0.1, { effort: 0.6, together: false, me: { id: 'me', d: 0, v: 0, power: 0, ftp: 120 } });
+    for (const o of strong.seen()) near(o.power / (wkg * 75), 1, 0.07, `${wkg} W/kg as chosen, whatever my FTP`);
+  }
 });
 
 test('two who attack at once do not stay side by side', () => {
@@ -236,6 +304,55 @@ test('a workout in blocks, and back', () => {
   assert.deepEqual(b.map(x => [x.n, x.steps.length]), [[1, 1], [4, 2], [1, 1], [1, 1]], 'warm-up, 4 × on and off, the last one on, cool-down');
   assert.equal(W.load({ steps: [{ s: 3600, p: 1 }] }), 100);
   assert.equal(W.load({ steps: [{ s: 3600, p: [0.5, 0.5] }] }), 25);
+});
+
+test('on the bike in a workout: what comes next, how long still, which interval', () => {
+  const vo2 = W.WORKOUTS.find(x => x.id === 'vo2');
+  const t = W.startOf(vo2, 1) + 100;
+  assert.deepEqual(W.nextStep(vo2, t), { i: 2, step: { s: 180, p: 0.45 }, in: 80 });
+  assert.equal(W.nextStep(vo2, W.length(vo2) - 10), null, 'the last step');
+  assert.equal(W.nextStep(vo2, W.length(vo2) + 10), null, 'done');
+  assert.equal(W.remaining(vo2, t), W.length(vo2) - t);
+  assert.equal(W.remaining(vo2, W.length(vo2) + 10), 0);
+  const count = id => W.intervals(W.WORKOUTS.find(x => x.id === id)).length;
+  assert.deepEqual(['easy', 'sweet', 'threshold', 'overunder', 'vo2', 'short', 'cadence', 'ramp'].map(count), [0, 3, 4, 3, 5, 20, 5, 0],
+    'a steady ride and a ramp test have nothing to count; over and under in a row is one');
+  assert.deepEqual(W.intervalOf(vo2, 0), { n: 0, of: 5, on: false }, 'the warm-up');
+  assert.deepEqual(W.intervalOf(vo2, 3), { n: 2, of: 5, on: true });
+  assert.deepEqual(W.intervalOf(vo2, 4), { n: 2, of: 5, on: false }, 'the rest after the second');
+  assert.deepEqual(W.intervalOf(vo2, vo2.steps.length - 1), { n: 5, of: 5, on: false }, 'cooling down');
+  // A workout of one's own in ramps only, or two steps alike: nothing to count.
+  assert.deepEqual(W.intervals({ steps: [{ s: 60, p: [0.5, 1] }, { s: 60, p: [1, 0.5] }] }), []);
+  assert.deepEqual(W.intervals({ steps: [{ s: 60, p: 0.7 }, { s: 60, p: 0.72 }, { s: 60, p: 0.7 }] }), []);
+});
+
+test('the line of what was ridden over the workout, and the average of the step', () => {
+  const tr = new W.Trace(5);
+  for (let t = 0; t < 20; t++) tr.add(t, t < 10 ? 100 : 200);
+  assert.deepEqual(tr.runs(), [[[2.5, 100], [7.5, 100], [12.5, 200], [17.5, 200]]]);
+  // A step skipped: a gap in the line. Back: what lay ahead goes.
+  for (let t = 40; t < 45; t++) tr.add(t, 300);
+  assert.deepEqual(tr.runs().map(r => r.length), [4, 1]);
+  for (let t = 15; t < 20; t++) tr.add(t, 150);
+  assert.deepEqual(tr.runs(), [[[2.5, 100], [7.5, 100], [12.5, 200], [17.5, 150]]]);
+  // The clock put right by a little is no step back.
+  tr.add(20.2, 180);
+  tr.add(19.9, 180);
+  assert.deepEqual(tr.runs()[0].at(-1), [22.5, 180]);
+  // Paused and pedalling on: the same slice.
+  for (let i = 0; i < 4; i++) tr.add(21, 120);
+  assert.deepEqual(tr.runs()[0].at(-1), [22.5, 140]);
+  // A share of FTP stays a share: nothing rounded away.
+  const sh = new W.Trace(5);
+  sh.add(0, 0.9);
+  assert.deepEqual(sh.runs(), [[[2.5, 0.9]]]);
+
+  const rec = new Recorder({ ftp: 200 });
+  assert.deepEqual(rec.current(), { secs: 0, watts: 0 });
+  for (let i = 0; i < 30; i++) rec.add({ power: 100 });
+  rec.lap();
+  for (let i = 0; i < 20; i++) rec.add({ power: i < 10 ? 250 : 270 });
+  assert.deepEqual(rec.current(), { secs: 20, watts: 260 }, 'the step under way, not the one before');
 });
 
 test('the time of a step: typed, and one up and down again', () => {

@@ -1,0 +1,224 @@
+// Racing: where each one rides, how far apart in seconds, a finish line,
+// times over stretches of the road (a lap, a climb, the sprint), records,
+// and what riding earns. docs/physics.md, "Racing".
+import { climbs } from './route.js';
+
+const GROUP = 40; // m: riders this near are one group (ride.js)
+
+// Where a rider was when, a point a second for the last ten minutes: for
+// the gap as a race gives it, at one spot on the road.
+export class Trail {
+  constructor(keep = 600) { this.keep = keep; this.d = []; this.t = []; }
+
+  add(d, t) {
+    const n = this.d.length;
+    if (n && d < this.d[n - 1] - 50) this.d = this.t = []; // back at the start
+    else if (n && (d <= this.d[n - 1] || t - this.t[n - 1] < 1)) return;
+    this.d = [...this.d.slice(-this.keep + 1), d];
+    this.t = [...this.t.slice(-this.keep + 1), t];
+  }
+
+  // When it was at d; null where it has not been, as far as it knows.
+  when(d) {
+    const { d: ds, t: ts } = this;
+    const n = ds.length;
+    if (!n || d < ds[0] || d > ds[n - 1]) return null;
+    let [lo, hi] = [0, n - 1];
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ds[m] <= d) lo = m; else hi = m; }
+    return ds[hi] === ds[lo] ? ts[lo] : ts[lo] + ((d - ds[lo]) / (ds[hi] - ds[lo])) * (ts[hi] - ts[lo]);
+  }
+}
+
+// Seconds between two riders at now: how long ago the one ahead was where
+// the one behind is (its trail), which a hill does not stretch. Without
+// that: how long the one behind takes to where the one ahead is, at its
+// own speed, and no slower than walking pace.
+export function gap(ahead, behind, now) {
+  const t = now == null ? null : ahead.trail?.when(behind.d);
+  return t == null ? (ahead.d - behind.d) / Math.max(1.5, behind.speed || 0) : Math.max(0, now - t);
+}
+
+// The order: who finished first, by time, then who is furthest on.
+// riders: [{d, fin}], fin the time at the finish or 0.
+export const standings = riders => [...riders].sort((a, b) => (a.fin && b.fin ? a.fin - b.fin : (b.fin ? 1 : 0) - (a.fin ? 1 : 0) || b.d - a.d));
+
+// The ones just ahead of me and just behind on the road, each with the gap
+// in seconds at now; null where there is none. Who has finished rides no more.
+export function around(me, others, now) {
+  const on = others.filter(o => !o.fin);
+  const ahead = on.filter(o => o.d > me.d).sort((a, b) => a.d - b.d)[0];
+  const behind = on.filter(o => o.d <= me.d).sort((a, b) => b.d - a.d)[0];
+  return { ahead: ahead ? { ...ahead, secs: gap(ahead, me, now) } : null, behind: behind ? { ...behind, secs: gap(me, behind, now) } : null };
+}
+
+// Every other one on the road, from the front to the back: ahead of me
+// (up) or not, how far in metres, and the gap in seconds at now.
+export function gaps(me, others, now) {
+  return others.filter(o => !o.fin).sort((a, b) => b.d - a.d)
+    .map(o => ({ ...o, up: o.d > me.d, m: Math.abs(o.d - me.d), secs: o.d > me.d ? gap(o, me, now) : gap(me, o, now) }));
+}
+
+// At the front of a group: nobody near ahead, someone near behind.
+export const leads = (me, others) => !others.some(o => !o.fin && o.d > me.d && o.d - me.d < GROUP) && others.some(o => !o.fin && o.d <= me.d && me.d - o.d < GROUP);
+
+// Where a ride ends, in metres from the start: after laps of the route
+// ({laps}; a road that is no loop has its end as the first, back at the
+// start as the second) or kilometres ({km}). 0: it does not end.
+export function finishLine(finish, route) {
+  if (finish?.km > 0) return Math.min(500, finish.km) * 1000;
+  if (finish?.laps > 0 && route?.lat) return Math.min(50, Math.round(finish.laps)) * route.total;
+  return 0;
+}
+
+// The ends to choose from: none, laps of a loop, the end of a road (or there
+// and back, or kilometres before it), kilometres on the open road.
+export function finishes(route) {
+  if (!route?.lat) return [null, ...[5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100].map(km => ({ km }))];
+  if (route.loop) return [null, ...[1, 2, 3, 4, 5, 6, 8, 10].map(laps => ({ laps }))];
+  return [null, ...[5, 10, 20, 40].filter(km => km * 1000 < route.total - 500).map(km => ({ km })), { laps: 1 }, { laps: 2 }];
+}
+
+// The stretches of a route that are timed, in metres from its start as it
+// is ridden: each climb of 20 m or more (k1, k2, …) and, where the last
+// 500 m to the line or to the end of the road rise less than 15 m, the
+// sprint (s). [{id, kind, from, to, gain, grade}]
+export function segments(route) {
+  if (!route?.lat) return [];
+  const s = route.step;
+  const out = route.flat ? [] : climbs(route.ele, s).filter(c => c.gain >= 20)
+    .map((c, i) => ({ id: 'k' + (i + 1), kind: 'kom', from: c.from * s, to: c.to * s, gain: Math.round(c.gain), grade: c.grade }));
+  const back = Math.round(500 / s);
+  const rise = route.ele[route.n - 1] - route.ele[Math.max(0, route.n - 1 - back)];
+  if (route.total >= 2000 && rise < 15) out.push({ id: 's', kind: 'sprint', from: route.total - back * s, to: route.total, gain: 0, grade: 0 });
+  return out;
+}
+
+// Times over stretches, as one rides. Each is timed from where it begins
+// to where it ends in the same lap, ridden forward (a road that is no loop
+// is ridden back from its end: not that way); each lap too ('lap'), and
+// the finish ('fin') once. start: {d, t} where and when the timing begins;
+// on the line at the gun (t under a second), what begins there is timed.
+export class Splits {
+  constructor(route, { finish = 0, start = { d: 0, t: 0 }, segs = segments(route) } = {}) {
+    this.route = route?.lat ? route : null;
+    this.finish = finish;
+    this.done = start.d >= finish && finish > 0;
+    this.all = this.route ? [{ id: 'lap', kind: 'lap', from: 0, to: route.total }, ...segs] : [];
+    this.open = new Map(); // id: {base, t}
+    if (start.t < 1) for (const x of this.all) if (x.from <= start.d && start.d < x.from + 50) this.open.set(x.id, { base: 0, t: 0 });
+  }
+
+  // From d0 to d1 in the time t0 to t1, seconds since the start: what was
+  // finished on the way, [{id, secs}].
+  step(d0, d1, t0, t1) {
+    const out = [];
+    if (!(d1 > d0)) return out;
+    const when = x => t0 + ((x - d0) / (d1 - d0)) * (t1 - t0);
+    if (this.finish && !this.done && d0 < this.finish && d1 >= this.finish) {
+      this.done = true;
+      out.push({ id: 'fin', secs: when(this.finish) });
+    }
+    const r = this.route;
+    if (!r) return out;
+    // The laps ridden forward that d0 to d1 touches, by where each begins.
+    const every = r.loop ? r.total : 2 * r.total;
+    for (let k = Math.floor(d0 / every); k * every <= d1; k++) {
+      const base = k * every;
+      for (const x of this.all) {
+        const [a, b] = [base + x.from, base + x.to];
+        const was = this.open.get(x.id);
+        if (d0 < b && b <= d1 && was?.base === base) {
+          out.push({ id: x.id, secs: when(b) - was.t });
+          this.open.delete(x.id);
+        }
+        if (d0 < a && a <= d1) this.open.set(x.id, { base, t: when(a) });
+      }
+    }
+    return out;
+  }
+
+  // The stretches under way at t: [{id, kind, secs}], the lap not among them.
+  now(t) { return this.all.filter(x => x.kind !== 'lap' && this.open.has(x.id)).map(x => ({ ...x, secs: t - this.open.get(x.id).t })); }
+}
+
+// The result of a race: riders [{times: {fin}}], who finished first by
+// time, then the others as they come; each with its place (0: not in) and
+// time behind the winner.
+export function result(riders) {
+  const fin = riders.filter(r => r.times?.fin > 0).sort((a, b) => a.times.fin - b.times.fin);
+  const win = fin[0]?.times.fin;
+  return [...fin.map((r, i) => ({ ...r, place: i + 1, secs: r.times.fin, behind: r.times.fin - win })), ...riders.filter(r => !(r.times?.fin > 0))
+    .map(r => ({ ...r, place: 0, secs: 0, behind: 0 }))];
+}
+
+// A race kept with a ride, brought up to date from the room as the others
+// come in after me: their times, so the places. Null when nothing is new.
+export function update(race, riders) {
+  let news = false;
+  const list = race.riders.map(r => {
+    const x = !r.me && riders.find(y => y.id === r.id);
+    const times = x?.times && { ...r.times, ...x.times };
+    if (!times || Object.keys(times).every(k => times[k] === r.times?.[k])) return r;
+    news = true;
+    return { ...r, times };
+  });
+  return news ? { ...race, riders: list, place: result(list).find(r => r.me)?.place || 0 } : null;
+}
+
+// Who was quickest over a stretch: [{times: {id: secs}}] → those with a
+// time for it, quickest first, each with its secs.
+export const ranking = (riders, id) => riders.filter(r => r.times?.[id] > 0).map(r => ({ ...r, secs: r.times[id] })).sort((a, b) => a.secs - b.secs);
+
+// Which road a record is of: one of ours by its id, one's own GPX by its
+// name and length, or the open road.
+export const roadKey = (id, route) => (!route?.lat ? 'open' : id && id !== 'gpx' ? id : `gpx:${route.name}:${Math.round(route.total)}`);
+
+// A record book, {key: {secs, at}}: puts a time in it, when it is the best.
+// was: the best before it, 0 when there was none; pr: it beat that.
+export function record(book, key, secs, at = Date.now()) {
+  const was = book[key]?.secs || 0;
+  if (!was || secs < was) book[key] = { secs: Math.round(secs * 10) / 10, at };
+  return { was, pr: !!was && secs < was };
+}
+
+// The Monday a time falls in, at midnight, on this device's clock.
+const monday = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+const before = w => { const d = new Date(w); d.setDate(d.getDate() - 7); return d.getTime(); };
+
+// Weeks in a row with a ride, up to this one, or to the last while this
+// one has none yet. times: when the rides began, ms.
+export function streak(times, now = Date.now()) {
+  const weeks = new Set(times.map(monday));
+  let w = monday(now);
+  if (!weeks.has(w)) w = before(w);
+  let n = 0;
+  for (; weeks.has(w); w = before(w)) n++;
+  return n;
+}
+
+// What riding earns, in this order. A few, kept calm.
+export const BADGES = ['first', 'group', 'finish', 'win', 'pr', 'km100', 'km1000', 'weeks4', 'weeks12'];
+
+// What the rides on this device have earned: {badge: the ride that did it}.
+export function earned(rides) {
+  const out = {};
+  const give = (id, r) => { out[id] ??= r.id; };
+  const seen = [];
+  let km = 0;
+  for (const r of [...rides].sort((a, b) => a.id - b.id)) {
+    const m = r.meta || {};
+    seen.push(r.id);
+    km += (r.stats?.dist || 0) / 1000;
+    give('first', r);
+    if (m.partners?.length) give('group', r);
+    if (m.race?.place) give('finish', r);
+    if (m.race?.place === 1 && m.race.of > 1) give('win', r);
+    if (m.records?.some(p => p.pr)) give('pr', r);
+    if (km >= 100) give('km100', r);
+    if (km >= 1000) give('km1000', r);
+    const weeks = streak(seen, r.id);
+    if (weeks >= 4) give('weeks4', r);
+    if (weeks >= 12) give('weeks12', r);
+  }
+  return out;
+}

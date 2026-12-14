@@ -1,8 +1,8 @@
 // A group of three, in three browsers: the lobby, the call, a workout with a
 // coach, her screen, her word and the riders' own, a route with drafting, a
-// lost connection, the results and the group's; the roles handed over, two
-// tabs, a place taken up on another screen, one freed and back, one put out.
-// About three minutes: node test/ui/group.mjs [folder for screenshots]
+// lost connection, the results and the group's, a race to a line; the roles
+// handed over, two tabs, a place taken up on another screen, one freed and
+// back, one put out. About five minutes: node test/ui/group.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { URL, demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
@@ -43,7 +43,7 @@ try {
     await r.page.keyboard.press('Escape');
   }
   for (const [x, y] of [['Jaap', 'Sanne'], ['Jaap', 'Bram'], ['Sanne', 'Bram']]) {
-    assert.match(codes[x][y] || '', /^\d{4} \d{4}$/);
+    assert.match(codes[x][y] || '', /^\d{4} \d{4} \d{4} \d{4}$/);
     assert.equal(codes[x][y], codes[y][x], `${x} and ${y} see one code`);
   }
   assert.notEqual(codes.Jaap.Sanne, codes.Jaap.Bram);
@@ -64,30 +64,34 @@ try {
   const want = r => peek(r.page, '(app) => app.session.target().watts');
   await until('115% of 260 W', async () => (await want(a)) === 299);
   assert.equal(await want(c), 357, '115% of 310 W');
-  await s.page.getByRole('button', { name: /Niveau voor iedereen: minder/ }).click();
-  await until('95% of that', async () => (await want(a)) === 284);
+  // The level by 1%: taps quicker than the room answers add up.
+  for (let i = 0; i < 3; i++) await s.page.getByRole('button', { name: /Niveau voor iedereen: minder/ }).click();
+  await until('97% of that', () => peek(a.page, '(app, net) => net.room.clock.level === 0.97'));
+  await s.page.getByRole('button', { name: /Niveau voor iedereen: meer/ }).click();
+  await s.page.getByRole('button', { name: /Niveau voor iedereen: meer/ }).click();
+  await until('99% of that', async () => (await want(a)) === 296);
   await shot(a, 'coach-says-phone');
   // The coach's word stays 8 s, to be read on the bike; then it stays in the
   // line over the road, until the next.
   const noteOf = r => r.page.evaluate(() => { const n = document.getElementById('note'); return n.classList.contains('show') ? n.textContent : ''; });
-  await until('the coach says it', async () => (await noteOf(a)) === 'Coach: iedereen 95%', 3000);
+  await until('the coach says it', async () => (await noteOf(a)) === 'Coach: iedereen 99%', 3000);
   await sleep(5000);
-  assert.equal(await noteOf(a), 'Coach: iedereen 95%', 'still there after 5 s');
-  await until('then in the line over the road', () => a.page.evaluate(() => document.querySelector('.shelter').textContent === 'Coach: iedereen 95%'), 6000);
+  assert.equal(await noteOf(a), 'Coach: iedereen 99%', 'still there after 5 s');
+  await until('then in the line over the road', () => a.page.evaluate(() => document.querySelector('.shelter').textContent === 'Coach: iedereen 99%'), 6000);
   await s.page.getByRole('button', { name: /Niveau van Bram/ }).click();
   await s.page.getByRole('button', { name: /Bram: minder/ }).click();
-  await until('Bram a little less', async () => (await want(c)) === Math.round(310 * 1.15 * 0.95 * 0.95));
-  assert.equal(await want(a), 284, 'the others stay as they were');
+  await until('Bram a little less', async () => (await want(c)) === Math.round(310 * 1.15 * 0.99 * 0.95));
+  assert.equal(await want(a), 296, 'the others stay as they were');
   await s.page.keyboard.press('Escape');
   const open = r => r.page.locator('dialog[open]').last();
   // Each rider a little harder or easier, as far as the coach allows.
   for (let i = 0; i < 2; i++) { await a.page.getByRole('button', { name: 'Mijn eigen niveau: meer' }).click(); await sleep(300); }
-  await until('Jaap 2% more', async () => (await want(a)) === Math.round(260 * 1.15 * 0.95 * 1.02));
+  await until('Jaap 2% more', async () => (await want(a)) === Math.round(260 * 1.15 * 0.99 * 1.02));
   await s.page.getByRole('button', { name: 'Extra doelen' }).click();
   for (let i = 0; i < 4; i++) { await open(s).getByRole('button', { name: 'Eigen niveau: minder' }).click(); await sleep(300); }
-  await until('1% at most now', async () => (await want(a)) === Math.round(260 * 1.15 * 0.95 * 1.01));
+  await until('1% at most now', async () => (await want(a)) === Math.round(260 * 1.15 * 0.99 * 1.01));
   await s.page.keyboard.press('Escape');
-  assert.equal(await want(c), Math.round(310 * 1.15 * 0.95 * 0.95), 'Bram as he was');
+  assert.equal(await want(c), Math.round(310 * 1.15 * 0.99 * 0.95), 'Bram as he was');
   console.log('ok  a rider sets their own level, as far as the coach allows');
 
   // The coach's screen: each rider's numbers over 3 s, on target or not.
@@ -178,7 +182,7 @@ try {
   await until('targets', () => peek(a.page, '(app) => { const t = app.session.target(); return t.rpm === 90 && t.hr === Math.round(188 * 0.85); }'));
   await s.page.keyboard.press('Escape');
   assert.equal(await a.page.getByRole('button', { name: 'Volgende stap' }).count(), 0, 'only the coach runs the workout');
-  console.log('ok  the coach sets level, step, cadence, heart rate (of the threshold too) and one rider; each gets their own watts');
+  console.log('ok  the coach sets level (by 1%), step, cadence, heart rate (of the threshold too) and one rider; each gets their own watts');
   await sleep(9000);
   for (const r of all) await shot(r, 'training-' + r.name);
 
@@ -241,6 +245,51 @@ try {
   console.log(`ok  drafting on the route, and ${name} pushed to the front`);
   await sleep(1200);
   await shot(who, 'attack-' + name);
+  assert.match(await who.page.locator('.race').innerText(), /^1e van 3\n/, 'the place, on the bike');
+  // The gap to each of the others, in seconds and metres; no targets to set
+  // on a ride without a workout.
+  await until('the gaps to both', async () => (await a.page.locator('.race .gap').allTextContents()).filter(t => /^(Sanne|Bram)(in (het|je) wiel|\d+ s( · [\d,]+ k?m)?)$/.test(t)).length === 2, 5000);
+  assert.equal(await s.page.getByRole('button', { name: 'Extra doelen' }).count(), 0, 'no targets without a workout');
+  await until('the yellow ring for who is in front', () => a.page.evaluate(n => document.querySelector('.tile.first')?.textContent.includes(n === 'Jaap' ? 'Jij' : n), name), 5000);
+
+  // A race to a line: the coach sets a finish, which turns equal effort off
+  // and is told to the others. Who is in stops and saves; the result there
+  // grows as the others come in, through the room.
+  await s.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await s.page.getByRole('button', { name: /Stop de rit voor/ }).click();
+  for (const r of all) await r.page.getByRole('button', { name: 'Terug' }).click();
+  await s.page.getByRole('button', { name: 'Finish: meer' }).click();
+  await until('a race', () => peek(a.page, '(app, net) => net.room.plan.finish?.laps === 1 && net.room.plan.even === false'));
+  await c.page.getByText(/^Een wedstrijd: de finish is na 1 ronde, [\d,]+ km\.$/).waitFor();
+  // A short one, for the check.
+  await peek(s.page, "(app, net) => net.send({ t: 'plan', plan: { ...net.room.plan, finish: { km: 0.7 } } })");
+  await until('the short line', () => peek(a.page, '(app, net) => net.room.plan.finish?.km === 0.7'));
+  await legs(a.page, 330);
+  await legs(c.page, 330);
+  await legs(s.page, 70);
+  await s.page.getByRole('button', { name: /Start de rit/ }).click();
+  await until('Jaap is in', () => peek(a.page, '(app) => app.session?.times.fin > 0'), 120000);
+  await until('in, and where', async () => /^Binnen: [12]e van 3\n\d:\d\d$/.test(await a.page.locator('.race').innerText()), 5000);
+  await until('the others know', () => peek(c.page, '(app, net) => net.room.riders.find(r => r.name === "Jaap").times?.fin > 0'), 5000);
+  await a.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await a.page.getByRole('button', { name: /Stop en bewaar mijn rit/ }).click();
+  const result = a.page.locator('.board', { has: a.page.getByRole('heading', { name: 'Uitslag' }) }).locator('.places li');
+  await until('the result', async () => (await result.count()) === 3, 5000);
+  assert.match(await result.nth(2).innerText(), /^–\s+Sanne\s+niet binnen$/);
+  await shot(a, 'result-phone');
+  await until('Sanne is in', () => peek(s.page, '(app) => app.session?.times.fin > 0'), 120000);
+  await until('and on Jaap’s result', async () => /^3\s+Sanne\s+\+[\d,:]+( s)?$/.test(await result.nth(2).innerText()), 5000);
+  await until('kept with his ride', () => a.page.evaluate(async () => { const { rides } = await import('/js/store.js'); const [r] = await rides.all(); return r.meta.race.riders.find(x => x.name === 'Sanne').times.fin > 0; }), 5000);
+  console.log('ok  a race to a line: the place on the bike, the times through the room, a result that grows as the others come in');
+
+  // Again on the road, without a line, for the roles and places.
+  await s.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await s.page.getByRole('button', { name: /Stop de rit voor/ }).click();
+  for (const r of all) await r.page.getByRole('button', { name: 'Terug' }).click();
+  await peek(s.page, "(app, net) => { const { finish, ...plan } = net.room.plan; net.send({ t: 'plan', plan }); }");
+  await until('no line', () => peek(a.page, '(app, net) => !net.room.plan.finish'));
+  await s.page.getByRole('button', { name: /Start de rit/ }).click();
+  for (const r of all) await until('on the road again', () => peek(r.page, '(app) => app.session?.elapsed > 1'));
 
   // The roles during the ride: the coach hands hers to Bram, the host his to Sanne.
   const ids = Object.fromEntries(await peek(a.page, '(app, net) => net.room.riders.map(r => [r.name, r.id])'));

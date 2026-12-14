@@ -131,11 +131,13 @@ a.btn { text-decoration: none; }
 
 /* ---------- home: the signpost ---------- */
 .home { position: relative; min-height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: calc(14px + var(--t)) calc(18px + var(--r)) calc(18px + var(--b)) calc(18px + var(--l)); overflow: hidden; }
-.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.home > .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 .home > :not(.scene) { position: relative; }
-.home-head { display: flex; align-items: center; justify-content: space-between; }
+.home-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .home h1 { display: flex; align-items: center; gap: 10px; font-size: 34px; }
 .mark { width: 46px; height: 37px; color: var(--go); }
+/* What Waaier is, in one line, under its name. */
+.tagline { flex: 1 0 100%; font-weight: 600; padding-left: 56px; line-height: 1.2; }
 .me-btn span { overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
 .me-btn { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 14px 4px 10px; border-radius: 24px; background: var(--paper); font-weight: 600; white-space: nowrap; }
 .post { width: min(360px, 100%); margin: auto auto 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 0 20px; }
@@ -154,6 +156,10 @@ a.btn { text-decoration: none; }
 @media (orientation: landscape) and (min-width: 640px) {
   .post { margin: auto 0 auto 4vw; }
   .home-foot { margin: 0 0 0 4vw; width: min(440px, 100%); }
+}
+@media (max-height: 620px) {
+  .home { gap: 8px; }
+  .post { padding: 8px 0 12px; }
 }
 @media (max-height: 460px) {
   .home { gap: 4px; padding-top: calc(6px + var(--t)); padding-bottom: calc(8px + var(--b)); }
@@ -187,7 +193,8 @@ a.btn { text-decoration: none; }
 .mate-nums .num span { flex-basis: 100%; color: var(--soft); font-size: 15px; }
 .mate-nums .big { grid-column: 1 / -1; }
 .mate-nums .big b { font-size: 88px; }
-.safety { font-size: 26px; font-weight: 800; letter-spacing: .08em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.safety { font-size: 26px; font-weight: 800; letter-spacing: .08em; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.safety span { display: block; }
 .echelon { display: flex; flex-direction: column; gap: 8px; }
 .rider { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 6px 16px 6px 8px; background: var(--paper); border-radius: 10px; margin-left: calc(var(--i) * min(14px, 2.6vw)); border-left: 8px solid var(--c); }
 .rider em, .cap em { font-style: normal; font-weight: 600; font-size: 14px; padding: 3px 8px 1px; border-radius: 5px; background: var(--lead); }
@@ -208,14 +215,27 @@ a.btn { text-decoration: none; }
 .how { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 8px; }
 .text.wide { max-width: none; }
 .done { font-weight: 800; color: var(--go-dark); text-align: center; padding: 14px; }
+/* A race after the ride: places, times, records, what it earned. */
+.places, .times, .badges { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.places li, .times li { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.places li.me { font-weight: 700; }
+.places .n { width: 22px; text-align: right; font-weight: 800; flex: none; }
+.places .grow, .times .grow { min-width: 0; overflow-wrap: anywhere; }
+.places small, .times small { display: block; font-size: 14px; color: var(--soft); }
+.places .jersey { width: 18px; height: 18px; }
+.times em { font-style: normal; font-weight: 800; font-size: 15px; padding: 3px 8px 1px; border-radius: 5px; background: var(--lead); }
+.stretch { display: flex; flex-direction: column; gap: 4px; }
+.badges { flex-direction: row; flex-wrap: wrap; }
+.badges li { padding: 5px 12px 3px; border-radius: 16px; background: var(--lead); font-weight: 700; font-size: 15px; }
 .empty { padding: 40px 10px; text-align: center; font-size: 19px; }
 
 /* ---------- the ride ---------- */
 /* The picture fills the screen at every size; the riders, the numbers and
    the buttons lie over it, light and see-through, and take little room. */
 .ride { --glass: rgba(255, 255, 255, .74); height: 100%; display: grid; background: var(--sky); grid-template: "faces" auto "view" minmax(120px, 1fr) "dash" auto "plan" auto "controls" auto / minmax(0, 1fr); padding: 0 var(--r) var(--b) var(--l); position: relative; overflow: hidden; }
-.scene { grid-row: 1 / -1; grid-column: 1 / -1; position: relative; overflow: hidden; margin: 0 calc(-1 * var(--r)) calc(-1 * var(--b)) calc(-1 * var(--l)); background: var(--sky); }
-.scene canvas, .scene iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* The ride's own: the home's .scene is its canvas, behind the signpost. */
+.ride > .scene { grid-row: 1 / -1; grid-column: 1 / -1; position: relative; overflow: hidden; margin: 0 calc(-1 * var(--r)) calc(-1 * var(--b)) calc(-1 * var(--l)); background: var(--sky); }
+.ride > .scene canvas, .ride > .scene iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .view { grid-area: view; position: relative; overflow: hidden; min-height: 0; z-index: 1; pointer-events: none; }
 .view > * { pointer-events: auto; }
 .street { visibility: hidden; }
@@ -226,15 +246,18 @@ a.btn { text-decoration: none; }
 .alone .tools { top: calc(8px + var(--t)); }
 .tools .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border-radius: 8px; background: var(--glass); box-shadow: none; }
 .tools .btn .icon { width: 24px; height: 24px; }
-/* The meter: top left, small, clear of the settings. */
-.meter { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 68px); z-index: 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 44px; min-height: 44px; padding: 3px 7px; border: 0; border-radius: 6px; background: rgba(20, 48, 61, .72); color: #fff; font: 600 11px/14px Overpass, sans-serif; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
+/* Big numbers, on or off: Aa, dark while on. */
+.tools .big-btn { font-size: 19px; font-weight: 800; }
+.tools .big-btn[aria-pressed=true] { background: var(--ink); color: #fff; }
+/* The meter: top left, small, clear of big numbers and the settings. */
+.meter { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 118px); z-index: 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 44px; min-height: 44px; padding: 3px 7px; border: 0; border-radius: 6px; background: rgba(20, 48, 61, .72); color: #fff; font: 600 11px/14px Overpass, sans-serif; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
 .meter:empty::before { content: '…'; }
 .alone .meter { top: calc(8px + var(--t)); }
 /* Narrow, in a group with the call: its first line only, clear of the call's buttons. */
 @container view (max-width: 480px) { .ride:not(.alone) .view:has(.callbtns > *) .meter span + span { display: none; } }
 .meter span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .by { position: absolute; left: 8px; right: 8px; bottom: 6px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.view { --course: 84px; }
+.view { --course: 94px; }
 .shelter { position: absolute; left: 10px; bottom: 10px; max-width: min(340px, calc(100% - 20px)); padding: 6px 12px 3px; border-radius: 6px; background: var(--glass); font-weight: 800; font-size: 17px; line-height: 1.15; }
 .shelter.warn { border-left: 8px solid var(--lead); }
 .shelter.said { font-weight: 600; }
@@ -244,19 +267,20 @@ a.btn { text-decoration: none; }
 .course { position: absolute; left: 8px; right: 8px; bottom: 8px; height: var(--course); display: flex; flex-direction: column; gap: 2px; padding: 4px 10px 6px; border-radius: 8px; background: var(--glass); cursor: zoom-out; z-index: 2; }
 .course.all { cursor: zoom-in; }
 .credited .course { bottom: 30px; }
-.c-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; line-height: 19px; white-space: nowrap; overflow: hidden; }
-.c-left b { font-size: 17px; }
+.c-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 16px; line-height: 24px; white-space: nowrap; overflow: hidden; }
+/* The slope, on a climb the number that counts: big. */
+.c-left b { font-size: 22px; }
 .c-right { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .view .course canvas { position: static; inset: auto; flex: 1; width: 100%; height: auto; min-height: 0; }
 /* A low view keeps most of the road: a slimmer profile. */
 .view { container: view / size; }
 @container view (max-height: 260px) {
-  .course { height: 60px; padding: 2px 8px 4px; gap: 0; }
-  .c-top { font-size: 13px; line-height: 17px; }
-  .c-left b { font-size: 15px; }
-  .has-course .shelter, .has-course .callbtns { bottom: 76px; }
+  .course { height: 68px; padding: 2px 8px 4px; gap: 0; }
+  .c-top { font-size: 15px; line-height: 20px; }
+  .c-left b { font-size: 19px; }
+  .has-course .shelter, .has-course .callbtns { bottom: 84px; }
   .credited .course { bottom: 24px; }
-  .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 92px; }
+  .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 100px; }
   .shelter { font-size: 15px; padding: 5px 10px 2px; }
 }
 /* Too low for both the road and the profile (and on it the riders): the road. */
@@ -265,6 +289,25 @@ a.btn { text-decoration: none; }
   .has-course .shelter, .has-course .callbtns { bottom: 10px; }
   .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 28px; }
 }
+/* The race, top left: my place, the gaps just ahead and behind, the line. */
+.race { position: absolute; top: 8px; left: 8px; z-index: 3; display: flex; flex-direction: column; max-width: min(62%, 260px); padding: 5px 10px 3px; border-radius: 8px; background: var(--glass); font-size: 15px; font-weight: 600; line-height: 1.3; }
+.race:has(> .list:empty) { display: none; }
+.race .list { display: flex; flex-direction: column; min-width: 0; }
+/* Of many, the gaps to everyone on a tap. */
+.race .head { display: flex; align-items: center; gap: 6px; }
+.race .all { display: flex; align-items: center; min-height: 44px; margin: -6px -10px -12px auto; padding: 0 10px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.race .all span { padding: 1px 8px; border-radius: 6px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); }
+.race .all[hidden] { display: none; }
+.race strong { font-size: 20px; line-height: 1.15; }
+.race .gap { display: flex; align-items: center; gap: 4px; white-space: nowrap; min-width: 0; }
+.race .gap b { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.race .icon { width: 16px; height: 16px; stroke-width: 3; }
+.alone .race { top: calc(8px + var(--t)); }
+.view:has(.meter) .race { top: 60px; }
+.alone .view:has(.meter) .race { top: calc(60px + var(--t)); }
+@container view (max-height: 260px) { .race { font-size: 14px; padding: 3px 8px 1px; } .race strong { font-size: 17px; } }
+/* At the front: the wind is yours. */
+.shelter.lead { background: var(--lead); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .shelter:empty, .count:empty { display: none; }
 .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; font-weight: 800; color: #fff; background: rgba(20, 48, 61, .35); }
@@ -335,19 +378,30 @@ button.metric { min-height: 44px; }
 .metric { font-size: 26px; }
 .metric b { display: block; font-size: 1em; line-height: 1; min-width: 2ch; }
 .metric.long b { font-size: .74em; line-height: 1.35; }
-.metric span { font-size: 12px; color: var(--soft); white-space: nowrap; }
+.metric span { font-size: 14px; color: var(--soft); white-space: nowrap; }
 .metric { border: 2px solid transparent; border-radius: 8px; padding: 2px 6px 0; margin: -4px -8px; }
 .metric span { display: flex; align-items: center; gap: 2px; }
 .metric[class*=' t-'] span { color: var(--ink); font-weight: 800; }
 .plan { grid-area: plan; padding: 2px 14px 4px; }
-.step { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; white-space: nowrap; overflow: hidden; }
-.step strong { font-size: 22px; line-height: 1.15; }
-.step span, .step .mode { font-size: 14px; color: var(--soft); }
-/* Which ride it is: at the end of the line, or under it where it does not fit. */
-.step .mode { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* This step, and under it what comes: the next in watts, the time to go. */
+.step, .then { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; white-space: nowrap; overflow: hidden; }
+.step strong { font-size: 24px; line-height: 1.15; }
+.step span, .step .mode, .then { font-size: 16px; color: var(--soft); }
+.avg b { color: var(--ink); }
+.rep { align-self: center; padding: 2px 7px 0; border-radius: 6px; background: var(--ink); color: #fff; font-size: 16px; line-height: 1.2; }
+.then { flex-wrap: nowrap; line-height: 1.3; }
+.then:empty { display: none; }
+.then span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.then .togo { flex: none; }
+/* Which ride it is: at the end of the line, and first to give way. */
+.step .mode, .then .mode { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 100; }
+.then .mode { font-size: inherit; }
 .graph-box { position: relative; }
 .graph-box .graph { height: 34px; }
 .playhead { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px #fff; }
+/* What was ridden over the plan: a dark line in a white rim. */
+.graph .ridden { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.graph .ridden.rim { stroke: #fff; stroke-width: 5; }
 .coachbar, .acts { display: flex; align-items: center; gap: 8px; padding: 4px 12px; flex-wrap: wrap; }
 .controls { grid-area: controls; min-width: 0; }
 .controls .btn { min-height: 44px; min-width: 44px; }
@@ -358,11 +412,14 @@ button.metric { min-height: 44px; }
 .acts .stop { margin-left: auto; }
 .acts:empty { display: none; }
 .controls output { line-height: 1.05; }
-.controls output small { display: block; font-size: 13px; font-weight: 600; line-height: 1; }
+.controls output small { display: block; font-size: 14px; font-weight: 600; line-height: 1; }
 .controls .stepper output { min-width: 64px; }
 .callbtns { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 8px; z-index: 3; }
 .callbtns .btn { min-width: 44px; min-height: 44px; background: var(--glass); }
 .coachbar .tool { padding-inline: 14px; }
+/* ERG, on or off: its state under its name. */
+.erg-btn span { display: flex; flex-direction: column; align-items: center; font-weight: 800; line-height: 1.1; }
+.erg-btn small { font-size: 13px; font-weight: 600; line-height: 1.1; }
 .coachbar .next-btn .icon { width: 28px; height: 28px; }
 .legs { flex: 1 1 120px; display: flex; flex-direction: column; }
 .legs input { width: 100%; height: 30px; accent-color: var(--go); }
@@ -374,15 +431,19 @@ button.metric { min-height: 44px; }
   .coachbar .btn { padding-inline: 4px; }
   .coachbar .tool { flex: 0 1 23%; flex-direction: column; gap: 0; font-size: 14px; line-height: 1.1; }
   .coachbar .tool .icon, .coachbar .next-btn .icon { width: 24px; height: 24px; }
-  .coachbar .stepper { order: 1; }
+  .coachbar .stepper, .coachbar .erg-btn { order: 1; }
+  /* No room for which ride it is under a workout's step: the lobby said it. */
+  .then .mode { display: none; }
+  .coachbar .erg-btn { flex: none; padding-inline: 10px; }
   .coachbar .stepper output { min-width: 56px; }
   .coachbar .stop { order: 2; margin-left: auto; padding-inline: 12px; }
 }
-@media (orientation: portrait) and (max-height: 700px) { .view { --course: 60px; } .c-top { font-size: 13px; line-height: 17px; } }
+@media (orientation: portrait) and (max-height: 700px) { .view { --course: 68px; } .c-top { font-size: 15px; line-height: 20px; } .c-left b { font-size: 19px; } }
 @media (max-width: 360px) {
   .coachbar { flex-wrap: wrap; }
   .home h1 { font-size: 26px; gap: 6px; }
   .mark { width: 34px; height: 27px; }
+  .tagline { padding-left: 40px; font-size: 15px; }
   .coachbar .stepper output { min-width: 52px; font-size: 18px; }
   .sheet .field { flex-wrap: wrap; }
 }
@@ -397,13 +458,18 @@ button.metric { min-height: 44px; }
   .watts span { font-size: clamp(16px, 2vw, 28px); }
   .metric { font-size: clamp(20px, min(3vw, 8vh), 46px); }
   .metrics { gap: 6px 14px; }
-  .controls { display: flex; align-items: center; justify-content: space-between; }
-  .plan { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .plan { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 16px; }
   .ride:not(.training) .plan { display: flex; align-items: center; }
   .step { flex-direction: column; flex-wrap: nowrap; gap: 0; align-items: flex-start; min-width: 130px; }
   .step span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .step span + span { display: none; }
   .step .mode { margin-left: 0; max-width: 100%; }
+  /* In a workout: this step in a column, what comes in the next. */
+  .training .step { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; column-gap: 8px; min-width: 0; }
+  .training .step .avg { grid-column: 1 / -1; }
+  .then { flex-direction: column; align-items: flex-start; max-width: 280px; }
+  .then span, .then .mode { margin-left: 0; max-width: 100%; }
   .acts { justify-content: flex-end; flex: 1; }
   .coachbar { justify-content: flex-start; }
 }
@@ -412,28 +478,54 @@ button.metric { min-height: 44px; }
   .ride.training { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan plan" auto "controls controls" auto / minmax(140px, 20%) minmax(0, 1fr); }
   .dash { gap: 1.5vh; padding: 6px 8px 4px; }
   .metrics { gap: 4px 14px; }
-  .metric span { font-size: 12px; }
+  .metric span { font-size: 13px; }
   .faces { padding-top: calc(4px + var(--t)); }
   .graph-box .graph { height: 28px; }
-  .step strong { font-size: 20px; }
-  .step span, .step .mode { font-size: 13px; }
+  .step strong { font-size: 22px; }
+  .step span, .step .mode, .then { font-size: 15px; }
+  .then { line-height: 1.2; }
   .coachbar, .acts { padding: 2px 8px 4px; flex-wrap: nowrap; }
   .coachbar .btn:has(> .icon:only-child), .acts .btn:has(> .icon:only-child) { padding: 0; min-width: 44px; }
-  .coachbar .tool { padding-inline: 10px; gap: 6px; }
+  .coachbar .tool { flex-direction: column; gap: 0; padding: 0 8px; font-size: 14px; line-height: 1.1; }
+  .coachbar .tool .icon, .coachbar .next-btn .icon { width: 22px; height: 22px; }
   .shelter { font-size: 15px; bottom: 6px; padding: 5px 10px 2px; }
-  .view { --course: 56px; }
-  .c-top { font-size: 13px; line-height: 17px; }
+  .view { --course: 64px; }
+  .c-top { font-size: 15px; line-height: 20px; }
+  .c-left b { font-size: 19px; }
 }
 @media (min-width: 900px) and (min-height: 600px) {
   .graph-box .graph { height: 60px; }
   .step strong { font-size: 34px; }
-  .step span, .step .mode { font-size: 18px; }
+  .step span, .step .mode, .then, .rep { font-size: 18px; }
   .cap b { font-size: 15px; }
   .live { font-size: 14px; }
   .tile { height: 52px; max-width: 170px; }
   .shot { width: 42px; height: 42px; }
   .controls .btn { min-height: 56px; min-width: 56px; font-size: 18px; }
   .controls .stepper output { min-width: 80px; font-size: 22px; }
+}
+/* Big numbers (Aa): power, heart rate, speed and the time larger, their
+   names too, for less of the picture. Upright, the four small ones go
+   under the power where they do not fit beside it. */
+.big .dash { flex-wrap: wrap; row-gap: 2px; }
+.big .power { font-size: clamp(64px, 23vw, 130px); }
+.big .watts span { font-size: 26px; }
+.big .aim { font-size: 19px; }
+.big .metric { font-size: 38px; }
+.big .metric span { font-size: 16px; }
+.big .metrics { gap: 2px 22px; flex-grow: 1; justify-content: space-around; }
+.big .step strong { font-size: 38px; }
+.big .step span, .big .then, .big .rep { font-size: 19px; }
+@media (orientation: landscape) {
+  .ride.big { grid-template-columns: minmax(200px, 31%) minmax(0, 1fr); }
+  .big .dash { flex-wrap: nowrap; }
+  .big .power { font-size: clamp(60px, min(10vw, 24vh), 170px); }
+  .big .metric { font-size: clamp(30px, min(4.6vw, 11vh), 70px); }
+  .big .metrics { flex-grow: 0; justify-content: start; }
+  .big .step strong { font-size: clamp(28px, 7vh, 54px); }
+  .big .step span, .big .then, .big .rep { font-size: clamp(17px, 3vh, 24px); }
+  /* The road narrower: of many, the share alone, as on a narrow screen. */
+  .big.many .beat { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 

@@ -26,16 +26,21 @@ ios: ## the iPhone app's Xcode project, on a Mac with XcodeGen (docs/ios.md)
 image: ## build localhost/waaier:current
 	podman build --pull=newer --build-arg GIT_SHA=$(SHA) -t localhost/waaier:$(SHA) -t localhost/waaier:current .
 
-# Turns on the unit's Secret= line of each podman secret that exists.
-install: image ## build, install the unit and start it
+# The unit, on every install and deploy: an older one may lack what the new
+# binary needs (TRUSTED_PROXIES). Changes of your own go in a drop-in
+# (README). Turns on the Secret= line of each podman secret that exists.
+unit:
 	mkdir -p $(UNITS) && cp deploy/waaier.container $(UNITS)/
 	for s in $$(sed -n 's/^#Secret=\([^,]*\),.*/\1/p' deploy/waaier.container); do \
 		! podman secret exists $$s || sed -i "s/^#Secret=$$s,/Secret=$$s,/" $(UNITS)/waaier.container; \
 	done
-	[ -f $(HOME)/.config/waaier.env ] || install -m 600 deploy/waaier.env.example $(HOME)/.config/waaier.env
-	systemctl --user daemon-reload && systemctl --user restart waaier
+	systemctl --user daemon-reload
 
-deploy: image ## build and restart
+install: image unit ## build, install the unit and start it
+	[ -f $(HOME)/.config/waaier.env ] || install -m 600 deploy/waaier.env.example $(HOME)/.config/waaier.env
 	systemctl --user restart waaier
 
-.PHONY: help dev test ui ios image install deploy
+deploy: image unit ## build, renew the unit and restart
+	systemctl --user restart waaier
+
+.PHONY: help dev test ui ios image unit install deploy

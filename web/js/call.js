@@ -144,12 +144,15 @@ export const call = {
 // A code from the keys of both ends (the DTLS fingerprints in the two
 // descriptions), the same on both devices. Said aloud and equal, nobody sits
 // in between: not the server that passed the descriptions on, nor its admin.
+// Sixteen digits, 53 bits: such a server sees the second key before it passes
+// its own on for the first, and could try keys until both codes match. Some
+// 10^16 tries do not fit in the CONNECT_MS a connection may take.
 async function safety(pc) {
   const key = d => /^a=fingerprint:(.+)$/m.exec(d?.sdp || '')?.[1].trim().toUpperCase();
   const a = key(pc.localDescription), b = key(pc.remoteDescription);
   if (!a || !b || !crypto.subtle) return '';
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode([a, b].sort().join(' ')));
-  return String(new DataView(hash).getUint32(0) % 1e8).padStart(8, '0').replace(/^(\d{4})/, '$1 ');
+  return String(new DataView(hash).getBigUint64(0) % 10n ** 16n).padStart(16, '0').replace(/\d{4}(?=\d)/g, '$& ');
 }
 
 const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -178,7 +181,8 @@ async function devices(want) {
     t.addEventListener('ended', () => { if (t === mic) { mic = null; micOn = false; } if (t === cam) { cam = null; camOn = false; } sync(); });
   }
   if (error) {
-    note(error === 'NotAllowedError' ? T('Geen toegang tot camera of microfoon. Sta dat toe bij het slotje in de adresbalk.', 'No access to the camera or microphone. Allow it at the lock in the address bar.')
+    note(error === 'NotAllowedError' ? T('Geen toegang tot camera of microfoon. Sta dat toe bij het slotje in de adresbalk.',
+      'No access to the camera or microphone. Allow it at the lock in the address bar.')
       : error === 'NotFoundError' ? T('Geen camera of microfoon gevonden.', 'No camera or microphone found.')
         : T('Camera of microfoon is in gebruik door een andere app.', 'Another app is using the camera or microphone.'), { ms: 6000, kind: 'bad' });
   }

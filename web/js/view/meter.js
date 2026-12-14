@@ -1,10 +1,13 @@
 // What drawing the ride costs, for trying the 3D world on a phone: frames a
-// second, the main thread's time a frame and in all, the GPU's where it says,
-// and of the 3D world what it draws and what building it took. Tap: sharper
-// or coarser (3D only).
+// second and the time from one to the next, the main thread's time a frame
+// and its share of all time, the GPU's where it says, and of the 3D world what
+// it draws, how sharp and what building it took. Tap: sharper or coarser (3D
+// only); "auto" where it went coarser by itself, as the frames were slow.
 import { T, h, lang } from '../ui.js';
 
 const num = (v, d = 1) => (lang() === 'nl' ? v.toFixed(d).replace('.', ',') : v.toFixed(d));
+// 0.75, 1, 1.5: as many decimals as it has.
+const sharp = v => num(v, Math.round(v * 100) % 10 ? 2 : Math.round(v * 10) % 10 ? 1 : 0);
 
 export class Meter {
   constructor(tap) {
@@ -28,10 +31,13 @@ export class Meter {
     const secs = (now - this.from) / 1000;
     const three = !!w?.ready;
     const f = w?.frame, b = w?.built;
+    const level = [T('laag', 'low'), T('normaal', 'normal'), T('hoog', 'high')][w?.detail] ?? '';
     const lines = [
-      `${three ? '3D' : '2D'} · ${Math.round(this.n / secs)} fps · CPU ${Math.round((this.busy / (secs * 1000)) * 100)}%`,
-      `JS ${num(this.busy / this.n)} ms · max ${num(this.most)}${this.gpuN ? ` · GPU ${num(this.gpu / this.gpuN)}` : ''}`,
-      three && `${Math.round(f.tris / 1000)}k △ · ${f.draws} draws · ×${num(w.scale)} · ${[T('laag', 'low'), T('normaal', 'normal'), T('hoog', 'high')][w.detail] ?? ''} · ${T('bouw', 'build')} ${num((b.ms + b.load) / 1000)} s`,
+      `${three ? '3D' : '2D'} · ${Math.round(this.n / secs)} fps · ${T('per beeld', 'a frame')} ${Math.round((secs * 1000) / this.n)} ms`,
+      `JS ${num(this.busy / this.n)} ms · max ${num(this.most)} · ${Math.round((this.busy / (secs * 1000)) * 100)}% ${T('van de tijd', 'of the time')}`
+        + (this.gpuN ? ` · GPU ${num(this.gpu / this.gpuN)}` : ''),
+      three && `${Math.round(f.tris / 1000)}k △ · ${f.draws} draws · ×${sharp(w.scale)}${w.coarser ? ' auto' : ''} · ${level}`
+        + ` · ${T('bouw', 'build')} ${num((b.ms + b.load) / 1000)} s`,
     ].filter(Boolean);
     this.el.replaceChildren(...lines.map(l => h('span', {}, l)));
     this.el.disabled = !three;

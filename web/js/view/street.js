@@ -19,7 +19,8 @@ const SOURCES = {
     if (!res.ok) throw new Error('mapillary ' + res.status);
     return (await res.json()).data.map(p => {
       const [lon, lat] = (p.computed_geometry || p.geometry).coordinates;
-      return { id: p.id, lat, lon, dir: p.computed_compass_angle ?? p.compass_angle, pano: p.is_pano, seq: p.sequence, url: p.is_pano ? p.thumb_2048_url : p.thumb_1024_url, by: `${p.creator?.username || ''} / Mapillary, CC BY-SA` };
+      return { id: p.id, lat, lon, dir: p.computed_compass_angle ?? p.compass_angle, pano: p.is_pano, seq: p.sequence,
+        url: p.is_pano ? p.thumb_2048_url : p.thumb_1024_url, by: `${p.creator?.username || ''} / Mapillary, CC BY-SA` };
     });
   },
   async panoramax([w, s, e, n]) {
@@ -35,7 +36,8 @@ export function panoramax(p) {
   if (!url?.startsWith('https://')) return null;
   const [lon, lat] = p.geometry.coordinates;
   const by = p.providers?.filter(x => x.roles?.includes('producer')).pop()?.name || '';
-  return { id: p.id, lat, lon, dir: p.properties['view:azimuth'] ?? 0, pano: p.properties['pers:interior_orientation']?.field_of_view === 360, seq: p.collection, url, by: `${by} / Panoramax, ${p.properties.license || ''}` };
+  return { id: p.id, lat, lon, dir: p.properties['view:azimuth'] ?? 0, pano: p.properties['pers:interior_orientation']?.field_of_view === 360,
+    seq: p.collection, url, by: `${by} / Panoramax, ${p.properties.license || ''}` };
 }
 
 // Picks the photos for the road between metres a and b: near it, looking
@@ -166,7 +168,8 @@ export class Street {
         p.tex = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, p.tex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, p.img);
-        for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+        for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+          [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
         p.ratio = p.img.naturalWidth / p.img.naturalHeight;
       }
       gl.bindTexture(gl.TEXTURE_2D, p.tex);

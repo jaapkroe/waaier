@@ -1,5 +1,6 @@
 // The drawn road: a red cycle path through the polder, or up a mountain,
-// with the riders on it. Also draws only the riders, over street photos.
+// over a dam or a bridge with water on both sides, with the riders on it.
+// Also draws only the riders, over street photos.
 import { heading, spot, turn } from '../engine/route.js';
 
 const CAM_BACK = 6.5; // m behind me
@@ -13,6 +14,16 @@ const STEEP = 2.5;
 const LEAN = 0.6;
 
 const hash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+
+// Water on both sides at m (route.water, from the route's world): 0 none,
+// 1 a dam, 2 on piers. The water lies this far below the road.
+const DROP = [0, 2.5, 6];
+function waterAt(route, m) {
+  if (!route?.water?.length) return 0;
+  const x = route.loop ? ((m % route.total) + route.total) % route.total : m;
+  for (const [a, b, k] of route.water) if (x >= a && x < b) return 1 + k;
+  return 0;
+}
 
 export class World {
   constructor(canvas) {
@@ -130,17 +141,22 @@ export class World {
     clouds(ctx, w, horizon, pan, s.d);
     if (high > 0) peaks(ctx, w, edge, pan, high);
     if (hills > 0) rolling(ctx, w, edge, pan, hills);
-    if (high < 1 && hills < 1) skyline(ctx, w, edge, pan, (1 - high) * (1 - hills));
-    ctx.fillStyle = mix(mix('#b9d89a', '#a6cc8c', hills), '#a8c98f', high);
+    // Out on the water, the far view is water too, under a low coast.
+    const wets = road.z.map(z => waterAt(s.route, road.from + z));
+    const sea = wets.filter(Boolean).length / wets.length;
+    if (high < 1 && hills < 1) skyline(ctx, w, edge, pan, (1 - high) * (1 - hills) * (1 - sea * 0.6));
+    ctx.fillStyle = mix(mix(mix('#b9d89a', '#a6cc8c', hills), '#a8c98f', high), '#8cc0dc', sea);
     ctx.fillRect(0, edge - 1, w, h - edge + 1);
     const P = i => ({ x: cx + (f * (road.x[i] - (s.eye || 0))) / road.z[i], y: horizon + (f * (CAM_UP - road.y[i])) / road.z[i], k: f / road.z[i] });
-    const quad = (a, b, l, r, color) => {
+    // From l to r m right of the middle, from a to b; down: m below the
+    // road at l and at r (a dam's slope, the water).
+    const quad = (a, b, l, r, color, dl = 0, dr = dl) => {
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(a.x + l * a.k, a.y);
-      ctx.lineTo(b.x + l * b.k, b.y - 1.5);
-      ctx.lineTo(b.x + r * b.k, b.y - 1.5);
-      ctx.lineTo(a.x + r * a.k, a.y);
+      ctx.moveTo(a.x + l * a.k, a.y + dl * a.k);
+      ctx.lineTo(b.x + l * b.k, b.y + dl * b.k - 1.5);
+      ctx.lineTo(b.x + r * b.k, b.y + dr * b.k - 1.5);
+      ctx.lineTo(a.x + r * a.k, a.y + dr * a.k);
       ctx.fill();
     };
     const props = [];
@@ -156,13 +172,40 @@ export class World {
       const b = P(i + 1);
       if ((hidden[i] = b.y > top - 0.2)) continue;
       top = b.y;
-      seen.unshift({ a, b, strip: Math.floor((road.from + road.z[i]) / 7) % 2 === 0 });
+      seen.unshift({ a, b, strip: Math.floor((road.from + road.z[i]) / 7) % 2 === 0, wet: wets[i] });
     }
-    for (const { a, b, strip } of seen) quad(a, b, -400, 400, strip ? mix(mix('#b4d692', '#a2c98a', hills), '#a3c589', high) : mix(mix('#aed28c', '#9cc384', hills), '#9dc084', high));
-    if (!high && hills < 0.5) for (const { a, b } of seen) quad(a, b, 4.6, 6.4, '#9fd0e6'); // the ditch
-    for (const { a, b } of seen) quad(a, b, -WIDE - 0.35, WIDE + 0.35, '#d9dfcf');
-    for (const { a, b } of seen) quad(a, b, -WIDE, WIDE, '#c65d49');
     const behind = m => hidden[road.z.findIndex((z, i) => i > 0 && road.from + z >= m) - 1];
+    for (const { a, b, strip, wet } of seen) {
+      if (wet) quad(a, b, -400, 400, strip ? '#86bddb' : '#8fc3de', DROP[wet]);
+      else quad(a, b, -400, 400, strip ? mix(mix('#b4d692', '#a2c98a', hills), '#a3c589', high) : mix(mix('#aed28c', '#9cc384', hills), '#9dc084', high));
+    }
+    if (!high && hills < 0.5) for (const { a, b, wet } of seen) if (!wet) quad(a, b, 4.6, 6.4, '#9fd0e6'); // the ditch
+    // A dam: grass down to the water each side, stones where it meets it.
+    // On piers: the deck's edge, and a pier every 24 m under each side.
+    const DECK = WIDE + 0.9;
+    for (const { a, b, strip, wet } of seen) {
+      if (wet === 1) for (const e of [-1, 1]) {
+        quad(a, b, e * (WIDE + 0.35), e * (WIDE + 4), strip ? '#a9cf88' : '#a2ca82', 0, DROP[1] - 0.6);
+        quad(a, b, e * (WIDE + 4), e * (WIDE + 5), '#8d8a80', DROP[1] - 0.6, DROP[1]);
+      }
+      if (wet === 2) for (const e of [-1, 1]) quad(a, b, e * DECK, e * DECK, '#a9a7a0', 0, 1.1);
+    }
+    // A pier: 2.5 m along the road, out 1.6 m from the deck, from just
+    // under it down into the water.
+    for (let m = Math.floor((road.from + FAR * 0.9) / 24) * 24; m > road.from + 2; m -= 24) {
+      const p = at(m);
+      const q = at(m + 2.5);
+      if (!p || !q || waterAt(s.route, m) !== 2 || behind(m)) continue;
+      for (const e of [-1, 1]) {
+        const [o, u] = [e * DECK, e * (DECK + 1.6)];
+        quad(q, p, u, u, '#8a877f', 0.5, DROP[2]);
+        quad(p, q, o, u, '#b5b2aa', 0.5);
+        ctx.fillStyle = '#9a978f';
+        ctx.fillRect(p.x + Math.min(o, u) * p.k, p.y + 0.5 * p.k, 1.6 * p.k, (DROP[2] - 0.5) * p.k);
+      }
+    }
+    for (const { a, b, wet } of seen) quad(a, b, -(wet === 2 ? DECK : WIDE + 0.35), wet === 2 ? DECK : WIDE + 0.35, wet === 2 ? '#cfccc4' : '#d9dfcf');
+    for (const { a, b } of seen) quad(a, b, -WIDE, WIDE, '#c65d49');
     // White dashes down the middle, 1 m in every 3.
     ctx.fillStyle = '#fff';
     for (let m = Math.ceil((road.from + 70) / 3) * 3; m > road.from + 1.5; m -= 3) {
@@ -176,12 +219,22 @@ export class World {
       ctx.lineTo(a.x + 0.05 * a.k, a.y);
       ctx.fill();
     }
-    for (const t of things) if (!behind(t.i * 9)) thing(ctx, t, high, hills);
+    // On piers, a rail each side on a post every 3 m; nothing of the land
+    // stands in the water.
+    for (const { a, b, wet } of seen) if (wet === 2) for (const e of [-1, 1]) quad(a, b, e * (DECK - 0.1), e * (DECK - 0.1), '#eef1f2', -1.05, -0.95);
+    ctx.fillStyle = '#eef1f2';
+    for (let m = Math.ceil((road.from + 60) / 3) * 3; m > road.from + 1.5; m -= 3) {
+      const p = at(m);
+      if (!p || waterAt(s.route, m) !== 2 || behind(m)) continue;
+      for (const e of [-1, 1]) ctx.fillRect(p.x + (e * (DECK - 0.1) - 0.03) * p.k, p.y - 1 * p.k, Math.max(1, 0.06 * p.k), p.k);
+    }
+    for (const t of things) if (!behind(t.i * 9) && !waterAt(s.route, t.i * 9)) thing(ctx, t, high, hills);
   }
 }
 
+// Of '#rrggbb' or what mix gave: mixed twice, the grass was no colour at all.
 function mix(a, b, t) {
-  const n = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+  const n = s => (s[0] === '#' ? [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)) : s.match(/\d+/g).map(Number));
   const x = n(a);
   const y = n(b);
   return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join()})`;
