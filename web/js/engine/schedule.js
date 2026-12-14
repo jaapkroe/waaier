@@ -1,6 +1,8 @@
 // Training plans: a few weeks with three workouts each, in a fixed order.
 // Not adaptive: the next one is simply the next, whenever you ride it.
 // Where one is: {id, n}, n the workouts done; kept on the device.
+import { isTest, length } from './workout.js';
+
 export const SCHEDULES = [
   { id: 'start', name: ['Beginnen', 'Getting started'],
     about: ['Vier weken om te wennen aan trainen: vooral rustig, wat souplesse, en aan het eind de FTP-test.',
@@ -32,10 +34,12 @@ export function next(at) {
   return { plan, id: all[n], week: Math.floor(n / per) + 1, of: plan.weeks.length, nth: (n % per) + 1, per, done: false };
 }
 
-// After a ride of workout id, share of it ridden: on to the next when it
-// was the next one, ridden for the most part; else as it was.
+// After a ride of workout w for secs seconds: on to the next when it was
+// the next one, ridden for the most part; else as it was. No one rides all
+// the stairs of a test: it counts once it gave an FTP, off being why not.
 export const MOST = 0.8;
-export function ridden(at, id, share) {
+export function ridden(at, w, secs, off = '') {
   const x = next(at);
-  return x && !x.done && id && x.id === id && share >= MOST ? { ...at, n: (at.n || 0) + 1 } : at;
+  const most = isTest(w) ? !off : secs / length(w) >= MOST;
+  return x && !x.done && w?.id && x.id === w.id && most ? { ...at, n: (at.n || 0) + 1 } : at;
 }

@@ -183,7 +183,9 @@ FTP, a ramp from its start to its end, so the device fills in its own FTP;
 cadence ± 5 rpm.
 
 **Plans** (`web/js/engine/schedule.js`): the next workout of a plan comes
-when the one it put on top is ridden for 80% of its length or more.
+when the one it put on top is ridden for 80% of its length or more. The FTP
+test counts once it gave an FTP: nobody rides all its stairs, so a test of
+fifteen of them is less than half its length.
 
 ## The road ahead
 

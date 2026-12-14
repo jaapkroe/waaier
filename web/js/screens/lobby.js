@@ -146,7 +146,10 @@ export function soloPlan() {
 export function soloSheet(app, workout) {
   if (!me.name) { profileSheet(app, { first: true, then: () => soloSheet(app, workout) }); return; }
   let { plan, road } = soloPlan();
+  // A workout picked, or else the next of my plan in place of the last one.
+  const x = next(store.get('schedule'));
   if (workout) plan = { ...plan, mode: 'workout', workout };
+  else if (plan.mode === 'workout' && x && !x.done && plan.workout?.id !== x.id) plan = { ...plan, workout: plain(ours(x.id)) };
   if (!road && plan.route !== 'open') road = app.roads.find(r => r.id === plan.route) || null;
   let redraw;
   const d = sheet(T('Alleen rijden', 'Ride alone'), (draw, close) => {
@@ -246,9 +249,9 @@ function scheduleSheet(done) {
     let k = 0;
     return [
       h('p', {}, T('Elke week drie trainingen, in een vaste volgorde. Rij ze wanneer het je past: bij Trainingen staat steeds de volgende klaar. '
-        + 'Rij je hem voor het grootste deel, dan komt de volgende.',
+        + 'Rij je hem voor het grootste deel, dan komt de volgende. De FTP-test telt zodra hij je een FTP geeft.',
       'Three workouts a week, in a fixed order. Ride them when it suits you: in Workouts the next one is always ready. '
-        + 'Ride most of it, and the next one comes up.')),
+        + 'Ride most of it, and the next one comes up. The FTP test counts once it gives you an FTP.')),
       h('div', { class: 'field tall' }, h('b', {}, T('Schema', 'Plan')),
         choice(T('Schema', 'Plan'), SCHEDULES.map(x => [x.id, inLang(x.name), T(`${x.weeks.length} weken. `, `${x.weeks.length} weeks. `) + inLang(x.about)]),
           shown, v => { shown = v; draw(); })),

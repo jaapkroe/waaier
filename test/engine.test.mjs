@@ -728,15 +728,34 @@ test('training plans: the next one, and on after riding it', () => {
     assert.ok(s.weeks.flat().every(id => W.WORKOUTS.some(w => w.id === id)), s.id);
   }
   assert.equal(next(null), null);
+  const by = id => W.WORKOUTS.find(w => w.id === id);
+  const easy = by('easy');
   let at = { id: 'start', n: 0 };
   assert.deepEqual(next(at), { plan: SCHEDULES[0], id: 'easy', week: 1, of: 4, nth: 1, per: 3, done: false });
-  assert.equal(ridden(at, 'easy', 0.5), at, 'half of it is not done');
-  assert.equal(ridden(at, 'sweet', 1), at, 'another workout is not the next');
-  at = ridden(at, 'easy', 0.9);
+  assert.equal(ridden(at, easy, W.length(easy) / 2), at, 'half of it is not done');
+  assert.equal(ridden(at, by('sweet'), W.length(by('sweet'))), at, 'another workout is not the next');
+  assert.equal(ridden(at, { ...easy, id: undefined }, W.length(easy)), at, 'nor is a version of one’s own');
+  at = ridden(at, easy, W.length(easy) * 0.9);
   assert.deepEqual([next(at).id, next(at).nth], ['cadence', 2]);
   at = { id: 'start', n: 11 };
   assert.deepEqual([next(at).id, next(at).week], ['ramp', 4]);
-  at = ridden(at, 'ramp', 1);
+  // A ramp test as it goes: the stairs until the legs give out, on the
+  // fifteenth, then the cool-down. Not half its length, yet it counts:
+  // it gave an FTP. With stairs skipped, or stopped too soon, it did not.
+  const ramp = by('ramp');
+  const c = { pos: 0, at: 0, run: true };
+  const watch = new W.RampWatch(ramp, c, 0);
+  let t = 0;
+  const ride = n => { for (let i = 0; i < n; i++) watch.tick(c, ++t * 1000); };
+  ride(W.startOf(ramp, 1) + 14 * 60 + 30);
+  Object.assign(c, { pos: W.afterStairs(ramp), at: t * 1000 }); // 'I cannot go on'
+  ride(300);
+  assert.equal(watch.off, '');
+  assert.ok(t / W.length(ramp) < 0.5);
+  assert.equal(ridden(at, ramp, t, 'skip'), at, 'stairs skipped');
+  assert.equal(ridden(at, ramp, 240, 'short'), at, 'stopped in the warm-up');
+  at = ridden(at, ramp, t, watch.off);
   assert.ok(next(at).done);
-  assert.equal(ridden(at, 'easy', 1), at, 'done is done');
+  assert.equal(ridden(at, easy, W.length(easy)), at, 'done is done');
+  assert.deepEqual(ridden({ id: 'base', n: 0 }, ramp, t, ''), { id: 'base', n: 1 }, 'Basis begins with the test');
 });

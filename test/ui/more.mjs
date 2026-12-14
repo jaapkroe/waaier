@@ -396,7 +396,30 @@ try {
   await pp(/Stop en bewaar/);
   await pl.page.getByText('Gedaan voor je schema. Volgende keer: Duurrit 90 min.').waitFor();
   assert.deepEqual(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.schedule'))), { id: 'base', n: 2 });
-  console.log('ok  a plan: the next workout ready, skipped or ridden, then the one after; the slope with the road, 100% the real one');
+  // Riding alone from home: the plan's next, not the one just ridden.
+  await pp('Terug');
+  await pp('Alleen rijden', { exact: false });
+  await pl.page.locator('dialog button.pick', { hasText: 'Duurrit 90 min' }).waitFor();
+  await pl.page.keyboard.press('Escape');
+  // The FTP test counts once it gave an FTP: on the fifteenth stair the legs
+  // gave out, at not half its length.
+  await pl.page.evaluate(() => localStorage.setItem('waaier.schedule', JSON.stringify({ id: 'base', n: 0 })));
+  await pp('Alleen rijden', { exact: false });
+  await pl.page.locator('dialog button.pick', { hasText: 'FTP-test (ramp)' }).waitFor();
+  await pp('Start');
+  await until('the test', () => peek(pl.page, '(app) => app.session?.test && app.session.rec.samples.length > 0'));
+  await pl.page.evaluate(async () => {
+    const { app } = await import('/js/main.js');
+    const { samples } = app.session.rec;
+    while (samples.length < 300 + 14.5 * 60) samples.push([...samples.at(-1)]);
+    app.session.watch.high = 15;
+  });
+  assert.equal(await peek(pl.page, '(app) => app.session.testOff'), '');
+  await pp('Stop');
+  await pp(/Stop en bewaar/);
+  await pl.page.getByText('Gedaan voor je schema. Volgende keer: Rustig samen.').waitFor();
+  assert.deepEqual(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.schedule'))), { id: 'base', n: 1 });
+  console.log('ok  a plan: the next workout ready, from home too, skipped or ridden, then the one after; its FTP test counts once it gives one; the slope with the road');
 
   // Of many others, the gaps to who rides just ahead and behind; to all
   // of them on a tap, and back.

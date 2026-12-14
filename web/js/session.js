@@ -329,9 +329,10 @@ export class Session {
     const race = this.race();
     const ride = await keep(this.rec, { lead: this.leadSecs, ...test, partners: this.room?.riders.filter(r => r.id !== this.you && !r.bot).map(r => r.name) || [],
       ...(race ? { race } : {}), ...(this.records.length ? { records: this.records } : {}) });
-    // The next workout of my plan, ridden for the most part: on to the one after.
+    // The next workout of my plan, ridden for the most part, or a test that
+    // gave an FTP: on to the one after.
     const at = store.get('schedule');
-    const then = ride && this.workout && ridden(at, this.workout.id, this.rec.samples.length / W.length(this.workout));
+    const then = ride && this.workout && ridden(at, this.workout, this.rec.samples.length, this.testOff);
     if (then && then !== at) {
       store.set('schedule', then);
       const x = next(then);
