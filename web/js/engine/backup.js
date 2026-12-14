@@ -2,15 +2,17 @@
 // and back again; and all rides as FIT files in one zip. A ride that is there
 // already is not taken twice: rides are the same by their id, the moment they
 // began.
+import { validClub } from './club.js';
 import { stats } from './recorder.js';
 
 // What a backup takes of the settings. Never a key or a token of a link
 // (Strava, Endurain, intervals.icu), nor a ride under way; nor what this
 // browser is in a group: its person, a club's host key (owns); a place's
 // key and a second screen's are the tab's. Another device with a copy
-// would be the same person there, with the same roles.
+// would be the same person there, with the same roles. The clubs ridden
+// with are their names and weekly times only, as anyone with the link has.
 export const KEPT = ['me', 'lang', 'sound', 'big', 'world3d', 'detail3d', 'resources', 'scale3d', 'watts', 'fields', 'zoom', 'call',
-  'solo', 'plan', 'schedule', 'auto', 'workouts', 'routes', 'records'];
+  'solo', 'plan', 'schedule', 'auto', 'workouts', 'routes', 'records', 'clubs'];
 // Marks of where a ride went, so it does not go twice from another device.
 const SENT = ['strava', 'endurain', 'intervals'];
 const MOST = 20000; // rides in one file, more than anyone rides in years
@@ -66,6 +68,10 @@ export function merge(here, there) {
   return { add, marked };
 }
 
+// A club of the home screen: its name, and its ride each week or none.
+const club = c => !!c && validClub(c.name) && (c.when === null || (Number.isInteger(c.when?.day) && c.when.day >= 0 && c.when.day <= 6
+  && Number.isInteger(c.when.min) && c.when.min >= 0 && c.when.min < 1440));
+
 // Settings from a backup over those here. all: the rider's own (name,
 // weight, FTP and the rest) too, else only what this device has none of. Own
 // workouts and routes are put together, the best time of each road kept.
@@ -78,6 +84,10 @@ export function settle(here, there, all = false) {
       const seen = new Set((a || []).map(x => JSON.stringify(x)));
       const both = [...(a || []), ...(Array.isArray(b) ? b : []).filter(x => !seen.has(JSON.stringify(x)))];
       if (both.length > (a || []).length) out[k] = k === 'routes' ? both.slice(0, 12) : both;
+    } else if (k === 'clubs') { // the three last ridden with: those here first
+      const names = new Set((a || []).map(c => c.name));
+      const both = [...(a || []), ...(Array.isArray(b) ? b : []).filter(c => club(c) && !names.has(c.name))].slice(0, 3);
+      if (both.length > (a || []).length) out[k] = both;
     } else if (k === 'records') {
       const best = { ...(a || {}) };
       for (const [id, x] of Object.entries(b && typeof b === 'object' ? b : {})) if (num(x?.secs) && !(best[id]?.secs <= x.secs)) best[id] = x;

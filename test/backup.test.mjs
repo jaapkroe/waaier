@@ -73,6 +73,16 @@ test('settings put together: only what is missing here, unless all; own workouts
   assert.deepEqual(B.settle(there, there, true).workouts, undefined, 'nothing new');
 });
 
+test('the clubs ridden with come along, at most three, those here first', () => {
+  const here = { clubs: [{ name: 'dinsdag-team', when: { day: 2, min: 1170 } }] };
+  const there = { clubs: [{ name: 'wtc-de-waaier', when: null }, { name: 'dinsdag-team', when: null }, { name: 'X', when: null },
+    { name: 'nog-een-club', when: { day: 9, min: 0 } }, { name: 'de-derde', when: { day: 0, min: 420 } }, { name: 'de-vierde', when: null }] };
+  assert.ok(B.KEPT.includes('clubs'));
+  assert.deepEqual(B.settle(here, there).clubs.map(c => c.name), ['dinsdag-team', 'wtc-de-waaier', 'de-derde']);
+  assert.deepEqual(B.settle({}, there).clubs.map(c => c.name), ['wtc-de-waaier', 'dinsdag-team', 'de-derde']);
+  assert.equal(B.settle(there, here).clubs, undefined, 'nothing new');
+});
+
 test('a zip of FIT files, stored: each file whole, with its CRC, and a directory at the end', () => {
   const files = [{ name: 'waaier-2026-12-14-0730.fit', bytes: encode(ride(Date.UTC(2026, 11, 14, 7, 30))), at: Date.UTC(2026, 11, 14, 7, 30) },
     { name: 'rit é.fit', bytes: Uint8Array.from([1, 2, 3]), at: 0 }];
