@@ -311,7 +311,7 @@ export function rideScreen(app) {
     if (!s.leads) boardOn = false;
     const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask, r.watch, !!r.call, r.own]),
       s.you, room.coach, room.host, room.follows, c.run, c.level, c.rpm, c.hr, c.lt, c.own, call.in, call.mic, call.cam, call.busy, call.up > 0, !!sensors.demo,
-      sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout), climbing, s.shifts, s.gear, boardOn, s.leads, s.watching]);
+      sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout), climbing, me.erg, s.shifts, s.gear, boardOn, s.leads, s.watching]);
     if (key === drawn) return;
     drawn = key;
     el.classList.toggle('boarded', !!board && boardOn);
