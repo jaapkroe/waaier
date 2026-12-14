@@ -1,7 +1,7 @@
 // On the bike. Big numbers, few buttons, nothing to aim at.
 import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
-import { Mean } from '../engine/group.js';
+import { Mean, leaderOf } from '../engine/group.js';
 import { spot } from '../engine/route.js';
 import { afterStairs, hrZone, judge, length, powerMargin, stairsOf, startOf, zone } from '../engine/workout.js';
 import { profileSheet } from './me.js';
@@ -228,8 +228,10 @@ export function rideScreen(app) {
     // A ramp test, alone: on its stairs, who cannot go on ends it.
     const st = s.test && s.solo && stairsOf(s.workout);
     const climbing = !!st && s.elapsed >= startOf(s.workout, st.from) && s.elapsed < afterStairs(s.workout);
-    if (!s.leads && !s.watching) boardOn = false;
-    const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask, r.watch, !!r.call, r.own]), s.you, room.coach, room.host, c.run, c.level, c.rpm, c.hr, c.lt, c.own, call.in, call.mic, call.cam, call.busy, !!sensors.demo, sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout), climbing, s.shifts, s.gear, boardOn, s.leads, s.watching]);
+    // Who no longer leads leaves the coach's screen: the watts and the
+    // word to everyone are the leader's.
+    if (!s.leads) boardOn = false;
+    const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask, r.watch, !!r.call, r.own]), s.you, room.coach, room.host, room.follows, c.run, c.level, c.rpm, c.hr, c.lt, c.own, call.in, call.mic, call.cam, call.busy, !!sensors.demo, sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout), climbing, s.shifts, s.gear, boardOn, s.leads, s.watching]);
     if (key === drawn) return;
     drawn = key;
     el.classList.toggle('boarded', !!board && boardOn);
@@ -258,7 +260,7 @@ export function rideScreen(app) {
         const f = h('button', { type: 'button', class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : '') + (asks ? ' asked' : ''), 'data-id': r.id,
           style: { '--c': JERSEYS[r.color], '--on': inkOn(JERSEYS[r.color]) }, 'aria-label': label, onclick: mineTile ? settings : () => riderSheet(r) },
           h('div', { class: 'shot' + (mineTile ? ' self' : '') }, v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(r.name || '').trim()][0] || '?').toUpperCase()), r.call && !r.call.mic && icon('micOff')),
-          h('div', { class: 'cap' }, h('b', {}, h('span', {}, mineTile ? T('Jij', 'You') : r.name), r.id === room.coach && h('em', {}, 'Coach'), mineTile && icon('tune')), h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : r.watch ? h('span', { class: 'role' }, r.id === room.coach ? T('coacht', 'coaches') : T('kijkt mee', 'watching')) : '')));
+          h('div', { class: 'cap' }, h('b', {}, h('span', {}, mineTile ? T('Jij', 'You') : r.name), r.id === room.coach && h('em', {}, 'Coach'), mineTile && icon('tune')), h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : r.watch ? h('span', { class: 'role' }, leaderOf(room) === r.id ? T('coacht', 'coaches') : T('kijkt mee', 'watching')) : '')));
         v?.play().catch(() => {});
         return f;
       }));

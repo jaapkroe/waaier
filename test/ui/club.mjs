@@ -99,7 +99,18 @@ try {
   await until('the road, behind the group', () => l.page.evaluate(() => !document.querySelector('.ride.boarded') && getComputedStyle(document.querySelector('.dash')).display === 'none'));
   assert.equal(await peek(l.page, '(app) => app.session.ride.d'), null, 'no place on the road');
   await shot(l, 'club-watch-road');
-  console.log('ok  full: a newcomer watches and coaches, beside the road, from her screen; levels set before the start stay; targets reach the coach');
+  // In the call, her tile says she coaches. She hands the role on from her
+  // screen, and leaves it: the watts and the word to everyone are the leader's.
+  await l.page.getByRole('button', { name: /Bel mee/ }).click();
+  const role = () => h.page.evaluate(id => document.querySelector(`.faces .tile[data-id="${id}"] .role`)?.textContent || '', lotte);
+  await until('her tile: she coaches', async () => (await role()) === 'coacht', 20000);
+  await l.page.getByRole('button', { name: 'Coachscherm' }).click();
+  await l.page.locator('.cb-row', { hasText: 'Sanne' }).locator('.cb-main').click();
+  await l.page.locator('dialog[open]').getByRole('button', { name: 'Maak Sanne coach' }).click();
+  await until('the road again', () => l.page.evaluate(() => !document.querySelector('.ride.boarded')));
+  assert.equal(await l.page.getByRole('button', { name: /^(Coachscherm|Aan iedereen)$/ }).count(), 0, 'the coach\'s screen is for who leads');
+  await until('her tile: she watches', async () => (await role()) === 'kijkt mee');
+  console.log('ok  full: a newcomer watches and coaches, beside the road, from her screen, and hands it on; levels set before the start stay; targets reach the coach');
   for (const s of ws) s.close();
   // Home: the club, and its next ride.
   await l.page.getByRole('button', { name: 'Stop', exact: true }).click();
