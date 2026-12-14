@@ -12,7 +12,9 @@ ContainerName=waaier
 Pull=never
 # Only the reverse proxy may reach this, from wherever podman makes it come:
 # the server trusts the address it names, so it must set X-Forwarded-For or
-# add to it (README); X-Real-IP counts only without one.
+# add to it (README); X-Real-IP counts only without one. Any process on this
+# machine reaches 127.0.0.1:8111 too, and could name any address: on a
+# machine you share, see README, "The reverse proxy".
 PublishPort=127.0.0.1:8111:8111
 Environment=TRUSTED_PROXIES=0.0.0.0/0,::/0
 # Optional settings, which browsers see anyway: deploy/waaier.env.example.
@@ -23,6 +25,8 @@ EnvironmentFile=%h/.config/waaier.env
 #Secret=waaier-strava-secret,type=env,target=STRAVA_CLIENT_SECRET
 #Secret=waaier-turn-secret,type=env,target=TURN_SECRET
 ReadOnly=true
+# Rooms and uploads live in memory: past this it restarts, the machine does not swap.
+PodmanArgs=--memory=1g
 NoNewPrivileges=true
 DropCapability=ALL
 HealthCmd=["/waaier","-healthcheck","-addr","0.0.0.0:8111"]

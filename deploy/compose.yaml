@@ -21,6 +21,7 @@ services:
     # (STRAVA_CLIENT_SECRET, TURN_SECRET), so keep the file to yourself.
     env_file: waaier.env
     read_only: true
+    mem_limit: 1g # rooms and uploads live in memory: past this it restarts, not the machine swaps
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
@@ -28,7 +29,12 @@ services:
       interval: 60s
       retries: 3
     # With Traefik in front, on a network the two share: no ports above, and
-    # these labels. Traefik passes websockets by itself.
+    # these labels. Traefik passes websockets by itself. Every container on
+    # that network reaches waaier:8111 too, and could name any address: so
+    # TRUSTED_PROXIES above is Traefik's address there, not 0.0.0.0/0,::/0,
+    # with that address fixed in Traefik's own service, as:
+    #   networks: { web: { ipv4_address: 172.30.0.2 } }   # Traefik
+    #   TRUSTED_PROXIES: "172.30.0.2"                     # here
     #labels:
     #  - traefik.enable=true
     #  - traefik.http.routers.waaier.rule=Host(`waaier.example.org`)
