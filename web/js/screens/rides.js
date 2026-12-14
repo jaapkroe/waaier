@@ -12,7 +12,7 @@ import * as endurain from '../endurain.js';
 import * as icu from '../intervals.js';
 import * as strava from '../strava.js';
 import { auto, endurainSheet, intervalsSheet, stravaSheet } from './me.js';
-import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, lang, note, saveFile, sheet, toggle } from '../ui.js';
+import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, lang, note, saveFile, sheet, theme, toggle } from '../ui.js';
 import { ftpSteps, heights, lineGraph, loadLines, powerBars, timeAxis, track, zoneBars } from './graphs.js';
 import { ask, meaning } from '../words.js';
 import { groupSheet } from './coach.js';
@@ -591,6 +591,7 @@ function restore(app, text, here, done) {
       if (mine) changeMe(mine);
       close();
       note(add.length ? T(`${rideCount(add.length)} erbij.`, `${rideCount(add.length)} added.`) : T('Er was niets nieuws.', 'There was nothing new.'));
+      if (rest.theme) theme();
       if (rest.lang) { document.documentElement.lang = lang(); app.go('rides', null, { push: false }); } else done();
     }, { cls: 'go wide' }),
   ]);

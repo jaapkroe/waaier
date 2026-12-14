@@ -3,7 +3,7 @@
 // .zwo, which Zwift and intervals.icu read. A FIT workout, for a Garmin, is
 // made in fit.js.
 import { ABOUT, SAYS, WORDS, blocksOf, talk, valid } from './workout.js';
-import { between, elements } from './xml.js';
+import { between, elements, tags } from './xml.js';
 
 const NAME = 40; // as long as a name in the editor
 const r4 = x => Math.round(x * 1e4) / 1e4;
@@ -67,7 +67,7 @@ export function fromZwo(xml, { name = '' } = {}) {
       case 'maxeffort': add(a('Duration'), 1.5, { max: true }); break;
       default: add(a('Duration'), share(a('Power') ?? (x + y) / 2), rpm(a('Cadence')));
     }
-    place(part, [...inner.matchAll(/<textevent\b([^>]*)>/gi)].map(([, t]) => [Number(attr(t, 'timeoffset')), clean(attr(t, 'message'), WORDS)]));
+    place(part, [...tags(inner, 'textevent')].map(([, t]) => [Number(attr(t, 'timeoffset')), clean(attr(t, 'message'), WORDS)]));
     steps.push(...part);
   }
   const about = clean(between(xml, '<description>', '</description>'), ABOUT);

@@ -124,3 +124,20 @@ test('a zip of FIT files, stored: each file whole, with its CRC, and a directory
   assert.equal(v.getUint32(at, true), 0x02014b50);
   assert.equal(v.getUint32(at + 42, true), 0, 'the first file at the start');
 });
+
+test('the gears, the look and the wide view come along, each of its kind', () => {
+  for (const k of ['gears', 'theme', 'wide']) assert.ok(B.KEPT.includes(k), k);
+  const back = B.read({ waaier: 'backup', v: 1, settings: { gears: true, theme: 'retro', wide: true }, rides: [] });
+  assert.deepEqual(back.settings, { gears: true, theme: 'retro', wide: true });
+  const wrong = B.read({ waaier: 'backup', v: 1, settings: { gears: 'yes', theme: 'pink', wide: 1 }, rides: [] });
+  assert.deepEqual(wrong.settings, {});
+});
+
+test('a race whose climbs the result cannot name stays out of the ride: its screen opens', () => {
+  const race = segs => ({ line: 5000, place: 1, of: 2, segs, riders: [{ name: 'A', times: { k1: 60 } }, { name: 'B', times: { k1: 70 } }] });
+  const with_ = segs => B.read({ waaier: 'backup', v: 1, settings: {}, rides: [{ ...ride(9), meta: { ...ride(9).meta, race: race(segs) } }] }).rides[0].meta;
+  assert.ok(!('race' in with_([{ id: 7 }])), 'an id that is a number');
+  assert.ok(!('race' in with_([{ id: 'k1', gain: 'hoog' }])), 'a height that is no number');
+  assert.ok(!('race' in with_([{ id: 'k'.repeat(40) }])), 'a long id');
+  assert.deepEqual(with_([{ id: 'k1', kind: 'climb', from: 100, to: 900, gain: 40 }]).race.segs[0].id, 'k1');
+});

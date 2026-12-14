@@ -34,7 +34,10 @@ tijden. Niet je gewicht en je leeftijd. Een geschatte FTP komt uit je
 gewicht en niveau, een geschatte maximale hartslag uit je leeftijd, en uit
 het precieze getal zijn die terug te rekenen: daarom krijgt de groep een
 geschatte FTP alleen afgerond op 25 W, en een geschatte maximale hartslag
-niet (de groep rekent dan met 185). Iedereen in de groep
+niet (de groep rekent dan met 185); ook je doel in een workout en je zones
+na de rit krijgt de groep van die afgeronde getallen. Maar in een rit op
+echte watts (een wedstrijd, of met gelijke inzet uit) kunnen de anderen je
+gewicht uitrekenen uit je vermogen en je snelheid. Iedereen in de groep
 ziet de route, ook een eigen GPX-bestand; hun ritten bewaren de GPX van een
 ander wel zonder plaatsen en zonder zijn naam, zodat hij met hun rit nergens
 heen gaat.
@@ -139,7 +142,10 @@ your times. Not your weight and age. An estimated FTP comes from your
 weight and level, an estimated maximum heart rate from your age, and the
 exact number gives those back: so the group gets an estimated FTP only
 rounded to 25 W, and an estimated maximum heart rate not (the group then
-counts with 185). Everyone in the group
+counts with 185); your target in a workout and your zones after the ride
+too, the group gets of those rounded numbers. But in a ride on real watts
+(a race, or with equal effort off) the others can work out your weight from
+your power and your speed. Everyone in the group
 sees the route, a GPX file of your own too; their rides keep another's GPX
 without its places and without its name, so that it goes nowhere with
 their ride.

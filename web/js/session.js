@@ -36,7 +36,8 @@ export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 // a guessed maximum heart rate from the age, and the exact guess gives them
 // back. So a guessed FTP goes rounded to 25 W, and without a maximum of
 // one's own the group hears 185, as of one who gave no age; my own targets
-// keep the exact guess.
+// keep the exact guess. What the group hears of them, and of my ride after
+// it, is of the same rounded numbers (pos, sum), else they would tell it.
 const told = () => {
   const maxhr = me.maxhr || 185;
   return { ftp: me.ftp || Math.round(myFtp() / 25) * 25, maxhr, lthr: me.lthr || Math.round(0.9 * maxhr) };
@@ -169,10 +170,12 @@ export class Session {
   // My own level on top of the coach's, as the server allows it; not in a test.
   get own() { return this.test || this.solo ? 1 : this.room.riders.find(r => r.id === this.you)?.own || 1; }
 
-  // My watts for a share of FTP as things are now: the levels, mine too, the guard.
-  wattsAt(p) {
+  // My watts for a share of FTP as things are now: the levels, mine too, the
+  // guard. ftp: another than mine, as the group heard it (told); guard: the
+  // guard's, 1 when it would tell a guessed maximum heart rate.
+  wattsAt(p, { ftp = myFtp(), guard = this.hr.x } = {}) {
     const c = this.clock;
-    return W.watts(myFtp(), p, { level: c.level, adj: (c.adj?.[this.you] || 1) * this.own, guard: this.hr.x, map: this.test ? 0 : me.map });
+    return W.watts(ftp, p, { level: c.level, adj: (c.adj?.[this.you] || 1) * this.own, guard, map: this.test ? 0 : me.map });
   }
 
   // ---------- riding ----------
@@ -321,7 +324,8 @@ export class Session {
 
   #second(s) {
     const goal = this.target();
-    this.aim = Math.round(goal.watts);
+    // My target for the coach's board (pos): of the FTP the group heard.
+    this.aim = goal.watts ? Math.round(this.wattsAt(goal.at.p, { ftp: told().ftp, guard: me.maxhr ? this.hr.x : 1 })) : 0;
     this.hr.tick(s.hr, goal.hr);
     this.hit.tick(s.power, this.clock.run && goal.at && !goal.at.done ? goal.watts : 0);
     const effort = (s.power || 0) / myFtp();
@@ -390,8 +394,11 @@ export class Session {
     const test = this.test || !!this.why ? { test: true, ...(this.testOff ? { off: this.testOff } : {}), ...(this.watch?.top ? { top: true } : {}) } : {};
     // My ride in a few numbers for the group's overview (main.js sends it).
     if (!this.solo && this.rec.samples.length) {
+      // Its zones of the numbers the group heard (told): of a guessed FTP
+      // rounded, of a guessed maximum heart rate 185.
+      const g = told();
       this.sum = sumOf(this.rec.samples, stats(this.rec.samples, this.rec.meta.ftp),
-        { ftp: this.rec.meta.ftp, maxhr: myMaxHr(), lthr: me.lthr || 0, on: this.hit.on, aimed: this.hit.aimed });
+        { ftp: me.ftp ? this.rec.meta.ftp : Math.round(this.rec.meta.ftp / 25) * 25, maxhr: g.maxhr, lthr: me.lthr || 0, on: this.hit.on, aimed: this.hit.aimed });
     }
     const race = this.race();
     const partners = (this.room || this.seenRoom)?.riders.filter(r => r.id !== this.you && !r.bot && !r.watch).map(r => r.name) || [];
