@@ -541,7 +541,8 @@ const followBoard = (r, boss) => h('div', { class: 'board' },
       + 'You ride on your own road and in your own call; each rider’s own level is set here.'))),
   boss && btn(T('Niet meer meerijden', 'Stop riding along'), () => net.send({ t: 'follow', code: '' }), { cls: 'wide' }));
 
-const trailLet = t => (t.club ? T(`Laat ${t.club} los`, `Let ${t.club} go`) : T(`Laat de groep van ${t.host || '?'} los`, `Let ${t.host || '?'}’s group go`));
+// The button's name starts with what it shows, for who speaks to it.
+const trailLet = t => (t.club ? T(`Laat los: ${t.club}`, `Let go: ${t.club}`) : T(`Laat los: de groep van ${t.host || '?'}`, `Let go: ${t.host || '?'}’s group`));
 const trailText = t => (t.club
   ? T(`${t.club} rijdt mee op jullie training en klok, met ${t.riders} op de fiets.`,
     `${t.club} rides along on your workout and clock, with ${t.riders} on the bike.`)
