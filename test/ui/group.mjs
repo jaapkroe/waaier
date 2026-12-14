@@ -132,6 +132,12 @@ try {
   await until('everyone\'s numbers', () => board.locator('.cb-row').evaluateAll(rows => rows.length === 3 && rows.every(r => /^\d+$/.test(r.querySelector('.cb-w b').textContent) && /op doel|te laag|te hoog/.test(r.querySelector('.cb-state').textContent))));
   assert.match(await board.locator('.cb-row', { hasText: 'Jaap' }).textContent(), /eigen \+1%/);
   assert.match(await board.locator('.cb-row', { hasText: 'Bram' }).textContent(), /niveau 95%.*doel 3\d\d W/);
+  // A step to ride free, as an imported workout has: no target, so nobody on one.
+  const tally = () => board.locator('.cb-tally > span').first().innerText();
+  await peek(s.page, '(app) => { app.session.target().at.step.free = true; }');
+  await until('riding free, none on target', async () => /^3 op de fiets · vrij rijden$/.test((await tally()).trim()));
+  await peek(s.page, '(app) => { delete app.session.target().at.step.free; }');
+  await until('on target again', async () => / op doel/.test(await tally()));
   await shot(s, 'coach-board-sideways');
   // Her word, big on every screen: a countdown from the same moment, a
   // phrase in each one's language, her own words to one rider alone.

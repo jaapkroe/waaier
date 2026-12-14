@@ -6,7 +6,7 @@ import { call } from '../call.js';
 import { Mean, csv, leadChange, leaderOf } from '../engine/group.js';
 import { finishLine, segments } from '../engine/race.js';
 import { unpack } from '../engine/route.js';
-import { judge, powerMargin } from '../engine/workout.js';
+import { judge, loose, powerMargin } from '../engine/workout.js';
 import { got, net } from '../net.js';
 import { JERSEYS, T, ZONES, beep, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
 import { raceBoard, stretchBoard } from './rides.js';
@@ -234,7 +234,10 @@ export function coachBoard(s, { open, road }) {
     if (key !== shape) { shape = key; build(riders); }
     const c = s.clock;
     const t = s.target(); // the cadence is everyone's; a heart rate ceiling each one's own
-    const running = !!s.workout && c.run && !!t.at && !t.at.done;
+    const on = !!s.workout && c.run && !!t.at && !t.at.done;
+    // A step to ride free, or all out (an imported workout's): no target, so none on it.
+    const free = on && loose(t.at.step) && (t.at.step.max ? T('alles wat je hebt', 'all you have') : T('vrij rijden', 'riding free'));
+    const running = on && !free;
     const now = performance.now();
     const n = { good: 0, low: 0, high: 0, away: 0 };
     for (const x of riders) {
@@ -277,7 +280,7 @@ export function coachBoard(s, { open, road }) {
       if (j) n[j.state === 'good' ? 'good' : j.way > 0 ? 'low' : 'high']++;
     }
     const line = [s.wait > 0 && T(`Start over ${Math.ceil(s.wait)} s`, `Starts in ${Math.ceil(s.wait)} s`),
-      riders.length && T(`${riders.length} op de fiets`, `${riders.length} on the bike`), running && T(`${n.good} op doel`, `${n.good} on target`),
+      riders.length && T(`${riders.length} op de fiets`, `${riders.length} on the bike`), free, running && T(`${n.good} op doel`, `${n.good} on target`),
       n.low && T(`${n.low} te laag`, `${n.low} too low`), n.high && T(`${n.high} te hoog`, `${n.high} too high`),
       n.away && T(`${n.away} even weg`, `${n.away} away`)].filter(Boolean).join(' · ');
     if (tallyText.data !== line) tallyText.data = line;
