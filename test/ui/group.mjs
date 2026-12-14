@@ -211,6 +211,9 @@ try {
   await a.page.getByRole('button', { name: /Stop en bewaar mijn rit/ }).click();
   const result = a.page.locator('.board', { has: a.page.getByRole('heading', { name: 'Uitslag' }) }).locator('.places li');
   await until('the result', async () => (await result.count()) === 3, 5000);
+  // Bram, as hard on more kilos, is in a wheel or some seconds after Jaap:
+  // his time comes to the result through the room.
+  await until('Bram in too', async () => (await result.allInnerTexts()).some(t => /^[12]\s+Bram\s/.test(t)), 30000);
   assert.match(await result.nth(2).innerText(), /^–\s+Sanne\s+niet binnen$/);
   await shot(a, 'result-phone');
   // Sanne crosses the line while her connection is away: the time sent then
