@@ -1161,6 +1161,9 @@ func TestProfile(t *testing.T) {
 		{profile{Name: "a", Lthr: 300, Own: 2}, profile{Name: "a", Ftp: 50, MaxHr: 100, Lthr: 220, Own: 1.2}},
 		{profile{Name: "a", Ftp: 250, MaxHr: 190, Lthr: 0, Own: 0, Watch: true}, profile{Name: "a", Ftp: 250, MaxHr: 190, Watch: true}},
 		{profile{Name: "a", Lthr: 20, Own: 0.5}, profile{Name: "a", Ftp: 50, MaxHr: 100, Lthr: 80, Own: 0.8}},
+		// A power meter only is said when it is ready, not otherwise.
+		{profile{Name: "a", Ready: true, Meter: true}, profile{Name: "a", Ftp: 50, MaxHr: 100, Ready: true, Meter: true}},
+		{profile{Name: "a", Meter: true}, profile{Name: "a", Ftp: 50, MaxHr: 100}},
 	} {
 		if c.in.clean(); c.in != c.want {
 			t.Errorf("%+v, not %+v", c.in, c.want)

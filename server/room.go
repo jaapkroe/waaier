@@ -149,7 +149,8 @@ type profile struct {
 	Lthr  int     `json:"lthr,omitempty"`  // the threshold heart rate, for a ceiling of it (clock.Lt)
 	Own   float64 `json:"own,omitempty"`   // the rider's own level in a workout, on top of the coach's
 	Color int     `json:"color"`
-	Ready bool    `json:"ready"`           // a trainer is connected
+	Ready bool    `json:"ready"`           // a trainer is connected, or a power meter
+	Meter bool    `json:"meter,omitempty"` // ready with a power meter only: no trainer
 	Watch bool    `json:"watch,omitempty"` // watches or coaches: no place on the road
 }
 
@@ -176,6 +177,7 @@ func (p *profile) clean() {
 		p.Own = clamp(p.Own, 0.8, 1.2)
 	}
 	p.Color = min(7, max(0, p.Color))
+	p.Meter = p.Meter && p.Ready
 }
 
 func clamp(x, lo, hi float64) float64 {

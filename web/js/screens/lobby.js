@@ -465,7 +465,7 @@ function riderRow(p, i, r, boss) {
     h('span', { class: 'face', 'data-face': p.id }, h('i', { class: 'jersey' })),
       h('span', { class: 'grow' }, h('b', {}, p.name + (p.id === net.you ? T(' (jij)', ' (you)') : '')),
       h('small', {}, !p.on ? T('Even weg', 'Away') : p.watch ? T('Kijkt mee, fietst niet', 'Watching, not riding')
-        : p.ready ? T('Trainer klaar', 'Trainer ready') : T('Zonder trainer', 'No trainer')),
+        : p.meter ? T('Vermogensmeter klaar', 'Power meter ready') : p.ready ? T('Trainer klaar', 'Trainer ready') : T('Zonder trainer', 'No trainer')),
       leads(r) && !p.watch && h('small', { class: 'ftp' },
         T(`FTP ${p.ftp} W${p.est ? ', geschat' : ''} · hartslag max ${p.maxhr}${p.hrest ? ', geschat' : ''}`,
           `FTP ${p.ftp} W${p.est ? ', estimated' : ''} · heart rate max ${p.maxhr}${p.hrest ? ', estimated' : ''}`)

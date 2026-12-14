@@ -58,6 +58,20 @@ try {
   assert.equal(await steep(a), 0.5, 'only his');
   console.log('ok  the slope chosen in the lobby with the road, by each rider for themselves');
 
+  // A power meter, no smart trainer: the lobby says so, not that a trainer is ready.
+  const meter = on => c.page.evaluate(async x => {
+    const { sensors } = await import('/js/ble/sensors.js');
+    if (x) { sensors.stopDemo(); sensors.slots.meter = { name: 'Pedalen', state: 'on' }; } else delete sensors.slots.meter;
+    sensors.changed();
+  }, on);
+  const row = a.page.locator('.rider', { hasText: 'Bram' });
+  await meter(true);
+  await until('Jaap sees Bram’s power meter', async () => /Vermogensmeter klaar/.test(await row.innerText()));
+  await meter(false);
+  await demo(c.page);
+  await until('and his trainer again', async () => /Trainer klaar/.test(await row.innerText()));
+  console.log('ok  a power meter without a smart trainer is said so in the lobby');
+
   // A workout, with Sanne as the coach. Everyone reads what it is for.
   await a.page.getByRole('radio', { name: 'Training' }).click();
   await a.page.getByRole('button', { name: /Wijzig/ }).first().click();

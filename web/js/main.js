@@ -219,11 +219,13 @@ net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
   if ((away.length || watch) && app.screen === 'home') awaySheet(room, away, code, watch);
 });
 
-let ready = false;
+// What the others see of my kit: ready, and whether it is a power meter only.
+let kit = '[false,false]';
 sensors.watch(() => {
-  if (sensors.ready !== ready) {
-    ready = sensors.ready;
-    if (ready && app.sideline && !app.session) { app.sideline = false; net.look(false); }
+  const now = JSON.stringify([sensors.ready, !!profile().meter]);
+  if (now !== kit) {
+    kit = now;
+    if (sensors.ready && app.sideline && !app.session) { app.sideline = false; net.look(false); }
     if (net.room) net.profile(profile());
   }
   shown?.refresh?.();
