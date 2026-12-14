@@ -1,8 +1,9 @@
 // After a ride: the FIT file saved and shared, also where sharing is refused,
 // and Endurain, played by a small server: connect with a key, send, send again.
+// The numbers of a ride, and an FTP to take.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { demo, launch, rider, serve, sleep } from './lib.mjs';
+import { demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
 
 const KEY = 'endurain_' + 'k'.repeat(43);
 const seen = [];
@@ -114,6 +115,80 @@ try {
   assert.equal(plain.suggestedFilename(), file.suggestedFilename());
   console.log('ok  the FIT file is saved where sharing is refused; Garmin gets the file and its import page');
   assert.deepEqual(r.errors, []);
+
+  // The numbers of a workout just ridden: power, heart and legs on one time,
+  // the best efforts against the rides before, each interval against its
+  // target, the zones, the road on the map; NP, IF and TSS explained on a tap.
+  const j = await rider(b, 'Joris', { ftp: 250, kg: 72, maxhr: 188 });
+  const jp = j.page;
+  const at = (id, o = {}) => jp.evaluate(async ([x, more]) => {
+    const { rides } = await import('/js/store.js');
+    (await import('/js/main.js')).app.go('summary', { ride: await rides.get(x), ...more });
+  }, [id, o]);
+  const stored = id => jp.evaluate(async x => (await import('/js/store.js')).rides.get(x), id);
+  const board = name => jp.locator('.board', { has: jp.getByRole('heading', { name, exact: true }) });
+  const vo2 = await pastRides(jp);
+  await at(vo2, { fresh: true });
+  await board('Je beste vermogens').locator('em', { hasText: 'PR!' }).first().waitFor();
+  assert.deepEqual(await jp.locator('.axis span').allInnerTexts(), ['0:00', '15:00', '30:00'], 'a time axis under the graphs');
+  assert.equal(await jp.locator('svg.trace.heart').count() + await jp.locator('svg.trace.spin').count(), 2, 'heart rate and cadence on the same time');
+  const efforts = await board('Je beste vermogens').locator('li').allInnerTexts();
+  assert.deepEqual(efforts.map(x => x.split(/\s+/)[0] + ' ' + x.split(/\s+/)[1]), ['5 s', '1 min', '5 min', '20 min']);
+  const reps = await board('Intervallen').locator('li').allInnerTexts();
+  assert.equal(reps.length, 5);
+  assert.match(reps[0], /^1\s+28\d W\s+3:00 · doel 288 W · ♡ \d+ · \d+ rpm\s+op doel$/);
+  assert.match(reps[4], /^5\s+2[56]\d W\s+3:00 · doel 288 W.*\s+−\d\d W$/);
+  const zones = board('Tijd per zone').locator('.zones li');
+  assert.equal(await zones.count(), 12, 'seven of power, five of the heart');
+  assert.match(await zones.nth(4).innerText(), /^5 VO2max\s+1\d:\d\d\s+\d+%$/);
+  await board('Tijd per zone').getByText('Zones van je maximale hartslag, 188.').waitFor();
+  assert.equal(await board('Waar je reed').locator('svg.map polyline').count(), 2);
+  assert.equal(await board('Waar je reed').locator('svg.hills').count(), 1);
+  await jp.getByRole('button', { name: /intensiteit \(IF\)/ }).click();
+  await jp.getByRole('dialog', { name: 'Intensiteit (IF)' }).getByText('Je genormaliseerd vermogen gedeeld door je FTP, 250 W.').waitFor();
+  await jp.keyboard.press('Escape');
+  await jp.getByRole('button', { name: /belasting \(TSS\)/ }).click();
+  await jp.getByRole('dialog', { name: 'Trainingsbelasting (TSS)' }).getByText(/Een uur op je FTP is 100/).waitFor();
+  await jp.keyboard.press('Escape');
+  console.log('ok  after a workout: the graphs on a time axis, best efforts with a PR, the intervals against target, zones, the map; IF and TSS on a tap');
+
+  // How hard it felt, kept with the ride and shown in the list.
+  await jp.getByRole('radio', { name: '7', exact: true }).click();
+  await jp.getByText('7: erg zwaar.').waitFor();
+  for (let i = 0; i < 20 && (await stored(vo2)).meta.rpe !== 7; i++) await sleep(100);
+  assert.equal((await stored(vo2)).meta.rpe, 7);
+  assert.equal(await jp.getByRole('radio', { name: '7', exact: true }).getAttribute('aria-checked'), 'true');
+  console.log('ok  how hard it felt, 1 to 10, kept with the ride');
+
+  // A hard ride: its best 20 minutes say the FTP is higher. Taken, it is said no more.
+  const ridden = (name, watts, secs, meta = {}) => jp.evaluate(async ([n, w, t, m]) => {
+    const { rides } = await import('/js/store.js');
+    const { Recorder, stats } = await import('/js/engine/recorder.js');
+    const rec = new Recorder({ start: Date.now() - t * 1000, ftp: 250, kg: 72, name: n, ...m });
+    for (let k = 0; k < t; k++) { rec.add({ power: w, cadence: 90, v: 10, d: k * 10 }); rec.samples.at(-1)[0] = k; }
+    await rides.put({ id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, 250) });
+    return rec.meta.start;
+  }, [name, watts, secs, meta]);
+  await at(await ridden('Hard', 300, 1500), { fresh: true });
+  await jp.getByText('Je FTP is waarschijnlijk hoger: 285 W.').waitFor();
+  await jp.getByText('Dat is 95% van je beste 20 minuten in deze rit, 300 W.').waitFor();
+  await jp.getByRole('button', { name: 'Reken voortaan met 285 W' }).click();
+  assert.equal(JSON.parse(await jp.evaluate(() => localStorage.getItem('waaier.me'))).ftp, 285);
+  await jp.getByText(/waarschijnlijk hoger/).waitFor({ state: 'detached' });
+  // A ramp test with stairs skipped gives none: not from its 20 minutes either.
+  await at(await ridden('FTP-test (ramp)', 340, 1300, { test: true, off: 'skip' }));
+  await jp.getByText('Geen FTP uit deze test.').waitFor();
+  assert.equal(await jp.getByRole('button', { name: /^Reken voortaan met/ }).count(), 0);
+  console.log('ok  an FTP to take from a hard 20 minutes; none after a ramp test with stairs skipped');
+
+  // A ramp test ridden as one: its FTP, taken, and then said to be set.
+  await at(await ridden('FTP-test (ramp)', 340, 600, { test: true }));
+  await jp.getByText('Je FTP volgens deze test: 255 W.').waitFor();
+  await jp.getByRole('button', { name: 'Reken voortaan met 255 W' }).click();
+  await jp.getByText('Je FTP staat nu op 255 W.').waitFor();
+  assert.equal(JSON.parse(await jp.evaluate(() => localStorage.getItem('waaier.me'))).map, 340, 'and its best minute');
+  console.log('ok  a ramp test gives its FTP, taken once');
+  assert.deepEqual(j.errors, []);
 } finally {
   await b.close();
   stop();

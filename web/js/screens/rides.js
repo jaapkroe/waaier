@@ -1,16 +1,17 @@
 // After the ride: the numbers, and where they go. And the rides before it.
 import { encode } from '../engine/fit.js';
+import { EFFORTS, against, efforts, ftpFrom, hrTimes, powerRecords, zoneTimes } from '../engine/history.js';
 import { BADGES, earned, ranking, result, streak, update } from '../engine/race.js';
-import { rampFtp } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { net } from '../net.js';
-import { rides } from '../store.js';
+import { myFtp, myMaxHr } from '../session.js';
+import { me, rides } from '../store.js';
 import { sensors } from '../ble/sensors.js';
 import * as endurain from '../endurain.js';
 import { connect, linked, upload } from '../strava.js';
 import { endurainSheet } from './me.js';
-import { JERSEYS, T, btn, fill, fmt, h, note } from '../ui.js';
-import { powerBars } from './graphs.js';
+import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, note, sheet } from '../ui.js';
+import { heights, lineGraph, powerBars, timeAxis, track, zoneBars } from './graphs.js';
 
 const GARMIN = 'https://connect.garmin.com/app/import-data';
 
@@ -82,6 +83,169 @@ const badgeName = b => ({
 })[b];
 const badges = list => h('ul', { class: 'badges' }, list.map(b => h('li', {}, badgeName(b))));
 
+// ---------- the numbers ----------
+
+// A word to tap for what it means: a sheet of a few plain lines.
+const explain = (title, ...lines) => () => sheet(title, () => lines.filter(Boolean).map(l => h('p', {}, l)));
+
+// A number and what it is; one with `about` is tapped for what it means.
+const stat = (v, unit, label, about) => h(about ? 'button' : 'div', { type: about && 'button', class: 'stat' + (about ? ' term' : ''), onclick: about },
+  h('strong', {}, v, unit && h('small', {}, unit)), h('span', {}, label));
+
+const POWER_ZONES = () => [T('Herstel', 'Recovery'), T('Duur', 'Endurance'), 'Tempo', T('Drempel', 'Threshold'), 'VO2max', T('Anaeroob', 'Anaerobic'),
+  'Sprint'].map((x, i) => `${i + 1} ${x}`);
+const HEART_ZONES = () => [T('Herstel', 'Recovery'), T('Duur', 'Endurance'), 'Tempo', T('Drempel', 'Threshold'), T('Maximaal', 'Maximum')]
+  .map((x, i) => `${i + 1} ${x}`);
+const HEART = [ZONES[1], ZONES[2], ZONES[3], ZONES[5], ZONES[6]];
+const effortName = d => (d < 60 ? `${d} s` : `${d / 60} min`);
+// How hard it felt, 1 to 10 (Borg's CR10, as a session RPE).
+const FELT = () => [T('heel licht', 'very easy'), T('licht', 'easy'), T('matig', 'moderate'), T('wat zwaar', 'somewhat hard'), T('zwaar', 'hard'),
+  T('echt zwaar', 'really hard'), T('erg zwaar', 'very hard'), T('heel erg zwaar', 'very, very hard'), T('bijna alles', 'nearly all you had'),
+  T('alles wat je had', 'all you had')];
+
+// What NP, IF and TSS mean, in a few words.
+const NP = () => explain(T('Genormaliseerd vermogen (NP)', 'Normalized power (NP)'),
+  T('Wat de rit van je vroeg, alsof je hem op één vast vermogen had gereden.', 'What the ride asked of you, as if you had ridden it at one steady power.'),
+  T('Wisselend rijden kost meer dan gelijkmatig op hetzelfde gemiddelde. Versnel je en rust je, dan ligt het boven je gemiddelde.',
+    'Riding up and down costs more than riding steady at the same average. Speed up and ease off, and it is above your average.'));
+const IF = (m, est) => explain(T('Intensiteit (IF)', 'Intensity (IF)'),
+  T(`Je genormaliseerd vermogen gedeeld door je ${est}FTP, ${m.ftp} W.`, `Your normalized power divided by your ${est}FTP, ${m.ftp} W.`),
+  T('1,00 is zo hard als je een uur volhoudt. Een rustige rit is rond 0,6, een stevige training rond 0,85, een tijdrit van een uur rond 1,0.',
+    '1.00 is as hard as you can hold for an hour. An easy ride is about 0.6, a firm workout about 0.85, a time trial of an hour about 1.0.'),
+  m.est && T('Je FTP is geschat, dus dit getal ook.', 'Your FTP is estimated, so this number is too.'));
+const TSS = (m, est) => explain(T('Trainingsbelasting (TSS)', 'Training load (TSS)'),
+  T('Hoe zwaar de rit telt: hoe lang, en hoe hard voor jou. Een uur op je FTP is 100.', 'How much the ride counts: how long, and how hard for you. An hour at your FTP is 100.'),
+  T('Onder de 150 ben je de dag erna meestal weer fris; ver daarboven kan het een paar dagen duren.',
+    'Under 150 you are usually fresh again the next day; far above it, it can take a few days.'),
+  T('Bij Mijn ritten tellen ze op tot je fitheid en vermoeidheid.', 'In My rides they add up to your fitness and fatigue.'),
+  m.est && T('Je FTP is geschat, dus dit getal ook.', 'Your FTP is estimated, so this number is too.'));
+
+// Power, the heart and the legs, on one time.
+function graphBoard(ride, est, more) {
+  const { samples, stats: s, meta: m } = ride;
+  const head = (name, text) => h('p', { class: 'hint' }, h('b', {}, name), ' · ', text);
+  return h('div', { class: 'board' },
+    head(T('Vermogen', 'Power'), T(`gemiddeld ${s.power} W, hoogste ${s.maxPower} W`, `average ${s.power} W, highest ${s.maxPower} W`)),
+    powerBars(samples.map(x => x[1]), m.ftp || 200),
+    s.hr > 0 && [head(T('Hartslag', 'Heart rate'), T(`gemiddeld ${s.hr}, hoogste ${s.maxHr}`, `average ${s.hr}, highest ${s.maxHr}`)),
+      lineGraph(samples.map(x => x[3]), 'heart')],
+    s.cadence > 0 && [head(T('Trapfrequentie', 'Cadence'), T(`gemiddeld ${s.cadence} rpm`, `average ${s.cadence} rpm`)), lineGraph(samples.map(x => x[2]), 'spin')],
+    timeAxis(samples.length),
+    h('p', { class: 'hint' }, T(`Over de gereden tijd. De streepjes zijn je ${est}FTP, ${m.ftp} W; de kleur is de zone.`,
+      `Over the time ridden. The dashes are your ${est}FTP, ${m.ftp} W; the colour is the zone.`),
+    more && T(' Doe de FTP-test bij Trainingen, of zet je eigen FTP bij Instellingen.', ' Do the FTP test in Workouts, or set your own FTP in Settings.')));
+}
+
+// The FTP this ride speaks for, to take; or why a test gives none.
+function ftpBoard(ride) {
+  const { meta: m, stats: s } = ride;
+  const x = ftpFrom(ride, myFtp());
+  const take = x && (me.ftp === x.ftp ? h('p', {}, T(`Je FTP staat nu op ${x.ftp} W.`, `Your FTP is now ${x.ftp} W.`))
+    : btn(T(`Reken voortaan met ${x.ftp} W`, `Use ${x.ftp} W from now on`), () => {
+      changeMe(x.by === 'ramp' ? { ftp: x.ftp, map: s.best60 } : { ftp: x.ftp });
+      note(T('Aangepast.', 'Changed.'));
+    }, { cls: 'go' }));
+  // The FTP, and the best minute it comes from: work above FTP leans on it.
+  if (x?.by === 'ramp') {
+    return h('div', { class: 'board alert' }, h('p', {},
+      h('b', {}, T(`Je FTP volgens deze test: ${x.ftp} W. `, `Your FTP by this test: ${x.ftp} W. `)),
+      T('Dat is 75% van je beste minuut.', 'That is 75% of your best minute.'),
+      m.top && T(' Je hebt de hele test uitgereden, dus hij is minstens zo hoog. Doe hem nog eens met deze FTP.',
+        ' You rode the whole test, so it is at least this high. Do it again with this FTP.')), take);
+  }
+  if (x) {
+    return h('div', { class: 'board alert' }, h('p', {},
+      h('b', {}, T(`Je FTP is waarschijnlijk hoger: ${x.ftp} W. `, `Your FTP is probably higher: ${x.ftp} W. `)),
+      T(`Dat is 95% van je beste 20 minuten in deze rit, ${x.best} W. `, `That is 95% of your best 20 minutes in this ride, ${x.best} W. `),
+      me.ftp ? T(`Je FTP staat op ${myFtp()} W.`, `Your FTP is set at ${myFtp()} W.`) : T(`Je FTP is geschat op ${myFtp()} W.`, `Your FTP is estimated at ${myFtp()} W.`)),
+    take);
+  }
+  // A ramp test: no FTP, unless it was ridden as one, and then why.
+  const off = m.test && {
+    skip: T('Er zijn stappen overgeslagen. De rekenregel klopt alleen als je de warming-up en elke trap rijdt.',
+      'Steps were skipped. The rule only holds when you ride the warm-up and every stair.'),
+    level: T('De zwaarte stond niet op 100%, dus de trappen waren niet die van de test.', 'The level was not at 100%, so the stairs were not those of the test.'),
+    hr: T('Een hartslagplafond hield je watts tegen.', 'A heart rate ceiling held your watts back.'),
+    changed: T('In deze versie van de test zijn de trappen veranderd. Alleen de warming-up en het uitrijden mogen anders.',
+      'In this version of the test the stairs were changed. Only the warm-up and the cool-down may differ.'),
+    short: T('Je stopte voordat de trappen echt begonnen. De rekenregel heeft er minstens vier nodig.',
+      'You stopped before the stairs really began. The rule needs at least four of them.'),
+  }[m.off];
+  return off ? h('div', { class: 'board alert' }, h('p', {}, h('b', {}, T('Geen FTP uit deze test. ', 'No FTP from this test. ')), off)) : null;
+}
+
+// The best of each effort; PR: more than in any ride before it.
+function effortBoard(ride, before) {
+  const e = efforts(ride);
+  const kg = ride.meta.kg;
+  const list = EFFORTS.filter(d => e[d] > 0);
+  if (!list.length) return null;
+  return h('div', { class: 'board' }, h('h2', {}, T('Je beste vermogens', 'Your best powers')),
+    h('ul', { class: 'times' }, list.map(d => h('li', {}, h('span', { class: 'grow' }, effortName(d)),
+      h('span', { class: 'nums' }, `${e[d]} W`), kg > 0 && h('small', {}, `${fmt.num(e[d] / kg, 1)} W/kg`),
+      before?.[d] && (e[d] > before[d].watts ? h('em', {}, 'PR!') : h('small', {}, `record ${before[d].watts} W`))))),
+    h('p', { class: 'hint' }, T('Het hoogste gemiddelde over zo lang in deze rit. PR: meer dan ooit op dit apparaat.',
+      'The highest average over that long in this ride. PR: more than ever on this device.')));
+}
+
+// The intervals against their target, as they were counted on the bike.
+function repBoard(ride) {
+  const reps = ride.meta.reps || [];
+  const list = against(ride.samples, reps);
+  if (!list.length) return null;
+  const how = x => (!x.aim ? T('alles', 'all out') : x.state === 'good' ? T('op doel', 'on target')
+    : `${x.watts > x.aim ? '+' : '−'}${Math.abs(x.watts - x.aim)} W`);
+  return h('div', { class: 'board' }, h('h2', {}, T('Intervallen', 'Intervals')),
+    h('ol', { class: 'places reps' }, list.map(x => h('li', {}, h('span', { class: 'n' }, x.n),
+      h('span', { class: 'grow' }, h('b', {}, `${x.watts} W`), h('small', {}, [fmt.time(x.secs), x.aim && T(`doel ${x.aim} W`, `target ${x.aim} W`),
+        x.hr && `♡ ${x.hr}`, x.cadence && `${x.cadence} rpm`].filter(Boolean).join(' · '))),
+      h('span', { class: 'nums ' + x.state }, how(x))))),
+    h('p', { class: 'hint' }, list.length < reps.length ? T(`${list.length} van de ${reps.length} gereden. `, `${list.length} of the ${reps.length} ridden. `) : '',
+      T('Je gemiddelde in elk interval, tegen het doel dat je toen had. Op doel: hooguit 5% ernaast, of 8 W als dat meer is.',
+        'Your average in each interval, against the target you had then. On target: at most 5% off, or 8 W if that is more.')));
+}
+
+// The time in each zone, of power and of the heart.
+function zoneBoard(ride, est) {
+  const { samples, meta: m, stats: s } = ride;
+  // A ride kept before it had them: the heart as it is known now.
+  const heart = m.maxhr ? { max: m.maxhr, lthr: m.lthr || 0 } : { max: myMaxHr(), lthr: me.lthr || 0 };
+  const guessed = m.maxhr ? m.hrEst : !me.maxhr;
+  return h('div', { class: 'board' }, h('h2', {}, T('Tijd per zone', 'Time in each zone')),
+    zoneBars(zoneTimes(samples, m.ftp), POWER_ZONES(), ZONES.slice(1)),
+    h('p', { class: 'hint' }, T(`Zones van je ${est}FTP, ${m.ftp} W.`, `Zones of your ${est}FTP, ${m.ftp} W.`)),
+    s.hr > 0 && [h('h3', {}, T('Hartslag', 'Heart rate')), zoneBars(hrTimes(samples, heart), HEART_ZONES(), HEART),
+      h('p', { class: 'hint' }, heart.lthr ? T(`Zones van je drempelhartslag, ${heart.lthr}.`, `Zones of your threshold heart rate, ${heart.lthr}.`)
+        : guessed ? T(`Zones van je geschatte maximale hartslag, ${heart.max}. Vul hem in bij Instellingen.`,
+          `Zones of your estimated maximum heart rate, ${heart.max}. Fill it in in Settings.`)
+          : T(`Zones van je maximale hartslag, ${heart.max}.`, `Zones of your maximum heart rate, ${heart.max}.`))]);
+}
+
+// Where the road went, from above, and its heights.
+function roadBoard(ride) {
+  const map = track(ride.samples);
+  if (!map) return null;
+  const e = ride.samples.filter(x => x[6] != null).map(x => x[8]);
+  const [lo, hi] = [Math.round(Math.min(...e)), Math.round(Math.max(...e))];
+  return h('div', { class: 'board' }, h('h2', {}, T('Waar je reed', 'Where you rode')), map, heights(ride.samples),
+    h('p', { class: 'hint' }, T(`Groen is de start. Van ${fmt.num(lo)} tot ${fmt.num(hi)} m hoog, ${fmt.num(ride.stats.up)} m geklommen.`,
+      `Green is the start. From ${fmt.num(lo)} to ${fmt.num(hi)} m high, ${fmt.num(ride.stats.up)} m climbed.`)));
+}
+
+// How hard it felt, kept with the ride.
+function feltBoard(ride, redraw) {
+  const v = ride.meta.rpe;
+  return h('div', { class: 'board' }, h('h2', {}, T('Hoe zwaar voelde het?', 'How hard did it feel?')),
+    h('div', { class: 'rpe' }, choice(T('Hoe zwaar het voelde, van 1 tot 10', 'How hard it felt, from 1 to 10'),
+      Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]), v, async x => {
+        ride.meta.rpe = x;
+        redraw();
+        await rides.put(ride).catch(() => note(T('Bewaren lukt niet.', 'Saving failed.'), { kind: 'bad' }));
+      })),
+    h('p', { class: 'hint' }, v ? `${v}: ${FELT()[v - 1]}. ` : T('1 is heel licht, 10 is alles wat je had. ', '1 is very easy, 10 is all you had. '),
+      T('Voor jezelf, bewaard bij deze rit.', 'For yourself, kept with this ride.')));
+}
+
 export function summary(app, { ride, fresh }) {
   const el = h('section', { class: 'page' });
   const s = ride.stats;
@@ -93,28 +257,17 @@ export function summary(app, { ride, fresh }) {
     const x = m.race && r && m.code && m.code === net.code && r.ride === m.race.ride && update(m.race, r.riders);
     if (x) { m.race = x; rides.put(ride).catch(() => {}); }
   };
-  // What this ride earned, and the weeks in a row.
+  // What this ride earned, the weeks in a row, and the best powers before it.
   let won = [];
   let weeks = 0;
+  let before = null;
   rides.all().then(all => {
     const got = earned(all);
     won = BADGES.filter(b => got[b] === ride.id);
     weeks = streak(all.map(r => r.id));
-    if (won.length || weeks > 1) refresh();
+    before = powerRecords(all, ride.id);
+    refresh();
   }).catch(() => {});
-  const stat = (v, unit, label) => h('div', { class: 'stat' }, h('strong', {}, v, unit && h('small', {}, unit)), h('span', {}, label));
-  // A ramp test: its FTP, unless it was not ridden as one, and then why.
-  const ftp = m.test && !m.off && s.best60 ? rampFtp(s.best60) : 0;
-  const off = m.test && {
-    skip: T('Er zijn stappen overgeslagen. De rekenregel klopt alleen als je de warming-up en elke trap rijdt.',
-      'Steps were skipped. The rule only holds when you ride the warm-up and every stair.'),
-    level: T('De zwaarte stond niet op 100%, dus de trappen waren niet die van de test.', 'The level was not at 100%, so the stairs were not those of the test.'),
-    hr: T('Een hartslagplafond hield je watts tegen.', 'A heart rate ceiling held your watts back.'),
-    changed: T('In deze versie van de test zijn de trappen veranderd. Alleen de warming-up en het uitrijden mogen anders.',
-      'In this version of the test the stairs were changed. Only the warm-up and the cool-down may differ.'),
-    short: T('Je stopte voordat de trappen echt begonnen. De rekenregel heeft er minstens vier nodig.',
-      'You stopped before the stairs really began. The rule needs at least four of them.'),
-  }[m.off];
   const est = m.est ? T('geschatte ', 'estimated ') : '';
 
   const strava = async () => {
@@ -202,22 +355,17 @@ export function summary(app, { ride, fresh }) {
       raceBoard(m.race), stretchBoard(m.race), timesBoard(m),
       (won.length > 0 || (fresh && weeks > 1)) && h('div', { class: 'board' }, h('h2', {}, T('Verdiend', 'Earned')), won.length > 0 && badges(won),
         fresh && weeks > 1 && h('p', {}, T(`Je rijdt nu ${weeks} weken op rij.`, `You have ridden ${weeks} weeks in a row.`))),
-      h('div', { class: 'board' }, powerBars(ride.samples.map(x => x[1]), m.ftp || 200),
-        h('p', { class: 'hint' }, T(`Vermogen. De lijn is je ${est}FTP, ${m.ftp} W.`, `Power. The line is your ${est}FTP, ${m.ftp} W.`),
-        m.est && !ftp && T(' Doe de FTP-test bij Trainingen, of zet je eigen FTP bij Instellingen.', ' Do the FTP test in Workouts, or set your own FTP in Settings.'))),
-      // The FTP, and the best minute it comes from: work above FTP leans on it.
-      ftp > 0 && h('div', { class: 'board alert' }, h('p', {},
-        h('b', {}, T(`Je FTP volgens deze test: ${ftp} W. `, `Your FTP by this test: ${ftp} W. `)),
-        T('Dat is 75% van je beste minuut.', 'That is 75% of your best minute.'),
-        m.top && T(' Je hebt de hele test uitgereden, dus hij is minstens zo hoog. Doe hem nog eens met deze FTP.',
-          ' You rode the whole test, so it is at least this high. Do it again with this FTP.')),
-        btn(T(`Reken voortaan met ${ftp} W`, `Use ${ftp} W from now on`), () => { changeMe({ ftp, map: s.best60 }); note(T('Aangepast.', 'Changed.')); }, { cls: 'go' })),
-      off && h('div', { class: 'board alert' }, h('p', {}, h('b', {}, T('Geen FTP uit deze test. ', 'No FTP from this test. ')), off)),
+      feltBoard(ride, refresh),
+      graphBoard(ride, est, m.est && !me.ftp && !ftpFrom(ride, myFtp())),
+      ftpBoard(ride),
       h('div', { class: 'stats' },
-        stat(s.np, 'W', T('genormaliseerd', 'normalized')), stat(fmt.pct(s.if), '', T(`van je ${est}FTP`, `of your ${est}FTP`)),
-          stat(s.tss, '', T('trainingsbelasting (TSS)', 'training load (TSS)')), stat(s.kj, 'kJ', T('arbeid', 'work')),
-        s.hr > 0 && stat(s.hr, 'bpm', T('hartslag', 'heart rate')), s.cadence > 0 && stat(s.cadence, 'rpm', T('trapfrequentie', 'cadence')),
-          s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
+        stat(s.np, 'W', T('genormaliseerd (NP)', 'normalized (NP)'), NP()), stat(fmt.num(s.if, 2), '', T('intensiteit (IF)', 'intensity (IF)'), IF(m, est)),
+        stat(s.tss, '', T('belasting (TSS)', 'load (TSS)'), TSS(m, est)), stat(s.kj, 'kJ', T('arbeid', 'work')),
+        s.hr > 0 && stat(s.hr, 'bpm', T(`hartslag, hoogste ${s.maxHr}`, `heart rate, highest ${s.maxHr}`)),
+        s.cadence > 0 && stat(s.cadence, 'rpm', T('trapfrequentie', 'cadence')),
+        s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
+      h('p', { class: 'hint' }, T('Tik op NP, IF of TSS voor wat het betekent.', 'Tap NP, IF or TSS for what it means.')),
+      effortBoard(ride, before), repBoard(ride), zoneBoard(ride, est), roadBoard(ride),
       h('div', { class: 'send' },
         app.config.strava && (ride.strava ? h('p', { class: 'done' }, T('Op Strava gezet', 'On Strava'))
           : btn(sending || (linked() ? T('Zet op Strava', 'Send to Strava') : T('Koppel Strava', 'Connect Strava')), strava,

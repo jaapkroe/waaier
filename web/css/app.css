@@ -227,6 +227,33 @@ a.btn { text-decoration: none; }
 .badges { flex-direction: row; flex-wrap: wrap; }
 .badges li { padding: 5px 12px 3px; border-radius: 16px; background: var(--lead); font-weight: 700; font-size: 15px; }
 .empty { padding: 40px 10px; text-align: center; font-size: 19px; }
+/* The numbers of a ride: graphs on one time, zones, the road from above,
+   how it felt; a word with dots under it is tapped for what it means. */
+.stat.term span { text-decoration: underline dotted 2px #8aa0ac; text-underline-offset: 4px; }
+.graph.trace { height: 56px; }
+.graph.trace path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.graph.heart path { stroke: #db3a34; }
+.graph.spin path { stroke: #1f6feb; }
+.axis { position: relative; height: 20px; font-size: 14px; color: var(--soft); }
+.axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.axis span:first-child { transform: none; }
+.zones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.zones li { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 15px; }
+.zones .name { flex: 0 0 6.6em; overflow-wrap: anywhere; }
+.zones .share { flex: 1; height: 14px; border-radius: 3px; background: var(--sky); overflow: hidden; }
+.zones .share i { display: block; height: 100%; }
+.zones .nums { min-width: 3.6em; text-align: right; }
+.zones small { min-width: 2.6em; text-align: right; font-size: 14px; }
+.map { display: block; width: 100%; height: 220px; border-radius: 8px; background: #f4f9fb; }
+.map polyline, .map path { fill: none; stroke: var(--path); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.map .rim { stroke: #fff; stroke-width: 8; }
+.map .start, .map .end { stroke-width: 16; }
+.map .start { stroke: var(--go); }
+.map .end { stroke: var(--ink); }
+.reps .good { color: var(--go-dark); }
+.reps .far { color: var(--bad); }
+.rpe .choice { gap: 6px; }
+.rpe .choice button { min-width: 48px; padding: 6px 4px; }
 
 /* ---------- the ride ---------- */
 /* The picture fills the screen at every size; the riders, the numbers and

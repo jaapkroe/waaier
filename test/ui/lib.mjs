@@ -40,3 +40,42 @@ export async function demo(page) {
 export const legs = (page, watts) => page.evaluate(async w => { (await import('/js/ble/sensors.js')).sensors.demo.watts = w; }, watts);
 export const peek = (page, fn) => page.evaluate(`(async () => { const { app } = await import('/js/main.js'); const { net } = await import('/js/net.js'); const { call } = await import('/js/call.js'); return (${fn})(app, net, call); })()`);
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Rides on the device as if ridden: ten weeks of them, the FTP going up from
+// a guess, and just now a VO2max workout on the Posbank, its last interval
+// under target, with heart rate, cadence and the map. A record of a road too.
+export const pastRides = page => page.evaluate(async () => {
+  const { rides, store } = await import('/js/store.js');
+  const { Recorder, stats } = await import('/js/engine/recorder.js');
+  const { unpack, spot } = await import('/js/engine/route.js');
+  const W = await import('/js/engine/workout.js');
+  const DAY = 864e5;
+  const keep = rec => rides.put({ id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, rec.meta.ftp) });
+  for (let k = 0; k < 24; k++) {
+    const ftp = k < 6 ? 180 : k < 14 ? 220 : 250;
+    const rec = new Recorder({ start: Date.now() - (70 - k * 3) * DAY, ftp, est: k < 6, kg: 72, name: k % 3 ? 'Rustig samen' : 'Sweetspot 3×10', maxhr: 188 });
+    for (let t = 0; t < 1800 + (k % 4) * 600; t++) {
+      rec.add({ power: Math.round(ftp * (0.6 + 0.3 * Math.sin(t / 300) ** 2)) + (t % 997 < 5 ? 400 : 0), cadence: 88, hr: 130, v: 8, d: t * 8 });
+      rec.samples.at(-1)[0] = t;
+    }
+    await keep(rec);
+  }
+  const road = unpack((await (await fetch('/routes.json')).json()).find(x => x.id === 'posbank'));
+  const w = W.WORKOUTS.find(x => x.id === 'vo2');
+  const rec = new Recorder({ start: Date.now() - 3600e3, ftp: 250, kg: 72, name: 'VO2max 5×3', road: road.name, maxhr: 188, lthr: 0, reps: W.intervals(w) });
+  let [d, t] = [0, 0];
+  w.steps.forEach((st, i) => {
+    for (let k = 0; k < st.s; k++, t++) {
+      const p = Array.isArray(st.p) ? st.p[0] + ((st.p[1] - st.p[0]) * k) / st.s : st.p;
+      const aim = W.watts(250, p);
+      const power = Math.max(0, aim + Math.round(Math.sin(t / 7) * 6) - (i === 9 ? 30 : 0));
+      d += 5 + power / 60;
+      const at = spot(road, d);
+      rec.add({ power, cadence: 85 + (t % 10), hr: Math.round(100 + p * 60 + Math.min(20, k / 6)), v: 5 + power / 60, d, lat: at.lat, lon: at.lon, ele: at.ele, aim, step: i });
+      rec.samples.at(-1)[0] = t;
+    }
+  });
+  await keep(rec);
+  store.set('records', { posbank: { secs: 1500, at: Date.now() - 9 * DAY }, 'posbank:k1': { secs: 400, at: Date.now() - 9 * DAY } });
+  return rec.meta.start;
+});

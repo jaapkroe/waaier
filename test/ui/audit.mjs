@@ -2,7 +2,7 @@
 // of at least 4.5 (3 for large text), nothing cut off or wider than the
 // screen, and buttons with names. node test/ui/audit.mjs [folder]
 import { mkdirSync } from 'node:fs';
-import { demo, launch, rider, serve, sleep } from './lib.mjs';
+import { demo, launch, pastRides, rider, serve, sleep } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -111,6 +111,12 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   });
   await tap('Stop', { exact: true }); await tap(/Stop en bewaar/); await page.locator('.places').first().waitFor(); await page.locator('.badges').waitFor(); await see('summary-race');
   await tap('Terug'); await tap(/Mijn ritten/); await page.locator('.badges').waitFor(); await see('rides-race'); await tap('Terug');
+  // The numbers of a workout, and a word explained.
+  const vo2 = await pastRides(page);
+  await page.evaluate(async id => { const { rides } = await import('/js/store.js'); (await import('/js/main.js')).app.go('summary', { ride: await rides.get(id) }); }, vo2);
+  await page.locator('svg.map').waitFor(); await see('summary-workout');
+  await tap(/belasting \(TSS\)/); await see('explain'); await page.keyboard.press('Escape');
+  await tap('Terug'); await tap('Terug');
   await tap(/Samen rijden/); await page.waitForSelector('.code');
   const code = (await page.textContent('.code')).trim();
   const friends = [];
