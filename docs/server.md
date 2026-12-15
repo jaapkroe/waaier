@@ -537,6 +537,14 @@ listens (`127.0.0.1:8111`); `-web`, serve the app from that folder instead
 of the one built in; `-games`, the folder of the game log; `-healthcheck`,
 ask the running server whether it is well, and exit.
 
+**Packed for the way.** To a browser that takes gzip (`Accept-Encoding`),
+the server sends text packed: the pages, the code, the styles, the SVG,
+the manifest, `routes.json`, and the JSON of `/api`, to a third or less.
+Each such answer says `Vary: Accept-Encoding`, and a packed one has a weak
+ETag (`W/"<version>"`): the same file, other bytes. Not packed: what is
+under 1 KB, what is packed already (the worlds, gzip inside; the pictures;
+the fonts), a part of a file (`Range`), and the websocket.
+
 ## Game log
 
 With `-games DIR` (the podman unit sets it: the volume `waaier-games`,
