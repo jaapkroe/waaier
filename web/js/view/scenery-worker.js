@@ -1,6 +1,6 @@
 // Builds the world of a route (engine/scenery.js) away from the ride, which
 // keeps going meanwhile. Once, at the start: then it is only drawn.
-// In: {url, route, detail}. Out: {progress: {stage, at, to}} as it goes (at
+// In: {url, route, detail, sky}. Out: {progress: {stage, at, to}} as it goes (at
 // and to: how far of all, 0..1, as the stage begins and once it is done),
 // then the meshes, their buffers handed over, or {error}.
 import { STAGES, build, decode } from '../engine/scenery.js';
@@ -36,7 +36,7 @@ async function download(url) {
   return all.buffer;
 }
 
-self.onmessage = async ({ data: { url, route, detail } }) => {
+self.onmessage = async ({ data: { url, route, detail, sky } }) => {
   try {
     const t0 = performance.now();
     const packed = await download(url);
@@ -48,7 +48,7 @@ self.onmessage = async ({ data: { url, route, detail } }) => {
     const kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180);
     const x = (route.lon[0] - world.lon0) * kx, y = (route.lat[0] - world.lat0) * 111195.08;
     if (!world.near.inside(x, y)) throw new Error('the route is not in this world');
-    const out = build(world, route, { detail, step: k => tell(k, ...SPANS[k]) });
+    const out = build(world, route, { detail, sky, step: k => tell(k, ...SPANS[k]) });
     tell('upload', UPLOAD, 1);
     out.stats.load = Math.round(t1 - t0);
     out.stats.ms = Math.round(performance.now() - t1);
