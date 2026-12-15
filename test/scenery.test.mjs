@@ -113,17 +113,19 @@ function inBlocks(s, id) {
 
 // The ground is cut to the road: as high, and never through it, also in a
 // hairpin, off m either side of the middle. Water keeps its own height,
-// under a bridge.
+// under a bridge, and in a hairpin the leg above hangs over the ground kept
+// under the one below (the Stelvio has 44 of them).
 const WET = new Set([8, 9]); // water and sea, as scenery.js numbers its classes
 function cutTo(s, { world, route }, id, off = 3) {
   const g = new S.Grid(s.ground, s.ground.data), place = S.placer(route, s.lat0, s.lon0);
+  const bends = S.hairpins(route).map(b => b.d);
   let close = 0, all = 0;
   for (let d = 0; d < route.total; d += 5) {
     const p = place(d);
     for (const o of [-off, 0, off]) {
       const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = g.at(x, y);
       assert.ok(z <= p.z + 0.08, `${id}: the ground through the road (drawn 0.1 m up) at ${d} m: ${(z - p.z).toFixed(2)} m`);
-      if (WET.has(world.cls.nearest(x, y))) continue;
+      if (WET.has(world.cls.nearest(x, y)) || bends.some(b => Math.abs(b - d) < 120)) continue;
       all++;
       if (z > p.z - 1) close++;
     }
@@ -132,7 +134,9 @@ function cutTo(s, { world, route }, id, off = 3) {
 }
 
 // No house stands on the road, though the map has some a few metres off:
-// nothing within `by` m of its middle stands higher than the road.
+// nothing within `by` m of its middle stands higher than the road. Few are
+// left out: one in 50, or one where there are few (the Hotel Belvédère on
+// the Furka, with the road round it in a hairpin).
 function noHouseOn(s, route, id, by = 3.5) {
   const place = S.placer(route, s.lat0, s.lon0);
   const cells = new Map();
@@ -147,7 +151,7 @@ function noHouseOn(s, route, id, by = 3.5) {
       assert.ok(Math.hypot(p.x - x, p.y - y) >= by || z <= p.z + 0.5, `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
     }
   }
-  assert.ok(s.stats.houses.left < s.stats.houses.kept / 50, `${id}: ${JSON.stringify(s.stats.houses)}`);
+  assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 50), `${id}: ${JSON.stringify(s.stats.houses)}`);
 }
 
 test('the Alpe world: under its route, in blocks, cut to the road, no house on it', () => {

@@ -37,7 +37,7 @@ const GROVE = 400;
 const SUN = (() => { const s = [-0.35, -0.55, 0.75]; const n = Math.hypot(...s); return s.map(v => v / n); })();
 const AMB = 0.62;     // the light in the shade
 
-const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH] = [...Array(18).keys()];
+const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
 
 const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -64,7 +64,7 @@ const GROUND = {
   [ROCK]: ['#a29d95', '#b9b4aa', 1], [TOWN]: ['#b5cf98', '#c9d1b0', 1], [PAVED]: ['#c9c6be', '#c9c6be', 0],
   [WATER]: ['#79b6d8', '#79b6d8', 0], [SEA]: ['#5d9cc6', '#6eaad0', 1], [SNOW]: ['#f3f6f9', '#f3f6f9', 0],
   [WET]: ['#9cc4a4', '#9cc4a4', 0], [ORCHARD]: ['#b7d58a', '#b7d58a', 0], [SCRUB]: ['#8fa86c', '#a1b57c', 1],
-  [CEMETERY]: ['#97bf7f', '#a9c98e', 0.5], [PITCH]: ['#7fbf5f', '#8cc96b', 0.3],
+  [CEMETERY]: ['#97bf7f', '#a9c98e', 0.5], [PITCH]: ['#7fbf5f', '#8cc96b', 0.3], [VINEYARD]: ['#9fae66', '#b8a77c', 1],
 };
 for (const k in GROUND) GROUND[k] = [hex(GROUND[k][0]), hex(GROUND[k][1]), GROUND[k][2]];
 const FIELDS = ['#e3d28f', '#a8cf7e', '#c8d98a', '#b6d38c', '#d9c27c'].map(hex);
@@ -76,20 +76,49 @@ function paint(acc, k, n, wt, own = GROUND) {
   for (let i = 0; i < 3; i++) acc[i] += (a[i] + (b[i] - a[i]) * t) * wt;
 }
 
-// How a place looks: walls, roofs, the road and paths.
+// How a place looks: walls, roofs, the road and paths, the road's cobbles
+// and gravel; `hill`: a mountain road (grey paths, stone walls where the
+// land falls away); `leaf`: the colours of its trees, where they differ.
 const STYLE = {
-  nl: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: '#c65d49', road: '#7d8188', verge: '#d9dfcf' },
-  marl: { walls: ['#e6d5a2', '#dccb93', '#efe3bd', '#d9c48a', '#c7876a'], roofs: ['#4f5560', '#5a5c66', '#6b4f44'], path: '#c65d49', road: '#7a7e86', verge: '#d9dfcf' },
-  alps: { walls: ['#efe8da', '#e5dccb', '#d9cbb2', '#f4efe4', '#c9b79a'], roofs: ['#5e6066', '#6c6e75', '#80664f'], path: '#8a8d93', road: '#7c7f86', verge: '#b9b2a2' },
+  nl: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: '#c65d49', road: '#7d8188', verge: '#d9dfcf',
+    cobble: '#9a6552' },
+  marl: { walls: ['#e6d5a2', '#dccb93', '#efe3bd', '#d9c48a', '#c7876a'], roofs: ['#4f5560', '#5a5c66', '#6b4f44'], path: '#c65d49', road: '#7a7e86', verge: '#d9dfcf',
+    cobble: '#9a6552' },
+  alps: { walls: ['#efe8da', '#e5dccb', '#d9cbb2', '#f4efe4', '#c9b79a'], roofs: ['#5e6066', '#6c6e75', '#80664f'], path: '#8a8d93', road: '#7c7f86', verge: '#b9b2a2',
+    hill: true },
   // Rendered walls in pale colours, roofs of red-brown tiles.
   vosges: { walls: ['#eee5d3', '#e7d6bb', '#f3ecdc', '#dcc7a6', '#e6d3c3'], roofs: ['#9b4b36', '#8a4232', '#6f5a51', '#5e6066'], path: '#8a8d93',
-    road: '#7c7f86', verge: '#b9b2a2' },
+    road: '#7c7f86', verge: '#b9b2a2', hill: true },
   // Dutch, by the sea: its scrub is dune grass and buckthorn, not heather in
   // bloom; its bare ground sand, not rock.
   coast: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: '#c65d49', road: '#7d8188', verge: '#d9dfcf',
-    ground: { [HEATH]: ['#a9b489', '#bcc095', 1], [SCRUB]: ['#a3ad80', '#b4b98e', 1], [ROCK]: ['#d3caa9', '#ddd5b8', 1] } },
+    cobble: '#9a6552', ground: { [HEATH]: ['#a9b489', '#bcc095', 1], [SCRUB]: ['#a3ad80', '#b4b98e', 1], [ROCK]: ['#d3caa9', '#ddd5b8', 1] } },
+  // Flanders and the north of France: dark red brick, roofs of red pantiles
+  // and grey slate, setts of grey-brown stone.
+  flemish: { walls: ['#8f4a3a', '#9c5442', '#7d4235', '#a8614c', '#e4ddcf'], roofs: ['#a4482f', '#5a5c66', '#8d3f2c', '#4a4d57'], path: '#a65a48', road: '#7d8188',
+    verge: '#d6dccb', cobble: '#7f786c' },
+  // The Meuse in Wallonia: grey limestone and sandstone, blue-grey slate.
+  meuse: { walls: ['#b9b2a4', '#a8a194', '#c7bfae', '#9d968a', '#e2dbcc'], roofs: ['#4b5058', '#555a63', '#43474f'], path: '#a65a48', road: '#7a7e86',
+    verge: '#d3d9c8', cobble: '#7f786c' },
+  // The Mediterranean (Provence, Mallorca, Tuscany, Asturias): stone and
+  // render in ochre and cream, roofs of terracotta; pale limestone, dark
+  // holm oaks and pines, cypresses, grey-green olives; roads of white gravel.
+  med: { walls: ['#e8d9b8', '#d9c39a', '#cdb48a', '#efe4cc', '#c9a77c'], roofs: ['#b8653f', '#a85a38', '#c47a4f', '#9b5236'], path: '#8a8d93', road: '#7c7f86',
+    verge: '#cfc7a9', cobble: '#8c8478', gravel: '#ddd3bd', hill: true,
+    ground: { [ROCK]: ['#d8d2c4', '#e6e1d5', 1], [SCRUB]: ['#9da36c', '#b0ad80', 1], [SAND]: ['#e6d9b4', '#e6d9b4', 0] },
+    leaf: { broad: ['#4d7443', '#577d4b', '#46693d'], pine: ['#4a6e45', '#557a4c'], poplar: ['#2f5236', '#365a3c'], fruit: ['#8a9a6c', '#97a678'] } },
+  // The Alps of Tyrol, Switzerland and Slovenia, and the Black Forest: white
+  // render below and dark wood above, wide roofs of grey and brown, wooden
+  // balconies; cobbles of grey stone.
+  tyrol: { walls: ['#f1ece2', '#e9e2d4', '#8a6448', '#f4f0e8', '#7a5638'], roofs: ['#5b5e66', '#6e5546', '#4f5259', '#7b5a43'], path: '#8a8d93', road: '#7c7f86',
+    verge: '#b7b3a0', cobble: '#88847c', hill: true },
+  // The Moselle: half-timbered houses, white between dark beams, roofs of
+  // slate; vineyards on the slopes.
+  mosel: { walls: ['#f0ebe0', '#e8dfcc', '#e3d6bf', '#d9c9ad', '#c8b8a0'], roofs: ['#3f444c', '#474c55', '#3a3e45'], path: '#a65a48', road: '#7d8188',
+    verge: '#d3d9c8', cobble: '#7f786c', timber: true },
 };
 for (const s of Object.values(STYLE)) for (const k in s.ground || {}) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
+export const STYLES = Object.keys(STYLE);
 
 // ---------- the packed data ----------
 
@@ -178,13 +207,18 @@ class Many {
 
 // How wide the route's own road is, and how it is marked.
 // Mountains: grey roads, no red cycle paths; walls where the land falls away.
-const MOUNTAINS = new Set(['alps', 'vosges']);
+const MOUNTAINS = new Set(Object.keys(STYLE).filter(k => STYLE[k].hill));
 
 function roadOf([k, surf], style) {
   const S = STYLE[style], hill = MOUNTAINS.has(style);
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass/.test(surf);
+  // Setts, cobbles and clinkers, and a road of gravel: their own colour, no lines.
+  if (k !== 'track' && (surf === 'paving_stones' || (loose && k !== 'path' && k !== 'footway'))) {
+    const q = roadOf([k, null], style);
+    return { ...q, colour: surf === 'paving_stones' ? S.cobble || '#7f786c' : S.gravel || '#c9b48a', mid: false, edge: false };
+  }
   if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mid: true, edge: false };
-  if (k === 'track') return { w: 3, colour: loose ? '#bfa983' : '#8b8e93', mid: false, edge: false };
+  if (k === 'track') return { w: 3, colour: surf === 'paving_stones' ? S.cobble || '#7f786c' : loose ? S.gravel || '#bfa983' : '#8b8e93', mid: false, edge: false };
   if (k === 'primary' || k === 'trunk') return { w: 7, colour: S.road, mid: true, edge: true };
   if (k === 'secondary') return { w: 6.4, colour: S.road, mid: true, edge: true };
   if (k === 'tertiary') return { w: 5.8, colour: S.road, mid: true, edge: true };
@@ -1692,6 +1726,7 @@ export function build(world, route, { detail = 1, step } = {}) {
     fruit: ['#6ea85c', '#7db368', '#689f55'], bush: ['#557f45', '#628c4f', '#6b9150', '#4d7440'],
   };
   for (const k in LEAF) LEAF[k] = LEAF[k].map(hex);
+  for (const k in S.leaf || {}) LEAF[k] = S.leaf[k].map(hex);
   const GROWN = { broad: 11, pine: 15, fir: 21, poplar: 21, birch: 12, willow: 6.5, fruit: 5, bush: 1.8 };
   let treeCount = 0;
   const plant = (x, y, kind, size, seed) => {
@@ -1713,11 +1748,19 @@ export function build(world, route, { detail = 1, step } = {}) {
     grow(b, x + size * 0.4, y + size * 0.4, z + size);
     treeCount++;
   };
-  const lowland = style === 'nl' || style === 'coast' || style === 'marl';
+  const lowland = style === 'nl' || style === 'coast' || style === 'marl' || style === 'flemish';
   // What grows on ground of class k at height z; r, r2: 0..1 at random.
   const species = (k, z, r, r2) => {
     if (style === 'alps') return z > 1500 || r < 0.55 ? 'fir' : 'broad';
     if (style === 'vosges') return z > 1050 || r < 0.5 ? 'fir' : 'broad';
+    if (style === 'tyrol') return z > 1300 || r < 0.65 ? 'fir' : 'broad';
+    // Holm oaks and pines in the woods, cypresses in the fields (the poplar's
+    // column, darker), olives in the orchards; firs and beeches up high.
+    if (style === 'med') {
+      if (k === ORCHARD) return 'fruit';
+      if (k === FOREST) return z > 1300 ? (r < 0.6 ? 'fir' : 'broad') : r < 0.45 ? 'pine' : 'broad';
+      return r2 < 0.3 ? 'poplar' : 'broad';
+    }
     if (k === HEATH) return r < 0.45 ? 'birch' : 'pine';
     if (k === ORCHARD) return 'fruit';
     if (k === WET) return r < 0.55 ? 'willow' : r < 0.8 ? 'birch' : 'broad';
@@ -1729,7 +1772,8 @@ export function build(world, route, { detail = 1, step } = {}) {
   const size = (kind, r) => GROWN[kind] * (0.7 + r * 0.6);
   for (const [x, y] of world.trees || []) {
     if (!near.inside(x, y)) continue;
-    const r = hash(x * 0.7 + y), kind = style === 'coast' && r < 0.35 ? 'poplar' : MOUNTAINS.has(style) && r < 0.3 ? 'fir' : 'broad';
+    const r = hash(x * 0.7 + y), kind = style === 'coast' && r < 0.35 ? 'poplar' : style === 'med' ? (r < 0.3 ? 'poplar' : 'broad')
+      : MOUNTAINS.has(style) && r < 0.3 ? 'fir' : 'broad';
     plant(x, y, kind, kind === 'broad' ? 9 + hash(x) * 7 : size(kind, hash(y)), x + y);
   }
   const bands = [[0, 70, 6], [70, 300, 9], [300, 900, 14]];
@@ -1777,6 +1821,25 @@ export function build(world, route, { detail = 1, step } = {}) {
           const x = x0 + ((x1 - x0) * t) / l + ((y1 - y0) / l) * 2.2, y = y0 + ((y1 - y0) * t) / l - ((x1 - x0) / l) * 2.2;
           if (!near.inside(x, y) || far2(x, y) > 700 || hash(x * 1.7 + y) > 0.22) continue;
           plant(x, y, 'willow', size('willow', hash(x - y)), x * 3 + y);
+        }
+      }
+    }
+    // Vines near the road, in rows 2.5 m apart down the slope: in squares of
+    // 40 m, each its own way (to 15°), the rows of two squares the same way in line.
+    const VINES = detail > 1 ? 150 : 80, SQ = 40, GAP = 2.5;
+    for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
+      if (tileFar[tj * tw + ti] >= VINES) continue;
+      const xa = near.x(ti * TILE) - near.cell / 2, ya = near.y(Math.min(near.h - 1, (tj + 1) * TILE)) - near.cell / 2, side = TILE * near.cell;
+      for (let px = xa; px < xa + side; px += SQ) for (let py = ya; py < ya + side; py += SQ) {
+        const cx = px + SQ / 2, cy = py + SQ / 2;
+        if (![-1, 0, 1].some(a => [-1, 0, 1].some(b => cls.nearest(cx + a * 15, cy + b * 15) === VINEYARD))) continue;
+        const gx = G.at(cx + 10, cy) - G.at(cx - 10, cy), gy = G.at(cx, cy + 10) - G.at(cx, cy - 10);
+        const a = Math.round((Math.hypot(gx, gy) > 0.5 ? Math.atan2(gy, gx) : 0) / (Math.PI / 12)) * (Math.PI / 12);
+        const ux = Math.cos(a), uy = Math.sin(a), at = cx * -uy + cy * ux, R = SQ * 0.72;
+        const keep = (x, y) => x >= px && x < px + SQ && y >= py && y < py + SQ && cls.nearest(x, y) === VINEYARD && far2(x, y) < VINES && offRoad(1.2)(x, y);
+        for (let o = Math.ceil((at - R) / GAP) * GAP - at; o <= R; o += GAP) {
+          const x = cx - uy * o, y = cy + ux * o;
+          for (const run of onGround([[x - ux * R, y - uy * R], [x + ux * R, y + uy * R]], 6, keep)) along(ctx, 'vines', run, far2(x, y));
         }
       }
     }
@@ -1899,7 +1962,7 @@ export function build(world, route, { detail = 1, step } = {}) {
   return {
     pos, col, idx, trees, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, decoFar: DET.deco,
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
-    lat0: world.lat0, lon0: world.lon0, style, fog: world.fog || 3500, by: world.by || '',
+    lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '',
     // m right of the middle of the road, where the riders' path would be
     lane: Math.max(0, road.map(p => p.q.w).sort((a, b) => a - b)[road.length >> 1] / 2 - 1.9),
     stats: { vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, decos: decos.length, houses, bridges, detail, ms: Date.now() - t0 },

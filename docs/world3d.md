@@ -32,10 +32,16 @@ computer.
 | Cauberg en Sibbe | `marl` | | 0.19 MB |
 
 The styles set the walls, the roofs and the roads: brick in the
-Netherlands, marl in Limburg, pale render and red tiles in the Vosges.
-Mountains (`alps`, `vosges`) have low stone walls where the land falls
-away, and no heather. On the coast, scrub is dune grass and bare ground is
-sand.
+Netherlands, darker brick and setts in Flanders, marl in Limburg, grey
+stone and slate along the Meuse, pale render and red tiles in the Vosges,
+white render and dark wood in Tyrol, stone in ochre and cream under
+terracotta by the Mediterranean, half-timbering and slate on the Moselle.
+Mountains (`alps`, `vosges`, `tyrol`, `med`) have grey roads and paths,
+low stone walls where the land falls away, and no heather. On the coast,
+scrub is dune grass and bare ground is sand; by the Mediterranean bare
+ground is pale limestone, the trees a darker green, and gravel roads white.
+A road of setts or cobbles (`paving_stones`) or of gravel has the colour of
+its place and no lines.
 
 <img src="screenshots/alpe-3d-bocht.jpg" width="300" alt="Hairpin 20 of the Alpe d’Huez in 3D, with its sign, trees and the valley"> <img src="screenshots/alpe-3d-haarspeld.jpg" width="300" alt="Out of hairpin 16: the road climbs on along the wooded slope">
 
@@ -71,9 +77,9 @@ Sample (i, j) of a grid lies at x0 + (i + ½)·cell east and y1 − (j + ½)·ce
 north of (lat0, lon0). The header also has the houses, the trees on the map,
 the other roads (and which of their parts are a bridge), the class and
 surface of the route's own road at each of its points (`own`, see
-[the road's surface](#the-roads-surface)), the style, the signs (`bends km`),
-how far one sees, and the credit shown under the world. And what else the
-map has near the road:
+[the road's surface](#the-roads-surface)), the country (`land`), the
+style, the signs (`bends km`), how far one sees, and the credit shown
+under the world. And what else the map has near the road:
 
 - `points`: wind turbines (with their hub's height), towers, masts,
   statues and monuments, crosses, fountains, benches, lamps, bus stops,
@@ -90,7 +96,7 @@ A house carries what the map knows of it: its height, its roof's shape,
 the colour and material of its walls and roof, its use (shop, café,
 church, farm).
 
-The land is one of 18 classes (with cemeteries and sports pitches). Heath is only where the map says heath:
+The land is one of 19 classes (with cemeteries, sports pitches and vineyards). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
@@ -186,14 +192,18 @@ Oosterscheldekering), is concrete with a flat top.
 
 **What a house looks like** (`web/js/engine/things.js`). Its walls and roof
 in the colour or material the map gives, else the place's: brick in the
-Netherlands (farms too), marl in Limburg, render and slate in the
-mountains. Its roof gabled, hipped, a pyramid, a lean-to or flat, with
-eaves; a footprint that is no rectangle has its own outline, flat on top.
+Netherlands and Flanders (farms too, and farms in the Vosges), marl in
+Limburg, stone along the Meuse, render and slate in the mountains, ochre
+and terracotta in the south. Its roof gabled, hipped, a pyramid, a lean-to
+or flat, with eaves; a footprint that is no rectangle has its own outline,
+flat on top.
 Near the road (see the levels above):
 
 - windows on each floor of each wall, as many as fit, with white frames in
-  the Netherlands, shutters in the Vosges and the Alps, a wooden balcony on
-  an Alpine house;
+  the Netherlands and Flanders, shutters in the Vosges, the Alps and the
+  south, a wooden balcony on an Alpine or Tyrolean house;
+- on the Moselle, most houses of two floors or more half-timbered: dark
+  beams along each floor, a post every 1.5 m and a brace at each end;
 - a door on the side that faces the street, in a colour of the place;
   a barn door in a farm, a garage door in a garage;
 - a shop, a café or a hotel: a glass front, a name board, an awning, and
@@ -214,16 +224,19 @@ lamps. A crossing on our road is a zebra.
 **Lines.** Power lines on lattice pylons, a minor one on wooden poles, each
 where the map has its points, and none in the road; their wires hang 3 %
 of the span. A lift has its masts and its cable. Hedges, walls, fences and
-guard rails follow the map. A stream or ditch has its banks and water, a
-railway its ballast, rails and (in the Netherlands) the masts of its
-wires; a railway bridge over our road keeps 4 m clear under it. In town
-there is a lamp every 32 m where the map has none, and on a bridge every
-36 m each side.
+guard rails follow the map. Near the road a vineyard has its vines, rows
+2.5 m apart down the slope, out to 80 m (150 m at the high detail). A
+stream or ditch has its banks and water, a railway its ballast, rails and
+(in the Netherlands) the masts of its wires; a railway bridge over our
+road keeps 4 m clear under it. In town there is a lamp every 32 m where
+the map has none, and on a bridge every 36 m each side.
 
 **Town signs.** Where the road comes into a built-up place (most of the
 land round it town, and houses), a sign with the name of the nearest place
-of the map: white on blue in the Netherlands, black on white with a red rim
-in France. Not twice for the same place within 2.5 km.
+of the map, as the country (`land` in the header) signs it: white on blue
+in the Netherlands and Switzerland, black on white with a red rim in France
+and Belgium (capitals in France), black on yellow in Germany, black on
+white elsewhere. Not twice for the same place within 2.5 km.
 
 **Other roads.** On the ground, or at their deck, each a band with mitred
 corners, 2 m apart near our road and 6 m further. Where one runs under ours
@@ -247,12 +260,14 @@ cut beside it, nor in a house. Which kind grows where:
 
 | Where | Kinds |
 |---|---|
-| Alps, Vosges | firs (all of them high up), beeches lower down |
+| Alps, Vosges, Tyrol | firs (all of them high up), beeches lower down |
+| the Mediterranean | pines and holm oaks in the woods, cypresses in the fields, olives in the orchards; firs up high |
 | heath | Scots pine and birch |
 | wet land | willows, birches |
 | woods | oak and beech, some pine and birch (on the coast more pine) |
 | fields and meadows | poplars and willows; in Limburg fruit trees |
 | orchards | fruit trees |
+| vineyards | none: vines |
 | along a ditch | pollard willows |
 
 Each is its own shape (a broad crown of a few lumps, a pine's crown high on
