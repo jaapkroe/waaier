@@ -598,6 +598,13 @@ export function sensorSheet(app) {
         && h('p', { class: 'hint' },
         T('Dit gaat via Bluetooth, niet via ANT+. Een trainer praat met één app tegelijk: sluit Zwift en Tacx Training ook op je andere apparaten.',
         'This uses Bluetooth, not ANT+. A trainer talks to one app at a time: close Zwift and Tacx Training on your other devices too.')),
+      // The road's surface: what every trainer that follows the route does, and the NEO's own.
+      supported()
+        && h('p', { class: 'hint' },
+        T('Klinkers, grind en onverhard rollen zwaarder: een trainer die de route volgt, wordt daar zwaarder. Alleen een Tacx NEO laat je het wegdek ook voelen: '
+          + 'hij trilt erop. Andere trainers kunnen dat niet.',
+        'Cobbles, gravel and dirt roll heavier: a trainer that follows the route gets heavier there. Only a Tacx NEO also lets you feel the road: '
+          + 'it shakes on them. Other trainers cannot.')),
       // What cannot work, and what does instead.
       supported()
         && h('p', { class: 'hint' },

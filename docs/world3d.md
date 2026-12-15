@@ -51,7 +51,8 @@ low stone walls where the land falls away, and no heather. On the coast,
 scrub is dune grass and bare ground is sand; by the Mediterranean bare
 ground is pale limestone, the trees a darker green, and gravel roads white.
 A road of setts or cobbles (`paving_stones`) or of gravel has the colour of
-its place and no lines.
+its place and no lines (the route's own road where `routes.json` says so,
+below).
 
 <img src="screenshots/alpe-3d-bocht.jpg" width="300" alt="Hairpin 20 of the Alpe d’Huez in 3D, with its sign, trees and the valley"> <img src="screenshots/alpe-3d-haarspeld.jpg" width="300" alt="Out of hairpin 16: the road climbs on along the wooded slope">
 
@@ -456,6 +457,15 @@ of a road, the class stays unknown, and the surface is that of the nearest
 road within 5 m that runs the same way. `surfaces` makes stretches of them:
 a gap of two points (20 m) or less between two of a kind is closed, and a
 stretch of fewer than three points (30 m) is left out.
+
+The app rides them: they roll harder, a trainer is told so, and a Tacx NEO
+shakes on them ([docs/physics.md](physics.md#the-roads-surface)); the height
+profile names them beside the slope. In the 3D world the road looks it over
+the same stretches, in its colour alone: setts and clinkers in the colour
+of the place's style (red-brown in the Netherlands, grey-brown in Flanders,
+grey stone in the mountains), red ones on a cycle path, gravel sandy (white
+by the Mediterranean) and dirt; without lines on it. The roads beside it
+take their surface from the map at each point.
 
 ## The resource meter
 

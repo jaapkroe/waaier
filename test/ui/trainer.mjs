@@ -1,6 +1,7 @@
 // Connecting a trainer as a person does it, in the sheet, with a pretend
 // Bluetooth in the browser: one that works, one whose FTMS fails but that has
-// FE-C, and one that never answers. About half a minute.
+// FE-C, and one that never answers; a Tacx NEO that feels the road. About a
+// minute.
 import assert from 'node:assert/strict';
 import { URL, demo, launch, rider, serve, sleep } from './lib.mjs';
 
@@ -18,8 +19,9 @@ const fake = kind => {
   // Power pedals: Cycling Power only, 230 W.
   const power = service(0x1818, { [0x2a63]: char(0, [0, 0, 230, 0], 250) });
   // A trainer that only sends its power: it controls nothing.
-  const device = Object.assign(new EventTarget(), { name: { meter: 'Assioma', power: 'Elite Qubo Power' }[kind] || 'Tacx Neo 2T' });
-  device.gatt = { connected: false, disconnect() { this.connected = false; }, connect: async () => { if (kind === 'deaf') await new Promise(() => {}); device.gatt.connected = true; return { getPrimaryServices: async () => (kind === 'meter' || kind === 'power' ? [power] : [ftms, fec]) }; } };
+  const device = Object.assign(new EventTarget(), { name: { meter: 'Assioma', power: 'Elite Qubo Power', ftms: 'KICKR CORE 5A1B' }[kind] || 'Tacx Neo 2T' });
+  const services = kind === 'meter' || kind === 'power' ? [power] : kind === 'ftms' ? [ftms] : [ftms, fec];
+  device.gatt = { connected: false, disconnect() { this.connected = false; }, connect: async () => { if (kind === 'deaf') await new Promise(() => {}); device.gatt.connected = true; return { getPrimaryServices: async () => services }; } };
   Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; return device; } } });
 };
 
@@ -128,6 +130,27 @@ try {
     assert.deepEqual(r.errors, []);
     await r.ctx.close();
   }
+  // A Tacx NEO, with FTMS and FE-C, on the clinkers of Nijmegen from 90 m:
+  // driven over FE-C, it is told their rolling resistance and makes one
+  // feel them (page 252, a brick road); the profile says so beside the slope.
+  const n = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false } });
+  await n.page.evaluate(fake, 'neo');
+  await n.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'nijmegen', even: true, together: false, bots: 0 }, road: null, v: 2 })));
+  await n.page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
+  await n.page.getByRole('button', { name: /^Verbinden$/ }).first().click({ noWaitAfter: true, timeout: 4000 });
+  await n.page.getByText('Verbonden', { exact: true }).waitFor({ timeout: 5000 });
+  await n.page.keyboard.press('Escape');
+  await n.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await n.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await n.page.waitForFunction(() => window.wrote.some(w => w[4] === 252 && w[9] === 5), null, { timeout: 40000 });
+  const told = await n.page.evaluate(() => window.wrote);
+  assert.ok(told.every(w => w[0] === 0xa4), 'nothing over FTMS');
+  assert.equal(told.filter(w => w[4] === 51).at(-1)[11], 140, 'the rolling resistance of clinkers, 0.007');
+  assert.equal(told.find(w => w[4] === 252)[10], 40, 'at 40%');
+  await n.page.locator('.c-surface', { hasText: 'klinkers' }).waitFor({ timeout: 3000 });
+  assert.deepEqual(n.errors, []);
+  await n.ctx.close();
+  console.log('ok  a Tacx NEO over FE-C feels the clinkers of Nijmegen, and the profile says them');
   // Power pedals on a bike without a smart trainer: enough to ride.
   const m = await rider(b, 'Jaap', { ftp: 260 });
   await m.page.evaluate(fake, 'meter');

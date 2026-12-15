@@ -3,7 +3,7 @@
 
 export const G = 9.80665;      // m/s²
 export const RHO = 1.2;        // air density, kg/m³
-export const CRR = 0.005;      // rolling resistance
+export const CRR = 0.005;      // rolling resistance on asphalt
 export const BIKE_KG = 9;
 export const BIKE_LEN = 1.7;   // m, one rider's place on the road
 export const DRAFT_ZONE = 6;   // m of wheel gap in which a wheel shelters
@@ -14,6 +14,11 @@ export const MAX_V = 22;       // m/s, 79 km/h: nobody gets faster downhill
 // chain takes this much (ride.js).
 export const DRIVE = 0.97;
 const STRETCH = 2;             // the measured 3 m of shelter, stretched to DRAFT_ZONE
+
+// Rolling resistance by the road's surface, the kinds of routes.json's
+// `surface`; what has none there is asphalt or concrete: CRR.
+export const ROLLING = { paving_stones: 0.007, gravel: 0.0075, dirt: 0.009, unpaved: 0.009, metal: CRR };
+export const crrOf = kind => (Object.hasOwn(ROLLING, kind) ? ROLLING[kind] : CRR);
 
 // Everyone is this rider in a ride of equal effort: 100% of your own FTP
 // moves you as fast as 100% of a friend's.
@@ -33,24 +38,25 @@ export function draft(gap, ahead = 1) {
   return 1 - (1 - cf) * (1 + 0.1 * Math.min(3, ahead - 1));
 }
 
-// What holds a rider back, in newton. grade is a fraction (0.05 = 5%).
-export function drag(v, grade, kg, cf = 1) {
+// What holds a rider back, in newton. grade is a fraction (0.05 = 5%); crr
+// that of the road there.
+export function drag(v, grade, kg, cf = 1, crr = CRR) {
   const m = kg + BIKE_KG;
   const cos = 1 / Math.sqrt(1 + grade * grade);
-  return m * G * (grade * cos + CRR * cos) + 0.5 * RHO * cda(kg) * cf * v * v;
+  return m * G * (grade * cos + crr * cos) + 0.5 * RHO * cda(kg) * cf * v * v;
 }
 
 // The power it takes to hold v.
-export const powerAt = (v, grade, kg, cf = 1) => Math.max(0, drag(v, grade, kg, cf) * v);
+export const powerAt = (v, grade, kg, cf = 1, crr = CRR) => Math.max(0, drag(v, grade, kg, cf, crr) * v);
 
 // The speed that a power holds: bisection, as the power grows with v
 // wherever it is above zero.
-export function speedAt(power, grade, kg, cf = 1) {
+export function speedAt(power, grade, kg, cf = 1, crr = CRR) {
   let lo = 0;
   let hi = MAX_V;
   for (let i = 0; i < 22; i++) {
     const v = (lo + hi) / 2;
-    if (drag(v, grade, kg, cf) * v < power) lo = v;
+    if (drag(v, grade, kg, cf, crr) * v < power) lo = v;
     else hi = v;
   }
   return lo;
@@ -58,8 +64,8 @@ export function speedAt(power, grade, kg, cf = 1) {
 
 // One step of dt seconds. Below walking pace the push is that of 1.5 m/s,
 // so a standing start does not divide by zero.
-export function step(v, power, grade, kg, cf, dt) {
+export function step(v, power, grade, kg, cf, dt, crr = CRR) {
   const push = power / Math.max(1.5, v);
-  const a = (push - drag(v, grade, kg, cf)) / (kg + BIKE_KG);
+  const a = (push - drag(v, grade, kg, cf, crr)) / (kg + BIKE_KG);
   return Math.min(MAX_V, Math.max(0, v + a * dt));
 }

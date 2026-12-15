@@ -1,6 +1,7 @@
 // Roads to ride: a GPX file or one of ours, as points at equal distances.
 // A route: {name, loop, step, n, lat[], lon[], ele[], total, gain}.
 
+import { ROLLING } from './physics.js';
 import { between, elements } from './xml.js';
 
 const R = 6371008.8;
@@ -170,6 +171,15 @@ export function waterAt(r, d) {
   return 0;
 }
 
+// The road's surface at d as ridden (r.surface, from the route's world): a
+// kind of physics.js's ROLLING, or '' for asphalt or concrete.
+export function surfaceAt(r, d) {
+  if (!r?.surface?.length) return '';
+  const { x } = place(r, r.loop ? d : Math.max(0, d));
+  for (const [a, b, k] of r.surface) if (x >= a && x < b) return k;
+  return '';
+}
+
 export function at(r, d) {
   const { x, back, laps } = place(r, Math.max(0, d));
   const i = Math.min(r.n - 2, Math.floor(x / r.step));
@@ -257,7 +267,7 @@ export function outlook(r, d, { look = 5000, step = 20, most = 40000 } = {}) {
 export function pack(r) {
   const diff = (a, k) => { let p = 0; return a.map(v => { const q = Math.round(v * k); const o = q - p; p = q; return o; }); };
   return { name: r.name, loop: r.loop, step: r.step, flat: r.flat, src: r.src, lat: diff(r.lat, 1e5), lon: diff(r.lon, 1e5), ele: diff(r.ele, 10),
-    water: r.water?.length ? r.water : undefined };
+    water: r.water?.length ? r.water : undefined, surface: r.surface?.length ? r.surface : undefined };
 }
 
 export function unpack(p) {
@@ -270,6 +280,10 @@ export function unpack(p) {
   // Where the road has water on both sides, for the drawn road: [[from, to, piers]].
   r.water = (Array.isArray(p.water) ? p.water.slice(0, 100) : [])
     .filter(w => Array.isArray(w) && w.length === 3 && w.every(Number.isFinite) && w[0] >= 0 && w[0] < w[1]).map(([a, b, k]) => [a, b, k ? 1 : 0]);
+  // Where the road is no asphalt: [[from, to, kind]].
+  r.surface = (Array.isArray(p.surface) ? p.surface.slice(0, 500) : [])
+    .filter(s => Array.isArray(s) && s.length === 3 && Number.isFinite(s[0]) && Number.isFinite(s[1]) && s[0] >= 0 && s[0] < s[1] && Object.hasOwn(ROLLING, s[2]))
+    .map(([a, b, k]) => [a, b, k]);
   // The rounded heights step by 0.1 m: smooth that away again.
   if (!r.flat) r.ele = box(r.ele, Math.max(1, Math.round(15 / r.step)), r.loop);
   return finish(r);

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Crank, U, bikeData, cyclingPower, fecData, heartRate, speedCadence, tell } from '../web/js/ble/parse.js';
+import { Crank, FEEL, U, bikeData, cyclingPower, fecData, heartRate, speedCadence, tell } from '../web/js/ble/parse.js';
+import { ROLLING } from '../web/js/engine/physics.js';
 import { ErgEase } from '../web/js/engine/workout.js';
 
 const view = (...b) => new DataView(Uint8Array.from(b).buffer);
@@ -49,6 +50,28 @@ test('FTMS orders', () => {
   assert.deepEqual([...tell.watts(300)], [5, 44, 1]);
   assert.deepEqual([...tell.road({ grade: 0.065, crr: 0.005, cw: 0.38 })], [0x11, 0, 0, 0x8a, 0x02, 50, 38]);
   assert.deepEqual([...tell.road({ grade: -0.01, crr: 0.005, cw: 0.24 })], [0x11, 0, 0, 0x9c, 0xff, 50, 24]);
+});
+
+test('the surface of the road: its rolling resistance in FTMS and FE-C, and what a Tacx NEO makes you feel', () => {
+  // Gravel, 0.0075: 75 in 0.0001 (FTMS), 150 in 5·10⁻⁵ (FE-C page 51).
+  assert.deepEqual([...tell.road({ grade: 0.02, crr: ROLLING.gravel, cw: 0.38 })], [0x11, 0, 0, 200, 0, 75, 38]);
+  assert.deepEqual([...tell.fecRoad({ grade: 0.02, crr: ROLLING.gravel }).slice(4, 12)], [51, 255, 255, 255, 255, 0xe8, 0x4e, 150]);
+  // Dirt in the heaviest virtual gear (1.12⁵): FE-C goes up to 0.0127 (255 is
+  // no value), FTMS to 0.0255.
+  const heavy = ROLLING.dirt * 1.12 ** 5;
+  assert.equal(tell.fecRoad({ grade: 0, crr: heavy })[11], 254);
+  assert.equal(tell.road({ grade: 0, crr: heavy, cw: 0.38 })[5], 159);
+  assert.equal(tell.road({ grade: 0, crr: 0.04, cw: 0.38 })[5], 255);
+  const r = tell.fecRoad({ grade: 0, crr: heavy });
+  assert.equal(r.reduce((a, b) => a ^ b), 0, 'the checksum closes the message');
+  // Page 252 (0xFC): no isokinetic mode, the pattern, its strength in %.
+  assert.deepEqual(FEEL, { paving_stones: 5, gravel: 7, dirt: 6, unpaved: 6 });
+  const g = tell.fecFeel(FEEL.gravel);
+  assert.deepEqual([...g], [0xa4, 9, 0x4f, 5, 0xfc, 0, 0, 0, 0, 7, 40, 0, 0xa4 ^ 9 ^ 0x4f ^ 5 ^ 0xfc ^ 7 ^ 40]);
+  assert.equal(g.reduce((a, b) => a ^ b), 0);
+  assert.deepEqual([...tell.fecFeel(FEEL.paving_stones, 25).slice(4, 12)], [0xfc, 0, 0, 0, 0, 5, 25, 0]);
+  assert.deepEqual([...tell.fecFeel(0).slice(4, 12)], [0xfc, 0, 0, 0, 0, 0, 0, 0], 'a smooth road');
+  assert.equal(tell.fecFeel(6, 150)[10], 100, 'never more than all of it');
 });
 
 test('stalled legs get an easier target', () => {
@@ -148,6 +171,66 @@ test('FE-C hears the weight; a power meter goes before the trainer', async () =>
   assert.ok(sensors.atCrank);
   sensors.forget('meter');
   assert.ok(!sensors.atCrank);
+  sensors.forget('trainer');
+});
+
+// A Tacx NEO that also has FTMS is driven over FE-C, as only that makes
+// it feel the road: gravel while the road is gravel, smooth again in ERG.
+// Its rolling resistance is the road's. Another trainer feels nothing.
+test('a NEO feels the road under it; others get only its rolling resistance', async () => {
+  const wrote = [];
+  const char = () => Object.assign(new EventTarget(), {
+    properties: { write: true },
+    startNotifications: async () => {},
+    writeValueWithResponse: async b => { wrote.push([...b]); },
+  });
+  const long = n => `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb`;
+  const fec = { uuid: U.fec, getCharacteristic: async () => char() };
+  const ftms = { uuid: long(U.ftms), getCharacteristic: async () => char() };
+  const device = (name, services) => Object.assign(new EventTarget(), { name, gatt: { connected: true, connect: async () => ({ getPrimaryServices: async () => services }), disconnect() {} } });
+  const choose = d => Object.defineProperty(globalThis, 'navigator', { value: { bluetooth: { requestDevice: async () => d } }, configurable: true });
+  const { sensors } = await import('../web/js/ble/sensors.js');
+  const sent = () => wrote.splice(0);
+  const road = { grade: 0.02, kg: 72, cf: 1 };
+
+  choose(device('Tacx Neo 2T 12345', [ftms, fec]));
+  await sensors.pair('trainer');
+  assert.equal(sensors.slots.trainer.control, 'fec', 'FE-C before FTMS');
+  sent();
+  await sensors.drive({ ...road, crr: ROLLING.gravel, surface: 'gravel' });
+  let w = sent();
+  assert.deepEqual(w.map(x => x[4]), [55, 50, 51, 252]);
+  assert.equal(w[2][11], 150, 'the rolling resistance of gravel');
+  assert.deepEqual(w[3].slice(9, 11), [7, 40], 'gravel, at 40%');
+  await sensors.drive({ ...road, crr: ROLLING.gravel, surface: 'gravel' });
+  assert.deepEqual(sent(), [], 'said once');
+  await sensors.drive({ ...road, crr: ROLLING.paving_stones, surface: 'paving_stones' });
+  w = sent();
+  assert.deepEqual(w.map(x => [x[4], x[11]]), [[50, 100], [51, 140], [252, 0]]);
+  assert.equal(w[2][9], 5, 'a brick road');
+  await sensors.drive({ watts: 200, kg: 72 });
+  assert.deepEqual(sent().map(x => [x[4], x[9]]), [[49, 255], [252, 0]], 'ERG: a smooth road');
+  await sensors.drive({ ...road, surface: 'metal' });
+  assert.deepEqual(sent().map(x => [x[4], x[11]]), [[50, 100], [51, 100]], 'asphalt’s, and nothing to feel on a steel deck');
+  await sensors.drive({ ...road, crr: ROLLING.dirt, surface: 'dirt' });
+  assert.equal(sent().at(-1)[9], 6);
+  await sensors.drive({ grade: 0, kg: 72, cf: 1 });
+  assert.deepEqual(sent().map(x => [x[4], x[9]]), [[50, 38], [51, 0x20], [252, 0]], 'the end of the ride: smooth again');
+  sensors.forget('trainer');
+
+  choose(device('Tacx Flux 2', [ftms, fec]));
+  await sensors.pair('trainer');
+  assert.equal(sensors.slots.trainer.control, 'ftms', 'another trainer keeps FTMS');
+  sent();
+  await sensors.drive({ ...road, crr: ROLLING.gravel, surface: 'gravel' });
+  assert.deepEqual(sent().filter(x => x[0] === 0x11).map(x => x[5]), [75], 'only the rolling resistance of gravel');
+  sensors.forget('trainer');
+
+  choose(device('Tacx Flux S', [fec]));
+  await sensors.pair('trainer');
+  sent();
+  await sensors.drive({ ...road, crr: ROLLING.gravel, surface: 'gravel' });
+  assert.deepEqual(sent().map(x => x[4]), [55, 50, 51], 'no page 252 to a trainer that has no road feel');
   sensors.forget('trainer');
 });
 

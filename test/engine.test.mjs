@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BIKE_LEN, DRIVE, draft, powerAt, speedAt, step } from '../web/js/engine/physics.js';
+import { BIKE_LEN, CRR, DRIVE, ROLLING, crrOf, draft, powerAt, speedAt, step } from '../web/js/engine/physics.js';
 import { Company, MOOD, RIDERS, companyEffort, lastMinute, pickRiders } from '../web/js/engine/company.js';
 import { Ride } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
@@ -34,6 +34,37 @@ test('speed is that of a real road', () => {
   let v = 0;
   for (let i = 0; i < 1200; i++) v = step(v, 200, 0, 75, 1, 0.1);
   near(v, speedAt(200, 0, 75), 0.05, 'two minutes after a standing start');
+});
+
+test('the surface of the road: clinkers, gravel and dirt roll harder than asphalt', () => {
+  assert.deepEqual([undefined, '', 'paved', 'metal', 'toString'].map(crrOf), [CRR, CRR, CRR, CRR, CRR], 'asphalt, and what is no kind of ours');
+  assert.deepEqual(['paving_stones', 'gravel', 'dirt', 'unpaved'].map(crrOf), [0.007, 0.0075, 0.009, 0.009]);
+  // 200 W on the flat: 34.0 km/h on asphalt, a kilometre an hour less on
+  // clinkers, two on dirt; 30 km/h takes 14 W more on clinkers.
+  near(speedAt(200, 0, 75, 1, ROLLING.paving_stones) * 3.6, 32.95, 0.05);
+  near(speedAt(200, 0, 75, 1, ROLLING.gravel) * 3.6, 32.7, 0.05);
+  near(speedAt(200, 0, 75, 1, ROLLING.dirt) * 3.6, 31.95, 0.05);
+  near(powerAt(30 / 3.6, 0, 75, 1, ROLLING.paving_stones) - powerAt(30 / 3.6, 0, 75), 84 * 9.80665 * 0.002 * 30 / 3.6, 0.01);
+  let v = 0;
+  for (let i = 0; i < 1200; i++) v = step(v, 200, 0, 75, 1, 0.1, ROLLING.gravel);
+  near(v, speedAt(200, 0, 75, 1, ROLLING.gravel), 0.05, 'riding on gravel');
+  // My rider, and the company each where it rides.
+  const [smooth, rough] = [CRR, ROLLING.dirt].map(crr => {
+    const r = new Ride({ ftp: 250, kg: 75 });
+    for (let i = 0; i < 1200; i++) r.step(0.1, { power: 200, grade: 0, crr });
+    return r;
+  });
+  near(smooth.v, speedAt(200, 0, 75), 0.05);
+  near(rough.v, speedAt(200, 0, 75, 1, ROLLING.dirt), 0.05);
+  const c = new Company(['Fem', 'Wout'], { wkg: 2.5, random: () => 0.5 });
+  c.bots[1].ride.d = 10000;
+  const asked = [];
+  for (let i = 0; i < 1200; i++) {
+    c.step(0.1, { effort: 0.7, together: false, me: { id: 'me', d: 0, v: 0 },
+      road: d => { asked.push(d); return { grade: 0, crr: d > 5000 ? ROLLING.dirt : CRR }; } });
+  }
+  assert.ok(asked.some(d => d < 5000) && asked.some(d => d > 5000), 'asked where each one is');
+  near(c.bots[0].ride.v - c.bots[1].ride.v, speedAt(187.5, 0, 75) - speedAt(187.5, 0, 75, 1, ROLLING.dirt), 0.1, 'the one on dirt slower');
 });
 
 test('a wheel shelters, less with every metre, more in a longer line', () => {
@@ -684,6 +715,29 @@ test('water on both sides as the road is ridden: round a loop, and back from the
   assert.equal(R.waterAt(road, 2150), 1, 'out again');
   assert.equal(R.waterAt(road, -50), 0, 'before the start');
   assert.equal(R.waterAt({ loop: true, total: 1000 }, 50), 0, 'no water known');
+});
+
+test('the surface of the road as it is ridden, and over the wire', () => {
+  const loop = { loop: true, total: 1000, surface: [[0, 100, 'paving_stones'], [900, 1000, 'gravel']] };
+  assert.equal(R.surfaceAt(loop, 50), 'paving_stones');
+  assert.equal(R.surfaceAt(loop, 950), 'gravel');
+  assert.equal(R.surfaceAt(loop, 500), '', 'asphalt');
+  assert.equal(R.surfaceAt(loop, -50), 'gravel', 'behind the line: the end of the lap');
+  assert.equal(R.surfaceAt(loop, 2050), 'paving_stones', 'the third lap');
+  const road = { loop: false, total: 1000, surface: [[100, 200, 'dirt']] };
+  assert.equal(R.surfaceAt(road, 1850), 'dirt', 'back: 150 m from the start');
+  assert.equal(R.surfaceAt(road, -50), '', 'before the start');
+  assert.equal(R.surfaceAt(null, 50), '', 'the open road');
+  // routes.json has it beside the points; the host sends it on as it is.
+  const pts = Array.from({ length: 101 }, (_, i) => ({ lat: 51 + (i * 10) / 111195, lon: 5.9, ele: 10 }));
+  const r = { ...R.build('Klinkers', pts), surface: [[10, 300, 'paving_stones'], [400, 500, 'gravel']] };
+  const back = R.unpack(JSON.parse(JSON.stringify(R.pack(r))));
+  assert.deepEqual(back.surface, r.surface);
+  assert.equal(R.surfaceAt(back, 450), 'gravel');
+  // What is not a stretch of a kind we know is left out.
+  const odd = R.unpack({ ...R.pack(r), surface: [[0, 10, 'toString'], [20, 10, 'gravel'], [-5, 10, 'dirt'], [0, 'x', 'dirt'], 'gravel', [30, 40, 'dirt']] });
+  assert.deepEqual(odd.surface, [[30, 40, 'dirt']]);
+  assert.deepEqual(R.unpack(R.pack(R.build('Glad', pts))).surface, [], 'none: asphalt all the way');
 });
 
 test('the road ahead: the next climb, the top, the lap', () => {

@@ -11,12 +11,72 @@ and `ride.js`.
 |---|---|
 | m | rider + 9 kg of bike |
 | η | 1: a trainer measures at the hub, after the chain. 0.97 for the watts of a power meter at the crank or pedals, before it |
-| Crr | 0.005 |
+| Crr | 0.005 on asphalt and concrete; more on other roads (below) |
 | ρ | 1.2 kg/m³ |
 | CdA | 0.32 m² at 75 kg, × (kg/75)^0.425 (Du Bois body surface) |
 | CF | the share of the air drag that is left, 1 in the wind |
 
 200 W and 75 kg: 34.0 km/h on the flat. Nobody goes faster than 79 km/h.
+
+### The road's surface
+
+Where a route's road is no asphalt or concrete, `routes.json` says so
+(`surface`, from the map: [docs/world3d.md](world3d.md#the-roads-surface)),
+and there it rolls harder, for everyone where each one rides: you, each of
+the company (on its own slope too, not yours), and each phone's own rider in
+a group (`crrOf` in `physics.js`, `surfaceAt` in `route.js`).
+
+| Surface | Crr | 200 W, 75 kg, flat |
+|---|---|---|
+| asphalt, concrete, a steel deck (`metal`) | 0.005 | 34.0 km/h |
+| `paving_stones`: clinkers, setts | 0.007 | 33.0 km/h |
+| `gravel` | 0.0075 | 32.7 km/h |
+| `dirt`, `unpaved` | 0.009 | 32.0 km/h |
+
+Rounded choices within what was measured:
+
+- **Asphalt**: Grappe et al. (1999), *Influence of tyre pressure and vertical
+  load on coefficient of rolling resistance and simulated cycling
+  performance*, Ergonomics 42(10): from 0.0101 at 1.5 bar down to 0.0038 at
+  12 bar, as Crr = 0.1071 · p^−0.477 (p in kPa), so 0.0047 at 7 bar.
+- **Gravel**, 1.5 times asphalt: at 30 km/h and 90 kg, 23–43 W on asphalt
+  and 35–59 W on gravel, so Crr 0.0048–0.0080 there (Wikipedia (de),
+  *Rollwiderstand*); one e-bike on three roads, fine gravel 1.2 and coarse
+  gravel 1.5 times its asphalt (Procedia Engineering 147, 2016).
+- **Clinkers and setts**, 1.4 times asphalt: their joints shake you and hold
+  you back (Fietsberaad, publicaties 2 and 10; the Fietsersbond's measuring
+  bike: 1.5 m/s² of shaking on clinkers, 0.4 on new asphalt), and car tyres
+  roll up to twice as hard on setts as on asphalt (the same Wikipedia
+  table). Dutch clinkers are smoother than setts, and the map does not tell
+  them apart: the low end.
+- **Dirt** and what the map calls unpaved, 1.8 times: a little more than
+  gravel. Mountain bike tyres coasting on bitumen, gravel, grass and sand
+  (Steyn and Warnich, 2014, South African Journal for Research in Sport,
+  Physical Education and Recreation 36(2)) had gravel and grass close to
+  bitumen and sand 4.5 to 15 times it: firm ground rolls as gravel, soft
+  ground harder.
+
+A trainer that follows the route is told the Crr where you are, with the
+slope, times the virtual gear: over FTMS (*Set Indoor Bike Simulation
+Parameters*) in steps of 0.0001, at most 0.0255; over FE-C (page 51) in
+steps of 0.00005, at most 0.0127, so dirt in the two heaviest gears is
+0.0127 there.
+
+**Road feel.** A Tacx NEO (the NEO, 2, 2T, 3M and the NEO Bike) shakes on
+cobbles and gravel by itself, as its app tells it: over FE-C, page 252
+(0xFC), Tacx's own, as pycycling documents it (`set_neo_modes`): bytes 1 to
+7 are 0, the isokinetic mode (0: off), its speed (0), 0, the pattern, its
+strength in %, 0. Of its patterns (0 none, 1 concrete plates, 2 a cattle
+grid, 3 and 4 hard and soft cobblestones, 5 a brick road, 6 off road, 7
+gravel, 8 ice, 9 wooden boards) clinkers and setts get 5, gravel 7, dirt and
+unpaved 6, at 40%: pycycling's author finds half of it strong already, and
+all of it untried, perhaps harmful. Elsewhere, in ERG, and at the end of a
+ride, 0. It is sent when it changes; a trainer just connected has 0. A NEO
+that speaks FTMS too is driven over FE-C, as only there does it hear page
+252: what Garmin's newer Tacx Trainer Service does is not public. A NEO
+without FE-C over Bluetooth gets only the rolling resistance. No other
+trainer has a road feel an app can reach over Bluetooth: FTMS has no
+message for it, Wahoo and Elite trainers have none.
 
 ## In the wheel
 

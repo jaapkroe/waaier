@@ -1,7 +1,7 @@
 // The trainer, the heart rate strap, the cadence sensor and a power meter,
 // over Web Bluetooth, and a pretend trainer to look around without one.
 import { BIKE_KG, CRR, RHO, cda } from '../engine/physics.js';
-import { Crank, U, bikeData, cyclingPower, fecData, heartRate, speedCadence, tell } from './parse.js';
+import { Crank, FEEL, U, bikeData, cyclingPower, fecData, heartRate, speedCadence, tell } from './parse.js';
 
 const FRESH = 3500; // ms: an older value is no value
 const CONNECT_MS = 15000; // Android may leave a connection, or any step after it, without an answer
@@ -46,7 +46,7 @@ class Sensors {
     this.slots = {};  // kind → {name, state: 'connecting' | 'on' | 'lost', control: 'ftms' | 'fec' | null, device}
     this.live = {};   // field → [value, when, from]
     this.by = {};     // kind → its latest values and when, a trainer's watts beside a meter's
-    this.want = null; // what the trainer should do: {watts} or {grade, cw}
+    this.want = null; // what the trainer should do: {watts} or {grade, crr, cw, surface}
     this.sent = '';
     this.watchers = new Set();
     this.demo = null;
@@ -143,6 +143,7 @@ class Sensors {
     slot.busy = false;
     slot.control = slot.write = null;
     slot.kg = 0;
+    slot.feel = 0; // the road a NEO makes one feel: a smooth one, at first
     this.changed();
     try {
       const gatt = await within(CONNECT_MS, 'connect', slot.device.gatt.connect());
@@ -182,6 +183,9 @@ class Sensors {
         ],
         meter: [[U.power, () => on(U.power, U.powerData, v => cyclingPower(v, crank))]],
       }[kind].filter(([id]) => service(id));
+      // A Tacx NEO makes one feel the road only over FE-C (page 252): that
+      // before FTMS.
+      if (kind === 'trainer' && feels(slot.name)) ways.sort(([a], [b]) => (b === U.fec) - (a === U.fec));
       if (!ways.length) throw new Error('no service we know');
       for (const [i, [, open]] of ways.entries()) {
         try {
@@ -234,28 +238,34 @@ class Sensors {
   }
 
   // What the trainer should do, called every second: a fixed power, or the
-  // road under the wheels. cf is the share of the wind a wheel leaves; gear,
-  // a virtual gear for a trainer with one cog, makes all of the road's pull
-  // lighter (< 1) or heavier: down a hill too, so there less steep.
+  // road under the wheels. crr is the road's rolling resistance (asphalt's
+  // when not given), surface its kind (route.js); cf is the share of the
+  // wind a wheel leaves; gear, a virtual gear for a trainer with one cog,
+  // makes all of the road's pull lighter (< 1) or heavier: down a hill too,
+  // so there less steep.
   async drive(want) {
     this.want = want;
     if (this.demo) Object.assign(this.demo, { target: want?.watts ?? null, gear: want?.gear || 1 });
     const slot = this.slots.trainer;
     if (!want || !slot?.write || slot.state !== 'on' || slot.busy) return;
     const k = want.gear || 1;
-    const road = want.watts === undefined && { grade: want.grade * (want.grade > 0 ? k : 1 / k), crr: CRR * k, cw: RHO * cda(want.kg) * want.cf * k };
+    const road = want.watts === undefined && { grade: want.grade * (want.grade > 0 ? k : 1 / k), crr: (want.crr ?? CRR) * k, cw: RHO * cda(want.kg) * want.cf * k };
     const orders = !road ? [slot.control === 'ftms' ? tell.watts(want.watts) : tell.fecWatts(want.watts)]
       : slot.control === 'ftms' ? [tell.road(road)] : [tell.fecWind(road.cw), tell.fecRoad(road)];
     // A Tacx climbs with the weight it was told: once, and when it changes.
     const kg = slot.control === 'fec' && want.kg && slot.kg !== want.kg ? want.kg : 0;
-    if (kg) orders.unshift(tell.fecUser(kg, BIKE_KG));
+    // A NEO makes one feel the road it follows; in ERG, or at the end, a smooth one.
+    const shake = road && Object.hasOwn(FEEL, want.surface || '') ? FEEL[want.surface] : 0;
+    const feel = slot.control === 'fec' && feels(slot.name) ? shake : slot.feel;
     const key = orders.join('|');
-    if (key === this.sent) return;
+    const all = [...(kg ? [tell.fecUser(kg, BIKE_KG)] : []), ...(key !== this.sent || kg ? orders : []), ...(feel !== slot.feel ? [tell.fecFeel(feel)] : [])];
+    if (!all.length) return;
     slot.busy = true;
     try {
-      for (const o of orders) await within(STEP_MS, 'order', slot.write(o));
+      for (const o of all) await within(STEP_MS, 'order', slot.write(o));
       this.sent = key;
       if (kg) slot.kg = kg;
+      slot.feel = feel;
     } catch (e) {
       this.say(`trainer: order failed: ${e.message}`);
       this.sent = ''; // the next second tries again
@@ -266,6 +276,10 @@ class Sensors {
   startDemo(rider) { if (!this.demo) { this.demo = new Demo(this, rider); this.changed(); } }
   stopDemo() { if (this.demo) { this.demo.stop(); this.demo = null; this.live = {}; this.changed(); } }
 }
+
+// Which trainers make one feel the road: the Tacx NEO (2, 2T, 3M, Bike), by
+// its name.
+const feels = name => /\bneo/i.test(name || '');
 
 // Legs that follow a target, or the slider on a free road.
 class Demo {

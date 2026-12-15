@@ -94,22 +94,30 @@ function fec(...page) {
 }
 const lo = x => x & 255;
 const hi = x => (x >> 8) & 255;
+const byte = (x, most = 255) => Math.max(0, Math.min(most, Math.round(x)));
+
+// The road a Tacx NEO makes you feel (page 252), as pycycling has its
+// patterns: 5 a brick road, 6 off road (compact dirt), 7 gravel; 0 none. At
+// 40% of its strength: pycycling's author finds half of it strong already.
+export const FEEL = { paving_stones: 5, gravel: 7, dirt: 6, unpaved: 6 };
+export const FEEL_PCT = 40;
 
 export const tell = {
   // FTMS Fitness Machine Control Point.
   request: () => Uint8Array.of(0),
   start: () => Uint8Array.of(7),
   watts: w => { const x = Math.round(w); return Uint8Array.of(5, lo(x), hi(x)); },
-  // The road: grade as a fraction, and the wind's drag (cw = ρ·CdA,
-  // kg/m, the definition FTMS and FE-C share).
+  // The road: grade as a fraction, Crr in 0.0001 (at most 0.0255), and the
+  // wind's drag (cw = ρ·CdA, kg/m, the definition FTMS and FE-C share).
   road: ({ grade, crr, cw }) => {
     const g = Math.round(grade * 10000);
-    return Uint8Array.of(0x11, 0, 0, lo(g), hi(g), Math.round(crr * 10000), Math.min(255, Math.round(cw * 100)));
+    return Uint8Array.of(0x11, 0, 0, lo(g), hi(g), byte(crr * 10000), byte(cw * 100));
   },
   // The same three in FE-C: pages 49 (target power), 50 (wind), 51 (track).
   fecWatts: w => { const x = Math.round(w * 4); return fec(49, 255, 255, 255, 255, 255, lo(x), hi(x)); },
   fecWind: cw => fec(50, 255, 255, 255, 255, Math.min(186, Math.round(cw * 100)), 127, 100),
-  fecRoad: ({ grade, crr }) => { const g = Math.round((grade * 100 + 200) * 100); return fec(51, 255, 255, 255, 255, lo(g), hi(g), Math.round(crr / 5e-5)); },
+  // Crr in 5·10⁻⁵, at most 0.0127 (255 is no value).
+  fecRoad: ({ grade, crr }) => { const g = Math.round((grade * 100 + 200) * 100); return fec(51, 255, 255, 255, 255, lo(g), hi(g), byte(crr / 5e-5, 254)); },
   // Page 55, the user: the rider in 0.01 kg, the bike in 0.05 kg over a
   // nibble and a byte, a wheel of 0.70 m, no gear ratio. The trainer climbs
   // with this weight. FTMS has no such field: it is told the slope only.
@@ -118,4 +126,7 @@ export const tell = {
     const b = Math.round(bike / 0.05);
     return fec(55, lo(w), hi(w), 255, (b & 15) << 4, b >> 4, 70, 0);
   },
+  // Page 252, of the Tacx NEO only: no isokinetic mode, and the road's
+  // pattern (FEEL) and its strength in %; pattern 0 is a smooth road.
+  fecFeel: (pattern, pct = FEEL_PCT) => fec(252, 0, 0, 0, 0, pattern, pattern ? byte(pct, 100) : 0, 0),
 };

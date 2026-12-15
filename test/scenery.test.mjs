@@ -376,6 +376,39 @@ test('the surface of the road: stretches of a kind, from the map at each point',
   assert.equal(ROUTES.find(r => r.id === 'alpe').surface, undefined);
 });
 
+test('the 3D road looks like its surface: the clinkers of Nijmegen, without lines', () => {
+  const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
+  // The colours of the triangles of a kind right under a point of the route.
+  const under = (d, kind = 'road') => {
+    const p = place(d), out = new Set();
+    for (const [, n] of triangles(s, kind)) {
+      const [a, b, q] = [0, 1, 2].map(k => [s.pos[s.idx[n + k] * 3], s.pos[s.idx[n + k] * 3 + 1]]);
+      const side = (o, e) => (e[0] - o[0]) * (p.y - o[1]) - (e[1] - o[1]) * (p.x - o[0]);
+      const [u, v, w] = [side(a, b), side(b, q), side(q, a)];
+      if ((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0)) out.add([0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join());
+    }
+    return out;
+  };
+  const sun = S.light(0, 0, 1), tone = c => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * sun)).join();
+  // Red ones on a cycle path, else the red-brown of the Low Countries.
+  const clinker = tone('#9a6552'), path = tone('#c65d49');
+  const stretches = nij.route.surface;
+  assert.ok(stretches.length > 3);
+  let seen = 0;
+  for (const [a, b, k] of stretches) {
+    assert.equal(k, 'paving_stones');
+    for (let d = a + 15; d < b - 15; d += 20) {
+      const c = under(d);
+      assert.ok(c.has(clinker) || c.has(path), `clinkers at ${d} m: ${[...c]}`);
+      if (c.has(clinker)) seen++;
+      assert.equal(under(d, 'mark').size, 0, `no lines at ${d} m`);
+    }
+  }
+  assert.ok(seen > 40, `${seen} points of red-brown clinkers`);
+  // The Waalbrug, of asphalt.
+  for (const d of [1500, 1900]) assert.ok(under(d).size && !under(d).has(clinker), `asphalt at ${d} m`);
+});
+
 test('in a hairpin the road above shows a bank, never its underside', () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const kinds = [...triangles(s, 'near'), ...triangles(s, 'road')];

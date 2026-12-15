@@ -205,16 +205,17 @@ class Many {
 
 // ---------- the road ----------
 
-// How wide the route's own road is, and how it is marked.
 // Mountains: grey roads, no red cycle paths; walls where the land falls away.
 const MOUNTAINS = new Set(Object.keys(STYLE).filter(k => STYLE[k].hill));
 
-function roadOf([k, surf], style) {
+// How wide a road of its class is, how it is marked, and, where the map
+// says it is of setts or gravel, its colour then (roadOf, sideOf).
+function classOf([k, surf], style) {
   const S = STYLE[style], hill = MOUNTAINS.has(style);
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass/.test(surf);
   // Setts, cobbles and clinkers, and a road of gravel: their own colour, no lines.
   if (k !== 'track' && (surf === 'paving_stones' || (loose && k !== 'path' && k !== 'footway'))) {
-    const q = roadOf([k, null], style);
+    const q = classOf([k, null], style);
     return { ...q, colour: surf === 'paving_stones' ? S.cobble || '#7f786c' : S.gravel || '#c9b48a', mid: false, edge: false };
   }
   if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mid: true, edge: false };
@@ -227,6 +228,18 @@ function roadOf([k, surf], style) {
   return { w: hill ? 6.4 : 3.4, colour: hill ? S.road : S.path, mid: true, edge: hill };
 }
 
+// The route's own road: its class from the map at each point, its surface
+// from the stretches routes.json has (surfaces), so that it looks as it
+// rides: setts and clinkers in the place's colour (red-brown in the Low
+// Countries, grey stone in the mountains), red ones on a cycle path; gravel
+// and dirt. Without lines.
+const LOOSE = { gravel: '#bfa983', dirt: '#a8916d', unpaved: '#b29c7a' };
+function roadOf([k], style, kind) {
+  const q = classOf([k, null], style), S = STYLE[style], hill = MOUNTAINS.has(style);
+  if (kind === 'paving_stones') return { ...q, colour: q.colour === S.path && !hill ? S.path : S.cobble || (hill ? '#8f8b84' : '#957263'), mid: false, edge: false };
+  return LOOSE[kind] ? { ...q, colour: (kind === 'gravel' && S.gravel) || LOOSE[kind], mid: false, edge: false } : q;
+}
+
 // The roads and paths beside it: narrower, and a pavement is no red cycle path.
 function sideOf([k, surf], style) {
   const S = STYLE[style], hill = MOUNTAINS.has(style);
@@ -235,7 +248,7 @@ function sideOf([k, surf], style) {
   if (k === 'footway' || k === 'pedestrian' || k === 'steps' || k === 'sidewalk') return { w: 1.6, colour: '#cbc5b9' };
   if (k === 'path' || k === 'bridleway') return { w: hill ? 1 : 1.4, colour: hill ? '#aaa684' : loose || !surf ? '#c8b48d' : '#cbc5b9' };
   if (k === 'track') return { w: 2.6, colour: hill ? '#aaa684' : loose || !surf ? '#bba57f' : '#8b8e93' };
-  return roadOf([k, surf], style);
+  return classOf([k, surf], style);
 }
 
 // The hairpins of a climb: where the road turns more than 130° within 60 m.
@@ -731,9 +744,10 @@ export function build(world, route, { detail = 1, step } = {}) {
   const ds = [];
   for (let d = 0; d <= route.total + 1e-6; d += ROAD_STEP) ds.push(d);
   if (ds.at(-1) < route.total - 0.05) ds.push(route.total);
+  const surface = surfaces(world, route);
   for (const d of ds) {
     const own = world.own?.[Math.min(world.own.length - 1, Math.round(d / route.step))] || [];
-    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), q: roadOf(own, style) });
+    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), q: roadOf(own, style, surface.find(([a, b]) => d >= a && d < b)?.[2]) });
   }
   // The road's samples in buckets of 25 m, to find the nearest quickly.
   const BUCKET = 25;

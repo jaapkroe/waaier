@@ -5,7 +5,7 @@
 // how fast its legs take it and it goes (kept together, the group's speed;
 // else the same, and v without it), whether it swung off (dropping back: not
 // a wheel to follow), whether it is passing someone, and its watts and FTP.
-import { BIKE_LEN, DRAFT_ZONE, EVEN, draft, speedAt, step } from './physics.js';
+import { BIKE_LEN, CRR, DRAFT_ZONE, EVEN, draft, speedAt, step } from './physics.js';
 
 const HOLD = 0.5;         // m of wheel gap at which one sits on the wheel
 const BESIDE = -0.4;      // closer than this, one rides beside it, not behind it
@@ -66,7 +66,8 @@ export class Ride {
   takeLead() { this.lead = this.passing = true; this.off = false; this.failFor = this.passFor = 0; }
   dropBack() { this.off = true; this.lead = this.passing = false; }
 
-  step(dt, { power, grade, others = [] }) {
+  // grade and crr: the slope and the rolling resistance where I am.
+  step(dt, { power, grade, crr = CRR, others = [] }) {
     this.age += dt;
     this.power += (power - this.power) * Math.min(1, dt / 1.2);
     this.usual += (power - this.usual) * Math.min(1, dt / 30);
@@ -79,8 +80,8 @@ export class Ride {
 
     // How fast the legs hold, alone in the wind, once there.
     let top;
-    const fast = () => (top ??= speedAt(w, grade, kg));
-    this.alone = step(this.alone, w, grade, kg, 1, dt);
+    const fast = () => (top ??= speedAt(w, grade, kg, 1, crr));
+    this.alone = step(this.alone, w, grade, kg, 1, dt, crr);
     this.#decide(dt, { solo: this.alone, wheel, gap, ahead, others, fast });
     // Half beside someone who stays there: we are the one to slot in behind.
     const half = !this.passing && !this.off && ahead.find(o => o !== wheel && !o.pass && o.d - this.d - BIKE_LEN <= BESIDE);
@@ -96,7 +97,7 @@ export class Ride {
     else if (lane) cf = draft(lane.d - this.d - BIKE_LEN, line(this.d, wheels.filter(o => o.d >= lane.d)));
     else if (out && ahead.length) cf = 1 - SIDE * (1 - draft(ahead[0].d - this.d - BIKE_LEN));
     this.cf += (cf - this.cf) * Math.min(1, dt / 0.8);
-    this.v = step(this.v, w, grade, kg, this.cf, dt);
+    this.v = step(this.v, w, grade, kg, this.cf, dt, crr);
 
     if (this.together) {
       this.speed = this.#inGroup(half ? -0.5 : gap, others);
