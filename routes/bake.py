@@ -28,7 +28,7 @@ M = 111195.08  # m per degree of latitude, as route.js
 CELL = 5.0     # m per cell of the ground grids
 
 # What covers the ground; the renderer has the colours.
-GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH = range(18)
+GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD = range(19)
 HOUSES = 450   # m from the route: buildings
 THINGS = 300   # m: street furniture, fences, hedges, ditches, places
 TALL = 1500    # m: what is seen from afar (towers, pylons and their lines, lifts)
@@ -95,8 +95,11 @@ def fetch_tile(z, x, y, cache=os.environ.get('TILE_CACHE', os.path.join(DATA, 't
     os.makedirs(cache, exist_ok=True)
     p = f'{cache}/{z}-{x}-{y}.png'
     if not os.path.exists(p):
+        # Read all of it first: a download cut off leaves no tile behind.
         with urllib.request.urlopen(TILES.format(z=z, x=x, y=y), timeout=60) as r:
-            open(p, 'wb').write(r.read())
+            data = r.read()
+        open(p + '.part', 'wb').write(data)
+        os.replace(p + '.part', p)
     a = np.asarray(Image.open(p).convert('RGB')).astype(np.float64)
     return a[:, :, 0] * 256 + a[:, :, 1] + a[:, :, 2] / 256 - 32768
 
@@ -147,7 +150,7 @@ def land_class(theme, sub, cls, row):
                 'snow': SNOW, 'wetland': WET, 'moss': MEADOW, 'mangrove': WET}.get(sub)
     if theme == 'use':
         if sub == 'agriculture':
-            return {'farmland': FARM, 'meadow': MEADOW, 'orchard': ORCHARD, 'vineyard': ORCHARD, 'farmyard': TOWN}.get(cls, FARM)
+            return {'farmland': FARM, 'meadow': MEADOW, 'orchard': ORCHARD, 'vineyard': VINEYARD, 'farmyard': TOWN}.get(cls, FARM)
         if sub in ('residential',):
             return TOWN
         if sub in ('developed', 'transportation', 'military', 'construction', 'education', 'medical', 'religious'):
@@ -159,7 +162,7 @@ def land_class(theme, sub, cls, row):
         if sub in ('managed', 'recreation', 'park', 'golf', 'campground', 'entertainment'):
             return PARK
         if sub == 'horticulture':
-            return ORCHARD
+            return VINEYARD if cls == 'vineyard' else ORCHARD
         return None
     if theme == 'land':
         if sub in ('forest', 'tree') and row['geom'].geom_type.endswith('Polygon'):
@@ -510,7 +513,8 @@ def main():
                    'towns': towns, 'roads': roads, 'own': own}, open(os.path.join(out, 'land.json'), 'w'))
         # A look at the classes, for checking.
         pal = np.array([[178, 214, 140], [222, 205, 140], [160, 205, 120], [70, 130, 80], [170, 120, 160], [235, 220, 170], [150, 145, 140],
-                        [215, 190, 175], [120, 180, 220], [70, 130, 190], [250, 250, 250], [120, 170, 150], [190, 210, 110], [180, 180, 180], [140, 200, 130], [140, 165, 105], [120, 140, 120], [90, 200, 90]], np.uint8)
+                        [215, 190, 175], [120, 180, 220], [70, 130, 190], [250, 250, 250], [120, 170, 150], [190, 210, 110], [180, 180, 180], [140, 200, 130], [140, 165, 105], [120, 140, 120], [90, 200, 90],
+                        [150, 90, 130]], np.uint8)
         prev = pal[cls]
         pim = Image.fromarray(prev, 'RGB')
         d = ImageDraw.Draw(pim)

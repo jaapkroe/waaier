@@ -25,6 +25,8 @@ BIKE = {'cycleway': 1.0, 'residential': 1.15, 'living_street': 1.2, 'unclassifie
         'secondary': 1.6, 'primary': 2.5, 'path': 2.0, 'track': 2.5, 'pedestrian': 3.0, 'footway': 3.5}
 # On a road bike: paved only.
 ROAD = {k: v for k, v in BIKE.items() if k not in ('path', 'track', 'pedestrian', 'footway')}
+# Up a pass: the road over it, before the lanes beside it.
+PASS = {'primary': 1.0, 'secondary': 1.0, 'tertiary': 1.0, 'trunk': 1.2, 'unclassified': 1.5, 'residential': 1.5}
 
 ROUTES = {
     # Mook: along the Maas to Plasmolen, over the Sint Jansberg, back down
@@ -79,6 +81,10 @@ def main(rid):
         def flagged(name, a, b):
             return any(name in f['values'] and (f['between'] is None or (f['between'][0] < b and f['between'][1] > a)) for f in flags)
         bridged = [f['between'] or [0, 1] for f in flags if 'is_bridge' in f['values']]
+        # How long the tunnels are between fractions a and b: a short one
+        # (under the road itself, in a knot) may be ridden where asked.
+        def tunnel(flags, a, b):
+            return sum(max(0, min(b, (f['between'] or [0, 1])[1]) - max(a, (f['between'] or [0, 1])[0])) * L for f in flags if 'is_tunnel' in f['values'])
         def piece(a, b):
             # The points from fraction a to fraction b of the way along, each
             # with whether it is on a bridge.
@@ -91,7 +97,7 @@ def main(rid):
         for c0, c1 in zip(cs, cs[1:]):
             if c1['at'] <= c0['at']:
                 continue
-            if flagged('is_tunnel', c0['at'], c1['at']):
+            if flagged('is_tunnel', c0['at'], c1['at']) and tunnel(flags, c0['at'], c1['at']) > cfg.get('tunnels', 0):
                 continue
             pts = piece(c0['at'], c1['at'])
             length = (c1['at'] - c0['at']) * L
@@ -99,7 +105,23 @@ def main(rid):
                 old = edges.setdefault(u, {}).get(v)
                 if old is None or old[0] > length * cost:
                     edges[u][v] = (length * cost, line, f"{(r['names'] or {}).get('primary') or '-'} ({r['class']})", length)
-    near = lambda lat, lon: min(edges, key=lambda c: (at[c][0] - lon * kx) ** 2 + (at[c][1] - lat * M) ** 2)
+    # Each point to the nearest crossing of the biggest network of roads
+    # (not to a lane that only joins tracks the bike does not take),
+    seen, big = set(), set()
+    for c0 in edges:
+        if c0 in seen:
+            continue
+        part, todo = {c0}, [c0]
+        while todo:
+            for v in edges.get(todo.pop(), {}):
+                if v not in part:
+                    part.add(v)
+                    todo.append(v)
+        seen |= part
+        big = max(big, part, key=len)
+    # and on a road, not on a track or path the route may cross to.
+    good = [c for c in big if min(w / max(1e-9, length) for w, _, _, length in edges[c].values()) <= 2.5]
+    near = lambda lat, lon: min(good, key=lambda c: (at[c][0] - lon * kx) ** 2 + (at[c][1] - lat * M) ** 2)
     stops = [near(*v) for v in cfg['via']]
     line, bridges, names = [], [], []
     for a, b in zip(stops, stops[1:]):

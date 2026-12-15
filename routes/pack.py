@@ -10,9 +10,13 @@
 # wraps round: smooth ground becomes small numbers, and gzip likes those.
 # Every grid's sample (i, j) lies at x0 + (i + 0.5)·cell east, y1 − (j + 0.5)·cell north,
 # in metres from (lat0, lon0).
-import gzip, json, os, sys
+# Away from the route the ground is drawn in cells of 20, 40 and 80 m
+# (scenery.js): there only the heights it draws are kept, and straight
+# between them, and far away the classes by squares. The same picture, and
+# gzip makes little of it.
+import gzip, json, math, os, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, '..', 'web', 'worlds')
@@ -23,6 +27,16 @@ DATA = os.environ.get('ROUTES_DATA', os.path.join(HERE, 'data'))
 PLACES = {'alpe': ('alps', 14000, 'bends km'), 'ballon': ('vosges', 9000, 'km'), 'zeeland': ('coast', 4500, ''), 'posbank': ('nl', 3500, ''),
           'cauberg': ('marl', 3500, ''), 'zevenheuvelen': ('nl', 3500, ''), 'nk2026': ('nl', 3500, ''), 'mook': ('nl', 3500, ''),
           'nijmegen': ('nl', 3000, '')}
+# From how far off the route every tile is drawn in cells of 20, 40 and 80 m
+# (2, 4 and 8 samples): a tile, 160 m across, beyond scenery.js's 200, 700
+# and 1800 m.
+FAR = ((450, 2), (950, 4), (2050, 8))
+# The classes in squares of 40 and 80 m (in samples of 5 m): beyond the trees
+# (1300 m) and where the cells are 80 m.
+SQUARES = ((1350, 8), (2050, 16))
+# The worlds whose grids are kept coarse away from the route: those packed since.
+COARSE = ()
+M = 111195.08
 
 
 def terrarium(path):
@@ -30,8 +44,8 @@ def terrarium(path):
     return a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
 
 
-def heights(h):
-    base = float(np.floor(h.min()) - 1)
+def heights(h, base=None):
+    base = float(np.floor(h.min()) - 1) if base is None else base
     q = np.clip(np.round((h - base) * 10), 0, 65535).astype(np.int64)
     d = np.empty_like(q)
     d[:, 1:] = q[:, 1:] - q[:, :-1]
@@ -40,22 +54,70 @@ def heights(h):
     return base, (d % 65536).astype('<u2').tobytes()
 
 
+def route(rid, lat0, lon0):
+    """The route's points in metres from (lat0, lon0), as routes.json has them, and its country."""
+    for p in json.load(open(os.path.join(HERE, '..', 'web', 'routes.json'))):
+        if p['id'] == rid:
+            lat, lon = np.cumsum(p['lat']) / 1e5, np.cumsum(p['lon']) / 1e5
+            return (lon - lon0) * M * math.cos(math.radians(lat0)), (lat - lat0) * M, p.get('land')
+    return None, None, None
+
+
+def near_route(xs, ys, x0, y1, cell, w, h, far):
+    """Which cells of a grid lie within `far` m of the route."""
+    m = Image.new('L', (w, h), 0)
+    d, r = ImageDraw.Draw(m), far / cell
+    pts = [((x - x0) / cell, (y1 - y) / cell) for x, y in zip(xs, ys)]
+    d.line(pts, fill=1, width=int(2 * r), joint='curve')
+    for x, y in (pts[0], pts[-1]):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=1)
+    return np.asarray(m, bool)
+
+
+def coarse(a, k, base):
+    """Every k-th height of a (and the last), to k² dm above base, and straight between them:
+    then each step between two of them is whole decimetres, the same all the way."""
+    def axis(n):
+        keep = np.unique(np.r_[np.arange(0, n, k), n - 1])
+        i1 = np.clip(np.searchsorted(keep, np.arange(n), side='right'), 1, len(keep) - 1)
+        return keep, i1 - 1, i1, (np.arange(n) - keep[i1 - 1]) / (keep[i1] - keep[i1 - 1])
+    (jk, j0, j1, fy), (ik, i0, i1, fx) = axis(a.shape[0]), axis(a.shape[1])
+    q = k * k / 10
+    small = base + np.round((a[jk][:, ik] - base) / q) * q
+    fy, fx = fy[:, None], fx[None, :]
+    return (small[j0][:, i0] * (1 - fx) * (1 - fy) + small[j0][:, i1] * fx * (1 - fy) + small[j1][:, i0] * (1 - fx) * fy + small[j1][:, i1] * fx * fy)
+
+
 def pack(rid):
     src = os.path.join(DATA, rid)
     land = json.load(open(os.path.join(src, 'land.json')))
     dem = terrarium(os.path.join(src, 'dem.png'))
     cls = np.asarray(Image.open(os.path.join(src, 'class.png')), np.uint8)
     h, w = dem.shape
+    xs, ys, country = route(rid, land['lat0'], land['lon0'])
     # 5 m → 10 m: the mean of each 2 × 2, then once more a 3 × 3 mean for the
     # facets of the tiles.
     h2, w2 = h // 2, w // 2
     near = dem[:h2 * 2, :w2 * 2].reshape(h2, 2, w2, 2).mean((1, 3))
     p = np.pad(near, 1, mode='edge')
     near = sum(p[1 + a:1 + a + h2, 1 + b:1 + b + w2] for a in (-1, 0, 1) for b in (-1, 0, 1)) / 9
-    base, near_bytes = heights(near)
+    base = float(np.floor(near.min()) - 1)
+    if rid in COARSE and xs is not None:
+        out = near.copy()
+        for far, k in FAR:
+            away = ~near_route(xs, ys, land['x0'], land['y1'], land['cell'] * 2, w2, h2, far)
+            out[away] = coarse(near, k, base)[away]
+        near = out
+        out = cls.copy()
+        for far, k in SQUARES:
+            away = ~near_route(xs, ys, land['x0'], land['y1'], land['cell'], w, h, far)
+            blocks = np.repeat(np.repeat(cls[k // 2::k, k // 2::k], k, 0), k, 1)[:h, :w]
+            out[away] = np.pad(blocks, ((0, h - blocks.shape[0]), (0, w - blocks.shape[1])), mode='edge')[away]
+        cls = out
+    base, near_bytes = heights(near, base)
     grids = [('near', near_bytes), ('cls', cls.tobytes())]
     head = {
-        'v': 1, 'id': rid, 'lat0': land['lat0'], 'lon0': land['lon0'],
+        'v': 1, 'id': rid, 'lat0': land['lat0'], 'lon0': land['lon0'], 'land': country or '',
         'style': PLACES.get(rid, ('nl', 3500, ''))[0], 'fog': PLACES.get(rid, ('nl', 3500, ''))[1], 'signs': PLACES.get(rid, ('nl', 3500, ''))[2],
         # Shown under the world, as the sources ask.
         'by': '© OpenStreetMap, Overture Maps, ESA WorldCover, Mapzen',
