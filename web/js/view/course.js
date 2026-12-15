@@ -92,18 +92,15 @@ export class Course {
     // the start while I am not so far yet), or on the route as a whole.
     const from = z ? Math.max(Math.min(0, d), d - z.back) : 0;
     const xOf = z ? dd => ((dd - from) / wide) * w : dd => (place(r, Math.max(0, dd)).x / r.total) * w;
-    // The ink, paper and leader's yellow of the look chosen (app.css), anew
-    // when it changes.
-    const look = document.documentElement.dataset.theme || '';
-    if (look !== this.look) {
+    // The ink, paper and leader's yellow of the look (app.css).
+    if (!this.ink) {
       const css = getComputedStyle(this.el);
-      this.look = look;
       this.ink = css.getPropertyValue('--ink').trim() || INK;
       this.paper = css.getPropertyValue('--paper').trim() || '#fff';
       this.lead = css.getPropertyValue('--lead').trim() || LEAD;
     }
     // The gaps count on while nobody moves: with any drawn, anew each second.
-    const key = [look, this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((from * w * 2) / wide), this.tags.length && Math.floor(now),
+    const key = [this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((from * w * 2) / wide), this.tags.length && Math.floor(now),
       ...riders.map(o => Math.round(xOf(o.d) * 2))].join();
     if (key === this.drawn) return;
     this.drawn = key;

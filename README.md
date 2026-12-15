@@ -107,9 +107,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   out. Rides stay on your device: keep them all in one file and put it back
   on another device, where they join the rides there, none twice; or take
   them all out as FIT files.
-- **Three looks**, a tap on the home screen: colour (to start with): the
-  cream, celeste, yellow and red of old racing jerseys, with the champion's
-  bands; dark; or light. A look you chose stays.
+- **In colour**: the cream, celeste, yellow and red of old racing jerseys,
+  with the champion's bands.
 - **A log of the group rides** for [jannie](https://github.com/jaapkroe/jannie)'s
   admin, when the server is started with `-games`: who rode, and how far
   ([the format](docs/server.md#game-log), [what it keeps](docs/privacy.md)).

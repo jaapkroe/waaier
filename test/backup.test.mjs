@@ -125,10 +125,12 @@ test('a zip of FIT files, stored: each file whole, with its CRC, and a directory
   assert.equal(v.getUint32(at + 42, true), 0, 'the first file at the start');
 });
 
-test('the gears, the look and the wide view come along, each of its kind', () => {
-  for (const k of ['gears', 'theme', 'wide']) assert.ok(B.KEPT.includes(k), k);
-  const back = B.read({ waaier: 'backup', v: 1, settings: { gears: true, theme: 'retro', wide: true }, rides: [] });
-  assert.deepEqual(back.settings, { gears: true, theme: 'retro', wide: true });
+test('the gears and the wide view come along, each of its kind; the look of an older backup, of when there were three, stays out', () => {
+  for (const k of ['gears', 'wide']) assert.ok(B.KEPT.includes(k), k);
+  assert.ok(!B.KEPT.includes('theme'));
+  const back = B.read({ waaier: 'backup', v: 1, settings: { gears: true, theme: 'dark', wide: true, lang: 'en' }, rides: [ride(9)] });
+  assert.deepEqual(back.settings, { gears: true, wide: true, lang: 'en' });
+  assert.equal(back.rides.length, 1, 'and its rides come all the same');
   const wrong = B.read({ waaier: 'backup', v: 1, settings: { gears: 'yes', theme: 'pink', wide: 1 }, rides: [] });
   assert.deepEqual(wrong.settings, {});
 });

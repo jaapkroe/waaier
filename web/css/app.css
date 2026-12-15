@@ -3,42 +3,22 @@
 @font-face { font-family: Overpass; src: url(../fonts/Overpass-SemiBold.woff2); font-weight: 600; font-display: swap; }
 @font-face { font-family: Overpass; src: url(../fonts/Overpass-ExtraBold.woff2); font-weight: 800; font-display: swap; }
 
-/* Three looks, chosen on the home screen (data-theme on <html>): colour
-   (retro), the one to start with: the colours of old racing bikes and
-   jerseys, cream, celeste, the yellow jersey, the champion's bands; dark;
-   and light. Every colour of the screens is one of these; what is a picture
-   (the world, the photos) stays as it is, but the map's tiles go a little
-   paler (--tiles), so that the road on them stands out. Text on each of its backgrounds
-   reads at 4.5:1. The page is in colour until main.js says otherwise. */
+/* The look: colour, the colours of old racing bikes and jerseys: cream,
+   celeste, the yellow jersey, the champion's bands. Every colour of the
+   screens is one of these; what is a picture (the world, the photos) stays
+   as it is, but the map's tiles go a little paler (--tiles), so that the
+   road on them stands out. Text on each of its backgrounds reads at 4.5:1. */
 :root {
   --ink: #22223b; --soft: #5a5566; --line: #e0d3b8; --sky: #efe5cf; --paper: #fbf6ea;
   --field: #fffdf7; --tint: #f6efdf; --mute: #9a917f; --alert: #f6e2a4; --focus: #2a5fa8;
   --go: #1d6b66; --go-dark: #154f4b; --go-text: #155a55; --lead: #f2b81c; --on-lead: #22223b;
   --bad: #a8321e; --bad-bg: #a8321e; --path: #c65b47; --glass: rgba(251, 246, 234, .78); --tiles: sepia(.25) saturate(.75);
   --good-bg: #d7ecd9; --good: #2f7d4a; --near-bg: #f8e3a6; --near: #a8740a; --far-bg: #f3d0c4; --far: #a8321e;
-  --heart: #b8322a; --spin: #2a5fa8; --ctl: #2a5fa8; --atl: #c8641e;
+  --heart: #b8322a; --spin: #2a5fa8; --ctl: #2a5fa8; --atl: #c8641e; --yellow: #f2c230; --red: #b8322a;
   --bands: linear-gradient(#2a5fa8 0 20%, #c8312b 20% 40%, #1d1d1d 40% 60%, #f2c230 60% 80%, #2f8f4e 80%);
-  /* The power zones, in every look the same: a bar, a block, the line under the numbers. */
+  /* The power zones: a bar, a block, the line under the numbers. */
   --z1: #a9bbc6; --z2: #4c9be8; --z3: #2fa86e; --z4: #f2b705; --z5: #f0791e; --z6: #db3a34; --z7: #8e3fa8;
   --l: env(safe-area-inset-left); --r: env(safe-area-inset-right); --t: env(safe-area-inset-top); --b: env(safe-area-inset-bottom);
-  color-scheme: light;
-}
-:root[data-theme=dark] {
-  --ink: #e7eff3; --soft: #a6bac4; --line: #2e4752; --sky: #0d1a20; --paper: #172a33;
-  --field: #0f2129; --tint: #13252d; --mute: #6d8794; --alert: #3b3314; --focus: #7ab4ff;
-  --go: #0f7d4f; --go-dark: #0b6340; --go-text: #63d29b; --lead: #ffd23f; --on-lead: #14303d;
-  --bad: #ff8a7e; --bad-bg: #b3261e; --glass: rgba(13, 26, 32, .8); --tiles: brightness(.85) saturate(.75);
-  --good-bg: #123d29; --good: #3fbf7f; --near-bg: #3d3210; --near: #e6b400; --far-bg: #4a1f1b; --far: #ff7b6e;
-  --heart: #ff6b63; --spin: #6aa6ff; --ctl: #6aa6ff; --atl: #ff9a4d;
-  color-scheme: dark;
-}
-:root[data-theme=light] {
-  --ink: #14303d; --soft: #4f6875; --line: #d3e0e7; --sky: #e9f3f8; --paper: #fff;
-  --field: #fff; --tint: #f4f9fb; --mute: #8aa0ac; --alert: #fff4cc; --focus: #1f6feb;
-  --go: #0b7a4b; --go-dark: #086239; --go-text: #086239; --lead: #ffd23f; --on-lead: #14303d;
-  --bad: #b3261e; --bad-bg: #b3261e; --glass: rgba(255, 255, 255, .74); --tiles: saturate(.75);
-  --good-bg: #d4f0de; --good: #1c8a4f; --near-bg: #ffe8a3; --near: #b07a00; --far-bg: #f9d2cd; --far: #b3261e;
-  --heart: #db3a34; --spin: #1f6feb; --ctl: #1f6feb; --atl: #f0791e;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -197,30 +177,23 @@ a.btn { text-decoration: none; }
 .me-btn { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 14px 4px 10px; border-radius: 24px; background: var(--paper); font-weight: 600; white-space: nowrap; }
 .post { width: min(360px, 100%); margin: auto auto 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 0 20px; }
 .post::before { content: ''; position: absolute; left: calc(50% - 8px); top: 0; bottom: -400px; width: 16px; background: linear-gradient(90deg, #fff 60%, #dbe5ea 60%); border-radius: 8px 8px 0 0; }
+/* A sign each in the colours of old jerseys (celeste, the yellow jersey,
+   red), their names in capitals; the first with the champion's bands, as
+   the top of the screen. */
+.home::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: var(--t); height: 10px; background: var(--bands); }
 .sign { position: relative; display: block; width: 94%; min-height: 78px; padding: 13px 44px 11px 20px; background: var(--paper); color: var(--go-text); clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 50%, calc(100% - 30px) 100%, 0 100%); align-self: flex-end; }
-.sign.left { clip-path: polygon(30px 0, 100% 0, 100% 100%, 30px 100%, 0 50%); padding: 13px 20px 11px 44px; align-self: flex-start; }
-.sign b { display: block; font-size: 25px; line-height: 1.1; }
+.sign.left { clip-path: polygon(30px 0, 100% 0, 100% 100%, 30px 100%, 0 50%); padding: 13px 20px 11px 44px; align-self: flex-start; background: var(--yellow); color: var(--ink); }
+.sign b { display: block; font-size: 23px; line-height: 1.1; text-transform: uppercase; letter-spacing: .04em; }
 .sign small { display: block; color: var(--soft); }
-.sign.go { background: var(--go); color: #fff; }
+.sign.left small { color: var(--ink); }
+.sign.go { background: var(--bands) left bottom / 100% 10px no-repeat, var(--go); color: #fff; padding-bottom: 19px; }
 .sign.go small { color: #fff; }
+.sign:last-child { background: var(--red); color: var(--paper); }
+.sign:last-child small { color: var(--paper); }
 .sign:focus-visible { outline: none; box-shadow: inset 0 0 0 5px var(--focus); }
 .home-foot { width: min(560px, 100%); margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .home-foot .line { font-weight: 600; line-height: 1.2; gap: 8px; padding: 8px 12px; }
-.home-foot .alert, .home-foot .first { grid-column: 1 / -1; }
-.home-foot .first { display: flex; gap: 10px; }
-.home-foot .first > :first-child { flex: 1; min-width: 0; }
-/* The look: dark, light or retro, the next at a tap. */
-.look { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 66px; min-height: 52px; padding: 4px 8px; border-radius: 10px; background: var(--paper); font-weight: 600; font-size: 13px; line-height: 1.1; text-align: center; }
-.look .icon { width: 24px; height: 24px; }
-/* Retro: a sign each in the colours of old jerseys (celeste, the yellow
-   jersey, red), their names in capitals, and the champion's bands. */
-:root[data-theme=retro] .home::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: var(--t); height: 10px; background: var(--bands); }
-:root[data-theme=retro] .sign b { text-transform: uppercase; letter-spacing: .04em; font-size: 23px; }
-:root[data-theme=retro] .sign.go { background: var(--bands) left bottom / 100% 10px no-repeat, var(--go); padding-bottom: 19px; }
-:root[data-theme=retro] .sign.left { background: #f2c230; color: var(--ink); }
-:root[data-theme=retro] .sign.left small { color: var(--ink); }
-:root[data-theme=retro] .sign:last-child { background: #b8322a; color: #fbf6ea; }
-:root[data-theme=retro] .sign:last-child small { color: #fbf6ea; }
+.home-foot .alert, .home-foot .trainer { grid-column: 1 / -1; }
 @media (orientation: landscape) and (min-width: 640px) {
   .post { margin: auto 0 auto 4vw; }
   .home-foot { margin: 0 0 0 4vw; width: min(440px, 100%); }
@@ -234,11 +207,11 @@ a.btn { text-decoration: none; }
   .home h1 { font-size: 26px; }
   .post { gap: 6px; padding: 4px 0; }
   .sign { min-height: 62px; padding-top: 8px; padding-bottom: 6px; }
+  .sign.go { padding-bottom: 14px; }
   .home-foot { grid-template-columns: repeat(3, 1fr); width: min(600px, 100%); }
-  .home-foot .first { grid-column: auto; }
+  .home-foot .trainer { grid-column: auto; }
   .home-foot .line { min-height: 48px; padding: 4px 12px; }
   .tagline { padding-top: 0; }
-  :root[data-theme=retro] .sign.go { padding-bottom: 14px; }
 }
 
 /* ---------- lobby and pages ---------- */
