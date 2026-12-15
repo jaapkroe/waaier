@@ -5,9 +5,6 @@ import { LEVELS, fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { myFtp, myMaxHr } from '../session.js';
 import { me, store } from '../store.js';
-import * as endurain from '../endurain.js';
-import * as icu from '../intervals.js';
-import { connect, linked, unlink } from '../strava.js';
 import { JERSEYS, T, btn, choice, h, note, sheet, toggle } from '../ui.js';
 import { detail3d } from '../view/world3d.js';
 import { ask } from '../words.js';
@@ -187,7 +184,6 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         h('h3', {}, T('Beeld', 'View')), bigs, view(true),
         h('p', { class: 'hint' }, T('Dit alles ook onderweg: met de knop rechtsboven, of tik op je eigen naam.',
           'All this on the way too: with the button top right, or tap your own name.')),
-        h('h3', {}, T('Je ritten', 'Your rides')), ways(app, draw),
       ],
     ];
   });
@@ -211,27 +207,6 @@ function streetField(app, set) {
       : T('Deze server biedt geen straatfoto’s: je rijdt over de getekende weg.', 'This server offers no street photos: you ride the drawn road.')));
 }
 
-// Each ride to it by itself, once linked: chosen for each way out.
-export const auto = x => store.get('auto')?.[x] === true;
-const setAuto = (x, v) => store.set('auto', { ...store.get('auto'), [x]: v });
-const byItself = (name, on, set) => toggle(T(`Elke rit vanzelf naar ${name}`, `Each ride to ${name} by itself`),
-  T('Zodra je stopt, maar niet van de proeftrainer. Uit: alleen als je hem zelf verstuurt.',
-    'As soon as you stop, but not from the demo trainer. Off: only when you send it yourself.'), on, set);
-
-// Where rides may go from here: each linked or not, and whether each ride goes
-// by itself.
-function ways(app, draw) {
-  const way = (name, x, on, link, off) => [h('div', { class: 'field' }, h('b', {}, name),
-    on ? btn(T('Ontkoppelen', 'Disconnect'), () => { off(); draw(); }, { 'aria-label': T(`${name} ontkoppelen`, `Disconnect ${name}`) })
-      : btn(T('Koppelen', 'Connect'), link, { 'aria-label': T(`${name} koppelen`, `Connect ${name}`) })),
-  on && byItself(name, auto(x), v => { setAuto(x, v); draw(); })];
-  return [
-    app.config.strava && way('Strava', 'strava', linked(), stravaSheet, unlink),
-    app.config.intervals && way('intervals.icu', 'intervals', icu.linked(), () => intervalsSheet(draw), icu.unlink),
-    (app.config.endurain || app.config.ownEndurain) && way('Endurain', 'endurain', endurain.linked(), () => endurainSheet(app, draw), endurain.unlink),
-  ];
-}
-
 // Once, for who rode before street photos were a choice: they are off now,
 // and stay off whatever happens to the sheet.
 export function photosSheet() {
@@ -245,129 +220,6 @@ export function photosSheet() {
       btn(T('Zet ze aan', 'Switch them on'), () => { changeMe({ street: 'open' }); close(); })),
     h('p', { class: 'hint' }, T('Je kunt het altijd veranderen bij Instellingen, onder Straatbeeld.', 'You can always change it in Settings, under Street view.')),
   ]);
-}
-
-// Strava: first whether each ride goes by itself, then to Strava to allow it.
-export function stravaSheet() {
-  let want = false; // a ride goes only where its rider chose
-  sheet(T('Strava koppelen', 'Connect Strava'), draw => [
-    h('p', {}, T('Je gaat naar Strava om Waaier toe te laten. Daarna kom je hier terug.', 'You go to Strava to let Waaier in. Then you come back here.')),
-    byItself('Strava', want, v => { want = v; draw(); }),
-    btn(T('Naar Strava', 'To Strava'), () => { setAuto('strava', want); connect(); }, { cls: 'go wide' }),
-    h('p', { class: 'hint' }, T('Waaier mag dan ritten op Strava zetten. De sleutels blijven op dit apparaat; Waaier geeft ze alleen mee als je een rit verstuurt.',
-      'Waaier may then put rides on Strava. The keys stay on this device; Waaier only passes them along when you send a ride.')),
-  ]);
-}
-
-// intervals.icu: the rider copies their athlete id and API key from its
-// settings. done() after it worked.
-export function intervalsSheet(done) {
-  let [id, key, want] = ['', '', false];
-  sheet(T('intervals.icu koppelen', 'Connect intervals.icu'), (draw, close) => {
-    const field = (label, o) => h('input', { class: 'text wide', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, 'aria-label': label, ...o });
-    const who = field(T('Atleet-ID', 'Athlete ID'), { value: id, placeholder: 'i12345', oninput: () => { id = who.value; } });
-    const secret = field(T('API-sleutel', 'API key'), { type: 'password', value: key, oninput: () => { key = secret.value; } });
-    const why = h('p', { class: 'hint', role: 'status' });
-    const go = async () => {
-      const [i, k] = [icu.tidyId(id), icu.tidyKey(key)];
-      if (!icu.looksRight(i, k)) {
-        why.textContent = T('Dit lijken geen atleet-ID en sleutel van intervals.icu. Het ID is een i met cijfers, zoals i12345.',
-          'These do not look like an athlete ID and key of intervals.icu. The ID is an i with digits, such as i12345.');
-        (/^i\d+$/.test(i) ? secret : who).focus();
-        return;
-      }
-      why.textContent = T('Even kijken bij intervals.icu…', 'Checking with intervals.icu…');
-      const r = await icu.link(i, k);
-      if (r === 'ok') { setAuto('intervals', want); close(); note(T('intervals.icu is gekoppeld.', 'intervals.icu is connected.')); done?.(); return; }
-      why.textContent = r === 'key' ? T('intervals.icu kent deze twee niet samen. Kijk of je het ID en de hele sleutel hebt.',
-        'intervals.icu does not know these two together. Check that you have the ID and the whole key.')
-        : T('intervals.icu is nu niet bereikbaar. Probeer het straks nog eens.', 'intervals.icu cannot be reached now. Try again later.');
-    };
-    secret.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-    return [
-      h('ol', { class: 'how' },
-        h('li', {}, T('Open je ', 'Open your '), h('a', { href: 'https://intervals.icu/settings', target: '_blank', rel: 'noopener' },
-          T('instellingen bij intervals.icu', 'settings at intervals.icu')), '.'),
-        h('li', {}, T('Onder Developer Settings staan je Athlete ID en je API Key. Tik bij de sleutel op View.',
-          'Under Developer Settings are your Athlete ID and your API Key. Tap View by the key.')),
-        h('li', {}, T('Neem ze hier over.', 'Copy them here.'))),
-      h('label', { class: 'field tall' }, h('b', {}, T('Atleet-ID', 'Athlete ID')), who),
-      h('label', { class: 'field tall' }, h('b', {}, T('API-sleutel', 'API key')), secret),
-      byItself('intervals.icu', want, v => { want = v; draw(); }),
-      why,
-      btn(T('Koppel intervals.icu', 'Connect intervals.icu'), go, { cls: 'go wide' }),
-      h('p', { class: 'hint' }, T('ID en sleutel blijven op dit apparaat. Waaier geeft ze alleen mee als je een rit verstuurt of je trainingen van vandaag ophaalt. '
-        + 'De sleutel opent je hele intervals.icu: geef je dit apparaat weg, ontkoppel dan en maak er daar een nieuwe.',
-      'The ID and key stay on this device. Waaier only passes them along when you send a ride or fetch your workouts of today. '
-        + 'The key opens all of your intervals.icu: if you give this device away, disconnect and make a new one there.')),
-    ];
-  });
-}
-
-// The rider pastes an API key made in their own Endurain; where the server
-// allows it, at an address of their own. done() after it worked.
-export function endurainSheet(app, done) {
-  const open = !!app.config.ownEndurain;
-  let [at, typed, want] = [endurain.own(), '', false];
-  sheet(T('Endurain koppelen', 'Connect Endurain'), (draw, close) => {
-    // The link to its settings follows the address as it is typed.
-    const security = h('a', { target: '_blank', rel: 'noopener' }, T('Beveiliging in je Endurain', 'Security in your Endurain'));
-    const aim = () => {
-      const b = (open && endurain.where(at)) || app.config.endurain;
-      if (b) security.href = b + '/settings/security';
-      else security.removeAttribute('href');
-    };
-    aim();
-    const address = open && h('input', { class: 'text wide', type: 'url', inputmode: 'url', autocomplete: 'off', autocapitalize: 'off', spellcheck: false,
-      value: at, placeholder: app.config.endurain || 'https://endurain.example.org', 'aria-label': T('Adres van je Endurain', 'Address of your Endurain'),
-      oninput: () => { at = address.value; aim(); } });
-    const key = h('input', { class: 'text wide', type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: false,
-      value: typed, placeholder: 'endurain_…', 'aria-label': T('API-sleutel', 'API key'), oninput: () => { typed = key.value; } });
-    const why = h('p', { class: 'hint', role: 'status' });
-    const go = async () => {
-      const k = endurain.tidy(key.value);
-      const mine = open && at.trim() ? endurain.where(at) : '';
-      if ((open && at.trim() && !mine) || (!mine && !app.config.endurain)) {
-        why.textContent = at.trim() ? T('Dit adres kan Waaier niet gebruiken. Het begint met https:// en heeft geen poort of pad, zoals https://endurain.example.org.',
-          'Waaier cannot use this address. It starts with https:// and has no port or path, such as https://endurain.example.org.')
-          : T('Vul het adres van je Endurain in.', 'Fill in the address of your Endurain.');
-        address?.focus?.();
-        return;
-      }
-      if (!endurain.looksRight(k)) {
-        why.textContent = T('Dit lijkt geen Endurain-sleutel. Die begint met endurain_ en is 52 tekens lang.',
-          'This does not look like an Endurain key. It starts with endurain_ and is 52 characters long.');
-        key.focus();
-        return;
-      }
-      why.textContent = T('Even kijken bij Endurain…', 'Checking with Endurain…');
-      const r = await endurain.link(k, mine === app.config.endurain ? '' : mine);
-      if (r === 'ok') { setAuto('endurain', want); close(); note(T('Endurain is gekoppeld.', 'Endurain is connected.')); done?.(); return; }
-      why.textContent = r === 'key' ? T('Endurain kent deze sleutel niet. Is hij verlopen of ingetrokken? Maak dan een nieuwe.',
-        'Endurain does not know this key. Has it expired or been revoked? Then make a new one.')
-        : r === 'address' ? T('Dit adres kan Waaier niet bereiken. Je Endurain moet op internet staan, met https op poort 443.',
-          'Waaier cannot reach this address. Your Endurain must be on the internet, with https on port 443.')
-          : T('Endurain is nu niet bereikbaar. Probeer het straks nog eens.', 'Endurain cannot be reached now. Try again later.');
-    };
-    key.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-    return [
-      open && h('label', { class: 'field tall' }, h('b', {}, T('Adres van je Endurain', 'Address of your Endurain')), address,
-        app.config.endurain && h('small', {}, T(`Leeg: die van deze server, ${app.config.endurain}.`, `Empty: this server’s, ${app.config.endurain}.`))),
-      h('ol', { class: 'how' },
-        h('li', {}, T('Open ', 'Open '), security, '.'),
-        h('li', {}, T('Kies Sessies en toegang, en dan ‘API-sleutel aanmaken’.', 'Choose Sessions & access, then ‘Create API key’.')),
-        h('li', {}, T('Zet bij Machtigingen alleen ', 'Under Permissions, turn on only '),
-          h('b', {}, T('Activiteitsbestanden uploaden', 'Upload activity files')),
-          T(' aan. Dan kan Waaier ritten toevoegen, en verder niets.', '. Then Waaier can add rides, and nothing else.')),
-        h('li', {}, T('Kopieer de sleutel en plak hem hier.', 'Copy the key and paste it here.'))),
-      h('label', { class: 'field tall' }, h('b', {}, T('API-sleutel', 'API key')), key),
-      byItself('Endurain', want, v => { want = v; draw(); }),
-      why,
-      btn(T('Koppel Endurain', 'Connect Endurain'), go, { cls: 'go wide' }),
-      h('p', { class: 'hint' }, T('De sleutel blijft op dit apparaat. Waaier geeft hem alleen mee als je een rit verstuurt.',
-        'The key stays on this device. Waaier only passes it along when you send a ride.')),
-    ];
-  });
 }
 
 const KINDS = () => [

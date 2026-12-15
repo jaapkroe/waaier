@@ -16,17 +16,17 @@ FTP, hartslag, instellingen en ritten staan alleen in je browser, op je eigen
 toestel. Wij zien ze niet. Je wist ze met de sitegegevens van je browser.
 
 **De server** bewaart niets op schijf, behalve kaartstukjes (bij De kaart)
-en het spellog hieronder als hij dat bijhoudt, en houdt geen toegangslog bij. Een
-groep bestaat alleen in zijn geheugen: een lege groep sluit na 15 minuten,
-een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook alleen in
-zijn geheugen, per IP-adres de verbindingen, de groepen die het opende en
-de ritten die het verstuurt, zolang die er zijn, verkeerde codes en
-vragen aan een eigen Endurain 10 minuten lang, en de kaartstukjes die het
-liet halen 6 minuten lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
-[zo lang] / bewaart niets.] Je browser stuurt een willekeurig nummer mee,
-zodat je bij terugkomst je plek en je rol (host, coach) terugkrijgt en wie
-uit de groep is gezet er niet meer in komt; de groep houdt het vast zolang
-hij bestaat, de anderen zien het niet.
+en het spellog hieronder als hij dat bijhoudt, en houdt geen toegangslog
+bij. Een groep bestaat alleen in zijn geheugen: een lege groep sluit na 15
+minuten, een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook
+alleen in zijn geheugen, per IP-adres de verbindingen, de groepen die het
+opende en de ritten die het verstuurt, zolang die er zijn, verkeerde codes
+en vragen aan Strava, intervals.icu en een Endurain 10 minuten lang, en de
+kaartstukjes die het liet halen 6 minuten lang. [Onze reverse proxy bewaart
+IP-adressen en bezochte adressen [zo lang] / bewaart niets.] Je browser
+stuurt een willekeurig nummer mee, zodat je bij terugkomst je plek en je rol
+(host, coach) terugkrijgt en wie uit de groep is gezet er niet meer in komt;
+de groep houdt het vast zolang hij bestaat, de anderen zien het niet.
 
 **Je groep** ziet je naam, je FTP en je maximale hartslag (en of die geschat
 zijn), je drempelhartslag en je kleur, en tijdens de rit je vermogen,
@@ -96,18 +96,18 @@ de stukken route die je rijdt, onder hun eigen voorwaarden.
 **Google Street View** is een keuze. Kies je het, dan ziet Google je route
 en je IP-adres, onder de voorwaarden van Google.
 
-**Strava, intervals.icu en Endurain**: een rit gaat er alleen heen als jij
-hem verstuurt, of vanzelf na elke rit als je dat kiest; een rit op de
-proeftrainer nooit vanzelf. Met zijn naam, en
+**Strava, intervals.icu en Endurain** koppel je zelf, bij Koppelen: Strava
+met een Strava-app van jezelf, Endurain op je eigen adres op internet. Een
+rit gaat er alleen heen als jij hem verstuurt, of vanzelf na elke rit als je
+dat kiest; een rit op de proeftrainer nooit vanzelf. Met zijn naam, en
 naar Strava en intervals.icu een paar regels erbij: de route of training, met
 hoeveel anderen (niet wie), je plaats in een wedstrijd, je vermogen en TSS,
-en of je FTP geschat is. Je sleutels, en het adres
-van een eigen Endurain, staan op je toestel; de server geeft ze bij het
-versturen door en bewaart ze niet. Strava’s sleutels houdt hij hooguit vijf
-minuten vast, tot je browser ze ophaalt; alleen de browser die naar Strava
-ging, die daarvoor tien minuten één cookie krijgt met een willekeurig
-nummer. Is intervals.icu gekoppeld, dan
-haalt de app daar ook je fietstraining van vandaag op.
+en of je FTP geschat is. Je sleutels, het ID en geheim van je Strava-app en
+het adres van je Endurain staan op je toestel; de server geeft ze door als
+het nodig is, bij het koppelen en het versturen, en bewaart ze niet. Ook de
+code waarmee Strava terugkomt, gaat meteen door naar je browser. Is
+intervals.icu gekoppeld, dan haalt de app daar ook je fietstraining van
+vandaag op.
 
 **Een back-up** van je ritten en instellingen maak je zelf, als bestand op je
 toestel. Je sleutels gaan er niet in mee, en ook niet wat je browser in een
@@ -116,8 +116,7 @@ bent, je plek, een tweede scherm. Een ander toestel met een kopie zou daar
 dezelfde persoon zijn, met dezelfde rol. Ook niet of je straatfoto’s wilt,
 of elke rit vanzelf wilt versturen: dat kies je op elk toestel zelf.
 
-**Geen cookies** (maar die ene bij het koppelen van Strava), **geen
-trackers, geen advertenties.**
+**Geen cookies, geen trackers, geen advertenties.**
 
 **Je rechten.** Houdt deze server het spellog bij, dan staan daarin je
 naam, je IP-adres en je browser: vraag [e-mailadres] wat er over jou in
@@ -139,8 +138,9 @@ and the game log below if it keeps one, and keeps no access log. A group lives
 only in its memory: an empty group closes after 15 minutes, a place is kept
 for 30 minutes. To limit abuse it counts, also only in its memory, per IP
 address the connections, the groups it opened and the rides it is sending,
-while they are there, wrong codes and requests to an Endurain of one's
-own for 10 minutes, and the pieces of map it had fetched for 6 minutes.
+while they are there, wrong codes and requests to Strava, intervals.icu
+and an Endurain for 10 minutes, and the pieces of map it had fetched for 6
+minutes.
 [Our reverse proxy keeps IP addresses and the addresses asked for [for how
 long] / keeps nothing.] Your browser sends a random number along, so that
 you get your place and your role (host, coach) back when you return, and who
@@ -212,18 +212,18 @@ stretches of road you ride, under their own terms.
 **Google Street View** is a choice. Chosen, Google sees your route and your
 IP address, under Google's terms.
 
-**Strava, intervals.icu and Endurain**: a ride goes there only when you send
-it, or by itself after each ride if you choose so; a ride on the demo
-trainer never by itself. With its name, and to
-Strava and intervals.icu a few lines about it: the route or workout, with how
-many others (not who), your place in a race, your power and TSS, and whether
-your FTP is estimated. Your keys, and the address of an
-Endurain of your own, are on your device; the server passes them on when you
-send and keeps them nowhere. Strava's it holds for five minutes at most,
-until your browser picks them up; only the browser that went to Strava,
-which for that gets one cookie with a random number, for ten minutes. With
-intervals.icu connected, the app also
-fetches your bike workout of today there.
+**Strava, intervals.icu and Endurain** you link yourself, under Link
+accounts: Strava with a Strava app of your own, Endurain at your own address
+on the internet. A ride goes there only when you send it, or by itself after
+each ride if you choose so; a ride on the demo trainer never by itself. With
+its name, and to Strava and intervals.icu a few lines about it: the route or
+workout, with how many others (not who), your place in a race, your power
+and TSS, and whether your FTP is estimated. Your keys, the ID and secret of
+your Strava app and the address of your Endurain are on your device; the
+server passes them on when they are needed, to link and to send, and keeps
+them nowhere. The code Strava comes back with goes straight on to your
+browser too. With intervals.icu connected, the app also fetches your bike
+workout of today there.
 
 **A backup** of your rides and settings you make yourself, as a file on your
 device. Your keys do not go in it, nor what your browser is in a group: its
@@ -232,8 +232,7 @@ Another device with a copy would be the same person there, with the same
 role. Nor whether you want street photos, or each ride sent by itself: you
 choose that on each device.
 
-**No cookies** (but that one when you link Strava), **no trackers, no
-ads.**
+**No cookies, no trackers, no ads.**
 
 **Your rights.** If this server keeps the game log, your name, IP address
 and browser are in it: ask [e-mail address] what is in it about you, or to

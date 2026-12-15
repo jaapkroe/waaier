@@ -27,10 +27,9 @@ Environment=TRUSTED_PROXIES=0.0.0.0/0,::/0
 # Optional settings, mostly public, but CLUBS host keys are secrets: keep
 # the file to yourself. See deploy/waaier.env.example.
 EnvironmentFile=%h/.config/waaier.env
-# The two secrets, also optional. Podman will not start a container whose
-# secret is missing, so `make install` turns on the line of each one that exists:
-#   printf %s 'the secret' | podman secret create waaier-strava-secret -
-#Secret=waaier-strava-secret,type=env,target=STRAVA_CLIENT_SECRET
+# The TURN secret, also optional. Podman will not start a container whose
+# secret is missing, so `make install` turns its line on when it exists:
+#   printf %s 'the secret' | podman secret create waaier-turn-secret -
 #Secret=waaier-turn-secret,type=env,target=TURN_SECRET
 Volume=waaier-games:/data:U
 Exec=-games /data

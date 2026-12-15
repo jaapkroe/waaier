@@ -11,7 +11,7 @@ import { sensors } from '../ble/sensors.js';
 import * as endurain from '../endurain.js';
 import * as icu from '../intervals.js';
 import * as strava from '../strava.js';
-import { auto, endurainSheet, intervalsSheet, stravaSheet } from './me.js';
+import { auto, endurainSheet, intervalsSheet, linkSheet, stravaSheet } from './links.js';
 import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, lang, note, saveFile, sheet, toggle } from '../ui.js';
 import { ftpSteps, heights, lineGraph, loadLines, powerBars, timeAxis, track, zoneBars } from './graphs.js';
 import { ask, meaning } from '../words.js';
@@ -28,7 +28,7 @@ const whyNot = (code, name) => ({
   scope: T('Deze sleutel mag geen ritten toevoegen. Maak er een met ‘Activiteitsbestanden uploaden’.',
     'This key may not add rides. Make one with ‘Upload activity files’.'),
   invalid_file: T('Endurain kon dit bestand niet lezen.', 'Endurain could not read this file.'),
-  address: T('Je Endurain is op dit adres niet te bereiken. Kijk het na bij Instellingen.', 'Your Endurain cannot be reached at this address. Check it in Settings.'),
+  address: T('Je Endurain is op dit adres niet te bereiken. Kijk het na bij Koppelen.', 'Your Endurain cannot be reached at this address. Check it in Link accounts.'),
 })[code] || T('Versturen lukt niet. De rit blijft hier bewaard.', 'Sending failed. The ride stays saved here.') + ` (${code})`;
 // a, b or c.
 const or = list => list.flatMap((x, i) => (i ? [i === list.length - 1 ? T(' of ', ' or ') : ', ', x] : [x]));
@@ -303,12 +303,12 @@ export function summary(app, { ride, fresh }) {
   // About it, a few lines; Endurain takes none from a key that may only upload.
   const about = T(...describe(ride));
   const WAYS = {
-    strava: { name: 'Strava', on: () => !!app.config.strava, linked: strava.linked, up: () => strava.upload(ride, about), link: stravaSheet,
+    strava: { name: 'Strava', on: strava.linked, linked: strava.linked, up: () => strava.upload(ride, about), link: stravaSheet,
       at: id => `https://www.strava.com/activities/${id}` },
-    intervals: { name: 'intervals.icu', on: () => !!app.config.intervals && icu.linked(), linked: icu.linked, up: () => icu.upload(ride, about),
+    intervals: { name: 'intervals.icu', on: icu.linked, linked: icu.linked, up: () => icu.upload(ride, about),
       link: () => intervalsSheet(() => send('intervals')), at: id => `https://intervals.icu/activities/${id}` },
-    endurain: { name: 'Endurain', on: () => !!(app.config.endurain || app.config.ownEndurain), linked: endurain.linked, up: () => endurain.upload(ride),
-      link: () => endurainSheet(app, () => send('endurain')), at: id => `${endurain.base(app.config)}/activity/${id}` },
+    endurain: { name: 'Endurain', on: endurain.linked, linked: endurain.linked, up: () => endurain.upload(ride),
+      link: () => endurainSheet(() => send('endurain')), at: id => `${endurain.base()}/activity/${id}` },
   };
   const busy = {};
   async function send(x) {
@@ -330,10 +330,11 @@ export function summary(app, { ride, fresh }) {
     busy[x] = false;
     refresh();
   }
-  // The first way out is the big one: one linked, else one the server offers,
-  // else Strava by hand.
-  const first = () => Object.keys(WAYS).find(x => WAYS[x].on() && WAYS[x].linked() && !ride[x])
-    || ['strava', 'endurain'].find(x => WAYS[x].on() && !ride[x]) || (app.config.strava ? '' : 'strava');
+  // All linked, and more to link or to send by itself.
+  const all = () => Object.keys(WAYS).every(x => WAYS[x].on());
+  const more = () => !all() || Object.keys(WAYS).some(x => !auto(x));
+  // The first way out is the big one: one linked, else Strava by hand.
+  const first = () => Object.keys(WAYS).find(x => WAYS[x].on() && !ride[x]) || (strava.linked() ? '' : 'strava');
 
   const name = stamp(ride.id) + '.fit';
   const file = new File([encode(ride)], name, { type: 'application/octet-stream' });
@@ -360,7 +361,7 @@ export function summary(app, { ride, fresh }) {
     }
   };
   // By hand: the file saved, and the page opened where it is put on.
-  const hand = app.config.strava ? ['garmin'] : ['strava', 'garmin'];
+  const hand = () => (strava.linked() ? ['garmin'] : ['strava', 'garmin']);
   let site = ''; // the last of these
   const page = x => ({ strava: [STRAVA, T('uploaden bij Strava', 'upload at Strava')], garmin: [GARMIN, T('importeren bij Garmin', 'import at Garmin')] })[x];
   const to = x => h('a', { href: page(x)[0], target: '_blank', rel: 'noopener' }, page(x)[1]);
@@ -415,30 +416,29 @@ export function summary(app, { ride, fresh }) {
       () => send(x), { cls: 'wide' + (first() === x ? ' go' : ''), disabled: !!busy[x] });
   };
   const sendBoard = () => {
-    const sites = site ? [to(site)] : hand.map(to);
-    const yourself = [!app.config.strava && h('a', { href: STRAVA, target: '_blank', rel: 'noopener' }, 'strava.com/upload'),
+    const sites = site ? [to(site)] : hand().map(to);
+    const yourself = [!strava.linked() && h('a', { href: STRAVA, target: '_blank', rel: 'noopener' }, 'strava.com/upload'),
       !WAYS.intervals.on() && h('a', { href: 'https://intervals.icu', target: '_blank', rel: 'noopener' }, 'intervals.icu'),
       h('a', { href: GARMIN, target: '_blank', rel: 'noopener' }, 'Garmin Connect')].filter(Boolean);
     return h('div', { class: 'send' },
-      app.config.strava ? way('strava') : btn(T('Zet op Strava', 'Send to Strava'), byHand('strava'), { cls: 'wide' + (first() === 'strava' ? ' go' : '') }),
+      strava.linked() ? way('strava') : btn(T('Zet op Strava', 'Send to Strava'), byHand('strava'), { cls: 'wide' + (first() === 'strava' ? ' go' : '') }),
       way('intervals'), way('endurain'),
       btn(T('Zet op Garmin', 'Send to Garmin'), byHand('garmin'), { cls: 'wide' }),
       h('p', { class: 'hint' }, apple && shares && !saved
         ? [T('Kies ‘Bewaar in Bestanden’. Open daarna ', 'Choose ‘Save to Files’. Then open '), or(sites), T(' en kies ', ' and pick '), h('b', {}, name), '.']
         : saved ? [T('Bewaard als ', 'Saved as '), h('b', {}, name), T(', bij je downloads. Kies dat bestand bij ', ', in your downloads. Pick that file at '), or(sites), '.']
-          : hand.length > 1 ? [T('Voor Strava en Garmin bewaart Waaier de rit en opent de pagina om hem op te zetten. Kies daar ',
+          : hand().length > 1 ? [T('Voor Strava en Garmin bewaart Waaier de rit en opent de pagina om hem op te zetten. Kies daar ',
             'For Strava and Garmin, Waaier saves the ride and opens the page to put it on. There, pick '), h('b', {}, name), '.']
             : [T('Bewaart de rit en opent importeren bij Garmin. Kies daar ', 'Saves the ride and opens import at Garmin. There, pick '), h('b', {}, name), '.']),
-      h('p', { class: 'hint' },
-        T('Een geïmporteerde rit telt bij Garmin niet mee voor je trainingsbelasting. Moet dat wel, neem hem dan ook op met je horloge.',
-          'At Garmin an imported ride does not count for your training load. If it should, record it on your watch as well.')),
       h('div', { class: 'row' },
         btn(T('Bewaar het FIT-bestand', 'Save the FIT file'), download, { ic: 'download', cls: 'grow' }),
         shares && btn(T('Deel', 'Share'), share, { ic: 'share', 'aria-label': T('Deel het FIT-bestand', 'Share the FIT file') })),
       h('p', { class: 'hint' }, T('Zelf kan ook: zet het bestand op ', 'Or yourself: put the file on '), or(yourself), '.'),
-      Object.keys(WAYS).some(x => WAYS[x].on() && WAYS[x].linked() && !auto(x))
-        && h('p', { class: 'hint' }, T('Elke rit vanzelf versturen? Dat kies je bij Instellingen, onder Je ritten.',
-          'Each ride sent by itself? Choose it in Settings, under Your rides.')),
+      more() && h('p', { class: 'hint' }, all()
+        ? T('Elke rit vanzelf versturen? Dat kies je bij Koppelen.', 'Each ride sent by itself? Choose it in Link accounts.')
+        : T('Met een tik, of vanzelf, naar Strava, intervals.icu of je Endurain? Dat koppel je bij Koppelen.',
+          'With a tap, or by itself, to Strava, intervals.icu or your Endurain? Link them in Link accounts.')),
+      more() && btn(T('Koppelen', 'Link accounts'), () => linkSheet(app, refresh), { ic: 'link', cls: 'wide' }),
       m.demo && Object.keys(WAYS).some(x => WAYS[x].on() && WAYS[x].linked() && auto(x) && !ride[x])
         && h('p', { class: 'hint' }, T('Gereden op de proeftrainer: deze rit gaat niet vanzelf. Met een tik gaat hij wel.',
           'Ridden on the demo trainer: this ride does not go by itself. A tap sends it.')));

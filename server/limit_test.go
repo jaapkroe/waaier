@@ -15,7 +15,7 @@ import (
 )
 
 // The relays that need no more than a key of the right form, Strava's
-// tokens with the app's secret and intervals.icu, are asked only so often
+// tokens with an app's secret and intervals.icu, are asked only so often
 // from one address: then a 429, and the host is not asked.
 func TestRelaysAreCounted(t *testing.T) {
 	asked := 0
@@ -26,7 +26,7 @@ func TestRelaysAreCounted(t *testing.T) {
 	defer fake.Close()
 	from := "198.51.100.7"
 	who := func(*http.Request) string { return from }
-	st := newStrava(config{StravaID: "1", StravaSecret: "shh"})
+	st := newStrava()
 	st.base, st.who = fake.URL, who
 	iv := &intervals{base: fake.URL, who: who}
 	mux := http.NewServeMux()
@@ -35,7 +35,7 @@ func TestRelaysAreCounted(t *testing.T) {
 	s := httptest.NewServer(mux)
 	defer s.Close()
 	refresh := func() int {
-		res, err := http.Post(s.URL+"/api/strava/refresh", "application/json", strings.NewReader(`{"refresh":"x"}`))
+		res, err := http.Post(s.URL+"/api/strava/refresh", "application/json", strings.NewReader(`{"client":"1","secret":"`+strings.Repeat("5e", 20)+`","refresh":"`+strings.Repeat("0f", 20)+`"}`))
 		if err != nil {
 			t.Fatal(err)
 		}

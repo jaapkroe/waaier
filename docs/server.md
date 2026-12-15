@@ -361,23 +361,54 @@ ask: `User-Agent: Waaier/<version> (+https://github.com/jaapkroe/waaier)`.
   and set `TILE_CREDIT` to its name as its licence asks: CyclOSM's is
   there by default, another has none until you set it.
 
-**Strava.** The app's secret is here, a rider's tokens are on their phone: the
-server passes uploads on and keeps tokens at most five minutes, until the
-browser that asked picks them up. That browser alone: `start` takes the
-hash of a secret the app keeps (`s`), and sets one cookie,
-`__Host-waaier-strava` (HttpOnly, Secure, SameSite=Lax, ten minutes), with a
-random number of the server's; the tokens wait for both, and `claim`
-needs the secret and the cookie. A link to `start` with someone else's hash
-in it so links the browser that followed it, not the one who made the
-link. Strava asks the rider each time (`approval_prompt=force`). A ride on a map becomes a `VirtualRide`, so
-it counts for no segments. An upload carries the ride's name (100 letters at
-most) and a few lines about it (`description`, 1000 at most): the route or
-workout, how many rode along (not who), the place in a race ('3rd of 5'),
-the average power, NP and TSS, and '(FTP estimated)' when it is.
+Riders link Strava, intervals.icu and their own Endurain themselves, in
+the app (Koppelen); the environment has no setting for any of them. What a
+rider links with stays on their phone and travels along with the requests
+that need it; the server checks its form, passes it on, and keeps it
+nowhere.
 
-**Endurain.** With `ENDURAIN_URL` set, riders can send rides to that one
-Endurain (0.21 or newer). Endurain lets no browser from another site send its
-`X-API-Key` header, so the server passes three requests on, and nothing else:
+**Strava.** Each rider makes a Strava API app of their own
+(strava.com/settings/api; Strava asks a subscription for it), with this
+server's host as its Authorization Callback Domain, and gives the app its
+client id and secret. Linking:
+
+1. The app keeps a random state (32 bytes, hex) and sends the browser to
+   `GET /api/strava/start?c=<client id>&s=<state>`, which sends it on to
+   Strava's `oauth/authorize` with that client id, the state, the scope
+   `read,activity:write`, `approval_prompt=force` (Strava asks the rider each
+   time) and `https://<Host>/api/strava/back` as the way back (`http` on
+   127.0.0.1 and localhost).
+2. Strava sends the browser to `GET /api/strava/back`, which sends it on to
+   `/#code=…&state=…&strava=ok`: the code and the state after the #, so
+   that the app's page loads without them. A code without
+   `activity:write`, or a state or code not of its form, is
+   `/#strava=no`.
+3. The app takes the code only when the state is the one it sent, takes it
+   out of the address bar at once, and has it made into tokens:
+   `POST /api/strava/claim {client, secret, code}`. The server asks
+   Strava's `oauth/token` as the rider's app, and passes on the access
+   token, the refresh token and when the first runs out; not the athlete
+   Strava names with them. `POST /api/strava/refresh {client, secret,
+   refresh}` renews them.
+
+A link to `start` with someone else's state in it so ends at the browser
+that followed it, which sent no such state and takes nothing; who made the
+link never sees the code. The code alone gets nobody anything: it takes
+the app's secret, on the rider's phone. No cookie is set, and nothing
+waits here between the steps.
+
+An upload (`POST /api/strava/upload`) carries the rider's token as
+`Authorization: Bearer`, the ride's name (100 letters at most) and a few
+lines about it (`description`, 1000 at most): the route or workout, how
+many rode along (not who), the place in a race ('3rd of 5'), the average
+power, NP and TSS, and '(FTP estimated)' when it is. A ride on a map
+becomes a `VirtualRide` (`PUT /api/strava/virtual/{id}`), so it counts for
+no segments.
+
+**Endurain.** Riders can send rides to their own Endurain (0.21 or newer),
+on the internet. Endurain lets no browser from another site send its
+`X-API-Key` header, so the server passes three requests on, and nothing
+else, to the address that comes along in an `X-Endurain` header:
 
 | Waaier | Endurain |
 | --- | --- |
@@ -386,21 +417,17 @@ Endurain (0.21 or newer). Endurain lets no browser from another site send its
 | `GET /api/endurain/jobs/{uuid}` | `GET /api/v1/jobs/{uuid}`, until `succeeded` or `failed` |
 
 Each rider makes a key in their own Endurain, with only `activities:upload`.
-It stays on their phone and travels in the `X-API-Key` header of these
-requests; the server checks its form and keeps it nowhere. A ride sent twice
-has the same `Idempotency-Key`, and Endurain skips a ride it has already (the
-job then fails with `no_activities_found`, which the app reads as "there
-already"). The FIT file carries the ride's name as its workout name, which is
-where Endurain looks for it. A key that may only upload cannot add a
-description.
+The key travels in the `X-API-Key` header of these requests. A ride sent
+twice has the same `Idempotency-Key`, and Endurain skips a ride it has
+already (the job then fails with `no_activities_found`, which the app reads
+as "there already"). The FIT file carries the ride's name as its workout
+name, which is where Endurain looks for it. A key that may only upload
+cannot add a description.
 
-**Your own Endurain.** With `ENDURAIN_OPEN=1` a rider may name an Endurain of
-their own (`GET /api/config` says `ownEndurain`). Its address goes along in
-an `X-Endurain` header with the same three requests, to the same three paths,
-and is kept nowhere either. The server turns it into a request of its own,
-so it guards what it reaches: only `https://` and a host name, on port 443,
-with no path, query or user in it; each connection is checked as it is made,
-on the address the name led to, which must be on the internet: not loopback,
+The server turns the address a rider names into a request of its own, so it
+guards what it reaches: only `https://` and a host name, on port 443, with
+no path, query or user in it; each connection is checked as it is made, on
+the address the name led to, which must be on the internet: not loopback,
 private (10/8, 172.16/12, 192.168/16, fc00::/7), link-local (169.254/16,
 fe80::/10), shared (100.64/10), multicast, or a block set apart (0/8,
 192.0.0/24, the documentation blocks, 198.18/15, 240/4, 192.88.99/24, NAT64,
@@ -409,36 +436,28 @@ interfaces: its own public address, or a home network of global IPv6
 addresses behind a router's firewall, is in reach of the server but need not
 be of the internet. A name that leads elsewhere tomorrow is checked again
 then. No proxy in between, no redirect followed, 10 s to connect, 30 s for
-all. An address that will not do is a 400; without `ENDURAIN_OPEN` an
-`X-Endurain` header is one too.
+all. An address that will not do, or none, is a 400. So an Endurain on the
+server's own network cannot be reached, nor one at home behind a router:
+it must be on the internet, as the app says.
 
-So `ENDURAIN_OPEN` makes the server a relay, if a narrow one: anyone who
-reaches it can have it ask any https host on the internet for those three
-paths, and read the status and up to 1 MiB of the answer. That is why it is
-off unless you switch it on, and why it is held in: one address (an IPv6
-/64 counts as one) may ask 40 at once and then one more each 15 s (a ride is
-a check, an upload and its job followed, at most 32), an IPv6 /56, a home's,
-twice that; 8 such requests at most are under way at once, of everyone, and
-2 of one address (an IPv6 /56). Past that the answer is a 429 with
-`Retry-After`; the server's own `ENDURAIN_URL` is counted apart, as the
-relays below. What an
-address may still ask is kept until it has all again, 10 minutes at most.
-An Endurain on the same network as the server goes in as `ENDURAIN_URL`
-instead. A server on an IPv6-only host behind a NAT64 of a prefix of its
-network's own (not 64:ff9b::/96) cannot see that an address wraps one of
-the IPv4 networks around it: there, leave `ENDURAIN_OPEN` off.
-
-The server's own `ENDURAIN_URL` is asked as it is: no redirect is followed
-there either, as it would take the rider's key to another host. An
-`http://` address there is for a network you trust: the key goes in the
-clear.
+So every server is a relay, if a narrow one: anyone who reaches it can have
+it ask any https host on the internet for those three paths, and read the
+status and up to 1 MiB of the answer. That is why it is held in: one
+address (an IPv6 /64 counts as one) may ask 40 at once and then one more
+each 15 s (a ride is a check, an upload and its job followed, at most 32),
+an IPv6 /56, a home's, twice that; 8 such requests at most are under way at
+once, of everyone, and 2 of one address (an IPv6 /56). Past that the answer
+is a 429 with `Retry-After`. What an address may still ask is kept until it
+has all again, 10 minutes at most. A server on an IPv6-only host behind a
+NAT64 of a prefix of its network's own (not 64:ff9b::/96) cannot see that an
+address wraps one of the IPv4 networks around it: there, keep the server's
+outgoing connections from those networks with a firewall.
 
 **intervals.icu.** Riders can send rides to intervals.icu, and ride the
 workouts on their calendar there. The server passes four requests on, to
 `https://intervals.icu` and nowhere else, as the rider: their athlete id
 (`i12345`) and API key travel in `X-Athlete` and `X-API-Key`, and go on as
-Basic auth, `API_KEY` and the key. `INTERVALS_ICU=off` takes it away
-(`GET /api/config` says `intervals`).
+Basic auth, `API_KEY` and the key.
 
 | Waaier | intervals.icu, under `/api/v1/athlete/{id}` |
 | --- | --- |
@@ -462,11 +481,11 @@ that the answer is a 429 with `Retry-After`.
 
 **The relays** that need no more than a key of the right form to ask a host
 elsewhere are counted per address too, each on its own: Strava's tokens
-(`back`, `refresh`, which carry the app's secret), Strava's uploads,
-intervals.icu's four and the server's own Endurain. One address (an IPv6 /64) may ask 60 at once and
+(`claim`, `refresh`, which carry an app's secret), Strava's uploads and
+intervals.icu's four. One address (an IPv6 /64) may ask 60 at once and
 then one each 2 s, an IPv6 /56 twice that; 16 are under way at most, of
-everyone, and 8 of one /56. Past that, a 429 with `Retry-After` (on the
-way back from Strava, `/?strava=no`), and the host is not asked. Strava's
+everyone, and 8 of one /56. Past that, a 429 with `Retry-After`, and the
+host is not asked. Strava's
 `upload/{id}` and `virtual/{id}` pass on only an upload that went to Strava
 from here within the hour, and the activity Strava made of it: the status
 40 times (the app asks 20 at most), `virtual` 3 times; past that a 429,
@@ -477,9 +496,12 @@ run and swim stay out, as does a `.zwo` whose `sportType` is not `bike`.
 
 **Garmin Connect** has no such way in. A ride that counts there for the
 training load and training status comes in through Garmin's partner API,
-open only to companies Garmin admits, not to a server anyone can run. So
-Waaier gives the FIT file, which a rider imports at Garmin Connect; there it
-shows, but does not count for the load.
+open only to companies Garmin admits, not to a server anyone can run; nor
+do Strava or intervals.icu pass a ride on to it. So Waaier gives the FIT
+file, which a rider imports at Garmin Connect, where it shows but as a rule
+does not count for the load; and Koppelen, and once the note before the
+first ride, say to record the ride on the Garmin watch or bike computer as
+well when it should count.
 
 **The iPhone app** ([docs/ios.md](ios.md)) is this site, and the server sees
 it as Safari with `Waaier/<version>` at the end of the user agent. With
@@ -490,10 +512,10 @@ offers no app, and what to do instead.
 
 **Its addresses and flags.** Besides `/ws`: `GET /api/health` answers `ok`
 (the health check of the unit and of compose, which run `waaier
--healthcheck`); `GET /api/config` says what the app may use: `strava`
-(linking works), `photos`, `mapillary` (the token, when photos are on),
-`google`, `stun`, `endurain`, `ownEndurain`, `intervals`, `ios`, `version`,
-`riders`, `watchers`, `open` and `games`; `GET /api/open`, the open rides.
+-healthcheck`); `GET /api/config` says what the app may use: `photos`,
+`mapillary` (the token, when photos are on), `google`, `stun`, `ios`,
+`version`, `riders`, `watchers`, `open`, `games` and `tiles`;
+`GET /api/open`, the open rides.
 Strava's under `/api/strava/`: `GET start`, `GET back`, `POST claim`,
 `POST refresh`, `POST upload`, `GET upload/{id}`, `PUT virtual/{id}`;
 intervals.icu's under `/api/intervals/`: `GET check`, `POST upload`,

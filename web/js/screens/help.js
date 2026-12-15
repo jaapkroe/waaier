@@ -4,6 +4,7 @@ import { me } from '../store.js';
 import * as icu from '../intervals.js';
 import { T, btn, h, sheet } from '../ui.js';
 import { glossary } from '../words.js';
+import { linkSheet } from './links.js';
 
 const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 const apple = () => /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -67,15 +68,14 @@ function ridesSheet(app) {
       + 'or your own Endurain, once you linked them. Or you save the FIT file, for any app that reads it.')),
     h('p', {}, T('Een back-up van al je ritten en instellingen, of ze naar een ander apparaat zetten: bij Mijn ritten.',
       'A backup of all your rides and settings, or moving them to another device: in My rides.')),
-    btn(T('Mijn ritten', 'My rides'), () => { close(); app.go('rides'); }, { ic: 'list', cls: 'wide' }),
+    h('div', { class: 'row two' }, btn(T('Mijn ritten', 'My rides'), () => { close(); app.go('rides'); }, { ic: 'list' }),
+      btn(T('Koppelen', 'Link accounts'), () => { close(); linkSheet(app); }, { ic: 'link' })),
   ]);
 }
 
 // Honestly, who sees what. The STUN servers are the server's (GET /api/config).
 function where(app) {
   const stun = [...new Set((app.config.stun || []).map(u => u.replace(/^stuns?:/, '').replace(/:\d+$/, '')))].join(', ');
-  const send = [app.config.strava && 'Strava', app.config.intervals && 'intervals.icu', (app.config.endurain || app.config.ownEndurain) && 'Endurain']
-    .filter(Boolean).join(', ').replace(/, ([^,]*)$/, T(' of $1', ' or $1'));
   return h('ul', { class: 'how hint' }, [
     T('Je ritten en instellingen staan alleen op dit apparaat. Een groep bestaat alleen in het geheugen van de server.',
       'Your rides and settings are only on this device. A group lives only in the server’s memory.'),
@@ -111,8 +111,10 @@ function where(app) {
     T('Bellen gaat versleuteld van toestel naar toestel. Wie meebelt, ziet daarbij je IP-adres',
       'A call goes encrypted from device to device. Whoever is in it sees your IP address')
       + (stun ? T(`, en de STUN-server (${stun}) ook.`, `, and so does the STUN server (${stun}).`) : '.'),
-    send && T(`Naar ${send} gaat een rit alleen als jij hem stuurt, of vanzelf als je dat kiest.`,
-      `A ride goes to ${send} only when you send it, or by itself if you choose so.`),
+    T('Naar Strava, intervals.icu of je Endurain gaat een rit alleen als jij hem stuurt, of vanzelf als je dat kiest. '
+      + 'Wat je daarvoor koppelt, je sleutels en je eigen Strava-app, blijft op dit apparaat: de server geeft het alleen door.',
+    'A ride goes to Strava, intervals.icu or your Endurain only when you send it, or by itself if you choose so. '
+      + 'What you link for it, your keys and your own Strava app, stays on this device: the server only passes it on.'),
     icu.linked() && T('Is intervals.icu gekoppeld, dan haalt Trainingen daar je training van vandaag op.',
       'With intervals.icu connected, Workouts fetches your workout of today from there.'),
   ].filter(Boolean).map(x => h('li', {}, x)));

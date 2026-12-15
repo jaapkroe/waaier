@@ -6,7 +6,9 @@ import { JERSEYS, T, btn, fill, fmt, h, icon, lang, sheet } from '../ui.js';
 import { World } from '../view/world.js';
 import { validClub } from '../engine/club.js';
 import { helpSheet } from './help.js';
+import { firstNote, linkAgain, linkSheet, linkedNames } from './links.js';
 import { clubs, nextText, soloSheet, workoutSheet } from './lobby.js';
+import { profileSheet } from './me.js';
 
 export function home(app) {
   const canvas = h('canvas', { class: 'scene', 'aria-hidden': 'true' });
@@ -18,8 +20,14 @@ export function home(app) {
     h('nav', { class: 'post', 'aria-label': 'Menu' },
       sign(T('Samen rijden', 'Ride together'), T('Begin een groep en deel de code', 'Start a group and share the code'), () => app.open(''), 'go'),
       sign(T('Meedoen', 'Join in'), T('Met de code van je groep', 'With your group’s code'), () => joinSheet(app, () => open, f => { relist = f; }), 'left'),
-      sign(T('Alleen rijden', 'Ride alone'), T('Training of route, ook met rijmaatjes', 'Workout or route, with company if you like'), () => soloSheet(app))),
+      sign(T('Alleen rijden', 'Ride alone'), T('Training of route, ook met rijmaatjes', 'Workout or route, with company if you like'), alone())),
     foot);
+  // A ride alone: first the questions about you, the first time, and once
+  // what may be linked; then the route or workout.
+  function alone(workout) {
+    const go = () => firstNote(app, () => soloSheet(app, workout));
+    return () => (me.name ? go() : profileSheet(app, { first: true, then: go }));
+  }
 
   // The open rides on this server: to join without a code. They and the
   // clubs ridden with are under Meedoen: the signpost fits on the screen.
@@ -42,6 +50,7 @@ export function home(app) {
       : T('Met de code van je groep', 'With your group’s code');
     const left = unfinished();
     const t = sensors.slots.trainer || sensors.slots.meter; // pedals that measure ride too
+    const linked = linkedNames();
     fill(foot,
       left && h('div', { class: 'board alert' }, h('p', {},
         T(`Er staat nog een rit van ${fmt.time(left.rec.samples.length)} open.`,
@@ -50,7 +59,11 @@ export function home(app) {
           btn(T('Weggooien', 'Discard'), () => { store.set('live', undefined); refresh(); }))),
       h('button', { type: 'button', class: 'board line trainer', onclick: app.sensors }, h('i', { class: 'lamp ' + (t?.state || (sensors.demo ? 'on' : '')) }),
         h('span', {}, t ? t.name : sensors.demo ? T('Proeftrainer', 'Demo trainer') : T('Trainer verbinden', 'Connect your trainer'))),
-      h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => soloSheet(app, w)) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
+      // Where rides go: what is linked, or what asks to be linked again.
+      h('button', { type: 'button', class: 'board line links', onclick: () => linkSheet(app, refresh) }, icon('link'),
+        h('span', {}, h('b', {}, T('Koppelen', 'Link accounts')), linkAgain() ? h('small', {}, T('Opnieuw koppelen', 'Link again'))
+          : linked.length > 0 && h('small', {}, linked.length > 1 ? T(`${linked.length} gekoppeld`, `${linked.length} linked`) : linked[0]))),
+      h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => alone(w)()) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
       h('button', { type: 'button', class: 'board line', onclick: () => app.go('rides') }, icon('list'), h('span', {}, T('Mijn ritten', 'My rides'))));
   };
   // The other language, at a tap: this screen anew, not the page, so that a

@@ -20,8 +20,8 @@ services:
       - 127.0.0.1:8111:8111
     environment:
       TRUSTED_PROXIES: "0.0.0.0/0,::/0"
-    # Optional settings; with compose the Strava and TURN secrets go here too
-    # (STRAVA_CLIENT_SECRET, TURN_SECRET), so keep the file to yourself.
+    # Optional settings; with compose the TURN secret goes here too
+    # (TURN_SECRET), so keep the file to yourself.
     env_file: waaier.env
     read_only: true
     volumes:

@@ -6,6 +6,7 @@ import { net } from './net.js';
 import { leaderOf } from './engine/group.js';
 import { cheered, groupSheet, heard, hush, leadNote, shout } from './screens/coach.js';
 import { home } from './screens/home.js';
+import { firstNote, linkSheet } from './screens/links.js';
 import { askers, awaySheet, clubs, lobby, waitSheet } from './screens/lobby.js';
 import { photosSheet, profileSheet, sensorSheet } from './screens/me.js';
 import { mateScreen } from './screens/mate.js';
@@ -61,15 +62,18 @@ export function leaveRoom() {
   go('home');
 }
 
-// Into a room ('' makes one), after the first questions about the rider.
+// Into a room ('' makes one), after the first questions about the rider,
+// and the first time what may be linked.
 function open(code) {
   if (app.config.offline) {
     note(T('De server is niet bereikbaar. Alleen rijden kan wel.', 'The server cannot be reached. Riding alone does work.'), { ms: 5000, kind: 'bad' });
     return;
   }
   if (!me.name) { profileSheet(app, { first: true, then: () => open(code) }); return; }
-  note(T('Verbinden…', 'Connecting…'), { ms: 8000 });
-  net.join(code, profile());
+  firstNote(app, () => {
+    note(T('Verbinden…', 'Connecting…'), { ms: 8000 });
+    net.join(code, profile());
+  });
 }
 
 // A ride alone, or the one the room has started. Who leads it without a
@@ -255,17 +259,21 @@ addEventListener('beforeunload', e => { if (app.session) e.preventDefault(); });
 document.documentElement.lang = lang();
 app.sensors = () => sensorSheet(app);
 app.me = () => profileSheet(app);
+// Back from Strava, with its code after the #: out of the address bar at
+// once, and into tokens if this device sent its state.
+const strava = new URLSearchParams(location.hash.slice(1));
+if (strava.has('strava')) history.replaceState(null, '', '/');
 go('home', null, { push: false });
 history.replaceState({ screen: 'home' }, '');
-fetch('routes.json').then(r => r.json()).then(list => { app.roads = list; shown?.refresh?.(); }).catch(() => {});
-fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(async c => {
-  app.config = c;
-  const q = new URLSearchParams(location.search).get('strava');
-  if (q) {
-    history.replaceState(history.state, '', '/');
-    const ok = q === 'ok' && (await claim());
+if (strava.has('strava')) {
+  claim(strava).then(ok => {
     note(ok ? T('Strava is gekoppeld.', 'Strava is connected.') : T('Koppelen met Strava is niet gelukt.', 'Connecting to Strava did not work.'), { kind: ok ? '' : 'bad' });
-  }
+    linkSheet(app, () => shown?.refresh?.());
+  });
+}
+fetch('routes.json').then(r => r.json()).then(list => { app.roads = list; shown?.refresh?.(); }).catch(() => {});
+fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(c => {
+  app.config = c;
   // /ABCD is a room, /c/<name> a club's.
   const code = location.pathname.slice(1).toUpperCase();
   const club = /^\/c\/([a-z0-9-]{6,24})\/?$/.exec(location.pathname)?.[1];

@@ -2,8 +2,6 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -16,20 +14,20 @@ import (
 
 const maxFit = 6 << 20
 
-// strava does what needs the app's secret, and passes uploads on (Strava
-// answers no browser from another site). A person's tokens stay on their own
-// phone: here they wait at most five minutes to be picked up, by the
-// browser that went to Strava for them.
+// strava passes on what a browser cannot ask Strava itself (Strava answers
+// no browser from another site): linking, its tokens, and uploads. Each
+// rider links an API app of their own: its client id and secret, and their
+// tokens, stay on their phone and travel along with the requests that need
+// them. This server keeps none of them, nor the code Strava sends back: that
+// goes on to the browser that went to Strava, which knows the state it sent.
 type strava struct {
-	id, secret string
-	base       string // https://www.strava.com; a test sets its own
-	mu         sync.Mutex
-	wait       map[string]waiting
-	up         *gate
-	who        func(*http.Request) string // the address asking (clientIP)
-	ask        *limit                     // token requests, which carry the app's secret
-	sent       *limit                     // uploads: with any token of the right form
-	ups, acts  map[string]relayed         // uploads passed on, and the activities they became (status, virtual)
+	base      string // https://www.strava.com; a test sets its own
+	mu        sync.Mutex
+	up        *gate
+	who       func(*http.Request) string // the address asking (clientIP)
+	ask       *limit                     // token requests, which carry an app's secret
+	sent      *limit                     // uploads: with any token of the right form
+	ups, acts map[string]relayed         // uploads passed on, and the activities they became (status, virtual)
 }
 
 // relayed: an upload this server passed on, or the activity Strava made of
@@ -47,27 +45,20 @@ const (
 	relayedMost = 10000 // of each, under way
 )
 
-type waiting struct {
-	tokens json.RawMessage
-	at     time.Time
-}
-
-func newStrava(c config) *strava {
-	return &strava{id: c.StravaID, secret: c.StravaSecret, base: "https://www.strava.com", wait: map[string]waiting{},
-		ups: map[string]relayed{}, acts: map[string]relayed{}}
+func newStrava() *strava {
+	return &strava{base: "https://www.strava.com", ups: map[string]relayed{}, acts: map[string]relayed{}}
 }
 
 var (
-	hexHash  = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	number   = regexp.MustCompile(`^[0-9]{1,20}$`)
-	bearer   = regexp.MustCompile(`^Bearer [A-Za-z0-9._-]{20,200}$`) // a Strava token: 40 hex digits, for now
-	upstream = &http.Client{Timeout: 30 * time.Second}
+	hexHash   = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	number    = regexp.MustCompile(`^[0-9]{1,20}$`)
+	appSecret = regexp.MustCompile(`^[A-Za-z0-9]{20,100}$`)           // a Strava app's client secret: 40 hex digits, for now
+	oneTime   = regexp.MustCompile(`^[A-Za-z0-9]{10,200}$`)           // the code Strava sends back, and a refresh token
+	bearer    = regexp.MustCompile(`^Bearer [A-Za-z0-9._-]{20,200}$`) // a Strava token: 40 hex digits, for now
+	upstream  = &http.Client{Timeout: 30 * time.Second}
 )
 
 func (s *strava) routes(mux *http.ServeMux) {
-	if s.id == "" || s.secret == "" {
-		return
-	}
 	if s.up == nil {
 		s.up = newGate(nil)
 	}
@@ -89,29 +80,19 @@ func (s *strava) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/strava/virtual/{id}", s.virtual)
 }
 
-// onThisMachine: reached as this machine itself: http, no Secure cookie.
+// onThisMachine: reached as this machine itself: http.
 func onThisMachine(r *http.Request) bool {
 	return strings.HasPrefix(r.Host, "127.0.0.1") || strings.HasPrefix(r.Host, "localhost")
 }
 
-// cookie: the one cookie, which ties the way back from Strava to the
-// browser that went there (start).
-func cookie(r *http.Request) string {
-	if onThisMachine(r) {
-		return "waaier-strava"
-	}
-	return "__Host-waaier-strava"
-}
-
-// start sends the browser to Strava. s is the hash of a secret the browser
-// keeps, and a cookie gets a random number of the server's own: the tokens
-// wait for both. A link to here with someone else's hash in it ends at the
-// browser that followed it, which knows no secret, and the one who knows it
-// has not the cookie. Strava asks every time, so that nobody is linked
-// without seeing it.
+// start sends the browser to Strava, to let the rider's own app (c, its
+// client id) in. s is a random state the browser keeps: what comes back
+// with another state, it does not take. Strava asks every time, so that
+// nobody is linked without seeing it.
 func (s *strava) start(w http.ResponseWriter, r *http.Request) {
-	state := r.URL.Query().Get("s")
-	if !hexHash.MatchString(state) {
+	q := r.URL.Query()
+	state, id := q.Get("s"), q.Get("c")
+	if !hexHash.MatchString(state) || !number.MatchString(id) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
@@ -119,52 +100,29 @@ func (s *strava) start(w http.ResponseWriter, r *http.Request) {
 	if onThisMachine(r) {
 		scheme = "http"
 	}
-	s.tidy()
-	http.SetCookie(w, &http.Cookie{Name: cookie(r), Value: randomHex(16), Path: "/", MaxAge: 600, HttpOnly: true, Secure: !onThisMachine(r), SameSite: http.SameSiteLaxMode})
-	q := url.Values{"client_id": {s.id}, "response_type": {"code"}, "approval_prompt": {"force"}, "scope": {"read,activity:write"},
+	v := url.Values{"client_id": {id}, "response_type": {"code"}, "approval_prompt": {"force"}, "scope": {"read,activity:write"},
 		"state": {state}, "redirect_uri": {scheme + "://" + r.Host + "/api/strava/back"}}
-	http.Redirect(w, r, s.base+"/oauth/authorize?"+q.Encode(), http.StatusFound)
+	http.Redirect(w, r, s.base+"/oauth/authorize?"+v.Encode(), http.StatusFound)
 }
 
-// waits: where the tokens of this state wait, for the browser of this
-// request; "" without its cookie.
-func waits(r *http.Request, state string) string {
-	c, err := r.Cookie(cookie(r))
-	if err != nil || len(c.Value) != 32 {
-		return ""
-	}
-	return state + c.Value
-}
-
+// back: from Strava, to the app, with the code and the state after the #:
+// the app's page loads without them. Only a code that may upload; else no.
+// The code alone gets nobody anything: it takes the app's secret, on the
+// rider's phone, to turn it into tokens (claim).
 func (s *strava) back(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	state, code := q.Get("state"), q.Get("code")
-	result := "no"
-	ip := s.who(r)
-	if k := waits(r, state); k != "" && hexHash.MatchString(state) && code != "" && strings.Contains(q.Get("scope"), "activity:write") && s.ask.take(ip) {
-		b, status := s.token(url.Values{"grant_type": {"authorization_code"}, "code": {code}})
-		s.ask.done(ip)
-		if status == http.StatusOK {
-			s.tidy()
-			s.mu.Lock()
-			s.wait[k] = waiting{b, time.Now()}
-			s.mu.Unlock()
-			result = "ok"
-		}
+	to := "/#strava=no"
+	if hexHash.MatchString(state) && oneTime.MatchString(code) && strings.Contains(q.Get("scope"), "activity:write") {
+		to = "/#" + url.Values{"strava": {"ok"}, "code": {code}, "state": {state}}.Encode()
 	}
-	http.Redirect(w, r, "/?strava="+result, http.StatusFound)
+	http.Redirect(w, r, to, http.StatusFound)
 }
 
-// tidy: tokens nobody picked up in five minutes go, and uploads and
-// activities passed on an hour ago.
+// tidy: uploads and activities passed on an hour ago go.
 func (s *strava) tidy() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for k, v := range s.wait {
-		if time.Since(v.at) > 5*time.Minute {
-			delete(s.wait, k)
-		}
-	}
 	for _, m := range []map[string]relayed{s.ups, s.acts} {
 		for k, v := range m {
 			if time.Since(v.at) > relayFor {
@@ -223,9 +181,19 @@ func (s *strava) asked(w http.ResponseWriter, m map[string]relayed, id string, m
 	return true
 }
 
-func (s *strava) token(v url.Values) (json.RawMessage, int) {
-	v.Set("client_id", s.id)
-	v.Set("client_secret", s.secret)
+// app: the rider's own app, its client id and secret, as they came along
+// in a request's body; ok when they are of the right form.
+type app struct {
+	Client, Secret string
+}
+
+func (a app) ok() bool { return number.MatchString(a.Client) && appSecret.MatchString(a.Secret) }
+
+// token asks Strava for tokens as the rider's own app, and passes on the
+// three the app needs: not the athlete Strava names with them.
+func (s *strava) token(a app, v url.Values) (json.RawMessage, int) {
+	v.Set("client_id", a.Client)
+	v.Set("client_secret", a.Secret)
 	res, err := upstream.PostForm(s.base+"/oauth/token", v)
 	if err != nil {
 		return nil, http.StatusBadGateway
@@ -242,30 +210,24 @@ func (s *strava) token(v url.Values) (json.RawMessage, int) {
 	return mustJSON(map[string]any{"access": t.Access, "refresh": t.Refresh, "expires": t.Expires}), http.StatusOK
 }
 
-func (s *strava) claim(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Secret string }
-	if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in) != nil {
+// tokens: {code} or {refresh}, with the app, made into tokens (grant);
+// counted, as each asks Strava.
+func (s *strava) tokens(w http.ResponseWriter, r *http.Request, grant string) {
+	var in struct {
+		app
+		Code, Refresh string
+	}
+	if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in) != nil || !in.app.ok() {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	h := sha256.Sum256([]byte(in.Secret))
-	k := waits(r, hex.EncodeToString(h[:]))
-	http.SetCookie(w, &http.Cookie{Name: cookie(r), Path: "/", MaxAge: -1, HttpOnly: true, Secure: !onThisMachine(r), SameSite: http.SameSiteLaxMode})
-	s.tidy()
-	s.mu.Lock()
-	t, ok := s.wait[k]
-	delete(s.wait, k)
-	s.mu.Unlock()
-	if k == "" || !ok || time.Since(t.at) > 5*time.Minute {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
+	v := url.Values{"grant_type": {grant}}
+	if grant == "authorization_code" {
+		v.Set("code", in.Code)
+	} else {
+		v.Set("refresh_token", in.Refresh)
 	}
-	writeJSON(w, t.tokens)
-}
-
-func (s *strava) refresh(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Refresh string }
-	if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in) != nil || in.Refresh == "" {
+	if !oneTime.MatchString(v.Get("code") + v.Get("refresh_token")) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
@@ -274,13 +236,20 @@ func (s *strava) refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer done()
-	b, status := s.token(url.Values{"grant_type": {"refresh_token"}, "refresh_token": {in.Refresh}})
+	b, status := s.token(in.app, v)
 	if status != http.StatusOK {
 		http.Error(w, "refused", status)
 		return
 	}
 	writeJSON(w, b)
 }
+
+// claim: the code back from Strava made into tokens, for the browser that
+// asked; they go to nobody else, and stay nowhere here.
+func (s *strava) claim(w http.ResponseWriter, r *http.Request) { s.tokens(w, r, "authorization_code") }
+
+// refresh: new tokens for ones that ran out.
+func (s *strava) refresh(w http.ResponseWriter, r *http.Request) { s.tokens(w, r, "refresh_token") }
 
 // upload passes a FIT file on, with its name and a few lines about it. The
 // external id makes a second try of the same ride a duplicate at Strava, not

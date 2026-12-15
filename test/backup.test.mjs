@@ -135,6 +135,12 @@ test('the gears and the wide view come along, each of its kind; the look of an o
   assert.deepEqual(wrong.settings, {});
 });
 
+test('no key of a link comes along: not Strava\'s app or tokens, an Endurain\'s address or key, nor intervals.icu\'s', () => {
+  for (const k of ['strava', 'strava.app', 'strava.wait', 'endurain', 'endurain.at', 'intervals', 'auto', 'told.links']) assert.ok(!B.KEPT.includes(k), k);
+  const settings = { strava: { access: 'a', refresh: 'r', expires: 1 }, 'strava.app': { id: '1', secret: 's' }, endurain: 'endurain_x', intervals: { id: 'i1', key: 'k' } };
+  assert.deepEqual(B.backup([], settings, 1).settings, {});
+});
+
 test('a race whose climbs the result cannot name stays out of the ride: its screen opens', () => {
   const race = segs => ({ line: 5000, place: 1, of: 2, segs, riders: [{ name: 'A', times: { k1: 60 } }, { name: 'B', times: { k1: 70 } }] });
   const with_ = segs => B.read({ waaier: 'backup', v: 1, settings: {}, rides: [{ ...ride(9), meta: { ...ride(9).meta, race: race(segs) } }] }).rides[0].meta;
