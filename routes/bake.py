@@ -1,12 +1,10 @@
-# Bakes what the O8 mockups draw, per built-in route: the ground's height,
-# what covers it (forest, heath, water, houses...), the buildings, trees,
-# hedges and walls, and the other roads near the route. A prototype of the
-# bake step O8 would add to scripts/routes.mjs; here in Python because
-# Overture Maps comes as GeoParquet.
+# Bakes a route's world for pack.py: the ground's height, what covers it
+# (forest, heath, water, houses...), the buildings, trees, hedges and walls,
+# the other roads near the route, and the class of the route's own road at
+# each of its points. In Python because Overture Maps comes as GeoParquet.
+# The routes as web/routes.json has them (routes.mjs makes it).
 #
-#   python3 -m venv /tmp/v && /tmp/v/bin/pip install pyarrow shapely numpy pillow
-#   node docs/mockups/o8/routes.mjs > /tmp/routes.json   (the routes as points)
-#   /tmp/v/bin/python docs/mockups/o8/bake.py /tmp/routes.json [route ...]
+#   python routes/bake.py [route ...]       → data/<id>/ (ROUTES_DATA)
 #
 # Data: Overture Maps 2026-11-18 (from OpenStreetMap, ODbL; land cover from
 # ESA WorldCover, CC BY 4.0) and Terrarium elevation tiles (Mapzen/AWS
@@ -21,6 +19,9 @@ import shapely
 import shapely.ops
 from shapely.geometry import LineString, Point, box
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+# What is baked, and the tiles of heights, outside git.
+DATA = os.environ.get('ROUTES_DATA', os.path.join(HERE, 'data'))
 OVERTURE = 'overturemaps-us-west-2/release/2026-11-18.0/'
 TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
 M = 111195.08  # m per degree of latitude, as route.js
@@ -90,7 +91,7 @@ def tile_xy(lat, lon, z):
     return x, y
 
 
-def fetch_tile(z, x, y, cache=os.environ.get('TILE_CACHE', '/tmp/terrarium-tiles')):
+def fetch_tile(z, x, y, cache=os.environ.get('TILE_CACHE', os.path.join(DATA, 'tiles'))):
     os.makedirs(cache, exist_ok=True)
     p = f'{cache}/{z}-{x}-{y}.png'
     if not os.path.exists(p):
@@ -183,10 +184,15 @@ def land_class(theme, sub, cls, row):
     return None
 
 
+def route_points(p):
+    """A route's points as the app unpacks them (route.js): its latitudes and longitudes."""
+    return {'lat': (np.cumsum(p['lat']) / 1e5).tolist(), 'lon': (np.cumsum(p['lon']) / 1e5).tolist()}
+
+
 def main():
-    routes = {r['id']: r for r in json.load(open(sys.argv[1]))}
-    want = sys.argv[2:] or list(ROUTES)
-    out_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
+    routes = {p['id']: route_points(p) for p in json.load(open(os.path.join(HERE, '..', 'web', 'routes.json')))}
+    want = sys.argv[1:] or list(ROUTES)
+    out_root = DATA
     for rid in want:
         cfg = ROUTES[rid]
         r = routes[rid]

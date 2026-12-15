@@ -1,9 +1,8 @@
 # A route over the roads of Overture Maps (from OpenStreetMap), as a GPX file
-# for scripts/routes.mjs: for where Valhalla, which made the other routes,
-# cannot be reached. Through the given points, the way a cyclist would:
-# cycle paths first, big roads last, no motorways, no tunnels.
+# next to this one, for routes.mjs: through the given points, the way a
+# cyclist would: cycle paths first, big roads last, no motorways, no tunnels.
 #
-#   /tmp/v/bin/python docs/mockups/o8/route.py ballon nijmegen
+#   python routes/route.py ballon nijmegen
 #
 # Heights from Terrarium tiles (as bake.py). A bridge's heights are drawn
 # straight from one end to the other, with a gentle rise over a long one:
@@ -19,7 +18,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bake import OVERTURE, heights  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = os.path.join(HERE, '..', '..', '..', 'scripts')
 M = 111195.08
 
 # How much a metre of each class of road costs a cyclist; missing: not taken.
@@ -161,10 +159,10 @@ def main(rid):
             t = (d[a:b + 1] - d[a]) / span
             ele[a:b + 1] = ele[a] + (ele[b] - ele[a]) * t + min(6, span * 0.008) * np.sin(np.pi * t)
         i = j
-    out = os.path.join(SCRIPTS, rid + '.gpx')
+    out = os.path.join(HERE, rid + '.gpx')
     with open(out, 'w') as f:
         f.write("<?xml version='1.0' encoding='UTF-8'?>\n")
-        f.write('<gpx version="1.1" creator="docs/mockups/o8/route.py, from Overture Maps (© OpenStreetMap) and Terrarium heights" xmlns="http://www.topografix.com/GPX/1/1">\n')
+        f.write('<gpx version="1.1" creator="routes/route.py, from Overture Maps (© OpenStreetMap) and Terrarium heights" xmlns="http://www.topografix.com/GPX/1/1">\n')
         f.write(f'  <trk>\n    <name>{cfg["name"]}</name>\n    <trkseg>\n')
         for a, o, e in zip(lat, lon, ele):
             f.write(f'      <trkpt lat="{a:.6f}" lon="{o:.6f}"><ele>{e:.1f}</ele></trkpt>\n')

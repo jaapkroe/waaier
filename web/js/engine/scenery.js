@@ -1,7 +1,7 @@
 // The world along a route, built once and from then on only drawn: the
 // ground, the road and what stands beside it, as triangles for the GPU
 // (view/world3d.js). From a route's surroundings, baked and packed
-// beforehand (docs/mockups/o8/pack.py). No DOM: a worker runs it, and the
+// beforehand (routes/pack.py). No DOM: a worker runs it, and the
 // tests.
 //
 // The camera never leaves the road, so the ground can be fine near the road

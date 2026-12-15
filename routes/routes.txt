@@ -1,6 +1,6 @@
 # The roads of web/routes.json, as Valhalla gave them on 8 December 2026
 # (valhalla1.openstreetmap.de, data © OpenStreetMap contributors, ODbL).
-# scripts/routes.mjs checks each leg's end and length and builds the file.
+# routes.mjs checks each leg's end and length and builds the file.
 # leg <route> <km> <metres between heights> <end lat> <end lon>
 # then a line with the heights and one with the shape (polyline6, a
 # backslash written as four).

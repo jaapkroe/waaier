@@ -47,11 +47,11 @@ each frame only says where the camera is.
 
 ## From the map to the app
 
-    route.py  Overture's roads → scripts/<id>.gpx, for a route Valhalla cannot reach
+    route.py  Overture's roads → routes/<id>.gpx, for a route over them
     bake.py   OpenStreetMap (Overture), ESA WorldCover, Terrarium heights → data/<id>/
     pack.py   data/<id>/ → web/worlds/<id>.bin (0.8 MB for the Alpe)
 
-Both are in `docs/mockups/o8/` ([how](mockups/o8/README.md#maken)).
+All three are in `routes/` ([how](../routes/README.md)).
 
 `<id>.bin` is gzip with the following inside:
 
@@ -235,7 +235,7 @@ Where roads meet, each end has a round cap, so a junction has no gap.
 **The route itself** (`engine/route.js`). A route made from a map's roads
 can turn into a side street and come straight back (a via point a little
 off its way). Such a spur, up to 30 m each way (1 km for our own routes,
-`scripts/routes.mjs`), is cut out: where the way turns back on itself and
+`routes/routes.mjs`), is cut out: where the way turns back on itself and
 runs back within 6 m of where it came, then parts. A route that rides out
 and back as a whole is kept.
 
@@ -383,7 +383,7 @@ That is the case:
 The drawn road (`web/js/view/world.js`) loads no world, but it knows from
 `routes.json` where the road has water on both sides: `water`, a list of
 `[from, to, piers]` in metres, made from the route's world by `waters` in
-`scenery.js` when `node scripts/routes.mjs` builds the routes. Every 10 m a
+`scenery.js` when `node routes/routes.mjs` builds the routes. Every 10 m a
 side is wet when two of four spots, 15 to 60 m out, are water or sea, so a
 ditch is no water; where the road itself lies over the water it is on piers
 (a bridge, the barrier in the Oosterschelde), else on a dam. A stretch counts

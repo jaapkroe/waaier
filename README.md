@@ -248,7 +248,7 @@ that by themselves.
 
 ## More
 
-[How fast you go](docs/physics.md), [the server](docs/server.md), [the iPhone app](docs/ios.md), [the 3D world](docs/world3d.md), [privacy](docs/privacy.md).
+[How fast you go](docs/physics.md), [the server](docs/server.md), [the iPhone app](docs/ios.md), [the 3D world](docs/world3d.md), [the routes](routes/README.md), [privacy](docs/privacy.md).
 
 The call comes from [jannie](https://github.com/jaapkroe/jannie). Routes:
 © OpenStreetMap contributors (ODbL), by Valhalla, or over the roads of

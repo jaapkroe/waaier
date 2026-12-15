@@ -1,5 +1,5 @@
 # The world of a route for the app: data/<id> (from bake.py) → web/worlds/<id>.bin.
-#   python3 docs/mockups/o8/pack.py alpe
+#   python routes/pack.py alpe
 # One gzip file: a little-endian u32 with the header's length, the header as
 # JSON, and the grids after it, each at its offset (4-byte aligned).
 #   heights: 10 m (the tiles are some 13 m in the Alps; the bake's 5 m adds nothing)
@@ -15,8 +15,9 @@ import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WEB = os.path.join(HERE, '..', '..', '..', 'web', 'worlds')
-# How a place looks (scene.js's PLACES): its houses and roads, how far one
+WEB = os.path.join(HERE, '..', 'web', 'worlds')
+DATA = os.environ.get('ROUTES_DATA', os.path.join(HERE, 'data'))
+# How a place looks (scenery.js's STYLE): its houses and roads, how far one
 # sees, and which signs stand along it (the Alpe's numbered hairpins, a post
 # every kilometre of a climb).
 PLACES = {'alpe': ('alps', 14000, 'bends km'), 'ballon': ('vosges', 9000, 'km'), 'zeeland': ('coast', 4500, ''), 'posbank': ('nl', 3500, ''),
@@ -40,7 +41,7 @@ def heights(h):
 
 
 def pack(rid):
-    src = os.path.join(HERE, 'data', rid)
+    src = os.path.join(DATA, rid)
     land = json.load(open(os.path.join(src, 'land.json')))
     dem = terrarium(os.path.join(src, 'dem.png'))
     cls = np.asarray(Image.open(os.path.join(src, 'class.png')), np.uint8)

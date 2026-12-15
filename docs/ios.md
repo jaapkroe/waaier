@@ -96,7 +96,7 @@ your phone. A debug build takes another site at launch, for instance the
 server on your Mac: *Edit Scheme*, *Arguments*, `-base http://<mac>.local:8111`,
 with the server started as `go run ./server -web web -addr 0.0.0.0:8111`.
 
-The icon is `web/icon.svg`, square: `node scripts/ios-icon.mjs`.
+The icon is `web/icon.svg`, square: `node ios/ios-icon.mjs`.
 
 ## TestFlight, once
 

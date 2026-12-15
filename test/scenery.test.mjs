@@ -313,7 +313,7 @@ test('the Oosterscheldekering and the bridges of Nijmegen on piers in the drawn 
   for (const d of [300, 5000, 10500]) assert.equal(R.waterAt(zr, 2 * zr.total - d), 0, `back on land at ${d} m`);
   const n = R.unpack(ROUTES.find(r => r.id === 'nijmegen')).water;
   for (const d of [1950, 5750]) assert.equal(on(n, d), 1, 'the Waalbrug and De Oversteek');
-  // Made from the worlds: node scripts/routes.mjs when one changes.
+  // Made from the worlds: node routes/routes.mjs when one changes.
   for (const id of IDS) {
     const x = id === 'alpe' ? alpe : load(id);
     assert.deepEqual(x.route.water, S.waters(x.world, x.route), id);

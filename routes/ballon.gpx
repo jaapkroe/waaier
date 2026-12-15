@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<gpx version="1.1" creator="docs/mockups/o8/route.py, from Overture Maps (© OpenStreetMap) and Terrarium heights" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="routes/route.py, from Overture Maps (© OpenStreetMap) and Terrarium heights" xmlns="http://www.topografix.com/GPX/1/1">
   <trk>
     <name>Ballon d'Alsace</name>
     <trkseg>

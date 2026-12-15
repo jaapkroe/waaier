@@ -1,5 +1,5 @@
-// Builds web/routes.json from scripts/routes.txt, and a GPX file or two:
-// node scripts/routes.mjs.
+// Builds web/routes.json from routes.txt and the GPX files here:
+// node routes/routes.mjs.
 // Every leg must be as long as its header says, end near the point asked
 // (Valhalla moves it to the nearest road) and start where the last one ended:
 // one wrong character in a shape moves everything after it.
@@ -14,13 +14,11 @@ const NAMES = {
   // The lap of the Dutch championship of 28 June 2026, as the organisers
   // (Omloop der Zevenheuvelen) published it, made with komoot.
   nk2026: { name: 'NK 2026', smooth: 100, gpx: 'nk2026.gpx', src: 'Omloop der Zevenheuvelen, komoot, © OpenStreetMap', hint: ['De NK-ronde: Van Randwijckweg en Oude Holleweg', 'The 2026 nationals lap near Nijmegen'] },
-  // Made with docs/mockups/o8/route.py: Valhalla had it ride into Sibbe and
-  // back out the same way; now a loop through the village.
+  // Made with route.py: a loop through Sibbe, in and out by different roads.
   cauberg: { name: 'Cauberg en Sibbe', smooth: 200, gpx: 'cauberg.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['Kort rondje, steile klim', 'Short loop, steep climb'] },
   posbank: { name: 'Posbank', smooth: 250, back: true, hint: ['Op en neer, steeds opnieuw', 'Up and down, hill repeats'] },
   alpe: { name: 'Alpe d’Huez', smooth: 400, hint: ['21 bochten omhoog', '21 hairpins to the top'] },
-  // Made with docs/mockups/o8/route.py over the roads of Overture Maps,
-  // where Valhalla could not be reached.
+  // Made with route.py over the roads of Overture Maps.
   ballon: { name: 'Ballon d’Alsace', smooth: 500, gpx: 'ballon.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['De Vogezen: de eerste berg van de Tour, 1905', 'The Vosges: the Tour’s first mountain, 1905'] },
   mook: { name: 'Sint Jansberg', smooth: 200, gpx: 'mook.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['Rondje Mook, over de Sint Jansberg', 'A lap from Mook, over the Sint Jansberg'] },
   nijmegen: { name: 'Nijmegen, twee bruggen', smooth: 150, gpx: 'nijmegen.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['Door de stad, over de Waal en terug', 'Through town, over the Waal and back'] },

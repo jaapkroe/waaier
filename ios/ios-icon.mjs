@@ -1,7 +1,7 @@
 // The app icon for iOS from web/icon.svg (docs/ios.md): 1024 px, square
 // (iOS rounds the corners itself), without an alpha channel, which App
 // Store Connect refuses. Run once after a change of the icon:
-//   node scripts/ios-icon.mjs
+//   node ios/ios-icon.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -54,5 +54,5 @@ for (let y = 0; y < h; y++) {
 const ihdr = Buffer.from(head);
 ihdr[9] = 2;
 const out = Buffer.concat([png.subarray(0, 8), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rgb, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
-writeFileSync(new URL('../ios/Waaier/Assets.xcassets/AppIcon.appiconset/icon.png', import.meta.url), out);
+writeFileSync(new URL('./Waaier/Assets.xcassets/AppIcon.appiconset/icon.png', import.meta.url), out);
 console.log(`icon.png: ${w}×${h}, RGB, ${out.length} bytes`);
