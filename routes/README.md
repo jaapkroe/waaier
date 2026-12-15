@@ -18,14 +18,14 @@ The app's own routes, and the tools that make them and their 3D worlds.
     node routes/routes.mjs                     # → web/routes.json
     /tmp/v/bin/python routes/bake.py ballon    # → data/ballon/, a minute or two (mountains longer)
     /tmp/v/bin/python routes/pack.py ballon    # → web/worlds/ballon.bin
-    node routes/routes.mjs                     # again: the water comes from the world
+    node routes/routes.mjs                     # again: the water and the road's surface come from the world
 
 `bake.py` reads the route from `web/routes.json`. What it makes goes to
 `ROUTES_DATA` (`routes/data/` when not set, outside git), with the height
 tiles in `tiles/` there (or `TILE_CACHE`); Overture Maps is read from S3 as
 it is needed. `routes.mjs` checks each leg of `routes.txt` (its length,
 where it ends and joins the next) and says what it found of every route:
-its length, climbing and water.
+its length, climbing, water and surface.
 
 A new route needs:
 

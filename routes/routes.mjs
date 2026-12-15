@@ -73,15 +73,20 @@ const out = Object.entries(NAMES).map(([id, m]) => {
   let top = 0;
   for (let i = 10; i < r.n; i++) top = Math.max(top, (r.ele[i] - r.ele[i - 10]) / (10 * r.step));
   console.log(`${id}: ${(r.total / 1000).toFixed(1)} km, ${r.gain} m up, steepest 100 m ${(top * 100).toFixed(1)}%, loop ${r.loop}`);
-  // Water on both sides, for the drawn road, from the route's 3D world: on
-  // the route as the app unpacks it.
+  // From the route's 3D world, on the route as the app unpacks it: water on
+  // both sides, for the drawn road, and the surface of the road, for its feel.
   const world = new URL(`../web/worlds/${id}.bin`, import.meta.url);
-  let water;
+  let water, surface;
   if (existsSync(world)) {
     const b = gunzipSync(readFileSync(world));
-    water = scenery.waters(scenery.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), unpack(pack(r)));
+    const w = scenery.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+    const u = unpack(pack(r));
+    water = scenery.waters(w, u);
     if (water.length) console.log(`${id}: water on both sides ${water.map(([a, b, k]) => `${a}–${b} m${k ? ' on piers' : ''}`).join(', ')}`);
+    if (w.own?.length !== u.n) console.log(`${id}: the world has the road of another route (${w.own?.length} points, not ${u.n}): bake it again`);
+    surface = scenery.surfaces(w, u);
+    if (surface.length) console.log(`${id}: ${surface.map(([a, b, k]) => `${a}–${b} m ${k}`).join(', ')}`);
   }
-  return { id, land: m.land, hint: m.hint, ...pack({ ...r, src: m.src || '© OpenStreetMap', water }) };
+  return { id, land: m.land, hint: m.hint, ...pack({ ...r, src: m.src || '© OpenStreetMap', water }), surface: surface?.length ? surface : undefined };
 });
 writeFileSync(new URL('../web/routes.json', import.meta.url), JSON.stringify(out));

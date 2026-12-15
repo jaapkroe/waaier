@@ -1,8 +1,8 @@
 # Bakes a route's world for pack.py: the ground's height, what covers it
 # (forest, heath, water, houses...), the buildings, trees, hedges and walls,
-# the other roads near the route, and the class of the route's own road at
-# each of its points. In Python because Overture Maps comes as GeoParquet.
-# The routes as web/routes.json has them (routes.mjs makes it).
+# the other roads near the route, and the class and surface of the route's
+# own road at each of its points. In Python because Overture Maps comes as
+# GeoParquet. The routes as web/routes.json has them (routes.mjs makes it).
 #
 #   python routes/bake.py [route ...]       → data/<id>/ (ROUTES_DATA)
 #
@@ -189,6 +189,89 @@ def route_points(p):
     return {'lat': (np.cumsum(p['lat']) / 1e5).tolist(), 'lon': (np.cumsum(p['lon']) / 1e5).tolist()}
 
 
+def surface_at(rules, f):
+    """The surface at f (0 to 1) along a segment: Overture's road_surface, each over its stretch (between) or all of it."""
+    for r in rules or []:
+        a, b = r['between'] or (0, 1)
+        if a - 1e-6 <= f <= b + 1e-6:
+            return r['value']
+    return None
+
+
+def ways(bbox, wide, line, local, xs, ys):
+    """The other roads and railways within ROADS m, and the route's own road at each of its points: [class, surface]."""
+    roads = []
+    mine = []
+    rails = []
+    every = []
+    for s in read('theme=transportation/type=segment', bbox, ['subtype', 'class', 'subclass', 'geometry', 'road_surface', 'road_flags', 'rail_flags']):
+        if s['subtype'] not in ('road', 'rail') or not s['geom'].intersects(wide):
+            continue
+        g = local(s['geom'])
+        if s['subtype'] == 'rail':
+            flags = s.get('rail_flags') or s.get('road_flags') or []
+            if s['class'] in ('subway',) or any('is_tunnel' in f['values'] and not f['between'] for f in flags):
+                continue
+            br = any('is_bridge' in f['values'] for f in flags)
+            rails.append([s['class'] or '', [[round(x, 1), round(y, 1)] for x, y in g.coords]] + ([1] if br else []))
+            continue
+        surf = (s['road_surface'] or [{}])[0].get('value') if s['road_surface'] else None
+        every.append((g, s['road_surface']))
+        # Along the route for most of its length: the road the route is.
+        pts = [g.interpolate(k) for k in np.linspace(0, g.length, max(2, int(g.length / 10)))]
+        on = sum(line.distance(p) < 4 for p in pts) / len(pts)
+        if on > 0.6:
+            mine.append((g, s['class'], s['road_surface']))
+            continue
+        # A bridge's stretch apart, marked: it is not on the ground under it;
+        # a tunnel's left out.
+        flags = s['road_flags'] or []
+        spans = sorted(tuple(f['between'] or (0, 1)) for f in flags if 'is_bridge' in f['values'])
+        tunnels = [tuple(f['between'] or (0, 1)) for f in flags if 'is_tunnel' in f['values']]
+        cuts, at = [], 0
+        for a, b in spans:
+            if a > at:
+                cuts.append((at, a, False))
+            cuts.append((max(a, at), b, True))
+            at = max(at, b)
+        if at < 1:
+            cuts.append((at, 1, False))
+        for a, b, bridge in cuts:
+            if b - a < 1e-6 or any(ta <= a + 1e-6 and tb >= b - 1e-6 for ta, tb in tunnels):
+                continue
+            part = shapely.ops.substring(g, a, b, normalized=True)
+            if part.geom_type != 'LineString' or part.length < 1:
+                continue
+            roads.append([s['class'], surf, [[round(x, 1), round(y, 1)] for x, y in part.coords]] + ([1] if bridge else ([0] if s.get('subclass') == 'sidewalk' else [])) + (['sidewalk'] if s.get('subclass') == 'sidewalk' else []))
+    # The route's own road at each of its points (10 m apart): the class of
+    # the road it is, and the surface there, which can change along a road.
+    # Where the route rides only a part of a road, its class is not known,
+    # its surface is: of the nearest road within 5 m that runs the same way.
+    own = []
+    tree = shapely.STRtree([g for g, _ in every]) if every else None
+    for i, (x, y) in enumerate(zip(xs, ys)):
+        p = Point(x, y)
+        best = min(mine, key=lambda m: m[0].distance(p), default=None)
+        if best is not None and best[0].distance(p) < 8:
+            own.append([best[1], surface_at(best[2], best[0].project(p, normalized=True))])
+            continue
+        a, b = max(0, i - 1), min(len(xs) - 1, i + 1)
+        dx, dy = xs[b] - xs[a], ys[b] - ys[a]
+        surf, near = None, 5
+        for k in tree.query(p.buffer(5)) if tree is not None else []:
+            g, rules = every[k]
+            d = g.distance(p)
+            if d >= near:
+                continue
+            t = g.project(p)
+            q, r = g.interpolate(max(0, t - 3)), g.interpolate(min(g.length, t + 3))
+            ex, ey = r.x - q.x, r.y - q.y
+            if abs(dx * ex + dy * ey) > 0.9 * math.hypot(dx, dy) * math.hypot(ex, ey):
+                surf, near = surface_at(rules, t / g.length if g.length else 0), d
+        own.append([None, surf])
+    return roads, rails, own
+
+
 def main():
     routes = {p['id']: route_points(p) for p in json.load(open(os.path.join(HERE, '..', 'web', 'routes.json')))}
     want = sys.argv[1:] or list(ROUTES)
@@ -263,7 +346,7 @@ def main():
             paint(local(g.intersection(clip)), c)
 
         buf = lambda m: line_ll.buffer(m / M)
-        near, things, tall, wide = buf(HOUSES), buf(THINGS), buf(TALL), buf(ROADS)
+        near, things, tall = buf(HOUSES), buf(THINGS), buf(TALL)
         # Places: what a building is used as, or what stands on its own.
         pois = []
         for pl in read('theme=places/type=place', bbox, ['basic_category', 'confidence', 'names', 'geometry']):
@@ -403,54 +486,7 @@ def main():
         print('  points', len(points), 'streams', len(streams), 'towns', len(towns), flush=True)
         print('  trees', len(trees), 'lines', len(lines), flush=True)
 
-        # Other roads within 200 m, and what the route itself rides on.
-        roads = []
-        mine = []
-        rails = []
-        for s in read('theme=transportation/type=segment', bbox, ['subtype', 'class', 'subclass', 'geometry', 'road_surface', 'road_flags', 'rail_flags']):
-            if s['subtype'] not in ('road', 'rail') or not s['geom'].intersects(wide):
-                continue
-            g = local(s['geom'])
-            if s['subtype'] == 'rail':
-                flags = s.get('rail_flags') or s.get('road_flags') or []
-                if s['class'] in ('subway',) or any('is_tunnel' in f['values'] and not f['between'] for f in flags):
-                    continue
-                br = any('is_bridge' in f['values'] for f in flags)
-                rails.append([s['class'] or '', [[round(x, 1), round(y, 1)] for x, y in g.coords]] + ([1] if br else []))
-                continue
-            surf = (s['road_surface'] or [{}])[0].get('value') if s['road_surface'] else None
-            # Along the route for most of its length: the road the route is.
-            pts = [g.interpolate(k) for k in np.linspace(0, g.length, max(2, int(g.length / 10)))]
-            on = sum(line.distance(p) < 4 for p in pts) / len(pts)
-            if on > 0.6:
-                mine.append((g, s['class'], surf))
-                continue
-            # A bridge's stretch apart, marked: it is not on the ground under it;
-            # a tunnel's left out.
-            flags = s['road_flags'] or []
-            spans = sorted(tuple(f['between'] or (0, 1)) for f in flags if 'is_bridge' in f['values'])
-            tunnels = [tuple(f['between'] or (0, 1)) for f in flags if 'is_tunnel' in f['values']]
-            cuts, at = [], 0
-            for a, b in spans:
-                if a > at:
-                    cuts.append((at, a, False))
-                cuts.append((max(a, at), b, True))
-                at = max(at, b)
-            if at < 1:
-                cuts.append((at, 1, False))
-            for a, b, bridge in cuts:
-                if b - a < 1e-6 or any(ta <= a + 1e-6 and tb >= b - 1e-6 for ta, tb in tunnels):
-                    continue
-                part = shapely.ops.substring(g, a, b, normalized=True)
-                if part.geom_type != 'LineString' or part.length < 1:
-                    continue
-                roads.append([s['class'], surf, [[round(x, 1), round(y, 1)] for x, y in part.coords]] + ([1] if bridge else ([0] if s.get('subclass') == 'sidewalk' else [])) + (['sidewalk'] if s.get('subclass') == 'sidewalk' else []))
-        # The route's own road class every 10 m.
-        own = []
-        for x, y in zip(xs, ys):
-            p = Point(x, y)
-            best = min(mine, key=lambda m: m[0].distance(p), default=None)
-            own.append([best[1], best[2]] if best is not None and best[0].distance(p) < 8 else [None, None])
+        roads, rails, own = ways(bbox, buf(ROADS), line, local, xs, ys)
         print('  roads', len(roads), 'rails', len(rails), flush=True)
 
         far = None

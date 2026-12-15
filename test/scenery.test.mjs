@@ -333,6 +333,35 @@ test('each route says in which country it lies', () => {
   assert.equal(ROUTES.find(r => r.id === 'zeeland').land, 'NL');
 });
 
+test('the surface of the road: stretches of a kind, from the map at each point', () => {
+  const run = (k, s, n) => Array.from({ length: n }, () => [k, s]);
+  const own = [
+    ...run('secondary', 'paved', 3), ...run('residential', 'paving_stones', 5), ...run(null, null, 2), ...run('residential', 'paving_stones', 3),
+    ...run('secondary', 'paved', 2), ...run('track', 'gravel', 2), ...run('secondary', 'paved', 3),
+    ...run(null, 'dirt', 4), ...run('track', 'unknown', 1), ...run('track', 'dirt', 3), ...run('path', 'grass', 4),
+    ...run('residential', 'paving_stones', 3), ...run('track', 'gravel', 3), ...run(null, null, 2), ...run('residential', 'paving_stones', 3),
+    ...run('bridge', 'metal', 3),
+  ];
+  const route = { n: own.length, step: 10.002, total: (own.length - 1) * 10.002 };
+  assert.deepEqual(S.surfaces({ own }, route), [
+    [30, 130, 'paving_stones'], // a gap of two points closed; two of gravel are too few
+    [200, 280, 'dirt'], // what has no kind here is a gap too; grass is left out
+    [320, 350, 'paving_stones'], [350, 380, 'gravel'], // no gap closed between two kinds
+    [400, 430, 'paving_stones'], [430, 450, 'metal'], // to the end of the road
+  ]);
+  assert.deepEqual(S.surfaces({ own: own.slice(1) }, route), [], 'the road of another route');
+  assert.deepEqual(S.surfaces({}, route), []);
+  // As routes.json has them: node routes/routes.mjs when a world changes.
+  for (const id of IDS) {
+    const x = id === 'alpe' ? alpe : load(id), s = ROUTES.find(r => r.id === id).surface || [];
+    assert.deepEqual(s, S.surfaces(x.world, x.route), id);
+    for (const [a, b, k] of s) assert.ok(a >= 0 && b > a && b <= x.route.total && S.SURFACES.includes(k), `${id}: ${a} ${b} ${k}`);
+  }
+  // Nijmegen has streets of clinkers; the Alpe is paved all the way.
+  assert.ok(ROUTES.find(r => r.id === 'nijmegen').surface.some(([a, b, k]) => k === 'paving_stones' && b - a >= 200));
+  assert.equal(ROUTES.find(r => r.id === 'alpe').surface, undefined);
+});
+
 test('in a hairpin the road above shows a bank, never its underside', () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const kinds = [...triangles(s, 'near'), ...triangles(s, 'road')];

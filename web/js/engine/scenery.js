@@ -253,6 +253,35 @@ export function waters(world, route) {
   });
 }
 
+// For the feel of the road: where the route's own road is no plain asphalt,
+// [[from, to, kind]] in m, from the surface the map gives at each point of
+// the route (world.own, made for this route). The kinds as Overture Maps
+// names them; paved (asphalt, concrete) and what the map does not know are
+// left out. A gap of two points (20 m) or less between two of a kind is
+// closed; a stretch of fewer than three (30 m) is left out.
+export const SURFACES = ['paving_stones', 'gravel', 'dirt', 'unpaved', 'metal'];
+export function surfaces(world, route) {
+  const own = world.own || [];
+  if (own.length !== route.n) return [];
+  const kind = own.map(o => (SURFACES.includes(o?.[1]) ? o[1] : null));
+  const gap = Math.round(20 / route.step), least = Math.round(30 / route.step);
+  for (let i = 1; i < kind.length; i++) {
+    if (kind[i] || !kind[i - 1]) continue;
+    let j = i;
+    while (j < kind.length && !kind[j]) j++;
+    if (j < kind.length && kind[j] === kind[i - 1] && j - i <= gap) kind.fill(kind[j], i, j);
+    i = j;
+  }
+  const out = [];
+  for (let i = 0; i < kind.length;) {
+    let j = i;
+    while (j < kind.length && kind[j] === kind[i]) j++;
+    if (kind[i] && j - i >= least) out.push([Math.round(i * route.step), Math.min(Math.round(j * route.step), Math.floor(route.total)), kind[i]]);
+    i = j;
+  }
+  return out;
+}
+
 // ---------- the camera ----------
 
 export const BACK = 7;   // m behind me, along the road

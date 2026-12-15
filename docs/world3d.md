@@ -69,8 +69,9 @@ The grids:
 
 Sample (i, j) of a grid lies at x0 + (i + ½)·cell east and y1 − (j + ½)·cell
 north of (lat0, lon0). The header also has the houses, the trees on the map,
-the other roads (and which of their parts are a bridge), the class of the
-route's own road at each of its points, the style, the signs (`bends km`),
+the other roads (and which of their parts are a bridge), the class and
+surface of the route's own road at each of its points (`own`, see
+[the road's surface](#the-roads-surface)), the style, the signs (`bends km`),
 how far one sees, and the credit shown under the world. And what else the
 map has near the road:
 
@@ -395,6 +396,33 @@ it; on piers the deck has a rail each side and a pier every 24 m, and the
 water lies 6 m below. Nothing of the land (trees, cows, ditches) stands in
 the water, and the far view turns to water. A GPX of your own has no world,
 and no water.
+
+## The road's surface
+
+`routes.json` has, for each route with a world, where its road is no plain
+asphalt: `surface`, a list of `[from, to, kind]`, from and to in metres of
+the road itself, as for `water`. `surfaces` in `scenery.js` makes it when
+`node routes/routes.mjs` builds the routes; a road paved all the way has
+none. The kinds are the few of Overture Maps' `road_surface`, which it
+takes from OpenStreetMap's `surface`:
+
+- `paving_stones`: paving stones and bricks (Dutch clinkers); setts and
+  cobbles have no kind of their own there;
+- `gravel`, `dirt` and `unpaved`;
+- `metal`: a metal deck (a bridge).
+
+Asphalt and concrete are one kind there, `paved`: left out, as is a road
+whose surface the map does not know.
+
+`bake.py` finds them for every point of the route (`own`: `[class,
+surface]`). A road of the map that lies along the route for more than 60%
+of its length is one the route rides; the nearest of those within 8 m gives
+the point its class, and its surface there (a road's surface can change
+along it: `road_surface` with `between`). Where the route rides only a part
+of a road, the class stays unknown, and the surface is that of the nearest
+road within 5 m that runs the same way. `surfaces` makes stretches of them:
+a gap of two points (20 m) or less between two of a kind is closed, and a
+stretch of fewer than three points (30 m) is left out.
 
 ## The resource meter
 
