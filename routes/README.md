@@ -6,7 +6,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 |---|---|
 | `routes.txt` | roads as Valhalla gave them, leg by leg: the shape and the heights (its head says how) |
 | `<id>.gpx` | a route from a GPX file: made by `route.py`, or published by others (the NK 2026 lap) |
-| `routes.mjs` | builds `web/routes.json` from both; each route's name, hint and smoothing are in its `NAMES` |
+| `routes.mjs` | builds `web/routes.json` from both; each route's name, country (`land`), hint and smoothing are in its `NAMES` |
 | `route.py` | a route over the roads of Overture Maps, through the points in its `ROUTES`, as `<id>.gpx` |
 | `bake.py` | what lies round a route, from Overture Maps, ESA WorldCover and Terrarium heights → `data/<id>/` |
 | `pack.py` | `data/<id>/` → `web/worlds/<id>.bin`, the world the app loads ([the format](../docs/world3d.md)) |

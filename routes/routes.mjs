@@ -9,19 +9,19 @@ import { build, meters, pack, parseGpx, unpack } from '../web/js/engine/route.js
 import * as scenery from '../web/js/engine/scenery.js';
 
 const NAMES = {
-  zeeland: { name: 'Oosterscheldekering', smooth: 500, hint: ['Vlak, en altijd wind', 'Flat, made for drafting'] },
-  zevenheuvelen: { name: 'Zevenheuvelenweg', smooth: 250, hint: ['Rondje Groesbeek en Berg en Dal', 'Rolling loop near Nijmegen'] },
+  zeeland: { name: 'Oosterscheldekering', smooth: 500, land: 'NL', hint: ['Vlak, en altijd wind', 'Flat, made for drafting'] },
+  zevenheuvelen: { name: 'Zevenheuvelenweg', smooth: 250, land: 'NL', hint: ['Rondje Groesbeek en Berg en Dal', 'Rolling loop near Nijmegen'] },
   // The lap of the Dutch championship of 28 June 2026, as the organisers
   // (Omloop der Zevenheuvelen) published it, made with komoot.
-  nk2026: { name: 'NK 2026', smooth: 100, gpx: 'nk2026.gpx', src: 'Omloop der Zevenheuvelen, komoot, © OpenStreetMap', hint: ['De NK-ronde: Van Randwijckweg en Oude Holleweg', 'The 2026 nationals lap near Nijmegen'] },
+  nk2026: { name: 'NK 2026', smooth: 100, gpx: 'nk2026.gpx', src: 'Omloop der Zevenheuvelen, komoot, © OpenStreetMap', land: 'NL', hint: ['De NK-ronde: Van Randwijckweg en Oude Holleweg', 'The 2026 nationals lap near Nijmegen'] },
   // Made with route.py: a loop through Sibbe, in and out by different roads.
-  cauberg: { name: 'Cauberg en Sibbe', smooth: 200, gpx: 'cauberg.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['Kort rondje, steile klim', 'Short loop, steep climb'] },
-  posbank: { name: 'Posbank', smooth: 250, back: true, hint: ['Op en neer, steeds opnieuw', 'Up and down, hill repeats'] },
-  alpe: { name: 'Alpe d’Huez', smooth: 400, hint: ['21 bochten omhoog', '21 hairpins to the top'] },
+  cauberg: { name: 'Cauberg en Sibbe', smooth: 200, gpx: 'cauberg.gpx', src: 'Overture Maps, © OpenStreetMap', land: 'NL', hint: ['Kort rondje, steile klim', 'Short loop, steep climb'] },
+  posbank: { name: 'Posbank', smooth: 250, back: true, land: 'NL', hint: ['Op en neer, steeds opnieuw', 'Up and down, hill repeats'] },
+  alpe: { name: 'Alpe d’Huez', smooth: 400, land: 'FR', hint: ['21 bochten omhoog', '21 hairpins to the top'] },
   // Made with route.py over the roads of Overture Maps.
-  ballon: { name: 'Ballon d’Alsace', smooth: 500, gpx: 'ballon.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['De Vogezen: de eerste berg van de Tour, 1905', 'The Vosges: the Tour’s first mountain, 1905'] },
-  mook: { name: 'Sint Jansberg', smooth: 200, gpx: 'mook.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['Rondje Mook, over de Sint Jansberg', 'A lap from Mook, over the Sint Jansberg'] },
-  nijmegen: { name: 'Nijmegen, twee bruggen', smooth: 150, gpx: 'nijmegen.gpx', src: 'Overture Maps, © OpenStreetMap', hint: ['Door de stad, over de Waal en terug', 'Through town, over the Waal and back'] },
+  ballon: { name: 'Ballon d’Alsace', smooth: 500, gpx: 'ballon.gpx', src: 'Overture Maps, © OpenStreetMap', land: 'FR', hint: ['De Vogezen: de eerste berg van de Tour, 1905', 'The Vosges: the Tour’s first mountain, 1905'] },
+  mook: { name: 'Sint Jansberg', smooth: 200, gpx: 'mook.gpx', src: 'Overture Maps, © OpenStreetMap', land: 'NL', hint: ['Rondje Mook, over de Sint Jansberg', 'A lap from Mook, over the Sint Jansberg'] },
+  nijmegen: { name: 'Nijmegen, twee bruggen', smooth: 150, gpx: 'nijmegen.gpx', src: 'Overture Maps, © OpenStreetMap', land: 'NL', hint: ['Door de stad, over de Waal en terug', 'Through town, over the Waal and back'] },
 };
 
 function decode(s) {
@@ -82,6 +82,6 @@ const out = Object.entries(NAMES).map(([id, m]) => {
     water = scenery.waters(scenery.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), unpack(pack(r)));
     if (water.length) console.log(`${id}: water on both sides ${water.map(([a, b, k]) => `${a}–${b} m${k ? ' on piers' : ''}`).join(', ')}`);
   }
-  return { id, hint: m.hint, ...pack({ ...r, src: m.src || '© OpenStreetMap', water }) };
+  return { id, land: m.land, hint: m.hint, ...pack({ ...r, src: m.src || '© OpenStreetMap', water }) };
 });
 writeFileSync(new URL('../web/routes.json', import.meta.url), JSON.stringify(out));

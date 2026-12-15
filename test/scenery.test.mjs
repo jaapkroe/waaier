@@ -327,6 +327,12 @@ test('every route has a world', () => {
   assert.deepEqual(IDS, ROUTES.map(r => r.id));
 });
 
+test('each route says in which country it lies', () => {
+  for (const r of ROUTES) assert.match(r.land, /^[A-Z]{2}$/, r.id);
+  assert.equal(ROUTES.find(r => r.id === 'alpe').land, 'FR');
+  assert.equal(ROUTES.find(r => r.id === 'zeeland').land, 'NL');
+});
+
 test('in a hairpin the road above shows a bank, never its underside', () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const kinds = [...triangles(s, 'near'), ...triangles(s, 'road')];
