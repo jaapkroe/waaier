@@ -67,8 +67,13 @@ function* triangles(s, kind) {
 }
 
 // What holds in every world, each checked on its own route.
-const STYLES = { alpe: 'alps', ballon: 'vosges', cauberg: 'marl', zeeland: 'coast' };
-const SIGNS = { alpe: 'bends km', ballon: 'km' };
+const STYLES = {
+  alpe: 'alps', ballon: 'vosges', cauberg: 'marl', zeeland: 'coast', kwaremont: 'flemish', arenberg: 'flemish', huy: 'meuse', ventoux: 'med',
+  angliru: 'med', calobra: 'med', strade: 'med', stelvio: 'tyrol', furka: 'tyrol', schauinsland: 'tyrol', vrsic: 'tyrol', bled: 'tyrol',
+  glockner: 'tyrol', kitzhorn: 'tyrol', lavaux: 'vosges', mosel: 'mosel',
+};
+const CLIMBS = ['ventoux', 'angliru', 'calobra', 'stelvio', 'furka', 'schauinsland', 'vrsic', 'glockner', 'kitzhorn'];
+const SIGNS = { alpe: 'bends km', ballon: 'km', ...Object.fromEntries(CLIMBS.map(id => [id, 'km'])) };
 
 // The height map lies under the route: it is moved to the road's height
 // round it, but not by tens of metres.
@@ -113,17 +118,19 @@ function inBlocks(s, id) {
 
 // The ground is cut to the road: as high, and never through it, also in a
 // hairpin, off m either side of the middle. Water keeps its own height,
-// under a bridge.
+// under a bridge, and in a hairpin the leg above hangs over the ground kept
+// under the one below (the Stelvio has 44 of them).
 const WET = new Set([8, 9]); // water and sea, as scenery.js numbers its classes
 function cutTo(s, { world, route }, id, off = 3) {
   const g = new S.Grid(s.ground, s.ground.data), place = S.placer(route, s.lat0, s.lon0);
+  const bends = S.hairpins(route).map(b => b.d);
   let close = 0, all = 0;
   for (let d = 0; d < route.total; d += 5) {
     const p = place(d);
     for (const o of [-off, 0, off]) {
       const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = g.at(x, y);
       assert.ok(z <= p.z + 0.08, `${id}: the ground through the road (drawn 0.1 m up) at ${d} m: ${(z - p.z).toFixed(2)} m`);
-      if (WET.has(world.cls.nearest(x, y))) continue;
+      if (WET.has(world.cls.nearest(x, y)) || bends.some(b => Math.abs(b - d) < 120)) continue;
       all++;
       if (z > p.z - 1) close++;
     }
@@ -132,7 +139,9 @@ function cutTo(s, { world, route }, id, off = 3) {
 }
 
 // No house stands on the road, though the map has some a few metres off:
-// nothing within `by` m of its middle stands higher than the road.
+// nothing within `by` m of its middle stands higher than the road. Few are
+// left out: one in 50, or one where there are few (the Hotel Belvédère on
+// the Furka, with the road round it in a hairpin).
 function noHouseOn(s, route, id, by = 3.5) {
   const place = S.placer(route, s.lat0, s.lon0);
   const cells = new Map();
@@ -147,7 +156,7 @@ function noHouseOn(s, route, id, by = 3.5) {
       assert.ok(Math.hypot(p.x - x, p.y - y) >= by || z <= p.z + 0.5, `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
     }
   }
-  assert.ok(s.stats.houses.left < s.stats.houses.kept / 50, `${id}: ${JSON.stringify(s.stats.houses)}`);
+  assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 50), `${id}: ${JSON.stringify(s.stats.houses)}`);
 }
 
 test('the Alpe world: under its route, in blocks, cut to the road, no house on it', () => {
@@ -164,6 +173,8 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
   test(`the world of ${id}: its style and signs, under its route, in blocks, cut to the road, no house on it`, () => {
     const w = load(id), s = S.build(w.world, w.route);
     assert.equal(w.world.style, STYLES[id] || 'nl');
+    // Its town signs as the country has them: the world knows its country (those packed since).
+    if (w.world.land) assert.equal(w.world.land, ROUTES.find(r => r.id === id).land, id);
     liesUnder(w, id);
     inBlocks(s, id);
     // Roads of 3 m to 7 m wide: on the narrowest.
@@ -184,7 +195,10 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     }
   });
 }
-const TOWNS = { nijmegen: ['Lent', 'Nijmegen'], cauberg: ['Valkenburg'], mook: ['Plasmolen', 'Groesbeek'] };
+const TOWNS = {
+  nijmegen: ['Lent', 'Nijmegen'], cauberg: ['Valkenburg'], mook: ['Plasmolen', 'Groesbeek'], kwaremont: ['Kluisbergen'], lavaux: ['Cully'],
+  mosel: ['Zeltingen-Rachtig'], bled: ['Mlino'],
+};
 
 test('three levels of detail: low draws nothing small, high more than normal', () => {
   const w = load('cauberg'), tris = s => s.runs.deco.reduce((t, v, i) => t + (i % 3 === 2 ? v / 3 : 0), 0);
@@ -313,7 +327,7 @@ test('the Oosterscheldekering and the bridges of Nijmegen on piers in the drawn 
   for (const d of [300, 5000, 10500]) assert.equal(R.waterAt(zr, 2 * zr.total - d), 0, `back on land at ${d} m`);
   const n = R.unpack(ROUTES.find(r => r.id === 'nijmegen')).water;
   for (const d of [1950, 5750]) assert.equal(on(n, d), 1, 'the Waalbrug and De Oversteek');
-  // Made from the worlds: node scripts/routes.mjs when one changes.
+  // Made from the worlds: node routes/routes.mjs when one changes.
   for (const id of IDS) {
     const x = id === 'alpe' ? alpe : load(id);
     assert.deepEqual(x.route.water, S.waters(x.world, x.route), id);
@@ -325,6 +339,41 @@ test('the Oosterscheldekering and the bridges of Nijmegen on piers in the drawn 
 
 test('every route has a world', () => {
   assert.deepEqual(IDS, ROUTES.map(r => r.id));
+});
+
+test('each route says in which country it lies', () => {
+  for (const r of ROUTES) assert.match(r.land, /^[A-Z]{2}$/, r.id);
+  assert.equal(ROUTES.find(r => r.id === 'alpe').land, 'FR');
+  assert.equal(ROUTES.find(r => r.id === 'zeeland').land, 'NL');
+});
+
+test('the surface of the road: stretches of a kind, from the map at each point', () => {
+  const run = (k, s, n) => Array.from({ length: n }, () => [k, s]);
+  const own = [
+    ...run('secondary', 'paved', 3), ...run('residential', 'paving_stones', 5), ...run(null, null, 2), ...run('residential', 'paving_stones', 3),
+    ...run('secondary', 'paved', 2), ...run('track', 'gravel', 2), ...run('secondary', 'paved', 3),
+    ...run(null, 'dirt', 4), ...run('track', 'unknown', 1), ...run('track', 'dirt', 3), ...run('path', 'grass', 4),
+    ...run('residential', 'paving_stones', 3), ...run('track', 'gravel', 3), ...run(null, null, 2), ...run('residential', 'paving_stones', 3),
+    ...run('bridge', 'metal', 3),
+  ];
+  const route = { n: own.length, step: 10.002, total: (own.length - 1) * 10.002 };
+  assert.deepEqual(S.surfaces({ own }, route), [
+    [30, 130, 'paving_stones'], // a gap of two points closed; two of gravel are too few
+    [200, 280, 'dirt'], // what has no kind here is a gap too; grass is left out
+    [320, 350, 'paving_stones'], [350, 380, 'gravel'], // no gap closed between two kinds
+    [400, 430, 'paving_stones'], [430, 450, 'metal'], // to the end of the road
+  ]);
+  assert.deepEqual(S.surfaces({ own: own.slice(1) }, route), [], 'the road of another route');
+  assert.deepEqual(S.surfaces({}, route), []);
+  // As routes.json has them: node routes/routes.mjs when a world changes.
+  for (const id of IDS) {
+    const x = id === 'alpe' ? alpe : load(id), s = ROUTES.find(r => r.id === id).surface || [];
+    assert.deepEqual(s, S.surfaces(x.world, x.route), id);
+    for (const [a, b, k] of s) assert.ok(a >= 0 && b > a && b <= x.route.total && S.SURFACES.includes(k), `${id}: ${a} ${b} ${k}`);
+  }
+  // Nijmegen has streets of clinkers; the Alpe is paved all the way.
+  assert.ok(ROUTES.find(r => r.id === 'nijmegen').surface.some(([a, b, k]) => k === 'paving_stones' && b - a >= 200));
+  assert.equal(ROUTES.find(r => r.id === 'alpe').surface, undefined);
 });
 
 test('in a hairpin the road above shows a bank, never its underside', () => {

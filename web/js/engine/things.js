@@ -166,15 +166,24 @@ export function earcut(r) {
 
 // Window frames, doors, shutters and balconies; shop fronts. NL: white
 // frames, doors in dark green, blue, red or black; in the Vosges and the
-// Alps shutters beside the windows, and wooden balconies in the Alps.
+// Alps shutters beside the windows, and wooden balconies in the Alps and
+// Tyrol; by the Mediterranean shutters in green, brown and blue; on the
+// Moselle dark beams across the white walls (half-timbering).
 const LOOKS = {
   nl: { frame: '#f2f0ea', doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#f2f0ea', '#7a5a3a'] },
   marl: { frame: '#f2f0ea', doors: ['#2f4a3a', '#24395a', '#6b2b26', '#7a5a3a'] },
   vosges: { frame: '#ece8de', doors: ['#6b4a32', '#3f5f4a', '#5c6b7a'], shutters: ['#5f7f5a', '#7d8fa3', '#8a5a3c', '#b9b29d', '#6d8a99'] },
   alps: { frame: '#e8e2d4', doors: ['#6b4a32', '#5a3d2a'], shutters: ['#7a5232', '#5f7f5a', '#8b3a2f'], wood: '#7a5232' },
+  flemish: { frame: '#f2f0ea', doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#7a5a3a'] },
+  meuse: { frame: '#e8e4da', doors: ['#4a3a2e', '#2f3a45', '#5a2e2a', '#3f4a3a'] },
+  med: { frame: '#e9e2d3', doors: ['#6b4a32', '#5a3d2a', '#3f5f4a', '#4f6f86'], shutters: ['#5f7f5a', '#7a5232', '#6d8a99', '#8a9a7a', '#a8b6b0'] },
+  tyrol: { frame: '#e8e2d4', doors: ['#6b4a32', '#5a3d2a'], shutters: ['#3f6a3f', '#8b3a2f', '#6b4a32'], wood: '#6b4a30' },
+  mosel: { frame: '#ece8de', doors: ['#4a3a2e', '#2f4a3a', '#6b2b26'], timber: '#4a3426' },
 };
 for (const l of Object.values(LOOKS)) for (const k in l) l[k] = Array.isArray(l[k]) ? l[k].map(hex) : hex(l[k]);
 LOOKS.coast = LOOKS.nl;
+// Where farms are built of brick.
+const BRICKS = new Set(['nl', 'coast', 'marl', 'flemish', 'vosges']);
 const GLASS = [hex('#2e3c47'), hex('#6f8a9b')]; // low, and high where it shows the sky
 const OFFICE = [hex('#40586a'), hex('#8fa9ba')];
 const LEADED = [hex('#2f3540'), hex('#55606e')];
@@ -184,7 +193,7 @@ const PARASOLS = ['#f2efe6', '#e8e1cf', '#a83232', '#2f6b4f', '#e7d9b0', '#30455
 const BRICK = ['#9c5a48', '#a95b45', '#8a4c3c', '#b8674c'].map(hex);
 const SLATE = hex('#4a4f57'), COPPER = hex('#6f9c8a'), THATCH = hex('#8b7a55'), METAL = hex('#7d8790');
 const SOLAR = [hex('#1f2a3c'), hex('#3b4b66')];
-const WHITE = hex('#eef0ee'), STEEL = hex('#8d959b'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), STONE = hex('#b9b3a7');
+const WHITE = hex('#eef0ee'), STEEL = hex('#8d959b'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), STONE = hex('#b9b3a7'), VINE = hex('#6a8a3c');
 const WALLS = { brick: BRICK, plaster: ['#efe8da', '#e6dcc6', '#f2eee4'].map(hex), wood: ['#8a6a4a', '#7a5a3c'].map(hex),
   stone: ['#b9b3a7', '#a8a196'].map(hex), concrete: ['#c9c6be'].map(hex), glass: ['#7f98a8'].map(hex), metal: ['#9aa3a8', '#b8bfc2'].map(hex) };
 const NAMED = { white: '#f2f0ea', black: '#333333', grey: '#9a9a9a', gray: '#9a9a9a', red: '#a34a3c', brown: '#7a5a3c', yellow: '#e3cf8f',
@@ -218,7 +227,7 @@ export function house(ctx, h) {
   let wall = h.wall, roofC = h.roofC;
   const fc = colourOf(more.fc), rc = colourOf(more.rc);
   if (fc) wall = fc; else if (WALLS[more.fm]) wall = pick(WALLS[more.fm], seed);
-  else if (FARM.has(kind) && ctx.style !== 'alps') wall = pick(BRICK, seed);
+  else if (FARM.has(kind) && BRICKS.has(ctx.style)) wall = pick(BRICK, seed);
   else if (BIG.has(kind) && len * wid > 500) wall = pick([...WALLS.metal, ...WALLS.concrete, wall], seed);
   if (kind === 'greenhouse') wall = roofC = hex('#cfdfe2');
   if (rc) roofC = rc; else if (more.rm === 'thatch') roofC = THATCH; else if (more.rm === 'slate') roofC = SLATE; else if (more.rm === 'metal') roofC = METAL;
@@ -279,6 +288,8 @@ export function house(ctx, h) {
   }) : ring.map(() => 0);
   const front = facing.indexOf(Math.max(...facing));
   const garage = kind === 'garage' || kind === 'garages' || kind === 'carport';
+  // Half-timbering on the upper floors of most houses, under the windows.
+  if (look.timber && !blind && !big && !FARM.has(kind) && floors > 1 && hash(seed * 8.3) < 0.65) timber(D, ring, zb, zt, floors, look.timber);
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], w = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (w < 1.6) return;
@@ -312,6 +323,24 @@ function ridges(P, at, len, wid, zt, c) {
     P.face([at(-len / 2, v0, zt), at(len / 2, v0, zt), at(len / 2, m, zt + 0.7), at(-len / 2, m, zt + 0.7)], c, [0, -0.6, 0.8]);
     P.face([at(-len / 2, v1, zt), at(len / 2, v1, zt), at(len / 2, m, zt + 0.7), at(-len / 2, m, zt + 0.7)], c, [0, 0.6, 0.8]);
   }
+}
+
+// The beams of a half-timbered house from its first floor up: one along
+// each floor, a post every metre and a half, a brace at each end of a wall.
+function timber(D, ring, zb, zt, floors, c) {
+  const fh = Math.min(3.4, Math.max(2.5, (zt - zb) / floors)), z0 = zb + fh;
+  if (zt - z0 < 1) return;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length], w = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (w < 2) return;
+    const n = outOf(a, b, w), at = (u, z) => onWall(a, b, w, u, 0.02, z);
+    const q = (s0, s1, z1, z2) => D.face([at(s0, z1), at(s1, z1), at(s1, z2), at(s0, z2)], c, n);
+    for (let f = 1; f <= floors; f++) { const z = Math.min(zt - 0.09, zb + f * fh); q(0, w, z - 0.09, z + 0.09); }
+    const k = Math.max(1, Math.round(w / 1.5)), z1 = Math.min(zt, z0 + fh);
+    for (let j = 0; j <= k; j++) { const u = Math.min(w - 0.1, Math.max(0.1, (j * w) / k)); q(u - 0.09, u + 0.09, z0, zt); }
+    if (k < 2) return;
+    for (const [u0, u1] of [[w / k, 0.1], [w - w / k, w - 0.1]]) D.face([at(u0 - 0.08, z0), at(u0 + 0.08, z0), at(u1 + 0.08, z1), at(u1 - 0.08, z1)], c, n);
+  });
 }
 
 // A point s m along the wall a → b, o m out of it, at height z.
@@ -442,8 +471,9 @@ function church(ctx, h, P, D, look, small) {
   const { x, y, len, wid, ang, z0, more = {}, seed } = h;
   const ca = Math.cos(ang), sa = Math.sin(ang), L = len / 2, half = wid / 2;
   const at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z];
-  const marl = ctx.style === 'marl', mountains = ctx.style === 'alps' || ctx.style === 'vosges';
-  const wall = more.fc && colourOf(more.fc) || (marl ? hex('#e3d3a0') : mountains ? hex('#ece6d8') : pick(BRICK, seed));
+  const marl = ctx.style === 'marl', mountains = ctx.style === 'alps' || ctx.style === 'vosges' || ctx.style === 'tyrol' || ctx.style === 'med';
+  const stone = ctx.style === 'meuse' ? hex('#b3ab9c') : ctx.style === 'mosel' ? hex('#ece6d8') : ctx.style === 'med' ? hex('#ddcfb0') : null;
+  const wall = more.fc && colourOf(more.fc) || (marl ? hex('#e3d3a0') : stone || (mountains ? hex('#ece6d8') : pick(BRICK, seed)));
   const roofC = mountains ? SLATE : hex('#4f5560');
   const measured = more.h && h.ht > 16 ? h.ht : 0;
   const wh = small ? 4.5 : Math.max(7, Math.min(14, wid * 0.65)), rh = Math.min(12, wid * (small ? 0.7 : 0.6));
@@ -682,6 +712,7 @@ export function along(ctx, kind, pts, near) {
   const [x0, y0] = pts[0];
   switch (kind) {
     case 'hedge': if (d > 0) D(x0, y0).band(pts, 0.9, 1.3 + hash(x0) * 0.5, hex('#4c7a43'), hex('#5f8f50')); return;
+    case 'vines': D(x0, y0).ribbon(pts, 1.1, VINE); return;
     case 'wall': case 'retaining_wall': {
       if (d > 0) {
         const c = ctx.style === 'marl' ? hex('#d9c99a') : ctx.style === 'nl' || ctx.style === 'coast' ? pick(BRICK, x0) : STONE;

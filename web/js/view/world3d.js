@@ -14,7 +14,8 @@ import { store } from '../store.js';
 import { cyclist, tag } from './world.js';
 
 // The routes of routes.json that have a world (web/worlds/<id>.bin).
-const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenheuvelen', 'nk2026', 'cauberg', 'posbank']);
+const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenheuvelen', 'nk2026', 'cauberg', 'posbank', 'kwaremont', 'huy', 'ventoux',
+  'arenberg', 'angliru', 'calobra', 'stelvio', 'strade', 'furka', 'lavaux', 'schauinsland', 'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn']);
 export const worldOf = id => (WORLDS.has(id) ? id : null);
 
 // How sharp: pixels to a CSS pixel, at most the screen's own. Below 1 for a
@@ -178,6 +179,7 @@ export class World3D {
     this.lane = m.lane;
     this.fog = m.fog;
     this.style = m.style;
+    this.land = m.land;
     this.by = m.by;
     this.built = m.stats;
     this.c.hidden = false;
@@ -396,7 +398,7 @@ export class World3D {
       const q = view.project(g.x, g.y, g.z);
       if (!q || q[3] < 2 || q[0] < -100 || q[0] > w + 100 || hidden(ground, cam, g.x, g.y, g.z + 2)) continue;
       items.push({ depth: q[2], fn: () => (g.kind === 'bend' ? bendSign(ctx, q, g.n, g.ele, w) : g.kind === 'town'
-        ? townSign(ctx, q, g.name, this.style) : kmPost(ctx, q, g.left, g.grade)) });
+        ? townSign(ctx, q, g.name, this.land || (this.style === 'alps' || this.style === 'vosges' ? 'FR' : 'NL')) : kmPost(ctx, q, g.left, g.grade)) });
     }
     const yaw = (cam.yaw * 180) / Math.PI;
     const shown = [];
@@ -608,25 +610,31 @@ function bendSign(ctx, [x, y, , k], n, ele, w) {
   fit(ctx, `alt. ${ele} m`, 600, 0.19 * k, bw * 0.86, bx, y - 2.31 * k);
 }
 
-// The name of a town where the road comes in: white on blue in the
-// Netherlands, black on white with a red rim in France.
-function townSign(ctx, [x, y, , k], name, style) {
-  const fr = style === 'alps' || style === 'vosges';
+// The name of a town where the road comes in, as the country signs it (by
+// its rim, its field and its letters): white on blue in the Netherlands and
+// Switzerland, black on white with a red rim in France and Belgium, black
+// on yellow in Germany, black on white elsewhere.
+const TOWN_SIGNS = {
+  NL: ['#ffffff', '#1d4f91', '#ffffff'], CH: ['#ffffff', '#1d4f91', '#ffffff'], FR: ['#c8102e', '#ffffff', '#111111', true],
+  BE: ['#c8102e', '#ffffff', '#111111'], DE: ['#111111', '#f2c230', '#111111'],
+};
+function townSign(ctx, [x, y, , k], name, land) {
+  const [rim, field, ink, upper] = TOWN_SIGNS[land] || ['#111111', '#ffffff', '#111111'];
   const bw = Math.min(2.4, 0.5 + name.length * 0.13) * k, bh = 0.75 * k, top = y - 2.6 * k;
   ctx.fillStyle = '#9aa0a6';
   for (const e of [-0.3, 0.3]) ctx.fillRect(x + e * bw - 0.03 * k, top + bh, 0.06 * k, 2.6 * k - bh);
-  ctx.fillStyle = fr ? '#c8102e' : '#ffffff';
+  ctx.fillStyle = rim;
   ctx.beginPath();
   ctx.roundRect(x - bw / 2, top, bw, bh, 0.06 * k);
   ctx.fill();
-  ctx.fillStyle = fr ? '#ffffff' : '#1d4f91';
+  ctx.fillStyle = field;
   ctx.beginPath();
   ctx.roundRect(x - bw / 2 + 0.05 * k, top + 0.05 * k, bw - 0.1 * k, bh - 0.1 * k, 0.04 * k);
   ctx.fill();
   if (k < 3) return;
-  ctx.fillStyle = fr ? '#111111' : '#ffffff';
+  ctx.fillStyle = ink;
   ctx.textAlign = 'center';
-  fit(ctx, fr ? name.toUpperCase() : name, 700, 0.36 * k, bw - 0.25 * k, x, top + 0.5 * k);
+  fit(ctx, upper ? name.toUpperCase() : name, 700, 0.36 * k, bw - 0.25 * k, x, top + 0.5 * k);
 }
 
 // A line of text no wider than room: smaller where it has to be.
