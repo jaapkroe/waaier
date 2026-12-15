@@ -343,6 +343,10 @@ at the start, and costs nothing a frame:
   rapeseed in spring, fruit trees in blossom; stubble, ploughed land and
   turning leaves in autumn; dull grass, bare fields and bare woods in
   winter. In the mountains the woods are mostly fir and keep their green.
+  A style's own ground and trees (dune grass on the coast, the limestone,
+  holm oaks, olives and cypresses of the south) are where the season starts
+  from, and its own trees keep their leaves all year. The vines are fresh
+  green in spring, gold in autumn and bare stocks in winter.
   Snow lies from its line up (`snowLine`): from 1200 m in the Alps in
   winter, 1800 m in spring, 2650 m in summer; on the land, the roofs and a
   little on the firs, never on the road nor on a face too steep for it. How
