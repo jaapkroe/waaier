@@ -310,11 +310,14 @@ is why the code is 53 bits long. Some 10^16 tries take far longer than the
 20 s in which a connection must be up. A new connection has new keys, and
 another code.
 
-**Street photos.** Riders who choose them, in 2D, on one of the app's own
+**Street photos.** Riders who choose street view, on one of the app's own
 routes, ask Mapillary and Panoramax for the photos along the road; never for
-a GPX route. `STREET_PHOTOS=off` takes them away: `GET /api/config` says
-`photos: false` and gives no Mapillary token, the app offers no open photos,
-and the Content-Security-Policy no longer lets a page reach those two hosts.
+a GPX route. Mapillary with the server's token (`MAPILLARY_TOKEN`, which
+`GET /api/config` hands out as `mapillary`), or without one with the
+rider's own, which stays on their device. `STREET_PHOTOS=off` takes them
+away: `GET /api/config` says `photos: false` and gives no Mapillary token,
+the app offers no open photos, and the Content-Security-Policy no longer
+lets a page reach those two hosts.
 
 **The map's tiles.** After a ride the road is drawn on a map: CyclOSM,
 OpenStreetMap's bike map, unless `TILE_URL` names another source. The

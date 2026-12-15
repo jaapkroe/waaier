@@ -1,0 +1,169 @@
+// The picture on the bike, and the sky in it. The picture is each rider's
+// own, kept on this device: 2D (the drawn road), 3D (the world of the
+// route), or street view (photos of the road, the 3D world where there are
+// none). The sky (season, time of day, weather) goes with the route: the
+// host's, for the whole group (the plan's `sky`).
+import { SEASONS, TIMES, WEATHERS, keep, seasonAt, skyOf } from '../engine/sky.js';
+import { me, saveMe, store } from '../store.js';
+import { T, choice, h, note, sheet } from '../ui.js';
+import { palette } from '../view/world.js';
+import { detail3d } from '../view/world3d.js';
+
+export const VIEWS = ['2d', '3d', 'street'];
+
+// The picture chosen. Before it was one choice: 2D or 3D, and photos in 2D.
+export function picture() {
+  const v = store.get('view');
+  if (VIEWS.includes(v)) return v;
+  return store.get('world3d') === false ? (me.street === 'open' || me.street === 'google' ? 'street' : '2d') : '3d';
+}
+export const setPicture = v => store.set('view', v);
+
+// Where street view comes from on this server: open photos (Mapillary and
+// Panoramax, unless STREET_PHOTOS is off, which also keeps their hosts out
+// of the page's CSP), and Google where it has a key. The one chosen, or the
+// first there is; '' for none.
+export const sources = config => [config.photos && 'open', config.google && 'google'].filter(Boolean);
+export function source(config) {
+  const all = sources(config);
+  return all.includes(me.street) ? me.street : all[0] || '';
+}
+// The Mapillary token: the server's, else the rider's own, kept on this device.
+export const mapillary = config => config.mapillary || store.get('mapillary') || '';
+export const validToken = t => /^MLY\|\d{5,20}\|[0-9a-f]{20,64}$/i.test(t);
+
+const SEASON = () => ({ spring: T('Lente', 'Spring'), summer: T('Zomer', 'Summer'), autumn: T('Herfst', 'Autumn'), winter: T('Winter', 'Winter') });
+const TIME = () => ({ morning: T('Ochtend', 'Morning'), day: T('Overdag', 'Day'), evening: T('Avond', 'Evening') });
+const WEATHER = () => ({ clear: T('Helder', 'Clear'), clouds: T('Bewolkt', 'Cloudy'), fog: T('Mist', 'Fog'), rain: T('Regen', 'Rain') });
+const VIEW = () => ({ '2d': '2D', '3d': '3D', street: T('Straatbeeld', 'Street view') });
+
+// "Winter, overdag, helder".
+export function skyText(sky, lat) {
+  const s = skyOf(sky, lat);
+  return [SEASON()[s.season], TIME()[s.time].toLowerCase(), WEATHER()[s.weather].toLowerCase()].join(', ');
+}
+
+// The sky in small: its colours from the top to the horizon, and the land.
+export function swatch(sky, lat) {
+  const p = palette(skyOf(sky, lat));
+  return h('i', { class: 'swatch', 'aria-hidden': 'true', style: { '--paint': `linear-gradient(${p.top}, ${p.low} 62%, ${p.C('#aed28c')} 62%)` } });
+}
+
+// The row under the route: the sky, and my picture. A tap opens skySheet.
+// o: {plan, lat, can, solo, set(plan), redraw, world, street} as planBoard
+// has them; world: the route has a 3D world; street: it may have photos (one
+// of ours); redraw: the screen or sheet under it, for my picture.
+export function skyRow(app, o) {
+  const { plan, lat, can } = o;
+  return h('button', { type: 'button', class: 'pick', onclick: () => skySheet(app, o) },
+    h('span', { class: 'grow' }, h('b', {}, skyText(plan.sky, lat)),
+      h('small', {}, T(`Seizoen, tijd en weer${can ? '' : ', van de host'}. Jouw beeld: ${VIEW()[picture()]}`,
+        `Season, time and weather${can ? '' : ', the host’s'}. Your view: ${VIEW()[picture()]}`))),
+    swatch(plan.sky, lat), h('em', {}, T('Kies', 'Pick')));
+}
+
+// The season, the time of day and the weather, for who chooses them; and
+// for everyone their own picture.
+export function skySheet(app, { plan, lat, can, solo, set, redraw, world = true, street = true }) {
+  let sky = plan.sky;
+  sheet(T('Weer en beeld', 'Weather and view'), draw0 => {
+    const draw = () => { draw0(); redraw?.(); };
+    const s = skyOf(sky, lat);
+    const pick = (k, v) => { sky = keep({ ...s, [k]: v }, lat); set({ ...plan, sky }); draw(); };
+    const now = seasonAt(new Date(), lat);
+    const row = (label, k, all, names) => h('div', { class: 'field tall' }, h('b', {}, label),
+      choice(label, all.map(v => [v, names[v]]), s[k], v => pick(k, v)));
+    return [
+      can ? [
+        row(T('Seizoen', 'Season'), 'season', SEASONS, SEASON()),
+        h('p', { class: 'hint' }, T(`Nu is het ${SEASON()[now].toLowerCase()} waar de route ligt: zo blijft het, rit na rit, tot je een ander seizoen kiest.`,
+          `It is ${SEASON()[now].toLowerCase()} now where the route lies: so it stays, ride after ride, until you pick another season.`)),
+        row(T('Tijd van de dag', 'Time of day'), 'time', TIMES, TIME()),
+        row(T('Weer', 'Weather'), 'weather', WEATHERS, WEATHER()),
+        h('p', { class: 'hint' }, (solo ? '' : T('Iedereen in de groep rijdt erin. ', 'Everyone in the group rides in it. '))
+          + T('In de 2D- en de 3D-wereld; straatbeeld toont de foto’s zoals ze zijn.', 'In the 2D and the 3D world; street view shows the photos as they are.')),
+      ] : h('p', {}, T(`De host kiest het weer: ${skyText(sky, lat)}.`, `The host picks the weather: ${skyText(sky, lat)}.`)),
+      h('h3', {}, T('Jouw beeld', 'Your view')),
+      viewField(app, draw, { world, street }),
+    ];
+  });
+}
+
+// The picture: 2D, 3D or street view; with 3D its detail, with street view
+// where the photos come from and what goes where. world: the route has a
+// 3D world (else 3D is the drawn road too); street: photos may be shown on it.
+export function viewField(app, draw, { world = true, street = true } = {}) {
+  const v = picture();
+  const all = sources(app.config);
+  const views = [['2d', '2D'], ['3d', '3D'], all.length && ['street', T('Straatbeeld', 'Street view')]].filter(Boolean);
+  const set = x => { setPicture(x); draw(); app.refresh(); };
+  return [
+    h('div', { class: 'field tall' }, h('b', {}, T('Wereld', 'World')),
+      choice(T('Wereld', 'World'), views, views.some(o => o[0] === v) ? v : '3d', set),
+      h('p', { class: 'hint' }, v === '2d' ? T('De getekende weg: licht voor elk toestel.', 'The drawn road: light for every device.')
+        : v === '3d' ? T('De wereld van de route, met zijn huizen, bomen en bergen.', 'The world of the route, with its houses, trees and mountains.')
+          : T('Foto’s van de weg waar je rijdt, steeds de volgende; waar er geen is, de 3D-wereld.',
+            'Photos of the road where you ride, each next one as you go; where there is none, the 3D world.'),
+      !world && v !== '2d' && T(' Deze route heeft geen 3D-wereld: je ziet de getekende weg.', ' This route has no 3D world: you see the drawn road.'),
+      !street && v === 'street' && T(' Een eigen GPX-route krijgt geen foto’s: hij kan bij je huis beginnen.',
+        ' A GPX route of your own gets no photos: it may start at your home.')),
+      !all.length && h('p', { class: 'hint' }, T('Straatbeeld biedt deze server niet aan.', 'This server does not offer street view.'))),
+    v !== '2d' && h('div', { class: 'field' }, h('b', {}, 'Detail'),
+      choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'),
+        [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(),
+        x => { store.set('detail3d', x); draw(); app.refresh(); })),
+    v === 'street' && all.length > 0 && streetField(app, draw),
+  ];
+}
+
+// Street view: from where, what goes where, and the Mapillary token where
+// the server has none.
+function streetField(app, draw) {
+  const all = sources(app.config), now = source(app.config);
+  const said = {
+    open: T('Foto’s van vrijwilligers, van Mapillary en Panoramax. Ze krijgen je IP-adres en de stukken route die je rijdt.',
+      'Photos by volunteers, from Mapillary and Panoramax. They get your IP address and the stretches of road you ride.'),
+    google: T('Google heeft bijna elke weg. Google ziet dan je route en je IP-adres.', 'Google has nearly every road. Google then sees your route and your IP address.'),
+  };
+  return [
+    all.length > 1 && h('div', { class: 'field tall' }, h('b', {}, T('Foto’s van', 'Photos from')),
+      choice(T('Foto’s van', 'Photos from'), [['open', T('Open foto’s', 'Open photos')], ['google', 'Google']], now,
+        x => { saveMe({ street: x }); draw(); app.refresh(); })),
+    h('p', { class: 'hint' }, said[now] + T(' Nooit bij een eigen GPX-route.', ' Never on a GPX route of your own.')),
+    now === 'open' && !app.config.mapillary && tokenField(app, draw),
+  ];
+}
+
+// The rider's own Mapillary token: the server has none, and without one
+// only Panoramax answers, which has few photos.
+function tokenField(app, draw) {
+  const mine = store.get('mapillary') || '';
+  const input = h('input', { class: 'text wide', value: mine, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'MLY|…',
+    'aria-label': T('Je Mapillary-token', 'Your Mapillary token') });
+  const save = () => {
+    const t = input.value.trim();
+    if (t && !validToken(t)) {
+      note(T('Dit lijkt geen Mapillary-token: hij begint met MLY|.', 'This does not look like a Mapillary token: it starts with MLY|.'), { kind: 'bad' });
+      return;
+    }
+    store.set('mapillary', t || undefined);
+    note(t ? T('Je token staat erin.', 'Your token is in.') : T('Je token is weg.', 'Your token is gone.'));
+    draw();
+    app.refresh();
+  };
+  return h('div', { class: 'board alert token' },
+    h('p', {}, mine ? T('Je eigen Mapillary-token staat erin. Mapillary weet daarmee ook dat jij het bent.',
+      'Your own Mapillary token is in. With it, Mapillary also knows it is you.')
+      : T('Deze server heeft geen Mapillary-token: je krijgt nu alleen de foto’s van Panoramax, en dat zijn er weinig. Met een eigen token krijg je die van Mapillary ook.',
+        'This server has no Mapillary token: you now only get Panoramax’s photos, and they are few. With a token of your own you get Mapillary’s too.')),
+    !mine && h('ol', { class: 'steps' },
+      h('li', {}, T('Maak gratis een account op mapillary.com.', 'Make a free account at mapillary.com.')),
+      h('li', {}, T('Ga naar mapillary.com/dashboard/developers en registreer een app: een naam, een korte beschrijving, en als website deze server.',
+        'Go to mapillary.com/dashboard/developers and register an app: a name, a short description, and this server as its website.')),
+      h('li', {}, T('Kopieer de Client Token (hij begint met MLY|) en plak hem hier.', 'Copy its Client Token (it starts with MLY|) and paste it here.'))),
+    input,
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn go', onclick: save }, T('Bewaar', 'Save')),
+      mine && h('button', { type: 'button', class: 'btn', onclick: () => { input.value = ''; save(); } }, T('Wis', 'Remove'))),
+    h('p', { class: 'hint' }, T('Hij blijft op dit toestel, ook buiten een back-up, en gaat alleen naar Mapillary, met elke vraag om foto’s.',
+      'It stays on this device, also out of a backup, and goes only to Mapillary, with each question for photos.')));
+}

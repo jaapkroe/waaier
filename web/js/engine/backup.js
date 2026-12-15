@@ -5,6 +5,7 @@
 import { validClub } from './club.js';
 import { stats } from './recorder.js';
 import { unpack } from './route.js';
+import { valid as validSky } from './sky.js';
 import { LEVELS, valid } from './workout.js';
 
 // What a backup takes of the settings. Never a key or a token of a link
@@ -14,8 +15,9 @@ import { LEVELS, valid } from './workout.js';
 // would be the same person there, with the same roles. The clubs ridden
 // with are their names and weekly times only, as anyone with the link has.
 // Nor what sends something to another by itself, chosen on each device:
-// street photos (me.street) and each ride sent by itself (auto).
-export const KEPT = ['me', 'lang', 'sound', 'big', 'world3d', 'detail3d', 'resources', 'scale3d', 'watts', 'fields', 'zoom', 'call',
+// street view (view 'street', me.street) and each ride sent by itself (auto);
+// nor a Mapillary token of one's own.
+export const KEPT = ['me', 'lang', 'sound', 'big', 'view', 'detail3d', 'resources', 'scale3d', 'watts', 'fields', 'zoom', 'call',
   'solo', 'plan', 'schedule', 'workouts', 'routes', 'records', 'clubs', 'gears', 'theme', 'wide'];
 // Marks of where a ride went, so it does not go twice from another device.
 const SENT = ['strava', 'endurain', 'intervals'];
@@ -49,14 +51,14 @@ const ME = {
 const plan = p => obj(p) && one('ride', 'workout')(p.mode) && typeof p.route === 'string' && p.route.length <= 64
   && [p.even, p.together].every(x => x === undefined || flag(x)) && (p.workout === undefined || valid(p.workout))
   && (p.finish === undefined || (obj(p.finish) && [p.finish.km, p.finish.laps].every(x => x === undefined || within(x, 0, 500))))
-  && [p.bots, p.pace].every(x => x === undefined || within(x, 0, 1000));
+  && [p.bots, p.pace].every(x => x === undefined || within(x, 0, 1000)) && validSky(p.sky);
 const workout = w => obj(w) && typeof w.name === 'string' && w.name.length <= 100 && valid(w);
 const is = ok => x => (ok(x) ? x : undefined);
 // Of a list or a book, the entries of their kind; none: nothing.
 const some = (ok, most) => x => { const y = Array.isArray(x) ? x.filter(ok).slice(0, most) : []; return y.length ? y : undefined; };
 const record = ([k, r]) => k.length <= 200 && obj(r) && within(r.secs, 0, 1e6) && (r.at === undefined || num(r.at));
 const SHAPES = {
-  lang: is(one('nl', 'en')), sound: is(flag), big: is(flag), world3d: is(flag), resources: is(flag), watts: is(flag), detail3d: is(one(0, 1, 2)),
+  lang: is(one('nl', 'en')), sound: is(flag), big: is(flag), view: is(one('2d', '3d')), resources: is(flag), watts: is(flag), detail3d: is(one(0, 1, 2)),
   gears: is(flag), theme: is(one('dark', 'light', 'retro')), wide: is(flag),
   scale3d: is(x => within(x, 0.25, 4)), zoom: is(one('close', 'near', 'all')), call: is(x => obj(x) && flag(x.mic) && flag(x.cam)), plan: is(plan),
   fields: is(x => obj(x) && Object.keys(x).length <= 12 && Object.values(x).every(v => typeof v === 'string' && v.length <= 12)),

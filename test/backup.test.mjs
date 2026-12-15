@@ -141,3 +141,13 @@ test('a race whose climbs the result cannot name stays out of the ride: its scre
   assert.ok(!('race' in with_([{ id: 'k'.repeat(40) }])), 'a long id');
   assert.deepEqual(with_([{ id: 'k1', kind: 'climb', from: 100, to: 900, gain: 40 }]).race.segs[0].id, 'k1');
 });
+
+test('the picture comes along as 2D or 3D, never street view, nor a Mapillary token; a plan’s sky only of its kind', () => {
+  const read = settings => B.read({ waaier: 'backup', v: 1, settings, rides: [] }).settings;
+  assert.ok(B.KEPT.includes('view') && !B.KEPT.includes('mapillary'));
+  assert.equal(read({ view: '2d' }).view, '2d');
+  assert.equal(read({ view: 'street' }).view, undefined, 'street view sends where one rides: chosen on each device');
+  assert.deepEqual(read({ plan: { mode: 'ride', route: 'alpe', sky: { season: 'winter', weather: 'fog' } } }).plan.sky, { season: 'winter', weather: 'fog' });
+  assert.equal(read({ plan: { mode: 'ride', route: 'alpe', sky: { season: 'monsoon' } } }).plan, undefined);
+  assert.equal(read({ solo: { plan: { mode: 'ride', route: 'alpe', sky: 'rain' }, road: null } }).solo, undefined);
+});
