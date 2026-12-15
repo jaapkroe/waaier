@@ -1,0 +1,147 @@
+// The route choice by country, the sky of a ride (season, time of day,
+// weather) for the whole group, and the picture: 2D, 3D or street view,
+// with a Mapillary token of one's own where the server has none.
+import assert from 'node:assert/strict';
+import { demo, launch, peek, rider, serve, sleep } from './lib.mjs';
+
+const stop = await serve();
+const b = await launch();
+const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
+const all = [];
+// A season that is not now, in the Netherlands.
+const other = page => page.evaluate(async () => { const { SEASONS, seasonAt } = await import('/js/engine/sky.js'); return SEASONS.find(x => x !== seasonAt(new Date(), 52)); });
+const NAMES = { spring: 'Lente', summer: 'Zomer', autumn: 'Herfst', winter: 'Winter' };
+try {
+  // Alone: the routes by part of the world and country, the chosen one marked.
+  const a = await rider(b, 'Jaap', { ftp: 250 }, { set: { solo: { plan: { mode: 'ride', route: 'posbank', even: false, bots: 0 }, road: null, v: 2 } } });
+  all.push(a);
+  const { page } = a;
+  await page.waitForFunction(async () => (await import('/js/main.js')).app.roads.length > 0);
+  await page.getByRole('button', { name: /Alleen rijden/ }).click();
+  const solo = page.getByRole('dialog', { name: 'Alleen rijden' });
+  await solo.getByRole('button', { name: /^Posbank/ }).click();
+  const routes = page.getByRole('dialog', { name: 'Kies een route' });
+  assert.equal(await routes.getByRole('radio', { name: 'Europa' }).getAttribute('aria-checked'), 'true', 'where the chosen one lies');
+  await routes.getByRole('heading', { name: 'Nederland' }).waitFor();
+  await routes.getByRole('heading', { name: 'Frankrijk' }).waitFor();
+  const chosen = routes.locator('[aria-current=true]');
+  assert.equal(await chosen.count(), 1);
+  assert.match(await chosen.textContent(), /^Posbank.*Gekozen\./);
+  assert.ok(await chosen.isVisible());
+  // One's own: a GPX file, and the open road.
+  await routes.getByRole('radio', { name: 'Eigen' }).click();
+  await routes.getByRole('button', { name: 'Open een GPX-bestand' }).waitFor();
+  await routes.getByRole('button', { name: /^Open weg/ }).waitFor();
+  await routes.getByRole('radio', { name: 'Europa' }).click();
+  await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.route), 'zevenheuvelen');
+  console.log('ok  the routes by part of the world and country, the chosen one marked and in sight; one’s own apart');
+
+  // The sky: another season, the evening, fog; the season of now is not kept.
+  const season = await other(page);
+  await solo.getByRole('button', { name: /Seizoen, tijd en weer/ }).click();
+  const sky = page.getByRole('dialog', { name: 'Weer en beeld' });
+  assert.equal(await sky.getByRole('radio', { name: 'Overdag' }).getAttribute('aria-checked'), 'true', 'by day');
+  assert.equal(await sky.getByRole('radio', { name: 'Helder' }).getAttribute('aria-checked'), 'true', 'clear');
+  await sky.getByRole('radio', { name: NAMES[season] }).click();
+  await sky.getByRole('radio', { name: 'Avond' }).click();
+  await sky.getByRole('radio', { name: 'Mist' }).click();
+  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.sky);
+  assert.deepEqual(await kept(), { season, time: 'evening', weather: 'fog' });
+  await sky.getByRole('radio', { name: 'Overdag' }).click();
+  assert.deepEqual(await kept(), { season, weather: 'fog' });
+  // The picture, in the same sheet: 3D by default.
+  assert.equal(await sky.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true');
+  await sky.getByRole('radio', { name: '2D' }).click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.view'))), '2d');
+  await page.keyboard.press('Escape');
+  assert.match(await solo.getByRole('button', { name: /Seizoen, tijd en weer/ }).textContent(), new RegExp(`^${NAMES[season]}, overdag, mist.*Jouw beeld: 2D`));
+  await demo(page);
+  await solo.getByRole('button', { name: 'Start', exact: true }).click();
+  await until('the sky of the ride', () => page.evaluate(s => { const k = document.querySelector('canvas.world')?.sky; return k?.season === s && k.time === 'day' && k.weather === 'fog'; }, season));
+  assert.equal(await page.locator('canvas.world3d').count(), 0, '2D');
+  assert.deepEqual(a.outside, []);
+  console.log('ok  the season, the time of day and the weather chosen with the route, only what is not as now kept; the ride in them');
+
+  // Street view: the server has no Mapillary token, so the rider's own, with
+  // the steps to get one. Photos where there are some, the 3D world beyond.
+  const c = await rider(b, 'Foto', { ftp: 250 }, { set: { view: 'street', solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: false, bots: 0 }, road: null, v: 2 } } });
+  all.push(c);
+  const asked = [];
+  const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC', 'base64');
+  const points = await c.page.evaluate(async () => {
+    const { unpack, at } = await import('/js/engine/route.js');
+    const r = unpack((await (await fetch('/routes.json')).json()).find(x => x.id === 'zevenheuvelen'));
+    return Array.from({ length: 30 }, (_, i) => { const p = at(r, i * 12); return { lat: p.lat, lon: p.lon, dir: p.dir }; });
+  });
+  await c.ctx.route(/graph\.mapillary\.com/, route => {
+    asked.push(route.request().url());
+    route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ data: points.map((p, i) => ({
+      id: String(1000 + i), geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, compass_angle: p.dir, is_pano: false, sequence: 'a',
+      thumb_1024_url: `https://photos.test/${i}.png`, creator: { username: 'tester' } })) }) });
+  });
+  await c.ctx.route(/photos\.test/, route => route.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: photo }));
+  await c.ctx.route(/api\.panoramax\.xyz/, route => route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"features": []}' }));
+  await c.page.getByRole('button', { name: /^Foto/ }).click();
+  const settings = c.page.getByRole('dialog', { name: 'Instellingen' });
+  assert.equal(await settings.getByRole('radio', { name: 'Straatbeeld' }).getAttribute('aria-checked'), 'true');
+  await settings.getByText(/Deze server heeft geen Mapillary-token/).waitFor();
+  await settings.getByText(/mapillary\.com\/dashboard\/developers/).waitFor();
+  const token = settings.getByRole('textbox', { name: 'Je Mapillary-token' });
+  await token.fill('geen token');
+  await settings.getByRole('button', { name: 'Bewaar' }).click();
+  assert.equal(await c.page.evaluate(() => localStorage.getItem('waaier.mapillary')), null, 'not one');
+  await token.fill('MLY|1234567890|0123456789abcdef0123456789abcdef');
+  await settings.getByRole('button', { name: 'Bewaar' }).click();
+  await settings.getByText(/Je eigen Mapillary-token staat erin/).waitFor();
+  await settings.getByText(/Met een eigen Mapillary-token weet Mapillary ook dat jij het bent/).waitFor();
+  await c.page.keyboard.press('Escape');
+  await demo(c.page);
+  await c.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await c.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await until('a photo', () => c.page.evaluate(() => document.querySelector('.ride').classList.contains('photos')), 30000);
+  assert.ok(asked.length > 0 && asked.every(u => new URL(u).searchParams.get('access_token') === 'MLY|1234567890|0123456789abcdef0123456789abcdef'), 'with my token');
+  assert.equal(await c.page.locator('.by').textContent(), 'tester / Mapillary, CC BY-SA');
+  // Beyond the photos: the 3D world, once it is built.
+  await peek(c.page, app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: 1500, speed: 0 }); });
+  await until('no photo', () => c.page.evaluate(() => !document.querySelector('.ride').classList.contains('photos')), 10000);
+  await until('the 3D world', () => c.page.evaluate(() => { const w = document.querySelector('canvas.world3d'); return !!w && !w.hidden && getComputedStyle(w).visibility === 'visible'; }), 60000);
+  console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond');
+
+  // In a group the host's sky, for everyone; each one's own picture.
+  const h = await rider(b, 'Host', { ftp: 250 }, { set: { view: '2d' } });
+  all.push(h);
+  await h.page.getByRole('button', { name: /^Samen rijden/ }).first().click();
+  await h.page.waitForSelector('.lobby');
+  const code = (await h.page.textContent('.code')).trim();
+  const g = await rider(b, 'Gast', { ftp: 220 }, { path: code, set: { view: '2d' } });
+  all.push(g);
+  await g.page.waitForSelector('.lobby');
+  const hs = await other(h.page);
+  await h.page.getByRole('button', { name: /Seizoen, tijd en weer/ }).click();
+  const hsky = h.page.getByRole('dialog', { name: 'Weer en beeld' });
+  await hsky.getByText('Iedereen in de groep rijdt erin.', { exact: false }).waitFor();
+  await hsky.getByRole('radio', { name: NAMES[hs] }).click();
+  await hsky.getByRole('radio', { name: 'Ochtend' }).click();
+  await hsky.getByRole('radio', { name: 'Regen' }).click();
+  await h.page.keyboard.press('Escape');
+  const want = new RegExp(`^${NAMES[hs]}, ochtend, regen`);
+  await until('the guest sees it', async () => want.test(await g.page.getByRole('button', { name: /Seizoen, tijd en weer, van de host/ }).textContent()));
+  await g.page.getByRole('button', { name: /Seizoen, tijd en weer, van de host/ }).click();
+  const gsky = g.page.getByRole('dialog', { name: 'Weer en beeld' });
+  await gsky.getByText(new RegExp(`^De host kiest het weer: ${NAMES[hs]}, ochtend, regen\\.`)).waitFor();
+  assert.equal(await gsky.getByRole('radio', { name: 'Regen' }).count(), 0, 'not the guest’s to choose');
+  await gsky.getByRole('radio', { name: '3D' }).click();
+  await g.page.keyboard.press('Escape');
+  assert.equal(await g.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.view'))), '3d', 'but the picture is');
+  await demo(h.page);
+  await demo(g.page);
+  await h.page.getByRole('button', { name: /Start de rit/ }).click();
+  await until('the guest rides in it', () => g.page.evaluate(s => { const k = document.querySelector('canvas.world')?.sky; return k?.season === s && k.time === 'morning' && k.weather === 'rain'; }, hs), 30000);
+  console.log('ok  in a group the host chooses the sky, for everyone; the guest sees it, and picks only the picture');
+  const errors = all.flatMap(r => r.errors);
+  assert.deepEqual(errors, []);
+} finally {
+  await b.close();
+  stop();
+}

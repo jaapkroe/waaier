@@ -48,6 +48,14 @@ JSON over a websocket at `/ws`, `t` says what a message is.
 The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
 
+**The sky.** The plan can have a `sky`: `{season, time, weather}`, the
+season (`spring` `summer` `autumn` `winter`), the time of day (`morning`
+`day` `evening`) and the weather (`clear` `clouds` `fog` `rain`) that the
+host chose with the route. Each is left out when it is as now: the season
+of today where the route lies (south of the equator the other way round), by
+day, clear. The server passes it on with the rest of the plan; every phone
+draws the ride in it, and works out a season left out itself.
+
 **A race.** The plan can have a finish (`finish`: `{laps}` or `{km}`), and
 each phone times its own rider, as it moves it: at the line, and over the
 climbs and the sprint (docs/physics.md). It says so with `time`; the server

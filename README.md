@@ -64,18 +64,23 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   company of a level you choose.
 - **Roads**: nine routes, among them the lap of the 2026 nationals, the Alpe
   d’Huez, the Ballon d’Alsace and a lap through Nijmegen over the Waal, or
-  your own GPX. In the route's real surroundings in 3D, or in 2D: a drawn
-  road, with water on both sides over a dam or a bridge, or street photos for
-  who chooses them (never on a GPX route of your own). The picture fills the
-  screen, the numbers over it, big ones if you like. A height profile shows the
-  slope, your VAM, the next climb, how far round, who rides where and the
-  seconds between the groups: the 200 m or the 2 km around you, a third of it
-  behind you, or the whole route, a tap from one to the next, with a scale
-  bar. A loop goes round, any other road is ridden back, until you stop or
-  reach the finish. With the route you choose how steep it feels: 100% is
-  the real slope, 50% half of it; your speed follows the real road. The 3D
-  world is built at the start, with a bar of how far it is; meanwhile you
-  ride the drawn road.
+  your own GPX; chosen by part of the world and country. In the route's real
+  surroundings in 3D, in 2D (a drawn road, with water on both sides over a
+  dam or a bridge), or in street view: photos of the road where you ride,
+  the 3D world where there are none (never on a GPX route of your own; with
+  a Mapillary token of your own where the server has none). With the route
+  the host picks the season, the time of day (morning, day, evening) and the
+  weather (clear, cloudy, fog, rain), for the whole group: the season of
+  today where the route lies, by day and clear unless chosen. The picture
+  fills the screen, the numbers over it, big ones if you like. A height
+  profile shows the slope, your VAM, the next climb, how far round, who
+  rides where and the seconds between the groups: the 200 m or the 2 km
+  around you, a third of it behind you, or the whole route, a tap from one
+  to the next, with a scale bar. A loop goes round, any other road is ridden
+  back, until you stop or reach the finish. With the route you choose how
+  steep it feels: 100% is the real slope, 50% half of it; your speed follows
+  the real road. The 3D world is built at the start, with a bar of how far
+  it is; meanwhile you ride the drawn road.
 - **Workouts**: eleven to start with, each with a sentence on what it does;
   change one, build your own from blocks and intervals, or open a Zwift
   `.zwo`, an `.erg` or an `.mrc` (ramps, free riding and the texts at their
