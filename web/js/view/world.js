@@ -1,7 +1,9 @@
 // The drawn road: a red cycle path through the polder, or up a mountain,
 // over a dam or a bridge with water on both sides, with the riders on it.
-// Also draws only the riders, over street photos.
+// In the season, the light and the weather of the ride (sky). Also draws
+// only the riders, over street photos.
 import { heading, spot, turn, waterAt } from '../engine/route.js';
+import { lightOf, seasonal, tone } from '../engine/sky.js';
 
 const CAM_BACK = 6.5; // m behind me
 const CAM_UP = 2.5;
@@ -18,6 +20,41 @@ const hash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.
 // Below the road the water lies this far, by waterAt: none, a dam, on piers.
 const DROP = [0, 2.5, 6];
 
+// What a season makes of summer's colours: the grass, the far hills, the
+// leaves. In winter the broad trees and poplars are bare (bare()).
+const SEASON = {
+  spring: { '#b4d692': '#a9d98a', '#aed28c': '#a3d684', '#b9d89a': '#b0db92', '#5f9a5c': '#7fb85e', '#74ad68': '#93c46c', '#6fae6b': '#8cc26a',
+    '#83bd78': '#9fcd7f' },
+  autumn: { '#b4d692': '#b9c98a', '#a2c98a': '#a9bd80', '#aed28c': '#b3c486', '#9cc384': '#a2b67c', '#b9d89a': '#bccb92', '#a6cc8c': '#aabd85',
+    '#a8c6a6': '#b5b48a', '#8fb68c': '#a39a6c', '#9dbfae': '#aeb29a', '#5f9a5c': '#c9893c', '#74ad68': '#e0a650', '#6fae6b': '#d4b24c', '#83bd78': '#e0c260',
+    '#a9cf88': '#b3c486', '#a2ca82': '#a9bd80' },
+  winter: { '#b4d692': '#b3ba98', '#a2c98a': '#a6ae8c', '#aed28c': '#adb492', '#9cc384': '#9fa887', '#b9d89a': '#b8bea0', '#a6cc8c': '#a9b190',
+    '#a8c98f': '#aab595', '#a8c6a6': '#a9ad9f', '#8fb68c': '#8f9686', '#9dbfae': '#a3a99f', '#a9cf88': '#aab48e', '#a2ca82': '#a3ad88' },
+};
+const SNOW = [238, 242, 245];
+const rgbOf = s => (s[0] === '#' ? [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)) : s.match(/\d+/g).map(Number));
+const css = c => `rgb(${c.map(v => Math.round(v)).join()})`;
+
+// The colours of a sky: each of summer's by day, as the season, the light,
+// a wet road or snow make it; worked out once each. snow: 0..1, how white.
+export function palette(sky) {
+  const L = lightOf(sky), swap = seasonal(sky.lat) > 0.5 ? SEASON[sky.season] || {} : {};
+  const made = new Map();
+  const C = (hex, { snow = 0, wet = 1 } = {}) => {
+    const key = `${hex}${snow.toFixed(2)}${wet}`;
+    if (!made.has(key)) {
+      let c = rgbOf(swap[hex] || hex);
+      if (snow) c = c.map((v, i) => v + (SNOW[i] - v) * snow);
+      made.set(key, css(tone(L, c.map(v => v * wet))));
+    }
+    return made.get(key);
+  };
+  const [top, low, haze] = [L.top, L.low, L.haze].map(c => css(c.map(v => v * 255)));
+  return { C, L, top, low, haze, hazeRgb: L.haze.map(v => Math.round(v * 255)), bare: sky.season === 'winter' && seasonal(sky.lat) > 0.5,
+    wet: L.wet ? 0.7 : 1 };
+}
+const SUMMER = palette({ season: 'summer', time: 'day', weather: 'clear', lat: 52 });
+
 export class World {
   constructor(canvas) {
     this.c = canvas;
@@ -26,7 +63,13 @@ export class World {
     this.lean = 0;          // the camera's slope, smoothed
     this.look = null;       // which way the camera looks: smoothed, and not wrapped round at 360, so the far view never jumps back
     this.land = { at: -1e9, hills: 0 };
+    this.p = SUMMER; // the colours of the ride's sky
+    this.time = 0;   // s, for the rain
   }
+
+  // The season, the light and the weather (engine/sky.js's skyOf); on the
+  // canvas too, for the checks.
+  setSky(sky) { this.p = sky ? palette(sky) : SUMMER; this.c.sky = sky; }
 
   // How hilly the land around d is: 0 a polder, 1 hills. The heights a
   // kilometre each way (round a loop), worked out again every 50 m; and a
@@ -90,6 +133,7 @@ export class World {
       return { x: cx + (f * (x - eye)) / z, y: horizon + (f * (up - y)) / z, k: f / z };
     };
     road.up = up;
+    this.time += s.dt || 0;
     if (s.bare) ctx.clearRect(0, 0, w, h);
     else this.#land(ctx, w, h, horizon, f, cx, road, at, s);
     const riders = s.riders.map(r => ({ r, p: at(r.d) })).filter(o => o.p && o.r.d - s.d < 104).sort((a, b) => b.r.d - a.r.d);
@@ -107,6 +151,7 @@ export class World {
     for (const { r, p } of [...riders].reverse().sort((a, b) => !!b.r.me - !!a.r.me || !!b.r.lead - !!a.r.lead)) {
       if (r.name && (r.me || p.k >= least)) tag(ctx, p.x + (r.side || 0) * p.k, p.y, p.k, r, taken);
     }
+    if (!s.bare) rain(ctx, w, h, this.p.L, this.time);
   }
 
   // The road ahead of the camera: how far it has turned aside and climbed.
@@ -136,24 +181,30 @@ export class World {
   }
 
   #land(ctx, w, h, horizon, f, cx, road, at, s) {
+    const pal = this.p, { C } = pal;
     const high = Math.min(1, Math.max(0, (road.ele - 250) / 500));
     const hills = road.hills * (1 - high);
     const end = road.z.length - 1;
+    // Snow from its line up, on the land and not the road.
+    const snow = Math.min(1, Math.max(0, (road.ele - pal.L.snow) / 250));
+    const G = hex => C(hex, { snow });
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#a9d6ee');
-    sky.addColorStop(1, '#f4fafc');
+    sky.addColorStop(0, pal.top);
+    sky.addColorStop(1, pal.low);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
     const pan = (road.look / 360) * 5 * w; // the far view turns with the road
     const edge = Math.min(horizon + 4, horizon + (f * (road.up - road.y[end])) / road.z[end]);
-    clouds(ctx, w, horizon, pan, s.d);
-    if (high > 0) peaks(ctx, w, edge, pan, high);
-    if (hills > 0) rolling(ctx, w, edge, pan, hills);
+    clouds(ctx, w, horizon, pan, s.d, pal.L.clouds);
+    // In fog nothing far off is seen.
+    const fog = pal.L.fog;
+    if (high > 0 && !fog) peaks(ctx, w, edge, pan, high, C);
+    if (hills > 0 && !fog) rolling(ctx, w, edge, pan, hills, G);
     // Out on the water, the far view is water too, under a low coast.
     const wets = road.z.map(z => waterAt(s.route, road.from + z));
     const sea = wets.filter(Boolean).length / wets.length;
-    if (high < 1 && hills < 1) skyline(ctx, w, edge, pan, (1 - high) * (1 - hills) * (1 - sea * 0.6));
-    ctx.fillStyle = mix(mix(mix('#b9d89a', '#a6cc8c', hills), '#a8c98f', high), '#8cc0dc', sea);
+    if (high < 1 && hills < 1 && !fog) skyline(ctx, w, edge, pan, (1 - high) * (1 - hills) * (1 - sea * 0.6), C('#9dbfae'));
+    ctx.fillStyle = mix(mix(mix(G('#b9d89a'), G('#a6cc8c'), hills), G('#a8c98f'), high), C('#8cc0dc'), sea);
     ctx.fillRect(0, edge - 1, w, h - edge + 1);
     const P = i => ({ x: cx + (f * (road.x[i] - (s.eye || 0))) / road.z[i], y: horizon + (f * (road.up - road.y[i])) / road.z[i], k: f / road.z[i] });
     // From l to r m right of the middle, from a to b; down: m below the
@@ -184,19 +235,19 @@ export class World {
     }
     const behind = m => hidden[road.z.findIndex((z, i) => i > 0 && road.from + z >= m) - 1];
     for (const { a, b, strip, wet } of seen) {
-      if (wet) quad(a, b, -400, 400, strip ? '#86bddb' : '#8fc3de', DROP[wet]);
-      else quad(a, b, -400, 400, strip ? mix(mix('#b4d692', '#a2c98a', hills), '#a3c589', high) : mix(mix('#aed28c', '#9cc384', hills), '#9dc084', high));
+      if (wet) quad(a, b, -400, 400, strip ? C('#86bddb') : C('#8fc3de'), DROP[wet]);
+      else quad(a, b, -400, 400, strip ? mix(mix(G('#b4d692'), G('#a2c98a'), hills), G('#a3c589'), high) : mix(mix(G('#aed28c'), G('#9cc384'), hills), G('#9dc084'), high));
     }
-    if (!high && hills < 0.5) for (const { a, b, wet } of seen) if (!wet) quad(a, b, 4.6, 6.4, '#9fd0e6'); // the ditch
+    if (!high && hills < 0.5) for (const { a, b, wet } of seen) if (!wet) quad(a, b, 4.6, 6.4, C('#9fd0e6')); // the ditch
     // A dam: grass down to the water each side, stones where it meets it.
     // On piers: the deck's edge, and a pier every 24 m under each side.
     const DECK = WIDE + 0.9;
     for (const { a, b, strip, wet } of seen) {
       if (wet === 1) for (const e of [-1, 1]) {
-        quad(a, b, e * (WIDE + 0.35), e * (WIDE + 4), strip ? '#a9cf88' : '#a2ca82', 0, DROP[1] - 0.6);
-        quad(a, b, e * (WIDE + 4), e * (WIDE + 5), '#8d8a80', DROP[1] - 0.6, DROP[1]);
+        quad(a, b, e * (WIDE + 0.35), e * (WIDE + 4), strip ? G('#a9cf88') : G('#a2ca82'), 0, DROP[1] - 0.6);
+        quad(a, b, e * (WIDE + 4), e * (WIDE + 5), C('#8d8a80'), DROP[1] - 0.6, DROP[1]);
       }
-      if (wet === 2) for (const e of [-1, 1]) quad(a, b, e * DECK, e * DECK, '#a9a7a0', 0, 1.1);
+      if (wet === 2) for (const e of [-1, 1]) quad(a, b, e * DECK, e * DECK, C('#a9a7a0'), 0, 1.1);
     }
     // A pier: 2.5 m along the road, out 1.6 m from the deck, from just
     // under it down into the water.
@@ -206,16 +257,18 @@ export class World {
       if (!p || !q || waterAt(s.route, m) !== 2 || behind(m)) continue;
       for (const e of [-1, 1]) {
         const [o, u] = [e * DECK, e * (DECK + 1.6)];
-        quad(q, p, u, u, '#8a877f', 0.5, DROP[2]);
-        quad(p, q, o, u, '#b5b2aa', 0.5);
-        ctx.fillStyle = '#9a978f';
+        quad(q, p, u, u, C('#8a877f'), 0.5, DROP[2]);
+        quad(p, q, o, u, C('#b5b2aa'), 0.5);
+        ctx.fillStyle = C('#9a978f');
         ctx.fillRect(p.x + Math.min(o, u) * p.k, p.y + 0.5 * p.k, 1.6 * p.k, (DROP[2] - 0.5) * p.k);
       }
     }
-    for (const { a, b, wet } of seen) quad(a, b, -(wet === 2 ? DECK : WIDE + 0.35), wet === 2 ? DECK : WIDE + 0.35, wet === 2 ? '#cfccc4' : '#d9dfcf');
-    for (const { a, b } of seen) quad(a, b, -WIDE, WIDE, '#c65d49');
+    // In the rain the path and its verge are wet: darker.
+    const verge = C('#d9dfcf', { wet: (1 + pal.wet) / 2 }), deck = C('#cfccc4', { wet: (1 + pal.wet) / 2 }), path = C('#c65d49', { wet: pal.wet });
+    for (const { a, b, wet } of seen) quad(a, b, -(wet === 2 ? DECK : WIDE + 0.35), wet === 2 ? DECK : WIDE + 0.35, wet === 2 ? deck : verge);
+    for (const { a, b } of seen) quad(a, b, -WIDE, WIDE, path);
     // White dashes down the middle, 1 m in every 3.
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = C('#ffffff');
     for (let m = Math.ceil((road.from + 70) / 3) * 3; m > road.from + 1.5; m -= 3) {
       const a = at(m);
       const b = at(m + 1);
@@ -229,15 +282,49 @@ export class World {
     }
     // On piers, a rail each side on a post every 3 m; nothing of the land
     // stands in the water.
-    for (const { a, b, wet } of seen) if (wet === 2) for (const e of [-1, 1]) quad(a, b, e * (DECK - 0.1), e * (DECK - 0.1), '#eef1f2', -1.05, -0.95);
-    ctx.fillStyle = '#eef1f2';
+    for (const { a, b, wet } of seen) if (wet === 2) for (const e of [-1, 1]) quad(a, b, e * (DECK - 0.1), e * (DECK - 0.1), C('#eef1f2'), -1.05, -0.95);
+    ctx.fillStyle = C('#eef1f2');
     for (let m = Math.ceil((road.from + 60) / 3) * 3; m > road.from + 1.5; m -= 3) {
       const p = at(m);
       if (!p || waterAt(s.route, m) !== 2 || behind(m)) continue;
       for (const e of [-1, 1]) ctx.fillRect(p.x + (e * (DECK - 0.1) - 0.03) * p.k, p.y - 1 * p.k, Math.max(1, 0.06 * p.k), p.k);
     }
-    for (const t of things) if (!behind(t.i * 9) && !waterAt(s.route, t.i * 9)) thing(ctx, t, high, hills);
+    // Fog: over the land the further the thicker; what stands in it fades by how far it is.
+    if (fog) mist(ctx, w, h, edge, pal.hazeRgb);
+    for (const t of things) {
+      if (behind(t.i * 9) || waterAt(s.route, t.i * 9)) continue;
+      if (fog) ctx.globalAlpha = Math.exp(-(t.i * 9 - road.from) / 55);
+      thing(ctx, t, high, hills, pal);
+    }
+    ctx.globalAlpha = 1;
   }
+}
+
+// Fog over the land, from the horizon down: thick far off, thin near.
+function mist(ctx, w, h, edge, [r, g, b]) {
+  const grad = ctx.createLinearGradient(0, edge - 2, 0, h);
+  grad.addColorStop(0, `rgba(${r},${g},${b},.97)`);
+  grad.addColorStop(0.15, `rgba(${r},${g},${b},.75)`);
+  grad.addColorStop(0.5, `rgba(${r},${g},${b},.3)`);
+  grad.addColorStop(1, `rgba(${r},${g},${b},.1)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, edge - 2, w, h - edge + 2);
+}
+
+// Rain: streaks that fall, slanting a little, over all of it. t: s.
+export function rain(ctx, w, h, L, t) {
+  if (!L.rain) return;
+  ctx.strokeStyle = 'rgba(225,232,240,.5)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  const n = Math.round(Math.min(160, (w * h) / 6000));
+  for (let i = 0; i < n; i++) {
+    const len = 14 + hash(i + 300) * 18, fall = 700 + hash(i + 400) * 500;
+    const x = hash(i + 100) * (w + 60) - 30, y = ((hash(i + 200) * (h + len) + t * fall) % (h + len)) - len;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - len * 0.18, y + len);
+  }
+  ctx.stroke();
 }
 
 // Of '#rrggbb' or what mix gave: mixed twice, the grass was no colour at all.
@@ -248,9 +335,11 @@ function mix(a, b, t) {
   return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join()})`;
 }
 
-function clouds(ctx, w, horizon, pan, d) {
-  ctx.fillStyle = 'rgba(255,255,255,.85)';
-  for (let i = 0; i < 12; i++) {
+// Clouds: more under a grey sky, and greyer; warmer in the evening.
+function clouds(ctx, w, horizon, pan, d, { n, grey, warm } = { n: 12, grey: 0, warm: 0 }) {
+  const c = [255, 255, 255].map((v, i) => v + ([196, 204, 211][i] - v) * grey + ([255, 226, 196][i] - v) * warm * (1 - grey));
+  ctx.fillStyle = `rgba(${c.map(Math.round).join()},${grey > 0.85 ? 0.45 : 0.85})`;
+  for (let i = 0; i < n; i++) {
     const r = 18 + hash(i) * 46;
     const x = ((hash(i + 40) * 5 * w - pan + d * 0.15) % (5 * w) + 5 * w) % (5 * w) - w * 0.5;
     if (x > w * 1.3) continue;
@@ -263,9 +352,9 @@ function clouds(ctx, w, horizon, pan, d) {
   }
 }
 
-function peaks(ctx, w, y, pan, high) {
+function peaks(ctx, w, y, pan, high, C) {
   for (const [k, color, tall] of [[0, '#c5d9e4', 0.34], [1, '#a9c4cf', 0.2]]) {
-    ctx.fillStyle = color;
+    ctx.fillStyle = C(color);
     ctx.beginPath();
     ctx.moveTo(0, y + 2);
     const step = w / 5;
@@ -278,9 +367,9 @@ function peaks(ctx, w, y, pan, high) {
 }
 
 // Far trees, a church and a windmill.
-function skyline(ctx, w, y, pan, a) {
+function skyline(ctx, w, y, pan, a, color) {
   ctx.globalAlpha = a;
-  ctx.fillStyle = '#9dbfae';
+  ctx.fillStyle = color;
   const step = 26;
   for (let i = Math.floor(pan / step) - 1; i * step - pan < w + step; i++) {
     const n = ((i % 400) + 400) % 400;
@@ -302,7 +391,7 @@ function skyline(ctx, w, y, pan, a) {
       ctx.lineTo(x + 12, y - 24);
       ctx.lineTo(x + 16, y);
       ctx.fill();
-      ctx.strokeStyle = '#9dbfae';
+      ctx.strokeStyle = color;
       ctx.lineWidth = 2;
       for (const q of [0.4, 1.97]) {
         ctx.beginPath();
@@ -317,24 +406,27 @@ function skyline(ctx, w, y, pan, a) {
 
 // What stands along the road, the same every time one comes by: in the
 // polder poplars and cows, in the hills a wood on both sides, up high pines.
-function thing(ctx, { i, p }, high, hills) {
+// In winter the broad trees and poplars are bare, and the cows inside.
+function thing(ctx, { i, p }, high, hills, P = SUMMER) {
   const r = hash(i);
   const left = hash(i + 9) < 0.5;
   const side = left ? -1 : 1;
   const k = p.k;
+  const { C } = P;
+  const broad = P.bare ? bareOak : oak;
   if (i % 11 === 0) return post(ctx, p.x + 2.7 * k, p.y, k, 10 + (Math.abs(i) % 89));
   if (high <= 0.5 && hills > 0.5) {
     if (r < 0.12) return undefined;
     const near = p.x + side * (3.4 + r * 9) * k;
-    if (hash(i + 3) < 0.55) oak(ctx, near, p.y, k * (6 + r * 6));
-    oak(ctx, p.x - side * (4 + hash(i + 5) * 10) * k, p.y, k * (6 + hash(i + 7) * 5));
+    if (hash(i + 3) < 0.55) broad(ctx, near, p.y, k * (6 + r * 6), C);
+    broad(ctx, p.x - side * (4 + hash(i + 5) * 10) * k, p.y, k * (6 + hash(i + 7) * 5), C);
     return undefined;
   }
   if (r < 0.45) return undefined;
   const x = p.x + side * (left ? 4 + r * 14 : 8 + r * 14) * k;
-  if (high > 0.5) return pine(ctx, x, p.y, k * (4 + r * 5));
-  if (r < 0.8) return poplar(ctx, x, p.y, k * (5 + r * 5));
-  return cow(ctx, p.x + side * (left ? 7 : 10) * (1 + r) * k, p.y, k);
+  if (high > 0.5) return pine(ctx, x, p.y, k * (4 + r * 5), C);
+  if (r < 0.8) return (P.bare ? barePoplar : poplar)(ctx, x, p.y, k * (5 + r * 5), C);
+  return P.bare ? undefined : cow(ctx, p.x + side * (left ? 7 : 10) * (1 + r) * k, p.y, k);
 }
 
 // A cycling-node post, with its green ring.
@@ -355,11 +447,11 @@ function post(ctx, x, y, k, n) {
 }
 
 // Rolling hills far off, two layers, wooded.
-function rolling(ctx, w, y, pan, a) {
+function rolling(ctx, w, y, pan, a, C) {
   ctx.globalAlpha = a;
   for (const [k, color, tall] of [[0, '#a8c6a6', 0.13], [1, '#8fb68c', 0.08]]) {
     const off = pan * (0.5 + k * 0.4);
-    ctx.fillStyle = color;
+    ctx.fillStyle = C(color);
     ctx.beginPath();
     ctx.moveTo(0, y + 2);
     for (let x = 0; x <= w + 8; x += 8) {
@@ -374,37 +466,73 @@ function rolling(ctx, w, y, pan, a) {
 }
 
 // A broad tree: an oak or a beech, as in the woods near Nijmegen.
-function oak(ctx, x, y, s) {
-  ctx.fillStyle = '#7d6a52';
+function oak(ctx, x, y, s, C) {
+  ctx.fillStyle = C('#7d6a52');
   ctx.fillRect(x - s * 0.03, y - s * 0.35, s * 0.06, s * 0.35);
-  ctx.fillStyle = '#5f9a5c';
+  ctx.fillStyle = C('#5f9a5c');
   ctx.beginPath();
   ctx.ellipse(x, y - s * 0.62, s * 0.3, s * 0.3, 0, 0, 7);
   ctx.ellipse(x - s * 0.18, y - s * 0.5, s * 0.2, s * 0.18, 0, 0, 7);
   ctx.ellipse(x + s * 0.2, y - s * 0.52, s * 0.19, s * 0.17, 0, 0, 7);
   ctx.fill();
-  ctx.fillStyle = '#74ad68';
+  ctx.fillStyle = C('#74ad68');
   ctx.beginPath();
   ctx.ellipse(x - s * 0.06, y - s * 0.7, s * 0.16, s * 0.14, 0, 0, 7);
   ctx.fill();
 }
 
-function poplar(ctx, x, y, s) {
-  ctx.fillStyle = '#8f7a5f';
+// A broad tree in winter: the trunk, its boughs, and a haze of twigs.
+function bareOak(ctx, x, y, s, C) {
+  ctx.fillStyle = C('#8a7a6a');
+  ctx.globalAlpha = 0.45;
+  ctx.beginPath();
+  ctx.ellipse(x, y - s * 0.62, s * 0.3, s * 0.3, 0, 0, 7);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = C('#6b5a4a');
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(1, s * 0.05);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x, y - s * 0.42);
+  ctx.stroke();
+  ctx.lineWidth = Math.max(1, s * 0.022);
+  ctx.beginPath();
+  for (const [a, b, c, d] of [[0, 0.4, -0.22, 0.78], [0, 0.42, 0.24, 0.8], [0, 0.45, 0.04, 0.9], [0, 0.36, -0.28, 0.58], [0, 0.38, 0.3, 0.6]]) {
+    ctx.moveTo(x + a * s, y - b * s);
+    ctx.lineTo(x + c * s, y - d * s);
+  }
+  ctx.stroke();
+}
+
+function poplar(ctx, x, y, s, C) {
+  ctx.fillStyle = C('#8f7a5f');
   ctx.fillRect(x - s * 0.02, y - s * 0.25, s * 0.04, s * 0.25);
-  ctx.fillStyle = '#6fae6b';
+  ctx.fillStyle = C('#6fae6b');
   ctx.beginPath();
   ctx.ellipse(x, y - s * 0.6, s * 0.14, s * 0.42, 0, 0, 7);
   ctx.fill();
-  ctx.fillStyle = '#83bd78';
+  ctx.fillStyle = C('#83bd78');
   ctx.beginPath();
   ctx.ellipse(x - s * 0.03, y - s * 0.64, s * 0.08, s * 0.34, 0, 0, 7);
   ctx.fill();
 }
 
-function pine(ctx, x, y, s) {
+// A poplar in winter: a narrow broom of twigs.
+function barePoplar(ctx, x, y, s, C) {
+  ctx.fillStyle = C('#857565');
+  ctx.globalAlpha = 0.5;
+  ctx.beginPath();
+  ctx.ellipse(x, y - s * 0.6, s * 0.12, s * 0.42, 0, 0, 7);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = C('#6b5a4a');
+  ctx.fillRect(x - s * 0.018, y - s * 0.85, s * 0.036, s * 0.85);
+}
+
+function pine(ctx, x, y, s, C) {
   for (const [c, a, b, t] of [['#4f8f6b', 0.24, 0.12, 0.7], ['#5f9f78', 0.18, 0.42, 1]]) {
-    ctx.fillStyle = c;
+    ctx.fillStyle = C(c);
     ctx.beginPath();
     ctx.moveTo(x - s * a, y - s * b);
     ctx.lineTo(x, y - s * t);

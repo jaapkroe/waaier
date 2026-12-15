@@ -5,6 +5,7 @@ import { Mean, leaderOf } from '../engine/group.js';
 import { gaps, leads, standings } from '../engine/race.js';
 import { spot } from '../engine/route.js';
 import { BACK, wideBack } from '../engine/scenery.js';
+import { skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zone }
   from '../engine/workout.js';
 import { changeMe } from '../main.js';
@@ -20,6 +21,7 @@ import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
 import { World3D, detail3d, worldOf } from '../view/world3d.js';
 import { bars, ridden } from './graphs.js';
+import { mapillary, picture, setPicture, source } from './picture.js';
 import { ask, meaning } from '../words.js';
 import { lockToggle, seatActs, watchMe } from './lobby.js';
 import { chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits } from './coach.js';
@@ -101,8 +103,11 @@ export function rideScreen(app) {
   const coachEl = h('div', { class: 'coachbar', role: 'group', 'aria-label': T('Coach', 'Coach') });
   const acts = h('div', { class: 'acts' });
   const callEl = h('div', { class: 'callbtns' });
-  // Settings: tap your own name, or the button top right.
-  const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route) });
+  // Settings: tap your own name, or the button top right. ours: a route of
+  // routes.json, which may have street photos; one's own GPX tells where it
+  // starts, often at home.
+  const ours = !!s.route?.lat && app.roads.some(r => r.id === s.plan?.route);
+  const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route), street: ours });
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   // The road's heights, when it has them: where I am, and what comes.
   const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z), finish: s.finish }) : null;
@@ -139,24 +144,30 @@ export function rideScreen(app) {
   // Who watches has no rider: the road follows the group.
   let look = null;
 
+  // The season, the time of day and the weather the host chose, or as now
+  // where the route lies: in the drawn world and the 3D one.
+  const sky = skyOf(s.plan?.sky, s.route?.lat?.[0] ?? 52);
   const world = new World(worldEl);
+  world.setSky(sky);
 
-  // The 3D world where the route has one, unless the rider chose 2D; until
+  // The 3D world where the route has one, in 3D and under street view; until
   // it is built, or where it cannot be, the drawn one. And the meter of what
   // drawing costs, for who wants to see.
   let world3d = null;
+  let broken = false; // the 3D world failed on this device: not again this ride
   let meter = null;
   let loading = null;
   const view = el.querySelector('.view');
   function pickWorld() {
-    const id = store.get('world3d') !== false && s.route ? worldOf(s.plan?.route) : null;
+    const id = picture() !== '2d' && !broken && s.route ? worldOf(s.plan?.route) : null;
     // Another level of detail: built anew.
     if (world3d && world3d.detail !== detail3d()) { world3d.close(); world3d = null; }
-    if (id && !world3d) world3d = new World3D(world, id, s.route);
+    if (id && !world3d) world3d = new World3D(world, id, s.route, sky);
     if (world3d?.failed) {
       note(T('De 3D-wereld lukt hier niet; de getekende weg gaat door.', 'The 3D world does not work here; the drawn road goes on.'));
       console.warn('3D:', world3d.failed);
-      store.set('world3d', false);
+      broken = true;
+      if (picture() === '3d') setPicture('2d');
     }
     if (world3d && (!id || world3d.failed)) { world3d.close(); world3d = null; }
     // While it builds: how far it is.
@@ -167,17 +178,17 @@ export function rideScreen(app) {
     if (!wants && meter) { meter.el.remove(); meter = null; }
     pickStreet();
   }
-  // Street photos for who chose them, where the server offers them, and only
-  // on one of our routes: one's own GPX tells where it starts, often at home.
-  // Never while the 3D world is built or shown: nothing is asked then.
+  // Street view, for who chose it, where the server offers it, and only on
+  // one of our routes: open photos (with the server's Mapillary token, or
+  // the rider's own) or Google's. Nothing is asked in 2D or 3D.
   let street = null;
   function pickStreet() {
-    const ours = !!s.route?.lat && app.roads.some(r => r.id === s.plan?.route);
-    const kind = !ours || world3d ? '' : me.street === 'google' && app.config.google ? 'google' : me.street === 'open' && app.config.photos ? 'open' : '';
-    if (street && street.kind !== kind) { street.close(); street = null; }
+    const kind = ours && picture() === 'street' ? source(app.config) : '';
+    const token = kind === 'open' ? mapillary(app.config) : '';
+    if (street && (street.kind !== kind || (kind === 'open' && street.tokens.mapillary !== token))) { street.close(); street = null; }
     if (!kind || street) return;
     scene.firstChild.replaceWith(kind === 'google' ? frame : streetEl);
-    street = kind === 'google' ? new Google(frame, app.config.google) : new Street(streetEl, app.config);
+    street = kind === 'google' ? new Google(frame, app.config.google) : new Street(streetEl, { mapillary: token });
     street.kind = kind;
     street.setRoute(s.route);
   }
@@ -861,7 +872,8 @@ export function rideScreen(app) {
     // on at its speed for the time since, so nothing stutters.
     const since = Math.max(0, Math.min(0.12, (performance.now() - s.last) / 1000));
     const d = s.watching ? follow(since, dt) : (s.ride.d ?? 8) + (s.ride.d == null ? 0 : s.ride.speed * since);
-    // In 3D there is no street (pickStreet): no photos, none fetched.
+    // Over a photo only the riders are drawn: the 3D world waits under it
+    // (.photos hides it) for where there is none.
     const three = !!world3d?.ready;
     if (loading && three) { loading.done(); loading = null; }
     else if (loading) loading.update(world3d.progress, t0);
@@ -890,7 +902,7 @@ export function rideScreen(app) {
     // The frame: between the tiles and the profile, as far as the camera has gone back.
     const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
     const frame = free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
-    (three ? world3d : world).draw({
+    (three && !bare ? world3d : world).draw({
       route: s.route, d, dt, bare, eye: mine, frame, wider, riders: [
         !s.watching && { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine,
           ...(wider > 5 ? { name: T('Jij', 'You') } : {}) },
@@ -908,7 +920,7 @@ export function rideScreen(app) {
       const r = s.room?.riders.find(x => x.id === o.id);
       return { d: o.d + (o.speed || 0) * since, color: r?.color, name: r?.name, speed: o.speed, trail: s.trails.get(o.id) };
     })].filter(Boolean), s.since);
-    meter?.add(performance.now() - t0, three ? world3d : null);
+    meter?.add(performance.now() - t0, three && !bare ? world3d : null);
   };
   // Who watches: just behind the middle of the group, gliding along with it.
   const follow = (since, dt) => {

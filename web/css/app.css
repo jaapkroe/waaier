@@ -128,6 +128,17 @@ a.btn { text-decoration: none; }
 .list-row.board { flex-direction: row; border: 0; padding: 4px 4px 4px 16px; }
 .pick:has(> .about) { flex-wrap: wrap; row-gap: 2px; }
 .pick > .about { flex: 1 0 100%; color: var(--ink); }
+/* The route chosen, marked in the list; a country that opens on a tap. */
+.list-row.chosen { box-shadow: inset 4px 0 0 var(--go); background: var(--tint); padding-left: 10px; }
+.list-row.chosen .icon { color: var(--go-text); }
+.land-head { display: flex; align-items: center; gap: 14px; min-height: 60px; width: 100%; padding: 6px 0; border-top: 2px solid var(--sky); }
+.land-head b, .land-head small { display: block; }
+.land > h3 { margin: 8px 0 4px; }
+/* The sky in small, beside the route: a picture, in its own colours. */
+.swatch { display: block; flex: none; width: 96px; height: 36px; border-radius: 6px; background: var(--sky); background-image: var(--paint); box-shadow: inset 0 0 0 1px var(--line); }
+.token { gap: 10px; }
+.steps { margin: 0; padding-left: 22px; }
+.steps li { margin: 2px 0; overflow-wrap: anywhere; }
 .plan-next { gap: 4px; padding: 8px 16px; }
 .plan-next .list-row { border: 0; }
 .plan-next .row { justify-content: space-between; }
@@ -365,6 +376,8 @@ a.btn { text-decoration: none; }
 .view > * { pointer-events: auto; }
 .street { visibility: hidden; }
 .photos .street { visibility: visible; }
+/* Over a photo the 3D world waits, unseen, for where there is none. */
+.photos .world3d { visibility: hidden; }
 .world, .world3d { pointer-events: none; }
 /* Top right: the settings. */
 .tools { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 6px; }

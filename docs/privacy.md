@@ -89,9 +89,14 @@ OpenStreetMap]. Je browser haalt hem bij onze server; die vraagt
 je IP-adres en zonder wie je bent, en bewaart ze vier weken op schijf,
 zonder wie ze vroeg.
 
-**Straatfoto’s** zijn een keuze, in 2D, en nooit bij een eigen GPX-route.
-Zet je ze aan, dan krijgen Mapillary (van Meta) en Panoramax je IP-adres en
-de stukken route die je rijdt, onder hun eigen voorwaarden.
+**Straatfoto’s** zijn een keuze (Straatbeeld, naast 2D en 3D), en nooit bij
+een eigen GPX-route. Kies je ze, dan krijgen Mapillary (van Meta) en
+Panoramax je IP-adres en de stukken route die je rijdt, onder hun eigen
+voorwaarden. Heeft deze server geen Mapillary-token, dan kun je er zelf een
+invullen: die blijft op je toestel en gaat alleen naar Mapillary, met elke
+vraag om foto’s; Mapillary weet daarmee ook dat jij het bent. Staan
+straatfoto’s op de server uit (`STREET_PHOTOS=off`), dan mag de app die twee
+niet eens vragen.
 
 **Google Street View** is een keuze. Kies je het, dan ziet Google je route
 en je IP-adres, onder de voorwaarden van Google.
@@ -110,7 +115,7 @@ intervals.icu gekoppeld, dan haalt de app daar ook je fietstraining van
 vandaag op.
 
 **Een back-up** van je ritten en instellingen maak je zelf, als bestand op je
-toestel. Je sleutels gaan er niet in mee, en ook niet wat je browser in een
+toestel. Je sleutels gaan er niet in mee, je Mapillary-token ook niet, en ook niet wat je browser in een
 groep is: zijn willekeurige nummer, de sleutel van een club waarvan je host
 bent, je plek, een tweede scherm. Een ander toestel met een kopie zou daar
 dezelfde persoon zijn, met dezelfde rol. Ook niet of je straatfoto’s wilt,
@@ -205,9 +210,13 @@ bike map]. Your browser gets it from our server, which asks
 without your IP address and without who you are, and keeps them on disk for
 four weeks, without who asked.
 
-**Street photos** are a choice, in 2D, and never on a GPX route of your own.
-Switched on, Mapillary (of Meta) and Panoramax get your IP address and the
-stretches of road you ride, under their own terms.
+**Street photos** are a choice (Street view, beside 2D and 3D), and never on
+a GPX route of your own. Chosen, Mapillary (of Meta) and Panoramax get your
+IP address and the stretches of road you ride, under their own terms. When
+this server has no Mapillary token, you can fill in one of your own: it
+stays on your device and goes only to Mapillary, with each question for
+photos; with it Mapillary also knows it is you. With street photos off on
+the server (`STREET_PHOTOS=off`), the app may not even ask those two.
 
 **Google Street View** is a choice. Chosen, Google sees your route and your
 IP address, under Google's terms.
@@ -226,7 +235,7 @@ browser too. With intervals.icu connected, the app also fetches your bike
 workout of today there.
 
 **A backup** of your rides and settings you make yourself, as a file on your
-device. Your keys do not go in it, nor what your browser is in a group: its
+device. Your keys do not go in it, nor your Mapillary token, nor what your browser is in a group: its
 random number, the key of a club you host, your place, a second screen.
 Another device with a copy would be the same person there, with the same
 role. Nor whether you want street photos, or each ride sent by itself: you

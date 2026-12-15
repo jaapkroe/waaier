@@ -8,10 +8,14 @@
 // Cheap on purpose, for a phone on a trainer for an hour: a few dozen draws
 // a frame, no light worked out per frame (it is in the colours), what is out
 // of sight left out by the block, and nothing drawn at all while nothing moves.
+// The season, the time of day and the weather (engine/sky.js) are in the
+// colours too, and in a few numbers set once: the sky, the haze, how far
+// one sees, the colour of the light.
 import { turn } from '../engine/route.js';
-import { BACK, EX, Grid, KINDS, Pace, TREES, camera, half, hidden, lens, light, placer, room, sight } from '../engine/scenery.js';
+import { BACK, EX, Grid, KINDS, Pace, TREES, camera, half, hidden, lens, placer, room, sight } from '../engine/scenery.js';
+import { lightOf, shade } from '../engine/sky.js';
 import { store } from '../store.js';
-import { cyclist, tag } from './world.js';
+import { cyclist, rain, tag } from './world.js';
 
 // The routes of routes.json that have a world (web/worlds/<id>.bin).
 const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenheuvelen', 'nk2026', 'cauberg', 'posbank', 'kwaremont', 'huy', 'ventoux',
@@ -25,7 +29,10 @@ export const SCALES = [0.5, 0.75, 1, 1.5, 2, 3];
 export const detail3d = () => { const d = store.get('detail3d'); return d === 0 || d === 2 ? d : 1; };
 // m: groves nearer than FULL have their trees in full; none beyond FAR, they shrink away before.
 const TREES_AT = [{ full: 150, far: 900 }, { full: 200, far: 1000 }, { full: 330, far: 1300 }];
-const SKY = { top: [0.56, 0.77, 0.91], low: [0.86, 0.93, 0.96], haze: [0.87, 0.91, 0.93] };
+const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
+
+// The colour of the light, and less colour under a grey sky.
+const LIT = 'vec3 lit(vec3 c) { float y = dot(c, vec3(0.3, 0.59, 0.11)); return (vec3(y) + (c - y) * uSat) * uTint; }';
 
 const MESH_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
@@ -36,13 +43,16 @@ uniform float uBase;
 uniform float uLift;
 uniform vec3 uHaze;
 uniform float uFog;
+uniform vec3 uTint;
+uniform float uSat;
 out vec3 vCol;
+${LIT}
 void main() {
   vec3 p = vec3(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${EX.toFixed(3)} - uCam.z);
   float d = length(p);
   p.z += uLift * (1.0 + d * 0.004);
   gl_Position = uM * vec4(p, 1.0);
-  vCol = mix(aCol.rgb, uHaze, 1.0 - exp(-d / uFog));
+  vCol = mix(lit(aCol.rgb), uHaze, 1.0 - exp(-d / uFog));
 }`;
 
 const TREE_VS = `#version 300 es
@@ -55,7 +65,11 @@ uniform float uBase;
 uniform vec3 uHaze;
 uniform float uFog;
 uniform float uFar;
+uniform vec3 uTint;
+uniform float uSat;
 out vec3 vCol;
+out float vLeaf;
+${LIT}
 void main() {
   vec3 b = vec3(aAt.xy - uCam.xy, uBase + (aAt.z - uBase) * ${EX.toFixed(3)} - uCam.z);
   float d = length(b);
@@ -67,7 +81,8 @@ void main() {
   // The leaves (light over 0), or the bark: brown, a birch's white, a pine's orange.
   float t = -aPos.w;
   vec3 col = aPos.w > 0.0 ? aLeaf.rgb * aPos.w : t > 4.0 ? vec3(0.6, 0.38, 0.25) * (t - 4.0) : t > 2.0 ? vec3(0.86, 0.85, 0.8) * (t - 2.0) : vec3(0.36, 0.29, 0.23) * t;
-  vCol = mix(col, uHaze, 1.0 - exp(-d / uFog));
+  vCol = mix(lit(col), uHaze, 1.0 - exp(-d / uFog));
+  vLeaf = aPos.w > 0.0 ? 1.0 : 0.0;
 }`;
 
 const FLAT_FS = `#version 300 es
@@ -75,6 +90,23 @@ precision mediump float;
 in vec3 vCol;
 out vec4 o;
 void main() { o = vec4(vCol, 1.0); }`;
+
+// A bare tree's crown, in winter: of its twigs half the pixels, in a fixed
+// pattern, so what lies behind shows through.
+const TREE_FS = `#version 300 es
+precision mediump float;
+in vec3 vCol;
+in float vLeaf;
+uniform float uBare;
+out vec4 o;
+const float B[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+void main() {
+  if (uBare > 0.5 && vLeaf > 0.5) {
+    ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
+    if (B[q.x + q.y * 4] < 9.0) discard;
+  }
+  o = vec4(vCol, 1.0);
+}`;
 
 // The sky: one triangle over the whole screen, behind all else, drawn last
 // so only what nothing covers is coloured.
@@ -96,10 +128,14 @@ void main() {
 }`;
 
 export class World3D {
-  // overlay: the drawn World, whose canvas the riders go on.
-  constructor(overlay, id, route) {
+  // overlay: the drawn World, whose canvas the riders go on. sky: the
+  // season, time and weather (engine/sky.js's skyOf); none: a summer's day.
+  constructor(overlay, id, route, sky = null) {
     this.ov = overlay;
     this.route = route;
+    this.sky = sky || { ...SUMMER, lat: route?.lat?.[0] ?? 52 };
+    this.L = lightOf(this.sky);
+    this.time = 0;
     this.ready = false;
     this.failed = '';
     this.cam = null;
@@ -124,7 +160,7 @@ export class World3D {
     this.worker.onmessage = e => (e.data.progress ? (this.progress = { ...e.data.progress, t: performance.now() }) : this.#take(e.data));
     this.worker.onerror = e => { this.failed = e.message || 'worker'; };
     this.detail = detail3d();
-    this.worker.postMessage({ url: new URL(`../../worlds/${id}.bin`, import.meta.url).href, route, detail: this.detail });
+    this.worker.postMessage({ url: new URL(`../../worlds/${id}.bin`, import.meta.url).href, route, detail: this.detail, sky: this.sky });
   }
 
   // The sharpness chosen, and the one drawn: that, or coarser while the
@@ -181,6 +217,7 @@ export class World3D {
     this.style = m.style;
     this.land = m.land;
     this.by = m.by;
+    this.bare = new Set(m.bare);
     this.built = m.stats;
     this.c.hidden = false;
     this.ready = true;
@@ -208,7 +245,8 @@ export class World3D {
     const buffers = (this.buffers = []);
     const buffer = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); buffers.push(b); return b; };
     this.mesh = this.#program(MESH_VS, FLAT_FS);
-    this.tree = this.#program(TREE_VS, FLAT_FS);
+    this.tree = this.#program(TREE_VS, TREE_FS);
+    const lit = shade(this.L), bare = new Set(m.bare);
     this.sky = this.#program(SKY_VS, SKY_FS);
     // The ground, the road, the houses: all in one.
     this.vao = gl.createVertexArray();
@@ -226,7 +264,7 @@ export class World3D {
       const inst = buffer(gl.ARRAY_BUFFER, m.trees[kind].length ? m.trees[kind] : new Float32Array(8));
       // In full, and plain: the same trees, each with its own model.
       this.trees[kind] = [false, true].map(far => {
-        const shape = model(kind, far, this.detail);
+        const shape = model(kind, far, this.detail, lit, bare.has(kind));
         const vao = gl.createVertexArray();
         gl.bindVertexArray(vao);
         buffer(gl.ARRAY_BUFFER, shape);
@@ -289,7 +327,8 @@ export class World3D {
     gl.viewport(0, 0, W, H);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    gl.clearColor(...SKY.haze, 1);
+    const L = this.L;
+    gl.clearColor(...L.haze, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     for (let n = 0; n < this.near.length; n++) this.near[n] = sight(view, cam, this.boxes, n * 6);
     for (let n = 0; n < this.groveNear.length; n++) this.groveNear[n] = sight(view, cam, this.groves, n * 6);
@@ -300,8 +339,10 @@ export class World3D {
       gl.uniformMatrix4fv(u.uM, false, view.m);
       gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
       gl.uniform1f(u.uBase, cam.ground);
-      gl.uniform3f(u.uHaze, ...SKY.haze);
+      gl.uniform3f(u.uHaze, ...L.haze);
       gl.uniform1f(u.uFog, this.fog);
+      gl.uniform3f(u.uTint, ...L.tint);
+      gl.uniform1f(u.uSat, L.sat);
     };
     // Blocks in sight, from lo to hi m ahead, that lie next to each other are one draw.
     const each = (runs, lo, hi, draw, near = this.near) => {
@@ -348,6 +389,7 @@ export class World3D {
     const at = TREES_AT[this.detail];
     gl.uniform1f(this.tree.u.uFar, at.far);
     for (const kind of TREES) for (const t of this.trees[kind]) {
+      gl.uniform1f(this.tree.u.uBare, this.bare.has(kind) ? 1 : 0);
       gl.bindVertexArray(t.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, t.inst);
       each(this.runs[kind], t.far ? at.full : 0, t.far ? at.far : at.full, (first, count) => {
@@ -362,9 +404,9 @@ export class World3D {
     gl.useProgram(this.sky.p);
     gl.bindVertexArray(this.skyVao);
     gl.uniform1f(this.sky.u.uHorizon, 1 - (2 * view.horizon) / h);
-    gl.uniform3f(this.sky.u.uTop, ...SKY.top);
-    gl.uniform3f(this.sky.u.uLow, ...SKY.low);
-    gl.uniform3f(this.sky.u.uHaze, ...SKY.haze);
+    gl.uniform3f(this.sky.u.uTop, ...L.top);
+    gl.uniform3f(this.sky.u.uLow, ...L.low);
+    gl.uniform3f(this.sky.u.uHaze, ...L.haze);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
     gl.bindVertexArray(null);
@@ -425,14 +467,17 @@ export class World3D {
     for (const { r, q } of shown.sort((a, b) => !!b.r.me - !!a.r.me || !!b.r.lead - !!a.r.lead || a.q[2] - b.q[2])) {
       if (r.name && (r.me || q[3] >= least)) tag(ctx, q[0], q[1], q[3], r, taken);
     }
+    this.time += s.dt || 0;
+    rain(ctx, w, h, this.L, this.time);
   }
 }
 
 // A tree 1 m tall, as [x, y, z, light] for each corner of each face. The
 // light over 0 for the leaves; under it the bark: −light brown, −(2 +
 // light) a birch's white, −(4 + light) a pine's orange. In full, and plainer
-// further off; at low detail the plain cones of old.
-function model(kind, far, detail = 1) {
+// further off; at low detail the plain cones of old. light: of the sky;
+// bare: in winter, with its boughs to be seen through its twigs (TREE_FS).
+function model(kind, far, detail = 1, light = shade(lightOf(SUMMER)), bare = false) {
   const out = [];
   const face = (pts, w) => { for (let i = 1; i + 1 < pts.length; i++) out.push(...pts[0], w, ...pts[i], w, ...pts[i + 1], w); };
   const shade = (n, tone = 1, i = 0) => {
@@ -544,8 +589,24 @@ function model(kind, far, detail = 1) {
       blob(0, 0, 0.42, 0.58, 0.52, 0.45, n);
       break;
   }
+  // Bare: its boughs, out into the crown of twigs; further off fewer.
+  if (bare && BOUGHS[kind]) {
+    const [from, r, ...ends] = BOUGHS[kind];
+    if (kind === 'poplar') trunk(0.16, 0.95, 0.025, 0.006, 0, far ? 3 : 5);
+    for (const e of far ? ends.slice(0, 3) : ends) branch(from, e, far ? r * 1.4 : r);
+  }
   return new Float32Array(out);
 }
+
+// The boughs of a bare tree: where they start, how thick, where each ends.
+const BOUGHS = {
+  broad: [[0, 0, 0.38], 0.014, [0.24, 0.06, 0.74], [-0.2, 0.14, 0.78], [0.06, -0.24, 0.72], [-0.1, -0.1, 0.92], [0.12, 0.16, 0.9], [-0.26, -0.06, 0.6]],
+  birch: [[0, 0, 0.5], 0.008, [0.14, 0.04, 0.8], [-0.12, 0.08, 0.86], [0.02, -0.14, 0.75]],
+  fruit: [[0, 0, 0.36], 0.016, [0.32, 0.1, 0.66], [-0.3, 0.12, 0.62], [0.06, -0.34, 0.64], [-0.08, -0.2, 0.78]],
+  willow: [[0, 0, 0.5], 0.008, [0.2, 0.05, 0.95], [-0.18, 0.1, 0.92], [0.05, -0.2, 0.9], [0, 0.02, 1]],
+  poplar: [[0, 0, 0.3], 0.006, [0.07, 0.02, 0.75], [-0.06, 0.04, 0.8], [0.02, -0.06, 0.7]],
+  bush: [[0, 0, 0.05], 0.012, [0.3, 0.1, 0.6], [-0.3, 0.1, 0.55], [0.05, -0.3, 0.5]],
+};
 
 // A rider from the side, in a bend: dir 1 riding to the right; sq how
 // much from the side (1 wholly).

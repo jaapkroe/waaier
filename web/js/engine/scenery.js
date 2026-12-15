@@ -9,6 +9,7 @@
 // 160 m, of 10 m cells near the road and of 80 m ones far from it. A tile
 // hangs a skirt from its edges, so no gap shows where it meets a coarser one.
 import { at, turn } from './route.js';
+import { lightOf, seasonal, shade } from './sky.js';
 import { DETAIL, Pen, along, house, lamp, thing } from './things.js';
 
 const M = 111195.08;  // m to a degree of latitude, as the bake has it
@@ -34,8 +35,8 @@ export const KINDS = ['road', 'mark', 'near', 'far']; // the meshes of a block, 
 // plainer (view/world3d.js), as a grove is near or far.
 export const TREES = ['pine', 'broad', 'fir', 'poplar', 'birch', 'willow', 'fruit', 'bush'];
 const GROVE = 400;
-const SUN = (() => { const s = [-0.35, -0.55, 0.75]; const n = Math.hypot(...s); return s.map(v => v / n); })();
-const AMB = 0.62;     // the light in the shade
+// The light of a clear summer's day (engine/sky.js has the others).
+const SUMMER = { season: 'summer', time: 'day', weather: 'clear' };
 
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
 
@@ -55,7 +56,7 @@ function noise(x, y, s) {
   const a = hash2(i, j), b = hash2(i + 1, j), c = hash2(i, j + 1), d = hash2(i + 1, j + 1);
   return a + (b - a) * f(u) + (c - a) * f(v) + (a - b - c + d) * f(u) * f(v);
 }
-export const light = (nx, ny, nz) => AMB + (1 - AMB) * 1.25 * Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]);
+export const light = shade(lightOf({ ...SUMMER, lat: 52 }));
 
 // Each class of ground: two colours, mixed by noise (FARM: one of five fields).
 const GROUND = {
@@ -68,12 +69,72 @@ const GROUND = {
 };
 for (const k in GROUND) GROUND[k] = [hex(GROUND[k][0]), hex(GROUND[k][1]), GROUND[k][2]];
 const FIELDS = ['#e3d28f', '#a8cf7e', '#c8d98a', '#b6d38c', '#d9c27c'].map(hex);
-// Adds the colour of ground of class k, times wt, to acc.
-function paint(acc, k, n, wt, own = GROUND) {
-  if (k === FARM) { const c = FIELDS[Math.min(4, Math.floor(n * 5))]; acc[0] += c[0] * wt; acc[1] += c[1] * wt; acc[2] += c[2] * wt; return; }
+// Adds the colour of ground of class k, times wt, to acc: of own (the
+// season's and the place's colours), else summer's.
+function paint(acc, k, n, wt, own = GROUND, fields = FIELDS) {
+  if (k === FARM) { const c = fields[Math.min(4, Math.floor(n * 5))]; acc[0] += c[0] * wt; acc[1] += c[1] * wt; acc[2] += c[2] * wt; return; }
   const [a, b, m] = own[k] || GROUND[k] || GROUND[GRASS];
   const t = n * m;
   for (let i = 0; i < 3; i++) acc[i] += (a[i] + (b[i] - a[i]) * t) * wt;
+}
+
+// The leaves of each kind of tree in summer.
+const LEAF = {
+  broad: ['#5f9a5c', '#6aa562', '#558f55', '#4f8a4c', '#679d55'], pine: ['#3f6f4f', '#4a7a55', '#466f4a'], fir: ['#2f5a40', '#36624a', '#2b5039'],
+  poplar: ['#6aa05a', '#75a862'], birch: ['#8fbf6a', '#9ac772', '#86b765'], willow: ['#8cae78', '#98b884', '#83a670'],
+  fruit: ['#6ea85c', '#7db368', '#689f55'], bush: ['#557f45', '#628c4f', '#6b9150', '#4d7440'],
+};
+// The rows of vines in summer (things.js draws them).
+const VINE = '#6a8a3c';
+// What loses its leaves in winter: all but the pines and firs.
+export const BARE = ['broad', 'poplar', 'birch', 'willow', 'fruit', 'bush'];
+// The other seasons, over summer: the ground, the five fields, the leaves
+// (in winter the twigs of what is bare) and the vines. Spring: fresh green, a field
+// of rapeseed, fruit trees in blossom. Autumn: stubble and ploughed land,
+// leaves turning. Winter: dull grass, bare fields, bare woods.
+const SEASON = {
+  spring: {
+    ground: { [GRASS]: ['#9fd27c', '#b5de94', 0.6], [MEADOW]: ['#9fd27c', '#b5de94', 0.6], [FOREST]: ['#5c9a52', '#78ad60', 1], [PARK]: ['#a6d888', '#a6d888', 0],
+      [ORCHARD]: ['#c9dcae', '#c9dcae', 0], [TOWN]: ['#acd28f', '#c3d6ac', 1], [SCRUB]: ['#8fae68', '#a3bb7a', 1], [VINEYARD]: ['#a7b86c', '#b8a77c', 1] },
+    fields: ['#b9dc84', '#9fcd73', '#e6d84e', '#a88f6d', '#c4df8c'], vine: '#86b357',
+    leaf: { broad: ['#7fb85e', '#8cc267', '#74ad58', '#93c46c'], birch: ['#a9d474', '#b3da7c'], poplar: ['#8cc26a', '#97c873'], willow: ['#a8c97e', '#b3d088'],
+      fruit: ['#f3ecef', '#f5e1e8', '#eef0e4'], bush: ['#6f9c50', '#7aa858', '#66924a'] },
+  },
+  autumn: {
+    ground: { [GRASS]: ['#a9c27f', '#bccf95', 0.6], [MEADOW]: ['#a9c27f', '#bccf95', 0.6], [FOREST]: ['#7d7a43', '#9a6a3a', 1], [HEATH]: ['#8f7c5e', '#9a8a66', 1],
+      [PARK]: ['#b1c98b', '#b1c98b', 0], [ORCHARD]: ['#b5c487', '#b5c487', 0], [SCRUB]: ['#988e5c', '#a8925f', 1], [VINEYARD]: ['#b0a25e', '#b39a70', 1] },
+    fields: ['#c9a77c', '#b9965f', '#a8c27a', '#d7c084', '#9c7a58'], vine: '#c29a3e',
+    leaf: { broad: ['#c9893c', '#a8783e', '#d39b45', '#8f8a3e', '#b5652f'], birch: ['#d8b04a', '#e0bd55', '#c9a23f'], poplar: ['#d4b24c', '#c9a64a'],
+      willow: ['#b9b46a', '#a9a85e'], fruit: ['#c99a4a', '#b5873e', '#a8a04a'], bush: ['#9a7a3c', '#87763e', '#a3693a', '#7f7a40'] },
+  },
+  winter: {
+    ground: { [GRASS]: ['#a6b088', '#b5bb98', 0.6], [MEADOW]: ['#a6b088', '#b5bb98', 0.6], [FOREST]: ['#6e6a58', '#5d6651', 1], [HEATH]: ['#8a7b68', '#958670', 1],
+      [PARK]: ['#adb690', '#adb690', 0], [TOWN]: ['#b7bea3', '#c5c6b3', 1], [ORCHARD]: ['#a7ae88', '#a7ae88', 0], [SCRUB]: ['#8d896c', '#9b957a', 1],
+      [WET]: ['#a2b29c', '#a2b29c', 0], [CEMETERY]: ['#9fae88', '#aab693', 0.5], [VINEYARD]: ['#9a9276', '#a8977a', 1] },
+    fields: ['#9c876b', '#a8946f', '#9fae84', '#8f7b63', '#b3a27c'], vine: '#76675a',
+    leaf: { broad: ['#7d6e60', '#86766a', '#756759'], birch: ['#938679', '#9d9083'], poplar: ['#7f7166', '#887a6e'], willow: ['#93845f', '#9c8c66'],
+      fruit: ['#7a6b5d', '#84756a'], bush: ['#7c6c58', '#86745f', '#6f6450'] },
+  },
+};
+for (const s of Object.values(SEASON)) for (const k in s.ground) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
+const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+// The colours of a season at a latitude, over summer's: as much as the place
+// has seasons (sky.js's seasonal); in the mountains the woods are mostly fir,
+// and stay green. place: a style's own summer ground and leaves (STYLE); its
+// own leaves keep them all year, as the holm oaks, olives and cypresses of
+// the south do. bare: the kinds of tree without leaves now; vine: the
+// colour of the vines' rows.
+export function seasonColours(season, lat, hill = false, place = {}) {
+  const s = SEASON[season], k = s ? seasonal(lat) : 0;
+  const base = { ...GROUND, ...place.ground }, ground = { ...base }, leaf = {};
+  for (const [c, v] of Object.entries(s?.ground || {})) {
+    const t = k * (hill && +c === FOREST ? 0.3 : 1);
+    ground[c] = [blend(base[c][0], v[0], t), blend(base[c][1], v[1], t), base[c][2]];
+  }
+  const fields = FIELDS.map((c, i) => blend(c, hex(s?.fields[i] || '#000000'), s ? k : 0));
+  for (const kind of TREES) leaf[kind] = (place.leaf?.[kind] || (k > 0.5 && s?.leaf[kind] ? s.leaf[kind] : LEAF[kind])).map(hex);
+  return { ground, fields, leaf, bare: new Set(season === 'winter' && k > 0.5 ? BARE.filter(x => !place.leaf?.[x]) : []), vine: hex((k > 0.5 && s?.vine) || VINE) };
 }
 
 // How a place looks: walls, roofs, the road and paths, the road's cobbles
@@ -725,12 +786,23 @@ export class Pace {
 export const STAGES = [['water', 0.28], ['land', 0.25], ['ground', 0.08], ['road', 0.03], ['roads', 0.09], ['houses', 0.14], ['things', 0.03],
   ['trees', 0.06], ['signs', 0.01], ['pack', 0.03]];
 
-export function build(world, route, { detail = 1, step } = {}) {
+// sky: the season, the time of day and the weather (engine/sky.js's
+// skyOf); without one a clear summer's day. They are in the colours: the
+// light, the season's ground and leaves, snow from its line up, a wet road.
+export function build(world, route, { detail = 1, step, sky } = {}) {
   const t0 = Date.now();
   // How far it is: step(stage) as each of STAGES begins.
   const phase = stage => step?.(stage);
   const style = world.style || 'nl';
   const S = STYLE[style], hill = MOUNTAINS.has(style);
+  const day = lightOf(sky || { ...SUMMER, lat: world.lat0 }), lit = shade(day);
+  const now = seasonColours(sky?.season || 'summer', sky?.lat ?? world.lat0, hill, S);
+  const own = now.ground;
+  // Snow, 0..1, at height z on a slope this steep (0 flat): from the line
+  // up, but not on a face too steep to hold it.
+  const snowAt = (z, steep = 0) => Math.max(smooth(day.snow + 200, day.snow + 400, z), smooth(day.snow, day.snow + 150, z) * (1 - smooth(0.2, 0.45, steep)));
+  // A road in the rain is darker, the verge and the lines a little.
+  const rained = (c, k = 0.68) => (day.wet ? c.map(v => v * (1 - (1 - k) * day.wet)) : c);
   // Which signs stand along it: the numbered hairpins of the Alpe ('bends'),
   // a post every kilometre of a climb ('km').
   const signsOf = new Set((world.signs ?? (style === 'alps' ? 'bends km' : '')).split(' '));
@@ -1003,18 +1075,19 @@ export function build(world, route, { detail = 1, step } = {}) {
       if ((k === HEATH || k === SCRUB) && hill) k = MEADOW; // mountain scrub and pasture, not heather
       if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB) wild++;
       if (wet(k)) water++;
-      paint(acc, k, k === FARM ? n70 : n25, 1 / 9, S.ground);
+      paint(acc, k, k === FARM ? n70 : n25, 1 / 9, own, now.fields);
     }
     const steep = 1 - nz;
     let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : 0;
     if (outside) rock = Math.max(rock, Math.min(1, smooth(2250, 2500, z) + smooth(0.35, 0.6, steep)) * (outside / 9));
-    const snow = Math.max(smooth(2850, 3050, z), smooth(2650, 2800, z) * (1 - smooth(0.2, 0.45, steep)));
+    // No snow on the water.
+    const snow = water > 4 ? 0 : snowAt(z, steep);
     const rk = GROUND[ROCK][0];
     for (let i = 0; i < 3; i++) {
       acc[i] += (rk[i] - acc[i]) * rock;
       acc[i] += (243 - acc[i]) * snow;
     }
-    const l = water > 4 ? 1.05 : light(nx, ny, nz);
+    const l = water > 4 ? 1.05 * day.norm : lit(nx, ny, nz);
     return [acc[0] * l, acc[1] * l, acc[2] * l];
   };
 
@@ -1092,11 +1165,11 @@ export function build(world, route, { detail = 1, step } = {}) {
 
   phase('road');
   // ---------- the road ----------
-  const sun = light(0, 0, 1);
+  const sun = lit(0, 0, 1);
   const asphaltOf = new Map();
-  const tone = c => { if (!asphaltOf.has(c)) asphaltOf.set(c, hex(c).map(v => v * sun)); return asphaltOf.get(c); };
-  const verge = hex(S.verge).map(v => v * sun);
-  const white = [255, 255, 255].map(v => v * Math.min(1, sun));
+  const tone = c => { if (!asphaltOf.has(c)) asphaltOf.set(c, rained(hex(c).map(v => v * sun))); return asphaltOf.get(c); };
+  const verge = rained(hex(S.verge).map(v => v * sun), 0.85);
+  const white = rained([255, 255, 255].map(v => v * Math.min(1, sun)), 0.9);
   // Its cross-sections: every 2.5 m in a bend, further apart where it runs
   // straight and even, as long as no point between strays more than 3 cm.
   const keep = [0];
@@ -1138,7 +1211,7 @@ export function build(world, route, { detail = 1, step } = {}) {
     // On a bridge, or over water, the edge of a deck, or of a quay: 1.1 m
     // of concrete, straight down.
     if (deck[n] || wetBy(p, e)) {
-      const l = light(Math.cos(p.dir) * e, -Math.sin(p.dir) * e, 0);
+      const l = lit(Math.cos(p.dir) * e, -Math.sin(p.dir) * e, 0);
       const out = { o0, o1: o0 + 0.05, z: p.z - 1.1, drop: 1.1, c: CONCRETE.map(v => v * l) };
       banks.set(key, out);
       return out;
@@ -1158,7 +1231,7 @@ export function build(world, route, { detail = 1, step } = {}) {
     z = Math.min(z, p.z) - 0.4;
     const [x, y] = across(p, e * (o0 + s)), drop = p.z - z;
     const h = Math.hypot(drop * EX, s), nx = (Math.cos(p.dir) * e * drop * EX) / h, ny = (-Math.sin(p.dir) * e * drop * EX) / h, nz = s / h;
-    const c = colour(x, y, z, 2.5, nx, ny, nz, 0), l = light(nx, ny, nz);
+    const c = colour(x, y, z, 2.5, nx, ny, nz, 0), l = lit(nx, ny, nz);
     const t = smooth(3, 6, drop / s) * smooth(1, 2, drop);
     const out = { o0, o1: o0 + s, z, drop, c: c.map((v, i) => v + (STONE[i] * l - v) * t) };
     banks.set(key, out);
@@ -1259,7 +1332,7 @@ export function build(world, route, { detail = 1, step } = {}) {
     const c = [[-a, -wl], [a, -wl], [a, wr], [-a, wr]].map(([u, v]) => [p.x + ux * u + rx * v, p.y + uy * u + ry * v]);
     for (let i = 0; i < 4; i++) {
       const [x0, y0] = c[i], [x1, y1] = c[(i + 1) % 4], len = Math.hypot(x1 - x0, y1 - y0);
-      const l = light((y1 - y0) / len, -(x1 - x0) / len, 0);
+      const l = lit((y1 - y0) / len, -(x1 - x0) / len, 0);
       const v = [[x0, y0, z0], [x1, y1, z0], [x1, y1, z1], [x0, y0, z1]].map(([x, y, z]) => {
         grow(b, x, y, z);
         return m.v(x, y, z, CONCRETE[0] * l, CONCRETE[1] * l, CONCRETE[2] * l);
@@ -1300,7 +1373,7 @@ export function build(world, route, { detail = 1, step } = {}) {
       return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + 4 * H * t * (1 - t) + up, p.dir];
     };
     const quad = (pts, nx, ny, nz) => {
-      const b = blockAt((pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2), m = meshOf(b, 'road'), l = light(nx, ny, nz);
+      const b = blockAt((pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2), m = meshOf(b, 'road'), l = lit(nx, ny, nz);
       const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, STEEL[0] * l, STEEL[1] * l, STEEL[2] * l); });
       m.quad(v[0], v[1], v[2], v[3]);
     };
@@ -1363,7 +1436,7 @@ export function build(world, route, { detail = 1, step } = {}) {
   let sideRoads = 0;
   for (const [k, surf, pts, bridge] of world.roads || []) {
     const q = sideOf([k, surf], style), hw = q.w / 2;
-    const c = hex(q.colour).map(v => v * sun);
+    const c = rained(hex(q.colour).map(v => v * sun));
     let zOf = (x, y) => G.at(x, y);
     if (bridge === 1) {
       const run = [0];
@@ -1463,7 +1536,7 @@ export function build(world, route, { detail = 1, step } = {}) {
     const b = kind === 'deco' ? blockAt(x, y, DECO, 3) : blockAt(x, y);
     const key = `${b.far}:${b.bx},${b.by}:${kind}`;
     let pen = pens.get(key);
-    if (!pen) pens.set(key, (pen = new Pen(meshOf(b, kind), (px, py, pz) => grow(b, px, py, pz), light)));
+    if (!pen) pens.set(key, (pen = new Pen(meshOf(b, kind), (px, py, pz) => grow(b, px, py, pz), lit)));
     return pen;
   };
   // The other roads, every 4 m in buckets of 25 m, to find the street a
@@ -1508,7 +1581,7 @@ export function build(world, route, { detail = 1, step } = {}) {
   };
   // Free ground for a table on a terrace: off the roads and out of the houses.
   const free = (x, y) => { const s = toStreet(x, y, 8); return (!s || s.d > 0.6) && !inHouse(x, y, 0.3); };
-  const ctx = { pen: penAt, detail, style, glass: DET.glass, fine: DET.fine, furniture: DET.furniture, terrace: free };
+  const ctx = { pen: penAt, detail, style, glass: DET.glass, fine: DET.fine, furniture: DET.furniture, terrace: free, vine: now.vine };
 
   phase('houses');
   // ---------- houses, where they stand ----------
@@ -1560,7 +1633,7 @@ export function build(world, route, { detail = 1, step } = {}) {
     const near1 = far2(hx, hy);
     house(ctx, {
       x: hx, y: hy, len, wid, ang, ht, roof, kind, more, z0, wet: inWater, dx: hx - hx0, dy: hy - hy0, seed, near: near1,
-      wall: hex(S.walls[Math.floor(hash(seed) * S.walls.length)]), roofC: hex(S.roofs[Math.floor(hash(hx + hy) * S.roofs.length)]),
+      wall: hex(S.walls[Math.floor(hash(seed) * S.walls.length)]), roofC: blend(hex(S.roofs[Math.floor(hash(hx + hy) * S.roofs.length)]), [236, 240, 243], snowAt(z0) * 0.85),
       street: detail > 0 && near1 < DET.glass ? toStreet(hx, hy, 45)?.u : null,
     });
   }
@@ -1734,13 +1807,7 @@ export function build(world, route, { detail = 1, step } = {}) {
   // the polder, fruit trees in an orchard, bushes under the trees.
   const DENSE = { [FOREST]: 0.55, [PARK]: 0.07, [TOWN]: 0.05, [MEADOW]: 0.008, [GRASS]: 0.02, [FARM]: 0.003, [HEATH]: 0.035, [SCRUB]: 0.06,
     [ORCHARD]: 0.35, [WET]: 0.04, [CEMETERY]: 0.06 };
-  const LEAF = {
-    broad: ['#5f9a5c', '#6aa562', '#558f55', '#4f8a4c', '#679d55'], pine: ['#3f6f4f', '#4a7a55', '#466f4a'], fir: ['#2f5a40', '#36624a', '#2b5039'],
-    poplar: ['#6aa05a', '#75a862'], birch: ['#8fbf6a', '#9ac772', '#86b765'], willow: ['#8cae78', '#98b884', '#83a670'],
-    fruit: ['#6ea85c', '#7db368', '#689f55'], bush: ['#557f45', '#628c4f', '#6b9150', '#4d7440'],
-  };
-  for (const k in LEAF) LEAF[k] = LEAF[k].map(hex);
-  for (const k in S.leaf || {}) LEAF[k] = S.leaf[k].map(hex);
+  // The leaves of the season (in winter the twigs of a bare tree); a fir in the snow a little white.
   const GROWN = { broad: 11, pine: 15, fir: 21, poplar: 21, birch: 12, willow: 6.5, fruit: 5, bush: 1.8 };
   let treeCount = 0;
   const plant = (x, y, kind, size, seed) => {
@@ -1753,10 +1820,10 @@ export function build(world, route, { detail = 1, step } = {}) {
     // Not on the steep cut beside the road, nor in a house.
     if (dRoad < 30 && Math.abs(G.at(x + 3, y) - G.at(x - 3, y)) + Math.abs(G.at(x, y + 3) - G.at(x, y - 3)) > 5) return;
     if (dRoad < 500 && inHouse(x, y, kind === 'bush' ? 0.5 : 1.5)) return;
-    const leaves = LEAF[kind] || LEAF.broad;
-    const c = leaves[Math.floor(hash(seed * 3.1) * leaves.length)];
-    const b = blockAt(x, y, GROVE, 2);
+    const leaves = now.leaf[kind] || now.leaf.broad;
     const z = G.at(x, y) - 0.3;
+    const c = blend(leaves[Math.floor(hash(seed * 3.1) * leaves.length)], [236, 240, 243], now.bare.has(kind) ? 0 : snowAt(z) * 0.3);
+    const b = blockAt(x, y, GROVE, 2);
     (b.trees[kind] ||= new Many()).add(x, y, z, size, c[0], c[1], c[2], hash(seed * 7.3) * Math.PI * 2);
     grow(b, x - size * 0.4, y - size * 0.4, z);
     grow(b, x + size * 0.4, y + size * 0.4, z + size);
@@ -1976,7 +2043,7 @@ export function build(world, route, { detail = 1, step } = {}) {
   return {
     pos, col, idx, trees, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, decoFar: DET.deco,
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
-    lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '',
+    lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: Math.min(world.fog || 3500, day.far), by: world.by || '', bare: [...now.bare],
     // m right of the middle of the road, where the riders' path would be
     lane: Math.max(0, road.map(p => p.q.w).sort((a, b) => a - b)[road.length >> 1] / 2 - 1.9),
     stats: { vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, decos: decos.length, houses, bridges, detail, ms: Date.now() - t0 },

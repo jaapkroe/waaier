@@ -6,10 +6,10 @@ import { changeMe } from '../main.js';
 import { myFtp, myMaxHr } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, h, note, sheet, toggle } from '../ui.js';
-import { detail3d } from '../view/world3d.js';
 import { ask } from '../words.js';
 import { appSheet, helpSheet, testflight } from './help.js';
 import { soloPlan } from './lobby.js';
+import { setPicture, sources, viewField } from './picture.js';
 
 // How a rider who does not know their FTP rides now: in plain words, and
 // what that means.
@@ -22,8 +22,8 @@ const LEVEL = () => ({
 
 // first: the questions before the first ride, once; `then` goes on.
 // riding: on the bike, only what matters there;
-// world: the route has a 3D world.
-export function profileSheet(app, { first = false, then, riding = false, world = false } = {}) {
+// world: the route has a 3D world; street: it may have street photos.
+export function profileSheet(app, { first = false, then, riding = false, world = false, street = false } = {}) {
   return sheet(first ? T('Eerst even over jou', 'First, about you') : T('Instellingen', 'Settings'), (draw, close) => {
     const set = patch => { changeMe(patch); draw(); };
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'),
@@ -112,18 +112,12 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const map = me.map > 0 && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Beste minuut', 'Best minute')), fitted),
       number('map', T('Beste minuut', 'Best minute'), 100, 1500, ' W',
       { step: 5, free: 1, show: v => (v ? [v + ' W'] : unset(v)), set: v => { changeMe({ map: Math.round(v) }); fit(); } }));
-    // The picture: 3D or 2D, how much detail, and the resource meter of what
-    // drawing costs. On the way where the route has a world (the meter always), and
-    // before a ride for every route. 3D at the normal detail unless chosen.
-    const three = store.get('world3d') !== false;
+    // The picture: 2D, 3D or street view, how much detail, and the resource
+    // meter of what drawing costs. On the way where the route has a world or
+    // photos (the meter always), and before a ride for every route. 3D at the
+    // normal detail unless chosen. One choice, here and with the route.
     const view = all => [
-      (all || world) && h('div', { class: 'field' }, h('b', {}, T('Wereld', 'World')),
-        choice(T('Wereld', 'World'), [[true, '3D'], [false, '2D']], three, v => { store.set('world3d', v); draw(); app.refresh(); })),
-      (all || world) && three && h('div', { class: 'field' }, h('b', {}, 'Detail'),
-        choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'),
-          [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(),
-          v => { store.set('detail3d', v); draw(); app.refresh(); })),
-      streetField(app, set),
+      (all || world || street) && viewField(app, draw, { world: all || world, street: all || street }),
       toggle(T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'),
         store.get('resources') === true, v => { store.set('resources', v); draw(); app.refresh(); }),
     ];
@@ -155,10 +149,6 @@ export function profileSheet(app, { first = false, then, riding = false, world =
           T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: echte watts en kilo’s, zoals buiten, dus je gewicht telt.',
             'On: your speed depends on how hard you ride for what you can. Off: real watts and kilos, as outside, so your weight counts.'),
           alone.plan.even, v => { store.set('solo', { ...alone, plan: { ...alone.plan, even: v } }); draw(); }, ask('even')),
-        app.config.photos && toggle(T('Straatfoto’s', 'Street photos'),
-          T('Echte foto’s van de weg, in 2D. Mapillary en Panoramax krijgen dan je IP-adres en de stukken route die je rijdt.',
-            'Real photos of the road, in 2D. Mapillary and Panoramax then get your IP address and the stretches of road you ride.'),
-          me.street === 'open', v => set({ street: v ? 'open' : 'off' })),
         btn(T('Verder', 'Continue'), () => {
           if (!me.name) {
             name.focus();
@@ -189,36 +179,18 @@ export function profileSheet(app, { first = false, then, riding = false, world =
   });
 }
 
-// The picture of the road in 2D, and what each choice sends where. Open
-// photos where the server offers them, Google where it has a key.
-function streetField(app, set) {
-  const options = [['off', T('Uit', 'Off')], app.config.photos && ['open', T('Open foto’s', 'Open photos')], app.config.google && ['google', 'Google']].filter(Boolean);
-  const now = options.some(o => o[0] === me.street) ? me.street : 'off';
-  const said = {
-    off: T('De getekende weg. Hiervoor gaat er niets naar een ander.', 'The drawn road. Nothing goes to anyone else for it.'),
-    open: T('Foto’s van vrijwilligers, in 2D en nooit bij een eigen GPX-route. Mapillary en Panoramax krijgen dan je IP-adres en de stukken route die je rijdt.',
-      'Photos by volunteers, in 2D and never on a GPX route of your own. Mapillary and Panoramax then get your IP address and the stretches of road you ride.'),
-    google: T('Google heeft bijna elke weg, in 2D en nooit bij een eigen GPX-route. Google ziet dan je route en je IP-adres.',
-      'Google has nearly every road, in 2D and never on a GPX route of your own. Google then sees your route and your IP address.'),
-  };
-  return h('div', { class: 'field tall' }, h('b', {}, T('Straatbeeld', 'Street view')),
-    options.length > 1 && choice(T('Straatbeeld', 'Street view'), options, now, v => set({ street: v })),
-    h('p', { class: 'hint' }, options.length > 1 ? said[now]
-      : T('Deze server biedt geen straatfoto’s: je rijdt over de getekende weg.', 'This server offers no street photos: you ride the drawn road.')));
-}
-
 // Once, for who rode before street photos were a choice: they are off now,
 // and stay off whatever happens to the sheet.
-export function photosSheet() {
+export function photosSheet(app) {
   store.set('ask', undefined);
   sheet(T('Straatfoto’s', 'Street photos'), (_, close) => [
-    h('p', {}, T('Op een route in 2D kun je echte foto’s van de weg zien, van vrijwilligers. Ze staan nu uit, tot je ze zelf aanzet.',
-      'On a route in 2D you can see real photos of the road, by volunteers. They are off now, until you switch them on yourself.')),
-    h('p', { class: 'hint' }, T('Staan ze aan, dan krijgen Mapillary en Panoramax je IP-adres en de stukken route die je rijdt. Nooit bij een eigen GPX-route, en niet in 3D.',
-      'With them on, Mapillary and Panoramax get your IP address and the stretches of road you ride. Never on a GPX route of your own, and not in 3D.')),
+    h('p', {}, T('Op een route kun je echte foto’s van de weg zien, van vrijwilligers: kies Straatbeeld. Ze staan nu uit, tot je ze zelf aanzet.',
+      'On a route you can see real photos of the road, by volunteers: choose Street view. They are off now, until you switch them on yourself.')),
+    h('p', { class: 'hint' }, T('Staan ze aan, dan krijgen Mapillary en Panoramax je IP-adres en de stukken route die je rijdt. Nooit bij een eigen GPX-route.',
+      'With them on, Mapillary and Panoramax get your IP address and the stretches of road you ride. Never on a GPX route of your own.')),
     h('div', { class: 'row' }, btn(T('Laat ze uit', 'Keep them off'), close, { cls: 'go' }),
-      btn(T('Zet ze aan', 'Switch them on'), () => { changeMe({ street: 'open' }); close(); })),
-    h('p', { class: 'hint' }, T('Je kunt het altijd veranderen bij Instellingen, onder Straatbeeld.', 'You can always change it in Settings, under Street view.')),
+      sources(app?.config || {}).length > 0 && btn(T('Zet ze aan', 'Switch them on'), () => { changeMe({ street: 'open' }); setPicture('street'); close(); })),
+    h('p', { class: 'hint' }, T('Je kunt het altijd veranderen bij Instellingen, onder Wereld.', 'You can always change it in Settings, under World.')),
   ]);
 }
 

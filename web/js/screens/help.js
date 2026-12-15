@@ -5,6 +5,7 @@ import * as icu from '../intervals.js';
 import { T, btn, h, sheet } from '../ui.js';
 import { glossary } from '../words.js';
 import { linkSheet } from './links.js';
+import { picture } from './picture.js';
 
 const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 const apple = () => /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -102,12 +103,14 @@ function where(app) {
     'After a ride in a group, the group gets your ride in a few numbers: time, distance, average and normalized power, heart rate, '
       + 'the time on your target and in each zone. Until the next ride starts, and without your track.'),
     // Each street view the server offers, chosen or not.
-    app.config.photos && T('Straatfoto’s, als je ze kiest bij Straatbeeld: Mapillary en Panoramax krijgen je IP-adres en de stukken route die je rijdt.',
-      'Street photos, if you choose them under Street view: Mapillary and Panoramax get your IP address and the stretches of road you ride.')
-      + (me.street === 'open' ? T(' Ze staan aan.', ' They are on.') : ''),
+    app.config.photos && T('Straatfoto’s, als je bij Wereld Straatbeeld kiest: Mapillary en Panoramax krijgen je IP-adres en de stukken route die je rijdt. '
+      + 'Met een eigen Mapillary-token weet Mapillary ook dat jij het bent.',
+    'Street photos, if you choose Street view under World: Mapillary and Panoramax get your IP address and the stretches of road you ride. '
+      + 'With a Mapillary token of your own, Mapillary also knows it is you.')
+      + (picture() === 'street' && me.street !== 'google' ? T(' Ze staan aan.', ' They are on.') : ''),
     app.config.google && T('Google, als je het kiest bij Straatbeeld: Google ziet je route en je IP-adres.',
       'Google, if you choose it under Street view: Google sees your route and your IP address.')
-      + (me.street === 'google' ? T(' Het staat aan.', ' It is on.') : ''),
+      + (picture() === 'street' && me.street === 'google' ? T(' Het staat aan.', ' It is on.') : ''),
     // The map under a ride: its tiles through the server (GET /api/tiles).
     app.config.tiles && T(`De kaart onder een rit haalt deze server bij ${app.config.tiles.host}: alleen de stukjes van waar je reed, zonder je IP-adres. `
       + 'Hij bewaart ze vier weken, zonder wie ze vroeg.',

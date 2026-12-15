@@ -712,7 +712,7 @@ export function along(ctx, kind, pts, near) {
   const [x0, y0] = pts[0];
   switch (kind) {
     case 'hedge': if (d > 0) D(x0, y0).band(pts, 0.9, 1.3 + hash(x0) * 0.5, hex('#4c7a43'), hex('#5f8f50')); return;
-    case 'vines': D(x0, y0).ribbon(pts, 1.1, VINE); return;
+    case 'vines': D(x0, y0).ribbon(pts, 1.1, ctx.vine || VINE); return; // of the season (scenery.js)
     case 'wall': case 'retaining_wall': {
       if (d > 0) {
         const c = ctx.style === 'marl' ? hex('#d9c99a') : ctx.style === 'nl' || ctx.style === 'coast' ? pick(BRICK, x0) : STONE;

@@ -4,6 +4,7 @@ import { call } from '../call.js';
 import { ics, linkOf, nextRide, validClub } from '../engine/club.js';
 import { PACES } from '../engine/company.js';
 import { finishLine, finishes, roadKey } from '../engine/race.js';
+import { grouped, landOf, partOf } from '../engine/lands.js';
 import { build, pack, parseGpx, unpack } from '../engine/route.js';
 import { SCHEDULES, next } from '../engine/schedule.js';
 import { fromFile, needsFtp } from '../engine/workfile.js';
@@ -19,6 +20,8 @@ import { editor } from './editor.js';
 import { bars, profileLine } from './graphs.js';
 import { codesSheet, fairText, groupSheet, leadSheet, ownText } from './coach.js';
 import { profileSheet } from './me.js';
+import { skyRow } from './picture.js';
+import { worldOf } from '../view/world3d.js';
 
 // Words of our own come in both languages, those of a file in its own.
 const inLang = x => (Array.isArray(x) ? x[lang() === 'nl' ? 0 : 1] : x);
@@ -35,6 +38,9 @@ function planBoard(app, ctx) {
   const guess = me.ftp ? '' : T(' (je FTP is geschat)', ' (your FTP is estimated)');
   const pace = PACES.includes(plan.pace) ? plan.pace : 0;
   const line = train ? 0 : finishLine(plan.finish, road);
+  // Where one of ours lies: its country, before its length.
+  const ours = app.roads.find(r => r.id === plan.route);
+  const where = ours ? landNames()(landOf(ours)) + ', ' : '';
   // My best time on this road, shown before the start: a lap, or up to its end.
   const rec = road && (store.get('records') || {})[roadKey(plan.route, road)];
   const best = rec ? T(`. Jouw beste ${road.loop ? 'ronde' : 'tijd'}: ${fmt.time(rec.secs)}`, `. Your best ${road.loop ? 'lap' : 'time'}: ${fmt.time(rec.secs)}`) : '';
@@ -51,9 +57,11 @@ function planBoard(app, ctx) {
       () => workoutSheet(app, x => set({ ...plan, workout: x })), aboutOf(w)),
     train && w?.test && testInfo(solo),
     pick(road ? road.name : T('Open weg', 'Open road'), road
-      ? T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) + best
+      ? where + T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) + best
       : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
-      () => routeSheet(app, ctx.setRoad)),
+      () => routeSheet(app, ctx.setRoad, plan.route)),
+    // The season, the time of day and the weather of the ride, with it; and my own picture.
+    skyRow(app, { plan, lat: road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw, world: !!worldOf(plan.route), street: !!ours }),
     // How steep a climb feels is each rider's own, chosen with the road;
     // a workout on ERG feels none.
     road && !road.flat && !(train && me.erg) && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Helling', 'Slope')),
@@ -304,15 +312,33 @@ function scheduleSheet(done) {
   });
 }
 
-function routeSheet(app, done) {
+// The routes by part of the world and country; one's own GPX routes and the
+// open road apart. Opens where the chosen one is (chosen: the plan's route),
+// that one marked and in sight. A country with more routes than fit at a
+// glance opens on a tap; the chosen one's is open.
+const PART_NAMES = () => ({ europe: T('Europa', 'Europe'), africa: T('Afrika', 'Africa'), asia: T('Azië', 'Asia'), america: T('Amerika', 'America'),
+  oceania: T('Oceanië', 'Oceania'), own: T('Eigen', 'Own') });
+function landNames() {
+  let names = null;
+  try { names = new Intl.DisplayNames([lang()], { type: 'region' }); } catch { /* the codes, then */ }
+  return code => { try { return names?.of(code) || code; } catch { return code; } };
+}
+function routeSheet(app, done, chosen) {
+  const name = landNames();
+  const groups = grouped(app.roads, name);
+  const ours = app.roads.find(r => r.id === chosen);
+  let part = ours ? partOf(landOf(ours)) : 'own';
+  const open = new Set(ours ? [landOf(ours)] : []);
+  let first = true;
   sheet(T('Kies een route', 'Pick a route'), (draw, close) => {
     const mine = store.get('routes') || [];
     const row = (p, hint, extra) => {
       const r = unpack(p);
-      return r && h('div', { class: 'list-row' }, h('button',
-        { type: 'button', class: 'pick', onclick: () => { close(); done(p.id || 'gpx', p); } },
-        h('span', { class: 'grow' }, h('b', {}, r.name), h('small', {}, `${fmt.km(r.total)} km, ${r.gain} m. ${hint}`)),
-        !r.flat && profileLine(r, { small: true })), extra);
+      const on = !!p.id && p.id === chosen;
+      return r && h('div', { class: 'list-row' + (on ? ' chosen' : '') }, h('button',
+        { type: 'button', class: 'pick', 'aria-current': on ? 'true' : null, onclick: () => { close(); done(p.id || 'gpx', p); } },
+        h('span', { class: 'grow' }, h('b', {}, r.name), h('small', {}, (on ? T('Gekozen. ', 'Chosen. ') : '') + `${fmt.km(r.total)} km, ${r.gain} m. ${hint}`)),
+        !r.flat && profileLine(r, { small: true }), on && icon('check')), extra);
     };
     const file = h('input', { type: 'file', accept: '.gpx,application/gpx+xml', hidden: true, onchange: async () => {
       const f = file.files[0];
@@ -327,18 +353,39 @@ function routeSheet(app, done) {
       close();
       done('gpx', p);
     } });
+    const names = PART_NAMES();
+    const tabs = choice(T('Waar', 'Where'), [...groups.map(g => [g.part, names[g.part]]), ['own', names.own]], part, v => { part = v; first = true; draw(); });
+    const here = groups.find(g => g.part === part);
+    // Few countries, few routes: all open.
+    const all = here && (here.lands.length <= 2 || here.lands.reduce((t, l) => t + l.routes.length, 0) <= 5);
+    const lands = here?.lands.map(({ land, routes }) => {
+      const shown = all || open.has(land);
+      const list = routes.map(p => p.name).join(', ');
+      return h('section', { class: 'land' },
+        all ? h('h3', {}, name(land)) : h('button', { type: 'button', class: 'land-head', 'aria-expanded': String(shown),
+          onclick: () => { if (shown) open.delete(land); else open.add(land); draw(); } },
+        h('span', { class: 'grow' }, h('b', {}, name(land)), h('small', {}, `${routes.length} ${routes.length === 1 ? 'route' : 'routes'}` + (shown ? '' : `: ${list}`))),
+        icon(shown ? 'up' : 'down')),
+        shown && routes.map(p => row(p, p.hint[lang() === 'nl' ? 0 : 1])));
+    });
+    // The chosen one in sight, once, as the sheet or the part opens.
+    if (first) { first = false; requestAnimationFrame(() => document.querySelector('dialog[open] .list-row.chosen')?.scrollIntoView({ block: 'nearest' })); }
     return [
-      btn(T('Open een GPX-bestand', 'Open a GPX file'), () => file.click(), { ic: 'plus', cls: 'go wide' }), file,
-      h('p', { class: 'hint' }, T('In een groep zien de anderen ook waar je route begint. Laat hem niet bij je voordeur starten. '
-        + 'Hun ritten bewaren hem zonder plaatsen en zonder naam, en sturen hem zo nergens heen.',
-      'In a group the others see where your route starts. Do not start it at your front door. '
-        + 'Their rides keep it without places and without its name, and so send it nowhere.')),
-      mine.map((p, i) => row(p, '', btn(T('Verwijderen', 'Delete'), () => { store.set('routes', mine.filter((_, k) => k !== i)); draw(); },
-        { ic: 'trash', bare: true, cls: 'quiet' }))),
-      h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', onclick: () => { close(); done('open', null); } },
-        h('span', { class: 'grow' }, h('b', {}, T('Open weg', 'Open road')),
-        h('small', {}, T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'))))),
-      app.roads.map(p => row(p, p.hint[lang() === 'nl' ? 0 : 1])),
+      tabs, file,
+      part === 'own' ? [
+        btn(T('Open een GPX-bestand', 'Open a GPX file'), () => file.click(), { ic: 'plus', cls: 'go wide' }),
+        h('p', { class: 'hint' }, T('In een groep zien de anderen ook waar je route begint. Laat hem niet bij je voordeur starten. '
+          + 'Hun ritten bewaren hem zonder plaatsen en zonder naam, en sturen hem zo nergens heen.',
+        'In a group the others see where your route starts. Do not start it at your front door. '
+          + 'Their rides keep it without places and without its name, and so send it nowhere.')),
+        mine.map((p, i) => row(p, '', btn(T('Verwijderen', 'Delete'), () => { store.set('routes', mine.filter((_, k) => k !== i)); draw(); },
+          { ic: 'trash', bare: true, cls: 'quiet' }))),
+        h('div', { class: 'list-row' + (chosen === 'open' ? ' chosen' : '') }, h('button',
+          { type: 'button', class: 'pick', 'aria-current': chosen === 'open' ? 'true' : null, onclick: () => { close(); done('open', null); } },
+          h('span', { class: 'grow' }, h('b', {}, T('Open weg', 'Open road')),
+            h('small', {}, (chosen === 'open' ? T('Gekozen. ', 'Chosen. ') : '') + T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'))),
+          chosen === 'open' && icon('check'))),
+      ] : lands,
       h('p', { class: 'hint' }, 'Routes: © OpenStreetMap'),
     ];
   });
@@ -414,7 +461,7 @@ export function lobby(app) {
           // The last ride, side by side, as each one's phone sent it.
           !riding && r.sums?.length > 0 && btn(T('De groep na de vorige rit', 'The group after the last ride'), () => groupSheet(!!mine?.watch),
             { ic: 'bars', cls: 'wide' }),
-          h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding && !r.follows, riders: r.riders, set,
+          h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding && !r.follows, riders: r.riders, set, redraw: refresh,
             setRoad: (id, p) => { set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); } })),
           // Who leads, by name; for the others, a tap says what the coach can do.
           h('button', { type: 'button', class: 'board line', onclick: () => (boss ? coachSheet(r) : leadSheet(r)) }, icon('target'),

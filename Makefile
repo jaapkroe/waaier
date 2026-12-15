@@ -18,6 +18,7 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/more.mjs
 	node test/ui/results.mjs
 	node test/ui/wide.mjs
+	node test/ui/sky.mjs
 	node test/ui/audit.mjs
 
 ios: ## the iPhone app's Xcode project, on a Mac with XcodeGen (docs/ios.md)

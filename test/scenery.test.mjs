@@ -632,3 +632,48 @@ test('the sharpness follows the frame rate, never above the chosen one', () => {
   assert.equal(p.scale, 1.5);
   assert.equal(new S.Pace([1]).scale, 1);
 });
+
+test('the seasons: fresh in spring, turning in autumn, bare in winter; less of it where there are few seasons', () => {
+  const summer = S.seasonColours('summer', 52), autumn = S.seasonColours('autumn', 52), winter = S.seasonColours('winter', 52);
+  assert.equal(summer.bare.size, 0);
+  assert.deepEqual([...winter.bare].sort(), [...S.BARE].sort());
+  assert.ok(!winter.bare.has('fir') && !winter.bare.has('pine'), 'pines and firs keep their needles');
+  const red = c => c[0] - c[1];
+  assert.ok(red(autumn.leaf.broad[0]) > 40 && red(summer.leaf.broad[0]) < 0, 'brown and orange leaves');
+  assert.ok(S.seasonColours('spring', 52).leaf.fruit.every(c => c.every(v => v > 220)), 'fruit trees in blossom');
+  // In the tropics a season is hardly one: summer's colours, and no bare trees.
+  const hot = S.seasonColours('winter', 5);
+  assert.equal(hot.bare.size, 0);
+  assert.deepEqual(hot.leaf.broad, summer.leaf.broad);
+  // In the mountains the woods are fir: they keep most of their green.
+  const forest = s => s.ground[3][0];
+  assert.ok(forest(S.seasonColours('winter', 45, true))[1] > forest(winter)[1], 'the green of a fir wood');
+});
+
+test('a world in the season and weather of the ride: bare trees, snow up high, a darker road in the rain', () => {
+  const w = load('ballon');
+  const mean = (s, kind, pick = () => true) => {
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (let i = 0; i < s.runs[kind].length; i += 3) {
+      for (let k = s.runs[kind][i + 1]; k < s.runs[kind][i + 1] + s.runs[kind][i + 2]; k++) {
+        const v = s.idx[k];
+        if (!pick(s.pos[v * 3 + 2])) continue;
+        for (let c = 0; c < 3; c++) sum[c] += s.col[v * 4 + c];
+        n++;
+      }
+    }
+    return sum.map(x => x / Math.max(1, n));
+  };
+  const summer = S.build(w.world, w.route, { detail: 0, sky: { season: 'summer', time: 'day', weather: 'clear', lat: 47.8 } });
+  const winter = S.build(w.world, w.route, { detail: 0, sky: { season: 'winter', time: 'day', weather: 'rain', lat: 47.8 } });
+  assert.deepEqual(summer.bare, []);
+  assert.ok(winter.bare.includes('broad') && !winter.bare.includes('fir'));
+  const top = z => z > 1120, low = z => z < 700;
+  const [cold, warm] = [mean(winter, 'near', top), mean(summer, 'near', top)];
+  assert.ok(Math.min(...cold) > 200 && Math.min(...warm) < 200, `snow on the top in winter: ${cold.map(Math.round)}, not in summer: ${warm.map(Math.round)}`);
+  assert.ok(Math.min(...mean(winter, 'near', low)) < 200, 'none down in the valley');
+  const road = s => mean(s, 'road').reduce((t, v) => t + v, 0);
+  assert.ok(road(winter) < road(summer) * 0.9, 'a wet road is darker');
+  assert.ok(winter.fog <= 1600, 'one sees less far in the rain');
+});

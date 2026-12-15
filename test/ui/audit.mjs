@@ -120,6 +120,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Maak je eigen/); await see('editor'); await page.getByRole('button', { name: 'Warming-up', exact: true }).click(); await tap('Meer opties'); await tap('Trappen: meer'); await tap('Hartslag: meer'); await tap(/^Duur \d/); await see('editor-ramp'); for (let i = 0; i < 3; i++) await page.keyboard.press('Escape'); // the number, the editor, the list
  
   await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes'); await page.keyboard.press('Escape');
+  // The weather and the picture beside the route; street view with the steps to a Mapillary token.
+  await tap(/Seizoen, tijd en weer/); await see('sky'); await page.getByRole('radio', { name: 'Straatbeeld' }).click(); await see('sky-street');
+  await page.getByRole('radio', { name: '3D' }).click(); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
   await tap(/^Niveau voor iedereen 100%: wat is dat/); await see('level'); await page.keyboard.press('Escape');
   await tap('Grote cijfers'); await see('solo-training-big'); await tap('Grote cijfers');

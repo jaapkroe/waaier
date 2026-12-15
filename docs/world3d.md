@@ -3,11 +3,14 @@
 Every route in 3D, from its real surroundings: the ground, the road, the
 houses of the villages and towns, trees where the land has woods, water and
 bridges. The Alpe d’Huez has its 21 hairpins with their signs, the Ballon
-d’Alsace and the other long climbs a post every kilometre. It is on unless you choose otherwise, at
-the normal detail. *Settings → View → World* has 3D or 2D (the drawn road),
-*Detail* and the [resource meter](#the-resource-meter), off unless chosen, which
-measures what it costs: before a
-ride, and on the way (the button top right, or tap your own name).
+d’Alsace and the other long climbs a post every kilometre. It is on unless
+you choose otherwise, at the normal detail. *Settings → View → World* (and
+*Weather and view* with the route) has 2D (the drawn road), 3D or street
+view (photos of the road, and this world where there are none), *Detail*
+and the [resource meter](#the-resource-meter), off unless chosen, which
+measures what it costs: before a ride, and on the way (the button top
+right, or tap your own name). It is drawn in the [season, light and
+weather](#the-season-the-light-and-the-weather) of the ride.
 
 It has three levels of detail (*Settings → View → Detail*, in 3D):
 
@@ -322,6 +325,49 @@ of the time (measured on the worlds here: the water takes longest in
 Zeeland, the houses in Nijmegen). Between two words the bar creeps on
 towards the stage's end, never to it. Built: full, "Klaar", and gone.
 
+## The season, the light and the weather (`web/js/engine/sky.js`)
+
+With the route the host picks the season, the time of day and the weather
+(the plan's `sky`, [docs/server.md](server.md)); unless chosen, the season
+of today where the route lies, by day, clear. All of it is worked out once,
+at the start, and costs nothing a frame:
+
+- **In the colours, by the build**: the light of each face comes from where
+  the sun stands (`lightOf`): south-west by day in the northern half of the
+  earth and north-west in the southern, lower in winter (18°) than in summer
+  (49°); low in the east in the morning, in the west in the evening. Flat
+  ground is brought near the light of a summer's day (to the power 0.6), so
+  only the slopes show the low sun. Under a grey sky the light comes from
+  nearly above, with more of it in the shade. The ground, the fields and the
+  leaves are the season's (`seasonColours`): fresh green and a field of
+  rapeseed in spring, fruit trees in blossom; stubble, ploughed land and
+  turning leaves in autumn; dull grass, bare fields and bare woods in
+  winter. In the mountains the woods are mostly fir and keep their green.
+  Snow lies from its line up (`snowLine`): from 1200 m in the Alps in
+  winter, 1800 m in spring, 2650 m in summer; on the land, the roofs and a
+  little on the firs, never on the road nor on a face too steep for it. How
+  much of a season there is goes by the latitude (`seasonal`): none in the
+  tropics, all of it beyond 40°. In the rain the road, its verge and its
+  lines are darker: wet.
+- **In a few numbers set once**: the sky from the top to the horizon, the
+  haze far off, how far one sees (fog 240 m, rain 1.6 km, clouds 9 km, or
+  the world's own), the colour of the light (warm in the evening, darker in
+  the rain) and how much colour stays under a grey sky. The shaders multiply
+  and mix with them.
+- **Bare trees**: in winter what loses its leaves (all but the pines and
+  firs) has its boughs drawn, out into a crown of twigs of which the shader
+  leaves half the pixels out, in a fixed pattern of 4 × 4, so what lies
+  behind shows through.
+- **Rain** falls as streaks over the picture, drawn with the riders on the
+  2D canvas.
+
+The drawn road (`view/world.js`) has the same sky, light and season in its
+own colours (`palette`), bare oaks and poplars in winter and no cows then,
+snow over its snow line, fog that thickens towards the horizon and fades
+what stands in it by how far it is, and the same rain. Street view shows the
+photos as they are. Night is not among the times: a world lit by street
+lamps alone is not cheap to draw well.
+
 ## Drawing it (`web/js/view/world3d.js`)
 
 The picture fills the screen, edge to edge; the riders' row, the numbers,
@@ -332,7 +378,8 @@ screen. The drawn road does the same.
 
 One WebGL2 canvas, under the drawn world's 2D canvas. The riders, the signs
 and the names go on the 2D canvas as before, with the same rider; a rider in
-a bend is drawn from the side.
+a bend is drawn from the side. In street view it waits, hidden, under a
+photo, for where there is none; over a photo only the riders are drawn.
 The signs stand on the verge, in front of any wall: drawn over the
 picture, a sign behind a wall seems to stand on it. A hairpin's board is on
 the side of the bend from which it is seen most, and nearest the middle of

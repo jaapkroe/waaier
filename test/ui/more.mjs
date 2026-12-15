@@ -64,14 +64,13 @@ try {
   for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape');
   await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).waitFor();
   assert.equal(await a.page.locator('dialog[open]').count(), 1, 'back on the first questions');
-  // Street photos only for who switches them on: on here, for the GPX below.
-  const photos = a.page.getByRole('switch', { name: /^Straatfoto’s/ });
-  assert.equal(await photos.getAttribute('aria-checked'), 'false');
-  await photos.click();
+  // No street photos asked for here: they are a choice of the picture, with the route.
+  assert.equal(await a.page.getByRole('switch', { name: /^Straatfoto’s/ }).count(), 0);
   await a.page.getByRole('radio', { name: /^Ik weet mijn FTP/ }).click();
   await a.page.getByRole('button', { name: 'FTP: meer' }).click();
   const m = await mine();
-  assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr, m.street], [61, 'fit', 205, 40, 0, 'open']);
+  assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr], [61, 'fit', 205, 40, 0]);
+  await a.page.evaluate(() => localStorage.setItem('waaier.view', '"street"'));
   await a.page.getByRole('button', { name: 'Verder' }).click();
   const code = (await a.page.textContent('.code')).trim();
   await demo(a.page);
@@ -80,7 +79,7 @@ try {
   await until('the route', () => peek(a.page, '(app, net) => net.route?.name === "Mijn rondje" && net.room.plan.route === "gpx"'));
   await a.page.getByRole('button', { name: /Start de rit/ }).click();
   await until('riding', () => peek(a.page, '(app) => app.session.ride.d > 90'), 40000);
-  const c = await rider(b, 'Laat', { ftp: 200, street: 'open' }, { path: code });
+  const c = await rider(b, 'Laat', { ftp: 200, street: 'open' }, { path: code, set: { view: 'street' } });
   all.push(c);
   await demo(c.page);
   await until('the late one is in the group, on the same road', () => peek(c.page, '(app) => app.session?.route.name === "Mijn rondje" && app.session.others.length === 1 && Math.abs(app.session.ride.d - app.session.others[0].d) < 15'));
@@ -148,10 +147,9 @@ try {
   await sleep(300);
   assert.equal(await o.page.getByRole('dialog').count(), 0, 'asked once');
   await o.page.getByRole('button', { name: /^Oud/ }).click();
-  assert.equal(await o.page.getByRole('radio', { name: 'Uit', exact: true }).getAttribute('aria-checked'), 'true');
-  await o.page.getByText('Hiervoor gaat er niets naar een ander.').waitFor();
-  await o.page.getByRole('radio', { name: 'Open foto’s' }).click();
-  await o.page.getByText(/Mapillary en Panoramax krijgen dan je IP-adres/).waitFor();
+  assert.equal(await o.page.getByRole('radio', { name: '3D', exact: true }).getAttribute('aria-checked'), 'true');
+  await o.page.getByRole('radio', { name: 'Straatbeeld' }).click();
+  await o.page.getByText(/Ze krijgen je IP-adres en de stukken route die je rijdt/).waitFor();
   await o.page.keyboard.press('Escape');
   // What goes where, in the help, says all of it: the call, the threshold,
   // the numbers after a group ride, and the photos, whether chosen or not.
@@ -160,10 +158,10 @@ try {
   await o.page.getByText(/de STUN-server \(stun\.nextcloud\.com, stun\.linphone\.org\) ook/).waitFor();
   await o.page.getByText(/^Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag/).waitFor();
   await o.page.getByText(/^Na een rit in een groep krijgt de groep je rit in een paar getallen/).waitFor();
-  await o.page.getByText(/^Straatfoto’s, als je ze kiest bij Straatbeeld: .* Ze staan aan\.$/).waitFor();
-  assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).street), 'open');
+  await o.page.getByText(/^Straatfoto’s, als je bij Wereld Straatbeeld kiest: .* Ze staan aan\.$/).waitFor();
+  assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.view'))), 'street');
   await o.page.keyboard.press('Escape'); await o.page.keyboard.press('Escape');
-  console.log('ok  street photos: who had them unasked is asked once; in the settings off or open photos; the help says what goes where');
+  console.log('ok  street photos: who had them unasked is asked once; in the settings 2D, 3D or street view; the help says what goes where');
 
   const s = await rider(b, 'Solo', { ftp: 250 });
   all.push(s);
