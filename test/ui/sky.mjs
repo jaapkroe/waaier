@@ -22,8 +22,14 @@ try {
   await solo.getByRole('button', { name: /^Posbank/ }).click();
   const routes = page.getByRole('dialog', { name: 'Kies een route' });
   assert.equal(await routes.getByRole('radio', { name: 'Europa' }).getAttribute('aria-checked'), 'true', 'where the chosen one lies');
-  await routes.getByRole('heading', { name: 'Nederland' }).waitFor();
-  await routes.getByRole('heading', { name: 'Frankrijk' }).waitFor();
+  // Nine countries: the chosen one's open, the others each a line of its routes, open on a tap.
+  const land = n => routes.getByRole('button', { name: new RegExp(`^${n} `) });
+  assert.equal(await land('Nederland').getAttribute('aria-expanded'), 'true', 'the country of the chosen one open');
+  assert.equal(await land('Frankrijk').getAttribute('aria-expanded'), 'false');
+  assert.match(await land('Frankrijk').textContent(), /4 routes: Alpe d’Huez, Ballon d’Alsace, Mont Ventoux, Trouée d’Arenberg$/);
+  assert.equal(await routes.locator('.land-head').count(), 9, 'the routes of nine countries');
+  await land('Frankrijk').click();
+  await routes.getByRole('button', { name: /^Mont Ventoux/ }).waitFor();
   const chosen = routes.locator('[aria-current=true]');
   assert.equal(await chosen.count(), 1);
   assert.match(await chosen.textContent(), /^Posbank.*Gekozen\./);
@@ -94,8 +100,12 @@ try {
   await token.fill('MLY|1234567890|0123456789abcdef0123456789abcdef');
   await settings.getByRole('button', { name: 'Bewaar' }).click();
   await settings.getByText(/Je eigen Mapillary-token staat erin/).waitFor();
-  await settings.getByText(/Met een eigen Mapillary-token weet Mapillary ook dat jij het bent/).waitFor();
   await c.page.keyboard.press('Escape');
+  // What goes where, in the help, says so too.
+  await c.page.getByRole('button', { name: 'Hulp en uitleg' }).click();
+  await c.page.getByRole('button', { name: /^Wat gaat waarheen/ }).click();
+  await c.page.getByText(/Met een eigen Mapillary-token weet Mapillary ook dat jij het bent\. Ze staan aan\.$/).waitFor();
+  await c.page.keyboard.press('Escape'); await c.page.keyboard.press('Escape');
   await demo(c.page);
   await c.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await c.page.getByRole('button', { name: 'Start', exact: true }).click();
