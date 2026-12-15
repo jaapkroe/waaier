@@ -1,6 +1,6 @@
-// Waaier's server: the web app, the rooms people ride in, the parts of
-// Strava that need a secret, rides passed on to Endurain and intervals.icu,
-// and the tiles of the map under a ride. Rooms live in memory; there are no
+// Waaier's server: the web app, the rooms people ride in, rides passed on
+// to Strava, Endurain and intervals.icu with each rider's own keys, and the
+// tiles of the map under a ride. Rooms live in memory; there are no
 // accounts. With -games, the rides of groups go into a game log that
 // jannie's admin reads; without it nothing of a ride is kept. docs/server.md
 // has the protocol and the log.
@@ -92,25 +92,21 @@ func main() {
 
 // config is what the environment sets; everything is optional.
 type config struct {
-	StravaID, StravaSecret string         // STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET
-	Photos                 bool           // STREET_PHOTOS: open street photos offered, unless off
-	Mapillary              string         // MAPILLARY_TOKEN: street photos, a free token
-	Google                 string         // GOOGLE_MAPS_KEY: Google Street View, for who picks it
-	TurnURL, TurnSecret    string         // TURN_URL, TURN_SECRET: coturn's static-auth-secret
-	Stun                   []string       // STUN_URLS, see stuns
-	Proxies                []netip.Prefix // TRUSTED_PROXIES, see proxies
-	Origins                []string       // ORIGINS: other sites that may connect, comma-separated
-	Endurain               string         // ENDURAIN_URL: the Endurain rides may be sent to
-	EndurainOpen           bool           // ENDURAIN_OPEN: a rider may name an Endurain of their own
-	Intervals              bool           // INTERVALS_ICU: rides to intervals.icu, unless off
-	IOSApp                 string         // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
-	Riders                 int            // MAX_RIDERS: riders to a room, see riders
-	Clubs                  []clubConf     // CLUBS: club rooms there from the start, see clubs
-	NoOpen                 bool           // OPEN_RIDES=off: no group is on the list of open rides
-	TileURL                string         // TILE_URL: the map's tiles, CyclOSM's when not set; "" with TILES=off: none
-	TileCredit             string         // TILE_CREDIT: the name of their source, beside OpenStreetMap's
-	TileDir                string         // TILE_DIR: where they are kept
-	TileMB                 int64          // TILE_CACHE_MB: how much of them, at most
+	Photos              bool           // STREET_PHOTOS: open street photos offered, unless off
+	Mapillary           string         // MAPILLARY_TOKEN: street photos, a free token
+	Google              string         // GOOGLE_MAPS_KEY: Google Street View, for who picks it
+	TurnURL, TurnSecret string         // TURN_URL, TURN_SECRET: coturn's static-auth-secret
+	Stun                []string       // STUN_URLS, see stuns
+	Proxies             []netip.Prefix // TRUSTED_PROXIES, see proxies
+	Origins             []string       // ORIGINS: other sites that may connect, comma-separated
+	IOSApp              string         // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
+	Riders              int            // MAX_RIDERS: riders to a room, see riders
+	Clubs               []clubConf     // CLUBS: club rooms there from the start, see clubs
+	NoOpen              bool           // OPEN_RIDES=off: no group is on the list of open rides
+	TileURL             string         // TILE_URL: the map's tiles, CyclOSM's when not set; "" with TILES=off: none
+	TileCredit          string         // TILE_CREDIT: the name of their source, beside OpenStreetMap's
+	TileDir             string         // TILE_DIR: where they are kept
+	TileMB              int64          // TILE_CACHE_MB: how much of them, at most
 }
 
 // clubConf is a club's room of CLUBS: its name, its ride each week, and
@@ -123,12 +119,10 @@ type clubConf struct {
 
 func fromEnv() config {
 	c := config{
-		StravaID: os.Getenv("STRAVA_CLIENT_ID"), StravaSecret: os.Getenv("STRAVA_CLIENT_SECRET"),
 		Photos:    !off(os.Getenv("STREET_PHOTOS")),
 		Mapillary: os.Getenv("MAPILLARY_TOKEN"), Google: os.Getenv("GOOGLE_MAPS_KEY"),
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
-		Endurain: address(os.Getenv("ENDURAIN_URL")), IOSApp: address(os.Getenv("IOS_APP_URL")),
-		EndurainOpen: on(os.Getenv("ENDURAIN_OPEN")), Intervals: !off(os.Getenv("INTERVALS_ICU")),
+		IOSApp: address(os.Getenv("IOS_APP_URL")),
 		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")),
 		NoOpen:  off(os.Getenv("OPEN_RIDES")),
 		TileURL: tileSource(os.Getenv("TILES"), os.Getenv("TILE_URL")), TileDir: tileDir(os.Getenv("TILE_DIR")), TileMB: tileSize(os.Getenv("TILE_CACHE_MB")),
@@ -137,9 +131,6 @@ func fromEnv() config {
 	// TILE_CREDIT does not say whose it is.
 	if c.TileCredit = strings.TrimSpace(os.Getenv("TILE_CREDIT")); c.TileCredit == "" && c.TileURL == cyclosm {
 		c.TileCredit = "CyclOSM"
-	}
-	if os.Getenv("ENDURAIN_URL") != "" && c.Endurain == "" {
-		log.Printf("ENDURAIN_URL is not an http(s) address; Endurain is off")
 	}
 	if o := os.Getenv("ORIGINS"); o != "" {
 		c.Origins = strings.Split(o, ",")
@@ -155,15 +146,6 @@ func fromEnv() config {
 func off(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "off", "0", "false", "no":
-		return true
-	}
-	return false
-}
-
-// on: a switch set to yes.
-func on(v string) bool {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "on", "1", "true", "yes":
 		return true
 	}
 	return false
@@ -303,23 +285,21 @@ func routes(h *hub, web fs.FS) http.Handler {
 		if h.cfg.Photos {
 			mapillary = h.cfg.Mapillary
 		}
-		writeJSON(w, map[string]any{"strava": h.cfg.StravaID != "" && h.cfg.StravaSecret != "", "photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
-			"stun": h.cfg.Stun, "endurain": h.cfg.Endurain, "ownEndurain": h.cfg.EndurainOpen, "intervals": h.cfg.Intervals, "ios": h.cfg.IOSApp, "version": version,
+		writeJSON(w, map[string]any{"photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
+			"stun": h.cfg.Stun, "ios": h.cfg.IOSApp, "version": version,
 			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil,
 			"tiles": tl.about()})
 	})
 	// The open rides, for everyone's home screen.
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })
 	up := newGate(h.clientIP) // the uploads of all three, counted together
-	st := newStrava(h.cfg)
+	st := newStrava()
 	st.up, st.who, st.ask, st.sent = up, h.clientIP, relayLimit(), relayLimit()
 	st.routes(mux)
-	en := &endurain{base: h.cfg.Endurain, open: h.cfg.EndurainOpen, out: outward(), who: h.clientIP, up: up}
+	en := &endurain{out: outward(), who: h.clientIP, up: up}
 	en.routes(mux)
 	iv := &intervals{base: "https://intervals.icu", up: up, who: h.clientIP, ask: relayLimit()}
-	if h.cfg.Intervals {
-		iv.routes(mux)
-	}
+	iv.routes(mux)
 	h.also = append(h.also, en.tidy, st.ask.tidy, st.sent.tidy, iv.ask.tidy, func(time.Time) { st.tidy() }) // the allowances of the relays, and what Strava was sent
 	if tl != nil {
 		tl.routes(mux)

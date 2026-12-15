@@ -95,24 +95,28 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   after a ramp test, or after a ride whose best 20 minutes say it is higher.
   In My rides: time, distance and work by week and by month, fitness, fatigue
   and form over the weeks, your FTP over time, and your records of power and
-  of each road. To Strava, intervals.icu or your own Endurain, with a tap or,
-  when you switch it on, by itself after each ride (a ride on the demo
-  trainer only with a tap; another's GPX route goes along without its places
-  or name). Strava
-  and intervals.icu get a few lines about it (the route or workout, how many
-  rode along, the place in a race, the power and the TSS, and whether the FTP
-  is estimated); Endurain gets its name only, as a key
-  that may only upload cannot add more. Or as a FIT file that you put on
-  Strava or import at Garmin Connect yourself (Garmin has no other way in: a
-  ride that counts for the training load comes only through Garmin's partner
-  API, which a server anyone can run cannot use). Today's bike workout on
-  your intervals.icu calendar is ready to ride; a run or a swim there stays
-  out. Rides stay on your device: keep them all in one file and put it back
-  on another device, where they join the rides there, none twice; or take
-  them all out as FIT files.
-- **Three looks**, a tap on the home screen: colour (to start with): the
-  cream, celeste, yellow and red of old racing jerseys, with the champion's
-  bands; dark; or light. A look you chose stays.
+  of each road. Rides stay on your device: keep them all in one file and put
+  it back on another device, where they join the rides there, none twice; or
+  take them all out as FIT files.
+- **Koppelen**, on the home screen: each rider links their own Strava (with a
+  Strava API app of their own), intervals.icu and Endurain (their own, on the
+  internet), and a ride goes there with a tap or, when you switch it on, by
+  itself after each ride (a ride on the demo trainer only with a tap;
+  another's GPX route goes along without its places or name). Strava and
+  intervals.icu get a few lines about it (the route or workout, how many rode
+  along, the place in a race, the power and the TSS, and whether the FTP is
+  estimated); Endurain gets its name only, as a key that may only upload
+  cannot add more. Today's bike workout on your intervals.icu calendar is
+  ready to ride; a run or a swim there stays out. Or a FIT file that you put
+  on Strava or import at Garmin Connect yourself. Garmin has no other way in,
+  and a ride imported there does not count for the training load: Koppelen
+  says so, and once before the first ride a short note, to record the ride on
+  the Garmin watch too when it should count.
+- **Help**, the ? on the home screen: what the words mean, how a trainer
+  connects, the iPhone app step by step, where your rides go, and who sees
+  what. Beside it the other language (Nederlands, English), a tap away.
+- **In colour**: the cream, celeste, yellow and red of old racing jerseys,
+  with the champion's bands.
 - **A log of the group rides** for [jannie](https://github.com/jaapkroe/jannie)'s
   admin, when the server is started with `-games`: who rode, and how far
   ([the format](docs/server.md#game-log), [what it keeps](docs/privacy.md)).
@@ -155,7 +159,7 @@ rode, four weeks each and not who asked (in `/cache`, a volume), and with
 `-games` a log of the rides of groups: of each who rode the name, address
 and browser and how far, for twelve months ([the format](docs/server.md#game-log)).
 The podman unit sets it, for jannie's admin; without it nothing of the sort
-is kept, and the settings tell each rider which it is. In front of it goes
+is kept, and the help tells each rider which it is. In front of it goes
 a reverse proxy with https and websockets.
 
 **The image.** The `image` workflow puts it on the GitHub Container Registry,
@@ -194,19 +198,21 @@ ghcr.io, its `image:` line can take its place.
     cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
     docker compose -f deploy/compose.yaml up -d --build
 
-**Settings.** Street photos, Strava, Endurain (yours, and with
-`ENDURAIN_OPEN=1` each rider's own, which makes the server a narrow relay:
-[docs/server.md](docs/server.md)), intervals.icu (on unless
-`INTERVALS_ICU=off`), the map's tiles (CyclOSM unless `TILE_URL` names
-another source, off with `TILES=off`), TURN, STUN, Google and the rest are
-optional, in `~/.config/waaier.env` ([the example](deploy/waaier.env.example)).
-With podman, the Strava and TURN secrets are podman secrets ([the
-unit](deploy/waaier.container)); with compose they go in the env file.
+**Settings.** Street photos, the map's tiles (CyclOSM unless `TILE_URL`
+names another source, off with `TILES=off`), TURN, STUN, Google and the
+rest are optional, in `~/.config/waaier.env` ([the
+example](deploy/waaier.env.example)). With podman, the TURN secret is a
+podman secret ([the unit](deploy/waaier.container)); with compose it goes in
+the env file. Strava, intervals.icu and Endurain are not among them: each
+rider links their own in the app, and the server passes on what they bring
+along. For Endurain that makes every server a narrow relay, to https hosts
+on the internet only ([docs/server.md](docs/server.md)).
 `ORIGINS` is only needed when the app is served from another address than
 the server's, or the proxy changes the Host header. Linking Strava needs the
 proxy to pass the Host header on, as the nginx example below does: the
-server makes Strava's return address of it, and with a Host of 127.0.0.1 it
-would be http, with a cookie that is not Secure. Who sees what:
+server makes Strava's return address of it (the Authorization Callback
+Domain of each rider's Strava app is this host), and with a Host of
+127.0.0.1 it would be http. Who sees what:
 [the server](docs/server.md), and [an example privacy statement](docs/privacy.md),
 in Dutch and English, to adapt and put online. For the map after a ride the
 server asks the tile host for the tiles of where you rode, without your

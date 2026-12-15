@@ -33,8 +33,6 @@ const PATHS = {
   share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', flag: 'M6 21V4h11l-2 4 2 4H6',
   link: 'M9 15l6-6M8 11l-2 2a3.500 3.500 0 0 0 5 5l2-2M16 13l2-2a3.500 3.500 0 0 0-5-5l-2 2', check: 'M5 13l4 4L19 7', list: 'M5 6h14M5 12h14M5 18h14',
   edit: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3', bars: 'M5 19v-6M10 19V6M15 19v-9M20 19v-4',
-  sun: 'M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-  moon: 'M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z', jersey: 'M9 3.5L3.5 6.5l2 4.5 2.5-1v10.5h8V10l2.5 1 2-4.5L15 3.5a3 3 0 0 1-6 0z',
   target: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', download: 'M12 4v11M8 11l4 4 4-4M5 20h14',
   ask: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.6 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.4M12 17v.1',
   chat: 'M4 5h16v11H10l-5 4v-4H4z', thumb: 'M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2l-2 6a2 2 0 0 1-2 2H7',
@@ -136,24 +134,13 @@ export function toggle(label, hint, on, set, beside) {
   return beside ? h('div', { class: 'beside' }, el, beside) : el;
 }
 
-// The look of the screens: colour (retro: the colours of old racing bikes),
-// to start with; dark; or light. On <html>, for the CSS. With a name: chosen,
-// and kept: who chose one keeps it.
-export const THEMES = { retro: ['jersey', () => T('Kleur', 'Colour')], dark: ['moon', () => T('Donker', 'Dark')], light: ['sun', () => T('Licht', 'Light')] };
-export function theme(set) {
-  if (set) store.set('theme', set);
-  const t = THEMES[store.get('theme')] ? store.get('theme') : 'retro';
-  document.documentElement.dataset.theme = t;
-  return t;
-}
-
 export const JERSEYS = ['#1f6feb', '#f08a24', '#1e9e6a', '#d6408a', '#7a4fd0', '#0f93a3', '#d9372c', '#8a5a2b'];
 // White or black, whichever reads on a colour: white when it reaches 4.5:1.
 export function inkOn(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5 ? '#fff' : '#000';
 }
-// The power zones' colours: variables of the looks (app.css), for a style.
+// The power zones' colours: variables of the look (app.css), for a style.
 export const ZONES = ['', ...[1, 2, 3, 4, 5, 6, 7].map(z => `var(--z${z})`)];
 
 export const fmt = {

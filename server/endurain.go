@@ -13,20 +13,17 @@ import (
 	"time"
 )
 
-// endurain passes rides on to the Endurain at ENDURAIN_URL, or, with
-// ENDURAIN_OPEN, to one a rider names. Endurain lets no browser from another
-// site send its key, so the file goes through here. Each rider's API key, and
-// the address of their own, stay on their phone and only travel along with a
-// request; this server keeps nothing.
+// endurain passes rides on to the Endurain a rider names, their own, on the
+// internet. Endurain lets no browser from another site send its key, so the
+// file goes through here. Each rider's API key, and the address of their
+// Endurain, stay on their phone and only travel along with a request; this
+// server keeps nothing.
 type endurain struct {
-	base string                     // https://endurain.example.org, without a slash at the end; "" for none
-	open bool                       // a rider may name their own, in the X-Endurain header
-	out  *http.Client               // to a rider's own: see outward
-	who  func(*http.Request) string // the address asking (clientIP), for the limits on a rider's own
-	up   *gate                      // uploads under way
+	out *http.Client               // to a rider's Endurain: see outward
+	who func(*http.Request) string // the address asking (clientIP), for the limits
+	up  *gate                      // uploads under way
 
-	mine *limit // requests to a rider's own, of one address and of everyone
-	ours *limit // ... and to the server's own: it too is asked with any key of the right form
+	mine *limit // requests to a rider's Endurain, of one address and of everyone
 }
 
 // An Endurain a rider names makes this server ask a host it does not know:
@@ -45,8 +42,8 @@ var (
 	rideID      = regexp.MustCompile(`^[0-9]{1,16}$`)
 )
 
-// address checks an address from the environment (ENDURAIN_URL,
-// IOS_APP_URL): https, or http, and a host. "" turns it off.
+// address checks an address from the environment (IOS_APP_URL): https, or
+// http, and a host. "" turns it off.
 func address(v string) string {
 	u, err := url.Parse(strings.TrimRight(strings.TrimSpace(v), "/"))
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.User != nil {
@@ -128,10 +125,6 @@ func guard(_, address string, _ syscall.RawConn) error {
 	return nil
 }
 
-// toOurs reaches the server's own Endurain (ENDURAIN_URL): as upstream, but
-// a redirect is not followed, as it would take the rider's key along.
-var toOurs = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-
 // outward reaches a rider's own Endurain: public addresses on port 443 only,
 // through no proxy (that would be the address checked), no redirect followed,
 // and within set times.
@@ -146,8 +139,8 @@ func outward() *http.Client {
 }
 
 func (e *endurain) routes(mux *http.ServeMux) {
-	if e.base == "" && !e.open {
-		return
+	if e.out == nil {
+		e.out = outward()
 	}
 	if e.who == nil {
 		e.who = peer
@@ -180,8 +173,8 @@ func (e *endurain) upload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not a FIT file", http.StatusBadRequest)
 		return
 	}
-	if v := r.Header.Get("X-Endurain"); v == "" && e.base == "" || v != "" && (!e.open || own(v) == "") {
-		http.Error(w, "no such Endurain here", http.StatusBadRequest)
+	if own(r.Header.Get("X-Endurain")) == "" {
+		http.Error(w, "not an https address", http.StatusBadRequest)
 		return
 	}
 	leave := e.up.enter(w, r)
@@ -211,33 +204,17 @@ func (e *endurain) pass(w http.ResponseWriter, r *http.Request, method, path, ki
 		http.Error(w, "no key", http.StatusUnauthorized)
 		return
 	}
-	base, client := e.base, upstream
-	if v := r.Header.Get("X-Endurain"); v != "" {
-		// 400 says the address will not do: for the key, 401 and 403.
-		if !e.open {
-			http.Error(w, "no Endurain of your own here", http.StatusBadRequest)
-			return
-		}
-		if base, client = own(v), e.out; base == "" {
-			http.Error(w, "not an https address", http.StatusBadRequest)
-			return
-		}
-		done := e.mine.let(w, e.who(r))
-		if done == nil {
-			return
-		}
-		defer done()
-	} else if base == "" {
-		http.Error(w, "no Endurain", http.StatusNotFound)
+	// 400 says the address will not do: for the key, 401 and 403.
+	base := own(r.Header.Get("X-Endurain"))
+	if base == "" {
+		http.Error(w, "not an https address", http.StatusBadRequest)
 		return
-	} else {
-		client = toOurs // the key goes to no other host
-		done := e.ours.let(w, e.who(r))
-		if done == nil {
-			return
-		}
-		defer done()
 	}
+	done := e.mine.let(w, e.who(r))
+	if done == nil {
+		return
+	}
+	defer done()
 	req := request(r, method, base+path, body)
 	req.Header.Set("X-API-Key", key)
 	req.Header.Set("Accept", "application/json")
@@ -247,7 +224,7 @@ func (e *endurain) pass(w http.ResponseWriter, r *http.Request, method, path, ki
 	if once != "" {
 		req.Header.Set("Idempotency-Key", once)
 	}
-	res, err := client.Do(req)
+	res, err := e.out.Do(req)
 	if errors.Is(err, errNotPublic) {
 		http.Error(w, "not a public address", http.StatusBadRequest)
 		return
@@ -269,15 +246,11 @@ func (e *endurain) pass(w http.ResponseWriter, r *http.Request, method, path, ki
 func (e *endurain) tidy(now time.Time) {
 	e.limits()
 	e.mine.tidy(now)
-	e.ours.tidy(now)
 }
 
-// limits: what a rider's own Endurain and the server's own may be asked.
+// limits: what a rider's Endurain may be asked.
 func (e *endurain) limits() {
 	if e.mine == nil {
 		e.mine = &limit{burst: ownBurst, every: ownEvery, busy: ownBusy, busyIP: ownIP}
-	}
-	if e.ours == nil {
-		e.ours = relayLimit()
 	}
 }

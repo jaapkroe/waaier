@@ -111,9 +111,9 @@ func TestIntervals(t *testing.T) {
 	}
 }
 
-// A rider's own Endurain: only an https name on port 443, and only where the
-// server allows it; it must lead to an address on the internet, checked as
-// it is dialled; a redirect is not followed.
+// A rider's own Endurain: only an https name on port 443; it must lead to
+// an address on the internet, checked as it is dialled; a redirect is not
+// followed.
 func TestOwnEndurain(t *testing.T) {
 	for v, want := range map[string]string{
 		"https://endurain.example.org":      "https://endurain.example.org",
@@ -178,14 +178,7 @@ func TestOwnEndurain(t *testing.T) {
 	}))
 	defer fake.Close()
 	// Here every name leads to the fake Endurain, as if it were on the internet.
-	to, _ := url.Parse(fake.URL)
-	out := outward()
-	out.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
-		r = r.Clone(r.Context())
-		r.Host = r.URL.Host
-		r.URL.Scheme, r.URL.Host = "http", to.Host
-		return http.DefaultTransport.RoundTrip(r)
-	})
+	out := toFake(fake)
 	ask := func(e *endurain, at, k string) int {
 		mux := http.NewServeMux()
 		e.routes(mux)
@@ -202,18 +195,16 @@ func TestOwnEndurain(t *testing.T) {
 		}
 		return res.StatusCode
 	}
-	closed := &endurain{base: "https://ours.example.org", out: out}
-	open := &endurain{open: true, out: out}
+	open := &endurain{out: out}
 	for _, c := range []struct {
 		e      *endurain
 		at, k  string
 		status int
 	}{
-		{closed, "https://mine.example.org", key, 400},
 		{open, "http://mine.example.org", key, 400},
 		{open, "https://mine.example.org:8080", key, 400},
 		{open, "https://mine.example.org", "endurain_nope", 401},
-		{open, "", key, 404},
+		{open, "", key, 400},
 		{open, "https://mine.example.org", key, 200},
 		{open, "https://mine.example.org", "endurain_" + strings.Repeat("r", 43), 302},
 	} {
@@ -228,16 +219,10 @@ func TestOwnEndurain(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("Endurain got\n%s", strings.Join(got, "\n"))
 	}
-	// Nowhere to send to: no routes at all.
-	if s := ask(&endurain{out: out}, "https://mine.example.org", key); s != 404 {
-		t.Errorf("no Endurain, yet %d", s)
-	}
-
 	// Asked too often from one address, or an IPv6 /64, or with too many
-	// under way: 429, and the Endurain is not asked. The server's own
-	// Endurain is counted apart.
+	// under way: 429, and the Endurain is not asked.
 	from := "198.51.100.7"
-	lim := &endurain{base: fake.URL, open: true, out: out, who: func(*http.Request) string { return from }}
+	lim := &endurain{out: out, who: func(*http.Request) string { return from }}
 	tooMany := func(why string) {
 		t.Helper()
 		n := len(got)
@@ -251,9 +236,6 @@ func TestOwnEndurain(t *testing.T) {
 		}
 	}
 	tooMany("one address")
-	if s := ask(lim, "", key); s != 200 {
-		t.Errorf("the server's own Endurain: %d", s)
-	}
 	for i := 0; i < ownBurst; i++ {
 		from = fmt.Sprintf("2001:db8:1:2::%x", i+1)
 		if s := ask(lim, "https://mine.example.org", key); s != 200 {
@@ -289,18 +271,6 @@ func TestOwnEndurain(t *testing.T) {
 	if len(lim.mine.left) != 0 {
 		t.Errorf("kept: %v", lim.mine.left)
 	}
-	// The server's own is asked with any key of the right form: counted
-	// too, more freely.
-	from = "198.51.100.9"
-	for i := range int(lim.ours.burst) {
-		if s := ask(lim, "", key); s != 200 {
-			t.Fatalf("request %d to the server's own: %d", i, s)
-		}
-	}
-	if n := len(got); ask(lim, "", key) != 429 || len(got) != n {
-		t.Errorf("the server's own Endurain, asked without end")
-	}
-
 	// This machine's own networks are not the internet to it: its public
 	// address, a home network of global IPv6 addresses. Not known: refused.
 	defer func(f func() ([]net.Addr, error)) { local = f }(local)
@@ -324,30 +294,27 @@ type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-// The switches, and what the app is told of them.
-func TestExportConfig(t *testing.T) {
-	t.Setenv("ENDURAIN_OPEN", "1")
-	t.Setenv("INTERVALS_ICU", "off")
-	if c := fromEnv(); !c.EndurainOpen || c.Intervals {
-		t.Errorf("ENDURAIN_OPEN, INTERVALS_ICU: %+v", c)
+// Every server passes rides on to Strava, intervals.icu and a rider's own
+// Endurain, with what each rider brings along: the environment has no
+// switch for them, and the app is told nothing of them.
+func TestConnectionsAreTheRiders(t *testing.T) {
+	for _, k := range []string{"STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET", "ENDURAIN_URL", "ENDURAIN_OPEN", "INTERVALS_ICU"} {
+		t.Setenv(k, "off")
 	}
-	t.Setenv("ENDURAIN_OPEN", "")
-	t.Setenv("INTERVALS_ICU", "")
-	if c := fromEnv(); c.EndurainOpen || !c.Intervals {
-		t.Errorf("by default: %+v", c)
+	s := httptest.NewServer(routes(newHub(fromEnv()), fstest.MapFS{"index.html": {Data: []byte("the app")}}))
+	defer s.Close()
+	res, _ := http.Get(s.URL + "/api/config")
+	var c map[string]any
+	json.NewDecoder(res.Body).Decode(&c)
+	for _, k := range []string{"strava", "endurain", "ownEndurain", "intervals"} {
+		if _, ok := c[k]; ok {
+			t.Errorf("the app is told %s", k)
+		}
 	}
-	for _, intervals := range []bool{true, false} {
-		s := httptest.NewServer(routes(newHub(config{EndurainOpen: true, Intervals: intervals}), fstest.MapFS{"index.html": {Data: []byte("the app")}}))
-		var c struct {
-			OwnEndurain, Intervals bool
+	for path, want := range map[string]int{"/api/intervals/check": 401, "/api/endurain/check": 401, "/api/strava/start?c=1": 400} {
+		if res, err := http.Get(s.URL + path); err != nil || res.StatusCode != want {
+			t.Errorf("%s: %v %v", path, res.StatusCode, err)
 		}
-		res, _ := http.Get(s.URL + "/api/config")
-		json.NewDecoder(res.Body).Decode(&c)
-		check, _ := http.Get(s.URL + "/api/intervals/check")
-		if !c.OwnEndurain || c.Intervals != intervals || (check.StatusCode == 404) == intervals {
-			t.Errorf("config %+v, check %d", c, check.StatusCode)
-		}
-		s.Close()
 	}
 }
 
@@ -361,7 +328,7 @@ func TestStravaDescription(t *testing.T) {
 		w.Write([]byte(`{"id":9}`))
 	}))
 	defer fake.Close()
-	st := newStrava(config{StravaID: "1", StravaSecret: "shh"})
+	st := newStrava()
 	st.base = fake.URL
 	mux := http.NewServeMux()
 	st.routes(mux)

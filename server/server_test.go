@@ -2,14 +2,11 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
-	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -553,18 +550,27 @@ func TestARoomsAddressIsTheApp(t *testing.T) {
 	}
 }
 
-// Strava played by a small server: connect, pick up the tokens once, upload.
+// Strava played by a small server: linked with the rider's own app, the
+// code back to the browser, made into tokens with the app's secret,
+// refreshed, an upload. Nothing waits here, and no cookie is set.
 func TestStrava(t *testing.T) {
 	var got []string
+	secret, code, refresh := strings.Repeat("5e", 20), strings.Repeat("c0de", 10), strings.Repeat("0f", 20)
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		got = append(got, r.Method+" "+r.URL.Path+" "+r.Header.Get("Authorization"))
 		switch r.URL.Path {
 		case "/oauth/token":
-			if v, _ := url.ParseQuery(string(b)); v.Get("client_secret") != "shh" {
-				t.Error("no secret")
+			v, _ := url.ParseQuery(string(b))
+			if v.Get("client_id") != "12345" || v.Get("client_secret") != secret {
+				w.WriteHeader(401)
+				w.Write([]byte(`{"message":"Bad Request"}`))
+				return
 			}
-			w.Write([]byte(`{"access_token":"A","refresh_token":"R","expires_at":5,"athlete":{"id":1}}`))
+			if v.Get("code") != code && v.Get("refresh_token") != refresh {
+				t.Errorf("token %v", v)
+			}
+			w.Write([]byte(`{"access_token":"A","refresh_token":"R","expires_at":5,"athlete":{"id":1,"firstname":"Ina"}}`))
 		case "/api/v3/uploads":
 			if !strings.Contains(string(b), "waaier-77") || !strings.Contains(string(b), ".FIT") {
 				t.Errorf("upload %q", b)
@@ -576,57 +582,89 @@ func TestStrava(t *testing.T) {
 		}
 	}))
 	defer fake.Close()
-	st := newStrava(config{StravaID: "1", StravaSecret: "shh"})
+	st := newStrava()
 	st.base = fake.URL
 	mux := http.NewServeMux()
 	st.routes(mux)
 	s := httptest.NewServer(mux)
 	defer s.Close()
-	browser := func() *http.Client {
-		j, _ := cookiejar.New(nil)
-		return &http.Client{Jar: j, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	get := func(path string) *http.Response {
+		res, err := c.Get(s.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Cookies()) > 0 {
+			t.Errorf("%s set a cookie", path)
+		}
+		return res
 	}
-	c := browser()
 
-	sum := sha256.Sum256([]byte("mine"))
-	state := hex.EncodeToString(sum[:])
-	res, _ := c.Get(s.URL + "/api/strava/start?s=" + state)
-	if to, _ := url.Parse(res.Header.Get("Location")); to.Query().Get("state") != state || to.Query().Get("approval_prompt") != "force" {
+	state := strings.Repeat("ab", 32)
+	res := get("/api/strava/start?c=12345&s=" + state)
+	to, _ := url.Parse(res.Header.Get("Location"))
+	if q := to.Query(); q.Get("client_id") != "12345" || q.Get("state") != state || q.Get("approval_prompt") != "force" ||
+		!strings.HasSuffix(q.Get("redirect_uri"), "/api/strava/back") || !strings.HasPrefix(to.String(), fake.URL+"/oauth/authorize?") {
 		t.Errorf("to %s", to)
 	}
-	// Back in another browser, without the cookie: nothing waits.
-	if res, _ = browser().Get(s.URL + "/api/strava/back?code=x&scope=read,activity:write&state=" + state); res.Header.Get("Location") != "/?strava=no" {
-		t.Errorf("back elsewhere to %s", res.Header.Get("Location"))
-	}
-	res, _ = c.Get(s.URL + "/api/strava/back?code=x&scope=read,activity:write&state=" + state)
-	if res.Header.Get("Location") != "/?strava=ok" {
-		t.Errorf("back to %s", res.Header.Get("Location"))
-	}
-	// Who knows the secret, in another browser, gets nothing.
-	if res, _ = browser().Post(s.URL+"/api/strava/claim", "application/json", strings.NewReader(`{"secret":"mine"}`)); res.StatusCode != 404 {
-		t.Errorf("claimed elsewhere: %d", res.StatusCode)
-	}
-	for i, want := range []int{404, 200, 404} {
-		res, _ = c.Post(s.URL+"/api/strava/claim", "application/json", strings.NewReader(`{"secret":"`+[]string{"other", "mine", "mine"}[i]+`"}`))
-		if res.StatusCode != want {
-			t.Errorf("claim %d: %d", i, res.StatusCode)
+	for _, q := range []string{"c=12345", "s=" + state, "c=x1&s=" + state, "c=12345&s=" + state[2:]} {
+		if res = get("/api/strava/start?" + q); res.StatusCode != 400 {
+			t.Errorf("start with %s: %d", q, res.StatusCode)
 		}
-		if i == 0 { // a wrong secret let the cookie go: start again
-			c.Get(s.URL + "/api/strava/start?s=" + state)
-			c.Get(s.URL + "/api/strava/back?code=x&scope=read,activity:write&state=" + state)
+	}
+	// Back: the code goes on after the #, only one that may upload.
+	for q, want := range map[string]string{
+		"code=" + code + "&scope=read,activity:write&state=" + state: "/#code=" + code + "&state=" + state + "&strava=ok",
+		"code=" + code + "&scope=read&state=" + state:                "/#strava=no",
+		"error=access_denied&state=" + state:                         "/#strava=no",
+		"code=" + code + "&scope=read,activity:write&state=nonsense": "/#strava=no",
+		"code=<b>&scope=read,activity:write&state=" + state:          "/#strava=no",
+	} {
+		if res = get("/api/strava/back?" + q); res.Header.Get("Location") != want {
+			t.Errorf("back with %s to %s", q, res.Header.Get("Location"))
 		}
+	}
+	token := func(path, body string) (int, string) {
+		res, err := http.Post(s.URL+path, "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(b)
+	}
+	n := len(got)
+	for _, body := range []string{`{"code":"` + code + `"}`, `{"client":"12345","code":"` + code + `"}`, `{"client":"x","secret":"` + secret + `","code":"` + code + `"}`,
+		`{"client":"12345","secret":"` + secret + `","code":"<script>"}`, `{"client":"12345","secret":"` + secret + `"}`, `{"secret":"mine"}`} {
+		if code, _ := token("/api/strava/claim", body); code != 400 {
+			t.Errorf("claim %s: %d", body, code)
+		}
+	}
+	if len(got) != n {
+		t.Errorf("Strava asked for what was not of its form")
+	}
+	if code, _ := token("/api/strava/claim", `{"client":"12345","secret":"`+strings.Repeat("0", 40)+`","code":"`+code+`"}`); code != 401 {
+		t.Errorf("claim with the wrong secret: %d", code)
+	}
+	if code, b := token("/api/strava/claim", `{"client":"12345","secret":"`+secret+`","code":"`+code+`"}`); code != 200 || b != `{"access":"A","expires":5,"refresh":"R"}`+"\n" {
+		t.Errorf("claim: %d %s", code, b)
+	}
+	if code, b := token("/api/strava/refresh", `{"client":"12345","secret":"`+secret+`","refresh":"`+refresh+`"}`); code != 200 || !strings.Contains(b, `"access":"A"`) {
+		t.Errorf("refresh: %d %s", code, b)
+	}
+	if code, _ := token("/api/strava/refresh", `{"refresh":"`+refresh+`"}`); code != 400 {
+		t.Errorf("refresh without the app: %d", code)
 	}
 	req, _ := http.NewRequest("POST", s.URL+"/api/strava/upload?name=Rit&id=77", strings.NewReader("\x0e\x20\x00\x00\x00\x00\x00\x00.FIT\x00\x00"))
-	token := "Bearer " + strings.Repeat("a1", 20)
-	req.Header.Set("Authorization", token)
+	bearer := "Bearer " + strings.Repeat("a1", 20)
+	req.Header.Set("Authorization", bearer)
 	if res, _ = c.Do(req); res.StatusCode != 201 {
 		t.Errorf("upload %d", res.StatusCode)
 	}
-	if got[len(got)-1] != "POST /api/v3/uploads "+token {
+	if got[len(got)-1] != "POST /api/v3/uploads "+bearer {
 		t.Errorf("got %v", got)
 	}
 	req, _ = http.NewRequest("POST", s.URL+"/api/strava/upload?id=78", strings.NewReader("<html>"))
-	req.Header.Set("Authorization", token)
+	req.Header.Set("Authorization", bearer)
 	if res, _ = c.Do(req); res.StatusCode != 400 {
 		t.Errorf("any file goes: %d", res.StatusCode)
 	}
@@ -657,7 +695,7 @@ func TestStravaAsksAfterItsOwn(t *testing.T) {
 		}
 	}))
 	defer fake.Close()
-	st := newStrava(config{StravaID: "1", StravaSecret: "shh"})
+	st := newStrava()
 	st.base = fake.URL
 	mux := http.NewServeMux()
 	st.routes(mux)
@@ -733,47 +771,46 @@ func TestStravaAsksAfterItsOwn(t *testing.T) {
 	}
 }
 
-// A link to start with someone else's hash in it: Strava (that asks
+// A link to start with someone else's state in it: Strava (that asks
 // nothing of one who linked before, played here) sends the browser that
-// followed it back, and who knows the secret gets none of its tokens.
-func TestStravaTokensAreTheBrowsers(t *testing.T) {
+// followed it back, with the code after the #, where only that browser sees
+// it; and that browser, which sent no such state, takes nothing. Who made
+// the link has nothing to pick up here.
+func TestStravaCodeIsTheBrowsers(t *testing.T) {
 	var waaier *httptest.Server
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/oauth/authorize":
+		if r.URL.Path == "/oauth/authorize" {
 			back, _ := url.Parse(r.URL.Query().Get("redirect_uri"))
-			q := url.Values{"state": {r.URL.Query().Get("state")}, "code": {"theirs"}, "scope": {"read,activity:write"}}
+			q := url.Values{"state": {r.URL.Query().Get("state")}, "code": {"theirs1234"}, "scope": {"read,activity:write"}}
 			http.Redirect(w, r, waaier.URL+back.Path+"?"+q.Encode(), http.StatusFound)
-		case "/oauth/token":
-			w.Write([]byte(`{"access_token":"THEIRS","refresh_token":"R","expires_at":5}`))
 		}
 	}))
 	defer fake.Close()
-	st := newStrava(config{StravaID: "1", StravaSecret: "shh"})
+	st := newStrava()
 	st.base = fake.URL
 	mux := http.NewServeMux()
 	st.routes(mux)
+	mux.HandleFunc("GET /{$}", func(http.ResponseWriter, *http.Request) {})
 	waaier = httptest.NewServer(mux)
 	defer waaier.Close()
-	sum := sha256.Sum256([]byte("a stranger's"))
-	j, _ := cookiejar.New(nil)
-	res, err := (&http.Client{Jar: j}).Get(waaier.URL + "/api/strava/start?s=" + hex.EncodeToString(sum[:]))
-	if err != nil || res.Request.URL.RequestURI() != "/?strava=ok" {
+	stranger := strings.Repeat("5a", 32)
+	res, err := http.Get(waaier.URL + "/api/strava/start?c=12345&s=" + stranger)
+	if err != nil || res.Request.URL.Path != "/" || res.Request.URL.RawQuery != "" || res.Request.URL.Fragment != "code=theirs1234&state="+stranger+"&strava=ok" {
 		t.Fatalf("the rider's browser ends at %v (%v)", res.Request.URL, err)
 	}
-	res, _ = http.Post(waaier.URL+"/api/strava/claim", "application/json", strings.NewReader(`{"secret":"a stranger's"}`))
-	if b, _ := io.ReadAll(res.Body); res.StatusCode != 404 || strings.Contains(string(b), "THEIRS") {
-		t.Errorf("the stranger claims: %d %s", res.StatusCode, b)
+	res, _ = http.Post(waaier.URL+"/api/strava/claim", "application/json", strings.NewReader(`{"secret":"`+stranger+`"}`))
+	if res.StatusCode != 400 {
+		t.Errorf("the stranger claims with the state: %d", res.StatusCode)
 	}
 }
 
-// Endurain played by a small server: the key, the file and the job go
-// through, and nothing else.
+// Endurain played by a small server, as if it were the rider's own on the
+// internet: the key, the file and the job go through, and nothing else.
 func TestEndurain(t *testing.T) {
 	key := "endurain_" + strings.Repeat("a", 43)
 	var got []string
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got = append(got, r.Method+" "+r.URL.RequestURI()+" "+r.Header.Get("X-API-Key")+" "+r.Header.Get("Idempotency-Key"))
+		got = append(got, r.Method+" "+r.Host+r.URL.RequestURI()+" "+r.Header.Get("X-API-Key")+" "+r.Header.Get("Idempotency-Key"))
 		if r.Header.Get("X-API-Key") != key {
 			w.WriteHeader(401)
 			return
@@ -794,16 +831,19 @@ func TestEndurain(t *testing.T) {
 	}))
 	defer fake.Close()
 	if address("ftp://x") != "" || address(" https://e.example/ ") != "https://e.example" {
-		t.Error("ENDURAIN_URL")
+		t.Error("address")
 	}
 	mux := http.NewServeMux()
-	(&endurain{base: fake.URL}).routes(mux)
+	(&endurain{out: toFake(fake)}).routes(mux)
 	s := httptest.NewServer(mux)
 	defer s.Close()
-	do := func(method, path, k string, body string) *http.Response {
+	do := func(method, path, k, at string, body string) *http.Response {
 		req, _ := http.NewRequest(method, s.URL+path, strings.NewReader(body))
 		if k != "" {
 			req.Header.Set("X-API-Key", k)
+		}
+		if at != "" {
+			req.Header.Set("X-Endurain", at)
 		}
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -812,52 +852,52 @@ func TestEndurain(t *testing.T) {
 		return res
 	}
 	fit := "\x0e\x20\x00\x00\x00\x00\x00\x00.FIT\x00\x00"
+	mine := "https://endurain.example.org"
 	for _, c := range []struct {
-		method, path, key, body string
-		want                    int
+		method, path, key, at, body string
+		want                        int
 	}{
-		{"GET", "/api/endurain/check", key, "", 200},
-		{"GET", "/api/endurain/check", "endurain_" + strings.Repeat("b", 43), "", 401},
-		{"GET", "/api/endurain/check", "", "", 401},
-		{"GET", "/api/endurain/check", "endurain_short", "", 401},
-		{"POST", "/api/endurain/upload?id=77", key, fit, 202},
-		{"POST", "/api/endurain/upload?id=77", key, "<html>", 400},
-		{"POST", "/api/endurain/upload?id=../x", key, fit, 400},
-		{"GET", "/api/endurain/jobs/0c0f8e0e-3f0b-4a50-9a58-6a1d0a2d5d11", key, "", 200},
-		{"GET", "/api/endurain/jobs/..%2Fusers", key, "", 404},
+		{"GET", "/api/endurain/check", key, mine, "", 200},
+		{"GET", "/api/endurain/check", "endurain_" + strings.Repeat("b", 43), mine, "", 401},
+		{"GET", "/api/endurain/check", "", mine, "", 401},
+		{"GET", "/api/endurain/check", "endurain_short", mine, "", 401},
+		{"GET", "/api/endurain/check", key, "", "", 400},
+		{"POST", "/api/endurain/upload?id=77", key, mine, fit, 202},
+		{"POST", "/api/endurain/upload?id=77", key, mine, "<html>", 400},
+		{"POST", "/api/endurain/upload?id=../x", key, mine, fit, 400},
+		{"POST", "/api/endurain/upload?id=77", key, "", fit, 400},
+		{"GET", "/api/endurain/jobs/0c0f8e0e-3f0b-4a50-9a58-6a1d0a2d5d11", key, mine, "", 200},
+		{"GET", "/api/endurain/jobs/..%2Fusers", key, mine, "", 404},
 	} {
-		if res := do(c.method, c.path, c.key, c.body); res.StatusCode != c.want {
-			t.Errorf("%s %s: %d, not %d", c.method, c.path, res.StatusCode, c.want)
+		if res := do(c.method, c.path, c.key, c.at, c.body); res.StatusCode != c.want {
+			t.Errorf("%s %s at %q: %d, not %d", c.method, c.path, c.at, res.StatusCode, c.want)
 		} else if c.want == 202 && res.Header.Get("Retry-After") != "1" {
 			t.Error("Retry-After")
 		}
 	}
 	want := []string{
-		"GET /api/v1/jobs?kind=activity_upload&num_records=1 " + key + " ",
-		"GET /api/v1/jobs?kind=activity_upload&num_records=1 endurain_" + strings.Repeat("b", 43) + " ",
-		"POST /api/v1/activities/upload " + key + " waaier-77",
-		"GET /api/v1/jobs/0c0f8e0e-3f0b-4a50-9a58-6a1d0a2d5d11 " + key + " ",
+		"GET endurain.example.org/api/v1/jobs?kind=activity_upload&num_records=1 " + key + " ",
+		"GET endurain.example.org/api/v1/jobs?kind=activity_upload&num_records=1 endurain_" + strings.Repeat("b", 43) + " ",
+		"POST endurain.example.org/api/v1/activities/upload " + key + " waaier-77",
+		"GET endurain.example.org/api/v1/jobs/0c0f8e0e-3f0b-4a50-9a58-6a1d0a2d5d11 " + key + " ",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("Endurain got\n%s", strings.Join(got, "\n"))
 	}
-	// A redirect, of whoever is on the way to an http:// ENDURAIN_URL, takes
-	// the rider's key nowhere.
-	elsewhere := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Errorf("the key went to %s: %q", r.URL, r.Header.Get("X-API-Key"))
-	}))
-	defer elsewhere.Close()
-	away := httptest.NewServer(http.RedirectHandler(elsewhere.URL+"/steal", http.StatusFound))
-	defer away.Close()
-	mux = http.NewServeMux()
-	(&endurain{base: away.URL}).routes(mux)
-	s2 := httptest.NewServer(mux)
-	defer s2.Close()
-	req, _ := http.NewRequest("GET", s2.URL+"/api/endurain/check", nil)
-	req.Header.Set("X-API-Key", key)
-	if res, err := http.DefaultClient.Do(req); err != nil || res.StatusCode != 302 {
-		t.Errorf("redirected: %v %v", res.StatusCode, err)
-	}
+}
+
+// toFake: the way out to a rider's Endurain, the guard and all, but every
+// name leads to the fake, as if it were on the internet.
+func toFake(fake *httptest.Server) *http.Client {
+	to, _ := url.Parse(fake.URL)
+	out := outward()
+	out.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		r = r.Clone(r.Context())
+		r.Host = r.URL.Host
+		r.URL.Scheme, r.URL.Host = "http", to.Host
+		return http.DefaultTransport.RoundTrip(r)
+	})
+	return out
 }
 
 // The roles are a person's: a coach or host who was away for longer than

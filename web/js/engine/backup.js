@@ -16,7 +16,7 @@ import { LEVELS, valid } from './workout.js';
 // Nor what sends something to another by itself, chosen on each device:
 // street photos (me.street) and each ride sent by itself (auto).
 export const KEPT = ['me', 'lang', 'sound', 'big', 'world3d', 'detail3d', 'resources', 'scale3d', 'watts', 'fields', 'zoom', 'call',
-  'solo', 'plan', 'schedule', 'workouts', 'routes', 'records', 'clubs', 'gears', 'theme', 'wide'];
+  'solo', 'plan', 'schedule', 'workouts', 'routes', 'records', 'clubs', 'gears', 'wide'];
 // Marks of where a ride went, so it does not go twice from another device.
 const SENT = ['strava', 'endurain', 'intervals'];
 const MOST = 20000; // rides in one file, more than anyone rides in years
@@ -57,7 +57,7 @@ const some = (ok, most) => x => { const y = Array.isArray(x) ? x.filter(ok).slic
 const record = ([k, r]) => k.length <= 200 && obj(r) && within(r.secs, 0, 1e6) && (r.at === undefined || num(r.at));
 const SHAPES = {
   lang: is(one('nl', 'en')), sound: is(flag), big: is(flag), world3d: is(flag), resources: is(flag), watts: is(flag), detail3d: is(one(0, 1, 2)),
-  gears: is(flag), theme: is(one('dark', 'light', 'retro')), wide: is(flag),
+  gears: is(flag), wide: is(flag),
   scale3d: is(x => within(x, 0.25, 4)), zoom: is(one('close', 'near', 'all')), call: is(x => obj(x) && flag(x.mic) && flag(x.cam)), plan: is(plan),
   fields: is(x => obj(x) && Object.keys(x).length <= 12 && Object.values(x).every(v => typeof v === 'string' && v.length <= 12)),
   solo: is(x => obj(x) && plan(x.plan) && (x.road == null || !!unpack(x.road)) && (x.v === undefined || Number.isInteger(x.v))),

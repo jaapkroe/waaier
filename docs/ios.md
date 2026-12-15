@@ -172,9 +172,9 @@ takes one of its builds. What to do, once:
   Collected* fits. What you add is yours to weigh against Apple's
   definitions: the game log (`-games`, on in the podman unit: of each who
   rides in a group the name, IP address and browser and how far, twelve
-  months), a reverse proxy that keeps IP addresses, your TURN server, and
-  what you switch on (street photos, Google, Strava, intervals.icu,
-  Endurain).
+  months), a reverse proxy that keeps IP addresses, your TURN server, what
+  you switch on (street photos, Google), and Strava, intervals.icu and
+  Endurain, which each rider links, through every server.
 - [ ] **Export compliance** is answered: `ITSAppUsesNonExemptEncryption` is
   false (only the standard encryption of https and of the call).
 - [ ] **Screenshots**: the app runs on iPhone and iPad

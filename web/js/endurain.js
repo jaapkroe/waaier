@@ -1,15 +1,18 @@
-// Endurain: each rider's own API key stays on this device, and so does the
-// address of their own Endurain, where the server allows one. The server
-// passes the file on; Endurain lets no browser send it there.
+// Endurain: each rider's own, on the internet. Its address and the rider's
+// API key stay on this device; the server passes the file on, as Endurain
+// lets no browser send it there.
 import { encode } from './engine/fit.js';
 import { store } from './store.js';
 
-export const linked = () => !!store.get('endurain');
-export const unlink = () => { store.set('endurain', undefined); store.set('endurain.at', undefined); };
-// The rider's own Endurain: '' for the server's.
+// The address of the rider's Endurain: '' while none is known. A key kept
+// from before, of the Endurain the server had, waits for one (again()).
 export const own = () => store.get('endurain.at') || '';
+export const linked = () => !!store.get('endurain') && !!own();
+export const again = () => !!store.get('endurain') && !own();
+export const kept = () => store.get('endurain') || '';
+export const unlink = () => { store.set('endurain', undefined); store.set('endurain.at', undefined); };
 // Where the rides go, to link to them there.
-export const base = config => own() || config.endurain || '';
+export const base = own;
 // The key as Endurain makes it; spaces and line breaks from pasting go.
 export const tidy = text => text.replace(/\s+/g, '');
 export const looksRight = key => /^endurain_[A-Za-z0-9_-]{43}$/.test(key);
@@ -25,19 +28,18 @@ export function where(text) {
   } catch { return ''; }
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const head = (key, at) => ({ 'X-API-Key': key, ...(at ? { 'X-Endurain': at } : {}) });
+const head = (key, at) => ({ 'X-API-Key': key, 'X-Endurain': at });
 
 // 'ok', 'key' when Endurain does not know it, 'address' when the server
-// will not go there, or 'away' when it cannot be reached. at: an Endurain of
-// one's own, '' for the server's.
-export async function link(key, at = '') {
+// will not go there, or 'away' when it cannot be reached.
+export async function link(key, at) {
   const res = await fetch('/api/endurain/check', { headers: head(key, at) }).catch(() => null);
   if (!res || res.status >= 500) return 'away';
   if (res.status === 400) return 'address';
   if (res.status === 401 || res.status === 403) return 'key';
   if (!res.ok) return 'away';
   store.set('endurain', key);
-  store.set('endurain.at', at || undefined);
+  store.set('endurain.at', at);
   return 'ok';
 }
 
@@ -48,7 +50,7 @@ export async function upload(ride) {
   const headers = head(store.get('endurain'), own());
   const res = await fetch('/api/endurain/upload?id=' + ride.id, { method: 'POST', headers, body: encode(ride) });
   if (res.status === 401) { unlink(); throw new Error('link'); }
-  if (res.status === 400 && own()) throw new Error('address');
+  if (res.status === 400) throw new Error('address');
   if (res.status === 403) throw new Error('scope');
   if (res.status === 409 || res.status === 429) throw new Error('busy');
   if (!res.ok) throw new Error('Endurain ' + res.status);

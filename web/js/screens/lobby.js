@@ -190,7 +190,7 @@ export function soloSheet(app, workout) {
 // done(workout) with the one picked, or just made.
 export function workoutSheet(app, done) {
   // Today's workouts on the intervals.icu calendar, asked as the sheet opens.
-  let today = app.config.intervals && icu.linked() ? null : 'off';
+  let today = !app.config.offline && icu.linked() ? null : 'off';
   sheet(T('Trainingen', 'Workouts'), (draw, close) => {
     if (today === null) { today = 'wait'; icu.today().then(l => { today = l; }, e => { today = e.message; }).then(draw); }
     const mine = store.get('workouts') || [];

@@ -27,7 +27,7 @@ var (
 
 func (i *intervals) routes(mux *http.ServeMux) {
 	if i.base == "" {
-		return
+		i.base = "https://intervals.icu"
 	}
 	if i.up == nil {
 		i.up = newGate(nil)

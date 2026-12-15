@@ -1,10 +1,9 @@
-// Every screen at four sizes: touch targets of at least 44 px, text contrast
+// Every screen at six sizes: touch targets of at least 44 px, text contrast
 // of at least 4.5 (3 for large text), nothing cut off or wider than the
-// screen, and buttons with names. node test/ui/audit.mjs [folder], in the
-// default look, Colour; THEME=dark or THEME=light for another, as in every
-// check (lib.mjs).
+// screen, and buttons with names. node test/ui/audit.mjs [folder] keeps a
+// picture of each screen there.
 import { mkdirSync } from 'node:fs';
-import { URL as HOME, LOOK, demo, launch, pastRides, rider, serve, sleep, tileHost } from './lib.mjs';
+import { URL as HOME, demo, launch, pastRides, rider, serve, sleep, tileHost } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -61,8 +60,7 @@ const check = () => {
 
 // The map's tiles from a tile host played here, through the server.
 const tiles = await tileHost();
-const stop = await serve({ ENDURAIN_URL: 'https://endurain.example', ENDURAIN_OPEN: '1', IOS_APP_URL: 'https://testflight.apple.com/join/Waaier01',
-  TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' });
+const stop = await serve({ IOS_APP_URL: 'https://testflight.apple.com/join/Waaier01', TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' });
 // intervals.icu, played in the browser: a workout on today's calendar, and one without steps.
 const ZWO = Buffer.from('<workout_file><name>Drempel 2×20</name><workout><Warmup Duration="600" PowerLow="0.5" PowerHigh="0.75"/>'
   + '<SteadyState Duration="1200" Power="0.95"/><SteadyState Duration="300" Power="0.55"/><SteadyState Duration="1200" Power="0.95"/></workout></workout_file>').toString('base64');
@@ -91,16 +89,25 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   if (await page.evaluate(() => [...document.querySelectorAll('.home button')].some(e => e.getBoundingClientRect().bottom > innerHeight + 1))) found.set('below the screen | home', [...(found.get('below the screen | home') || []), size]);
   await tap(/Meedoen/); await see('join'); await page.keyboard.press('Escape');
   await page.context().route('**/api/intervals/**', icu);
-  await tap(/Wilhelmina/); await see('me');
-  // What the words mean: all of them, and one.
-  await tap('Wat betekent wat?'); await see('words'); await page.locator('dialog .pick').first().click(); await see('word');
+  await tap(/Wilhelmina/); await see('me'); await page.keyboard.press('Escape');
+  // The help: what the words mean, all of them and one; the trainer, the
+  // iPhone app, what goes where.
+  await tap('Hulp en uitleg'); await see('help');
+  await tap(/^Wat betekent wat/); await see('words'); await page.locator('dialog[open] .pick').last().click(); await see('word');
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  for (const [topic, name] of [[/^Je trainer verbinden/, 'help-trainer'], [/^Op een iPhone of iPad/, 'help-iphone'], [/^Je ritten/, 'help-rides'], [/^Wat gaat waarheen/, 'help-where']]) {
+    await tap(topic); await see(name); await page.keyboard.press('Escape');
+  }
+  await page.keyboard.press('Escape');
+  // Koppelen: each way out, Endurain, and intervals.icu linked: its rides
+  // go by themselves, its workouts are in the list. Strava with an app of
+  // one's own.
+  await tap(/^Koppelen/); await see('links');
   await tap('Endurain koppelen'); await see('endurain'); await page.keyboard.press('Escape');
-  // intervals.icu linked: its rides go by themselves, its workouts are in the list.
   await tap('intervals.icu koppelen'); await see('intervals');
   await page.getByLabel('Atleet-ID').fill('i1'); await page.getByLabel('API-sleutel').fill('k'.repeat(24)); await tap('Koppel intervals.icu');
-  await page.getByRole('button', { name: 'intervals.icu ontkoppelen' }).waitFor(); await see('me-linked'); await page.keyboard.press('Escape');
-  await page.evaluate(async () => (await import('/js/screens/me.js')).stravaSheet()); await see('strava'); await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'intervals.icu ontkoppelen' }).waitFor(); await see('links-linked');
+  await tap('Strava koppelen'); await see('strava'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await tap(/Trainer verbinden/); await see('sensors'); await page.keyboard.press('Escape');
   await demo(page);
   // Alone up the Alpe, in its 3D world, with the meter.
@@ -250,7 +257,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   for (const link of [true, false]) {
     const ctx = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, locale: 'nl',
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' });
-    await ctx.addInitScript(look => { Object.defineProperty(navigator, 'bluetooth', { value: undefined }); localStorage.setItem('waaier.me', '{"name":"Ina","ftp":200}'); if (look) localStorage.setItem('waaier.theme', JSON.stringify(look)); }, LOOK.theme || '');
+    await ctx.addInitScript(() => { Object.defineProperty(navigator, 'bluetooth', { value: undefined }); localStorage.setItem('waaier.me', '{"name":"Ina","ftp":200}'); });
     const ip = await ctx.newPage();
     ip.on('pageerror', e => errors.push(`iPhone: ${e.message}`));
     await ip.goto(HOME);
@@ -270,7 +277,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
 
   // The first time: the questions, once. Then the FTP test alone, on the
   // route's resistance with a virtual gear, and what it gave.
-  const n = await rider(b, '', { ftp: 0, erg: false }, { width, height });
+  const n = await rider(b, '', { ftp: 0, erg: false }, { width, height, set: { 'told.links': false } });
   const np = n.page;
   const press = (name, o = {}) => np.getByRole('button', { name, ...o }).first().click();
   await demo(np);
@@ -280,6 +287,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await np.getByRole('radio', { name: /^Af en toe/ }).click();
   await np.getByPlaceholder('Je naam').fill('Nieuw');
   await press('Verder');
+  // Before the first ride, once: what may be linked, and Garmin.
+  await np.getByRole('dialog', { name: 'Voor je eerste rit' }).waitFor(); await look(np, 'first-links');
+  await press('Gewoon rijden');
   await np.getByRole('radio', { name: 'Training' }).click();
   await np.locator('dialog button.pick').first().click();
   await press(/^FTP-test/); await look(np, 'solo-test');
