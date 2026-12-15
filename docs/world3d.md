@@ -424,6 +424,13 @@ road within 5 m that runs the same way. `surfaces` makes stretches of them:
 a gap of two points (20 m) or less between two of a kind is closed, and a
 stretch of fewer than three points (30 m) is left out.
 
+The app rides them: they roll harder
+([docs/physics.md](physics.md#the-roads-surface)); the height profile names
+them beside the slope. In the 3D world the road looks it over
+the same stretches, in its colour alone: clinkers red-brown, setts grey in
+the mountains, red ones on a cycle path, gravel and dirt sandy; without lines
+on it.
+
 ## The resource meter
 
 Off unless chosen: *Settings → View → Resource meter*, before a ride or on the way. Once

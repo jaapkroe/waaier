@@ -2,9 +2,10 @@
 // around me, me at a third of it, or the whole route, a tap from one to the
 // next. Above it the slope, the VAM, and what comes: the top, the next
 // climb, or how far round. A scale bar says how far is how wide; between
-// groups apart, how many seconds.
+// groups apart, how many seconds. Beside the slope, the road's surface where
+// it is no plain road.
 import { gap } from '../engine/race.js';
-import { ahead, outlook, place } from '../engine/route.js';
+import { ahead, outlook, place, surfaceAt } from '../engine/route.js';
 import { JERSEYS, T, fmt, h, inkOn } from '../ui.js';
 
 // The two that follow the road: metres behind me, ahead, and a height every
@@ -32,6 +33,9 @@ export function scale(metres) {
   return round.filter(m => m <= want).pop() || round[0];
 }
 const length = m => (m < 1000 ? `${m} m` : `${m / 1000} km`);
+// The surfaces one feels (route.js); a steel deck rides as asphalt.
+const SURFACE = { paving_stones: () => T('klinkers', 'cobbles'), gravel: () => T('grind', 'gravel'), dirt: () => T('onverhard', 'dirt'),
+  unpaved: () => T('onverhard', 'unpaved') };
 
 export class Course {
   // route: with heights. zoom: 'close', 'near' or 'all'; changed(zoom) after a tap.
@@ -59,7 +63,9 @@ export class Course {
     const o = (this.outlook = outlook(r, d));
     const grade = (ahead(r, d, { back: 10, len: 10, step: 10 }).reduce((a, e, i, all) => (i ? a + e - all[i - 1] : a), 0)) / 20;
     this.el.classList.toggle('all', this.zoom === 'all');
-    fill2(this.left, h('b', {}, fmt.num(grade * 100, 1) + '%'), vam >= 100 && grade > 0.015 && h('span', {}, ` VAM ${Math.round(vam / 10) * 10}`));
+    const surface = SURFACE[surfaceAt(r, d)]?.();
+    fill2(this.left, h('b', {}, fmt.num(grade * 100, 1) + '%'), surface && h('span', { class: 'c-surface' }, ` ${surface}`),
+      vam >= 100 && grade > 0.015 && h('span', {}, ` VAM ${Math.round(vam / 10) * 10}`));
     let what;
     if (this.zoom === 'all') {
       const done = r.loop || !o.back ? r.total - o.toGo : r.total - o.x;

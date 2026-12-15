@@ -180,7 +180,7 @@ class Many {
 // Mountains: grey roads, no red cycle paths; walls where the land falls away.
 const MOUNTAINS = new Set(['alps', 'vosges']);
 
-function roadOf([k, surf], style) {
+function classOf([k, surf], style) {
   const S = STYLE[style], hill = MOUNTAINS.has(style);
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass/.test(surf);
   if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mid: true, edge: false };
@@ -193,6 +193,16 @@ function roadOf([k, surf], style) {
   return { w: hill ? 6.4 : 3.4, colour: hill ? S.road : S.path, mid: true, edge: hill };
 }
 
+// Where routes.json has a surface (surfaces), the road looks it: clinkers,
+// setts in the mountains, and red ones on a cycle path; gravel and dirt.
+// Without lines.
+const LOOSE = { gravel: '#bfa983', dirt: '#a8916d', unpaved: '#b29c7a' };
+function roadOf(own, style, kind) {
+  const q = classOf(own, style), S = STYLE[style];
+  if (kind === 'paving_stones') return { ...q, colour: q.colour === S.path ? S.path : MOUNTAINS.has(style) ? '#8f8b84' : '#957263', mid: false, edge: false };
+  return LOOSE[kind] ? { ...q, colour: LOOSE[kind], mid: false, edge: false } : q;
+}
+
 // The roads and paths beside it: narrower, and a pavement is no red cycle path.
 function sideOf([k, surf], style) {
   const S = STYLE[style], hill = MOUNTAINS.has(style);
@@ -201,7 +211,7 @@ function sideOf([k, surf], style) {
   if (k === 'footway' || k === 'pedestrian' || k === 'steps' || k === 'sidewalk') return { w: 1.6, colour: '#cbc5b9' };
   if (k === 'path' || k === 'bridleway') return { w: hill ? 1 : 1.4, colour: hill ? '#aaa684' : loose || !surf ? '#c8b48d' : '#cbc5b9' };
   if (k === 'track') return { w: 2.6, colour: hill ? '#aaa684' : loose || !surf ? '#bba57f' : '#8b8e93' };
-  return roadOf([k, surf], style);
+  return classOf([k, surf], style);
 }
 
 // The hairpins of a climb: where the road turns more than 130° within 60 m.
@@ -697,9 +707,10 @@ export function build(world, route, { detail = 1, step } = {}) {
   const ds = [];
   for (let d = 0; d <= route.total + 1e-6; d += ROAD_STEP) ds.push(d);
   if (ds.at(-1) < route.total - 0.05) ds.push(route.total);
+  const surface = surfaces(world, route);
   for (const d of ds) {
     const own = world.own?.[Math.min(world.own.length - 1, Math.round(d / route.step))] || [];
-    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), q: roadOf(own, style) });
+    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), q: roadOf(own, style, surface.find(([a, b]) => d >= a && d < b)?.[2]) });
   }
   // The road's samples in buckets of 25 m, to find the nearest quickly.
   const BUCKET = 25;
