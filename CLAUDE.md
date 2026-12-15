@@ -1,14 +1,8 @@
-# Notes for coding agents
+# Claude Code
 
-- Vanilla ES modules, no build step, nothing loaded from another origin (but
-  street photos, and Google in `streetview.html` for who chose it). The CSP is
-  in `server/main.go`.
-- Every text is in place, in Dutch and English: `T('nl', 'en')`.
-- `web/js/engine/` and `web/js/ble/parse.js` know no DOM and are unit-tested.
-- A new file in `web/` goes into the list in `web/sw.js` (a test checks it).
-- On the bike: targets of 44 px or more, text contrast 4.5. `test/ui/audit.mjs`
-  measures it at six sizes; run it after a change to a screen.
-- Colours are the variables of the one look, Colour, at the top of
-  `web/css/app.css`, not written into a screen.
-- A change of a formula changes `docs/physics.md`; of a message, `docs/server.md`.
-- `make test`; browser checks `make ui`.
+The rules for every AI agent are in AGENTS.md, and for everyone in
+CONTRIBUTING.md; the two lines below bring them in. A new rule goes there,
+not here: this file is only for what holds for Claude Code alone.
+
+@AGENTS.md
+@CONTRIBUTING.md

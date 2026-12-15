@@ -1,0 +1,123 @@
+# Contributing
+
+Waaier lets friends ride their home trainers together: a video call, workouts
+with a coach, real roads and a wheel to sit on. A Go server and a web app in
+plain JavaScript, in Dutch and English.
+
+Bug reports, ideas and pull requests are welcome, in English or Dutch. These
+rules hold for everyone, people and AI agents; agents also read
+[AGENTS.md](AGENTS.md).
+
+## Reporting a problem
+
+Open an issue with the browser and device, the trainer and sensors (make and
+model), what you did and what you saw, and a screenshot where you can. For a
+trainer that does not connect or hold its power, add its log: *Copy log* in
+the trainer sheet.
+
+Report a security problem privately, through *Report a vulnerability* on the
+repository's Security tab, not in a public issue.
+
+## Run and test
+
+Go (the version in `go.mod` or newer) and Node 22 or newer.
+
+    make dev     # the app from source on http://localhost:8111
+    make test    # go vet, the Go tests and the unit tests; a minute or so
+    make ui      # the browser checks
+
+`make dev` serves `web/` from disk: a reload shows a change. Without a
+trainer, turn on the *Demo trainer* in the trainer sheet: the app pedals for
+you. The browser checks need Playwright once:
+`npm i --no-save playwright && npx playwright install chromium`. Each one
+starts its own server; run one alone with `node test/ui/<name>.mjs`.
+
+## Where things are
+
+| | |
+|---|---|
+| `server/` | the Go server: rooms, the relays to Strava, Endurain and intervals.icu, the map's tiles, the game log |
+| `web/` | the app, served as it is: `js/engine/` the numbers, `js/ble/` Bluetooth, `js/screens/` the screens, `js/view/` the picture of the road |
+| `routes/` | the routes' sources, and the scripts that build `web/routes.json` and `web/worlds/` |
+| `test/` | the unit tests (`node --test`); `test/ui/` the browser checks |
+| `docs/` | how it works: [physics](docs/physics.md), [server](docs/server.md), [3D world](docs/world3d.md), [iPhone app](docs/ios.md), [privacy](docs/privacy.md) |
+| `deploy/`, `ios/` | hosting it (README), and the iPhone app's shell |
+
+## The rules
+
+- **No build step.** Vanilla ES modules, no framework, no bundler: what is in
+  `web/` is what the browser gets. The app and its unit tests import no
+  package, the server has one (`coder/websocket`), the browser checks use
+  Playwright. A new dependency goes to the owner first.
+- **Nothing from another origin.** The browser asks only its own server;
+  Strava, Endurain, intervals.icu and the map's tiles go through it. The
+  exceptions: street photos, for who chose them, and Google's Street View in
+  `web/streetview.html`, for who chose that. The CSP in `server/main.go` holds
+  the browser to this, and allows no inline script.
+- **Build the DOM with `h()`** from `web/js/ui.js`, never with `innerHTML` and
+  text from a rider, a file or the server. localStorage goes through `store`
+  (`web/js/store.js`).
+- **Every text in Dutch and English**, in place: `T('nl', 'en')` where it is
+  used. Code, comments, docs and commits are in English; comments are short
+  plain sentences, like the code around them.
+- **The engine knows no DOM.** `web/js/engine/` and `web/js/ble/parse.js` run
+  in Node and are unit-tested in `test/`.
+- **A new file in `web/`** goes into the list in `web/sw.js`, and a line in
+  `web/js` is 180 characters at most; `test/files.test.mjs` checks both.
+- **Colours** are the variables at the top of `web/css/app.css`, of the one
+  look, Colour (`retro` in the code); a screen names no colour of its own.
+- **On the bike**: targets of 44 px or more, text contrast of 4.5 (3 for large
+  text). `node test/ui/audit.mjs` measures every screen, in Colour, at six
+  sizes from a small phone to a tablet; run it after a change to a screen.
+- **Real physics.** A rider's speed comes from the forces in
+  [docs/physics.md](docs/physics.md).
+- **Docs change with the code**, in the same commit: a formula in
+  `docs/physics.md`; a message, address or setting of the server in
+  `docs/server.md` (a setting also in `deploy/waaier.env.example`); the 3D
+  world in `docs/world3d.md`; the iPhone app in `docs/ios.md`; what is kept or
+  sent where in `docs/privacy.md`; what a rider can do in `README.md`.
+- **Names others rely on stay**: the `waaier.` keys in localStorage and the
+  rides in IndexedDB on riders' devices (a renamed one still reads the old),
+  the backup file, the game log (jannie's admin reads it), and the names and
+  port in `deploy/`.
+- **Only what is, in git.** No mockups, analyses, plans, notes or old
+  screenshots: a doc says what the app does now, a screenshot shows it as it
+  is now, and why it changed goes in the commit message. No secrets, tokens,
+  `.env` files, rides, or images downloaded from others (street photos, map
+  tiles).
+
+## Making a change
+
+- Read the doc of the part you change first. Work on a branch of your own;
+  one change per pull request.
+- Small commits, each whole, with its tests passing. The subject is one plain
+  sentence that says what is true after it, with no prefix or full stop:
+  *Virtual gears are off unless turned on in Settings*. The body says what
+  changed and why.
+- A change comes with its test: the engine or `parse.js` a unit test in
+  `test/`, the server a Go test in `server/`, a screen its browser check in
+  `test/ui/`. A test is deterministic (a fixed seed where chance plays), says
+  in a comment what it proves, and keeps `make test` quick.
+- Keep it small. A change that grows past about 300 lines, or needs a new
+  mechanism (a new message, a server setting, a new kind of file), goes to the
+  owner first, in an issue, with the simpler alternative. A new mechanism
+  replaces an old one where it can.
+- A pull request says what changed and why, which checks ran (`make test`,
+  which browser checks, the audit) and what they found, and has a screenshot
+  of a change that shows. AI tools are fine: say when a large part came from
+  one, and read and test it as if you wrote it yourself.
+
+Waaier is under the [AGPL-3.0](LICENSE); what you contribute is too.
+
+## Out of scope
+
+- Accounts, a database, riders' rides kept on the server: rooms live in
+  memory, rides on the rider's device.
+- A framework, a bundler, a package in the app, or fonts, scripts, analytics
+  or ads from elsewhere.
+- ANT+, which no browser reaches; steering and the buttons of Zwift's
+  controllers, whose makers keep how they talk closed.
+- Sending rides straight to Garmin Connect: Garmin lets only its partners in,
+  which a server anyone can run is not.
+- An app beyond the iPhone shell ([docs/ios.md](docs/ios.md)): elsewhere
+  Chrome and Edge have Bluetooth.
