@@ -4,6 +4,7 @@
 // (ride.js): ride easier than they do and they go to the front, ride harder
 // and they stay behind you. Or a company of a fixed level, in W/kg: a group
 // that rides its own pace, to hang on to or be dropped by.
+import { CRR } from './physics.js';
 import { Ride } from './ride.js';
 
 export const MOOD = 0.06;
@@ -66,8 +67,9 @@ export class Company {
     }));
   }
 
-  // effort: the company's (above); me: my rider as ride.js sees the others.
-  step(dt, { effort, me, grade = 0, together = true }) {
+  // effort: the company's (above); me: my rider as ride.js sees the others;
+  // road(d): the slope and rolling resistance where a bot is, {grade, crr}.
+  step(dt, { effort, me, grade = 0, crr = CRR, road = () => ({ grade, crr }), together = true }) {
     // Each sees the others where they were, as my rider does: not one that
     // already moved on.
     const seen = this.seen();
@@ -90,7 +92,7 @@ export class Company {
       // Legs a little faster the harder it goes: 85 rpm at 60%, 95 at 140%.
       b.cadence += (clamp(78 + 12 * mine + b.spin, 70, 115) - b.cadence) * Math.min(1, dt / 3);
       b.ride.together = together;
-      b.ride.step(dt, { power: b.ride.ftp * mine, grade, others: [me, ...seen.filter(o => o.id !== b.id)] });
+      b.ride.step(dt, { power: b.ride.ftp * mine, ...road(b.ride.d), others: [me, ...seen.filter(o => o.id !== b.id)] });
     }
   }
 

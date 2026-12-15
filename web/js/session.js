@@ -4,10 +4,10 @@ import { sensors } from './ble/sensors.js';
 import { Company, companyEffort, lastMinute, pickRiders } from './engine/company.js';
 import { OnTarget, sumOf } from './engine/group.js';
 import { Recorder, stats } from './engine/recorder.js';
-import { DRIVE } from './engine/physics.js';
+import { DRIVE, crrOf } from './engine/physics.js';
 import { Splits, Trail, finishLine, record, result, roadKey, segments } from './engine/race.js';
 import { Ride } from './engine/ride.js';
-import { spot } from './engine/route.js';
+import { spot, surfaceAt } from './engine/route.js';
 import { next, ridden } from './engine/schedule.js';
 import * as W from './engine/workout.js';
 import { forgetSpots, got, net, others } from './net.js';
@@ -295,8 +295,9 @@ export class Session {
     while (dt > 0) {
       const step = Math.min(0.1, dt);
       const r = this.ride;
-      this.company?.step(step, { effort, grade: this.grade, together: r.together, me: { id: 'me', d: r.d, v: r.v, off: r.off, pass: r.passing, power: r.power, ftp: r.ftp } });
-      this.ride.step(step, { power: s.power || 0, grade: this.grade, others: this.others });
+      this.company?.step(step, { effort, road: d => this.roadAt(d), together: r.together,
+        me: { id: 'me', d: r.d, v: r.v, off: r.off, pass: r.passing, power: r.power, ftp: r.ftp } });
+      this.ride.step(step, { power: s.power || 0, ...this.roadAt(r.d), others: this.others });
       dt -= step;
     }
     // The times of what was ridden meanwhile: from the last tick to now.
@@ -322,6 +323,8 @@ export class Session {
   }
 
   get grade() { return spot(this.route, this.ride.d || 0).grade; }
+  // The slope and the rolling resistance at d: mine, and each bot's own.
+  roadAt(d) { return { grade: spot(this.route, d).grade, crr: crrOf(surfaceAt(this.route, d)) }; }
 
   #second(s) {
     const goal = this.target();
