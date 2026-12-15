@@ -90,10 +90,17 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   if (await page.evaluate(() => [...document.querySelectorAll('.home button')].some(e => e.getBoundingClientRect().bottom > innerHeight + 1))) found.set('below the screen | home', [...(found.get('below the screen | home') || []), size]);
   await tap(/Meedoen/); await see('join'); await page.keyboard.press('Escape');
   await page.context().route('**/api/intervals/**', icu);
-  await tap(/Wilhelmina/); await see('me');
-  // What the words mean: all of them, and one.
-  await tap('Wat betekent wat?'); await see('words'); await page.locator('dialog .pick').first().click(); await see('word');
+  await tap(/Wilhelmina/); await see('me'); await page.keyboard.press('Escape');
+  // The help: what the words mean, all of them and one; the trainer, the
+  // iPhone app, what goes where.
+  await tap('Hulp en uitleg'); await see('help');
+  await tap(/^Wat betekent wat/); await see('words'); await page.locator('dialog[open] .pick').last().click(); await see('word');
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  for (const [topic, name] of [[/^Je trainer verbinden/, 'help-trainer'], [/^Op een iPhone of iPad/, 'help-iphone'], [/^Je ritten/, 'help-rides'], [/^Wat gaat waarheen/, 'help-where']]) {
+    await tap(topic); await see(name); await page.keyboard.press('Escape');
+  }
+  await page.keyboard.press('Escape');
+  await tap(/Wilhelmina/);
   await tap('Endurain koppelen'); await see('endurain'); await page.keyboard.press('Escape');
   // intervals.icu linked: its rides go by themselves, its workouts are in the list.
   await tap('intervals.icu koppelen'); await see('intervals');

@@ -2,9 +2,10 @@
 import { sensors } from '../ble/sensors.js';
 import { saveUnfinished, unfinished } from '../main.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, btn, fill, fmt, h, icon, sheet } from '../ui.js';
+import { JERSEYS, T, btn, fill, fmt, h, icon, lang, sheet } from '../ui.js';
 import { World } from '../view/world.js';
 import { validClub } from '../engine/club.js';
+import { helpSheet } from './help.js';
 import { clubs, nextText, soloSheet, workoutSheet } from './lobby.js';
 
 export function home(app) {
@@ -30,8 +31,13 @@ export function home(app) {
 
   const refresh = () => {
     if (app.config.open && !looked) { looked = true; peek(); }
-    fill(el.querySelector('.me-slot'), h('button', { type: 'button', class: 'me-btn', onclick: app.me },
-      h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }), h('span', {}, me.name || T('Instellingen', 'Settings'))));
+    // Help, the other language, and the settings, behind my jersey.
+    fill(el.querySelector('.me-slot'),
+      btn(T('Hulp en uitleg', 'Help'), () => helpSheet(app), { ic: 'ask', bare: true, cls: 'round help' }),
+      speak(),
+      h('button', { type: 'button', class: 'me-btn' + (me.name ? ' named' : ''), onclick: app.me,
+        'aria-label': me.name ? T(`${me.name}: instellingen`, `${me.name}: settings`) : T('Instellingen', 'Settings') },
+      me.name ? h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }) : icon('tune'), h('span', {}, me.name || T('Instellingen', 'Settings'))));
     el.querySelector('.sign.left small').textContent = clubs.all().length || open.length ? T('Club, open rit of code', 'Club, open ride or code')
       : T('Met de code van je groep', 'With your group’s code');
     const left = unfinished();
@@ -46,6 +52,20 @@ export function home(app) {
         h('span', {}, t ? t.name : sensors.demo ? T('Proeftrainer', 'Demo trainer') : T('Trainer verbinden', 'Connect your trainer'))),
       h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => soloSheet(app, w)) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
       h('button', { type: 'button', class: 'board line', onclick: () => app.go('rides') }, icon('list'), h('span', {}, T('Mijn ritten', 'My rides'))));
+  };
+  // The other language, at a tap: this screen anew, not the page, so that a
+  // trainer, the demo one too, a group and a call stay as they are.
+  const speak = () => {
+    const other = lang() === 'nl' ? 'en' : 'nl';
+    const say = other === 'en' ? 'In English' : 'In het Nederlands';
+    const tap = e => {
+      const had = document.activeElement === e.currentTarget;
+      store.set('lang', other);
+      document.documentElement.lang = other;
+      app.go(app.screen, app.arg, { push: false });
+      if (had) document.querySelector('.home .lang')?.focus();
+    };
+    return h('button', { type: 'button', class: 'round lang', lang: other, 'aria-label': say, title: say, onclick: tap }, other.toUpperCase());
   };
   refresh();
 

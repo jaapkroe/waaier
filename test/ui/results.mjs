@@ -181,8 +181,12 @@ try {
   await press('Koppel intervals.icu');
   await page.getByRole('button', { name: 'intervals.icu ontkoppelen' }).waitFor();
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.intervals'))), { id: 'i12345', key: 'k'.repeat(24) });
-  await page.getByText('Is intervals.icu gekoppeld, dan haalt Trainingen daar je training van vandaag op.').waitFor();
   await page.keyboard.press('Escape');
+  // The help says so under What goes where: Workouts fetches today's workout there.
+  await page.getByRole('button', { name: 'Hulp en uitleg' }).click();
+  await page.getByRole('button', { name: /^Wat gaat waarheen/ }).click();
+  await page.getByText('Is intervals.icu gekoppeld, dan haalt Trainingen daar je training van vandaag op.').waitFor();
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   // Not chosen to go by itself: a tap sends it, with its name and a few lines.
   await page.evaluate(async () => { const { rides } = await import('/js/store.js'); (await import('/js/main.js')).app.go('summary', { ride: (await rides.all())[0], fresh: true }); });
   await page.getByText('Elke rit vanzelf versturen? Dat kies je bij Instellingen, onder Je ritten.').waitFor();

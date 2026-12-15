@@ -113,23 +113,27 @@ try {
   assert.match(await dial.innerText(), /^300 W\s+geschat$/, '3.9 W/kg of 75 kg, to 25 W');
   assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
   console.log('ok  the settings afterwards: the FTP one number, the level one plain choice that guesses it again');
-  // Another language: the screen and the settings anew, the page is not
-  // reloaded, so the demo trainer stays on.
+  // Another language, a tap beside the settings on the home screen: the
+  // screen anew, the page is not reloaded, so the demo trainer stays on;
+  // kept for the next time. The settings hold no language, nor help.
+  assert.equal(await v.page.getByRole('radio', { name: 'English' }).count(), 0, 'no language in the settings');
+  assert.equal(await v.page.getByRole('button', { name: /Wat betekent wat/ }).count(), 0, 'no help in the settings');
   await v.page.keyboard.press('Escape');
   await demo(v.page);
-  await v.page.getByRole('button', { name: /^Vast/ }).click();
-  await v.page.getByRole('radio', { name: 'English' }).click();
-  await v.page.getByRole('dialog', { name: 'Settings' }).waitFor({ timeout: 3000 });
-  assert.equal(await v.page.getByRole('radio', { name: 'English' }).getAttribute('aria-checked'), 'true');
-  await v.page.keyboard.press('Escape');
+  const speak = v.page.locator('.home-head .lang');
+  assert.equal(await speak.innerText(), 'EN');
+  await v.page.getByRole('button', { name: 'In English' }).click();
   await v.page.getByRole('button', { name: /Ride together/ }).waitFor({ timeout: 3000 });
   assert.equal(await v.page.evaluate(() => document.documentElement.lang), 'en');
+  assert.equal(await speak.innerText(), 'NL');
   assert.ok(await v.page.evaluate(async () => !!(await import('/js/ble/sensors.js')).sensors.demo), 'the demo trainer still on');
   await v.page.getByRole('button', { name: 'Demo trainer' }).waitFor();
-  await v.page.getByRole('button', { name: /^Vast/ }).click();
-  await v.page.getByRole('radio', { name: 'Nederlands' }).click();
-  await v.page.getByRole('dialog', { name: 'Instellingen' }).waitFor({ timeout: 3000 });
-  console.log('ok  another language without reloading: the screen and the settings anew, the demo trainer still on');
+  await v.page.reload();
+  await v.page.getByRole('button', { name: /Ride together/ }).waitFor({ timeout: 3000 });
+  await v.page.getByRole('button', { name: 'In het Nederlands' }).click();
+  await v.page.getByRole('button', { name: /Samen rijden/ }).waitFor({ timeout: 3000 });
+  assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.lang'))), 'nl');
+  console.log('ok  another language at a tap on the home screen, without reloading: the demo trainer still on; kept');
 
   // Who had open photos before they were a choice ('free', unasked): off
   // now, asked once; the settings say what each choice sends where.
@@ -148,14 +152,18 @@ try {
   await o.page.getByText('Hiervoor gaat er niets naar een ander.').waitFor();
   await o.page.getByRole('radio', { name: 'Open foto’s' }).click();
   await o.page.getByText(/Mapillary en Panoramax krijgen dan je IP-adres/).waitFor();
+  await o.page.keyboard.press('Escape');
+  // What goes where, in the help, says all of it: the call, the threshold,
+  // the numbers after a group ride, and the photos, whether chosen or not.
+  await o.page.getByRole('button', { name: 'Hulp en uitleg' }).click();
+  await o.page.getByRole('button', { name: /^Wat gaat waarheen/ }).click();
   await o.page.getByText(/de STUN-server \(stun\.nextcloud\.com, stun\.linphone\.org\) ook/).waitFor();
-  // The list says all of it: the threshold, the numbers after a group ride,
-  // and the photos, whether chosen or not.
   await o.page.getByText(/^Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag/).waitFor();
   await o.page.getByText(/^Na een rit in een groep krijgt de groep je rit in een paar getallen/).waitFor();
   await o.page.getByText(/^Straatfoto’s, als je ze kiest bij Straatbeeld: .* Ze staan aan\.$/).waitFor();
   assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).street), 'open');
-  console.log('ok  street photos: who had them unasked is asked once; in the settings off or open photos, each saying what goes where');
+  await o.page.keyboard.press('Escape'); await o.page.keyboard.press('Escape');
+  console.log('ok  street photos: who had them unasked is asked once; in the settings off or open photos; the help says what goes where');
 
   const s = await rider(b, 'Solo', { ftp: 250 });
   all.push(s);

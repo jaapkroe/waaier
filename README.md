@@ -107,6 +107,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   out. Rides stay on your device: keep them all in one file and put it back
   on another device, where they join the rides there, none twice; or take
   them all out as FIT files.
+- **Help**, the ? on the home screen: what the words mean, how a trainer
+  connects, the iPhone app step by step, where your rides go, and who sees
+  what. Beside it the other language (Nederlands, English), a tap away.
 - **In colour**: the cream, celeste, yellow and red of old racing jerseys,
   with the champion's bands.
 - **A log of the group rides** for [jannie](https://github.com/jaapkroe/jannie)'s
@@ -148,7 +151,7 @@ rode, four weeks each and not who asked (in `/cache`, a volume), and with
 `-games` a log of the rides of groups: of each who rode the name, address
 and browser and how far, for twelve months ([the format](docs/server.md#game-log)).
 The podman unit sets it, for jannie's admin; without it nothing of the sort
-is kept, and the settings tell each rider which it is. In front of it goes
+is kept, and the help tells each rider which it is. In front of it goes
 a reverse proxy with https and websockets.
 
 **The image.** The `image` workflow puts it on the GitHub Container Registry,

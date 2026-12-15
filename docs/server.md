@@ -355,7 +355,7 @@ ask: `User-Agent: Waaier/<version> (+https://github.com/jaapkroe/waaier)`.
   when not one tile comes (offline). Else it says `tiles: {credit, host}`:
   the source's name for the credit in the map's corner, after
   OpenStreetMap's ("© OpenStreetMap contributors, CyclOSM"), and the host,
-  which the settings name under What goes where.
+  which the help names under What goes where.
 - `TILE_URL` has `{z}`, `{x}` and `{y}` in it, and may have `{s}`, which
   becomes `a`, `b` or `c`. Choose a source whose usage policy allows this,
   and set `TILE_CREDIT` to its name as its licence asks: CyclOSM's is
@@ -518,7 +518,7 @@ older month files go when the server starts and every hour, so the log
 stays under 800 MB, whoever rides how often.
 Without `-games` nothing of the sort is written anywhere. A ride alone never
 reaches the server, and is in no log. `GET /api/config` says whether there
-is one (`games`), and the settings say so to each rider.
+is one (`games`), and the help says so to each rider.
 
 Of each who rides it keeps the name they ride under, their address as the
 limits count it (from a trusted proxy, see "Whose address"; an IPv6 address
