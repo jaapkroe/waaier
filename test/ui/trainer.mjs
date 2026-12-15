@@ -3,7 +3,7 @@
 // FE-C, and one that never answers; a Tacx NEO that feels the road. About a
 // minute.
 import assert from 'node:assert/strict';
-import { URL, demo, launch, rider, serve, sleep } from './lib.mjs';
+import { URL, demo, launch, peek, rider, serve, sleep } from './lib.mjs';
 
 const fake = kind => {
   const long = n => (typeof n === 'number' ? `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb` : n);
@@ -154,7 +154,17 @@ try {
   await n.page.locator('.c-surface', { hasText: 'klinkers' }).waitFor({ timeout: 3000 });
   assert.deepEqual(n.errors, []);
   await n.ctx.close();
-  console.log('ok  a Tacx NEO over FE-C feels the clinkers of Nijmegen, and the profile says them');
+  // The same paving stones on the Kwaremont are setts: kasseien, in Dutch.
+  const kw = await rider(b, 'Jaap', { ftp: 260 }, { set: { view: '2d', solo: { plan: { mode: 'ride', route: 'kwaremont', even: true, bots: 0 }, road: null, v: 2 } } });
+  await demo(kw.page);
+  await kw.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await kw.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await kw.page.locator('.course').waitFor();
+  await peek(kw.page, 'app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: 1500, speed: 0 }); }');
+  await kw.page.locator('.c-surface', { hasText: 'kasseien' }).waitFor({ timeout: 5000 });
+  assert.deepEqual(kw.errors, []);
+  await kw.ctx.close();
+  console.log('ok  a Tacx NEO over FE-C feels the clinkers of Nijmegen, and the profile says them; on the Kwaremont kasseien');
   // Power pedals on a bike without a smart trainer: enough to ride.
   const m = await rider(b, 'Jaap', { ftp: 260 });
   await m.page.evaluate(fake, 'meter');

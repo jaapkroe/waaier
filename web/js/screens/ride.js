@@ -110,7 +110,8 @@ export function rideScreen(app) {
   const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route), street: ours });
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   // The road's heights, when it has them: where I am, and what comes.
-  const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z), finish: s.finish }) : null;
+  const land = app.roads.find(r => r.id === s.plan?.route)?.land;
+  const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z), finish: s.finish, land }) : null;
   // Big numbers, for eyes that want them: power, heart rate, speed, time.
   const bigBtn = h('button', { type: 'button', class: 'btn big-btn', 'aria-label': T('Grote cijfers', 'Big numbers'), title: T('Grote cijfers', 'Big numbers'),
     onclick: () => {

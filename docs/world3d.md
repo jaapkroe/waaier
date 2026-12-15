@@ -511,7 +511,8 @@ stretch of fewer than three points (30 m) is left out.
 
 The app rides them: they roll harder, a trainer is told so, and a Tacx NEO
 shakes on them ([docs/physics.md](physics.md#the-roads-surface)); the height
-profile names them beside the slope. In the 3D world the road looks it over
+profile names them beside the slope (paving stones in Dutch *klinkers* in the
+Netherlands, *kasseien* elsewhere). In the 3D world the road looks it over
 the same stretches, in its colour alone: setts and clinkers in the colour
 of the place's style (red-brown in the Netherlands, grey-brown in Flanders,
 grey stone in the mountains), red ones on a cycle path, gravel sandy (white

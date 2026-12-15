@@ -33,15 +33,19 @@ export function scale(metres) {
   return round.filter(m => m <= want).pop() || round[0];
 }
 const length = m => (m < 1000 ? `${m} m` : `${m / 1000} km`);
-// The surfaces one feels (route.js); a steel deck rides as asphalt.
-const SURFACE = { paving_stones: () => T('klinkers', 'cobbles'), gravel: () => T('grind', 'gravel'), dirt: () => T('onverhard', 'dirt'),
-  unpaved: () => T('onverhard', 'unpaved') };
+// The surfaces one feels (route.js); a steel deck rides as asphalt. Paving
+// stones are the clinkers of a Dutch street, and the setts (kasseien)
+// elsewhere: the map names them alike. land: the route's country.
+const SURFACE = { paving_stones: land => (land && land !== 'NL' ? T('kasseien', 'cobbles') : T('klinkers', 'cobbles')), gravel: () => T('grind', 'gravel'),
+  dirt: () => T('onverhard', 'dirt'), unpaved: () => T('onverhard', 'unpaved') };
 
 export class Course {
   // route: with heights. zoom: 'close', 'near' or 'all'; changed(zoom) after a tap.
   // finish: where the ride ends, in metres from the start; 0 for no end.
-  constructor(route, { zoom = 'near', changed, finish = 0 } = {}) {
+  // land: the route's country (routes.json), for what its paving stones are called.
+  constructor(route, { zoom = 'near', changed, finish = 0, land } = {}) {
     this.route = route;
+    this.land = land;
     this.finish = finish;
     this.zoom = NEXT[zoom] ? zoom : 'near';
     this.canvas = h('canvas', { 'aria-hidden': 'true' });
@@ -63,7 +67,7 @@ export class Course {
     const o = (this.outlook = outlook(r, d));
     const grade = (ahead(r, d, { back: 10, len: 10, step: 10 }).reduce((a, e, i, all) => (i ? a + e - all[i - 1] : a), 0)) / 20;
     this.el.classList.toggle('all', this.zoom === 'all');
-    const surface = SURFACE[surfaceAt(r, d)]?.();
+    const surface = SURFACE[surfaceAt(r, d)]?.(this.land);
     fill2(this.left, h('b', {}, fmt.num(grade * 100, 1) + '%'), surface && h('span', { class: 'c-surface' }, ` ${surface}`),
       vam >= 100 && grade > 0.015 && h('span', {}, ` VAM ${Math.round(vam / 10) * 10}`));
     let what;
