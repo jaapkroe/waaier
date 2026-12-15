@@ -26,7 +26,11 @@ DATA = os.environ.get('ROUTES_DATA', os.path.join(HERE, 'data'))
 # every kilometre of a climb).
 PLACES = {'alpe': ('alps', 14000, 'bends km'), 'ballon': ('vosges', 9000, 'km'), 'zeeland': ('coast', 4500, ''), 'posbank': ('nl', 3500, ''),
           'cauberg': ('marl', 3500, ''), 'zevenheuvelen': ('nl', 3500, ''), 'nk2026': ('nl', 3500, ''), 'mook': ('nl', 3500, ''),
-          'nijmegen': ('nl', 3000, '')}
+          'nijmegen': ('nl', 3000, ''),
+          'kwaremont': ('flemish', 3500, ''), 'huy': ('meuse', 3000, ''), 'ventoux': ('med', 14000, 'km'), 'arenberg': ('flemish', 3500, ''),
+          'angliru': ('med', 9000, 'km'), 'calobra': ('med', 9000, 'km'), 'stelvio': ('tyrol', 14000, 'km'), 'strade': ('med', 6000, ''),
+          'furka': ('tyrol', 14000, 'km'), 'lavaux': ('vosges', 12000, ''), 'schauinsland': ('tyrol', 6000, 'km'), 'mosel': ('mosel', 4000, ''),
+          'vrsic': ('tyrol', 9000, 'km'), 'bled': ('tyrol', 8000, ''), 'glockner': ('tyrol', 14000, 'km'), 'kitzhorn': ('tyrol', 9000, 'km')}
 # From how far off the route every tile is drawn in cells of 20, 40 and 80 m
 # (2, 4 and 8 samples): a tile, 160 m across, beyond scenery.js's 200, 700
 # and 1800 m.
@@ -35,7 +39,8 @@ FAR = ((450, 2), (950, 4), (2050, 8))
 # (1300 m) and where the cells are 80 m.
 SQUARES = ((1350, 8), (2050, 16))
 # The worlds whose grids are kept coarse away from the route: those packed since.
-COARSE = ()
+COARSE = ('kwaremont', 'huy', 'ventoux', 'arenberg', 'angliru', 'calobra', 'stelvio', 'strade', 'furka', 'lavaux', 'schauinsland',
+          'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn')
 M = 111195.08
 
 

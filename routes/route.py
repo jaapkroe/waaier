@@ -48,6 +48,69 @@ ROUTES = {
     'nijmegen': dict(name='Nijmegen', bbox=(5.80, 51.835, 5.90, 51.866), zoom=15, roads={**ROAD, 'primary': 6},
                      via=[(51.8497, 5.8641), (51.8461, 5.8747), (51.8571, 5.8683), (51.8604, 5.8430),
                           (51.8580, 5.8415), (51.8537, 5.8374), (51.8512, 5.8485), (51.8506, 5.8575), (51.8497, 5.8641)]),
+    # The Kwaremont and the Paterberg: up the cobbles of the Ronde van
+    # Vlaanderenstraat, over the Paterberg, back by the Driesstraat: a lap.
+    'kwaremont': dict(name='Oude Kwaremont en Paterberg', bbox=(3.50, 50.762, 3.56, 50.798), zoom=15, roads=ROAD,
+                      via=[(50.7905, 3.5245), (50.7765, 3.5250), (50.7697, 3.5313), (50.7720, 3.5445), (50.7823, 3.5436),
+                           (50.7826, 3.5490), (50.7895, 3.5380), (50.7905, 3.5245)]),
+    # Huy: up the Chemin des Chapelles (the Mur), down the Long Thier, round
+    # by the Meuse and the old town: a lap.
+    'huy': dict(name='Mur de Huy', bbox=(5.233, 50.505, 5.27, 50.526), zoom=15, roads={**ROAD, 'primary': 1.0, 'service': 9},
+                via=[(50.5192, 5.2470), (50.5170, 5.2492), (50.5128, 5.2543), (50.5104, 5.2633), (50.5165, 5.2593), (50.5192, 5.2470),
+                     (50.5168, 5.2420), (50.5180, 5.2375), (50.5215, 5.2425), (50.5192, 5.2470)]),
+    # Mont Ventoux from Bédoin, by Saint-Estève and Chalet Reynard, to the top.
+    'ventoux': dict(name='Mont Ventoux', bbox=(5.17, 44.115, 5.335, 44.185), zoom=14, roads=PASS, top=True,
+                    via=[(44.1245, 5.1800), (44.1200, 5.2450), (44.1520, 5.3180), (44.1742, 5.2789), (44.1770, 5.2700)]),
+    # Arenberg: the Drève des Boules d'Hérin (the Trouée, 2.3 km of cobbles),
+    # back through Wallers: a lap.
+    'arenberg': dict(name="Trouée d'Arenberg", bbox=(3.39, 50.372, 3.44, 50.41), zoom=15,
+                     roads={**ROAD, 'track': 1.0, 'primary': 1.0, 'tertiary': 1.0, 'residential': 1.5},
+                     via=[(50.3888, 3.4245), (50.4054, 3.4040), (50.3950, 3.4006), (50.3853, 3.3978), (50.3840, 3.4050), (50.3797, 3.4095),
+                          (50.3778, 3.4150), (50.3800, 3.4280), (50.3888, 3.4245)]),
+    # The Angliru from the valley road to the top.
+    'angliru': dict(name='Angliru', bbox=(-5.955, 43.215, -5.875, 43.25), zoom=14, roads=PASS, top=True,
+                    via=[(43.2310, -5.8840), (43.2440, -5.9200), (43.2215, -5.9445)]),
+    # Sa Calobra: from the harbour up to the Coll dels Reis, through the knot
+    # where the road passes under itself.
+    'calobra': dict(name='Sa Calobra', bbox=(2.79, 39.81, 2.835, 39.856), zoom=15, roads=PASS, top=True, tunnels=30,
+                    via=[(39.8495, 2.7985), (39.8395, 2.7978), (39.8320, 2.8160), (39.8150, 2.8250)]),
+    # The Stelvio from Trafoi, hairpin after hairpin, to the pass.
+    'stelvio': dict(name='Passo dello Stelvio', bbox=(10.445, 46.522, 10.52, 46.56), zoom=13, roads=PASS, top=True,
+                    via=[(46.5540, 10.5100), (46.5287, 10.4535), (46.5300, 10.4480)]),
+    # Monte Sante Marie: the white gravel of the Strade Bianche to Torre a Castello.
+    'strade': dict(name='Monte Sante Marie', bbox=(11.50, 43.235, 11.565, 43.32), zoom=14, roads={**ROAD, 'track': 1.5},
+                   via=[(43.2420, 11.5525), (43.2900, 11.5370), (43.3100, 11.5215)]),
+    # The Furka from Gletsch, past the Rhône Glacier, to the pass.
+    'furka': dict(name='Furkapass', bbox=(8.355, 46.555, 8.425, 46.58), zoom=14, roads=PASS, top=True,
+                  via=[(46.5612, 8.3620), (46.5765, 8.3840), (46.5728, 8.4150), (46.5760, 8.4200)]),
+    # Lavaux: along the lake from Lutry to Cully, up the Corniche to Riex,
+    # back along the Petite Corniche (under the railway, 50 m) to Lutry: a lap.
+    'lavaux': dict(name='Lavaux', bbox=(6.68, 46.48, 6.76, 46.51), zoom=15, roads={**ROAD, 'primary': 1.0}, tunnels=60,
+                   via=[(46.50376, 6.68615), (46.4967, 6.7043), (46.4911, 6.7150), (46.4873, 6.7240), (46.4895, 6.7275), (46.4930, 6.7330),
+                        (46.4945, 6.7255), (46.4942, 6.7180), (46.4980, 6.7090), (46.5010, 6.7005), (46.50376, 6.68615)]),
+    # The Schauinsland from Freiburg up the Schauinslandstraße, its hairpins
+    # near the top included.
+    'schauinsland': dict(name='Schauinsland', bbox=(7.845, 47.89, 7.90, 47.97), zoom=14, roads=PASS, top=True,
+                         via=[(47.9630, 7.8585), (47.9300, 7.8700), (47.9092, 7.8833), (47.9180, 7.8895), (47.9030, 7.8862)]),
+    # The Moselle: from Bernkastel-Kues along the river to Zeltingen, over the
+    # bridge, and back along the other bank: a lap.
+    'mosel': dict(name='Mosel', bbox=(6.99, 49.905, 7.085, 49.965), zoom=15, roads={**ROAD, 'primary': 1.0, 'secondary': 1.0, 'trunk': 1.5},
+                  via=[(49.9157, 7.0745), (49.9300, 7.0690), (49.94404, 7.04511), (49.95158, 7.02344), (49.95543, 7.00816), (49.95281, 7.00621),
+                       (49.9470, 7.0280), (49.9380, 7.0500), (49.9240, 7.0640), (49.9155, 7.0715), (49.9157, 7.0745)]),
+    # The Vršič from Kranjska Gora, by its cobbled hairpins, to the pass.
+    'vrsic': dict(name='Vršič', bbox=(13.735, 46.425, 13.795, 46.49), zoom=14, roads=PASS, top=True,
+                  via=[(46.4855, 13.7850), (46.4440, 13.7600), (46.4330, 13.7430), (46.4280, 13.7440)]),
+    # Bled: round the lake, under the castle: a lap.
+    'bled': dict(name='Blejsko jezero', bbox=(14.075, 46.352, 14.11, 46.372), zoom=15, roads={**ROAD, 'pedestrian': 2.0}, tunnels=90,
+                 via=[(46.3598, 14.0992), (46.3650, 14.1030), (46.3695, 14.1030), (46.3685, 14.0920), (46.3632, 14.0810), (46.3585, 14.0870),
+                      (46.3598, 14.0992)]),
+    # The Großglockner from Ferleiten up the Hochalpenstraße to the
+    # Edelweißspitze (its last hairpins cobbled).
+    'glockner': dict(name='Großglockner', bbox=(12.80, 47.11, 12.845, 47.18), zoom=13, roads=PASS,
+                     via=[(47.1712, 12.8143), (47.1560, 12.8140), (47.1180, 12.8190), (47.1237, 12.8300)]),
+    # The Kitzbüheler Horn from Kitzbühel to the Alpenhaus: short and very steep.
+    'kitzhorn': dict(name='Kitzbüheler Horn', bbox=(12.375, 47.44, 12.44, 47.485), zoom=15, roads={**PASS, 'service': 3},
+                     via=[(47.46757, 12.39209), (47.4740, 12.3960), (47.4730, 12.4050), (47.46735, 12.42911)]),
 }
 
 

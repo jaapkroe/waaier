@@ -81,6 +81,22 @@ ROUTES = {
     'ballon': dict(margin=3000, zoom=14, far=True),
     'nijmegen': dict(margin=900, zoom=15, far=False),
     'mook': dict(margin=900, zoom=15, far=False),
+    'kwaremont': dict(margin=900, zoom=15, far=False),
+    'huy': dict(margin=900, zoom=15, far=False),
+    'ventoux': dict(margin=2500, zoom=13, far=True),
+    'arenberg': dict(margin=900, zoom=15, far=False),
+    'angliru': dict(margin=2500, zoom=14, far=True),
+    'calobra': dict(margin=2000, zoom=14, far=True),
+    'stelvio': dict(margin=2500, zoom=13, far=True),
+    'strade': dict(margin=1200, zoom=14, far=False),
+    'furka': dict(margin=2500, zoom=13, far=True),
+    'lavaux': dict(margin=1500, zoom=15, far=True),
+    'schauinsland': dict(margin=2000, zoom=14, far=True),
+    'mosel': dict(margin=1200, zoom=15, far=False),
+    'vrsic': dict(margin=2500, zoom=13, far=True),
+    'bled': dict(margin=1000, zoom=15, far=True),
+    'glockner': dict(margin=2500, zoom=13, far=True),
+    'kitzhorn': dict(margin=2000, zoom=14, far=True),
 }
 
 

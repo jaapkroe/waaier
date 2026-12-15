@@ -22,7 +22,27 @@ const NAMES = {
   ballon: { name: 'Ballon d’Alsace', smooth: 500, gpx: 'ballon.gpx', src: 'Overture Maps, © OpenStreetMap', land: 'FR', hint: ['De Vogezen: de eerste berg van de Tour, 1905', 'The Vosges: the Tour’s first mountain, 1905'] },
   mook: { name: 'Sint Jansberg', smooth: 200, gpx: 'mook.gpx', src: 'Overture Maps, © OpenStreetMap', land: 'NL', hint: ['Rondje Mook, over de Sint Jansberg', 'A lap from Mook, over the Sint Jansberg'] },
   nijmegen: { name: 'Nijmegen, twee bruggen', smooth: 150, gpx: 'nijmegen.gpx', src: 'Overture Maps, © OpenStreetMap', land: 'NL', hint: ['Door de stad, over de Waal en terug', 'Through town, over the Waal and back'] },
+  // Europe, each made with route.py over the roads of Overture Maps.
+  kwaremont: { name: 'Kwaremont en Paterberg', smooth: 120, land: 'BE', hint: ['De kasseien van de Ronde van Vlaanderen', 'The cobbles of the Tour of Flanders'] },
+  huy: { name: 'Mur de Huy', smooth: 120, land: 'BE', hint: ['De muur van de Waalse Pijl, langs de Maas', 'The wall of the Flèche Wallonne'] },
+  ventoux: { name: 'Mont Ventoux', smooth: 500, land: 'FR', hint: ['Vanuit Bédoin naar de kale top', 'From Bédoin to the bare summit'] },
+  arenberg: { name: 'Trouée d’Arenberg', smooth: 150, land: 'FR', hint: ['Parijs-Roubaix: kasseien door het bos', 'Paris–Roubaix: cobbles through the forest'] },
+  angliru: { name: 'Angliru', smooth: 400, land: 'ES', hint: ['De steilste berg van de Vuelta', 'The Vuelta’s steepest climb'] },
+  calobra: { name: 'Sa Calobra', smooth: 500, land: 'ES', hint: ['Mallorca: van de zee naar de Coll dels Reis', 'Mallorca: from the sea to the Coll dels Reis'] },
+  stelvio: { name: 'Passo dello Stelvio', smooth: 500, land: 'IT', hint: ['Vanaf Trafoi, haarspeld na haarspeld', 'From Trafoi, hairpin after hairpin'] },
+  strade: { name: 'Monte Sante Marie', smooth: 200, land: 'IT', hint: ['Strade Bianche: 11 km wit grind', 'Strade Bianche: 11 km of white gravel'] },
+  furka: { name: 'Furkapass', smooth: 400, land: 'CH', hint: ['Vanaf Gletsch, langs de Rhônegletsjer', 'From Gletsch, past the Rhône Glacier'] },
+  lavaux: { name: 'Lavaux', smooth: 200, land: 'CH', hint: ['Langs het meer, terug door de wijngaarden', 'By the lake, back through the vineyards'] },
+  schauinsland: { name: 'Schauinsland', smooth: 300, land: 'DE', hint: ['Vanuit Freiburg het Zwarte Woud in', 'From Freiburg into the Black Forest'] },
+  mosel: { name: 'Bernkastel-Kues', smooth: 250, land: 'DE', hint: ['Langs de Moezel en zijn wijnbergen', 'Along the Moselle and its vineyards'] },
+  vrsic: { name: 'Vršič', smooth: 400, land: 'SI', hint: ['Haarspelden van kasseien, Julische Alpen', 'Cobbled hairpins in the Julian Alps'] },
+  bled: { name: 'Bled', smooth: 200, land: 'SI', hint: ['Rondje meer, met eiland en burcht', 'Round the lake, its island and castle'] },
+  glockner: { name: 'Großglockner', smooth: 400, land: 'AT', hint: ['Van Ferleiten naar de Edelweißspitze', 'From Ferleiten to the Edelweißspitze'] },
+  kitzhorn: { name: 'Kitzbüheler Horn', smooth: 250, land: 'AT', hint: ['Kort en steil: 12% gemiddeld', 'Short and steep: 12% on average'] },
 };
+for (const id of ['kwaremont', 'huy', 'ventoux', 'arenberg', 'angliru', 'calobra', 'stelvio', 'strade', 'furka', 'lavaux', 'schauinsland', 'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn']) {
+  Object.assign(NAMES[id], { gpx: `${id}.gpx`, src: 'Overture Maps, © OpenStreetMap' });
+}
 
 function decode(s) {
   const out = [];

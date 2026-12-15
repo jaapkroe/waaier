@@ -3,7 +3,7 @@
 Every route in 3D, from its real surroundings: the ground, the road, the
 houses of the villages and towns, trees where the land has woods, water and
 bridges. The Alpe d’Huez has its 21 hairpins with their signs, the Ballon
-d’Alsace a post every kilometre. It is on unless you choose otherwise, at
+d’Alsace and the other long climbs a post every kilometre. It is on unless you choose otherwise, at
 the normal detail. *Settings → View → World* has 3D or 2D (the drawn road),
 *Detail* and the [resource meter](#the-resource-meter), off unless chosen, which
 measures what it costs: before a
@@ -30,6 +30,16 @@ computer.
 | Zevenheuvelenweg, NK 2026, Sint Jansberg, Posbank | `nl` | | 0.13–0.41 MB |
 | Nijmegen, twee bruggen | `nl` | | 0.37 MB |
 | Cauberg en Sibbe | `marl` | | 0.19 MB |
+| Kwaremont en Paterberg, Trouée d’Arenberg | `flemish` | | 0.14–0.15 MB |
+| Mur de Huy | `meuse` | | 0.19 MB |
+| Mont Ventoux | `med` | km | 0.84 MB |
+| Angliru, Sa Calobra | `med` | km | 0.28–0.43 MB |
+| Monte Sante Marie | `med` | | 0.27 MB |
+| Passo dello Stelvio, Furkapass, Großglockner | `tyrol` | km | 0.41–0.52 MB |
+| Vršič, Kitzbüheler Horn, Schauinsland | `tyrol` | km | 0.34–0.57 MB |
+| Bled | `tyrol` | | 0.27 MB |
+| Lavaux | `vosges` | | 0.33 MB |
+| Bernkastel-Kues | `mosel` | | 0.39 MB |
 
 The styles set the walls, the roofs and the roads: brick in the
 Netherlands, darker brick and setts in Flanders, marl in Limburg, grey
@@ -72,6 +82,14 @@ The grids:
   of the row above. The steps are u16 that wrap round.
 - **cls:** the kind of land every 5 m, one byte each.
 - **far:** heights every 200 m round it, packed as near.
+
+Away from the route the app draws the ground in cells of 20, 40 and 80 m
+(see *Tiles* below). For the worlds of the routes abroad `pack.py` keeps
+there only the heights it draws (from 450, 950 and 2050 m off the route),
+to 0.4, 1.6 and 6.4 m, and straight between them; beyond 1350 and 2050 m
+the kinds of land in squares of 40 and 80 m. It draws the same, and the
+steps between two kept heights are all alike, which gzip makes little of:
+Mont Ventoux is 0.84 MB instead of 1.5.
 
 Sample (i, j) of a grid lies at x0 + (i + ½)·cell east and y1 − (j + ½)·cell
 north of (lat0, lon0). The header also has the houses, the trees on the map,

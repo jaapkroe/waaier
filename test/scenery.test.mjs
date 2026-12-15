@@ -67,8 +67,13 @@ function* triangles(s, kind) {
 }
 
 // What holds in every world, each checked on its own route.
-const STYLES = { alpe: 'alps', ballon: 'vosges', cauberg: 'marl', zeeland: 'coast' };
-const SIGNS = { alpe: 'bends km', ballon: 'km' };
+const STYLES = {
+  alpe: 'alps', ballon: 'vosges', cauberg: 'marl', zeeland: 'coast', kwaremont: 'flemish', arenberg: 'flemish', huy: 'meuse', ventoux: 'med',
+  angliru: 'med', calobra: 'med', strade: 'med', stelvio: 'tyrol', furka: 'tyrol', schauinsland: 'tyrol', vrsic: 'tyrol', bled: 'tyrol',
+  glockner: 'tyrol', kitzhorn: 'tyrol', lavaux: 'vosges', mosel: 'mosel',
+};
+const CLIMBS = ['ventoux', 'angliru', 'calobra', 'stelvio', 'furka', 'schauinsland', 'vrsic', 'glockner', 'kitzhorn'];
+const SIGNS = { alpe: 'bends km', ballon: 'km', ...Object.fromEntries(CLIMBS.map(id => [id, 'km'])) };
 
 // The height map lies under the route: it is moved to the road's height
 // round it, but not by tens of metres.
@@ -168,6 +173,8 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
   test(`the world of ${id}: its style and signs, under its route, in blocks, cut to the road, no house on it`, () => {
     const w = load(id), s = S.build(w.world, w.route);
     assert.equal(w.world.style, STYLES[id] || 'nl');
+    // Its town signs as the country has them: the world knows its country (those packed since).
+    if (w.world.land) assert.equal(w.world.land, ROUTES.find(r => r.id === id).land, id);
     liesUnder(w, id);
     inBlocks(s, id);
     // Roads of 3 m to 7 m wide: on the narrowest.
@@ -188,7 +195,10 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     }
   });
 }
-const TOWNS = { nijmegen: ['Lent', 'Nijmegen'], cauberg: ['Valkenburg'], mook: ['Plasmolen', 'Groesbeek'] };
+const TOWNS = {
+  nijmegen: ['Lent', 'Nijmegen'], cauberg: ['Valkenburg'], mook: ['Plasmolen', 'Groesbeek'], kwaremont: ['Kluisbergen'], lavaux: ['Cully'],
+  mosel: ['Zeltingen-Rachtig'], bled: ['Mlino'],
+};
 
 test('three levels of detail: low draws nothing small, high more than normal', () => {
   const w = load('cauberg'), tris = s => s.runs.deco.reduce((t, v, i) => t + (i % 3 === 2 ? v / 3 : 0), 0);
