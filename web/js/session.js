@@ -323,6 +323,8 @@ export class Session {
   }
 
   get grade() { return spot(this.route, this.ride.d || 0).grade; }
+  // The road's surface where I am: '' for asphalt (route.js).
+  get surface() { return surfaceAt(this.route, this.ride.d || 0); }
   // The slope and the rolling resistance at d: mine, and each bot's own.
   roadAt(d) { return { grade: spot(this.route, d).grade, crr: crrOf(surfaceAt(this.route, d)) }; }
 
@@ -354,7 +356,10 @@ export class Session {
     const aim = Math.round(goal.watts * ease);
     if (!gearsOn()) this.gear = 0;
     if (this.erg) sensors.drive({ watts: meter === false ? aim : this.match.target(aim), kg: me.kg });
-    else sensors.drive({ grade: clamp(this.grade * me.steep, -0.1, 0.2), kg: me.kg, cf: r.cf, gear: gearOf(this.gear) });
+    else {
+      const surface = this.surface;
+      sensors.drive({ grade: clamp(this.grade * me.steep, -0.1, 0.2), crr: crrOf(surface), surface, kg: me.kg, cf: r.cf, gear: gearOf(this.gear) });
+    }
     if (this.others.length && this.others.every(o => o.d < r.d)) this.leadSecs++;
 
     // Alone, the workout waits while you do not pedal.

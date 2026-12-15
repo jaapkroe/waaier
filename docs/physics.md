@@ -56,6 +56,28 @@ Rounded choices within what was measured:
   bitumen and sand 4.5 to 15 times it: firm ground rolls as gravel, soft
   ground harder.
 
+A trainer that follows the route is told the Crr where you are, with the
+slope, times the virtual gear: over FTMS (*Set Indoor Bike Simulation
+Parameters*) in steps of 0.0001, at most 0.0255; over FE-C (page 51) in
+steps of 0.00005, at most 0.0127, so dirt in the two heaviest gears is
+0.0127 there.
+
+**Road feel.** A Tacx NEO (the NEO, 2, 2T, 3M and the NEO Bike) shakes on
+cobbles and gravel by itself, as its app tells it: over FE-C, page 252
+(0xFC), Tacx's own, as pycycling documents it (`set_neo_modes`): bytes 1 to
+7 are 0, the isokinetic mode (0: off), its speed (0), 0, the pattern, its
+strength in %, 0. Of its patterns (0 none, 1 concrete plates, 2 a cattle
+grid, 3 and 4 hard and soft cobblestones, 5 a brick road, 6 off road, 7
+gravel, 8 ice, 9 wooden boards) clinkers and setts get 5, gravel 7, dirt and
+unpaved 6, at 40%: pycycling's author finds half of it strong already, and
+all of it untried, perhaps harmful. Elsewhere, in ERG, and at the end of a
+ride, 0. It is sent when it changes; a trainer just connected has 0. A NEO
+that speaks FTMS too is driven over FE-C, as only there does it hear page
+252: what Garmin's newer Tacx Trainer Service does is not public. A NEO
+without FE-C over Bluetooth gets only the rolling resistance. No other
+trainer has a road feel an app can reach over Bluetooth: FTMS has no
+message for it, Wahoo and Elite trainers have none.
+
 ## In the wheel
 
 Olds (1998), *The mathematics of breaking away and chasing in cycling*, for a

@@ -45,7 +45,10 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   until you cannot. Your heart rate from your maximum, your age or your
   threshold.
 - **Your trainer**: Bluetooth FTMS, or Tacx FE-C (which also hears your
-  weight). Virtual gears, if you turn them on, for a trainer with one cog
+  weight). Cobbles, gravel and dirt roll harder, and a trainer that follows
+  the route gets heavier there; a Tacx NEO also shakes on them (its road
+  feel). Other trainers only get heavier: none has a road feel an app can
+  reach. Virtual gears, if you turn them on, for a trainer with one cog
   (such as a Zwift Cog), and a power meter of your own whose watts count,
   with a smart trainer or without one. Steering (Zwift Ride, Elite Sterzo)
   and the buttons of a Zwift Ride, Click or Play do not work in Waaier:
@@ -132,7 +135,10 @@ connected, the trainer sheet says why and what to do.
 
 Trainers that speak FTMS (most since about 2019) or Tacx's FE-C over
 Bluetooth are controlled; one that only sends its power can ride along, and
-then you shift yourself. ANT+ cannot: browsers have no way to it.
+then you shift yourself. ANT+ cannot: browsers have no way to it. A Tacx NEO
+(also the 2, 2T, 3M and the NEO Bike) is driven over FE-C even when it
+speaks FTMS too: only there does it make you feel the road
+([how](docs/physics.md#the-roads-surface)).
 
 ## Run it
 
