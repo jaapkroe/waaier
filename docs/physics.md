@@ -247,8 +247,10 @@ bike without a smart trainer the meter alone is enough to ride.
   Inside, everything goes as without it. Further out, a band brings you back
   at up to 2 m/s (7 km/h) faster or slower than the middle, critically
   damped near the edge (ω = 0.5 /s), never harder than a 10% slope (1 m/s²;
-  the numbers are ours). What it takes from one it gives to all who pedal,
-  by their weight: who rides hardest pulls the group along, and for who
+  the numbers are ours). In it everyone weighs 75 kg, as a group hears
+  nobody's weight, so every phone works out the same forces; a lighter
+  rider feels them more. What it takes from one it gives to all who pedal,
+  in equal shares: who rides hardest pulls the group along, and for who
   falls behind the group eases a little. Who stops pedalling is let go, and
   brought back once he pedals again. 520 W and 150 W ride 42.2 km/h
   together, 5.5 m apart; without it, 48.3 and 30.4.

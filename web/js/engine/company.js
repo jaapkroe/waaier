@@ -135,7 +135,7 @@ export class Company {
   seen() {
     return this.bots.map(b => ({
       id: b.id, d: b.ride.d, v: b.ride.v, speed: b.ride.speed, pass: b.ride.passing, power: b.ride.power, wind: b.ride.wind,
-      ftp: b.ride.ftp, kg: b.ride.kg, cadence: b.ride.v > 1 ? b.cadence : 0, hr: 0,
+      ftp: b.ride.ftp, cadence: b.ride.v > 1 ? b.cadence : 0, hr: 0,
     }));
   }
 }

@@ -17,7 +17,7 @@ function race(riders, secs, power, { grade = 0, act = () => {} } = {}) {
   const dt = 0.1;
   for (let i = 0; i < secs / dt; i++) {
     act(i * dt, riders);
-    const seen = riders.map((r, id) => ({ id, d: r.d, v: r.v, power: power(id, i * dt), kg: r.kg }));
+    const seen = riders.map((r, id) => ({ id, d: r.d, v: r.v, power: power(id, i * dt) }));
     riders.forEach((r, id) => r.step(dt, { power: power(id, i * dt), grade, others: seen.filter(o => o.id !== id) }));
   }
 }
@@ -232,9 +232,15 @@ test('downhill all ride as fast as alone: nothing holds anyone', () => {
 });
 
 test('keep together: the strong one pulls the group, who falls behind is pulled along, who stops is let go', () => {
-  const forces = band([{ d: 0, v: 10, m: 84 }, { d: 20, v: 9, m: 70 }, { d: 5, v: 11, m: 100 }]);
+  const forces = band([{ d: 0, v: 10 }, { d: 20, v: 9 }, { d: 5, v: 11 }]);
   near(forces.reduce((a, f) => a + f, 0), 0, 1e-9, 'what it takes from one it gives to the others');
-  assert.deepEqual(band([{ d: 0, v: 10, m: 84 }, { d: 1.5, v: 12, m: 84 }]), [0, 0], 'within the slack nothing');
+  assert.deepEqual(band([{ d: 0, v: 10 }, { d: 1.5, v: 12 }]), [0, 0], 'within the slack nothing');
+  // A group hears nobody's weight: 58 kg on 250 W and 110 kg on 150 W, each
+  // on a phone of its own, work out the same forces, and they add up to 0.
+  const two = [rolling(100, 9.5, 250), rolling(97.8, 9.5, 150)].map((r, i) => Object.assign(r, { kg: [58, 110][i], together: true }));
+  race(two, 300, id => (id ? 150 : 250));
+  assert.ok(two[0].band < -5, `the strong one pulls: ${two[0].band.toFixed(1)} N`);
+  near(two[0].band + two[1].band, 0, 1e-9, 'and the forces add up to 0');
   // 520 W and 150 W: 42.2 km/h together, 5.5 m apart; without it 48.3 and 30.4.
   for (const together of [true, false]) {
     const V = 35 / 3.6;
@@ -262,7 +268,7 @@ test('keep together: the strong one pulls the group, who falls behind is pulled 
 const seeded = (x = 7) => () => ((x = (x * 16807) % 2147483647) / 2147483647);
 // My rider as the company sees it, with the watts I pedal now, as the
 // session gives them.
-const mine = (r, power) => ({ id: 'me', d: r.d, v: r.v, power, wind: r.wind, ftp: r.ftp, kg: r.kg });
+const mine = (r, power) => ({ id: 'me', d: r.d, v: r.v, power, wind: r.wind, ftp: r.ftp });
 
 test('the company rides round me as I ride round others: a group of a fixed level comes past, in a line', () => {
   const me = Object.assign(rolling(200, 9, 150), { ftp: 250, kg: 72 });
@@ -303,7 +309,7 @@ test('kept together with company: who stops pedalling is let go by the company t
 test('the company sees each other where they are, and rides half a metre apart, not beside', () => {
   const company = new Company(['A', 'B', 'C'], { ftp: 250, kg: 72, even: false, wkg: 4, random: seeded(3) });
   company.bots.forEach((b, i) => Object.assign(b.ride, { d: 100 - i * 2.2, v: 11, power: 288 }));
-  for (let t = 0; t < 60; t += 0.1) company.step(0.1, { effort: 0.6, me: { id: 'me', d: 1e5, v: 11, power: 300, wind: 300, ftp: 250, kg: 72 } });
+  for (let t = 0; t < 60; t += 0.1) company.step(0.1, { effort: 0.6, me: { id: 'me', d: 1e5, v: 11, power: 300, wind: 300, ftp: 250 } });
   const at = company.seen().map(o => o.d).sort((a, b) => b - a);
   for (let i = 1; i < at.length; i++) near(at[i - 1] - at[i] - BIKE_LEN, 0.5, 0.15, `wheel gap ${i}`);
 });

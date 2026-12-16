@@ -7,8 +7,8 @@
 // when chosen before the start, a band that keeps a group together. The
 // trainer feels neither.
 //
-// others: [{id, d, v, power, kg}] at this moment: where, how fast, its watts
-// (0: not pedalling) and its weight.
+// others: [{id, d, v, power}] at this moment: where, how fast and its watts
+// (0: not pedalling).
 import { BIKE_KG, BIKE_LEN, CRR, EVEN, HOLD, RHO, cda, saving, step } from './physics.js';
 
 const SPRING_W0 = 0.3;    // /s: the spring towards HOLD behind the wheel, critically damped
@@ -18,11 +18,14 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 // Keep together: a band to the middle of those who pedal, slack within a
 // line of all of them and SLACK more; beyond it back at up to V faster or
-// slower than the middle, critically damped (W0), never harder than A.
+// slower than the middle, critically damped (W0), never harder than A. In
+// it every rider weighs as one of EVEN.kg: a group hears nobody's weight,
+// and so every phone works out the same forces.
 export const BAND = { W0: 0.5, A: 1, V: 2, SLACK: 1 };
+const BAND_M = EVEN.kg + BIKE_KG;
 
-// The band's force on each of riders [{d, v, m}], in newton: what it takes
-// from one it gives to all, by their weight, so the forces add up to 0.
+// The band's force on each of riders [{d, v}], in newton: what it takes
+// from one it gives to all, in equal shares, so the forces add up to 0.
 export function band(riders) {
   const n = riders.length;
   if (n < 2) return riders.map(() => 0);
@@ -34,11 +37,10 @@ export function band(riders) {
     const over = Math.abs(e) - slack;
     if (over <= 0) return 0;
     const want = -Math.sign(e) * Math.min(BAND.V, (BAND.W0 / 2) * over);
-    return r.m * clamp(2 * BAND.W0 * (want - (r.v - vm)), -BAND.A, BAND.A);
+    return BAND_M * clamp(2 * BAND.W0 * (want - (r.v - vm)), -BAND.A, BAND.A);
   });
   const sum = pull.reduce((a, f) => a + f, 0);
-  const M = riders.reduce((a, r) => a + r.m, 0);
-  return riders.map((r, i) => pull[i] - (r.m / M) * sum);
+  return pull.map(f => f - sum / n);
 }
 
 export class Ride {
@@ -78,7 +80,7 @@ export class Ride {
     // than a share of what it saves me.
     const most = SPRING_SHARE * S * 0.5 * RHO * cda(kg) * this.v * this.v;
     this.spring = wheel ? clamp(m * (SPRING_W0 ** 2 * (c - HOLD) + 2 * SPRING_W0 * (wheel.v - this.v)), -most, most) : 0;
-    this.band = this.together ? this.#band(m, seen, power) : 0;
+    this.band = this.together ? this.#band(seen, power) : 0;
     this.v = step(this.v, this.watts(this.power), grade, kg, this.cf, dt, crr, this.spring + this.band);
     this.d += this.v * dt;
     this.passing = seen.some(o => o.d > this.d && o.d - BIKE_LEN < this.d && this.v > o.v);
@@ -87,11 +89,9 @@ export class Ride {
 
   // Kept together: my share of the band, among those who pedalled in the
   // last IDLE s; who stops is let go.
-  #band(m, seen, power) {
+  #band(seen, power) {
     for (const o of [{ id: this, power }, ...seen]) if ((o.power ?? 1) > 0) this.pedalled.set(o.id, this.t);
     if (!(this.pedalled.get(this) >= this.t - IDLE)) return 0;
-    const on = seen.filter(o => this.pedalled.get(o.id) >= this.t - IDLE);
-    const mass = o => (this.even ? EVEN.kg : o.kg || 75) + BIKE_KG;
-    return band([{ d: this.d, v: this.v, m }, ...on.map(o => ({ d: o.d, v: o.v, m: mass(o) }))])[0];
+    return band([this, ...seen.filter(o => this.pedalled.get(o.id) >= this.t - IDLE)])[0];
   }
 }
