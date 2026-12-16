@@ -195,19 +195,21 @@ export function rideScreen(app) {
   }
   // The part of the picture the numbers leave free, from the top of the
   // screen: the camera aims at it. In the wide view (between) it lies
-  // under the tiles and over the profile, so that none of us is drawn
-  // under either; in a low picture (a phone on its side) under the race and
-  // the buttons over its top too, the race then in one line (low, css).
+  // under the tiles and over the profile and the line over it (hint, which
+  // keeps its place while it has nothing to say: css), so that none of us is
+  // drawn under them; in a low picture (a phone on its side) under the race
+  // and the buttons over its top too, the race then in one line (low, css).
+  // Where that leaves no picture (40 px, world.js and world3d.js), under less.
   let free = null, between = null;
   const measure = () => {
     const a = scene.getBoundingClientRect(), v = view.getBoundingClientRect();
     const low = v.height < LOW;
     el.classList.toggle('low', low);
     free = { x: Math.round(v.left - a.left), y: 0, w: Math.round(v.width), h: Math.round(v.bottom - a.top) };
-    const c = course?.el.getBoundingClientRect(), top = Math.round(v.top - a.top), end = c?.height ? Math.round(c.top - a.top - 4) : free.h;
-    const over = !low ? top : Math.max(top, ...[race, tools, meter?.el].map(x => x?.getBoundingClientRect()).filter(r => r?.height).map(r => Math.round(r.bottom - a.top + 4)));
-    between = end - over > free.h / 3 ? { ...free, y: over, h: end - over } : end - top > free.h / 2 ? { ...free, y: top, h: end - top }
-      : end > free.h / 2 ? { ...free, h: end } : free;
+    const boxes = xs => xs.map(x => x?.getBoundingClientRect()).filter(r => r?.height);
+    const top = Math.round(v.top - a.top), end = Math.min(free.h, ...boxes([course?.el, hint]).map(r => Math.round(r.top - a.top - 4)));
+    const over = !low ? top : Math.max(top, ...boxes([race, tools, meter?.el]).map(r => Math.round(r.bottom - a.top + 4)));
+    between = [over, top, 0].map(y => ({ ...free, y, h: end - y })).find(f => f.h > 40) || free;
   };
 
   // ---------- the plan: the workout; the road is in the profile above ----------

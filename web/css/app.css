@@ -431,7 +431,12 @@ a.btn { text-decoration: none; }
 .meter span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .by { position: absolute; left: 8px; right: 8px; bottom: 6px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .view { --course: 94px; }
-.shelter { position: absolute; left: 10px; bottom: 10px; max-width: min(340px, calc(100% - 20px)); padding: 6px 12px 3px; border-radius: 6px; background: var(--glass); font-weight: 800; font-size: 17px; line-height: 1.15; }
+/* The line over the road: at least as high as one line with its ? (the
+   icon's 22 px and the padding), and with nothing to say it keeps that
+   place, unseen, so that the picture over it (ride.js, measure) stays as it
+   is while the line comes and goes. */
+.shelter { position: absolute; left: 10px; bottom: 10px; max-width: min(340px, calc(100% - 20px)); min-height: 31px; padding: 6px 12px 3px; border-radius: 6px; background: var(--glass); font-weight: 800; font-size: 17px; line-height: 1.15; }
+.shelter:empty { visibility: hidden; }
 .shelter.warn { border-left: 8px solid var(--lead); }
 .shelter.said { font-weight: 600; }
 .credited .shelter { bottom: 28px; }
@@ -458,7 +463,7 @@ a.btn { text-decoration: none; }
   .has-course .shelter, .has-course .callbtns { bottom: 84px; }
   .credited .course { bottom: 24px; }
   .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 100px; }
-  .shelter { font-size: 15px; padding: 5px 10px 2px; }
+  .shelter { font-size: 15px; min-height: 29px; padding: 5px 10px 2px; }
 }
 /* No room for the wind's ? beside the race, as under tiles on two rows: the
    words say it in the settings. */
@@ -517,7 +522,7 @@ a.btn { text-decoration: none; }
 .loading small { font-size: 13px; }
 @container view (max-height: 260px) { .loading { top: 8px; padding: 6px 12px; gap: 3px; } .loading small { display: none; } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.shelter:empty, .count:empty { display: none; }
+.count:empty { display: none; }
 .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; font-weight: 800; color: #fff; background: rgba(20, 48, 61, .35); }
 
 /* The riders: small, side by side; more than fit go on a row below, so
@@ -710,7 +715,7 @@ button.metric { min-height: 44px; }
   .coachbar .btn:has(> .icon:only-child), .acts .btn:has(> .icon:only-child) { padding: 0; min-width: 44px; }
   .coachbar .tool { flex-direction: column; gap: 0; padding: 0 8px; font-size: 14px; line-height: 1.1; }
   .coachbar .tool .icon, .coachbar .next-btn .icon { width: 22px; height: 22px; }
-  .shelter { font-size: 15px; bottom: 6px; padding: 5px 10px 2px; }
+  .shelter { font-size: 15px; bottom: 6px; min-height: 29px; padding: 5px 10px 2px; }
   .view { --course: 64px; }
   .c-top { font-size: 15px; line-height: 20px; }
   .c-left b { font-size: 19px; }
