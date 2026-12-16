@@ -68,7 +68,7 @@ function garmin() {
 
 // Once, before the first ride, when nothing is linked: what Koppelen can
 // do, and Garmin, which counts only what its own devices record. then():
-// on to the ride, also when the sheet is closed; not after Koppelen.
+// on to the ride when the note closes, or after Koppelen when that closes.
 export function firstNote(app, then) {
   if (store.get('told.links') || linkedNames().length) { then(); return; }
   const show = () => {
@@ -84,7 +84,7 @@ export function firstNote(app, then) {
       'Using Garmin? Then record the ride on your watch or bike computer as well. A ride you put on Garmin Connect yourself later '
         + 'does not count for your training load there.')),
       h('div', { class: 'row two' },
-        btn(T('Koppelen', 'Link accounts'), () => { on = false; close(); linkSheet(app); }, { ic: 'link' }),
+        btn(T('Koppelen', 'Link accounts'), () => { on = false; close(); linkSheet(app).addEventListener('close', then); }, { ic: 'link' }),
         btn(T('Gewoon rijden', 'Just ride'), close, { cls: 'go' })),
     ]);
     d.addEventListener('close', () => { if (on) then(); });
