@@ -70,8 +70,32 @@ try {
   await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
   assert.equal(await solo.locator('p.wait').count(), 0);
   await page.unroute('**/roads/zevenheuvelen.json');
+  // A road that does not come is said so, with no start; chosen again after
+  // another route, it is asked again.
+  let down = true;
+  await page.route('**/roads/huy.json', r => (down ? r.abort() : r.continue()));
+  await solo.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
+  await land('België').click();
+  await routes.getByRole('button', { name: /^Mur de Huy/ }).click();
+  await solo.locator('p.wait', { hasText: 'Laden lukt nu niet' }).waitFor();
+  assert.equal(await solo.getByRole('button', { name: /Trainer verbinden/ }).count(), 0, 'no start');
+  down = false;
+  await solo.getByRole('button', { name: /^Mur de Huy/ }).click();
+  await land('Nederland').click();
+  await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
+  await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
+  await solo.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
+  await land('België').click();
+  await routes.getByRole('button', { name: /^Mur de Huy/ }).click();
+  await solo.getByRole('button', { name: /^Mur de Huy.*km/ }).waitFor();
+  assert.equal(await solo.locator('p.wait').count(), 0);
+  await page.unroute('**/roads/huy.json');
+  await solo.getByRole('button', { name: /^Mur de Huy/ }).click();
+  await land('Nederland').click();
+  await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
+  await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
   console.log('ok  the routes by part of the world and country, the chosen one marked and in sight; one’s own apart; each on the map; '
-    + 'a road comes when chosen');
+    + 'a road comes when chosen, and is asked again after it did not');
 
   // The sky: another season, the evening, fog; the season of now is not kept.
   const season = await other(page);

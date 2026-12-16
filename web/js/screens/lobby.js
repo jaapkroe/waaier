@@ -340,11 +340,13 @@ const waitText = w => (w.failed ? T('Laden lukt nu niet. Zonder netwerk rijd je 
 
 // One of ours, its road fetched as it is chosen: {road} once it is here,
 // else {wait}: what the list has of it, while it comes or when it failed.
-// A route the list no longer has is the open road, as it was.
+// A failure holds while that route stays chosen: chosen again after another,
+// it is asked again. A route the list no longer has is the open road, as it was.
 function roadWait(app, redraw) {
   let busy = null;
   let failed = null;
   return id => {
+    if (failed !== id) failed = null;
     const road = roadOf(id);
     if (road) return { road };
     const known = app.roads.find(r => r.id === id);
