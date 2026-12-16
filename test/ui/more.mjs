@@ -1,6 +1,6 @@
 // What group.mjs leaves out: a GPX file of one's own, a late rider, the app
 // reloaded during a ride, a ride alone with a workout that waits, a race
-// alone against company. About three minutes.
+// alone against company, kept together with company. About three minutes.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { crc } from '../../web/js/engine/fit.js';
@@ -557,6 +557,21 @@ try {
   await many.page.getByRole('button', { name: 'Minder', exact: true }).click();
   await until('the nearest again', async () => (await many.page.locator('.race .gap').count()) <= 2);
   console.log('ok  of many, the gaps to who rides just ahead and behind, and to everyone on a tap');
+
+  // Kept together with company: who stops pedalling is let go, by the
+  // company too, which hears my watts as a group would, not their slow fall.
+  const lo = await rider(b, 'Los', { ftp: 250 }, { set: { world3d: false } });
+  all.push(lo);
+  await demo(lo.page);
+  await legs(lo.page, 200);
+  await lo.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'zevenheuvelen', even: false, together: true, bots: 1 }, road: null, v: 2 })));
+  await lo.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await lo.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await until('riding with one of the company', () => peek(lo.page, '(app) => app.session?.ride.together && app.session.company?.bots.length === 1 && app.session.ride.v > 5'), 30000);
+  await legs(lo.page, 0);
+  await until('let go, by the company too', () => peek(lo.page, `(app) => { const s = app.session, bot = s.company.bots[0].ride;
+    return s.ride.band === 0 && bot.band === 0 && bot.d - s.ride.d > 6 && s.ride.v > 1; }`), 20000);
+  console.log('ok  kept together with company: who stops pedalling is let go, by the company too');
 
   // A race alone, against company of a fixed level: a finish turns equal
   // effort off; on the bike the place, the gaps and the line, and who leads

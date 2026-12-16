@@ -496,7 +496,8 @@ elsewhere are counted per address too, each on its own: Strava's tokens
 intervals.icu's four. One address (an IPv6 /64) may ask 60 at once and
 then one each 2 s, an IPv6 /56 twice that; 16 are under way at most, of
 everyone, and 8 of one /56. Past that, a 429 with `Retry-After`, and the
-host is not asked. Strava's
+host is not asked. What an address may still ask is kept until it has all
+again, 2 minutes at most. Strava's
 `upload/{id}` and `virtual/{id}` pass on only an upload that went to Strava
 from here within the hour, and the activity Strava made of it: the status
 40 times (the app asks 20 at most), `virtual` 3 times; past that a 429,

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BIKE_LEN, CRR, DRIVE, ROLLING, cda, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
+import { BIKE_KG, BIKE_LEN, CRR, DRIVE, EVEN, ROLLING, cda, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
 import { Company, LIKE_CF, RIDERS, companyEffort, lastMinute, pickRiders } from '../web/js/engine/company.js';
-import { Ride, band } from '../web/js/engine/ride.js';
+import { BAND, Ride, band } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
 import { Recorder, best, normalized, stats } from '../web/js/engine/recorder.js';
@@ -17,7 +17,7 @@ function race(riders, secs, power, { grade = 0, act = () => {} } = {}) {
   const dt = 0.1;
   for (let i = 0; i < secs / dt; i++) {
     act(i * dt, riders);
-    const seen = riders.map((r, id) => ({ id, d: r.d, v: r.v, power: power(id, i * dt), kg: r.kg }));
+    const seen = riders.map((r, id) => ({ id, d: r.d, v: r.v, power: power(id, i * dt) }));
     riders.forEach((r, id) => r.step(dt, { power: power(id, i * dt), grade, others: seen.filter(o => o.id !== id) }));
   }
 }
@@ -232,9 +232,20 @@ test('downhill all ride as fast as alone: nothing holds anyone', () => {
 });
 
 test('keep together: the strong one pulls the group, who falls behind is pulled along, who stops is let go', () => {
-  const forces = band([{ d: 0, v: 10, m: 84 }, { d: 20, v: 9, m: 70 }, { d: 5, v: 11, m: 100 }]);
+  const forces = band([{ d: 0, v: 10 }, { d: 20, v: 9 }, { d: 5, v: 11 }]);
   near(forces.reduce((a, f) => a + f, 0), 0, 1e-9, 'what it takes from one it gives to the others');
-  assert.deepEqual(band([{ d: 0, v: 10, m: 84 }, { d: 1.5, v: 12, m: 84 }]), [0, 0], 'within the slack nothing');
+  assert.deepEqual(band([{ d: 0, v: 10 }, { d: 1.5, v: 12 }]), [0, 0], 'within the slack nothing');
+  // Never harder than A, also when a whole side is pulled back: three far
+  // ahead of one. The one behind gets the most, and the three a third each.
+  const most = BAND.A * (EVEN.kg + BIKE_KG);
+  const apart = band([1000, 997.8, 995.6, 0].map(d => ({ d, v: 10 })));
+  apart.forEach((f, i) => near(f, i < 3 ? -most / 3 : most, 1e-9, `rider ${i}`));
+  // A group hears nobody's weight: 58 kg on 250 W and 110 kg on 150 W, each
+  // on a phone of its own, work out the same forces, and they add up to 0.
+  const two = [rolling(100, 9.5, 250), rolling(97.8, 9.5, 150)].map((r, i) => Object.assign(r, { kg: [58, 110][i], together: true }));
+  race(two, 300, id => (id ? 150 : 250));
+  assert.ok(two[0].band < -5, `the strong one pulls: ${two[0].band.toFixed(1)} N`);
+  near(two[0].band + two[1].band, 0, 1e-9, 'and the forces add up to 0');
   // 520 W and 150 W: 42.2 km/h together, 5.5 m apart; without it 48.3 and 30.4.
   for (const together of [true, false]) {
     const V = 35 / 3.6;
@@ -246,21 +257,32 @@ test('keep together: the strong one pulls the group, who falls behind is pulled 
   }
   // Four at 200 W; the third stops for a minute, then pedals again.
   const four = roll(4, { together: true });
-  let far = 0, back = null;
+  let far = 0, back = null, hardest = 0;
   race(four, 300, (id, t) => (id === 2 && t >= 60 && t < 120 ? 0 : 200), {
     act: t => {
       const last = Math.min(...four.filter((_, i) => i !== 2).map(r => r.d));
       if (t < 120) far = last - four[2].d;
       if (t > 120 && back === null && four[2].d > last - 10) back = t;
+      hardest = Math.max(hardest, ...four.map(r => Math.abs(r.band)));
     },
   });
   assert.ok(far > 150, `let go: ${far.toFixed(0)} m behind`);
   assert.ok(back !== null && back < 220, `and brought back once pedalling: at ${back?.toFixed(0)} s`);
+  assert.ok(hardest <= most + 1e-9, `never harder than A: ${hardest.toFixed(1)} N`);
+  // One weaker in a group of eight, the others bunched inside the slack:
+  // held at its edge, where the group eases a little for him.
+  const eight = roll(8, { together: true });
+  race(eight, 600, id => (id === 7 ? 120 : 200));
+  const behind = Math.min(...eight.slice(0, 7).map(r => r.d)) - eight[7].d;
+  assert.ok(behind < 11, `held ${behind.toFixed(1)} m behind`);
+  assert.ok(eight.slice(0, 7).every(r => r.band < 0 && r.band > -2) && eight[7].band > 0, 'the group eases a little');
 });
 
 // The same random numbers every time.
 const seeded = (x = 7) => () => ((x = (x * 16807) % 2147483647) / 2147483647);
-const mine = r => ({ id: 'me', d: r.d, v: r.v, power: r.power, wind: r.wind, ftp: r.ftp, kg: r.kg });
+// My rider as the company sees it, with the watts I pedal now, as the
+// session gives them.
+const mine = (r, power) => ({ id: 'me', d: r.d, v: r.v, power, wind: r.wind, ftp: r.ftp });
 
 test('the company rides round me as I ride round others: a group of a fixed level comes past, in a line', () => {
   const me = Object.assign(rolling(200, 9, 150), { ftp: 250, kg: 72 });
@@ -269,7 +291,7 @@ test('the company rides round me as I ride round others: a group of a fixed leve
   let slowest = Infinity;
   for (let t = 0; t < 60; t += 0.1) {
     const seen = company.seen();
-    company.step(0.1, { effort: 0.6, me: mine(me) });
+    company.step(0.1, { effort: 0.6, me: mine(me, 150) });
     me.step(0.1, { power: 150, grade: 0, others: seen });
     for (const b of company.bots) if (b.ride.d < me.d - 3 && b.ride.d > me.d - 10) slowest = Math.min(slowest, b.ride.v);
   }
@@ -279,10 +301,29 @@ test('the company rides round me as I ride round others: a group of a fixed leve
   assert.ok(at[0] - at[1] > BIKE_LEN && at[1] - at[2] > BIKE_LEN && at[0] - at[2] < 6, `and still in a line, on each other's wheels ${at.map(d => d.toFixed(1))}`);
 });
 
+test('kept together with company: who stops pedalling is let go by the company too', () => {
+  // Three of the company like me at 200 W; I stop after a minute. They let
+  // me go as I let them go, and ride on as they would without the band.
+  const ride = (together, me = new Ride({ ftp: 250, kg: 75, together, d: 7.7 })) => {
+    const company = new Company(['A', 'B', 'C'], { ftp: 250, kg: 75, even: false, random: seeded(3) });
+    for (let t = 0; t < 120; t += 0.1) {
+      const power = t < 60 ? 200 : 0;
+      const seen = company.seen();
+      company.step(0.1, { effort: 0.8, together, me: mine(me, power) });
+      me.step(0.1, { power, grade: 0, others: seen });
+    }
+    return { me, bots: company.bots.map(b => b.ride) };
+  };
+  const kept = ride(true), free = ride(false);
+  assert.ok([kept.me, ...kept.bots].every(r => r.band === 0), `no band pulls: ${kept.bots.map(b => b.band.toFixed(0))}`);
+  kept.bots.forEach((b, i) => near(b.v, free.bots[i].v, 0.05, 'as fast as without it'));
+  assert.ok(kept.bots.every(b => b.d - kept.me.d > 150), `away: ${kept.bots.map(b => (b.d - kept.me.d).toFixed(0))} m`);
+});
+
 test('the company sees each other where they are, and rides half a metre apart, not beside', () => {
   const company = new Company(['A', 'B', 'C'], { ftp: 250, kg: 72, even: false, wkg: 4, random: seeded(3) });
   company.bots.forEach((b, i) => Object.assign(b.ride, { d: 100 - i * 2.2, v: 11, power: 288 }));
-  for (let t = 0; t < 60; t += 0.1) company.step(0.1, { effort: 0.6, me: { id: 'me', d: 1e5, v: 11, power: 300, wind: 300, ftp: 250, kg: 72 } });
+  for (let t = 0; t < 60; t += 0.1) company.step(0.1, { effort: 0.6, me: { id: 'me', d: 1e5, v: 11, power: 300, wind: 300, ftp: 250 } });
   const at = company.seen().map(o => o.d).sort((a, b) => b - a);
   for (let i = 1; i < at.length; i++) near(at[i - 1] - at[i] - BIKE_LEN, 0.5, 0.15, `wheel gap ${i}`);
 });
@@ -335,7 +376,7 @@ function withCompany(n, { grade = 0, watts, wkg = 0, secs = 300, seed = 7, calm 
     const power = Math.max(0, p + (noise() - 0.5) * 12);
     const effort = companyEffort({ avg, secs: felt });
     for (let k = 0; k < 10; k++) {
-      company.step(0.1, { effort, grade, me: mine(me) });
+      company.step(0.1, { effort, grade, me: mine(me, power) });
       me.step(0.1, { power, grade, others: company.seen() });
     }
     if (me.cf >= LIKE_CF) avg = lastMinute(avg, power / ftp, ++felt);
@@ -401,7 +442,7 @@ test('real watts and kilos: up the Alpe the light climber goes faster; equal eff
   const me = new Ride({ ftp: 261, kg: 58, d: 7.7 });
   const company = new Company(['M'], { ftp: 261, kg: 58, even: false, random: seeded() });
   for (let t = 0; t < 300; t += 0.1) {
-    company.step(0.1, { effort: 0.9, grade: 0.08, me: mine(me) });
+    company.step(0.1, { effort: 0.9, grade: 0.08, me: mine(me, 0.9 * 261) });
     me.step(0.1, { power: 0.9 * 261, grade: 0.08, others: company.seen() });
   }
   assert.ok(Math.abs(company.seen()[0].d - me.d) < 25, `${(company.seen()[0].d - me.d).toFixed(0)} m apart`);
