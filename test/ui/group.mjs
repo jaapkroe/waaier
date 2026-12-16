@@ -352,6 +352,15 @@ try {
     || (/^(Sanne|Bram)\d+ s$/.test(t) && m < 8)).length === 2, 5000);
   assert.equal(await s.page.getByRole('button', { name: 'Extra doelen' }).count(), 0, 'no targets without a workout');
   await until('the yellow ring for who is in front', () => a.page.evaluate(n => document.querySelector('.tile.first')?.textContent.includes(n === 'Jaap' ? 'Jij' : n), name), 5000);
+  // Bram reloads his page: back on the road, and as fast as he went, not
+  // from a standstill; his trainer comes back after it (the demo, again).
+  const was = await peek(c.page, '(app) => app.session.ride.v');
+  await c.page.reload();
+  await until('Bram back on the road', () => peek(c.page, '(app) => app.session?.ride.d != null'), 20000);
+  const now = await peek(c.page, '(app) => app.session.ride.v');
+  assert.ok(was > 5 && now > 0.7 * was, `after the reload ${(now * 3.6).toFixed(1)} km/h, before it ${(was * 3.6).toFixed(1)}`);
+  await demo(c.page);
+  console.log('ok  a reload in the ride: back on the road as fast as before it');
 
   // A race to a line: the coach sets a finish, which turns equal effort off
   // and is told to the others. Who is in stops and saves; the result there
