@@ -4,17 +4,18 @@
 // weeks, the FTP over time and the best powers. docs/physics.md, "After the ride".
 import { monday } from './race.js';
 import { best } from './recorder.js';
-import { hrZone, judge, powerMargin, rampFtp, zone } from './workout.js';
+import { hrZone, judge, powerMargin, rampFtp, zoneOf } from './workout.js';
 
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
 // The efforts that count: a sprint, a minute, five, twenty, in seconds.
 export const EFFORTS = [5, 60, 300, 1200];
 
-// Seconds in each power zone, 1 to 7 (Coggan), of the FTP ridden with.
-export function zoneTimes(samples, ftp) {
+// Seconds in each power zone, 1 to 7 (Coggan), of the FTP ridden with and
+// above it the MAP the targets leaned on (zoneOf).
+export function zoneTimes(samples, ftp, map = 0) {
   const out = Array(7).fill(0);
-  if (ftp > 0) for (const s of samples) out[zone(s[1] / ftp) - 1]++;
+  if (ftp > 0) for (const s of samples) out[zoneOf(s[1], ftp, map) - 1]++;
   return out;
 }
 

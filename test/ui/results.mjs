@@ -46,7 +46,7 @@ const tiles = await tileHost();
 const stop = await serve({ TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' });
 const b = await launch();
 try {
-  const r = await rider(b, 'Jaap', { ftp: 250 });
+  const r = await rider(b, 'Jaap', { ftp: 250, map: 300 });
   const { page } = r;
   const press = (name, o = {}) => page.getByRole('button', { name, exact: true, ...o }).click();
   await page.context().route('**/api/endurain/**', endurainHere);
@@ -101,6 +101,7 @@ try {
   await sleep(1500);
   assert.equal(seen.filter(x => x.path === '/api/endurain/upload').length, 0, 'not by itself');
   assert.equal(await page.evaluate(async () => (await (await import('/js/store.js')).rides.all())[0].meta.demo), true, 'kept as a demo ride');
+  assert.equal(await page.evaluate(async () => (await (await import('/js/store.js')).rides.all())[0].meta.map), 300, 'with the best minute its zones lean on');
   console.log('ok  a ride on the demo trainer is not sent by itself, and says so');
 
   // The same ride as if on a real trainer: on Endurain by itself, without a tap.
@@ -656,6 +657,40 @@ try {
   assert.deepEqual(k.errors, []);
   await k.ctx.close();
   console.log('ok  the power graph cuts off no bar, and its axis names the highest');
+
+  // VO2max on a best minute of 400 W with an FTP of 265 W: its steps of 115%
+  // are 335 W, and they count in zone 5, the colour of their bars in the
+  // workout, in the zones and in the graph; not in 6 as 126% of the FTP.
+  const v = await rider(b, 'Pieter', { ftp: 265, kg: 72, map: 400 });
+  const steps = await v.page.evaluate(async () => {
+    const { rides } = await import('/js/store.js');
+    const { Recorder, stats } = await import('/js/engine/recorder.js');
+    const W = await import('/js/engine/workout.js');
+    const w = W.WORKOUTS.find(x => x.id === 'vo2');
+    const rec = new Recorder({ start: Date.now() - 3600e3, ftp: 265, kg: 72, name: 'VO2max 5×3', map: 400, reps: W.intervals(w) });
+    let t = 0;
+    w.steps.forEach((st, i) => {
+      for (let k = 0; k < st.s; k++, t++) {
+        const aim = W.watts(265, Array.isArray(st.p) ? st.p[0] + ((st.p[1] - st.p[0]) * k) / st.s : st.p, { map: 400 });
+        rec.add({ power: aim, cadence: 90, v: 9, d: t * 9, aim, step: i });
+        rec.samples.at(-1)[0] = t;
+      }
+    });
+    const ride = { id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, 265) };
+    await rides.put(ride);
+    (await import('/js/main.js')).app.go('summary', { ride });
+    return { aim: W.watts(265, 1.15, { map: 400 }), zone: W.zone(1.15), at: rec.samples.findIndex(s => s[1] === W.watts(265, 1.15, { map: 400 })), secs: t };
+  });
+  assert.deepEqual([steps.aim, steps.zone], [335, 5]);
+  const inZones = v.page.locator('.board', { has: v.page.getByRole('heading', { name: 'Tijd per zone', exact: true }) });
+  assert.match(await inZones.locator('.zones li').nth(4).innerText(), /^5 VO2max\s+15:00\s+\d+%$/);
+  assert.match(await inZones.locator('.zones li').nth(5).innerText(), /^6 Anaeroob\s+0:00\s+0%$/);
+  await inZones.getByText('Zones van je FTP, 265 W; erboven leunen ze op je beste minuut, 400 W, zoals je doelen.').waitFor();
+  const fills = await v.page.locator('.plots svg.tall rect').evaluateAll(rs => rs.map(r => r.style.fill));
+  assert.equal(fills[Math.floor(((steps.at + 60) / steps.secs) * fills.length)], 'var(--z5)', 'a 335 W bar in the colour of its step');
+  assert.deepEqual(v.errors, []);
+  await v.ctx.close();
+  console.log('ok  above FTP the zones lean on the best minute as the targets do: a VO2max step on target is zone 5 in its bar, the zones and the graph');
 
   // All rides in one file, and all as FIT files in a zip; the file back on a
   // device without rides: the rides and the settings; again, none twice.

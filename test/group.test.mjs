@@ -146,6 +146,9 @@ test('a ride in the numbers of the overview: time in each power and heart rate z
   assert.deepEqual([s.secs, s.dist, s.power, s.on, s.aimed], [25, 216, 240, 12, 20]);
   const t = sumOf(samples, stats(samples, 250), { ftp: 250, maxhr: 200, lthr: 160 });
   assert.deepEqual(t.hrzones, [0, 7, 4, 4, 5], 'of the threshold heart rate, when it is known');
+  // Above FTP leaning on MAP as the targets do: 335 W of 265 W and a best minute of 400 W is zone 5.
+  const vo2 = Array(20).fill(335).map((w, i) => [i, w, 90, 0, 10, i * 10, null, null, 0]);
+  assert.deepEqual(sumOf(vo2, stats(vo2, 265), { ftp: 265, map: 400, maxhr: 200 }).zones, [0, 0, 0, 0, 20, 0, 0]);
 });
 
 test('the overview as a file for a spreadsheet: quoted, and never a formula', () => {

@@ -1,7 +1,7 @@
 // A workout as bars in the colours of the zones, a route as its heights;
 // after a ride its power, heart and legs over the time. The road from
 // above is map.js.
-import { length, zone } from '../engine/workout.js';
+import { length, zone, zoneOf } from '../engine/workout.js';
 import { T, ZONES, fill, fmt, h } from '../ui.js';
 
 export const svg = (tag, props, ...kids) => {
@@ -87,12 +87,12 @@ function plot(graph, lo, hi, unit, most) {
 }
 
 // The power of a ride: the average of each slice, in the colour of its zone.
-function powerBars(parts, ftp, top) {
+function powerBars(parts, ftp, top, map) {
   const n = parts.length;
   const s = svg('svg', { class: 'graph tall', viewBox: `0 0 ${n} 100`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   parts.forEach((p, i) => {
     const y = ((p || 0) / top) * 100;
-    s.append(svg('rect', { x: i, y: 100 - y, width: 1.02, height: y, style: `fill: ${ZONES[zone((p || 0) / ftp)]}` }));
+    s.append(svg('rect', { x: i, y: 100 - y, width: 1.02, height: y, style: `fill: ${ZONES[zoneOf(p || 0, ftp, map)]}` }));
   });
   s.append(svg('line', { x1: 0, x2: n, y1: 100 - (ftp / top) * 100, y2: 100 - (ftp / top) * 100, class: 'ftp' }));
   return s;
@@ -112,8 +112,9 @@ function lineGraph(parts, cls, lo, hi) {
 // little over their highest. A tap or the pointer on them shows a line
 // across all three, and over them, out of the finger's way, the time and
 // the values of each there. heads: the line over each graph, as
-// { power, hr, cadence }; hr and cadence null when not measured.
-export function rideGraphs(samples, ftp, heads) {
+// { power, hr, cadence }; hr and cadence null when not measured. ftp and
+// map: of the ride, for the zones' colours.
+export function rideGraphs(samples, { ftp, map = 0 }, heads) {
   const secs = samples.length;
   const power = sliced(samples.map(x => x[1]));
   // Up to 120% of FTP, or above the highest slice by as much as the axis
@@ -125,7 +126,7 @@ export function rideGraphs(samples, ftp, heads) {
     const [lo, hi] = [Math.min(...got) - 5, Math.max(...got) + 5];
     return { parts, unit, el: plot(lineGraph(parts, cls, lo, hi), lo, hi, unit, 2) };
   };
-  const shown = [{ parts: power, unit: 'W', el: plot(powerBars(power, ftp, top), 0, top, 'W', 3) },
+  const shown = [{ parts: power, unit: 'W', el: plot(powerBars(power, ftp, top, map), 0, top, 'W', 3) },
     heads.hr && { ...line(3, 'heart', 'bpm'), cls: 'heart' }, heads.cadence && { ...line(2, 'spin', 'rpm'), cls: 'spin' }].filter(Boolean);
   const idle = T('Tik of wijs een moment aan voor de waarden', 'Tap or point at a moment for its values');
   const read = h('p', { class: 'readout', 'aria-live': 'polite' }, idle);

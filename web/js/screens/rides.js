@@ -3,6 +3,7 @@ import { KEPT, backup, merge, read, settle, zip } from '../engine/backup.js';
 import { encode } from '../engine/fit.js';
 import { EFFORTS, against, describe, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, totals, zoneTimes } from '../engine/history.js';
 import { BADGES, earned, ranking, result, roadRecords, streak, update } from '../engine/race.js';
+import { fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { got, net } from '../net.js';
 import { myFtp, myMaxHr } from '../session.js';
@@ -136,7 +137,7 @@ function graphBoard(ride, est, more) {
   const { samples, stats: s, meta: m } = ride;
   const head = (name, text) => h('p', { class: 'hint' }, h('b', {}, name), ' · ', text);
   return h('div', { class: 'board' },
-    rideGraphs(samples, m.ftp || 200, {
+    rideGraphs(samples, { ftp: m.ftp || 200, map: m.map }, {
       power: head(T('Vermogen', 'Power'), T(`gemiddeld ${s.power} W, hoogste ${s.maxPower} W`, `average ${s.power} W, highest ${s.maxPower} W`)),
       hr: s.hr > 0 && head(T('Hartslag', 'Heart rate'), T(`gemiddeld ${s.hr}, hoogste ${s.maxHr}`, `average ${s.hr}, highest ${s.maxHr}`)),
       cadence: s.cadence > 0 && head(T('Trapfrequentie', 'Cadence'), T(`gemiddeld ${s.cadence} rpm`, `average ${s.cadence} rpm`)),
@@ -234,8 +235,10 @@ function zoneBoard(ride, est) {
   const heart = m.maxhr ? { max: m.maxhr, lthr: m.lthr || 0 } : { max: myMaxHr(), lthr: me.lthr || 0 };
   const guessed = m.maxhr ? m.hrEst : !me.maxhr;
   return h('div', { class: 'board' }, h('h2', {}, T('Tijd per zone', 'Time in each zone')),
-    zoneBars(zoneTimes(samples, m.ftp), POWER_ZONES(), ZONES.slice(1)),
-    h('p', { class: 'hint' }, T(`Zones van je ${est}FTP, ${m.ftp} W.`, `Zones of your ${est}FTP, ${m.ftp} W.`), ask('zones')),
+    zoneBars(zoneTimes(samples, m.ftp, m.map), POWER_ZONES(), ZONES.slice(1)),
+    h('p', { class: 'hint' }, fits(m.ftp, m.map) ? T(`Zones van je ${est}FTP, ${m.ftp} W; erboven leunen ze op je beste minuut, ${m.map} W, zoals je doelen.`,
+      `Zones of your ${est}FTP, ${m.ftp} W; above it they lean on your best minute, ${m.map} W, as your targets do.`)
+      : T(`Zones van je ${est}FTP, ${m.ftp} W.`, `Zones of your ${est}FTP, ${m.ftp} W.`), ask('zones')),
     s.hr > 0 && [h('h3', {}, T('Hartslag', 'Heart rate')), zoneBars(hrTimes(samples, heart), HEART_ZONES(), HEART),
       h('p', { class: 'hint' }, heart.lthr ? T(`Zones van je drempelhartslag, ${heart.lthr}.`, `Zones of your threshold heart rate, ${heart.lthr}.`)
         : guessed ? T(`Zones van je geschatte maximale hartslag, ${heart.max}. Vul hem in bij Instellingen.`,

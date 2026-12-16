@@ -7,7 +7,7 @@ import { gaps, leads, standings } from '../engine/race.js';
 import { spot } from '../engine/route.js';
 import { BACK, abreast, wideBack } from '../engine/scenery.js';
 import { skyOf } from '../engine/sky.js';
-import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zone }
+import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zoneOf }
   from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { KINDS, profileSheet } from './me.js';
@@ -681,7 +681,7 @@ export function rideScreen(app) {
       }
     }
 
-    el.style.setProperty('--zone', ZONES[zone((t.watts || w) / s.ride.ftp)]);
+    el.style.setProperty('--zone', ZONES[zoneOf(t.watts || w, s.ride.ftp, s.map)]);
     if (s.workout) {
       const free = !a.done && loose(a.step) && (a.step.max ? T('Alles wat je hebt!', 'All you have!') : T('Vrij rijden', 'Ride free'));
       const key = a.done ? 'done' : JSON.stringify([t.watts, jp?.state, jp?.way, perKg, free]);
