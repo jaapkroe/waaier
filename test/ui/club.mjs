@@ -317,6 +317,8 @@ try {
   const st = await rider(b, 'Joris', { ftp: 280, color: 4 }, { set, path: 'c/proef-club', width: 390, height: 844 });
   all.push(st);
   await until('Joris stands in', async () => /Je neemt het over tot de host van de club er is/.test(await st.page.textContent('.lobby')));
+  // The button comes once the route's road is in.
+  await st.page.getByRole('button', { name: /Start de rit/ }).waitFor({ timeout: 5000 });
   assert.equal(await st.page.getByRole('button', { name: /Start de rit/ }).count(), 1, 'he starts the ride');
   for (const name of ['Kies een vaste tijd', 'Rij mee met een andere groep']) assert.equal(await st.page.getByRole('button', { name }).count(), 0, name);
   assert.equal(await st.page.getByRole('switch', { name: /Open rit/ }).count(), 0, 'no open ride');
