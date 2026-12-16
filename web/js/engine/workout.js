@@ -93,8 +93,17 @@ export function nextStep(w, t) {
   return a.done || !step ? null : { i: a.i + 1, step, in: a.left };
 }
 
-// How long the workout still runs after second t.
-export const remaining = (w, t) => Math.max(0, length(w) - Math.max(0, t));
+// How long the workout still runs after second t. A ramp test lasts until
+// you cannot go on: for the FTP it is ridden by, until the minute before is
+// the best minute of that FTP (rampFtp), in the 15th stair, and then the
+// cool-down. Past that only you know: null.
+export function remaining(w, t) {
+  t = Math.max(0, t);
+  const st = isTest(w) && stairsOf(w);
+  if (!st || t >= afterStairs(w)) return Math.max(0, length(w) - t);
+  const end = Math.min(afterStairs(w), startOf(w, st.from) + ((1 / OF_BEST - FIRST) / UP + 1) * STAIR);
+  return t < end ? end - t + length(w) - afterStairs(w) : null;
+}
 
 // The words of the workout from just after second t0 up to t1, to show then.
 export function words(w, t0, t1) {
@@ -275,7 +284,8 @@ export const LEVELS = [['new', 1.7], ['some', 2.4], ['fit', 3.1], ['race', 3.9]]
 export const ftpFor = (level, kg) => Math.round(((LEVELS.find(l => l[0] === level) || LEVELS[1])[1] * 75 * (kg / 75) ** (2 / 3)) / 25) * 25;
 
 // The ramp test: 75% of the best minute.
-export const rampFtp = best60 => Math.round(best60 * 0.75);
+const OF_BEST = 0.75;
+export const rampFtp = best60 => Math.round(best60 * OF_BEST);
 
 // The stairs of a ramp test in a workout: the first and how many follow
 // unchanged, or null. An own version keeps its result while they stay.

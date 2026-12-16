@@ -624,6 +624,30 @@ test('the ramp test goes on until you stop, and counts only as ridden', () => {
   assert.ok(!W.isTest(W.WORKOUTS.find(x => x.id === 'sweet')));
 });
 
+// One length of a ramp test, in the list and on the bike: as long as it
+// lasts for the FTP it is ridden by, until the minute before is that FTP's
+// best minute; past that it is up to you. The list said 25 minutes, the
+// bike 51:57, all 42 stairs.
+test('a ramp test lasts as long as it does at its FTP, and past that until you stop', () => {
+  const ramp = W.WORKOUTS.find(x => x.id === 'ramp');
+  const cool = W.length(ramp) - W.afterStairs(ramp);
+  const end = W.remaining(ramp, 0) - cool; // where the stairs end at the FTP
+  let sum = 0;
+  for (let t = Math.round(end) - 60; t < Math.round(end); t++) sum += W.at(ramp, t).p;
+  assert.ok(Math.abs(W.rampFtp(1000 * sum / 60) - 1000) <= 2, `the minute before is the best minute of the FTP: ${sum / 60}`);
+  assert.equal(W.at(ramp, end).i, 15, 'in the 15th stair');
+  assert.equal(Math.round(W.remaining(ramp, 0) / 60), 25, 'some 25 minutes, warm-up and cool-down with it');
+  assert.equal(Math.round(W.remaining(ramp, 3)), 1490);
+  assert.equal(W.remaining(ramp, end + 1), null, 'stronger than the FTP: as long as you can');
+  assert.equal(W.remaining(ramp, W.afterStairs(ramp) + 10), cool - 10, 'the cool-down');
+  // An own version of ten stairs ends at its last.
+  const ten = { steps: [...ramp.steps.slice(0, 11), ramp.steps.at(-1)] };
+  assert.ok(W.isTest(ten));
+  assert.equal(W.remaining(ten, 0), W.length(ten));
+  const sweet = W.WORKOUTS.find(x => x.id === 'sweet');
+  assert.equal(W.remaining(sweet, 100), W.length(sweet) - 100);
+});
+
 test('a ramp test counts only as ridden: skips, an undo, a stall, level, heart rate, too short, the top', () => {
   const ramp = W.WORKOUTS.find(x => x.id === 'ramp');
   const a = W.startOf(ramp, 1); // the first stair

@@ -337,7 +337,9 @@ trainer's resistance.
   has 5, 30/15s 20; Rustig samen and the ramp test none. The count shows
   the one under way (2/5), or in the rest after it those done (2/5 klaar).
 - **Next**: the next step in your own watts, as the level makes them, and
-  the time of the whole workout still to go.
+  the time of the whole workout still to go. A ramp test goes on until you
+  cannot: its time is as long as it lasts at the FTP it is ridden by (*The
+  ramp test*), and past that none until the cool-down.
 - **Your average** of the step under way: the mean power since it began,
   shown from 3 s on. In an interval of several steps (over and under) it is
   of the whole interval, from its first step.
@@ -405,7 +407,10 @@ VAM is the height gained over the last minute of riding, per hour.
 ## The ramp test
 
 5 minutes at 45%, then a minute at 50% of FTP and 6% more every minute, up to
-296%, so a guess far too low still finds your end. Alone, legs under 50 rpm
+296%, so a guess far too low still finds your end. At the FTP it is ridden
+by, that end is where the minute before it is the best minute of that FTP
+(4/3 of it, below): 14.9 stairs, some 25 minutes with the warm-up and the
+5 minutes of cool-down, as the list and the bike say. Alone, legs under 50 rpm
 for 3 s end it from the fourth stair on, ‘I cannot go on’ on any: the cool-down.
 In a group the clock is the coach's; who is done stops.
 

@@ -320,10 +320,13 @@ try {
   await t.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await t.page.getByRole('radio', { name: 'Training' }).click();
   await t.page.locator('dialog button.pick').first().click();
+  // One length, in the list and on the bike: as long as it lasts at the FTP.
+  assert.match(await t.page.getByRole('button', { name: /^FTP-test \(ramp\)/ }).innerText(), /Zo’n 25 minuten: elke minuut zwaarder/);
   await t.page.getByRole('button', { name: /^FTP-test \(ramp\)/ }).click();
   await t.page.getByText('Niet als je ziek bent.').waitFor();
   await t.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('the test runs', () => peek(t.page, '(app) => app.session?.elapsed > 2 && app.session.test'));
+  await until('some 25 minutes to go', async () => /\snog 24:[45]\d$/.test(await t.page.locator('.then').innerText()));
   assert.equal(await t.page.getByRole('group', { name: 'Niveau voor iedereen' }).count(), 0, 'no level in a test');
   // Skipped, and taken back: as if nothing happened. Then skipped for good.
   const off = () => peek(t.page, '(app) => app.session.testOff');
@@ -335,9 +338,13 @@ try {
   await t.page.getByRole('button', { name: 'Stap terug' }).waitFor({ timeout: 3000 });
   const enough = t.page.getByRole('button', { name: 'Ik kan niet meer' });
   await enough.waitFor({ timeout: 10000 });
+  // Past where it ends at the FTP, in the 16th stair: no time to go, it is up to you.
+  await t.page.evaluate(async () => { const { app } = await import('/js/main.js'); const W = await import('/js/engine/workout.js'); app.session.op('seek', W.startOf(app.session.workout, 16)); });
+  await until('no time to go', async () => /^daarna 1:00 op \d+ W$/.test(await t.page.locator('.then').innerText()));
   await sleep(31000); // a ride is kept from 30 seconds on
   await enough.click();
   await until('cooling down', () => peek(t.page, '(app) => app.session.target().at.i === app.session.workout.steps.length - 1'));
+  await until('the cool-down to go', async () => /^laatste stap\s+nog 4:[45]\d$/.test(await t.page.locator('.then').innerText()));
   await t.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await t.page.getByRole('button', { name: /Stop en bewaar/ }).click();
   await t.page.getByText('Geen FTP uit deze test.').waitFor();

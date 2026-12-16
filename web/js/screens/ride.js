@@ -710,7 +710,9 @@ export function rideScreen(app) {
       const next = !s.clock.run ? T('Gepauzeerd', 'Paused') : nx ? (loose(nx.step) ? T(`daarna ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`,
         `then ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`) : T(`daarna ${fmt.time(nx.step.s)} op ${aimOf(nx.step)}`, `then ${fmt.time(nx.step.s)} at ${aimOf(nx.step)}`))
         : a.done ? '' : T('laatste stap', 'last step');
-      const togo = !a.done && fmt.time(remaining(s.workout, s.elapsed));
+      // A ramp test past where it ends for the FTP: as long as you can.
+      const still = a.done ? null : remaining(s.workout, s.elapsed);
+      const togo = still !== null && fmt.time(still);
       const lines = JSON.stringify([a.done ? fmt.time(s.elapsed) : fmt.time(a.left), rep?.n, rep?.on, avg, next, togo]);
       if (lines !== planKey) {
         planKey = lines;
