@@ -155,7 +155,10 @@ A house carries what the map knows of it: its height (marked where it is
 measured), its roof's shape (empty where the map has none), the colour
 and material of its walls and roof, its use (shop, café, church, farm).
 What lies near the route is measured from the road in metres: houses
-within 450 m, towers, masts and lifts within 1500 m.
+within 450 m, towers, masts and lifts within 1500 m, as far as the world
+reaches (its margin round the route, `ROUTES` in `routes/bake.py`: 900 m
+round the routes in the Low Countries, Arenberg and Montréal, 1000–1200 m
+round a few more). A building's parts are kept with it, however far they reach.
 
 The land is one of 19 classes (with cemeteries, sports pitches and vineyards). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.

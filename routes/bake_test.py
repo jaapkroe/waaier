@@ -85,6 +85,23 @@ class Parts(unittest.TestCase):
         self.assertEqual([b['id'] for b in left], ['b'])
         self.assertEqual([p[1] for p in out], [30.0, 13.5])
 
+    def test_a_building_keeps_its_parts_beyond_the_limit(self):
+        # Nijmegen's dormitory Talia: the building within 450 m, its 68 m part
+        # just beyond. Cut off, the near parts covered too little of it, the
+        # building was left out as well, and its tallest part was lost. Now a
+        # kept building keeps all its parts; a part of a building that is not
+        # kept stays only within the limit itself.
+        line = LineString([(0, -500), (0, 500)])
+        local = lambda gs: gs
+        rows = [{'building_id': 'talia', 'geom': box(412, 0, 430, 20)}, {'building_id': 'talia', 'geom': box(451, 0, 480, 20)},
+                {'building_id': 'far', 'geom': box(440, 100, 449, 110)}, {'building_id': 'far', 'geom': box(451, 100, 470, 110)}]
+        self.assertEqual([r['g'].bounds[0] for r in bake.parts_of(rows, {'talia'}, line, local, 450)], [412, 451, 440])
+        talia = building(box(412, 0, 480, 20), id='talia', num_floors=10)
+        for r in rows:
+            r.update(height=68.0 if r['g'].bounds[0] == 451 else 38.0)
+        left, out = bake.with_parts([talia], bake.parts_of(rows, {'talia'}, line, local, 450)[:2])
+        self.assertEqual((left, [p[1] for p in out]), ([], [38.0, 68.0]))
+
 
 class Houses(unittest.TestCase):
     def test_an_unknown_roof_is_left_to_the_app(self):

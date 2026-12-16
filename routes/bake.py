@@ -256,6 +256,13 @@ def outline(g, most=24):
     return None
 
 
+def parts_of(rows, kept, line, local, m):
+    """The building parts to bake: those within m of the route, and every part of a building kept (ids in `kept`),
+    however far it reaches: else a building whose far parts are cut off is left out against its near ones alone,
+    and the far ones are lost with it (a hole where the limit runs through it)."""
+    return close(rows, line, local, np.array([math.inf if r.get('building_id') in kept else m for r in rows]))
+
+
 def with_parts(buildings, parts):
     """Overture's building parts (OSM's Simple 3D Buildings): a tower, a spire, a bridge's pylon, each from its
     min_height to its height. A building's parts are kept when one of them has a height or floors: else they tell
@@ -500,9 +507,10 @@ def main():
         cols = ['height', 'min_height', 'num_floors', 'roof_shape', 'roof_height', 'geometry', 'facade_color', 'roof_color']
         buildings = close(read('theme=buildings/type=building', bbox, cols + ['id', 'subtype', 'class', 'facade_material', 'roof_material', 'names', 'is_underground']),
                           line, local, near)
+        parts = parts_of(read('theme=buildings/type=building_part', bbox, cols + ['building_id']), {b['id'] for b in buildings}, line, local, near)
         # The piers, towers and anchorages of a bridge are no house: the app draws the bridge.
         buildings = [b for b in buildings if not b.get('is_underground') and b['class'] != 'bridge_structure']
-        buildings, parts = with_parts(buildings, close(read('theme=buildings/type=building_part', bbox, cols + ['building_id']), line, local, near))
+        buildings, parts = with_parts(buildings, parts)
         houses, shapes = [], []
         for b in buildings:
             g = largest(b['g'])

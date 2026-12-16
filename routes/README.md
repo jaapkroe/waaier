@@ -78,8 +78,9 @@ about 0.8 MB.
 `THINGS`, `TALL`, `ROADS`), measured from the road in metres, as far east
 and west as north and south, also where a route crosses itself. Where the
 map has a building's parts with their heights (OSM's Simple 3D Buildings: a
-church's tower, the Golden Gate's pylons), it keeps those parts, and the
-building only where they cover half of it or less (`with_parts`). A roof
+church's tower, the Golden Gate's pylons), it keeps those parts (all of a
+building kept, however far they reach: `parts_of`), and the building only
+where they cover half of it or less (`with_parts`). A roof
 the map does not give is left empty (`''`), for the app to choose.
 
 Data: Overture Maps Foundation, release 2026-11-18 (© OpenStreetMap
