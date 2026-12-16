@@ -2,9 +2,10 @@
 import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { Mean, leaderOf } from '../engine/group.js';
+import { keepsLeft } from '../engine/lands.js';
 import { gaps, leads, standings } from '../engine/race.js';
 import { spot } from '../engine/route.js';
-import { BACK, wideBack } from '../engine/scenery.js';
+import { BACK, abreast, wideBack } from '../engine/scenery.js';
 import { skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zone }
   from '../engine/workout.js';
@@ -26,7 +27,6 @@ import { ask, meaning } from '../words.js';
 import { lockToggle, seatActs, watchMe } from './lobby.js';
 import { chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits } from './coach.js';
 
-const MINE = 0.75; // m right of the middle: where I ride on the path
 const STAND = 1.5;  // of FTP: a rider stands on the pedals from here
 const SIT = 1.3;    // ... and sits down again below this
 const HISTORY = 120; // s of power and heart rate behind their numbers
@@ -111,6 +111,7 @@ export function rideScreen(app) {
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   // The road's heights, when it has them: where I am, and what comes.
   const land = app.roads.find(r => r.id === s.plan?.route)?.land;
+  const keep = keepsLeft(land) ? -1 : 1; // the side of the road we keep to, as its country drives: 1 right, -1 left
   const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z), finish: s.finish, land }) : null;
   // Big numbers, for eyes that want them: power, heart rate, speed, time.
   const bigBtn = h('button', { type: 'button', class: 'btn big-btn', 'aria-label': T('Grote cijfers', 'Big numbers'), title: T('Grote cijfers', 'Big numbers'),
@@ -909,13 +910,13 @@ export function rideScreen(app) {
     const moved = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since }));
     const to = wide && !bare ? wideBack(d, moved.map(o => o.d)) - BACK : 0;
     wider += (to - wider) * Math.min(1, dt * 1.5);
-    // Those ahead fan out to the left, as in an echelon, so each is seen; who
-    // rides behind me is on the profile, and in the wide view in sight too,
-    // fanned out on their own: who comes into sight there moves no one ahead.
+    // Those ahead fan out toward the middle of the road (abreast), so each is
+    // seen; who rides behind me is on the profile, and in the wide view in
+    // sight too, fanned out on their own: who comes into sight there moves no one ahead.
     const line = moved.filter(o => o.d > d - 0.6 - wider).sort((a, b) => a.d - b.d);
     const ahead = line.filter(o => o.d > d - 0.6), behind = line.filter(o => o.d <= d - 0.6).reverse();
-    const lane = o => { const i = ahead.indexOf(o); return MINE - 0.78 * (((i < 0 ? behind.indexOf(o) : i) % 3) + 1); };
-    const mine = side('me', MINE + (s.ride.passing ? -0.5 : 0), dt);
+    const lane = o => { const i = ahead.indexOf(o); return abreast(keep, i < 0 ? behind.indexOf(o) : i); };
+    const mine = side('me', abreast(keep, -1, s.ride.passing), dt);
     // The frame: between the tiles and the profile, as far as the camera has gone back.
     const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
     const frame = free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;

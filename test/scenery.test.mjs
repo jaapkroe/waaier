@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
+import { keepsLeft } from '../web/js/engine/lands.js';
 import { ROADS } from './roads.mjs';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
@@ -194,6 +195,16 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     assert.equal(w.world.style, STYLES[id] || 'nl');
     // Its town signs as the country has them: the world knows its country (those packed since).
     if (w.world.land) assert.equal(w.world.land, ROUTES.find(r => r.id === id).land, id);
+    // The riders keep to the side of the road their country drives on, the
+    // world as the ride screen (which reads routes.json) does; I ride, and
+    // the camera with me, on that side of the middle of the road.
+    const left = keepsLeft(ROUTES.find(r => r.id === id).land), keep = left ? -1 : 1;
+    assert.equal(keepsLeft(w.world.land), left, `${id}: the world in ${w.world.land || 'no country'}`);
+    assert.ok(left ? s.lane < 0 : s.lane >= 0, `${id}: the path ${s.lane} m right of the middle`);
+    for (const passing of [false, true]) {
+      const me = s.lane + S.abreast(keep, -1, passing);
+      assert.ok(keep * me > 0, `${id}: I ride ${me.toFixed(2)} m right of the middle${passing ? ', passing' : ''}`);
+    }
     liesUnder(w, id);
     inBlocks(s, id);
     // Roads of 3 m to 7 m wide: on the narrowest.
@@ -340,6 +351,47 @@ test('the signs of a climb stand on its verge, not on the wall beyond it', () =>
       assert.ok(off < 3.9, `${id}: a ${g.kind} sign ${off.toFixed(1)} m from the middle of the road`);
     }
   }
+});
+
+// The Alpe as if it lay in Japan, where one drives on the left: the group
+// keeps left, as the mirror image of how it keeps right: each of us as far
+// from the left edge as from the right (the road, the same in both, lies
+// evenly about its line), me nearest the verge and those ahead fanned out
+// toward the middle. The town signs stand on the left; the km posts too,
+// but where the land falls away on one side only a post stands on the
+// other, as before. A hairpin's board stays where it is seen.
+test('where the country drives on the left, the riders keep left and their signs stand there', () => {
+  assert.ok(keepsLeft('JP') && keepsLeft('ZA') && !keepsLeft('FR') && !keepsLeft(''));
+  const right = alpeBuilt(), left = S.build({ ...alpe.world, land: 'JP' }, alpe.route), place = S.placer(alpe.route, right.lat0, right.lon0);
+  assert.ok(right.pos.length === left.pos.length && right.pos.every((v, i) => v === left.pos[i]), 'the road and the world as they were');
+  assert.ok(right.lane > 1, `${right.lane} m right`);
+  for (const i of [-1, 0, 1, 2, 3]) for (const passing of [false, true]) {
+    const r = right.lane + S.abreast(1, i, passing), l = left.lane + S.abreast(-1, i, passing);
+    near(l, -r, 1e-9, `rider ${i}${passing ? ', passing' : ''} as far from the left edge as from the right`);
+    if (i >= 0) assert.ok(r < right.lane + S.abreast(1) && l > left.lane + S.abreast(-1), `rider ${i} toward the middle from me`);
+  }
+  const line = [];
+  for (let d = 0; d < alpe.route.total; d += 2) line.push(place(d));
+  // How far right of the middle of the road a sign stands (- left).
+  const across = g => {
+    const p = line.reduce((a, b) => (Math.hypot(b.x - g.x, b.y - g.y) < Math.hypot(a.x - g.x, a.y - g.y) ? b : a));
+    return (g.x - p.x) * Math.cos(p.dir) - (g.y - p.y) * Math.sin(p.dir);
+  };
+  assert.equal(left.signs.length, right.signs.length);
+  const km = { right: [0, 0], left: [0, 0], moved: 0 };
+  right.signs.forEach((g, i) => {
+    const h = left.signs[i], a = across(g), b = across(h);
+    assert.equal(h.kind, g.kind);
+    if (g.kind === 'bend') near(b, a, 0.01, `hairpin ${g.n}`);
+    if (g.kind === 'town') { assert.ok(a > 0 && b < 0, `${g.name}: ${a.toFixed(1)}, ${b.toFixed(1)} m`); near(b, -a, 0.01); }
+    if (g.kind !== 'km') return;
+    assert.ok(Math.abs(b + a) < 0.01 || Math.abs(b - a) < 0.01, `km ${g.left}: ${a.toFixed(1)}, ${b.toFixed(1)} m`);
+    if (Math.abs(b + a) < 0.01) km.moved++;
+    km.right[a > 0 ? 0 : 1]++;
+    km.left[b < 0 ? 0 : 1]++;
+  });
+  assert.equal(right.signs.filter(g => g.kind === 'town').length, 2, 'Huez and L’Alpe d’Huez');
+  assert.ok(km.moved > 0 && km.right[0] > km.right[1] && km.left[0] > km.left[1], `km posts on the riders' side, and elsewhere: ${JSON.stringify(km)}`);
 });
 
 // Where the land falls away beside a pass road: a low stone wall in the

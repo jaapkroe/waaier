@@ -43,7 +43,10 @@ A new route needs:
   how far from the road the houses go (`houses`, else 450 m);
 - in `pack.py`, its style, how far one sees and its signs (`PLACES`), and
   whether its grids are kept coarse away from the route (`COARSE`);
-- in `web/js/view/world3d.js`, its id among the routes that have a world (`WORLDS`).
+- in `web/js/view/world3d.js`, its id among the routes that have a world (`WORLDS`);
+- in `web/js/engine/lands.js`, its country among those that drive on the
+  left (`LEFT`), if it drives on the left and is not there yet: its riders
+  then keep left.
 
 A world is made for the route as `roads/<id>.json` has it, point by point: when a
 route changes, bake its world again.
