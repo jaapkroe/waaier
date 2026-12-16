@@ -253,11 +253,18 @@ export function coachBoard(s, { open, road }) {
       const adj = c.adj?.[x.id] || 1;
       const level = T('niveau ', 'level ') + fmt.pct(adj) + (x.own ? T(', eigen ', ', own ') + ownText(x.own) : '');
       if (e.level.textContent !== level) e.level.textContent = level;
+      // The word on the row, drawn anew only when what it says changes (k).
+      const say = (k, j, ...kids) => {
+        if (e.state.dataset.k === k) return;
+        e.state.dataset.k = k;
+        e.state.className = 'cb-state' + (j ? ' t-' + j.state : '');
+        fill(e.state, ...kids);
+      };
       if (!x.on || !p) {
         if (!x.on) n.away++;
         for (const k of ['w', 'pct', 'rpm', 'hr']) put(k, '–');
-        fill(e.state, h('span', { class: 'idle' }, !x.on ? T('even weg', 'away') : T('nog niets', 'nothing yet')));
-        e.state.className = 'cb-state';
+        const idle = !x.on ? T('even weg', 'away') : T('nog niets', 'nothing yet');
+        say(idle, null, h('span', { class: 'idle' }, idle));
         continue;
       }
       const w = mean.add(x.id, now, p.power);
@@ -271,12 +278,7 @@ export function coachBoard(s, { open, road }) {
       // On target, under or over it: a colour, an arrow and a word.
       const j = running && p.aim > 0 ? judge(w, p.aim, powerMargin(p.aim)) : null;
       const word = !j ? T('geen doel', 'no target') : j.state === 'good' ? T('op doel', 'on target') : j.way > 0 ? T('te laag', 'too low') : T('te hoog', 'too high');
-      const sk = JSON.stringify([word, j?.state, p.aim]);
-      if (e.state.dataset.k !== sk) {
-        e.state.dataset.k = sk;
-        e.state.className = 'cb-state' + (j ? ' t-' + j.state : '');
-        fill(e.state, j && way(j), h('span', {}, h('b', {}, word), p.aim > 0 && h('small', {}, T(`doel ${p.aim} W`, `target ${p.aim} W`))));
-      }
+      say(JSON.stringify([word, j?.state, p.aim]), j, j && way(j), h('span', {}, h('b', {}, word), p.aim > 0 && h('small', {}, T(`doel ${p.aim} W`, `target ${p.aim} W`))));
       if (j) n[j.state === 'good' ? 'good' : j.way > 0 ? 'low' : 'high']++;
     }
     const line = [s.wait > 0 && T(`Start over ${Math.ceil(s.wait)} s`, `Starts in ${Math.ceil(s.wait)} s`),

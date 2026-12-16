@@ -371,6 +371,18 @@ try {
   await sv.page.locator('.cboard').waitFor();
   assert.equal(await sv.page.locator('.dash').isVisible(), false, 'no numbers of her own');
   await until('the next step as a share of the FTP', async () => /daarna [\d:]+ op \d+%/.test(await sv.page.locator('.plan').innerText()));
+  // Ruud's numbers stop a while, as on a lost connection, and come again:
+  // his row says what he does again, not "nothing yet" beside his watts.
+  let d = 0;
+  const pos = () => ruud.send(JSON.stringify({ t: 'pos', p: [(d += 2), 5, 5, 150, 85, 150, 0, 150] }));
+  // Unref'd, so that a check that fails still ends.
+  let beat = setInterval(pos, 400).unref();
+  const said = async name => (await sv.page.locator('.cb-row', { hasText: name }).locator('.cb-state').innerText()).replace(/\s+/g, ' ');
+  await until('Ruud on target', async () => (await said('Ruud')) === 'op doel doel 150 W');
+  clearInterval(beat);
+  await until('Ruud silent', async () => (await said('Ruud')) === 'nog niets');
+  beat = setInterval(pos, 400).unref();
+  await until('Ruud on target again', async () => (await said('Ruud')) === 'op doel doel 150 W', 5000);
   await shot(sv, 'coach-side');
   await sv.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await sv.page.getByRole('button', { name: /Stop de rit voor iedereen/ }).click();
@@ -384,8 +396,9 @@ try {
   await demo(sv.page);
   await sv.page.getByRole('button', { name: 'Fiets mee' }).click();
   await until('she rides along', () => peek(sv.page, '(app, net) => !net.room.riders.find(r => r.id === net.you)?.watch && !app.session.watching && app.session.ride.d > 0'));
+  clearInterval(beat);
   ruud.close();
-  console.log('ok  a coach without a trainer coaches from the side, sees the group after, and rides along with one');
+  console.log('ok  a coach without a trainer coaches from the side, sees each row anew after a silence and the group after, and rides along with one');
 
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
