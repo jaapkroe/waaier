@@ -116,7 +116,7 @@ function planBoard(app, ctx) {
     // Their own pace, or mine: in a workout they ride its steps.
     solo && !train && plan.bots > 0 && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hun tempo', 'Their pace')),
       h('small', {}, pace ? T(`${Math.round(pace * me.kg)} W bij jouw gewicht. Ze wachten niet op je.`, `${Math.round(pace * me.kg)} W at your weight. They do not wait.`)
-        : T('Zoals jij: ze volgen je, en wachten als je wegrijdt', 'Like you: they follow you, and wait when you ride away'))),
+        : T('Zoals jij: rij je weg, dan jagen ze je na; val je terug, dan wachten ze', 'Like you: ride away and they chase you; drop back and they wait'))),
       stepper(T('Tempo van de rijmaatjes', 'Pace of the company'), pace ? fmt.num(pace, 1) : T('zoals jij', 'like you'),
         x => set({ ...plan, pace: PACES[Math.min(PACES.length - 1, Math.max(0, PACES.indexOf(pace) + x))] }),
         { small: true, name: pace ? 'W/kg' : '', about: pace ? meaning('wkg') : null })),
