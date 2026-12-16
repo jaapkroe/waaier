@@ -8,6 +8,7 @@
 // and coarse away from it, once, instead of anew for every frame: tiles of
 // 160 m, of 10 m cells near the road and of 80 m ones far from it. A tile
 // hangs a skirt from its edges, so no gap shows where it meets a coarser one.
+import { keepsLeft } from './lands.js';
 import { at, turn } from './route.js';
 import { lightOf, seasonal, shade } from './sky.js';
 import { DETAIL, Pen, along, house, lamp, thing } from './things.js';
@@ -833,6 +834,8 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   // Which signs stand along it: the numbered hairpins of the Alpe ('bends'),
   // a post every kilometre of a climb ('km').
   const signsOf = new Set((world.signs ?? (style === 'alps' ? 'bends km' : '')).split(' '));
+  // The side of the road the riders keep to, as its country drives: 1 right, -1 left.
+  const riding = keepsLeft(world.land) ? -1 : 1;
   const { near, cls, far } = world;
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
 
@@ -1987,8 +1990,9 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   // ---------- the signs on a climb: its hairpins, and every kilometre ----------
   // On the verge, in front of a wall (it is drawn over the picture, so
   // behind one it would seem to stand on it): the board of a hairpin on the
-  // side where it is seen on the way up to it; a post on the right, or
-  // where the land rises if a wall stands there.
+  // side where it is seen on the way up to it; a post on the side the
+  // riders keep to, or on the other where the land falls away on theirs
+  // (a wall stands there) and not on the other.
   const signs = [];
   const half = d => road[Math.min(road.length - 1, Math.round(d / ROAD_STEP))].q.w / 2;
   if (signsOf.has('bends')) {
@@ -2012,16 +2016,17 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     for (let km = 1; km * 1000 < route.total; km++) {
       const d0 = km * 1000, { x, y, z, dir } = place(d0), q = place(Math.min(route.total - 1e-6, d0 + 1000)), wa = half(d0);
       const falls = e => L.at(x + Math.cos(dir) * e * (wa + 4), y - Math.sin(dir) * e * (wa + 4)) < z - 1.2;
-      const e = hill && falls(1) && !falls(-1) ? -1 : 1, w = wa + 0.25;
+      const e = hill && falls(riding) && !falls(-riding) ? -riding : riding, w = wa + 0.25;
       signs.push({ kind: 'km', left: Math.round((route.total - d0) / 1000),
         grade: ((q.z - z) / Math.max(1, Math.min(1000, route.total - d0))) * 100, x: x + Math.cos(dir) * e * w, y: y - Math.sin(dir) * e * w, z });
     }
   }
 
   // Where the road comes into a town or village: its name on a sign at the
-  // right verge. In: the land on both sides built-up and houses round it
-  // for 60 m, after 400 m or more outside. The name: the nearest place of
-  // the map within 3 km (not a quarter of one), not the one just passed.
+  // verge on the riders' side. In: the land on both sides built-up and
+  // houses round it for 60 m, after 400 m or more outside. The name: the
+  // nearest place of the map within 3 km (not a quarter of one), not the
+  // one just passed.
   const towns = (world.towns || []).filter(t => t[3] === 'locality');
   if (towns.length) {
     const builtUp = p => {
@@ -2041,7 +2046,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
         let best = null, bd = 3000;
         for (const t of towns) { const dd = Math.hypot(t[0] - at0.x, t[1] - at0.y); if (dd < bd) { bd = dd; best = t; } }
         if (best && !(best[2] === last && p.d - lastD < 2500)) {
-          const w = at0.q.w / 2 + 1.2;
+          const w = riding * (at0.q.w / 2 + 1.2);
           signs.push({ kind: 'town', name: best[2], x: at0.x + Math.cos(at0.dir) * w, y: at0.y - Math.sin(at0.dir) * w, z: at0.z });
           last = best[2]; lastD = p.d;
         }
@@ -2101,8 +2106,8 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     pos, col, idx, trees, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, decoFar: DET.deco,
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: Math.min(world.fog || 3500, day.far), by: world.by || '', bare: [...now.bare],
-    // m right of the middle of the road, where the riders' path would be
-    lane: Math.max(0, road.map(p => p.q.w).sort((a, b) => a - b)[road.length >> 1] / 2 - 1.9),
+    // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
+    lane: riding * Math.max(0, road.map(p => p.q.w).sort((a, b) => a - b)[road.length >> 1] / 2 - 1.9),
     stats: { vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, decos: decos.length, houses, bridges, detail, ms: Date.now() - t0 },
   };
 }

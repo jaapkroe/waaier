@@ -280,11 +280,12 @@ road keeps 4 m clear under it. In town there is a lamp every 32 m where
 the map has none, and on a bridge every 36 m each side.
 
 **Town signs.** Where the road comes into a built-up place (most of the
-land round it town, and houses), a sign with the name of the nearest place
-of the map, as the country (`land` in the header) signs it: white on blue
-in the Netherlands and Switzerland, black on white with a red rim in France
-and Belgium (capitals in France), black on yellow in Germany, black on
-white elsewhere. Not twice for the same place within 2.5 km.
+land round it town, and houses), a sign on the verge of the side the riders
+keep to (see *Drawing it*) with the name of the nearest place of the map,
+as the country (`land` in the header) signs it: white on blue in the
+Netherlands and Switzerland, black on white with a red rim in France and
+Belgium (capitals in France), black on yellow in Germany, black on white
+elsewhere. Not twice for the same place within 2.5 km.
 
 **Other roads.** On the ground, or at their deck, each a band with mitred
 corners, 2 m apart near our road and 6 m further. Where one runs under ours
@@ -417,12 +418,23 @@ photo, for where there is none; over a photo only the riders are drawn.
 The signs stand on the verge, in front of any wall: drawn over the
 picture, a sign behind a wall seems to stand on it. A hairpin's board is on
 the side of the bend from which it is seen most, and nearest the middle of
-the picture, on the way up to it; a kilometre post on the right, or on the
-left where the land falls away to the right and not to the left.
+the picture, on the way up to it; a kilometre post on the side the riders
+keep to, or on the other where the land falls away on theirs and not on the
+other.
 A hairpin's board stays wholly in the picture while its post is, by
 sliding along its post, and its text is made smaller where it would not fit
 on it. The text of a sign is there from afar, small, so it does not pop up
 late. A name over a rider stays in the picture too.
+
+The riders keep to the right half of the road, and the camera with them:
+the middle of their path lies 1.9 m in from the edge of the road at its
+usual width along the route, or on the middle of a road of 3.8 m or less
+(`lane`, of the build). In a country that drives on the left (`keepsLeft`
+in `engine/lands.js`) they keep to the left half, and the kilometre posts
+and town signs stand on the left. Only that changes: who rides beside whom
+stays as it is, and the road and the world are not mirrored. The drawn
+road has no lanes: there the riders ride round the middle of its path in
+every country.
 
 The camera:
 
