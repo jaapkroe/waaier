@@ -150,11 +150,16 @@ test('a race whose climbs the result cannot name stays out of the ride: its scre
   assert.deepEqual(with_([{ id: 'k1', kind: 'climb', from: 100, to: 900, gain: 40 }]).race.segs[0].id, 'k1');
 });
 
-test('the picture comes along as 2D or 3D, never street view, nor a Mapillary token; a plan’s sky only of its kind', () => {
+test('the picture comes along as 2D or 3D, also from a backup of before, never street view, nor a Mapillary token; a plan’s sky only of its kind', () => {
   const read = settings => B.read({ waaier: 'backup', v: 1, settings, rides: [] }).settings;
   assert.ok(B.KEPT.includes('view') && !B.KEPT.includes('mapillary'));
   assert.equal(read({ view: '2d' }).view, '2d');
   assert.equal(read({ view: 'street' }).view, undefined, 'street view sends where one rides: chosen on each device');
+  // A backup of before view: the picture as it was kept then still comes along, and on a device with none chosen it is put there.
+  const old = B.read({ waaier: 'backup', v: 1, settings: { world3d: false, lang: 'nl' }, rides: [] }).settings;
+  assert.deepEqual(old, { world3d: false, lang: 'nl' });
+  assert.deepEqual(B.settle({}, old), { world3d: false, lang: 'nl' });
+  assert.equal(read({ world3d: 'no' }).world3d, undefined);
   assert.deepEqual(read({ plan: { mode: 'ride', route: 'alpe', sky: { season: 'winter', weather: 'fog' } } }).plan.sky, { season: 'winter', weather: 'fog' });
   assert.equal(read({ plan: { mode: 'ride', route: 'alpe', sky: { season: 'monsoon' } } }).plan, undefined);
   assert.equal(read({ solo: { plan: { mode: 'ride', route: 'alpe', sky: 'rain' }, road: null } }).solo, undefined);
