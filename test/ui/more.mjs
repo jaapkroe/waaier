@@ -520,7 +520,7 @@ try {
   assert.match(await planned.innerText(), /^Basis, week 1 van 6: training 2 van 3\s+Rustig samen/);
   await planned.locator('button.pick').click();
   await pl.page.locator('dialog[aria-label="Trainingen"]').waitFor({ state: 'detached' });
-  await pl.page.getByText('Een half uur rustig doortrappen', { exact: false }).waitFor();
+  await pl.page.getByText('Veertig minuten rustig doortrappen', { exact: false }).waitFor();
   assert.equal(await pl.page.getByRole('button', { name: 'Helling: meer' }).count(), 0, 'a workout on ERG feels no slope');
   await pl.page.getByRole('radio', { name: 'Route rijden' }).click();
   await pl.page.getByText('100% is de echte helling, 50% half zo steil: 8% voelt dan als 4%.', { exact: false }).waitFor();

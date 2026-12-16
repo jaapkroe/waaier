@@ -963,6 +963,23 @@ test('our workouts: each says what it is for; long rides, and openers', () => {
   assert.equal(W.intervals(by('openers')).length, 6, 'three of a minute, three sprints');
 });
 
+// What a workout says of its length is its length: Rustig samen said half
+// an hour and lasted 40 minutes.
+test('a workout that says how long it is lasts that long', () => {
+  const said = [['Veertig minuten', 'Forty minutes', 40], ['Een half uur', 'Half an hour', 30], ['Anderhalf uur', 'An hour and a half', 90],
+    ['Twee uur', 'Two hours', 120]];
+  let n = 0;
+  for (const w of W.WORKOUTS) {
+    for (const [nl, en, min] of said) {
+      if (!w.about[0].startsWith(nl) && !w.about[1].startsWith(en)) continue;
+      n++;
+      assert.ok(w.about[0].startsWith(nl) && w.about[1].startsWith(en), `${w.id}: the same in both languages`);
+      assert.equal(W.length(w) / 60, min, w.id);
+    }
+  }
+  assert.equal(n, 3, 'Rustig samen and the two long rides');
+});
+
 test('training plans: the next one, and on after riding it', () => {
   for (const s of SCHEDULES) {
     assert.ok(s.weeks.length >= 4 && s.weeks.length <= 8, s.id);
