@@ -9,6 +9,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 | `routes.mjs` | builds `web/routes.json` and `web/roads/` from both; each route's name, country (`land`), hint and smoothing are in its `NAMES` |
 | `route.py` | a route over the roads of Overture Maps, through the points in its `ROUTES`, as `<id>.gpx` |
 | `bake.py` | what lies round a route, from Overture Maps, ESA WorldCover and Terrarium heights → `data/<id>/` |
+| `bake_test.py` | its tests: what lies near a route, building parts, roofs |
 | `pack.py` | `data/<id>/` → `web/worlds/<id>.bin`, the world the app loads ([the format](../docs/world3d.md)) |
 
 ## Making a route and its world
@@ -16,6 +17,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
     python3 -m venv /tmp/v && /tmp/v/bin/pip install pyarrow shapely numpy pillow
     /tmp/v/bin/python routes/route.py ballon   # → routes/ballon.gpx, for a route over Overture's roads
     node routes/routes.mjs                     # → web/routes.json, web/roads/<id>.json
+    /tmp/v/bin/python routes/bake_test.py      # bake.py's geometry (not in make test: it needs these packages)
     /tmp/v/bin/python routes/bake.py ballon    # → data/ballon/, a minute or two (mountains longer)
     /tmp/v/bin/python routes/pack.py ballon    # → web/worlds/ballon.bin
     node routes/routes.mjs                     # again: the water and the road's surface come from the world
@@ -71,6 +73,14 @@ heights have the floor of the sea, and errors of their own. Only in the
 Netherlands does land lie lower, behind the dikes; its sea is lifted to
 0 m. The piers and towers of a bridge are no houses. Each world stays under
 about 0.8 MB.
+
+`bake.py` keeps what lies within so many metres of the route (`HOUSES`,
+`THINGS`, `TALL`, `ROADS`), measured from the road in metres, as far east
+and west as north and south, also where a route crosses itself. Where the
+map has a building's parts with their heights (OSM's Simple 3D Buildings: a
+church's tower, the Golden Gate's pylons), it keeps those parts, and the
+building only where they cover half of it or less (`with_parts`). A roof
+the map does not give is left empty (`''`), for the app to choose.
 
 Data: Overture Maps Foundation, release 2026-11-18 (© OpenStreetMap
 contributors, ODbL; ESA WorldCover, CC BY 4.0). Heights: Terrarium tiles

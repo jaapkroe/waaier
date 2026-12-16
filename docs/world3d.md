@@ -143,14 +143,18 @@ under the world. And what else the map has near the road:
   guard rails, city walls;
 - `streams` (streams, ditches, drains, canals) and `rails` (with their
   bridges);
-- `parts`: the parts of a building (a bridge's towers, a church's tower),
-  with their heights, roofs and colours (see *Parts of buildings*);
+- `parts`: the parts of a building, each from its foot to its top, with
+  their roofs and colours (a church's tower, its spire, the Golden Gate's
+  pylons; see *Parts of buildings*). A building whose parts cover most of
+  it is drawn as those parts and is no house;
 - `pois`: cafés, shops, churches and monuments by name;
 - `towns`: the names of the places round it, for their signs.
 
-A house carries what the map knows of it: its height, its roof's shape,
-the colour and material of its walls and roof, its use (shop, café,
-church, farm).
+A house carries what the map knows of it: its height (marked where it is
+measured), its roof's shape (empty where the map has none), the colour
+and material of its walls and roof, its use (shop, café, church, farm).
+What lies near the route is measured from the road in metres: houses
+within 450 m, towers, masts and lifts within 1500 m.
 
 The land is one of 19 classes (with cemeteries, sports pitches and vineyards). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
@@ -268,8 +272,8 @@ beside it kept clear: a path can squeeze past one, as on the Golden Gate
 round a leg of each tower (which moves each tower 2 to 3 m). A part 4 m or
 more over the road, the beam between the legs, is in no one's way. Where
 half of a house's outline or more is under parts standing on the ground,
-the parts are that building, and the outline is not drawn too. Seven
-worlds have parts, 107 in all; the Golden Gate's cost some 1,500
+the parts are that building, and the outline is not drawn too. Fourteen
+worlds have parts, 197 in all; the Golden Gate's cost some 1,500
 triangles, and in Zeeland and near Groesbeek the plain parts cost fewer
 than the houses with windows they replace.
 
@@ -375,11 +379,11 @@ What is small (windows, doors, lamps, fences, wires) is kept apart, in
 blocks of 320 m, and drawn only near: within 450 m, or 800 m at the high
 detail.
 
-For the Alpe that comes to 830 000 corners, 620 000 triangles and 29 000
-trees at the normal detail. The other worlds have from 220 000 triangles
-(the Posbank) to a million (Nijmegen, the Moselle, Mont Royal), most of
-them in the windows and doors of their houses; Kigali, of one floor, has
-860 000. The data goes to the page as typed arrays,
+For the Alpe that comes to 850 000 corners, 630 000 triangles and 29 000
+trees at the normal detail. The other worlds have from 240 000 triangles
+(the Posbank) to a million (Nijmegen, the Moselle) and 1.1 million (Mont
+Royal, of three floors), most of them in the windows and doors of their
+houses; Kigali, of one floor, has 860 000. The data goes to the page as typed arrays,
 handed over without a copy.
 
 **While it builds** the ride goes on, on the drawn road, and a bar over the
