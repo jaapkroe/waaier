@@ -113,7 +113,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   and form over the weeks, your FTP over time, and your records of power and
   of each road. Rides stay on your device: keep them all in one file and put
   it back on another device, where they join the rides there, none twice; or
-  take them all out as FIT files.
+  take them all out as FIT files. Or, when you stop, delete the ride: after
+  a second question nothing of it is kept, its records neither, and it goes
+  nowhere; in a group the others keep what they had, such as your times.
 - **Koppelen**, on the home screen: each rider links their own Strava (with a
   Strava API app of their own), intervals.icu and Endurain (their own, on the
   internet), and a ride goes there with a tap or, when you switch it on, by

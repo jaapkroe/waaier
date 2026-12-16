@@ -338,6 +338,10 @@ try {
   // he stops, as those not in yet are listed in no order of how far they got.
   await until('Bram is in too', () => peek(a.page, '(app, net) => net.room.riders.find(r => r.name === "Bram").times?.fin > 0'), 15000);
   await a.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  // Deleting it would say what the group keeps; he goes back, and keeps it.
+  await a.page.getByRole('button', { name: 'Stop en verwijder de rit' }).click();
+  await a.page.getByText(/^De groep krijgt je getallen na de rit niet\. Wat hij al heeft, zoals je tijden, houdt hij tot de volgende rit\.$/).waitFor();
+  await a.page.getByRole('button', { name: 'Nee, terug' }).click();
   await a.page.getByRole('button', { name: /Stop en bewaar mijn rit/ }).click();
   const result = a.page.locator('.board', { has: a.page.getByRole('heading', { name: 'Uitslag' }) }).locator('.places li');
   await until('the result', async () => (await result.count()) === 3, 5000);

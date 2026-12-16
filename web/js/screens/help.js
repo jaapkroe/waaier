@@ -99,9 +99,9 @@ function where(app) {
       + 'Not your weight and age. An estimated FTP is rounded to 25 W, and the group does not get an estimated maximum heart rate: they come from your weight and your age. '
       + 'But in a ride on real watts (a race, or equal effort off) your weight can be worked out from your power and your speed.'),
     T('Na een rit in een groep krijgt de groep je rit in een paar getallen: tijd, afstand, gemiddeld en genormaliseerd vermogen, hartslag, '
-      + 'de tijd op je doel en in elke zone. Tot de volgende rit begint, en zonder je spoor.',
+      + 'de tijd op je doel en in elke zone. Tot de volgende rit begint, en zonder je spoor. Verwijder je de rit bij het stoppen, dan niet.',
     'After a ride in a group, the group gets your ride in a few numbers: time, distance, average and normalized power, heart rate, '
-      + 'the time on your target and in each zone. Until the next ride starts, and without your track.'),
+      + 'the time on your target and in each zone. Until the next ride starts, and without your track. Not if you delete the ride when you stop.'),
     // Each street view the server offers, chosen or not.
     app.config.photos && T('Straatfoto’s, als je bij Wereld Straatbeeld kiest: Mapillary en Panoramax krijgen je IP-adres en de stukken route die je rijdt. '
       + 'Met een eigen Mapillary-token weet Mapillary ook dat jij het bent.',

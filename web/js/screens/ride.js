@@ -278,13 +278,27 @@ export function rideScreen(app) {
           x => put('own', Math.min(0.1, Math.max(0, Math.round(((c.own || 0) + x * 0.01) * 100) / 100))))),
     ];
   });
-  const stop = () => sheet(T('Stoppen met rijden?', 'Stop riding?'), (_, close) => [
-    btn(T('Verder rijden', 'Keep riding'), close, { cls: 'wide big' }),
-    s.watching ? btn(T('Stop met kijken', 'Stop watching'), () => { close(); app.finish(); }, { cls: 'go wide big' })
-      : btn(T('Stop en bewaar mijn rit', 'Stop and save my ride'), () => { close(); app.finish(); }, { cls: 'go wide big' }),
-    !s.solo && !net.room?.follows && (net.room?.host === s.you || net.room?.coach === s.you)
-      && btn(T('Stop de rit voor iedereen', 'Stop the ride for everyone'), () => { close(); net.send({ t: 'stop' }); }, { cls: 'wide danger' }),
-  ]);
+  // Kept, or deleted after a second question that says what goes, and in a
+  // group what the group has already.
+  const stop = () => {
+    let sure = false;
+    sheet(T('Stoppen met rijden?', 'Stop riding?'), (draw, close) => (sure ? [
+      h('p', {}, T('Deze rit wordt niet bewaard op dit apparaat, en gaat nergens heen: niet naar Strava, intervals.icu of Endurain. Terughalen kan niet.',
+        'This ride is not kept on this device, and goes nowhere: not to Strava, intervals.icu or Endurain. It cannot be brought back.')),
+      !s.solo && h('p', {}, T('De groep krijgt je getallen na de rit niet. Wat hij al heeft, zoals je tijden, houdt hij tot de volgende rit.',
+        'The group does not get your numbers after the ride. What it has already, such as your times, it keeps until the next ride.')
+        + (app.config.games ? T(' Deze server houdt bij dat je meereed, en hoe ver.', ' This server keeps a note that you rode along, and how far.') : '')),
+      btn(T('Ja, verwijder de rit', 'Yes, delete the ride'), () => { close(); app.finish(true); }, { cls: 'wide big danger' }),
+      btn(T('Nee, terug', 'No, back'), () => { sure = false; draw(); }, { cls: 'wide' }),
+    ] : [
+      btn(T('Verder rijden', 'Keep riding'), close, { cls: 'wide big' }),
+      s.watching ? btn(T('Stop met kijken', 'Stop watching'), () => { close(); app.finish(); }, { cls: 'go wide big' })
+        : [btn(T('Stop en bewaar mijn rit', 'Stop and save my ride'), () => { close(); app.finish(); }, { cls: 'go wide big' }),
+          btn(T('Stop en verwijder de rit', 'Stop and delete the ride'), () => { sure = true; draw(); }, { cls: 'wide' })],
+      !s.solo && !net.room?.follows && (net.room?.host === s.you || net.room?.coach === s.you)
+        && btn(T('Stop de rit voor iedereen', 'Stop the ride for everyone'), () => { close(); net.send({ t: 'stop' }); }, { cls: 'wide danger' }),
+    ]));
+  };
 
   // Next and back are two buttons, side by side, always there. Back just
   // after a skip takes it back as if it never was; else to the start of

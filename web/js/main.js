@@ -95,12 +95,13 @@ function start(solo, plan, route) {
   wake();
 }
 
-async function finish() {
+// drop: the rider deleted the ride; it goes where one too short to keep goes.
+async function finish(drop = false) {
   const s = app.session;
   app.session = null;
   lock?.release().catch(() => {});
   lock = null;
-  const ride = await s.end().catch(() => null);
+  const ride = await s.end(drop).catch(() => null);
   hush();
   // My ride in a few numbers, for the group's overview after it.
   if (ride && s.sum && net.room) net.send({ t: 'sum', s: s.sum });
@@ -110,7 +111,7 @@ async function finish() {
     go('lobby');
     if (net.room.phase !== 'ride') groupSheet(true);
   } else {
-    note(T('Te kort om te bewaren.', 'Too short to save.'));
+    note(drop ? T('De rit is verwijderd.', 'The ride is deleted.') : T('Te kort om te bewaren.', 'Too short to save.'));
     go(net.room ? 'lobby' : 'home');
   }
 }

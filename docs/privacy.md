@@ -63,7 +63,8 @@ bijhoudt.
 afstand, je vermogen als deel van je FTP, hartslag, tijd op doel en de tijd
 in elke zone; je watts laat de app alleen zien aan wie de training leidt.
 De server houdt ze in zijn geheugen tot de volgende rit begint. Wie
-meekijkt zonder fiets, stuurt niets.
+meekijkt zonder fiets, stuurt niets, en wie de rit bij het stoppen
+verwijdert ook niet.
 
 **Een open rit** kiest de host of de coach: dan ziet iedereen op deze server
 de groep, met de naam van de host, de route en de training, en kan hij
@@ -186,7 +187,8 @@ goes where, says whether this server keeps one.
 time, distance, your power as a share of your FTP, heart rate, time on
 target and the time in each zone; the app shows your watts only to who
 leads the workout. The server holds them in its memory until the next ride
-starts. Who watches without a bike sends none.
+starts. Who watches without a bike sends none, nor does who deletes the
+ride when they stop.
 
 **An open ride** is the host's or the coach's choice: then everyone on this
 server sees the group, with the host's name, the route and the workout, and
