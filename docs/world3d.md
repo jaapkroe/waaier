@@ -159,8 +159,8 @@ runs straight and even (no point more than 3 cm off). Each section has:
 - in the mountains, where the land falls away beside a road with edge
   lines, a low stone wall or its style's guard rail, but not on the inside
   of a hairpin; a lane over the meadows has neither;
-- on a bridge, the deck's edge 1.1 m of concrete straight down, and a
-  parapet each side. A bridge is where the road runs 3 m or more over the
+- on a bridge, in every style, the deck's edge 1.1 m of concrete straight
+  down, and a parapet each side. A bridge is where the road runs 3 m or more over the
   land, or over water, for 20 m or more, and over water somewhere on the
   way. Under it the land is not filled up to the road (that made the
   Waalbrug a dike): a pier stands every 40 m. Where another road of the map

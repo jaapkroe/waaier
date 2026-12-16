@@ -298,6 +298,38 @@ test('a bridge is a deck on piers over the land, not a dike; an arch over the Wa
   }
 });
 
+test('a bridge has its parapets and a deck as wide as both roads in a hilly style too: the Golden Gate', () => {
+  // Hawk Hill is of a dry hilly style, with the mountain's walls and rails
+  // off a bridge. On the Golden Gate the bikes' path and the cars' roadway
+  // beside it share one deck, from parapet to parapet, with no gap down to
+  // the sea some 64 m below.
+  const hh = load('hawkhill'), s = S.build(hh.world, hh.route, { detail: 0 }), place = S.placer(hh.route, s.lat0, s.lon0);
+  const P = v => [s.pos[v * 3], s.pos[v * 3 + 1], s.pos[v * 3 + 2]];
+  for (const d of [1100, 1300, 1800]) {
+    const p = place(d), out = (off, z = 0) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, z];
+    // The triangles of the road and its marks round here, from above: the highest at a spot.
+    const tris = [];
+    for (const kind of ['road', 'mark']) {
+      for (const [, n] of triangles(s, kind)) {
+        const t = [0, 1, 2].map(k => P(s.idx[n + k]));
+        if (t.some(([x, y]) => Math.hypot(x - p.x, y - p.y) < 45)) tris.push(t);
+      }
+    }
+    const top = ([x, y]) => {
+      let best = -Infinity;
+      for (const [A, B, C] of tris) {
+        const det = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]);
+        if (!det) continue;
+        const a = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / det, b = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / det;
+        if (a >= -1e-6 && b >= -1e-6 && a + b <= 1 + 1e-6) best = Math.max(best, a * A[2] + b * B[2] + (1 - a - b) * C[2]);
+      }
+      return best - p.z;
+    };
+    assert.ok(top(out(-2)) > 0.9, `${d} m: a parapet on our left`);
+    for (let off = -1; off <= 22; off++) assert.ok(Math.abs(top(out(off))) < 0.3, `${d} m: the deck ${off} m to the right, at ${top(out(off)).toFixed(1)} m`);
+  }
+});
+
 test('the signs of a climb stand on its verge, not on the wall beyond it', () => {
   for (const id of ['alpe', 'ballon']) {
     const w = id === 'alpe' ? alpe : load(id), s = id === 'alpe' ? alpeBuilt() : S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0);

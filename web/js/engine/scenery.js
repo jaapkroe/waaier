@@ -1298,11 +1298,12 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     if (B.q.edge) { strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, white); strip(mk, wa - 0.3, wa - 0.18, wb - 0.3, wb - 0.18, white); }
     // Where the ground falls away beside a mountain road with edge lines (a
     // lane over the meadows has none), but not inside a hairpin: a low stone
-    // wall, or the style's steel guard rail on posts.
-    if (hill) {
+    // wall, or the style's steel guard rail on posts. A bridge has its
+    // parapets in every style (below).
+    if (hill && !deck[keep[n]]) {
       const bend = turn(at(route, Math.max(0, A.d - 8)).dir, at(route, Math.min(route.total, A.d + 8)).dir);
       for (const e of [-1, 1]) {
-        if ((!A.q.edge && !deck[keep[n]]) || (Math.abs(bend) > 25 && Math.sign(bend) === e)) continue;
+        if (!A.q.edge || (Math.abs(bend) > 25 && Math.sign(bend) === e)) continue;
         const [gx, gy] = side(A, e * (wa + 4));
         if (L.at(gx, gy) >= A.z - 1.2) continue;
         const stone = S.rail ? railColour : hex(Math.floor(A.d / 4) % 2 ? '#a9a398' : '#b3ada1');
