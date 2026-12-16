@@ -111,6 +111,49 @@ ROUTES = {
     # The Kitzbüheler Horn from Kitzbühel to the Alpenhaus: short and very steep.
     'kitzhorn': dict(name='Kitzbüheler Horn', bbox=(12.375, 47.44, 12.44, 47.485), zoom=15, roads={**PASS, 'service': 3},
                      via=[(47.46757, 12.39209), (47.4740, 12.3960), (47.4730, 12.4050), (47.46735, 12.42911)]),
+    # South America: the Alto de Patios from Bogotá, on the road to La Calera.
+    'patios': dict(name='Alto de Patios', bbox=(-74.05, 4.655, -73.995, 4.68), zoom=14, roads=PASS, top=True,
+                   via=[(4.6680, -74.0442), (4.6601, -74.0062)]),
+    # Rio de Janeiro: from the Jardim Botânico up the Estrada Dona Castorina,
+    # through the Tijuca forest, to the Vista Chinesa.
+    'chinesa': dict(name='Vista Chinesa', bbox=(-43.255, -22.977, -43.215, -22.962), zoom=15, roads=PASS, top=True,
+                    via=[(-22.9655, -43.2196), (-22.9672, -43.2368), (-22.9731, -43.2496)]),
+    # Africa: Chapman's Peak Drive, from Hout Bay along the cliffs to Noordhoek.
+    'chapman': dict(name="Chapman's Peak Drive", bbox=(18.35, -34.10, 18.38, -34.04), zoom=15, roads={'primary': 1.0, 'secondary': 1.2, 'tertiary': 1.3},
+                    tunnels=300, median=700, via=[(-34.0468, 18.3618), (-34.0964, 18.3729)]),
+    # Kigali: up the cobbles of KN 20 Avenue in Nyamirambo (the Mur, 600 m at
+    # 11%), along the ridge of KN 2 Avenue, back by the cobbles of KN 112 Street: a lap.
+    'kigali': dict(name='Mur de Kigali', bbox=(30.045, -1.975, 30.065, -1.94), zoom=15,
+                   roads={'secondary': 1.0, 'tertiary': 1.0, 'primary': 1.2, 'residential': 2.5, 'unclassified': 2.0, 'living_street': 3, 'service': 4},
+                   via=[(-1.96049, 30.05519), (-1.96328, 30.05057), (-1.96985, 30.04959), (-1.97047, 30.05693), (-1.95625, 30.05834), (-1.94649, 30.05470),
+                        (-1.94897, 30.05396), (-1.95984, 30.05653), (-1.96049, 30.05519)]),
+    # Asia: the Fuji Azami Line from Subashiri to the fifth station.
+    'azami': dict(name='Fuji Azami Line', bbox=(138.77, 35.345, 138.88, 35.375), zoom=14, roads=PASS, top=True,
+                  via=[(35.3566, 138.8704), (35.3660, 138.7790)]),
+    # The Japan Cup's lap in Utsunomiya: from the forest park up to the
+    # Kogashi forest road and over it, down to the west, back by the valley road.
+    'japancup': dict(name='Japan Cup', bbox=(139.755, 36.592, 139.805, 36.625), zoom=15, roads={**ROAD, 'primary': 1.0},
+                     via=[(36.6175, 139.7949), (36.6199, 139.7789), (36.6106, 139.7641), (36.6067, 139.7638),
+                          (36.5977, 139.7998), (36.6109, 139.7996), (36.6175, 139.7949)]),
+    # Oceania: Willunga Hill (the Tour Down Under's), along Brookman Road,
+    # back down Victor Harbor Road into Willunga: a lap.
+    'willunga': dict(name='Willunga Hill', bbox=(138.535, -35.30, 138.59, -35.265), zoom=15, roads={**ROAD, 'primary': 1.0, 'secondary': 1.0, 'trunk': 1.2},
+                     via=[(-35.2748, 138.5596), (-35.2918, 138.5799), (-35.2968, 138.5818), (-35.2941, 138.5792), (-35.2769, 138.5446),
+                          (-35.2748, 138.5596)]),
+    # The Crown Range Road from Arrow Junction, by its zigzag, to the summit.
+    'crown': dict(name='Crown Range', bbox=(168.85, -44.99, 169.01, -44.88), zoom=14, roads=PASS, top=True,
+                  via=[(-44.9818, 168.8553), (-44.8840, 169.0028)]),
+    # North America: over the Golden Gate Bridge (its west side, a bridge on
+    # the map only in part) and up Conzelman Road to Hawk Hill.
+    'hawkhill': dict(name='Hawk Hill', bbox=(-122.51, 37.805, -122.47, 37.84), zoom=15, roads={**ROAD, 'cycleway': 1.0, 'secondary': 1.2}, top=True,
+                     over=[((37.8073, -122.4763), (37.8290, -122.4797))], via=[(37.8068, -122.4755), (37.8200, -122.4790), (37.8324, -122.4812), (37.8336, -122.4840), (37.8280, -122.5080)]),
+    # Montreal: the lap of its Grand Prix, up the Camillien-Houde, along
+    # Remembrance, up through the university, down Vincent-d'Indy, back by
+    # the Côte-Sainte-Catherine to the Avenue du Parc.
+    'montroyal': dict(name='Mont Royal', bbox=(-73.625, 45.49, -73.575, 45.525), zoom=15,
+                      roads={'primary': 1.0, 'secondary': 1.0, 'tertiary': 1.0, 'residential': 1.3, 'unclassified': 1.3, 'service': 1.5},
+                      via=[(45.5163, -73.5882), (45.5150, -73.5908), (45.5036, -73.5938), (45.4951, -73.6051), (45.4990, -73.6163),
+                           (45.5025, -73.6127), (45.5092, -73.6100), (45.5117, -73.6155), (45.5163, -73.5882)]),
 }
 
 
@@ -225,11 +268,22 @@ def main(rid):
     lon = np.array([p[0] / kx for p in pts])
     lat = np.array([p[1] / M for p in pts])
     ele = heights(lat, lon, cfg['zoom'])
+    # On a road cut into a cliff the heights of the slope above and the sea
+    # below get in: the median over `median` m keeps the road's.
+    if cfg.get('median'):
+        k = max(1, int(cfg['median'] / 10))
+        p = np.pad(ele, k, mode='edge')
+        ele = np.median(np.lib.stride_tricks.sliding_window_view(p, 2 * k + 1), axis=1)
     # A climb ends at its top: the col, not the road down beyond it.
     if cfg.get('top'):
         k = int(np.argmax(ele)) + 1
         pts, br, lat, lon, ele = pts[:k], br[:k], lat[:k], lon[:k], ele[:k]
     d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(pts), axis=0).T))])
+    # Where the map has a bridge only in part (the Golden Gate's sidewalk):
+    # from the point nearest one end to the one nearest the other.
+    for (a0, o0), (a1, o1) in cfg.get('over', []):
+        ka, kb = sorted(int(np.argmin((lat - a) ** 2 + ((lon - o) * kx / M) ** 2)) for a, o in ((a0, o0), (a1, o1)))
+        br[ka:kb + 1] = [True] * (kb + 1 - ka)
     i = 0
     while i < len(br):
         if not br[i]:

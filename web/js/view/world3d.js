@@ -19,7 +19,8 @@ import { cyclist, rain, tag } from './world.js';
 
 // The routes of routes.json that have a world (web/worlds/<id>.bin).
 const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenheuvelen', 'nk2026', 'cauberg', 'posbank', 'kwaremont', 'huy', 'ventoux',
-  'arenberg', 'angliru', 'calobra', 'stelvio', 'strade', 'furka', 'lavaux', 'schauinsland', 'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn']);
+  'arenberg', 'angliru', 'calobra', 'stelvio', 'strade', 'furka', 'lavaux', 'schauinsland', 'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn',
+  'patios', 'chinesa', 'chapman', 'kigali', 'azami', 'japancup', 'willunga', 'crown', 'hawkhill', 'montroyal']);
 export const worldOf = id => (WORLDS.has(id) ? id : null);
 
 // How sharp: pixels to a CSS pixel, at most the screen's own. Below 1 for a

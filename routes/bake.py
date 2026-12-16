@@ -29,7 +29,7 @@ CELL = 5.0     # m per cell of the ground grids
 
 # What covers the ground; the renderer has the colours.
 GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD = range(19)
-HOUSES = 450   # m from the route: buildings
+HOUSES = 450   # m from the route: buildings (a route's `houses` in a dense town)
 THINGS = 300   # m: street furniture, fences, hedges, ditches, places
 TALL = 1500    # m: what is seen from afar (towers, pylons and their lines, lifts)
 ROADS = 600    # m: other roads and railways
@@ -97,6 +97,16 @@ ROUTES = {
     'bled': dict(margin=1000, zoom=15, far=True),
     'glockner': dict(margin=2500, zoom=13, far=True),
     'kitzhorn': dict(margin=2000, zoom=14, far=True),
+    'patios': dict(margin=2000, zoom=14, far=True),
+    'chinesa': dict(margin=1500, zoom=15, far=True),
+    'chapman': dict(margin=1500, zoom=15, far=True),
+    'kigali': dict(margin=1000, zoom=15, far=True, houses=110),
+    'azami': dict(margin=2500, zoom=14, far=True),
+    'japancup': dict(margin=1200, zoom=15, far=True),
+    'willunga': dict(margin=1500, zoom=15, far=True),
+    'crown': dict(margin=2500, zoom=13, far=True),
+    'hawkhill': dict(margin=1500, zoom=15, far=True),
+    'montroyal': dict(margin=900, zoom=15, far=False),
 }
 
 
@@ -365,7 +375,7 @@ def main():
             paint(local(g.intersection(clip)), c)
 
         buf = lambda m: line_ll.buffer(m / M)
-        near, things, tall = buf(HOUSES), buf(THINGS), buf(TALL)
+        near, things, tall = buf(cfg.get('houses', HOUSES)), buf(THINGS), buf(TALL)
         # Places: what a building is used as, or what stands on its own.
         pois = []
         for pl in read('theme=places/type=place', bbox, ['basic_category', 'confidence', 'names', 'geometry']):
@@ -382,7 +392,8 @@ def main():
         for b in read('theme=buildings/type=building', bbox, ['subtype', 'class', 'height', 'min_height', 'num_floors', 'roof_shape', 'roof_height', 'geometry',
                                                               'facade_color', 'roof_color', 'facade_material', 'roof_material', 'names', 'is_underground']):
             g = b['geom']
-            if b.get('is_underground') or not g.intersects(near):
+            # The piers, towers and anchorages of a bridge are no house: the app draws the bridge.
+            if b.get('is_underground') or b['class'] == 'bridge_structure' or not g.intersects(near):
                 continue
             g = local(g)
             if g.geom_type == 'MultiPolygon':

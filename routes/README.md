@@ -31,8 +31,9 @@ A new route needs:
 
 - in `routes.mjs`, its entry in `NAMES`, and its legs in `routes.txt` or a GPX file;
 - in `route.py`, for a route over Overture's roads, its points and the roads it may take;
-- in `bake.py`, how far round it to bake (`margin`), the zoom of the heights, and
-  whether the mountains 25 km round it are wanted (`far`);
+- in `bake.py`, how far round it to bake (`margin`), the zoom of the heights,
+  whether the mountains 25 km round it are wanted (`far`), and in a dense town
+  how far from the road the houses go (`houses`, else 450 m);
 - in `pack.py`, its style, how far one sees and its signs (`PLACES`), and
   whether its grids are kept coarse away from the route (`COARSE`);
 - in `web/js/view/world3d.js`, its id among the routes that have a world (`WORLDS`).
@@ -45,14 +46,19 @@ pass under one up to `tunnels` m long), and gives a bridge its height:
 straight from bank to bank, with a slight rise. Each point goes to the
 nearest crossing of roads (of the biggest network, not of a lane that only
 joins tracks), so a point need not lie exactly on its road. A climb that
-ends at its top (`top`) stops at the highest point. The roads it may take
+ends at its top (`top`) stops at the highest point. On a road cut into a
+cliff the heights take in the slope above and the sea below: `median` keeps
+the road's, the median over so many metres. Where the map has a bridge only
+in part, `over` names its two ends. The roads it may take
 and what each costs are in its entry: `ROAD` prefers cycle paths and quiet
 roads, `PASS` the main road over a pass.
 
 `pack.py` keeps of the heights away from the route only those the app
 draws there (every 20, 40 and 80 m), and far away the kinds of land in
 squares of 40 and 80 m: a long climb's world is then some 40 % smaller,
-and looks the same. Each world stays under about 0.8 MB.
+and looks the same. The sea lies at 0 m (the heights have its depths), and
+the piers and towers of a bridge are no houses. Each world stays under
+about 0.8 MB.
 
 Data: Overture Maps Foundation, release 2026-11-18 (© OpenStreetMap
 contributors, ODbL; ESA WorldCover, CC BY 4.0). Heights: Terrarium tiles

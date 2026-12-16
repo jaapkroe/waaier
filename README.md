@@ -65,10 +65,12 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   after it the result, the quickest up each climb and in the sprint, and
   your records and a few badges, kept on your device. Alone, against
   company of a level you choose.
-- **Roads**: 25 routes in nine countries of Europe, among them the lap of
-  the 2026 nationals, a lap through Nijmegen over the Waal, the Kwaremont and
-  the Trouée d’Arenberg on their cobbles, the Alpe d’Huez, the Mont Ventoux,
-  the Stelvio and the white gravel of Tuscany, or your own GPX; chosen by
+- **Roads**: 35 routes in eighteen countries, nine of them in Europe,
+  among them the lap of the 2026 nationals, a lap through Nijmegen over the
+  Waal, the Kwaremont and the Trouée d’Arenberg on their cobbles, the Alpe
+  d’Huez, the Mont Ventoux, the Stelvio, the white gravel of Tuscany, and
+  further away Chapman’s Peak, the Fuji, Willunga Hill and the Golden Gate
+  to Hawk Hill, or your own GPX; chosen by
   part of the world and country. In the route's real
   surroundings in 3D, in 2D (a drawn road, with water on both sides over a
   dam or a bridge), or in street view: photos of the road where you ride,

@@ -177,6 +177,29 @@ const STYLE = {
   // slate; vineyards on the slopes.
   mosel: { walls: ['#f0ebe0', '#e8dfcc', '#e3d6bf', '#d9c9ad', '#c8b8a0'], roofs: ['#3f444c', '#474c55', '#3a3e45'], path: '#a65a48', road: '#7d8188',
     verge: '#d3d9c8', cobble: '#7f786c', timber: true },
+  // The tropics (Rio, Kigali, Bogotá): render in pale colours, roofs of
+  // terracotta and grey iron; dark green woods all year, red earth.
+  tropic: { walls: ['#efe6cf', '#e8d3a8', '#d9e2d4', '#f0d9c9', '#cfdbe0'], roofs: ['#b4603c', '#a35538', '#8e959a', '#7d858b'], path: '#8a8d93',
+    road: '#7a7d84', verge: '#b8c49a', cobble: '#7d776c', gravel: '#c49a78', hill: true,
+    ground: { [GRASS]: ['#8fc06a', '#a2cc78', 0.6], [MEADOW]: ['#8fc06a', '#a2cc78', 0.6], [FOREST]: ['#3e7a42', '#4b884a', 1], [SAND]: ['#c89c7e', '#d2aa8c', 1],
+      [SCRUB]: ['#76a05a', '#88ad66', 1] },
+    leaf: { broad: ['#3f7a3c', '#4a8743', '#36703a', '#55904a'], bush: ['#3f733b', '#4b8043', '#56894a'] } },
+  // Japan: walls of white and grey siding and dark wood, roofs of grey-blue
+  // tiles and brown iron; woods of cedar; black lava up the Fuji.
+  japan: { walls: ['#ece9e2', '#d2cec6', '#bcb3a3', '#8a7460', '#e4e0d6'], roofs: ['#3e4652', '#4b5563', '#5a4a42', '#2f3640', '#6d4a3a'], path: '#8a8d93',
+    road: '#7a7d84', verge: '#bfc4a8', cobble: '#88847c', hill: true, ground: { [ROCK]: ['#5e5752', '#70675f', 1] } },
+  // The dry hills of the New World (South Australia, Otago, California):
+  // golden grass and tussock, grey-green gum trees, weatherboard and
+  // sandstone under roofs of iron.
+  dry: { walls: ['#ece5d4', '#dccaa8', '#b9684f', '#f2eee4', '#c9b08a'], roofs: ['#8f969c', '#a3aaae', '#6e7a72', '#7b3f34', '#5b6266'], path: '#8a8d93',
+    road: '#7a7d83', verge: '#cdbf94', cobble: '#88847c', gravel: '#cdb98f', hill: true,
+    ground: { [GRASS]: ['#c4b57a', '#d3c48c', 0.6], [MEADOW]: ['#c4b57a', '#d3c48c', 0.6], [SCRUB]: ['#8f9466', '#a5a274', 1], [FOREST]: ['#5c7a50', '#6c8657', 1],
+      [HEATH]: ['#a99c6c', '#b8aa7a', 1] },
+    leaf: { broad: ['#6f8460', '#7a8c68', '#66795a', '#839270'], pine: ['#3f5f45', '#4a6a4c'], bush: ['#6f7d55', '#7b8760', '#66744f'] } },
+  // A North American city (Montréal): red-brown brick and grey stone, flat
+  // roofs of tar; maples, oaks and some pines on the hill.
+  america: { walls: ['#9a4f3c', '#a85c45', '#8a4636', '#c8bfae', '#b8ad9c'], roofs: ['#4a4d55', '#3f4249', '#5a5c66', '#6b4f44'], path: '#8c8f94', road: '#7b7e85',
+    verge: '#d2d8c6', cobble: '#88847c' },
 };
 for (const s of Object.values(STYLE)) for (const k in s.ground || {}) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
 export const STYLES = Object.keys(STYLE);
@@ -1587,10 +1610,12 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   // ---------- houses, where they stand ----------
   // Never on the road: the map's houses and the route's line can lie a few
   // metres apart. How far a house at (x, y) stands into the road and its
-  // verge (and 1 m beyond), and the bit of road it stands in most.
-  const into = (x, y, len, wid, ca, sa) => {
+  // verge (and 1 m beyond), and the bit of road it stands in most; not
+  // where the road passes high over it (on a bridge): top, its roof's height.
+  const into = (x, y, len, wid, ca, sa, top = Infinity) => {
     let most = 0, at2 = null;
     around(x, y, Math.hypot(len, wid) / 2 + 12, p => {
+      if (p.z > top + 2) return;
       const dx = p.x - x, dy = p.y - y, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
       const by = p.q.w / 2 + 1.5 - Math.hypot(Math.max(0, Math.abs(u) - len / 2), Math.max(0, Math.abs(v) - wid / 2));
       if (by > most) { most = by; at2 = p; }
@@ -1608,14 +1633,15 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     {
       // With its eaves (0.3 m) at normal and high.
       const eaves = detail > 0 ? 0.6 : 0;
-      let hit = into(hx, hy, len + tower + eaves, wid + eaves, ca, sa);
+      const top = G.at(hx, hy) + ht;
+      let hit = into(hx, hy, len + tower + eaves, wid + eaves, ca, sa, top);
       // A little in: moved off, straight away from the road. Far in, or still
       // in after (in a hairpin, into the other leg): left out.
       if (hit.most > 0 && hit.most <= 4) {
         const p = hit.at, rx = Math.cos(p.dir), ry = -Math.sin(p.dir), e = (hx - p.x) * rx + (hy - p.y) * ry >= 0 ? 1 : -1;
         hx += e * rx * (hit.most + 0.2);
         hy += e * ry * (hit.most + 0.2);
-        hit = into(hx, hy, len + tower + eaves, wid + eaves, ca, sa);
+        hit = into(hx, hy, len + tower + eaves, wid + eaves, ca, sa, top);
         if (hit.most <= 0) houses.moved++;
       }
       if (hit.most > 0) { houses.left++; continue; }
@@ -1842,6 +1868,13 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
       if (k === FOREST) return z > 1300 ? (r < 0.6 ? 'fir' : 'broad') : r < 0.45 ? 'pine' : 'broad';
       return r2 < 0.3 ? 'poplar' : 'broad';
     }
+    // Broad leaves in the tropics, pines planted high in the Andes.
+    if (style === 'tropic') return k === FOREST && z > 2400 && r < 0.5 ? 'pine' : k === ORCHARD ? 'fruit' : 'broad';
+    // Cedar plantations in Japan, larch and fir up high.
+    if (style === 'japan') return z > 1800 || (k === FOREST && r < 0.55) ? 'fir' : k === ORCHARD ? 'fruit' : 'broad';
+    // Gum trees, some pines, poplars along the fields.
+    if (style === 'dry') return k === FOREST ? (r < 0.3 ? 'pine' : 'broad') : k === ORCHARD ? 'fruit' : r2 < 0.2 ? 'poplar' : 'broad';
+    if (style === 'america' && k !== FOREST && k !== WET) return r2 < 0.15 ? 'birch' : 'broad';
     if (k === HEATH) return r < 0.45 ? 'birch' : 'pine';
     if (k === ORCHARD) return 'fruit';
     if (k === WET) return r < 0.55 ? 'willow' : r < 0.8 ? 'birch' : 'broad';
@@ -1854,7 +1887,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   for (const [x, y] of world.trees || []) {
     if (!near.inside(x, y)) continue;
     const r = hash(x * 0.7 + y), kind = style === 'coast' && r < 0.35 ? 'poplar' : style === 'med' ? (r < 0.3 ? 'poplar' : 'broad')
-      : MOUNTAINS.has(style) && r < 0.3 ? 'fir' : 'broad';
+      : MOUNTAINS.has(style) && style !== 'tropic' && style !== 'dry' && r < 0.3 ? 'fir' : 'broad';
     plant(x, y, kind, kind === 'broad' ? 9 + hash(x) * 7 : size(kind, hash(y)), x + y);
   }
   const bands = [[0, 70, 6], [70, 300, 9], [300, 900, 14]];

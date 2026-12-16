@@ -179,6 +179,10 @@ const LOOKS = {
   med: { frame: '#e9e2d3', doors: ['#6b4a32', '#5a3d2a', '#3f5f4a', '#4f6f86'], shutters: ['#5f7f5a', '#7a5232', '#6d8a99', '#8a9a7a', '#a8b6b0'] },
   tyrol: { frame: '#e8e2d4', doors: ['#6b4a32', '#5a3d2a'], shutters: ['#3f6a3f', '#8b3a2f', '#6b4a32'], wood: '#6b4a30' },
   mosel: { frame: '#ece8de', doors: ['#4a3a2e', '#2f4a3a', '#6b2b26'], timber: '#4a3426' },
+  tropic: { frame: '#ece8de', doors: ['#6b4a32', '#3f6a5a', '#4f6f86', '#8a3a2f'] },
+  japan: { frame: '#a4a9ad', doors: ['#5a4a3a', '#3f4a52', '#7a6a55'] },
+  dry: { frame: '#f2f0ea', doors: ['#2f4a3a', '#6b2b26', '#24395a', '#7a5a3a'] },
+  america: { frame: '#f2f0ea', doors: ['#2a2a2a', '#6b2b26', '#24395a', '#2f4a3a'] },
 };
 for (const l of Object.values(LOOKS)) for (const k in l) l[k] = Array.isArray(l[k]) ? l[k].map(hex) : hex(l[k]);
 LOOKS.coast = LOOKS.nl;
@@ -217,7 +221,8 @@ export function house(ctx, h) {
   const P = ctx.pen(x, y, 'near'), D = ctx.detail > 0 && h.near < ctx.glass ? ctx.pen(x, y, 'deco') : null;
   const look = LOOKS[ctx.style] || LOOKS.nl, seed = h.seed;
   const use = more.use || (kind === 'church' || kind === 'chapel' || kind === 'cathedral' ? 'church' : kind === 'hotel' ? 'hotel' : kind === 'retail' ? 'shop' : '');
-  if (use === 'church' && !wet && (kind === 'church' || kind === 'chapel' || kind === 'cathedral' || len * wid > 150)) {
+  // A shrine or a temple in Japan is no church: a house of its own.
+  if (use === 'church' && !wet && ctx.style !== 'japan' && (kind === 'church' || kind === 'chapel' || kind === 'cathedral' || len * wid > 150)) {
     return church(ctx, h, P, D, look, kind === 'chapel' || len * wid < 150);
   }
   if (kind === 'windmill' && !wet) return mill(ctx, h, P);

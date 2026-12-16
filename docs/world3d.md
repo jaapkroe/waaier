@@ -43,16 +43,31 @@ computer.
 | Bled | `tyrol` | | 0.27 MB |
 | Lavaux | `vosges` | | 0.33 MB |
 | Bernkastel-Kues | `mosel` | | 0.39 MB |
+| Alto de Patios, Vista Chinesa | `tropic` | km | 0.30–0.44 MB |
+| Mur de Kigali | `tropic` | | 0.37 MB |
+| Chapman’s Peak | `med` | | 0.32 MB |
+| Fuji Azami Line | `japan` | km | 0.44 MB |
+| Japan Cup | `japan` | | 0.31 MB |
+| Willunga Hill, Hawk Hill | `dry` | | 0.22–0.30 MB |
+| Crown Range | `dry` | km | 0.44 MB |
+| Mont Royal | `america` | | 0.46 MB |
 
 The styles set the walls, the roofs and the roads: brick in the
 Netherlands, darker brick and setts in Flanders, marl in Limburg, grey
 stone and slate along the Meuse, pale render and red tiles in the Vosges,
 white render and dark wood in Tyrol, stone in ochre and cream under
-terracotta by the Mediterranean, half-timbering and slate on the Moselle.
-Mountains (`alps`, `vosges`, `tyrol`, `med`) have grey roads and paths,
+terracotta by the Mediterranean, half-timbering and slate on the Moselle;
+further away pale render under terracotta and iron in the tropics, siding
+and dark wood under grey-blue tiles in Japan, weatherboard and sandstone
+under iron in the dry hills of Australia, New Zealand and California, red
+brick and flat roofs in Montréal. Mountains (`alps`, `vosges`, `tyrol`,
+`med`, `tropic`, `japan`, `dry`) have grey roads and paths,
 low stone walls where the land falls away, and no heather. On the coast,
 scrub is dune grass and bare ground is sand; by the Mediterranean bare
 ground is pale limestone, the trees a darker green, and gravel roads white.
+In the tropics the woods are dark green all year and bare ground red
+earth; up the Fuji it is black lava; in the dry hills the grass is golden
+and the gum trees grey-green all year.
 A road of setts or cobbles (`paving_stones`) or of gravel has the colour of
 its place and no lines (the route's own road where `routes.json` says so,
 below).
@@ -209,6 +224,8 @@ per frame. Each corner gets:
 A house that stands into the road, or within 1 m of its verge, is moved
 straight off it, if that is 4 m or less; else it is left out. On the Alpe
 that moves 26 of some 1000 and leaves out 4; in Nijmegen 5 and 5 of 4600.
+A house under a bridge, its roof more than 2 m below the deck, is in no
+one's way (Fort Point under the Golden Gate).
 A building out in the water, or a works building by it (the piers of the
 Oosterscheldekering), is concrete with a flat top.
 
@@ -232,7 +249,8 @@ Near the road (see the levels above):
   for a café a terrace with parasols where there is room in front of it;
 - a church: a nave with a steep roof, and at its west end a tower with a
   spire or a saddle roof, in slate or copper, a clock and a cross, tall
-  windows; a chapel has a little turret on its ridge;
+  windows; a chapel has a little turret on its ridge (in Japan a shrine or
+  a temple is a house of its own);
 - a windmill with its sails;
 - at the high detail: dormers, a chimney, solar panels on the south side
   of a roof in the Netherlands.
@@ -284,6 +302,10 @@ cut beside it, nor in a house. Which kind grows where:
 |---|---|
 | Alps, Vosges, Tyrol | firs (all of them high up), beeches lower down |
 | the Mediterranean | pines and holm oaks in the woods, cypresses in the fields, olives in the orchards; firs up high |
+| the tropics | broad leaves; pines planted above 2400 m |
+| Japan | cedars and broad leaves in the woods, firs above 1800 m |
+| the dry hills | gum trees and some pines in the woods, poplars by the fields |
+| Montréal | maples and some birches; in the woods as below |
 | heath | Scots pine and birch |
 | wet land | willows, birches |
 | woods | oak and beech, some pine and birch (on the coast more pine) |
