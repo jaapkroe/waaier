@@ -223,8 +223,10 @@ per frame. Each corner gets:
 - the colour of its land, mixed over its cell; past the map of the land,
   the sea where the ground lies at 0 m, else wood, or meadow up high;
 - rock where it is steep, and on the bank of a few metres over a mountain
-  road with edge lines (the road was cut into the slope); snow from 2850 m;
-- the sun from the south-west.
+  road with edge lines (the road was cut into the slope);
+- snow over the snow line, and the light of the sun where it stands, both
+  as in [the season, the light and the
+  weather](#the-season-the-light-and-the-weather).
 
 **Houses.** From the map, which can lie a few metres off the route's line.
 A house that stands into the road, or within 1 m of its verge, is moved
