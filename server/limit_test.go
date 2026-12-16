@@ -68,6 +68,16 @@ func TestRelaysAreCounted(t *testing.T) {
 			t.Errorf("another address: %d", n)
 		}
 	}
+	// What an address may still ask is kept until it has all again: 2
+	// minutes at most, as docs/privacy.md says.
+	for _, l := range []*limit{st.ask, iv.ask} {
+		if l.tidy(time.Now().Add(time.Minute)); len(l.left) != 2 {
+			t.Errorf("a minute on, %d addresses kept", len(l.left))
+		}
+		if l.tidy(time.Now().Add(2*time.Minute + time.Second)); len(l.left) != 0 {
+			t.Errorf("2 minutes on, kept: %v", l.left)
+		}
+	}
 }
 
 // Websockets are counted by the address (an IPv6 /64), its /56 and /48,

@@ -21,12 +21,13 @@ bij. Een groep bestaat alleen in zijn geheugen: een lege groep sluit na 15
 minuten, een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook
 alleen in zijn geheugen, per IP-adres de verbindingen, de groepen die het
 opende en de ritten die het verstuurt, zolang die er zijn, verkeerde codes
-en vragen aan Strava, intervals.icu en een Endurain 10 minuten lang, en de
-kaartstukjes die het liet halen 6 minuten lang. [Onze reverse proxy bewaart
-IP-adressen en bezochte adressen [zo lang] / bewaart niets.] Je browser
-stuurt een willekeurig nummer mee, zodat je bij terugkomst je plek en je rol
-(host, coach) terugkrijgt en wie uit de groep is gezet er niet meer in komt;
-de groep houdt het vast zolang hij bestaat, de anderen zien het niet.
+en vragen aan een Endurain 10 minuten lang, vragen aan Strava en
+intervals.icu 2 minuten lang, en de kaartstukjes die het liet halen 6
+minuten lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
+[zo lang] / bewaart niets.] Je browser stuurt een willekeurig nummer mee,
+zodat je bij terugkomst je plek en je rol (host, coach) terugkrijgt en wie
+uit de groep is gezet er niet meer in komt; de groep houdt het vast zolang
+hij bestaat, de anderen zien het niet.
 
 **Je groep** ziet je naam, je FTP en je maximale hartslag (en of die geschat
 zijn), je drempelhartslag en je kleur, en tijdens de rit je vermogen,
@@ -144,9 +145,9 @@ and the game log below if it keeps one, and keeps no access log. A group lives
 only in its memory: an empty group closes after 15 minutes, a place is kept
 for 30 minutes. To limit abuse it counts, also only in its memory, per IP
 address the connections, the groups it opened and the rides it is sending,
-while they are there, wrong codes and requests to Strava, intervals.icu
-and an Endurain for 10 minutes, and the pieces of map it had fetched for 6
-minutes.
+while they are there, wrong codes and requests to an Endurain for 10
+minutes, requests to Strava and intervals.icu for 2 minutes, and the pieces
+of map it had fetched for 6 minutes.
 [Our reverse proxy keeps IP addresses and the addresses asked for [for how
 long] / keeps nothing.] Your browser sends a random number along, so that
 you get your place and your role (host, coach) back when you return, and who
