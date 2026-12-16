@@ -86,10 +86,10 @@ function planBoard(app, ctx) {
     solo && !train && line > 0 && plan.even && h('p', { class: 'hint' }, T('Met gelijke inzet telt ieders eigen FTP: eerlijk als die klopt. De uitslag zegt wiens FTP geschat is.',
       'With equal effort everyone’s own FTP counts: fair when it is right. The result says whose FTP is estimated.')),
     can && (solo || !train) && toggle(T('Gelijke inzet', 'Equal effort'),
-      solo ? T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: echte watts en kilo’s, zoals buiten, dus je gewicht telt.',
-        'On: your speed depends on how hard you ride for what you can. Off: real watts and kilos, as outside, so your weight counts.')
-      : T('Wie op 80% van zijn kunnen rijdt, gaat even hard, sterk of niet. Uit: echte watts en kilo’s, zoals buiten.',
-        'Riding at 80% of what you can goes equally fast, strong or not. Off: real watts and kilos, as outside.'), plan.even, v => set({ ...plan, even: v }), ask('even')),
+      solo ? T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: je gewicht telt, zoals buiten.',
+        'On: your speed depends on how hard you ride for what you can. Off: your weight counts, as outside.')
+      : T('Wie op 80% van zijn kunnen rijdt, gaat even hard, sterk of niet. Uit: je gewicht telt, zoals buiten.',
+        'Riding at 80% of what you can goes equally fast, strong or not. Off: your weight counts, as outside.'), plan.even, v => set({ ...plan, even: v }), ask('even')),
     // A rule of the game, chosen before the start: alone too, with company.
     can && (!solo || plan.bots > 0) && toggle(T('Bij elkaar blijven', 'Keep together'),
       T('Niemand raakt verder dan een paar meter van de groep: wie harder rijdt trekt de groep mee, wie achterop raakt wordt meegetrokken.',
@@ -100,7 +100,7 @@ function planBoard(app, ctx) {
     // which ride it is, and when equal effort is fair.
     !can && h('div', {},
       !train && h('p', { class: 'hint beside' }, h('span', {}, plan.even ? T('We rijden met gelijke inzet. ', 'We ride with equal effort. ') + fairText(ctx.riders, line > 0)
-        : T('We rijden op echte watts en kilo’s.', 'We ride on real watts and kilos.')), ask('even')),
+        : T('Je gewicht telt, zoals buiten.', 'Your weight counts, as outside.')), ask('even')),
       h('p', { class: 'hint beside' }, plan.together ? [h('span', {}, T('We blijven bij elkaar.', 'We keep together.')), ask('together')]
         : [h('span', {}, T('Blijf in het wiel, anders raak je achter.', 'Stay on the wheel, or you fall behind.')), ask('draft')])),
     can && !solo && !train && plan.even && h('p', { class: 'hint' }, fairText(ctx.riders, line > 0)),

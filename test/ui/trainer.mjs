@@ -160,6 +160,9 @@ try {
   await m.page.evaluate(fake, 'meter');
   await m.page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
   await m.page.locator('.field', { hasText: 'Vermogensmeter' }).getByRole('button', { name: 'Verbinden' }).click({ noWaitAfter: true, timeout: 4000 });
+  // Under the time which ride it is, with equal effort on; the route's name with its profile.
+  assert.equal(await n.page.locator('.step span').first().textContent(), 'Vrije rit · gelijke inzet');
+  assert.equal(await n.page.locator('.c-name').textContent(), await n.page.evaluate(async () => (await import('/js/main.js')).app.session.route.name));
   await answers(m.page, 'meter');
   await m.page.getByText('Verbonden: zijn watts tellen', { exact: true }).waitFor({ timeout: 5000 });
   await m.page.keyboard.press('Escape');

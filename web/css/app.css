@@ -415,6 +415,8 @@ a.btn { text-decoration: none; }
 @container view (max-height: 260px) {
   .course { height: 68px; padding: 2px 8px 4px; gap: 0; }
   .c-top { font-size: 15px; line-height: 20px; }
+/* The route's name, between them, where it fits whole (course.js). */
+.c-name { flex: none; color: var(--soft); }
   .c-left b { font-size: 19px; }
   .has-course .shelter, .has-course .callbtns { bottom: 84px; }
   .credited .course { bottom: 24px; }
@@ -576,9 +578,8 @@ button.metric { min-height: 44px; }
 .then:empty { display: none; }
 .then span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .then .togo { flex: none; }
-/* Which ride it is: at the end of the line, and first to give way. */
-.step .mode, .then .mode { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 100; }
-.then .mode { font-size: inherit; }
+/* Which session it is: at the end of the line, and first to give way. */
+.step .mode { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 100; }
 .graph-box { position: relative; }
 .graph-box .graph { height: 34px; }
 .playhead { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
@@ -615,8 +616,6 @@ button.metric { min-height: 44px; }
   .coachbar .tool { flex: 0 1 23%; flex-direction: column; gap: 0; font-size: 14px; line-height: 1.1; }
   .coachbar .tool .icon, .coachbar .next-btn .icon { width: 24px; height: 24px; }
   .coachbar .stepper, .coachbar .erg-btn { order: 1; }
-  /* No room for which ride it is under a workout's step: the lobby said it. */
-  .then .mode { display: none; }
   .coachbar .erg-btn { flex: none; padding-inline: 10px; }
   .coachbar .stepper output { min-width: 56px; }
   .coachbar .stop { order: 2; margin-left: auto; padding-inline: 12px; }
@@ -651,7 +650,7 @@ button.metric { min-height: 44px; }
   .training .step { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; column-gap: 8px; min-width: 0; }
   .training .step .avg { grid-column: 1 / -1; }
   .then { flex-direction: column; align-items: flex-start; max-width: 280px; }
-  .then span, .then .mode { margin-left: 0; max-width: 100%; }
+  .then span { margin-left: 0; max-width: 100%; }
   .acts { justify-content: flex-end; flex: 1; }
   .coachbar { justify-content: flex-start; }
 }

@@ -213,8 +213,8 @@ export function rideScreen(app) {
 
   const graph = s.workout ? bars(s.workout) : null;
   const head = h('i', { class: 'playhead' });
-  // This step: how long still, which interval, my average. Then: what comes,
-  // how long the whole still runs, which ride it is.
+  // This step: how long still, which interval, my average, which session.
+  // Then: what comes, how long the whole still runs.
   const now = h('div', { class: 'step' });
   const then = h('div', { class: 'then' });
   // What I rode, over the bars.
@@ -479,8 +479,12 @@ export function rideScreen(app) {
   let stepNow;        // the step, to say once that it has no target; -1 before the start and after the end
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
   const shares = new Mean();
-  // Which ride it is: equal effort, or real watts and kilos.
-  const mode = () => (s.ride.even ? T('Gelijke inzet', 'Equal effort') : T('Echte watts en kilo’s', 'Real watts and kilos'));
+  // Which session it is: the workout's name, or what kind of ride. On a road
+  // equal effort too, as it changes the speed; the route's name where no
+  // profile carries it.
+  const which = () => [s.workout ? s.workout.name : s.finish > 0 && (!s.solo || s.company) ? T('Wedstrijd', 'Race')
+    : !s.solo ? T('Groepsrit', 'Group ride') : s.company ? T('Met rijmaatjes', 'With company') : T('Vrije rit', 'Free ride'),
+  s.route && s.ride.even && T('gelijke inzet', 'equal effort'), s.route && !course && s.route.name].filter(Boolean).join(' · ');
   const secs = x => `${Math.floor(x / 5) * 5} s`;
 
   // What to say about the targets, once one has been missed for a while.
@@ -673,9 +677,9 @@ export function rideScreen(app) {
           h('span', {}, T('doel ', 'target '), h('b', {}, inUnit(t.watts) + (perKg ? ' W/kg' : ' W'))),
           say && h('span', { class: 'sr' }, ', ' + say)));
       }
-      // This step: how long still, which interval, my average so far. Then:
-      // what comes, in my watts, and how long the whole still runs. On a
-      // route, which ride it is too: the speed differs. Who watches has no
+      // This step: how long still, which interval, my average so far, the
+      // workout's name. Then: what comes, in my watts, and how long the
+      // whole still runs. Who watches has no
       // watts of their own: a coach without a bike sees the share of the
       // FTP, which means the same to every rider.
       const nx = nextStep(s.workout, s.elapsed);
@@ -691,15 +695,14 @@ export function rideScreen(app) {
         `then ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`) : T(`daarna ${fmt.time(nx.step.s)} op ${aimOf(nx.step)}`, `then ${fmt.time(nx.step.s)} at ${aimOf(nx.step)}`))
         : a.done ? '' : T('laatste stap', 'last step');
       const togo = !a.done && fmt.time(remaining(s.workout, s.elapsed));
-      const lines = JSON.stringify([a.done ? fmt.time(s.elapsed) : fmt.time(a.left), rep?.n, rep?.on, avg, next, togo, mode()]);
+      const lines = JSON.stringify([a.done ? fmt.time(s.elapsed) : fmt.time(a.left), rep?.n, rep?.on, avg, next, togo]);
       if (lines !== planKey) {
         planKey = lines;
         fill(now, h('strong', {}, a.done ? fmt.time(s.elapsed) : fmt.time(a.left)),
           rep?.n > 0 && h('b', { class: 'rep' + (rep.on ? '' : ' off') }, h('span', { class: 'sr' }, T('interval ', 'interval ')),
             rep.on ? `${rep.n}/${rep.of}` : T(`${rep.n}/${rep.of} klaar`, `${rep.n}/${rep.of} done`)),
-          avg && h('span', { class: 'avg' }, T('gem. ', 'avg '), h('b', {}, avg)));
-        fill(then, next && h('span', {}, next), togo && h('span', { class: 'togo' }, T(`nog ${togo}`, `${togo} to go`)),
-          s.route && h('small', { class: 'mode' }, mode()));
+          avg && h('span', { class: 'avg' }, T('gem. ', 'avg '), h('b', {}, avg)), h('small', { class: 'mode' }, which()));
+        fill(then, next && h('span', {}, next), togo && h('span', { class: 'togo' }, T(`nog ${togo}`, `${togo} to go`)));
       }
       head.style.left = `${Math.min(100, (s.elapsed / length(s.workout)) * 100)}%`;
       // The workout's own words at their second, as it runs; not those skipped
@@ -720,7 +723,7 @@ export function rideScreen(app) {
     } else {
       const other = perKg ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;
-      fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, mode() + ' · ' + (s.route ? s.route.name : T('Open weg', 'Open road'))));
+      fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, which()));
     }
 
     // The road: the profile, the VAM over the last minute, a new lap.

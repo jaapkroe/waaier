@@ -71,8 +71,8 @@ const WORDS = {
     'Your speed depends on how hard you ride for what you can, not on your watts and your weight. '
       + 'Who rides at 80% of their FTP goes as fast as another at 80% of theirs.'),
     T('Zo fietsen sterk en minder sterk samen, en houd je elkaars wiel.', 'So strong and less strong ride together, and keep each other’s wheel.'),
-    T('Eerlijk is het alleen als ieders FTP klopt: met een te lage FTP rijd je te snel. Uit: echte watts en kilo’s, zoals buiten, en dan klimt wie licht is beter.',
-      'It is only fair when everyone’s FTP is right: an FTP set too low rides too fast. Off: real watts and kilos, as outside, and then the light climb better.')],
+    T('Eerlijk is het alleen als ieders FTP klopt: met een te lage FTP rijd je te snel. Uit: je gewicht telt, zoals buiten, en dan klimt wie licht is beter.',
+      'It is only fair when everyone’s FTP is right: an FTP set too low rides too fast. Off: your weight counts, as outside, and then the light climb better.')],
   together: () => [T('Bij elkaar blijven', 'Keep together'),
     T('Een spelregel die je voor de start kiest: niemand raakt verder dan een paar meter van de groep. '
       + 'Wie harder rijdt, trekt de groep mee; wie achterop raakt, wordt meegetrokken.',

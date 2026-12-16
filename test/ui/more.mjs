@@ -620,7 +620,7 @@ try {
   assert.equal(places.length, 3);
   assert.match(places[0], /^1\s+Racer \(jij\)\s+\d:\d\d$/);
   assert.match(places[2], /^3\s+\S+\s+\+[\d,]+ s$/);
-  await result.getByText('Gereden op echte watts en kilo’s: eerlijk, zoals buiten.').waitFor();
+  await result.getByText('Ieders gewicht telde, zoals buiten.').waitFor();
   const times = q.page.locator('.board', { has: q.page.getByRole('heading', { name: 'Jouw tijden' }) });
   assert.match(await times.locator('li').first().innerText(), /^Finish · 0,6 km\s+\d:\d\d\s+PR!$/);
   assert.deepEqual((await times.locator('li .grow').allInnerTexts()).filter(x => /^Ronde/.test(x)), ['Ronde 1', 'Ronde 2']);

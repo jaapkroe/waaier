@@ -146,8 +146,8 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         h('h3', {}, T('Op de fiets', 'On the bike')),
         steep,
         toggle(T('Gelijke inzet als je alleen rijdt', 'Equal effort when you ride alone'),
-          T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: echte watts en kilo’s, zoals buiten, dus je gewicht telt.',
-            'On: your speed depends on how hard you ride for what you can. Off: real watts and kilos, as outside, so your weight counts.'),
+          T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: je gewicht telt, zoals buiten.',
+            'On: your speed depends on how hard you ride for what you can. Off: your weight counts, as outside.'),
           alone.plan.even, v => { store.set('solo', { ...alone, plan: { ...alone.plan, even: v } }); draw(); }, ask('even')),
         btn(T('Verder', 'Continue'), () => {
           if (!me.name) {
