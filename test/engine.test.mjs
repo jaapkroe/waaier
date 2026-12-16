@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BIKE_LEN, CRR, DRIVE, ROLLING, cda, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
+import { BIKE_KG, BIKE_LEN, CRR, DRIVE, EVEN, ROLLING, cda, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
 import { Company, LIKE_CF, RIDERS, companyEffort, lastMinute, pickRiders } from '../web/js/engine/company.js';
-import { Ride, band } from '../web/js/engine/ride.js';
+import { BAND, Ride, band } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
 import { Recorder, best, normalized, stats } from '../web/js/engine/recorder.js';
@@ -235,6 +235,11 @@ test('keep together: the strong one pulls the group, who falls behind is pulled 
   const forces = band([{ d: 0, v: 10 }, { d: 20, v: 9 }, { d: 5, v: 11 }]);
   near(forces.reduce((a, f) => a + f, 0), 0, 1e-9, 'what it takes from one it gives to the others');
   assert.deepEqual(band([{ d: 0, v: 10 }, { d: 1.5, v: 12 }]), [0, 0], 'within the slack nothing');
+  // Never harder than A, also when a whole side is pulled back: three far
+  // ahead of one. The one behind gets the most, and the three a third each.
+  const most = BAND.A * (EVEN.kg + BIKE_KG);
+  const apart = band([1000, 997.8, 995.6, 0].map(d => ({ d, v: 10 })));
+  apart.forEach((f, i) => near(f, i < 3 ? -most / 3 : most, 1e-9, `rider ${i}`));
   // A group hears nobody's weight: 58 kg on 250 W and 110 kg on 150 W, each
   // on a phone of its own, work out the same forces, and they add up to 0.
   const two = [rolling(100, 9.5, 250), rolling(97.8, 9.5, 150)].map((r, i) => Object.assign(r, { kg: [58, 110][i], together: true }));
@@ -252,16 +257,25 @@ test('keep together: the strong one pulls the group, who falls behind is pulled 
   }
   // Four at 200 W; the third stops for a minute, then pedals again.
   const four = roll(4, { together: true });
-  let far = 0, back = null;
+  let far = 0, back = null, hardest = 0;
   race(four, 300, (id, t) => (id === 2 && t >= 60 && t < 120 ? 0 : 200), {
     act: t => {
       const last = Math.min(...four.filter((_, i) => i !== 2).map(r => r.d));
       if (t < 120) far = last - four[2].d;
       if (t > 120 && back === null && four[2].d > last - 10) back = t;
+      hardest = Math.max(hardest, ...four.map(r => Math.abs(r.band)));
     },
   });
   assert.ok(far > 150, `let go: ${far.toFixed(0)} m behind`);
   assert.ok(back !== null && back < 220, `and brought back once pedalling: at ${back?.toFixed(0)} s`);
+  assert.ok(hardest <= most + 1e-9, `never harder than A: ${hardest.toFixed(1)} N`);
+  // One weaker in a group of eight, the others bunched inside the slack:
+  // held at its edge, where the group eases a little for him.
+  const eight = roll(8, { together: true });
+  race(eight, 600, id => (id === 7 ? 120 : 200));
+  const behind = Math.min(...eight.slice(0, 7).map(r => r.d)) - eight[7].d;
+  assert.ok(behind < 11, `held ${behind.toFixed(1)} m behind`);
+  assert.ok(eight.slice(0, 7).every(r => r.band < 0 && r.band > -2) && eight[7].band > 0, 'the group eases a little');
 });
 
 // The same random numbers every time.

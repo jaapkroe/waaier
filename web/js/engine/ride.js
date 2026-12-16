@@ -17,15 +17,16 @@ const IDLE = 3;           // s: who has not pedalled for this long is out of the
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 // Keep together: a band to the middle of those who pedal, slack within a
-// line of all of them and SLACK more; beyond it back at up to V faster or
-// slower than the middle, critically damped (W0), never harder than A. In
-// it every rider weighs as one of EVEN.kg: a group hears nobody's weight,
-// and so every phone works out the same forces.
+// line of all of them and SLACK more; beyond it a pull towards V at most
+// faster or slower than the middle, critically damped (W0); no force harder
+// than A. In it every rider weighs as one of EVEN.kg: a group hears nobody's
+// weight, and so every phone works out the same forces.
 export const BAND = { W0: 0.5, A: 1, V: 2, SLACK: 1 };
 const BAND_M = EVEN.kg + BIKE_KG;
 
-// The band's force on each of riders [{d, v}], in newton: what it takes
-// from one it gives to all, in equal shares, so the forces add up to 0.
+// The band's force on each of riders [{d, v}], in newton: what it pulls on
+// one it pulls the other way on all, in equal shares, so the forces add up
+// to 0; when one would be harder than A, all are made smaller together.
 export function band(riders) {
   const n = riders.length;
   if (n < 2) return riders.map(() => 0);
@@ -37,10 +38,12 @@ export function band(riders) {
     const over = Math.abs(e) - slack;
     if (over <= 0) return 0;
     const want = -Math.sign(e) * Math.min(BAND.V, (BAND.W0 / 2) * over);
-    return BAND_M * clamp(2 * BAND.W0 * (want - (r.v - vm)), -BAND.A, BAND.A);
+    return 2 * BAND.W0 * (want - (r.v - vm));
   });
-  const sum = pull.reduce((a, f) => a + f, 0);
-  return pull.map(f => f - sum / n);
+  const mean = pull.reduce((a, x) => a + x, 0) / n;
+  const a = pull.map(x => x - mean);
+  const k = Math.min(1, BAND.A / Math.max(...a.map(Math.abs)));
+  return a.map(x => BAND_M * k * x);
 }
 
 export class Ride {

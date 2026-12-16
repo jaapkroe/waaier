@@ -78,9 +78,9 @@ const WORDS = {
       + 'Wie harder rijdt, trekt de groep mee; wie achterop raakt, wordt meegetrokken.',
     'A rule of the game, chosen before the start: nobody gets more than a few metres from the group. '
       + 'Who rides harder pulls the group along; who falls behind is pulled along.'),
-    T('Binnen die paar meter gaat alles zoals zonder: uit de wind in het wiel, vooraan in de wind. '
+    T('Verder gaat binnen die paar meter alles zoals zonder: uit de wind in het wiel, vooraan in de wind. '
       + 'Je trainer voelt er niets van. Wie stopt met trappen, wordt losgelaten tot hij weer trapt.',
-    'Within those few metres all goes as without it: out of the wind on a wheel, in the wind at the front. '
+    'Otherwise all goes as without it within those few metres: out of the wind on a wheel, in the wind at the front. '
       + 'Your trainer feels none of it. Who stops pedalling is let go until pedalling again.'),
     T('Standaard uit; in een groepstraining staat het eerst aan, en de coach kan het uitzetten.',
       'Off unless chosen; in a group workout it is on at first, and the coach can switch it off.')],
