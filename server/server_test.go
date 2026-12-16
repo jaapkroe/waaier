@@ -1355,6 +1355,30 @@ func TestWatchers(t *testing.T) {
 	}
 }
 
+// A coach who watched, her tab closed, comes back watching in a new tab: it
+// knows nothing of her place, which her person finds as it was. Her own
+// tab, back with its key, says what it is.
+func TestWatcherBackInANewTab(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	b.say(`{"t":"me","rider":{"name":"Sanne","watch":true}}`)
+	a.until("Sanne watches", func(v *view) bool { return v.T == "room" && v.rider(b.me) != nil && v.rider(b.me).Watch })
+	b.conn.CloseNow()
+	a.until("Sanne away", func(v *view) bool { return v.T == "room" && v.rider(b.me) != nil && !v.rider(b.me).On })
+	c, v := enter(t, s, a.code, "", sanne, "Sanne")
+	if v.T != "joined" || c.me != b.me || !v.Watch {
+		t.Fatalf("back in a new tab: %s %s, the same place %v, watching %v", v.T, v.Code, c.me == b.me, v.Watch)
+	}
+	a.until("watching again", func(v *view) bool { return v.T == "room" && v.on(c.me) && v.rider(c.me).Watch })
+	c.conn.CloseNow()
+	a.until("away again", func(v *view) bool { return v.T == "room" && !v.on(c.me) })
+	if d, v := enter(t, s, a.code, c.key, sanne, "Sanne"); v.T != "joined" || d.me != c.me || v.Watch {
+		t.Fatalf("back in her own tab: %s %s, the same place %v, watching %v", v.T, v.Code, d.me == c.me, v.Watch)
+	}
+	a.until("riding", func(v *view) bool { return v.T == "room" && v.on(c.me) && !v.rider(c.me).Watch })
+}
+
 // The coach sets a rider's own level before the start too; it stays with
 // that person from ride to ride, in a new place too.
 func TestLevelsStay(t *testing.T) {

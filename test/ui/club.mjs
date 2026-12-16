@@ -384,6 +384,19 @@ try {
   beat = setInterval(pos, 400).unref();
   await until('Ruud on target again', async () => (await said('Ruud')) === 'op doel doel 150 W', 5000);
   await shot(sv, 'coach-side');
+  // Her tab closed, and the link opened anew: back in her place as it was,
+  // beside the road with her screen, not on it at 0 W.
+  let seen = null;
+  ruud.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.t === 'room') seen = m.room; });
+  const [room, her] = await peek(sv.page, '(app, net) => [net.code, net.you]');
+  await sv.page.close();
+  await until('Sanne away', () => seen?.riders.find(r => r.id === her)?.on === false);
+  sv.page = await sv.ctx.newPage();
+  sv.page.on('pageerror', e => sv.errors.push(`Sanne: ${e.stack || e.message}`));
+  await sv.page.goto(`http://localhost:${PORT}/${room}`);
+  await until('back beside the road', () => peek(sv.page, `(app, net) => net.you === '${her}' && net.room?.riders.find(r => r.id === net.you)?.watch && app.session?.watching`));
+  await sv.page.locator('.cboard').waitFor();
+  await until('the others see her watch', () => { const x = seen.riders.find(r => r.id === her); return x?.on && x.watch; });
   await sv.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await sv.page.getByRole('button', { name: /Stop de rit voor iedereen/ }).click();
   await sv.page.getByRole('dialog', { name: 'De groep na de rit' }).waitFor();
@@ -398,7 +411,8 @@ try {
   await until('she rides along', () => peek(sv.page, '(app, net) => !net.room.riders.find(r => r.id === net.you)?.watch && !app.session.watching && app.session.ride.d > 0'));
   clearInterval(beat);
   ruud.close();
-  console.log('ok  a coach without a trainer coaches from the side, sees each row anew after a silence and the group after, and rides along with one');
+  console.log('ok  a coach without a trainer coaches from the side, sees each row anew after a silence, comes back so after a closed tab, '
+    + 'sees the group after, and rides along with one');
 
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');

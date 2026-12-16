@@ -6,7 +6,7 @@ JSON over a websocket at `/ws`, `t` says what a message is.
 
 | From the phone | |
 |---|---|
-| `join {code, key, person, rider, as, new, own, take}` | into a room, by its code or a club's name; no code opens one. `key` gives the same place back, `person` the place of this browser that is away. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes; `new`: no, someone new. `own`: the host's key of a club of `CLUBS` (below), and `take` with it when it comes from the club's link just opened; a wrong one counts as a wrong code |
+| `join {code, key, person, rider, as, new, own, take}` | into a room, by its code or a club's name; no code opens one. `key` gives the same place back, watching or riding as the tab says; `person` the place of this browser that is away, as it was. `as`: the place of a rider who is away, to ride on in on another screen, once the host or coach says yes; `new`: no, someone new. `own`: the host's key of a club of `CLUBS` (below), and `take` with it when it comes from the club's link just opened; a wrong one counts as a wrong code |
 | `join {code, mate}` | as a rider's second screen, with the key they got (`mate`), or the one it got itself when it came in with that (`joined`); no rider, no place |
 | `mate {new}` | the key for a second screen of this rider: answered with `mate {key}`, the same each time until a screen comes in with it; `new`: a new key, which ends the screen |
 | `remote {op}` | from a second screen: `mic`, `cam`, `call` or `hangup`, passed on to the rider's own screen as `remote {op}`; a second screen may send nothing else |
@@ -34,7 +34,7 @@ JSON over a websocket at `/ws`, `t` says what a message is.
 
 | To the phone | |
 |---|---|
-| `joined` | your place, its key, the STUN and TURN servers (below); a second screen gets `mate`, the rider's place in `you` and in `key` a key of its own to come back with |
+| `joined` | your place, its key, whether it watches (`watch`), the STUN and TURN servers (below); a second screen gets `mate`, the rider's place in `you` and in `key` a key of its own to come back with |
 | `own {ok}` | to a `join` with `own`, before its answer: is the host's key right? Of a room without a key it is not, and that counts as no wrong code |
 | `away {away}` | before a place: riders who are away have your name. Is one you? Join again with `as` or `new` |
 | `wait`, `seat {code, key, d}` | your question for a place is asked; yes: join with that key, and ride on from `d` metres |
@@ -205,7 +205,9 @@ place on the road: `watch` in the rider's profile, at `join` or later with
 `me`, also during the ride (what was ridden stays in the result). The app
 does so at the start for who leads without a trainer, who would stand
 still on the road, and back again once one is connected (during the ride
-when they say so). Watchers have places of their own, four; a place
+when they say so). A tab closed and opened anew knows nothing of its place:
+the one its person finds is as it was, so who coached from the side watches
+again (`joined {watch}`). Watchers have places of their own, four; a place
 becomes a rider's or
 a watcher's only when there is room for one more of that, else it stays
 what it was. They are in the call, but send no `pos`, so nobody sees them on

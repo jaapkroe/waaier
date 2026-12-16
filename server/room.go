@@ -1387,6 +1387,7 @@ func (c *client) join(m *message) {
 			p = o
 		}
 	}
+	tab := p != nil // its own tab comes back to it, which says whether it watches
 	for _, o := range r.riders {
 		if p == nil && person != "" && o.person == person && !o.On {
 			p = o
@@ -1451,6 +1452,11 @@ func (c *client) join(m *message) {
 		p.person = person
 	}
 	p.refuse() // back on its own screen
+	// A place found by its person, from a new tab that knows nothing of it,
+	// is as it was: who coached from the side watches again.
+	if !tab {
+		m.Rider.Watch = p.Watch
+	}
 	m.Rider.Watch = r.kind(p, m.Rider.Watch)
 	m.Rider.Own = r.own(m.Rider.Own)
 	p.profile, p.client, p.On, p.Call = *m.Rider, c, true, nil
@@ -1475,7 +1481,7 @@ func (c *client) join(m *message) {
 	r.roles(now)
 	r.sit(p, now)
 	c.room, c.rider = r, p
-	c.send(map[string]any{"t": "joined", "code": cmp.Or(code, r.code), "you": p.ID, "key": p.key, "ice": r.hub.ice()})
+	c.send(map[string]any{"t": "joined", "code": cmp.Or(code, r.code), "you": p.ID, "key": p.key, "watch": p.Watch, "ice": r.hub.ice()})
 	if r.routeV > 0 {
 		c.raw(r.routeMsg())
 	}
