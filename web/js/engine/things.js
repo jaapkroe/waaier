@@ -200,16 +200,19 @@ const BIG = new Set(['industrial', 'warehouse', 'commercial', 'retail', 'office'
 const FARM = new Set(['barn', 'farm_auxiliary', 'stable', 'cowshed', 'farm']);
 const PITCHED = new Set(['gabled', 'hipped', 'pyramidal', 'gambrel', 'mansard', 'half_hipped', 'saltbox']);
 const CHURCHES = new Set(['church', 'chapel', 'cathedral']);
+// What has a flat roof where the map gives none.
+const FLAT = new Set(['garage', 'garages', 'carport', 'roof']);
 
 // How a house stands where the map says little of it, as its region R
 // builds (looks.js): a roof the map does not give ('') one of the region's
-// shapes, flat on 300 m² or more; without a height or floors from the map,
+// shapes, flat on 300 m² or more, and on a garage, a row of garages, a
+// carport or a roof on posts; without a height or floors from the map,
 // the region's floors (one more on 400 m² or more), each 2.9 m, unless it is
 // a shed, a farm, a hall, a block of flats or a church, which keep the
 // bake's. h: as house's. Returns {roof, ht}.
 export function form(R, { len, wid, ht, roof, kind, more = {}, seed }) {
   const area = len * wid;
-  if (!roof) roof = area < 300 ? pick(R.shapes, seed * 1.7) : 'flat';
+  if (!roof) roof = area < 300 && !FLAT.has(kind) ? pick(R.shapes, seed * 1.7) : 'flat';
   if (more.h || more.f || BLIND.has(kind) || BIG.has(kind) || FARM.has(kind) || CHURCHES.has(kind) || kind === 'apartments') return { roof, ht };
   return { roof, ht: (pick(R.floors, seed * 2.9) + (area >= 400 ? 1 : 0)) * 2.9 + 0.7 };
 }

@@ -64,7 +64,8 @@ test('every route has its region and country in the tables, and every field is o
 // A house the map knows nothing of (no height, no floors, no roof) is built
 // as its region builds: in Kigali mostly of one floor under a hipped roof;
 // in the Netherlands of two under a gabled one. A measured height and a
-// mapped roof stay.
+// mapped roof stay. A garage, a row of them, a carport or a roof on posts
+// has a flat roof, as the bake gave them before the regions chose roofs.
 test('a house the map says little of takes its region\'s floors and roofs', () => {
   const houses = Array.from({ length: 400 }, (_, i) => ({ len: 10, wid: 7, ht: 6.5, roof: '', kind: '', more: {}, seed: i * 1.37 + 0.11 }));
   const share = (R, fn) => houses.filter(h => fn(form(R, h))).length / houses.length;
@@ -75,4 +76,5 @@ test('a house the map says little of takes its region\'s floors and roofs', () =
   assert.ok(share(region('nl'), ({ roof }) => roof === 'gabled') > 0.6);
   assert.deepEqual(form(region('rwanda'), { ...houses[0], ht: 9, roof: 'gabled', more: { h: 1 } }), { roof: 'gabled', ht: 9 });
   assert.equal(form(region('rwanda'), { ...houses[0], len: 30, wid: 20 }).roof, 'flat', 'a big roof the map does not give: flat');
+  for (const kind of ['garage', 'garages', 'carport', 'roof']) assert.ok(houses.every(h => form(region('nl'), { ...h, kind }).roof === 'flat'), kind);
 });

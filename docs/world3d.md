@@ -69,7 +69,8 @@ Mapillary's, not in git) its values rest on, and where none showed it.
   the cuts and banks of the road); for a house of which the map has no
   height, how many floors (a mix: in Kigali mostly one, in Montréal three),
   and for a roof the map does not give, its shape (a mix: hipped in Kigali,
-  flat in Montréal); the pitch of every pitched roof and how far its eaves
+  flat in Montréal; flat everywhere on 300 m² or more, and on garages,
+  carports and roofs on posts); the pitch of every pitched roof and how far its eaves
   reach; upper floors of wood over the render (Tyrol); window frames,
   doors, shutters, balconies and half-timbering; brick farms, solar panels,
   garden walls, fences and churches (none in Japan); the colours of the
