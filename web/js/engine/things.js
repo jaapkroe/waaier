@@ -330,6 +330,43 @@ export function house(ctx, h) {
     { len, wid, half, L, rh, zt, roofC, wall, look, seed, shape, ang, ca, sa, street: h.street, ctx });
 }
 
+// A part of a building as the map has it (a bridge's tower, a church's
+// tower): its ring from z0 to z1, the top rh of that its roof, in the map's
+// colours (fc, rc) else the place's (wall, roofC). Gabled or hipped on four
+// corners, the ridge along the long sides; a pyramid on any other ring, and
+// for a dome or an onion a low one; else flat. One that stands off the
+// ground (under) is closed below.
+const DOMES = new Set(['dome', 'onion', 'round', 'spherical']);
+export function part(P, ring, z0, z1, { roof, rh, fc, rc }, wall, roofC, under) {
+  const r = area(ring) < 0 ? [...ring].reverse() : ring, n = r.length;
+  const box = n === 4 && PITCHED.has(roof) && roof !== 'pyramidal', pyramid = !box && (PITCHED.has(roof) || DOMES.has(roof));
+  const side = (a, b) => Math.hypot(r[b][0] - r[a][0], r[b][1] - r[a][1]);
+  const across = n === 4 ? Math.min(side(0, 1), side(1, 2)) : 2 * Math.sqrt(Math.abs(area(r)) / Math.PI);
+  const h = box || pyramid ? Math.min(rh || across * (DOMES.has(roof) ? 0.25 : 0.42), z1 - z0) : 0, zt = z1 - h;
+  wall = colourOf(fc) || wall;
+  const top = colourOf(rc) || (h ? roofC : roofC.map(c => c * 0.6 + 80));
+  P.prism(r, z0, zt, wall, h ? null : top);
+  if (under) for (const [a, b, c] of earcut(r)) P.face([[...r[c], z0], [...r[b], z0], [...r[a], z0]], wall, [0, 0, -1]);
+  const up = (pts, c) => P.face(pts, c, unit(cross(pts[1].map((v, i) => v - pts[0][i]), pts.at(-1).map((v, i) => v - pts[0][i]))));
+  const at = ([x, y], z) => [x, y, z];
+  if (pyramid) {
+    const tip = [r.reduce((s, p) => s + p[0], 0) / n, r.reduce((s, p) => s + p[1], 0) / n, z1];
+    for (let i = 0; i < n; i++) up([at(r[i], zt), at(r[(i + 1) % n], zt), tip], top);
+  } else if (box) {
+    // The long sides first: a b c d, the ridge from A (by d a) to B (by b c),
+    // short of the ends by half the width where hipped.
+    const [a, b, c, d] = side(0, 1) >= side(1, 2) ? r : [r[1], r[2], r[3], r[0]];
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const m0 = mid(d, a), m1 = mid(b, c), l = Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) || 1;
+    const k = roof === 'hipped' || roof === 'half_hipped' ? Math.min(0.5, across / 2 / l) : 0;
+    const A = at([m0[0] + (m1[0] - m0[0]) * k, m0[1] + (m1[1] - m0[1]) * k], z1), B = at([m1[0] + (m0[0] - m1[0]) * k, m1[1] + (m0[1] - m1[1]) * k], z1);
+    up([at(a, zt), at(b, zt), B, A], top);
+    up([at(c, zt), at(d, zt), A, B], top);
+    up([at(b, zt), at(c, zt), B], k ? top : wall);
+    up([at(d, zt), at(a, zt), A], k ? top : wall);
+  }
+}
+
 // The ridges of a greenhouse, every 3.2 m across it.
 function ridges(P, at, len, wid, zt, c) {
   const n = Math.max(1, Math.round(wid / 3.2)), w = wid / n;

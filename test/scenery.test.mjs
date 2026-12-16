@@ -154,13 +154,14 @@ function cutTo(s, { world, route }, id, off = 3) {
 }
 
 // No house stands on the road, though the map has some a few metres off:
-// nothing within `by` m of its middle stands higher than the road. Few are
-// left out: one in 50, or one where there are few (the Hotel Belvédère on
-// the Furka, with the road round it in a hairpin).
-function noHouseOn(s, route, id, by = 3.5) {
-  const place = S.placer(route, s.lat0, s.lon0);
+// nothing within `by` m of its middle stands higher than the road, but a
+// beam 4 m or more over a bridge's deck (the Golden Gate's between the legs
+// of a tower). Few are left out: one in 50, or one where there are few (the
+// Hotel Belvédère on the Furka, with the road round it in a hairpin).
+function noHouseOn(s, w, id, by = 3.5) {
+  const { route } = w, place = S.placer(route, s.lat0, s.lon0), bridge = bridged(w);
   const cells = new Map();
-  for (let d = 0; d < route.total; d += 2) { const p = place(d), k = `${Math.floor(p.x / 10)},${Math.floor(p.y / 10)}`; (cells.get(k) || cells.set(k, []).get(k)).push(p); }
+  for (let d = 0; d < route.total; d += 2) { const p = { ...place(d), d }, k = `${Math.floor(p.x / 10)},${Math.floor(p.y / 10)}`; (cells.get(k) || cells.set(k, []).get(k)).push(p); }
   const seen = new Set();
   for (const [, n] of triangles(s, 'near')) for (let k = 0; k < 3; k++) {
     const v = s.idx[n + k];
@@ -168,7 +169,7 @@ function noHouseOn(s, route, id, by = 3.5) {
     seen.add(v);
     const x = s.pos[v * 3], y = s.pos[v * 3 + 1], z = s.pos[v * 3 + 2], gx = Math.floor(x / 10), gy = Math.floor(y / 10);
     for (let a = gx - 1; a <= gx + 1; a++) for (let b = gy - 1; b <= gy + 1; b++) for (const p of cells.get(`${a},${b}`) || []) {
-      assert.ok(Math.hypot(p.x - x, p.y - y) >= by || z <= p.z + 0.5, `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
+      assert.ok(Math.hypot(p.x - x, p.y - y) >= by || z <= p.z + 0.5 || (z >= p.z + 4 && bridge(p.d)), `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
     }
   }
   assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 50), `${id}: ${JSON.stringify(s.stats.houses)}`);
@@ -180,7 +181,7 @@ test('the Alpe world: under its route, in blocks, cut to the road, no house on i
   liesUnder(alpe, 'alpe');
   inBlocks(s, 'alpe');
   cutTo(s, alpe, 'alpe');
-  noHouseOn(s, alpe.route, 'alpe');
+  noHouseOn(s, alpe, 'alpe');
   assert.ok(s.stats.houses.moved > 0 && s.stats.houses.left < s.stats.houses.kept / 100, JSON.stringify(s.stats.houses));
 });
 
@@ -204,7 +205,7 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     inBlocks(s, id);
     // Roads of 3 m to 7 m wide: on the narrowest.
     cutTo(s, w, id, 1.5);
-    noHouseOn(s, w.route, id, 2.5);
+    noHouseOn(s, w, id, 2.5);
     const want = new Set((SIGNS[id] || '').split(' '));
     assert.equal(s.signs.filter(g => g.kind === 'bend').length, 0, `${id}: no numbered bends`);
     assert.equal(s.signs.filter(g => g.kind === 'km').length, want.has('km') ? Math.floor(w.route.total / 1000) : 0, `${id}: km posts`);
@@ -334,6 +335,53 @@ test('a bridge has its parapets and a deck as wide as both roads in a hilly styl
     assert.ok(top(out(-2)) > 0.9, `${d} m: a parapet on our left`);
     for (let off = -1; off <= 22; off++) assert.ok(Math.abs(top(out(off))) < 0.3, `${d} m: the deck ${off} m to the right, at ${top(out(off)).toFixed(1)} m`);
   }
+});
+
+test('the towers of the Golden Gate stand as the map has their parts, 225 m up in orange, the path past their legs and under their beams', () => {
+  // The map has each tower as some 22 parts, from the water to 225 m, in
+  // International Orange; the path on the bridge runs round a leg of each,
+  // within a metre of it. Drawn, each tower reaches its height in its
+  // colour, and at a rider's head height nothing of it stands across the
+  // path; the beam between the legs passes 11 m over it.
+  const hh = load('hawkhill'), s = S.build(hh.world, hh.route), place = S.placer(hh.route, s.lat0, s.lon0);
+  const towers = hh.world.parts.filter(p => p[1] > 224).map(([r]) => [r.reduce((t, q) => t + q[0], 0) / r.length, r.reduce((t, q) => t + q[1], 0) / r.length]);
+  assert.equal(towers.length, 4, 'two legs to each tower');
+  const P = v => [s.pos[v * 3], s.pos[v * 3 + 1], s.pos[v * 3 + 2]];
+  for (const [tx, ty] of towers) {
+    let top = -1;
+    for (const [, n] of triangles(s, 'near')) for (let k = 0; k < 3; k++) {
+      const v = s.idx[n + k], [x, y, z] = P(v);
+      if (Math.hypot(x - tx, y - ty) < 12 && (top < 0 || z > s.pos[top * 3 + 2])) top = v;
+    }
+    assert.ok(top >= 0, `a leg at ${tx.toFixed(0)}, ${ty.toFixed(0)}`);
+    const z = s.pos[top * 3 + 2], [r, g, b] = s.col.subarray(top * 4, top * 4 + 3);
+    near(z, 225, 3, 'the top of a leg');
+    assert.ok(r > 1.8 * g && r > 2.5 * b, `the top of a leg in orange: ${r}, ${g}, ${b}`);
+  }
+  // The near triangles round the bridge, and the path across at head height
+  // (1.5 m up, 1.5 m either side of the middle) every 2 m: nothing in it.
+  const tris = [];
+  for (const [, n] of triangles(s, 'near')) {
+    const t = [0, 1, 2].map(k => P(s.idx[n + k]));
+    if (t.some(([x, y]) => towers.some(([tx, ty]) => Math.hypot(x - tx, y - ty) < 60))) tris.push(t);
+  }
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const cuts = (o, e, [A, B, C]) => {
+    const e1 = sub(B, A), e2 = sub(C, A), h = crs(e, e2), det = dot(e1, h);
+    if (Math.abs(det) < 1e-9) return false;
+    const t0 = sub(o, A), u = dot(t0, h) / det, q = crs(t0, e1), v = dot(e, q) / det, t = dot(e2, q) / det;
+    return u >= 0 && v >= 0 && u + v <= 1 && t >= 0 && t <= 1;
+  };
+  let checked = 0;
+  for (let d = 0; d < hh.route.total; d += 2) {
+    const p = place(d);
+    if (!towers.some(([tx, ty]) => Math.hypot(p.x - tx, p.y - ty) < 40)) continue;
+    checked++;
+    const c = Math.cos(p.dir), sn = -Math.sin(p.dir), o = [p.x - c * 1.5, p.y - sn * 1.5, p.z + 1.5], e = [c * 3, sn * 3, 0];
+    for (const t of tris) assert.ok(!cuts(o, e, t), `${d} m: something across the path at head height`);
+  }
+  assert.ok(checked > 40, `${checked} places by the towers`);
 });
 
 test('the signs of a climb stand on its verge, not on the wall beyond it', () => {
