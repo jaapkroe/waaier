@@ -419,9 +419,17 @@ a.btn { text-decoration: none; }
 .alone .tools { top: calc(8px + var(--t)); }
 .tools .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border-radius: 8px; background: var(--glass); box-shadow: none; }
 .tools .btn .icon { width: 24px; height: 24px; }
-/* Big numbers, on or off: Aa, dark while on. */
-.tools .big-btn { font-size: 19px; font-weight: 800; }
-.tools .big-btn[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+/* Big numbers and zen, on or off: Aa and Zen, dark while on. */
+.tools :is(.big-btn, .zen-btn) { font-size: 19px; font-weight: 800; }
+.tools :is(.big-btn, .zen-btn)[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+/* Zen: the picture with the riders, and its button; all else over it is
+   gone, the notes too. The rows round the picture and the button's row
+   keep their room (visibility), so the button stays where it was; what
+   lies in the picture goes. The credit of the photos or the map stays, as
+   their licences ask, at the foot of the picture: the view reaches to it. */
+.ride.zen > :not(.scene, .view), .ride.zen .tools > :not(.zen-btn), body:has(.ride.zen) > :is(.note, .shout) { visibility: hidden; }
+.ride.zen .view > :not(.tools, .by) { display: none; }
+.ride.zen > .view { grid-row-end: -1; }
 /* The meter: top left, small, clear of big numbers and the settings. */
 .meter { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 118px); z-index: 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 44px; min-height: 44px; padding: 3px 7px; border: 0; border-radius: 6px; background: rgba(20, 48, 61, .72); color: #fff; font: 600 11px/14px Overpass, sans-serif; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
 .meter:empty::before { content: '…'; }
@@ -503,12 +511,14 @@ a.btn { text-decoration: none; }
    room for us all (the camera aims under it); all on a tap, as ever. */
 .ride.wide.low .race:not(:has(.all[aria-expanded=true])) { flex-direction: row; align-items: center; gap: 8px; max-width: min(72%, 440px); }
 .ride.wide.low .race:not(:has(.all[aria-expanded=true])) .list > :not(:first-child) { display: none; }
-/* More tools top right in a group (the coach's screen, the messages): the
-   meter makes room, and on a narrow screen the race box goes under them. */
+/* More tools top right (zen; in a group the messages, the coach's screen):
+   the meter makes room, and on a narrow screen the race box goes under them. */
 .view:has(.tools > :nth-child(3)) .meter { max-width: calc(100% - 168px); }
 .view:has(.tools > :nth-child(4)) .meter { max-width: calc(100% - 218px); }
 @container view (max-width: 370px) { .view:has(.tools > :nth-child(3)) .race { top: 60px; } }
 @container view (max-width: 420px) { .view:has(.tools > :nth-child(4)) .race { top: 60px; } }
+.view:has(.tools > :nth-child(5)) .meter { max-width: calc(100% - 268px); }
+@container view (max-width: 470px) { .view:has(.tools > :nth-child(5)) .race { top: 60px; } }
 /* At the front: the wind is yours. */
 .shelter.lead { background: var(--lead); color: var(--on-lead); }
 /* While the 3D world is built: a bar, how far, and what is being done. */
