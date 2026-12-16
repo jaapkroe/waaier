@@ -274,6 +274,8 @@ try {
   await o.page.getByRole('button', { name: /Start de rit/ }).click();
   await until('his numbers', async () => /Vermogen/.test(await ph.page.textContent('.mate')));
   assert.match(await ph.page.textContent('.mate-nums .big'), /^\d+W/);
+  // The speed as Dutch writes it, with a comma.
+  assert.match(await ph.page.locator('.mate-nums .num', { hasText: 'Snelheid' }).locator('b').textContent(), /^\d+,\d$/);
   await shot(ph, 'mate');
   await ph.page.getByRole('button', { name: 'Ophangen' }).click();
   await until('hung up', async () => !(await peek(k.page, '(app, net, call) => call.in')));
