@@ -8,8 +8,9 @@ export const store = {
 
 // 0 is not known: ftp, maxhr, age, lthr (threshold heart rate) and map (the
 // best minute of a ramp test). level: for the guess of the FTP until then.
-// street: the picture of the road in 2D: 'off' (drawn), 'open' (open street
-// photos) or 'google'; photos only for who chose them.
+// street: where street view's photos come from, 'open' or 'google'; 'off'
+// (none chosen) takes the first this server has (source() in
+// screens/picture.js). Whether photos show at all is the picture, store 'view'.
 const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 0, age: 0, lthr: 0, map: 0, color: Math.floor(Math.random() * 8), steep: 1, erg: true, street: 'off' };
 const saved = store.get('me');
 // Before the age was asked, everyone had 185 unasked: that was a guess.
