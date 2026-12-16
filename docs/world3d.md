@@ -371,10 +371,11 @@ at the start, and costs nothing a frame:
   the colours were made in that light, and with no shadows a higher sun
   would only make the walls duller. So at 52° N it stands 19° in winter,
   29° in autumn, 47° in spring and 49° in summer; in the Alps 26° in
-  winter; in the tropics 49° all year; and south of them the high sun is
-  December's. It stands south-west by day where the noon sun stands to the
-  south, north-west where it stands to the north: beyond the tropic in the
-  south, and in the tropics while the sun is overhead north of them. Low in
+  winter; in the tropics 48 to 49° all year (48° in Rio's winter, at the
+  tropic); and south of them the high sun is December's. It stands
+  south-west by day where the noon sun stands to the south, north-west
+  where it stands to the north: beyond the tropic in the south, and in the
+  tropics while the sun is overhead north of them. Low in
   the east in the morning (14°) and in the west in the evening (11°). Flat
   ground is brought near the light of the 49° sun (to the power 0.6), so
   only the slopes show a low one. Under a grey sky the light comes from

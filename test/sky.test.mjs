@@ -59,8 +59,9 @@ test('the sun by day stands as high as at noon where the route lies: high all ye
   // How high it stands (degrees) and whether to the north, on a clear day.
   const sun = (season, lat, time = 'day') => K.lightOf({ season, time, weather: 'clear', lat }).sun;
   const high = (season, lat, time) => (Math.asin(sun(season, lat, time)[2]) * 180) / Math.PI;
+  // 48 to 49° (docs/world3d.md): 48° only in Rio's winter, at the tropic.
   for (const [name, lat] of [['Bogotá', 4.668], ['Kigali', -1.96], ['Rio', -22.97]]) {
-    for (const season of K.SEASONS) assert.ok(high(season, lat) > 45, `${name} in ${season}: ${high(season, lat).toFixed(1)}°`);
+    for (const season of K.SEASONS) assert.ok(high(season, lat) > 48, `${name} in ${season}: ${high(season, lat).toFixed(1)}°`);
   }
   // At 52° N low in winter, high in summer, between them in spring and autumn.
   assert.ok(high('winter', 52) < 20 && high('summer', 52) > 45, `${high('winter', 52)}°, ${high('summer', 52)}°`);
