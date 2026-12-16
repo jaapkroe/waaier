@@ -410,9 +410,9 @@ VAM is the height gained over the last minute of riding, per hour.
 296%, so a guess far too low still finds your end. At the FTP it is ridden
 by, that end is where the minute before it is the best minute of that FTP
 (4/3 of it, below): 14.9 stairs, some 25 minutes with the warm-up and the
-5 minutes of cool-down, as the list and the bike say. Alone, legs under 50 rpm
-for 3 s end it from the fourth stair on, ‘I cannot go on’ on any: the cool-down.
-In a group the clock is the coach's; who is done stops.
+5 minutes of cool-down, as the list and the bike say. Alone, legs under
+50 rpm for 3 s end it from the fourth stair on, ‘I cannot go on’ on any: the
+cool-down. In a group the clock is the coach's; who is done stops.
 
     FTP = 0.75 · the best minute on the stairs
 
@@ -483,12 +483,12 @@ and, in a workout, the target and the step.
   (paused, or alone when you stop pedalling) count for no interval. On
   target within max(8 W, 5%), as on the bike. All you have has no target.
 - **An FTP to take**: after a ramp test ridden as one, 0.75 · the best minute
-  on its stairs (*The ramp test*); a test that gives none gives none here either. After any
-  other ride, 0.95 · the best 20 minutes, when that is more than the FTP it
-  was ridden with: a ride can show you are stronger, not that you are
-  weaker. Either is offered to take only by the newest ride, while the FTP
-  is still the one it was ridden with; an older ride says what it showed
-  then.
+  on its stairs (*The ramp test*); a test that gives none gives none here
+  either. After any other ride, 0.95 · the best 20 minutes, when that is
+  more than the FTP it was ridden with: a ride can show you are stronger,
+  not that you are weaker. Either is offered to take only by the newest
+  ride, while the FTP is still the one it was ridden with; an older ride
+  says what it showed then.
 - **How it felt**: 1 to 10, as Borg's CR10 for a whole session (RPE), kept
   with the ride.
 - **By week** (from Monday) **and by month**, on the device's clock: time,
