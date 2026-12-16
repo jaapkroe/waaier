@@ -166,16 +166,19 @@ try {
   assert.deepEqual(n.errors, []);
   await n.ctx.close();
   // The same paving stones on the Kwaremont are setts: kasseien, in Dutch.
-  const kw = await rider(b, 'Jaap', { ftp: 260 }, { set: { view: '2d', solo: { plan: { mode: 'ride', route: 'kwaremont', even: true, bots: 0 }, road: null, v: 2 } } });
+  // A lap of it alone, to the line: against the clock.
+  const kw = await rider(b, 'Jaap', { ftp: 260 }, { set: { view: '2d', solo: { plan: { mode: 'ride', route: 'kwaremont', even: true, bots: 0, finish: { laps: 1 } },
+    road: null, v: 2 } } });
   await demo(kw.page);
   await kw.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await kw.page.getByRole('button', { name: 'Start', exact: true }).click();
   await kw.page.locator('.course').waitFor();
+  assert.equal(await kw.page.locator('.step span').first().textContent(), 'Tegen de klok · gelijke inzet');
   await peek(kw.page, 'app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: 1500, v: 0 }); }');
   await kw.page.locator('.c-surface', { hasText: 'kasseien' }).waitFor({ timeout: 5000 });
   assert.deepEqual(kw.errors, []);
   await kw.ctx.close();
-  console.log('ok  a Tacx NEO over FE-C feels the clinkers of Nijmegen, and the profile says them; on the Kwaremont kasseien');
+  console.log('ok  a Tacx NEO over FE-C feels the clinkers of Nijmegen, and the profile says them; on the Kwaremont kasseien, a lap against the clock');
   // A trainer that drops out during a workout: the ride says so, offers to
   // connect again, and goes on recording; it is tried again by itself and,
   // back, gets the workout's watts again. In the ride's settings it is let go
