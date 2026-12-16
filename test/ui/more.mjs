@@ -183,7 +183,8 @@ try {
   await s.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('the workout runs', () => peek(s.page, '(app) => app.session?.elapsed > 2'));
   // Next and back side by side, always: a skip taken back as if it never
-  // was; two taps on, two steps; back, later on, to the start of the step.
+  // was; two taps at once one step on, as a bike shakes, and a tap after
+  // it the next; back, later on, to the start of the step.
   const step = () => peek(s.page, '(app) => app.session.target().at.i');
   const nextStep = s.page.getByRole('button', { name: 'Volgende stap' });
   const stepBack = s.page.getByRole('button', { name: 'Stap terug' });
@@ -192,7 +193,10 @@ try {
   assert.equal(await nextStep.count(), 1, 'next stays where it was');
   await stepBack.click();
   await until('undone', () => peek(s.page, '(app) => app.session.target().at.i === 0 && app.session.elapsed < 30'));
-  await nextStep.click();
+  await nextStep.evaluate(x => { x.click(); x.click(); }); // at once, whatever the machine's load
+  await until('one step on', async () => (await step()) === 1);
+  await sleep(1000);
+  assert.equal(await step(), 1, 'not two');
   await nextStep.click();
   await until('two steps on', async () => (await step()) === 2);
   await sleep(6500);
@@ -203,7 +207,7 @@ try {
   await until('it waits for the legs', () => peek(s.page, '(app) => !app.session.clock.run'));
   await demo(s.page);
   await until('and goes on', () => peek(s.page, '(app) => app.session.clock.run'));
-  console.log('ok  alone: next and back side by side, an undone skip, two steps on, back to the start, and the workout waits while nobody pedals');
+  console.log('ok  alone: next and back side by side, an undone skip, two taps at once one step on, back to the start, and the workout waits while nobody pedals');
   // In the rest after the first of three: what comes in watts, the time to
   // go, the count of those done, my average of the step, and what I rode
   // over the bars.

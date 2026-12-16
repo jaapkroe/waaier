@@ -288,9 +288,11 @@ export function rideScreen(app) {
 
   // Next and back are two buttons, side by side, always there. Back just
   // after a skip takes it back as if it never was; else to the start of
-  // this step, or within its first seconds to the one before.
+  // this step, or within its first seconds to the one before. Next within a
+  // second of Next is the same tap, as two on a bike that shakes: one step on.
   let undo = null;
   const next = () => {
+    if (undo && Date.now() - undo.at < 1000) return;
     const u = (undo = { pos: s.elapsed, at: Date.now() });
     s.skip(1);
     note(T('Volgende stap. Per ongeluk? Tik op Terug.', 'Next step. By accident? Tap Back.'));
