@@ -55,6 +55,35 @@ test('the light: low and warm in the evening, grey and from above under clouds, 
   assert.ok(g[2] - g[0] < 100, 'less colour');
 });
 
+test('the sun by day stands as high as at noon where the route lies: high all year in the tropics, low in a Dutch winter, high in December in the south', () => {
+  // How high it stands (degrees) and whether to the north, on a clear day.
+  const sun = (season, lat, time = 'day') => K.lightOf({ season, time, weather: 'clear', lat }).sun;
+  const high = (season, lat, time) => (Math.asin(sun(season, lat, time)[2]) * 180) / Math.PI;
+  for (const [name, lat] of [['Bogotá', 4.668], ['Kigali', -1.96], ['Rio', -22.97]]) {
+    for (const season of K.SEASONS) assert.ok(high(season, lat) > 45, `${name} in ${season}: ${high(season, lat).toFixed(1)}°`);
+  }
+  // At 52° N low in winter, high in summer, between them in spring and autumn.
+  assert.ok(high('winter', 52) < 20 && high('summer', 52) > 45, `${high('winter', 52)}°, ${high('summer', 52)}°`);
+  assert.ok(high('winter', 52) < high('autumn', 52) && high('autumn', 52) < high('spring', 52) && high('spring', 52) <= high('summer', 52));
+  // By the date, as a ride has it: in the south the high sun is December's.
+  const dec = day(2026, 12, 16), jun = day(2026, 6, 16);
+  const on = (date, lat) => high(K.skyOf(undefined, lat, date).season, lat);
+  assert.ok(on(dec, -34) > on(jun, -34) + 10, `Cape Town: ${on(dec, -34)}° in December, ${on(jun, -34)}° in June`);
+  assert.ok(on(jun, 52) > on(dec, 52) + 25);
+  assert.ok(on(dec, 4.668) > 45 && on(jun, -1.96) > 45, 'no winter sun in Bogotá in December, nor in Kigali in June');
+  // Never higher than on a Dutch summer's afternoon, the light the colours were made in.
+  for (const lat of [52, 45, 4.668, -1.96, -22.97, -34]) for (const season of K.SEASONS) assert.ok(high(season, lat) <= 49 + 1e-9);
+  // To the south in the north, to the north beyond the tropic in the south,
+  // and in the tropics to where the sun stands overhead: north in June.
+  const north = (season, lat) => sun(season, lat)[1] > 0;
+  assert.ok(K.SEASONS.every(s => !north(s, 52) && north(s, -34)));
+  assert.ok(north(K.skyOf(undefined, 4.668, jun).season, 4.668) && !north(K.skyOf(undefined, 4.668, dec).season, 4.668), 'Bogotá');
+  assert.ok(north(K.skyOf(undefined, -1.96, jun).season, -1.96) && !north(K.skyOf(undefined, -1.96, dec).season, -1.96), 'Kigali');
+  // Morning and evening keep their low sun under a high noon one, from the east and the west.
+  assert.ok(Math.abs(high('winter', 4.668, 'morning') - 14) < 1e-9 && Math.abs(high('winter', 4.668, 'evening') - 11) < 1e-9);
+  assert.ok(sun('summer', 4.668, 'morning')[0] > 0.8 && sun('summer', 4.668, 'evening')[0] < -0.8);
+});
+
 test('snow lies from its line: low in winter in the Alps, high in summer, never low in the tropics', () => {
   assert.equal(K.snowLine('winter', 45), 1200);
   assert.ok(K.snowLine('winter', 47.8) < 1178, 'the top of the Ballon d’Alsace in winter');

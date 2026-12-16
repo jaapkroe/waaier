@@ -363,11 +363,21 @@ of today where the route lies, by day, clear. All of it is worked out once,
 at the start, and costs nothing a frame:
 
 - **In the colours, by the build**: the light of each face comes from where
-  the sun stands (`lightOf`): south-west by day in the northern half of the
-  earth and north-west in the southern, lower in winter (18°) than in summer
-  (49°); low in the east in the morning, in the west in the evening. Flat
-  ground is brought near the light of a summer's day (to the power 0.6), so
-  only the slopes show the low sun. Under a grey sky the light comes from
+  the sun stands (`lightOf`). By day it stands as high as at noon where the
+  route lies: 90° less how far that lies from where the sun stands overhead
+  in the season (on average 19° north of the equator in the northern
+  summer, 9° north in its spring, 9° and 19° south in its autumn and
+  winter). It stands no higher than 49°, as on a Dutch summer's afternoon:
+  the colours were made in that light, and with no shadows a higher sun
+  would only make the walls duller. So at 52° N it stands 19° in winter,
+  29° in autumn, 47° in spring and 49° in summer; in the Alps 26° in
+  winter; in the tropics 49° all year; and south of them the high sun is
+  December's. It stands south-west by day where the noon sun stands to the
+  south, north-west where it stands to the north: beyond the tropic in the
+  south, and in the tropics while the sun is overhead north of them. Low in
+  the east in the morning (14°) and in the west in the evening (11°). Flat
+  ground is brought near the light of the 49° sun (to the power 0.6), so
+  only the slopes show a low one. Under a grey sky the light comes from
   nearly above, with more of it in the shade. The ground, the fields and the
   leaves are the season's (`seasonColours`): fresh green and a field of
   rapeseed in spring, fruit trees in blossom; stubble, ploughed land and

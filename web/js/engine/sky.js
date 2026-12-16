@@ -60,18 +60,24 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // The light of each time of day under a clear sky: the sky from the top to
 // the horizon, the haze far off, the colour of the light (tint, times the
-// colours), how high the sun stands (degrees) and where (degrees from the
-// north, in the northern half of the earth).
+// colours), how high the sun stands (degrees; by day as at noon, below) and
+// where (degrees from the north, where the noon sun stands to the south).
 const TIME = {
   morning: { top: '#9cc4e6', low: '#f2e2cc', haze: '#e8e0d4', tint: [1.02, 0.99, 0.93], high: 14, from: 110 },
   day: { top: '#8fc4e8', low: '#dcecf4', haze: '#dfe9ee', tint: [1, 1, 1], high: null, from: 212.5 },
   evening: { top: '#7d9fcf', low: '#f7cf9f', haze: '#efd6bb', tint: [1.06, 0.95, 0.82], high: 11, from: 252 },
 };
-// The sun by day by season: lower in winter.
-const NOON = { spring: 40, summer: 49, autumn: 33, winter: 18 };
-// The light of flat ground on a clear summer's day, which every other light
+// Where the sun stands overhead at noon (its declination: the latitude, in
+// degrees), on average over each season as the north has them; south of the
+// equator the seasons are the other way round, and so is this.
+const DECLINATION = { spring: 9, summer: 19, autumn: -9, winter: -19 };
+// The highest the sun stands by day (degrees): as on a Dutch summer's
+// afternoon, the light the colours were made in. Higher, with no shadows to
+// show it, it would only make the walls duller and the land flatter.
+const TOP = 49;
+// The light of flat ground under it, on a clear day, which every other light
 // is brought near.
-const BASE = 0.62 + 0.38 * 1.25 * Math.sin((NOON.summer * Math.PI) / 180);
+const BASE = 0.62 + 0.38 * 1.25 * Math.sin((TOP * Math.PI) / 180);
 // The weather over that: how grey (0 clear, 1 all grey), its grey, how far
 // one sees at most (m), how much colour stays, the light in the shade.
 const WEATHER = {
@@ -90,10 +96,14 @@ const WEATHER = {
 // grey; snow: the snow line (m).
 export function lightOf(sky) {
   const t = TIME[sky.time] || TIME.day, w = WEATHER[sky.weather] || WEATHER.clear;
-  const south = sky.lat < 0;
-  const high = (t.high ?? NOON[sky.season] ?? 42) * Math.PI / 180;
-  // In the south the sun goes round by the north: the same hour mirrored.
-  const from = ((south ? 180 - t.from : t.from) * Math.PI) / 180;
+  // By day the sun stands as high as at noon: 90° less how far the route
+  // lies from where it stands overhead, at most TOP.
+  const over = (sky.lat < 0 ? -1 : 1) * (DECLINATION[sky.season] ?? 0);
+  const high = (t.high ?? Math.min(TOP, 90 - Math.abs(sky.lat - over))) * Math.PI / 180;
+  // Where it stands to the north at noon (beyond the tropic in the south, and
+  // in the tropics part of the year) it goes round by the north: the same
+  // hour mirrored.
+  const from = ((over > sky.lat ? 180 - t.from : t.from) * Math.PI) / 180;
   // Under a grey sky the light comes from above, and hardly from a side.
   const flat = [Math.sin(from) * Math.cos(high), Math.cos(from) * Math.cos(high), Math.sin(high)];
   const up = mix(flat, [0, 0, 1], w.grey * 0.8);
