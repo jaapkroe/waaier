@@ -128,7 +128,8 @@ under the world. And what else the map has near the road:
   guard rails, city walls;
 - `streams` (streams, ditches, drains, canals) and `rails` (with their
   bridges);
-- `parts`: the parts of a building (a church's tower, its spire);
+- `parts`: the parts of a building (a bridge's towers, a church's tower),
+  with their heights, roofs and colours (see *Parts of buildings*);
 - `pois`: cafés, shops, churches and monuments by name;
 - `towns`: the names of the places round it, for their signs.
 
@@ -230,12 +231,31 @@ per frame. Each corner gets:
 
 **Houses.** From the map, which can lie a few metres off the route's line.
 A house that stands into the road, or within 1 m of its verge, is moved
-straight off it, if that is 4 m or less; else it is left out. On the Alpe
-that moves 26 of some 1000 and leaves out 4; in Nijmegen 5 and 5 of 4600.
-A house under a bridge, its roof more than 2 m below the deck, is in no
-one's way (Fort Point under the Golden Gate).
+straight off it, and again where that brings it into another bit of the
+road (round a bend), if that is 4 m in all or less; else it is left out.
+On the Alpe that moves 29 of some 1100 and leaves out 3; in Nijmegen 4
+and 4 of 6400. A house under a bridge, its roof more than 2 m below the
+deck, is in no one's way (Fort Point under the Golden Gate).
 A building out in the water, or a works building by it (the piers of the
 Oosterscheldekering), is concrete with a flat top.
+
+**Parts of buildings.** Where the map has a building in parts (`parts`:
+the towers of the Golden Gate, some 22 parts each from the water to
+225 m; the Topshuis on the Oosterscheldekering; the Stevenskerk's tower; a
+few houses), each part is its outline raised from its lower height to its
+upper, in the map's colours, else the place's, without windows. Its roof:
+gabled or hipped on four corners, a pyramid on any other outline and a low
+one for a dome or an onion, else flat. A part that stands off the ground
+is closed below. The parts that touch are one building and stand
+together, off the road as a house is, but with only the road and 0.3 m
+beside it kept clear: a path can squeeze past one, as on the Golden Gate
+round a leg of each tower (which moves each tower 2 to 3 m). A part 4 m or
+more over the road, the beam between the legs, is in no one's way. Where
+half of a house's outline or more is under parts standing on the ground,
+the parts are that building, and the outline is not drawn too. Seven
+worlds have parts, 107 in all; the Golden Gate's cost some 1,500
+triangles, and in Zeeland and near Groesbeek the plain parts cost fewer
+than the houses with windows they replace.
 
 **What a house looks like** (`web/js/engine/things.js`). Its walls and roof
 in the colour or material the map gives, else the place's: brick in the

@@ -11,7 +11,7 @@
 import { keepsLeft } from './lands.js';
 import { at, turn } from './route.js';
 import { lightOf, seasonal, shade } from './sky.js';
-import { DETAIL, Pen, along, house, lamp, thing } from './things.js';
+import { DETAIL, Pen, along, area, house, lamp, part, thing } from './things.js';
 
 const M = 111195.08;  // m to a degree of latitude, as the bake has it
 export const EX = 1.25; // heights are drawn this much bigger: slopes look flat on a screen
@@ -1642,46 +1642,120 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   const ctx = { pen: penAt, detail, style, glass: DET.glass, fine: DET.fine, furniture: DET.furniture, terrace: free, vine: now.vine };
 
   phase('houses');
-  // ---------- houses, where they stand ----------
+  // ---------- houses and the parts of buildings, where they stand ----------
   // Never on the road: the map's houses and the route's line can lie a few
-  // metres apart. How far a house at (x, y) stands into the road and its
-  // verge (and 1 m beyond), and the bit of road it stands in most; not
-  // where the road passes high over it (on a bridge): top, its roof's height.
-  const into = (x, y, len, wid, ca, sa, top = Infinity) => {
+  // metres apart. How far a footprint stands into the road and pad m beside
+  // it, and the bit of road it stands in most; off(x, y): how far a point is
+  // from it (0 in it), r: its reach from (x, y). Not where the road passes
+  // high over it (on a bridge), nor where it passes 4 m or more over the
+  // road (a bridge's beam across it): top, bottom.
+  const into = (x, y, r, off, top = Infinity, bottom = -Infinity, pad = 1.5) => {
     let most = 0, at2 = null;
-    around(x, y, Math.hypot(len, wid) / 2 + 12, p => {
-      if (p.z > top + 2) return;
-      const dx = p.x - x, dy = p.y - y, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
-      const by = p.q.w / 2 + 1.5 - Math.hypot(Math.max(0, Math.abs(u) - len / 2), Math.max(0, Math.abs(v) - wid / 2));
+    around(x, y, r + 12, p => {
+      if (p.z > top + 2 || p.z + 4 <= bottom) return;
+      const by = p.q.w / 2 + pad - off(p.x, p.y);
       if (by > most) { most = by; at2 = p; }
     });
     return { most, at: at2 };
   };
+  // A little in: moved off, straight away from the road, and again where
+  // that brings it into another bit of it (round a bend), 4 m in all at
+  // most; else (far in, in a hairpin) left out: null. hit(dx, dy): into()
+  // for it moved by dx, dy; the way to move it, [dx, dy].
+  const moveOff = (x, y, hit) => {
+    let h = hit(0, 0), dx = 0, dy = 0, moved = 0;
+    while (h.most > 0 && moved + h.most <= 4) {
+      const p = h.at, rx = Math.cos(p.dir), ry = -Math.sin(p.dir), e = (x + dx - p.x) * rx + (y + dy - p.y) * ry >= 0 ? 1 : -1;
+      dx += e * rx * (h.most + 0.2);
+      dy += e * ry * (h.most + 0.2);
+      moved += h.most + 0.2;
+      h = hit(dx, dy);
+    }
+    return h.most > 0 ? null : [dx, dy];
+  };
+  // The place's walls and roofs, picked at (x, y); snow on a roof up high.
+  const coloursAt = (x, y, z) => ({
+    wall: hex(S.walls[Math.floor(hash(x * 0.37 + y * 1.3) * S.walls.length)]),
+    roofC: blend(hex(S.roofs[Math.floor(hash(x + y) * S.roofs.length)]), [236, 240, 243], snowAt(z) * 0.85),
+  });
+
+  // The parts of buildings, as the map has them (docs/world3d.md, "Parts of
+  // buildings"): a building's parts (those whose boxes touch) together, off
+  // the road as a house is, but only the road and 0.3 m kept clear: a path
+  // can squeeze past one (the Golden Gate's round the legs of its towers).
+  const buildings = [], touch = (a, b) => a[0] <= b[2] + 0.5 && b[0] <= a[2] + 0.5 && a[1] <= b[3] + 0.5 && b[1] <= a[3] + 0.5;
+  for (const [ring, top, bottom = 0, roof = '', rh = 0, fc = '', rc = ''] of world.parts || []) {
+    if (!(ring?.length > 2) || !near.inside(ring[0][0], ring[0][1])) continue;
+    const xs = ring.map(q => q[0]), ys = ring.map(q => q[1]);
+    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    const q = { ring, top, bottom, map: { roof, rh, fc, rc }, box, x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, r: Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 };
+    const joins = buildings.filter(g => g.some(o => touch(o.box, box)));
+    for (const g of joins) buildings.splice(buildings.indexOf(g), 1);
+    buildings.push([...joins.flat(), q]);
+  }
+  // How far (x, y) is from a ring: 0 in it.
+  const offRing = ring => (x, y) => {
+    let inside = false, best = Infinity;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [ax, ay] = ring[j], [bx, by] = ring[i], dx = bx - ax, dy = by - ay;
+      if ((by > y) !== (ay > y) && x < ax + ((y - ay) * dx) / dy) inside = !inside;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+    }
+    return inside ? 0 : best;
+  };
+  // Where the parts standing on the ground are: [x, y, m²], so that their
+  // building's outline among the houses is not drawn again.
+  const based = [];
+  const partsOf = { drawn: 0, moved: 0, left: 0 };
+  for (const g of buildings) {
+    const x0 = Math.min(...g.map(q => q.box[0])), y0 = Math.min(...g.map(q => q.box[1])), x1 = Math.max(...g.map(q => q.box[2])), y1 = Math.max(...g.map(q => q.box[3]));
+    const ground = to => Math.min(...g.flatMap(q => q.ring.map(([x, y]) => G.at(x + to[0], y + to[1]))));
+    const z = ground([0, 0]);
+    const to = moveOff((x0 + x1) / 2, (y0 + y1) / 2, (dx, dy) => {
+      let worst = { most: 0 };
+      for (const q of g) {
+        const off = offRing(q.ring), h = into(q.x + dx, q.y + dy, q.r, (x, y) => off(x - dx, y - dy), z + q.top, q.bottom > 0 ? z + q.bottom : -Infinity, 0.3);
+        if (h.most > worst.most) worst = h;
+      }
+      return worst;
+    });
+    if (!to) { partsOf.left += g.length; continue; }
+    if (to[0] || to[1]) partsOf.moved += g.length;
+    partsOf.drawn += g.length;
+    const z0 = ground(to), cx = (x0 + x1) / 2 + to[0], cy = (y0 + y1) / 2 + to[1], { wall, roofC } = coloursAt(cx, cy, z0);
+    const P = penAt(cx, cy, 'near');
+    for (const q of g) {
+      const ring = q.ring.map(([x, y]) => [x + to[0], y + to[1]]), [qx, qy] = [q.x + to[0], q.y + to[1]];
+      part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, q.map, wall, roofC, q.bottom > 0);
+      const key = `${Math.floor(qx / BUCKET)},${Math.floor(qy / BUCKET)}`;
+      (built.get(key) || built.set(key, []).get(key)).push([qx, qy, 1, 0, (q.box[2] - q.box[0]) / 2, (q.box[3] - q.box[1]) / 2]);
+      if (q.bottom < 1) based.push([...ring.reduce(([sx, sy], [x, y]) => [sx + x / ring.length, sy + y / ring.length], [0, 0]), Math.abs(area(ring))]);
+    }
+  }
+
+  // A rectangle len × wid round (x, y), turned ca, sa: how far a point is from it.
+  const offBox = (x, y, len, wid, ca, sa) => (px, py) => {
+    const dx = px - x, dy = py - y, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
+    return Math.hypot(Math.max(0, Math.abs(u) - len / 2), Math.max(0, Math.abs(v) - wid / 2));
+  };
   const houses = { kept: 0, moved: 0, left: 0 };
   for (const [hx0, hy0, len, wid, ang, ht, roof, kind, more = {}] of world.houses || []) {
-    let hx = hx0, hy = hy0;
-    if (!near.inside(hx, hy)) continue;
+    if (!near.inside(hx0, hy0)) continue;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    // A building drawn by its parts: half of it or more under them.
+    const out = offBox(hx0, hy0, len, wid, ca, sa);
+    if (based.length && based.reduce((m, [x, y, a]) => m + (out(x, y) ? 0 : a), 0) >= (len * wid) / 2) continue;
     // A church's tower stands out beyond its west end.
     const churchy = kind === 'church' || kind === 'cathedral' || (more.use === 'church' && len * wid > 150);
     const tower = churchy ? 1.6 * Math.max(4.5, Math.min(8, wid * 0.5)) : kind === 'chapel' ? 1 : 0;
-    const ca = Math.cos(ang), sa = Math.sin(ang);
-    {
-      // With its eaves (0.3 m) at normal and high.
-      const eaves = detail > 0 ? 0.6 : 0;
-      const top = G.at(hx, hy) + ht;
-      let hit = into(hx, hy, len + tower + eaves, wid + eaves, ca, sa, top);
-      // A little in: moved off, straight away from the road. Far in, or still
-      // in after (in a hairpin, into the other leg): left out.
-      if (hit.most > 0 && hit.most <= 4) {
-        const p = hit.at, rx = Math.cos(p.dir), ry = -Math.sin(p.dir), e = (hx - p.x) * rx + (hy - p.y) * ry >= 0 ? 1 : -1;
-        hx += e * rx * (hit.most + 0.2);
-        hy += e * ry * (hit.most + 0.2);
-        hit = into(hx, hy, len + tower + eaves, wid + eaves, ca, sa, top);
-        if (hit.most <= 0) houses.moved++;
-      }
-      if (hit.most > 0) { houses.left++; continue; }
-      houses.kept++;
-    }
+    // With its eaves (0.3 m) at normal and high.
+    const eaves = detail > 0 ? 0.6 : 0, top = G.at(hx0, hy0) + ht, L = len + tower + eaves, W = wid + eaves;
+    const to = moveOff(hx0, hy0, (dx, dy) => into(hx0 + dx, hy0 + dy, Math.hypot(L, W) / 2, offBox(hx0 + dx, hy0 + dy, L, W, ca, sa), top));
+    if (!to) { houses.left++; continue; }
+    if (to[0] || to[1]) houses.moved++;
+    houses.kept++;
+    const hx = hx0 + to[0], hy = hy0 + to[1];
     const key = `${Math.floor(hx / BUCKET)},${Math.floor(hy / BUCKET)}`;
     (built.get(key) || built.set(key, []).get(key)).push([hx, hy, ca, sa, len / 2, wid / 2]);
     const corners = [[-len / 2, -wid / 2], [len / 2, -wid / 2], [len / 2, wid / 2], [-len / 2, wid / 2]].map(([u, v]) => [hx + u * ca - v * sa, hy + u * sa + v * ca]);
@@ -1693,8 +1767,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     const seed = hx * 0.37 + hy * 1.3;
     const near1 = far2(hx, hy);
     house(ctx, {
-      x: hx, y: hy, len, wid, ang, ht, roof, kind, more, z0, wet: inWater, dx: hx - hx0, dy: hy - hy0, seed, near: near1,
-      wall: hex(S.walls[Math.floor(hash(seed) * S.walls.length)]), roofC: blend(hex(S.roofs[Math.floor(hash(hx + hy) * S.roofs.length)]), [236, 240, 243], snowAt(z0) * 0.85),
+      x: hx, y: hy, len, wid, ang, ht, roof, kind, more, z0, wet: inWater, dx: hx - hx0, dy: hy - hy0, seed, near: near1, ...coloursAt(hx, hy, z0),
       street: detail > 0 && near1 < DET.glass ? toStreet(hx, hy, 45)?.u : null,
     });
   }
@@ -2116,6 +2189,9 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: Math.min(world.fog || 3500, day.far), by: world.by || '', bare: [...now.bare],
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
     lane: riding * Math.max(0, road.map(p => p.q.w).sort((a, b) => a - b)[road.length >> 1] / 2 - 1.9),
-    stats: { vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, decos: decos.length, houses, bridges, detail, ms: Date.now() - t0 },
+    stats: {
+      vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, decos: decos.length, houses, parts: partsOf, bridges, detail,
+      ms: Date.now() - t0,
+    },
   };
 }
