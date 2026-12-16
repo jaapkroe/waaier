@@ -681,20 +681,20 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
 export const half = fr => { const F = Math.max(fr.h * 0.95, fr.w * 0.5); return { w: fr.w / 2 / F, h: fr.h / 2 / F }; };
 
 // The wide view, on a tap: the camera back far enough to see the rest of my
-// group behind me (no gap over WIDE.group m) and the nearest one coming up
-// behind within WIDE.reach m, with WIDE.spare m to spare: alone that much,
-// at most WIDE.max. others: their places. Who watches gives the place followed.
+// group behind me (no gap over WIDE.group m) and the nearest group coming up
+// behind, its first within WIDE.reach m, with WIDE.spare m to spare: alone
+// that much, at most WIDE.max. others: their places. Who watches gives the
+// place followed.
 // It looks at the middle of the last of us, me and who rides WIDE.ahead m
 // ahead, through the usual lens, or one down to WIDE.least as long where it
 // must (a bend), and rises WIDE.rise m for each m further back.
 export const WIDE = { max: 90, reach: 80, group: 10, spare: 15, ahead: 5, least: 0.4, rise: 0.3 };
 export function wideBack(d, others) {
   const back = others.filter(x => x < d).sort((a, b) => b - a);
-  let tail = d;
-  for (const x of back) if (tail - x <= WIDE.group) tail = x; else break;
-  const next = back.find(x => x < tail);
-  const last = next !== undefined && d - next <= WIDE.reach ? next : tail;
-  return Math.min(WIDE.max, d - last + WIDE.spare);
+  // The last of the group from one at x on.
+  const end = x => { for (const y of back) if (y < x) { if (x - y > WIDE.group) break; x = y; } return x; };
+  const mine = end(d), next = back.find(x => x < mine);
+  return Math.min(WIDE.max, d - (next !== undefined && d - next <= WIDE.reach ? end(next) : mine) + WIDE.spare);
 }
 // How far behind me the last one in the wide view is, the camera back m.
 export const tailOf = back => Math.max(0, back - WIDE.spare);

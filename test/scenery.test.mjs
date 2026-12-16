@@ -663,6 +663,7 @@ test('the wide view goes back over my group and who comes up behind, and higher'
   assert.equal(S.wideBack(500, []), spare, 'alone: a little back');
   assert.equal(S.wideBack(500, [520, 495, 487, 478]), 500 - 478 + spare, 'the last of my group');
   assert.equal(S.wideBack(500, [495, 440]), 500 - 440 + spare, 'one coming up 60 m behind');
+  assert.equal(S.wideBack(500, [455, 454, 450]), 500 - 450 + spare, 'a group coming up 45 m behind: all of it');
   assert.equal(S.wideBack(500, [495, 400]), 5 + spare, 'not one 100 m behind');
   assert.equal(S.wideBack(500, [495, 485, 475, 465, 455, 445, 435, 425, 415, 405]), max, 'never further than the most');
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
