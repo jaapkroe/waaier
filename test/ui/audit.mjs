@@ -220,7 +220,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // The first interval, its count; the rest after it, the count of those
   // done and my average.
   await tap('Volgende stap'); await page.locator('.rep:not(.off)').waitFor({ timeout: 10000 }); await see('group-coach-interval');
-  await tap('Volgende stap'); await page.locator('.rep.off').waitFor({ timeout: 10000 });
+  // A second Next within a second is the same tap (ride.js): this one comes later.
+  await sleep(1100); await tap('Volgende stap'); await page.locator('.rep.off').waitFor({ timeout: 10000 });
   await page.locator('.step .avg').waitFor({ timeout: 10000 }); await see('group-coach-rest');
   await look(joined, 'group-rider');
   await joined.getByRole('button', { name: 'Wilhelmina: duim omhoog, beeld en uitleg' }).click();
