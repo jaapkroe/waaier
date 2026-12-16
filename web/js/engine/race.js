@@ -1,9 +1,13 @@
 // Racing: where each one rides, how far apart in seconds, a finish line,
 // times over stretches of the road (a lap, a climb, the sprint), records,
 // and what riding earns. docs/physics.md, "Racing".
+import { saving } from './physics.js';
 import { climbs } from './route.js';
 
-const GROUP = 40; // m: riders this near are one group (ride.js)
+// In a wheel: more than a tenth less air drag from the wheel ahead. Less is
+// riding in the wind, on the screen too: the share out of the wind is said
+// from this on, and so is who sits in whose wheel (ride.js).
+export const FELT = 0.1;
 
 // Where a rider was when, a point a second for the last ten minutes: for
 // the gap as a race gives it, at one spot on the road.
@@ -58,8 +62,17 @@ export function gaps(me, others, now) {
     .map(o => ({ ...o, up: o.d > me.d, m: Math.abs(o.d - me.d), secs: o.d > me.d ? gap(o, me, now) : gap(me, o, now) }));
 }
 
-// At the front of a group: nobody near ahead, someone near behind.
-export const leads = (me, others) => !others.some(o => !o.fin && o.d > me.d && o.d - me.d < GROUP) && others.some(o => !o.fin && o.d <= me.d && me.d - o.d < GROUP);
+// Who sits in whose wheel, by the shelter the physics gives each one where
+// it rides (saving): riders [{id, d, v}] → Map of id → the id of the wheel
+// that takes more than FELT of its air drag, or null. Who stands still
+// shelters nobody, as on the road (ride.js).
+export function wheels(riders) {
+  const on = riders.filter(o => o.v > 0.3);
+  return new Map(riders.map(r => { const { S, wheel } = saving(r, on); return [r.id, S > FELT ? wheel.id : null]; }));
+}
+
+// Leading: someone in my wheel, and I in nobody's. w: wheels().
+export const leads = (id, w) => !w.get(id) && [...w.values()].includes(id);
 
 // Where a ride ends, in metres from the start: after laps of the route
 // ({laps}; a road that is no loop has its end as the first, back at the

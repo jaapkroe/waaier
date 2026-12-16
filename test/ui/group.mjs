@@ -244,11 +244,14 @@ try {
   await s.page.getByRole('button', { name: /Stop de rit voor/ }).click();
   await a.page.waitForSelector('.stats');
   await sleep(300);
-  // The note that says so lies under the results' title, not over it.
+  // The results say that it stopped, with the day under the title: no note
+  // lies over them.
   for (const r of [a, c]) {
-    const [text, top, under] = await r.page.evaluate(() => { const n = document.getElementById('note'); return [n.textContent, n.getBoundingClientRect().top, document.querySelector('#app h1').getBoundingClientRect().bottom]; });
-    assert.equal(text, 'De rit is gestopt.');
-    assert.ok(top >= under, `${r.name}: the note under the title (${top} ${under})`);
+    assert.match(await r.page.locator('.when').textContent(), /, met .*\. De rit is gestopt\. Bewaard op dit apparaat\.$/);
+    assert.equal(await r.page.evaluate(() => {
+      const n = document.getElementById('note'), [p, q] = [n, document.querySelector('.when')].map(e => e.getBoundingClientRect());
+      return n.classList.contains('show') && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0 && n.textContent;
+    }), false, `${r.name}: a note over the results`);
   }
   await shot(a, 'results-phone');
   await shot(c, 'results-tablet');
@@ -276,14 +279,64 @@ try {
   await a.page.getByRole('radio', { name: 'Route rijden' }).click();
   for (const r of all) await legs(r.page, await peek(r.page, '(app, net) => Math.round(net.room.riders.find(x => x.id === net.you).ftp * 0.75)'));
   await s.page.getByRole('button', { name: /Start de rit/ }).click();
+  // What the start says lies under the others' tiles, the race and the
+  // buttons over the road: on the phone, sideways and on the tablet.
+  const covers = r => r.page.evaluate(() => {
+    const n = document.getElementById('note'), q = n.getBoundingClientRect();
+    return !n.classList.contains('show') ? null : [...document.querySelectorAll('.faces .tile, .race, .tools .btn')].filter(e => {
+      const p = e.getBoundingClientRect();
+      return p.height && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2;
+    }).map(e => e.textContent.trim().slice(0, 12) || e.getAttribute('aria-label'));
+  });
+  for (const r of all) await until(`${r.name}: a note at the start`, async () => !!(await covers(r)), 20000);
+  for (let i = 0; i < 8; i++, await sleep(250)) for (const r of all) assert.deepEqual((await covers(r)) || [], [], `${r.name}: the note over these`);
+  console.log('ok  the notes at the start lie under the tiles, the race and the buttons');
   await until('rolling', () => peek(a.page, '(app) => app.session?.rec.samples.length > 47'), 70000);
   const spots = () => peek(a.page, '(app, net) => Object.fromEntries([[net.you, app.session.ride.d], ...app.session.others.map(o => [o.id, o.d])].map(([id, d]) => [net.room.riders.find(r => r.id === id).name, d]))');
   const first = async () => Object.entries(await spots()).sort((x, y) => y[1] - x[1])[0][0];
   const second = async () => Object.entries(await spots()).sort((x, y) => y[1] - x[1])[1][0];
+  // The words agree with the shelter each screen works out where each one
+  // rides (physics.js, saving): in a wheel ("in het wiel", "in je wiel")
+  // only with real shelter, "Jij trekt" only with someone in mine; a little
+  // slack, as the words are a quarter of a second behind the places.
+  const agree = r => peek(r.page, `async (app) => {
+    const { saving } = await import('/js/engine/physics.js');
+    const all = app.session.racers.filter(o => !o.fin).map(o => ({ ...o, v: o.speed })), on = all.filter(o => o.v > 0.3), mine = all.find(o => o.me);
+    const S = (a, b) => { const x = saving(a, on); return x.wheel?.id === b?.id ? x.S : 0; };
+    const bad = [...document.querySelectorAll('.race .gap')].filter(g => {
+      const o = all.find(x => x.name === g.querySelector('b').textContent);
+      return /in het wiel$/.test(g.textContent) ? !(S(mine, o) > 0.05) : /in je wiel$/.test(g.textContent) && !(S(o, mine) > 0.05);
+    }).map(g => g.textContent);
+    if (document.querySelector('.shelter').textContent === 'Jij trekt' && !all.some(o => S(o, mine) > 0.05)) bad.push('Jij trekt, nobody in my wheel');
+    return bad.join(', ');
+  }`);
+  const agreeing = async ms => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(250)) for (const r of all) assert.equal(await agree(r), '', `${r.name}: words without shelter`); };
   // Equal effort and equal legs ride beside each other, in the wind; Bram
   // eases, and sits in a wheel.
+  await agreeing(6000);
   await legs(c.page, Math.round(310 * 0.6));
   await until('Bram shelters', () => peek(c.page, '(app) => app.session.ride.cf < 0.7'), 40000);
+  // Whose wheel, on his screen and on theirs.
+  const gapsOf = r => r.page.locator('.race .gap').allTextContents();
+  let wheel;
+  await until('Bram says whose wheel', async () => (wheel = (await gapsOf(c)).map(t => /^(Jaap|Sanne)in het wiel$/.exec(t)?.[1]).find(Boolean)), 5000);
+  await until(`${wheel} has Bram in the wheel`, async () => (await gapsOf(all.find(r => r.name === wheel))).includes('Bramin je wiel'), 5000);
+  await agreeing(3000);
+  console.log(`ok  the words go by the shelter: Bram in ${wheel}'s wheel on both screens, nobody in a wheel or leading without it`);
+  // Two screens, one truth: a busy phone that gets to a pack late still
+  // knows when the places in it were true, by its own place in it, which it
+  // timed as it sent it. Here a pack comes 400 ms late; another's place in
+  // it was true 200 ms before Jaap's left (their ages 300 and 100 ms).
+  const late = await peek(a.page, `async (app, net) => {
+    const { spotOf } = await import('/js/net.js');
+    const mine = await new Promise(ok => { const send = net.send; net.send = m => { send(m); if (m.t === 'pos') { net.send = send; ok({ p: m.p, at: performance.now() }); } }; });
+    while (performance.now() - mine.at < 400);
+    const r = [[net.you, 100, mine.p], ['late', 300, [0, 0, 0, 0, 0, 0, 0, 0]]];
+    window.sockets.at(-1).dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ t: 'pack', r }) }));
+    return spotOf('late').at - mine.at;
+  }`);
+  assert.ok(Math.abs(late + 200) < 30, `the place of a late pack as it was: ${Math.round(late)} ms after mine left, not -200`);
+  console.log('ok  a pack handled late: the places in it as they were when they left, by my own place in it');
   for (const r of all) await shot(r, 'route-' + r.name);
   // How much out of the wind, with a ? beside it for what that is.
   const why = r => r.page.locator('.shelter').getByRole('button', { name: 'Uitleg: Uit de wind' });
@@ -310,10 +363,33 @@ try {
     const m = Object.fromEntries(gaps(all.find(o => o.me), all.filter(o => !o.me), app.session.since).map(o => [o.name, o.m]));
     return [...document.querySelectorAll('.race .gap')].map(g => [g.textContent, m[g.querySelector('b').textContent]]);
   }`);
-  await until('the gaps to both', async () => (await apart()).filter(([t, m]) => /^(Sanne|Bram)(in (het|je) wiel|\d+ s · [\d,]+ k?m)$/.test(t)
+  await until('the gaps to both', async () => (await apart()).filter(([t, m]) => /^(Sanne|Bram)(in (het|je) wiel|naast je|\d+ s · [\d,]+ k?m)$/.test(t)
     || (/^(Sanne|Bram)\d+ s$/.test(t) && m < 8)).length === 2, 5000);
   assert.equal(await s.page.getByRole('button', { name: 'Extra doelen' }).count(), 0, 'no targets without a workout');
   await until('the yellow ring for who is in front', () => a.page.evaluate(n => document.querySelector('.tile.first')?.textContent.includes(n === 'Jaap' ? 'Jij' : n), name), 5000);
+  // A tile is as wide as its numbers: the heart rate whole beside more than
+  // 100% FTP, on the tablet as it lies and upright.
+  const cut = r => r.page.evaluate(() => [...document.querySelectorAll('.faces .tile')].filter(t => {
+    const x = t.querySelector('.cap');
+    return x && (x.scrollWidth > x.clientWidth + 1 || t.scrollWidth > t.clientWidth + 1);
+  }).map(t => t.querySelector('.live').textContent));
+  await until('over 100% on a tile', () => c.page.evaluate(() => [...document.querySelectorAll('.faces .live')].some(e => /^\d+ W1\d\d% FTP\d{3}$/.test(e.textContent))), 10000);
+  for (const [width, height] of [[1180, 820], [820, 1180]]) {
+    await c.page.setViewportSize({ width, height });
+    await sleep(600);
+    assert.deepEqual(await cut(c), [], `tiles cut off at ${width} × ${height}`);
+  }
+  await c.page.setViewportSize({ width: 1180, height: 820 });
+  console.log('ok  the tiles whole on the tablet, as it lies and upright: the share and the heart rate');
+  // Bram reloads his page: back on the road, and as fast as he went, not
+  // from a standstill; his trainer comes back after it (the demo, again).
+  const was = await peek(c.page, '(app) => app.session.ride.v');
+  await c.page.reload();
+  await until('Bram back on the road', () => peek(c.page, '(app) => app.session?.ride.d != null'), 20000);
+  const now = await peek(c.page, '(app) => app.session.ride.v');
+  assert.ok(was > 5 && now > 0.7 * was, `after the reload ${(now * 3.6).toFixed(1)} km/h, before it ${(was * 3.6).toFixed(1)}`);
+  await demo(c.page);
+  console.log('ok  a reload in the ride: back on the road as fast as before it');
 
   // A race to a line: the coach sets a finish, which turns equal effort off
   // and is told to the others. Who is in stops and saves; the result there
@@ -361,7 +437,15 @@ try {
   for (const r of all) await r.page.getByRole('button', { name: 'Terug' }).click();
   await peek(s.page, "(app, net) => { const { finish, ...plan } = net.room.plan; net.send({ t: 'plan', plan }); }");
   await until('no line', () => peek(a.page, '(app, net) => !net.room.plan.finish'));
+  // The open road, chosen after a route: the route stays in the room, and
+  // nobody rides it.
+  await s.page.getByRole('button', { name: /Wijzig/ }).first().click();
+  await s.page.getByRole('dialog', { name: 'Kies een route' }).getByRole('radio', { name: 'Eigen' }).click();
+  await s.page.getByRole('button', { name: /^Open weg/ }).click();
+  await until('the open road', () => peek(a.page, "(app, net) => net.room.plan.route === 'open' && !!net.route"));
   await s.page.getByRole('button', { name: /Start de rit/ }).click();
+  for (const r of all) await until(`${r.name} on the open road`, () => peek(r.page, '(app) => !!app.session && app.session.route === null'), 15000);
+  console.log('ok  the open road after a route: nobody rides the route');
   // Long enough to be kept, and past what the start says (who leads).
   for (const r of all) await until('on the road again', () => peek(r.page, '(app) => app.session?.rec.samples.length > 34'), 60000);
 

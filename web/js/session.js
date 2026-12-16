@@ -107,6 +107,7 @@ export class Session {
       ...(this.reps.length ? { reps: this.reps } : {}) });
     this.ride = new Ride({ ftp: myFtp(), kg: me.kg, even: !!plan.even, together: !!plan.together, d: null });
     this.from = again ? live.d : solo ? 0 : net.from; // where the app was before it was reloaded, or the place taken over
+    this.fromV = again ? live.v || 0 : 0; // ... and how fast it went there
     net.from = 0;
     if (again) Object.assign(this, { leadSecs: live.lead || 0, times: live.times || {}, records: live.records || [] });
     this.hit = new OnTarget(again ? live.on : 0, again ? live.aimed : 0); // time on target, for the group's overview
@@ -206,6 +207,7 @@ export class Session {
     const line = this.room.riders.filter(r => !r.bot && !r.watch);
     const i = Math.max(0, line.findIndex(r => r.id === this.you));
     this.ride.d = this.company ? 7.7 : riding.length ? Math.max(this.from, Math.min(...riding.map(o => o.d)) - 3) : this.from || 8 + (line.length - 1 - i) * 2.3;
+    this.ride.v = this.fromV; // back after a reload: on as fast as before it, not from a standstill
     const timer = d => (this.workout ? null : new Splits(this.route, { finish: this.finish, segs: this.segs, start: { d, t: this.since } }));
     this.splits = timer(this.ride.d);
     this.botSplits = this.company?.bots.map(b => timer(b.ride.d));
@@ -385,7 +387,7 @@ export class Session {
     if (sensors.demo) this.rec.meta.demo = true;
     if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d), this.foreign), ...plan });
     if (this.rec.samples.length % 10 === 9) {
-      store.set('live', { rec: this.rec, d: r.d, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, you: this.you,
+      store.set('live', { rec: this.rec, d: r.d, v: r.v, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, you: this.you,
         on: this.hit.on, aimed: this.hit.aimed, times: this.times, records: this.records });
     }
   }

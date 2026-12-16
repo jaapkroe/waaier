@@ -462,9 +462,10 @@ The camera:
 
 The wide view, on a tap on the picture (not over street photos; it stays on
 the device until the next tap), takes the camera back over the rest of your
-group behind you (no gap over 10 m) and the nearest one coming up within
-80 m, with 15 m to spare, 90 m at most (`wideBack`), and 0.3 m higher for
-each metre further back (`upFor`). It then looks at the middle of the last
+group behind you (no gap over 10 m) and the nearest group coming up, its
+first within 80 m, with 15 m to spare, 90 m at most (`wideBack`), and 0.3 m
+higher for each metre further back (`upFor`); who rides further back than
+that is only on the profile. It then looks at the middle of the last
 of you, you, who rides 5 m ahead of you and the road between the last and
 you every 8 m (round a hairpin who rides in the bend lies outside the
 three), through the usual lens, or one opened as far as it must (to 0.4 of

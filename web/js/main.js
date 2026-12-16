@@ -1,7 +1,6 @@
 // The app: which screen shows, and what the room changes about it.
 import { sensors } from './ble/sensors.js';
 import { call } from './call.js';
-import { unpack } from './engine/route.js';
 import { net } from './net.js';
 import { leaderOf } from './engine/group.js';
 import { cheered, groupSheet, heard, hush, leadNote, shout } from './screens/coach.js';
@@ -95,7 +94,9 @@ function start(solo, plan, route) {
   wake();
 }
 
-async function finish() {
+// why: what ended it, when that was not me: the results say it, where a
+// note would lie over them; else a note says it.
+async function finish(why = '') {
   const s = app.session;
   app.session = null;
   lock?.release().catch(() => {});
@@ -104,9 +105,10 @@ async function finish() {
   hush();
   // My ride in a few numbers, for the group's overview after it.
   if (ride && s.sum && net.room) net.send({ t: 'sum', s: s.sum });
-  if (ride) go('summary', { ride, fresh: true });
+  if (ride) go('summary', { ride, fresh: true, why });
   else if (s.watching && net.room) {
     // Who watched has nothing to save: the group after the ride instead.
+    if (why) note(why);
     go('lobby');
     if (net.room.phase !== 'ride') groupSheet(true);
   } else {
@@ -144,10 +146,9 @@ net.on('room', () => {
   if (rejoined) { rejoined = false; app.session?.resend(); }
   const riding = r.phase === 'ride';
   if (riding && !app.session && (was?.ride !== r.ride || was?.phase !== 'ride') && sameRoute(r)) {
-    start(false, r.plan, unpack(net.route));
+    start(false, r.plan, net.road(r.plan));
   } else if (!riding && app.session && !app.session.solo) {
-    note(T('De rit is gestopt.', 'The ride has ended.'));
-    finish();
+    finish(T('De rit is gestopt.', 'The ride has ended.'));
   }
   if (!riding || app.session) was = { ride: r.ride, phase: r.phase };
   // A club's room: its own address, and on the home screen next time.
@@ -163,7 +164,7 @@ net.on('room', () => {
 const sameRoute = r => !r.routeV || r.routeV === net.routeV;
 net.on('route', () => {
   if (!net.mate && net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) {
-    start(false, net.room.plan, unpack(net.route));
+    start(false, net.room.plan, net.road());
     was = { ride: net.room.ride, phase: 'ride' };
   }
   shown?.refresh?.();

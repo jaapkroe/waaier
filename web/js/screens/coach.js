@@ -5,7 +5,6 @@ import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { Mean, csv, leadChange, leaderOf } from '../engine/group.js';
 import { finishLine, segments } from '../engine/race.js';
-import { unpack } from '../engine/route.js';
 import { judge, loose, powerMargin } from '../engine/workout.js';
 import { got, net } from '../net.js';
 import { JERSEYS, T, ZONES, beep, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
@@ -399,7 +398,7 @@ const HZ = [ZONES[1], ZONES[2], ZONES[3], ZONES[5], ZONES[6]];
 // they have no ride of their own to show the result with. Who is not in
 // yet, by how far they got: also who stopped, whom the packs left out.
 function roomRace(r) {
-  const road = r.plan.route === 'open' ? null : unpack(net.route);
+  const road = net.road(r.plan);
   const train = r.plan.mode === 'workout';
   const riders = [...r.riders, ...(r.done || [])].filter(x => !x.watch && !x.bot)
     .map(x => ({ id: x.id, name: x.name, color: x.color, est: !!x.est, times: x.times || {}, d: got(x.id) }));

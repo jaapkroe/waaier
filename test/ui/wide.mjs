@@ -73,6 +73,15 @@ try {
       return { me: on(c.riders.find(x => x.id === 'me')), behind: on(c.riders.find(x => x.id === 'bot1')) };
     });
     assert.deepEqual(round, { me: true, behind: true }, 'in the hairpin, I and the one 8 m behind are in sight');
+    // A group of three coming up 45 to 50 m behind: all of it in sight, none
+    // under the profile or the numbers (Lotte's phone).
+    await peek(page, 'app => { const s = app.session; Object.assign(s.ride, { d: 150, v: 0 }); s.others = [5, -45, -46, -50].map((x, i) => ({ id: "bot" + i, d: 150 + x, speed: 0, cadence: 80 })); }');
+    await sleep(3500);
+    const group = await page.evaluate(() => (document.querySelector('canvas.world').riders || []).filter(x => !['me', 'bot0'].includes(x.id)).map(x => {
+      const el = document.elementFromPoint(x.x, x.y - (1.85 * x.k) / 2);
+      return `${x.id} ${el && !el.closest('.course, .dash, .plan, .controls') ? 'seen' : 'under'}`;
+    }).sort());
+    assert.deepEqual(group, ['bot1 seen', 'bot2 seen', 'bot3 seen'], 'the group coming up behind');
     await at(150);
     await sleep(3500);
     // A tile is a tile: it does not switch.
@@ -86,7 +95,8 @@ try {
     assert.equal(await wide.getAttribute('aria-pressed'), 'false');
     await sleep(3500);
     assert.equal((await drawn()).behind, false, 'back to the normal view');
-    console.log(`ok  ${three ? '3D' : '2D'}: a tap on the picture gives the wide view, the one 40 m behind in sight, in a hairpin the one 8 m behind; a tile does not switch; Enter back`);
+    console.log(`ok  ${three ? '3D' : '2D'}: a tap on the picture gives the wide view, the one 40 m behind in sight, in a hairpin the one 8 m behind, `
+      + 'a group 45 to 50 m behind all of it; a tile does not switch; Enter back');
     if (three) {
       await page.evaluate(() => localStorage.setItem('waaier.world3d', 'false'));
       await until('the drawn road', () => page.evaluate(() => !document.querySelector('canvas.world3d')), 5000);

@@ -18,9 +18,31 @@ test('the gap in seconds: the distance at the speed of the one behind', () => {
   // Everyone, from the front to the back, in metres and seconds.
   assert.deepEqual(X.gaps(me, others).map(o => [o.id, o.up, o.m, o.secs]), [['a', true, 40, 4], ['b', true, 20, 2], ['c', false, 30, 5]]);
   assert.deepEqual(X.standings([...others, { id: 'me', ...me }, { id: 'e', d: 950, fin: 280 }]).map(o => o.id).join(''), 'edabmec');
-  assert.equal(X.leads(me, [{ d: 480 }, { d: 300 }]), true, 'someone in my wheel, nobody near ahead');
-  assert.equal(X.leads(me, [{ d: 480 }, { d: 520 }]), false);
-  assert.equal(X.leads(me, [{ d: 300 }]), false, 'alone up the road is not leading a group');
+});
+
+// The words on the bike go by the shelter the physics gives: in a wheel is
+// more than FELT less air drag, leading is someone in mine and I in nobody's.
+// The cases the panel met at 33 km/h: beside each other, a gap under a
+// second of 9 m, 6 m back with 6%, 15 to 20 m back; 4 m back (11%) is in it.
+test('in the wheel and leading: by the shelter, not by the gap', () => {
+  const v = 33 / 3.6;
+  const at = (...ds) => ds.map((d, i) => ({ id: 'abcde'[i], d, v }));
+  const w = (...ds) => Object.fromEntries(X.wheels(at(...ds)));
+  assert.deepEqual(w(500, 497.3), { a: null, b: 'a' }, '1 m between the wheels: b in a\'s wheel');
+  assert.equal(X.leads('a', X.wheels(at(500, 497.3))), true, 'a leads');
+  assert.equal(X.leads('b', X.wheels(at(500, 497.3))), false);
+  assert.deepEqual(w(500, 499), { a: null, b: null }, 'beside each other: nobody in a wheel');
+  assert.equal(X.leads('a', X.wheels(at(500, 499))), false, 'and nobody leads');
+  assert.deepEqual(w(500, 491), { a: null, b: null }, '9 m: under a second, and no shelter');
+  assert.deepEqual(w(500, 493.3), { a: null, b: null }, '6.7 m: 5 m between the wheels, 6%');
+  assert.equal(X.leads('a', X.wheels(at(500, 485, 480))), false, '15 and 20 m back: nobody in my wheel');
+  assert.deepEqual(w(500, 494.3), { a: null, b: 'a' }, '4 m between the wheels, 11%: in it');
+  // A line: the first leads, the one in the middle does not.
+  const line = X.wheels(at(500, 497.3, 494.6));
+  assert.deepEqual(Object.fromEntries(line), { a: null, b: 'a', c: 'b' });
+  assert.deepEqual(['a', 'b', 'c'].map(id => X.leads(id, line)), [true, false, false]);
+  // One who stands still shelters nobody.
+  assert.deepEqual(Object.fromEntries(X.wheels([{ id: 'a', d: 500, v: 0 }, { id: 'b', d: 497.3, v }])), { a: null, b: null });
 });
 
 test('the gap at one spot: how long ago the one ahead was where the one behind is, which a hill does not stretch', () => {
