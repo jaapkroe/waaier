@@ -226,23 +226,24 @@ export const PATH = LAND.mid;
 export const LANDS = {
   // White on blue town signs; no poles or wires.
   NL: { sign: ['#ffffff', '#1d4f91', '#ffffff'] },
-  // Concrete poles with wires along nearly every road (Kwaremont #7 #1 #3,
-  // Huy #3 #0 #8).
+  // Concrete poles with wires along the roads (Huy #3 #0 #8; Kwaremont #7
+  // #1 #3 out of town, where we draw no wires).
   BE: { sign: ['#c8102e', '#ffffff', '#111111'], wires: CONCRETE },
   // A wall of stone or concrete beside the pass roads (Alpe #0 #4 #3),
   // lanterns, blue bus stops; town signs in capitals with a red rim.
   FR: { mid: { c: WHITE, dash: [3, 13] }, rail: 'wall', lamp: 'lantern', sign: ['#c8102e', '#ffffff', '#111111', true], stop: '#2d5d8a' },
   // A steel rail (Calobra #6 #7 #8 #9; a stone wall at #1).
   ES: {},
-  // A steel rail (Stelvio #5 #6).
-  IT: {},
+  // Low stone walls and parapets beside the pass road (Stelvio #0 #1 #2 #3
+  // #4 #9; a steel rail at #5 #6).
+  IT: { rail: 'wall' },
   // A steel rail (Schauinsland #4 #8 #7 #6, Mosel #8 #6), white posts with
   // a black band (Schauinsland #1 #9 #8), black on yellow town signs.
   DE: { mid: { c: WHITE, dash: [6, 18] }, posts: ['#f2f2ee', '#1e1e1e', 1], sign: ['#111111', '#f2c230', '#111111'] },
   // A steel rail (Furka #2 #8 #0 #7 #3 #5); white on blue town signs.
   CH: { sign: ['#ffffff', '#1d4f91', '#ffffff'] },
   // A granite parapet (Glockner #2 #0 #7 #9), orange snow poles (Kitzhorn #6
-  // #3 #2 #8).
+  // #3 #2 #8, by its lane, where we draw no posts: it has no edge lines).
   AT: { rail: 'wall', posts: ['#e8742c', '#f2f2ee', 2] },
   // Limestone walls (Vršič #6 #8 #0).
   SI: { rail: 'wall' },

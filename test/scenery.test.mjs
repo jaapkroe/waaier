@@ -447,8 +447,8 @@ test('where the country drives on the left, the riders keep left and their signs
   assert.ok(km.moved > 0 && km.right[0] > km.right[1] && km.left[0] > km.left[1], `km posts on the riders' side, and elsewhere: ${JSON.stringify(km)}`);
 });
 
-// Where the land falls away beside a pass road: a low stone wall in France,
-// a steel guard rail where the country has them (Colombia), and nothing
+// Where the land falls away beside a pass road: a low stone wall in France
+// and Italy, a steel guard rail where the country has them (Colombia), and nothing
 // beside a lane over the meadows. The lines as the country paints them:
 // white in France; a yellow one down the middle in Colombia; two in the US
 // (as many triangles as the edge lines, two strips each); in South Africa
@@ -465,8 +465,9 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
   };
   const sun = Math.min(1, S.light(0, 0, 1)), rgb = (c, k = 1) => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k)).join();
   const stone = s => (s.get(rgb('#a9a398')) || 0) + (s.get(rgb('#b3ada1')) || 0), rail = s => s.get(rgb('#a3aaae')) || 0;
-  const alps = colours(alpeBuilt(), 'road');
+  const alps = colours(alpeBuilt(), 'road'), it = colours(S.build({ ...alpe.world, land: 'IT' }, alpe.route), 'road');
   assert.ok(stone(alps) > 500 && !rail(alps), `the Alpe: stone walls (${stone(alps)}), no rail`);
+  assert.ok(stone(it) === stone(alps) && !rail(it), `in Italy stone walls as in France (${stone(it)}), no rail`);
   const co = S.build({ ...alpe.world, land: 'CO' }, alpe.route), t = colours(co, 'road');
   assert.ok(rail(t) > 500 && !stone(t), `in Colombia a guard rail (${rail(t)}), no stone wall`);
   const yellow = s => colours(s, 'mark').get(rgb('#e5b532', sun)) || 0, white = s => colours(s, 'mark').get(rgb('#ffffff', sun)) || 0;
