@@ -21,19 +21,20 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, '..', 'web', 'worlds')
 DATA = os.environ.get('ROUTES_DATA', os.path.join(HERE, 'data'))
-# How a place looks (scenery.js's STYLE): its houses and roads, how far one
-# sees, and which signs stand along it (the Alpe's numbered hairpins, a post
-# every kilometre of a climb).
+# How a place looks: its region (web/js/engine/looks.js's REGIONS: its houses,
+# trees and ground; the country's road rules come from routes.json's land), how
+# far one sees, and which signs stand along it (the Alpe's numbered hairpins,
+# a post every kilometre of a climb).
 PLACES = {'alpe': ('alps', 14000, 'bends km'), 'ballon': ('vosges', 9000, 'km'), 'zeeland': ('coast', 4500, ''), 'posbank': ('nl', 3500, ''),
           'cauberg': ('marl', 3500, ''), 'zevenheuvelen': ('nl', 3500, ''), 'nk2026': ('nl', 3500, ''), 'mook': ('nl', 3500, ''),
           'nijmegen': ('nl', 3000, ''),
           'kwaremont': ('flemish', 3500, ''), 'huy': ('meuse', 3000, ''), 'ventoux': ('med', 14000, 'km'), 'arenberg': ('flemish', 3500, ''),
-          'angliru': ('med', 9000, 'km'), 'calobra': ('med', 9000, 'km'), 'stelvio': ('tyrol', 14000, 'km'), 'strade': ('med', 6000, ''),
+          'angliru': ('asturias', 9000, 'km'), 'calobra': ('mallorca', 9000, 'km'), 'stelvio': ('tyrol', 14000, 'km'), 'strade': ('med', 6000, ''),
           'furka': ('tyrol', 14000, 'km'), 'lavaux': ('vosges', 12000, ''), 'schauinsland': ('tyrol', 6000, 'km'), 'mosel': ('mosel', 4000, ''),
           'vrsic': ('tyrol', 9000, 'km'), 'bled': ('tyrol', 8000, ''), 'glockner': ('tyrol', 14000, 'km'), 'kitzhorn': ('tyrol', 9000, 'km'),
-          'patios': ('tropic', 9000, 'km'), 'chinesa': ('tropic', 6000, 'km'), 'chapman': ('med', 9000, ''), 'kigali': ('tropic', 4000, ''),
-          'azami': ('japan', 12000, 'km'), 'japancup': ('japan', 5000, ''), 'willunga': ('dry', 9000, ''), 'crown': ('dry', 14000, 'km'),
-          'hawkhill': ('dry', 9000, ''), 'montroyal': ('america', 4000, '')}
+          'patios': ('andes', 9000, 'km'), 'chinesa': ('rio', 6000, 'km'), 'chapman': ('cape', 9000, ''), 'kigali': ('rwanda', 4000, ''),
+          'azami': ('japan', 12000, 'km'), 'japancup': ('japan', 5000, ''), 'willunga': ('dry', 9000, ''), 'crown': ('otago', 14000, 'km'),
+          'hawkhill': ('california', 9000, ''), 'montroyal': ('america', 4000, '')}
 # From how far off the route every tile is drawn in cells of 20, 40 and 80 m
 # (2, 4 and 8 samples): a tile, 160 m across, beyond scenery.js's 200, 700
 # and 1800 m.
@@ -142,11 +143,13 @@ def pack(rid):
         'near': {'x0': land['x0'], 'y1': land['y1'], 'cell': land['cell'] * 2, 'w': w2, 'h': h2, 'base': base},
         'cls': {'x0': land['x0'], 'y1': land['y1'], 'cell': land['cell'], 'w': w, 'h': h},
         'far': None,
-        # [x, y, length, width, angle, height, roof, kind, more?]; [x, y]; [class, surface, [[x, y]…], bridge?]; per route point [class, surface]
+        # [x, y, length, width, angle, height, roof ('' where the map has none), kind, more?]; [x, y]; [class, surface, [[x, y]…], bridge?];
+        # per route point [class, surface]
         # more: {use (cafe, hotel, church, museum, shop, monument), n (its name), poly (its outline), f (floors),
         #        fc, rc (facade and roof colours), fm, rm (their materials), rh (roof height), min, h (the height is measured), s}
         'houses': [x[:8] + ([x[9]] if len(x) > 9 and x[9] else []) for x in land['houses']], 'trees': land['trees'], 'roads': land['roads'], 'own': land['own'],
-        # [[[x, y]…], height, min, roof, roof height, facade colour, roof colour]; [x, y, kind, name]; [kind, x, y, height?];
+        # parts (bake.py's with_parts): [[[x, y]…], height, min, roof, roof height, facade colour, roof colour];
+        # [x, y, kind, name]; [kind, x, y, height?];
         # [kind, [[x, y]…]] for hedges, walls, fences, power lines, lifts, streams and rails (bridge?);
         # [x, y, name, kind, class]
         'parts': land.get('parts', []), 'pois': land.get('pois', []), 'points': land.get('points', []),

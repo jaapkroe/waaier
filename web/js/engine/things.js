@@ -164,30 +164,18 @@ export function earcut(r) {
 
 // ---------- how a place builds ----------
 
-// Window frames, doors, shutters and balconies; shop fronts. NL: white
-// frames, doors in dark green, blue, red or black; in the Vosges and the
-// Alps shutters beside the windows, and wooden balconies in the Alps and
-// Tyrol; by the Mediterranean shutters in green, brown and blue; on the
-// Moselle dark beams across the white walls (half-timbering).
-const LOOKS = {
-  nl: { frame: '#f2f0ea', doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#f2f0ea', '#7a5a3a'] },
-  marl: { frame: '#f2f0ea', doors: ['#2f4a3a', '#24395a', '#6b2b26', '#7a5a3a'] },
-  vosges: { frame: '#ece8de', doors: ['#6b4a32', '#3f5f4a', '#5c6b7a'], shutters: ['#5f7f5a', '#7d8fa3', '#8a5a3c', '#b9b29d', '#6d8a99'] },
-  alps: { frame: '#e8e2d4', doors: ['#6b4a32', '#5a3d2a'], shutters: ['#7a5232', '#5f7f5a', '#8b3a2f'], wood: '#7a5232' },
-  flemish: { frame: '#f2f0ea', doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#7a5a3a'] },
-  meuse: { frame: '#e8e4da', doors: ['#4a3a2e', '#2f3a45', '#5a2e2a', '#3f4a3a'] },
-  med: { frame: '#e9e2d3', doors: ['#6b4a32', '#5a3d2a', '#3f5f4a', '#4f6f86'], shutters: ['#5f7f5a', '#7a5232', '#6d8a99', '#8a9a7a', '#a8b6b0'] },
-  tyrol: { frame: '#e8e2d4', doors: ['#6b4a32', '#5a3d2a'], shutters: ['#3f6a3f', '#8b3a2f', '#6b4a32'], wood: '#6b4a30' },
-  mosel: { frame: '#ece8de', doors: ['#4a3a2e', '#2f4a3a', '#6b2b26'], timber: '#4a3426' },
-  tropic: { frame: '#ece8de', doors: ['#6b4a32', '#3f6a5a', '#4f6f86', '#8a3a2f'] },
-  japan: { frame: '#a4a9ad', doors: ['#5a4a3a', '#3f4a52', '#7a6a55'] },
-  dry: { frame: '#f2f0ea', doors: ['#2f4a3a', '#6b2b26', '#24395a', '#7a5a3a'] },
-  america: { frame: '#f2f0ea', doors: ['#2a2a2a', '#6b2b26', '#24395a', '#2f4a3a'] },
-};
-for (const l of Object.values(LOOKS)) for (const k in l) l[k] = Array.isArray(l[k]) ? l[k].map(hex) : hex(l[k]);
-LOOKS.coast = LOOKS.nl;
-// Where farms are built of brick.
-const BRICKS = new Set(['nl', 'coast', 'marl', 'flemish', 'vosges']);
+// A region's colours (looks.js) as [r, g, b], once each: window frames,
+// doors, shutters, a balcony's wood, half-timbering, upper floors, walls,
+// fences, the church.
+const LOOKED = new Map();
+function lookOf(R) {
+  if (!LOOKED.has(R)) {
+    const c = v => (!v ? null : Array.isArray(v) ? v.map(hex) : hex(v)), own = v => (v === 'brick' ? null : hex(v));
+    LOOKED.set(R, { frame: c(R.frame), doors: c(R.doors), shutters: c(R.shutters), wood: c(R.balcony), timber: c(R.timber), upper: c(R.upper),
+      wall: own(R.wall), fence: hex(R.fence), church: R.church && { ...R.church, wall: own(R.church.wall), roof: hex(R.church.roof) } });
+  }
+  return LOOKED.get(R);
+}
 const GLASS = [hex('#2e3c47'), hex('#6f8a9b')]; // low, and high where it shows the sky
 const OFFICE = [hex('#40586a'), hex('#8fa9ba')];
 const LEADED = [hex('#2f3540'), hex('#55606e')];
@@ -211,18 +199,37 @@ const BIG = new Set(['industrial', 'warehouse', 'commercial', 'retail', 'office'
   'sports_hall', 'sports_centre', 'transportation', 'train_station', 'university', 'college', 'supermarket']);
 const FARM = new Set(['barn', 'farm_auxiliary', 'stable', 'cowshed', 'farm']);
 const PITCHED = new Set(['gabled', 'hipped', 'pyramidal', 'gambrel', 'mansard', 'half_hipped', 'saltbox']);
+const CHURCHES = new Set(['church', 'chapel', 'cathedral']);
+// What has a flat roof where the map gives none.
+const FLAT = new Set(['garage', 'garages', 'carport', 'roof']);
+
+// How a house stands where the map says little of it, as its region R
+// builds (looks.js): a roof the map does not give ('') one of the region's
+// shapes, flat on 300 m² or more, and on a garage, a row of garages, a
+// carport or a roof on posts; without a height or floors from the map,
+// the region's floors (one more on 400 m² or more), each 2.9 m, unless it is
+// a shed, a farm, a hall, a block of flats or a church, which keep the
+// bake's. h: as house's. Returns {roof, ht}.
+export function form(R, { len, wid, ht, roof, kind, more = {}, seed }) {
+  const area = len * wid;
+  if (!roof) roof = area < 300 && !FLAT.has(kind) ? pick(R.shapes, seed * 1.7) : 'flat';
+  if (more.h || more.f || BLIND.has(kind) || BIG.has(kind) || FARM.has(kind) || CHURCHES.has(kind) || kind === 'apartments') return { roof, ht };
+  return { roof, ht: (pick(R.floors, seed * 2.9) + (area >= 400 ? 1 : 0)) * 2.9 + 0.7 };
+}
 
 // ---------- houses ----------
 
 // h: {x, y, len, wid, ang, ht, roof, kind, more, z0, wet, wall, roofC, dx, dy, near (m from the route), street ([x, y] toward the
-// nearest street, or null), seed}. ctx: {pen(x, y, kind), detail, style, glass (m: windows up to), fine (m: chimneys and the like up to)}
+// nearest street, or null), seed}. ctx: {pen(x, y, kind), detail, region (looks.js), land (its country's rules), glass (m: windows up
+// to), fine (m: chimneys and the like up to)}
 export function house(ctx, h) {
-  const { x, y, len, wid, ang, roof, kind, more = {}, z0, wet } = h;
+  const { x, y, len, wid, ang, kind, more = {}, z0, wet } = h;
+  const R = ctx.region, { roof, ht } = form(R, h);
   const P = ctx.pen(x, y, 'near'), D = ctx.detail > 0 && h.near < ctx.glass ? ctx.pen(x, y, 'deco') : null;
-  const look = LOOKS[ctx.style] || LOOKS.nl, seed = h.seed;
-  const use = more.use || (kind === 'church' || kind === 'chapel' || kind === 'cathedral' ? 'church' : kind === 'hotel' ? 'hotel' : kind === 'retail' ? 'shop' : '');
-  // A shrine or a temple in Japan is no church: a house of its own.
-  if (use === 'church' && !wet && ctx.style !== 'japan' && (kind === 'church' || kind === 'chapel' || kind === 'cathedral' || len * wid > 150)) {
+  const look = lookOf(R), seed = h.seed;
+  const use = more.use || (CHURCHES.has(kind) ? 'church' : kind === 'hotel' ? 'hotel' : kind === 'retail' ? 'shop' : '');
+  // A shrine or a temple where there are no churches (Japan) is a house of its own.
+  if (use === 'church' && !wet && look.church && (CHURCHES.has(kind) || len * wid > 150)) {
     return church(ctx, h, P, D, look, kind === 'chapel' || len * wid < 150);
   }
   if (kind === 'windmill' && !wet) return mill(ctx, h, P);
@@ -232,18 +239,20 @@ export function house(ctx, h) {
   let wall = h.wall, roofC = h.roofC;
   const fc = colourOf(more.fc), rc = colourOf(more.rc);
   if (fc) wall = fc; else if (WALLS[more.fm]) wall = pick(WALLS[more.fm], seed);
-  else if (FARM.has(kind) && BRICKS.has(ctx.style)) wall = pick(BRICK, seed);
+  else if (FARM.has(kind) && R.brickFarms) wall = pick(BRICK, seed);
   else if (BIG.has(kind) && len * wid > 500) wall = pick([...WALLS.metal, ...WALLS.concrete, wall], seed);
   if (kind === 'greenhouse') wall = roofC = hex('#cfdfe2');
   if (rc) roofC = rc; else if (more.rm === 'thatch') roofC = THATCH; else if (more.rm === 'slate') roofC = SLATE; else if (more.rm === 'metal') roofC = METAL;
   if (wet) { wall = hex(kind === 'houseboat' ? '#6d5a46' : '#e2dfd7'); roofC = hex('#8e8c86'); }
-  // Its roof: pitched or flat, and how high; a thatched one steep, a barn's big.
+  // Its roof: pitched or flat, and how high: at its region's pitch; a
+  // thatched one steep, a barn's big.
   const shape = more.poly && !PITCHED.has(roof) ? 'poly' : wet ? 'flat' : roof === 'hipped' || roof === 'half_hipped' ? 'hipped'
     : roof === 'pyramidal' ? 'pyramid' : PITCHED.has(roof) ? 'gabled' : roof === 'skillion' ? 'skillion' : 'flat';
   const pitched = shape === 'gabled' || shape === 'hipped' || shape === 'pyramid';
-  let rh = pitched ? Math.min(more.rh || 9, wid * (more.rm === 'thatch' ? 0.62 : FARM.has(kind) ? 0.5 : 0.42), FARM.has(kind) ? 9 : 6) : 0;
+  const rise = Math.tan((R.pitch * Math.PI) / 180) / 2;
+  let rh = pitched ? Math.min(more.rh || 9, wid * (more.rm === 'thatch' ? 0.62 : FARM.has(kind) ? 0.5 : rise), FARM.has(kind) ? 9 : 6) : 0;
   if (shape === 'skillion') rh = Math.min(3, wid * 0.2);
-  let wh = h.ht || 6;
+  let wh = ht || 6;
   if (more.h && pitched) wh = Math.max(2.5, wh - rh); // a measured height is to the ridge
   if (FARM.has(kind) && !more.h) wh = Math.min(wh, 4);
   const zb = z0 + 0.3, zt = zb + wh;
@@ -255,10 +264,14 @@ export function house(ctx, h) {
     P.prism(ring, z0, zt, wall, roofC.map(c => c * 0.6 + 80));
   } else {
     ring = [[-len / 2, -wid / 2], [len / 2, -wid / 2], [len / 2, wid / 2], [-len / 2, wid / 2]].map(([u, v]) => at(u, v).slice(0, 2));
-    for (let i = 0; i < 4; i++) P.wall(ring[i], ring[(i + 1) % 4], z0, zt, wall);
+    // Where the region has them, the upper floors of half its houses of
+    // wood over the render below; the gables too.
+    const zu = look.upper && !wet && !BLIND.has(kind) && wh > 5 && hash(seed * 9.1) < 0.5 ? zb + 2.9 : zt;
+    for (let i = 0; i < 4; i++) P.wall(ring[i], ring[(i + 1) % 4], z0, zu, wall);
+    if (zu < zt) { wall = pick(look.upper, seed * 3.7); for (let i = 0; i < 4; i++) P.wall(ring[i], ring[(i + 1) % 4], zu, zt, wall); }
   }
-  // The roof, with eaves at normal and high.
-  const e = ctx.detail > 0 && pitched && !wet ? 0.3 : 0, half = wid / 2, L = len / 2;
+  // The roof, with its region's eaves at normal and high.
+  const e = ctx.detail > 0 && pitched && !wet ? R.eaves : 0, half = wid / 2, L = len / 2;
   const slope = side => { const sl = Math.hypot(half, rh); return [(-sa * rh * side) / sl, (ca * rh * side) / sl, half / sl]; };
   const ze = zt - (e * rh) / Math.max(0.1, half);
   if (shape === 'gabled') {
@@ -318,6 +331,43 @@ export function house(ctx, h) {
   // On the roof, near enough: dormers, a chimney, solar panels.
   if (h.near < ctx.fine && pitched && !FARM.has(kind) && !blind) roofThings(P, D, at,
     { len, wid, half, L, rh, zt, roofC, wall, look, seed, shape, ang, ca, sa, street: h.street, ctx });
+}
+
+// A part of a building as the map has it (a bridge's tower, a church's
+// tower): its ring from z0 to z1, the top rh of that its roof, in the map's
+// colours (fc, rc) else the place's (wall, roofC). Gabled or hipped on four
+// corners, the ridge along the long sides; a pyramid on any other ring, and
+// for a dome or an onion a low one; else flat. One that stands off the
+// ground (under) is closed below.
+const DOMES = new Set(['dome', 'onion', 'round', 'spherical']);
+export function part(P, ring, z0, z1, { roof, rh, fc, rc }, wall, roofC, under) {
+  const r = area(ring) < 0 ? [...ring].reverse() : ring, n = r.length;
+  const box = n === 4 && PITCHED.has(roof) && roof !== 'pyramidal', pyramid = !box && (PITCHED.has(roof) || DOMES.has(roof));
+  const side = (a, b) => Math.hypot(r[b][0] - r[a][0], r[b][1] - r[a][1]);
+  const across = n === 4 ? Math.min(side(0, 1), side(1, 2)) : 2 * Math.sqrt(Math.abs(area(r)) / Math.PI);
+  const h = box || pyramid ? Math.min(rh || across * (DOMES.has(roof) ? 0.25 : 0.42), z1 - z0) : 0, zt = z1 - h;
+  wall = colourOf(fc) || wall;
+  const top = colourOf(rc) || (h ? roofC : roofC.map(c => c * 0.6 + 80));
+  P.prism(r, z0, zt, wall, h ? null : top);
+  if (under) for (const [a, b, c] of earcut(r)) P.face([[...r[c], z0], [...r[b], z0], [...r[a], z0]], wall, [0, 0, -1]);
+  const up = (pts, c) => P.face(pts, c, unit(cross(pts[1].map((v, i) => v - pts[0][i]), pts.at(-1).map((v, i) => v - pts[0][i]))));
+  const at = ([x, y], z) => [x, y, z];
+  if (pyramid) {
+    const tip = [r.reduce((s, p) => s + p[0], 0) / n, r.reduce((s, p) => s + p[1], 0) / n, z1];
+    for (let i = 0; i < n; i++) up([at(r[i], zt), at(r[(i + 1) % n], zt), tip], top);
+  } else if (box) {
+    // The long sides first: a b c d, the ridge from A (by d a) to B (by b c),
+    // short of the ends by half the width where hipped.
+    const [a, b, c, d] = side(0, 1) >= side(1, 2) ? r : [r[1], r[2], r[3], r[0]];
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const m0 = mid(d, a), m1 = mid(b, c), l = Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) || 1;
+    const k = roof === 'hipped' || roof === 'half_hipped' ? Math.min(0.5, across / 2 / l) : 0;
+    const A = at([m0[0] + (m1[0] - m0[0]) * k, m0[1] + (m1[1] - m0[1]) * k], z1), B = at([m1[0] + (m0[0] - m1[0]) * k, m1[1] + (m0[1] - m1[1]) * k], z1);
+    up([at(a, zt), at(b, zt), B, A], top);
+    up([at(c, zt), at(d, zt), A, B], top);
+    up([at(b, zt), at(c, zt), B], k ? top : wall);
+    up([at(d, zt), at(a, zt), A], k ? top : wall);
+  }
 }
 
 // The ridges of a greenhouse, every 3.2 m across it.
@@ -458,7 +508,7 @@ function roofThings(P, D, at, o) {
     P.box(cx, cy, z, 0.55, 0.75, zt + rh + 0.9 - z, o.ang, pick(BRICK, seed * 9));
   }
   // Solar panels on the slope that faces south, at high.
-  if (ctx.detail > 1 && hash(seed * 6.7) < 0.3 && (ctx.style === 'nl' || ctx.style === 'coast' || ctx.style === 'marl')) {
+  if (ctx.detail > 1 && hash(seed * 6.7) < ctx.region.solar) {
     const s = ca >= 0 ? -1 : 1; // the slope whose normal points south (−y): -v side when the across axis points north
     const sl = Math.hypot(half, rh), nn = [(-sa * rh * s) / sl, (ca * rh * s) / sl, half / sl];
     if (nn[1] < 0.1) {
@@ -476,10 +526,8 @@ function church(ctx, h, P, D, look, small) {
   const { x, y, len, wid, ang, z0, more = {}, seed } = h;
   const ca = Math.cos(ang), sa = Math.sin(ang), L = len / 2, half = wid / 2;
   const at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z];
-  const marl = ctx.style === 'marl', mountains = ctx.style === 'alps' || ctx.style === 'vosges' || ctx.style === 'tyrol' || ctx.style === 'med';
-  const stone = ctx.style === 'meuse' ? hex('#b3ab9c') : ctx.style === 'mosel' ? hex('#ece6d8') : ctx.style === 'med' ? hex('#ddcfb0') : null;
-  const wall = more.fc && colourOf(more.fc) || (marl ? hex('#e3d3a0') : stone || (mountains ? hex('#ece6d8') : pick(BRICK, seed)));
-  const roofC = mountains ? SLATE : hex('#4f5560');
+  // Of its region's stone or brick, under its roof (looks.js).
+  const C = look.church, wall = more.fc && colourOf(more.fc) || C.wall || pick(BRICK, seed), roofC = C.roof;
   const measured = more.h && h.ht > 16 ? h.ht : 0;
   const wh = small ? 4.5 : Math.max(7, Math.min(14, wid * 0.65)), rh = Math.min(12, wid * (small ? 0.7 : 0.6));
   const zb = z0 + 0.3, zt = zb + wh;
@@ -504,8 +552,8 @@ function church(ctx, h, P, D, look, small) {
     P.box(tx, ty, z0, t, t, body + 0.3, ang, wall, null);
     // A ledge under the top.
     P.box(tx, ty, top - 0.4, t + 0.4, t + 0.4, 0.4, ang, wall.map(c => c * 0.9));
-    const spire = measured ? measured * 0.4 : body * (hash(seed * 3) < 0.65 || mountains ? 0.85 : 0.35);
-    const sc = hash(seed * 7) < 0.3 && !mountains ? COPPER : SLATE;
+    const spire = measured ? measured * 0.4 : body * (hash(seed * 3) < C.spire ? 0.85 : 0.35);
+    const sc = hash(seed * 7) < C.copper ? COPPER : SLATE;
     if (spire > body * 0.5) {
       // An eight-sided spire from the square top.
       P.cyl(tx, ty, top, top + 1.2, t * 0.71, t * 0.45, 8, sc);
@@ -631,7 +679,7 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
   // Street furniture: near only.
   if (near > ctx.furniture) return;
   switch (kind) {
-    case 'street_lamp': case 'lighting': lamp(D, x, y, z, dir, ctx.style); return;
+    case 'street_lamp': case 'lighting': lamp(D, x, y, z, dir, ctx.land.lamp); return;
     case 'bench': {
       D.box(x, y, z + 0.42, 1.8, 0.45, 0.06, dir, WOOD);
       D.box(x - sa * 0.22, y + ca * 0.22, z + 0.48, 1.8, 0.06, 0.45, dir, WOOD);
@@ -645,7 +693,7 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
       for (const e of [-1.6, 1.6]) D.box(x + ca * e - sa * 0.1, y + sa * e + ca * 0.1, z, 0.06, 1.3, 2.3, dir, g, null);
       D.box(x - sa * 0.1, y + ca * 0.1, z + 2.3, 3.4, 1.5, 0.12, dir, DARK);
       D.box(x + ca * 2.2 + sa * 0.5, y + sa * 2.2 - ca * 0.5, z, 0.08, 0.08, 2.6, dir, STEEL);
-      D.box(x + ca * 2.2 + sa * 0.5, y + sa * 2.2 - ca * 0.5, z + 2.1, 0.5, 0.05, 0.5, dir, ctx.style === 'vosges' || ctx.style === 'alps' ? hex('#2d5d8a') : hex('#e3c23a'));
+      D.box(x + ca * 2.2 + sa * 0.5, y + sa * 2.2 - ca * 0.5, z + 2.1, 0.5, 0.05, 0.5, dir, hex(ctx.land.stop));
       return;
     }
     case 'traffic_signals': {
@@ -671,10 +719,11 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
   }
 }
 
-// A lamp post: grey, 6 m, its head out over the road. Old-fashioned in the Vosges.
-export function lamp(D, x, y, z, dir, style) {
+// A lamp post: grey, 6 m, its head out over the road; or a lantern, as
+// its country has them (looks.js).
+export function lamp(D, x, y, z, dir, kind) {
   const ca = Math.cos(dir), sa = Math.sin(dir);
-  if (style === 'vosges' || style === 'alps') {
+  if (kind === 'lantern') {
     D.cyl(x, y, z, z + 4, 0.09, 0.06, 6, hex('#2f3a35'));
     D.cyl(x, y, z + 4, z + 4.7, 0.3, 0.18, 4, hex('#d8d2b8'), DARK);
     return;
@@ -720,15 +769,15 @@ export function along(ctx, kind, pts, near) {
     case 'vines': D(x0, y0).ribbon(pts, 1.1, ctx.vine || VINE); return; // of the season (scenery.js)
     case 'wall': case 'retaining_wall': {
       if (d > 0) {
-        const c = ctx.style === 'marl' ? hex('#d9c99a') : ctx.style === 'nl' || ctx.style === 'coast' ? pick(BRICK, x0) : STONE;
+        const c = lookOf(ctx.region).wall || pick(BRICK, x0);
         D(x0, y0).band(pts, 0.4, kind === 'wall' ? 1.5 : 1.1, c);
       }
       return;
     }
-    case 'city_wall': P(x0, y0).band(pts, 1.6, 6, ctx.style === 'marl' ? hex('#d9c99a') : hex('#9c6a55'), hex('#8f8a80')); return;
+    case 'city_wall': P(x0, y0).band(pts, 1.6, 6, lookOf(ctx.region).wall || pick(BRICK, x0), hex('#8f8a80')); return;
     case 'fence': {
       if (d > 0) {
-        const Q = D(x0, y0), c = ctx.style === 'alps' || ctx.style === 'vosges' ? WOOD : hex('#4d5a52');
+        const Q = D(x0, y0), c = lookOf(ctx.region).fence;
         Q.ribbon(pts.map(([x, y, z]) => [x, y, z + 0.45]), 0.08, c);
         Q.ribbon(pts.map(([x, y, z]) => [x, y, z + 1.0]), 0.08, c);
         posts(Q, pts, 2.5, 1.1, 0.05, c);
@@ -755,7 +804,8 @@ function posts(Q, pts, every, h, r, c) {
 // A high-voltage line: a lattice pylon at each of its points, wires hung
 // between their arms. A minor line: wooden poles.
 function powerLine(ctx, kind, pts) {
-  const minor = kind === 'minor_line', H = minor ? 9 : 42;
+  // A minor line's poles of wood, or of what its country makes them of (looks.js).
+  const minor = kind === 'minor_line', H = minor ? 9 : 42, pole = ctx.land.wires ? hex(ctx.land.wires) : WOOD;
   const tops = [];
   for (let i = 0; i < pts.length; i++) {
     const [x, y, z] = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
@@ -763,8 +813,8 @@ function powerLine(ctx, kind, pts) {
     const P = ctx.pen(x, y, 'near');
     if (minor) {
       if (ctx.detail === 0) continue;
-      P.cyl(x, y, z, z + H, 0.14, 0.1, 5, WOOD);
-      P.beam([x - across[0] * 0.8, y - across[1] * 0.8, z + H - 0.4], [x + across[0] * 0.8, y + across[1] * 0.8, z + H - 0.4], 0.05, WOOD);
+      P.cyl(x, y, z, z + H, 0.14, 0.1, 5, pole);
+      P.beam([x - across[0] * 0.8, y - across[1] * 0.8, z + H - 0.4], [x + across[0] * 0.8, y + across[1] * 0.8, z + H - 0.4], 0.05, pole);
       tops.push([-0.75, 0.75].map(e => [x + across[0] * e, y + across[1] * e, z + H - 0.3]));
       continue;
     }

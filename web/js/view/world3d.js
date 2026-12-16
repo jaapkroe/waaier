@@ -11,6 +11,7 @@
 // The season, the time of day and the weather (engine/sky.js) are in the
 // colours too, and in a few numbers set once: the sky, the haze, how far
 // one sees, the colour of the light.
+import { country } from '../engine/looks.js';
 import { turn } from '../engine/route.js';
 import { BACK, EX, Grid, KINDS, Pace, TREES, camera, half, hidden, lens, placer, room, sight } from '../engine/scenery.js';
 import { lightOf, shade } from '../engine/sky.js';
@@ -215,7 +216,6 @@ export class World3D {
     this.signs = m.signs;
     this.lane = m.lane;
     this.fog = m.fog;
-    this.style = m.style;
     this.land = m.land;
     this.by = m.by;
     this.bare = new Set(m.bare);
@@ -441,7 +441,7 @@ export class World3D {
       const q = view.project(g.x, g.y, g.z);
       if (!q || q[3] < 2 || q[0] < -100 || q[0] > w + 100 || hidden(ground, cam, g.x, g.y, g.z + 2)) continue;
       items.push({ depth: q[2], fn: () => (g.kind === 'bend' ? bendSign(ctx, q, g.n, g.ele, w) : g.kind === 'town'
-        ? townSign(ctx, q, g.name, this.land || (this.style === 'alps' || this.style === 'vosges' ? 'FR' : 'NL')) : kmPost(ctx, q, g.left, g.grade)) });
+        ? townSign(ctx, q, g.name, this.land) : kmPost(ctx, q, g.left, g.grade)) });
     }
     const yaw = (cam.yaw * 180) / Math.PI;
     const shown = [];
@@ -672,16 +672,10 @@ function bendSign(ctx, [x, y, , k], n, ele, w) {
   fit(ctx, `alt. ${ele} m`, 600, 0.19 * k, bw * 0.86, bx, y - 2.31 * k);
 }
 
-// The name of a town where the road comes in, as the country signs it (by
-// its rim, its field and its letters): white on blue in the Netherlands and
-// Switzerland, black on white with a red rim in France and Belgium, black
-// on yellow in Germany, black on white elsewhere.
-const TOWN_SIGNS = {
-  NL: ['#ffffff', '#1d4f91', '#ffffff'], CH: ['#ffffff', '#1d4f91', '#ffffff'], FR: ['#c8102e', '#ffffff', '#111111', true],
-  BE: ['#c8102e', '#ffffff', '#111111'], DE: ['#111111', '#f2c230', '#111111'],
-};
+// The name of a town where the road comes in, as the country signs it
+// (looks.js's sign: its rim, its field, its letters).
 function townSign(ctx, [x, y, , k], name, land) {
-  const [rim, field, ink, upper] = TOWN_SIGNS[land] || ['#111111', '#ffffff', '#111111'];
+  const [rim, field, ink, upper] = country(land).sign;
   const bw = Math.min(2.4, 0.5 + name.length * 0.13) * k, bh = 0.75 * k, top = y - 2.6 * k;
   ctx.fillStyle = '#9aa0a6';
   for (const e of [-0.3, 0.3]) ctx.fillRect(x + e * bw - 0.03 * k, top + bh, 0.06 * k, 2.6 * k - bh);

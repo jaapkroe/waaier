@@ -213,6 +213,123 @@ def land_class(theme, sub, cls, row):
     return None
 
 
+def frame(lat0, lon0):
+    """Geometry in degrees → metres east and north of (lat0, lon0), as the rest of the bake and the app have it."""
+    kx = M * math.cos(math.radians(lat0))
+    return lambda g: shapely.transform(g, lambda c: np.column_stack(((c[:, 0] - lon0) * kx, (c[:, 1] - lat0) * M)))
+
+
+def close(rows, line, local, m):
+    """The rows within m metres of the route (`line`, in metres; m one for all or one per row), each with its
+    geometry in metres as 'g'. By distance, not by a buffer in degrees: a degree east is cos(lat) shorter than
+    one north, and GEOS loses parts of the buffer of a line that crosses itself (the Haldertoren on the Cauberg)."""
+    if not rows:
+        return []
+    gs = local(np.array([r['geom'] for r in rows], dtype=object))
+    shapely.prepare(line)
+    for r, g in zip(rows, gs):
+        r['g'] = g
+    return [r for r, ok in zip(rows, shapely.dwithin(line, gs, m)) if ok]
+
+
+def largest(g):
+    """A polygon, or the largest of a multipolygon's."""
+    return max(g.geoms, key=lambda q: q.area) if g.geom_type == 'MultiPolygon' else g
+
+
+def mapped_height(b):
+    """The height the map gives a building or a part: measured, else from its floors (3 m each, and the roof); else None."""
+    return b.get('height') or (b['num_floors'] * 3 + 1.5 if b.get('num_floors') else None)
+
+
+def guessed_height(kind, area):
+    """The walls of a building the map gives no height: two floors, a shed one, a church or flats more."""
+    return {'garage': 2.6, 'garages': 2.6, 'shed': 2.6, 'hut': 3, 'roof': 3, 'church': 14, 'apartments': 12}.get(kind, 6.5 if area < 400 else 8)
+
+
+def outline(g, most=24):
+    """A polygon's outline in at most `most` points, as little simplified as that takes; None if it will not go."""
+    for tol in (0.3, 0.6, 1.2, 2.4):
+        ring = list(g.simplify(tol).exterior.coords)[:-1]
+        if 3 <= len(ring) <= most:
+            return ring
+    return None
+
+
+def parts_of(rows, kept, line, local, m):
+    """The building parts to bake: those within m of the route, and every part of a building kept (ids in `kept`),
+    however far it reaches: else a building whose far parts are cut off is left out against its near ones alone,
+    and the far ones are lost with it (a hole where the limit runs through it)."""
+    return close(rows, line, local, np.array([math.inf if r.get('building_id') in kept else m for r in rows]))
+
+
+def with_parts(buildings, parts):
+    """Overture's building parts (OSM's Simple 3D Buildings): a tower, a spire, a bridge's pylon, each from its
+    min_height to its height. A building's parts are kept when one of them has a height or floors: else they tell
+    no more than the building. A kept part without either takes its building's height, else a house's of its size.
+    A building is left out where kept parts cover more than half of it (its own, or another's: a tower mapped as a
+    building and as a part); else it stays beside them (a church whose tower alone is mapped as a part).
+    buildings, parts: rows with 'g' in metres. Returns the buildings kept and the parts,
+    [[[x, y]…], height, min, roof, roof height, facade colour, roof colour]."""
+    byid = {b.get('id'): b for b in buildings}
+    groups = {}
+    for p in parts:
+        groups.setdefault(p.get('building_id'), []).append(p)
+    kept, out = [], []
+    for bid, ps in groups.items():
+        if not any(mapped_height(p) for p in ps):
+            continue
+        b = byid.get(bid)
+        for p in ps:
+            g = largest(p['g'])
+            ring = outline(g)
+            ht = mapped_height(p) or (b and mapped_height(b)) or guessed_height(b and b.get('class'), g.area)
+            low = p.get('min_height') or 0
+            if ring is None or ht <= low:
+                continue
+            kept.append(g)
+            out.append([[[round(x, 1), round(y, 1)] for x, y in ring], round(ht, 1), round(low, 1), p.get('roof_shape') or '',
+                        round(p.get('roof_height') or 0, 1), p.get('facade_color') or '', p.get('roof_color') or ''])
+    tree = shapely.STRtree(kept) if kept else None
+    left = []
+    for b in buildings:
+        g = shapely.make_valid(largest(b['g']))
+        hit = tree.query(g, predicate='intersects') if tree is not None else []
+        if len(hit) and shapely.union_all(shapely.make_valid([kept[i] for i in hit])).intersection(g).area > g.area / 2:
+            continue
+        left.append(b)
+    return left, out
+
+
+def house(b, line):
+    """A building as a house: [x, y, length, width, angle, height, roof, kind, m from the route, more]. Its roof as the
+    map has it, or '' where it has none: the app then takes the place's. `h` in more: the height is measured."""
+    g = largest(b['g'])
+    rect = g.minimum_rotated_rectangle
+    cs = list(rect.exterior.coords)[:4]
+    e1 = (cs[1][0] - cs[0][0], cs[1][1] - cs[0][1])
+    e2 = (cs[2][0] - cs[1][0], cs[2][1] - cs[1][1])
+    l1, l2 = math.hypot(*e1), math.hypot(*e2)
+    ang = math.atan2(e1[1], e1[0]) if l1 >= l2 else math.atan2(e2[1], e2[0])
+    kind = b['class'] or ''
+    ht = mapped_height(b) or guessed_height(kind, g.area)
+    c = rect.centroid
+    extra = {k: v for k, v in (('s', b['subtype']), ('f', b['num_floors']), ('min', b['min_height']), ('fc', b['facade_color']), ('rc', b['roof_color']),
+                                 ('fm', b['facade_material']), ('rm', b['roof_material']), ('rh', b['roof_height'])) if v}
+    if b['height']:
+        extra['h'] = 1
+    name = (b['names'] or {}).get('primary')
+    if name and kind in ('church', 'chapel', 'cathedral', 'windmill', 'castle', 'tower', 'water_tower'):
+        extra['n'] = name[:40]
+    if g.area / max(rect.area, 1e-6) < 0.85:
+        q = g.simplify(0.4)
+        ring = list(q.exterior.coords)[:-1]
+        if 4 <= len(ring) <= 24:
+            extra['poly'] = [[round(x, 1), round(y, 1)] for x, y in ring]
+    return [round(c.x, 1), round(c.y, 1), round(max(l1, l2), 1), round(min(l1, l2), 1), round(ang, 3), round(ht, 1), b['roof_shape'] or '', kind,
+            round(float(line.distance(c)), 1), extra]
+
+
 def route_points(p):
     """A route's points as the app unpacks them (route.js): its latitudes and longitudes."""
     return {'lat': (np.cumsum(p['lat']) / 1e5).tolist(), 'lon': (np.cumsum(p['lon']) / 1e5).tolist()}
@@ -227,16 +344,15 @@ def surface_at(rules, f):
     return None
 
 
-def ways(bbox, wide, line, local, xs, ys):
+def ways(bbox, line, local, xs, ys):
     """The other roads and railways within ROADS m, and the route's own road at each of its points: [class, surface]."""
     roads = []
     mine = []
     rails = []
     every = []
-    for s in read('theme=transportation/type=segment', bbox, ['subtype', 'class', 'subclass', 'geometry', 'road_surface', 'road_flags', 'rail_flags']):
-        if s['subtype'] not in ('road', 'rail') or not s['geom'].intersects(wide):
-            continue
-        g = local(s['geom'])
+    segs = read('theme=transportation/type=segment', bbox, ['subtype', 'class', 'subclass', 'geometry', 'road_surface', 'road_flags', 'rail_flags'])
+    for s in close([s for s in segs if s['subtype'] in ('road', 'rail')], line, local, ROADS):
+        g = s['g']
         if s['subtype'] == 'rail':
             flags = s.get('rail_flags') or s.get('road_flags') or []
             if s['class'] in ('subway',) or any('is_tunnel' in f['values'] and not f['between'] for f in flags):
@@ -312,7 +428,6 @@ def main():
         r = routes[rid]
         lat0, lon0 = r['lat'][0], r['lon'][0]
         kx = M * math.cos(math.radians(lat0))
-        to_xy = lambda lon, lat: ((lon - lon0) * kx, (lat - lat0) * M)
         xs = [(lo - lon0) * kx for lo in r['lon']]
         ys = [(la - lat0) * M for la in r['lat']]
         mg = cfg['margin']
@@ -321,9 +436,8 @@ def main():
         W, H = int((x1 - x0) / CELL), int((y1 - y0) / CELL)
         bbox = (lon0 + x0 / kx, lat0 + y0 / M, lon0 + x1 / kx, lat0 + y1 / M)
         print(rid, f'{W}x{H} cells', bbox, flush=True)
-        line_ll = LineString(list(zip(r['lon'], r['lat'])))
         line = LineString(list(zip(xs, ys)))
-        local = lambda g: shapely.transform(g, lambda c: np.column_stack(((c[:, 0] - lon0) * kx, (c[:, 1] - lat0) * M)))
+        local = frame(lat0, lon0)
         clip = box(*bbox)
 
         # The ground: row 0 is the north edge.
@@ -376,57 +490,33 @@ def main():
         for theme, c, g in layers:
             paint(local(g.intersection(clip)), c)
 
-        buf = lambda m: line_ll.buffer(m / M)
-        near, things, tall = buf(cfg.get('houses', HOUSES)), buf(THINGS), buf(TALL)
+        near = cfg.get('houses', HOUSES)
         # Places: what a building is used as, or what stands on its own.
         pois = []
-        for pl in read('theme=places/type=place', bbox, ['basic_category', 'confidence', 'names', 'geometry']):
+        for pl in close(read('theme=places/type=place', bbox, ['basic_category', 'confidence', 'names', 'geometry']), line, local, near):
             k = poi_kind(pl.get('basic_category'))
-            if not k or (pl['confidence'] or 0) < 0.5 or not pl['geom'].intersects(near):
+            if not k or (pl['confidence'] or 0) < 0.5:
                 continue
-            g = local(pl['geom'])
+            g = pl['g']
             pois.append([round(g.x, 1), round(g.y, 1), k, ((pl['names'] or {}).get('primary') or '')[:40]])
         print('  places', len(pois), flush=True)
         RANK = {'church': 5, 'hotel': 4, 'cafe': 3, 'museum': 2, 'shop': 1, 'monument': 0}
         # Buildings within HOUSES m, as rectangles with a height and a roof;
-        # with their own outline where they are not rectangles.
+        # with their own outline where they are not rectangles. Where their
+        # parts are mapped, those parts (a church's tower, a bridge's pylons).
+        cols = ['height', 'min_height', 'num_floors', 'roof_shape', 'roof_height', 'geometry', 'facade_color', 'roof_color']
+        buildings = close(read('theme=buildings/type=building', bbox, cols + ['id', 'subtype', 'class', 'facade_material', 'roof_material', 'names', 'is_underground']),
+                          line, local, near)
+        parts = parts_of(read('theme=buildings/type=building_part', bbox, cols + ['building_id']), {b['id'] for b in buildings}, line, local, near)
+        # The piers, towers and anchorages of a bridge are no house: the app draws the bridge.
+        buildings = [b for b in buildings if not b.get('is_underground') and b['class'] != 'bridge_structure']
+        buildings, parts = with_parts(buildings, parts)
         houses, shapes = [], []
-        for b in read('theme=buildings/type=building', bbox, ['subtype', 'class', 'height', 'min_height', 'num_floors', 'roof_shape', 'roof_height', 'geometry',
-                                                              'facade_color', 'roof_color', 'facade_material', 'roof_material', 'names', 'is_underground']):
-            g = b['geom']
-            # The piers, towers and anchorages of a bridge are no house: the app draws the bridge.
-            if b.get('is_underground') or b['class'] == 'bridge_structure' or not g.intersects(near):
-                continue
-            g = local(g)
-            if g.geom_type == 'MultiPolygon':
-                g = max(g.geoms, key=lambda q: q.area)
+        for b in buildings:
+            g = largest(b['g'])
             if g.area < 12:
                 continue
-            rect = g.minimum_rotated_rectangle
-            cs = list(rect.exterior.coords)[:4]
-            e1 = (cs[1][0] - cs[0][0], cs[1][1] - cs[0][1])
-            e2 = (cs[2][0] - cs[1][0], cs[2][1] - cs[1][1])
-            l1, l2 = math.hypot(*e1), math.hypot(*e2)
-            ang = math.atan2(e1[1], e1[0]) if l1 >= l2 else math.atan2(e2[1], e2[0])
-            ht = b['height'] or ((b['num_floors'] or 0) * 3 + 1.5 if b['num_floors'] else None)
-            kind = b['class'] or ''
-            if not ht:
-                ht = {'garage': 2.6, 'garages': 2.6, 'shed': 2.6, 'hut': 3, 'roof': 3, 'church': 14, 'apartments': 12}.get(kind, 6.5 if g.area < 400 else 8)
-            roof = b['roof_shape'] or ('gabled' if g.area < 300 and kind not in ('garage', 'garages', 'roof') else 'flat')
-            c = rect.centroid
-            extra = {k: v for k, v in (('s', b['subtype']), ('f', b['num_floors']), ('min', b['min_height']), ('fc', b['facade_color']), ('rc', b['roof_color']),
-                                         ('fm', b['facade_material']), ('rm', b['roof_material']), ('rh', b['roof_height'])) if v}
-            if b['height']:
-                extra['h'] = 1
-            name = (b['names'] or {}).get('primary')
-            if name and kind in ('church', 'chapel', 'cathedral', 'windmill', 'castle', 'tower', 'water_tower'):
-                extra['n'] = name[:40]
-            if g.area / max(rect.area, 1e-6) < 0.85:
-                q = g.simplify(0.4)
-                ring = list(q.exterior.coords)[:-1]
-                if 4 <= len(ring) <= 24:
-                    extra['poly'] = [[round(x, 1), round(y, 1)] for x, y in ring]
-            houses.append([round(c.x, 1), round(c.y, 1), round(max(l1, l2), 1), round(min(l1, l2), 1), round(ang, 3), round(ht, 1), roof, kind, round(float(line.distance(c)), 1), extra])
+            houses.append(house(b, line))
             shapes.append(g)
         # Each place in (or by) its building: the building is a café, a shop...
         tree = shapely.STRtree(shapes) if shapes else None
@@ -443,39 +533,23 @@ def main():
                 if name and k in ('cafe', 'hotel', 'church', 'museum'):
                     ex['n'] = name
         pois = free
-        # Parts of buildings: towers and spires (a church's tower, mapped apart).
-        parts = []
-        for b in read('theme=buildings/type=building_part', bbox, ['height', 'min_height', 'roof_shape', 'roof_height', 'geometry', 'facade_color', 'roof_color']):
-            g = b['geom']
-            if not g.intersects(near) or not b['height']:
-                continue
-            g = local(g)
-            if g.geom_type == 'MultiPolygon':
-                g = max(g.geoms, key=lambda q: q.area)
-            ring = list(g.simplify(0.3).exterior.coords)[:-1]
-            if len(ring) > 24:
-                continue
-            parts.append([[[round(x, 1), round(y, 1)] for x, y in ring], b['height'], b['min_height'] or 0, b['roof_shape'] or '', b['roof_height'] or 0, b['facade_color'] or '', b['roof_color'] or ''])
         print('  parts', len(parts), 'free places', len(pois), flush=True)
         print('  houses', len(houses), flush=True)
 
         # Single trees, tree rows; street furniture, towers and pylons; hedges,
         # walls, fences, guard rails, power lines and lifts; ditches and streams.
         trees, lines, points, streams = [], [], [], []
-        for row in read('theme=base/type=land', bbox, ['subtype', 'class', 'geometry']):
-            if row['subtype'] != 'tree' or not row['geom'].intersects(near):
-                continue
-            g = local(row['geom'])
+        for row in close([r for r in read('theme=base/type=land', bbox, ['subtype', 'class', 'geometry']) if r['subtype'] == 'tree'], line, local, near):
+            g = row['g']
             if g.geom_type == 'Point':
                 trees.append([round(g.x, 1), round(g.y, 1)])
             elif g.geom_type == 'LineString':
                 for k in np.arange(0, g.length, 7):
                     p = g.interpolate(k)
                     trees.append([round(p.x, 1), round(p.y, 1)])
-        for row in read('theme=base/type=infrastructure', bbox, ['subtype', 'class', 'geometry', 'height', 'source_tags']):
-            g, k = row['geom'], row['class']
-            if not g.intersects(tall if k in TALLS else things):
-                continue
+        infra = read('theme=base/type=infrastructure', bbox, ['subtype', 'class', 'geometry', 'height', 'source_tags'])
+        for row in close(infra, line, local, np.array([TALL if r['class'] in TALLS else THINGS for r in infra])):
+            g, k = row['g'], row['class']
             if row['subtype'] == 'tower' and k not in POINTS:
                 k = 'tower'
             tags = dict(row.get('source_tags') or [])
@@ -493,19 +567,17 @@ def main():
             if k == 'tower' and tags.get('tower:type') in ('bell_tower', 'communication', 'observation', 'cooling', 'lighting', 'defensive', 'watchtower'):
                 k = {'communication': 'communication_tower', 'watchtower': 'observation'}.get(tags['tower:type'], tags['tower:type'])
             if g.geom_type == 'Point' and (k in POINTS or k in ('tower', 'wind_turbine', 'statue')):
-                p = local(g)
+                p = g
                 h = row.get('height') or num(tags.get('height'))
                 points.append([k, round(p.x, 1), round(p.y, 1)] + ([round(h, 1)] if h else [0] if more else []) + more)
             elif g.geom_type == 'LineString' and k in LINES:
-                lines.append([k, [[round(x, 1), round(y, 1)] for x, y in local(g).coords]])
+                lines.append([k, [[round(x, 1), round(y, 1)] for x, y in g.coords]])
             elif g.geom_type.endswith('Polygon') and (k in POINTS or k == 'tower'):
-                p = local(g).centroid
+                p = g.centroid
                 points.append([k, round(p.x, 1), round(p.y, 1)] + ([round(row['height'], 1)] if row.get('height') else []))
-        for row in read('theme=base/type=water', bbox, ['subtype', 'class', 'geometry']):
-            g = row['geom']
-            if g.geom_type != 'LineString' or not g.intersects(things):
-                continue
-            streams.append([row['class'] or row['subtype'] or '', [[round(x, 1), round(y, 1)] for x, y in local(g).coords]])
+        water = [r for r in read('theme=base/type=water', bbox, ['subtype', 'class', 'geometry']) if r['geom'].geom_type == 'LineString']
+        for row in close(water, line, local, THINGS):
+            streams.append([row['class'] or row['subtype'] or '', [[round(x, 1), round(y, 1)] for x, y in row['g'].coords]])
         # Towns and villages: their names, for the sign where the road comes in.
         towns = []
         for row in read('theme=divisions/type=division', bbox, ['subtype', 'class', 'names', 'geometry']):
@@ -518,7 +590,7 @@ def main():
         print('  points', len(points), 'streams', len(streams), 'towns', len(towns), flush=True)
         print('  trees', len(trees), 'lines', len(lines), flush=True)
 
-        roads, rails, own = ways(bbox, buf(ROADS), line, local, xs, ys)
+        roads, rails, own = ways(bbox, line, local, xs, ys)
         print('  roads', len(roads), 'rails', len(rails), flush=True)
 
         far = None

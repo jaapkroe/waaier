@@ -8,10 +8,10 @@
 // and coarse away from it, once, instead of anew for every frame: tiles of
 // 160 m, of 10 m cells near the road and of 80 m ones far from it. A tile
 // hangs a skirt from its edges, so no gap shows where it meets a coarser one.
-import { keepsLeft } from './lands.js';
+import { PATH, country, region } from './looks.js';
 import { at, turn } from './route.js';
 import { lightOf, seasonal, shade } from './sky.js';
-import { DETAIL, Pen, along, house, lamp, thing } from './things.js';
+import { DETAIL, Pen, along, house, lamp, part, thing } from './things.js';
 
 const M = 111195.08;  // m to a degree of latitude, as the bake has it
 export const EX = 1.25; // heights are drawn this much bigger: slopes look flat on a screen
@@ -40,6 +40,10 @@ const GROVE = 400;
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear' };
 
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
+// The classes by the names looks.js gives them.
+const CLASS = { grass: GRASS, farm: FARM, meadow: MEADOW, forest: FOREST, heath: HEATH, sand: SAND, rock: ROCK, town: TOWN, wet: WET, orchard: ORCHARD,
+  paved: PAVED, park: PARK, scrub: SCRUB, vineyard: VINEYARD };
+export const CLASSES = Object.keys(CLASS);
 
 const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -122,13 +126,15 @@ const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // The colours of a season at a latitude, over summer's: as much as the place
 // has seasons (sky.js's seasonal); in the mountains the woods are mostly fir,
-// and stay green. place: a style's own summer ground and leaves (STYLE); its
-// own leaves keep them all year, as the holm oaks, olives and cypresses of
-// the south do. bare: the kinds of tree without leaves now; vine: the
+// and stay green. place: a region's own summer ground and leaves (looks.js);
+// its own leaves keep them all year, as the holm oaks, olives and cypresses
+// of the south do. bare: the kinds of tree without leaves now; vine: the
 // colour of the vines' rows.
 export function seasonColours(season, lat, hill = false, place = {}) {
   const s = SEASON[season], k = s ? seasonal(lat) : 0;
-  const base = { ...GROUND, ...place.ground }, ground = { ...base }, leaf = {};
+  const base = { ...GROUND }, leaf = {};
+  for (const [c, v] of Object.entries(place.ground || {})) base[CLASS[c]] = [hex(v[0]), hex(v[1]), v[2]];
+  const ground = { ...base };
   for (const [c, v] of Object.entries(s?.ground || {})) {
     const t = k * (hill && +c === FOREST ? 0.3 : 1);
     ground[c] = [blend(base[c][0], v[0], t), blend(base[c][1], v[1], t), base[c][2]];
@@ -138,75 +144,6 @@ export function seasonColours(season, lat, hill = false, place = {}) {
   return { ground, fields, leaf, bare: new Set(season === 'winter' && k > 0.5 ? BARE.filter(x => !place.leaf?.[x]) : []), vine: hex((k > 0.5 && s?.vine) || VINE) };
 }
 
-// How a place looks: walls, roofs, the road and paths, the road's cobbles
-// and gravel; `hill`: a mountain road (grey paths, stone walls where the
-// land falls away); `rail`: a steel guard rail there instead, of this
-// colour; `mid`: the colour of the line down the middle, where it is not
-// white; `leaf`: the colours of its trees, where they differ.
-const STYLE = {
-  nl: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: '#c65d49', road: '#7d8188', verge: '#d9dfcf',
-    cobble: '#9a6552' },
-  marl: { walls: ['#e6d5a2', '#dccb93', '#efe3bd', '#d9c48a', '#c7876a'], roofs: ['#4f5560', '#5a5c66', '#6b4f44'], path: '#c65d49', road: '#7a7e86', verge: '#d9dfcf',
-    cobble: '#9a6552' },
-  alps: { walls: ['#efe8da', '#e5dccb', '#d9cbb2', '#f4efe4', '#c9b79a'], roofs: ['#5e6066', '#6c6e75', '#80664f'], path: '#8a8d93', road: '#7c7f86', verge: '#b9b2a2',
-    hill: true },
-  // Rendered walls in pale colours, roofs of red-brown tiles.
-  vosges: { walls: ['#eee5d3', '#e7d6bb', '#f3ecdc', '#dcc7a6', '#e6d3c3'], roofs: ['#9b4b36', '#8a4232', '#6f5a51', '#5e6066'], path: '#8a8d93',
-    road: '#7c7f86', verge: '#b9b2a2', hill: true },
-  // Dutch, by the sea: its scrub is dune grass and buckthorn, not heather in
-  // bloom; its bare ground sand, not rock.
-  coast: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: '#c65d49', road: '#7d8188', verge: '#d9dfcf',
-    cobble: '#9a6552', ground: { [HEATH]: ['#a9b489', '#bcc095', 1], [SCRUB]: ['#a3ad80', '#b4b98e', 1], [ROCK]: ['#d3caa9', '#ddd5b8', 1] } },
-  // Flanders and the north of France: dark red brick, roofs of red pantiles
-  // and grey slate, setts of grey-brown stone.
-  flemish: { walls: ['#8f4a3a', '#9c5442', '#7d4235', '#a8614c', '#e4ddcf'], roofs: ['#a4482f', '#5a5c66', '#8d3f2c', '#4a4d57'], path: '#a65a48', road: '#7d8188',
-    verge: '#d6dccb', cobble: '#7f786c' },
-  // The Meuse in Wallonia: grey limestone and sandstone, blue-grey slate.
-  meuse: { walls: ['#b9b2a4', '#a8a194', '#c7bfae', '#9d968a', '#e2dbcc'], roofs: ['#4b5058', '#555a63', '#43474f'], path: '#a65a48', road: '#7a7e86',
-    verge: '#d3d9c8', cobble: '#7f786c' },
-  // The Mediterranean (Provence, Mallorca, Tuscany, Asturias): stone and
-  // render in ochre and cream, roofs of terracotta; pale limestone, dark
-  // holm oaks and pines, cypresses, grey-green olives; roads of white gravel.
-  med: { walls: ['#e8d9b8', '#d9c39a', '#cdb48a', '#efe4cc', '#c9a77c'], roofs: ['#b8653f', '#a85a38', '#c47a4f', '#9b5236'], path: '#8a8d93', road: '#7c7f86',
-    verge: '#cfc7a9', cobble: '#8c8478', gravel: '#ddd3bd', hill: true, rail: '#a3aaae',
-    ground: { [ROCK]: ['#d8d2c4', '#e6e1d5', 1], [SCRUB]: ['#9da36c', '#b0ad80', 1], [SAND]: ['#e6d9b4', '#e6d9b4', 0] },
-    leaf: { broad: ['#4d7443', '#577d4b', '#46693d'], pine: ['#4a6e45', '#557a4c'], poplar: ['#2f5236', '#365a3c'], fruit: ['#8a9a6c', '#97a678'] } },
-  // The Alps of Tyrol, Switzerland and Slovenia, and the Black Forest: white
-  // render below and dark wood above, wide roofs of grey and brown, wooden
-  // balconies; cobbles of grey stone.
-  tyrol: { walls: ['#f1ece2', '#e9e2d4', '#8a6448', '#f4f0e8', '#7a5638'], roofs: ['#5b5e66', '#6e5546', '#4f5259', '#7b5a43'], path: '#8a8d93', road: '#7c7f86',
-    verge: '#b7b3a0', cobble: '#88847c', hill: true },
-  // The Moselle: half-timbered houses, white between dark beams, roofs of
-  // slate; vineyards on the slopes.
-  mosel: { walls: ['#f0ebe0', '#e8dfcc', '#e3d6bf', '#d9c9ad', '#c8b8a0'], roofs: ['#3f444c', '#474c55', '#3a3e45'], path: '#a65a48', road: '#7d8188',
-    verge: '#d3d9c8', cobble: '#7f786c', timber: true },
-  // The tropics (Rio, Kigali, Bogotá): render in pale colours, roofs of
-  // terracotta and grey iron; dark green woods all year, red earth.
-  tropic: { walls: ['#efe6cf', '#e8d3a8', '#d9e2d4', '#f0d9c9', '#cfdbe0'], roofs: ['#b4603c', '#a35538', '#8e959a', '#7d858b'], path: '#8a8d93',
-    road: '#7a7d84', verge: '#b8c49a', cobble: '#7d776c', gravel: '#c49a78', hill: true, rail: '#a3aaae', mid: '#e5b532',
-    ground: { [GRASS]: ['#8fc06a', '#a2cc78', 0.6], [MEADOW]: ['#8fc06a', '#a2cc78', 0.6], [FOREST]: ['#3e7a42', '#4b884a', 1], [SAND]: ['#c89c7e', '#d2aa8c', 1],
-      [SCRUB]: ['#76a05a', '#88ad66', 1] },
-    leaf: { broad: ['#3f7a3c', '#4a8743', '#36703a', '#55904a'], bush: ['#3f733b', '#4b8043', '#56894a'] } },
-  // Japan: walls of white and grey siding and dark wood, roofs of grey-blue
-  // tiles and brown iron; woods of cedar; black lava up the Fuji.
-  japan: { walls: ['#ece9e2', '#d2cec6', '#bcb3a3', '#8a7460', '#e4e0d6'], roofs: ['#3e4652', '#4b5563', '#5a4a42', '#2f3640', '#6d4a3a'], path: '#8a8d93',
-    road: '#7a7d84', verge: '#bfc4a8', cobble: '#88847c', hill: true, rail: '#e4e6e2', mid: '#e8892e',
-    ground: { [ROCK]: ['#5e5752', '#70675f', 1] } },
-  // The dry hills of the New World (South Australia, Otago, California):
-  // golden grass and tussock, grey-green gum trees, weatherboard and
-  // sandstone under roofs of iron.
-  dry: { walls: ['#ece5d4', '#dccaa8', '#b9684f', '#f2eee4', '#c9b08a'], roofs: ['#8f969c', '#a3aaae', '#6e7a72', '#7b3f34', '#5b6266'], path: '#8a8d93',
-    road: '#7a7d83', verge: '#cdbf94', cobble: '#88847c', gravel: '#cdb98f', hill: true, rail: '#a3aaae',
-    ground: { [GRASS]: ['#c4b57a', '#d3c48c', 0.6], [MEADOW]: ['#c4b57a', '#d3c48c', 0.6], [SCRUB]: ['#8f9466', '#a5a274', 1], [FOREST]: ['#5c7a50', '#6c8657', 1],
-      [HEATH]: ['#a99c6c', '#b8aa7a', 1] },
-    leaf: { broad: ['#6f8460', '#7a8c68', '#66795a', '#839270'], pine: ['#3f5f45', '#4a6a4c'], bush: ['#6f7d55', '#7b8760', '#66744f'] } },
-  // A North American city (Montréal): red-brown brick and grey stone, flat
-  // roofs of tar; maples, oaks and some pines on the hill.
-  america: { walls: ['#9a4f3c', '#a85c45', '#8a4636', '#c8bfae', '#b8ad9c'], roofs: ['#4a4d55', '#3f4249', '#5a5c66', '#6b4f44'], path: '#8c8f94', road: '#7b7e85',
-    verge: '#d2d8c6', cobble: '#88847c', mid: '#e5b532' },
-};
-for (const s of Object.values(STYLE)) for (const k in s.ground || {}) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
-export const STYLES = Object.keys(STYLE);
 
 // ---------- the packed data ----------
 
@@ -293,22 +230,21 @@ class Many {
 
 // ---------- the road ----------
 
-// Mountains: grey roads, no red cycle paths; walls where the land falls away.
-const MOUNTAINS = new Set(Object.keys(STYLE).filter(k => STYLE[k].hill));
-
-// How wide a road of its class is, how it is marked, and, where the map
-// says it is of setts or gravel, its colour then (roadOf, sideOf).
-function classOf([k, surf], style) {
-  const S = STYLE[style], hill = MOUNTAINS.has(style);
+// How wide a road of its class is, how it is marked (mid: the country's
+// line down the middle, 'path' a path's), and, where the map says it is of
+// setts or gravel, its colour then (roadOf, sideOf). S: the region
+// (looks.js); in a hill land grey roads, no red cycle paths.
+function classOf([k, surf], S) {
+  const hill = S.hill;
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass/.test(surf);
   // Setts, cobbles and clinkers, and a road of gravel: their own colour, no lines.
   if (k !== 'track' && (surf === 'paving_stones' || (loose && k !== 'path' && k !== 'footway'))) {
-    const q = classOf([k, null], style);
-    return { ...q, colour: surf === 'paving_stones' ? S.cobble || '#7f786c' : S.gravel || '#c9b48a', mid: false, edge: false };
+    const q = classOf([k, null], S);
+    return { ...q, colour: surf === 'paving_stones' ? S.cobble : S.gravel, mid: false, edge: false };
   }
-  if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mid: true, edge: false };
+  if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mid: 'path', edge: false };
   if (k === 'pedestrian') return { w: 4, colour: S.road, mid: false, edge: false };
-  if (k === 'track') return { w: 3, colour: surf === 'paving_stones' ? S.cobble || '#7f786c' : loose ? S.gravel || '#bfa983' : '#8b8e93', mid: false, edge: false };
+  if (k === 'track') return { w: 3, colour: surf === 'paving_stones' ? S.cobble : loose ? S.gravel : '#8b8e93', mid: false, edge: false };
   if (k === 'primary' || k === 'trunk') return { w: 7, colour: S.road, mid: true, edge: true };
   if (k === 'secondary') return { w: 6.4, colour: S.road, mid: true, edge: true };
   if (k === 'tertiary') return { w: 5.8, colour: S.road, mid: true, edge: true };
@@ -322,22 +258,22 @@ function classOf([k, surf], style) {
 // rides: setts and clinkers in the place's colour (red-brown in the Low
 // Countries, grey stone in the mountains), red ones on a cycle path; gravel
 // and dirt. Without lines.
-const LOOSE = { gravel: '#bfa983', dirt: '#a8916d', unpaved: '#b29c7a' };
-function roadOf([k], style, kind) {
-  const q = classOf([k, null], style), S = STYLE[style], hill = MOUNTAINS.has(style);
-  if (kind === 'paving_stones') return { ...q, colour: q.colour === S.path && !hill ? S.path : S.cobble || (hill ? '#8f8b84' : '#957263'), mid: false, edge: false };
-  return LOOSE[kind] ? { ...q, colour: (kind === 'gravel' && S.gravel) || LOOSE[kind], mid: false, edge: false } : q;
+const LOOSE = { dirt: '#a8916d', unpaved: '#b29c7a' };
+function roadOf([k], S, kind) {
+  const q = classOf([k, null], S);
+  if (kind === 'paving_stones') return { ...q, colour: q.colour === S.path && !S.hill ? S.path : S.cobble, mid: false, edge: false };
+  return kind === 'gravel' || LOOSE[kind] ? { ...q, colour: kind === 'gravel' ? S.gravel : LOOSE[kind], mid: false, edge: false } : q;
 }
 
 // The roads and paths beside it: narrower, and a pavement is no red cycle path.
-function sideOf([k, surf], style) {
-  const S = STYLE[style], hill = MOUNTAINS.has(style);
+function sideOf([k, surf], S) {
+  const hill = S.hill;
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass|sand/.test(surf);
   if (k === 'cycleway') return { w: 2.4, colour: hill ? S.road : S.path };
   if (k === 'footway' || k === 'pedestrian' || k === 'steps' || k === 'sidewalk') return { w: 1.6, colour: '#cbc5b9' };
   if (k === 'path' || k === 'bridleway') return { w: hill ? 1 : 1.4, colour: hill ? '#aaa684' : loose || !surf ? '#c8b48d' : '#cbc5b9' };
   if (k === 'track') return { w: 2.6, colour: hill ? '#aaa684' : loose || !surf ? '#bba57f' : '#8b8e93' };
-  return classOf([k, surf], style);
+  return classOf([k, surf], S);
 }
 
 // The hairpins of a climb: where the road turns more than 130° within 60 m.
@@ -829,8 +765,8 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   const t0 = Date.now();
   // How far it is: step(stage) as each of STAGES begins.
   const phase = stage => step?.(stage);
-  const style = world.style || 'nl';
-  const S = STYLE[style], hill = MOUNTAINS.has(style);
+  // How its region looks and its country marks its roads (looks.js).
+  const style = world.style || 'nl', S = region(style), C = country(world.land), hill = S.hill;
   const day = lightOf(sky || { ...SUMMER, lat: world.lat0 }), lit = shade(day);
   const now = seasonColours(sky?.season || 'summer', sky?.lat ?? world.lat0, hill, S);
   const own = now.ground;
@@ -841,9 +777,9 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   const rained = (c, k = 0.68) => (day.wet ? c.map(v => v * (1 - (1 - k) * day.wet)) : c);
   // Which signs stand along it: the numbered hairpins of the Alpe ('bends'),
   // a post every kilometre of a climb ('km').
-  const signsOf = new Set((world.signs ?? (style === 'alps' ? 'bends km' : '')).split(' '));
+  const signsOf = new Set((world.signs || '').split(' '));
   // The side of the road the riders keep to, as its country drives: 1 right, -1 left.
-  const riding = keepsLeft(world.land) ? -1 : 1;
+  const riding = C.left ? -1 : 1;
   const { near, cls, far } = world;
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
 
@@ -857,7 +793,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   const surface = surfaces(world, route);
   for (const d of ds) {
     const own = world.own?.[Math.min(world.own.length - 1, Math.round(d / route.step))] || [];
-    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), q: roadOf(own, style, surface.find(([a, b]) => d >= a && d < b)?.[2]) });
+    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), q: roadOf(own, S, surface.find(([a, b]) => d >= a && d < b)?.[2]) });
   }
   // The road's samples in buckets of 25 m, to find the nearest quickly.
   const BUCKET = 25;
@@ -923,7 +859,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   const lanes = [new Map(), new Map()];
   for (const [k, surf, pts, bridge] of world.roads || []) {
     if (bridge !== 1) continue;
-    const hw = sideOf([k, surf], style).w / 2;
+    const hw = sideOf([k, surf], S).w / 2;
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0), dir = Math.atan2(x1 - x0, y1 - y0);
       for (let t = 0; t <= l; t += 2) {
@@ -1115,8 +1051,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       let k = cls.nearest(x + a * foot + wx, y + b * foot + wy);
       if (k < 0) { outside++; k = z <= 0 ? SEA : z > 1950 ? MEADOW : FOREST; }
-      if ((k === HEATH || k === SCRUB) && hill) k = MEADOW; // mountain scrub and pasture, not heather
-      if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB) wild++;
+      if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB || (k === HEATH && hill)) wild++;
       if (wet(k)) water++;
       paint(acc, k, k === FARM ? n70 : n25, 1 / 9, own, now.fields);
     }
@@ -1213,18 +1148,32 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   const asphaltOf = new Map();
   const tone = c => { if (!asphaltOf.has(c)) asphaltOf.set(c, rained(hex(c).map(v => v * sun))); return asphaltOf.get(c); };
   const verge = rained(hex(S.verge).map(v => v * sun), 0.85);
-  const white = rained([255, 255, 255].map(v => v * Math.min(1, sun)), 0.9);
-  const centre = S.mid ? rained(hex(S.mid).map(v => v * Math.min(1, sun)), 0.9) : white;
+  // The lines as its country paints them: down the middle (two, side by
+  // side, where it has a double one; a path's as paths have it), along the
+  // edges. midOf(q): the line down the middle of a section, or null.
+  const lineOf = c => rained(hex(c).map(v => v * Math.min(1, sun)), 0.9);
+  const marks = ({ c, dash, double }) => ({ c: lineOf(c), dash, at: double ? [[-0.17, -0.07], [0.07, 0.17]] : [[-0.06, 0.06]] });
+  const roadMid = marks(C.mid), pathMid = marks(PATH), edgeLine = lineOf(C.edge);
+  const midOf = q => (q.mid === 'path' ? pathMid : q.mid ? roadMid : null);
+  // Where a zebra crosses it (drawn with the things, below): the line down
+  // the middle stops 2.5 m either side. zebra[n]: one at sample n.
+  const zebra = new Uint8Array(road.length), zebras = [];
+  for (const [kind, x, y] of detail > 0 ? world.points || [] : []) {
+    const hit = kind === 'crossing' && near.inside(x, y) ? nearRoad(x, y, 30) : { n: -1 }, p = road[hit.n];
+    if (p && hit.d <= p.q.w / 2 && p.q.w >= 5 && !deck[hit.n]) { zebra[hit.n] = 1; zebras.push(p.d); }
+  }
+  const atZebra = (a, b) => zebras.some(d => a < d + 2.5 && b > d - 2.5);
   // Its cross-sections: every 2.5 m in a bend, further apart where it runs
-  // straight and even, as long as no point between strays more than 3 cm.
+  // straight and even, as long as no point between strays more than 3 cm;
+  // and on either side of a zebra.
   const keep = [0];
-  const same = (p, q) => p.q.w === q.q.w && p.q.colour === q.q.colour && p.q.edge === q.q.edge;
+  const same = (p, q) => p.q.w === q.q.w && p.q.colour === q.q.colour && p.q.edge === q.q.edge && p.q.mid === q.q.mid;
   const stray = (a, c, p) => {
     const t = (p.d - a.d) / (c.d - a.d), dx = c.x - a.x, dy = c.y - a.y, l = Math.hypot(dx, dy) || 1;
     return Math.max(Math.abs(((p.x - a.x) * dy - (p.y - a.y) * dx) / l), Math.abs(a.z + (c.z - a.z) * t - p.z), Math.abs(wrap(c.dir - p.dir)) * 4);
   };
   for (let a = 0, b = 1; b < road.length - 1; b++) {
-    let ok = road[b + 1].d - road[a].d <= 20 && same(road[a], road[b + 1]);
+    let ok = road[b + 1].d - road[a].d <= 20 && same(road[a], road[b + 1]) && !zebra[b - 1] && !zebra[b] && !zebra[b + 1];
     for (let i = a + 1; ok && i <= b; i++) ok = stray(road[a], road[b + 1], road[i]) < 0.03;
     if (!ok) { keep.push(b); a = b; }
   }
@@ -1235,7 +1184,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   // Water beside the road, 1 m off its verge: a bridge, or a quay.
   const wetBy = (p, e) => wet(cls.nearest(...across(p, e * (p.q.w / 2 + 1.45))));
   const CONCRETE = hex('#bdbab2'), DECK = hex('#a9a7a0').map(v => v * sun), RAIL = hex('#9aa3a8');
-  const railColour = S.rail && hex(S.rail);
+  const railColour = C.rail !== 'wall' && hex(C.rail);
   // The bank under each edge of the road, down to the ground: where the land
   // falls away, and above all in a hairpin, where the ground between the two
   // legs stays under the lower one. From below, a road above is a slope of
@@ -1306,25 +1255,28 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
       const v = pts.map(([x, y, z], i) => { const c = i < 2 ? p.c : q.c; grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2]); });
       m.quad(v[0], v[1], v[2], v[3]);
     }
-    if (B.q.edge) { strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, white); strip(mk, wa - 0.3, wa - 0.18, wb - 0.3, wb - 0.18, white); }
+    if (B.q.edge) { strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, edgeLine); strip(mk, wa - 0.3, wa - 0.18, wb - 0.3, wb - 0.18, edgeLine); }
+    // A line down the middle that runs on (the dashes: below).
+    const mid = midOf(B.q);
+    if (mid && !mid.dash && !atZebra(A.d + 0.01, B.d - 0.01)) for (const [o0, o1] of mid.at) strip(mk, o0, o1, o0, o1, mid.c);
     // Where the ground falls away beside a mountain road with edge lines (a
     // lane over the meadows has none), but not inside a hairpin: a low stone
-    // wall, or the style's steel guard rail on posts. A bridge has its
-    // parapets in every style (below).
+    // wall, or the country's steel guard rail on posts. A bridge has its
+    // parapets in every place (below).
     if (hill && !deck[keep[n]]) {
       const bend = turn(at(route, Math.max(0, A.d - 8)).dir, at(route, Math.min(route.total, A.d + 8)).dir);
       for (const e of [-1, 1]) {
         if (!A.q.edge || (Math.abs(bend) > 25 && Math.sign(bend) === e)) continue;
         const [gx, gy] = side(A, e * (wa + 4));
         if (L.at(gx, gy) >= A.z - 1.2) continue;
-        const stone = S.rail ? railColour : hex(Math.floor(A.d / 4) % 2 ? '#a9a398' : '#b3ada1');
+        const stone = railColour || hex(Math.floor(A.d / 4) % 2 ? '#a9a398' : '#b3ada1');
         const w0 = e * (wa + 0.5), w1 = e * (wa + 0.9), v0 = e * (wb + 0.5), v1 = e * (wb + 0.9);
         const face = (o0, o1, p0, p1, z0, z1, k, P = A, Q = B) => {
           const pts = [side(P, o0, z0), side(P, o1, z1), side(Q, p1, z1), side(Q, p0, z0)];
           const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, stone[0] * k, stone[1] * k, stone[2] * k); });
           m.quad(v[0], v[1], v[2], v[3]);
         };
-        if (S.rail) {
+        if (railColour) {
           face(w0, w0, v0, v0, 0.45, 0.75, 1); // the rail
           // A post every 4 m, across the road, so it shows as one looks along it.
           for (let d = Math.ceil(A.d / 4) * 4; d < B.d; d += 4) {
@@ -1415,7 +1367,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     const offs = [];
     for (const [k, surf, pts, bridge] of world.roads || []) {
       if (!bridge || /cycleway|footway|path|bridleway|steps|pedestrian/.test(k)) continue;
-      const hw = sideOf([k, surf], style).w / 2;
+      const hw = sideOf([k, surf], S).w / 2;
       for (const [x, y] of pts) {
         const hit = nearRoad(x, y, 40);
         if (hit.n < n0 || hit.n > n1) continue;
@@ -1464,19 +1416,22 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     }
   }
 
-  // The dashes down the middle: 3 m of every 12.
+  // The dashes down the middle: `on` m of every `every`, as the country (or a path) has them.
   for (let n = 0; n < road.length; n++) {
-    const A = road[n];
-    if (!A.q.mid || twice[n] || A.d % 12 >= ROAD_STEP - 1e-6 || n + 1 >= road.length) continue;
-    const B = road[Math.min(road.length - 1, n + 1)], C = road[Math.min(road.length - 1, n + 2)];
-    const E = { ...B, x: B.x + (C.x - B.x) * 0.2, y: B.y + (C.y - B.y) * 0.2, z: B.z + (C.z - B.z) * 0.2 };
+    const A = road[n], mid = midOf(A.q), [on, every] = mid?.dash || [0, 0];
+    if (!on || twice[n] || A.d % every >= ROAD_STEP - 1e-6 || n + 1 >= road.length || atZebra(A.d, A.d + on)) continue;
+    // Its end, between the samples it falls between.
+    const k = Math.min(road.length - 2, n + Math.floor(on / ROAD_STEP)), B = road[k], C2 = road[k + 1], f = Math.min(1, (on - (B.d - A.d)) / ROAD_STEP);
+    const E = { ...B, x: B.x + (C2.x - B.x) * f, y: B.y + (C2.y - B.y) * f, z: B.z + (C2.z - B.z) * f };
     const b = blockAt((A.x + E.x) / 2, (A.y + E.y) / 2);
     const mk = meshOf(b, 'mark');
-    const v = [[A, -0.06], [E, -0.06], [E, 0.06], [A, 0.06]].map(([p, o]) => {
-      const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o; grow(b, x, y, p.z);
-      return mk.v(x, y, p.z, centre[0], centre[1], centre[2]);
-    });
-    mk.quad(v[0], v[1], v[2], v[3]);
+    for (const [o0, o1] of mid.at) {
+      const v = [[A, o0], [E, o0], [E, o1], [A, o1]].map(([p, o]) => {
+        const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o; grow(b, x, y, p.z);
+        return mk.v(x, y, p.z, mid.c[0], mid.c[1], mid.c[2]);
+      });
+      mk.quad(v[0], v[1], v[2], v[3]);
+    }
   }
 
   phase('roads');
@@ -1493,7 +1448,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   for (const [, , pts] of world.roads || []) for (const e of [pts[0], pts.at(-1)]) ends.set(key(e), (ends.get(key(e)) || 0) + 1);
   let sideRoads = 0;
   for (const [k, surf, pts, bridge] of world.roads || []) {
-    const q = sideOf([k, surf], style), hw = q.w / 2;
+    const q = sideOf([k, surf], S), hw = q.w / 2;
     const c = rained(hex(q.colour).map(v => v * sun));
     let zOf = (x, y) => G.at(x, y);
     if (bridge === 1) {
@@ -1601,7 +1556,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   // house or a bench faces.
   const streets = new Map();
   for (const [k, surf, pts] of world.roads || []) {
-    const hw = sideOf([k, surf], style).w / 2;
+    const hw = sideOf([k, surf], S).w / 2;
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0);
       for (let t = 0; t < l; t += 4) {
@@ -1639,49 +1594,128 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   };
   // Free ground for a table on a terrace: off the roads and out of the houses.
   const free = (x, y) => { const s = toStreet(x, y, 8); return (!s || s.d > 0.6) && !inHouse(x, y, 0.3); };
-  const ctx = { pen: penAt, detail, style, glass: DET.glass, fine: DET.fine, furniture: DET.furniture, terrace: free, vine: now.vine };
+  const ctx = { pen: penAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, furniture: DET.furniture, terrace: free, vine: now.vine };
 
   phase('houses');
-  // ---------- houses, where they stand ----------
+  // ---------- houses and the parts of buildings, where they stand ----------
   // Never on the road: the map's houses and the route's line can lie a few
-  // metres apart. How far a house at (x, y) stands into the road and its
-  // verge (and 1 m beyond), and the bit of road it stands in most; not
-  // where the road passes high over it (on a bridge): top, its roof's height.
-  const into = (x, y, len, wid, ca, sa, top = Infinity) => {
+  // metres apart. How far a footprint stands into the road and pad m beside
+  // it, and the bit of road it stands in most; off(x, y): how far a point is
+  // from it (0 in it), r: its reach from (x, y). Not where the road passes
+  // high over it (on a bridge), nor where it passes 4 m or more over the
+  // road (a bridge's beam across it): top, bottom.
+  const into = (x, y, r, off, top = Infinity, bottom = -Infinity, pad = 1.5) => {
     let most = 0, at2 = null;
-    around(x, y, Math.hypot(len, wid) / 2 + 12, p => {
-      if (p.z > top + 2) return;
-      const dx = p.x - x, dy = p.y - y, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
-      const by = p.q.w / 2 + 1.5 - Math.hypot(Math.max(0, Math.abs(u) - len / 2), Math.max(0, Math.abs(v) - wid / 2));
+    around(x, y, r + 12, p => {
+      if (p.z > top + 2 || p.z + 4 <= bottom) return;
+      const by = p.q.w / 2 + pad - off(p.x, p.y);
       if (by > most) { most = by; at2 = p; }
     });
     return { most, at: at2 };
   };
+  // A little in: moved off, straight away from the road, and again where
+  // that brings it into another bit of it (round a bend), 4 m in all at
+  // most; else (far in, in a hairpin) left out: null. hit(dx, dy): into()
+  // for it moved by dx, dy; the way to move it, [dx, dy].
+  const moveOff = (x, y, hit) => {
+    let h = hit(0, 0), dx = 0, dy = 0, moved = 0;
+    while (h.most > 0 && moved + h.most <= 4) {
+      const p = h.at, rx = Math.cos(p.dir), ry = -Math.sin(p.dir), e = (x + dx - p.x) * rx + (y + dy - p.y) * ry >= 0 ? 1 : -1;
+      dx += e * rx * (h.most + 0.2);
+      dy += e * ry * (h.most + 0.2);
+      moved += h.most + 0.2;
+      h = hit(dx, dy);
+    }
+    return h.most > 0 ? null : [dx, dy];
+  };
+  // The place's walls and roofs, picked at (x, y); snow on a roof up high.
+  const coloursAt = (x, y, z) => ({
+    wall: hex(S.walls[Math.floor(hash(x * 0.37 + y * 1.3) * S.walls.length)]),
+    roofC: blend(hex(S.roofs[Math.floor(hash(x + y) * S.roofs.length)]), [236, 240, 243], snowAt(z) * 0.85),
+  });
+
+  // The parts of buildings, as the map has them (docs/world3d.md, "Parts of
+  // buildings"): a building's parts (those whose boxes touch) together, off
+  // the road as a house is, but only the road and 0.3 m kept clear: a path
+  // can squeeze past one (the Golden Gate's round the legs of its towers).
+  const buildings = [], touch = (a, b) => a[0] <= b[2] + 0.5 && b[0] <= a[2] + 0.5 && a[1] <= b[3] + 0.5 && b[1] <= a[3] + 0.5;
+  for (const [ring, top, bottom = 0, roof = '', rh = 0, fc = '', rc = ''] of world.parts || []) {
+    if (!(ring?.length > 2) || !near.inside(ring[0][0], ring[0][1])) continue;
+    const xs = ring.map(q => q[0]), ys = ring.map(q => q[1]);
+    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    const q = { ring, top, bottom, map: { roof, rh, fc, rc }, box, x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, r: Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 };
+    const joins = buildings.filter(g => g.some(o => touch(o.box, box)));
+    for (const g of joins) buildings.splice(buildings.indexOf(g), 1);
+    buildings.push([...joins.flat(), q]);
+  }
+  // How far (x, y) is from a ring: 0 in it.
+  const offRing = ring => (x, y) => {
+    let inside = false, best = Infinity;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [ax, ay] = ring[j], [bx, by] = ring[i], dx = bx - ax, dy = by - ay;
+      if ((by > y) !== (ay > y) && x < ax + ((y - ay) * dx) / dy) inside = !inside;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+    }
+    return inside ? 0 : best;
+  };
+  const partsOf = { drawn: 0, moved: 0, left: 0, deck: 0 };
+  for (const all of buildings) {
+    const ground = (g, to) => Math.min(...g.flatMap(q => q.ring.map(([x, y]) => G.at(x + to[0], y + to[1]))));
+    const box = g => [Math.min(...g.map(q => q.box[0])), Math.min(...g.map(q => q.box[1])), Math.max(...g.map(q => q.box[2])), Math.max(...g.map(q => q.box[3]))];
+    // Where our road crosses a bridge through a building's parts, a slab 3 m
+    // thick or less, from level with the road to 15 m over it, is that
+    // bridge's deck as the map has it (the Golden Gate's between and round
+    // the legs of its towers, at the map's 73 m, 11 m over our path): the
+    // road and the bridge's other roads draw it, so it is left out.
+    const z = ground(all, [0, 0]), [bx0, by0, bx1, by1] = box(all), zs = [];
+    around((bx0 + bx1) / 2, (by0 + by1) / 2, Math.hypot(bx1 - bx0, by1 - by0) / 2, (p, n) => {
+      if (deck[n] && p.x >= bx0 && p.x <= bx1 && p.y >= by0 && p.y <= by1) zs.push(p.z);
+    });
+    const g = all.filter(q => !(q.bottom > 0 && q.top - q.bottom <= 3 && zs.some(zr => z + q.bottom >= zr - 2 && z + q.bottom <= zr + 15)));
+    partsOf.deck += all.length - g.length;
+    if (!g.length) continue;
+    const [x0, y0, x1, y1] = box(g);
+    const to = moveOff((x0 + x1) / 2, (y0 + y1) / 2, (dx, dy) => {
+      let worst = { most: 0 };
+      for (const q of g) {
+        const off = offRing(q.ring), h = into(q.x + dx, q.y + dy, q.r, (x, y) => off(x - dx, y - dy), z + q.top, q.bottom > 0 ? z + q.bottom : -Infinity, 0.3);
+        if (h.most > worst.most) worst = h;
+      }
+      return worst;
+    });
+    if (!to) { partsOf.left += g.length; continue; }
+    if (to[0] || to[1]) partsOf.moved += g.length;
+    partsOf.drawn += g.length;
+    const z0 = ground(all, to), cx = (x0 + x1) / 2 + to[0], cy = (y0 + y1) / 2 + to[1], { wall, roofC } = coloursAt(cx, cy, z0);
+    const P = penAt(cx, cy, 'near');
+    for (const q of g) {
+      const ring = q.ring.map(([x, y]) => [x + to[0], y + to[1]]), [qx, qy] = [q.x + to[0], q.y + to[1]];
+      part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, q.map, wall, roofC, q.bottom > 0);
+      const key = `${Math.floor(qx / BUCKET)},${Math.floor(qy / BUCKET)}`;
+      (built.get(key) || built.set(key, []).get(key)).push([qx, qy, 1, 0, (q.box[2] - q.box[0]) / 2, (q.box[3] - q.box[1]) / 2]);
+    }
+  }
+
+  // A rectangle len × wid round (x, y), turned ca, sa: how far a point is from it.
+  const offBox = (x, y, len, wid, ca, sa) => (px, py) => {
+    const dx = px - x, dy = py - y, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
+    return Math.hypot(Math.max(0, Math.abs(u) - len / 2), Math.max(0, Math.abs(v) - wid / 2));
+  };
   const houses = { kept: 0, moved: 0, left: 0 };
   for (const [hx0, hy0, len, wid, ang, ht, roof, kind, more = {}] of world.houses || []) {
-    let hx = hx0, hy = hy0;
-    if (!near.inside(hx, hy)) continue;
+    if (!near.inside(hx0, hy0)) continue;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
     // A church's tower stands out beyond its west end.
     const churchy = kind === 'church' || kind === 'cathedral' || (more.use === 'church' && len * wid > 150);
     const tower = churchy ? 1.6 * Math.max(4.5, Math.min(8, wid * 0.5)) : kind === 'chapel' ? 1 : 0;
-    const ca = Math.cos(ang), sa = Math.sin(ang);
-    {
-      // With its eaves (0.3 m) at normal and high.
-      const eaves = detail > 0 ? 0.6 : 0;
-      const top = G.at(hx, hy) + ht;
-      let hit = into(hx, hy, len + tower + eaves, wid + eaves, ca, sa, top);
-      // A little in: moved off, straight away from the road. Far in, or still
-      // in after (in a hairpin, into the other leg): left out.
-      if (hit.most > 0 && hit.most <= 4) {
-        const p = hit.at, rx = Math.cos(p.dir), ry = -Math.sin(p.dir), e = (hx - p.x) * rx + (hy - p.y) * ry >= 0 ? 1 : -1;
-        hx += e * rx * (hit.most + 0.2);
-        hy += e * ry * (hit.most + 0.2);
-        hit = into(hx, hy, len + tower + eaves, wid + eaves, ca, sa, top);
-        if (hit.most <= 0) houses.moved++;
-      }
-      if (hit.most > 0) { houses.left++; continue; }
-      houses.kept++;
-    }
+    // With its eaves (its region's) at normal and high.
+    const eaves = detail > 0 ? 2 * S.eaves : 0, top = G.at(hx0, hy0) + ht, L = len + tower + eaves, W = wid + eaves;
+    const to = moveOff(hx0, hy0, (dx, dy) => into(hx0 + dx, hy0 + dy, Math.hypot(L, W) / 2, offBox(hx0 + dx, hy0 + dy, L, W, ca, sa), top));
+    if (!to) { houses.left++; continue; }
+    if (to[0] || to[1]) houses.moved++;
+    houses.kept++;
+    const hx = hx0 + to[0], hy = hy0 + to[1];
     const key = `${Math.floor(hx / BUCKET)},${Math.floor(hy / BUCKET)}`;
     (built.get(key) || built.set(key, []).get(key)).push([hx, hy, ca, sa, len / 2, wid / 2]);
     const corners = [[-len / 2, -wid / 2], [len / 2, -wid / 2], [len / 2, wid / 2], [-len / 2, wid / 2]].map(([u, v]) => [hx + u * ca - v * sa, hy + u * sa + v * ca]);
@@ -1693,8 +1727,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     const seed = hx * 0.37 + hy * 1.3;
     const near1 = far2(hx, hy);
     house(ctx, {
-      x: hx, y: hy, len, wid, ang, ht, roof, kind, more, z0, wet: inWater, dx: hx - hx0, dy: hy - hy0, seed, near: near1,
-      wall: hex(S.walls[Math.floor(hash(seed) * S.walls.length)]), roofC: blend(hex(S.roofs[Math.floor(hash(hx + hy) * S.roofs.length)]), [236, 240, 243], snowAt(z0) * 0.85),
+      x: hx, y: hy, len, wid, ang, ht, roof, kind, more, z0, wet: inWater, dx: hx - hx0, dy: hy - hy0, seed, near: near1, ...coloursAt(hx, hy, z0),
       street: detail > 0 && near1 < DET.glass ? toStreet(hx, hy, 45)?.u : null,
     });
   }
@@ -1810,7 +1843,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
         });
         m.strip(line, 0.12, RAILC);
       }
-      if (detail > 0 && !MOUNTAINS.has(style)) {
+      if (detail > 0 && C.masts) {
         let left = 30;
         for (let i = 1; i < run.length; i++) {
           left -= Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]);
@@ -1825,19 +1858,21 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
       }
     }
   }
+  // Where our road runs through town: town or paved land round it.
+  const town = (x, y) => {
+    let n = 0;
+    for (const [a, b] of [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]]) {
+      const k = cls.nearest(x + a, y + b);
+      if (k === TOWN || k === PAVED) n++;
+    }
+    return n >= 3;
+  };
+  const inTown = road.map(p => town(p.x, p.y));
   // Lamps along our road: in town every 32 m, on a bridge each side every
   // 36 m; not where the map has its own lamps.
   if (detail > 0) {
     const lamps = (world.points || []).filter(([k]) => k === 'street_lamp');
     const mapped = (x, y) => lamps.some(([, lx, ly]) => Math.abs(lx - x) < 25 && Math.abs(ly - y) < 25);
-    const town = (x, y) => {
-      let n = 0;
-      for (const [a, b] of [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]]) {
-        const k = cls.nearest(x + a, y + b);
-        if (k === TOWN || k === PAVED) n++;
-      }
-      return n >= 3;
-    };
     let next = 0;
     for (let n = 0; n < road.length; n++) {
       const p = road[n];
@@ -1847,15 +1882,65 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
         for (const e of [-1, 1]) {
           const o = edgeOf(n, e) - 0.3;
           lamp(penAt(p.x, p.y, 'deco'), p.x + Math.cos(p.dir) * o * e, p.y - Math.sin(p.dir) * o * e, p.z,
-            Math.atan2(e * Math.sin(p.dir), -e * Math.cos(p.dir)) + Math.PI / 2, style);
+            Math.atan2(e * Math.sin(p.dir), -e * Math.cos(p.dir)) + Math.PI / 2, C.lamp);
         }
         continue;
       }
-      if (!town(p.x, p.y) || mapped(p.x, p.y)) continue;
+      if (!inTown[n] || mapped(p.x, p.y)) continue;
       next = p.d + 32;
       const o = p.q.w / 2 + 0.7, x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
       if (inHouse(x, y, 0.5)) continue;
-      lamp(penAt(x, y, 'deco'), x, y, G.at(x, y) - 0.05, facing(x, y, 6), style);
+      lamp(penAt(x, y, 'deco'), x, y, G.at(x, y) - 0.05, facing(x, y, 6), C.lamp);
+    }
+  }
+  // What its country sets beside our road (looks.js), near only: out of
+  // town a post every 50 m each side where the road has edge lines; in
+  // town a kerb, and poles with wires on the far side from the lamps.
+  if (detail > 0) {
+    const [pc, band, ph] = C.posts || [];
+    let next = 0;
+    if (pc) for (let n = 0; n < road.length; n++) {
+      const p = road[n];
+      if (p.d < next || !p.q.edge || inTown[n] || deck[n] || twice[n]) continue;
+      next = p.d + 50;
+      for (const e of [-1, 1]) {
+        const o = e * (p.q.w / 2 + 1.1), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = G.at(x, y) - 0.05, D = penAt(x, y, 'deco');
+        D.box(x, y, z, 0.12, 0.12, ph, 0, hex(pc), null);
+        D.box(x, y, z + ph * 0.72, 0.13, 0.13, ph * 0.14, 0, hex(band), null);
+      }
+    }
+    if (C.kerb) for (let n = 0; n + 1 < road.length; n++) {
+      if (!inTown[n] || deck[n] || twice[n]) continue;
+      const A = road[n], B = road[n + 1], c = hex(C.kerb[n % C.kerb.length]), D = penAt(A.x, A.y, 'deco');
+      const at = (p, o, dz) => [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + dz];
+      for (const e of [-1, 1]) {
+        const wa = e * A.q.w / 2, wb = e * B.q.w / 2;
+        D.face([at(A, wa, 0.15), at(B, wb, 0.15), at(B, wb + e * 0.3, 0.15), at(A, wa + e * 0.3, 0.15)], c, [0, 0, 1]);
+        D.face([at(A, wa, 0), at(B, wb, 0), at(B, wb, 0.15), at(A, wa, 0.15)], c, [-e * Math.cos(A.dir), e * Math.sin(A.dir), 0.2]);
+      }
+    }
+    if (C.wires) {
+      let run = [];
+      const hang = () => { if (run.length > 1) along(ctx, 'minor_line', run, 0); run = []; };
+      next = 0;
+      for (let n = 0; n < road.length; n++) {
+        const p = road[n];
+        if (p.d < next) continue;
+        next = p.d + 35;
+        // 2.2 m off the edge: its cross-arm (0.8 m) not over the road.
+        const o = -(p.q.w / 2 + 2.2), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
+        const by = nearRoad(x, y, 12);
+        if (!inTown[n] || deck[n] || twice[n] || inHouse(x, y, 0.5) || (by.n >= 0 && by.d < road[by.n].q.w / 2 + 1.5)) { hang(); continue; }
+        // In a bend the wires would cut over the road: a new run from here.
+        const last = run.at(-1), k = last ? Math.ceil(Math.hypot(x - last[0], y - last[1]) / 2) : 0;
+        const over = Array.from({ length: Math.max(0, k - 1) }, (_, i) => (i + 1) / k).some(t => {
+          const hit = nearRoad(last[0] + (x - last[0]) * t, last[1] + (y - last[1]) * t, 12);
+          return hit.n >= 0 && hit.d < road[hit.n].q.w / 2 + 0.5;
+        });
+        if (over) hang();
+        run.push([x, y, G.at(x, y) - 0.1]);
+      }
+      hang();
     }
   }
 
@@ -1890,39 +1975,15 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     grow(b, x + size * 0.4, y + size * 0.4, z + size);
     treeCount++;
   };
-  const lowland = style === 'nl' || style === 'coast' || style === 'marl' || style === 'flemish';
-  // What grows on ground of class k at height z; r, r2: 0..1 at random.
-  const species = (k, z, r, r2) => {
-    if (style === 'alps') return z > 1500 || r < 0.55 ? 'fir' : 'broad';
-    if (style === 'vosges') return z > 1050 || r < 0.5 ? 'fir' : 'broad';
-    if (style === 'tyrol') return z > 1300 || r < 0.65 ? 'fir' : 'broad';
-    // Holm oaks and pines in the woods, cypresses in the fields (the poplar's
-    // column, darker), olives in the orchards; firs and beeches up high.
-    if (style === 'med') {
-      if (k === ORCHARD) return 'fruit';
-      if (k === FOREST) return z > 1300 ? (r < 0.6 ? 'fir' : 'broad') : r < 0.45 ? 'pine' : 'broad';
-      return r2 < 0.3 ? 'poplar' : 'broad';
-    }
-    // Broad leaves in the tropics, pines planted high in the Andes.
-    if (style === 'tropic') return k === FOREST && z > 2400 && r < 0.5 ? 'pine' : k === ORCHARD ? 'fruit' : 'broad';
-    // Cedar plantations in Japan, larch and fir up high.
-    if (style === 'japan') return z > 1800 || (k === FOREST && r < 0.55) ? 'fir' : k === ORCHARD ? 'fruit' : 'broad';
-    // Gum trees, some pines, poplars along the fields.
-    if (style === 'dry') return k === FOREST ? (r < 0.3 ? 'pine' : 'broad') : k === ORCHARD ? 'fruit' : r2 < 0.2 ? 'poplar' : 'broad';
-    if (style === 'america' && k !== FOREST && k !== WET) return r2 < 0.15 ? 'birch' : 'broad';
-    if (k === HEATH) return r < 0.45 ? 'birch' : 'pine';
-    if (k === ORCHARD) return 'fruit';
-    if (k === WET) return r < 0.55 ? 'willow' : r < 0.8 ? 'birch' : 'broad';
-    if (k === SCRUB) return r < 0.3 ? 'birch' : 'broad';
-    if (k === FOREST) return r < (style === 'coast' ? 0.5 : 0.25) ? 'pine' : r < (style === 'coast' ? 0.6 : 0.35) ? 'birch' : 'broad';
-    if (k === FARM || k === MEADOW || k === GRASS) return style === 'marl' ? (r2 < 0.3 ? 'fruit' : 'broad') : r2 < 0.3 ? 'poplar' : r2 < 0.45 ? 'willow' : 'broad';
-    return r2 < 0.1 ? 'birch' : r2 < 0.18 && lowland ? 'poplar' : 'broad';
-  };
+  // What grows on ground of class k at height z, as its region has it
+  // (looks.js's trees); r: 0..1 at random.
+  const ON = { [FOREST]: 'forest', [HEATH]: 'heath', [SCRUB]: 'scrub', [WET]: 'wet', [ORCHARD]: 'orchard', [FARM]: 'open', [MEADOW]: 'open', [GRASS]: 'open' };
+  const pickOf = (mix, r) => { const k = Object.keys(mix); for (const kind of k) if ((r -= mix[kind]) < 0) return kind; return k.at(-1); };
+  const T = S.trees, species = (k, z, r) => pickOf(T.high && z > T.high[0] ? T.high[1] : T[ON[k]] || T.rest, r);
   const size = (kind, r) => GROWN[kind] * (0.7 + r * 0.6);
   for (const [x, y] of world.trees || []) {
     if (!near.inside(x, y)) continue;
-    const r = hash(x * 0.7 + y), kind = style === 'coast' && r < 0.35 ? 'poplar' : style === 'med' ? (r < 0.3 ? 'poplar' : 'broad')
-      : MOUNTAINS.has(style) && style !== 'tropic' && style !== 'dry' && r < 0.3 ? 'fir' : 'broad';
+    const kind = pickOf(T.map, hash(x * 0.7 + y));
     plant(x, y, kind, kind === 'broad' ? 9 + hash(x) * 7 : size(kind, hash(y)), x + y);
   }
   const bands = [[0, 70, 6], [70, 300, 9], [300, 900, 14]];
@@ -1940,7 +2001,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
         if (dd < lo || dd >= hi) continue;
         const k = cls.nearest(x, y);
         if (hash2(gx, gy) > (DENSE[k] || 0)) continue;
-        const kind = species(k, G.at(x, y), hash2(gx + 1, gy * 9), hash2(gx * 3, gy + 5));
+        const kind = species(k, G.at(x, y), hash2(gx + 1, gy * 9));
         plant(x, y, kind, size(kind, hash2(gy * 13, gx)) * (S2 > 6 ? 1.1 : 1), gx * 31 + gy);
       }
     }
@@ -1962,7 +2023,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
       }
     }
     // Pollard willows along the ditches of the Netherlands.
-    if (lowland) for (const [kind, pts] of world.streams || []) {
+    if (S.pollards) for (const [kind, pts] of world.streams || []) {
       if (kind !== 'ditch' && kind !== 'stream' && kind !== 'drain') continue;
       for (let i = 0; i + 1 < pts.length; i++) {
         const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0);
@@ -2116,6 +2177,9 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: Math.min(world.fog || 3500, day.far), by: world.by || '', bare: [...now.bare],
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
     lane: riding * Math.max(0, road.map(p => p.q.w).sort((a, b) => a - b)[road.length >> 1] / 2 - 1.9),
-    stats: { vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, decos: decos.length, houses, bridges, detail, ms: Date.now() - t0 },
+    stats: {
+      vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, decos: decos.length, houses, parts: partsOf, bridges, detail,
+      ms: Date.now() - t0,
+    },
   };
 }

@@ -25,52 +25,68 @@ Higher costs more: on the Cauberg some 220 000, 420 000 and 540 000
 triangles in the picture; building Nijmegen 0.9, 1.2 and 1.4 s on a
 computer.
 
-| Route | Style | Signs | World |
+| Route | Region | Signs | World |
 |---|---|---|---|
-| Alpe d’Huez | `alps` | hairpins, km | 0.8 MB |
-| Ballon d’Alsace | `vosges` | km | 0.7 MB |
-| Oosterscheldekering | `coast` | | 0.18 MB |
-| Zevenheuvelenweg, NK 2026, Sint Jansberg, Posbank | `nl` | | 0.13–0.41 MB |
-| Nijmegen, twee bruggen | `nl` | | 0.37 MB |
-| Cauberg en Sibbe | `marl` | | 0.19 MB |
-| Kwaremont en Paterberg, Trouée d’Arenberg | `flemish` | | 0.14–0.15 MB |
-| Mur de Huy | `meuse` | | 0.19 MB |
-| Mont Ventoux | `med` | km | 0.84 MB |
-| Angliru, Sa Calobra | `med` | km | 0.28–0.43 MB |
-| Monte Sante Marie | `med` | | 0.27 MB |
-| Passo dello Stelvio, Furkapass, Großglockner | `tyrol` | km | 0.41–0.52 MB |
-| Vršič, Kitzbüheler Horn, Schauinsland | `tyrol` | km | 0.34–0.57 MB |
-| Bled | `tyrol` | | 0.27 MB |
-| Lavaux | `vosges` | | 0.33 MB |
-| Bernkastel-Kues | `mosel` | | 0.39 MB |
-| Alto de Patios, Vista Chinesa | `tropic` | km | 0.30–0.44 MB |
-| Mur de Kigali | `tropic` | | 0.37 MB |
-| Chapman’s Peak | `med` | | 0.32 MB |
+| Alpe d’Huez | `alps` | hairpins, km | 0.85 MB |
+| Ballon d’Alsace | `vosges` | km | 0.70 MB |
+| Oosterscheldekering | `coast` | | 0.17 MB |
+| Zevenheuvelenweg, NK 2026, Sint Jansberg, Posbank | `nl` | | 0.16–0.45 MB |
+| Nijmegen, twee bruggen | `nl` | | 0.40 MB |
+| Cauberg en Sibbe | `marl` | | 0.22 MB |
+| Kwaremont en Paterberg, Trouée d’Arenberg | `flemish` | | 0.15 MB |
+| Mur de Huy | `meuse` | | 0.21 MB |
+| Mont Ventoux | `med` | km | 0.85 MB |
+| Angliru | `asturias` | km | 0.44 MB |
+| Sa Calobra | `mallorca` | km | 0.25 MB |
+| Monte Sante Marie | `med` | | 0.28 MB |
+| Passo dello Stelvio, Furkapass, Großglockner | `tyrol` | km | 0.42–0.53 MB |
+| Vršič, Kitzbüheler Horn, Schauinsland | `tyrol` | km | 0.35–0.57 MB |
+| Bled | `tyrol` | | 0.28 MB |
+| Lavaux | `vosges` | | 0.34 MB |
+| Bernkastel-Kues | `mosel` | | 0.40 MB |
+| Alto de Patios | `andes` | km | 0.44 MB |
+| Vista Chinesa | `rio` | km | 0.28 MB |
+| Mur de Kigali | `rwanda` | | 0.37 MB |
+| Chapman’s Peak | `cape` | | 0.30 MB |
 | Fuji Azami Line | `japan` | km | 0.44 MB |
 | Japan Cup | `japan` | | 0.31 MB |
-| Willunga Hill, Hawk Hill | `dry` | | 0.22–0.30 MB |
-| Crown Range | `dry` | km | 0.44 MB |
-| Mont Royal | `america` | | 0.46 MB |
+| Willunga Hill | `dry` | | 0.29 MB |
+| Hawk Hill | `california` | | 0.20 MB |
+| Crown Range | `otago` | km | 0.45 MB |
+| Mont Royal | `america` | | 0.51 MB |
 
-The styles set the walls, the roofs and the roads: brick in the
-Netherlands, darker brick and setts in Flanders, marl in Limburg, grey
-stone and slate along the Meuse, pale render and red tiles in the Vosges,
-white render and dark wood in Tyrol, stone in ochre and cream under
-terracotta by the Mediterranean, half-timbering and slate on the Moselle;
-further away pale render under terracotta and iron in the tropics, siding
-and dark wood under grey-blue tiles in Japan, weatherboard and sandstone
-under iron in the dry hills of Australia, New Zealand and California, red
-brick and flat roofs in Montréal. Mountains (`alps`, `vosges`, `tyrol`,
-`med`, `tropic`, `japan`, `dry`) have grey roads and paths and no heather;
-where the land falls away beside a pass road, a low stone wall in the Alps,
-the Vosges and Tyrol, a steel guard rail elsewhere (white in Japan). The
-line down the middle is yellow in the tropics and in Montréal, orange in
-Japan. On the coast,
-scrub is dune grass and bare ground is sand; by the Mediterranean bare
-ground is pale limestone, the trees a darker green, and gravel roads white.
-In the tropics the woods are dark green all year and bare ground red
-earth; up the Fuji it is black lava; in the dry hills the grass is golden
-and the gum trees grey-green all year.
+### Region and country
+
+How a world looks comes from two tables in `web/js/engine/looks.js`, which
+the build, the houses and the town signs all read; no code asks which place
+it is in. Each entry says which photos of the route (the comparison with
+Mapillary's, not in git) its values rest on, and where none showed it.
+
+- **The region** (`REGIONS`, the world's `style`, chosen per route in
+  `routes/pack.py`'s `PLACES`): what the land and its builders make. The
+  colours of walls and roofs, the road, the verge, setts and gravel; whether
+  it is a hill land (grey paths, a wall or rail where the land falls away,
+  the cuts and banks of the road); for a house of which the map has no
+  height, how many floors (a mix: in Kigali mostly one, in Montréal three),
+  and for a roof the map does not give, its shape (a mix: hipped in Kigali,
+  flat in Montréal; flat everywhere on 300 m² or more, and on garages,
+  carports and roofs on posts); the pitch of every pitched roof and how far its eaves
+  reach; upper floors of wood over the render (Tyrol); window frames,
+  doors, shutters, balconies and half-timbering; brick farms, solar panels,
+  garden walls, fences and churches (none in Japan); the colours of the
+  land's classes where they differ, the trees that grow on each class and
+  above which height, the mapped trees' kinds, and pollard willows along
+  the ditches. The map has a height for 15 % of the houses and a roof shape
+  for 1 %, so the region decides most of them.
+- **The country** (`LANDS`, the route's `land` in `routes.json`): what the
+  rules of its roads make. The line down the middle (its colour, single or
+  double, solid or dashed and how), the edge lines' colour, a low stone wall
+  or a steel guard rail (of its colour) where the land falls away beside a
+  mountain road, posts every 50 m beside a road with edge lines outside
+  town (delineators, snow poles), lamps, the town sign, kerbs and poles with
+  wires along the road in town, masts over a railway, the bus stop's sign,
+  and which side one keeps (`lands.js`'s `keepsLeft` reads it).
+
 A road of setts or cobbles (`paving_stones`) or of gravel has the colour of
 its place and no lines (the route's own road where `roads/<id>.json` says so,
 below).
@@ -118,7 +134,7 @@ north of (lat0, lon0). The header also has the houses, the trees on the map,
 the other roads (and which of their parts are a bridge), the class and
 surface of the route's own road at each of its points (`own`, see
 [the road's surface](#the-roads-surface)), the country (`land`), the
-style, the signs (`bends km`), how far one sees, and the credit shown
+region (`style`), the signs (`bends km`), how far one sees, and the credit shown
 under the world. And what else the map has near the road:
 
 - `points`: wind turbines (with their hub's height), towers, masts,
@@ -128,13 +144,21 @@ under the world. And what else the map has near the road:
   guard rails, city walls;
 - `streams` (streams, ditches, drains, canals) and `rails` (with their
   bridges);
-- `parts`: the parts of a building (a church's tower, its spire);
+- `parts`: the parts of a building, each from its foot to its top, with
+  their roofs and colours (a church's tower, its spire, the Golden Gate's
+  pylons; see *Parts of buildings*). A building whose parts cover most of
+  it is drawn as those parts and is no house;
 - `pois`: cafés, shops, churches and monuments by name;
 - `towns`: the names of the places round it, for their signs.
 
-A house carries what the map knows of it: its height, its roof's shape,
-the colour and material of its walls and roof, its use (shop, café,
-church, farm).
+A house carries what the map knows of it: its height (marked where it is
+measured), its roof's shape (empty where the map has none), the colour
+and material of its walls and roof, its use (shop, café, church, farm).
+What lies near the route is measured from the road in metres: houses
+within 450 m, towers, masts and lifts within 1500 m, as far as the world
+reaches (its margin round the route, `ROUTES` in `routes/bake.py`: 900 m
+round the routes in the Low Countries, Arenberg and Montréal, 1000–1200 m
+round a few more). A building's parts are kept with it, however far they reach.
 
 The land is one of 19 classes (with cemeteries, sports pitches and vineyards). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
@@ -155,11 +179,13 @@ runs straight and even (no point more than 3 cm off). Each section has:
 
 - the asphalt, as wide as its kind of road (3 m to 7 m; a cycle path red in
   the Netherlands), with verges, and edge lines on the bigger roads;
-- a dash down the middle, 3 m in every 12;
+- the line down the middle as the country paints it (a dash of 3 m in
+  every 12 in the Netherlands, two solid yellow lines in the US), and on a
+  cycle or foot path white dashes in every country;
 - in the mountains, where the land falls away beside a road with edge
-  lines, a low stone wall or its style's guard rail, but not on the inside
+  lines, its country's low stone wall or guard rail, but not on the inside
   of a hairpin; a lane over the meadows has neither;
-- on a bridge, in every style, the deck's edge 1.1 m of concrete straight
+- on a bridge, in every place, the deck's edge 1.1 m of concrete straight
   down, and a parapet each side. A bridge is where the road runs 3 m or more over the
   land, or over water, for 20 m or more, and over water somewhere on the
   way. Under it the land is not filled up to the road (that made the
@@ -230,12 +256,34 @@ per frame. Each corner gets:
 
 **Houses.** From the map, which can lie a few metres off the route's line.
 A house that stands into the road, or within 1 m of its verge, is moved
-straight off it, if that is 4 m or less; else it is left out. On the Alpe
-that moves 26 of some 1000 and leaves out 4; in Nijmegen 5 and 5 of 4600.
-A house under a bridge, its roof more than 2 m below the deck, is in no
-one's way (Fort Point under the Golden Gate).
+straight off it, and again where that brings it into another bit of the
+road (round a bend), if that is 4 m in all or less; else it is left out.
+On the Alpe that moves 29 of some 1200 and leaves out 3; in Nijmegen 4
+and 3 of 7000. A house under a bridge, its roof more than 2 m below the
+deck, is in no one's way (Fort Point under the Golden Gate).
 A building out in the water, or a works building by it (the piers of the
 Oosterscheldekering), is concrete with a flat top.
+
+**Parts of buildings.** Where the map has a building in parts (`parts`:
+the towers of the Golden Gate, some 22 parts each from the water to
+225 m; the Topshuis on the Oosterscheldekering; the Stevenskerk's tower; a
+few houses), each part is its outline raised from its lower height to its
+upper, in the map's colours, else the place's, without windows. Its roof:
+gabled or hipped on four corners, a pyramid on any other outline and a low
+one for a dome or an onion, else flat. A part that stands off the ground
+is closed below. The parts that touch are one building and stand
+together, off the road as a house is, but with only the road and 0.3 m
+beside it kept clear: a path can squeeze past one, as on the Golden Gate
+round a leg of each tower (which moves each tower 2 to 3 m). A part 4 m or
+more over the road, a beam across it, is in no one's way. Where our road
+crosses a bridge through a building's parts, a slab 3 m thick or less from
+level with the road to 15 m over it is the bridge's deck as the map has it
+(the Golden Gate's at 73 m, 11 m over our path, between and round the legs
+of its towers): the road draws that deck, so the slab is left out. A
+building whose parts cover most of it is not among the houses (the bake
+leaves it out), so it is not drawn twice. Fourteen worlds have parts, 202 in all; the Golden Gate's cost some 1,650
+triangles, and in Zeeland and near Groesbeek the plain parts cost fewer
+than the houses with windows they replace.
 
 **What a house looks like** (`web/js/engine/things.js`). Its walls and roof
 in the colour or material the map gives, else the place's: brick in the
@@ -267,15 +315,18 @@ Near the road (see the levels above):
 a roof: wind turbines as tall as mapped, facing the south-west wind; water
 towers, bell towers, lighthouses, masts; monuments and statues; crosses
 and shrines by the road; fountains, benches, bus shelters, traffic lights,
-lamps. A crossing on our road is a zebra.
+lamps. A crossing on our road is a zebra; the line down the middle stops
+2.5 m either side of it.
 
-**Lines.** Power lines on lattice pylons, a minor one on wooden poles, each
+**Lines.** Power lines on lattice pylons, a minor one on poles in its
+country's colour (`wires` in `LANDS`; wood where it gives none), each
 where the map has its points, and none in the road; their wires hang 3 %
 of the span. A lift has its masts and its cable. Hedges, walls, fences and
 guard rails follow the map. Near the road a vineyard has its vines, rows
 2.5 m apart down the slope, out to 80 m (150 m at the high detail). A
-stream or ditch has its banks and water, a railway its ballast, rails and
-(in the Netherlands) the masts of its wires; a railway bridge over our
+stream or ditch has its banks and water, a railway its ballast, rails and,
+where its country has them (`masts` in `LANDS`), the masts of its wires; a
+railway bridge over our
 road keeps 4 m clear under it. In town there is a lamp every 32 m where
 the map has none, and on a bridge every 36 m each side.
 
@@ -305,23 +356,13 @@ and back as a whole is kept.
 **Trees.** As dense as the land has woods, out to 900 m (1300 m at the
 high detail). Within 5 m of the road's edge there are none (a fir, whose
 lowest boughs reach a third of its height out, further), nor on a steep
-cut beside it, nor in a house. Which kind grows where:
-
-| Where | Kinds |
-|---|---|
-| Alps, Vosges, Tyrol | firs (all of them high up), beeches lower down |
-| the Mediterranean | pines and holm oaks in the woods, cypresses in the fields, olives in the orchards; firs up high |
-| the tropics | broad leaves; pines planted above 2400 m |
-| Japan | cedars and broad leaves in the woods, firs above 1800 m |
-| the dry hills | gum trees and some pines in the woods, poplars by the fields |
-| Montréal | maples and some birches; in the woods as below |
-| heath | Scots pine and birch |
-| wet land | willows, birches |
-| woods | oak and beech, some pine and birch (on the coast more pine) |
-| fields and meadows | poplars and willows; in Limburg fruit trees |
-| orchards | fruit trees |
-| vineyards | none: vines |
-| along a ditch | pollard willows |
+cut beside it, nor in a house. Which kind grows where is the region's
+(`trees` in `REGIONS`): a mix for each class of land, another above a
+height (firs high in the mountains), and the kinds of the trees on the map.
+In the Low Countries that is pine and birch on the heath, willows by the
+water, oak and beech in the woods, poplars and willows along the fields and
+fruit trees in the orchards; in a vineyard no trees but vines, and pollard
+willows along the ditches where the region has them.
 
 Each is its own shape (a broad crown of a few lumps, a pine's crown high on
 its bare trunk, a fir's tiers, a poplar's column), turned and sized at
@@ -339,9 +380,11 @@ What is small (windows, doors, lamps, fences, wires) is kept apart, in
 blocks of 320 m, and drawn only near: within 450 m, or 800 m at the high
 detail.
 
-For the Alpe that comes to 390 000 corners, 395 000 triangles and 23 000
-trees, built in 0.6 s on a computer, a few seconds on a phone. The other
-worlds are smaller: 260 000 to 400 000 triangles, 0.3 to 0.6 s. The data goes to the page as typed arrays,
+For the Alpe that comes to 850 000 corners, 630 000 triangles and 29 000
+trees at the normal detail. The other worlds have from 240 000 triangles
+(the Posbank) to a million (Nijmegen, the Moselle) and 1.1 million (Mont
+Royal, of three floors), most of them in the windows and doors of their
+houses; Kigali, of one floor, has 860 000. The data goes to the page as typed arrays,
 handed over without a copy.
 
 **While it builds** the ride goes on, on the drawn road, and a bar over the
@@ -385,7 +428,7 @@ at the start, and costs nothing a frame:
   rapeseed in spring, fruit trees in blossom; stubble, ploughed land and
   turning leaves in autumn; dull grass, bare fields and bare woods in
   winter. In the mountains the woods are mostly fir and keep their green.
-  A style's own ground and trees (dune grass on the coast, the limestone,
+  A region's own ground and trees (dune grass on the coast, the limestone,
   holm oaks, olives and cypresses of the south) are where the season starts
   from, and its own trees keep their leaves all year. The vines are fresh
   green in spring, gold in autumn and bare stocks in winter.
@@ -577,7 +620,7 @@ shakes on them ([docs/physics.md](physics.md#the-roads-surface)); the height
 profile names them beside the slope (paving stones in Dutch *klinkers* in the
 Netherlands, *kasseien* elsewhere). In the 3D world the road looks it over
 the same stretches, in its colour alone: setts and clinkers in the colour
-of the place's style (red-brown in the Netherlands, grey-brown in Flanders,
+of the place's region (red-brown in the Netherlands, grey-brown in Flanders,
 grey stone in the mountains), red ones on a cycle path, gravel sandy (white
 by the Mediterranean) and dirt; without lines on it. The roads beside it
 take their surface from the map at each point.
