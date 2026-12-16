@@ -309,6 +309,27 @@ test('the signs of a climb stand on its verge, not on the wall beyond it', () =>
   }
 });
 
+// Where the land falls away beside a pass road: a low stone wall in the
+// Alps, a steel guard rail where the roads have them (here the tropics),
+// and nothing beside a lane over the meadows. The line down the middle is
+// white, and yellow in the tropics.
+test('beside a pass road a stone wall or the guard rail of its place, none by a lane; the line down the middle of its colour', () => {
+  const colours = (s, kind) => {
+    const out = new Map();
+    for (const [, n] of triangles(s, kind)) { const c = [0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join(); out.set(c, (out.get(c) || 0) + 1); }
+    return out;
+  };
+  const sun = Math.min(1, S.light(0, 0, 1)), rgb = (c, k = 1) => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k)).join();
+  const stone = s => (s.get(rgb('#a9a398')) || 0) + (s.get(rgb('#b3ada1')) || 0), rail = s => s.get(rgb('#a3aaae')) || 0;
+  const alps = colours(alpeBuilt(), 'road');
+  assert.ok(stone(alps) > 500 && !rail(alps), `the Alpe: stone walls (${stone(alps)}), no rail`);
+  const tropic = S.build({ ...alpe.world, style: 'tropic' }, alpe.route), t = colours(tropic, 'road');
+  assert.ok(rail(t) > 500 && !stone(t), `in the tropics a guard rail (${rail(t)}), no stone wall`);
+  assert.ok(colours(tropic, 'mark').get(rgb('#e5b532', sun)) > 100 && !colours(alpeBuilt(), 'mark').get(rgb('#e5b532', sun)), 'yellow down the middle in the tropics only');
+  const kitz = load('kitzhorn'), k = colours(S.build(kitz.world, kitz.route), 'road');
+  assert.ok(stone(k) < 20, `hardly a wall by the lane up the Kitzbüheler Horn: ${stone(k)}`);
+});
+
 test('the drawn road knows where water lies on both sides: a dam, a bridge, and a ditch is no water', () => {
   // Due east for 600 m: ditches each side, then water beyond 6 m each side
   // (a dam), land, and water under the road too (on piers).

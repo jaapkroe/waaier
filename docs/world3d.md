@@ -61,8 +61,11 @@ further away pale render under terracotta and iron in the tropics, siding
 and dark wood under grey-blue tiles in Japan, weatherboard and sandstone
 under iron in the dry hills of Australia, New Zealand and California, red
 brick and flat roofs in Montréal. Mountains (`alps`, `vosges`, `tyrol`,
-`med`, `tropic`, `japan`, `dry`) have grey roads and paths,
-low stone walls where the land falls away, and no heather. On the coast,
+`med`, `tropic`, `japan`, `dry`) have grey roads and paths and no heather;
+where the land falls away beside a pass road, a low stone wall in the Alps,
+the Vosges and Tyrol, a steel guard rail elsewhere (white in Japan). The
+line down the middle is yellow in the tropics and in Montréal, orange in
+Japan. On the coast,
 scrub is dune grass and bare ground is sand; by the Mediterranean bare
 ground is pale limestone, the trees a darker green, and gravel roads white.
 In the tropics the woods are dark green all year and bare ground red
@@ -153,8 +156,9 @@ runs straight and even (no point more than 3 cm off). Each section has:
 - the asphalt, as wide as its kind of road (3 m to 7 m; a cycle path red in
   the Netherlands), with verges, and edge lines on the bigger roads;
 - a dash down the middle, 3 m in every 12;
-- in the mountains, a low stone wall where the land falls away, but not on
-  the inside of a hairpin;
+- in the mountains, where the land falls away beside a road with edge
+  lines, a low stone wall or its style's guard rail, but not on the inside
+  of a hairpin; a lane over the meadows has neither;
 - on a bridge, the deck's edge 1.1 m of concrete straight down, and a
   parapet each side. A bridge is where the road runs 3 m or more over the
   land, or over water, for 20 m or more, and over water somewhere on the
@@ -217,7 +221,8 @@ shows. The far ground goes on round it at 200 m.
 per frame. Each corner gets:
 
 - the colour of its land, mixed over its cell;
-- rock where it is steep, and snow from 2850 m;
+- rock where it is steep, and on the bank of a few metres over a mountain
+  road with edge lines (the road was cut into the slope); snow from 2850 m;
 - the sun from the south-west.
 
 **Houses.** From the map, which can lie a few metres off the route's line.

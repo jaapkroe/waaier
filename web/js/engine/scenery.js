@@ -139,7 +139,9 @@ export function seasonColours(season, lat, hill = false, place = {}) {
 
 // How a place looks: walls, roofs, the road and paths, the road's cobbles
 // and gravel; `hill`: a mountain road (grey paths, stone walls where the
-// land falls away); `leaf`: the colours of its trees, where they differ.
+// land falls away); `rail`: a steel guard rail there instead, of this
+// colour; `mid`: the colour of the line down the middle, where it is not
+// white; `leaf`: the colours of its trees, where they differ.
 const STYLE = {
   nl: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: '#c65d49', road: '#7d8188', verge: '#d9dfcf',
     cobble: '#9a6552' },
@@ -165,7 +167,7 @@ const STYLE = {
   // render in ochre and cream, roofs of terracotta; pale limestone, dark
   // holm oaks and pines, cypresses, grey-green olives; roads of white gravel.
   med: { walls: ['#e8d9b8', '#d9c39a', '#cdb48a', '#efe4cc', '#c9a77c'], roofs: ['#b8653f', '#a85a38', '#c47a4f', '#9b5236'], path: '#8a8d93', road: '#7c7f86',
-    verge: '#cfc7a9', cobble: '#8c8478', gravel: '#ddd3bd', hill: true,
+    verge: '#cfc7a9', cobble: '#8c8478', gravel: '#ddd3bd', hill: true, rail: '#a3aaae',
     ground: { [ROCK]: ['#d8d2c4', '#e6e1d5', 1], [SCRUB]: ['#9da36c', '#b0ad80', 1], [SAND]: ['#e6d9b4', '#e6d9b4', 0] },
     leaf: { broad: ['#4d7443', '#577d4b', '#46693d'], pine: ['#4a6e45', '#557a4c'], poplar: ['#2f5236', '#365a3c'], fruit: ['#8a9a6c', '#97a678'] } },
   // The Alps of Tyrol, Switzerland and Slovenia, and the Black Forest: white
@@ -180,26 +182,27 @@ const STYLE = {
   // The tropics (Rio, Kigali, Bogotá): render in pale colours, roofs of
   // terracotta and grey iron; dark green woods all year, red earth.
   tropic: { walls: ['#efe6cf', '#e8d3a8', '#d9e2d4', '#f0d9c9', '#cfdbe0'], roofs: ['#b4603c', '#a35538', '#8e959a', '#7d858b'], path: '#8a8d93',
-    road: '#7a7d84', verge: '#b8c49a', cobble: '#7d776c', gravel: '#c49a78', hill: true,
+    road: '#7a7d84', verge: '#b8c49a', cobble: '#7d776c', gravel: '#c49a78', hill: true, rail: '#a3aaae', mid: '#e5b532',
     ground: { [GRASS]: ['#8fc06a', '#a2cc78', 0.6], [MEADOW]: ['#8fc06a', '#a2cc78', 0.6], [FOREST]: ['#3e7a42', '#4b884a', 1], [SAND]: ['#c89c7e', '#d2aa8c', 1],
       [SCRUB]: ['#76a05a', '#88ad66', 1] },
     leaf: { broad: ['#3f7a3c', '#4a8743', '#36703a', '#55904a'], bush: ['#3f733b', '#4b8043', '#56894a'] } },
   // Japan: walls of white and grey siding and dark wood, roofs of grey-blue
   // tiles and brown iron; woods of cedar; black lava up the Fuji.
   japan: { walls: ['#ece9e2', '#d2cec6', '#bcb3a3', '#8a7460', '#e4e0d6'], roofs: ['#3e4652', '#4b5563', '#5a4a42', '#2f3640', '#6d4a3a'], path: '#8a8d93',
-    road: '#7a7d84', verge: '#bfc4a8', cobble: '#88847c', hill: true, ground: { [ROCK]: ['#5e5752', '#70675f', 1] } },
+    road: '#7a7d84', verge: '#bfc4a8', cobble: '#88847c', hill: true, rail: '#e4e6e2', mid: '#e8892e',
+    ground: { [ROCK]: ['#5e5752', '#70675f', 1] } },
   // The dry hills of the New World (South Australia, Otago, California):
   // golden grass and tussock, grey-green gum trees, weatherboard and
   // sandstone under roofs of iron.
   dry: { walls: ['#ece5d4', '#dccaa8', '#b9684f', '#f2eee4', '#c9b08a'], roofs: ['#8f969c', '#a3aaae', '#6e7a72', '#7b3f34', '#5b6266'], path: '#8a8d93',
-    road: '#7a7d83', verge: '#cdbf94', cobble: '#88847c', gravel: '#cdb98f', hill: true,
+    road: '#7a7d83', verge: '#cdbf94', cobble: '#88847c', gravel: '#cdb98f', hill: true, rail: '#a3aaae',
     ground: { [GRASS]: ['#c4b57a', '#d3c48c', 0.6], [MEADOW]: ['#c4b57a', '#d3c48c', 0.6], [SCRUB]: ['#8f9466', '#a5a274', 1], [FOREST]: ['#5c7a50', '#6c8657', 1],
       [HEATH]: ['#a99c6c', '#b8aa7a', 1] },
     leaf: { broad: ['#6f8460', '#7a8c68', '#66795a', '#839270'], pine: ['#3f5f45', '#4a6a4c'], bush: ['#6f7d55', '#7b8760', '#66744f'] } },
   // A North American city (Montréal): red-brown brick and grey stone, flat
   // roofs of tar; maples, oaks and some pines on the hill.
   america: { walls: ['#9a4f3c', '#a85c45', '#8a4636', '#c8bfae', '#b8ad9c'], roofs: ['#4a4d55', '#3f4249', '#5a5c66', '#6b4f44'], path: '#8c8f94', road: '#7b7e85',
-    verge: '#d2d8c6', cobble: '#88847c' },
+    verge: '#d2d8c6', cobble: '#88847c', mid: '#e5b532' },
 };
 for (const s of Object.values(STYLE)) for (const k in s.ground || {}) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
 export const STYLES = Object.keys(STYLE);
@@ -303,6 +306,7 @@ function classOf([k, surf], style) {
     return { ...q, colour: surf === 'paving_stones' ? S.cobble || '#7f786c' : S.gravel || '#c9b48a', mid: false, edge: false };
   }
   if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mid: true, edge: false };
+  if (k === 'pedestrian') return { w: 4, colour: S.road, mid: false, edge: false };
   if (k === 'track') return { w: 3, colour: surf === 'paving_stones' ? S.cobble || '#7f786c' : loose ? S.gravel || '#bfa983' : '#8b8e93', mid: false, edge: false };
   if (k === 'primary' || k === 'trunk') return { w: 7, colour: S.road, mid: true, edge: true };
   if (k === 'secondary') return { w: 6.4, colour: S.road, mid: true, edge: true };
@@ -1086,8 +1090,11 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
 
   // The colour of the ground round (x, y), over `foot` m each way: its
   // classes, a slope too steep for grass, snow up high, and the light.
+  // cut: how far it stands above a mountain road with edge lines beside it,
+  // m: such a road was blasted or walled into the slope, and a bank of a
+  // few metres over it is rock.
   const acc = [0, 0, 0];
-  const colour = (x, y, z, foot, nx, ny, nz, dRoad) => {
+  const colour = (x, y, z, foot, nx, ny, nz, dRoad, cut = 0) => {
     acc[0] = acc[1] = acc[2] = 0;
     const wx = (noise(x, y, 14) - 0.5) * 6, wy = (noise(y + 50, x, 14) - 0.5) * 6;
     let wild = 0, water = 0, outside = 0;
@@ -1101,7 +1108,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
       paint(acc, k, k === FARM ? n70 : n25, 1 / 9, own, now.fields);
     }
     const steep = 1 - nz;
-    let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : 0;
+    let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : water < 5 ? smooth(1.5, 4, cut) * smooth(0.06, 0.2, steep) : 0;
     if (outside) rock = Math.max(rock, Math.min(1, smooth(2250, 2500, z) + smooth(0.35, 0.6, steep)) * (outside / 9));
     // No snow on the water.
     const snow = water > 4 ? 0 : snowAt(z, steep);
@@ -1131,7 +1138,8 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
         const x = near.x(i), y = near.y(j), z = gi(i, j);
         let nx = -((gi(i + s, j) - gi(i - s, j)) * EX) / (2 * e), ny = ((gi(i, j + s) - gi(i, j - s)) * EX) / (2 * e), nz = 1;
         const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
-        const c = colour(x, y, z, Math.max(2.5, e / 2), nx, ny, nz, dist[j * near.w + i]);
+        const k = j * near.w + i, by = hill && dist[k] < 45 && road[Math.min(road.length - 1, Math.round(from[k] / ROAD_STEP))].q.edge;
+        const c = colour(x, y, z, Math.max(2.5, e / 2), nx, ny, nz, dist[k], by ? z - zn[k] : 0);
         row.push(m.v(x, y, z, c[0], c[1], c[2]));
         grow(b, x, y, z);
       }
@@ -1193,6 +1201,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   const tone = c => { if (!asphaltOf.has(c)) asphaltOf.set(c, rained(hex(c).map(v => v * sun))); return asphaltOf.get(c); };
   const verge = rained(hex(S.verge).map(v => v * sun), 0.85);
   const white = rained([255, 255, 255].map(v => v * Math.min(1, sun)), 0.9);
+  const centre = S.mid ? rained(hex(S.mid).map(v => v * Math.min(1, sun)), 0.9) : white;
   // Its cross-sections: every 2.5 m in a bend, further apart where it runs
   // straight and even, as long as no point between strays more than 3 cm.
   const keep = [0];
@@ -1213,6 +1222,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   // Water beside the road, 1 m off its verge: a bridge, or a quay.
   const wetBy = (p, e) => wet(cls.nearest(...across(p, e * (p.q.w / 2 + 1.45))));
   const CONCRETE = hex('#bdbab2'), DECK = hex('#a9a7a0').map(v => v * sun), RAIL = hex('#9aa3a8');
+  const railColour = S.rail && hex(S.rail);
   // The bank under each edge of the road, down to the ground: where the land
   // falls away, and above all in a hairpin, where the ground between the two
   // legs stays under the lower one. From below, a road above is a slope of
@@ -1284,21 +1294,32 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
       m.quad(v[0], v[1], v[2], v[3]);
     }
     if (B.q.edge) { strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, white); strip(mk, wa - 0.3, wa - 0.18, wb - 0.3, wb - 0.18, white); }
-    // A low stone wall where the ground falls away beside a mountain road,
-    // but not inside a hairpin.
+    // Where the ground falls away beside a mountain road with edge lines (a
+    // lane over the meadows has none), but not inside a hairpin: a low stone
+    // wall, or the style's steel guard rail on posts.
     if (hill) {
       const bend = turn(at(route, Math.max(0, A.d - 8)).dir, at(route, Math.min(route.total, A.d + 8)).dir);
       for (const e of [-1, 1]) {
-        if (Math.abs(bend) > 25 && Math.sign(bend) === e) continue;
+        if ((!A.q.edge && !deck[keep[n]]) || (Math.abs(bend) > 25 && Math.sign(bend) === e)) continue;
         const [gx, gy] = side(A, e * (wa + 4));
         if (L.at(gx, gy) >= A.z - 1.2) continue;
-        const stone = hex(Math.floor(A.d / 4) % 2 ? '#a9a398' : '#b3ada1');
+        const stone = S.rail ? railColour : hex(Math.floor(A.d / 4) % 2 ? '#a9a398' : '#b3ada1');
         const w0 = e * (wa + 0.5), w1 = e * (wa + 0.9), v0 = e * (wb + 0.5), v1 = e * (wb + 0.9);
-        const face = (o0, o1, p0, p1, z0, z1, k) => {
-          const pts = [side(A, o0, z0), side(A, o1, z1), side(B, p1, z1), side(B, p0, z0)];
+        const face = (o0, o1, p0, p1, z0, z1, k, P = A, Q = B) => {
+          const pts = [side(P, o0, z0), side(P, o1, z1), side(Q, p1, z1), side(Q, p0, z0)];
           const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, stone[0] * k, stone[1] * k, stone[2] * k); });
           m.quad(v[0], v[1], v[2], v[3]);
         };
+        if (S.rail) {
+          face(w0, w0, v0, v0, 0.45, 0.75, 1); // the rail
+          // A post every 4 m, across the road, so it shows as one looks along it.
+          for (let d = Math.ceil(A.d / 4) * 4; d < B.d; d += 4) {
+            const f = (d - A.d) / (B.d - A.d), o = w0 + (v0 - w0) * f;
+            const P = { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f, z: A.z + (B.z - A.z) * f, dir: A.dir };
+            face(o - 0.05, o - 0.05, o + 0.05, o + 0.05, 0, 0.7, 0.75, P, P);
+          }
+          continue;
+        }
         face(w0, w0, v0, v0, 0, 0.6, 0.85); // facing the road
         face(w0, w1, v0, v1, 0.6, 0.6, 1);  // the top
         face(w1, w1, v1, v1, 0.6, -1.5, 0.7); // facing away, down the slope
@@ -1439,7 +1460,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     const mk = meshOf(b, 'mark');
     const v = [[A, -0.06], [E, -0.06], [E, 0.06], [A, 0.06]].map(([p, o]) => {
       const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o; grow(b, x, y, p.z);
-      return mk.v(x, y, p.z, white[0], white[1], white[2]);
+      return mk.v(x, y, p.z, centre[0], centre[1], centre[2]);
     });
     mk.quad(v[0], v[1], v[2], v[3]);
   }
