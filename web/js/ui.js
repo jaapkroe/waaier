@@ -81,16 +81,19 @@ export function note(text, { ms = 3500, kind = '' } = {}) {
   noteTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
-// The message lies under the title of the screen or of the sheet on top,
-// never over it; again when either changes under it. In an open sheet it
-// goes in the sheet: else the sheet hides it, and it is not read out.
+// The message lies under the head of the screen or of the sheet on top,
+// never over it: the title, and on the bike the others' tiles, the race and
+// the buttons over the road; again when either changes under it. A head
+// that reaches past the middle of the screen it lies over, at the top. In
+// an open sheet it goes in the sheet: else the sheet hides it, and it is
+// not read out.
 export function placeNote() {
   const el = document.getElementById('note');
   const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
   if (el.parentNode !== host) host.prepend(el);
-  const head = host === document.body ? document.querySelector('#app h1') : host.querySelector('.sheet-head');
-  const r = head?.getBoundingClientRect();
-  el.style.top = r?.height && r.bottom > 0 && r.bottom < innerHeight / 3 ? `${Math.round(r.bottom + 4)}px` : '';
+  const head = host === document.body ? [...document.querySelectorAll('#app h1, #app .faces, #app .race, #app .tools')] : [host.querySelector('.sheet-head')];
+  const end = Math.max(0, ...head.map(e => e?.getBoundingClientRect()).filter(r => r?.height && r.bottom > 0).map(r => r.bottom));
+  el.style.top = end && end < innerHeight / 2 ? `${Math.round(end + 4)}px` : '';
 }
 
 // A sheet over the screen; closes with its button, Escape or a tap beside it.

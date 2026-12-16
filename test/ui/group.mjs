@@ -279,6 +279,18 @@ try {
   await a.page.getByRole('radio', { name: 'Route rijden' }).click();
   for (const r of all) await legs(r.page, await peek(r.page, '(app, net) => Math.round(net.room.riders.find(x => x.id === net.you).ftp * 0.75)'));
   await s.page.getByRole('button', { name: /Start de rit/ }).click();
+  // What the start says lies under the others' tiles, the race and the
+  // buttons over the road: on the phone, sideways and on the tablet.
+  const covers = r => r.page.evaluate(() => {
+    const n = document.getElementById('note'), q = n.getBoundingClientRect();
+    return !n.classList.contains('show') ? null : [...document.querySelectorAll('.faces .tile, .race, .tools .btn')].filter(e => {
+      const p = e.getBoundingClientRect();
+      return p.height && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2;
+    }).map(e => e.textContent.trim().slice(0, 12) || e.getAttribute('aria-label'));
+  });
+  for (const r of all) await until(`${r.name}: a note at the start`, async () => !!(await covers(r)), 20000);
+  for (let i = 0; i < 8; i++, await sleep(250)) for (const r of all) assert.deepEqual((await covers(r)) || [], [], `${r.name}: the note over these`);
+  console.log('ok  the notes at the start lie under the tiles, the race and the buttons');
   await until('rolling', () => peek(a.page, '(app) => app.session?.rec.samples.length > 47'), 70000);
   const spots = () => peek(a.page, '(app, net) => Object.fromEntries([[net.you, app.session.ride.d], ...app.session.others.map(o => [o.id, o.d])].map(([id, d]) => [net.room.riders.find(r => r.id === id).name, d]))');
   const first = async () => Object.entries(await spots()).sort((x, y) => y[1] - x[1])[0][0];

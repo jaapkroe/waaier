@@ -15,7 +15,7 @@ import { KINDS, profileSheet } from './me.js';
 import { net } from '../net.js';
 import { GEARS, myFtp, myMaxHr, setOwn } from '../session.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, ZONES, beep, btn, choice, fill, fmt, h, icon, inkOn, note, sheet, stepper } from '../ui.js';
+import { JERSEYS, T, ZONES, beep, btn, choice, fill, fmt, h, icon, inkOn, note, placeNote, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
 import { Loading } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
@@ -558,7 +558,8 @@ export function rideScreen(app) {
         s.finish > 0 && h('span', {}, T(`finish over ${far(s.finish - mine.d)}`, `finish in ${far(s.finish - mine.d)}`)),
         at && h('span', {}, `${stretch(at)} · ${fmt.time(at.secs)}`)];
     const key = [head, ...lines.flat().map(x => x?.textContent || '')].join('|');
-    if (key !== raceKey) { raceKey = key; standing.textContent = head; fill(raceList, lines); }
+    // A note lies under the race: again when it changes (ui.js, placeNote).
+    if (key !== raceKey) { raceKey = key; standing.textContent = head; fill(raceList, lines); placeNote(); }
     // The button stays the same one: a tap is not lost to a gap that changed.
     raceAll.hidden = !many || !!mine.fin;
     const word = everyone ? T('Minder', 'Fewer') : T(`Alle ${others.length}`, `All ${others.length}`);
