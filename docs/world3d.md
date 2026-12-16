@@ -27,33 +27,33 @@ computer.
 
 | Route | Region | Signs | World |
 |---|---|---|---|
-| Alpe d’Huez | `alps` | hairpins, km | 0.8 MB |
-| Ballon d’Alsace | `vosges` | km | 0.7 MB |
-| Oosterscheldekering | `coast` | | 0.18 MB |
-| Zevenheuvelenweg, NK 2026, Sint Jansberg, Posbank | `nl` | | 0.13–0.41 MB |
-| Nijmegen, twee bruggen | `nl` | | 0.37 MB |
-| Cauberg en Sibbe | `marl` | | 0.19 MB |
-| Kwaremont en Paterberg, Trouée d’Arenberg | `flemish` | | 0.14–0.15 MB |
-| Mur de Huy | `meuse` | | 0.19 MB |
-| Mont Ventoux | `med` | km | 0.84 MB |
-| Angliru | `asturias` | km | 0.43 MB |
+| Alpe d’Huez | `alps` | hairpins, km | 0.85 MB |
+| Ballon d’Alsace | `vosges` | km | 0.70 MB |
+| Oosterscheldekering | `coast` | | 0.17 MB |
+| Zevenheuvelenweg, NK 2026, Sint Jansberg, Posbank | `nl` | | 0.16–0.45 MB |
+| Nijmegen, twee bruggen | `nl` | | 0.40 MB |
+| Cauberg en Sibbe | `marl` | | 0.22 MB |
+| Kwaremont en Paterberg, Trouée d’Arenberg | `flemish` | | 0.15 MB |
+| Mur de Huy | `meuse` | | 0.21 MB |
+| Mont Ventoux | `med` | km | 0.85 MB |
+| Angliru | `asturias` | km | 0.44 MB |
 | Sa Calobra | `mallorca` | km | 0.25 MB |
-| Monte Sante Marie | `med` | | 0.27 MB |
-| Passo dello Stelvio, Furkapass, Großglockner | `tyrol` | km | 0.41–0.52 MB |
-| Vršič, Kitzbüheler Horn, Schauinsland | `tyrol` | km | 0.34–0.57 MB |
-| Bled | `tyrol` | | 0.27 MB |
-| Lavaux | `vosges` | | 0.33 MB |
-| Bernkastel-Kues | `mosel` | | 0.39 MB |
+| Monte Sante Marie | `med` | | 0.28 MB |
+| Passo dello Stelvio, Furkapass, Großglockner | `tyrol` | km | 0.42–0.53 MB |
+| Vršič, Kitzbüheler Horn, Schauinsland | `tyrol` | km | 0.35–0.57 MB |
+| Bled | `tyrol` | | 0.28 MB |
+| Lavaux | `vosges` | | 0.34 MB |
+| Bernkastel-Kues | `mosel` | | 0.40 MB |
 | Alto de Patios | `andes` | km | 0.44 MB |
 | Vista Chinesa | `rio` | km | 0.28 MB |
 | Mur de Kigali | `rwanda` | | 0.37 MB |
-| Chapman’s Peak | `cape` | | 0.32 MB |
+| Chapman’s Peak | `cape` | | 0.30 MB |
 | Fuji Azami Line | `japan` | km | 0.44 MB |
 | Japan Cup | `japan` | | 0.31 MB |
 | Willunga Hill | `dry` | | 0.29 MB |
 | Hawk Hill | `california` | | 0.20 MB |
-| Crown Range | `otago` | km | 0.44 MB |
-| Mont Royal | `america` | | 0.46 MB |
+| Crown Range | `otago` | km | 0.45 MB |
+| Mont Royal | `america` | | 0.51 MB |
 
 ### Region and country
 
@@ -258,8 +258,8 @@ per frame. Each corner gets:
 A house that stands into the road, or within 1 m of its verge, is moved
 straight off it, and again where that brings it into another bit of the
 road (round a bend), if that is 4 m in all or less; else it is left out.
-On the Alpe that moves 29 of some 1100 and leaves out 3; in Nijmegen 4
-and 4 of 6400. A house under a bridge, its roof more than 2 m below the
+On the Alpe that moves 29 of some 1200 and leaves out 3; in Nijmegen 4
+and 3 of 7000. A house under a bridge, its roof more than 2 m below the
 deck, is in no one's way (Fort Point under the Golden Gate).
 A building out in the water, or a works building by it (the piers of the
 Oosterscheldekering), is concrete with a flat top.
@@ -281,7 +281,7 @@ level with the road to 15 m over it is the bridge's deck as the map has it
 (the Golden Gate's at 73 m, 11 m over our path, between and round the legs
 of its towers): the road draws that deck, so the slab is left out. A
 building whose parts cover most of it is not among the houses (the bake
-leaves it out), so it is not drawn twice. Fourteen worlds have parts, 197 in all; the Golden Gate's cost some 1,500
+leaves it out), so it is not drawn twice. Fourteen worlds have parts, 202 in all; the Golden Gate's cost some 1,650
 triangles, and in Zeeland and near Groesbeek the plain parts cost fewer
 than the houses with windows they replace.
 
@@ -318,13 +318,15 @@ and shrines by the road; fountains, benches, bus shelters, traffic lights,
 lamps. A crossing on our road is a zebra; the line down the middle stops
 2.5 m either side of it.
 
-**Lines.** Power lines on lattice pylons, a minor one on wooden poles, each
+**Lines.** Power lines on lattice pylons, a minor one on poles in its
+country's colour (`wires` in `LANDS`; wood where it gives none), each
 where the map has its points, and none in the road; their wires hang 3 %
 of the span. A lift has its masts and its cable. Hedges, walls, fences and
 guard rails follow the map. Near the road a vineyard has its vines, rows
 2.5 m apart down the slope, out to 80 m (150 m at the high detail). A
-stream or ditch has its banks and water, a railway its ballast, rails and
-(in the Netherlands) the masts of its wires; a railway bridge over our
+stream or ditch has its banks and water, a railway its ballast, rails and,
+where its country has them (`masts` in `LANDS`), the masts of its wires; a
+railway bridge over our
 road keeps 4 m clear under it. In town there is a lamp every 32 m where
 the map has none, and on a bridge every 36 m each side.
 

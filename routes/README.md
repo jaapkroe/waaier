@@ -72,7 +72,7 @@ and looks the same. Nothing lies below 0 m, near or far: below it the
 heights have the floor of the sea, and errors of their own. Only in the
 Netherlands does land lie lower, behind the dikes; its sea is lifted to
 0 m. The piers and towers of a bridge are no houses. Each world stays under
-about 0.8 MB.
+about 0.85 MB.
 
 `bake.py` keeps what lies within so many metres of the route (`HOUSES`,
 `THINGS`, `TALL`, `ROADS`), measured from the road in metres, as far east
