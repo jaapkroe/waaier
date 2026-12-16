@@ -271,7 +271,8 @@ function feltBoard(ride, redraw) {
       T('Voor jezelf, bewaard bij deze rit.', 'For yourself, kept with this ride.')));
 }
 
-export function summary(app, { ride, fresh }) {
+// fresh: just ridden; why: what ended it, said under the title.
+export function summary(app, { ride, fresh, why = '' }) {
   const el = h('section', { class: 'page' });
   const s = ride.stats;
   const m = ride.meta;
@@ -382,7 +383,7 @@ export function summary(app, { ride, fresh }) {
       h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go(fresh ? (net.room ? 'lobby' : 'home') : 'rides'),
         { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, m.name)),
       h('p', { class: 'when' }, fmt.date(ride.id), m.partners?.length ? T(', met ', ', with ') + m.partners.join(', ') : '', '. ',
-        fresh && T('Bewaard op dit apparaat.', 'Saved on this device.')),
+        why && why + ' ', fresh && T('Bewaard op dit apparaat.', 'Saved on this device.')),
       // Ridden in a group: everyone's ride beside it, as their numbers come in.
       fresh && !!m.code && m.code === net.code && btn(T('De groep na de rit', 'The group after the ride'), () => groupSheet(),
         { ic: 'bars', cls: 'wide' }),

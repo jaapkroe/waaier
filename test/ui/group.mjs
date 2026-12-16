@@ -244,11 +244,14 @@ try {
   await s.page.getByRole('button', { name: /Stop de rit voor/ }).click();
   await a.page.waitForSelector('.stats');
   await sleep(300);
-  // The note that says so lies under the results' title, not over it.
+  // The results say that it stopped, with the day under the title: no note
+  // lies over them.
   for (const r of [a, c]) {
-    const [text, top, under] = await r.page.evaluate(() => { const n = document.getElementById('note'); return [n.textContent, n.getBoundingClientRect().top, document.querySelector('#app h1').getBoundingClientRect().bottom]; });
-    assert.equal(text, 'De rit is gestopt.');
-    assert.ok(top >= under, `${r.name}: the note under the title (${top} ${under})`);
+    assert.match(await r.page.locator('.when').textContent(), /, met .*\. De rit is gestopt\. Bewaard op dit apparaat\.$/);
+    assert.equal(await r.page.evaluate(() => {
+      const n = document.getElementById('note'), [p, q] = [n, document.querySelector('.when')].map(e => e.getBoundingClientRect());
+      return n.classList.contains('show') && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0 && n.textContent;
+    }), false, `${r.name}: a note over the results`);
   }
   await shot(a, 'results-phone');
   await shot(c, 'results-tablet');
