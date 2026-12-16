@@ -632,6 +632,31 @@ try {
   console.log('ok  the road on the map\'s tiles, whole, at a phone\'s width and wider, with the credit; zoomed, dragged and whole again; '
     + 'through the server, and without them the road alone, zoomed the same way');
 
+  // A ride well above its FTP: no bar cut off, so 260 and 300 W stand as
+  // high as they are, and the axis names the height of the highest.
+  const k = await rider(b, 'Henk', { ftp: 200, kg: 82 });
+  const blocks = [[600, 180], [300, 260], [300, 180], [300, 300], [300, 150]].flatMap(([n, w]) => Array(n).fill(w));
+  await k.page.evaluate(async power => {
+    const { rides } = await import('/js/store.js');
+    const { Recorder, stats } = await import('/js/engine/recorder.js');
+    const rec = new Recorder({ start: Date.now() - 1800e3, ftp: 200, kg: 82, name: 'Blokken' });
+    power.forEach((w, t) => { rec.add({ power: w, cadence: 90, v: 9, d: t * 9 }); rec.samples.at(-1)[0] = t; });
+    const ride = { id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, 200) };
+    await rides.put(ride);
+    (await import('/js/main.js')).app.go('summary', { ride });
+  }, blocks);
+  const tall = k.page.locator('.plots svg.tall rect');
+  await tall.first().waitFor();
+  const heightsOf = await tall.evaluateAll(rs => rs.map(r => Number(r.getAttribute('height'))));
+  const [at260, at300] = [750, 1350].map(t => heightsOf[Math.floor((t / blocks.length) * heightsOf.length)]);
+  assert.ok(Math.max(...heightsOf) < 100 && Math.abs(at300 / at260 - 300 / 260) < 0.001, `260 W ${at260}%, 300 W ${at300}% high`);
+  const named = await k.page.locator('.plots .vaxis').first().locator('span').evaluateAll(xs => xs.map(x => [x.textContent, parseFloat(x.style.top)]));
+  assert.deepEqual(named.map(x => x[0]), ['100 W', '200 W', '300 W'], 'up to the highest');
+  assert.ok(Math.abs(named[2][1] - (100 - at300)) < 0.01, '300 W named where the 300 W bar ends');
+  assert.deepEqual(k.errors, []);
+  await k.ctx.close();
+  console.log('ok  the power graph cuts off no bar, and its axis names the highest');
+
   // All rides in one file, and all as FIT files in a zip; the file back on a
   // device without rides: the rides and the settings; again, none twice.
   await jp.evaluate(async () => (await import('/js/main.js')).app.go('rides'));

@@ -65,10 +65,11 @@ const sliced = (xs, zero = true) => {
 };
 
 // Nice values on the axis of a graph from lo to hi: steps of 1, 2, 2.5 or
-// 5 times a power of ten, at most `most`, none close to its bottom or top.
+// 5 times a power of ten, at most `most`, none within EDGE of its bottom or top.
+const EDGE = 0.12;
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
 function ticks(lo, hi, most) {
-  const [a, b] = [lo + (hi - lo) * 0.12, hi - (hi - lo) * 0.12];
+  const [a, b] = [lo + (hi - lo) * EDGE, hi - (hi - lo) * EDGE];
   const at = s => Array.from({ length: Math.max(0, Math.floor(b / s) - Math.ceil(a / s) + 1) }, (_, i) => (Math.ceil(a / s) + i) * s);
   return at(STEPS.find(s => at(s).length <= most) || 1000);
 }
@@ -90,7 +91,7 @@ function powerBars(parts, ftp, top) {
   const n = parts.length;
   const s = svg('svg', { class: 'graph tall', viewBox: `0 0 ${n} 100`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   parts.forEach((p, i) => {
-    const y = Math.min(100, ((p || 0) / top) * 100);
+    const y = ((p || 0) / top) * 100;
     s.append(svg('rect', { x: i, y: 100 - y, width: 1.02, height: y, style: `fill: ${ZONES[zone((p || 0) / ftp)]}` }));
   });
   s.append(svg('line', { x1: 0, x2: n, y1: 100 - (ftp / top) * 100, y2: 100 - (ftp / top) * 100, class: 'ftp' }));
@@ -115,7 +116,9 @@ function lineGraph(parts, cls, lo, hi) {
 export function rideGraphs(samples, ftp, heads) {
   const secs = samples.length;
   const power = sliced(samples.map(x => x[1]));
-  const top = Math.max(ftp * 1.2, samples.reduce((a, x) => Math.max(a, x[1]), 0) * 0.8);
+  // Up to 120% of FTP, or above the highest slice by as much as the axis
+  // keeps clear: no bar is cut off, and the axis can name its height.
+  const top = Math.max(ftp * 1.2, Math.max(...power) / (1 - EDGE));
   const line = (k, cls, unit) => {
     const parts = sliced(samples.map(x => x[k]), false);
     const got = parts.filter(x => x != null);
