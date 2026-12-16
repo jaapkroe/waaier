@@ -8,7 +8,7 @@
 // and coarse away from it, once, instead of anew for every frame: tiles of
 // 160 m, of 10 m cells near the road and of 80 m ones far from it. A tile
 // hangs a skirt from its edges, so no gap shows where it meets a coarser one.
-import { country, region } from './looks.js';
+import { PATH, country, region } from './looks.js';
 import { at, turn } from './route.js';
 import { lightOf, seasonal, shade } from './sky.js';
 import { DETAIL, Pen, along, house, lamp, part, thing } from './things.js';
@@ -230,9 +230,10 @@ class Many {
 
 // ---------- the road ----------
 
-// How wide a road of its class is, how it is marked, and, where the map
-// says it is of setts or gravel, its colour then (roadOf, sideOf). S: the
-// region (looks.js); in a hill land grey roads, no red cycle paths.
+// How wide a road of its class is, how it is marked (mid: the country's
+// line down the middle, 'path' a path's), and, where the map says it is of
+// setts or gravel, its colour then (roadOf, sideOf). S: the region
+// (looks.js); in a hill land grey roads, no red cycle paths.
 function classOf([k, surf], S) {
   const hill = S.hill;
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass/.test(surf);
@@ -241,7 +242,7 @@ function classOf([k, surf], S) {
     const q = classOf([k, null], S);
     return { ...q, colour: surf === 'paving_stones' ? S.cobble : S.gravel, mid: false, edge: false };
   }
-  if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mid: true, edge: false };
+  if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mid: 'path', edge: false };
   if (k === 'pedestrian') return { w: 4, colour: S.road, mid: false, edge: false };
   if (k === 'track') return { w: 3, colour: surf === 'paving_stones' ? S.cobble : loose ? S.gravel : '#8b8e93', mid: false, edge: false };
   if (k === 'primary' || k === 'trunk') return { w: 7, colour: S.road, mid: true, edge: true };
@@ -1148,9 +1149,12 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   const tone = c => { if (!asphaltOf.has(c)) asphaltOf.set(c, rained(hex(c).map(v => v * sun))); return asphaltOf.get(c); };
   const verge = rained(hex(S.verge).map(v => v * sun), 0.85);
   // The lines as its country paints them: down the middle (two, side by
-  // side, where it has a double one), along the edges.
+  // side, where it has a double one; a path's as paths have it), along the
+  // edges. midOf(q): the line down the middle of a section, or null.
   const lineOf = c => rained(hex(c).map(v => v * Math.min(1, sun)), 0.9);
-  const centre = lineOf(C.mid.c), edgeLine = lineOf(C.edge), MID = C.mid.double ? [[-0.17, -0.07], [0.07, 0.17]] : [[-0.06, 0.06]];
+  const marks = ({ c, dash, double }) => ({ c: lineOf(c), dash, at: double ? [[-0.17, -0.07], [0.07, 0.17]] : [[-0.06, 0.06]] });
+  const roadMid = marks(C.mid), pathMid = marks(PATH), edgeLine = lineOf(C.edge);
+  const midOf = q => (q.mid === 'path' ? pathMid : q.mid ? roadMid : null);
   // Its cross-sections: every 2.5 m in a bend, further apart where it runs
   // straight and even, as long as no point between strays more than 3 cm.
   const keep = [0];
@@ -1244,7 +1248,8 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     }
     if (B.q.edge) { strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, edgeLine); strip(mk, wa - 0.3, wa - 0.18, wb - 0.3, wb - 0.18, edgeLine); }
     // A line down the middle that runs on (the dashes: below).
-    if (B.q.mid && !C.mid.dash) for (const [o0, o1] of MID) strip(mk, o0, o1, o0, o1, centre);
+    const mid = midOf(B.q);
+    if (mid && !mid.dash) for (const [o0, o1] of mid.at) strip(mk, o0, o1, o0, o1, mid.c);
     // Where the ground falls away beside a mountain road with edge lines (a
     // lane over the meadows has none), but not inside a hairpin: a low stone
     // wall, or the country's steel guard rail on posts. A bridge has its
@@ -1402,20 +1407,19 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     }
   }
 
-  // The dashes down the middle: `on` m of every `every`, as the country has them.
-  const [on, every] = C.mid.dash || [0, 0];
-  if (on) for (let n = 0; n < road.length; n++) {
-    const A = road[n];
-    if (!A.q.mid || twice[n] || A.d % every >= ROAD_STEP - 1e-6 || n + 1 >= road.length) continue;
+  // The dashes down the middle: `on` m of every `every`, as the country (or a path) has them.
+  for (let n = 0; n < road.length; n++) {
+    const A = road[n], mid = midOf(A.q), [on, every] = mid?.dash || [0, 0];
+    if (!on || twice[n] || A.d % every >= ROAD_STEP - 1e-6 || n + 1 >= road.length) continue;
     // Its end, between the samples it falls between.
     const k = Math.min(road.length - 2, n + Math.floor(on / ROAD_STEP)), B = road[k], C2 = road[k + 1], f = Math.min(1, (on - (B.d - A.d)) / ROAD_STEP);
     const E = { ...B, x: B.x + (C2.x - B.x) * f, y: B.y + (C2.y - B.y) * f, z: B.z + (C2.z - B.z) * f };
     const b = blockAt((A.x + E.x) / 2, (A.y + E.y) / 2);
     const mk = meshOf(b, 'mark');
-    for (const [o0, o1] of MID) {
+    for (const [o0, o1] of mid.at) {
       const v = [[A, o0], [E, o0], [E, o1], [A, o1]].map(([p, o]) => {
         const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o; grow(b, x, y, p.z);
-        return mk.v(x, y, p.z, centre[0], centre[1], centre[2]);
+        return mk.v(x, y, p.z, mid.c[0], mid.c[1], mid.c[2]);
       });
       mk.quad(v[0], v[1], v[2], v[3]);
     }

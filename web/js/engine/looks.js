@@ -202,8 +202,9 @@ export const REGIONS = {
 };
 for (const k in REGIONS) REGIONS[k] = { ...BASE, ...REGIONS[k] };
 
-// The rules of a country's roads. mid: the line down the middle, {c: its
-// colour, dash: [m of line, in every m] or none (solid), double: two};
+// The rules of a country's roads. mid: the line down the middle of its
+// roads, {c: its colour, dash: [m of line, in every m] or none (solid),
+// double: two}; a path has PATH's in every country;
 // edge: the colour of the lines along the edges; rail: where the land falls
 // away beside a mountain road, 'wall' a low stone wall, else a steel rail of
 // this colour; posts: a post at the edge every 50 m beside a road with
@@ -219,6 +220,9 @@ const WHITE = '#ffffff', YELLOW = '#e5b532', STEEL = '#a3aaae', WOOD = '#7a5a3c'
 const SIGN = ['#111111', '#ffffff', '#111111'];
 const LAND = { mid: { c: WHITE, dash: [3, 12] }, edge: WHITE, rail: STEEL, posts: null, lamp: 'arm', sign: SIGN, kerb: null, wires: null, masts: true,
   stop: '#e3c23a', left: false };
+// The line down a cycle or foot path: white dashes, whatever the roads
+// have (the Golden Gate's footway has no double yellow, Hawk Hill #4 #5).
+export const PATH = LAND.mid;
 export const LANDS = {
   // White on blue town signs; no poles or wires.
   NL: { sign: ['#ffffff', '#1d4f91', '#ffffff'] },
@@ -257,12 +261,13 @@ export const LANDS = {
   // An orange line, white tube railings (Azami #3 #8 #0 #6, #7 #5 #9),
   // orange and white posts (#9 #1), poles with wires (#6 #5).
   JP: { mid: { c: '#e8892e' }, rail: '#e4e6e2', posts: ['#f2f2ee', '#e8892e', 1], wires: '#8f8a80', left: true },
-  // A double white line (Willunga #4), white posts with red reflectors (#4
-  // #2 #3).
-  AU: { mid: { c: WHITE, double: true }, posts: ['#f2f2ee', '#c43c32', 1], masts: false, left: true },
-  // A yellow line no one may cross (Crown #4), white posts with red tops
+  // White dashes down the middle (Willunga #1 #2 #3 #5 #8 #9; a double line
+  // only in a bend, #4), white posts with red reflectors (#4 #2 #3).
+  AU: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, left: true },
+  // White dashes down the middle (Crown #0 #2 #5 #7 #8 #9; a yellow line no
+  // one may cross beside them only in a bend, #4), white posts with red tops
   // (#0 #4 #5 #9).
-  NZ: { mid: { c: YELLOW, double: true }, posts: ['#f2f2ee', '#c43c32', 1], masts: false, left: true },
+  NZ: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, left: true },
   // A double yellow line (Hawk Hill #3 #0); wooden poles with wires.
   US: { mid: { c: YELLOW, double: true }, wires: WOOD, masts: false },
   // A double yellow line (Mont Royal #6 #4 #9), high concrete kerbs (#3).

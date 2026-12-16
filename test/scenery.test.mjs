@@ -452,7 +452,11 @@ test('where the country drives on the left, the riders keep left and their signs
 // beside a lane over the meadows. The lines as the country paints them:
 // white in France; a yellow one down the middle in Colombia; two in the US
 // (as many triangles as the edge lines, two strips each); in South Africa
-// the edge lines yellow, the dashes down the middle white.
+// the edge lines yellow, the dashes down the middle white; in New Zealand
+// and Australia white dashes, as in France. A path has white dashes in
+// every country: on Hawk Hill, whose route is 2.9 km of cycle path and
+// lanes without lines, the US's double yellow is only on the 30 m of road
+// the map gives no class (12 triangles), not on the path.
 test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', () => {
   const colours = (s, kind) => {
     const out = new Map();
@@ -471,6 +475,13 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
   assert.ok(yellow(us) > 0.9 * white(us), `two yellow lines down the middle in the US: ${yellow(us)} triangles, the edges ${white(us)}`);
   const za = S.build({ ...alpe.world, land: 'ZA' }, alpe.route);
   assert.ok(yellow(za) > 2 * white(za) && white(za) > 100, `in South Africa yellow edges (${yellow(za)}), white dashes (${white(za)})`);
+  const fr = white(alpeBuilt());
+  for (const land of ['NZ', 'AU']) {
+    const s = S.build({ ...alpe.world, land }, alpe.route);
+    assert.ok(!yellow(s) && Math.abs(white(s) - fr) < fr / 10, `${land}: white dashes as in France (${white(s)}, ${fr}), no yellow (${yellow(s)})`);
+  }
+  const hh = load('hawkhill'), h = S.build(hh.world, hh.route);
+  assert.ok(yellow(h) < 20 && white(h) > 300, `Hawk Hill: hardly any yellow (${yellow(h)}), the path's white dashes (${white(h)})`);
   const kitz = load('kitzhorn'), k = colours(S.build(kitz.world, kitz.route), 'road');
   assert.ok(stone(k) < 20, `hardly a wall by the lane up the Kitzbüheler Horn: ${stone(k)}`);
 });

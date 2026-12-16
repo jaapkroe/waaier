@@ -176,7 +176,8 @@ runs straight and even (no point more than 3 cm off). Each section has:
 - the asphalt, as wide as its kind of road (3 m to 7 m; a cycle path red in
   the Netherlands), with verges, and edge lines on the bigger roads;
 - the line down the middle as the country paints it (a dash of 3 m in
-  every 12 in the Netherlands, two solid yellow lines in the US);
+  every 12 in the Netherlands, two solid yellow lines in the US), and on a
+  cycle or foot path white dashes in every country;
 - in the mountains, where the land falls away beside a road with edge
   lines, its country's low stone wall or guard rail, but not on the inside
   of a hairpin; a lane over the meadows has neither;
