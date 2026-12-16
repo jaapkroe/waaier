@@ -11,7 +11,7 @@
 import { country, region } from './looks.js';
 import { at, turn } from './route.js';
 import { lightOf, seasonal, shade } from './sky.js';
-import { DETAIL, Pen, along, area, house, lamp, part, thing } from './things.js';
+import { DETAIL, Pen, along, house, lamp, part, thing } from './things.js';
 
 const M = 111195.08;  // m to a degree of latitude, as the bake has it
 export const EX = 1.25; // heights are drawn this much bigger: slopes look flat on a screen
@@ -1646,9 +1646,6 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     }
     return inside ? 0 : best;
   };
-  // Where the parts standing on the ground are: [x, y, m²], so that their
-  // building's outline among the houses is not drawn again.
-  const based = [];
   const partsOf = { drawn: 0, moved: 0, left: 0 };
   for (const g of buildings) {
     const x0 = Math.min(...g.map(q => q.box[0])), y0 = Math.min(...g.map(q => q.box[1])), x1 = Math.max(...g.map(q => q.box[2])), y1 = Math.max(...g.map(q => q.box[3]));
@@ -1672,7 +1669,6 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
       part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, q.map, wall, roofC, q.bottom > 0);
       const key = `${Math.floor(qx / BUCKET)},${Math.floor(qy / BUCKET)}`;
       (built.get(key) || built.set(key, []).get(key)).push([qx, qy, 1, 0, (q.box[2] - q.box[0]) / 2, (q.box[3] - q.box[1]) / 2]);
-      if (q.bottom < 1) based.push([...ring.reduce(([sx, sy], [x, y]) => [sx + x / ring.length, sy + y / ring.length], [0, 0]), Math.abs(area(ring))]);
     }
   }
 
@@ -1685,9 +1681,6 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   for (const [hx0, hy0, len, wid, ang, ht, roof, kind, more = {}] of world.houses || []) {
     if (!near.inside(hx0, hy0)) continue;
     const ca = Math.cos(ang), sa = Math.sin(ang);
-    // A building drawn by its parts: half of it or more under them.
-    const out = offBox(hx0, hy0, len, wid, ca, sa);
-    if (based.length && based.reduce((m, [x, y, a]) => m + (out(x, y) ? 0 : a), 0) >= (len * wid) / 2) continue;
     // A church's tower stands out beyond its west end.
     const churchy = kind === 'church' || kind === 'cathedral' || (more.use === 'church' && len * wid > 150);
     const tower = churchy ? 1.6 * Math.max(4.5, Math.min(8, wid * 0.5)) : kind === 'chapel' ? 1 : 0;
