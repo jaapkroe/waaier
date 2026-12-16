@@ -24,12 +24,26 @@ try {
   await demo(a.page);
   await a.page.getByRole('button', { name: /Samen rijden/ }).click();
   const code = (await a.page.textContent('.code')).trim();
+  // Alone in the group: not asked to call. Once the others are in, each is
+  // asked, over the riders, with one tap; who says not now is not asked
+  // again before the next ride, and joins with the button further down.
+  const asked = r => r.page.getByText(/^Bel mee\? Jullie zijn met 3: zie en hoor elkaar, ook onderweg\.$/);
+  assert.equal(await a.page.getByText(/^Bel mee\?/).count(), 0, 'alone, not asked');
   const s = await rider(b, 'Sanne', { ftp: 190, kg: 62, color: 3, maxhr: 192 }, { path: code, width: 844, height: 390, set });
   const c = await rider(b, 'Bram', { ftp: 310, kg: 84, color: 1, maxhr: 180 }, { path: code, width: 1180, height: 820, set });
   all.push(s, c);
   await demo(s.page);
   await demo(c.page);
-  for (const r of all) await r.page.getByRole('button', { name: /Bel mee/ }).click();
+  for (const r of all) await asked(r).waitFor();
+  await c.page.getByRole('button', { name: 'Nu niet' }).click();
+  await until('Bram not asked', async () => (await asked(c).count()) === 0);
+  await a.page.getByRole('button', { name: 'Bel mee met beeld en geluid' }).click();
+  await until('Jaap in the call', () => peek(c.page, '(app, net) => net.room.riders.some(x => x.name === "Jaap" && x.call)'));
+  assert.equal(await asked(c).count(), 0, 'not asked again');
+  assert.equal(await asked(a).count(), 0, 'in the call, not asked');
+  await asked(s).waitFor();
+  for (const r of [s, c]) await r.page.getByRole('button', { name: /Bel mee/ }).click();
+  console.log('ok  with others in the group each is asked to join the call, with one tap; not now is not asked again');
   for (const r of all) await until(`${r.name} sees the others`, () => peek(r.page, '(app, net, call) => net.room?.riders.length === 3 && net.room.riders.every(x => x.ready && call.video(x.id)?.videoWidth > 0)'));
   console.log('ok  three riders, everyone sees everyone');
   await shot(a, 'lobby-phone');

@@ -8,7 +8,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 | <img src="docs/screenshots/home.png" width="190" alt="Home: a signpost on a red cycle path"> | <img src="docs/screenshots/training.png" width="190" alt="A workout with three riders"> | <img src="docs/screenshots/route.png" width="420" alt="Riding a route with three others"> |
 
 - **Together**: start a group, share the link, up to 16 riders, and four who
-  watch or coach without riding. Sound and video go straight from device to
+  watch or coach without riding. Once others are in, the lobby asks you to
+  join the call, a tap away. Sound and video go straight from device to
   device, end-to-end encrypted, with a safety code to compare; in a large
   group each phone calls at most 8 others (10 once connected; the coach's
   phone 16): the coach and the nearest on the road.
