@@ -1155,8 +1155,17 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   const marks = ({ c, dash, double }) => ({ c: lineOf(c), dash, at: double ? [[-0.17, -0.07], [0.07, 0.17]] : [[-0.06, 0.06]] });
   const roadMid = marks(C.mid), pathMid = marks(PATH), edgeLine = lineOf(C.edge);
   const midOf = q => (q.mid === 'path' ? pathMid : q.mid ? roadMid : null);
+  // Where a zebra crosses it (drawn with the things, below): the line down
+  // the middle stops 2.5 m either side. zebra[n]: one at sample n.
+  const zebra = new Uint8Array(road.length), zebras = [];
+  for (const [kind, x, y] of detail > 0 ? world.points || [] : []) {
+    const hit = kind === 'crossing' && near.inside(x, y) ? nearRoad(x, y, 30) : { n: -1 }, p = road[hit.n];
+    if (p && hit.d <= p.q.w / 2 && p.q.w >= 5 && !deck[hit.n]) { zebra[hit.n] = 1; zebras.push(p.d); }
+  }
+  const atZebra = (a, b) => zebras.some(d => a < d + 2.5 && b > d - 2.5);
   // Its cross-sections: every 2.5 m in a bend, further apart where it runs
-  // straight and even, as long as no point between strays more than 3 cm.
+  // straight and even, as long as no point between strays more than 3 cm;
+  // and on either side of a zebra.
   const keep = [0];
   const same = (p, q) => p.q.w === q.q.w && p.q.colour === q.q.colour && p.q.edge === q.q.edge && p.q.mid === q.q.mid;
   const stray = (a, c, p) => {
@@ -1164,7 +1173,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     return Math.max(Math.abs(((p.x - a.x) * dy - (p.y - a.y) * dx) / l), Math.abs(a.z + (c.z - a.z) * t - p.z), Math.abs(wrap(c.dir - p.dir)) * 4);
   };
   for (let a = 0, b = 1; b < road.length - 1; b++) {
-    let ok = road[b + 1].d - road[a].d <= 20 && same(road[a], road[b + 1]);
+    let ok = road[b + 1].d - road[a].d <= 20 && same(road[a], road[b + 1]) && !zebra[b - 1] && !zebra[b] && !zebra[b + 1];
     for (let i = a + 1; ok && i <= b; i++) ok = stray(road[a], road[b + 1], road[i]) < 0.03;
     if (!ok) { keep.push(b); a = b; }
   }
@@ -1249,7 +1258,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     if (B.q.edge) { strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, edgeLine); strip(mk, wa - 0.3, wa - 0.18, wb - 0.3, wb - 0.18, edgeLine); }
     // A line down the middle that runs on (the dashes: below).
     const mid = midOf(B.q);
-    if (mid && !mid.dash) for (const [o0, o1] of mid.at) strip(mk, o0, o1, o0, o1, mid.c);
+    if (mid && !mid.dash && !atZebra(A.d + 0.01, B.d - 0.01)) for (const [o0, o1] of mid.at) strip(mk, o0, o1, o0, o1, mid.c);
     // Where the ground falls away beside a mountain road with edge lines (a
     // lane over the meadows has none), but not inside a hairpin: a low stone
     // wall, or the country's steel guard rail on posts. A bridge has its
@@ -1410,7 +1419,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
   // The dashes down the middle: `on` m of every `every`, as the country (or a path) has them.
   for (let n = 0; n < road.length; n++) {
     const A = road[n], mid = midOf(A.q), [on, every] = mid?.dash || [0, 0];
-    if (!on || twice[n] || A.d % every >= ROAD_STEP - 1e-6 || n + 1 >= road.length) continue;
+    if (!on || twice[n] || A.d % every >= ROAD_STEP - 1e-6 || n + 1 >= road.length || atZebra(A.d, A.d + on)) continue;
     // Its end, between the samples it falls between.
     const k = Math.min(road.length - 2, n + Math.floor(on / ROAD_STEP)), B = road[k], C2 = road[k + 1], f = Math.min(1, (on - (B.d - A.d)) / ROAD_STEP);
     const E = { ...B, x: B.x + (C2.x - B.x) * f, y: B.y + (C2.y - B.y) * f, z: B.z + (C2.z - B.z) * f };

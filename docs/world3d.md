@@ -312,7 +312,8 @@ Near the road (see the levels above):
 a roof: wind turbines as tall as mapped, facing the south-west wind; water
 towers, bell towers, lighthouses, masts; monuments and statues; crosses
 and shrines by the road; fountains, benches, bus shelters, traffic lights,
-lamps. A crossing on our road is a zebra.
+lamps. A crossing on our road is a zebra; the line down the middle stops
+2.5 m either side of it.
 
 **Lines.** Power lines on lattice pylons, a minor one on wooden poles, each
 where the map has its points, and none in the road; their wires hang 3 %

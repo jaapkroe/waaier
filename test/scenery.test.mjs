@@ -487,6 +487,31 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
   assert.ok(stone(k) < 20, `hardly a wall by the lane up the Kitzbüheler Horn: ${stone(k)}`);
 });
 
+// A zebra across the Alpe's road at 2990 m and 5005 m, in the US (two
+// solid yellow lines) and in France (white dashes, one starting at each):
+// the line down the middle stops 2.5 m before it and goes on 2.5 m after.
+test('the line down the middle stops at a zebra', () => {
+  const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), at = [2990, 5005].map(d => place(d));
+  const points = [...(alpe.world.points || []), ...at.map(p => ['crossing', p.x, p.y])];
+  const sun = Math.min(1, S.light(0, 0, 1)), rgb = (c, k = 1) => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k)).join();
+  for (const [land, c] of [['US', '#e5b532'], ['FR', '#ffffff']]) {
+    const s = S.build({ ...alpe.world, land, points }, alpe.route), want = rgb(c, sun), near = [0, 0];
+    for (const [, n] of triangles(s, 'mark')) {
+      const v = [0, 1, 2].map(k => s.idx[n + k]);
+      if ([0, 1, 2].map(k => s.col[v[0] * 4 + k]).join() !== want) continue;
+      for (const p of at) {
+        // How far along the road from the zebra's middle the line reaches,
+        // and how far across it lies (in the middle, not an edge line).
+        const along = Math.min(...v.map(i => Math.abs((s.pos[i * 3] - p.x) * Math.sin(p.dir) + (s.pos[i * 3 + 1] - p.y) * Math.cos(p.dir))));
+        const across = Math.max(...v.map(i => Math.abs((s.pos[i * 3] - p.x) * Math.cos(p.dir) - (s.pos[i * 3 + 1] - p.y) * Math.sin(p.dir))));
+        if (Math.hypot(s.pos[v[0] * 3] - p.x, s.pos[v[0] * 3 + 1] - p.y) < 20 && across < 0.5) near[along < 2 ? 0 : 1]++;
+      }
+    }
+    assert.equal(near[0], 0, `${land}: the line across the zebra`);
+    assert.ok(near[1] > 0, `${land}: the line before and after it`);
+  }
+});
+
 test('the drawn road knows where water lies on both sides: a dam, a bridge, and a ditch is no water', () => {
   // Due east for 600 m: ditches each side, then water beyond 6 m each side
   // (a dam), land, and water under the road too (on piers).
