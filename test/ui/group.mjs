@@ -24,12 +24,26 @@ try {
   await demo(a.page);
   await a.page.getByRole('button', { name: /Samen rijden/ }).click();
   const code = (await a.page.textContent('.code')).trim();
+  // Alone in the group: not asked to call. Once the others are in, each is
+  // asked, over the riders, with one tap; who says not now is not asked
+  // again before the next ride, and joins with the button further down.
+  const asked = r => r.page.getByText(/^Bel mee\? Jullie zijn met 3: zie en hoor elkaar, ook onderweg\.$/);
+  assert.equal(await a.page.getByText(/^Bel mee\?/).count(), 0, 'alone, not asked');
   const s = await rider(b, 'Sanne', { ftp: 190, kg: 62, color: 3, maxhr: 192 }, { path: code, width: 844, height: 390, set });
   const c = await rider(b, 'Bram', { ftp: 310, kg: 84, color: 1, maxhr: 180 }, { path: code, width: 1180, height: 820, set });
   all.push(s, c);
   await demo(s.page);
   await demo(c.page);
-  for (const r of all) await r.page.getByRole('button', { name: /Bel mee/ }).click();
+  for (const r of all) await asked(r).waitFor();
+  await c.page.getByRole('button', { name: 'Nu niet' }).click();
+  await until('Bram not asked', async () => (await asked(c).count()) === 0);
+  await a.page.getByRole('button', { name: 'Bel mee met beeld en geluid' }).click();
+  await until('Jaap in the call', () => peek(c.page, '(app, net) => net.room.riders.some(x => x.name === "Jaap" && x.call)'));
+  assert.equal(await asked(c).count(), 0, 'not asked again');
+  assert.equal(await asked(a).count(), 0, 'in the call, not asked');
+  await asked(s).waitFor();
+  for (const r of [s, c]) await r.page.getByRole('button', { name: /Bel mee/ }).click();
+  console.log('ok  with others in the group each is asked to join the call, with one tap; not now is not asked again');
   for (const r of all) await until(`${r.name} sees the others`, () => peek(r.page, '(app, net, call) => net.room?.riders.length === 3 && net.room.riders.every(x => x.ready && call.video(x.id)?.videoWidth > 0)'));
   console.log('ok  three riders, everyone sees everyone');
   await shot(a, 'lobby-phone');
@@ -396,7 +410,11 @@ try {
   // grows as the others come in, through the room.
   await s.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await s.page.getByRole('button', { name: /Stop de rit voor/ }).click();
-  for (const r of all) await r.page.getByRole('button', { name: 'Terug' }).click();
+  // Back from the results, the browser's back too: to the group, in the call.
+  await until('Jaap’s results', () => peek(a.page, '(app) => app.screen === "summary"'));
+  await a.page.goBack();
+  for (const r of [s, c]) await r.page.getByRole('button', { name: 'Terug' }).click();
+  await until('Jaap in the lobby', () => peek(a.page, '(app, net, call) => app.screen === "lobby" && call.in && !!net.room'));
   await s.page.getByRole('button', { name: 'Finish: meer' }).click();
   await until('a race', () => peek(a.page, '(app, net) => net.room.plan.finish?.laps === 1 && net.room.plan.even === false'));
   await c.page.getByText(/^Een wedstrijd: de finish is na 1 ronde, [\d,]+ km\.$/).waitFor();
@@ -414,6 +432,10 @@ try {
   // he stops, as those not in yet are listed in no order of how far they got.
   await until('Bram is in too', () => peek(a.page, '(app, net) => net.room.riders.find(r => r.name === "Bram").times?.fin > 0'), 15000);
   await a.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  // Deleting it would say what the group keeps; he goes back, and keeps it.
+  await a.page.getByRole('button', { name: 'Stop en verwijder de rit' }).click();
+  await a.page.getByText(/^De groep krijgt je getallen na de rit niet\. Wat hij al heeft, zoals je tijden, houdt hij tot de volgende rit\.$/).waitFor();
+  await a.page.getByRole('button', { name: 'Nee, terug' }).click();
   await a.page.getByRole('button', { name: /Stop en bewaar mijn rit/ }).click();
   const result = a.page.locator('.board', { has: a.page.getByRole('heading', { name: 'Uitslag' }) }).locator('.places li');
   await until('the result', async () => (await result.count()) === 3, 5000);

@@ -128,7 +128,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Grote cijfers'); await see('solo-training-big'); await tap('Grote cijfers');
   await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');
   await tap('Jij: instellingen'); await see('ride-settings'); await page.keyboard.press('Escape');
-  await tap('Stop', { exact: true }); await see('stop'); await tap(/Stop en bewaar/); await sleep(300);
+  await tap('Stop', { exact: true }); await see('stop');
+  await tap('Stop en verwijder de rit'); await see('stop-delete'); await tap('Nee, terug'); await tap(/Stop en bewaar/); await sleep(300);
   await tap(/Mijn ritten/); await see('rides'); await tap('Terug');
   // A race alone up the Alpe against the company: the box on the bike, and
   // after it the result, the climbs, the times and what it earned.
@@ -209,6 +210,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Bel mee/); await friends[0].page.getByRole('button', { name: /Bel mee/ }).click();
   await page.getByRole('button', { name: 'Vergelijk de veiligheidscode' }).waitFor({ timeout: 20000 });
   await tap('Vergelijk de veiligheidscode'); await page.locator('dialog .safety').waitFor(); await see('safety'); await page.keyboard.press('Escape');
+  await tap('Groep verlaten'); await see('leave'); await tap('Blijf in de groep en het gesprek');
   await tap('Ophangen'); await friends[0].page.getByRole('button', { name: 'Ophangen' }).click();
   await page.getByRole('radio', { name: 'Training' }).click(); await sleep(200);
   await tap(/Wijzig/); await tap(/^Sweetspot 3×10/);

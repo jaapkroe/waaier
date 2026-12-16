@@ -87,6 +87,7 @@ export class Session {
     this.road = roadKey(plan.route, route);
     this.times = {};   // mine in this ride: at the finish, the best over each stretch
     this.records = []; // each time of mine, and what it was in the book: {id, secs, was, pr, end: a lap to the end of a road}
+    this.booked = {};  // each key of the book this ride wrote, as it was before: back, if the ride is deleted (0: none)
     this.news = [];    // ... for the screen to say
     this.trails = new Map(); // id: where each one was when, for the gaps
     // A GPX of another's, the host's, not on this device: where it starts
@@ -106,7 +107,7 @@ export class Session {
     this.from = again ? live.d : solo ? 0 : net.from; // where the app was before it was reloaded, or the place taken over
     this.fromV = again ? live.v || 0 : 0; // ... and how fast it went there
     net.from = 0;
-    if (again) Object.assign(this, { leadSecs: live.lead || 0, times: live.times || {}, records: live.records || [] });
+    if (again) Object.assign(this, { leadSecs: live.lead || 0, times: live.times || {}, records: live.records || [], booked: live.booked || {} });
     this.hit = new OnTarget(again ? live.on : 0, again ? live.aimed : 0); // time on target, for the group's overview
     // A test is watched from the start, the countdown too: who comes in
     // past its first stairs missed them.
@@ -224,7 +225,9 @@ export class Session {
       else net.send({ t: 'time', id, x: secs });
     }
     const book = store.get('records') || {};
-    const was = record(book, id === 'lap' ? this.road : id === 'fin' ? `${this.road}:fin:${this.finish}` : `${this.road}:${id}`, secs);
+    const key = id === 'lap' ? this.road : id === 'fin' ? `${this.road}:fin:${this.finish}` : `${this.road}:${id}`;
+    this.booked[key] ??= book[key] || 0;
+    const was = record(book, key, secs);
     store.set('records', book);
     this.records.push({ id, secs, ...was, ...(id === 'lap' && !this.route.loop ? { end: true } : {}) });
     this.news.push({ id, secs, ...was });
@@ -388,7 +391,7 @@ export class Session {
     if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d), this.foreign), ...plan });
     if (this.rec.samples.length % 10 === 9) {
       store.set('live', { rec: this.rec, d: r.d, v: r.v, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, you: this.you,
-        on: this.hit.on, aimed: this.hit.aimed, times: this.times, records: this.records });
+        on: this.hit.on, aimed: this.hit.aimed, times: this.times, records: this.records, booked: this.booked });
     }
   }
 
@@ -397,10 +400,19 @@ export class Session {
     return this.why || this.watch?.off || '';
   }
 
-  // Stops the ride; the saved ride, or null when it was nothing.
-  async end() {
+  // Stops the ride; the saved ride, or null when it was nothing. Deleted
+  // (drop): nothing of it kept, its times out of the record book again, no
+  // numbers to the group and no step on in the plan.
+  async end(drop = false) {
     clearInterval(this.timer);
     sensors.drive({ grade: 0, kg: me.kg, cf: 1 });
+    if (drop) {
+      const book = store.get('records') || {};
+      for (const [k, v] of Object.entries(this.booked)) if (v) book[k] = v; else delete book[k];
+      store.set('records', book);
+      store.set('live', undefined);
+      return null;
+    }
     const test = this.test || !!this.why ? { test: true, ...(this.testOff ? { off: this.testOff } : {}), ...(this.watch?.top ? { top: true } : {}) } : {};
     // My ride in a few numbers for the group's overview (main.js sends it).
     if (!this.solo && this.rec.samples.length) {

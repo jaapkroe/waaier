@@ -533,6 +533,40 @@ try {
   assert.equal(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).steep), 0.9);
   assert.equal(await pl.page.getByRole('group', { name: 'Helling' }).locator('output').innerText(), '90%');
   await pl.page.getByRole('radio', { name: 'Training' }).click();
+  // Ridden, and deleted at the stop after a second question that says what
+  // goes: nothing kept, the times it put in the record book out again (one
+  // beaten, one new), the plan not on; home. Then ridden again, and kept.
+  await pp('Start');
+  await until('riding the plan’s next', () => peek(pl.page, '(app) => app.session?.workout?.id === "easy" && app.session.rec.samples.length > 0'));
+  const book = await pl.page.evaluate(async () => {
+    const { app } = await import('/js/main.js');
+    const s = app.session;
+    while (s.rec.samples.length < 2000) s.rec.samples.push([...s.rec.samples.at(-1)]);
+    const was = { [`${s.road}:k1`]: { secs: 500, at: 1 } };
+    localStorage.setItem('waaier.records', JSON.stringify(was));
+    const times = [{ id: 'k1', secs: 400 }, { id: 's', secs: 30 }];
+    s.splits = { step: () => times.splice(0), now: () => [] };
+    return was;
+  });
+  const records = () => pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.records')));
+  await until('both in the book', async () => Object.keys(await records()).length === 2 && Object.values(await records()).every(x => x.secs !== 500));
+  await pp('Stop');
+  await pp('Stop en verwijder de rit');
+  const stopping = pl.page.getByRole('dialog', { name: 'Stoppen met rijden?' });
+  await stopping.getByText('Deze rit wordt niet bewaard op dit apparaat, en gaat nergens heen: niet naar Strava, intervals.icu of Endurain. Terughalen kan niet.').waitFor();
+  assert.equal(await stopping.getByText(/De groep/).count(), 0, 'alone, no word of a group');
+  await pp('Nee, terug');
+  await stopping.getByRole('button', { name: /Stop en bewaar/ }).waitFor();
+  await pp('Stop en verwijder de rit');
+  await pp('Ja, verwijder de rit');
+  await pl.page.locator('.home').waitFor();
+  await until('said so', async () => (await pl.page.locator('#note').innerText()) === 'De rit is verwijderd.', 3000);
+  assert.deepEqual(await records(), book, 'the record book as before the ride');
+  assert.deepEqual(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.schedule'))), { id: 'base', n: 1 }, 'the plan not on');
+  assert.equal(await pl.page.evaluate(() => localStorage.getItem('waaier.live')), null, 'no ride left open');
+  assert.equal(await pl.page.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length), 0, 'none kept');
+  await pp('Alleen rijden', { exact: false });
+  await pl.page.locator('dialog button.pick', { hasText: 'Rustig samen' }).waitFor();
   await pp('Start');
   await until('riding the plan’s next', () => peek(pl.page, '(app) => app.session?.workout?.id === "easy" && app.session.rec.samples.length > 0'));
   await pl.page.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (samples.length < 2000) samples.push([...samples.at(-1)]); });
@@ -563,7 +597,8 @@ try {
   await pp(/Stop en bewaar/);
   await pl.page.getByText('Gedaan voor je schema. Volgende keer: Rustig samen.').waitFor();
   assert.deepEqual(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.schedule'))), { id: 'base', n: 1 });
-  console.log('ok  a plan: the next workout ready, from home too, skipped or ridden, then the one after; its FTP test counts once it gives one; the slope with the road');
+  console.log('ok  a plan: the next workout ready, from home too, skipped, deleted or ridden, then the one after; its FTP test counts once it gives one; the slope with the road');
+  console.log('ok  a ride deleted at the stop, after a second question: nothing kept, its records out of the book again, the plan not on');
 
   // Of many others, the gaps to who rides just ahead and behind; to all
   // of them on a tap, and back.

@@ -498,6 +498,11 @@ export function lobby(app) {
           // ... which it may let go, if they are its own.
           (r.trail || []).map(t => h('div', { class: 'field' }, h('p', { class: 'hint' }, trailText(t)),
             keeps && btn(T('Laat los', 'Let go'), () => net.send({ t: 'drop', id: t.id }), { cls: 'quiet', style: { flex: 'none' }, 'aria-label': trailLet(t) }))),
+          asks(r) && h('div', { class: 'board' },
+            h('p', {}, h('b', {}, T('Bel mee?', 'Join the call?')), ' ',
+              T(`Jullie zijn met ${here(r)}: zie en hoor elkaar, ook onderweg.`, `There are ${here(r)} of you: see and hear each other, on the road too.`)),
+            h('div', { class: 'row' }, btn(T('Bel mee met beeld en geluid', 'Join the video call'), () => call.join(), { ic: 'cam', cls: 'go grow' }),
+              btn(T('Nu niet', 'Not now'), () => { notNow = ride(r); refresh(); }))),
           h('div', { class: 'echelon' }, r.riders.map((p, i) => riderRow(p, i, r, boss))),
           r.riders.filter(p => p.ask).map(p => h('p', { class: 'hint' },
             T(`${p.ask} vraagt om de plek van ${p.name}, op een ander scherm.`, `${p.ask} asks for ${p.name}’s place, on another screen.`))),
@@ -516,7 +521,7 @@ export function lobby(app) {
           app.config.open && (keeps ? h('div', { class: 'board' }, openToggle(r))
             : r.open && h('p', { class: 'hint' },
               T('Open rit: iedereen op deze server ziet de groep, en kan meedoen.', 'Open ride: everyone on this server sees the group, and can join.'))),
-          callRow(),
+          callRow(r),
           // A phone beside the laptop: big numbers, and the call from there.
           !mine?.watch && btn(T('Telefoon als tweede scherm', 'Phone as a second screen'), mateSheet, { ic: 'link', cls: 'wide quiet' })),
         h('div', { class: 'col' },
@@ -624,13 +629,21 @@ export function levelRow(r, p, draw) {
     `${p.name}’s FTP is estimated: ${p.ftp} W. Too hard or too easy? This helps.`))];
 }
 
-function callRow() {
-  if (!call.supported()) return null;
+// The call, asked for over the riders while others are in the group and I
+// am not in the call: one tap, and the browser asks for the camera and
+// microphone. Not now, or hung up: not asked again until the next ride.
+let notNow = '';
+const ride = r => `${net.code}:${r.ride}`;
+const here = r => r.riders.filter(x => x.on).length;
+const asks = r => call.supported() && !call.in && here(r) > 1 && notNow !== ride(r);
+
+function callRow(r) {
+  if (!call.supported() || asks(r)) return null;
   if (!call.in) return btn(T('Bel mee met beeld en geluid', 'Join the video call'), () => call.join(), { ic: 'cam', cls: 'wide' });
   return [h('div', { class: 'row three' },
     btn(T('Microfoon', 'Microphone'), () => call.toggle('mic'), { ic: call.mic ? 'mic' : 'micOff', 'aria-pressed': String(call.mic), disabled: call.busy }),
     btn(T('Camera', 'Camera'), () => call.toggle('cam'), { ic: call.cam ? 'cam' : 'camOff', 'aria-pressed': String(call.cam), disabled: call.busy }),
-    btn(T('Ophangen', 'Hang up'), () => call.hangup())),
+    btn(T('Ophangen', 'Hang up'), () => { notNow = ride(r); call.hangup(); })),
   call.up > 0 && btn(T('Vergelijk de veiligheidscode', 'Compare the safety code'), codesSheet, { ic: 'check', cls: 'wide quiet' }),
   // Past eight a phone cannot keep up: why some are not seen or heard.
   call.far > 0 && h('p', { class: 'hint' }, T(`${call.far} in het gesprek zie en hoor je niet. Het gaat van toestel naar toestel, en met meer dan 8 `

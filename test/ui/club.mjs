@@ -119,7 +119,20 @@ try {
   await l.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await l.page.getByRole('button', { name: 'Stop met kijken' }).click();
   await until('Lotte in the lobby', () => l.page.evaluate(() => !!document.querySelector('.lobby')));
+  // Still in the call after the ride. Leaving the group ends it: asked
+  // first, from the button and from the browser's back. She stays, then goes.
+  const inCall = '(app, net, call) => app.screen === "lobby" && call.in && !!net.room';
+  assert.ok(await peek(l.page, inCall), 'in the call in the lobby');
+  const leaving = l.page.getByRole('dialog', { name: 'Groep verlaten?' });
   await l.page.getByRole('button', { name: 'Groep verlaten' }).click();
+  await leaving.getByText('Je gaat dan ook uit het gesprek.').waitFor();
+  await leaving.getByRole('button', { name: 'Blijf in de groep en het gesprek' }).click();
+  await leaving.waitFor({ state: 'detached' });
+  assert.ok(await peek(l.page, inCall), 'still in the group and the call');
+  await l.page.goBack();
+  await leaving.getByRole('button', { name: 'Verlaat de groep en het gesprek' }).click();
+  await until('home, out of the group and the call', () => peek(l.page, '(app, net, call) => app.screen === "home" && !call.in && !net.room'));
+  console.log('ok  leaving the group in the call asks first, from the button and from back: stay, or leave both');
   // Under Meedoen, so that the signpost fits on the screen.
   await l.page.getByRole('button', { name: /^Meedoen\s+Club, open rit of code$/ }).click();
   const club = l.page.locator('dialog .club', { hasText: 'wtc-de-waaier' });

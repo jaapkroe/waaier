@@ -8,10 +8,12 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 | <img src="docs/screenshots/home.png" width="190" alt="Home: a signpost on a red cycle path"> | <img src="docs/screenshots/training.png" width="190" alt="A workout with three riders"> | <img src="docs/screenshots/route.png" width="420" alt="Riding a route with three others"> |
 
 - **Together**: start a group, share the link, up to 16 riders, and four who
-  watch or coach without riding. Sound and video go straight from device to
-  device, end-to-end encrypted, with a safety code to compare; in a large
-  group each phone calls at most 8 others (10 once connected; the coach's
-  phone 16): the coach and the nearest on the road.
+  watch or coach without riding. Once others are in, the lobby asks you to
+  join the call, a tap away; it goes on after the ride, and leaving the
+  group, which ends it, asks first. Sound and video go straight from device
+  to device, end-to-end encrypted, with a safety code to compare; in a
+  large group each phone calls at most 8 others (10 once connected; the
+  coach's phone 16): the coach and the nearest on the road.
 - **A coach**: makes it harder or easier for everyone or for one rider (before
   the start too, and it stays from ride to ride), goes to the next step, sets
   a cadence, caps the heart rate. Sees each rider's FTP, and whether it is a
@@ -113,7 +115,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   and form over the weeks, your FTP over time, and your records of power and
   of each road. Rides stay on your device: keep them all in one file and put
   it back on another device, where they join the rides there, none twice; or
-  take them all out as FIT files.
+  take them all out as FIT files. Or, when you stop, delete the ride: after
+  a second question nothing of it is kept, its records neither, and it goes
+  nowhere; in a group the others keep what they had, such as your times.
 - **Koppelen**, on the home screen: each rider links their own Strava (with a
   Strava API app of their own), intervals.icu and Endurain (their own, on the
   internet), and a ride goes there with a tap or, when you switch it on, by
