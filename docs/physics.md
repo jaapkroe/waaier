@@ -198,9 +198,11 @@ one's effort in the wind (its watts and what its shelter saves it) is 5% or
 more below the bot's aim, the bot comes past on its aim, and keeps going
 while it stays below. Otherwise it rides to half a metre behind that one, on
 what it takes: up to 20% over its aim to close a gap to a wheel it can hold,
-else up to its aim. So ride 10% easier in front and the next one comes past
-in some 13 s; ride harder and they sit on your wheel while their aim holds
-it.
+else up to its aim; and when it comes up too fast, down to 80% of what
+holding that wheel takes, no less: as a rider eases off in a wheel rather
+than stop pedalling, and the spring does the rest. So ride 10% easier in
+front and the next one comes past in some 13 s; ride harder and they sit on
+your wheel while their aim holds it.
 
 A rider stands on the pedals above 150% of their FTP and sits down again
 below 130%. A trainer that gives no cadence turns the legs at 85 rpm while it

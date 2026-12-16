@@ -406,6 +406,17 @@ test('the company comes past when I ride 10% easier at the front, and stays in m
   assert.ok(ten !== null && ten < 20, `10% easier: one past in ${ten} s`);
 });
 
+test('the company in my wheel rides as a rider does: easing, not stopping, and no leaps from nothing to a dig', () => {
+  // Seven minutes at 200 W from the start (34 km/h), three like me; once a
+  // minute in, their watts each second. My wheel needs some 140 W.
+  const seen = [[], [], []];
+  withCompany(3, { watts: () => 200, secs: 420, each: (t, { company }) => { if (t > 60) company.bots.forEach((b, i) => seen[i].push(b.ride.power)); } });
+  const least = Math.min(...seen.flat());
+  const leap = Math.max(...seen.flatMap(w => w.slice(10).map((_, k) => Math.max(...w.slice(k, k + 11)) - Math.min(...w.slice(k, k + 11)))));
+  assert.ok(least > 0.4 * 265, `never under 40% of FTP at 34 km/h: ${least.toFixed(0)} W`);
+  assert.ok(leap < 0.6 * 265, `never more than 60% of FTP apart in 10 s: ${leap.toFixed(0)} W`);
+});
+
 test('"like you" counts only my seconds in the wind: sitting in their wheel neither slows nor speeds them', () => {
   // I have ridden a minute at 200 W in the wind; now five at the back of their
   // line at 142 W (bots in no mood, so that 142 W holds the last wheel and does

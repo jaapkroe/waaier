@@ -43,6 +43,7 @@ const LOSE = 2;      // ... or past one that lets this much open to the one ahea
 const MARGIN = 0.05; // it comes past one that rides, in the wind, this much under its aim
 const DIG = 1.2;     // it closes a gap to a wheel it can hold on up to this much of its aim
 const W0 = 0.6;      // /s: how fast it settles on a wheel
+const EASE = 0.8;    // ... easing to no less than this much of what the wheel needs
 // "Like you" counts the seconds I ride with this much of the wind or more.
 export const LIKE_CF = 0.9;
 
@@ -123,7 +124,8 @@ export class Company {
   // LOSE open to the next (it goes round that one). It comes past when the
   // target rides MARGIN under its aim in the wind, and goes on while it rides
   // under it; else it rides to HOLD behind it: up to DIG times its aim to a
-  // wheel it can hold, else up to its aim.
+  // wheel it can hold, else up to its aim, and down to EASE of what holding
+  // that wheel needs, as a rider eases rather than stop pedalling in a wheel.
   #watts(b, aim, others, { grade, crr }) {
     const r = b.ride;
     const room = o => o.d - BIKE_LEN - r.d;
@@ -136,9 +138,9 @@ export class Company {
     }
     b.going = null;
     const kg = r.body;
-    const can = powerAt(t.v, grade, kg, 1 - shelter(HOLD), crr) <= aim;
+    const need = powerAt(t.v, grade, kg, 1 - shelter(HOLD), crr);
     const a = clamp(W0 * W0 * (room(t) - HOLD) + 2 * W0 * (t.v - r.v), -0.5, 0.5);
-    return clamp((drag(r.v, grade, kg, r.cf, crr) + (kg + BIKE_KG) * a) * Math.max(1, r.v), 0, can ? DIG * aim : aim);
+    return clamp((drag(r.v, grade, kg, r.cf, crr) + (kg + BIKE_KG) * a) * Math.max(1, r.v), Math.min(EASE * need, aim), need <= aim ? DIG * aim : aim);
   }
 
   // The bots as my rider and the screen see them.
