@@ -27,25 +27,22 @@ export const gearsOn = () => store.get('gears') === true;
 export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg);
 export const myMaxHr = () => me.maxhr || (me.age ? W.tanaka(me.age) : 185);
 export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
-// est, hrest: the FTP, the maximum heart rate is a guess, for the coach and
-// the others to know; the threshold heart rate for a ceiling of it; watch:
-// no place on the road.
+// est: the FTP is a guess, for the coach and the others to know; the
+// threshold heart rate for a ceiling of it; watch: no place on the road.
 // meter: ready with a power meter only, no trainer, for the lobby to say so.
-// A guess goes to the group coarse: a guessed FTP comes from the weight and
-// a guessed maximum heart rate from the age, and the exact guess gives them
-// back. A guessed FTP is itself no finer than 25 W, and I ride by the same
-// one the group hears: my targets, the trainer's watts on ERG, my target on
-// the coach's board (pos) and my zones after the ride (sum) agree, and tell
-// no more. Without a maximum of one's own the group hears 185, as of one who
-// gave no age; my own heart targets keep the guess from the age, and what
-// the group hears of my ride is of 185 (pos, sum).
-const told = () => {
-  const maxhr = me.maxhr || 185;
-  return { ftp: myFtp(), maxhr, lthr: me.lthr || Math.round(0.9 * maxhr) };
-};
+// A guess goes to the group coarse, or not at all: a guessed FTP comes from
+// the weight and a guessed maximum heart rate from the age, and the exact
+// guess gives them back. A guessed FTP is itself no finer than 25 W, and I
+// ride by the same one the group hears: my targets, the trainer's watts on
+// ERG, my target on the coach's board (pos) and my zones after the ride
+// (sum) agree, and tell no more. A maximum heart rate the group hears only of
+// my own, else 0, and a threshold only of my own or of that maximum: the
+// coach sees my heart rate then in beats only, and my ride without heart
+// rate zones (sum); my own heart targets keep the guess from the age.
+const told = () => ({ ftp: myFtp(), maxhr: me.maxhr || 0, lthr: me.lthr || Math.round(0.9 * (me.maxhr || 0)) });
 export const profile = () => ({ name: me.name || '?', ...told(), est: !me.ftp, color: me.color, ready: sensors.ready,
   ...(sensors.ready && !sensors.demo && sensors.slots.trainer?.state !== 'on' ? { meter: true } : {}),
-  ...(me.maxhr ? {} : { hrest: true }), ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
+  ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
 // My own level in a group's workout, a little above or below the coach's,
 // as far as the coach allows: in this room only. The tab keeps it, as it
 // keeps its place, so a reload in the ride keeps it too.
@@ -405,7 +402,7 @@ export class Session {
     // My ride in a few numbers for the group's overview (main.js sends it).
     if (!this.solo && this.rec.samples.length) {
       // Its zones of the numbers the group heard (told): of a guessed FTP
-      // rounded, of a guessed maximum heart rate 185.
+      // rounded; of the heart rate only of a maximum or threshold of my own.
       const g = told();
       this.sum = sumOf(this.rec.samples, stats(this.rec.samples, this.rec.meta.ftp),
         { ftp: me.ftp ? this.rec.meta.ftp : Math.round(this.rec.meta.ftp / 25) * 25, maxhr: g.maxhr, lthr: me.lthr || 0, on: this.hit.on, aimed: this.hit.aimed });

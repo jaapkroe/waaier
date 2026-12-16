@@ -180,8 +180,9 @@ export function riderBits(s, x, close) {
 // Each rider in a row, with numbers big enough to read from the bike: the
 // watts and the share of the FTP over 3 s, their own target and whether
 // they are on it, in colour and in a word, the cadence, the heart rate and
-// its share of their maximum, and their level. A face: the picture large;
-// a row: the rider's level and a word to them (open). road: back to the road.
+// its share of their maximum (of who gave none, in beats only), and their
+// level. A face: the picture large; a row: the rider's level and a word to
+// them (open). road: back to the road.
 export function coachBoard(s, { open, road }) {
   const mean = new Mean();
   const head = h('div', { class: 'cb-head' });
@@ -244,19 +245,28 @@ export function coachBoard(s, { open, road }) {
       if (!e) continue;
       const v = x.id === s.you ? sensors.now() : null;
       const p = v ? { power: v.power || 0, cadence: v.cadence, hr: v.hr, aim: Math.round(t.watts) } : s.others.find(o => o.id === x.id);
-      const put = (k, text, j) => {
+      const put = (k, text, j, unit) => {
         if (e[k].textContent !== text) e[k].textContent = text;
+        if (unit && e[k + 'u'].textContent !== unit) e[k + 'u'].textContent = unit;
         const cls = 'cb-num cb-' + k + (j ? ' t-' + j.state : '');
         if (e[k].parentNode.className !== cls) e[k].parentNode.className = cls;
       };
       const adj = c.adj?.[x.id] || 1;
       const level = T('niveau ', 'level ') + fmt.pct(adj) + (x.own ? T(', eigen ', ', own ') + ownText(x.own) : '');
       if (e.level.textContent !== level) e.level.textContent = level;
+      // The word on the row, drawn anew only when what it says changes (k).
+      const say = (k, j, ...kids) => {
+        if (e.state.dataset.k === k) return;
+        e.state.dataset.k = k;
+        e.state.className = 'cb-state' + (j ? ' t-' + j.state : '');
+        fill(e.state, ...kids);
+      };
       if (!x.on || !p) {
         if (!x.on) n.away++;
-        for (const k of ['w', 'pct', 'rpm', 'hr']) put(k, '–');
-        fill(e.state, h('span', { class: 'idle' }, !x.on ? T('even weg', 'away') : T('nog niets', 'nothing yet')));
-        e.state.className = 'cb-state';
+        for (const k of ['w', 'pct', 'rpm']) put(k, '–');
+        put('hr', '–', null, T('hartslag', 'heart rate'));
+        const idle = !x.on ? T('even weg', 'away') : T('nog niets', 'nothing yet');
+        say(idle, null, h('span', { class: 'idle' }, idle));
         continue;
       }
       const w = mean.add(x.id, now, p.power);
@@ -264,18 +274,12 @@ export function coachBoard(s, { open, road }) {
       put('pct', String(Math.round((100 * w) / (x.ftp || 200))));
       put('rpm', p.cadence > 0 ? String(Math.round(p.cadence)) : '–', t.rpm && p.cadence > 0 ? judge(p.cadence, t.rpm, 5) : null);
       const top = ceiling(c, t.at, x);
-      put('hr', p.hr > 0 ? String(p.hr) : '–', top && p.hr > 0 ? judge(p.hr, top, 5, { ceiling: true }) : null);
-      const hu = p.hr > 0 ? fmt.pct(p.hr / x.maxhr) + ' max' : T('hartslag', 'heart rate');
-      if (e.hru.textContent !== hu) e.hru.textContent = hu;
+      put('hr', p.hr > 0 ? String(p.hr) : '–', top && p.hr > 0 ? judge(p.hr, top, 5, { ceiling: true }) : null,
+        !(p.hr > 0) ? T('hartslag', 'heart rate') : x.maxhr > 0 ? fmt.pct(p.hr / x.maxhr) + ' max' : 'bpm');
       // On target, under or over it: a colour, an arrow and a word.
       const j = running && p.aim > 0 ? judge(w, p.aim, powerMargin(p.aim)) : null;
       const word = !j ? T('geen doel', 'no target') : j.state === 'good' ? T('op doel', 'on target') : j.way > 0 ? T('te laag', 'too low') : T('te hoog', 'too high');
-      const sk = JSON.stringify([word, j?.state, p.aim]);
-      if (e.state.dataset.k !== sk) {
-        e.state.dataset.k = sk;
-        e.state.className = 'cb-state' + (j ? ' t-' + j.state : '');
-        fill(e.state, j && way(j), h('span', {}, h('b', {}, word), p.aim > 0 && h('small', {}, T(`doel ${p.aim} W`, `target ${p.aim} W`))));
-      }
+      say(JSON.stringify([word, j?.state, p.aim]), j, j && way(j), h('span', {}, h('b', {}, word), p.aim > 0 && h('small', {}, T(`doel ${p.aim} W`, `target ${p.aim} W`))));
       if (j) n[j.state === 'good' ? 'good' : j.way > 0 ? 'low' : 'high']++;
     }
     const line = [s.wait > 0 && T(`Start over ${Math.ceil(s.wait)} s`, `Starts in ${Math.ceil(s.wait)} s`),
@@ -288,7 +292,7 @@ export function coachBoard(s, { open, road }) {
 }
 
 // A rider's heart rate ceiling: the coach's, else the step's, of their
-// maximum or their threshold.
+// maximum or their threshold; 0, none to judge by, of one they did not give.
 function ceiling(c, at, x) {
   const own = c.hr || c.lt ? c : at && !at.done ? at.step : {};
   return own.hr ? Math.round(own.hr * x.maxhr) : own.lt ? Math.round(own.lt * (x.lthr || 0.9 * x.maxhr)) : 0;
@@ -429,7 +433,8 @@ export function groupSheet(watched = false) {
           stat(fmt.time(x.secs), T('gereden', 'ridden')), stat(fmt.km(x.dist), T('km', 'km')),
           lead && stat(x.power + ' W', T('gemiddeld', 'average')), lead && stat(x.np + ' W', T('genormaliseerd', 'normalized')),
           x.ftp > 0 && stat(fmt.pct(x.np / x.ftp), T('van de FTP', 'of the FTP') + (x.est ? T(', geschat', ', estimated') : '')),
-          x.hr > 0 && stat(x.hr, T(`hartslag, ${fmt.pct(x.hr / x.maxhr)} van max`, `heart rate, ${fmt.pct(x.hr / x.maxhr)} of max`)),
+          x.hr > 0 && stat(x.hr, x.maxhr > 0 ? T(`hartslag, ${fmt.pct(x.hr / x.maxhr)} van max`, `heart rate, ${fmt.pct(x.hr / x.maxhr)} of max`)
+            : T('hartslag', 'heart rate')),
           x.aimed > 0 && stat(fmt.pct(x.on / x.aimed), T(`op doel, ${fmt.time(x.on)}`, `on target, ${fmt.time(x.on)}`))),
         zoneBar(x.zones, ZONES.slice(1), T('Vermogenszones', 'Power zones')),
         x.hrzones.some(Boolean) && zoneBar(x.hrzones, HZ, T('Hartslagzones', 'Heart rate zones')))),

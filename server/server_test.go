@@ -1355,6 +1355,30 @@ func TestWatchers(t *testing.T) {
 	}
 }
 
+// A coach who watched, her tab closed, comes back watching in a new tab: it
+// knows nothing of her place, which her person finds as it was. Her own
+// tab, back with its key, says what it is.
+func TestWatcherBackInANewTab(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	b.say(`{"t":"me","rider":{"name":"Sanne","watch":true}}`)
+	a.until("Sanne watches", func(v *view) bool { return v.T == "room" && v.rider(b.me) != nil && v.rider(b.me).Watch })
+	b.conn.CloseNow()
+	a.until("Sanne away", func(v *view) bool { return v.T == "room" && v.rider(b.me) != nil && !v.rider(b.me).On })
+	c, v := enter(t, s, a.code, "", sanne, "Sanne")
+	if v.T != "joined" || c.me != b.me || !v.Watch {
+		t.Fatalf("back in a new tab: %s %s, the same place %v, watching %v", v.T, v.Code, c.me == b.me, v.Watch)
+	}
+	a.until("watching again", func(v *view) bool { return v.T == "room" && v.on(c.me) && v.rider(c.me).Watch })
+	c.conn.CloseNow()
+	a.until("away again", func(v *view) bool { return v.T == "room" && !v.on(c.me) })
+	if d, v := enter(t, s, a.code, c.key, sanne, "Sanne"); v.T != "joined" || d.me != c.me || v.Watch {
+		t.Fatalf("back in her own tab: %s %s, the same place %v, watching %v", v.T, v.Code, d.me == c.me, v.Watch)
+	}
+	a.until("riding", func(v *view) bool { return v.T == "room" && v.on(c.me) && !v.rider(c.me).Watch })
+}
+
 // The coach sets a rider's own level before the start too; it stays with
 // that person from ride to ride, in a new place too.
 func TestLevelsStay(t *testing.T) {
@@ -1388,14 +1412,17 @@ func TestLevelsStay(t *testing.T) {
 }
 
 // What the coach needs of a rider: the threshold heart rate, their own level.
+// A maximum heart rate not given stays 0: no number to work out shares of.
 func TestProfile(t *testing.T) {
 	for _, c := range []struct{ in, want profile }{
-		{profile{Name: "a", Lthr: 300, Own: 2}, profile{Name: "a", Ftp: 50, MaxHr: 100, Lthr: 220, Own: 1.2}},
+		{profile{Name: "a", Lthr: 300, Own: 2}, profile{Name: "a", Ftp: 50, Lthr: 220, Own: 1.2}},
 		{profile{Name: "a", Ftp: 250, MaxHr: 190, Lthr: 0, Own: 0, Watch: true}, profile{Name: "a", Ftp: 250, MaxHr: 190, Watch: true}},
-		{profile{Name: "a", Lthr: 20, Own: 0.5}, profile{Name: "a", Ftp: 50, MaxHr: 100, Lthr: 80, Own: 0.8}},
+		{profile{Name: "a", Lthr: 20, Own: 0.5}, profile{Name: "a", Ftp: 50, Lthr: 80, Own: 0.8}},
+		{profile{Name: "a", MaxHr: 300}, profile{Name: "a", Ftp: 50, MaxHr: 230}},
+		{profile{Name: "a", MaxHr: 50}, profile{Name: "a", Ftp: 50, MaxHr: 100}},
 		// A power meter only is said when it is ready, not otherwise.
-		{profile{Name: "a", Ready: true, Meter: true}, profile{Name: "a", Ftp: 50, MaxHr: 100, Ready: true, Meter: true}},
-		{profile{Name: "a", Meter: true}, profile{Name: "a", Ftp: 50, MaxHr: 100}},
+		{profile{Name: "a", Ready: true, Meter: true}, profile{Name: "a", Ftp: 50, Ready: true, Meter: true}},
+		{profile{Name: "a", Meter: true}, profile{Name: "a", Ftp: 50}},
 	} {
 		if c.in.clean(); c.in != c.want {
 			t.Errorf("%+v, not %+v", c.in, c.want)

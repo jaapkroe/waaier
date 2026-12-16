@@ -161,7 +161,9 @@ function hear(m) {
         emit('joined', m);
         return;
       }
-      Object.assign(net, { you: m.you, code: m.code, ice: m.ice, online: true });
+      // Whether the place watches, as the server found it: a new tab back in
+      // its person's place, which watched, watches again.
+      Object.assign(net, { you: m.you, code: m.code, ice: m.ice, online: true, watch: !!m.watch });
       seat.set({ code: m.code, key: m.key, ...(net.watch ? { watch: true } : {}) });
       emit('joined', m);
       return;

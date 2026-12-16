@@ -365,6 +365,13 @@ try {
   await sv.page.getByRole('button', { name: /Samen rijden/ }).click();
   await sv.page.waitForSelector('.code');
   const ruud = await bare(await sv.page.textContent('.code'), 'Ruud', 11);
+  // Henk gave his age, not his maximum heart rate: the group hears none.
+  const henk = await rider(b, 'Henk', { kg: 82, age: 63, color: 1 }, { set, path: await sv.page.textContent('.code'), width: 390, height: 844 });
+  all.push(henk);
+  await demo(henk.page);
+  const told = name => sv.page.locator('.rider', { hasText: name }).locator('.ftp').innerText();
+  await until('Henk in the lobby', async () => / · hartslag max niet gegeven$/.test(await told('Henk')));
+  assert.match(await told('Ruud'), / · hartslag max 191$/);
   await sv.page.getByText(/^Zonder trainer coach je vanaf de kant/).waitFor();
   await sv.page.getByRole('radio', { name: 'Training' }).click();
   await sv.page.getByRole('button', { name: /Start de rit/ }).click();
@@ -373,10 +380,58 @@ try {
   await sv.page.locator('.cboard').waitFor();
   assert.equal(await sv.page.locator('.dash').isVisible(), false, 'no numbers of her own');
   await until('the next step as a share of the FTP', async () => /daarna [\d:]+ op \d+%/.test(await sv.page.locator('.plan').innerText()));
+  // Ruud's numbers stop a while, as on a lost connection, and come again:
+  // his row says what he does again, not "nothing yet" beside his watts.
+  let d = 0;
+  const pos = () => ruud.send(JSON.stringify({ t: 'pos', p: [(d += 2), 5, 5, 150, 85, 150, 0, 150] }));
+  // Unref'd, so that a check that fails still ends.
+  let beat = setInterval(pos, 400).unref();
+  const said = async name => (await sv.page.locator('.cb-row', { hasText: name }).locator('.cb-state').innerText()).replace(/\s+/g, ' ');
+  await until('Ruud on target', async () => (await said('Ruud')) === 'op doel doel 150 W');
+  clearInterval(beat);
+  await until('Ruud silent', async () => (await said('Ruud')) === 'nog niets');
+  beat = setInterval(pos, 400).unref();
+  await until('Ruud on target again', async () => (await said('Ruud')) === 'op doel doel 150 W', 5000);
+  // Henk's heart rate in beats only: no share of a guess, no verdict on a
+  // ceiling of it. Ruud's maximum is his own.
+  const hr = name => sv.page.locator('.cb-row', { hasText: name }).locator('.cb-hr').evaluate(e => [e.className, e.innerText.replace(/\s+/g, ' ')]);
+  await until('Henk\'s heart rate', async () => /^\d+ bpm$/.test((await hr('Henk'))[1]));
+  assert.deepEqual(await hr('Ruud'), ['cb-num cb-hr', '150 79% max']);
+  await sv.page.getByRole('button', { name: 'Extra doelen' }).click();
+  await sv.page.getByRole('radio', { name: 'maximum' }).click();
+  await sv.page.getByRole('button', { name: /Hartslag: meer/ }).click();
+  await sv.page.keyboard.press('Escape');
+  await until('a ceiling for Ruud', async () => (await hr('Ruud'))[0] === 'cb-num cb-hr t-good');
+  assert.equal((await hr('Henk'))[0], 'cb-num cb-hr', 'none for Henk');
   await shot(sv, 'coach-side');
+  // Her tab closed, and the link opened anew: back in her place as it was,
+  // beside the road with her screen, not on it at 0 W.
+  let seen = null;
+  ruud.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.t === 'room') seen = m.room; });
+  const [room, her] = await peek(sv.page, '(app, net) => [net.code, net.you]');
+  await sv.page.close();
+  await until('Sanne away', () => seen?.riders.find(r => r.id === her)?.on === false);
+  sv.page = await sv.ctx.newPage();
+  sv.page.on('pageerror', e => sv.errors.push(`Sanne: ${e.stack || e.message}`));
+  await sv.page.goto(`http://localhost:${PORT}/${room}`);
+  await until('back beside the road', () => peek(sv.page, `(app, net) => net.you === '${her}' && net.room?.riders.find(r => r.id === net.you)?.watch && app.session?.watching`));
+  await sv.page.locator('.cboard').waitFor();
+  await until('the others see her watch', () => { const x = seen.riders.find(r => r.id === her); return x?.on && x.watch; });
+  await until('Henk rode enough to keep', () => peek(henk.page, '(app) => app.session?.rec.samples.length >= 30'), 40000);
   await sv.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await sv.page.getByRole('button', { name: /Stop de rit voor iedereen/ }).click();
-  await sv.page.getByRole('dialog', { name: 'De groep na de rit' }).waitFor();
+  // The group after the ride, and its file: Henk's heart rate in beats, no
+  // share of a maximum, no zones of one, no maximum in the file.
+  ruud.send(JSON.stringify({ t: 'sum', s: { secs: 60, dist: 300, power: 150, np: 150, hr: 150, on: 50, aimed: 60, zones: [0, 60], hrzones: [0, 0, 60] } }));
+  const group = sv.page.getByRole('dialog', { name: 'De groep na de rit' });
+  await until('both rides', async () => (await group.locator('.gsum').count()) === 2, 20000);
+  const sum = async name => (await group.locator('.gsum', { hasText: name }).innerText()).replace(/\s+/g, ' ');
+  assert.match(await sum('Henk'), / \d+ hartslag /);
+  assert.doesNotMatch(await sum('Henk'), /van max|Hartslagzones/);
+  assert.match(await sum('Ruud'), / 150 hartslag, 79% van max .*Hartslagzones: Z3 1:00/);
+  const [file] = await Promise.all([sv.page.waitForEvent('download'), group.getByRole('button', { name: 'Bewaar als bestand voor een spreadsheet' }).click()]);
+  const cells = Object.fromEntries(readFileSync(await file.path(), 'utf8').split('\r\n').slice(1, 3).map(r => r.split(',')).map(r => [r[0], r]));
+  assert.deepEqual([cells.Henk[8], cells.Ruud[8]], ['', '191'], 'the maximum, only of who gave it');
   await sv.page.keyboard.press('Escape');
   // No ride of her own: none kept, none sent, no FTP from it.
   assert.equal(await sv.page.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length), 0, 'nothing kept');
@@ -386,8 +441,11 @@ try {
   await demo(sv.page);
   await sv.page.getByRole('button', { name: 'Fiets mee' }).click();
   await until('she rides along', () => peek(sv.page, '(app, net) => !net.room.riders.find(r => r.id === net.you)?.watch && !app.session.watching && app.session.ride.d > 0'));
+  clearInterval(beat);
   ruud.close();
-  console.log('ok  a coach without a trainer coaches from the side, sees the group after, and rides along with one');
+  await henk.ctx.close();
+  console.log('ok  a coach without a trainer coaches from the side, sees each row anew after a silence, a heart rate of no maximum in beats only, '
+    + 'comes back so after a closed tab, sees the group after, and rides along with one');
 
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');

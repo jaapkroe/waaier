@@ -44,12 +44,13 @@ try {
   assert.match(await a.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^180\s+geschat$/, '208 − 0.7 × 40');
   // A group hears no guess finer than 25 W, and none of the age: they come
   // from the weight and the age, and would give them back. The FTP is the
-  // one ridden by too, so that the watts on ERG tell no more.
+  // one ridden by too, so that the watts on ERG tell no more; no maximum
+  // heart rate, nor a threshold of one.
   assert.deepEqual(await a.page.evaluate(async () => {
     const s = await import('/js/session.js');
     const p = s.profile();
-    return [p.ftp, p.est, p.maxhr, p.hrest, p.lthr, s.myFtp(), s.myMaxHr()];
-  }), [200, true, 185, true, 167, 200, 180]);
+    return [p.ftp, p.est, p.maxhr, p.lthr, s.myFtp(), s.myMaxHr()];
+  }), [200, true, 0, 0, 200, 180]);
   await a.page.getByText('Een groep ziet je FTP; een geschatte is afgerond op 25 W.', { exact: false }).waitFor();
   assert.equal(await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false');
   // A word explained where it stands, with a ?: the FTP; from there all the
