@@ -66,7 +66,11 @@ try {
   assert.equal(await a.page.locator('dialog[open]').count(), 1, 'back on the first questions');
   // No street photos asked for here: they are a choice of the picture, with the route.
   assert.equal(await a.page.getByRole('switch', { name: /^Straatfoto’s/ }).count(), 0);
+  // Who knows their FTP types it: until then it is the guess still, and says so.
   await a.page.getByRole('radio', { name: /^Ik weet mijn FTP/ }).click();
+  assert.equal(await a.page.getByRole('radio', { name: /^Ik weet mijn FTP/ }).getAttribute('aria-checked'), 'true');
+  assert.match(await a.page.getByRole('button', { name: /^FTP \d/ }).innerText(), /^200 W\s+geschat$/);
+  assert.equal((await mine()).ftp, 0, 'not an FTP of one’s own');
   await a.page.getByRole('button', { name: 'FTP: meer' }).click();
   const m = await mine();
   assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr], [61, 'fit', 205, 40, 0]);

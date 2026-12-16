@@ -28,6 +28,9 @@ export function profileSheet(app, { first = false, then, riding = false, world =
   // again, or swapped, here. Only they follow the devices: a dial in use
   // stays as it is.
   const kit = riding && supported() && h('div', { class: 'kit' });
+  // Who knows their FTP, the first time: until it is typed it is the guess
+  // still, said so, not their own.
+  let own = me.ftp > 0;
   const d = sheet(first ? T('Eerst even over jou', 'First, about you') : T('Instellingen', 'Settings'), (draw, close) => {
     const set = patch => { changeMe(patch); draw(); };
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'),
@@ -144,9 +147,9 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         h('div', { class: 'field tall' }, h('b', {}, T('Hoe fiets je nu?', 'How do you ride now?')),
           choice(T('Hoe fiets je nu?', 'How do you ride now?'),
             [...LEVELS.map(([id]) => [id, ...LEVEL()[id]]), ['own', T('Ik weet mijn FTP', 'I know my FTP'),
-            T('Uit een test of een andere app', 'From a test or another app')]], me.ftp ? 'own' : me.level,
-            v => set(v === 'own' ? { ftp: myFtp() } : { level: v, ftp: 0 })),
-          me.ftp ? ftp : guess),
+            T('Uit een test of een andere app', 'From a test or another app')]], own ? 'own' : me.level,
+            v => { own = v === 'own'; if (own) draw(); else set({ level: v, ftp: 0 }); }),
+          own ? ftp : guess),
         age, maxhr,
         h('h3', {}, T('Op de fiets', 'On the bike')),
         steep,
