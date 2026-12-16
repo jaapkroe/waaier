@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BIKE_KG, BIKE_LEN, CRR, DRIVE, EVEN, ROLLING, cda, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
-import { Company, LIKE_CF, RIDERS, companyEffort, lastMinute, pickRiders } from '../web/js/engine/company.js';
+import { Company, LIKE_CF, RIDERS, companyEffort, lastMinute, likeYou, pickRiders } from '../web/js/engine/company.js';
 import { BAND, Ride, band } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
@@ -359,10 +359,15 @@ test('the company rides the workout as written, or my last minute', () => {
   near(avg, 0.72, 0.001);
   for (let i = 10; i < 200; i++) avg = lastMinute(avg, 0.5, i + 1);
   near(avg, 0.5, 0.01, 'a minute on, only the last one counts');
+  // Of the seconds in the wind, from the first I pedal.
+  assert.deepEqual(likeYou({ avg: null, secs: 0 }, 0, 1), { avg: null, secs: 0 }, 'standing at the start: none');
+  assert.deepEqual(likeYou({ avg: 0.8, secs: 90 }, 0.5, LIKE_CF - 0.01), { avg: 0.8, secs: 90 }, 'on a wheel: none');
+  const wind = likeYou({ avg: 0.8, secs: 90 }, 0.5, LIKE_CF);
+  assert.ok(wind.secs === 91 && Math.abs(wind.avg - 0.795) < 1e-9, 'in the wind: one more');
 });
 
 // Alone with company, as the session rides it: the legs of a demo trainer
-// (±6 W), the company like me, of the seconds I ride in the wind.
+// (±6 W), the company like me (likeYou).
 function withCompany(n, { grade = 0, watts, wkg = 0, secs = 300, seed = 7, calm = false, even = false, at = {}, each = () => {} }) {
   const ftp = 265, kg = 72;
   const me = new Ride({ ftp, kg, even, d: 7.7 });
@@ -370,23 +375,23 @@ function withCompany(n, { grade = 0, watts, wkg = 0, secs = 300, seed = 7, calm 
   Object.assign(me, at.me);
   company.bots.forEach((b, i) => Object.assign(b.ride, at.bots?.[i]));
   const noise = seeded(seed + 1);
-  let avg = at.avg ?? null, felt = at.felt ?? 0, p = watts(0);
+  let like = at.like ?? { avg: null, secs: 0 }, p = watts(0);
   for (let t = 0; t < secs; t++) {
     p += (watts(t) - p) * 0.4;
     const power = Math.max(0, p + (noise() - 0.5) * 12);
-    const effort = companyEffort({ avg, secs: felt });
+    const effort = companyEffort(like);
     for (let k = 0; k < 10; k++) {
       company.step(0.1, { effort, grade, me: mine(me, power) });
       me.step(0.1, { power, grade, others: company.seen() });
     }
-    if (me.cf >= LIKE_CF) avg = lastMinute(avg, power / ftp, ++felt);
-    each(t + 1, { me, company, avg });
+    like = likeYou(like, power / ftp, me.cf);
+    each(t + 1, { me, company, like });
   }
-  return { me, company, avg };
+  return { me, company, like };
 }
 
 // Me at the front at 200 W, three bots like me in my wheel.
-const leading = { me: { d: 120, v: 9.4, power: 200 }, bots: [0, 1, 2].map(i => ({ d: 117.8 - i * 2.2, v: 9.4, power: 140 })), avg: 200 / 265, felt: 60 };
+const leading = { me: { d: 120, v: 9.4, power: 200 }, bots: [0, 1, 2].map(i => ({ d: 117.8 - i * 2.2, v: 9.4, power: 140 })), like: { avg: 200 / 265, secs: 60 } };
 
 test('the company comes past when I ride 10% easier at the front, and stays in my wheel while I ride on', () => {
   // Bots in no mood: one 5% up would come past too.
@@ -401,9 +406,22 @@ test('the company comes past when I ride 10% easier at the front, and stays in m
   assert.ok(ten !== null && ten < 20, `10% easier: one past in ${ten} s`);
 });
 
-test('"like you" does not climb while I sit in their wheel', () => {
-  const { avg, me, company } = withCompany(3, { watts: () => 200, secs: 1200, at: { ...leading, me: { d: 100, v: 9.4, power: 200 } } });
-  near(avg * 265, 200, 6, 'their aim stays at my watts in the wind');
+test('"like you" counts only my seconds in the wind: sitting in their wheel neither slows nor speeds them', () => {
+  // I have ridden a minute at 200 W in the wind; now five at the back of their
+  // line at 142 W (bots in no mood, so that 142 W holds the last wheel and does
+  // not come past it), then two at 230 W, which takes me past them into the
+  // wind. Their aim in W: companyEffort of my FTP.
+  const line = { me: { d: 123.4, v: 9.4, power: 142 }, bots: [0, 1, 2].map(i => ({ d: 130 - i * 2.2, v: 9.4 })), like: { avg: 200 / 265, secs: 60 } };
+  let sheltered = 0, aim = 0;
+  const { me, company, like } = withCompany(3, { watts: t => (t < 300 ? 142 : 230), secs: 420, at: line, calm: true,
+    each: (t, { me, company, like }) => {
+      if (t <= 300 && me.cf < LIKE_CF - 0.1 && company.seen().every(o => o.d > me.d)) sheltered++;
+      if (t === 300) aim = companyEffort(like) * 265;
+    } });
+  near(aim, 200, 2, `${sheltered} of 300 s at the back of their line at 142 W: their aim is still my 200 W in the wind`);
+  assert.ok(sheltered >= 290, `sheltered at the back of their line ${sheltered} of 300 s`);
+  const after = companyEffort(like) * 265;
+  assert.ok(after > 220, `two minutes at 230 W, past them: their aim follows, ${after.toFixed(0)} W`);
   assert.ok(company.seen().every(o => Math.abs(o.d - me.d) < 30), 'and we ride together');
 });
 
