@@ -3,7 +3,8 @@ import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { Mean, leaderOf } from '../engine/group.js';
 import { keepsLeft } from '../engine/lands.js';
-import { gaps, leads, standings } from '../engine/race.js';
+import { BIKE_LEN } from '../engine/physics.js';
+import { FELT, gaps, leads, standings, wheels } from '../engine/race.js';
 import { spot } from '../engine/route.js';
 import { BACK, abreast, wideBack } from '../engine/scenery.js';
 import { skyOf } from '../engine/sky.js';
@@ -526,8 +527,9 @@ export function rideScreen(app) {
 
   // The box top left: my place of how many, the gaps to the others (to
   // the riders just ahead and behind, of many), the line, a climb or sprint
-  // under way. What I do at the front, for the line over the road: 'pass',
-  // 'lead' or ''.
+  // under way. Who sits in whose wheel goes by the shelter each one gets
+  // where they ride (race.js, wheels), as the share out of the wind does.
+  // What I do at the front, for the line over the road: 'pass', 'lead' or ''.
   function racing() {
     const all = s.racers;
     const mine = all.find(o => o.me);
@@ -543,10 +545,12 @@ export function rideScreen(app) {
     }
     const place = standings(all).indexOf(mine) + 1;
     const others = gaps(mine, rest, s.since);
+    const w = wheels(all.filter(o => !o.fin).map(o => ({ id: o.id, d: o.d, v: o.speed })));
     const many = others.length > 3;
     const shown = many && !everyone ? [others.filter(o => o.up).at(-1), others.find(o => !o.up)] : others;
     const gapOf = o => o && h('span', { class: 'gap' }, icon(o.up ? 'up' : 'down'), h('b', {}, o.name),
-      o.secs < 1 ? (o.up ? T('in het wiel', 'on the wheel') : T('in je wiel', 'on your wheel')) : secsOf(o.secs) + (o.m >= 5 ? ` · ${apart(o.m)}` : ''));
+      o.up && w.get(mine.id) === o.id ? T('in het wiel', 'on the wheel') : !o.up && w.get(o.id) === mine.id ? T('in je wiel', 'on your wheel')
+        : o.m < BIKE_LEN ? T('naast je', 'beside you') : secsOf(o.secs) + (o.m >= 5 ? ` · ${apart(o.m)}` : ''));
     const head = mine.fin ? (rest.length ? T(`Binnen: ${nth(place)} van ${all.length}`, `In: ${nth(place)} of ${all.length}`) : T('Binnen', 'In'))
       : rest.length ? T(`${nth(place)} van ${all.length}`, `${nth(place)} of ${all.length}`) : '';
     const lines = mine.fin ? [h('span', {}, fmt.time(mine.fin))]
@@ -560,8 +564,7 @@ export function rideScreen(app) {
     const word = everyone ? T('Minder', 'Fewer') : T(`Alle ${others.length}`, `All ${others.length}`);
     if (raceAll.textContent !== word) { fill(raceAll, h('span', {}, word)); raceAll.setAttribute('aria-expanded', String(everyone)); }
     if (mine.fin) return '';
-    const near = rest.some(o => !o.fin && o.d > mine.d && o.d - mine.d < 40);
-    return s.ride.passing && near ? 'pass' : leads(mine, rest) ? 'lead' : '';
+    return s.ride.passing ? 'pass' : leads(mine.id, w) ? 'lead' : '';
   }
 
   // What the ride says of itself: the finish, a record, a climb or sprint
@@ -787,7 +790,7 @@ export function rideScreen(app) {
     if (line) { told = line; fixed = 0; } else if (told) { told = ''; fixed = ms; }
     if (!line && fixed && ms - fixed < 3000) line = T('Goed zo, weer op doel.', 'Good, on target again.');
     const saved = Math.round((1 - r.cf) * 100);
-    const air = !line && !s.workout && s.others.length > 0 && saved > 10;
+    const air = !line && !s.workout && s.others.length > 0 && 1 - r.cf > FELT;
     if (air) line = T(`${saved}% uit de wind`, `${saved}% less wind`);
     // On the way to the front, or at it: the wind is yours. What that means, once.
     const front = racing();
@@ -798,8 +801,8 @@ export function rideScreen(app) {
     const busy = says.length || document.getElementById('note').classList.contains('show');
     if (front === 'lead' && !toldLead && wait === 0 && !busy) {
       toldLead = true;
-      says.push([T('Jij trekt: de anderen zitten in je wiel. Kop afgeven? Rij een poosje 10% rustiger, dan komt de volgende voorbij.',
-        'You lead: the others sit on your wheel. Hand it over? Ride 10% easier for a while, and the next one comes past.'), 9000]);
+      says.push([T('Jij trekt: er zit iemand in je wiel. Kop afgeven? Rij een poosje 10% rustiger, dan komt de volgende voorbij.',
+        'You lead: someone sits on your wheel. Hand it over? Ride 10% easier for a while, and the next one comes past.'), 9000]);
     }
     say(says);
     // Else the coach's last word, once its note is gone.

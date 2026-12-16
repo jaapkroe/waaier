@@ -279,7 +279,12 @@ aside, 6% more drag side by side (left out).
   minutes; further back, or just joined: the metres at the speed of the one
   behind (1.5 m/s at least). 30 m at 36 km/h is 3 s. On the bike the
   metres between go with it (by 5 m up to 100 m, then by 10 m, from 950 m
-  in km); under a second it says on the wheel. Of more than three others
+  in km). Instead of a gap it says *on the wheel* (*in your wheel*) when
+  the one behind gets more than 10% less air drag from the other
+  (*Shelter*, above: behind one rider alone, up to 4.2 m from the front
+  wheel to the back wheel ahead), the share from which the screen says how
+  much you are out of the wind; and *beside you* of one who overlaps you.
+  Of more than three others
   the box shows who rides just ahead and behind, and all of them on a tap.
   The height profile has the same gap between each two groups apart (a
   stack of dots, or one alone): from the last of the one ahead to the first
@@ -289,7 +294,8 @@ aside, 6% more drag side by side (left out).
   stopped before the line counts too, where the last position of them was:
   so every phone, and the coach's, counts as many. Who does not ride, as a
   coach without a trainer, is not counted.
-- **Leading**: nobody within 40 m ahead, someone within 40 m behind. To give
+- **Leading**: someone in your wheel, and you in nobody's, as each phone
+  sees the places (`wheels` in `race.js`). To give
   up the lead, ride easier: who is behind you and rides harder than you need
   in the wind comes past; the company does when you ride 10% easier (*With
   others*, *The company*).
