@@ -342,7 +342,9 @@ test('the towers of the Golden Gate stand as the map has their parts, 225 m up i
   // International Orange; the path on the bridge runs round a leg of each,
   // within a metre of it. Drawn, each tower reaches its height in its
   // colour, and at a rider's head height nothing of it stands across the
-  // path; the beam between the legs passes 11 m over it.
+  // path. The map's deck at the towers (slabs 2 m thick at 73 m, 11 m over
+  // our path) is left out, as the road is the deck: nothing of the towers
+  // lies over the path less than 15 m up. Their beams stand above that.
   const hh = load('hawkhill'), s = S.build(hh.world, hh.route), place = S.placer(hh.route, s.lat0, s.lon0);
   const towers = hh.world.parts.filter(p => p[1] > 224).map(([r]) => [r.reduce((t, q) => t + q[0], 0) / r.length, r.reduce((t, q) => t + q[1], 0) / r.length]);
   assert.equal(towers.length, 4, 'two legs to each tower');
@@ -380,8 +382,13 @@ test('the towers of the Golden Gate stand as the map has their parts, 225 m up i
     checked++;
     const c = Math.cos(p.dir), sn = -Math.sin(p.dir), o = [p.x - c * 1.5, p.y - sn * 1.5, p.z + 1.5], e = [c * 3, sn * 3, 0];
     for (const t of tris) assert.ok(!cuts(o, e, t), `${d} m: something across the path at head height`);
+    for (const off of [-1.2, 0, 1.2]) {
+      const up = [p.x + c * off, p.y + sn * off, p.z + 0.5];
+      for (const t of tris) assert.ok(!cuts(up, [0, 0, 14.5], t), `${d} m: something over the path less than 15 m up`);
+    }
   }
   assert.ok(checked > 40, `${checked} places by the towers`);
+  assert.equal(s.stats.parts.deck, 6, 'the deck at each tower: a slab between the legs and one round each leg');
 });
 
 test('the signs of a climb stand on its verge, not on the wall beyond it', () => {

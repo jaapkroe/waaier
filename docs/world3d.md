@@ -270,7 +270,11 @@ is closed below. The parts that touch are one building and stand
 together, off the road as a house is, but with only the road and 0.3 m
 beside it kept clear: a path can squeeze past one, as on the Golden Gate
 round a leg of each tower (which moves each tower 2 to 3 m). A part 4 m or
-more over the road, the beam between the legs, is in no one's way. A
+more over the road, a beam across it, is in no one's way. Where our road
+crosses a bridge through a building's parts, a slab 3 m thick or less from
+level with the road to 15 m over it is the bridge's deck as the map has it
+(the Golden Gate's at 73 m, 11 m over our path, between and round the legs
+of its towers): the road draws that deck, so the slab is left out. A
 building whose parts cover most of it is not among the houses (the bake
 leaves it out), so it is not drawn twice. Fourteen worlds have parts, 197 in all; the Golden Gate's cost some 1,500
 triangles, and in Zeeland and near Groesbeek the plain parts cost fewer

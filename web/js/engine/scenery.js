@@ -1646,11 +1646,23 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     }
     return inside ? 0 : best;
   };
-  const partsOf = { drawn: 0, moved: 0, left: 0 };
-  for (const g of buildings) {
-    const x0 = Math.min(...g.map(q => q.box[0])), y0 = Math.min(...g.map(q => q.box[1])), x1 = Math.max(...g.map(q => q.box[2])), y1 = Math.max(...g.map(q => q.box[3]));
-    const ground = to => Math.min(...g.flatMap(q => q.ring.map(([x, y]) => G.at(x + to[0], y + to[1]))));
-    const z = ground([0, 0]);
+  const partsOf = { drawn: 0, moved: 0, left: 0, deck: 0 };
+  for (const all of buildings) {
+    const ground = (g, to) => Math.min(...g.flatMap(q => q.ring.map(([x, y]) => G.at(x + to[0], y + to[1]))));
+    const box = g => [Math.min(...g.map(q => q.box[0])), Math.min(...g.map(q => q.box[1])), Math.max(...g.map(q => q.box[2])), Math.max(...g.map(q => q.box[3]))];
+    // Where our road crosses a bridge through a building's parts, a slab 3 m
+    // thick or less, from level with the road to 15 m over it, is that
+    // bridge's deck as the map has it (the Golden Gate's between and round
+    // the legs of its towers, at the map's 73 m, 11 m over our path): the
+    // road and the bridge's other roads draw it, so it is left out.
+    const z = ground(all, [0, 0]), [bx0, by0, bx1, by1] = box(all), zs = [];
+    around((bx0 + bx1) / 2, (by0 + by1) / 2, Math.hypot(bx1 - bx0, by1 - by0) / 2, (p, n) => {
+      if (deck[n] && p.x >= bx0 && p.x <= bx1 && p.y >= by0 && p.y <= by1) zs.push(p.z);
+    });
+    const g = all.filter(q => !(q.bottom > 0 && q.top - q.bottom <= 3 && zs.some(zr => z + q.bottom >= zr - 2 && z + q.bottom <= zr + 15)));
+    partsOf.deck += all.length - g.length;
+    if (!g.length) continue;
+    const [x0, y0, x1, y1] = box(g);
     const to = moveOff((x0 + x1) / 2, (y0 + y1) / 2, (dx, dy) => {
       let worst = { most: 0 };
       for (const q of g) {
@@ -1662,7 +1674,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     if (!to) { partsOf.left += g.length; continue; }
     if (to[0] || to[1]) partsOf.moved += g.length;
     partsOf.drawn += g.length;
-    const z0 = ground(to), cx = (x0 + x1) / 2 + to[0], cy = (y0 + y1) / 2 + to[1], { wall, roofC } = coloursAt(cx, cy, z0);
+    const z0 = ground(all, to), cx = (x0 + x1) / 2 + to[0], cy = (y0 + y1) / 2 + to[1], { wall, roofC } = coloursAt(cx, cy, z0);
     const P = penAt(cx, cy, 'near');
     for (const q of g) {
       const ring = q.ring.map(([x, y]) => [x + to[0], y + to[1]]), [qx, qy] = [q.x + to[0], q.y + to[1]];
