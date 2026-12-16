@@ -136,6 +136,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Start', { exact: true }); await page.locator('.race strong').waitFor({ timeout: 10000 }); await see('solo-race-ride');
   await tap('Alle 4'); await see('solo-race-all'); await tap('Minder', { exact: true });
   await tap('Grote cijfers'); await see('solo-race-big'); await tap('Grote cijfers');
+  await tap('Zen', { exact: true }); await see('solo-race-zen'); await tap('Zen', { exact: true });
   await page.evaluate(async () => {
     const { app } = await import('/js/main.js');
     const s = app.session;

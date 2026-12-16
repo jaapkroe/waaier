@@ -420,7 +420,9 @@ The picture fills the screen, edge to edge; the riders' row, the numbers,
 the profile and the buttons lie over it, see-through. The camera aims at
 the part left free between them (`lens(cam, w, h, frame)` moves the middle
 of the picture there), so you ride in the middle of what you see, on any
-screen. The drawn road does the same.
+screen. The drawn road does the same. In zen nothing lies over the picture
+but its button and the credit: the camera aims at the whole of it, and
+nobody has a name tag.
 
 One WebGL2 canvas, under the drawn world's 2D canvas. The riders, the signs
 and the names go on the 2D canvas as before, with the same rider; a rider in

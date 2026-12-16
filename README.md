@@ -64,6 +64,11 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **A wide view**: a tap on the picture takes the camera back and up, over
   the rest of your group and who comes up behind you; a second tap, back.
   It stays on for later rides until you tap again. Not over street photos.
+- **Zen**: a tap on *Zen*, top right, and only the picture with the riders
+  stays: no numbers, tiles, notes, profile, buttons or names over the
+  riders. The ride, its recording, the trainer and the call go on. A second
+  tap, or Escape, brings it all back; it stays on for later rides until
+  then. The credit of the photos or the map stays, as their licences ask.
 - **A race**: to a line after a number of laps or kilometres, on real watts
   and kilos. On the bike your place and the gaps in seconds and metres;
   after it the result, the quickest up each climb and in the sprint, and

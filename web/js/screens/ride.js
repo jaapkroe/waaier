@@ -120,8 +120,18 @@ export function rideScreen(app) {
       note(store.get('big') ? T('Grote cijfers', 'Big numbers') : T('Gewone cijfers', 'Normal numbers'));
       refresh();
     } }, 'Aa');
-  // Over the picture, top right: big numbers, and the settings (3D or 2D and the meter are there).
-  const tools = h('div', { class: 'tools' }, bigBtn, gear);
+  // Zen: only the picture and the riders; all else over it goes (css), and
+  // the ride goes on under it. A tap again, or Escape, brings it back. Kept
+  // on the device.
+  let zen = store.get('zen') === true;
+  const zenBtn = h('button', { type: 'button', class: 'btn zen-btn', 'aria-pressed': String(zen), onclick: () => setZen(!zen),
+    title: T('Zen: alleen de weg en de fietsers, verder niets', 'Zen: only the road and the riders, nothing else') }, 'Zen');
+  const setZen = on => { zen = on; store.set('zen', on); zenBtn.setAttribute('aria-pressed', String(on)); refresh(); };
+  const calm = e => { if (e.key === 'Escape' && zen && !document.querySelector('dialog[open]')) setZen(false); };
+  addEventListener('keydown', calm);
+  // Over the picture, top right: big numbers, the settings (3D or 2D and the
+  // meter are there), and zen in the corner, where it stays alone in zen.
+  const tools = h('div', { class: 'tools' }, bigBtn, gear, zenBtn);
   // The picture fills the screen; all else lies over it. A tap on it, and
   // only on it, gives the wide view and back: the camera further back and
   // higher, over who rides behind me. Kept on the device.
@@ -327,6 +337,8 @@ export function rideScreen(app) {
     const big = store.get('big') === true;
     el.classList.toggle('big', big);
     bigBtn.setAttribute('aria-pressed', String(big));
+    // Zen on the road only: the coach's screen is no picture.
+    el.classList.toggle('zen', zen && !boardOn);
     measure();
     const room = s.room;
     if (!room) return;
@@ -381,9 +393,9 @@ export function rideScreen(app) {
       }));
     } else fill(faces);
 
-    // Top right: the coach's screen for who leads, the messages, big numbers, the settings.
+    // Top right: the coach's screen for who leads, the messages, big numbers, the settings, zen.
     fill(tools, board && s.leads && !boardOn && btn(T('Coachscherm', 'Coach screen'), () => { boardOn = true; refresh(); board.update(); },
-      { ic: 'list', bare: true, cls: 'board-btn' }), !s.solo && btn(T('Berichten', 'Messages'), chatSheet, { ic: 'chat', bare: true }), bigBtn, gear);
+      { ic: 'list', bare: true, cls: 'board-btn' }), !s.solo && btn(T('Berichten', 'Messages'), chatSheet, { ic: 'chat', bare: true }), bigBtn, gear, zenBtn);
     const leads = s.leads;
     // The coach's bar, in a workout, has Stop at its end; without it, the row
     // below does. A ride without a workout has no targets to set.
@@ -917,16 +929,18 @@ export function rideScreen(app) {
     const ahead = line.filter(o => o.d > d - 0.6), behind = line.filter(o => o.d <= d - 0.6).reverse();
     const lane = o => { const i = ahead.indexOf(o); return abreast(keep, i < 0 ? behind.indexOf(o) : i); };
     const mine = side('me', abreast(keep, -1, s.ride.passing), dt);
-    // The frame: between the tiles and the profile, as far as the camera has gone back.
+    // The frame: between the tiles and the profile, as far as the camera has
+    // gone back. In zen nothing lies over the picture: no frame, all of it.
     const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
-    const frame = free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
+    const frame = zen ? null : free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
     (three && !bare ? world3d : world).draw({
       route: s.route, d, dt, bare, eye: mine, frame, wider, riders: [
+        // In zen no names over us either: no text at all.
         !s.watching && { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine,
-          ...(wider > 5 ? { name: T('Jij', 'You') } : {}) },
+          ...(wider > 5 && !zen ? { name: T('Jij', 'You') } : {}) },
         ...line.map((o, i) => {
           const r = s.room?.riders.find(x => x.id === o.id);
-          return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: r?.name, cadence: o.cadence,
+          return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: zen ? '' : r?.name, cadence: o.cadence,
             stand: stand(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1,
             side: side(o.id, lane(o), dt) };
         }),
@@ -965,5 +979,5 @@ export function rideScreen(app) {
   refresh();
   numbers();
   raf = requestAnimationFrame(loop);
-  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); street?.close(); world3d?.close(); } };
+  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); street?.close(); world3d?.close(); removeEventListener('keydown', calm); } };
 }

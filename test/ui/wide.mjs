@@ -1,5 +1,6 @@
 // The wide view: a tap on the picture takes the camera back and up, over who
-// rides behind me; a tap on a tile does not switch it. In 3D and in 2D.
+// rides behind me; a tap on a tile does not switch it. In 3D and in 2D. And
+// zen: the picture with the riders alone.
 import assert from 'node:assert/strict';
 import { demo, launch, peek, rider, serve, sleep } from './lib.mjs';
 
@@ -31,6 +32,59 @@ try {
   const bar = await page.evaluate(() => window.bar);
   assert.ok(bar.seen > 0 && bar.most === 100, `the bar while it built, to 100%: ${JSON.stringify(bar)}`);
   console.log('ok  a bar while the 3D world builds, full when it is built, and then gone');
+  // Zen: over the picture nothing but its button (and the map's credit, at
+  // its foot); no note, no word of the coach, no name over a rider, the
+  // camera aimed at the whole picture. The ride goes on under it. Kept on
+  // the device; Escape leaves it, but not the Escape that closes a sheet.
+  await page.evaluate(() => {
+    const fill = CanvasRenderingContext2D.prototype.fillText;
+    window.texts = new Set();
+    CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.texts.add(String(t)); return fill.call(this, t, ...a); };
+  });
+  const names = () => peek(page, app => { const n = new Set([...app.session.room.riders.map(r => r.name), 'Jij']); return [...window.texts].filter(t => n.has(t)); });
+  const over = () => page.evaluate(() => {
+    const keep = [...document.querySelectorAll('.ride > .scene, .zen-btn, .by')];
+    return [...document.body.querySelectorAll('*')].filter(e => !keep.some(k => k.contains(e) || e.contains(k))
+      && e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0).map(e => e.className || e.tagName);
+  });
+  const meY = () => page.evaluate(() => document.querySelector('canvas.world').riders.find(x => x.id === 'me').y);
+  const zen = page.getByRole('button', { name: 'Zen', exact: true });
+  await until('a name over a rider', async () => (await names()).length > 0, 10000);
+  const y0 = await meY();
+  assert.equal(await zen.getAttribute('aria-pressed'), 'false');
+  await zen.click();
+  assert.equal(await zen.getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => localStorage.getItem('waaier.zen')), 'true');
+  const n0 = await peek(page, app => app.session.rec.samples.length);
+  await peek(page, async () => {
+    (await import('/js/ui.js')).note('Een melding');
+    (await import('/js/screens/coach.js')).shout({ name: 'Coach', text: 'Sprint!' });
+    window.texts.clear();
+  });
+  await sleep(2500);
+  assert.deepEqual(await over(), [], 'nothing over the picture but the button');
+  assert.deepEqual(await names(), [], 'no name over a rider');
+  assert.ok(await page.locator('.by').evaluate(e => e.textContent && e.getBoundingClientRect().bottom > innerHeight - 12), 'the credit at the foot of the picture');
+  const y1 = await meY();
+  assert.ok(y1 > y0 + 60, `the camera aims at the whole picture: I am drawn at ${Math.round(y1)} px, was ${Math.round(y0)}`);
+  assert.ok(await peek(page, app => app.session.rec.samples.length) > n0, 'the ride is recorded on');
+  // A sheet over zen (the back button: Stop riding?) closes with Escape; zen stays.
+  await page.evaluate(() => history.back());
+  await page.getByRole('dialog', { name: 'Stoppen met rijden?' }).waitFor();
+  await page.keyboard.press('Escape');
+  await until('the sheet closed', () => page.evaluate(() => !document.querySelector('dialog[open]')), 3000);
+  assert.equal(await zen.getAttribute('aria-pressed'), 'true', 'Escape closed the sheet, not zen');
+  await page.keyboard.press('Escape');
+  assert.equal(await zen.getAttribute('aria-pressed'), 'false');
+  assert.equal(await page.evaluate(() => localStorage.getItem('waaier.zen')), 'false');
+  assert.ok((await over()).some(c => /\bdash\b/.test(c)), 'the numbers back');
+  await zen.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await zen.getAttribute('aria-pressed'), 'true', 'on with the keyboard');
+  await page.keyboard.press('Enter');
+  assert.equal(await zen.getAttribute('aria-pressed'), 'false');
+  console.log('ok  zen: the picture with the riders and the button alone, no note, word or name; the whole picture; recorded on; kept; '
+    + 'Escape leaves it, after the one that closes a sheet; the keyboard too');
   // Held still: me at 150 m, one just ahead, one 40 m behind.
   await peek(page, app => {
     const s = app.session;
@@ -97,7 +151,9 @@ try {
 
   // On its side (844 × 390), in 3D, round two hairpins of the Alpe with a
   // group of six: I, the one ahead and those behind lie under nothing over
-  // the picture, the race then in one line, nor under the profile.
+  // the picture, the race then in one line, nor under the profile. The
+  // buttons top right excepted: in the first hairpin the one ahead passes
+  // under the corner of their row, three buttons long since zen.
   const q = await rider(b, 'Jaap', { ftp: 250 }, { width: 844, height: 390,
     set: { wide: true, solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
   await demo(q.page);
@@ -111,13 +167,13 @@ try {
     await sleep(4500);
     const hid = await q.page.evaluate(() => (document.querySelector('canvas.world').riders || []).filter(x => {
       const y = x.y - (1.85 * x.k) / 2, el = document.elementFromPoint(x.x, y);
-      return !el || !el.closest('.scene');
+      return !el || !el.closest('.scene, .tools');
     }).map(x => x.id));
     assert.deepEqual(hid, [], `on its side in the hairpin at ${d}, under something`);
     assert.equal(await q.page.evaluate(() => document.querySelector('canvas.world').riders.length), 6, `on its side in the hairpin at ${d}, all six drawn`);
   }
   assert.equal(await q.page.locator('.race').evaluate(e => getComputedStyle(e).flexDirection), 'row', 'the race in one line');
-  console.log('ok  on its side, 3D, round two hairpins: all six of us in the picture, under nothing; the race in one line');
+  console.log('ok  on its side, 3D, round two hairpins: all six of us in the picture, under nothing but the buttons top right; the race in one line');
   assert.deepEqual(q.errors, []);
   await q.ctx.close();
 } finally {
