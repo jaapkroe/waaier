@@ -195,9 +195,16 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     assert.equal(w.world.style, STYLES[id] || 'nl');
     // Its town signs as the country has them: the world knows its country (those packed since).
     if (w.world.land) assert.equal(w.world.land, ROUTES.find(r => r.id === id).land, id);
-    // The riders keep to the side of the road their country drives on.
-    if (keepsLeft(w.world.land)) assert.ok(s.lane < 0, `${id}: in ${w.world.land} the riders keep left, not ${s.lane} m right`);
-    else assert.ok(s.lane >= 0, `${id}: the riders keep right, not ${-s.lane} m left`);
+    // The riders keep to the side of the road their country drives on, the
+    // world as the ride screen (which reads routes.json) does; I ride, and
+    // the camera with me, on that side of the middle of the road.
+    const left = keepsLeft(ROUTES.find(r => r.id === id).land), keep = left ? -1 : 1;
+    assert.equal(keepsLeft(w.world.land), left, `${id}: the world in ${w.world.land || 'no country'}`);
+    assert.ok(left ? s.lane < 0 : s.lane >= 0, `${id}: the path ${s.lane} m right of the middle`);
+    for (const passing of [false, true]) {
+      const me = s.lane + S.abreast(keep, -1, passing);
+      assert.ok(keep * me > 0, `${id}: I ride ${me.toFixed(2)} m right of the middle${passing ? ', passing' : ''}`);
+    }
     liesUnder(w, id);
     inBlocks(s, id);
     // Roads of 3 m to 7 m wide: on the narrowest.
@@ -346,16 +353,23 @@ test('the signs of a climb stand on its verge, not on the wall beyond it', () =>
   }
 });
 
-// The Alpe as if it lay in Japan, where one drives on the left: the riders
-// keep left, as far in from the edge as they kept right; the town signs
-// stand on the left; the km posts too, but where the land falls away on one
-// side only a post stands on the other, as before. A hairpin's board stays
-// where it is seen.
+// The Alpe as if it lay in Japan, where one drives on the left: the group
+// keeps left, as the mirror image of how it keeps right: each of us as far
+// from the left edge as from the right (the road, the same in both, lies
+// evenly about its line), me nearest the verge and those ahead fanned out
+// toward the middle. The town signs stand on the left; the km posts too,
+// but where the land falls away on one side only a post stands on the
+// other, as before. A hairpin's board stays where it is seen.
 test('where the country drives on the left, the riders keep left and their signs stand there', () => {
   assert.ok(keepsLeft('JP') && keepsLeft('ZA') && !keepsLeft('FR') && !keepsLeft(''));
   const right = alpeBuilt(), left = S.build({ ...alpe.world, land: 'JP' }, alpe.route), place = S.placer(alpe.route, right.lat0, right.lon0);
+  assert.ok(right.pos.length === left.pos.length && right.pos.every((v, i) => v === left.pos[i]), 'the road and the world as they were');
   assert.ok(right.lane > 1, `${right.lane} m right`);
-  near(left.lane, -right.lane, 1e-9, 'as far left');
+  for (const i of [-1, 0, 1, 2, 3]) for (const passing of [false, true]) {
+    const r = right.lane + S.abreast(1, i, passing), l = left.lane + S.abreast(-1, i, passing);
+    near(l, -r, 1e-9, `rider ${i}${passing ? ', passing' : ''} as far from the left edge as from the right`);
+    if (i >= 0) assert.ok(r < right.lane + S.abreast(1) && l > left.lane + S.abreast(-1), `rider ${i} toward the middle from me`);
+  }
   const line = [];
   for (let d = 0; d < alpe.route.total; d += 2) line.push(place(d));
   // How far right of the middle of the road a sign stands (- left).

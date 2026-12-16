@@ -429,12 +429,16 @@ late. A name over a rider stays in the picture too.
 The riders keep to the right half of the road, and the camera with them:
 the middle of their path lies 1.9 m in from the edge of the road at its
 usual width along the route, or on the middle of a road of 3.8 m or less
-(`lane`, of the build). In a country that drives on the left (`keepsLeft`
-in `engine/lands.js`) they keep to the left half, and the kilometre posts
-and town signs stand on the left. Only that changes: who rides beside whom
-stays as it is, and the road and the world are not mirrored. The drawn
-road has no lanes: there the riders ride round the middle of its path in
-every country.
+(`lane`, of the build). On it I ride out toward the verge, and those ahead
+fan out from me toward the middle of the road (`abreast` in
+`engine/scenery.js`). In a country that drives on the left (`keepsLeft` in
+`engine/lands.js`) the group is the mirror image of that: it keeps to the
+left half, I ride nearest the left verge and those ahead fan out to my
+right, each as far from the edge as on the right; and the kilometre posts
+and town signs stand on the left. Who rides beside whom stays, and the road
+and the world are not mirrored. The drawn road, and the riders drawn over
+street photos, have no lane: there the group rides round the middle of the
+path, mirrored the same way.
 
 The camera:
 

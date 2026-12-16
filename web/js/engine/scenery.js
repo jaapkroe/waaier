@@ -701,6 +701,14 @@ export const tailOf = back => Math.max(0, back - WIDE.spare);
 // How high the camera is, back m behind me: UP near, WIDE.rise of the extra further.
 export const upFor = back => UP + Math.max(0, back - BACK) * WIDE.rise;
 
+// Where each of us rides across the path, in every picture of the road: m
+// right of its middle (− left), on a road kept on the right (keep 1) or,
+// mirrored, on the left (keep −1). I ride 0.75 m out toward the verge, half
+// a metre in while passing one; those ahead (i: 0 the nearest), and in the
+// wide view those behind, fan out from me toward the middle of the road,
+// three wide and 0.78 m apart, as in an echelon, so each is seen.
+export const abreast = (keep, i = -1, passing = false) => keep * (i < 0 ? 0.75 - (passing ? 0.5 : 0) : 0.75 - 0.78 * ((i % 3) + 1));
+
 // What the camera sees on a w × h screen (CSS px). m: the matrix for the
 // GPU, column by column, of a point relative to the camera with its height
 // already drawn EX higher about cam.ground (the shaders do that); project:
