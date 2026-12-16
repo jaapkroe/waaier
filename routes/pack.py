@@ -30,7 +30,10 @@ PLACES = {'alpe': ('alps', 14000, 'bends km'), 'ballon': ('vosges', 9000, 'km'),
           'kwaremont': ('flemish', 3500, ''), 'huy': ('meuse', 3000, ''), 'ventoux': ('med', 14000, 'km'), 'arenberg': ('flemish', 3500, ''),
           'angliru': ('med', 9000, 'km'), 'calobra': ('med', 9000, 'km'), 'stelvio': ('tyrol', 14000, 'km'), 'strade': ('med', 6000, ''),
           'furka': ('tyrol', 14000, 'km'), 'lavaux': ('vosges', 12000, ''), 'schauinsland': ('tyrol', 6000, 'km'), 'mosel': ('mosel', 4000, ''),
-          'vrsic': ('tyrol', 9000, 'km'), 'bled': ('tyrol', 8000, ''), 'glockner': ('tyrol', 14000, 'km'), 'kitzhorn': ('tyrol', 9000, 'km')}
+          'vrsic': ('tyrol', 9000, 'km'), 'bled': ('tyrol', 8000, ''), 'glockner': ('tyrol', 14000, 'km'), 'kitzhorn': ('tyrol', 9000, 'km'),
+          'patios': ('tropic', 9000, 'km'), 'chinesa': ('tropic', 6000, 'km'), 'chapman': ('med', 9000, ''), 'kigali': ('tropic', 4000, ''),
+          'azami': ('japan', 12000, 'km'), 'japancup': ('japan', 5000, ''), 'willunga': ('dry', 9000, ''), 'crown': ('dry', 14000, 'km'),
+          'hawkhill': ('dry', 9000, ''), 'montroyal': ('america', 4000, '')}
 # From how far off the route every tile is drawn in cells of 20, 40 and 80 m
 # (2, 4 and 8 samples): a tile, 160 m across, beyond scenery.js's 200, 700
 # and 1800 m.
@@ -40,8 +43,10 @@ FAR = ((450, 2), (950, 4), (2050, 8))
 SQUARES = ((1350, 8), (2050, 16))
 # The worlds whose grids are kept coarse away from the route: those packed since.
 COARSE = ('kwaremont', 'huy', 'ventoux', 'arenberg', 'angliru', 'calobra', 'stelvio', 'strade', 'furka', 'lavaux', 'schauinsland',
-          'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn')
+          'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn', 'patios', 'chinesa', 'chapman', 'kigali', 'azami', 'japancup', 'willunga', 'crown',
+          'hawkhill', 'montroyal')
 M = 111195.08
+SEA = 9  # bake.py's class of the sea
 
 
 def terrarium(path):
@@ -101,6 +106,8 @@ def pack(rid):
     dem = terrarium(os.path.join(src, 'dem.png'))
     cls = np.asarray(Image.open(os.path.join(src, 'class.png')), np.uint8)
     h, w = dem.shape
+    # The heights have the depths of the sea in them: its surface is at 0 m.
+    dem = np.where(cls == SEA, np.maximum(dem, 0), dem)
     xs, ys, country = route(rid, land['lat0'], land['lon0'])
     # 5 m → 10 m: the mean of each 2 × 2, then once more a 3 × 3 mean for the
     # facets of the tiles.

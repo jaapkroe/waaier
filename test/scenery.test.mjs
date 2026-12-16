@@ -71,21 +71,39 @@ function* triangles(s, kind) {
 const STYLES = {
   alpe: 'alps', ballon: 'vosges', cauberg: 'marl', zeeland: 'coast', kwaremont: 'flemish', arenberg: 'flemish', huy: 'meuse', ventoux: 'med',
   angliru: 'med', calobra: 'med', strade: 'med', stelvio: 'tyrol', furka: 'tyrol', schauinsland: 'tyrol', vrsic: 'tyrol', bled: 'tyrol',
-  glockner: 'tyrol', kitzhorn: 'tyrol', lavaux: 'vosges', mosel: 'mosel',
+  glockner: 'tyrol', kitzhorn: 'tyrol', lavaux: 'vosges', mosel: 'mosel', patios: 'tropic', chinesa: 'tropic', kigali: 'tropic', chapman: 'med',
+  azami: 'japan', japancup: 'japan', willunga: 'dry', crown: 'dry', hawkhill: 'dry', montroyal: 'america',
 };
-const CLIMBS = ['ventoux', 'angliru', 'calobra', 'stelvio', 'furka', 'schauinsland', 'vrsic', 'glockner', 'kitzhorn'];
+const CLIMBS = ['ventoux', 'angliru', 'calobra', 'stelvio', 'furka', 'schauinsland', 'vrsic', 'glockner', 'kitzhorn', 'patios', 'chinesa', 'azami', 'crown'];
 const SIGNS = { alpe: 'bends km', ballon: 'km', ...Object.fromEntries(CLIMBS.map(id => [id, 'km'])) };
 
+// Where the route is on a bridge, as scenery.js has it: over water, and on
+// from there as long as it is 3 m or more over the land (which stays, under
+// the deck). A function of d.
+function bridged({ world, route }) {
+  const kx = M * Math.cos((world.lat0 * Math.PI) / 180), step = 25;
+  const n = Math.floor(route.total / step) + 1, on = new Uint8Array(n), high = new Uint8Array(n);
+  for (let k = 0; k < n; k++) {
+    const p = R.at(route, k * step), x = (p.lon - world.lon0) * kx, y = (p.lat - world.lat0) * M;
+    on[k] = WET.has(world.cls.nearest(x, y)) ? 1 : 0;
+    high[k] = world.near.inside(x, y) && p.ele - world.near.at(x, y) >= 3 ? 1 : 0;
+  }
+  for (let k = 1; k < n; k++) if (high[k] && on[k - 1]) on[k] = 1;
+  for (let k = n - 2; k >= 0; k--) if (high[k] && on[k + 1]) on[k] = 1;
+  return d => on[Math.min(n - 1, Math.round(d / step))] === 1;
+}
+
 // The height map lies under the route: it is moved to the road's height
-// round it, but not by tens of metres.
-function liesUnder({ world, route }, id) {
-  const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
+// round it, but not by tens of metres; a bridge may stand high (the Golden
+// Gate's deck 65 m up).
+function liesUnder(w, id) {
+  const { world, route } = w, kx = M * Math.cos((world.lat0 * Math.PI) / 180), bridge = bridged(w);
   let worst = 0;
   for (let d = 0; d < route.total; d += 250) {
     const p = R.at(route, d);
     const x = (p.lon - world.lon0) * kx, y = (p.lat - world.lat0) * M;
     assert.ok(world.near.inside(x, y), `${id}: d ${d} is in the world`);
-    worst = Math.max(worst, Math.abs(world.near.at(x, y) - p.ele));
+    if (!bridge(d)) worst = Math.max(worst, Math.abs(world.near.at(x, y) - p.ele));
   }
   assert.ok(worst < 25, `${id}: the height map is off the road by ${worst.toFixed(1)} m somewhere`);
 }
@@ -119,19 +137,19 @@ function inBlocks(s, id) {
 
 // The ground is cut to the road: as high, and never through it, also in a
 // hairpin, off m either side of the middle. Water keeps its own height,
-// under a bridge, and in a hairpin the leg above hangs over the ground kept
+// under a bridge, as does the land, and in a hairpin the leg above hangs over the ground kept
 // under the one below (the Stelvio has 44 of them).
 const WET = new Set([8, 9]); // water and sea, as scenery.js numbers its classes
 function cutTo(s, { world, route }, id, off = 3) {
   const g = new S.Grid(s.ground, s.ground.data), place = S.placer(route, s.lat0, s.lon0);
-  const bends = S.hairpins(route).map(b => b.d);
+  const bends = S.hairpins(route).map(b => b.d), bridge = bridged({ world, route });
   let close = 0, all = 0;
   for (let d = 0; d < route.total; d += 5) {
     const p = place(d);
     for (const o of [-off, 0, off]) {
       const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = g.at(x, y);
       assert.ok(z <= p.z + 0.08, `${id}: the ground through the road (drawn 0.1 m up) at ${d} m: ${(z - p.z).toFixed(2)} m`);
-      if (WET.has(world.cls.nearest(x, y)) || bends.some(b => Math.abs(b - d) < 120)) continue;
+      if (WET.has(world.cls.nearest(x, y)) || bridge(d) || bends.some(b => Math.abs(b - d) < 120)) continue;
       all++;
       if (z > p.z - 1) close++;
     }
@@ -290,6 +308,27 @@ test('the signs of a climb stand on its verge, not on the wall beyond it', () =>
       assert.ok(off < 3.9, `${id}: a ${g.kind} sign ${off.toFixed(1)} m from the middle of the road`);
     }
   }
+});
+
+// Where the land falls away beside a pass road: a low stone wall in the
+// Alps, a steel guard rail where the roads have them (here the tropics),
+// and nothing beside a lane over the meadows. The line down the middle is
+// white, and yellow in the tropics.
+test('beside a pass road a stone wall or the guard rail of its place, none by a lane; the line down the middle of its colour', () => {
+  const colours = (s, kind) => {
+    const out = new Map();
+    for (const [, n] of triangles(s, kind)) { const c = [0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join(); out.set(c, (out.get(c) || 0) + 1); }
+    return out;
+  };
+  const sun = Math.min(1, S.light(0, 0, 1)), rgb = (c, k = 1) => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k)).join();
+  const stone = s => (s.get(rgb('#a9a398')) || 0) + (s.get(rgb('#b3ada1')) || 0), rail = s => s.get(rgb('#a3aaae')) || 0;
+  const alps = colours(alpeBuilt(), 'road');
+  assert.ok(stone(alps) > 500 && !rail(alps), `the Alpe: stone walls (${stone(alps)}), no rail`);
+  const tropic = S.build({ ...alpe.world, style: 'tropic' }, alpe.route), t = colours(tropic, 'road');
+  assert.ok(rail(t) > 500 && !stone(t), `in the tropics a guard rail (${rail(t)}), no stone wall`);
+  assert.ok(colours(tropic, 'mark').get(rgb('#e5b532', sun)) > 100 && !colours(alpeBuilt(), 'mark').get(rgb('#e5b532', sun)), 'yellow down the middle in the tropics only');
+  const kitz = load('kitzhorn'), k = colours(S.build(kitz.world, kitz.route), 'road');
+  assert.ok(stone(k) < 20, `hardly a wall by the lane up the Kitzbüheler Horn: ${stone(k)}`);
 });
 
 test('the drawn road knows where water lies on both sides: a dam, a bridge, and a ditch is no water', () => {

@@ -43,16 +43,34 @@ computer.
 | Bled | `tyrol` | | 0.27 MB |
 | Lavaux | `vosges` | | 0.33 MB |
 | Bernkastel-Kues | `mosel` | | 0.39 MB |
+| Alto de Patios, Vista Chinesa | `tropic` | km | 0.30–0.44 MB |
+| Mur de Kigali | `tropic` | | 0.37 MB |
+| Chapman’s Peak | `med` | | 0.32 MB |
+| Fuji Azami Line | `japan` | km | 0.44 MB |
+| Japan Cup | `japan` | | 0.31 MB |
+| Willunga Hill, Hawk Hill | `dry` | | 0.22–0.30 MB |
+| Crown Range | `dry` | km | 0.44 MB |
+| Mont Royal | `america` | | 0.46 MB |
 
 The styles set the walls, the roofs and the roads: brick in the
 Netherlands, darker brick and setts in Flanders, marl in Limburg, grey
 stone and slate along the Meuse, pale render and red tiles in the Vosges,
 white render and dark wood in Tyrol, stone in ochre and cream under
-terracotta by the Mediterranean, half-timbering and slate on the Moselle.
-Mountains (`alps`, `vosges`, `tyrol`, `med`) have grey roads and paths,
-low stone walls where the land falls away, and no heather. On the coast,
+terracotta by the Mediterranean, half-timbering and slate on the Moselle;
+further away pale render under terracotta and iron in the tropics, siding
+and dark wood under grey-blue tiles in Japan, weatherboard and sandstone
+under iron in the dry hills of Australia, New Zealand and California, red
+brick and flat roofs in Montréal. Mountains (`alps`, `vosges`, `tyrol`,
+`med`, `tropic`, `japan`, `dry`) have grey roads and paths and no heather;
+where the land falls away beside a pass road, a low stone wall in the Alps,
+the Vosges and Tyrol, a steel guard rail elsewhere (white in Japan). The
+line down the middle is yellow in the tropics and in Montréal, orange in
+Japan. On the coast,
 scrub is dune grass and bare ground is sand; by the Mediterranean bare
 ground is pale limestone, the trees a darker green, and gravel roads white.
+In the tropics the woods are dark green all year and bare ground red
+earth; up the Fuji it is black lava; in the dry hills the grass is golden
+and the gum trees grey-green all year.
 A road of setts or cobbles (`paving_stones`) or of gravel has the colour of
 its place and no lines (the route's own road where `roads/<id>.json` says so,
 below).
@@ -138,8 +156,9 @@ runs straight and even (no point more than 3 cm off). Each section has:
 - the asphalt, as wide as its kind of road (3 m to 7 m; a cycle path red in
   the Netherlands), with verges, and edge lines on the bigger roads;
 - a dash down the middle, 3 m in every 12;
-- in the mountains, a low stone wall where the land falls away, but not on
-  the inside of a hairpin;
+- in the mountains, where the land falls away beside a road with edge
+  lines, a low stone wall or its style's guard rail, but not on the inside
+  of a hairpin; a lane over the meadows has neither;
 - on a bridge, the deck's edge 1.1 m of concrete straight down, and a
   parapet each side. A bridge is where the road runs 3 m or more over the
   land, or over water, for 20 m or more, and over water somewhere on the
@@ -202,13 +221,16 @@ shows. The far ground goes on round it at 200 m.
 per frame. Each corner gets:
 
 - the colour of its land, mixed over its cell;
-- rock where it is steep, and snow from 2850 m;
+- rock where it is steep, and on the bank of a few metres over a mountain
+  road with edge lines (the road was cut into the slope); snow from 2850 m;
 - the sun from the south-west.
 
 **Houses.** From the map, which can lie a few metres off the route's line.
 A house that stands into the road, or within 1 m of its verge, is moved
 straight off it, if that is 4 m or less; else it is left out. On the Alpe
 that moves 26 of some 1000 and leaves out 4; in Nijmegen 5 and 5 of 4600.
+A house under a bridge, its roof more than 2 m below the deck, is in no
+one's way (Fort Point under the Golden Gate).
 A building out in the water, or a works building by it (the piers of the
 Oosterscheldekering), is concrete with a flat top.
 
@@ -232,7 +254,8 @@ Near the road (see the levels above):
   for a café a terrace with parasols where there is room in front of it;
 - a church: a nave with a steep roof, and at its west end a tower with a
   spire or a saddle roof, in slate or copper, a clock and a cross, tall
-  windows; a chapel has a little turret on its ridge;
+  windows; a chapel has a little turret on its ridge (in Japan a shrine or
+  a temple is a house of its own);
 - a windmill with its sails;
 - at the high detail: dormers, a chimney, solar panels on the south side
   of a roof in the Netherlands.
@@ -284,6 +307,10 @@ cut beside it, nor in a house. Which kind grows where:
 |---|---|
 | Alps, Vosges, Tyrol | firs (all of them high up), beeches lower down |
 | the Mediterranean | pines and holm oaks in the woods, cypresses in the fields, olives in the orchards; firs up high |
+| the tropics | broad leaves; pines planted above 2400 m |
+| Japan | cedars and broad leaves in the woods, firs above 1800 m |
+| the dry hills | gum trees and some pines in the woods, poplars by the fields |
+| Montréal | maples and some birches; in the woods as below |
 | heath | Scots pine and birch |
 | wet land | willows, birches |
 | woods | oak and beech, some pine and birch (on the coast more pine) |

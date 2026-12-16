@@ -42,8 +42,20 @@ const NAMES = {
   bled: { name: 'Bled', smooth: 200, land: 'SI', hint: ['Rondje meer, met eiland en burcht', 'Round the lake, its island and castle'] },
   glockner: { name: 'Großglockner', smooth: 400, land: 'AT', hint: ['Van Ferleiten naar de Edelweißspitze', 'From Ferleiten to the Edelweißspitze'] },
   kitzhorn: { name: 'Kitzbüheler Horn', smooth: 250, land: 'AT', hint: ['Kort en steil: 12% gemiddeld', 'Short and steep: 12% on average'] },
+  // The rest of the world, two in each part, each made with route.py.
+  patios: { name: 'Alto de Patios', smooth: 300, land: 'CO', hint: ['Vanuit Bogotá de Andes in, tot 3000 m', 'From Bogotá into the Andes, to 3000 m'] },
+  chinesa: { name: 'Vista Chinesa', smooth: 200, land: 'BR', hint: ['Rio: door het regenwoud van Tijuca omhoog', 'Rio: up through the Tijuca rainforest'] },
+  chapman: { name: 'Chapman’s Peak', smooth: 250, land: 'ZA', hint: ['Langs de kliffen boven de oceaan', 'Along the cliffs above the ocean'] },
+  kigali: { name: 'Mur de Kigali', smooth: 120, land: 'RW', hint: ['Kasseien in Nyamirambo, 11% steil', 'Cobbles in Nyamirambo, 11% steep'] },
+  azami: { name: 'Fuji Azami Line', smooth: 300, land: 'JP', hint: ['Naar het vijfde station van de Fuji', 'To Mount Fuji’s fifth station'] },
+  japancup: { name: 'Japan Cup', smooth: 150, land: 'JP', hint: ['Over de Kogashi, als in de Japan Cup', 'Over the Kogashi, as in the Japan Cup'] },
+  willunga: { name: 'Willunga Hill', smooth: 200, land: 'AU', hint: ['De klim van de Tour Down Under', 'The Tour Down Under’s climb'] },
+  crown: { name: 'Crown Range', smooth: 400, land: 'NZ', hint: ['Langs de zigzag naar de hoogste pas', 'Up the zigzag to the highest pass'] },
+  hawkhill: { name: 'Hawk Hill', smooth: 200, land: 'US', hint: ['Over de Golden Gate, dan omhoog', 'Over the Golden Gate, then up'] },
+  montroyal: { name: 'Mont Royal', smooth: 150, land: 'CA', hint: ['Over de Mont Royal, als in de GP van Montréal', 'Over Mont Royal, as in the Montréal Grand Prix'] },
 };
-for (const id of ['kwaremont', 'huy', 'ventoux', 'arenberg', 'angliru', 'calobra', 'stelvio', 'strade', 'furka', 'lavaux', 'schauinsland', 'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn']) {
+for (const id of ['kwaremont', 'huy', 'ventoux', 'arenberg', 'angliru', 'calobra', 'stelvio', 'strade', 'furka', 'lavaux', 'schauinsland', 'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn',
+  'patios', 'chinesa', 'chapman', 'kigali', 'azami', 'japancup', 'willunga', 'crown', 'hawkhill', 'montroyal']) {
   Object.assign(NAMES[id], { gpx: `${id}.gpx`, src: 'Overture Maps, © OpenStreetMap' });
 }
 
