@@ -59,6 +59,16 @@ export function companyEffort({ at, avg, secs }) {
 // a standstill is soon forgotten, not followed for a minute below my pace.
 export const lastMinute = (avg, effort, n) => (avg == null || n <= 1 ? effort : avg + (effort - avg) / Math.min(60, n));
 
+// "Like you" one second on (docs/physics.md, "The company"): {avg, secs} as
+// companyEffort takes them, with this second's effort, of FTP, and my share of
+// the wind (cf). Only a second in the wind counts, so that sitting in their
+// wheel neither slows nor speeds them; and none before I first pedal, so that
+// waiting at the start is not one.
+export function likeYou({ avg, secs }, effort, cf) {
+  if (cf >= LIKE_CF && (effort || avg != null)) return { avg: lastMinute(avg, effort, secs + 1), secs: secs + 1 };
+  return { avg, secs };
+}
+
 // The fixed levels to choose from, in W/kg; 0 rides at mine.
 export const PACES = [0, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 

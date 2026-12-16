@@ -1,7 +1,7 @@
 // A ride under way, alone or in a room: my rider, the workout's clock, the
 // trainer's orders and the recording.
 import { sensors } from './ble/sensors.js';
-import { Company, LIKE_CF, companyEffort, lastMinute, pickRiders } from './engine/company.js';
+import { Company, companyEffort, likeYou, pickRiders } from './engine/company.js';
 import { OnTarget, sumOf } from './engine/group.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf } from './engine/physics.js';
@@ -82,7 +82,7 @@ export class Session {
     this.leadSecs = 0;
     this.others = [];
     this.company = null;
-    this.avg = null; // my effort over the last minute or so in the wind, of FTP
+    this.like = { avg: null, secs: 0 }; // "like you" (company.js): my effort over the last minute in the wind
     // A race: a line to cross, and times over the stretches of the road, mine
     // and the company's; not in a workout. And the record book on this device.
     this.finish = this.workout ? 0 : finishLine(plan.finish, route);
@@ -286,7 +286,7 @@ export class Session {
     if (this.watching) return;
     if (!this.#place()) return;
     const s = sensors.now();
-    const effort = this.company && companyEffort({ at: this.workout && W.at(this.workout, this.elapsed), avg: this.avg, secs: this.felt || 0 });
+    const effort = this.company && companyEffort({ at: this.workout && W.at(this.workout, this.elapsed), ...this.like });
     const d0 = this.ride.d;
     const bots = this.company?.bots.map(b => b.ride.d);
     while (dt > 0) {
@@ -334,9 +334,7 @@ export class Session {
     this.hr.tick(s.hr, goal.hr);
     this.hit.tick(s.power, this.clock.run && goal.at && !goal.at.done ? goal.watts : 0);
     const effort = (s.power || 0) / myFtp();
-    // "Like you": only the seconds in the wind, so sitting in their wheel
-    // neither slows nor speeds the company.
-    if (this.ride.cf >= LIKE_CF && (effort || this.avg !== null)) this.avg = lastMinute(this.avg, effort, (this.felt = (this.felt || 0) + 1));
+    this.like = likeYou(this.like, effort, this.ride.cf);
     const ease = this.ease.tick(s.cadence);
     const r = this.ride;
     // Settings changed on the way count from now.
