@@ -1,7 +1,7 @@
 // The group as the coach sees it: each rider's numbers over the last few
 // seconds, time on target, who leads and why that changed, and each one's
 // ride in a few numbers for the overview after it. No DOM.
-import { hrZone, judge, powerMargin, zone } from './workout.js';
+import { hrZone, judge, powerMargin, zoneOf } from './workout.js';
 
 export const SPAN = 3000; // ms: a share of the FTP over this long, not each pedal stroke
 
@@ -34,11 +34,11 @@ export class OnTarget {
 // A ride in the numbers of the group's overview (sum, docs/server.md): from
 // the recorder's samples, [t, power, cadence, hr, v, d, ...], and its stats.
 // Heart rate zones only of a maximum or threshold that is known (not 0).
-export function sumOf(samples, stats, { ftp, maxhr = 0, lthr = 0, on = 0, aimed = 0 }) {
+export function sumOf(samples, stats, { ftp, map = 0, maxhr = 0, lthr = 0, on = 0, aimed = 0 }) {
   const zones = Array(7).fill(0);
   const hrzones = Array(5).fill(0);
   for (const s of samples) {
-    zones[zone(s[1] / ftp) - 1]++;
+    zones[zoneOf(s[1], ftp, map) - 1]++;
     if (s[3] > 0 && (maxhr || lthr)) hrzones[hrZone(s[3], { max: maxhr, lthr }) - 1]++;
   }
   return { secs: stats.secs, dist: Math.round(stats.dist), power: stats.power, np: stats.np, hr: stats.hr, on, aimed, zones, hrzones };

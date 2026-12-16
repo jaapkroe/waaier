@@ -97,10 +97,10 @@ export class Session {
     // ride (an older app's says no place).
     const live = store.get('live');
     const again = live && !solo && live.code === net.code && live.ride === this.rideNo && (live.you || net.you) === net.you;
-    // For after the ride: the heart's zones of what was known now, and the
+    // For after the ride: the zones of what was known now, and the
     // intervals as counted on the bike.
     this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), est: !me.ftp, kg: me.kg, name: this.title(), road: (!this.foreign && route?.name) || '',
-      code: solo ? '' : net.code, maxhr: myMaxHr(), lthr: me.lthr || 0, ...(me.maxhr || me.lthr ? {} : { hrEst: true }),
+      code: solo ? '' : net.code, maxhr: myMaxHr(), lthr: me.lthr || 0, ...(me.maxhr || me.lthr ? {} : { hrEst: true }), ...(this.map ? { map: this.map } : {}),
       ...(this.reps.length ? { reps: this.reps } : {}) });
     this.ride = new Ride({ ftp: myFtp(), kg: me.kg, even: !!plan.even, together: !!plan.together, d: null });
     this.from = again ? live.d : solo ? 0 : net.from; // where the app was before it was reloaded, or the place taken over
@@ -166,6 +166,9 @@ export class Session {
     };
   }
 
+  // The best minute work above FTP leans on (W.base), and so its zones; not in a test.
+  get map() { return this.test ? 0 : me.map; }
+
   // My own level on top of the coach's, as the server allows it; not in a test.
   get own() { return this.test || this.solo ? 1 : this.room.riders.find(r => r.id === this.you)?.own || 1; }
 
@@ -173,7 +176,7 @@ export class Session {
   // guard; guard: the guard's, 1 when it would tell a guessed maximum heart rate.
   wattsAt(p, { guard = this.hr.x } = {}) {
     const c = this.clock;
-    return W.watts(myFtp(), p, { level: c.level, adj: (c.adj?.[this.you] || 1) * this.own, guard, map: this.test ? 0 : me.map });
+    return W.watts(myFtp(), p, { level: c.level, adj: (c.adj?.[this.you] || 1) * this.own, guard, map: this.map });
   }
 
   // ---------- riding ----------
@@ -405,7 +408,8 @@ export class Session {
       // rounded; of the heart rate only of a maximum or threshold of my own.
       const g = told();
       this.sum = sumOf(this.rec.samples, stats(this.rec.samples, this.rec.meta.ftp),
-        { ftp: me.ftp ? this.rec.meta.ftp : Math.round(this.rec.meta.ftp / 25) * 25, maxhr: g.maxhr, lthr: me.lthr || 0, on: this.hit.on, aimed: this.hit.aimed });
+        { ftp: me.ftp ? this.rec.meta.ftp : Math.round(this.rec.meta.ftp / 25) * 25, map: this.rec.meta.map, maxhr: g.maxhr, lthr: me.lthr || 0,
+          on: this.hit.on, aimed: this.hit.aimed });
     }
     const race = this.race();
     const partners = (this.room || this.seenRoom)?.riders.filter(r => r.id !== this.you && !r.bot && !r.watch).map(r => r.name) || [];

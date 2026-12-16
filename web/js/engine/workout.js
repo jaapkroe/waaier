@@ -270,10 +270,13 @@ export function load(w) {
   return Math.round((p.length * (normalized(p) / 1000) ** 2) / 36);
 }
 
-// The seven training zones (Coggan), 1 to 7, for a share of FTP.
-export function zone(share) {
-  return [0.55, 0.75, 0.9, 1.05, 1.2, 1.5].filter(z => share > z).length + 1;
-}
+// The seven training zones (Coggan), 1 to 7, for a share of FTP: a step's.
+const BOUNDS = [0.55, 0.75, 0.9, 1.05, 1.2, 1.5];
+export const zone = share => BOUNDS.filter(z => share > z).length + 1;
+// The zone of watts ridden: its bounds are the watts of those shares as a
+// target gets them (base), so above FTP they lean on MAP as targets do, and
+// a step ridden on target is in the zone of its colour.
+export const zoneOf = (w, ftp, map = 0) => BOUNDS.filter(z => w > base(ftp, z, map) * z).length + 1;
 
 // Someone who does not know their FTP picks a level: W/kg at 75 kg. Power
 // grows less than weight does, as kg^(2/3) (allometric): a heavy beginner is

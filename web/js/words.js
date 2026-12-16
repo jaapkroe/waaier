@@ -24,9 +24,9 @@ const WORDS = {
     T('Op het rijscherm wissel je met een tik op je vermogen tussen watt en W/kg.', 'On the ride screen a tap on your power switches between watts and W/kg.')],
   zones: () => [T('Zones', 'Zones'),
     T('Je vermogen in zeven stukken, van je FTP: 1 herstel (tot 55%), 2 duur (tot 75%), 3 tempo (tot 90%), 4 drempel (tot 105%), '
-      + '5 VO2max (tot 120%), 6 anaeroob (tot 150%), 7 sprint.',
+      + '5 VO2max (tot 120%), 6 anaeroob (tot 150%), 7 sprint. Met de beste minuut van een FTP-test leunen ze boven je FTP daarop, zoals je doelen.',
     'Your power in seven parts, of your FTP: 1 recovery (up to 55%), 2 endurance (up to 75%), 3 tempo (up to 90%), 4 threshold (up to 105%), '
-      + '5 VO2max (up to 120%), 6 anaerobic (up to 150%), 7 sprint.'),
+      + '5 VO2max (up to 120%), 6 anaerobic (up to 150%), 7 sprint. With the best minute of an FTP test, above your FTP they lean on that, as your targets do.'),
     T('Elke zone traint iets anders: in 2 bouw je uithoudingsvermogen, in 4 schuift je FTP op, in 5 en hoger je topvermogen.',
       'Each zone trains something else: in 2 you build endurance, in 4 your FTP moves up, in 5 and above your top power.'),
     T('De kleur op het rijscherm is de zone waarin je nu rijdt. Je hartslag heeft er vijf, van je maximale hartslag of je drempelhartslag.',

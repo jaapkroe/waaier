@@ -29,6 +29,12 @@ test('the time in each zone: of power, of the FTP ridden with; of the heart, whe
   const samples = [...Array(600).fill(100), ...Array(300).fill(250), ...Array(60).fill(350), ...Array(5).fill(900)].map(w => sample(w));
   assert.deepEqual(H.zoneTimes(samples, 250), [600, 0, 0, 300, 0, 60, 5], 'recovery, threshold, anaerobic, sprint');
   assert.deepEqual(H.zoneTimes(samples, 0), [0, 0, 0, 0, 0, 0, 0], 'no FTP, no zones');
+  // VO2max on MAP: 335 W with an FTP of 265 W and a best minute of 400 W is
+  // a step of 115%, and counts in zone 5 as its bar shows; of the FTP alone
+  // it would be anaerobic.
+  const vo2 = Array(180).fill(335).map(w => sample(w));
+  assert.deepEqual(H.zoneTimes(vo2, 265, 400), [0, 0, 0, 0, 180, 0, 0]);
+  assert.deepEqual(H.zoneTimes(vo2, 265), [0, 0, 0, 0, 0, 180, 0]);
   const hearts = [100, 125, 140, 160, 175, 0].map(b => sample(200, b));
   assert.deepEqual(H.hrTimes(hearts, { max: 190 }), [1, 1, 1, 1, 1], 'of the maximum; 0 is not measured');
   assert.deepEqual(H.hrTimes(hearts, { max: 190, lthr: 160 }), [2, 1, 0, 0, 2], 'of the threshold heart rate');

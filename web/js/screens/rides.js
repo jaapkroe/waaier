@@ -3,6 +3,7 @@ import { KEPT, backup, merge, read, settle, zip } from '../engine/backup.js';
 import { encode } from '../engine/fit.js';
 import { EFFORTS, against, countWith, describe, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, totals, zoneTimes } from '../engine/history.js';
 import { BADGES, earned, ranking, result, roadRecords, streak, update } from '../engine/race.js';
+import { fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { got, net } from '../net.js';
 import { myFtp, myMaxHr } from '../session.js';
@@ -136,7 +137,7 @@ function graphBoard(ride, est, more) {
   const { samples, stats: s, meta: m } = ride;
   const head = (name, text) => h('p', { class: 'hint' }, h('b', {}, name), ' · ', text);
   return h('div', { class: 'board' },
-    rideGraphs(samples, m.ftp || 200, {
+    rideGraphs(samples, { ftp: m.ftp || 200, map: m.map }, {
       power: head(T('Vermogen', 'Power'), T(`gemiddeld ${s.power} W, hoogste ${s.maxPower} W`, `average ${s.power} W, highest ${s.maxPower} W`)),
       hr: s.hr > 0 && head(T('Hartslag', 'Heart rate'), T(`gemiddeld ${s.hr}, hoogste ${s.maxHr}`, `average ${s.hr}, highest ${s.maxHr}`)),
       cadence: s.cadence > 0 && head(T('Trapfrequentie', 'Cadence'), T(`gemiddeld ${s.cadence} rpm`, `average ${s.cadence} rpm`)),
@@ -239,8 +240,10 @@ function zoneBoard(ride, est) {
   const heart = m.maxhr ? { max: m.maxhr, lthr: m.lthr || 0 } : { max: myMaxHr(), lthr: me.lthr || 0 };
   const guessed = m.maxhr ? m.hrEst : !me.maxhr;
   return h('div', { class: 'board' }, h('h2', {}, T('Tijd per zone', 'Time in each zone')),
-    zoneBars(zoneTimes(samples, m.ftp), POWER_ZONES(), ZONES.slice(1)),
-    h('p', { class: 'hint' }, T(`Zones van je ${est}FTP, ${m.ftp} W.`, `Zones of your ${est}FTP, ${m.ftp} W.`), ask('zones')),
+    zoneBars(zoneTimes(samples, m.ftp, m.map), POWER_ZONES(), ZONES.slice(1)),
+    h('p', { class: 'hint' }, fits(m.ftp, m.map) ? T(`Zones van je ${est}FTP, ${m.ftp} W; erboven leunen ze op je beste minuut, ${m.map} W, zoals je doelen.`,
+      `Zones of your ${est}FTP, ${m.ftp} W; above it they lean on your best minute, ${m.map} W, as your targets do.`)
+      : T(`Zones van je ${est}FTP, ${m.ftp} W.`, `Zones of your ${est}FTP, ${m.ftp} W.`), ask('zones')),
     s.hr > 0 && [h('h3', {}, T('Hartslag', 'Heart rate')), zoneBars(hrTimes(samples, heart), HEART_ZONES(), HEART),
       h('p', { class: 'hint' }, heart.lthr ? T(`Zones van je drempelhartslag, ${heart.lthr}.`, `Zones of your threshold heart rate, ${heart.lthr}.`)
         : guessed ? T(`Zones van je geschatte maximale hartslag, ${heart.max}. Vul hem in bij Instellingen.`,
@@ -464,7 +467,6 @@ export function summary(app, { ride, fresh, why = '' }) {
 
 const day = t => new Date(t).toLocaleDateString(lang(), { day: 'numeric', month: 'short' });
 const monthOf = t => new Date(t).toLocaleDateString(lang(), { month: 'long', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
-const hours = s => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')} ${T('u', 'h')}`;
 const signed = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x);
 
 // Time, distance and work by week or by month, the empty ones too.
@@ -475,7 +477,7 @@ function sumsBoard(all, by, pick) {
     h('table', { class: 'sums' }, h('thead', {}, h('tr', {}, h('th', {}, by === 'week' ? T('Vanaf', 'From') : T('Maand', 'Month')),
       h('th', {}, T('Tijd', 'Time')), h('th', {}, 'km'), h('th', {}, 'kJ'))),
     h('tbody', {}, rows.map(x => h('tr', { class: x.n ? '' : 'none' }, h('td', {}, by === 'week' ? day(x.from) : monthOf(x.from)),
-      h('td', {}, hours(x.secs)), h('td', {}, fmt.km(x.dist, 0)), h('td', {}, fmt.num(x.kj)))))));
+      h('td', {}, fmt.time(x.secs)), h('td', {}, fmt.km(x.dist)), h('td', {}, fmt.num(x.kj)))))));
 }
 
 // Fitness, fatigue and form over the last weeks, and what they mean.
@@ -625,10 +627,9 @@ export function list(app) {
       !all.length && [h('p', { class: 'empty' }, T('Nog geen ritten. Na je eerste rit staat hij hier.', 'No rides yet. Your first one will be here.')),
         keepBoard(app, all, refresh)],
       all.length > 0 && [h('div', { class: 'board' },
-        h('p', {}, h('b', {}, T(`${fmt.km(km, 0)} km in ${all.length} ${all.length === 1 ? 'rit' : 'ritten'}`,
-          `${fmt.km(km, 0)} km in ${all.length} ${all.length === 1 ? 'ride' : 'rides'}`)),
+        h('p', {}, h('b', {}, `${fmt.km(km)} km in ${rideCount(all.length)}`),
           weeks > 1 ? T(`, ${weeks} weken op rij.`, `, ${weeks} weeks in a row.`) : '.',
-          week.n > 0 && T(` Deze week ${hours(week.secs)}, ${fmt.km(week.dist, 0)} km.`, ` This week ${hours(week.secs)}, ${fmt.km(week.dist, 0)} km.`)),
+          week.n > 0 && T(` Deze week ${fmt.time(week.secs)}, ${fmt.km(week.dist)} km.`, ` This week ${fmt.time(week.secs)}, ${fmt.km(week.dist)} km.`)),
         badges(BADGES.filter(b => got[b]))),
       choice(T('Wat wil je zien?', 'What would you like to see?'), [['rides', T('Ritten', 'Rides')], ['how', T('Verloop', 'Progress')],
         ['best', T('Records', 'Records')]], part, x => { part = x; draw(); }),

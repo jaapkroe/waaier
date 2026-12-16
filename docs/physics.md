@@ -485,6 +485,15 @@ and, in a workout, the target and the step.
   | 6 Anaerobic | 120–150% |
   | 7 Sprint | over 150% |
 
+  These are the shares of a workout's steps, and the colours of its bars.
+  Of watts ridden, a bound is the watts a step of that share gets (Base,
+  above): with MAP, the bounds from 105% up lean on it as the targets do, so
+  a step ridden on target counts in the zone of its colour, on the bike and
+  after it. FTP 265 W and a best minute of 400 W: a step of 115% is 335 W,
+  and zone 5 runs from 287 to 360 W, where of the FTP alone it would be 278
+  to 318 W. The ride keeps the MAP it was ridden with; a ramp test, ridden
+  on FTP alone, has none.
+
 - **Best efforts**: the highest average power over 5 s, 1, 5 and 20 minutes.
   More than in any ride before it on the device is a PR.
 - **Intervals**, as counted on the bike (*Workouts*): the average power of
@@ -534,6 +543,6 @@ second on the mean of the last three seconds; time on target counts the
 seconds with a target (a workout, not paused, not done). After the ride each
 phone sends its own numbers: time, distance, average and normalized watts,
 heart rate, time on target, and the seconds in each power zone (of the FTP,
-as the plan's colours: 55, 75, 90, 105, 120 and 150%) and heart rate zone
-(the table above). The share of the FTP there is the normalized watts over
-the FTP.
+as the plan's colours: 55, 75, 90, 105, 120 and 150%, leaning on MAP as
+after the ride) and heart rate zone (the table above). The share of the FTP
+there is the normalized watts over the FTP.

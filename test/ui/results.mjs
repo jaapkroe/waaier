@@ -46,7 +46,7 @@ const tiles = await tileHost();
 const stop = await serve({ TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' });
 const b = await launch();
 try {
-  const r = await rider(b, 'Jaap', { ftp: 250 });
+  const r = await rider(b, 'Jaap', { ftp: 250, map: 300 });
   const { page } = r;
   const press = (name, o = {}) => page.getByRole('button', { name, exact: true, ...o }).click();
   await page.context().route('**/api/endurain/**', endurainHere);
@@ -101,6 +101,7 @@ try {
   await sleep(1500);
   assert.equal(seen.filter(x => x.path === '/api/endurain/upload').length, 0, 'not by itself');
   assert.equal(await page.evaluate(async () => (await (await import('/js/store.js')).rides.all())[0].meta.demo), true, 'kept as a demo ride');
+  assert.equal(await page.evaluate(async () => (await (await import('/js/store.js')).rides.all())[0].meta.map), 300, 'with the best minute its zones lean on');
   console.log('ok  a ride on the demo trainer is not sent by itself, and says so');
 
   // The same ride as if on a real trainer: on Endurain by itself, without a tap.
@@ -583,7 +584,7 @@ try {
   await jp.getByRole('radio', { name: 'Verloop' }).click();
   const weeks = await jp.locator('.sums tbody tr').allInnerTexts();
   assert.equal(weeks.length, 8);
-  assert.match(weeks[0], /^\d+ \w+\.?\s+\d+:\d\d u\s+\d+\s+[\d.]+$/);
+  assert.match(weeks[0], /^\d+ \w+\.?\s+\d+(:\d\d){1,2}\s+[\d.]*\d,\d\s+[\d.]+$/);
   await jp.getByRole('radio', { name: 'Maand' }).click();
   assert.equal(await jp.locator('.sums tbody tr').count(), 6);
   const form = board('Fitheid en vorm');
@@ -647,6 +648,84 @@ try {
   await off.ctx.close();
   console.log('ok  the road on the map\'s tiles, whole, at a phone\'s width and wider, with the credit; zoomed, dragged and whole again; '
     + 'through the server, and without them the road alone, zoomed the same way');
+
+  // A ride well above its FTP: no bar cut off, so 260 and 300 W stand as
+  // high as they are, and the axis names the height of the highest.
+  const k = await rider(b, 'Henk', { ftp: 200, kg: 82 });
+  const blocks = [[600, 180], [300, 260], [300, 180], [300, 300], [300, 150]].flatMap(([n, w]) => Array(n).fill(w));
+  await k.page.evaluate(async power => {
+    const { rides } = await import('/js/store.js');
+    const { Recorder, stats } = await import('/js/engine/recorder.js');
+    const rec = new Recorder({ start: Date.now() - 1800e3, ftp: 200, kg: 82, name: 'Blokken' });
+    power.forEach((w, t) => { rec.add({ power: w, cadence: 90, v: 9, d: t * 9 }); rec.samples.at(-1)[0] = t; });
+    const ride = { id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, 200) };
+    await rides.put(ride);
+    (await import('/js/main.js')).app.go('summary', { ride });
+  }, blocks);
+  const tall = k.page.locator('.plots svg.tall rect');
+  await tall.first().waitFor();
+  const heightsOf = await tall.evaluateAll(rs => rs.map(r => Number(r.getAttribute('height'))));
+  const [at260, at300] = [750, 1350].map(t => heightsOf[Math.floor((t / blocks.length) * heightsOf.length)]);
+  assert.ok(Math.max(...heightsOf) < 100 && Math.abs(at300 / at260 - 300 / 260) < 0.001, `260 W ${at260}%, 300 W ${at300}% high`);
+  const named = await k.page.locator('.plots .vaxis').first().locator('span').evaluateAll(xs => xs.map(x => [x.textContent, parseFloat(x.style.top)]));
+  assert.deepEqual(named.map(x => x[0]), ['100 W', '200 W', '300 W'], 'up to the highest');
+  assert.ok(Math.abs(named[2][1] - (100 - at300)) < 0.01, '300 W named where the 300 W bar ends');
+  assert.deepEqual(k.errors, []);
+  await k.ctx.close();
+  console.log('ok  the power graph cuts off no bar, and its axis names the highest');
+
+  // VO2max on a best minute of 400 W with an FTP of 265 W: its steps of 115%
+  // are 335 W, and they count in zone 5, the colour of their bars in the
+  // workout, in the zones and in the graph; not in 6 as 126% of the FTP.
+  const v = await rider(b, 'Pieter', { ftp: 265, kg: 72, map: 400 });
+  const steps = await v.page.evaluate(async () => {
+    const { rides } = await import('/js/store.js');
+    const { Recorder, stats } = await import('/js/engine/recorder.js');
+    const W = await import('/js/engine/workout.js');
+    const w = W.WORKOUTS.find(x => x.id === 'vo2');
+    const rec = new Recorder({ start: Date.now() - 3600e3, ftp: 265, kg: 72, name: 'VO2max 5×3', map: 400, reps: W.intervals(w) });
+    let t = 0;
+    w.steps.forEach((st, i) => {
+      for (let k = 0; k < st.s; k++, t++) {
+        const aim = W.watts(265, Array.isArray(st.p) ? st.p[0] + ((st.p[1] - st.p[0]) * k) / st.s : st.p, { map: 400 });
+        rec.add({ power: aim, cadence: 90, v: 9, d: t * 9, aim, step: i });
+        rec.samples.at(-1)[0] = t;
+      }
+    });
+    const ride = { id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, 265) };
+    await rides.put(ride);
+    (await import('/js/main.js')).app.go('summary', { ride });
+    return { aim: W.watts(265, 1.15, { map: 400 }), zone: W.zone(1.15), at: rec.samples.findIndex(s => s[1] === W.watts(265, 1.15, { map: 400 })), secs: t };
+  });
+  assert.deepEqual([steps.aim, steps.zone], [335, 5]);
+  const inZones = v.page.locator('.board', { has: v.page.getByRole('heading', { name: 'Tijd per zone', exact: true }) });
+  assert.match(await inZones.locator('.zones li').nth(4).innerText(), /^5 VO2max\s+15:00\s+\d+%$/);
+  assert.match(await inZones.locator('.zones li').nth(5).innerText(), /^6 Anaeroob\s+0:00\s+0%$/);
+  await inZones.getByText('Zones van je FTP, 265 W; erboven leunen ze op je beste minuut, 400 W, zoals je doelen.').waitFor();
+  const fills = await v.page.locator('.plots svg.tall rect').evaluateAll(rs => rs.map(r => r.style.fill));
+  assert.equal(fills[Math.floor(((steps.at + 60) / steps.secs) * fills.length)], 'var(--z5)', 'a 335 W bar in the colour of its step');
+  assert.deepEqual(v.errors, []);
+  await v.ctx.close();
+  console.log('ok  above FTP the zones lean on the best minute as the targets do: a VO2max step on target is zone 5 in its bar, the zones and the graph');
+
+  // A short ride counts for what it was: 38 s and 0.4 km, not 0:00 and 0 km.
+  const s = await rider(b, 'Marieke', { ftp: 265, kg: 62 });
+  await s.page.evaluate(async () => {
+    const { rides } = await import('/js/store.js');
+    const { Recorder, stats } = await import('/js/engine/recorder.js');
+    const rec = new Recorder({ start: Date.now(), ftp: 265, kg: 62, name: 'NK 2026' });
+    for (let t = 0; t < 38; t++) { rec.add({ power: 265, cadence: 90, v: 10.5, d: t * 10.5 }); rec.samples.at(-1)[0] = t; }
+    await rides.put({ id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, 265) });
+    (await import('/js/main.js')).app.go('rides');
+  });
+  const said = s.page.locator('.board p').first();
+  await said.waitFor();
+  assert.equal(await said.innerText(), '0,4 km in 1 rit. Deze week 0:38, 0,4 km.');
+  await s.page.getByRole('radio', { name: 'Verloop' }).click();
+  assert.match(await s.page.locator('.sums tbody tr').first().innerText(), /^\d+ \w+\.?\s+0:38\s+0,4\s+10$/);
+  assert.deepEqual(s.errors, []);
+  await s.ctx.close();
+  console.log('ok  a short ride counts in My rides for the time and the distance it was');
 
   // All rides in one file, and all as FIT files in a zip; the file back on a
   // device without rides: the rides and the settings; again, none twice.

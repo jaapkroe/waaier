@@ -492,6 +492,25 @@ test('a workout gives each rider their own watts', () => {
   assert.equal(W.elapsed({ pos: 10, at: 1000, run: false }, 6000), 10);
 });
 
+// Zones and targets agree: the bounds of the zones in watts are the watts of
+// their shares, so above FTP they lean on MAP as a step's target does.
+test('the zone of watts ridden: a step ridden on target is in the zone of its colour, with MAP too', () => {
+  // FTP 265 W and a best minute of 400 W: VO2max at 115% is 335 W, zone 5 as its bar.
+  assert.equal(W.watts(265, 1.15, { map: 400 }), 335);
+  assert.equal(W.zone(1.15), 5);
+  assert.equal(W.zoneOf(335, 265, 400), 5);
+  assert.equal(W.zoneOf(335, 265), 6, 'of the FTP alone, 126% is anaerobic');
+  for (const w of [100, 140, 190, 230, 270, 310, 380, 500]) assert.equal(W.zoneOf(w, 250), W.zone(w / 250), `without MAP, of the FTP: ${w} W`);
+  // Each share between two hundredths, on its target, with MAPs that fit
+  // (above and below the FTP) and that do not.
+  for (const map of [0, 300, 333, 360, 400, 420, 500]) {
+    for (let i = 30; i < 200; i++) {
+      const p = (i + 0.5) / 100;
+      assert.equal(W.zoneOf(W.watts(265, p, { map }), 265, map), W.zone(p), `${p} with MAP ${map}`);
+    }
+  }
+});
+
 test('a workout in blocks, and back', () => {
   for (const w of W.WORKOUTS) assert.deepEqual(W.expand(W.blocksOf(w.steps)), w.steps, w.id);
   const b = W.blocksOf(W.WORKOUTS.find(w => w.id === 'vo2').steps);
