@@ -172,6 +172,26 @@ try {
   await until('the 3D world', () => c.page.evaluate(() => { const w = document.querySelector('canvas.world3d'); return !!w && !w.hidden && getComputedStyle(w).visibility === 'visible'; }), 60000);
   console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond');
 
+  // A host's kept plan, while its road comes: shown as kept, and a change
+  // then goes to the group with the road, and is kept.
+  const k = await rider(b, 'Vast', { ftp: 250 }, { set: { view: '2d', plan: { mode: 'ride', route: 'alpe', even: false, together: false,
+    sky: { time: 'evening', weather: 'rain' } } } });
+  all.push(k);
+  let come;
+  const slow = new Promise(r => { come = r; });
+  await k.page.route('**/roads/alpe.json', async r => { await slow; await r.continue(); });
+  await k.page.getByRole('button', { name: /^Samen rijden/ }).first().click();
+  await k.page.getByText('Route laden…').waitFor();
+  assert.equal(await k.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false', 'the kept plan, not another');
+  await k.page.getByRole('switch', { name: /^Bij elkaar blijven/ }).click();
+  come();
+  await until('plan and road with the group', () => peek(k.page, '(app, net) => net.room.plan.route === "alpe" && net.route?.name === "Alpe d’Huez"'));
+  const sent = await peek(k.page, '(app, net) => net.room.plan');
+  assert.deepEqual([sent.even, sent.together, sent.sky], [false, true, { time: 'evening', weather: 'rain' }]);
+  assert.deepEqual(await k.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.plan'))), { ...sent, route: 'alpe' });
+  await k.ctx.close();
+  console.log('ok  a host’s kept plan while its road comes: shown, changed, and sent with the road');
+
   // In a group the host's sky, for everyone; each one's own picture.
   const h = await rider(b, 'Host', { ftp: 250 }, { set: { view: '2d' } });
   all.push(h);

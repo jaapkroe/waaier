@@ -441,6 +441,9 @@ export function lobby(app) {
   // One of ours the host chose, while its road comes: then plan and road go
   // to the group together, as one's own GPX route goes at once.
   let pending = null;
+  // The host's plan as kept on the device, until the group has one: shown,
+  // changed and sent from there, read anew each time.
+  const kept = () => store.get('plan') || DEFAULT;
   const choose = (id, then) => {
     pending = id;
     fetchRoad(id, true).then(p => {
@@ -458,12 +461,12 @@ export function lobby(app) {
     const keeps = boss && !r.stands?.includes(net.you);
     if (boss && !r.plan.mode && !asked) {
       asked = true;
-      const was = store.get('plan') || DEFAULT;
-      const start = p => { net.send({ t: 'plan', plan: { ...was, route: p ? was.route : 'open' } }); if (p) net.send({ t: 'route', route: p }); };
-      if (was.route === 'open' || was.route === 'gpx') start(null);
-      else choose(was.route, start);
+      const start = p => { const now = kept(); net.send({ t: 'plan', plan: { ...now, route: p ? now.route : 'open' } }); if (p) net.send({ t: 'route', route: p }); };
+      const was = kept().route;
+      if (was === 'open' || was === 'gpx') start(null);
+      else choose(was, start);
     }
-    const plan = r.plan.mode ? r.plan : DEFAULT;
+    const plan = r.plan.mode ? r.plan : boss ? kept() : DEFAULT;
     const road = plan.route === 'open' ? null : unpack(net.route);
     const coach = r.riders.find(x => x.id === r.coach);
     const mine = r.riders.find(x => x.id === net.you);
@@ -521,7 +524,7 @@ export function lobby(app) {
               if (!p || p.lat) { pending = null; set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); return; }
               choose(id, road => {
                 if (!road) { note(T('Deze route laadt nu niet. Probeer het zo nog eens.', 'This route does not load now. Try again in a moment.'), { kind: 'bad' }); return; }
-                const now = net.room.plan.mode ? net.room.plan : DEFAULT;
+                const now = net.room.plan.mode ? net.room.plan : kept();
                 set({ ...now, route: id });
                 net.send({ t: 'route', route: road });
               });
