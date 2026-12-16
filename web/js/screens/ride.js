@@ -520,7 +520,7 @@ export function rideScreen(app) {
     const mine = all.find(o => o.me);
     const rest = all.filter(o => !o.me);
     const at = s.splits?.now(s.since)[0];
-    // In a workout everyone is kept together: no race. Who watches rides in none.
+    // A workout is no race. Who watches rides in none.
     if (s.workout || s.watching || s.ride.d == null || (!rest.length && !s.finish && !at)) {
       fill(raceList);
       standing.textContent = '';
@@ -775,13 +775,12 @@ export function rideScreen(app) {
     says.push(...news());
     const lead = !line && front ? (front === 'lead' ? T('Jij trekt', 'You lead') : T('Je gaat naar voren', 'You go to the front')) : '';
     if (lead) line = lead;
-    // How to hand over, once one can get past (not in the first seconds,
-    // when all get away together), and not over another note.
+    // How to hand over, once on the way, and not over another note.
     const busy = says.length || document.getElementById('note').classList.contains('show');
-    if (front === 'lead' && !toldLead && wait === 0 && r.open && !busy) {
+    if (front === 'lead' && !toldLead && wait === 0 && !busy) {
       toldLead = true;
-      says.push([T('Jij trekt: de anderen zitten in je wiel. Kop afgeven? Rij een paar tellen duidelijk rustiger, dan komt de volgende erlangs.',
-        'You lead: the others sit on your wheel. Hand it over? Ride clearly easier for a few seconds, and the next one comes past.'), 9000]);
+      says.push([T('Jij trekt: de anderen zitten in je wiel. Kop afgeven? Rij een poosje 10% rustiger, dan komt de volgende voorbij.',
+        'You lead: the others sit on your wheel. Hand it over? Ride 10% easier for a while, and the next one comes past.'), 9000]);
     }
     say(says);
     // Else the coach's last word, once its note is gone.
@@ -898,7 +897,7 @@ export function rideScreen(app) {
     const line = moved.filter(o => o.d > d - 0.6 - wider).sort((a, b) => a.d - b.d);
     const ahead = line.filter(o => o.d > d - 0.6), behind = line.filter(o => o.d <= d - 0.6).reverse();
     const lane = o => { const i = ahead.indexOf(o); return MINE - 0.78 * (((i < 0 ? behind.indexOf(o) : i) % 3) + 1); };
-    const mine = side('me', MINE + (s.ride.passing ? -0.5 : s.ride.off ? 0.5 : 0), dt);
+    const mine = side('me', MINE + (s.ride.passing ? -0.5 : 0), dt);
     // The frame: between the tiles and the profile, as far as the camera has gone back.
     const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
     const frame = free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
@@ -910,7 +909,7 @@ export function rideScreen(app) {
           const r = s.room?.riders.find(x => x.id === o.id);
           return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: r?.name, cadence: o.cadence,
             stand: stand(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1,
-            side: side(o.id, o.off ? 1.6 : lane(o), dt) };
+            side: side(o.id, lane(o), dt) };
         }),
       ].filter(Boolean),
     });

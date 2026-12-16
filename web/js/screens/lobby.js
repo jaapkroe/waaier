@@ -50,7 +50,8 @@ function planBoard(app, ctx) {
   return [
     can ? choice(T('Wat gaan we doen?', 'What shall we do?'),
       [['ride', T('Route rijden', 'Ride a route')], ['workout', T('Training', 'Workout')]], plan.mode,
-      mode => set({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(suggested()) : undefined }))
+      // Keep together: on at first in a group's workout, off on a route.
+      mode => set({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(suggested()) : undefined, together: mode === 'workout' && !solo }))
       : h('h2', {}, train ? T('Training', 'Workout') : T('Route rijden', 'Ride a route')),
     train && w && pick(w.name, w.test ? untilDone() : T(`${fmt.time(length(w))}, voor jou tot ${most} W`,
       `${fmt.time(length(w))}, up to ${most} W for you`) + guess, bars(w, { small: true }),
@@ -89,14 +90,16 @@ function planBoard(app, ctx) {
         'On: your speed depends on how hard you ride for what you can. Off: real watts and kilos, as outside, so your weight counts.')
       : T('Wie op 80% van zijn kunnen rijdt, gaat even hard, sterk of niet. Uit: echte watts en kilo’s, zoals buiten.',
         'Riding at 80% of what you can goes equally fast, strong or not. Off: real watts and kilos, as outside.'), plan.even, v => set({ ...plan, even: v }), ask('even')),
-    can && !train && !solo && toggle(T('Bij elkaar blijven', 'Keep together'),
-      T('Niemand raakt achter. Van plek wisselen en vooraan rijden kan wel.', 'Nobody falls behind. You can still change places and ride at the front.'), plan.together,
+    // A rule of the game, chosen before the start: alone too, with company.
+    can && (!solo || plan.bots > 0) && toggle(T('Bij elkaar blijven', 'Keep together'),
+      T('Niemand raakt verder dan een paar meter van de groep: wie harder rijdt trekt de groep mee, wie achterop raakt wordt meegetrokken.',
+        'Nobody gets more than a few metres from the group: who rides harder pulls the group along, who falls behind is pulled along.'), plan.together,
       v => set({ ...plan, together: v }), ask('together')),
     // Who joins sees what the host chose, each with its ? as the host's
     // switches have; a line each, so the two ? lie apart. Everyone knows
     // which ride it is, and when equal effort is fair.
-    !can && !train && h('div', {},
-      h('p', { class: 'hint beside' }, h('span', {}, plan.even ? T('We rijden met gelijke inzet. ', 'We ride with equal effort. ') + fairText(ctx.riders, line > 0)
+    !can && h('div', {},
+      !train && h('p', { class: 'hint beside' }, h('span', {}, plan.even ? T('We rijden met gelijke inzet. ', 'We ride with equal effort. ') + fairText(ctx.riders, line > 0)
         : T('We rijden op echte watts en kilo’s.', 'We ride on real watts and kilos.')), ask('even')),
       h('p', { class: 'hint beside' }, plan.together ? [h('span', {}, T('We blijven bij elkaar.', 'We keep together.')), ask('together')]
         : [h('span', {}, T('Blijf in het wiel, anders raak je achter.', 'Stay on the wheel, or you fall behind.')), ask('draft')])),

@@ -1,205 +1,97 @@
 // My rider on the road. Every phone moves its own rider and hears where the
 // others are, so a slow connection never makes your own legs lag.
 //
-// others: [{id, d, v, speed, off, pass, power, ftp}] at this moment: where,
-// how fast its legs take it and it goes (kept together, the group's speed;
-// else the same, and v without it), whether it swung off (dropping back: not
-// a wheel to follow), whether it is passing someone, and its watts and FTP.
-import { BIKE_LEN, CRR, DRAFT_ZONE, EVEN, draft, speedAt, step } from './physics.js';
+// Speed comes from power against resistance, as alone; a wheel ahead only
+// takes some of the wind away (physics.js). Two forces more are rules of the
+// game (docs/physics.md): a small spring that keeps a place on a wheel, and,
+// when chosen before the start, a band that keeps a group together. The
+// trainer feels neither.
+//
+// others: [{id, d, v, power, kg}] at this moment: where, how fast, its watts
+// (0: not pedalling) and its weight.
+import { BIKE_KG, BIKE_LEN, CRR, EVEN, HOLD, RHO, cda, saving, step } from './physics.js';
 
-const HOLD = 0.5;         // m of wheel gap at which one sits on the wheel
-const BESIDE = -0.4;      // closer than this, one rides beside it, not behind it
-// Coming up to a wheel one eases off, and the drag alone takes 0.2 m/s off
-// a second: in the wheel at 35 km/h, 16 N on 84 kg. From 3 m, where Olds
-// measured the shelter to begin, to HOLD that is 1 m/s. Closing faster, one
-// would have to brake: riding free, whose legs go faster goes round instead,
-// at once, and past the lot.
-const EASE = 0.2;         // m/s²
-const CLOSE = 1;          // m/s: √(2 · EASE · (3 − HOLD))
-const SIDE = 0.25;        // going round: this much of the shelter of who is beside or just ahead
-const BRAKE = 2;          // m/s²: behind a wheel or beside one, nobody stops dead
-// Holding a wheel at a steady power keeps you there: only clearly harder,
-// for a few seconds, goes past, not a wheel that eases a few per cent.
-const PUSH_V = 0.5;       // m/s faster than the wheel, alone in the wind: that is an attack
-const PUSH_S = 3;         // ... for this long
-const HARDER = 1.1;       // kept together, riding this much harder than the wheel goes past it
-const FAIL_S = 5;         // an attack that gains nothing for this long is over
-const PASS_S = 25;        // ... and any attack is after this, so two do not ride side by side for ever
-const SETTLED_S = 40;     // kept together, nobody attacks before this: at the start every push is one
-const GROUP = 40;         // m: riders this near are one group
-const PASS_V = 0.9;       // m/s: how fast one goes to the front or the back of a group kept together
-const DROP_V = 0.95;      // of the group's speed, while dropping back
+const SPRING_W0 = 0.3;    // /s: the spring towards HOLD behind the wheel, critically damped
+const SPRING_SHARE = 0.2; // ... never more than this share of what that wheel saves
+const IDLE = 3;           // s: who has not pedalled for this long is out of the band
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+// Keep together: a band to the middle of those who pedal, slack within a
+// line of all of them and SLACK more; beyond it back at up to V faster or
+// slower than the middle, critically damped (W0), never harder than A.
+export const BAND = { W0: 0.5, A: 1, V: 2, SLACK: 1 };
+
+// The band's force on each of riders [{d, v, m}], in newton: what it takes
+// from one it gives to all, by their weight, so the forces add up to 0.
+export function band(riders) {
+  const n = riders.length;
+  if (n < 2) return riders.map(() => 0);
+  const mid = riders.reduce((a, r) => a + r.d, 0) / n;
+  const vm = riders.reduce((a, r) => a + r.v, 0) / n;
+  const slack = BAND.SLACK + ((n - 1) * (BIKE_LEN + HOLD)) / 2;
+  const pull = riders.map(r => {
+    const e = r.d - mid;
+    const over = Math.abs(e) - slack;
+    if (over <= 0) return 0;
+    const want = -Math.sign(e) * Math.min(BAND.V, (BAND.W0 / 2) * over);
+    return r.m * clamp(2 * BAND.W0 * (want - (r.v - vm)), -BAND.A, BAND.A);
+  });
+  const sum = pull.reduce((a, f) => a + f, 0);
+  const M = riders.reduce((a, r) => a + r.m, 0);
+  return riders.map((r, i) => pull[i] - (r.m / M) * sum);
+}
 
 export class Ride {
   // eta: what of the watts reaches the wheel, DRIVE for a crank power meter.
+  // together: keep together, chosen before the start.
   constructor({ ftp, kg, even = false, together = false, d = 0, eta = 1 }) {
     Object.assign(this, { ftp, kg, even, together, d, eta });
-    this.v = 0;           // what the legs give
-    this.alone = 0;       // ... out in the wind, from how fast they went: a start or a hill as for the wheel
-    this.speed = 0;       // how fast it goes: the group's speed, kept together
+    this.v = 0;
     this.cf = 1;          // the share of the wind that is left
     this.power = 0;       // smoothed over a second or so
-    this.usual = 0;       // ... over half a minute
-    this.passing = false; // out in the wind, on the way past
-    this.lead = false;    // ... all the way to the front (the company's turns)
-    this.off = false;     // swung off, dropping to the back
-    this.pushFor = 0;
-    this.failFor = 0;
-    this.passFor = 0;
-    this.age = 0;
-    this.wheelId = null;  // the wheel ahead, and how hard it rides, smoothed
-    this.wheelEffort = 0;
+    this.passing = false; // overlapping one ahead, and faster
+    this.spring = 0;      // the spring's force and the band's, in newton
+    this.band = 0;
+    this.t = 0;
+    this.pedalled = new Map(); // id: when it last pedalled, mine too
   }
 
+  get speed() { return this.v; }
   // The rider the physics sees.
   get body() { return this.even ? EVEN.kg : this.kg; }
   watts(p) { return this.even ? (p / this.ftp) * EVEN.ftp : p * this.eta; }
-
-  // How hard: of one's own FTP for equal effort, in watts otherwise.
-  effort(power, ftp) { return this.even ? power / (ftp || this.ftp) : power; }
-
-  // Whether one can get past now: kept together, not before the start has
-  // settled.
-  get open() { return !this.together || this.age > SETTLED_S; }
-
-  // For company: a turn at the front, and back to the tail after it.
-  takeLead() { this.lead = this.passing = true; this.off = false; this.failFor = this.passFor = 0; }
-  dropBack() { this.off = true; this.lead = this.passing = false; }
+  // ... and back: the watts that move the physics' rider as w.
+  real(w) { return this.even ? (w / EVEN.ftp) * this.ftp : w / this.eta; }
+  // My watts in the wind: what I ride and what my shelter saves me.
+  get wind() { return this.watts(this.power) + (1 - this.cf) * 0.5 * RHO * cda(this.body) * this.v ** 3; }
 
   // grade and crr: the slope and the rolling resistance where I am.
   step(dt, { power, grade, crr = CRR, others = [] }) {
-    this.age += dt;
+    this.t += dt;
     this.power += (power - this.power) * Math.min(1, dt / 1.2);
-    this.usual += (power - this.usual) * Math.min(1, dt / 30);
-    const w = this.watts(this.power);
     const kg = this.body;
-    const ahead = others.filter(o => o.d > this.d && !o.off && o.v > 1).sort((a, b) => a.d - b.d);
-    const wheels = ahead.filter(o => o.d - this.d - BIKE_LEN > BESIDE);
-    const gap = wheels.length ? wheels[0].d - this.d - BIKE_LEN : Infinity;
-    const wheel = gap <= DRAFT_ZONE ? wheels[0] : null;
-
-    // How fast the legs hold, alone in the wind, once there.
-    let top;
-    const fast = () => (top ??= speedAt(w, grade, kg, 1, crr));
-    this.alone = step(this.alone, w, grade, kg, 1, dt, crr);
-    this.#decide(dt, { solo: this.alone, wheel, gap, ahead, others, fast });
-    // Half beside someone who stays there: we are the one to slot in behind.
-    const half = !this.passing && !this.off && ahead.find(o => o !== wheel && !o.pass && o.d - this.d - BIKE_LEN <= BESIDE);
-
-    const behind = wheel && !this.passing && !this.off;
-    // Going round, riding free: on the wheel of one ahead who goes round too,
-    // or whom one does not get past; else a little of the shelter of who is
-    // beside or just ahead.
-    const out = this.passing && !this.together;
-    const lane = out && wheels.find(o => o.d - this.d - BIKE_LEN <= DRAFT_ZONE && ((o.pass && !this.#round(o, fast)) || !this.#by(o, fast)));
-    let cf = 1;
-    if (behind) cf = draft(gap, line(this.d, wheels));
-    else if (lane) cf = draft(lane.d - this.d - BIKE_LEN, line(this.d, wheels.filter(o => o.d >= lane.d)));
-    else if (out && ahead.length) cf = 1 - SIDE * (1 - draft(ahead[0].d - this.d - BIKE_LEN));
-    this.cf += (cf - this.cf) * Math.min(1, dt / 0.8);
-    this.v = step(this.v, w, grade, kg, this.cf, dt, crr);
-
-    if (this.together) {
-      this.speed = this.#inGroup(half ? -0.5 : gap, others);
-    } else {
-      // On the wheel: as fast as the wheel, and no closer than HOLD; coming
-      // up to it, easing off. What that takes is the speed one came with,
-      // not the legs: those still go past, if they are clearly faster.
-      const most = Math.min(behind ? wheel.v + ease(gap - HOLD) : Infinity, half ? half.v - 0.3 : Infinity,
-        lane ? lane.v + ease(lane.d - this.d - BIKE_LEN - HOLD) : Infinity);
-      if (this.v > most) {
-        this.v = Math.max(most, this.v - BRAKE * dt);
-        this.alone = Math.min(this.alone, Math.max(this.v, fast()));
-      }
-      if (this.off) {
-        const near = others.filter(o => Math.abs(o.d - this.d) < GROUP && o.v > 1);
-        if (near.length) this.v = Math.min(this.v, DROP_V * Math.min(...near.map(o => o.v)));
-      }
-      this.speed = this.v;
-    }
-    if (this.cf > 0.97) this.alone = this.v;
-    this.d += this.speed * dt;
+    const m = kg + BIKE_KG;
+    const seen = others.filter(o => o.v > 0.3);
+    const { S, wheel, c, cf } = saving(this, seen);
+    this.cf = cf;
+    // The spring: towards HOLD behind the wheel that shelters me, never more
+    // than a share of what it saves me.
+    const most = SPRING_SHARE * S * 0.5 * RHO * cda(kg) * this.v * this.v;
+    this.spring = wheel ? clamp(m * (SPRING_W0 ** 2 * (c - HOLD) + 2 * SPRING_W0 * (wheel.v - this.v)), -most, most) : 0;
+    this.band = this.together ? this.#band(m, seen, power) : 0;
+    this.v = step(this.v, this.watts(this.power), grade, kg, this.cf, dt, crr, this.spring + this.band);
+    this.d += this.v * dt;
+    this.passing = seen.some(o => o.d > this.d && o.d - BIKE_LEN < this.d && this.v > o.v);
     return this;
   }
 
-  #decide(dt, { solo, wheel, gap, ahead, others, fast }) {
-    if (this.off) {
-      // Past the last one of the group: on the wheel again, at its speed.
-      const passing = others.some(o => !o.off && o.v > 1 && o.d < this.d + BIKE_LEN && this.d - o.d < 12);
-      if (passing) return;
-      this.off = false;
-      if (wheel) this.v = Math.max(this.v, wheel.v);
-      return;
-    }
-    if (wheel && !this.passing) {
-      // Kept together, everyone goes as fast, so speed tells nothing: who
-      // rides harder than the wheel goes past. Riding free, the legs do it.
-      const theirs = this.effort(wheel.power ?? 0, wheel.ftp);
-      if (wheel.id !== this.wheelId) { this.wheelId = wheel.id; this.wheelEffort = theirs; }
-      this.wheelEffort += (theirs - this.wheelEffort) * Math.min(1, dt / 2);
-      const harder = wheel.power === undefined ? solo > wheel.v + PUSH_V : this.effort(this.power) > HARDER * this.wheelEffort + (this.even ? 0.01 : 3);
-      const push = gap < 1.5 && (this.together ? this.age > SETTLED_S && harder : solo > wheel.v + PUSH_V);
-      this.pushFor = push ? this.pushFor + dt : 0;
-      if ((!this.together && this.#round(wheel, fast)) || this.pushFor >= PUSH_S) {
-        this.passing = true;
-        this.failFor = this.passFor = 0;
-      }
-    }
-    if (!this.passing) return;
-    this.pushFor = 0;
-    this.passFor += dt;
-    // Riding free, one goes past those in the line (not those going round
-    // too), beside or in the zone ahead, while the speed or the legs carry
-    // one past them. Else past who is within reach.
-    const free = !this.together && !this.lead;
-    const them = others.filter(o => !o.off && o.v > 1 && !(free && o.pass));
-    const reach = this.lead ? GROUP : BIKE_LEN + 1;
-    const still = free ? o => o.d - this.d - BIKE_LEN <= DRAFT_ZONE && this.#by(o, fast) : o => o.d - this.d < reach;
-    const beside = them.some(o => o.d <= this.d && this.d - o.d < BIKE_LEN + 0.2);
-    if ((!beside && !them.some(o => o.d > this.d && still(o))) || this.passFor > (this.lead ? 2 : 1) * PASS_S) {
-      this.passing = this.lead = false;
-      return;
-    }
-    if (this.together) return; // the group lets us through
-    const to = free ? ahead.find(o => !o.pass && o.d - this.d - BIKE_LEN <= DRAFT_ZONE) : wheel;
-    this.failFor = to && solo < to.v + 0.05 ? this.failFor + dt : 0;
-    if (this.failFor >= FAIL_S) this.passing = this.lead = false;
+  // Kept together: my share of the band, among those who pedalled in the
+  // last IDLE s; who stops is let go.
+  #band(m, seen, power) {
+    for (const o of [{ id: this, power }, ...seen]) if ((o.power ?? 1) > 0) this.pedalled.set(o.id, this.t);
+    if (!(this.pedalled.get(this) >= this.t - IDLE)) return 0;
+    const on = seen.filter(o => this.pedalled.get(o.id) >= this.t - IDLE);
+    const mass = o => (this.even ? EVEN.kg : o.kg || 75) + BIKE_KG;
+    return band([{ d: this.d, v: this.v, m }, ...on.map(o => ({ d: o.d, v: o.v, m: mass(o) }))])[0];
   }
-
-  // Riding free, whether one goes round o at once: coming up too fast to ease
-  // off, with legs that alone in the wind go clearly faster, as for an
-  // attack. How fast one goes, not the legs: kept together until now, that
-  // was the group's speed.
-  #round(o, fast) { return this.speed - (o.speed ?? o.v) > CLOSE && fast() > o.v + PUSH_V; }
-  // ... whether, once round, the speed or the legs carry one past o.
-  #by(o, fast) { return this.speed - (o.speed ?? o.v) > PUSH_V || fast() > o.v + PUSH_V; }
-
-  // Kept together, everyone rides at the average of all legs and closes up to
-  // the wheel ahead. Whoever stops is left, and comes back once riding.
-  #inGroup(gap, others) {
-    if (this.v < 1) return this.v;
-    const all = [this, ...others.filter(o => o.v > 1)];
-    const pace = all.reduce((a, o) => a + o.v, 0) / all.length;
-    if (this.passing) return pace + PASS_V;
-    if (this.off) return Math.max(0, pace - PASS_V);
-    if (gap === Infinity) return pace;
-    return Math.max(0, pace + Math.max(-1, Math.min(Math.max(4, gap * 0.05), (gap - HOLD) * 0.4)));
-  }
-}
-
-// How much faster than the wheel one may still go, x m before HOLD: what
-// easing off takes away by then, and close to it a settling in; nearer than
-// HOLD, back a little.
-const ease = x => (x < 0 ? Math.max(-0.5, 1.2 * x) : Math.min(1.2 * x, Math.sqrt(2 * EASE * x)));
-
-// How many ride in the line ahead, each within the zone of the next.
-function line(d, wheels) {
-  let n = 0;
-  let at = d;
-  for (const o of wheels) {
-    if (o.d - at - BIKE_LEN > DRAFT_ZONE) break;
-    n++;
-    at = o.d;
-  }
-  return n;
 }

@@ -593,17 +593,17 @@ try {
   await until('the race box', async () => /^\de van 3\n/.test(await raceBox()) && /finish over/.test(await raceBox()), 15000);
   let lead = false;
   let gap = false;
-  const handed = []; // when how to hand over the lead was said: could one get past then?
+  const handed = []; // how to hand over the lead, as said
   const noteText = () => q.page.locator('#note.show').innerText().catch(() => '');
   await until('in first', async () => {
     lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Jij trekt|Je gaat naar voren)$/.test(await q.page.locator('.shelter').innerText());
     gap ||= /^1e van 3\n.+\n\d+ s · \d+ m\n/.test(await raceBox());
-    if (!handed.length && /^Jij trekt: /.test(await noteText())) handed.push(await peek(q.page, '(app) => [app.session.ride.open, Math.round(app.session.ride.age)]'));
+    if (!handed.length && /^Jij trekt: /.test(await noteText())) handed.push(await noteText());
     return /^Binnen: 1e van 3\n\d:\d\d$/.test(await raceBox());
   }, 100000);
   assert.ok(lead, 'at the front it says so, in yellow');
   assert.ok(gap, 'the gap to who is behind, in seconds and metres');
-  assert.ok(handed.every(([open]) => open), `how to hand over, only once one can get past: ${handed}`);
+  assert.ok(handed.every(x => /Rij een poosje 10% rustiger, dan komt de volgende voorbij\.$/.test(x)), `how to hand over: ${handed}`);
   await until('the company in too', () => peek(q.page, '(app) => app.session.room.riders.every(r => r.times?.fin > 0)'), 40000);
   // At the line the sprint, the lap and the finish end at once: one note,
   // the finish first, not the sprint over it.
@@ -631,7 +631,7 @@ try {
   await tap('Mijn ritten');
   await q.page.getByText(/· 1e van 3 · PR!$/).waitFor();
   assert.deepEqual(await won(), ['Eerste rit', 'Over de streep', 'Gewonnen', 'Een record']);
-  const told = handed.length ? ` (how to hand over at ${handed[0][1]} s)` : '';
+  const told = handed.length ? ' (how to hand over: ride 10% easier)' : '';
   console.log(`ok  a race alone against company of 2 W/kg: real watts, the place, the gap, who leads${told}; the line in one note; the result, laps, a PR and badges after it`);
   assert.deepEqual(all.flatMap(r => r.errors), []);
 } catch (e) {

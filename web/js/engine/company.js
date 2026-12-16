@@ -1,10 +1,10 @@
 // Company for a ride alone (docs/physics.md): riders who ride steadily at
-// the company's effort, each in a mood of its own that wanders, up to MOOD
-// either way. Kept together, who rides harder than the wheel goes past
-// (ride.js): ride easier than they do and they go to the front, ride harder
-// and they stay behind you. Or a company of a fixed level, in W/kg: a group
-// that rides its own pace, to hang on to or be dropped by.
-import { CRR } from './physics.js';
+// the company's aim, each in a mood of its own that wanders, up to MOOD
+// either way, and each as a rider does: on a wheel, past one too slow for
+// it, closing a gap. Ride easier at the front and the next one comes past;
+// ride harder and they sit on your wheel. Or a company of a fixed level, in
+// W/kg: a group that rides its own pace, to hang on to or be dropped by.
+import { BIKE_KG, BIKE_LEN, CRR, HOLD, drag, powerAt, shelter } from './physics.js';
 import { Ride } from './ride.js';
 
 export const MOOD = 0.06;
@@ -38,9 +38,17 @@ export function pickRiders(n, { mine = '', random = Math.random } = {}) {
 }
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
+const REACH = 30;    // m: a bot looks at the nearest rider ahead this far, ...
+const LOSE = 2;      // ... or past one that lets this much open to the one ahead of it
+const MARGIN = 0.05; // it comes past one that rides, in the wind, this much under its aim
+const DIG = 1.2;     // it closes a gap to a wheel it can hold on up to this much of its aim
+const W0 = 0.6;      // /s: how fast it settles on a wheel
+// "Like you" counts the seconds I ride with this much of the wind or more.
+export const LIKE_CF = 0.9;
+
 // What the company rides at, of FTP: in a workout its step as written (at),
 // not the level, which is mine to change; on the open road my effort over
-// the last minute (avg), once I have ridden 10 s.
+// the last minute I rode in the wind (avg), once I have ridden 10 s so (secs).
 export function companyEffort({ at, avg, secs }) {
   if (at && !at.done) return at.p;
   return secs > 10 && avg ? clamp(avg, 0.35, 1.2) : 0.6;
@@ -62,14 +70,15 @@ export class Company {
     this.random = random;
     this.wkg = wkg;
     this.bots = names.map((name, i) => ({
-      id: 'bot' + i, name, ride: new Ride({ ftp, kg, even, together: true, d: 10 + i * 2.3 }),
-      mood: 0, aim: 0, moodAt: i * 7, spin: 0, cadence: 88,
+      id: 'bot' + i, name, ride: new Ride({ ftp, kg, even, d: 10 + i * 2.3 }),
+      mood: 0, aim: 0, moodAt: i * 7, spin: 0, cadence: 88, going: null,
     }));
   }
 
-  // effort: the company's (above); me: my rider as ride.js sees the others;
-  // road(d): the slope and rolling resistance where a bot is, {grade, crr}.
-  step(dt, { effort, me, grade = 0, crr = CRR, road = () => ({ grade, crr }), together = true }) {
+  // effort: the company's (above); me: my rider as ride.js sees the others,
+  // with its watts in the wind (Ride.wind); road(d): the slope and rolling
+  // resistance where a bot is, {grade, crr}; together: keep together.
+  step(dt, { effort, me, grade = 0, crr = CRR, road = () => ({ grade, crr }), together = false }) {
     // Each sees the others where they were, as my rider does: not one that
     // already moved on.
     const seen = this.seen();
@@ -92,15 +101,41 @@ export class Company {
       // Legs a little faster the harder it goes: 85 rpm at 60%, 95 at 140%.
       b.cadence += (clamp(78 + 12 * mine + b.spin, 70, 115) - b.cadence) * Math.min(1, dt / 3);
       b.ride.together = together;
-      b.ride.step(dt, { power: b.ride.ftp * mine, ...road(b.ride.d), others: [me, ...seen.filter(o => o.id !== b.id)] });
+      const others = [me, ...seen.filter(o => o.id !== b.id)];
+      const here = road(b.ride.d);
+      const r = b.ride;
+      b.ride.step(dt, { power: r.real(this.#watts(b, r.watts(r.ftp * mine), others, here)), ...here, others });
     }
+  }
+
+  // A bot's watts, as the physics' rider sees them, for its aim. Its target:
+  // the nearest rider ahead within REACH, but not one that lets more than
+  // LOSE open to the next (it goes round that one). It comes past when the
+  // target rides MARGIN under its aim in the wind, and goes on while it rides
+  // under it; else it rides to HOLD behind it: up to DIG times its aim to a
+  // wheel it can hold, else up to its aim.
+  #watts(b, aim, others, { grade, crr }) {
+    const r = b.ride;
+    const room = o => o.d - BIKE_LEN - r.d;
+    const ahead = others.filter(o => o.d > r.d && o.v > 0.3).sort((x, y) => x.d - y.d);
+    const i = ahead.findIndex((o, k) => room(o) <= REACH && !(ahead[k + 1] && room(ahead[k + 1]) <= REACH && ahead[k + 1].d - BIKE_LEN - o.d > LOSE));
+    const t = i >= 0 && room(ahead[i]) <= REACH ? ahead[i] : null;
+    if (!t || (t.wind ?? Infinity) <= (b.going === t.id ? 1 : 1 - MARGIN) * aim) {
+      b.going = t?.id ?? null;
+      return aim;
+    }
+    b.going = null;
+    const kg = r.body;
+    const can = powerAt(t.v, grade, kg, 1 - shelter(HOLD), crr) <= aim;
+    const a = clamp(W0 * W0 * (room(t) - HOLD) + 2 * W0 * (t.v - r.v), -0.5, 0.5);
+    return clamp((drag(r.v, grade, kg, r.cf, crr) + (kg + BIKE_KG) * a) * Math.max(1, r.v), 0, can ? DIG * aim : aim);
   }
 
   // The bots as my rider and the screen see them.
   seen() {
     return this.bots.map(b => ({
-      id: b.id, d: b.ride.d, v: b.ride.v, speed: b.ride.speed, off: b.ride.off, pass: b.ride.passing,
-      power: b.ride.power, ftp: b.ride.ftp, cadence: b.ride.v > 1 ? b.cadence : 0, hr: 0,
+      id: b.id, d: b.ride.d, v: b.ride.v, speed: b.ride.speed, pass: b.ride.passing, power: b.ride.power, wind: b.ride.wind,
+      ftp: b.ride.ftp, kg: b.ride.kg, cadence: b.ride.v > 1 ? b.cadence : 0, hr: 0,
     }));
   }
 }

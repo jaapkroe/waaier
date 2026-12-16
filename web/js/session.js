@@ -1,7 +1,7 @@
 // A ride under way, alone or in a room: my rider, the workout's clock, the
 // trainer's orders and the recording.
 import { sensors } from './ble/sensors.js';
-import { Company, companyEffort, lastMinute, pickRiders } from './engine/company.js';
+import { Company, LIKE_CF, companyEffort, lastMinute, pickRiders } from './engine/company.js';
 import { OnTarget, sumOf } from './engine/group.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf } from './engine/physics.js';
@@ -14,7 +14,6 @@ import { forgetSpots, got, net, others } from './net.js';
 import { me, rides, store } from './store.js';
 import { JERSEYS, T, beep, note } from './ui.js';
 
-const NEUTRAL = 45; // s: everyone gets away together
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 // Virtual gears for a trainer with one cog: the road's pull, 12% a gear.
 export const GEARS = 5; // either way of the road as it is
@@ -83,7 +82,7 @@ export class Session {
     this.leadSecs = 0;
     this.others = [];
     this.company = null;
-    this.avg = null; // my effort over the last minute or so, of FTP
+    this.avg = null; // my effort over the last minute or so in the wind, of FTP
     // A race: a line to cross, and times over the stretches of the road, mine
     // and the company's; not in a workout. And the record book on this device.
     this.finish = this.workout ? 0 : finishLine(plan.finish, route);
@@ -106,7 +105,7 @@ export class Session {
     this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), est: !me.ftp, kg: me.kg, name: this.title(), road: (!this.foreign && route?.name) || '',
       code: solo ? '' : net.code, maxhr: myMaxHr(), lthr: me.lthr || 0, ...(me.maxhr || me.lthr ? {} : { hrEst: true }),
       ...(this.reps.length ? { reps: this.reps } : {}) });
-    this.ride = new Ride({ ftp: myFtp(), kg: me.kg, even: !!plan.even, together: true, d: null });
+    this.ride = new Ride({ ftp: myFtp(), kg: me.kg, even: !!plan.even, together: !!plan.together, d: null });
     this.from = again ? live.d : solo ? 0 : net.from; // where the app was before it was reloaded, or the place taken over
     net.from = 0;
     if (again) Object.assign(this, { leadSecs: live.lead || 0, times: live.times || {}, records: live.records || [] });
@@ -287,16 +286,14 @@ export class Session {
     if (this.watching) return;
     if (!this.#place()) return;
     const s = sensors.now();
-    const riding = this.rec.samples.length;
-    this.ride.together = !!this.plan.together || !!this.workout || riding < NEUTRAL;
-    const effort = this.company && companyEffort({ at: this.workout && W.at(this.workout, this.elapsed), avg: this.avg, secs: riding });
+    const effort = this.company && companyEffort({ at: this.workout && W.at(this.workout, this.elapsed), avg: this.avg, secs: this.felt || 0 });
     const d0 = this.ride.d;
     const bots = this.company?.bots.map(b => b.ride.d);
     while (dt > 0) {
       const step = Math.min(0.1, dt);
       const r = this.ride;
       this.company?.step(step, { effort, road: d => this.roadAt(d), together: r.together,
-        me: { id: 'me', d: r.d, v: r.v, off: r.off, pass: r.passing, power: r.power, ftp: r.ftp } });
+        me: { id: 'me', d: r.d, v: r.v, power: r.power, wind: r.wind, ftp: r.ftp, kg: r.kg } });
       this.ride.step(step, { power: s.power || 0, ...this.roadAt(r.d), others: this.others });
       dt -= step;
     }
@@ -318,7 +315,7 @@ export class Session {
       this.told = t;
       const r = this.ride;
       net.send({ t: 'pos', p: [round(r.d, 2), round(r.v, 2), round(r.speed, 2), Math.round(s.power || 0), Math.round(s.cadence || 0),
-        Math.round(s.hr || 0), (r.off ? 1 : 0) | (r.passing ? 2 : 0), this.aim || 0] });
+        Math.round(s.hr || 0), r.passing ? 2 : 0, this.aim || 0] });
     }
   }
 
@@ -336,7 +333,9 @@ export class Session {
     this.hr.tick(s.hr, goal.hr);
     this.hit.tick(s.power, this.clock.run && goal.at && !goal.at.done ? goal.watts : 0);
     const effort = (s.power || 0) / myFtp();
-    if (effort || this.avg !== null) this.avg = lastMinute(this.avg, effort, (this.felt = (this.felt || 0) + 1));
+    // "Like you": only the seconds in the wind, so sitting in their wheel
+    // neither slows nor speeds the company.
+    if (this.ride.cf >= LIKE_CF && (effort || this.avg !== null)) this.avg = lastMinute(this.avg, effort, (this.felt = (this.felt || 0) + 1));
     const ease = this.ease.tick(s.cadence);
     const r = this.ride;
     // Settings changed on the way count from now.

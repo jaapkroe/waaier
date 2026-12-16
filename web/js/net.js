@@ -197,7 +197,7 @@ function pack(list) {
     if (id === net.you && !net.mate) continue;
     const [d, v, speed, power, cadence, hr, flags, aim = 0] = p; // aim: their own target, W
     const s = spots.get(id) || { id, show: d + (speed * age) / 1000 };
-    spots.set(id, Object.assign(s, { d, v, speed, power, cadence, hr, aim, off: !!(flags & 1), pass: !!(flags & 2), at: performance.now() - age - Math.min(150, trip / 2 || 0) }));
+    spots.set(id, Object.assign(s, { d, v, speed, power, cadence, hr, aim, pass: !!(flags & 2), at: performance.now() - age - Math.min(150, trip / 2 || 0) }));
   }
 }
 
