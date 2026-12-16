@@ -210,6 +210,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Bel mee/); await friends[0].page.getByRole('button', { name: /Bel mee/ }).click();
   await page.getByRole('button', { name: 'Vergelijk de veiligheidscode' }).waitFor({ timeout: 20000 });
   await tap('Vergelijk de veiligheidscode'); await page.locator('dialog .safety').waitFor(); await see('safety'); await page.keyboard.press('Escape');
+  await tap('Groep verlaten'); await see('leave'); await tap('Blijf in de groep en het gesprek');
   await tap('Ophangen'); await friends[0].page.getByRole('button', { name: 'Ophangen' }).click();
   await page.getByRole('radio', { name: 'Training' }).click(); await sleep(200);
   await tap(/Wijzig/); await tap(/^Sweetspot 3×10/);

@@ -334,7 +334,11 @@ try {
   // grows as the others come in, through the room.
   await s.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await s.page.getByRole('button', { name: /Stop de rit voor/ }).click();
-  for (const r of all) await r.page.getByRole('button', { name: 'Terug' }).click();
+  // Back from the results, the browser's back too: to the group, in the call.
+  await until('Jaap’s results', () => peek(a.page, '(app) => app.screen === "summary"'));
+  await a.page.goBack();
+  for (const r of [s, c]) await r.page.getByRole('button', { name: 'Terug' }).click();
+  await until('Jaap in the lobby', () => peek(a.page, '(app, net, call) => app.screen === "lobby" && call.in && !!net.room'));
   await s.page.getByRole('button', { name: 'Finish: meer' }).click();
   await until('a race', () => peek(a.page, '(app, net) => net.room.plan.finish?.laps === 1 && net.room.plan.even === false'));
   await c.page.getByText(/^Een wedstrijd: de finish is na 1 ronde, [\d,]+ km\.$/).waitFor();

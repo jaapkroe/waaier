@@ -16,7 +16,7 @@ import { Session, keep, profile } from './session.js';
 import { Recorder } from './engine/recorder.js';
 import { me, saveMe, store } from './store.js';
 import { claim } from './strava.js';
-import { T, lang, note, placeNote } from './ui.js';
+import { T, btn, h, lang, note, placeNote, sheet } from './ui.js';
 
 export const app = { screen: '', session: null, config: { offline: true }, roads: [], go, start, finish, open, refresh: () => shown?.refresh?.() };
 const root = document.getElementById('app');
@@ -47,7 +47,10 @@ addEventListener('popstate', () => {
     history.pushState({ screen: 'ride' }, '');
     shown.leave();
   } else if (app.screen === 'lobby') {
+    if (call.in) history.pushState({ screen: 'lobby' }, '', net.path()); // asked first: still here
     leaveRoom();
+  } else if (app.screen === 'summary' && app.arg?.fresh && net.room) {
+    go('lobby', null, { push: false }); // as its Back: to the group and the call, not home with them unseen
   } else if (app.screen === 'mate') {
     net.drop();
     go('home', null, { push: false });
@@ -56,10 +59,15 @@ addEventListener('popstate', () => {
   }
 });
 
+// Out of the group. In the call, asked first: that ends with it.
 export function leaveRoom() {
-  call.hangup(false);
-  net.leave();
-  go('home');
+  const out = () => { call.hangup(false); net.leave(); go('home'); };
+  if (!call.in) { out(); return; }
+  sheet(T('Groep verlaten?', 'Leave the group?'), (_, close) => [
+    h('p', {}, T('Je gaat dan ook uit het gesprek.', 'You then leave the call too.')),
+    btn(T('Blijf in de groep en het gesprek', 'Stay in the group and the call'), close, { cls: 'wide big' }),
+    btn(T('Verlaat de groep en het gesprek', 'Leave the group and the call'), () => { close(); out(); }, { cls: 'go wide big' }),
+  ]);
 }
 
 // Into a room ('' makes one), after the first questions about the rider,
