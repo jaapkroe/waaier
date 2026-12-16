@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { TILE, ZOOMS, cover, fit, pixel, place } from '../web/js/engine/tiles.js';
+import { TILE, ZOOMS, cover, fit, pixel, place, sketch, zoomAt } from '../web/js/engine/tiles.js';
 import { spot, unpack } from '../web/js/engine/route.js';
+import { ROADS } from './roads.mjs';
 
-const routes = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url)));
+const routes = ROADS;
 // A road as a ride's samples have it: [lat, lon] every 50 m.
 const road = id => {
   const r = unpack(routes.find(x => x.id === id));
@@ -70,4 +70,40 @@ test('tiles: they cover the box, each once, round the world but not past the pol
   assert.deepEqual([...new Set(east.map(t => t.x))], [7, 0]);
   assert.deepEqual([...new Set(east.map(t => t.y))], [0]);
   assert.deepEqual(east.filter(t => t.x === 0).map(t => t.left), [100]);
+});
+
+test('tiles: zoomed in and out, the point under the finger stays put, within the zooms served', () => {
+  const v = fit(road('nijmegen'), 358, 220);
+  const p = road('nijmegen')[10];
+  const under = place(v, p);
+  for (const dz of [1, 2, -1]) {
+    const z = zoomAt(v, dz, under);
+    assert.equal(z.z, v.z + dz);
+    const now = place(z, p);
+    assert.ok(Math.abs(now[0] - under[0]) <= 1 && Math.abs(now[1] - under[1]) <= 1, `at ${dz}: ${now} for ${under}`);
+    assert.ok(Number.isInteger(z.left) && Number.isInteger(z.top), 'whole pixels, sharp tiles');
+  }
+  // Round the middle of the box when no point is given; in and out again is where it was.
+  assert.deepEqual(zoomAt(zoomAt(v, 1), -1), v);
+  assert.equal(zoomAt({ ...v, z: ZOOMS[1] }, 1).z, ZOOMS[1]);
+  assert.equal(zoomAt({ ...v, z: ZOOMS[0] }, -2).z, ZOOMS[0]);
+});
+
+test('tiles: a road as a small drawing, north up, in 0 to 99, with the points where it turns', () => {
+  for (const id of ['alpe', 'zeeland', 'nijmegen']) {
+    const pts = road(id);
+    const s = sketch(pts);
+    const [xs, ys] = [s.filter((_, i) => i % 2 === 0), s.filter((_, i) => i % 2)];
+    assert.ok(s.every(Number.isInteger) && Math.min(...s) >= 0 && Math.max(...s) <= 99, id);
+    assert.ok(Math.max(...xs) - Math.min(...xs) === 99 || Math.max(...ys) - Math.min(...ys) === 99, `${id}: the longer side across it all`);
+    assert.ok(s.length / 2 < pts.length / 4 && s.length >= 8, `${id}: ${s.length / 2} of ${pts.length} points`);
+    // Its start and end where the road's are; north up.
+    const at = pts.map(p => pixel(p, 0));
+    const [x0, x1] = [Math.min(...at.map(p => p[0])), Math.max(...at.map(p => p[0]))];
+    const [y0, y1] = [Math.min(...at.map(p => p[1])), Math.max(...at.map(p => p[1]))];
+    const k = 99 / Math.max(x1 - x0, y1 - y0);
+    assert.ok(Math.abs(s[0] - ((at[0][0] - (x0 + x1) / 2) * k + 49.5)) <= 0.5 && Math.abs(s[1] - ((at[0][1] - (y0 + y1) / 2) * k + 49.5)) <= 0.5);
+  }
+  // A straight road is two points.
+  assert.deepEqual(sketch([[52, 5], [52.001, 5], [52.002, 5]]), [50, 99, 50, 0]);
 });

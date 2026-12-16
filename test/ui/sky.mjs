@@ -39,9 +39,39 @@ try {
   await routes.getByRole('button', { name: 'Open een GPX-bestand' }).waitFor();
   await routes.getByRole('button', { name: /^Open weg/ }).waitFor();
   await routes.getByRole('radio', { name: 'Europa' }).click();
+  // Each route's road from above, small beside it; a tap shows it on the
+  // map as after a ride, zoomed the same way, its start and which way it
+  // goes. This server has no tiles: the road alone.
+  assert.equal(await routes.locator('.list-row .sketch').count(), await routes.locator('.list-row .pick').count(), 'each its drawing');
+  await routes.getByRole('button', { name: 'Kaart van Mont Ventoux' }).click();
+  const ventoux = page.getByRole('dialog', { name: 'Mont Ventoux' });
+  const road = ventoux.locator('.map > svg polyline:not(.rim)');
+  await road.waitFor();
+  assert.equal(await ventoux.locator('.map.tiled, .credit').count(), 0);
+  assert.equal(await ventoux.locator('.map .start').count(), 1);
+  assert.ok(await ventoux.locator('.map .way').count() >= 2, 'arrows that point the way');
+  const across = () => road.evaluate(l => { const xs = l.getAttribute('points').split(' ').map(p => Number(p.split(',')[0])); return Math.max(...xs) - Math.min(...xs); });
+  const before = await across();
+  await ventoux.getByRole('button', { name: 'Dichterbij' }).click();
+  await until('closer', async () => Math.abs((await across()) / before - 2) < 0.05);
+  await page.keyboard.press('Escape');
+  await ventoux.waitFor({ state: 'detached' });
+  assert.ok(await routes.isVisible(), 'back at the routes');
+  // The list is light: its road comes when the route is chosen. Until then
+  // a short wait, and no start.
+  let release;
+  const held = new Promise(r => { release = r; });
+  await page.route('**/roads/zevenheuvelen.json', async r => { await held; await r.continue(); });
   await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.route), 'zevenheuvelen');
-  console.log('ok  the routes by part of the world and country, the chosen one marked and in sight; one’s own apart');
+  await solo.locator('p.wait', { hasText: 'Even laden…' }).waitFor();
+  assert.match(await solo.getByRole('button', { name: /^Zevenheuvelenweg/ }).textContent(), /Even laden…/);
+  release();
+  await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
+  assert.equal(await solo.locator('p.wait').count(), 0);
+  await page.unroute('**/roads/zevenheuvelen.json');
+  console.log('ok  the routes by part of the world and country, the chosen one marked and in sight; one’s own apart; each on the map; '
+    + 'a road comes when chosen');
 
   // The sky: another season, the evening, fog; the season of now is not kept.
   const season = await other(page);
@@ -77,7 +107,7 @@ try {
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC', 'base64');
   const points = await c.page.evaluate(async () => {
     const { unpack, at } = await import('/js/engine/route.js');
-    const r = unpack((await (await fetch('/routes.json')).json()).find(x => x.id === 'zevenheuvelen'));
+    const r = unpack(await (await fetch('/roads/zevenheuvelen.json')).json());
     return Array.from({ length: 30 }, (_, i) => { const p = at(r, i * 12); return { lat: p.lat, lon: p.lon, dir: p.dir }; });
   });
   await c.ctx.route(/graph\.mapillary\.com/, route => {

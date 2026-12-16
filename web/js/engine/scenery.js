@@ -290,7 +290,7 @@ function classOf([k, surf], style) {
 }
 
 // The route's own road: its class from the map at each point, its surface
-// from the stretches routes.json has (surfaces), so that it looks as it
+// from the stretches roads/<id>.json has (surfaces), so that it looks as it
 // rides: setts and clinkers in the place's colour (red-brown in the Low
 // Countries, grey stone in the mountains), red ones on a cycle path; gravel
 // and dirt. Without lines.

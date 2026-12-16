@@ -46,3 +46,41 @@ export function cover(view) {
   }
   return out;
 }
+
+// The view dz zooms closer (or further, below 0), within the zooms the
+// server serves; the point at [x, y] in the box stays where it is.
+export function zoomAt(view, dz, [x, y] = [view.w / 2, view.h / 2]) {
+  const z = Math.min(ZOOMS[1], Math.max(ZOOMS[0], view.z + dz));
+  const k = 2 ** (z - view.z);
+  return { ...view, z, left: Math.round((view.left + x) * k - x), top: Math.round((view.top + y) * k - y) };
+}
+
+// A road [[lat, lon]] as a small drawing, north up as on the map: in a
+// square from 0 to 99, its longer side across all of it and the road in
+// the middle; only the points where it turns by about one of these,
+// flat: [x0, y0, x1, y1 …].
+export function sketch(points) {
+  const at = points.map(p => pixel(p, 0));
+  const [xs, ys] = [at.map(p => p[0]), at.map(p => p[1])];
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const k = 99 / Math.max(x1 - x0, y1 - y0, 1e-12);
+  const xy = at.map(([x, y]) => [(x - (x0 + x1) / 2) * k + 49.5, (y - (y0 + y1) / 2) * k + 49.5]);
+  // Douglas and Peucker: a piece is kept as a line while no point of it is
+  // more than one away from that line, else split at the furthest.
+  const keep = new Uint8Array(xy.length);
+  keep[0] = keep[xy.length - 1] = 1;
+  const todo = [[0, xy.length - 1]];
+  while (todo.length) {
+    const [a, b] = todo.pop();
+    const [[ax, ay], [bx, by]] = [xy[a], xy[b]];
+    const len = Math.hypot(bx - ax, by - ay);
+    let [far, most] = [-1, 1];
+    for (let i = a + 1; i < b; i++) {
+      const [px, py] = xy[i];
+      const d = len ? Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / len : Math.hypot(px - ax, py - ay);
+      if (d > most) [far, most] = [i, d];
+    }
+    if (far > 0) { keep[far] = 1; todo.push([a, far], [far, b]); }
+  }
+  return xy.filter((_, i) => keep[i]).flatMap(([x, y]) => [Math.round(x), Math.round(y)]);
+}

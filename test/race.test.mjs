@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { build, unpack } from '../web/js/engine/route.js';
 import * as X from '../web/js/engine/race.js';
+import { ROADS } from './roads.mjs';
 
-const roads = Object.fromEntries(JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8')).map(p => [p.id, unpack(p)]));
+const roads = Object.fromEntries(ROADS.map(p => [p.id, unpack(p)]));
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 
 test('the gap in seconds: the distance at the speed of the one behind', () => {

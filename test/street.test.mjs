@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import * as R from '../web/js/engine/route.js';
 import { choose, panoramax } from '../web/js/view/street.js';
+import { ROADS } from './roads.mjs';
 
-const road = R.unpack(JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url))).find(r => r.id === 'zeeland'));
+const road = R.unpack(ROADS.find(r => r.id === 'zeeland'));
 
 test('photos: along the road, looking ahead, from one trip where possible', () => {
   const photos = [];

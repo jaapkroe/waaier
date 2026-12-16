@@ -13,7 +13,8 @@ import * as icu from '../intervals.js';
 import * as strava from '../strava.js';
 import { auto, endurainSheet, intervalsSheet, linkSheet, stravaSheet } from './links.js';
 import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, lang, note, saveFile, sheet, toggle } from '../ui.js';
-import { ftpSteps, heights, lineGraph, loadLines, powerBars, timeAxis, track, zoneBars } from './graphs.js';
+import { ftpSteps, heights, loadLines, rideGraphs, zoneBars } from './graphs.js';
+import { track } from './map.js';
 import { ask, meaning } from '../words.js';
 import { groupSheet } from './coach.js';
 
@@ -135,12 +136,11 @@ function graphBoard(ride, est, more) {
   const { samples, stats: s, meta: m } = ride;
   const head = (name, text) => h('p', { class: 'hint' }, h('b', {}, name), ' · ', text);
   return h('div', { class: 'board' },
-    head(T('Vermogen', 'Power'), T(`gemiddeld ${s.power} W, hoogste ${s.maxPower} W`, `average ${s.power} W, highest ${s.maxPower} W`)),
-    powerBars(samples.map(x => x[1]), m.ftp || 200),
-    s.hr > 0 && [head(T('Hartslag', 'Heart rate'), T(`gemiddeld ${s.hr}, hoogste ${s.maxHr}`, `average ${s.hr}, highest ${s.maxHr}`)),
-      lineGraph(samples.map(x => x[3]), 'heart')],
-    s.cadence > 0 && [head(T('Trapfrequentie', 'Cadence'), T(`gemiddeld ${s.cadence} rpm`, `average ${s.cadence} rpm`)), lineGraph(samples.map(x => x[2]), 'spin')],
-    timeAxis(samples.length),
+    rideGraphs(samples, m.ftp || 200, {
+      power: head(T('Vermogen', 'Power'), T(`gemiddeld ${s.power} W, hoogste ${s.maxPower} W`, `average ${s.power} W, highest ${s.maxPower} W`)),
+      hr: s.hr > 0 && head(T('Hartslag', 'Heart rate'), T(`gemiddeld ${s.hr}, hoogste ${s.maxHr}`, `average ${s.hr}, highest ${s.maxHr}`)),
+      cadence: s.cadence > 0 && head(T('Trapfrequentie', 'Cadence'), T(`gemiddeld ${s.cadence} rpm`, `average ${s.cadence} rpm`)),
+    }),
     h('p', { class: 'hint' }, T(`Over de gereden tijd. De streepjes zijn je ${est}FTP, ${m.ftp} W; de kleur is de zone.`,
       `Over the time ridden. The dashes are your ${est}FTP, ${m.ftp} W; the colour is the zone.`),
     more && T(' Doe de FTP-test bij Trainingen, of zet je eigen FTP bij Instellingen.', ' Do the FTP test in Workouts, or set your own FTP in Settings.')));

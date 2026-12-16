@@ -54,7 +54,7 @@ low stone walls where the land falls away, and no heather. On the coast,
 scrub is dune grass and bare ground is sand; by the Mediterranean bare
 ground is pale limestone, the trees a darker green, and gravel roads white.
 A road of setts or cobbles (`paving_stones`) or of gravel has the colour of
-its place and no lines (the route's own road where `routes.json` says so,
+its place and no lines (the route's own road where `roads/<id>.json` says so,
 below).
 
 <img src="screenshots/alpe-3d-bocht.jpg" width="300" alt="Hairpin 20 of the Alpe d’Huez in 3D, with its sign, trees and the valley"> <img src="screenshots/alpe-3d-haarspeld.jpg" width="300" alt="Out of hairpin 16: the road climbs on along the wooded slope">
@@ -124,7 +124,7 @@ shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
 **The road.** The route's points lie 10 m apart, each rounded to 1e-5° in
-`routes.json`: up to half a metre off the map. A curve through them all
+`roads/<id>.json`: up to half a metre off the map. A curve through them all
 wobbles, most on a long straight like a bridge. So the line is thinned
 first (Douglas–Peucker: no point of it more than 1.2 m off), and its
 corners rounded (a circle that cuts them by 2 m at most, or by less where
@@ -467,7 +467,7 @@ That is the case:
 ## Water in the drawn road
 
 The drawn road (`web/js/view/world.js`) loads no world, but it knows from
-`routes.json` where the road has water on both sides: `water`, a list of
+`roads/<id>.json` where the road has water on both sides: `water`, a list of
 `[from, to, piers]` in metres, made from the route's world by `waters` in
 `scenery.js` when `node routes/routes.mjs` builds the routes. Every 10 m a
 side is wet when two of four spots, 15 to 60 m out, are water or sea, so a
@@ -484,7 +484,7 @@ and no water.
 
 ## The road's surface
 
-`routes.json` has, for each route with a world, where its road is no plain
+`roads/<id>.json` has, for each route with a world, where its road is no plain
 asphalt: `surface`, a list of `[from, to, kind]`, from and to in metres of
 the road itself, as for `water`. `surfaces` in `scenery.js` makes it when
 `node routes/routes.mjs` builds the routes; a road paved all the way has

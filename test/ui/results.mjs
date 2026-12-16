@@ -395,6 +395,32 @@ try {
   await board('Je beste vermogens').locator('em', { hasText: 'PR!' }).first().waitFor();
   assert.deepEqual(await jp.locator('.axis span').allInnerTexts(), ['0:00', '15:00', '30:00'], 'a time axis under the graphs');
   assert.equal(await jp.locator('svg.trace.heart').count() + await jp.locator('svg.trace.spin').count(), 2, 'heart rate and cadence on the same time');
+  // Each on an axis of its own, with its unit. A moment pointed at: a line
+  // across all three, and over them its time and the three values; a
+  // finger's moment stays when the finger lifts, the mouse's goes with it.
+  const plots = jp.locator('.plots');
+  const units = await plots.locator('.vaxis').evaluateAll(xs => xs.map(x => [...x.children].map(s => s.textContent)));
+  assert.ok(units.length === 3 && units.every(u => u.length > 0), JSON.stringify(units));
+  assert.ok(units[0].every(u => /^\d+ W$/.test(u)) && units[1].every(u => /^\d+ bpm$/.test(u)) && units[2].every(u => /^\d+ rpm$/.test(u)), JSON.stringify(units));
+  const read = plots.locator('.readout');
+  assert.equal(await read.textContent(), 'Tik of wijs een moment aan voor de waarden');
+  const area = await plots.locator('.area').first().boundingBox();
+  const lines = () => plots.locator('.cursor').evaluateAll(xs => xs.map(x => (x.hidden ? null : Math.round(x.getBoundingClientRect().left))));
+  const secs = (await stored(vo2)).samples.length;
+  const when = async f => {
+    const [, m, ss] = /^(\d+):(\d\d)/.exec(await read.innerText());
+    assert.ok(Math.abs(m * 60 + Number(ss) - f * secs) <= secs / 160 + 1, `${m}:${ss} at ${f} of ${secs} s`);
+  };
+  await jp.mouse.move(area.x + area.width / 2, area.y + 30);
+  assert.match(await read.innerText(), /^\d+:\d\d\s+\d+ W\s+\d+ bpm\s+\d+ rpm$/);
+  await when(0.5);
+  const [l1, ...rest] = await lines();
+  assert.ok(Math.abs(l1 - (area.x + area.width / 2)) < area.width / 100 && rest.length === 2 && rest.every(x => x === l1), 'one line across all three');
+  await jp.mouse.move(area.x + area.width / 2, area.y - 300);
+  assert.deepEqual(await lines(), [null, null, null]);
+  await jp.touchscreen.tap(area.x + area.width / 4, area.y + 100);
+  await when(0.25);
+  assert.ok((await lines()).every(x => x != null), 'stays after the tap');
   const efforts = await board('Je beste vermogens').locator('li').allInnerTexts();
   assert.deepEqual(efforts.map(x => x.split(/\s+/)[0] + ' ' + x.split(/\s+/)[1]), ['5 s', '1 min', '5 min', '20 min']);
   const reps = await board('Intervallen').locator('li').allInnerTexts();
@@ -439,6 +465,41 @@ try {
   const wide = await onMap();
   assert.ok(wide.covered && wide.inside && wide.over && wide.w > phone.w, JSON.stringify(wide));
   await jp.setViewportSize({ width: 390, height: 844 });
+  // Closer with +: the tiles of that zoom, the road twice as large. Dragged
+  // with it; closer again with the wheel, round the pointer; and back to
+  // the whole road, which hides its button again.
+  const map = board('Waar je reed').locator('.map');
+  await jp.waitForFunction(w => document.querySelector('.map.tiled')?.getBoundingClientRect().width < w, wide.w);
+  const road = () => map.evaluate(m => {
+    const pts = m.querySelector('svg polyline:not(.rim)').getAttribute('points').split(' ').map(p => p.split(',').map(Number));
+    return { w: Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])), at: pts[0] };
+  });
+  const tilesAt = z => jp.waitForFunction(x => [...document.querySelectorAll('.map .tiles img')].every(i => i.getAttribute('src').startsWith(`/api/tiles/${x}/`)), z);
+  const whole = await road();
+  const all = map.getByRole('button', { name: 'De hele weg' });
+  assert.equal(await all.isVisible(), false);
+  await map.getByRole('button', { name: 'Dichterbij' }).click();
+  await tilesAt(Number(zoom) + 1);
+  const closer = await road();
+  assert.ok(Math.abs(closer.w / whole.w - 2) < 0.05, `${closer.w} after ${whole.w}`);
+  const m = await map.boundingBox();
+  await jp.mouse.move(m.x + 100, m.y + 100);
+  await jp.mouse.down();
+  await jp.mouse.move(m.x + 140, m.y + 70, { steps: 4 });
+  await jp.mouse.up();
+  await jp.waitForFunction(() => new Promise(r => requestAnimationFrame(r)).then(() => true));
+  const dragged = await road();
+  assert.deepEqual([Math.round(dragged.at[0] - closer.at[0]), Math.round(dragged.at[1] - closer.at[1])], [40, -30], 'moved with the mouse');
+  await jp.mouse.move(m.x + 100, m.y + 100);
+  await jp.mouse.wheel(0, -100);
+  await tilesAt(Number(zoom) + 2);
+  const wheeled = await road();
+  assert.ok(Math.abs(wheeled.w / closer.w - 2) < 0.05);
+  assert.ok(Math.abs(wheeled.at[0] - 100 - 2 * (dragged.at[0] - 100)) <= 1, 'round the pointer');
+  await all.click();
+  await tilesAt(Number(zoom));
+  assert.deepEqual(await road(), whole);
+  assert.equal(await all.isVisible(), false);
   // Through the server: the host was asked as Waaier, without the rider's
   // address, and the browser asked nothing outside.
   const atZ = tiles.asked.filter(x => x.url.includes(`/${zoom}/`));
@@ -455,7 +516,7 @@ try {
   await jp.getByRole('button', { name: /belasting \(TSS\)/ }).click();
   await jp.getByRole('dialog', { name: 'Trainingsbelasting (TSS)' }).getByText(/Een uur op je FTP is 100/).waitFor();
   await jp.keyboard.press('Escape');
-  console.log('ok  after a workout: the graphs on a time axis, best efforts with a PR, the intervals against target, zones, the map; IF, TSS and the zones on a tap');
+  console.log('ok  after a workout: the graphs on a time axis and each on its own, the values of a moment on all three, best efforts with a PR, the intervals against target, zones, the map; IF, TSS and the zones on a tap');
 
   // How hard it felt, kept with the ride and shown in the list.
   await jp.getByRole('radio', { name: '7', exact: true }).click();
@@ -546,11 +607,17 @@ try {
   const offRide = await pastRides(off.page);
   await off.page.evaluate(async id => { const { rides } = await import('/js/store.js'); (await import('/js/main.js')).app.go('summary', { ride: await rides.get(id) }); }, offRide);
   const bare = off.page.locator('.board', { has: off.page.getByRole('heading', { name: 'Waar je reed', exact: true }) });
-  await bare.locator('.map > svg.map polyline').first().waitFor();
-  assert.equal(await bare.locator('.map.tiled, .credit').count(), 0);
+  const alone = bare.locator('.map > svg polyline:not(.rim)');
+  await alone.waitFor();
+  assert.equal(await bare.locator('.map.tiled, .credit, .tiles').count(), 0);
+  const across = () => alone.evaluate(l => { const xs = l.getAttribute('points').split(' ').map(p => Number(p.split(',')[0])); return Math.max(...xs) - Math.min(...xs); });
+  const before = await across();
+  await bare.getByRole('button', { name: 'Dichterbij' }).click();
+  await off.page.waitForFunction(([w]) => { const xs = document.querySelector('.map > svg polyline:not(.rim)').getAttribute('points').split(' ').map(p => Number(p.split(',')[0])); return Math.max(...xs) - Math.min(...xs) > w * 1.9; }, [before]);
   assert.deepEqual(off.errors, []);
   await off.ctx.close();
-  console.log('ok  the road on the map\'s tiles, whole, at a phone\'s width and wider, with the credit; through the server, and without them the road alone');
+  console.log('ok  the road on the map\'s tiles, whole, at a phone\'s width and wider, with the credit; zoomed, dragged and whole again; '
+    + 'through the server, and without them the road alone, zoomed the same way');
 
   // All rides in one file, and all as FIT files in a zip; the file back on a
   // device without rides: the rides and the settings; again, none twice.

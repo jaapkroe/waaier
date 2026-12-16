@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
+import { ROADS } from './roads.mjs';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const M = 111195.08;
@@ -34,7 +35,7 @@ function pack(head, rows, classes) {
 }
 
 // Every route with a world of its own (web/worlds/<id>.bin), as the app loads it.
-const ROUTES = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
+const ROUTES = ROADS;
 const IDS = ROUTES.map(r => r.id).filter(id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
 const load = id => {
   const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));

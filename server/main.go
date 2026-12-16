@@ -327,5 +327,5 @@ func routes(h *hub, web fs.FS) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
-	return mux
+	return gzipped(mux)
 }

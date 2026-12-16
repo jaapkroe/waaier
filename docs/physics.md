@@ -20,7 +20,7 @@ and `ride.js`, the company `company.js`.
 
 ### The road's surface
 
-Where a route's road is no asphalt or concrete, `routes.json` says so
+Where a route's road is no asphalt or concrete, its `roads/<id>.json` says so
 (`surface`, from the map: [docs/world3d.md](world3d.md#the-roads-surface)),
 and there it rolls harder, for everyone where each one rides: you, each of
 the company (on its own slope too, not yours), and each phone's own rider in

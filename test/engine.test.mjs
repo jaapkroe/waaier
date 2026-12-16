@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { BIKE_LEN, CRR, DRIVE, ROLLING, cda, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
 import { Company, LIKE_CF, RIDERS, companyEffort, lastMinute, pickRiders } from '../web/js/engine/company.js';
 import { Ride, band } from '../web/js/engine/ride.js';
@@ -9,6 +8,7 @@ import * as R from '../web/js/engine/route.js';
 import { Recorder, best, normalized, stats } from '../web/js/engine/recorder.js';
 import { crc, encode, utf8 } from '../web/js/engine/fit.js';
 import { SCHEDULES, next, ridden } from '../web/js/engine/schedule.js';
+import { ROADS } from './roads.mjs';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 
@@ -727,7 +727,7 @@ test('the surface of the road as it is ridden, and over the wire', () => {
   assert.equal(R.surfaceAt(road, 1850), 'dirt', 'back: 150 m from the start');
   assert.equal(R.surfaceAt(road, -50), '', 'before the start');
   assert.equal(R.surfaceAt(null, 50), '', 'the open road');
-  // routes.json has it beside the points; the host sends it on as it is.
+  // roads/<id>.json has it beside the points; the host sends it on as it is.
   const pts = Array.from({ length: 101 }, (_, i) => ({ lat: 51 + (i * 10) / 111195, lon: 5.9, ele: 10 }));
   const r = { ...R.build('Klinkers', pts), surface: [[10, 300, 'paving_stones'], [400, 500, 'gravel']] };
   const back = R.unpack(JSON.parse(JSON.stringify(R.pack(r))));
@@ -805,7 +805,7 @@ test('a loop ends at the height it starts, without a step at the line', () => {
 });
 
 test('the heading of the road turns smoothly', () => {
-  const r = R.unpack(JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url))).find(p => p.id === 'nk2026'));
+  const r = R.unpack(ROADS.find(p => p.id === 'nk2026'));
   let jump = 0;
   let old = 0;
   for (let d = 20; d < r.total - 20; d += 0.25) {
@@ -836,7 +836,7 @@ test('a spur into a side street and straight back is cut out; a route out and ba
 });
 
 test('our own roads', () => {
-  const roads = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url))).map(p => ({ id: p.id, ...R.unpack(p) }));
+  const roads = ROADS.map(p => ({ id: p.id, ...R.unpack(p) }));
   const by = id => roads.find(r => r.id === id);
   near(by('alpe').gain, 1105, 25);
   near(by('alpe').total, 13800, 30);
