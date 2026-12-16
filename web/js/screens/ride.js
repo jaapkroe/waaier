@@ -486,11 +486,12 @@ export function rideScreen(app) {
   let stepNow;        // the step, to say once that it has no target; -1 before the start and after the end
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
   const shares = new Mean();
-  // Which session it is: the workout's name, or what kind of ride. On a road
-  // equal effort too, as it changes the speed; the route's name where no
-  // profile carries it.
-  const which = () => [s.workout ? s.workout.name : s.finish > 0 && (!s.solo || s.company) ? T('Wedstrijd', 'Race')
-    : !s.solo ? T('Groepsrit', 'Group ride') : s.company ? T('Met rijmaatjes', 'With company') : T('Vrije rit', 'Free ride'),
+  // Which session it is: the workout's name, or what kind of ride (to a
+  // finish alone, against the clock). On a road equal effort too, as it
+  // changes the speed; the route's name where no profile carries it.
+  const which = () => [s.workout ? s.workout.name
+    : s.finish > 0 ? (s.solo && !s.company ? T('Tegen de klok', 'Against the clock') : T('Wedstrijd', 'Race'))
+      : !s.solo ? T('Groepsrit', 'Group ride') : s.company ? T('Met rijmaatjes', 'With company') : T('Vrije rit', 'Free ride'),
   s.route && s.ride.even && T('gelijke inzet', 'equal effort'), s.route && !course && s.route.name].filter(Boolean).join(' · ');
   const secs = x => `${Math.floor(x / 5) * 5} s`;
 

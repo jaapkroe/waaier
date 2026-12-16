@@ -100,15 +100,19 @@ def coarse(a, k, base):
     return (small[j0][:, i0] * (1 - fx) * (1 - fy) + small[j0][:, i1] * fx * (1 - fy) + small[j1][:, i0] * (1 - fx) * fy + small[j1][:, i1] * fx * fy)
 
 
+def ashore(h, country, sea):
+    """Below 0 m the tiles give the floor of the sea, or an error of theirs: nothing lies lower. Only in the
+    Netherlands does land, behind the dikes: there only the sea (where `sea` is true) is lifted to 0 m."""
+    return np.where(sea if country == 'NL' else True, np.maximum(h, 0), h)
+
+
 def pack(rid):
     src = os.path.join(DATA, rid)
     land = json.load(open(os.path.join(src, 'land.json')))
-    dem = terrarium(os.path.join(src, 'dem.png'))
-    cls = np.asarray(Image.open(os.path.join(src, 'class.png')), np.uint8)
-    h, w = dem.shape
-    # The heights have the depths of the sea in them: its surface is at 0 m.
-    dem = np.where(cls == SEA, np.maximum(dem, 0), dem)
     xs, ys, country = route(rid, land['lat0'], land['lon0'])
+    cls = np.asarray(Image.open(os.path.join(src, 'class.png')), np.uint8)
+    dem = ashore(terrarium(os.path.join(src, 'dem.png')), country, cls == SEA)
+    h, w = dem.shape
     # 5 m → 10 m: the mean of each 2 × 2, then once more a 3 × 3 mean for the
     # facets of the tiles.
     h2, w2 = h // 2, w // 2
@@ -150,7 +154,7 @@ def pack(rid):
     }
     if land.get('far'):
         f = land['far']
-        fh = terrarium(os.path.join(src, 'far.png'))
+        fh = ashore(terrarium(os.path.join(src, 'far.png')), country, False)
         fbase, far_bytes = heights(fh)
         # bake.py puts the far samples on the corners; here they are centres.
         head['far'] = {'x0': f['x0'] - f['cell'] / 2, 'y1': f['y1'] + f['cell'] / 2, 'cell': f['cell'], 'w': f['w'], 'h': f['h'], 'base': fbase}

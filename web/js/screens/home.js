@@ -31,10 +31,16 @@ export function home(app) {
 
   // The open rides on this server: to join without a code. They and the
   // clubs ridden with are under Meedoen: the signpost fits on the screen.
+  // As they come they change only Meedoen's line, so that what has the
+  // focus keeps it.
   let open = [];
   let looked = false;
   let relist = null; // the open sheet's list, filled anew as they come
-  const peek = () => fetch('/api/open').then(r => (r.ok ? r.json() : [])).then(x => { open = x; refresh(); relist?.(); }).catch(() => {});
+  const signLine = () => {
+    el.querySelector('.sign.left small').textContent = clubs.all().length || open.length ? T('Club, open rit of code', 'Club, open ride or code')
+      : T('Met de code van je groep', 'With your group’s code');
+  };
+  const peek = () => fetch('/api/open').then(r => (r.ok ? r.json() : [])).then(x => { open = x; signLine(); relist?.(); }).catch(() => {});
   const every = setInterval(() => app.config.open && peek(), 20000);
 
   const refresh = () => {
@@ -46,8 +52,7 @@ export function home(app) {
       h('button', { type: 'button', class: 'me-btn' + (me.name ? ' named' : ''), onclick: app.me,
         'aria-label': me.name ? T(`${me.name}: instellingen`, `${me.name}: settings`) : T('Instellingen', 'Settings') },
       me.name ? h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }) : icon('tune'), h('span', {}, me.name || T('Instellingen', 'Settings'))));
-    el.querySelector('.sign.left small').textContent = clubs.all().length || open.length ? T('Club, open rit of code', 'Club, open ride or code')
-      : T('Met de code van je groep', 'With your group’s code');
+    signLine();
     const left = unfinished();
     const t = sensors.slots.trainer || sensors.slots.meter; // pedals that measure ride too
     const linked = linkedNames();

@@ -340,14 +340,17 @@ try {
   console.log('ok  links of before: Strava asks again, an Endurain key waits for its address');
 
   // Once, before the first ride: what may be linked, and Garmin; Koppelen
-  // from there, or just ride. Not again, and not for who rode before.
+  // from there, and on to the ride when that closes, or just ride. Not
+  // again, and not for who rode before.
   const f = await rider(b, 'Fem', { ftp: 200 }, { set: { 'told.links': false } });
   await f.page.getByRole('button', { name: /^Alleen rijden/ }).click();
   const first = f.page.getByRole('dialog', { name: 'Voor je eerste rit' });
   await first.getByText(/telt daar niet mee voor je trainingsbelasting/).waitFor();
   await first.getByRole('button', { name: 'Koppelen' }).click();
   await f.page.getByRole('dialog', { name: 'Koppelen' }).waitFor();
-  assert.equal(await f.page.getByRole('dialog', { name: 'Alleen rijden' }).count(), 0, 'not on to the ride');
+  assert.equal(await f.page.getByRole('dialog', { name: 'Alleen rijden' }).count(), 0, 'not on to the ride while linking');
+  await f.page.keyboard.press('Escape');
+  await f.page.getByRole('dialog', { name: 'Alleen rijden' }).waitFor();
   await f.page.keyboard.press('Escape');
   await f.page.getByRole('button', { name: /^Alleen rijden/ }).click();
   await f.page.getByRole('dialog', { name: 'Alleen rijden' }).waitFor();
@@ -356,14 +359,22 @@ try {
   await g.page.getByRole('button', { name: /^Samen rijden/ }).click();
   await g.page.getByRole('dialog', { name: 'Voor je eerste rit' }).getByRole('button', { name: 'Gewoon rijden' }).click();
   await g.page.waitForSelector('.code');
+  // Who follows an invite and links first still joins the group after.
+  const code = (await g.page.textContent('.code')).trim();
+  const inv = await rider(b, 'Ivo', { ftp: 200 }, { path: code, set: { 'told.links': false } });
+  await inv.page.getByRole('dialog', { name: 'Voor je eerste rit' }).getByRole('button', { name: 'Koppelen' }).click();
+  await inv.page.getByRole('dialog', { name: 'Koppelen' }).waitFor();
+  await inv.page.keyboard.press('Escape');
+  await inv.page.waitForSelector('.code');
+  await g.page.waitForFunction(async () => (await import('/js/net.js')).net.room?.riders.length === 2);
   const h = await rider(b, 'Hein', { ftp: 200 }, { set: { 'told.links': false } });
   await h.page.evaluate(async () => (await import('/js/store.js')).rides.put({ id: 1, meta: { name: 'Eerder', start: 1 }, samples: [], laps: [], stats: {} }));
   await h.page.getByRole('button', { name: /^Samen rijden/ }).click();
   await h.page.waitForSelector('.code');
   assert.equal(await h.page.getByRole('dialog', { name: 'Voor je eerste rit' }).count(), 0, 'who rode before');
-  assert.deepEqual([...f.errors, ...g.errors, ...h.errors], []);
-  for (const x of [f, g, h]) await x.ctx.close();
-  console.log('ok  once before the first ride, what may be linked: to Koppelen, or just ride; not for who rode before');
+  assert.deepEqual([...f.errors, ...g.errors, ...h.errors, ...inv.errors], []);
+  for (const x of [f, g, h, inv]) await x.ctx.close();
+  console.log('ok  once before the first ride, what may be linked: to Koppelen and then on to the ride or the group, or just ride; not for who rode before');
 
   // New here: fitness and form since the first ride, not over 0 weeks.
   await page.evaluate(async () => {

@@ -481,14 +481,16 @@ function oak(ctx, x, y, s, C) {
   ctx.fill();
 }
 
-// A broad tree in winter: the trunk, its boughs, and a haze of twigs.
+// A broad tree in winter: the trunk, its boughs, and a haze of twigs. The
+// haze is fainter than the tree; in fog the whole fades (the alpha given).
 function bareOak(ctx, x, y, s, C) {
+  const a = ctx.globalAlpha;
   ctx.fillStyle = C('#8a7a6a');
-  ctx.globalAlpha = 0.45;
+  ctx.globalAlpha = a * 0.45;
   ctx.beginPath();
   ctx.ellipse(x, y - s * 0.62, s * 0.3, s * 0.3, 0, 0, 7);
   ctx.fill();
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = a;
   ctx.strokeStyle = C('#6b5a4a');
   ctx.lineCap = 'round';
   ctx.lineWidth = Math.max(1, s * 0.05);
@@ -518,14 +520,15 @@ function poplar(ctx, x, y, s, C) {
   ctx.fill();
 }
 
-// A poplar in winter: a narrow broom of twigs.
+// A poplar in winter: a narrow broom of twigs, faint as the oak's.
 function barePoplar(ctx, x, y, s, C) {
+  const a = ctx.globalAlpha;
   ctx.fillStyle = C('#857565');
-  ctx.globalAlpha = 0.5;
+  ctx.globalAlpha = a * 0.5;
   ctx.beginPath();
   ctx.ellipse(x, y - s * 0.6, s * 0.12, s * 0.42, 0, 0, 7);
   ctx.fill();
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = a;
   ctx.fillStyle = C('#6b5a4a');
   ctx.fillRect(x - s * 0.018, y - s * 0.85, s * 0.036, s * 0.85);
 }

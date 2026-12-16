@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as K from '../web/js/engine/sky.js';
 
 const day = (y, m, d) => new Date(y, m - 1, d, 12);
@@ -62,4 +63,31 @@ test('snow lies from its line: low in winter in the Alps, high in summer, never 
   assert.ok(K.snowLine('winter', 5) > 4000);
   assert.equal(K.seasonal(5), 0);
   assert.equal(K.seasonal(50), 1);
+});
+
+test('in fog the drawn road fades what stands in it by how far it is: the bare trees of winter too', async () => {
+  globalThis.devicePixelRatio ??= 1;
+  const { World } = await import('../web/js/view/world.js');
+  const { unpack } = await import('../web/js/engine/route.js');
+  const route = unpack(JSON.parse(readFileSync(new URL('../web/roads/zevenheuvelen.json', import.meta.url), 'utf8')));
+  for (const season of K.SEASONS) {
+    // A canvas that keeps what is painted: its alpha, and whether it is of a
+    // gradient. The last of those is the fog's veil; after it what stands in it.
+    const painted = [];
+    const ctx = new Proxy({ globalAlpha: 1, fillStyle: '' }, {
+      get(o, k) {
+        if (k in o) return o[k];
+        if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
+        if (k === 'measureText') return () => ({ width: 10 });
+        if (['fill', 'fillRect', 'stroke'].includes(k)) return () => painted.push([k !== 'stroke' && typeof o.fillStyle === 'object', o.globalAlpha]);
+        return () => {};
+      },
+      set(o, k, v) { o[k] = v; return true; },
+    });
+    const w = new World({ clientWidth: 800, clientHeight: 500, getContext: () => ctx });
+    w.setSky(K.skyOf({ season, weather: 'fog' }, 51.8));
+    w.draw({ route, d: 3000, riders: [], dt: 0.03 });
+    const veil = painted.findLastIndex(([grad]) => grad), standing = painted.slice(veil + 1).map(([, a]) => a);
+    assert.ok(standing.length > 30 && standing.every(a => a < 0.95), `${season}: ${standing.filter(a => a >= 0.95).length} of ${standing.length} not faded`);
+  }
 });

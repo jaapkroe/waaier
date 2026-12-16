@@ -70,8 +70,32 @@ try {
   await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
   assert.equal(await solo.locator('p.wait').count(), 0);
   await page.unroute('**/roads/zevenheuvelen.json');
+  // A road that does not come is said so, with no start; chosen again after
+  // another route, it is asked again.
+  let down = true;
+  await page.route('**/roads/huy.json', r => (down ? r.abort() : r.continue()));
+  await solo.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
+  await land('België').click();
+  await routes.getByRole('button', { name: /^Mur de Huy/ }).click();
+  await solo.locator('p.wait', { hasText: 'Laden lukt nu niet' }).waitFor();
+  assert.equal(await solo.getByRole('button', { name: /Trainer verbinden/ }).count(), 0, 'no start');
+  down = false;
+  await solo.getByRole('button', { name: /^Mur de Huy/ }).click();
+  await land('Nederland').click();
+  await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
+  await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
+  await solo.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
+  await land('België').click();
+  await routes.getByRole('button', { name: /^Mur de Huy/ }).click();
+  await solo.getByRole('button', { name: /^Mur de Huy.*km/ }).waitFor();
+  assert.equal(await solo.locator('p.wait').count(), 0);
+  await page.unroute('**/roads/huy.json');
+  await solo.getByRole('button', { name: /^Mur de Huy/ }).click();
+  await land('Nederland').click();
+  await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
+  await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
   console.log('ok  the routes by part of the world and country, the chosen one marked and in sight; one’s own apart; each on the map; '
-    + 'a road comes when chosen');
+    + 'a road comes when chosen, and is asked again after it did not');
 
   // The sky: another season, the evening, fog; the season of now is not kept.
   const season = await other(page);
@@ -147,6 +171,26 @@ try {
   await until('no photo', () => c.page.evaluate(() => !document.querySelector('.ride').classList.contains('photos')), 10000);
   await until('the 3D world', () => c.page.evaluate(() => { const w = document.querySelector('canvas.world3d'); return !!w && !w.hidden && getComputedStyle(w).visibility === 'visible'; }), 60000);
   console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond');
+
+  // A host's kept plan, while its road comes: shown as kept, and a change
+  // then goes to the group with the road, and is kept.
+  const k = await rider(b, 'Vast', { ftp: 250 }, { set: { view: '2d', plan: { mode: 'ride', route: 'alpe', even: false, together: false,
+    sky: { time: 'evening', weather: 'rain' } } } });
+  all.push(k);
+  let come;
+  const slow = new Promise(r => { come = r; });
+  await k.page.route('**/roads/alpe.json', async r => { await slow; await r.continue(); });
+  await k.page.getByRole('button', { name: /^Samen rijden/ }).first().click();
+  await k.page.getByText('Route laden…').waitFor();
+  assert.equal(await k.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false', 'the kept plan, not another');
+  await k.page.getByRole('switch', { name: /^Bij elkaar blijven/ }).click();
+  come();
+  await until('plan and road with the group', () => peek(k.page, '(app, net) => net.room.plan.route === "alpe" && net.route?.name === "Alpe d’Huez"'));
+  const sent = await peek(k.page, '(app, net) => net.room.plan');
+  assert.deepEqual([sent.even, sent.together, sent.sky], [false, true, { time: 'evening', weather: 'rain' }]);
+  assert.deepEqual(await k.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.plan'))), { ...sent, route: 'alpe' });
+  await k.ctx.close();
+  console.log('ok  a host’s kept plan while its road comes: shown, changed, and sent with the road');
 
   // In a group the host's sky, for everyone; each one's own picture.
   const h = await rider(b, 'Host', { ftp: 250 }, { set: { view: '2d' } });

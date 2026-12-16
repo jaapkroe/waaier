@@ -63,8 +63,10 @@ roads, `PASS` the main road over a pass.
 `pack.py` keeps of the heights away from the route only those the app
 draws there (every 20, 40 and 80 m), and far away the kinds of land in
 squares of 40 and 80 m: a long climb's world is then some 40 % smaller,
-and looks the same. The sea lies at 0 m (the heights have its depths), and
-the piers and towers of a bridge are no houses. Each world stays under
+and looks the same. Nothing lies below 0 m, near or far: below it the
+heights have the floor of the sea, and errors of their own. Only in the
+Netherlands does land lie lower, behind the dikes; its sea is lifted to
+0 m. The piers and towers of a bridge are no houses. Each world stays under
 about 0.8 MB.
 
 Data: Overture Maps Foundation, release 2026-11-18 (© OpenStreetMap

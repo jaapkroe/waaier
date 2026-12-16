@@ -1090,6 +1090,8 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
 
   // The colour of the ground round (x, y), over `foot` m each way: its
   // classes, a slope too steep for grass, snow up high, and the light.
+  // Beyond the classes the ground at 0 m is the sea (pack.py lifts its
+  // floor to it), the rest wood, or meadow up high.
   // cut: how far it stands above a mountain road with edge lines beside it,
   // m: such a road was blasted or walled into the slope, and a bank of a
   // few metres over it is rock.
@@ -1101,7 +1103,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     const n25 = noise(x, y, 25), n70 = noise(x, y, 70);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       let k = cls.nearest(x + a * foot + wx, y + b * foot + wy);
-      if (k < 0) { outside++; k = z > 1950 ? MEADOW : FOREST; }
+      if (k < 0) { outside++; k = z <= 0 ? SEA : z > 1950 ? MEADOW : FOREST; }
       if ((k === HEATH || k === SCRUB) && hill) k = MEADOW; // mountain scrub and pasture, not heather
       if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB) wild++;
       if (wet(k)) water++;
@@ -1296,11 +1298,12 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     if (B.q.edge) { strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, white); strip(mk, wa - 0.3, wa - 0.18, wb - 0.3, wb - 0.18, white); }
     // Where the ground falls away beside a mountain road with edge lines (a
     // lane over the meadows has none), but not inside a hairpin: a low stone
-    // wall, or the style's steel guard rail on posts.
-    if (hill) {
+    // wall, or the style's steel guard rail on posts. A bridge has its
+    // parapets in every style (below).
+    if (hill && !deck[keep[n]]) {
       const bend = turn(at(route, Math.max(0, A.d - 8)).dir, at(route, Math.min(route.total, A.d + 8)).dir);
       for (const e of [-1, 1]) {
-        if ((!A.q.edge && !deck[keep[n]]) || (Math.abs(bend) > 25 && Math.sign(bend) === e)) continue;
+        if (!A.q.edge || (Math.abs(bend) > 25 && Math.sign(bend) === e)) continue;
         const [gx, gy] = side(A, e * (wa + 4));
         if (L.at(gx, gy) >= A.z - 1.2) continue;
         const stone = S.rail ? railColour : hex(Math.floor(A.d / 4) % 2 ? '#a9a398' : '#b3ada1');

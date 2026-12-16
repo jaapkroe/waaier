@@ -159,8 +159,8 @@ runs straight and even (no point more than 3 cm off). Each section has:
 - in the mountains, where the land falls away beside a road with edge
   lines, a low stone wall or its style's guard rail, but not on the inside
   of a hairpin; a lane over the meadows has neither;
-- on a bridge, the deck's edge 1.1 m of concrete straight down, and a
-  parapet each side. A bridge is where the road runs 3 m or more over the
+- on a bridge, in every style, the deck's edge 1.1 m of concrete straight
+  down, and a parapet each side. A bridge is where the road runs 3 m or more over the
   land, or over water, for 20 m or more, and over water somewhere on the
   way. Under it the land is not filled up to the road (that made the
   Waalbrug a dike): a pier stands every 40 m. Where another road of the map
@@ -220,10 +220,13 @@ shows. The far ground goes on round it at 200 m.
 **Colour.** The light is baked into the colours, so no light is worked out
 per frame. Each corner gets:
 
-- the colour of its land, mixed over its cell;
+- the colour of its land, mixed over its cell; past the map of the land,
+  the sea where the ground lies at 0 m, else wood, or meadow up high;
 - rock where it is steep, and on the bank of a few metres over a mountain
-  road with edge lines (the road was cut into the slope); snow from 2850 m;
-- the sun from the south-west.
+  road with edge lines (the road was cut into the slope);
+- snow over the snow line, and the light of the sun where it stands, both
+  as in [the season, the light and the
+  weather](#the-season-the-light-and-the-weather).
 
 **Houses.** From the map, which can lie a few metres off the route's line.
 A house that stands into the road, or within 1 m of its verge, is moved
