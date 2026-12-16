@@ -408,19 +408,20 @@ test('the company comes past when I ride 10% easier at the front, and stays in m
 
 test('"like you" counts only my seconds in the wind: sitting in their wheel neither slows nor speeds them', () => {
   // I have ridden a minute at 200 W in the wind; now five at the back of their
-  // line at 150 W (bots in no mood, so that 150 W holds their wheel), then two
-  // past them at 230 W, in the wind. Their aim in W: companyEffort of my FTP.
-  const line = { me: { d: 123.4, v: 9.4, power: 150 }, bots: [0, 1, 2].map(i => ({ d: 130 - i * 2.2, v: 9.4 })), like: { avg: 200 / 265, secs: 60 } };
+  // line at 142 W (bots in no mood, so that 142 W holds the last wheel and does
+  // not come past it), then two at 230 W, which takes me past them into the
+  // wind. Their aim in W: companyEffort of my FTP.
+  const line = { me: { d: 123.4, v: 9.4, power: 142 }, bots: [0, 1, 2].map(i => ({ d: 130 - i * 2.2, v: 9.4 })), like: { avg: 200 / 265, secs: 60 } };
   let sheltered = 0, aim = 0;
-  const { me, company, like } = withCompany(3, { watts: t => (t < 300 ? 150 : 230), secs: 420, at: line, calm: true,
-    each: (t, { me, like }) => {
-      if (t <= 300 && me.cf < LIKE_CF - 0.1) sheltered++;
+  const { me, company, like } = withCompany(3, { watts: t => (t < 300 ? 142 : 230), secs: 420, at: line, calm: true,
+    each: (t, { me, company, like }) => {
+      if (t <= 300 && me.cf < LIKE_CF - 0.1 && company.seen().every(o => o.d > me.d)) sheltered++;
       if (t === 300) aim = companyEffort(like) * 265;
     } });
-  near(aim, 200, 2, `${sheltered} of 300 s in their wheel at 150 W: their aim is still my 200 W in the wind`);
-  assert.ok(sheltered >= 290, `in their wheel ${sheltered} of 300 s`);
+  near(aim, 200, 2, `${sheltered} of 300 s at the back of their line at 142 W: their aim is still my 200 W in the wind`);
+  assert.ok(sheltered >= 290, `sheltered at the back of their line ${sheltered} of 300 s`);
   const after = companyEffort(like) * 265;
-  assert.ok(after > 220, `two minutes at 230 W in the wind: their aim follows, ${after.toFixed(0)} W`);
+  assert.ok(after > 220, `two minutes at 230 W, past them: their aim follows, ${after.toFixed(0)} W`);
   assert.ok(company.seen().every(o => Math.abs(o.d - me.d) < 30), 'and we ride together');
 });
 
