@@ -344,23 +344,13 @@ and back as a whole is kept.
 **Trees.** As dense as the land has woods, out to 900 m (1300 m at the
 high detail). Within 5 m of the road's edge there are none (a fir, whose
 lowest boughs reach a third of its height out, further), nor on a steep
-cut beside it, nor in a house. Which kind grows where:
-
-| Where | Kinds |
-|---|---|
-| Alps, Vosges, Tyrol | firs (all of them high up), beeches lower down |
-| the Mediterranean | pines and holm oaks in the woods, cypresses in the fields, olives in the orchards; firs up high |
-| the tropics | broad leaves; pines planted above 2400 m |
-| Japan | cedars and broad leaves in the woods, firs above 1800 m |
-| the dry hills | gum trees and some pines in the woods, poplars by the fields |
-| Montréal | maples and some birches; in the woods as below |
-| heath | Scots pine and birch |
-| wet land | willows, birches |
-| woods | oak and beech, some pine and birch (on the coast more pine) |
-| fields and meadows | poplars and willows; in Limburg fruit trees |
-| orchards | fruit trees |
-| vineyards | none: vines |
-| along a ditch | pollard willows |
+cut beside it, nor in a house. Which kind grows where is the region's
+(`trees` in `REGIONS`): a mix for each class of land, another above a
+height (firs high in the mountains), and the kinds of the trees on the map.
+In the Low Countries that is pine and birch on the heath, willows by the
+water, oak and beech in the woods, poplars and willows along the fields and
+fruit trees in the orchards; in a vineyard no trees but vines, and pollard
+willows along the ditches where the region has them.
 
 Each is its own shape (a broad crown of a few lumps, a pine's crown high on
 its bare trunk, a fir's tiers, a poplar's column), turned and sized at
