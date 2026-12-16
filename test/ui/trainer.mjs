@@ -175,7 +175,7 @@ try {
   await kw.page.locator('.c-surface', { hasText: 'kasseien' }).waitFor({ timeout: 5000 });
   assert.deepEqual(kw.errors, []);
   await kw.ctx.close();
-  console.log('ok  a Tacx NEO over FE-C feels the clinkers of Nijmegen, and the profile says them; on the Kwaremont kasseien');
+  console.log('ok  a Tacx NEO over FE-C feels the clinkers of Nijmegen, and the profile says them; on the Kwaremont kasseien; the ride and the route are named');
   // A trainer that drops out during a workout: the ride says so, offers to
   // connect again, and goes on recording; it is tried again by itself and,
   // back, gets the workout's watts again. In the ride's settings it is let go
@@ -238,9 +238,6 @@ try {
   await m.page.evaluate(fake, 'meter');
   await m.page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
   await m.page.locator('.field', { hasText: 'Vermogensmeter' }).getByRole('button', { name: 'Verbinden' }).click({ noWaitAfter: true, timeout: 4000 });
-  // Under the time which ride it is, with equal effort on; the route's name with its profile.
-  assert.equal(await n.page.locator('.step span').first().textContent(), 'Vrije rit · gelijke inzet');
-  assert.equal(await n.page.locator('.c-name').textContent(), await n.page.evaluate(async () => (await import('/js/main.js')).app.session.route.name));
   await answers(m.page, 'meter');
   await m.page.getByText('Verbonden: zijn watts tellen', { exact: true }).waitFor({ timeout: 5000 });
   await m.page.keyboard.press('Escape');

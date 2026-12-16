@@ -470,6 +470,8 @@ try {
   // the whole road, which hides its button again.
   const map = board('Waar je reed').locator('.map');
   await jp.waitForFunction(w => document.querySelector('.map.tiled')?.getBoundingClientRect().width < w, wide.w);
+  // The map fits the road again from its ResizeObserver, and draws it a frame later.
+  await jp.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   const road = () => map.evaluate(m => {
     const pts = m.querySelector('svg polyline:not(.rim)').getAttribute('points').split(' ').map(p => p.split(',').map(Number));
     return { w: Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])), at: pts[0] };
