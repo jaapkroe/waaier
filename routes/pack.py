@@ -142,11 +142,13 @@ def pack(rid):
         'near': {'x0': land['x0'], 'y1': land['y1'], 'cell': land['cell'] * 2, 'w': w2, 'h': h2, 'base': base},
         'cls': {'x0': land['x0'], 'y1': land['y1'], 'cell': land['cell'], 'w': w, 'h': h},
         'far': None,
-        # [x, y, length, width, angle, height, roof, kind, more?]; [x, y]; [class, surface, [[x, y]…], bridge?]; per route point [class, surface]
+        # [x, y, length, width, angle, height, roof ('' where the map has none), kind, more?]; [x, y]; [class, surface, [[x, y]…], bridge?];
+        # per route point [class, surface]
         # more: {use (cafe, hotel, church, museum, shop, monument), n (its name), poly (its outline), f (floors),
         #        fc, rc (facade and roof colours), fm, rm (their materials), rh (roof height), min, h (the height is measured), s}
         'houses': [x[:8] + ([x[9]] if len(x) > 9 and x[9] else []) for x in land['houses']], 'trees': land['trees'], 'roads': land['roads'], 'own': land['own'],
-        # [[[x, y]…], height, min, roof, roof height, facade colour, roof colour]; [x, y, kind, name]; [kind, x, y, height?];
+        # parts (bake.py's with_parts): [[[x, y]…], height, min, roof, roof height, facade colour, roof colour];
+        # [x, y, kind, name]; [kind, x, y, height?];
         # [kind, [[x, y]…]] for hedges, walls, fences, power lines, lifts, streams and rails (bridge?);
         # [x, y, name, kind, class]
         'parts': land.get('parts', []), 'pois': land.get('pois', []), 'points': land.get('points', []),

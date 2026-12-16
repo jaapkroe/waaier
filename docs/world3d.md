@@ -128,13 +128,17 @@ under the world. And what else the map has near the road:
   guard rails, city walls;
 - `streams` (streams, ditches, drains, canals) and `rails` (with their
   bridges);
-- `parts`: the parts of a building (a church's tower, its spire);
+- `parts`: the parts of a building, each from its foot to its top (a
+  church's tower, its spire, the Golden Gate's pylons). A building whose
+  parts cover most of it is drawn as those parts and is no house;
 - `pois`: cafés, shops, churches and monuments by name;
 - `towns`: the names of the places round it, for their signs.
 
-A house carries what the map knows of it: its height, its roof's shape,
-the colour and material of its walls and roof, its use (shop, café,
-church, farm).
+A house carries what the map knows of it: its height (marked where it is
+measured), its roof's shape (empty where the map has none), the colour
+and material of its walls and roof, its use (shop, café, church, farm).
+What lies near the route is measured from the road in metres: houses
+within 450 m, towers, masts and lifts within 1500 m.
 
 The land is one of 19 classes (with cemeteries, sports pitches and vineyards). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
