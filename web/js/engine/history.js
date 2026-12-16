@@ -52,14 +52,32 @@ export function against(samples, reps = []) {
   }).filter(Boolean);
 }
 
+// The best minute of a ramp test: each minute for no more than its stairs
+// asked, as ERG holds you to them. Without ERG a minute harder than the
+// stairs counts as the stairs: the test is how far up them you got. A
+// second without a target (paused) asks nothing.
+export function rampMinute(samples = []) {
+  let [p, a, top] = [0, 0, 0];
+  samples.forEach((x, i) => {
+    const y = samples[i - 60];
+    p += x[1] - (y ? y[1] : 0);
+    a += (x[9] || 0) - (y?.[9] || 0);
+    if (i >= 59) top = Math.max(top, Math.min(p, a));
+  });
+  return Math.round(top / 60);
+}
+
 // The FTP a ride speaks for: a ramp test ridden as one, 75% of its best
-// minute; a test that was not gives none (meta.off says why). Any other
-// ride: 95% of its best 20 minutes, when that is more than `ftp` (the one it
-// was ridden with); a ride can show you are stronger, not that you are
-// weaker. Null: nothing new.
+// minute (rampMinute); a test that was not gives none (meta.off says why).
+// Any other ride: 95% of its best 20 minutes, when that is more than `ftp`
+// (the one it was ridden with); a ride can show you are stronger, not that
+// you are weaker. Null: nothing new.
 export function ftpFrom(ride, ftp) {
   const { meta: m = {}, stats: s = {} } = ride;
-  if (m.test) return !m.off && s.best60 ? { ftp: rampFtp(s.best60), by: 'ramp' } : null;
+  if (m.test) {
+    const best = m.off ? 0 : rampMinute(ride.samples);
+    return best ? { ftp: rampFtp(best), by: 'ramp', best } : null;
+  }
   const x = Math.round(0.95 * (s.best1200 || 0));
   return x > ftp ? { ftp: x, by: 'twenty', best: s.best1200 } : null;
 }

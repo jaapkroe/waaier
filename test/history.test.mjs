@@ -67,9 +67,41 @@ test('the intervals against their target, as the rider counted them', () => {
   assert.deepEqual(H.against(max.samples, [[1, 2]]).map(x => [x.aim, x.state]), [[0, '']]);
 });
 
+// A ramp test is how far up its stairs you got: a minute counts for no more
+// than they asked. Pieter, ERG off, rode four stairs at 175 W, one minute at
+// 350 W on the fifth and stopped: 263 W, from a minute the stairs never asked.
+test('a ramp test counts its stairs: a minute harder than they ask counts as the stairs', () => {
+  const ramp = W.WORKOUTS.find(x => x.id === 'ramp');
+  const ftp = 175;
+  const ride = (to, power = aim => aim) => {
+    const rec = new Recorder({ ftp, est: true });
+    for (let t = 0; t < to; t++) {
+      const a = W.at(ramp, t);
+      const aim = Math.round(ftp * a.p);
+      rec.add({ power: power(aim, a.i, t), aim, step: a.i });
+    }
+    return { meta: { test: true, ftp }, samples: rec.samples, stats: stats(rec.samples, ftp) };
+  };
+  const pieter = ride(W.startOf(ramp, 6), (aim, i) => (i === 5 ? 350 : aim));
+  assert.equal(pieter.stats.best60, 350, 'his best minute, as he rode it');
+  assert.deepEqual(H.ftpFrom(pieter, ftp), { ftp: 98, by: 'ramp', best: 130 }, 'the test: the fifth stair, 130 W');
+  // On ERG, up to the 20th stair, a few watts either side each second: its stair.
+  const erg = ride(W.startOf(ramp, 21), (aim, i, t) => aim + (t % 2 ? 4 : -4));
+  assert.equal(H.ftpFrom(erg, ftp).best, Math.round(ftp * ramp.steps[20].p));
+  // Under its stair, as legs give out, a minute counts as ridden.
+  const fading = ride(W.startOf(ramp, 21), (aim, i) => (i === 20 ? aim - 5 : aim));
+  assert.equal(H.ftpFrom(fading, ftp).best, Math.round(ftp * ramp.steps[20].p) - 5);
+  // Paused, the clock still and no target: nothing to count.
+  const paused = new Recorder();
+  for (let k = 0; k < 120; k++) paused.add({ power: 400 });
+  assert.equal(H.rampMinute(paused.samples), 0);
+});
+
 test('the FTP a ride speaks for: a ramp ridden as one, or 95% of a hard 20 minutes; never after a skipped ramp', () => {
-  const ramp = { meta: { test: true }, stats: { best60: 360, best1200: 0 } };
-  assert.deepEqual(H.ftpFrom(ramp, 250), { ftp: 270, by: 'ramp' });
+  const steady = new Recorder();
+  for (let k = 0; k < 90; k++) steady.add({ power: 360, aim: 360, step: 5 });
+  const ramp = { meta: { test: true }, samples: steady.samples, stats: { best60: 360, best1200: 0 } };
+  assert.deepEqual(H.ftpFrom(ramp, 250), { ftp: 270, by: 'ramp', best: 360 });
   for (const off of ['skip', 'level', 'hr', 'short', 'changed']) assert.equal(H.ftpFrom({ ...ramp, meta: { test: true, off } }, 250), null, off);
   // A ramp that gives none has no 20 minutes to fall back on either.
   assert.equal(H.ftpFrom({ meta: { test: true, off: 'skip' }, stats: { best60: 360, best1200: 300 } }, 200), null);

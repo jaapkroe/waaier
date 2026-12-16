@@ -157,10 +157,10 @@ function ftpNews(ride, last) {
 
 // The FTP this ride speaks for, to take; or why a test gives none.
 function ftpBoard(ride, x) {
-  const { meta: m, stats: s } = ride;
+  const m = ride.meta;
   const now = myFtp();
   const take = x?.offer ? btn(T(`Reken voortaan met ${x.ftp} W`, `Use ${x.ftp} W from now on`), () => {
-    changeMe(x.by === 'ramp' ? { ftp: x.ftp, map: s.best60 } : { ftp: x.ftp });
+    changeMe(x.by === 'ramp' ? { ftp: x.ftp, map: x.best } : { ftp: x.ftp });
     note(T('Aangepast.', 'Changed.'));
   }, { cls: 'go' }) : x && h('p', {}, me.ftp ? T(`Je FTP staat nu op ${now} W.`, `Your FTP is now ${now} W.`)
     : T(`Je FTP is nu geschat op ${now} W.`, `Your FTP is now estimated at ${now} W.`));
@@ -169,7 +169,7 @@ function ftpBoard(ride, x) {
   if (x?.by === 'ramp') {
     return h('div', { class: cls }, h('p', {},
       h('b', {}, T(`Je FTP volgens deze test: ${x.ftp} W. `, `Your FTP by this test: ${x.ftp} W. `)),
-      T('Dat is 75% van je beste minuut.', 'That is 75% of your best minute.'),
+      T(`Dat is 75% van je beste minuut op de trappen, ${x.best} W.`, `That is 75% of your best minute on the stairs, ${x.best} W.`),
       m.top && T(' Je hebt de hele test uitgereden, dus hij is minstens zo hoog. Doe hem nog eens met deze FTP.',
         ' You rode the whole test, so it is at least this high. Do it again with this FTP.')), take);
   }

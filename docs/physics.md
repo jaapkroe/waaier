@@ -414,7 +414,12 @@ by, that end is where the minute before it is the best minute of that FTP
 for 3 s end it from the fourth stair on, ‘I cannot go on’ on any: the cool-down.
 In a group the clock is the coach's; who is done stops.
 
-    FTP = 0.75 · the best minute
+    FTP = 0.75 · the best minute on the stairs
+
+each minute counted for no more than its stairs asked (their targets in
+watts, as ERG holds you to them; a second paused asks nothing). Without ERG
+a minute harder than the stairs counts as the stairs: the test is how far up
+them you got, not one minute all out on the fifth.
 
 It gives no FTP, and says why, when stairs or the warm-up were skipped, the
 level was not 100% on the stairs, a heart rate ceiling held the watts back,
@@ -425,7 +430,7 @@ up. Set back to 10 s or less after where a skip began (the undo), or before
 it, that skip is ridden after all; each skip counts on its own. Equal effort changes the speed only, not the watts:
 it does not count. An own version keeps its result while its stairs stay as
 they are (10 or more in a row); changed, it says so. Ridden to the last
-stair, the FTP is at least that. Taken, the best minute is kept too, as MAP.
+stair, the FTP is at least that. Taken, that best minute is kept too, as MAP.
 
 ## Heart rate
 
@@ -475,7 +480,7 @@ and, in a workout, the target and the step.
   (paused, or alone when you stop pedalling) count for no interval. On
   target within max(8 W, 5%), as on the bike. All you have has no target.
 - **An FTP to take**: after a ramp test ridden as one, 0.75 · the best minute
-  (*The ramp test*); a test that gives none gives none here either. After any
+  on its stairs (*The ramp test*); a test that gives none gives none here either. After any
   other ride, 0.95 · the best 20 minutes, when that is more than the FTP it
   was ridden with: a ride can show you are stronger, not that you are
   weaker. Either is offered to take only by the newest ride, while the FTP

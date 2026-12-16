@@ -159,7 +159,8 @@ function testInfo(solo) {
         'When you can no longer keep your pedals turning briskly, tap ‘I cannot go on’ and spin easy. ')
         : T('Lukt het niet meer om je pedalen vlot rond te krijgen, tik dan op Stop en bewaar je rit. ',
           'When you can no longer keep your pedals turning briskly, tap Stop and save your ride. '),
-      T('Je FTP is 75% van je beste minuut.', 'Your FTP is 75% of your best minute.')),
+      T('Je FTP is 75% van je beste minuut op de trappen: harder dan ze vragen telt niet mee.',
+        'Your FTP is 75% of your best minute on the stairs: harder than they ask does not count.')),
     h('p', {}, h('b', {}, T('Niet als je ziek bent. ', 'Not when you are ill. ')),
       T('Heb je hartklachten, vraag dan eerst je arts. Stop meteen bij duizeligheid, pijn op de borst of als je je niet goed voelt.',
       'With heart trouble, ask your doctor first. Stop at once if you feel dizzy, have chest pain or feel unwell.')));
