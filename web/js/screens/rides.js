@@ -460,7 +460,6 @@ export function summary(app, { ride, fresh }) {
 
 const day = t => new Date(t).toLocaleDateString(lang(), { day: 'numeric', month: 'short' });
 const monthOf = t => new Date(t).toLocaleDateString(lang(), { month: 'long', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
-const hours = s => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')} ${T('u', 'h')}`;
 const signed = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x);
 
 // Time, distance and work by week or by month, the empty ones too.
@@ -471,7 +470,7 @@ function sumsBoard(all, by, pick) {
     h('table', { class: 'sums' }, h('thead', {}, h('tr', {}, h('th', {}, by === 'week' ? T('Vanaf', 'From') : T('Maand', 'Month')),
       h('th', {}, T('Tijd', 'Time')), h('th', {}, 'km'), h('th', {}, 'kJ'))),
     h('tbody', {}, rows.map(x => h('tr', { class: x.n ? '' : 'none' }, h('td', {}, by === 'week' ? day(x.from) : monthOf(x.from)),
-      h('td', {}, hours(x.secs)), h('td', {}, fmt.km(x.dist, 0)), h('td', {}, fmt.num(x.kj)))))));
+      h('td', {}, fmt.time(x.secs)), h('td', {}, fmt.km(x.dist)), h('td', {}, fmt.num(x.kj)))))));
 }
 
 // Fitness, fatigue and form over the last weeks, and what they mean.
@@ -621,10 +620,9 @@ export function list(app) {
       !all.length && [h('p', { class: 'empty' }, T('Nog geen ritten. Na je eerste rit staat hij hier.', 'No rides yet. Your first one will be here.')),
         keepBoard(app, all, refresh)],
       all.length > 0 && [h('div', { class: 'board' },
-        h('p', {}, h('b', {}, T(`${fmt.km(km, 0)} km in ${all.length} ${all.length === 1 ? 'rit' : 'ritten'}`,
-          `${fmt.km(km, 0)} km in ${all.length} ${all.length === 1 ? 'ride' : 'rides'}`)),
+        h('p', {}, h('b', {}, `${fmt.km(km)} km in ${rideCount(all.length)}`),
           weeks > 1 ? T(`, ${weeks} weken op rij.`, `, ${weeks} weeks in a row.`) : '.',
-          week.n > 0 && T(` Deze week ${hours(week.secs)}, ${fmt.km(week.dist, 0)} km.`, ` This week ${hours(week.secs)}, ${fmt.km(week.dist, 0)} km.`)),
+          week.n > 0 && T(` Deze week ${fmt.time(week.secs)}, ${fmt.km(week.dist)} km.`, ` This week ${fmt.time(week.secs)}, ${fmt.km(week.dist)} km.`)),
         badges(BADGES.filter(b => got[b]))),
       choice(T('Wat wil je zien?', 'What would you like to see?'), [['rides', T('Ritten', 'Rides')], ['how', T('Verloop', 'Progress')],
         ['best', T('Records', 'Records')]], part, x => { part = x; draw(); }),

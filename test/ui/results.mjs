@@ -580,7 +580,7 @@ try {
   await jp.getByRole('radio', { name: 'Verloop' }).click();
   const weeks = await jp.locator('.sums tbody tr').allInnerTexts();
   assert.equal(weeks.length, 8);
-  assert.match(weeks[0], /^\d+ \w+\.?\s+\d+:\d\d u\s+\d+\s+[\d.]+$/);
+  assert.match(weeks[0], /^\d+ \w+\.?\s+\d+(:\d\d){1,2}\s+[\d.]*\d,\d\s+[\d.]+$/);
   await jp.getByRole('radio', { name: 'Maand' }).click();
   assert.equal(await jp.locator('.sums tbody tr').count(), 6);
   const form = board('Fitheid en vorm');
@@ -691,6 +691,25 @@ try {
   assert.deepEqual(v.errors, []);
   await v.ctx.close();
   console.log('ok  above FTP the zones lean on the best minute as the targets do: a VO2max step on target is zone 5 in its bar, the zones and the graph');
+
+  // A short ride counts for what it was: 38 s and 0.4 km, not 0:00 and 0 km.
+  const s = await rider(b, 'Marieke', { ftp: 265, kg: 62 });
+  await s.page.evaluate(async () => {
+    const { rides } = await import('/js/store.js');
+    const { Recorder, stats } = await import('/js/engine/recorder.js');
+    const rec = new Recorder({ start: Date.now(), ftp: 265, kg: 62, name: 'NK 2026' });
+    for (let t = 0; t < 38; t++) { rec.add({ power: 265, cadence: 90, v: 10.5, d: t * 10.5 }); rec.samples.at(-1)[0] = t; }
+    await rides.put({ id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, 265) });
+    (await import('/js/main.js')).app.go('rides');
+  });
+  const said = s.page.locator('.board p').first();
+  await said.waitFor();
+  assert.equal(await said.innerText(), '0,4 km in 1 rit. Deze week 0:38, 0,4 km.');
+  await s.page.getByRole('radio', { name: 'Verloop' }).click();
+  assert.match(await s.page.locator('.sums tbody tr').first().innerText(), /^\d+ \w+\.?\s+0:38\s+0,4\s+10$/);
+  assert.deepEqual(s.errors, []);
+  await s.ctx.close();
+  console.log('ok  a short ride counts in My rides for the time and the distance it was');
 
   // All rides in one file, and all as FIT files in a zip; the file back on a
   // device without rides: the rides and the settings; again, none twice.
