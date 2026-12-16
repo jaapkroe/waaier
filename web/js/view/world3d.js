@@ -69,6 +69,7 @@ uniform float uFog;
 uniform float uFar;
 uniform vec3 uTint;
 uniform float uSat;
+uniform mediump float uBare; // as TREE_FS has it
 out vec3 vCol;
 out float vLeaf;
 ${LIT}
@@ -82,7 +83,9 @@ void main() {
   gl_Position = s > 0.05 ? uM * vec4(b + q * s, 1.0) : vec4(0.0, 0.0, -2.0, 1.0);
   // The leaves (light over 0), or the bark: brown, a birch's white, a pine's orange.
   float t = -aPos.w;
-  vec3 col = aPos.w > 0.0 ? aLeaf.rgb * aPos.w : t > 4.0 ? vec3(0.6, 0.38, 0.25) * (t - 4.0) : t > 2.0 ? vec3(0.86, 0.85, 0.8) * (t - 2.0) : vec3(0.36, 0.29, 0.23) * t;
+  // A bare crown's twigs (uBare 2, TREE_FS) of one light all over: no faces to be seen in the haze.
+  vec3 col = aPos.w > 0.0 ? aLeaf.rgb * (uBare > 1.5 ? 0.75 : aPos.w)
+    : t > 4.0 ? vec3(0.6, 0.38, 0.25) * (t - 4.0) : t > 2.0 ? vec3(0.86, 0.85, 0.8) * (t - 2.0) : vec3(0.36, 0.29, 0.23) * t;
   vCol = mix(lit(col), uHaze, 1.0 - exp(-d / uFog));
   vLeaf = aPos.w > 0.0 ? 1.0 : 0.0;
 }`;
@@ -93,21 +96,22 @@ in vec3 vCol;
 out vec4 o;
 void main() { o = vec4(vCol, 1.0); }`;
 
-// A bare tree's crown, in winter: of its twigs half the pixels, in a fixed
-// pattern, so what lies behind shows through.
+// A bare tree's crown, in winter, is a haze of twigs that what lies behind
+// shows through: drawn last, over the sky, a little of its colour over what
+// is there (TWIGS), as often as the crown's faces lie over each other, so
+// thicker where its lumps meet. Not a pattern of the screen's pixels, which
+// lines up from crown to crown, the more so at a lower sharpness. uBare: 0
+// the whole tree; 1 but its twigs; 2 only those.
+const TWIGS = 0.35;
 const TREE_FS = `#version 300 es
 precision mediump float;
 in vec3 vCol;
 in float vLeaf;
 uniform float uBare;
 out vec4 o;
-const float B[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 void main() {
-  if (uBare > 0.5 && vLeaf > 0.5) {
-    ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
-    if (B[q.x + q.y * 4] < 9.0) discard;
-  }
-  o = vec4(vCol, 1.0);
+  if (uBare > 0.5 && (vLeaf > 0.5) == (uBare < 1.5)) discard;
+  o = vec4(vCol, uBare > 1.5 ? ${TWIGS.toFixed(2)} : 1.0);
 }`;
 
 // The sky: one triangle over the whole screen, behind all else, drawn last
@@ -389,19 +393,22 @@ export class World3D {
     common(this.tree);
     const at = TREES_AT[this.detail];
     gl.uniform1f(this.tree.u.uFar, at.far);
-    for (const kind of TREES) for (const t of this.trees[kind]) {
-      gl.uniform1f(this.tree.u.uBare, this.bare.has(kind) ? 1 : 0);
-      gl.bindVertexArray(t.vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, t.inst);
-      each(this.runs[kind], t.far ? at.full : 0, t.far ? at.far : at.full, (first, count) => {
-        gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, first * 32);
-        gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 32, first * 32 + 16);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, t.n, count);
-        tris += (count * t.n) / 3;
-        draws++;
-        this.frame[kind] += (count * t.n) / 3;
-      }, this.groveNear);
-    }
+    const trees = (kinds, bare) => {
+      for (const kind of kinds) for (const t of this.trees[kind]) {
+        gl.uniform1f(this.tree.u.uBare, bare(kind));
+        gl.bindVertexArray(t.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, t.inst);
+        each(this.runs[kind], t.far ? at.full : 0, t.far ? at.far : at.full, (first, count) => {
+          gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, first * 32);
+          gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 32, first * 32 + 16);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, t.n, count);
+          tris += (count * t.n) / 3;
+          draws++;
+          this.frame[kind] += (count * t.n) / 3;
+        }, this.groveNear);
+      }
+    };
+    trees(TREES, kind => (this.bare.has(kind) ? 1 : 0));
     gl.useProgram(this.sky.p);
     gl.bindVertexArray(this.skyVao);
     gl.uniform1f(this.sky.u.uHorizon, 1 - (2 * view.horizon) / h);
@@ -410,6 +417,17 @@ export class World3D {
     gl.uniform3f(this.sky.u.uHaze, ...L.haze);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
+    // The twigs of the bare crowns, over all of it (TREE_FS).
+    const bare = TREES.filter(kind => this.bare.has(kind));
+    if (bare.length) {
+      gl.useProgram(this.tree.p);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      trees(bare, () => 2);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
     gl.bindVertexArray(null);
     if (timing) { gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.queries.push(timing); }
     this.frame.tris = Math.round(tris);

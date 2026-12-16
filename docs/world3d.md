@@ -419,9 +419,9 @@ at the start, and costs nothing a frame:
   the rain) and how much colour stays under a grey sky. The shaders multiply
   and mix with them.
 - **Bare trees**: in winter what loses its leaves (all but the pines and
-  firs) has its boughs drawn, out into a crown of twigs of which the shader
-  leaves half the pixels out, in a fixed pattern of 4 × 4, so what lies
-  behind shows through.
+  firs) has its boughs drawn, out into a crown of twigs: a haze of the
+  crown's colour that what lies behind shows through, drawn after the sky,
+  thicker where its lumps lie over each other.
 - **Rain** falls as streaks over the picture, drawn with the riders on the
   2D canvas.
 
@@ -525,7 +525,8 @@ Each frame:
    1300 m). Each tree is turned its own way.
 4. The small things of the blocks of 320 m near enough, a hand in front of
    their wall (a polygon offset), so a window never flickers in it.
-5. The sky is one triangle, drawn last, behind everything else.
+5. The sky is one triangle, drawn behind everything else; in winter the
+   bare crowns' twigs over it all, see-through.
 6. Haze over the distance.
 
 On the Alpe that is 110 000 to 250 000 triangles in about 20 draws; on the
