@@ -1090,6 +1090,8 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
 
   // The colour of the ground round (x, y), over `foot` m each way: its
   // classes, a slope too steep for grass, snow up high, and the light.
+  // Beyond the classes the ground at 0 m is the sea (pack.py lifts its
+  // floor to it), the rest wood, or meadow up high.
   // cut: how far it stands above a mountain road with edge lines beside it,
   // m: such a road was blasted or walled into the slope, and a bank of a
   // few metres over it is rock.
@@ -1101,7 +1103,7 @@ export function build(world, route, { detail = 1, step, sky } = {}) {
     const n25 = noise(x, y, 25), n70 = noise(x, y, 70);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       let k = cls.nearest(x + a * foot + wx, y + b * foot + wy);
-      if (k < 0) { outside++; k = z > 1950 ? MEADOW : FOREST; }
+      if (k < 0) { outside++; k = z <= 0 ? SEA : z > 1950 ? MEADOW : FOREST; }
       if ((k === HEATH || k === SCRUB) && hill) k = MEADOW; // mountain scrub and pasture, not heather
       if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB) wild++;
       if (wet(k)) water++;

@@ -381,6 +381,34 @@ test('every route has a world', () => {
   assert.deepEqual(IDS, ROUTES.map(r => r.id));
 });
 
+test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off, the sea at 0 m is water', () => {
+  // Below 0 m the tiles give the floor of the sea and errors of their own:
+  // pack.py lifts both to 0 m (routes/README.md), near the road and far.
+  // Away from the road it keeps the heights in steps from 1 m below the
+  // lowest, so there the sea may lie at -1 m.
+  const lowest = g => g.data.reduce((a, z) => Math.min(a, z), Infinity);
+  for (const id of IDS) {
+    if (ROUTES.find(r => r.id === id).land === 'NL') continue;
+    const { world } = load(id);
+    assert.ok(lowest(world.near) >= -1, `${id}: ${lowest(world.near)} m`);
+    if (world.far) assert.ok(lowest(world.far) >= 0, `${id}, far off: ${lowest(world.far)} m`);
+  }
+  // Past the land's classes, off Chapman's Peak: the ground at 0 m has the
+  // colour of the sea, blue, not of a wood.
+  const c = load('chapman');
+  const s = S.build(c.world, c.route, { detail: 0 });
+  let [sea, wood] = [0, 0];
+  for (const [, n] of triangles(s, 'far')) {
+    for (let k = n; k < n + 3; k++) {
+      const v = s.idx[k];
+      if (s.pos[v * 3 + 2] !== 0 || c.world.cls.nearest(s.pos[v * 3], s.pos[v * 3 + 1]) >= 0) continue;
+      if (s.col[v * 4 + 2] > s.col[v * 4 + 1]) sea++;
+      else wood++;
+    }
+  }
+  assert.ok(sea > 1000 && wood === 0, `${sea} of the sea, ${wood} of a wood`);
+});
+
 test('each route says in which country it lies', () => {
   for (const r of ROUTES) assert.match(r.land, /^[A-Z]{2}$/, r.id);
   assert.equal(ROUTES.find(r => r.id === 'alpe').land, 'FR');

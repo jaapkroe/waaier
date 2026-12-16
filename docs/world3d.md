@@ -220,7 +220,8 @@ shows. The far ground goes on round it at 200 m.
 **Colour.** The light is baked into the colours, so no light is worked out
 per frame. Each corner gets:
 
-- the colour of its land, mixed over its cell;
+- the colour of its land, mixed over its cell; past the map of the land,
+  the sea where the ground lies at 0 m, else wood, or meadow up high;
 - rock where it is steep, and on the bank of a few metres over a mountain
   road with edge lines (the road was cut into the slope); snow from 2850 m;
 - the sun from the south-west.
