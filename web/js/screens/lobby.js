@@ -467,7 +467,7 @@ export function lobby(app) {
       else choose(was, start);
     }
     const plan = r.plan.mode ? r.plan : boss ? kept() : DEFAULT;
-    const road = plan.route === 'open' ? null : unpack(net.route);
+    const road = net.road(plan);
     const coach = r.riders.find(x => x.id === r.coach);
     const mine = r.riders.find(x => x.id === net.you);
     const riding = r.phase === 'ride';

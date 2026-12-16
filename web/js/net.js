@@ -1,6 +1,7 @@
 // The room on the server: who is there, the plan, the coach's clock, and
 // where everyone rides.
 import { linkOf } from './engine/club.js';
+import { unpack } from './engine/route.js';
 import { store } from './store.js';
 
 const handlers = {};
@@ -44,6 +45,9 @@ export const net = {
   mate: '', // the key I am a rider's second screen with, a phone beside the laptop: you is theirs
   on(t, fn) { handlers[t] = fn; },
   now: () => Date.now() + (offset || 0),
+  // The road a plan rides: none on the open road, while the route chosen
+  // before it stays in the room.
+  road(plan = this.room?.plan) { return plan?.route === 'open' ? null : unpack(this.route); },
 
   // code '' opens a new room. as: the place of a rider who is away, to ride
   // on in from this screen, once the host or coach says yes. watch: to watch

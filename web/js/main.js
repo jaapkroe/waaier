@@ -1,7 +1,6 @@
 // The app: which screen shows, and what the room changes about it.
 import { sensors } from './ble/sensors.js';
 import { call } from './call.js';
-import { unpack } from './engine/route.js';
 import { net } from './net.js';
 import { leaderOf } from './engine/group.js';
 import { cheered, groupSheet, heard, hush, leadNote, shout } from './screens/coach.js';
@@ -144,7 +143,7 @@ net.on('room', () => {
   if (rejoined) { rejoined = false; app.session?.resend(); }
   const riding = r.phase === 'ride';
   if (riding && !app.session && (was?.ride !== r.ride || was?.phase !== 'ride') && sameRoute(r)) {
-    start(false, r.plan, unpack(net.route));
+    start(false, r.plan, net.road(r.plan));
   } else if (!riding && app.session && !app.session.solo) {
     note(T('De rit is gestopt.', 'The ride has ended.'));
     finish();
@@ -163,7 +162,7 @@ net.on('room', () => {
 const sameRoute = r => !r.routeV || r.routeV === net.routeV;
 net.on('route', () => {
   if (!net.mate && net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) {
-    start(false, net.room.plan, unpack(net.route));
+    start(false, net.room.plan, net.road());
     was = { ride: net.room.ride, phase: 'ride' };
   }
   shown?.refresh?.();

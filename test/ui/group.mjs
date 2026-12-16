@@ -361,7 +361,15 @@ try {
   for (const r of all) await r.page.getByRole('button', { name: 'Terug' }).click();
   await peek(s.page, "(app, net) => { const { finish, ...plan } = net.room.plan; net.send({ t: 'plan', plan }); }");
   await until('no line', () => peek(a.page, '(app, net) => !net.room.plan.finish'));
+  // The open road, chosen after a route: the route stays in the room, and
+  // nobody rides it.
+  await s.page.getByRole('button', { name: /Wijzig/ }).first().click();
+  await s.page.getByRole('dialog', { name: 'Kies een route' }).getByRole('radio', { name: 'Eigen' }).click();
+  await s.page.getByRole('button', { name: /^Open weg/ }).click();
+  await until('the open road', () => peek(a.page, "(app, net) => net.room.plan.route === 'open' && !!net.route"));
   await s.page.getByRole('button', { name: /Start de rit/ }).click();
+  for (const r of all) await until(`${r.name} on the open road`, () => peek(r.page, '(app) => !!app.session && app.session.route === null'), 15000);
+  console.log('ok  the open road after a route: nobody rides the route');
   // Long enough to be kept, and past what the start says (who leads).
   for (const r of all) await until('on the road again', () => peek(r.page, '(app) => app.session?.rec.samples.length > 34'), 60000);
 
