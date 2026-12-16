@@ -143,7 +143,7 @@ try {
   assert.ok(asked.length > 0 && asked.every(u => new URL(u).searchParams.get('access_token') === 'MLY|1234567890|0123456789abcdef0123456789abcdef'), 'with my token');
   assert.equal(await c.page.locator('.by').textContent(), 'tester / Mapillary, CC BY-SA');
   // Beyond the photos: the 3D world, once it is built.
-  await peek(c.page, app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: 1500, speed: 0 }); });
+  await peek(c.page, app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: 1500, v: 0 }); });
   await until('no photo', () => c.page.evaluate(() => !document.querySelector('.ride').classList.contains('photos')), 10000);
   await until('the 3D world', () => c.page.evaluate(() => { const w = document.querySelector('canvas.world3d'); return !!w && !w.hidden && getComputedStyle(w).visibility === 'visible'; }), 60000);
   console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond');

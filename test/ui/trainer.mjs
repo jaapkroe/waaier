@@ -171,7 +171,7 @@ try {
   await kw.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await kw.page.getByRole('button', { name: 'Start', exact: true }).click();
   await kw.page.locator('.course').waitFor();
-  await peek(kw.page, 'app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: 1500, speed: 0 }); }');
+  await peek(kw.page, 'app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: 1500, v: 0 }); }');
   await kw.page.locator('.c-surface', { hasText: 'kasseien' }).waitFor({ timeout: 5000 });
   assert.deepEqual(kw.errors, []);
   await kw.ctx.close();

@@ -35,7 +35,7 @@ try {
   await peek(page, app => {
     const s = app.session;
     clearInterval(s.timer);
-    Object.assign(s.ride, { d: 150, speed: 0 });
+    Object.assign(s.ride, { d: 150, v: 0 });
     s.others = [{ id: 'bot0', d: 155, speed: 0, cadence: 80 }, { id: 'bot1', d: 110, speed: 0, cadence: 80 }];
   });
   const drawn = () => page.evaluate(() => {
@@ -64,7 +64,7 @@ try {
     assert.ok(far.me < near.me / 3, `the camera further back: I am ${far.me.toFixed(1)} px a metre, was ${near.me.toFixed(1)}`);
     assert.equal(far.behind, true, 'the one 40 m behind is in sight');
     // In a hairpin: who rides round it behind me too, and I.
-    const at = d => peek(page, `app => { const s = app.session; Object.assign(s.ride, { d: ${d}, speed: 0 }); s.others = [{ id: 'bot0', d: ${d + 5}, speed: 0, cadence: 80 }, { id: 'bot1', d: ${d - 8}, speed: 0, cadence: 80 }]; }`);
+    const at = d => peek(page, `app => { const s = app.session; Object.assign(s.ride, { d: ${d}, v: 0 }); s.others = [{ id: 'bot0', d: ${d + 5}, speed: 0, cadence: 80 }, { id: 'bot1', d: ${d - 8}, speed: 0, cadence: 80 }]; }`);
     await at(2050);
     await sleep(3500);
     const round = await page.evaluate(() => {
@@ -106,7 +106,7 @@ try {
   await until('the 3D world, on its side', () => q.page.evaluate(() => !!document.querySelector('canvas.world3d') && !document.querySelector('.loading')
     && !!document.querySelector('canvas.world').riders), 60000);
   for (const d of [2050, 2320]) {
-    await peek(q.page, `app => { const s = app.session; clearInterval(s.timer); Object.assign(s.ride, { d: ${d}, speed: 0 }); s.last = performance.now();
+    await peek(q.page, `app => { const s = app.session; clearInterval(s.timer); Object.assign(s.ride, { d: ${d}, v: 0 }); s.last = performance.now();
       s.others = [5, -8, -15, -25, -40].map((x, i) => ({ id: 'bot' + i, d: ${d} + x, speed: 0, cadence: 80, power: 200 })); }`);
     await sleep(4500);
     const hid = await q.page.evaluate(() => (document.querySelector('canvas.world').riders || []).filter(x => {
