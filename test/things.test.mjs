@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Pen, area, earcut, house, thing, along } from '../web/js/engine/things.js';
+import { country, region } from '../web/js/engine/looks.js';
 
 // A mesh that keeps what is drawn in it: [x, y, z] per vertex, triangles.
 function meshes() {
@@ -11,7 +12,7 @@ function meshes() {
   };
   return { all, pen };
 }
-const ctxAt = (detail, more = {}) => { const m = meshes(); return { m, ctx: { pen: m.pen, detail, style: 'nl', glass: detail ? 220 : 0, fine: detail ? 120 : 0, furniture: detail ? 150 : 0, terrace: () => true, ...more } }; };
+const ctxAt = (detail, more = {}) => { const m = meshes(); return { m, ctx: { pen: m.pen, detail, region: region('nl'), land: country('NL'), glass: detail ? 220 : 0, fine: detail ? 120 : 0, furniture: detail ? 150 : 0, terrace: () => true, ...more } }; };
 const top = mesh => Math.max(...mesh.v.map(v => v[2]));
 
 test('a ring is cut into triangles that fill it, also one with a corner inward', () => {

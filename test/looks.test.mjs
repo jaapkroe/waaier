@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { LANDS, REGIONS, country, region } from '../web/js/engine/looks.js';
+import { CLASSES } from '../web/js/engine/scenery.js';
+import { form } from '../web/js/engine/things.js';
+
+const ROUTES = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
+// A packed world's header (pack.py): its region (style) and country (land).
+const head = id => {
+  const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
+  return JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + b.readUInt32LE(0))));
+};
+
+const colour = c => typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c);
+const colours = l => Array.isArray(l) && l.length > 0 && l.every(colour);
+const TREES = new Set(['broad', 'pine', 'fir', 'poplar', 'birch', 'willow', 'fruit', 'bush']);
+const mix = m => m && Object.keys(m).length > 0 && Object.entries(m).every(([k, v]) => TREES.has(k) && v > 0) && Math.abs(Object.values(m).reduce((a, b) => a + b) - 1) < 1e-9;
+// What each field of a region may hold; a field not here is one no code reads.
+const REGION = {
+  walls: colours, roofs: colours, road: colour, path: colour, verge: colour, cobble: colour, gravel: colour, hill: v => typeof v === 'boolean',
+  floors: l => Array.isArray(l) && l.length > 0 && l.every(f => Number.isInteger(f) && f >= 1 && f <= 4),
+  shapes: l => Array.isArray(l) && l.length > 0 && l.every(s => ['gabled', 'hipped', 'flat', 'skillion', 'pyramidal'].includes(s)),
+  pitch: v => v >= 10 && v <= 50, eaves: v => v >= 0.2 && v <= 1.2, upper: v => v === null || colours(v),
+  frame: colour, doors: colours, shutters: v => v === null || colours(v), balcony: v => v === null || colour(v), timber: v => v === null || colour(v),
+  brickFarms: v => typeof v === 'boolean', solar: v => v >= 0 && v <= 1, wall: v => v === 'brick' || colour(v), fence: colour,
+  church: v => v === null || ((v.wall === 'brick' || colour(v.wall)) && colour(v.roof) && v.spire >= 0 && v.spire <= 1 && v.copper >= 0 && v.copper <= 1),
+  ground: g => Object.entries(g).every(([k, [a, b, n]]) => CLASSES.includes(k) && colour(a) && colour(b) && n >= 0 && n <= 1),
+  leaf: l => Object.entries(l).every(([k, v]) => TREES.has(k) && colours(v)),
+  trees: t => mix(t.rest) && mix(t.map) && Object.entries(t).every(([k, v]) => (k === 'high' ? v[0] > 0 && mix(v[1]) : mix(v)))
+    && Object.keys(t).every(k => ['forest', 'heath', 'scrub', 'wet', 'orchard', 'open', 'rest', 'map', 'high'].includes(k)),
+  pollards: v => typeof v === 'boolean',
+};
+const LAND = {
+  mid: m => colour(m.c) && (m.dash === undefined || (m.dash[0] > 0 && m.dash[1] > m.dash[0])) && (m.double === undefined || m.double === true),
+  edge: colour, rail: v => v === 'wall' || colour(v), posts: v => v === null || (colour(v[0]) && colour(v[1]) && v[2] > 0.5 && v[2] <= 2.5),
+  lamp: v => v === 'arm' || v === 'lantern', sign: v => v.slice(0, 3).every(colour) && (v.length === 3 || v[3] === true),
+  kerb: v => v === null || colours(v), wires: v => v === null || colour(v), masts: v => typeof v === 'boolean', stop: colour, left: v => typeof v === 'boolean',
+};
+
+// Every route's world names a region and a country the tables have, the
+// country its own (routes.json); every field of every entry holds what the
+// code that reads it takes, and none is there that no code reads.
+test('every route has its region and country in the tables, and every field is one the code reads, valid', () => {
+  for (const r of ROUTES) {
+    const h = head(r.id);
+    assert.ok(REGIONS[h.style], `${r.id}: region ${h.style}`);
+    assert.ok(LANDS[r.land], `${r.id}: country ${r.land}`);
+    assert.equal(h.land, r.land, `${r.id}: the world's country`);
+  }
+  for (const [name, R] of Object.entries(REGIONS)) {
+    assert.deepEqual(Object.keys(R).sort(), Object.keys(REGION).sort(), name);
+    for (const [k, ok] of Object.entries(REGION)) assert.ok(ok(R[k]), `${name}.${k}: ${JSON.stringify(R[k])}`);
+  }
+  for (const [name, C] of Object.entries(LANDS)) {
+    assert.deepEqual(Object.keys(C).sort(), Object.keys(LAND).sort(), name);
+    for (const [k, ok] of Object.entries(LAND)) assert.ok(ok(C[k]), `${name}.${k}: ${JSON.stringify(C[k])}`);
+  }
+  assert.ok(country('JP').left && country('ZA').left && !country('FR').left && !country('').left, 'who keeps left');
+  assert.equal(region('nowhere'), REGIONS.nl);
+});
+
+// A house the map knows nothing of (no height, no floors, no roof) is built
+// as its region builds: in Kigali mostly of one floor under a hipped roof;
+// in the Netherlands of two under a gabled one. A measured height and a
+// mapped roof stay.
+test('a house the map says little of takes its region\'s floors and roofs', () => {
+  const houses = Array.from({ length: 400 }, (_, i) => ({ len: 10, wid: 7, ht: 6.5, roof: '', kind: '', more: {}, seed: i * 1.37 + 0.11 }));
+  const share = (R, fn) => houses.filter(h => fn(form(R, h))).length / houses.length;
+  const low = ({ ht }) => ht < 4.5, hipped = ({ roof }) => roof === 'hipped';
+  assert.ok(share(region('rwanda'), low) > 0.7, `Kigali: one floor ${share(region('rwanda'), low)}`);
+  assert.ok(share(region('rwanda'), hipped) > 0.5, `Kigali: hipped ${share(region('rwanda'), hipped)}`);
+  assert.equal(share(region('nl'), low), 0, 'the Netherlands: two floors');
+  assert.ok(share(region('nl'), ({ roof }) => roof === 'gabled') > 0.6);
+  assert.deepEqual(form(region('rwanda'), { ...houses[0], ht: 9, roof: 'gabled', more: { h: 1 } }), { roof: 'gabled', ht: 9 });
+  assert.equal(form(region('rwanda'), { ...houses[0], len: 30, wid: 20 }).roof, 'flat', 'a big roof the map does not give: flat');
+});

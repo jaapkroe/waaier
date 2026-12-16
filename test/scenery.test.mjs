@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
+import { LANDS, REGIONS } from '../web/js/engine/looks.js';
 import { ROADS } from './roads.mjs';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
@@ -69,12 +70,6 @@ function* triangles(s, kind) {
 }
 
 // What holds in every world, each checked on its own route.
-const STYLES = {
-  alpe: 'alps', ballon: 'vosges', cauberg: 'marl', zeeland: 'coast', kwaremont: 'flemish', arenberg: 'flemish', huy: 'meuse', ventoux: 'med',
-  angliru: 'med', calobra: 'med', strade: 'med', stelvio: 'tyrol', furka: 'tyrol', schauinsland: 'tyrol', vrsic: 'tyrol', bled: 'tyrol',
-  glockner: 'tyrol', kitzhorn: 'tyrol', lavaux: 'vosges', mosel: 'mosel', patios: 'tropic', chinesa: 'tropic', kigali: 'tropic', chapman: 'med',
-  azami: 'japan', japancup: 'japan', willunga: 'dry', crown: 'dry', hawkhill: 'dry', montroyal: 'america',
-};
 const CLIMBS = ['ventoux', 'angliru', 'calobra', 'stelvio', 'furka', 'schauinsland', 'vrsic', 'glockner', 'kitzhorn', 'patios', 'chinesa', 'azami', 'crown'];
 const SIGNS = { alpe: 'bends km', ballon: 'km', ...Object.fromEntries(CLIMBS.map(id => [id, 'km'])) };
 
@@ -190,11 +185,11 @@ test('the Alpe world: under its route, in blocks, cut to the road, no house on i
 });
 
 for (const id of IDS.filter(id => id !== 'alpe')) {
-  test(`the world of ${id}: its style and signs, under its route, in blocks, cut to the road, no house on it`, () => {
+  test(`the world of ${id}: its region, country and signs, under its route, in blocks, cut to the road, no house on it`, () => {
     const w = load(id), s = S.build(w.world, w.route);
-    assert.equal(w.world.style, STYLES[id] || 'nl');
-    // Its town signs as the country has them: the world knows its country (those packed since).
-    if (w.world.land) assert.equal(w.world.land, ROUTES.find(r => r.id === id).land, id);
+    // How it looks, as its region and its country have it (looks.js).
+    assert.ok(REGIONS[w.world.style], `${id}: ${w.world.style}`);
+    assert.equal(w.world.land, ROUTES.find(r => r.id === id).land, id);
     // The riders keep to the side of the road their country drives on, the
     // world as the ride screen (which reads routes.json) does; I ride, and
     // the camera with me, on that side of the middle of the road.
@@ -362,7 +357,10 @@ test('the signs of a climb stand on its verge, not on the wall beyond it', () =>
 // other, as before. A hairpin's board stays where it is seen.
 test('where the country drives on the left, the riders keep left and their signs stand there', () => {
   assert.ok(keepsLeft('JP') && keepsLeft('ZA') && !keepsLeft('FR') && !keepsLeft(''));
-  const right = alpeBuilt(), left = S.build({ ...alpe.world, land: 'JP' }, alpe.route), place = S.placer(alpe.route, right.lat0, right.lon0);
+  // A country as France, but keeping left: all else as it was.
+  LANDS.XL = { ...LANDS.FR, left: true };
+  const right = alpeBuilt(), left = S.build({ ...alpe.world, land: 'XL' }, alpe.route), place = S.placer(alpe.route, right.lat0, right.lon0);
+  delete LANDS.XL;
   assert.ok(right.pos.length === left.pos.length && right.pos.every((v, i) => v === left.pos[i]), 'the road and the world as they were');
   assert.ok(right.lane > 1, `${right.lane} m right`);
   for (const i of [-1, 0, 1, 2, 3]) for (const passing of [false, true]) {
@@ -394,11 +392,13 @@ test('where the country drives on the left, the riders keep left and their signs
   assert.ok(km.moved > 0 && km.right[0] > km.right[1] && km.left[0] > km.left[1], `km posts on the riders' side, and elsewhere: ${JSON.stringify(km)}`);
 });
 
-// Where the land falls away beside a pass road: a low stone wall in the
-// Alps, a steel guard rail where the roads have them (here the tropics),
-// and nothing beside a lane over the meadows. The line down the middle is
-// white, and yellow in the tropics.
-test('beside a pass road a stone wall or the guard rail of its place, none by a lane; the line down the middle of its colour', () => {
+// Where the land falls away beside a pass road: a low stone wall in France,
+// a steel guard rail where the country has them (Colombia), and nothing
+// beside a lane over the meadows. The lines as the country paints them:
+// white in France; a yellow one down the middle in Colombia; two in the US
+// (as many triangles as the edge lines, two strips each); in South Africa
+// the edge lines yellow, the dashes down the middle white.
+test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', () => {
   const colours = (s, kind) => {
     const out = new Map();
     for (const [, n] of triangles(s, kind)) { const c = [0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join(); out.set(c, (out.get(c) || 0) + 1); }
@@ -408,9 +408,14 @@ test('beside a pass road a stone wall or the guard rail of its place, none by a 
   const stone = s => (s.get(rgb('#a9a398')) || 0) + (s.get(rgb('#b3ada1')) || 0), rail = s => s.get(rgb('#a3aaae')) || 0;
   const alps = colours(alpeBuilt(), 'road');
   assert.ok(stone(alps) > 500 && !rail(alps), `the Alpe: stone walls (${stone(alps)}), no rail`);
-  const tropic = S.build({ ...alpe.world, style: 'tropic' }, alpe.route), t = colours(tropic, 'road');
-  assert.ok(rail(t) > 500 && !stone(t), `in the tropics a guard rail (${rail(t)}), no stone wall`);
-  assert.ok(colours(tropic, 'mark').get(rgb('#e5b532', sun)) > 100 && !colours(alpeBuilt(), 'mark').get(rgb('#e5b532', sun)), 'yellow down the middle in the tropics only');
+  const co = S.build({ ...alpe.world, land: 'CO' }, alpe.route), t = colours(co, 'road');
+  assert.ok(rail(t) > 500 && !stone(t), `in Colombia a guard rail (${rail(t)}), no stone wall`);
+  const yellow = s => colours(s, 'mark').get(rgb('#e5b532', sun)) || 0, white = s => colours(s, 'mark').get(rgb('#ffffff', sun)) || 0;
+  assert.ok(yellow(co) > 100 && !yellow(alpeBuilt()), 'yellow down the middle in Colombia, not in France');
+  const us = S.build({ ...alpe.world, land: 'US' }, alpe.route);
+  assert.ok(yellow(us) > 0.9 * white(us), `two yellow lines down the middle in the US: ${yellow(us)} triangles, the edges ${white(us)}`);
+  const za = S.build({ ...alpe.world, land: 'ZA' }, alpe.route);
+  assert.ok(yellow(za) > 2 * white(za) && white(za) > 100, `in South Africa yellow edges (${yellow(za)}), white dashes (${white(za)})`);
   const kitz = load('kitzhorn'), k = colours(S.build(kitz.world, kitz.route), 'road');
   assert.ok(stone(k) < 20, `hardly a wall by the lane up the Kitzbüheler Horn: ${stone(k)}`);
 });

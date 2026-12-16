@@ -1,6 +1,7 @@
 // Where a route lies, for the route choice: its country (routes.json's
 // "land", ISO 3166-1 alpha-2) and the part of the world that is in; and
 // which side of the road one keeps there. No DOM.
+import { country } from './looks.js';
 
 // The parts of the world, in the order shown; the two Americas are one.
 export const PARTS = ['europe', 'africa', 'asia', 'america', 'oceania'];
@@ -17,11 +18,10 @@ const PART = new Map(Object.entries(IN).flatMap(([p, list]) => list.split(' ').m
 // The part of the world of a country; one not known counts as Europe's.
 export const partOf = land => PART.get(land) || 'europe';
 
-// The countries of our routes that drive on the left; a new route in
-// another such country adds it here. There the riders keep left, and the
-// posts and signs for them stand there (docs/world3d.md, "Drawing it").
-const LEFT = new Set(['AU', 'JP', 'NZ', 'ZA']);
-export const keepsLeft = land => LEFT.has(land);
+// Whether one keeps left in a country (looks.js's LANDS): there the riders
+// keep left, and the posts and signs for them stand there (docs/world3d.md,
+// "Drawing it").
+export const keepsLeft = land => country(land).left;
 
 // The country of a route (routes.json has one for each), else the Netherlands.
 export const landOf = r => (typeof r?.land === 'string' && /^[A-Z]{2}$/.test(r.land) ? r.land : 'NL');
