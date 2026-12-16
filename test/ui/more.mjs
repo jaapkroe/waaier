@@ -51,7 +51,9 @@ try {
     const p = s.profile();
     return [p.ftp, p.est, p.maxhr, p.lthr, s.myFtp(), s.myMaxHr()];
   }), [200, true, 0, 0, 200, 180]);
-  await a.page.getByText('Een groep ziet je FTP; een geschatte is afgerond op 25 W.', { exact: false }).waitFor();
+  // Under the weight, the weight: it stays here.
+  const kg = a.page.locator('.field', { has: a.page.getByRole('button', { name: /^Gewicht \d/ }) });
+  assert.equal(await kg.locator('small').first().innerText(), 'Blijft op je toestel: een groep hoort hem niet.');
   assert.equal(await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false');
   // A word explained where it stands, with a ?: the FTP; from there all the
   // words, each to tap, and not the list again from one of them.
@@ -67,7 +69,11 @@ try {
   assert.equal(await a.page.locator('dialog[open]').count(), 1, 'back on the first questions');
   // No street photos asked for here: they are a choice of the picture, with the route.
   assert.equal(await a.page.getByRole('switch', { name: /^Straatfoto’s/ }).count(), 0);
+  // Who knows their FTP types it: until then it is the guess still, and says so.
   await a.page.getByRole('radio', { name: /^Ik weet mijn FTP/ }).click();
+  assert.equal(await a.page.getByRole('radio', { name: /^Ik weet mijn FTP/ }).getAttribute('aria-checked'), 'true');
+  assert.match(await a.page.getByRole('button', { name: /^FTP \d/ }).innerText(), /^200 W\s+geschat$/);
+  assert.equal((await mine()).ftp, 0, 'not an FTP of one’s own');
   await a.page.getByRole('button', { name: 'FTP: meer' }).click();
   const m = await mine();
   assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr], [61, 'fit', 205, 40, 0]);
@@ -178,7 +184,8 @@ try {
   await s.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('the workout runs', () => peek(s.page, '(app) => app.session?.elapsed > 2'));
   // Next and back side by side, always: a skip taken back as if it never
-  // was; two taps on, two steps; back, later on, to the start of the step.
+  // was; two taps at once one step on, as a bike shakes, and a tap after
+  // it the next; back, later on, to the start of the step.
   const step = () => peek(s.page, '(app) => app.session.target().at.i');
   const nextStep = s.page.getByRole('button', { name: 'Volgende stap' });
   const stepBack = s.page.getByRole('button', { name: 'Stap terug' });
@@ -187,7 +194,10 @@ try {
   assert.equal(await nextStep.count(), 1, 'next stays where it was');
   await stepBack.click();
   await until('undone', () => peek(s.page, '(app) => app.session.target().at.i === 0 && app.session.elapsed < 30'));
-  await nextStep.click();
+  await nextStep.evaluate(x => { x.click(); x.click(); }); // at once, whatever the machine's load
+  await until('one step on', async () => (await step()) === 1);
+  await sleep(1000);
+  assert.equal(await step(), 1, 'not two');
   await nextStep.click();
   await until('two steps on', async () => (await step()) === 2);
   await sleep(6500);
@@ -198,7 +208,7 @@ try {
   await until('it waits for the legs', () => peek(s.page, '(app) => !app.session.clock.run'));
   await demo(s.page);
   await until('and goes on', () => peek(s.page, '(app) => app.session.clock.run'));
-  console.log('ok  alone: next and back side by side, an undone skip, two steps on, back to the start, and the workout waits while nobody pedals');
+  console.log('ok  alone: next and back side by side, an undone skip, two taps at once one step on, back to the start, and the workout waits while nobody pedals');
   // In the rest after the first of three: what comes in watts, the time to
   // go, the count of those done, my average of the step, and what I rode
   // over the bars.
@@ -321,10 +331,13 @@ try {
   await t.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await t.page.getByRole('radio', { name: 'Training' }).click();
   await t.page.locator('dialog button.pick').first().click();
+  // One length, in the list and on the bike: as long as it lasts at the FTP.
+  assert.match(await t.page.getByRole('button', { name: /^FTP-test \(ramp\)/ }).innerText(), /Zo’n 25 minuten: elke minuut zwaarder/);
   await t.page.getByRole('button', { name: /^FTP-test \(ramp\)/ }).click();
   await t.page.getByText('Niet als je ziek bent.').waitFor();
   await t.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('the test runs', () => peek(t.page, '(app) => app.session?.elapsed > 2 && app.session.test'));
+  await until('some 25 minutes to go', async () => /\snog 24:[45]\d$/.test(await t.page.locator('.then').innerText()));
   assert.equal(await t.page.getByRole('group', { name: 'Niveau voor iedereen' }).count(), 0, 'no level in a test');
   // Skipped, and taken back: as if nothing happened. Then skipped for good.
   const off = () => peek(t.page, '(app) => app.session.testOff');
@@ -336,9 +349,13 @@ try {
   await t.page.getByRole('button', { name: 'Stap terug' }).waitFor({ timeout: 3000 });
   const enough = t.page.getByRole('button', { name: 'Ik kan niet meer' });
   await enough.waitFor({ timeout: 10000 });
+  // Past where it ends at the FTP, in the 16th stair: no time to go, it is up to you.
+  await t.page.evaluate(async () => { const { app } = await import('/js/main.js'); const W = await import('/js/engine/workout.js'); app.session.op('seek', W.startOf(app.session.workout, 16)); });
+  await until('no time to go', async () => /^daarna 1:00 op \d+ W$/.test(await t.page.locator('.then').innerText()));
   await sleep(31000); // a ride is kept from 30 seconds on
   await enough.click();
   await until('cooling down', () => peek(t.page, '(app) => app.session.target().at.i === app.session.workout.steps.length - 1'));
+  await until('the cool-down to go', async () => /^laatste stap\s+nog 4:[45]\d$/.test(await t.page.locator('.then').innerText()));
   await t.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await t.page.getByRole('button', { name: /Stop en bewaar/ }).click();
   await t.page.getByText('Geen FTP uit deze test.').waitFor();
@@ -508,7 +525,7 @@ try {
   assert.match(await planned.innerText(), /^Basis, week 1 van 6: training 2 van 3\s+Rustig samen/);
   await planned.locator('button.pick').click();
   await pl.page.locator('dialog[aria-label="Trainingen"]').waitFor({ state: 'detached' });
-  await pl.page.getByText('Een half uur rustig doortrappen', { exact: false }).waitFor();
+  await pl.page.getByText('Veertig minuten rustig doortrappen', { exact: false }).waitFor();
   assert.equal(await pl.page.getByRole('button', { name: 'Helling: meer' }).count(), 0, 'a workout on ERG feels no slope');
   await pl.page.getByRole('radio', { name: 'Route rijden' }).click();
   await pl.page.getByText('100% is de echte helling, 50% half zo steil: 8% voelt dan als 4%.', { exact: false }).waitFor();

@@ -8,7 +8,7 @@ import { grouped, landOf, partOf } from '../engine/lands.js';
 import { build, pack, parseGpx, unpack } from '../engine/route.js';
 import { SCHEDULES, next } from '../engine/schedule.js';
 import { fromFile, needsFtp } from '../engine/workfile.js';
-import { WORKOUTS, length, load, watts } from '../engine/workout.js';
+import { WORKOUTS, length, load, remaining, watts } from '../engine/workout.js';
 import * as icu from '../intervals.js';
 import { changeMe, leaveRoom } from '../main.js';
 import { net } from '../net.js';
@@ -56,7 +56,7 @@ function planBoard(app, ctx) {
       // Keep together: on at first in a group's workout, off on a route.
       mode => set({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(suggested()) : undefined, together: mode === 'workout' && !solo }))
       : h('h2', {}, train ? T('Training', 'Workout') : T('Route rijden', 'Ride a route')),
-    train && w && pick(w.name, w.test ? untilDone() : T(`${fmt.time(length(w))}, voor jou tot ${most} W`,
+    train && w && pick(w.name, w.test ? untilDone(w) : T(`${fmt.time(length(w))}, voor jou tot ${most} W`,
       `${fmt.time(length(w))}, up to ${most} W for you`) + guess, bars(w, { small: true }),
       () => workoutSheet(app, x => set({ ...plan, workout: x })), aboutOf(w)),
     train && w?.test && testInfo(solo),
@@ -142,8 +142,12 @@ const plain = w => ({ name: nameOf(w), steps: w.steps, ...(w.id ? { id: w.id } :
 const ours = id => WORKOUTS.find(w => w.id === id);
 const suggested = () => ours(next(store.get('schedule'))?.id) || ours('sweet');
 const top = w => Math.max(...w.steps.map(s => (Array.isArray(s.p) ? Math.max(...s.p) : s.p)));
-// A ramp test has no end of its own: you ride until you cannot go on.
-const untilDone = () => T('Zo’n 25 minuten: elke minuut zwaarder, tot je niet meer kunt', 'About 25 minutes: harder every minute, until you cannot go on');
+// A ramp test has no end of its own: you ride until you cannot go on. How
+// long that is for the FTP it is ridden by, as on the bike.
+const untilDone = w => {
+  const min = Math.round(remaining(w, 0) / 60);
+  return T(`Zo’n ${min} minuten: elke minuut zwaarder, tot je niet meer kunt`, `About ${min} minutes: harder every minute, until you cannot go on`);
+};
 
 // Before the FTP test: what happens, and when not to. In a group the clock
 // is the coach's: who is done stops their own ride.
@@ -155,7 +159,8 @@ function testInfo(solo) {
         'When you can no longer keep your pedals turning briskly, tap ‘I cannot go on’ and spin easy. ')
         : T('Lukt het niet meer om je pedalen vlot rond te krijgen, tik dan op Stop en bewaar je rit. ',
           'When you can no longer keep your pedals turning briskly, tap Stop and save your ride. '),
-      T('Je FTP is 75% van je beste minuut.', 'Your FTP is 75% of your best minute.')),
+      T('Je FTP is 75% van je beste minuut op de trappen: harder dan ze vragen telt niet mee.',
+        'Your FTP is 75% of your best minute on the stairs: harder than they ask does not count.')),
     h('p', {}, h('b', {}, T('Niet als je ziek bent. ', 'Not when you are ill. ')),
       T('Heb je hartklachten, vraag dan eerst je arts. Stop meteen bij duizeligheid, pijn op de borst of als je je niet goed voelt.',
       'With heart trouble, ask your doctor first. Stop at once if you feel dizzy, have chest pain or feel unwell.')));
@@ -217,7 +222,7 @@ export function workoutSheet(app, done) {
     // Its name, how long and hard, the picture; under it what it is for.
     const row = (w, label, edit) => h('div', { class: 'list-row' },
       h('button', { type: 'button', class: 'pick', onclick: () => pick(w) },
-        h('span', { class: 'grow' }, h('b', {}, nameOf(w)), h('small', {}, w.test ? untilDone() : `${fmt.time(length(w))}, ${load(w)} TSS`)),
+        h('span', { class: 'grow' }, h('b', {}, nameOf(w)), h('small', {}, w.test ? untilDone(w) : `${fmt.time(length(w))}, ${load(w)} TSS`)),
         bars(w, { small: true }), w.about && h('small', { class: 'about' }, aboutOf(w))),
       btn(label, edit, { ic: 'edit', bare: true, cls: 'quiet' }));
     const made = w => { keep(w); pick(w); };

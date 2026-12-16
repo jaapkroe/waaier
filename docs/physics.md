@@ -343,7 +343,9 @@ trainer's resistance.
   has 5, 30/15s 20; Rustig samen and the ramp test none. The count shows
   the one under way (2/5), or in the rest after it those done (2/5 klaar).
 - **Next**: the next step in your own watts, as the level makes them, and
-  the time of the whole workout still to go.
+  the time of the whole workout still to go. A ramp test goes on until you
+  cannot: its time is as long as it lasts at the FTP it is ridden by (*The
+  ramp test*), and past that none until the cool-down.
 - **Your average** of the step under way: the mean power since it began,
   shown from 3 s on. In an interval of several steps (over and under) it is
   of the whole interval, from its first step.
@@ -411,11 +413,19 @@ VAM is the height gained over the last minute of riding, per hour.
 ## The ramp test
 
 5 minutes at 45%, then a minute at 50% of FTP and 6% more every minute, up to
-296%, so a guess far too low still finds your end. Alone, legs under 50 rpm
-for 3 s end it from the fourth stair on, ‘I cannot go on’ on any: the cool-down.
-In a group the clock is the coach's; who is done stops.
+296%, so a guess far too low still finds your end. At the FTP it is ridden
+by, that end is where the minute before it is the best minute of that FTP
+(4/3 of it, below): 14.9 stairs, some 25 minutes with the warm-up and the
+5 minutes of cool-down, as the list and the bike say. Alone, legs under
+50 rpm for 3 s end it from the fourth stair on, ‘I cannot go on’ on any: the
+cool-down. In a group the clock is the coach's; who is done stops.
 
-    FTP = 0.75 · the best minute
+    FTP = 0.75 · the best minute on the stairs
+
+each minute counted for no more than its stairs asked (their targets in
+watts, as ERG holds you to them; a second paused asks nothing). Without ERG
+a minute harder than the stairs counts as the stairs: the test is how far up
+them you got, not one minute all out on the fifth.
 
 It gives no FTP, and says why, when stairs or the warm-up were skipped, the
 level was not 100% on the stairs, a heart rate ceiling held the watts back,
@@ -426,7 +436,7 @@ up. Set back to 10 s or less after where a skip began (the undo), or before
 it, that skip is ridden after all; each skip counts on its own. Equal effort changes the speed only, not the watts:
 it does not count. An own version keeps its result while its stairs stay as
 they are (10 or more in a row); changed, it says so. Ridden to the last
-stair, the FTP is at least that. Taken, the best minute is kept too, as MAP.
+stair, the FTP is at least that. Taken, that best minute is kept too, as MAP.
 
 ## Heart rate
 
@@ -458,7 +468,10 @@ and, in a workout, the target and the step.
 
 - **NP** (normalized power, Coggan): the fourth-power mean of the 30 s rolling
   average. **IF** = NP / FTP. **TSS** = seconds · NP² / (FTP² · 36): an hour
-  at FTP is 100. Of the FTP ridden with; a guess is said to be one.
+  at FTP is 100. Of the FTP ridden with; a guess is said to be one. A ramp
+  test whose FTP you take counts with that one from then on, its zones too:
+  it measured the FTP of that day, and a guess it was ridden by would make
+  its load far more or less than it was.
 - **Zones**: the seconds in each power zone, and in each heart rate zone
   (above), of the maximum or threshold heart rate known when riding.
 
@@ -480,12 +493,12 @@ and, in a workout, the target and the step.
   (paused, or alone when you stop pedalling) count for no interval. On
   target within max(8 W, 5%), as on the bike. All you have has no target.
 - **An FTP to take**: after a ramp test ridden as one, 0.75 · the best minute
-  (*The ramp test*); a test that gives none gives none here either. After any
-  other ride, 0.95 · the best 20 minutes, when that is more than the FTP it
-  was ridden with: a ride can show you are stronger, not that you are
-  weaker. Either is offered to take only by the newest ride, while the FTP
-  is still the one it was ridden with; an older ride says what it showed
-  then.
+  on its stairs (*The ramp test*); a test that gives none gives none here
+  either. After any other ride, 0.95 · the best 20 minutes, when that is
+  more than the FTP it was ridden with: a ride can show you are stronger,
+  not that you are weaker. Either is offered to take only by the newest
+  ride, while the FTP is still the one it was ridden with; an older ride
+  says what it showed then.
 - **How it felt**: 1 to 10, as Borg's CR10 for a whole session (RPE), kept
   with the ride.
 - **By week** (from Monday) **and by month**, on the device's clock: time,
@@ -498,7 +511,7 @@ and, in a workout, the target and the step.
   with the TSS of that day's rides (0 on a day without), at the end of the
   day. Shown for the last 12 weeks, or since the first ride when that is
   less than two weeks ago.
-- **FTP over time**: the FTP each ride was ridden with, where it changed,
+- **FTP over time**: the FTP each ride counts with, where it changed,
   and the one now.
 - **The road**: the points of the ride on the map, north up, and its height
   over the distance ridden. On the map's tiles (docs/server.md) a point

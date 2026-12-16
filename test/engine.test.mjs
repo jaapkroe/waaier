@@ -624,6 +624,30 @@ test('the ramp test goes on until you stop, and counts only as ridden', () => {
   assert.ok(!W.isTest(W.WORKOUTS.find(x => x.id === 'sweet')));
 });
 
+// One length of a ramp test, in the list and on the bike: as long as it
+// lasts for the FTP it is ridden by, until the minute before is that FTP's
+// best minute; past that it is up to you. The list said 25 minutes, the
+// bike 51:57, all 42 stairs.
+test('a ramp test lasts as long as it does at its FTP, and past that until you stop', () => {
+  const ramp = W.WORKOUTS.find(x => x.id === 'ramp');
+  const cool = W.length(ramp) - W.afterStairs(ramp);
+  const end = W.remaining(ramp, 0) - cool; // where the stairs end at the FTP
+  let sum = 0;
+  for (let t = Math.round(end) - 60; t < Math.round(end); t++) sum += W.at(ramp, t).p;
+  assert.ok(Math.abs(W.rampFtp(1000 * sum / 60) - 1000) <= 2, `the minute before is the best minute of the FTP: ${sum / 60}`);
+  assert.equal(W.at(ramp, end).i, 15, 'in the 15th stair');
+  assert.equal(Math.round(W.remaining(ramp, 0) / 60), 25, 'some 25 minutes, warm-up and cool-down with it');
+  assert.equal(Math.round(W.remaining(ramp, 3)), 1490);
+  assert.equal(W.remaining(ramp, end + 1), null, 'stronger than the FTP: as long as you can');
+  assert.equal(W.remaining(ramp, W.afterStairs(ramp) + 10), cool - 10, 'the cool-down');
+  // An own version of ten stairs ends at its last.
+  const ten = { steps: [...ramp.steps.slice(0, 11), ramp.steps.at(-1)] };
+  assert.ok(W.isTest(ten));
+  assert.equal(W.remaining(ten, 0), W.length(ten));
+  const sweet = W.WORKOUTS.find(x => x.id === 'sweet');
+  assert.equal(W.remaining(sweet, 100), W.length(sweet) - 100);
+});
+
 test('a ramp test counts only as ridden: skips, an undo, a stall, level, heart rate, too short, the top', () => {
   const ramp = W.WORKOUTS.find(x => x.id === 'ramp');
   const a = W.startOf(ramp, 1); // the first stair
@@ -937,6 +961,23 @@ test('our workouts: each says what it is for; long rides, and openers', () => {
   assert.ok(W.load(by('long120')) > W.load(by('long90')));
   assert.equal(W.intervals(by('long90')).length, 0, 'steady: nothing to count');
   assert.equal(W.intervals(by('openers')).length, 6, 'three of a minute, three sprints');
+});
+
+// What a workout says of its length is its length: Rustig samen said half
+// an hour and lasted 40 minutes.
+test('a workout that says how long it is lasts that long', () => {
+  const said = [['Veertig minuten', 'Forty minutes', 40], ['Een half uur', 'Half an hour', 30], ['Anderhalf uur', 'An hour and a half', 90],
+    ['Twee uur', 'Two hours', 120]];
+  let n = 0;
+  for (const w of W.WORKOUTS) {
+    for (const [nl, en, min] of said) {
+      if (!w.about[0].startsWith(nl) && !w.about[1].startsWith(en)) continue;
+      n++;
+      assert.ok(w.about[0].startsWith(nl) && w.about[1].startsWith(en), `${w.id}: the same in both languages`);
+      assert.equal(W.length(w) / 60, min, w.id);
+    }
+  }
+  assert.equal(n, 3, 'Rustig samen and the two long rides');
 });
 
 test('training plans: the next one, and on after riding it', () => {
