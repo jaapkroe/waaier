@@ -524,7 +524,9 @@ a.btn { text-decoration: none; }
    none is out of sight (sideways, on a tablet, on a laptop). */
 .faces { grid-area: faces; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; padding: calc(6px + var(--t)) 8px 0; overflow-x: auto; scrollbar-width: none; }
 .faces:empty { display: none; }
-.tile { flex: none; display: flex; align-items: center; gap: 5px; height: 44px; min-width: 58px; max-width: 150px; padding: 0 8px 0 0; border-radius: 22px; background: var(--glass); border: 2px solid transparent; overflow: hidden; }
+/* A tile is as wide as its numbers, which are never cut off; a long name
+   is (with …). */
+.tile { flex: none; display: flex; align-items: center; gap: 5px; height: 44px; min-width: 58px; padding: 0 8px 0 0; border-radius: 22px; background: var(--glass); border: 2px solid transparent; overflow: hidden; }
 .tile.first { border-color: var(--lead); }
 .tile.away, .tile:has(.idle) { opacity: .6; }
 .tile.asked { opacity: 1; border-color: var(--lead); }
@@ -537,7 +539,7 @@ a.btn { text-decoration: none; }
 .shot .icon { position: absolute; right: 0; bottom: 0; width: 15px; height: 15px; padding: 2px; border-radius: 50%; background: var(--paper); color: var(--bad); }
 .cap { min-width: 0; overflow: hidden; line-height: 1.1; }
 .cap b { display: flex; align-items: center; gap: 3px; font-size: 13px; white-space: nowrap; }
-.cap b span { overflow: hidden; text-overflow: ellipsis; }
+.cap b span { max-width: 7em; overflow: hidden; text-overflow: ellipsis; }
 .cap em { font-size: 10px; padding: 1px 3px 0; }
 .cap .icon { width: 14px; height: 14px; flex: none; }
 .live { display: flex; gap: 5px; font-size: 12px; font-weight: 600; white-space: nowrap; min-height: 13px; }
@@ -721,7 +723,7 @@ button.metric { min-height: 44px; }
   .step span, .step .mode, .then, .rep { font-size: 18px; }
   .cap b { font-size: 15px; }
   .live { font-size: 14px; }
-  .tile { height: 52px; max-width: 170px; }
+  .tile { height: 52px; }
   .shot { width: 42px; height: 42px; }
   .controls .btn { min-height: 56px; min-width: 56px; font-size: 18px; }
   .controls .stepper output { min-width: 80px; font-size: 22px; }

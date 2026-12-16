@@ -367,6 +367,20 @@ try {
     || (/^(Sanne|Bram)\d+ s$/.test(t) && m < 8)).length === 2, 5000);
   assert.equal(await s.page.getByRole('button', { name: 'Extra doelen' }).count(), 0, 'no targets without a workout');
   await until('the yellow ring for who is in front', () => a.page.evaluate(n => document.querySelector('.tile.first')?.textContent.includes(n === 'Jaap' ? 'Jij' : n), name), 5000);
+  // A tile is as wide as its numbers: the heart rate whole beside more than
+  // 100% FTP, on the tablet as it lies and upright.
+  const cut = r => r.page.evaluate(() => [...document.querySelectorAll('.faces .tile')].filter(t => {
+    const x = t.querySelector('.cap');
+    return x && (x.scrollWidth > x.clientWidth + 1 || t.scrollWidth > t.clientWidth + 1);
+  }).map(t => t.querySelector('.live').textContent));
+  await until('over 100% on a tile', () => c.page.evaluate(() => [...document.querySelectorAll('.faces .live')].some(e => /^\d+ W1\d\d% FTP\d{3}$/.test(e.textContent))), 10000);
+  for (const [width, height] of [[1180, 820], [820, 1180]]) {
+    await c.page.setViewportSize({ width, height });
+    await sleep(600);
+    assert.deepEqual(await cut(c), [], `tiles cut off at ${width} × ${height}`);
+  }
+  await c.page.setViewportSize({ width: 1180, height: 820 });
+  console.log('ok  the tiles whole on the tablet, as it lies and upright: the share and the heart rate');
   // Bram reloads his page: back on the road, and as fast as he went, not
   // from a standstill; his trainer comes back after it (the demo, again).
   const was = await peek(c.page, '(app) => app.session.ride.v');
