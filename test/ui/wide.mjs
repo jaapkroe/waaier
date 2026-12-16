@@ -96,8 +96,10 @@ try {
   await r.ctx.close();
 
   // On its side (844 × 390), in 3D, round two hairpins of the Alpe with a
-  // group of six: I, the one ahead and those behind lie under nothing over
-  // the picture, the race then in one line, nor under the profile.
+  // group of six, in a wheel (41% out of the wind, the line over the road
+  // shows): I, the one ahead and those behind lie under nothing over the
+  // picture, the race then in one line, nor under the profile or that line.
+  // Out of the wheel the line goes, and the camera stays where it is.
   const q = await rider(b, 'Jaap', { ftp: 250 }, { width: 844, height: 390,
     set: { wide: true, solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
   await demo(q.page);
@@ -105,10 +107,13 @@ try {
   await q.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('the 3D world, on its side', () => q.page.evaluate(() => !!document.querySelector('canvas.world3d') && !document.querySelector('.loading')
     && !!document.querySelector('canvas.world').riders), 60000);
+  const line = () => q.page.locator('.shelter').evaluate(e => e.textContent);
+  const seen = () => q.page.evaluate(() => document.querySelector('canvas.world').riders.map(x => `${x.id} ${Math.round(x.x)},${Math.round(x.y)}`).join(' '));
   for (const d of [2050, 2320]) {
-    await peek(q.page, `app => { const s = app.session; clearInterval(s.timer); Object.assign(s.ride, { d: ${d}, v: 0 }); s.last = performance.now();
+    await peek(q.page, `app => { const s = app.session; clearInterval(s.timer); Object.assign(s.ride, { d: ${d}, v: 0, cf: 0.59 }); s.last = performance.now();
       s.others = [5, -8, -15, -25, -40].map((x, i) => ({ id: 'bot' + i, d: ${d} + x, speed: 0, cadence: 80, power: 200 })); }`);
     await sleep(4500);
+    assert.match(await line(), /^41% uit de wind/, `on its side in the hairpin at ${d}, the line over the road`);
     const hid = await q.page.evaluate(() => (document.querySelector('canvas.world').riders || []).filter(x => {
       const y = x.y - (1.85 * x.k) / 2, el = document.elementFromPoint(x.x, y);
       return !el || !el.closest('.scene');
@@ -117,7 +122,13 @@ try {
     assert.equal(await q.page.evaluate(() => document.querySelector('canvas.world').riders.length), 6, `on its side in the hairpin at ${d}, all six drawn`);
   }
   assert.equal(await q.page.locator('.race').evaluate(e => getComputedStyle(e).flexDirection), 'row', 'the race in one line');
-  console.log('ok  on its side, 3D, round two hairpins: all six of us in the picture, under nothing; the race in one line');
+  const was = await seen();
+  await peek(q.page, 'app => { app.session.ride.cf = 1; }');
+  await until('the line gone', async () => (await line()) === '', 3000);
+  await sleep(1000);
+  assert.equal(await seen(), was, 'the line went: the camera stays where it was');
+  console.log('ok  on its side, 3D, round two hairpins, in a wheel: all six of us in the picture, under nothing, the line about the wind too; '
+    + 'the race in one line; the line goes and the camera stays');
   assert.deepEqual(q.errors, []);
   await q.ctx.close();
 } finally {

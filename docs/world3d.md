@@ -475,10 +475,13 @@ straight ahead as far ahead. In a low picture (a phone on its side) it
 stands no higher than lets you all in through the usual lens. Just past
 the end of a road ridden back it stands on the way back, beyond the
 furthest of you, and looks back up. The picture it is made for lies
-between the riders' row and the profile, so nobody is drawn under them;
-in a low picture under the race and the buttons at its top too, the race
-then in one line (your place and the nearest gap; all on a tap). You get a
-name tag ('Jij'), and so does everyone from 4 px a metre (else 9).
+between the riders' row and the profile with the line over it (out of the
+wind, the coach), so nobody is drawn under them; in a low picture under the
+race and the buttons at its top too, the race then in one line (your place
+and the nearest gap; all on a tap). Where that leaves no picture, it lies
+under less of them. The line keeps its place while it has nothing to say,
+so the picture stays as it comes and goes. You get a name tag ('Jij'), and
+so does everyone from 4 px a metre (else 9).
 
 The drawn road does the same in its own way: the camera goes back as far,
 and up, the horizon rises up to a quarter of the picture, the road from the
