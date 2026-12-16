@@ -75,7 +75,7 @@ A road of setts or cobbles (`paving_stones`) or of gravel has the colour of
 its place and no lines (the route's own road where `roads/<id>.json` says so,
 below).
 
-<img src="screenshots/alpe-3d-bocht.jpg" width="300" alt="Hairpin 20 of the Alpe d’Huez in 3D, with its sign, trees and the valley"> <img src="screenshots/alpe-3d-haarspeld.jpg" width="300" alt="Out of hairpin 16: the road climbs on along the wooded slope">
+<img src="screenshots/alpe-3d-bocht.jpg" width="300" alt="Towards hairpin 20 of the Alpe d’Huez in 3D: its sign, the wall and the trees"> <img src="screenshots/alpe-3d-haarspeld.jpg" width="300" alt="Above hairpin 16: the road climbs on behind a low wall, the valley beside it">
 
 In headless Chromium with software rendering (no GPU), at 1.5 pixels per CSS pixel.
 
