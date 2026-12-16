@@ -1,7 +1,8 @@
 // Connecting a trainer as a person does it, in the sheet, with a pretend
 // Bluetooth in the browser: one that works, one whose FTMS fails but that has
-// FE-C, and one that never answers; a Tacx NEO that feels the road. About a
-// minute.
+// FE-C, and one that never answers; a Tacx NEO that feels the road; one that
+// drops out during a ride (window.down: out of reach until chosen again).
+// About a minute.
 import assert from 'node:assert/strict';
 import { URL, demo, launch, peek, rider, serve, sleep } from './lib.mjs';
 
@@ -10,7 +11,7 @@ const fake = kind => {
   window.wrote = [];
   const char = (id, data, every) => Object.assign(new EventTarget(), {
     properties: { write: true },
-    async startNotifications() { if (data) setInterval(() => { this.value = new DataView(Uint8Array.from(data).buffer); this.dispatchEvent(new Event('characteristicvaluechanged')); }, every); },
+    async startNotifications() { if (data) setInterval(() => { if (!window.device.gatt.connected) return; this.value = new DataView(Uint8Array.from(data).buffer); this.dispatchEvent(new Event('characteristicvaluechanged')); }, every); },
     async writeValueWithResponse(b) { window.wrote.push([...b]); },
   });
   const service = (id, chars) => ({ uuid: long(id), getCharacteristic: async c => { if (!chars[c]) throw new DOMException('No Characteristics matching', 'NotFoundError'); return chars[c]; } });
@@ -21,8 +22,15 @@ const fake = kind => {
   // A trainer that only sends its power: it controls nothing.
   const device = Object.assign(new EventTarget(), { name: { meter: 'Assioma', power: 'Elite Qubo Power', ftms: 'KICKR CORE 5A1B' }[kind] || 'Tacx Neo 2T' });
   const services = kind === 'meter' || kind === 'power' ? [power] : kind === 'ftms' ? [ftms] : [ftms, fec];
-  device.gatt = { connected: false, disconnect() { this.connected = false; }, connect: async () => { if (kind === 'deaf') await new Promise(() => {}); device.gatt.connected = true; return { getPrimaryServices: async () => services }; } };
-  Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; return device; } } });
+  device.gatt = { connected: false, disconnect() { this.connected = false; },
+    connect: async () => {
+      if (kind === 'deaf') await new Promise(() => {});
+      if (window.down) throw new DOMException('Connection attempt failed.', 'NetworkError');
+      device.gatt.connected = true;
+      return { getPrimaryServices: async () => services };
+    } };
+  window.device = device;
+  Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; window.down = false; return device; } } });
 };
 
 const APP = 'https://testflight.apple.com/join/Waaier01';
@@ -152,6 +160,9 @@ try {
   assert.equal(told.filter(w => w[4] === 51).at(-1)[11], 140, 'the rolling resistance of clinkers, 0.007');
   assert.equal(told.find(w => w[4] === 252)[10], 40, 'at 40%');
   await n.page.locator('.c-surface', { hasText: 'klinkers' }).waitFor({ timeout: 3000 });
+  // Under the time which ride it is, with equal effort on; the route's name with its profile.
+  assert.equal(await n.page.locator('.step span').first().textContent(), 'Vrije rit · gelijke inzet');
+  assert.equal(await n.page.locator('.c-name').textContent(), await n.page.evaluate(async () => (await import('/js/main.js')).app.session.route.name));
   assert.deepEqual(n.errors, []);
   await n.ctx.close();
   // The same paving stones on the Kwaremont are setts: kasseien, in Dutch.
@@ -165,11 +176,71 @@ try {
   assert.deepEqual(kw.errors, []);
   await kw.ctx.close();
   console.log('ok  a Tacx NEO over FE-C feels the clinkers of Nijmegen, and the profile says them; on the Kwaremont kasseien');
+  // A trainer that drops out during a workout: the ride says so, offers to
+  // connect again, and goes on recording; it is tried again by itself and,
+  // back, gets the workout's watts again. In the ride's settings it is let go
+  // and connected again; dropped once more and not back by itself, a tap on
+  // Opnieuw chooses it again in the browser's list.
+  const x = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false } });
+  await x.page.evaluate(fake, 'ftms');
+  await x.page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
+  await x.page.getByRole('button', { name: /^Verbinden$/ }).first().click({ noWaitAfter: true, timeout: 4000 });
+  await x.page.getByText('Verbonden', { exact: true }).waitFor({ timeout: 5000 });
+  await x.page.keyboard.press('Escape');
+  await x.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await x.page.getByRole('radio', { name: 'Training' }).click();
+  await x.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await x.page.waitForFunction(() => document.querySelector('.power')?.textContent === '215', null, { timeout: 15000 });
+  // Beside the step, the workout's name.
+  assert.equal(await x.page.locator('.step .mode').textContent(), await x.page.evaluate(async () => (await import('/js/main.js')).app.session.workout.name));
+  const samples = () => x.page.evaluate(async () => (await import('/js/main.js')).app.session.rec.samples.length);
+  const drop = () => x.page.evaluate(() => { window.down = true; window.device.gatt.connected = false; window.device.dispatchEvent(new Event('gattserverdisconnected')); });
+  const wattsAgain = n => x.page.waitForFunction(k => { const w = window.wrote.slice(k).map(o => o[0]); return w.includes(0) && w.indexOf(5) > w.indexOf(0); }, n, { timeout: 8000 });
+  const noted = text => x.page.waitForFunction(t => document.getElementById('note').textContent.startsWith(t), text, { timeout: 6000 });
+  const again = x.page.getByRole('button', { name: 'Opnieuw verbinden', exact: true });
+  await drop();
+  await noted('Trainer weg. Trap door');
+  await again.waitFor({ timeout: 3000 });
+  const was = await samples();
+  await sleep(2500);
+  assert.ok(await samples() > was, 'the recording goes on');
+  let at = await x.page.evaluate(() => window.wrote.length);
+  await x.page.evaluate(() => { window.down = false; });
+  await noted('Trainer is er weer');
+  await wattsAgain(at);
+  await again.waitFor({ state: 'detached', timeout: 3000 });
+  console.log('ok  a trainer drops out: said, a button to connect again, the ride records on; back by itself, it takes control and gets its watts again');
+  await x.page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+  const kit = x.page.locator('dialog .kit');
+  await kit.getByText('Verbonden', { exact: true }).waitFor({ timeout: 3000 });
+  await kit.getByRole('button', { name: 'Loskoppelen' }).first().click();
+  at = await x.page.evaluate(() => window.wrote.length);
+  await kit.getByRole('button', { name: 'Verbinden', exact: true }).first().click();
+  await kit.getByText('Verbonden', { exact: true }).waitFor({ timeout: 5000 });
+  await wattsAgain(at);
+  await x.page.keyboard.press('Escape');
+  await drop();
+  await again.click({ timeout: 6000 });
+  const sheetOf = x.page.getByRole('dialog', { name: 'Trainer en sensoren' });
+  await sheetOf.getByText(/^Geen verbinding/).waitFor({ timeout: 3000 });
+  at = await x.page.evaluate(() => window.wrote.length);
+  await sheetOf.getByRole('button', { name: 'Trainer: opnieuw' }).click();
+  await sheetOf.getByText('Verbonden', { exact: true }).waitFor({ timeout: 5000 });
+  await wattsAgain(at);
+  await x.page.keyboard.press('Escape');
+  await again.waitFor({ state: 'detached', timeout: 3000 });
+  assert.equal(await x.page.evaluate(async () => !!(await import('/js/main.js')).app.session), true, 'still riding');
+  assert.deepEqual(x.errors, []);
+  await x.ctx.close();
+  console.log('ok  on the way, in the settings: the trainer let go and connected again; dropped and not back, chosen again with Opnieuw');
   // Power pedals on a bike without a smart trainer: enough to ride.
   const m = await rider(b, 'Jaap', { ftp: 260 });
   await m.page.evaluate(fake, 'meter');
   await m.page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
   await m.page.locator('.field', { hasText: 'Vermogensmeter' }).getByRole('button', { name: 'Verbinden' }).click({ noWaitAfter: true, timeout: 4000 });
+  // Under the time which ride it is, with equal effort on; the route's name with its profile.
+  assert.equal(await n.page.locator('.step span').first().textContent(), 'Vrije rit · gelijke inzet');
+  assert.equal(await n.page.locator('.c-name').textContent(), await n.page.evaluate(async () => (await import('/js/main.js')).app.session.route.name));
   await answers(m.page, 'meter');
   await m.page.getByText('Verbonden: zijn watts tellen', { exact: true }).waitFor({ timeout: 5000 });
   await m.page.keyboard.press('Escape');

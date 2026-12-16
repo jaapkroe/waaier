@@ -301,9 +301,9 @@ function ceiling(c, at, x) {
 // start; equal effort is fair only when everyone's FTP is right.
 export function modeText(plan, riders = []) {
   return (plan.even ? T('Gelijke inzet: wie op 80% van zijn kunnen rijdt, gaat even hard. ', 'Equal effort: riding at 80% of what you can goes equally fast. ')
-    + fairText(riders, !!plan.finish) + ' ' : T('Echte watts en kilo’s: je gewicht telt, zoals buiten. ', 'Real watts and kilos: your weight counts, as outside. '))
-    + (plan.together ? T('We blijven bij elkaar: niemand raakt achter, van plek wisselen en vooraan rijden kan wel.',
-      'We keep together: nobody falls behind, you can still change places and ride at the front.')
+    + fairText(riders, !!plan.finish) + ' ' : T('Je gewicht telt, zoals buiten. ', 'Your weight counts, as outside. '))
+    + (plan.together ? T('We blijven bij elkaar: wie harder rijdt trekt de groep mee, wie achterop raakt wordt meegetrokken.',
+      'We keep together: who rides harder pulls the group along, who falls behind is pulled along.')
       : T('Blijf in het wiel, anders raak je achter.', 'Stay on the wheel, or you fall behind.'));
 }
 

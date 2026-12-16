@@ -280,9 +280,11 @@ try {
   const spots = () => peek(a.page, '(app, net) => Object.fromEntries([[net.you, app.session.ride.d], ...app.session.others.map(o => [o.id, o.d])].map(([id, d]) => [net.room.riders.find(r => r.id === id).name, d]))');
   const first = async () => Object.entries(await spots()).sort((x, y) => y[1] - x[1])[0][0];
   const second = async () => Object.entries(await spots()).sort((x, y) => y[1] - x[1])[1][0];
+  // Equal effort and equal legs ride beside each other, in the wind; Bram
+  // eases, and sits in a wheel.
+  await legs(c.page, Math.round(310 * 0.6));
+  await until('Bram shelters', () => peek(c.page, '(app) => app.session.ride.cf < 0.7'), 40000);
   for (const r of all) await shot(r, 'route-' + r.name);
-  const cf = await peek(c.page, '(app) => app.session.ride.cf');
-  assert.ok(cf < 0.7 || (await first()) === 'Bram', `Bram shelters: ${cf}`);
   // How much out of the wind, with a ? beside it for what that is.
   const why = r => r.page.locator('.shelter').getByRole('button', { name: 'Uitleg: Uit de wind' });
   let sheltered;

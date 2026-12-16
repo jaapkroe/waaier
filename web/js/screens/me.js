@@ -5,7 +5,7 @@ import { LEVELS, fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { myFtp, myMaxHr } from '../session.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, btn, choice, h, note, sheet, toggle } from '../ui.js';
+import { JERSEYS, T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js';
 import { ask } from '../words.js';
 import { appSheet, helpSheet, testflight } from './help.js';
 import { soloPlan } from './lobby.js';
@@ -24,7 +24,11 @@ const LEVEL = () => ({
 // riding: on the bike, only what matters there;
 // world: the route has a 3D world; street: it may have street photos.
 export function profileSheet(app, { first = false, then, riding = false, world = false, street = false } = {}) {
-  return sheet(first ? T('Eerst even over jou', 'First, about you') : T('Instellingen', 'Settings'), (draw, close) => {
+  // On the bike the devices come first: one that dropped out is connected
+  // again, or swapped, here. Only they follow the devices: a dial in use
+  // stays as it is.
+  const kit = riding && supported() && h('div', { class: 'kit' });
+  const d = sheet(first ? T('Eerst even over jou', 'First, about you') : T('Instellingen', 'Settings'), (draw, close) => {
     const set = patch => { changeMe(patch); draw(); };
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'),
       'aria-label': T('Je naam', 'Your name'), oninput: () => changeMe({ name: name.value.trim() }) });
@@ -123,6 +127,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     ];
     // On the bike: it all counts from the next second.
     if (riding) return [
+      kit && [h('h3', {}, T('Trainer en sensoren', 'Trainer and sensors')), fill(kit, devices())],
       ftp, weight, maxhr,
       h('h3', {}, T('De trainer', 'The trainer')), follows, steep, gears, beeps,
       h('h3', {}, T('Beeld', 'View')), bigs, view(false),
@@ -146,8 +151,8 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         h('h3', {}, T('Op de fiets', 'On the bike')),
         steep,
         toggle(T('Gelijke inzet als je alleen rijdt', 'Equal effort when you ride alone'),
-          T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: echte watts en kilo’s, zoals buiten, dus je gewicht telt.',
-            'On: your speed depends on how hard you ride for what you can. Off: real watts and kilos, as outside, so your weight counts.'),
+          T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: je gewicht telt, zoals buiten.',
+            'On: your speed depends on how hard you ride for what you can. Off: your weight counts, as outside.'),
           alone.plan.even, v => { store.set('solo', { ...alone, plan: { ...alone.plan, even: v } }); draw(); }, ask('even')),
         btn(T('Verder', 'Continue'), () => {
           if (!me.name) {
@@ -177,6 +182,8 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       ],
     ];
   });
+  if (kit) d.addEventListener('close', sensors.watch(() => fill(kit, devices())));
+  return d;
 }
 
 // Once, for who rode before street photos were a choice: they are off now,
@@ -194,7 +201,7 @@ export function photosSheet(app) {
   ]);
 }
 
-const KINDS = () => [
+export const KINDS = () => [
   ['trainer', T('Trainer', 'Trainer'), T('Tacx, Wahoo, Elite en andere met Bluetooth', 'Tacx, Wahoo, Elite and others with Bluetooth')],
   ['hr', T('Hartslag', 'Heart rate'), T('Borstband, of een horloge dat zijn hartslag uitzendt', 'Chest strap, or a watch that broadcasts')],
   ['cadence', T('Trapfrequentie', 'Cadence'), T('Alleen nodig als je trainer die niet meet', 'Only if your trainer does not measure it')],
@@ -299,34 +306,44 @@ function noBluetooth(app, why) {
   return box(T('Deze browser kan geen trainer verbinden. Gebruik Chrome of Edge.', 'This browser cannot connect a trainer. Use Chrome or Edge.') + rest);
 }
 
+const pair = async (kind, all) => {
+  try { await sensors.pair(kind, { all }); } catch (e) {
+    note(T('Bluetooth werkt niet. Staat het aan, en mag de browser het gebruiken?',
+      'Bluetooth does not work. Is it on, and may the browser use it?') + ` (${e.name})`, { ms: 6000, kind: 'bad' });
+  }
+};
+
+// Each device with its state and what a tap does: connect, let go, or, for
+// one that dropped out and is being tried again by itself, choose it again
+// in the browser's list (or another: the ride goes on with the new one).
+// And a trainer that is not listed.
+function devices() {
+  return [KINDS().map(([kind, name, hint]) => {
+    const s = sensors.slots[kind];
+    const on = kind === 'trainer' && !s?.control ? T('Verbonden. Hij regelt geen weerstand: je schakelt zelf', 'Connected. It controls no resistance: you shift yourself')
+      : kind === 'meter' ? (sensors.controls ? T('Verbonden: zijn watts tellen, de trainer volgt ze',
+        'Connected: its watts count, the trainer follows them') : T('Verbonden: zijn watts tellen', 'Connected: its watts count'))
+        : T('Verbonden', 'Connected');
+    const state = s && { connecting: T('Verbinden…', 'Connecting…'), on,
+      lost: T('Geen verbinding, we proberen het steeds opnieuw. Trap even, dan wordt hij wakker.',
+        'No connection, we keep trying. Pedal to wake it up.') }[s.state];
+    return h('div', { class: 'field' + (s?.state === 'lost' ? ' lost' : '') }, h('i', { class: 'lamp ' + (s?.state || '') }),
+      h('span', { class: 'grow' }, h('b', {}, s ? s.name : name), h('small', {}, state || hint)),
+      s?.state === 'lost' && btn(T('Opnieuw', 'Retry'), () => pair(kind), { cls: 'go', 'aria-label': T(`${name}: opnieuw`, `${name}: retry`) }),
+      s ? btn(T('Loskoppelen', 'Disconnect'), () => sensors.forget(kind)) : btn(T('Verbinden', 'Connect'), () => pair(kind), { cls: kind === 'trainer' ? 'go' : '' }));
+  }),
+  !sensors.slots.trainer && btn(T('Trainer niet in de lijst? Toon alles', 'Trainer not listed? Show all'), () => pair('trainer', true), { cls: 'wide' })];
+}
+
 export function sensorSheet(app) {
   let redraw;
   const d = sheet(T('Trainer en sensoren', 'Trainer and sensors'), draw => {
     redraw = draw;
-    const pair = async (kind, all) => {
-      try { await sensors.pair(kind, { all }); } catch (e) {
-        note(T('Bluetooth werkt niet. Staat het aan, en mag de browser het gebruiken?',
-          'Bluetooth does not work. Is it on, and may the browser use it?') + ` (${e.name})`, { ms: 6000, kind: 'bad' });
-      }
-    };
     return [
       (!supported() || sensors.none) && noBluetooth(app, supported() ? sensors.none : 'api'),
-      supported() && KINDS().map(([kind, name, hint]) => {
-        const s = sensors.slots[kind];
-        const on = kind === 'trainer' && !s?.control ? T('Verbonden. Hij regelt geen weerstand: je schakelt zelf', 'Connected. It controls no resistance: you shift yourself')
-          : kind === 'meter' ? (sensors.controls ? T('Verbonden: zijn watts tellen, de trainer volgt ze',
-            'Connected: its watts count, the trainer follows them') : T('Verbonden: zijn watts tellen', 'Connected: its watts count'))
-            : T('Verbonden', 'Connected');
-        const state = s && { connecting: T('Verbinden…', 'Connecting…'), on,
-          lost: T('Geen verbinding, we proberen het steeds opnieuw. Trap even, dan wordt hij wakker.',
-          'No connection, we keep trying. Pedal to wake it up.') }[s.state];
-        return h('div', { class: 'field' }, h('i', { class: 'lamp ' + (s?.state || '') }),
-          h('span', { class: 'grow' }, h('b', {}, s ? s.name : name), h('small', {}, state || hint)),
-          s ? btn(T('Loskoppelen', 'Disconnect'), () => sensors.forget(kind)) : btn(T('Verbinden', 'Connect'), () => pair(kind), { cls: kind === 'trainer' ? 'go' : '' }));
-      }),
+      supported() && devices(),
       // How it goes, and what does not work: in the help.
       btn(T('Hulp bij verbinden', 'Help with connecting'), () => helpSheet(app, 'trainer'), { ic: 'ask', cls: 'wide quiet' }),
-      supported() && !sensors.slots.trainer && btn(T('Trainer niet in de lijst? Toon alles', 'Trainer not listed? Show all'), () => pair('trainer', true), { cls: 'wide' }),
       toggle(T('Proeftrainer', 'Demo trainer'), T('Rondkijken zonder fiets: de app trapt voor je',
         'Look around without a bike: the app pedals for you'), !!sensors.demo,
         v => (v ? sensors.startDemo({ ftp: myFtp(), maxhr: myMaxHr() }) : sensors.stopDemo())),

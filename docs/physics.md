@@ -1,7 +1,7 @@
 # How fast you go
 
 Every phone moves its own rider, ten times a second; `web/js/engine/physics.js`
-and `ride.js`.
+and `ride.js`, the company `company.js`.
 
 ## Alone
 
@@ -78,79 +78,129 @@ without FE-C over Bluetooth gets only the rolling resistance. No other
 trainer has a road feel an app can reach over Bluetooth: FTMS has no
 message for it, Wahoo and Elite trainers have none.
 
-## In the wheel
+## With others
 
-Olds (1998), *The mathematics of breaking away and chasing in cycling*, for a
-wheel gap d of 0 to 3 m:
+    m·a = η·P/v − m·g·(sin θ + Crr·cos θ) − ½·ρ·CdA·CF·v² + F_spring + F_band
 
-    CF = 0.62 − 0.0104·d + 0.0452·d²
+The road is the same sum as alone; a wheel ahead only makes CF less than 1.
+The last two terms are ours, rules of the game, each below: a small spring
+that keeps a place on a wheel, and a band that keeps a group together, only
+when chosen. Nothing else changes a speed: there is no brake, no passing
+mode and no hold. Riders are placed only along the road: who overlaps
+another rides beside it, and the screen draws them side by side.
 
-So 38% less drag right behind a wheel. Two choices of ours:
+**Shelter.** CF = 1 − S, where S is the best of the wheels ahead:
 
-- **The zone is twice as long**: 6 m for the 3 m measured (d is half the
-  gap), so 35%, 29%, 22% and 12% less at 2, 3, 4 and 5 m. Positions arrive
-  four times a second, and nobody can steer; it is closer to the road too.
-- **A longer line shelters more**: a tenth of the saving for every further
-  rider in front, at most three: 38%, 42%, 46%, 49%.
+    S = s(c) · min(1, c / 0.5) · (1 + 0.1 · (n − 1))
 
-On the wheel you ride at its speed, half a metre behind it.
+| | |
+|---|---|
+| c | the room from your front wheel to the back wheel ahead, 0 to 6 m |
+| s(c) | Olds (1998), fitted to Kyle's (1979) roll-downs on the road, up to 2 m: 0.38 + 0.0104·c − 0.0452·c², so 37% at half a metre, 35% at 1 m, 22% at 2 m. Then a straight line to nothing at 6 m (ours): 17, 11 and 6% at 3, 4 and 5 m |
+| min(1, c / 0.5) | closer than half a metre you come partly beside the wheel, and overlapping it fully beside: no shelter (ours) |
+| n | the riders in the line from that wheel forward, each 0 to 6 m behind the next, at most four: 37, 41, 45 and 49% (ours; in a team pursuit 45, 55 and 57% are measured) |
 
-**Coming up to a wheel** you ease off, as anyone does, and the drag alone
-takes about 0.2 m/s off a second: in the wheel at 35 km/h that is 16 N on
-84 kg. From 3 m behind it, where Olds measured the shelter to begin, to the
-half metre, easing off takes away
+Going round a slower rider you overlap, you are out of the line: the shelter
+fades, from all of it at his speed to none at 0.5 m/s (1.8 km/h) faster. One
+who comes past you takes none of yours away.
 
-    √(2 · 0.2 m/s² · 2.5 m) = 1 m/s (3.6 km/h)
+**The one in front** has the full wind, less the little that a line close
+behind him takes away: one whose front wheel is up to 1 m behind his back
+wheel 2%, two such in a line 3.5%, three or more 5%; so CF = 1 − max(S, that)
+for everyone, and only the one in front, with no shelter of his own, feels
+it. The numbers come from the measurements: Blocken et al. (2013) computed 1
+to 3% for the first of two, the most at the closest, and Barry et al. (2015)
+measured some 5% for the first of four in a team pursuit; 2% is the middle
+of Blocken's for one at half a metre, and the steps between are ours.
 
-Closing slower than that, you catch the train: you ease onto the wheel and
-stay there. With a gap of g metres you close at most
+On one wheel at 35 km/h, its rider on 213 W (2% less wind with you behind);
+151 W holds it at half a metre:
 
-    min(√(2 · 0.2 · (g − 0.5)), 1.2 · (g − 0.5)) m/s
+| your watts | |
+|---|---|
+| 135 or less | dropped |
+| 140 | on the wheel, 0.66 m behind it (the spring) |
+| 150 | half a metre behind |
+| 165 to 200 | closer, 0.4 to 0.15 m, partly beside it: the wind takes the rest, the spring a few watts |
+| 215 | beside it, and past in a minute |
+| 230 | past in 19 s |
+| 300 | past in 9 s |
 
-Closing faster, you would have to brake, and nobody does whose power, alone
-in the wind, holds 0.5 m/s more than the wheel: riding free you swing out at
-once, as soon as the wheel is within the 6 m of shelter, and ride past
-without losing speed, past the whole group, while your speed or that power
-stays 0.5 m/s above each one's. Going round you keep a quarter of the
-shelter of who rides beside you or just ahead, at most 10% less drag: a
-little pull, no more. Who goes round behind another who goes round sits on
-that wheel out there, so a group passes in a line. With legs that are not
-faster you brake onto the wheel instead, at most 2 m/s², as when you slot in
-behind one you rode beside. The same holds for the company, and for
-everyone in a group, as each phone moves its own rider.
+So who rides harder than the wheel needs comes closer and partly beside it,
+into the wind; harder than the one in front, past him; too little, and the
+gap grows. Coming up faster you never slow down: the shelter grows as you
+come closer and goes as you come beside. On the watts that hold 1 m/s more
+in the wind you pass three riders in 31 s, never slower than you came.
 
-From the wheel you come past when your power, alone in the wind, would go
-0.5 m/s faster than the wheel for 3 s: the speed your legs would have out
-in the wind, from where they were, so after a start or over a hill it is
-that of the wheel too, not of a steady ride. What easing off onto the wheel
-took was the speed you came with, not your legs: it does not count. Holding
-the wheel at a steady power keeps you there while the wheel eases a few per
-cent; only clearly harder goes past. There is no button: ride harder and you
-take the lead. Ride clearly softer at the front and the one behind comes
-past: that is how you give up the lead.
+**The spring** (ours). A steady power does not stay on a wheel by itself: a
+little further back is a little less shelter, so further back still. Towards
+half a metre behind the wheel that shelters you:
 
-The company you ride with alone (up to four, picked at random from twelve
-known riders, each with a first letter of its own and none with yours) have
-your FTP and your weight, and ride as you do (equal effort or not), so at your
-effort they go as fast as you. They ride
-steadily: in a workout at its step as written, not times the level of the
-workout (*Training* in %, on the screen), which is yours to change; on the open road
-at your effort over the last minute (after 10 s; 60% before; in the first
-minute the mean of all so far, so the start from a standstill is soon
-forgotten). Each has a mood of its own, up to 6%
-either way, that changes every 25 to 60 s. Kept together, who rides harder
-than the wheel goes past (below), so ride easier than them and they go to the
-front, ride harder and they stay behind you. One more than 15 m ahead of you
-rides 2% of FTP easier for every metre beyond; riding free and more than 20 m
-behind you, 0.5% harder a metre, at most 15%. Their legs turn at
+    F_spring = m · (ω² · (c − 0.5) + 2ω · (v of the wheel − v)),  ω = 0.3 /s
+
+never more than a fifth of what that wheel saves you, 0.2 · S · ½·ρ·CdA·v².
+It is at that most from some 20 cm or 3 cm/s off, so in effect a small
+steady pull towards the wheel, or push back from it: at half a metre on one
+wheel at most 5 W at 25 km/h, 13 W at 35, 28 W at 45. It is nothing in the
+wind and beside a wheel, and little where a wheel saves little, as on a
+climb. Who stays on one wheel for ten minutes at a steady power, from these
+watts up to about those of the one in front:
+
+| | in front | the wheel needs | stays on from |
+|---|---|---|---|
+| flat, 25 km/h | 92 W | 69 W | 65 W (−6%) |
+| flat, 35 km/h | 213 W | 151 W | 140 W (−7%) |
+| flat, 45 km/h | 419 W | 286 W | 265 W (−7%) |
+| up 4%, 21 km/h | 250 W | 237 W | 235 W (−1%) |
+| up 8%, 12 km/h | 250 W | 247 W | 247 W (0%) |
+
+**On the trainer.** One that follows the road is told the slope and
+ρ·CdA·CF (below), not the spring or the band: those move your rider, not
+your legs, and felt they would only be ridden through. On a wheel the pedals
+get lighter, in the wind heavier; at a steady cadence your speed is the
+flywheel's (as far as the trainer knows your weight). Behind three riders on
+150 W (30.4 km/h alone), steady legs up to 0.7 km/h faster than that stay on
+the wheel, 1.1 km/h faster come past in a minute or so. At a steady power
+(ERG, the demo legs, a meter on a plain trainer) nothing answers the wheel,
+and nobody takes turns: two at 300 W ride side by side at 39.6 km/h, as
+alone; twelve at the same watts ride in one bunch, all in the wind. So a
+group's workout on ERG with equal effort rides as one group in the wind.
+
+## The company
+
+When you ride alone: up to four, picked at random from twelve known riders,
+each with a first letter of its own and none with yours. They have your FTP
+and your weight and ride as you do (equal effort or not), each on the slope
+where it is.
+
+Each rides its own **aim**:
+
+- in a workout, its step as written, not times the level of the workout
+  (*Training* in %, on the screen), which is yours to change;
+- on the open road **like you**: your watts over the last minute you rode in
+  the wind (CF 0.9 or more; 60% of FTP until you have ridden 10 s so; in the
+  first minute the mean of all so far), from 35% to 120% of FTP. The seconds on a
+  wheel do not count, so sitting on theirs neither slows nor speeds them;
+- or **a fixed level** you choose, 1.5 to 5 W/kg of your weight (in a
+  workout it rides the step), in watts whatever your FTP: 5 W/kg is 375 W at
+  75 kg, also when your FTP is 150 W.
+
+Each has a mood of its own, up to 6% either way, that changes every 25 to
+60 s. Like you, or in a workout, a bot more than 15 m ahead of you rides 2%
+of FTP easier for each metre more, and without keep together one more than
+20 m behind you 0.5% harder for each metre more, at most 15% (20% to 250% of
+FTP in all); at a fixed level they do neither. Their legs turn at
 78 + 12 × effort rpm, ± 5.
 
-Or the company rides **a fixed level** you choose, 1.5 to 5 W/kg of your
-weight (in a workout it rides the step): a group at its own pace, with the
-same moods, that neither waits nor chases. Hang on in the wheel, or be
-dropped. That level is ridden in watts, level × your weight, whatever your
-FTP: 5 W/kg is 375 W at 75 kg, also when your FTP is 150 W. Company at your
-effort rides between 20% and 250% of FTP.
+They ride as a rider does (ours). Each looks at the nearest rider ahead
+within 30 m, or past one that lets more than 2 m open to the next. When that
+one's effort in the wind (its watts and what its shelter saves it) is 5% or
+more below the bot's aim, the bot comes past on its aim, and keeps going
+while it stays below. Otherwise it rides to half a metre behind that one, on
+what it takes: up to 20% over its aim to close a gap to a wheel it can hold,
+else up to its aim. So ride 10% easier in front and the next one comes past
+in some 13 s; ride harder and they sit on your wheel while their aim holds
+it.
 
 A rider stands on the pedals above 150% of their FTP and sits down again
 below 130%. A trainer that gives no cadence turns the legs at 85 rpm while it
@@ -183,16 +233,35 @@ bike without a smart trainer the meter alone is enough to ride.
   real watts and kilos, so up the Alpe at 95% of FTP a climber of 58 kg
   (4.5 W/kg) goes far faster than a beginner of 110 kg (2.1 W/kg). The ride
   screen says which one you ride.
-- **Bij elkaar blijven** (keep together), always on in a workout and in the
-  first 45 s: everyone rides at the average of all legs, so speed tells
-  nothing, and nobody comes up to a wheel faster. Who rides harder than the
-  wheel ahead goes past it, one rider at a time:
+- **Bij elkaar blijven** (keep together), a rule of the game: a switch of its
+  own, next to equal effort, alone and in a group, on a route and in a
+  workout, chosen before the start and kept for the whole ride. Off unless
+  chosen, alone too; on at first in a group's workout (the coach can switch
+  it off). The trainer does not feel it. It holds those who pedalled in the
+  last 3 s within
 
-      your effort > 1.1 · the wheel's effort + 1% FTP (equal effort) or + 3 W, for 3 s
+      1 m + (n − 1) · 1.1 m
 
-  The effort is a share of your own FTP with equal effort, watts otherwise;
-  the wheel's is smoothed over 2 s. Not in the first 40 s, when everyone
-  pushes off.
+  of their middle (the mean of where they are): as far as a line of all n,
+  half a metre apart, reaches before and behind its middle, and a metre more.
+  Inside, everything goes as without it. Further out, a band brings you back
+  at up to 2 m/s (7 km/h) faster or slower than the middle, critically
+  damped near the edge (ω = 0.5 /s), never harder than a 10% slope (1 m/s²;
+  the numbers are ours). What it takes from one it gives to all who pedal,
+  by their weight: who rides hardest pulls the group along, and for who
+  falls behind the group eases a little. Who stops pedalling is let go, and
+  brought back once he pedals again. 520 W and 150 W ride 42.2 km/h
+  together, 5.5 m apart; without it, 48.3 and 30.4.
+
+**Sources.** Olds T. (1998), Eur J Appl Physiol 77:492-497, fitted to Kyle
+C.R. (1979), Ergonomics 22:387-397: roll-downs on the road, some 44% less
+drag right behind, 0 to 30% overlapping. Barry N. et al. (2015), Sports
+Engineering 18:93-103: 45, 55 and 57% in places 2 to 4 of a team pursuit,
+some 5% for the leader; Blocken B. et al. (2013), Computers & Fluids 71:
+435-445, two riders computed: 1 to 3% for the first. Spoelstra A. et al.
+(2021), TU Delft, on an outdoor circuit: some shelter still beyond 3 m.
+Zdravkovich M. et al. (1996), as cited: a third of the saving gone 10 cm
+aside, 6% more drag side by side (left out).
 
 ## Racing
 
@@ -215,7 +284,9 @@ bike without a smart trainer the meter alone is enough to ride.
   so every phone, and the coach's, counts as many. Who does not ride, as a
   coach without a trainer, is not counted.
 - **Leading**: nobody within 40 m ahead, someone within 40 m behind. To give
-  up the lead, ride clearly softer (above).
+  up the lead, ride easier: who is behind you and rides harder than you need
+  in the wind comes past; the company does when you ride 10% easier (*With
+  others*, *The company*).
 - **A finish**, chosen before the ride: after a number of laps of a loop, at
   the end of a road that is no loop (or back at the start), or after a number
   of kilometres. It lies that far from the start line; the grid is a few

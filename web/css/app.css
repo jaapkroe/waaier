@@ -89,6 +89,12 @@ a.btn { text-decoration: none; }
 @media (min-width: 700px) and (min-height: 560px) { .sheet { margin: auto; border-radius: 16px; } }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; }
 .field.tall { flex-direction: column; align-items: stretch; gap: 10px; }
+/* The devices in the settings on the bike, spaced as the sheet's own rows. */
+.kit { display: flex; flex-direction: column; gap: 14px; }
+/* A device that dropped out has two buttons: under its words where they need the room. */
+.field.lost { flex-wrap: wrap; row-gap: 8px; }
+.field.lost .grow { min-width: 200px; }
+.field.lost .grow + .btn { margin-left: auto; }
 .text, .code-in { font: inherit; font-weight: 600; color: inherit; min-height: 52px; padding: 4px 14px; border: 2px solid var(--mute); border-radius: 8px; background: var(--field); width: 100%; max-width: 280px; }
 .code-in { max-width: none; margin: 14px 0; font-size: 52px; font-weight: 800; letter-spacing: .2em; text-align: center; text-transform: uppercase; min-height: 84px; padding-top: 14px; }
 ::placeholder { color: var(--mute); opacity: 1; }
@@ -409,12 +415,16 @@ a.btn { text-decoration: none; }
 /* The slope, on a climb the number that counts: big. */
 .c-left b { font-size: 22px; }
 .c-right { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+/* The route's name, between them, where it fits whole (course.js). */
+.c-name { flex: none; color: var(--soft); }
 .view .course canvas { position: static; inset: auto; flex: 1; width: 100%; height: auto; min-height: 0; }
 /* A low view keeps most of the road: a slimmer profile. */
 .view { container: view / size; }
 @container view (max-height: 260px) {
   .course { height: 68px; padding: 2px 8px 4px; gap: 0; }
   .c-top { font-size: 15px; line-height: 20px; }
+/* The route's name, between them, where it fits whole (course.js). */
+.c-name { flex: none; color: var(--soft); }
   .c-left b { font-size: 19px; }
   .has-course .shelter, .has-course .callbtns { bottom: 84px; }
   .credited .course { bottom: 24px; }
@@ -576,9 +586,8 @@ button.metric { min-height: 44px; }
 .then:empty { display: none; }
 .then span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .then .togo { flex: none; }
-/* Which ride it is: at the end of the line, and first to give way. */
-.step .mode, .then .mode { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 100; }
-.then .mode { font-size: inherit; }
+/* Which session it is: at the end of the line, and first to give way. */
+.step .mode { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 100; }
 .graph-box { position: relative; }
 .graph-box .graph { height: 34px; }
 .playhead { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
@@ -615,8 +624,6 @@ button.metric { min-height: 44px; }
   .coachbar .tool { flex: 0 1 23%; flex-direction: column; gap: 0; font-size: 14px; line-height: 1.1; }
   .coachbar .tool .icon, .coachbar .next-btn .icon { width: 24px; height: 24px; }
   .coachbar .stepper, .coachbar .erg-btn { order: 1; }
-  /* No room for which ride it is under a workout's step: the lobby said it. */
-  .then .mode { display: none; }
   .coachbar .erg-btn { flex: none; padding-inline: 10px; }
   .coachbar .stepper output { min-width: 56px; }
   .coachbar .stop { order: 2; margin-left: auto; padding-inline: 12px; }
@@ -651,7 +658,7 @@ button.metric { min-height: 44px; }
   .training .step { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; column-gap: 8px; min-width: 0; }
   .training .step .avg { grid-column: 1 / -1; }
   .then { flex-direction: column; align-items: flex-start; max-width: 280px; }
-  .then span, .then .mode { margin-left: 0; max-width: 100%; }
+  .then span { margin-left: 0; max-width: 100%; }
   .acts { justify-content: flex-end; flex: 1; }
   .coachbar { justify-content: flex-start; }
 }

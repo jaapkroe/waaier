@@ -6,14 +6,14 @@ export const RHO = 1.2;        // air density, kg/m³
 export const CRR = 0.005;      // rolling resistance on asphalt
 export const BIKE_KG = 9;
 export const BIKE_LEN = 1.7;   // m, one rider's place on the road
-export const DRAFT_ZONE = 6;   // m of wheel gap in which a wheel shelters
+export const ZONE = 6;         // m from one's front wheel to the back wheel ahead: no shelter further back
+export const HOLD = 0.5;       // ... sitting on a wheel
 export const MAX_V = 22;       // m/s, 79 km/h: nobody gets faster downhill
 
 // A trainer measures at the hub, after the chain: its watts move the bike as
 // they are. A power meter at the crank or pedals measures before it, and the
 // chain takes this much (ride.js).
 export const DRIVE = 0.97;
-const STRETCH = 2;             // the measured 3 m of shelter, stretched to DRAFT_ZONE
 
 // Rolling resistance by the road's surface, the kinds of routes.json's
 // `surface`; what has none there is asphalt or concrete: CRR.
@@ -27,15 +27,57 @@ export const EVEN = { ftp: 240, kg: 75 };
 // Frontal area grows with the body's surface (Du Bois: weight^0.425).
 export const cda = kg => 0.32 * (kg / 75) ** 0.425;
 
-// The share of the air drag that is left behind a wheel `gap` metres ahead,
-// with `ahead` riders in the line in front. Olds (1998) for the first wheel:
-// 0.62 − 0.0104·d + 0.0452·d², d up to 3 m; every rider more in front takes
-// another tenth of the saving on top, up to three.
-export function draft(gap, ahead = 1) {
-  if (ahead < 1 || gap > DRAFT_ZONE || gap < -BIKE_LEN) return 1;
-  const d = Math.max(0, gap) / STRETCH;
-  const cf = Math.min(1, 0.62 - 0.0104 * d + 0.0452 * d * d);
-  return 1 - (1 - cf) * (1 + 0.1 * Math.min(3, ahead - 1));
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+// The share of the air drag that one wheel takes away, c m from one's front
+// wheel to its back wheel. Olds (1998), fitted to Kyle's (1979) roll-downs,
+// up to 2 m; then a straight line to nothing at ZONE.
+export function shelter(c) {
+  if (c < 0 || c > ZONE) return 0;
+  if (c <= 2) return 0.38 + 0.0104 * c - 0.0452 * c * c;
+  return shelter(2) * (ZONE - c) / (ZONE - 2);
+}
+
+const LINE = 0.1;    // a tenth more of it for each rider more in the line ahead ...
+const LINE_N = 3;    // ... up to three
+const ROUND_V = 0.5; // m/s: going round a slower rider one overlaps, the shelter is gone at this much faster
+// The one in front: one up to LEAD_C m behind its back wheel takes LEAD off
+// its air drag, a line of two or three more (Blocken 2013, Barry 2015).
+export const LEAD = [0, 0.02, 0.035, 0.05];
+const LEAD_C = 1;
+
+// The room from back's front wheel to front's back wheel.
+const room = (back, front) => front.d - BIKE_LEN - back.d;
+// The nearest one ahead that one does not overlap, within the zone.
+function wheelOf(r, others) {
+  let w = null;
+  for (const o of others) if (o !== r && room(r, o) >= 0 && room(r, o) <= ZONE && (!w || o.d < w.d)) w = o;
+  return w;
+}
+// How many ride in the line from o forward, each within the zone of the next.
+function line(o, others) {
+  let n = 1;
+  for (let at = wheelOf(o, others); at && n <= LINE_N; at = wheelOf(at, others)) n++;
+  return n;
+}
+
+// What the others save me of the air drag, me and they {d, v}: S of the best
+// wheel ahead (wheel, c m ahead), less closer than HOLD, where one comes
+// beside it, none overlapping; more in a line; less going round a slower
+// rider. The one in front gets the little that a line close behind gives:
+// cf = 1 − max(S, lead).
+export function saving(me, others) {
+  let S = 0, wheel = null, c = Infinity;
+  for (const o of others) {
+    const x = room(me, o);
+    if (o === me || x < 0 || x > ZONE) continue;
+    const s = shelter(x) * Math.min(1, x / HOLD) * (1 + LINE * (line(o, others) - 1));
+    if (s > S) [S, wheel, c] = [s, o, x];
+  }
+  for (const o of others) if (S > 0 && o !== me && o.d > me.d && room(me, o) < 0) S *= clamp(1 - (me.v - o.v) / ROUND_V, 0, 1);
+  let n = 0;
+  for (let at = me, b; n < LEAD.length - 1 && (b = others.find(o => o !== me && room(o, at) >= 0 && room(o, at) <= LEAD_C)); at = b) n++;
+  return { S, wheel, c, lead: LEAD[n], cf: 1 - Math.max(S, LEAD[n]) };
 }
 
 // What holds a rider back, in newton. grade is a fraction (0.05 = 5%); crr
@@ -63,9 +105,10 @@ export function speedAt(power, grade, kg, cf = 1, crr = CRR) {
 }
 
 // One step of dt seconds. Below walking pace the push is that of 1.5 m/s,
-// so a standing start does not divide by zero.
-export function step(v, power, grade, kg, cf, dt, crr = CRR) {
+// so a standing start does not divide by zero. force: more in newton, the
+// spring and the band of a group (ride.js).
+export function step(v, power, grade, kg, cf, dt, crr = CRR, force = 0) {
   const push = power / Math.max(1.5, v);
-  const a = (push - drag(v, grade, kg, cf, crr)) / (kg + BIKE_KG);
+  const a = (push - drag(v, grade, kg, cf, crr) + force) / (kg + BIKE_KG);
   return Math.min(MAX_V, Math.max(0, v + a * dt));
 }

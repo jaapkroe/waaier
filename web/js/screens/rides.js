@@ -68,7 +68,7 @@ export function raceBoard(x) {
       ? T('Met gelijke inzet: ieders snelheid volgde de eigen FTP, niet het gewicht. Een te lage FTP rijdt dan sneller.',
         'With equal effort: everyone’s speed followed their own FTP, not their weight. An FTP set too low then rides faster.')
         + (est ? T(' Bij wie ‘FTP geschat’ staat, kan het verschil daarin zitten.', ' Where it says ‘FTP estimated’, the difference may lie there.') : '')
-      : T('Gereden op echte watts en kilo’s: eerlijk, zoals buiten.', 'Ridden on real watts and kilos: fair, as outside.')));
+      : T('Ieders gewicht telde, zoals buiten.', 'Everyone’s weight counted, as outside.')));
 }
 
 // The climbs and the sprint: who was quickest of the group.

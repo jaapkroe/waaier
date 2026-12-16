@@ -71,28 +71,43 @@ const WORDS = {
     'Your speed depends on how hard you ride for what you can, not on your watts and your weight. '
       + 'Who rides at 80% of their FTP goes as fast as another at 80% of theirs.'),
     T('Zo fietsen sterk en minder sterk samen, en houd je elkaars wiel.', 'So strong and less strong ride together, and keep each other’s wheel.'),
-    T('Eerlijk is het alleen als ieders FTP klopt: met een te lage FTP rijd je te snel. Uit: echte watts en kilo’s, zoals buiten, en dan klimt wie licht is beter.',
-      'It is only fair when everyone’s FTP is right: an FTP set too low rides too fast. Off: real watts and kilos, as outside, and then the light climb better.')],
+    T('Eerlijk is het alleen als ieders FTP klopt: met een te lage FTP rijd je te snel. Uit: je gewicht telt, zoals buiten, en dan klimt wie licht is beter.',
+      'It is only fair when everyone’s FTP is right: an FTP set too low rides too fast. Off: your weight counts, as outside, and then the light climb better.')],
   together: () => [T('Bij elkaar blijven', 'Keep together'),
-    T('Niemand raakt achter: iedereen gaat even hard, het gemiddelde van de groep, hoe hard je ook trapt.',
-      'Nobody falls behind: everyone goes as fast, the group’s average, however hard you pedal.'),
-    T('Wie duidelijk harder rijdt dan wie voor hem rijdt, schuift naar voren. Zo wissel je toch van plek, en vang je vooraan de wind.',
-      'Who rides clearly harder than the one ahead moves forward. So you still change places, and take the wind at the front.'),
-    T('In een training staat het altijd aan.', 'In a workout it is always on.')],
+    T('Een spelregel die je voor de start kiest: niemand raakt verder dan een paar meter van de groep. '
+      + 'Wie harder rijdt, trekt de groep mee; wie achterop raakt, wordt meegetrokken.',
+    'A rule of the game, chosen before the start: nobody gets more than a few metres from the group. '
+      + 'Who rides harder pulls the group along; who falls behind is pulled along.'),
+    T('Binnen die paar meter gaat alles zoals zonder: uit de wind in het wiel, vooraan in de wind. '
+      + 'Je trainer voelt er niets van. Wie stopt met trappen, wordt losgelaten tot hij weer trapt.',
+    'Within those few metres all goes as without it: out of the wind on a wheel, in the wind at the front. '
+      + 'Your trainer feels none of it. Who stops pedalling is let go until pedalling again.'),
+    T('Standaard uit; in een groepstraining staat het eerst aan, en de coach kan het uitzetten.',
+      'Off unless chosen; in a group workout it is on at first, and the coach can switch it off.')],
   draft: () => [T('Uit de wind', 'Out of the wind'),
-    T('Rij je vlak achter een ander, in het wiel, dan vang je minder wind: tot zo’n 40% minder, achter een hele rij bijna de helft.',
-      'Ride right behind another, on their wheel, and you catch less wind: up to about 40% less, behind a whole line nearly half.'),
-    T('Op het rijscherm staat hoeveel je uit de wind zit. Sturen hoeft niet: rij ongeveer even hard als wie voor je rijdt, dan blijf je in het wiel.',
-      'The ride screen says how much you are out of the wind. No steering: ride about as hard as the one ahead, and you stay on the wheel.'),
-    T('Kom je veel sneller aanrijden, dan ga je er meteen langs, zonder te remmen. Kom je er rustig bij, dan haak je aan in het wiel.',
-      'Come up much faster and you go straight past, without braking. Come up gently and you get on the wheel.'),
-    T('Rij je duidelijk harder, dan kom je erlangs en vang jij de wind. Rij je vooraan duidelijk rustiger, dan neemt de volgende het over.',
-      'Ride clearly harder and you come past, into the wind. Ride clearly easier at the front, and the next one takes over.')],
+    T('Rij je vlak achter een ander, in het wiel, dan vang je minder wind: 37% minder op een halve meter, '
+      + '22% op 2 meter, niets meer op 6 meter. Achter een hele rij bijna de helft.',
+    'Ride right behind another, on their wheel, and you catch less wind: 37% less at half a metre, '
+      + '22% at 2 metres, none at 6 metres. Behind a whole line nearly half.'),
+    T('Op het rijscherm staat hoeveel je uit de wind zit. Sturen hoeft niet: rij ongeveer even hard als wie voor je rijdt, '
+      + 'dan blijf je in het wiel. Een klein elastiekje helpt je daar te blijven.',
+    'The ride screen says how much you are out of the wind. No steering: ride about as hard as the one ahead, '
+      + 'and you stay on the wheel. A small elastic helps you stay there.'),
+    T('Rij je harder, dan kom je dichterbij en half naast het wiel, in de wind, en duidelijk harder erlangs. '
+      + 'Niemand remt je af: je snelheid komt alleen uit je watts.',
+    'Ride harder and you come closer and half beside the wheel, into the wind, and clearly harder past it. '
+      + 'Nobody slows you down: your speed comes from your watts alone.'),
+    T('Wie vooraan rijdt, krijgt de volle wind, op 2 tot 5% na als er iemand vlak achter zit. '
+      + 'Rij je vooraan 10% rustiger, dan komt de volgende voorbij.',
+    'Who rides at the front has the full wind, less 2 to 5% with someone close behind. '
+      + 'Ride 10% easier at the front, and the next one comes past.')],
   company: () => [T('Rijmaatjes', 'Company'),
     T('Computerrijders die meefietsen als je alleen rijdt, geen echte mensen: zo ben je niet alleen, en heb je een wiel om achter te zitten.',
       'Computer riders who come along when you ride alone, not real people: so you are not alone, and have a wheel to sit behind.'),
-    T('Ze rijden zoals jij, of in een vast tempo dat je kiest, in W/kg. Dan wachten ze niet: blijf in het wiel, of laat ze gaan.',
-      'They ride as you do, or at a fixed pace you pick, in W/kg. Then they do not wait: stay on the wheel, or let them go.'),
+    T('Ze rijden zoals jij in de wind rijdt, of in een vast tempo dat je kiest, in W/kg. Dan wachten ze niet: blijf in het wiel, of laat ze gaan.',
+      'They ride as you do in the wind, or at a fixed pace you pick, in W/kg. Then they do not wait: stay on the wheel, or let them go.'),
+    T('Rij je vooraan 10% rustiger, dan komt er een voorbij. Zit je in hun wiel, dan rijden ze daardoor niet rustiger of harder.',
+      'Ride 10% easier at the front and one comes past. Sitting on their wheel makes them ride neither easier nor harder.'),
     T('Niemand ziet je: ze bestaan alleen op dit scherm.', 'Nobody sees you: they only exist on this screen.')],
   aim: () => [T('Op doel', 'On target'),
     T('Je trapt op doel als je vermogen, gemiddeld over 3 seconden, binnen 5% van je eigen doel ligt, en minstens binnen 8 watt.',

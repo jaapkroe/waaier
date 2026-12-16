@@ -9,7 +9,7 @@ import { skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zone }
   from '../engine/workout.js';
 import { changeMe } from '../main.js';
-import { profileSheet } from './me.js';
+import { KINDS, profileSheet } from './me.js';
 import { net } from '../net.js';
 import { GEARS, myFtp, myMaxHr, setOwn } from '../session.js';
 import { me, store } from '../store.js';
@@ -214,8 +214,8 @@ export function rideScreen(app) {
 
   const graph = s.workout ? bars(s.workout) : null;
   const head = h('i', { class: 'playhead' });
-  // This step: how long still, which interval, my average. Then: what comes,
-  // how long the whole still runs, which ride it is.
+  // This step: how long still, which interval, my average, which session.
+  // Then: what comes, how long the whole still runs.
   const now = h('div', { class: 'step' });
   const then = h('div', { class: 'then' });
   // What I rode, over the bars.
@@ -338,7 +338,7 @@ export function rideScreen(app) {
     if (!s.leads) boardOn = false;
     const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask, r.watch, !!r.call, r.own]),
       s.you, room.coach, room.host, room.follows, c.run, c.level, c.rpm, c.hr, c.lt, c.own, call.in, call.mic, call.cam, call.busy, call.up > 0, !!sensors.demo,
-      sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout), climbing, me.erg, s.shifts, s.gear, boardOn, s.leads, s.watching]);
+      KINDS().map(([k]) => sensors.slots[k]?.state), !!undo, s.workout && s.elapsed >= length(s.workout), climbing, me.erg, s.shifts, s.gear, boardOn, s.leads, s.watching]);
     if (key === drawn) return;
     drawn = key;
     el.classList.toggle('boarded', !!board && boardOn);
@@ -416,11 +416,15 @@ export function rideScreen(app) {
       // On the road new pairs are made: their codes are compared here.
       call.up > 0 && btn(T('Vergelijk de veiligheidscode', 'Compare the safety code'), codesSheet, { ic: 'check', bare: true })]
       : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })));
+    // A device that dropped out is tried again by itself; meanwhile a tap
+    // connects it again, or another, in the sheet, while the ride goes on.
+    const gone = Object.values(sensors.slots).some(x => x.state === 'lost');
     fill(acts,
       !sensors.ready && supported() && !sensors.slots.trainer && btn(T('Trainer verbinden', 'Connect trainer'), app.sensors, { cls: 'undo' }),
+      gone && btn(T('Opnieuw verbinden', 'Reconnect'), app.sensors, { cls: 'undo' }),
       // Who leads without a trainer coaches from the side, and with one rides
       // along: either way, during the ride too.
-      !s.solo && leads && !s.watching && !sensors.ready && btn(T('Coach zonder fiets', 'Coach without a bike'), () => watchMe(app, s.room, true)),
+      !s.solo && leads && !s.watching && !sensors.ready && !gone && btn(T('Coach zonder fiets', 'Coach without a bike'), () => watchMe(app, s.room, true)),
       !s.solo && s.watching && sensors.ready && btn(T('Fiets mee', 'Ride along'), () => watchMe(app, s.room, false), { cls: 'go' }),
       !bar && erg,
       // Virtual gears, for a trainer with one cog: lighter or heavier than the road.
@@ -465,7 +469,9 @@ export function rideScreen(app) {
 
   // ---------- numbers, four times a second ----------
 
-  let trainer = sensors.slots.trainer?.state;
+  // Each device's state as last seen, and those that dropped out.
+  const seen = {};
+  const dropped = new Set();
   const offFor = { power: 0, rpm: 0, hr: 0 }; // how long each target has been missed
   let told = '';    // the warning on screen
   let fixed = 0;    // when a warning was put right
@@ -480,8 +486,12 @@ export function rideScreen(app) {
   let stepNow;        // the step, to say once that it has no target; -1 before the start and after the end
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
   const shares = new Mean();
-  // Which ride it is: equal effort, or real watts and kilos.
-  const mode = () => (s.ride.even ? T('Gelijke inzet', 'Equal effort') : T('Echte watts en kilo’s', 'Real watts and kilos'));
+  // Which session it is: the workout's name, or what kind of ride. On a road
+  // equal effort too, as it changes the speed; the route's name where no
+  // profile carries it.
+  const which = () => [s.workout ? s.workout.name : s.finish > 0 && (!s.solo || s.company) ? T('Wedstrijd', 'Race')
+    : !s.solo ? T('Groepsrit', 'Group ride') : s.company ? T('Met rijmaatjes', 'With company') : T('Vrije rit', 'Free ride'),
+  s.route && s.ride.even && T('gelijke inzet', 'equal effort'), s.route && !course && s.route.name].filter(Boolean).join(' · ');
   const secs = x => `${Math.floor(x / 5) * 5} s`;
 
   // What to say about the targets, once one has been missed for a while.
@@ -521,7 +531,7 @@ export function rideScreen(app) {
     const mine = all.find(o => o.me);
     const rest = all.filter(o => !o.me);
     const at = s.splits?.now(s.since)[0];
-    // In a workout everyone is kept together: no race. Who watches rides in none.
+    // A workout is no race. Who watches rides in none.
     if (s.workout || s.watching || s.ride.d == null || (!rest.length && !s.finish && !at)) {
       fill(raceList);
       standing.textContent = '';
@@ -588,11 +598,18 @@ export function rideScreen(app) {
 
   function numbers() {
     if (!s.room) return;
-    const state = sensors.slots.trainer?.state;
-    if (state !== trainer) {
-      if (state === 'lost' && trainer === 'on') note(T('Trainer weg. Trap door, we verbinden opnieuw.', 'Trainer lost. Keep pedalling, reconnecting.'), { ms: 6000, kind: 'bad' });
-      if (state === 'on' && trainer) note(T('Trainer is er weer.', 'Trainer is back.'));
-      trainer = state;
+    // A device that drops out, and comes back: said once each.
+    for (const [k, name] of KINDS()) {
+      const state = sensors.slots[k]?.state;
+      if (state === seen[k]) continue;
+      if (state === 'lost' && seen[k] === 'on') {
+        dropped.add(k);
+        note(k === 'trainer' ? T('Trainer weg. Trap door, we verbinden opnieuw.', 'Trainer lost. Keep pedalling, reconnecting.')
+          : T(`${name} weg. We verbinden opnieuw.`, `${name} lost. Reconnecting.`), { ms: 6000, kind: 'bad' });
+      }
+      if (state === 'on' && dropped.delete(k)) note(T(`${name} is er weer.`, `${name} is back.`));
+      if (!state) dropped.delete(k);
+      seen[k] = state;
     }
     listen();
     const says = []; // what the ride says now, in one note: say()
@@ -674,9 +691,9 @@ export function rideScreen(app) {
           h('span', {}, T('doel ', 'target '), h('b', {}, inUnit(t.watts) + (perKg ? ' W/kg' : ' W'))),
           say && h('span', { class: 'sr' }, ', ' + say)));
       }
-      // This step: how long still, which interval, my average so far. Then:
-      // what comes, in my watts, and how long the whole still runs. On a
-      // route, which ride it is too: the speed differs. Who watches has no
+      // This step: how long still, which interval, my average so far, the
+      // workout's name. Then: what comes, in my watts, and how long the
+      // whole still runs. Who watches has no
       // watts of their own: a coach without a bike sees the share of the
       // FTP, which means the same to every rider.
       const nx = nextStep(s.workout, s.elapsed);
@@ -692,15 +709,14 @@ export function rideScreen(app) {
         `then ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`) : T(`daarna ${fmt.time(nx.step.s)} op ${aimOf(nx.step)}`, `then ${fmt.time(nx.step.s)} at ${aimOf(nx.step)}`))
         : a.done ? '' : T('laatste stap', 'last step');
       const togo = !a.done && fmt.time(remaining(s.workout, s.elapsed));
-      const lines = JSON.stringify([a.done ? fmt.time(s.elapsed) : fmt.time(a.left), rep?.n, rep?.on, avg, next, togo, mode()]);
+      const lines = JSON.stringify([a.done ? fmt.time(s.elapsed) : fmt.time(a.left), rep?.n, rep?.on, avg, next, togo]);
       if (lines !== planKey) {
         planKey = lines;
         fill(now, h('strong', {}, a.done ? fmt.time(s.elapsed) : fmt.time(a.left)),
           rep?.n > 0 && h('b', { class: 'rep' + (rep.on ? '' : ' off') }, h('span', { class: 'sr' }, T('interval ', 'interval ')),
             rep.on ? `${rep.n}/${rep.of}` : T(`${rep.n}/${rep.of} klaar`, `${rep.n}/${rep.of} done`)),
-          avg && h('span', { class: 'avg' }, T('gem. ', 'avg '), h('b', {}, avg)));
-        fill(then, next && h('span', {}, next), togo && h('span', { class: 'togo' }, T(`nog ${togo}`, `${togo} to go`)),
-          s.route && h('small', { class: 'mode' }, mode()));
+          avg && h('span', { class: 'avg' }, T('gem. ', 'avg '), h('b', {}, avg)), h('small', { class: 'mode' }, which()));
+        fill(then, next && h('span', {}, next), togo && h('span', { class: 'togo' }, T(`nog ${togo}`, `${togo} to go`)));
       }
       head.style.left = `${Math.min(100, (s.elapsed / length(s.workout)) * 100)}%`;
       // The workout's own words at their second, as it runs; not those skipped
@@ -721,7 +737,7 @@ export function rideScreen(app) {
     } else {
       const other = perKg ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;
-      fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, mode() + ' · ' + (s.route ? s.route.name : T('Open weg', 'Open road'))));
+      fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, which()));
     }
 
     // The road: the profile, the VAM over the last minute, a new lap.
@@ -776,13 +792,12 @@ export function rideScreen(app) {
     says.push(...news());
     const lead = !line && front ? (front === 'lead' ? T('Jij trekt', 'You lead') : T('Je gaat naar voren', 'You go to the front')) : '';
     if (lead) line = lead;
-    // How to hand over, once one can get past (not in the first seconds,
-    // when all get away together), and not over another note.
+    // How to hand over, once on the way, and not over another note.
     const busy = says.length || document.getElementById('note').classList.contains('show');
-    if (front === 'lead' && !toldLead && wait === 0 && r.open && !busy) {
+    if (front === 'lead' && !toldLead && wait === 0 && !busy) {
       toldLead = true;
-      says.push([T('Jij trekt: de anderen zitten in je wiel. Kop afgeven? Rij een paar tellen duidelijk rustiger, dan komt de volgende erlangs.',
-        'You lead: the others sit on your wheel. Hand it over? Ride clearly easier for a few seconds, and the next one comes past.'), 9000]);
+      says.push([T('Jij trekt: de anderen zitten in je wiel. Kop afgeven? Rij een poosje 10% rustiger, dan komt de volgende voorbij.',
+        'You lead: the others sit on your wheel. Hand it over? Ride 10% easier for a while, and the next one comes past.'), 9000]);
     }
     say(says);
     // Else the coach's last word, once its note is gone.
@@ -899,7 +914,7 @@ export function rideScreen(app) {
     const line = moved.filter(o => o.d > d - 0.6 - wider).sort((a, b) => a.d - b.d);
     const ahead = line.filter(o => o.d > d - 0.6), behind = line.filter(o => o.d <= d - 0.6).reverse();
     const lane = o => { const i = ahead.indexOf(o); return MINE - 0.78 * (((i < 0 ? behind.indexOf(o) : i) % 3) + 1); };
-    const mine = side('me', MINE + (s.ride.passing ? -0.5 : s.ride.off ? 0.5 : 0), dt);
+    const mine = side('me', MINE + (s.ride.passing ? -0.5 : 0), dt);
     // The frame: between the tiles and the profile, as far as the camera has gone back.
     const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
     const frame = free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
@@ -911,7 +926,7 @@ export function rideScreen(app) {
           const r = s.room?.riders.find(x => x.id === o.id);
           return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: r?.name, cadence: o.cadence,
             stand: stand(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1,
-            side: side(o.id, o.off ? 1.6 : lane(o), dt) };
+            side: side(o.id, lane(o), dt) };
         }),
       ].filter(Boolean),
     });

@@ -1,9 +1,9 @@
 // The road as a height profile, with who rides there: the 200 m or the 2 km
 // around me, me at a third of it, or the whole route, a tap from one to the
 // next. Above it the slope, the VAM, and what comes: the top, the next
-// climb, or how far round. A scale bar says how far is how wide; between
-// groups apart, how many seconds. Beside the slope, the road's surface where
-// it is no plain road.
+// climb, or how far round; between them the route's name, where it fits. A
+// scale bar says how far is how wide; between groups apart, how many
+// seconds. Beside the slope, the road's surface where it is no plain road.
 import { gap } from '../engine/race.js';
 import { ahead, outlook, place, surfaceAt } from '../engine/route.js';
 import { JERSEYS, T, fmt, h, inkOn } from '../ui.js';
@@ -51,9 +51,11 @@ export class Course {
     this.canvas = h('canvas', { 'aria-hidden': 'true' });
     this.left = h('span', { class: 'c-left' });
     this.right = h('span', { class: 'c-right' });
+    this.name = h('span', { class: 'c-name' }, route.name || '');
+    this.top = h('span', { class: 'c-top' }, this.left, this.name, this.right);
     this.el = h('button', { type: 'button', class: 'course', 'aria-label': '',
       onclick: () => { this.zoom = NEXT[this.zoom]; changed?.(this.zoom); this.drawn = ''; this.last && this.update(this.last); } },
-      h('span', { class: 'c-top' }, this.left, this.right), this.canvas);
+      this.top, this.canvas);
     this.outlook = null;
     this.drawn = '';
     this.tags = []; // the gaps drawn: [{x, y, w, text}]
@@ -80,9 +82,15 @@ export class Course {
     else if (r.loop) what = T(`ronde ${o.lap} · nog ${far(o.toGo)}`, `lap ${o.lap} · ${far(o.toGo)} to go`);
     else what = o.back ? T(`terug · nog ${far(o.toGo)}`, `back · ${far(o.toGo)} to go`) : T(`nog ${far(o.toGo)} tot het eind`, `${far(o.toGo)} to the end`);
     fill2(this.right, what);
+    // The name only whole, and only where the rest still has its room (a
+    // pixel apart is rounding).
+    const name = this.name;
+    const cut = el => el.scrollWidth - el.clientWidth > 1;
+    name.hidden = false;
+    name.hidden = !name.textContent || cut(this.right) || cut(this.top);
     const tap = { close: T('Tik voor de 2 km om je heen.', 'Tap for the 2 km around you.'), near: T('Tik voor de hele route.', 'Tap for the whole route.'),
       all: T('Tik voor de 200 m om je heen.', 'Tap for the 200 m around you.') };
-    this.el.setAttribute('aria-label', `${this.left.textContent}, ${what}. ${tap[this.zoom]}`);
+    this.el.setAttribute('aria-label', `${r.name ? r.name + ': ' : ''}${this.left.textContent}, ${what}. ${tap[this.zoom]}`);
     this.el.dataset.zoom = this.zoom;
   }
 

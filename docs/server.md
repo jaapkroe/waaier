@@ -27,7 +27,7 @@ JSON over a websocket at `/ws`, `t` says what a message is.
 | `chat {k, text}` | anyone: a short word to the room, as `say` but small, and no countdown |
 | `cheer {id}` | anyone: a thumbs-up, on that rider's screen |
 | `sum {s}` | a rider, after the ride: their own numbers of it, for everyone's overview: `secs`, `dist` (m), `power`, `np` (W), `hr` (bpm), `on` (s on target, of `aimed`, the seconds with one), `zones` (s in each power zone, 7) and `hrzones` (s in each heart rate zone, 5). Not from who watches |
-| `pos {p}` | 4 a second: metres, legs' speed, speed, watts, rpm, bpm, flags (1 dropping back, 2 passing), and the rider's own target in watts (0 without one; an older app leaves it out). Not from who watches |
+| `pos {p}` | 4 a second: metres, speed, speed (the same twice), watts, rpm, bpm, flags (2: passing, overlapping one ahead and faster), and the rider's own target in watts (0 without one; an older app leaves it out). Not from who watches |
 | `time {id, x}` | a time of your own in this ride, in seconds: `fin` at the finish, `k1`, `k2`, … over a climb, `s` over the sprint. In the rider's `times` in `room` until the next `start`; 16 at most. Not from who watches |
 | `call`, `rtc` | who is in the call, and the WebRTC descriptions, as in jannie; `call` with a session id another place in the room has is ignored, as that place would hear what is meant for the other, and speak as them |
 | `leave`, `ping` | |
