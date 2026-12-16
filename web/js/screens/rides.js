@@ -1,7 +1,7 @@
 // After the ride: the numbers, and where they go. And the rides before it.
 import { KEPT, backup, merge, read, settle, zip } from '../engine/backup.js';
 import { encode } from '../engine/fit.js';
-import { EFFORTS, against, describe, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, totals, zoneTimes } from '../engine/history.js';
+import { EFFORTS, against, countWith, describe, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, totals, zoneTimes } from '../engine/history.js';
 import { BADGES, earned, ranking, result, roadRecords, streak, update } from '../engine/race.js';
 import { changeMe } from '../main.js';
 import { got, net } from '../net.js';
@@ -155,11 +155,16 @@ function ftpNews(ride, last) {
   return x && { ...x, taken: me.ftp === x.ftp, offer: me.ftp !== x.ftp && last && m.ftp === myFtp() };
 }
 
-// The FTP this ride speaks for, to take; or why a test gives none.
+// The FTP this ride speaks for, to take; or why a test gives none. A test
+// taken counts with its FTP from then on (countWith), and is kept so.
 function ftpBoard(ride, x) {
   const m = ride.meta;
   const now = myFtp();
   const take = x?.offer ? btn(T(`Reken voortaan met ${x.ftp} W`, `Use ${x.ftp} W from now on`), () => {
+    if (x.by === 'ramp') {
+      countWith(ride, x.ftp);
+      rides.put(ride).catch(() => note(T('Bewaren lukt niet.', 'Saving failed.'), { kind: 'bad' }));
+    }
     changeMe(x.by === 'ramp' ? { ftp: x.ftp, map: x.best } : { ftp: x.ftp });
     note(T('Aangepast.', 'Changed.'));
   }, { cls: 'go' }) : x && h('p', {}, me.ftp ? T(`Je FTP staat nu op ${now} W.`, `Your FTP is now ${now} W.`)
@@ -297,15 +302,15 @@ export function summary(app, { ride, fresh }) {
     before = powerRecords(all, ride.id);
     refresh();
   }).catch(() => {});
-  const est = m.est ? T('geschatte ', 'estimated ') : '';
 
   // Where the ride may go: each that is linked, with a tap or by itself.
   // About it, a few lines; Endurain takes none from a key that may only upload.
-  const about = T(...describe(ride));
+  // Made when sent, as a test taken counts anew; so is the FIT file.
+  const about = () => T(...describe(ride));
   const WAYS = {
-    strava: { name: 'Strava', on: strava.linked, linked: strava.linked, up: () => strava.upload(ride, about), link: stravaSheet,
+    strava: { name: 'Strava', on: strava.linked, linked: strava.linked, up: () => strava.upload(ride, about()), link: stravaSheet,
       at: id => `https://www.strava.com/activities/${id}` },
-    intervals: { name: 'intervals.icu', on: icu.linked, linked: icu.linked, up: () => icu.upload(ride, about),
+    intervals: { name: 'intervals.icu', on: icu.linked, linked: icu.linked, up: () => icu.upload(ride, about()),
       link: () => intervalsSheet(() => send('intervals')), at: id => `https://intervals.icu/activities/${id}` },
     endurain: { name: 'Endurain', on: endurain.linked, linked: endurain.linked, up: () => endurain.upload(ride),
       link: () => endurainSheet(() => send('endurain')), at: id => `${endurain.base()}/activity/${id}` },
@@ -337,15 +342,15 @@ export function summary(app, { ride, fresh }) {
   const first = () => Object.keys(WAYS).find(x => WAYS[x].on() && !ride[x]) || (strava.linked() ? '' : 'strava');
 
   const name = stamp(ride.id) + '.fit';
-  const file = new File([encode(ride)], name, { type: 'application/octet-stream' });
+  const file = () => new File([encode(ride)], name, { type: 'application/octet-stream' });
   // An iPhone shares any file, and saves to Files that way. Elsewhere a
   // download is the sure way: some browsers on Android say they can share a
   // FIT file and then refuse.
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const shares = !!navigator.canShare?.({ files: [file] });
+  const shares = !!navigator.canShare?.({ files: [file()] });
   let saved = false;
   const download = () => {
-    const a = h('a', { href: URL.createObjectURL(file), download: name, hidden: true });
+    const a = h('a', { href: URL.createObjectURL(file()), download: name, hidden: true });
     document.body.append(a);
     a.click();
     a.remove();
@@ -355,7 +360,7 @@ export function summary(app, { ride, fresh }) {
   // Refused at once is refused by the browser, not closed by you: then save it.
   const share = async () => {
     const t0 = performance.now();
-    try { await navigator.share({ files: [file] }); } catch (e) {
+    try { await navigator.share({ files: [file()] }); } catch (e) {
       sensors.say(`share: ${e.name} ${e.message}`);
       if (e.name !== 'AbortError' || performance.now() - t0 < 800) download();
     }
@@ -378,6 +383,7 @@ export function summary(app, { ride, fresh }) {
   function refresh() {
     later();
     const fx = ftpNews(ride, last);
+    const est = m.est ? T('geschatte ', 'estimated ') : '';
     fill(el,
       h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go(fresh ? (net.room ? 'lobby' : 'home') : 'rides'),
         { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, m.name)),

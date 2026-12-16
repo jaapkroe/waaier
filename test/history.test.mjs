@@ -97,6 +97,34 @@ test('a ramp test counts its stairs: a minute harder than they ask counts as the
   assert.equal(H.rampMinute(paused.samples), 0);
 });
 
+// Taken, a ramp test counts with the FTP it gave. Joris rode it on a guessed
+// 175 W, on ERG to the 31st stair: IF 1.5 and TSS 149, and after he took the
+// test's FTP his fitness and fatigue still counted those.
+test('a ramp test whose FTP is taken counts with it: its load, and the fitness made of it', () => {
+  const ramp = W.WORKOUTS.find(x => x.id === 'ramp');
+  const rec = new Recorder({ ftp: 175, est: true });
+  const stop = W.startOf(ramp, 31);
+  for (let t = 0; t < W.length(ramp); t = t === stop ? W.afterStairs(ramp) : t + 1) {
+    const a = W.at(ramp, t);
+    const aim = Math.round(175 * a.p);
+    rec.add({ power: aim, aim, step: a.i });
+  }
+  const now = Date.now();
+  const ride = { id: now, meta: { ...rec.meta, test: true }, samples: rec.samples, stats: stats(rec.samples, 175) };
+  const x = H.ftpFrom(ride, 175);
+  assert.equal(x.ftp, 294);
+  assert.ok(ride.stats.tss > 140 && ride.stats.if > 1.45, `on the guess: TSS ${ride.stats.tss}, IF ${ride.stats.if}`);
+  const before = H.load([ride], { now }).at(-1);
+  assert.equal(H.countWith(ride, x.ftp), ride);
+  assert.deepEqual([ride.meta.ftp, ride.meta.est], [294, false]);
+  assert.deepEqual(ride.stats, stats(ride.samples, 294));
+  assert.ok(ride.stats.tss < 60 && ride.stats.if < 0.9, `on its own FTP: TSS ${ride.stats.tss}, IF ${ride.stats.if}`);
+  const after = H.load([ride], { now }).at(-1);
+  assert.ok(after.ctl < before.ctl / 2.5 && after.atl < before.atl / 2.5, 'fitness and fatigue of that load');
+  assert.deepEqual(H.ftpFrom(ride, 294), x, 'and it still says what it gave');
+  assert.deepEqual(H.ftpTrend([ride]), [{ t: now, ftp: 294, est: false }], 'the FTP it counts with');
+});
+
 test('the FTP a ride speaks for: a ramp ridden as one, or 95% of a hard 20 minutes; never after a skipped ramp', () => {
   const steady = new Recorder();
   for (let k = 0; k < 90; k++) steady.add({ power: 360, aim: 360, step: 5 });

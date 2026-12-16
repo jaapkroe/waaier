@@ -606,18 +606,28 @@ try {
 
   // A ramp test ridden as one: its FTP, taken, and then said to be set. Its
   // last minute 110 W harder than the stairs asked counts as the stairs.
-  await at(await ridden('FTP-test (ramp)', 340, 600, { test: true }, 110));
+  const rampRide = await ridden('FTP-test (ramp)', 340, 600, { test: true }, 110);
+  await at(rampRide);
   await jp.getByText('Je FTP volgens deze test: 255 W.').waitFor();
   await jp.getByText('Dat is 75% van je beste minuut op de trappen, 340 W.').waitFor();
+  const was = (await stored(rampRide)).stats;
   await jp.getByRole('button', { name: 'Reken voortaan met 255 W' }).click();
   await jp.getByText('Je FTP staat nu op 255 W.').waitFor();
   assert.equal(JSON.parse(await jp.evaluate(() => localStorage.getItem('waaier.me'))).map, 340, 'and its best minute');
+  // Taken, the test counts with the FTP it gave, kept so: its IF, load and zones.
+  for (let i = 0; i < 20 && (await stored(rampRide)).meta.ftp !== 255; i++) await sleep(100);
+  const now = await stored(rampRide);
+  assert.equal(now.meta.ftp, 255);
+  assert.equal(now.stats.tss, Math.round((600 * now.stats.np ** 2) / (255 ** 2 * 36)));
+  assert.ok(now.stats.tss > was.tss && now.stats.if > was.if, `ridden with 285 W, then: TSS ${was.tss} to ${now.stats.tss}`);
+  await jp.getByText('Zones van je FTP, 255 W.').waitFor();
+  assert.equal(await jp.locator('.stat', { hasText: 'belasting (TSS)' }).locator('strong').first().innerText(), String(now.stats.tss));
   // The FTP set by hand since: the test no longer offers its own.
   await setFtp(240);
   await jp.getByText('Je FTP staat nu op 240 W.').waitFor();
   await jp.getByText('Je FTP volgens deze test: 255 W.').waitFor();
   assert.equal(await take.count(), 0);
-  console.log('ok  a ramp test gives its FTP, of the stairs, taken once; not again once the FTP is set since');
+  console.log('ok  a ramp test gives its FTP, of the stairs, taken once and counted with it since; not again once the FTP is set since');
 
   // Offline, or the server cannot reach the tile host: the road as without
   // tiles, on a device that has none of them yet.

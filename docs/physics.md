@@ -458,7 +458,10 @@ and, in a workout, the target and the step.
 
 - **NP** (normalized power, Coggan): the fourth-power mean of the 30 s rolling
   average. **IF** = NP / FTP. **TSS** = seconds · NP² / (FTP² · 36): an hour
-  at FTP is 100. Of the FTP ridden with; a guess is said to be one.
+  at FTP is 100. Of the FTP ridden with; a guess is said to be one. A ramp
+  test whose FTP you take counts with that one from then on, its zones too:
+  it measured the FTP of that day, and a guess it was ridden by would make
+  its load far more or less than it was.
 - **Zones**: the seconds in each power zone, and in each heart rate zone
   (above), of the maximum or threshold heart rate known when riding.
 
@@ -498,7 +501,7 @@ and, in a workout, the target and the step.
   with the TSS of that day's rides (0 on a day without), at the end of the
   day. Shown for the last 12 weeks, or since the first ride when that is
   less than two weeks ago.
-- **FTP over time**: the FTP each ride was ridden with, where it changed,
+- **FTP over time**: the FTP each ride counts with, where it changed,
   and the one now.
 - **The road**: the points of the ride on the map, north up, and its height
   over the distance ridden. On the map's tiles (docs/server.md) a point

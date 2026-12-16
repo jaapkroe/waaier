@@ -3,7 +3,7 @@
 // Of all on this device: the weeks and months, fitness and fatigue over the
 // weeks, the FTP over time and the best powers. docs/physics.md, "After the ride".
 import { monday } from './race.js';
-import { best } from './recorder.js';
+import { best, stats } from './recorder.js';
 import { hrZone, judge, powerMargin, rampFtp, zone } from './workout.js';
 
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
@@ -82,6 +82,16 @@ export function ftpFrom(ride, ftp) {
   return x > ftp ? { ftp: x, by: 'twenty', best: s.best1200 } : null;
 }
 
+// A ramp test whose FTP is taken counts with that FTP from then on: its IF,
+// load and zones. It measured the FTP of that day; the one it was ridden by,
+// a guess perhaps, would make it count for more or less than it was.
+// Changes the ride.
+export function countWith(ride, ftp) {
+  Object.assign(ride.meta, { ftp, est: false });
+  Object.assign(ride.stats, stats(ride.samples, ftp));
+  return ride;
+}
+
 // ---------- all rides ----------
 
 const day = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -124,8 +134,9 @@ export function load(rides, { days = 84, now = Date.now() } = {}) {
   return out.slice(-days);
 }
 
-// The FTP ridden with, where it changed: [{t, ftp, est}], the oldest first,
-// and the one now ({t, ftp, est}) at the end when it is new.
+// The FTP each ride counts with (ridden with, or a test's own once taken),
+// where it changed: [{t, ftp, est}], the oldest first, and the one now
+// ({t, ftp, est}) at the end when it is new.
 export function ftpTrend(rides, now) {
   const out = [];
   for (const r of [...rides].sort((a, b) => a.id - b.id)) {
