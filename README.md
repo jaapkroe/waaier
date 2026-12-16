@@ -69,7 +69,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   the 2026 nationals, a lap through Nijmegen over the Waal, the Kwaremont and
   the Trouée d’Arenberg on their cobbles, the Alpe d’Huez, the Mont Ventoux,
   the Stelvio and the white gravel of Tuscany, or your own GPX; chosen by
-  part of the world and country. In the route's real
+  part of the world and country, each with its heights and its road drawn
+  from above, a tap away from the map. In the route's real
   surroundings in 3D, in 2D (a drawn road, with water on both sides over a
   dam or a bridge), or in street view: photos of the road where you ride,
   the 3D world where there are none (never on a GPX route of your own; with
@@ -94,11 +95,13 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   on top. On the bike the next step in your watts, which interval of how
   many, your average of it and your line over the bars; ERG and the level
   by 1% a tap away.
-- **Results**: your power, heart rate and cadence over the time ridden, the
+- **Results**: your power, heart rate and cadence over the time ridden, each
+  on its own axis, all three at a moment you tap or point at; the
   time in each zone, your best 5 seconds, 1, 5 and 20 minutes, each interval
   against its target, NP, IF and TSS with a tap for what they mean, how hard
   it felt (1 to 10), and the road on a map with its heights: CyclOSM,
-  OpenStreetMap's bike map, which the server fetches for you. An FTP to take
+  OpenStreetMap's bike map, which the server fetches for you, to zoom and
+  move with the buttons, the mouse or two fingers. An FTP to take
   after a ramp test, or after a ride whose best 20 minutes say it is higher.
   In My rides: time, distance and work by week and by month, fitness, fatigue
   and form over the weeks, your FTP over time, and your records of power and

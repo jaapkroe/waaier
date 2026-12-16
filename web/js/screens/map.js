@@ -1,0 +1,185 @@
+// The road seen from above, north up: after a ride where it went, at the
+// route choice where a route goes. A map to look around in: closer and
+// further with its buttons, the wheel or two fingers, moved by dragging,
+// and back to the whole road. Under it the map's tiles of each zoom, through
+// the server, which names its source; without them, or when not one comes,
+// the road alone on an empty ground, zoomed the same way. The road, its
+// start (green), its end (dark) and which way it goes, drawn over them.
+import { unpack } from '../engine/route.js';
+import { ZOOMS, cover, fit, place, sketch, zoomAt } from '../engine/tiles.js';
+import { fetchRoad, roadOf } from '../roads.js';
+import { T, btn, h, sheet } from '../ui.js';
+import { svg } from './graphs.js';
+
+// Room around the road, and under it for the credit, in pixels.
+const PAD = 20;
+const CREDIT = 22;
+// A road of more points is drawn with fewer: about this many.
+const POINTS = 1500;
+const thin = ll => ll.filter((_, i) => i % Math.ceil(ll.length / POINTS) === 0 || i === ll.length - 1);
+
+// The road ridden: samples of a ride ([…, lat, lon] at 6 and 7). Null off the map.
+export function track(samples, tiles) {
+  const ll = samples.filter(s => s[6] != null).map(s => [s[6], s[7]]);
+  return ll.length < 2 ? null : roadMap(thin(ll), tiles);
+}
+
+// Which way it goes: an arrow along the road every 150 pixels.
+function arrows(pts) {
+  const out = [];
+  let left = 90;
+  for (let i = 1; i < pts.length; i++) {
+    const [[ax, ay], [bx, by]] = [pts[i - 1], pts[i]];
+    left -= Math.hypot(bx - ax, by - ay);
+    if (left > 0) continue;
+    left = 150;
+    const turn = ((Math.atan2(by - ay, bx - ax) * 180) / Math.PI).toFixed(0);
+    out.push(svg('path', { d: 'M-5 -6L2 0L-5 6', class: 'way', transform: `translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${turn})` }));
+  }
+  return out;
+}
+
+// The road, in a rim of the look's paper; the end and the start in one too.
+function road(pts) {
+  const dot = ([x, y], cls) => svg('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}l0 0`, class: cls });
+  const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const [start, end] = [pts[0], pts.at(-1)];
+  return [svg('polyline', { points: line, class: 'rim' }), svg('polyline', { points: line }), arrows(pts),
+    dot(end, 'ring'), dot(end, 'end'), dot(start, 'ring'), dot(start, 'start')].flat();
+}
+
+// The map of a road [[lat, lon]]; tiles: { credit } from GET /api/config, or
+// null for none. It fits the whole road in the box as it is, again when the
+// box changes (a phone turns) while the rider has not moved it.
+export function roadMap(ll, tiles) {
+  const layer = h('div', { class: 'tiles', 'aria-hidden': 'true' });
+  const over = svg('svg', { 'aria-hidden': 'true' });
+  const credit = tiles && h('small', { class: 'credit' }, '© ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' },
+    T('OpenStreetMap-bijdragers', 'OpenStreetMap contributors')), tiles.credit ? `, ${tiles.credit}` : '');
+  let [view, whole, moved, frame, got] = [null, null, false, 0, 0];
+  let imgs = new Map(); // z/x/y: the tiles in the box now
+  const draw = () => { frame ||= requestAnimationFrame(paint); };
+  const zoom = (dz, at) => {
+    if (!view) return;
+    view = zoomAt(view, dz, at);
+    moved = true;
+    draw();
+  };
+  const closer = btn(T('Dichterbij', 'Zoom in'), () => zoom(1), { ic: 'plus', bare: true });
+  const further = btn(T('Verder weg', 'Zoom out'), () => zoom(-1), { ic: 'minus', bare: true });
+  const back = btn(T('De hele weg', 'The whole road'), () => { [view, moved] = [whole, false]; draw(); }, { ic: 'fit', bare: true, hidden: true });
+  // Not one tile comes (offline, or the server cannot reach its source): the road alone.
+  const miss = () => {
+    if (got || !tiles || ![...layer.children].every(i => i.complete && !i.naturalWidth)) return;
+    tiles = null;
+    layer.remove();
+    credit.remove();
+    box.classList.remove('tiled');
+  };
+  function paint() {
+    frame = 0;
+    const v = view;
+    if (tiles) {
+      const now = new Map();
+      for (const t of cover(v)) {
+        const key = `${t.z}/${t.x}/${t.y}`;
+        const img = imgs.get(key) || h('img', { src: `/api/tiles/${key}.png`, alt: '', draggable: 'false', onload: () => got++, onerror: miss });
+        img.style.left = `${t.left}px`;
+        img.style.top = `${t.top}px`;
+        now.set(key, img);
+      }
+      imgs = now;
+      layer.replaceChildren(...now.values());
+    }
+    over.setAttribute('viewBox', `0 0 ${v.w} ${v.h}`);
+    over.replaceChildren(...road(ll.map(q => place(v, q))));
+    closer.disabled = v.z >= ZOOMS[1];
+    further.disabled = v.z <= ZOOMS[0];
+    back.hidden = !moved;
+  }
+
+  // One finger or the mouse moves it; two move it and, spread or pinched
+  // by half again, zoom one step round the middle between them.
+  const held = new Map(); // pointer: where it is in the box
+  let [pinch, rest, wheel] = [0, [0, 0], 0];
+  const pos = e => { const r = box.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const mid = ps => [0, 1].map(k => ps.reduce((a, p) => a + p[k], 0) / ps.length);
+  const down = e => {
+    if (!view || e.button > 0 || e.target.closest('button, a')) return;
+    box.setPointerCapture(e.pointerId);
+    held.set(e.pointerId, pos(e));
+    pinch = 0;
+  };
+  const move = e => {
+    if (!held.has(e.pointerId)) return;
+    const a = mid([...held.values()]);
+    held.set(e.pointerId, pos(e));
+    const ps = [...held.values()];
+    const b = mid(ps);
+    // Whole pixels for sharp tiles; what is left over is kept for the next move.
+    rest = [rest[0] + a[0] - b[0], rest[1] + a[1] - b[1]];
+    const [dx, dy] = rest.map(Math.round);
+    rest = [rest[0] - dx, rest[1] - dy];
+    view = { ...view, left: view.left + dx, top: view.top + dy };
+    if (ps.length === 2) {
+      const d = Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]);
+      if (!pinch) pinch = d;
+      else if (d > pinch * 1.5 || d < pinch / 1.5) { view = zoomAt(view, d > pinch ? 1 : -1, b); pinch = d; }
+    }
+    moved = true;
+    draw();
+  };
+  const up = e => { held.delete(e.pointerId); pinch = 0; };
+  // A notch of the wheel is a step; a touchpad's small ones add up to one.
+  const turn = e => {
+    e.preventDefault();
+    wheel += e.deltaY * (e.deltaMode ? 40 : 1);
+    if (Math.abs(wheel) < 60) return;
+    zoom(wheel < 0 ? 1 : -1, pos(e));
+    wheel = 0;
+  };
+  const box = h('div', { class: 'map' + (tiles ? ' tiled' : ''), onpointerdown: down, onpointermove: move, onpointerup: up, onpointercancel: up, onwheel: turn },
+    tiles && layer, over, h('div', { class: 'zoom' }, closer, further, back), credit);
+
+  new ResizeObserver(([e]) => {
+    const [w, ht] = [Math.round(e.contentRect.width), Math.round(e.contentRect.height)];
+    if (w < 60 || ht < 60 || (view && w === view.w && ht === view.h)) return; // gone from the screen, or as it was
+    whole = fit(ll, w, ht, [PAD, PAD, PAD + (tiles ? CREDIT : 0), PAD]);
+    view = moved && view ? { ...view, w, h: ht, left: view.left + Math.round((view.w - w) / 2), top: view.top + Math.round((view.h - ht) / 2) } : whole;
+    draw();
+  }).observe(box);
+  return box;
+}
+
+// The small drawing of a route at the route choice: trace, from the light
+// list or sketch() of an own route's road. Its start green.
+export function sketchOf(trace) {
+  const pts = [];
+  for (let i = 0; i + 1 < trace.length; i += 2) pts.push(`${trace[i]},${trace[i + 1]}`);
+  return svg('svg', { class: 'sketch', viewBox: '-8 -8 115 115', 'aria-hidden': 'true' },
+    svg('polyline', { points: pts.join(' ') }), svg('path', { d: `M${pts[0]}l0 0`, class: 'start' }));
+}
+
+// Of an own route, packed whole: its drawing, made once.
+const drawn = new WeakMap();
+export function traceOf(p) {
+  if (!drawn.has(p)) {
+    const r = unpack(p);
+    drawn.set(p, r ? sketch(r.lat.map((lat, i) => [lat, r.lon[i]])) : []);
+  }
+  return drawn.get(p);
+}
+
+// A route on the map in a sheet of its own, as after a ride: one of ours
+// as the light list has it, its road fetched, or an own route packed whole.
+export function routeMap(p, tiles) {
+  let [map, failed] = [null, false];
+  sheet(p.name, draw => {
+    const packed = p.lat ? p : roadOf(p.id);
+    if (!packed && !failed) fetchRoad(p.id, true).then(x => { failed = !x; draw(); });
+    const r = packed && unpack(packed);
+    if (r && !map) map = roadMap(thin(r.lat.map((lat, i) => [lat, r.lon[i]])), tiles);
+    return map ? [map, h('p', { class: 'hint' }, T('Groen is de start; de pijltjes wijzen de weg.', 'Green is the start; the arrows point the way.'))]
+      : h('p', { class: 'hint' }, failed ? T('Laden lukt nu niet.', 'This does not load now.') : T('Even laden…', 'Loading…'));
+  });
+}

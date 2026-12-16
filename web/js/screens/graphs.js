@@ -1,10 +1,10 @@
 // A workout as bars in the colours of the zones, a route as its heights;
-// after a ride its power, heart and legs over the time, the road from above.
-import { cover, fit, place } from '../engine/tiles.js';
+// after a ride its power, heart and legs over the time. The road from
+// above is map.js.
 import { length, zone } from '../engine/workout.js';
 import { T, ZONES, fill, fmt, h } from '../ui.js';
 
-const svg = (tag, props, ...kids) => {
+export const svg = (tag, props, ...kids) => {
   const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(props)) e.setAttribute(k, v);
   e.append(...kids);
@@ -64,11 +64,30 @@ const sliced = (xs, zero = true) => {
   });
 };
 
+// Nice values on the axis of a graph from lo to hi: steps of 1, 2, 2.5 or
+// 5 times a power of ten, at most `most`, none close to its bottom or top.
+const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+function ticks(lo, hi, most) {
+  const [a, b] = [lo + (hi - lo) * 0.12, hi - (hi - lo) * 0.12];
+  const at = s => Array.from({ length: Math.max(0, Math.floor(b / s) - Math.ceil(a / s) + 1) }, (_, i) => (Math.ceil(a / s) + i) * s);
+  return at(STEPS.find(s => at(s).length <= most) || 1000);
+}
+
+// A graph on its value axis, from lo to hi, the ticks in unit, a faint line
+// across at each; and the line of the moment shown, hidden till then.
+function plot(graph, lo, hi, unit, most) {
+  const vs = ticks(lo, hi, most);
+  const y = v => 100 - ((v - lo) / (hi - lo)) * 100;
+  const w = graph.viewBox.baseVal.width;
+  graph.prepend(...vs.map(v => svg('line', { x1: 0, x2: w, y1: y(v), y2: y(v), class: 'grid' })));
+  return h('div', { class: 'plot' },
+    h('div', { class: 'vaxis', 'aria-hidden': 'true' }, vs.map(v => h('span', { style: { top: `${y(v)}%` } }, `${v} ${unit}`))),
+    h('div', { class: 'area' }, graph, h('i', { class: 'cursor', hidden: true })));
+}
+
 // The power of a ride: the average of each slice, in the colour of its zone.
-export function powerBars(power, ftp) {
-  const parts = sliced(power);
+function powerBars(parts, ftp, top) {
   const n = parts.length;
-  const top = Math.max(ftp * 1.2, power.reduce((a, b) => Math.max(a, b), 0) * 0.8);
   const s = svg('svg', { class: 'graph tall', viewBox: `0 0 ${n} 100`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   parts.forEach((p, i) => {
     const y = Math.min(100, ((p || 0) / top) * 100);
@@ -79,20 +98,55 @@ export function powerBars(power, ftp) {
 }
 
 // The heart rate or the cadence of a ride, as a line on the same time, from
-// a little under its lowest to a little over its highest; a gap where
-// nothing was measured.
-export function lineGraph(xs, cls) {
-  const parts = sliced(xs, false);
-  const got = parts.filter(x => x != null);
-  const [lo, hi] = [Math.min(...got) - 5, Math.max(...got) + 5];
+// lo to hi; a gap where nothing was measured.
+function lineGraph(parts, cls, lo, hi) {
   const d = parts.map((x, i) => (x == null ? '' : `${parts[i - 1] == null ? 'M' : 'L'}${i + 0.5} ${(100 - ((x - lo) / (hi - lo)) * 100).toFixed(1)}`
     + (parts[i - 1] == null && parts[i + 1] == null ? 'l0 0' : ''))).join('');
   return svg('svg', { class: 'graph trace ' + cls, viewBox: `0 0 ${parts.length} 100`, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
     svg('path', { d }));
 }
 
+// Power, the heart and the legs of a ride on one time, each on an axis of
+// its own; the heart and the legs from a little under their lowest to a
+// little over their highest. A tap or the pointer on them shows a line
+// across all three, and over them, out of the finger's way, the time and
+// the values of each there. heads: the line over each graph, as
+// { power, hr, cadence }; hr and cadence null when not measured.
+export function rideGraphs(samples, ftp, heads) {
+  const secs = samples.length;
+  const power = sliced(samples.map(x => x[1]));
+  const top = Math.max(ftp * 1.2, samples.reduce((a, x) => Math.max(a, x[1]), 0) * 0.8);
+  const line = (k, cls, unit) => {
+    const parts = sliced(samples.map(x => x[k]), false);
+    const got = parts.filter(x => x != null);
+    const [lo, hi] = [Math.min(...got) - 5, Math.max(...got) + 5];
+    return { parts, unit, el: plot(lineGraph(parts, cls, lo, hi), lo, hi, unit, 2) };
+  };
+  const shown = [{ parts: power, unit: 'W', el: plot(powerBars(power, ftp, top), 0, top, 'W', 3) },
+    heads.hr && { ...line(3, 'heart', 'bpm'), cls: 'heart' }, heads.cadence && { ...line(2, 'spin', 'rpm'), cls: 'spin' }].filter(Boolean);
+  const idle = T('Tik of wijs een moment aan voor de waarden', 'Tap or point at a moment for its values');
+  const read = h('p', { class: 'readout', 'aria-live': 'polite' }, idle);
+  const n = power.length;
+  const show = e => {
+    const r = shown[0].el.querySelector('.area').getBoundingClientRect();
+    const f = (e.clientX - r.left) / r.width;
+    if (f < 0 || f > 1) return;
+    const i = Math.min(n - 1, Math.floor(f * n));
+    for (const g of shown) Object.assign(g.el.querySelector('.cursor'), { hidden: false, style: `left: ${((i + 0.5) / n) * 100}%` });
+    const t = Math.round(((i + 0.5) * secs) / n);
+    fill(read, h('b', {}, fmt.time(t)), shown.map(g => h('span', { class: g.cls }, g.parts[i] == null ? '–' : `${Math.round(g.parts[i])} ${g.unit}`)));
+  };
+  const hide = e => {
+    if (e.pointerType !== 'mouse') return; // a finger's moment stays, to read
+    for (const g of shown) g.el.querySelector('.cursor').hidden = true;
+    fill(read, idle);
+  };
+  return h('div', { class: 'plots', onpointerdown: show, onpointermove: show, onpointerleave: hide }, read,
+    heads.power, shown[0].el, heads.hr && [heads.hr, shown[1].el], heads.cadence && [heads.cadence, shown.at(-1).el], timeAxis(secs));
+}
+
 // Under the graphs of a ride: its time, every 1, 2, 5, 10 … minutes, four at most.
-export function timeAxis(secs) {
+function timeAxis(secs) {
   const every = [60, 120, 300, 600, 900, 1200, 1800, 3600, 5400, 7200, 10800, 14400].find(x => secs / x <= 4) || 21600;
   const ticks = [];
   for (let t = every; t < secs - every * 0.4; t += every) ticks.push(t);
@@ -107,78 +161,6 @@ export function zoneBars(times, names, colors) {
   return h('ul', { class: 'zones' }, times.map((s, i) => h('li', {}, h('span', { class: 'name' }, names[i]),
     h('span', { class: 'share', 'aria-hidden': 'true' }, h('i', { style: { width: `${(s / most) * 100}%`, background: colors[i] } })),
     h('span', { class: 'nums' }, fmt.time(s)), h('small', {}, `${Math.round((s / all) * 100)}%`))));
-}
-
-// The road ridden seen from above, where it was on the map, north up; the
-// start green, the end dark. Null off the map. With tiles ({ credit }, from
-// GET /api/config) on the map itself, through the server, which names its
-// source; else, and when not one tile comes, on an empty ground.
-export function track(samples, tiles) {
-  const p = samples.filter(s => s[6] != null);
-  if (p.length < 2) return null;
-  const every = Math.ceil(p.length / 800);
-  const ll = p.filter((_, i) => i % every === 0 || i === p.length - 1).map(s => [s[6], s[7]]);
-  return tiles ? tiled(ll, tiles.credit) : bare(ll);
-}
-
-// The road, in a rim of the look's paper; the end and the start in one too.
-const road = (pts, start, end) => {
-  const dot = ([x, y], cls) => svg('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}l0 0`, class: cls });
-  const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-  return [svg('polyline', { points: line, class: 'rim' }), svg('polyline', { points: line }), dot(end, 'ring'), dot(end, 'end'), dot(start, 'ring'), dot(start, 'start')];
-};
-
-// The road alone, as large as it goes in the box.
-function bare(ll) {
-  const [lat0, lon0] = ll[0];
-  const k = Math.cos((lat0 * Math.PI) / 180);
-  // From the start, in 100,000ths of a degree east and north, about a metre: road() rounds to tenths.
-  const xy = ll.map(([lat, lon]) => [(lon - lon0) * k * 1e5, (lat0 - lat) * 1e5]);
-  const [xs, ys] = [xy.map(q => q[0]), xy.map(q => q[1])];
-  const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
-  const [w, ht] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
-  const pad = Math.max(w, ht, 20) * 0.08;
-  return svg('svg', { class: 'map', viewBox: `${x0 - pad} ${y0 - pad} ${w + 2 * pad} ${ht + 2 * pad}`, 'aria-hidden': 'true' },
-    ...road(xy, xy[0], xy.at(-1)));
-}
-
-// Room around the road, and under it for the credit, in pixels.
-const PAD = 20;
-const CREDIT = 22;
-
-// The road on the map's tiles, at the zoom that shows it whole in the box as
-// it is now; again when the box changes, as a phone turns.
-function tiled(ll, credit) {
-  const layer = h('div', { class: 'tiles', 'aria-hidden': 'true' });
-  const over = svg('svg', { 'aria-hidden': 'true' });
-  const box = h('div', { class: 'map tiled' }, layer, over,
-    h('small', { class: 'credit' }, '© ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' },
-      T('OpenStreetMap-bijdragers', 'OpenStreetMap contributors')), credit ? `, ${credit}` : ''));
-  let [size, drawn] = ['', 0];
-  const seen = new ResizeObserver(([e]) => {
-    const [w, ht] = [Math.round(e.contentRect.width), Math.round(e.contentRect.height)];
-    if (w < 60 || ht < 60 || size === `${w}×${ht}`) return; // gone from the screen, or as it was
-    size = `${w}×${ht}`;
-    const v = fit(ll, w, ht, [PAD, PAD, PAD + CREDIT, PAD]);
-    // None of them come (offline, or the server cannot reach its source): the road as without.
-    let [left, got] = [0, 0];
-    const now = ++drawn;
-    const miss = () => {
-      if (--left > 0 || got || now !== drawn) return;
-      seen.disconnect();
-      fill(box, bare(ll));
-      box.className = 'map';
-    };
-    const tiles = cover(v).map(t => h('img', { src: `/api/tiles/${t.z}/${t.x}/${t.y}.png`, alt: '', draggable: 'false',
-      style: { left: `${t.left}px`, top: `${t.top}px` }, onload: () => { got++; left--; }, onerror: miss }));
-    left = tiles.length;
-    fill(layer, tiles);
-    over.setAttribute('viewBox', `0 0 ${w} ${ht}`);
-    const pts = ll.map(q => place(v, q));
-    fill(over, road(pts, pts[0], pts.at(-1)));
-  });
-  seen.observe(box);
-  return box;
 }
 
 // The height of the road ridden over its distance, as profileLine draws a

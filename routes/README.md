@@ -21,8 +21,9 @@ The app's own routes, and the tools that make them and their 3D worlds.
     node routes/routes.mjs                     # again: the water and the road's surface come from the world
 
 `web/routes.json` is light, what the route choice shows of each route: its
-name, hint, country, length, climbing, steepest 100 m, credit and its
-heights at 61 points for the small profile. Its road (the points every 10 m,
+name, hint, country, length, climbing, steepest 100 m, credit, its
+heights at 61 points for the small profile and its road from above as a
+small drawing (`sketch` in `web/js/engine/tiles.js`). Its road (the points every 10 m,
 water and surface) is `web/roads/<id>.json`, which the app fetches when the
 route is chosen.
 

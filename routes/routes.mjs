@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { gunzipSync } from 'node:zlib';
 import { build, meters, pack, parseGpx, unpack } from '../web/js/engine/route.js';
 import * as scenery from '../web/js/engine/scenery.js';
+import { sketch } from '../web/js/engine/tiles.js';
 
 const NAMES = {
   zeeland: { name: 'Oosterscheldekering', smooth: 500, land: 'NL', hint: ['Vlak, en altijd wind', 'Flat, made for drafting'] },
@@ -113,7 +114,8 @@ const out = Object.entries(NAMES).map(([id, m]) => {
   return { id, land: m.land, hint: m.hint, road };
 });
 // The choice: what the road unpacks to, so the numbers are the ones of the
-// ride, and its heights at SHAPE points for the small profile.
+// ride, its heights at SHAPE points for the small profile, and the road
+// from above as a small drawing (sketch in web/js/engine/tiles.js).
 const SHAPE = 61;
 const dir = new URL('../web/roads/', import.meta.url);
 rmSync(dir, { recursive: true, force: true });
@@ -126,7 +128,7 @@ const light = out.map(({ id, land, hint, road }) => {
   for (let i = k; i < u.n; i++) steep = Math.max(steep, (u.ele[i] - u.ele[i - k]) / (k * u.step));
   const shape = Array.from({ length: SHAPE }, (_, i) => Math.round(u.ele[Math.round((i / (SHAPE - 1)) * (u.n - 1))]));
   return { id, land, hint, name: u.name, loop: u.loop, flat: u.flat, src: u.src, total: Math.round(u.total), gain: u.gain,
-    steep: u.flat ? undefined : Math.round(steep * 1000) / 10, shape: u.flat ? undefined : shape };
+    steep: u.flat ? undefined : Math.round(steep * 1000) / 10, shape: u.flat ? undefined : shape, trace: sketch(u.lat.map((lat, i) => [lat, u.lon[i]])) };
 });
 writeFileSync(new URL('../web/routes.json', import.meta.url), JSON.stringify(light));
 console.log(`routes.json ${JSON.stringify(light).length} bytes; roads/ ${readdirSync(dir).length} files`);

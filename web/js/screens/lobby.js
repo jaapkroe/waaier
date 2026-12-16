@@ -18,6 +18,7 @@ import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, fill, fmt, h, icon, lang, note, sheet, stepper, toggle } from '../ui.js';
 import { ask, meaning } from '../words.js';
 import { editor } from './editor.js';
+import { routeMap, sketchOf, traceOf } from './map.js';
 import { bars, profileLine } from './graphs.js';
 import { codesSheet, fairText, groupSheet, leadSheet, ownText } from './coach.js';
 import { profileSheet } from './me.js';
@@ -362,15 +363,19 @@ function routeSheet(app, done, chosen) {
   let first = true;
   sheet(T('Kies een route', 'Pick a route'), (draw, close) => {
     const mine = store.get('routes') || [];
-    // One of ours as the light list has it, or an own route, packed whole.
+    // One of ours as the light list has it, or an own route, packed whole;
+    // its road from above small beside it, a tap away from the map.
     const row = (p, hint, extra) => {
       const r = p.lat ? unpack(p) : p;
       const on = !!p.id && p.id === chosen;
       const steep = p.steep ? T(`, tot ${Math.round(p.steep)}%`, `, up to ${Math.round(p.steep)}%`) : '';
+      const trace = p.lat ? traceOf(p) : p.trace;
       return r && h('div', { class: 'list-row' + (on ? ' chosen' : '') }, h('button',
         { type: 'button', class: 'pick', 'aria-current': on ? 'true' : null, onclick: () => { close(); done(p.id || 'gpx', p); } },
         h('span', { class: 'grow' }, h('b', {}, r.name), h('small', {}, (on ? T('Gekozen. ', 'Chosen. ') : '') + `${fmt.km(r.total)} km, ${r.gain} m${steep}. ${hint}`)),
-        !r.flat && (p.lat ? profileLine(r, { small: true }) : p.shape && profileLine(shapeOf(p), { small: true })), on && icon('check')), extra);
+        !r.flat && (p.lat ? profileLine(r, { small: true }) : p.shape && profileLine(shapeOf(p), { small: true })), on && icon('check')),
+      trace?.length >= 4 && h('button', { type: 'button', class: 'sketch-btn', 'aria-label': T(`Kaart van ${r.name}`, `Map of ${r.name}`),
+        title: T('Op de kaart', 'On the map'), onclick: () => routeMap(p, app.config.tiles) }, sketchOf(trace)), extra);
     };
     const file = h('input', { type: 'file', accept: '.gpx,application/gpx+xml', hidden: true, onchange: async () => {
       const f = file.files[0];
