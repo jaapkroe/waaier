@@ -15,7 +15,7 @@ export const MAX_V = 22;       // m/s, 79 km/h: nobody gets faster downhill
 export const DRIVE = 0.97;
 const STRETCH = 2;             // the measured 3 m of shelter, stretched to DRAFT_ZONE
 
-// Rolling resistance by the road's surface, the kinds of routes.json's
+// Rolling resistance by the road's surface, the kinds of roads/<id>.json's
 // `surface`; what has none there is asphalt or concrete: CRR.
 export const ROLLING = { paving_stones: 0.007, gravel: 0.0075, dirt: 0.009, unpaved: 0.009, metal: CRR };
 export const crrOf = kind => (Object.hasOwn(ROLLING, kind) ? ROLLING[kind] : CRR);

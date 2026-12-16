@@ -2,7 +2,7 @@
 # (forest, heath, water, houses...), the buildings, trees, hedges and walls,
 # the other roads near the route, and the class and surface of the route's
 # own road at each of its points. In Python because Overture Maps comes as
-# GeoParquet. The routes as web/routes.json has them (routes.mjs makes it).
+# GeoParquet. The routes as web/roads/<id>.json has them (routes.mjs makes it).
 #
 #   python routes/bake.py [route ...]       → data/<id>/ (ROUTES_DATA)
 #
@@ -292,7 +292,9 @@ def ways(bbox, wide, line, local, xs, ys):
 
 
 def main():
-    routes = {p['id']: route_points(p) for p in json.load(open(os.path.join(HERE, '..', 'web', 'routes.json')))}
+    web = os.path.join(HERE, '..', 'web')
+    routes = {p['id']: route_points(json.load(open(os.path.join(web, 'roads', p['id'] + '.json'))))
+              for p in json.load(open(os.path.join(web, 'routes.json')))}
     want = sys.argv[1:] or list(ROUTES)
     out_root = DATA
     for rid in want:

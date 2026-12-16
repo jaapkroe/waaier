@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { TILE, ZOOMS, cover, fit, pixel, place } from '../web/js/engine/tiles.js';
 import { spot, unpack } from '../web/js/engine/route.js';
+import { ROADS } from './roads.mjs';
 
-const routes = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url)));
+const routes = ROADS;
 // A road as a ride's samples have it: [lat, lon] every 50 m.
 const road = id => {
   const r = unpack(routes.find(x => x.id === id));

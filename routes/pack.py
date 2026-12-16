@@ -60,10 +60,12 @@ def heights(h, base=None):
 
 
 def route(rid, lat0, lon0):
-    """The route's points in metres from (lat0, lon0), as routes.json has them, and its country."""
-    for p in json.load(open(os.path.join(HERE, '..', 'web', 'routes.json'))):
+    """The route's points in metres from (lat0, lon0), as web/roads/<id>.json has them, and its country (routes.json)."""
+    web = os.path.join(HERE, '..', 'web')
+    for p in json.load(open(os.path.join(web, 'routes.json'))):
         if p['id'] == rid:
-            lat, lon = np.cumsum(p['lat']) / 1e5, np.cumsum(p['lon']) / 1e5
+            road = json.load(open(os.path.join(web, 'roads', rid + '.json')))
+            lat, lon = np.cumsum(road['lat']) / 1e5, np.cumsum(road['lon']) / 1e5
             return (lon - lon0) * M * math.cos(math.radians(lat0)), (lat - lat0) * M, p.get('land')
     return None, None, None
 

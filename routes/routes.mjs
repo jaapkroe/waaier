@@ -1,9 +1,11 @@
-// Builds web/routes.json from routes.txt and the GPX files here:
-// node routes/routes.mjs.
+// Builds web/routes.json and web/roads/ from routes.txt and the GPX files
+// here: node routes/routes.mjs. routes.json is light, what the route choice
+// shows; each route's road (its points every 10 m, water and surface) is a
+// file of its own, roads/<id>.json, fetched when the route is chosen.
 // Every leg must be as long as its header says, end near the point asked
 // (Valhalla moves it to the nearest road) and start where the last one ended:
 // one wrong character in a shape moves everything after it.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { build, meters, pack, parseGpx, unpack } from '../web/js/engine/route.js';
 import * as scenery from '../web/js/engine/scenery.js';
@@ -107,6 +109,24 @@ const out = Object.entries(NAMES).map(([id, m]) => {
     surface = scenery.surfaces(w, u);
     if (surface.length) console.log(`${id}: ${surface.map(([a, b, k]) => `${a}–${b} m ${k}`).join(', ')}`);
   }
-  return { id, land: m.land, hint: m.hint, ...pack({ ...r, src: m.src || '© OpenStreetMap', water }), surface: surface?.length ? surface : undefined };
+  const road = { ...pack({ ...r, src: m.src || '© OpenStreetMap', water }), surface: surface?.length ? surface : undefined };
+  return { id, land: m.land, hint: m.hint, road };
 });
-writeFileSync(new URL('../web/routes.json', import.meta.url), JSON.stringify(out));
+// The choice: what the road unpacks to, so the numbers are the ones of the
+// ride, and its heights at SHAPE points for the small profile.
+const SHAPE = 61;
+const dir = new URL('../web/roads/', import.meta.url);
+rmSync(dir, { recursive: true, force: true });
+mkdirSync(dir);
+const light = out.map(({ id, land, hint, road }) => {
+  writeFileSync(new URL(`${id}.json`, dir), JSON.stringify(road));
+  const u = unpack(road);
+  const k = Math.max(1, Math.round(100 / u.step));
+  let steep = 0;
+  for (let i = k; i < u.n; i++) steep = Math.max(steep, (u.ele[i] - u.ele[i - k]) / (k * u.step));
+  const shape = Array.from({ length: SHAPE }, (_, i) => Math.round(u.ele[Math.round((i / (SHAPE - 1)) * (u.n - 1))]));
+  return { id, land, hint, name: u.name, loop: u.loop, flat: u.flat, src: u.src, total: Math.round(u.total), gain: u.gain,
+    steep: u.flat ? undefined : Math.round(steep * 1000) / 10, shape: u.flat ? undefined : shape };
+});
+writeFileSync(new URL('../web/routes.json', import.meta.url), JSON.stringify(light));
+console.log(`routes.json ${JSON.stringify(light).length} bytes; roads/ ${readdirSync(dir).length} files`);

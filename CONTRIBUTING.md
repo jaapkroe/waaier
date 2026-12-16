@@ -38,7 +38,7 @@ starts its own server; run one alone with `node test/ui/<name>.mjs`.
 |---|---|
 | `server/` | the Go server: rooms, the relays to Strava, Endurain and intervals.icu, the map's tiles, the game log |
 | `web/` | the app, served as it is: `js/engine/` the numbers, `js/ble/` Bluetooth, `js/screens/` the screens, `js/view/` the picture of the road |
-| `routes/` | the routes' sources, and the scripts that build `web/routes.json` and `web/worlds/` |
+| `routes/` | the routes' sources, and the scripts that build `web/routes.json`, `web/roads/` and `web/worlds/` |
 | `test/` | the unit tests (`node --test`); `test/ui/` the browser checks |
 | `docs/` | how it works: [physics](docs/physics.md), [server](docs/server.md), [3D world](docs/world3d.md), [iPhone app](docs/ios.md), [privacy](docs/privacy.md) |
 | `deploy/`, `ios/` | hosting it (README), and the iPhone app's shell |

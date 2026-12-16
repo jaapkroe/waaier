@@ -123,7 +123,7 @@ export const pastRides = page => page.evaluate(async () => {
     }
     await keep(rec);
   }
-  const road = unpack((await (await fetch('/routes.json')).json()).find(x => x.id === 'posbank'));
+  const road = unpack(await (await fetch('/roads/posbank.json')).json());
   const w = W.WORKOUTS.find(x => x.id === 'vo2');
   const rec = new Recorder({ start: Date.now() - 3600e3, ftp: 250, kg: 72, name: 'VO2max 5×3', road: road.name, maxhr: 188, lthr: 0, reps: W.intervals(w) });
   let [d, t] = [0, 0];

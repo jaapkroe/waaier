@@ -539,11 +539,15 @@ ask the running server whether it is well, and exit.
 
 **Packed for the way.** To a browser that takes gzip (`Accept-Encoding`),
 the server sends text packed: the pages, the code, the styles, the SVG,
-the manifest, `routes.json`, and the JSON of `/api`, to a third or less.
-Each such answer says `Vary: Accept-Encoding`, and a packed one has a weak
-ETag (`W/"<version>"`): the same file, other bytes. Not packed: what is
-under 1 KB, what is packed already (the worlds, gzip inside; the pictures;
-the fonts), a part of a file (`Range`), and the websocket.
+the manifest, `routes.json` and the roads of `roads/`, and the JSON of
+`/api`, to a third or less. Each such answer says `Vary: Accept-Encoding`,
+and a packed one has a weak ETag (`W/"<version>"`): the same file, other
+bytes. Not packed: what is under 1 KB, what is packed already (the worlds,
+gzip inside; the pictures; the fonts), a part of a file (`Range`), and the
+websocket. The app's routes come in two: `routes.json`, light, at the start
+(what the route choice shows), and each route's road, `roads/<id>.json`,
+when it is chosen. The host sends that road to the group as `route`, as it
+is.
 
 ## Game log
 

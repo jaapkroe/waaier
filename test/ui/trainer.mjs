@@ -294,7 +294,7 @@ try {
   // as well.
   const by = await g.page.evaluate(async () => {
     const [{ World }, { unpack }, { app }] = await Promise.all([import('/js/view/world.js'), import('/js/engine/route.js'), import('/js/main.js')]);
-    const route = unpack(app.roads.find(r => r.id === 'zeeland'));
+    const route = unpack(await (await fetch('/roads/zeeland.json')).json());
     const c = document.body.appendChild(document.createElement('canvas'));
     c.style.cssText = 'position: fixed; left: 0; top: 0; width: 400px; height: 250px';
     const w = new World(c);

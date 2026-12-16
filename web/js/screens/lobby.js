@@ -12,6 +12,7 @@ import { WORKOUTS, length, load, watts } from '../engine/workout.js';
 import * as icu from '../intervals.js';
 import { changeMe, leaveRoom } from '../main.js';
 import { net } from '../net.js';
+import { fetchRoad, roadOf } from '../roads.js';
 import { myFtp, profile } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, fill, fmt, h, icon, lang, note, sheet, stepper, toggle } from '../ui.js';
@@ -29,9 +30,10 @@ const nameOf = w => inLang(w.name);
 const aboutOf = w => inLang(w.about) || '';
 const DEFAULT = { mode: 'ride', route: 'zevenheuvelen', even: true, together: false };
 
-// The plan of a ride, as three questions. ctx: {plan, road, set(plan), setRoad(packed), can, solo, redraw}
+// The plan of a ride, as three questions. ctx: {plan, road, wait, set(plan), setRoad(packed), can, solo, redraw};
+// wait: one of ours as the light list has it, while its road comes.
 function planBoard(app, ctx) {
-  const { plan, road, set, can, solo } = ctx;
+  const { plan, road, wait, set, can, solo } = ctx;
   const train = plan.mode === 'workout';
   const w = plan.workout;
   const most = w && watts(myFtp(), top(w), { map: me.map });
@@ -56,9 +58,10 @@ function planBoard(app, ctx) {
       `${fmt.time(length(w))}, up to ${most} W for you`) + guess, bars(w, { small: true }),
       () => workoutSheet(app, x => set({ ...plan, workout: x })), aboutOf(w)),
     train && w?.test && testInfo(solo),
-    pick(road ? road.name : T('Open weg', 'Open road'), road
-      ? where + T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) + best
-      : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
+    wait ? pick(wait.name || '…', waitText(wait), wait.shape && profileLine(shapeOf(wait), { small: true }), () => routeSheet(app, ctx.setRoad, plan.route))
+      : pick(road ? road.name : T('Open weg', 'Open road'), road
+        ? where + T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) + best
+        : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
       () => routeSheet(app, ctx.setRoad, plan.route)),
     // The season, the time of day and the weather of the ride, with it; and my own picture.
     skyRow(app, { plan, lat: road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw, world: !!worldOf(plan.route), street: !!ours }),
@@ -171,16 +174,19 @@ export function soloSheet(app, workout) {
   const x = next(store.get('schedule'));
   if (workout) plan = { ...plan, mode: 'workout', workout };
   else if (plan.mode === 'workout' && x && !x.done && plan.workout?.id !== x.id) plan = { ...plan, workout: plain(ours(x.id)) };
-  if (!road && plan.route !== 'open') road = app.roads.find(r => r.id === plan.route) || null;
   let redraw;
+  const ourRoad = roadWait(app, () => redraw());
   const d = sheet(T('Alleen rijden', 'Ride alone'), (draw, close) => {
     redraw = draw;
     const save = () => { store.set('solo', { plan, road: plan.route === 'gpx' ? road : null, v: 2 }); draw(); };
-    const route = unpack(road);
+    // road: an own GPX route, kept with the plan; one of ours comes from roads/.
+    const w = plan.route === 'gpx' || plan.route === 'open' ? {} : ourRoad(plan.route);
+    const route = unpack(plan.route === 'gpx' ? road : w.road);
     return [
-      planBoard(app, { plan, road: route, can: true, solo: true, redraw: draw, set: p => { plan = p; save(); },
-        setRoad: (id, r) => { plan = { ...plan, route: id }; road = r; save(); } }),
-      sensors.ready ? btn(T('Start', 'Start'), () => { close(); app.start(true, plan, route); }, { cls: 'go wide big' })
+      planBoard(app, { plan, road: route, wait: w.wait, can: true, solo: true, redraw: draw, set: p => { plan = p; save(); },
+        setRoad: (id, r) => { plan = { ...plan, route: id }; road = id === 'gpx' ? r : null; save(); } }),
+      w.wait ? h('p', { class: 'wait' }, waitText(w.wait))
+      : sensors.ready ? btn(T('Start', 'Start'), () => { close(); app.start(true, plan, route); }, { cls: 'go wide big' })
         : [btn(T('Trainer verbinden', 'Connect your trainer'), app.sensors, { cls: 'go wide big' }),
           h('p', { class: 'hint' }, T('Nog geen fiets bij de hand? Zet daar de proeftrainer aan.',
           'No bike at hand? Switch on the demo trainer there.'))],
@@ -323,6 +329,30 @@ function landNames() {
   try { names = new Intl.DisplayNames([lang()], { type: 'region' }); } catch { /* the codes, then */ }
   return code => { try { return names?.of(code) || code; } catch { return code; } };
 }
+// One of ours as the light list has it: its heights at a few points, for the small profile.
+const shapeOf = p => ({ ele: p.shape, n: p.shape.length });
+const waitText = w => (w.failed ? T('Laden lukt nu niet. Zonder netwerk rijd je de routes die je hier al eens koos.',
+  'This does not load now. Without a network you ride the routes you chose here before.') : T('Even laden…', 'Loading…'));
+
+// One of ours, its road fetched as it is chosen: {road} once it is here,
+// else {wait}: what the list has of it, while it comes or when it failed.
+// A route the list no longer has is the open road, as it was.
+function roadWait(app, redraw) {
+  let busy = null;
+  let failed = null;
+  return id => {
+    const road = roadOf(id);
+    if (road) return { road };
+    const known = app.roads.find(r => r.id === id);
+    if (failed === id) return !app.roads.length || known ? { wait: { ...known, failed: true } } : {};
+    if (busy !== id) {
+      busy = id;
+      fetchRoad(id, true).then(p => { if (busy !== id) return; busy = null; if (!p) failed = id; redraw(); });
+    }
+    return { wait: known || { id } };
+  };
+}
+
 function routeSheet(app, done, chosen) {
   const name = landNames();
   const groups = grouped(app.roads, name);
@@ -332,13 +362,15 @@ function routeSheet(app, done, chosen) {
   let first = true;
   sheet(T('Kies een route', 'Pick a route'), (draw, close) => {
     const mine = store.get('routes') || [];
+    // One of ours as the light list has it, or an own route, packed whole.
     const row = (p, hint, extra) => {
-      const r = unpack(p);
+      const r = p.lat ? unpack(p) : p;
       const on = !!p.id && p.id === chosen;
+      const steep = p.steep ? T(`, tot ${Math.round(p.steep)}%`, `, up to ${Math.round(p.steep)}%`) : '';
       return r && h('div', { class: 'list-row' + (on ? ' chosen' : '') }, h('button',
         { type: 'button', class: 'pick', 'aria-current': on ? 'true' : null, onclick: () => { close(); done(p.id || 'gpx', p); } },
-        h('span', { class: 'grow' }, h('b', {}, r.name), h('small', {}, (on ? T('Gekozen. ', 'Chosen. ') : '') + `${fmt.km(r.total)} km, ${r.gain} m. ${hint}`)),
-        !r.flat && profileLine(r, { small: true }), on && icon('check')), extra);
+        h('span', { class: 'grow' }, h('b', {}, r.name), h('small', {}, (on ? T('Gekozen. ', 'Chosen. ') : '') + `${fmt.km(r.total)} km, ${r.gain} m${steep}. ${hint}`)),
+        !r.flat && (p.lat ? profileLine(r, { small: true }) : p.shape && profileLine(shapeOf(p), { small: true })), on && icon('check')), extra);
     };
     const file = h('input', { type: 'file', accept: '.gpx,application/gpx+xml', hidden: true, onchange: async () => {
       const f = file.files[0];
@@ -396,6 +428,18 @@ function routeSheet(app, done, chosen) {
 export function lobby(app) {
   const el = h('section', { class: 'lobby' });
   let asked = false;
+  // One of ours the host chose, while its road comes: then plan and road go
+  // to the group together, as one's own GPX route goes at once.
+  let pending = null;
+  const choose = (id, then) => {
+    pending = id;
+    fetchRoad(id, true).then(p => {
+      if (pending !== id) return;
+      pending = null;
+      if (net.room) then(p);
+      refresh();
+    });
+  };
   const refresh = () => {
     const r = net.room;
     if (!r) return;
@@ -405,9 +449,9 @@ export function lobby(app) {
     if (boss && !r.plan.mode && !asked) {
       asked = true;
       const was = store.get('plan') || DEFAULT;
-      const road = app.roads.find(x => x.id === was.route);
-      net.send({ t: 'plan', plan: { ...was, route: road ? was.route : 'open' } });
-      if (road) net.send({ t: 'route', route: road });
+      const start = p => { net.send({ t: 'plan', plan: { ...was, route: p ? was.route : 'open' } }); if (p) net.send({ t: 'route', route: p }); };
+      if (was.route === 'open' || was.route === 'gpx') start(null);
+      else choose(was.route, start);
     }
     const plan = r.plan.mode ? r.plan : DEFAULT;
     const road = plan.route === 'open' ? null : unpack(net.route);
@@ -462,7 +506,17 @@ export function lobby(app) {
           !riding && r.sums?.length > 0 && btn(T('De groep na de vorige rit', 'The group after the last ride'), () => groupSheet(!!mine?.watch),
             { ic: 'bars', cls: 'wide' }),
           h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding && !r.follows, riders: r.riders, set, redraw: refresh,
-            setRoad: (id, p) => { set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); } })),
+            wait: pending && { ...app.roads.find(x => x.id === pending), failed: false },
+            setRoad: (id, p) => {
+              if (!p || p.lat) { pending = null; set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); return; }
+              choose(id, road => {
+                if (!road) { note(T('Deze route laadt nu niet. Probeer het zo nog eens.', 'This route does not load now. Try again in a moment.'), { kind: 'bad' }); return; }
+                const now = net.room.plan.mode ? net.room.plan : DEFAULT;
+                set({ ...now, route: id });
+                net.send({ t: 'route', route: road });
+              });
+              refresh();
+            } })),
           // Who leads, by name; for the others, a tap says what the coach can do.
           h('button', { type: 'button', class: 'board line', onclick: () => (boss ? coachSheet(r) : leadSheet(r)) }, icon('target'),
             h('span', { class: 'grow' },
@@ -479,7 +533,8 @@ export function lobby(app) {
               : T('Alleen coachen of kijken kan ook zonder', 'Not needed to coach or watch')))))),
       h('footer', { class: 'lobby-go' }, riding ? btn(T('Aansluiten bij de rit', 'Join the ride'), () => app.start(false, r.plan, road), { cls: 'go wide big' })
         : r.follows ? h('p', { class: 'wait' }, T(`Wachten tot groep ${r.follows} start`, `Waiting for group ${r.follows} to start`))
-        : boss ? btn(T('Start de rit', 'Start the ride'), () => net.send({ t: 'start' }), { cls: 'go wide big' })
+        : boss ? (pending ? h('p', { class: 'wait' }, T('Route laden…', 'Loading the route…'))
+          : btn(T('Start de rit', 'Start the ride'), () => net.send({ t: 'start' }), { cls: 'go wide big' }))
           : h('p', { class: 'wait' }, T(`Wachten tot ${(coach || r.riders.find(x => x.id === r.host))?.name} start`,
             `Waiting for ${(coach || r.riders.find(x => x.id === r.host))?.name} to start`))));
     const v = el.querySelectorAll('[data-face]');
