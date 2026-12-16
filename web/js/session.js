@@ -292,8 +292,9 @@ export class Session {
     while (dt > 0) {
       const step = Math.min(0.1, dt);
       const r = this.ride;
+      // The company sees my watts as a group hears them: 0 once I stop.
       this.company?.step(step, { effort, road: d => this.roadAt(d), together: r.together,
-        me: { id: 'me', d: r.d, v: r.v, power: r.power, wind: r.wind, ftp: r.ftp, kg: r.kg } });
+        me: { id: 'me', d: r.d, v: r.v, power: s.power || 0, wind: r.wind, ftp: r.ftp, kg: r.kg } });
       this.ride.step(step, { power: s.power || 0, ...this.roadAt(r.d), others: this.others });
       dt -= step;
     }
