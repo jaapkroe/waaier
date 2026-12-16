@@ -83,10 +83,10 @@ export function profileSheet(app, { first = false, then, riding = false, world =
           'Feel free to leave it: ride hard for 20 minutes once, and Waaier says so when it is higher.');
     };
     say();
-    // The weight, and the age below it, stay here: a group hears a guess of
-    // the FTP only rounded, and none of the heart rate (profile).
-    const weight = field(T('Gewicht', 'Weight'), T('Blijft op je toestel. Een groep ziet je FTP; een geschatte is afgerond op 25 W.',
-      'Stays on your device. A group sees your FTP; an estimated one is rounded to 25 W.'),
+    // The weight, and the age below it, stay here: a group hears neither
+    // (profile), and of what comes from them a guess of the FTP to 25 W and
+    // none of the heart rate; what goes where says so.
+    const weight = field(T('Gewicht', 'Weight'), T('Blijft op je toestel: een groep hoort hem niet.', 'Stays on your device: a group does not hear it.'),
     number('kg', T('Gewicht', 'Weight'), 35, 160, ' kg', { set: v => { changeMe({ kg: Math.round(v) }); ftpDial.update(); say(); } }));
     // The heart: a maximum of one's own, or a guess from the age. The
     // threshold heart rate, for who knows it, for ceilings and zones.

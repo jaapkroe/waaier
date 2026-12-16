@@ -50,7 +50,9 @@ try {
     const p = s.profile();
     return [p.ftp, p.est, p.maxhr, p.hrest, p.lthr, s.myFtp(), s.myMaxHr()];
   }), [200, true, 185, true, 167, 200, 180]);
-  await a.page.getByText('Een groep ziet je FTP; een geschatte is afgerond op 25 W.', { exact: false }).waitFor();
+  // Under the weight, the weight: it stays here.
+  const kg = a.page.locator('.field', { has: a.page.getByRole('button', { name: /^Gewicht \d/ }) });
+  assert.equal(await kg.locator('small').first().innerText(), 'Blijft op je toestel: een groep hoort hem niet.');
   assert.equal(await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false');
   // A word explained where it stands, with a ?: the FTP; from there all the
   // words, each to tap, and not the list again from one of them.
