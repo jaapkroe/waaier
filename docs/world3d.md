@@ -25,7 +25,7 @@ Higher costs more: on the Cauberg some 220 000, 420 000 and 540 000
 triangles in the picture; building Nijmegen 0.9, 1.2 and 1.4 s on a
 computer.
 
-| Route | Style | Signs | World |
+| Route | Region | Signs | World |
 |---|---|---|---|
 | Alpe d’Huez | `alps` | hairpins, km | 0.8 MB |
 | Ballon d’Alsace | `vosges` | km | 0.7 MB |
@@ -36,41 +36,56 @@ computer.
 | Kwaremont en Paterberg, Trouée d’Arenberg | `flemish` | | 0.14–0.15 MB |
 | Mur de Huy | `meuse` | | 0.19 MB |
 | Mont Ventoux | `med` | km | 0.84 MB |
-| Angliru, Sa Calobra | `med` | km | 0.28–0.43 MB |
+| Angliru | `asturias` | km | 0.43 MB |
+| Sa Calobra | `mallorca` | km | 0.25 MB |
 | Monte Sante Marie | `med` | | 0.27 MB |
 | Passo dello Stelvio, Furkapass, Großglockner | `tyrol` | km | 0.41–0.52 MB |
 | Vršič, Kitzbüheler Horn, Schauinsland | `tyrol` | km | 0.34–0.57 MB |
 | Bled | `tyrol` | | 0.27 MB |
 | Lavaux | `vosges` | | 0.33 MB |
 | Bernkastel-Kues | `mosel` | | 0.39 MB |
-| Alto de Patios, Vista Chinesa | `tropic` | km | 0.30–0.44 MB |
-| Mur de Kigali | `tropic` | | 0.37 MB |
-| Chapman’s Peak | `med` | | 0.32 MB |
+| Alto de Patios | `andes` | km | 0.44 MB |
+| Vista Chinesa | `rio` | km | 0.28 MB |
+| Mur de Kigali | `rwanda` | | 0.37 MB |
+| Chapman’s Peak | `cape` | | 0.32 MB |
 | Fuji Azami Line | `japan` | km | 0.44 MB |
 | Japan Cup | `japan` | | 0.31 MB |
-| Willunga Hill, Hawk Hill | `dry` | | 0.22–0.30 MB |
-| Crown Range | `dry` | km | 0.44 MB |
+| Willunga Hill | `dry` | | 0.29 MB |
+| Hawk Hill | `california` | | 0.20 MB |
+| Crown Range | `otago` | km | 0.44 MB |
 | Mont Royal | `america` | | 0.46 MB |
 
-The styles set the walls, the roofs and the roads: brick in the
-Netherlands, darker brick and setts in Flanders, marl in Limburg, grey
-stone and slate along the Meuse, pale render and red tiles in the Vosges,
-white render and dark wood in Tyrol, stone in ochre and cream under
-terracotta by the Mediterranean, half-timbering and slate on the Moselle;
-further away pale render under terracotta and iron in the tropics, siding
-and dark wood under grey-blue tiles in Japan, weatherboard and sandstone
-under iron in the dry hills of Australia, New Zealand and California, red
-brick and flat roofs in Montréal. Mountains (`alps`, `vosges`, `tyrol`,
-`med`, `tropic`, `japan`, `dry`) have grey roads and paths and no heather;
-where the land falls away beside a pass road, a low stone wall in the Alps,
-the Vosges and Tyrol, a steel guard rail elsewhere (white in Japan). The
-line down the middle is yellow in the tropics and in Montréal, orange in
-Japan. On the coast,
-scrub is dune grass and bare ground is sand; by the Mediterranean bare
-ground is pale limestone, the trees a darker green, and gravel roads white.
-In the tropics the woods are dark green all year and bare ground red
-earth; up the Fuji it is black lava; in the dry hills the grass is golden
-and the gum trees grey-green all year.
+### Region and country
+
+How a world looks comes from two tables in `web/js/engine/looks.js`, which
+the build, the houses and the town signs all read; no code asks which place
+it is in. Each entry says which photos of the route (the comparison with
+Mapillary's, not in git) its values rest on, and where none showed it.
+
+- **The region** (`REGIONS`, the world's `style`, chosen per route in
+  `routes/pack.py`'s `PLACES`): what the land and its builders make. The
+  colours of walls and roofs, the road, the verge, setts and gravel; whether
+  it is a hill land (grey paths, a wall or rail where the land falls away,
+  the cuts and banks of the road); for a house of which the map has no
+  height, how many floors (a mix: in Kigali mostly one, in Montréal three),
+  and for a roof the map does not give, its shape (a mix: hipped in Kigali,
+  flat in Montréal); the pitch of every pitched roof and how far its eaves
+  reach; upper floors of wood over the render (Tyrol); window frames,
+  doors, shutters, balconies and half-timbering; brick farms, solar panels,
+  garden walls, fences and churches (none in Japan); the colours of the
+  land's classes where they differ, the trees that grow on each class and
+  above which height, the mapped trees' kinds, and pollard willows along
+  the ditches. The map has a height for 15 % of the houses and a roof shape
+  for 1 %, so the region decides most of them.
+- **The country** (`LANDS`, the route's `land` in `routes.json`): what the
+  rules of its roads make. The line down the middle (its colour, single or
+  double, solid or dashed and how), the edge lines' colour, a low stone wall
+  or a steel guard rail (of its colour) where the land falls away beside a
+  mountain road, posts every 50 m beside a road with edge lines outside
+  town (delineators, snow poles), lamps, the town sign, kerbs and poles with
+  wires along the road in town, masts over a railway, the bus stop's sign,
+  and which side one keeps (`lands.js`'s `keepsLeft` reads it).
+
 A road of setts or cobbles (`paving_stones`) or of gravel has the colour of
 its place and no lines (the route's own road where `roads/<id>.json` says so,
 below).
@@ -118,7 +133,7 @@ north of (lat0, lon0). The header also has the houses, the trees on the map,
 the other roads (and which of their parts are a bridge), the class and
 surface of the route's own road at each of its points (`own`, see
 [the road's surface](#the-roads-surface)), the country (`land`), the
-style, the signs (`bends km`), how far one sees, and the credit shown
+region (`style`), the signs (`bends km`), how far one sees, and the credit shown
 under the world. And what else the map has near the road:
 
 - `points`: wind turbines (with their hub's height), towers, masts,
@@ -155,11 +170,12 @@ runs straight and even (no point more than 3 cm off). Each section has:
 
 - the asphalt, as wide as its kind of road (3 m to 7 m; a cycle path red in
   the Netherlands), with verges, and edge lines on the bigger roads;
-- a dash down the middle, 3 m in every 12;
+- the line down the middle as the country paints it (a dash of 3 m in
+  every 12 in the Netherlands, two solid yellow lines in the US);
 - in the mountains, where the land falls away beside a road with edge
-  lines, a low stone wall or its style's guard rail, but not on the inside
+  lines, its country's low stone wall or guard rail, but not on the inside
   of a hairpin; a lane over the meadows has neither;
-- on a bridge, in every style, the deck's edge 1.1 m of concrete straight
+- on a bridge, in every place, the deck's edge 1.1 m of concrete straight
   down, and a parapet each side. A bridge is where the road runs 3 m or more over the
   land, or over water, for 20 m or more, and over water somewhere on the
   way. Under it the land is not filled up to the road (that made the
@@ -339,9 +355,11 @@ What is small (windows, doors, lamps, fences, wires) is kept apart, in
 blocks of 320 m, and drawn only near: within 450 m, or 800 m at the high
 detail.
 
-For the Alpe that comes to 390 000 corners, 395 000 triangles and 23 000
-trees, built in 0.6 s on a computer, a few seconds on a phone. The other
-worlds are smaller: 260 000 to 400 000 triangles, 0.3 to 0.6 s. The data goes to the page as typed arrays,
+For the Alpe that comes to 830 000 corners, 620 000 triangles and 29 000
+trees at the normal detail. The other worlds have from 220 000 triangles
+(the Posbank) to a million (Nijmegen, the Moselle, Mont Royal), most of
+them in the windows and doors of their houses; Kigali, of one floor, has
+860 000. The data goes to the page as typed arrays,
 handed over without a copy.
 
 **While it builds** the ride goes on, on the drawn road, and a bar over the
@@ -385,7 +403,7 @@ at the start, and costs nothing a frame:
   rapeseed in spring, fruit trees in blossom; stubble, ploughed land and
   turning leaves in autumn; dull grass, bare fields and bare woods in
   winter. In the mountains the woods are mostly fir and keep their green.
-  A style's own ground and trees (dune grass on the coast, the limestone,
+  A region's own ground and trees (dune grass on the coast, the limestone,
   holm oaks, olives and cypresses of the south) are where the season starts
   from, and its own trees keep their leaves all year. The vines are fresh
   green in spring, gold in autumn and bare stocks in winter.
@@ -401,9 +419,9 @@ at the start, and costs nothing a frame:
   the rain) and how much colour stays under a grey sky. The shaders multiply
   and mix with them.
 - **Bare trees**: in winter what loses its leaves (all but the pines and
-  firs) has its boughs drawn, out into a crown of twigs of which the shader
-  leaves half the pixels out, in a fixed pattern of 4 × 4, so what lies
-  behind shows through.
+  firs) has its boughs drawn, out into a crown of twigs: a haze of the
+  crown's colour that what lies behind shows through, drawn after the sky,
+  thicker where its lumps lie over each other.
 - **Rain** falls as streaks over the picture, drawn with the riders on the
   2D canvas.
 
@@ -507,7 +525,8 @@ Each frame:
    1300 m). Each tree is turned its own way.
 4. The small things of the blocks of 320 m near enough, a hand in front of
    their wall (a polygon offset), so a window never flickers in it.
-5. The sky is one triangle, drawn last, behind everything else.
+5. The sky is one triangle, drawn behind everything else; in winter the
+   bare crowns' twigs over it all, see-through.
 6. Haze over the distance.
 
 On the Alpe that is 110 000 to 250 000 triangles in about 20 draws; on the
@@ -577,7 +596,7 @@ shakes on them ([docs/physics.md](physics.md#the-roads-surface)); the height
 profile names them beside the slope (paving stones in Dutch *klinkers* in the
 Netherlands, *kasseien* elsewhere). In the 3D world the road looks it over
 the same stretches, in its colour alone: setts and clinkers in the colour
-of the place's style (red-brown in the Netherlands, grey-brown in Flanders,
+of the place's region (red-brown in the Netherlands, grey-brown in Flanders,
 grey stone in the mountains), red ones on a cycle path, gravel sandy (white
 by the Mediterranean) and dirt; without lines on it. The roads beside it
 take their surface from the map at each point.
