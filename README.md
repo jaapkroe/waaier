@@ -53,7 +53,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   with a smart trainer or without one. Steering (Zwift Ride, Elite Sterzo)
   and the buttons of a Zwift Ride, Click or Play do not work in Waaier:
   their makers keep how they talk closed. Shift on the screen instead, with
-  the virtual gears.
+  the virtual gears. A trainer or sensor that drops out during a ride is
+  tried again by itself while the ride and its recording go on; the ride
+  screen says so, and the settings on the bike connect it again or swap it.
 - **Drafting**: up to 49% less wind in the line, and your speed only from
   your watts. Ride about as hard as the wheel needs and a small pull keeps
   you in it; ride harder and you come past, ride easier at the front and you

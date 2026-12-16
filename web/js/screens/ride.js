@@ -9,7 +9,7 @@ import { skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zone }
   from '../engine/workout.js';
 import { changeMe } from '../main.js';
-import { profileSheet } from './me.js';
+import { KINDS, profileSheet } from './me.js';
 import { net } from '../net.js';
 import { GEARS, myFtp, myMaxHr, setOwn } from '../session.js';
 import { me, store } from '../store.js';
@@ -337,7 +337,7 @@ export function rideScreen(app) {
     if (!s.leads) boardOn = false;
     const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask, r.watch, !!r.call, r.own]),
       s.you, room.coach, room.host, room.follows, c.run, c.level, c.rpm, c.hr, c.lt, c.own, call.in, call.mic, call.cam, call.busy, call.up > 0, !!sensors.demo,
-      sensors.slots.trainer?.state, !!undo, s.workout && s.elapsed >= length(s.workout), climbing, me.erg, s.shifts, s.gear, boardOn, s.leads, s.watching]);
+      KINDS().map(([k]) => sensors.slots[k]?.state), !!undo, s.workout && s.elapsed >= length(s.workout), climbing, me.erg, s.shifts, s.gear, boardOn, s.leads, s.watching]);
     if (key === drawn) return;
     drawn = key;
     el.classList.toggle('boarded', !!board && boardOn);
@@ -415,11 +415,15 @@ export function rideScreen(app) {
       // On the road new pairs are made: their codes are compared here.
       call.up > 0 && btn(T('Vergelijk de veiligheidscode', 'Compare the safety code'), codesSheet, { ic: 'check', bare: true })]
       : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })));
+    // A device that dropped out is tried again by itself; meanwhile a tap
+    // connects it again, or another, in the sheet, while the ride goes on.
+    const gone = Object.values(sensors.slots).some(x => x.state === 'lost');
     fill(acts,
       !sensors.ready && supported() && !sensors.slots.trainer && btn(T('Trainer verbinden', 'Connect trainer'), app.sensors, { cls: 'undo' }),
+      gone && btn(T('Opnieuw verbinden', 'Reconnect'), app.sensors, { cls: 'undo' }),
       // Who leads without a trainer coaches from the side, and with one rides
       // along: either way, during the ride too.
-      !s.solo && leads && !s.watching && !sensors.ready && btn(T('Coach zonder fiets', 'Coach without a bike'), () => watchMe(app, s.room, true)),
+      !s.solo && leads && !s.watching && !sensors.ready && !gone && btn(T('Coach zonder fiets', 'Coach without a bike'), () => watchMe(app, s.room, true)),
       !s.solo && s.watching && sensors.ready && btn(T('Fiets mee', 'Ride along'), () => watchMe(app, s.room, false), { cls: 'go' }),
       !bar && erg,
       // Virtual gears, for a trainer with one cog: lighter or heavier than the road.
@@ -464,7 +468,9 @@ export function rideScreen(app) {
 
   // ---------- numbers, four times a second ----------
 
-  let trainer = sensors.slots.trainer?.state;
+  // Each device's state as last seen, and those that dropped out.
+  const seen = {};
+  const dropped = new Set();
   const offFor = { power: 0, rpm: 0, hr: 0 }; // how long each target has been missed
   let told = '';    // the warning on screen
   let fixed = 0;    // when a warning was put right
@@ -591,11 +597,18 @@ export function rideScreen(app) {
 
   function numbers() {
     if (!s.room) return;
-    const state = sensors.slots.trainer?.state;
-    if (state !== trainer) {
-      if (state === 'lost' && trainer === 'on') note(T('Trainer weg. Trap door, we verbinden opnieuw.', 'Trainer lost. Keep pedalling, reconnecting.'), { ms: 6000, kind: 'bad' });
-      if (state === 'on' && trainer) note(T('Trainer is er weer.', 'Trainer is back.'));
-      trainer = state;
+    // A device that drops out, and comes back: said once each.
+    for (const [k, name] of KINDS()) {
+      const state = sensors.slots[k]?.state;
+      if (state === seen[k]) continue;
+      if (state === 'lost' && seen[k] === 'on') {
+        dropped.add(k);
+        note(k === 'trainer' ? T('Trainer weg. Trap door, we verbinden opnieuw.', 'Trainer lost. Keep pedalling, reconnecting.')
+          : T(`${name} weg. We verbinden opnieuw.`, `${name} lost. Reconnecting.`), { ms: 6000, kind: 'bad' });
+      }
+      if (state === 'on' && dropped.delete(k)) note(T(`${name} is er weer.`, `${name} is back.`));
+      if (!state) dropped.delete(k);
+      seen[k] = state;
     }
     listen();
     const says = []; // what the ride says now, in one note: say()
