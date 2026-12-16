@@ -147,11 +147,10 @@ type desc struct {
 type profile struct {
 	Name  string  `json:"name"`
 	Ftp   int     `json:"ftp"`
-	Est   bool    `json:"est,omitempty"` // the FTP is a guess from level and weight
-	MaxHr int     `json:"maxhr"`
-	HrEst bool    `json:"hrest,omitempty"` // the maximum heart rate is a guess, from the age
-	Lthr  int     `json:"lthr,omitempty"`  // the threshold heart rate, for a ceiling of it (clock.Lt)
-	Own   float64 `json:"own,omitempty"`   // the rider's own level in a workout, on top of the coach's
+	Est   bool    `json:"est,omitempty"`  // the FTP is a guess from level and weight
+	MaxHr int     `json:"maxhr"`          // the rider's own maximum heart rate; 0: not given (the app sends no guess)
+	Lthr  int     `json:"lthr,omitempty"` // the threshold heart rate, for a ceiling of it (clock.Lt)
+	Own   float64 `json:"own,omitempty"`  // the rider's own level in a workout, on top of the coach's
 	Color int     `json:"color"`
 	Ready bool    `json:"ready"`           // a trainer is connected, or a power meter
 	Meter bool    `json:"meter,omitempty"` // ready with a power meter only: no trainer
@@ -173,7 +172,9 @@ func (p *profile) clean() {
 	}
 	p.Name = name
 	p.Ftp = min(600, max(50, p.Ftp))
-	p.MaxHr = min(230, max(100, p.MaxHr))
+	if p.MaxHr != 0 {
+		p.MaxHr = min(230, max(100, p.MaxHr))
+	}
 	if p.Lthr != 0 {
 		p.Lthr = min(220, max(80, p.Lthr))
 	}

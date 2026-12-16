@@ -427,7 +427,11 @@ stair, the FTP is at least that. Taken, the best minute is kept too, as MAP.
 Your maximum, or else 208 − 0.7 · age (Tanaka, 2001), or else 185, said to be
 a guess. The threshold heart rate (LTHR), when you know it, or else 90% of the
 maximum. A ceiling, in a step or by the coach, is a share of each rider's
-maximum or of their threshold heart rate.
+maximum or of their threshold heart rate. A guess stays on your phone (it
+would give your age away): the group hears a maximum only when you gave it.
+Of a rider who gave none, the coach's screen and the group's overview after
+the ride show the heart rate in beats only, with no share of a maximum; a
+ceiling and zones only of a threshold heart rate they gave.
 
 | Zone | of the maximum | of the threshold (Friel) |
 |---|---|---|

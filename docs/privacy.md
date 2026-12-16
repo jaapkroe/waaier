@@ -29,14 +29,14 @@ zodat je bij terugkomst je plek en je rol (host, coach) terugkrijgt en wie
 uit de groep is gezet er niet meer in komt; de groep houdt het vast zolang
 hij bestaat, de anderen zien het niet.
 
-**Je groep** ziet je naam, je FTP en je maximale hartslag (en of die geschat
-zijn), je drempelhartslag en je kleur, en tijdens de rit je vermogen,
+**Je groep** ziet je naam, je FTP (en of die geschat is), je maximale
+hartslag als je die zelf gaf, je drempelhartslag en je kleur, en tijdens de rit je vermogen,
 trapfrequentie, hartslag, snelheid, waar je rijdt en in een wedstrijd je
 tijden. Niet je gewicht en je leeftijd. Een geschatte FTP komt uit je
 gewicht en niveau, een geschatte maximale hartslag uit je leeftijd, en uit
 het precieze getal zijn die terug te rekenen: daarom is een geschatte FTP
 afgerond op 25 W, en krijgt de groep een geschatte maximale hartslag niet
-(de groep rekent dan met 185). Je rijdt zelf ook met die afgeronde FTP, dus
+(de coach ziet je hartslag dan alleen in slagen per minuut). Je rijdt zelf ook met die afgeronde FTP, dus
 je doel in een workout, de watts van je trainer op ERG en je zones na de
 rit zeggen niet meer. Wel kan wie meekijkt, in een workout met een plafond
 voor je hartslag op ERG, aan het moment waarop je watts zakken ongeveer je
@@ -154,14 +154,14 @@ you get your place and your role (host, coach) back when you return, and who
 was put out of the group stays out; the group keeps it while it exists, the
 others do not see it.
 
-**Your group** sees your name, your FTP and maximum heart rate (and whether
-they are estimated), your threshold heart rate and your colour, and during
+**Your group** sees your name, your FTP (and whether it is estimated), your
+maximum heart rate if you gave it, your threshold heart rate and your colour, and during
 the ride your power, cadence, heart rate, speed, where you ride and in a race
 your times. Not your weight and age. An estimated FTP comes from your
 weight and level, an estimated maximum heart rate from your age, and the
 exact number gives those back: so an estimated FTP is rounded to 25 W,
-and the group does not get an estimated maximum heart rate (the group then
-counts with 185). You ride by that rounded FTP yourself too, so your target
+and the group does not get an estimated maximum heart rate (the coach then
+sees your heart rate in beats a minute only). You ride by that rounded FTP yourself too, so your target
 in a workout, your trainer's watts on ERG and your zones after the ride tell
 no more. But in a workout with a ceiling for your heart rate on ERG, who
 watches can see roughly your estimated maximum from the moment your watts

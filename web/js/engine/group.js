@@ -33,23 +33,25 @@ export class OnTarget {
 
 // A ride in the numbers of the group's overview (sum, docs/server.md): from
 // the recorder's samples, [t, power, cadence, hr, v, d, ...], and its stats.
-export function sumOf(samples, stats, { ftp, maxhr, lthr = 0, on = 0, aimed = 0 }) {
+// Heart rate zones only of a maximum or threshold that is known (not 0).
+export function sumOf(samples, stats, { ftp, maxhr = 0, lthr = 0, on = 0, aimed = 0 }) {
   const zones = Array(7).fill(0);
   const hrzones = Array(5).fill(0);
   for (const s of samples) {
     zones[zone(s[1] / ftp) - 1]++;
-    if (s[3] > 0) hrzones[hrZone(s[3], { max: maxhr, lthr }) - 1]++;
+    if (s[3] > 0 && (maxhr || lthr)) hrzones[hrZone(s[3], { max: maxhr, lthr }) - 1]++;
   }
   return { secs: stats.secs, dist: Math.round(stats.dist), power: stats.power, np: stats.np, hr: stats.hr, on, aimed, zones, hrzones };
 }
 
 // The overview as a file for a spreadsheet, a row a rider. labels: the
-// column names in the reader's language.
+// column names in the reader's language. A maximum heart rate not given is
+// left empty.
 export function csv(sums, labels) {
   const L = labels;
   const head = [L.name, L.secs, L.km, L.power, L.np, L.ftp, L.pct, L.hr, L.maxhr, L.on, L.aimed,
     ...[1, 2, 3, 4, 5, 6, 7].map(z => `${L.zone} ${z}`), ...[1, 2, 3, 4, 5].map(z => `${L.hrzone} ${z}`)];
-  const rows = sums.map(s => [s.name, s.secs, (s.dist / 1000).toFixed(2), s.power, s.np, s.ftp, Math.round((100 * s.np) / s.ftp), s.hr, s.maxhr,
+  const rows = sums.map(s => [s.name, s.secs, (s.dist / 1000).toFixed(2), s.power, s.np, s.ftp, Math.round((100 * s.np) / s.ftp), s.hr, s.maxhr || '',
     s.on, s.aimed, ...s.zones, ...s.hrzones]);
   // A name is as typed: quoted where it must be, and never a formula.
   const cell = v => {

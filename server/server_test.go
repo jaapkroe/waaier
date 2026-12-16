@@ -1412,14 +1412,17 @@ func TestLevelsStay(t *testing.T) {
 }
 
 // What the coach needs of a rider: the threshold heart rate, their own level.
+// A maximum heart rate not given stays 0: no number to work out shares of.
 func TestProfile(t *testing.T) {
 	for _, c := range []struct{ in, want profile }{
-		{profile{Name: "a", Lthr: 300, Own: 2}, profile{Name: "a", Ftp: 50, MaxHr: 100, Lthr: 220, Own: 1.2}},
+		{profile{Name: "a", Lthr: 300, Own: 2}, profile{Name: "a", Ftp: 50, Lthr: 220, Own: 1.2}},
 		{profile{Name: "a", Ftp: 250, MaxHr: 190, Lthr: 0, Own: 0, Watch: true}, profile{Name: "a", Ftp: 250, MaxHr: 190, Watch: true}},
-		{profile{Name: "a", Lthr: 20, Own: 0.5}, profile{Name: "a", Ftp: 50, MaxHr: 100, Lthr: 80, Own: 0.8}},
+		{profile{Name: "a", Lthr: 20, Own: 0.5}, profile{Name: "a", Ftp: 50, Lthr: 80, Own: 0.8}},
+		{profile{Name: "a", MaxHr: 300}, profile{Name: "a", Ftp: 50, MaxHr: 230}},
+		{profile{Name: "a", MaxHr: 50}, profile{Name: "a", Ftp: 50, MaxHr: 100}},
 		// A power meter only is said when it is ready, not otherwise.
-		{profile{Name: "a", Ready: true, Meter: true}, profile{Name: "a", Ftp: 50, MaxHr: 100, Ready: true, Meter: true}},
-		{profile{Name: "a", Meter: true}, profile{Name: "a", Ftp: 50, MaxHr: 100}},
+		{profile{Name: "a", Ready: true, Meter: true}, profile{Name: "a", Ftp: 50, Ready: true, Meter: true}},
+		{profile{Name: "a", Meter: true}, profile{Name: "a", Ftp: 50}},
 	} {
 		if c.in.clean(); c.in != c.want {
 			t.Errorf("%+v, not %+v", c.in, c.want)

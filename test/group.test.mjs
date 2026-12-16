@@ -146,6 +146,9 @@ test('a ride in the numbers of the overview: time in each power and heart rate z
   assert.deepEqual([s.secs, s.dist, s.power, s.on, s.aimed], [25, 216, 240, 12, 20]);
   const t = sumOf(samples, stats(samples, 250), { ftp: 250, maxhr: 200, lthr: 160 });
   assert.deepEqual(t.hrzones, [0, 7, 4, 4, 5], 'of the threshold heart rate, when it is known');
+  // Of one who gave neither, none: the group hears no guess of a maximum.
+  assert.deepEqual(sumOf(samples, stats(samples, 250), { ftp: 250, maxhr: 0 }).hrzones, [0, 0, 0, 0, 0]);
+  assert.deepEqual(sumOf(samples, stats(samples, 250), { ftp: 250, maxhr: 0, lthr: 160 }).hrzones, [0, 7, 4, 4, 5], 'a threshold alone will do');
 });
 
 test('the overview as a file for a spreadsheet: quoted, and never a formula', () => {
@@ -157,6 +160,8 @@ test('the overview as a file for a spreadsheet: quoted, and never a formula', ()
   assert.equal(lines[0].split(',').length, 23);
   assert.equal(lines[1], 'Jaap,600,5.12,200,210,250,84,140,190,300,400,1,2,3,4,5,6,7,1,2,3,4,5');
   assert.ok(lines[2].startsWith(`"'=1+1, ""ja""",600,`), lines[2]);
+  // A maximum not given is no number.
+  assert.equal(csv([{ ...one, maxhr: 0 }], labels).split('\r\n')[1], 'Jaap,600,5.12,200,210,250,84,140,,300,400,1,2,3,4,5,6,7,1,2,3,4,5');
 });
 
 test('who leads, and why that changed', () => {

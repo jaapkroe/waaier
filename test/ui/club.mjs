@@ -363,6 +363,13 @@ try {
   await sv.page.getByRole('button', { name: /Samen rijden/ }).click();
   await sv.page.waitForSelector('.code');
   const ruud = await bare(await sv.page.textContent('.code'), 'Ruud', 11);
+  // Henk gave his age, not his maximum heart rate: the group hears none.
+  const henk = await rider(b, 'Henk', { kg: 82, age: 63, color: 1 }, { set, path: await sv.page.textContent('.code'), width: 390, height: 844 });
+  all.push(henk);
+  await demo(henk.page);
+  const told = name => sv.page.locator('.rider', { hasText: name }).locator('.ftp').innerText();
+  await until('Henk in the lobby', async () => / · hartslag max niet gegeven$/.test(await told('Henk')));
+  assert.match(await told('Ruud'), / · hartslag max 191$/);
   await sv.page.getByText(/^Zonder trainer coach je vanaf de kant/).waitFor();
   await sv.page.getByRole('radio', { name: 'Training' }).click();
   await sv.page.getByRole('button', { name: /Start de rit/ }).click();
@@ -383,6 +390,17 @@ try {
   await until('Ruud silent', async () => (await said('Ruud')) === 'nog niets');
   beat = setInterval(pos, 400).unref();
   await until('Ruud on target again', async () => (await said('Ruud')) === 'op doel doel 150 W', 5000);
+  // Henk's heart rate in beats only: no share of a guess, no verdict on a
+  // ceiling of it. Ruud's maximum is his own.
+  const hr = name => sv.page.locator('.cb-row', { hasText: name }).locator('.cb-hr').evaluate(e => [e.className, e.innerText.replace(/\s+/g, ' ')]);
+  await until('Henk\'s heart rate', async () => /^\d+ bpm$/.test((await hr('Henk'))[1]));
+  assert.deepEqual(await hr('Ruud'), ['cb-num cb-hr', '150 79% max']);
+  await sv.page.getByRole('button', { name: 'Extra doelen' }).click();
+  await sv.page.getByRole('radio', { name: 'maximum' }).click();
+  await sv.page.getByRole('button', { name: /Hartslag: meer/ }).click();
+  await sv.page.keyboard.press('Escape');
+  await until('a ceiling for Ruud', async () => (await hr('Ruud'))[0] === 'cb-num cb-hr t-good');
+  assert.equal((await hr('Henk'))[0], 'cb-num cb-hr', 'none for Henk');
   await shot(sv, 'coach-side');
   // Her tab closed, and the link opened anew: back in her place as it was,
   // beside the road with her screen, not on it at 0 W.
@@ -397,9 +415,21 @@ try {
   await until('back beside the road', () => peek(sv.page, `(app, net) => net.you === '${her}' && net.room?.riders.find(r => r.id === net.you)?.watch && app.session?.watching`));
   await sv.page.locator('.cboard').waitFor();
   await until('the others see her watch', () => { const x = seen.riders.find(r => r.id === her); return x?.on && x.watch; });
+  await until('Henk rode enough to keep', () => peek(henk.page, '(app) => app.session?.rec.samples.length >= 30'), 40000);
   await sv.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await sv.page.getByRole('button', { name: /Stop de rit voor iedereen/ }).click();
-  await sv.page.getByRole('dialog', { name: 'De groep na de rit' }).waitFor();
+  // The group after the ride, and its file: Henk's heart rate in beats, no
+  // share of a maximum, no zones of one, no maximum in the file.
+  ruud.send(JSON.stringify({ t: 'sum', s: { secs: 60, dist: 300, power: 150, np: 150, hr: 150, on: 50, aimed: 60, zones: [0, 60], hrzones: [0, 0, 60] } }));
+  const group = sv.page.getByRole('dialog', { name: 'De groep na de rit' });
+  await until('both rides', async () => (await group.locator('.gsum').count()) === 2, 20000);
+  const sum = async name => (await group.locator('.gsum', { hasText: name }).innerText()).replace(/\s+/g, ' ');
+  assert.match(await sum('Henk'), / \d+ hartslag /);
+  assert.doesNotMatch(await sum('Henk'), /van max|Hartslagzones/);
+  assert.match(await sum('Ruud'), / 150 hartslag, 79% van max .*Hartslagzones: Z3 1:00/);
+  const [file] = await Promise.all([sv.page.waitForEvent('download'), group.getByRole('button', { name: 'Bewaar als bestand voor een spreadsheet' }).click()]);
+  const cells = Object.fromEntries(readFileSync(await file.path(), 'utf8').split('\r\n').slice(1, 3).map(r => r.split(',')).map(r => [r[0], r]));
+  assert.deepEqual([cells.Henk[8], cells.Ruud[8]], ['', '191'], 'the maximum, only of who gave it');
   await sv.page.keyboard.press('Escape');
   // No ride of her own: none kept, none sent, no FTP from it.
   assert.equal(await sv.page.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length), 0, 'nothing kept');
@@ -411,8 +441,9 @@ try {
   await until('she rides along', () => peek(sv.page, '(app, net) => !net.room.riders.find(r => r.id === net.you)?.watch && !app.session.watching && app.session.ride.d > 0'));
   clearInterval(beat);
   ruud.close();
-  console.log('ok  a coach without a trainer coaches from the side, sees each row anew after a silence, comes back so after a closed tab, '
-    + 'sees the group after, and rides along with one');
+  await henk.ctx.close();
+  console.log('ok  a coach without a trainer coaches from the side, sees each row anew after a silence, a heart rate of no maximum in beats only, '
+    + 'comes back so after a closed tab, sees the group after, and rides along with one');
 
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
