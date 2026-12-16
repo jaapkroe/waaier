@@ -308,6 +308,20 @@ try {
   await until(`${wheel} has Bram in the wheel`, async () => (await gapsOf(all.find(r => r.name === wheel))).includes('Bramin je wiel'), 5000);
   await agreeing(3000);
   console.log(`ok  the words go by the shelter: Bram in ${wheel}'s wheel on both screens, nobody in a wheel or leading without it`);
+  // Two screens, one truth: a busy phone that gets to a pack late still
+  // knows when the places in it were true, by its own place in it, which it
+  // timed as it sent it. Here a pack comes 400 ms late; another's place in
+  // it was true 200 ms before Jaap's left (their ages 300 and 100 ms).
+  const late = await peek(a.page, `async (app, net) => {
+    const { spotOf } = await import('/js/net.js');
+    const mine = await new Promise(ok => { const send = net.send; net.send = m => { send(m); if (m.t === 'pos') { net.send = send; ok({ p: m.p, at: performance.now() }); } }; });
+    while (performance.now() - mine.at < 400);
+    const r = [[net.you, 100, mine.p], ['late', 300, [0, 0, 0, 0, 0, 0, 0, 0]]];
+    window.sockets.at(-1).dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ t: 'pack', r }) }));
+    return spotOf('late').at - mine.at;
+  }`);
+  assert.ok(Math.abs(late + 200) < 30, `the place of a late pack as it was: ${Math.round(late)} ms after mine left, not -200`);
+  console.log('ok  a pack handled late: the places in it as they were when they left, by my own place in it');
   for (const r of all) await shot(r, 'route-' + r.name);
   // How much out of the wind, with a ? beside it for what that is.
   const why = r => r.page.locator('.shelter').getByRole('button', { name: 'Uitleg: Uit de wind' });

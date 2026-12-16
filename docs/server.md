@@ -47,6 +47,12 @@ JSON over a websocket at `/ws`, `t` says what a message is.
 
 The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
+A `pack` it times by its own place in it: it knows when it sent that, so
+when the pack left the server (that place's age later) and when each other
+place in it was true (its age before that), everyone's way to the server
+taken as long as its own. So a busy phone that gets to a pack late does not
+show the others behind where they are. Without a place of its own in it,
+it counts from when the pack came, less half the way back.
 
 **The sky.** The plan can have a `sky`: `{season, time, weather}`, the
 season (`spring` `summer` `autumn` `winter`), the time of day (`morning`

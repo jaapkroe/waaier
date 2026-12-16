@@ -94,7 +94,11 @@ if (tabs) {
   if (seat.get()) tabs.postMessage({ ask: seat.get().key });
 }
 
-function send(m) { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); }
+function send(m) {
+  if (ws?.readyState !== 1) return;
+  ws.send(JSON.stringify(m));
+  if (m.t === 'pos') sentAt = [...sentAt.slice(-15), [m.p[0], performance.now()]];
+}
 const emit = (t, m) => handlers[t]?.(m);
 
 function connect() {
@@ -191,17 +195,30 @@ function hear(m) {
 // ---------- where the others are ----------
 
 const spots = new Map(); // rider id → what it last said, when, and where we show it
+let sentAt = [];         // my last places sent, [d, when on my clock], to time the packs by
 const road = new Map();  // rider id → metres, as the last pack said: mine too, the same on every phone
 const far = new Map();   // ... and as the last pack that had them said, this ride: who stopped is in no pack
 
+// When each place was true, on my clock: their age before the moment the
+// pack left the server. That moment is when my own place in it left me, as
+// I timed it (sentAt), and its age; each one's way to the server taken as
+// long as mine. So a busy phone that gets to the pack late does not show
+// the others behind where they are. Without a place of mine in it (who
+// watches, a second screen, just after a reload): from when it came, less
+// half the way back.
 function pack(list) {
   road.clear();
   for (const [id, , p] of list) { road.set(id, p[0]); far.set(id, p[0]); }
+  const now = performance.now();
+  const own = list.find(([id]) => id === net.you);
+  const left = own && sentAt.findLast(([d]) => d === own[2][0]);
+  const base = left ? Math.min(now, left[1] + own[1]) : now - Math.min(150, trip / 2 || 0);
   for (const [id, age, p] of list) {
     if (id === net.you && !net.mate) continue;
     const [d, v, speed, power, cadence, hr, flags, aim = 0] = p; // aim: their own target, W
-    const s = spots.get(id) || { id, show: d + (speed * age) / 1000 };
-    spots.set(id, Object.assign(s, { d, v, speed, power, cadence, hr, aim, pass: !!(flags & 2), at: performance.now() - age - Math.min(150, trip / 2 || 0) }));
+    const at = base - age;
+    const s = spots.get(id) || { id, show: d + (speed * (now - at)) / 1000 };
+    spots.set(id, Object.assign(s, { d, v, speed, power, cadence, hr, aim, pass: !!(flags & 2), at }));
   }
 }
 
