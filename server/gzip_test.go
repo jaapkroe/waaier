@@ -17,7 +17,7 @@ import (
 func TestGzip(t *testing.T) {
 	big := strings.Repeat(`{"id":"zeeland","name":"Oosterscheldekering"},`, 200)
 	world := bytes.Repeat([]byte{0x1f, 0x8b, 8, 0}, 2000)
-	s := httptest.NewServer(routes(newHub(fromEnv()), fstest.MapFS{
+	s := httptest.NewServer(routes(newHub(config{}), fstest.MapFS{
 		"index.html":         {Data: []byte("<!doctype html>" + strings.Repeat("<p>de app</p>", 200))},
 		"routes.json":        {Data: []byte("[" + big + "{}]")},
 		"js/main.js":         {Data: []byte(strings.Repeat("export const a = 1;\n", 100))},
@@ -25,9 +25,9 @@ func TestGzip(t *testing.T) {
 		"worlds/posbank.bin": {Data: world},
 	}))
 	defer s.Close()
-	get := func(path string, head ...string) (*http.Response, []byte) {
+	ask := func(method, path string, head ...string) (*http.Response, []byte) {
 		t.Helper()
-		req, _ := http.NewRequest("GET", s.URL+path, nil)
+		req, _ := http.NewRequest(method, s.URL+path, nil)
 		for i := 0; i < len(head); i += 2 {
 			req.Header.Set(head[i], head[i+1])
 		}
@@ -38,6 +38,10 @@ func TestGzip(t *testing.T) {
 		defer res.Body.Close()
 		b, _ := io.ReadAll(res.Body)
 		return res, b
+	}
+	get := func(path string, head ...string) (*http.Response, []byte) {
+		t.Helper()
+		return ask("GET", path, head...)
 	}
 	unzip := func(b []byte) string {
 		t.Helper()
@@ -90,6 +94,11 @@ func TestGzip(t *testing.T) {
 	if res, b := get("/routes.json", "Accept-Encoding", "gzip", "If-None-Match", `W/"test1"`); res.StatusCode != 304 || len(b) != 0 {
 		t.Errorf("again: %d, %d bytes", res.StatusCode, len(b))
 	}
+	// A HEAD says what its GET would: packed, Vary, the weak ETag; no body.
+	if res, b := ask("HEAD", "/routes.json", "Accept-Encoding", "gzip"); res.Header.Get("Content-Encoding") != "gzip" ||
+		res.Header.Get("Vary") != "Accept-Encoding" || res.Header.Get("ETag") != `W/"test1"` || res.Header.Get("Content-Length") != "" || len(b) != 0 {
+		t.Errorf("HEAD: %v, %d bytes", res.Header, len(b))
+	}
 }
 
 // A long answer of /api, without a length beforehand, goes packed.
@@ -106,5 +115,13 @@ func TestGzipHeld(t *testing.T) {
 	b, _ := io.ReadAll(r)
 	if string(b) != `"`+strings.Repeat("ab", 2000)+`"`+"\n" {
 		t.Errorf("%d bytes back", len(b))
+	}
+	// Its HEAD: packed too, without bytes or a length.
+	req = httptest.NewRequest("HEAD", "/api/open", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Header().Get("Content-Encoding") != "gzip" || rec.Header().Get("Content-Length") != "" || rec.Body.Len() != 0 {
+		t.Errorf("HEAD: %v, %d bytes", rec.Header(), rec.Body.Len())
 	}
 }

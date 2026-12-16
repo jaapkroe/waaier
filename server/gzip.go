@@ -20,13 +20,14 @@ var zippers = sync.Pool{New: func() any { w, _ := gzip.NewWriterLevel(io.Discard
 // the code, the styles, routes.json, the manifest and the JSON of /api, to a
 // third or less. Not what is packed already (the worlds are gzip inside, the
 // pictures, the fonts), not a part of a file (Range) and not the WebSocket.
+// A HEAD gets the headers of its GET, but no length when packed.
 func gzipped(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/ws" || r.Method != http.MethodGet {
+		if r.URL.Path == "/ws" || r.Method != http.MethodGet && r.Method != http.MethodHead {
 			next.ServeHTTP(w, r)
 			return
 		}
-		z := &zipWriter{ResponseWriter: w, accept: takesGzip(r.Header.Get("Accept-Encoding"))}
+		z := &zipWriter{ResponseWriter: w, accept: takesGzip(r.Header.Get("Accept-Encoding")), head: r.Method == http.MethodHead}
 		defer z.close()
 		next.ServeHTTP(z, r)
 	})
@@ -63,7 +64,8 @@ func textual(t string) bool {
 type zipWriter struct {
 	http.ResponseWriter
 	accept bool
-	code   int // the status, once given
+	head   bool // a HEAD: the headers of the GET, no bytes and no length
+	code   int  // the status, once given
 	hold   []byte
 	held   bool
 	zw     *gzip.Writer
@@ -103,6 +105,9 @@ func (z *zipWriter) start() {
 		head.Set("ETag", "W/"+e)
 	}
 	z.ResponseWriter.WriteHeader(z.code)
+	if z.head {
+		return
+	}
 	z.zw = zippers.Get().(*gzip.Writer)
 	z.zw.Reset(z.ResponseWriter)
 }
@@ -121,6 +126,10 @@ func (z *zipWriter) Write(p []byte) (int, error) {
 		}
 		z.held = false
 		z.start()
+		if z.head {
+			z.hold = nil
+			return len(p), nil
+		}
 		if _, err := z.zw.Write(z.hold); err != nil {
 			return 0, err
 		}
@@ -129,6 +138,9 @@ func (z *zipWriter) Write(p []byte) (int, error) {
 	}
 	if z.zw != nil {
 		return z.zw.Write(p)
+	}
+	if z.head && z.Header().Get("Content-Encoding") == "gzip" {
+		return len(p), nil
 	}
 	return z.ResponseWriter.Write(p)
 }

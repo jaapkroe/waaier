@@ -301,6 +301,7 @@ func TestConnectionsAreTheRiders(t *testing.T) {
 	for _, k := range []string{"STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET", "ENDURAIN_URL", "ENDURAIN_OPEN", "INTERVALS_ICU"} {
 		t.Setenv(k, "off")
 	}
+	t.Setenv("TILES", "off") // not the tile cache of who runs the tests
 	s := httptest.NewServer(routes(newHub(fromEnv()), fstest.MapFS{"index.html": {Data: []byte("the app")}}))
 	defer s.Close()
 	res, _ := http.Get(s.URL + "/api/config")

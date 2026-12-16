@@ -774,8 +774,9 @@ func TestStravaAsksAfterItsOwn(t *testing.T) {
 // A link to start with someone else's state in it: Strava (that asks
 // nothing of one who linked before, played here) sends the browser that
 // followed it back, with the code after the #, where only that browser sees
-// it; and that browser, which sent no such state, takes nothing. Who made
-// the link has nothing to pick up here.
+// it. The server keeps no state and hands out no code: who made the link
+// has nothing to pick up here, with the state alone. That the browser, which
+// sent no such state, takes nothing is in strava.js (test/ui/results.mjs).
 func TestStravaCodeIsTheBrowsers(t *testing.T) {
 	var waaier *httptest.Server
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -886,8 +887,10 @@ func TestEndurain(t *testing.T) {
 	}
 }
 
-// toFake: the way out to a rider's Endurain, the guard and all, but every
-// name leads to the fake, as if it were on the internet.
+// toFake: the way out to a rider's Endurain, its time limit and no
+// redirects, but every name leads to the fake, as if it were on the
+// internet. The guard, which would refuse the fake's 127.0.0.1, is not on
+// this way: TestOwnEndurain tries it alone.
 func toFake(fake *httptest.Server) *http.Client {
 	to, _ := url.Parse(fake.URL)
 	out := outward()

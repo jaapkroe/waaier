@@ -543,7 +543,7 @@ the server sends text packed: the pages, the code, the styles, the SVG,
 the manifest, `routes.json` and the roads of `roads/`, and the JSON of
 `/api`, to a third or less. Each such answer says `Vary: Accept-Encoding`,
 and a packed one has a weak ETag (`W/"<version>"`): the same file, other
-bytes. Not packed: what is under 1 KB, what is packed already (the worlds,
+bytes. A `HEAD` gets the headers of its `GET`, without a length when packed. Not packed: what is under 1 KB, what is packed already (the worlds,
 gzip inside; the pictures; the fonts), a part of a file (`Range`), and the
 websocket. The app's routes come in two: `routes.json`, light, at the start
 (what the route choice shows), and each route's road, `roads/<id>.json`,
