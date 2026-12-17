@@ -413,7 +413,8 @@ own server.
   its rows, a column chunk of each leaf of `schema` in order (where it
   starts, its dictionary page if it has one, its compressed length, codec
   and values), and the chunks' bytes as ranges, those that lie together as
-  one. While the server builds a type's
+  one. `fromPlan` in `web/js/engine/parquet.js` makes the files of a plan,
+  whose row groups its `readRows` reads. While the server builds a type's
   index (below), a plan waits 40 s, then is a 503 with `Retry-After`: ask
   again.
 - `GET /api/overture/bytes?file=<a path of files>&start=<n>&length=<n>`:
