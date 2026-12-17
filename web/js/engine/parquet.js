@@ -179,23 +179,24 @@ export function groupsInBox(file, [w, s, e, n], box = 'bbox') {
 // The rows of row group g, of the top-level columns named, one by one: a
 // caller may drop each once read. Only those columns' chunks are fetched,
 // in one range where they lie together, and decoded one after the other.
-// where: [one of names, test]: that column is read first, and only the rows
-// whose value passes are read further and yielded. The other columns are
-// fetched only if a row passes, and a page of a column of one leaf is not
-// even decompressed when no row of it does.
+// where: [one of names, test], or [[some of names], test]: those columns
+// are read first, test gets a row's values of them, and only the rows that
+// pass are read further and yielded. The other columns are fetched only if
+// a row passes, and a page of a column of one leaf is not even
+// decompressed when no row of it does.
 export async function readRows(file, g, names, { where } = {}) {
   const group = file.rowGroups[g];
   const nodes = names.map(name => file.schema.children.find(c => c.name === name) ?? fail(`no column ${name}`));
   const cur = [];
   let keep = null;
   if (where) {
-    const node = nodes[names.indexOf(where[0])] ?? fail(`no column ${where[0]} among those read`);
-    await load(file, g, node.leaves, cur, null);
-    const read = reader(node, cur);
+    const first = [where[0]].flat().map(name => nodes[names.indexOf(name)] ?? fail(`no column ${name} among those read`));
+    await load(file, g, first.flatMap(n => n.leaves), cur, null);
+    const reads = first.map(n => reader(n, cur)), test = where[1];
     keep = new Uint8Array(group.numRows);
     let any = 0;
-    for (let r = 0; r < group.numRows; r++) any |= keep[r] = where[1](read()) ? 1 : 0;
-    for (const i of node.leaves) cur[i].i = cur[i].v = 0;
+    for (let r = 0; r < group.numRows; r++) any |= keep[r] = test(...reads.map(read => read())) ? 1 : 0;
+    for (const i of first.flatMap(n => n.leaves)) cur[i].i = cur[i].v = 0;
     if (!any) return [][Symbol.iterator]();
   }
   // A page can be passed over in a column of one leaf: its levels are a row each.
