@@ -253,6 +253,25 @@ most. The Alpe's 14 km fetch 130 MB. Most of it is the polygons of land,
 land use and water, whose row groups `readRows` reads whole once one of
 their rows is in the box.
 
+### A world in pieces
+
+A long route's world can come in pieces, each of a stretch of the route,
+all in one frame (the route's first point as origin), each its own grids
+round its own stretch. Their grids overlap, and each draws only its own
+(`build`'s `span`): our road from its start to its end, and what lies
+nearer its own stretch of the route than any other: `nearestD` gives the d
+of the route's point nearest a place (the first of those as near; within
+1.2 km of the route every point counts, beyond it one every 200 m), the
+same in every piece. So no house, tree, sign or side road is drawn twice or
+left out. The ground goes in squares: a piece draws each square with a
+corner of its own, so on the line between two pieces both draw a row, and
+no gap shows. Its road is laid along the whole route, so it meets the next
+piece's exactly and a road ridden twice is drawn once; its `own` (the
+route's own road at each point) begins at its start. A piece builds about
+as fast as a whole world of its size: Kwaremont's world (322,000 triangles,
+0.6 s) in two halves takes 0.8 s each, the ground on the line between them
+0.2% more.
+
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
 **The road.** The route's points lie 10 m apart, each rounded to 1e-5° in
