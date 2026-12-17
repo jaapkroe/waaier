@@ -282,9 +282,12 @@ A GPX file without heights, which `route.js` makes flat, gets them from
 the server: the answer to the POST has the height of each point, from the
 height map the bake reads, and the app gives them to the route
 (`withHeights` in `route.js`, smoothed as a file's) before it shows it or
-sends it to the group. The key does not count the heights, so it stays the
-same; the bake bakes with them too, so a mountain route from such a file
-gets its far ground (`defaults`).
+sends it to the group. The route is chosen only once it has them, so nobody
+starts on it flat while they come (`heightsOf` in the lobby, for a file and
+for a kept route picked again); without them within 20 s, or where the
+server builds no worlds, it is ridden flat, and a line says so. The key does
+not count the heights, so it stays the same; the bake bakes with them too,
+so a mountain route from such a file gets its far ground (`defaults`).
 
 A world is known by its route's key: the SHA-256 of the JSON of the route's
 points, `[[lat, lon], …]`, each rounded to 6 decimals and written as
