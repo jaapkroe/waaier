@@ -5,7 +5,8 @@
 # Rooms live in memory: a restart ends the rides in progress. No game log
 # here (docs/server.md, "Game log"): of the rides the server keeps nothing
 # on disk; the podman unit has one, for jannie's admin. The map's tiles go
-# to the volume tiles: of where riders rode, not who; four weeks each.
+# to the volume tiles: of where riders rode, not who; four weeks each; and
+# the 3D worlds baked of riders' own routes, not who asked (docs/server.md).
 services:
   waaier:
     # Built from this checkout. Once a v tag has put the image on ghcr.io and
@@ -26,7 +27,7 @@ services:
     read_only: true
     volumes:
       - tiles:/cache
-    mem_limit: 1g # rooms and uploads live in memory: past this it restarts, not the machine swaps
+    mem_limit: 1g # rooms, uploads and a bake (BAKE_MB) live in memory: past this it restarts, not the machine swaps
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:

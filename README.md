@@ -180,7 +180,8 @@ to TestFlight; on a Mac, `make ios` makes the Xcode project ([how](docs/ios.md))
 
 ## Host it yourself
 
-One small binary in an empty image. Rooms live in memory, and a restart
+One small binary in an otherwise empty image, with Node to bake the 3D
+worlds of riders' own routes. Rooms live in memory, and a restart
 ends the rides in progress. On disk it keeps the map's tiles of where riders
 rode, four weeks each and not who asked, and the 3D worlds it baked of
 riders' own routes, not who asked either (in `/cache`, a volume), and with
