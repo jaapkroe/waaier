@@ -281,8 +281,17 @@ the server lets it go after a while (`WORLD_DAYS`).
 A GPX file without heights, which `route.js` makes flat, gets them from
 the server: the answer to the POST has the height of each point, from the
 height map the bake reads, and the app gives them to the route
-(`withHeights` in `route.js`, smoothed as a file's) before it shows it or
-sends it to the group. The route is chosen only once it has them, so nobody
+(`withMapHeights` in `route.js`) before it shows it or sends it to the
+group. A height map's heights are the ground's: a dike crossed, the water
+under a bridge and a cutting would count as climbing. So they first get the
+median over 400 m, which takes out what is narrower than about 200 m and
+leaves a climb as it is, and are then smoothed as a file's. Measured on the
+app's 35 routes, the map's climbing against their own: smoothed only, 14 %
+too much on average (24 % on the flat ones, Nijmegen 76 m against 62); with
+the median, 0 % on average, within 8 % for half the flat ones and 0 % for
+half the mountains (Nijmegen 59 m, the Ventoux 1576 m against 1571). What
+it cannot take out is a bridge longer than that: over the Golden Gate the
+map has the sea (Hawk Hill 369 m against 195). The route is chosen only once it has them, so nobody
 starts on it flat while they come (`heightsOf` in the lobby, for a file and
 for a kept route picked again); without them within 20 s, or where the
 server builds no worlds, it is ridden flat, and a line says so. The key does

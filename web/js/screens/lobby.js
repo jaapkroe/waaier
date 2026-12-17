@@ -5,7 +5,7 @@ import { ics, linkOf, nextRide, validClub } from '../engine/club.js';
 import { PACES } from '../engine/company.js';
 import { finishLine, finishes, roadKey } from '../engine/race.js';
 import { grouped, landOf, partOf } from '../engine/lands.js';
-import { build, pack, parseGpx, unpack, withHeights } from '../engine/route.js';
+import { build, pack, parseGpx, unpack, withMapHeights } from '../engine/route.js';
 import { SCHEDULES, next } from '../engine/schedule.js';
 import { fromFile, needsFtp } from '../engine/workfile.js';
 import { WORKOUTS, length, load, remaining, watts } from '../engine/workout.js';
@@ -434,7 +434,7 @@ async function heightsOf(app, p) {
     clearTimeout(slow);
   }
   if (s?.ele?.length === kept.n) {
-    const r = withHeights(kept, s.ele);
+    const r = withMapHeights(kept, s.ele);
     if (shown) note(T(`Hoogteprofiel klaar: ${r.gain} hoogtemeters.`, `Height profile ready: ${r.gain} m of climbing.`), { ms: 2500 });
     return pack(r);
   }

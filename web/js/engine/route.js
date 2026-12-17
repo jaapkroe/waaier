@@ -86,6 +86,25 @@ export function withHeights(r, ele, { smooth = 120 } = {}) {
   return finish({ ...r, flat: false, ele: box(box(ele, half, r.loop), half, r.loop) });
 }
 
+// The route r with a height map's heights, one a point. They are the
+// ground's: a dike crossed, the water under a bridge, a cutting would count
+// as climbing. The median over MAP_MEDIAN m takes out what is narrower than
+// half of it and leaves a climb as it is; then they are smoothed as a
+// file's (docs/world3d.md, "Worlds from the server").
+export const MAP_MEDIAN = 400;
+export function withMapHeights(r, ele) {
+  const half = Math.max(1, Math.round(MAP_MEDIAN / 2 / r.step)), n = ele.length;
+  const mid = ele.map((_, i) => {
+    const w = [];
+    for (let k = -half; k <= half; k++) {
+      const j = r.loop ? (i + k + n) % n : i + k;
+      if (j >= 0 && j < n) w.push(ele[j]);
+    }
+    return w.sort((a, b) => a - b)[w.length >> 1];
+  });
+  return withHeights(r, mid);
+}
+
 // Cuts out each spur: where the way turns back on itself and runs back
 // within 6 m of where it came, for at most `most` m each way. Its points
 // are {lat, lon, d}, d the distance along.

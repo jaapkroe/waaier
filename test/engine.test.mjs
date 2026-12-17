@@ -820,6 +820,21 @@ test('GPX in, the same road out, also over the wire', () => {
   assert.equal(R.unpack({ lat: [1], lon: [1], ele: [1], step: 10 }), null);
 });
 
+test("a height map's heights: a dip under a bridge and a dike crossed are no climbing, a climb is", () => {
+  // A road of 3 km without heights: the map has 5 m, a bridge at 500 m over
+  // water 10 m lower for 100 m, a climb of 50 m from 1 to 2 km, and a dike
+  // of 6 m, 60 m wide, at 2.5 km. Only the climb counts.
+  const flat = R.build('map', Array.from({ length: 301 }, (_, i) => ({ lat: 52 + (i * 10) / 111195, lon: 5 })));
+  const ele = flat.lat.map((_, i) => {
+    const d = i * flat.step;
+    return 5 + (d > 450 && d < 550 ? -10 : 0) + Math.min(50, Math.max(0, (d - 1000) * 0.05)) + (d > 2470 && d < 2530 ? 6 : 0);
+  });
+  const map = R.withMapHeights(flat, ele), plain = R.withHeights(flat, ele);
+  near(map.gain, 50, 2);
+  near(R.at(map, 1500).grade, 0.05, 0.005, 'the climb as it is');
+  assert.ok(plain.gain > map.gain + 5, `smoothed only: ${plain.gain} m`);
+});
+
 test('water on both sides as the road is ridden: round a loop, and back from the end', () => {
   const loop = { loop: true, total: 1000, water: [[0, 100, 0], [900, 1000, 1]] };
   assert.equal(R.waterAt(loop, 50), 1, 'a dam');
