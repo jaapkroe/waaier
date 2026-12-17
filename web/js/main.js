@@ -86,11 +86,14 @@ function open(code) {
 // A ride alone, or the one the room has started. Who leads it without a
 // trainer coaches from the side (app.sideline): no place on the road at
 // 0 W, but everyone's numbers. Only as it starts from the lobby: back after
-// a reload the trainer has yet to come back. A trainer that comes on in the
-// lobby puts them on the road again; on the bike a button does (ride.js).
+// a reload the trainer has yet to come back. A trainer in the lobby puts
+// them on the road again (onRoad); on the bike a button does (ride.js).
+// One still connecting, or asleep until pedalled, is a trainer: who leads
+// with it rides, and the game log has them from the start (docs/server.md,
+// "Game log").
 function start(solo, plan, route) {
   const r = net.room;
-  if (!solo && r && was?.phase === 'lobby' && !sensors.ready && leaderOf(r) === net.you && !r.riders.find(x => x.id === net.you)?.watch
+  if (!solo && r && was?.phase === 'lobby' && !sensors.paired && leaderOf(r) === net.you && !r.riders.find(x => x.id === net.you)?.watch
     && r.riders.filter(x => x.watch).length < (app.config.watchers || 4)) {
     app.sideline = true;
     net.look(true);
@@ -107,7 +110,9 @@ function start(solo, plan, route) {
 // ride; it goes where one too short to keep goes.
 async function finish({ why = '', drop = false } = {}) {
   const s = app.session;
+  const watched = s.watching; // as in the ride, before onRoad changes the room's state
   app.session = null;
+  if (onRoad() && net.room) net.profile(profile()); // a trainer came during the ride: the next one they ride
   lock?.release().catch(() => {});
   lock = null;
   const ride = await s.end(drop).catch(() => null);
@@ -115,7 +120,7 @@ async function finish({ why = '', drop = false } = {}) {
   // My ride in a few numbers, for the group's overview after it.
   if (ride && s.sum && net.room) net.send({ t: 'sum', s: s.sum });
   if (ride) go('summary', { ride, fresh: true, why });
-  else if (s.watching && net.room) {
+  else if (watched && net.room) {
     // Who watched has nothing to save: the group after the ride instead.
     if (why) note(why);
     go('lobby');
@@ -236,13 +241,22 @@ net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
   if ((away.length || watch) && app.screen === 'home') awaySheet(room, away, code, watch);
 });
 
+// Who coached from the side since the start (app.sideline) is on the road
+// again off the bike, in the lobby, once a trainer or power meter is
+// chosen here: as at the start, one on its way counts. True when so.
+function onRoad() {
+  if (!app.sideline || app.session || !sensors.paired) return false;
+  app.sideline = false;
+  net.look(false);
+  return true;
+}
+
 // What the others see of my kit: ready, and whether it is a power meter only.
 let kit = '[false,false]';
 sensors.watch(() => {
   const now = JSON.stringify([sensors.ready, !!profile().meter]);
-  if (now !== kit) {
+  if (onRoad() || now !== kit) {
     kit = now;
-    if (sensors.ready && app.sideline && !app.session) { app.sideline = false; net.look(false); }
     if (net.room) net.profile(profile());
   }
   shown?.refresh?.();

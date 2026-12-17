@@ -86,6 +86,10 @@ class Sensors {
 
   // Ready to ride: a trainer, or a power meter on a bike without a smart trainer.
   get ready() { return this.slots.trainer?.state === 'on' || this.slots.meter?.state === 'on' || !!this.demo; }
+  // A trainer or power meter chosen here, ready or on its way: still
+  // connecting, or tried again after it dropped out, as one asleep is until
+  // pedalled.
+  get paired() { return this.ready || !!this.slots.trainer || !!this.slots.meter; }
   get controls() { return !!this.demo || !!this.slots.trainer?.control; }
 
   // Asks the browser for a device; must follow a tap. False when the
