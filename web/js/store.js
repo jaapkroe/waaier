@@ -16,10 +16,10 @@ const saved = store.get('me');
 // Before the age was asked, everyone had 185 unasked: that was a guess.
 if (saved && saved.age === undefined && saved.maxhr === 185) saved.maxhr = 0;
 // Open photos were on for everyone ('free') before they were a choice: off
-// now, and asked once (photosSheet in me.js), as nobody knows who chose them.
+// now, as nobody knows who chose them; who chooses street view is told
+// what it sends where (streetSheet in screens/picture.js).
 if (saved?.street === 'free') {
   saved.street = 'off';
-  store.set('ask', 'street');
   store.set('me', saved);
 }
 // Climbs felt at 50% at first, as Zwift's trainer difficulty: at 100% now.

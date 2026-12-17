@@ -139,6 +139,9 @@ niet eens vragen.
 **Google Street View** is een keuze. Kies je het, dan ziet Google je route
 en je IP-adres, onder de voorwaarden van Google.
 
+Kies je Straatbeeld de eerste keer, dan zegt de app eerst wie wat krijgt;
+pas als je het daar aanzet, gaat er iets heen.
+
 **Strava, intervals.icu en Endurain** koppel je zelf, bij Koppelen: Strava
 met een Strava-app van jezelf, Endurain op je eigen adres op internet. Een
 rit gaat er alleen heen als jij hem verstuurt, of vanzelf na elke rit als je
@@ -294,6 +297,9 @@ the server (`STREET_PHOTOS=off`), the app may not even ask those two.
 
 **Google Street View** is a choice. Chosen, Google sees your route and your
 IP address, under Google's terms.
+
+The first time you choose Street view, the app first says who gets what;
+only once you switch it on there does anything go to them.
 
 **Strava, intervals.icu and Endurain** you link yourself, under Link
 accounts: Strava with a Strava app of your own, Endurain at your own address

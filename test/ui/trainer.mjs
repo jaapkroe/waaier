@@ -373,6 +373,10 @@ try {
   assert.equal(photos(), 0, 'none in 2D');
   await settings.click();
   await f.page.getByRole('radio', { name: 'Straatbeeld' }).click();
+  // The first time, what it sends where: none asked for until it is on.
+  await sleep(1500);
+  assert.equal(photos(), 0, 'none before it is switched on');
+  await f.page.getByRole('dialog', { name: 'Straatbeeld' }).getByRole('button', { name: 'Zet het aan' }).click();
   await f.page.keyboard.press('Escape');
   for (const t0 = Date.now(); !photos() && Date.now() - t0 < 5000;) await sleep(100);
   assert.ok(photos() > 0, 'in street view the photos are asked for');

@@ -7,7 +7,7 @@ import { cheered, groupSheet, heard, hush, leadNote, shout } from './screens/coa
 import { home } from './screens/home.js';
 import { firstNote, linkSheet } from './screens/links.js';
 import { askers, awaySheet, clubs, lobby, waitSheet } from './screens/lobby.js';
-import { photosSheet, profileSheet, sensorSheet } from './screens/me.js';
+import { profileSheet, sensorSheet } from './screens/me.js';
 import { mateScreen } from './screens/mate.js';
 import { rideScreen } from './screens/ride.js';
 import { list, summary } from './screens/rides.js';
@@ -320,7 +320,6 @@ fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(c => {
   if (/^[0-9a-f]{32}$/.test(mate) && (club || /^[A-Z]{4}$/.test(code))) { note(T('Verbinden…', 'Connecting…'), { ms: 8000 }); net.pair(club || code, mate); }
   else if (club) open(club);
   else if (/^[A-Z]{4}$/.test(code)) open(code);
-  else if (store.get('ask') === 'street' && c.photos) photosSheet(app);
   shown?.refresh?.();
 }).catch(() => shown?.refresh?.());
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});

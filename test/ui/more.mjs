@@ -150,21 +150,33 @@ try {
   console.log('ok  another language at a tap on the home screen, without reloading: the demo trainer still on; kept');
 
   // Who had open photos before they were a choice ('free', unasked): off
-  // now, asked once; the settings say what each choice sends where.
+  // now, and nothing is asked as the app opens. Street view, the first time
+  // it is chosen, says what it shows and sends where: kept off, the picture
+  // stays and the next choice asks again; switched on, it is a choice as any
+  // other. The settings say what each choice sends where.
   const o = await rider(b, 'Oud', { ftp: 250, street: 'free' });
   all.push(o);
-  const ask = o.page.getByRole('dialog', { name: 'Straatfoto’s' });
-  await ask.waitFor({ timeout: 5000 });
-  assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).street), 'off');
-  await ask.getByRole('button', { name: 'Laat ze uit' }).click();
-  await o.page.reload();
   await o.page.waitForFunction(async () => (await import('/js/main.js')).app.config.photos === true);
   await sleep(300);
-  assert.equal(await o.page.getByRole('dialog').count(), 0, 'asked once');
+  assert.equal(await o.page.getByRole('dialog').count(), 0, 'nothing asked as the app opens');
+  assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).street), 'off');
   await o.page.getByRole('button', { name: /^Oud/ }).click();
-  assert.equal(await o.page.getByRole('radio', { name: '3D', exact: true }).getAttribute('aria-checked'), 'true');
-  await o.page.getByRole('radio', { name: 'Straatbeeld' }).click();
-  await o.page.getByText(/Ze krijgen je IP-adres en de stukken route die je rijdt/).waitFor();
+  const view = name => o.page.getByRole('radio', { name, exact: true });
+  const notice = o.page.getByRole('dialog', { name: 'Straatbeeld' });
+  assert.equal(await view('3D').getAttribute('aria-checked'), 'true');
+  await view('Straatbeeld').click();
+  await notice.getByText('Foto’s van vrijwilligers, van Mapillary en Panoramax. Ze krijgen je IP-adres en de stukken route die je rijdt. Nooit bij een eigen GPX-route.').waitFor();
+  await notice.getByRole('button', { name: 'Laat het uit' }).click();
+  assert.equal(await view('3D').getAttribute('aria-checked'), 'true', 'kept off: the picture as it was');
+  await view('Straatbeeld').click();
+  await notice.getByRole('button', { name: 'Zet het aan' }).click();
+  assert.equal(await view('Straatbeeld').getAttribute('aria-checked'), 'true');
+  await o.page.getByRole('dialog', { name: 'Instellingen' }).getByText(/Ze krijgen je IP-adres en de stukken route die je rijdt/).waitFor();
+  await view('3D').click();
+  await view('Straatbeeld').click();
+  await sleep(200);
+  assert.equal(await notice.count(), 0, 'told once');
+  assert.equal(await view('Straatbeeld').getAttribute('aria-checked'), 'true');
   await o.page.keyboard.press('Escape');
   // What goes where, in the help, says all of it: the call, the threshold,
   // the numbers after a group ride, and the photos, whether chosen or not.
@@ -176,7 +188,7 @@ try {
   await o.page.getByText(/^Straatfoto’s, als je bij Wereld Straatbeeld kiest: .* Ze staan aan\.$/).waitFor();
   assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.view'))), 'street');
   await o.page.keyboard.press('Escape'); await o.page.keyboard.press('Escape');
-  console.log('ok  street photos: who had them unasked is asked once; in the settings 2D, 3D or street view; the help says what goes where');
+  console.log('ok  street photos: nothing asked as the app opens; told what they send the first time they are chosen; 2D, 3D or street view; the help says what goes where');
 
   const s = await rider(b, 'Solo', { ftp: 250 });
   all.push(s);

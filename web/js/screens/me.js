@@ -9,7 +9,7 @@ import { JERSEYS, T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js'
 import { ask } from '../words.js';
 import { appSheet, helpSheet, testflight } from './help.js';
 import { soloPlan } from './lobby.js';
-import { setPicture, sources, viewField } from './picture.js';
+import { viewField } from './picture.js';
 
 // How a rider who does not know their FTP rides now: in plain words, and
 // what that means.
@@ -187,21 +187,6 @@ export function profileSheet(app, { first = false, then, riding = false, world =
   });
   if (kit) d.addEventListener('close', sensors.watch(() => fill(kit, devices())));
   return d;
-}
-
-// Once, for who rode before street photos were a choice: they are off now,
-// and stay off whatever happens to the sheet.
-export function photosSheet(app) {
-  store.set('ask', undefined);
-  sheet(T('Straatfoto’s', 'Street photos'), (_, close) => [
-    h('p', {}, T('Op een route kun je echte foto’s van de weg zien, van vrijwilligers: kies Straatbeeld. Ze staan nu uit, tot je ze zelf aanzet.',
-      'On a route you can see real photos of the road, by volunteers: choose Street view. They are off now, until you switch them on yourself.')),
-    h('p', { class: 'hint' }, T('Staan ze aan, dan krijgen Mapillary en Panoramax je IP-adres en de stukken route die je rijdt. Nooit bij een eigen GPX-route.',
-      'With them on, Mapillary and Panoramax get your IP address and the stretches of road you ride. Never on a GPX route of your own.')),
-    h('div', { class: 'row' }, btn(T('Laat ze uit', 'Keep them off'), close, { cls: 'go' }),
-      sources(app?.config || {}).length > 0 && btn(T('Zet ze aan', 'Switch them on'), () => { changeMe({ street: 'open' }); setPicture('street'); close(); })),
-    h('p', { class: 'hint' }, T('Je kunt het altijd veranderen bij Instellingen, onder Wereld.', 'You can always change it in Settings, under World.')),
-  ]);
 }
 
 export const KINDS = () => [

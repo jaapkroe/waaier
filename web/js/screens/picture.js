@@ -5,7 +5,7 @@
 // host's, for the whole group (the plan's `sky`).
 import { SEASONS, TIMES, WEATHERS, keep, seasonAt, skyOf } from '../engine/sky.js';
 import { me, saveMe, store } from '../store.js';
-import { T, choice, h, note, sheet } from '../ui.js';
+import { T, btn, choice, h, note, sheet } from '../ui.js';
 import { palette } from '../view/world.js';
 import { detail3d } from '../view/world3d.js';
 
@@ -89,6 +89,10 @@ export function skySheet(app, { plan, lat, can, solo, set, redraw, world = true,
   });
 }
 
+// What street view shows.
+const photos = () => T('Foto’s van de weg waar je rijdt, steeds de volgende; waar er geen is, de 3D-wereld.',
+  'Photos of the road where you ride, each next one as you go; where there is none, the 3D world.');
+
 // The picture: 2D, 3D or street view; with 3D its detail, with street view
 // where the photos come from and what goes where. world: the route has a
 // 3D world (else 3D is the drawn road too); street: photos may be shown on it.
@@ -96,14 +100,16 @@ export function viewField(app, draw, { world = true, street = true } = {}) {
   const v = picture();
   const all = sources(app.config);
   const views = [['2d', '2D'], ['3d', '3D'], all.length && ['street', T('Straatbeeld', 'Street view')]].filter(Boolean);
-  const set = x => { setPicture(x); draw(); app.refresh(); };
+  const set = x => {
+    if (x === 'street' && !store.get('told.street')) { streetSheet(app, () => set(x)); return; }
+    setPicture(x); draw(); app.refresh();
+  };
   return [
     h('div', { class: 'field tall' }, h('b', {}, T('Wereld', 'World')),
       choice(T('Wereld', 'World'), views, views.some(o => o[0] === v) ? v : '3d', set),
       h('p', { class: 'hint' }, v === '2d' ? T('De getekende weg: licht voor elk toestel.', 'The drawn road: light for every device.')
         : v === '3d' ? T('De wereld van de route, met zijn huizen, bomen en bergen.', 'The world of the route, with its houses, trees and mountains.')
-          : T('Foto’s van de weg waar je rijdt, steeds de volgende; waar er geen is, de 3D-wereld.',
-            'Photos of the road where you ride, each next one as you go; where there is none, the 3D world.'),
+          : photos(),
       !world && v !== '2d' && T(' Deze route heeft geen 3D-wereld: je ziet de getekende weg.', ' This route has no 3D world: you see the drawn road.'),
       !street && v === 'street' && T(' Een eigen GPX-route krijgt geen foto’s: hij kan bij je huis beginnen.',
         ' A GPX route of your own gets no photos: it may start at your home.')),
@@ -116,20 +122,35 @@ export function viewField(app, draw, { world = true, street = true } = {}) {
   ];
 }
 
+// Where street view's photos come from, and what they get of you.
+const SAID = () => ({
+  open: T('Foto’s van vrijwilligers, van Mapillary en Panoramax. Ze krijgen je IP-adres en de stukken route die je rijdt.',
+    'Photos by volunteers, from Mapillary and Panoramax. They get your IP address and the stretches of road you ride.'),
+  google: T('Google heeft bijna elke weg. Google ziet dan je route en je IP-adres.', 'Google has nearly every road. Google then sees your route and your IP address.'),
+});
+const never = () => T(' Nooit bij een eigen GPX-route.', ' Never on a GPX route of your own.');
+
+// The first time street view is chosen: what it shows, and what it sends
+// where. Switched on here, it is the picture (on); closed, the picture
+// stays, and the next choice of it asks again.
+function streetSheet(app, on) {
+  sheet(T('Straatbeeld', 'Street view'), (_, close) => [
+    h('p', {}, photos()),
+    h('p', { class: 'hint' }, SAID()[source(app.config)] + never()),
+    h('div', { class: 'row' }, btn(T('Laat het uit', 'Keep it off'), close),
+      btn(T('Zet het aan', 'Switch it on'), () => { store.set('told.street', true); close(); on(); }, { cls: 'go' })),
+  ]);
+}
+
 // Street view: from where, what goes where, and the Mapillary token where
 // the server has none.
 function streetField(app, draw) {
   const all = sources(app.config), now = source(app.config);
-  const said = {
-    open: T('Foto’s van vrijwilligers, van Mapillary en Panoramax. Ze krijgen je IP-adres en de stukken route die je rijdt.',
-      'Photos by volunteers, from Mapillary and Panoramax. They get your IP address and the stretches of road you ride.'),
-    google: T('Google heeft bijna elke weg. Google ziet dan je route en je IP-adres.', 'Google has nearly every road. Google then sees your route and your IP address.'),
-  };
   return [
     all.length > 1 && h('div', { class: 'field tall' }, h('b', {}, T('Foto’s van', 'Photos from')),
       choice(T('Foto’s van', 'Photos from'), [['open', T('Open foto’s', 'Open photos')], ['google', 'Google']], now,
         x => { saveMe({ street: x }); draw(); app.refresh(); })),
-    h('p', { class: 'hint' }, said[now] + T(' Nooit bij een eigen GPX-route.', ' Never on a GPX route of your own.')),
+    h('p', { class: 'hint' }, SAID()[now] + never()),
     now === 'open' && !app.config.mapillary && tokenField(app, draw),
   ];
 }

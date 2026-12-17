@@ -121,7 +121,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
  
   await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes'); await page.keyboard.press('Escape');
   // The weather and the picture beside the route; street view with the steps to a Mapillary token.
-  await tap(/Seizoen, tijd en weer/); await see('sky'); await page.getByRole('radio', { name: 'Straatbeeld' }).click(); await see('sky-street');
+  // The first time street view is chosen, it says what it sends where.
+  await tap(/Seizoen, tijd en weer/); await see('sky'); await page.getByRole('radio', { name: 'Straatbeeld' }).click(); await see('street-told');
+  await tap('Zet het aan'); await see('sky-street');
   await page.getByRole('radio', { name: '3D' }).click(); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
   await tap(/^Niveau voor iedereen 100%: wat is dat/); await see('level'); await page.keyboard.press('Escape');
@@ -274,13 +276,6 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
     if (link) { await ip.getByRole('button', { name: /Stap voor stap/ }).click(); await look(ip, 'testflight'); }
     await ctx.close();
   }
-
-  // Who had open photos unasked before they were a choice: asked once.
-  const o = await rider(b, 'Oud', { ftp: 250, street: 'free' }, { width, height });
-  await o.page.getByRole('dialog', { name: 'Straatfoto’s' }).waitFor({ timeout: 5000 });
-  await look(o.page, 'photos-ask');
-  errors = errors.concat(o.errors);
-  await o.ctx.close();
 
   // A route of one's own whose world the server bakes, played (bakery):
   // under the route how far it is, then done with its numbers; in a race
