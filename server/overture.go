@@ -95,8 +95,9 @@ func newOverture(c config) *overture {
 
 // The heights of a bake: Terrarium tiles, as bake.py fetches them (TILES
 // there), at zoom 10 (its far land) to 15, through a tile proxy of their
-// own, kept in TILE_DIR/dem: GET /api/dem/{z}/{x}/{y}.png. Only a bake
-// asks, as much as it needs: no allowance per address.
+// own, kept in TILE_DIR/dem: GET /api/dem/{z}/{x}/{y}.png. Only the
+// runner asks, a bake or a profile, as much as it needs: no allowance per
+// address.
 const terrarium = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
 func newHeights(c config) *tiles {

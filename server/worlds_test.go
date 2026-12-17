@@ -1,18 +1,19 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // The key of a route is the same as the app's, made in JavaScript as
@@ -90,66 +91,138 @@ func TestWorldQueue(t *testing.T) {
 	}
 }
 
-// A route posted without heights gets them from the height map, bilinear
-// between the pixels' centres as bake.js reads them: here of Terrarium
-// tiles made up so that the height rises evenly with the pixel, across
-// the tiles' edges too (the third point lies on one). The answer has them,
-// to 0.1 m, also when the bake is refused, and the bake gets them; a route
-// with heights is left as it is.
+// A route posted without heights gets them from the profile (a test's here,
+// without Node), for the bake and in the answer, also when the bake is
+// refused; a route with heights is left as it is, and asks none.
 func TestWorldHeights(t *testing.T) {
-	height := func(px, py float64) float64 { return 0.5*(px-2165760) + 0.25*(py-1385000) + 100 }
-	src := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		var z, x, y int
-		fmt.Sscanf(r.URL.Path, "/%d/%d/%d.png", &z, &x, &y)
-		im := image.NewNRGBA(image.Rect(0, 0, 256, 256))
-		for j := range 256 {
-			for i := range 256 {
-				v := height(float64(x*256+i), float64(y*256+j)) + 32768
-				im.Set(i, j, color.NRGBA{uint8(int(v) / 256), uint8(int(v) % 256), uint8((v - math.Floor(v)) * 256), 255})
-			}
+	asked := 0
+	w := &worlds{cfg: bakeConf{Jobs: 1}, dir: t.TempDir(), who: peer, jobs: map[string]*bakeJob{}, asks: bakeAsks(),
+		shapes: profileAsksOf(), turns: make(chan struct{}, profileJobs), start: func(*bakeJob) {}}
+	w.profile = func(_ context.Context, points [][]float64) []float64 {
+		asked++
+		ele := make([]float64, len(points))
+		for i, p := range points {
+			ele[i] = math.Round((p[0]-52)*1e5) / 10
 		}
-		png.Encode(rw, im)
-	}))
-	defer src.Close()
-	dem := openTiles("heights", src.URL+"/{z}/{x}/{y}.png", "", t.TempDir(), 16, 10, 15, peer)
-	dem.free = true
-	w := &worlds{cfg: bakeConf{Jobs: 1}, dir: t.TempDir(), who: peer, jobs: map[string]*bakeJob{}, asks: bakeAsks(), dem: dem, start: func(*bakeJob) {}}
+		return ele
+	}
 	mux := http.NewServeMux()
 	w.routes(mux)
-	post := func(points string) (int, posted) {
-		r := httptest.NewRequest("POST", "/api/worlds", strings.NewReader(`{"points":`+points+`}`))
-		r.RemoteAddr = "192.0.2.1:1234"
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, r)
-		var out posted
-		json.Unmarshal(rec.Body.Bytes(), &out)
-		return rec.Code, out
+	code, got := postRoute(mux, "192.0.2.1", `[[52,5.9],[52.0001,5.90002],[52.0002,5.9]]`)
+	if code != 200 || fmt.Sprint(got.Ele) != "[0 1 2]" {
+		t.Fatalf("%d %+v: not the profile's heights", code, got)
 	}
-	points := [][]float64{{52, 5.9}, {52.0001, 5.90002}, {52.0002, 8461.0*360/16384 - 180}}
-	b, _ := json.Marshal(points)
-	code, got := post(string(b))
-	if code != 200 || len(got.Ele) != len(points) {
-		t.Fatalf("%d %+v: no heights", code, got)
+	w.mu.Lock()
+	if baked := w.jobs[got.Key].points; fmt.Sprint(baked) != "[[52 5.9 0] [52.0001 5.90002 1] [52.0002 5.9 2]]" {
+		t.Errorf("to the bake: %v", baked)
 	}
-	for i, p := range points {
-		side, lat := float64(256<<14), p[0]*math.Pi/180
-		want := height((p[1]+180)/360*side-0.5, (1-math.Asinh(math.Tan(lat))/math.Pi)/2*side-0.5)
-		if math.Abs(got.Ele[i]-want) > 0.06 {
-			t.Errorf("point %d: %.2f m, want %.2f", i, got.Ele[i], want)
-		}
-		w.mu.Lock()
-		if baked := w.jobs[got.Key].points[i]; len(baked) != 3 || baked[2] != got.Ele[i] {
-			t.Errorf("point %d to the bake: %v", i, baked)
-		}
-		w.mu.Unlock()
+	w.mu.Unlock()
+	if _, with := postRoute(mux, "192.0.2.1", `[[52,5.9,7],[52.001,5.9,8]]`); with.Ele != nil || asked != 1 {
+		t.Errorf("a route with heights: %v, %d profiles", with.Ele, asked)
 	}
-	if _, with := post(`[[52,5.9,7],[52.001,5.9,8]]`); with.Ele != nil {
-		t.Errorf("a route with heights: %v", with.Ele)
-	}
-	post(`[[52,5.8],[52.001,5.8]]`)
-	if code, no := post(`[[52,5.7],[52.001,5.7]]`); code != http.StatusTooManyRequests || no.State != "refused" || len(no.Ele) != 2 {
+	postRoute(mux, "192.0.2.1", `[[52,5.8],[52.001,5.8]]`)
+	if code, no := postRoute(mux, "192.0.2.1", `[[52,5.7],[52.001,5.7]]`); code != http.StatusTooManyRequests || no.State != "refused" || len(no.Ele) != 2 {
 		t.Errorf("refused: %d %+v", code, no)
 	}
+}
+
+// The limits of the profiles, without Node: two at once, a third waits its
+// turn and, without one within profileWait, goes without heights; an
+// address asks one at a time, and six, then none for a while, while
+// another address still may.
+func TestWorldProfileLimits(t *testing.T) {
+	defer func(d time.Duration) { profileWait = d }(profileWait)
+	profileWait = 300 * time.Millisecond
+	gate := make(chan struct{})
+	var in, most atomic.Int32
+	w := &worlds{cfg: bakeConf{Jobs: 1}, dir: t.TempDir(), who: peer, jobs: map[string]*bakeJob{}, asks: bakeAsks(),
+		shapes: profileAsksOf(), turns: make(chan struct{}, profileJobs), start: func(*bakeJob) {}}
+	w.profile = func(_ context.Context, points [][]float64) []float64 {
+		n := in.Add(1)
+		defer in.Add(-1)
+		for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
+		}
+		<-gate
+		return make([]float64, len(points))
+	}
+	mux := http.NewServeMux()
+	w.routes(mux)
+	route := func(k int) string { return fmt.Sprintf(`[[52,5],[52.01,5.%03d]]`, k) }
+	got := make(chan string, 3)
+	for k := range 3 {
+		go func() {
+			_, p := postRoute(mux, fmt.Sprintf("198.51.100.%d", k), route(k))
+			got <- fmt.Sprint(len(p.Ele))
+		}()
+		for t0 := time.Now(); k < 2 && in.Load() <= int32(k) && time.Since(t0) < time.Second; {
+			time.Sleep(time.Millisecond)
+		}
+	}
+	if first := <-got; first != "0" || in.Load() != 2 {
+		t.Errorf("the third: %s heights, %d profiles under way", first, in.Load())
+	}
+	// One address, one at a time: the second while its first is under way goes without.
+	if _, p := postRoute(mux, "198.51.100.0", route(10)); p.Ele != nil {
+		t.Errorf("a second at once of one address: %v", p.Ele)
+	}
+	close(gate)
+	if a, b := <-got, <-got; a != "2" || b != "2" || most.Load() != 2 {
+		t.Errorf("the two: %s and %s heights, %d at once", a, b, most.Load())
+	}
+	// 198.51.100.0 asked one; five more, then none.
+	n := 0
+	for k := 20; k < 27; k++ {
+		if _, p := postRoute(mux, "198.51.100.0", route(k)); p.Ele != nil {
+			n++
+		}
+	}
+	if _, p := postRoute(mux, "203.0.113.5", route(30)); n != 5 || p.Ele == nil {
+		t.Errorf("one address had %d more, another %v", n, p.Ele)
+	}
+}
+
+// The runner's profile, with a shell in Node's place: the last heights it
+// gives of the right length, those of its first line when it fails after
+// it or is stopped at profileWait, none when it gives none. It gets the
+// points on its stdin.
+func TestWorldProfileRunner(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	dir := t.TempDir()
+	node, runner := filepath.Join(dir, "node"), filepath.Join(dir, "bake.mjs")
+	os.WriteFile(node, []byte("#!"+sh+"\nshift\nexec "+sh+" \"$@\"\n"), 0o755) // as Node, but the heap's flag left out
+	w := &worlds{cfg: bakeConf{Node: node}, runner: runner, base: "http://127.0.0.1:1", chunks: dir}
+	points := [][]float64{{52, 5}, {52.01, 5}}
+	const read = `grep -q '"points":\[\[52,5\],\[52.01,5\]\]' || exit 3` + "\n"
+	for _, c := range []struct{ script, want string }{
+		{read + `echo '{"ele":[1,2]}'; echo '{"ele":[1.5,2.5],"done":true,"bridges":1}'`, "[1.5 2.5]"},
+		{read + `echo '{"ele":[1,2]}'; echo 'no Overture' >&2; exit 1`, "[1 2]"},
+		{read + `echo '{"ele":[1,2]}'; exec sleep 10`, "[1 2]"},
+		{read + `echo '{"ele":[1,2,3]}'; exit 1`, "[]"},
+		{`exit 1`, "[]"},
+	} {
+		os.WriteFile(runner, []byte(c.script), 0o644)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		t0 := time.Now()
+		got := w.runProfile(ctx, points)
+		cancel()
+		if fmt.Sprint(got) != c.want || time.Since(t0) > 2*time.Second {
+			t.Errorf("%q: %v in %s, want %s", c.script, got, time.Since(t0), c.want)
+		}
+	}
+}
+
+// postRoute posts the points from an address: the status and the answer.
+func postRoute(mux *http.ServeMux, from, points string) (int, posted) {
+	r := httptest.NewRequest("POST", "/api/worlds", strings.NewReader(`{"points":`+points+`}`))
+	r.RemoteAddr = from + ":1234"
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, r)
+	var out posted
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	return rec.Code, out
 }
 
 // While a bake runs, its status lists all the pieces it will bake, those

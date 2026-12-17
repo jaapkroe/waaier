@@ -86,9 +86,11 @@ export function withHeights(r, ele, { smooth = 120 } = {}) {
   return finish({ ...r, flat: false, ele: box(box(ele, half, r.loop), half, r.loop) });
 }
 
-// The route r with a height map's heights, one a point. They are the
-// ground's: a dike crossed, the water under a bridge, a cutting would count
-// as climbing. The median over MAP_MEDIAN m takes out what is narrower than
+// The route r with the server's heights for a file without them, one a
+// point: the height map's, straight over the bridges and through the
+// tunnels the route rides (profile.js). What is left of the ground, a dike
+// crossed, a cutting, a bridge the map does not have, would count as
+// climbing: the median over MAP_MEDIAN m takes out what is narrower than
 // half of it and leaves a climb as it is; then they are smoothed as a
 // file's (docs/world3d.md, "Worlds from the server").
 export const MAP_MEDIAN = 400;
