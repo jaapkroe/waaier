@@ -276,6 +276,20 @@ export const LANDS = {
 };
 for (const k in LANDS) LANDS[k] = { ...LAND, ...LANDS[k] };
 
+// The region of a world baked on the device (bake.js, a prototype), from
+// its country and its route's highest point: the region routes/pack.py's
+// PLACES gives a route of that country by hand, the second from MOUNTAIN m
+// up (the Alps' and Tyrol's passes and Schauinsland lie above it, the Ballon
+// d'Alsace and Lavaux below). A country not here: the Netherlands'.
+export const MOUNTAIN = 1200;
+const STYLES = { NL: 'nl', BE: 'flemish', LU: 'meuse', FR: ['vosges', 'alps'], CH: ['vosges', 'tyrol'], DE: ['mosel', 'tyrol'], AT: 'tyrol',
+  SI: 'tyrol', IT: ['med', 'tyrol'], ES: 'med', CO: 'andes', BR: 'rio', ZA: 'cape', RW: 'rwanda', JP: 'japan', AU: 'dry', NZ: 'otago',
+  US: 'california', CA: 'america' };
+export function styleOf(land, top) {
+  const s = [STYLES[land] ?? 'nl'].flat();
+  return s[top >= MOUNTAIN && s.length > 1 ? 1 : 0];
+}
+
 // The region of a style, the rules of a country: the Netherlands' where
 // it is not known.
 export const region = style => REGIONS[style] || REGIONS.nl;
