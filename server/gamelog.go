@@ -3,8 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"log"
 	"math"
+	"mime"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -222,17 +226,6 @@ type logSeat struct {
 	At     time.Time `json:"at"`
 	Hand   int       `json:"hand"`
 	Player logPlayer `json:"player"`
-}
-
-// logStop: a rider stopped and saved their ride while the others rode on;
-// m is how far they rode.
-type logStop struct {
-	T     string    `json:"t"` // "stop"
-	Match string    `json:"match"`
-	At    time.Time `json:"at"`
-	Seat  int       `json:"seat"`
-	Name  string    `json:"name"`
-	M     int       `json:"m"`
 }
 
 // logEnd: the ride is over, stopped for everyone or by the last rider.
@@ -547,25 +540,41 @@ func (r *room) toMuch(what string) {
 	}
 }
 
-// opts is the plan in short: a ride or a workout, which route and which
-// workout, equal effort, kept together.
+// opts is the plan in short, and the room this one rides along with (its
+// code), if any.
 func (r *room) opts() map[string]any {
-	var p struct {
-		Mode     string `json:"mode"`
-		Route    any    `json:"route"`
-		Even     *bool  `json:"even"`
-		Together *bool  `json:"together"`
-		Workout  *struct {
-			Name string `json:"name"`
-		} `json:"workout"`
-	}
+	var p planShort
 	json.Unmarshal(r.plan, &p)
+	o := p.opts(r.hub)
+	if l := r.lead.Load(); l != nil {
+		o["follows"] = l.code
+	}
+	return o
+}
+
+// planShort is what the game log keeps of a plan: a ride or a workout,
+// which route and which workout, equal effort, kept together.
+type planShort struct {
+	Mode     string `json:"mode"`
+	Route    any    `json:"route"`
+	Even     *bool  `json:"even"`
+	Together *bool  `json:"together"`
+	Workout  *struct {
+		Name string `json:"name"`
+	} `json:"workout"`
+}
+
+// opts: the plan as a record's opts, with the route's name beside its id.
+func (p planShort) opts(h *hub) map[string]any {
 	o := map[string]any{}
 	if p.Mode != "" {
 		o["mode"] = cut(p.Mode, 40)
 	}
 	if s, ok := p.Route.(string); ok && s != "" {
 		o["route"] = cut(s, 60)
+		if n := h.nameOf(s); n != "" {
+			o["routeName"] = n
+		}
 	}
 	if p.Even != nil {
 		o["even"] = *p.Even
@@ -589,4 +598,99 @@ func cut(s string, n int) string {
 		s = s[:len(s)-1]
 	}
 	return s
+}
+
+// The names the app shows for the two routes that are none of ours: the
+// open road, and one's own GPX file, whose own name the log never keeps.
+var routeLabels = map[string]string{"open": "Open weg", "gpx": "Eigen route"}
+
+// nameOf: the name of a route as the app shows it: one of ours by its name
+// in routes.json, the other two by routeLabels; "" for an id not known.
+func (h *hub) nameOf(id string) string {
+	if n, ok := routeLabels[id]; ok {
+		return n
+	}
+	if h.titles == nil {
+		return ""
+	}
+	return h.titles()[id]
+}
+
+// ourRoutes: the names of our routes by id, from the app's routes.json; none
+// when it is not there.
+func ourRoutes(web fs.FS) map[string]string {
+	var list []struct{ ID, Name string }
+	b, _ := fs.ReadFile(web, "routes.json")
+	json.Unmarshal(b, &list)
+	out := make(map[string]string, len(list))
+	for _, r := range list {
+		out[r.ID] = cut(r.Name, 60)
+	}
+	return out
+}
+
+// ---- a ride alone -------------------------------------------------------------
+
+// soloRide is what the app sends of a ride alone it kept: the name the
+// rider goes by, the plan in short, and how long ago it started (secs) and
+// how far it went (m). Nothing else is taken: a body with another field is
+// refused.
+type soloRide struct {
+	Name string    `json:"name"`
+	Plan planShort `json:"plan"`
+	Secs float64   `json:"secs"`
+	M    float64   `json:"m"`
+}
+
+// A body of a ride alone holds at most maxSolo bytes and comes in soloIn.
+// An address sends matchBurst of them at once, then one each matchEvery, as
+// a room starts rides (limit); the match goes back at most soloFor.
+const (
+	maxSolo = 1 << 10
+	soloIn  = 10 * time.Second
+	soloFor = 24 * time.Hour
+)
+
+// logSolo is POST /api/solo: a ride alone that the app kept, written as a
+// match of one seat, from secs ago, and its end now. Without a game log it
+// writes nothing.
+func (h *hub) logSolo(lim *limit) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if h.games == nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		ip := netOf(h.clientIP(r), 32, 64)
+		done := lim.let(w, ip)
+		if done == nil {
+			return
+		}
+		defer done()
+		// JSON only: another site's page cannot send it without asking first.
+		if t, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); t != "application/json" {
+			http.Error(w, "json only", http.StatusUnsupportedMediaType)
+			return
+		}
+		http.NewResponseController(w).SetReadDeadline(time.Now().Add(soloIn))
+		var x soloRide
+		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxSolo))
+		d.DisallowUnknownFields()
+		if err := d.Decode(&x); err != nil || x.Secs < 0 || x.M < 0 || x.M >= 1e7 {
+			code := http.StatusBadRequest
+			if big := (*http.MaxBytesError)(nil); errors.As(err, &big) {
+				code = http.StatusRequestEntityTooLarge
+			}
+			http.Error(w, "no ride", code)
+			return
+		}
+		p := profile{Name: x.Name}
+		p.clean()
+		now := time.Now().UTC()
+		match := randomHex(8)
+		h.games.write(logMatch{T: "match", Match: match, At: now.Add(-time.Duration(min(x.Secs, soloFor.Seconds()) * float64(time.Second))),
+			Version: version, Room: "", Game: "waaier", Opts: x.Plan.opts(h),
+			Players: []logPlayer{{Seat: 0, Name: p.Name, IP: ip, Device: deviceOf(r.UserAgent())}}})
+		h.games.write(logEnd{T: "end", Match: match, At: now, Total: []int{int(math.Round(x.M))}, Winner: 0})
+		w.WriteHeader(http.StatusNoContent)
+	}
 }

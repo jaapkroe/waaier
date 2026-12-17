@@ -1,8 +1,9 @@
 // Waaier's server: the web app, the rooms people ride in, rides passed on
 // to Strava, Endurain and intervals.icu with each rider's own keys, and the
 // tiles of the map under a ride. Rooms live in memory; there are no
-// accounts. With -games, the rides of groups go into a game log; without
-// it nothing of a ride is kept. docs/server.md has the protocol and the log.
+// accounts. With -games, the rides of groups, and those alone that the app
+// keeps, go into a game log; without it nothing of a ride is kept.
+// docs/server.md has the protocol and the log.
 package main
 
 import (
@@ -18,6 +19,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -48,7 +50,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8111", "address to listen on")
 	dir := flag.String("web", "", "serve the app from this folder instead of the one built in")
 	health := flag.Bool("healthcheck", false, "ask the running server whether it is well")
-	games := flag.String("games", "", "write the game log, of the rides of groups, into this folder")
+	games := flag.String("games", "", "write the game log, of the rides in groups and alone, into this folder")
 	flag.Parse()
 	if *health {
 		_, port, _ := strings.Cut(*addr, ":")
@@ -297,6 +299,10 @@ func routes(h *hub, web fs.FS) http.Handler {
 	})
 	// The open rides, for everyone's home screen.
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })
+	// A ride alone, for the game log; the names of our routes, for its records.
+	h.titles = sync.OnceValue(func() map[string]string { return ourRoutes(web) })
+	solos := &limit{burst: matchBurst, every: matchEvery, busy: 16, busyIP: 2}
+	mux.HandleFunc("POST /api/solo", h.logSolo(solos))
 	up := newGate(h.clientIP) // the uploads of all three, counted together
 	st := newStrava()
 	st.up, st.who, st.ask, st.sent = up, h.clientIP, relayLimit(), relayLimit()
@@ -305,7 +311,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 	en.routes(mux)
 	iv := &intervals{base: "https://intervals.icu", up: up, who: h.clientIP, ask: relayLimit()}
 	iv.routes(mux)
-	h.also = append(h.also, en.tidy, st.ask.tidy, st.sent.tidy, iv.ask.tidy, func(time.Time) { st.tidy() }) // the allowances of the relays, and what Strava was sent
+	h.also = append(h.also, solos.tidy, en.tidy, st.ask.tidy, st.sent.tidy, iv.ask.tidy, func(time.Time) { st.tidy() }) // the allowances of the relays and of rides alone, and what Strava was sent
 	if tl != nil {
 		tl.routes(mux)
 		h.also = append(h.also, tl.tidy)

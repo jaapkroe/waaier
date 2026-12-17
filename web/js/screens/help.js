@@ -87,10 +87,10 @@ function where(app) {
       'Your rides and settings are only on this device. A group lives only in the server’s memory.'),
     // The game log (server -games): what the server keeps, or that it keeps nothing.
     app.config.games
-      ? T('Van elke groepsrit houdt deze server twaalf maanden bij wie meereed en hoe ver: je naam, je IP-adres en je browser. '
-        + 'Niet wie alleen kijkt of coacht, en geen rit alleen.',
-      'Of each group ride this server keeps for twelve months who rode and how far: your name, your IP address and your browser. '
-        + 'Not who only watches or coaches, and no ride alone.')
+      ? T('Van elke groepsrit, en van elke rit alleen die je bewaart, houdt deze server twaalf maanden bij wie reed, welke route en hoe ver: '
+        + 'je naam, je IP-adres en je browser. Niet wie alleen kijkt of coacht.',
+      'Of each group ride, and of each ride alone that you keep, this server keeps for twelve months who rode, which route and how far: '
+        + 'your name, your IP address and your browser. Not who only watches or coaches.')
       : T('Deze server bewaart niets van je ritten, ook niet van een groepsrit.', 'This server keeps nothing of your rides, not of a group ride either.'),
     T('Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. '
       + 'Je gewicht en leeftijd niet. Een geschatte FTP is afgerond op 25 W, en een geschatte maximale hartslag krijgt de groep niet: ze komen uit je gewicht en je leeftijd. '

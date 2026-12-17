@@ -1,7 +1,8 @@
 # The server
 
 One Go binary with the web app inside. Rooms live in memory and there are no
-accounts; with `-games` the rides of groups go into a [game log](#game-log).
+accounts; with `-games` the rides of groups, and those alone that the app
+keeps, go into a [game log](#game-log).
 JSON over a websocket at `/ws`, `t` says what a message is.
 
 | From the phone | |
@@ -681,7 +682,8 @@ offers no app, and what to do instead.
 -healthcheck`); `GET /api/config` says what the app may use: `photos`,
 `mapillary` (the token, when photos are on), `google`, `stun`, `ios`,
 `version`, `riders`, `watchers`, `open`, `games`, `tiles` and `worlds`;
-`GET /api/open`, the open rides; `GET /api/tiles/{z}/{x}/{y}.png`; the
+`GET /api/open`, the open rides; `POST /api/solo`, a ride alone for the
+game log; `GET /api/tiles/{z}/{x}/{y}.png`; the
 worlds of riders' own routes, `POST /api/worlds`, `GET /api/worlds/{key}`
 and `GET /api/worlds/{key}/{i}.bin`, and for their bake alone
 `GET /api/overture/plan` and `GET /api/dem/{z}/{x}/{y}.png`.
@@ -710,17 +712,16 @@ is.
 ## Game log
 
 With `-games DIR` (the podman unit sets it: the volume `waaier-games`,
-mounted at `/data`), the server writes the rides of groups: one JSON line
-per event, appended to `games-YYYY-MM.jsonl` (UTC month) by one writer
-behind a queue of 4096 lines (a full queue drops a line and says so in the
-server's log). A month file holds at most 64 MiB, some 6000 rides of 24
+mounted at `/data`), the server writes the rides of groups, and each ride
+alone that the app keeps: one JSON line per event, appended to
+`games-YYYY-MM.jsonl` (UTC month) by one writer behind a queue of 4096
+lines (a full queue drops a line and says so in the server's log). A month file holds at most 64 MiB, some 6000 rides of 24
 riders: past it, that month's lines are dropped, and the server's log says
 so once. It keeps 12 months:
 older month files go when the server starts and every hour, so the log
 stays under 800 MB, whoever rides how often.
-Without `-games` nothing of the sort is written anywhere. A ride alone never
-reaches the server, and is in no log. `GET /api/config` says whether there
-is one (`games`), and the help says so to each rider.
+Without `-games` nothing of the sort is written anywhere. `GET /api/config`
+says whether there is one (`games`), and the help says so to each rider.
 
 Of each who rides it keeps the name they ride under, their address as the
 limits count it (from a trusted proxy, see "Whose address"; an IPv6 address
@@ -741,15 +742,36 @@ not in the log), and 24 riders who come in late, then 24 an hour (past it,
 one who comes in has no seat). The server's log says so once a room. A
 ride stopped in its countdown counts for none of this.
 
+**A ride alone** reaches the server once, at its end, and only when the
+server keeps a log (`games`) and the app keeps the ride (not one deleted,
+nor one too short to keep): one `POST /api/solo`,
+`{name, plan: {mode, route, even, together, workout: {name}}, secs, m}`,
+the name the rider goes by, the plan in short, how many seconds ago the
+ride started and how many metres it went. The server takes the address and
+browser from the request, as for a group, and writes a `match` of one seat
+at its own time less `secs` (a day at most), and its `end` at once. A body
+that is not `application/json` is refused (415), as is one past 1 KiB
+(413), one with any other field, a time or distance below 0, or 10 000 km
+or more (400). An
+address (an IPv6 /64) sends 6 at once, then one each 10 minutes, an IPv6
+/56 twice that, and 2 at once of one /56; past it, a 429 with
+`Retry-After`. Without `-games` the server answers the same and writes
+nothing. The app sends it once: offline, the ride is in no log.
+
 Records, each starting with `t`, the `match` id (16 hex digits) and `at`
 (UTC), in that order:
 
 - `match`: the ride's countdown is over (who leads without a trainer has
   turned to watching by then; who leads with one still connecting or
-  asleep rides, and is a player). `version`, `room` (the code), `game`
-  `waaier`, `opts` (the plan in short: `mode`, `route`, `even`, `together`,
-  the name of the `workout`), and `players`: `{seat, name, ip, device}` for
-  each who rides then.
+  asleep rides, and is a player). `version`, `room` (the code; `""` for a
+  ride alone), `game` `waaier`, `opts` (the plan in short: `mode`, `route`,
+  `routeName`, `even`, `together`, the name of the `workout`, and
+  `follows`), and `players`: `{seat, name, ip, device}` for each who rides
+  then; of a ride alone the one rider, seat 0. `route` is the route's id,
+  `open` for the open road and `gpx` for one's own file; `routeName` its
+  name as the app shows it: one of ours by its name in `routes.json`, the
+  other two as `Open weg` and `Eigen route`, never the file's own name.
+  `follows` is the code of the room a group rides along with.
 - `seat`: someone rides who had no seat in this ride yet: they came in, or
   stopped watching (`hand` 0, `player`).
 - `end`: the ride is over: stopped for everyone, the last who rode left, or
@@ -757,6 +779,13 @@ Records, each starting with `t`, the `match` id (16 hex digits) and `at`
   time: a phone that keeps saying the same place stands still. `total` is how far each seat rode, in metres,
   in every place it rode in. `winner`: in a race the seat first over the
   line (its `time fin`), else the seat that rode furthest; -1 when more did.
+  A ride alone has `total` `[m]` and `winner` 0: a match of one seat has
+  no winner to speak of, and a reader takes it as none.
 - `close`: the room went, or the ride ended, with nobody having ridden,
   that is moved from where they first were (`reason` `leeg`). A ride
   stopped in its countdown is in no log.
+
+No record holds anything of the body or of how hard one rode: no heart
+rate, power, speed, cadence, weight, age, FTP or target in watts. The
+format only grows: a field or record may be added, but none is renamed,
+removed or changes its meaning.

@@ -439,6 +439,17 @@ export class Session {
     }
     return ride;
   }
+
+  // A ride alone that was kept, to the game log of a server that keeps one
+  // (docs/server.md, "Game log"): the name I go by, the plan in short, how
+  // long ago it started and how far it went; nothing of power, heart or
+  // body. Sent once: offline, it is not in the log.
+  logSolo(ride) {
+    const { mode, route, even, together } = this.plan;
+    const plan = { mode, route, even, together, ...(this.workout ? { workout: { name: this.workout.name } } : {}) };
+    const body = { name: me.name, plan, secs: Math.round(this.since), m: Math.round(ride.stats.dist) };
+    fetch('/api/solo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
+  }
 }
 
 const round = (x, n) => Math.round(x * 10 ** n) / 10 ** n;

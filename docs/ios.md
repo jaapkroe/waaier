@@ -171,8 +171,8 @@ takes one of its builds. What to do, once:
   `-games` keeps nothing and has no access log, so then *Data Not
   Collected* fits. What you add is yours to weigh against Apple's
   definitions: the game log (`-games`, on in the podman unit: of each who
-  rides in a group the name, IP address and browser and how far, twelve
-  months), a reverse proxy that keeps IP addresses, your TURN server, what
+  rides, in a group or alone, the name, IP address and browser, the route
+  and how far, twelve months), a reverse proxy that keeps IP addresses, your TURN server, what
   you switch on (street photos, Google), and Strava, intervals.icu and
   Endurain, which each rider links, through every server.
 - [ ] **Export compliance** is answered: `ITSAppUsesNonExemptEncryption` is

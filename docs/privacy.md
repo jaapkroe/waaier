@@ -23,8 +23,9 @@ minuten, een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook
 alleen in zijn geheugen, per IP-adres de verbindingen, de groepen die het
 opende en de ritten die het verstuurt, zolang die er zijn, verkeerde codes
 en vragen aan een Endurain 10 minuten lang, vragen aan Strava en
-intervals.icu 2 minuten lang, de kaartstukjes die het liet halen 6
-minuten lang, en de werelden die het liet maken een uur lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
+intervals.icu 2 minuten lang, de ritten alleen die het meldde een uur
+lang, de kaartstukjes die het liet halen 6 minuten lang, en de werelden
+die het liet maken een uur lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
 [zo lang] / bewaart niets.] Je browser stuurt een willekeurig nummer mee,
 zodat je bij terugkomst je plek en je rol (host, coach) terugkrijgt en wie
 uit de groep is gezet er niet meer in komt; de groep houdt het vast zolang
@@ -48,14 +49,22 @@ ziet de route, ook een eigen GPX-bestand; hun ritten bewaren de GPX van een
 ander wel zonder plaatsen en zonder zijn naam, zodat hij met hun rit nergens
 heen gaat.
 
-**Het spellog** [als deze server het bijhoudt; laat dit anders weg, en
-zeg dan bij De server dat hij niets anders dan kaartstukjes op schijf bewaart]. Van elke rit in een
-groep schrijft de server op wie meereed en hoe ver: je naam in de groep, je
-IP-adres (van een IPv6-adres het eerste deel, je /64), je browser (zijn
-User-Agent), het plan in het kort (rit of training, route, de naam van de
-training) en hoeveel meter je reed. Wie alleen meekijkt of coacht zonder
-fiets en een tweede scherm staan er niet in, een rit alleen ook niet. Het
-blijft twaalf maanden en gaat dan weg. [Naam] gebruikt het voor [een
+**Het spellog** [als deze server het bijhoudt, met `-games`; laat dit
+anders weg, en zeg dan bij De server dat hij niets anders dan kaartstukjes
+op schijf bewaart. Met `-games ""` houdt hij niets bij]. Van elke rit in
+een groep schrijft de server op wie meereed en hoe ver: je naam in de
+groep, je IP-adres (van een IPv6-adres het eerste deel, je /64), je browser
+(zijn User-Agent), het plan in het kort (rit of training, de route en haar
+naam, de naam van de training, met welke groep je groep meereed) en hoeveel
+meter je reed. Van een rit alleen stuurt de app aan het eind je naam, het
+plan in het kort, hoe lang geleden de rit begon en hoeveel meter je reed;
+de server zet dat erin, met je IP-adres en je browser. Een rit alleen die
+je verwijdert of die te kort is om te bewaren, gaat er niet heen. Van een
+eigen GPX-route staat er alleen dat het een eigen route is, niet zijn
+naam. Je hartslag, vermogen, snelheid, trapfrequentie, gewicht, leeftijd
+en FTP staan er nooit in. Wie alleen meekijkt of coacht zonder fiets en
+een tweede scherm staan er niet in. Het blijft twaalf maanden en gaat dan
+weg. [Naam] gebruikt het voor [een
 overzicht van de ritten en om misbruik te zien]. In de hulp van de app,
 onder Wat gaat waarheen, staat of deze server het bijhoudt.
 
@@ -163,9 +172,9 @@ only in its memory: an empty group closes after 15 minutes, a place is kept
 for 30 minutes. To limit abuse it counts, also only in its memory, per IP
 address the connections, the groups it opened and the rides it is sending,
 while they are there, wrong codes and requests to an Endurain for 10
-minutes, requests to Strava and intervals.icu for 2 minutes, the pieces
-of map it had fetched for 6 minutes, and the worlds it had made for an
-hour.
+minutes, requests to Strava and intervals.icu for 2 minutes, the rides
+alone it reported for an hour, the pieces of map it had fetched for 6
+minutes, and the worlds it had made for an hour.
 [Our reverse proxy keeps IP addresses and the addresses asked for [for how
 long] / keeps nothing.] Your browser sends a random number along, so that
 you get your place and your role (host, coach) back when you return, and who
@@ -189,14 +198,21 @@ sees the route, a GPX file of your own too; their rides keep another's GPX
 without its places and without its name, so that it goes nowhere with
 their ride.
 
-**The game log** [if this server keeps one; else leave this out, and say
-under The server that it writes nothing to disk but pieces of map]. Of each ride in a group
+**The game log** [if this server keeps one, with `-games`; else leave
+this out, and say under The server that it writes nothing to disk but
+pieces of map. With `-games ""` it keeps nothing]. Of each ride in a group
 the server writes down who rode and how far: your name in the group, your
 IP address (of an IPv6 address the first part, your /64), your browser (its
-User-Agent), the plan in short (a ride or a workout, the route, the
-workout's name) and how many metres you rode. Who only watches or coaches
-without a bike and a second screen are not in it, nor is a ride alone. It
-stays twelve months and then goes. [Name] uses it for [an overview of the
+User-Agent), the plan in short (a ride or a workout, the route and its
+name, the workout's name, which group your group rode along with) and how
+many metres you rode. Of a ride alone the app sends, at its end, your
+name, the plan in short, how long ago the ride started and how many metres
+you rode; the server writes that down, with your IP address and your
+browser. A ride alone that you delete, or that is too short to keep, does
+not go there. Of your own GPX route it says only that it is your own
+route, not its name. Your heart rate, power, speed, cadence, weight, age
+and FTP are never in it. Who only watches or coaches without a bike and a
+second screen are not in it. It stays twelve months and then goes. [Name] uses it for [an overview of the
 rides and to see abuse]. The app's help, under What goes where, says
 whether this server keeps one.
 
