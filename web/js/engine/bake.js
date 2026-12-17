@@ -15,8 +15,8 @@
 //     the country from Overture's divisions, the style from looks.js.
 //     A piece of a longer route also has origin, [lat0, lon0], the frame of
 //     all its pieces (the route's first point), and piece, { from, to, at },
-//     which its header keeps: the metres along the route it covers, and the
-//     number of its first point in the route (own's first).
+//     which its header keeps, with the margin: the metres along the route it
+//     covers, and the number of its first point in the route (own's first).
 //   sources: plan(type, box) → a Promise of the plan of GET
 //     /api/overture/plan (docs/server.md) of one of Overture's types (THEMES)
 //     for box ([w, s, e, n], degrees); bytes(file, start, length) → a
@@ -36,6 +36,7 @@ import { png } from './png.js';
 import { Lines, local, polygonal, area, areaOf, largest, centroid, inPolygon, polygonDist, rectangle, simplify, length, along, project, substring,
   fill } from './geom.js';
 import { styleOf } from './looks.js';
+import { TILE } from './scenery.js';
 
 const M = 111195.08; // m per degree of latitude, as route.js
 const RAD = Math.PI / 180;
@@ -47,6 +48,8 @@ const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, W
 const HOUSES = 450; // m from the route: buildings (a route's `houses` in a dense town)
 const THINGS = 300; // m: street furniture, fences, hedges, ditches, places
 const TALL = 1500; // m: what is seen from afar
+const LANDS = 25000; // m: how far from the box a place still says which country it is
+const FAR_GROUND = { n: 250, cell: 200 }; // the far ground: samples to a side, m apart (50 km)
 const ROADS = 600; // m: other roads and railways
 // At most so many of each in a world, the nearest the route kept: houses
 // (the buildings within `houses` m, before those of no house are left
@@ -115,8 +118,9 @@ export async function bake(route, options, sources, progress = () => {}) {
     ys[i] = xy[2 * i + 1] = (route.lat[i] - lat0) * M;
   }
   const lo = a => a.reduce((m, v) => Math.min(m, v), Infinity), hi = a => a.reduce((m, v) => Math.max(m, v), -Infinity);
-  // A piece's edges on the near ground's 10 m, as every piece's: where two meet their ground is the same.
-  const snap = o.origin ? 2 * CELL : CELL;
+  // A piece's edges on the app's tiles (scenery.js's TILE cells of 10 m), as every piece's: where two
+  // meet, their samples, coarse bands and tiles are the same, and so is their ground.
+  const snap = o.origin ? TILE * 2 * CELL : CELL;
   const x0 = Math.floor((lo(xs) - o.margin) / snap) * snap, x1 = Math.ceil((hi(xs) + o.margin) / snap) * snap;
   const y0 = Math.floor((lo(ys) - o.margin) / snap) * snap, y1 = Math.ceil((hi(ys) + o.margin) / snap) * snap;
   const W = Math.trunc((x1 - x0) / CELL), H = Math.trunc((y1 - y0) / CELL);
@@ -135,12 +139,12 @@ export async function bake(route, options, sources, progress = () => {}) {
   };
   const bytes = (file, start, len) => queue(() => counted(sources.bytes(file, start, len)));
   const dem = (z, x, y) => counted(sources.dem(z, x, y));
-  const inBox = b => b && b.xmin < e && b.xmax > w && b.ymin < n && b.ymax > s;
-  // The rows of a theme in the box, each with its geometry in metres (g),
-  // a row group at a time, the next ones fetched meanwhile.
-  async function* rows(type) {
+  // The rows of a theme in the box (or another), each with its geometry in
+  // metres (g), a row group at a time, the next ones fetched meanwhile.
+  async function* rows(type, [bw, bs, be, bn] = [w, s, e, n]) {
     tell(type);
-    const plan = await sources.plan(type, [w, s, e, n]);
+    const inBox = b => b && b.xmin < be && b.xmax > bw && b.ymin < bn && b.ymax > bs;
+    const plan = await sources.plan(type, [bw, bs, be, bn]);
     const groups = fromPlan(plan, bytes).flatMap(f => f.rowGroups.map((g, k) => [f, k, g.columns.reduce((a, c) => a + c.length, 0)]));
     if (!groups.length) return;
     const names = groups[0][0].schema.children.map(c => c.name), reading = [];
@@ -314,15 +318,17 @@ export async function bake(route, options, sources, progress = () => {}) {
 
   const { roads, rails, own } = await ways(rows, line, xs, ys, away, kept);
 
-  // Towns and villages, for the sign where the road comes in; and the
-  // country, where the most of the route's points have their nearest place.
-  const towns = [], lands = [];
-  for await (const row of rows('division')) {
+  // Towns and villages in the box, for the sign where the road comes in;
+  // and the country, where the most of the route's points have their
+  // nearest place within LANDS m (a stretch over a mountain has none).
+  const towns = [], lands = [], dy = LANDS / M, dx = LANDS / kx;
+  for await (const row of rows('division', [w - dx, s - dy, e + dx, n + dy])) {
     const g = row.g;
     if (g.type !== 'Point') continue;
     if (row.country) lands.push([g.points[0], g.points[1], row.country]);
     const name = row.names?.primary;
-    if (name && ['locality', 'neighborhood', 'macrohood'].includes(row.subtype)) {
+    if (name && ['locality', 'neighborhood', 'macrohood'].includes(row.subtype) && g.points[0] >= x0 && g.points[0] <= x1
+      && g.points[1] >= y0 && g.points[1] <= y1) {
       towns.push([r1(g.points[0]), r1(g.points[1]), cut(name, 40), row.subtype, row.class || '']);
     }
   }
@@ -336,10 +342,11 @@ export async function bake(route, options, sources, progress = () => {}) {
   let far = null;
   if (o.far) {
     tell('far');
-    const R = 25000, F = 250, step = (2 * R) / (F - 1), cx = (lo(xs) + hi(xs)) / 2, cy = (lo(ys) + hi(ys)) / 2;
-    const fx = Float64Array.from({ length: F }, (_, i) => (i === F - 1 ? R : -R + i * step) + cx);
-    const fy = Float64Array.from({ length: F }, (_, j) => (j === F - 1 ? -R : R - j * step) + cy);
-    far = { x0: fx[0], y1: fy[0], cell: fx[1] - fx[0], w: F, h: F,
+    // Round the middle of the route (of a piece, of its stretch), on the frame's lattice of its cell:
+    // so where the far grounds of two pieces overlap, their samples and heights are the same.
+    const F = FAR_GROUND.n, c = FAR_GROUND.cell, i0 = Math.round((lo(xs) + hi(xs)) / 2 / c) - F / 2, j0 = Math.round((lo(ys) + hi(ys)) / 2 / c) + F / 2;
+    const fx = Float64Array.from({ length: F }, (_, i) => (i0 + i) * c), fy = Float64Array.from({ length: F }, (_, j) => (j0 - j) * c);
+    far = { x0: fx[0], y1: fy[0], cell: c, w: F, h: F,
       data: await heights(Float64Array.from(fy, y => lat0 + y / M), Float64Array.from(fx, x => lon0 + x / kx), 10, dem, queue) };
   }
   tell('pack');
@@ -349,7 +356,7 @@ export async function bake(route, options, sources, progress = () => {}) {
     top = Math.max(top, grid[r * W + c]);
   }
   const world = { id: o.id ?? '', lat0, lon0, land, style: o.style ?? styleOf(land, top), fog: o.fog ?? (o.far ? 9000 : 3500), signs: o.signs ?? (o.far ? 'km' : ''),
-    x0, y1, W, H, dem: grid, cls, far, coarse: o.coarse, line, piece: o.piece ?? null, dropped,
+    x0, y1, W, H, dem: grid, cls, far, coarse: o.coarse, line, piece: o.piece ? { ...o.piece, margin: o.margin } : null, dropped,
     houses, trees: trees.list(), roads, own, parts, pois, points: points.list(), lines: lines.list(), streams: streams.list(), rails, towns };
   return gzip(pack(world));
 }
@@ -656,8 +663,9 @@ function steps(h, w, rows, base) {
 
 const floorMin = a => Math.floor(a.reduce((m, v) => Math.min(m, v), Infinity)) - 1;
 
-// Every k-th height (and the last), to k² dm above base, and straight between them (pack.py's coarse).
-function coarse(a, w, h, k, base) {
+// Every k-th height (and the last), to a multiple of k² dm, and straight between them (pack.py's
+// coarse, which counts from base: from 0 m every piece of a route keeps the same).
+function coarse(a, w, h, k) {
   const axis = n => {
     const keep = [];
     for (let i = 0; i < n; i += k) keep.push(i);
@@ -672,7 +680,7 @@ function coarse(a, w, h, k, base) {
   };
   const [jk, j0, fy] = axis(h), [ik, i0, fx] = axis(w), q = (k * k) / 10, sw = ik.length;
   const small = new Float64Array(jk.length * sw);
-  for (let j = 0; j < jk.length; j++) for (let i = 0; i < sw; i++) small[j * sw + i] = base + roundEven((a[jk[j] * w + ik[i]] - base) / q) * q;
+  for (let j = 0; j < jk.length; j++) for (let i = 0; i < sw; i++) small[j * sw + i] = roundEven(a[jk[j] * w + ik[i]] / q) * q;
   const out = new Float64Array(w * h);
   for (let j = 0; j < h; j++) {
     const v = fy[j], b = j0[j] * sw;
@@ -730,7 +738,6 @@ function pack(o) {
       near[j * w2 + i] = sum / 9;
     }
   }
-  const base = floorMin(near);
   let grid = cls;
   if (o.coarse) {
     // Away from the route only the heights the app draws there, and the classes by squares.
@@ -738,7 +745,7 @@ function pack(o) {
     const nb = bands(line, x0, y1, 2 * CELL, w2, h2, FAR.map(([f]) => (Math.trunc((2 * f) / (2 * CELL)) / 2) * 2 * CELL));
     const out = Float64Array.from(near);
     for (const [b, [, k]] of FAR.entries()) {
-      const c = coarse(near, w2, h2, k, base);
+      const c = coarse(near, w2, h2, k);
       for (let i = 0; i < out.length; i++) if (nb[i] > b) out[i] = c[i];
     }
     near.set(out);
@@ -750,6 +757,7 @@ function pack(o) {
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (cb[j * W + i] > b) grid[j * W + i] = cls[at(j, H) * W + at(i, W)];
     }
   }
+  const base = floorMin(near);
   const grids = [['near', new Uint8Array(steps(near, w2, h2, base).buffer)], ['cls', grid]];
   const head = {
     v: 1, id: o.id, lat0: o.lat0, lon0: o.lon0, land: o.land || '', style: o.style, fog: o.fog, signs: o.signs,

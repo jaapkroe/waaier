@@ -15,7 +15,7 @@ import { DETAIL, Pen, along, house, lamp, part, thing } from './things.js';
 
 const M = 111195.08;  // m to a degree of latitude, as the bake has it
 export const EX = 1.25; // heights are drawn this much bigger: slopes look flat on a screen
-const TILE = 16;      // cells of the height grid to a tile's side
+export const TILE = 16; // cells of the height grid to a tile's side
 const BLOCK = 8;      // tiles to a block's side: what is left out, or drawn, at once
 const FAR_BLOCK = 6400; // m: the far ground's blocks
 const ROAD_STEP = 2.5;  // m between the road's cross-sections
@@ -809,11 +809,14 @@ export const STAGES = [['water', 0.28], ['land', 0.25], ['ground', 0.08], ['road
 // light, the season's ground and leaves, snow from its line up, a wet road.
 // span: [from, to] m along the route, for a piece of a long route's world
 // (nearestD): it draws our road from `from` to `to` and what lies nearest
-// that stretch of it; its world.own begins at `from`.
-export function build(world, route, { detail = 1, step, sky, span } = {}) {
+// that stretch of it; its world.own begins at `from`. held: the spans of
+// the pieces drawn with it, its own and its neighbours': its far ground
+// lies under their near ground (docs/world3d.md, "A world in pieces").
+export function build(world, route, { detail = 1, step, sky, span, held = span && [span] } = {}) {
   const t0 = Date.now();
   const [s0, s1] = span || [0, Infinity];
-  const ours = d => d >= s0 && (d < s1 || s1 >= route.total);
+  const within = (d, [a, b]) => d >= a && (d < b || b >= route.total);
+  const ours = d => within(d, [s0, s1]);
   const nearest = span && nearestD(route, world.lat0, world.lon0);
   const mine = nearest ? (x, y) => ours(nearest(x, y)) : () => true;
   if (span && world.own && world.own.length !== route.n) {
@@ -998,9 +1001,11 @@ export function build(world, route, { detail = 1, step, sky, span } = {}) {
   // metres over a stretch (a map of 10 m to 30 m on a steep face; a route's
   // heights from elsewhere): the land round the road is moved to the road's
   // height, smoothly, and less and less up to 300 m from it. On a grid of
-  // 50 m, from the difference every 25 m of road, each weighed by how near.
+  // 50 m of the frame (so the same in every piece of a world), from the
+  // difference every 25 m of road, each weighed by how near.
   const shift = (() => {
-    const C = 50, cw = Math.ceil((near.w * near.cell) / C) + 1, ch = Math.ceil((near.h * near.cell) / C) + 1;
+    const C = 50, sx = Math.floor(near.x0 / C) * C, sy = Math.ceil(near.y1 / C) * C;
+    const cw = Math.ceil((near.x0 + near.w * near.cell - sx) / C) + 1, ch = Math.ceil((sy - near.y1 + near.h * near.cell) / C) + 1;
     const B = 300, bins = new Map();
     // Not from a bridge, nor from its ramps (within 150 m): their height is
     // the bridge's, not the land's.
@@ -1012,7 +1017,7 @@ export function build(world, route, { detail = 1, step, sky, span } = {}) {
     }
     const out = new Float32Array(cw * ch);
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
-      const x = near.x0 + i * C, y = near.y1 - j * C, bx = Math.floor(x / B), by = Math.floor(y / B);
+      const x = sx + i * C, y = sy - j * C, bx = Math.floor(x / B), by = Math.floor(y / B);
       let sw = 0, so = 0, dmin = Infinity;
       for (let a = bx - 1; a <= bx + 1; a++) for (let b = by - 1; b <= by + 1; b++) for (const [px, py, o] of bins.get(`${a},${b}`) || []) {
         const q = (px - x) ** 2 + (py - y) ** 2;
@@ -1023,7 +1028,7 @@ export function build(world, route, { detail = 1, step, sky, span } = {}) {
       }
       out[j * cw + i] = sw > 0 ? (so / sw) * smooth(300, 100, Math.sqrt(dmin)) : 0;
     }
-    return new Grid({ x0: near.x0 - C / 2, y1: near.y1 + C / 2, cell: C, w: cw, h: ch }, out);
+    return new Grid({ x0: sx - C / 2, y1: sy + C / 2, cell: C, w: cw, h: ch }, out);
   })();
   const land = new Float32Array(N), ground = new Float32Array(N);
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
@@ -1075,6 +1080,9 @@ export function build(world, route, { detail = 1, step, sky, span } = {}) {
       reach[k] = v;
     }
   }
+  // Of a piece with far ground, the near ground reaches its margin from the
+  // route, and the far ground lies beyond (and under) it.
+  const edge = (nearest && far && world.piece?.margin) || Infinity;
   const far2 = (x, y) => {
     const i = Math.floor((x - near.x0) / near.cell), j = Math.floor((near.y1 - y) / near.cell);
     return i < 0 || j < 0 || i >= near.w || j >= near.h ? 1e9 : reach[j * near.w + i];
@@ -1136,7 +1144,7 @@ export function build(world, route, { detail = 1, step, sky, span } = {}) {
     const is = run(ti * TILE, Math.min(near.w - 1, (ti + 1) * TILE)), js = run(tj * TILE, Math.min(near.h - 1, (tj + 1) * TILE));
     // A piece's own: each square with a corner of its own, so its edge
     // overlaps the next piece's a little, with no gap between.
-    const own = nearest && js.map(j => is.map(i => mine(near.x(i), near.y(j))));
+    const own = nearest && js.map(j => is.map(i => mine(near.x(i), near.y(j)) && reach[j * near.w + i] <= edge));
     if (own && !own.some(r => r.includes(true))) continue;
     const ours4 = (r, q) => !own || own[r][q] || own[r][q + 1] || own[r + 1][q + 1] || own[r + 1][q];
     const b = blockAt(near.x(ti * TILE + TILE / 2), near.y(tj * TILE + TILE / 2));
@@ -1174,23 +1182,28 @@ export function build(world, route, { detail = 1, step, sky, span } = {}) {
   }
 
   // ---------- the far ground, round it all ----------
+  // Under the near ground it keeps out of its way, 25 m lower, but for the
+  // last 100 m of it. Of one world under all its near grid, and left out
+  // where it lies wholly under it. Of a piece under the near ground of the
+  // pieces drawn with it (held), and all of it there: the ride draws the far
+  // ground of the piece under the rider alone (view/world3d.js), and a
+  // neighbour may not be built yet.
   if (far) {
     const shrink = 100;
     const inNear = (x, y) => x > near.x0 + shrink && x < near.x0 + near.w * near.cell - shrink && y < near.y1 - shrink && y > near.y1 - near.h * near.cell + shrink;
     const fz = (i, j) => far.data[Math.min(far.h - 1, Math.max(0, j)) * far.w + Math.min(far.w - 1, Math.max(0, i))];
-    // Of a piece's, the squares with a corner of its own.
-    const owned = nearest && new Int8Array(far.w * far.h).fill(-1);
-    const own = (i, j) => (owned[j * far.w + i] < 0 ? (owned[j * far.w + i] = mine(far.x(i), far.y(j)) ? 1 : 0) : owned[j * far.w + i]);
-    const keep = (i, j) => [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => !inNear(far.x(i + a), far.y(j + b)))
-      && (!owned || [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => own(i + a, j + b)));
+    const under = !nearest ? inNear : (x, y) => {
+      const d = nearest(x, y), k = Math.round(d / route.step);
+      return held.some(h => within(d, h)) && Math.hypot(x - (route.lon[k] - world.lon0) * kx, y - (route.lat[k] - world.lat0) * M) < edge - shrink;
+    };
+    const keep = (i, j) => nearest || [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => !inNear(far.x(i + a), far.y(j + b)));
     const ids = new Map();
     let tags = 0;
     const vert = (b, m, i, j) => {
       const key = m.tag * 1e6 + j * far.w + i;
       if (ids.has(key)) return ids.get(key);
       const x = far.x(i), y = far.y(j);
-      // Under the near ground, it keeps out of its way.
-      const z = fz(i, j) - (inNear(x, y) ? 25 : 0);
+      const z = fz(i, j) - (under(x, y) ? 25 : 0);
       const e = far.cell;
       let nx = -((fz(i + 1, j) - fz(i - 1, j)) * EX) / (2 * e), ny = ((fz(i, j + 1) - fz(i, j - 1)) * EX) / (2 * e), nz = 1;
       const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
