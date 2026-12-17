@@ -210,10 +210,12 @@ rider leaving, or the place going to someone else (`let`), ends it.
 place on the road: `watch` in the rider's profile, at `join` or later with
 `me`, also during the ride (what was ridden stays in the result). The app
 does so at the start for who leads without a trainer, who would stand
-still on the road, and back again once one is connected (during the ride
-when they say so). A trainer or power meter still connecting, or asleep
-and tried again until it is pedalled, counts as one: who leads with it
-rides from the start. A tab closed and opened anew knows nothing of its place:
+still on the road. A trainer or power meter chosen on the device counts,
+also while it is still connecting, or asleep and tried again until it is
+pedalled: who leads with one rides from the start. Who the app put beside
+the road at the start is on it again once one is chosen: in the lobby, or
+back in it as their ride ends; during the ride when they say so. A tab
+closed and opened anew knows nothing of its place:
 the one its person finds is as it was, so who coached from the side watches
 again (`joined {watch}`). Watchers have places of their own, four; a place
 becomes a rider's or
