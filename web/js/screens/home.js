@@ -71,11 +71,13 @@ export function home(app) {
       h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => alone(w)()) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
       h('button', { type: 'button', class: 'board line', onclick: () => app.go('rides') }, icon('list'), h('span', {}, T('Mijn ritten', 'My rides'))));
   };
-  // The other language, at a tap: this screen anew, not the page, so that a
-  // trainer, the demo one too, a group and a call stay as they are.
+  // The language, NL or EN, and the other one at a tap: this screen anew,
+  // not the page, so that a trainer, the demo one too, a group and a call
+  // stay as they are. Its name says the other one in that language, after
+  // what it shows.
   const speak = () => {
-    const other = lang() === 'nl' ? 'en' : 'nl';
-    const say = other === 'en' ? 'In English' : 'In het Nederlands';
+    const now = lang(), other = now === 'nl' ? 'en' : 'nl';
+    const say = `${now.toUpperCase()}, ${other === 'en' ? 'In English' : 'In het Nederlands'}`;
     const tap = e => {
       const had = document.activeElement === e.currentTarget;
       store.set('lang', other);
@@ -83,7 +85,7 @@ export function home(app) {
       app.go(app.screen, app.arg, { push: false });
       if (had) document.querySelector('.home .lang')?.focus();
     };
-    return h('button', { type: 'button', class: 'round lang', lang: other, 'aria-label': say, title: say, onclick: tap }, other.toUpperCase());
+    return h('button', { type: 'button', class: 'round lang', lang: other, 'aria-label': say, title: say, onclick: tap }, now.toUpperCase());
   };
   refresh();
 

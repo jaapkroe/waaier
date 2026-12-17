@@ -143,7 +143,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   the Garmin watch too when it should count.
 - **Help**, the ? on the home screen: what the words mean, how a trainer
   connects, the iPhone app step by step, where your rides go, and who sees
-  what. Beside it the other language (Nederlands, English), a tap away.
+  what. Beside it the language the app is in, NL or EN: a tap gives the
+  other.
 - **In colour**: the cream, celeste, yellow and red of old racing jerseys,
   with the champion's bands.
 - **A log of the rides**, when the server is started with `-games`: who

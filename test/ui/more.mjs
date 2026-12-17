@@ -120,25 +120,26 @@ try {
   assert.match(await dial.innerText(), /^300 W\s+geschat$/, '3.9 W/kg of 75 kg, to 25 W');
   assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
   console.log('ok  the settings afterwards: the FTP one number, the level one plain choice that guesses it again');
-  // Another language, a tap beside the settings on the home screen: the
-  // screen anew, the page is not reloaded, so the demo trainer stays on;
-  // kept for the next time. The settings hold no language, nor help. By
-  // keyboard the focus stays on the button, also once the open rides came.
+  // Another language, a tap beside the settings on the home screen, which
+  // shows the language it is in: the screen anew, the page is not reloaded,
+  // so the demo trainer stays on; kept for the next time. The settings hold
+  // no language, nor help. By keyboard the focus stays on the button, also
+  // once the open rides came.
   assert.equal(await v.page.getByRole('radio', { name: 'English' }).count(), 0, 'no language in the settings');
   assert.equal(await v.page.getByRole('button', { name: /Wat betekent wat/ }).count(), 0, 'no help in the settings');
   await v.page.keyboard.press('Escape');
   await demo(v.page);
   const speak = v.page.locator('.home-head .lang');
-  assert.equal(await speak.innerText(), 'EN');
+  assert.equal(await speak.innerText(), 'NL');
   const opened = v.page.waitForResponse(r => r.url().endsWith('/api/open'));
   await v.page.getByRole('button', { name: 'In English' }).focus();
   await v.page.keyboard.press('Enter');
   await v.page.getByRole('button', { name: /Ride together/ }).waitFor({ timeout: 3000 });
   await opened;
   await sleep(300);
-  assert.equal(await v.page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'In het Nederlands', 'the focus kept');
+  assert.equal(await v.page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'EN, In het Nederlands', 'the focus kept');
   assert.equal(await v.page.evaluate(() => document.documentElement.lang), 'en');
-  assert.equal(await speak.innerText(), 'NL');
+  assert.equal(await speak.innerText(), 'EN');
   assert.ok(await v.page.evaluate(async () => !!(await import('/js/ble/sensors.js')).sensors.demo), 'the demo trainer still on');
   await v.page.getByRole('button', { name: 'Demo trainer' }).waitFor();
   await v.page.reload();
