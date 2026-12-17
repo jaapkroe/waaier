@@ -319,9 +319,12 @@ type worldIndex struct {
 	Stats  worldStats   `json:"stats"`
 }
 
+// worldPiece: a piece in the index, the metres along the route it covers
+// and the number of its first point in the route as posted.
 type worldPiece struct {
 	From float64 `json:"from"`
 	To   float64 `json:"to"`
+	At   int     `json:"at"`
 	File string  `json:"file"`
 }
 

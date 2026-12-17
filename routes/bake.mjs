@@ -352,7 +352,7 @@ async function inPieces(what, dir, sources, counts) {
       const world = await bake(p.route, { ...o, piece: { from: p.from, to: p.to, at: p.at } }, sources,
         ({ stage }) => say({ piece: k + 1, pieces: pieces.length, stage, mb: Math.round(counts.s3 / 1e5) / 10 }));
       writeFileSync(join(part, `${k}.bin`), new Uint8Array(world));
-      index.push({ from: p.from, to: p.to, file: `${k}.bin` });
+      index.push({ from: p.from, to: p.to, at: p.at, file: `${k}.bin` });
       size += world.byteLength;
       largest = Math.max(largest, world.byteLength);
     }

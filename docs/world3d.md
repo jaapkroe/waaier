@@ -197,7 +197,8 @@ metres from point to point, as `meters` in `route.js`), one after the
 other, each a world of its own: the box round its stretch of the route and
 its margin, never one box round the whole route. All pieces have one
 frame, the route's first point (`lat0`, `lon0`), so that each lies where
-the road and the others lie. Its header also has `piece: {from, to, at}`:
+the road and the others lie, and the edges of its grids on the 10 m of the
+near ground, so that where two meet their ground is the same. Its header also has `piece: {from, to, at}`:
 the metres along the route it covers, and the number of its first point in
 the route (its `own` begins there). The settings (`defaults`) are of the
 whole route; the country and region of each piece are of the land under
@@ -277,8 +278,8 @@ the route the server passed on, asks for the world every 10 s at most
 The server bakes a long route's world in pieces of a few km of route each,
 all in one frame (the route's first point as origin), each its own grids
 round its own stretch; its index says from where to where along the route
-each one goes (`pieces` in `worlds.js` puts that on the app's own measure,
-point by point). The ride builds them as the rider goes (`go(d)` in
+each one goes, and its first point (`at`), where `pieces` in `worlds.js`
+begins it on the app's own measure. The ride builds them as the rider goes (`go(d)` in
 `world3d.js`, each frame): the piece under the rider first, then the next
 one ahead (back from the end of a road: the one before). The one behind is
 kept, as the camera may look back at it; any further back is let go, its

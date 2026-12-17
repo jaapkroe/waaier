@@ -404,7 +404,7 @@ so that its memory does not grow with the route's length.
        "queue": 2, "piece": 3, "pieces": 41, "error": "…",
        "stats": {"secs": 143.4, "cpu": 146, "mb": 793.1, "hits": 16104, "hitMB": 4702.9,
                  "peakMB": 365, "worldKB": 12278, "largestKB": 609},
-       "index": [{"from": 0, "to": 4942.6, "file": "0.bin"}, …]}
+       "index": [{"from": 0, "to": 4942.6, "at": 0, "file": "0.bin"}, …]}
 
   `queue` is its place in the queue, `piece` the piece being baked of
   `pieces`, `error` why it failed (said for an hour; posting it again bakes
@@ -412,7 +412,8 @@ so that its memory does not grow with the route's length.
   fetched from S3, parts and MB that came from those kept (below), the most
   memory the process had, the size of all pieces and of the largest; and
   `index` its pieces, by the metres along the route each covers (from point
-  to point, as `meters` in `route.js`). A key it does not know is a 404,
+  to point, as `meters` in `route.js`) and the number of its first point in
+  the route as posted (`at`). A key it does not know is a 404,
   also that of a bake queued or under way when the server stopped: post it
   again.
 - `GET /api/worlds/{key}/{i}.bin`: piece `i`, gzip as `web/worlds/<id>.bin`;
@@ -443,7 +444,7 @@ so that its memory does not grow with the route's length.
   `index.json`), until nobody fetched one for `WORLD_DAYS` days (56); past
   `WORLD_CACHE_MB` MB of them (1024) the least recently fetched go first. A
   world shows where its route goes: [privacy](privacy.md).
-- `GET /api/config` says `bake`: whether the server bakes. `BAKE=off` takes
+- `GET /api/config` says `worlds`: whether the server bakes. `BAKE=off` takes
   it all away; so does a server without Node (`BAKE_NODE`, `node` on the
   `PATH` unless set), without `routes/bake.mjs` and `web/js/engine/` in
   `BAKE_DIR` (the working folder unless set; `/bake` in the image), without
@@ -663,7 +664,7 @@ offers no app, and what to do instead.
 (the health check of the unit and of compose, which run `waaier
 -healthcheck`); `GET /api/config` says what the app may use: `photos`,
 `mapillary` (the token, when photos are on), `google`, `stun`, `ios`,
-`version`, `riders`, `watchers`, `open`, `games`, `tiles` and `bake`;
+`version`, `riders`, `watchers`, `open`, `games`, `tiles` and `worlds`;
 `GET /api/open`, the open rides; `GET /api/tiles/{z}/{x}/{y}.png`; the
 worlds of riders' own routes, `POST /api/worlds`, `GET /api/worlds/{key}`
 and `GET /api/worlds/{key}/{i}.bin`, and for their bake alone

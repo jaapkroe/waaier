@@ -5,7 +5,6 @@
 // JavaScript writes a number. So whoever rides the route, alone or in the
 // host's group, finds the same world.
 import { app } from './main.js';
-import { meters } from './engine/route.js';
 
 const r6 = x => Math.round(x * 1e6) / 1e6;
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -63,13 +62,11 @@ export function served(route) {
 }
 
 // The pieces of the world of key, as world3d.js loads them: [{from, to,
-// url}], from and to in m along the route as this app measures it (step
-// by step). The server counts its metres along the points; each piece
-// begins at the point where its count reaches `from`.
+// url}], from and to in m along the route as this app measures it (step by
+// step). Each begins at its first point (the index's `at`, of the points
+// posted, which are the route's), and ends where the next begins.
 export function pieces(key, route) {
-  const list = (states.get(key)?.index || []).filter(p => /^\d+\.bin$/.test(p.file)).sort((a, b) => a.from - b.from);
-  const along = [0];
-  for (let i = 1; i < route.n; i++) along.push(along[i - 1] + meters(route.lat[i - 1], route.lon[i - 1], route.lat[i], route.lon[i]));
-  const ours = m => { let i = 0; while (i < route.n - 1 && along[i] < m - 0.5) i++; return i * route.step; };
-  return list.map((p, k) => ({ from: k ? ours(p.from) : 0, to: k < list.length - 1 ? ours(list[k + 1].from) : Infinity, url: `/api/worlds/${key}/${p.file}` }));
+  const list = (states.get(key)?.index || []).filter(p => /^\d+\.bin$/.test(p.file) && Number.isInteger(p.at)).sort((a, b) => a.at - b.at);
+  const from = p => Math.min(route.n - 1, Math.max(0, p.at)) * route.step;
+  return list.map((p, k) => ({ from: k ? from(p) : 0, to: k < list.length - 1 ? from(list[k + 1]) : Infinity, url: `/api/worlds/${key}/${p.file}` }));
 }

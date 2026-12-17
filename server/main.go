@@ -294,7 +294,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 		writeJSON(w, map[string]any{"photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
 			"stun": h.cfg.Stun, "ios": h.cfg.IOSApp, "version": version,
 			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil,
-			"tiles": tl.about(), "bake": ws != nil})
+			"tiles": tl.about(), "worlds": ws != nil})
 	})
 	// The open rides, for everyone's home screen.
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })

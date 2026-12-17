@@ -276,7 +276,7 @@ export const LANDS = {
 };
 for (const k in LANDS) LANDS[k] = { ...LAND, ...LANDS[k] };
 
-// The region of a world baked on the device (bake.js, a prototype), from
+// The region of a world the server bakes (bake.js, a prototype), from
 // its country and its route's highest point: the region routes/pack.py's
 // PLACES gives a route of that country by hand, the second from MOUNTAIN m
 // up (the Alps' and Tyrol's passes and Schauinsland lie above it, the Ballon

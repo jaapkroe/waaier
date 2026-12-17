@@ -115,8 +115,10 @@ export async function bake(route, options, sources, progress = () => {}) {
     ys[i] = xy[2 * i + 1] = (route.lat[i] - lat0) * M;
   }
   const lo = a => a.reduce((m, v) => Math.min(m, v), Infinity), hi = a => a.reduce((m, v) => Math.max(m, v), -Infinity);
-  const x0 = Math.floor((lo(xs) - o.margin) / CELL) * CELL, x1 = Math.ceil((hi(xs) + o.margin) / CELL) * CELL;
-  const y0 = Math.floor((lo(ys) - o.margin) / CELL) * CELL, y1 = Math.ceil((hi(ys) + o.margin) / CELL) * CELL;
+  // A piece's edges on the near ground's 10 m, as every piece's: where two meet their ground is the same.
+  const snap = o.origin ? 2 * CELL : CELL;
+  const x0 = Math.floor((lo(xs) - o.margin) / snap) * snap, x1 = Math.ceil((hi(xs) + o.margin) / snap) * snap;
+  const y0 = Math.floor((lo(ys) - o.margin) / snap) * snap, y1 = Math.ceil((hi(ys) + o.margin) / snap) * snap;
   const W = Math.trunc((x1 - x0) / CELL), H = Math.trunc((y1 - y0) / CELL);
   if (W * H > MOST) throw new Error(`bake: ${W} × ${H} cells, more than ${MOST}: the route lies too far apart`);
   const [w, s, e, n] = [lon0 + x0 / kx, lat0 + y0 / M, lon0 + x1 / kx, lat0 + y1 / M];
