@@ -66,3 +66,30 @@ export class Loading {
     this.el.setAttribute('aria-valuetext', `${pc}%, ${this.say.textContent}`);
   }
 }
+
+// While the server builds the world of a route of one's own (worlds.js;
+// docs/world3d.md, "Worlds from the server"): what it is at, and how much
+// of it is done, 0..1. s: worlds.js's state of it.
+const nth = n => T(`${n}e`, `${n}${(n % 100 < 11 || n % 100 > 13) && ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`);
+export function baking(s) {
+  const n = s?.pieces || 0, k = Math.min(n, Math.max(1, s?.piece || 1)), place = nth(Math.max(1, s?.queue || 1));
+  if (s?.state === 'queued') return { say: T(`Bezig met de route bouwen: wacht als ${place} in de rij`, `Building the route: waiting, ${place} in line`), part: 0 };
+  if (!n) return { say: T('Bezig met de route bouwen', 'Building the route'), part: 0 };
+  const done = s.index ? s.index.filter(p => p.file).length : k - 1;
+  return { say: T(`Bezig met de route bouwen: deel ${k}/${n}`, `Building the route: part ${k}/${n}`), part: Math.min(1, done / n) };
+}
+
+// A bar of it, its words over it: in the lobby under the route, slim over
+// the ride. el; set(s) shows s.
+export function bakeBar(cls) {
+  const bar = h('i'), say = h('span', { class: 'b-say' });
+  const el = h('div', { class: cls, role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' }, say, h('div', { class: 'l-track' }, bar));
+  const set = s => {
+    const { say: text, part } = baking(s), pc = Math.round(part * 100);
+    if (say.textContent !== text) say.textContent = text;
+    bar.style.width = pc + '%';
+    el.setAttribute('aria-valuenow', String(pc));
+    el.setAttribute('aria-valuetext', text);
+  };
+  return { el, set };
+}

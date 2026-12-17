@@ -5,7 +5,7 @@ import { ics, linkOf, nextRide, validClub } from '../engine/club.js';
 import { PACES } from '../engine/company.js';
 import { finishLine, finishes, roadKey } from '../engine/race.js';
 import { grouped, landOf, partOf } from '../engine/lands.js';
-import { build, pack, parseGpx, unpack } from '../engine/route.js';
+import { build, pack, parseGpx, unpack, withHeights } from '../engine/route.js';
 import { SCHEDULES, next } from '../engine/schedule.js';
 import { fromFile, needsFtp } from '../engine/workfile.js';
 import { WORKOUTS, length, load, remaining, watts } from '../engine/workout.js';
@@ -23,8 +23,9 @@ import { bars, profileLine } from './graphs.js';
 import { codesSheet, fairText, groupSheet, leadSheet, ownText } from './coach.js';
 import { profileSheet } from './me.js';
 import { skyRow } from './picture.js';
+import { bakeBar } from '../view/loading.js';
 import { worldOf } from '../view/world3d.js';
-import { ask as askWorld, keyNow, keyOf, make, stateOf } from '../worlds.js';
+import { keyNow, make, stateNow } from '../worlds.js';
 
 // Words of our own come in both languages, those of a file in its own.
 const inLang = x => (Array.isArray(x) ? x[lang() === 'nl' ? 0 : 1] : x);
@@ -66,7 +67,7 @@ function planBoard(app, ctx) {
         ? where + T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) + best
         : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
       () => routeSheet(app, ctx.setRoad, plan.route)),
-    plan.route === 'gpx' && road?.lat && can && app.config.worlds && ownWorld(road, ctx.redraw),
+    plan.route === 'gpx' && road?.lat && app.config.worlds && ownWorld(road, can, ctx.redraw),
     // The season, the time of day and the weather of the ride, with it; and my own picture.
     skyRow(app, { plan, lat: road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw, world: !!worldOf(plan.route, road), street: !!ours }),
     // How steep a climb feels is each rider's own, chosen with the road;
@@ -175,68 +176,56 @@ export function soloPlan() {
   return last.v ? last : { ...last, plan: { ...last.plan, even: false }, v: 2 };
 }
 
-// The 3D world of a route of one's own, which the server bakes (a
-// prototype: docs/world3d.md, "Worlds from the server"): to ask for, on its
-// way, or there, with the numbers of its bake. On its way it is followed
-// every 2 s while this screen shows it; who stops following leaves the
-// server at it, and the world comes into the ride by itself.
-let follow = null; // {key, t0, el, redraw, timer}
-const unfollowed = new Set();
-const nth = n => T(`${n}e`, `${n}${(n % 100 < 11 || n % 100 > 13) && ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`);
-const onWay = (s, t0) => {
-  const t = fmt.time((performance.now() - t0) / 1000), n = Math.max(1, s.pieces || 1), k = Math.min(n, Math.max(1, s.piece || 1));
-  return s.state === 'queued' ? T(`In de wachtrij als ${nth(Math.max(1, s.queue || 1))} · ${t}`, `In the queue as ${nth(Math.max(1, s.queue || 1))} · ${t}`)
-    : s.pieces ? T(`Stuk ${k} van ${n} · ${t}`, `Piece ${k} of ${n} · ${t}`) : T(`Begint · ${t}`, `Starting · ${t}`);
-};
-const waiting = s => s?.state === 'queued' || s?.state === 'baking';
-function track(key, el, redraw) {
-  if (follow?.key === key) { Object.assign(follow, { el, redraw }); return; }
-  clearTimeout(follow?.timer);
-  const f = (follow = { key, t0: performance.now(), el, redraw });
-  const tick = async () => {
-    if (follow !== f) return;
-    if (!f.el.isConnected) { follow = null; return; }
-    const s = await askWorld(key);
-    if (follow !== f) return;
-    if (!waiting(s)) { follow = null; f.redraw?.(); return; }
-    f.el.textContent = onWay(s, f.t0);
-    f.timer = setTimeout(tick, 2000);
+// The 3D world of a route of one's own (a prototype: docs/world3d.md,
+// "Worlds from the server"). The server builds it as soon as the route is
+// chosen, for who chooses it (can); under the route a bar of how far it
+// is, followed while this screen shows it; done, a line, and the numbers
+// of the bake small under it.
+let following = 0; // the timer of the bar shown
+function ownWorld(road, can, redraw) {
+  const box = h('div', { class: 'bake-at' });
+  let bar = null, was = null;
+  const paint = () => {
+    const key = keyNow(road), s = key ? stateNow(key) : null, state = s?.state || '';
+    if (can && state === 'none') make(road).catch(() => {});
+    if (state === 'queued' || state === 'baking') {
+      if (!bar) fill(box, (bar = bakeBar('bake')).el);
+      bar.set(s);
+    } else if (state !== was) {
+      bar = null;
+      fill(box, bakeEnd(s));
+      // Done: the plan's picture says 3D now.
+      if (was === 'queued' || was === 'baking') redraw?.();
+    }
+    was = state;
   };
-  f.timer = setTimeout(tick, 2000);
+  paint();
+  clearInterval(following);
+  const timer = (following = setInterval(() => (box.isConnected ? paint() : clearInterval(timer)), 1000));
+  return box;
 }
-// The numbers of its bake, to read off: in all, fetched, computing, memory, pieces, size.
-const bakeNumbers = (s, n) => {
-  const t = fmt.time(s.secs || 0), mb = fmt.num(s.mb || 0, 1), cpu = fmt.num(s.cpu || 0, 1), kb = fmt.num(s.worldKB || 0);
-  return T(`Gemaakt in ${t} min: ${mb} MB opgehaald, ${cpu} s gerekend, geheugen ten hoogste ${s.peakMB || '?'} MB; ${n} ${n === 1 ? 'stuk' : 'stukken'}, `
-    + `wereld ${kb} kB.`, `Made in ${t} min: ${mb} MB fetched, ${cpu} s computing, memory at most ${s.peakMB || '?'} MB; ${n} ${n === 1 ? 'piece' : 'pieces'}, `
-    + `world ${kb} kB.`);
-};
-function ownWorld(road, redraw) {
-  const key = keyNow(road), s = key && stateOf(key);
-  if (!key) { keyOf(road).then(() => redraw?.(), () => {}); return null; }
-  if (!s) { askWorld(key).then(() => redraw?.()); return null; }
-  const row = (title, line, ...more) => h('div', { class: 'field lost' }, h('span', { class: 'grow' }, h('b', {}, title), line), ...more);
-  const start = () => make(road).then(() => { unfollowed.delete(key); redraw?.(); },
-    e => note(T(`De 3D-wereld lukte niet: ${e.message}`, `The 3D world did not work out: ${e.message}`), { kind: 'bad', ms: 8000 }));
-  if (waiting(s) && unfollowed.has(key)) {
-    return row(T('De server maakt de 3D-wereld', 'The server is making the 3D world'),
-      h('small', {}, T('Hij gaat door; de wereld komt vanzelf in de rit.', 'It goes on; the world comes into the ride by itself.')),
-      btn(T('Volgen', 'Follow'), () => { unfollowed.delete(key); redraw?.(); }, { cls: 'quiet' }));
+// Where the bake ended: done, with its numbers to read off (in all,
+// fetched, computing, memory, pieces, size); refused; failed.
+function bakeEnd(s) {
+  const n = s?.index?.length || 0, b = s?.stats || {};
+  const t = fmt.time(b.secs || 0), mb = fmt.num(b.mb || 0, 1), cpu = fmt.num(b.cpu || 0, 1), kb = fmt.num(b.worldKB || 0);
+  if (s?.state === 'done') {
+    return h('div', { class: 'bake' }, h('b', {}, T('Route klaar', 'Route ready')),
+      h('small', {}, T(`Gemaakt in ${t} min: ${mb} MB opgehaald, ${cpu} s gerekend, geheugen ten hoogste ${b.peakMB || '?'} MB; `
+        + `${n} ${n === 1 ? 'deel' : 'delen'}, ${kb} kB.`, `Made in ${t} min: ${mb} MB fetched, ${cpu} s computing, memory at most `
+        + `${b.peakMB || '?'} MB; ${n} ${n === 1 ? 'part' : 'parts'}, ${kb} kB.`)));
   }
-  if (waiting(s)) {
-    const line = h('small', {}, onWay(s, follow?.key === key ? follow.t0 : performance.now()));
-    track(key, line, redraw);
-    return row(T('De server maakt de 3D-wereld', 'The server is making the 3D world'), line,
-      btn(T('Niet meer volgen', 'Stop following'), () => { unfollowed.add(key); clearTimeout(follow?.timer); follow = null; redraw?.(); }, { cls: 'quiet' }));
+  if (s?.state === 'refused') {
+    return h('p', { class: 'hint' }, s.why === 429
+      ? T('De route bouwen kan nu niet: van hier zijn net al routes gebouwd. Later probeert hij het opnieuw.',
+        'The route cannot be built now: routes were built from here just now. Later it tries again.')
+      : T('De route bouwen kan nu niet: de server bouwt al veel routes. Zo probeert hij het opnieuw.',
+        'The route cannot be built now: the server is building many routes. It tries again shortly.'));
   }
-  if (s.state === 'done') return row(T('3D-wereld klaar', '3D world ready'), h('small', {}, bakeNumbers(s.stats || {}, s.index?.length || 0)));
-  if (s.state === 'failed') {
-    return row(T('De 3D-wereld lukte niet', 'The 3D world did not work out'), h('small', {}, s.error || ''),
-      btn(T('Opnieuw', 'Again'), start, { cls: 'quiet' }));
+  if (s?.state === 'failed') {
+    return h('p', { class: 'hint' }, T('De route bouwen lukte niet: je rijdt over de getekende weg.', 'Building the route did not work out: you ride the drawn road.'));
   }
-  return [btn(T('Maak een 3D-wereld', 'Make a 3D world'), start, { cls: 'wide' }),
-    h('p', { class: 'hint' }, T('Een proef. De server maakt de wereld van je route en bewaart hem een tijd: wie met je meerijdt krijgt dezelfde.',
-      'A trial. The server makes the world of your route and keeps it a while: who rides with you gets the same.'))];
+  return null;
 }
 
 // ---------- a ride alone ----------
@@ -460,8 +449,17 @@ function routeSheet(app, done, chosen) {
       const g = parseGpx(await f.text());
       const r = build(g.name || f.name.replace(/\.gpx$/i, ''), g.points);
       if (!r) { note(T('In dit bestand staat geen route.', 'There is no route in this file.'), { kind: 'bad' }); return; }
-      if (r.flat) note(T('Dit bestand heeft geen hoogtes: je rijdt hem vlak.', 'This file has no heights: you ride it flat.'), { ms: 6000 });
-      const p = pack(r);
+      let p = pack(r);
+      // Where the server builds worlds it starts at once, on the route as it
+      // is kept and sent (its key is everyone's), and it gives the heights of
+      // a file without them.
+      if (app.config.worlds) {
+        const kept = unpack(p), slow = kept.flat && setTimeout(() => note(T('De hoogtes van de route ophalen…', 'Fetching the heights of the route…')), 500);
+        const s = await make(kept).catch(() => null);
+        clearTimeout(slow);
+        if (kept.flat && s?.ele?.length === kept.n) p = pack(withHeights(kept, s.ele));
+      }
+      if (p.flat) note(T('Dit bestand heeft geen hoogtes: je rijdt hem vlak.', 'This file has no heights: you ride it flat.'), { ms: 6000 });
       if (!store.set('routes', [p, ...mine].slice(0, 12))) store.set('routes', [p]);
       close();
       done('gpx', p);

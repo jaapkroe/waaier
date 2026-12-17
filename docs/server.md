@@ -386,14 +386,22 @@ route, as a group does, gets the same world; the browser asks only its own
 server. A bake is `routes/bake.mjs` under Node with the code of
 `web/js/engine/` ([3D world](world3d.md), "A route of one's own"), a process
 of its own: the server gives it the route on its stdin, reads how far it is
-on its stdout (a line of JSON as each stage begins) and why it failed on its
-stderr. It bakes in pieces of some 5 km of the route, one after the other,
-so that its memory does not grow with the route's length.
+on its stdout (a line of JSON with the pieces it will bake, as each stage
+begins, and as each piece is written) and why it failed on its stderr. It
+bakes in pieces of some 5 km of the route, one after the other from the
+route's start, so that its memory does not grow with the route's length;
+each piece can be had once it is baked.
 
 - `POST /api/worlds` with `{"name": "…", "points": [[lat, lon, ele?], …]}`:
   2 to 40,000 points, 400 km of route at most, else a 400 (the name is not
   kept). The answer is as `GET` below, with the route's key; a bake is
-  queued unless the world is there or being made. The key is the hex
+  queued unless the world is there or being made. Points none of which has
+  a height get them from the heights below (Terrarium at zoom 14, bilinear
+  between the pixels' centres as a bake reads them, to 0.1 m): the bake
+  bakes with them, and the answer has them as `"ele": [12.3, …]`, one a
+  point, also when it refuses the bake; a point with a height keeps it. A
+  bake refused (below: 503, 429) is answered as
+  `{"key": "…", "state": "refused", "error": "…", "ele": […]}`. The key is the hex
   SHA-256 of the UTF-8 JSON of the points as `[[lat, lon], …]`, each rounded
   to 6 decimals as `Math.round(v * 1e6) / 1e6` and written as JavaScript
   writes a number (`JSON.stringify`), so that `crypto.subtle` gives the same
@@ -410,13 +418,15 @@ so that its memory does not grow with the route's length.
   `pieces`, `error` why it failed (said for an hour; posting it again bakes
   it again). Done, `stats` has its numbers: seconds in all and of CPU, MB
   fetched from S3, parts and MB that came from those kept (below), the most
-  memory the process had, the size of all pieces and of the largest; and
-  `index` its pieces, by the metres along the route each covers (from point
-  to point, as `meters` in `route.js`) and the number of its first point in
-  the route as posted (`at`). A key it does not know is a 404,
-  also that of a bake queued or under way when the server stopped: post it
-  again.
-- `GET /api/worlds/{key}/{i}.bin`: piece `i`, gzip as `web/worlds/<id>.bin`;
+  memory the process had, the size of all pieces and of the largest. `index`
+  has its pieces, by the metres along the route each covers (from point to
+  point, as `meters` in `route.js`) and the number of its first point in the
+  route as posted (`at`): done, all with their `file`; while it bakes, all
+  it will bake, those baked so far with their `file`. A key it does not
+  know is a 404, also that of a bake queued or under way when the server
+  stopped: post it again.
+- `GET /api/worlds/{key}/{i}.bin`: piece `i`, gzip as `web/worlds/<id>.bin`,
+  once it is baked, also while the rest is being baked;
   the browser may keep it a year, as it never changes. Each piece is a
   world of its own, all in the frame of the route's first point; its header
   says `piece: {from, to, at}`, `at` the number of its first point in the
@@ -429,8 +439,8 @@ so that its memory does not grow with the route's length.
   quarters of that (`--max-old-space-size`), and the server reads the
   process's memory twice a second (Linux's `/proc`) and kills it past
   `BAKE_MB`; and `BAKE_SECS` seconds (1800). It is built in
-  `<key>.part`, renamed when whole: one that fails or is killed leaves
-  nothing. The process gets the route, a token and what it needs of the
+  `<key>.part`, renamed when whole (the pieces baked so far are served from
+  there meanwhile): one that fails or is killed leaves nothing. The process gets the route, a token and what it needs of the
   server's environment (`PATH`, `HOME`, a proxy), none of its keys.
 - It fetches Overture's bytes from S3 itself, 16 requests at once, a range
   of more than 1 MiB in parts, and keeps 1 GB of those parts at most in
@@ -494,7 +504,8 @@ The bake's own addresses, which answer only it:
 - `GET /api/dem/{z}/{x}/{y}.png`: a Terrarium tile of heights (Mapzen's, on
   AWS, `bake.py`'s `TILES`), zoom 10 to 15, through a second tile proxy
   like the map's above: its rules and `TILE_CACHE_MB`, kept in
-  `TILE_DIR/dem`, but no allowance per address.
+  `TILE_DIR/dem`, but no allowance per address. The heights of a route
+  posted without them come from these tiles too.
 - The index: a bake never reads a footer, which for all ten types are
   some 850 MB. The server lists a type's files and reads each footer by
   byte range, 16 at once, when the first plan of that type is asked (not at

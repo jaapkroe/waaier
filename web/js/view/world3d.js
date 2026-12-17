@@ -27,7 +27,8 @@ const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenh
 // A route of one's own has the world the server baked for it, once it is
 // there (worlds.js): 'gpx:' and its key.
 export const worldOf = (id, route) => (WORLDS.has(id) ? id : id === 'gpx' ? served(route) : null);
-// The pieces of a world, [{from, to, url}]: one of ours is one.
+// The pieces of a world, [{from, to, url}]: one of ours is one; of one the
+// server still bakes, those not baked yet have no url.
 const piecesOf = (id, route) => (id.startsWith('gpx:') ? pieces(id.slice(4), route)
   : [{ from: 0, to: Infinity, url: new URL(`../../worlds/${id}.bin`, import.meta.url).href }]);
 
@@ -163,8 +164,12 @@ export class World3D {
     // piece), and those built, by number, each its meshes on the GPU: the
     // one under the rider, the next and the one before at most, so a long
     // route's world takes no more memory than three pieces. One is built at
-    // a time (job: {i, worker}); at: the piece under the rider.
+    // a time (job: {i, worker}); at: the piece under the rider. Of a world
+    // the server still bakes they come as it bakes them; waiting: the piece
+    // under the rider is not baked yet.
+    this.id = id;
     this.pieces = piecesOf(id, route);
+    this.waiting = !this.pieces[0]?.url;
     this.parts = new Map();
     this.job = null;
     this.at = -1;
@@ -190,15 +195,18 @@ export class World3D {
   // go. Ready while the piece there is built. Each frame, built or not.
   go(d) {
     if (this.failed || !this.gl) return;
+    const more = this.id.startsWith('gpx:') && piecesOf(this.id, this.route);
+    if (more?.length) this.pieces = more;
     const N = this.pieces.length, { x, back } = place(this.route, Math.max(0, d));
     const f = this.pieces.findIndex(p => x < p.to), i = f < 0 ? N - 1 : f;
     const way = back ? -1 : 1, wrap = k => (this.route.loop ? (k + N) % N : k);
     const want = [i, wrap(i + way)].filter(k => k >= 0 && k < N), keep = new Set([...want, wrap(i - way)]);
     for (const k of [...this.parts.keys()]) if (!keep.has(k)) this.#drop(k);
     if (this.job && !want.includes(this.job.i)) { this.job.worker.terminate(); this.job = null; }
-    const next = want.find(k => !this.parts.has(k));
+    const next = want.find(k => !this.parts.has(k) && this.pieces[k].url);
     if (!this.job && next !== undefined) this.#build(next);
     this.at = i;
+    this.waiting = !this.pieces[i].url;
     this.ready = this.parts.has(i);
     this.c.hidden = !this.ready;
   }

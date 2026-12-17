@@ -254,23 +254,37 @@ division points nearest the route, the region from `styleOf` in
 ### Worlds from the server
 
 A prototype. Where the server bakes (`worlds` in `/api/config`; [the
-server](server.md)), a route of one's own has *Make a 3D world* under it in
-the plan of a ride, for who picks the route: alone, or the host. It sends
-the route's points and name (`POST /api/worlds`); a line then says where
-the bake is (in the queue as the nth, piece k of n, the time since), asked
-every 2 s while the plan shows it. *Stop following* stops only the asking:
-the server goes on. Done, the line gives the numbers of the bake as the
-server measured them: the time in all, the MB it fetched, its CPU time and
-its most memory, the pieces and the world's size. Nobody removes a world:
+server](server.md)), the world of a route of one's own is baked as soon as
+the route is chosen, for who chooses it: alone, or the host. No button: the
+app sends the route's points and name (`POST /api/worlds`) when a GPX file
+is loaded, and when the plan of a ride shows a route whose world the server
+does not have. Under the route a bar says how far it is: *Bezig met de
+route bouwen: deel 3/41* (*Building the route: part 3/41*), or that it
+waits in the queue and as which; the state is asked every 2 s while it is
+being made (`stateNow` in `worlds.js`). Done, a line says *Route klaar*, and
+small under it the numbers of the bake as the server measured them: the
+time in all, the MB it fetched, its CPU time and its most memory, the
+pieces and the world's size. Refused (too many from this address of late,
+or too many waiting) or failed, one line says so; refused, it is asked
+again once the server's `Retry-After` has passed, while the plan shows it.
+Loading the same route again finds the same world. Nobody removes a world:
 the server lets it go after a while (`WORLD_DAYS`).
+
+A GPX file without heights, which `route.js` makes flat, gets them from
+the server: the answer to the POST has the height of each point, from the
+height map the bake reads, and the app gives them to the route
+(`withHeights` in `route.js`, smoothed as a file's) before it shows it or
+sends it to the group. The key does not count the heights, so it stays the
+same; the bake bakes with them too.
 
 A world is known by its route's key: the SHA-256 of the JSON of the route's
 points, `[[lat, lon], …]`, each rounded to 6 decimals and written as
 JavaScript writes a number (`web/js/worlds.js`). The server works it out
 itself from the points it gets, so whoever rides the route finds the same
 world: a rider in a group whose host chose a GPX route works it out from
-the route the server passed on, asks for the world every 10 s at most
-(`served`), and rides in 3D once it is there; until then on the drawn road.
+the route the server passed on, asks for the world every 10 s at most,
+every 2 s while it is being made (`served`), and rides in 3D as its pieces
+come, as the host does; until then on the drawn road.
 `crypto.subtle` gives the hash only on https (or localhost).
 
 ### A world in pieces
@@ -288,7 +302,21 @@ its own that ends when it is done. So the ride holds three pieces' meshes at
 most, and one build's memory in a worker, however long the route. Under a
 piece not built yet (a jump ahead, a slow phone) the drawn road shows, with
 the bar of how far it is, until it is. A world of one piece, as all of ours,
-is built once at the start, as before. The resource meter says which pieces
+is built once at the start, as before.
+
+The ride need not wait for the bake. While the server bakes, its index lists
+all the pieces it will bake, from the route's start on, those baked with
+their file (`pieces` in `worlds.js` gives one not baked yet no url), and
+each piece can be had as soon as it is baked. The ride takes the list anew
+as it grows and builds a piece once it is baked; under one that is not, the
+drawn road shows (`waiting` in `world3d.js`), with a slim bar over the
+picture in the lobby's words, *Bezig met de route bouwen: deel 3/41*,
+until the bake is done; the bar of the 3D build has its place while it
+shows. The Nijmegen GPX without heights, Start pressed as soon as it was
+loaded (a Pixel 7's screen, the map's bytes kept on the server from
+before): 3D 6 s after Start, the bake of its 2 pieces done just before;
+the same road twice round, 4 pieces: 3D 6 s after Start, with pieces 3 and
+4 still to be baked. The resource meter says which pieces
 are there. A loop of 203 km through the towns of the Randstad, its 41
 pieces baked by the server, ridden in jumps of 1 km on a Pixel 7's screen
 (Chromium, software rendering): each jump came into a piece built already,

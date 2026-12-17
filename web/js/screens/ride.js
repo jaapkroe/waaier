@@ -17,7 +17,7 @@ import { GEARS, myFtp, myMaxHr, setOwn } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, ZONES, beep, btn, choice, fill, fmt, h, icon, inkOn, note, placeNote, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
-import { Loading } from '../view/loading.js';
+import { Loading, bakeBar } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
 import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
@@ -25,6 +25,7 @@ import { World3D, detail3d, worldOf } from '../view/world3d.js';
 import { bars, ridden } from './graphs.js';
 import { mapillary, picture, setPicture, source } from './picture.js';
 import { ask, meaning } from '../words.js';
+import { keyNow, stateNow } from '../worlds.js';
 import { lockToggle, seatActs, watchMe } from './lobby.js';
 import { chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits } from './coach.js';
 
@@ -183,13 +184,25 @@ export function rideScreen(app) {
       if (picture() === '3d') setPicture('2d');
     }
     if (world3d && (!id || world3d.failed)) { world3d.close(); world3d = null; }
-    // While it builds: how far it is.
-    if (loading && loading.of !== world3d) { loading.el.remove(); loading = null; }
-    if (world3d && !world3d.ready && !loading) { count.before((loading = new Loading()).el); loading.of = world3d; }
+    // While it builds the piece here: how far it is. Not while the server
+    // still bakes that piece: its own bar says so.
+    if (loading && (loading.of !== world3d || world3d.waiting)) { loading.el.remove(); loading = null; }
+    if (world3d && !world3d.ready && !world3d.waiting && !loading) { count.before((loading = new Loading()).el); loading.of = world3d; }
+    pickBake();
     const wants = store.get('resources') === true;
     if (wants && !meter) view.append((meter = new Meter(() => world3d?.sharper())).el);
     if (!wants && meter) { meter.el.remove(); meter = null; }
     pickStreet();
+  }
+  // A route of one's own while the server still builds its world: a slim
+  // bar of how far, as in the lobby, until it is done (worlds.js asks).
+  let bake = null;
+  function pickBake() {
+    const key = s.plan?.route === 'gpx' && app.config.worlds && s.route?.lat ? keyNow(s.route) : '';
+    const st = key ? stateNow(key) : null, on = st?.state === 'queued' || st?.state === 'baking';
+    if (on && !bake) view.append((bake = bakeBar('bake-bar')).el);
+    if (!on && bake) { bake.el.remove(); bake = null; }
+    bake?.set(st);
   }
   // Street view, for who chose it, where the server offers it, and only on
   // one of our routes: open photos (with the server's Mapillary token, or
