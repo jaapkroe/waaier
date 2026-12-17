@@ -167,26 +167,13 @@ shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
 
 Three readers in `web/js/engine/` read Overture Maps as `bake.py` reads it,
 in plain JavaScript, so that a world could one day be baked on the rider's
-own device. The app does not use them yet.
+own device: `parquet.js` reads its Parquet files by byte range, `zstd.js`
+decompresses their pages (Zstandard, which no browser does) and `wkb.js`
+reads their geometries. The app does not use them yet; the comment at the
+top of each file says what it reads.
 
-`parquet.js` reads a Parquet file through a function that gives it byte
-ranges. From the footer it has the schema and, of each row group, where
-each column lies and its statistics; `groupsInBox` picks the row groups
-whose `bbox` statistics meet a box, as `bake.py` filters the rows. Then it
-fetches only the columns asked for of those row groups and gives their
-rows one by one, as pyarrow's `to_pylist` does (a map as a list of
-`[key, value]`). It reads what Overture's files have: data pages of
-version 1, PLAIN and dictionary encoding, compressed with Zstandard.
-
-`zstd.js` decompresses Zstandard (RFC 8878), which no browser does: every
-frame a compressor writes without a dictionary, its content checksum
-checked where it has one.
-
-`wkb.js` turns a geometry's bytes into GeoJSON's types and nesting, each
-point, line or ring one `Float64Array` of its coordinates.
-
-Their tests read small files made with pyarrow and shapely
-(`test/data/make.py`) and frames made by `test/zstd.py`.
+Their tests read small files made by `test/data/make.py` and
+`test/zstd.py`.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
