@@ -745,25 +745,25 @@ not in the log), and 24 riders who come in late, then 24 an hour (past it,
 one who comes in has no seat). The server's log says so once a room. A
 ride stopped in its countdown counts for none of this.
 
-**A ride alone** reaches the server once, at its end, when the server
-keeps a log (`games`), the app keeps the ride and it went a metre or more:
-not one deleted as it stops, nor one too short to keep. Deleted later,
-under My rides, it stays in the log. One `POST /api/solo`,
+**A ride alone** reaches the server once, at its end, when the server keeps
+a log (`games`), the app keeps the ride and it went a metre or more: not one
+deleted as it stops, nor one too short to keep. Deleted later, under My
+rides, it stays in the log. One `POST /api/solo`,
 `{name, plan: {mode, route, even, together, workout: {name}}, secs, m}`:
-the name the rider goes by, the plan in short, how many seconds ago the
-ride started and how many metres it went. The server takes the address and
+the name the rider goes by, the plan in short, how many seconds ago the ride
+started and how many metres it went. The server takes the address and
 browser from the request, as for a group, and writes a `match` of one seat
 at its own time less `secs` (a day at most), and its `end` at once. A body
-that is not `application/json` is refused (415), as is one past 1 KiB
-(413), and one with any other field or more after it, without `plan`, with
-a time below 0, or with less than a metre or 10 000 km or more (400). An
-address (an IPv6 /64) sends 6 at once, then one each 10 minutes; its IPv6
-/56 twice that, twice as fast; its network (an IPv4 /24, an IPv6 /48) four
-times; and 2 at once of one /56. Past it, a 429 with `Retry-After`: riders
-behind one IPv4 address, in a gym, who stop together share those 6, and
-rides past them are in no log. Without `-games` the server answers the
-same and writes nothing. The app sends it once: offline, the ride is in no
-log.
+that is not `application/json` is refused (415), as is one past 1 KiB (413),
+and one with any other field or more after it, without `plan`, with a time
+below 0, or with less than a metre or 10 000 km or more (400). An address
+(an IPv6 /64) sends 6 at once, then one each 10 minutes; its IPv6 /56 twice
+that, twice as fast; its network (an IPv4 /24, an IPv6 /48) four times that,
+four times as fast; and 2 at once of one /56. Past it, a 429 with
+`Retry-After`: riders behind one IPv4 address, in a gym, who stop together
+share those 6, and rides past them are in no log. Without `-games` the
+server answers the same and writes nothing. The app sends it once: offline,
+the ride is in no log.
 
 Records, each starting with `t`, the `match` id (16 hex digits) and `at`
 (UTC), in that order. A ride alone's `match` is written as the ride ends,
@@ -782,8 +782,9 @@ day before the lines above it, and in the month before the file's.
   `Open weg` and `Eigen route`. `workout` is one of the app's own workouts
   (`WORKOUTS` in `web/js/engine/workout.js`) by its Dutch name, and any
   other `Eigen training`: the server never writes the name of the rider's
-  own file or workout, nor of one from intervals.icu. `follows` is the code
-  of the room a group rides along with.
+  own file or workout, nor of one from intervals.icu. Lines written before
+  that rule may hold any workout's name. `follows` is the code of the room
+  a group rides along with.
 - `seat`: someone rides who had no seat in this ride yet: they came in, or
   stopped watching (`hand` 0, `player`).
 - `end`: the ride is over: stopped for everyone, the last who rode left, or

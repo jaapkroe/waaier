@@ -14,9 +14,11 @@ not legal advice.
 **Geen account.** Je maakt geen account. Je naam, gewicht, FTP, hartslag,
 instellingen en ritten staan in je browser, op je eigen toestel, en je
 wist ze met de sitegegevens van je browser. Wat ervan je toestel verlaat,
-staat hieronder. [Als deze server het spellog bijhoudt:] Van een rit die
-je bewaart, zijn dat de route, de afstand, het begin en het eind, met je
-naam, je IP-adres en je browser.
+staat hieronder. [Als deze server het spellog bijhoudt:] Van elke
+groepsrit, en van een rit alleen die je bewaart, zijn dat het begin en het
+eind, het plan in het kort (de route, de naam van de training, met welke
+groep je groep meereed) en de afstand, met je naam, je IP-adres en je
+browser.
 
 **De server** bewaart niets op schijf, behalve kaartstukjes (bij De kaart
 en De 3D-wereld van je eigen route), die 3D-werelden
@@ -26,10 +28,12 @@ minuten, een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook
 alleen in zijn geheugen, per IP-adres de verbindingen, de groepen die het
 opende en de ritten die het verstuurt, zolang die er zijn, verkeerde codes
 en vragen aan een Endurain 10 minuten lang, vragen aan Strava en
-intervals.icu 2 minuten lang, de ritten alleen die het meldde een uur
-lang, de kaartstukjes die het liet halen 6 minuten lang, en de werelden
-die het liet maken een uur lang. [Onze reverse proxy bewaart IP-adressen
-en bezochte adressen [zo lang] / bewaart niets.] Je browser stuurt een
+intervals.icu 2 minuten lang, de ritten alleen die het meldde of probeerde
+te melden een uur lang, ook per netwerk (de eerste drie getallen van een
+IPv4-adres, van een IPv6-adres het eerste deel, zijn /48), de
+kaartstukjes die het liet halen 6 minuten lang, en de werelden die het
+liet maken een uur lang. [Onze reverse proxy bewaart IP-adressen en
+bezochte adressen [zo lang] / bewaart niets.] Je browser stuurt een
 willekeurig nummer mee,
 zodat je bij terugkomst je plek en je rol (host, coach) terugkrijgt en wie
 uit de groep is gezet er niet meer in komt; de groep houdt het vast zolang
@@ -172,9 +176,10 @@ Persoonsgegevens.
 **No account.** You make no account. Your name, weight, FTP, heart rate,
 settings and rides are in your browser, on your own device, and you delete
 them with your browser's site data. What of them leaves your device is
-below. [If this server keeps the game log:] Of a ride you keep, that is
-its route, distance, start and end, with your name, your IP address and
-your browser.
+below. [If this server keeps the game log:] Of each group ride, and of a
+ride alone that you keep, that is its start and end, the plan in short
+(the route, the workout's name, which group your group rode along with)
+and the distance, with your name, your IP address and your browser.
 
 **The server** writes nothing to disk, but pieces of map (under The map
 and The 3D world of your own route), those 3D worlds
@@ -184,8 +189,10 @@ for 30 minutes. To limit abuse it counts, also only in its memory, per IP
 address the connections, the groups it opened and the rides it is sending,
 while they are there, wrong codes and requests to an Endurain for 10
 minutes, requests to Strava and intervals.icu for 2 minutes, the rides
-alone it reported for an hour, the pieces of map it had fetched for 6
-minutes, and the worlds it had made for an hour.
+alone it reported or tried to for an hour, also per network (the first
+three numbers of an IPv4 address, of an IPv6 address the first part, its
+/48), the pieces of map it had fetched for 6 minutes, and the worlds it
+had made for an hour.
 [Our reverse proxy keeps IP addresses and the addresses asked for [for how
 long] / keeps nothing.] Your browser sends a random number along, so that
 you get your place and your role (host, coach) back when you return, and who

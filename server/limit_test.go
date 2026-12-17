@@ -388,3 +388,19 @@ func TestLimitRefusedAsksAgain(t *testing.T) {
 		t.Errorf("%d let through, not 4", got)
 	}
 }
+
+// One refused keeps nothing new: a network that has had its rides, asking
+// from 1000 more addresses it has not asked from, keeps only what the four
+// it let through left. Under ten milliseconds.
+func TestLimitRefusedKeepsNothing(t *testing.T) {
+	l := &limit{burst: 1, every: time.Hour, busy: 16, busyIP: 2, wide: true}
+	for i := range 1004 {
+		ip := fmt.Sprintf("2001:db8:5:%x::1", i) // its own /64, 256 to a /56
+		if l.take(ip) {
+			l.done(ip)
+		}
+	}
+	if len(l.left) != 7 { // two /64s in each of two /56s, the two /56s, the /48
+		t.Errorf("%d kept", len(l.left))
+	}
+}

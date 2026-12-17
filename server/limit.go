@@ -49,17 +49,17 @@ func (l *limit) takeAt(ip string, now time.Time) bool {
 	}
 	home := netOf(ip, 32, 56)
 	keys, times := l.nets(ip)
+	left := make([]float64, len(keys))
 	ok := l.n < l.busy && l.busyBy[home] < l.busyIP
 	for i, k := range keys {
-		ok = l.fill(k, times[i]*l.burst, time.Duration(float64(l.every)/times[i]), now) >= 1 && ok
+		left[i] = l.fill(k, times[i]*l.burst, time.Duration(float64(l.every)/times[i]), now)
+		ok = ok && left[i] >= 1
 	}
 	if !ok {
 		return false
 	}
-	for _, k := range keys {
-		a := l.left[k]
-		a.n--
-		l.left[k] = a
+	for i, k := range keys {
+		l.left[k] = allowance{left[i] - 1, now}
 	}
 	l.n++
 	l.busyBy[home]++
@@ -83,11 +83,12 @@ func (l *limit) nets(ip string) (keys []string, times []float64) {
 	return keys, times
 }
 
-// fill: what this address or network may still ask, now, kept as of now.
+// fill: what this address or network may still ask, now; kept as of now
+// when it is kept already, so that one refused keeps nothing new.
 func (l *limit) fill(k string, most float64, every time.Duration, now time.Time) float64 {
 	a, ok := l.left[k]
 	if !ok {
-		a = allowance{most, now}
+		return most
 	}
 	a.n, a.at = min(most, a.n+now.Sub(a.at).Seconds()/every.Seconds()), now
 	l.left[k] = a
