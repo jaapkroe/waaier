@@ -461,6 +461,9 @@ a.btn { text-decoration: none; }
 .c-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 16px; line-height: 24px; white-space: nowrap; overflow: hidden; }
 /* The slope, on a climb the number that counts: big. */
 .c-left b { font-size: 22px; }
+/* The height where I ride, beside it: a mountain and the metres. */
+.c-ele { margin-left: 8px; white-space: nowrap; }
+.c-ele .icon { width: 16px; height: 16px; margin-right: 3px; vertical-align: -2px; stroke-width: 2.4; }
 .c-right { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 /* The route's name, between them, where it fits whole (course.js). */
 .c-name { flex: none; color: var(--soft); }

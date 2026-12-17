@@ -810,9 +810,9 @@ export function rideScreen(app) {
       fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, which()));
     }
 
-    // The road: the profile, the VAM over the last minute, a new lap.
+    // The road: the profile, a new lap.
     if (course) {
-      course.update({ d: s.watching ? look ?? 0 : r.d || 0, vam });
+      course.update({ d: s.watching ? look ?? 0 : r.d || 0 });
       const o = course.outlook;
       const here = `${o.lap} ${o.back}`;
       // To a finish: how many laps to go, the last one said.

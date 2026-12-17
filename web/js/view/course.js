@@ -1,12 +1,13 @@
 // The road as a height profile, with who rides there: the 200 m or the 2 km
 // around me, me at a third of it, or the whole route, a tap from one to the
-// next. Above it the slope, the VAM, and what comes: the top, the next
-// climb, or how far round; between them the route's name, where it fits. A
+// next. Above it the slope, the height where I ride, and what comes: the
+// top, the next climb, or how far round; between them the route's name,
+// where it fits. A
 // scale bar says how far is how wide; between groups apart, how many
 // seconds. Beside the slope, the road's surface where it is no plain road.
 import { gap } from '../engine/race.js';
 import { ahead, outlook, place, surfaceAt } from '../engine/route.js';
-import { JERSEYS, T, fmt, h, inkOn } from '../ui.js';
+import { JERSEYS, T, fmt, h, icon, inkOn } from '../ui.js';
 
 // The two that follow the road: metres behind me, ahead, and a height every
 // so many metres. Me at a third, to see who comes behind as well as ahead.
@@ -61,17 +62,19 @@ export class Course {
     this.tags = []; // the gaps drawn: [{x, y, w, text}]
   }
 
-  // The words, a few times a second. d: where I am; vam: m an hour, or 0.
+  // The words, a few times a second. d: where I am.
   update(now) {
     this.last = now;
-    const { d, vam = 0 } = now;
+    const { d } = now;
     const r = this.route;
     const o = (this.outlook = outlook(r, d));
-    const grade = (ahead(r, d, { back: 10, len: 10, step: 10 }).reduce((a, e, i, all) => (i ? a + e - all[i - 1] : a), 0)) / 20;
+    // The slope over 20 m, and the height in the middle of it: here.
+    const [e0, here, e1] = ahead(r, d, { back: 10, len: 10, step: 10 });
+    const grade = (e1 - e0) / 20;
     this.el.classList.toggle('all', this.zoom === 'all');
     const surface = SURFACE[surfaceAt(r, d)]?.(this.land);
     fill2(this.left, h('b', {}, fmt.num(grade * 100, 1) + '%'), surface && h('span', { class: 'c-surface' }, ` ${surface}`),
-      vam >= 100 && grade > 0.015 && h('span', {}, ` VAM ${Math.round(vam / 10) * 10}`));
+      h('span', { class: 'c-ele' }, icon('peak'), h('span', { class: 'sr' }, T(' hoogte ', ' height ')), `${fmt.num(Math.round(here))} m`));
     let what;
     if (this.zoom === 'all') {
       const done = r.loop || !o.back ? r.total - o.toGo : r.total - o.x;

@@ -294,7 +294,14 @@ try {
   assert.deepEqual(zooms, ['all', 'close', 'near']);
   assert.equal(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.zoom'))), 'near');
   assert.equal(await s.page.locator('.pack').count(), 0, 'no strip under it');
-  console.log('ok  the numbers switch with a tap: W/kg and VAM, each said what it is, time and a 24-hour clock; the profile at 200 m, 2 km, all');
+  // Over it, beside the slope, the height where I ride, in whole metres; a
+  // screen reader hears that it is the height. The VAM is a tile's alone.
+  const ele = await peek(s.page, `async (app) => (await import('/js/engine/route.js')).spot(app.session.route, app.session.ride.d).ele`);
+  const top = await s.page.locator('.c-left').innerText();
+  assert.ok(Math.abs(Number(/(-?[\d.]+) m$/.exec(top)?.[1].replaceAll('.', '')) - ele) <= 2, `${top} at ${ele} m`);
+  assert.doesNotMatch(top, /VAM/);
+  assert.match(await s.page.locator('.course').getAttribute('aria-label'), /%\s*hoogte -?[\d.]+ m, /);
+  console.log('ok  the numbers switch with a tap: W/kg and VAM, each said what it is, time and a 24-hour clock; the profile at 200 m, 2 km, all, with the height');
   // On the profile each rider where they ride: me at 500 m, a third from the
   // left, a group of five at 560 m (a stack of the front three, +2), one
   // alone at 620 m; between each two groups the gap in seconds (at walking
