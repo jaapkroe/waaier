@@ -94,14 +94,27 @@ export async function openParquet(readRange, size, codecs = {}) {
   return { size, numRows: f[3], createdBy: f[6] && utf8.decode(f[6]), meta, schema, leaves, rowGroups, readRange, codecs: { ZSTD: unzstd, ...codecs } };
 }
 
-// The tree of columns from the flat list in the footer. Each node has its
+// The files of a plan of GET /api/overture/plan (docs/server.md, "Baking on
+// the device"), each as openParquet gives a file but with only the row
+// groups that meet the plan's box and without statistics: the server read
+// the footers. readRange(path, offset, length) gives a Promise of bytes.
+export function fromPlan(plan, readRange, codecs = {}) {
+  const { schema, leaves } = schemaOf(plan.schema);
+  return plan.files.map((path, k) => ({
+    path, schema, leaves, rowGroups: plan.groups.filter(g => g.file === k),
+    readRange: (offset, length) => readRange(path, offset, length), codecs: { ZSTD: unzstd, ...codecs },
+  }));
+}
+
+// The tree of columns from the flat list in the footer (or of a plan, whose
+// names are strings already). Each node has its
 // name, repetition, and the definition and repetition levels at which it is
 // there (def, rep); a group its children and the leaves below it.
 function schemaOf(elements) {
   const leaves = [];
   let k = 0;
   const walk = (path, def, rep) => {
-    const e = elements[k++], name = utf8.decode(e[4]), repetition = path ? (e[3] ?? REQUIRED) : REQUIRED;
+    const e = elements[k++], name = typeof e[4] === 'string' ? e[4] : utf8.decode(e[4]), repetition = path ? (e[3] ?? REQUIRED) : REQUIRED;
     const node = { name, repetition, def: def + (repetition !== REQUIRED), rep: rep + (repetition === REPEATED) };
     path = path ? [...path, name] : [];
     if (e[5] === undefined) {
@@ -166,31 +179,59 @@ export function groupsInBox(file, [w, s, e, n], box = 'bbox') {
 // The rows of row group g, of the top-level columns named, one by one: a
 // caller may drop each once read. Only those columns' chunks are fetched,
 // in one range where they lie together, and decoded one after the other.
-export async function readRows(file, g, names) {
+// where: [one of names, test]: that column is read first, and only the rows
+// whose value passes are read further and yielded. The other columns are
+// fetched only if a row passes, and a page of a column of one leaf is not
+// even decompressed when no row of it does.
+export async function readRows(file, g, names, { where } = {}) {
   const group = file.rowGroups[g];
   const nodes = names.map(name => file.schema.children.find(c => c.name === name) ?? fail(`no column ${name}`));
-  const runs = [];
-  for (const i of nodes.flatMap(n => n.leaves).sort((a, b) => group.columns[a].start - group.columns[b].start)) {
-    const c = group.columns[i], last = runs.at(-1);
-    if (last && last.end === c.start) { last.end += c.length; last.leaves.push(i); }
-    else runs.push({ start: c.start, end: c.start + c.length, leaves: [i] });
-  }
-  const bytes = await Promise.all(runs.map(r => file.readRange(r.start, r.end - r.start)));
   const cur = [];
-  for (const [k, r] of runs.entries()) {
-    for (const i of r.leaves) {
-      const c = group.columns[i];
-      cur[i] = await chunk(file, file.leaves[i], c, bytes[k].subarray(c.start - r.start, c.start - r.start + c.length));
-    }
+  let keep = null;
+  if (where) {
+    const node = nodes[names.indexOf(where[0])] ?? fail(`no column ${where[0]} among those read`);
+    await load(file, g, node.leaves, cur, null);
+    const read = reader(node, cur);
+    keep = new Uint8Array(group.numRows);
+    let any = 0;
+    for (let r = 0; r < group.numRows; r++) any |= keep[r] = where[1](read()) ? 1 : 0;
+    for (const i of node.leaves) cur[i].i = cur[i].v = 0;
+    if (!any) return [][Symbol.iterator]();
   }
-  const fields = nodes.map(n => [n.name, reader(n, cur)]);
+  // A page can be passed over in a column of one leaf: its levels are a row each.
+  const single = new Set(nodes.filter(n => n.leaves.length === 1 && !file.leaves[n.leaves[0]].rep).map(n => n.leaves[0]));
+  await load(file, g, nodes.flatMap(n => n.leaves).filter(i => !cur[i]), cur, keep, single);
+  const fields = nodes.map(n => [n.name, reader(n, cur), reader(n, cur, true)]);
   return (function* rows() {
     for (let r = 0; r < group.numRows; r++) {
+      if (keep && !keep[r]) {
+        for (const f of fields) f[2]();
+        continue;
+      }
       const row = {};
       for (const [name, read] of fields) row[name] = read();
       yield row;
     }
   })();
+}
+
+// The chunks of the leaves (indices) of row group g into cur: fetched, a run
+// of them side by side in one range, then decoded one by one.
+async function load(file, g, leaves, cur, keep, single) {
+  const group = file.rowGroups[g], runs = [];
+  for (const i of [...leaves].sort((a, b) => group.columns[a].start - group.columns[b].start)) {
+    const c = group.columns[i], last = runs.at(-1);
+    if (last && last.end === c.start) { last.end += c.length; last.leaves.push(i); }
+    else runs.push({ start: c.start, end: c.start + c.length, leaves: [i] });
+  }
+  const bytes = await Promise.all(runs.map(r => file.readRange(r.start, r.end - r.start)));
+  for (const [k, r] of runs.entries()) {
+    for (const i of r.leaves) {
+      const c = group.columns[i], at = c.start - r.start;
+      cur[i] = await chunk(file, file.leaves[i], c, bytes[k].subarray(at, at + c.length), single?.has(i) ? keep : null);
+    }
+    bytes[k] = null;
+  }
 }
 
 function fail(why) { throw new Error(`parquet: ${why}`); }
@@ -204,7 +245,10 @@ async function inflate(file, codec, bytes, size) {
 
 // One column chunk, page by page: its levels and its values, those that are
 // there, in order. i and v are where a reader is in them.
-async function chunk(file, leaf, col, bytes) {
+// keep: the rows read, of a leaf with a level a row; a page of none of
+// them is passed over, its levels left at none (or, of a required leaf,
+// its values left empty).
+async function chunk(file, leaf, col, bytes, keep) {
   const n = col.numValues;
   const c = { def: leaf.def ? new Uint8Array(n) : null, rep: leaf.rep ? new Uint8Array(n) : null, values: store(leaf, n), i: 0, v: 0, n };
   let dict = null, at = 0, nv = 0;
@@ -214,9 +258,16 @@ async function chunk(file, leaf, col, bytes) {
     if (h[1] === DICTIONARY_PAGE) {
       dict = store(leaf, h[7][1]);
       plain(leaf, await inflate(file, col.codec, bytes.subarray(q, p), h[2]), 0, dict, 0, dict.length);
+      if (leaf.string) for (let k = 0; k < dict.length; k++) dict[k] = utf8.decode(dict[k]);
     } else if (h[1] === DATA_PAGE) {
-      const page = await inflate(file, col.codec, bytes.subarray(q, p), h[2]), d = h[5], count = d[1];
+      const d = h[5], count = d[1];
       if (at + count > n) fail(`${leaf.path} has more values than its ${n}`);
+      if (keep && !keep.subarray(at, at + count).includes(1)) {
+        if (!c.def) nv += count;
+        at += count;
+        continue;
+      }
+      const page = await inflate(file, col.codec, bytes.subarray(q, p), h[2]);
       if ((c.rep && d[4] !== RLE) || (c.def && d[3] !== RLE)) fail(`${leaf.path}: levels not in RLE`);
       let o = 0, m = count;
       if (c.rep) o = levels(page, o, leaf.rep, count, c.rep, at);
@@ -305,12 +356,12 @@ function plain(leaf, b, o, out, at, n) {
     case 'BYTE_ARRAY':
       for (let k = 0; k < n; k++) {
         const len = dv.getUint32(o, true), v = b.subarray(o + 4, o + 4 + len);
-        out[at + k] = leaf.string ? utf8.decode(v) : v;
+        out[at + k] = v;
         o += 4 + len;
       }
       return;
     case 'FIXED_LEN_BYTE_ARRAY':
-      for (let k = 0; k < n; k++, o += leaf.size) out[at + k] = leaf.string ? utf8.decode(b.subarray(o, o + leaf.size)) : b.subarray(o, o + leaf.size);
+      for (let k = 0; k < n; k++, o += leaf.size) out[at + k] = b.subarray(o, o + leaf.size);
       return;
   }
   fail(`${leaf.type} values are not read`);
@@ -319,17 +370,20 @@ function plain(leaf, b, o, out, at, n) {
 // Rows from the levels (Dremel's assembly): a function that reads the value
 // of node in the next slot of the columns below it. The levels of any one
 // leaf below say whether node is there; where it is not, or is an empty
-// list, each leaf below has one entry for it.
-function reader(node, cur) {
+// list, each leaf below has one entry for it. dry: it only moves on.
+function reader(node, cur, dry) {
   const first = cur[node.leaves[0]], below = node.leaves.map(i => cur[i]);
   const level = () => (first.def ? first.def[first.i] : 0);
   const skip = () => { for (const c of below) c.i++; };
-  const value = content(node, cur);
+  const value = content(node, cur, dry);
   if (node.repetition === REPEATED) {
     return () => {
-      if (level() < node.def) { skip(); return []; }
-      const out = [];
-      do out.push(value()); while (first.i < first.n && first.rep[first.i] === node.rep);
+      if (level() < node.def) { skip(); return dry ? null : []; }
+      const out = dry ? null : [];
+      do {
+        const v = value();
+        out?.push(v);
+      } while (first.i < first.n && first.rep[first.i] === node.rep);
       return out;
     };
   }
@@ -337,16 +391,22 @@ function reader(node, cur) {
   return value;
 }
 
-// What node holds once it is there: a leaf its value, a list or map the
-// array of its repeated child, that child the item or [key, value], a
-// struct an object of its fields.
-function content(node, cur) {
+// What node holds once it is there: a leaf its value (text decoded only
+// now, of the rows read), a list or map the array of its repeated child,
+// that child the item or [key, value], a struct an object of its fields.
+function content(node, cur, dry) {
   if (!node.children) {
     const c = cur[node.leaves[0]];
-    return () => { c.i++; return c.values[c.v++]; };
+    if (dry) return () => { c.i++; c.v++; };
+    return () => {
+      c.i++;
+      const v = c.values[c.v++];
+      return node.string && v instanceof Uint8Array ? utf8.decode(v) : v;
+    };
   }
-  if (node.items || node.item) return reader(node.children[0], cur);
-  const fields = node.children.map(c => [c.name, reader(c, cur)]);
+  if (node.items || node.item) return reader(node.children[0], cur, dry);
+  const fields = node.children.map(c => [c.name, reader(c, cur, dry)]);
+  if (dry) return () => { for (const f of fields) f[1](); };
   if (node.pair) return () => [fields[0][1](), fields[1]?.[1]() ?? null];
   return () => {
     const o = {};

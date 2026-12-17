@@ -94,6 +94,19 @@ test('the row groups whose bbox statistics meet a box', async () => {
   assert.deepEqual(groupsInBox(file, [x0, y1, x1, y1 + 1]), [2], 'a group without statistics is kept');
 });
 
+// As bake.js reads a route's box: the box of each row first, the rest
+// only of the rows in it.
+test('with where, only the rows whose value passes are read and yielded', async () => {
+  const file = await open('overture.zstd.parquet'), all = want.groups[0].rows;
+  const inside = b => b !== null && b.xmin < all[5].bbox.xmin;
+  const got = await readRows(file, 0, NAMES, { where: ['bbox', inside] });
+  assert.deepEqual(plain([...got]), all.filter(r => inside(r.bbox)));
+  assert.ok(all.some(r => !inside(r.bbox)) && all.some(r => inside(r.bbox)), 'some in, some out');
+  file.ranges.length = 0;
+  assert.deepEqual([...await readRows(file, 0, NAMES, { where: ['bbox', () => false] })], []);
+  assert.equal(file.ranges.length, 1, 'no row passes: only the box is fetched');
+});
+
 // The first row group again with ZSTD, as all of Overture's pages are:
 // read through zstd.js unless a caller gives its own codec.
 test('pages compressed with ZSTD are read as pyarrow reads them', async () => {
