@@ -1,0 +1,76 @@
+package main
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"os"
+	"testing"
+)
+
+// The index reads a Parquet footer as pyarrow does (test/data/make.py made
+// the file, overture.json has pyarrow's statistics of it): the columns
+// asked for and bbox, the row group's rows and box, where each chunk lies;
+// and a plan has the row group for a box it meets, not for one beside it.
+func TestOvertureFooter(t *testing.T) {
+	b, err := os.ReadFile("../test/data/overture.zstd.parquet")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := int(binary.LittleEndian.Uint32(b[len(b)-8:]))
+	f := oFile{Path: "theme=base/type=land/part-0.parquet", Size: int64(len(b))}
+	js, repeated, err := readFooter(b[len(b)-8-n:len(b)-8], []string{"class", "geometry", "names", "bbox", "nothing"}, &f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema []map[string]any
+	json.Unmarshal(js, &schema)
+	var names []any
+	for _, e := range schema {
+		names = append(names, e["4"])
+	}
+	// The root with the four columns kept, each with what lies below it.
+	if len(schema) == 0 || schema[0]["5"] != 4.0 || names[1] != "bbox" || names[6] != "names" || names[len(names)-2] != "class" ||
+		names[len(names)-1] != "geometry" {
+		t.Fatalf("schema %v", names)
+	}
+	// bbox 4, names 7 (primary, common's key and value, rules' variant,
+	// language, value and between), class, geometry.
+	if len(repeated) != 13 || len(f.Groups) != 1 || f.Groups[0].Rows != 16 || len(f.Chunks) != 13 || len(f.Values) != 6 {
+		t.Fatalf("%d leaves, groups %+v, %d chunks, values %v", len(repeated), f.Groups, len(f.Chunks), f.Values)
+	}
+	want := [4]float32{0.003238327568396926, 50.0002326965332, 0.480442613363266, 50.81612777709961}
+	if f.Groups[0].Box != want {
+		t.Errorf("box %v, not %v", f.Groups[0].Box, want)
+	}
+	end := int64(len(b) - 8 - n)
+	for i, c := range f.Chunks {
+		// ZSTD, within the file, and a page header first: a struct whose
+		// first field is the page's type, an i32.
+		at := f.Groups[0].Start + int64(c.At)
+		if f.Codecs[i] != 6 || at < 4 || at+int64(c.Length) > end || b[at] != 0x15 {
+			t.Errorf("chunk %d: %+v, codec %d", i, c, f.Codecs[i])
+		}
+	}
+	idx := &oIndex{Theme: "land", Schema: js, Repeated: repeated, Files: []oFile{f}}
+	p := idx.plan([4]float64{0.4, 50.5, 0.6, 51})
+	if len(p.Groups) != 1 || len(p.Files) != 1 || len(p.Groups[0].Columns) != 13 || p.Groups[0].NumRows != 16 {
+		t.Fatalf("plan %+v", p)
+	}
+	var sum, ranged int64
+	for i, c := range p.Groups[0].Columns {
+		sum += c.Length
+		// Of names' common and rules (repeated) more values than rows.
+		if repeated[i] && c.NumValues < 16 || !repeated[i] && c.NumValues != 16 {
+			t.Errorf("column %d: %d values", i, c.NumValues)
+		}
+	}
+	for _, r := range p.Groups[0].Ranges {
+		ranged += r[1]
+	}
+	if sum != ranged || len(p.Groups[0].Ranges) > 4 {
+		t.Errorf("%d bytes of columns, %d in ranges %v", sum, ranged, p.Groups[0].Ranges)
+	}
+	if p := idx.plan([4]float64{0.481, 50, 0.6, 51}); len(p.Groups) != 0 {
+		t.Errorf("a box beside it: %+v", p)
+	}
+}
