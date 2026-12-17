@@ -191,15 +191,17 @@ export class World3D {
 
   // Where the rider is, d m along as ridden (route.js's place): the piece
   // there is built first, then the next one ahead (back from the end of a
-  // road: the one before); the one behind stays, any further back is let
-  // go. Ready while the piece there is built. Each frame, built or not.
+  // road: the one before), then the one behind, if it is not there (a
+  // loop's start, a jump): its far ground lies under theirs. Any further
+  // back is let go. A piece not baked yet waits. Ready while the piece there
+  // is built. Each frame, built or not.
   go(d) {
     if (this.failed || !this.gl) return;
     const more = this.id.startsWith('gpx:') && piecesOf(this.id, this.route);
     if (more?.length) this.pieces = more;
     const N = this.pieces.length, { x, back } = place(this.route, Math.max(0, d));
     const f = this.pieces.findIndex(p => x < p.to), i = f < 0 ? N - 1 : f;
-    const want = [i, this.#wrap(i + (back ? -1 : 1))].filter(k => k >= 0 && k < N), keep = new Set(this.#beside(i));
+    const way = back ? -1 : 1, want = [i, this.#wrap(i + way), this.#wrap(i - way)].filter(k => k >= 0 && k < N), keep = new Set(this.#beside(i));
     for (const k of [...this.parts.keys()]) if (!keep.has(k)) this.#drop(k);
     if (this.job && !want.includes(this.job.i)) { this.job.worker.terminate(); this.job = null; }
     const next = want.find(k => !this.parts.has(k) && this.pieces[k].url);

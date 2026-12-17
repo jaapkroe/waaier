@@ -283,7 +283,8 @@ the server: the answer to the POST has the height of each point, from the
 height map the bake reads, and the app gives them to the route
 (`withHeights` in `route.js`, smoothed as a file's) before it shows it or
 sends it to the group. The key does not count the heights, so it stays the
-same; the bake bakes with them too.
+same; the bake bakes with them too, so a mountain route from such a file
+gets its far ground (`defaults`).
 
 A world is known by its route's key: the SHA-256 of the JSON of the route's
 points, `[[lat, lon], …]`, each rounded to 6 decimals and written as
@@ -301,13 +302,14 @@ The server bakes a long route's world in pieces of a few km of route each,
 all in one frame (the route's first point as origin), each its own grids
 round its own stretch; its index says from where to where along the route
 each one goes, and its first point (`at`), where `pieces` in `worlds.js`
-begins it on the app's own measure. The ride builds them as the rider goes (`go(d)` in
-`world3d.js`, each frame): the piece under the rider first, then the next
-one ahead (back from the end of a road: the one before). The one behind is
-kept, as the camera may look back at it; any further back is let go, its
-buffers off the GPU. One piece is built at a time, in a scenery worker of
-its own that ends when it is done. So the ride holds three pieces' meshes at
-most, and one build's memory in a worker, however long the route. Under a
+begins it on the app's own measure. The ride builds them as the rider goes
+(`go(d)` in `world3d.js`, each frame): the piece under the rider first,
+then the next one ahead (back from the end of a road: the one before),
+then the one behind where it is not there yet (a loop's start, a jump), as
+the camera may look back at it; any further back is let go, its buffers
+off the GPU. One piece is built at a time, in a scenery worker of its own
+that ends when it is done. So the ride holds three pieces' meshes at most,
+and one build's memory in a worker, however long the route. Under a
 piece not built yet (a jump ahead, a slow phone) the drawn road shows, with
 the bar of how far it is, until it is. A world of one piece, as all of ours,
 is built once at the start, as before.
@@ -354,10 +356,12 @@ lower under the near ground of the pieces drawn with it, the one before and
 the one after (`build`'s `held`), but for the last 100 m of it, as a world
 of one piece has it under all its near grid; elsewhere at its own height.
 Into the next piece the far ground is that piece's: where the two overlap
-the same, but lower under the piece after it (a dent until that is built)
-and no longer under the one let go. The Ventoux in four pieces: from
-Bédoin its top shows as in its own world; each piece drew only the far
-ground nearest its own stretch before, and from there no top was drawn.
+the same, but lower under the piece after it and no longer under the one
+let go. Under a piece held but not built yet it is a dent, until that is
+baked and built: seconds, but behind a loop's start, while its world is
+baked, until its last piece is. The Ventoux in four pieces: from Bédoin
+its top shows as in its own world; each piece drew only the far ground
+nearest its own stretch before, and from there no top was drawn.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
