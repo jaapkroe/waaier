@@ -477,11 +477,18 @@ try {
   await board('Tijd per zone').getByText('Zones van je maximale hartslag, 188.').waitFor();
   assert.equal(await board('Waar je reed').locator('.map polyline').count(), 2);
   assert.equal(await board('Waar je reed').locator('svg.hills').count(), 1);
+  // The map drawn for the box it has now: a box of a new size is fitted by
+  // its ResizeObserver and painted a frame later, with the old tiles till then.
+  const drawn = () => jp.waitForFunction(() => {
+    const m = document.querySelector('.map.tiled'), r = m.getBoundingClientRect(), v = m.querySelector('svg').viewBox.baseVal;
+    return v.width === Math.round(r.width) && v.height === Math.round(r.height);
+  });
   // The road on the map's tiles: at the zoom that shows it whole, nothing
   // cut off, the tiles under all of it; at a phone's width and wider.
   const onMap = async () => {
     const map = board('Waar je reed').locator('.map.tiled');
     await map.locator('.tiles img').first().waitFor();
+    await drawn();
     await jp.waitForFunction(() => [...document.querySelectorAll('.map .tiles img')].every(i => i.complete && i.naturalWidth === 256));
     return map.evaluate(m => {
       m.scrollIntoView({ block: 'center' });
@@ -514,8 +521,7 @@ try {
   // the whole road, which hides its button again.
   const map = board('Waar je reed').locator('.map');
   await jp.waitForFunction(w => document.querySelector('.map.tiled')?.getBoundingClientRect().width < w, wide.w);
-  // The map fits the road again from its ResizeObserver, and draws it a frame later.
-  await jp.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await drawn();
   const road = () => map.evaluate(m => {
     const pts = m.querySelector('svg polyline:not(.rim)').getAttribute('points').split(' ').map(p => p.split(',').map(Number));
     return { w: Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])), at: pts[0] };
