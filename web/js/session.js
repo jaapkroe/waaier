@@ -7,7 +7,7 @@ import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf } from './engine/physics.js';
 import { Splits, Trail, finishLine, record, result, roadKey, segments } from './engine/race.js';
 import { Ride } from './engine/ride.js';
-import { spot, surfaceAt } from './engine/route.js';
+import { place, spot, surfaceAt } from './engine/route.js';
 import { next, ridden } from './engine/schedule.js';
 import * as W from './engine/workout.js';
 import { forgetSpots, got, net, others } from './net.js';
@@ -209,10 +209,29 @@ export class Session {
     const i = Math.max(0, line.findIndex(r => r.id === this.you));
     this.ride.d = this.company ? 7.7 : riding.length ? Math.max(this.from, Math.min(...riding.map(o => o.d)) - 3) : this.from || 8 + (line.length - 1 - i) * 2.3;
     this.ride.v = this.fromV; // back after a reload: on as fast as before it, not from a standstill
+    this.#clocks();
+    return true;
+  }
+
+  // The times over the road, mine and the company's, from where each is now.
+  #clocks() {
     const timer = d => (this.workout ? null : new Splits(this.route, { finish: this.finish, segs: this.segs, start: { d, t: this.since } }));
     this.splits = timer(this.ride.d);
     this.botSplits = this.company?.bots.map(b => timer(b.ride.d));
-    return true;
+  }
+
+  // Alone with the demo trainer: to x m along the route, on this lap and
+  // the same way round, the company along by as much. The times start anew
+  // there, as the gaps do: none over a stretch jumped.
+  jump(x) {
+    const r = this.ride, total = this.route?.total;
+    if (!this.solo || r.d == null || !total) return;
+    const { laps, back } = place(this.route, Math.max(0, r.d));
+    const by = laps * total + (back ? total - x : x) - r.d;
+    r.d += by;
+    for (const b of this.company?.bots || []) b.ride.d = Math.max(0, b.ride.d + by);
+    this.trails.clear();
+    this.#clocks();
   }
 
   // A time of mine: to the room, as the best of this ride; and to the record

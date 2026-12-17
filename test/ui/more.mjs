@@ -314,6 +314,17 @@ try {
   assert.doesNotMatch(top, /VAM/);
   assert.match(await s.page.locator('.course').getAttribute('aria-label'), /%\s*hoogte -?[\d.]+ m, /);
   console.log('ok  the numbers switch with a tap: W/kg and VAM, each said what it is, time and a 24-hour clock; the profile at 200 m, 2 km, all, with the height');
+  // The demo trainer, alone on a route: a slide to anywhere on it, said in
+  // km. Let go, I ride on from there, on this lap; while it is not moved it
+  // follows where I ride.
+  const slide = s.page.getByRole('slider', { name: /^Plek: km / });
+  const half = await peek(s.page, '(app) => Math.round(app.session.route.total / 200) * 100');
+  await slide.evaluate((e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, half);
+  const there = await peek(s.page, '(app) => app.session.ride.d');
+  assert.ok(there >= half && there < half + 50, `at ${there} m, not ${half}`);
+  await until('it follows where I ride', async () => Number(await slide.inputValue()) > half);
+  assert.match(await slide.getAttribute('aria-valuetext'), /^km \d+,\d$/);
+  console.log('ok  the demo trainer alone on a route: a slide to anywhere on it, which follows where I ride');
   // On the profile each rider where they ride: me at 500 m, a third from the
   // left, a group of five at 560 m (a stack of the front three, +2), one
   // alone at 620 m; between each two groups the gap in seconds (at walking

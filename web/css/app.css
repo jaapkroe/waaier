@@ -674,8 +674,10 @@ button.metric { min-height: 44px; }
 .erg-btn span { display: flex; flex-direction: column; align-items: center; font-weight: 800; line-height: 1.1; }
 .erg-btn small { font-size: 13px; font-weight: 600; line-height: 1.1; }
 .coachbar .next-btn .icon { width: 28px; height: 28px; }
-.legs { flex: 1 1 120px; display: flex; flex-direction: column; }
-.legs input { width: 100%; height: 30px; accent-color: var(--go); }
+/* The demo trainer's: its legs, and alone on a route where on it. */
+.slide { flex: 1 1 100px; display: flex; flex-direction: column; min-width: 0; }
+.slide small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slide input { width: 100%; height: 30px; accent-color: var(--go); }
 
 /* A phone upright: the tools in a row, each its icon over its name; under
    them the level, and Stop at the end. */

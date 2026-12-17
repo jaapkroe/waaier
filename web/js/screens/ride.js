@@ -5,7 +5,7 @@ import { Mean, leaderOf } from '../engine/group.js';
 import { keepsLeft } from '../engine/lands.js';
 import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, gaps, leads, standings, wheels } from '../engine/race.js';
-import { spot } from '../engine/route.js';
+import { place, spot } from '../engine/route.js';
 import { BACK, abreast, tailOf, wideBack } from '../engine/scenery.js';
 import { skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zoneOf }
@@ -374,6 +374,21 @@ export function rideScreen(app) {
     s.op('level', asked.x);
     refresh();
   };
+  // The demo trainer, alone on a route: anywhere on it at a slide, to see a
+  // climb or a stretch without riding there (Session.jump). While it is not
+  // moved it shows where I ride (numbers).
+  let moving = false;
+  const whereText = new Text();
+  const kmOf = x => `km ${fmt.km(x, 1)}`;
+  const where = s.solo && s.route?.lat && h('input', { type: 'range', min: 0, max: Math.round(s.route.total), step: 10, value: 0,
+    oninput: e => { moving = true; showWhere(+e.target.value); }, onchange: e => { moving = false; s.jump(+e.target.value); } });
+  const showWhere = x => {
+    const text = T(`Plek: ${kmOf(x)}`, `Place: ${kmOf(x)}`);
+    if (whereText.data !== text) { whereText.data = text; where.setAttribute('aria-valuetext', kmOf(x)); }
+  };
+  const whereField = where && h('label', { class: 'slide' }, h('small', {}, whereText), where);
+  if (where) showWhere(0);
+
   // ERG on and off with a tap, as in the settings: a sprint on the route's
   // resistance, and back.
   const flipErg = () => {
@@ -498,9 +513,10 @@ export function rideScreen(app) {
       !s.solo && s.workout && !s.test && !leads && !s.watching && c.own > 0 && stepper(T('Mijn eigen niveau', 'My own level'), ownText(s.own),
         x => { setOwn(Math.min(1 + c.own, Math.max(1 - c.own, Math.round((s.own + x * 0.01) * 100) / 100))); setTimeout(refresh, 150); },
         { small: true, name: T('Eigen', 'Own'), about: meaning('own') }),
-      sensors.demo && !s.erg && h('label', { class: 'legs' }, h('small', {}, T('Proefbenen', 'Demo legs')),
+      sensors.demo && !s.erg && h('label', { class: 'slide' }, h('small', {}, T('Proefbenen', 'Demo legs')),
         h('input', { type: 'range', min: 0, max: Math.round(me.kg * 7), value: sensors.demo.watts,
           oninput: e => { sensors.demo.watts = +e.target.value; } })),
+      sensors.demo && whereField,
       !bar && btn(T('Stop', 'Stop'), stop, { cls: 'stop' }));
   }
 
@@ -808,6 +824,13 @@ export function rideScreen(app) {
       const other = perKg ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;
       fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, which()));
+    }
+
+    // The demo trainer's slide: where I ride, while it is not moved.
+    if (where && !moving && r.d != null) {
+      const x = place(s.route, Math.max(0, r.d)).x;
+      where.value = Math.round(x);
+      showWhere(x);
     }
 
     // The road: the profile, a new lap.
