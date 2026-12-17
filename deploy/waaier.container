@@ -39,9 +39,9 @@ Volume=waaier-games:/data:U
 Exec=-games /data
 Volume=waaier-tiles:/cache:U
 ReadOnly=true
-# Rooms and uploads live in memory, and a bake has up to BAKE_MB (768) of
+# Rooms and uploads live in memory, and a bake has up to BAKE_MB (4096) of
 # it: past this it restarts, the machine does not swap.
-PodmanArgs=--memory=1g
+PodmanArgs=--memory=5g
 NoNewPrivileges=true
 DropCapability=ALL
 HealthCmd=["/waaier","-healthcheck","-addr","0.0.0.0:8111"]

@@ -392,7 +392,7 @@ func (o *overture) plan(w http.ResponseWriter, r *http.Request) {
 	theme := r.URL.Query().Get("theme")
 	box, ok := boxOf(r.URL.Query().Get("bbox"))
 	if _, known := overtureThemes[theme]; !known || !ok {
-		http.Error(w, "theme: one of Overture's types that a bake reads; bbox: w,s,e,n in degrees, 1° on a side at most", http.StatusBadRequest)
+		http.Error(w, "theme: one of Overture's types that a bake reads; bbox: w,s,e,n in degrees, 2° on a side at most", http.StatusBadRequest)
 		return
 	}
 	s := o.index(theme)
@@ -415,7 +415,9 @@ func (o *overture) plan(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.idx.plan(box))
 }
 
-// boxOf: w,s,e,n in degrees, w < e and s < n, at most 1° on a side.
+// boxOf: w,s,e,n in degrees, w < e and s < n, at most 2° on a side: a
+// world of 20 km a side and the 25 km round it a bake looks for its
+// country in (bake.js's LANDS), up to 70° north.
 func boxOf(v string) ([4]float64, bool) {
 	var b [4]float64
 	part := strings.Split(v, ",")
@@ -429,7 +431,7 @@ func boxOf(v string) ([4]float64, bool) {
 		}
 		b[i] = f
 	}
-	return b, b[0] < b[2] && b[1] < b[3] && b[2]-b[0] <= 1 && b[3]-b[1] <= 1 && b[1] >= -90 && b[3] <= 90
+	return b, b[0] < b[2] && b[1] < b[3] && b[2]-b[0] <= 2 && b[3]-b[1] <= 2 && b[1] >= -90 && b[3] <= 90
 }
 
 // What a plan says (docs/server.md, "Worlds of one's own").

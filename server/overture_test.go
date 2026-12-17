@@ -79,3 +79,16 @@ func TestOvertureFooter(t *testing.T) {
 		t.Errorf("a box beside it: %+v", p)
 	}
 }
+
+// The box a bake may ask a plan for: up to 2° on a side, a world of 20 km
+// a side with the 25 km round it, far north; not more, nor turned round.
+func TestOvertureBox(t *testing.T) {
+	for v, ok := range map[string]bool{
+		"5.2,51.5,7.1,52.5": true, "20.1,69.9,22,70.6": true, "5,51,7.1,52": false, "5,51,6,53.5": false,
+		"6,51,5,52": false, "5,51,6": false, "5,51,x,52": false, "5,-91,6,-90": false,
+	} {
+		if _, got := boxOf(v); got != ok {
+			t.Errorf("box %s: %v", v, got)
+		}
+	}
+}

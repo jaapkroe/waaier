@@ -96,8 +96,8 @@ below).
 In headless Chromium with software rendering (no GPU), at 1.5 pixels per CSS pixel.
 
 Only drawing, never working out, happens while riding. The world is built
-once, by a worker, at the start (a long route's a piece at a time, ahead of
-the rider: [A world in pieces](#a-world-in-pieces)). After that it is
+once, by a worker, at the start (a route too spread for one world, a piece
+at a time, ahead of the rider: [A world in pieces](#a-world-in-pieces)). After that it is
 triangles on the GPU, and each frame only says where the camera is.
 
 ## From the map to the app
@@ -192,9 +192,13 @@ as the server's plans and the bytes from S3, the heights as Terrarium PNGs,
 which `png.js` decodes with the platform's own inflate. `bake.py` and
 `pack.py` still make the worlds of the app's own routes.
 
-**In pieces.** A route is baked in pieces of some 5 km along it (the
-metres from point to point, as `meters` in `route.js`), one after the
-other, each a world of its own: the box round its stretch of the route and
+**Whole, or in pieces.** A route whose world fits in one, a box of 20 ×
+20 km with its margin (`SIDE` in `bake.js`), is baked whole, as one piece,
+however often it rides the same roads: 15 laps of 10.7 km through
+Nijmegen are one world of 5.3 × 5.3 km, 360 kB, baked in 3 s once the
+map's bytes were kept. A route spread wider is baked in pieces of some 5 km
+along it (the metres from point to point, as `meters` in `route.js`), one
+after the other, each a world of its own: the box round its stretch of the route and
 its margin, never one box round the whole route. All pieces have one
 frame, the route's first point (`lat0`, `lon0`), so that each lies where
 the road and the others lie, and the edges of its grids on the 160 m of the
@@ -209,8 +213,8 @@ are of the whole route; the country and region of each piece are of the
 land under it. Where two pieces meet, both have the ground and what stands
 near the road there.
 
-**Bounded memory.** What a bake holds does not grow with the route's
-length, nor with how much the map has:
+**Bounded memory.** What a bake holds does not grow past a box of 20 ×
+20 km, with the route's length or with how much the map has:
 
 - It reads each type once per piece, a row group at a time, the next ones
   fetched meanwhile (8 at most, 24 MB of them compressed); of each row the
@@ -220,12 +224,14 @@ length, nor with how much the map has:
 - The ground is painted as the rows come: a cell takes an area of a type
   where it is no bigger than the one it has of that type, which is what
   painting them biggest first leaves. What it holds of the ground is a few
-  arrays of as many values as the box has cells (4 million at most).
+  arrays of as many values as the box has cells (16 million at most).
 - Of the rest it keeps the nearest the route, `CAP` in `bake.js` of each:
   10,000 buildings, 2000 parts, 8000 of each kind of thing (trees, points,
   lines, streams, places) and 5000 roads and as many railways, some twice
-  what the densest of the app's worlds has in 5 km. Past twice that the
-  farthest go; the header's `dropped` says how many of each.
+  what the densest of the app's worlds has in 5 km; a world of more than
+  10 × 10 km as many more as its area, four times at 20 × 20 km, as many
+  as the four pieces a ride holds at most. Past twice that the farthest
+  go; the header's `dropped` says how many of each.
 
 It does as `bake.py`, with `geom.js` for what shapely and Pillow do there:
 a polygon is filled pixel for pixel as Pillow fills it, an outline
@@ -321,48 +327,65 @@ come, as the host does; until then on the drawn road.
 
 ### A world in pieces
 
-The server bakes a long route's world in pieces of a few km of route each,
-all in one frame (the route's first point as origin), each its own grids
-round its own stretch; its index says from where to where along the route
-each one goes, and its first point (`at`), where `pieces` in `worlds.js`
-begins it on the app's own measure. The ride builds them as the rider goes
-(`go(d)` in `world3d.js`, each frame): the piece under the rider first,
-then the next one ahead (back from the end of a road: the one before),
-then the one behind where it is not there yet (a loop's start, a jump), as
-the camera may look back at it; any further back is let go, its buffers
-off the GPU. One piece is built at a time, in a scenery worker of its own
-that ends when it is done. So the ride holds three pieces' meshes at most,
-and one build's memory in a worker, however long the route. Under a
+The server bakes the world of a route too spread for one in pieces of a
+few km of route each, all in one frame (the route's first point as
+origin), each its own grids round its own stretch; its index says from
+where to where along the route each one goes, and its first point (`at`),
+where `pieces` in `worlds.js` begins it on the app's own measure. The ride
+builds them as the rider goes (`go(d)` in `world3d.js`, each frame, with
+`heldAt` in `scenery.js`): the piece under the rider first, and where the
+route came by here before (a lap after a lap, out and back) that is the
+piece of the first time, whose world is drawn there, with the piece of the
+road ridden now if it is another; then the one the rider comes into next,
+that of 1 km on (at a lap's end the first lap's start), else the next one
+(back from the end of a road: the one before); then the one behind, that
+of 1 km back, else the one before, where it is not there yet (a loop's
+start, a jump), as the camera may look back at it; any other is let go,
+its buffers off the GPU. One piece is built at a time, in a scenery worker
+of its own that ends when it is done. So the ride holds three pieces'
+meshes at most where it rides no road again, four where it does, and one
+build's memory in a worker, however long the route. Under a
 piece not built yet (a jump ahead, a slow phone) the drawn road shows, with
 the bar of how far it is, until it is. A world of one piece, as all of ours,
 is built once at the start, as before.
 
-The ride need not wait for the bake. While the server bakes, its index lists
-all the pieces it will bake, from the route's start on, those baked with
-their file (`pieces` in `worlds.js` gives one not baked yet no url), and
-each piece can be had as soon as it is baked. The ride takes the list anew
-as it grows and builds a piece once it is baked; under one that is not, the
-drawn road shows (`waiting` in `world3d.js`), with a slim bar over the
-picture in the lobby's words until the bake is done, over none of the
-race, the tiles and the buttons (`measure` in `ride.js`); while the bar of
-the 3D build shows, that one alone. The Ventoux from Bédoin as a GPX
-without heights (21.5 km, 4 pieces), Start pressed as soon as it was
-loaded, on a Pixel 7's screen: in the lobby 0.1 s after the file with
-1609 m of climbing, 3D 2.2 s after Start with 2 of its 4 pieces baked, the
-bake 6 s, the map's bytes kept on the server from before; on a server
+A world of one piece is there once it is baked whole; until then the
+drawn road shows. The Ventoux from Bédoin as a GPX without heights (21.5
+km, one world of 14 × 10 km), on a server of 4 cores that had read
+Overture's footers but kept none of the map's bytes there: its heights
+1.9 s after the file, the world 8 s later (6 s of CPU, 56 MB from S3, at
+most 283 MB, 776 kB).
+
+A world in pieces the ride need not wait for. While the server bakes, its
+index lists all the pieces it will bake, from the route's start on, those
+baked with their file (`pieces` in `worlds.js` gives one not baked yet no
+url), and each piece can be had as soon as it is baked. The ride takes the
+list anew as it grows and builds a piece once it is baked; under one that
+is not, the drawn road shows (`waiting` in `world3d.js`), with a slim bar
+over the picture in the lobby's words until the bake is done, over none of
+the race, the tiles and the buttons (`measure` in `ride.js`); while the bar
+of the 3D build shows, that one alone. The Ventoux from Bédoin as a GPX
+without heights, cut in 4 pieces to measure them, Start pressed as soon as
+it was loaded, on a Pixel 7's screen: in the lobby 0.1 s after the file
+with 1609 m of climbing, 3D 2.2 s after Start with 2 of its 4 pieces baked,
+the bake 6 s, the map's bytes kept on the server from before; on a server
 that had none (Overture's footers read first): 1.1 s, 20 s and 25 s. The
 resource meter says which pieces are there. A loop of 203 km through the
 towns of the Randstad, its 41 pieces baked by the server, ridden in jumps
 of 1 km on a Pixel 7's screen (Chromium, software rendering): each jump
-came into a piece built already, three pieces at most, the page's heap 15
-to 43 MB after a collection and all of Chromium 720 to 820 MB all the way.
+came into a piece built already, the page's heap 15 to 43 MB after a
+collection and all of Chromium 720 to 820 MB all the way.
 
 The pieces' grids overlap, and each draws only its own (`build`'s `span`):
 our road from its start to its end, and what lies nearer its own stretch of
 the route than any other: `nearestD` gives the d of the route's point
 nearest a place (the first of those as near; within 1.2 km of the route
-every point counts, beyond it one every 200 m), the same in every piece. So
-no house, tree, sign or side road is drawn twice or left out. The ground
+every point counts, beyond it one every 200 m), and where the route came
+by that point before, within 15 m after more than 40 m of other road
+(`firstTime`), the d of the first time: what lies by a road ridden again
+is the first time's piece's, as that road is. The same in every piece. So
+no house, tree, sign or side road is drawn twice or left out, and what
+lies round a road ridden again is in a piece the ride holds there. The ground
 goes in squares: a piece draws each square with a corner of its own, so on
 the line between two pieces both draw a row, and no gap shows. Its road is
 laid along the whole route, so it meets the next piece's exactly and a road
@@ -383,8 +406,7 @@ Into the next piece the far ground is that piece's: where the two overlap
 the same, but lower under the piece after it and no longer under the one
 let go. Under a piece held but not built yet it is a dent, until that is
 baked and built: seconds, but behind a loop's start, while its world is
-baked, until its last piece is. The Ventoux in four pieces: from Bédoin
-its top shows as in its own world; each piece drew only the far ground
+baked, until its last piece is. The Ventoux cut in four pieces: from Bédoin its top shows as in its own world; each piece drew only the far ground
 nearest its own stretch before, and from there no top was drawn.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)

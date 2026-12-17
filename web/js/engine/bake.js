@@ -41,7 +41,7 @@ import { TILE } from './scenery.js';
 const M = 111195.08; // m per degree of latitude, as route.js
 const RAD = Math.PI / 180;
 const CELL = 5; // m per cell of the ground grids
-export const MOST = 4e6; // cells at most: 10 × 10 km (the Alpe's is 8 × 9)
+export const SIDE = 4000; // cells a side at most: 20 km (the Alpe's world is 8 × 9 km); a route whose box fits is one world
 // What covers the ground (bake.py's numbers; the renderer has the colours).
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] =
   Array.from({ length: 19 }, (_, i) => i);
@@ -58,6 +58,8 @@ const ROADS = 600; // m: other roads and railways
 // worlds has in 5 km of route, the length of a piece: 5600 buildings
 // (Nijmegen, of which 3900 houses), 4100 trees (Mont Royal), 2400 roads
 // (Mont Royal); of parts 50 at most so far, a town that maps them has more.
+// A world of more than 10 × 10 km keeps as many more as its area, four
+// times at 20 × 20 km: as many as the four pieces a ride holds at most.
 export const CAP = { houses: 10000, parts: 2000, things: 8000, roads: 5000 };
 // Row groups read ahead: AHEAD at most, BUDGET bytes of them at most (a
 // group's chunks, compressed; once decoded some three times that). Requests
@@ -109,22 +111,30 @@ const r1 = x => Math.round(x * 10) / 10;
 const pts = l => Array.from({ length: l.length / 2 }, (_, k) => [r1(l[2 * k]), r1(l[2 * k + 1])]);
 const cut = (s, n) => Array.from(s).slice(0, n).join('');
 
-export async function bake(route, options, sources, progress = () => {}) {
-  const o = { ...defaults(route), ...options };
+const lo = a => a.reduce((m, v) => Math.min(m, v), Infinity), hi = a => a.reduce((m, v) => Math.max(m, v), -Infinity);
+
+// The box of a route's world, options as bake's: the route in metres in the
+// frame of origin (else its first point), xs, ys and xy; its box round it
+// with the margin, x0 to x1 and y0 to y1; W × H cells of CELL m.
+export function worldBox(route, o) {
   const [lat0, lon0] = o.origin ?? [route.lat[0], route.lon[0]], kx = M * Math.cos(lat0 * RAD), N = route.lat.length;
   const xs = new Float64Array(N), ys = new Float64Array(N), xy = new Float64Array(2 * N);
   for (let i = 0; i < N; i++) {
     xs[i] = xy[2 * i] = (route.lon[i] - lon0) * kx;
     ys[i] = xy[2 * i + 1] = (route.lat[i] - lat0) * M;
   }
-  const lo = a => a.reduce((m, v) => Math.min(m, v), Infinity), hi = a => a.reduce((m, v) => Math.max(m, v), -Infinity);
   // A piece's edges on the app's tiles (scenery.js's TILE cells of 10 m), as every piece's: where two
   // meet, their samples, coarse bands and tiles are the same, and so is their ground.
   const snap = o.origin ? TILE * 2 * CELL : CELL;
   const x0 = Math.floor((lo(xs) - o.margin) / snap) * snap, x1 = Math.ceil((hi(xs) + o.margin) / snap) * snap;
   const y0 = Math.floor((lo(ys) - o.margin) / snap) * snap, y1 = Math.ceil((hi(ys) + o.margin) / snap) * snap;
-  const W = Math.trunc((x1 - x0) / CELL), H = Math.trunc((y1 - y0) / CELL);
-  if (W * H > MOST) throw new Error(`bake: ${W} × ${H} cells, more than ${MOST}: the route lies too far apart`);
+  return { lat0, lon0, kx, xs, ys, xy, x0, x1, y0, y1, W: Math.trunc((x1 - x0) / CELL), H: Math.trunc((y1 - y0) / CELL) };
+}
+
+export async function bake(route, options, sources, progress = () => {}) {
+  const o = { ...defaults(route), ...options };
+  const { lat0, lon0, kx, xs, ys, xy, x0, x1, y0, y1, W, H } = worldBox(route, o), N = route.lat.length;
+  if (W > SIDE || H > SIDE) throw new Error(`bake: ${W} × ${H} cells, more than ${SIDE} a side: the route lies too far apart`);
   const [w, s, e, n] = [lon0 + x0 / kx, lat0 + y0 / M, lon0 + x1 / kx, lat0 + y1 / M];
   const line = new Lines([xy]);
 
@@ -172,8 +182,8 @@ export async function bake(route, options, sources, progress = () => {}) {
   // How far from the route: of a geometry the middle of its box.
   const away = g => line.dist((g.box[0] + g.box[2]) / 2, (g.box[1] + g.box[3]) / 2);
   // What the CAP left out, of each: in the header, as dropped.
-  const dropped = {};
-  const kept = (name, most) => new Nearest(most, k => { dropped[name] = (dropped[name] ?? 0) + k; });
+  const dropped = {}, room = Math.min(4, Math.max(1, (W * H) / 4e6));
+  const kept = (name, most) => new Nearest(Math.round(most * room), k => { dropped[name] = (dropped[name] ?? 0) + k; });
 
   // What covers the ground, a byte a cell, row 0 the north edge: the
   // themes in bake.py's order, each its biggest areas first, so that a wood

@@ -27,7 +27,7 @@ services:
     read_only: true
     volumes:
       - tiles:/cache
-    mem_limit: 1g # rooms, uploads and a bake (BAKE_MB) live in memory: past this it restarts, not the machine swaps
+    mem_limit: 5g # rooms, uploads and a bake (BAKE_MB, 4 GB) live in memory: past this it restarts, not the machine swaps
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:

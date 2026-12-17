@@ -13,8 +13,8 @@
 // colours too, and in a few numbers set once: the sky, the haze, how far
 // one sees, the colour of the light.
 import { country } from '../engine/looks.js';
-import { place, turn } from '../engine/route.js';
-import { BACK, EX, Grid, KINDS, Pace, TREES, camera, half, hidden, lens, placer, room, sight } from '../engine/scenery.js';
+import { turn } from '../engine/route.js';
+import { BACK, EX, Grid, KINDS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, placer, room, sight } from '../engine/scenery.js';
 import { lightOf, shade } from '../engine/sky.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
@@ -161,14 +161,17 @@ export class World3D {
     this.frame = { tris: 0, draws: 0, gpu: null, drew: false };
     this.built = null;
     // Its pieces, [{from, to, url}] in m along the route (one of ours is one
-    // piece), and those built, by number, each its meshes on the GPU: the
-    // one under the rider, the next and the one before at most, so a long
-    // route's world takes no more memory than three pieces. One is built at
-    // a time (job: {i, worker}); at: the piece under the rider. Of a world
-    // the server still bakes they come as it bakes them; waiting: the piece
-    // under the rider is not baked yet.
+    // piece), and those built, by number, each its meshes on the GPU: those
+    // under the rider, the next and the one before at most (engine/scenery.js's
+    // heldAt), so a long route's world takes no more memory than four pieces.
+    // One is built at a time (job: {i, worker}); at: the piece under the
+    // rider, whose world is drawn there. Of a world the server still bakes
+    // they come as it bakes them; waiting: one under the rider is not baked
+    // yet. first: of a world in pieces, where the route first came by each
+    // of its points (firstTime).
     this.id = id;
     this.pieces = piecesOf(id, route);
+    this.first = null;
     this.waiting = !this.pieces[0]?.url;
     this.parts = new Map();
     this.job = null;
@@ -189,32 +192,27 @@ export class World3D {
     this.c.addEventListener('webglcontextlost', () => { this.failed = 'lost'; this.ready = false; });
   }
 
-  // Where the rider is, d m along as ridden (route.js's place): the piece
-  // there is built first, then the next one ahead (back from the end of a
-  // road: the one before), then the one behind, if it is not there (a
-  // loop's start, a jump): its far ground lies under theirs. Any further
-  // back is let go. A piece not baked yet waits. Ready while the piece there
-  // is built. Each frame, built or not.
+  // Where the rider is, d m along as ridden (route.js's place): the pieces
+  // heldAt says are built, those under the rider first, then the next one
+  // ahead, then the one behind, if it is not there (a loop's start, a
+  // jump): its far ground lies under theirs. The rest is let go. A piece not
+  // baked yet waits. Ready while those under the rider are built. Each
+  // frame, built or not.
   go(d) {
     if (this.failed || !this.gl) return;
     const more = this.id.startsWith('gpx:') && piecesOf(this.id, this.route);
     if (more?.length) this.pieces = more;
-    const N = this.pieces.length, { x, back } = place(this.route, Math.max(0, d));
-    const f = this.pieces.findIndex(p => x < p.to), i = f < 0 ? N - 1 : f;
-    const way = back ? -1 : 1, want = [i, this.#wrap(i + way), this.#wrap(i - way)].filter(k => k >= 0 && k < N), keep = new Set(this.#beside(i));
-    for (const k of [...this.parts.keys()]) if (!keep.has(k)) this.#drop(k);
+    if (this.pieces.length > 1) this.first ||= firstTime(this.route);
+    const { at, own, want } = heldAt(this.pieces, this.route, d, this.first);
+    for (const k of [...this.parts.keys()]) if (!want.includes(k)) this.#drop(k);
     if (this.job && !want.includes(this.job.i)) { this.job.worker.terminate(); this.job = null; }
     const next = want.find(k => !this.parts.has(k) && this.pieces[k].url);
     if (!this.job && next !== undefined) this.#build(next);
-    this.at = i;
-    this.waiting = !this.pieces[i].url;
-    this.ready = this.parts.has(i);
+    this.at = at;
+    this.waiting = !this.pieces[at].url || !this.pieces[own].url;
+    this.ready = this.parts.has(at) && this.parts.has(own);
     this.c.hidden = !this.ready;
   }
-
-  // Piece k and the ones before and after it (round a loop): those built while the rider is on k.
-  #wrap(k) { const N = this.pieces.length; return this.route.loop ? (k + N) % N : k; }
-  #beside(k) { return [...new Set([this.#wrap(k - 1), k, this.#wrap(k + 1)])].filter(j => j >= 0 && j < this.pieces.length); }
 
   #build(k) {
     const p = this.pieces[k], worker = new Worker(new URL('./scenery-worker.js', import.meta.url), { type: 'module' });
@@ -229,8 +227,8 @@ export class World3D {
     };
     worker.onerror = e => { if (this.job === job) this.failed = e.message || 'worker'; };
     // A piece of many draws its own stretch (engine/scenery.js's nearestD), its far ground under the
-    // near ground of those built with it.
-    const many = this.pieces.length > 1, held = this.#beside(k).map(j => [this.pieces[j].from, this.pieces[j].to]);
+    // near ground of those drawn with it (drawnWith).
+    const many = this.pieces.length > 1, held = many && drawnWith(this.pieces, this.route, k, this.first).map(j => [this.pieces[j].from, this.pieces[j].to]);
     worker.postMessage({ url: p.url, route: this.route, detail: this.detail, sky: this.sky, span: many ? [p.from, p.to] : undefined, held: many ? held : undefined });
   }
 

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { png } from '../web/js/engine/png.js';
 import { fill } from '../web/js/engine/geom.js';
-import { bake } from '../web/js/engine/bake.js';
+import { bake, defaults, SIDE, worldBox } from '../web/js/engine/bake.js';
+import { piecesOf } from '../routes/bake.mjs';
 import * as S from '../web/js/engine/scenery.js';
 import { rgb, terrarium } from './png.mjs';
 
@@ -75,4 +76,33 @@ test('the pieces of a route share the lattices of their grids', async () => {
     assert.equal(w.piece.margin, 100, 'its margin in its header');
   }
   assert.notEqual(p.near.y1, q.near.y1, 'each its own box');
+});
+
+// A route whose world fits in one (20 km a side) is baked whole, however
+// long it is: so a road ridden again, a lap after a lap, is in the same
+// world, as all round it (docs/server.md, "Worlds of one's own"). Only a
+// route spread too far for one world is baked in pieces of some 5 km.
+test('a route is baked whole where its world fits in one, else in pieces', () => {
+  const route = pts => ({ lat: pts.map(p => p[0]), lon: pts.map(p => p[1]), ele: pts.map(() => 10) });
+  const of = r => piecesOf(r, { ...defaults(r), origin: [r.lat[0], r.lon[0]] });
+  // Fifteen laps of a square of 2.5 km a side, a point every 10 m: 150 km.
+  const d = 2500 / 111195.08, lap = [];
+  for (let i = 0; i < 1000; i++) {
+    const s = Math.floor(i / 250), t = (i % 250) / 250, [x, y] = [[t, 0], [1, t], [1 - t, 1], [0, 1 - t]][s];
+    lap.push([52 + y * d, 5 + (x * d) / Math.cos((52 * Math.PI) / 180)]);
+  }
+  const laps = route(Array.from({ length: 15 }, () => lap).flat()), whole = of(laps);
+  assert.equal(whole.length, 1, 'one world');
+  assert.deepEqual([whole[0].from, whole[0].at, whole[0].route.lat.length], [0, 0, 15000]);
+  assert.ok(Math.abs(whole[0].to - 150000) < 100, `to ${whole[0].to}`);
+  // 60 km to the north-east, a box of some 44 × 44 km; and 60 km to the
+  // east, of 62 × 2 km, no more cells than 20 × 20 km but longer: in pieces of 5 km.
+  for (const [dlat, dlon] of [[0.00636, 0.01033], [0, 0.01461]]) {
+    const far = route(Array.from({ length: 6001 }, (_, i) => [52 + (i * dlat) / 100, 5 + (i * dlon) / 100]));
+    const { W, H } = worldBox(far, { ...defaults(far), origin: [far.lat[0], far.lon[0]] });
+    assert.ok(W > SIDE || H > SIDE, `${W} × ${H} cells`);
+    const pieces = of(far);
+    assert.equal(pieces.length, 12);
+    assert.ok(pieces.every(p => Math.abs(p.to - p.from - 5000) < 50), pieces.map(p => p.to - p.from).join());
+  }
 });

@@ -393,9 +393,13 @@ server. A bake is `routes/bake.mjs` under Node with the code of
 of its own: the server gives it the route on its stdin, reads how far it is
 on its stdout (a line of JSON with the pieces it will bake, as each stage
 begins, and as each piece is written) and why it failed on its stderr. It
-bakes in pieces of some 5 km of the route, one after the other from the
-route's start, so that its memory does not grow with the route's length;
-each piece can be had once it is baked.
+bakes the whole route as one world where that fits in one (a box of 20 ×
+20 km with its margin, `SIDE` in `bake.js`), however often the route rides
+the same roads; a longer route in pieces of some 5 km of it, one after the
+other from the route's start, so that its memory does not grow with the
+route's length; each piece can be had once it is baked. A world baked
+before its index's version (`worldV` in `worlds.go`, 2: a route that fits
+is one piece) is none: posted again, it is baked again.
 
 - `POST /api/worlds` with `{"name": "…", "points": [[lat, lon, ele?], …]}`:
   2 to 40,000 points, 400 km of route at most, else a 400 (the name is not
@@ -462,7 +466,7 @@ each piece can be had once it is baked.
   `Retry-After`. An address (an IPv6 /64) may start three bakes, then one
   more each 20 minutes, an IPv6 /56 twice that; then a 429. Asking for a
   world that is there or being made costs nothing.
-- A bake may have `BAKE_MB` MB of memory (768): Node's heap is three
+- A bake may have `BAKE_MB` MB of memory (4096): Node's heap is three
   quarters of that (`--max-old-space-size`), and the server reads the
   process's memory twice a second (Linux's `/proc`) and kills it past
   `BAKE_MB`; and `BAKE_SECS` seconds (1800). It is built in
@@ -488,9 +492,10 @@ each piece can be had once it is baked.
   `BAKE_DIR` (the working folder unless set; `/bake` in the image), without
   room in `TILE_DIR`, or listening only on another address than loopback or
   all: the log says why.
-- Measured near S3 (a line of 1 Gb/s, 4 cores): Nijmegen's route (9.1 km, 2
-  pieces) in 9 s, 7.6 s of CPU, 123 MB from S3, at most 281 MB of memory,
-  509 kB. A loop of 203 km straight through the towns of the Randstad (41
+- Nijmegen's route (9.1 km, one world), on 4 cores that had read Overture's
+  footers and kept none of the map's bytes: 8 s, 5 s of CPU, 125 MB from
+  S3, at most 234 MB of memory, 377 kB. Measured near S3 (a line of 1 Gb/s,
+  4 cores): a loop of 203 km straight through the towns of the Randstad (41
   pieces, Amsterdam's centre the densest) in 143 s, 146 s of CPU, 793 MB
   from S3 and 4.7 GB from the parts kept, at most 365 MB, 12.3 MB of
   worlds, the largest piece 609 kB; its first 50 km at most 338 MB.
@@ -498,7 +503,7 @@ each piece can be had once it is baked.
 The bake's own addresses, which answer only it:
 
 - `GET /api/overture/plan?theme=<type>&bbox=<w>,<s>,<e>,<n>`: which row
-  groups of one of Overture's types meet the box (degrees, at most 1° on a
+  groups of one of Overture's types meet the box (degrees, at most 2° on a
   side), and where their columns lie. The types and columns are those
   `bake.py` reads, with `bbox` (and of `division` the `country`, which
   tells a bake the country of its route): `land_cover`, `land_use`,

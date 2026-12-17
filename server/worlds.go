@@ -33,13 +33,14 @@ import (
 // "Worlds of one's own"). POST /api/worlds takes the route's points and
 // queues a bake; GET /api/worlds/{key} says how it goes and which pieces
 // there are; GET /api/worlds/{key}/{i}.bin is a piece, once baked. A bake
-// is routes/bake.mjs under Node, the code of web/js/engine: in pieces of
-// some 5 km along the route, so that what it holds does not grow with the
-// route's length, and with hard limits from outside: a heap for Node, the
-// child's memory watched and it killed past BAKE_MB, a time limit, one bake
-// at a time (BAKE_JOBS), a queue of a few, and a few bakes an hour per
-// address. It reads Overture's bytes from S3 itself; its plans (overture.go)
-// and heights (newHeights) it asks of this server over loopback, which lets
+// is routes/bake.mjs under Node, the code of web/js/engine: the whole
+// route as one world where it fits in one, else in pieces of some 5 km
+// along it, so that what it holds does not grow with the route's length;
+// and with hard limits from outside: a heap for Node, the child's memory
+// watched and it killed past BAKE_MB, a time limit, one bake at a time
+// (BAKE_JOBS), a queue of a few, and a few bakes an hour per address. It
+// reads Overture's bytes from S3 itself; its plans (overture.go) and
+// heights (newHeights) it asks of this server over loopback, which lets
 // only it in, by a token made at the start. The heights of a route posted
 // without them are the runner's too (its --profile), a child beside the
 // bakes and not in their queue, with limits of its own (profileJobs).
@@ -91,6 +92,9 @@ const (
 	worldChunksMB   = 1024
 	worldTouch      = time.Hour
 	worldMostPieces = 10000 // what a bake says it will bake: more is no plan
+	// The version of a baked world's index (routes/bake.mjs's WORLD_V): one
+	// of an older version is no world, and is baked again when posted.
+	worldV = 2
 )
 
 // The profile of a route posted without heights: two at once, each with
@@ -128,7 +132,7 @@ func bakeOf(get func(string) string) bakeConf {
 		return n
 	}
 	c := bakeConf{On: !off(get("BAKE")), Node: strings.TrimSpace(get("BAKE_NODE")), Dir: strings.TrimSpace(get("BAKE_DIR")),
-		Jobs: num("BAKE_JOBS", 1, 1, 8), MB: num("BAKE_MB", 768, 256, 16384), Secs: num("BAKE_SECS", 1800, 60, 86400),
+		Jobs: num("BAKE_JOBS", 1, 1, 8), MB: num("BAKE_MB", 4096, 256, 16384), Secs: num("BAKE_SECS", 1800, 60, 86400),
 		CacheMB: num("WORLD_CACHE_MB", 1024, 16, 1<<20), Days: num("WORLD_DAYS", 56, 1, 3650)}
 	if c.Node == "" {
 		c.Node = "node"
@@ -544,13 +548,14 @@ func (w *worlds) baked(key, file string) bool {
 	return j != nil && j.state == "baking" && slices.ContainsFunc(j.index, func(p worldPiece) bool { return p.File == file })
 }
 
-// state: the world of key as its folder has it, once done; false if none.
+// state: the world of key as its folder has it, once done; false if none
+// (or of an older version, worldV).
 // What is fetched counts as used (touch).
 func (w *worlds) state(key string) (worldState, bool) {
 	dir := filepath.Join(w.dir, key)
 	b, err := os.ReadFile(filepath.Join(dir, "index.json"))
 	var idx worldIndex
-	if err != nil || json.Unmarshal(b, &idx) != nil {
+	if err != nil || json.Unmarshal(b, &idx) != nil || idx.V < worldV {
 		return worldState{}, false
 	}
 	touch(dir)

@@ -253,3 +253,26 @@ func TestWorldPiecesWhileBaking(t *testing.T) {
 		t.Errorf("piece 1, not baked yet: %d", code)
 	}
 }
+
+// A world baked before its index's version (worldV) is no world: GET says
+// none, so the app posts the route again and it is baked again, the route
+// whole where it fits in one. One of this version is there.
+func TestWorldOldVersion(t *testing.T) {
+	w := &worlds{dir: t.TempDir(), jobs: map[string]*bakeJob{}}
+	mux := http.NewServeMux()
+	w.routes(mux)
+	key := strings.Repeat("cd", 32)
+	os.MkdirAll(filepath.Join(w.dir, key), 0o755)
+	get := func(v int) int {
+		os.WriteFile(filepath.Join(w.dir, key, "index.json"), fmt.Appendf(nil, `{"v":%d,"pieces":[{"from":0,"to":4900,"at":0,"file":"0.bin"}]}`, v), 0o644)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/worlds/"+key, nil))
+		return rec.Code
+	}
+	if code := get(worldV - 1); code != http.StatusNotFound {
+		t.Errorf("a world of version %d: %d", worldV-1, code)
+	}
+	if code := get(worldV); code != http.StatusOK {
+		t.Errorf("a world of version %d: %d", worldV, code)
+	}
+}

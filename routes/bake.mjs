@@ -1,7 +1,7 @@
 // A route's world baked in JavaScript (web/js/engine/bake.js): how the
-// server bakes a route of one's own, in pieces (a prototype: docs/server.md,
-// "Worlds of one's own"), and beside bake.py and pack.py, which still make
-// the worlds of the app's own routes.
+// server bakes a route of one's own, whole or in pieces (a prototype:
+// docs/server.md, "Worlds of one's own"), and beside bake.py and pack.py,
+// which still make the worlds of the app's own routes.
 //
 //   node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server URL]
 //   node routes/bake.mjs --pieces <dir> [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->
@@ -13,15 +13,16 @@
 //
 // --pieces bakes a route as the server does: from {"points": [[lat, lon,
 // ele?], ...]} (as POST /api/worlds takes it; "key" names the worlds), in a
-// file or on stdin (-), or from a GPX file as the app reads it. In pieces of
-// some 5 km of route (PIECE), one after the other, each in the frame of the
-// route's first point and with its own box round its stretch: its world as
-// <dir>/<i>.bin, and <dir>/index.json says which metres along the route each
-// covers. All is made in <dir>.part and renamed when it is whole; on a
-// failure nothing is left. On stdout a line of JSON: first the pieces it
-// will bake ({plan: [{from, to, at}, ...]}), then as each stage begins
-// {piece, pieces, stage, mb}, once piece k is written there {made: k}, and
-// at the end {done, ...the numbers}.
+// file or on stdin (-), or from a GPX file as the app reads it. Whole, as
+// one piece, where its world fits in one (SIDE cells a side); else in
+// pieces of some 5 km of route (PIECE), one after the other, each in the
+// frame of the route's first point and with its own box round its stretch:
+// its world as <dir>/<i>.bin, and <dir>/index.json says which metres along
+// the route each covers. All is made in <dir>.part and renamed when it is
+// whole; on a failure nothing is left. On stdout a line of JSON: first the
+// pieces it will bake ({plan: [{from, to, at}, ...]}), then as each stage
+// begins {piece, pieces, stage, mb}, once piece k is written there {made:
+// k}, and at the end {done, ...the numbers}.
 //
 // --profile gives the heights of a route taken as --pieces takes it, for
 // one posted without them (profile.js): on stdout a line {ele: [...]} of
@@ -43,7 +44,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bake, defaults, MOST, THEMES } from '../web/js/engine/bake.js';
+import { bake, defaults, SIDE, THEMES, worldBox } from '../web/js/engine/bake.js';
 import { openParquet, groupsInBox } from '../web/js/engine/parquet.js';
 import { crossings, heightsAlong, straighten, BRIDGE, TUNNEL } from '../web/js/engine/profile.js';
 import { build, meters, parseGpx } from '../web/js/engine/route.js';
@@ -52,6 +53,8 @@ const HERE = new URL('.', import.meta.url).pathname;
 const DATA = process.env.ROUTES_DATA || join(HERE, 'data');
 const S3 = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/';
 const FETCHES = 16, PART = 1 << 20, PIECE = 5000;
+// The index's version: the server bakes again a world of an older one (server/worlds.go's worldV).
+const WORLD_V = 2;
 // bake.py's and pack.py's settings, read from them when needed: one place for each.
 let PY = null;
 const py = () => {
@@ -301,14 +304,16 @@ export const direct = bytes => ({
 
 // ---------- pieces ----------
 
-// The pieces of a route ({lat, lon, ele}): about PIECE m each, cut where so
-// many metres along it (route.js's meters, from point to point) lie; each
-// { from, to, at, route }: its metres, the number of its first point, and its
-// points, from the last at or before from to the first at or after to.
-export function piecesOf(r) {
+// The pieces of a route ({lat, lon, ele}), o its bake's options: one, the
+// whole route, where its world fits in one (fits), however often it rides
+// the same roads; else about PIECE m each, cut where so many metres along it
+// (route.js's meters, from point to point) lie. Each { from, to, at, route }:
+// its metres, the number of its first point, and its points, from the last
+// at or before from to the first at or after to.
+export function piecesOf(r, o) {
   const N = r.lat.length, d = new Float64Array(N);
   for (let i = 1; i < N; i++) d[i] = d[i - 1] + meters(r.lat[i - 1], r.lon[i - 1], r.lat[i], r.lon[i]);
-  const total = d[N - 1], n = Math.max(1, Math.round(total / PIECE)), out = [];
+  const total = d[N - 1], n = fits(r, o) ? 1 : Math.max(1, Math.round(total / PIECE)), out = [];
   for (let k = 0, a = 0; k < n; k++) {
     const from = (k * total) / n, to = k === n - 1 ? total : ((k + 1) * total) / n;
     while (a + 1 < N && d[a + 1] <= from) a++;
@@ -321,15 +326,10 @@ export function piecesOf(r) {
   return out;
 }
 
-// The cells of a piece's grids, as bake.js counts them: more than MOST is
-// a stretch whose points lie too far apart.
-function cellsOf(r, lat0, margin) {
-  const kx = 111195.08 * Math.cos((lat0 * Math.PI) / 180);
-  let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
-  for (let i = 0; i < r.lat.length; i++) {
-    w = Math.min(w, r.lon[i]); e = Math.max(e, r.lon[i]); s = Math.min(s, r.lat[i]); n = Math.max(n, r.lat[i]);
-  }
-  return ((((e - w) * kx + 2 * margin) / 5) * ((n - s) * 111195.08 + 2 * margin)) / 5;
+// Whether the world of route r fits in one, of SIDE cells a side at most, as bake.js counts them.
+function fits(r, o) {
+  const { W, H } = worldBox(r, o);
+  return W <= SIDE && H <= SIDE;
 }
 
 // The route of --pieces: a JSON file (or stdin) as POST /api/worlds takes
@@ -347,10 +347,8 @@ function routeOf(what) {
 
 async function inPieces(what, dir, sources, counts) {
   const { id, route } = routeOf(what), t0 = performance.now(), c0 = process.cpuUsage();
-  const o = { ...defaults(route), id, origin: [route.lat[0], route.lon[0]] }, pieces = piecesOf(route);
-  for (const [k, p] of pieces.entries()) {
-    if (cellsOf(p.route, o.origin[0], o.margin) > MOST) throw new Error(`piece ${k + 1}: its points lie too far apart`);
-  }
+  const o = { ...defaults(route), id, origin: [route.lat[0], route.lon[0]] }, pieces = piecesOf(route, o);
+  for (const [k, p] of pieces.entries()) if (!fits(p.route, o)) throw new Error(`piece ${k + 1}: its points lie too far apart`);
   const part = `${dir}.part`, say = x => process.stdout.write(JSON.stringify(x) + '\n');
   rmSync(part, { recursive: true, force: true });
   mkdirSync(part, { recursive: true });
@@ -371,7 +369,7 @@ async function inPieces(what, dir, sources, counts) {
     const stats = { secs: Math.round((performance.now() - t0) / 100) / 10, cpu: Math.round((cpu.user + cpu.system) / 1e5) / 10,
       mb: Math.round(counts.s3 / 1e5) / 10, hits: counts.hits, hitMB: Math.round(counts.hitBytes / 1e5) / 10,
       worldKB: Math.round(size / 1024), largestKB: Math.round(largest / 1024), peakMB: Math.round(process.resourceUsage().maxRSS / 1024) };
-    writeFileSync(join(part, 'index.json'), JSON.stringify({ v: 1, pieces: index, stats }));
+    writeFileSync(join(part, 'index.json'), JSON.stringify({ v: WORLD_V, pieces: index, stats }));
     rmSync(dir, { recursive: true, force: true });
     renameSync(part, dir);
     say({ done: true, pieces: pieces.length, ...stats });
