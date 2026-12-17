@@ -24,7 +24,7 @@ import { codesSheet, fairText, groupSheet, leadSheet, ownText } from './coach.js
 import { profileSheet } from './me.js';
 import { skyRow } from './picture.js';
 import { worldOf } from '../view/world3d.js';
-import { bakeWorld, bakedOf, baking, dropWorld, stopBake } from '../worlds.js';
+import { ask as askWorld, keyNow, keyOf, make, stateOf } from '../worlds.js';
 
 // Words of our own come in both languages, those of a file in its own.
 const inLang = x => (Array.isArray(x) ? x[lang() === 'nl' ? 0 : 1] : x);
@@ -66,7 +66,7 @@ function planBoard(app, ctx) {
         ? where + T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) + best
         : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
       () => routeSheet(app, ctx.setRoad, plan.route)),
-    plan.route === 'gpx' && road?.lat && app.config.overture && ownWorld(road, ctx.redraw),
+    plan.route === 'gpx' && road?.lat && can && app.config.worlds && ownWorld(road, ctx.redraw),
     // The season, the time of day and the weather of the ride, with it; and my own picture.
     skyRow(app, { plan, lat: road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw, world: !!worldOf(plan.route, road), street: !!ours }),
     // How steep a climb feels is each rider's own, chosen with the road;
@@ -175,48 +175,68 @@ export function soloPlan() {
   return last.v ? last : { ...last, plan: { ...last.plan, even: false }, v: 2 };
 }
 
-// The 3D world of a route of one's own, baked on this device from the map
-// this server passes on (a prototype: docs/world3d.md, "Baking on the
-// device"): to make, under way, or made, with the numbers of its bake.
-const STAGE = () => ({ '': T('Beginnen', 'Starting'), index: T('De server leest eenmalig de inhoud van de kaart', 'The server reads the map’s contents, once'),
-  land: T('Land', 'Land'), land_cover: T('Begroeiing', 'Land cover'), land_use: T('Grondgebruik', 'Land use'), water: T('Water', 'Water'),
-  place: T('Plekken', 'Places'), building: T('Gebouwen', 'Buildings'), building_part: T('Delen van gebouwen', 'Parts of buildings'),
-  infrastructure: T('Lantaarns, hekken en masten', 'Lamps, fences and masts'), segment: T('Wegen', 'Roads'), division: T('Plaatsnamen', 'Place names'),
-  heights: T('Hoogtes', 'Heights'), far: T('Bergen in de verte', 'Mountains afar'), pack: T('Inpakken', 'Packing') });
-const mb = bytes => fmt.num(bytes / 1e6, 1);
-const bakeLine = b => `${STAGE()[b.stage] ?? b.stage}, ${mb(b.bytes)} MB, ${fmt.time((performance.now() - b.t0) / 1000)}`;
-// The numbers of a bake, to read off: in all, fetched, computing, memory, the device.
-const bakeNumbers = n => T(`Gemaakt in ${fmt.time(n.ms / 1000)} min: ${fmt.num(n.mb, 1)} MB opgehaald, ${fmt.num(n.busy / 1000, 1)} s gerekend, `
-  + (n.heap ? `geheugen ten hoogste ${n.heap} MB` : 'geheugen niet bekend') + `; toestel: ${n.cores || '?'} kernen, ${n.ram || '?'} GB. Wereld ${n.kb} kB.`,
-`Made in ${fmt.time(n.ms / 1000)} min: ${fmt.num(n.mb, 1)} MB fetched, ${fmt.num(n.busy / 1000, 1)} s computing, `
-  + (n.heap ? `memory at most ${n.heap} MB` : 'memory not known') + `; device: ${n.cores || '?'} cores, ${n.ram || '?'} GB. World ${n.kb} kB.`);
-function ownWorld(road, redraw) {
-  const b = baking(road), made = bakedOf(road);
-  if (b) {
-    const line = h('small', {}, bakeLine(b));
-    Object.assign(b, { show: () => { line.textContent = bakeLine(b); }, redraw });
-    return h('div', { class: 'field lost' }, h('span', { class: 'grow' }, h('b', {}, T('De 3D-wereld wordt gemaakt', 'Making the 3D world')), line),
-      btn(T('Stop', 'Stop'), stopBake, { cls: 'quiet' }));
-  }
-  if (made) {
-    return h('div', { class: 'field lost' }, h('span', { class: 'grow' }, h('b', {}, T('3D-wereld op dit toestel', '3D world on this device')),
-      h('small', {}, bakeNumbers(made))), btn(T('Verwijderen', 'Remove'), () => dropWorld(road).then(redraw), { ic: 'trash', cls: 'quiet' }));
-  }
-  const start = () => {
-    const job = bakeWorld(road, e => {
-      if (e === 'full') note(T('Er is op dit toestel geen ruimte voor de 3D-wereld.', 'There is no room for the 3D world on this device.'), { kind: 'bad' });
-      else if (e && e !== 'stopped') note(T(`De 3D-wereld lukte niet: ${e}`, `The 3D world did not work out: ${e}`), { kind: 'bad', ms: 8000 });
-      job.redraw?.();
-    });
-    if (!job) { note(T('Er wordt al een 3D-wereld gemaakt.', 'A 3D world is being made already.')); return; }
-    job.redraw = redraw;
-    redraw?.();
+// The 3D world of a route of one's own, which the server bakes (a
+// prototype: docs/world3d.md, "Worlds from the server"): to ask for, on its
+// way, or there, with the numbers of its bake. On its way it is followed
+// every 2 s while this screen shows it; who stops following leaves the
+// server at it, and the world comes into the ride by itself.
+let follow = null; // {key, t0, el, redraw, timer}
+const unfollowed = new Set();
+const nth = n => T(`${n}e`, `${n}${(n % 100 < 11 || n % 100 > 13) && ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`);
+const onWay = (s, t0) => {
+  const t = fmt.time((performance.now() - t0) / 1000), n = Math.max(1, s.pieces || 1), k = Math.min(n, Math.max(1, s.piece || 1));
+  return s.state === 'queued' ? T(`In de wachtrij als ${nth(Math.max(1, s.queue || 1))} · ${t}`, `In the queue as ${nth(Math.max(1, s.queue || 1))} · ${t}`)
+    : T(`Stuk ${k} van ${n} · ${t}`, `Piece ${k} of ${n} · ${t}`);
+};
+const waiting = s => s?.state === 'queued' || s?.state === 'baking';
+function track(key, el, redraw) {
+  if (follow?.key === key) { Object.assign(follow, { el, redraw }); return; }
+  clearTimeout(follow?.timer);
+  const f = (follow = { key, t0: performance.now(), el, redraw });
+  const tick = async () => {
+    if (follow !== f) return;
+    if (!f.el.isConnected) { follow = null; return; }
+    const s = await askWorld(key);
+    if (follow !== f) return;
+    if (!waiting(s)) { follow = null; f.redraw?.(); return; }
+    f.el.textContent = onWay(s, f.t0);
+    f.timer = setTimeout(tick, 2000);
   };
-  return [btn(T('Maak een 3D-wereld op dit toestel', 'Make a 3D world on this device'), start, { cls: 'wide' }),
-    h('p', { class: 'hint' }, T('Een proef. Je toestel haalt zo’n 100 tot 150 MB kaart op via deze server, in een halve tot een paar minuten, '
-      + 'en houdt alleen de wereld: minder dan 1 MB. Houd het scherm aan.',
-    'A trial. Your device fetches some 100 to 150 MB of map through this server, in half a minute to a few, '
-      + 'and keeps only the world: under 1 MB. Keep the screen on.'))];
+  f.timer = setTimeout(tick, 2000);
+}
+// The numbers of its bake, to read off: in all, fetched, computing, memory, pieces, size.
+const bakeNumbers = (s, n) => {
+  const t = fmt.time(s.secs || 0), mb = fmt.num(s.mb || 0, 1), cpu = fmt.num(s.cpu || 0, 1), kb = fmt.num(s.worldKB || 0);
+  return T(`Gemaakt in ${t} min: ${mb} MB opgehaald, ${cpu} s gerekend, geheugen ten hoogste ${s.peakMB || '?'} MB; ${n} ${n === 1 ? 'stuk' : 'stukken'}, `
+    + `wereld ${kb} kB.`, `Made in ${t} min: ${mb} MB fetched, ${cpu} s computing, memory at most ${s.peakMB || '?'} MB; ${n} ${n === 1 ? 'piece' : 'pieces'}, `
+    + `world ${kb} kB.`);
+};
+function ownWorld(road, redraw) {
+  const key = keyNow(road), s = key && stateOf(key);
+  if (!key) { keyOf(road).then(() => redraw?.(), () => {}); return null; }
+  if (!s) { askWorld(key).then(() => redraw?.()); return null; }
+  const row = (title, line, ...more) => h('div', { class: 'field lost' }, h('span', { class: 'grow' }, h('b', {}, title), line), ...more);
+  const start = () => make(road).then(() => { unfollowed.delete(key); redraw?.(); },
+    e => note(T(`De 3D-wereld lukte niet: ${e.message}`, `The 3D world did not work out: ${e.message}`), { kind: 'bad', ms: 8000 }));
+  if (waiting(s) && unfollowed.has(key)) {
+    return row(T('De server maakt de 3D-wereld', 'The server is making the 3D world'),
+      h('small', {}, T('Hij gaat door; de wereld komt vanzelf in de rit.', 'It goes on; the world comes into the ride by itself.')),
+      btn(T('Volgen', 'Follow'), () => { unfollowed.delete(key); redraw?.(); }, { cls: 'quiet' }));
+  }
+  if (waiting(s)) {
+    const line = h('small', {}, onWay(s, follow?.key === key ? follow.t0 : performance.now()));
+    track(key, line, redraw);
+    return row(T('De server maakt de 3D-wereld', 'The server is making the 3D world'), line,
+      btn(T('Niet meer volgen', 'Stop following'), () => { unfollowed.add(key); clearTimeout(follow?.timer); follow = null; redraw?.(); }, { cls: 'quiet' }));
+  }
+  if (s.state === 'done') return row(T('3D-wereld klaar', '3D world ready'), h('small', {}, bakeNumbers(s.stats || {}, s.index?.length || 0)));
+  if (s.state === 'failed') {
+    return row(T('De 3D-wereld lukte niet', 'The 3D world did not work out'), h('small', {}, s.error || ''),
+      btn(T('Opnieuw', 'Again'), start, { cls: 'quiet' }));
+  }
+  return [btn(T('Maak een 3D-wereld', 'Make a 3D world'), start, { cls: 'wide' }),
+    h('p', { class: 'hint' }, T('Een proef. De server maakt de wereld van je route en bewaart hem een tijd: wie met je meerijdt krijgt dezelfde.',
+      'A trial. The server makes the world of your route and keeps it a while: who rides with you gets the same.'))];
 }
 
 // ---------- a ride alone ----------
@@ -471,7 +491,7 @@ function routeSheet(app, done, chosen) {
           + 'Hun ritten bewaren hem zonder plaatsen en zonder naam, en sturen hem zo nergens heen.',
         'In a group the others see where your route starts. Do not start it at your front door. '
           + 'Their rides keep it without places and without its name, and so send it nowhere.')),
-        mine.map((p, i) => row(p, '', btn(T('Verwijderen', 'Delete'), () => { store.set('routes', mine.filter((_, k) => k !== i)); dropWorld(unpack(p)); draw(); },
+        mine.map((p, i) => row(p, '', btn(T('Verwijderen', 'Delete'), () => { store.set('routes', mine.filter((_, k) => k !== i)); draw(); },
           { ic: 'trash', bare: true, cls: 'quiet' }))),
         h('div', { class: 'list-row' + (chosen === 'open' ? ' chosen' : '') }, h('button',
           { type: 'button', class: 'pick', 'aria-current': chosen === 'open' ? 'true' : null, onclick: () => { close(); done('open', null); } },

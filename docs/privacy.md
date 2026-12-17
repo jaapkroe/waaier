@@ -95,17 +95,18 @@ zonder wie ze vroeg.
 
 **De 3D-wereld van je eigen route** (een proef) [als deze server het
 aanbiedt; laat dit anders weg]. Vraag je de 3D-wereld rond een eigen
-GPX-route, dan stuurt je browser de punten van de route naar onze server,
-die de wereld maakt uit de kaartgegevens van dat gebied (Overture Maps) en
-de hoogtes. Die vraagt hij bij Amazon S3 (in de VS), zonder je IP-adres en
-zonder wie je bent: Amazon ziet welk gebied, niet van wie. De server
-bewaart de wereld, waaraan te zien is waar de route loopt, maar niet de
-naam van de route of wie erom vroeg: wie dezelfde route heeft, of haar
-sleutel, krijgt dezelfde wereld, zoals je groep als jullie haar samen
-rijden. Hij verdwijnt als niemand hem [acht weken] heeft opgehaald, of
-eerder als de ruimte op is. De server bewaart ook de kaartgegevens die hij
-las een tijd (hooguit 1 GB) en de hoogtekaartjes vier weken, zonder wie ze
-vroeg.
+GPX-route, dan stuurt je browser de punten en de naam van de route naar
+onze server, die de wereld maakt uit de kaartgegevens van dat gebied
+(Overture Maps) en de hoogtes. Die vraagt hij bij Amazon S3 (in de VS),
+zonder je IP-adres en zonder wie je bent: Amazon ziet welk gebied, niet van
+wie. De server bewaart de wereld, waaraan te zien is waar de route loopt,
+maar niet de naam van de route of wie erom vroeg. De wereld heet naar een
+vingerafdruk van de punten, die je zonder de route niet raadt: wie dezelfde
+route heeft, of die vingerafdruk, krijgt dezelfde wereld, zoals je groep als
+jullie haar samen rijden; hun browser vraagt er af en toe naar. Hij
+verdwijnt als niemand hem [acht weken] heeft opgehaald, of eerder als de
+ruimte op is. De server bewaart ook de kaartgegevens die hij las een tijd
+(hooguit 1 GB) en de hoogtekaartjes vier weken, zonder wie ze vroeg.
 
 **Straatfoto’s** zijn een keuze (Straatbeeld, naast 2D en 3D), en nooit bij
 een eigen GPX-route. Kies je ze, dan krijgen Mapillary (van Meta) en
@@ -233,16 +234,18 @@ four weeks, without who asked.
 
 **The 3D world of your own route** (a trial) [if this server offers it;
 else leave this out]. When you ask for the 3D world round a GPX route of
-your own, your browser sends the route's points to our server, which bakes
-the world from the map data of that area (Overture Maps) and its heights.
-It asks Amazon S3 (in the US) for them, without your IP address and without
-who you are: Amazon sees which area, not whose. The server keeps the world,
-which shows where the route goes, but not the route's name, nor who asked:
-anyone who has the same route, or its key, gets the same world, as your
-group does when you ride it together. It goes when nobody has fetched it for
-[eight weeks], or sooner when room runs out. The server also keeps the map
-data it read for a while (1 GB at most) and the pieces of heights for four
-weeks, without who asked.
+your own, your browser sends the route's points and name to our server,
+which bakes the world from the map data of that area (Overture Maps) and
+its heights. It asks Amazon S3 (in the US) for them, without your IP
+address and without who you are: Amazon sees which area, not whose. The
+server keeps the world, which shows where the route goes, but not the
+route's name, nor who asked. The world is named after a fingerprint of the
+points, which cannot be guessed without the route: anyone who has the same
+route, or that fingerprint, gets the same world, as your group does when
+you ride it together; their browsers ask for it now and then. It goes when
+nobody has fetched it for [eight weeks], or sooner when room runs out. The
+server also keeps the map data it read for a while (1 GB at most) and the
+pieces of heights for four weeks, without who asked.
 
 **Street photos** are a choice (Street view, beside 2D and 3D), and never on
 a GPX route of your own. Chosen, Mapillary (of Meta) and Panoramax get your

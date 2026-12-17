@@ -1,9 +1,10 @@
 // Builds the world of a route (engine/scenery.js) away from the ride, which
-// keeps going meanwhile. Once, at the start: then it is only drawn.
-// In: {url, route, detail, sky}, or bin (the world baked on this device,
-// worlds.js) in place of url. Out: {progress: {stage, at, to}} as it goes (at
-// and to: how far of all, 0..1, as the stage begins and once it is done),
-// then the meshes, their buffers handed over, or {error}.
+// keeps going meanwhile: once, at the start, or a piece of a long route's
+// at a time (world3d.js), each then only drawn. One build a worker.
+// In: {url, route, detail, sky, span} (span: a piece's [from, to], m along
+// the route). Out: {progress: {stage, at, to}} as it goes (at and to: how far
+// of all, 0..1, as the stage begins and once it is done), then the meshes,
+// their buffers handed over, or {error}.
 import { STAGES, build, decode } from '../engine/scenery.js';
 
 // How far of all: the download up to FETCH, unpacking it up to BUILD, the
@@ -37,19 +38,19 @@ async function download(url) {
   return all.buffer;
 }
 
-self.onmessage = async ({ data: { url, bin, route, detail, sky } }) => {
+self.onmessage = async ({ data: { url, route, detail, sky, span } }) => {
   try {
     const t0 = performance.now();
-    const packed = bin ?? await download(url);
+    const packed = await download(url);
     tell('unpack', FETCH, BUILD);
     const raw = await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const t1 = performance.now();
     const world = decode(raw);
     // A route of the same name elsewhere is not this one.
-    const kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180);
-    const x = (route.lon[0] - world.lon0) * kx, y = (route.lat[0] - world.lat0) * 111195.08;
+    const kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180), i = Math.min(route.n - 1, Math.round((span?.[0] || 0) / route.step));
+    const x = (route.lon[i] - world.lon0) * kx, y = (route.lat[i] - world.lat0) * 111195.08;
     if (!world.near.inside(x, y)) throw new Error('the route is not in this world');
-    const out = build(world, route, { detail, sky, step: k => tell(k, ...SPANS[k]) });
+    const out = build(world, route, { detail, sky, span, step: k => tell(k, ...SPANS[k]) });
     tell('upload', UPLOAD, 1);
     out.stats.load = Math.round(t1 - t0);
     out.stats.ms = Math.round(performance.now() - t1);

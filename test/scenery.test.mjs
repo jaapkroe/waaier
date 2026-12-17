@@ -927,3 +927,25 @@ test('a world in the season and weather of the ride: bare trees, snow up high, a
   assert.ok(road(winter) < road(summer) * 0.9, 'a wet road is darker');
   assert.ok(winter.fog <= 1600, 'one sees less far in the rain');
 });
+
+// A long route's world comes in pieces whose grids overlap (docs/world3d.md,
+// "A world in pieces"): each draws what lies nearest its own stretch, so
+// together they draw every tree and sign once, and the ground once but for
+// the squares on the line between them, which both draw (no gap).
+test('a world in pieces: each draws its own stretch, together the whole once', () => {
+  const w = load('kwaremont'), whole = S.build(w.world, w.route), half = w.route.total / 2;
+  const [a, b] = [[0, half], [half, w.route.total]].map(span => S.build(w.world, w.route, { span }));
+  assert.equal(a.stats.trees + b.stats.trees, whole.stats.trees, 'every tree once');
+  assert.equal(a.signs.length + b.signs.length, whole.signs.length, 'every sign once');
+  assert.ok(a.signs.length && b.signs.length, 'each its own signs');
+  const tris = a.stats.triangles + b.stats.triangles;
+  assert.ok(tris >= whole.stats.triangles && tris < whole.stats.triangles * 1.01, `${tris} triangles in two pieces, ${whole.stats.triangles} whole`);
+  // Each route point's own place is nearest to it, or to one before it at the same place.
+  const near = S.nearestD(w.route, w.world.lat0, w.world.lon0), place = S.placer(w.route, w.world.lat0, w.world.lon0);
+  const kx = 111195.08 * Math.cos((w.world.lat0 * Math.PI) / 180);
+  for (let i = 0; i < w.route.n; i += 7) {
+    const x = (w.route.lon[i] - w.world.lon0) * kx, y = (w.route.lat[i] - w.world.lat0) * 111195.08, d = near(x, y);
+    assert.ok(d <= i * w.route.step + 1e-6, `point ${i}: ${d}`);
+    if (d < i * w.route.step - 1e-6) assert.ok(Math.hypot(place(d).x - place(i * w.route.step).x, place(d).y - place(i * w.route.step).y) < 15);
+  }
+});
