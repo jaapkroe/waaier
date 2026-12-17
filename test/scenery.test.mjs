@@ -949,3 +949,17 @@ test('a world in pieces: each draws its own stretch, together the whole once', (
     if (d < i * w.route.step - 1e-6) assert.ok(Math.hypot(place(d).x - place(i * w.route.step).x, place(d).y - place(i * w.route.step).y) < 15);
   }
 });
+
+test('a route whose heights lie 40 m under the map: the water moves with the land round it, no pond stands up out of it', () => {
+  // A GPX of other heights than the map's (or none, ridden flat): the land
+  // near the road goes down to it, and its ponds with it, else each stands
+  // up as a pillar of one cell (seen at Nijmegen's Zevenheuvelenweg).
+  const { world, route } = load('zevenheuvelen');
+  const s = S.build(world, { ...route, ele: route.ele.map(e => e - 40) }), { w, h, data } = s.ground;
+  let up = 0;
+  for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+    const k = j * w + i;
+    if (Math.min(data[k] - data[k - 1], data[k] - data[k + 1], data[k] - data[k - w], data[k] - data[k + w]) > 20) up++;
+  }
+  assert.equal(up, 0);
+});

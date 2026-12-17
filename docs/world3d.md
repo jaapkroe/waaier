@@ -359,9 +359,10 @@ the lap): else there is a step of up to a metre across the line.
 **The ground.**
 
 1. The height map and the route's heights differ by up to 25 m over whole
-   stretches. So the land is moved to the road's height near the road: a
-   weighted mean of the differences, every 25 m of road, on a 50 m grid. The
-   move is complete up to 100 m from the road and fades out by 300 m.
+   stretches. So the land, and the water on it, is moved to the road's
+   height near the road: a weighted mean of the differences, every 25 m of
+   road, on a 50 m grid. The move is complete up to 100 m from the road and
+   fades out by 300 m.
 2. Cut and fill: flat at the road's height up to 8 m from it, the land itself
    from 40 m. Under the road it is 20 cm lower.
 3. The ground never stands up through the road. In a hairpin, the ground

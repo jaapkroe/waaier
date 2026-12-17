@@ -950,8 +950,8 @@ export function build(world, route, { detail = 1, step, sky, span } = {}) {
 
   phase('land');
   // The ground under and beside the road follows the road's height (cut and
-  // fill): flat to 8 m, the land itself from 40 m. Water keeps its own, and
-  // the land under a bridge.
+  // fill): flat to 8 m, the land itself from 40 m. Water keeps its own level
+  // (moved as the land round it is), and the land under a bridge.
   const R = 45;
   const dist = new Float32Array(N).fill(1e9), top = new Float32Array(N), from = new Float32Array(N), cap = new Float32Array(N).fill(Infinity);
   const zn = new Float32Array(N), bridged = new Uint8Array(N);
@@ -1028,7 +1028,7 @@ export function build(world, route, { detail = 1, step, sky, span } = {}) {
   const land = new Float32Array(N), ground = new Float32Array(N);
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
     const k = j * near.w + i, water = isWet[k];
-    const dem = (land[k] = water ? flat[k] : near.data[k] + shift.at(near.x(i), near.y(j)));
+    const dem = (land[k] = (water ? flat[k] : near.data[k]) + shift.at(near.x(i), near.y(j)));
     ground[k] = Math.min(cap[k], dist[k] > 1e8 || water || bridged[k] ? dem : top[k] + (dem - top[k]) * smooth(8, 40, dist[k]));
   }
   const G = new Grid(near, ground), L = new Grid(near, land);
