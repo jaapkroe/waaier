@@ -44,3 +44,15 @@ test('the geometries of a Parquet column lie in the bbox of their row', () => {
     }
   }
 });
+
+// Every geometry cut short by any number of bytes, and with a byte after it:
+// an error of this module each time, never fewer points or another error.
+test('bytes that end before the geometry does, or go on after it, are an error', () => {
+  for (const c of cases) {
+    for (const [kind, s] of Object.entries(c.wkb)) {
+      const b = bytes(s);
+      for (let n = 0; n < b.length; n++) assert.throws(() => wkb(b.subarray(0, n)), /^Error: wkb: runs past its bytes$/, `${c.wkt} (${kind}) in ${n} bytes`);
+      assert.throws(() => wkb(Uint8Array.of(...b, 0)), /^Error: wkb: bytes after the geometry$/, `${c.wkt} (${kind})`);
+    }
+  }
+});
