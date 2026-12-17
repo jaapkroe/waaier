@@ -197,8 +197,9 @@ metres from point to point, as `meters` in `route.js`), one after the
 other, each a world of its own: the box round its stretch of the route and
 its margin, never one box round the whole route. All pieces have one
 frame, the route's first point (`lat0`, `lon0`), so that each lies where
-the road and the others lie, and the edges of its grids on the 10 m of the
-near ground, so that where two meet their ground is the same. Its header also has `piece: {from, to, at}`:
+the road and the others lie, and the edges of its grids on the 160 m of the
+app's tiles (*Tiles* below), so that where two meet their samples, coarse
+bands and tiles are the same, and so is their ground. Its header also has `piece: {from, to, at}`:
 the metres along the route it covers, and the number of its first point in
 the route (its `own` begins there). The settings (`defaults`) are of the
 whole route; the country and region of each piece are of the land under
@@ -241,6 +242,9 @@ it. Where it differs from `bake.py`:
 - A place as near to two buildings (inside both) goes to the one read
   first; shapely's tree may give it to the other (one café at Kitzbüheler
   Horn).
+- Its coarse heights are kept to a multiple of 0.4, 1.6 and 6.4 m from
+  0 m, `pack.py`'s from the lowest of the world: so the pieces of a route
+  keep the same.
 - In a coarse world, how far a sample lies from the route is measured;
   `pack.py` draws the route as a thick line: of Kitzbüheler Horn's
   348,195 heights 2223 differ, all within 20 m of where a coarser band
@@ -360,7 +364,8 @@ the lap): else there is a step of up to a metre across the line.
 
 1. The height map and the route's heights differ by up to 25 m over whole
    stretches. So the land is moved to the road's height near the road: a
-   weighted mean of the differences, every 25 m of road, on a 50 m grid. The
+   weighted mean of the differences, every 25 m of road, on a 50 m grid of
+   the world's frame (the same in every piece of a long route's). The
    move is complete up to 100 m from the road and fades out by 300 m.
 2. Cut and fill: flat at the road's height up to 8 m from it, the land itself
    from 40 m. Under the road it is 20 cm lower.

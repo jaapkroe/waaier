@@ -15,7 +15,7 @@ import { DETAIL, Pen, along, house, lamp, part, thing } from './things.js';
 
 const M = 111195.08;  // m to a degree of latitude, as the bake has it
 export const EX = 1.25; // heights are drawn this much bigger: slopes look flat on a screen
-const TILE = 16;      // cells of the height grid to a tile's side
+export const TILE = 16; // cells of the height grid to a tile's side
 const BLOCK = 8;      // tiles to a block's side: what is left out, or drawn, at once
 const FAR_BLOCK = 6400; // m: the far ground's blocks
 const ROAD_STEP = 2.5;  // m between the road's cross-sections
@@ -998,9 +998,11 @@ export function build(world, route, { detail = 1, step, sky, span } = {}) {
   // metres over a stretch (a map of 10 m to 30 m on a steep face; a route's
   // heights from elsewhere): the land round the road is moved to the road's
   // height, smoothly, and less and less up to 300 m from it. On a grid of
-  // 50 m, from the difference every 25 m of road, each weighed by how near.
+  // 50 m of the frame (so the same in every piece of a world), from the
+  // difference every 25 m of road, each weighed by how near.
   const shift = (() => {
-    const C = 50, cw = Math.ceil((near.w * near.cell) / C) + 1, ch = Math.ceil((near.h * near.cell) / C) + 1;
+    const C = 50, sx = Math.floor(near.x0 / C) * C, sy = Math.ceil(near.y1 / C) * C;
+    const cw = Math.ceil((near.x0 + near.w * near.cell - sx) / C) + 1, ch = Math.ceil((sy - near.y1 + near.h * near.cell) / C) + 1;
     const B = 300, bins = new Map();
     // Not from a bridge, nor from its ramps (within 150 m): their height is
     // the bridge's, not the land's.
@@ -1012,7 +1014,7 @@ export function build(world, route, { detail = 1, step, sky, span } = {}) {
     }
     const out = new Float32Array(cw * ch);
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
-      const x = near.x0 + i * C, y = near.y1 - j * C, bx = Math.floor(x / B), by = Math.floor(y / B);
+      const x = sx + i * C, y = sy - j * C, bx = Math.floor(x / B), by = Math.floor(y / B);
       let sw = 0, so = 0, dmin = Infinity;
       for (let a = bx - 1; a <= bx + 1; a++) for (let b = by - 1; b <= by + 1; b++) for (const [px, py, o] of bins.get(`${a},${b}`) || []) {
         const q = (px - x) ** 2 + (py - y) ** 2;
@@ -1023,7 +1025,7 @@ export function build(world, route, { detail = 1, step, sky, span } = {}) {
       }
       out[j * cw + i] = sw > 0 ? (so / sw) * smooth(300, 100, Math.sqrt(dmin)) : 0;
     }
-    return new Grid({ x0: near.x0 - C / 2, y1: near.y1 + C / 2, cell: C, w: cw, h: ch }, out);
+    return new Grid({ x0: sx - C / 2, y1: sy + C / 2, cell: C, w: cw, h: ch }, out);
   })();
   const land = new Float32Array(N), ground = new Float32Array(N);
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {

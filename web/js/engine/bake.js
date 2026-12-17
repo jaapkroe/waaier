@@ -36,6 +36,7 @@ import { png } from './png.js';
 import { Lines, local, polygonal, area, areaOf, largest, centroid, inPolygon, polygonDist, rectangle, simplify, length, along, project, substring,
   fill } from './geom.js';
 import { styleOf } from './looks.js';
+import { TILE } from './scenery.js';
 
 const M = 111195.08; // m per degree of latitude, as route.js
 const RAD = Math.PI / 180;
@@ -115,8 +116,9 @@ export async function bake(route, options, sources, progress = () => {}) {
     ys[i] = xy[2 * i + 1] = (route.lat[i] - lat0) * M;
   }
   const lo = a => a.reduce((m, v) => Math.min(m, v), Infinity), hi = a => a.reduce((m, v) => Math.max(m, v), -Infinity);
-  // A piece's edges on the near ground's 10 m, as every piece's: where two meet their ground is the same.
-  const snap = o.origin ? 2 * CELL : CELL;
+  // A piece's edges on the app's tiles (scenery.js's TILE cells of 10 m), as every piece's: where two
+  // meet, their samples, coarse bands and tiles are the same, and so is their ground.
+  const snap = o.origin ? TILE * 2 * CELL : CELL;
   const x0 = Math.floor((lo(xs) - o.margin) / snap) * snap, x1 = Math.ceil((hi(xs) + o.margin) / snap) * snap;
   const y0 = Math.floor((lo(ys) - o.margin) / snap) * snap, y1 = Math.ceil((hi(ys) + o.margin) / snap) * snap;
   const W = Math.trunc((x1 - x0) / CELL), H = Math.trunc((y1 - y0) / CELL);
@@ -656,8 +658,9 @@ function steps(h, w, rows, base) {
 
 const floorMin = a => Math.floor(a.reduce((m, v) => Math.min(m, v), Infinity)) - 1;
 
-// Every k-th height (and the last), to k² dm above base, and straight between them (pack.py's coarse).
-function coarse(a, w, h, k, base) {
+// Every k-th height (and the last), to a multiple of k² dm, and straight between them (pack.py's
+// coarse, which counts from base: from 0 m every piece of a route keeps the same).
+function coarse(a, w, h, k) {
   const axis = n => {
     const keep = [];
     for (let i = 0; i < n; i += k) keep.push(i);
@@ -672,7 +675,7 @@ function coarse(a, w, h, k, base) {
   };
   const [jk, j0, fy] = axis(h), [ik, i0, fx] = axis(w), q = (k * k) / 10, sw = ik.length;
   const small = new Float64Array(jk.length * sw);
-  for (let j = 0; j < jk.length; j++) for (let i = 0; i < sw; i++) small[j * sw + i] = base + roundEven((a[jk[j] * w + ik[i]] - base) / q) * q;
+  for (let j = 0; j < jk.length; j++) for (let i = 0; i < sw; i++) small[j * sw + i] = roundEven(a[jk[j] * w + ik[i]] / q) * q;
   const out = new Float64Array(w * h);
   for (let j = 0; j < h; j++) {
     const v = fy[j], b = j0[j] * sw;
@@ -730,7 +733,6 @@ function pack(o) {
       near[j * w2 + i] = sum / 9;
     }
   }
-  const base = floorMin(near);
   let grid = cls;
   if (o.coarse) {
     // Away from the route only the heights the app draws there, and the classes by squares.
@@ -738,7 +740,7 @@ function pack(o) {
     const nb = bands(line, x0, y1, 2 * CELL, w2, h2, FAR.map(([f]) => (Math.trunc((2 * f) / (2 * CELL)) / 2) * 2 * CELL));
     const out = Float64Array.from(near);
     for (const [b, [, k]] of FAR.entries()) {
-      const c = coarse(near, w2, h2, k, base);
+      const c = coarse(near, w2, h2, k);
       for (let i = 0; i < out.length; i++) if (nb[i] > b) out[i] = c[i];
     }
     near.set(out);
@@ -750,6 +752,7 @@ function pack(o) {
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (cb[j * W + i] > b) grid[j * W + i] = cls[at(j, H) * W + at(i, W)];
     }
   }
+  const base = floorMin(near);
   const grids = [['near', new Uint8Array(steps(near, w2, h2, base).buffer)], ['cls', grid]];
   const head = {
     v: 1, id: o.id, lat0: o.lat0, lon0: o.lon0, land: o.land || '', style: o.style, fog: o.fog, signs: o.signs,
