@@ -320,18 +320,18 @@ their file (`pieces` in `worlds.js` gives one not baked yet no url), and
 each piece can be had as soon as it is baked. The ride takes the list anew
 as it grows and builds a piece once it is baked; under one that is not, the
 drawn road shows (`waiting` in `world3d.js`), with a slim bar over the
-picture in the lobby's words, *Bezig met de route bouwen: deel 3/41*,
-until the bake is done; the bar of the 3D build has its place while it
-shows. The Nijmegen GPX without heights, Start pressed as soon as it was
-loaded (a Pixel 7's screen, the map's bytes kept on the server from
-before): 3D 6 s after Start, the bake of its 2 pieces done just before;
-the same road twice round, 4 pieces: 3D 6 s after Start, with pieces 3 and
-4 still to be baked. The resource meter says which pieces
-are there. A loop of 203 km through the towns of the Randstad, its 41
-pieces baked by the server, ridden in jumps of 1 km on a Pixel 7's screen
-(Chromium, software rendering): each jump came into a piece built already,
-three pieces at most, the page's heap 15 to 43 MB after a collection and all
-of Chromium 720 to 820 MB all the way.
+picture in the lobby's words until the bake is done; the bar of the 3D
+build has its place while it shows. The Ventoux from Bédoin as a GPX
+without heights (21.5 km, 4 pieces), Start pressed as soon as it was
+loaded, on a Pixel 7's screen: in the lobby 0.1 s after the file with
+1609 m of climbing, 3D 2.2 s after Start with 2 of its 4 pieces baked, the
+bake 6 s, the map's bytes kept on the server from before; on a server
+that had none (Overture's footers read first): 1.1 s, 20 s and 25 s. The
+resource meter says which pieces are there. A loop of 203 km through the
+towns of the Randstad, its 41 pieces baked by the server, ridden in jumps
+of 1 km on a Pixel 7's screen (Chromium, software rendering): each jump
+came into a piece built already, three pieces at most, the page's heap 15
+to 43 MB after a collection and all of Chromium 720 to 820 MB all the way.
 
 The pieces' grids overlap, and each draws only its own (`build`'s `span`):
 our road from its start to its end, and what lies nearer its own stretch of
