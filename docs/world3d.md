@@ -230,6 +230,29 @@ division points nearest the route, the region from `styleOf` in
 `looks.js`. A route whose world would be more than 4 million cells of 5 m
 (10 by 10 km) is not baked.
 
+In the app (`web/js/worlds.js`, `web/js/bake-worker.js`), where the server
+offers it (`overture` in `/api/config`), a route of one's own has *Make a
+3D world on this device* under it in the plan of a ride. The bake runs in a
+module worker of its own, with the server's plan, bytes and heights as its
+sources (`cache: 'no-store'`: the browser keeps none of them); a line says
+the stage, the MB fetched and the time, with Stop. Done, the worker ends
+and only the world is kept: in IndexedDB (database `waaier-worlds`, apart
+from the rides') under the route's key (`roadKey` in `race.js`), and in
+localStorage (`worlds`) that it has one, with the numbers of its bake, which
+the plan shows in one line: the time in all, the MB fetched, about how long
+it computed (from how late a timer every 4 ms came), the most memory where
+the browser says it (Chromium gives none for a worker), and the device's
+cores and memory. Stopped or failed, nothing is kept; removing the route
+removes its world. `worldOf` in `world3d.js` gives such a route its world,
+which the scenery worker takes from IndexedDB in place of `web/worlds/`.
+
+Nijmegen's route as a GPX (9.1 km) fetches 124 MB in some 430 requests and
+keeps a world of 378 kB; in Chromium on a computer near S3 that took 15 to
+29 s, 2 to 3 s of it computing, the worker's heap and buffers 100 MB at
+most. The Alpe's 14 km fetch 130 MB. Most of it is the polygons of land,
+land use and water, whose row groups `readRows` reads whole once one of
+their rows is in the box.
+
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
 **The road.** The route's points lie 10 m apart, each rounded to 1e-5° in

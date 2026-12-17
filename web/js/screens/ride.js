@@ -108,7 +108,7 @@ export function rideScreen(app) {
   // routes.json, which may have street photos; one's own GPX tells where it
   // starts, often at home.
   const ours = !!s.route?.lat && app.roads.some(r => r.id === s.plan?.route);
-  const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route), street: ours });
+  const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route, s.route), street: ours });
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   // The road's heights, when it has them: where I am, and what comes.
   const land = app.roads.find(r => r.id === s.plan?.route)?.land;
@@ -172,7 +172,7 @@ export function rideScreen(app) {
   let loading = null;
   const view = el.querySelector('.view');
   function pickWorld() {
-    const id = picture() !== '2d' && !broken && s.route ? worldOf(s.plan?.route) : null;
+    const id = picture() !== '2d' && !broken && s.route ? worldOf(s.plan?.route, s.route) : null;
     // Another level of detail: built anew.
     if (world3d && world3d.detail !== detail3d()) { world3d.close(); world3d = null; }
     if (id && !world3d) world3d = new World3D(world, id, s.route, sky);

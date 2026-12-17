@@ -100,7 +100,8 @@ gebied (Overture Maps) en de hoogtes bij onze server. Die vraagt ze bij
 Amazon S3 (in de VS), zonder je IP-adres en zonder wie je bent: Amazon ziet
 welk gebied, niet van wie. De server geeft de kaartgegevens door zonder ze
 te bewaren, en bewaart de hoogtekaartjes vier weken op schijf, zonder wie
-ze vroeg.
+ze vroeg. Je browser bewaart alleen de wereld zelf, op je toestel, tot je
+hem of de route verwijdert.
 
 **Straatfoto’s** zijn een keuze (Straatbeeld, naast 2D en 3D), en nooit bij
 een eigen GPX-route. Kies je ze, dan krijgen Mapillary (van Meta) en
@@ -232,7 +233,9 @@ own on your device, your browser gets the map data of that area (Overture
 Maps) and its heights from our server. It asks Amazon S3 (in the US) for
 them, without your IP address and without who you are: Amazon sees which
 area, not whose. The server passes the map data on without keeping it, and
-keeps the pieces of heights on disk for four weeks, without who asked.
+keeps the pieces of heights on disk for four weeks, without who asked. Your
+browser keeps only the world itself, on your device, until you remove it or
+the route.
 
 **Street photos** are a choice (Street view, beside 2D and 3D), and never on
 a GPX route of your own. Chosen, Mapillary (of Meta) and Panoramax get your

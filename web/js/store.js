@@ -1,4 +1,4 @@
-// What stays on this device: settings in localStorage, rides in IndexedDB.
+// What stays on this device: settings in localStorage, rides and baked worlds in IndexedDB.
 const P = 'waaier.';
 
 export const store = {
@@ -31,21 +31,25 @@ if (!store.get('steep.real')) {
 export const me = { ...DEFAULT, ...saved };
 export const saveMe = patch => { Object.assign(me, patch); store.set('me', me); };
 
-const open = () => new Promise((ok, no) => {
-  const r = indexedDB.open('waaier', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('rides', { keyPath: 'id' });
+// A database of one store. The rides keep theirs; the worlds baked on this
+// device (worlds.js) have one of their own, so an app without them still
+// opens the rides' (a prototype: docs/world3d.md, "Baking on the device").
+const open = (name, kept, key) => new Promise((ok, no) => {
+  const r = indexedDB.open(name, 1);
+  r.onupgradeneeded = () => r.result.createObjectStore(kept, key);
   r.onsuccess = () => ok(r.result);
   r.onerror = () => no(r.error);
 });
-const run = async (mode, fn) => {
-  const db = await open();
+const runIn = (name, kept, key) => async (mode, fn) => {
+  const db = await open(name, kept, key);
   return new Promise((ok, no) => {
-    const tx = db.transaction('rides', mode);
-    const q = fn(tx.objectStore('rides'));
+    const tx = db.transaction(kept, mode);
+    const q = fn(tx.objectStore(kept));
     tx.oncomplete = () => { db.close(); ok(q.result); };
     tx.onerror = tx.onabort = () => { db.close(); no(tx.error); };
   });
 };
+const run = runIn('waaier', 'rides', { keyPath: 'id' });
 export const rides = {
   put: r => run('readwrite', s => s.put(r)),
   // Many at once, in one go: all of them or none.
@@ -53,4 +57,11 @@ export const rides = {
   get: id => run('readonly', s => s.get(id)),
   all: async () => (await run('readonly', s => s.getAll())).sort((a, b) => b.id - a.id),
   drop: id => run('readwrite', s => s.delete(id)),
+};
+// A world baked here, as web/worlds/<id>.bin has it, by its own route's key.
+const runWorlds = runIn('waaier-worlds', 'worlds');
+export const worlds = {
+  put: (key, bin) => runWorlds('readwrite', s => s.put(bin, key)),
+  get: key => runWorlds('readonly', s => s.get(key)),
+  drop: key => runWorlds('readwrite', s => s.delete(key)),
 };

@@ -16,13 +16,16 @@ import { turn } from '../engine/route.js';
 import { BACK, EX, Grid, KINDS, Pace, TREES, camera, half, hidden, lens, placer, room, sight } from '../engine/scenery.js';
 import { lightOf, shade } from '../engine/sky.js';
 import { store } from '../store.js';
+import { bakedOf, worldBytes, worldKey } from '../worlds.js';
 import { cyclist, rain, tag } from './world.js';
 
 // The routes of routes.json that have a world (web/worlds/<id>.bin).
 const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenheuvelen', 'nk2026', 'cauberg', 'posbank', 'kwaremont', 'huy', 'ventoux',
   'arenberg', 'angliru', 'calobra', 'stelvio', 'strade', 'furka', 'lavaux', 'schauinsland', 'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn',
   'patios', 'chinesa', 'chapman', 'kigali', 'azami', 'japancup', 'willunga', 'crown', 'hawkhill', 'montroyal']);
-export const worldOf = id => (WORLDS.has(id) ? id : null);
+// A route of one's own has the world baked for it on this device, if any
+// (worlds.js): its key, 'gpx:…'.
+export const worldOf = (id, route) => (WORLDS.has(id) ? id : id === 'gpx' && bakedOf(route) ? worldKey(route) : null);
 
 // How sharp: pixels to a CSS pixel, at most the screen's own. Below 1 for a
 // weak GPU; while frames are slow it goes coarser by itself (Pace).
@@ -134,8 +137,9 @@ void main() {
 }`;
 
 export class World3D {
-  // overlay: the drawn World, whose canvas the riders go on. sky: the
-  // season, time and weather (engine/sky.js's skyOf); none: a summer's day.
+  // overlay: the drawn World, whose canvas the riders go on. id: worldOf's.
+  // sky: the season, time and weather (engine/sky.js's skyOf); none: a
+  // summer's day.
   constructor(overlay, id, route, sky = null) {
     this.ov = overlay;
     this.route = route;
@@ -166,7 +170,9 @@ export class World3D {
     this.worker.onmessage = e => (e.data.progress ? (this.progress = { ...e.data.progress, t: performance.now() }) : this.#take(e.data));
     this.worker.onerror = e => { this.failed = e.message || 'worker'; };
     this.detail = detail3d();
-    this.worker.postMessage({ url: new URL(`../../worlds/${id}.bin`, import.meta.url).href, route, detail: this.detail, sky: this.sky });
+    const job = { route, detail: this.detail, sky: this.sky };
+    if (!id.startsWith('gpx:')) this.worker.postMessage({ ...job, url: new URL(`../../worlds/${id}.bin`, import.meta.url).href });
+    else worldBytes(id).then(bin => (bin ? this.worker?.postMessage({ ...job, bin }, [bin]) : (this.failed ||= 'no world')));
   }
 
   // The sharpness chosen, and the one drawn: that, or coarser while the

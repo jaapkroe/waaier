@@ -1,6 +1,7 @@
 // Builds the world of a route (engine/scenery.js) away from the ride, which
 // keeps going meanwhile. Once, at the start: then it is only drawn.
-// In: {url, route, detail, sky}. Out: {progress: {stage, at, to}} as it goes (at
+// In: {url, route, detail, sky}, or bin (the world baked on this device,
+// worlds.js) in place of url. Out: {progress: {stage, at, to}} as it goes (at
 // and to: how far of all, 0..1, as the stage begins and once it is done),
 // then the meshes, their buffers handed over, or {error}.
 import { STAGES, build, decode } from '../engine/scenery.js';
@@ -36,10 +37,10 @@ async function download(url) {
   return all.buffer;
 }
 
-self.onmessage = async ({ data: { url, route, detail, sky } }) => {
+self.onmessage = async ({ data: { url, bin, route, detail, sky } }) => {
   try {
     const t0 = performance.now();
-    const packed = await download(url);
+    const packed = bin ?? await download(url);
     tell('unpack', FETCH, BUILD);
     const raw = await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const t1 = performance.now();
