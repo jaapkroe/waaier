@@ -78,7 +78,7 @@ starts its own server; run one alone with `node test/ui/<name>.mjs`.
   sent where in `docs/privacy.md`; what a rider can do in `README.md`.
 - **Names others rely on stay**: the `waaier.` keys in localStorage and the
   rides in IndexedDB on riders' devices (a renamed one still reads the old),
-  the backup file, the game log (jannie's admin reads it), and the names and
+  the backup file, the game log's records, and the names and
   port in `deploy/`.
 - **Only what is, in git.** No mockups, analyses, plans, notes or old
   screenshots: a doc says what the app does now, a screenshot shows it as it

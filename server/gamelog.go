@@ -13,9 +13,8 @@ import (
 	"unicode/utf8"
 )
 
-// gameLog keeps a compact record of every ride of a group, in the format of
-// jannie's game log, so that jannie's admin shows Waaier as one of its games
-// (docs/server.md, "Game log"): one JSON line per event in a file per month,
+// gameLog keeps a compact record of every ride of a group (docs/server.md,
+// "Game log"): one JSON line per event in a file per month,
 // games-2026-12.jsonl, in dir. Lines go through a bounded queue to one
 // writer goroutine: a slow disk never holds up a room, and a full queue
 // drops lines (and says so in the server log) rather than block. The writer
@@ -192,8 +191,8 @@ func (g *gameLog) prune() {
 }
 
 // ---- records (docs/server.md, "Game log") ----------------------------------
-// Each starts with t, match and at, in that order: jannie's admin reads a
-// game's own records by that start alone.
+// Each starts with t, match and at, in that order, so that a reader can
+// tell a record by that start alone.
 
 // logPlayer is a rider in the match and seat records: the name, the
 // address and the browser (device).

@@ -57,11 +57,11 @@ func counted(t *testing.T, h *hub, code string) {
 	})
 }
 
-// A ride of a group in the game log, as jannie's admin reads it: the match
-// with who ride and the plan, a rider who comes in late on a seat of their
-// own, and the end with how far each seat rode. Who watches, or turns to
-// coaching from the side in the countdown, and a second screen, have no
-// seat; who leaves and comes back in the ride has the same one.
+// A ride of a group in the game log: the match with who ride and the plan,
+// a rider who comes in late on a seat of their own, and the end with how
+// far each seat rode. Who watches, or turns to coaching from the side in
+// the countdown, and a second screen, have no seat; who leaves and comes
+// back in the ride has the same one.
 func TestGameLog(t *testing.T) {
 	s, h := serve(t)
 	config := func() string {
