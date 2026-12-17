@@ -182,10 +182,12 @@ export function riderBits(s, x, close) {
 // they are on it, in colour and in a word, the cadence, the heart rate and
 // its share of their maximum (of who gave none, in beats only), and their
 // level. A face: the picture large; a row: the rider's level and a word to
-// them (open). road: back to the road.
+// them (open). road: back to the road. tools: the extra targets and ERG,
+// top right as on the road, filled by the ride screen.
 export function coachBoard(s, { open, road }) {
   const mean = new Mean();
   const head = h('div', { class: 'cb-head' });
+  const tools = h('span', { class: 'cb-tools' });
   // How many on target, too low, too high; with a ? for what on target is.
   const tallyText = new Text();
   const tally = h('p', { class: 'cb-tally beside', 'aria-live': 'off' }, h('span', {}, tallyText), ask('aim'));
@@ -206,7 +208,7 @@ export function coachBoard(s, { open, road }) {
             { ic: call.cam ? 'cam' : 'camOff', bare: true, disabled: call.busy, cls: call.cam ? '' : 'off' }),
           call.up > 0 && btn(T('Vergelijk de veiligheidscode', 'Compare the safety code'), codesSheet, { ic: 'check', bare: true })]
           : btn(T('Bel mee', 'Join call'), () => call.join(), { ic: 'cam' })),
-        btn(s.watching ? T('De weg', 'The road') : T('Rijscherm', 'Ride screen'), road, { ic: 'back' })));
+        tools, btn(s.watching ? T('De weg', 'The road') : T('Rijscherm', 'Ride screen'), road, { ic: 'back' })));
     cells = new Map();
     fill(list, riders.length ? riders.map(x => {
       const v = call.video(x.id);
@@ -288,7 +290,7 @@ export function coachBoard(s, { open, road }) {
       n.away && T(`${n.away} even weg`, `${n.away} away`)].filter(Boolean).join(' · ');
     if (tallyText.data !== line) tallyText.data = line;
   }
-  return { el, update, reset: () => { shape = ''; } };
+  return { el, tools, update, reset: () => { shape = ''; } };
 }
 
 // A rider's heart rate ceiling: the coach's, else the step's, of their

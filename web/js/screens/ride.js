@@ -391,19 +391,16 @@ export function rideScreen(app) {
       : T('ERG uit: je voelt de route en trapt je doel zelf.', 'ERG off: you feel the route and ride your target yourself.'));
   };
 
-  // The coach's bar on one line: the tools with their names where they fit,
-  // else their icons alone; where even those do not fit, on two lines with
-  // their names (css). Again when the bar or its width changes.
+  // The coach's bar on one line: the tools with their names where those
+  // fit, the bar and each name in its button, else their icons alone (css).
+  // Again when the bar or its width changes.
   let fitted = '';
   const fit = () => {
     const key = `${drawn}|${coachEl.clientWidth}`;
     if (key === fitted) return;
     fitted = key;
-    const over = () => coachEl.scrollWidth > coachEl.clientWidth + 1;
-    coachEl.classList.remove('icons', 'wrap');
-    if (!over()) return;
-    coachEl.classList.add('icons');
-    if (over()) coachEl.classList.replace('icons', 'wrap');
+    coachEl.classList.remove('icons');
+    coachEl.classList.toggle('icons', [coachEl, ...coachEl.querySelectorAll('.btn')].some(e => e.scrollWidth > e.clientWidth + 1));
   };
 
   let drawn = '';
@@ -467,17 +464,22 @@ export function rideScreen(app) {
       }));
     } else fill(faces);
 
-    // Top right: the coach's screen for who leads, the messages, the settings, zen.
-    fill(tools, board && s.leads && !boardOn && btn(T('Coachscherm', 'Coach screen'), () => { boardOn = true; refresh(); board.update(); },
-      { ic: 'list', bare: true, cls: 'board-btn' }), !s.solo && btn(T('Berichten', 'Messages'), chatSheet, { ic: 'chat', bare: true }), gear, zenBtn);
     const leads = s.leads;
     // The coach's bar, in a workout, has Stop at its end; without it, the row
     // below does. A ride without a workout has no targets to set.
     const bar = leads && !!s.workout;
     el.classList.toggle('coaching', bar);
-    // Where the trainer can follow the workout: ERG, on or off.
-    const erg = s.workout && sensors.controls && h('button', { type: 'button', class: 'btn tool erg-btn' + (me.erg ? ' on' : ''),
-      'aria-pressed': String(!!me.erg), onclick: flipErg }, h('span', {}, 'ERG', h('small', {}, me.erg ? T('aan', 'on') : T('uit', 'off'))));
+    // Top right: the coach's screen for who leads, the messages, the extra
+    // targets for who leads a workout, ERG where the trainer can follow the
+    // workout, the settings, zen. On the coach's screen, which hides them,
+    // the targets and ERG are top right with its own buttons.
+    const mine = [bar && btn(T('Extra doelen', 'Extra targets'), targetSheet, { ic: 'target', bare: true, cls: 'aim-btn' + (c.rpm || c.hr || c.lt ? ' on' : '') }),
+      s.workout && sensors.controls && h('button', { type: 'button', class: 'btn erg-btn' + (me.erg ? ' on' : ''), 'aria-pressed': String(!!me.erg), onclick: flipErg },
+        h('span', {}, 'ERG', h('small', {}, me.erg ? T('aan', 'on') : T('uit', 'off'))))];
+    fill(tools, board && s.leads && !boardOn && btn(T('Coachscherm', 'Coach screen'), () => { boardOn = true; refresh(); board.update(); },
+      { ic: 'list', bare: true, cls: 'board-btn' }), !s.solo && btn(T('Berichten', 'Messages'), chatSheet, { ic: 'chat', bare: true }),
+      !boardOn && mine, gear, zenBtn);
+    if (board) fill(board.tools, boardOn && mine);
     // Each tool with its name, so that what it does is read; where the names
     // do not fit on one line, the icons alone (fit). Named as they read, then too.
     const pause = c.run ? T('Pauze', 'Pause') : T('Verder', 'Resume');
@@ -493,8 +495,6 @@ export function rideScreen(app) {
       s.workout && (climbing ? btn(T('Ik kan niet meer', 'I cannot go on'),
         () => { s.done(); note(T('De test is klaar. Rij rustig uit.', 'The test is over. Spin easy.')); }, { cls: 'go' })
         : btn(T('Volgende', 'Next'), next, { ic: 'skip', cls: 'go tool next-btn', 'aria-label': T('Volgende stap', 'Next step') })),
-      btn(T('Doelen', 'Targets'), targetSheet, { ic: 'target', cls: 'tool aim-btn' + (c.rpm || c.hr || c.lt ? ' on' : ''), 'aria-label': T('Extra doelen', 'Extra targets') }),
-      erg,
       btn('Stop', stop, { ic: 'stop', cls: 'stop', 'aria-label': 'Stop' }),
     ]);
     fit();
@@ -516,7 +516,6 @@ export function rideScreen(app) {
       // along: either way, during the ride too.
       !s.solo && leads && !s.watching && !sensors.ready && !gone && btn(T('Coach zonder fiets', 'Coach without a bike'), () => watchMe(app, s.room, true)),
       !s.solo && s.watching && sensors.ready && btn(T('Fiets mee', 'Ride along'), () => watchMe(app, s.room, false), { cls: 'go' }),
-      !bar && erg,
       // Virtual gears, for a trainer with one cog: lighter or heavier than the road.
       sensors.ready && s.shifts && stepper(T('Versnelling', 'Gear'), String(s.gear + GEARS + 1),
         x => { s.gear = Math.min(GEARS, Math.max(-GEARS, s.gear + x)); refresh(); }, { small: true, name: T('Versnelling', 'Gear') }),

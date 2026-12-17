@@ -431,8 +431,11 @@ a.btn { text-decoration: none; }
 .tools .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border-radius: 8px; background: var(--glass); box-shadow: none; }
 .tools .btn .icon { width: 24px; height: 24px; }
 .tools .zen-btn .icon { width: 28px; height: 28px; }
-/* Zen, on: dark. */
+/* Zen, on: dark. ERG on, and extra targets set: a rim. */
 .tools .zen-btn[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.tools .btn.on { box-shadow: inset 0 0 0 3px var(--go); }
+.tools .erg-btn { font-size: 15px; }
+.tools .erg-btn small { font-size: 12px; }
 /* Zen: the picture with the riders, and its button; all else over it is
    gone, the notes too. The rows round the picture and the button's row
    keep their room (visibility), so the button stays where it was; what
@@ -441,8 +444,9 @@ a.btn { text-decoration: none; }
 .ride.zen > :not(.scene, .view, .top), .ride.zen .faces, .ride.zen .tools > :not(.zen-btn), body:has(.ride.zen) > :is(.note, .shout) { visibility: hidden; }
 .ride.zen .view > :not(.by) { display: none; }
 .ride.zen > .view { grid-row-end: -1; }
-/* The meter: top left, small, clear of the settings and zen. */
-.meter { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 118px); z-index: 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 44px; min-height: 44px; padding: 3px 7px; border: 0; border-radius: 6px; background: rgba(20, 48, 61, .72); color: #fff; font: 600 11px/14px Overpass, sans-serif; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
+/* The meter: top left, small, clear of the buttons top right (up to three
+   columns of them, as when the coach leads a workout). */
+.meter { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 168px); z-index: 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 44px; min-height: 44px; padding: 3px 7px; border: 0; border-radius: 6px; background: rgba(20, 48, 61, .72); color: #fff; font: 600 11px/14px Overpass, sans-serif; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
 .meter:empty::before { content: '…'; }
 .alone .meter { top: calc(8px + var(--t)); }
 /* Narrow, in a group with the call: its first line only, clear of the call's buttons. */
@@ -575,7 +579,8 @@ a.btn { text-decoration: none; }
 .beat { display: inline-flex; align-items: center; gap: 1px; }
 .beat .icon { width: 11px; height: 11px; stroke-width: 3; }
 /* Many on a narrow screen: each upright, the picture over the name and the
-   share; side by side, and on a tall phone in rows of four. */
+   share; side by side, and on a tall phone in rows, as many as fit beside
+   the buttons top right. */
 @media (max-width: 520px) {
   .many .top { padding-inline: 6px; }
   .many .faces { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); gap: 5px; }
@@ -587,7 +592,7 @@ a.btn { text-decoration: none; }
   .many .live { justify-content: center; font-size: 12px; }
   .many .beat { display: none; }
 }
-@media (max-width: 520px) and (orientation: portrait) and (min-height: 700px) { .many .faces { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 520px) and (orientation: portrait) and (min-height: 700px) { .many .faces { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } }
 /* Narrow and short, a small phone: the numbers and the plan need the
    height, so the tiles stay one row high, each name in its letter and its
    label; more than fit scroll sideways. */
@@ -661,14 +666,12 @@ button.metric { min-height: 44px; }
 .coachbar:empty { display: none; }
 /* The coach's bar on one line (ride.js, fit): where the names do not fit,
    the icons alone, close together, the stepper without its name; Stop a
-   square then. Where even those do not fit, two lines with the names. */
-.coachbar.wrap { flex-wrap: wrap; }
-.coachbar.icons { gap: 2px; padding-inline: 4px; }
+   square then. So it fits from 320 px wide. */
+.coachbar.icons { gap: 2px; padding-inline: 1px; }
 .coachbar.icons .btn:has(> .icon) { flex: none; min-width: 44px; padding: 0; }
 .coachbar.icons .btn:has(> .icon) > span, .coachbar.icons .stepper output small { display: none; }
 .coachbar.icons .stepper .about { align-items: center; }
-.coachbar.icons .stepper output { min-width: 0; padding-inline: 2px; font-size: 18px; }
-.coachbar.icons .erg-btn { padding-inline: 6px; }
+.coachbar.icons .stepper output { min-width: 44px; padding-inline: 0; font-size: 16px; }
 .coachbar:not(.icons) .stop > .icon { display: none; }
 .acts { justify-content: space-between; padding-bottom: 8px; }
 .acts .stepper, .coachbar .stepper { flex: none; }
@@ -689,23 +692,19 @@ button.metric { min-height: 44px; }
 .slide small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slide input { width: 100%; height: 30px; accent-color: var(--go); }
 
-/* A phone upright: the tools in a row, each its icon over its name; under
-   them the level, and Stop at the end. */
+/* A phone upright: each tool its icon over its name, close together. */
 @media (orientation: portrait) and (max-width: 480px) {
   .coachbar { gap: 4px; padding-inline: 8px; }
   .coachbar .btn { padding-inline: 4px; }
-  .coachbar .tool { flex: 0 1 23%; flex-direction: column; gap: 0; font-size: 14px; line-height: 1.1; }
+  .coachbar .tool { flex-direction: column; gap: 0; font-size: 14px; line-height: 1.1; }
   .coachbar .tool .icon, .coachbar .next-btn .icon { width: 24px; height: 24px; }
-  .coachbar .stepper, .coachbar .erg-btn { order: 1; }
-  .coachbar .erg-btn { flex: none; padding-inline: 10px; }
   .coachbar .stepper output { min-width: 56px; }
-  .coachbar .stop { order: 2; margin-left: auto; padding-inline: 12px; }
+  .coachbar .stop { padding-inline: 12px; }
 }
 @media (orientation: portrait) and (max-height: 700px) { .view { --course: 68px; } .c-top { font-size: 15px; line-height: 20px; } .c-left b { font-size: 19px; } }
 @media (max-width: 360px) {
   .mark { width: 34px; height: 27px; }
   .tagline { font-size: 15px; }
-  .coachbar .stepper output { min-width: 52px; font-size: 18px; }
   .sheet .field { flex-wrap: wrap; }
 }
 
@@ -807,6 +806,9 @@ button.metric { min-height: 44px; }
 .cb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .cb-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .cb-acts .btn { min-height: 44px; min-width: 44px; padding-inline: 12px; }
+/* The extra targets and ERG, among its buttons (ride.js). */
+.cb-tools { display: contents; }
+.cb-acts .erg-btn { padding-inline: 8px; }
 /* The tally and its ?, whole: not squeezed by the rows under it. */
 .cb-tally { flex: none; font-size: 15px; font-weight: 600; color: var(--soft); min-height: 21px; }
 .cb-rows { display: flex; flex-direction: column; gap: 6px; }

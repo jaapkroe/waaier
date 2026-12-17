@@ -225,7 +225,7 @@ try {
   await until('Back no longer yellow', async () => !(await yellow()), 10000);
   await stepBack.click();
   await until('the start of the step', () => peek(s.page, '(app) => { const a = app.session.target().at; return a.i === 2 && a.step.s - a.left < 2; }'));
-  assert.equal(await s.page.locator('.coachbar .btn .icon + span').count(), 5, 'pause, back, next, targets and stop, each with its name');
+  assert.equal(await s.page.locator('.coachbar .btn .icon + span').count(), 4, 'pause, back, next and stop, each with its name');
   await s.page.evaluate(async () => { const { sensors } = await import('/js/ble/sensors.js'); sensors.stopDemo(); });
   await until('it waits for the legs', () => peek(s.page, '(app) => !app.session.clock.run'));
   await demo(s.page);
@@ -287,25 +287,28 @@ try {
   assert.deepEqual(await s.page.evaluate(() => window.avgs), [], 'no average of the rest in the interval');
   await until('my average of the interval', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
   console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; the workout by 1%, explained on a tap; ERG with a tap, big numbers in the settings; on to the next interval without the average of the rest');
-  // The coach's bar on one line: the tools with their names where they fit;
-  // else their icons alone, each still named; where even those do not fit
-  // (a phone of 390 px: eight buttons of 44 px and the level), two lines
-  // with the names.
+  // The coach's bar on one line, from a small phone up: pause, the level,
+  // back, next and stop, with their names where they fit, else their icons
+  // alone, each still named. The extra targets and ERG are top right.
   const bar = () => s.page.evaluate(() => {
     const c = document.querySelector('.coachbar');
-    const tops = [...c.children].filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().top));
-    return { cls: c.className, lines: new Set(tops).size, names: [...c.querySelectorAll('.btn:has(> .icon)')].map(e => e.getAttribute('aria-label')).filter(Boolean),
-      words: [...c.querySelectorAll('.btn:has(> .icon) > span')].filter(e => e.getClientRects().length).length };
+    // One line: each of them beside each other, not one under another.
+    const rs = [...c.children].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect());
+    return { cls: c.className, lines: Math.max(...rs.map(r => r.top)) < Math.min(...rs.map(r => r.bottom)) ? 1 : 2, names: [...c.querySelectorAll('.btn:has(> .icon)')].map(e => e.getAttribute('aria-label')).filter(Boolean),
+      words: [...c.querySelectorAll('.btn:has(> .icon) > span')].filter(e => e.getClientRects().length).length,
+      top: [...document.querySelectorAll('.tools .btn')].map(e => e.getAttribute('aria-label') || e.textContent) };
   });
-  for (const [width, height, cls, lines] of [[1000, 1100, 'coachbar', 1], [440, 900, 'coachbar icons', 1], [390, 844, 'coachbar wrap', 2]]) {
+  for (const [width, height, cls] of [[1000, 1100, 'coachbar'], [390, 844, 'coachbar'], [320, 568, 'coachbar icons']]) {
     await s.page.setViewportSize({ width, height });
     await until(`the bar at ${width} px`, async () => (await bar()).cls === cls);
     const b = await bar();
-    assert.equal(b.lines, lines, `${width} px: ${lines} line(s)`);
-    assert.equal(b.words > 0, cls !== 'coachbar icons', `${width} px: names ${cls === 'coachbar icons' ? 'gone' : 'shown'}`);
-    for (const name of [/^(Pauze|Verder)$/, /^Stap terug$/, /^Volgende stap$/, /^Extra doelen$/, /^Stop$/]) assert.ok(b.names.some(x => name.test(x)), `${width} px: ${name} named`);
+    assert.equal(b.lines, 1, `${width} px: one line`);
+    assert.equal(b.words > 0, cls === 'coachbar', `${width} px: names ${cls === 'coachbar' ? 'shown' : 'gone'}`);
+    for (const name of [/^(Pauze|Verder)$/, /^Stap terug$/, /^Volgende stap$/, /^Stop$/]) assert.ok(b.names.some(x => name.test(x)), `${width} px: ${name} named`);
+    assert.deepEqual(b.top, ['Extra doelen', 'ERGaan', 'Instellingen', 'Zen'], `${width} px: top right`);
   }
-  console.log('ok  the coach’s bar on one line: with the names where they fit, else the icons alone, each named; two lines where even those do not fit');
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  console.log('ok  the coach’s bar on one line from 320 px: with the names where they fit, else the icons alone, each named; the targets and ERG top right');
   // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time,
   // the clock. What W/kg and VAM are is said as they come.
   const tile = cls => s.page.locator(cls);
