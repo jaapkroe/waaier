@@ -657,8 +657,19 @@ button.metric { min-height: 44px; }
 .coachbar, .acts { display: flex; align-items: center; gap: 8px; padding: 4px 12px; flex-wrap: wrap; }
 .controls { grid-area: controls; min-width: 0; }
 .controls .btn { min-height: 44px; min-width: 44px; }
-.coachbar { justify-content: space-between; }
+.coachbar { justify-content: space-between; flex-wrap: nowrap; }
 .coachbar:empty { display: none; }
+/* The coach's bar on one line (ride.js, fit): where the names do not fit,
+   the icons alone, close together, the stepper without its name; Stop a
+   square then. Where even those do not fit, two lines with the names. */
+.coachbar.wrap { flex-wrap: wrap; }
+.coachbar.icons { gap: 2px; padding-inline: 4px; }
+.coachbar.icons .btn:has(> .icon) { flex: none; min-width: 44px; padding: 0; }
+.coachbar.icons .btn:has(> .icon) > span, .coachbar.icons .stepper output small { display: none; }
+.coachbar.icons .stepper .about { align-items: center; }
+.coachbar.icons .stepper output { min-width: 0; padding-inline: 2px; font-size: 18px; }
+.coachbar.icons .erg-btn { padding-inline: 6px; }
+.coachbar:not(.icons) .stop > .icon { display: none; }
 .acts { justify-content: space-between; padding-bottom: 8px; }
 .acts .stepper, .coachbar .stepper { flex: none; }
 .acts .stop { margin-left: auto; }
@@ -692,7 +703,6 @@ button.metric { min-height: 44px; }
 }
 @media (orientation: portrait) and (max-height: 700px) { .view { --course: 68px; } .c-top { font-size: 15px; line-height: 20px; } .c-left b { font-size: 19px; } }
 @media (max-width: 360px) {
-  .coachbar { flex-wrap: wrap; }
   .mark { width: 34px; height: 27px; }
   .tagline { font-size: 15px; }
   .coachbar .stepper output { min-width: 52px; font-size: 18px; }

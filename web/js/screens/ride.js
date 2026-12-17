@@ -391,12 +391,28 @@ export function rideScreen(app) {
       : T('ERG uit: je voelt de route en trapt je doel zelf.', 'ERG off: you feel the route and ride your target yourself.'));
   };
 
+  // The coach's bar on one line: the tools with their names where they fit,
+  // else their icons alone; where even those do not fit, on two lines with
+  // their names (css). Again when the bar or its width changes.
+  let fitted = '';
+  const fit = () => {
+    const key = `${drawn}|${coachEl.clientWidth}`;
+    if (key === fitted) return;
+    fitted = key;
+    const over = () => coachEl.scrollWidth > coachEl.clientWidth + 1;
+    coachEl.classList.remove('icons', 'wrap');
+    if (!over()) return;
+    coachEl.classList.add('icons');
+    if (over()) coachEl.classList.replace('icons', 'wrap');
+  };
+
   let drawn = '';
   function refresh() {
     pickWorld();
     el.classList.toggle('big', store.get('big') === true);
     // Zen on the road only: the coach's screen is no picture.
     el.classList.toggle('zen', zen && !boardOn);
+    fit();
     measure();
     const room = s.room;
     if (!room) return;
@@ -462,9 +478,11 @@ export function rideScreen(app) {
     // Where the trainer can follow the workout: ERG, on or off.
     const erg = s.workout && sensors.controls && h('button', { type: 'button', class: 'btn tool erg-btn' + (me.erg ? ' on' : ''),
       'aria-pressed': String(!!me.erg), onclick: flipErg }, h('span', {}, 'ERG', h('small', {}, me.erg ? T('aan', 'on') : T('uit', 'off'))));
-    // Each tool with its name, not an icon alone: what it does is read.
+    // Each tool with its name, so that what it does is read; where the names
+    // do not fit on one line, the icons alone (fit). Named as they read, then too.
+    const pause = c.run ? T('Pauze', 'Pause') : T('Verder', 'Resume');
     fill(coachEl, bar && [
-      s.workout && btn(c.run ? T('Pauze', 'Pause') : T('Verder', 'Resume'), () => s.op(c.run ? 'pause' : 'run'), { ic: c.run ? 'pause' : 'play', cls: 'tool' }),
+      s.workout && btn(pause, () => s.op(c.run ? 'pause' : 'run'), { ic: c.run ? 'pause' : 'play', cls: 'tool', 'aria-label': pause }),
       // A test is ridden as it is: no level to change. Named what it changes,
       // the workout, not the resistance; a tap on it says so.
       s.workout && !s.test && stepper(T('Niveau voor iedereen', 'Level for everyone'), fmt.pct(c.level), level,
@@ -477,8 +495,9 @@ export function rideScreen(app) {
         : btn(T('Volgende', 'Next'), next, { ic: 'skip', cls: 'go tool next-btn', 'aria-label': T('Volgende stap', 'Next step') })),
       btn(T('Doelen', 'Targets'), targetSheet, { ic: 'target', cls: 'tool aim-btn' + (c.rpm || c.hr || c.lt ? ' on' : ''), 'aria-label': T('Extra doelen', 'Extra targets') }),
       erg,
-      btn(T('Stop', 'Stop'), stop, { cls: 'stop' }),
+      btn('Stop', stop, { ic: 'stop', cls: 'stop', 'aria-label': 'Stop' }),
     ]);
+    fit();
     fill(callEl, !s.solo && call.supported() && (call.in
       ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'),
         { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }),
