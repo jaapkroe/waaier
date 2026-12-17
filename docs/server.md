@@ -715,26 +715,29 @@ With `-games DIR` (the podman unit sets it: the volume `waaier-games`,
 mounted at `/data`), the server writes the rides of groups, and each ride
 alone that the app keeps: one JSON line per event, appended to
 `games-YYYY-MM.jsonl` (UTC month) by one writer behind a queue of 4096
-lines (a full queue drops a line and says so in the server's log). A month file holds at most 64 MiB, some 6000 rides of 24
-riders: past it, that month's lines are dropped, and the server's log says
-so once. It keeps 12 months:
-older month files go when the server starts and every hour, so the log
-stays under 800 MB, whoever rides how often.
-Without `-games` nothing of the sort is written anywhere. `GET /api/config`
-says whether there is one (`games`), and the help says so to each rider.
+lines (a full queue drops a line and says so in the server's log). A month
+file holds at most 64 MiB, some 6000 rides of 24 riders: past it, that
+month's lines are dropped, and the server's log says so once. Rides alone
+stop at half of it, so that they never crowd out the rides of groups. It
+keeps 12 months: older month files go when the server starts and every
+hour, so the log stays under 800 MB, whoever rides how often. Without
+`-games`, or with `-games ""`, nothing of the sort is written anywhere.
+`GET /api/config` says whether there is one (`games`), and the help says
+so to each rider.
 
 Of each who rides it keeps the name they ride under, their address as the
-limits count it (from a trusted proxy, see "Whose address"; an IPv6 address
-by its /64), their browser (the User-Agent in plain letters, any other a
-`?`, at most 300 bytes as written) and how far they rode. A seat is a person's who rides: who watches, or coaches from the
-side, has none, nor has a second screen, which is no one in the room. Who
-leaves and comes back in the same ride, in their place or in a new one,
-has the same seat; who turns to watching keeps what they rode, and who
-stops watching gets a seat then. A place handed to another person (`let`)
-puts that person on a seat of their own, from where the place was. A group
-that rides along with another (`follow`) has a ride of its own in the log,
-from the same start; one that lets go and takes the same ride up again
-rides on in the same ride of the log. A ride has at most 96 seats.
+limits count it (from a trusted proxy, see "Whose address"; an IPv6
+address by its /64), their browser (the User-Agent in plain letters, any
+other a `?`, at most 300 bytes as written) and how far they rode. A seat is
+a person's who rides: who watches, or coaches from the side, has none, nor
+has a second screen, which is no one in the room. Who leaves and comes back
+in the same ride, in their place or in a new one, has the same seat; who
+turns to watching keeps what they rode, and who stops watching gets a seat
+then. A place handed to another person (`let`) puts that person on a seat
+of their own, from where the place was. A group that rides along with
+another (`follow`) has a ride of its own in the log, from the same start;
+one that lets go and takes the same ride up again rides on in the same ride
+of the log. A ride has at most 96 seats.
 
 What one room writes is bounded, however often it starts, follows another
 or is joined: 6 rides at once, then one each 10 minutes (a ride past it is
@@ -742,50 +745,60 @@ not in the log), and 24 riders who come in late, then 24 an hour (past it,
 one who comes in has no seat). The server's log says so once a room. A
 ride stopped in its countdown counts for none of this.
 
-**A ride alone** reaches the server once, at its end, and only when the
-server keeps a log (`games`) and the app keeps the ride (not one deleted,
-nor one too short to keep): one `POST /api/solo`,
-`{name, plan: {mode, route, even, together, workout: {name}}, secs, m}`,
+**A ride alone** reaches the server once, at its end, when the server
+keeps a log (`games`), the app keeps the ride and it went a metre or more:
+not one deleted as it stops, nor one too short to keep. Deleted later,
+under My rides, it stays in the log. One `POST /api/solo`,
+`{name, plan: {mode, route, even, together, workout: {name}}, secs, m}`:
 the name the rider goes by, the plan in short, how many seconds ago the
 ride started and how many metres it went. The server takes the address and
 browser from the request, as for a group, and writes a `match` of one seat
 at its own time less `secs` (a day at most), and its `end` at once. A body
 that is not `application/json` is refused (415), as is one past 1 KiB
-(413), one with any other field, a time or distance below 0, or 10 000 km
-or more (400). An
-address (an IPv6 /64) sends 6 at once, then one each 10 minutes, an IPv6
-/56 twice that, and 2 at once of one /56; past it, a 429 with
-`Retry-After`. Without `-games` the server answers the same and writes
-nothing. The app sends it once: offline, the ride is in no log.
+(413), and one with any other field or more after it, without `plan`, with
+a time below 0, or with less than a metre or 10 000 km or more (400). An
+address (an IPv6 /64) sends 6 at once, then one each 10 minutes; its IPv6
+/56 twice that, twice as fast; its network (an IPv4 /24, an IPv6 /48) four
+times; and 2 at once of one /56. Past it, a 429 with `Retry-After`: riders
+behind one IPv4 address, in a gym, who stop together share those 6, and
+rides past them are in no log. Without `-games` the server answers the
+same and writes nothing. The app sends it once: offline, the ride is in no
+log.
 
 Records, each starting with `t`, the `match` id (16 hex digits) and `at`
-(UTC), in that order:
+(UTC), in that order. A ride alone's `match` is written as the ride ends,
+so the lines are not in the order of their `at`: its `at` can be up to a
+day before the lines above it, and in the month before the file's.
 
 - `match`: the ride's countdown is over (who leads without a trainer has
   turned to watching by then; who leads with one still connecting or
   asleep rides, and is a player). `version`, `room` (the code; `""` for a
   ride alone), `game` `waaier`, `opts` (the plan in short: `mode`, `route`,
-  `routeName`, `even`, `together`, the name of the `workout`, and
-  `follows`), and `players`: `{seat, name, ip, device}` for each who rides
-  then; of a ride alone the one rider, seat 0. `route` is the route's id,
-  `open` for the open road and `gpx` for one's own file; `routeName` its
-  name as the app shows it: one of ours by its name in `routes.json`, the
-  other two as `Open weg` and `Eigen route`, never the file's own name.
-  `follows` is the code of the room a group rides along with.
+  `routeName`, `even`, `together`, `workout` and `follows`), and
+  `players`: `{seat, name, ip, device}` for each who rides then; of a ride
+  alone the one rider, seat 0. `route` is the route's id, `open` for the
+  open road and `gpx` for one's own file; `routeName` its name as the app
+  shows it: one of ours by its name in `routes.json`, the other two as
+  `Open weg` and `Eigen route`. `workout` is one of the app's own workouts
+  (`WORKOUTS` in `web/js/engine/workout.js`) by its Dutch name, and any
+  other `Eigen training`: the server never writes the name of the rider's
+  own file or workout, nor of one from intervals.icu. `follows` is the code
+  of the room a group rides along with.
 - `seat`: someone rides who had no seat in this ride yet: they came in, or
   stopped watching (`hand` 0, `player`).
 - `end`: the ride is over: stopped for everyone, the last who rode left, or
   nobody moved for 10 minutes. Moving is being elsewhere than the last
-  time: a phone that keeps saying the same place stands still. `total` is how far each seat rode, in metres,
-  in every place it rode in. `winner`: in a race the seat first over the
-  line (its `time fin`), else the seat that rode furthest; -1 when more did.
-  A ride alone has `total` `[m]` and `winner` 0: a match of one seat has
-  no winner to speak of, and a reader takes it as none.
+  time: a phone that keeps saying the same place stands still. `total` is
+  how far each seat rode, in metres, in every place it rode in. `winner`:
+  in a race the seat first over the line (its `time fin`), else the seat
+  that rode furthest; -1 when more did. A ride alone has `total` `[m]` and
+  `winner` 0.
 - `close`: the room went, or the ride ended, with nobody having ridden,
   that is moved from where they first were (`reason` `leeg`). A ride
   stopped in its countdown is in no log.
 
 No record holds anything of the body or of how hard one rode: no heart
-rate, power, speed, cadence, weight, age, FTP or target in watts. The
+rate, power, speed, cadence, weight, age, FTP or target in watts. A ride's
+average speed does follow from its start, its end and how far it went. The
 format only grows: a field or record may be added, but none is renamed,
 removed or changes its meaning.

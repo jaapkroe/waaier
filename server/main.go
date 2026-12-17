@@ -299,9 +299,9 @@ func routes(h *hub, web fs.FS) http.Handler {
 	})
 	// The open rides, for everyone's home screen.
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })
-	// A ride alone, for the game log; the names of our routes, for its records.
-	h.titles = sync.OnceValue(func() map[string]string { return ourRoutes(web) })
-	solos := &limit{burst: matchBurst, every: matchEvery, busy: 16, busyIP: 2}
+	// A ride alone, for the game log; our routes and workouts, for its records.
+	h.known = sync.OnceValue(func() known { return knownOf(web) })
+	solos := &limit{burst: matchBurst, every: matchEvery, busy: 16, busyIP: 2, wide: true}
 	mux.HandleFunc("POST /api/solo", h.logSolo(solos))
 	up := newGate(h.clientIP) // the uploads of all three, counted together
 	st := newStrava()

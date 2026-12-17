@@ -68,10 +68,12 @@ function trainerSheet(app) {
 // The rides: where they are, and where they may go.
 function ridesSheet(app) {
   sheet(T('Je ritten', 'Your rides'), (_, close) => [
-    h('p', {}, T('Je ritten en instellingen staan alleen op dit apparaat. Na een rit zie je je getallen, en zet je hem met een tik op Strava, '
+    h('p', {}, T('Je ritten en instellingen staan op dit apparaat. Na een rit zie je je getallen, en zet je hem met een tik op Strava, '
       + 'intervals.icu of je eigen Endurain, als je die hebt gekoppeld. Of je bewaart het FIT-bestand, voor elke app die het leest.',
-    'Your rides and settings are only on this device. After a ride you see your numbers, and a tap puts it on Strava, intervals.icu '
-      + 'or your own Endurain, once you linked them. Or you save the FIT file, for any app that reads it.')),
+    'Your rides and settings are on this device. After a ride you see your numbers, and a tap puts it on Strava, intervals.icu '
+      + 'or your own Endurain, once you linked them. Or you save the FIT file, for any app that reads it.')
+      + (app.config.games ? T(' Wat deze server van je ritten bijhoudt, staat bij Wat gaat waarheen.', ' What this server keeps of your rides is under What goes where.')
+        : '')),
     h('p', {}, T('Een back-up van al je ritten en instellingen, of ze naar een ander apparaat zetten: bij Mijn ritten.',
       'A backup of all your rides and settings, or moving them to another device: in My rides.')),
     h('div', { class: 'row two' }, btn(T('Mijn ritten', 'My rides'), () => { close(); app.go('rides'); }, { ic: 'list' }),
@@ -83,14 +85,15 @@ function ridesSheet(app) {
 function where(app) {
   const stun = [...new Set((app.config.stun || []).map(u => u.replace(/^stuns?:/, '').replace(/:\d+$/, '')))].join(', ');
   return h('ul', { class: 'how hint' }, [
-    T('Je ritten en instellingen staan alleen op dit apparaat. Een groep bestaat alleen in het geheugen van de server.',
-      'Your rides and settings are only on this device. A group lives only in the server’s memory.'),
+    T('Je ritten en instellingen staan op dit apparaat. Een groep bestaat alleen in het geheugen van de server.',
+      'Your rides and settings are on this device. A group lives only in the server’s memory.'),
     // The game log (server -games): what the server keeps, or that it keeps nothing.
     app.config.games
-      ? T('Van elke groepsrit, en van elke rit alleen die je bewaart, houdt deze server twaalf maanden bij wie reed, welke route en hoe ver: '
-        + 'je naam, je IP-adres en je browser. Niet wie alleen kijkt of coacht.',
-      'Of each group ride, and of each ride alone that you keep, this server keeps for twelve months who rode, which route and how far: '
-        + 'your name, your IP address and your browser. Not who only watches or coaches.')
+      ? T('Van elke groepsrit, en van elke rit alleen die je bewaart, houdt deze server twaalf maanden bij wie reed, wanneer, welke route en '
+        + 'training en hoe ver: je naam, je IP-adres en je browser. Van een eigen route of training niet de naam. Niet wie alleen kijkt of coacht.',
+      'Of each group ride, and of each ride alone that you keep, this server keeps for twelve months who rode, when, which route and '
+        + 'workout and how far: your name, your IP address and your browser. Of your own route or workout not its name. '
+        + 'Not who only watches or coaches.')
       : T('Deze server bewaart niets van je ritten, ook niet van een groepsrit.', 'This server keeps nothing of your rides, not of a group ride either.'),
     T('Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. '
       + 'Je gewicht en leeftijd niet. Een geschatte FTP is afgerond op 25 W, en een geschatte maximale hartslag krijgt de groep niet: ze komen uit je gewicht en je leeftijd. '

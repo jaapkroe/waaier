@@ -147,8 +147,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **In colour**: the cream, celeste, yellow and red of old racing jerseys,
   with the champion's bands.
 - **A log of the rides**, when the server is started with `-games`: who
-  rode, which route and how far, in a group or alone ([the format](docs/server.md#game-log), [what it
-  keeps](docs/privacy.md)).
+  rode, when, which route and how far, in a group or alone
+  ([the format](docs/server.md#game-log), [what it keeps](docs/privacy.md)).
 
 ## What it runs on
 

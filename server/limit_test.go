@@ -371,3 +371,20 @@ func TestAChangeAfterABurstGoesWithTheNextBeat(t *testing.T) {
 		t.Errorf("with the next beat: %d states, waiting %v", len(c.out), r.dirty)
 	}
 }
+
+// An address refused that keeps asking gets nothing more for it: at one a
+// second, asked each 1/16 s for 3 s, it has one at once and one each second
+// after, four. Under a millisecond.
+func TestLimitRefusedAsksAgain(t *testing.T) {
+	l := &limit{burst: 1, every: time.Second, busy: 16, busyIP: 2}
+	t0, got := time.Now(), 0
+	for i := 0; i <= 48; i++ {
+		if l.takeAt("192.0.2.1", t0.Add(time.Duration(i)*time.Second/16)) {
+			got++
+			l.done("192.0.2.1")
+		}
+	}
+	if got != 4 {
+		t.Errorf("%d let through, not 4", got)
+	}
+}

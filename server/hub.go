@@ -56,8 +56,8 @@ const (
 // counts by its /64 (netOf), and for some limits by its /48 too (wide).
 type hub struct {
 	cfg    config
-	games  *gameLog                 // nil: no game log
-	titles func() map[string]string // our routes' names by id, read once (ourRoutes); nil: none
+	games  *gameLog     // nil: no game log
+	known  func() known // what the app has of its own, read once (knownOf); nil: none
 	mu     sync.Mutex
 	rooms  map[string]*room // by code, and a club's by its name too
 	clubs  int
