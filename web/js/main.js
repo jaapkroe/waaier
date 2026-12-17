@@ -110,7 +110,7 @@ function start(solo, plan, route) {
 // ride; it goes where one too short to keep goes.
 async function finish({ why = '', drop = false } = {}) {
   const s = app.session;
-  const watched = s.watching; // as in the ride: onRoad changes the room's
+  const watched = s.watching; // as in the ride, before onRoad changes the room's state
   app.session = null;
   if (onRoad() && net.room) net.profile(profile()); // a trainer came during the ride: the next one they ride
   lock?.release().catch(() => {});
