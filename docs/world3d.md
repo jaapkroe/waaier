@@ -289,10 +289,11 @@ most, and one build's memory in a worker, however long the route. Under a
 piece not built yet (a jump ahead, a slow phone) the drawn road shows, with
 the bar of how far it is, until it is. A world of one piece, as all of ours,
 is built once at the start, as before. The resource meter says which pieces
-are there. Nijmegen's world served as five pieces of 1.9 km and ridden for
-150 km in jumps of 700 m (Chromium, software rendering): each jump came into
-a piece built already, three pieces at most, and all of Chromium 620 to 660
-MB all the way.
+are there. A loop of 203 km through the towns of the Randstad, its 41
+pieces baked by the server, ridden in jumps of 1 km on a Pixel 7's screen
+(Chromium, software rendering): each jump came into a piece built already,
+three pieces at most, the page's heap 15 to 43 MB after a collection and all
+of Chromium 720 to 820 MB all the way.
 
 The pieces' grids overlap, and each draws only its own (`build`'s `span`):
 our road from its start to its end, and what lies nearer its own stretch of

@@ -186,7 +186,7 @@ const nth = n => T(`${n}e`, `${n}${(n % 100 < 11 || n % 100 > 13) && ['th', 'st'
 const onWay = (s, t0) => {
   const t = fmt.time((performance.now() - t0) / 1000), n = Math.max(1, s.pieces || 1), k = Math.min(n, Math.max(1, s.piece || 1));
   return s.state === 'queued' ? T(`In de wachtrij als ${nth(Math.max(1, s.queue || 1))} · ${t}`, `In the queue as ${nth(Math.max(1, s.queue || 1))} · ${t}`)
-    : T(`Stuk ${k} van ${n} · ${t}`, `Piece ${k} of ${n} · ${t}`);
+    : s.pieces ? T(`Stuk ${k} van ${n} · ${t}`, `Piece ${k} of ${n} · ${t}`) : T(`Begint · ${t}`, `Starting · ${t}`);
 };
 const waiting = s => s?.state === 'queued' || s?.state === 'baking';
 function track(key, el, redraw) {
