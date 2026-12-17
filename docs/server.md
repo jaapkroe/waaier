@@ -401,10 +401,9 @@ each piece can be had once it is baked.
   2 to 40,000 points, 400 km of route at most, else a 400 (the name is not
   kept). The answer is as `GET` below, with the route's key; a bake is
   queued unless the world is there or being made. Points none of which has
-  a height get them from the heights below (Terrarium at zoom 14, bilinear
-  between the pixels' centres as a bake reads them, to 0.1 m): the bake
-  bakes with them, and the answer has them as `"ele": [12.3, …]`, one a
-  point, also when it refuses the bake; a point with a height keeps it. A
+  a height get them from the route's profile (below): the bake bakes with
+  them, and the answer has them as `"ele": [12.3, …]`, one a point, also
+  when it refuses the bake; a point with a height keeps it. A
   bake refused (below: 503, 429) is answered as
   `{"key": "…", "state": "refused", "error": "…", "ele": […]}`. The key is the hex
   SHA-256 of the UTF-8 JSON of the points as `[[lat, lon], …]`, each rounded
@@ -437,6 +436,28 @@ each piece can be had once it is baked.
   says `piece: {from, to, at, margin}`, `at` the number of its first point
   in the route as posted, where its `own` begins, and `margin` how far round
   its stretch its grids reach.
+- The profile of a route posted without heights is the runner's too
+  (`routes/bake.mjs --profile`), a process as a bake's beside the bakes,
+  not in their queue: the height map's heights at its points (the heights
+  below, Terrarium at zoom 14, bilinear between the pixels' centres as a
+  bake reads them, to 0.1 m), then those straightened over the bridges and
+  through the tunnels of Overture's roads it rides ([3D world](world3d.md),
+  "Worlds from the server"). It reads the roads by plans below, a stretch of
+  some 5 km of the route at a time, each row group once, and the geometry
+  only of the rows near the route with a bridge or a tunnel; Overture's
+  bytes it keeps with the bakes' (below). Two at once; the POST waits 15 s
+  at most for its turn and the profile, then answers with what it has: the
+  height map's heights once the process has given them, straightened once
+  it is done. A failure after the first (of Overture, or the process)
+  leaves the height map's; one before them, none. An address (an IPv6 /64)
+  may ask one at a time and six, then one more each 2 minutes, an IPv6 /56
+  twice that; past that the answer has no heights. 384 MB of memory at
+  most, read and killed past it as a bake's. Measured (as below): Nijmegen's
+  route 1.5 s, 2.7 MB from S3, at most 106 MB of memory, 0.3 s once the
+  map's bytes and tiles are kept; the loop through the Randstad (below,
+  6001 points) 9.9 s, of
+  which 4 s the height map's tiles, 57 MB from S3, at most 144 MB, 1.9 s
+  once kept. The first on a new server also indexes the roads (below).
 - One bake at a time (`BAKE_JOBS`), eight waiting at most, then a 503 with
   `Retry-After`. An address (an IPv6 /64) may start three bakes, then one
   more each 20 minutes, an IPv6 /56 twice that; then a 429. Asking for a
@@ -446,7 +467,8 @@ each piece can be had once it is baked.
   process's memory twice a second (Linux's `/proc`) and kills it past
   `BAKE_MB`; and `BAKE_SECS` seconds (1800). It is built in
   `<key>.part`, renamed when whole (the pieces baked so far are served from
-  there meanwhile): one that fails or is killed leaves nothing. The process gets the route, a token and what it needs of the
+  there meanwhile): one that fails or is killed leaves nothing. The process,
+  as a profile's, gets the route, a token and what it needs of the
   server's environment (`PATH`, `HOME`, a proxy), none of its keys.
 - It fetches Overture's bytes from S3 itself, 16 requests at once, a range
   of more than 1 MiB in parts, and keeps 1 GB of those parts at most in
@@ -510,12 +532,13 @@ The bake's own addresses, which answer only it:
 - `GET /api/dem/{z}/{x}/{y}.png`: a Terrarium tile of heights (Mapzen's, on
   AWS, `bake.py`'s `TILES`), zoom 10 to 15, through a second tile proxy
   like the map's above: its rules and `TILE_CACHE_MB`, kept in
-  `TILE_DIR/dem`, but no allowance per address. The heights of a route
-  posted without them come from these tiles too.
+  `TILE_DIR/dem`, but no allowance per address: only a bake or a profile
+  asks.
 - The index: a bake never reads a footer, which for all ten types are
   some 850 MB. The server lists a type's files and reads each footer by
   byte range, 16 at once, when the first plan of that type is asked (not at
-  start: a server where nobody bakes fetches nothing). It keeps of each row
+  start: a server where nobody bakes or asks a profile fetches nothing; the
+  roads, `segment`, 256 MB of footers, took 2 s). It keeps of each row
   group only its rows, its box and its chunks: some 31 MB of all ten in
   memory, and 34 MB on disk in `TILE_DIR/overture/<release>/<type>.gob`,
   so a restart reads it from there (in a second); one made with other

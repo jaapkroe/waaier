@@ -279,19 +279,30 @@ Loading the same route again finds the same world. Nobody removes a world:
 the server lets it go after a while (`WORLD_DAYS`).
 
 A GPX file without heights, which `route.js` makes flat, gets them from
-the server: the answer to the POST has the height of each point, from the
-height map the bake reads, and the app gives them to the route
-(`withMapHeights` in `route.js`) before it shows it or sends it to the
-group. A height map's heights are the ground's: a dike crossed, the water
-under a bridge and a cutting would count as climbing. So they first get the
-median over 400 m, which takes out what is narrower than about 200 m and
-leaves a climb as it is, and are then smoothed as a file's. Measured on the
-app's 35 routes, the map's climbing against their own: smoothed only, 14 %
-too much on average (24 % on the flat ones, Nijmegen 76 m against 62); with
-the median, 0 % on average, within 8 % for half the flat ones and 0 % for
-half the mountains (Nijmegen 59 m, the Ventoux 1576 m against 1571). What
-it cannot take out is a bridge longer than that: over the Golden Gate the
-map has the sea (Hawk Hill 369 m against 195). The route is chosen only once it has them, so nobody
+the server: the answer to the POST has the height of each point, and the
+app gives them to the route (`withMapHeights` in `route.js`) before it
+shows it or sends it to the group. They are the height map's, the bake's
+Terrarium tiles, and a height map has the ground: over a bridge the water,
+in a tunnel the hill. So the server draws them straight over each bridge
+and through each tunnel of Overture's roads that the route rides, as
+`route.py` draws the app's own routes: from the point before to the point
+after, over a bridge with a gentle rise in the middle (`profile.js`, run
+as `routes/bake.mjs --profile`; [the server](server.md), "Worlds of one's
+own"). What is left of the ground, a dike crossed, a cutting, a bridge the
+map does not have, the app takes out: the median over 400 m, which takes
+out what is narrower than about 200 m and leaves a climb as it is, then
+smoothed as a file's. Measured on the app's 35 routes, the climbing of the
+map's heights at their points against their own: smoothed only, 14 % too
+much on average (24 % on the flat ones, Nijmegen 76 m against 62); with the
+median, 0 % on average, but Hawk Hill 369 m against 195, the sea under the
+Golden Gate; with the bridges and tunnels straight too, Hawk Hill 202 m and
+3 % too little on average (5 % on the flat ones), within 9 % for half the
+flat ones and 0 % for half the mountains (the Ventoux 1576 m against 1571).
+Five changed: Hawk Hill, Nijmegen (59 m to 49), the Mosel (74 to 70), Bled
+(64 to 63) and Chapman's Peak (206 to 205). Over Nijmegen's two bridges
+the water counted 10 m of climbing; straight over them it has what its
+own heights have through the same median and smoothing (48 m), whose loss
+of small rises the water hid. The route is chosen only once it has them, so nobody
 starts on it flat while they come (`heightsOf` in the lobby, for a file and
 for a kept route picked again); without them within 20 s, or where the
 server builds no worlds, it is ridden flat, and a line says so. The key does

@@ -95,7 +95,8 @@ test('the row groups whose bbox statistics meet a box', async () => {
 });
 
 // As bake.js reads a route's box: the box of each row first, the rest
-// only of the rows in it.
+// only of the rows in it; as profile.js reads its roads, by more than one
+// column first.
 test('with where, only the rows whose value passes are read and yielded', async () => {
   const file = await open('overture.zstd.parquet'), all = want.groups[0].rows;
   const inside = b => b !== null && b.xmin < all[5].bbox.xmin;
@@ -105,6 +106,11 @@ test('with where, only the rows whose value passes are read and yielded', async 
   file.ranges.length = 0;
   assert.deepEqual([...await readRows(file, 0, NAMES, { where: ['bbox', () => false] })], []);
   assert.equal(file.ranges.length, 1, 'no row passes: only the box is fetched');
+  // Of several columns: the test has a row's value of each, in order.
+  const both = (b, c) => inside(b) && c !== null;
+  const two = await readRows(file, 0, NAMES, { where: [['bbox', 'class'], both] });
+  assert.deepEqual(plain([...two]), all.filter(r => both(r.bbox, r.class)));
+  assert.ok(all.some(r => inside(r.bbox) && r.class === null) && all.some(r => both(r.bbox, r.class)), 'the second column counts');
 });
 
 // The first row group again with ZSTD, as all of Overture's pages are:

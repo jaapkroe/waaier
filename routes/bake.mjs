@@ -5,6 +5,7 @@
 //
 //   node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server URL]
 //   node routes/bake.mjs --pieces <dir> [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->
+//   node routes/bake.mjs --profile [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->
 //
 // One of the app's routes (web/roads/<id>.json) is baked whole with bake.py's
 // and pack.py's settings for it, to web/worlds/<id>.bin; a GPX file with
@@ -21,6 +22,11 @@
 // will bake ({plan: [{from, to, at}, ...]}), then as each stage begins
 // {piece, pieces, stage, mb}, once piece k is written there {made: k}, and
 // at the end {done, ...the numbers}.
+//
+// --profile gives the heights of a route taken as --pieces takes it, for
+// one posted without them (profile.js): on stdout a line {ele: [...]} of
+// the height map's, then {ele: [...], done, ...the numbers} with those
+// straightened over the bridges and through the tunnels it rides.
 //
 // Overture's bytes come straight from S3, FETCHES requests at once, a range
 // of more than PART bytes in parts; with --cache each part is kept in that
@@ -39,6 +45,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bake, defaults, MOST, THEMES } from '../web/js/engine/bake.js';
 import { openParquet, groupsInBox } from '../web/js/engine/parquet.js';
+import { crossings, heightsAlong, straighten, BRIDGE, TUNNEL } from '../web/js/engine/profile.js';
 import { build, meters, parseGpx } from '../web/js/engine/route.js';
 
 const HERE = new URL('.', import.meta.url).pathname;
@@ -374,6 +381,23 @@ async function inPieces(what, dir, sources, counts) {
   }
 }
 
+// ---------- the profile ----------
+
+// --profile: the heights of a route (profile.js): first a line of the
+// height map's, {ele}, then the same straightened over the bridges and
+// through the tunnels the route rides, {ele, done, bridges, tunnels, ...}.
+// What fails after the first line leaves that one.
+async function profileOf(what, sources, counts) {
+  const { route } = routeOf(what), t0 = performance.now(), say = x => process.stdout.write(JSON.stringify(x) + '\n');
+  const plain = await heightsAlong(route, sources.dem);
+  say({ ele: Array.from(plain) });
+  const tiles = performance.now() - t0, marks = await crossings(route, sources), ele = straighten(route, plain, marks);
+  const runs = kind => marks.reduce((n, m, i) => n + (m === kind && marks[i - 1] !== kind), 0), cpu = process.cpuUsage();
+  say({ ele: Array.from(ele), done: true, bridges: runs(BRIDGE), tunnels: runs(TUNNEL), secs: Math.round((performance.now() - t0) / 100) / 10,
+    tileSecs: Math.round(tiles / 100) / 10, cpu: Math.round((cpu.user + cpu.system) / 1e5) / 10, mb: Math.round(counts.s3 / 1e5) / 10,
+    hitMB: Math.round(counts.hitBytes / 1e5) / 10, peakMB: Math.round(process.resourceUsage().maxRSS / 1024) });
+}
+
 // ---------- the bake ----------
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -388,16 +412,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 async function main() {
   const args = process.argv.slice(2), flag = name => (args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : null);
   const server = flag('--server'), out0 = flag('--out'), pieces = flag('--pieces'), cache = flag('--cache'), mb = Number(flag('--cache-mb') || 1024);
+  const profile = args.includes('--profile') && args.splice(args.indexOf('--profile'), 1);
   const [what] = args;
   if (!what) {
     console.error('node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server URL]\n'
-      + 'node routes/bake.mjs --pieces <dir> [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->');
+      + 'node routes/bake.mjs --pieces <dir> [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->\n'
+      + 'node routes/bake.mjs --profile [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->');
     process.exit(2);
   }
   const counts = { s3: 0, hits: 0, hitBytes: 0 }, bytes = fromS3(cache ? partsKept(cache, mb) : null, counts);
   const sources = server ? viaServer(server.replace(/\/$/, ''), bytes) : direct(bytes);
   if (pieces) {
     await inPieces(what, pieces.replace(/\/$/, ''), sources, counts);
+    return;
+  }
+  if (profile) {
+    await profileOf(what, sources, counts);
     return;
   }
 

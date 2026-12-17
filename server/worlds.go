@@ -11,8 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image"
-	"image/png"
+	"io"
 	"log"
 	"math"
 	"net"
@@ -26,7 +25,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -42,7 +40,9 @@ import (
 // at a time (BAKE_JOBS), a queue of a few, and a few bakes an hour per
 // address. It reads Overture's bytes from S3 itself; its plans (overture.go)
 // and heights (newHeights) it asks of this server over loopback, which lets
-// only it in, by a token made at the start.
+// only it in, by a token made at the start. The heights of a route posted
+// without them are the runner's too (its --profile), a child beside the
+// bakes and not in their queue, with limits of its own (profileJobs).
 type worlds struct {
 	cfg    bakeConf
 	dir    string // TILE_DIR/worlds: <key>/<i>.bin and index.json
@@ -55,6 +55,10 @@ type worlds struct {
 	start  func(*bakeJob) // run, or a test's
 	ov     *overture      // the plans
 	dem    *tiles         // the heights
+	shapes *limit         // profiles an address may ask
+	turns  chan struct{}  // profiles under way
+	// profile: the heights of points (runProfile, or a test's); nil without.
+	profile func(context.Context, [][]float64) []float64
 
 	mu    sync.Mutex
 	jobs  map[string]*bakeJob // queued, baking, or failed of late, by key
@@ -88,6 +92,20 @@ const (
 	worldTouch      = time.Hour
 	worldMostPieces = 10000 // what a bake says it will bake: more is no plan
 )
+
+// The profile of a route posted without heights: two at once, each with
+// 384 MB of memory at most, and its answer within 15 s (profileWait), its
+// turn waited for included, as the app waits 20 s; an address (an IPv6 /64)
+// may ask one at a time, six, then one more each 2 minutes, an IPv6 /56
+// twice that.
+const (
+	profileJobs  = 2
+	profileMB    = 384
+	profileAsks  = 6
+	profileEvery = 2 * time.Minute
+)
+
+var profileWait = 15 * time.Second // a var: a test waits less
 
 var (
 	worldKeyRe   = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -176,9 +194,9 @@ func newWorlds(c config, who func(*http.Request) string) *worlds {
 	rand.Read(tok)
 	ov := newOverture(c)
 	w := &worlds{cfg: b, dir: dir, chunks: filepath.Join(ov.dir, "chunks"), runner: runner, base: base, token: hex.EncodeToString(tok),
-		who: who, ov: ov, dem: dem, jobs: map[string]*bakeJob{}, asks: bakeAsks()}
+		who: who, ov: ov, dem: dem, jobs: map[string]*bakeJob{}, asks: bakeAsks(), shapes: profileAsksOf(), turns: make(chan struct{}, profileJobs)}
 	w.cfg.Node = node
-	w.start = w.run
+	w.start, w.profile = w.run, w.runProfile
 	if w.who == nil {
 		w.who = peer
 	}
@@ -197,6 +215,12 @@ func newWorlds(c config, who func(*http.Request) string) *worlds {
 // bakeAsks: the bakes an address may start; none is long under way.
 func bakeAsks() *limit {
 	return &limit{burst: worldAsks, every: worldAskEvery, busy: math.MaxInt32, busyIP: math.MaxInt32}
+}
+
+// profileAsksOf: the profiles an address may ask, one at a time; how many
+// are under way of everyone the turns say.
+func profileAsksOf() *limit {
+	return &limit{burst: profileAsks, every: profileEvery, busy: math.MaxInt32, busyIP: 1}
 }
 
 func isFile(p string) bool {
@@ -354,8 +378,8 @@ type posted struct {
 
 // post answers POST /api/worlds: the route's key and how its world is,
 // and a bake queued unless the world is there or being made. A route
-// without heights gets them from the height map, for the bake and in the
-// answer, also when the bake is refused.
+// without heights gets them (heights), for the bake and in the answer,
+// also when the bake is refused.
 func (w *worlds) post(rw http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name   string      `json:"name"`
@@ -372,7 +396,7 @@ func (w *worlds) post(rw http.ResponseWriter, r *http.Request) {
 	key := worldKey(in.Points)
 	var ele []float64
 	if !slices.ContainsFunc(in.Points, func(p []float64) bool { return len(p) > 2 }) {
-		if ele = w.heightsOf(r, in.Points); ele != nil {
+		if ele = w.heights(r, in.Points); ele != nil {
 			for i, p := range in.Points {
 				in.Points[i] = []float64{p[0], p[1], ele[i]}
 			}
@@ -418,79 +442,78 @@ func (w *worlds) post(rw http.ResponseWriter, r *http.Request) {
 	writeJSON(rw, posted{s, ele})
 }
 
-// heightsOf: the height of each point, as bake.js reads its heights: from
-// Terrarium at zoom 14, bilinear between the pixels' centres, here to 0.1 m.
-// The tiles are this server's own (newHeights), fetched as many at once as
-// it fetches; nil if one cannot be had.
-func (w *worlds) heightsOf(r *http.Request, points [][]float64) []float64 {
-	if w.dem == nil {
+// heights: the height of each point, the runner's profile of them; nil
+// when the address asked too many of late, or one is under way of it, or
+// the profile does not come within profileWait.
+func (w *worlds) heights(r *http.Request, points [][]float64) []float64 {
+	if w.profile == nil {
 		return nil
 	}
-	const z = 14
-	t0, side := time.Now(), 256<<z // pixels round the world
-	type spot struct {
-		c, r   int // the pixel up and left of the point
-		fx, fy float64
+	ip := w.who(r)
+	if !w.shapes.take(ip) {
+		log.Printf("worlds: no heights for a route of %d points: its address asked too many of late", len(points))
+		return nil
 	}
-	spots := make([]spot, len(points))
-	need := map[[2]int][]int32{} // of each tile, the corners (point*4 + k) in it
-	for i, p := range points {
-		lat := math.Max(-85.05, math.Min(85.05, p[0])) * math.Pi / 180
-		x := (p[1]+180)/360*float64(side) - 0.5
-		y := (1-math.Asinh(math.Tan(lat))/math.Pi)/2*float64(side) - 0.5
-		c, r := min(max(int(math.Floor(x)), 0), side-2), min(max(int(math.Floor(y)), 0), side-2)
-		spots[i] = spot{c, r, min(max(x-float64(c), 0), 1), min(max(y-float64(r), 0), 1)}
-		for k := range 4 {
-			t := [2]int{(c + k%2) >> 8, (r + k/2) >> 8}
-			need[t] = append(need[t], int32(i*4+k))
+	defer w.shapes.done(ip)
+	ctx, cancel := context.WithTimeout(r.Context(), profileWait)
+	defer cancel()
+	select {
+	case w.turns <- struct{}{}:
+		defer func() { <-w.turns }()
+	case <-ctx.Done():
+		log.Printf("worlds: no heights for a route of %d points: no turn within %s", len(points), profileWait)
+		return nil
+	}
+	return w.profile(ctx, points)
+}
+
+// runProfile runs the runner's --profile (routes/bake.mjs) for points: its
+// first line has the height map's heights, its last those straightened over
+// the bridges and through the tunnels; what fails or is stopped after the
+// first leaves those of the first.
+func (w *worlds) runProfile(ctx context.Context, points [][]float64) []float64 {
+	in, _ := json.Marshal(map[string]any{"points": points})
+	var ele []float64
+	var last struct {
+		Done                      bool
+		Bridges, Tunnels, PeakMB  int
+		Secs, TileSecs, MB, HitMB float64
+	}
+	used, err := w.child(ctx, profileMB, in, func(b []byte) {
+		var p struct {
+			Ele []float64
 		}
+		if json.Unmarshal(b, &p) == nil && len(p.Ele) == len(points) {
+			ele = p.Ele
+			json.Unmarshal(b, &last)
+		}
+	}, "--profile", "--server", w.base, "--cache", w.chunks, "--cache-mb", strconv.Itoa(worldChunksMB), "-")
+	switch {
+	case ele == nil:
+		log.Printf("worlds: no heights for a route of %d points: %v", len(points), whyNot(err, used))
+	case !last.Done:
+		log.Printf("worlds: the heights of a route of %d points, not straightened: %v", len(points), whyNot(err, used))
+	default:
+		mb := (used.peak + 512) >> 10
+		if mb == 0 {
+			mb = last.PeakMB // done before the first reading: its own count
+		}
+		log.Printf("worlds: the heights of %d points, straightened over %d bridges and through %d tunnels: %.1f s (the height map %.1f s),"+
+			" %.1f MB from S3 and %.1f MB kept, %d MB of memory at most", len(points), last.Bridges, last.Tunnels, last.Secs, last.TileSecs, last.MB,
+			last.HitMB, mb)
 	}
-	px := make([]float64, 4*len(points))
-	tiles := make(chan [2]int)
-	var bad atomic.Bool
-	var wg sync.WaitGroup
-	for range tileFetches {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for t := range tiles {
-				if bad.Load() {
-					continue
-				}
-				var b []byte
-				for try := 0; b == nil && try < 3 && r.Context().Err() == nil; try++ {
-					b, _ = w.dem.tile(r, z, t[0], t[1])
-				}
-				im, err := png.Decode(bytes.NewReader(b))
-				if err != nil || im.Bounds() != image.Rect(0, 0, 256, 256) {
-					bad.Store(true)
-					continue
-				}
-				for _, at := range need[t] {
-					s, k := spots[at/4], int(at%4)
-					R, G, B, _ := im.At((s.c+k%2)%256, (s.r+k/2)%256).RGBA()
-					px[at] = float64(R>>8)*256 + float64(G>>8) + float64(B>>8)/256 - 32768
-				}
-			}
-		}()
-	}
-	for t := range need {
-		tiles <- t
-	}
-	close(tiles)
-	wg.Wait()
-	if bad.Load() {
-		log.Printf("worlds: no heights for a route of %d points: a tile of the heights could not be had", len(points))
-		return nil
-	}
-	ele := make([]float64, len(points))
-	for i, s := range spots {
-		p := px[4*i:]
-		h := p[0]*(1-s.fx)*(1-s.fy) + p[1]*s.fx*(1-s.fy) + p[2]*(1-s.fx)*s.fy + p[3]*s.fx*s.fy
-		ele[i] = math.Round(h*10) / 10
-	}
-	log.Printf("worlds: heights of %d points from %d tiles in %.1f s", len(points), len(need), time.Since(t0).Seconds())
 	return ele
+}
+
+// whyNot: why a run of the runner did not finish.
+func whyNot(err error, used childUse) string {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "it took too long"
+	case err != nil:
+		return err.Error()
+	}
+	return used.last
 }
 
 // next starts what may start. Under mu.
@@ -620,9 +643,8 @@ func (w *worlds) run(j *bakeJob) {
 
 // bake runs the runner for a job: the route on its stdin, its progress on
 // its stdout (the pieces it will bake, the piece and stage it is at, each
-// piece once written), its error the last line on its stderr. Its memory is read
-// twice a second (Linux's /proc) and it is killed past BAKE_MB, or after
-// BAKE_SECS. What it leaves half made goes.
+// piece once written), its error the last line on its stderr; killed past
+// BAKE_MB, or after BAKE_SECS. What it leaves half made goes.
 func (w *worlds) bake(j *bakeJob) error {
 	out := filepath.Join(w.dir, j.key)
 	defer os.RemoveAll(out + ".part")
@@ -632,55 +654,16 @@ func (w *worlds) bake(j *bakeJob) error {
 	w.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(w.cfg.Secs)*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, w.cfg.Node, fmt.Sprintf("--max-old-space-size=%d", w.cfg.MB*3/4), w.runner,
-		"--pieces", out, "--server", w.base, "--cache", w.chunks, "--cache-mb", strconv.Itoa(worldChunksMB), "-")
-	cmd.Stdin = bytes.NewReader(in)
-	cmd.Env = w.env()
-	var stderr tail
-	cmd.Stderr = &stderr
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return err
-	}
-	t0 := time.Now()
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	var mu sync.Mutex
-	peak, killed := 0, ""
-	stop := make(chan struct{})
-	watched := make(chan struct{})
-	go func() {
-		defer close(watched)
-		tick := time.NewTicker(500 * time.Millisecond)
-		defer tick.Stop()
-		for {
-			select {
-			case <-stop:
-				return
-			case <-tick.C:
-			}
-			rss, hwm := memoryOf(cmd.Process.Pid)
-			mu.Lock()
-			peak = max(peak, rss, hwm)
-			if rss > w.cfg.MB<<10 && killed == "" {
-				killed = fmt.Sprintf("it took more than %d MB of memory", w.cfg.MB)
-				cmd.Process.Kill()
-			}
-			mu.Unlock()
-		}
-	}()
-	finished := false
-	lines := bufio.NewScanner(stdout)
-	for lines.Scan() {
+	t0, finished := time.Now(), false
+	used, err := w.child(ctx, w.cfg.MB, in, func(b []byte) {
 		var p struct {
 			Piece, Pieces int
 			Plan          []worldPiece
 			Made          *int
 			Done          bool
 		}
-		if json.Unmarshal(lines.Bytes(), &p) != nil {
-			continue
+		if json.Unmarshal(b, &p) != nil {
+			return
 		}
 		w.mu.Lock()
 		if p.Piece > 0 {
@@ -697,19 +680,14 @@ func (w *worlds) bake(j *bakeJob) error {
 		}
 		w.mu.Unlock()
 		finished = finished || p.Done
-	}
-	err = cmd.Wait()
-	close(stop)
-	<-watched
-	mu.Lock()
-	defer mu.Unlock()
+	}, "--pieces", out, "--server", w.base, "--cache", w.chunks, "--cache-mb", strconv.Itoa(worldChunksMB), "-")
 	switch {
-	case killed != "":
-		return errors.New(killed)
-	case ctx.Err() != nil:
+	case errors.Is(err, context.DeadlineExceeded):
 		return fmt.Errorf("it took more than %d s", w.cfg.Secs)
+	case errors.As(err, new(tooBig)):
+		return err
 	case err != nil || !finished:
-		return fmt.Errorf("the bake: %s", stderr.last())
+		return fmt.Errorf("the bake: %s", used.last)
 	}
 	// The server's own numbers of the child into its index.
 	p := filepath.Join(out, "index.json")
@@ -718,11 +696,10 @@ func (w *worlds) bake(j *bakeJob) error {
 	if err != nil || json.Unmarshal(b, &idx) != nil {
 		return fmt.Errorf("the bake left no index: %v", err)
 	}
-	if peak > 0 {
-		idx.Stats.PeakMB = (peak + 512) >> 10
+	if used.peak > 0 {
+		idx.Stats.PeakMB = (used.peak + 512) >> 10
 	}
-	cpu := cmd.ProcessState.UserTime() + cmd.ProcessState.SystemTime()
-	idx.Stats.CPU, idx.Stats.Secs = math.Round(cpu.Seconds()*10)/10, math.Round(time.Since(t0).Seconds()*10)/10
+	idx.Stats.CPU, idx.Stats.Secs = math.Round(used.cpu.Seconds()*10)/10, math.Round(time.Since(t0).Seconds()*10)/10
 	b, _ = json.Marshal(idx)
 	if os.WriteFile(p+".tmp", b, 0o644) == nil {
 		os.Rename(p+".tmp", p)
@@ -730,6 +707,88 @@ func (w *worlds) bake(j *bakeJob) error {
 	log.Printf("worlds: %s… baked: %d pieces, %d kB, %.0f s, CPU %.0f s, %.0f MB from S3, %d MB of memory at most",
 		j.key[:12], len(idx.Pieces), idx.Stats.WorldKB, idx.Stats.Secs, idx.Stats.CPU, idx.Stats.MB, idx.Stats.PeakMB)
 	return nil
+}
+
+// tooBig: a child of the runner killed for taking more than so many MB.
+type tooBig int
+
+func (mb tooBig) Error() string { return fmt.Sprintf("it took more than %d MB of memory", int(mb)) }
+
+// childUse: what a child of the runner used: its most memory (kB), its CPU
+// time; and the last line on its stderr.
+type childUse struct {
+	peak int
+	cpu  time.Duration
+	last string
+}
+
+// child runs the runner under Node with args, in on its stdin, each line on
+// its stdout to line, in the environment of env. Node's heap is three
+// quarters of mb MB; its memory is read twice a second (Linux's /proc) and
+// it is killed past mb MB (tooBig), or when ctx ends (ctx's error).
+func (w *worlds) child(ctx context.Context, mb int, in []byte, line func([]byte), args ...string) (childUse, error) {
+	cmd := exec.CommandContext(ctx, w.cfg.Node, append([]string{fmt.Sprintf("--max-old-space-size=%d", mb*3/4), w.runner}, args...)...)
+	cmd.Stdin = bytes.NewReader(in)
+	cmd.Env = w.env()
+	var stderr tail
+	cmd.Stderr = &stderr
+	var used childUse
+	stdout, err := cmd.StdoutPipe()
+	if err == nil {
+		err = cmd.Start()
+	}
+	if err != nil {
+		used.last = err.Error()
+		return used, err
+	}
+	var mu sync.Mutex
+	killed := false
+	stop := make(chan struct{})
+	watched := make(chan struct{})
+	go func() {
+		defer close(watched)
+		tick := time.NewTicker(500 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-tick.C:
+			}
+			rss, hwm := memoryOf(cmd.Process.Pid)
+			mu.Lock()
+			used.peak = max(used.peak, rss, hwm)
+			if rss > mb<<10 && !killed {
+				killed = true
+				cmd.Process.Kill()
+			}
+			mu.Unlock()
+		}
+	}()
+	lines := bufio.NewScanner(stdout)
+	lines.Buffer(make([]byte, 64<<10), 16<<20) // a profile's line: 40,000 heights
+	for lines.Scan() {
+		line(lines.Bytes())
+	}
+	io.Copy(io.Discard, stdout) // past a line too long: to its end
+	err = cmd.Wait()
+	close(stop)
+	<-watched
+	mu.Lock()
+	defer mu.Unlock()
+	used.last = stderr.last()
+	if cmd.ProcessState != nil {
+		used.cpu = cmd.ProcessState.UserTime() + cmd.ProcessState.SystemTime()
+	}
+	switch {
+	case killed:
+		return used, tooBig(mb)
+	case ctx.Err() != nil:
+		return used, ctx.Err()
+	case err != nil:
+		return used, errors.New(used.last)
+	}
+	return used, nil
 }
 
 // env: what the runner needs of the server's environment, and its token;
@@ -802,6 +861,9 @@ func (t *tail) last() string {
 // than an hour ago, and once an hour the disk.
 func (w *worlds) tidy(now time.Time) {
 	w.asks.tidy(now)
+	if w.shapes != nil {
+		w.shapes.tidy(now)
+	}
 	w.mu.Lock()
 	for k, j := range w.jobs {
 		if j.state == "failed" && now.Sub(j.ended) > worldFailed {

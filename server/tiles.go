@@ -37,7 +37,7 @@ type tiles struct {
 	most   int64  // bytes the kept tiles may take, TILE_CACHE_MB
 	get    *http.Client
 	who    func(*http.Request) string // the address asking (clientIP)
-	free   bool                       // no allowance per address: the heights, which only a bake asks for
+	free   bool                       // no allowance per address: the heights, which only the runner asks for
 	slots  chan struct{}              // fetches from the tile host under way
 
 	mu       sync.Mutex
