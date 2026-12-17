@@ -1,0 +1,233 @@
+[
+{
+"name": "text, level -5",
+"size": 4000,
+"sha256": "e52f6f733aa1b960e1714ed7934c5ded37f7aba0729274ce92b70572259e5dba",
+"at": 0,
+"length": 1796
+},
+{
+"name": "text, level 1",
+"size": 4000,
+"sha256": "e52f6f733aa1b960e1714ed7934c5ded37f7aba0729274ce92b70572259e5dba",
+"at": 1796,
+"length": 1226
+},
+{
+"name": "text, level 3",
+"size": 4000,
+"sha256": "e52f6f733aa1b960e1714ed7934c5ded37f7aba0729274ce92b70572259e5dba",
+"at": 3022,
+"length": 1193
+},
+{
+"name": "text, level 19",
+"size": 4000,
+"sha256": "e52f6f733aa1b960e1714ed7934c5ded37f7aba0729274ce92b70572259e5dba",
+"at": 4215,
+"length": 1102
+},
+{
+"name": "edited copies over three blocks, level 3",
+"size": 303008,
+"sha256": "47b5fca9c8394ecf043897733914c8480a1977fd4393b0ad999706acd5122f4a",
+"at": 5317,
+"length": 2781
+},
+{
+"name": "empty, level 3",
+"size": 0,
+"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+"at": 8098,
+"length": 9
+},
+{
+"name": "random bytes, level 3",
+"size": 200,
+"sha256": "b45680dc09b7eb58c34eb9147660d9dd1157ef3103e52f3af42d0a40e08d40dc",
+"at": 8107,
+"length": 209
+},
+{
+"name": "long repeats, level 9",
+"size": 210000,
+"sha256": "1ddaa18d58908c725bfb39cdbceeb223225fc5f7e7c084797a3dcaae7d84e913",
+"at": 8316,
+"length": 735
+},
+{
+"name": "zeros, level 1",
+"size": 300003,
+"sha256": "9cf9e2a74e6ea8a8fca2e05b68a7bc851e2ee7a6c85d920cee94f96d1230181e",
+"at": 9051,
+"length": 45
+},
+{
+"name": "geometry, level 19",
+"size": 2000,
+"sha256": "c40c1471d0395da45eed0ce7dae5b7240b98f2a715abef5ea5eb227c0ae51c50",
+"at": 9096,
+"length": 1306
+},
+{
+"name": "eight byte values, level 1",
+"size": 18500,
+"sha256": "d509e55ae253efde1224d1fe85bdbf846286135de26f68ea5f4ab01bf00f7bf9",
+"at": 10402,
+"length": 6996
+},
+{
+"name": "ten byte values, level 3",
+"size": 4500,
+"sha256": "1fee2350bc8b8f12722f3ca840d6663e70cc0392fef34b9dacd55bf5196eaca0",
+"at": 17398,
+"length": 1930
+},
+{
+"name": "spaced copies, level 3",
+"size": 12040,
+"sha256": "72b226827e3ab59f8ae84474c80ab0067091da439c9289fbe7b5e27113b66444",
+"at": 19328,
+"length": 749
+},
+{
+"name": "short matches, level 19",
+"size": 3000,
+"sha256": "026ca378b24644251bb2de54774f44252eaf2dab8d4ffacbae612d99ce5cf539",
+"at": 20077,
+"length": 2099
+},
+{
+"name": "mixed over the window, level 1",
+"size": 704000,
+"sha256": "fd6aa769b992b2cefa91af7b09974a53d7cef1996c260c526213994a61898cf5",
+"at": 22176,
+"length": 1487
+},
+{
+"name": "streamed, no content size",
+"size": 2000,
+"sha256": "bf291c4596caf5166a20d0fc4d231a3fb96c35ec49b3d025cbc5aeda8dd72a65",
+"at": 23663,
+"length": 746
+},
+{
+"name": "two frames",
+"size": 2500,
+"sha256": "145e71c4b66fbc1f38161096fdf37acd177df0a0ada8743a57dab3e0d0c310c0",
+"at": 24409,
+"length": 1192
+},
+{
+"name": "skippable frames around two",
+"size": 2000,
+"sha256": "a38827f42c5a4d2426277ff1da2bdb9e0fc0d04484de78eb14f43e0903da1074",
+"at": 25601,
+"length": 958
+},
+{
+"name": "checksum, 0 bytes",
+"size": 0,
+"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+"at": 26559,
+"length": 13
+},
+{
+"name": "checksum, 31 bytes",
+"size": 31,
+"sha256": "829233f8fbee9a63d5d637bb2ccb5cb3dc97c3a4529a8c3ef5f4d0ba575b1b2b",
+"at": 26572,
+"length": 44
+},
+{
+"name": "checksum, 32 bytes",
+"size": 32,
+"sha256": "385f6ac10b7f1d7ce62d7cc15edc2680e41a19394692534d871214c5821d7ea2",
+"at": 26616,
+"length": 45
+},
+{
+"name": "checksum, 1000 bytes",
+"size": 1000,
+"sha256": "39e744615d0909b6051072179152a9ea1b4d0e8d997b713affb7606d3af3858d",
+"at": 26661,
+"length": 724
+},
+{
+"name": "checksum, 70001 bytes",
+"size": 70001,
+"sha256": "a2d9d5b2c34ef47abf9d47fc41e1f19756733257b7353d8323e963611e56a2a7",
+"at": 27385,
+"length": 727
+},
+{
+"name": "checksum, no content size",
+"size": 2004,
+"sha256": "afde46be568bd3cd974eeb6cc5e2a99e98e002279828e2ba48d1c9fa5e4b11a5",
+"at": 28112,
+"length": 677
+},
+{
+"name": "blocks of 300 bytes, level 19",
+"size": 1600,
+"sha256": "fe5e58a7e94df3b9a824a51a605db0a64f002a73471e51b1b232872705ca4b92",
+"at": 28789,
+"length": 602
+},
+{
+"name": "header: dictionary ID 0 in 1 byte",
+"size": 1500,
+"sha256": "bb03b29359f85485bbaca356197ffbc9fcf3476e2d43bc47ccce334f7509b68b",
+"at": 29391,
+"length": 518
+},
+{
+"name": "header: dictionary ID 0 in 2 bytes, content size in 8",
+"size": 1500,
+"sha256": "bb03b29359f85485bbaca356197ffbc9fcf3476e2d43bc47ccce334f7509b68b",
+"at": 29909,
+"length": 525
+},
+{
+"name": "header: dictionary ID 0 in 4 bytes, window of 4.5 KB",
+"size": 1500,
+"sha256": "bb03b29359f85485bbaca356197ffbc9fcf3476e2d43bc47ccce334f7509b68b",
+"at": 30434,
+"length": 522
+},
+{
+"name": "Huffman stream of one byte",
+"size": 5,
+"sha256": "f613059cfba2cf127dd8644df2407b0472882b5be6674997c8e0fea11299b20f",
+"at": 30956,
+"length": 16
+},
+{
+"name": "four Huffman streams of one byte",
+"size": 8,
+"sha256": "65e3668b21c423ec010cbe9d8d7bc09cab4302f218b267a4a3630884954f8785",
+"at": 30972,
+"length": 25
+},
+{
+"name": "65536 literals in a sequence",
+"size": 65539,
+"sha256": "41cd69f32a0dd05ff3638f2d02b3541f7c2c984ca99053279efbe5e9972ac909",
+"at": 30997,
+"length": 21
+},
+{
+"name": "offset over 64 MB",
+"size": 67239939,
+"sha256": "cf412274dfd6fbb9079243a04b55096d01c57cbe0ddcab9e3cdb5dc31dff0db1",
+"at": 31018,
+"length": 2071
+},
+{
+"name": "32512 sequences",
+"size": 97544,
+"sha256": "b28de871d7e6486940639e8b00803cfbf0efc5d871e0a291021211918090d9bc",
+"at": 33089,
+"length": 29
+}
+]

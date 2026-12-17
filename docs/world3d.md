@@ -163,6 +163,15 @@ round a few more). A building's parts are kept with it, however far they reach.
 The land is one of 19 classes (with cemeteries, sports pitches and vineyards). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
 
+### Overture on the device
+
+Overture's Parquet files are compressed with Zstandard, which no browser
+decompresses. `web/js/engine/zstd.js` does (RFC 8878): every frame a
+compressor writes without a dictionary, its content checksum checked where
+it has one. It is a first step towards baking a world on the rider's own
+device; the app does not use it yet. Its test frames are made by
+`test/zstd.py`.
+
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
 **The road.** The route's points lie 10 m apart, each rounded to 1e-5° in
