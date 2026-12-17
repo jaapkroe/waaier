@@ -90,7 +90,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   a Mapillary token of your own where the server has none). A GPX route of
   your own gets its 3D world made by the server as soon as you load it,
   where it offers it, with a bar of how far it is; and its heights, where
-  the file has none: a trial, for you and who rides with you. With the route
+  the file has none: a trial, for you and who rides with you. You need not
+  wait: the ride goes 3D piece by piece as the server makes them. With the route
   the host picks the season, the time of day (morning, day, evening) and the
   weather (clear, cloudy, fog, rain), for the whole group: the season of
   today where the route lies, by day and clear unless chosen. The picture

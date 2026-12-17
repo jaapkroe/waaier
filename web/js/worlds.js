@@ -38,7 +38,7 @@ export async function ask(key) {
   return states.get(key);
 }
 // How it is with the world of key now, as last said; asked again when due.
-export function now(key) {
+export function stateNow(key) {
   const s = states.get(key), wait = s?.state === 'queued' || s?.state === 'baking' ? BAKING : EVERY;
   if (!asking.has(key) && Date.now() >= (s?.retry || 0) && !(Date.now() - (s?.at || 0) < wait)) {
     asking.add(key);
@@ -78,20 +78,27 @@ async function post(route, mine) {
 }
 
 // The world of a route of one's own, 'gpx:' and its key, once the server
-// has it; meanwhile it is asked now and then, where the server bakes
-// (worlds in /api/config).
+// knows its pieces: done, or while it bakes them; meanwhile it is asked
+// now and then, where the server bakes (worlds in /api/config).
 export function served(route) {
   if (!route?.lat || !app.config.worlds) return null;
-  const key = keyNow(route), s = key && now(key);
-  return s?.state === 'done' && s.index?.length ? 'gpx:' + key : null;
+  const key = keyNow(route), s = key && stateNow(key);
+  return (s?.state === 'done' || s?.state === 'baking') && s.index?.length ? 'gpx:' + key : null;
 }
 
 // The pieces of the world of key, as world3d.js loads them: [{from, to,
 // url}], from and to in m along the route as this app measures it (step by
 // step). Each begins at its first point (the index's `at`, of the points
-// posted, which are the route's), and ends where the next begins.
+// posted, which are the route's), and ends where the next begins. One not
+// baked yet has no url. The same list while what the server said is.
+const lists = new WeakMap();
 export function pieces(key, route) {
-  const list = (states.get(key)?.index || []).filter(p => /^\d+\.bin$/.test(p.file) && Number.isInteger(p.at)).sort((a, b) => a.at - b.at);
+  const s = states.get(key);
+  if (lists.has(s)) return lists.get(s);
+  const list = (s?.index || []).filter(p => Number.isInteger(p.at)).sort((a, b) => a.at - b.at);
   const from = p => Math.min(route.n - 1, Math.max(0, p.at)) * route.step;
-  return list.map((p, k) => ({ from: k ? from(p) : 0, to: k < list.length - 1 ? from(list[k + 1]) : Infinity, url: `/api/worlds/${key}/${p.file}` }));
+  const out = list.map((p, k) => ({ from: k ? from(p) : 0, to: k < list.length - 1 ? from(list[k + 1]) : Infinity,
+    url: /^\d+\.bin$/.test(p.file) ? `/api/worlds/${key}/${p.file}` : null }));
+  if (s) lists.set(s, out);
+  return out;
 }

@@ -25,7 +25,7 @@ import { profileSheet } from './me.js';
 import { skyRow } from './picture.js';
 import { bakeBar } from '../view/loading.js';
 import { worldOf } from '../view/world3d.js';
-import { keyNow, make, now } from '../worlds.js';
+import { keyNow, make, stateNow } from '../worlds.js';
 
 // Words of our own come in both languages, those of a file in its own.
 const inLang = x => (Array.isArray(x) ? x[lang() === 'nl' ? 0 : 1] : x);
@@ -186,7 +186,7 @@ function ownWorld(road, can, redraw) {
   const box = h('div', { class: 'bake-at' });
   let bar = null, was = null;
   const paint = () => {
-    const key = keyNow(road), s = key ? now(key) : null, state = s?.state || '';
+    const key = keyNow(road), s = key ? stateNow(key) : null, state = s?.state || '';
     if (can && state === 'none') make(road).catch(() => {});
     if (state === 'queued' || state === 'baking') {
       if (!bar) fill(box, (bar = bakeBar('bake')).el);
@@ -454,8 +454,9 @@ function routeSheet(app, done, chosen) {
       // is kept and sent (its key is everyone's), and it gives the heights of
       // a file without them.
       if (app.config.worlds) {
-        if (r.flat) note(T('De hoogtes van de route ophalen…', 'Fetching the heights of the route…'));
-        const kept = unpack(p), s = await make(kept).catch(() => null);
+        const kept = unpack(p), slow = kept.flat && setTimeout(() => note(T('De hoogtes van de route ophalen…', 'Fetching the heights of the route…')), 500);
+        const s = await make(kept).catch(() => null);
+        clearTimeout(slow);
         if (kept.flat && s?.ele?.length === kept.n) p = pack(withHeights(kept, s.ele));
       }
       if (p.flat) note(T('Dit bestand heeft geen hoogtes: je rijdt hem vlak.', 'This file has no heights: you ride it flat.'), { ms: 6000 });
