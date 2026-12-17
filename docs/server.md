@@ -395,7 +395,13 @@ each piece can be had once it is baked.
 - `POST /api/worlds` with `{"name": "…", "points": [[lat, lon, ele?], …]}`:
   2 to 40,000 points, 400 km of route at most, else a 400 (the name is not
   kept). The answer is as `GET` below, with the route's key; a bake is
-  queued unless the world is there or being made. The key is the hex
+  queued unless the world is there or being made. Points none of which has
+  a height get them from the heights below (Terrarium at zoom 14, bilinear
+  between the pixels' centres as a bake reads them, to 0.1 m): the bake
+  bakes with them, and the answer has them as `"ele": [12.3, …]`, one a
+  point, also when it refuses the bake; a point with a height keeps it. A
+  bake refused (below: 503, 429) is answered as
+  `{"key": "…", "state": "refused", "error": "…", "ele": […]}`. The key is the hex
   SHA-256 of the UTF-8 JSON of the points as `[[lat, lon], …]`, each rounded
   to 6 decimals as `Math.round(v * 1e6) / 1e6` and written as JavaScript
   writes a number (`JSON.stringify`), so that `crypto.subtle` gives the same
@@ -498,7 +504,8 @@ The bake's own addresses, which answer only it:
 - `GET /api/dem/{z}/{x}/{y}.png`: a Terrarium tile of heights (Mapzen's, on
   AWS, `bake.py`'s `TILES`), zoom 10 to 15, through a second tile proxy
   like the map's above: its rules and `TILE_CACHE_MB`, kept in
-  `TILE_DIR/dem`, but no allowance per address.
+  `TILE_DIR/dem`, but no allowance per address. The heights of a route
+  posted without them come from these tiles too.
 - The index: a bake never reads a footer, which for all ten types are
   some 850 MB. The server lists a type's files and reads each footer by
   byte range, 16 at once, when the first plan of that type is asked (not at

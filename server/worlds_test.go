@@ -1,7 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -82,6 +87,68 @@ func TestWorldQueue(t *testing.T) {
 	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/worlds/"+strings.Repeat("ab", 32), nil))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("an unknown world: %d, not 404", rec.Code)
+	}
+}
+
+// A route posted without heights gets them from the height map, bilinear
+// between the pixels' centres as bake.js reads them: here of Terrarium
+// tiles made up so that the height rises evenly with the pixel, across
+// the tiles' edges too (the third point lies on one). The answer has them,
+// to 0.1 m, also when the bake is refused, and the bake gets them; a route
+// with heights is left as it is.
+func TestWorldHeights(t *testing.T) {
+	height := func(px, py float64) float64 { return 0.5*(px-2165760) + 0.25*(py-1385000) + 100 }
+	src := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		var z, x, y int
+		fmt.Sscanf(r.URL.Path, "/%d/%d/%d.png", &z, &x, &y)
+		im := image.NewNRGBA(image.Rect(0, 0, 256, 256))
+		for j := range 256 {
+			for i := range 256 {
+				v := height(float64(x*256+i), float64(y*256+j)) + 32768
+				im.Set(i, j, color.NRGBA{uint8(int(v) / 256), uint8(int(v) % 256), uint8((v - math.Floor(v)) * 256), 255})
+			}
+		}
+		png.Encode(rw, im)
+	}))
+	defer src.Close()
+	dem := openTiles("heights", src.URL+"/{z}/{x}/{y}.png", "", t.TempDir(), 16, 10, 15, peer)
+	dem.free = true
+	w := &worlds{cfg: bakeConf{Jobs: 1}, dir: t.TempDir(), who: peer, jobs: map[string]*bakeJob{}, asks: bakeAsks(), dem: dem, start: func(*bakeJob) {}}
+	mux := http.NewServeMux()
+	w.routes(mux)
+	post := func(points string) (int, posted) {
+		r := httptest.NewRequest("POST", "/api/worlds", strings.NewReader(`{"points":`+points+`}`))
+		r.RemoteAddr = "192.0.2.1:1234"
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, r)
+		var out posted
+		json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+	points := [][]float64{{52, 5.9}, {52.0001, 5.90002}, {52.0002, 8461.0*360/16384 - 180}}
+	b, _ := json.Marshal(points)
+	code, got := post(string(b))
+	if code != 200 || len(got.Ele) != len(points) {
+		t.Fatalf("%d %+v: no heights", code, got)
+	}
+	for i, p := range points {
+		side, lat := float64(256<<14), p[0]*math.Pi/180
+		want := height((p[1]+180)/360*side-0.5, (1-math.Asinh(math.Tan(lat))/math.Pi)/2*side-0.5)
+		if math.Abs(got.Ele[i]-want) > 0.06 {
+			t.Errorf("point %d: %.2f m, want %.2f", i, got.Ele[i], want)
+		}
+		w.mu.Lock()
+		if baked := w.jobs[got.Key].points[i]; len(baked) != 3 || baked[2] != got.Ele[i] {
+			t.Errorf("point %d to the bake: %v", i, baked)
+		}
+		w.mu.Unlock()
+	}
+	if _, with := post(`[[52,5.9,7],[52.001,5.9,8]]`); with.Ele != nil {
+		t.Errorf("a route with heights: %v", with.Ele)
+	}
+	post(`[[52,5.8],[52.001,5.8]]`)
+	if code, no := post(`[[52,5.7],[52.001,5.7]]`); code != http.StatusTooManyRequests || no.State != "refused" || len(no.Ele) != 2 {
+		t.Errorf("refused: %d %+v", code, no)
 	}
 }
 

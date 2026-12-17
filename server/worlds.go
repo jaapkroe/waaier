@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"log"
 	"math"
 	"net"
@@ -24,6 +26,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -342,8 +345,17 @@ type worldState struct {
 	Index  []worldPiece `json:"index,omitempty"`
 }
 
+// posted: what POST /api/worlds answers, the state and, of a route posted
+// without heights, the height of each point.
+type posted struct {
+	worldState
+	Ele []float64 `json:"ele,omitempty"`
+}
+
 // post answers POST /api/worlds: the route's key and how its world is,
-// and a bake queued unless the world is there or being made.
+// and a bake queued unless the world is there or being made. A route
+// without heights gets them from the height map, for the bake and in the
+// answer, also when the bake is refused.
 func (w *worlds) post(rw http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name   string      `json:"name"`
@@ -358,28 +370,42 @@ func (w *worlds) post(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := worldKey(in.Points)
+	var ele []float64
+	if !slices.ContainsFunc(in.Points, func(p []float64) bool { return len(p) > 2 }) {
+		if ele = w.heightsOf(r, in.Points); ele != nil {
+			for i, p := range in.Points {
+				in.Points[i] = []float64{p[0], p[1], ele[i]}
+			}
+		}
+	}
+	refuse := func(code int, after time.Duration, why string) {
+		h := rw.Header()
+		h.Set("Retry-After", strconv.Itoa(int(after.Seconds())))
+		h.Set("Content-Type", "application/json")
+		h.Set("Cache-Control", "no-store")
+		rw.WriteHeader(code)
+		json.NewEncoder(rw).Encode(posted{worldState{Key: key, State: "refused", Error: why}, ele})
+	}
 	if s, ok := w.state(key); ok {
-		writeJSON(rw, s)
+		writeJSON(rw, posted{s, ele})
 		return
 	}
 	w.mu.Lock()
 	if j := w.jobs[key]; j != nil && j.state != "failed" {
 		s := w.stateOf(j)
 		w.mu.Unlock()
-		writeJSON(rw, s)
+		writeJSON(rw, posted{s, ele})
 		return
 	}
 	if len(w.queue) >= worldQueue {
 		w.mu.Unlock()
-		rw.Header().Set("Retry-After", "60")
-		http.Error(rw, "too many worlds are being made: later", http.StatusServiceUnavailable)
+		refuse(http.StatusServiceUnavailable, time.Minute, "too many worlds are being made: later")
 		return
 	}
 	ip := w.who(r)
 	if !w.asks.take(ip) {
 		w.mu.Unlock()
-		rw.Header().Set("Retry-After", strconv.Itoa(int(worldAskEvery.Seconds())))
-		http.Error(rw, "too many worlds of late", http.StatusTooManyRequests)
+		refuse(http.StatusTooManyRequests, worldAskEvery, "too many worlds of late")
 		return
 	}
 	w.asks.done(ip)
@@ -389,7 +415,82 @@ func (w *worlds) post(rw http.ResponseWriter, r *http.Request) {
 	w.next()
 	s := w.stateOf(j)
 	w.mu.Unlock()
-	writeJSON(rw, s)
+	writeJSON(rw, posted{s, ele})
+}
+
+// heightsOf: the height of each point, as bake.js reads its heights: from
+// Terrarium at zoom 14, bilinear between the pixels' centres, here to 0.1 m.
+// The tiles are this server's own (newHeights), fetched as many at once as
+// it fetches; nil if one cannot be had.
+func (w *worlds) heightsOf(r *http.Request, points [][]float64) []float64 {
+	if w.dem == nil {
+		return nil
+	}
+	const z = 14
+	t0, side := time.Now(), 256<<z // pixels round the world
+	type spot struct {
+		c, r   int // the pixel up and left of the point
+		fx, fy float64
+	}
+	spots := make([]spot, len(points))
+	need := map[[2]int][]int32{} // of each tile, the corners (point*4 + k) in it
+	for i, p := range points {
+		lat := math.Max(-85.05, math.Min(85.05, p[0])) * math.Pi / 180
+		x := (p[1]+180)/360*float64(side) - 0.5
+		y := (1-math.Asinh(math.Tan(lat))/math.Pi)/2*float64(side) - 0.5
+		c, r := min(max(int(math.Floor(x)), 0), side-2), min(max(int(math.Floor(y)), 0), side-2)
+		spots[i] = spot{c, r, min(max(x-float64(c), 0), 1), min(max(y-float64(r), 0), 1)}
+		for k := range 4 {
+			t := [2]int{(c + k%2) >> 8, (r + k/2) >> 8}
+			need[t] = append(need[t], int32(i*4+k))
+		}
+	}
+	px := make([]float64, 4*len(points))
+	tiles := make(chan [2]int)
+	var bad atomic.Bool
+	var wg sync.WaitGroup
+	for range tileFetches {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for t := range tiles {
+				if bad.Load() {
+					continue
+				}
+				var b []byte
+				for try := 0; b == nil && try < 3 && r.Context().Err() == nil; try++ {
+					b, _ = w.dem.tile(r, z, t[0], t[1])
+				}
+				im, err := png.Decode(bytes.NewReader(b))
+				if err != nil || im.Bounds() != image.Rect(0, 0, 256, 256) {
+					bad.Store(true)
+					continue
+				}
+				for _, at := range need[t] {
+					s, k := spots[at/4], int(at%4)
+					R, G, B, _ := im.At((s.c+k%2)%256, (s.r+k/2)%256).RGBA()
+					px[at] = float64(R>>8)*256 + float64(G>>8) + float64(B>>8)/256 - 32768
+				}
+			}
+		}()
+	}
+	for t := range need {
+		tiles <- t
+	}
+	close(tiles)
+	wg.Wait()
+	if bad.Load() {
+		log.Printf("worlds: no heights for a route of %d points: a tile of the heights could not be had", len(points))
+		return nil
+	}
+	ele := make([]float64, len(points))
+	for i, s := range spots {
+		p := px[4*i:]
+		h := p[0]*(1-s.fx)*(1-s.fy) + p[1]*s.fx*(1-s.fy) + p[2]*(1-s.fx)*s.fy + p[3]*s.fx*s.fy
+		ele[i] = math.Round(h*10) / 10
+	}
+	log.Printf("worlds: heights of %d points from %d tiles in %.1f s", len(points), len(need), time.Since(t0).Seconds())
+	return ele
 }
 
 // next starts what may start. Under mu.

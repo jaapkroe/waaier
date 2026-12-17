@@ -188,25 +188,33 @@ func (t *tiles) serve(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	b, status := t.tile(r, z, x, y)
+	if b != nil {
+		send(w, b)
+		return
+	}
+	if status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable {
+		w.Header().Set("Retry-After", "30")
+	}
+	http.Error(w, http.StatusText(status), status)
+}
+
+// tile: z/x/y as kept, or fetched for r and kept; nil and why without it.
+func (t *tiles) tile(r *http.Request, z, x, y int) ([]byte, int) {
 	file := filepath.Join(t.dir, strconv.Itoa(z), strconv.Itoa(x), strconv.Itoa(y))
 	old, at := t.kept(file)
 	if old != nil && time.Since(at) < tileKeep {
-		send(w, old)
-		return
+		return old, http.StatusOK
 	}
 	b, status := t.fetch(r, z, x, y)
 	switch {
 	case b != nil:
 		t.keep(file, b, len(old))
-		send(w, b)
+		return b, http.StatusOK
 	case old != nil && status != http.StatusNotFound: // an old one beats none
-		send(w, old)
-	default:
-		if status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable {
-			w.Header().Set("Retry-After", "30")
-		}
-		http.Error(w, http.StatusText(status), status)
+		return old, http.StatusOK
 	}
+	return nil, status
 }
 
 // send: a tile, which the browser may keep a week.
