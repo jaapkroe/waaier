@@ -172,6 +172,14 @@ decompresses their pages (Zstandard, which no browser does) and `wkb.js`
 reads their geometries. The app does not use them yet; the comment at the
 top of each file says what it reads.
 
+The device reads no footer: the server does (a prototype; [the
+server](server.md), "Baking on the device"). Its plan of one of Overture's
+types and a box names the row groups that may hold rows in the box, as
+`bake.py` picks them, and where their columns lie; `fromPlan` in
+`parquet.js` makes the files of a plan, whose row groups `readRows` reads,
+and the bytes come from S3 through the server, as do the Terrarium
+heights.
+
 Their tests read small files made by `test/data/make.py` and
 `test/zstd.py`.
 

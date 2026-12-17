@@ -94,14 +94,27 @@ export async function openParquet(readRange, size, codecs = {}) {
   return { size, numRows: f[3], createdBy: f[6] && utf8.decode(f[6]), meta, schema, leaves, rowGroups, readRange, codecs: { ZSTD: unzstd, ...codecs } };
 }
 
-// The tree of columns from the flat list in the footer. Each node has its
+// The files of a plan of GET /api/overture/plan (docs/server.md, "Baking on
+// the device"), each as openParquet gives a file but with only the row
+// groups that meet the plan's box and without statistics: the server read
+// the footers. readRange(path, offset, length) gives a Promise of bytes.
+export function fromPlan(plan, readRange, codecs = {}) {
+  const { schema, leaves } = schemaOf(plan.schema);
+  return plan.files.map((path, k) => ({
+    path, schema, leaves, rowGroups: plan.groups.filter(g => g.file === k),
+    readRange: (offset, length) => readRange(path, offset, length), codecs: { ZSTD: unzstd, ...codecs },
+  }));
+}
+
+// The tree of columns from the flat list in the footer (or of a plan, whose
+// names are strings already). Each node has its
 // name, repetition, and the definition and repetition levels at which it is
 // there (def, rep); a group its children and the leaves below it.
 function schemaOf(elements) {
   const leaves = [];
   let k = 0;
   const walk = (path, def, rep) => {
-    const e = elements[k++], name = utf8.decode(e[4]), repetition = path ? (e[3] ?? REQUIRED) : REQUIRED;
+    const e = elements[k++], name = typeof e[4] === 'string' ? e[4] : utf8.decode(e[4]), repetition = path ? (e[3] ?? REQUIRED) : REQUIRED;
     const node = { name, repetition, def: def + (repetition !== REQUIRED), rep: rep + (repetition === REPEATED) };
     path = path ? [...path, name] : [];
     if (e[5] === undefined) {

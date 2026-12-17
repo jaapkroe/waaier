@@ -380,6 +380,70 @@ ask: `User-Agent: Waaier/<version> (+https://github.com/jaapkroe/waaier)`.
   and set `TILE_CREDIT` to its name as its licence asks: CyclOSM's is
   there by default, another has none until you set it.
 
+**Baking on the device** (a prototype). A rider's device can bake the 3D
+world round a GPX route of its own, as `routes/bake.py` does on a computer
+([3D world](world3d.md), "Overture on the device"). It reads Overture Maps'
+GeoParquet, which lies in Amazon's S3 (bucket `overturemaps-us-west-2`),
+and Terrarium heights, both through this server: the browser asks only its
+own server.
+
+- `GET /api/overture/plan?theme=<type>&bbox=<w>,<s>,<e>,<n>`: which row
+  groups of one of Overture's types meet the box (degrees, at most 1° on a
+  side), and where their columns lie. The types and columns are those
+  `bake.py` reads, with `bbox`: `land_cover`, `land_use`, `land`, `water`,
+  `infrastructure`, `place`, `building`, `building_part`, `segment` and
+  `division` (`overtureThemes` in `server/overture.go`). A row group is in
+  when its statistics may hold a row whose box meets this one (`xmin < e`,
+  `xmax > w`, `ymin < n`, `ymax > s`), as `bake.py` picks rows. The answer:
+
+      {"release": "2026-11-18.0", "theme": "land_cover",
+       "schema": [{"3": 0, "4": "schema", "5": 3},
+                  {"1": 6, "3": 1, "4": "subtype", "6": 0, "10": {"1": {}}},
+                  {"1": 6, "3": 1, "4": "geometry"},
+                  {"3": 1, "4": "bbox", "5": 4}, {"1": 5, "3": 1, "4": "xmin"}, …],
+       "files": ["theme=base/type=land_cover/part-00059-….zstd.parquet", …],
+       "groups": [{"file": 0, "numRows": 13826,
+                   "columns": [{"start": 242354819, "length": 4964, "codec": 6, "numValues": 13826}, …],
+                   "ranges": [[242354819, 4964], [242365492, 7802554], …]}, …]}
+
+  `schema` is Parquet's list of SchemaElements as the files' footers have
+  it, cut to the root and the columns kept, each by Thrift's field ids: 1
+  type, 2 type_length, 3 repetition_type, 4 name, 5 num_children, 6
+  converted_type, 10 logicalType. `groups` has a group's file (in `files`),
+  its rows, a column chunk of each leaf of `schema` in order (where it
+  starts, its dictionary page if it has one, its compressed length, codec
+  and values), and the chunks' bytes as ranges, those that lie together as
+  one. `fromPlan` in `web/js/engine/parquet.js` makes the files of a plan,
+  whose row groups its `readRows` reads. While the server builds a type's
+  index (below), a plan waits 40 s, then is a 503 with `Retry-After`: ask
+  again.
+- `GET /api/overture/bytes?file=<a path of files>&start=<n>&length=<n>`:
+  those bytes of that file, from S3, passed on as they come, without being
+  kept. Only of a file of a type indexed, within it, and 128 MiB at most a
+  request. One address (an IPv6 /64) may have 512 MiB passed at once and as
+  much again each hour, an IPv6 /56 twice that, and 8 requests under way of
+  one /56 and 32 of everyone; past that a 429 with `Retry-After`. A route
+  needs some 100 to 140 MB. The browser may keep the bytes a week: a
+  release's files do not change.
+- `GET /api/dem/{z}/{x}/{y}.png`: a Terrarium tile of heights (Mapzen's, on
+  AWS, `bake.py`'s `TILES`), zoom 10 to 15, through a second tile proxy
+  like the map's above: the same rules, limits and `TILE_CACHE_MB`, kept in
+  `TILE_DIR/dem`.
+- The index: a device never reads a footer, which for all ten types are
+  some 850 MB. The server lists a type's files and reads each footer by
+  byte range, 16 at once, when the first plan of that type is asked (not at
+  start: a server where nobody bakes fetches nothing). It keeps of each row
+  group only its rows, its box and its chunks: some 31 MB of all ten in
+  memory, and 34 MB on disk in `TILE_DIR/overture/<release>/<type>.gob`,
+  so a restart reads it from there (in a second). The log says how far it is. Built on a machine near
+  S3 in 11 s, at most some 160 MB of memory while it is built; elsewhere
+  the 850 MB take as long as the line does. An index of an earlier release
+  stays on disk until removed.
+- `GET /api/config` says `overture`: the release, or `null` when it is off.
+  `OVERTURE=off` takes all three addresses away. `OVERTURE_RELEASE` is the
+  release, `bake.py`'s when not set. S3 sees this server and the boxes
+  baked, not who bakes; the server names itself, as for the map's tiles.
+
 Riders link Strava, intervals.icu and their own Endurain themselves, in
 the app (Koppelen); the environment has no setting for any of them. What a
 rider links with stays on their phone and travels along with the requests
@@ -534,8 +598,10 @@ offers no app, and what to do instead.
 (the health check of the unit and of compose, which run `waaier
 -healthcheck`); `GET /api/config` says what the app may use: `photos`,
 `mapillary` (the token, when photos are on), `google`, `stun`, `ios`,
-`version`, `riders`, `watchers`, `open`, `games` and `tiles`;
-`GET /api/open`, the open rides.
+`version`, `riders`, `watchers`, `open`, `games`, `tiles` and `overture`;
+`GET /api/open`, the open rides; `GET /api/tiles/{z}/{x}/{y}.png`, and for
+a bake on the device `GET /api/overture/plan`, `GET /api/overture/bytes`
+and `GET /api/dem/{z}/{x}/{y}.png`.
 Strava's under `/api/strava/`: `GET start`, `GET back`, `POST claim`,
 `POST refresh`, `POST upload`, `GET upload/{id}`, `PUT virtual/{id}`;
 intervals.icu's under `/api/intervals/`: `GET check`, `POST upload`,

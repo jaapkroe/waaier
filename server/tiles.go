@@ -28,6 +28,8 @@ import (
 // few at once and not too many for one address: nobody can use it to pull
 // a whole country.
 type tiles struct {
+	what   string // what they are, for the log
+	lo, hi int    // the zooms that may be asked for
 	src    string // TILE_URL: {z}, {x}, {y}, and {s} for a, b or c
 	credit string // TILE_CREDIT: the source's name, after OpenStreetMap's
 	root   string // TILE_DIR
@@ -117,9 +119,15 @@ func newTiles(c config, who func(*http.Request) string) *tiles {
 	if c.TileURL == "" {
 		return nil
 	}
-	sum := sha256.Sum256([]byte(c.TileURL))
-	t := &tiles{src: c.TileURL, credit: c.TileCredit, root: c.TileDir, dir: filepath.Join(c.TileDir, hex.EncodeToString(sum[:6])),
-		most: c.TileMB << 20, get: &http.Client{Timeout: 20 * time.Second}, who: who, slots: make(chan struct{}, tileFetches), left: map[string]allowance{}}
+	return openTiles("map tiles", c.TileURL, c.TileCredit, c.TileDir, c.TileMB, tileMinZoom, tileMaxZoom, who)
+}
+
+// openTiles: tiles of a source, kept in a folder of their own in root. The
+// map's, and the heights a device bakes a world with (newHeights).
+func openTiles(what, src, credit, root string, mb int64, lo, hi int, who func(*http.Request) string) *tiles {
+	sum := sha256.Sum256([]byte(src))
+	t := &tiles{what: what, lo: lo, hi: hi, src: src, credit: credit, root: root, dir: filepath.Join(root, hex.EncodeToString(sum[:6])),
+		most: mb << 20, get: &http.Client{Timeout: 20 * time.Second}, who: who, slots: make(chan struct{}, tileFetches), left: map[string]allowance{}}
 	if t.who == nil {
 		t.who = peer
 	}
@@ -135,10 +143,10 @@ func newTiles(c config, who func(*http.Request) string) *tiles {
 		}
 	}
 	if err != nil {
-		log.Printf("TILE_DIR: %v; no map tiles (TILE_DIR: a folder this server may write)", err)
+		log.Printf("TILE_DIR: %v; no %s (TILE_DIR: a folder this server may write)", err, what)
 		return nil
 	}
-	log.Printf("map tiles from %s, kept in %s, %d MB at most", t.about().(map[string]string)["host"], t.dir, t.most>>20)
+	log.Printf("%s from %s, kept in %s, %d MB at most", what, t.about().(map[string]string)["host"], t.dir, t.most>>20)
 	go t.clean(time.Now())
 	return t
 }
@@ -159,9 +167,9 @@ func (t *tiles) about() any {
 	return map[string]string{"credit": t.credit, "host": host}
 }
 
-// tileOf: z, x and y of a tile the map may ask for: numbers, the zoom
-// within the map's, x and y within the world at that zoom.
-func tileOf(zs, xs, ys string) (z, x, y int, ok bool) {
+// tileOf: z, x and y of a tile that may be asked for: numbers, the zoom
+// from lo to hi, x and y within the world at that zoom.
+func tileOf(zs, xs, ys string, lo, hi int) (z, x, y int, ok bool) {
 	ys, png := strings.CutSuffix(ys, ".png")
 	if !png || !tileNum.MatchString(zs) || !tileNum.MatchString(xs) || !tileNum.MatchString(ys) {
 		return
@@ -170,11 +178,11 @@ func tileOf(zs, xs, ys string) (z, x, y int, ok bool) {
 	x, _ = strconv.Atoi(xs)
 	y, _ = strconv.Atoi(ys)
 	n := 1 << min(z, 30)
-	return z, x, y, z >= tileMinZoom && z <= tileMaxZoom && x < n && y < n
+	return z, x, y, z >= lo && z <= hi && x < n && y < n
 }
 
 func (t *tiles) serve(w http.ResponseWriter, r *http.Request) {
-	z, x, y, ok := tileOf(r.PathValue("z"), r.PathValue("x"), r.PathValue("y"))
+	z, x, y, ok := tileOf(r.PathValue("z"), r.PathValue("x"), r.PathValue("y"), t.lo, t.hi)
 	if !ok {
 		http.NotFound(w, r)
 		return
