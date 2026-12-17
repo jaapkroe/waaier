@@ -1,9 +1,13 @@
 // Connecting a trainer as a person does it, in the sheet, with a pretend
 // Bluetooth in the browser: one that works, one whose FTMS fails but that has
 // FE-C, and one that never answers; a Tacx NEO that feels the road; one that
-// drops out during a ride (window.down: out of reach until chosen again).
+// drops out during a ride (window.down: out of reach until chosen again),
+// and one asleep as its rider starts a group's ride.
 // About a minute.
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { URL, demo, launch, peek, rider, serve, sleep } from './lib.mjs';
 
 const fake = kind => {
@@ -34,7 +38,10 @@ const fake = kind => {
 };
 
 const APP = 'https://testflight.apple.com/join/Waaier01';
-const stop = await serve({ IOS_APP_URL: APP });
+// The game log, for who rides a group's ride from its start.
+const games = mkdtempSync(join(tmpdir(), 'waaier-games-'));
+const stop = await serve({ IOS_APP_URL: APP }, ['-games', games]);
+const logged = () => readdirSync(games).flatMap(f => readFileSync(join(games, f), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)));
 const b = await launch();
 const answers = (page, what) => Promise.race([page.evaluate(() => true), sleep(5000).then(() => { throw new Error('the page hangs: ' + what); })]);
 // The race box lies under the resource meter, also with a notch: a top inset
@@ -236,6 +243,32 @@ try {
   assert.deepEqual(x.errors, []);
   await x.ctx.close();
   console.log('ok  on the way, in the settings: the trainer let go and connected again; dropped and not back, chosen again with Opnieuw');
+  // Who leads a group with a trainer that fell asleep in the lobby, tried
+  // again until it is pedalled, rides from the start: on the road, not
+  // coaching from the side, and in the game log's match record, not a
+  // newcomer later. Awake, it rides.
+  const y = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false } });
+  await y.page.evaluate(fake, 'ftms');
+  await y.page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
+  await y.page.getByRole('button', { name: /^Verbinden$/ }).first().click({ noWaitAfter: true, timeout: 4000 });
+  await y.page.getByText('Verbonden', { exact: true }).waitFor({ timeout: 5000 });
+  await y.page.keyboard.press('Escape');
+  await y.page.getByRole('button', { name: /Samen rijden/ }).click();
+  await y.page.waitForSelector('.code');
+  await y.page.evaluate(() => { window.down = true; window.device.gatt.connected = false; window.device.dispatchEvent(new Event('gattserverdisconnected')); });
+  await y.page.getByRole('button', { name: /Trainer verbinden/ }).waitFor({ timeout: 3000 });
+  const aside = await y.page.getByText(/^Zonder trainer coach je vanaf de kant/).count();
+  await y.page.getByRole('button', { name: /Start de rit/ }).click();
+  for (let i = 0; i < 100 && !logged().some(l => l.t === 'match'); i++) await sleep(100);
+  assert.deepEqual(logged().find(l => l.t === 'match')?.players.map(p => p.name), ['Jaap'], 'in the match record');
+  assert.deepEqual(await peek(y.page, '(app, net) => [app.session.watching, !!app.sideline]'), [false, false], 'on the road');
+  assert.equal(aside, 0, 'the lobby did not say otherwise');
+  await y.page.evaluate(() => { window.down = false; });
+  await y.page.waitForFunction(() => document.querySelector('.power')?.textContent === '215', null, { timeout: 15000 });
+  assert.deepEqual(logged().map(l => l.t), ['match'], 'no seat record');
+  assert.deepEqual(y.errors, []);
+  await y.ctx.close();
+  console.log('ok  who leads with a trainer asleep in the lobby rides from the start: on the road and in the match record of the game log, and rides once it wakes');
   // Power pedals on a bike without a smart trainer: enough to ride.
   const m = await rider(b, 'Jaap', { ftp: 260 });
   await m.page.evaluate(fake, 'meter');
@@ -485,4 +518,5 @@ try {
 }
 await Promise.race([b.close(), sleep(4000)]);
 stop();
+rmSync(games, { recursive: true, force: true });
 process.exit();

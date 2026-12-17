@@ -211,7 +211,9 @@ place on the road: `watch` in the rider's profile, at `join` or later with
 `me`, also during the ride (what was ridden stays in the result). The app
 does so at the start for who leads without a trainer, who would stand
 still on the road, and back again once one is connected (during the ride
-when they say so). A tab closed and opened anew knows nothing of its place:
+when they say so). A trainer or power meter still connecting, or asleep
+and tried again until it is pedalled, counts as one: who leads with it
+rides from the start. A tab closed and opened anew knows nothing of its place:
 the one its person finds is as it was, so who coached from the side watches
 again (`joined {watch}`). Watchers have places of their own, four; a place
 becomes a rider's or
@@ -596,7 +598,8 @@ Records, each starting with `t`, the `match` id (16 hex digits) and `at`
 (UTC), in that order:
 
 - `match`: the ride's countdown is over (who leads without a trainer has
-  turned to watching by then). `version`, `room` (the code), `game`
+  turned to watching by then; who leads with one still connecting or
+  asleep rides, and is a player). `version`, `room` (the code), `game`
   `waaier`, `opts` (the plan in short: `mode`, `route`, `even`, `together`,
   the name of the `workout`), and `players`: `{seat, name, ip, device}` for
   each who rides then.

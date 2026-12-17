@@ -88,9 +88,12 @@ function open(code) {
 // 0 W, but everyone's numbers. Only as it starts from the lobby: back after
 // a reload the trainer has yet to come back. A trainer that comes on in the
 // lobby puts them on the road again; on the bike a button does (ride.js).
+// One still connecting, or asleep until pedalled, is a trainer: who leads
+// with it rides, and the game log has them from the start (docs/server.md,
+// "Game log").
 function start(solo, plan, route) {
   const r = net.room;
-  if (!solo && r && was?.phase === 'lobby' && !sensors.ready && leaderOf(r) === net.you && !r.riders.find(x => x.id === net.you)?.watch
+  if (!solo && r && was?.phase === 'lobby' && !sensors.paired && leaderOf(r) === net.you && !r.riders.find(x => x.id === net.you)?.watch
     && r.riders.filter(x => x.watch).length < (app.config.watchers || 4)) {
     app.sideline = true;
     net.look(true);
