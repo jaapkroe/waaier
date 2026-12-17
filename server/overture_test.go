@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/binary"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"testing"
 )
@@ -13,6 +15,9 @@ import (
 // and a plan has the row group for a box it meets, not for one beside it.
 func TestOvertureFooter(t *testing.T) {
 	b, err := os.ReadFile("../test/data/overture.zstd.parquet")
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Skip("no test/data here: the image is built without test/, make test reads it")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
