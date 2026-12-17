@@ -927,7 +927,9 @@ export function rideScreen(app) {
     const since = Math.max(0, Math.min(0.12, (performance.now() - s.last) / 1000));
     const d = s.watching ? follow(since, dt) : (s.ride.d ?? 8) + (s.ride.d == null ? 0 : s.ride.speed * since);
     // Over a photo only the riders are drawn: the 3D world waits under it
-    // (.photos hides it) for where there is none.
+    // (.photos hides it) for where there is none. A long route's is built a
+    // piece at a time, where I ride (world3d.js's go).
+    world3d?.go(d);
     const three = !!world3d?.ready;
     if (loading && three) { loading.done(); loading = null; }
     else if (loading) loading.update(world3d.progress, t0);

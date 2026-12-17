@@ -96,8 +96,9 @@ below).
 In headless Chromium with software rendering (no GPU), at 1.5 pixels per CSS pixel.
 
 Only drawing, never working out, happens while riding. The world is built
-once, by a worker, at the start. After that it is triangles on the GPU, and
-each frame only says where the camera is.
+once, by a worker, at the start (a long route's a piece at a time, ahead of
+the rider: [A world in pieces](#a-world-in-pieces)). After that it is
+triangles on the GPU, and each frame only says where the camera is.
 
 ## From the map to the app
 
@@ -187,14 +188,14 @@ Their tests read small files made by `test/data/make.py` and
 ### Baking on the device
 
 A prototype: `web/js/engine/bake.js` does what `bake.py` and `pack.py` do,
-in plain JavaScript without a DOM, so that the same code bakes a world in a
-worker on a phone and under Node (`routes/bake.mjs`). It gives the world as
+in plain JavaScript without a DOM, under Node: `routes/bake.mjs`, and the
+server for a route of one's own (below). It gives the world as
 `pack.py` writes it, for `scenery.js` as it is. Overture comes as the
 server's plans and bytes (or, under Node, straight from S3), the heights as
 Terrarium PNGs, which `png.js` decodes with the platform's own inflate.
 `bake.py` and `pack.py` still make the worlds of the app's own routes.
 
-To ask little of a phone it reads each type once, a row group at a time
+To ask little memory it reads each type once, a row group at a time
 with the next one fetched meanwhile, four requests at most at once. Of each
 row it reads the box first; the other columns only of rows in the route's
 box, and a page of a column none of whose rows is in it is not even
@@ -230,22 +231,6 @@ division points nearest the route, the region from `styleOf` in
 `looks.js`. A route whose world would be more than 4 million cells of 5 m
 (10 by 10 km) is not baked.
 
-In the app (`web/js/worlds.js`, `web/js/bake-worker.js`), where the server
-offers it (`overture` in `/api/config`), a route of one's own has *Make a
-3D world on this device* under it in the plan of a ride. The bake runs in a
-module worker of its own, with the server's plan, bytes and heights as its
-sources (`cache: 'no-store'`: the browser keeps none of them); a line says
-the stage, the MB fetched and the time, with Stop. Done, the worker ends
-and only the world is kept: in IndexedDB (database `waaier-worlds`, apart
-from the rides') under the route's key (`roadKey` in `race.js`), and in
-localStorage (`worlds`) that it has one, with the numbers of its bake, which
-the plan shows in one line: the time in all, the MB fetched, about how long
-it computed (from how late a timer every 4 ms came), the most memory where
-the browser says it (Chromium gives none for a worker), and the device's
-cores and memory. Stopped or failed, nothing is kept; removing the route
-removes its world. `worldOf` in `world3d.js` gives such a route its world,
-which the scenery worker takes from IndexedDB in place of `web/worlds/`.
-
 Nijmegen's route as a GPX (9.1 km) fetches 124 MB in some 430 requests and
 keeps a world of 378 kB; in Chromium on a computer near S3 that took 15 to
 29 s, 2 to 3 s of it computing, the worker's heap and buffers 100 MB at
@@ -253,24 +238,62 @@ most. The Alpe's 14 km fetch 130 MB. Most of it is the polygons of land,
 land use and water, whose row groups `readRows` reads whole once one of
 their rows is in the box.
 
+### Worlds from the server
+
+A prototype. Where the server bakes (`worlds` in `/api/config`; [the
+server](server.md)), a route of one's own has *Make a 3D world* under it in
+the plan of a ride, for who picks the route: alone, or the host. It sends
+the route's points and name (`POST /api/worlds`); a line then says where
+the bake is (in the queue as the nth, piece k of n, the time since), asked
+every 2 s while the plan shows it. *Stop following* stops only the asking:
+the server goes on. Done, the line gives the numbers of the bake as the
+server measured them: the time in all, the MB it fetched, its CPU time and
+its most memory, the pieces and the world's size. Nobody removes a world:
+the server lets it go after a while (`WORLD_DAYS`).
+
+A world is known by its route's key: the SHA-256 of the JSON of the route's
+points, `[[lat, lon], …]`, each rounded to 6 decimals and written as
+JavaScript writes a number (`web/js/worlds.js`). The server works it out
+itself from the points it gets, so whoever rides the route finds the same
+world: a rider in a group whose host chose a GPX route works it out from
+the route the server passed on, asks for the world every 10 s at most
+(`served`), and rides in 3D once it is there; until then on the drawn road.
+`crypto.subtle` gives the hash only on https (or localhost).
+
 ### A world in pieces
 
-A long route's world can come in pieces, each of a stretch of the route,
+The server bakes a long route's world in pieces of a few km of route each,
 all in one frame (the route's first point as origin), each its own grids
-round its own stretch. Their grids overlap, and each draws only its own
-(`build`'s `span`): our road from its start to its end, and what lies
-nearer its own stretch of the route than any other: `nearestD` gives the d
-of the route's point nearest a place (the first of those as near; within
-1.2 km of the route every point counts, beyond it one every 200 m), the
-same in every piece. So no house, tree, sign or side road is drawn twice or
-left out. The ground goes in squares: a piece draws each square with a
-corner of its own, so on the line between two pieces both draw a row, and
-no gap shows. Its road is laid along the whole route, so it meets the next
-piece's exactly and a road ridden twice is drawn once; its `own` (the
-route's own road at each point) begins at its start. A piece builds about
-as fast as a whole world of its size: Kwaremont's world (322,000 triangles,
-0.6 s) in two halves takes 0.8 s each, the ground on the line between them
-0.2% more.
+round its own stretch; its index says from where to where along the route
+each one goes (`pieces` in `worlds.js` puts that on the app's own measure,
+point by point). The ride builds them as the rider goes (`go(d)` in
+`world3d.js`, each frame): the piece under the rider first, then the next
+one ahead (back from the end of a road: the one before). The one behind is
+kept, as the camera may look back at it; any further back is let go, its
+buffers off the GPU. One piece is built at a time, in a scenery worker of
+its own that ends when it is done. So the ride holds three pieces' meshes at
+most, and one build's memory in a worker, however long the route. Under a
+piece not built yet (a jump ahead, a slow phone) the drawn road shows, with
+the bar of how far it is, until it is. A world of one piece, as all of ours,
+is built once at the start, as before. The resource meter says which pieces
+are there. Nijmegen's world served as five pieces of 1.9 km and ridden for
+150 km in jumps of 700 m (Chromium, software rendering): each jump came into
+a piece built already, three pieces at most, and all of Chromium 620 to 660
+MB all the way.
+
+The pieces' grids overlap, and each draws only its own (`build`'s `span`):
+our road from its start to its end, and what lies nearer its own stretch of
+the route than any other: `nearestD` gives the d of the route's point
+nearest a place (the first of those as near; within 1.2 km of the route
+every point counts, beyond it one every 200 m), the same in every piece. So
+no house, tree, sign or side road is drawn twice or left out. The ground
+goes in squares: a piece draws each square with a corner of its own, so on
+the line between two pieces both draw a row, and no gap shows. Its road is
+laid along the whole route, so it meets the next piece's exactly and a road
+ridden twice is drawn once; its `own` (the route's own road at each point)
+begins at its start. Kwaremont's world (322,000 triangles, 0.6 s) built as
+two halves of it takes 0.8 s a half, as each still works through the whole
+world's grids; the ground on the line between them is 0.2% more.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
@@ -747,7 +770,8 @@ a second, it shows:
 - triangles and draws;
 - the pixels per CSS pixel, with *auto* when it went coarser by itself;
 - the level of detail;
-- how long building took.
+- how long building took;
+- of a world in pieces, which are there, as "pieces 2+3+4 of 40".
 
 Top left; on a narrow screen in a group with the call's buttons beside
 it, only its first line. Tap it for sharper or

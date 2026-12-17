@@ -1,7 +1,8 @@
 // What drawing the ride costs, for trying the 3D world on a phone: frames a
 // second and the time from one to the next, the main thread's time a frame
 // and its share of all time, the GPU's where it says, and of the 3D world what
-// it draws, how sharp and what building it took. Tap: sharper or coarser (3D
+// it draws, how sharp, what building it took and, of a long route's, which
+// of its pieces are there. Tap: sharper or coarser (3D
 // only); "auto" where it went coarser by itself, as the frames were slow.
 import { T, h, lang } from '../ui.js';
 
@@ -38,6 +39,7 @@ export class Meter {
         + (this.gpuN ? ` · GPU ${num(this.gpu / this.gpuN)}` : ''),
       three && `${Math.round(f.tris / 1000)}k △ · ${f.draws} draws · ×${sharp(w.scale)}${w.coarser ? ' auto' : ''} · ${level}`
         + ` · ${T('bouw', 'build')} ${num((b.ms + b.load) / 1000)} s`,
+      three && w.pieces.length > 1 && `${T('stukken', 'pieces')} ${[...w.parts.keys()].map(k => k + 1).sort((x, y) => x - y).join('+')} ${T('van', 'of')} ${w.pieces.length}`,
     ].filter(Boolean);
     this.el.replaceChildren(...lines.map(l => h('span', {}, l)));
     this.el.disabled = !three;

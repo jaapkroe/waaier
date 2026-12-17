@@ -88,8 +88,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   dam or a bridge), or in street view: photos of the road where you ride,
   the 3D world where there are none (never on a GPX route of your own; with
   a Mapillary token of your own where the server has none). A GPX route of
-  your own can have its 3D world made on your phone, where the server
-  offers it: a trial, which fetches some 100 to 150 MB of map. With the route
+  your own can have its 3D world made by the server, where it offers it: a
+  trial, for you and who rides with you. With the route
   the host picks the season, the time of day (morning, day, evening) and the
   weather (clear, cloudy, fog, rain), for the whole group: the season of
   today where the route lies, by day and clear unless chosen. The picture

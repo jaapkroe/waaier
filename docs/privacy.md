@@ -16,7 +16,7 @@ FTP, hartslag, instellingen en ritten staan alleen in je browser, op je eigen
 toestel. Wij zien ze niet. Je wist ze met de sitegegevens van je browser.
 
 **De server** bewaart niets op schijf, behalve kaartstukjes (bij De kaart
-en Een wereld bakken)
+en Een 3D-wereld van je route), de 3D-werelden van routes (daar)
 en het spellog hieronder als hij dat bijhoudt, en houdt geen toegangslog
 bij. Een groep bestaat alleen in zijn geheugen: een lege groep sluit na 15
 minuten, een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook
@@ -93,15 +93,17 @@ kaartstukjes van waar je reed of de route gaat, zonder je IP-adres en
 zonder wie je bent, en bewaart ze vier weken op schijf,
 zonder wie ze vroeg.
 
-**Een wereld bakken op je toestel** (een proef) [als deze server het
-aanbiedt; laat dit anders weg]. Bak je de 3D-wereld rond een eigen
-GPX-route op je toestel, dan haalt je browser de kaartgegevens van dat
-gebied (Overture Maps) en de hoogtes bij onze server. Die vraagt ze bij
-Amazon S3 (in de VS), zonder je IP-adres en zonder wie je bent: Amazon ziet
-welk gebied, niet van wie. De server geeft de kaartgegevens door zonder ze
-te bewaren, en bewaart de hoogtekaartjes vier weken op schijf, zonder wie
-ze vroeg. Je browser bewaart alleen de wereld zelf, op je toestel, tot je
-hem of de route verwijdert.
+**Een 3D-wereld van je route** (een proef) [als deze server het
+aanbiedt; laat dit anders weg]. Vraag je de 3D-wereld van een eigen
+GPX-route, dan stuurt je browser de punten en de naam van de route naar
+onze server. Die haalt de kaartgegevens van dat gebied (Overture Maps) en de
+hoogtes bij Amazon S3 (in de VS), zonder je IP-adres en zonder wie je bent:
+Amazon ziet welk gebied, niet van wie. De server bewaart de hoogtekaartjes
+vier weken op schijf, en de wereld die hij ervan maakt [zo lang als
+WORLD_DAYS zegt], beide zonder wie ze vroeg. Die wereld laat de vorm van de
+route zien. Wie de route heeft, kan hem ophalen: hij heet naar een
+vingerafdruk van de punten, die je zonder de route niet raadt. Zo krijgt wie
+met je meerijdt dezelfde wereld, en vraagt zijn browser er af en toe naar.
 
 **Straatfoto’s** zijn een keuze (Straatbeeld, naast 2D en 3D), en nooit bij
 een eigen GPX-route. Kies je ze, dan krijgen Mapillary (van Meta) en
@@ -153,7 +155,7 @@ heart rate, settings and rides are only in your browser, on your own device.
 We do not see them. You delete them with your browser's site data.
 
 **The server** writes nothing to disk, but pieces of map (under The map
-and Baking a world)
+and A 3D world of your route), the 3D worlds of routes (there)
 and the game log below if it keeps one, and keeps no access log. A group lives
 only in its memory: an empty group closes after 15 minutes, a place is kept
 for 30 minutes. To limit abuse it counts, also only in its memory, per IP
@@ -227,15 +229,17 @@ server, which asks [tile-cyclosm.openstreetmap.fr] for the pieces of map of
 where you rode or the route goes, without your IP address and without who you are, and keeps them on disk for
 four weeks, without who asked.
 
-**Baking a world on your device** (a trial) [if this server offers it;
-else leave this out]. When you bake the 3D world round a GPX route of your
-own on your device, your browser gets the map data of that area (Overture
-Maps) and its heights from our server. It asks Amazon S3 (in the US) for
-them, without your IP address and without who you are: Amazon sees which
-area, not whose. The server passes the map data on without keeping it, and
-keeps the pieces of heights on disk for four weeks, without who asked. Your
-browser keeps only the world itself, on your device, until you remove it or
-the route.
+**A 3D world of your route** (a trial) [if this server offers it; else
+leave this out]. When you ask for the 3D world of a GPX route of your own,
+your browser sends the route's points and name to our server. It gets the
+map data of that area (Overture Maps) and its heights from Amazon S3 (in
+the US), without your IP address and without who you are: Amazon sees which
+area, not whose. The server keeps the pieces of heights on disk for four
+weeks, and the world it makes of them [as long as WORLD_DAYS says], both
+without who asked. That world shows the route's shape. Whoever has the
+route can fetch it: it is named after a fingerprint of the points, which
+cannot be guessed without the route. So who rides with you gets the same
+world, and their browser asks for it now and then.
 
 **Street photos** are a choice (Street view, beside 2D and 3D), and never on
 a GPX route of your own. Chosen, Mapillary (of Meta) and Panoramax get your
