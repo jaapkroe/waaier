@@ -1,9 +1,8 @@
 // Waaier's server: the web app, the rooms people ride in, rides passed on
 // to Strava, Endurain and intervals.icu with each rider's own keys, and the
 // tiles of the map under a ride. Rooms live in memory; there are no
-// accounts. With -games, the rides of groups go into a game log that
-// jannie's admin reads; without it nothing of a ride is kept. docs/server.md
-// has the protocol and the log.
+// accounts. With -games, the rides of groups go into a game log; without
+// it nothing of a ride is kept. docs/server.md has the protocol and the log.
 package main
 
 import (

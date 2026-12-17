@@ -142,9 +142,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   what. Beside it the other language (Nederlands, English), a tap away.
 - **In colour**: the cream, celeste, yellow and red of old racing jerseys,
   with the champion's bands.
-- **A log of the group rides** for [jannie](https://github.com/jaapkroe/jannie)'s
-  admin, when the server is started with `-games`: who rode, and how far
-  ([the format](docs/server.md#game-log), [what it keeps](docs/privacy.md)).
+- **A log of the group rides**, when the server is started with `-games`:
+  who rode, and how far ([the format](docs/server.md#game-log), [what it
+  keeps](docs/privacy.md)).
 
 ## What it runs on
 
@@ -183,9 +183,9 @@ ends the rides in progress. On disk it keeps the map's tiles of where riders
 rode, four weeks each and not who asked (in `/cache`, a volume), and with
 `-games` a log of the rides of groups: of each who rode the name, address
 and browser and how far, for twelve months ([the format](docs/server.md#game-log)).
-The podman unit sets it, for jannie's admin; without it nothing of the sort
-is kept, and the help tells each rider which it is. In front of it goes
-a reverse proxy with https and websockets.
+The podman unit sets it; without it nothing of the sort is kept, and the
+help tells each rider which it is. In front of it goes a reverse proxy
+with https and websockets.
 
 **The image.** The `image` workflow puts it on the GitHub Container Registry,
 for x86-64: for a tag `v1.2.0` as `:1.2.0` and `:latest`, and when run by

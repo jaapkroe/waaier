@@ -561,13 +561,12 @@ is.
 ## Game log
 
 With `-games DIR` (the podman unit sets it: the volume `waaier-games`,
-mounted at `/data`), the server writes the rides of groups in the format of
-jannie's game log, so that [jannie's admin](https://github.com/jaapkroe/jannie/blob/main/docs/admin.md)
-shows Waaier as one of its games: one JSON line per event, appended to
-`games-YYYY-MM.jsonl` (UTC month) by one writer behind a queue of 4096 lines
-(a full queue drops a line and says so in the server's log). A month file
-holds at most 64 MiB, some 6000 rides of 24 riders: past it, that month's
-lines are dropped, and the server's log says so once. It keeps 12 months:
+mounted at `/data`), the server writes the rides of groups: one JSON line
+per event, appended to `games-YYYY-MM.jsonl` (UTC month) by one writer
+behind a queue of 4096 lines (a full queue drops a line and says so in the
+server's log). A month file holds at most 64 MiB, some 6000 rides of 24
+riders: past it, that month's lines are dropped, and the server's log says
+so once. It keeps 12 months:
 older month files go when the server starts and every hour, so the log
 stays under 800 MB, whoever rides how often.
 Without `-games` nothing of the sort is written anywhere. A ride alone never
@@ -608,13 +607,6 @@ Records, each starting with `t`, the `match` id (16 hex digits) and `at`
   time: a phone that keeps saying the same place stands still. `total` is how far each seat rode, in metres,
   in every place it rode in. `winner`: in a race the seat first over the
   line (its `time fin`), else the seat that rode furthest; -1 when more did.
-  A rider who came in late makes it a match of another shape for the admin,
-  which then counts no winner.
 - `close`: the room went, or the ride ended, with nobody having ridden,
   that is moved from where they first were (`reason` `leeg`). A ride
   stopped in its countdown is in no log.
-
-For the admin, mount the volume in its unit as one of its games, next to
-the lines `make admin-install` writes there:
-
-    Volume=waaier-games:/games/waaier
