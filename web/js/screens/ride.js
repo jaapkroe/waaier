@@ -195,7 +195,8 @@ export function rideScreen(app) {
     pickStreet();
   }
   // A route of one's own while the server still builds its world: a slim
-  // bar of how far, as in the lobby, until it is done (worlds.js asks).
+  // bar of how far, as in the lobby, until it is done (worlds.js asks); its
+  // place: measure.
   let bake = null;
   function pickBake() {
     const key = s.plan?.route === 'gpx' && app.config.worlds && s.route?.lat ? keyNow(s.route) : '';
@@ -225,6 +226,10 @@ export function rideScreen(app) {
   // drawn under them; in a low picture (a phone on its side) under the race
   // and the buttons over its top too, the race then in one line (low, css).
   // Where that leaves no picture (40 px, world.js and world3d.js), under less.
+  // The bar of the bake (pickBake) goes in the first of these places where
+  // it covers nothing over the picture: under the race and the buttons;
+  // beside the race, under the buttons (a phone on its side); there, left of
+  // the call's buttons (in a group, too).
   let free = null, between = null;
   const measure = () => {
     const a = scene.getBoundingClientRect(), v = view.getBoundingClientRect();
@@ -235,6 +240,20 @@ export function rideScreen(app) {
     const top = Math.round(v.top - a.top), end = Math.min(free.h, ...boxes([course?.el, hint]).map(r => Math.round(r.top - a.top - 4)));
     const over = !low ? top : Math.max(top, ...boxes([race, tools, meter?.el]).map(r => Math.round(r.bottom - a.top + 4)));
     between = [over, top, 0].map(y => ({ ...free, y, h: end - y })).find(f => f.h > 40) || free;
+    if (!bake) return;
+    const keep = boxes([race, tools, meter?.el, callEl, course?.el, hint]);
+    const below = xs => Math.max(0, ...boxes(xs).map(r => r.bottom - v.top)) + 8;
+    const left = Math.max(0, ...boxes([race]).map(r => r.right - v.left)) + 8;
+    const call = Math.min(v.width, ...boxes([callEl]).map(r => r.left - v.left)) - 8;
+    const places = [[below([race, tools, meter?.el])], [below([tools, meter?.el]), left, v.width - 8], [below([tools, meter?.el]), left, call]];
+    const put = ([y, l, r]) => {
+      bake.el.classList.toggle('beside', l !== undefined);
+      Object.assign(bake.el.style, { top: `${Math.round(y)}px`, width: l === undefined ? '' : `${Math.round(Math.min(300, r - l))}px`,
+        right: l === undefined ? '' : `${Math.round(v.width - r)}px` });
+      const q = bake.el.getBoundingClientRect();
+      return q.bottom <= v.bottom && !keep.some(k => Math.min(q.right, k.right) > Math.max(q.left, k.left) && Math.min(q.bottom, k.bottom) > Math.max(q.top, k.top));
+    };
+    if (!places.some(put)) put(places[1]);
   };
 
   // ---------- the plan: the workout; the road is in the profile above ----------
