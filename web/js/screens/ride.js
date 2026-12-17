@@ -115,25 +115,19 @@ export function rideScreen(app) {
   const land = app.roads.find(r => r.id === s.plan?.route)?.land;
   const keep = keepsLeft(land) ? -1 : 1; // the side of the road we keep to, as its country drives: 1 right, -1 left
   const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z), finish: s.finish, land }) : null;
-  // Big numbers, for eyes that want them: power, heart rate, speed, time.
-  const bigBtn = h('button', { type: 'button', class: 'btn big-btn', 'aria-label': T('Grote cijfers', 'Big numbers'), title: T('Grote cijfers', 'Big numbers'),
-    onclick: () => {
-      store.set('big', store.get('big') !== true);
-      note(store.get('big') ? T('Grote cijfers', 'Big numbers') : T('Gewone cijfers', 'Normal numbers'));
-      refresh();
-    } }, 'Aa');
-  // Zen: only the picture and the riders; all else over it goes (css), and
-  // the ride goes on under it. A tap again, or Escape, brings it back. Kept
-  // on the device.
+  // Zen, a rider sitting cross-legged: only the picture and the riders; all
+  // else over it goes (css), and the ride goes on under it. A tap again, or
+  // Escape, brings it back. Kept on the device.
   let zen = store.get('zen') === true;
-  const zenBtn = h('button', { type: 'button', class: 'btn zen-btn', 'aria-pressed': String(zen), onclick: () => setZen(!zen),
-    title: T('Zen: alleen de weg en de fietsers, verder niets', 'Zen: only the road and the riders, nothing else') }, 'Zen');
+  const zenBtn = btn('Zen', () => setZen(!zen), { ic: 'lotus', bare: true, cls: 'zen-btn', 'aria-pressed': String(zen),
+    title: T('Zen: alleen de weg en de fietsers, verder niets', 'Zen: only the road and the riders, nothing else') });
   const setZen = on => { zen = on; store.set('zen', on); zenBtn.setAttribute('aria-pressed', String(on)); refresh(); };
   const calm = e => { if (e.key === 'Escape' && zen && !document.querySelector('dialog[open]')) setZen(false); };
   addEventListener('keydown', calm);
-  // Over the picture, top right: big numbers, the settings (3D or 2D and the
-  // meter are there), and zen in the corner, where it stays alone in zen.
-  const tools = h('div', { class: 'tools' }, bigBtn, gear, zenBtn);
+  // Top right, beside the riders' tiles, two rows high: the settings (3D or
+  // 2D, big numbers and the meter are there), and zen last, where it stays
+  // alone in zen.
+  const tools = h('div', { class: 'tools' }, gear, zenBtn);
   // The picture fills the screen; all else lies over it. A tap on it, and
   // only on it, gives the wide view and back: the camera further back and
   // higher, over who rides behind me. Kept on the device.
@@ -144,8 +138,8 @@ export function rideScreen(app) {
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipWide(); } } }, streetEl, worldEl);
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') + (wide ? ' wide' : '') },
     scene,
-    h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, race, course?.el, callEl, tools),
-    faces, h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim),
+    h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, race, course?.el, callEl),
+    h('div', { class: 'top' }, faces, tools), h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim),
       h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h', 'speed'), metric('km', 'km', 'dist'))),
     planEl, h('div', { class: 'controls' }, coachEl, acts));
 
@@ -238,14 +232,14 @@ export function rideScreen(app) {
     free = { x: Math.round(v.left - a.left), y: 0, w: Math.round(v.width), h: Math.round(v.bottom - a.top) };
     const boxes = xs => xs.map(x => x?.getBoundingClientRect()).filter(r => r?.height);
     const top = Math.round(v.top - a.top), end = Math.min(free.h, ...boxes([course?.el, hint]).map(r => Math.round(r.top - a.top - 4)));
-    const over = !low ? top : Math.max(top, ...boxes([race, tools, meter?.el]).map(r => Math.round(r.bottom - a.top + 4)));
+    const over = !low ? top : Math.max(top, ...boxes([race, ...tools.children, meter?.el]).map(r => Math.round(r.bottom - a.top + 4)));
     between = [over, top, 0].map(y => ({ ...free, y, h: end - y })).find(f => f.h > 40) || free;
     if (!bake) return;
-    const keep = boxes([race, tools, meter?.el, callEl, course?.el, hint]);
+    const keep = boxes([race, ...tools.children, meter?.el, callEl, course?.el, hint]);
     const below = xs => Math.max(0, ...boxes(xs).map(r => r.bottom - v.top)) + 8;
     const left = Math.max(0, ...boxes([race]).map(r => r.right - v.left)) + 8;
     const call = Math.min(v.width, ...boxes([callEl]).map(r => r.left - v.left)) - 8;
-    const places = [[below([race, tools, meter?.el])], [below([tools, meter?.el]), left, v.width - 8], [below([tools, meter?.el]), left, call]];
+    const places = [[below([race, ...tools.children, meter?.el])], [below([...tools.children, meter?.el]), left, v.width - 8], [below([...tools.children, meter?.el]), left, call]];
     const put = ([y, l, r]) => {
       bake.el.classList.toggle('beside', l !== undefined);
       Object.assign(bake.el.style, { top: `${Math.round(y)}px`, width: l === undefined ? '' : `${Math.round(Math.min(300, r - l))}px`,
@@ -400,9 +394,7 @@ export function rideScreen(app) {
   let drawn = '';
   function refresh() {
     pickWorld();
-    const big = store.get('big') === true;
-    el.classList.toggle('big', big);
-    bigBtn.setAttribute('aria-pressed', String(big));
+    el.classList.toggle('big', store.get('big') === true);
     // Zen on the road only: the coach's screen is no picture.
     el.classList.toggle('zen', zen && !boardOn);
     measure();
@@ -459,9 +451,9 @@ export function rideScreen(app) {
       }));
     } else fill(faces);
 
-    // Top right: the coach's screen for who leads, the messages, big numbers, the settings, zen.
+    // Top right: the coach's screen for who leads, the messages, the settings, zen.
     fill(tools, board && s.leads && !boardOn && btn(T('Coachscherm', 'Coach screen'), () => { boardOn = true; refresh(); board.update(); },
-      { ic: 'list', bare: true, cls: 'board-btn' }), !s.solo && btn(T('Berichten', 'Messages'), chatSheet, { ic: 'chat', bare: true }), bigBtn, gear, zenBtn);
+      { ic: 'list', bare: true, cls: 'board-btn' }), !s.solo && btn(T('Berichten', 'Messages'), chatSheet, { ic: 'chat', bare: true }), gear, zenBtn);
     const leads = s.leads;
     // The coach's bar, in a workout, has Stop at its end; without it, the row
     // below does. A ride without a workout has no targets to set.

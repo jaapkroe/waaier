@@ -36,7 +36,7 @@ const PATHS = {
   target: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', download: 'M12 4v11M8 11l4 4 4-4M5 20h14',
   ask: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.6 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.4M12 17v.1',
   chat: 'M4 5h16v11H10l-5 4v-4H4z', thumb: 'M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2l-2 6a2 2 0 0 1-2 2H7',
-  peak: 'M2 20L9 8l4 6 3-4 6 10z',
+  peak: 'M2 20L9 8l4 6 3-4 6 10z', lotus: 'M12 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.5 15.5L9 10h6l3.5 5.5M12 10v5M3 18.5c4-3.2 14-3.2 18 0-4 2.2-14 2.2-18 0z',
 };
 export function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -84,15 +84,15 @@ export function note(text, { ms = 3500, kind = '' } = {}) {
 
 // The message lies under the head of the screen or of the sheet on top,
 // never over it: the title, and on the bike the others' tiles, the race and
-// the buttons over the road; again when either changes under it. A head
-// that reaches past the middle of the screen it lies over, at the top. In
-// an open sheet it goes in the sheet: else the sheet hides it, and it is
-// not read out.
+// each button top right (their second row may hang below the tiles); again
+// when either changes under it. A head that reaches past the middle of the
+// screen it lies over, at the top. In an open sheet it goes in the sheet:
+// else the sheet hides it, and it is not read out.
 export function placeNote() {
   const el = document.getElementById('note');
   const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
   if (el.parentNode !== host) host.prepend(el);
-  const head = host === document.body ? [...document.querySelectorAll('#app h1, #app .faces, #app .race, #app .tools')] : [host.querySelector('.sheet-head')];
+  const head = host === document.body ? [...document.querySelectorAll('#app h1, #app .faces, #app .race, #app .tools > *')] : [host.querySelector('.sheet-head')];
   const end = Math.max(0, ...head.map(e => e?.getBoundingClientRect()).filter(r => r?.height && r.bottom > 0).map(r => r.bottom));
   el.style.top = end && end < innerHeight / 2 ? `${Math.round(end + 4)}px` : '';
 }

@@ -84,6 +84,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   };
   const see = screen => look(page, screen);
   const tap = (name, o = {}) => page.getByRole('button', { name, ...o }).first().click();
+  // Big numbers, on or off in the settings on the bike.
+  const big = async () => { await tap('Instellingen', { exact: true }); await page.getByRole('switch', { name: /^Grote cijfers/ }).click(); await page.keyboard.press('Escape'); };
   await see('home');
   // The signpost and what is under it, all on the screen: no scrolling to find them.
   if (await page.evaluate(() => [...document.querySelectorAll('.home button')].some(e => e.getBoundingClientRect().bottom > innerHeight + 1))) found.set('below the screen | home', [...(found.get('below the screen | home') || []), size]);
@@ -127,7 +129,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.getByRole('radio', { name: '3D' }).click(); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
   await tap(/^Niveau voor iedereen 100%: wat is dat/); await see('level'); await page.keyboard.press('Escape');
-  await tap('Grote cijfers'); await see('solo-training-big'); await tap('Grote cijfers');
+  await big(); await see('solo-training-big'); await big();
   await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');
   await tap('Jij: instellingen'); await see('ride-settings'); await page.keyboard.press('Escape');
   await tap('Stop', { exact: true }); await see('stop');
@@ -138,7 +140,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Alleen rijden/); await page.getByRole('radio', { name: 'Route rijden' }).click(); await tap('Finish: meer'); await tap('Rijmaatjes: meer'); await tap('Rijmaatjes: meer'); await see('solo-race');
   await tap('Start', { exact: true }); await page.locator('.race strong').waitFor({ timeout: 10000 }); await see('solo-race-ride');
   await tap('Alle 4'); await see('solo-race-all'); await tap('Minder', { exact: true });
-  await tap('Grote cijfers'); await see('solo-race-big'); await tap('Grote cijfers');
+  await big(); await see('solo-race-big'); await big();
   await tap('Zen', { exact: true }); await see('solo-race-zen'); await tap('Zen', { exact: true });
   await page.evaluate(async () => {
     const { app } = await import('/js/main.js');

@@ -259,12 +259,14 @@ try {
   assert.equal(await peek(s.page, '(app) => app.session.erg'), false);
   await erg.click();
   await until('ERG on', async () => (await erg.getAttribute('aria-pressed')) === 'true');
-  // Big numbers with Aa, kept for the next ride; in the settings too.
-  await s.page.getByRole('button', { name: 'Grote cijfers' }).click();
-  await until('big numbers', () => s.page.evaluate(() => document.querySelector('.ride').classList.contains('big')));
-  assert.equal(await s.page.evaluate(() => localStorage.getItem('waaier.big')), 'true');
+  // Big numbers in the settings, kept for the next ride: no button of their
+  // own over the picture.
+  assert.equal(await s.page.getByRole('button', { name: 'Grote cijfers' }).count(), 0);
   await s.page.getByRole('button', { name: 'Instellingen', exact: true }).click();
   const big = s.page.getByRole('switch', { name: /^Grote cijfers/ });
+  await big.click();
+  await until('big numbers', () => s.page.evaluate(() => document.querySelector('.ride').classList.contains('big')));
+  assert.equal(await s.page.evaluate(() => localStorage.getItem('waaier.big')), 'true');
   assert.equal(await big.getAttribute('aria-checked'), 'true');
   await big.click();
   await s.page.keyboard.press('Escape');
@@ -284,7 +286,7 @@ try {
   await sleep(1500);
   assert.deepEqual(await s.page.evaluate(() => window.avgs), [], 'no average of the rest in the interval');
   await until('my average of the interval', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
-  console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; the workout by 1%, explained on a tap; ERG and big numbers with a tap; on to the next interval without the average of the rest');
+  console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; the workout by 1%, explained on a tap; ERG with a tap, big numbers in the settings; on to the next interval without the average of the rest');
   // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time,
   // the clock. What W/kg and VAM are is said as they come.
   const tile = cls => s.page.locator(cls);

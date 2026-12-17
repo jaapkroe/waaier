@@ -419,23 +419,29 @@ a.btn { text-decoration: none; }
 /* Over a photo the 3D world waits, unseen, for where there is none. */
 .photos .world3d { visibility: hidden; }
 .world, .world3d { pointer-events: none; }
-/* Top right: the settings. */
-.tools { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 6px; }
-.alone .tools { top: calc(8px + var(--t)); }
+/* The top: the riders' tiles, and top right beside them the settings and
+   zen (in a group the messages, the coach's screen too), two rows high,
+   filled a column at a time. The row is as high as the tiles: beside one
+   row of them the second row of tools lies over the picture, as the tools
+   did before. Alone there are no tiles, and the row has no room of its
+   own: the tools lie over the picture, top right. */
+.top { grid-area: faces; z-index: 3; display: flex; align-items: flex-start; gap: 6px; min-width: 0; padding: calc(6px + var(--t)) 8px 0; }
+.alone .top { position: absolute; top: 0; right: 0; padding-top: calc(8px + var(--t)); }
+.tools { flex: none; height: 44px; margin-left: auto; display: grid; grid-template-rows: 44px 44px; grid-auto-flow: column; grid-auto-columns: 44px; gap: 6px; }
 .tools .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border-radius: 8px; background: var(--glass); box-shadow: none; }
 .tools .btn .icon { width: 24px; height: 24px; }
-/* Big numbers and zen, on or off: Aa and Zen, dark while on. */
-.tools :is(.big-btn, .zen-btn) { font-size: 19px; font-weight: 800; }
-.tools :is(.big-btn, .zen-btn)[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.tools .zen-btn .icon { width: 28px; height: 28px; }
+/* Zen, on: dark. */
+.tools .zen-btn[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 /* Zen: the picture with the riders, and its button; all else over it is
    gone, the notes too. The rows round the picture and the button's row
    keep their room (visibility), so the button stays where it was; what
    lies in the picture goes. The credit of the photos or the map stays, as
    their licences ask, at the foot of the picture: the view reaches to it. */
-.ride.zen > :not(.scene, .view), .ride.zen .tools > :not(.zen-btn), body:has(.ride.zen) > :is(.note, .shout) { visibility: hidden; }
-.ride.zen .view > :not(.tools, .by) { display: none; }
+.ride.zen > :not(.scene, .view, .top), .ride.zen .faces, .ride.zen .tools > :not(.zen-btn), body:has(.ride.zen) > :is(.note, .shout) { visibility: hidden; }
+.ride.zen .view > :not(.by) { display: none; }
 .ride.zen > .view { grid-row-end: -1; }
-/* The meter: top left, small, clear of big numbers and the settings. */
+/* The meter: top left, small, clear of the settings and zen. */
 .meter { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 118px); z-index: 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 44px; min-height: 44px; padding: 3px 7px; border: 0; border-radius: 6px; background: rgba(20, 48, 61, .72); color: #fff; font: 600 11px/14px Overpass, sans-serif; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
 .meter:empty::before { content: '…'; }
 .alone .meter { top: calc(8px + var(--t)); }
@@ -519,14 +525,6 @@ a.btn { text-decoration: none; }
    room for us all (the camera aims under it); all on a tap, as ever. */
 .ride.wide.low .race:not(:has(.all[aria-expanded=true])) { flex-direction: row; align-items: center; gap: 8px; max-width: min(72%, 440px); }
 .ride.wide.low .race:not(:has(.all[aria-expanded=true])) .list > :not(:first-child) { display: none; }
-/* More tools top right (zen; in a group the messages, the coach's screen):
-   the meter makes room, and on a narrow screen the race box goes under them. */
-.view:has(.tools > :nth-child(3)) .meter { max-width: calc(100% - 168px); }
-.view:has(.tools > :nth-child(4)) .meter { max-width: calc(100% - 218px); }
-@container view (max-width: 370px) { .view:has(.tools > :nth-child(3)) .race { top: 60px; } }
-@container view (max-width: 420px) { .view:has(.tools > :nth-child(4)) .race { top: 60px; } }
-.view:has(.tools > :nth-child(5)) .meter { max-width: calc(100% - 268px); }
-@container view (max-width: 470px) { .view:has(.tools > :nth-child(5)) .race { top: 60px; } }
 /* At the front: the wind is yours. */
 .shelter.lead { background: var(--lead); color: var(--on-lead); }
 /* While the 3D world is built: a bar, how far, and what is being done. */
@@ -552,7 +550,7 @@ a.btn { text-decoration: none; }
 
 /* The riders: small, side by side; more than fit go on a row below, so
    none is out of sight (sideways, on a tablet, on a laptop). */
-.faces { grid-area: faces; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; padding: calc(6px + var(--t)) 8px 0; overflow-x: auto; scrollbar-width: none; }
+.faces { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .faces:empty { display: none; }
 /* A tile is as wide as its numbers, which are never cut off; a long name
    is (with …). */
@@ -579,7 +577,8 @@ a.btn { text-decoration: none; }
 /* Many on a narrow screen: each upright, the picture over the name and the
    share; side by side, and on a tall phone in rows of four. */
 @media (max-width: 520px) {
-  .many .faces { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); gap: 5px; padding-inline: 6px; }
+  .many .top { padding-inline: 6px; }
+  .many .faces { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); gap: 5px; }
   .many .tile { flex-direction: column; justify-content: center; height: auto; min-width: 0; max-width: none; gap: 2px; padding: 4px 2px 3px; border-radius: 12px; }
   .many .shot { width: 40px; height: 40px; }
   .many .cap { width: 100%; text-align: center; }
@@ -600,7 +599,7 @@ a.btn { text-decoration: none; }
   .many .cap b span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .many .idle { display: none; } /* the tile is pale, and its label says who */
 }
-@media (max-width: 360px) { .tile { gap: 4px; } .faces { gap: 4px; padding-inline: 6px; } }
+@media (max-width: 360px) { .tile { gap: 4px; } .faces { gap: 4px; } .top { padding-inline: 6px; } }
 /* Wider, with the height for it, the picture larger; a phone sideways
    keeps its height for the road: a tap on a tile shows the picture large. */
 @media (min-width: 521px) and (min-height: 501px) { .tile { height: 50px; padding-left: 3px; } }
@@ -735,7 +734,7 @@ button.metric { min-height: 44px; }
   .metrics { gap: 4px 8px; }
   .metric { margin: -4px; padding: 2px 2px 0; min-width: 44px; }
   .metric span { font-size: 13px; white-space: normal; line-height: 1.15; }
-  .faces { padding-top: calc(4px + var(--t)); }
+  .top { padding-top: calc(4px + var(--t)); }
   .graph-box .graph { height: 28px; }
   .step strong { font-size: 22px; }
   .step span, .step .mode, .then { font-size: 15px; }
@@ -793,7 +792,7 @@ button.metric { min-height: 44px; }
    enough to read from the bike; the plan and the coach's buttons stay. */
 .cboard { display: none; }
 .ride.boarded { grid-template: "board" minmax(0, 1fr) "plan" auto "controls" auto / minmax(0, 1fr); }
-.ride.boarded > .view, .ride.boarded > .faces, .ride.boarded > .dash { display: none; }
+.ride.boarded > .view, .ride.boarded > .top, .ride.boarded > .dash { display: none; }
 .ride.boarded > .cboard { grid-area: board; z-index: 2; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; padding: calc(8px + var(--t)) 10px 8px; background: var(--sky); }
 .cb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .cb-acts { display: flex; gap: 6px; flex-wrap: wrap; }

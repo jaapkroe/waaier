@@ -62,9 +62,9 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       T('Voor een trainer met één tandwiel (zoals een Zwift Cog), of om op het scherm te schakelen. De versnellingen van je fiets werken altijd.',
         'For a trainer with one cog (such as a Zwift Cog), or to shift on the screen. Your bike’s own gears always work.'), store.get('gears') === true,
       v => { store.set('gears', v); if (!v && app.session) app.session.gear = 0; draw(); app.refresh(); });
-    // Big numbers on the bike, for eyes that want them; on the way with Aa too.
-    const bigs = toggle(T('Grote cijfers', 'Big numbers'), T('Vermogen, hartslag, snelheid en tijd groter, met minder beeld. Onderweg ook met Aa, rechtsboven.',
-      'Power, heart rate, speed and time larger, with less picture. On the way also with Aa, top right.'), store.get('big') === true,
+    // Big numbers on the bike, for eyes that want them.
+    const bigs = toggle(T('Grote cijfers', 'Big numbers'), T('Vermogen, hartslag, snelheid en tijd groter, met minder beeld.',
+      'Power, heart rate, speed and time larger, with less picture.'), store.get('big') === true,
       v => { store.set('big', v); draw(); app.refresh(); });
     // The FTP, one number. Until it is set, a guess from the level and the
     // weight, said so, and it follows the weight. Set, the hint says so too.
