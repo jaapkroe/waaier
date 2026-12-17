@@ -11,6 +11,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 | `bake.py` | what lies round a route, from Overture Maps, ESA WorldCover and Terrarium heights → `data/<id>/` |
 | `bake_test.py` | its tests: what lies near a route, building parts, roofs |
 | `pack.py` | `data/<id>/` → `web/worlds/<id>.bin`, the world the app loads ([the format](../docs/world3d.md)) |
+| `bake.mjs` | `bake.py` and `pack.py` in one, in JavaScript: a prototype (below) |
 
 ## Making a route and its world
 
@@ -82,6 +83,21 @@ church's tower, the Golden Gate's pylons), it keeps those parts (all of a
 building kept, however far they reach: `parts_of`), and the building only
 where they cover half of it or less (`with_parts`). A roof
 the map does not give is left empty (`''`), for the app to choose.
+
+## Baking in JavaScript (a prototype)
+
+`bake.mjs` bakes a world with `web/js/engine/bake.js`, the code a phone
+would bake with ([3D world](../docs/world3d.md), "Baking on the device"):
+
+    node routes/bake.mjs nijmegen --out /tmp/nijmegen.bin       # bake.py's and pack.py's settings
+    node routes/bake.mjs ride.gpx                               # → ride.bin, bake.js's defaults
+    node routes/bake.mjs ride.gpx --server http://localhost:8111   # through a Waaier server
+
+It needs Node only. Without `--server` it reads Overture from S3: once,
+the last 64 KB of each of the types' files, where GeoParquet gives the
+box of the file, kept in `ROUTES_DATA/overture/`; then only the footers of
+the files round the route. Without `--out` one of our routes goes to
+`web/worlds/`. `bake.py` and `pack.py` stay what makes the app's worlds.
 
 Data: Overture Maps Foundation, release 2026-11-18 (© OpenStreetMap
 contributors, ODbL; ESA WorldCover, CC BY 4.0). Heights: Terrarium tiles

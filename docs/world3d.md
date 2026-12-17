@@ -104,8 +104,9 @@ each frame only says where the camera is.
     route.py  Overture's roads → routes/<id>.gpx, for a route over them
     bake.py   OpenStreetMap (Overture), ESA WorldCover, Terrarium heights → data/<id>/
     pack.py   data/<id>/ → web/worlds/<id>.bin (0.8 MB for the Alpe)
+    bake.mjs  bake.py and pack.py in one, in JavaScript (a prototype, below)
 
-All three are in `routes/` ([how](../routes/README.md)).
+All are in `routes/` ([how](../routes/README.md)).
 
 `<id>.bin` is gzip with the following inside:
 
@@ -174,6 +175,52 @@ top of each file says what it reads.
 
 Their tests read small files made by `test/data/make.py` and
 `test/zstd.py`.
+
+### Baking on the device
+
+A prototype: `web/js/engine/bake.js` does what `bake.py` and `pack.py` do,
+in plain JavaScript without a DOM, so that the same code bakes a world in a
+worker on a phone and under Node (`routes/bake.mjs`). It gives the world as
+`pack.py` writes it, for `scenery.js` as it is. Overture comes as the
+server's plans and bytes (or, under Node, straight from S3), the heights as
+Terrarium PNGs, which `png.js` decodes with the platform's own inflate.
+`bake.py` and `pack.py` still make the worlds of the app's own routes.
+
+To ask little of a phone it reads each type once, a row group at a time
+with the next one fetched meanwhile, four requests at most at once. Of each
+row it reads the box first; the other columns only of rows in the route's
+box, and a page of a column none of whose rows is in it is not even
+decompressed (`readRows`'s `where`). It keeps only what the world keeps,
+and the grids as bytes and 32-bit floats.
+
+It does as `bake.py`, with `geom.js` for what shapely and Pillow do there:
+a polygon is filled pixel for pixel as Pillow fills it, an outline
+simplified as GEOS simplifies it, a house's rectangle the least one round
+it. Where it differs:
+
+- `bake.py` clips each polygon to the world's box first, in degrees. GEOS
+  then gives a hole that touches the outer ring, or crosses the box's
+  edge, as part of the outer ring, and Pillow fills its edge, which as a
+  hole stays unfilled: Nijmegen has 204 of its 755,505 cells of land
+  otherwise, the Alpe 236 of 3.2 million.
+- Where two rectangles round a house have the same area, which one GEOS
+  takes depends on its rounding: of Nijmegen's 7021 houses 31 stand
+  elsewhere, all but two by less than 0.5 m.
+- Whether building parts cover more than half a building is counted on a
+  grid of points over it, not measured as an area.
+- A place as near to two buildings (inside both) goes to the one read
+  first; shapely's tree may give it to the other (one café at Kitzbüheler
+  Horn).
+- In a coarse world, how far a sample lies from the route is measured;
+  `pack.py` draws the route as a thick line: of Kitzbüheler Horn's
+  348,195 heights 2223 differ, all within 20 m of where a coarser band
+  begins.
+
+For a route of one's own `defaults` in `bake.js` chooses the settings, and
+the country and region come from the map: the country of Overture's
+division points nearest the route, the region from `styleOf` in
+`looks.js`. A route whose world would be more than 4 million cells of 5 m
+(10 by 10 km) is not baked.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
