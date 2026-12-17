@@ -14,13 +14,14 @@ const { chromium } = (() => { for (const p of ['playwright', '/opt/node22/lib/no
 export const PORT = Number(process.env.WAAIER_UI_PORT) || 18111;
 export const URL = `http://localhost:${PORT}/`;
 
-// env: more settings for the server, as in waaier.env. The map's tiles only
-// from a tile host of the check's own (tileHost), kept in a folder of this
-// run alone: the server reaches no other host.
-export async function serve(env = {}) {
+// env: more settings for the server, as in waaier.env; flags: its flags, as
+// -games DIR. The map's tiles only from a tile host of the check's own
+// (tileHost), kept in a folder of this run alone: the server reaches no
+// other host.
+export async function serve(env = {}, flags = []) {
   const dir = env.TILE_URL && mkdtempSync(join(tmpdir(), 'waaier-tiles-'));
   const tiles = env.TILE_URL ? { TILES: 'on', TILE_DIR: dir } : { TILES: 'off' };
-  const s = spawn('go', ['run', './server', '-addr', `127.0.0.1:${PORT}`, '-web', 'web'], { stdio: 'inherit', detached: true, env: { ...process.env, ...tiles, ...env } });
+  const s = spawn('go', ['run', './server', '-addr', `127.0.0.1:${PORT}`, '-web', 'web', ...flags], { stdio: 'inherit', detached: true, env: { ...process.env, ...tiles, ...env } });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(URL + 'api/health')).ok) break; } catch { await new Promise(r => setTimeout(r, 300)); } }
   return () => { try { process.kill(-s.pid); } catch { /* gone */ } if (dir) rmSync(dir, { recursive: true, force: true }); };
 }

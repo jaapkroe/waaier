@@ -3,9 +3,9 @@
 # drop-in, ~/.config/containers/systemd/waaier.container.d/*.conf (README).
 # Rooms live in memory: a restart ends the rides in progress. The game log of
 # the rides of groups goes to the named volume waaier-games, owned by the
-# server's user (:U), which jannie's admin reads (docs/server.md, "Game log"):
-# each rider's name, address and browser and how far they rode, kept twelve
-# months. To keep nothing of the sort, a drop-in with `Exec=-games ""`.
+# server's user (:U) (docs/server.md, "Game log"): each rider's name,
+# address and browser and how far they rode, kept twelve months. To keep
+# nothing of the sort, a drop-in with `Exec=-games ""`.
 # The map's tiles go to the volume waaier-tiles, mounted at /cache: of where
 # riders rode, not who; four weeks each, 256 MB at most (TILE_CACHE_MB). So
 # do the 3D worlds the server bakes of riders' own routes, not who asked

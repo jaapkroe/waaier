@@ -56,9 +56,8 @@ User-Agent), het plan in het kort (rit of training, route, de naam van de
 training) en hoeveel meter je reed. Wie alleen meekijkt of coacht zonder
 fiets en een tweede scherm staan er niet in, een rit alleen ook niet. Het
 blijft twaalf maanden en gaat dan weg. [Naam] gebruikt het voor [een
-overzicht van de ritten en om misbruik te zien], in [jannie's beheer]. In
-de hulp van de app, onder Wat gaat waarheen, staat of deze server het
-bijhoudt.
+overzicht van de ritten en om misbruik te zien]. In de hulp van de app,
+onder Wat gaat waarheen, staat of deze server het bijhoudt.
 
 **Na de rit** stuurt je telefoon de groep een paar getallen van je rit: tijd,
 afstand, je vermogen als deel van je FTP, hartslag, tijd op doel en de tijd
@@ -198,8 +197,8 @@ User-Agent), the plan in short (a ride or a workout, the route, the
 workout's name) and how many metres you rode. Who only watches or coaches
 without a bike and a second screen are not in it, nor is a ride alone. It
 stays twelve months and then goes. [Name] uses it for [an overview of the
-rides and to see abuse], in [jannie's admin]. The app's help, under What
-goes where, says whether this server keeps one.
+rides and to see abuse]. The app's help, under What goes where, says
+whether this server keeps one.
 
 **After the ride** your phone sends the group a few numbers of your ride:
 time, distance, your power as a share of your FTP, heart rate, time on

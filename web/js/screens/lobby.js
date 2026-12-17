@@ -638,7 +638,7 @@ export function lobby(app) {
             v => watchMe(app, r, v), ask('watch'))),
           !sensors.ready && !mine?.watch && h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp' }),
             h('span', { class: 'grow' }, h('b', {}, T('Trainer verbinden', 'Connect your trainer')),
-            h('small', {}, leads(r) && !r.follows ? T('Zonder trainer coach je vanaf de kant: bij de start fiets je niet mee, je ziet ieders getallen.',
+            h('small', {}, leads(r) && !r.follows && !sensors.paired ? T('Zonder trainer coach je vanaf de kant: bij de start fiets je niet mee, je ziet ieders getallen.',
               'Without a trainer you coach from the side: at the start you do not ride, you see everyone’s numbers.')
               : T('Alleen coachen of kijken kan ook zonder', 'Not needed to coach or watch')))))),
       h('footer', { class: 'lobby-go' }, riding ? btn(T('Aansluiten bij de rit', 'Join the ride'), () => app.start(false, r.plan, road), { cls: 'go wide big' })

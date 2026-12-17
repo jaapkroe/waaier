@@ -4,9 +4,9 @@
 #   docker compose -f deploy/compose.yaml up -d --build
 # Rooms live in memory: a restart ends the rides in progress. No game log
 # here (docs/server.md, "Game log"): of the rides the server keeps nothing
-# on disk; the podman unit has one, for jannie's admin. The map's tiles go
-# to the volume tiles: of where riders rode, not who; four weeks each; and
-# the 3D worlds baked of riders' own routes, not who asked (docs/server.md).
+# on disk; the podman unit has one. The map's tiles go to the volume tiles:
+# of where riders rode, not who; four weeks each; and the 3D worlds baked of
+# riders' own routes, not who asked (docs/server.md).
 services:
   waaier:
     # Built from this checkout. Once a v tag has put the image on ghcr.io and
