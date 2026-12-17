@@ -15,8 +15,8 @@
 //     the country from Overture's divisions, the style from looks.js.
 //     A piece of a longer route also has origin, [lat0, lon0], the frame of
 //     all its pieces (the route's first point), and piece, { from, to, at },
-//     which its header keeps: the metres along the route it covers, and the
-//     number of its first point in the route (own's first).
+//     which its header keeps, with the margin: the metres along the route it
+//     covers, and the number of its first point in the route (own's first).
 //   sources: plan(type, box) → a Promise of the plan of GET
 //     /api/overture/plan (docs/server.md) of one of Overture's types (THEMES)
 //     for box ([w, s, e, n], degrees); bytes(file, start, length) → a
@@ -49,6 +49,7 @@ const HOUSES = 450; // m from the route: buildings (a route's `houses` in a dens
 const THINGS = 300; // m: street furniture, fences, hedges, ditches, places
 const TALL = 1500; // m: what is seen from afar
 const LANDS = 25000; // m: how far from the box a place still says which country it is
+const FAR_GROUND = { n: 250, cell: 200 }; // the far ground: samples to a side, m apart (50 km)
 const ROADS = 600; // m: other roads and railways
 // At most so many of each in a world, the nearest the route kept: houses
 // (the buildings within `houses` m, before those of no house are left
@@ -341,10 +342,11 @@ export async function bake(route, options, sources, progress = () => {}) {
   let far = null;
   if (o.far) {
     tell('far');
-    const R = 25000, F = 250, step = (2 * R) / (F - 1), cx = (lo(xs) + hi(xs)) / 2, cy = (lo(ys) + hi(ys)) / 2;
-    const fx = Float64Array.from({ length: F }, (_, i) => (i === F - 1 ? R : -R + i * step) + cx);
-    const fy = Float64Array.from({ length: F }, (_, j) => (j === F - 1 ? -R : R - j * step) + cy);
-    far = { x0: fx[0], y1: fy[0], cell: fx[1] - fx[0], w: F, h: F,
+    // Round the middle of the route (of a piece, of its stretch), on the frame's lattice of its cell:
+    // so where the far grounds of two pieces overlap, their samples and heights are the same.
+    const F = FAR_GROUND.n, c = FAR_GROUND.cell, i0 = Math.round((lo(xs) + hi(xs)) / 2 / c) - F / 2, j0 = Math.round((lo(ys) + hi(ys)) / 2 / c) + F / 2;
+    const fx = Float64Array.from({ length: F }, (_, i) => (i0 + i) * c), fy = Float64Array.from({ length: F }, (_, j) => (j0 - j) * c);
+    far = { x0: fx[0], y1: fy[0], cell: c, w: F, h: F,
       data: await heights(Float64Array.from(fy, y => lat0 + y / M), Float64Array.from(fx, x => lon0 + x / kx), 10, dem, queue) };
   }
   tell('pack');
@@ -354,7 +356,7 @@ export async function bake(route, options, sources, progress = () => {}) {
     top = Math.max(top, grid[r * W + c]);
   }
   const world = { id: o.id ?? '', lat0, lon0, land, style: o.style ?? styleOf(land, top), fog: o.fog ?? (o.far ? 9000 : 3500), signs: o.signs ?? (o.far ? 'km' : ''),
-    x0, y1, W, H, dem: grid, cls, far, coarse: o.coarse, line, piece: o.piece ?? null, dropped,
+    x0, y1, W, H, dem: grid, cls, far, coarse: o.coarse, line, piece: o.piece ? { ...o.piece, margin: o.margin } : null, dropped,
     houses, trees: trees.list(), roads, own, parts, pois, points: points.list(), lines: lines.list(), streams: streams.list(), rails, towns };
   return gzip(pack(world));
 }

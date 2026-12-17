@@ -199,12 +199,15 @@ its margin, never one box round the whole route. All pieces have one
 frame, the route's first point (`lat0`, `lon0`), so that each lies where
 the road and the others lie, and the edges of its grids on the 160 m of the
 app's tiles (*Tiles* below), so that where two meet their samples, coarse
-bands and tiles are the same, and so is their ground. Its header also has `piece: {from, to, at}`:
-the metres along the route it covers, and the number of its first point in
-the route (its `own` begins there). The settings (`defaults`) are of the
-whole route; the country and region of each piece are of the land under
-it. Where two pieces meet, both have the ground and what stands near the
-road there.
+bands and tiles are the same, and so is their ground. Its far ground
+(where the route has one) is 25 km round its own stretch, its samples on a
+lattice of 200 m of the frame: where two pieces' far grounds overlap, they
+are the same. Its header also has `piece: {from, to, at, margin}`: the
+metres along the route it covers, the number of its first point in the
+route (its `own` begins there), and its margin. The settings (`defaults`)
+are of the whole route; the country and region of each piece are of the
+land under it. Where two pieces meet, both have the ground and what stands
+near the road there.
 
 **Bounded memory.** What a bake holds does not grow with the route's
 length, nor with how much the map has:
@@ -313,6 +316,20 @@ ridden twice is drawn once; its `own` (the route's own road at each point)
 begins at its start. Kwaremont's world (322,000 triangles, 0.6 s) built as
 two halves of it takes 0.8 s a half, as each still works through the whole
 world's grids; the ground on the line between them is 0.2% more.
+
+**The far ground of pieces.** Where a route has far ground, a piece draws
+its near ground out to its margin from the route (and as above only its
+own), and its far ground all round, 25 km. The ride draws the far ground
+of the piece under the rider alone (`world3d.js`): so the mountains beyond
+the pieces it holds stay in sight, as in a world of one piece. It lies 25 m
+lower under the near ground of the pieces drawn with it, the one before and
+the one after (`build`'s `held`), but for the last 100 m of it, as a world
+of one piece has it under all its near grid; elsewhere at its own height.
+Into the next piece the far ground is that piece's: where the two overlap
+the same, but lower under the piece after it (a dent until that is built)
+and no longer under the one let go. The Ventoux in four pieces: from
+Bédoin its top shows as in its own world; each piece drew only the far
+ground nearest its own stretch before, and from there no top was drawn.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 

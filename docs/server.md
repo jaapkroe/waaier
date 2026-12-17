@@ -419,8 +419,9 @@ so that its memory does not grow with the route's length.
 - `GET /api/worlds/{key}/{i}.bin`: piece `i`, gzip as `web/worlds/<id>.bin`;
   the browser may keep it a year, as it never changes. Each piece is a
   world of its own, all in the frame of the route's first point; its header
-  says `piece: {from, to, at}`, `at` the number of its first point in the
-  route as posted, where its `own` begins.
+  says `piece: {from, to, at, margin}`, `at` the number of its first point
+  in the route as posted, where its `own` begins, and `margin` how far round
+  its stretch its grids reach.
 - One bake at a time (`BAKE_JOBS`), eight waiting at most, then a 503 with
   `Retry-After`. An address (an IPv6 /64) may start three bakes, then one
   more each 20 minutes, an IPv6 /56 twice that; then a 429. Asking for a

@@ -94,3 +94,27 @@ test('a route on an empty map bakes to a world of flat grass', async () => {
   assert.deepEqual(steps.slice(0, 2), ['land', 'land_cover']);
   assert.deepEqual(steps.slice(-2), ['heights', 'pack']);
 });
+
+// The pieces of a long route each have their own box, but on lattices of
+// the route's frame: the near ground's edges on the 160 m of the app's tiles,
+// the far ground's samples every 200 m. Where two pieces' grids overlap,
+// their samples, tiles and far ground lie at the same places.
+test('the pieces of a route share the lattices of their grids', async () => {
+  const lat = Array.from({ length: 120 }, (_, i) => 51.9 + i * 9e-5), lon = lat.map((_, i) => 5.8 + i * 4e-5);
+  const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] }, flat = rgb(256, 256, () => terrarium(12.5), [0]);
+  const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem: async () => flat };
+  const piece = async (a, b) => {
+    const options = { margin: 100, zoom: 15, far: true, land: 'NL', origin: [lat[0], lon[0]], piece: { from: a * 10, to: b * 10, at: a } };
+    const z = gunzipSync(Buffer.from(await bake({ lat: lat.slice(a, b), lon: lon.slice(a, b) }, options, sources)));
+    return S.decode(z.buffer.slice(z.byteOffset, z.byteOffset + z.length));
+  };
+  const [p, q] = await Promise.all([piece(0, 61), piece(60, 120)]);
+  const on = (v, m) => ((v % m) + m) % m === 0;
+  for (const w of [p, q]) {
+    assert.ok(on(w.near.x0, 160) && on(w.near.y1, 160), `the near ground from ${w.near.x0}, ${w.near.y1}`);
+    assert.equal(w.far.cell, 200);
+    assert.ok(on(w.far.x(0), 200) && on(w.far.y(0), 200), `the far ground's first sample at ${w.far.x(0)}, ${w.far.y(0)}`);
+    assert.equal(w.piece.margin, 100, 'its margin in its header');
+  }
+  assert.notEqual(p.near.y1, q.near.y1, 'each its own box');
+});
