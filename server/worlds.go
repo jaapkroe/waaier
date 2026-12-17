@@ -559,9 +559,11 @@ func (w *worlds) bake(j *bakeJob) error {
 		if json.Unmarshal(lines.Bytes(), &p) != nil {
 			continue
 		}
-		w.mu.Lock()
-		j.piece, j.pieces = p.Piece, p.Pieces
-		w.mu.Unlock()
+		if p.Piece > 0 {
+			w.mu.Lock()
+			j.piece, j.pieces = p.Piece, p.Pieces
+			w.mu.Unlock()
+		}
 		finished = finished || p.Done
 	}
 	err = cmd.Wait()
