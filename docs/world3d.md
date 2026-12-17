@@ -165,7 +165,7 @@ shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
 
 ### Overture on the device
 
-Two readers in `web/js/engine/` read Overture Maps as `bake.py` reads it,
+Three readers in `web/js/engine/` read Overture Maps as `bake.py` reads it,
 in plain JavaScript, so that a world could one day be baked on the rider's
 own device. The app does not use them yet.
 
@@ -182,8 +182,11 @@ version 1, PLAIN and dictionary encoding, compressed with Zstandard.
 frame a compressor writes without a dictionary, its content checksum
 checked where it has one.
 
-Their tests read a small file made with pyarrow (`test/data/make.py`) and
-frames made by `test/zstd.py`.
+`wkb.js` turns a geometry's bytes into GeoJSON's types and nesting, each
+point, line or ring one `Float64Array` of its coordinates.
+
+Their tests read small files made with pyarrow and shapely
+(`test/data/make.py`) and frames made by `test/zstd.py`.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 

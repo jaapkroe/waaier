@@ -1,11 +1,13 @@
-# The fixtures of test/parquet.test.mjs, from made-up data with a fixed
-# seed: a small Parquet file with the kinds of columns Overture Maps has,
-# without compression (its first row group also with ZSTD, as Overture's
-# files are), and the rows and statistics pyarrow reads from it.
+# The fixtures of test/parquet.test.mjs and test/wkb.test.mjs, from made-up
+# data with a fixed seed: a small Parquet file with the kinds of columns
+# Overture Maps has, without compression (its first row group also with
+# ZSTD, as Overture's files are), and the rows and statistics pyarrow reads
+# from it; and WKB of every geometry type, with the coordinates shapely
+# reads.
 #
 #   python3 -m venv /tmp/v && /tmp/v/bin/pip install pyarrow shapely
 #   /tmp/v/bin/python test/data/make.py
-import base64, json, random, pathlib
+import base64, json, math, random, pathlib
 import pyarrow as pa, pyarrow.parquet as pq, shapely
 
 HERE = pathlib.Path(__file__).parent
@@ -128,3 +130,51 @@ for g in range(m.num_row_groups):
     groups.append({'rows': plain(f.read_row_group(g).to_pylist()), 'stats': stats})
 json.dump({'numRows': m.num_rows, 'createdBy': m.created_by, 'leaves': leaves, 'groups': groups},
           open(HERE / 'overture.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+
+# WKB: each geometry in ISO WKB, little and big endian, and in EWKB with
+# its SRID.
+SHAPES = [
+    'POINT (1 2)', 'POINT Z (1 2 3)', 'POINT M (1 2 4)', 'POINT ZM (1 2 3 4)', 'POINT EMPTY',
+    'LINESTRING (0 0, 1 1, 2 0.5)', 'LINESTRING Z (0 0 1, 1 1 2)', 'LINESTRING EMPTY',
+    'POLYGON ((0 0, 4 0, 4 4, 0 4, 0 0), (1 1, 2 1, 2 2, 1 1))', 'POLYGON Z ((0 0 5, 1 0 5, 1 1 6, 0 0 5))', 'POLYGON EMPTY',
+    'MULTIPOINT ((0 0), (1 2), (-3 4.5))', 'MULTIPOINT ZM ((0 0 1 2), (1 2 3 4))',
+    'MULTILINESTRING ((0 0, 1 1), (2 2, 3 3, 4 2))',
+    'MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)), ((5 5, 9 5, 9 9, 5 9, 5 5), (6 6, 7 6, 7 7, 6 6)))',
+    'GEOMETRYCOLLECTION (POINT (1 2), LINESTRING (0 0, 1 1), POLYGON ((0 0, 1 0, 1 1, 0 0)))',
+    'GEOMETRYCOLLECTION (MULTIPOINT ((0 0), (1 1)), GEOMETRYCOLLECTION (POINT (5 6)))',
+    'GEOMETRYCOLLECTION Z (POINT Z (1 2 3), LINESTRING Z (0 0 0, 1 1 1))',
+]
+pts = [(round(math.cos(a / 12 * math.tau) * (1 + rng.random()), 6), round(math.sin(a / 12 * math.tau) * (1 + rng.random()), 6)) for a in range(12)]
+SHAPES.append(shapely.Polygon(pts + pts[:1]).wkt)
+
+
+def expect(g, z, m):
+    """GeoJSON's nesting, each line, ring or point flat: x y (z) (m)."""
+    def flat(x):
+        return shapely.get_coordinates(x, include_z=z, include_m=m).ravel().tolist()
+    t = g.geom_type
+    if t == 'Point':
+        return [None] * (2 + z + m) if g.is_empty else flat(g)
+    if t in ('LineString', 'MultiPoint'):
+        return flat(g)
+    if t == 'Polygon':
+        return [] if g.is_empty else [flat(g.exterior)] + [flat(r) for r in g.interiors]
+    if t == 'MultiLineString':
+        return [flat(x) for x in g.geoms]
+    if t == 'MultiPolygon':
+        return [expect(x, z, m) for x in g.geoms]
+    return [{'type': x.geom_type, 'coords': expect(x, z, m)} if x.geom_type != 'GeometryCollection'
+            else {'type': x.geom_type, 'geometries': expect(x, z, m)} for x in g.geoms]
+
+
+cases = []
+for wkt in SHAPES:
+    g = shapely.from_wkt(wkt)
+    z, m = bool(g.has_z), bool(g.has_m)
+    key = 'geometries' if g.geom_type == 'GeometryCollection' else 'coords'
+    cases.append({'wkt': wkt[:60], 'type': g.geom_type, 'dims': 'xy' + 'z' * z + 'm' * m, key: expect(g, z, m), 'wkb': {
+        k: base64.b64encode(b).decode() for k, b in (('iso', shapely.to_wkb(g, flavor='iso')),
+                                                     ('big-endian', shapely.to_wkb(g, flavor='iso', byte_order=0)),
+                                                     ('ewkb', shapely.to_wkb(shapely.set_srid(g, 4326), include_srid=True)))
+    }})
+json.dump(cases, open(HERE / 'wkb.json', 'w'), separators=(',', ':'))
