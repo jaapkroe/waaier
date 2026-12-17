@@ -165,12 +165,25 @@ shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
 
 ### Overture on the device
 
-Overture's Parquet files are compressed with Zstandard, which no browser
-decompresses. `web/js/engine/zstd.js` does (RFC 8878): every frame a
-compressor writes without a dictionary, its content checksum checked where
-it has one. It is a first step towards baking a world on the rider's own
-device; the app does not use it yet. Its test frames are made by
-`test/zstd.py`.
+Two readers in `web/js/engine/` read Overture Maps as `bake.py` reads it,
+in plain JavaScript, so that a world could one day be baked on the rider's
+own device. The app does not use them yet.
+
+`parquet.js` reads a Parquet file through a function that gives it byte
+ranges. From the footer it has the schema and, of each row group, where
+each column lies and its statistics; `groupsInBox` picks the row groups
+whose `bbox` statistics meet a box, as `bake.py` filters the rows. Then it
+fetches only the columns asked for of those row groups and gives their
+rows one by one, as pyarrow's `to_pylist` does (a map as a list of
+`[key, value]`). It reads what Overture's files have: data pages of
+version 1, PLAIN and dictionary encoding, compressed with Zstandard.
+
+`zstd.js` decompresses Zstandard (RFC 8878), which no browser does: every
+frame a compressor writes without a dictionary, its content checksum
+checked where it has one.
+
+Their tests read a small file made with pyarrow (`test/data/make.py`) and
+frames made by `test/zstd.py`.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
