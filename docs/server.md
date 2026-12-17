@@ -386,9 +386,11 @@ route, as a group does, gets the same world; the browser asks only its own
 server. A bake is `routes/bake.mjs` under Node with the code of
 `web/js/engine/` ([3D world](world3d.md), "A route of one's own"), a process
 of its own: the server gives it the route on its stdin, reads how far it is
-on its stdout (a line of JSON as each stage begins) and why it failed on its
-stderr. It bakes in pieces of some 5 km of the route, one after the other,
-so that its memory does not grow with the route's length.
+on its stdout (a line of JSON with the pieces it will bake, as each stage
+begins, and as each piece is written) and why it failed on its stderr. It
+bakes in pieces of some 5 km of the route, one after the other from the
+route's start, so that its memory does not grow with the route's length;
+each piece can be had once it is baked.
 
 - `POST /api/worlds` with `{"name": "…", "points": [[lat, lon, ele?], …]}`:
   2 to 40,000 points, 400 km of route at most, else a 400 (the name is not
@@ -410,13 +412,15 @@ so that its memory does not grow with the route's length.
   `pieces`, `error` why it failed (said for an hour; posting it again bakes
   it again). Done, `stats` has its numbers: seconds in all and of CPU, MB
   fetched from S3, parts and MB that came from those kept (below), the most
-  memory the process had, the size of all pieces and of the largest; and
-  `index` its pieces, by the metres along the route each covers (from point
-  to point, as `meters` in `route.js`) and the number of its first point in
-  the route as posted (`at`). A key it does not know is a 404,
-  also that of a bake queued or under way when the server stopped: post it
-  again.
-- `GET /api/worlds/{key}/{i}.bin`: piece `i`, gzip as `web/worlds/<id>.bin`;
+  memory the process had, the size of all pieces and of the largest. `index`
+  has its pieces, by the metres along the route each covers (from point to
+  point, as `meters` in `route.js`) and the number of its first point in the
+  route as posted (`at`): done, all with their `file`; while it bakes, all
+  it will bake, those baked so far with their `file`. A key it does not
+  know is a 404, also that of a bake queued or under way when the server
+  stopped: post it again.
+- `GET /api/worlds/{key}/{i}.bin`: piece `i`, gzip as `web/worlds/<id>.bin`,
+  once it is baked, also while the rest is being baked;
   the browser may keep it a year, as it never changes. Each piece is a
   world of its own, all in the frame of the route's first point; its header
   says `piece: {from, to, at}`, `at` the number of its first point in the
@@ -429,8 +433,8 @@ so that its memory does not grow with the route's length.
   quarters of that (`--max-old-space-size`), and the server reads the
   process's memory twice a second (Linux's `/proc`) and kills it past
   `BAKE_MB`; and `BAKE_SECS` seconds (1800). It is built in
-  `<key>.part`, renamed when whole: one that fails or is killed leaves
-  nothing. The process gets the route, a token and what it needs of the
+  `<key>.part`, renamed when whole (the pieces baked so far are served from
+  there meanwhile): one that fails or is killed leaves nothing. The process gets the route, a token and what it needs of the
   server's environment (`PATH`, `HOME`, a proxy), none of its keys.
 - It fetches Overture's bytes from S3 itself, 16 requests at once, a range
   of more than 1 MiB in parts, and keeps 1 GB of those parts at most in

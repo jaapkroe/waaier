@@ -30,8 +30,8 @@ import (
 // worlds bakes the 3D world of a rider's own route on this server, and
 // keeps it for everyone who rides that route (a prototype: docs/server.md,
 // "Worlds of one's own"). POST /api/worlds takes the route's points and
-// queues a bake; GET /api/worlds/{key} says how it goes and, once done,
-// which pieces there are; GET /api/worlds/{key}/{i}.bin is a piece. A bake
+// queues a bake; GET /api/worlds/{key} says how it goes and which pieces
+// there are; GET /api/worlds/{key}/{i}.bin is a piece, once baked. A bake
 // is routes/bake.mjs under Node, the code of web/js/engine: in pieces of
 // some 5 km along the route, so that what it holds does not grow with the
 // route's length, and with hard limits from outside: a heap for Node, the
@@ -74,15 +74,16 @@ type bakeConf struct {
 // The runner keeps 1 GB of Overture's bytes at most, and a bake's index
 // and status say when a world was last fetched once an hour at most.
 const (
-	worldMostKm   = 400
-	worldMostPts  = 40000
-	worldBody     = 4 << 20
-	worldQueue    = 8
-	worldAsks     = 3
-	worldAskEvery = 20 * time.Minute
-	worldFailed   = time.Hour
-	worldChunksMB = 1024
-	worldTouch    = time.Hour
+	worldMostKm     = 400
+	worldMostPts    = 40000
+	worldBody       = 4 << 20
+	worldQueue      = 8
+	worldAsks       = 3
+	worldAskEvery   = 20 * time.Minute
+	worldFailed     = time.Hour
+	worldChunksMB   = 1024
+	worldTouch      = time.Hour
+	worldMostPieces = 10000 // what a bake says it will bake: more is no plan
 )
 
 var (
@@ -296,6 +297,7 @@ type bakeJob struct {
 	state  string      // queued, baking, failed
 	piece  int         // being baked, of pieces
 	pieces int
+	index  []worldPiece // while baking: all its pieces, those baked with their file
 	err    string
 	ended  time.Time
 }
@@ -325,7 +327,7 @@ type worldPiece struct {
 	From float64 `json:"from"`
 	To   float64 `json:"to"`
 	At   int     `json:"at"`
-	File string  `json:"file"`
+	File string  `json:"file,omitempty"`
 }
 
 // What GET /api/worlds/{key} says (docs/server.md).
@@ -403,11 +405,19 @@ func (w *worlds) next() {
 
 // stateOf: a job's state. Under mu.
 func (w *worlds) stateOf(j *bakeJob) worldState {
-	s := worldState{Key: j.key, State: j.state, Piece: j.piece, Pieces: j.pieces, Error: j.err}
+	s := worldState{Key: j.key, State: j.state, Piece: j.piece, Pieces: j.pieces, Error: j.err, Index: slices.Clone(j.index)}
 	if k := slices.Index(w.queue, j); k >= 0 {
 		s.Queue = k + 1
 	}
 	return s
+}
+
+// baked: whether piece file of key is baked while the rest is being baked.
+func (w *worlds) baked(key, file string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	j := w.jobs[key]
+	return j != nil && j.state == "baking" && slices.ContainsFunc(j.index, func(p worldPiece) bool { return p.File == file })
 }
 
 // state: the world of key as its folder has it, once done; false if none.
@@ -456,7 +466,8 @@ func (w *worlds) status(rw http.ResponseWriter, r *http.Request) {
 }
 
 // piece answers GET /api/worlds/{key}/{i}.bin: the gzip of a piece as
-// web/worlds/<id>.bin, which never changes.
+// web/worlds/<id>.bin, which never changes. One baked while the rest is
+// being baked lies in the bake's own folder (<key>.part) until the whole is.
 func (w *worlds) piece(rw http.ResponseWriter, r *http.Request) {
 	key, name := r.PathValue("key"), r.PathValue("file")
 	if !worldKeyRe.MatchString(key) || !worldPieceRe.MatchString(name) {
@@ -465,6 +476,11 @@ func (w *worlds) piece(rw http.ResponseWriter, r *http.Request) {
 	}
 	dir := filepath.Join(w.dir, key)
 	f, err := os.Open(filepath.Join(dir, name))
+	if err != nil && w.baked(key, name) {
+		if f, err = os.Open(filepath.Join(dir+".part", name)); err != nil {
+			f, err = os.Open(filepath.Join(dir, name)) // whole meanwhile
+		}
+	}
 	if err != nil {
 		http.NotFound(rw, r)
 		return
@@ -489,7 +505,7 @@ func (w *worlds) run(j *bakeJob) {
 	w.mu.Lock()
 	w.busy--
 	if err != nil {
-		j.state, j.err, j.ended = "failed", err.Error(), time.Now()
+		j.state, j.err, j.ended, j.index = "failed", err.Error(), time.Now(), nil
 		log.Printf("worlds: %s… failed: %v", j.key[:12], err)
 	} else {
 		delete(w.jobs, j.key) // its folder says the rest
@@ -502,7 +518,8 @@ func (w *worlds) run(j *bakeJob) {
 }
 
 // bake runs the runner for a job: the route on its stdin, its progress on
-// its stdout, its error the last line on its stderr. Its memory is read
+// its stdout (the pieces it will bake, the piece and stage it is at, each
+// piece once written), its error the last line on its stderr. Its memory is read
 // twice a second (Linux's /proc) and it is killed past BAKE_MB, or after
 // BAKE_SECS. What it leaves half made goes.
 func (w *worlds) bake(j *bakeJob) error {
@@ -557,16 +574,27 @@ func (w *worlds) bake(j *bakeJob) error {
 	for lines.Scan() {
 		var p struct {
 			Piece, Pieces int
+			Plan          []worldPiece
+			Made          *int
 			Done          bool
 		}
 		if json.Unmarshal(lines.Bytes(), &p) != nil {
 			continue
 		}
+		w.mu.Lock()
 		if p.Piece > 0 {
-			w.mu.Lock()
 			j.piece, j.pieces = p.Piece, p.Pieces
-			w.mu.Unlock()
 		}
+		if n := len(p.Plan); n > 0 && n <= worldMostPieces {
+			j.index, j.pieces = p.Plan, n
+			for k := range j.index {
+				j.index[k].File = ""
+			}
+		}
+		if p.Made != nil && *p.Made >= 0 && *p.Made < len(j.index) {
+			j.index[*p.Made].File = strconv.Itoa(*p.Made) + ".bin"
+		}
+		w.mu.Unlock()
 		finished = finished || p.Done
 	}
 	err = cmd.Wait()

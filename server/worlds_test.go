@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -80,5 +82,34 @@ func TestWorldQueue(t *testing.T) {
 	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/worlds/"+strings.Repeat("ab", 32), nil))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("an unknown world: %d, not 404", rec.Code)
+	}
+}
+
+// While a bake runs, its status lists all the pieces it will bake, those
+// baked with their file, which is served from the bake's own folder until
+// the whole is renamed; the rest are not there yet.
+func TestWorldPiecesWhileBaking(t *testing.T) {
+	w := &worlds{dir: t.TempDir(), jobs: map[string]*bakeJob{}}
+	mux := http.NewServeMux()
+	w.routes(mux)
+	key := strings.Repeat("ab", 32)
+	w.jobs[key] = &bakeJob{key: key, state: "baking", piece: 2, pieces: 2,
+		index: []worldPiece{{From: 0, To: 4900, At: 0, File: "0.bin"}, {From: 4900, To: 9800, At: 140}}}
+	os.MkdirAll(filepath.Join(w.dir, key+".part"), 0o755)
+	os.WriteFile(filepath.Join(w.dir, key+".part", "0.bin"), []byte("piece 0"), 0o644)
+	os.WriteFile(filepath.Join(w.dir, key+".part", "1.bin"), []byte("half"), 0o644)
+	get := func(path string) (int, string) {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/worlds/"+key+path, nil))
+		return rec.Code, rec.Body.String()
+	}
+	if _, s := get(""); !strings.Contains(s, `"index":[{"from":0,"to":4900,"at":0,"file":"0.bin"},{"from":4900,"to":9800,"at":140}]`) {
+		t.Errorf("status: %s", s)
+	}
+	if code, b := get("/0.bin"); code != 200 || b != "piece 0" {
+		t.Errorf("piece 0 while baking: %d %q", code, b)
+	}
+	if code, _ := get("/1.bin"); code != http.StatusNotFound {
+		t.Errorf("piece 1, not baked yet: %d", code)
 	}
 }
