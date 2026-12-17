@@ -75,11 +75,15 @@ export function build(name, points, { smooth = 120, loop, spurs = 30 } = {}) {
     r.ele.push(q.d > p.d ? p.ele + (q.ele - p.ele) * Math.min(1, Math.max(0, (d - p.d) / (q.d - p.d))) : p.ele);
   }
   r.loop = loop ?? (total > 1000 && meters(r.lat[0], r.lon[0], r.lat[n - 1], r.lon[n - 1]) < 100);
-  if (!flat) {
-    const half = Math.max(1, Math.round(smooth / 2 / step));
-    r.ele = box(box(r.ele, half, r.loop), half, r.loop);
-  }
-  return finish(r);
+  return flat ? finish(r) : withHeights(r, r.ele, { smooth });
+}
+
+// The route r with the heights ele, one a point: a file's, or a height
+// map's for a file without them (worlds.js). Smoothed over about `smooth`
+// metres, as build smooths them.
+export function withHeights(r, ele, { smooth = 120 } = {}) {
+  const half = Math.max(1, Math.round(smooth / 2 / r.step));
+  return finish({ ...r, flat: false, ele: box(box(ele, half, r.loop), half, r.loop) });
 }
 
 // Cuts out each spur: where the way turns back on itself and runs back

@@ -254,15 +254,28 @@ division points nearest the route, the region from `styleOf` in
 ### Worlds from the server
 
 A prototype. Where the server bakes (`worlds` in `/api/config`; [the
-server](server.md)), a route of one's own has *Make a 3D world* under it in
-the plan of a ride, for who picks the route: alone, or the host. It sends
-the route's points and name (`POST /api/worlds`); a line then says where
-the bake is (in the queue as the nth, piece k of n, the time since), asked
-every 2 s while the plan shows it. *Stop following* stops only the asking:
-the server goes on. Done, the line gives the numbers of the bake as the
-server measured them: the time in all, the MB it fetched, its CPU time and
-its most memory, the pieces and the world's size. Nobody removes a world:
+server](server.md)), the world of a route of one's own is baked as soon as
+the route is chosen, for who chooses it: alone, or the host. No button: the
+app sends the route's points and name (`POST /api/worlds`) when a GPX file
+is loaded, and when the plan of a ride shows a route whose world the server
+does not have. Under the route a bar says how far it is: *Bezig met de
+route bouwen: deel 3/41* (*Building the route: part 3/41*), or that it
+waits in the queue and as which; the state is asked every 2 s while it is
+being made (`now` in `worlds.js`). Done, a line says *Route klaar*, and
+small under it the numbers of the bake as the server measured them: the
+time in all, the MB it fetched, its CPU time and its most memory, the
+pieces and the world's size. Refused (too many from this address of late,
+or too many waiting) or failed, one line says so; refused, it is asked
+again once the server's `Retry-After` has passed, while the plan shows it.
+Loading the same route again finds the same world. Nobody removes a world:
 the server lets it go after a while (`WORLD_DAYS`).
+
+A GPX file without heights, which `route.js` makes flat, gets them from
+the server: the answer to the POST has the height of each point, from the
+height map the bake reads, and the app gives them to the route
+(`withHeights` in `route.js`, smoothed as a file's) before it shows it or
+sends it to the group. The key does not count the heights, so it stays the
+same; the bake bakes with them too.
 
 A world is known by its route's key: the SHA-256 of the JSON of the route's
 points, `[[lat, lon], …]`, each rounded to 6 decimals and written as

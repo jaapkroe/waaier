@@ -233,10 +233,11 @@ where you rode or the route goes, without your IP address and without who you ar
 four weeks, without who asked.
 
 **The 3D world of your own route** (a trial) [if this server offers it;
-else leave this out]. When you ask for the 3D world round a GPX route of
-your own, your browser sends the route's points and name to our server,
-which bakes the world from the map data of that area (Overture Maps) and
-its heights. It asks Amazon S3 (in the US) for them, without your IP
+else leave this out]. When you load a GPX route of your own, or choose
+one you loaded before, your browser sends the route's points and name to
+our server, which bakes the 3D world round it from the map data of that
+area (Overture Maps) and its heights, and sends back the heights of a route
+whose file has none. It asks Amazon S3 (in the US) for them, without your IP
 address and without who you are: Amazon sees which area, not whose. The
 server keeps the world, which shows where the route goes, but not the
 route's name, nor who asked. The world is named after a fingerprint of the

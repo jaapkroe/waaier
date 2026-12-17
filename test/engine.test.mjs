@@ -808,7 +808,14 @@ test('GPX in, the same road out, also over the wire', () => {
     near(road.gain, 150, 12);
     near(R.at(road, 3000 + 1500).grade, -0.05, 0.008, 'and back down');
   }
-  assert.ok(R.build('flat', g.points.map(p => ({ ...p, ele: NaN }))).flat);
+  const flat = R.unpack(R.pack(R.build('flat', g.points.map(p => ({ ...p, ele: NaN })))));
+  assert.ok(flat.flat);
+  // Its heights from the height map (worlds.js), one a point: the same road, now climbing.
+  const up = R.withHeights(flat, flat.lat.map((_, i) => 10 + i * flat.step * 0.05));
+  assert.ok(!up.flat);
+  assert.deepEqual([up.lat, up.lon, up.n], [flat.lat, flat.lon, flat.n]);
+  near(R.at(up, 1500).grade, 0.05, 0.008, 'grade of the height map');
+  near(up.gain, 150, 12);
   assert.equal(R.build('short', g.points.slice(0, 2)), null);
   assert.equal(R.unpack({ lat: [1], lon: [1], ele: [1], step: 10 }), null);
 });

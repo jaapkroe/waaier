@@ -95,6 +95,11 @@ a.btn { text-decoration: none; }
 .field.lost { flex-wrap: wrap; row-gap: 8px; }
 .field.lost .grow { min-width: 200px; }
 .field.lost .grow + .btn { margin-left: auto; }
+/* The server building a route's world, under the route in the lobby: a
+   bar with its words, set off by a stripe; done, a line (lobby.js). */
+.bake-at { display: contents; }
+.bake { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 12px; border-radius: 8px; background: var(--tint); border-left: 6px solid var(--go); }
+.bake .b-say { font-weight: 800; line-height: 1.25; }
 .text, .code-in { font: inherit; font-weight: 600; color: inherit; min-height: 52px; padding: 4px 14px; border: 2px solid var(--mute); border-radius: 8px; background: var(--field); width: 100%; max-width: 280px; }
 .code-in { max-width: none; margin: 14px 0; font-size: 52px; font-weight: 800; letter-spacing: .2em; text-align: center; text-transform: uppercase; min-height: 84px; padding-top: 14px; }
 ::placeholder { color: var(--mute); opacity: 1; }
