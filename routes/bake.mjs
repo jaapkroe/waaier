@@ -17,8 +17,10 @@
 // route's first point and with its own box round its stretch: its world as
 // <dir>/<i>.bin, and <dir>/index.json says which metres along the route each
 // covers. All is made in <dir>.part and renamed when it is whole; on a
-// failure nothing is left. On stdout a line of JSON as each stage begins
-// ({piece, pieces, stage, mb}), and at the end {done, ...the numbers}.
+// failure nothing is left. On stdout a line of JSON: first the pieces it
+// will bake ({plan: [{from, to, at}, ...]}), then as each stage begins
+// {piece, pieces, stage, mb}, once piece k is written there {made: k}, and
+// at the end {done, ...the numbers}.
 //
 // Overture's bytes come straight from S3, FETCHES requests at once, a range
 // of more than PART bytes in parts; with --cache each part is kept in that
@@ -345,6 +347,7 @@ async function inPieces(what, dir, sources, counts) {
   const part = `${dir}.part`, say = x => process.stdout.write(JSON.stringify(x) + '\n');
   rmSync(part, { recursive: true, force: true });
   mkdirSync(part, { recursive: true });
+  say({ plan: pieces.map(({ from, to, at }) => ({ from, to, at })) });
   try {
     const index = [];
     let size = 0, largest = 0;
@@ -352,6 +355,7 @@ async function inPieces(what, dir, sources, counts) {
       const world = await bake(p.route, { ...o, piece: { from: p.from, to: p.to, at: p.at } }, sources,
         ({ stage }) => say({ piece: k + 1, pieces: pieces.length, stage, mb: Math.round(counts.s3 / 1e5) / 10 }));
       writeFileSync(join(part, `${k}.bin`), new Uint8Array(world));
+      say({ made: k });
       index.push({ from: p.from, to: p.to, at: p.at, file: `${k}.bin` });
       size += world.byteLength;
       largest = Math.max(largest, world.byteLength);

@@ -197,13 +197,17 @@ metres from point to point, as `meters` in `route.js`), one after the
 other, each a world of its own: the box round its stretch of the route and
 its margin, never one box round the whole route. All pieces have one
 frame, the route's first point (`lat0`, `lon0`), so that each lies where
-the road and the others lie, and the edges of its grids on the 10 m of the
-near ground, so that where two meet their ground is the same. Its header also has `piece: {from, to, at}`:
-the metres along the route it covers, and the number of its first point in
-the route (its `own` begins there). The settings (`defaults`) are of the
-whole route; the country and region of each piece are of the land under
-it. Where two pieces meet, both have the ground and what stands near the
-road there.
+the road and the others lie, and the edges of its grids on the 160 m of the
+app's tiles (*Tiles* below), so that where two meet their samples, coarse
+bands and tiles are the same, and so is their ground. Its far ground
+(where the route has one) is 25 km round its own stretch, its samples on a
+lattice of 200 m of the frame: where two pieces' far grounds overlap, they
+are the same. Its header also has `piece: {from, to, at, margin}`: the
+metres along the route it covers, the number of its first point in the
+route (its `own` begins there), and its margin. The settings (`defaults`)
+are of the whole route; the country and region of each piece are of the
+land under it. Where two pieces meet, both have the ground and what stands
+near the road there.
 
 **Bounded memory.** What a bake holds does not grow with the route's
 length, nor with how much the map has:
@@ -241,6 +245,9 @@ it. Where it differs from `bake.py`:
 - A place as near to two buildings (inside both) goes to the one read
   first; shapely's tree may give it to the other (one café at Kitzbüheler
   Horn).
+- Its coarse heights are kept to a multiple of 0.4, 1.6 and 6.4 m from
+  0 m, `pack.py`'s from the lowest of the world: so the pieces of a route
+  keep the same.
 - In a coarse world, how far a sample lies from the route is measured;
   `pack.py` draws the route as a thick line: of Kitzbüheler Horn's
   348,195 heights 2223 differ, all within 20 m of where a coarser band
@@ -248,29 +255,45 @@ it. Where it differs from `bake.py`:
 
 For a route of one's own `defaults` in `bake.js` chooses the settings, and
 the country and region come from the map: the country of Overture's
-division points nearest the route, the region from `styleOf` in
-`looks.js`.
+division points nearest the route, within 25 km of its box (`LANDS`: a
+piece over a mountain can have none in its own), the region from `styleOf`
+in `looks.js`.
 
 ### Worlds from the server
 
 A prototype. Where the server bakes (`worlds` in `/api/config`; [the
-server](server.md)), a route of one's own has *Make a 3D world* under it in
-the plan of a ride, for who picks the route: alone, or the host. It sends
-the route's points and name (`POST /api/worlds`); a line then says where
-the bake is (in the queue as the nth, piece k of n, the time since), asked
-every 2 s while the plan shows it. *Stop following* stops only the asking:
-the server goes on. Done, the line gives the numbers of the bake as the
-server measured them: the time in all, the MB it fetched, its CPU time and
-its most memory, the pieces and the world's size. Nobody removes a world:
+server](server.md)), the world of a route of one's own is baked as soon as
+the route is chosen, for who chooses it: alone, or the host. No button: the
+app sends the route's points and name (`POST /api/worlds`) when a GPX file
+is loaded, and when the plan of a ride shows a route whose world the server
+does not have. Under the route a bar says how far it is: *Bezig met de
+route bouwen: deel 3/41* (*Building the route: part 3/41*), or that it
+waits in the queue and as which; the state is asked every 2 s while it is
+being made (`stateNow` in `worlds.js`). Done, a line says *Route klaar*, and
+small under it the numbers of the bake as the server measured them: the
+time in all, the MB it fetched, its CPU time and its most memory, the
+pieces and the world's size. Refused (too many from this address of late,
+or too many waiting) or failed, one line says so; refused, it is asked
+again once the server's `Retry-After` has passed, while the plan shows it.
+Loading the same route again finds the same world. Nobody removes a world:
 the server lets it go after a while (`WORLD_DAYS`).
+
+A GPX file without heights, which `route.js` makes flat, gets them from
+the server: the answer to the POST has the height of each point, from the
+height map the bake reads, and the app gives them to the route
+(`withHeights` in `route.js`, smoothed as a file's) before it shows it or
+sends it to the group. The key does not count the heights, so it stays the
+same; the bake bakes with them too, so a mountain route from such a file
+gets its far ground (`defaults`).
 
 A world is known by its route's key: the SHA-256 of the JSON of the route's
 points, `[[lat, lon], …]`, each rounded to 6 decimals and written as
 JavaScript writes a number (`web/js/worlds.js`). The server works it out
 itself from the points it gets, so whoever rides the route finds the same
 world: a rider in a group whose host chose a GPX route works it out from
-the route the server passed on, asks for the world every 10 s at most
-(`served`), and rides in 3D once it is there; until then on the drawn road.
+the route the server passed on, asks for the world every 10 s at most,
+every 2 s while it is being made (`served`), and rides in 3D as its pieces
+come, as the host does; until then on the drawn road.
 `crypto.subtle` gives the hash only on https (or localhost).
 
 ### A world in pieces
@@ -279,21 +302,36 @@ The server bakes a long route's world in pieces of a few km of route each,
 all in one frame (the route's first point as origin), each its own grids
 round its own stretch; its index says from where to where along the route
 each one goes, and its first point (`at`), where `pieces` in `worlds.js`
-begins it on the app's own measure. The ride builds them as the rider goes (`go(d)` in
-`world3d.js`, each frame): the piece under the rider first, then the next
-one ahead (back from the end of a road: the one before). The one behind is
-kept, as the camera may look back at it; any further back is let go, its
-buffers off the GPU. One piece is built at a time, in a scenery worker of
-its own that ends when it is done. So the ride holds three pieces' meshes at
-most, and one build's memory in a worker, however long the route. Under a
+begins it on the app's own measure. The ride builds them as the rider goes
+(`go(d)` in `world3d.js`, each frame): the piece under the rider first,
+then the next one ahead (back from the end of a road: the one before),
+then the one behind where it is not there yet (a loop's start, a jump), as
+the camera may look back at it; any further back is let go, its buffers
+off the GPU. One piece is built at a time, in a scenery worker of its own
+that ends when it is done. So the ride holds three pieces' meshes at most,
+and one build's memory in a worker, however long the route. Under a
 piece not built yet (a jump ahead, a slow phone) the drawn road shows, with
 the bar of how far it is, until it is. A world of one piece, as all of ours,
-is built once at the start, as before. The resource meter says which pieces
-are there. A loop of 203 km through the towns of the Randstad, its 41
-pieces baked by the server, ridden in jumps of 1 km on a Pixel 7's screen
-(Chromium, software rendering): each jump came into a piece built already,
-three pieces at most, the page's heap 15 to 43 MB after a collection and all
-of Chromium 720 to 820 MB all the way.
+is built once at the start, as before.
+
+The ride need not wait for the bake. While the server bakes, its index lists
+all the pieces it will bake, from the route's start on, those baked with
+their file (`pieces` in `worlds.js` gives one not baked yet no url), and
+each piece can be had as soon as it is baked. The ride takes the list anew
+as it grows and builds a piece once it is baked; under one that is not, the
+drawn road shows (`waiting` in `world3d.js`), with a slim bar over the
+picture in the lobby's words until the bake is done; the bar of the 3D
+build has its place while it shows. The Ventoux from Bédoin as a GPX
+without heights (21.5 km, 4 pieces), Start pressed as soon as it was
+loaded, on a Pixel 7's screen: in the lobby 0.1 s after the file with
+1609 m of climbing, 3D 2.2 s after Start with 2 of its 4 pieces baked, the
+bake 6 s, the map's bytes kept on the server from before; on a server
+that had none (Overture's footers read first): 1.1 s, 20 s and 25 s. The
+resource meter says which pieces are there. A loop of 203 km through the
+towns of the Randstad, its 41 pieces baked by the server, ridden in jumps
+of 1 km on a Pixel 7's screen (Chromium, software rendering): each jump
+came into a piece built already, three pieces at most, the page's heap 15
+to 43 MB after a collection and all of Chromium 720 to 820 MB all the way.
 
 The pieces' grids overlap, and each draws only its own (`build`'s `span`):
 our road from its start to its end, and what lies nearer its own stretch of
@@ -308,6 +346,22 @@ ridden twice is drawn once; its `own` (the route's own road at each point)
 begins at its start. Kwaremont's world (322,000 triangles, 0.6 s) built as
 two halves of it takes 0.8 s a half, as each still works through the whole
 world's grids; the ground on the line between them is 0.2% more.
+
+**The far ground of pieces.** Where a route has far ground, a piece draws
+its near ground out to its margin from the route (and as above only its
+own), and its far ground all round, 25 km. The ride draws the far ground
+of the piece under the rider alone (`world3d.js`): so the mountains beyond
+the pieces it holds stay in sight, as in a world of one piece. It lies 25 m
+lower under the near ground of the pieces drawn with it, the one before and
+the one after (`build`'s `held`), but for the last 100 m of it, as a world
+of one piece has it under all its near grid; elsewhere at its own height.
+Into the next piece the far ground is that piece's: where the two overlap
+the same, but lower under the piece after it and no longer under the one
+let go. Under a piece held but not built yet it is a dent, until that is
+baked and built: seconds, but behind a loop's start, while its world is
+baked, until its last piece is. The Ventoux in four pieces: from Bédoin
+its top shows as in its own world; each piece drew only the far ground
+nearest its own stretch before, and from there no top was drawn.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
@@ -361,8 +415,9 @@ the lap): else there is a step of up to a metre across the line.
 1. The height map and the route's heights differ by up to 25 m over whole
    stretches. So the land, and the water on it, is moved to the road's
    height near the road: a weighted mean of the differences, every 25 m of
-   road, on a 50 m grid. The move is complete up to 100 m from the road and
-   fades out by 300 m.
+   road, on a 50 m grid of the world's frame (the same in every piece of a
+   long route's). The move is complete up to 100 m from the road and fades
+   out by 300 m.
 2. Cut and fill: flat at the road's height up to 8 m from it, the land itself
    from 40 m. Under the road it is 20 cm lower.
 3. The ground never stands up through the road. In a hairpin, the ground
