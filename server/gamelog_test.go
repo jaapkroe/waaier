@@ -2,7 +2,9 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -58,10 +60,11 @@ func counted(t *testing.T, h *hub, code string) {
 }
 
 // A ride of a group in the game log: the match with who ride and the plan,
-// a rider who comes in late on a seat of their own, and the end with how
-// far each seat rode. Who watches, or turns to coaching from the side in
-// the countdown, and a second screen, have no seat; who leaves and comes
-// back in the ride has the same one.
+// with the name of its route as routes.json has it and one of the app's
+// own workouts by its Dutch name; a rider who comes in late on a seat of
+// their own, and the end with how far each seat rode. Who watches, or turns
+// to coaching from the side in the countdown, and a second screen, have no
+// seat; who leaves and comes back in the ride has the same one.
 func TestGameLog(t *testing.T) {
 	s, h := serve(t)
 	config := func() string {
@@ -78,6 +81,7 @@ func TestGameLog(t *testing.T) {
 	}
 	dir := t.TempDir()
 	h.games = startGameLog(dir, time.Now)
+	h.known = func() known { return knownOf(os.DirFS("../web")) }
 	if !strings.Contains(config(), `"games":true`) {
 		t.Errorf("no log with -games: %s", config())
 	}
@@ -92,7 +96,7 @@ func TestGameLog(t *testing.T) {
 	m := dial(t, s)
 	m.say(`{"t":"join","code":"` + a.code + `","mate":"` + key + `"}`)
 	m.until("joined", func(v *view) bool { return v.T == "joined" })
-	a.say(`{"t":"plan","plan":{"mode":"workout","route":"nk2026","even":true,"together":false,"workout":{"name":"Sweet spot","steps":[]}}}`)
+	a.say(`{"t":"plan","plan":{"mode":"workout","route":"nk2026","even":true,"together":false,"workout":{"name":"Sweet spot 3×10","steps":[]}}}`)
 	a.say(`{"t":"start"}`)
 	b.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
 	x.say(`{"t":"me","rider":{"name":"Bram","watch":true}}`) // no trainer: from the side
@@ -135,7 +139,7 @@ func TestGameLog(t *testing.T) {
 		t.Errorf("match %v", mr)
 	}
 	opts, _ := json.Marshal(mr["opts"])
-	if string(opts) != `{"even":true,"mode":"workout","route":"nk2026","together":false,"workout":"Sweet spot"}` {
+	if string(opts) != `{"even":true,"mode":"workout","route":"nk2026","routeName":"NK 2026","together":false,"workout":"Sweetspot 3×10"}` {
 		t.Errorf("opts %s", opts)
 	}
 	players, _ := json.Marshal(mr["players"])
@@ -215,15 +219,19 @@ func TestGameLogRace(t *testing.T) {
 }
 
 // A group that rides along with another has its own ride in the log, from
-// the same start, with its own riders.
+// the same start, with its own riders, the plan it took over, and the code
+// of the room it follows. The open road is named as the app names it, and
+// a workout of the rider's own not by its name.
 func TestGameLogLinkedGroups(t *testing.T) {
 	s, h := serve(t)
 	dir := t.TempDir()
 	h.games = startGameLog(dir, time.Now)
+	h.known = func() known { return knownOf(os.DirFS("../web")) }
 	a, _ := enter(t, s, "", "", jaap, "Jaap")
 	b, _ := enter(t, s, "", "", sanne, "Sanne")
 	b.say(`{"t":"follow","code":"` + a.code + `"}`)
 	b.until("following", func(v *view) bool { return v.Room.Follows != "" })
+	a.say(`{"t":"plan","plan":{"mode":"workout","route":"open","workout":{"name":"4x8 @ 300W","steps":[]}}}`)
 	a.say(`{"t":"start"}`)
 	b.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
 	counted(t, h, a.code)
@@ -245,17 +253,20 @@ func TestGameLogLinkedGroups(t *testing.T) {
 	rides := map[string]string{}
 	for _, r := range recs {
 		if r["t"] == "match" {
+			opts, _ := json.Marshal(r["opts"])
 			players, _ := json.Marshal(r["players"])
-			rides[r["match"].(string)] = r["room"].(string) + " " + string(players)
+			rides[r["match"].(string)] = r["room"].(string) + " " + string(opts) + " " + string(players)
 		}
 		if r["t"] == "end" {
 			total, _ := json.Marshal(r["total"])
 			rides[r["match"].(string)] += " " + string(total)
 		}
 	}
+	plan := `"mode":"workout","route":"open","routeName":"Open weg","workout":"Eigen training"}`
+	who := ` [{"device":"Go-http-client/1.1","ip":"127.0.0.1","name":"`
 	want := map[string]bool{
-		a.code + ` [{"device":"Go-http-client/1.1","ip":"127.0.0.1","name":"Jaap","seat":0}] [20]`:  true,
-		b.code + ` [{"device":"Go-http-client/1.1","ip":"127.0.0.1","name":"Sanne","seat":0}] [40]`: true,
+		a.code + ` {` + plan + who + `Jaap","seat":0}] [20]`:                             true,
+		b.code + ` {"follows":"` + a.code + `",` + plan + who + `Sanne","seat":0}] [40]`: true,
 	}
 	for _, r := range rides {
 		if !want[r] {
@@ -452,5 +463,162 @@ func TestGameLogSize(t *testing.T) {
 	}
 	if n := strings.Index(lines[0], `"device":"`); len(lines[0][n:]) > len(`"device":""}}`)+maxDevice {
 		t.Errorf("device of %d bytes", len(lines[0][n:]))
+	}
+}
+
+// What the app has of its own, as the log names it: the routes of
+// routes.json by id, and each workout of WORKOUTS by its Dutch and its
+// English name, to its Dutch one. Under a millisecond.
+func TestGameLogKnown(t *testing.T) {
+	k := knownOf(os.DirFS("../web"))
+	js, _ := os.ReadFile("../web/js/engine/workout.js")
+	dutch := map[string]bool{}
+	for _, n := range k.workouts {
+		dutch[n] = true
+	}
+	if n := strings.Count(string(js), "\n  { id: '"); len(dutch) != n || n < 10 {
+		t.Errorf("%d workouts read of %d", len(dutch), n)
+	}
+	h := &hub{known: func() known { return k }}
+	for in, want := range map[string]string{"Sweet spot 3×10": "Sweetspot 3×10", "Sweetspot 3×10": "Sweetspot 3×10",
+		"VO2max 5×3": "VO2max 5×3", "4x8 @ 300W": ownWorkout, "Sweetspot 3×10, mijn versie": ownWorkout, "": ownWorkout} {
+		if got := h.workoutOf(in); got != want {
+			t.Errorf("workout %q: %q", in, got)
+		}
+	}
+	for in, want := range map[string]string{"nk2026": "NK 2026", "open": "Open weg", "gpx": "Eigen route", "Thuis": ""} {
+		if got := h.nameOf(in); got != want {
+			t.Errorf("route %q: %q", in, got)
+		}
+	}
+}
+
+// Rides alone stop at half of a month file, so that they never crowd out
+// the rides of groups, which go on to its end; a ride alone's two lines go
+// together or not at all. Under a millisecond.
+func TestGameLogHalfAlone(t *testing.T) {
+	dir := t.TempDir()
+	g := startGameLog(dir, time.Now)
+	g.most = 1000
+	at := time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC)
+	alone := logEnd{T: "end", Match: "a1a1a1a1a1a1a1a1", At: at, Total: []int{1000}, Winner: 0} // 93 bytes a line
+	group := logEnd{T: "end", Match: "b2b2b2b2b2b2b2b2", At: at, Total: []int{1000}, Winner: 0}
+	for range 6 {
+		g.queue(true, alone, alone)
+	}
+	for range 10 {
+		g.write(group)
+	}
+	g.close()
+	b, _ := os.ReadFile(filepath.Join(dir, "games-"+time.Now().UTC().Format("2006-01")+".jsonl"))
+	// Two rides alone, 372 bytes (a third would pass 500); then six lines of groups, to 930.
+	if a, o := strings.Count(string(b), alone.Match), strings.Count(string(b), group.Match); a != 4 || o != 6 || len(b) != 930 {
+		t.Errorf("%d lines alone, %d of groups, %d bytes", a, o, len(b))
+	}
+}
+
+// A ride alone in the game log: POST /api/solo writes its match, of one
+// seat from secs ago (a day at most) with the address and browser of the
+// request, and its end, in that order; one's own GPX route and workout by
+// what they are, not by a name. Nothing is written without a log. A body
+// that is not JSON, has another field or more after it, has no plan, is
+// too big, or has a time below 0 or a distance under a metre or of 10 000
+// km is refused. Past six an address is refused for now, refused ones
+// counted too; its IPv6 /56 past twelve, its network, an IPv6 /48 or an
+// IPv4 /24, past 24. (That one refused gets no more for asking again is
+// TestLimitRefusedAsksAgain.) Under a second.
+func TestGameLogSolo(t *testing.T) {
+	s, h := serve(t, func(c *config) { c.Proxies = proxies("", false) })
+	post := func(ip, kind, body string) int {
+		t.Helper()
+		req, _ := http.NewRequest("POST", s.URL+"/api/solo", strings.NewReader(body))
+		req.Header.Set("Content-Type", kind)
+		req.Header.Set("User-Agent", "Fiets/1.0")
+		req.Header.Set("X-Forwarded-For", ip)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	const kind = "application/json"
+	ride := `{"name":"Jaap","plan":{"mode":"workout","route":"nk2026","even":false,"together":false,` +
+		`"workout":{"name":"Sweet spot 3×10"}},"secs":3600,"m":30512.4}`
+	if code := post("192.0.2.1", kind, ride); code != http.StatusNoContent {
+		t.Errorf("without a log: %d", code)
+	}
+	dir := t.TempDir()
+	h.games = startGameLog(dir, time.Now)
+	h.known = func() known { return knownOf(os.DirFS("../web")) }
+	before := time.Now()
+	for i, c := range []struct {
+		ip, kind, body string
+		code           int
+	}{
+		{"2001:db8:1:2:3:4:5:6", kind, ride, http.StatusNoContent},
+		{"", kind + "; charset=utf-8", `{"name":"","plan":{"route":"gpx","workout":{"name":"4x8 @ 300W"}},"secs":1e6,"m":5000}`, http.StatusNoContent},
+		{"", "text/plain", ride, http.StatusUnsupportedMediaType},
+		{"", kind, `{"name":"Jaap","plan":{"route":"gpx","name":"Thuis"},"secs":600,"m":5000}`, http.StatusBadRequest},
+		{"", kind, `{"name":"Jaap","plan":{},"hr":150,"secs":600,"m":5000}`, http.StatusBadRequest},
+		{"", kind, `{"name":"Jaap","plan":{},"secs":600,"m":5000} {}`, http.StatusBadRequest},
+		{"", kind, `{"name":"Jaap","secs":600,"m":5000}`, http.StatusBadRequest},
+		{"", kind, `null`, http.StatusBadRequest},
+		{"", kind, `{"name":"Jaap","plan":{},"secs":-1,"m":5000}`, http.StatusBadRequest},
+		{"", kind, `{"name":"Jaap","plan":{},"secs":600,"m":0.5}`, http.StatusBadRequest},
+		{"", kind, `{"name":"Jaap","plan":{},"secs":600,"m":1e7}`, http.StatusBadRequest},
+		{"", kind, `{"name":"` + strings.Repeat("a", maxSolo) + `","plan":{},"secs":600,"m":5000}`, http.StatusRequestEntityTooLarge},
+	} {
+		ip := cmp.Or(c.ip, fmt.Sprintf("192.0.2.%d", 10+i))
+		if code := post(ip, c.kind, c.body); code != c.code {
+			t.Errorf("%d: %d, not %d", i, code, c.code)
+		}
+	}
+	// Each asks until refused, all refused ones counted, and nothing written:
+	// an address, others in its /56, in other /56s of its /48, in its /24.
+	for _, c := range []struct {
+		ip   string
+		lets int
+	}{
+		{"2001:db8:5:101::1", 6}, {"2001:db8:5:102::1", 6}, {"2001:db8:5:103::1", 0},
+		{"2001:db8:5:201::1", 6}, {"2001:db8:5:202::1", 6}, {"2001:db8:5:301::1", 0},
+		{"198.51.100.1", 6}, {"198.51.100.2", 6}, {"198.51.100.3", 6}, {"198.51.100.4", 6}, {"198.51.100.5", 0},
+	} {
+		lets := 0
+		for lets < 30 && post(c.ip, "text/plain", ride) == http.StatusUnsupportedMediaType {
+			lets++
+		}
+		if lets != c.lets {
+			t.Errorf("%s: %d let through, not %d", c.ip, lets, c.lets)
+		}
+	}
+	h.games.close()
+
+	recs := records(t, dir)
+	if kinds(recs) != "match end match end" {
+		t.Fatalf("records %v", recs)
+	}
+	mr, end := recs[0], recs[1]
+	opts, _ := json.Marshal(mr["opts"])
+	players, _ := json.Marshal(mr["players"])
+	if mr["room"] != "" || mr["game"] != "waaier" || mr["version"] != version || end["match"] != mr["match"] ||
+		string(opts) != `{"even":false,"mode":"workout","route":"nk2026","routeName":"NK 2026","together":false,"workout":"Sweetspot 3×10"}` ||
+		string(players) != `[{"device":"Fiets/1.0","ip":"2001:db8:1:2::/64","name":"Jaap","seat":0}]` {
+		t.Errorf("match %v", mr)
+	}
+	if total, _ := json.Marshal(end["total"]); string(total) != "[30512]" || end["winner"] != 0.0 {
+		t.Errorf("end %v", end)
+	}
+	for i, ago := range []time.Duration{time.Hour, soloFor} {
+		at, _ := time.Parse(time.RFC3339Nano, recs[2*i]["at"].(string))
+		if d := before.Sub(at) - ago; d < -time.Second || d > time.Second {
+			t.Errorf("ride %d began %v before", i, before.Sub(at))
+		}
+	}
+	opts, _ = json.Marshal(recs[2]["opts"])
+	players, _ = json.Marshal(recs[2]["players"])
+	if string(opts) != `{"route":"gpx","routeName":"Eigen route","workout":"Eigen training"}` ||
+		!strings.Contains(string(players), `"name":"?"`) || recs[3]["match"] != recs[2]["match"] {
+		t.Errorf("own route: %v", recs[2])
 	}
 }

@@ -11,9 +11,14 @@ not legal advice.
 **Wie.** [Naam] beheert Waaier op [waaier.example.org]. Vragen:
 [e-mailadres].
 
-**Geen account.** Je maakt geen account. Je naam, gewicht,
-FTP, hartslag, instellingen en ritten staan alleen in je browser, op je eigen
-toestel. Wij zien ze niet. Je wist ze met de sitegegevens van je browser.
+**Geen account.** Je maakt geen account. Je naam, gewicht, FTP, hartslag,
+instellingen en ritten staan in je browser, op je eigen toestel, en je
+wist ze met de sitegegevens van je browser. Wat ervan je toestel verlaat,
+staat hieronder. [Als deze server het spellog bijhoudt:] Van elke
+groepsrit, en van een rit alleen die je bewaart, zijn dat het begin en het
+eind, het plan in het kort (de route, de naam van de training, met welke
+groep je groep meereed) en de afstand, met je naam, je IP-adres en je
+browser.
 
 **De server** bewaart niets op schijf, behalve kaartstukjes (bij De kaart
 en De 3D-wereld van je eigen route), die 3D-werelden
@@ -23,9 +28,13 @@ minuten, een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook
 alleen in zijn geheugen, per IP-adres de verbindingen, de groepen die het
 opende en de ritten die het verstuurt, zolang die er zijn, verkeerde codes
 en vragen aan een Endurain 10 minuten lang, vragen aan Strava en
-intervals.icu 2 minuten lang, de kaartstukjes die het liet halen 6
-minuten lang, en de werelden die het liet maken een uur lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
-[zo lang] / bewaart niets.] Je browser stuurt een willekeurig nummer mee,
+intervals.icu 2 minuten lang, de ritten alleen die het meldde of probeerde
+te melden een uur lang, ook per netwerk (de eerste drie getallen van een
+IPv4-adres, van een IPv6-adres het eerste deel, zijn /48), de
+kaartstukjes die het liet halen 6 minuten lang, en de werelden die het
+liet maken een uur lang. [Onze reverse proxy bewaart IP-adressen en
+bezochte adressen [zo lang] / bewaart niets.] Je browser stuurt een
+willekeurig nummer mee,
 zodat je bij terugkomst je plek en je rol (host, coach) terugkrijgt en wie
 uit de groep is gezet er niet meer in komt; de groep houdt het vast zolang
 hij bestaat, de anderen zien het niet.
@@ -48,16 +57,27 @@ ziet de route, ook een eigen GPX-bestand; hun ritten bewaren de GPX van een
 ander wel zonder plaatsen en zonder zijn naam, zodat hij met hun rit nergens
 heen gaat.
 
-**Het spellog** [als deze server het bijhoudt; laat dit anders weg, en
-zeg dan bij De server dat hij niets anders dan kaartstukjes op schijf bewaart]. Van elke rit in een
-groep schrijft de server op wie meereed en hoe ver: je naam in de groep, je
-IP-adres (van een IPv6-adres het eerste deel, je /64), je browser (zijn
-User-Agent), het plan in het kort (rit of training, route, de naam van de
-training) en hoeveel meter je reed. Wie alleen meekijkt of coacht zonder
-fiets en een tweede scherm staan er niet in, een rit alleen ook niet. Het
-blijft twaalf maanden en gaat dan weg. [Naam] gebruikt het voor [een
-overzicht van de ritten en om misbruik te zien]. In de hulp van de app,
-onder Wat gaat waarheen, staat of deze server het bijhoudt.
+**Het spellog** [als deze server het bijhoudt, met `-games`; laat dit anders
+weg, en zeg dan bij De server dat hij niets anders dan kaartstukjes op
+schijf bewaart. Met `-games ""` houdt hij niets bij]. Van elke rit in een
+groep schrijft de server op wie meereed, wanneer en hoe ver: je naam in de
+groep, je IP-adres (van een IPv6-adres het eerste deel, je /64), je browser
+(zijn User-Agent), het plan in het kort (rit of training, de route en haar
+naam, de naam van de training, met welke groep je groep meereed) en hoeveel
+meter je reed. Van een rit alleen stuurt de app aan het eind je naam, het
+plan in het kort, hoe lang geleden de rit begon en hoeveel meter je reed; de
+server zet dat erin, met je IP-adres en je browser. Een rit alleen die je
+bij het stoppen verwijdert, of die te kort is om te bewaren, gaat er niet
+heen; verwijder je hem later bij Mijn ritten, dan blijft hij in het spellog.
+Van een eigen GPX-route staat er alleen dat het een eigen route is, en van
+een eigen training, ook een uit intervals.icu, alleen dat het een eigen
+training is: niet hun naam. Je hartslag, vermogen, snelheid, trapfrequentie,
+gewicht, leeftijd en FTP staan er nooit in; wel volgt je gemiddelde snelheid
+uit het begin, het eind en de afstand van een rit. Wie alleen meekijkt of
+coacht zonder fiets en een tweede scherm staan er niet in. Het blijft twaalf
+maanden en gaat dan weg. [Naam] gebruikt het voor [een overzicht van de
+ritten en om misbruik te zien]. In de hulp van de app, onder Wat gaat
+waarheen, staat of deze server het bijhoudt.
 
 **Na de rit** stuurt je telefoon de groep een paar getallen van je rit: tijd,
 afstand, je vermogen als deel van je FTP, hartslag, tijd op doel en de tijd
@@ -89,8 +109,8 @@ meekijkt, ook wij niet.
 bekijkt, is [CyclOSM, de fietskaart van OpenStreetMap]. Je browser haalt
 hem bij onze server; die vraagt [tile-cyclosm.openstreetmap.fr] om de
 kaartstukjes van waar je reed of de route gaat, zonder je IP-adres en
-zonder wie je bent, en bewaart ze vier weken op schijf,
-zonder wie ze vroeg.
+zonder wie je bent, en bewaart ze vier weken op schijf, zonder wie ze
+vroeg.
 
 **De 3D-wereld van je eigen route** (een proef) [als deze server het
 aanbiedt; laat dit anders weg]. Vraag je de 3D-wereld rond een eigen
@@ -145,16 +165,21 @@ of elke rit vanzelf wilt versturen: dat kies je op elk toestel zelf.
 naam, je IP-adres en je browser: vraag [e-mailadres] wat er over jou in
 staat, of om het te wissen. Verder bewaart de server niets over je, en is
 er bij ons niets in te zien, te verbeteren of te wissen. Wat op je toestel
-staat, beheer je zelf. Een klacht kun je indienen bij de Autoriteit Persoonsgegevens.
+staat, beheer je zelf. Een klacht kun je indienen bij de Autoriteit
+Persoonsgegevens.
 
 ## English
 
 **Who.** [Name] runs Waaier at [waaier.example.org]. Questions:
 [e-mail address].
 
-**No account.** You make no account. Your name, weight, FTP,
-heart rate, settings and rides are only in your browser, on your own device.
-We do not see them. You delete them with your browser's site data.
+**No account.** You make no account. Your name, weight, FTP, heart rate,
+settings and rides are in your browser, on your own device, and you delete
+them with your browser's site data. What of them leaves your device is
+below. [If this server keeps the game log:] Of each group ride, and of a
+ride alone that you keep, that is its start and end, the plan in short
+(the route, the workout's name, which group your group rode along with)
+and the distance, with your name, your IP address and your browser.
 
 **The server** writes nothing to disk, but pieces of map (under The map
 and The 3D world of your own route), those 3D worlds
@@ -163,9 +188,11 @@ only in its memory: an empty group closes after 15 minutes, a place is kept
 for 30 minutes. To limit abuse it counts, also only in its memory, per IP
 address the connections, the groups it opened and the rides it is sending,
 while they are there, wrong codes and requests to an Endurain for 10
-minutes, requests to Strava and intervals.icu for 2 minutes, the pieces
-of map it had fetched for 6 minutes, and the worlds it had made for an
-hour.
+minutes, requests to Strava and intervals.icu for 2 minutes, the rides
+alone it reported or tried to for an hour, also per network (the first
+three numbers of an IPv4 address, of an IPv6 address the first part, its
+/48), the pieces of map it had fetched for 6 minutes, and the worlds it
+had made for an hour.
 [Our reverse proxy keeps IP addresses and the addresses asked for [for how
 long] / keeps nothing.] Your browser sends a random number along, so that
 you get your place and your role (host, coach) back when you return, and who
@@ -189,16 +216,26 @@ sees the route, a GPX file of your own too; their rides keep another's GPX
 without its places and without its name, so that it goes nowhere with
 their ride.
 
-**The game log** [if this server keeps one; else leave this out, and say
-under The server that it writes nothing to disk but pieces of map]. Of each ride in a group
-the server writes down who rode and how far: your name in the group, your
-IP address (of an IPv6 address the first part, your /64), your browser (its
-User-Agent), the plan in short (a ride or a workout, the route, the
-workout's name) and how many metres you rode. Who only watches or coaches
-without a bike and a second screen are not in it, nor is a ride alone. It
-stays twelve months and then goes. [Name] uses it for [an overview of the
-rides and to see abuse]. The app's help, under What goes where, says
-whether this server keeps one.
+**The game log** [if this server keeps one, with `-games`; else leave this
+out, and say under The server that it writes nothing to disk but pieces of
+map. With `-games ""` it keeps nothing]. Of each ride in a group the server
+writes down who rode, when and how far: your name in the group, your IP
+address (of an IPv6 address the first part, your /64), your browser (its
+User-Agent), the plan in short (a ride or a workout, the route and its name,
+the workout's name, which group your group rode along with) and how many
+metres you rode. Of a ride alone the app sends, at its end, your name, the
+plan in short, how long ago the ride started and how many metres you rode;
+the server writes that down, with your IP address and your browser. A ride
+alone that you delete as you stop, or that is too short to keep, does not go
+there; delete it later under My rides, and it stays in the game log. Of your
+own GPX route it says only that it is your own route, and of your own
+workout, one from intervals.icu too, only that it is your own workout: not
+their names. Your heart rate, power, speed, cadence, weight, age and FTP are
+never in it; your average speed does follow from a ride's start, end and
+distance. Who only watches or coaches without a bike and a second screen are
+not in it. It stays twelve months and then goes. [Name] uses it for [an
+overview of the rides and to see abuse]. The app's help, under What goes
+where, says whether this server keeps one.
 
 **After the ride** your phone sends the group a few numbers of your ride:
 time, distance, your power as a share of your FTP, heart rate, time on

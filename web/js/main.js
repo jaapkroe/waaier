@@ -119,6 +119,7 @@ async function finish({ why = '', drop = false } = {}) {
   hush();
   // My ride in a few numbers, for the group's overview after it.
   if (ride && s.sum && net.room) net.send({ t: 'sum', s: s.sum });
+  if (ride && s.solo && app.config.games) s.logSolo(ride);
   if (ride) go('summary', { ride, fresh: true, why });
   else if (watched && net.room) {
     // Who watched has nothing to save: the group after the ride instead.

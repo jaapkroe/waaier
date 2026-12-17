@@ -10,8 +10,14 @@
 // an FTP to take, and the rides before: by week, fitness and form, the FTP
 // over time, the records. All rides in one file, and back on another device.
 // The road on the map: tiles of a tile host played here, through the server.
+// A ride alone in the game log: one kept with its route, the route's name
+// and the metres, and nothing of power or the body, sent or written; one
+// too short to keep not at all.
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PORT, demo, launch, pastRides, rider, serve, sleep, tileHost } from './lib.mjs';
 
 const KEY = 'endurain_' + 'k'.repeat(43);
@@ -43,13 +49,17 @@ const endurainHere = (route, req) => {
   json(200, job[1].length ? { status: 'succeeded', activity_ids: job[1] } : { status: 'failed', error_code: 'no_activities_found', activity_ids: [] });
 };
 const tiles = await tileHost();
-const stop = await serve({ TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' });
+const games = mkdtempSync(join(tmpdir(), 'waaier-games-'));
+const stop = await serve({ TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' }, ['-games', games]);
+const logged = () => readdirSync(games).flatMap(f => readFileSync(join(games, f), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)));
 const b = await launch();
 try {
   const r = await rider(b, 'Jaap', { ftp: 250, map: 300 });
   const { page } = r;
   const press = (name, o = {}) => page.getByRole('button', { name, exact: true, ...o }).click();
   await page.context().route('**/api/endurain/**', endurainHere);
+  const solos = []; // what the app sent of its rides alone, for the game log
+  page.on('request', q => { if (new URL(q.url()).pathname === '/api/solo') solos.push(JSON.parse(q.postData())); });
 
   // Koppelen, on the home screen: each way out, none linked; Garmin said.
   await page.getByRole('button', { name: /^Koppelen/ }).click();
@@ -91,12 +101,34 @@ try {
   // A short ride on the demo trainer: a test, not training, so it goes
   // nowhere by itself; a tap would send it.
   await demo(page);
+  // Too short to keep: nothing to the game log.
+  await page.getByRole('button', { name: /^Alleen rijden/ }).click();
+  await press('Start');
+  await press('Stop');
+  await press(/Stop en bewaar/);
+  await page.getByText('Te kort om te bewaren.').waitFor();
+  await sleep(1000);
+  assert.deepEqual([solos, logged()], [[], []], 'a ride too short is not sent, nor written');
   await page.getByRole('button', { name: /^Alleen rijden/ }).click();
   await press('Start');
   await sleep(33000); // a ride is kept from 30 seconds on
   await press('Stop');
   await press(/Stop en bewaar/);
   await page.getByText('Gereden op de proeftrainer: deze rit gaat niet vanzelf. Met een tik gaat hij wel.').waitFor();
+  // Kept: its match and end in the game log, with the route by id and name
+  // and the metres; sent and written, no field of power or the body.
+  for (let i = 0; logged().length < 2 && i < 50; i++) await sleep(100);
+  const [sent] = solos;
+  const [match, end] = logged();
+  assert.equal(solos.length, 1, 'sent once');
+  assert.deepEqual([Object.keys(sent).sort(), Object.keys(sent.plan).sort()], [['m', 'name', 'plan', 'secs'], ['even', 'mode', 'route', 'together']]);
+  assert.deepEqual([match.t, match.room, match.opts.route, match.opts.routeName, match.players.map(x => [x.seat, x.name]), end.t, end.match, end.total, end.winner],
+    ['match', '', 'zevenheuvelen', 'Zevenheuvelenweg', [[0, 'Jaap']], 'end', match.match, [sent.m], 0]);
+  assert.ok(sent.m > 0 && sent.secs >= 30, `${sent.m} m in ${sent.secs} s`);
+  const keys = x => (x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => [...(Array.isArray(x) ? [] : [k]), ...keys(v)]) : []);
+  assert.deepEqual([...new Set(keys([match, end]))].sort(), ['at', 'device', 'even', 'game', 'ip', 'match', 'mode', 'name', 'opts', 'players', 'room',
+    'route', 'routeName', 'seat', 't', 'together', 'total', 'version', 'winner'], 'nothing else written');
+  console.log('ok  a ride alone, kept, is in the game log with its route, the route\'s name and the metres, and nothing of power or the body; one too short is not');
   await page.getByRole('button', { name: 'Zet op Endurain', exact: true }).waitFor();
   await sleep(1500);
   assert.equal(seen.filter(x => x.path === '/api/endurain/upload').length, 0, 'not by itself');
@@ -783,4 +815,5 @@ try {
   await b.close();
   stop();
   tiles.close();
+  rmSync(games, { recursive: true, force: true });
 }

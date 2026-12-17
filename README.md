@@ -146,9 +146,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   what. Beside it the other language (Nederlands, English), a tap away.
 - **In colour**: the cream, celeste, yellow and red of old racing jerseys,
   with the champion's bands.
-- **A log of the group rides**, when the server is started with `-games`:
-  who rode, and how far ([the format](docs/server.md#game-log), [what it
-  keeps](docs/privacy.md)).
+- **A log of the rides**, when the server is started with `-games`: who
+  rode, when, which route and how far, in a group or alone
+  ([the format](docs/server.md#game-log), [what it keeps](docs/privacy.md)).
 
 ## What it runs on
 
@@ -187,8 +187,9 @@ worlds of riders' own routes. Rooms live in memory, and a restart
 ends the rides in progress. On disk it keeps the map's tiles of where riders
 rode, four weeks each and not who asked, and the 3D worlds it baked of
 riders' own routes, not who asked either (in `/cache`, a volume), and with
-`-games` a log of the rides of groups: of each who rode the name, address
-and browser and how far, for twelve months ([the format](docs/server.md#game-log)).
+`-games` a log of the rides in groups and of those alone that the app keeps:
+of each who rode the name, address and browser, the route and how far, for
+twelve months ([the format](docs/server.md#game-log)).
 The podman unit sets it; without it nothing of the sort is kept, and the
 help tells each rider which it is. In front of it goes a reverse proxy
 with https and websockets.

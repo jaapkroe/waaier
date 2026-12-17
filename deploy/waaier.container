@@ -2,9 +2,10 @@
 # make install and make deploy copy it afresh: changes of your own go in a
 # drop-in, ~/.config/containers/systemd/waaier.container.d/*.conf (README).
 # Rooms live in memory: a restart ends the rides in progress. The game log of
-# the rides of groups goes to the named volume waaier-games, owned by the
-# server's user (:U) (docs/server.md, "Game log"): each rider's name,
-# address and browser and how far they rode, kept twelve months. To keep
+# the rides, in groups and alone, goes to the named volume waaier-games,
+# owned by the server's user (:U) (docs/server.md, "Game log"): each rider's
+# name, address and browser, the route and how far they rode, kept twelve
+# months. To keep
 # nothing of the sort, a drop-in with `Exec=-games ""`.
 # The map's tiles go to the volume waaier-tiles, mounted at /cache: of where
 # riders rode, not who; four weeks each, 256 MB at most (TILE_CACHE_MB). So
