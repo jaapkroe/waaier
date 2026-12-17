@@ -194,12 +194,21 @@ server's plans and bytes (or, under Node, straight from S3), the heights as
 Terrarium PNGs, which `png.js` decodes with the platform's own inflate.
 `bake.py` and `pack.py` still make the worlds of the app's own routes.
 
-To ask little of a phone it reads each type once, a row group at a time
-with the next one fetched meanwhile, four requests at most at once. Of each
-row it reads the box first; the other columns only of rows in the route's
-box, and a page of a column none of whose rows is in it is not even
-decompressed (`readRows`'s `where`). It keeps only what the world keeps,
-and the grids as bytes and 32-bit floats.
+What it holds does not grow with how much the map has. It reads each type
+once, a row group at a time, the next ones fetched meanwhile (8 at most,
+24 MB of them compressed), 16 requests at most at once. Of each row it
+reads the box first; the other columns only of rows in the route's box,
+and a page of a column none of whose rows is in it is not even
+decompressed (`readRows`'s `where`). The ground is painted as the rows
+come: a cell takes an area of a type where it is no bigger than the one it
+has of that type, which is what painting them biggest first leaves. Of the
+rest it keeps the nearest the route, `CAP` in `bake.js` of each: 10,000
+buildings, 2000 parts, 8000 of each kind of thing (trees, points, lines,
+streams, places) and 5000 roads and as many railways, some twice what the
+densest of the app's worlds has in 5 km of route; past twice that the
+farthest go, and the header's `dropped` says how many of each. A piece of
+a longer route can be baked in the frame of the whole (`origin`), and its
+header then says which it is (`piece`).
 
 It does as `bake.py`, with `geom.js` for what shapely and Pillow do there:
 a polygon is filled pixel for pixel as Pillow fills it, an outline
