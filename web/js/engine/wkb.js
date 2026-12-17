@@ -7,8 +7,8 @@
 // point NaNs; a GeometryCollection is { type, dims, geometries }. Reads
 // ISO WKB (Z and M as 1000s on the type) and EWKB (as flags, and an SRID,
 // which is skipped), little- and big-endian. Bytes that end before the
-// geometry does, or go on after it, are an error. Not used by the app yet
-// (docs/world3d.md, "Overture on the device").
+// geometry does, or go on after it, are an error. The server's bake reads
+// with it (docs/world3d.md, "Overture in JavaScript").
 
 const TYPES = [, 'Point', 'LineString', 'Polygon', 'MultiPoint', 'MultiLineString', 'MultiPolygon', 'GeometryCollection'];
 const LE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;

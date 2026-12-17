@@ -36,10 +36,7 @@ func relayLimit() *limit {
 
 // take counts a request: false when the address asked too much of late, or
 // too many are under way. Each taken is done.
-func (l *limit) take(ip string) bool { return l.spend(ip, 1) }
-
-// spend counts n at once, as the bytes of /api/overture/bytes.
-func (l *limit) spend(ip string, n float64) bool {
+func (l *limit) take(ip string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
@@ -48,12 +45,12 @@ func (l *limit) spend(ip string, n float64) bool {
 	}
 	one, home := netOf(ip, 32, 64), netOf(ip, 32, 56)
 	a, b := l.fill(one, l.burst, l.every, now), l.fill(home, 2*l.burst, l.every/2, now)
-	if a.n < n || b.n < n || l.n >= l.busy || l.busyBy[home] >= l.busyIP {
+	if a.n < 1 || b.n < 1 || l.n >= l.busy || l.busyBy[home] >= l.busyIP {
 		return false
 	}
-	l.left[one] = allowance{a.n - n, now}
+	l.left[one] = allowance{a.n - 1, now}
 	if home != one {
-		l.left[home] = allowance{b.n - n, now}
+		l.left[home] = allowance{b.n - 1, now}
 	}
 	l.n++
 	l.busyBy[home]++

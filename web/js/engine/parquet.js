@@ -1,8 +1,8 @@
 // Parquet files read by byte range: the footer with the schema and the
 // statistics of each row group, and chosen columns of chosen row groups as
 // rows, the same as pyarrow's to_pylist gives them. Made for the GeoParquet
-// of Overture Maps (docs/world3d.md, "Overture on the device"); the app
-// does not use it yet.
+// of Overture Maps (docs/world3d.md, "Overture in JavaScript"), which the
+// server's bake reads with it.
 //
 // readRange(offset, length) gives a Promise of those bytes: of a buffer, a
 // fetch with a Range header or a server. Pages compressed with ZSTD, as

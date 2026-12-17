@@ -24,26 +24,21 @@ import (
 	"time"
 )
 
-// overture lets a device bake a world round a route of its own, as bake.py
-// does on a computer (a prototype: docs/world3d.md, "Overture on the
-// device"). The device reads Overture Maps' GeoParquet through this server:
-// GET /api/overture/plan says which row groups of a theme meet a box and
-// where their columns lie, and GET /api/overture/bytes passes those bytes
-// on from S3. The plan comes from an index of the files' footers, which
-// the server builds once per release and theme (some 850 MB of footers for
-// all ten), keeps on disk and holds in memory, so a device never reads a
-// footer. docs/server.md has the addresses and the plan's JSON.
+// overture tells a bake of this server (worlds.go) where in Overture Maps'
+// GeoParquet the parts round a box lie: GET /api/overture/plan says which
+// row groups of a theme meet a box and where their columns lie, and the
+// bake fetches those bytes from S3 itself. The plan comes from an index of
+// the files' footers, which the server builds once per release and theme
+// (some 850 MB of footers for all ten), keeps on disk and holds in memory,
+// so a bake never reads a footer. docs/server.md has the plan's JSON.
 type overture struct {
 	release string // OVERTURE_RELEASE
 	base    string // the bucket, over HTTPS
 	dir     string // TILE_DIR/overture/<release>: the index on disk
 	get     *http.Client
-	who     func(*http.Request) string
-	bytes   *limit        // what an address may have passed on, in bytes
 	slots   chan struct{} // footers fetched and read at once, of all themes
-	mu      sync.Mutex    // guards themes and files
+	mu      sync.Mutex    // guards themes
 	themes  map[string]*oState
-	files   map[string]int64 // the files of the themes indexed: path after the release → size
 }
 
 // The themes and their columns that bake.py reads (routes/bake.py, read()
@@ -68,26 +63,18 @@ var overtureThemes = map[string]struct {
 
 // bake.py's release (OVERTURE there); the bucket in Amazon's us-west-2,
 // which anyone may read. A plan waits 40 s for an index being built, then
-// says 503: the device asks again. 16 footers are fetched at once. One
-// request passes 128 MiB at most; an address 512 MiB at once and as much
-// again in an hour, an IPv6 /56 twice that, 8 requests at once of one /56
-// and 32 of everyone.
+// says 503: the bake asks again. 16 footers are fetched at once.
 const (
 	overtureRelease = "2026-11-18.0"
 	overtureBucket  = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/"
 	overtureWait    = 40 * time.Second
 	overtureFetches = 16
-	overtureMost    = 128 << 20
-	overtureBudget  = 512 << 20
 )
 
 var overtureRel = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+$`)
 
-// overtureOf: OVERTURE_RELEASE, or bake.py's; "" with OVERTURE=off.
-func overtureOf(onOff, v string) string {
-	if off(onOff) {
-		return ""
-	}
+// overtureOf: OVERTURE_RELEASE, or bake.py's.
+func overtureOf(v string) string {
 	if v = strings.TrimSpace(v); v == "" {
 		return overtureRelease
 	}
@@ -98,46 +85,26 @@ func overtureOf(onOff, v string) string {
 	return v
 }
 
-// newOverture: nil when it is off. Nothing is fetched until a device asks.
-func newOverture(c config, who func(*http.Request) string) *overture {
-	if c.Overture == "" {
-		return nil
-	}
+// newOverture: nothing is fetched until a bake asks.
+func newOverture(c config) *overture {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.ResponseHeaderTimeout, tr.MaxIdleConnsPerHost = 20*time.Second, overtureFetches
-	o := &overture{release: c.Overture, base: overtureBucket, dir: filepath.Join(c.TileDir, "overture", c.Overture),
-		get: &http.Client{Transport: tr}, who: who, slots: make(chan struct{}, overtureFetches),
-		themes: map[string]*oState{}, files: map[string]int64{},
-		bytes: &limit{burst: overtureBudget, every: time.Hour / overtureBudget, busy: 32, busyIP: 8}}
-	if o.who == nil {
-		o.who = peer
-	}
-	return o
-}
-
-func (o *overture) routes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/overture/plan", o.plan)
-	mux.HandleFunc("GET /api/overture/bytes", o.pass)
-}
-
-// about: what GET /api/config says of it, the release; nil when it is off.
-func (o *overture) about() any {
-	if o == nil {
-		return nil
-	}
-	return o.release
+	return &overture{release: c.Overture, base: overtureBucket, dir: filepath.Join(c.TileDir, "overture", c.Overture),
+		get: &http.Client{Transport: tr}, slots: make(chan struct{}, overtureFetches), themes: map[string]*oState{}}
 }
 
 // The heights of a bake: Terrarium tiles, as bake.py fetches them (TILES
 // there), at zoom 10 (its far land) to 15, through a tile proxy of their
-// own, kept in TILE_DIR/dem: GET /api/dem/{z}/{x}/{y}.png.
+// own, kept in TILE_DIR/dem: GET /api/dem/{z}/{x}/{y}.png. Only a bake
+// asks, as much as it needs: no allowance per address.
 const terrarium = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
-func newHeights(c config, who func(*http.Request) string) *tiles {
-	if c.Overture == "" {
-		return nil
+func newHeights(c config) *tiles {
+	t := openTiles("heights", terrarium, "", filepath.Join(c.TileDir, "dem"), c.TileMB, 10, 15, peer)
+	if t != nil {
+		t.free = true
 	}
-	return openTiles("heights", terrarium, "", filepath.Join(c.TileDir, "dem"), c.TileMB, 10, 15, who)
+	return t
 }
 
 // The index of one theme: the schema of the columns kept (as JSON, the
@@ -199,10 +166,6 @@ func (o *overture) index(theme string) *oState {
 		o.mu.Lock()
 		if s.idx, s.err = idx, err; err != nil {
 			delete(o.themes, theme) // the next plan tries again
-		} else {
-			for _, f := range idx.Files {
-				o.files[f.Path] = f.Size
-			}
 		}
 		o.mu.Unlock()
 		close(s.done)
@@ -468,7 +431,7 @@ func boxOf(v string) ([4]float64, bool) {
 	return b, b[0] < b[2] && b[1] < b[3] && b[2]-b[0] <= 1 && b[3]-b[1] <= 1 && b[1] >= -90 && b[3] <= 90
 }
 
-// What a plan says (docs/server.md, "Baking on the device").
+// What a plan says (docs/server.md, "Worlds of one's own").
 type oPlan struct {
 	Release string          `json:"release"`
 	Theme   string          `json:"theme"`
@@ -533,52 +496,6 @@ func (f *oFile) plan(k, g int, repeated []bool) oPlanGroup {
 		}
 	}
 	return out
-}
-
-// pass answers GET /api/overture/bytes?file=<path>&start=<n>&length=<n>:
-// those bytes of a file of the index, from the bucket, as they come.
-func (o *overture) pass(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	file := q.Get("file")
-	start, e1 := strconv.ParseInt(q.Get("start"), 10, 64)
-	n, e2 := strconv.ParseInt(q.Get("length"), 10, 64)
-	o.mu.Lock()
-	size, known := o.files[file]
-	o.mu.Unlock()
-	if !known || e1 != nil || e2 != nil || start < 0 || n < 1 || n > overtureMost || start+n > size {
-		http.Error(w, "file: a file of a plan; start and length: bytes within it, 128 MiB at most", http.StatusBadRequest)
-		return
-	}
-	ip := o.who(r)
-	if !o.bytes.spend(ip, float64(n)) {
-		w.Header().Set("Retry-After", "10")
-		http.Error(w, "too many requests at once, or bytes of late", http.StatusTooManyRequests)
-		return
-	}
-	defer o.bytes.done(ip)
-	req, err := http.NewRequestWithContext(r.Context(), "GET", o.base+"release/"+o.release+"/"+file, nil)
-	if err != nil {
-		http.Error(w, "bad file", http.StatusBadRequest)
-		return
-	}
-	req.Header.Set("User-Agent", fmt.Sprintf(tileAgent, version))
-	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, start+n-1))
-	res, err := o.get.Do(req)
-	if err != nil {
-		http.Error(w, "the bucket did not answer", http.StatusBadGateway)
-		return
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusPartialContent || res.ContentLength != n {
-		http.Error(w, "the bucket answered "+res.Status, http.StatusBadGateway)
-		return
-	}
-	h := w.Header()
-	h.Set("Content-Type", "application/octet-stream")
-	h.Set("Content-Length", strconv.FormatInt(n, 10))
-	h.Set("Cache-Control", "public, max-age=604800, immutable") // a release's files never change
-	h.Set("X-Content-Type-Options", "nosniff")
-	io.CopyN(w, res.Body, n)
 }
 
 // readFooter reads a Parquet footer (its FileMetaData, in Thrift's compact

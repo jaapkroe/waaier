@@ -37,6 +37,7 @@ type tiles struct {
 	most   int64  // bytes the kept tiles may take, TILE_CACHE_MB
 	get    *http.Client
 	who    func(*http.Request) string // the address asking (clientIP)
+	free   bool                       // no allowance per address: the heights, which only a bake asks for
 	slots  chan struct{}              // fetches from the tile host under way
 
 	mu       sync.Mutex
@@ -123,7 +124,7 @@ func newTiles(c config, who func(*http.Request) string) *tiles {
 }
 
 // openTiles: tiles of a source, kept in a folder of their own in root. The
-// map's, and the heights a device bakes a world with (newHeights).
+// map's, and the heights the server bakes a world with (newHeights).
 func openTiles(what, src, credit, root string, mb int64, lo, hi int, who func(*http.Request) string) *tiles {
 	sum := sha256.Sum256([]byte(src))
 	t := &tiles{what: what, lo: lo, hi: hi, src: src, credit: credit, root: root, dir: filepath.Join(root, hex.EncodeToString(sum[:6])),
@@ -243,7 +244,7 @@ func (t *tiles) kept(file string) ([]byte, time.Time) {
 // the address may, and there is room among the fetches under way. A
 // status of its own without a tile.
 func (t *tiles) fetch(r *http.Request, z, x, y int) ([]byte, int) {
-	if !t.take(t.who(r)) {
+	if !t.free && !t.take(t.who(r)) {
 		return nil, http.StatusTooManyRequests
 	}
 	wait := time.NewTimer(tileWait)

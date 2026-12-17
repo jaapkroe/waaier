@@ -104,7 +104,7 @@ each frame only says where the camera is.
     route.py  Overture's roads → routes/<id>.gpx, for a route over them
     bake.py   OpenStreetMap (Overture), ESA WorldCover, Terrarium heights → data/<id>/
     pack.py   data/<id>/ → web/worlds/<id>.bin (0.8 MB for the Alpe)
-    bake.mjs  bake.py and pack.py in one, in JavaScript (a prototype, below)
+    bake.mjs  bake.py and pack.py in one, in JavaScript: the server's bake of a rider's own route (below)
 
 All are in `routes/` ([how](../routes/README.md)).
 
@@ -164,56 +164,67 @@ round a few more). A building's parts are kept with it, however far they reach.
 The land is one of 19 classes (with cemeteries, sports pitches and vineyards). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
 
-### Overture on the device
+### Overture in JavaScript
 
 Three readers in `web/js/engine/` read Overture Maps as `bake.py` reads it,
-in plain JavaScript, so that a world could one day be baked on the rider's
-own device: `parquet.js` reads its Parquet files by byte range, `zstd.js`
-decompresses their pages (Zstandard, which no browser does) and `wkb.js`
-reads their geometries. The app does not use them yet; the comment at the
-top of each file says what it reads.
+in plain JavaScript: `parquet.js` reads its Parquet files by byte range,
+`zstd.js` decompresses their pages (Zstandard) and `wkb.js` reads their
+geometries. The comment at the top of each file says what it reads.
 
-The device reads no footer: the server does (a prototype; [the
-server](server.md), "Baking on the device"). Its plan of one of Overture's
-types and a box names the row groups that may hold rows in the box, as
-`bake.py` picks them, and where their columns lie; `fromPlan` in
-`parquet.js` makes the files of a plan, whose row groups `readRows` reads,
-and the bytes come from S3 through the server, as do the Terrarium
-heights.
+A bake reads no footer: the server does ([the server](server.md), "Worlds
+of one's own"). Its plan of one of Overture's types and a box names the
+row groups that may hold rows in the box, as `bake.py` picks them, and
+where their columns lie; `fromPlan` in `parquet.js` makes the files of a
+plan, whose row groups `readRows` reads.
 
 Their tests read small files made by `test/data/make.py` and
 `test/zstd.py`.
 
-### Baking on the device
+### A route of one's own
 
-A prototype: `web/js/engine/bake.js` does what `bake.py` and `pack.py` do,
-in plain JavaScript without a DOM, so that the same code bakes a world in a
-worker on a phone and under Node (`routes/bake.mjs`). It gives the world as
-`pack.py` writes it, for `scenery.js` as it is. Overture comes as the
-server's plans and bytes (or, under Node, straight from S3), the heights as
-Terrarium PNGs, which `png.js` decodes with the platform's own inflate.
-`bake.py` and `pack.py` still make the worlds of the app's own routes.
+A prototype: the server bakes the world of a rider's own route
+([the server](server.md), "Worlds of one's own"), with
+`web/js/engine/bake.js` under Node (`routes/bake.mjs`). `bake.js` does what
+`bake.py` and `pack.py` do, in plain JavaScript without a DOM, and gives
+the world as `pack.py` writes it, for `scenery.js` as it is. Overture comes
+as the server's plans and the bytes from S3, the heights as Terrarium PNGs,
+which `png.js` decodes with the platform's own inflate. `bake.py` and
+`pack.py` still make the worlds of the app's own routes.
 
-What it holds does not grow with how much the map has. It reads each type
-once, a row group at a time, the next ones fetched meanwhile (8 at most,
-24 MB of them compressed), 16 requests at most at once. Of each row it
-reads the box first; the other columns only of rows in the route's box,
-and a page of a column none of whose rows is in it is not even
-decompressed (`readRows`'s `where`). The ground is painted as the rows
-come: a cell takes an area of a type where it is no bigger than the one it
-has of that type, which is what painting them biggest first leaves. Of the
-rest it keeps the nearest the route, `CAP` in `bake.js` of each: 10,000
-buildings, 2000 parts, 8000 of each kind of thing (trees, points, lines,
-streams, places) and 5000 roads and as many railways, some twice what the
-densest of the app's worlds has in 5 km of route; past twice that the
-farthest go, and the header's `dropped` says how many of each. A piece of
-a longer route can be baked in the frame of the whole (`origin`), and its
-header then says which it is (`piece`).
+**In pieces.** A route is baked in pieces of some 5 km along it (the
+metres from point to point, as `meters` in `route.js`), one after the
+other, each a world of its own: the box round its stretch of the route and
+its margin, never one box round the whole route. All pieces have one
+frame, the route's first point (`lat0`, `lon0`), so that each lies where
+the road and the others lie. Its header also has `piece: {from, to, at}`:
+the metres along the route it covers, and the number of its first point in
+the route (its `own` begins there). The settings (`defaults`) are of the
+whole route; the country and region of each piece are of the land under
+it. Where two pieces meet, both have the ground and what stands near the
+road there.
+
+**Bounded memory.** What a bake holds does not grow with the route's
+length, nor with how much the map has:
+
+- It reads each type once per piece, a row group at a time, the next ones
+  fetched meanwhile (8 at most, 24 MB of them compressed); of each row the
+  box first, the other columns only of rows in the box, and a page of a
+  column none of whose rows is in it is not even decompressed
+  (`readRows`'s `where`).
+- The ground is painted as the rows come: a cell takes an area of a type
+  where it is no bigger than the one it has of that type, which is what
+  painting them biggest first leaves. What it holds of the ground is a few
+  arrays of as many values as the box has cells (4 million at most).
+- Of the rest it keeps the nearest the route, `CAP` in `bake.js` of each:
+  10,000 buildings, 2000 parts, 8000 of each kind of thing (trees, points,
+  lines, streams, places) and 5000 roads and as many railways, some twice
+  what the densest of the app's worlds has in 5 km. Past twice that the
+  farthest go; the header's `dropped` says how many of each.
 
 It does as `bake.py`, with `geom.js` for what shapely and Pillow do there:
 a polygon is filled pixel for pixel as Pillow fills it, an outline
 simplified as GEOS simplifies it, a house's rectangle the least one round
-it. Where it differs:
+it. Where it differs from `bake.py`:
 
 - `bake.py` clips each polygon to the world's box first, in degrees. GEOS
   then gives a hole that touches the outer ring, or crosses the box's
@@ -236,31 +247,12 @@ it. Where it differs:
 For a route of one's own `defaults` in `bake.js` chooses the settings, and
 the country and region come from the map: the country of Overture's
 division points nearest the route, the region from `styleOf` in
-`looks.js`. A route whose world would be more than 4 million cells of 5 m
-(10 by 10 km) is not baked.
+`looks.js`.
 
-In the app (`web/js/worlds.js`, `web/js/bake-worker.js`), where the server
-offers it (`overture` in `/api/config`), a route of one's own has *Make a
-3D world on this device* under it in the plan of a ride. The bake runs in a
-module worker of its own, with the server's plan, bytes and heights as its
-sources (`cache: 'no-store'`: the browser keeps none of them); a line says
-the stage, the MB fetched and the time, with Stop. Done, the worker ends
-and only the world is kept: in IndexedDB (database `waaier-worlds`, apart
-from the rides') under the route's key (`roadKey` in `race.js`), and in
-localStorage (`worlds`) that it has one, with the numbers of its bake, which
-the plan shows in one line: the time in all, the MB fetched, about how long
-it computed (from how late a timer every 4 ms came), the most memory where
-the browser says it (Chromium gives none for a worker), and the device's
-cores and memory. Stopped or failed, nothing is kept; removing the route
-removes its world. `worldOf` in `world3d.js` gives such a route its world,
-which the scenery worker takes from IndexedDB in place of `web/worlds/`.
-
-Nijmegen's route as a GPX (9.1 km) fetches 124 MB in some 430 requests and
-keeps a world of 378 kB; in Chromium on a computer near S3 that took 15 to
-29 s, 2 to 3 s of it computing, the worker's heap and buffers 100 MB at
-most. The Alpe's 14 km fetch 130 MB. Most of it is the polygons of land,
-land use and water, whose row groups `readRows` reads whole once one of
-their rows is in the box.
+The app's own part, fetching a route's pieces and drawing those near the
+rider, is not in this prototype yet: its bake on the device
+(`web/js/worlds.js`, `web/js/bake-worker.js`) is offered only where
+`/api/config` says `overture`, which the server no longer does.
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 

@@ -67,7 +67,9 @@ func main() {
 	}
 	// No ReadTimeout: a connection that becomes a WebSocket lasts. An upload
 	// has its own (upFor), and a connection idle between requests goes.
-	h := newHub(fromEnv())
+	cfg := fromEnv()
+	cfg.Addr = *addr
+	h := newHub(cfg)
 	h.games = newGameLog(*games)
 	go func() {
 		for now := range time.Tick(time.Minute) {
@@ -107,7 +109,9 @@ type config struct {
 	TileCredit          string         // TILE_CREDIT: the name of their source, beside OpenStreetMap's
 	TileDir             string         // TILE_DIR: where they are kept
 	TileMB              int64          // TILE_CACHE_MB: how much of them, at most
-	Overture            string         // OVERTURE_RELEASE, bake.py's when not set; "" with OVERTURE=off: no bake on the device
+	Overture            string         // OVERTURE_RELEASE, bake.py's when not set
+	Bake                bakeConf       // BAKE and the rest: the 3D worlds of riders' own routes (worlds.go)
+	Addr                string         // -addr: where the server listens, for a bake to reach it
 }
 
 // clubConf is a club's room of CLUBS: its name, its ride each week, and
@@ -127,7 +131,7 @@ func fromEnv() config {
 		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")),
 		NoOpen:  off(os.Getenv("OPEN_RIDES")),
 		TileURL: tileSource(os.Getenv("TILES"), os.Getenv("TILE_URL")), TileDir: tileDir(os.Getenv("TILE_DIR")), TileMB: tileSize(os.Getenv("TILE_CACHE_MB")),
-		Overture: overtureOf(os.Getenv("OVERTURE"), os.Getenv("OVERTURE_RELEASE")),
+		Overture: overtureOf(os.Getenv("OVERTURE_RELEASE")), Bake: bakeOf(os.Getenv),
 	}
 	// CyclOSM's own name, unless TILE_URL names another source and
 	// TILE_CREDIT does not say whose it is.
@@ -279,11 +283,7 @@ func proxies(v string, set bool) []netip.Prefix {
 
 func routes(h *hub, web fs.FS) http.Handler {
 	mux := http.NewServeMux()
-	tl := newTiles(h.cfg, h.clientIP)
-	ov, dem := newOverture(h.cfg, h.clientIP), newHeights(h.cfg, h.clientIP)
-	if dem == nil {
-		ov = nil // a bake needs both
-	}
+	tl, ws := newTiles(h.cfg, h.clientIP), newWorlds(h.cfg, h.clientIP)
 	mux.HandleFunc("GET /ws", h.serveWS)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) { fmt.Fprintln(w, "ok") })
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
@@ -294,7 +294,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 		writeJSON(w, map[string]any{"photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
 			"stun": h.cfg.Stun, "ios": h.cfg.IOSApp, "version": version,
 			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil,
-			"tiles": tl.about(), "overture": ov.about()})
+			"tiles": tl.about(), "bake": ws != nil})
 	})
 	// The open rides, for everyone's home screen.
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })
@@ -311,10 +311,9 @@ func routes(h *hub, web fs.FS) http.Handler {
 		tl.routes(mux)
 		h.also = append(h.also, tl.tidy)
 	}
-	if ov != nil {
-		ov.routes(mux)
-		mux.HandleFunc("GET /api/dem/{z}/{x}/{y}", dem.serve)
-		h.also = append(h.also, ov.bytes.tidy, dem.tidy)
+	if ws != nil {
+		ws.routes(mux)
+		h.also = append(h.also, ws.tidy, ws.dem.tidy)
 	}
 	files := http.FileServerFS(web)
 	policy := cspFor(h.cfg.Photos)
