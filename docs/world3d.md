@@ -252,8 +252,9 @@ it. Where it differs from `bake.py`:
 
 For a route of one's own `defaults` in `bake.js` chooses the settings, and
 the country and region come from the map: the country of Overture's
-division points nearest the route, the region from `styleOf` in
-`looks.js`.
+division points nearest the route, within 25 km of its box (`LANDS`: a
+piece over a mountain can have none in its own), the region from `styleOf`
+in `looks.js`.
 
 ### Worlds from the server
 

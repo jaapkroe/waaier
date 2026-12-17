@@ -48,6 +48,7 @@ const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, W
 const HOUSES = 450; // m from the route: buildings (a route's `houses` in a dense town)
 const THINGS = 300; // m: street furniture, fences, hedges, ditches, places
 const TALL = 1500; // m: what is seen from afar
+const LANDS = 25000; // m: how far from the box a place still says which country it is
 const ROADS = 600; // m: other roads and railways
 // At most so many of each in a world, the nearest the route kept: houses
 // (the buildings within `houses` m, before those of no house are left
@@ -137,12 +138,12 @@ export async function bake(route, options, sources, progress = () => {}) {
   };
   const bytes = (file, start, len) => queue(() => counted(sources.bytes(file, start, len)));
   const dem = (z, x, y) => counted(sources.dem(z, x, y));
-  const inBox = b => b && b.xmin < e && b.xmax > w && b.ymin < n && b.ymax > s;
-  // The rows of a theme in the box, each with its geometry in metres (g),
-  // a row group at a time, the next ones fetched meanwhile.
-  async function* rows(type) {
+  // The rows of a theme in the box (or another), each with its geometry in
+  // metres (g), a row group at a time, the next ones fetched meanwhile.
+  async function* rows(type, [bw, bs, be, bn] = [w, s, e, n]) {
     tell(type);
-    const plan = await sources.plan(type, [w, s, e, n]);
+    const inBox = b => b && b.xmin < be && b.xmax > bw && b.ymin < bn && b.ymax > bs;
+    const plan = await sources.plan(type, [bw, bs, be, bn]);
     const groups = fromPlan(plan, bytes).flatMap(f => f.rowGroups.map((g, k) => [f, k, g.columns.reduce((a, c) => a + c.length, 0)]));
     if (!groups.length) return;
     const names = groups[0][0].schema.children.map(c => c.name), reading = [];
@@ -316,15 +317,17 @@ export async function bake(route, options, sources, progress = () => {}) {
 
   const { roads, rails, own } = await ways(rows, line, xs, ys, away, kept);
 
-  // Towns and villages, for the sign where the road comes in; and the
-  // country, where the most of the route's points have their nearest place.
-  const towns = [], lands = [];
-  for await (const row of rows('division')) {
+  // Towns and villages in the box, for the sign where the road comes in;
+  // and the country, where the most of the route's points have their
+  // nearest place within LANDS m (a stretch over a mountain has none).
+  const towns = [], lands = [], dy = LANDS / M, dx = LANDS / kx;
+  for await (const row of rows('division', [w - dx, s - dy, e + dx, n + dy])) {
     const g = row.g;
     if (g.type !== 'Point') continue;
     if (row.country) lands.push([g.points[0], g.points[1], row.country]);
     const name = row.names?.primary;
-    if (name && ['locality', 'neighborhood', 'macrohood'].includes(row.subtype)) {
+    if (name && ['locality', 'neighborhood', 'macrohood'].includes(row.subtype) && g.points[0] >= x0 && g.points[0] <= x1
+      && g.points[1] >= y0 && g.points[1] <= y1) {
       towns.push([r1(g.points[0]), r1(g.points[1]), cut(name, 40), row.subtype, row.class || '']);
     }
   }
