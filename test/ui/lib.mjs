@@ -1,6 +1,7 @@
 // Browsers for the checks: playwright from wherever it is installed.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -78,9 +79,10 @@ export const launch = () => chromium.launch({ args: ['--use-fake-device-for-medi
 export const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
 
 // set: other settings to start with, as { world3d: false }. iphone: as Safari on an iPhone.
+// before(ctx): what else the browser is to have before the app opens, as a bakery's serve.
 // The one-off tips (the wide view, the gears, what may be linked before the
 // first ride) count as seen, so they crowd out no other note.
-export async function rider(browser, name, me = {}, { width = 390, height = 844, lang = 'nl', path = '', touch = true, set = {}, iphone = false } = {}) {
+export async function rider(browser, name, me = {}, { width = 390, height = 844, lang = 'nl', path = '', touch = true, set = {}, iphone = false, before } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, locale: lang, permissions: ['camera', 'microphone'],
     ...(iphone ? { userAgent: IPHONE } : {}) });
   if (iphone) await ctx.addInitScript(() => Object.defineProperty(navigator, 'bluetooth', { value: undefined }));
@@ -90,12 +92,53 @@ export async function rider(browser, name, me = {}, { width = 390, height = 844,
   // Street photos come from outside: not here. What was asked is kept.
   const outside = [];
   await ctx.route(u => !/localhost/.test(u.hostname) && !u.protocol.startsWith('blob'), r => { outside.push(r.request().url()); r.abort(); });
+  await before?.(ctx);
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`${name}: ${e.stack || e.message}`));
   page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|Failed to load resource/.test(m.text())) errors.push(`${name}: ${m.text()}`); });
   await page.goto(URL + path);
   return { page, errors, name, ctx, outside };
 }
+
+// A server that bakes the worlds of routes of one's own (docs/world3d.md,
+// "Worlds from the server"), played in the browsers it serves (serve(ctx)):
+// /api/config says it bakes, and POST /api/worlds and GET /api/worlds/{key}
+// answer from said, key → {state, ...} as GET gives it, without S3 or a
+// bake. A route posted the first time gets next; with a status (429, 503)
+// it is refused, and asked again after Retry-After. A route posted without
+// heights gets heights(points) with the answer. A POST waits for hold
+// while there is one. posts: what was posted, by key; asked: the keys asked.
+export const worldKey = points => createHash('sha256').update(JSON.stringify(points.map(p => [p[0], p[1]]))).digest('hex');
+export function bakery() {
+  const w = {
+    said: new Map(), next: { state: 'queued', queue: 1 }, hold: null, posts: [], asked: [],
+    heights: points => points.map((_, i) => 20 + 40 * Math.sin((Math.PI * i) / (points.length - 1))),
+    serve: async ctx => {
+      await ctx.route('**/api/config', async r => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), worlds: true } }); });
+      await ctx.route(/\/api\/worlds(\/[0-9a-f]{64})?$/, async r => {
+        const q = r.request();
+        if (q.method() === 'POST') {
+          const { points } = q.postDataJSON(), key = worldKey(points), flat = points.every(p => p.length === 2);
+          w.posts.push({ key, flat });
+          await w.hold;
+          if (!w.said.has(key)) w.said.set(key, w.next);
+          const { status = 200, ...s } = w.said.get(key);
+          await r.fulfill({ status, headers: status === 200 ? {} : { 'Retry-After': '600' }, json: { key, ...s, ...(flat ? { ele: w.heights(points) } : {}) } });
+          return;
+        }
+        const key = q.url().split('/').pop(), s = w.said.get(key);
+        w.asked.push(key);
+        await (s && !s.status ? r.fulfill({ json: { key, ...s } }) : r.fulfill({ status: 404, body: 'no such world' }));
+      });
+    },
+  };
+  return w;
+}
+// A GPX file of a route of 6.7 km north from lat0, with heights or without.
+export const gpxFile = (name, lat0, heights = true) => `<gpx><trk><name>${name}</name><trkseg>${Array.from({ length: 300 }, (_, i) =>
+  `<trkpt lat="${(lat0 + i * 0.0002).toFixed(6)}" lon="5.9">${heights ? `<ele>${10 + i * 0.1}</ele>` : ''}</trkpt>`).join('')}</trkseg></trk></gpx>`;
+// A world's pieces as the server's index lists them, the first k baked.
+export const pieces = (n, k = 0) => Array.from({ length: n }, (_, i) => ({ from: i * 1000, to: (i + 1) * 1000, at: i * 100, ...(i < k ? { file: `${i}.bin` } : {}) }));
 
 // The demo trainer, as a person switches it on.
 export async function demo(page) {

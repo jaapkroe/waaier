@@ -3,7 +3,7 @@
 // screen, and buttons with names. node test/ui/audit.mjs [folder] keeps a
 // picture of each screen there.
 import { mkdirSync } from 'node:fs';
-import { URL as HOME, demo, launch, pastRides, rider, serve, sleep, tileHost } from './lib.mjs';
+import { URL as HOME, bakery, demo, gpxFile, launch, pastRides, pieces, rider, serve, sleep, tileHost } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -281,6 +281,34 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await look(o.page, 'photos-ask');
   errors = errors.concat(o.errors);
   await o.ctx.close();
+
+  // A route of one's own whose world the server bakes, played (bakery):
+  // under the route how far it is, then done with its numbers; in a race
+  // with company, the ride's slim bar.
+  const w = bakery();
+  const g = await rider(b, 'Ina', { ftp: 250 }, { width, height, before: w.serve,
+    set: { solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: true, together: false, bots: 3 }, road: null, v: 2 } } });
+  const gp = g.page;
+  const own = async (name, lat0) => {
+    await gp.getByRole('button', { name: /Wijzig/ }).first().click();
+    const tab = gp.getByRole('radio', { name: 'Eigen' });
+    if ((await tab.getAttribute('aria-checked')) !== 'true') await tab.click();
+    await gp.locator('dialog[open] input[type=file]').setInputFiles({ name: 'route.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(gpxFile(name, lat0)) });
+  };
+  await demo(gp);
+  await gp.getByRole('button', { name: /Alleen rijden/ }).click();
+  w.next = { state: 'baking', piece: 2, pieces: 3, index: pieces(3, 1) };
+  await own('Heuvelrondje', 51.8);
+  await gp.locator('dialog[open] .bake[role=progressbar]').waitFor(); await look(gp, 'bake-lobby');
+  w.said.set(w.posts.at(-1).key, { state: 'done', pieces: 3, index: pieces(3, 3), stats: { secs: 21, cpu: 11, mb: 72, peakMB: 195, worldKB: 726 } });
+  await gp.getByText('Route klaar').waitFor(); await look(gp, 'bake-done');
+  w.next = { state: 'baking', piece: 1, pieces: 4, index: pieces(4) };
+  await own('Rondje E', 52.2);
+  await gp.getByRole('button', { name: 'Finish: meer' }).click();
+  await gp.getByRole('button', { name: 'Start', exact: true }).click();
+  await gp.locator('.race strong').waitFor({ timeout: 10000 }); await gp.locator('.bake-bar').waitFor(); await look(gp, 'bake-ride');
+  errors = errors.concat(g.errors);
+  await g.ctx.close();
 
   // The first time: the questions, once. Then the FTP test alone, on the
   // route's resistance with a virtual gear, and what it gave.

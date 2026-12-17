@@ -536,12 +536,13 @@ a.btn { text-decoration: none; }
 .l-say { font-weight: 600; font-size: 15px; line-height: 1.25; min-height: 1.25em; }
 .loading small { font-size: 13px; }
 @container view (max-height: 260px) { .loading { top: 8px; padding: 6px 12px; gap: 3px; } .loading small { display: none; } }
-/* While the server still builds the route's world: slim, where the bar of
-   the 3D world goes, which has the place while it shows (ride.js). */
-.bake-bar { position: absolute; left: 50%; top: max(56px, 16%); z-index: 2; transform: translateX(-50%); width: min(300px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px; padding: 5px 12px 7px; border-radius: 8px; background: var(--glass); font-size: 14px; font-weight: 700; line-height: 1.2; pointer-events: none; }
+/* While the server still builds the route's world: slim, under the race and
+   the buttons, or beside the race (ride.js); the bar of the 3D world shows
+   instead while it shows. */
+.bake-bar { position: absolute; left: 50%; top: 60px; z-index: 2; transform: translateX(-50%); width: min(300px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px; padding: 5px 12px 7px; border-radius: 8px; background: var(--glass); font-size: 14px; font-weight: 700; line-height: 1.2; pointer-events: none; }
+.bake-bar.beside { left: auto; transform: none; }
 .bake-bar .l-track { height: 5px; }
 .view:has(.loading) .bake-bar { visibility: hidden; }
-@container view (max-height: 260px) { .bake-bar { top: 8px; } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .count:empty { display: none; }
 .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; font-weight: 800; color: #fff; background: rgba(20, 48, 61, .35); }

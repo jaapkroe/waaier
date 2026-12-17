@@ -343,8 +343,9 @@ their file (`pieces` in `worlds.js` gives one not baked yet no url), and
 each piece can be had as soon as it is baked. The ride takes the list anew
 as it grows and builds a piece once it is baked; under one that is not, the
 drawn road shows (`waiting` in `world3d.js`), with a slim bar over the
-picture in the lobby's words until the bake is done; the bar of the 3D
-build has its place while it shows. The Ventoux from Bédoin as a GPX
+picture in the lobby's words until the bake is done, over none of the
+race, the tiles and the buttons (`measure` in `ride.js`); while the bar of
+the 3D build shows, that one alone. The Ventoux from Bédoin as a GPX
 without heights (21.5 km, 4 pieces), Start pressed as soon as it was
 loaded, on a Pixel 7's screen: in the lobby 0.1 s after the file with
 1609 m of climbing, 3D 2.2 s after Start with 2 of its 4 pieces baked, the

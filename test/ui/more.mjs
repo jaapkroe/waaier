@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { crc } from '../../web/js/engine/fit.js';
 import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
 
-const stop = await serve();
+// BAKE=off: the GPX route's world is no bake from S3 beside the check (worlds.mjs plays those).
+const stop = await serve({ BAKE: 'off' });
 const b = await launch();
 const all = [];
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
@@ -185,22 +186,30 @@ try {
   await until('the workout runs', () => peek(s.page, '(app) => app.session?.elapsed > 2'));
   // Next and back side by side, always: a skip taken back as if it never
   // was; two taps at once one step on, as a bike shakes, and a tap after
-  // it the next; back, later on, to the start of the step.
+  // it the next; back, later on, to the start of the step. Back takes a
+  // skip back while it is yellow, 6 s (ride.js): what is tapped within them
+  // is tapped in one go, and what after them once it is no longer yellow,
+  // so that no wait of this check's on a busy machine decides which.
   const step = () => peek(s.page, '(app) => app.session.target().at.i');
   const nextStep = s.page.getByRole('button', { name: 'Volgende stap' });
   const stepBack = s.page.getByRole('button', { name: 'Stap terug' });
-  await nextStep.click();
-  await until('step 2', async () => (await step()) === 1);
+  const yellow = async () => /\bundo\b/.test(await stepBack.getAttribute('class'));
+  assert.deepEqual(await peek(s.page, `async (app) => {
+    const tap = name => document.querySelector('.coachbar [aria-label="' + name + '"]').click();
+    tap('Volgende stap');
+    const skipped = app.session.target().at.i, yellow = document.querySelector('.coachbar [aria-label="Stap terug"]').classList.contains('undo');
+    tap('Stap terug');
+    return [skipped, yellow, app.session.target().at.i === 0 && app.session.elapsed < 30];
+  }`), [1, true, true], 'step 2, Back yellow, and undone');
   assert.equal(await nextStep.count(), 1, 'next stays where it was');
-  await stepBack.click();
-  await until('undone', () => peek(s.page, '(app) => app.session.target().at.i === 0 && app.session.elapsed < 30'));
   await nextStep.evaluate(x => { x.click(); x.click(); }); // at once, whatever the machine's load
   await until('one step on', async () => (await step()) === 1);
   await sleep(1000);
   assert.equal(await step(), 1, 'not two');
   await nextStep.click();
   await until('two steps on', async () => (await step()) === 2);
-  await sleep(6500);
+  assert.ok(await yellow(), 'Back takes it back');
+  await until('Back no longer yellow', async () => !(await yellow()), 10000);
   await stepBack.click();
   await until('the start of the step', () => peek(s.page, '(app) => { const a = app.session.target().at; return a.i === 2 && a.step.s - a.left < 2; }'));
   assert.equal(await s.page.locator('.coachbar .btn .icon + span').count(), 4, 'pause, back, next and targets, each with its name');
@@ -340,10 +349,16 @@ try {
   await until('some 25 minutes to go', async () => /\snog 24:[45]\d$/.test(await t.page.locator('.then').innerText()));
   assert.equal(await t.page.getByRole('group', { name: 'Niveau voor iedereen' }).count(), 0, 'no level in a test');
   // Skipped, and taken back: as if nothing happened. Then skipped for good.
+  // Back within Back's 6 s, in the page: the test says a skip within a second.
   const off = () => peek(t.page, '(app) => app.session.testOff');
-  await t.page.getByRole('button', { name: 'Volgende stap' }).click();
-  await until('a skip', async () => (await off()) === 'skip');
-  await t.page.getByRole('button', { name: 'Stap terug' }).click();
+  assert.deepEqual(await peek(t.page, `async (app) => {
+    const tap = name => document.querySelector('.coachbar [aria-label="' + name + '"]').click();
+    tap('Volgende stap');
+    for (let i = 0; i < 50 && app.session.testOff !== 'skip'; i++) await new Promise(r => setTimeout(r, 100));
+    const said = app.session.testOff, yellow = document.querySelector('.coachbar [aria-label="Stap terug"]').classList.contains('undo');
+    tap('Stap terug');
+    return [said, yellow];
+  }`), ['skip', true], 'a skip, Back yellow');
   await until('taken back', async () => (await off()) === 'short');
   await t.page.getByRole('button', { name: 'Volgende stap' }).click();
   await t.page.getByRole('button', { name: 'Stap terug' }).waitFor({ timeout: 3000 });
@@ -365,7 +380,7 @@ try {
   await t.page.getByRole('button', { name: 'Terug' }).click();
   await t.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await t.page.getByRole('button', { name: 'Start', exact: true }).click();
-  await until('the test again', () => peek(t.page, '(app) => app.session?.elapsed > 2 && app.session.test'));
+  await until('the test again', () => peek(t.page, '(app) => app.session?.elapsed > 2 && app.session.test && app.session.rec.samples.length > 0'));
   await t.page.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (samples.length < 40) samples.push([...samples.at(-1)]); });
   await t.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await t.page.getByRole('button', { name: /Stop en bewaar/ }).click();
