@@ -63,7 +63,7 @@ var overtureThemes = map[string]struct {
 	"building_part": {"theme=buildings/type=building_part", []string{"height", "min_height", "num_floors", "roof_shape", "roof_height",
 		"geometry", "facade_color", "roof_color", "building_id"}},
 	"segment":  {"theme=transportation/type=segment", []string{"subtype", "class", "subclass", "geometry", "road_surface", "road_flags", "rail_flags"}},
-	"division": {"theme=divisions/type=division", []string{"subtype", "class", "names", "geometry"}},
+	"division": {"theme=divisions/type=division", []string{"subtype", "class", "names", "geometry", "country"}},
 }
 
 // bake.py's release (OVERTURE there); the bucket in Amazon's us-west-2,
@@ -145,6 +145,7 @@ func newHeights(c config, who func(*http.Request) string) *tiles {
 // map), and its files.
 type oIndex struct {
 	Release, Theme string
+	Cols           []string // the theme's columns it was made with
 	Schema         []byte
 	Repeated       []bool
 	Files          []oFile
@@ -217,7 +218,8 @@ func (o *overture) load(theme string) (*oIndex, error) {
 	}
 	defer f.Close()
 	var idx oIndex
-	if err := gob.NewDecoder(f).Decode(&idx); err != nil || idx.Release != o.release || idx.Theme != theme {
+	if err := gob.NewDecoder(f).Decode(&idx); err != nil || idx.Release != o.release || idx.Theme != theme ||
+		!slices.Equal(idx.Cols, overtureThemes[theme].cols) {
 		return nil, fmt.Errorf("overture: %s is not the index of %s", f.Name(), theme)
 	}
 	return &idx, nil
@@ -301,7 +303,7 @@ func (o *overture) build(theme string) (*oIndex, error) {
 	if err := <-errs; err != nil {
 		return nil, err
 	}
-	idx := &oIndex{Release: o.release, Theme: theme, Schema: schemas[0], Repeated: repeated[0], Files: files}
+	idx := &oIndex{Release: o.release, Theme: theme, Cols: th.cols, Schema: schemas[0], Repeated: repeated[0], Files: files}
 	groups := 0
 	for i, f := range files {
 		if string(schemas[i]) != string(idx.Schema) {

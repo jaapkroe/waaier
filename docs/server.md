@@ -390,9 +390,10 @@ own server.
 - `GET /api/overture/plan?theme=<type>&bbox=<w>,<s>,<e>,<n>`: which row
   groups of one of Overture's types meet the box (degrees, at most 1° on a
   side), and where their columns lie. The types and columns are those
-  `bake.py` reads, with `bbox`: `land_cover`, `land_use`, `land`, `water`,
-  `infrastructure`, `place`, `building`, `building_part`, `segment` and
-  `division` (`overtureThemes` in `server/overture.go`). A row group is in
+  `bake.py` reads, with `bbox` (and of `division` the `country`, which
+  tells a device the country of its route): `land_cover`, `land_use`,
+  `land`, `water`, `infrastructure`, `place`, `building`, `building_part`,
+  `segment` and `division` (`overtureThemes` in `server/overture.go`). A row group is in
   when its statistics may hold a row whose box meets this one (`xmin < e`,
   `xmax > w`, `ymin < n`, `ymax > s`), as `bake.py` picks rows. The answer:
 
@@ -423,7 +424,8 @@ own server.
   request. One address (an IPv6 /64) may have 512 MiB passed at once and as
   much again each hour, an IPv6 /56 twice that, and 8 requests under way of
   one /56 and 32 of everyone; past that a 429 with `Retry-After`. A route
-  needs some 100 to 140 MB. The browser may keep the bytes a week: a
+  needs some 100 to 140 MB: an address bakes four at once, then one every
+  quarter of an hour. The browser may keep the bytes a week: a
   release's files do not change.
 - `GET /api/dem/{z}/{x}/{y}.png`: a Terrarium tile of heights (Mapzen's, on
   AWS, `bake.py`'s `TILES`), zoom 10 to 15, through a second tile proxy
@@ -435,7 +437,8 @@ own server.
   start: a server where nobody bakes fetches nothing). It keeps of each row
   group only its rows, its box and its chunks: some 31 MB of all ten in
   memory, and 34 MB on disk in `TILE_DIR/overture/<release>/<type>.gob`,
-  so a restart reads it from there (in a second). The log says how far it is. Built on a machine near
+  so a restart reads it from there (in a second); one made with other
+  columns is made again. The log says how far it is. Built on a machine near
   S3 in 11 s, at most some 160 MB of memory while it is built; elsewhere
   the 850 MB take as long as the line does. An index of an earlier release
   stays on disk until removed.
