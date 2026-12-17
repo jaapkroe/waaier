@@ -16,7 +16,7 @@ FTP, hartslag, instellingen en ritten staan alleen in je browser, op je eigen
 toestel. Wij zien ze niet. Je wist ze met de sitegegevens van je browser.
 
 **De server** bewaart niets op schijf, behalve kaartstukjes (bij De kaart
-en Een wereld bakken)
+en De 3D-wereld van je eigen route), die 3D-werelden
 en het spellog hieronder als hij dat bijhoudt, en houdt geen toegangslog
 bij. Een groep bestaat alleen in zijn geheugen: een lege groep sluit na 15
 minuten, een plek blijft 30 minuten. Om misbruik te beperken telt hij, ook
@@ -24,7 +24,7 @@ alleen in zijn geheugen, per IP-adres de verbindingen, de groepen die het
 opende en de ritten die het verstuurt, zolang die er zijn, verkeerde codes
 en vragen aan een Endurain 10 minuten lang, vragen aan Strava en
 intervals.icu 2 minuten lang, de kaartstukjes die het liet halen 6
-minuten lang, en de gegevens die het liet halen voor een wereld een uur lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
+minuten lang, en de werelden die het liet maken een uur lang. [Onze reverse proxy bewaart IP-adressen en bezochte adressen
 [zo lang] / bewaart niets.] Je browser stuurt een willekeurig nummer mee,
 zodat je bij terugkomst je plek en je rol (host, coach) terugkrijgt en wie
 uit de groep is gezet er niet meer in komt; de groep houdt het vast zolang
@@ -93,15 +93,19 @@ kaartstukjes van waar je reed of de route gaat, zonder je IP-adres en
 zonder wie je bent, en bewaart ze vier weken op schijf,
 zonder wie ze vroeg.
 
-**Een wereld bakken op je toestel** (een proef) [als deze server het
-aanbiedt; laat dit anders weg]. Bak je de 3D-wereld rond een eigen
-GPX-route op je toestel, dan haalt je browser de kaartgegevens van dat
-gebied (Overture Maps) en de hoogtes bij onze server. Die vraagt ze bij
-Amazon S3 (in de VS), zonder je IP-adres en zonder wie je bent: Amazon ziet
-welk gebied, niet van wie. De server geeft de kaartgegevens door zonder ze
-te bewaren, en bewaart de hoogtekaartjes vier weken op schijf, zonder wie
-ze vroeg. Je browser bewaart alleen de wereld zelf, op je toestel, tot je
-hem of de route verwijdert.
+**De 3D-wereld van je eigen route** (een proef) [als deze server het
+aanbiedt; laat dit anders weg]. Vraag je de 3D-wereld rond een eigen
+GPX-route, dan stuurt je browser de punten van de route naar onze server,
+die de wereld maakt uit de kaartgegevens van dat gebied (Overture Maps) en
+de hoogtes. Die vraagt hij bij Amazon S3 (in de VS), zonder je IP-adres en
+zonder wie je bent: Amazon ziet welk gebied, niet van wie. De server
+bewaart de wereld, waaraan te zien is waar de route loopt, maar niet de
+naam van de route of wie erom vroeg: wie dezelfde route heeft, of haar
+sleutel, krijgt dezelfde wereld, zoals je groep als jullie haar samen
+rijden. Hij verdwijnt als niemand hem [acht weken] heeft opgehaald, of
+eerder als de ruimte op is. De server bewaart ook de kaartgegevens die hij
+las een tijd (hooguit 1 GB) en de hoogtekaartjes vier weken, zonder wie ze
+vroeg.
 
 **Straatfoto’s** zijn een keuze (Straatbeeld, naast 2D en 3D), en nooit bij
 een eigen GPX-route. Kies je ze, dan krijgen Mapillary (van Meta) en
@@ -153,15 +157,15 @@ heart rate, settings and rides are only in your browser, on your own device.
 We do not see them. You delete them with your browser's site data.
 
 **The server** writes nothing to disk, but pieces of map (under The map
-and Baking a world)
+and The 3D world of your own route), those 3D worlds
 and the game log below if it keeps one, and keeps no access log. A group lives
 only in its memory: an empty group closes after 15 minutes, a place is kept
 for 30 minutes. To limit abuse it counts, also only in its memory, per IP
 address the connections, the groups it opened and the rides it is sending,
 while they are there, wrong codes and requests to an Endurain for 10
 minutes, requests to Strava and intervals.icu for 2 minutes, the pieces
-of map it had fetched for 6 minutes, and the data it had fetched for a world
-for an hour.
+of map it had fetched for 6 minutes, and the worlds it had made for an
+hour.
 [Our reverse proxy keeps IP addresses and the addresses asked for [for how
 long] / keeps nothing.] Your browser sends a random number along, so that
 you get your place and your role (host, coach) back when you return, and who
@@ -227,15 +231,18 @@ server, which asks [tile-cyclosm.openstreetmap.fr] for the pieces of map of
 where you rode or the route goes, without your IP address and without who you are, and keeps them on disk for
 four weeks, without who asked.
 
-**Baking a world on your device** (a trial) [if this server offers it;
-else leave this out]. When you bake the 3D world round a GPX route of your
-own on your device, your browser gets the map data of that area (Overture
-Maps) and its heights from our server. It asks Amazon S3 (in the US) for
-them, without your IP address and without who you are: Amazon sees which
-area, not whose. The server passes the map data on without keeping it, and
-keeps the pieces of heights on disk for four weeks, without who asked. Your
-browser keeps only the world itself, on your device, until you remove it or
-the route.
+**The 3D world of your own route** (a trial) [if this server offers it;
+else leave this out]. When you ask for the 3D world round a GPX route of
+your own, your browser sends the route's points to our server, which bakes
+the world from the map data of that area (Overture Maps) and its heights.
+It asks Amazon S3 (in the US) for them, without your IP address and without
+who you are: Amazon sees which area, not whose. The server keeps the world,
+which shows where the route goes, but not the route's name, nor who asked:
+anyone who has the same route, or its key, gets the same world, as your
+group does when you ride it together. It goes when nobody has fetched it for
+[eight weeks], or sooner when room runs out. The server also keeps the map
+data it read for a while (1 GB at most) and the pieces of heights for four
+weeks, without who asked.
 
 **Street photos** are a choice (Street view, beside 2D and 3D), and never on
 a GPX route of your own. Chosen, Mapillary (of Meta) and Panoramax get your

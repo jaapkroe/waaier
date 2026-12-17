@@ -1,8 +1,8 @@
 // Zstandard decompression (RFC 8878), the codec of the Parquet files of
 // Overture Maps. Every frame a compressor writes without a dictionary:
 // skippable frames, raw, RLE and compressed blocks, Huffman literals, FSE
-// sequences, and the content checksum (XXH64) where a frame has one. Not
-// used by the app yet (docs/world3d.md, "Overture on the device").
+// sequences, and the content checksum (XXH64) where a frame has one. The
+// server's bake reads with it (docs/world3d.md, "Overture in JavaScript").
 
 const MAGIC = 0xfd2fb528;
 const BLOCK = 1 << 17; // the largest block, 128 KB

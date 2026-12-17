@@ -1,39 +1,63 @@
-// A route's world baked in JavaScript (web/js/engine/bake.js): a prototype
-// beside bake.py and pack.py, which still make the app's worlds.
+// A route's world baked in JavaScript (web/js/engine/bake.js): how the
+// server bakes a route of one's own, in pieces (a prototype: docs/server.md,
+// "Worlds of one's own"), and beside bake.py and pack.py, which still make
+// the worlds of the app's own routes.
 //
-//   node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server http://localhost:8111]
+//   node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server URL]
+//   node routes/bake.mjs --pieces <dir> [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->
 //
-// One of the app's routes (web/roads/<id>.json) is baked with bake.py's and
-// pack.py's settings for it, to web/worlds/<id>.bin; a GPX file with
-// bake.js's defaults, to the file beside it (.bin). Without --server it
-// reads Overture Maps from S3 and the heights from Terrarium's tiles, as
-// bake.py does. Which files of a type lie where it learns once from the
-// last 64 KB of each (GeoParquet's box of the file, some 60 MB of all ten
+// One of the app's routes (web/roads/<id>.json) is baked whole with bake.py's
+// and pack.py's settings for it, to web/worlds/<id>.bin; a GPX file with
+// bake.js's defaults, to the file beside it (.bin).
+//
+// --pieces bakes a route as the server does: from {"points": [[lat, lon,
+// ele?], ...]} (as POST /api/worlds takes it; "key" names the worlds), in a
+// file or on stdin (-), or from a GPX file as the app reads it. In pieces of
+// some 5 km of route (PIECE), one after the other, each in the frame of the
+// route's first point and with its own box round its stretch: its world as
+// <dir>/<i>.bin, and <dir>/index.json says which metres along the route each
+// covers. All is made in <dir>.part and renamed when it is whole; on a
+// failure nothing is left. On stdout a line of JSON as each stage begins
+// ({piece, pieces, stage, mb}), and at the end {done, ...the numbers}.
+//
+// Overture's bytes come straight from S3, FETCHES requests at once, a range
+// of more than PART bytes in parts; with --cache each part is kept in that
+// folder, --cache-mb MB at most (the least recently used go): pieces side
+// by side read many of the same row groups. With --server the plans and the
+// heights come from that Waaier server, which answers only this process (it
+// passes WAAIER_BAKE_TOKEN in its environment). Without it the plans are
+// made here: which files of a type lie where it learns once from the last
+// 64 KB of each (GeoParquet's box of the file, some 60 MB of all ten
 // types), kept in ROUTES_DATA/overture/ (routes/data/ unless set); then it
-// reads the footers of only the files round the route, and makes the plan
-// the server would. Height tiles are kept in tiles/ there (TILE_CACHE), as
-// bake.py keeps them. With --server it reads all through that Waaier
-// server and keeps nothing, as a device does (docs/server.md, "Baking on
-// the device").
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+// reads the footers of only the files round the route. Height tiles are
+// then kept in tiles/ there (TILE_CACHE), as bake.py keeps them.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bake, THEMES } from '../web/js/engine/bake.js';
+import { bake, defaults, MOST, THEMES } from '../web/js/engine/bake.js';
 import { openParquet, groupsInBox } from '../web/js/engine/parquet.js';
-import { build, parseGpx } from '../web/js/engine/route.js';
+import { build, meters, parseGpx } from '../web/js/engine/route.js';
 
 const HERE = new URL('.', import.meta.url).pathname;
 const DATA = process.env.ROUTES_DATA || join(HERE, 'data');
 const S3 = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/';
-// bake.py's and pack.py's settings, read from them: one place for each.
-const py = name => readFileSync(join(HERE, name), 'utf8');
-const RELEASE = /OVERTURE = '[^']*release\/([^/']+)\//.exec(py('bake.py'))[1];
-const TILES = /TILES = '([^']+)'/.exec(py('bake.py'))[1];
-const ROUTES = Object.fromEntries([...py('bake.py').matchAll(/'(\w+)': dict\(([^)]*)\)/g)].map(([, id, args]) => [id,
-  Object.fromEntries(args.split(',').map(a => a.trim().split('=')).map(([k, v]) => [k, v === 'True' ? true : v === 'False' ? false : Number(v)]))]));
-const PLACES = Object.fromEntries([...py('pack.py').matchAll(/'(\w+)': \('(\w+)', (\d+), '([^']*)'\)/g)].map(([, id, style, fog, signs]) =>
-  [id, { style, fog: Number(fog), signs }]));
-const COARSE = new Set(/COARSE = \(([^)]*)\)/s.exec(py('pack.py'))[1].match(/\w+/g));
+const FETCHES = 16, PART = 1 << 20, PIECE = 5000;
+// bake.py's and pack.py's settings, read from them when needed: one place for each.
+let PY = null;
+const py = () => {
+  if (PY) return PY;
+  const text = name => readFileSync(join(HERE, name), 'utf8'), b = text('bake.py'), p = text('pack.py');
+  return (PY = {
+    RELEASE: /OVERTURE = '[^']*release\/([^/']+)\//.exec(b)[1],
+    TILES: /TILES = '([^']+)'/.exec(b)[1],
+    ROUTES: Object.fromEntries([...b.matchAll(/'(\w+)': dict\(([^)]*)\)/g)].map(([, id, args]) => [id,
+      Object.fromEntries(args.split(',').map(a => a.trim().split('=')).map(([k, v]) => [k, v === 'True' ? true : v === 'False' ? false : Number(v)]))])),
+    PLACES: Object.fromEntries([...p.matchAll(/'(\w+)': \('(\w+)', (\d+), '([^']*)'\)/g)].map(([, id, style, fog, signs]) =>
+      [id, { style, fog: Number(fog), signs }])),
+    COARSE: new Set(/COARSE = \(([^)]*)\)/s.exec(p)[1].match(/\w+/g)),
+  });
+};
 
 // Fetching, again after a while when it fails.
 async function get(url, init, ok = [200]) {
@@ -41,7 +65,7 @@ async function get(url, init, ok = [200]) {
     try {
       const r = await fetch(url, init);
       if (r.status === 503 && k < 20) { await sleep(1000 * (+r.headers.get('retry-after') || 5)); continue; }
-      if (!ok.includes(r.status)) throw new Error(`${url}: ${r.status} ${(await r.text()).slice(0, 200)}`);
+      if (!ok.includes(r.status)) throw new Error(`${url.split('?')[0]}: ${r.status} ${(await r.text()).slice(0, 200)}`);
       return r;
     } catch (e) {
       if (k >= 4) throw e;
@@ -56,6 +80,19 @@ async function range(url, start, length) {
   return b;
 }
 
+// At most n of fn at once: queue(fn) → a Promise of fn's.
+function limiter(n) {
+  let busy = 0;
+  const waiting = [];
+  const next = () => {
+    if (busy >= n || !waiting.length) return;
+    busy++;
+    const [fn, ok, no] = waiting.shift();
+    fn().then(ok, no).finally(() => { busy--; next(); });
+  };
+  return fn => new Promise((ok, no) => { waiting.push([fn, ok, no]); next(); });
+}
+
 // Height tiles kept on disk.
 async function tile(url, z, x, y) {
   const dir = process.env.TILE_CACHE || join(DATA, 'tiles'), p = join(dir, `${z}-${x}-${y}.png`);
@@ -67,23 +104,112 @@ async function tile(url, z, x, y) {
   return b;
 }
 
-// ---------- the sources: a Waaier server ----------
+// ---------- Overture's bytes: from S3, kept on disk ----------
 
-export const viaServer = base => ({
-  plan: async (type, [w, s, e, n]) => (await get(`${base}/api/overture/plan?theme=${type}&bbox=${w},${s},${e},${n}`)).json(),
-  bytes: async (file, start, length) => {
-    const b = new Uint8Array(await (await get(`${base}/api/overture/bytes?file=${encodeURIComponent(file)}&start=${start}&length=${length}`)).arrayBuffer());
-    if (b.length !== length) throw new Error(`${file}: ${b.length} bytes, not ${length}`);
+// Parts of files kept in dir, mb MB at most: by file and range, each part a
+// file named by their hash. The least recently used go first, also of an
+// earlier run (a file's time is when it was last used); a file half written
+// (.tmp-) goes at the start.
+function partsKept(dir, mb) {
+  mkdirSync(dir, { recursive: true });
+  const most = mb * 1e6, used = new Map();
+  let size = 0;
+  const all = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (name.startsWith('.tmp-')) { rmSync(p, { force: true }); continue; }
+    try { const st = statSync(p); all.push([name, st.size, st.mtimeMs]); } catch {}
+  }
+  for (const [name, n] of all.sort((a, b) => a[2] - b[2])) { used.set(name, n); size += n; }
+  const room = () => {
+    for (const [name, n] of used) {
+      if (size <= most) break;
+      used.delete(name);
+      size -= n;
+      try { unlinkSync(join(dir, name)); } catch {}
+    }
+  };
+  room();
+  return {
+    get(name) {
+      try {
+        const b = new Uint8Array(readFileSync(join(dir, name)));
+        const n = used.get(name) ?? b.length;
+        used.delete(name);
+        used.set(name, n);
+        const now = new Date();
+        utimesSync(join(dir, name), now, now);
+        return b;
+      } catch {
+        return null;
+      }
+    },
+    put(name, b) {
+      const tmp = join(dir, `.tmp-${process.pid}-${name}`);
+      try {
+        writeFileSync(tmp, b);
+        renameSync(tmp, join(dir, name));
+      } catch {
+        rmSync(tmp, { force: true });
+        return;
+      }
+      size += b.length - (used.get(name) ?? 0);
+      used.delete(name);
+      used.set(name, b.length);
+      room();
+    },
+  };
+}
+
+// bytes(path, start, length) of Overture's files on S3 (path from the
+// bucket's root), FETCHES requests at once, a range in parts of PART; each
+// part from kept when it has it. counts: what came from S3, and from kept.
+function fromS3(kept, counts) {
+  const queue = limiter(FETCHES);
+  const part = async (path, start, length) => {
+    const name = kept && createHash('sha256').update(`${path}:${start}:${length}`).digest('hex').slice(0, 32);
+    const had = kept?.get(name);
+    if (had?.length === length) {
+      counts.hits++;
+      counts.hitBytes += length;
+      return had;
+    }
+    const b = await queue(() => range(S3 + path, start, length));
+    counts.s3 += length;
+    kept?.put(name, b);
     return b;
-  },
-  dem: async (z, x, y) => new Uint8Array(await (await get(`${base}/api/dem/${z}/${x}/${y}.png`)).arrayBuffer()),
-});
+  };
+  return async (path, start, length) => {
+    if (length <= PART) return part(path, start, length);
+    const out = new Uint8Array(length), parts = [];
+    for (let at = 0; at < length; at += PART) parts.push(part(path, start + at, Math.min(PART, length - at)).then(b => out.set(b, at)));
+    await Promise.all(parts);
+    return out;
+  };
+}
+
+// ---------- the sources: a Waaier server for the plans and heights ----------
+
+// Its plans name the files from the release; S3 has them from its root.
+export const viaServer = (base, bytes) => {
+  const headers = { 'X-Bake-Token': process.env.WAAIER_BAKE_TOKEN || '' };
+  return {
+    plan: async (type, [w, s, e, n]) => {
+      const p = await (await get(`${base}/api/overture/plan?theme=${type}&bbox=${w},${s},${e},${n}`, { headers })).json();
+      p.files = p.files.map(f => `release/${p.release}/${f}`);
+      return p;
+    },
+    bytes,
+    dem: async (z, x, y) => new Uint8Array(await (await get(`${base}/api/dem/${z}/${x}/${y}.png`, { headers })).arrayBuffer()),
+  };
+};
 
 // ---------- the sources: S3 and Terrarium, and plans made here ----------
 
 // The files of a type and the box of each, from the last 64 KB of each
 // file, where GeoParquet's metadata says it; null where it does not.
 async function filesOf(path) {
+  const { RELEASE } = py();
   const keep = join(DATA, 'overture', RELEASE, `${path.replace(/\W+/g, '_')}.json`);
   if (existsSync(keep)) return JSON.parse(readFileSync(keep, 'utf8'));
   const files = [];
@@ -139,9 +265,9 @@ function elementsOf(schema, columns) {
   return out;
 }
 
-export const direct = {
+export const direct = bytes => ({
   plan: async (type, box) => {
-    const [path, columns] = THEMES[type], cols = [...columns, 'bbox'], [w, s, e, n] = box;
+    const { RELEASE } = py(), [path, columns] = THEMES[type], cols = [...columns, 'bbox'], [w, s, e, n] = box;
     const files = (await filesOf(path)).filter(([, , b]) => !b || (b[0] < e && b[2] > w && b[1] < n && b[3] > s));
     const plan = { release: RELEASE, theme: type, schema: null, files: [], groups: [] };
     for (const [file, size] of files) {
@@ -151,7 +277,7 @@ export const direct = {
       const leaves = f.leaves.filter(l => have.some(c => l.path === c || l.path.startsWith(c + '.')));
       const gs = groupsInBox(f, box);
       if (!gs.length) continue;
-      plan.files.push(file);
+      plan.files.push(`release/${RELEASE}/${file}`);
       for (const g of gs) {
         const columns = leaves.map(l => f.rowGroups[g].columns[l.leaves[0]]).map(({ start, length, codec, numValues }) => ({ start, length, codec, numValues }));
         plan.groups.push({ file: plan.files.length - 1, numRows: f.rowGroups[g].numRows, columns });
@@ -160,20 +286,115 @@ export const direct = {
     plan.schema ??= [{ 4: 'schema', 5: 0 }];
     return plan;
   },
-  bytes: (file, start, length) => range(`${S3}release/${RELEASE}/${file}`, start, length),
-  dem: (z, x, y) => tile(TILES.replace('{z}', z).replace('{x}', x).replace('{y}', y), z, x, y),
-};
+  bytes,
+  dem: (z, x, y) => tile(py().TILES.replace('{z}', z).replace('{x}', x).replace('{y}', y), z, x, y),
+});
+
+// ---------- pieces ----------
+
+// The pieces of a route ({lat, lon, ele}): about PIECE m each, cut where so
+// many metres along it (route.js's meters, from point to point) lie; each
+// { from, to, at, route }: its metres, the number of its first point, and its
+// points, from the last at or before from to the first at or after to.
+export function piecesOf(r) {
+  const N = r.lat.length, d = new Float64Array(N);
+  for (let i = 1; i < N; i++) d[i] = d[i - 1] + meters(r.lat[i - 1], r.lon[i - 1], r.lat[i], r.lon[i]);
+  const total = d[N - 1], n = Math.max(1, Math.round(total / PIECE)), out = [];
+  for (let k = 0, a = 0; k < n; k++) {
+    const from = (k * total) / n, to = k === n - 1 ? total : ((k + 1) * total) / n;
+    while (a + 1 < N && d[a + 1] <= from) a++;
+    let b = a + 1;
+    while (b < N - 1 && d[b] < to) b++;
+    b = Math.min(b, N - 1);
+    const cut = a2 => a2.slice(a, b + 1);
+    out.push({ from: Math.round(from * 10) / 10, to: Math.round(to * 10) / 10, at: a, route: { lat: cut(r.lat), lon: cut(r.lon), ele: cut(r.ele) } });
+  }
+  return out;
+}
+
+// The cells of a piece's grids, as bake.js counts them: more than MOST is
+// a stretch whose points lie too far apart.
+function cellsOf(r, lat0, margin) {
+  const kx = 111195.08 * Math.cos((lat0 * Math.PI) / 180);
+  let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
+  for (let i = 0; i < r.lat.length; i++) {
+    w = Math.min(w, r.lon[i]); e = Math.max(e, r.lon[i]); s = Math.min(s, r.lat[i]); n = Math.max(n, r.lat[i]);
+  }
+  return ((((e - w) * kx + 2 * margin) / 5) * ((n - s) * 111195.08 + 2 * margin)) / 5;
+}
+
+// The route of --pieces: a JSON file (or stdin) as POST /api/worlds takes
+// it, or a GPX file. Its id: the key it gives, else the file's name.
+function routeOf(what) {
+  if (what.endsWith('.gpx')) {
+    const g = parseGpx(readFileSync(what, 'utf8')), r = build(g.name || basename(what, '.gpx'), g.points);
+    if (!r) throw new Error(`${what}: no route in it`);
+    return { id: basename(what, '.gpx'), route: { lat: r.lat, lon: r.lon, ele: r.ele } };
+  }
+  const j = JSON.parse(readFileSync(what === '-' ? 0 : what, 'utf8')), p = j.points;
+  if (!Array.isArray(p) || p.length < 2) throw new Error('no points');
+  return { id: String(j.key ?? basename(what, '.json')), route: { lat: p.map(q => q[0]), lon: p.map(q => q[1]), ele: p.map(q => q[2] ?? NaN) } };
+}
+
+async function inPieces(what, dir, sources, counts) {
+  const { id, route } = routeOf(what), t0 = performance.now(), c0 = process.cpuUsage();
+  const o = { ...defaults(route), id, origin: [route.lat[0], route.lon[0]] }, pieces = piecesOf(route);
+  for (const [k, p] of pieces.entries()) {
+    if (cellsOf(p.route, o.origin[0], o.margin) > MOST) throw new Error(`piece ${k + 1}: its points lie too far apart`);
+  }
+  const part = `${dir}.part`, say = x => process.stdout.write(JSON.stringify(x) + '\n');
+  rmSync(part, { recursive: true, force: true });
+  mkdirSync(part, { recursive: true });
+  try {
+    const index = [];
+    let size = 0, largest = 0;
+    for (const [k, p] of pieces.entries()) {
+      const world = await bake(p.route, { ...o, piece: { from: p.from, to: p.to, at: p.at } }, sources,
+        ({ stage }) => say({ piece: k + 1, pieces: pieces.length, stage, mb: Math.round(counts.s3 / 1e5) / 10 }));
+      writeFileSync(join(part, `${k}.bin`), new Uint8Array(world));
+      index.push({ from: p.from, to: p.to, file: `${k}.bin` });
+      size += world.byteLength;
+      largest = Math.max(largest, world.byteLength);
+    }
+    const cpu = process.cpuUsage(c0);
+    const stats = { secs: Math.round((performance.now() - t0) / 100) / 10, cpu: Math.round((cpu.user + cpu.system) / 1e5) / 10,
+      mb: Math.round(counts.s3 / 1e5) / 10, hits: counts.hits, hitMB: Math.round(counts.hitBytes / 1e5) / 10,
+      worldKB: Math.round(size / 1024), largestKB: Math.round(largest / 1024), peakMB: Math.round(process.resourceUsage().maxRSS / 1024) };
+    writeFileSync(join(part, 'index.json'), JSON.stringify({ v: 1, pieces: index, stats }));
+    rmSync(dir, { recursive: true, force: true });
+    renameSync(part, dir);
+    say({ done: true, pieces: pieces.length, ...stats });
+  } catch (e) {
+    rmSync(part, { recursive: true, force: true });
+    throw e;
+  }
+}
 
 // ---------- the bake ----------
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    await main();
+  } catch (e) {
+    console.error(String(e?.message || e));
+    process.exit(1);
+  }
+}
 
 async function main() {
   const args = process.argv.slice(2), flag = name => (args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : null);
-  const server = flag('--server'), out0 = flag('--out'), [what] = args;
+  const server = flag('--server'), out0 = flag('--out'), pieces = flag('--pieces'), cache = flag('--cache'), mb = Number(flag('--cache-mb') || 1024);
+  const [what] = args;
   if (!what) {
-    console.error('node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server http://localhost:8111]');
+    console.error('node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server URL]\n'
+      + 'node routes/bake.mjs --pieces <dir> [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->');
     process.exit(2);
+  }
+  const counts = { s3: 0, hits: 0, hitBytes: 0 }, bytes = fromS3(cache ? partsKept(cache, mb) : null, counts);
+  const sources = server ? viaServer(server.replace(/\/$/, ''), bytes) : direct(bytes);
+  if (pieces) {
+    await inPieces(what, pieces.replace(/\/$/, ''), sources, counts);
+    return;
   }
 
   // The route, its settings and where it goes.
@@ -185,7 +406,7 @@ async function main() {
     options = { id: basename(what, '.gpx') };
     out = out0 || what.replace(/\.gpx$/, '.bin');
   } else {
-    const web = join(HERE, '..', 'web'), road = JSON.parse(readFileSync(join(web, 'roads', `${what}.json`), 'utf8'));
+    const { ROUTES, PLACES, COARSE } = py(), web = join(HERE, '..', 'web'), road = JSON.parse(readFileSync(join(web, 'roads', `${what}.json`), 'utf8'));
     const sum = (a, k) => { let s = 0; return a.map(v => (s += v) / k); };
     route = { lat: sum(road.lat, 1e5), lon: sum(road.lon, 1e5), ele: sum(road.ele, 10) };
     const land = JSON.parse(readFileSync(join(web, 'routes.json'), 'utf8')).find(p => p.id === what)?.land;
@@ -195,7 +416,7 @@ async function main() {
   }
 
   const t0 = performance.now(), c0 = process.cpuUsage();
-  const world = await bake(route, options, server ? viaServer(server.replace(/\/$/, '')) : direct, ({ stage, bytes }) => {
+  const world = await bake(route, options, sources, ({ stage, bytes }) => {
     const m = process.memoryUsage();
     console.error(`  ${((performance.now() - t0) / 1000).toFixed(1).padStart(6)} s ${(bytes / 1e6).toFixed(1).padStart(7)} MB fetched`
       + ` ${(m.rss / 1e6).toFixed(0).padStart(5)} MB in use  ${stage}`);

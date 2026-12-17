@@ -7,7 +7,10 @@
 # each rider's name, address and browser and how far they rode, kept twelve
 # months. To keep nothing of the sort, a drop-in with `Exec=-games ""`.
 # The map's tiles go to the volume waaier-tiles, mounted at /cache: of where
-# riders rode, not who; four weeks each, 256 MB at most (TILE_CACHE_MB).
+# riders rode, not who; four weeks each, 256 MB at most (TILE_CACHE_MB). So
+# do the 3D worlds the server bakes of riders' own routes, not who asked
+# (WORLD_CACHE_MB, 1 GB at most), and what it read of Overture Maps for them
+# (some 35 MB of index, and 1 GB at most of its parts).
 #   logs: journalctl --user -u waaier
 #   game log: podman volume inspect waaier-games --format '{{.Mountpoint}}'
 [Unit]
@@ -35,7 +38,8 @@ Volume=waaier-games:/data:U
 Exec=-games /data
 Volume=waaier-tiles:/cache:U
 ReadOnly=true
-# Rooms and uploads live in memory: past this it restarts, the machine does not swap.
+# Rooms and uploads live in memory, and a bake has up to BAKE_MB (768) of
+# it: past this it restarts, the machine does not swap.
 PodmanArgs=--memory=1g
 NoNewPrivileges=true
 DropCapability=ALL

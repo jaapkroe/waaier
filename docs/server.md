@@ -380,18 +380,89 @@ ask: `User-Agent: Waaier/<version> (+https://github.com/jaapkroe/waaier)`.
   and set `TILE_CREDIT` to its name as its licence asks: CyclOSM's is
   there by default, another has none until you set it.
 
-**Baking on the device** (a prototype). A rider's device can bake the 3D
-world round a GPX route of its own, as `routes/bake.py` does on a computer
-([3D world](world3d.md), "Overture on the device"). It reads Overture Maps'
-GeoParquet, which lies in Amazon's S3 (bucket `overturemaps-us-west-2`),
-and Terrarium heights, both through this server: the browser asks only its
-own server.
+**Worlds of one's own** (a prototype). The server bakes the 3D world of a
+rider's own route (a GPX) and keeps it, so that everyone who rides that
+route, as a group does, gets the same world; the browser asks only its own
+server. A bake is `routes/bake.mjs` under Node with the code of
+`web/js/engine/` ([3D world](world3d.md), "A route of one's own"), a process
+of its own: the server gives it the route on its stdin, reads how far it is
+on its stdout (a line of JSON as each stage begins) and why it failed on its
+stderr. It bakes in pieces of some 5 km of the route, one after the other,
+so that its memory does not grow with the route's length.
+
+- `POST /api/worlds` with `{"name": "…", "points": [[lat, lon, ele?], …]}`:
+  2 to 40,000 points, 400 km of route at most, else a 400 (the name is not
+  kept). The answer is as `GET` below, with the route's key; a bake is
+  queued unless the world is there or being made. The key is the hex
+  SHA-256 of the UTF-8 JSON of the points as `[[lat, lon], …]`, each rounded
+  to 6 decimals as `Math.round(v * 1e6) / 1e6` and written as JavaScript
+  writes a number (`JSON.stringify`), so that `crypto.subtle` gives the same
+  in the browser; the server makes it itself from the points.
+- `GET /api/worlds/{key}`:
+
+      {"key": "…", "state": "queued" | "baking" | "done" | "failed",
+       "queue": 2, "piece": 3, "pieces": 41, "error": "…",
+       "stats": {"secs": 143.4, "cpu": 146, "mb": 793.1, "hits": 16104, "hitMB": 4702.9,
+                 "peakMB": 365, "worldKB": 12278, "largestKB": 609},
+       "index": [{"from": 0, "to": 4942.6, "file": "0.bin"}, …]}
+
+  `queue` is its place in the queue, `piece` the piece being baked of
+  `pieces`, `error` why it failed (said for an hour; posting it again bakes
+  it again). Done, `stats` has its numbers: seconds in all and of CPU, MB
+  fetched from S3, parts and MB that came from those kept (below), the most
+  memory the process had, the size of all pieces and of the largest; and
+  `index` its pieces, by the metres along the route each covers (from point
+  to point, as `meters` in `route.js`). A key it does not know is a 404,
+  also that of a bake queued or under way when the server stopped: post it
+  again.
+- `GET /api/worlds/{key}/{i}.bin`: piece `i`, gzip as `web/worlds/<id>.bin`;
+  the browser may keep it a year, as it never changes. Each piece is a
+  world of its own, all in the frame of the route's first point; its header
+  says `piece: {from, to, at}`, `at` the number of its first point in the
+  route as posted, where its `own` begins.
+- One bake at a time (`BAKE_JOBS`), eight waiting at most, then a 503 with
+  `Retry-After`. An address (an IPv6 /64) may start three bakes, then one
+  more each 20 minutes, an IPv6 /56 twice that; then a 429. Asking for a
+  world that is there or being made costs nothing.
+- A bake may have `BAKE_MB` MB of memory (768): Node's heap is three
+  quarters of that (`--max-old-space-size`), and the server reads the
+  process's memory twice a second (Linux's `/proc`) and kills it past
+  `BAKE_MB`; and `BAKE_SECS` seconds (1800). It is built in
+  `<key>.part`, renamed when whole: one that fails or is killed leaves
+  nothing. The process gets the route, a token and what it needs of the
+  server's environment (`PATH`, `HOME`, a proxy), none of its keys.
+- It fetches Overture's bytes from S3 itself, 16 requests at once, a range
+  of more than 1 MiB in parts, and keeps 1 GB of those parts at most in
+  `TILE_DIR/overture/<release>/chunks` (the least recently used go): pieces
+  side by side read many of the same row groups. The plans and heights
+  below it asks of this server over loopback (`127.0.0.1`, or `[::1]`): those
+  addresses answer only a request from this machine with the token the
+  server makes at its start and gives the process; to anyone else they are
+  not there.
+- The worlds are kept in `TILE_DIR/worlds/<key>/` (the pieces and
+  `index.json`), until nobody fetched one for `WORLD_DAYS` days (56); past
+  `WORLD_CACHE_MB` MB of them (1024) the least recently fetched go first. A
+  world shows where its route goes: [privacy](privacy.md).
+- `GET /api/config` says `bake`: whether the server bakes. `BAKE=off` takes
+  it all away; so does a server without Node (`BAKE_NODE`, `node` on the
+  `PATH` unless set), without `routes/bake.mjs` and `web/js/engine/` in
+  `BAKE_DIR` (the working folder unless set; `/bake` in the image), without
+  room in `TILE_DIR`, or listening only on another address than loopback or
+  all: the log says why.
+- Measured near S3 (a line of 1 Gb/s, 4 cores): Nijmegen's route (9.1 km, 2
+  pieces) in 9 s, 7.6 s of CPU, 123 MB from S3, at most 281 MB of memory,
+  509 kB. A loop of 203 km straight through the towns of the Randstad (41
+  pieces, Amsterdam's centre the densest) in 143 s, 146 s of CPU, 793 MB
+  from S3 and 4.7 GB from the parts kept, at most 365 MB, 12.3 MB of
+  worlds, the largest piece 609 kB; its first 50 km at most 338 MB.
+
+The bake's own addresses, which answer only it:
 
 - `GET /api/overture/plan?theme=<type>&bbox=<w>,<s>,<e>,<n>`: which row
   groups of one of Overture's types meet the box (degrees, at most 1° on a
   side), and where their columns lie. The types and columns are those
   `bake.py` reads, with `bbox` (and of `division` the `country`, which
-  tells a device the country of its route): `land_cover`, `land_use`,
+  tells a bake the country of its route): `land_cover`, `land_use`,
   `land`, `water`, `infrastructure`, `place`, `building`, `building_part`,
   `segment` and `division` (`overtureThemes` in `server/overture.go`). A row group is in
   when its statistics may hold a row whose box meets this one (`xmin < e`,
@@ -410,28 +481,20 @@ own server.
   `schema` is Parquet's list of SchemaElements as the files' footers have
   it, cut to the root and the columns kept, each by Thrift's field ids: 1
   type, 2 type_length, 3 repetition_type, 4 name, 5 num_children, 6
-  converted_type, 10 logicalType. `groups` has a group's file (in `files`),
-  its rows, a column chunk of each leaf of `schema` in order (where it
-  starts, its dictionary page if it has one, its compressed length, codec
-  and values), and the chunks' bytes as ranges, those that lie together as
-  one. `fromPlan` in `web/js/engine/parquet.js` makes the files of a plan,
-  whose row groups its `readRows` reads. While the server builds a type's
-  index (below), a plan waits 40 s, then is a 503 with `Retry-After`: ask
-  again.
-- `GET /api/overture/bytes?file=<a path of files>&start=<n>&length=<n>`:
-  those bytes of that file, from S3, passed on as they come, without being
-  kept. Only of a file of a type indexed, within it, and 128 MiB at most a
-  request. One address (an IPv6 /64) may have 512 MiB passed at once and as
-  much again each hour, an IPv6 /56 twice that, and 8 requests under way of
-  one /56 and 32 of everyone; past that a 429 with `Retry-After`. A route
-  needs some 100 to 140 MB: an address bakes four at once, then one every
-  quarter of an hour. The browser may keep the bytes a week: a
-  release's files do not change.
+  converted_type, 10 logicalType. `groups` has a group's file (in `files`,
+  from the release's folder in the bucket `overturemaps-us-west-2`), its
+  rows, a column chunk of each leaf of `schema` in order (where it starts,
+  its dictionary page if it has one, its compressed length, codec and
+  values), and the chunks' bytes as ranges, those that lie together as one.
+  `fromPlan` in `web/js/engine/parquet.js` makes the files of a plan, whose
+  row groups its `readRows` reads. While the server builds a type's index
+  (below), a plan waits 40 s, then is a 503 with `Retry-After`: the bake
+  asks again.
 - `GET /api/dem/{z}/{x}/{y}.png`: a Terrarium tile of heights (Mapzen's, on
   AWS, `bake.py`'s `TILES`), zoom 10 to 15, through a second tile proxy
-  like the map's above: the same rules, limits and `TILE_CACHE_MB`, kept in
-  `TILE_DIR/dem`.
-- The index: a device never reads a footer, which for all ten types are
+  like the map's above: its rules and `TILE_CACHE_MB`, kept in
+  `TILE_DIR/dem`, but no allowance per address.
+- The index: a bake never reads a footer, which for all ten types are
   some 850 MB. The server lists a type's files and reads each footer by
   byte range, 16 at once, when the first plan of that type is asked (not at
   start: a server where nobody bakes fetches nothing). It keeps of each row
@@ -442,10 +505,9 @@ own server.
   S3 in 11 s, at most some 160 MB of memory while it is built; elsewhere
   the 850 MB take as long as the line does. An index of an earlier release
   stays on disk until removed.
-- `GET /api/config` says `overture`: the release, or `null` when it is off.
-  `OVERTURE=off` takes all three addresses away. `OVERTURE_RELEASE` is the
-  release, `bake.py`'s when not set. S3 sees this server and the boxes
-  baked, not who bakes; the server names itself, as for the map's tiles.
+- `OVERTURE_RELEASE` is the release, `bake.py`'s when not set. S3 sees this
+  server and the boxes baked, not who asked; the server names itself to the
+  heights' host, as for the map's tiles.
 
 Riders link Strava, intervals.icu and their own Endurain themselves, in
 the app (Koppelen); the environment has no setting for any of them. What a
@@ -601,10 +663,11 @@ offers no app, and what to do instead.
 (the health check of the unit and of compose, which run `waaier
 -healthcheck`); `GET /api/config` says what the app may use: `photos`,
 `mapillary` (the token, when photos are on), `google`, `stun`, `ios`,
-`version`, `riders`, `watchers`, `open`, `games`, `tiles` and `overture`;
-`GET /api/open`, the open rides; `GET /api/tiles/{z}/{x}/{y}.png`, and for
-a bake on the device `GET /api/overture/plan`, `GET /api/overture/bytes`
-and `GET /api/dem/{z}/{x}/{y}.png`.
+`version`, `riders`, `watchers`, `open`, `games`, `tiles` and `bake`;
+`GET /api/open`, the open rides; `GET /api/tiles/{z}/{x}/{y}.png`; the
+worlds of riders' own routes, `POST /api/worlds`, `GET /api/worlds/{key}`
+and `GET /api/worlds/{key}/{i}.bin`, and for their bake alone
+`GET /api/overture/plan` and `GET /api/dem/{z}/{x}/{y}.png`.
 Strava's under `/api/strava/`: `GET start`, `GET back`, `POST claim`,
 `POST refresh`, `POST upload`, `GET upload/{id}`, `PUT virtual/{id}`;
 intervals.icu's under `/api/intervals/`: `GET check`, `POST upload`,

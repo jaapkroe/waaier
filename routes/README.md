@@ -11,7 +11,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 | `bake.py` | what lies round a route, from Overture Maps, ESA WorldCover and Terrarium heights → `data/<id>/` |
 | `bake_test.py` | its tests: what lies near a route, building parts, roofs |
 | `pack.py` | `data/<id>/` → `web/worlds/<id>.bin`, the world the app loads ([the format](../docs/world3d.md)) |
-| `bake.mjs` | `bake.py` and `pack.py` in one, in JavaScript: a prototype (below) |
+| `bake.mjs` | `bake.py` and `pack.py` in one, in JavaScript: how the server bakes a rider's own route, in pieces (below) |
 
 ## Making a route and its world
 
@@ -86,18 +86,26 @@ the map does not give is left empty (`''`), for the app to choose.
 
 ## Baking in JavaScript (a prototype)
 
-`bake.mjs` bakes a world with `web/js/engine/bake.js`, the code a phone
-would bake with ([3D world](../docs/world3d.md), "Baking on the device"):
+`bake.mjs` bakes a world with `web/js/engine/bake.js`, as the server does
+for a rider's own route ([3D world](../docs/world3d.md), "A route of one's
+own"; [the server](../docs/server.md), "Worlds of one's own"):
 
     node routes/bake.mjs nijmegen --out /tmp/nijmegen.bin       # bake.py's and pack.py's settings
     node routes/bake.mjs ride.gpx                               # → ride.bin, bake.js's defaults
-    node routes/bake.mjs ride.gpx --server http://localhost:8111   # through a Waaier server
+    node routes/bake.mjs --pieces /tmp/ride ride.gpx            # in pieces of some 5 km, as the server
 
-It needs Node only. Without `--server` it reads Overture from S3: once,
-the last 64 KB of each of the types' files, where GeoParquet gives the
-box of the file, kept in `ROUTES_DATA/overture/`; then only the footers of
-the files round the route. Without `--out` one of our routes goes to
-`web/worlds/`. `bake.py` and `pack.py` stay what makes the app's worlds.
+It needs Node only, and reads Overture's bytes from S3, 16 requests at
+once. Without `--server` it makes the plans itself: once, the last 64 KB of
+each of the types' files, where GeoParquet gives the box of the file, kept
+in `ROUTES_DATA/overture/`; then only the footers of the files round the
+route. With `--server` the plans and heights come from a Waaier server,
+which answers only the process it started itself (a token in its
+environment). `--pieces <dir>` takes a GPX file, or a route as `POST
+/api/worlds` takes it (a file, or `-` for stdin), and writes `<dir>/<i>.bin`
+and `index.json`, whole or not at all, with a line of JSON on stdout as it
+goes; `--cache <dir>` keeps the parts it reads there, `--cache-mb` MB at
+most (1024). Without `--out` one of our routes goes to `web/worlds/`.
+`bake.py` and `pack.py` stay what makes the app's worlds.
 
 Data: Overture Maps Foundation, release 2026-11-18 (© OpenStreetMap
 contributors, ODbL; ESA WorldCover, CC BY 4.0). Heights: Terrarium tiles
