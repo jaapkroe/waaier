@@ -590,12 +590,12 @@ test('a street that leaves ours is one piece with it: round kerbs, no verge acro
   // Ours is the main road: its edge line runs on along the other side, not across the mouth.
   assert.ok(marks(s, -3, 3, -w, -w + 0.5).length > 0, 'the edge line on the other side');
   assert.equal(marks(s, -h - 3, h + 3, w - 0.5, w).length, 0, 'none across the mouth');
-  // The street gives way: teeth across the half that comes in (Alpe d'Huez keeps right), past its kerbs.
+  // The street gives way: teeth across the half that comes in (Alpe d'Huez keeps right), at the edge of ours.
   const teeth = marks(s, -h, h, w, w + 10);
-  assert.ok(teeth.length >= 3 && teeth.every(([X, Y]) => X < 0 && Y > w + 3), JSON.stringify(teeth));
+  assert.ok(teeth.length >= 3 && teeth.every(([X, Y]) => X < 0 && Y < w + 1.5), JSON.stringify(teeth));
 
   // A primary across ours: ours gives way, teeth across the half of ours
-  // that comes in on either side, and no lines of ours in the crossing; the
+  // that comes in on either side at its edge, and no lines of ours in the crossing; the
   // primary is drawn on through it.
   const x = built([['primary', null, [at(0, -60), at(0, 60)]]]);
   // The teeth: marks 15 m or less from the middle, off the lines of ours (the middle, the edges).
@@ -603,7 +603,8 @@ test('a street that leaves ours is one piece with it: round kerbs, no verge acro
   const back = marks(x, -15, -h, -w, w).filter(toothy), ahead = marks(x, h, 15, -w, w).filter(toothy);
   assert.ok(back.length >= 3 && back.every(([, Y]) => Y < 0), JSON.stringify(back));
   assert.ok(ahead.length >= 3 && ahead.every(([, Y]) => Y > 0), JSON.stringify(ahead));
-  assert.equal(marks(x, -8, -0.3, -w, w).length + marks(x, 0.3, 8, -w, w).length, 0, 'no lines of ours in it');
+  // In the crossing (the primary 3.5 m to each side) no marks but its middle line.
+  assert.equal(marks(x, -3.6, -0.3, -w, w).length + marks(x, 0.3, 3.6, -w, w).length, 0, 'no lines of ours in it');
   for (let Y = -50; Y <= 50; Y += 0.5) assert.ok(over(x, 0, Y).includes(asphalt), `the primary at ${Y} m`);
   // Its lines, as ours has them: the middle on through the crossing, the edges along it, beside the crossing not.
   const middle = (y0, y1) => marks(x, -0.2, 0.2, y0, y1).length;

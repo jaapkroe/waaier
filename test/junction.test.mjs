@@ -1,50 +1,74 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mainOf, merged, outline, rankOf, teeth } from '../web/js/engine/junction.js';
+import { kerbs, mainOf, rankOf, teeth } from '../web/js/engine/junction.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const arm = (deg, w, more = {}) => ({ u: [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)], w, r: 4, most: 20, rank: 3, ...more });
 const area = r => r.reduce((a, p, i) => { const q = r[(i + 1) % r.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
-const covered = J => J.tris.reduce((a, [i, j, k]) => a + Math.abs(area([J.ring[i], J.ring[j], J.ring[k]])), 0);
 
-test('a T: one piece, its kerbs round, each arm beginning past them', () => {
-  // A road east-west 6 m wide, a side road north 5 m wide.
-  const J = outline([arm(0, 3), arm(180, 3), arm(90, 2.5)]);
-  assert.ok(area(J.ring) > 0, 'anticlockwise');
-  near(covered(J), area(J.ring), 1e-6, 'its triangles cover it once');
-  // The through road's arms begin past the kerb: the side road's half width
-  // and the kerb's radius; the side road's past ours and its kerb.
-  near(J.throat[0], 2.5 + 4, 1e-9, 'east');
-  near(J.throat[1], 2.5 + 4, 1e-9, 'west');
-  near(J.throat[2], 3 + 4, 1e-9, 'north');
-  // The kerb between east and north: 4 m round the point 4 m out from both
-  // edges' corner (2.5, 3); straight on along the south side, no kerb.
-  const kerb = J.ring.filter(([x, y]) => x > 2.5 && x < 6.5 && y > 3 && y < 7);
-  assert.ok(kerb.length >= 3, 'points on the kerb');
-  for (const [x, y] of kerb) near(Math.hypot(x - 6.5, y - 7), 4, 1e-9, 'on its circle');
-  assert.ok(J.ring.every(([, y]) => y >= -3 - 1e-9), 'nothing south of the road');
-  assert.deepEqual(J.corners.map(c => [c.i, c.j]), [[0, 2], [2, 1], [1, 0]]);
+// An arm of a road from (0, 0) at deg°, 40 m long and straight.
+const line = deg => [[0, 0], [40 * Math.cos((deg * Math.PI) / 180), 40 * Math.sin((deg * Math.PI) / 180)]];
+const kerbArm = (deg, w, r = 4) => ({ line: line(deg), w, r });
+
+test('a T: a kerb in each corner, round and tangent to both edges, none along the straight side', () => {
+  // A road east-west 6 m wide, a side road north 5 m wide, whose line has
+  // the point where they meet twice, as a road that ends on ours does.
+  const side = kerbArm(90, 2.5);
+  const K = kerbs([kerbArm(0, 3), kerbArm(180, 3), { ...side, line: [[0, 0], ...side.line] }]);
+  assert.deepEqual(K.kerbs.map(k => [k.i, k.j]), [[0, 2], [2, 1]]);
+  const east = K.kerbs[0];
+  assert.ok(area(east.ring) > 0, 'anticlockwise');
+  near(east.ring[0][0], 2.5, 1e-9, 'from where their edges cross');
+  near(east.ring[0][1], 3, 1e-9);
+  // 4 m round the point 4 m out from that corner (2.5, 3).
+  for (const [x, y] of east.ring.slice(1)) near(Math.hypot(x - 6.5, y - 7), 4, 1e-9, 'on its circle');
+  near(east.t, 2.5 + 4, 1e-9, 'it leaves the through road this far out');
+  near(east.s, 3 + 4, 1e-9, 'and the side road this far');
+  // Each arm's throat: past its kerbs.
+  near(K.throat[0], 6.5, 1e-9);
+  near(K.throat[2], 7, 1e-9);
 });
 
-test('a crossing of four, a Y, a bend: closed, and no arm past its room', () => {
-  const X = outline([0, 90, 180, 270].map(d => arm(d, 3)));
-  for (const t of X.throat) near(t, 7, 1e-9);
-  near(covered(X), area(X.ring), 1e-6);
-  // A fork of two arms 25° apart: their edges meet far out, so their kerb
-  // is no rounder than their room allows, and they stop at it.
-  const Y = outline([arm(180, 3), arm(10, 3, { most: 12 }), arm(-15, 3, { most: 12 })]);
-  assert.ok(Y.throat.every(t => Number.isFinite(t) && t <= 20), JSON.stringify(Y.throat));
-  near(Y.throat[1], 12, 1e-9, 'the fork stops at its room');
-  near(covered(Y), area(Y.ring), 1e-6);
-  // A short path 18° beside a long road: their ends do not cross, so no
-  // point of it reaches out where they would.
-  const P = outline([arm(180, 3.2), arm(0, 3.2), arm(83, 2.5), arm(101, 1.2, { most: 2.5 }), arm(-78, 1.2, { most: 2.3 })]);
-  assert.ok(P.ring.every(([x, y]) => Math.hypot(x, y) < 20 + 3.2), JSON.stringify(P.ring));
-  // Two arms that turn 120°: round on the outside, a kerb on the inside.
-  const B = outline([arm(180, 3), arm(60, 3)]);
-  near(covered(B), area(B.ring), 1e-6);
-  const outside = B.ring.filter(([x, y]) => Math.hypot(x, y) < 3.01 && y < 0);
-  assert.ok(outside.length >= 3 && outside.every(([x, y]) => Math.abs(Math.hypot(x, y) - 3) < 1e-9), 'the outside round about the middle');
+test('a sharp fork: the kerb no further out than REACH; side by side, none; a bend: on its inside only', () => {
+  // Two arms 40° apart: their edges meet 8 m out, so the kerb is smaller,
+  // to end 12 m out.
+  const Y = kerbs([kerbArm(180, 3), kerbArm(20, 3), kerbArm(-20, 3)]);
+  const fork = Y.kerbs.find(k => k.i === 2 && k.j === 1);
+  near(Math.max(fork.t, fork.s), 12, 0.01, 'its reach, to a cm');
+  // The radius of its arc, through three of its points.
+  const [a, b, c] = [fork.ring[1], fork.ring[fork.ring.length >> 1], fork.ring.at(-1)], d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  assert.ok((d(a, b) * d(b, c) * d(c, a)) / (4 * Math.abs(area([a, b, c]))) < 4, 'a smaller radius than its arms\' 4 m');
+  // Two arms 3° apart: their edges meet only far out, no kerb; round the
+  // other side of them is the outside of a bend, none either.
+  assert.equal(kerbs([kerbArm(0, 3), kerbArm(3, 3)]).kerbs.length, 0);
+  // A bend of 60°: on its inside a kerb, on its outside none.
+  const B = kerbs([kerbArm(180, 3), kerbArm(60, 3)]);
+  assert.equal(B.kerbs.length, 1);
+  assert.ok(B.kerbs[0].ring.slice(1).every(([, y]) => y > 0), 'on the inside');
+});
+
+test('an arm that bends: its kerb follows its way out as far as the kerb reaches', () => {
+  // A side road north that bends east 5 m out: its way out over the kerb's
+  // reach is turned, not as it is 8 m out.
+  const bent = { line: [[0, 0], [0, 5], [30, 20]], w: 2.5, r: 4 };
+  const K = kerbs([kerbArm(0, 3), kerbArm(180, 3), bent]);
+  assert.ok(K.u[2][0] > 0.3, 'way out, 8 m along: turned east');
+  assert.equal(K.kerbs.length, 2);
+});
+
+test('an arm that curves away: each kerb one ring, within its reach', () => {
+  // Ours from the west, on round to the south in a quarter circle of 15 m;
+  // a path north. Taken as far out as a kerb reaches, the corner between
+  // the path and the curve turns into the outside of a bend.
+  const curve = Array.from({ length: 10 }, (_, k) => { const a = (k / 9) * (Math.PI / 2); return [15 * Math.sin(a), 15 * Math.cos(a) - 15]; });
+  const K = kerbs([{ line: [[0, 0], [-40, 0]], w: 1.6, r: 1.5 }, { line: curve, w: 1.6, r: 1.5 }, kerbArm(90, 0.8, 1.5)]);
+  const cross = (a, b, c, d) => { const s = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0; };
+  for (const { ring } of K.kerbs) {
+    assert.ok(area(ring) > 0, 'anticlockwise');
+    assert.ok(ring.every(([x, y]) => Math.hypot(x, y) < 12 + 1.6 + 1.5), 'within its reach');
+    const n = ring.length, edges = ring.map((p, k) => [p, ring[(k + 1) % n]]);
+    for (let a = 0; a < n; a++) for (let b = a + 2; b < n; b++) if (!(a === 0 && b === n - 1)) assert.ok(!cross(...edges[a], ...edges[b]), 'its edges do not cross');
+  }
 });
 
 test('the main road: the highest class through, one road before a straighter pair, else the straighter', () => {
@@ -74,18 +98,4 @@ test('giving way: teeth pointing into the junction, over the half that comes in'
   assert.ok(left.every(t => t.every(([, y]) => y <= 0 && y >= -3)), 'keeping left: the other half');
   assert.ok(narrow.some(t => t[0][1] < 0) && narrow.some(t => t[2][1] > 0), 'a narrow arm across all of it');
   assert.ok(right.every(t => t.every(([x]) => x >= 6)), 'past the throat');
-});
-
-test('two arms within 20° of each other are one, as wide as both, with both their parts', () => {
-  // A dual carriageway's two halves 12° apart and a cycle path at right angles.
-  const out = merged([arm(180, 3, { ours: true }), arm(0, 3, { ours: true }), arm(84, 3.2, { rank: 5, parts: ['a'] }), arm(96, 3.2, { rank: 5, parts: ['b'] }),
-    arm(-90, 1.2, { rank: 1, parts: ['c'] })]);
-  assert.equal(out.length, 4);
-  const one = out.find(a => a.parts.length === 2);
-  assert.deepEqual(one.parts, ['a', 'b']);
-  near(Math.atan2(one.u[1], one.u[0]), Math.PI / 2, 1e-9, 'between them');
-  near(one.w, Math.sin((6 * Math.PI) / 180) * 8 + 3.2, 1e-9, 'as wide as both reach 8 m out');
-  assert.equal(one.rank, 5);
-  // Ours stay, however near.
-  assert.equal(merged([arm(0, 3, { ours: true }), arm(5, 3, { parts: ['x'] })]).length, 2);
 });

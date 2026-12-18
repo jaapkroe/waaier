@@ -33,6 +33,16 @@ worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 15 minut
 views: ## the worlds at fixed spots of every route, against the pictures approved before (test/ui/views.mjs)
 	node test/ui/views.mjs
 
+# Each a module with its licence on top, from the package's own source.
+vendor: ## web/vendor/ again from npm: Clipper2 (the roads as one surface) and earcut (in triangles)
+	rm -rf build/vendor && mkdir -p build/vendor && cd build/vendor && echo '{"private":true}' >package.json \
+		&& npm i --no-save @countertype/clipper2-ts@1.5.4 earcut@3.2.5 esbuild@0.25.12
+	cd build/vendor && { echo '/* Clipper2, Copyright Angus Johnson 2010-2025 (https://www.angusj.com), in TypeScript by'; \
+		echo '   countertype (@countertype/clipper2-ts 1.5.4), bundled by make vendor.'; echo; cat node_modules/@countertype/clipper2-ts/LICENSE; echo '*/'; \
+		npx esbuild node_modules/@countertype/clipper2-ts/src/index.ts --bundle --format=esm --target=es2022 --log-level=warning; } >$(CURDIR)/web/vendor/clipper2.js
+	cd build/vendor && { echo '/* earcut 3.2.5 (https://github.com/mapbox/earcut), bundled by make vendor.'; echo; cat node_modules/earcut/LICENSE; echo '*/'; \
+		npx esbuild node_modules/earcut/src/earcut.js --bundle --format=esm --target=es2022 --log-level=warning; } >$(CURDIR)/web/vendor/earcut.js
+
 ios: ## the iPhone app's Xcode project, on a Mac with XcodeGen (docs/ios.md)
 	cd ios && APP_BUILD=$${APP_BUILD:-1} xcodegen
 
@@ -58,4 +68,4 @@ install: image unit ## build, install the unit and start it
 deploy: image unit ## build, renew the unit and restart
 	systemctl --user restart waaier
 
-.PHONY: help dev test ui worlds views ios image unit install deploy
+.PHONY: help dev test ui worlds views vendor ios image unit install deploy

@@ -228,23 +228,25 @@ where its country has them, the masts of its wires.
 nearest place's name as its country signs it, on the side the riders keep
 to.
 
-**Other roads.** On the ground, or on their deck, each a band as wide as
-its class, with the lines its class has near our road (`LINES`). Where one
-of the map's roads runs along ours, it is ours and not drawn; one beside
-ours is narrowed so the two never overlap.
+**Other roads, as one surface** (`web/js/engine/paving.js`,
+`web/js/engine/junction.js`). Each of the map's roads near ours is a band
+as wide as its class, round where it ends or meets another road, square
+where it is cut (at water, the world's edge, or where it runs on along
+ours: there it is ours and not drawn). Where roads meet, at ours or where
+three meet at a point of the map, each corner between two arms is filled
+by a kerb: the circle that touches both edges, of the radius their classes
+have, smaller where it would reach too far out along them (`kerbs`). All of
+it is then one surface in layers: ours on top (drawn on its own), then the
+others by class, each less what lies above it. It is cut tile by tile into
+the ground's cells, so that it lies on them, and in triangles (`pave`). The
+shapes are Clipper2's, the triangles earcut's, both in `web/vendor/`, as
+`make vendor` bundles them from npm.
 
-**Junctions** (`web/js/engine/junction.js`). Where a road meets ours, or
-three roads meet at a point of the map, the junction is one piece of road
-built from its arms: which way each leaves, how wide it is, and the radius
-of its kerbs by its class. Between two arms the edges meet in a kerb as
-round as the arms leave room for; each arm's own road begins past its
-kerbs, so a T, a Y, a crossing and a roundabout's arms are one model. On
-ours a junction follows our road, and arms close together along it meet in
-one; arms that leave close in direction (the halves of a dual carriageway)
-are one arm. Two arms
-are the main road, with its colour and its lines through the junction; the
-others give way, with teeth across the side that comes in. The map has no
-right of way: this is the likely one.
+Two arms of a junction are the main road (`mainOf`), its lines on through;
+the others give way, with teeth across the half that comes in, at the main
+road's edge. The map has no right of way: this is the likely one. A road's
+lines stop where another road lies over them. A road on a bridge is its own
+deck, apart from the surface.
 
 **The route itself** (`web/js/engine/route.js`). A spur, where a route made
 from a map's roads turns into a side street and comes straight back, is
