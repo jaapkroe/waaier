@@ -69,7 +69,8 @@ try {
   await sleep(2500);
   assert.deepEqual(await over(), [], 'nothing over the picture but the button');
   assert.deepEqual(await names(), [], 'no name over a rider');
-  assert.ok(await page.locator('.by').evaluate(e => e.textContent && e.getBoundingClientRect().bottom > innerHeight - 12), 'the credit at the foot of the picture');
+  // The 3D world's credit; the drawn road has none.
+  if (alpe) assert.ok(await page.locator('.by').evaluate(e => e.textContent && e.getBoundingClientRect().bottom > innerHeight - 12), 'the credit at the foot of the picture');
   const y1 = await meY();
   assert.ok(y1 > y0 + 60, `the camera aims at the whole picture: I am drawn at ${Math.round(y1)} px, was ${Math.round(y0)}`);
   assert.ok(await peek(page, app => app.session.rec.samples.length) > n0, 'the ride is recorded on');
