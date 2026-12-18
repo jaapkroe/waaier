@@ -6,7 +6,7 @@
 // the road alone on an empty ground, zoomed the same way. The road, its
 // start (green), its end (dark) and which way it goes, drawn over them.
 import { unpack } from '../engine/route.js';
-import { ZOOMS, cover, fit, place, sketch, zoomAt } from '../engine/tiles.js';
+import { ZOOMS, cover, fit, pixel, place, sketch, zoomAt } from '../engine/tiles.js';
 import { fetchRoad, roadOf } from '../roads.js';
 import { T, btn, h, sheet } from '../ui.js';
 import { svg } from './graphs.js';
@@ -149,6 +149,69 @@ export function roadMap(ll, tiles) {
     draw();
   }).observe(box);
   return box;
+}
+
+// The map in a corner of the ride, north up: where I ride in its middle,
+// the route, and everyone's dot on it; tiles as roadMap's. The route is
+// drawn once, in the pixels of the zoom from its first point; as I ride
+// only what is shown moves. update(me, middle, others): me { lat, lon,
+// dir, c }, or null for who watches; middle { lat, lon }; others [{ lat, lon, c }].
+const NEAR = 15; // about 700 m across a map of 150 pixels, in the middle of Europe
+export function cornerMap(r, tiles) {
+  const o = pixel([r.lat[0], r.lon[0]], NEAR);
+  const at = (lat, lon) => { const [x, y] = pixel([lat, lon], NEAR); return [x - o[0], y - o[1]]; };
+  const line = r.lat.map((lat, i) => at(lat, r.lon[i]).map(v => v.toFixed(1)).join(',')).join(' ');
+  const layer = h('div', { class: 'tiles' });
+  // The others' dots, as many as there are, and mine on top with which way I ride.
+  const dots = svg('g', {});
+  const way = svg('path', { d: 'M0 -13L6 -4L-6 -4Z', class: 'heading' });
+  const mine = svg('circle', { r: 7, class: 'me' });
+  const over = svg('svg', {}, svg('polyline', { points: line, class: 'rim' }), svg('polyline', { points: line }), dots, way, mine);
+  // Whose map, in it, as its licence asks.
+  const credit = tiles && h('small', { class: 'credit' }, '© OpenStreetMap' + (tiles.credit ? `, ${tiles.credit}` : ''));
+  const el = h('div', { class: 'map corner' + (tiles ? ' tiled' : ''), 'aria-hidden': 'true' }, tiles && layer, over, credit);
+  let [w, ht, imgs, got] = [0, 0, new Map(), 0];
+  new ResizeObserver(([e]) => { [w, ht] = [Math.round(e.contentRect.width), Math.round(e.contentRect.height)]; }).observe(el);
+  // Not one tile comes: the route alone, as on the road's map.
+  const miss = () => {
+    if (got || !tiles || ![...layer.children].every(i => i.complete && !i.naturalWidth)) return;
+    tiles = null;
+    layer.remove();
+    credit.remove();
+    el.classList.remove('tiled');
+  };
+  const put = (e, [x, y], c) => { e.setAttribute('cx', x.toFixed(1)); e.setAttribute('cy', y.toFixed(1)); e.setAttribute('fill', c); };
+  return {
+    el,
+    update(me, middle, others) {
+      if (!w || !ht) return;
+      // Whole pixels for the tiles, and the route over them on the same.
+      const [x, y] = at(middle.lat, middle.lon);
+      const view = { z: NEAR, w, h: ht, left: Math.round(o[0] + x - w / 2), top: Math.round(o[1] + y - ht / 2) };
+      if (tiles) {
+        const now = new Map();
+        for (const t of cover(view)) {
+          const key = `${t.z}/${t.x}/${t.y}`;
+          const img = imgs.get(key) || h('img', { src: `/api/tiles/${key}.png`, alt: '', draggable: 'false', onload: () => got++, onerror: miss });
+          img.style.left = `${t.left}px`;
+          img.style.top = `${t.top}px`;
+          now.set(key, img);
+        }
+        if (now.size !== imgs.size || [...now.keys()].some(k => !imgs.has(k))) layer.replaceChildren(...now.values());
+        imgs = now;
+      }
+      over.setAttribute('viewBox', `${view.left - o[0]} ${view.top - o[1]} ${w} ${ht}`);
+      while (dots.children.length < others.length) dots.append(svg('circle', { r: 5, class: 'dot' }));
+      while (dots.children.length > others.length) dots.lastChild.remove();
+      others.forEach((q, i) => put(dots.children[i], at(q.lat, q.lon), q.c));
+      way.style.display = mine.style.display = me ? '' : 'none';
+      if (!me) return;
+      const p = at(me.lat, me.lon);
+      put(mine, p, me.c);
+      way.style.fill = me.c;
+      way.setAttribute('transform', `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)}) rotate(${Math.round(me.dir)})`);
+    },
+  };
 }
 
 // The small drawing of a route at the route choice: trace, from the light

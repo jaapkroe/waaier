@@ -345,7 +345,7 @@ def surface_at(rules, f):
 
 
 def ways(bbox, line, local, xs, ys):
-    """The other roads and railways within ROADS m, and the route's own road at each of its points: [class, surface]."""
+    """The roads and railways within ROADS m, the route's own among them, and the route's own road at each of its points: [class, surface]."""
     roads = []
     mine = []
     rails = []
@@ -367,7 +367,6 @@ def ways(bbox, line, local, xs, ys):
         on = sum(line.distance(p) < 4 for p in pts) / len(pts)
         if on > 0.6:
             mine.append((g, s['class'], s['road_surface']))
-            continue
         # A bridge's stretch apart, marked: it is not on the ground under it;
         # a tunnel's left out.
         flags = s['road_flags'] or []

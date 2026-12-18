@@ -17,12 +17,13 @@
 // one piece, where its world fits in one (SIDE cells a side); else in
 // pieces of some 5 km of route (PIECE), one after the other, each in the
 // frame of the route's first point and with its own box round its stretch:
-// its world as <dir>/<i>.bin, and <dir>/index.json says which metres along
-// the route each covers. All is made in <dir>.part and renamed when it is
+// its world as <dir>/<i>-<hash>.bin, named by its bytes, and
+// <dir>/index.json says which metres along the route each covers and its
+// file. All is made in <dir>.part and renamed when it is
 // whole; on a failure nothing is left. On stdout a line of JSON: first the
 // pieces it will bake ({plan: [{from, to, at}, ...]}), then as each stage
 // begins {piece, pieces, stage, mb}, once piece k is written there {made:
-// k}, and at the end {done, ...the numbers}.
+// k, file}, and at the end {done, ...the numbers}.
 //
 // --profile gives the heights of a route taken as --pieces takes it, for
 // one posted without them (profile.js): on stdout a line {ele: [...]} of
@@ -54,7 +55,8 @@ const DATA = process.env.ROUTES_DATA || join(HERE, 'data');
 const S3 = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/';
 const FETCHES = 16, PART = 1 << 20, PIECE = 5000;
 // The index's version: the server bakes again a world of an older one (server/worlds.go's worldV).
-const WORLD_V = 2;
+// 2: a route that fits is one piece; 3: its files named by their bytes; 4: the route's own roads among the roads.
+const WORLD_V = 4;
 // bake.py's and pack.py's settings, read from them when needed: one place for each.
 let PY = null;
 const py = () => {
@@ -359,9 +361,11 @@ async function inPieces(what, dir, sources, counts) {
     for (const [k, p] of pieces.entries()) {
       const world = await bake(p.route, { ...o, piece: { from: p.from, to: p.to, at: p.at } }, sources,
         ({ stage }) => say({ piece: k + 1, pieces: pieces.length, stage, mb: Math.round(counts.s3 / 1e5) / 10 }));
-      writeFileSync(join(part, `${k}.bin`), new Uint8Array(world));
-      say({ made: k });
-      index.push({ from: p.from, to: p.to, at: p.at, file: `${k}.bin` });
+      // Named by its bytes: a browser keeps it a year, and a world baked again is another file.
+      const file = `${k}-${createHash('sha256').update(new Uint8Array(world)).digest('hex').slice(0, 12)}.bin`;
+      writeFileSync(join(part, file), new Uint8Array(world));
+      say({ made: k, file });
+      index.push({ from: p.from, to: p.to, at: p.at, file });
       size += world.byteLength;
       largest = Math.max(largest, world.byteLength);
     }

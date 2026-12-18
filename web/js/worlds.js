@@ -98,7 +98,7 @@ export function pieces(key, route) {
   const list = (s?.index || []).filter(p => Number.isInteger(p.at)).sort((a, b) => a.at - b.at);
   const from = p => Math.min(route.n - 1, Math.max(0, p.at)) * route.step;
   const out = list.map((p, k) => ({ from: k ? from(p) : 0, to: k < list.length - 1 ? from(list[k + 1]) : Infinity,
-    url: /^\d+\.bin$/.test(p.file) ? `/api/worlds/${key}/${p.file}` : null }));
+    url: /^\d+-[0-9a-f]{12}\.bin$/.test(p.file) ? `/api/worlds/${key}/${p.file}` : null }));
   if (s) lists.set(s, out);
   return out;
 }

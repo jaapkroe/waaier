@@ -38,12 +38,16 @@ function pack(head, rows, classes) {
 
 // Every route with a world of its own (web/worlds/<id>.bin), as the app loads it.
 const ROUTES = ROADS;
-const IDS = ROUTES.map(r => r.id).filter(id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
+// The worlds are made by make worlds, not kept in git: a test of one not
+// made is skipped, and said so.
+const has = id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url));
+const need = (...ids) => (ids.every(has) ? {} : { skip: `no world of ${ids.filter(id => !has(id)).join(', ')}: make worlds` });
+const IDS = ROUTES.map(r => r.id).filter(has);
 const load = id => {
   const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
   return { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: R.unpack(ROUTES.find(r => r.id === id)) };
 };
-const alpe = load('alpe');
+const alpe = has('alpe') ? load('alpe') : null;
 let built = null;
 const alpeBuilt = () => (built ||= S.build(alpe.world, alpe.route));
 
@@ -175,7 +179,7 @@ function noHouseOn(s, w, id, by = 3.5) {
   assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 50), `${id}: ${JSON.stringify(s.stats.houses)}`);
 }
 
-test('the Alpe world: under its route, in blocks, cut to the road, no house on it', () => {
+test('the Alpe world: under its route, in blocks, cut to the road, no house on it', need('alpe'), () => {
   const s = alpeBuilt();
   assert.equal(alpe.world.style, 'alps');
   liesUnder(alpe, 'alpe');
@@ -226,7 +230,7 @@ const TOWNS = {
   mosel: ['Zeltingen-Rachtig'], bled: ['Mlino'],
 };
 
-test('three levels of detail: low draws nothing small, high more than normal', () => {
+test('three levels of detail: low draws nothing small, high more than normal', need('cauberg'), () => {
   const w = load('cauberg'), tris = s => s.runs.deco.reduce((t, v, i) => t + (i % 3 === 2 ? v / 3 : 0), 0);
   const [low, normal, high] = [0, 1, 2].map(detail => S.build(w.world, w.route, { detail }));
   assert.deepEqual([low.detail, normal.detail, high.detail], [0, 1, 2]);
@@ -240,7 +244,7 @@ test('three levels of detail: low draws nothing small, high more than normal', (
   assert.ok(Object.values(normal.trees).filter(a => a.length).length >= 4, Object.keys(normal.trees).join());
 });
 
-test('the build tells each of its stages as it begins, in order; their shares make the whole', () => {
+test('the build tells each of its stages as it begins, in order; their shares make the whole', need('posbank'), () => {
   const w = load('posbank'), told = [];
   S.build(w.world, w.route, { detail: 0, step: k => told.push(k) });
   assert.deepEqual(told, S.STAGES.map(([k]) => k));
@@ -270,15 +274,20 @@ test('a straight road is drawn straight, whatever the rounding of its points', (
   assert.ok(off < 0.05, `${off.toFixed(2)} m off a straight line`);
   assert.ok(Math.abs(across(a)) < 0.6 && Math.abs(across(b)) < 0.6, `${across(a).toFixed(2)} m, ${across(b).toFixed(2)} m off the map's line`);
   assert.ok(turn < 0.002, `turns ${((turn * 180) / Math.PI).toFixed(2)}° in half a metre on the straight`);
-  // The corner: round, within some 2 m of the map's, and on along the new way.
+  // The corner: round, with a radius of 8 m at least, so that a road of 7 m
+  // does not fold over itself on its inside: some 3.3 m inside the map's,
+  // and on along the new way.
   const cx = 300 * u[0], cy = 300 * u[1];
   const c = Math.min(...Array.from({ length: 200 }, (_, i) => { const p = place(250 + i * 0.5); return Math.hypot(p.x - cx, p.y - cy); }));
-  assert.ok(c < 2.6 && c > 0.3, `the corner cut by ${c.toFixed(2)} m`);
+  assert.ok(c < 3.9 && c > 2.8, `the corner cut by ${c.toFixed(2)} m`);
+  let bend = 0;
+  for (let d = 270; d < 330; d += 0.5) { const p = place(d), q = place(d + 0.5); bend = Math.max(bend, Math.abs(Math.atan2(Math.sin(q.dir - p.dir), Math.cos(q.dir - p.dir)))); }
+  assert.ok(0.5 / bend > 7.5, `a radius of ${(0.5 / bend).toFixed(1)} m in the corner`);
   const p = place(450);
   near((p.x - cx) * u[0] + (p.y - cy) * u[1], 0, 0.6, 'along the second leg');
 });
 
-test('the Waalbrug is straight, and its roadway lies beside the cycle path', () => {
+test('the Waalbrug is straight, and its roadway lies beside the cycle path', need('nijmegen'), () => {
   const nij = load('nijmegen'), place = S.placer(nij.route, nij.world.lat0, nij.world.lon0);
   const a = place(1760), b = place(2040), L = Math.hypot(b.x - a.x, b.y - a.y);
   let off = 0;
@@ -289,7 +298,7 @@ test('the Waalbrug is straight, and its roadway lies beside the cycle path', () 
   assert.ok(s.stats.bridges.shared > 900, JSON.stringify(s.stats.bridges));
 });
 
-test('a bridge is a deck on piers over the land, not a dike; an arch over the Waal', () => {
+test('a bridge is a deck on piers over the land, not a dike; an arch over the Waal', need('nijmegen'), () => {
   const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
   const g = new S.Grid(s.ground, s.ground.data);
   assert.equal(s.stats.bridges.arches, 2, `the Waalbrug and De Oversteek: ${JSON.stringify(s.stats.bridges)}`);
@@ -305,7 +314,7 @@ test('a bridge is a deck on piers over the land, not a dike; an arch over the Wa
   }
 });
 
-test('a bridge has its parapets and a deck as wide as both roads in a hilly style too: the Golden Gate', () => {
+test('a bridge has its parapets and a deck as wide as both roads in a hilly style too: the Golden Gate', need('hawkhill'), () => {
   // Hawk Hill is of a dry hilly style, with the mountain's walls and rails
   // off a bridge. On the Golden Gate the bikes' path and the cars' roadway
   // beside it share one deck, from parapet to parapet, with no gap down to
@@ -337,7 +346,7 @@ test('a bridge has its parapets and a deck as wide as both roads in a hilly styl
   }
 });
 
-test('the towers of the Golden Gate stand as the map has their parts, 225 m up in orange, the path past their legs and under their beams', () => {
+test('the towers of the Golden Gate stand as the map has their parts, 225 m up in orange, the path past their legs and under their beams', need('hawkhill'), () => {
   // The map has each tower as some 22 parts, from the water to 225 m, in
   // International Orange; the path on the bridge runs round a leg of each,
   // within a metre of it. Drawn, each tower reaches its height in its
@@ -391,7 +400,7 @@ test('the towers of the Golden Gate stand as the map has their parts, 225 m up i
   assert.equal(s.stats.parts.deck, 6, 'the deck at each tower: a slab between the legs and one round each leg');
 });
 
-test('the signs of a climb stand on its verge, not on the wall beyond it', () => {
+test('the signs of a climb stand on its verge, not on the wall beyond it', need('alpe'), () => {
   for (const id of ['alpe', 'ballon']) {
     const w = id === 'alpe' ? alpe : load(id), s = id === 'alpe' ? alpeBuilt() : S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0);
     const line = [];
@@ -410,13 +419,19 @@ test('the signs of a climb stand on its verge, not on the wall beyond it', () =>
 // toward the middle. The town signs stand on the left; the km posts too,
 // but where the land falls away on one side only a post stands on the
 // other, as before. A hairpin's board stays where it is seen.
-test('where the country drives on the left, the riders keep left and their signs stand there', () => {
+test('where the country drives on the left, the riders keep left and their signs stand there', need('alpe'), () => {
   assert.ok(keepsLeft('JP') && keepsLeft('ZA') && !keepsLeft('FR') && !keepsLeft(''));
   // A country as France, but keeping left: all else as it was.
   LANDS.XL = { ...LANDS.FR, left: true };
   const right = alpeBuilt(), left = S.build({ ...alpe.world, land: 'XL' }, alpe.route), place = S.placer(alpe.route, right.lat0, right.lon0);
   delete LANDS.XL;
-  assert.ok(right.pos.length === left.pos.length && right.pos.every((v, i) => v === left.pos[i]), 'the road and the world as they were');
+  // The road and the world as they were, but the teeth of giving way, across the other half of each arm.
+  const marked = new Set();
+  for (const [, n] of triangles(right, 'mark')) for (let k = 0; k < 3; k++) marked.add(right.idx[n + k]);
+  const moved = new Set();
+  assert.equal(right.pos.length, left.pos.length);
+  right.pos.forEach((v, i) => { if (v !== left.pos[i]) moved.add((i - (i % 3)) / 3); });
+  assert.ok(moved.size > 0 && [...moved].every(v => marked.has(v)), `${moved.size} corners moved`);
   assert.ok(right.lane > 1, `${right.lane} m right`);
   for (const i of [-1, 0, 1, 2, 3]) for (const passing of [false, true]) {
     const r = right.lane + S.abreast(1, i, passing), l = left.lane + S.abreast(-1, i, passing);
@@ -457,7 +472,7 @@ test('where the country drives on the left, the riders keep left and their signs
 // every country: on Hawk Hill, whose route is 2.9 km of cycle path and
 // lanes without lines, the US's double yellow is only on the 30 m of road
 // the map gives no class (12 triangles), not on the path.
-test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', () => {
+test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', need('alpe', 'hawkhill', 'kitzhorn'), () => {
   const colours = (s, kind) => {
     const out = new Map();
     for (const [, n] of triangles(s, kind)) { const c = [0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join(); out.set(c, (out.get(c) || 0) + 1); }
@@ -470,18 +485,20 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
   assert.ok(stone(it) === stone(alps) && !rail(it), `in Italy stone walls as in France (${stone(it)}), no rail`);
   const co = S.build({ ...alpe.world, land: 'CO' }, alpe.route), t = colours(co, 'road');
   assert.ok(rail(t) > 500 && !stone(t), `in Colombia a guard rail (${rail(t)}), no stone wall`);
+  // The lines of ours: built without the map's other roads, which have their own.
   const yellow = s => colours(s, 'mark').get(rgb('#e5b532', sun)) || 0, white = s => colours(s, 'mark').get(rgb('#ffffff', sun)) || 0;
-  assert.ok(yellow(co) > 100 && !yellow(alpeBuilt()), 'yellow down the middle in Colombia, not in France');
-  const us = S.build({ ...alpe.world, land: 'US' }, alpe.route);
+  const alone = (w, land, r = alpe.route) => S.build({ ...w, roads: [], ...(land && { land }) }, r);
+  const fr = white(alone(alpe.world));
+  assert.ok(yellow(alone(alpe.world, 'CO')) > 100 && !yellow(alone(alpe.world)), 'yellow down the middle in Colombia, not in France');
+  const us = alone(alpe.world, 'US');
   assert.ok(yellow(us) > 0.9 * white(us), `two yellow lines down the middle in the US: ${yellow(us)} triangles, the edges ${white(us)}`);
-  const za = S.build({ ...alpe.world, land: 'ZA' }, alpe.route);
+  const za = alone(alpe.world, 'ZA');
   assert.ok(yellow(za) > 2 * white(za) && white(za) > 100, `in South Africa yellow edges (${yellow(za)}), white dashes (${white(za)})`);
-  const fr = white(alpeBuilt());
   for (const land of ['NZ', 'AU']) {
-    const s = S.build({ ...alpe.world, land }, alpe.route);
+    const s = alone(alpe.world, land);
     assert.ok(!yellow(s) && Math.abs(white(s) - fr) < fr / 10, `${land}: white dashes as in France (${white(s)}, ${fr}), no yellow (${yellow(s)})`);
   }
-  const hh = load('hawkhill'), h = S.build(hh.world, hh.route);
+  const hh = load('hawkhill'), h = alone(hh.world, null, hh.route);
   assert.ok(yellow(h) < 20 && white(h) > 300, `Hawk Hill: hardly any yellow (${yellow(h)}), the path's white dashes (${white(h)})`);
   const kitz = load('kitzhorn'), k = colours(S.build(kitz.world, kitz.route), 'road');
   assert.ok(stone(k) < 20, `hardly a wall by the lane up the Kitzbüheler Horn: ${stone(k)}`);
@@ -490,7 +507,7 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
 // A zebra across the Alpe's road at 2990 m and 5005 m, in the US (two
 // solid yellow lines) and in France (white dashes, one starting at each):
 // the line down the middle stops 2.5 m before it and goes on 2.5 m after.
-test('the line down the middle stops at a zebra', () => {
+test('the line down the middle stops at a zebra', need('alpe'), () => {
   const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), at = [2990, 5005].map(d => place(d));
   const points = [...(alpe.world.points || []), ...at.map(p => ['crossing', p.x, p.y])];
   const sun = Math.min(1, S.light(0, 0, 1)), rgb = (c, k = 1) => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k)).join();
@@ -510,6 +527,77 @@ test('the line down the middle stops at a zebra', () => {
     assert.equal(near[0], 0, `${land}: the line across the zebra`);
     assert.ok(near[1] > 0, `${land}: the line before and after it`);
   }
+});
+
+test('a street that leaves ours is one piece with it: round kerbs, no verge across its mouth, teeth where it gives way', need('alpe'), () => {
+  // Ours a secondary road, straight at 600 m with nothing near; the map's
+  // roads only a residential street to the left, or a primary across.
+  const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), D = 600;
+  // (X, Y): X m on along ours, Y m to its left.
+  const at = (X, Y) => { const q = place(D + X); return [q.x - Math.cos(q.dir) * Y, q.y + Math.sin(q.dir) * Y]; };
+  const frame = (x, y) => { const q = place(D); return [(x - q.x) * Math.sin(q.dir) + (y - q.y) * Math.cos(q.dir), -(x - q.x) * Math.cos(q.dir) + (y - q.y) * Math.sin(q.dir)]; };
+  const own = Array(alpe.route.n).fill(['secondary', null]);
+  const built = roads => S.build({ ...alpe.world, own, roads }, alpe.route);
+  const inside = ([x, y], a, b, c) => {
+    const e = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]), u = e(a, b), v = e(b, c), w = e(c, a);
+    return (u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0);
+  };
+  // The colours of the road's triangles over (X, Y); the marks with their middle in a box of ours.
+  const over = (s, X, Y) => {
+    const p = at(X, Y), out = new Set();
+    for (const [, n] of triangles(s, 'road')) {
+      const v = [0, 1, 2].map(k => s.idx[n + k]), P = v.map(i => [s.pos[i * 3], s.pos[i * 3 + 1]]);
+      if (P.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 40) && inside(p, ...P)) out.add([0, 1, 2].map(k => s.col[v[0] * 4 + k]).join());
+    }
+    return [...out];
+  };
+  const marks = (s, x0, x1, y0, y1) => {
+    const out = [];
+    for (const [, n] of triangles(s, 'mark')) {
+      const v = [0, 1, 2].map(k => s.idx[n + k]), [X, Y] = frame(...[0, 1].map(k => v.reduce((t, i) => t + s.pos[i * 3 + k], 0) / 3));
+      if (X > x0 && X < x1 && Y > y0 && Y < y1) out.push([X, Y]);
+    }
+    return out;
+  };
+  const s = built([['residential', null, [at(0, 0), at(0, 60)]]]), asphalt = over(s, 0, 0)[0];
+  // How wide ours is (where its asphalt ends 30 m on), and the street.
+  let w = 0, h = 0;
+  while (over(s, 30, w + 0.05).includes(asphalt)) w += 0.05;
+  while (over(s, h + 0.05, 30).includes(asphalt)) h += 0.05;
+  assert.ok(w > 2.5 && h > 1.5, `${w} ${h}`);
+  const verge = over(s, 30, w + 0.2);
+  assert.equal(verge.length, 1);
+  assert.deepEqual(over(s, 0, w + 0.2), [asphalt], 'across its mouth asphalt, no verge');
+  assert.deepEqual(over(s, -30, w + 0.2), verge, 'the verge before it');
+  assert.deepEqual(over(s, 0, -w - 0.2), verge, 'and on the other side');
+  // Its kerbs round, 4 m: asphalt in the corners, none where a square corner's would be.
+  for (const e of [-1, 1]) {
+    assert.deepEqual(over(s, e * (h + 0.4), w + 0.4), [asphalt], `the kerb ${e}`);
+    assert.deepEqual(over(s, e * (h + 2), w + 2), [], `round ${e}`);
+  }
+  // Ours is the main road: its edge line runs on along the other side, not across the mouth.
+  assert.ok(marks(s, -3, 3, -w, -w + 0.5).length > 0, 'the edge line on the other side');
+  assert.equal(marks(s, -h - 3, h + 3, w - 0.5, w).length, 0, 'none across the mouth');
+  // The street gives way: teeth across the half that comes in (Alpe d'Huez keeps right), past its kerbs.
+  const teeth = marks(s, -h, h, w, w + 10);
+  assert.ok(teeth.length >= 3 && teeth.every(([X, Y]) => X < 0 && Y > w + 3), JSON.stringify(teeth));
+
+  // A primary across ours: ours gives way, teeth across the half of ours
+  // that comes in on either side, and no lines of ours in the crossing; the
+  // primary is drawn on through it.
+  const x = built([['primary', null, [at(0, -60), at(0, 60)]]]);
+  // The teeth: marks 15 m or less from the middle, off the lines of ours (the middle, the edges).
+  const toothy = ([, Y]) => Math.abs(Y) > 0.15 && Math.abs(Y) < w - 0.4;
+  const back = marks(x, -15, -h, -w, w).filter(toothy), ahead = marks(x, h, 15, -w, w).filter(toothy);
+  assert.ok(back.length >= 3 && back.every(([, Y]) => Y < 0), JSON.stringify(back));
+  assert.ok(ahead.length >= 3 && ahead.every(([, Y]) => Y > 0), JSON.stringify(ahead));
+  assert.equal(marks(x, -8, -0.3, -w, w).length + marks(x, 0.3, 8, -w, w).length, 0, 'no lines of ours in it');
+  for (let Y = -50; Y <= 50; Y += 0.5) assert.ok(over(x, 0, Y).includes(asphalt), `the primary at ${Y} m`);
+  // Its lines, as ours has them: the middle on through the crossing, the edges along it, beside the crossing not.
+  const middle = (y0, y1) => marks(x, -0.2, 0.2, y0, y1).length;
+  assert.ok(middle(-9.5, 9.5) > 0 && middle(15, 50) > 0 && middle(-50, -15) > 0, 'its middle line on through');
+  assert.ok(marks(x, -3.6, -3, 15, 50).length > 0 && marks(x, 3, 3.6, -50, -15).length > 0, 'its edge lines');
+  assert.equal(marks(x, -3.6, -3, -w, w).length + marks(x, 3, 3.6, -w, w).length, 0, 'no edge line across ours');
 });
 
 test('the drawn road knows where water lies on both sides: a dam, a bridge, and a ditch is no water', () => {
@@ -558,11 +646,11 @@ test('the Oosterscheldekering and the bridges of Nijmegen on piers in the drawn 
   assert.deepEqual(R.unpack({ ...ROUTES[0], water: undefined }).water, []);
 });
 
-test('every route has a world', () => {
+test('every route has a world', IDS.length ? {} : { skip: 'no worlds: make worlds' }, () => {
   assert.deepEqual(IDS, ROUTES.map(r => r.id));
 });
 
-test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off, the sea at 0 m is water', () => {
+test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off, the sea at 0 m is water', need('chapman'), () => {
   // Below 0 m the tiles give the floor of the sea and errors of their own:
   // pack.py lifts both to 0 m (routes/README.md), near the road and far.
   // Away from the road it keeps the heights in steps from 1 m below the
@@ -596,6 +684,16 @@ test('each route says in which country it lies', () => {
   assert.equal(ROUTES.find(r => r.id === 'zeeland').land, 'NL');
 });
 
+test('the class of our road at each point, without the slips of the map', () => {
+  const o = k => [k, 'paved'];
+  // Two points of no class take those before and after them; a crossing road's one point, the road's.
+  assert.deepEqual(S.steady([o('cycleway'), o('cycleway'), o(null), o(null), o('residential'), o('secondary'), o('residential'), o('residential')]),
+    [['cycleway', 0], ['cycleway', 1], ['cycleway', 1], ['residential', 4], ['residential', 4], ['residential', 5], ['residential', 6], ['residential', 7]]);
+  // Four of no class are the map's: no road there.
+  assert.deepEqual(S.steady([o('track'), o(null), o(null), o(null), o(null)]).map(([k]) => k), ['track', '', '', '', '']);
+  // Three of another class are a road of their own.
+  assert.deepEqual(S.steady([o('tertiary'), o('primary'), o('primary'), o('primary'), o('tertiary')]).map(([k]) => k), ['tertiary', 'primary', 'primary', 'primary', 'tertiary']);
+});
 test('the surface of the road: stretches of a kind, from the map at each point', () => {
   const run = (k, s, n) => Array.from({ length: n }, () => [k, s]);
   const own = [
@@ -625,7 +723,7 @@ test('the surface of the road: stretches of a kind, from the map at each point',
   assert.equal(ROUTES.find(r => r.id === 'alpe').surface, undefined);
 });
 
-test('the 3D road looks like its surface: the clinkers of Nijmegen, without lines', () => {
+test('the 3D road looks like its surface: the clinkers of Nijmegen, without lines', need('nijmegen'), () => {
   const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
   // The colours of the triangles of a kind right under a point of the route.
   const under = (d, kind = 'road') => {
@@ -658,7 +756,7 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
   for (const d of [1500, 1900]) assert.ok(under(d).size && !under(d).has(clinker), `asphalt at ${d} m`);
 });
 
-test('in a hairpin the road above shows a bank, never its underside', () => {
+test('in a hairpin the road above shows a bank, never its underside', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const kinds = [...triangles(s, 'near'), ...triangles(s, 'road')];
   // From the camera 50 m before each hairpin, to points just under the
@@ -688,7 +786,7 @@ test('in a hairpin the road above shows a bank, never its underside', () => {
   }
 });
 
-test('trees stand off the road; the climb has its 21 hairpins and a post every kilometre', () => {
+test('trees stand off the road; the climb has its 21 hairpins and a post every kilometre', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const road = [];
   for (let d = 0; d < alpe.route.total; d += 2) road.push(place(d));
@@ -706,7 +804,7 @@ test('trees stand off the road; the climb has its 21 hairpins and a post every k
   near(s.lane, 1.3, 0.01, 'the riders keep right on a road 6.4 m wide');
 });
 
-test('the camera rides behind me and looks ahead along the road, up a climb', () => {
+test('the camera rides behind me and looks ahead along the road, up a climb', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const d = 3000;
   let cam = null;
@@ -755,7 +853,7 @@ test('the camera rides behind me and looks ahead along the road, up a climb', ()
   assert.ok(Math.abs(next.yaw - cam.yaw) > 1, 'not at once');
 });
 
-test('the wide view goes back over my group and who comes up behind, and higher', () => {
+test('the wide view goes back over my group and who comes up behind, and higher', need('alpe'), () => {
   const { max, spare } = S.WIDE;
   assert.equal(S.wideBack(500, []), spare, 'alone: a little back');
   assert.equal(S.wideBack(500, [520, 495, 487, 478]), 500 - 478 + spare, 'the last of my group');
@@ -800,7 +898,7 @@ function wideAt(place, d, rel = [5, -8, -15, -25, -40], fr = { x: 0, y: 0, w: 39
   return { cam, seen, whole, tall: q ? 1.85 * q[3] : 0 };
 }
 
-test('the wide view looks at the middle of my group: round a hairpin, and past the end of a road ridden back', () => {
+test('the wide view looks at the middle of my group: round a hairpin, and past the end of a road ridden back', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   // On a straight: all of us, and I am big enough to find.
   const straight = wideAt(place, 3000);
@@ -900,7 +998,7 @@ test('the seasons: fresh in spring, turning in autumn, bare in winter; less of i
   assert.ok(forest(S.seasonColours('winter', 45, true))[1] > forest(winter)[1], 'the green of a fir wood');
 });
 
-test('a world in the season and weather of the ride: bare trees, snow up high, a darker road in the rain', () => {
+test('a world in the season and weather of the ride: bare trees, snow up high, a darker road in the rain', need('ballon'), () => {
   const w = load('ballon');
   const mean = (s, kind, pick = () => true) => {
     const sum = [0, 0, 0];
@@ -932,7 +1030,7 @@ test('a world in the season and weather of the ride: bare trees, snow up high, a
 // "A world in pieces"): each draws what lies nearest its own stretch, so
 // together they draw every tree and sign once, and the ground once but for
 // the squares on the line between them, which both draw (no gap).
-test('a world in pieces: each draws its own stretch, together the whole once', () => {
+test('a world in pieces: each draws its own stretch, together the whole once', need('kwaremont'), () => {
   const w = load('kwaremont'), whole = S.build(w.world, w.route), half = w.route.total / 2;
   const [a, b] = [[0, half], [half, w.route.total]].map(span => S.build(w.world, w.route, { span }));
   assert.equal(a.stats.trees + b.stats.trees, whole.stats.trees, 'every tree once');
@@ -984,7 +1082,7 @@ test('a world in pieces: a road ridden again is the first time\'s, and held ther
   assert.deepEqual(S.heldAt(pieces.map((p, k) => ({ from: k * 1000, to: (k + 1) * 1000 })), line, 2500, once), { at: 2, own: 2, want: [2, 3, 1] });
 });
 
-test('a route whose heights lie 40 m under the map: the water moves with the land round it, no pond stands up out of it', () => {
+test('a route whose heights lie 40 m under the map: the water moves with the land round it, no pond stands up out of it', need('zevenheuvelen'), () => {
   // A GPX of other heights than the map's (or none, ridden flat): the land
   // near the road goes down to it, and its ponds with it, else each stands
   // up as a pillar of one cell (seen at Nijmegen's Zevenheuvelenweg).

@@ -32,7 +32,7 @@ import (
 // keeps it for everyone who rides that route (a prototype: docs/server.md,
 // "Worlds of one's own"). POST /api/worlds takes the route's points and
 // queues a bake; GET /api/worlds/{key} says how it goes and which pieces
-// there are; GET /api/worlds/{key}/{i}.bin is a piece, once baked. A bake
+// there are; GET /api/worlds/{key}/{file} is a piece, once baked. A bake
 // is routes/bake.mjs under Node, the code of web/js/engine: the whole
 // route as one world where it fits in one, else in pieces of some 5 km
 // along it, so that what it holds does not grow with the route's length;
@@ -46,7 +46,7 @@ import (
 // bakes and not in their queue, with limits of its own (profileJobs).
 type worlds struct {
 	cfg    bakeConf
-	dir    string // TILE_DIR/worlds: <key>/<i>.bin and index.json
+	dir    string // TILE_DIR/worlds: <key>/<i>-<hash>.bin and index.json
 	chunks string // TILE_DIR/overture/<release>/chunks: Overture's bytes the runner keeps
 	runner string // BAKE_DIR/routes/bake.mjs
 	base   string // this server over loopback, for the runner
@@ -94,7 +94,7 @@ const (
 	worldMostPieces = 10000 // what a bake says it will bake: more is no plan
 	// The version of a baked world's index (routes/bake.mjs's WORLD_V): one
 	// of an older version is no world, and is baked again when posted.
-	worldV = 2
+	worldV = 4
 )
 
 // The profile of a route posted without heights: two at once, each with
@@ -113,7 +113,7 @@ var profileWait = 15 * time.Second // a var: a test waits less
 
 var (
 	worldKeyRe   = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	worldPieceRe = regexp.MustCompile(`^(0|[1-9][0-9]{0,4})\.bin$`)
+	worldPieceRe = regexp.MustCompile(`^(0|[1-9][0-9]{0,4})-[0-9a-f]{12}\.bin$`)
 )
 
 // bakeOf reads the settings: each number within its bounds, else its
@@ -594,8 +594,9 @@ func (w *worlds) status(rw http.ResponseWriter, r *http.Request) {
 	writeJSON(rw, s)
 }
 
-// piece answers GET /api/worlds/{key}/{i}.bin: the gzip of a piece as
-// web/worlds/<id>.bin, which never changes. One baked while the rest is
+// piece answers GET /api/worlds/{key}/{file}: the gzip of a piece as
+// web/worlds/<id>.bin, named by its bytes (<i>-<hash>.bin), so it never
+// changes. One baked while the rest is
 // being baked lies in the bake's own folder (<key>.part) until the whole is.
 func (w *worlds) piece(rw http.ResponseWriter, r *http.Request) {
 	key, name := r.PathValue("key"), r.PathValue("file")
@@ -661,30 +662,7 @@ func (w *worlds) bake(j *bakeJob) error {
 	defer cancel()
 	t0, finished := time.Now(), false
 	used, err := w.child(ctx, w.cfg.MB, in, func(b []byte) {
-		var p struct {
-			Piece, Pieces int
-			Plan          []worldPiece
-			Made          *int
-			Done          bool
-		}
-		if json.Unmarshal(b, &p) != nil {
-			return
-		}
-		w.mu.Lock()
-		if p.Piece > 0 {
-			j.piece, j.pieces = p.Piece, p.Pieces
-		}
-		if n := len(p.Plan); n > 0 && n <= worldMostPieces {
-			j.index, j.pieces = p.Plan, n
-			for k := range j.index {
-				j.index[k].File = ""
-			}
-		}
-		if p.Made != nil && *p.Made >= 0 && *p.Made < len(j.index) {
-			j.index[*p.Made].File = strconv.Itoa(*p.Made) + ".bin"
-		}
-		w.mu.Unlock()
-		finished = finished || p.Done
+		finished = w.heard(j, b) || finished
 	}, "--pieces", out, "--server", w.base, "--cache", w.chunks, "--cache-mb", strconv.Itoa(worldChunksMB), "-")
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
@@ -712,6 +690,37 @@ func (w *worlds) bake(j *bakeJob) error {
 	log.Printf("worlds: %s… baked: %d pieces, %d kB, %.0f s, CPU %.0f s, %.0f MB from S3, %d MB of memory at most",
 		j.key[:12], len(idx.Pieces), idx.Stats.WorldKB, idx.Stats.Secs, idx.Stats.CPU, idx.Stats.MB, idx.Stats.PeakMB)
 	return nil
+}
+
+// heard: a line of a bake's progress (routes/bake.mjs --pieces) into its
+// job: the pieces it will bake, the one and the stage it is at, each piece
+// once written, by the name of its bytes; whether it says it is done.
+func (w *worlds) heard(j *bakeJob, b []byte) bool {
+	var p struct {
+		Piece, Pieces int
+		Plan          []worldPiece
+		Made          *int
+		File          string
+		Done          bool
+	}
+	if json.Unmarshal(b, &p) != nil {
+		return false
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if p.Piece > 0 {
+		j.piece, j.pieces = p.Piece, p.Pieces
+	}
+	if n := len(p.Plan); n > 0 && n <= worldMostPieces {
+		j.index, j.pieces = p.Plan, n
+		for k := range j.index {
+			j.index[k].File = ""
+		}
+	}
+	if p.Made != nil && *p.Made >= 0 && *p.Made < len(j.index) && worldPieceRe.MatchString(p.File) {
+		j.index[*p.Made].File = p.File
+	}
+	return p.Done
 }
 
 // tooBig: a child of the runner killed for taking more than so many MB.

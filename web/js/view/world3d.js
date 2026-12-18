@@ -35,6 +35,7 @@ const piecesOf = (id, route) => (id.startsWith('gpx:') ? pieces(id.slice(4), rou
 // How sharp: pixels to a CSS pixel, at most the screen's own. Below 1 for a
 // weak GPU; while frames are slow it goes coarser by itself (Pace).
 export const SCALES = [0.5, 0.75, 1, 1.5, 2, 3];
+const SHARP = 2; // unless chosen: the screen's own, up to this many
 // How much is drawn (engine/things.js's DETAIL): 0 low, 1 normal, 2 high.
 export const detail3d = () => { const d = store.get('detail3d'); return d === 0 || d === 2 ? d : 1; };
 // m: groves nearer than FULL have their trees in full; none beyond FAR, they shrink away before.
@@ -236,7 +237,7 @@ export class World3D {
   // frames are slow.
   get chosen() {
     const most = Math.max(1, devicePixelRatio || 1);
-    return Math.min(most, store.get('scale3d') || 1.5);
+    return Math.min(most, store.get('scale3d') || SHARP);
   }
 
   get scale() {

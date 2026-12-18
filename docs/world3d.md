@@ -104,7 +104,7 @@ triangles on the GPU, and each frame only says where the camera is.
 
     route.py  Overture's roads → routes/<id>.gpx, for a route over them
     bake.py   OpenStreetMap (Overture), ESA WorldCover, Terrarium heights → data/<id>/
-    pack.py   data/<id>/ → web/worlds/<id>.bin (0.8 MB for the Alpe)
+    pack.py   data/<id>/ → web/worlds/<id>.bin (0.8 MB for the Alpe), not in git: make worlds
     bake.mjs  bake.py and pack.py in one, in JavaScript: the server's bake of a rider's own route (below)
 
 All are in `routes/` ([how](../routes/README.md)).
@@ -133,8 +133,8 @@ Mont Ventoux is 0.84 MB instead of 1.5.
 
 Sample (i, j) of a grid lies at x0 + (i + ½)·cell east and y1 − (j + ½)·cell
 north of (lat0, lon0). The header also has the houses, the trees on the map,
-the other roads (and which of their parts are a bridge), the class and
-surface of the route's own road at each of its points (`own`, see
+the roads, the route's own among them (and which of their parts are a
+bridge), the class and surface of the route's own road at each of its points (`own`, see
 [the road's surface](#the-roads-surface)), the country (`land`), the
 region (`style`), the signs (`bends km`), how far one sees, and the credit shown
 under the world. And what else the map has near the road:
@@ -161,6 +161,13 @@ within 450 m, towers, masts and lifts within 1500 m, as far as the world
 reaches (its margin round the route, `ROUTES` in `routes/bake.py`: 900 m
 round the routes in the Low Countries, Arenberg and Montréal, 1000–1200 m
 round a few more). A building's parts are kept with it, however far they reach.
+The server's bake of a rider's own route (`bake.js`) keeps all that its
+box holds, 1 km round the route at least (`defaults`): a world, with the
+other roads, junctions and towns round it, not a road with what stands
+beside it. A round of 5 × 5 km south of Nijmegen: in its box of 5.6 km
+5054 roads and 15,600 houses, 779 kB, drawn in 1.1 million triangles at the
+normal detail; within 600 m and 450 m of it were 1939 roads and 4847
+houses, 360 kB.
 
 The land is one of 19 classes (with cemeteries, sports pitches and vineyards). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
@@ -213,8 +220,8 @@ are of the whole route; the country and region of each piece are of the
 land under it. Where two pieces meet, both have the ground and what stands
 near the road there.
 
-**Bounded memory.** What a bake holds does not grow past a box of 20 ×
-20 km, with the route's length or with how much the map has:
+**Bounded memory.** What a bake holds does not grow with the route's
+length: a box of 20 × 20 km at most.
 
 - It reads each type once per piece, a row group at a time, the next ones
   fetched meanwhile (8 at most, 24 MB of them compressed); of each row the
@@ -225,13 +232,8 @@ near the road there.
   where it is no bigger than the one it has of that type, which is what
   painting them biggest first leaves. What it holds of the ground is a few
   arrays of as many values as the box has cells (16 million at most).
-- Of the rest it keeps the nearest the route, `CAP` in `bake.js` of each:
-  10,000 buildings, 2000 parts, 8000 of each kind of thing (trees, points,
-  lines, streams, places) and 5000 roads and as many railways, some twice
-  what the densest of the app's worlds has in 5 km; a world of more than
-  10 × 10 km as many more as its area, four times at 20 × 20 km, as many
-  as the four pieces a ride holds at most. Past twice that the farthest
-  go; the header's `dropped` says how many of each.
+- Of the rest it keeps all that lies in the box: what it holds grows with
+  how much the map has there, and no further than 20 × 20 km of it.
 
 It does as `bake.py`, with `geom.js` for what shapely and Pillow do there:
 a polygon is filled pixel for pixel as Pillow fills it, an outline
@@ -415,11 +417,16 @@ nearest its own stretch before, and from there no top was drawn.
 `roads/<id>.json`: up to half a metre off the map. A curve through them all
 wobbles, most on a long straight like a bridge. So the line is thinned
 first (Douglas–Peucker: no point of it more than 1.2 m off), and its
-corners rounded (a circle that cuts them by 2 m at most, or by less where
-the legs are short): straight stays straight, and a hairpin is a curve. The
+corners rounded (a circle that cuts them by 2 m at most, but of a radius of
+8 m at least, or less only where the legs are short): straight stays
+straight, a hairpin is a curve, and a road that turns at a junction does
+not fold over itself on its inside, as it did with a radius of 2 m. The
 route's distance is carried over to it (each point of the route to where it
 lies on the line), so the camera and the riders ride the same line. A part
-ridden twice (out and back) is moved onto the first time it is ridden. A
+ridden twice (out and back) is moved onto the first time it is ridden;
+where a lap comes onto a road drawn before, or leaves it, at an angle, the
+part of it on that road is only asphalt, a hand under it: else the edge
+lines of both cross each other where laps part. A
 section is cut every 2.5 m in bends, and up to 20 m apart where the road
 runs straight and even (no point more than 3 cm off). Each section has:
 
@@ -451,10 +458,15 @@ runs straight and even (no point more than 3 cm off). Each section has:
   side at the same height (out and back), there is none.
 
 Where the road is ridden a second time (out and back, or a lap's end on its
-start), it is drawn once. A lap's road runs on to its very end, into its
-start: the last section is not 2.5 m but what is left. And a lap ends at the
-height it starts (`engine/route.js` spreads what the smoothing leaves over
-the lap): else there is a step of up to a metre across the line.
+start), it is drawn once, and ridden at the height it has the first time
+(`engine/route.js`, `oneHeight`): a file's heights, or a map's, differ by
+the lap where they were measured, by up to 6 m on a town's round of 15 laps
+(a GPX of Nijmegen: 12 km of its later laps more than 1 m above or under the
+road drawn; after it none more than 0.42 m). What a stretch of road of its
+own is then off where it joins such a road, or leaves it, is spread evenly
+along it; so a lap ends at the height it starts, without a step across the
+line. A lap's road runs on to its very end, into its start: the last section
+is not 2.5 m but what is left.
 
 **The ground.**
 
@@ -587,12 +599,61 @@ Belgium (capitals in France), black on yellow in Germany, black on white
 elsewhere. Not twice for the same place within 2.5 km.
 
 **Other roads.** On the ground, or at their deck, each a band with mitred
-corners, 2 m apart near our road and 6 m further. Where one runs under ours
-it is left out there, and where it runs along ours (the same road mapped
-twice) too; one beside ours is narrowed on our side so the two never
-overlap. Not on the water but on a bridge. A piece shorter than 20 m left
-between those is left out, unless it ends at another road or under ours.
-Where roads meet, each end has a round cap, so a junction has no gap.
+corners, 2 m apart near our road and 6 m further, one piece where it runs
+straight and even (no point more than 3 cm off). The map's roads that the
+route rides are among them: where one runs along ours (its middle on ours,
+the same way; or a road of the class ours has there, the same way, over it,
+such as the ring of a roundabout the route cuts inside) it is ours and not
+drawn, nor a piece of it under 20 m between two such stretches, or to its
+end near ours (the corner of the map's that ours cuts where it turns). The
+rider's line stays the road: on the map's within a metre or two, and not
+every route is made from a map. One beside ours is narrowed on our side so
+the two never overlap; two beside each other (the halves of a dual
+carriageway, a cycle path along a road) each give up half of how far they
+would lie over each other. Not on the water but on a bridge. Within 150 m
+of ours (`LINES`; further they are thinner than a pixel) each has the lines
+its class has on ours: edge lines, not on a side narrowed, and the line
+down the middle, whole or in dashes.
+
+**Junctions** (`engine/junction.js`). Where a road meets ours (it ends on
+ours, leaves ours where it ran along it, its own way, or crosses ours where
+ours is no bridge of the map's), or three roads meet each other at a point
+of the map, the junction is one piece of road built from its arms: which
+way each leaves the middle, how wide it is, and the radius of its kerbs
+(1.5 m by a path, 2.5 by a track or service road, 6 by a road of the
+tertiary class or more, else 4). Between two arms the edges meet in a kerb
+as round as the arms leave room for; straight on, and round the outside of
+a bend, they run on. Each arm's own road begins where the junction ends,
+past its kerbs: a T, a Y, a crossing, the arms of a roundabout are all one
+model. Arms within 6 m of each other along ours meet in one junction. On
+ours it follows our road (along it, and to its left), so its mouths follow
+a bend and a roundabout's ring; where ours turns off there (more than 45°
+within 15 m either way, and less than half that in the 25 m before and
+after: a corner, not a ring), it is built as the map has it, and our two
+arms without a kerb between them. The arms of another road are moved onto
+our line at their end, less and less over 30 m (or half of the piece, whose
+other end may meet another); a scrap with both its ends in one junction
+lies on ours, and is not drawn. Arms within 20° of each other (the two
+halves of a dual carriageway, a cycle path along a road) are one arm, as
+wide as both reach 8 m out; our arms reach halfway to the next junction
+along ours at most, so that two never lie over each other (where ours
+crosses a dual carriageway: one at each half, as their marks are). Our road
+has no verge, bank, edge line, guard rail, post or kerb where another arm
+leaves it.
+
+Two arms are the main road: of those at least 120° apart, the highest
+class; of equals one road through (a road that ran along another before the
+junction runs on in it) before a straighter pair; else the straighter. The
+junction has the main road's colour, and its lines run through (where it is
+not ours both ways: the line down the middle from throat to throat, bent
+through the middle, and the edge along a side where no other road leaves);
+the other arms give way: teeth across the half that comes in (the side the
+riders keep to, all of a narrow road), but not on a path, nor where the
+main road is one. Where ours gives way, it has no lines in the junction.
+The map has no right of way: this is the likely one. A road that meets
+another without a junction (a bend between two of the map's pieces) has a
+round end, a little lower, in its corner. A piece shorter than 20 m between
+two loose ends is left out.
 
 **The route itself** (`engine/route.js`). A route made from a map's roads
 can turn into a side street and come straight back (a via point a little
@@ -806,7 +867,8 @@ On the Alpe that is 110 000 to 250 000 triangles in about 20 draws; on the
 other routes 50 000 to 300 000, in 8 to 25. Of the
 main thread it takes 0.5–1 ms a frame. While nothing moves, the 3D picture is
 not drawn again.
-Pixels: 1.5 per CSS pixel, or fewer where the screen has fewer.
+Pixels: as many per CSS pixel as the screen has, up to 2 (`SHARP`): at 1.5 on
+a screen of 2 the picture is blurred. A tap on the meter chooses otherwise.
 
 A world is made for a route of `routes.json` by its id (`worldOf` in
 `world3d.js`), and only when the route lies in it.
@@ -865,14 +927,20 @@ a gap of two points (20 m) or less between two of a kind is closed, and a
 stretch of fewer than three points (30 m) is left out.
 
 The app rides them: they roll harder, a trainer is told so, and a Tacx NEO
-shakes on them ([docs/physics.md](physics.md#the-roads-surface)); the height
-profile names them beside the slope (paving stones in Dutch *klinkers* in the
-Netherlands, *kasseien* elsewhere). In the 3D world the road looks it over
-the same stretches, in its colour alone: setts and clinkers in the colour
-of the place's region (red-brown in the Netherlands, grey-brown in Flanders,
-grey stone in the mountains), red ones on a cycle path, gravel sandy (white
-by the Mediterranean) and dirt; without lines on it. The roads beside it
-take their surface from the map at each point.
+shakes on them ([docs/physics.md](physics.md#the-roads-surface)); the
+height profile names them beside the slope (paving stones in Dutch
+*klinkers* in the Netherlands, *kasseien* elsewhere). In the 3D world the
+road looks it over the same stretches, in its colour alone: setts and
+clinkers in the colour of the place's region (red-brown in the Netherlands,
+grey-brown in Flanders, grey stone in the mountains), red ones on a cycle
+path, gravel sandy (white by the Mediterranean) and dirt; without lines on
+it. Its class, for how it looks, is the map's at each point without the
+map's slips (`steady`): up to three points of no class (no road within
+reach) take the class and surface of those before and after them, half
+each; one or two of another class between two of one (a road the route
+crosses) take that one. The roads beside it take their class and surface
+from the map at each point, and a road or cycle path looks as it would as
+ours (`roadOf`): the same road looks the same where the route leaves it.
 
 ## The resource meter
 

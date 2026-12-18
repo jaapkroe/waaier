@@ -72,6 +72,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   trainer and the call go on. A second tap, or Escape, brings it all back;
   it stays on for later rides until then. The credit of the photos or the
   map stays, as their licences ask.
+- **A map in the corner**, if you choose it in the settings (View): where
+  you ride, in its middle, north up, with the route and everyone's dot on
+  it. It stays on for later rides until you turn it off.
 - **A race**: to a line after a number of laps or kilometres, on real watts
   and kilos. On the bike your place and the gaps in seconds and metres;
   after it the result, the quickest up each climb and in the sprint, and
@@ -178,6 +181,7 @@ speaks FTMS too: only there does it make you feel the road
 ## Run it
 
     make dev        # http://localhost:8111
+    make worlds     # the 3D worlds of our routes, not in git: in podman, some 45 minutes
 
 The iPhone app is built by the `ios` workflow on GitHub, which also sends it
 to TestFlight; on a Mac, `make ios` makes the Xcode project ([how](docs/ios.md)).
@@ -206,7 +210,10 @@ That works once a `v` tag has been pushed and the package made public: a new
 package on ghcr.io is private until its owner makes it public in its package
 settings, here as in a fork (whose runs go to `ghcr.io/<its owner>/waaier`).
 Until then, or by choice, build it yourself: `make image`
-(`localhost/waaier:current`).
+(`localhost/waaier:current`). The 3D worlds of our routes are not in git,
+so the image from ghcr.io has none, and its riders ride our routes on the
+drawn road; `make image` takes those `make worlds` made, and stops without
+them ([routes/README.md](routes/README.md)).
 
 **Podman, rootless, as your user's service.** `make install` builds the image,
 installs [the quadlet](deploy/waaier.container) and starts it on
@@ -226,8 +233,9 @@ alone. To run the image from ghcr.io instead:
     systemctl --user daemon-reload && systemctl --user restart waaier
 
 **Compose.** [deploy/compose.yaml](deploy/compose.yaml), for docker compose or
-podman compose. It builds the image from this checkout; once the image is on
-ghcr.io, its `image:` line can take its place.
+podman compose. It builds the image from this checkout, with the worlds
+`make worlds` made there; once the image is on ghcr.io, its `image:` line
+can take its place.
 
     cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
     docker compose -f deploy/compose.yaml up -d --build
@@ -299,6 +307,6 @@ that by themselves.
 The call comes from [jannie](https://github.com/jaapkroe/jannie). Routes:
 © OpenStreetMap contributors (ODbL), by Valhalla, or over the roads of
 Overture Maps; the NK 2026 lap as the Omloop der Zevenheuvelen published it.
-The map after a ride: [CyclOSM](https://www.cyclosm.org), © OpenStreetMap
+The map after a ride and in the corner: [CyclOSM](https://www.cyclosm.org), © OpenStreetMap
 contributors. Typeface: Overpass (OFL).
 Waaier is free software under the [AGPL-3.0](LICENSE).

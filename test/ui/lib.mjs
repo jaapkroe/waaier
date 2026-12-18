@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,6 +73,11 @@ function mapTile(tx, ty) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
+// The worlds of our routes are made by make worlds, not kept in git: a check
+// of one not made is skipped, and says so.
+export const world = id => existsSync(join('web', 'worlds', `${id}.bin`));
+export const skip = (id, what) => console.log(`skip  ${what}: no world of ${id} here (make worlds)`);
+
 export const launch = () => chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
 
 // Safari on an iPhone, which has no Bluetooth, as no browser there has.
@@ -138,7 +143,7 @@ export function bakery() {
 export const gpxFile = (name, lat0, heights = true) => `<gpx><trk><name>${name}</name><trkseg>${Array.from({ length: 300 }, (_, i) =>
   `<trkpt lat="${(lat0 + i * 0.0002).toFixed(6)}" lon="5.9">${heights ? `<ele>${10 + i * 0.1}</ele>` : ''}</trkpt>`).join('')}</trkseg></trk></gpx>`;
 // A world's pieces as the server's index lists them, the first k baked.
-export const pieces = (n, k = 0) => Array.from({ length: n }, (_, i) => ({ from: i * 1000, to: (i + 1) * 1000, at: i * 100, ...(i < k ? { file: `${i}.bin` } : {}) }));
+export const pieces = (n, k = 0) => Array.from({ length: n }, (_, i) => ({ from: i * 1000, to: (i + 1) * 1000, at: i * 100, ...(i < k ? { file: `${i}-0123456789ab.bin` } : {}) }));
 
 // The demo trainer, as a person switches it on.
 export async function demo(page) {
