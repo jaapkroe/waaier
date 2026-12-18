@@ -745,11 +745,11 @@ is.
 ## Game log
 
 With `-games DIR` (the podman unit sets it: the volume `waaier-games`,
-mounted at `/data`), the server writes the rides of groups, and each ride
-alone that the app keeps: one JSON line per event, appended to
-`games-YYYY-MM.jsonl` (UTC month) by one writer behind a queue of 4096
-lines (a full queue drops a line and says so in the server's log). A month
-file holds at most 64 MiB, some 6000 rides of 24 riders: past it, that
+mounted at `/data`), the server writes each time it starts, the rides of
+groups, and each ride alone that the app keeps: one JSON line per event,
+appended to `games-YYYY-MM.jsonl` (UTC month) by one writer behind a queue
+of 4096 lines (a full queue drops a line and says so in the server's log). A
+month file holds at most 64 MiB, some 6000 rides of 24 riders: past it, that
 month's lines are dropped, and the server's log says so once. Rides alone
 stop at half of it, so that they never crowd out the rides of groups. It
 keeps 12 months: older month files go when the server starts and every
@@ -798,11 +798,15 @@ share those 6, and rides past them are in no log. Without `-games` the
 server answers the same and writes nothing. The app sends it once: offline,
 the ride is in no log.
 
-Records, each starting with `t`, the `match` id (16 hex digits) and `at`
-(UTC), in that order. A ride alone's `match` is written as the ride ends,
-so the lines are not in the order of their `at`: its `at` can be up to a
-day before the lines above it, and in the month before the file's.
+Records, each starting with `t`, the `match` id (16 hex digits; `""` for
+`start`) and `at` (UTC), in that order. A ride alone's `match` is written
+as the ride ends, so the lines are not in the order of their `at`: its `at`
+can be up to a day before the lines above it, and in the month before the
+file's.
 
+- `start`: the server started, with the `version` it runs (the commit it
+  was built from), so that a reader knows what runs before anyone rides.
+  It is of no ride.
 - `match`: the ride's countdown is over (who leads without a trainer has
   turned to watching by then; who leads with one still connecting or
   asleep rides, and is a player). `version`, `room` (the code; `""` for a

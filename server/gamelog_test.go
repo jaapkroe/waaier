@@ -162,6 +162,26 @@ func TestGameLog(t *testing.T) {
 	}
 }
 
+// The server's game log opens with a start record, of no ride, with the
+// version it runs: a reader knows what runs before anyone rides. Without a
+// game log nothing is written.
+func TestGameLogStart(t *testing.T) {
+	dir := t.TempDir()
+	newGameLog(dir).close()
+	files, _ := filepath.Glob(filepath.Join(dir, "games-*.jsonl"))
+	if len(files) != 1 {
+		t.Fatalf("month files %v", files)
+	}
+	b, _ := os.ReadFile(files[0])
+	want := regexp.MustCompile(`^\{"t":"start","match":"","at":"[^"]+","version":"` + regexp.QuoteMeta(version) + `"\}\n$`)
+	if !want.Match(b) {
+		t.Errorf("the log as the server starts: %q", b)
+	}
+	if g := newGameLog(""); g != nil {
+		t.Errorf("a game log without -games")
+	}
+}
+
 // A race: who was first over the line won, not who rode furthest. A place
 // handed to another person (let) puts them on a seat of their own, from
 // where it was; a ride stopped in its countdown was never in the log.
