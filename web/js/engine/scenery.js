@@ -25,12 +25,14 @@ const LINES = 150;     // m from ours: further, another road's lines are thinner
 const DECO = 320;     // m: the side of the small blocks of what is drawn only near
 // How far a thing on the map reaches from its point, m: kept that far off the road.
 const REACH = { aerialway_station: 7.5, water_tower: 5, wind_turbine: 3, lighthouse: 3, communication_tower: 3, bus_stop: 1.5, fountain: 2.5 };
-// What each level of detail (things.js's DETAIL) draws, out to how far
-// from the route: windows and doors, chimneys and dormers, street furniture.
+// What each level of detail (things.js's DETAIL) draws: the houses nearest
+// the route, so many; out to how far from the route the map's other roads
+// and its streams, windows and doors, chimneys and dormers, street
+// furniture, and what is drawn only near (deco).
 export const DETAILS = [
-  { glass: 0, fine: 0, furniture: 0, deco: 0 },
-  { glass: 220, fine: 120, furniture: 150, deco: 450 },
-  { glass: 450, fine: 300, furniture: 280, deco: 800 },
+  { houses: 3000, roads: 400, glass: 0, fine: 0, furniture: 0, deco: 0 },
+  { houses: 6000, roads: 600, glass: 220, fine: 120, furniture: 150, deco: 450 },
+  { houses: 12000, roads: 1200, glass: 450, fine: 300, furniture: 280, deco: 800 },
 ];
 export { DETAIL };
 export const KINDS = ['road', 'mark', 'near', 'far']; // the meshes of a block, in the order drawn
@@ -898,7 +900,7 @@ export const STAGES = [['water', 0.28], ['land', 0.25], ['ground', 0.08], ['road
 // the pieces drawn with it, its own and its neighbours': its far ground
 // lies under their near ground (docs/world3d.md, "A world in pieces").
 export function build(world, route, { detail = 1, step, sky, span, held = span && [span] } = {}) {
-  const t0 = Date.now();
+  const t0 = Date.now(), DET = DETAILS[detail];
   const [s0, s1] = span || [0, Infinity];
   const within = (d, [a, b]) => d >= a && (d < b || b >= route.total);
   const ours = d => within(d, [s0, s1]);
@@ -1356,6 +1358,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   const raised = new Uint8Array(road.length);
   const sides = [];
   for (const [k, surf, pts, bridge] of world.roads || []) {
+    if (!pts.some(([x, y]) => far2(x, y) <= DET.roads)) continue;
     const q = sideOf([k, surf], S), hw = q.w / 2;
     let zOf = (x, y) => G.at(x, y);
     if (bridge === 1) {
@@ -2123,7 +2126,6 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   // Pens for what stands about: 'near' in the blocks (seen from afar),
   // 'deco' in small blocks drawn only near (windows, lamps, hedges), 'road'
   // and 'mark' on the ground.
-  const DET = DETAILS[detail];
   const pens = new Map();
   const penAt = (x, y, kind) => {
     const b = kind === 'deco' ? blockAt(x, y, DECO, 3) : blockAt(x, y);
@@ -2283,8 +2285,12 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     return Math.hypot(Math.max(0, Math.abs(u) - len / 2), Math.max(0, Math.abs(v) - wid / 2));
   };
   const houses = { kept: 0, moved: 0, left: 0 };
+  // The houses nearest the route, as many as the detail builds: out to
+  // where the last of them stands.
+  const houseOffs = (world.houses || []).map(h => (near.inside(h[0], h[1]) ? far2(h[0], h[1]) : 1e9)).sort((a, b) => a - b);
+  const housesTo = houseOffs.length > DET.houses ? houseOffs[DET.houses - 1] : Infinity;
   for (const [hx0, hy0, len, wid, ang, ht, roof, kind, more = {}] of world.houses || []) {
-    if (!near.inside(hx0, hy0)) continue;
+    if (!near.inside(hx0, hy0) || far2(hx0, hy0) > housesTo) continue;
     const ca = Math.cos(ang), sa = Math.sin(ang);
     // A church's tower stands out beyond its west end.
     const churchy = kind === 'church' || kind === 'cathedral' || (more.use === 'church' && len * wid > 150);
@@ -2382,7 +2388,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   const DITCH = hex('#6c9fbd'), BANK = hex('#7e9f63');
   for (const [kind, pts] of world.streams || []) {
     const w = { stream: 2.2, ditch: 1.6, drain: 1.3, canal: 5 }[kind];
-    if (!w || pts.length < 2) continue;
+    if (!w || pts.length < 2 || !pts.some(([x, y]) => far2(x, y) <= DET.roads)) continue;
     for (const run of onGround(pts, 4, (x, y) => !wet(cls.nearest(x, y)) && mine(x, y) && offRoad(0.2)(x, y))) {
       const m = penAt(run[0][0], run[0][1], 'road');
       m.strip(run.map(([x, y, z]) => [x, y, z - 0.02]), w + 1.2, BANK);

@@ -244,6 +244,18 @@ test('three levels of detail: low draws nothing small, high more than normal', n
   assert.ok(Object.values(normal.trees).filter(a => a.length).length >= 4, Object.keys(normal.trees).join());
 });
 
+// A world keeps all its box has; of a dense town (Kigali's 43,000 houses)
+// each detail builds the houses nearest the route, as many as DETAILS says:
+// kept, or left where there was no room.
+test('each detail builds as many houses as it says, of a world that has more', need('kigali'), () => {
+  const w = load('kigali');
+  assert.ok(w.world.houses.length > S.DETAILS[1].houses);
+  for (const detail of [0, 1]) {
+    const { kept, left } = S.build(w.world, w.route, { detail }).stats.houses;
+    assert.equal(kept + left, S.DETAILS[detail].houses, `detail ${detail}`);
+  }
+});
+
 test('the build tells each of its stages as it begins, in order; their shares make the whole', need('posbank'), () => {
   const w = load('posbank'), told = [];
   S.build(w.world, w.route, { detail: 0, step: k => told.push(k) });

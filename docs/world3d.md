@@ -16,7 +16,8 @@ It has three levels of detail (*Settings → View → Detail*, in 3D):
 
 | | Low | Normal (default) | High |
 |---|---|---|---|
-| Houses | boxes with their roofs | and windows, doors, shop fronts within 220 m | within 450 m; dormers, chimneys, solar panels |
+| Houses | the 3000 nearest the route, boxes with their roofs | the 6000 nearest; and windows, doors, shop fronts within 220 m | the 12,000 nearest; within 450 m; dormers, chimneys, solar panels |
+| Other roads, streams | within 400 m | within 600 m | within 1200 m |
 | Things of the map | towers, wind turbines, churches | and benches, lamps, bus stops, statues within 150 m | within 280 m; bins, bollards, bike racks, gates |
 | Fences, hedges, wires | — | within 450 m | within 800 m |
 | Trees | cones, out to 900 m | eight kinds, full within 200 m, out to 1000 m | full within 330 m, out to 1300 m; more bushes |
