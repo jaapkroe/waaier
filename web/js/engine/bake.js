@@ -484,9 +484,10 @@ function surfaceAt(rules, f) {
   return null;
 }
 
-// The other roads and railways in the box, and the route's own road at
-// each of its points: [class, surface] (bake.py's ways).
-// Of the roads for own only those within 5 m.
+// The roads and railways in the box, and the route's own road at each of
+// its points: [class, surface] (bake.py's ways). The roads the route rides
+// are among the roads too: the app builds each junction from all that meet
+// there (scenery.js). Of the roads for own only those within 5 m.
 async function ways(rows, line, xs, ys) {
   const roads = [], rails = [], mine = [], every = [];
   const flagged = (f, v) => (f.values ?? []).includes(v);
@@ -510,10 +511,7 @@ async function ways(rows, line, xs, ys) {
       line.near(x, y, 4, (_, d) => { hit ||= d < 4; });
       on += hit;
     }
-    if (on / k > 0.6) {
-      mine.push([g, s.class, s.road_surface, L]);
-      continue;
-    }
+    if (on / k > 0.6) mine.push([g, s.class, s.road_surface, L]);
     // A bridge's stretch apart, marked: it is not on the ground under it; a tunnel's left out.
     const flags = s.road_flags ?? [], span = f => (f.between?.length ? f.between : [0, 1]);
     const spans = flags.filter(f => flagged(f, 'is_bridge')).map(span).sort((p, q) => p[0] - q[0] || p[1] - q[1]);

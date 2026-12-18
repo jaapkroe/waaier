@@ -133,8 +133,8 @@ Mont Ventoux is 0.84 MB instead of 1.5.
 
 Sample (i, j) of a grid lies at x0 + (i + ½)·cell east and y1 − (j + ½)·cell
 north of (lat0, lon0). The header also has the houses, the trees on the map,
-the other roads (and which of their parts are a bridge), the class and
-surface of the route's own road at each of its points (`own`, see
+the roads, the route's own among them (and which of their parts are a
+bridge), the class and surface of the route's own road at each of its points (`own`, see
 [the road's surface](#the-roads-surface)), the country (`land`), the
 region (`style`), the signs (`bends km`), how far one sees, and the credit shown
 under the world. And what else the map has near the road:
@@ -599,12 +599,48 @@ Belgium (capitals in France), black on yellow in Germany, black on white
 elsewhere. Not twice for the same place within 2.5 km.
 
 **Other roads.** On the ground, or at their deck, each a band with mitred
-corners, 2 m apart near our road and 6 m further. Where one runs under ours
-it is left out there, and where it runs along ours (the same road mapped
-twice) too; one beside ours is narrowed on our side so the two never
-overlap. Not on the water but on a bridge. A piece shorter than 20 m left
-between those is left out, unless it ends at another road or under ours.
-Where roads meet, each end has a round cap, so a junction has no gap.
+corners, 2 m apart near our road and 6 m further. The map's roads that the
+route rides are among them: where one runs along ours (its middle on ours,
+the same way; or a road of the class ours has there, the same way, over
+it, such as the ring of a roundabout the route cuts inside) it is ours and
+not drawn, nor a piece of it under 20 m between two such stretches, or to
+its end near ours (the corner of the map's that ours cuts where it turns).
+The rider's line stays the road: on the map's within a metre or two, and
+not every route is made from a map. One beside ours is narrowed on our
+side so the two never overlap. Not on the water but on a bridge.
+
+**Junctions** (`engine/junction.js`). Where a road meets ours (it ends on
+ours, leaves ours where it ran along it, its own way, or crosses ours where
+ours is no bridge of the map's), or three roads meet each other at a point
+of the map, the junction is one piece of road built from its arms: which
+way each leaves the middle, how wide it is, and the radius of its kerbs
+(1.5 m by a path, 2.5 by a track or service road, 6 by a road of the
+tertiary class or more, else 4). Between two arms the edges meet in a kerb
+as round as the arms leave room for; straight on, and round the outside of
+a bend, they run on. Each arm's own road begins where the junction ends,
+past its kerbs: a T, a Y, a crossing, the arms of a roundabout are all one
+model. Arms within 6 m of each other along ours meet in one junction. On
+ours it follows our road (along it, and to its left), so its mouths follow
+a bend and a roundabout's ring; where ours turns off there (more than 45°
+within 15 m either way, and less than half that in the 25 m before and
+after: a corner, not a ring), it is built as the map has it, and our two
+arms without a kerb between them. The arms of another road are moved onto
+our line at their end, less and less over 30 m (or half of the piece, whose
+other end may meet another); a scrap with both its ends in one junction
+lies on ours, and is not drawn. Our road has no verge, bank, edge line,
+guard rail, post or kerb where another arm leaves it.
+
+Two arms are the main road: of those at least 120° apart, the highest
+class; of equals one road through (a road that ran along another before the
+junction runs on in it) before a straighter pair; else the straighter. The
+junction has the main road's colour, and its lines run through; the other
+arms give way: teeth across the half that comes in (the side the riders
+keep to, all of a narrow road), but not on a path, nor where the main road
+is one. Where ours gives way, it has no lines in the junction. The map has
+no right of way: this is the likely one. A road that meets another without
+a junction (a bend between two of the map's pieces) has a round end, a
+little lower, in its corner. A piece shorter than 20 m between two loose
+ends is left out.
 
 **The route itself** (`engine/route.js`). A route made from a map's roads
 can turn into a side street and come straight back (a via point a little
