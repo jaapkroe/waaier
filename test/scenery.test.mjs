@@ -481,18 +481,20 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
   assert.ok(stone(it) === stone(alps) && !rail(it), `in Italy stone walls as in France (${stone(it)}), no rail`);
   const co = S.build({ ...alpe.world, land: 'CO' }, alpe.route), t = colours(co, 'road');
   assert.ok(rail(t) > 500 && !stone(t), `in Colombia a guard rail (${rail(t)}), no stone wall`);
+  // The lines of ours: built without the map's other roads, which have their own.
   const yellow = s => colours(s, 'mark').get(rgb('#e5b532', sun)) || 0, white = s => colours(s, 'mark').get(rgb('#ffffff', sun)) || 0;
-  assert.ok(yellow(co) > 100 && !yellow(alpeBuilt()), 'yellow down the middle in Colombia, not in France');
-  const us = S.build({ ...alpe.world, land: 'US' }, alpe.route);
+  const alone = (w, land, r = alpe.route) => S.build({ ...w, roads: [], ...(land && { land }) }, r);
+  const fr = white(alone(alpe.world));
+  assert.ok(yellow(alone(alpe.world, 'CO')) > 100 && !yellow(alone(alpe.world)), 'yellow down the middle in Colombia, not in France');
+  const us = alone(alpe.world, 'US');
   assert.ok(yellow(us) > 0.9 * white(us), `two yellow lines down the middle in the US: ${yellow(us)} triangles, the edges ${white(us)}`);
-  const za = S.build({ ...alpe.world, land: 'ZA' }, alpe.route);
+  const za = alone(alpe.world, 'ZA');
   assert.ok(yellow(za) > 2 * white(za) && white(za) > 100, `in South Africa yellow edges (${yellow(za)}), white dashes (${white(za)})`);
-  const fr = white(alpeBuilt());
   for (const land of ['NZ', 'AU']) {
-    const s = S.build({ ...alpe.world, land }, alpe.route);
+    const s = alone(alpe.world, land);
     assert.ok(!yellow(s) && Math.abs(white(s) - fr) < fr / 10, `${land}: white dashes as in France (${white(s)}, ${fr}), no yellow (${yellow(s)})`);
   }
-  const hh = load('hawkhill'), h = S.build(hh.world, hh.route);
+  const hh = load('hawkhill'), h = alone(hh.world, null, hh.route);
   assert.ok(yellow(h) < 20 && white(h) > 300, `Hawk Hill: hardly any yellow (${yellow(h)}), the path's white dashes (${white(h)})`);
   const kitz = load('kitzhorn'), k = colours(S.build(kitz.world, kitz.route), 'road');
   assert.ok(stone(k) < 20, `hardly a wall by the lane up the Kitzbüheler Horn: ${stone(k)}`);
@@ -585,8 +587,13 @@ test('a street that leaves ours is one piece with it: round kerbs, no verge acro
   const back = marks(x, -15, -h, -w, w).filter(toothy), ahead = marks(x, h, 15, -w, w).filter(toothy);
   assert.ok(back.length >= 3 && back.every(([, Y]) => Y < 0), JSON.stringify(back));
   assert.ok(ahead.length >= 3 && ahead.every(([, Y]) => Y > 0), JSON.stringify(ahead));
-  assert.equal(marks(x, -8, 8, -w, w).length, 0, 'no lines of ours in it');
+  assert.equal(marks(x, -8, -0.3, -w, w).length + marks(x, 0.3, 8, -w, w).length, 0, 'no lines of ours in it');
   for (let Y = -50; Y <= 50; Y += 0.5) assert.ok(over(x, 0, Y).includes(asphalt), `the primary at ${Y} m`);
+  // Its lines, as ours has them: the middle on through the crossing, the edges along it, beside the crossing not.
+  const middle = (y0, y1) => marks(x, -0.2, 0.2, y0, y1).length;
+  assert.ok(middle(-9.5, 9.5) > 0 && middle(15, 50) > 0 && middle(-50, -15) > 0, 'its middle line on through');
+  assert.ok(marks(x, -3.6, -3, 15, 50).length > 0 && marks(x, 3, 3.6, -50, -15).length > 0, 'its edge lines');
+  assert.equal(marks(x, -3.6, -3, -w, w).length + marks(x, 3, 3.6, -w, w).length, 0, 'no edge line across ours');
 });
 
 test('the drawn road knows where water lies on both sides: a dam, a bridge, and a ditch is no water', () => {
@@ -673,6 +680,16 @@ test('each route says in which country it lies', () => {
   assert.equal(ROUTES.find(r => r.id === 'zeeland').land, 'NL');
 });
 
+test('the class of our road at each point, without the slips of the map', () => {
+  const o = k => [k, 'paved'];
+  // Two points of no class take those before and after them; a crossing road's one point, the road's.
+  assert.deepEqual(S.steady([o('cycleway'), o('cycleway'), o(null), o(null), o('residential'), o('secondary'), o('residential'), o('residential')]),
+    [['cycleway', 0], ['cycleway', 1], ['cycleway', 1], ['residential', 4], ['residential', 4], ['residential', 5], ['residential', 6], ['residential', 7]]);
+  // Four of no class are the map's: no road there.
+  assert.deepEqual(S.steady([o('track'), o(null), o(null), o(null), o(null)]).map(([k]) => k), ['track', '', '', '', '']);
+  // Three of another class are a road of their own.
+  assert.deepEqual(S.steady([o('tertiary'), o('primary'), o('primary'), o('primary'), o('tertiary')]).map(([k]) => k), ['tertiary', 'primary', 'primary', 'primary', 'tertiary']);
+});
 test('the surface of the road: stretches of a kind, from the map at each point', () => {
   const run = (k, s, n) => Array.from({ length: n }, () => [k, s]);
   const own = [

@@ -599,15 +599,21 @@ Belgium (capitals in France), black on yellow in Germany, black on white
 elsewhere. Not twice for the same place within 2.5 km.
 
 **Other roads.** On the ground, or at their deck, each a band with mitred
-corners, 2 m apart near our road and 6 m further. The map's roads that the
+corners, 2 m apart near our road and 6 m further, one piece where it runs
+straight and even (no point more than 3 cm off). The map's roads that the
 route rides are among them: where one runs along ours (its middle on ours,
-the same way; or a road of the class ours has there, the same way, over
-it, such as the ring of a roundabout the route cuts inside) it is ours and
-not drawn, nor a piece of it under 20 m between two such stretches, or to
-its end near ours (the corner of the map's that ours cuts where it turns).
-The rider's line stays the road: on the map's within a metre or two, and
-not every route is made from a map. One beside ours is narrowed on our
-side so the two never overlap. Not on the water but on a bridge.
+the same way; or a road of the class ours has there, the same way, over it,
+such as the ring of a roundabout the route cuts inside) it is ours and not
+drawn, nor a piece of it under 20 m between two such stretches, or to its
+end near ours (the corner of the map's that ours cuts where it turns). The
+rider's line stays the road: on the map's within a metre or two, and not
+every route is made from a map. One beside ours is narrowed on our side so
+the two never overlap; two beside each other (the halves of a dual
+carriageway, a cycle path along a road) each give up half of how far they
+would lie over each other. Not on the water but on a bridge. Within 150 m
+of ours (`LINES`; further they are thinner than a pixel) each has the lines
+its class has on ours: edge lines, not on a side narrowed, and the line
+down the middle, whole or in dashes.
 
 **Junctions** (`engine/junction.js`). Where a road meets ours (it ends on
 ours, leaves ours where it ran along it, its own way, or crosses ours where
@@ -627,20 +633,27 @@ after: a corner, not a ring), it is built as the map has it, and our two
 arms without a kerb between them. The arms of another road are moved onto
 our line at their end, less and less over 30 m (or half of the piece, whose
 other end may meet another); a scrap with both its ends in one junction
-lies on ours, and is not drawn. Our road has no verge, bank, edge line,
-guard rail, post or kerb where another arm leaves it.
+lies on ours, and is not drawn. Arms within 20° of each other (the two
+halves of a dual carriageway, a cycle path along a road) are one arm, as
+wide as both reach 8 m out; our arms reach halfway to the next junction
+along ours at most, so that two never lie over each other (where ours
+crosses a dual carriageway: one at each half, as their marks are). Our road
+has no verge, bank, edge line, guard rail, post or kerb where another arm
+leaves it.
 
 Two arms are the main road: of those at least 120° apart, the highest
 class; of equals one road through (a road that ran along another before the
 junction runs on in it) before a straighter pair; else the straighter. The
-junction has the main road's colour, and its lines run through; the other
-arms give way: teeth across the half that comes in (the side the riders
-keep to, all of a narrow road), but not on a path, nor where the main road
-is one. Where ours gives way, it has no lines in the junction. The map has
-no right of way: this is the likely one. A road that meets another without
-a junction (a bend between two of the map's pieces) has a round end, a
-little lower, in its corner. A piece shorter than 20 m between two loose
-ends is left out.
+junction has the main road's colour, and its lines run through (where it is
+not ours both ways: the line down the middle from throat to throat, bent
+through the middle, and the edge along a side where no other road leaves);
+the other arms give way: teeth across the half that comes in (the side the
+riders keep to, all of a narrow road), but not on a path, nor where the
+main road is one. Where ours gives way, it has no lines in the junction.
+The map has no right of way: this is the likely one. A road that meets
+another without a junction (a bend between two of the map's pieces) has a
+round end, a little lower, in its corner. A piece shorter than 20 m between
+two loose ends is left out.
 
 **The route itself** (`engine/route.js`). A route made from a map's roads
 can turn into a side street and come straight back (a via point a little
@@ -914,14 +927,20 @@ a gap of two points (20 m) or less between two of a kind is closed, and a
 stretch of fewer than three points (30 m) is left out.
 
 The app rides them: they roll harder, a trainer is told so, and a Tacx NEO
-shakes on them ([docs/physics.md](physics.md#the-roads-surface)); the height
-profile names them beside the slope (paving stones in Dutch *klinkers* in the
-Netherlands, *kasseien* elsewhere). In the 3D world the road looks it over
-the same stretches, in its colour alone: setts and clinkers in the colour
-of the place's region (red-brown in the Netherlands, grey-brown in Flanders,
-grey stone in the mountains), red ones on a cycle path, gravel sandy (white
-by the Mediterranean) and dirt; without lines on it. The roads beside it
-take their surface from the map at each point.
+shakes on them ([docs/physics.md](physics.md#the-roads-surface)); the
+height profile names them beside the slope (paving stones in Dutch
+*klinkers* in the Netherlands, *kasseien* elsewhere). In the 3D world the
+road looks it over the same stretches, in its colour alone: setts and
+clinkers in the colour of the place's region (red-brown in the Netherlands,
+grey-brown in Flanders, grey stone in the mountains), red ones on a cycle
+path, gravel sandy (white by the Mediterranean) and dirt; without lines on
+it. Its class, for how it looks, is the map's at each point without the
+map's slips (`steady`): up to three points of no class (no road within
+reach) take the class and surface of those before and after them, half
+each; one or two of another class between two of one (a road the route
+crosses) take that one. The roads beside it take their class and surface
+from the map at each point, and a road or cycle path looks as it would as
+ours (`roadOf`): the same road looks the same where the route leaves it.
 
 ## The resource meter
 

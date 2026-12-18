@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mainOf, outline, rankOf, teeth } from '../web/js/engine/junction.js';
+import { mainOf, merged, outline, rankOf, teeth } from '../web/js/engine/junction.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const arm = (deg, w, more = {}) => ({ u: [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)], w, r: 4, most: 20, rank: 3, ...more });
@@ -74,4 +74,18 @@ test('giving way: teeth pointing into the junction, over the half that comes in'
   assert.ok(left.every(t => t.every(([, y]) => y <= 0 && y >= -3)), 'keeping left: the other half');
   assert.ok(narrow.some(t => t[0][1] < 0) && narrow.some(t => t[2][1] > 0), 'a narrow arm across all of it');
   assert.ok(right.every(t => t.every(([x]) => x >= 6)), 'past the throat');
+});
+
+test('two arms within 20° of each other are one, as wide as both, with both their parts', () => {
+  // A dual carriageway's two halves 12° apart and a cycle path at right angles.
+  const out = merged([arm(180, 3, { ours: true }), arm(0, 3, { ours: true }), arm(84, 3.2, { rank: 5, parts: ['a'] }), arm(96, 3.2, { rank: 5, parts: ['b'] }),
+    arm(-90, 1.2, { rank: 1, parts: ['c'] })]);
+  assert.equal(out.length, 4);
+  const one = out.find(a => a.parts.length === 2);
+  assert.deepEqual(one.parts, ['a', 'b']);
+  near(Math.atan2(one.u[1], one.u[0]), Math.PI / 2, 1e-9, 'between them');
+  near(one.w, Math.sin((6 * Math.PI) / 180) * 8 + 3.2, 1e-9, 'as wide as both reach 8 m out');
+  assert.equal(one.rank, 5);
+  // Ours stay, however near.
+  assert.equal(merged([arm(0, 3, { ours: true }), arm(5, 3, { parts: ['x'] })]).length, 2);
 });

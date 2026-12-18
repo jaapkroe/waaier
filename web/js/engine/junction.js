@@ -13,8 +13,9 @@ const STRAIGHT = 0.05;    // rad: two arms this close to straight on meet withou
 // unit way out, w: half its width, r: the radius of the kerbs beside it,
 // most: how far its throat may lie }]. { ring: [[x, y]] anticlockwise,
 // tris: [[i, j, k]] of the ring, throat: [m] of each arm in their order,
-// corners: [{ i, j, t, s }]: between arm i and the next anticlockwise, j,
-// how far out the kerb leaves i's left edge (t) and meets j's right (s) }.
+// corners: [{ i, j, t, s, edge }]: between arm i and the next
+// anticlockwise, j, how far out the kerb leaves i's left edge (t) and meets
+// j's right (s), and the outline from the one's end to the other's (edge) }.
 export function outline(arms) {
   const n = arms.length, ang = a => Math.atan2(a.u[1], a.u[0]);
   const ord = arms.map((_, i) => i).sort((i, j) => ang(arms[i]) - ang(arms[j]));
@@ -79,7 +80,26 @@ export function outline(arms) {
   });
   // Points on each other (a kerb that begins at the throat) once.
   const out = ring.filter((p, k) => { const q = ring[(k + ring.length - 1) % ring.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-3; });
-  return { ring: out, tris: earcut(out), throat, corners: corners.map(({ i, j, t, s }) => ({ i, j, t, s })) };
+  const edge = c => (c.over ? [] : [left(arms[c.i], throat[c.i]), ...c.pts, right(arms[c.j], throat[c.j])]);
+  return { ring: out, tris: earcut(out), throat, corners: corners.map(c => ({ i: c.i, j: c.j, t: c.t, s: c.s, edge: edge(c) })) };
+}
+
+// Arms within 20° of each other (the two halves of a dual carriageway, a
+// cycle path along a road) as one: between them, as wide as both reach 8 m
+// out, of the higher class, their parts together; ours stay as they are.
+export function merged(arms) {
+  const out = arms.map(a => ({ ...a, parts: a.parts || [] }));
+  for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+    const A = out[i], B = out[j];
+    if (A.ours || B.ours || A.u[0] * B.u[0] + A.u[1] * B.u[1] < Math.cos(Math.PI / 9)) continue;
+    const ux = A.u[0] * A.w + B.u[0] * B.w, uy = A.u[1] * A.w + B.u[1] * B.w, l = Math.hypot(ux, uy), u = [ux / l, uy / l];
+    const reach = a => Math.abs(a.u[0] * u[1] - a.u[1] * u[0]) * 8 + a.w;
+    out[i] = { ...(A.rank >= B.rank ? A : B), u, w: Math.max(reach(A), reach(B)), r: Math.min(A.r, B.r), most: Math.min(A.most, B.most),
+      rank: Math.max(A.rank, B.rank), from: A.from >= 0 ? A.from : B.from, parts: [...A.parts, ...B.parts] };
+    out.splice(j, 1);
+    j = i; // again from the next: this one is wider now
+  }
+  return out;
 }
 
 // Which two arms are the main road: of those at least 120° apart, the
