@@ -25,7 +25,8 @@ is what an agent does beyond them.
   write that something is so, in a doc, a comment, a commit or a report.
   What you did not check, say you did not.
 - **Run the tests that cover a change, and say which.** `make test` always;
-  for a screen its check in `test/ui/` and `node test/ui/audit.mjs`. While
+  for a screen its check in `test/ui/` and `node test/ui/audit.mjs`; for the
+  3D world `make views`, and look at what changed in its report. While
   working, the quick tests of what you touch; on the last commit, all of
   them once. Report which ran, what they found, and what you did not run and
   why.

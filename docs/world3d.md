@@ -973,3 +973,14 @@ swing to and fro. The ride draws at most every 30 ms, so 33 or 40 ms is
 keeping up. A pause, or a hidden page, is no frame.
 
 It also measures the drawn road, to compare.
+
+## Checking it
+
+`make views` (`test/ui/views.mjs`) draws every route's world at fixed spots,
+as the rider sees it, and compares each picture with the one approved
+before: a change made for one place shows where else it changes the world.
+The spots are a few spread along each route, its first bridge, stretch of
+setts and hairpin, and those the check names. Its report shows what changed
+beside what was approved; with `--refs` beside a street photo of the place
+and Google's 3D map of it, where a token and key are given. The pictures
+stay outside git, with the worlds' data.

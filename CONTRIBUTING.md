@@ -27,6 +27,7 @@ Go (the version in `go.mod` or newer) and Node 22 or newer; podman for
     make test    # go vet, the Go tests and the unit tests; a minute or so
     make ui      # the browser checks
     make worlds  # the 3D worlds of our routes, not in git: some 45 minutes (routes/README.md)
+    make views   # those worlds at fixed spots of every route, against the pictures approved before
 
 `make dev` serves `web/` from disk: a reload shows a change. Without a
 trainer, turn on the *Demo trainer* in the trainer sheet: the app pedals for
@@ -100,8 +101,9 @@ world skips it and says so.
   changed and why.
 - A change comes with its test: the engine or `parse.js` a unit test in
   `test/`, the server a Go test in `server/`, a screen its browser check in
-  `test/ui/`. A test is deterministic (a fixed seed where chance plays), says
-  in a comment what it proves, and keeps `make test` quick.
+  `test/ui/`; what a change to the 3D world changes, `make views` shows. A
+  test is deterministic (a fixed seed where chance plays), says in a comment
+  what it proves, and keeps `make test` quick.
 - Keep it small. A change that grows past about 300 lines, or needs a new
   mechanism (a new message, a server setting, a new kind of file), goes to the
   owner first, in an issue, with the simpler alternative. A new mechanism

@@ -10,8 +10,9 @@ const ASIDE = 14;    // m a photo may be from the road
 const HOLE = 45;     // m without a photo: show the drawn road
 const AHEAD = 4;     // photos loaded ahead
 
-// A photo: {id, lat, lon, dir, pano, seq, url, by}
-const SOURCES = {
+// A photo: {id, lat, lon, dir, pano, seq, url, by}. Also the pictures of
+// the real place in the check of the 3D world (test/ui/views.mjs).
+export const SOURCES = {
   async mapillary([w, s, e, n], token) {
     const q = new URLSearchParams({ access_token: token, bbox: [w, s, e, n].map(x => x.toFixed(6)).join(), limit: 500,
       fields: 'id,geometry,computed_geometry,compass_angle,computed_compass_angle,is_pano,sequence,thumb_1024_url,thumb_2048_url,creator' });

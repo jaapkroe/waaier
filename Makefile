@@ -34,6 +34,9 @@ worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 45 minut
 	podman run --rm -v $(CURDIR):/src:z -v $(ROUTES_DATA):/data:z -e ROUTES_DATA=/data -w /src localhost/waaier-bake \
 	  sh -c 'for id in $(IDS); do python routes/bake.py $$id && python routes/pack.py $$id || exit 1; done'
 
+views: ## the worlds at fixed spots of every route, against the pictures approved before (test/ui/views.mjs)
+	node test/ui/views.mjs
+
 ios: ## the iPhone app's Xcode project, on a Mac with XcodeGen (docs/ios.md)
 	cd ios && APP_BUILD=$${APP_BUILD:-1} xcodegen
 
@@ -59,4 +62,4 @@ install: image unit ## build, install the unit and start it
 deploy: image unit ## build, renew the unit and restart
 	systemctl --user restart waaier
 
-.PHONY: help dev test ui worlds ios image unit install deploy
+.PHONY: help dev test ui worlds views ios image unit install deploy
