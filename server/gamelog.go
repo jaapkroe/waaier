@@ -53,9 +53,14 @@ const (
 	pruneEvery    = time.Hour
 )
 
-// newGameLog starts the writer for dir, or returns nil (no game log) when
-// dir is empty. A nil *gameLog accepts and ignores every write.
-func newGameLog(dir string) *gameLog { return startGameLog(dir, time.Now) }
+// newGameLog starts the writer for dir and writes that the server started,
+// or returns nil (no game log) when dir is empty. A nil *gameLog accepts and
+// ignores every write.
+func newGameLog(dir string) *gameLog {
+	g := startGameLog(dir, time.Now)
+	g.write(logStart{T: "start", At: time.Now().UTC(), Version: version})
+	return g
+}
 
 func startGameLog(dir string, now func() time.Time) *gameLog {
 	if dir == "" {
@@ -220,6 +225,15 @@ func (g *gameLog) prune() {
 // ---- records (docs/server.md, "Game log") ----------------------------------
 // Each starts with t, match and at, in that order, so that a reader can
 // tell a record by that start alone.
+
+// logStart: the server started, and the version it runs, so that a reader
+// knows what runs before anyone rides. It is of no ride: match is "".
+type logStart struct {
+	T       string    `json:"t"` // "start"
+	Match   string    `json:"match"`
+	At      time.Time `json:"at"`
+	Version string    `json:"version"`
+}
 
 // logPlayer is a rider in the match and seat records: the name, the
 // address and the browser (device).
