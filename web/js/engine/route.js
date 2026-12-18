@@ -80,10 +80,55 @@ export function build(name, points, { smooth = 120, loop, spurs = 30 } = {}) {
 
 // The route r with the heights ele, one a point: a file's, or a height
 // map's for a file without them (worlds.js). Smoothed over about `smooth`
-// metres, as build smooths them.
+// metres, as build smooths them; one height to a road ridden again
+// (oneHeight), before the smoothing and after it.
 export function withHeights(r, ele, { smooth = 120 } = {}) {
   const half = Math.max(1, Math.round(smooth / 2 / r.step));
-  return finish({ ...r, flat: false, ele: box(box(ele, half, r.loop), half, r.loop) });
+  return finish({ ...r, flat: false, ele: oneHeight(r, box(box(oneHeight(r, ele), half), half)) });
+}
+
+// A road ridden again, a lap or out and back, is the same road, as high as
+// the first time: a point within SAME_ROAD m of where the route came by more
+// than 40 m before, running the same way or back, takes the height it had
+// there; a loop's last point is its first. A file's heights, or a map's,
+// differ by where on the road each lap was measured, by up to 6 m on the
+// laps of a town's round, and a GPS drifts: else a later lap rides above or
+// under the road drawn, the ground between bulges, and a loop has a step at
+// the line. What a stretch of road of its own is off at its two ends is
+// spread evenly along it.
+const SAME_ROAD = 2.5; // m: as the 3D road puts it onto the first time's line (scenery.js's line)
+function oneHeight(r, ele) {
+  const n = r.n, kx = 111195 * Math.cos(r.lat[0] * rad), out = [...ele];
+  const X = r.lon.map(v => (v - r.lon[0]) * kx), Y = r.lat.map(v => (v - r.lat[0]) * 111195);
+  const size = r.step + SAME_ROAD, cells = new Map(), key = (i, j) => (i + 32768) * 65536 + j + 32768, gap = 40 / r.step;
+  // The points from `own` on are of their own, up to j: a point ridden before, or the end.
+  let own = 0;
+  const spread = j => {
+    const a = own > 0 ? own - 1 : 0, dl = out[a] - ele[a], dr = j < n ? out[j] - ele[j] : dl;
+    for (let k = own; k < j; k++) out[k] = ele[k] + dl + ((dr - dl) * (k - a)) / (j - a);
+  };
+  for (let i = 0; i < n; i++) {
+    const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), dx = X[i1] - X[i0], dy = Y[i1] - Y[i0], dn = Math.hypot(dx, dy) || 1;
+    const cx = Math.floor(X[i] / size), cy = Math.floor(Y[i] / size);
+    let first = -1, ft = 0;
+    for (let u = cx - 1; u <= cx + 1; u++) for (let v = cy - 1; v <= cy + 1; v++) for (const k of cells.get(key(u, v)) || []) {
+      if (i - k - 1 <= gap || (first >= 0 && k > first)) continue;
+      const ex = X[k + 1] - X[k], ey = Y[k + 1] - Y[k], el = Math.hypot(ex, ey);
+      if (el < 1e-6 || Math.abs((dx * ex + dy * ey) / (dn * el)) < 0.9) continue;
+      const t = Math.min(1, Math.max(0, ((X[i] - X[k]) * ex + (Y[i] - Y[k]) * ey) / (el * el)));
+      if (Math.hypot(X[k] + ex * t - X[i], Y[k] + ey * t - Y[i]) <= SAME_ROAD) { first = k; ft = t; }
+    }
+    if (first < 0 && r.loop && i === n - 1) first = 0;
+    if (first >= 0) {
+      out[i] = out[first] + (out[first + 1] - out[first]) * ft;
+      if (own < i) spread(i);
+      own = i + 1;
+    }
+    const c = key(cx, cy);
+    (cells.get(c) || cells.set(c, []).get(c)).push(i);
+  }
+  if (own < n) spread(n);
+  return out;
 }
 
 // The route r with the server's heights for a file without them, one a
@@ -149,13 +194,14 @@ export function unspur(pts, most) {
   return pts;
 }
 
-function box(a, half, loop) {
+// Not round a loop's line: there oneHeight has its end come to its start.
+function box(a, half) {
   const n = a.length;
   return a.map((_, i) => {
     let s = 0;
     let c = 0;
     for (let k = -half; k <= half; k++) {
-      const j = loop ? (i + k + n) % n : i + k;
+      const j = i + k;
       if (j < 0 || j >= n) continue;
       s += a[j];
       c++;
@@ -165,12 +211,6 @@ function box(a, half, loop) {
 }
 
 function finish(r) {
-  // A loop ends where it starts, also in height: what is left over after
-  // the smoothing is spread over the lap, so there is no step at the line.
-  if (r.loop && !r.flat) {
-    const dz = r.ele[0] - r.ele[r.n - 1];
-    r.ele = r.ele.map((v, i) => v + dz * i / (r.n - 1));
-  }
   r.gain = 0;
   for (let i = 1; i < r.n; i++) r.gain += Math.max(0, r.ele[i] - r.ele[i - 1]);
   r.gain = Math.round(r.gain);
@@ -309,8 +349,9 @@ export function unpack(p) {
   r.surface = (Array.isArray(p.surface) ? p.surface.slice(0, 500) : [])
     .filter(s => Array.isArray(s) && s.length === 3 && Number.isFinite(s[0]) && Number.isFinite(s[1]) && s[0] >= 0 && s[0] < s[1] && Object.hasOwn(ROLLING, s[2]))
     .map(([a, b, k]) => [a, b, k]);
-  // The rounded heights step by 0.1 m: smooth that away again.
-  if (!r.flat) r.ele = box(r.ele, Math.max(1, Math.round(15 / r.step)), r.loop);
+  // The rounded heights step by 0.1 m: smooth that away again. A road
+  // ridden again as high as the first time, also in a route sent before.
+  if (!r.flat) r.ele = oneHeight(r, box(r.ele, Math.max(1, Math.round(15 / r.step))));
   return finish(r);
 }
 

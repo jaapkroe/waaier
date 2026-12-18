@@ -84,7 +84,7 @@ test('a finish after laps or kilometres', () => {
 
 test('the climbs and the sprint of a route', () => {
   const z = X.segments(roads.zevenheuvelen);
-  assert.deepEqual(z.map(s => [s.id, s.kind, Math.round(s.from / 10) * 10, Math.round(s.to / 10) * 10, s.gain]), [['k1', 'kom', 1540, 2610, 41],
+  assert.deepEqual(z.map(s => [s.id, s.kind, Math.round(s.from / 10) * 10, Math.round(s.to / 10) * 10, s.gain]), [['k1', 'kom', 1530, 2620, 41],
     ['s', 'sprint', Math.round((roads.zevenheuvelen.total - 500) / 10) * 10, Math.round(roads.zevenheuvelen.total / 10) * 10, 0]]);
   assert.deepEqual(X.segments(roads.nk2026).map(s => s.id), ['k1', 'k2', 's']);
   assert.deepEqual(X.segments(roads.alpe).map(s => s.id), ['k1', 's']);

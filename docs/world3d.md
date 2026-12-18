@@ -453,10 +453,15 @@ runs straight and even (no point more than 3 cm off). Each section has:
   side at the same height (out and back), there is none.
 
 Where the road is ridden a second time (out and back, or a lap's end on its
-start), it is drawn once. A lap's road runs on to its very end, into its
-start: the last section is not 2.5 m but what is left. And a lap ends at the
-height it starts (`engine/route.js` spreads what the smoothing leaves over
-the lap): else there is a step of up to a metre across the line.
+start), it is drawn once, and ridden at the height it has the first time
+(`engine/route.js`, `oneHeight`): a file's heights, or a map's, differ by
+the lap where they were measured, by up to 6 m on a town's round of 15 laps
+(a GPX of Nijmegen: 12 km of its later laps more than 1 m above or under the
+road drawn; after it none more than 0.42 m). What a stretch of road of its
+own is then off where it joins such a road, or leaves it, is spread evenly
+along it; so a lap ends at the height it starts, without a step across the
+line. A lap's road runs on to its very end, into its start: the last section
+is not 2.5 m but what is left.
 
 **The ground.**
 

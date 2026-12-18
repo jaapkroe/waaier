@@ -939,6 +939,38 @@ test('a loop ends at the height it starts, without a step at the line', () => {
   }
 });
 
+test('a road ridden again is as high as the first time, and a road beside it keeps its own', () => {
+  // Three laps of a square of 1 km a side, measured 3 m higher each lap, as
+  // a GPS can drift: the same road, so the same heights.
+  const at = (x, y, ele) => ({ lat: 51 + y / 111195, lon: 5.9 + x / 69960, ele });
+  const corner = [[0, 0], [0, 1000], [1000, 1000], [1000, 0], [0, 0]], pts = [];
+  for (let lap = 0; lap < 3; lap++) {
+    for (let i = 0; i < 400; i++) {
+      const [a, b] = [corner[Math.floor(i / 100)], corner[Math.floor(i / 100) + 1]], t = (i % 100) / 100;
+      pts.push(at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 10 + 8 * Math.sin((i / 400) * 2 * Math.PI) + 3 * (lap + i / 400)));
+    }
+  }
+  pts.push(at(0, 0, 10 + 9));
+  const lapLen = 4000;
+  for (const road of [R.build('rondjes', pts), R.unpack(JSON.parse(JSON.stringify(R.pack(R.build('rondjes', pts)))))]) {
+    for (let d = 50; d < lapLen - 50; d += 50) {
+      near(R.at(road, d + lapLen).ele, R.at(road, d).ele, 0.1, `lap 2 at ${d} m`);
+      near(R.at(road, d + 2 * lapLen).ele, R.at(road, d).ele, 0.1, `lap 3 at ${d} m`);
+    }
+    // Where the first lap comes back onto its start, 3 m higher, it comes down to it gently.
+    let kink = 0;
+    for (let i = 2; i < road.n; i++) kink = Math.max(kink, Math.abs(road.ele[i] - 2 * road.ele[i - 1] + road.ele[i - 2]) / road.step);
+    assert.ok(kink < 0.02, `the grade changes by up to ${(kink * 100).toFixed(1)}% from one point to the next`);
+  }
+  // Out 1 km and back on a path 8 m beside it, 4 m higher: another road, its own heights.
+  const by = [];
+  for (let x = 0; x <= 1000; x += 10) by.push(at(x, 0, 10));
+  for (let x = 1000; x >= 0; x -= 10) by.push(at(x, 8, 14));
+  const r = R.build('heen en terug', by, { loop: false });
+  near(R.at(r, 1500).ele, 14, 0.1, 'the path back');
+  near(R.at(r, 500).ele, 10, 0.1, 'the road out');
+});
+
 test('the heading of the road turns smoothly', () => {
   const r = R.unpack(ROADS.find(p => p.id === 'nk2026'));
   let jump = 0;
