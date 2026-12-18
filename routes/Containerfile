@@ -1,6 +1,0 @@
-# Python with the packages of bake.py and pack.py, for make worlds. The
-# code is not in it: make worlds mounts the checkout, so a change to the
-# bake needs no new image. The versions are pinned: the same map makes the
-# same world.
-FROM docker.io/library/python:3.13-slim
-RUN pip install --no-cache-dir numpy==2.5.5 pillow==13.0.0 pyarrow==26.0.1 shapely==2.2.0

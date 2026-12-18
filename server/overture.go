@@ -41,8 +41,8 @@ type overture struct {
 	themes  map[string]*oState
 }
 
-// The themes and their columns that bake.py reads (routes/bake.py, read()
-// and its callers), by Overture's type; bbox too, by which it picks rows.
+// The themes and their columns that a bake reads (THEMES in
+// web/js/engine/bake.js), by Overture's type; bbox too, by which it picks rows.
 var overtureThemes = map[string]struct {
 	path string
 	cols []string
@@ -61,7 +61,7 @@ var overtureThemes = map[string]struct {
 	"division": {"theme=divisions/type=division", []string{"subtype", "class", "names", "geometry", "country"}},
 }
 
-// bake.py's release (OVERTURE there); the bucket in Amazon's us-west-2,
+// The release of the app's worlds (RELEASE in routes/worlds.mjs); the bucket in Amazon's us-west-2,
 // which anyone may read. A plan waits 40 s for an index being built, then
 // says 503: the bake asks again. 16 footers are fetched at once.
 const (
@@ -73,7 +73,7 @@ const (
 
 var overtureRel = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+$`)
 
-// overtureOf: OVERTURE_RELEASE, or bake.py's.
+// overtureOf: OVERTURE_RELEASE, or the worlds'.
 func overtureOf(v string) string {
 	if v = strings.TrimSpace(v); v == "" {
 		return overtureRelease
@@ -93,10 +93,10 @@ func newOverture(c config) *overture {
 		get: &http.Client{Transport: tr}, slots: make(chan struct{}, overtureFetches), themes: map[string]*oState{}}
 }
 
-// The heights of a bake: Terrarium tiles, as bake.py fetches them (TILES
-// there), at zoom 10 (its far land) to 15, through a tile proxy of their
-// own, kept in TILE_DIR/dem: GET /api/dem/{z}/{x}/{y}.png. Only the
-// runner asks, a bake or a profile, as much as it needs: no allowance per
+// The heights of a bake: Terrarium tiles (TERRARIUM in routes/worlds.mjs),
+// at zoom 10 (its far land) to 15, through a tile proxy of their own, kept
+// in TILE_DIR/dem: GET /api/dem/{z}/{x}/{y}.png. Only the runner asks, a
+// bake or a profile, as much as it needs: no allowance per
 // address.
 const terrarium = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
@@ -458,7 +458,7 @@ type oPlanChunk struct {
 }
 
 // plan: the row groups whose box meets [w, s, e, n], as parquet.js's
-// groupsInBox and bake.py pick them (xmin < e, xmax > w, ymin < n, ymax > s).
+// groupsInBox picks them (xmin < e, xmax > w, ymin < n, ymax > s).
 func (x *oIndex) plan(b [4]float64) oPlan {
 	p := oPlan{Release: x.Release, Theme: x.Theme, Schema: x.Schema, Files: []string{}, Groups: []oPlanGroup{}}
 	for _, f := range x.Files {

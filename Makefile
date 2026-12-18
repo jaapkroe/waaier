@@ -26,13 +26,9 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/sky.mjs
 	node test/ui/audit.mjs
 
-# Baked in a container with Python and the bake's packages (routes/Containerfile),
-# the checkout mounted.
-worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 45 minutes (IDS="alpe ballon" for some)
-	podman build -q -t localhost/waaier-bake - < routes/Containerfile
-	mkdir -p $(ROUTES_DATA)
-	podman run --rm -v $(CURDIR):/src:z -v $(ROUTES_DATA):/data:z -e ROUTES_DATA=/data -w /src localhost/waaier-bake \
-	  sh -c 'for id in $(IDS); do python routes/bake.py $$id && python routes/pack.py $$id || exit 1; done'
+# The map's parts it read are kept in ROUTES_DATA/parts, for the next bake.
+worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 15 minutes (IDS="alpe ballon" for some)
+	for id in $(IDS); do ROUTES_DATA=$(ROUTES_DATA) node routes/bake.mjs $$id --cache $(ROUTES_DATA)/parts --cache-mb 20000 || exit 1; done
 
 views: ## the worlds at fixed spots of every route, against the pictures approved before (test/ui/views.mjs)
 	node test/ui/views.mjs

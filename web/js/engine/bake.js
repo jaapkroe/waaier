@@ -1,18 +1,16 @@
-// A route's world from Overture Maps and Terrarium heights, as
-// routes/bake.py and routes/pack.py make it, in plain JavaScript: the
-// server bakes a rider's own route with it, in pieces along the route, as a
-// Node process (routes/bake.mjs; a prototype: docs/world3d.md, "A route of
-// one's own"); bake.py and pack.py still make the worlds of the app's own
-// routes. No DOM.
+// A route's world from Overture Maps and Terrarium heights: the worlds of
+// the app's own routes (make worlds), and of a rider's own, which the
+// server bakes in pieces along the route, as a Node process (routes/bake.mjs;
+// a prototype: docs/world3d.md, "A route of one's own"). No DOM.
 //
 // bake(route, options, sources, progress) gives a Promise of the world as
 // web/worlds/<id>.bin has it (gzipped), for scenery.js as it is.
 //   route: { lat, lon }, in degrees, a point every 10 m or so (route.js's);
 //     ele where known, for defaults.
-//   options: defaults(route)'s, which bake.py's ROUTES has per route
-//     (margin, zoom, far) and pack.py's COARSE; and id, land (the
-//     country), style, fog and signs (pack.py's PLACES) where known: else
-//     the country from Overture's divisions, the style from looks.js.
+//   options: defaults(route)'s (margin, zoom, far, coarse), and id, land
+//     (the country), style, fog and signs, as routes/worlds.mjs has them
+//     for the app's routes; else the country from Overture's divisions,
+//     the style from looks.js.
 //     A piece of a longer route also has origin, [lat0, lon0], the frame of
 //     all its pieces (the route's first point), and piece, { from, to, at },
 //     which its header keeps, with the margin: the metres along the route it
@@ -28,8 +26,8 @@
 // ahead (AHEAD, BUDGET), FETCHES requests at most at once; of a row its box
 // first, the rest only of the rows in the route's box. The ground it paints
 // as the rows come; of the rest, all of it in the box: a world, not a road
-// with what stands beside it (bake.py keeps only what lies within so many
-// metres). What it holds is bounded by the box, SIDE cells a side at most.
+// with what stands beside it. What it holds is bounded by the box, SIDE
+// cells a side at most.
 
 import { fromPlan, readRows } from './parquet.js';
 import { wkb } from './wkb.js';
@@ -43,7 +41,7 @@ const M = 111195.08; // m per degree of latitude, as route.js
 const RAD = Math.PI / 180;
 const CELL = 5; // m per cell of the ground grids
 export const SIDE = 4000; // cells a side at most: 20 km (the Alpe's world is 8 × 9 km); a route whose box fits is one world
-// What covers the ground (bake.py's numbers; the renderer has the colours).
+// What covers the ground (the renderer has the colours).
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] =
   Array.from({ length: 19 }, (_, i) => i);
 const LANDS = 25000; // m: how far from the box a place still says which country it is
@@ -53,9 +51,9 @@ const FAR_GROUND = { n: 250, cell: 200 }; // the far ground: samples to a side, 
 // at once, for Overture's bytes and the heights.
 const AHEAD = 8, BUDGET = 24 << 20, FETCHES = 16;
 
-// Overture's types, each read once, and the columns of each that bake.py
-// reads (of names only the primary; of divisions the country too), for a
-// plan made without the server (routes/bake.mjs).
+// Overture's types, each read once, and the columns of each it reads (of
+// names only the primary; of divisions the country too), for a plan made
+// without the server (routes/bake.mjs) and as the server's overtureThemes.
 const COVER = ['subtype', 'class', 'geometry', 'is_salt'];
 const BUILT = ['height', 'min_height', 'num_floors', 'roof_shape', 'roof_height', 'geometry', 'facade_color', 'roof_color'];
 export const THEMES = {
@@ -69,7 +67,7 @@ export const THEMES = {
   division: ['theme=divisions/type=division', ['subtype', 'class', 'names.primary', 'geometry', 'country']],
 };
 
-// bake.py's sets: infrastructure kept as points, as lines, and seen from afar.
+// Infrastructure kept as points and as lines; the kinds of building named.
 const words = s => new Set(s.split(' '));
 const POINTS = words('street_lamp bollard bench bus_stop traffic_signals crossing waste_basket artwork viewpoint information communication_tower '
   + 'mobile_phone_tower bell_tower defensive lighting water_tower lighthouse observation cooling power_tower power_pole generator pylon '
@@ -84,8 +82,7 @@ const RANK = { church: 5, hotel: 4, cafe: 3, museum: 2, shop: 1, monument: 0 };
 // not at the edge of one; one whose highest point (its ele) lies 300 m or
 // more above its lowest also gets the mountains 25 km round (far), and then
 // 1500 m round it with heights of zoom 14, as Calobra and Lavaux have. The
-// grids coarse away from the route (pack.py's COARSE, as every world
-// packed since).
+// grids coarse away from the route, as every world's.
 export function defaults(route) {
   let lo = Infinity, hi = -Infinity;
   for (const e of route.ele ?? []) if (Number.isFinite(e)) { lo = Math.min(lo, e); hi = Math.max(hi, e); }
@@ -167,7 +164,7 @@ export async function bake(route, options, sources, progress = () => {}) {
   }
 
   // What covers the ground, a byte a cell, row 0 the north edge: the
-  // themes in bake.py's order, each its biggest areas first, so that a wood
+  // themes in this order, each its biggest areas first, so that a wood
   // inside farmland stays a wood; first the sea where no land is, when the
   // map has the coast's land. Painted as the rows come: a cell takes an area
   // of a theme where it is no bigger than the one it has of that theme
@@ -343,7 +340,7 @@ export async function bake(route, options, sources, progress = () => {}) {
   return gzip(pack(world));
 }
 
-// ---------- bake.py's rules ----------
+// ---------- the map's rules ----------
 
 function landClass(theme, row, g) {
   const sub = row.subtype, c = row.class;
@@ -416,11 +413,11 @@ function outline(g, most = 24) {
   return null;
 }
 
-// Overture's building parts (OSM's Simple 3D Buildings), as bake.py's
-// with_parts: a building's parts are kept when one of them has a height or
-// floors; a building is left out where kept parts cover more than half of
-// it (here measured on a grid of points over it).
-function withParts(buildings, parts) {
+// Overture's building parts (OSM's Simple 3D Buildings): a building's parts
+// are kept when one of them has a height or floors; a building is left out
+// where kept parts cover more than half of it (measured on a grid of points
+// over it).
+export function withParts(buildings, parts) {
   const byId = new Map(buildings.map(b => [b.id, b])), groups = new Map();
   for (const p of parts) {
     const k = p.building_id ?? null;
@@ -457,10 +454,9 @@ function withParts(buildings, parts) {
 }
 
 // A building as a house: [x, y, length, width, angle, height, roof, kind,
-// more] (bake.py's house without its distance, which pack.py drops). Its
-// roof as the map has it, or '' for the app to choose. h in more: the
-// height is measured.
-function house(b, g) {
+// more]. Its roof as the map has it, or '' for the app to choose. h in
+// more: the height is measured.
+export function house(b, g) {
   const rect = rectangle(g[0]), kind = b.class || '', more = {};
   const ht = mappedHeight(b) || guessedHeight(kind, area(g));
   for (const [k, v] of [['s', b.subtype], ['f', b.num_floors], ['min', b.min_height], ['fc', b.facade_color], ['rc', b.roof_color],
@@ -485,7 +481,7 @@ function surfaceAt(rules, f) {
 }
 
 // The roads and railways in the box, and the route's own road at each of
-// its points: [class, surface] (bake.py's ways). The roads the route rides
+// its points: [class, surface]. The roads the route rides
 // are among the roads too: the app builds each junction from all that meet
 // there (scenery.js). Of the roads for own only those within 5 m.
 async function ways(rows, line, xs, ys) {
@@ -581,8 +577,7 @@ function countryOf(places, xs, ys) {
 // ---------- heights ----------
 
 // The heights at every (lats[j], lons[i]), bilinear from Terrarium tiles
-// of zoom z, as bake.py's heights, and kept as its dem.png keeps them (to
-// 1/256 m): a Float32Array, row by row.
+// of zoom z, to 1/256 m: a Float32Array, row by row.
 async function heights(lats, lons, z, dem, queue) {
   const n = 2 ** z, tx = lons.map(lon => ((lon + 180) / 360) * n), ty = lats.map(lat => ((1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2) * n);
   const X0 = Math.floor(Math.min(...tx)), X1 = Math.floor(Math.max(...tx)), Y0 = Math.floor(Math.min(...ty)), Y1 = Math.floor(Math.max(...ty));
@@ -613,7 +608,7 @@ async function heights(lats, lons, z, dem, queue) {
   return out;
 }
 
-// ---------- packing (pack.py) ----------
+// ---------- packing ----------
 
 // From how far off the route the heights are kept every 20, 40 and 80 m
 // (2, 4 and 8 samples), and the classes in squares of 40 and 80 m.
@@ -642,8 +637,8 @@ function steps(h, w, rows, base) {
 
 const floorMin = a => Math.floor(a.reduce((m, v) => Math.min(m, v), Infinity)) - 1;
 
-// Every k-th height (and the last), to a multiple of k² dm, and straight between them (pack.py's
-// coarse, which counts from base: from 0 m every piece of a route keeps the same).
+// Every k-th height (and the last), to a multiple of k² dm, and straight between them
+// (counted from 0 m, so that every piece of a route keeps the same).
 function coarse(a, w, h, k) {
   const axis = n => {
     const keep = [];
@@ -673,10 +668,9 @@ function coarse(a, w, h, k) {
 
 // Which band of distance from the route each sample (i, j) of a grid lies
 // in (0: nearer than the first of limits, ...), its point where Pillow has
-// a pixel: (x0 + i·cell, y1 − j·cell). pack.py draws the route as a thick
-// line; this measures. On a lattice of 80 m first: a sample whose band its
-// lattice point decides (the distance changes by no more than the way to
-// it) is not measured.
+// a pixel: (x0 + i·cell, y1 − j·cell). On a lattice of 80 m first: a
+// sample whose band its lattice point decides (the distance changes by no
+// more than the way to it) is not measured.
 function bands(line, x0, y1, cell, w, h, limits) {
   const L = 80, lw = Math.ceil((w * cell) / L) + 1, lh = Math.ceil((h * cell) / L) + 1, lattice = new Float64Array(lw * lh);
   for (let j = 0; j < lh; j++) for (let i = 0; i < lw; i++) lattice[j * lw + i] = line.dist(x0 + i * L, y1 - j * L);
@@ -752,7 +746,7 @@ function pack(o) {
     const f = o.far, fh = f.data;
     if (o.land !== 'NL') for (let k = 0; k < fh.length; k++) fh[k] = Math.max(fh[k], 0);
     const fbase = floorMin(fh);
-    // bake.py puts the far samples on the corners; here they are centres.
+    // The far samples are centres: the grid's edge lies half a cell out.
     head.far = { x0: f.x0 - f.cell / 2, y1: f.y1 + f.cell / 2, cell: f.cell, w: f.w, h: f.h, base: fbase };
     grids.push(['far', new Uint8Array(steps(fh, f.w, f.h, fbase).buffer)]);
   }

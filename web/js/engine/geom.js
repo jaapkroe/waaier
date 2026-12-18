@@ -1,5 +1,4 @@
-// Plane geometry for bake.js, in metres, as routes/bake.py has it from
-// shapely and Pillow: a geometry from wkb.js in the route's frame, areas
+// Plane geometry for bake.js, in metres, as shapely and Pillow have it: a geometry from wkb.js in the route's frame, areas
 // and centroids, distances to many lines at once, the smallest rectangle
 // round a polygon, simplifying an outline, points along a line, and
 // filling a polygon on a grid the way Pillow does. Lines and rings are
@@ -336,7 +335,7 @@ export function substring(l, a, b) {
 // Its src/libImaging/Draw.c of Pillow 13: the corners cut to whole pixels
 // (towards 0), each row of pixels y crossed at y by the edges, in floats of
 // 32 bits, and its quirks at the corners kept, so that a grid comes out as
-// bake.py's.
+// Pillow's.
 
 const f32 = Math.fround;
 const roundf = x => Math.sign(x) * Math.floor(Math.abs(x) + 0.5);

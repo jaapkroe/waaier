@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { png } from '../web/js/engine/png.js';
 import { fill } from '../web/js/engine/geom.js';
-import { bake, defaults, SIDE, worldBox } from '../web/js/engine/bake.js';
+import { bake, defaults, house, SIDE, withParts, worldBox } from '../web/js/engine/bake.js';
 import { piecesOf } from '../routes/bake.mjs';
+import { WORLDS } from '../routes/worlds.mjs';
 import * as S from '../web/js/engine/scenery.js';
 import { rgb, terrarium } from './png.mjs';
 
@@ -105,4 +107,47 @@ test('a route is baked whole where its world fits in one, else in pieces', () =>
     assert.equal(pieces.length, 12);
     assert.ok(pieces.every(p => Math.abs(p.to - p.from - 5000) < 50), pieces.map(p => p.to - p.from).join());
   }
+});
+
+// A rectangle as Overture's polygons come decoded, and a building of the map.
+const box = (x0, y0, x1, y1) => ({ type: 'Polygon', polys: [[Float64Array.of(x0, y0, x1, y0, x1, y1, x0, y1, x0, y0)]] });
+const building = (g, more) => ({ g, class: null, height: null, num_floors: null, roof_shape: null, ...more });
+
+test('a building drawn as its parts is no house: the parts are', () => {
+  // The Golden Gate's tower: a building 0.01 m high, its parts up to 227 m.
+  const tower = building(box(0, 0, 10, 30), { id: 't', height: 0.01 });
+  const parts = [{ building_id: 't', g: box(0, 0, 10, 12), height: 227, min_height: 0 },
+    { building_id: 't', g: box(0, 12, 10, 30), height: 13, min_height: 0, facade_color: '#BF4E3B' }];
+  const [left, out] = withParts([tower], parts);
+  assert.deepEqual(left, []);
+  assert.deepEqual(out.map(p => [p[1], p[2], p[5]]), [[227, 0, ''], [13, 0, '#BF4E3B']]);
+});
+
+test('a church whose tower alone is a part keeps its nave', () => {
+  // The Stevenskerk: the church with its tower as a part (5 % of it), and
+  // the tower once more as a building of its own, which is left out.
+  const church = building(box(0, 0, 100, 30), { id: 'c', class: 'church' }), tower = building(box(-12, 10, 0, 21), { id: 't2', height: 71 });
+  const [left, out] = withParts([church, tower], [{ building_id: 'c', g: box(-12, 10, 0, 21), height: 71 }]);
+  assert.deepEqual([left.map(b => b.id), out.length], [['c'], 1]);
+});
+
+test('a part without height takes its building\'s; parts of which none has one tell no more than their building', () => {
+  const a = building(box(0, 0, 20, 20), { id: 'a', num_floors: 4 }), b = building(box(50, 0, 70, 20), { id: 'b' });
+  const parts = [{ building_id: 'a', g: box(0, 0, 20, 10), height: 30 }, { building_id: 'a', g: box(0, 10, 20, 20) }, { building_id: 'b', g: box(50, 0, 70, 20) }];
+  const [left, out] = withParts([a, b], parts);
+  assert.deepEqual([left.map(b => b.id), out.map(p => p[1])], [['b'], [30, 13.5]]);
+});
+
+test('an unknown roof is left to the app, and only a mapped height is marked measured', () => {
+  // No roof on the map: '' (the place's roofs), not a gable guessed from the size.
+  const small = house(building(box(10, 0, 20, 10)), box(10, 0, 20, 10).polys[0]);
+  const big = house(building(box(10, 0, 40, 20), { height: 9, roof_shape: 'hipped' }), box(10, 0, 40, 20).polys[0]);
+  assert.deepEqual([small[5], small[6], small[8]], [6.5, '', {}]);
+  assert.deepEqual([big[5], big[6], big[8]], [9, 'hipped', { h: 1 }]);
+});
+
+// make worlds bakes each route of the app with its settings, and no others.
+test('every route of the app has the settings of its world', () => {
+  const ids = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8')).map(r => r.id);
+  assert.deepEqual([ids.filter(id => !WORLDS[id]), Object.keys(WORLDS).filter(id => !ids.includes(id))], [[], []]);
 });

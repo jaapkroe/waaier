@@ -1,14 +1,13 @@
-// A route's world baked in JavaScript (web/js/engine/bake.js): how the
-// server bakes a route of one's own, whole or in pieces (a prototype:
-// docs/server.md, "Worlds of one's own"), and beside bake.py and pack.py,
-// which still make the worlds of the app's own routes.
+// A route's world baked (web/js/engine/bake.js): the worlds of the app's own
+// routes (make worlds), and how the server bakes a route of one's own,
+// whole or in pieces (docs/server.md, "Worlds of one's own").
 //
-//   node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server URL]
+//   node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server URL] [--cache <dir> --cache-mb <n>]
 //   node routes/bake.mjs --pieces <dir> [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->
 //   node routes/bake.mjs --profile [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->
 //
-// One of the app's routes (web/roads/<id>.json) is baked whole with bake.py's
-// and pack.py's settings for it, to web/worlds/<id>.bin; a GPX file with
+// One of the app's routes (web/roads/<id>.json) is baked whole with its
+// settings in routes/worlds.mjs, to web/worlds/<id>.bin; a GPX file with
 // bake.js's defaults, to the file beside it (.bin).
 //
 // --pieces bakes a route as the server does: from {"points": [[lat, lon,
@@ -40,7 +39,7 @@
 // 64 KB of each (GeoParquet's box of the file, some 60 MB of all ten
 // types), kept in ROUTES_DATA/overture/ (routes/data/ unless set); then it
 // reads the footers of only the files round the route. Height tiles are
-// then kept in tiles/ there (TILE_CACHE), as bake.py keeps them.
+// then kept in tiles/ there (TILE_CACHE).
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -49,6 +48,7 @@ import { bake, defaults, SIDE, THEMES, worldBox } from '../web/js/engine/bake.js
 import { openParquet, groupsInBox } from '../web/js/engine/parquet.js';
 import { crossings, heightsAlong, straighten, BRIDGE, TUNNEL } from '../web/js/engine/profile.js';
 import { build, meters, parseGpx } from '../web/js/engine/route.js';
+import { RELEASE, TERRARIUM, WORLDS } from './worlds.mjs';
 
 const HERE = new URL('.', import.meta.url).pathname;
 const DATA = process.env.ROUTES_DATA || join(HERE, 'data');
@@ -57,22 +57,6 @@ const FETCHES = 16, PART = 1 << 20, PIECE = 5000;
 // The index's version: the server bakes again a world of an older one (server/worlds.go's worldV).
 // 2: a route that fits is one piece; 3: its files named by their bytes; 4: the route's own roads among the roads.
 const WORLD_V = 4;
-// bake.py's and pack.py's settings, read from them when needed: one place for each.
-let PY = null;
-const py = () => {
-  if (PY) return PY;
-  const text = name => readFileSync(join(HERE, name), 'utf8'), b = text('bake.py'), p = text('pack.py');
-  return (PY = {
-    RELEASE: /OVERTURE = '[^']*release\/([^/']+)\//.exec(b)[1],
-    TILES: /TILES = '([^']+)'/.exec(b)[1],
-    ROUTES: Object.fromEntries([...b.matchAll(/'(\w+)': dict\(([^)]*)\)/g)].map(([, id, args]) => [id,
-      Object.fromEntries(args.split(',').map(a => a.trim().split('=')).map(([k, v]) => [k, v === 'True' ? true : v === 'False' ? false : Number(v)]))])),
-    PLACES: Object.fromEntries([...p.matchAll(/'(\w+)': \('(\w+)', (\d+), '([^']*)'\)/g)].map(([, id, style, fog, signs]) =>
-      [id, { style, fog: Number(fog), signs }])),
-    COARSE: new Set(/COARSE = \(([^)]*)\)/s.exec(p)[1].match(/\w+/g)),
-  });
-};
-
 // Fetching, again after a while when it fails.
 async function get(url, init, ok = [200]) {
   for (let k = 0; ; k++) {
@@ -223,7 +207,6 @@ export const viaServer = (base, bytes) => {
 // The files of a type and the box of each, from the last 64 KB of each
 // file, where GeoParquet's metadata says it; null where it does not.
 async function filesOf(path) {
-  const { RELEASE } = py();
   const keep = join(DATA, 'overture', RELEASE, `${path.replace(/\W+/g, '_')}.json`);
   if (existsSync(keep)) return JSON.parse(readFileSync(keep, 'utf8'));
   const files = [];
@@ -281,7 +264,7 @@ function elementsOf(schema, columns) {
 
 export const direct = bytes => ({
   plan: async (type, box) => {
-    const { RELEASE } = py(), [path, columns] = THEMES[type], cols = [...columns, 'bbox'], [w, s, e, n] = box;
+    const [path, columns] = THEMES[type], cols = [...columns, 'bbox'], [w, s, e, n] = box;
     const files = (await filesOf(path)).filter(([, , b]) => !b || (b[0] < e && b[2] > w && b[1] < n && b[3] > s));
     const plan = { release: RELEASE, theme: type, schema: null, files: [], groups: [] };
     for (const [file, size] of files) {
@@ -301,7 +284,7 @@ export const direct = bytes => ({
     return plan;
   },
   bytes,
-  dem: (z, x, y) => tile(py().TILES.replace('{z}', z).replace('{x}', x).replace('{y}', y), z, x, y),
+  dem: (z, x, y) => tile(TERRARIUM.replace('{z}', z).replace('{x}', x).replace('{y}', y), z, x, y),
 });
 
 // ---------- pieces ----------
@@ -417,7 +400,7 @@ async function main() {
   const profile = args.includes('--profile') && args.splice(args.indexOf('--profile'), 1);
   const [what] = args;
   if (!what) {
-    console.error('node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server URL]\n'
+    console.error('node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server URL] [--cache <dir> --cache-mb <n>]\n'
       + 'node routes/bake.mjs --pieces <dir> [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->\n'
       + 'node routes/bake.mjs --profile [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->');
     process.exit(2);
@@ -442,12 +425,12 @@ async function main() {
     options = { id: basename(what, '.gpx') };
     out = out0 || what.replace(/\.gpx$/, '.bin');
   } else {
-    const { ROUTES, PLACES, COARSE } = py(), web = join(HERE, '..', 'web'), road = JSON.parse(readFileSync(join(web, 'roads', `${what}.json`), 'utf8'));
+    const web = join(HERE, '..', 'web'), road = JSON.parse(readFileSync(join(web, 'roads', `${what}.json`), 'utf8'));
     const sum = (a, k) => { let s = 0; return a.map(v => (s += v) / k); };
     route = { lat: sum(road.lat, 1e5), lon: sum(road.lon, 1e5), ele: sum(road.ele, 10) };
     const land = JSON.parse(readFileSync(join(web, 'routes.json'), 'utf8')).find(p => p.id === what)?.land;
-    options = { ...ROUTES[what], ...(PLACES[what] ?? { style: 'nl', fog: 3500, signs: '' }), id: what, land: land ?? '', coarse: COARSE.has(what) };
-    if (!ROUTES[what]) throw new Error(`${what}: not in bake.py's ROUTES`);
+    if (!WORLDS[what]) throw new Error(`${what}: not in routes/worlds.mjs`);
+    options = { signs: '', ...WORLDS[what], id: what, land: land ?? '' };
     out = out0 || join(web, 'worlds', `${what}.bin`);
   }
 

@@ -88,7 +88,7 @@ test('the row groups whose bbox statistics meet a box', async () => {
   assert.deepEqual(groupsInBox(file, [x1 + 1, y0, x1 + 2, y1]), [], 'east of them all');
   const [b1] = box(1);
   assert.deepEqual(groupsInBox(file, [b1.min + 0.01, y0, b1.min + 0.02, y1]), [1], 'one');
-  assert.deepEqual(groupsInBox(file, [x0 - 1, y0, box(1)[0].min, y1]), [0], 'a group that only touches the box is out, as bake.py filters rows');
+  assert.deepEqual(groupsInBox(file, [x0 - 1, y0, box(1)[0].min, y1]), [0], 'a group that only touches the box is out');
   assert.deepEqual(groupsInBox(file, [x0, y1, x1, y1 + 1]), [], 'north of them all');
   for (const c of file.rowGroups[2].columns) c.stats = null;
   assert.deepEqual(groupsInBox(file, [x0, y1, x1, y1 + 1]), [2], 'a group without statistics is kept');

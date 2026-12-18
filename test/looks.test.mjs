@@ -7,7 +7,7 @@ import { CLASSES } from '../web/js/engine/scenery.js';
 import { form } from '../web/js/engine/things.js';
 
 const ROUTES = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
-// A packed world's header (pack.py): its region (style) and country (land);
+// A baked world's header (bake.js): its region (style) and country (land);
 // null where it is not made (make worlds; not in git).
 const head = id => {
   if (!existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url))) return null;

@@ -509,12 +509,12 @@ The bake's own addresses, which answer only it:
 - `GET /api/overture/plan?theme=<type>&bbox=<w>,<s>,<e>,<n>`: which row
   groups of one of Overture's types meet the box (degrees, at most 2° on a
   side), and where their columns lie. The types and columns are those
-  `bake.py` reads, with `bbox` (and of `division` the `country`, which
+  a bake reads, with `bbox` (and of `division` the `country`, which
   tells a bake the country of its route): `land_cover`, `land_use`,
   `land`, `water`, `infrastructure`, `place`, `building`, `building_part`,
   `segment` and `division` (`overtureThemes` in `server/overture.go`). A row group is in
   when its statistics may hold a row whose box meets this one (`xmin < e`,
-  `xmax > w`, `ymin < n`, `ymax > s`), as `bake.py` picks rows. The answer:
+  `xmax > w`, `ymin < n`, `ymax > s`). The answer:
 
       {"release": "2026-11-18.0", "theme": "land_cover",
        "schema": [{"3": 0, "4": "schema", "5": 3},
@@ -539,7 +539,7 @@ The bake's own addresses, which answer only it:
   (below), a plan waits 40 s, then is a 503 with `Retry-After`: the bake
   asks again.
 - `GET /api/dem/{z}/{x}/{y}.png`: a Terrarium tile of heights (Mapzen's, on
-  AWS, `bake.py`'s `TILES`), zoom 10 to 15, through a second tile proxy
+  AWS, `TERRARIUM` in `routes/worlds.mjs`), zoom 10 to 15, through a second tile proxy
   like the map's above: its rules and `TILE_CACHE_MB`, kept in
   `TILE_DIR/dem`, but no allowance per address: only a bake or a profile
   asks.
@@ -555,7 +555,7 @@ The bake's own addresses, which answer only it:
   S3 in 11 s, at most some 160 MB of memory while it is built; elsewhere
   the 850 MB take as long as the line does. An index of an earlier release
   stays on disk until removed.
-- `OVERTURE_RELEASE` is the release, `bake.py`'s when not set. S3 sees this
+- `OVERTURE_RELEASE` is the release, `routes/worlds.mjs`'s when not set. S3 sees this
   server and the boxes baked, not who asked; the server names itself to the
   heights' host, as for the map's tiles.
 

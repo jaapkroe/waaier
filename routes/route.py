@@ -4,21 +4,61 @@
 #
 #   python routes/route.py ballon nijmegen
 #
-# Heights from Terrarium tiles (as bake.py). A bridge's heights are drawn
-# straight from one end to the other, with a gentle rise over a long one:
-# the height map has the river under it, not the deck.
-import json, math, os, sys, heapq
+# Heights from Terrarium tiles, as the worlds have. A bridge's heights are
+# drawn straight from one end to the other, with a gentle rise over a long
+# one: the height map has the river under it, not the deck.
+import json, math, os, sys, heapq, urllib.request
 import numpy as np
 import pyarrow.dataset as ds
 import pyarrow.compute as pc
 from pyarrow import fs
+from PIL import Image
 import shapely
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bake import OVERTURE, heights  # noqa: E402
-
 HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.environ.get('ROUTES_DATA', os.path.join(HERE, 'data'))
+# Overture's release and the height tiles: routes/worlds.mjs's RELEASE and TERRARIUM.
+OVERTURE = 'overturemaps-us-west-2/release/2026-11-18.0/'
+TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
 M = 111195.08
+
+
+def tile_xy(lat, lon, z):
+    n = 2 ** z
+    x = (lon + 180) / 360 * n
+    y = (1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2 * n
+    return x, y
+
+
+def fetch_tile(z, x, y, cache=os.environ.get('TILE_CACHE', os.path.join(DATA, 'tiles'))):
+    os.makedirs(cache, exist_ok=True)
+    p = f'{cache}/{z}-{x}-{y}.png'
+    if not os.path.exists(p):
+        # Read all of it first: a download cut off leaves no tile behind.
+        with urllib.request.urlopen(TILES.format(z=z, x=x, y=y), timeout=60) as r:
+            data = r.read()
+        open(p + '.part', 'wb').write(data)
+        os.replace(p + '.part', p)
+    a = np.asarray(Image.open(p).convert('RGB')).astype(np.float64)
+    return a[:, :, 0] * 256 + a[:, :, 1] + a[:, :, 2] / 256 - 32768
+
+
+def heights(lat, lon, z):
+    """Heights at arrays of lat/lon, bilinear from Terrarium tiles at zoom z."""
+    x, y = tile_xy(lat, lon, z)
+    x0, y0 = int(np.floor(x.min())), int(np.floor(y.min()))
+    x1, y1 = int(np.floor(x.max())), int(np.floor(y.max()))
+    big = np.zeros(((y1 - y0 + 1) * 256, (x1 - x0 + 1) * 256))
+    for ty in range(y0, y1 + 1):
+        for tx in range(x0, x1 + 1):
+            big[(ty - y0) * 256:(ty - y0 + 1) * 256, (tx - x0) * 256:(tx - x0 + 1) * 256] = fetch_tile(z, tx, ty)
+    px = (x - x0) * 256 - 0.5
+    py = (y - y0) * 256 - 0.5
+    i = np.clip(np.floor(px).astype(int), 0, big.shape[1] - 2)
+    j = np.clip(np.floor(py).astype(int), 0, big.shape[0] - 2)
+    fx = np.clip(px - i, 0, 1)
+    fy = np.clip(py - j, 0, 1)
+    return (big[j, i] * (1 - fx) * (1 - fy) + big[j, i + 1] * fx * (1 - fy) + big[j + 1, i] * (1 - fx) * fy + big[j + 1, i + 1] * fx * fy)
 
 # How much a metre of each class of road costs a cyclist; missing: not taken.
 BIKE = {'cycleway': 1.0, 'residential': 1.15, 'living_street': 1.2, 'unclassified': 1.2, 'tertiary': 1.3, 'service': 1.6,

@@ -1,7 +1,7 @@
 // The world along a route, built once and from then on only drawn: the
 // ground, the road and what stands beside it, as triangles for the GPU
-// (view/world3d.js). From a route's surroundings, baked and packed
-// beforehand (routes/pack.py). No DOM: a worker runs it, and the
+// (view/world3d.js). From a route's surroundings, baked beforehand
+// (engine/bake.js). No DOM: a worker runs it, and the
 // tests.
 //
 // The camera never leaves the road, so the ground can be fine near the road
@@ -1191,7 +1191,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
 
   // The colour of the ground round (x, y), over `foot` m each way: its
   // classes, a slope too steep for grass, snow up high, and the light.
-  // Beyond the classes the ground at 0 m is the sea (pack.py lifts its
+  // Beyond the classes the ground at 0 m is the sea (the bake lifts its
   // floor to it), the rest wood, or meadow up high.
   // cut: how far it stands above a mountain road with edge lines beside it,
   // m: such a road was blasted or walled into the slope, and a bank of a

@@ -110,7 +110,7 @@ type config struct {
 	TileCredit          string         // TILE_CREDIT: the name of their source, beside OpenStreetMap's
 	TileDir             string         // TILE_DIR: where they are kept
 	TileMB              int64          // TILE_CACHE_MB: how much of them, at most
-	Overture            string         // OVERTURE_RELEASE, bake.py's when not set
+	Overture            string         // OVERTURE_RELEASE, routes/worlds.mjs's when not set
 	Bake                bakeConf       // BAKE and the rest: the 3D worlds of riders' own routes (worlds.go)
 	Addr                string         // -addr: where the server listens, for a bake to reach it
 }

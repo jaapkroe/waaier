@@ -22,39 +22,40 @@ It has three levels of detail (*Settings → View → Detail*, in 3D):
 | Fences, hedges, wires | — | within 450 m | within 800 m |
 | Trees | cones, out to 900 m | eight kinds, full within 200 m, out to 1000 m | full within 330 m, out to 1300 m; more bushes |
 
-Higher costs more: on the Cauberg some 220 000, 420 000 and 540 000
-triangles in the picture; building Nijmegen 0.9, 1.2 and 1.4 s on a
+A world has all its box holds; the detail chooses how much of it is built
+(`DETAILS` in `scenery.js`): a dense town's houses nearest the route.
+Higher costs more: building Nijmegen takes 1.0, 1.3 and 1.6 s on a
 computer.
 
-| Route | Region | Signs | World |
-|---|---|---|---|
-| Alpe d’Huez | `alps` | hairpins, km | 0.85 MB |
-| Ballon d’Alsace | `vosges` | km | 0.70 MB |
-| Oosterscheldekering | `coast` | | 0.17 MB |
-| Zevenheuvelenweg, NK 2026, Sint Jansberg, Posbank | `nl` | | 0.16–0.45 MB |
-| Nijmegen, twee bruggen | `nl` | | 0.40 MB |
-| Cauberg en Sibbe | `marl` | | 0.22 MB |
-| Kwaremont en Paterberg, Trouée d’Arenberg | `flemish` | | 0.15 MB |
-| Mur de Huy | `meuse` | | 0.21 MB |
-| Mont Ventoux | `med` | km | 0.85 MB |
-| Angliru | `asturias` | km | 0.44 MB |
-| Sa Calobra | `mallorca` | km | 0.25 MB |
-| Monte Sante Marie | `med` | | 0.28 MB |
-| Passo dello Stelvio, Furkapass, Großglockner | `tyrol` | km | 0.42–0.53 MB |
-| Vršič, Kitzbüheler Horn, Schauinsland | `tyrol` | km | 0.35–0.57 MB |
-| Bled | `tyrol` | | 0.28 MB |
-| Lavaux | `vosges` | | 0.34 MB |
-| Bernkastel-Kues | `mosel` | | 0.40 MB |
-| Alto de Patios | `andes` | km | 0.44 MB |
-| Vista Chinesa | `rio` | km | 0.28 MB |
-| Mur de Kigali | `rwanda` | | 0.37 MB |
-| Chapman’s Peak | `cape` | | 0.30 MB |
-| Fuji Azami Line | `japan` | km | 0.44 MB |
-| Japan Cup | `japan` | | 0.31 MB |
-| Willunga Hill | `dry` | | 0.29 MB |
-| Hawk Hill | `california` | | 0.20 MB |
-| Crown Range | `otago` | km | 0.45 MB |
-| Mont Royal | `america` | | 0.51 MB |
+| Route | Region | Signs |
+|---|---|---|
+| Alpe d’Huez | `alps` | hairpins, km |
+| Ballon d’Alsace | `vosges` | km |
+| Oosterscheldekering | `coast` | |
+| Zevenheuvelenweg, NK 2026, Sint Jansberg, Posbank | `nl` | |
+| Nijmegen, twee bruggen | `nl` | |
+| Cauberg en Sibbe | `marl` | |
+| Kwaremont en Paterberg, Trouée d’Arenberg | `flemish` | |
+| Mur de Huy | `meuse` | |
+| Mont Ventoux | `med` | km |
+| Angliru | `asturias` | km |
+| Sa Calobra | `mallorca` | km |
+| Monte Sante Marie | `med` | |
+| Passo dello Stelvio, Furkapass, Großglockner | `tyrol` | km |
+| Vršič, Kitzbüheler Horn, Schauinsland | `tyrol` | km |
+| Bled | `tyrol` | |
+| Lavaux | `vosges` | |
+| Bernkastel-Kues | `mosel` | |
+| Alto de Patios | `andes` | km |
+| Vista Chinesa | `rio` | km |
+| Mur de Kigali | `rwanda` | |
+| Chapman’s Peak | `cape` | |
+| Fuji Azami Line | `japan` | km |
+| Japan Cup | `japan` | |
+| Willunga Hill | `dry` | |
+| Hawk Hill | `california` | |
+| Crown Range | `otago` | km |
+| Mont Royal | `america` | |
 
 ### Region and country
 
@@ -64,7 +65,7 @@ it is in. Each entry says which photos of the route (the comparison with
 Mapillary's, not in git) its values rest on, and where none showed it.
 
 - **The region** (`REGIONS`, the world's `style`, chosen per route in
-  `routes/pack.py`'s `PLACES`): what the land and its builders make. The
+  `routes/worlds.mjs`): what the land and its builders make. The
   colours of walls and roofs, the road, the verge, setts and gravel; whether
   it is a hill land (grey paths, a wall or rail where the land falls away,
   the cuts and banks of the road); for a house of which the map has no
@@ -103,10 +104,10 @@ triangles on the GPU, and each frame only says where the camera is.
 
 ## From the map to the app
 
-    route.py  Overture's roads → routes/<id>.gpx, for a route over them
-    bake.py   OpenStreetMap (Overture), ESA WorldCover, Terrarium heights → data/<id>/
-    pack.py   data/<id>/ → web/worlds/<id>.bin (0.8 MB for the Alpe), not in git: make worlds
-    bake.mjs  bake.py and pack.py in one, in JavaScript: the server's bake of a rider's own route (below)
+    route.py    Overture's roads → routes/<id>.gpx, for a route over them
+    bake.mjs    OpenStreetMap (Overture), ESA WorldCover, Terrarium heights → web/worlds/<id>.bin,
+                not in git: make worlds; with web/js/engine/bake.js, as the server bakes a rider's own route
+    worlds.mjs  each route's settings for it
 
 All are in `routes/` ([how](../routes/README.md)).
 
@@ -125,12 +126,11 @@ The grids:
 - **far:** heights every 200 m round it, packed as near.
 
 Away from the route the app draws the ground in cells of 20, 40 and 80 m
-(see *Tiles* below). For the worlds of the routes abroad `pack.py` keeps
+(see *Tiles* below). The bake keeps
 there only the heights it draws (from 450, 950 and 2050 m off the route),
 to 0.4, 1.6 and 6.4 m, and straight between them; beyond 1350 and 2050 m
 the kinds of land in squares of 40 and 80 m. It draws the same, and the
-steps between two kept heights are all alike, which gzip makes little of:
-Mont Ventoux is 0.84 MB instead of 1.5.
+steps between two kept heights are all alike, which gzip makes little of.
 
 Sample (i, j) of a grid lies at x0 + (i + ½)·cell east and y1 − (j + ½)·cell
 north of (lat0, lon0). The header also has the houses, the trees on the map,
@@ -157,33 +157,23 @@ under the world. And what else the map has near the road:
 A house carries what the map knows of it: its height (marked where it is
 measured), its roof's shape (empty where the map has none), the colour
 and material of its walls and roof, its use (shop, café, church, farm).
-What lies near the route is measured from the road in metres: houses
-within 450 m, towers, masts and lifts within 1500 m, as far as the world
-reaches (its margin round the route, `ROUTES` in `routes/bake.py`: 900 m
-round the routes in the Low Countries, Arenberg and Montréal, 1000–1200 m
-round a few more). A building's parts are kept with it, however far they reach.
-The server's bake of a rider's own route (`bake.js`) keeps all that its
-box holds, 1 km round the route at least (`defaults`): a world, with the
-other roads, junctions and towns round it, not a road with what stands
-beside it. A round of 5 × 5 km south of Nijmegen: in its box of 5.6 km
-5054 roads and 15,600 houses, 779 kB, drawn in 1.1 million triangles at the
-normal detail; within 600 m and 450 m of it were 1939 roads and 4847
-houses, 360 kB.
+The bake keeps all that the world's box holds, the route and its margin
+round it (`margin` in `routes/worlds.mjs`; for a route of one's own 1 km
+at least, `defaults` in `bake.js`): a world, with the other roads,
+junctions and towns round it, not a road with what stands beside it.
 
 The land is one of 19 classes (with cemeteries, sports pitches and vineyards). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
 
 ### Overture in JavaScript
 
-Three readers in `web/js/engine/` read Overture Maps as `bake.py` reads it,
-in plain JavaScript: `parquet.js` reads its Parquet files by byte range,
+Three readers in `web/js/engine/` read Overture Maps in plain JavaScript: `parquet.js` reads its Parquet files by byte range,
 `zstd.js` decompresses their pages (Zstandard) and `wkb.js` reads their
 geometries. The comment at the top of each file says what it reads.
 
 A bake reads no footer: the server does ([the server](server.md), "Worlds
 of one's own"). Its plan of one of Overture's types and a box names the
-row groups that may hold rows in the box, as `bake.py` picks them, and
-where their columns lie; `fromPlan` in `parquet.js` makes the files of a
+row groups that may hold rows in the box, and where their columns lie; `fromPlan` in `parquet.js` makes the files of a
 plan, whose row groups `readRows` reads.
 
 Their tests read small files made by `test/data/make.py` and
@@ -192,13 +182,10 @@ Their tests read small files made by `test/data/make.py` and
 ### A route of one's own
 
 A prototype: the server bakes the world of a rider's own route
-([the server](server.md), "Worlds of one's own"), with
-`web/js/engine/bake.js` under Node (`routes/bake.mjs`). `bake.js` does what
-`bake.py` and `pack.py` do, in plain JavaScript without a DOM, and gives
-the world as `pack.py` writes it, for `scenery.js` as it is. Overture comes
-as the server's plans and the bytes from S3, the heights as Terrarium PNGs,
-which `png.js` decodes with the platform's own inflate. `bake.py` and
-`pack.py` still make the worlds of the app's own routes.
+([the server](server.md), "Worlds of one's own") as `make worlds` bakes the
+app's own, with `web/js/engine/bake.js` under Node (`routes/bake.mjs`).
+Overture comes as the server's plans and the bytes from S3, the heights as
+Terrarium PNGs, which `png.js` decodes with the platform's own inflate.
 
 **Whole, or in pieces.** A route whose world fits in one, a box of 20 ×
 20 km with its margin (`SIDE` in `bake.js`), is baked whole, as one piece,
@@ -236,31 +223,9 @@ length: a box of 20 × 20 km at most.
 - Of the rest it keeps all that lies in the box: what it holds grows with
   how much the map has there, and no further than 20 × 20 km of it.
 
-It does as `bake.py`, with `geom.js` for what shapely and Pillow do there:
-a polygon is filled pixel for pixel as Pillow fills it, an outline
-simplified as GEOS simplifies it, a house's rectangle the least one round
-it. Where it differs from `bake.py`:
-
-- `bake.py` clips each polygon to the world's box first, in degrees. GEOS
-  then gives a hole that touches the outer ring, or crosses the box's
-  edge, as part of the outer ring, and Pillow fills its edge, which as a
-  hole stays unfilled: Nijmegen has 204 of its 755,505 cells of land
-  otherwise, the Alpe 236 of 3.2 million.
-- Where two rectangles round a house have the same area, which one GEOS
-  takes depends on its rounding: of Nijmegen's 7021 houses 31 stand
-  elsewhere, all but two by less than 0.5 m.
-- Whether building parts cover more than half a building is counted on a
-  grid of points over it, not measured as an area.
-- A place as near to two buildings (inside both) goes to the one read
-  first; shapely's tree may give it to the other (one café at Kitzbüheler
-  Horn).
-- Its coarse heights are kept to a multiple of 0.4, 1.6 and 6.4 m from
-  0 m, `pack.py`'s from the lowest of the world: so the pieces of a route
-  keep the same.
-- In a coarse world, how far a sample lies from the route is measured;
-  `pack.py` draws the route as a thick line: of Kitzbüheler Horn's
-  348,195 heights 2223 differ, all within 20 m of where a coarser band
-  begins.
+`geom.js` has the plane geometry it needs: a polygon is filled pixel for
+pixel as Pillow fills it, an outline simplified as GEOS simplifies it, a
+house's rectangle the least one round it.
 
 For a route of one's own `defaults` in `bake.js` chooses the settings, and
 the country and region come from the map: the country of Overture's
@@ -917,7 +882,7 @@ takes from OpenStreetMap's `surface`:
 Asphalt and concrete are one kind there, `paved`: left out, as is a road
 whose surface the map does not know.
 
-`bake.py` finds them for every point of the route (`own`: `[class,
+The bake finds them for every point of the route (`own`: `[class,
 surface]`). A road of the map that lies along the route for more than 60%
 of its length is one the route rides; the nearest of those within 8 m gives
 the point its class, and its surface there (a road's surface can change

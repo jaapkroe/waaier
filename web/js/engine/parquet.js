@@ -10,8 +10,8 @@
 // its own for ZSTD, by name: (bytes, rawSize) => bytes or a Promise of them.
 //
 // A row is an object of the columns asked for: a struct an object of its
-// fields, a list an array, a map an array of [key, value] (as to_pylist,
-// and bake.py's dict(pairs)), and null where the file has none. Text is a
+// fields, a list an array, a map an array of [key, value] (as pyarrow's
+// to_pylist), and null where the file has none. Text is a
 // string, other bytes a Uint8Array view; an INT64 a Number where it is
 // exact (up to 2^53), else a BigInt. Other logical types stay as stored:
 // a DATE its days, a TIMESTAMP its count, a DECIMAL unscaled. What
@@ -166,8 +166,7 @@ export function stats(file, g, path) {
 }
 
 // The row groups that may have rows whose box meets [w, s, e, n]: by the
-// statistics of the box's columns, as bake.py filters the rows (xmin < e,
-// xmax > w, ymin < n, ymax > s). A row group without them is kept.
+// statistics of the box's columns (xmin < e, xmax > w, ymin < n, ymax > s). A row group without them is kept.
 export function groupsInBox(file, [w, s, e, n], box = 'bbox') {
   return file.rowGroups.flatMap((g, i) => {
     const [x0, x1, y0, y1] = ['xmin', 'xmax', 'ymin', 'ymax'].map(k => stats(file, i, `${box}.${k}`));

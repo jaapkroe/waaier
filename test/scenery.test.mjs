@@ -11,7 +11,7 @@ import { ROADS } from './roads.mjs';
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const M = 111195.08;
 
-// A packed world as pack.py makes it, before gzip: heights (m) and classes per row.
+// A packed world as bake.js makes it, before gzip: heights (m) and classes per row.
 function pack(head, rows, classes) {
   const h = rows.length, w = rows[0].length;
   const base = Math.floor(Math.min(...rows.flat())) - 1;
@@ -664,7 +664,7 @@ test('every route has a world', IDS.length ? {} : { skip: 'no worlds: make world
 
 test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off, the sea at 0 m is water', need('chapman'), () => {
   // Below 0 m the tiles give the floor of the sea and errors of their own:
-  // pack.py lifts both to 0 m (routes/README.md), near the road and far.
+  // the bake lifts both to 0 m (routes/README.md), near the road and far.
   // Away from the road it keeps the heights in steps from 1 m below the
   // lowest, so there the sea may lie at -1 m.
   const lowest = g => g.data.reduce((a, z) => Math.min(a, z), Infinity);

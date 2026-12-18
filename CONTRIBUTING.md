@@ -20,13 +20,12 @@ repository's Security tab, not in a public issue.
 
 ## Run and test
 
-Go (the version in `go.mod` or newer) and Node 22 or newer; podman for
-`make worlds`.
+Go (the version in `go.mod` or newer) and Node 22 or newer.
 
     make dev     # the app from source on http://localhost:8111
     make test    # go vet, the Go tests and the unit tests; a minute or so
     make ui      # the browser checks
-    make worlds  # the 3D worlds of our routes, not in git: some 45 minutes (routes/README.md)
+    make worlds  # the 3D worlds of our routes, not in git: some 15 minutes (routes/README.md)
     make views   # those worlds at fixed spots of every route, against the pictures approved before
 
 `make dev` serves `web/` from disk: a reload shows a change. Without a
