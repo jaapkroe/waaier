@@ -77,7 +77,8 @@ about 0.85 MB.
 
 `bake.py` keeps what lies within so many metres of the route (`HOUSES`,
 `THINGS`, `TALL`, `ROADS`), measured from the road in metres, as far east
-and west as north and south, also where a route crosses itself. Where the
+and west as north and south, also where a route crosses itself; `bake.js`,
+the server's, all that its box holds. Where the
 map has a building's parts with their heights (OSM's Simple 3D Buildings: a
 church's tower, the Golden Gate's pylons), it keeps those parts (all of a
 building kept, however far they reach: `parts_of`), and the building only

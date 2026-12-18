@@ -10,7 +10,7 @@
 //   route: { lat, lon }, in degrees, a point every 10 m or so (route.js's);
 //     ele where known, for defaults.
 //   options: defaults(route)'s, which bake.py's ROUTES has per route
-//     (margin, zoom, far, houses) and pack.py's COARSE; and id, land (the
+//     (margin, zoom, far) and pack.py's COARSE; and id, land (the
 //     country), style, fog and signs (pack.py's PLACES) where known: else
 //     the country from Overture's divisions, the style from looks.js.
 //     A piece of a longer route also has origin, [lat0, lon0], the frame of
@@ -27,8 +27,9 @@
 // Of Overture it reads each theme once, a row group at a time, some fetched
 // ahead (AHEAD, BUDGET), FETCHES requests at most at once; of a row its box
 // first, the rest only of the rows in the route's box. The ground it paints
-// as the rows come; of the rest it keeps the nearest the route, CAP of
-// each at most: what it holds is bounded by the box, whatever the map has.
+// as the rows come; of the rest, all of it in the box: a world, not a road
+// with what stands beside it (bake.py keeps only what lies within so many
+// metres). What it holds is bounded by the box, SIDE cells a side at most.
 
 import { fromPlan, readRows } from './parquet.js';
 import { wkb } from './wkb.js';
@@ -45,22 +46,8 @@ export const SIDE = 4000; // cells a side at most: 20 km (the Alpe's world is 8 
 // What covers the ground (bake.py's numbers; the renderer has the colours).
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] =
   Array.from({ length: 19 }, (_, i) => i);
-const HOUSES = 450; // m from the route: buildings (a route's `houses` in a dense town)
-const THINGS = 300; // m: street furniture, fences, hedges, ditches, places
-const TALL = 1500; // m: what is seen from afar
 const LANDS = 25000; // m: how far from the box a place still says which country it is
 const FAR_GROUND = { n: 250, cell: 200 }; // the far ground: samples to a side, m apart (50 km)
-const ROADS = 600; // m: other roads and railways
-// At most so many of each in a world, the nearest the route kept: houses
-// (the buildings within `houses` m, before those of no house are left
-// out), parts, things (each of trees, points, lines, streams and places)
-// and roads (and railways). About twice what the densest of the app's
-// worlds has in 5 km of route, the length of a piece: 5600 buildings
-// (Nijmegen, of which 3900 houses), 4100 trees (Mont Royal), 2400 roads
-// (Mont Royal); of parts 50 at most so far, a town that maps them has more.
-// A world of more than 10 × 10 km keeps as many more as its area, four
-// times at 20 × 20 km: as many as the four pieces a ride holds at most.
-export const CAP = { houses: 10000, parts: 2000, things: 8000, roads: 5000 };
 // Row groups read ahead: AHEAD at most, BUDGET bytes of them at most (a
 // group's chunks, compressed; once decoded some three times that). Requests
 // at once, for Overture's bytes and the heights.
@@ -89,22 +76,21 @@ const POINTS = words('street_lamp bollard bench bus_stop traffic_signals crossin
   + 'aerialway_station cattle_grid gate lift_gate cycle_barrier flagpole cross wayside_cross wayside_shrine fountain bicycle_parking');
 const LINES = words('hedge wall fence guard_rail retaining_wall city_wall jersey_barrier power_line minor_line gondola chair_lift cable_car '
   + 'drag_lift platter t-bar rope_tow mixed_lift goods');
-const TALLS = words('communication_tower mobile_phone_tower bell_tower water_tower lighthouse observation cooling power_tower generator pylon '
-  + 'power_line gondola chair_lift cable_car drag_lift platter t-bar mixed_lift goods defensive');
 const NAMED = words('church chapel cathedral windmill castle tower water_tower');
 const RANK = { church: 5, hotel: 4, cafe: 3, museum: 2, shop: 1, monument: 0 };
 
-// The settings for a route of one's own: 900 m round it, as the flat routes
-// in bake.py's ROUTES; one whose highest point (its ele) lies 300 m or more
-// above its lowest also gets the mountains 25 km round (far), and then
-// 1500 m round it with heights of zoom 14, as Calobra and Lavaux have.
-// Houses to 450 m; the grids coarse away from the route (pack.py's COARSE,
-// as every world packed since).
+// The settings for a route of one's own: 1 km round it, so that its start
+// and end, and each road and street it crosses, lie in a town or a land and
+// not at the edge of one; one whose highest point (its ele) lies 300 m or
+// more above its lowest also gets the mountains 25 km round (far), and then
+// 1500 m round it with heights of zoom 14, as Calobra and Lavaux have. The
+// grids coarse away from the route (pack.py's COARSE, as every world
+// packed since).
 export function defaults(route) {
   let lo = Infinity, hi = -Infinity;
   for (const e of route.ele ?? []) if (Number.isFinite(e)) { lo = Math.min(lo, e); hi = Math.max(hi, e); }
   const far = hi - lo >= 300;
-  return { margin: far ? 1500 : 900, zoom: far ? 14 : 15, far, houses: HOUSES, coarse: true };
+  return { margin: far ? 1500 : 1000, zoom: far ? 14 : 15, far, coarse: true };
 }
 
 const r1 = x => Math.round(x * 10) / 10;
@@ -179,11 +165,6 @@ export async function bake(route, options, sources, progress = () => {}) {
       }
     }
   }
-  // How far from the route: of a geometry the middle of its box.
-  const away = g => line.dist((g.box[0] + g.box[2]) / 2, (g.box[1] + g.box[3]) / 2);
-  // What the CAP left out, of each: in the header, as dropped.
-  const dropped = {}, room = Math.min(4, Math.max(1, (W * H) / 4e6));
-  const kept = (name, most) => new Nearest(Math.round(most * room), k => { dropped[name] = (dropped[name] ?? 0) + k; });
 
   // What covers the ground, a byte a cell, row 0 the north edge: the
   // themes in bake.py's order, each its biggest areas first, so that a wood
@@ -211,8 +192,7 @@ export async function bake(route, options, sources, progress = () => {}) {
     const a = areaOf(g);
     cover(g, k => { if (a <= at[k]) { into[k] = c; at[k] = a; } });
   };
-  const near = o.houses;
-  const trees = kept('trees', CAP.things), streams = kept('streams', CAP.things);
+  const trees = [], streams = [];
   const mine = new Uint8Array(W * H).fill(255), mineLeast = new Float64Array(W * H).fill(Infinity);
   let coast = null;
   for await (const row of rows('land')) {
@@ -224,9 +204,9 @@ export async function bake(route, options, sources, progress = () => {}) {
     const c = landClass('land', row, g);
     if (c !== null) layer(mine, mineLeast, c, g);
     // Single trees, and rows of them a tree every 7 m.
-    if (row.subtype === 'tree' && (g.type === 'Point' || g.type === 'LineString') && line.within(g, near)) {
-      if (g.type === 'Point') trees.add(away(g), [r1(g.points[0]), r1(g.points[1])]);
-      else for (let d = 0, L = length(g.lines[0]); d < L; d += 7) { const p = along(g.lines[0], d); trees.add(line.dist(p[0], p[1]), p.map(r1)); }
+    if (row.subtype === 'tree' && (g.type === 'Point' || g.type === 'LineString')) {
+      if (g.type === 'Point') trees.push([r1(g.points[0]), r1(g.points[1])]);
+      else for (let d = 0, L = length(g.lines[0]); d < L; d += 7) trees.push(along(g.lines[0], d).map(r1));
     }
   }
   if (coast) for (let k = 0; k < cls.length; k++) cls[k] = coast[k] ? GRASS : SEA;
@@ -244,27 +224,20 @@ export async function bake(route, options, sources, progress = () => {}) {
     const c = landClass('water', row, row.g);
     if (c !== null) layer(cls, least, c, row.g);
     // Ditches and streams.
-    if (row.g.type === 'LineString' && line.within(row.g, THINGS)) streams.add(away(row.g), [row.class || row.subtype || '', pts(row.g.lines[0])]);
+    if (row.g.type === 'LineString') streams.push([row.class || row.subtype || '', pts(row.g.lines[0])]);
   }
 
   // Places: what a building is used as, or what stands on its own.
-  const places = kept('pois', CAP.things);
+  let pois = [];
   for await (const row of rows('place')) {
     const k = poiKind(row.basic_category);
-    if (!k || (row.confidence || 0) < 0.5 || row.g.type !== 'Point' || !line.within(row.g, near)) continue;
-    places.add(away(row.g), [r1(row.g.points[0]), r1(row.g.points[1]), k, cut(row.names?.primary || '', 40)]);
+    if (!k || (row.confidence || 0) < 0.5 || row.g.type !== 'Point') continue;
+    pois.push([r1(row.g.points[0]), r1(row.g.points[1]), k, cut(row.names?.primary || '', 40)]);
   }
-  let pois = places.list();
-  // Buildings within `near`, and their parts: those within it, and all of a building kept.
-  const nearest = kept('houses', CAP.houses);
-  for await (const row of rows('building')) if (polygonal(row.g) && line.within(row.g, near)) nearest.add(away(row.g), row);
-  let buildings = nearest.list();
-  const ids = new Set(buildings.map(b => b.id)), ours = kept('parts', CAP.parts);
-  for await (const row of rows('building_part')) {
-    if (!polygonal(row.g)) continue;
-    if (ids.has(row.building_id) || line.within(row.g, near)) ours.add(away(row.g), row);
-  }
-  let parts = ours.list();
+  // Buildings, and their parts.
+  let buildings = [], parts = [];
+  for await (const row of rows('building')) if (polygonal(row.g)) buildings.push(row);
+  for await (const row of rows('building_part')) if (polygonal(row.g)) parts.push(row);
   // The piers, towers and anchorages of a bridge are no house: the app draws the bridge.
   buildings = buildings.filter(b => !b.is_underground && b.class !== 'bridge_structure');
   [buildings, parts] = withParts(buildings, parts);
@@ -295,10 +268,9 @@ export async function bake(route, options, sources, progress = () => {}) {
 
   // Street furniture, towers and pylons; hedges, walls, fences, guard
   // rails, power lines and lifts.
-  const points = kept('points', CAP.things), lines = kept('lines', CAP.things);
+  const points = [], lines = [];
   for await (const row of rows('infrastructure')) {
     const g = row.g;
-    if (!line.within(g, TALLS.has(row.class) ? TALL : THINGS)) continue;
     let k = row.class;
     if (row.subtype === 'tower' && !POINTS.has(k)) k = 'tower';
     const tags = Object.fromEntries(row.source_tags ?? []);
@@ -318,15 +290,15 @@ export async function bake(route, options, sources, progress = () => {}) {
     }
     if (g.type === 'Point' && (POINTS.has(k) || ['tower', 'wind_turbine', 'statue'].includes(k))) {
       const h = row.height || num(tags.height);
-      points.add(away(g), [k, r1(g.points[0]), r1(g.points[1]), ...(h ? [r1(h)] : more.length ? [0] : []), ...more]);
-    } else if (g.type === 'LineString' && LINES.has(k)) lines.add(away(g), [k, pts(g.lines[0])]);
+      points.push([k, r1(g.points[0]), r1(g.points[1]), ...(h ? [r1(h)] : more.length ? [0] : []), ...more]);
+    } else if (g.type === 'LineString' && LINES.has(k)) lines.push([k, pts(g.lines[0])]);
     else if (polygonal(g) && (POINTS.has(k) || k === 'tower')) {
       const [cx, cy] = centroid(g.polys);
-      points.add(away(g), [k, r1(cx), r1(cy), ...(row.height ? [r1(row.height)] : [])]);
+      points.push([k, r1(cx), r1(cy), ...(row.height ? [r1(row.height)] : [])]);
     }
   }
 
-  const { roads, rails, own } = await ways(rows, line, xs, ys, away, kept);
+  const { roads, rails, own } = await ways(rows, line, xs, ys);
 
   // Towns and villages in the box, for the sign where the road comes in;
   // and the country, where the most of the route's points have their
@@ -366,8 +338,8 @@ export async function bake(route, options, sources, progress = () => {}) {
     top = Math.max(top, grid[r * W + c]);
   }
   const world = { id: o.id ?? '', lat0, lon0, land, style: o.style ?? styleOf(land, top), fog: o.fog ?? (o.far ? 9000 : 3500), signs: o.signs ?? (o.far ? 'km' : ''),
-    x0, y1, W, H, dem: grid, cls, far, coarse: o.coarse, line, piece: o.piece ? { ...o.piece, margin: o.margin } : null, dropped,
-    houses, trees: trees.list(), roads, own, parts, pois, points: points.list(), lines: lines.list(), streams: streams.list(), rails, towns };
+    x0, y1, W, H, dem: grid, cls, far, coarse: o.coarse, line, piece: o.piece ? { ...o.piece, margin: o.margin } : null,
+    houses, trees, roads, own, parts, pois, points, lines, streams, rails, towns };
   return gzip(pack(world));
 }
 
@@ -512,20 +484,19 @@ function surfaceAt(rules, f) {
   return null;
 }
 
-// The other roads and railways within ROADS m, and the route's own road at
+// The other roads and railways in the box, and the route's own road at
 // each of its points: [class, surface] (bake.py's ways).
-// Of the roads and railways the nearest CAP.roads of each (kept), each by how
-// far its middle is (away); of the roads for own only those within 5 m.
-async function ways(rows, line, xs, ys, away, kept) {
-  const roads = kept('roads', CAP.roads), rails = kept('rails', CAP.roads), mine = [], every = [];
+// Of the roads for own only those within 5 m.
+async function ways(rows, line, xs, ys) {
+  const roads = [], rails = [], mine = [], every = [];
   const flagged = (f, v) => (f.values ?? []).includes(v);
   for await (const s of rows('segment')) {
-    if ((s.subtype !== 'road' && s.subtype !== 'rail') || s.g.type !== 'LineString' || !line.within(s.g, ROADS)) continue;
+    if ((s.subtype !== 'road' && s.subtype !== 'rail') || s.g.type !== 'LineString') continue;
     const g = s.g.lines[0];
     if (s.subtype === 'rail') {
       const flags = s.rail_flags?.length ? s.rail_flags : s.road_flags ?? [];
       if (s.class === 'subway' || flags.some(f => flagged(f, 'is_tunnel') && !f.between?.length)) continue;
-      rails.add(away(s.g), [s.class || '', pts(g), ...(flags.some(f => flagged(f, 'is_bridge')) ? [1] : [])]);
+      rails.push([s.class || '', pts(g), ...(flags.some(f => flagged(f, 'is_bridge')) ? [1] : [])]);
       continue;
     }
     const surf = s.road_surface?.length ? s.road_surface[0].value ?? null : null, L = length(g);
@@ -560,7 +531,7 @@ async function ways(rows, line, xs, ys, away, kept) {
       if (b - a < 1e-6 || tunnels.some(([ta, tb]) => ta <= a + 1e-6 && tb >= b - 1e-6) || a * L === b * L) continue;
       const part = substring(g, a * L, b * L);
       if (part.length < 4 || length(part) < 1) continue;
-      roads.add(away(s.g), [s.class, surf, pts(part), ...(bridge ? [1] : walk ? [0] : []), ...(walk ? ['sidewalk'] : [])]);
+      roads.push([s.class, surf, pts(part), ...(bridge ? [1] : walk ? [0] : []), ...(walk ? ['sidewalk'] : [])]);
     }
   }
   // The route's own road at each of its points: the class of the road it
@@ -590,7 +561,7 @@ async function ways(rows, line, xs, ys, away, kept) {
     });
     own.push([null, surf]);
   }
-  return { roads: roads.list(), rails: rails.list(), own };
+  return { roads, rails, own };
 }
 
 // The country most of the route's points (every tenth) lie nearest to a
@@ -779,7 +750,6 @@ function pack(o) {
     parts: o.parts, pois: o.pois, points: o.points, lines: o.lines, streams: o.streams, rails: o.rails, towns: o.towns,
   };
   if (o.piece) head.piece = o.piece;
-  if (Object.keys(o.dropped).length) head.dropped = o.dropped;
   if (o.far) {
     const f = o.far, fh = f.data;
     if (o.land !== 'NL') for (let k = 0; k < fh.length; k++) fh[k] = Math.max(fh[k], 0);
@@ -812,32 +782,6 @@ function gzip(bytes) {
 }
 
 // ---------- small things ----------
-
-// The nearest `most` of what is added, by distance: past twice that the
-// farthest go (gone(n) is told how many), so it holds 2·most at most.
-// list(): those kept, in the order they came.
-class Nearest {
-  constructor(most, gone) {
-    Object.assign(this, { most, gone, all: [], n: 0 });
-  }
-
-  add(d, v) {
-    this.all.push([d, this.n++, v]);
-    if (this.all.length >= 2 * this.most) this.cut();
-  }
-
-  cut() {
-    if (this.all.length <= this.most) return;
-    this.all.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    this.gone(this.all.length - this.most);
-    this.all.length = this.most;
-  }
-
-  list() {
-    this.cut();
-    return this.all.sort((a, b) => a[1] - b[1]).map(e => e[2]);
-  }
-}
 
 // At most n of fn at once: queue(fn) → a Promise of fn's.
 function limiter(n) {

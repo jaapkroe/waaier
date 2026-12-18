@@ -161,6 +161,13 @@ within 450 m, towers, masts and lifts within 1500 m, as far as the world
 reaches (its margin round the route, `ROUTES` in `routes/bake.py`: 900 m
 round the routes in the Low Countries, Arenberg and Montréal, 1000–1200 m
 round a few more). A building's parts are kept with it, however far they reach.
+The server's bake of a rider's own route (`bake.js`) keeps all that its
+box holds, 1 km round the route at least (`defaults`): a world, with the
+other roads, junctions and towns round it, not a road with what stands
+beside it. A round of 5 × 5 km south of Nijmegen: in its box of 5.6 km
+5054 roads and 15,600 houses, 779 kB, drawn in 1.1 million triangles at the
+normal detail; within 600 m and 450 m of it were 1939 roads and 4847
+houses, 360 kB.
 
 The land is one of 19 classes (with cemeteries, sports pitches and vineyards). Heath is only where the map says heath:
 shrubs seen from space (ESA WorldCover) are scrub, hedges and young wood.
@@ -213,8 +220,8 @@ are of the whole route; the country and region of each piece are of the
 land under it. Where two pieces meet, both have the ground and what stands
 near the road there.
 
-**Bounded memory.** What a bake holds does not grow past a box of 20 ×
-20 km, with the route's length or with how much the map has:
+**Bounded memory.** What a bake holds does not grow with the route's
+length: a box of 20 × 20 km at most.
 
 - It reads each type once per piece, a row group at a time, the next ones
   fetched meanwhile (8 at most, 24 MB of them compressed); of each row the
@@ -225,13 +232,8 @@ near the road there.
   where it is no bigger than the one it has of that type, which is what
   painting them biggest first leaves. What it holds of the ground is a few
   arrays of as many values as the box has cells (16 million at most).
-- Of the rest it keeps the nearest the route, `CAP` in `bake.js` of each:
-  10,000 buildings, 2000 parts, 8000 of each kind of thing (trees, points,
-  lines, streams, places) and 5000 roads and as many railways, some twice
-  what the densest of the app's worlds has in 5 km; a world of more than
-  10 × 10 km as many more as its area, four times at 20 × 20 km, as many
-  as the four pieces a ride holds at most. Past twice that the farthest
-  go; the header's `dropped` says how many of each.
+- Of the rest it keeps all that lies in the box: what it holds grows with
+  how much the map has there, and no further than 20 × 20 km of it.
 
 It does as `bake.py`, with `geom.js` for what shapely and Pillow do there:
 a polygon is filled pixel for pixel as Pillow fills it, an outline
