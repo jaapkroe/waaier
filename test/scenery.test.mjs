@@ -270,10 +270,15 @@ test('a straight road is drawn straight, whatever the rounding of its points', (
   assert.ok(off < 0.05, `${off.toFixed(2)} m off a straight line`);
   assert.ok(Math.abs(across(a)) < 0.6 && Math.abs(across(b)) < 0.6, `${across(a).toFixed(2)} m, ${across(b).toFixed(2)} m off the map's line`);
   assert.ok(turn < 0.002, `turns ${((turn * 180) / Math.PI).toFixed(2)}° in half a metre on the straight`);
-  // The corner: round, within some 2 m of the map's, and on along the new way.
+  // The corner: round, with a radius of 8 m at least, so that a road of 7 m
+  // does not fold over itself on its inside: some 3.3 m inside the map's,
+  // and on along the new way.
   const cx = 300 * u[0], cy = 300 * u[1];
   const c = Math.min(...Array.from({ length: 200 }, (_, i) => { const p = place(250 + i * 0.5); return Math.hypot(p.x - cx, p.y - cy); }));
-  assert.ok(c < 2.6 && c > 0.3, `the corner cut by ${c.toFixed(2)} m`);
+  assert.ok(c < 3.9 && c > 2.8, `the corner cut by ${c.toFixed(2)} m`);
+  let bend = 0;
+  for (let d = 270; d < 330; d += 0.5) { const p = place(d), q = place(d + 0.5); bend = Math.max(bend, Math.abs(Math.atan2(Math.sin(q.dir - p.dir), Math.cos(q.dir - p.dir)))); }
+  assert.ok(0.5 / bend > 7.5, `a radius of ${(0.5 / bend).toFixed(1)} m in the corner`);
   const p = place(450);
   near((p.x - cx) * u[0] + (p.y - cy) * u[1], 0, 0.6, 'along the second leg');
 });

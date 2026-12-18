@@ -417,11 +417,16 @@ nearest its own stretch before, and from there no top was drawn.
 `roads/<id>.json`: up to half a metre off the map. A curve through them all
 wobbles, most on a long straight like a bridge. So the line is thinned
 first (Douglas–Peucker: no point of it more than 1.2 m off), and its
-corners rounded (a circle that cuts them by 2 m at most, or by less where
-the legs are short): straight stays straight, and a hairpin is a curve. The
+corners rounded (a circle that cuts them by 2 m at most, but of a radius of
+8 m at least, or less only where the legs are short): straight stays
+straight, a hairpin is a curve, and a road that turns at a junction does
+not fold over itself on its inside, as it did with a radius of 2 m. The
 route's distance is carried over to it (each point of the route to where it
 lies on the line), so the camera and the riders ride the same line. A part
-ridden twice (out and back) is moved onto the first time it is ridden. A
+ridden twice (out and back) is moved onto the first time it is ridden;
+where a lap comes onto a road drawn before, or leaves it, at an angle, the
+part of it on that road is only asphalt, a hand under it: else the edge
+lines of both cross each other where laps part. A
 section is cut every 2.5 m in bends, and up to 20 m apart where the road
 runs straight and even (no point more than 3 cm off). Each section has:
 

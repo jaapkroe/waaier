@@ -469,11 +469,15 @@ const wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 // bends. The route's points are 10 m apart and rounded to 1e-5° (up to
 // 0.7 m): a curve through them wobbles, a bridge snakes. So: the fewest
 // straight pieces that keep within LINE_TOL m of every point
-// (Douglas-Peucker), each corner rounded as far as its pieces leave room
-// and no more than CORNER m inside it, sampled every metre. A road ridden
-// twice (out and back) lies on the first time's line.
+// (Douglas-Peucker), each corner rounded as far as its pieces leave room:
+// no more than CORNER m inside it, but with a radius of TURN m at least, so
+// that a road turning at a junction does not fold over itself on the inside
+// (a radius of 2 m, as CORNER alone gives at 135°, is less than half a
+// road's width). Sampled every metre. A road ridden twice (out and back)
+// lies on the first time's line.
 const LINE_TOL = 1.2;
 const CORNER = 2;
+const TURN = 8;
 export function line(route, lat0, lon0) {
   const kx = M * Math.cos((lat0 * Math.PI) / 180), n = route.n;
   const X = Float64Array.from(route.lon, v => (v - lon0) * kx), Y = Float64Array.from(route.lat, v => (v - lat0) * M);
@@ -516,7 +520,7 @@ export function line(route, lat0, lon0) {
     const th = Math.abs(wrap(Math.atan2(cx - bx, cy - by) - Math.atan2(bx - ax, by - ay)));
     turnAt[k] = th;
     if (th < 1e-3 || th > 2.9) continue;
-    const r = Math.min(Math.min(l1, l2) / 2 / Math.tan(th / 2), CORNER / (1 / Math.cos(th / 2) - 1));
+    const r = Math.min(Math.min(l1, l2) / 2 / Math.tan(th / 2), Math.max(TURN, CORNER / (1 / Math.cos(th / 2) - 1)));
     Rad[k] = r;
     T[k] = r * Math.tan(th / 2);
   }
@@ -1298,9 +1302,21 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     if (p && hit.d <= p.q.w / 2 && p.q.w >= 5 && !deck[hit.n]) { zebra[hit.n] = 1; zebras.push(p.d); }
   }
   const atZebra = (a, b) => zebras.some(d => a < d + 2.5 && b > d - 2.5);
+  // Where the road has been ridden before, more than 40 m back (out and
+  // back, or a lap's end on its start): it is there already, drawn once.
+  const twice = road.map(A => { let hit = false; around(A.x, A.y, 2, p => { if (!hit && p.d < A.d - 40 && Math.hypot(p.x - A.x, p.y - A.y) < 1) hit = true; }); return hit; });
+  // And where it lies on that road, off its middle (a lap that joins it, or
+  // leaves it, at an angle): only its surface is drawn, a hand under that
+  // road; the lines, the verges and what stands along it are that road's.
+  // Else where laps part, the edge lines of both cross over each other.
+  const onRoad = road.map((A, n) => {
+    let hit = twice[n];
+    around(A.x, A.y, 8, p => { if (!hit && p.d < A.d - 40 && Math.hypot(p.x - A.x, p.y - A.y) < p.q.w / 2) hit = true; });
+    return hit;
+  });
   // Its cross-sections: every 2.5 m in a bend, further apart where it runs
   // straight and even, as long as no point between strays more than 3 cm;
-  // and on either side of a zebra.
+  // on either side of a zebra, and where it comes onto a road drawn before.
   const keep = [0];
   const same = (p, q) => p.q.w === q.q.w && p.q.colour === q.q.colour && p.q.edge === q.q.edge && p.q.mid === q.q.mid;
   const stray = (a, c, p) => {
@@ -1308,14 +1324,11 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     return Math.max(Math.abs(((p.x - a.x) * dy - (p.y - a.y) * dx) / l), Math.abs(a.z + (c.z - a.z) * t - p.z), Math.abs(wrap(c.dir - p.dir)) * 4);
   };
   for (let a = 0, b = 1; b < road.length - 1; b++) {
-    let ok = road[b + 1].d - road[a].d <= 20 && same(road[a], road[b + 1]) && !zebra[b - 1] && !zebra[b] && !zebra[b + 1];
+    let ok = road[b + 1].d - road[a].d <= 20 && same(road[a], road[b + 1]) && !zebra[b - 1] && !zebra[b] && !zebra[b + 1] && onRoad[b + 1] === onRoad[a];
     for (let i = a + 1; ok && i <= b; i++) ok = stray(road[a], road[b + 1], road[i]) < 0.03;
     if (!ok) { keep.push(b); a = b; }
   }
   keep.push(road.length - 1);
-  // Where the road has been ridden before, more than 40 m back (out and
-  // back, or a lap's end on its start): it is there already, drawn once.
-  const twice = road.map(A => { let hit = false; around(A.x, A.y, 2, p => { if (!hit && p.d < A.d - 40 && Math.hypot(p.x - A.x, p.y - A.y) < 1) hit = true; }); return hit; });
   // Water beside the road, 1 m off its verge: a bridge, or a quay.
   const wetBy = (p, e) => wet(cls.nearest(...across(p, e * (p.q.w / 2 + 1.45))));
   const CONCRETE = hex('#bdbab2'), DECK = hex('#a9a7a0').map(v => v * sun), RAIL = hex('#9aa3a8');
@@ -1370,15 +1383,16 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   for (let n = 0; n + 1 < keep.length; n++) {
     const A = road[keep[n]], B = road[keep[n + 1]];
     if ((twice[keep[n]] && twice[keep[n + 1]]) || !ours(A.d)) continue;
-    const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2);
-    const m = meshOf(b, 'road'), mk = meshOf(b, 'mark');
-    const side = (p, off, dz = 0) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, p.z + dz];
+    const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), under = onRoad[keep[n]] && onRoad[keep[n + 1]];
+    const m = meshOf(b, 'road'), mk = meshOf(b, 'mark'), dz = under ? -0.05 : 0;
+    const side = (p, off, up = dz) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, p.z + up];
     const strip = (mesh, a0, a1, b0, b1, c) => {
       const pa = side(A, a0), pb = side(A, a1), qb = side(B, b1), qa = side(B, b0);
       const v = [pa, pb, qb, qa].map(([x, y, z]) => { grow(b, x, y, z); return mesh.v(x, y, z, c[0], c[1], c[2]); });
       mesh.quad(v[0], v[1], v[2], v[3]);
     };
     const wa = A.q.w / 2, wb = B.q.w / 2;
+    if (under) { strip(m, -wa, wa, -wb, wb, tone(B.q.colour)); continue; }
     strip(m, -wa - 0.45, -wa, -wb - 0.45, -wb, verge);
     strip(m, wa, wa + 0.45, wb, wb + 0.45, verge);
     strip(m, -wa, wa, -wb, wb, tone(B.q.colour));
@@ -1555,7 +1569,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   // The dashes down the middle: `on` m of every `every`, as the country (or a path) has them.
   for (let n = 0; n < road.length; n++) {
     const A = road[n], mid = midOf(A.q), [on, every] = mid?.dash || [0, 0];
-    if (!on || twice[n] || !ours(A.d) || A.d % every >= ROAD_STEP - 1e-6 || n + 1 >= road.length || atZebra(A.d, A.d + on)) continue;
+    if (!on || onRoad[n] || !ours(A.d) || A.d % every >= ROAD_STEP - 1e-6 || n + 1 >= road.length || atZebra(A.d, A.d + on)) continue;
     // Its end, between the samples it falls between.
     const k = Math.min(road.length - 2, n + Math.floor(on / ROAD_STEP)), B = road[k], C2 = road[k + 1], f = Math.min(1, (on - (B.d - A.d)) / ROAD_STEP);
     const E = { ...B, x: B.x + (C2.x - B.x) * f, y: B.y + (C2.y - B.y) * f, z: B.z + (C2.z - B.z) * f };
@@ -2014,7 +2028,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     let next = 0;
     for (let n = 0; n < road.length; n++) {
       const p = road[n];
-      if (p.d < next || twice[n]) continue;
+      if (p.d < next || onRoad[n]) continue;
       if (deck[n]) {
         next = p.d + 36;
         for (const e of [-1, 1]) {
@@ -2040,7 +2054,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     let next = 0;
     if (pc) for (let n = 0; n < road.length; n++) {
       const p = road[n];
-      if (p.d < next || !p.q.edge || inTown[n] || deck[n] || twice[n]) continue;
+      if (p.d < next || !p.q.edge || inTown[n] || deck[n] || onRoad[n]) continue;
       next = p.d + 50;
       for (const e of [-1, 1]) {
         if (!ours(p.d)) break;
@@ -2050,7 +2064,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       }
     }
     if (C.kerb) for (let n = 0; n + 1 < road.length; n++) {
-      if (!inTown[n] || deck[n] || twice[n] || !ours(road[n].d)) continue;
+      if (!inTown[n] || deck[n] || onRoad[n] || !ours(road[n].d)) continue;
       const A = road[n], B = road[n + 1], c = hex(C.kerb[n % C.kerb.length]), D = penAt(A.x, A.y, 'deco');
       const at = (p, o, dz) => [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + dz];
       for (const e of [-1, 1]) {
@@ -2070,7 +2084,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         // 2.2 m off the edge: its cross-arm (0.8 m) not over the road.
         const o = -(p.q.w / 2 + 2.2), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
         const by = nearRoad(x, y, 12);
-        if (!inTown[n] || deck[n] || twice[n] || !ours(p.d) || inHouse(x, y, 0.5) || (by.n >= 0 && by.d < road[by.n].q.w / 2 + 1.5)) { hang(); continue; }
+        if (!inTown[n] || deck[n] || onRoad[n] || !ours(p.d) || inHouse(x, y, 0.5) || (by.n >= 0 && by.d < road[by.n].q.w / 2 + 1.5)) { hang(); continue; }
         // In a bend the wires would cut over the road: a new run from here.
         const last = run.at(-1), k = last ? Math.ceil(Math.hypot(x - last[0], y - last[1]) / 2) : 0;
         const over = Array.from({ length: Math.max(0, k - 1) }, (_, i) => (i + 1) / k).some(t => {
@@ -2251,7 +2265,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     let out = 400, inRun = 0, last = '', lastD = -1e9;
     for (let n = 0; n < road.length; n += 8) {
       const p = road[n];
-      if (deck[n] || twice[n]) continue;
+      if (deck[n] || onRoad[n]) continue;
       if (!builtUp(p)) { out += 20; inRun = 0; continue; }
       inRun += 20;
       if (out >= 400 && inRun >= 60 && p.d > 150) {
