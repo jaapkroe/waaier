@@ -55,8 +55,8 @@ const DATA = process.env.ROUTES_DATA || join(HERE, 'data');
 const S3 = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/';
 const FETCHES = 16, PART = 1 << 20, PIECE = 5000;
 // The index's version: the server bakes again a world of an older one (server/worlds.go's worldV).
-// 2: a route that fits is one piece; 3: its files named by their bytes.
-const WORLD_V = 3;
+// 2: a route that fits is one piece; 3: its files named by their bytes; 4: the route's own roads among the roads.
+const WORLD_V = 4;
 // bake.py's and pack.py's settings, read from them when needed: one place for each.
 let PY = null;
 const py = () => {

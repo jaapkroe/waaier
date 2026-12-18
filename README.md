@@ -72,6 +72,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   trainer and the call go on. A second tap, or Escape, brings it all back;
   it stays on for later rides until then. The credit of the photos or the
   map stays, as their licences ask.
+- **A map in the corner**, if you choose it in the settings (View): where
+  you ride, in its middle, north up, with the route and everyone's dot on
+  it. It stays on for later rides until you turn it off.
 - **A race**: to a line after a number of laps or kilometres, on real watts
   and kilos. On the bike your place and the gaps in seconds and metres;
   after it the result, the quickest up each climb and in the sprint, and
@@ -299,6 +302,6 @@ that by themselves.
 The call comes from [jannie](https://github.com/jaapkroe/jannie). Routes:
 © OpenStreetMap contributors (ODbL), by Valhalla, or over the roads of
 Overture Maps; the NK 2026 lap as the Omloop der Zevenheuvelen published it.
-The map after a ride: [CyclOSM](https://www.cyclosm.org), © OpenStreetMap
+The map after a ride and in the corner: [CyclOSM](https://www.cyclosm.org), © OpenStreetMap
 contributors. Typeface: Overpass (OFL).
 Waaier is free software under the [AGPL-3.0](LICENSE).
