@@ -69,7 +69,9 @@ export function home(app) {
         h('span', {}, h('b', {}, T('Koppelen', 'Link accounts')), linkAgain() ? h('small', {}, T('Opnieuw koppelen', 'Link again'))
           : linked.length > 0 && h('small', {}, linked.length > 1 ? T(`${linked.length} gekoppeld`, `${linked.length} linked`) : linked[0]))),
       h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => alone(w)()) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
-      h('button', { type: 'button', class: 'board line', onclick: () => app.go('rides') }, icon('list'), h('span', {}, T('Mijn ritten', 'My rides'))));
+      h('button', { type: 'button', class: 'board line', onclick: () => app.go('rides') }, icon('list'), h('span', {}, T('Mijn ritten', 'My rides'))),
+      // Which version this is: the server's build, as help says it too.
+      app.config.version && h('p', { class: 'version' }, `Waaier ${app.config.version}`));
   };
   // The language, NL or EN, and the other one at a tap: this screen anew,
   // not the page, so that a trainer, the demo one too, a group and a call

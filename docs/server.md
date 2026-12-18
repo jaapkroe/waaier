@@ -712,7 +712,7 @@ offers no app, and what to do instead.
 (the health check of the unit and of compose, which run `waaier
 -healthcheck`); `GET /api/config` says what the app may use: `photos`,
 `mapillary` (the token, when photos are on), `google`, `stun`, `ios`,
-`version` (the build's: an app open out of a ride and a room loads again
+`version` (the build's, on the home screen: an app open out of a ride and a room loads again
 when it changes, on coming back on the screen and every ten minutes),
 `riders`, `watchers`, `open`, `games`, `tiles` and `worlds`;
 `GET /api/open`, the open rides; `POST /api/solo`, a ride alone for the

@@ -33,9 +33,11 @@ try {
   version = 'twee';
   await a.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await until('loaded again', async () => !(await a.page.evaluate(() => window.before)) && (await heard()) === 'twee');
+  // The home screen says which version it is.
+  await a.page.locator('.home-foot .version', { hasText: /^Waaier twee$/ }).waitFor();
   await a.page.unroute('**/api/config');
   await a.page.reload();
-  console.log('ok  a new version is loaded by itself');
+  console.log('ok  a new version is loaded by itself, and the home screen says which');
   await a.page.getByRole('button', { name: /Samen rijden/ }).click();
   await a.page.getByPlaceholder('Je naam').fill('Jaap');
   // The first time only: how one rides now, in plain words, gives a guess of
