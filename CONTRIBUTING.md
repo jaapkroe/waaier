@@ -50,10 +50,7 @@ world skips it and says so.
 
 ## The rules
 
-- **No build step.** Vanilla ES modules, no framework, no bundler: what is in
-  `web/` is what the browser gets. The app and its unit tests import no
-  package, the server has one (`coder/websocket`), the browser checks use
-  Playwright. A new dependency goes to the owner first.
+- **Packages and a build step** are fine where they help.
 - **Nothing from another origin.** The browser asks only its own server;
   Strava, Endurain, intervals.icu and the map's tiles go through it. The
   exceptions: street photos, for who chose them, and Google's Street View in
@@ -76,7 +73,9 @@ world skips it and says so.
   sizes from a small phone to a tablet; run it after a change to a screen.
 - **Real physics.** A rider's speed comes from the forces in
   [docs/physics.md](docs/physics.md).
-- **Docs change with the code**, in the same commit: a formula in
+- **Docs are short and descriptive**: what a part does, how it works and
+  where in the code; its numbers and details are at their names in the code.
+  They change with the code, in the same commit: a formula in
   `docs/physics.md`; a message, address or setting of the server in
   `docs/server.md` (a setting also in `deploy/waaier.env.example`); the 3D
   world in `docs/world3d.md`; the iPhone app in `docs/ios.md`; what is kept or
@@ -104,10 +103,9 @@ world skips it and says so.
   `test/ui/`; what a change to the 3D world changes, `make views` shows. A
   test is deterministic (a fixed seed where chance plays), says in a comment
   what it proves, and keeps `make test` quick.
-- Keep it small. A change that grows past about 300 lines, or needs a new
-  mechanism (a new message, a server setting, a new kind of file), goes to the
-  owner first, in an issue, with the simpler alternative. A new mechanism
-  replaces an old one where it can.
+- A change that needs a new mechanism (a new message, a server setting, a new
+  kind of file) goes to the owner first, in an issue, with the simpler
+  alternative. A new mechanism replaces an old one where it can.
 - A pull request says what changed and why, which checks ran (`make test`,
   which browser checks, the audit) and what they found, and has a screenshot
   of a change that shows. AI tools are fine: say when a large part came from
@@ -119,8 +117,7 @@ Waaier is under the [AGPL-3.0](LICENSE); what you contribute is too.
 
 - Accounts, a database, riders' rides kept on the server: rooms live in
   memory, rides on the rider's device.
-- A framework, a bundler, a package in the app, or fonts, scripts, analytics
-  or ads from elsewhere.
+- Fonts, scripts, analytics or ads from elsewhere.
 - ANT+, which no browser reaches; steering and the buttons of Zwift's
   controllers, whose makers keep how they talk closed.
 - Sending rides straight to Garmin Connect: Garmin lets only its partners in,
