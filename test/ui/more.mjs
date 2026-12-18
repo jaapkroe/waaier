@@ -365,6 +365,33 @@ try {
   await until('it follows where I ride', async () => Number(await slide.inputValue()) > half);
   assert.match(await slide.getAttribute('aria-valuetext'), /^km \d+,\d$/);
   console.log('ok  the demo trainer alone on a route: a slide to anywhere on it, which follows where I ride');
+  // The map in the corner: off unless chosen; on in the ride's settings, a
+  // square bottom right with the route, my dot in its middle and which way I
+  // ride; without tiles (this server has none) the route alone, no credit of
+  // tiles. Kept on the device; off again, it is gone.
+  assert.equal(await s.page.locator('.corner').count(), 0, 'no map unless chosen');
+  const mapSwitch = async () => {
+    await s.page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+    await s.page.getByRole('switch', { name: /^Kaart in de hoek/ }).click();
+    await s.page.keyboard.press('Escape');
+  };
+  await mapSwitch();
+  const corner = s.page.locator('.view .map.corner');
+  await corner.waitFor();
+  assert.equal(await s.page.evaluate(() => localStorage.getItem('waaier.corner')), 'true');
+  const sq = await corner.boundingBox(), pic = await s.page.locator('.view').boundingBox();
+  assert.ok(sq.width >= 80 && Math.abs(sq.width - sq.height) < 1 && sq.x + sq.width <= pic.x + pic.width - 7, `a square bottom right: ${JSON.stringify(sq)}`);
+  await until('my dot in the middle', async () => {
+    const dot = await s.page.locator('.corner circle.me').boundingBox();
+    return dot && Math.abs(dot.x + dot.width / 2 - (sq.x + sq.width / 2)) < 2 && Math.abs(dot.y + dot.height / 2 - (sq.y + sq.height / 2)) < 2;
+  });
+  assert.equal(await s.page.locator('.corner .heading').count(), 1, 'which way I ride');
+  assert.ok((await s.page.locator('.corner polyline').first().getAttribute('points')).split(' ').length > 50, 'the route');
+  assert.equal(await s.page.locator('.corner .tiles').count(), 0, 'no tiles on a server without them');
+  assert.equal(await s.page.locator('.corner .credit').count(), 0, 'nor their credit');
+  await mapSwitch();
+  await until('the map gone', async () => (await corner.count()) === 0);
+  console.log('ok  the map in the corner: chosen in the ride, a square bottom right with the route, me in its middle and which way I ride; off again');
   // On the profile each rider where they ride: me at 500 m, a third from the
   // left, a group of five at 560 m (a stack of the front three, +2), one
   // alone at 620 m; between each two groups the gap in seconds (at walking

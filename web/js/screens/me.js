@@ -22,8 +22,8 @@ const LEVEL = () => ({
 
 // first: the questions before the first ride, once; `then` goes on.
 // riding: on the bike, only what matters there;
-// world: the route has a 3D world; street: it may have street photos.
-export function profileSheet(app, { first = false, then, riding = false, world = false, street = false } = {}) {
+// world: the route has a 3D world; street: it may have street photos; onMap: it lies on the map.
+export function profileSheet(app, { first = false, then, riding = false, world = false, street = false, onMap = false } = {}) {
   // On the bike the devices come first: one that dropped out is connected
   // again, or swapped, here. Only they follow the devices: a dial in use
   // stays as it is.
@@ -125,6 +125,10 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     // normal detail unless chosen. One choice, here and with the route.
     const view = all => [
       (all || world || street) && viewField(app, draw, { world: all || world, street: all || street }),
+      // A small map in a corner of the ride, where the route is on the map.
+      (all || onMap) && toggle(T('Kaart in de hoek', 'Map in the corner'),
+        T('Waar je rijdt, met de route en de anderen; het noorden boven', 'Where you ride, with the route and the others; north up'),
+        store.get('corner') === true, v => { store.set('corner', v); draw(); app.refresh(); }),
       toggle(T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'),
         store.get('resources') === true, v => { store.set('resources', v); draw(); app.refresh(); }),
     ];

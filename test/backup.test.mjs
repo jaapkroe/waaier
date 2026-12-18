@@ -125,11 +125,11 @@ test('a zip of FIT files, stored: each file whole, with its CRC, and a directory
   assert.equal(v.getUint32(at + 42, true), 0, 'the first file at the start');
 });
 
-test('the gears, the wide view and zen come along, each of its kind; the look of an older backup, of when there were three, stays out', () => {
-  for (const k of ['gears', 'wide', 'zen']) assert.ok(B.KEPT.includes(k), k);
+test('the gears, the wide view, zen and the map in the corner come along, each of its kind; the look of an older backup, of when there were three, stays out', () => {
+  for (const k of ['gears', 'wide', 'zen', 'corner']) assert.ok(B.KEPT.includes(k), k);
   assert.ok(!B.KEPT.includes('theme'));
-  const back = B.read({ waaier: 'backup', v: 1, settings: { gears: true, theme: 'dark', wide: true, zen: true, lang: 'en' }, rides: [ride(9)] });
-  assert.deepEqual(back.settings, { gears: true, wide: true, zen: true, lang: 'en' });
+  const back = B.read({ waaier: 'backup', v: 1, settings: { gears: true, theme: 'dark', wide: true, zen: true, corner: true, lang: 'en' }, rides: [ride(9)] });
+  assert.deepEqual(back.settings, { gears: true, wide: true, zen: true, corner: true, lang: 'en' });
   assert.equal(back.rides.length, 1, 'and its rides come all the same');
   const wrong = B.read({ waaier: 'backup', v: 1, settings: { gears: 'yes', theme: 'pink', wide: 1, zen: 'on' }, rides: [] });
   assert.deepEqual(wrong.settings, {});

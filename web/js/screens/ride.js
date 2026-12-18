@@ -23,6 +23,7 @@ import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
 import { World3D, detail3d, worldOf } from '../view/world3d.js';
 import { bars, ridden } from './graphs.js';
+import { cornerMap } from './map.js';
 import { mapillary, picture, setPicture, source } from './picture.js';
 import { ask, meaning } from '../words.js';
 import { keyNow, stateNow } from '../worlds.js';
@@ -109,7 +110,7 @@ export function rideScreen(app) {
   // routes.json, which may have street photos; one's own GPX tells where it
   // starts, often at home.
   const ours = !!s.route?.lat && app.roads.some(r => r.id === s.plan?.route);
-  const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route, s.route), street: ours });
+  const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route, s.route), street: ours, onMap: !!s.route?.lat });
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   // The road's heights, when it has them: where I am, and what comes.
   const land = app.roads.find(r => r.id === s.plan?.route)?.land;
@@ -136,9 +137,9 @@ export function rideScreen(app) {
   const scene = h('div', { class: 'scene', role: 'button', tabindex: '0', 'aria-pressed': String(wide),
     'aria-label': T('Wijd beeld, ook wie achter je rijdt', 'Wide view, also who rides behind you'), onclick: flipWide,
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipWide(); } } }, streetEl, worldEl);
+  const viewEl = h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, race, course?.el, callEl);
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') + (wide ? ' wide' : '') },
-    scene,
-    h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, race, course?.el, callEl),
+    scene, viewEl,
     h('div', { class: 'top' }, faces, tools), h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim),
       h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h', 'speed'), metric('km', 'km', 'dist'))),
     planEl, h('div', { class: 'controls' }, coachEl, acts));
@@ -404,8 +405,17 @@ export function rideScreen(app) {
   };
 
   let drawn = '';
+  // The map in the corner, where the route is on the map and it is chosen
+  // (settings): made as it is turned on.
+  let corner = null;
+  const pickCorner = () => {
+    const on = !!s.route?.lat && store.get('corner') === true;
+    if (on && !corner) viewEl.append((corner = cornerMap(s.route, app.config.tiles)).el);
+    else if (!on && corner) { corner.el.remove(); corner = null; }
+  };
   function refresh() {
     pickWorld();
+    pickCorner();
     el.classList.toggle('big', store.get('big') === true);
     // Zen on the road only: the coach's screen is no picture.
     el.classList.toggle('zen', zen && !boardOn);
@@ -1011,6 +1021,12 @@ export function rideScreen(app) {
     // The camera: BACK m behind me, or in the wide view (not over photos)
     // back as far as who rides behind me, gliding there and back.
     const moved = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since }));
+    // The map in the corner: where I ride in its middle, or who watches where the group is.
+    if (corner) {
+      const here = spot(s.route, d);
+      corner.update(!s.watching && { ...here, c: JERSEYS[me.color] }, here,
+        moved.map(o => ({ ...spot(s.route, o.d), c: JERSEYS[s.room?.riders.find(x => x.id === o.id)?.color || 0] })));
+    }
     const to = wide && !bare ? wideBack(d, moved.map(o => o.d)) - BACK : 0;
     wider += (to - wider) * Math.min(1, dt * 1.5);
     // Those ahead fan out toward the middle of the road (abreast), so each is

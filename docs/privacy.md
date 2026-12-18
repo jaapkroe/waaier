@@ -105,8 +105,8 @@ verstuurt, niet wat. De server geeft de beschrijvingen van het gesprek door;
 vergelijk je de veiligheidscode in de groep, dan weet je dat niemand
 meekijkt, ook wij niet.
 
-**De kaart** onder je rit, bij de uitslag, en onder een route die je
-bekijkt, is [CyclOSM, de fietskaart van OpenStreetMap]. Je browser haalt
+**De kaart** onder je rit, bij de uitslag, onder een route die je
+bekijkt, en in de hoek tijdens het rijden als je die kiest, is [CyclOSM, de fietskaart van OpenStreetMap]. Je browser haalt
 hem bij onze server; die vraagt [tile-cyclosm.openstreetmap.fr] om de
 kaartstukjes van waar je reed of de route gaat, zonder je IP-adres en
 zonder wie je bent, en bewaart ze vier weken op schijf, zonder wie ze
@@ -265,8 +265,8 @@ server [turn.example.org]: it sees your IP address and how much you send, not
 what. The server passes on the call's descriptions; compare the safety code
 in the group, and you know that nobody listens in, not even us.
 
-**The map** under your ride, with its results, and under a route you look
-at, is [CyclOSM, OpenStreetMap's bike map]. Your browser gets it from our
+**The map** under your ride, with its results, under a route you look
+at, and in the corner while you ride if you choose it, is [CyclOSM, OpenStreetMap's bike map]. Your browser gets it from our
 server, which asks [tile-cyclosm.openstreetmap.fr] for the pieces of map of
 where you rode or the route goes, without your IP address and without who you are, and keeps them on disk for
 four weeks, without who asked.

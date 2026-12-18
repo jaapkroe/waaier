@@ -142,6 +142,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Alle 4'); await see('solo-race-all'); await tap('Minder', { exact: true });
   await big(); await see('solo-race-big'); await big();
   await tap('Zen', { exact: true }); await see('solo-race-zen'); await tap('Zen', { exact: true });
+  // The map in the corner, on its tiles: on and off in the settings.
+  const corner = async () => { await tap('Instellingen', { exact: true }); await page.getByRole('switch', { name: /^Kaart in de hoek/ }).click(); await page.keyboard.press('Escape'); };
+  await corner(); await page.locator('.corner .tiles img').first().waitFor(); await sleep(500); await see('solo-race-map'); await corner();
   await page.evaluate(async () => {
     const { app } = await import('/js/main.js');
     const s = app.session;

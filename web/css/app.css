@@ -464,8 +464,20 @@ a.btn { text-decoration: none; }
 .shelter.warn { border-left: 8px solid var(--lead); }
 .shelter.said { font-weight: 600; }
 .credited .shelter { bottom: 28px; }
-.has-course .shelter, .has-course .callbtns { bottom: calc(var(--course) + 16px); }
-.credited .has-course .shelter, .credited .has-course .callbtns { bottom: calc(var(--course) + 38px); }
+.view .corner { bottom: 10px; }
+.credited .corner { bottom: 28px; }
+.has-course .shelter, .has-course .callbtns, .has-course .corner { bottom: calc(var(--course) + 16px); }
+.credited .has-course .shelter, .credited .has-course .callbtns, .credited .has-course .corner { bottom: calc(var(--course) + 38px); }
+/* The map in the corner (map.js), on: bottom right over the road, as the
+   line over the road is left; above the call's buttons, and the line beside it. */
+.view { --corner: min(36cqw, 46cqh, 180px); }
+.map.corner { position: absolute; right: 8px; width: var(--corner); height: var(--corner); z-index: 2; pointer-events: none; box-shadow: 0 0 0 2px var(--paper); }
+.view:has(.callbtns > *) .corner { margin-bottom: 52px; }
+.view:has(.corner) .shelter { max-width: min(340px, calc(100% - var(--corner) - 30px)); }
+.corner .dot, .corner .me { stroke: var(--paper); stroke-width: 2; }
+.corner .me { stroke-width: 3; }
+.map.corner > svg .heading { stroke: var(--paper); stroke-width: 1.5; stroke-linejoin: round; }
+.map.corner .credit { padding: 0 5px; font-size: 11px; line-height: 14px; }
 .course { position: absolute; left: 8px; right: 8px; bottom: 8px; height: var(--course); display: flex; flex-direction: column; gap: 2px; padding: 4px 10px 6px; border-radius: 8px; background: var(--glass); cursor: zoom-out; z-index: 2; }
 .course.all { cursor: zoom-in; }
 .credited .course { bottom: 30px; }
@@ -487,9 +499,9 @@ a.btn { text-decoration: none; }
 /* The route's name, between them, where it fits whole (course.js). */
 .c-name { flex: none; color: var(--soft); }
   .c-left b { font-size: 19px; }
-  .has-course .shelter, .has-course .callbtns { bottom: 84px; }
+  .has-course .shelter, .has-course .callbtns, .has-course .corner { bottom: 84px; }
   .credited .course { bottom: 24px; }
-  .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 100px; }
+  .credited .has-course .shelter, .credited .has-course .callbtns, .credited .has-course .corner { bottom: 100px; }
   .shelter { font-size: 15px; min-height: 29px; padding: 5px 10px 2px; }
 }
 /* No room for the wind's ? beside the race, as under tiles on two rows: the
@@ -497,7 +509,7 @@ a.btn { text-decoration: none; }
 @container view (max-height: 220px) { .shelter .ask { display: none; } }
 /* Too low for both the road and the profile (and on it the riders): the road. */
 @container view (max-height: 180px) {
-  .course { display: none; }
+  .course, .corner { display: none; }
   .has-course .shelter, .has-course .callbtns { bottom: 10px; }
   .credited .has-course .shelter, .credited .has-course .callbtns { bottom: 28px; }
 }
@@ -505,8 +517,8 @@ a.btn { text-decoration: none; }
    profile gives way so the race and the wind both fit. */
 @container view (max-height: 260px) {
   .view:has(.meter) .course { display: none; }
-  .has-course:has(.meter) .shelter, .has-course:has(.meter) .callbtns { bottom: 10px; }
-  .credited .has-course:has(.meter) .shelter, .credited .has-course:has(.meter) .callbtns { bottom: 28px; }
+  .has-course:has(.meter) .shelter, .has-course:has(.meter) .callbtns, .has-course:has(.meter) .corner { bottom: 10px; }
+  .credited .has-course:has(.meter) .shelter, .credited .has-course:has(.meter) .callbtns, .credited .has-course:has(.meter) .corner { bottom: 28px; }
 }
 /* The race, top left: my place, the gaps just ahead and behind, the line. */
 .race { position: absolute; top: 8px; left: 8px; z-index: 3; display: flex; flex-direction: column; max-width: min(62%, 260px); padding: 5px 10px 3px; border-radius: 8px; background: var(--glass); font-size: 15px; font-weight: 600; line-height: 1.3; }
