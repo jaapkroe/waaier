@@ -22,6 +22,20 @@ try {
   assert.equal(await a.page.evaluate(() => document.documentElement.dataset.theme), undefined);
   assert.equal(await a.page.locator('.look').count(), 0, 'no look button');
   console.log('ok  in colour, and no other look');
+  // A new version of the server: the app, out of a ride and a room, loads
+  // it when it comes back on the screen.
+  let version = 'een';
+  await a.page.route('**/api/config', async r => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), version } }); });
+  const heard = () => a.page.evaluate(async () => (await import('/js/main.js')).app.config.version);
+  await a.page.reload();
+  await until('the version', async () => (await heard()) === 'een');
+  await a.page.evaluate(() => { window.before = true; });
+  version = 'twee';
+  await a.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await until('loaded again', async () => !(await a.page.evaluate(() => window.before)) && (await heard()) === 'twee');
+  await a.page.unroute('**/api/config');
+  await a.page.reload();
+  console.log('ok  a new version is loaded by itself');
   await a.page.getByRole('button', { name: /Samen rijden/ }).click();
   await a.page.getByPlaceholder('Je naam').fill('Jaap');
   // The first time only: how one rides now, in plain words, gives a guess of

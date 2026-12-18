@@ -138,7 +138,7 @@ export function bakery() {
 export const gpxFile = (name, lat0, heights = true) => `<gpx><trk><name>${name}</name><trkseg>${Array.from({ length: 300 }, (_, i) =>
   `<trkpt lat="${(lat0 + i * 0.0002).toFixed(6)}" lon="5.9">${heights ? `<ele>${10 + i * 0.1}</ele>` : ''}</trkpt>`).join('')}</trkseg></trk></gpx>`;
 // A world's pieces as the server's index lists them, the first k baked.
-export const pieces = (n, k = 0) => Array.from({ length: n }, (_, i) => ({ from: i * 1000, to: (i + 1) * 1000, at: i * 100, ...(i < k ? { file: `${i}.bin` } : {}) }));
+export const pieces = (n, k = 0) => Array.from({ length: n }, (_, i) => ({ from: i * 1000, to: (i + 1) * 1000, at: i * 100, ...(i < k ? { file: `${i}-0123456789ab.bin` } : {}) }));
 
 // The demo trainer, as a person switches it on.
 export async function demo(page) {

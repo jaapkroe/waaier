@@ -277,6 +277,19 @@ async function wake() {
   try { lock = await navigator.wakeLock?.request('screen'); } catch { /* the screen may sleep */ }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && app.session) wake(); });
+
+// A new version of the server: the app is loaded again, as soon as it is
+// neither in a ride nor in a room, when it comes back on the screen and every
+// ten minutes. Else a tab or a home-screen app left open keeps the old one.
+async function newer() {
+  if (document.hidden || app.session || net.room || !app.config.version) return;
+  try {
+    const c = await (await fetch('/api/config', { cache: 'no-store' })).json();
+    if (c.version && c.version !== app.config.version && !app.session && !net.room) location.reload();
+  } catch { /* offline: the next time */ }
+}
+document.addEventListener('visibilitychange', newer);
+setInterval(newer, 10 * 60e3);
 addEventListener('beforeunload', e => { if (app.session) e.preventDefault(); });
 
 // ---------- start ----------

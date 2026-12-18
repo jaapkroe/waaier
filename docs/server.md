@@ -398,8 +398,9 @@ bakes the whole route as one world where that fits in one (a box of 20 ×
 the same roads; a longer route in pieces of some 5 km of it, one after the
 other from the route's start, so that its memory does not grow with the
 route's length; each piece can be had once it is baked. A world baked
-before its index's version (`worldV` in `worlds.go`, 2: a route that fits
-is one piece) is none: posted again, it is baked again.
+before its index's version (`worldV` in `worlds.go`; 2: a route that fits
+is one piece, 3: its files named by their bytes) is none: posted again, it
+is baked again.
 
 - `POST /api/worlds` with `{"name": "…", "points": [[lat, lon, ele?], …]}`:
   2 to 40,000 points, 400 km of route at most, else a 400 (the name is not
@@ -420,7 +421,7 @@ is one piece) is none: posted again, it is baked again.
        "queue": 2, "piece": 3, "pieces": 41, "error": "…",
        "stats": {"secs": 143.4, "cpu": 146, "mb": 793.1, "hits": 16104, "hitMB": 4702.9,
                  "peakMB": 365, "worldKB": 12278, "largestKB": 609},
-       "index": [{"from": 0, "to": 4942.6, "at": 0, "file": "0.bin"}, …]}
+       "index": [{"from": 0, "to": 4942.6, "at": 0, "file": "0-3f9c2a1b7e04.bin"}, …]}
 
   `queue` is its place in the queue, `piece` the piece being baked of
   `pieces`, `error` why it failed (said for an hour; posting it again bakes
@@ -433,9 +434,11 @@ is one piece) is none: posted again, it is baked again.
   it will bake, those baked so far with their `file`. A key it does not
   know is a 404, also that of a bake queued or under way when the server
   stopped: post it again.
-- `GET /api/worlds/{key}/{i}.bin`: piece `i`, gzip as `web/worlds/<id>.bin`,
-  once it is baked, also while the rest is being baked;
-  the browser may keep it a year, as it never changes. Each piece is a
+- `GET /api/worlds/{key}/{file}`: a piece, gzip as `web/worlds/<id>.bin`,
+  once it is baked, also while the rest is being baked. Its file, as the
+  index names it, is `<i>-<hash>.bin`: its number and the first 12 hex of
+  the SHA-256 of its bytes. So it never changes, and the browser may keep
+  it a year; a world baked again has other files. Each piece is a
   world of its own, all in the frame of the route's first point; its header
   says `piece: {from, to, at, margin}`, `at` the number of its first point
   in the route as posted, where its `own` begins, and `margin` how far round
@@ -709,11 +712,13 @@ offers no app, and what to do instead.
 (the health check of the unit and of compose, which run `waaier
 -healthcheck`); `GET /api/config` says what the app may use: `photos`,
 `mapillary` (the token, when photos are on), `google`, `stun`, `ios`,
-`version`, `riders`, `watchers`, `open`, `games`, `tiles` and `worlds`;
+`version` (the build's: an app open out of a ride and a room loads again
+when it changes, on coming back on the screen and every ten minutes),
+`riders`, `watchers`, `open`, `games`, `tiles` and `worlds`;
 `GET /api/open`, the open rides; `POST /api/solo`, a ride alone for the
 game log; `GET /api/tiles/{z}/{x}/{y}.png`; the
 worlds of riders' own routes, `POST /api/worlds`, `GET /api/worlds/{key}`
-and `GET /api/worlds/{key}/{i}.bin`, and for their bake alone
+and `GET /api/worlds/{key}/{file}`, and for their bake alone
 `GET /api/overture/plan` and `GET /api/dem/{z}/{x}/{y}.png`.
 Strava's under `/api/strava/`: `GET start`, `GET back`, `POST claim`,
 `POST refresh`, `POST upload`, `GET upload/{id}`, `PUT virtual/{id}`;

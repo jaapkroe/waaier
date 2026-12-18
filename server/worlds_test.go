@@ -234,22 +234,22 @@ func TestWorldPiecesWhileBaking(t *testing.T) {
 	w.routes(mux)
 	key := strings.Repeat("ab", 32)
 	w.jobs[key] = &bakeJob{key: key, state: "baking", piece: 2, pieces: 2,
-		index: []worldPiece{{From: 0, To: 4900, At: 0, File: "0.bin"}, {From: 4900, To: 9800, At: 140}}}
+		index: []worldPiece{{From: 0, To: 4900, At: 0, File: "0-0123456789ab.bin"}, {From: 4900, To: 9800, At: 140}}}
 	os.MkdirAll(filepath.Join(w.dir, key+".part"), 0o755)
-	os.WriteFile(filepath.Join(w.dir, key+".part", "0.bin"), []byte("piece 0"), 0o644)
-	os.WriteFile(filepath.Join(w.dir, key+".part", "1.bin"), []byte("half"), 0o644)
+	os.WriteFile(filepath.Join(w.dir, key+".part", "0-0123456789ab.bin"), []byte("piece 0"), 0o644)
+	os.WriteFile(filepath.Join(w.dir, key+".part", "1-0123456789ab.bin"), []byte("half"), 0o644)
 	get := func(path string) (int, string) {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/worlds/"+key+path, nil))
 		return rec.Code, rec.Body.String()
 	}
-	if _, s := get(""); !strings.Contains(s, `"index":[{"from":0,"to":4900,"at":0,"file":"0.bin"},{"from":4900,"to":9800,"at":140}]`) {
+	if _, s := get(""); !strings.Contains(s, `"index":[{"from":0,"to":4900,"at":0,"file":"0-0123456789ab.bin"},{"from":4900,"to":9800,"at":140}]`) {
 		t.Errorf("status: %s", s)
 	}
-	if code, b := get("/0.bin"); code != 200 || b != "piece 0" {
+	if code, b := get("/0-0123456789ab.bin"); code != 200 || b != "piece 0" {
 		t.Errorf("piece 0 while baking: %d %q", code, b)
 	}
-	if code, _ := get("/1.bin"); code != http.StatusNotFound {
+	if code, _ := get("/1-0123456789ab.bin"); code != http.StatusNotFound {
 		t.Errorf("piece 1, not baked yet: %d", code)
 	}
 }
@@ -264,7 +264,7 @@ func TestWorldOldVersion(t *testing.T) {
 	key := strings.Repeat("cd", 32)
 	os.MkdirAll(filepath.Join(w.dir, key), 0o755)
 	get := func(v int) int {
-		os.WriteFile(filepath.Join(w.dir, key, "index.json"), fmt.Appendf(nil, `{"v":%d,"pieces":[{"from":0,"to":4900,"at":0,"file":"0.bin"}]}`, v), 0o644)
+		os.WriteFile(filepath.Join(w.dir, key, "index.json"), fmt.Appendf(nil, `{"v":%d,"pieces":[{"from":0,"to":4900,"at":0,"file":"0-0123456789ab.bin"}]}`, v), 0o644)
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/worlds/"+key, nil))
 		return rec.Code
@@ -274,5 +274,32 @@ func TestWorldOldVersion(t *testing.T) {
 	}
 	if code := get(worldV); code != http.StatusOK {
 		t.Errorf("a world of version %d: %d", worldV, code)
+	}
+}
+
+// A bake's progress: the pieces it will bake, then each once written by
+// the name of its bytes, which the server serves while the rest is baked;
+// a name of no piece's form is no file. Done once it says so.
+func TestWorldBakeHeard(t *testing.T) {
+	w := &worlds{jobs: map[string]*bakeJob{}}
+	j := &bakeJob{key: strings.Repeat("ef", 32), state: "baking"}
+	for _, c := range []struct {
+		line string
+		done bool
+	}{
+		{`{"plan":[{"from":0,"to":4900,"at":0},{"from":4900,"to":9800,"at":140}]}`, false},
+		{`{"piece":1,"pieces":2,"stage":"land"}`, false},
+		{`{"made":0,"file":"0-0123456789ab.bin"}`, false},
+		{`{"made":1,"file":"../1-0123456789ab.bin"}`, false},
+		{`{"made":1,"file":"1.bin"}`, false},
+		{`not a line of JSON`, false},
+		{`{"done":true,"pieces":2}`, true},
+	} {
+		if got := w.heard(j, []byte(c.line)); got != c.done {
+			t.Errorf("%s: done %v", c.line, got)
+		}
+	}
+	if j.piece != 1 || j.pieces != 2 || j.index[0].File != "0-0123456789ab.bin" || j.index[1].File != "" {
+		t.Errorf("piece %d of %d, index %+v", j.piece, j.pieces, j.index)
 	}
 }
