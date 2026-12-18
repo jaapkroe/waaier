@@ -51,7 +51,9 @@ const endurainHere = (route, req) => {
 const tiles = await tileHost();
 const games = mkdtempSync(join(tmpdir(), 'waaier-games-'));
 const stop = await serve({ TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' }, ['-games', games]);
-const logged = () => readdirSync(games).flatMap(f => readFileSync(join(games, f), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)));
+// The records of rides: the server's own, of its start, aside.
+const logged = () => readdirSync(games).flatMap(f => readFileSync(join(games, f), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)))
+  .filter(r => r.t !== 'start');
 const b = await launch();
 try {
   const r = await rider(b, 'Jaap', { ftp: 250, map: 300 });
