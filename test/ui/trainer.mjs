@@ -442,12 +442,11 @@ try {
   await underMeter(k.page);
   assert.equal(await k.page.evaluate(() => document.querySelector('.ride').classList.contains('alone')), true);
   assert.deepEqual(k.errors, []);
-  await k.ctx.close();
   console.log('ok  alone to a finish with the meter: the race box under it, on a phone with a notch too');
   // The drawn road on the Oosterscheldekering: water each side on the
   // barrier, the land of Neeltje Jans between; on the way back from the end
   // as well.
-  const by = await g.page.evaluate(async () => {
+  const by = await k.page.evaluate(async () => {
     const [{ World }, { unpack }, { app }] = await Promise.all([import('/js/view/world.js'), import('/js/engine/route.js'), import('/js/main.js')]);
     const route = unpack(await (await fetch('/roads/zeeland.json')).json());
     const c = document.body.appendChild(document.createElement('canvas'));
@@ -463,6 +462,7 @@ try {
     return out;
   });
   assert.deepEqual(by, ['water', 'land', 'water', 'water', 'land']);
+  await k.ctx.close();
   console.log('ok  the drawn road on the Oosterscheldekering: water each side on the barrier, land between, there and back');
   // An iPhone without Bluetooth: Safari, Chrome there and the web app on
   // the home screen point to the app, with the way there step by step; the
