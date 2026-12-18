@@ -1,9 +1,9 @@
 SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 UNITS := $(HOME)/.config/containers/systemd
-# For make worlds: Python with pyarrow, shapely, numpy and pillow
-# (routes/README.md), and the routes to bake, all of web/routes.json unless given.
-PY ?= python3
+# For make worlds: the routes to bake, all of web/routes.json unless given,
+# and where the bake keeps what it fetched (routes/README.md).
 IDS ?= $(shell node -p "require('./web/routes.json').map(r => r.id).join(' ')")
+ROUTES_DATA ?= $(CURDIR)/routes/data
 
 help: ## this list
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*## /\t/'
@@ -26,8 +26,13 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/sky.mjs
 	node test/ui/audit.mjs
 
+# Baked in a container with Python and the bake's packages (routes/Containerfile),
+# the checkout mounted.
 worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 45 minutes (IDS="alpe ballon" for some)
-	for id in $(IDS); do $(PY) routes/bake.py $$id && $(PY) routes/pack.py $$id || exit 1; done
+	podman build -q -t localhost/waaier-bake - < routes/Containerfile
+	mkdir -p $(ROUTES_DATA)
+	podman run --rm -v $(CURDIR):/src:z -v $(ROUTES_DATA):/data:z -e ROUTES_DATA=/data -w /src localhost/waaier-bake \
+	  sh -c 'for id in $(IDS); do python routes/bake.py $$id && python routes/pack.py $$id || exit 1; done'
 
 ios: ## the iPhone app's Xcode project, on a Mac with XcodeGen (docs/ios.md)
 	cd ios && APP_BUILD=$${APP_BUILD:-1} xcodegen

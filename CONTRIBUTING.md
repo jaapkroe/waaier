@@ -20,7 +20,8 @@ repository's Security tab, not in a public issue.
 
 ## Run and test
 
-Go (the version in `go.mod` or newer) and Node 22 or newer.
+Go (the version in `go.mod` or newer) and Node 22 or newer; podman for
+`make worlds`.
 
     make dev     # the app from source on http://localhost:8111
     make test    # go vet, the Go tests and the unit tests; a minute or so

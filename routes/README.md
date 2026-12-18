@@ -11,6 +11,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 | `bake.py` | what lies round a route, from Overture Maps, ESA WorldCover and Terrarium heights → `data/<id>/` |
 | `bake_test.py` | its tests: what lies near a route, building parts, roofs |
 | `pack.py` | `data/<id>/` → `web/worlds/<id>.bin`, the world the app loads ([the format](../docs/world3d.md)) |
+| `Containerfile` | Python with the packages of `bake.py` and `pack.py`, pinned, for `make worlds` |
 | `bake.mjs` | `bake.py` and `pack.py` in one, in JavaScript: how the server bakes a rider's own route, in pieces (below) |
 
 ## Making a route and its world
@@ -19,15 +20,16 @@ The app's own routes, and the tools that make them and their 3D worlds.
     /tmp/v/bin/python routes/route.py ballon   # → routes/ballon.gpx, for a route over Overture's roads
     node routes/routes.mjs                     # → web/routes.json, web/roads/<id>.json
     /tmp/v/bin/python routes/bake_test.py      # bake.py's geometry (not in make test: it needs these packages)
-    /tmp/v/bin/python routes/bake.py ballon    # → data/ballon/, a minute or two (mountains longer)
-    /tmp/v/bin/python routes/pack.py ballon    # → web/worlds/ballon.bin
+    make worlds IDS=ballon                     # bake.py and pack.py in a container → data/ballon/, web/worlds/ballon.bin
     node routes/routes.mjs                     # again: the water and the road's surface come from the world
 
 The worlds are not in git (`.gitignore`): a checkout has none until they are
 made. `make worlds` makes them all, `bake.py` then `pack.py` for each route
-of `web/routes.json`, with `PY=/tmp/v/bin/python`; `IDS="alpe ballon"` for
-some. Once the map's data is at hand (`ROUTES_DATA`), a world takes a minute
-or so, all of them some 45 minutes. A test of a world not made skips it and
+of `web/routes.json`, in a podman container with Python and their packages
+(`Containerfile`; the checkout is mounted, so a change to the bake needs no
+new image); `IDS="alpe ballon"` for some. Once the map's data is at hand
+(`ROUTES_DATA`), a world takes a minute or so (mountains longer), all of
+them some 45 minutes. A test of a world not made skips it and
 says so; `routes.mjs` without a world keeps the water and surface its
 `roads/<id>.json` has; `make image` stops without any.
 
