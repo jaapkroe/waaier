@@ -1,6 +1,7 @@
 # The server's image (Containerfile) on ghcr.io/<owner>/waaier: for a tag
 # v1.2.0 as 1.2.0 and latest, and by hand as the branch it runs on. Never on
 # an ordinary push. The run's own token may write the package, nothing else.
+# Without the 3D worlds of our routes, which are not in git (make worlds).
 name: image
 on:
   workflow_dispatch:

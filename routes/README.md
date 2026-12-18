@@ -23,6 +23,14 @@ The app's own routes, and the tools that make them and their 3D worlds.
     /tmp/v/bin/python routes/pack.py ballon    # → web/worlds/ballon.bin
     node routes/routes.mjs                     # again: the water and the road's surface come from the world
 
+The worlds are not in git (`.gitignore`): a checkout has none until they are
+made. `make worlds` makes them all, `bake.py` then `pack.py` for each route
+of `web/routes.json`, with `PY=/tmp/v/bin/python`; `IDS="alpe ballon"` for
+some. Once the map's data is at hand (`ROUTES_DATA`), a world takes a minute
+or so, all of them some 45 minutes. A test of a world not made skips it and
+says so; `routes.mjs` without a world keeps the water and surface its
+`roads/<id>.json` has; `make image` stops without any.
+
 `web/routes.json` is light, what the route choice shows of each route: its
 name, hint, country, length, climbing, steepest 100 m, credit, its
 heights at 61 points for the small profile and its road from above as a

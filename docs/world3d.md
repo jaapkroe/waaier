@@ -104,7 +104,7 @@ triangles on the GPU, and each frame only says where the camera is.
 
     route.py  Overture's roads → routes/<id>.gpx, for a route over them
     bake.py   OpenStreetMap (Overture), ESA WorldCover, Terrarium heights → data/<id>/
-    pack.py   data/<id>/ → web/worlds/<id>.bin (0.8 MB for the Alpe)
+    pack.py   data/<id>/ → web/worlds/<id>.bin (0.8 MB for the Alpe), not in git: make worlds
     bake.mjs  bake.py and pack.py in one, in JavaScript: the server's bake of a rider's own route (below)
 
 All are in `routes/` ([how](../routes/README.md)).

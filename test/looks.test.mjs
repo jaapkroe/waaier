@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { LANDS, REGIONS, country, region } from '../web/js/engine/looks.js';
 import { CLASSES } from '../web/js/engine/scenery.js';
 import { form } from '../web/js/engine/things.js';
 
 const ROUTES = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
-// A packed world's header (pack.py): its region (style) and country (land).
+// A packed world's header (pack.py): its region (style) and country (land);
+// null where it is not made (make worlds; not in git).
 const head = id => {
+  if (!existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url))) return null;
   const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
   return JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + b.readUInt32LE(0))));
 };
@@ -44,9 +46,10 @@ const LAND = {
 // code that reads it takes, and none is there that no code reads.
 test('every route has its region and country in the tables, and every field is one the code reads, valid', () => {
   for (const r of ROUTES) {
-    const h = head(r.id);
-    assert.ok(REGIONS[h.style], `${r.id}: region ${h.style}`);
     assert.ok(LANDS[r.land], `${r.id}: country ${r.land}`);
+    const h = head(r.id);
+    if (!h) continue;
+    assert.ok(REGIONS[h.style], `${r.id}: region ${h.style}`);
     assert.equal(h.land, r.land, `${r.id}: the world's country`);
   }
   for (const [name, R] of Object.entries(REGIONS)) {

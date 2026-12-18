@@ -20,7 +20,8 @@ for (const [k, share] of STAGES) SPANS[k] = [c, (c += share * (UPLOAD - BUILD))]
 async function download(url) {
   tell('fetch', 0, FETCH);
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  // A server without the worlds of our routes (make worlds) has none.
+  if (!res.ok) throw new Error(res.status === 404 ? 'no world' : `${url}: ${res.status}`);
   const size = +res.headers.get('content-length') || 0;
   if (!size || !res.body) return res.arrayBuffer();
   const parts = [], reader = res.body.getReader();

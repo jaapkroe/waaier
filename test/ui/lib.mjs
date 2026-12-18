@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -72,6 +72,11 @@ function mapTile(tx, ty) {
   head.set([8, 2, 0, 0, 0], 8); // 8 bits, RGB
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
+
+// The worlds of our routes are made by make worlds, not kept in git: a check
+// of one not made is skipped, and says so.
+export const world = id => existsSync(join('web', 'worlds', `${id}.bin`));
+export const skip = (id, what) => console.log(`skip  ${what}: no world of ${id} here (make worlds)`);
 
 export const launch = () => chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
 

@@ -38,12 +38,16 @@ function pack(head, rows, classes) {
 
 // Every route with a world of its own (web/worlds/<id>.bin), as the app loads it.
 const ROUTES = ROADS;
-const IDS = ROUTES.map(r => r.id).filter(id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
+// The worlds are made by make worlds, not kept in git: a test of one not
+// made is skipped, and said so.
+const has = id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url));
+const need = (...ids) => (ids.every(has) ? {} : { skip: `no world of ${ids.filter(id => !has(id)).join(', ')}: make worlds` });
+const IDS = ROUTES.map(r => r.id).filter(has);
 const load = id => {
   const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
   return { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: R.unpack(ROUTES.find(r => r.id === id)) };
 };
-const alpe = load('alpe');
+const alpe = has('alpe') ? load('alpe') : null;
 let built = null;
 const alpeBuilt = () => (built ||= S.build(alpe.world, alpe.route));
 
@@ -175,7 +179,7 @@ function noHouseOn(s, w, id, by = 3.5) {
   assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 50), `${id}: ${JSON.stringify(s.stats.houses)}`);
 }
 
-test('the Alpe world: under its route, in blocks, cut to the road, no house on it', () => {
+test('the Alpe world: under its route, in blocks, cut to the road, no house on it', need('alpe'), () => {
   const s = alpeBuilt();
   assert.equal(alpe.world.style, 'alps');
   liesUnder(alpe, 'alpe');
@@ -226,7 +230,7 @@ const TOWNS = {
   mosel: ['Zeltingen-Rachtig'], bled: ['Mlino'],
 };
 
-test('three levels of detail: low draws nothing small, high more than normal', () => {
+test('three levels of detail: low draws nothing small, high more than normal', need('cauberg'), () => {
   const w = load('cauberg'), tris = s => s.runs.deco.reduce((t, v, i) => t + (i % 3 === 2 ? v / 3 : 0), 0);
   const [low, normal, high] = [0, 1, 2].map(detail => S.build(w.world, w.route, { detail }));
   assert.deepEqual([low.detail, normal.detail, high.detail], [0, 1, 2]);
@@ -240,7 +244,7 @@ test('three levels of detail: low draws nothing small, high more than normal', (
   assert.ok(Object.values(normal.trees).filter(a => a.length).length >= 4, Object.keys(normal.trees).join());
 });
 
-test('the build tells each of its stages as it begins, in order; their shares make the whole', () => {
+test('the build tells each of its stages as it begins, in order; their shares make the whole', need('posbank'), () => {
   const w = load('posbank'), told = [];
   S.build(w.world, w.route, { detail: 0, step: k => told.push(k) });
   assert.deepEqual(told, S.STAGES.map(([k]) => k));
@@ -283,7 +287,7 @@ test('a straight road is drawn straight, whatever the rounding of its points', (
   near((p.x - cx) * u[0] + (p.y - cy) * u[1], 0, 0.6, 'along the second leg');
 });
 
-test('the Waalbrug is straight, and its roadway lies beside the cycle path', () => {
+test('the Waalbrug is straight, and its roadway lies beside the cycle path', need('nijmegen'), () => {
   const nij = load('nijmegen'), place = S.placer(nij.route, nij.world.lat0, nij.world.lon0);
   const a = place(1760), b = place(2040), L = Math.hypot(b.x - a.x, b.y - a.y);
   let off = 0;
@@ -294,7 +298,7 @@ test('the Waalbrug is straight, and its roadway lies beside the cycle path', () 
   assert.ok(s.stats.bridges.shared > 900, JSON.stringify(s.stats.bridges));
 });
 
-test('a bridge is a deck on piers over the land, not a dike; an arch over the Waal', () => {
+test('a bridge is a deck on piers over the land, not a dike; an arch over the Waal', need('nijmegen'), () => {
   const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
   const g = new S.Grid(s.ground, s.ground.data);
   assert.equal(s.stats.bridges.arches, 2, `the Waalbrug and De Oversteek: ${JSON.stringify(s.stats.bridges)}`);
@@ -310,7 +314,7 @@ test('a bridge is a deck on piers over the land, not a dike; an arch over the Wa
   }
 });
 
-test('a bridge has its parapets and a deck as wide as both roads in a hilly style too: the Golden Gate', () => {
+test('a bridge has its parapets and a deck as wide as both roads in a hilly style too: the Golden Gate', need('hawkhill'), () => {
   // Hawk Hill is of a dry hilly style, with the mountain's walls and rails
   // off a bridge. On the Golden Gate the bikes' path and the cars' roadway
   // beside it share one deck, from parapet to parapet, with no gap down to
@@ -342,7 +346,7 @@ test('a bridge has its parapets and a deck as wide as both roads in a hilly styl
   }
 });
 
-test('the towers of the Golden Gate stand as the map has their parts, 225 m up in orange, the path past their legs and under their beams', () => {
+test('the towers of the Golden Gate stand as the map has their parts, 225 m up in orange, the path past their legs and under their beams', need('hawkhill'), () => {
   // The map has each tower as some 22 parts, from the water to 225 m, in
   // International Orange; the path on the bridge runs round a leg of each,
   // within a metre of it. Drawn, each tower reaches its height in its
@@ -396,7 +400,7 @@ test('the towers of the Golden Gate stand as the map has their parts, 225 m up i
   assert.equal(s.stats.parts.deck, 6, 'the deck at each tower: a slab between the legs and one round each leg');
 });
 
-test('the signs of a climb stand on its verge, not on the wall beyond it', () => {
+test('the signs of a climb stand on its verge, not on the wall beyond it', need('alpe'), () => {
   for (const id of ['alpe', 'ballon']) {
     const w = id === 'alpe' ? alpe : load(id), s = id === 'alpe' ? alpeBuilt() : S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0);
     const line = [];
@@ -415,7 +419,7 @@ test('the signs of a climb stand on its verge, not on the wall beyond it', () =>
 // toward the middle. The town signs stand on the left; the km posts too,
 // but where the land falls away on one side only a post stands on the
 // other, as before. A hairpin's board stays where it is seen.
-test('where the country drives on the left, the riders keep left and their signs stand there', () => {
+test('where the country drives on the left, the riders keep left and their signs stand there', need('alpe'), () => {
   assert.ok(keepsLeft('JP') && keepsLeft('ZA') && !keepsLeft('FR') && !keepsLeft(''));
   // A country as France, but keeping left: all else as it was.
   LANDS.XL = { ...LANDS.FR, left: true };
@@ -468,7 +472,7 @@ test('where the country drives on the left, the riders keep left and their signs
 // every country: on Hawk Hill, whose route is 2.9 km of cycle path and
 // lanes without lines, the US's double yellow is only on the 30 m of road
 // the map gives no class (12 triangles), not on the path.
-test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', () => {
+test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', need('alpe', 'hawkhill', 'kitzhorn'), () => {
   const colours = (s, kind) => {
     const out = new Map();
     for (const [, n] of triangles(s, kind)) { const c = [0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join(); out.set(c, (out.get(c) || 0) + 1); }
@@ -503,7 +507,7 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
 // A zebra across the Alpe's road at 2990 m and 5005 m, in the US (two
 // solid yellow lines) and in France (white dashes, one starting at each):
 // the line down the middle stops 2.5 m before it and goes on 2.5 m after.
-test('the line down the middle stops at a zebra', () => {
+test('the line down the middle stops at a zebra', need('alpe'), () => {
   const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), at = [2990, 5005].map(d => place(d));
   const points = [...(alpe.world.points || []), ...at.map(p => ['crossing', p.x, p.y])];
   const sun = Math.min(1, S.light(0, 0, 1)), rgb = (c, k = 1) => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k)).join();
@@ -525,7 +529,7 @@ test('the line down the middle stops at a zebra', () => {
   }
 });
 
-test('a street that leaves ours is one piece with it: round kerbs, no verge across its mouth, teeth where it gives way', () => {
+test('a street that leaves ours is one piece with it: round kerbs, no verge across its mouth, teeth where it gives way', need('alpe'), () => {
   // Ours a secondary road, straight at 600 m with nothing near; the map's
   // roads only a residential street to the left, or a primary across.
   const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), D = 600;
@@ -642,11 +646,11 @@ test('the Oosterscheldekering and the bridges of Nijmegen on piers in the drawn 
   assert.deepEqual(R.unpack({ ...ROUTES[0], water: undefined }).water, []);
 });
 
-test('every route has a world', () => {
+test('every route has a world', IDS.length ? {} : { skip: 'no worlds: make worlds' }, () => {
   assert.deepEqual(IDS, ROUTES.map(r => r.id));
 });
 
-test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off, the sea at 0 m is water', () => {
+test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off, the sea at 0 m is water', need('chapman'), () => {
   // Below 0 m the tiles give the floor of the sea and errors of their own:
   // pack.py lifts both to 0 m (routes/README.md), near the road and far.
   // Away from the road it keeps the heights in steps from 1 m below the
@@ -719,7 +723,7 @@ test('the surface of the road: stretches of a kind, from the map at each point',
   assert.equal(ROUTES.find(r => r.id === 'alpe').surface, undefined);
 });
 
-test('the 3D road looks like its surface: the clinkers of Nijmegen, without lines', () => {
+test('the 3D road looks like its surface: the clinkers of Nijmegen, without lines', need('nijmegen'), () => {
   const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
   // The colours of the triangles of a kind right under a point of the route.
   const under = (d, kind = 'road') => {
@@ -752,7 +756,7 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
   for (const d of [1500, 1900]) assert.ok(under(d).size && !under(d).has(clinker), `asphalt at ${d} m`);
 });
 
-test('in a hairpin the road above shows a bank, never its underside', () => {
+test('in a hairpin the road above shows a bank, never its underside', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const kinds = [...triangles(s, 'near'), ...triangles(s, 'road')];
   // From the camera 50 m before each hairpin, to points just under the
@@ -782,7 +786,7 @@ test('in a hairpin the road above shows a bank, never its underside', () => {
   }
 });
 
-test('trees stand off the road; the climb has its 21 hairpins and a post every kilometre', () => {
+test('trees stand off the road; the climb has its 21 hairpins and a post every kilometre', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const road = [];
   for (let d = 0; d < alpe.route.total; d += 2) road.push(place(d));
@@ -800,7 +804,7 @@ test('trees stand off the road; the climb has its 21 hairpins and a post every k
   near(s.lane, 1.3, 0.01, 'the riders keep right on a road 6.4 m wide');
 });
 
-test('the camera rides behind me and looks ahead along the road, up a climb', () => {
+test('the camera rides behind me and looks ahead along the road, up a climb', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const d = 3000;
   let cam = null;
@@ -849,7 +853,7 @@ test('the camera rides behind me and looks ahead along the road, up a climb', ()
   assert.ok(Math.abs(next.yaw - cam.yaw) > 1, 'not at once');
 });
 
-test('the wide view goes back over my group and who comes up behind, and higher', () => {
+test('the wide view goes back over my group and who comes up behind, and higher', need('alpe'), () => {
   const { max, spare } = S.WIDE;
   assert.equal(S.wideBack(500, []), spare, 'alone: a little back');
   assert.equal(S.wideBack(500, [520, 495, 487, 478]), 500 - 478 + spare, 'the last of my group');
@@ -894,7 +898,7 @@ function wideAt(place, d, rel = [5, -8, -15, -25, -40], fr = { x: 0, y: 0, w: 39
   return { cam, seen, whole, tall: q ? 1.85 * q[3] : 0 };
 }
 
-test('the wide view looks at the middle of my group: round a hairpin, and past the end of a road ridden back', () => {
+test('the wide view looks at the middle of my group: round a hairpin, and past the end of a road ridden back', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   // On a straight: all of us, and I am big enough to find.
   const straight = wideAt(place, 3000);
@@ -994,7 +998,7 @@ test('the seasons: fresh in spring, turning in autumn, bare in winter; less of i
   assert.ok(forest(S.seasonColours('winter', 45, true))[1] > forest(winter)[1], 'the green of a fir wood');
 });
 
-test('a world in the season and weather of the ride: bare trees, snow up high, a darker road in the rain', () => {
+test('a world in the season and weather of the ride: bare trees, snow up high, a darker road in the rain', need('ballon'), () => {
   const w = load('ballon');
   const mean = (s, kind, pick = () => true) => {
     const sum = [0, 0, 0];
@@ -1026,7 +1030,7 @@ test('a world in the season and weather of the ride: bare trees, snow up high, a
 // "A world in pieces"): each draws what lies nearest its own stretch, so
 // together they draw every tree and sign once, and the ground once but for
 // the squares on the line between them, which both draw (no gap).
-test('a world in pieces: each draws its own stretch, together the whole once', () => {
+test('a world in pieces: each draws its own stretch, together the whole once', need('kwaremont'), () => {
   const w = load('kwaremont'), whole = S.build(w.world, w.route), half = w.route.total / 2;
   const [a, b] = [[0, half], [half, w.route.total]].map(span => S.build(w.world, w.route, { span }));
   assert.equal(a.stats.trees + b.stats.trees, whole.stats.trees, 'every tree once');
@@ -1078,7 +1082,7 @@ test('a world in pieces: a road ridden again is the first time\'s, and held ther
   assert.deepEqual(S.heldAt(pieces.map((p, k) => ({ from: k * 1000, to: (k + 1) * 1000 })), line, 2500, once), { at: 2, own: 2, want: [2, 3, 1] });
 });
 
-test('a route whose heights lie 40 m under the map: the water moves with the land round it, no pond stands up out of it', () => {
+test('a route whose heights lie 40 m under the map: the water moves with the land round it, no pond stands up out of it', need('zevenheuvelen'), () => {
   // A GPX of other heights than the map's (or none, ridden flat): the land
   // near the road goes down to it, and its ponds with it, else each stands
   // up as a pillar of one cell (seen at Nijmegen's Zevenheuvelenweg).

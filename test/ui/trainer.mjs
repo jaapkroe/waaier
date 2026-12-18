@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { URL, demo, launch, peek, rider, serve, sleep } from './lib.mjs';
+import { URL, demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
 
 const fake = kind => {
   const long = n => (typeof n === 'number' ? `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb` : n);
@@ -344,93 +344,96 @@ try {
   await solo.getByRole('button', { name: 'Start', exact: true }).waitFor({ timeout: 3000 });
   assert.deepEqual(e.errors, []);
   console.log('ok  ride alone: Start shows once the demo trainer is on, without going back');
-  // The 3D world on the Alpe, on by default: built meanwhile, then drawn; the
-  // meter, switched on in the settings on the way, says what it costs; 2D
-  // there too, and street view, and back. Photos asked for in street view alone.
-  const f = await rider(b, 'Jaap', { ftp: 260, street: 'open' });
-  const photos = () => f.outside.filter(u => /panoramax|mapillary/.test(u)).length;
-  await f.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
-  await f.page.reload();
-  await f.page.getByRole('button', { name: /^Alleen rijden/ }).click();
-  await f.page.getByRole('dialog', { name: 'Alleen rijden' }).getByRole('button', { name: 'Trainer verbinden' }).click();
-  await f.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: 4000 });
-  await f.page.keyboard.press('Escape');
-  await f.page.getByRole('button', { name: 'Start', exact: true }).click();
-  const settings = f.page.getByRole('button', { name: 'Instellingen', exact: true });
-  await settings.click();
-  assert.equal(await f.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
-  await f.page.getByRole('switch', { name: /^Resourcemeter/ }).click();
-  await f.page.keyboard.press('Escape');
-  await f.page.waitForSelector('canvas.world3d:not([hidden])', { timeout: 20000 });
-  await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
-  assert.equal(await f.page.evaluate(() => document.querySelector('.ride').classList.contains('photos')), false, 'no photos meanwhile');
-  assert.equal(photos(), 0, 'none asked for while the 3D world was built or shown');
-  await settings.click();
-  await f.page.getByRole('radio', { name: '2D' }).click();
-  await f.page.keyboard.press('Escape');
-  await f.page.waitForFunction(() => !document.querySelector('canvas.world3d') && /^2D/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
-  await sleep(1500);
-  assert.equal(photos(), 0, 'none in 2D');
-  await settings.click();
-  await f.page.getByRole('radio', { name: 'Straatbeeld' }).click();
-  // The first time, what it sends where: none asked for until it is on.
-  await sleep(1500);
-  assert.equal(photos(), 0, 'none before it is switched on');
-  await f.page.getByRole('dialog', { name: 'Straatbeeld' }).getByRole('button', { name: 'Zet het aan' }).click();
-  await f.page.keyboard.press('Escape');
-  for (const t0 = Date.now(); !photos() && Date.now() - t0 < 5000;) await sleep(100);
-  assert.ok(photos() > 0, 'in street view the photos are asked for');
-  await settings.click();
-  await f.page.getByRole('radio', { name: '3D' }).click();
-  await f.page.keyboard.press('Escape');
-  const asked = photos(), t3d = Date.now();
-  await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 20000 });
-  // The photos asked for in street view failed here; a street left open asks again
-  // within 5 s (after 5, 10 and 15 s), so that long is waited for.
-  await sleep(Math.max(1500, t3d + 6000 - Date.now()));
-  assert.equal(photos(), asked, 'none asked for in 3D again');
-  assert.deepEqual(f.errors, []);
-  console.log('ok  the 3D world on the Alpe: on by default, built, drawn; the meter on in the settings says 3D; 2D there, street view with its photos, and back without them');
-  // Before the ride, in the settings: the world, its detail and the meter.
-  // On a phone with a rider along, the meter says all it measures.
-  const g = await rider(b, 'Jaap', { ftp: 260 });
-  await g.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
-  await g.page.reload();
-  await g.page.getByRole('button', { name: /^Jaap/ }).click();
-  assert.equal(await g.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
-  assert.equal(await g.page.getByRole('radio', { name: 'Normaal' }).getAttribute('aria-checked'), 'true', 'normal detail by default');
-  await g.page.getByRole('radio', { name: '2D' }).click();
-  await g.page.getByRole('radio', { name: 'Hoog' }).waitFor({ state: 'detached', timeout: 2000 });
-  await g.page.getByRole('radio', { name: '3D' }).click();
-  await g.page.getByRole('radio', { name: 'Hoog' }).click();
-  await g.page.getByRole('switch', { name: /^Resourcemeter/ }).click();
-  await g.page.keyboard.press('Escape');
-  await demo(g.page);
-  await g.page.getByRole('button', { name: /^Alleen rijden/ }).click();
-  await g.page.getByRole('button', { name: 'Start', exact: true }).click();
-  await g.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 25000 });
-  const lines = await g.page.$$eval('.meter span', s => s.filter(e => e.offsetHeight).map(e => e.textContent));
-  assert.equal(lines.length, 3, lines.join(' | '));
-  assert.match(lines[2], /k △ .* hoog · bouw/);
-  // What each figure is: the time from frame to frame, the page's own share.
-  assert.match(lines[0], /^3D · \d+ fps · per beeld \d+ ms$/);
-  assert.match(lines[1], /^JS \d+,\d ms · max \d+,\d · \d+% van de tijd/);
-  assert.match(lines[2], /· ×(0,5|0,75|1)( auto)? ·/, 'a screen of 1 pixel a CSS pixel: 1 at most');
-  // The race box, the rider along ahead or behind, under the meter; on a
-  // phone with a notch (the top inset) too.
-  await underMeter(g.page);
-  // Coarser than 1 on a tap, round from the sharpest; not coarser by itself
-  // than the coarsest.
-  const sharp = async x => {
-    await g.page.locator('.meter').click();
-    await g.page.waitForFunction(x => document.querySelector('.meter span:nth-child(3)')?.textContent.includes(`· ×${x} ·`), x, { timeout: 5000 });
-  };
-  await g.page.evaluate(() => localStorage.setItem('waaier.scale3d', '1'));
-  await sharp('0,5');
-  await sharp('0,75');
-  assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.scale3d')), '0.75');
-  assert.deepEqual(g.errors, []);
-  console.log('ok  the world, its detail and the meter chosen before the ride; the meter says all it measures, the race box under it, and a tap goes coarser than 1');
+  if (!world('alpe')) skip('alpe', 'the 3D world on the Alpe, its detail and the meter');
+  else {
+    // The 3D world on the Alpe, on by default: built meanwhile, then drawn; the
+    // meter, switched on in the settings on the way, says what it costs; 2D
+    // there too, and street view, and back. Photos asked for in street view alone.
+    const f = await rider(b, 'Jaap', { ftp: 260, street: 'open' });
+    const photos = () => f.outside.filter(u => /panoramax|mapillary/.test(u)).length;
+    await f.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
+    await f.page.reload();
+    await f.page.getByRole('button', { name: /^Alleen rijden/ }).click();
+    await f.page.getByRole('dialog', { name: 'Alleen rijden' }).getByRole('button', { name: 'Trainer verbinden' }).click();
+    await f.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: 4000 });
+    await f.page.keyboard.press('Escape');
+    await f.page.getByRole('button', { name: 'Start', exact: true }).click();
+    const settings = f.page.getByRole('button', { name: 'Instellingen', exact: true });
+    await settings.click();
+    assert.equal(await f.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
+    await f.page.getByRole('switch', { name: /^Resourcemeter/ }).click();
+    await f.page.keyboard.press('Escape');
+    await f.page.waitForSelector('canvas.world3d:not([hidden])', { timeout: 20000 });
+    await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
+    assert.equal(await f.page.evaluate(() => document.querySelector('.ride').classList.contains('photos')), false, 'no photos meanwhile');
+    assert.equal(photos(), 0, 'none asked for while the 3D world was built or shown');
+    await settings.click();
+    await f.page.getByRole('radio', { name: '2D' }).click();
+    await f.page.keyboard.press('Escape');
+    await f.page.waitForFunction(() => !document.querySelector('canvas.world3d') && /^2D/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
+    await sleep(1500);
+    assert.equal(photos(), 0, 'none in 2D');
+    await settings.click();
+    await f.page.getByRole('radio', { name: 'Straatbeeld' }).click();
+    // The first time, what it sends where: none asked for until it is on.
+    await sleep(1500);
+    assert.equal(photos(), 0, 'none before it is switched on');
+    await f.page.getByRole('dialog', { name: 'Straatbeeld' }).getByRole('button', { name: 'Zet het aan' }).click();
+    await f.page.keyboard.press('Escape');
+    for (const t0 = Date.now(); !photos() && Date.now() - t0 < 5000;) await sleep(100);
+    assert.ok(photos() > 0, 'in street view the photos are asked for');
+    await settings.click();
+    await f.page.getByRole('radio', { name: '3D' }).click();
+    await f.page.keyboard.press('Escape');
+    const asked = photos(), t3d = Date.now();
+    await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 20000 });
+    // The photos asked for in street view failed here; a street left open asks again
+    // within 5 s (after 5, 10 and 15 s), so that long is waited for.
+    await sleep(Math.max(1500, t3d + 6000 - Date.now()));
+    assert.equal(photos(), asked, 'none asked for in 3D again');
+    assert.deepEqual(f.errors, []);
+    console.log('ok  the 3D world on the Alpe: on by default, built, drawn; the meter on in the settings says 3D; 2D there, street view with its photos, and back without them');
+    // Before the ride, in the settings: the world, its detail and the meter.
+    // On a phone with a rider along, the meter says all it measures.
+    const g = await rider(b, 'Jaap', { ftp: 260 });
+    await g.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
+    await g.page.reload();
+    await g.page.getByRole('button', { name: /^Jaap/ }).click();
+    assert.equal(await g.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
+    assert.equal(await g.page.getByRole('radio', { name: 'Normaal' }).getAttribute('aria-checked'), 'true', 'normal detail by default');
+    await g.page.getByRole('radio', { name: '2D' }).click();
+    await g.page.getByRole('radio', { name: 'Hoog' }).waitFor({ state: 'detached', timeout: 2000 });
+    await g.page.getByRole('radio', { name: '3D' }).click();
+    await g.page.getByRole('radio', { name: 'Hoog' }).click();
+    await g.page.getByRole('switch', { name: /^Resourcemeter/ }).click();
+    await g.page.keyboard.press('Escape');
+    await demo(g.page);
+    await g.page.getByRole('button', { name: /^Alleen rijden/ }).click();
+    await g.page.getByRole('button', { name: 'Start', exact: true }).click();
+    await g.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 25000 });
+    const lines = await g.page.$$eval('.meter span', s => s.filter(e => e.offsetHeight).map(e => e.textContent));
+    assert.equal(lines.length, 3, lines.join(' | '));
+    assert.match(lines[2], /k △ .* hoog · bouw/);
+    // What each figure is: the time from frame to frame, the page's own share.
+    assert.match(lines[0], /^3D · \d+ fps · per beeld \d+ ms$/);
+    assert.match(lines[1], /^JS \d+,\d ms · max \d+,\d · \d+% van de tijd/);
+    assert.match(lines[2], /· ×(0,5|0,75|1)( auto)? ·/, 'a screen of 1 pixel a CSS pixel: 1 at most');
+    // The race box, the rider along ahead or behind, under the meter; on a
+    // phone with a notch (the top inset) too.
+    await underMeter(g.page);
+    // Coarser than 1 on a tap, round from the sharpest; not coarser by itself
+    // than the coarsest.
+    const sharp = async x => {
+      await g.page.locator('.meter').click();
+      await g.page.waitForFunction(x => document.querySelector('.meter span:nth-child(3)')?.textContent.includes(`· ×${x} ·`), x, { timeout: 5000 });
+    };
+    await g.page.evaluate(() => localStorage.setItem('waaier.scale3d', '1'));
+    await sharp('0,5');
+    await sharp('0,75');
+    assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.scale3d')), '0.75');
+    assert.deepEqual(g.errors, []);
+    console.log('ok  the world, its detail and the meter chosen before the ride; the meter says all it measures, the race box under it, and a tap goes coarser than 1');
+  }
   // Alone, without company, to a finish: the race box under the meter too.
   const k = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false, resources: true, solo: { plan: { mode: 'ride', route: 'alpe', bots: 0, finish: { laps: 1 } }, road: null } } });
   await demo(k.page);

@@ -2,7 +2,7 @@
 // weather) for the whole group, and the picture: 2D, 3D or street view,
 // with a Mapillary token of one's own where the server has none.
 import assert from 'node:assert/strict';
-import { demo, launch, peek, rider, serve, sleep } from './lib.mjs';
+import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
 
 const stop = await serve();
 const b = await launch();
@@ -169,7 +169,8 @@ try {
   // Beyond the photos: the 3D world, once it is built.
   await peek(c.page, app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: 1500, v: 0 }); });
   await until('no photo', () => c.page.evaluate(() => !document.querySelector('.ride').classList.contains('photos')), 10000);
-  await until('the 3D world', () => c.page.evaluate(() => { const w = document.querySelector('canvas.world3d'); return !!w && !w.hidden && getComputedStyle(w).visibility === 'visible'; }), 60000);
+  if (!world('zevenheuvelen')) skip('zevenheuvelen', 'the 3D world beyond the photos');
+  else await until('the 3D world', () => c.page.evaluate(() => { const w = document.querySelector('canvas.world3d'); return !!w && !w.hidden && getComputedStyle(w).visibility === 'visible'; }), 60000);
   console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond');
 
   // A host's kept plan, while its road comes: shown as kept, and a change

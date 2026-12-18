@@ -121,6 +121,12 @@ const out = Object.entries(NAMES).map(([id, m]) => {
     if (w.own?.length !== u.n) console.log(`${id}: the world has the road of another route (${w.own?.length} points, not ${u.n}): bake it again`);
     surface = scenery.surfaces(w, u);
     if (surface.length) console.log(`${id}: ${surface.map(([a, b, k]) => `${a}–${b} m ${k}`).join(', ')}`);
+  } else {
+    // The worlds are not in git (make worlds): without its world, the water
+    // and surface its road has already.
+    const was = new URL(`../web/roads/${id}.json`, import.meta.url);
+    if (existsSync(was)) ({ water, surface } = JSON.parse(readFileSync(was, 'utf8')));
+    console.log(`${id}: no world (make worlds), so its water and surface as roads/${id}.json has them`);
   }
   const road = { ...pack({ ...r, src: m.src || '© OpenStreetMap', water }), surface: surface?.length ? surface : undefined };
   return { id, land: m.land, hint: m.hint, road };

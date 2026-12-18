@@ -173,7 +173,9 @@ export function rideScreen(app) {
     if (world3d && world3d.detail !== detail3d()) { world3d.close(); world3d = null; }
     if (id && !world3d) world3d = new World3D(world, id, s.route, sky);
     if (world3d?.failed) {
-      note(T('De 3D-wereld lukt hier niet; de getekende weg gaat door.', 'The 3D world does not work here; the drawn road goes on.'));
+      note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
+        'This server has no 3D world of this route; the drawn road goes on.')
+        : T('De 3D-wereld lukt hier niet; de getekende weg gaat door.', 'The 3D world does not work here; the drawn road goes on.'));
       console.warn('3D:', world3d.failed);
       broken = true;
       if (picture() === '3d') setPicture('2d');
