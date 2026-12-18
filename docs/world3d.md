@@ -806,7 +806,8 @@ On the Alpe that is 110 000 to 250 000 triangles in about 20 draws; on the
 other routes 50 000 to 300 000, in 8 to 25. Of the
 main thread it takes 0.5–1 ms a frame. While nothing moves, the 3D picture is
 not drawn again.
-Pixels: 1.5 per CSS pixel, or fewer where the screen has fewer.
+Pixels: as many per CSS pixel as the screen has, up to 2 (`SHARP`): at 1.5 on
+a screen of 2 the picture is blurred. A tap on the meter chooses otherwise.
 
 A world is made for a route of `routes.json` by its id (`worldOf` in
 `world3d.js`), and only when the route lies in it.
