@@ -1,11 +1,12 @@
 // The 3D world at fixed spots along every route, against the pictures
 // approved before: what a change to the world changes, also on the routes
-// nobody looked at (docs/world3d.md, "Checking it"). The spots: a few
+// nobody looked at (docs/world3d.md, "Checking it"). The spots: many
 // spread evenly along each route, its first bridge, its first stretch of
 // setts or gravel, its first hairpin, and those of SPOTS. Each is drawn as
 // I see it, alone on the road: the normal detail, a summer's day, 960 × 540,
 // in the browser of the checks, whose software rendering draws the same
-// picture each time on the same machine.
+// picture each time on the same machine. The report shows few of them: the
+// most changed, and some other changed ones at random.
 //
 //   node test/ui/views.mjs [--only alpe,nk2026] [--refs]   draw them; report.html shows what changed
 //   node test/ui/views.mjs --accept [--only alpe,nk2026]   the pictures last drawn become the approved ones
@@ -14,12 +15,13 @@
 // the worlds are: approved/, now/, diff/, refs/ and report.html. A view
 // counts as changed where any of its pixels differs by more than OFF in a
 // colour: the same code draws the same bytes here, and a lamp moved 300 m
-// off is a few dozen pixels. Then it exits with 1, as a test that fails,
+// off is a few dozen pixels. How much it changed is the sum of how far
+// each pixel did, as so many pixels changed from black to white. Then it exits with 1, as a test that fails,
 // until the pictures are approved. Without approved ones every view is new.
 // Another version of the browser may draw other bytes: after an update of
 // Playwright, approve the pictures once more.
 //
-// --refs adds pictures of the real place to the report, in refs/: a street
+// --refs adds pictures of the real place to the views in the report, in refs/: a street
 // photo from Mapillary near the spot looking the same way (MAPILLARY_TOKEN,
 // chosen as street view chooses them), and with GOOGLE_MAPS_KEY Google's 3D
 // map from above, beside the world's wide view from as far back. Google's
@@ -33,7 +35,9 @@ import { SOURCES, choose } from '../../web/js/view/street.js';
 import { URL, launch, serve, skip, world } from './lib.mjs';
 
 const W = 960, H = 540;
-const EVEN = 5;          // spots spread evenly along each route
+const EVEN = 40;         // spots spread evenly along each route
+const MOST = 24;         // the most changed views the report shows
+const RANDOM = 8;        // and so many others, at random (the same each time)
 const APART = 100;       // m: a spot nearer than this to one before it is left out
 const CHANGED = 0;       // of the pixels, more than this: the view changed
 const OFF = 8;           // in a colour (0-255), more than this: the pixel changed
@@ -133,14 +137,16 @@ async function draw({ id, spots, W, H, approved, wide, OFF }) {
       const g = new OffscreenCanvas(W, H).getContext('2d');
       g.drawImage(img, 0, 0);
       const was = g.getImageData(0, 0, W, H).data, diff = g.createImageData(W, H);
-      let n = 0;
+      let n = 0, total = 0;
       for (let i = 0; i < now.length; i += 4) {
-        const off = !same || Math.max(Math.abs(was[i] - now[i]), Math.abs(was[i + 1] - now[i + 1]), Math.abs(was[i + 2] - now[i + 2])) > OFF;
+        const by = same ? Math.max(Math.abs(was[i] - now[i]), Math.abs(was[i + 1] - now[i + 1]), Math.abs(was[i + 2] - now[i + 2])) : 255, off = by > OFF;
         const y = 150 + (now[i] * 0.3 + now[i + 1] * 0.59 + now[i + 2] * 0.11) * 0.35;
         diff.data.set(off ? [255, 0, 160, 255] : [y, y, y, 255], i);
         n += off;
+        if (off) total += by / 255;
       }
       v.changed = n / (W * H);
+      v.total = total;
       if (n) { g.putImageData(diff, 0, 0); v.diff = await png(g.canvas); }
     }
     if (wide) v.wide = await png(shoot(d, wide));
@@ -207,7 +213,11 @@ if (REFS && !key) console.log('skip  Google\'s 3D map: no GOOGLE_MAPS_KEY');
 // The server hands out no token or key of its own: the page has nothing from outside.
 const stop = await serve({ MAPILLARY_TOKEN: '', GOOGLE_MAPS_KEY: '' });
 const b = await launch();
-const all = [], failed = [];
+const all = [], failed = [], roads = {};
+// The views the report shows: the most changed, and others that changed
+// (or are new) at random.
+let most = [], others = [];
+const random = (s => () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32)(1);
 let g = null;
 try {
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
@@ -215,10 +225,10 @@ try {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(URL);
-  if (key) g = await google(b, key);
   for (const { id } of routes) {
     if (!world(id)) { skip(id, 'its views'); continue; }
     const road = JSON.parse(readFileSync(`web/roads/${id}.json`, 'utf8')), route = unpack(road);
+    roads[id] = route;
     const spots = spotsOf(id, road, route);
     const approved = {};
     for (const [d] of spots) {
@@ -226,7 +236,7 @@ try {
       if (existsSync(f)) approved[d] = readFileSync(f).toString('base64');
     }
     const t0 = Date.now();
-    const r = await page.evaluate(draw, { id, spots: spots.map(([d]) => d), W, H, approved, wide: REFS ? WIDE : 0, OFF });
+    const r = await page.evaluate(draw, { id, spots: spots.map(([d]) => d), W, H, approved, wide: 0, OFF });
     if (r.failed) { failed.push(`${id}: ${r.failed}`); console.log(`fail  ${id}: ${r.failed}`); continue; }
     for (const v of pngs(dirs.now, id)) rmSync(join(dirs.now, v));
     for (const [i, v] of r.views.entries()) {
@@ -234,34 +244,43 @@ try {
       writeFileSync(join(dirs.now, name + '.png'), Buffer.from(v.png, 'base64'));
       rmSync(join(dirs.diff, name + '.png'), { force: true });
       if (v.diff) writeFileSync(join(dirs.diff, name + '.png'), Buffer.from(v.diff, 'base64'));
-      const view = { id, d: v.d, name, why, changed: v.changed, refs: {} };
-      if (REFS) {
-        writeFileSync(join(dirs.refs, name + '-wide.png'), Buffer.from(v.wide, 'base64'));
-        view.refs.wide = 'the wide view';
-        const file = join(dirs.refs, name + '-photo.jpg');
-        if (token) view.refs.photo = await photo(route, v.d, token, file).catch(e => { console.log(`      ${name}: no photo, ${e.message}`); return null; });
-        if (g) { await g.at(at(route, v.d), join(dirs.refs, name + '-google.png')); view.refs.google = 'Google'; }
-      }
-      all.push(view);
+      all.push({ id, d: v.d, name, why, changed: v.changed, total: v.total, refs: {} });
     }
     const changed = all.filter(v => v.id === id && v.changed > CHANGED).length;
     console.log(`${changed ? 'diff' : 'ok  '}  ${id}: ${spots.length} views, ${changed} changed; built in ${(r.built / 1000).toFixed(1)} s, all in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
   assert.deepEqual(errors, []);
+  most = all.filter(v => v.changed > CHANGED).sort((a, b) => b.total - a.total).slice(0, MOST);
+  const rest = all.filter(v => !most.includes(v) && !(v.changed <= CHANGED));
+  while (others.length < RANDOM && rest.length) others.push(...rest.splice(Math.floor(random() * rest.length), 1));
+  // The pictures of the real place, of the views shown.
+  if (key) g = await google(b, key);
+  for (const id of REFS ? new Set([...most, ...others].map(v => v.id)) : []) {
+    const mine = [...most, ...others].filter(v => v.id === id), route = roads[id];
+    const r = await page.evaluate(draw, { id, spots: mine.map(v => v.d), W, H, approved: {}, wide: WIDE, OFF });
+    for (const [i, v] of mine.entries()) {
+      writeFileSync(join(dirs.refs, v.name + '-wide.png'), Buffer.from(r.views[i].wide, 'base64'));
+      v.refs.wide = 'the wide view';
+      const file = join(dirs.refs, v.name + '-photo.jpg');
+      if (token) v.refs.photo = await photo(route, v.d, token, file).catch(e => { console.log(`      ${v.name}: no photo, ${e.message}`); return null; });
+      if (g) { await g.at(at(route, v.d), join(dirs.refs, v.name + '-google.png')); v.refs.google = 'Google'; }
+    }
+  }
 } finally {
   await g?.close();
   await b.close();
   stop();
 }
 
-// The report: the changed views first, most changed first, then the new
-// ones; with --refs every view, beside the pictures of the real place.
-const changed = all.filter(v => v.changed > CHANGED).sort((a, b) => b.changed - a.changed);
+// The report: the most changed views, most first, then those at random;
+// the other changed ones by name.
+const changed = all.filter(v => v.changed > CHANGED);
 const fresh = all.filter(v => v.changed === undefined);
 const same = all.filter(v => v.changed !== undefined && v.changed <= CHANGED);
 const img = (src, label) => `<figure><img src="${esc(src)}" loading="lazy" alt="${esc(label)}"><figcaption>${esc(label)}</figcaption></figure>`;
+const how = v => (v.changed > CHANGED ? `${Math.round(v.changed * W * H)} pixels changed, as ${Math.round(v.total)} fully` : v.changed === undefined ? 'new' : 'the same');
 const row = v => {
-  const title = `${v.id} at ${(v.d / 1000).toFixed(2)} km${v.why ? ` (${v.why})` : ''}${v.changed > CHANGED ? `: ${Math.round(v.changed * W * H)} pixels changed` : ''}`;
+  const title = `${v.id} at ${(v.d / 1000).toFixed(2)} km${v.why ? ` (${v.why})` : ''}: ${how(v)}`;
   const pics = [
     v.changed > CHANGED && img(`approved/${v.name}.png`, 'approved'),
     img(`now/${v.name}.png`, 'now'),
@@ -272,14 +291,15 @@ const row = v => {
   ].filter(Boolean);
   return `<section><h2>${esc(title)}</h2><div>${pics.join('')}</div></section>`;
 };
-const shown = [...changed, ...fresh, ...(REFS ? same : [])];
+const unshown = changed.filter(v => !most.includes(v) && !others.includes(v)).sort((a, b) => b.total - a.total);
 writeFileSync(join(DIR, 'report.html'), `<!doctype html><meta charset="utf-8"><title>Views of the 3D world</title>
 <style>body{font:14px system-ui;margin:16px;background:#f4f2ee}h2{font-size:15px;margin:18px 0 6px}div{display:flex;flex-wrap:wrap;gap:8px}
 figure{margin:0}img{width:480px;display:block}figcaption{font-size:12px;color:#555}</style>
 <h1>Views of the 3D world</h1>
 <p>${all.length} views: ${changed.length} changed, ${fresh.length} new, ${same.length} the same${failed.length ? `; failed: ${esc(failed.join(', '))}` : ''}.
 Approve them with <code>node test/ui/views.mjs --accept</code>.</p>
-${shown.map(row).join('\n')}
-${!REFS && same.length ? `<h2>The same</h2><p>${same.map(v => esc(v.name)).join(', ')}</p>` : ''}`);
+${most.length ? `<h1>The most changed</h1>\n${most.map(row).join('\n')}` : ''}
+${others.length ? `<h1>Others, at random</h1>\n${others.map(row).join('\n')}` : ''}
+${unshown.length ? `<h2>Changed, not shown</h2><p>${unshown.map(v => `${esc(v.name)} (${Math.round(v.total)})`).join(', ')}</p>` : ''}`);
 console.log(`views: ${all.length}, ${changed.length} changed, ${fresh.length} new, ${same.length} the same${failed.length ? `, ${failed.length} failed` : ''}: ${join(DIR, 'report.html')}`);
 process.exit(changed.length || failed.length ? 1 : 0);
