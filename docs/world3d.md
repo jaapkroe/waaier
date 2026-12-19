@@ -237,15 +237,16 @@ three meet at a point of the map, each corner between two arms is filled
 by a kerb: the circle that touches both edges, of the radius their classes
 have, smaller where it would reach too far out along them (`kerbs`). All of
 it is then one surface in layers: ours on top (drawn on its own), then the
-others by class, each less what lies above it. It is cut tile by tile into
+others by class, of a class those that give way under the others, each less
+what lies above it. It is cut tile by tile into
 the ground's cells, so that it lies on them, and in triangles (`pave`). The
 shapes are Clipper2's, the triangles earcut's, both in `web/vendor/`, as
 `make vendor` bundles them from npm.
 
 Two arms of a junction are the main road (`mainOf`), its lines on through;
-the others give way, with teeth across the half that comes in, at the main
-road's edge. The map has no right of way: this is the likely one. A road's
-lines stop where another road lies over them. A road on a bridge is its own
+the others, and their kerbs, end at its edge, in their own colour. The map
+has no right of way: this is the likely one. A road's lines stop where
+another road lies over them. A road on a bridge is its own
 deck, apart from the surface.
 
 **The route itself** (`web/js/engine/route.js`). A spur, where a route made

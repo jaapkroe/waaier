@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kerbs, mainOf, rankOf, teeth } from '../web/js/engine/junction.js';
+import { kerbs, mainOf, rankOf } from '../web/js/engine/junction.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const arm = (deg, w, more = {}) => ({ u: [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)], w, r: 4, most: 20, rank: 3, ...more });
@@ -86,16 +86,4 @@ test('the main road: the highest class through, one road before a straighter pai
   // Of three arms two always run on, more or less; a hairpin has none.
   assert.equal(mainOf([ranked(0, 3), ranked(60, 3)]), null);
   assert.ok(rankOf('primary') > rankOf('secondary') && rankOf('secondary') > rankOf('residential') && rankOf('residential') > rankOf('cycleway'));
-});
-
-test('giving way: teeth pointing into the junction, over the half that comes in', () => {
-  const right = teeth(3, 6), left = teeth(3, 6, -1), narrow = teeth(1.5, 4);
-  for (const t of [...right, ...left, ...narrow]) {
-    assert.ok(t[1][0] < t[0][0] && t[1][0] < t[2][0], 'the point inward');
-    assert.ok(area(t) < 0, 'turned as the road’s other faces are');
-  }
-  assert.ok(right.length >= 4 && right.every(t => t.every(([, y]) => y >= 0 && y <= 3)), 'keeping right: the left half of the arm out, the right of who comes in');
-  assert.ok(left.every(t => t.every(([, y]) => y <= 0 && y >= -3)), 'keeping left: the other half');
-  assert.ok(narrow.some(t => t[0][1] < 0) && narrow.some(t => t[2][1] > 0), 'a narrow arm across all of it');
-  assert.ok(right.every(t => t.every(([x]) => x >= 6)), 'past the throat');
 });

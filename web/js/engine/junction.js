@@ -1,7 +1,6 @@
-// Where roads meet (scenery.js; docs/world3d.md, "Roads as one surface"):
-// between two roads that leave a point a kerb, round, so that the corner
-// between them is paved; which two of them are the main road, and the
-// teeth across the others, which give way.
+// Where roads meet (scenery.js; docs/world3d.md, "Other roads, as one
+// surface"): between two roads that leave a point a kerb, round, so that
+// the corner between them is paved; and which two of them are the main road.
 
 const ARC = Math.PI / 12; // a kerb's points, 15° apart
 const STRAIGHT = 0.05;    // rad: two arms this close to straight on (or wider) have no kerb between them
@@ -171,18 +170,3 @@ export function mainOf(arms) {
 // How a road's class ranks at a junction: the main road is the higher.
 const RANKS = { motorway: 7, trunk: 6, primary: 6, secondary: 5, tertiary: 4, unclassified: 3, residential: 3, living_street: 2, service: 2 };
 export const rankOf = k => RANKS[k] ?? 1;
-
-// The marks of giving way across an arm at its throat: a row of teeth
-// pointing into the junction, over the half that comes in (all of a narrow
-// arm), in the arm's own frame: [[x, y] × 3] each, x out along it, y to its
-// left. keep: the side of the road traffic keeps to (1 right, -1 left).
-export function teeth(w, throat, keep = 1) {
-  const from = w < 2 ? -w : keep > 0 ? 0 : -w, to = w < 2 ? w : keep > 0 ? w : 0, out = [];
-  const n = Math.max(1, Math.floor((to - from - 0.1) / 0.6));
-  const gap = (to - from - n * 0.45) / n;
-  for (let q = 0; q < n; q++) {
-    const y0 = from + gap / 2 + q * (0.45 + gap), x = throat + 0.2;
-    out.push([[x + 0.6, y0], [x, y0 + 0.225], [x + 0.6, y0 + 0.45]]);
-  }
-  return out;
-}

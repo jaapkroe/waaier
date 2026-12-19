@@ -437,13 +437,9 @@ test('where the country drives on the left, the riders keep left and their signs
   LANDS.XL = { ...LANDS.FR, left: true };
   const right = alpeBuilt(), left = S.build({ ...alpe.world, land: 'XL' }, alpe.route), place = S.placer(alpe.route, right.lat0, right.lon0);
   delete LANDS.XL;
-  // The road and the world as they were, but the teeth of giving way, across the other half of each arm.
-  const marked = new Set();
-  for (const [, n] of triangles(right, 'mark')) for (let k = 0; k < 3; k++) marked.add(right.idx[n + k]);
-  const moved = new Set();
+  // The road and the world as they were.
   assert.equal(right.pos.length, left.pos.length);
-  right.pos.forEach((v, i) => { if (v !== left.pos[i]) moved.add((i - (i % 3)) / 3); });
-  assert.ok(moved.size > 0 && [...moved].every(v => marked.has(v)), `${moved.size} corners moved`);
+  assert.ok(right.pos.every((v, i) => v === left.pos[i]), 'no corner moved');
   assert.ok(right.lane > 1, `${right.lane} m right`);
   for (const i of [-1, 0, 1, 2, 3]) for (const passing of [false, true]) {
     const r = right.lane + S.abreast(1, i, passing), l = left.lane + S.abreast(-1, i, passing);
@@ -541,7 +537,7 @@ test('the line down the middle stops at a zebra', need('alpe'), () => {
   }
 });
 
-test('a street that leaves ours is one piece with it: round kerbs, no verge across its mouth, teeth where it gives way', need('alpe'), () => {
+test('a street that leaves ours is one piece with it: round kerbs, no verge across its mouth, its lines where it is the main road', need('alpe'), () => {
   // Ours a secondary road, straight at 600 m with nothing near; the map's
   // roads only a residential street to the left, or a primary across.
   const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), D = 600;
@@ -590,19 +586,16 @@ test('a street that leaves ours is one piece with it: round kerbs, no verge acro
   // Ours is the main road: its edge line runs on along the other side, not across the mouth.
   assert.ok(marks(s, -3, 3, -w, -w + 0.5).length > 0, 'the edge line on the other side');
   assert.equal(marks(s, -h - 3, h + 3, w - 0.5, w).length, 0, 'none across the mouth');
-  // The street gives way: teeth across the half that comes in (Alpe d'Huez keeps right), at the edge of ours.
-  const teeth = marks(s, -h, h, w, w + 10);
-  assert.ok(teeth.length >= 3 && teeth.every(([X, Y]) => X < 0 && Y < w + 1.5), JSON.stringify(teeth));
+  // The street gives way: nothing of it on ours but ours' middle line.
+  assert.equal(marks(s, -h - 3, h + 3, 0.3, w - 0.5).length, 0, 'the street not on ours');
+  // Where the map has its end a little past ours' middle, it ends there all the same: not on the other side.
+  const past = built([['residential', null, [at(0, -1.2), at(0, 60)]]]);
+  assert.deepEqual(over(past, 0, -w - 0.2), verge, 'the verge on the other side');
+  assert.deepEqual(over(past, 0, w + 0.2), [asphalt], 'its mouth');
 
-  // A primary across ours: ours gives way, teeth across the half of ours
-  // that comes in on either side at its edge, and no lines of ours in the crossing; the
-  // primary is drawn on through it.
+  // A primary across ours: ours gives way, no lines of ours in the
+  // crossing; the primary is drawn on through it.
   const x = built([['primary', null, [at(0, -60), at(0, 60)]]]);
-  // The teeth: marks 15 m or less from the middle, off the lines of ours (the middle, the edges).
-  const toothy = ([, Y]) => Math.abs(Y) > 0.15 && Math.abs(Y) < w - 0.4;
-  const back = marks(x, -15, -h, -w, w).filter(toothy), ahead = marks(x, h, 15, -w, w).filter(toothy);
-  assert.ok(back.length >= 3 && back.every(([, Y]) => Y < 0), JSON.stringify(back));
-  assert.ok(ahead.length >= 3 && ahead.every(([, Y]) => Y > 0), JSON.stringify(ahead));
   // In the crossing (the primary 3.5 m to each side) no marks but its middle line.
   assert.equal(marks(x, -3.6, -0.3, -w, w).length + marks(x, 0.3, 3.6, -w, w).length, 0, 'no lines of ours in it');
   for (let Y = -50; Y <= 50; Y += 0.5) assert.ok(over(x, 0, Y).includes(asphalt), `the primary at ${Y} m`);
@@ -611,6 +604,21 @@ test('a street that leaves ours is one piece with it: round kerbs, no verge acro
   assert.ok(middle(-9.5, 9.5) > 0 && middle(15, 50) > 0 && middle(-50, -15) > 0, 'its middle line on through');
   assert.ok(marks(x, -3.6, -3, 15, 50).length > 0 && marks(x, 3, 3.6, -50, -15).length > 0, 'its edge lines');
   assert.equal(marks(x, -3.6, -3, -w, w).length + marks(x, 3, 3.6, -w, w).length, 0, 'no edge line across ours');
+
+  // Away from ours, a cobbled street that ends on an asphalt one of its
+  // class gives way: the asphalt runs on over the point where they meet,
+  // and its edge is where the cobbles begin.
+  const c = built([['residential', 'paved', [at(-60, 30), at(0, 30), at(60, 30)]], ['residential', 'paving_stones', [at(0, 30), at(0, 70)]]]);
+  const tar = over(c, 30, 30), sett = over(c, 0, 55);
+  assert.ok(tar.length === 1 && sett.length === 1 && tar[0] !== sett[0], `${tar} ${sett}`);
+  for (const Y of [28.5, 30, 31.5]) assert.deepEqual(over(c, 0, Y), tar, `the asphalt at ${Y} m`);
+  assert.deepEqual(over(c, 0, 33), sett, 'the cobbles past its edge');
+
+  // Three roads meet 9 m right of ours, and one of them goes on to lie
+  // beside ours (the other half of a dual carriageway): they meet there,
+  // not on ours, and nothing is paved between.
+  const n = at(0, -9), d = built([['secondary', null, [at(-60, -9), n]], ['secondary', null, [n, at(10, -4.5), at(60, -4.5)]], ['secondary', null, [n, at(0, -60)]]]);
+  assert.deepEqual(over(d, -2, -5), [], 'nothing between');
 });
 
 test('the drawn road knows where water lies on both sides: a dam, a bridge, and a ditch is no water', () => {
