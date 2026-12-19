@@ -807,6 +807,30 @@ test('in a hairpin the road above shows a bank, never its underside', need('alpe
   }
 });
 
+test('no tree, bush or hedge on the map\'s other roads', need('alpe'), () => {
+  // At 600 m, with nothing near, a street 5 m wide 40 m to the left of
+  // ours: the map's trees down its middle and 12 m beside it, a hedge across it.
+  const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), q = place(600);
+  const at = (X, Y) => [q.x + Math.sin(q.dir) * X - Math.cos(q.dir) * Y, q.y + Math.cos(q.dir) * X + Math.sin(q.dir) * Y];
+  const left = ([x, y]) => -(x - q.x) * Math.cos(q.dir) + (y - q.y) * Math.sin(q.dir);
+  const on = [], by = [];
+  for (let X = -50; X <= 50; X += 5) { on.push(at(X, 40)); by.push(at(X, 52)); }
+  const s = S.build({ ...alpe.world, roads: [['residential', null, [at(-80, 40), at(80, 40)]]], trees: [...on, ...by], lines: [['hedge', [at(2, 25), at(2, 55)]]] },
+    alpe.route);
+  const all = S.TREES.flatMap(kind => Array.from({ length: s.trees[kind].length / 8 }, (_, i) => [kind, s.trees[kind][i * 8], s.trees[kind][i * 8 + 1]]));
+  const near = all.filter(([, x, y]) => by.concat(on).some(p => Math.hypot(p[0] - x, p[1] - y) < 0.5));
+  assert.ok(near.filter(([, x, y]) => Math.abs(left([x, y]) - 52) < 0.5).length >= 15, 'those beside it stand');
+  for (const [kind, x, y] of all) assert.ok(Math.abs(left([x, y]) - 40) > 3 || Math.hypot(...[x - q.x, y - q.y]) > 90, `a ${kind} on the street`);
+  // The hedge up to the street and on beyond it, not across it.
+  const hedge = [];
+  for (const [, n] of triangles(s, 'deco')) {
+    const [x, y] = [0, 1].map(k => [0, 1, 2].reduce((t, j) => t + s.pos[s.idx[n + j] * 3 + k], 0) / 3);
+    if (Math.hypot(x - at(2, 40)[0], y - at(2, 40)[1]) < 20) hedge.push(left([x, y]));
+  }
+  assert.ok(hedge.some(Y => Y < 36) && hedge.some(Y => Y > 44), 'the hedge on both sides');
+  assert.ok(hedge.every(Y => Math.abs(Y - 40) > 2.5), `the hedge on the street: ${hedge.filter(Y => Math.abs(Y - 40) <= 2.5)}`);
+});
+
 test('trees stand off the road; the climb has its 21 hairpins and a post every kilometre', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const road = [];

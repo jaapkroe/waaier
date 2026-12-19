@@ -221,8 +221,9 @@ road is a zebra. In town a lamp where the map has none.
 
 **Lines.** Power lines on pylons or poles, their wires hanging; lifts;
 hedges, walls, fences and guard rails as the map has them; vines in a
-vineyard; a stream's banks and water; a railway's ballast, rails and,
-where its country has them, the masts of its wires.
+vineyard, and like a hedge on no road; a stream's banks and water; a
+railway's ballast, rails and, where its country has them, the masts of its
+wires.
 
 **Town signs.** Where the road comes into a built-up place, a sign with the
 nearest place's name as its country signs it, on the side the riders keep
@@ -254,9 +255,9 @@ from a map's roads turns into a side street and comes straight back, is
 cut out; a route that rides out and back as a whole is kept.
 
 **Trees.** As dense as the land has woods, of the region's kinds for each
-class of land and height, and the map's own trees; none on the road, a cut
-beside it, or in a house. Each kind has its own shape, turned and sized at
-random, with bushes under them. They are kept in groves.
+class of land and height, and the map's own trees; none on our road or any
+other, a cut beside it, or in a house. Each kind has its own shape, turned
+and sized at random, with bushes under them. They are kept in groves.
 
 **Blocks.** All of it is gathered by blocks (`BLOCK` tiles a side), each in
 four meshes: the road, paths and walls; the lines; the near ground and

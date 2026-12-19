@@ -129,6 +129,11 @@ const SEASON = {
 };
 for (const s of Object.values(SEASON)) for (const k in s.ground) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
 const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+// How far (x, y) lies from the line from a to b.
+const toLine = (x, y, [ax, ay], [bx, by]) => {
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+};
 
 // The colours of a season at a latitude, over summer's: as much as the place
 // has seasons (sky.js's seasonal); in the mountains the woods are mostly fir,
@@ -2335,6 +2340,27 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     return runs;
   };
   const offRoad = pad => (x, y) => { const h2 = nearRoad(x, y, 12); return h2.n < 0 || h2.d > road[h2.n].q.w / 2 + pad; };
+  // Whether (x, y) lies pad m or more off the map's other roads: their
+  // bands and the kerbs of their junctions, filed in squares of BIN m.
+  const BIN = 32, filed = new Map();
+  const file = (box, s) => {
+    for (let i = Math.floor(box[0] / BIN); i <= Math.floor(box[2] / BIN); i++) for (let j = Math.floor(box[1] / BIN); j <= Math.floor(box[3] / BIN); j++) {
+      (filed.get(i * 65536 + j) || filed.set(i * 65536 + j, []).get(i * 65536 + j)).push(s);
+    }
+  };
+  for (const w of ways) if (!w.gone) for (let i = 1; i < w.pts.length; i++) file(boxOf(w.pts.slice(i - 1, i + 1), w.r.hw), [w.pts[i - 1], w.pts[i], w.r.hw]);
+  for (const k of allKerbs) {
+    file(k.box, k);
+    k.ring.forEach((p, i) => file(boxOf([p, k.ring[(i + 1) % k.ring.length]], 0), [p, k.ring[(i + 1) % k.ring.length], 0]));
+  }
+  const offWays = pad => (x, y) => {
+    for (let i = Math.floor((x - pad) / BIN); i <= Math.floor((x + pad) / BIN); i++) for (let j = Math.floor((y - pad) / BIN); j <= Math.floor((y + pad) / BIN); j++) {
+      for (const s of filed.get(i * 65536 + j) || []) {
+        if (s.shape ? x > s.box[0] && x < s.box[2] && y > s.box[1] && y < s.box[3] && covers([s.shape], x, y) : toLine(x, y, s[0], s[1]) < s[2] + pad) return false;
+      }
+    }
+    return true;
+  };
   for (const [kind, pts] of world.lines || []) {
     if (pts.length < 2) continue;
     const mid = pts[pts.length >> 1], dd = far2(...mid);
@@ -2351,7 +2377,9 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     }
     if (detail === 0 && kind !== 'city_wall') continue;
     if (dd > (detail > 1 ? 600 : 320)) continue;
-    for (const run of onGround(pts, 4, (x, y) => mine(x, y) && offRoad(0.6)(x, y))) along(ctx, kind, run.map(([x, y, z]) => [x, y, z - 0.1]), dd);
+    // A hedge, as what grows, on no road at all.
+    const keep = (x, y) => mine(x, y) && offRoad(0.6)(x, y) && (kind !== 'hedge' || offWays(0.6)(x, y));
+    for (const run of onGround(pts, 4, keep)) along(ctx, kind, run.map(([x, y, z]) => [x, y, z - 0.1]), dd);
   }
   // Ditches, streams and canals: water on the ground, under the roads that cross them.
   const DITCH = hex('#6c9fbd'), BANK = hex('#7e9f63');
@@ -2527,6 +2555,8 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     // Not on the steep cut beside the road, nor in a house.
     if (dRoad < 30 && Math.abs(G.at(x + 3, y) - G.at(x - 3, y)) + Math.abs(G.at(x, y + 3) - G.at(x, y - 3)) > 5) return;
     if (dRoad < 500 && inHouse(x, y, kind === 'bush' ? 0.5 : 1.5)) return;
+    // Nor on another road: its trunk, or a bush's leaves (world3d.js's trees).
+    if (!offWays(kind === 'bush' ? size * 0.65 : 0.5)(x, y)) return;
     const leaves = now.leaf[kind] || now.leaf.broad;
     const z = G.at(x, y) - 0.3;
     const c = blend(leaves[Math.floor(hash(seed * 3.1) * leaves.length)], [236, 240, 243], now.bare.has(kind) ? 0 : snowAt(z) * 0.3);
@@ -2608,7 +2638,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         const a = Math.round((Math.hypot(gx, gy) > 0.5 ? Math.atan2(gy, gx) : 0) / (Math.PI / 12)) * (Math.PI / 12);
         const ux = Math.cos(a), uy = Math.sin(a), at = cx * -uy + cy * ux, R = SQ * 0.72;
         const keep = (x, y) => x >= px && x < px + SQ && y >= py && y < py + SQ && cls.nearest(x, y) === VINEYARD && far2(x, y) < VINES && mine(x, y)
-          && offRoad(1.2)(x, y);
+          && offRoad(1.2)(x, y) && offWays(1.2)(x, y);
         for (let o = Math.ceil((at - R) / GAP) * GAP - at; o <= R; o += GAP) {
           const x = cx - uy * o, y = cy + ux * o;
           for (const run of onGround([[x - ux * R, y - uy * R], [x + ux * R, y + uy * R]], 6, keep)) along(ctx, 'vines', run, far2(x, y));
