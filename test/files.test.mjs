@@ -13,6 +13,22 @@ test('the service worker keeps every file of the app', () => {
   assert.deepEqual(list.sort(), ['/', ...files.map(f => '/' + f)].sort());
 });
 
+// The server bakes riders' own routes in its image, with the files the
+// Containerfile copies to /bake: one the bake imports and it does not copy
+// stops make image.
+test('the image has every file the bake imports', () => {
+  const root = new URL('../', import.meta.url), read = u => readFileSync(u, 'utf8'), files = new Set();
+  const add = u => {
+    if (files.has(u.href)) return;
+    files.add(u.href);
+    for (const [, f] of read(u).matchAll(/(?:from|import) '(\.[^']+)'/g)) add(new URL(f, u));
+  };
+  add(new URL('routes/bake.mjs', root));
+  const copied = [...read(new URL('Containerfile', root)).matchAll(/^COPY (?!--)(.+) \/bake\/.*$/gm)].flatMap(m => m[1].split(' '));
+  assert.ok(files.size > 5 && copied.length);
+  assert.deepEqual([...files].map(f => f.slice(root.href.length)).filter(f => !copied.some(c => f === c || (c.endsWith('/') && f.startsWith(c)))), []);
+});
+
 // No build step and no linter, but at least each line of the app's code can
 // be read without scrolling sideways.
 test('no line in web/js is longer than 180 characters', () => {

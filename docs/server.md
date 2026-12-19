@@ -492,7 +492,7 @@ again.
   world shows where its route goes: [privacy](privacy.md).
 - `GET /api/config` says `worlds`: whether the server bakes. `BAKE=off` takes
   it all away; so does a server without Node (`BAKE_NODE`, `node` on the
-  `PATH` unless set), without `routes/bake.mjs` and `web/js/engine/` in
+  `PATH` unless set), without `routes/bake.mjs` and what it imports in
   `BAKE_DIR` (the working folder unless set; `/bake` in the image), without
   room in `TILE_DIR`, or listening only on another address than loopback or
   all: the log says why.

@@ -1,5 +1,5 @@
 # One static binary with the web app inside, in an otherwise empty image;
-# with Node and the bake's code (routes/bake.mjs and web/js/engine/, in
+# with Node and the bake's code (routes/bake.mjs and what it imports, in
 # /bake), for the 3D worlds of riders' own routes (docs/server.md, "Worlds
 # of one's own"): of Node's Alpine image only its binary and the C and C++
 # libraries it runs on.
@@ -23,8 +23,9 @@ COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=node /lib/ld-musl-*.so.1 /lib/libc.musl-*.so.1 /lib/
 COPY --from=node /usr/lib/libstdc++.so.6* /usr/lib/libgcc_s.so.1 /usr/lib/
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
-COPY routes/bake.mjs /bake/routes/
+COPY routes/bake.mjs routes/worlds.mjs /bake/routes/
 COPY web/js/engine/ /bake/web/js/engine/
+COPY web/vendor/ /bake/web/vendor/
 # Node runs here, with all the bake imports: else the build stops.
 RUN ["/usr/local/bin/node", "-e", "import('/bake/routes/bake.mjs')"]
 COPY --from=build /out/waaier /waaier
