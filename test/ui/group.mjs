@@ -164,7 +164,8 @@ try {
   await until('Jaap sees it count down', async () => /^Sanne[1-5]$/.test(await shout(a)), 3000);
   await shot(a, 'countdown-phone');
   await until('and go', async () => (await shout(a)) === 'SanneNu!', 8000);
-  assert.equal(await shout(c), 'SanneNu!', 'on every screen at once');
+  // Each screen looks at the clock four times a second, so not in the same instant.
+  await until('on every screen at once', async () => (await shout(c)) === 'SanneNu!', 1000);
   await board.getByRole('button', { name: 'Aan iedereen' }).click();
   await open(s).getByRole('button', { name: 'Sprint!' }).click();
   await until('Sprint!', async () => (await shout(c)) === 'SanneSprint!', 3000);
