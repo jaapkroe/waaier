@@ -1,18 +1,16 @@
-// The road as a height profile, with who rides there: the 200 m or the 2 km
-// around me, me at a third of it, or the whole route, a tap from one to the
-// next. Above it the slope, the height where I ride, and what comes: the
-// top, the next climb, or how far round; between them the route's name,
-// where it fits. A
-// scale bar says how far is how wide; between groups apart, how many
+// The road as a height profile, with who rides there: the 1.5 km around me,
+// me at a third of it, or the whole route, a tap from one to the other (the
+// ride's map with it, ride.js). Above it the slope, the height where I ride,
+// and what comes: the top, the next climb, or how far round; between them
+// the route's name, where it fits. A scale bar says how far is how wide; between groups apart, how many
 // seconds. Beside the slope, the road's surface where it is no plain road.
 import { gap } from '../engine/race.js';
 import { ahead, outlook, place, surfaceAt } from '../engine/route.js';
 import { JERSEYS, T, fmt, h, icon, inkOn } from '../ui.js';
 
-// The two that follow the road: metres behind me, ahead, and a height every
+// The one that follows the road: metres behind me, ahead, and a height every
 // so many metres. Me at a third, to see who comes behind as well as ahead.
-export const ZOOMS = { close: { back: 66, len: 134, step: 2 }, near: { back: 650, len: 1350, step: 10 } };
-const NEXT = { close: 'near', near: 'all', all: 'close' };
+export const NEAR = { back: 500, len: 1000, step: 10 };
 // Slope colours, as on the signs of a climb: steeper is warmer.
 export const SLOPE = [[0.08, '#d64532'], [0.05, '#f0883e'], [0.02, '#f2c94c'], [-0.02, '#b7d8a4'], [-1, '#b9d8ea']];
 const colour = g => SLOPE.find(([from]) => g >= from)[1];
@@ -41,25 +39,29 @@ const SURFACE = { paving_stones: land => (land && land !== 'NL' ? T('kasseien', 
   dirt: () => T('onverhard', 'dirt'), unpaved: () => T('onverhard', 'unpaved') };
 
 export class Course {
-  // route: with heights. zoom: 'close', 'near' or 'all'; changed(zoom) after a tap.
+  // route: with heights. zoom: 'near' or 'all', changed by show(); tap: what a tap does.
   // finish: where the ride ends, in metres from the start; 0 for no end.
   // land: the route's country (routes.json), for what its paving stones are called.
-  constructor(route, { zoom = 'near', changed, finish = 0, land } = {}) {
+  constructor(route, { zoom = 'near', tap, finish = 0, land } = {}) {
     this.route = route;
     this.land = land;
     this.finish = finish;
-    this.zoom = NEXT[zoom] ? zoom : 'near';
+    this.zoom = zoom;
     this.canvas = h('canvas', { 'aria-hidden': 'true' });
     this.left = h('span', { class: 'c-left' });
     this.right = h('span', { class: 'c-right' });
     this.name = h('span', { class: 'c-name' }, route.name || '');
     this.top = h('span', { class: 'c-top' }, this.left, this.name, this.right);
-    this.el = h('button', { type: 'button', class: 'course', 'aria-label': '',
-      onclick: () => { this.zoom = NEXT[this.zoom]; changed?.(this.zoom); this.drawn = ''; this.last && this.update(this.last); } },
-      this.top, this.canvas);
+    this.el = h('button', { type: 'button', class: 'course', 'aria-label': '', onclick: tap }, this.top, this.canvas);
     this.outlook = null;
     this.drawn = '';
     this.tags = []; // the gaps drawn: [{x, y, w, text}]
+  }
+
+  show(zoom) {
+    this.zoom = zoom;
+    this.drawn = '';
+    if (this.last) this.update(this.last);
   }
 
   // The words, a few times a second. d: where I am.
@@ -91,9 +93,8 @@ export class Course {
     const cut = el => el.scrollWidth - el.clientWidth > 1;
     name.hidden = false;
     name.hidden = !name.textContent || cut(this.right) || cut(this.top);
-    const tap = { close: T('Tik voor de 2 km om je heen.', 'Tap for the 2 km around you.'), near: T('Tik voor de hele route.', 'Tap for the whole route.'),
-      all: T('Tik voor de 200 m om je heen.', 'Tap for the 200 m around you.') };
-    this.el.setAttribute('aria-label', `${r.name ? r.name + ': ' : ''}${this.left.textContent}, ${what}. ${tap[this.zoom]}`);
+    const tap = this.zoom === 'all' ? T('Tik voor de 1,5 km om je heen.', 'Tap for the 1.5 km around you.') : T('Tik voor de hele route.', 'Tap for the whole route.');
+    this.el.setAttribute('aria-label', `${r.name ? r.name + ': ' : ''}${this.left.textContent}, ${what}. ${tap}`);
     this.el.dataset.zoom = this.zoom;
   }
 
@@ -107,7 +108,7 @@ export class Course {
     const hgt = c.clientHeight;
     if (!w || !hgt) return;
     const r = this.route;
-    const z = ZOOMS[this.zoom];
+    const z = this.zoom === 'all' ? null : NEAR;
     const wide = z ? z.back + z.len : r.total;
     // Where on the canvas: on the road around me, a third of it behind me (from
     // the start while I am not so far yet), or on the route as a whole.
@@ -136,7 +137,7 @@ export class Course {
       e = Array.from({ length: n }, (_, i) => r.ele[Math.round((i / (n - 1)) * (r.n - 1))]);
     }
     const lo = Math.min(...e);
-    const span = Math.max(this.zoom === 'close' ? 12 : 30, Math.max(...e) - lo);
+    const span = Math.max(30, Math.max(...e) - lo);
     const yOf = v => hgt - 3 - ((v - lo) / span) * (hgt - 8);
     const px = i => (i / (e.length - 1)) * w;
     const run = z ? z.step : r.total / (e.length - 1);

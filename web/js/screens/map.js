@@ -6,7 +6,7 @@
 // the road alone on an empty ground, zoomed the same way. The road, its
 // start (green), its end (dark) and which way it goes, drawn over them.
 import { unpack } from '../engine/route.js';
-import { ZOOMS, cover, fit, pixel, place, sketch, zoomAt } from '../engine/tiles.js';
+import { ZOOMS, cover, fill, fit, pixel, place, sketch, zoomAt } from '../engine/tiles.js';
 import { fetchRoad, roadOf } from '../roads.js';
 import { T, btn, h, sheet } from '../ui.js';
 import { svg } from './graphs.js';
@@ -151,25 +151,44 @@ export function roadMap(ll, tiles) {
   return box;
 }
 
-// The map in a corner of the ride, north up: where I ride in its middle,
-// the route, and everyone's dot on it; tiles as roadMap's. The route is
-// drawn once, in the pixels of the zoom from its first point; as I ride
-// only what is shown moves. update(me, middle, others): me { lat, lon,
-// dir, c }, or null for who watches; middle { lat, lon }; others [{ lat, lon, c }].
-const NEAR = 15; // about 700 m across a map of 150 pixels, in the middle of Europe
-export function cornerMap(r, tiles) {
-  const o = pixel([r.lat[0], r.lon[0]], NEAR);
-  const at = (lat, lon) => { const [x, y] = pixel([lat, lon], NEAR); return [x - o[0], y - o[1]]; };
-  const line = r.lat.map((lat, i) => at(lat, r.lon[i]).map(v => v.toFixed(1)).join(',')).join(' ');
-  const layer = h('div', { class: 'tiles' });
+// The map in a corner of the ride, north up: the route and everyone's dot
+// on it, near me, where I ride in its middle, or ('all') the whole route;
+// tiles as roadMap's. A button: tap() is called; show(zoom) changes it. The
+// route is drawn once for each zoom, in its pixels from its first point; as
+// I ride only what is shown moves. update(me, middle, others): me { lat,
+// lon, dir, c }, or null for who watches; middle { lat, lon }; others [{ lat, lon, c }].
+const NEAR = 15; // about 530 m across a map of 180 pixels, in the Netherlands
+const ROOM = 0.1; // of the map, free on each side of the whole route
+export function cornerMap(r, tiles, { zoom, tap }) {
+  const road = r.lat.map((lat, i) => [lat, r.lon[i]]);
+  // The whole route's view, or null near me; the zoom, and the route's first point at it.
+  let whole = null, z = NEAR, o = [0, 0], laid = '';
+  const at = (lat, lon) => { const [x, y] = pixel([lat, lon], z); return [x - o[0], y - o[1]]; };
+  const lines = [svg('polyline', { class: 'rim' }), svg('polyline', {})];
+  const lay = () => {
+    // The whole route over the credit, the tiles under it too.
+    whole = zoom === 'all' ? { ...fill(road, w, ht - (tiles ? credit.offsetHeight : 0), ROOM), h: ht } : null;
+    z = whole ? whole.z : NEAR;
+    o = pixel(road[0], z);
+    const points = (whole ? thin(road) : road).map(p => at(...p).map(v => v.toFixed(1)).join(',')).join(' ');
+    for (const l of lines) l.setAttribute('points', points);
+  };
+  const layer = h('span', { class: 'tiles' });
   // The others' dots, as many as there are, and mine on top with which way I ride.
   const dots = svg('g', {});
   const way = svg('path', { d: 'M0 -13L6 -4L-6 -4Z', class: 'heading' });
   const mine = svg('circle', { r: 7, class: 'me' });
-  const over = svg('svg', {}, svg('polyline', { points: line, class: 'rim' }), svg('polyline', { points: line }), dots, way, mine);
+  const over = svg('svg', {}, ...lines, dots, way, mine);
   // Whose map, in it, as its licence asks.
   const credit = tiles && h('small', { class: 'credit' }, '© OpenStreetMap' + (tiles.credit ? `, ${tiles.credit}` : ''));
-  const el = h('div', { class: 'map corner' + (tiles ? ' tiled' : ''), 'aria-hidden': 'true' }, tiles && layer, over, credit);
+  const el = h('button', { type: 'button', class: 'map corner' + (tiles ? ' tiled' : ''), onclick: tap }, tiles && layer, over, credit);
+  const show = to => {
+    zoom = to;
+    el.classList.toggle('all', zoom === 'all');
+    el.setAttribute('aria-label', zoom === 'all' ? T('Kaart van de hele route. Tik voor de weg om je heen.', 'Map of the whole route. Tap for the road around you.')
+      : T('Kaart van de weg om je heen. Tik voor de hele route.', 'Map of the road around you. Tap for the whole route.'));
+  };
+  show(zoom);
   let [w, ht, imgs, got] = [0, 0, new Map(), 0];
   new ResizeObserver(([e]) => { [w, ht] = [Math.round(e.contentRect.width), Math.round(e.contentRect.height)]; }).observe(el);
   // Not one tile comes: the route alone, as on the road's map.
@@ -183,18 +202,20 @@ export function cornerMap(r, tiles) {
   const put = (e, [x, y], c) => { e.setAttribute('cx', x.toFixed(1)); e.setAttribute('cy', y.toFixed(1)); e.setAttribute('fill', c); };
   return {
     el,
+    show,
     update(me, middle, others) {
       if (!w || !ht) return;
+      const key = [zoom, w, ht, !!tiles].join();
+      if (key !== laid) { laid = key; lay(); }
       // Whole pixels for the tiles, and the route over them on the same.
       const [x, y] = at(middle.lat, middle.lon);
-      const view = { z: NEAR, w, h: ht, left: Math.round(o[0] + x - w / 2), top: Math.round(o[1] + y - ht / 2) };
+      const view = whole || { z, w, h: ht, left: Math.round(o[0] + x - w / 2), top: Math.round(o[1] + y - ht / 2) };
       if (tiles) {
         const now = new Map();
         for (const t of cover(view)) {
           const key = `${t.z}/${t.x}/${t.y}`;
           const img = imgs.get(key) || h('img', { src: `/api/tiles/${key}.png`, alt: '', draggable: 'false', onload: () => got++, onerror: miss });
-          img.style.left = `${t.left}px`;
-          img.style.top = `${t.top}px`;
+          Object.assign(img.style, { left: `${t.left}px`, top: `${t.top}px`, width: `${t.w}px`, height: `${t.h}px` });
           now.set(key, img);
         }
         if (now.size !== imgs.size || [...now.keys()].some(k => !imgs.has(k))) layer.replaceChildren(...now.values());

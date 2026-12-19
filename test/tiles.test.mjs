@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TILE, ZOOMS, cover, fit, pixel, place, sketch, zoomAt } from '../web/js/engine/tiles.js';
+import { TILE, ZOOMS, cover, fill, fit, pixel, place, sketch, zoomAt } from '../web/js/engine/tiles.js';
 import { spot, unpack } from '../web/js/engine/route.js';
 import { ROADS } from './roads.mjs';
 
@@ -70,6 +70,29 @@ test('tiles: they cover the box, each once, round the world but not past the pol
   assert.deepEqual([...new Set(east.map(t => t.x))], [7, 0]);
   assert.deepEqual([...new Set(east.map(t => t.y))], [0]);
   assert.deepEqual(east.filter(t => t.x === 0).map(t => t.left), [100]);
+});
+
+// The map in the corner of a ride: the whole route as large as it goes,
+// and the tiles under it without a gap between them.
+test('tiles: the whole road with a tenth of the box free round it, on tiles made smaller', () => {
+  for (const id of ['posbank', 'alpe', 'nijmegen', 'zeeland']) {
+    for (const [w, h] of [[180, 166], [115, 87]]) {
+      const v = fill(road(id), w, h, 0.1), at = road(id).map(p => place(v, p));
+      const [xs, ys] = [at.map(p => p[0]), at.map(p => p[1])];
+      const free = [Math.min(...xs) / w, 1 - Math.max(...xs) / w, Math.min(...ys) / h, 1 - Math.max(...ys) / h];
+      assert.ok(free.every(f => f > 0.09), `${id} ${w}: ${free} free`);
+      assert.ok(Math.min(...free) < 0.11, `${id} ${w}: no larger than it could be: ${free} free`);
+      const tiles = cover(v);
+      for (const t of tiles) {
+        assert.ok(t.z === Math.ceil(v.z) && t.w > TILE / 2 - 1 && t.w <= TILE && t.h > TILE / 2 - 1 && t.h <= TILE, `${id}: ${JSON.stringify(t)}`);
+        assert.ok([t.left, t.top, t.w, t.h].every(Number.isInteger), 'whole pixels');
+      }
+      for (let x = 0; x < w; x++) {
+        for (let y = 0; y < h; y += 3) assert.equal(tiles.filter(t => x >= t.left && x < t.left + t.w && y >= t.top && y < t.top + t.h).length, 1, `${id}: ${x},${y} under one tile`);
+      }
+    }
+  }
+  assert.equal(fill([[52, 5], [52.0001, 5.0001]], 180, 180, 0.1).z, ZOOMS[1], 'a few metres: as close as the map goes');
 });
 
 test('tiles: zoomed in and out, the point under the finger stays put, within the zooms served', () => {

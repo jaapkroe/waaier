@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Trail } from '../web/js/engine/race.js';
-import { ZOOMS, apart, pile, scale, secs, stacks, tags } from '../web/js/view/course.js';
+import { NEAR, apart, pile, scale, secs, stacks, tags } from '../web/js/view/course.js';
 import { fmt } from '../web/js/ui.js';
 
 test('every rider at the real place; too close together, one stack there, the front on top', () => {
@@ -28,15 +28,10 @@ test('a stack shows three at most, me always among them, and how many more', () 
   assert.deepEqual(back.shown.map(o => o.n), ['a', 'b']);
 });
 
-test('the profile shows 200 m or 2 km around me, me at a third of it; the scale bar a round length', () => {
-  assert.equal(ZOOMS.close.back + ZOOMS.close.len, 200);
-  assert.equal(ZOOMS.near.back + ZOOMS.near.len, 2000);
-  for (const z of Object.values(ZOOMS)) {
-    assert.ok(Math.abs(z.back / (z.back + z.len) - 1 / 3) < 0.01, 'me at a third: who comes behind in view');
-    assert.equal(z.back % z.step, 0, 'a height just where I am');
-  }
-  assert.equal(ZOOMS.near.step, 10, 'as many heights to draw as before');
-  assert.deepEqual([200, 2000, 8800, 21000, 120000].map(scale), [50, 500, 2000, 5000, 20000]);
+test('the profile shows the 1.5 km around me, 500 m of it behind me; the scale bar a round length', () => {
+  assert.deepEqual([NEAR.back, NEAR.len], [500, 1000]);
+  assert.equal(NEAR.back % NEAR.step, 0, 'a height just where I am');
+  assert.deepEqual([1500, 8800, 21000, 120000].map(scale), [200, 2000, 5000, 20000]);
 });
 
 test('my letter reads in a tight stack: the dot above mine stays up, the front-most still on top', () => {

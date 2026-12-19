@@ -340,10 +340,10 @@ try {
   await tile('button.m-km').click();
   assert.deepEqual(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.fields'))), { power: 'wkg', speed: 'vam', dist: 'km' });
   assert.match(await s.page.locator('.goal').innerText(), /W\/kg/, 'the target in W/kg too');
-  // The profile: 200 m and 2 km around me, the whole route, and round again; it stays so.
+  // The profile: the 1.5 km around me, or the whole route; it stays so.
   const zooms = [];
-  for (let i = 0; i < 3; i++) { await s.page.locator('.course').click(); zooms.push(await s.page.locator('.course').getAttribute('data-zoom')); }
-  assert.deepEqual(zooms, ['all', 'close', 'near']);
+  for (let i = 0; i < 2; i++) { await s.page.locator('.course').click(); zooms.push(await s.page.locator('.course').getAttribute('data-zoom')); }
+  assert.deepEqual(zooms, ['all', 'near']);
   assert.equal(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.zoom'))), 'near');
   assert.equal(await s.page.locator('.pack').count(), 0, 'no strip under it');
   // Over it, beside the slope, the height where I ride, in whole metres; a
@@ -353,7 +353,7 @@ try {
   assert.ok(Math.abs(Number(/(-?[\d.]+) m$/.exec(top)?.[1].replaceAll('.', '')) - ele) <= 2, `${top} at ${ele} m`);
   assert.doesNotMatch(top, /VAM/);
   assert.match(await s.page.locator('.course').getAttribute('aria-label'), /%\s*hoogte -?[\d.]+ m, /);
-  console.log('ok  the numbers switch with a tap: W/kg and VAM, each said what it is, time and a 24-hour clock; the profile at 200 m, 2 km, all, with the height');
+  console.log('ok  the numbers switch with a tap: W/kg and VAM, each said what it is, time and a 24-hour clock; the profile at 1.5 km and all, with the height');
   // The demo trainer, alone on a route: a slide to anywhere on it, said in
   // km. Let go, I ride on from there, on this lap; while it is not moved it
   // follows where I ride.
@@ -389,12 +389,36 @@ try {
   assert.ok((await s.page.locator('.corner polyline').first().getAttribute('points')).split(' ').length > 50, 'the route');
   assert.equal(await s.page.locator('.corner .tiles').count(), 0, 'no tiles on a server without them');
   assert.equal(await s.page.locator('.corner .credit').count(), 0, 'nor their credit');
+  // A tap on the map or on the profile: both show the whole route, the map
+  // with a tenth of it free on each side; a tap on the other, both near me.
+  const near = () => Promise.all([s.page.locator('.course').getAttribute('data-zoom'), s.page.evaluate(() => localStorage.getItem('waaier.zoom')), corner.getAttribute('aria-label')]);
+  for (const [one, other] of [['.map.corner', '.course'], ['.course', '.map.corner']]) {
+    await s.page.locator(one).click();
+    const [course, kept, said] = await near();
+    assert.ok(course === 'all' && kept === '"all"' && /^Kaart van de hele route/.test(said), `after a tap on ${one}: ${course}, ${kept}, ${said}`);
+    await until('the whole route on the map', async () => {
+      const r = await s.page.locator('.corner polyline').last().boundingBox(), free = [r.x - sq.x, r.y - sq.y, sq.x + sq.width - r.x - r.width, sq.y + sq.height - r.y - r.height].map(v => v / sq.width);
+      return free.every(v => v > 0.08) && Math.min(...free) < 0.11;
+    });
+    await s.page.locator(other).click();
+    assert.equal((await near())[0], 'near');
+  }
+  // Where there is room it lies beside the profile, on the same foot; else above it.
+  const lies = async (width, height) => {
+    await s.page.setViewportSize({ width, height });
+    await sleep(400);
+    const [m, c] = [await corner.boundingBox(), await s.page.locator('.course').boundingBox()];
+    return { beside: m.x >= c.x + c.width + 8 && Math.abs(m.y + m.height - c.y - c.height) < 2, above: m.y + m.height <= c.y - 4 && c.x + c.width >= m.x + m.width - 1 };
+  };
+  const was = s.page.viewportSize();
+  assert.deepEqual([await lies(390, 844), await lies(1224, 785), await lies(740, 360)].map(p => [p.beside, p.above]), [[false, true], [true, false], [true, false]]);
+  await s.page.setViewportSize(was);
   await mapSwitch();
   await until('the map gone', async () => (await corner.count()) === 0);
-  console.log('ok  the map in the corner: chosen in the ride, a square bottom right with the route, me in its middle and which way I ride; off again');
+  console.log('ok  the map in the corner: chosen in the ride, a square bottom right with the route, me in its middle and which way I ride; the whole route with a tap on it or on the profile, both at once; beside the profile where there is room; off again');
   // On the profile each rider where they ride: me at 500 m, a third from the
-  // left, a group of five at 560 m (a stack of the front three, +2), one
-  // alone at 620 m; between each two groups the gap in seconds (at walking
+  // left, a group of five at 950 m (a stack of the front three, +2), one
+  // alone at 1400 m; between each two groups the gap in seconds (at walking
   // pace, as nobody has a speed here), clear of the dots, the +2 and the
   // scale bar.
   const seen = await s.page.evaluate(async () => {
@@ -402,32 +426,32 @@ try {
     const { build } = await import('/js/engine/route.js');
     const { JERSEYS } = await import('/js/ui.js');
     const road = build('Vlak', Array.from({ length: 200 }, (_, i) => ({ lat: 52 + i * 0.0001, lon: 5, ele: 0 })));
-    const c = new Course(road, { zoom: 'close' });
+    const c = new Course(road, { zoom: 'near' });
     Object.assign(c.canvas.style, { display: 'block', width: '300px', height: '50px' });
     document.body.append(c.el);
-    c.draw(500, [{ d: 500, color: 0, me: true }, ...[561, 560, 559, 558, 557].map((d, i) => ({ d, color: i + 1 })), { d: 620, color: 6 }]);
+    c.draw(500, [{ d: 500, color: 0, me: true }, ...[954, 953, 952, 951, 950].map((d, i) => ({ d, color: i + 1 })), { d: 1400, color: 6 }]);
     const g = c.canvas.getContext('2d');
     const hex = ([r, gg, b]) => '#' + [r, gg, b].map(v => v.toString(16).padStart(2, '0')).join('');
     // The jerseys down a column, each once, top first.
     const column = x => [...new Set(Array.from({ length: 50 }, (_, y) => JERSEYS.indexOf(hex(g.getImageData(x, y, 1, 1).data))).filter(i => i >= 0))];
-    const xOf = d => Math.round(((d - 434) / 200) * 300);
+    const xOf = d => Math.round((d / 1500) * 300);
     // The +n on the look's paper.
     const paper = getComputedStyle(c.el).getPropertyValue('--paper').trim();
     const [pr, pg, pb] = [1, 3, 5].map(i => parseInt(paper.slice(i, i + 2), 16));
-    const px = [...g.getImageData(xOf(561) + 12, 0, 12, 50).data];
-    const out = { me: column(xOf(500)), group: column(xOf(561)), alone: column(xOf(620)), between: column(xOf(590)),
+    const px = [...g.getImageData(xOf(954) + 12, 0, 12, 50).data];
+    const out = { me: column(xOf(500)), group: column(xOf(954)), alone: column(xOf(1400)), between: column(xOf(1180)),
       more: Array.from({ length: px.length / 4 }, (_, i) => px.slice(i * 4, i * 4 + 3)).filter(([r, gg, bb]) => Math.abs(r - pr) + Math.abs(gg - pg) + Math.abs(bb - pb) < 9).length,
-      tags: c.tags.map(t => [t.text, Math.round(t.x - t.w / 2), Math.round(t.x + t.w / 2), Math.round(t.y + 8)]), x: [500, 557, 561, 620].map(xOf) };
+      tags: c.tags.map(t => [t.text, Math.round(t.x - t.w / 2), Math.round(t.x + t.w / 2), Math.round(t.y + 8)]), x: [500, 950, 954, 1400].map(xOf) };
     c.el.remove();
     return out;
   });
   assert.deepEqual(seen, { ...seen, me: [0], group: [1, 2, 3], alone: [6], between: [] });
   assert.ok(seen.more > 30, '+2 beside the stack, on the look\'s paper');
   const [[ahead, a0, a1, low], [behind, b0, b1]] = seen.tags;
-  assert.deepEqual([ahead, behind], ['39 s', '38 s'], '59 m and 57 m at 1.5 m/s');
+  assert.deepEqual([ahead, behind], ['4:57', '5:00'], '446 m and 450 m at 1.5 m/s');
   assert.ok(a0 > seen.x[2] + 9 + 2 + 20 && a1 < seen.x[3] - 9, 'between the +2 and the one alone');
   assert.ok(b0 > seen.x[0] + 9 && b1 < seen.x[1] - 9, 'between me and the group');
-  assert.ok(low <= 30, 'over the scale bar, 50 m bottom right');
+  assert.ok(low <= 30, 'over the scale bar, 200 m bottom right');
   console.log('ok  on the profile each rider where they ride, me at a third; too close together a stack of the front three, +2 beside it; the gaps between');
 
   // The FTP test alone: told before what it is and when not to; the warm-up

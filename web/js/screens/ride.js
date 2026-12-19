@@ -115,7 +115,12 @@ export function rideScreen(app) {
   // The road's heights, when it has them: where I am, and what comes.
   const land = app.roads.find(r => r.id === s.plan?.route)?.land;
   const keep = keepsLeft(land) ? -1 : 1; // the side of the road we keep to, as its country drives: 1 right, -1 left
-  const course = s.route && !s.route.flat ? new Course(s.route, { zoom: store.get('zoom') || 'near', changed: z => store.set('zoom', z), finish: s.finish, land }) : null;
+  // The profile and the map in the corner show as much, the road around me
+  // or the whole route: a tap on either changes both. Kept on the device
+  // (an older app kept 'close' too: near).
+  let zoom = store.get('zoom') === 'all' ? 'all' : 'near';
+  const flipZoom = () => { zoom = zoom === 'all' ? 'near' : 'all'; store.set('zoom', zoom); course?.show(zoom); corner?.show(zoom); };
+  const course = s.route && !s.route.flat ? new Course(s.route, { zoom, tap: flipZoom, finish: s.finish, land }) : null;
   // Zen, a rider sitting cross-legged: only the picture and the riders; all
   // else over it goes (css), and the ride goes on under it. A tap again, or
   // Escape, brings it back. Kept on the device.
@@ -412,7 +417,7 @@ export function rideScreen(app) {
   let corner = null;
   const pickCorner = () => {
     const on = !!s.route?.lat && store.get('corner') === true;
-    if (on && !corner) viewEl.append((corner = cornerMap(s.route, app.config.tiles)).el);
+    if (on && !corner) viewEl.append((corner = cornerMap(s.route, app.config.tiles, { zoom, tap: flipZoom })).el);
     else if (!on && corner) { corner.el.remove(); corner = null; }
   };
   function refresh() {
@@ -1023,7 +1028,7 @@ export function rideScreen(app) {
     // The camera: BACK m behind me, or in the wide view (not over photos)
     // back as far as who rides behind me, gliding there and back.
     const moved = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since }));
-    // The map in the corner: where I ride in its middle, or who watches where the group is.
+    // The map in the corner: near me where I ride in its middle, or who watches where the group is.
     if (corner) {
       const here = spot(s.route, d);
       corner.update(!s.watching && { ...here, c: JERSEYS[me.color] }, here,

@@ -469,9 +469,12 @@ a.btn { text-decoration: none; }
 .has-course .shelter, .has-course .callbtns, .has-course .corner { bottom: calc(var(--course) + 16px); }
 .credited .has-course .shelter, .credited .has-course .callbtns, .credited .has-course .corner { bottom: calc(var(--course) + 38px); }
 /* The map in the corner (map.js), on: bottom right over the road, as the
-   line over the road is left; above the call's buttons, and the line beside it. */
+   line over the road is left; above the call's buttons, and the line beside
+   it. Above the profile, or beside it where there is room (below). */
 .view { --corner: min(36cqw, 46cqh, 180px); }
-.map.corner { position: absolute; right: 8px; width: var(--corner); height: var(--corner); z-index: 2; pointer-events: none; box-shadow: 0 0 0 2px var(--paper); }
+.map.corner { position: absolute; right: 8px; width: var(--corner); height: var(--corner); z-index: 2; touch-action: manipulation; cursor: zoom-out; box-shadow: 0 0 0 2px var(--paper); }
+.map.corner.all { cursor: zoom-in; }
+.map.corner .tiles { position: absolute; inset: 0; overflow: hidden; }
 .view:has(.callbtns > *) .corner { margin-bottom: 52px; }
 .view:has(.corner) .shelter { max-width: min(340px, calc(100% - var(--corner) - 30px)); }
 .corner .dot, .corner .me { stroke: var(--paper); stroke-width: 2; }
@@ -507,6 +510,19 @@ a.btn { text-decoration: none; }
 /* No room for the wind's ? beside the race, as under tiles on two rows: the
    words say it in the settings. */
 @container view (max-height: 220px) { .shelter .ask { display: none; } }
+/* Wide enough for both: the map beside the profile, on the same foot, and
+   the call's buttons above the map. */
+@container view (min-width: 540px) and (height > 180px) {
+  .has-course:has(.corner) .course { right: calc(var(--corner) + 18px); }
+  .has-course .map.corner { bottom: 8px; margin-bottom: 0; }
+  .credited .has-course .map.corner { bottom: 30px; }
+  .has-course:has(.corner) .callbtns { bottom: calc(var(--corner) + 18px); }
+  .credited .has-course:has(.corner) .callbtns { bottom: calc(var(--corner) + 40px); }
+}
+@container view (min-width: 540px) and (height > 180px) and (max-height: 260px) {
+  .credited .has-course .map.corner { bottom: 24px; }
+  .credited .has-course:has(.corner) .callbtns { bottom: calc(var(--corner) + 34px); }
+}
 /* Too low for both the road and the profile (and on it the riders): the road. */
 @container view (max-height: 180px) {
   .course, .corner { display: none; }

@@ -101,10 +101,11 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   today where the route lies, by day and clear unless chosen. The picture
   fills the screen, the numbers over it, big ones if you like. A height
   profile shows the slope, the height you ride at, the next climb, how far
-  round, who rides where and the seconds between the groups: the 200 m or
-  the 2 km around you, a third of it behind you, or the whole route, a tap
-  from one to the next, with a scale bar. A loop goes round, any other road
-  is ridden back, until you stop or reach the finish. With the route you choose how
+  round, who rides where and the seconds between the groups: the 1.5 km
+  around you, a third of it behind you, or the whole route, with a scale bar;
+  a tap changes it, and the map in the corner, if you turn it on, with it. A
+  loop goes round, any other road is ridden back, until you stop or reach the
+  finish. With the route you choose how
   steep it feels: 100% is the real slope, 50% half of it; your speed follows
   the real road. The 3D world is built at the start, with a bar of how far
   it is; meanwhile you ride the drawn road.
