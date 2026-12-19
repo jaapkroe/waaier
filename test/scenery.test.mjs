@@ -478,8 +478,8 @@ test('where the country drives on the left, the riders keep left and their signs
 // the edge lines yellow, the dashes down the middle white; in New Zealand
 // and Australia white dashes, as in France. A path has white dashes in
 // every country: on Hawk Hill, whose route is 2.9 km of cycle path and
-// lanes without lines, the US's double yellow is only on the 30 m of road
-// the map gives no class (12 triangles), not on the path.
+// lanes without lines, the US's double yellow is only on the 50 m of
+// secondary road it begins with (24 triangles), not on the path.
 test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', need('alpe', 'hawkhill', 'kitzhorn'), () => {
   const colours = (s, kind) => {
     const out = new Map();
@@ -507,7 +507,7 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
     assert.ok(!yellow(s) && Math.abs(white(s) - fr) < fr / 10, `${land}: white dashes as in France (${white(s)}, ${fr}), no yellow (${yellow(s)})`);
   }
   const hh = load('hawkhill'), h = alone(hh.world, null, hh.route);
-  assert.ok(yellow(h) < 20 && white(h) > 300, `Hawk Hill: hardly any yellow (${yellow(h)}), the path's white dashes (${white(h)})`);
+  assert.ok(yellow(h) < 30 && white(h) > 300, `Hawk Hill: hardly any yellow (${yellow(h)}), the path's white dashes (${white(h)})`);
   const kitz = load('kitzhorn'), k = colours(S.build(kitz.world, kitz.route), 'road');
   assert.ok(stone(k) < 20, `hardly a wall by the lane up the Kitzbüheler Horn: ${stone(k)}`);
 });

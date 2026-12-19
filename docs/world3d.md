@@ -342,14 +342,19 @@ land stands in it.
 `[from, to, kind]`, made by `surfaces` in `scenery.js` from the route's own
 road in its world (`own`). The kinds are those of Overture's
 `road_surface`: `paving_stones` (clinkers, setts and cobbles), `gravel`,
-`dirt`, `unpaved` and `metal`. The bake takes them from the map's road that
-the route rides at each point, else the nearest road that runs the same
-way; `surfaces` closes small gaps and leaves out short stretches.
+`dirt`, `unpaved` and `metal`. The bake takes them, as the road's class, from
+the map's road that the route rides at each point (below); `surfaces` closes
+small gaps and leaves out short stretches.
 
 The app rides them: they roll harder ([physics](physics.md#the-roads-surface)),
 the profile names them, and in 3D the road has their colour and no lines.
 Its class for how it looks is the map's without its slips (`steady`); a
 road looks the same where the route leaves it (`roadOf`).
+
+Which road that is, `follow.js` finds: the likeliest way along the map's
+roads as they join, near the route and as long as it between two points. So
+we ride the cycle path, not the road beside it or one we cross. Roads join
+where their lines share a point. Where no road is near, the class is not known.
 
 ## The resource meter
 
