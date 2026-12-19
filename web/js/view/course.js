@@ -5,7 +5,7 @@
 // the route's name, where it fits. A scale bar says how far is how wide; between groups apart, how many
 // seconds. Beside the slope, the road's surface where it is no plain road.
 import { gap } from '../engine/race.js';
-import { ahead, outlook, place, surfaceAt } from '../engine/route.js';
+import { ahead, outlook, place, setts, surfaceAt } from '../engine/route.js';
 import { JERSEYS, T, fmt, h, icon, inkOn } from '../ui.js';
 
 // The one that follows the road: metres behind me, ahead, and a height every
@@ -32,10 +32,9 @@ export function scale(metres) {
   return round.filter(m => m <= want).pop() || round[0];
 }
 const length = m => (m < 1000 ? `${m} m` : `${m / 1000} km`);
-// The surfaces one feels (route.js); a steel deck rides as asphalt. Paving
-// stones are the clinkers of a Dutch street, and the setts (kasseien)
-// elsewhere: the map names them alike. land: the route's country.
-const SURFACE = { paving_stones: land => (land && land !== 'NL' ? T('kasseien', 'cobbles') : T('klinkers', 'cobbles')), gravel: () => T('grind', 'gravel'),
+// The surfaces one feels (route.js); a steel deck rides as asphalt. land:
+// the route's country.
+const SURFACE = { paving_stones: land => (setts(land) ? T('kasseien', 'cobbles') : T('klinkers', 'cobbles')), gravel: () => T('grind', 'gravel'),
   dirt: () => T('onverhard', 'dirt'), unpaved: () => T('onverhard', 'unpaved') };
 
 export class Course {

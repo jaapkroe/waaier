@@ -351,6 +351,13 @@ the profile names them, and in 3D the road has their colour and no lines.
 Its class for how it looks is the map's without its slips (`steady`); a
 road looks the same where the route leaves it (`roadOf`).
 
+Lines lie across it, in 3D and on the drawn road alike
+(`web/js/engine/lines.js`): a white one at the start, black and white
+chequers at the finish, and where a climb (red), a sprint (green) or a
+stretch of cobbles (yellow) begins a band, where it ends chequers. The climbs
+and the sprint are those that are timed ([physics](physics.md#racing)); the
+cobbles are not timed. Clinkers of a Dutch street are no cobbles here.
+
 Which road that is, `follow.js` finds: the likeliest way along the map's
 roads as they join, near the route and as long as it between two points. So
 we ride the cycle path, not the road beside it or one we cross. Roads join

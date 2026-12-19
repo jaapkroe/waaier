@@ -245,6 +245,10 @@ export function surfaceAt(r, d) {
   return '';
 }
 
+// The map names the clinkers of a Dutch street and the setts (kasseien)
+// elsewhere alike, paving_stones. land: the country, where it is known.
+export const setts = land => !!land && land !== 'NL';
+
 export function at(r, d) {
   const { x, back, laps } = place(r, Math.max(0, d));
   const i = Math.min(r.n - 2, Math.floor(x / r.step));

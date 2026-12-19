@@ -145,10 +145,12 @@ void main() {
 export class World3D {
   // overlay: the drawn World, whose canvas the riders go on. id: worldOf's.
   // sky: the season, time and weather (engine/sky.js's skyOf); none: a
-  // summer's day. Nothing is built until go(d) says where the rider is.
-  constructor(overlay, id, route, sky = null) {
+  // summer's day. lines: those across the road (engine/lines.js). Nothing is
+  // built until go(d) says where the rider is.
+  constructor(overlay, id, route, sky = null, lines = []) {
     this.ov = overlay;
     this.route = route;
+    this.lines = lines;
     this.sky = sky || { ...SUMMER, lat: route?.lat?.[0] ?? 52 };
     this.L = lightOf(this.sky);
     this.time = 0;
@@ -230,7 +232,8 @@ export class World3D {
     // A piece of many draws its own stretch (engine/scenery.js's nearestD), its far ground under the
     // near ground of those drawn with it (drawnWith).
     const many = this.pieces.length > 1, held = many && drawnWith(this.pieces, this.route, k, this.first).map(j => [this.pieces[j].from, this.pieces[j].to]);
-    worker.postMessage({ url: p.url, route: this.route, detail: this.detail, sky: this.sky, span: many ? [p.from, p.to] : undefined, held: many ? held : undefined });
+    const { route, detail, sky, lines } = this;
+    worker.postMessage({ url: p.url, route, detail, sky, lines, span: many ? [p.from, p.to] : undefined, held: many ? held : undefined });
   }
 
   // The sharpness chosen, and the one drawn: that, or coarser while the

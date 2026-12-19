@@ -3,6 +3,7 @@ import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { Mean, leaderOf } from '../engine/group.js';
 import { keepsLeft } from '../engine/lands.js';
+import { lines } from '../engine/lines.js';
 import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, gaps, leads, standings, wheels } from '../engine/race.js';
 import { place, spot } from '../engine/route.js';
@@ -163,6 +164,8 @@ export function rideScreen(app) {
   const sky = skyOf(s.plan?.sky, s.route?.lat?.[0] ?? 52);
   const world = new World(worldEl);
   world.setSky(sky);
+  // The start, the finish, the climbs, the sprint and the cobbles, as lines across the road.
+  const across = lines(s.route, s.finish, land);
 
   // The 3D world where the route has one, in 3D and under street view; until
   // it is built, or where it cannot be, the drawn one. And the meter of what
@@ -176,7 +179,7 @@ export function rideScreen(app) {
     const id = picture() !== '2d' && !broken && s.route ? worldOf(s.plan?.route, s.route) : null;
     // Another level of detail: built anew.
     if (world3d && world3d.detail !== detail3d()) { world3d.close(); world3d = null; }
-    if (id && !world3d) world3d = new World3D(world, id, s.route, sky);
+    if (id && !world3d) world3d = new World3D(world, id, s.route, sky, across);
     if (world3d?.failed) {
       note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
         'This server has no 3D world of this route; the drawn road goes on.')
@@ -1050,7 +1053,7 @@ export function rideScreen(app) {
     const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
     const frame = zen ? null : free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
     (three && !bare ? world3d : world).draw({
-      route: s.route, d, dt, bare, eye: mine, frame, wider, riders: [
+      route: s.route, lines: across, d, dt, bare, eye: mine, frame, wider, riders: [
         // In zen no names over us either: no text at all.
         !s.watching && { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine,
           ...(wider > 5 && !zen ? { name: T('Jij', 'You') } : {}) },

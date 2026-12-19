@@ -105,10 +105,11 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   around you, a third of it behind you, or the whole route, with a scale bar;
   a tap changes it, and the map in the corner, if you turn it on, with it. A
   loop goes round, any other road is ridden back, until you stop or reach the
-  finish. With the route you choose how
-  steep it feels: 100% is the real slope, 50% half of it; your speed follows
-  the real road. The 3D world is built at the start, with a bar of how far
-  it is; meanwhile you ride the drawn road.
+  finish. Lines across the road show the start, the finish, and where a
+  climb, a sprint or a stretch of cobbles begins and ends. With the route you
+  choose how steep it feels: 100% is the real slope, 50% half of it; your
+  speed follows the real road. The 3D world is built at the start, with a bar
+  of how far it is; meanwhile you ride the drawn road.
 - **Workouts**: eleven to start with, each with a sentence on what it does;
   change one, build your own from blocks and intervals, or open a Zwift
   `.zwo`, an `.erg` or an `.mrc` (ramps, free riding and the texts at their

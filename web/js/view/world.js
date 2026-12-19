@@ -2,6 +2,7 @@
 // over a dam or a bridge with water on both sides, with the riders on it.
 // In the season, the light and the weather of the ride (sky). Also draws
 // only the riders, over street photos.
+import { passes, pattern } from '../engine/lines.js';
 import { heading, spot, turn, waterAt } from '../engine/route.js';
 import { lightOf, seasonal, tone } from '../engine/sky.js';
 
@@ -92,7 +93,8 @@ export class World {
     return this.land.hills;
   }
 
-  // s: {route, d, riders: [{id, d, color, name, cadence, stand, side, lead, me}], eye, bare, dt, wider}
+  // s: {route, d, riders: [{id, d, color, name, cadence, stand, side, lead, me}], eye, bare, dt, wider, lines}
+  // lines: those across the road (engine/lines.js).
   // side and eye: metres right of the middle of the path, of a rider and of the camera.
   // wider: m further back, for the wide view: higher too, with the horizon higher up.
   draw(s) {
@@ -279,6 +281,22 @@ export class World {
       ctx.lineTo(b.x + 0.05 * b.k, b.y);
       ctx.lineTo(a.x + 0.05 * a.k, a.y);
       ctx.fill();
+    }
+    // The lines across it, those far off first.
+    const across = (s.lines || []).flatMap(l => passes(s.route, l.at, road.from, road.from + FAR * 0.6).map(m => ({ l, m }))).sort((a, b) => b.m - a.m);
+    for (const { l, m } of across) {
+      if (behind(m)) continue;
+      for (const [o0, o1, f0, f1, c] of pattern(l, WIDE)) {
+        const a = at(Math.max(road.from + 1.3, m + f0)), b = at(m + f1);
+        if (!a || !b || b.y > a.y) continue;
+        ctx.fillStyle = C(c, { wet: pal.wet });
+        ctx.beginPath();
+        ctx.moveTo(a.x + o0 * a.k, a.y);
+        ctx.lineTo(b.x + o0 * b.k, b.y);
+        ctx.lineTo(b.x + o1 * b.k, b.y);
+        ctx.lineTo(a.x + o1 * a.k, a.y);
+        ctx.fill();
+      }
     }
     // On piers, a rail each side on a post every 3 m; nothing of the land
     // stands in the water.

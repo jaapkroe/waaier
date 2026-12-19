@@ -125,7 +125,10 @@ try {
 
   // Street view: the server has no Mapillary token, so the rider's own, with
   // the steps to get one. Photos where there are some, the 3D world beyond.
-  const c = await rider(b, 'Foto', { ftp: 250 }, { set: { view: 'street', solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: false, bots: 0 }, road: null, v: 2 } } });
+  // What the 3D world is built with is kept, for the lines across the road.
+  const keep = () => { const post = Worker.prototype.postMessage; window.builds = []; Worker.prototype.postMessage = function (m, ...more) { if (m?.url) window.builds.push(m); return post.call(this, m, ...more); }; };
+  const c = await rider(b, 'Foto', { ftp: 250 }, { before: ctx => ctx.addInitScript(keep),
+    set: { view: 'street', solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: false, bots: 0 }, road: null, v: 2 } } });
   all.push(c);
   const asked = [];
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC', 'base64');
@@ -171,7 +174,10 @@ try {
   await until('no photo', () => c.page.evaluate(() => !document.querySelector('.ride').classList.contains('photos')), 10000);
   if (!world('zevenheuvelen')) skip('zevenheuvelen', 'the 3D world beyond the photos');
   else await until('the 3D world', () => c.page.evaluate(() => { const w = document.querySelector('canvas.world3d'); return !!w && !w.hidden && getComputedStyle(w).visibility === 'visible'; }), 60000);
-  console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond');
+  if (world('zevenheuvelen')) {
+    assert.deepEqual(await c.page.evaluate(() => window.builds.at(-1).lines.map(l => l.kind + (l.end ? ' end' : ''))), ['line end', 'kom', 'kom end', 'sprint'], 'the lines across its road');
+  }
+  console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road');
 
   // A host's kept plan, while its road comes: shown as kept, and a change
   // then goes to the group with the road, and is kept.

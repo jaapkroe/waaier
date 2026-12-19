@@ -537,6 +537,27 @@ test('the line down the middle stops at a zebra', need('alpe'), () => {
   }
 });
 
+// The lines across our road (lines.js): the whole width of it, on it, where
+// they were asked, and at the ends of a road that is no loop not past them.
+test('the start, the finish and the lines of a climb lie across the road', need('alpe'), () => {
+  const at = [0, 5000, alpe.route.total], s = S.build(alpe.world, alpe.route, { lines: at.map((d, i) => ({ at: d, kind: ['line', 'kom', 'line'][i], end: i > 0 })) });
+  const was = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0), sun = Math.min(1, S.light(0, 0, 1));
+  const rgb = c => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * sun)).join();
+  for (const [d, c] of [[1.3, '#f2f2ee'], [5000, '#d62f2f'], [alpe.route.total - 1.3, '#1d1d1f']]) {
+    const p = place(d), along = [], across = [], found = b => [...triangles(b, 'mark')].flatMap(([, n]) => [0, 1, 2].map(k => b.idx[n + k]))
+      .filter(i => [0, 1, 2].map(k => b.col[i * 4 + k]).join() === rgb(c) && Math.hypot(b.pos[i * 3] - p.x, b.pos[i * 3 + 1] - p.y) < 8);
+    assert.equal(found(was).length, 0, `none at ${d} m unless asked`);
+    for (const i of found(s)) {
+      const dx = s.pos[i * 3] - p.x, dy = s.pos[i * 3 + 1] - p.y;
+      along.push(dx * Math.sin(p.dir) + dy * Math.cos(p.dir));
+      across.push(dx * Math.cos(p.dir) - dy * Math.sin(p.dir));
+      near(s.pos[i * 3 + 2], p.z, 0.4, `its height at ${d} m`);
+    }
+    assert.ok(along.length && Math.max(...along.map(Math.abs)) < 1.3, `${d} m: ${along.length} corners, at most 1.3 m from it`);
+    assert.ok(Math.min(...across) < -1.2 && Math.max(...across) > 1.2, `${d} m: from side to side`);
+  }
+});
+
 test('a street that leaves ours is one piece with it: round kerbs, no verge across its mouth, its lines where it is the main road', need('alpe'), () => {
   // Ours a secondary road, straight at 600 m with nothing near; the map's
   // roads only a residential street to the left, or a primary across.

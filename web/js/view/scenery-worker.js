@@ -1,8 +1,9 @@
 // Builds the world of a route (engine/scenery.js) away from the ride, which
 // keeps going meanwhile: once, at the start, or a piece of a long route's
 // at a time (world3d.js), each then only drawn. One build a worker.
-// In: {url, route, detail, sky, span, held} (span: a piece's [from, to], m
-// along the route; held: those of the pieces drawn with it, its own too).
+// In: {url, route, detail, sky, span, held, lines} (span: a piece's [from,
+// to], m along the route; held: those of the pieces drawn with it, its own
+// too; lines: those across the road, engine/lines.js).
 // Out: {progress: {stage, at, to}} as it goes (at and to: how far of all,
 // 0..1, as the stage begins and once it is done), then the meshes, their
 // buffers handed over, or {error}.
@@ -40,7 +41,7 @@ async function download(url) {
   return all.buffer;
 }
 
-self.onmessage = async ({ data: { url, route, detail, sky, span, held } }) => {
+self.onmessage = async ({ data: { url, route, detail, sky, span, held, lines } }) => {
   try {
     const t0 = performance.now();
     const packed = await download(url);
@@ -52,7 +53,7 @@ self.onmessage = async ({ data: { url, route, detail, sky, span, held } }) => {
     const kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180), i = Math.min(route.n - 1, Math.round((span?.[0] || 0) / route.step));
     const x = (route.lon[i] - world.lon0) * kx, y = (route.lat[i] - world.lat0) * 111195.08;
     if (!world.near.inside(x, y)) throw new Error('the route is not in this world');
-    const out = build(world, route, { detail, sky, span, held, step: k => tell(k, ...SPANS[k]) });
+    const out = build(world, route, { detail, sky, span, held, lines, step: k => tell(k, ...SPANS[k]) });
     tell('upload', UPLOAD, 1);
     out.stats.load = Math.round(t1 - t0);
     out.stats.ms = Math.round(performance.now() - t1);

@@ -121,3 +121,24 @@ test('in fog the drawn road fades what stands in it by how far it is: the bare t
     assert.ok(standing.length > 30 && standing.every(a => a < 0.95), `${season}: ${standing.filter(a => a >= 0.95).length} of ${standing.length} not faded`);
   }
 });
+
+// The drawn road has the lines across it too (engine/lines.js): chequers
+// where it ends, on a lap after the first as well, and none far off.
+test('the drawn road has its start, its finish and its segments as lines', async () => {
+  const { World } = await import('../web/js/view/world.js');
+  const { build } = await import('../web/js/engine/route.js');
+  const ring = build('Rond', Array.from({ length: 121 }, (_, i) => ({ lat: 52 + 0.002 * Math.sin(i * Math.PI / 60), lon: 5 + 0.003 * Math.cos(i * Math.PI / 60), ele: 0 })));
+  assert.ok(ring.loop);
+  const fills = (d, lines) => {
+    let n = 0;
+    const ctx = new Proxy({ globalAlpha: 1, fillStyle: '' }, {
+      get: (o, k) => (k in o ? o[k] : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k === 'fill' ? () => { n++; } : () => {}),
+      set(o, k, v) { o[k] = v; return true; },
+    });
+    new World({ clientWidth: 800, clientHeight: 500, getContext: () => ctx }).draw({ route: ring, d, riders: [], dt: 0.03, lines });
+    return n;
+  };
+  const line = [{ at: 0, kind: 'line', end: true }], lap = ring.total;
+  for (const d of [lap - 10, 2 * lap - 10]) assert.ok(fills(d, line) > fills(d) + 20, `chequers at ${Math.round(d)} m`);
+  assert.equal(fills(lap / 2, line), fills(lap / 2), 'none half a lap off');
+});

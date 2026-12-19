@@ -13,6 +13,7 @@ import { at, place, turn } from './route.js';
 import { lightOf, seasonal, shade } from './sky.js';
 import { DETAIL, Pen, along, house, lamp, part, thing } from './things.js';
 import { kerbs, mainOf, rankOf, wayOut } from './junction.js';
+import { pattern } from './lines.js';
 import { band, covers, outside, pave, shape } from './paving.js';
 
 const M = 111195.08;  // m to a degree of latitude, as the bake has it
@@ -906,7 +907,8 @@ export const STAGES = [['water', 0.28], ['land', 0.25], ['ground', 0.08], ['road
 // that stretch of it; its world.own begins at `from`. held: the spans of
 // the pieces drawn with it, its own and its neighbours': its far ground
 // lies under their near ground (docs/world3d.md, "A world in pieces").
-export function build(world, route, { detail = 1, step, sky, span, held = span && [span] } = {}) {
+// lines: those painted across our road (lines.js).
+export function build(world, route, { detail = 1, step, sky, span, held = span && [span], lines = [] } = {}) {
   const t0 = Date.now(), DET = DETAILS[detail];
   const [s0, s1] = span || [0, Infinity];
   const within = (d, [a, b]) => d >= a && (d < b || b >= route.total);
@@ -945,11 +947,12 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   const ds = [];
   for (let d = 0; d <= route.total + 1e-6; d += ROAD_STEP) ds.push(d);
   if (ds.at(-1) < route.total - 0.05) ds.push(route.total);
-  // Its look: the class of the map's road there, the surface of its stretch (surfaces).
+  // Its look: the class of the map's road at the nearest point, the surface
+  // of its stretch (surfaces), from where that begins.
   const kinds = steady(world.own || []), surface = surfaces(world, route), kindAt = d => surface.find(([a, b]) => d >= a && d < b)?.[2];
   for (const d of ds) {
     const i = Math.min(kinds.length - 1, Math.round(d / route.step)), [k, src] = kinds[i] || ['', i];
-    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), k, q: roadOf([k], S, kindAt(Math.round(src * route.step))) });
+    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), k, q: roadOf([k], S, kindAt(d + (src - i) * route.step)) });
   }
   // The road's samples in buckets of 25 m, to find the nearest quickly.
   const BUCKET = 25;
@@ -1331,13 +1334,19 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   const marks = ({ c, dash, double }) => ({ c: lineOf(c), dash, at: double ? [[-0.17, -0.07], [0.07, 0.17]] : [[-0.06, 0.06]] });
   const roadMid = marks(C.mid), pathMid = marks(PATH), edgeLine = lineOf(C.edge);
   const midOf = q => (q.mid === 'path' ? pathMid : q.mid ? roadMid : null);
-  // Where a zebra crosses it (drawn with the things, below): the line down
-  // the middle stops 2.5 m either side. zebra[n]: one at sample n.
+  // Where a zebra crosses it (drawn with the things, below), or one of
+  // lines: the line down the middle stops 2.5 m either side. zebra[n]: one
+  // at sample n.
   const zebra = new Uint8Array(road.length), zebras = [];
   for (const [kind, x, y] of detail > 0 ? world.points || [] : []) {
     const hit = kind === 'crossing' && near.inside(x, y) ? nearRoad(x, y, 30) : { n: -1 }, p = road[hit.n];
     if (p && hit.d <= p.q.w / 2 && p.q.w >= 5 && !deck[hit.n]) { zebra[hit.n] = 1; zebras.push(p.d); }
   }
+  const sampleAt = d => Math.min(road.length - 2, Math.max(0, Math.floor(d / ROAD_STEP))); // the one at d, or just before it
+  // At the ends of a road that is no loop, whole on it.
+  const onIt = d => (route.loop ? d : Math.min(route.total - 1.3, Math.max(1.3, d)));
+  const painted = lines.filter(l => ours(l.at)).map(l => ({ ...l, at: onIt(l.at), n: sampleAt(onIt(l.at)) }));
+  for (const { at, n } of painted) { zebra[n] = zebra[n + 1] = 1; zebras.push(at, ...(at < 3 && route.loop ? [route.total] : [])); }
   const atZebra = (a, b) => zebras.some(d => a < d + 2.5 && b > d - 2.5);
   // Where the road has been ridden before, more than 40 m back (out and
   // back, or a lap's end on its start): it is there already, drawn once.
@@ -2003,6 +2012,25 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       const v = [[A, o0], [E, o0], [E, o1], [A, o1]].map(([p, o]) => {
         const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o; grow(b, x, y, p.z);
         return mk.v(x, y, p.z, mid.c[0], mid.c[1], mid.c[2]);
+      });
+      mk.quad(v[0], v[1], v[2], v[3]);
+    }
+  }
+
+  // The lines across it, at its slope: each corner between the samples it
+  // falls between (of a loop, round over its start).
+  const roadAt = d => {
+    const x = route.loop ? ((d % route.total) + route.total) % route.total : d;
+    const n = sampleAt(x), A = road[n], B = road[n + 1], f = (x - A.d) / (B.d - A.d);
+    return { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f, z: A.z + (B.z - A.z) * f, dir: A.dir + wrap(B.dir - A.dir) * f };
+  };
+  for (const l of painted) {
+    const b = blockAt(road[l.n].x, road[l.n].y), mk = meshOf(b, 'mark');
+    for (const [o0, o1, f0, f1, c] of pattern(l, road[l.n].q.w / 2)) {
+      const A = roadAt(l.at + f0), E = roadAt(l.at + f1), col = lineOf(c);
+      const v = [[A, o0], [A, o1], [E, o1], [E, o0]].map(([p, o]) => {
+        const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = p.z + 0.01; grow(b, x, y, z);
+        return mk.v(x, y, z, col[0], col[1], col[2]);
       });
       mk.quad(v[0], v[1], v[2], v[3]);
     }
