@@ -242,7 +242,7 @@ others by class, of a class those that give way under the others, each less
 what lies above it. It is cut tile by tile into
 the ground's cells, so that it lies on them, and in triangles (`pave`). The
 shapes are Clipper2's, the triangles earcut's, both in `web/vendor/`, as
-`make vendor` bundles them from npm.
+`make vendor` bundles them from npm (with a fix to Clipper2's `rectClip`).
 
 Two arms of a junction are the main road (`mainOf`), its lines on through;
 the others, and their kerbs, end at its edge, in their own colour. The map

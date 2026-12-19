@@ -1,5 +1,5 @@
 /* Clipper2, Copyright Angus Johnson 2010-2025 (https://www.angusj.com), in TypeScript by
-   countertype (@countertype/clipper2-ts 1.5.4), bundled by make vendor.
+   countertype (@countertype/clipper2-ts 1.5.4), with a fix to its rectClip, bundled by make vendor.
 
 Boost Software License - Version 1.0 - August 17th, 2003
 
@@ -4076,6 +4076,7 @@ var RectClip64 = class _RectClip64 {
         loc = prev;
         const intersection2Result = _RectClip64.getIntersection(this.rectPath, prevPt, path[i], loc);
         const ip2 = intersection2Result.point;
+        loc = intersection2Result.newLocation;
         if (prevCrossLoc !== 4 /* inside */ && prevCrossLoc !== loc) {
           this.addCorner(prevCrossLoc, loc);
         }

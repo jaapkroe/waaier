@@ -37,6 +37,15 @@ test('the surface: one piece where roads lie over each other, in the cells of th
   }
 });
 
+test('a large surface keeps all of itself in the cells it is cut into', () => {
+  // Clipper2's port lost a corner of a cell that an edge passes right
+  // through (make vendor mends it): these two lost 100 and 183 m².
+  for (const Q of [[[8.25, -5.33], [130.93, -33.19], [142.47, -149.3], [25.77, -146.99]], [[24.34, -24.68], [129.54, -8.45], [140.26, -132.63], [5.85, -135.59]]]) {
+    const want = Math.abs(Q.reduce((t, p, i) => t + (p[0] * Q[(i + 1) % 4][1] - Q[(i + 1) % 4][0] * p[1]) / 2, 0));
+    near(sum(paved([[shape(Q)]], 160, 20), p => p.area), want, 2, `${Q}`);
+  }
+});
+
 test('layers: a road over a path, the path only where the road is not, also under one not paved; a hole in a cell stays one', () => {
   const road = band([[0, -80], [160, -80]], 3, [false, false]), path = band([[80, -40], [80, -120]], 1, [false, false]);
   const pieces = paved([[road], [path]], 160, 160);
