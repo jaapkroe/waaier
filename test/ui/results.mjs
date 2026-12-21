@@ -2,8 +2,8 @@
 // test): connect with an address and a key, a ride on the demo trainer
 // kept back, a ride sent by itself, sent again. Strava with an app of one's
 // own: there and back, a state that is not this device's taken for nothing,
-// links of before asked again. Once before the first ride, what may be
-// linked. After a ride: the FIT file saved and shared, also where sharing
+// links of before asked again. The first ride with no note before it.
+// After a ride: the FIT file saved and shared, also where sharing
 // is refused; Strava by hand when it is not linked, and Garmin.
 // intervals.icu, played in the browser: connect, send with a few lines,
 // today's bike workout from its calendar. The numbers of a ride,
@@ -192,7 +192,7 @@ try {
   // upload page opened. And the way to Koppelen.
   assert.deepEqual(await page.locator('.send > button.btn').allInnerTexts(), ['Zet op Strava', 'Zet op Garmin', 'Koppelen'], 'Endurain has it already');
   await page.getByText('Met een tik, of vanzelf, naar Strava, intervals.icu of je Endurain? Dat koppel je bij Koppelen.').waitFor();
-  assert.equal(await page.getByText(/telt bij Garmin niet mee/).count(), 0, 'the line about Garmin is said before the first ride, not after it');
+  assert.equal(await page.getByText(/telt bij Garmin niet mee/).count(), 0, 'the line about Garmin is in Koppelen, not after the ride');
   assert.equal(await page.locator('.send button.go').innerText(), 'Zet op Strava');
   await page.getByText('Zelf kan ook: zet het bestand op strava.com/upload, intervals.icu of Garmin Connect.').waitFor();
   await page.context().route('https://www.strava.com/**', r => r.fulfill({ body: 'Strava' }));
@@ -374,42 +374,24 @@ try {
   await page.keyboard.press('Escape');
   console.log('ok  links of before: Strava asks again, an Endurain key waits for its address');
 
-  // Once, before the first ride: what may be linked, and Garmin; Koppelen
-  // from there, and on to the ride when that closes, or just ride. Not
-  // again, and not for who rode before.
-  const f = await rider(b, 'Fem', { ftp: 200 }, { set: { 'told.links': false } });
-  await f.page.getByRole('button', { name: /^Alleen rijden/ }).click();
-  const first = f.page.getByRole('dialog', { name: 'Voor je eerste rit' });
-  await first.getByText(/telt daar niet mee voor je trainingsbelasting/).waitFor();
-  await first.getByRole('button', { name: 'Koppelen' }).click();
-  await f.page.getByRole('dialog', { name: 'Koppelen' }).waitFor();
-  assert.equal(await f.page.getByRole('dialog', { name: 'Alleen rijden' }).count(), 0, 'not on to the ride while linking');
-  await f.page.keyboard.press('Escape');
-  await f.page.getByRole('dialog', { name: 'Alleen rijden' }).waitFor();
-  await f.page.keyboard.press('Escape');
+  // The first ride, with nothing linked and nothing ridden before: straight
+  // on to it, alone or in a group, and after an invite into that group; no
+  // note of what may be linked comes in between.
+  const f = await rider(b, 'Fem', { ftp: 200 });
   await f.page.getByRole('button', { name: /^Alleen rijden/ }).click();
   await f.page.getByRole('dialog', { name: 'Alleen rijden' }).waitFor();
-  assert.equal(await first.count(), 0, 'once');
-  const g = await rider(b, 'Gijs', { ftp: 200 }, { set: { 'told.links': false } });
+  assert.equal(await f.page.locator('dialog[open]').count(), 1, 'the ride alone, and nothing over it');
+  const g = await rider(b, 'Gijs', { ftp: 200 });
   await g.page.getByRole('button', { name: /^Samen rijden/ }).click();
-  await g.page.getByRole('dialog', { name: 'Voor je eerste rit' }).getByRole('button', { name: 'Gewoon rijden' }).click();
   await g.page.waitForSelector('.code');
-  // Who follows an invite and links first still joins the group after.
   const code = (await g.page.textContent('.code')).trim();
-  const inv = await rider(b, 'Ivo', { ftp: 200 }, { path: code, set: { 'told.links': false } });
-  await inv.page.getByRole('dialog', { name: 'Voor je eerste rit' }).getByRole('button', { name: 'Koppelen' }).click();
-  await inv.page.getByRole('dialog', { name: 'Koppelen' }).waitFor();
-  await inv.page.keyboard.press('Escape');
+  const inv = await rider(b, 'Ivo', { ftp: 200 }, { path: code });
   await inv.page.waitForSelector('.code');
   await g.page.waitForFunction(async () => (await import('/js/net.js')).net.room?.riders.length === 2);
-  const h = await rider(b, 'Hein', { ftp: 200 }, { set: { 'told.links': false } });
-  await h.page.evaluate(async () => (await import('/js/store.js')).rides.put({ id: 1, meta: { name: 'Eerder', start: 1 }, samples: [], laps: [], stats: {} }));
-  await h.page.getByRole('button', { name: /^Samen rijden/ }).click();
-  await h.page.waitForSelector('.code');
-  assert.equal(await h.page.getByRole('dialog', { name: 'Voor je eerste rit' }).count(), 0, 'who rode before');
-  assert.deepEqual([...f.errors, ...g.errors, ...h.errors, ...inv.errors], []);
-  for (const x of [f, g, h, inv]) await x.ctx.close();
-  console.log('ok  once before the first ride, what may be linked: to Koppelen and then on to the ride or the group, or just ride; not for who rode before');
+  assert.equal(await inv.page.locator('dialog[open]').count(), 0, 'into the group, and nothing over it');
+  assert.deepEqual([...f.errors, ...g.errors, ...inv.errors], []);
+  for (const x of [f, g, inv]) await x.ctx.close();
+  console.log('ok  the first ride: straight on to it, alone, in a group and after an invite; no note of what may be linked');
 
   // New here: fitness and form since the first ride, not over 0 weeks.
   await page.evaluate(async () => {

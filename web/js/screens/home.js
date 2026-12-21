@@ -6,7 +6,7 @@ import { JERSEYS, T, btn, fill, fmt, h, icon, lang, sheet } from '../ui.js';
 import { World } from '../view/world.js';
 import { validClub } from '../engine/club.js';
 import { helpSheet } from './help.js';
-import { firstNote, linkAgain, linkSheet, linkedNames } from './links.js';
+import { linkAgain, linkSheet, linkedNames } from './links.js';
 import { clubs, nextText, soloSheet, workoutSheet } from './lobby.js';
 import { profileSheet } from './me.js';
 
@@ -22,10 +22,10 @@ export function home(app) {
       sign(T('Meedoen', 'Join in'), T('Met de code van je groep', 'With your group’s code'), () => joinSheet(app, () => open, f => { relist = f; }), 'left'),
       sign(T('Alleen rijden', 'Ride alone'), T('Training of route, ook met rijmaatjes', 'Workout or route, with company if you like'), alone())),
     foot);
-  // A ride alone: first the questions about you, the first time, and once
-  // what may be linked; then the route or workout.
+  // A ride alone: first the questions about you, the first time; then the
+  // route or workout.
   function alone(workout) {
-    const go = () => firstNote(app, () => soloSheet(app, workout));
+    const go = () => soloSheet(app, workout);
     return () => (me.name ? go() : profileSheet(app, { first: true, then: go }));
   }
 

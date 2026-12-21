@@ -313,19 +313,16 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
 
   // The first time: the questions, once. Then the FTP test alone, on the
   // route's resistance with a virtual gear, and what it gave.
-  const n = await rider(b, '', { ftp: 0, erg: false }, { width, height, set: { 'told.links': false } });
+  const n = await rider(b, '', { ftp: 0, erg: false }, { width, height });
   const np = n.page;
   const press = (name, o = {}) => np.getByRole('button', { name, ...o }).first().click();
   await demo(np);
   await press(/Alleen rijden/); await look(np, 'first');
-  await press('Uitleg: FTP'); await look(np, 'first-ftp'); await np.keyboard.press('Escape');
+  await press('Uitleg: FTP', { exact: true }); await look(np, 'first-ftp'); await np.keyboard.press('Escape');
   await np.getByRole('radio', { name: /^Ik weet mijn FTP/ }).click(); await look(np, 'first-own');
   await np.getByRole('radio', { name: /^Af en toe/ }).click();
   await np.getByPlaceholder('Je naam').fill('Nieuw');
   await press('Verder');
-  // Before the first ride, once: what may be linked, and Garmin.
-  await np.getByRole('dialog', { name: 'Voor je eerste rit' }).waitFor(); await look(np, 'first-links');
-  await press('Gewoon rijden');
   await np.getByRole('radio', { name: 'Training' }).click();
   await np.locator('dialog button.pick').first().click();
   await press(/^FTP-test/); await look(np, 'solo-test');

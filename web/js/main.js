@@ -5,7 +5,7 @@ import { net } from './net.js';
 import { leaderOf } from './engine/group.js';
 import { cheered, groupSheet, heard, hush, leadNote, shout } from './screens/coach.js';
 import { home } from './screens/home.js';
-import { firstNote, linkSheet } from './screens/links.js';
+import { linkSheet } from './screens/links.js';
 import { askers, awaySheet, clubs, lobby, waitSheet } from './screens/lobby.js';
 import { profileSheet, sensorSheet } from './screens/me.js';
 import { mateScreen } from './screens/mate.js';
@@ -69,18 +69,15 @@ export function leaveRoom() {
   ]);
 }
 
-// Into a room ('' makes one), after the first questions about the rider,
-// and the first time what may be linked.
+// Into a room ('' makes one), after the first questions about the rider.
 function open(code) {
   if (app.config.offline) {
     note(T('De server is niet bereikbaar. Alleen rijden kan wel.', 'The server cannot be reached. Riding alone does work.'), { ms: 5000, kind: 'bad' });
     return;
   }
   if (!me.name) { profileSheet(app, { first: true, then: () => open(code) }); return; }
-  firstNote(app, () => {
-    note(T('Verbinden…', 'Connecting…'), { ms: 8000 });
-    net.join(code, profile());
-  });
+  note(T('Verbinden…', 'Connecting…'), { ms: 8000 });
+  net.join(code, profile());
 }
 
 // A ride alone, or the one the room has started. Who leads it without a

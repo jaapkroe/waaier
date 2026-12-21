@@ -136,7 +136,7 @@ test('the gears, the wide view, zen and the map in the corner come along, each o
 });
 
 test('no key of a link comes along: not Strava\'s app or tokens, an Endurain\'s address or key, nor intervals.icu\'s', () => {
-  for (const k of ['strava', 'strava.app', 'strava.wait', 'endurain', 'endurain.at', 'intervals', 'auto', 'told.links']) assert.ok(!B.KEPT.includes(k), k);
+  for (const k of ['strava', 'strava.app', 'strava.wait', 'endurain', 'endurain.at', 'intervals', 'auto']) assert.ok(!B.KEPT.includes(k), k);
   const settings = { strava: { access: 'a', refresh: 'r', expires: 1 }, 'strava.app': { id: '1', secret: 's' }, endurain: 'endurain_x', intervals: { id: 'i1', key: 'k' } };
   assert.deepEqual(B.backup([], settings, 1).settings, {});
 });

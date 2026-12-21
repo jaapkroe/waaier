@@ -145,8 +145,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   ready to ride; a run or a swim there stays out. Or a FIT file that you put
   on Strava or import at Garmin Connect yourself. Garmin has no other way in,
   and a ride imported there does not count for the training load: Koppelen
-  says so, and once before the first ride a short note, to record the ride on
-  the Garmin watch too when it should count.
+  says so, and to record the ride on the Garmin watch too when it should
+  count.
 - **Help**, the ? on the home screen: what the words mean, how a trainer
   connects, the iPhone app step by step, where your rides go, and who sees
   what. Beside it the language the app is in, NL or EN: a tap gives the

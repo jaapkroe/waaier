@@ -1,6 +1,6 @@
 // Koppelen: where rides may go from here, each linked by the rider with keys
 // of their own, kept on this device. And what does work for Garmin.
-import { rides, store } from '../store.js';
+import { store } from '../store.js';
 import * as endurain from '../endurain.js';
 import * as icu from '../intervals.js';
 import * as strava from '../strava.js';
@@ -64,33 +64,6 @@ function garmin() {
       + 'but it usually does not count for your load.')),
     h('li', {}, T('Van Strava of intervals.icu gaat een rit niet verder naar Garmin. Wel zet intervals.icu de trainingen van je kalender op je Garmin.',
       'From Strava or intervals.icu a ride goes no further to Garmin. intervals.icu does put the workouts on your calendar on your Garmin.')));
-}
-
-// Once, before the first ride, when nothing is linked: what Koppelen can
-// do, and Garmin, which counts only what its own devices record. then():
-// on to the ride when the note closes, or after Koppelen when that closes.
-export function firstNote(app, then) {
-  if (store.get('told.links') || linkedNames().length) { then(); return; }
-  const show = () => {
-    store.set('told.links', true);
-    let on = true;
-    const d = sheet(T('Voor je eerste rit', 'Before your first ride'), (_, close) => [
-      h('p', {}, T('Je ritten blijven op dit apparaat. Ze kunnen ook naar Strava, intervals.icu of je eigen Endurain, met een tik of vanzelf: '
-        + 'dat koppel je één keer, bij Koppelen op het beginscherm.',
-      'Your rides stay on this device. They can also go to Strava, intervals.icu or your own Endurain, with a tap or by themselves: '
-        + 'you link that once, in Link accounts on the home screen.')),
-      h('p', {}, T('Gebruik je Garmin? Neem de rit dan ook op met je horloge of fietscomputer. Een rit die je later zelf op Garmin Connect zet, '
-        + 'telt daar niet mee voor je trainingsbelasting.',
-      'Using Garmin? Then record the ride on your watch or bike computer as well. A ride you put on Garmin Connect yourself later '
-        + 'does not count for your training load there.')),
-      h('div', { class: 'row two' },
-        btn(T('Koppelen', 'Link accounts'), () => { on = false; close(); linkSheet(app).addEventListener('close', then); }, { ic: 'link' }),
-        btn(T('Gewoon rijden', 'Just ride'), close, { cls: 'go' })),
-    ]);
-    d.addEventListener('close', () => { if (on) then(); });
-  };
-  // Who rode before has seen what goes where.
-  rides.all().then(all => { if (all.length) { store.set('told.links', true); then(); } else show(); }, then);
 }
 
 // Strava: the rider's own Strava app, made once; then to Strava to let it in.
