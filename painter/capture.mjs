@@ -9,18 +9,16 @@
 //   node painter/capture.mjs film [name]       one of FILMS, a ride on end
 //
 // Into PAINTER_DATA (painter/data/ unless set), outside git. For each
-// picture, <name>-<k>.bin.gz: for each pixel, from the top, BYTES numbers of a
-// byte, then how far it is (f32, m; 0: the sky), then, of a rider, who moves,
-// which place on that part of the rider it is (3 × f32, m). Each pixel is of
-// the four the world is drawn in, two by two: its colour, how level its face
-// is, its grain and its shade are their mean, as a smooth edge has them; its
-// kind and how far it is those of the nearest. In <name>.json the camera of
-// each, how to come from a pixel to the place in the world, and where each part
-// of each rider is. <name>.png: its third picture, twice as big and smooth, for the teacher;
-// of a film, of every picture.
+// picture, <name>-<k>.bin.gz: for each pixel, from the top, its bytes, then
+// how far it is (f32, m; 0: the sky), then, of a rider, who moves, which
+// place on that part of the rider it is (3 × f32, m): web/js/view/photo.js's
+// `fours` of the four the world is drawn in, two by two. In <name>.json the
+// camera of each, how to come from a pixel to the place in the world, and
+// where each part of each rider is. <name>.png: its third picture, twice as
+// big and smooth, for the teacher; of a film, of every picture.
 //
-// The world's own shaders draw it. Here they are given more to write down:
-// `patch`, in the page, before the world makes them.
+// The world's own shaders draw it, with what the painter sees (world3d.js's
+// PAINT), as the photo look has it (web/js/view/photo.js).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzip } from 'node:zlib';
@@ -29,10 +27,6 @@ import { chromium } from 'playwright';
 import { URL, serve } from '../test/ui/lib.mjs';
 
 const W = 640, H = 384;
-// Of each pixel: its colour (3), kind, how level, grain fine and coarse, how much light the shade leaves, the kind of land and 1
-// (scenery.js), the kinds of its four, of a rider 1 + 16 × which of them + which part of it (rider3d.js), 0 (2).
-const BYTES = 16;
-const RIDER = 20; // the kind of a rider; a tree's is 10 and which of TREES it is
 const JERSEYS = ['#1f6feb', '#f08a24', '#1e9e6a', '#d6408a', '#7a4fd0', '#0f93a3', '#d9372c', '#8a5a2b']; // ui.js's
 const FRAMES = 4;
 const SEED = 1;
@@ -54,66 +48,10 @@ const DIR = join(process.env.PAINTER_DATA || join('painter', 'data'), what);
 mkdirSync(DIR, { recursive: true });
 const zip = promisify(gzip);
 
-// In the page, before anything else: every shader that draws the world also
-// writes, in a second and a third picture, the kind of thing, how level its
-// face is, the grain of the place it is at, and how far it is.
-function patch() {
-  const P = WebGL2RenderingContext.prototype, own = P.shaderSource;
-  const GRAIN = `
-uint mixed(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; return v.x; }
-float lattice(ivec3 c) { return float(mixed(uvec3(c + 1000000)) >> 8) / 16777216.0; }
-float smoothed(vec3 p) {
-  ivec3 c = ivec3(floor(p)); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  vec4 a = vec4(lattice(c), lattice(c + ivec3(1, 0, 0)), lattice(c + ivec3(0, 1, 0)), lattice(c + ivec3(1, 1, 0)));
-  vec4 b = vec4(lattice(c + ivec3(0, 0, 1)), lattice(c + ivec3(1, 0, 1)), lattice(c + ivec3(0, 1, 1)), lattice(c + ivec3(1, 1, 1)));
-  vec4 m = mix(a, b, f.z); vec2 n = mix(m.xy, m.zw, f.y); return mix(n.x, n.y, f.x);
-}
-// Grain of the world, as big as some pixels: of the two sizes nearest that, as far as each is.
-float grain(vec3 p, float pixels) {
-  float s = log2(max(1e-4, pixels * sqrt(length(dFdx(p)) * length(dFdy(p))))), l = floor(s);
-  return mix(smoothed(p / exp2(l)), smoothed(p / exp2(l + 1.0) + 17.0), s - l);
-}`;
-  P.shaderSource = function (s, src) {
-    const end = more => { src = src.replace(/\}\s*$/, `${more}\n}`); };
-    if (src.includes('uniform mat4 uM;') && src.includes('out vec3 vCol;')) {
-      src = src.replace('void main() {', 'out highp vec3 vAt;\nflat out float vLand;\nflat out float vPart;\nout highp vec3 vOwn;\nvoid main() {');
-      if (src.includes('aAt;')) end('  vAt = aAt.xyz + q * size; vLand = 0.0; vPart = 0.0; vOwn = vec3(0.0);');
-      else if (src.includes('uBone[')) {
-        // A rider goes along with its grain.
-        src = src.replace('uniform vec3 uAt;', 'uniform vec3 uAt;\nuniform float uWho;');
-        end('  vAt = aPos + aOf.x * 3.0; vLand = 0.0; vPart = 1.0 + uWho * 16.0 + floor(aOf.x + 0.5); vOwn = aPos;');
-      } else end('  vAt = aPos; vLand = aCol.a * 255.0; vPart = 0.0; vOwn = vec3(0.0);');
-    } else if (src.includes('in vec3 vCol;')) {
-      src = src.replace('precision mediump float;', `precision highp float;
-precision highp int;
-in highp vec3 vAt;
-flat in float vLand;
-flat in float vPart;
-in highp vec3 vOwn;
-uniform float uKind;
-layout(location = 1) out vec4 oG;
-layout(location = 2) out vec4 oD;
-layout(location = 3) out vec4 oS;${GRAIN}`)
-        .replace('out vec4 o;', 'layout(location = 0) out vec4 o;')
-        .replace('uniform float uBare;', 'uniform mediump float uBare;')
-        // No picture here of more samples to a pixel: a leaf is there or not.
-        .replace('if (a < 0.1) discard;', 'if (a < 0.5) discard;');
-      end(`  vec3 face = normalize(cross(dFdx(vP), dFdy(vP)));
-  float lit = dot(${src.includes('vLeaf') ? 'c' : 'vCol'}, vec3(1.0));
-  oG = vec4(uKind / 255.0, abs(face.z), grain(vAt, 2.5), grain(vAt, 14.0));
-  oD = vec4(length(vP), vOwn);
-  oS = vec4(clamp(dot(o.rgb, vec3(1.0)) / max(lit, 0.01), 0.0, 1.0), vLand / 255.0, vPart / 255.0, 1.0);`);
-    } else if (src.includes('uniform vec3 uTop;')) {
-      src = src.replace('out vec4 o;', 'layout(location = 0) out vec4 o;\nlayout(location = 1) out vec4 oG;\nlayout(location = 2) out vec4 oD;\nlayout(location = 3) out vec4 oS;');
-      end('  oG = vec4(0.0);\n  oD = vec4(0.0);\n  oS = vec4(1.0, 0.0, 0.0, 1.0);');
-    }
-    own.call(this, s, src);
-  };
-}
-
 // In the page: the world of a route, and a picture of it at d.
-async function open({ id, sky, W, H, BYTES, RIDER }) {
-  const [{ World }, { World3D }, { surfaceAt, unpack }, { TREES, EX }] = await Promise.all([import('/js/view/world.js'), import('/js/view/world3d.js'), import('/js/engine/route.js'), import('/js/engine/scenery.js')]);
+async function open({ id, sky, W, H }) {
+  const [{ World }, { World3D }, { surfaceAt, unpack }, { EX }, { BYTES, fours, targetOf }] = await Promise.all([import('/js/view/world.js'), import('/js/view/world3d.js'),
+    import('/js/engine/route.js'), import('/js/engine/scenery.js'), import('/js/view/photo.js')]);
   const route = unpack(await (await fetch(`/roads/${id}.json`)).json());
   sky = { ...sky, lat: route.lat?.[0] ?? 52 };
   window.was?.();
@@ -121,82 +59,23 @@ async function open({ id, sky, W, H, BYTES, RIDER }) {
   box.style.cssText = `position: fixed; left: 0; top: 0; width: ${W}px; height: ${H}px; z-index: 2147483647`;
   const c = box.appendChild(document.createElement('canvas')), fill = 'position: absolute; left: 0; top: 0; width: 100%; height: 100%';
   c.style.cssText = fill;
-  const w3 = new World3D(new World(c), id, route, sky), gl = w3.gl;
+  const w3 = new World3D(new World(c), id, route, sky, [], { inputs: true }), gl = w3.gl;
   w3.c.style.cssText = fill;
   window.was = () => { w3.close(); box.remove(); };
-  let sharp = 1;
-  Object.defineProperty(w3, 'scale', { get: () => sharp });
+  // As sharp as it gets: never plain, as it is while frames are slow.
+  Object.defineProperty(w3, 'scale', { get: () => 2 });
   w3.pace = { frame() {} };
   for (w3.go(100); !w3.ready && !w3.failed; w3.go(100)) await new Promise(r => setTimeout(r, 50));
   if (w3.failed) throw new Error(w3.failed);
-  for (const p of w3.parts.values()) p.signs = []; // their letters are not to be painted
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('no float pictures');
-
-  // The kind of what is drawn, from what the world sets before it draws.
-  let M = null, program = null, kind = 4, vao = null, j = 0;
-  const where = new Map(), over = (name, f) => { const was = gl[name].bind(gl); gl[name] = (...a) => { f(...a); return was(...a); }; };
-  const place = name => { const k = program; if (!where.has(k)) where.set(k, {}); return (where.get(k)[name] ??= gl.getUniformLocation(k, name)); };
-  over('useProgram', p => { program = p; kind = 4; j = 0; });
-  over('uniformMatrix4fv', (l, t, m) => { if (program === w3.mesh.p && m.length === 16) M = Array.from(m); });
-  over('polygonOffset', (a, b) => { kind = b === -2 ? 1 : b === -4 ? 2 : 3; });
-  over('disable', k => { if (k === gl.POLYGON_OFFSET_FILL) kind = 4; });
-  over('bindVertexArray', v => { vao = v; });
-  const tell = () => {
-    let k = kind;
-    TREES.forEach((t, i) => { if (w3.leaf[t]?.vao === vao || [...w3.parts.values()].some(p => p.trees[t].some(x => x.vao === vao))) k = 10 + i; });
-    const u = place('uKind');
-    if (u) gl.uniform1f(u, k);
-  };
-  over('drawElements', tell);
-  const parts = gl.getExtension('OES_draw_buffers_indexed'), OTHERS = [1, 2, 3];
-  const rest = on => { for (const i of OTHERS) parts.colorMaskiOES(i, on, on, on, on); };
-  const plainArrays = gl.drawArrays.bind(gl);
-  gl.drawArrays = (...a) => {
-    if (program === w3.rider.p) { gl.uniform1f(place('uKind'), RIDER); gl.uniform1f(place('uWho'), j++); }
-    // The dim patch under a rider changes the colour alone.
-    if (program === w3.patch.p) { for (const i of OTHERS) parts.disableiOES(gl.BLEND, i); rest(false); }
-    plainArrays(...a);
-    if (program === w3.patch.p) rest(true);
-  };
-  // The twigs of a bare crown further off are a shell that what is behind shows through, drawn last and mixed in. Painted it would be one of
-  // glass: so it is left out of the colours, and only says that there is a tree, how far it is, and its grain. Not to the teacher.
-  let mixed = false, without = false;
-  over('enable', k => { if (k === gl.BLEND) mixed = true; });
-  over('disable', k => { if (k === gl.BLEND) mixed = false; });
-  const instanced = gl.drawArraysInstanced.bind(gl);
-  gl.drawArraysInstanced = (...a) => {
-    if (mixed && without) return;
-    tell();
-    if (mixed) for (const i of OTHERS) parts.disableiOES(gl.BLEND, i);
-    if (mixed) parts.colorMaskiOES(0, false, false, false, false);
-    instanced(...a);
-    if (mixed) parts.colorMaskiOES(0, true, true, true, true);
-  };
-
-  const pictures = scale => {
-    const f = gl.createFramebuffer(), w = W * scale, h = H * scale;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
-    [gl.RGBA8, gl.RGBA8, gl.RGBA32F, gl.RGBA8].forEach((kindOf, i) => {
-      const t = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, kindOf, w, h);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
-    });
-    const d = gl.createRenderbuffer();
-    gl.bindRenderbuffer(gl.RENDERBUFFER, d);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
-    gl.drawBuffers([0, 1, 2, 3].map(i => gl.COLOR_ATTACHMENT0 + i));
-    return { f, w, h };
-  };
-  const double = pictures(2), fine = pictures(4);
-  const draw = (d, dt, p, scale, riders, wider) => {
-    sharp = scale;
+  // For the teacher, twice as big again and without the twigs of bare crowns: a see-through shell to us, to it of glass.
+  const double = targetOf(gl, W * 2, H * 2), fine = { ...targetOf(gl, W * 4, H * 4), twigs: false };
+  const draw = (d, dt, p, riders, wider) => {
+    w3.target = p;
     w3.drawn = '';
     w3.go(d);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, p.f);
-    gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
     w3.draw({ route, d, dt, wider, riders });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, p.f);
   };
   const send = (name, body) => fetch('/kept/' + name, { method: 'POST', body });
   const n = W * H, rgb = new Uint8Array(n * 16), g = new Uint8Array(n * 16), shade = new Uint8Array(n * 16), far = new Float32Array(n * 16);
@@ -206,34 +85,20 @@ async function open({ id, sky, W, H, BYTES, RIDER }) {
     start() { w3.cam = null; w3.pedal.clear(); },
     // The picture at d, dt s after the last: its numbers, and the camera.
     async frame(name, d, dt, riders, wider) {
-      draw(d, dt, double, 2, riders, wider);
+      draw(d, dt, double, riders, wider);
       const look = (i, format, type, into) => { gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.readPixels(0, 0, W * 2, H * 2, format, type, into); };
       look(0, gl.RGBA, gl.UNSIGNED_BYTE, rgb); look(1, gl.RGBA, gl.UNSIGNED_BYTE, g); look(2, gl.RGBA, gl.FLOAT, far); look(3, gl.RGBA, gl.UNSIGNED_BYTE, shade);
-      const out = new Uint8Array(n * (BYTES + 16)), f = new Float32Array(out.buffer, n * BYTES, n * 4), all = [0, 0, 0, 0];
-      for (let y = 0, b = 0; y < H; y++) for (let x = 0; x < W; x++, b++) {
-        const a = ((H * 2 - 1 - y * 2) * W * 2 + x * 2) * 4, o = b * BYTES;
-        all[0] = a; all[1] = a + 4; all[2] = a - W * 8; all[3] = a - W * 8 + 4;
-        let near = all[0];
-        for (const q of all) if (far[q] > 0 && (far[q] < far[near] || far[near] <= 0)) near = q;
-        const mean = (from, k) => (from[all[0] + k] + from[all[1] + k] + from[all[2] + k] + from[all[3] + k] + 2) >> 2;
-        for (let k = 0; k < 3; k++) { out[o + k] = mean(rgb, k); out[o + 4 + k] = mean(g, 1 + k); }
-        out[o + 3] = g[near];
-        out[o + 7] = mean(shade, 0);
-        out[o + 8] = shade[near + 1];
-        out[o + 13] = shade[near + 2];
-        for (let k = 0; k < 4; k++) out[o + 9 + k] = g[all[k]];
-        f[b] = far[near];
-        if (g[near] === RIDER) f.set(far.subarray(near + 1, near + 4), n + b * 3);
-      }
+      // Of each pixel its BYTES numbers, then how far each is, then of a rider where on its part (3 each).
+      const { bytes, far: dist, own } = fours({ rgb, g, far, shade }, W, H), out = new Uint8Array(n * (BYTES + 16));
+      out.set(bytes);
+      new Float32Array(out.buffer, n * BYTES, n * 4).set([...dist, ...own]);
       const { x, y, z, ground } = w3.cam;
       await send(name, out);
-      return { d, M, at: [x, y, z], ground, riders: w3.shown.map(r => ({ at: Array.from(r.at), bones: Array.from(r.bones, v => Math.round(v * 1e5) / 1e5) })) };
+      return { d, M: Array.from(w3.view.m), at: [x, y, z], ground, riders: w3.shown.map(r => ({ at: Array.from(r.at), bones: Array.from(r.bones, v => Math.round(v * 1e5) / 1e5) })) };
     },
     // The same, twice as big and smooth: two pixels each way to one.
     async smooth(name, d, riders, wider) {
-      without = true;
-      draw(d, 1e-9, fine, 4, riders, wider);
-      without = false;
+      draw(d, 1e-9, fine, riders, wider);
       const { w, h } = fine, big = new Uint8Array(w * h * 4), o = new OffscreenCanvas(w / 2, h / 2), q = o.getContext('2d'), im = q.createImageData(w / 2, h / 2);
       gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, big);
       for (let y = 0, n = 0; y < h / 2; y++) for (let x = 0; x < w / 2; x++, n += 4) {
@@ -253,7 +118,6 @@ const stop = await serve({ MAPILLARY_TOKEN: '', GOOGLE_MAPS_KEY: '' });
 const b = await chromium.launch({ args: ['--enable-features=Vulkan', '--use-angle=vulkan', '--ignore-gpu-blocklist'] });
 const page = await b.newPage({ viewport: { width: W, height: H } });
 page.on('pageerror', e => console.log('page:', e.message));
-await page.addInitScript(patch);
 const writing = new Set();
 await page.route('**/kept/*', async r => {
   const name = decodeURIComponent(r.request().url().split('/kept/')[1]), body = r.request().postDataBuffer();
@@ -278,7 +142,7 @@ const t0 = performance.now();
 try {
   if (what === 'film') {
     const name = more || 'film', { id, from, to, season, time, weather } = FILMS[name], sky = { season, time, weather };
-    const info = await page.evaluate(open, { id, sky, W, H, BYTES, RIDER }), frames = [], n = Math.floor(((to - from) / SPEED) * RATE);
+    const info = await page.evaluate(open, { id, sky, W, H }), frames = [], n = Math.floor(((to - from) / SPEED) * RATE);
     const me = { id: 'me', me: true, color: JERSEYS[0], cadence: 85 };
     const others = [{ id: 'a', from: 6, color: JERSEYS[6], cadence: 88 }, { id: 'b', from: 9, color: JERSEYS[2], cadence: 82, side: 0.9, woman: true }, { id: 'c', from: 24, color: JERSEYS[1], cadence: 90, stand: 1 }];
     for (let i = 0; i < n; i++) {
@@ -302,7 +166,7 @@ try {
       for (const [j, sky] of skies.entries()) {
         const half = seasons ? 0 : HALF, count = Math.round(each * (j ? (1 - half) / SKIES : half));
         if (!count) continue;
-        info = await page.evaluate(open, { id, sky, W, H, BYTES, RIDER });
+        info = await page.evaluate(open, { id, sky, W, H });
         for (let c = 0; c < count; c++) {
           // A route that is no loop, there and back: the same road looks another on the way back.
           const d0 = 30 + ((c + random()) / count) * (info.total * (info.loop ? 1 : 2) - 80), here = Math.min(d0, 2 * info.total - d0), step = 0.25 + random() * 0.6, frames = [];

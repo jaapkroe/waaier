@@ -19,6 +19,7 @@ import { lightOf } from '../engine/sky.js';
 import { hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
+import { KIND, Photo, photo3d } from './photo.js';
 import { BONES_N, PAINTS, pose, riderModel } from './rider3d.js';
 import { SHADED, Shadows } from './shadows.js';
 import { CORNER, NEAR_AT, TREE_IN, TREE_PART, leaves, model } from './trees3d.js';
@@ -53,6 +54,53 @@ const BRIGHT = `uniform vec3 uSunAt;
 uniform vec2 uLight;
 float bright(vec3 n) { return (uLight.x + (1.0 - uLight.x) * 1.25 * max(0.0, dot(n, uSunAt))) * uLight.y; }`;
 
+// For the photo look (photo.js), with PAINT defined: each program that
+// draws the world also writes, in three more pictures, the kind of thing
+// (uKind), how level its face is, the grain of the world where it is, how
+// far it is, and how much light its shadow leaves. The vertex shaders give
+// what the grain is of (vAt), the kind of land, which part of which rider
+// (vPart: 1 + 16 × uWho + its bone), and where on that part it is (vOwn).
+const SEEN_VS = `#ifdef PAINT
+out highp vec3 vAt;
+flat out float vLand;
+flat out float vPart;
+out highp vec3 vOwn;
+#endif`;
+const SEEN_FS = `#ifdef PAINT
+precision highp float;
+precision highp int;
+in highp vec3 vAt;
+flat in float vLand;
+flat in float vPart;
+in highp vec3 vOwn;
+uniform float uKind;
+layout(location = 1) out vec4 oG;
+layout(location = 2) out vec4 oD;
+layout(location = 3) out vec4 oS;
+uint mixed(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; return v.x; }
+float lattice(ivec3 c) { return float(mixed(uvec3(c + 1000000)) >> 8) / 16777216.0; }
+float smoothed(vec3 p) {
+  ivec3 c = ivec3(floor(p)); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec4 a = vec4(lattice(c), lattice(c + ivec3(1, 0, 0)), lattice(c + ivec3(0, 1, 0)), lattice(c + ivec3(1, 1, 0)));
+  vec4 b = vec4(lattice(c + ivec3(0, 0, 1)), lattice(c + ivec3(1, 0, 1)), lattice(c + ivec3(0, 1, 1)), lattice(c + ivec3(1, 1, 1)));
+  vec4 m = mix(a, b, f.z); vec2 n = mix(m.xy, m.zw, f.y); return mix(n.x, n.y, f.x);
+}
+// Grain of the world, as big as some pixels: of the two sizes nearest that, as far as each is.
+float grain(vec3 p, float pixels) {
+  float s = log2(max(1e-4, pixels * sqrt(length(dFdx(p)) * length(dFdy(p))))), l = floor(s);
+  return mix(smoothed(p / exp2(l)), smoothed(p / exp2(l + 1.0) + 17.0), s - l);
+}
+#else
+precision mediump float;
+#endif`;
+// The end of such a fragment shader: lit, the colour before its shadow.
+const seenEnd = lit => `#ifdef PAINT
+  vec3 face = normalize(cross(dFdx(vP), dFdy(vP)));
+  oG = vec4(uKind / 255.0, abs(face.z), grain(vAt, 2.5), grain(vAt, 14.0));
+  oD = vec4(length(vP), vOwn);
+  oS = vec4(clamp(dot(o.rgb, vec3(1.0)) / max(dot(${lit}, vec3(1.0)), 0.01), 0.0, 1.0), vLand / 255.0, vPart / 255.0, 1.0);
+#endif`;
+
 const MESH_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aCol;
@@ -66,6 +114,7 @@ uniform vec3 uTint;
 uniform float uSat;
 out vec3 vCol;
 out vec3 vP; // for SHADED
+${SEEN_VS}
 ${LIT}
 void main() {
   vec3 p = vec3(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${EX.toFixed(3)} - uCam.z);
@@ -74,6 +123,9 @@ void main() {
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
   vCol = mix(lit(aCol.rgb), uHaze, 1.0 - exp(-d / uFog));
+#ifdef PAINT
+  vAt = aPos; vLand = aCol.a * 255.0; vPart = 0.0; vOwn = vec3(0.0);
+#endif
 }`;
 
 const TREE_VS = `#version 300 es
@@ -93,6 +145,7 @@ out vec3 vCol;
 out vec3 vP;
 out vec3 vN;
 out vec3 vLeaf;
+${SEEN_VS}
 ${LIT}
 ${BRIGHT}
 void main() {
@@ -106,14 +159,20 @@ ${TREE_PART}
   // A bare crown's twigs (uBare 2, TREE_FS) of one light all over: no faces to be seen in the haze.
   col *= uBare > 1.5 ? 0.75 : bright(n) * tone;
   vCol = mix(lit(col), uHaze, 1.0 - exp(-d / uFog));
+#ifdef PAINT
+  vAt = aAt.xyz + q * size; vLand = 0.0; vPart = 0.0; vOwn = vec3(0.0);
+#endif
 }`;
 
 const FLAT_FS = `#version 300 es
-precision mediump float;
+${SEEN_FS}
 in vec3 vCol;
-out vec4 o;
+layout(location = 0) out vec4 o;
 ${SHADED}
-void main() { o = vec4(shaded(vCol), 1.0); }`;
+void main() {
+  o = vec4(shaded(vCol), 1.0);
+${seenEnd('vCol')}
+}`;
 
 // A bare tree's crown, in winter, is a haze of twigs that what lies behind
 // shows through: drawn last, over the sky, a little of its colour over what
@@ -125,13 +184,13 @@ void main() { o = vec4(shaded(vCol), 1.0); }`;
 // much of the pixel a leaf covers, the more of it kept the smaller it is.
 const TWIGS = 0.35;
 const TREE_FS = `#version 300 es
-precision mediump float;
+${SEEN_FS}
 in vec3 vCol;
 in vec3 vN;
 in highp vec3 vLeaf;
-uniform float uBare;
+uniform mediump float uBare;
 uniform sampler2D uLeaves;
-out vec4 o;
+layout(location = 0) out vec4 o;
 ${SHADED}
 void main() {
   bool crown = abs(vLeaf.z) < 0.5;
@@ -145,10 +204,16 @@ void main() {
     a = clamp((a - 0.5) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
     // A card seen from its side is but a spike: it goes.
     a *= smoothstep(0.08, 0.3, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), normalize(vP))));
+#ifdef PAINT
+    // Not smoothed over more samples a pixel: a leaf is there or not.
+    if (a < 0.5) discard;
+#else
     if (a < 0.1) discard;
+#endif
     c *= t.rgb / max(t.a, 0.01);
   }
   o = uBare > 1.5 ? vec4(c, ${TWIGS.toFixed(2)}) : vec4(shaded(c, normalize(vN), vLeaf.z < -0.5 ? 1.0 : 4.0), a);
+${seenEnd('c')}
 }`;
 
 // For the sun's maps (shadows.js), which keep only how far it sees: of a
@@ -180,6 +245,10 @@ uniform vec3 uTint;
 uniform float uSat;
 out vec3 vCol;
 out vec3 vP;
+${SEEN_VS}
+#ifdef PAINT
+uniform float uWho;
+#endif
 ${LIT}
 ${BRIGHT}
 void main() {
@@ -188,6 +257,9 @@ void main() {
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
   vCol = mix(lit(min(uPaint[int(aOf.y + 0.5)] * bright(n), 1.0)), uHaze, 1.0 - exp(-length(p) / uFog));
+#ifdef PAINT
+  vAt = aPos + aOf.x * 3.0; vLand = 0.0; vPart = 1.0 + uWho * 16.0 + floor(aOf.x + 0.5); vOwn = aPos;
+#endif
 }`;
 
 // A dim patch on the road under a rider, under any sky; and a sign, a
@@ -239,18 +311,27 @@ uniform float uHorizon;
 uniform vec3 uTop;
 uniform vec3 uLow;
 uniform vec3 uHaze;
-out vec4 o;
+layout(location = 0) out vec4 o;
+#ifdef PAINT
+layout(location = 1) out vec4 oG;
+layout(location = 2) out vec4 oD;
+layout(location = 3) out vec4 oS;
+#endif
 void main() {
   float t = clamp((vY - uHorizon) / max(0.05, 1.0 - uHorizon), 0.0, 1.0);
   o = vec4(vY < uHorizon ? uHaze : mix(uLow, uTop, sqrt(t)), 1.0);
+#ifdef PAINT
+  oG = vec4(0.0); oD = vec4(0.0); oS = vec4(1.0, 0.0, 0.0, 1.0);
+#endif
 }`;
 
 export class World3D {
   // overlay: the drawn World, whose canvas the names go on. id: worldOf's.
   // sky: the season, time and weather (engine/sky.js's skyOf); none: a
-  // summer's day. lines: those across the road (engine/lines.js). Nothing is
-  // built until go(d) says where the rider is.
-  constructor(overlay, id, route, sky = null, lines = []) {
+  // summer's day. lines: those across the road (engine/lines.js). inputs:
+  // its programs also write what the painter sees (PAINT), as in the photo
+  // look. Nothing is built until go(d) says where the rider is.
+  constructor(overlay, id, route, sky = null, lines = [], { inputs = false } = {}) {
     this.ov = overlay;
     this.route = route;
     this.lines = lines;
@@ -296,6 +377,11 @@ export class World3D {
     if (!gl) { this.failed = 'webgl2'; return; }
     if (!this.pieces.length) this.failed = 'no world';
     this.c.addEventListener('webglcontextlost', () => { this.failed = 'lost'; this.ready = false; });
+    // The photo look, where chosen (asked) and WebGPU is: until it paints, the world as it is.
+    this.asked = photo3d();
+    this.photo = this.asked && navigator.gpu && !this.failed ? new Photo(this) : null;
+    this.inputs = inputs || !!this.photo;
+    this.target = null; // where it draws instead of its canvas: {f, w, h, twigs} (photo.js's targetOf)
   }
 
   // Where the rider is, d m along as ridden (route.js's place): the pieces
@@ -317,7 +403,8 @@ export class World3D {
     this.at = at;
     this.waiting = !this.pieces[at].url || !this.pieces[own].url;
     this.ready = this.parts.has(at) && this.parts.has(own);
-    this.c.hidden = !this.ready;
+    this.c.hidden = !this.ready || !!this.photo?.shown;
+    if (this.photo) this.photo.c.hidden = !this.ready || !this.photo.shown;
   }
 
   #build(k) {
@@ -354,8 +441,9 @@ export class World3D {
 
   get coarser() { return this.scale < this.chosen; }
 
-  // Too slow for a sharpness of 1: then without shadows and loose leaves too.
-  get plain() { return this.scale < 1 && this.coarser; }
+  // Too slow for a sharpness of 1: then without shadows and loose leaves too;
+  // not for the painter, that learned with them.
+  get plain() { return this.scale < 1 && this.coarser && !this.photo?.shown; }
 
   // The next sharpness, round: the meter's tap.
   sharper() {
@@ -367,6 +455,7 @@ export class World3D {
   }
 
   close() {
+    this.photo?.close();
     this.job?.worker.terminate();
     this.job = null;
     const gl = this.gl;
@@ -407,12 +496,13 @@ export class World3D {
     for (const g of p.signs) if (g.map) gl.deleteTexture(g.map);
   }
 
-  #program(vs, fs) {
+  // paint: with what the painter sees, where the world has its inputs.
+  #program(vs, fs, paint = false) {
     const gl = this.gl;
     const p = gl.createProgram();
     for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
       const s = gl.createShader(type);
-      gl.shaderSource(s, src);
+      gl.shaderSource(s, paint && this.inputs ? src.replace('#version 300 es\n', '#version 300 es\n#define PAINT\n') : src);
       gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
       gl.attachShader(p, s);
@@ -432,13 +522,13 @@ export class World3D {
     // Shadows where the sun is seen, and not at the lowest detail.
     if (this.detail > 0 && this.L.clouds.grey < 0.5) this.shadows = new Shadows(gl, this.L.sun);
     const seen = fs => (this.shadows ? fs : fs.replace(SHADED, PLAIN));
-    this.mesh = this.#program(MESH_VS, seen(FLAT_FS));
-    this.tree = this.#program(TREE_VS, seen(TREE_FS));
-    this.rider = this.#program(RIDER_VS, seen(FLAT_FS));
+    this.mesh = this.#program(MESH_VS, seen(FLAT_FS), true);
+    this.tree = this.#program(TREE_VS, seen(TREE_FS), true);
+    this.rider = this.#program(RIDER_VS, seen(FLAT_FS), true);
     if (this.shadows) this.casts = { mesh: this.#program(MESH_VS, DEPTH_FS), tree: this.#program(TREE_VS, TREE_DEPTH_FS), rider: this.#program(RIDER_VS, DEPTH_FS) };
     this.patch = this.#program(BOARD_VS, PATCH_FS);
     this.sign = this.#program(BOARD_VS, SIGN_FS);
-    this.skyP = this.#program(SKY_VS, SKY_FS);
+    this.skyP = this.#program(SKY_VS, SKY_FS, true);
     const vao = (data, ...sizes) => {
       const v = gl.createVertexArray(), all = sizes.reduce((a, b) => a + b, 0);
       gl.bindVertexArray(v);
@@ -547,21 +637,26 @@ export class World3D {
   draw(s) {
     if (!this.ready) return;
     const t0 = performance.now();
-    const w = this.c.clientWidth, h = this.c.clientHeight;
+    const shown = this.photo?.shown ? this.photo.c : this.c, w = shown.clientWidth, h = shown.clientHeight;
     if (!w || !h) return;
     // The part of the screen the numbers leave free: the picture is made
     // for that, and goes on under them.
     const fr = s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
     this.cam = camera(this.place, s.d, pathAt(this.path, this.route, s.d, s.eye || 0), this.cam, s.dt || 0.03, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr));
-    const view = lens(this.cam, w, h, fr);
+    const view = (this.view = lens(this.cam, w, h, fr)); // view and shown: for photo.js and painter/capture.mjs too
     const cam = this.cam;
     const scale = this.scale;
-    const riders = (this.shown = this.#riders(view, w, s)); // shown: for painter/capture.mjs too
+    const riders = (this.shown = this.#riders(view, w, s));
+    const photo = this.photo?.fits(w, h) ? this.photo : null;
     // A piece more or less, or another under the rider (its far ground), is another picture.
     const key = [cam.x.toFixed(2), cam.y.toFixed(2), cam.z.toFixed(2), cam.yaw.toFixed(4), cam.pitch.toFixed(4), w, h, scale, fr.x, fr.y, fr.w, fr.h,
-      this.at, ...this.parts.keys(), ...riders.flatMap(r => [...r.at, r.turned].map(v => v.toFixed(2)))].join();
+      this.at, !!photo, ...this.parts.keys(), ...riders.flatMap(r => [...r.at, r.turned].map(v => v.toFixed(2)))].join();
     this.frame.drew = key !== this.drawn;
-    if (this.frame.drew) { this.drawn = key; this.#render(view, w, h, scale, riders); }
+    if (this.frame.drew) {
+      this.drawn = key;
+      this.#render(view, w, h, scale, riders, photo?.target);
+      photo?.paint(view, cam, riders);
+    }
     // The time from one picture to the next, while it moves, sets the pace.
     if (this.frame.drew && this.went) this.pace.frame(t0 - this.went, t0);
     this.went = this.frame.drew ? t0 : 0;
@@ -602,11 +697,15 @@ export class World3D {
     this.#image(c);
   }
 
-  #render(view, w, h, scale, riders) {
+  // target: where to draw instead of the canvas, what the painter sees too.
+  #render(view, w, h, scale, riders, target = this.target) {
     const { gl, cam } = this;
-    const W = Math.round(w * scale), H = Math.round(h * scale);
-    if (this.c.width !== W) this.c.width = W;
-    if (this.c.height !== H) this.c.height = H;
+    const W = target ? target.w : Math.round(w * scale), H = target ? target.h : Math.round(h * scale);
+    if (!target && this.c.width !== W) this.c.width = W;
+    if (!target && this.c.height !== H) this.c.height = H;
+    // What the painter is told is drawn; of a rider also which it is.
+    const tell = ({ u }, kind, who) => { if (u.uKind) gl.uniform1f(u.uKind, kind); if (u.uWho) gl.uniform1f(u.uWho, who); };
+    const ALL = [0, 1, 2, 3].map(i => gl.COLOR_ATTACHMENT0 + i), only = (...k) => target && gl.drawBuffers(ALL.map((b, i) => (k.includes(i) ? b : gl.NONE)));
     const timing = this.timer && this.queries.length < 4 ? gl.createQuery() : null;
     if (timing) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, timing);
     gl.enable(gl.DEPTH_TEST);
@@ -664,6 +763,7 @@ export class World3D {
       for (const kind of kinds) for (const p of parts) for (const [far, lo, hi] of ways) {
         const t = p.trees[kind][far];
         gl.uniform1f(prog.u.uBare, bare(kind));
+        tell(prog, KIND.trees + TREES.indexOf(kind));
         gl.bindVertexArray(t.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, t.inst);
         each(p.runs[kind], lo, hi, (first, count) => {
@@ -681,6 +781,7 @@ export class World3D {
       if (plain) return;
       for (const [kind, l] of Object.entries(this.leaf)) {
         gl.uniform1f(prog.u.uBare, boughs(kind));
+        tell(prog, KIND.trees + TREES.indexOf(kind));
         gl.bindVertexArray(l.vao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, l.n, l.trees);
         tris += (l.trees * l.n) / 3;
@@ -690,9 +791,10 @@ export class World3D {
     };
     this.#leafy();
     const cyclists = (prog, eye) => {
-      for (const r of riders) {
+      for (const [j, r] of riders.entries()) {
         const body = this.riderVaos[r.r.woman ? 1 : 0];
         gl.bindVertexArray(body);
+        tell(prog, KIND.rider, j);
         gl.uniform3f(prog.u.uAt, ...r.at.map((v, i) => v - eye[i]));
         gl.uniformMatrix4fv(prog.u['uBone[0]'], false, r.bones);
         if (prog.u['uPaint[0]']) gl.uniform3fv(prog.u['uPaint[0]'], PAINTS.flatMap(c => hex(c || r.r.color).map(v => v / 255)));
@@ -717,6 +819,7 @@ export class World3D {
       if (k === 1) leafy(tree);
     });
     look(view, cam);
+    if (target) { gl.bindFramebuffer(gl.FRAMEBUFFER, target.f); gl.drawBuffers(ALL); }
     gl.viewport(0, 0, W, H);
     gl.clearColor(...L.haze, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -726,12 +829,14 @@ export class World3D {
       // where the depth buffer is coarser; the lines over the road.
       const lift = kind === 'road' ? 1 : kind === 'mark' ? 2 : 0;
       gl.uniform1f(this.mesh.u.uLift, lift ? 0.07 + lift * 0.03 : 0);
+      tell(this.mesh, [KIND.land, KIND.road, KIND.lines][lift]);
       if (lift) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-lift, -2 * lift); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       meshes(kind, 0, Infinity, 'near');
     }
     // What is drawn only near: windows on their walls, lamps, hedges; a
     // little in front of what they lie on.
     gl.uniform1f(this.mesh.u.uLift, 0);
+    tell(this.mesh, KIND.small);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(-1, -3);
     meshes('deco', 0, null, 'decoNear');
@@ -748,6 +853,7 @@ export class World3D {
     };
     use(this.patch);
     over(true, false);
+    only(0); // it dims the colour, no more
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(-3, -6);
     gl.bindVertexArray(this.boardVao);
@@ -755,6 +861,7 @@ export class World3D {
       board(this.patch, [x - a * 1.1, y - b * 1.1, z - c * 1.1 + 0.035], [b * 0.8, -a * 0.8, 0], [a * 2.3, b * 2.3, c * 2.3]);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
+    only(0, 1, 2, 3);
     over(false);
     use(this.rider);
     cyclists(this.rider, eye);
@@ -772,24 +879,30 @@ export class World3D {
     gl.uniform3f(this.skyP.u.uHaze, ...L.haze);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
-    // The signs, each facing the camera; their edges over what is behind.
+    // The signs, each facing the camera; their edges over what is behind. Not
+    // for the painter, that would paint their letters.
     use(this.sign);
     over(true, true);
     gl.bindVertexArray(this.boardVao);
-    for (const g of parts.flatMap(p => p.signs)) {
+    for (const g of target ? [] : parts.flatMap(p => p.signs)) {
       if (Math.abs(g.x - cam.x) > 400 || Math.abs(g.y - cam.y) > 400 || !view.project(g.x, g.y, g.z)) continue;
       if (!g.map) this.#picture(g); else gl.bindTexture(gl.TEXTURE_2D, g.map);
       board(this.sign, [g.x, g.y, g.z * EX], [Math.cos(cam.yaw) * g.board.w, -Math.sin(cam.yaw) * g.board.w, 0], [0, 0, g.board.h]);
     }
-    // The twigs of the bare crowns, over all of it (TREE_FS).
+    // The twigs of the bare crowns, over all of it (TREE_FS). The painter
+    // would paint a shell of glass: to it they only say that a tree is there.
     const bare = TREES.filter(kind => this.bare.has(kind));
-    if (bare.length) {
+    if (bare.length && target?.twigs !== false) {
       use(this.tree);
       over(true, false);
+      if (target) gl.disable(gl.BLEND);
+      only(1, 2, 3);
       trees(this.tree, bare, () => 2, [[0, 0, at.full], [1, at.full, at.far]]);
+      only(0, 1, 2, 3);
     }
     over(false);
     gl.bindVertexArray(null);
+    if (target) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     if (timing) { gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.queries.push(timing); }
     this.frame.tris = Math.round(tris);
     this.frame.draws = draws;

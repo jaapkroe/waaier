@@ -6,6 +6,7 @@
 import { SEASONS, TIMES, WEATHERS, keep, seasonAt, skyOf } from '../engine/sky.js';
 import { me, saveMe, store } from '../store.js';
 import { T, btn, choice, h, note, sheet } from '../ui.js';
+import { photo3d } from '../view/photo.js';
 import { palette } from '../view/world.js';
 import { detail3d } from '../view/world3d.js';
 
@@ -93,7 +94,8 @@ export function skySheet(app, { plan, lat, can, solo, set, redraw, world = true,
 const photos = () => T('Foto’s van de weg waar je rijdt, steeds de volgende; waar er geen is, de 3D-wereld.',
   'Photos of the road where you ride, each next one as you go; where there is none, the 3D world.');
 
-// The picture: 2D, 3D or street view; with 3D its detail, with street view
+// The picture: 2D, 3D or street view; with 3D its detail and, where the
+// browser has WebGPU, the photo look; with street view
 // where the photos come from and what goes where. world: the route has a
 // 3D world (else 3D is the drawn road too); street: photos may be shown on it.
 export function viewField(app, draw, { world = true, street = true } = {}) {
@@ -118,6 +120,11 @@ export function viewField(app, draw, { world = true, street = true } = {}) {
       choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'),
         [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(),
         x => { store.set('detail3d', x); draw(); app.refresh(); })),
+    v !== '2d' && 'gpu' in navigator && h('div', { class: 'field tall' }, h('b', {}, T('Fotolook', 'Photo look')),
+      choice(T('Fotolook', 'Photo look'), [[false, T('Uit', 'Off')], [true, T('Aan', 'On')]], photo3d(),
+        x => { store.set('photo3d', x); draw(); app.refresh(); }),
+      h('p', { class: 'hint' }, T('Een proef: een klein netwerk op dit toestel schildert de 3D-wereld als een foto. Het vraagt een snelle GPU.',
+        'A trial: a small network on this device paints the 3D world as a photo. It needs a fast GPU.'))),
     v === 'street' && all.length > 0 && streetField(app, draw),
   ];
 }

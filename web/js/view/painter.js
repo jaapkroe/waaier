@@ -179,3 +179,12 @@ export function halves(data) {
   }
   return out;
 }
+
+// Numbers in 16 bits back to 32.
+export function fromHalves(u) {
+  if (typeof Float16Array === 'function') return Float32Array.from(new Float16Array(u.buffer, u.byteOffset, u.length));
+  return Float32Array.from(u, v => {
+    const e = (v >> 10) & 31, m = v & 1023, s = v >> 15 ? -1 : 1;
+    return e === 31 ? (m ? NaN : s * Infinity) : s * (e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24);
+  });
+}

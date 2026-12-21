@@ -20,6 +20,7 @@ import { JERSEYS, T, ZONES, beep, btn, choice, fill, fmt, h, icon, inkOn, note, 
 import { Course } from '../view/course.js';
 import { Loading, bakeBar } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
+import { photo3d } from '../view/photo.js';
 import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
 import { World3D, detail3d, worldOf } from '../view/world3d.js';
@@ -172,13 +173,14 @@ export function rideScreen(app) {
   // drawing costs, for who wants to see.
   let world3d = null;
   let broken = false; // the 3D world failed on this device: not again this ride
+  let brokenPhoto = false; // the photo look failed, and said so
   let meter = null;
   let loading = null;
   const view = el.querySelector('.view');
   function pickWorld() {
     const id = picture() !== '2d' && !broken && s.route ? worldOf(s.plan?.route, s.route) : null;
-    // Another level of detail: built anew.
-    if (world3d && world3d.detail !== detail3d()) { world3d.close(); world3d = null; }
+    // Another level of detail, or the photo look on or off: built anew.
+    if (world3d && (world3d.detail !== detail3d() || world3d.asked !== photo3d())) { world3d.close(); world3d = null; }
     if (id && !world3d) world3d = new World3D(world, id, s.route, sky, across);
     if (world3d?.failed) {
       note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
@@ -189,6 +191,13 @@ export function rideScreen(app) {
       if (picture() === '3d') setPicture('2d');
     }
     if (world3d && (!id || world3d.failed)) { world3d.close(); world3d = null; }
+    // The photo look that cannot paint here says so, once a ride: the 3D world goes on.
+    if (world3d?.photo?.failed && !brokenPhoto) {
+      brokenPhoto = true;
+      note(world3d.photo.failed === 'no network'
+        ? T('Deze server heeft de fotolook niet; de 3D-wereld gaat door.', 'This server does not have the photo look; the 3D world goes on.')
+        : T('De fotolook lukt hier niet; de 3D-wereld gaat door.', 'The photo look does not work here; the 3D world goes on.'));
+    }
     // While it builds the piece here: how far it is. Not while the server
     // still bakes that piece: its own bar says so.
     if (loading && (loading.of !== world3d || world3d.waiting)) { loading.el.remove(); loading = null; }

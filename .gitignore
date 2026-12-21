@@ -10,4 +10,6 @@ build
 web/worlds/*.bin
 # what the painter's network is taught with, and its weights (docs/painter.md)
 painter/data
+# what it learned, for the photo look (painter/export.py)
+web/painter/
 __pycache__

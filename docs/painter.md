@@ -2,8 +2,8 @@
 
 A small network that paints the 3D world's picture as a photo, on the device
 itself. What is here: the network in the browser, a page that tests whether a
-device is fast enough, and the scripts that teach it. A ride does not use it
-yet.
+device is fast enough, the photo look of a ride, a trial, and the scripts
+that teach it.
 
 A large model that makes photos is far too slow for a phone. So it works
 beforehand, on a computer: the *teacher* paints pictures of our world as
@@ -47,8 +47,8 @@ ride, so a device reckons them in once, at its start (`weights` in `net.py`),
 and a picture takes no longer for it.
 
 It gives the colour of each pixel, and how much of the last picture stays.
-It paints the riders, up to eight of them, as the rest. The signs and the names
-the app draws over it, so that their letters stay letters.
+It paints the riders, up to eight of them, as the rest. The names the app
+draws over it, so that their letters stay letters; the signs it leaves out.
 
 ## In the browser (`web/js/view/painter.js`)
 
@@ -57,6 +57,27 @@ our own: the app's policy (the [server](server.md)) allows no WebAssembly,
 which the usual runtimes need. It reckons in 16 bits where the GPU can.
 `test/ui/painter.mjs` compares it with PyTorch, on a machine whose GPU WebGPU
 reaches.
+
+## In a ride (`web/js/view/photo.js`)
+
+The *Photo look* under *Your view*, off unless chosen, where the browser has
+WebGPU. The 3D world then draws besides its colours what the network sees
+(`PAINT` in [`world3d.js`](world3d.md)), into four pictures twice as big each
+way as the painted one; two by two of their pixels go into one of five tiles
+in the world's own canvas (`PACK`, as `capture.mjs` packs a clip), and so to
+WebGPU. There the last picture is moved along with the camera and each part
+of each rider as `clips.py` does it (`GATHER`), the network paints, and its
+picture, 384 pixels high as those it learned from, takes the place of the
+3D one.
+
+What it learned is in `web/painter/<size>.bin`, which `painter/export.py`
+writes from what `train.py` taught; not in git, like the worlds, and
+`make image` takes it when it is there. Without it a ride says that this
+server has no photo look, and where it fails, that it does not work here;
+both go on in 3D.
+
+`test/ui/painter.mjs` compares each step with what `capture.mjs` and PyTorch
+make (`painter/check.py`), and rides with it.
 
 ## Is a device fast enough
 

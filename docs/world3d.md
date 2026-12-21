@@ -310,6 +310,12 @@ The camera aims at the part of the picture the riders' row, the numbers and
 the buttons leave free (`lens`). The signs stand on the verge, each a picture
 on a board that faces the camera.
 
+**For the photo look** ([the painter](painter.md)) each shader also writes,
+with `PAINT`, what the painter's network sees: the kind of thing, how level
+its face is, the grain fixed to the world, how far it is and how much sun
+it gets; into the pictures of a `target` instead of the canvas, the signs
+left out.
+
 **The riders** (`web/js/view/rider3d.js`) are a model of a person on a racing
 bike, 1.66 m to the helmet in the saddle, in each rider's colour: a man or a
 woman (of the company of a ride alone: `WOMEN` in `engine/company.js`). Its
