@@ -114,31 +114,25 @@ test('the rider behind holds the wheel on a quarter less power', () => {
 
 // One already riding: at `v` m/s on `watts`.
 const rolling = (d, v, watts) => Object.assign(new Ride({ ftp: 260, kg: 75, d }), { v, power: watts });
-// One wheel at 35 km/h, on the watts for that in the wind; me half a metre
-// behind it on P, for secs: when past it, or else how far behind.
+// One wheel at 35 km/h, on the watts for that with one close behind it (2%
+// less wind); me half a metre behind it on P, for secs: when past it, or
+// else how far behind.
 function onWheel(P, secs = 120) {
-  const V = 35 / 3.6;
-  const w = rolling(100, V, powerAt(V, 0, 75));
+  const V = 35 / 3.6, front = powerAt(V, 0, 75, 0.98);
+  const w = rolling(100, V, front);
   const me = rolling(100 - BIKE_LEN - 0.5, V, P);
-  const seen = { past: null, most: 0 };
-  race([w, me], secs, id => (id ? P : powerAt(V, 0, 75)), {
-    act: t => {
-      if (seen.past === null && me.d - BIKE_LEN > w.d) seen.past = t;
-      // The spring: never more than a fifth of what the wheel saves.
-      const { S } = saving(me, [w]);
-      seen.most = Math.max(seen.most, Math.abs(me.spring) - 0.2 * S * 0.5 * 1.2 * cda(75) * me.v ** 2);
-    },
-  });
-  return { ...seen, room: w.d - BIKE_LEN - me.d, me, w };
+  let past = null;
+  race([w, me], secs, id => (id ? P : front), { act: t => { if (past === null && me.d - BIKE_LEN > w.d) past = t; } });
+  return { past, room: w.d - BIKE_LEN - me.d, me, w };
 }
 
-test('on a wheel the watts decide: too few and you are dropped, the spring holds a few per cent less, harder rides through', () => {
-  // 151 W holds a wheel of 216 W at 35 km/h half a metre behind it.
-  assert.ok(onWheel(130).room > 50, 'dropped');
-  for (const P of [145, 150]) {
-    const { room, past, most, me } = onWheel(P, 600);
+test('on a wheel the watts decide: too few and you are dropped, a little more sits closer, harder rides through', () => {
+  // 151 W holds a wheel of 213 W at 35 km/h half a metre behind it; nothing
+  // pulls one who rides less back to it.
+  assert.ok(onWheel(150).room > 50, 'dropped');
+  for (const P of [152, 155]) {
+    const { room, past, me } = onWheel(P, 600);
     assert.ok(past === null && room > 0.3 && room < 0.8 && me.cf < 0.7, `${P} W: on the wheel for ten minutes, ${room.toFixed(2)} m`);
-    assert.ok(most < 1e-9, `the spring within a fifth of the saving: ${most}`);
   }
   const closer = onWheel(200);
   assert.ok(closer.past === null && closer.room < 0.3 && closer.me.cf > 0.8, `200 W: closer, partly beside it, in the wind: cf ${closer.me.cf.toFixed(2)}`);
@@ -146,10 +140,6 @@ test('on a wheel the watts decide: too few and you are dropped, the spring holds
   const through = onWheel(230);
   assert.ok(through.past !== null && through.past < 30, `230 W past in ${through.past?.toFixed(1)} s`);
   assert.ok(onWheel(300).past < 12);
-  // In the wind no spring.
-  const alone = rolling(0, 9, 200);
-  race([alone], 10, () => 200);
-  assert.equal(alone.spring, 0);
 });
 
 test('520 W leaves a group riding 150 W in seconds, from the front and from the back, never slower than it', () => {
@@ -223,11 +213,12 @@ test('equal watts ride beside each other; harder goes past and stays past', () =
   assert.ok(rs[1].d - rs[0].d > 10, 'a push takes the lead');
 });
 
-test('downhill all ride as fast as alone: nothing holds anyone', () => {
+test('downhill nothing holds anyone: none slower than alone, together a little faster', () => {
   for (const grade of [-0.05, -0.1]) {
     const rs = roll(4);
     race(rs, 300, () => 0, { grade });
-    rs.forEach(r => near(r.v, speedAt(0, grade, 75), 0.05, `${grade}`));
+    const alone = speedAt(0, grade, 75);
+    rs.forEach(r => assert.ok(r.v > alone - 0.05 && r.v < alone * 1.02, `${grade}: ${(r.v * 3.6).toFixed(2)} km/h, alone ${(alone * 3.6).toFixed(2)}`));
   }
 });
 
@@ -246,13 +237,13 @@ test('keep together: the strong one pulls the group, who falls behind is pulled 
   race(two, 300, id => (id ? 150 : 250));
   assert.ok(two[0].band < -5, `the strong one pulls: ${two[0].band.toFixed(1)} N`);
   near(two[0].band + two[1].band, 0, 1e-9, 'and the forces add up to 0');
-  // 520 W and 150 W: 42.2 km/h together, 5.5 m apart; without it 48.3 and 30.4.
+  // 520 W and 150 W: 42.0 km/h together, 5.6 m apart; without it 48.3 and 30.4.
   for (const together of [true, false]) {
     const V = 35 / 3.6;
     const rs = [rolling(100, V, 520), rolling(100 - BIKE_LEN - 0.5, V, 150)].map(r => Object.assign(r, { together }));
     race(rs, 300, id => (id ? 150 : 520));
     if (!together) { assert.ok(rs[0].d - rs[1].d > 1000); continue; }
-    rs.forEach(r => near(r.v * 3.6, 42.2, 0.3));
+    rs.forEach(r => near(r.v * 3.6, 42.0, 0.3));
     assert.ok(rs[0].d - rs[1].d < 7 && rs[0].band < 0 && rs[1].band > 0, `${(rs[0].d - rs[1].d).toFixed(1)} m apart, the strong one pulls`);
   }
   // Four at 200 W; the third stops for a minute, then pedals again.
@@ -419,19 +410,33 @@ test('the company in my wheel rides as a rider does: easing, not stopping, and n
 
 test('"like you" counts only my seconds in the wind: sitting in their wheel neither slows nor speeds them', () => {
   // I have ridden a minute at 200 W in the wind; now five at the back of their
-  // line at 142 W (bots in no mood, so that 142 W holds the last wheel and does
-  // not come past it), then two at 230 W, which takes me past them into the
-  // wind. Their aim in W: companyEffort of my FTP.
-  const line = { me: { d: 123.4, v: 9.4, power: 142 }, bots: [0, 1, 2].map(i => ({ d: 130 - i * 2.2, v: 9.4 })), like: { avg: 200 / 265, secs: 60 } };
-  let sheltered = 0, aim = 0;
-  const { me, company, like } = withCompany(3, { watts: t => (t < 300 ? 142 : 230), secs: 420, at: line, calm: true,
-    each: (t, { me, company, like }) => {
-      if (t <= 300 && me.cf < LIKE_CF - 0.1 && company.seen().every(o => o.d > me.d)) sheltered++;
-      if (t === 300) aim = companyEffort(like) * 265;
-    } });
-  near(aim, 200, 2, `${sheltered} of 300 s at the back of their line at 142 W: their aim is still my 200 W in the wind`);
+  // line (bots in no mood), holding the last wheel as a rider does: harder as
+  // the gap grows and the wheel goes faster, ten times a second, with the
+  // demo trainer's ±6 W. Then two at 230 W, which takes me past them into
+  // the wind. Their aim in W: companyEffort of my FTP.
+  const ftp = 265;
+  const me = Object.assign(new Ride({ ftp, kg: 72, d: 123.4 }), { v: 9.4, power: 142 });
+  const company = new Company(['A', 'B', 'C'], { ftp, kg: 72, even: false, random: () => 0.5 });
+  company.bots.forEach((b, i) => Object.assign(b.ride, { d: 130 - i * 2.2, v: 9.4 }));
+  const noise = seeded(8);
+  let like = { avg: 200 / 265, secs: 60 }, sheltered = 0, aim = 0;
+  for (let t = 0; t < 420; t++) {
+    const effort = companyEffort(like), n = (noise() - 0.5) * 12;
+    let sum = 0;
+    for (let k = 0; k < 10; k++) {
+      const last = company.seen().reduce((a, o) => (o.d < a.d ? o : a));
+      const power = t < 300 ? Math.max(0, 142 + 30 * (last.d - BIKE_LEN - me.d - 0.45) + 300 * (last.v - me.v) + n) : 230 + n;
+      sum += power;
+      company.step(0.1, { effort, me: mine(me, power) });
+      me.step(0.1, { power, grade: 0, others: company.seen() });
+    }
+    like = likeYou(like, sum / 10 / ftp, me.cf);
+    if (t < 300 && me.cf < LIKE_CF - 0.1 && company.seen().every(o => o.d > me.d)) sheltered++;
+    if (t === 299) aim = companyEffort(like) * ftp;
+  }
+  near(aim, 200, 2, `${sheltered} of 300 s at the back of their line: their aim is still my 200 W in the wind`);
   assert.ok(sheltered >= 290, `sheltered at the back of their line ${sheltered} of 300 s`);
-  const after = companyEffort(like) * 265;
+  const after = companyEffort(like) * ftp;
   assert.ok(after > 220, `two minutes at 230 W, past them: their aim follows, ${after.toFixed(0)} W`);
   assert.ok(company.seen().every(o => Math.abs(o.d - me.d) < 30), 'and we ride together');
 });

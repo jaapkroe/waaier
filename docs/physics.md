@@ -80,12 +80,11 @@ message for it, Wahoo and Elite trainers have none.
 
 ## With others
 
-    m·a = η·P/v − m·g·(sin θ + Crr·cos θ) − ½·ρ·CdA·CF·v² + F_spring + F_band
+    m·a = η·P/v − m·g·(sin θ + Crr·cos θ) − ½·ρ·CdA·CF·v² + F_band
 
 The road is the same sum as alone; a wheel ahead only makes CF less than 1.
-The last two terms are ours, rules of the game, each below: a small spring
-that keeps a place on a wheel, and a band that keeps a group together, only
-when chosen. Nothing else changes a speed: there is no brake, no passing
+The last term is ours, a rule of the game (*Together*, below): a band that
+keeps a group together, only when chosen. Nothing else changes a speed: there is no brake, no passing
 mode and no hold. Riders are placed only along the road: who overlaps
 another rides beside it, and the screen draws them side by side.
 
@@ -118,12 +117,11 @@ On one wheel at 35 km/h, its rider on 213 W (2% less wind with you behind);
 
 | your watts | |
 |---|---|
-| 135 or less | dropped |
-| 140 | on the wheel, 0.66 m behind it (the spring) |
-| 150 | half a metre behind |
-| 165 to 200 | closer, 0.4 to 0.15 m, partly beside it: the wind takes the rest, the spring a few watts |
-| 215 | beside it, and past in a minute |
-| 230 | past in 19 s |
+| 150 or less | dropped: nothing pulls you back to the wheel |
+| 151 | on the wheel, half a metre behind it |
+| 155 to 210 | closer, 0.46 to 0.05 m, partly beside it: the wind takes the rest |
+| 215 | past in 49 s |
+| 230 | past in 18 s |
 | 300 | past in 9 s |
 
 So who rides harder than the wheel needs comes closer and partly beside it,
@@ -132,35 +130,14 @@ gap grows. Coming up faster you never slow down: the shelter grows as you
 come closer and goes as you come beside. On the watts that hold 1 m/s more
 in the wind you pass three riders in 31 s, never slower than you came.
 
-**The spring** (ours). A steady power does not stay on a wheel by itself: a
-little further back is a little less shelter, so further back still. Towards
-half a metre behind the wheel that shelters you:
-
-    F_spring = m · (ω² · (c − 0.5) + 2ω · (v of the wheel − v)),  ω = 0.3 /s
-
-never more than a fifth of what that wheel saves you, 0.2 · S · ½·ρ·CdA·v².
-It is at that most from some 20 cm or 3 cm/s off, so in effect a small
-steady pull towards the wheel, or push back from it: at half a metre on one
-wheel at most 5 W at 25 km/h, 13 W at 35, 28 W at 45. It is nothing in the
-wind and beside a wheel, and little where a wheel saves little, as on a
-climb. Who stays on one wheel for ten minutes at a steady power, from these
-watts up to about those of the one in front:
-
-| | in front | the wheel needs | stays on from |
-|---|---|---|---|
-| flat, 25 km/h | 92 W | 69 W | 65 W (−6%) |
-| flat, 35 km/h | 213 W | 151 W | 140 W (−7%) |
-| flat, 45 km/h | 419 W | 286 W | 265 W (−7%) |
-| up 4%, 21 km/h | 250 W | 237 W | 235 W (−1%) |
-| up 8%, 12 km/h | 250 W | 247 W | 247 W (0%) |
-
 **On the trainer.** One that follows the road is told the slope and
-ρ·CdA·CF (below), not the spring or the band: those move your rider, not
-your legs, and felt they would only be ridden through. On a wheel the pedals
-get lighter, in the wind heavier; at a steady cadence your speed is the
-flywheel's (as far as the trainer knows your weight). Behind three riders on
-150 W (30.4 km/h alone), steady legs up to 0.7 km/h faster than that stay on
-the wheel, 1.1 km/h faster come past in a minute or so. At a steady power
+ρ·CdA·CF (below), not the band: it moves your rider, not your legs, and
+felt it would only be ridden through. On a wheel the pedals get lighter, in
+the wind heavier; at a steady cadence your speed is the flywheel's (as far
+as the trainer knows your weight). Behind three riders on 150 W (30.4 km/h
+alone), steady legs some 0.1 km/h faster than that stay on the wheel; as
+fast, they slowly drop back; 0.3 km/h faster come past in 3.5 minutes,
+1.1 km/h faster in one. At a steady power
 (ERG, the demo legs, a meter on a plain trainer) nothing answers the wheel,
 and nobody takes turns: two at 300 W ride side by side at 39.6 km/h, as
 alone; twelve at the same watts ride in one bunch, all in the wind. So a
@@ -200,7 +177,8 @@ while it stays below. Otherwise it rides to half a metre behind that one, on
 what it takes: up to 20% over its aim to close a gap to a wheel it can hold,
 else up to its aim; and when it comes up too fast, down to 80% of what
 holding that wheel takes, no less: as a rider eases off in a wheel rather
-than stop pedalling, and the spring does the rest. So ride 10% easier in
+than stop pedalling, and coming closer, partly beside it, the wind does the
+rest. So ride 10% easier in
 front and the next one comes past in some 13 s; ride harder and they sit on
 your wheel while their aim holds it.
 
@@ -258,7 +236,7 @@ bike without a smart trainer the meter alone is enough to ride.
   them more. None is harder than a 10% slope for a rider of 75 kg (84 N
   with his bike, 1 m/s²; the numbers are ours): when one would be, all are
   made smaller together. Who stops pedalling is let go, and brought back
-  once he pedals again. 520 W and 150 W ride 42.2 km/h together, 5.5 m
+  once he pedals again. 520 W and 150 W ride 42.0 km/h together, 5.6 m
   apart; without it, 48.3 and 30.4.
 
 **Sources.** Olds T. (1998), Eur J Appl Physiol 77:492-497, fitted to Kyle

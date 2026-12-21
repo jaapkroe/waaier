@@ -59,9 +59,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   tried again by itself while the ride and its recording go on; the ride
   screen says so, and the settings on the bike connect it again or swap it.
 - **Drafting**: up to 49% less wind in the line, and your speed only from
-  your watts. Ride about as hard as the wheel needs and a small pull keeps
-  you in it; ride harder and you come past, ride easier at the front and you
-  hand it over. *Keep together*, if chosen before the start, holds a group
+  your watts. Ride as hard as the wheel needs and you stay in it, less and
+  you drop back; ride harder and you come past, ride easier at the front and
+  you hand it over. *Keep together*, if chosen before the start, holds a group
   within a few metres: who rides harder pulls the others along.
 - **A wide view**: a tap on the picture takes the camera back and up, over
   the rest of your group and who comes up behind you; a second tap, back.

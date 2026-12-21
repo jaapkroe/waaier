@@ -2,19 +2,15 @@
 // others are, so a slow connection never makes your own legs lag.
 //
 // Speed comes from power against resistance, as alone; a wheel ahead only
-// takes some of the wind away (physics.js). Two forces more are rules of the
-// game (docs/physics.md): a small spring that keeps a place on a wheel, and,
-// when chosen before the start, a band that keeps a group together. The
-// trainer feels neither.
+// takes some of the wind away (physics.js). One force more is a rule of the
+// game (docs/physics.md), when chosen before the start: a band that keeps a
+// group together. The trainer does not feel it.
 //
 // others: [{id, d, v, power}] at this moment: where, how fast and its watts
 // (0: not pedalling).
 import { BIKE_KG, BIKE_LEN, CRR, EVEN, HOLD, RHO, cda, saving, step } from './physics.js';
 
-const SPRING_W0 = 0.3;    // /s: the spring towards HOLD behind the wheel, critically damped
-const SPRING_SHARE = 0.2; // ... never more than this share of what that wheel saves
 const IDLE = 3;           // s: who has not pedalled for this long is out of the band
-const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 // Keep together: a band to the middle of those who pedal, slack within a
 // line of all of them and SLACK more; beyond it a pull towards V at most
@@ -55,8 +51,7 @@ export class Ride {
     this.cf = 1;          // the share of the wind that is left
     this.power = 0;       // smoothed over a second or so
     this.passing = false; // overlapping one ahead, and faster
-    this.spring = 0;      // the spring's force and the band's, in newton
-    this.band = 0;
+    this.band = 0;        // the band's force, in newton
     this.t = 0;
     this.pedalled = new Map(); // id: when it last pedalled, mine too
   }
@@ -75,16 +70,10 @@ export class Ride {
     this.t += dt;
     this.power += (power - this.power) * Math.min(1, dt / 1.2);
     const kg = this.body;
-    const m = kg + BIKE_KG;
     const seen = others.filter(o => o.v > 0.3);
-    const { S, wheel, c, cf } = saving(this, seen);
-    this.cf = cf;
-    // The spring: towards HOLD behind the wheel that shelters me, never more
-    // than a share of what it saves me.
-    const most = SPRING_SHARE * S * 0.5 * RHO * cda(kg) * this.v * this.v;
-    this.spring = wheel ? clamp(m * (SPRING_W0 ** 2 * (c - HOLD) + 2 * SPRING_W0 * (wheel.v - this.v)), -most, most) : 0;
+    this.cf = saving(this, seen).cf;
     this.band = this.together ? this.#band(seen, power) : 0;
-    this.v = step(this.v, this.watts(this.power), grade, kg, this.cf, dt, crr, this.spring + this.band);
+    this.v = step(this.v, this.watts(this.power), grade, kg, this.cf, dt, crr, this.band);
     this.d += this.v * dt;
     this.passing = seen.some(o => o.d > this.d && o.d - BIKE_LEN < this.d && this.v > o.v);
     return this;

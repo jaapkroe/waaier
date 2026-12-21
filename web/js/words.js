@@ -89,10 +89,10 @@ const WORDS = {
       + '22% op 2 meter, niets meer op 6 meter. Achter een hele rij bijna de helft.',
     'Ride right behind another, on their wheel, and you catch less wind: 37% less at half a metre, '
       + '22% at 2 metres, none at 6 metres. Behind a whole line nearly half.'),
-    T('Op het rijscherm staat hoeveel je uit de wind zit. Sturen hoeft niet: rij ongeveer even hard als wie voor je rijdt, '
-      + 'dan blijf je in het wiel. Een klein elastiekje helpt je daar te blijven.',
-    'The ride screen says how much you are out of the wind. No steering: ride about as hard as the one ahead, '
-      + 'and you stay on the wheel. A small elastic helps you stay there.'),
+    T('Op het rijscherm staat hoeveel je uit de wind zit. Sturen hoeft niet: rij even hard als wie voor je rijdt, '
+      + 'dan blijf je in het wiel. Trap je minder, dan valt er een gat.',
+    'The ride screen says how much you are out of the wind. No steering: ride as fast as the one ahead, '
+      + 'and you stay on the wheel. Pedal less, and a gap opens.'),
     T('Rij je harder, dan kom je dichterbij en half naast het wiel, in de wind, en duidelijk harder erlangs. '
       + 'Niemand remt je af: je snelheid komt alleen uit je watts.',
     'Ride harder and you come closer and half beside the wheel, into the wind, and clearly harder past it. '
