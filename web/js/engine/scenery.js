@@ -47,6 +47,8 @@ const GROVE = 400;
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear' };
 
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
+// What kind of land it is, and 1, goes with each corner of the ground, beside
+// its colour: for the frames a network paints (painter/, docs/painter.md).
 // The classes by the names looks.js gives them.
 const CLASS = { grass: GRASS, farm: FARM, meadow: MEADOW, forest: FOREST, heath: HEATH, sand: SAND, rock: ROCK, town: TOWN, wet: WET, orchard: ORCHARD,
   paved: PAVED, park: PARK, scrub: SCRUB, vineyard: VINEYARD };
@@ -206,11 +208,25 @@ export class Grid {
   }
 }
 
+// The ground, as high as it is drawn: between its samples flat, in the two
+// triangles of each square (Mesh's quad), so that all stands on it.
+export class Ground extends Grid {
+  // The three samples round (x, y), and what share each has in the height there.
+  round(x, y) {
+    const fi = Math.min(this.w - 1.001, Math.max(0, (x - this.x0) / this.cell - 0.5));
+    const fj = Math.min(this.h - 1.001, Math.max(0, (this.y1 - y) / this.cell - 0.5));
+    const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j, k = j * this.w + i, c = k + this.w + 1;
+    return u >= v ? [k, 1 - u, k + 1, u - v, c, v] : [k, 1 - v, c - 1, v - u, c, u];
+  }
+  at(x, y) { const [a, p, b, q, c, r] = this.round(x, y), g = this.data; return g[a] * p + g[b] * q + g[c] * r; }
+}
+
 // ---------- growing typed arrays ----------
 
 class Mesh {
   constructor() { this.p = new Float32Array(3 * 1024); this.c = new Uint8Array(4 * 1024); this.i = new Uint32Array(3 * 1024); this.nv = 0; this.ni = 0; }
-  v(x, y, z, r, g, b) {
+  // land: the kind of land it is of, and 1; 0: none.
+  v(x, y, z, r, g, b, land = 0) {
     if (this.nv * 3 + 3 > this.p.length) {
       const p = new Float32Array(this.p.length * 2); p.set(this.p); this.p = p;
       const c = new Uint8Array(this.c.length * 2); c.set(this.c); this.c = c;
@@ -220,7 +236,7 @@ class Mesh {
     this.c[q] = Math.max(0, Math.min(255, Math.round(r)));
     this.c[q + 1] = Math.max(0, Math.min(255, Math.round(g)));
     this.c[q + 2] = Math.max(0, Math.min(255, Math.round(b)));
-    this.c[q + 3] = 255;
+    this.c[q + 3] = land;
     return this.nv++;
   }
   tri(a, b, c) {
@@ -786,6 +802,13 @@ export const upFor = back => UP + Math.max(0, back - BACK) * WIDE.rise;
 // three wide and 0.78 m apart, as in an echelon, so each is seen.
 export const abreast = (keep, i = -1, passing = false) => keep * (i < 0 ? 0.75 - (passing ? 0.5 : 0) : 0.75 - 0.78 * ((i % 3) + 1));
 
+// Where that is at d, m right of the middle of the road: side from the riders'
+// path (lane), but on the road, however narrow it is there (leeway: both build's).
+export function pathAt({ lane, leeway }, route, d, side) {
+  const u = Math.min(leeway.length - 1.001, at(route, d).x / ROAD_STEP), n = Math.floor(u), most = leeway[n] + (leeway[n + 1] - leeway[n]) * (u - n);
+  return Math.min(most, Math.max(-most, side + lane));
+}
+
 // What the camera sees on a w × h screen (CSS px). m: the matrix for the
 // GPU, column by column, of a point relative to the camera with its height
 // already drawn EX higher about cam.ground (the shaders do that); project:
@@ -841,7 +864,8 @@ export function sight(view, cam, box, o = 0) {
   let left = 0, right = 0, below = 0, above = 0, behind = 0, near = Infinity;
   for (let c = 0; c < 8; c++) {
     const dx = box[o + (c & 1 ? 3 : 0)] - cam.x, dy = box[o + (c & 2 ? 4 : 1)] - cam.y, dz = view.lift(box[o + (c & 4 ? 5 : 2)]);
-    const X = m[0] * dx + m[4] * dy + m[8] * dz, Y = m[1] * dx + m[5] * dy + m[9] * dz, W = m[3] * dx + m[7] * dy + m[11] * dz;
+    const X = m[0] * dx + m[4] * dy + m[8] * dz + m[12], Y = m[1] * dx + m[5] * dy + m[9] * dz + m[13];
+    const W = m[3] * dx + m[7] * dy + m[11] * dz + m[15];
     if (X < -W) left++;
     if (X > W) right++;
     if (Y < -W) below++;
@@ -1055,7 +1079,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   // fill): flat to 8 m, the land itself from 40 m. Water keeps its own level
   // (moved as the land round it is), and the land under a bridge.
   const R = 45;
-  const dist = new Float32Array(N).fill(1e9), top = new Float32Array(N), from = new Float32Array(N), cap = new Float32Array(N).fill(Infinity);
+  const dist = new Float32Array(N).fill(1e9), top = new Float32Array(N), from = new Float32Array(N);
   const zn = new Float32Array(N), bridged = new Uint8Array(N);
   for (const [n, p] of road.entries()) {
     const ci = (p.x - near.x0) / near.cell - 0.5, cj = (near.y1 - p.y) / near.cell - 0.5, r = Math.ceil(R / near.cell);
@@ -1067,25 +1091,10 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       }
     }
   }
-  // The ground between four samples is drawn straight between them: one of
-  // them 10 m up the bank of a cutting lifts the grass through the road's
-  // edge. Each sample of a square the road crosses stays a hand under it.
-  for (const p of road) {
-    const half = p.q.w / 2 + 0.45, n = Math.ceil((2 * half) / (near.cell / 3));
-    for (let s = 0; s <= n; s++) {
-      const o = -half + (2 * half * s) / n;
-      const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
-      const i0 = Math.floor((x - near.x0) / near.cell - 0.5), j0 = Math.floor((near.y1 - y) / near.cell - 0.5);
-      for (const [i, j] of [[i0, j0], [i0 + 1, j0], [i0, j0 + 1], [i0 + 1, j0 + 1]]) {
-        if (i < 0 || j < 0 || i >= near.w || j >= near.h) continue;
-        const k = j * near.w + i;
-        cap[k] = Math.min(cap[k], zn[k] - 0.2);
-      }
-    }
-  }
-  // And it never comes up through the road. In a hairpin, ground of 10 m
-  // between the two legs follows the one nearer, and can stand up through
-  // the other: within a cell of a road, it stays under that road too.
+  // Between two legs of a hairpin the ground stays under the lower one, and
+  // the upper stands on its bank (below): as high as the upper it would be a
+  // terrace, that hides from the lower leg who rides up there.
+  const cap = new Float32Array(N).fill(Infinity);
   for (const p of road) {
     const under = p.q.w / 2 + near.cell * 1.2;
     const ci = (p.x - near.x0) / near.cell - 0.5, cj = (near.y1 - p.y) / near.cell - 0.5, r = Math.ceil(under / near.cell);
@@ -1135,7 +1144,22 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     const dem = (land[k] = (water ? flat[k] : near.data[k]) + shift.at(near.x(i), near.y(j)));
     ground[k] = Math.min(cap[k], dist[k] > 1e8 || water || bridged[k] ? dem : top[k] + (dem - top[k]) * smooth(8, 40, dist[k]));
   }
-  const G = new Grid(near, ground), L = new Grid(near, land);
+  // It never comes up through the road: one sample up the bank of a cutting,
+  // or by the higher leg of a hairpin, lifts the grass through the road's
+  // edge. Where it is less than UNDER below the road, the samples round that
+  // place go down, each by its share in the height there; as that lifts it
+  // nowhere, once along the road is enough.
+  const G = new Ground(near, ground), L = new Grid(near, land), UNDER = 0.15;
+  for (const p of road) {
+    const half = p.q.w / 2 + 0.45, n = Math.ceil((2 * half) / (near.cell / 6));
+    for (let m = 0; m <= n; m++) {
+      const o = -half + (2 * half * m) / n, x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
+      const over = near.inside(x, y) ? G.at(x, y) - (p.z - UNDER) : 0;
+      if (over <= 0) continue;
+      const [a, u, b, v, c, w] = G.round(x, y), by = over / (u * u + v * v + w * w);
+      ground[a] -= by * u; ground[b] -= by * v; ground[c] -= by * w;
+    }
+  }
   const D = (x, y) => {
     const i = Math.floor((x - near.x0) / near.cell), j = Math.floor((near.y1 - y) / near.cell);
     return i < 0 || j < 0 || i >= near.w || j >= near.h ? 1e9 : dist[j * near.w + i];
@@ -1211,13 +1235,14 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   const colour = (x, y, z, foot, nx, ny, nz, dRoad, cut = 0) => {
     acc[0] = acc[1] = acc[2] = 0;
     const wx = (noise(x, y, 14) - 0.5) * 6, wy = (noise(y + 50, x, 14) - 0.5) * 6;
-    let wild = 0, water = 0, outside = 0;
+    let wild = 0, water = 0, outside = 0, land = 0;
     const n25 = noise(x, y, 25), n70 = noise(x, y, 70);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       let k = cls.nearest(x + a * foot + wx, y + b * foot + wy);
       if (k < 0) { outside++; k = z <= 0 ? SEA : z > 1950 ? MEADOW : FOREST; }
       if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB || (k === HEATH && hill)) wild++;
       if (wet(k)) water++;
+      if (!a && !b) land = k;
       paint(acc, k, k === FARM ? n70 : n25, 1 / 9, own, now.fields);
     }
     const steep = 1 - nz;
@@ -1231,7 +1256,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       acc[i] += (243 - acc[i]) * snow;
     }
     const l = water > 4 ? 1.05 * day.norm : lit(nx, ny, nz);
-    return [acc[0] * l, acc[1] * l, acc[2] * l];
+    return [acc[0] * l, acc[1] * l, acc[2] * l, (snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land) + 1];
   };
 
   phase('ground');
@@ -1258,7 +1283,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
         const k = j * near.w + i, by = hill && dist[k] < 45 && road[Math.min(road.length - 1, Math.round(from[k] / ROAD_STEP))].q.edge;
         const c = colour(x, y, z, Math.max(2.5, e / 2), nx, ny, nz, dist[k], by ? z - zn[k] : 0);
-        row.push(m.v(x, y, z, c[0], c[1], c[2]));
+        row.push(m.v(x, y, z, ...c));
         grow(b, x, y, z);
       }
       ids.push(row);
@@ -1269,7 +1294,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     const skirt = (edge, ok) => {
       const low = edge.map(n => {
         grow(b, m.p[n * 3], m.p[n * 3 + 1], m.p[n * 3 + 2] - drop);
-        return m.v(m.p[n * 3], m.p[n * 3 + 1], m.p[n * 3 + 2] - drop, m.c[n * 4] * 0.9, m.c[n * 4 + 1] * 0.9, m.c[n * 4 + 2] * 0.9);
+        return m.v(m.p[n * 3], m.p[n * 3 + 1], m.p[n * 3 + 2] - drop, m.c[n * 4] * 0.9, m.c[n * 4 + 1] * 0.9, m.c[n * 4 + 2] * 0.9, m.c[n * 4 + 3]);
       });
       for (let q = 0; q + 1 < edge.length; q++) if (!ok || ok[q] || ok[q + 1]) m.quad(edge[q], edge[q + 1], low[q + 1], low[q]);
     };
@@ -1307,7 +1332,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       let nx = -((fz(i + 1, j) - fz(i - 1, j)) * EX) / (2 * e), ny = ((fz(i, j + 1) - fz(i, j - 1)) * EX) / (2 * e), nz = 1;
       const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
       const c = colour(x, y, z, e / 2, nx, ny, nz, 1e9);
-      const n = m.v(x, y, z, c[0], c[1], c[2]);
+      const n = m.v(x, y, z, ...c);
       grow(b, x, y, z);
       ids.set(key, n);
       return n;
@@ -1767,12 +1792,12 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   // legs stays under the lower one. From below, a road above is a slope of
   // the land round it, and never its underside: out at 1 down to 1 across
   // till it meets the ground. Where another stretch of the road comes near
-  // first, it ends there, steeper: a wall of stone.
+  // first, be it the same hairpin's, it ends there, steeper: a wall of stone.
   const STONE = hex('#a8a296');
   const across = (p, off) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off];
   const otherLeg = (x, y, d) => {
     let hit = null;
-    around(x, y, 10, p => { if (!hit && Math.abs(p.d - d) > 40 && Math.hypot(p.x - x, p.y - y) < p.q.w / 2 + 1) hit = p; });
+    around(x, y, 10, p => { if (!hit && Math.abs(p.d - d) > 8 && Math.hypot(p.x - x, p.y - y) < p.q.w / 2 + 1) hit = p; });
     return hit;
   };
   const banks = new Map();
@@ -2127,13 +2152,14 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   // ---------- what is drawn, and how near ----------
   // Pens for what stands about: 'near' in the blocks (seen from afar),
   // 'deco' in small blocks drawn only near (windows, lamps, hedges), 'road'
-  // and 'mark' on the ground.
+  // and 'mark' on the ground. foot: as Pen has it, until it is next asked for.
   const pens = new Map();
-  const penAt = (x, y, kind) => {
+  const penAt = (x, y, kind, foot = null) => {
     const b = kind === 'deco' ? blockAt(x, y, DECO, 3) : blockAt(x, y);
     const key = `${b.far}:${b.bx},${b.by}:${kind}`;
     let pen = pens.get(key);
-    if (!pen) pens.set(key, (pen = new Pen(meshOf(b, kind), (px, py, pz) => grow(b, px, py, pz), lit)));
+    if (!pen) pens.set(key, (pen = new Pen(meshOf(b, kind), (px, py, pz) => grow(b, px, py, pz), lit, EX)));
+    pen.foot = foot;
     return pen;
   };
   // The other roads, every 4 m in buckets of 25 m, to find the street a
@@ -2272,7 +2298,8 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     if (to[0] || to[1]) partsOf.moved += g.length;
     partsOf.drawn += g.length;
     const z0 = ground(all, to), cx = (x0 + x1) / 2 + to[0], cy = (y0 + y1) / 2 + to[1], { wall, roofC } = coloursAt(cx, cy, z0);
-    const P = mine(cx, cy) && penAt(cx, cy, 'near');
+    // By a bridge it keeps to the bridge's height, not its own.
+    const P = mine(cx, cy) && penAt(cx, cy, 'near', zs.length ? null : z0);
     for (const q of g) {
       const ring = q.ring.map(([x, y]) => [x + to[0], y + to[1]]), [qx, qy] = [q.x + to[0], q.y + to[1]];
       if (P) part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, q.map, wall, roofC, q.bottom > 0);
@@ -2494,7 +2521,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         for (const e of [-1, 1]) {
           if (!ours(p.d)) break;
           const o = edgeOf(n, e) - 0.3;
-          lamp(penAt(p.x, p.y, 'deco'), p.x + Math.cos(p.dir) * o * e, p.y - Math.sin(p.dir) * o * e, p.z,
+          lamp(penAt(p.x, p.y, 'deco', p.z), p.x + Math.cos(p.dir) * o * e, p.y - Math.sin(p.dir) * o * e, p.z,
             Math.atan2(e * Math.sin(p.dir), -e * Math.cos(p.dir)) + Math.PI / 2, C.lamp);
         }
         continue;
@@ -2503,7 +2530,8 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       next = p.d + 32;
       const o = p.q.w / 2 + 0.7, x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
       if (inHouse(x, y, 0.5) || !ours(p.d)) continue;
-      lamp(penAt(x, y, 'deco'), x, y, G.at(x, y) - 0.05, facing(x, y, 6), C.lamp);
+      const z = G.at(x, y) - 0.05;
+      lamp(penAt(x, y, 'deco', z), x, y, z, facing(x, y, 6), C.lamp);
     }
   }
   // What its country sets beside our road (looks.js), near only: out of
@@ -2793,6 +2821,11 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     }
     runs[kind] = Int32Array.from(r);
   }
+  // How far from its middle a rider may ride at each sample: to 0.4 m from its
+  // edge; where it narrows, beforehand, 1 m every 10 m, and not at a jump.
+  const leeway = Float32Array.from(road, p => Math.max(0, p.q.w / 2 - 0.4)), R0 = leeway.length;
+  for (let k = 1; k < 2 * R0; k++) leeway[k % R0] = Math.min(leeway[k % R0], leeway[(k - 1) % R0] + ROAD_STEP / 10);
+  for (let k = 2 * R0 - 1; k > 0; k--) leeway[(k - 1) % R0] = Math.min(leeway[(k - 1) % R0], leeway[k % R0] + ROAD_STEP / 10);
   // The width of the road in the middle of its widths (of a piece, of its own stretch).
   const mid = list => { const w = (list.length ? list : road).map(p => p.q.w).sort((a, b) => a - b); return w[w.length >> 1]; };
   return {
@@ -2800,7 +2833,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: Math.min(world.fog || 3500, day.far), by: world.by || '', bare: [...now.bare],
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
-    lane: riding * Math.max(0, mid(road.filter(p => ours(p.d))) / 2 - 1.9),
+    lane: riding * Math.max(0, mid(road.filter(p => ours(p.d))) / 2 - 1.9), leeway,
     stats: {
       vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, decos: decos.length, houses, parts: partsOf, bridges, detail,
       ms: Date.now() - t0,

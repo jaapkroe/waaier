@@ -21,14 +21,21 @@ const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }
 // ---------- drawing ----------
 
 // Into one mesh (scenery.js's Mesh), growing its block's box. light(nx, ny,
-// nz): how bright a face is that faces that way.
+// nz): how bright a face is that faces that way. foot: from where what is
+// drawn keeps its true height, where the ground is drawn `tall` times
+// higher (scenery.js's EX); null: it goes with the ground.
 export class Pen {
-  constructor(m, grow, light) { this.m = m; this.grow = grow; this.light = light; }
+  constructor(m, grow, light, tall = 1) { this.m = m; this.grow = grow; this.light = light; this.tall = tall; this.foot = null; }
   // A flat face: its corners in order (a fan from the first), its colour or
   // one per corner, lit as its normal n faces.
   face(pts, c, n) {
     const l = this.light(n[0], n[1], n[2]), m = this.m, one = typeof c[0] === 'number';
-    const ids = pts.map(([x, y, z], i) => { this.grow(x, y, z); const k = one ? c : c[i]; return m.v(x, y, z, k[0] * l, k[1] * l, k[2] * l); });
+    const { foot, tall } = this;
+    const ids = pts.map(([x, y, high], i) => {
+      const z = foot === null ? high : foot + (high - foot) / tall, k = one ? c : c[i];
+      this.grow(x, y, z);
+      return m.v(x, y, z, k[0] * l, k[1] * l, k[2] * l);
+    });
     for (let i = 1; i + 1 < ids.length; i++) m.tri(ids[0], ids[i], ids[i + 1]);
   }
   // A wall from a to b ([x, y]), outward to the right of a → b (a ring
@@ -220,12 +227,12 @@ export function form(R, { len, wid, ht, roof, kind, more = {}, seed }) {
 // ---------- houses ----------
 
 // h: {x, y, len, wid, ang, ht, roof, kind, more, z0, wet, wall, roofC, dx, dy, near (m from the route), street ([x, y] toward the
-// nearest street, or null), seed}. ctx: {pen(x, y, kind), detail, region (looks.js), land (its country's rules), glass (m: windows up
+// nearest street, or null), seed}. ctx: {pen(x, y, kind, foot), detail, region (looks.js), land (its country's rules), glass (m: windows up
 // to), fine (m: chimneys and the like up to)}
 export function house(ctx, h) {
   const { x, y, len, wid, ang, kind, more = {}, z0, wet } = h;
   const R = ctx.region, { roof, ht } = form(R, h);
-  const P = ctx.pen(x, y, 'near'), D = ctx.detail > 0 && h.near < ctx.glass ? ctx.pen(x, y, 'deco') : null;
+  const P = ctx.pen(x, y, 'near', z0), D = ctx.detail > 0 && h.near < ctx.glass ? ctx.pen(x, y, 'deco', z0) : null;
   const look = lookOf(R), seed = h.seed;
   const use = more.use || (CHURCHES.has(kind) ? 'church' : kind === 'hotel' ? 'hotel' : kind === 'retail' ? 'shop' : '');
   // A shrine or a temple where there are no churches (Japan) is a house of its own.
@@ -623,7 +630,7 @@ function mill(ctx, h, P) {
 // [kind, x, y, height?, more?] at z, near m from the route. dir: which way it faces (the road's).
 export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
   const d = ctx.detail;
-  const P = ctx.pen(x, y, 'near'), D = d > 0 ? ctx.pen(x, y, 'deco') : null;
+  const P = ctx.pen(x, y, 'near', z), D = d > 0 ? ctx.pen(x, y, 'deco', z) : null;
   const ca = Math.cos(dir), sa = Math.sin(dir), seed = x * 0.13 + y * 0.71;
   switch (kind) {
     case 'wind_turbine': {

@@ -141,12 +141,12 @@ function inBlocks(s, id) {
 // under the one below (the Stelvio has 44 of them).
 const WET = new Set([8, 9]); // water and sea, as scenery.js numbers its classes
 function cutTo(s, { world, route }, id, off = 3) {
-  const g = new S.Grid(s.ground, s.ground.data), place = S.placer(route, s.lat0, s.lon0);
+  const g = new S.Ground(s.ground, s.ground.data), place = S.placer(route, s.lat0, s.lon0);
   const bends = S.hairpins(route).map(b => b.d), bridge = bridged({ world, route });
   let close = 0, all = 0;
   for (let d = 0; d < route.total; d += 5) {
     const p = place(d);
-    for (const o of [-off, 0, off]) {
+    for (const o of [-off, -off / 2, 0, off / 2, off]) {
       const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = g.at(x, y);
       assert.ok(z <= p.z + 0.08, `${id}: the ground through the road (drawn 0.1 m up) at ${d} m: ${(z - p.z).toFixed(2)} m`);
       if (WET.has(world.cls.nearest(x, y)) || bridge(d) || bends.some(b => Math.abs(b - d) < 120)) continue;
@@ -205,6 +205,12 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
       const me = s.lane + S.abreast(keep, -1, passing);
       assert.ok(keep * me > 0, `${id}: I ride ${me.toFixed(2)} m right of the middle${passing ? ', passing' : ''}`);
     }
+    // However narrow it gets: each of us stays on the asphalt (where the
+    // ground lies under the road), and no one jumps aside.
+    for (const i of [-1, 0, 1, 2]) for (let d = 1; d < w.route.total; d += 4) {
+      const [a, b] = [d - 1, d].map(e => S.pathAt(s, w.route, e, S.abreast(keep, i)));
+      assert.ok(Math.abs(b) <= s.leeway[Math.round(d / 2.5)] + 0.15 && Math.abs(a - b) < 0.11, `${id}: rider ${i} ${b.toFixed(2)} m from the middle at ${d} m, a metre before ${a.toFixed(2)}`);
+    }
     liesUnder(w, id);
     inBlocks(s, id);
     // Roads of 3 m to 7 m wide: on the narrowest.
@@ -219,7 +225,7 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     for (const name of TOWNS[id] || []) assert.ok(towns.includes(name), `${id}: a sign for ${name} among ${towns}`);
     if (id === 'zeeland') {
       let tall = 0;
-      const g = new S.Grid(s.ground, s.ground.data);
+      const g = new S.Ground(s.ground, s.ground.data);
       for (const [, n] of triangles(s, 'near')) { const v = s.idx[n] * 3; if (s.pos[v + 2] - g.at(s.pos[v], s.pos[v + 1]) > 100) tall++; }
       assert.ok(tall > 100, `${id}: ${tall} triangles over 100 m up`);
     }
@@ -312,7 +318,7 @@ test('the Waalbrug is straight, and its roadway lies beside the cycle path', nee
 
 test('a bridge is a deck on piers over the land, not a dike; an arch over the Waal', need('nijmegen'), () => {
   const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
-  const g = new S.Grid(s.ground, s.ground.data);
+  const g = new S.Ground(s.ground, s.ground.data);
   assert.equal(s.stats.bridges.arches, 2, `the Waalbrug and De Oversteek: ${JSON.stringify(s.stats.bridges)}`);
   assert.ok(s.stats.bridges.piers >= 10, JSON.stringify(s.stats.bridges));
   // On the Waalbrug over the bank to the south and over the river, and on De Oversteek.

@@ -1,7 +1,7 @@
 // A ride under way, alone or in a room: my rider, the workout's clock, the
 // trainer's orders and the recording.
 import { sensors } from './ble/sensors.js';
-import { Company, companyEffort, likeYou, pickRiders } from './engine/company.js';
+import { Company, WOMEN, companyEffort, likeYou, pickRiders } from './engine/company.js';
 import { OnTarget, sumOf } from './engine/group.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf } from './engine/physics.js';
@@ -187,7 +187,7 @@ export class Session {
     const names = pickRiders(n, { mine: me.name || '' });
     this.company = new Company(names, { ftp: myFtp(), kg: me.kg, even: this.ride.even, wkg: this.workout ? 0 : this.plan.pace || 0 });
     const colors = JERSEYS.map((_, k) => k).filter(k => k !== me.color);
-    names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, color: colors[i], ftp: myFtp(), maxhr: 185, on: true, bot: true }));
+    names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, woman: WOMEN.includes(name), color: colors[i], ftp: myFtp(), maxhr: 185, on: true, bot: true }));
   }
 
   // The others as my rider sees them.

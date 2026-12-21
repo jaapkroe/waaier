@@ -1,8 +1,9 @@
 // The world along a route in 3D: the ground, the road, houses
 // and trees as triangles on the GPU (WebGL2), built once by a worker at the
 // start (engine/scenery.js), or a long route's a piece at a time as the
-// rider goes, and from then on only drawn; the riders, the
-// signs and the names over it on the drawn world's own canvas. While it
+// rider goes, and from then on only drawn, with the riders (rider3d.js), the
+// signs and the sun's shadows (shadows.js); the names and the rain go over it
+// on the drawn world's own canvas. While it
 // builds, and where it cannot (no WebGL2, the GPU gone), the drawn world
 // goes on: `ready` and `failed` say which, and `progress` how far it is.
 //
@@ -13,12 +14,15 @@
 // colours too, and in a few numbers set once: the sky, the haze, how far
 // one sees, the colour of the light.
 import { country } from '../engine/looks.js';
-import { turn } from '../engine/route.js';
-import { BACK, EX, Grid, KINDS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, placer, room, sight } from '../engine/scenery.js';
-import { lightOf, shade } from '../engine/sky.js';
+import { BACK, EX, Ground, KINDS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, pathAt, placer, room, sight } from '../engine/scenery.js';
+import { lightOf } from '../engine/sky.js';
+import { hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
-import { cyclist, rain, tag } from './world.js';
+import { BONES_N, PAINTS, pose, riderModel } from './rider3d.js';
+import { SHADED, Shadows } from './shadows.js';
+import { CORNER, NEAR_AT, TREE_IN, TREE_PART, leaves, model } from './trees3d.js';
+import { rain, tag } from './world.js';
 
 // The routes of routes.json that have a world (web/worlds/<id>.bin).
 const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenheuvelen', 'nk2026', 'cauberg', 'posbank', 'kwaremont', 'huy', 'ventoux',
@@ -44,6 +48,10 @@ const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
 // The colour of the light, and less colour under a grey sky.
 const LIT = 'vec3 lit(vec3 c) { float y = dot(c, vec3(0.3, 0.59, 0.11)); return (vec3(y) + (c - y) * uSat) * uTint; }';
+// The light on what faces n, for what turns: as sky.js's shade (uLight: its amb and norm).
+const BRIGHT = `uniform vec3 uSunAt;
+uniform vec2 uLight;
+float bright(vec3 n) { return (uLight.x + (1.0 - uLight.x) * 1.25 * max(0.0, dot(n, uSunAt))) * uLight.y; }`;
 
 const MESH_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
@@ -57,70 +65,165 @@ uniform float uFog;
 uniform vec3 uTint;
 uniform float uSat;
 out vec3 vCol;
+out vec3 vP; // for SHADED
 ${LIT}
 void main() {
   vec3 p = vec3(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${EX.toFixed(3)} - uCam.z);
   float d = length(p);
   p.z += uLift * (1.0 + d * 0.004);
   gl_Position = uM * vec4(p, 1.0);
+  vP = p;
   vCol = mix(lit(aCol.rgb), uHaze, 1.0 - exp(-d / uFog));
 }`;
 
 const TREE_VS = `#version 300 es
-layout(location = 0) in vec4 aPos;
-layout(location = 2) in vec4 aAt;
-layout(location = 3) in vec4 aLeaf;
+${TREE_IN}
 uniform mat4 uM;
 uniform vec3 uCam;
+uniform vec2 uEye; // where the camera is
 uniform float uBase;
 uniform vec3 uHaze;
 uniform float uFog;
 uniform float uFar;
+uniform float uNear; // NEAR_AT
 uniform vec3 uTint;
 uniform float uSat;
 uniform mediump float uBare; // as TREE_FS has it
 out vec3 vCol;
-out float vLeaf;
+out vec3 vP;
+out vec3 vN;
+out vec3 vLeaf;
 ${LIT}
+${BRIGHT}
 void main() {
   vec3 b = vec3(aAt.xy - uCam.xy, uBase + (aAt.z - uBase) * ${EX.toFixed(3)} - uCam.z);
-  float d = length(b);
-  float s = aAt.w * smoothstep(uFar, uFar * 0.7, d);
-  // Each tree turned its own way.
-  float c = cos(aLeaf.w), n = sin(aLeaf.w);
-  vec3 q = vec3(c * aPos.x - n * aPos.y, n * aPos.x + c * aPos.y, aPos.z);
-  gl_Position = s > 0.05 ? uM * vec4(b + q * s, 1.0) : vec4(0.0, 0.0, -2.0, 1.0);
-  // The leaves (light over 0), or the bark: brown, a birch's white, a pine's orange.
-  float t = -aPos.w;
+  float d = length(b), size = aAt.w * smoothstep(uFar, uFar * 0.7, d);
+  float grow = uNear > 0.0 ? 1.0 - smoothstep(uNear * 0.7, uNear, distance(aAt.xy, uEye)) : 0.0;
+${TREE_PART}
+  vP = b + q * size;
+  vN = n;
+  gl_Position = size > 0.05 ? uM * vec4(vP, 1.0) : vec4(0.0, 0.0, -2.0, 1.0);
   // A bare crown's twigs (uBare 2, TREE_FS) of one light all over: no faces to be seen in the haze.
-  vec3 col = aPos.w > 0.0 ? aLeaf.rgb * (uBare > 1.5 ? 0.75 : aPos.w)
-    : t > 4.0 ? vec3(0.6, 0.38, 0.25) * (t - 4.0) : t > 2.0 ? vec3(0.86, 0.85, 0.8) * (t - 2.0) : vec3(0.36, 0.29, 0.23) * t;
+  col *= uBare > 1.5 ? 0.75 : bright(n) * tone;
   vCol = mix(lit(col), uHaze, 1.0 - exp(-d / uFog));
-  vLeaf = aPos.w > 0.0 ? 1.0 : 0.0;
 }`;
 
 const FLAT_FS = `#version 300 es
 precision mediump float;
 in vec3 vCol;
 out vec4 o;
-void main() { o = vec4(vCol, 1.0); }`;
+${SHADED}
+void main() { o = vec4(shaded(vCol), 1.0); }`;
 
 // A bare tree's crown, in winter, is a haze of twigs that what lies behind
 // shows through: drawn last, over the sky, a little of its colour over what
 // is there (TWIGS), as often as the crown's faces lie over each other, so
 // thicker where its lumps meet. Not a pattern of the screen's pixels, which
 // lines up from crown to crown, the more so at a lower sharpness. uBare: 0
-// the whole tree; 1 but its twigs; 2 only those.
+// the whole tree; 1 but that haze; 2 only it.
+// Of a card (vLeaf) what its picture leaves open is open: alpha says how
+// much of the pixel a leaf covers, the more of it kept the smaller it is.
 const TWIGS = 0.35;
 const TREE_FS = `#version 300 es
 precision mediump float;
 in vec3 vCol;
-in float vLeaf;
+in vec3 vN;
+in highp vec3 vLeaf;
 uniform float uBare;
+uniform sampler2D uLeaves;
+out vec4 o;
+${SHADED}
+void main() {
+  bool crown = abs(vLeaf.z) < 0.5;
+  if (uBare > 0.5 && crown == (uBare < 1.5)) discard;
+  vec3 c = vCol;
+  float a = 1.0;
+  if (vLeaf.z > 0.5) {
+    vec4 t = texture(uLeaves, vLeaf.xy);
+    highp vec2 at = vLeaf.xy * vec2(textureSize(uLeaves, 0)), x = dFdx(at), y = dFdy(at);
+    a = t.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
+    a = clamp((a - 0.5) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
+    // A card seen from its side is but a spike: it goes.
+    a *= smoothstep(0.08, 0.3, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), normalize(vP))));
+    if (a < 0.1) discard;
+    c *= t.rgb / max(t.a, 0.01);
+  }
+  o = uBare > 1.5 ? vec4(c, ${TWIGS.toFixed(2)}) : vec4(shaded(c, normalize(vN), vLeaf.z < -0.5 ? 1.0 : 4.0), a);
+}`;
+
+// For the sun's maps (shadows.js), which keep only how far it sees: of a
+// bare tree the boughs.
+const PLAIN = 'in highp vec3 vP;\nvec3 shaded(vec3 c) { return c; }\nvec3 shaded(vec3 c, vec3 n, float k) { return c; }'; // for SHADED where there are no shadows
+const DEPTH_FS = `#version 300 es
+precision mediump float;
+void main() {}`;
+const TREE_DEPTH_FS = `#version 300 es
+precision mediump float;
+in highp vec3 vLeaf;
+uniform float uBare;
+uniform sampler2D uLeaves;
+void main() { if ((uBare > 0.5 && abs(vLeaf.z) < 0.5) || (vLeaf.z > 0.5 && texture(uLeaves, vLeaf.xy).a < 0.5)) discard; }`;
+
+// A rider (rider3d.js): its bones from uAt, the road under the bike; the
+// light is worked out here, as it moves.
+const RIDER_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aN;
+layout(location = 2) in vec2 aOf; // the bone and the paint
+uniform mat4 uM;
+uniform vec3 uAt;
+uniform mat4 uBone[${BONES_N}];
+uniform vec3 uPaint[${PAINTS.length}];
+uniform vec3 uHaze;
+uniform highp float uFog;
+uniform vec3 uTint;
+uniform float uSat;
+out vec3 vCol;
+out vec3 vP;
+${LIT}
+${BRIGHT}
+void main() {
+  mat4 b = uBone[int(aOf.x + 0.5)];
+  vec3 p = uAt + (b * vec4(aPos, 1.0)).xyz, n = normalize(mat3(b) * aN);
+  gl_Position = uM * vec4(p, 1.0);
+  vP = p;
+  vCol = mix(lit(min(uPaint[int(aOf.y + 0.5)] * bright(n), 1.0)), uHaze, 1.0 - exp(-length(p) / uFog));
+}`;
+
+// A dim patch on the road under a rider, under any sky; and a sign, a
+// picture on a board that faces the camera.
+const BOARD_VS = `#version 300 es
+layout(location = 0) in vec2 aXY; // -0.5..0.5 across, 0..1 up
+uniform mat4 uM;
+uniform vec3 uAt;
+uniform vec3 uSide;
+uniform vec3 uUp;
+out vec2 vXY;
+out highp float vFar;
+void main() {
+  vec3 p = uAt + uSide * aXY.x + uUp * aXY.y;
+  gl_Position = uM * vec4(p, 1.0);
+  vXY = aXY;
+  vFar = length(p);
+}`;
+const PATCH_FS = `#version 300 es
+precision mediump float;
+in vec2 vXY;
+out vec4 o;
+void main() { o = vec4(0.0, 0.0, 0.0, 0.35 * smoothstep(0.5, 0.1, length(vXY - vec2(0.0, 0.5)))); }`;
+const SIGN_FS = `#version 300 es
+precision mediump float;
+in vec2 vXY;
+in highp float vFar;
+uniform sampler2D uPicture;
+uniform vec3 uHaze;
+uniform highp float uFog;
+uniform vec3 uTint;
 out vec4 o;
 void main() {
-  if (uBare > 0.5 && (vLeaf > 0.5) == (uBare < 1.5)) discard;
-  o = vec4(vCol, uBare > 1.5 ? ${TWIGS.toFixed(2)} : 1.0);
+  vec4 c = texture(uPicture, vec2(vXY.x + 0.5, 1.0 - vXY.y));
+  if (c.a < 0.02) discard;
+  o = vec4(mix(c.rgb / c.a * uTint, uHaze, 1.0 - exp(-vFar / uFog)), c.a);
 }`;
 
 // The sky: one triangle over the whole screen, behind all else, drawn last
@@ -143,7 +246,7 @@ void main() {
 }`;
 
 export class World3D {
-  // overlay: the drawn World, whose canvas the riders go on. id: worldOf's.
+  // overlay: the drawn World, whose canvas the names go on. id: worldOf's.
   // sky: the season, time and weather (engine/sky.js's skyOf); none: a
   // summer's day. lines: those across the road (engine/lines.js). Nothing is
   // built until go(d) says where the rider is.
@@ -251,6 +354,9 @@ export class World3D {
 
   get coarser() { return this.scale < this.chosen; }
 
+  // Too slow for a sharpness of 1: then without shadows and loose leaves too.
+  get plain() { return this.scale < 1 && this.coarser; }
+
   // The next sharpness, round: the meter's tap.
   sharper() {
     const most = Math.max(1, devicePixelRatio || 1);
@@ -286,7 +392,7 @@ export class World3D {
     // All pieces in one frame: the route's first point (docs/world3d.md, "A world in pieces").
     if (!this.place) {
       this.place = placer(this.route, m.lat0, m.lon0);
-      Object.assign(this, { lane: m.lane, fog: m.fog, land: m.land, by: m.by, bare: new Set(m.bare) });
+      Object.assign(this, { path: { lane: m.lane, leeway: m.leeway }, fog: m.fog, land: m.land, by: m.by, bare: new Set(m.bare) });
     }
     this.built = m.stats;
   }
@@ -298,6 +404,7 @@ export class World3D {
     if (!p || gl.isContextLost()) return;
     for (const b of p.buffers) gl.deleteBuffer(b);
     for (const v of p.vaos) gl.deleteVertexArray(v);
+    for (const g of p.signs) if (g.map) gl.deleteTexture(g.map);
   }
 
   #program(vs, fs) {
@@ -322,22 +429,87 @@ export class World3D {
   #setup(m) {
     const gl = this.gl;
     const buffer = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); this.shared.push(b); return b; };
-    this.mesh = this.#program(MESH_VS, FLAT_FS);
-    this.tree = this.#program(TREE_VS, TREE_FS);
+    // Shadows where the sun is seen, and not at the lowest detail.
+    if (this.detail > 0 && this.L.clouds.grey < 0.5) this.shadows = new Shadows(gl, this.L.sun);
+    const seen = fs => (this.shadows ? fs : fs.replace(SHADED, PLAIN));
+    this.mesh = this.#program(MESH_VS, seen(FLAT_FS));
+    this.tree = this.#program(TREE_VS, seen(TREE_FS));
+    this.rider = this.#program(RIDER_VS, seen(FLAT_FS));
+    if (this.shadows) this.casts = { mesh: this.#program(MESH_VS, DEPTH_FS), tree: this.#program(TREE_VS, TREE_DEPTH_FS), rider: this.#program(RIDER_VS, DEPTH_FS) };
+    this.patch = this.#program(BOARD_VS, PATCH_FS);
+    this.sign = this.#program(BOARD_VS, SIGN_FS);
     this.skyP = this.#program(SKY_VS, SKY_FS);
-    const lit = shade(this.L), bare = new Set(m.bare);
-    this.models = Object.fromEntries(TREES.map(kind => [kind, [false, true].map(far => {
-      const shape = model(kind, far, this.detail, lit, bare.has(kind));
-      return { shape: buffer(shape), n: shape.length / 4, far };
-    })]));
-    this.skyVao = gl.createVertexArray();
-    gl.bindVertexArray(this.skyVao);
-    buffer(new Float32Array([-1, -1, 3, -1, -1, 3]));
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const vao = (data, ...sizes) => {
+      const v = gl.createVertexArray(), all = sizes.reduce((a, b) => a + b, 0);
+      gl.bindVertexArray(v);
+      buffer(data);
+      let at = 0;
+      sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, all * 4, at * 4); at += n; });
+      return Object.assign(v, { n: data.length / all });
+    };
+    this.riderVaos = [false, true].map(woman => vao(riderModel(woman), 3, 3, 2));
+    this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
+    this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
+    // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy).
+    const bare = new Set(m.bare);
+    this.models = {};
+    this.leaf = {};
+    for (const kind of TREES) {
+      const [full, plain] = [false, true].map(far => model(kind, far, this.detail, bare.has(kind)));
+      this.models[kind] = [full, plain].map(({ core }) => ({ shape: buffer(core), n: core.length / CORNER }));
+      if (!full.cards.length) continue;
+      const shape = buffer(full.cards), inst = buffer(new Float32Array(8)), v = gl.createVertexArray();
+      gl.bindVertexArray(v);
+      this.#tree(shape, inst);
+      this.leaf[kind] = { vao: v, inst, n: full.cards.length / CORNER, trees: 0 };
+    }
+    this.leaves = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.leaves);
+    this.#image(leaves());
+    gl.activeTexture(gl.TEXTURE0);
     gl.bindVertexArray(null);
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.queries = [];
+  }
+
+  // What a tree's vertex array reads: its model's corners (trees3d.js's TREE_IN), and the trees.
+  #tree(shape, inst) {
+    const { gl } = this;
+    gl.bindBuffer(gl.ARRAY_BUFFER, shape);
+    [0, 1, 4].forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, CORNER * 4, i * 16); });
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+    for (const a of [2, 3]) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, (a - 2) * 16); gl.vertexAttribDivisor(a, 1); }
+  }
+
+  // A canvas into the texture bound, for use at every size; its colours times its alpha.
+  #image(c) {
+    const { gl } = this;
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  }
+
+  // The trees near enough for leaves, by kind, onto the GPU: again each
+  // STEP m the camera goes, or when a piece comes or goes.
+  #leafy() {
+    const { gl, cam } = this, STEP = 8, near = this.plain ? 0 : NEAR_AT[this.detail], key = [...this.parts.keys()].join(), was = this.leafAt;
+    if (!near || (was?.key === key && Math.hypot(cam.x - was.x, cam.y - was.y) < STEP)) return;
+    this.leafAt = { key, x: cam.x, y: cam.y };
+    for (const [kind, l] of Object.entries(this.leaf)) {
+      const out = [];
+      for (const { runs, groves: g, all } of this.parts.values()) for (let i = 0; i < runs[kind].length; i += 3) {
+        const [b, first, n] = [runs[kind][i] * 6, runs[kind][i + 1], runs[kind][i + 2]], a = all[kind];
+        if (Math.hypot(Math.max(0, g[b] - cam.x, cam.x - g[b + 3]), Math.max(0, g[b + 1] - cam.y, cam.y - g[b + 4])) > near + STEP) continue;
+        for (let o = first * 8; o < (first + n) * 8; o += 8) if (Math.hypot(a[o] - cam.x, a[o + 1] - cam.y) < near + STEP) out.push(...a.subarray(o, o + 8));
+      }
+      l.trees = out.length / 8;
+      gl.bindBuffer(gl.ARRAY_BUFFER, l.inst);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW);
+    }
   }
 
   // A piece's meshes onto the GPU: {vao, buffers, vaos, runs, boxes, ...}.
@@ -361,21 +533,13 @@ export class World3D {
     for (const kind of TREES) {
       const inst = buffer(gl.ARRAY_BUFFER, m.trees[kind].length ? m.trees[kind] : new Float32Array(8));
       // In full, and plain: the same trees, each with its own model.
-      trees[kind] = this.models[kind].map(({ shape, n, far }) => {
-        const v = array();
-        gl.bindBuffer(gl.ARRAY_BUFFER, shape);
-        gl.enableVertexAttribArray(0);
-        gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
-        gl.bindBuffer(gl.ARRAY_BUFFER, inst);
-        for (const a of [2, 3]) { gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); }
-        return { vao: v, inst, n, far };
-      });
+      trees[kind] = this.models[kind].map(({ shape, n }) => { const v = array(); this.#tree(shape, inst); return { vao: v, inst, n }; });
     }
     gl.bindVertexArray(null);
     return {
-      vao, buffers, vaos, trees, runs: m.runs, boxes: m.boxes, near: new Float32Array(m.boxes.length / 6), groves: m.groves,
+      vao, buffers, vaos, trees, all: m.trees, runs: m.runs, boxes: m.boxes, near: new Float32Array(m.boxes.length / 6), groves: m.groves,
       groveNear: new Float32Array(m.groves.length / 6), decos: m.decos, decoNear: new Float32Array(m.decos.length / 6), decoFar: m.decoFar,
-      ground: new Grid(m.ground, m.ground.data), signs: m.signs,
+      ground: new Ground(m.ground, m.ground.data), signs: m.signs,
     };
   }
 
@@ -388,52 +552,87 @@ export class World3D {
     // The part of the screen the numbers leave free: the picture is made
     // for that, and goes on under them.
     const fr = s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
-    this.cam = camera(this.place, s.d, (s.eye || 0) + this.lane, this.cam, s.dt || 0.03, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr));
+    this.cam = camera(this.place, s.d, pathAt(this.path, this.route, s.d, s.eye || 0), this.cam, s.dt || 0.03, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr));
     const view = lens(this.cam, w, h, fr);
     const cam = this.cam;
     const scale = this.scale;
+    const riders = (this.shown = this.#riders(view, w, s)); // shown: for painter/capture.mjs too
     // A piece more or less, or another under the rider (its far ground), is another picture.
     const key = [cam.x.toFixed(2), cam.y.toFixed(2), cam.z.toFixed(2), cam.yaw.toFixed(4), cam.pitch.toFixed(4), w, h, scale, fr.x, fr.y, fr.w, fr.h,
-      this.at, ...this.parts.keys()].join();
+      this.at, ...this.parts.keys(), ...riders.flatMap(r => [...r.at, r.turned].map(v => v.toFixed(2)))].join();
     this.frame.drew = key !== this.drawn;
-    if (this.frame.drew) { this.drawn = key; this.#render(view, w, h, scale); }
+    if (this.frame.drew) { this.drawn = key; this.#render(view, w, h, scale, riders); }
     // The time from one picture to the next, while it moves, sets the pace.
     if (this.frame.drew && this.went) this.pace.frame(t0 - this.went, t0);
     this.went = this.frame.drew ? t0 : 0;
     this.#readTimer();
-    this.#overlay(view, w, h, s);
+    this.#overlay(riders, w, h, s);
     this.frame.js = performance.now() - t0;
   }
 
-  #render(view, w, h, scale) {
+  // The riders in sight: where each is on the picture (q), and in the world
+  // (at: x, y and the height as drawn), and its bones there.
+  #riders(view, w, s) {
+    const { cam } = this, ground = this.parts.get(this.at).ground, out = [];
+    for (const r of s.riders) {
+      const p = this.place(r.d), off = pathAt(this.path, this.route, r.d, r.side || 0);
+      const x = p.x + Math.cos(p.dir) * off, y = p.y - Math.sin(p.dir) * off;
+      const q = view.project(x, y, p.z + 0.04);
+      const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
+      this.pedal.set(r.id, turned);
+      if (!q || q[2] > 300 || (!r.me && hidden(ground, cam, x, y, p.z + 1))) continue;
+      // On the road as it is drawn: over the ground (the mesh's uLift), its slope between the wheels.
+      const at = [x, y, p.z * EX + 0.1 * (1 + q[2] * 0.004)], up = Math.atan((this.place(r.d + 0.6).z - this.place(r.d - 0.4).z) * EX);
+      const ahead = [Math.sin(p.dir) * Math.cos(up), Math.cos(p.dir) * Math.cos(up), Math.sin(up)];
+      out.push({ r, q, at, turned, ahead, bones: standing(pose(turned, r.d, r.stand || 0, r.woman), p.dir, up) });
+    }
+    return out;
+  }
+
+  // A sign's picture on the GPU, made when it first comes in sight.
+  #picture(g) {
+    const { gl } = this, K = 160; // pixels to a metre
+    const { w, h, draw } = (g.board = boardOf(g, this.land)), c = document.createElement('canvas'), ctx = c.getContext('2d');
+    c.width = w * K;
+    c.height = h * K;
+    ctx.setTransform(K, 0, 0, K, c.width / 2, c.height);
+    draw(ctx);
+    g.map = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, g.map);
+    this.#image(c);
+  }
+
+  #render(view, w, h, scale, riders) {
     const { gl, cam } = this;
     const W = Math.round(w * scale), H = Math.round(h * scale);
     if (this.c.width !== W) this.c.width = W;
     if (this.c.height !== H) this.c.height = H;
     const timing = this.timer && this.queries.length < 4 ? gl.createQuery() : null;
     if (timing) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, timing);
-    gl.viewport(0, 0, W, H);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    const L = this.L;
-    gl.clearColor(...L.haze, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const parts = [...this.parts.values()];
-    for (const p of parts) {
-      for (let n = 0; n < p.near.length; n++) p.near[n] = sight(view, cam, p.boxes, n * 6);
-      for (let n = 0; n < p.groveNear.length; n++) p.groveNear[n] = sight(view, cam, p.groves, n * 6);
-      for (let n = 0; n < p.decoNear.length; n++) p.decoNear[n] = sight(view, cam, p.decos, n * 6);
-    }
+    const { L, plain } = this, parts = [...this.parts.values()];
+    // How far off each block is, seen by `v` from `c`.
+    const look = (v, c) => {
+      for (const p of parts) for (const [boxes, near] of [[p.boxes, p.near], [p.groves, p.groveNear], [p.decos, p.decoNear]]) {
+        for (let n = 0; n < near.length; n++) near[n] = sight(v, c, boxes, n * 6);
+      }
+    };
     let tris = 0, draws = 0;
     for (const k of [...KINDS, 'deco', ...TREES]) this.frame[k] = 0;
-    const common = ({ u }) => {
-      gl.uniformMatrix4fv(u.uM, false, view.m);
-      gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
-      gl.uniform1f(u.uBase, cam.ground);
+    // A program of those above for use: seen by `v` from `c`.
+    const use = ({ p, u }, v = view, c = cam) => {
+      gl.useProgram(p);
+      gl.uniformMatrix4fv(u.uM, false, v.m);
+      gl.uniform3f(u.uCam, c.x, c.y, c.z);
+      gl.uniform1f(u.uBase, c.ground);
       gl.uniform3f(u.uHaze, ...L.haze);
       gl.uniform1f(u.uFog, this.fog);
       gl.uniform3f(u.uTint, ...L.tint);
       gl.uniform1f(u.uSat, L.sat);
+      if (u.uShade) this.shadows.tell(u, !plain);
+      if (u.uSunAt) { gl.uniform3f(u.uSunAt, ...L.sun); gl.uniform2f(u.uLight, L.amb, L.norm); }
+      if (u.uLeaves) { gl.uniform1i(u.uLeaves, 2); gl.uniform2f(u.uEye, cam.x, cam.y); gl.uniform1f(u.uNear, plain ? 0 : NEAR_AT[this.detail]); }
     };
     // Blocks in sight, from lo to hi m ahead, that lie next to each other are one draw.
     const each = (runs, lo, hi, draw, near) => {
@@ -459,8 +658,69 @@ export class World3D {
         }, p[near]);
       }
     };
-    gl.useProgram(this.mesh.p);
-    common(this.mesh);
+    const at = TREES_AT[this.detail];
+    // The trees of these kinds, from lo to hi m off, in full or plain; bare: uBare of a kind.
+    const trees = (prog, kinds, bare, ways) => {
+      for (const kind of kinds) for (const p of parts) for (const [far, lo, hi] of ways) {
+        const t = p.trees[kind][far];
+        gl.uniform1f(prog.u.uBare, bare(kind));
+        gl.bindVertexArray(t.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, t.inst);
+        each(p.runs[kind], lo, hi, (first, count) => {
+          gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, first * 32);
+          gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 32, first * 32 + 16);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, t.n, count);
+          tris += (count * t.n) / 3;
+          draws++;
+          this.frame[kind] += (count * t.n) / 3;
+        }, p.groveNear);
+      }
+    };
+    const boughs = kind => (this.bare.has(kind) ? 1 : 0);
+    const leafy = prog => {
+      if (plain) return;
+      for (const [kind, l] of Object.entries(this.leaf)) {
+        gl.uniform1f(prog.u.uBare, boughs(kind));
+        gl.bindVertexArray(l.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, l.n, l.trees);
+        tris += (l.trees * l.n) / 3;
+        draws++;
+        this.frame[kind] += (l.trees * l.n) / 3;
+      }
+    };
+    this.#leafy();
+    const cyclists = (prog, eye) => {
+      for (const r of riders) {
+        const body = this.riderVaos[r.r.woman ? 1 : 0];
+        gl.bindVertexArray(body);
+        gl.uniform3f(prog.u.uAt, ...r.at.map((v, i) => v - eye[i]));
+        gl.uniformMatrix4fv(prog.u['uBone[0]'], false, r.bones);
+        if (prog.u['uPaint[0]']) gl.uniform3fv(prog.u['uPaint[0]'], PAINTS.flatMap(c => hex(c || r.r.color).map(v => v / 255)));
+        gl.drawArrays(gl.TRIANGLES, 0, body.n);
+        tris += body.n / 3;
+        draws++;
+      }
+    };
+    // What the sun sees: the riders in the first layer, what stands still in
+    // the others, its trees in full in the nearer.
+    if (!plain) this.shadows?.frame(cam, [...this.parts.keys()].join(), (k, v, c) => {
+      const { mesh, tree, rider } = this.casts;
+      if (!k) { use(rider, v, c); cyclists(rider, [c.x, c.y, c.z]); return; }
+      look(v, c);
+      use(mesh, v, c);
+      gl.uniform1f(mesh.u.uLift, 0);
+      for (const kind of ['near', 'far']) meshes(kind, 0, Infinity, 'near');
+      if (k === 1) meshes('deco', 0, Infinity, 'decoNear');
+      use(tree, v, c);
+      gl.uniform1f(tree.u.uFar, 1e6);
+      trees(tree, TREES, boughs, [[k - 1, 0, Infinity]]);
+      if (k === 1) leafy(tree);
+    });
+    look(view, cam);
+    gl.viewport(0, 0, W, H);
+    gl.clearColor(...L.haze, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    use(this.mesh);
     for (const kind of KINDS) {
       // The road lies on the ground: 10 cm over it, and more further off,
       // where the depth buffer is coarser; the lines over the road.
@@ -476,26 +736,34 @@ export class World3D {
     gl.polygonOffset(-1, -3);
     meshes('deco', 0, null, 'decoNear');
     gl.disable(gl.POLYGON_OFFSET_FILL);
-    gl.useProgram(this.tree.p);
-    common(this.tree);
-    const at = TREES_AT[this.detail];
-    gl.uniform1f(this.tree.u.uFar, at.far);
-    const trees = (kinds, bare) => {
-      for (const kind of kinds) for (const p of parts) for (const t of p.trees[kind]) {
-        gl.uniform1f(this.tree.u.uBare, bare(kind));
-        gl.bindVertexArray(t.vao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, t.inst);
-        each(p.runs[kind], t.far ? at.full : 0, t.far ? at.far : at.full, (first, count) => {
-          gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, first * 32);
-          gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 32, first * 32 + 16);
-          gl.drawArraysInstanced(gl.TRIANGLES, 0, t.n, count);
-          tris += (count * t.n) / 3;
-          draws++;
-          this.frame[kind] += (count * t.n) / 3;
-        }, p.groveNear);
-      }
+    // The riders, each over its patch on the road; as far as its bones know, from the camera.
+    const eye = [cam.x, cam.y, cam.z - cam.ground * (1 - EX)], over = (on, write) => { (on ? gl.enable : gl.disable).call(gl, gl.BLEND); gl.depthMask(!on || write); };
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    const board = ({ u }, p, side, up) => {
+      gl.uniform3f(u.uAt, ...p.map((v, i) => v - eye[i]));
+      gl.uniform3f(u.uSide, ...side);
+      gl.uniform3f(u.uUp, ...up);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      draws++;
     };
-    trees(TREES, kind => (this.bare.has(kind) ? 1 : 0));
+    use(this.patch);
+    over(true, false);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(-3, -6);
+    gl.bindVertexArray(this.boardVao);
+    for (const { at: [x, y, z], ahead: [a, b, c] } of riders) {
+      board(this.patch, [x - a * 1.1, y - b * 1.1, z - c * 1.1 + 0.035], [b * 0.8, -a * 0.8, 0], [a * 2.3, b * 2.3, c * 2.3]);
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    over(false);
+    use(this.rider);
+    cyclists(this.rider, eye);
+    use(this.tree);
+    gl.uniform1f(this.tree.u.uFar, at.far);
+    trees(this.tree, TREES, boughs, [[0, 0, at.full], [1, at.full, at.far]]);
+    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    leafy(this.tree);
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.useProgram(this.skyP.p);
     gl.bindVertexArray(this.skyVao);
     gl.uniform1f(this.skyP.u.uHorizon, 1 - (2 * view.horizon) / h);
@@ -504,17 +772,23 @@ export class World3D {
     gl.uniform3f(this.skyP.u.uHaze, ...L.haze);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
+    // The signs, each facing the camera; their edges over what is behind.
+    use(this.sign);
+    over(true, true);
+    gl.bindVertexArray(this.boardVao);
+    for (const g of parts.flatMap(p => p.signs)) {
+      if (Math.abs(g.x - cam.x) > 400 || Math.abs(g.y - cam.y) > 400 || !view.project(g.x, g.y, g.z)) continue;
+      if (!g.map) this.#picture(g); else gl.bindTexture(gl.TEXTURE_2D, g.map);
+      board(this.sign, [g.x, g.y, g.z * EX], [Math.cos(cam.yaw) * g.board.w, -Math.sin(cam.yaw) * g.board.w, 0], [0, 0, g.board.h]);
+    }
     // The twigs of the bare crowns, over all of it (TREE_FS).
     const bare = TREES.filter(kind => this.bare.has(kind));
     if (bare.length) {
-      gl.useProgram(this.tree.p);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false);
-      trees(bare, () => 2);
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
+      use(this.tree);
+      over(true, false);
+      trees(this.tree, bare, () => 2, [[0, 0, at.full], [1, at.full, at.far]]);
     }
+    over(false);
     gl.bindVertexArray(null);
     if (timing) { gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.queries.push(timing); }
     this.frame.tris = Math.round(tris);
@@ -531,46 +805,20 @@ export class World3D {
     this.queries.shift();
   }
 
-  // Riders, signs and names, on the 2D canvas over the GPU's.
-  #overlay(view, w, h, s) {
+  // The names and the rain, on the 2D canvas over the GPU's.
+  #overlay(riders, w, h, s) {
     const { c, ctx } = this.ov;
     const ratio = Math.min(2, devicePixelRatio || 1);
     if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
     if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const { cam } = this, ground = this.parts.get(this.at).ground;
-    const items = [];
-    for (const g of [...this.parts.values()].flatMap(p => p.signs)) {
-      if (Math.abs(g.x - cam.x) > 400 || Math.abs(g.y - cam.y) > 400) continue;
-      const q = view.project(g.x, g.y, g.z);
-      if (!q || q[3] < 2 || q[0] < -100 || q[0] > w + 100 || hidden(ground, cam, g.x, g.y, g.z + 2)) continue;
-      items.push({ depth: q[2], fn: () => (g.kind === 'bend' ? bendSign(ctx, q, g.n, g.ele, w) : g.kind === 'town'
-        ? townSign(ctx, q, g.name, this.land) : kmPost(ctx, q, g.left, g.grade)) });
-    }
-    const yaw = (cam.yaw * 180) / Math.PI;
-    const shown = [];
-    for (const r of s.riders) {
-      const p = this.place(r.d);
-      const off = (r.side || 0) + this.lane;
-      const x = p.x + Math.cos(p.dir) * off, y = p.y - Math.sin(p.dir) * off;
-      const q = view.project(x, y, p.z + 0.04);
-      if (!q || q[2] > 300 || (!r.me && hidden(ground, cam, x, y, p.z + 1))) continue;
-      const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
-      this.pedal.set(r.id, turned);
-      const rel = turn(yaw, (p.dir * 180) / Math.PI);
-      shown.push({ r, q });
-      items.push({ depth: q[2], fn: () => (Math.abs(rel) < 42 || Math.abs(rel) > 150 ? cyclist(ctx, q[0], q[1], q[3], r, turned)
-        : sideways(ctx, q[0], q[1], q[3], r, turned, rel > 0 ? 1 : -1, Math.min(1, Math.abs(Math.sin((rel * Math.PI) / 180))))) });
-    }
-    items.sort((a, b) => b.depth - a.depth);
-    for (const it of items) it.fn();
-    c.riders = shown.map(({ r, q }) => ({ id: r.id, x: q[0], y: q[1], k: q[3] })); // who was drawn where, for the checks
+    c.riders = riders.map(({ r, q }) => ({ id: r.id, x: q[0], y: q[1], k: q[3] })); // who was drawn where, for the checks
     // Names: mine first (only the wide view gives me one), the front
     // rider's, then from near to far, where there is room; in the wide view
     // also of who is small.
     const taken = [], least = (s.wider || 0) > 5 ? 4 : 9;
-    for (const { r, q } of shown.sort((a, b) => !!b.r.me - !!a.r.me || !!b.r.lead - !!a.r.lead || a.q[2] - b.q[2])) {
+    for (const { r, q } of [...riders].sort((a, b) => !!b.r.me - !!a.r.me || !!b.r.lead - !!a.r.lead || a.q[2] - b.q[2])) {
       if (r.name && (r.me || q[3] >= least)) tag(ctx, q[0], q[1], q[3], r, taken);
     }
     this.time += s.dt || 0;
@@ -578,245 +826,80 @@ export class World3D {
   }
 }
 
-// A tree 1 m tall, as [x, y, z, light] for each corner of each face. The
-// light over 0 for the leaves; under it the bark: −light brown, −(2 +
-// light) a birch's white, −(4 + light) a pine's orange. In full, and plainer
-// further off; at low detail the plain cones of old. light: of the sky;
-// bare: in winter, with its boughs to be seen through its twigs (TREE_FS).
-function model(kind, far, detail = 1, light = shade(lightOf(SUMMER)), bare = false) {
-  const out = [];
-  const face = (pts, w) => { for (let i = 1; i + 1 < pts.length; i++) out.push(...pts[0], w, ...pts[i], w, ...pts[i + 1], w); };
-  const shade = (n, tone = 1, i = 0) => {
-    const l = Math.hypot(...n) || 1;
-    const j = 0.9 + 0.2 * (((Math.sin(i * 12.9898 + tone * 78.233) * 43758.5453) % 1 + 1) % 1);
-    return light(n[0] / l, n[1] / l, n[2] / l) * tone * j;
-  };
-  // A cone from a ring of n at z to a point at tip.
-  const cone = (z, r, tip, n, tone = 1, turn0 = 0) => {
-    for (let i = 0; i < n; i++) {
-      const a = ((i + turn0) / n) * Math.PI * 2, b = ((i + 1 + turn0) / n) * Math.PI * 2, m = (a + b) / 2, hh = tip - z;
-      face([[Math.cos(a) * r, Math.sin(a) * r, z], [Math.cos(b) * r, Math.sin(b) * r, z], [0, 0, tip]],
-        shade([Math.cos(m) * Math.abs(hh), Math.sin(m) * Math.abs(hh), Math.sign(hh) * r], tone, i));
-    }
-  };
-  // A trunk from z0 to z1, its bark `bark` (0 brown, 2 birch, 4 pine).
-  const trunk = (z0, z1, r0, r1, bark = 0, n = 5) => {
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + 0.4, b = ((i + 1) / n) * Math.PI * 2 + 0.4, m = (a + b) / 2;
-      const w = -(bark + light(Math.cos(m), Math.sin(m), 0.1));
-      face([[Math.cos(a) * r0, Math.sin(a) * r0, z0], [Math.cos(b) * r0, Math.sin(b) * r0, z0], [Math.cos(b) * r1, Math.sin(b) * r1, z1],
-        [Math.cos(a) * r1, Math.sin(a) * r1, z1]], w);
-    }
-  };
-  // A branch from a to b, square.
-  const branch = (a, b, r, bark = 0) => {
-    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], u = [-d[1], d[0], 0], ul = Math.hypot(...u) || 1;
-    const p = [u[0] / ul * r, u[1] / ul * r, 0], q = [0, 0, r];
-    const sq = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([s, t]) => [p[0] * s + q[0] * t, p[1] * s + q[1] * t, p[2] * s + q[2] * t]);
-    for (let i = 0; i < 4; i++) {
-      const o = sq[i], o2 = sq[(i + 1) % 4];
-      face([[a[0] + o[0], a[1] + o[1], a[2] + o[2]], [a[0] + o2[0], a[1] + o2[1], a[2] + o2[2]],
-        [b[0] + o2[0], b[1] + o2[1], b[2] + o2[2]], [b[0] + o[0], b[1] + o[1], b[2] + o[2]]], -(bark + 0.8));
-    }
-  };
-  // A lump of leaves: an icosahedron near (20 faces), an octahedron far off
-  // (8), each corner pushed in or out a little so no two look alike.
-  const ICO = (() => {
-    const t = (1 + Math.sqrt(5)) / 2;
-    const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1],
-      [-t, 0, 1]].map(p => { const l = Math.hypot(...p); return p.map(c => c / l); });
-    const f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4],
-      [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-    return { v, f };
-  })();
-  const OCTA = { v: [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
-    f: [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]] };
-  const blob = (x, y, z, rx, ry, rz, n, tone = 1, seed = 0) => {
-    const { v, f } = n > 6 ? ICO : OCTA;
-    const jit = i => 0.88 + 0.24 * (((Math.sin((i + 1) * 91.7 + seed * 13.3 + x * 57 + z * 23) * 43758.5453) % 1 + 1) % 1);
-    const p = v.map((c, i) => { const k = jit(i); return [x + c[0] * rx * k, y + c[1] * ry * k, z + c[2] * rz * k]; });
-    f.forEach(([a, b, c], i) => {
-      const A = p[a], B = p[b], C = p[c];
-      let nn = [(B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]),
-        (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])];
-      // Outward: away from the lump's middle.
-      const m = [(A[0] + B[0] + C[0]) / 3 - x, (A[1] + B[1] + C[1]) / 3 - y, (A[2] + B[2] + C[2]) / 3 - z];
-      if (nn[0] * m[0] + nn[1] * m[1] + nn[2] * m[2] < 0) nn = nn.map(q => -q);
-      face([A, B, C], shade(nn, tone, i + seed * 7));
-    });
-  };
-  if (detail === 0) {
-    // As of old: two cones, four sides far off and six near.
-    const sides = far ? 4 : 6;
-    const old = (z, r, tip, t0) => cone(z, r, tip, sides, 1, t0);
-    if (kind === 'pine' || kind === 'fir') { if (far) old(0.05, 0.32, 1, 0); else { trunk(0, 0.25, 0.05, 0.05, 0, 4); old(0.12, 0.34, 0.72, 0); old(0.45, 0.24, 1, 0.5); } }
-    else if (kind === 'poplar') { if (!far) trunk(0, 0.2, 0.04, 0.04, 0, 4); old(0.45, 0.16, 1, 0); old(0.45, 0.16, 0.1, 0); }
-    else if (kind === 'bush') { old(0.5, 0.5, 1, 0); old(0.5, 0.5, 0, 0); }
-    else { if (!far) trunk(0, 0.4, 0.06, 0.06, kind === 'birch' ? 2 : 0, 4); old(0.6, 0.42, 1, 0); old(0.6, 0.42, far ? 0.15 : 0.3, 0); }
-    return new Float32Array(out);
+// A rider's bones (pose()), as it rides in direction dir (rad from the
+// north), up a slope (rad).
+function standing(bones, dir, up) {
+  const s = Math.sin(dir), c = Math.cos(dir), su = Math.sin(up), cu = Math.cos(up);
+  for (let i = 0; i < bones.length; i += 4) {
+    const [x, y, z] = [bones[i], bones[i + 1] * cu - bones[i + 2] * su, bones[i + 1] * su + bones[i + 2] * cu];
+    bones[i] = c * x + s * y;
+    bones[i + 1] = c * y - s * x;
+    bones[i + 2] = z;
   }
-  const n = far ? 5 : 7;
-  switch (kind) {
-    case 'broad': // oak, beech, lime: a round crown of lumps on a short trunk
-      if (!far) { trunk(0, 0.45, 0.04, 0.026); branch([0, 0, 0.36], [0.15, 0.05, 0.58], 0.014); branch([0, 0, 0.4], [-0.1, -0.12, 0.6], 0.012); }
-      else trunk(0, 0.42, 0.04, 0.03, 0, 3);
-      blob(0, 0, 0.66, 0.34, 0.34, 0.3, n);
-      if (!far) { blob(0.2, 0.08, 0.6, 0.21, 0.21, 0.19, 7, 1.04, 1); blob(-0.16, -0.12, 0.62, 0.2, 0.2, 0.18, 7, 0.97, 2); }
-      break;
-    case 'pine': // Scots pine: a tall bare trunk, a flat crown at the top
-      trunk(0, 0.8, 0.03, 0.018, 4, far ? 3 : 5);
-      blob(0.02, 0, 0.84, 0.24, 0.22, 0.11, n, 0.95);
-      if (!far) { blob(0.15, 0.06, 0.75, 0.14, 0.13, 0.07, 7, 0.9, 1); blob(-0.12, -0.08, 0.93, 0.13, 0.12, 0.07, 7, 1, 2); branch([0, 0, 0.62], [0.14, 0.05, 0.74], 0.01, 4); }
-      break;
-    case 'fir': // spruce and fir: dark tiers to a point
-      if (far) { cone(0.05, 0.3, 1, 5, 0.95); break; }
-      trunk(0, 0.12, 0.035, 0.03);
-      for (let i = 0; i < 5; i++) cone(0.08 + i * 0.17, 0.33 * (1 - i * 0.18), 0.08 + i * 0.17 + 0.34, 7, 0.95, i * 0.5);
-      break;
-    case 'poplar': // a Lombardy poplar: a tall narrow column
-      trunk(0, 0.16, 0.03, 0.025, 0, far ? 3 : 5);
-      blob(0, 0, 0.56, 0.13, 0.13, 0.45, n);
-      if (!far) blob(0.03, 0.02, 0.84, 0.08, 0.08, 0.15, 7, 1.05, 1);
-      break;
-    case 'birch': // a slender white trunk, a light thin crown
-      trunk(0, 0.8, 0.022, 0.01, 2, far ? 3 : 5);
-      blob(0.04, 0, 0.7, 0.19, 0.19, 0.22, n, 1.03);
-      if (!far) { blob(-0.08, 0.06, 0.87, 0.13, 0.13, 0.12, 7, 1.06, 1); blob(0.02, -0.1, 0.55, 0.13, 0.13, 0.11, 7, 1, 2); }
-      break;
-    case 'willow': // a pollard willow: a thick stump, a mop of thin twigs
-      trunk(0, 0.5, 0.09, 0.08, 0, far ? 4 : 6);
-      blob(0, 0, 0.74, 0.42, 0.42, 0.3, n, 1.05);
-      break;
-    case 'fruit': // an apple or pear: a short trunk, a wide low crown
-      trunk(0, 0.38, 0.05, 0.04, 0, far ? 3 : 5);
-      blob(0, 0, 0.64, 0.47, 0.47, 0.3, n);
-      break;
-    case 'bush':
-      blob(0, 0, 0.42, 0.58, 0.52, 0.45, n);
-      break;
-  }
-  // Bare: its boughs, out into the crown of twigs; further off fewer.
-  if (bare && BOUGHS[kind]) {
-    const [from, r, ...ends] = BOUGHS[kind];
-    if (kind === 'poplar') trunk(0.16, 0.95, 0.025, 0.006, 0, far ? 3 : 5);
-    for (const e of far ? ends.slice(0, 3) : ends) branch(from, e, far ? r * 1.4 : r);
-  }
-  return new Float32Array(out);
+  return bones;
 }
 
-// The boughs of a bare tree: where they start, how thick, where each ends.
-const BOUGHS = {
-  broad: [[0, 0, 0.38], 0.014, [0.24, 0.06, 0.74], [-0.2, 0.14, 0.78], [0.06, -0.24, 0.72], [-0.1, -0.1, 0.92], [0.12, 0.16, 0.9], [-0.26, -0.06, 0.6]],
-  birch: [[0, 0, 0.5], 0.008, [0.14, 0.04, 0.8], [-0.12, 0.08, 0.86], [0.02, -0.14, 0.75]],
-  fruit: [[0, 0, 0.36], 0.016, [0.32, 0.1, 0.66], [-0.3, 0.12, 0.62], [0.06, -0.34, 0.64], [-0.08, -0.2, 0.78]],
-  willow: [[0, 0, 0.5], 0.008, [0.2, 0.05, 0.95], [-0.18, 0.1, 0.92], [0.05, -0.2, 0.9], [0, 0.02, 1]],
-  poplar: [[0, 0, 0.3], 0.006, [0.07, 0.02, 0.75], [-0.06, 0.04, 0.8], [0.02, -0.06, 0.7]],
-  bush: [[0, 0, 0.05], 0.012, [0.3, 0.1, 0.6], [-0.3, 0.1, 0.55], [0.05, -0.3, 0.5]],
-};
-
-// A rider from the side, in a bend: dir 1 riding to the right; sq how
-// much from the side (1 wholly).
-function sideways(ctx, x, y, k, r, a, dir, sq) {
-  const W = 0.34;
-  const X = u => x + dir * u * k * sq;
-  const Y = v => y - v * k;
-  ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.fillStyle = 'rgba(40,50,50,.18)';
-  ctx.beginPath();
-  ctx.ellipse(x, y, (0.6 * sq + 0.25) * k, 0.07 * k, 0, 0, 7);
-  ctx.fill();
-  ctx.strokeStyle = '#22333b';
-  ctx.lineWidth = 0.045 * k;
-  for (const u of [-0.5, 0.5]) {
-    ctx.beginPath();
-    ctx.ellipse(X(u), Y(W), Math.max(0.5, W * k * sq), W * k, 0, 0, 7);
-    ctx.stroke();
-  }
-  const line = (pts, width, color) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width * k;
-    ctx.beginPath();
-    pts.forEach(([u, v], i) => (i ? ctx.lineTo(X(u), Y(v)) : ctx.moveTo(X(u), Y(v))));
-    ctx.stroke();
-  };
-  line([[-0.5, W], [-0.05, W], [0.4, 0.8], [-0.1, 0.78], [-0.05, W]], 0.04, r.color);
-  line([[0.5, W], [0.4, 0.8], [0.46, 0.9]], 0.04, '#22333b');
-  const hip = [-0.12, 0.98 + (r.stand || 0) * 0.15];
-  for (const s of [0, Math.PI]) {
-    const fx = -0.05 + Math.cos(a + s) * 0.17, fy = W + Math.sin(a + s) * 0.17;
-    const knee = [(hip[0] + fx) / 2 + 0.18, (hip[1] + fy) / 2 + 0.12];
-    line([hip, knee], 0.12, '#2b3b44');
-    line([knee, [fx, fy]], 0.085, '#e0b394');
-  }
-  line([hip, [0.28, 1.32]], 0.26, r.color);
-  line([[0.24, 1.3], [0.4, 1.05], [0.46, 0.92]], 0.075, r.color);
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.ellipse(X(0.36), Y(1.5), 0.13 * k * Math.max(0.6, sq), 0.12 * k, 0, 0, 7);
-  ctx.fill();
-}
+// The signs along the road, each a picture on a board: how wide and high it
+// is, m, and what draws it, its foot in the middle at (0, 0), y down, m.
+const boardOf = (g, land) => (g.kind === 'bend' ? { w: 1.6, h: 3, draw: ctx => bendSign(ctx, g.n, g.ele) }
+  : g.kind === 'town' ? { w: 2.5, h: 2.7, draw: ctx => townSign(ctx, g.name, land) } : { w: 0.5, h: 1.05, draw: ctx => kmPost(ctx, g.left, g.grade) });
 
 // The sign at each hairpin of the Alpe: its number, counted down to the
 // top, and how high it is (as on the real ones).
-function bendSign(ctx, [x, y, , k], n, ele, w) {
-  // The board wholly in the picture, and still on its post: else none.
-  const bw = 1.5 * k;
-  const lo = Math.max(4 + bw / 2, x - bw / 2 + 0.08 * k), hi = Math.min(w - 4 - bw / 2, x + bw / 2 - 0.08 * k);
-  if (lo > hi) return;
-  const bx = Math.min(hi, Math.max(lo, x));
+function bendSign(ctx, n, ele) {
   ctx.fillStyle = '#d8d8d8';
-  ctx.fillRect(x - 0.05 * k, y - 2.3 * k, 0.1 * k, 2.3 * k);
+  ctx.fillRect(-0.05, -2.3, 0.1, 2.3);
   ctx.fillStyle = '#1f4e8c';
   ctx.beginPath();
-  ctx.roundRect(bx - bw / 2, y - 2.95 * k, bw, 0.8 * k, 0.07 * k);
+  ctx.roundRect(-0.75, -2.95, 1.5, 0.8, 0.07);
   ctx.fill();
-  if (k < 4) return; // Text from afar too: small, but there, so it never pops up late.
   ctx.fillStyle = '#fff';
-  ctx.textAlign = 'center';
-  fit(ctx, `Virage ${n}`, 800, 0.33 * k, bw * 0.86, bx, y - 2.58 * k);
-  fit(ctx, `alt. ${ele} m`, 600, 0.19 * k, bw * 0.86, bx, y - 2.31 * k);
+  fit(ctx, `Virage ${n}`, 800, 0.33, 1.29, -2.58);
+  fit(ctx, `alt. ${ele} m`, 600, 0.19, 1.29, -2.31);
 }
 
 // The name of a town where the road comes in, as the country signs it
 // (looks.js's sign: its rim, its field, its letters).
-function townSign(ctx, [x, y, , k], name, land) {
+function townSign(ctx, name, land) {
   const [rim, field, ink, upper] = country(land).sign;
-  const bw = Math.min(2.4, 0.5 + name.length * 0.13) * k, bh = 0.75 * k, top = y - 2.6 * k;
+  const bw = Math.min(2.4, 0.5 + name.length * 0.13), bh = 0.75, top = -2.6;
   ctx.fillStyle = '#9aa0a6';
-  for (const e of [-0.3, 0.3]) ctx.fillRect(x + e * bw - 0.03 * k, top + bh, 0.06 * k, 2.6 * k - bh);
+  for (const e of [-0.3, 0.3]) ctx.fillRect(e * bw - 0.03, top + bh, 0.06, 2.6 - bh);
   ctx.fillStyle = rim;
   ctx.beginPath();
-  ctx.roundRect(x - bw / 2, top, bw, bh, 0.06 * k);
+  ctx.roundRect(-bw / 2, top, bw, bh, 0.06);
   ctx.fill();
   ctx.fillStyle = field;
   ctx.beginPath();
-  ctx.roundRect(x - bw / 2 + 0.05 * k, top + 0.05 * k, bw - 0.1 * k, bh - 0.1 * k, 0.04 * k);
+  ctx.roundRect(-bw / 2 + 0.05, top + 0.05, bw - 0.1, bh - 0.1, 0.04);
   ctx.fill();
-  if (k < 3) return;
   ctx.fillStyle = ink;
-  ctx.textAlign = 'center';
-  fit(ctx, upper ? name.toUpperCase() : name, 700, 0.36 * k, bw - 0.25 * k, x, top + 0.5 * k);
-}
-
-// A line of text no wider than room: smaller where it has to be.
-function fit(ctx, text, weight, size, room, x, y) {
-  ctx.font = `${weight} ${size}px Overpass, sans-serif`;
-  const tw = ctx.measureText(text).width;
-  if (tw > room) ctx.font = `${weight} ${(size * room) / tw}px Overpass, sans-serif`;
-  ctx.fillText(text, x, y);
+  fit(ctx, upper ? name.toUpperCase() : name, 800, 0.36, bw - 0.25, top + 0.5);
 }
 
 // A kilometre post: how far to the top, and how steep the next kilometre.
-function kmPost(ctx, [x, y, , k], left, grade) {
+function kmPost(ctx, left, grade) {
   ctx.fillStyle = '#f4f2ec';
   ctx.beginPath();
-  ctx.roundRect(x - 0.22 * k, y - k, 0.44 * k, k, 0.05 * k);
+  ctx.roundRect(-0.22, -1, 0.44, 1, 0.05);
   ctx.fill();
   ctx.fillStyle = '#f2c94c';
-  ctx.fillRect(x - 0.22 * k, y - k, 0.44 * k, 0.22 * k);
-  if (k < 5) return;
+  ctx.fillRect(-0.22, -1, 0.44, 0.22);
   ctx.fillStyle = '#14303d';
+  fit(ctx, `${left} km`, 800, 0.2, 0.38, -0.55);
+  fit(ctx, `${grade.toFixed(1).replace('.', ',')}%`, 600, 0.13, 0.38, -0.32);
+}
+
+// A line of text in the middle, its foot at y, `size` high and no wider than
+// room (m): smaller where it has to be. Set at 100 times its size: a browser
+// has no letters of less than a pixel.
+function fit(ctx, text, weight, size, room, y) {
+  ctx.save();
+  ctx.translate(0, y);
+  ctx.font = `${weight} 100px Overpass, sans-serif`;
   ctx.textAlign = 'center';
-  fit(ctx, `${left} km`, 800, 0.2 * k, 0.38 * k, x, y - 0.55 * k);
-  fit(ctx, `${grade.toFixed(1).replace('.', ',')}%`, 600, 0.13 * k, 0.38 * k, x, y - 0.32 * k);
+  const k = Math.min(size / 100, room / ctx.measureText(text).width);
+  ctx.scale(k, k);
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
 }

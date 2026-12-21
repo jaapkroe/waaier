@@ -93,7 +93,7 @@ export class World {
     return this.land.hills;
   }
 
-  // s: {route, d, riders: [{id, d, color, name, cadence, stand, side, lead, me}], eye, bare, dt, wider, lines}
+  // s: {route, d, riders: [{id, d, color, name, cadence, stand, side, lead, me, woman}], eye, bare, dt, wider, lines}
   // lines: those across the road (engine/lines.js).
   // side and eye: metres right of the middle of the path, of a rider and of the camera.
   // wider: m further back, for the wide view: higher too, with the horizon higher up.

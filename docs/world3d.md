@@ -178,15 +178,16 @@ height of the first time (`oneHeight` in `route.js`). Along it:
   water somewhere on the way) a deck with parapets and piers; another road of the map on the same bridge on
   the same deck; over a wide river a steel arch;
 - a bank under each edge down to the ground, a wall where another leg of
-  the road comes first.
+  the road comes first, also of the same hairpin.
 
 **The ground.** The height map and the route's heights differ, so near the
-road the land is moved to the road's height, less and less further off.
-It is cut and filled flat beside the road, never stands up through it
-(between two legs of a hairpin it follows the nearer), and lies a little
-under it. Water keeps its own height and lies flat. The ground is cut into
-tiles (`TILE`), coarser the further they lie from the road (`tileFar`),
-with a skirt where two sizes meet; the far ground lies round it.
+road the land is moved to the road's height, less and less further off. It
+is cut and filled flat beside the road; between the two legs of a hairpin it
+stays under the lower one, and where it would still stand up through a road
+it goes down to just under it. Water keeps its own height and lies flat. The
+ground is cut into tiles (`TILE`), coarser the further they lie from the
+road (`tileFar`), with a skirt where two sizes meet; the far ground lies
+round it.
 
 **Colour.** The light is baked into the colours, so no light is worked out
 a frame: the colour of the land, rock where it is steep, snow over the snow
@@ -212,7 +213,9 @@ gabled, hipped, a pyramid, a lean-to or flat, or its own outline flat on
 top. Near the road: windows, a door to the street, a shop's or café's glass
 front, awning and terrace, a church's nave and tower, a windmill's sails,
 half-timbering on the Moselle; at the high detail dormers, chimneys and
-solar panels.
+solar panels. Houses, lamps and what else stands alone are as high as they
+are, beside the trees and the riders, though the ground is drawn steeper
+(`Pen`'s `foot`).
 
 **Things of the map.** Where the map has them, not on the road nor on a
 roof: wind turbines facing the south-west, towers, masts, monuments, crosses,
@@ -259,6 +262,9 @@ class of land and height, and the map's own trees; none on our road or any
 other, a cut beside it, or in a house. Each kind has its own shape, turned
 and sized at random, with bushes under them. They are kept in groves.
 
+**The kind of land** of each point of the ground goes along beside its
+colour, for the frames a network paints ([the painter](painter.md)).
+
 **Blocks.** All of it is gathered by blocks (`BLOCK` tiles a side), each in
 four meshes: the road, paths and walls; the lines; the near ground and
 houses; the far ground. What is small (windows, doors, lamps, fences,
@@ -277,7 +283,8 @@ In `web/js/engine/sky.js`. With the route the host picks the season, the time of
 where the route lies, by day, clear. All of it is worked out once, at the
 start:
 
-- **In the colours, by the build**: the light of each face comes from where
+- **In the colours, by the build**: the light of each face of the ground
+  and the houses comes from where
   the sun stands (`lightOf`): by day as high as at noon where the route lies
   in the season, no higher than the light the colours were made in, low in
   the morning and the evening, from nearly above under a grey sky. The
@@ -287,7 +294,9 @@ start:
   darker.
 - **In a few numbers set once**: the sky, the haze, how far one sees, the
   colour of the light, which the shaders use.
-- **Bare trees** in winter: boughs and a haze of twigs.
+- **Shadows** under a clear sky ([below](#shadows)).
+- **Bare trees** in winter: boughs and a haze of twigs, with twigs to be
+  seen near by.
 - **Rain** as streaks over the picture.
 
 The drawn road (`view/world.js`) has the same sky, light and season in its
@@ -296,16 +305,45 @@ own colours (`palette`). Night is not among the times.
 ## Drawing it (`web/js/view/world3d.js`)
 
 One WebGL2 canvas fills the screen, under the drawn world's 2D canvas, on
-which the riders, the signs and the names are drawn as on the drawn road.
+which the names and the rain are drawn as on the drawn road.
 The camera aims at the part of the picture the riders' row, the numbers and
-the buttons leave free (`lens`). The signs stand on the verge; a hairpin's
-board stays in the picture while its post is.
+the buttons leave free (`lens`). The signs stand on the verge, each a picture
+on a board that faces the camera.
 
-The riders keep to their side of the road, out toward its verge, those
-ahead fanning out toward the middle (`lane` of the build, `abreast` in
-`scenery.js`); in a country that keeps left (`keepsLeft` in `lands.js`) the
-mirror of it, and its posts and signs stand on the left. The road and the
-world are not mirrored.
+**The riders** (`web/js/view/rider3d.js`) are a model of a person on a racing
+bike, 1.66 m to the helmet in the saddle, in each rider's colour: a man or a
+woman (of the company of a ride alone: `WOMEN` in `engine/company.js`). Its
+parts hang on bones that `pose` puts where the cranks are, as fast as the
+rider pedals; the wheels turn as far as the rider goes; who stands on the
+pedals leaves the saddle and the bike leans under them.
+
+**The trees** (`web/js/view/trees3d.js`): a trunk and lumps for a crown, and
+near the camera (`NEAR_AT`) leaves: cards all over the lumps, each with a
+picture of some sprays of leaves, needles or twigs, which the app draws
+itself at the start. They grow out of the lumps as the rider comes nearer,
+so no tree changes at once. The light on a tree, as on a rider, is worked
+out as it is drawn, by the way each spot of its crown faces.
+
+### Shadows
+
+`web/js/view/shadows.js`, as games do it: the world is drawn as the sun sees
+it, keeping only how far off things are, and a spot further from the sun
+than what is kept there lies in the shade. Three such maps lie round the
+camera (`LAYERS`): the riders alone, fine, every picture; what stands still
+near by, with the leaves; and all of it further off, coarse. The last two
+are drawn again only when the camera has come some way, or a piece of the
+world comes. The sun's light is in the colours already, so a shadow takes it
+out again. There are none under a grey sky nor at the low detail; under a
+rider there is always a dim patch on the road.
+
+### Riders and camera
+
+The riders keep to their side of the road, out toward its verge, those ahead
+fanning out toward the middle (`lane` of the build, `abreast` in
+`scenery.js`), and on the asphalt where it is narrow (`leeway`, `pathAt`); in
+a country that keeps left (`keepsLeft` in `lands.js`) the mirror of it, and
+its posts and signs stand on the left. The road and the world are not
+mirrored.
 
 The camera rides behind and above on the road, looks ahead and a little
 down, looks up with a climb, and turns after the road softly, in a hairpin
@@ -318,8 +356,9 @@ it must to keep you all in. Heights are drawn a little higher than they are
 Each frame a block out of sight is left out by its box; the road is drawn a
 little up with a polygon offset, the lines on it; the trees near in full,
 the rest simpler, shrinking away; the small things of the blocks near
-enough; the sky; the haze. While nothing moves, the picture is not drawn
-again. Pixels: as many per CSS pixel as the screen has, up to `SHARP`.
+enough; the sky; the haze. While nothing moves, the riders neither, the
+picture is not drawn again. Pixels: as many per CSS pixel as the screen has,
+up to `SHARP`.
 
 A world is made for a route of `routes.json` by its id (`worldOf`), and only
 when the route lies in it. Without WebGL2, module workers or
@@ -376,7 +415,9 @@ which are there. Tap it for sharper or coarser.
 A weak GPU, or software rendering, may draw few frames a second. Then the
 world is drawn coarser by itself (`Pace` in `scenery.js`), never sharper
 than chosen, and sharper again when it keeps up, waiting longer each time so
-it does not swing to and fro. It also measures the drawn road.
+it does not swing to and fro. Below one pixel to a CSS pixel the shadows and
+the loose leaves go too (`plain` in `world3d.js`), which take most of the
+time there. It also measures the drawn road.
 
 ## Checking it
 

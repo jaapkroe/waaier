@@ -25,6 +25,8 @@ export const RIDERS = [
   'Tadej', // Pogačar
   'Wout', // van Aert
 ];
+// Who of them are women: the 3D world draws them so (view/rider3d.js).
+export const WOMEN = RIDERS.filter(r => !['Jonas', 'Remco', 'Tadej', 'Wout'].includes(r));
 
 // n of them, at random, none with the first letter of my name.
 export function pickRiders(n, { mine = '', random = Math.random } = {}) {

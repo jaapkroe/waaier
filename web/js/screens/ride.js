@@ -1059,7 +1059,7 @@ export function rideScreen(app) {
           ...(wider > 5 && !zen ? { name: T('Jij', 'You') } : {}) },
         ...line.map((o, i) => {
           const r = s.room?.riders.find(x => x.id === o.id);
-          return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: zen ? '' : r?.name, cadence: o.cadence,
+          return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: zen ? '' : r?.name, woman: r?.woman, cadence: o.cadence,
             stand: stand(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1,
             side: side(o.id, lane(o), dt) };
         }),

@@ -133,7 +133,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');
   await tap('Jij: instellingen'); await see('ride-settings'); await page.keyboard.press('Escape');
   await tap('Stop', { exact: true }); await see('stop');
-  await tap('Stop en verwijder de rit'); await see('stop-delete'); await tap('Nee, terug'); await tap(/Stop en bewaar/); await sleep(300);
+  // Deleted: whether it reached the 30 s a kept ride needs depends on how fast this computer draws.
+  await tap('Stop en verwijder de rit'); await see('stop-delete'); await tap('Ja, verwijder de rit'); await sleep(300);
   await tap(/Mijn ritten/); await see('rides'); await tap('Terug');
   // A race alone up the Alpe against the company: the box on the bike, and
   // after it the result, the climbs, the times and what it earned.
