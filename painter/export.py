@@ -4,8 +4,7 @@
 
 In 16 bits, as web/js/view/photo.js's `weightsFor` reads them: of each layer in the order of painter.js's
 `layers` its weights [out][in][pixel], its biases, and how much each of what it is told of a ride (LOOK)
-adds to each bias; then of each kind of land its numbers. Not in git, as the worlds are not: make image
-takes it in where it is there."""
+adds to each bias; then of each kind of land its numbers. The file in git is the network the app paints with."""
 import argparse
 from pathlib import Path
 

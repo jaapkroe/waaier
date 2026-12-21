@@ -71,10 +71,10 @@ picture, 384 pixels high as those it learned from, takes the place of the
 3D one.
 
 What it learned is in `web/painter/<size>.bin`, which `painter/export.py`
-writes from what `train.py` taught; not in git, like the worlds, and
-`make image` takes it when it is there. Without it a ride says that this
-server has no photo look, and where it fails, that it does not work here;
-both go on in 3D.
+writes from what `train.py` taught; the one in git is the network the app
+paints with. Where a ride cannot fetch it, it says that this server has no
+photo look, and where it fails, that it does not work here; both go on in
+3D.
 
 `test/ui/painter.mjs` compares each step with what `capture.mjs` and PyTorch
 make (`painter/check.py`), and rides with it.
