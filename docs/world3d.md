@@ -380,7 +380,9 @@ fanning out toward the middle (`lane` of the build, `abreast` in
 `scenery.js`), and on the asphalt where it is narrow (`leeway`, `pathAt`); in
 a country that keeps left (`keepsLeft` in `lands.js`) the mirror of it, and
 its posts and signs stand on the left. The road and the world are not
-mirrored.
+mirrored. Every rider in front of the camera is drawn, behind me too, so
+one coming up shows as soon as it is in the picture
+(`web/js/screens/ride.js`).
 
 The camera rides behind and above on the road, looks ahead and a little
 down, looks up with a climb, and turns after the road softly, in a hairpin

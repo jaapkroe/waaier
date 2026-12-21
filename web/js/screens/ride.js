@@ -7,7 +7,7 @@ import { lines } from '../engine/lines.js';
 import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, gaps, leads, standings, wheels } from '../engine/race.js';
 import { place, spot } from '../engine/route.js';
-import { BACK, abreast, tailOf, wideBack } from '../engine/scenery.js';
+import { BACK, abreast, wideBack } from '../engine/scenery.js';
 import { skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zoneOf }
   from '../engine/workout.js';
@@ -1040,11 +1040,11 @@ export function rideScreen(app) {
     const to = wide && !bare ? wideBack(d, moved.map(o => o.d)) - BACK : 0;
     wider += (to - wider) * Math.min(1, dt * 1.5);
     // Those ahead fan out toward the middle of the road (abreast), so each is
-    // seen; who rides behind me is on the profile, and in the wide view in
-    // sight too, fanned out on their own: who comes into sight there moves no one ahead.
-    // Behind me only as far back as the camera frames (tailOf), and who rides
-    // beside that one: further back one is drawn under the profile and the numbers.
-    const line = moved.filter(o => o.d > d - 0.6 - tailOf(BACK + wider)).sort((a, b) => a.d - b.d);
+    // seen; who rides behind me fans out on their own: who comes into sight
+    // there moves no one ahead. Everyone in front of the camera, so one coming
+    // up or seen as the camera goes back is drawn as soon as it is in the
+    // picture, not only once it is beside me.
+    const line = moved.filter(o => o.d > d - BACK - wider).sort((a, b) => a.d - b.d);
     const ahead = line.filter(o => o.d > d - 0.6), behind = line.filter(o => o.d <= d - 0.6).reverse();
     const lane = o => { const i = ahead.indexOf(o); return abreast(keep, i < 0 ? behind.indexOf(o) : i); };
     const mine = side('me', abreast(keep, -1, s.ride.passing), dt);

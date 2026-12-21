@@ -91,17 +91,18 @@ try {
   assert.equal(await zen.getAttribute('aria-pressed'), 'false');
   console.log('ok  zen: the picture with the riders and the button alone, no note, word or name; the whole picture; recorded on; kept; '
     + 'Escape leaves it, after the one that closes a sheet; the keyboard too');
-  // Held still: me at 150 m, one just ahead, one 40 m behind.
-  await peek(page, app => {
+  // Held still: me at 150 m, one just ahead, one coming up 3 m behind me,
+  // between me and the camera, and one 40 m behind.
+  const still = () => peek(page, app => {
     const s = app.session;
     clearInterval(s.timer);
     Object.assign(s.ride, { d: 150, v: 0 });
-    s.others = [{ id: 'bot0', d: 155, speed: 0, cadence: 80 }, { id: 'bot1', d: 110, speed: 0, cadence: 80 }];
+    s.others = [{ id: 'bot0', d: 155, speed: 0, cadence: 80 }, { id: 'bot1', d: 110, speed: 0, cadence: 80 }, { id: 'bot2', d: 147, speed: 0, cadence: 80 }];
   });
   const drawn = () => page.evaluate(() => {
     const c = document.querySelector('canvas.world'), top = document.querySelector('.dash').getBoundingClientRect().top;
     const on = x => !!x && x.x > 0 && x.x < c.clientWidth && x.y > 0 && x.y < top;
-    return { me: c.riders.find(x => x.id === 'me')?.k, behind: on(c.riders.find(x => x.id === 'bot1')) };
+    return { me: c.riders.find(x => x.id === 'me')?.k, behind: on(c.riders.find(x => x.id === 'bot1')), close: c.riders.some(x => x.id === 'bot2') };
   });
   const wide = page.getByRole('button', { name: 'Wijd beeld, ook wie achter je rijdt' });
   // A free spot on the picture, with nothing over it.
@@ -111,12 +112,14 @@ try {
     return null;
   });
   for (const three of alpe ? [true, false] : [false]) {
+    await still();
     await sleep(1500);
     const spot = await free();
     assert.ok(spot, 'a free spot on the picture');
     const near = await drawn();
     assert.equal(await wide.getAttribute('aria-pressed'), 'false');
     assert.equal(near.behind, false, 'the one 40 m behind is not in sight');
+    assert.equal(near.close, true, 'the one 3 m behind me is drawn, in front of the camera');
     await page.touchscreen.tap(spot.x, spot.y);
     assert.equal(await wide.getAttribute('aria-pressed'), 'true');
     await sleep(3500);
