@@ -809,13 +809,16 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
 });
 
 // Every kind of land is of one material, but the water and the sea, of none;
-// and the world draws each material by its picture: a name and a size; where
-// make textures made them, there is one of each.
+// and the world draws each material by its picture: a name, a size and the
+// colour it shows; where make textures made them, there is one of each.
 test('every kind of land has its material, but water', () => {
   const lands = S.MATERIALS.flatMap(m => m.lands || []);
   assert.equal(new Set(lands).size, lands.length, 'none twice');
   assert.equal(lands.length, 17, 'all 19 but water and sea');
   for (const m of S.MATERIALS) assert.ok(/^[a-z]+$/.test(m.name) && m.size > 0 && (m.shine ?? 0) <= 1, m.name);
+  for (const m of S.MATERIALS) assert.ok(m.plain.length === 3 && m.plain.every(v => v > 0 && v < 256), `the plain colour of ${m.name}`);
+  // Its tiles fit ORIGIN (512 m, world3d.js) a whole number of times, so they stay where they lie when it moves.
+  for (const m of S.MATERIALS) assert.ok(Math.abs(512 / m.size - Math.round(512 / m.size)) < 1e-9, `the size of ${m.name}`);
   assert.ok(S.MATERIALS.length < 255);
   assert.equal(S.materialPicture(S.MATERIALS[0]), 'textures/grass.webp');
   if (!existsSync('web/textures')) return console.log('skip  the materials\' pictures: none here (make textures)');

@@ -1,15 +1,13 @@
 """The materials of the 3D world's ground and roads: for each of MATERIALS in web/js/engine/scenery.js a picture to lay
 side by side, web/textures/NAME.webp (docs/generate.md; how the world draws them: docs/world3d.md, "Materials").
 
-    python generate/textures.py [--only grass,asphalt] [--seeds 1,2,3 --out DIR]
+    python generate/textures.py [--only grass,asphalt] [--seeds 1,2,3,4 --out DIR]
 
 From the repository's root, with node. Without --seeds each is made with the seed WORDS has for it, into web/textures/;
 with them, each seed of each into DIR, to choose from.
 
-A picture is of its material straight from above, its edges meeting the other side's, and holds only its detail: each
-pixel's colour over that of the picture round it, at most some metres off, as 128 for the same. The world lays it over
-the colour the ground or the road has there, so the season, the light and the place stay theirs, and far off, where
-the picture is a blur, the colour is as it was.
+A picture is a photo of its material straight from above, in its own colours, its edges meeting the other side's. Its
+light and dark patches wider than an eighth of it are evened out, so that laid side by side it shows no pattern.
 """
 import argparse, json, os, subprocess, sys
 
@@ -20,32 +18,43 @@ sys.path.insert(0, os.path.dirname(__file__))
 from model import Model
 
 # How big it is made, and kept (px).
-MADE, KEPT = 1024, 512
-LOOK = "A seamless texture: a photo shot straight down at {what}, filling the whole picture, the same all over, with no " \
-       "single large thing in it. Evenly lit under a bright overcast sky, no perspective. No horizon, no sky, no shadows " \
-       "of things, no people, no text, no markings."
-# Of each: what it is, how strongly its detail shows (1: as in the photo), and the seed chosen.
+MADE, KEPT = 1280, 1024
+LOOK = "A high-resolution, photorealistic photograph taken straight down from directly above at {what}. Soft overcast " \
+       "daylight, sharp focus everywhere, natural colours. The surface fills the whole frame evenly, the same all over, " \
+       "with no single large object. No perspective, no horizon, no sky, no shadows of people or things, no text, " \
+       "no markings."
+# Of each: what it is, and the seed chosen.
 WORDS = {
-    "grass": ("a short mown lawn of green grass, blades and small clover leaves", 0.8, 3),
-    "meadow": ("a meadow of long uneven grass with some clover and small wild flowers", 0.8, 1),
-    "field": ("a farm field of dense young wheat, thin green blades close together", 0.7, 1),
-    "forest": ("the floor of a forest: fallen leaves, pine needles, moss and small twigs", 0.8, 2),
-    "heath": ("a dense even carpet of low heather", 0.8, 2),
-    "sand": ("dry fine sand with small ripples", 0.6, 1),
-    "rock": ("bare weathered grey rock with cracks and small loose stones", 0.8, 1),
-    "snow": ("old snow, slightly uneven, with small wind ripples", 0.5, 3),
-    "marsh": ("a marsh of wet grass, rushes and patches of mud", 0.8, 2),
-    "soil": ("dry stony soil between vines, small stones and clods of earth", 0.8, 2),
-    "slabs": ("square grey concrete paving slabs, 30 cm each, in a straight grid", 0.7, 2),
-    "asphalt": ("a dry asphalt road surface, fine grey grit with small stones, no lines, no cracks", 0.7, 2),
-    "setts": ("small square grey granite setts, each 10 cm across, laid in straight rows, sand in the joints", 0.8, 2),
-    "gravel": ("a gravel path of loose small pale stones", 0.8, 2),
-    "dirt": ("a dirt track of packed brown earth with small stones", 0.8, 2),
+    "grass": ("a real garden lawn of short mown grass: dense thin blades in slightly different greens, a few clover "
+              "leaves and small weeds, bits of brown soil and dry blades between them", 3),
+    "meadow": ("a real unmown meadow: long uneven grass blades bending every way, clover, dandelion leaves, a few small "
+               "wild flowers and some dry yellow stalks", 3),
+    "field": ("a real field of ripening wheat: dense yellow-green leaves and ears close together, glimpses of soil "
+              "between them", 1),
+    "forest": ("the real floor of a deciduous forest in summer: moss, short grass, small ferns and ivy among fallen "
+               "leaves and twigs", 2),
+    "heath": ("a real heathland: dense low heather with small purple flowers and brown woody stems, some dry grass", 4),
+    "sand": ("real dry fine sand with small wind ripples and a few tiny shell fragments", 3),
+    "rock": ("real bare grey mountain rock: rough weathered limestone with cracks, lichen and small loose stones", 2),
+    "snow": ("real old snow on the ground: slightly uneven and granular, with small wind ripples", 1),
+    "marsh": ("a real marsh: wet dark soil and shallow puddles between clumps of rushes and green grass", 3),
+    "soil": ("the real dry stony soil of a vineyard: brown earth with small stones, pebbles and dry clods", 4),
+    "slabs": ("a real pavement of square grey concrete paving slabs, 30 cm each, a little weathered and stained, in a "
+              "straight grid with narrow joints", 2),
+    "asphalt": ("a real asphalt road surface: dark grey bitumen with the small light grey and brown stones of its "
+                "aggregate showing, a little worn, a few fine cracks and stains", 2),
+    "setts": ("real old Belgian cobblestones: rough rounded blocks of grey and blue-grey sandstone, each about 15 cm, "
+              "uneven in size and height, worn smooth on top, in irregular rows with dark gaps of sand and earth "
+              "between them", 2),
+    "gravel": ("a real white gravel road: compacted pale limestone gravel and dust with small loose stones", 4),
+    "dirt": ("a real dirt track: compacted brown earth with small stones and fine dry cracks", 3),
+    "verge": ("the real gravel shoulder of a country road: fine grey gravel, sand and dust with a few small tufts of "
+              "grass and weeds", 2),
 }
 
 
 def materials():
-    """MATERIALS of web/js/engine/scenery.js: [{name, size}]."""
+    """MATERIALS of web/js/engine/scenery.js: [{name, size, ...}]."""
     js = "import { MATERIALS } from './web/js/engine/scenery.js'; console.log(JSON.stringify(MATERIALS))"
     return json.loads(subprocess.run(["node", "--input-type=module", "-e", js], check=True, capture_output=True, text=True).stdout)
 
@@ -57,13 +66,11 @@ def blur(a, r):
     return np.real(np.fft.ifft2(np.fft.fft2(a, axes=(0, 1)) * g[..., None], axes=(0, 1)))
 
 
-def finish(pic, strength):
-    """Its detail: each pixel's colour over that of the picture round it, times strength, as 128 for the same."""
+def finish(pic):
+    """The picture at KEPT, its patches wider than an eighth of it brought to its mean colour."""
     a = np.asarray(pic.resize((KEPT, KEPT), Image.LANCZOS), np.float32)
-    # What is round it: an eighth of the picture, so that light and dark patches as large do not repeat.
-    ratio = (a + 4) / (blur(a, KEPT / 16) + 4)
-    d = 1 + strength * (ratio - 1)
-    return Image.fromarray((d * 128).clip(0, 255).astype(np.uint8))
+    even = a * (a.mean((0, 1)) + 4) / (blur(a, KEPT / 8) + 4)
+    return Image.fromarray(even.clip(0, 255).round().astype(np.uint8))
 
 
 def main():
@@ -81,13 +88,11 @@ def main():
     m = Model()
     os.makedirs(args.out, exist_ok=True)
     for name in names:
-        what, strength, chosen = WORDS[name]
+        what, chosen = WORDS[name]
         for seed in map(int, args.seeds.split(",")) if args.seeds else [chosen]:
             pic = m.make(LOOK.format(what=what), MADE, MADE, seed, wrap="tile")
             to = f"{args.out}/{name}" + (f"-{seed}" if args.seeds else "")
-            if args.seeds:
-                pic.save(to + "-raw.jpg", quality=90)
-            finish(pic, strength).save(to + ".webp", quality=85, method=6)
+            finish(pic).save(to + ".webp", quality=90, method=6)
             print(f"{to}.webp", flush=True)
 
 

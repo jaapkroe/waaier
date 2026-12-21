@@ -8,7 +8,7 @@
 // and coarse away from it, once, instead of anew for every frame: tiles of
 // 160 m, of 10 m cells near the road and of 80 m ones far from it. A tile
 // hangs a skirt from its edges, so no gap shows where it meets a coarser one.
-import { PATH, country, region } from './looks.js';
+import { BASE, PATH, country, region } from './looks.js';
 import { at, place, turn } from './route.js';
 import { lightOf, seasonal, shade } from './sky.js';
 import { DETAIL, Pen, along, house, lamp, part, thing } from './things.js';
@@ -47,28 +47,32 @@ const GROVE = 400;
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear' };
 
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
+// The colours of a road of dirt, and of one unpaved.
+const LOOSE = { dirt: '#a8916d', unpaved: '#b29c7a' };
 // What the ground and the roads are of (docs/world3d.md, "Materials"): of
-// each a picture, size m to a side, that the 3D world lays over their colour
-// (generate/textures.py makes them); lands: the kinds of land of it; shine:
-// how much of the sky it shows when wet, 0 to 1. Each corner of the ground
-// and the roads has its material, and 1, beside its colour; 0: none (water,
-// houses, walls).
+// each a picture (generate/textures.py makes them), size m to a side, a
+// whole part of 512 m (world3d.js's ORIGIN); lands: the kinds of land of it;
+// shine: how much of the sky it shows when wet, 0 to 1; plain: the colour of
+// the road where nothing changes it, which its picture shows (of the land's:
+// its colour in summer, set below). Each corner of the ground and the roads
+// has its material, and 1, beside its colour; 0: none (water, houses, walls).
 export const MATERIALS = [
-  { name: 'grass', size: 2, lands: [GRASS, PARK, TOWN, ORCHARD, CEMETERY, PITCH] },
-  { name: 'meadow', size: 2, lands: [MEADOW] },
+  { name: 'grass', size: 1.28, lands: [GRASS, PARK, TOWN, ORCHARD, CEMETERY, PITCH] },
+  { name: 'meadow', size: 1.6, lands: [MEADOW] },
   { name: 'field', size: 4, lands: [FARM] },
   { name: 'forest', size: 2, lands: [FOREST] },
   { name: 'heath', size: 2, lands: [HEATH, SCRUB] },
   { name: 'sand', size: 2, lands: [SAND] },
-  { name: 'rock', size: 4, lands: [ROCK] },
-  { name: 'snow', size: 4, lands: [SNOW] },
-  { name: 'marsh', size: 2, lands: [WET] },
-  { name: 'soil', size: 2, lands: [VINEYARD] },
+  { name: 'rock', size: 2.56, lands: [ROCK] },
+  { name: 'snow', size: 3.2, lands: [SNOW] },
+  { name: 'marsh', size: 4, lands: [WET] },
+  { name: 'soil', size: 1.6, lands: [VINEYARD] },
   { name: 'slabs', size: 2, lands: [PAVED], shine: 0.7 },
-  { name: 'asphalt', size: 2, shine: 1 },
-  { name: 'setts', size: 2, shine: 0.7 },
-  { name: 'gravel', size: 2 },
-  { name: 'dirt', size: 2 },
+  { name: 'asphalt', size: 1.6, shine: 1, plain: BASE.road },
+  { name: 'setts', size: 1.6, shine: 0.7, plain: BASE.cobble },
+  { name: 'gravel', size: 1.6, plain: BASE.gravel },
+  { name: 'dirt', size: 1.6, plain: LOOSE.dirt },
+  { name: 'verge', size: 1.6, plain: BASE.verge },
 ];
 export const materialPicture = m => `textures/${m.name}.webp`;
 const MAT = Object.fromEntries(MATERIALS.map((m, i) => [m.name, i + 1]));
@@ -115,6 +119,14 @@ function paint(acc, k, n, wt, own = GROUND, fields = FIELDS) {
   const [a, b, m] = own[k] || GROUND[k] || GROUND[GRASS];
   const t = n * m;
   for (let i = 0; i < 3; i++) acc[i] += (a[i] + (b[i] - a[i]) * t) * wt;
+}
+// Each material's plain colour, as [r, g, b]: of its land, that of summer
+// as paint gives it on the whole (fields of each crop alike).
+for (const m of MATERIALS) {
+  if (m.plain) { m.plain = hex(m.plain); continue; }
+  const acc = [0, 0, 0];
+  for (const n of [0.1, 0.3, 0.5, 0.7, 0.9]) paint(acc, m.lands[0], n, 0.2);
+  m.plain = acc.map(Math.round);
 }
 
 // The leaves of each kind of tree in summer.
@@ -314,8 +326,7 @@ function classOf([k, surf], S) {
 // from the stretches roads/<id>.json has (surfaces), so that it looks as it
 // rides: setts and clinkers in the place's colour (red-brown in the Low
 // Countries, grey stone in the mountains), red ones on a cycle path; gravel
-// and dirt. Without lines.
-const LOOSE = { dirt: '#a8916d', unpaved: '#b29c7a' };
+// and dirt (LOOSE). Without lines.
 function roadOf([k], S, kind) {
   const q = classOf([k, null], S);
   if (kind === 'paving_stones') return { ...q, colour: q.colour === S.path && !S.hill ? S.path : S.cobble, mat: 'setts', mid: false, edge: false };
@@ -1892,8 +1903,8 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     // Where another road leaves ours, a junction's mouth: no verge, bank,
     // edge line or rail on that side; where ours gives way, no lines.
     const open = e => mouth[e > 0 ? 1 : 0][keep[n]] || mouth[e > 0 ? 1 : 0][keep[n + 1]], lines = !bare[keep[n]] && !bare[keep[n + 1]];
-    if (!open(-1)) strip(m, -wa - 0.45, -wa, -wb - 0.45, -wb, verge, MAT.gravel);
-    if (!open(1)) strip(m, wa, wa + 0.45, wb, wb + 0.45, verge, MAT.gravel);
+    if (!open(-1)) strip(m, -wa - 0.45, -wa, -wb - 0.45, -wb, verge, MAT.verge);
+    if (!open(1)) strip(m, wa, wa + 0.45, wb, wb + 0.45, verge, MAT.verge);
     strip(m, -wa, wa, -wb, wb, tone(B.q.colour), MAT[B.q.mat]);
     // The banks, where there is more than a hand of them to see.
     for (const e of [-1, 1]) {

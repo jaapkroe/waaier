@@ -13,7 +13,7 @@
 // shows is said so.
 
 // What a region has unless it says otherwise.
-const BASE = {
+export const BASE = {
   // Colours of the asphalt, a cycle path (red in the Low Countries), the
   // verge, setts and gravel.
   road: '#7d8188', path: '#8a8d93', verge: '#d9dfcf', cobble: '#88847c', gravel: '#bfa983',

@@ -47,13 +47,12 @@ picture again.
 ## The materials (`generate/textures.py`)
 
 One for each of `MATERIALS` in `engine/scenery.js`, from the words `WORDS`
-has for it: a photo straight from above, 1024 px and wrapped both ways. It
-is made 512 px and kept as its detail alone: each pixel's colour over a
-blur of the picture round it (an eighth of it across), as 128 for the same,
-times how strongly that material's detail shows. Each takes some ten
-seconds.
+has for it: a photo straight from above in its own colours, made 1280 px
+and wrapped both ways, kept 1024 px. Its light and dark patches wider than
+an eighth of it are brought to its mean colour, so that laid side by side
+it shows no pattern. Each takes some twenty seconds.
 
     make textures [ONLY=grass,asphalt] [PYTHON=…]
-    python generate/textures.py --only grass --seeds 1,2,3 --out /tmp/textures   # also each as made, to choose from
+    python generate/textures.py --only grass --seeds 1,2,3,4 --out /tmp/textures   # to choose from
 
 `WORDS` holds the seed of each one chosen.

@@ -134,12 +134,14 @@ uniform float uSpan;
 uniform float uSun;
 vec3 skyAt(highp vec3 d, float lod) { return textureLod(uSky, vec2(0.5 + (atan(d.x, d.y) - uSun) / 6.2831853, 1.0 - asin(d.z) / uSpan), lod).rgb; }`;
 
-// The ground in its materials (docs/world3d.md, "Materials"): the colour
-// times the grain of the two it has most of, to GRAIN_FAR m off; each
-// picture twice, shifted by a noise fixed to the ground, so that its tiles
-// are not seen to repeat (Quilez, "Texture repetition", 3). The noise's
-// cells repeat over ORIGIN m, as uOrigin moves. A wet road (darker by the
-// build) shows the sky, the more the flatter one looks along it.
+// The ground in its materials (docs/world3d.md, "Materials"): the pictures
+// of the two it has most of, each times what its colour here is to its plain
+// one (season, place, light). Each picture twice, shifted by a noise fixed to
+// the ground, so that its tiles are not seen to repeat (Quilez, "Texture
+// repetition", 3); from GRAIN_FAR / 2 to GRAIN_FAR m off it goes over into its
+// mean, its last mip. The noise's cells repeat over ORIGIN m, as uOrigin
+// moves. A wet road (darker by the build) shows the sky, the more the
+// flatter one looks along it.
 const GRAIN_FAR = 300, ORIGIN = 512, CELL = 8;
 const f1 = v => v.toFixed(3);
 const GROUND_FS = `#version 300 es
@@ -157,6 +159,7 @@ ${SHADED}
 ${SKY_AT}
 const float SIZE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f1(MATERIALS[i]?.size || 1)).join(', ')});
 const float SHINE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f1(MATERIALS[i]?.shine || 0)).join(', ')});
+const vec3 PLAIN[${MAT_N}] = vec3[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => `vec3(${(MATERIALS[i]?.plain || [255, 255, 255]).map(v => f1(v / 255))})`).join(', ')});
 highp float hash(highp vec2 c) {
   highp vec3 p = fract(vec3(mod(c, ${f1(ORIGIN / CELL)}).xyx) * 0.1031);
   p += dot(p, p.yzx + 33.33);
@@ -174,7 +177,11 @@ vec3 grain(int m, float k, vec2 dx, vec2 dy) {
   vec2 ga = dx / SIZE[m], gb = dy / SIZE[m];
   vec3 a = textureGrad(uMats, vec3(uv + sin(vec2(3.0, 7.0) * i), float(m)), ga, gb).rgb;
   vec3 b = textureGrad(uMats, vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0)), float(m)), ga, gb).rgb;
-  return mix(a, b, smoothstep(0.2, 0.8, fract(l) - 0.1 * dot(a - b, vec3(1.0)))) * ${f1(255 / 128)};
+  return mix(a, b, smoothstep(0.2, 0.8, fract(l) - 0.1 * dot(a - b, vec3(1.0))));
+}
+vec3 look(int m, float k, vec2 dx, vec2 dy, float near) {
+  vec3 mean = textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0).rgb;
+  return (near > 0.0 ? mix(mean, grain(m, k, dx, dy), near) : mean) / PLAIN[m];
 }
 void main() {
   vec2 dx = dFdx(vW), dy = dFdy(vW);
@@ -186,12 +193,11 @@ void main() {
     if (w[i] > wa) { b = a; wb = wa; a = i; wa = w[i]; } else if (w[i] > wb) { b = i; wb = w[i]; }
   }
   vec3 c = vCol;
-  float near = uGrain * (1.0 - smoothstep(${f1(GRAIN_FAR / 2)}, ${f1(GRAIN_FAR)}, length(vP)));
-  if (near > 0.0 && wa > 0.0) {
-    float k = noise(vW / ${f1(CELL)});
-    vec3 g = 1.0 + wa * (grain(a, k, dx, dy) - 1.0);
-    if (wb > 0.0) g += wb * (grain(b, k, dx, dy) - 1.0);
-    c *= mix(vec3(1.0), g, near);
+  if (uGrain > 0.0 && wa > 0.0) {
+    float near = 1.0 - smoothstep(${f1(GRAIN_FAR / 2)}, ${f1(GRAIN_FAR)}, length(vP)), k = near > 0.0 ? noise(vW / ${f1(CELL)}) : 0.0;
+    vec3 g = (1.0 - wa - wb) + wa * look(a, k, dx, dy, near);
+    if (wb > 0.0) g += wb * look(b, k, dx, dy, near);
+    c *= g;
   }
   c = shaded(c);
   if (uWet * shine > 0.0) {
