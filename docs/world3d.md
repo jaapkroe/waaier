@@ -282,8 +282,8 @@ time).
 ## The season, the light and the weather
 
 In `web/js/engine/sky.js`. With the route the host picks the season, the time of day and the weather
-(the plan's `sky`, [the server](server.md)); unless chosen, today's season
-where the route lies, by day, clear. All of it is worked out once, at the
+(the plan's `sky`, [the server](server.md)); unless chosen, summer, by day,
+clear. All of it is worked out once, at the
 start:
 
 - **In the colours, by the build**: the light of each face of the ground

@@ -3,7 +3,7 @@
 // route), or street view (photos of the road, the 3D world where there are
 // none). The sky (season, time of day, weather) goes with the route: the
 // host's, for the whole group (the plan's `sky`).
-import { SEASONS, TIMES, WEATHERS, keep, seasonAt, skyOf } from '../engine/sky.js';
+import { SEASONS, TIMES, WEATHERS, keep, skyOf } from '../engine/sky.js';
 import { me, saveMe, store } from '../store.js';
 import { T, btn, choice, h, note, sheet } from '../ui.js';
 import { palette } from '../view/world.js';
@@ -69,18 +69,17 @@ export function skySheet(app, { plan, lat, can, solo, set, redraw, world = true,
   sheet(T('Weer en beeld', 'Weather and view'), draw0 => {
     const draw = () => { draw0(); redraw?.(); };
     const s = skyOf(sky, lat);
-    const pick = (k, v) => { sky = keep({ ...s, [k]: v }, lat); set({ ...plan, sky }); draw(); };
-    const now = seasonAt(new Date(), lat);
+    const pick = (k, v) => { sky = keep({ ...s, [k]: v }); set({ ...plan, sky }); draw(); };
     const row = (label, k, all, names) => h('div', { class: 'field tall' }, h('b', {}, label),
       choice(label, all.map(v => [v, names[v]]), s[k], v => pick(k, v)));
     return [
       can ? [
         row(T('Seizoen', 'Season'), 'season', SEASONS, SEASON()),
-        h('p', { class: 'hint' }, T(`Nu is het ${SEASON()[now].toLowerCase()} waar de route ligt: zo blijft het, rit na rit, tot je een ander seizoen kiest.`,
-          `It is ${SEASON()[now].toLowerCase()} now where the route lies: so it stays, ride after ride, until you pick another season.`)),
         row(T('Tijd van de dag', 'Time of day'), 'time', TIMES, TIME()),
         row(T('Weer', 'Weather'), 'weather', WEATHERS, WEATHER()),
-        h('p', { class: 'hint' }, (solo ? '' : T('Iedereen in de groep rijdt erin. ', 'Everyone in the group rides in it. '))
+        h('p', { class: 'hint' }, T('Zomer, overdag en helder, tot je iets anders kiest: dat blijft dan, rit na rit. ',
+          'Summer, by day and clear, until you pick something else: that then stays, ride after ride. ')
+          + (solo ? '' : T('Iedereen in de groep rijdt erin. ', 'Everyone in the group rides in it. '))
           + T('In de 2D- en de 3D-wereld; straatbeeld toont de foto’s zoals ze zijn.', 'In the 2D and the 3D world; street view shows the photos as they are.')),
       ] : h('p', {}, T(`De host kiest het weer: ${skyText(sky, lat)}.`, `The host picks the weather: ${skyText(sky, lat)}.`)),
       h('h3', {}, T('Jouw beeld', 'Your view')),

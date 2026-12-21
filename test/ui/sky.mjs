@@ -12,8 +12,8 @@ const stop = await serve();
 const b = await launch();
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
 const all = [];
-// A season that is not now, in the Netherlands.
-const other = page => page.evaluate(async () => { const { SEASONS, seasonAt } = await import('/js/engine/sky.js'); return SEASONS.find(x => x !== seasonAt(new Date(), 52)); });
+// A season other than the one at first.
+const other = page => page.evaluate(async () => { const { SEASONS, DEFAULTS } = await import('/js/engine/sky.js'); return SEASONS.find(x => x !== DEFAULTS.season); });
 const NAMES = { spring: 'Lente', summer: 'Zomer', autumn: 'Herfst', winter: 'Winter' };
 try {
   // Alone: the routes by part of the world and country, the chosen one marked.
@@ -101,10 +101,12 @@ try {
   console.log('ok  the routes by part of the world and country, the chosen one marked and in sight; one’s own apart; each on the map; '
     + 'a road comes when chosen, and is asked again after it did not');
 
-  // The sky: another season, the evening, fog; the season of now is not kept.
+  // The sky: summer, by day, clear at first; another season, the evening,
+  // fog; what is as at first is not kept.
   const season = await other(page);
   await solo.getByRole('button', { name: /Seizoen, tijd en weer/ }).click();
   const sky = page.getByRole('dialog', { name: 'Weer en beeld' });
+  assert.equal(await sky.getByRole('radio', { name: 'Zomer' }).getAttribute('aria-checked'), 'true', 'summer');
   assert.equal(await sky.getByRole('radio', { name: 'Overdag' }).getAttribute('aria-checked'), 'true', 'by day');
   assert.equal(await sky.getByRole('radio', { name: 'Helder' }).getAttribute('aria-checked'), 'true', 'clear');
   await sky.getByRole('radio', { name: NAMES[season] }).click();
@@ -125,7 +127,7 @@ try {
   await until('the sky of the ride', () => page.evaluate(s => { const k = document.querySelector('canvas.world')?.sky; return k?.season === s && k.time === 'day' && k.weather === 'fog'; }, season));
   assert.equal(await page.locator('canvas.world3d').count(), 0, '2D');
   assert.deepEqual(a.outside, []);
-  console.log('ok  the season, the time of day and the weather chosen with the route, only what is not as now kept; the ride in them');
+  console.log('ok  the season, the time of day and the weather chosen with the route, summer by day and clear at first and not kept; the ride in them');
 
   // Street view: the server has no Mapillary token, so the rider's own, with
   // the steps to get one. Photos where there are some, the 3D world beyond.

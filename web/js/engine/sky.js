@@ -1,42 +1,35 @@
 // The sky over a ride: the season, the time of day and the weather. The
-// host chooses them with the route (the plan's `sky`), or they are as now:
-// the season of today where the route lies, by day, and clear. From them the
-// light: the sky's colours, where the sun stands, how far one sees. Worked
-// out once, at the start; the worlds draw with it (view/world.js,
-// view/world3d.js, engine/scenery.js). No DOM.
+// host chooses them with the route (the plan's `sky`), or they are as at
+// first: summer, by day, and clear. From them the light: the sky's colours,
+// where the sun stands, how far one sees. Worked out once, at the start; the
+// worlds draw with it (view/world.js, view/world3d.js, engine/scenery.js).
+// No DOM.
 
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 export const TIMES = ['morning', 'day', 'evening'];
 export const WEATHERS = ['clear', 'clouds', 'fog', 'rain'];
 const KINDS = { season: SEASONS, time: TIMES, weather: WEATHERS };
-const DEFAULTS = { time: 'day', weather: 'clear' };
-
-// The season of a day at a latitude, by whole months as the weather counts
-// them (spring is March to May); south of the equator the other way round.
-export function seasonAt(date = new Date(), lat = 52) {
-  const north = ['winter', 'spring', 'summer', 'autumn'][Math.floor(((date.getMonth() + 1) % 12) / 3)];
-  return lat < 0 ? SEASONS[(SEASONS.indexOf(north) + 2) % 4] : north;
-}
+export const DEFAULTS = { season: 'summer', time: 'day', weather: 'clear' };
 
 // A sky as a plan may have it: {season, time, weather}, each left out when
-// it is as now, or else of its own kind; undefined is all as now.
+// it is as at first (DEFAULTS), or else of its own kind; undefined is all
+// as at first.
 export const valid = sky => sky === undefined || (!!sky && typeof sky === 'object' && !Array.isArray(sky)
   && Object.entries(sky).every(([k, v]) => KINDS[k]?.includes(v)));
 
-// The sky of a ride: the plan's, and what it leaves out as now. lat: where
-// the route lies (the open road: the Netherlands).
-export function skyOf(sky, lat = 52, now = new Date()) {
+// The sky of a ride: the plan's, and what it leaves out as at first. lat:
+// where the route lies (the open road: the Netherlands).
+export function skyOf(sky, lat = 52) {
   const s = valid(sky) && sky ? sky : {};
   const at = Number.isFinite(lat) ? lat : 52;
-  return { season: s.season || seasonAt(now, at), time: s.time || DEFAULTS.time, weather: s.weather || DEFAULTS.weather, lat: at };
+  return { season: s.season || DEFAULTS.season, time: s.time || DEFAULTS.time, weather: s.weather || DEFAULTS.weather, lat: at };
 }
 
-// What a plan keeps of a choice: only what is not as now, so a season left
-// as it is follows the calendar to the next ride. undefined: all as now.
-export function keep(sky, lat = 52, now = new Date()) {
+// What a plan keeps of a choice: only what is not as at first. undefined:
+// all as at first.
+export function keep(sky) {
   const out = {};
-  if (sky?.season && sky.season !== seasonAt(now, lat)) out.season = sky.season;
-  for (const k of ['time', 'weather']) if (KINDS[k].includes(sky?.[k]) && sky[k] !== DEFAULTS[k]) out[k] = sky[k];
+  for (const k of Object.keys(KINDS)) if (KINDS[k].includes(sky?.[k]) && sky[k] !== DEFAULTS[k]) out[k] = sky[k];
   return Object.keys(out).length ? out : undefined;
 }
 

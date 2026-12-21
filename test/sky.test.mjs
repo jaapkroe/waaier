@@ -3,31 +3,19 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import * as K from '../web/js/engine/sky.js';
 
-const day = (y, m, d) => new Date(y, m - 1, d, 12);
-
-test('the season by the months, the other way round south of the equator', () => {
-  const at = (m, lat) => K.seasonAt(day(2026, m, 15), lat);
-  assert.deepEqual([12, 1, 2, 3, 5, 6, 8, 9, 11].map(m => at(m, 52)),
-    ['winter', 'winter', 'winter', 'spring', 'spring', 'summer', 'summer', 'autumn', 'autumn']);
-  assert.deepEqual([12, 3, 6, 9].map(m => at(m, -34)), ['summer', 'autumn', 'winter', 'spring']);
-  assert.equal(at(7, 0.5), 'summer', 'on the equator: by the north');
+test('a ride’s sky: what the plan names, else summer, by day, clear, wherever the route lies', () => {
+  assert.deepEqual(K.skyOf(undefined, 52), { season: 'summer', time: 'day', weather: 'clear', lat: 52 });
+  assert.deepEqual(K.skyOf(undefined, -33.9), { season: 'summer', time: 'day', weather: 'clear', lat: -33.9 });
+  assert.deepEqual(K.skyOf({ season: 'autumn', weather: 'rain' }, 45), { season: 'autumn', time: 'day', weather: 'rain', lat: 45 });
+  // What is not of its kind counts for nothing: as at first.
+  assert.deepEqual(K.skyOf({ season: 'monsoon', time: 'night' }, 52), { season: 'summer', time: 'day', weather: 'clear', lat: 52 });
+  assert.equal(K.skyOf(undefined, NaN).lat, 52, 'the open road: the Netherlands');
 });
 
-test('a ride’s sky: what the plan names, else today’s season where the route lies, by day, clear', () => {
-  const dec = day(2026, 12, 15);
-  assert.deepEqual(K.skyOf(undefined, 52, dec), { season: 'winter', time: 'day', weather: 'clear', lat: 52 });
-  assert.deepEqual(K.skyOf(undefined, -33.9, dec), { season: 'summer', time: 'day', weather: 'clear', lat: -33.9 });
-  assert.deepEqual(K.skyOf({ season: 'autumn', weather: 'rain' }, 45, dec), { season: 'autumn', time: 'day', weather: 'rain', lat: 45 });
-  // What is not of its kind counts for nothing: as now.
-  assert.deepEqual(K.skyOf({ season: 'monsoon', time: 'night' }, 52, dec), { season: 'winter', time: 'day', weather: 'clear', lat: 52 });
-  assert.equal(K.skyOf(undefined, NaN, dec).lat, 52, 'the open road: the Netherlands');
-});
-
-test('a plan keeps only what is not as now, so a season left alone follows the calendar', () => {
-  const dec = day(2026, 12, 15);
-  assert.equal(K.keep({ season: 'winter', time: 'day', weather: 'clear' }, 52, dec), undefined);
-  assert.deepEqual(K.keep({ season: 'winter', time: 'evening', weather: 'fog' }, 52, dec), { time: 'evening', weather: 'fog' });
-  assert.deepEqual(K.keep({ season: 'winter', time: 'day', weather: 'clear' }, -34, dec), { season: 'winter' }, 'winter in December is chosen in the south');
+test('a plan keeps only what is not as at first', () => {
+  assert.equal(K.keep({ season: 'summer', time: 'day', weather: 'clear' }), undefined);
+  assert.deepEqual(K.keep({ season: 'summer', time: 'evening', weather: 'fog' }), { time: 'evening', weather: 'fog' });
+  assert.deepEqual(K.keep({ season: 'winter', time: 'day', weather: 'clear' }), { season: 'winter' });
   for (const ok of [undefined, {}, { season: 'spring' }, { time: 'morning', weather: 'rain' }]) assert.ok(K.valid(ok), JSON.stringify(ok));
   for (const bad of [null, 'winter', [], { season: 'x' }, { night: true }, { weather: 1 }]) assert.ok(!K.valid(bad), JSON.stringify(bad));
 });
@@ -55,7 +43,7 @@ test('the light: low and warm in the evening, grey and from above under clouds, 
   assert.ok(g[2] - g[0] < 100, 'less colour');
 });
 
-test('the sun by day stands as high as at noon where the route lies: high all year in the tropics, low in a Dutch winter, high in December in the south', () => {
+test('the sun by day stands as high as at noon where the route lies: high all year in the tropics, low in a Dutch winter, high in summer in the south too', () => {
   // How high it stands (degrees) and whether to the north, on a clear day.
   const sun = (season, lat, time = 'day') => K.lightOf({ season, time, weather: 'clear', lat }).sun;
   const high = (season, lat, time) => (Math.asin(sun(season, lat, time)[2]) * 180) / Math.PI;
@@ -66,20 +54,18 @@ test('the sun by day stands as high as at noon where the route lies: high all ye
   // At 52° N low in winter, high in summer, between them in spring and autumn.
   assert.ok(high('winter', 52) < 20 && high('summer', 52) > 45, `${high('winter', 52)}°, ${high('summer', 52)}°`);
   assert.ok(high('winter', 52) < high('autumn', 52) && high('autumn', 52) < high('spring', 52) && high('spring', 52) <= high('summer', 52));
-  // By the date, as a ride has it: in the south the high sun is December's.
-  const dec = day(2026, 12, 16), jun = day(2026, 6, 16);
-  const on = (date, lat) => high(K.skyOf(undefined, lat, date).season, lat);
-  assert.ok(on(dec, -34) > on(jun, -34) + 10, `Cape Town: ${on(dec, -34)}° in December, ${on(jun, -34)}° in June`);
-  assert.ok(on(jun, 52) > on(dec, 52) + 25);
-  assert.ok(on(dec, 4.668) > 45 && on(jun, -1.96) > 45, 'no winter sun in Bogotá in December, nor in Kigali in June');
+  // Summer's sun is the high one, in the south too.
+  assert.ok(high('summer', -34) > high('winter', -34) + 10, `Cape Town: ${high('summer', -34)}° in summer, ${high('winter', -34)}° in winter`);
+  assert.ok(high('summer', 52) > high('winter', 52) + 25);
+  assert.ok(high('winter', 4.668) > 45 && high('winter', -1.96) > 45, 'no low winter sun in Bogotá, nor in Kigali');
   // Never higher than on a Dutch summer's afternoon, the light the colours were made in.
   for (const lat of [52, 45, 4.668, -1.96, -22.97, -34]) for (const season of K.SEASONS) assert.ok(high(season, lat) <= 49 + 1e-9);
   // To the south in the north, to the north beyond the tropic in the south,
   // and in the tropics to where the sun stands overhead: north in June.
   const north = (season, lat) => sun(season, lat)[1] > 0;
   assert.ok(K.SEASONS.every(s => !north(s, 52) && north(s, -34)));
-  assert.ok(north(K.skyOf(undefined, 4.668, jun).season, 4.668) && !north(K.skyOf(undefined, 4.668, dec).season, 4.668), 'Bogotá');
-  assert.ok(north(K.skyOf(undefined, -1.96, jun).season, -1.96) && !north(K.skyOf(undefined, -1.96, dec).season, -1.96), 'Kigali');
+  assert.ok(north('summer', 4.668) && !north('winter', 4.668), 'Bogotá');
+  assert.ok(north('winter', -1.96) && !north('summer', -1.96), 'Kigali');
   // Morning and evening keep their low sun under a high noon one, from the east and the west.
   assert.ok(Math.abs(high('winter', 4.668, 'morning') - 14) < 1e-9 && Math.abs(high('winter', 4.668, 'evening') - 11) < 1e-9);
   assert.ok(sun('summer', 4.668, 'morning')[0] > 0.8 && sun('summer', 4.668, 'evening')[0] < -0.8);

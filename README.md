@@ -97,8 +97,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   the file has none, before you can ride it: a trial, for you and who rides with you. You need not
   wait: the ride goes 3D piece by piece as the server makes them. With the route
   the host picks the season, the time of day (morning, day, evening) and the
-  weather (clear, cloudy, fog, rain), for the whole group: the season of
-  today where the route lies, by day and clear unless chosen. The picture
+  weather (clear, cloudy, fog, rain), for the whole group: summer, by day
+  and clear unless chosen. The picture
   fills the screen, the numbers over it, big ones if you like. A height
   profile shows the slope, the height you ride at, the next climb, how far
   round, who rides where and the seconds between the groups: the 1.5 km

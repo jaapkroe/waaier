@@ -58,10 +58,9 @@ it counts from when the pack came, less half the way back.
 **The sky.** The plan can have a `sky`: `{season, time, weather}`, the
 season (`spring` `summer` `autumn` `winter`), the time of day (`morning`
 `day` `evening`) and the weather (`clear` `clouds` `fog` `rain`) that the
-host chose with the route. Each is left out when it is as now: the season
-of today where the route lies (south of the equator the other way round), by
-day, clear. The server passes it on with the rest of the plan; every phone
-draws the ride in it, and works out a season left out itself.
+host chose with the route. Each is left out when it is as at first:
+summer, by day, clear. The server passes it on with the rest of the plan;
+every phone draws the ride in it.
 
 **A race.** The plan can have a finish (`finish`: `{laps}` or `{km}`), and
 each phone times its own rider, as it moves it: at the line, and over the
