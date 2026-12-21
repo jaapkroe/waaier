@@ -2,12 +2,14 @@
 
 The 3D world draws everything it shows itself, except for some pictures a
 model makes beforehand from words: its skies ([the 3D
-world](world3d.md#the-sky)) and the pictures of what the ground and the
-roads are of ([materials](world3d.md#materials)). They are made on a computer
-with a GPU, not in the app, and, like the worlds, they are not in git:
-`make skies` and `make textures` make them into `web/skies/` and
-`web/textures/`, and `make image` takes what is there. Without them the sky
-is drawn in plain colours, and the ground in its colours alone.
+world](world3d.md#the-sky)), the pictures of what the ground and the roads
+are of ([materials](world3d.md#materials)), and those of the trees' leaves
+and bark and of the plants ([trees](world3d.md#trees-and-plants)). They are
+made on a computer with a GPU, not in the app, and, like the worlds, they
+are not in git: `make skies`, `make textures` and `make plants` make them
+into `web/skies/`, `web/textures/` and `web/plants/`, and `make image` takes
+what is there. Without them the sky is drawn in plain colours, the ground
+in its colours alone, and the trees without leaves near and with no plants.
 
 ## The model (`generate/model.py`)
 
@@ -55,5 +57,21 @@ ten seconds.
 
     make textures [ONLY=grass,asphalt] [PYTHON=…]
     python generate/textures.py --only grass --seeds 1,2,3,4 --out /tmp/textures   # to choose from
+
+`WORDS` holds the seed of each one chosen.
+
+## The trees and the plants (`generate/plants.py`)
+
+One for each of `SHEETS` in `engine/scenery.js`, from the words `WORDS` has
+for it. Leaves, needles, twigs and plants are photographed on white and cut
+out: what is as white as the background goes, and the colour of what is
+kept is spread into what went, so that smaller, further off, they have no
+white rim. Bark is a photo straight at it, wrapped both ways, evened out as
+the materials are. Each is then brought to its plain colour on the whole,
+its lights and darks kept, so that the world's colours for each kind of
+tree and plant hold. Each takes some five seconds.
+
+    make plants [ONLY=broad,grass] [PYTHON=…]
+    python generate/plants.py --only broad --seeds 1,2,3,4 --out /tmp/plants   # to choose from
 
 `WORDS` holds the seed of each one chosen.

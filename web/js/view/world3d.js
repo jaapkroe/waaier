@@ -14,15 +14,15 @@
 // colours too, and in a few numbers set once: the sky, the haze, how far
 // one sees, the colour of the light.
 import { country } from '../engine/looks.js';
-import { BACK, EX, Ground, KINDS, MATERIALS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture, ORIGIN, pathAt, placer, rays, room, sight }
-  from '../engine/scenery.js';
+import { BACK, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
+  pathAt, placer, rays, room, sheetPicture, sight } from '../engine/scenery.js';
 import { lightOf, skyPicture } from '../engine/sky.js';
 import { hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
 import { BONES_N, PAINTS, pose, riderModel } from './rider3d.js';
 import { SHADED, Shadows } from './shadows.js';
-import { CORNER, NEAR_AT, TREE_IN, TREE_PART, leaves, model } from './trees3d.js';
+import { CORNER, NEAR_AT, PLANT_AT, SHEET, TREE_IN, TREE_PART, model } from './trees3d.js';
 import { rain, tag } from './world.js';
 
 // The routes of routes.json that have a world (web/worlds/<id>.bin).
@@ -65,9 +65,10 @@ float bright(vec3 n) { return (uLight.x + (1.0 - uLight.x) * 1.25 * max(0.0, dot
 // MATERIALS, in its colour's alpha) as a weight of each, for GROUND_FS;
 // where on the ground, in m from uOrigin.
 const MAT_N = Math.ceil(MATERIALS.length / 4) * 4;
-// Each material's plain colour.
+// Each material's plain colour; 0 for one whose picture takes only how light the colour is (under), else 1.
 const PLAINS = `const vec3 PLAIN[${MAT_N}] = vec3[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) =>
-  `vec3(${(MATERIALS[i]?.plain || [255, 255, 255]).map(v => (v / 255).toFixed(3))})`).join(', ')});`;
+  `vec3(${(MATERIALS[i]?.plain || [255, 255, 255]).map(v => (v / 255).toFixed(3))})`).join(', ')});
+const float HUE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => (MATERIALS[i]?.under ? '0.0' : '1.0')).join(', ')});`;
 const MESH_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aCol;
@@ -99,7 +100,7 @@ void main() {
   vW = aPos.xy - uOrigin;
   int m = int(aCol.a * 255.0 + 0.5) - 1;
   for (int i = 0; i < ${MAT_N / 4}; i++) vMat[i] = vec4(equal(ivec4(4 * i) + ivec4(0, 1, 2, 3), ivec4(m)));
-  vTo = m < 0 ? vec4(0.0, 0.0, 0.0, 1.0) : toward(vCol, PLAIN[m]);
+  vTo = m < 0 ? vec4(0.0, 0.0, 0.0, 1.0) : toward(vCol, PLAIN[m]) * vec4(vec3(HUE[m]), 1.0);
 }`;
 
 const TREE_VS = `#version 300 es
@@ -116,9 +117,11 @@ uniform vec3 uTint;
 uniform float uSat;
 uniform mediump float uBare; // as TREE_FS has it
 out vec3 vCol;
+out float vFog;
 out vec3 vP;
 out vec3 vN;
-out vec3 vLeaf;
+out highp vec4 vLeaf;
+out highp vec3 vBark;
 ${LIT}
 ${BRIGHT}
 void main() {
@@ -128,10 +131,12 @@ void main() {
 ${TREE_PART}
   vP = b + q * size;
   vN = n;
+  vBark = q * size;
   gl_Position = size > 0.05 ? uM * vec4(vP, 1.0) : vec4(0.0, 0.0, -2.0, 1.0);
   // A bare crown's twigs (uBare 2, TREE_FS) of one light all over: no faces to be seen in the haze.
   col *= uBare > 1.5 ? 0.75 : bright(n) * tone;
-  vCol = mix(lit(col), uHaze, 1.0 - exp(-d / uFog));
+  vCol = lit(col);
+  vFog = 1.0 - exp(-d / uFog);
 }`;
 
 const FLAT_FS = `#version 300 es
@@ -233,34 +238,54 @@ void main() {
 // thicker where its lumps meet. Not a pattern of the screen's pixels, which
 // lines up from crown to crown, the more so at a lower sharpness. uBare: 0
 // the whole tree; 1 but that haze; 2 only it.
-// Of a card (vLeaf) what its picture leaves open is open: alpha says how
-// much of the pixel a leaf covers, the more of it kept the smaller it is.
-const TWIGS = 0.35;
+// Each in the colours of its picture (SHEETS, tint), once they have come
+// (uSheets): a card's (vLeaf) what its picture leaves open is open, alpha
+// saying how much of the pixel a leaf covers, the more of it kept the
+// smaller it is; a lump that picture's mean; bark round the trunk, twice,
+// BARK m high.
+const TWIGS = 0.35, BARK = 1.2;
 const TREE_FS = `#version 300 es
 precision mediump float;
 in vec3 vCol;
+in float vFog;
 in vec3 vN;
-in highp vec3 vLeaf;
+in highp vec4 vLeaf;
+in highp vec3 vBark;
 uniform float uBare;
-uniform sampler2D uLeaves;
+uniform mediump sampler2DArray uLeaves;
+uniform float uSheets;
+uniform vec3 uHaze;
 out vec4 o;
 ${SHADED}
+${SHEET}
+${TINT}
 void main() {
   bool crown = abs(vLeaf.z) < 0.5;
   if (uBare > 0.5 && crown == (uBare < 1.5)) discard;
   vec3 c = vCol;
+  vec4 to = toward(vCol, SHEET[int(vLeaf.w + 0.5)]);
   float a = 1.0;
   if (vLeaf.z > 0.5) {
-    vec4 t = texture(uLeaves, vLeaf.xy);
-    highp vec2 at = vLeaf.xy * vec2(textureSize(uLeaves, 0)), x = dFdx(at), y = dFdy(at);
+    vec4 t = texture(uLeaves, vLeaf.xyw);
+    highp vec2 at = vLeaf.xy * vec2(textureSize(uLeaves, 0).xy), x = dFdx(at), y = dFdy(at);
     a = t.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
     a = clamp((a - 0.5) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
     // A card seen from its side is but a spike: it goes.
     a *= smoothstep(0.08, 0.3, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), normalize(vP))));
     if (a < 0.1) discard;
-    c *= t.rgb / max(t.a, 0.01);
+    c = tint(t.rgb, to);
+  } else if (uSheets > 0.0 && crown) {
+    c = tint(textureLod(uLeaves, vec3(0.5, 0.5, vLeaf.w), 16.0).rgb, to);
+  } else if (uSheets > 0.0) {
+    // Round the trunk from either side, so its seam has no jump in the mips.
+    highp float u = atan(vBark.y, vBark.x) / 3.1415927, v = atan(-vBark.y, -vBark.x) / 3.1415927;
+    highp float h = vBark.z / ${BARK.toFixed(2)};
+    highp vec2 dx = vec2(dFdx(u), dFdx(h)), dy = vec2(dFdy(u), dFdy(h));
+    if (abs(dx.x) + abs(dy.x) > 0.5) { dx.x = dFdx(v); dy.x = dFdy(v); }
+    c = tint(textureGrad(uLeaves, vec3(u, h, vLeaf.w), dx, dy).rgb, to);
   }
-  o = uBare > 1.5 ? vec4(c, ${TWIGS.toFixed(2)}) : vec4(shaded(c, normalize(vN), vLeaf.z < -0.5 ? 1.0 : 4.0), a);
+  c = mix(uBare > 1.5 ? c : shaded(c, normalize(vN), vLeaf.z < -0.5 ? 1.0 : 4.0), uHaze, vFog);
+  o = vec4(c, uBare > 1.5 ? ${TWIGS.toFixed(2)} : a);
 }`;
 
 // For the sun's maps (shadows.js), which keep only how far it sees: of a
@@ -271,10 +296,10 @@ precision mediump float;
 void main() {}`;
 const TREE_DEPTH_FS = `#version 300 es
 precision mediump float;
-in highp vec3 vLeaf;
+in highp vec4 vLeaf;
 uniform float uBare;
-uniform sampler2D uLeaves;
-void main() { if ((uBare > 0.5 && abs(vLeaf.z) < 0.5) || (vLeaf.z > 0.5 && texture(uLeaves, vLeaf.xy).a < 0.5)) discard; }`;
+uniform mediump sampler2DArray uLeaves;
+void main() { if ((uBare > 0.5 && abs(vLeaf.z) < 0.5) || (vLeaf.z > 0.5 && texture(uLeaves, vLeaf.xyw).a < 0.5)) discard; }`;
 
 // A rider (rider3d.js): its bones from uAt, the road under the bike; the
 // light is worked out here, as it moves.
@@ -578,25 +603,20 @@ export class World3D {
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     // The pictures made beforehand, as they come (make views waits for them).
-    this.pictures = Promise.all([this.#sky(), this.#photos()]);
-    // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy).
+    this.pictures = Promise.all([this.#sky(), this.#photos(), this.#sheets()]);
+    // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy); of each plant its cards.
     const bare = new Set(m.bare);
     this.models = {};
     this.leaf = {};
-    for (const kind of TREES) {
+    for (const kind of [...TREES, ...PLANTS]) {
       const [full, plain] = [false, true].map(far => model(kind, far, this.detail, bare.has(kind)));
-      this.models[kind] = [full, plain].map(({ core }) => ({ shape: buffer(core), n: core.length / CORNER }));
+      if (TREES.includes(kind)) this.models[kind] = [full, plain].map(({ core }) => ({ shape: buffer(core), n: core.length / CORNER }));
       if (!full.cards.length) continue;
       const shape = buffer(full.cards), inst = buffer(new Float32Array(8)), v = gl.createVertexArray();
       gl.bindVertexArray(v);
       this.#tree(shape, inst);
-      this.leaf[kind] = { vao: v, inst, n: full.cards.length / CORNER, trees: 0 };
+      this.leaf[kind] = { vao: v, inst, n: full.cards.length / CORNER, trees: 0, near: (PLANTS.includes(kind) ? PLANT_AT : NEAR_AT)[this.detail] };
     }
-    this.leaves = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, this.leaves);
-    this.#image(leaves());
-    gl.activeTexture(gl.TEXTURE0);
     gl.bindVertexArray(null);
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.queries = [];
@@ -633,21 +653,19 @@ export class World3D {
     this.drawn = null;
   }
 
-  // The materials' photos (docs/world3d.md, "Materials"), one layer each
-  // on unit 4; all or none.
-  async #photos() {
+  // Pictures of one size, each a layer of a 2D array with its mipmaps on
+  // texture unit `unit`: all or none, also without room for them on the GPU.
+  async #layers(urls, unit) {
     const gl = this.gl;
-    const imgs = await Promise.all(MATERIALS.map(m => fetch(materialPicture(m)).then(r => (r.ok ? r.blob() : null))
-      .then(b => b && createImageBitmap(b)).catch(() => null)));
+    const imgs = await Promise.all(urls.map(u => fetch(u).then(r => (r.ok ? r.blob() : null))
+      .then(b => b && createImageBitmap(b, { premultiplyAlpha: 'none' })).catch(() => null)));
     const n = imgs[0]?.width;
-    if (gl.isContextLost() || imgs.some(i => !i || i.width !== n || i.height !== n)) { imgs.forEach(i => i?.close()); return; }
+    if (gl.isContextLost() || imgs.some(i => !i || i.width !== n || i.height !== n)) { imgs.forEach(i => i?.close()); return null; }
     const map = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE4);
+    gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, map);
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(n)) + 1, gl.RGBA8, n, n, imgs.length);
-    // Without room for them on the GPU, none.
-    if (gl.getError() !== gl.NO_ERROR) { imgs.forEach(i => i.close()); gl.deleteTexture(map); gl.activeTexture(gl.TEXTURE0); return; }
-    this.photoMap = map;
+    if (gl.getError() !== gl.NO_ERROR) { imgs.forEach(i => i.close()); gl.deleteTexture(map); gl.activeTexture(gl.TEXTURE0); return null; }
     imgs.forEach((img, i) => { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, n, n, 1, gl.RGBA, gl.UNSIGNED_BYTE, img); img.close(); });
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -655,27 +673,30 @@ export class World3D {
     if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     gl.activeTexture(gl.TEXTURE0);
     this.drawn = null;
+    return map;
   }
 
-  // A canvas into the texture bound, for use at every size; its colours times its alpha.
-  #image(c) {
-    const { gl } = this;
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  // The materials' photos (docs/world3d.md, "Materials"), on unit 4.
+  async #photos() {
+    this.photoMap = await this.#layers(MATERIALS.map(materialPicture), 4);
+  }
+
+  // The pictures of the trees and the plants (SHEETS), on unit 2; without
+  // them no leaves near, nor plants.
+  async #sheets() {
+    this.sheetMap = await this.#layers(SHEETS.map(sheetPicture), 2);
+    this.leafAt = null;
   }
 
   // The trees near enough for leaves, by kind, onto the GPU: again each
   // STEP m the camera goes, or when a piece comes or goes.
   #leafy() {
-    const { gl, cam } = this, STEP = 8, near = this.plain ? 0 : NEAR_AT[this.detail], key = [...this.parts.keys()].join(), was = this.leafAt;
-    if (!near || (was?.key === key && Math.hypot(cam.x - was.x, cam.y - was.y) < STEP)) return;
+    const { gl, cam } = this, STEP = 8, key = [...this.parts.keys()].join(), was = this.leafAt;
+    if (this.plain || !this.sheetMap || (was?.key === key && Math.hypot(cam.x - was.x, cam.y - was.y) < STEP)) return;
     this.leafAt = { key, x: cam.x, y: cam.y };
     for (const [kind, l] of Object.entries(this.leaf)) {
-      const out = [];
+      const out = [], { near } = l;
+      if (!near) { l.trees = 0; continue; }
       for (const { runs, groves: g, all } of this.parts.values()) for (let i = 0; i < runs[kind].length; i += 3) {
         const [b, first, n] = [runs[kind][i] * 6, runs[kind][i + 1], runs[kind][i + 2]], a = all[kind];
         if (Math.hypot(Math.max(0, g[b] - cam.x, cam.x - g[b + 3]), Math.max(0, g[b + 1] - cam.y, cam.y - g[b + 4])) > near + STEP) continue;
@@ -764,6 +785,17 @@ export class World3D {
     return out;
   }
 
+  // A canvas into the texture bound, for use at every size; its colours times its alpha.
+  #image(c) {
+    const { gl } = this;
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  }
+
   // A sign's picture on the GPU, made when it first comes in sight.
   #picture(g) {
     const { gl } = this, K = 160; // pixels to a metre
@@ -794,7 +826,7 @@ export class World3D {
       }
     };
     let tris = 0, draws = 0;
-    for (const k of [...KINDS, 'deco', ...TREES]) this.frame[k] = 0;
+    for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS]) this.frame[k] = 0;
     // A program of those above for use: seen by `v` from `c`.
     const use = ({ p, u }, v = view, c = cam) => {
       gl.useProgram(p);
@@ -816,7 +848,12 @@ export class World3D {
         gl.uniform1f(u.uSpan, this.skyMap ? this.skySpan : 0);
         gl.uniform1f(u.uSun, Math.atan2(L.sun[0], L.sun[1]));
       }
-      if (u.uLeaves) { gl.uniform1i(u.uLeaves, 2); gl.uniform2f(u.uEye, cam.x, cam.y); gl.uniform1f(u.uNear, plain ? 0 : NEAR_AT[this.detail]); }
+      if (u.uLeaves) {
+        gl.uniform1i(u.uLeaves, 2);
+        gl.uniform2f(u.uEye, cam.x, cam.y);
+        gl.uniform1f(u.uNear, plain || !this.sheetMap ? 0 : NEAR_AT[this.detail]);
+        if (u.uSheets) gl.uniform1f(u.uSheets, this.sheetMap && !plain ? 1 : 0);
+      }
     };
     // Blocks in sight, from lo to hi m ahead, that lie next to each other are one draw.
     const each = (runs, lo, hi, draw, near) => {
@@ -861,10 +898,14 @@ export class World3D {
       }
     };
     const boughs = kind => (this.bare.has(kind) ? 1 : 0);
-    const leafy = prog => {
-      if (plain) return;
-      for (const [kind, l] of Object.entries(this.leaf)) {
+    // The leaves near, and the plants: of those kinds.
+    const leafy = (prog, kinds = Object.keys(this.leaf)) => {
+      if (plain || !this.sheetMap) return;
+      for (const kind of kinds) {
+        const l = this.leaf[kind];
+        if (!l?.trees) continue;
         gl.uniform1f(prog.u.uBare, boughs(kind));
+        gl.uniform1f(prog.u.uNear, l.near);
         gl.bindVertexArray(l.vao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, l.n, l.trees);
         tris += (l.trees * l.n) / 3;
@@ -898,7 +939,7 @@ export class World3D {
       use(tree, v, c);
       gl.uniform1f(tree.u.uFar, 1e6);
       trees(tree, TREES, boughs, [[k - 1, 0, Infinity]]);
-      if (k === 1) leafy(tree);
+      if (k === 1) leafy(tree, TREES);
     });
     look(view, cam);
     gl.viewport(0, 0, W, H);

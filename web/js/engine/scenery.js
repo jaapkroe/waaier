@@ -55,7 +55,9 @@ export const ORIGIN = 512;
 // What the ground and the roads are of (docs/world3d.md, "Materials"): of
 // each a picture (generate/textures.py makes them), size m to a side, a
 // whole part of ORIGIN; lands: the kinds of land of it;
-// shine: how much of the sky it shows when wet, 0 to 1; plain: the colour of
+// shine: how much of the sky it shows when wet, 0 to 1; under: the land's
+// colour is that of what stands over it (a wood's crowns, a vineyard's
+// vines), so its picture takes only how light that is; plain: the colour of
 // the road where nothing changes it, which its picture shows (of the land's:
 // its colour in summer, set below). Each corner of the ground and the roads
 // has its material, and 1, beside its colour; 0: none (water, houses, walls).
@@ -63,13 +65,13 @@ export const MATERIALS = [
   { name: 'grass', size: 1.28, lands: [GRASS, PARK, TOWN, ORCHARD, CEMETERY, PITCH] },
   { name: 'meadow', size: 1.6, lands: [MEADOW] },
   { name: 'field', size: 8, lands: [FARM] },
-  { name: 'forest', size: 2, lands: [FOREST] },
+  { name: 'forest', size: 2, lands: [FOREST], under: true },
   { name: 'heath', size: 2, lands: [HEATH, SCRUB] },
   { name: 'sand', size: 2, lands: [SAND] },
   { name: 'rock', size: 2.56, lands: [ROCK] },
   { name: 'snow', size: 3.2, lands: [SNOW] },
   { name: 'marsh', size: 4, lands: [WET] },
-  { name: 'soil', size: 1.6, lands: [VINEYARD] },
+  { name: 'soil', size: 1.6, lands: [VINEYARD], under: true },
   { name: 'slabs', size: 2, lands: [PAVED], shine: 0.7 },
   { name: 'asphalt', size: 1.6, shine: 1, plain: BASE.road },
   { name: 'setts', size: 2, shine: 0.7, plain: BASE.cobble },
@@ -126,14 +128,14 @@ function paint(acc, k, n, wt, own = GROUND, fields = FIELDS) {
   const t = n * m;
   for (let i = 0; i < 3; i++) acc[i] += (a[i] + (b[i] - a[i]) * t) * wt;
 }
-// Each material's plain colour, as [r, g, b]: of its land, that of summer
-// as paint gives it on the whole (fields of each crop alike).
-for (const m of MATERIALS) {
-  if (m.plain) { m.plain = hex(m.plain); continue; }
+// The colour of land of class k in summer, as [r, g, b], as paint gives it
+// on the whole (fields of each crop alike).
+const summer = k => {
   const acc = [0, 0, 0];
-  for (const n of [0.1, 0.3, 0.5, 0.7, 0.9]) paint(acc, m.lands[0], n, 0.2);
-  m.plain = acc.map(Math.round);
-}
+  for (const n of [0.1, 0.3, 0.5, 0.7, 0.9]) paint(acc, k, n, 0.2);
+  return acc.map(Math.round);
+};
+for (const m of MATERIALS) m.plain = m.plain ? hex(m.plain) : summer(m.lands[0]);
 
 // The leaves of each kind of tree in summer.
 const LEAF = {
@@ -175,6 +177,24 @@ const SEASON = {
 };
 for (const s of Object.values(SEASON)) for (const k in s.ground) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
 const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+// The plants along the road, by the land they grow on (build).
+export const PLANTS = ['grass', 'flowers', 'fern', 'reed'];
+// The pictures of the trees and the plants (generate/plants.py makes them;
+// docs/world3d.md, "Trees and plants"), one each: of a kind of tree its
+// leaves or needles, the twigs of a bare one, and the plants, cut out for
+// cards; bark to lay round a trunk. plain: the colour its picture has on
+// the whole, which plants.py brings it to: of a tree's leaves those of
+// summer; a plant's own in summer, which changes as its land's colour does
+// (build).
+const mean = cs => cs.map(hex).reduce((a, c) => a.map((v, i) => v + c[i] / cs.length), [0, 0, 0]).map(Math.round);
+export const SHEETS = [
+  ...TREES.map(name => ({ name, plain: mean(LEAF[name]) })), { name: 'twigs', plain: mean(Object.values(SEASON.winter.leaf).flat()) },
+  { name: 'bark', plain: [92, 74, 59] }, { name: 'birch-bark', plain: [219, 217, 204] }, { name: 'pine-bark', plain: [153, 97, 64] },
+  { name: 'grass', plain: [122, 142, 75] }, { name: 'flowers', plain: [109, 119, 69] }, { name: 'fern', plain: [110, 135, 72] },
+  { name: 'reed', plain: [112, 123, 82] },
+];
+export const sheetPicture = s => `plants/${s.name}.webp`;
 // How far (x, y) lies from the line from a to b.
 const toLine = (x, y, [ax, ay], [bx, by]) => {
   const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
@@ -2767,6 +2787,64 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     }
   }
 
+  let plantCount = 0;
+  if (detail > 0) {
+    // Grass, flowers, ferns and reeds along our road, as its land grows them
+    // (GROWS: of each kind so many a metre of road on each side), the more
+    // the nearer the verge, out to PLANT_OUT m from it. Not in a junction's
+    // mouth, on a bridge, a bank or a stretch ridden again, on another road,
+    // in a house, on a steep cut, nor where snow lies; flowers only in spring
+    // and summer.
+    const GROWS = {
+      [GRASS]: { grass: 2 }, [MEADOW]: { grass: 1.4, flowers: 0.8 }, [FARM]: { grass: 1, flowers: 0.4 }, [ORCHARD]: { grass: 1.4 },
+      [FOREST]: { fern: 0.8, grass: 0.3 }, [SCRUB]: { fern: 0.5, grass: 0.8 }, [HEATH]: { grass: 0.8 }, [WET]: { reed: 1.6, grass: 0.5 },
+      [PARK]: { grass: 0.4 }, [TOWN]: { grass: 0.4 }, [CEMETERY]: { grass: 0.4 }, [PITCH]: { grass: 0.2 }, [VINEYARD]: { grass: 0.8 },
+    };
+    const TALL = { grass: 0.55, flowers: 0.6, fern: 0.75, reed: 1.6 }, PLANT_OUT = 3.2;
+    // Each plant's colour: its plain one, as much lighter or darker as its
+    // land is now than in summer, and the rest of that change added.
+    const LAND_OF = { grass: GRASS, flowers: MEADOW, fern: FOREST, reed: WET };
+    const flowers = ['spring', 'summer'].includes(sky?.season || 'summer'), lum = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    const tint = Object.fromEntries(SHEETS.filter(x => PLANTS.includes(x.name)).map(({ name, plain }) => {
+      const was = summer(LAND_OF[name]), is = [0, 0, 0];
+      for (const n of [0.1, 0.3, 0.5, 0.7, 0.9]) paint(is, LAND_OF[name], n, 0.2, own, now.fields);
+      const k = lum(is) / lum(was);
+      return [name, plain.map((v, i) => Math.max(0, k * v + is[i] - k * was[i]))];
+    }));
+    const clear = offWays(0.3), clearOfRoad = offRoad(0.5);
+    for (let n = 0; n + 1 < road.length; n++) {
+      const p = road[n];
+      if (!ours(p.d) || twice[n] || deck[n] || onRoad[n]) continue;
+      const ax = Math.sin(p.dir), ay = Math.cos(p.dir), rx = Math.cos(p.dir), ry = -Math.sin(p.dir);
+      for (const e of [-1, 1]) {
+        if (mouth[e > 0 ? 1 : 0][n]) continue;
+        const bank = bankOf(n, e), from = p.q.w / 2 + 0.3;
+        const at = across(p, e * (from + 1)), grows = GROWS[cls.nearest(at[0], at[1])];
+        if (!grows) continue;
+        let i = 0;
+        for (const kind in grows) {
+          const many = grows[kind] * ROAD_STEP * (kind === 'flowers' && !flowers ? 0 : 1);
+          for (let j = 0; j < many; j++, i++) {
+            const seed = n * 97 + (e > 0 ? 53 : 0) + i * 7.1;
+            if (j + 1 > many && hash(seed) > many - j) break;
+            const t = hash(seed + 1) * ROAD_STEP, o = from + PLANT_OUT * hash(seed + 2) ** 1.5;
+            if (bank.drop >= 0.7 && o < bank.o1) continue;
+            const x = p.x + ax * t + rx * e * o, y = p.y + ay * t + ry * e * o;
+            if (!mine(x, y) || !clear(x, y) || !clearOfRoad(x, y) || inHouse(x, y, 0.3)) continue;
+            const z = G.at(x, y);
+            if (Math.abs(G.at(x + 1, y) - G.at(x - 1, y)) + Math.abs(G.at(x, y + 1) - G.at(x, y - 1)) > 1.6 || snowAt(z) > 0.3) continue;
+            const c = tint[kind], v = 0.9 + 0.2 * hash(seed + 3), size = TALL[kind] * (0.75 + 0.5 * hash(seed + 4));
+            const b = blockAt(x, y, GROVE, 2);
+            (b.trees[kind] ||= new Many()).add(x, y, z - 0.03, size, c[0] * v, c[1] * v, c[2] * v, hash(seed + 5) * Math.PI * 2);
+            grow(b, x - size / 2, y - size / 2, z);
+            grow(b, x + size / 2, y + size / 2, z + size);
+            plantCount++;
+          }
+        }
+      }
+    }
+  }
+
   phase('signs');
   // ---------- the signs on a climb: its hairpins, and every kilometre ----------
   // On the verge, in front of a wall (it is drawn over the picture, so
@@ -2852,11 +2930,11 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   groves.forEach((b, n) => groveBoxes.set(b.box, n * 6));
   decos.forEach((b, n) => decoBoxes.set(b.box, n * 6));
   let nv = 0, ni = 0;
-  const nt = Object.fromEntries(TREES.map(k => [k, 0]));
+  const nt = Object.fromEntries([...TREES, ...PLANTS].map(k => [k, 0]));
   for (const b of [...list, ...decos]) for (const m of Object.values(b.m)) { nv += m.nv; ni += m.ni; }
   for (const b of groves) for (const k in b.trees) nt[k] += b.trees[k].n;
   const pos = new Float32Array(nv * 3), col = new Uint8Array(nv * 4), idx = new Uint32Array(ni);
-  const trees = Object.fromEntries(TREES.map(k => [k, new Float32Array(nt[k] * 8)]));
+  const trees = Object.fromEntries([...TREES, ...PLANTS].map(k => [k, new Float32Array(nt[k] * 8)]));
   // Per kind: [block, first, count] after each other; count in indices, or in trees.
   const runs = {};
   let v0 = 0, i0 = 0;
@@ -2873,7 +2951,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     }
     runs[kind] = Int32Array.from(r);
   }
-  for (const kind of TREES) {
+  for (const kind of [...TREES, ...PLANTS]) {
     const r = [];
     let t0 = 0;
     for (let n = 0; n < groves.length; n++) {
@@ -2899,7 +2977,8 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
     lane: riding * Math.max(0, mid(road.filter(p => ours(p.d))) / 2 - 1.9), leeway,
     stats: {
-      vertices: nv, triangles: ni / 3, trees: treeCount, blocks: list.length, groves: groves.length, decos: decos.length, houses, parts: partsOf, bridges, detail,
+      vertices: nv, triangles: ni / 3, trees: treeCount, plants: plantCount, blocks: list.length, groves: groves.length, decos: decos.length, houses,
+      parts: partsOf, bridges, detail,
       ms: Date.now() - t0,
     },
   };

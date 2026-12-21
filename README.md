@@ -186,6 +186,7 @@ speaks FTMS too: only there does it make you feel the road
     make worlds     # the 3D worlds of our routes, not in git: some 15 minutes
     make skies      # their skies, not in git: with a GPU (docs/generate.md)
     make textures   # the pictures of their ground and roads, the same way
+    make plants     # and of their trees and plants
 
 The iPhone app is built by the `ios` workflow on GitHub, which also sends it
 to TestFlight; on a Mac, `make ios` makes the Xcode project ([how](docs/ios.md)).
@@ -215,11 +216,11 @@ package on ghcr.io is private until its owner makes it public in its package
 settings, here as in a fork (whose runs go to `ghcr.io/<its owner>/waaier`).
 Until then, or by choice, build it yourself: `make image`
 (`localhost/waaier:current`). The 3D worlds of our routes are not in git,
-nor their skies and materials, so the image from ghcr.io has none, and its
-riders ride our routes on the drawn road; `make image` takes those `make
-worlds` made, and stops without them ([routes/README.md](routes/README.md)),
-and the pictures `make skies` and `make textures` made
-([docs/generate.md](docs/generate.md)).
+nor their skies, materials and plants, so the image from ghcr.io has none,
+and its riders ride our routes on the drawn road; `make image` takes those
+`make worlds` made, and stops without them
+([routes/README.md](routes/README.md)), and the pictures `make skies`,
+`make textures` and `make plants` made ([docs/generate.md](docs/generate.md)).
 
 **Podman, rootless, as your user's service.** `make install` builds the image,
 installs [the quadlet](deploy/waaier.container) and starts it on

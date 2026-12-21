@@ -264,6 +264,13 @@ class of land and height, and the map's own trees; none on our road or any
 other, a cut beside it, or in a house. Each kind has its own shape, turned
 and sized at random, with bushes under them. They are kept in groves.
 
+**Plants.** Along our road, out to some metres from its verge and the more
+the nearer, what its land grows (`GROWS`, of `PLANTS`): grass, flowers in
+spring and summer, ferns in a wood, reeds in a marsh; in the colour that
+land has now. None in a junction's mouth, on a bridge, a bank, a steep cut
+or a stretch ridden again, on another road, in a house, or where snow lies.
+They are kept with the trees, each kind as a kind of tree.
+
 **Materials.** Each corner of the ground and the roads has its material
 beside its colour (`MATERIALS`), for its picture ([below](#materials)): the
 ground's by its kind of land, or rock or snow where they lie; a road's by its
@@ -325,12 +332,22 @@ parts hang on bones that `pose` puts where the cranks are, as fast as the
 rider pedals; the wheels turn as far as the rider goes; who stands on the
 pedals leaves the saddle and the bike leans under them.
 
-**The trees** (`web/js/view/trees3d.js`): a trunk and lumps for a crown, and
-near the camera (`NEAR_AT`) leaves: cards all over the lumps, each with a
-picture of some sprays of leaves, needles or twigs, which the app draws
-itself at the start. They grow out of the lumps as the rider comes nearer,
-so no tree changes at once. The light on a tree, as on a rider, is worked
-out as it is drawn, by the way each spot of its crown faces.
+### Trees and plants
+
+`web/js/view/trees3d.js`: a tree is a trunk and lumps for a crown, and near
+the camera (`NEAR_AT`) leaves: cards all over the lumps, each with the
+picture of a spray of its kind's leaves or needles, or in winter of twigs
+(`SHEETS`, [generated](generate.md)). They grow out of the lumps as the
+rider comes nearer, so no tree changes at once. A plant is but cards crossed
+at its foot, with its picture, which grow out of the ground from `PLANT_AT`
+on. A lump has the mean colour of its leaves' picture, and a trunk the
+picture of its bark laid round it. Each picture is changed as the tree's or
+the plant's colour is from the plain one of the picture, as the ground's
+are ([materials](#materials)). The light on a tree, as on a rider, is worked
+out as it is drawn, by the way each spot of its crown faces. Until the
+pictures have come, where they were not made (`make plants`), and when
+frames are slow (`plain`), the trees are their lumps in their colours, and
+there are no plants.
 
 ### The sky
 
@@ -358,7 +375,9 @@ from its plain one (`toward`, `tint`): as much lighter or darker, and what
 of their colour that leaves added. So a photo shows its own colours in
 summer, also where it borders another land, and the season, the region, the
 light and the rain change it as they change the world's colour, its details
-as they are. Each photo is
+as they are. A wood's floor and a vineyard's soil (`under`) take only how
+light it is: their land's colour is that of the crowns and the vines over
+them, which turn in autumn while what lies under them does not. Each photo is
 laid twice, shifted by a noise fixed to the ground, the lighter of the two
 where both are as near, so its tiles are not seen to repeat and a stone
 stays whole (`GROUND_FS`); some hundred metres off it goes over into its

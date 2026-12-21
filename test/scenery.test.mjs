@@ -849,6 +849,42 @@ test('a corner of the ground has the hue of its own material, also beside anothe
   }
 });
 
+// The pictures of the trees and the plants (docs/world3d.md, "Trees and
+// plants"): one of each kind's leaves, of twigs, of three barks and of each
+// plant, each with the colour it has on the whole; where make plants made
+// them, there is one of each.
+test('every tree and plant has its picture', () => {
+  const names = S.SHEETS.map(s => s.name);
+  assert.deepEqual(names, [...S.TREES, 'twigs', 'bark', 'birch-bark', 'pine-bark', ...S.PLANTS]);
+  for (const s of S.SHEETS) assert.ok(s.plain.length === 3 && s.plain.every(v => v > 0 && v < 256), `the plain colour of ${s.name}`);
+  assert.equal(S.sheetPicture(S.SHEETS[0]), 'plants/pine.webp');
+  if (!existsSync('web/plants')) return console.log('skip  the pictures of the trees and plants: none here (make plants)');
+  assert.deepEqual(readdirSync('web/plants').sort(), S.SHEETS.map(s => S.sheetPicture(s).split('/').pop()).sort());
+});
+
+// The plants along the Kwaremont: beside the road, off its tarmac and its
+// cobbles, out to some metres from its verge; ferns in its woods and grass
+// by its meadows; the flowers of summer gone in winter, and no plants at
+// low detail (docs/world3d.md, "Plants").
+test('plants grow beside the road, as its land and the season have them', need('kwaremont'), () => {
+  const w = load('kwaremont'), sky = season => ({ season, time: 'day', weather: 'clear', lat: 50.8 });
+  const s = S.build(w.world, w.route, { sky: sky('summer') }), place = S.placer(w.route, s.lat0, s.lon0), nearest = S.nearestD(w.route, s.lat0, s.lon0);
+  for (const kind of S.PLANTS.filter(k => k !== 'reed')) assert.ok(s.trees[kind].length / 8 > 100, `${s.trees[kind].length / 8} of ${kind}`);
+  assert.equal(s.stats.plants, S.PLANTS.reduce((n, k) => n + s.trees[k].length / 8, 0));
+  for (const kind of S.PLANTS) {
+    const t = s.trees[kind];
+    for (let i = 0; i < t.length; i += 8 * 7) {
+      const p = place(nearest(t[i], t[i + 1])), gap = Math.hypot(p.x - t[i], p.y - t[i + 1]);
+      assert.ok(gap > 1.8 && gap < 12, `a ${kind} ${gap.toFixed(1)} m from the middle of the road`);
+      assert.ok(t[i + 3] > 0.3 && t[i + 3] < 2.1, `a ${kind} ${t[i + 3].toFixed(2)} m high`);
+    }
+  }
+  const winter = S.build(w.world, w.route, { sky: sky('winter') });
+  assert.equal(winter.trees.flowers.length, 0, 'no flowers in winter');
+  assert.ok(winter.trees.grass.length > 0, 'but grass');
+  assert.equal(S.build(w.world, w.route, { detail: 0, sky: sky('summer') }).stats.plants, 0, 'none at low detail');
+});
+
 test('in a hairpin the road above shows a bank, never its underside', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const kinds = [...triangles(s, 'near'), ...triangles(s, 'road')];
