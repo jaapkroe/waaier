@@ -131,6 +131,8 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         store.get('corner') === true, v => { store.set('corner', v); draw(); app.refresh(); }),
       toggle(T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'),
         store.get('resources') === true, v => { store.set('resources', v); draw(); app.refresh(); }),
+      // For who looks at what drawing costs: whether this device could do more (speed.html). Not on the way, as it leaves the ride.
+      all && store.get('resources') === true && h('a', { class: 'btn wide', href: 'speed.html' }, T('Snelheidstest van dit apparaat', 'Speed test of this device')),
     ];
     // On the bike: it all counts from the next second.
     if (riding) return [

@@ -43,8 +43,9 @@ world skips it and says so.
 | `server/` | the Go server: rooms, the relays to Strava, Endurain and intervals.icu, the map's tiles, the game log |
 | `web/` | the app, served as it is: `js/engine/` the numbers, `js/ble/` Bluetooth, `js/screens/` the screens, `js/view/` the picture of the road, `vendor/` the packages it uses (`make vendor`) |
 | `routes/` | the routes' sources, and the scripts that build `web/routes.json`, `web/roads/` and `web/worlds/` |
+| `painter/` | the scripts that teach a small network to paint the road as a photo ([docs/painter.md](docs/painter.md)) |
 | `test/` | the unit tests (`node --test`); `test/ui/` the browser checks |
-| `docs/` | how it works: [physics](docs/physics.md), [server](docs/server.md), [3D world](docs/world3d.md), [iPhone app](docs/ios.md), [privacy](docs/privacy.md) |
+| `docs/` | how it works: [physics](docs/physics.md), [server](docs/server.md), [3D world](docs/world3d.md), [painter](docs/painter.md), [iPhone app](docs/ios.md), [privacy](docs/privacy.md) |
 | `deploy/`, `ios/` | hosting it (README), and the iPhone app's shell |
 
 ## The rules

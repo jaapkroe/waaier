@@ -8,3 +8,6 @@ ios/Waaier/Info.plist
 build
 # the 3D worlds of our routes, made with make worlds (routes/README.md)
 web/worlds/*.bin
+# what the painter's network is taught with, and its weights (docs/painter.md)
+painter/data
+__pycache__

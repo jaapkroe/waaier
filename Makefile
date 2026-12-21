@@ -24,6 +24,7 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/results.mjs
 	node test/ui/wide.mjs
 	node test/ui/sky.mjs
+	node test/ui/painter.mjs
 	node test/ui/audit.mjs
 
 # The map's parts it read are kept in ROUTES_DATA/parts, for the next bake.
