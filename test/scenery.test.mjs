@@ -790,39 +790,63 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
   const stretches = nij.route.surface;
   assert.ok(stretches.length > 3);
   let seen = 0;
+  // Each point's colours, and beside them their material: setts, and asphalt on the bridge.
+  const mat = name => String(S.MATERIALS.findIndex(m => m.name === name) + 1);
+  const at = d => { const all = [...under(d, 'road', [0, 1, 2, 3])].map(c => c.split(',')); return [new Set(all.map(c => c.slice(0, 3).join())), [...new Set(all.map(c => c[3]))]]; };
   for (const [a, b, k] of stretches) {
     assert.equal(k, 'paving_stones');
     for (let d = a + 15; d < b - 15; d += 20) {
-      const c = under(d);
+      const [c, m] = at(d);
       assert.ok(c.has(clinker) || c.has(path), `clinkers at ${d} m: ${[...c]}`);
       if (c.has(clinker)) seen++;
+      assert.deepEqual(m, [mat('setts')], `setts at ${d} m`);
       assert.equal(under(d, 'mark').size, 0, `no lines at ${d} m`);
     }
   }
   assert.ok(seen > 40, `${seen} points of red-brown clinkers`);
   // The Waalbrug, of asphalt.
-  for (const d of [1500, 1900]) assert.ok(under(d).size && !under(d).has(clinker), `asphalt at ${d} m`);
-  // Their materials, beside the colour: setts, and asphalt on the bridge.
-  const mat = name => String(S.MATERIALS.findIndex(m => m.name === name) + 1);
-  for (const [a, b] of stretches) for (let d = a + 15; d < b - 15; d += 20) assert.deepEqual([...under(d, 'road', [3])], [mat('setts')], `setts at ${d} m`);
-  for (const d of [1500, 1900]) assert.deepEqual([...under(d, 'road', [3])], [mat('asphalt')], `asphalt at ${d} m`);
+  for (const d of [1500, 1900]) {
+    const [c, m] = at(d);
+    assert.ok(c.size && !c.has(clinker), `asphalt at ${d} m`);
+    assert.deepEqual(m, [mat('asphalt')], `asphalt at ${d} m`);
+  }
 });
 
 // Every kind of land is of one material, but the water and the sea, of none;
 // and the world draws each material by its picture: a name, a size and the
 // colour it shows; where make textures made them, there is one of each.
 test('every kind of land has its material, but water', () => {
-  const lands = S.MATERIALS.flatMap(m => m.lands || []);
+  const lands = S.MATERIALS.flatMap(m => m.lands || []), all = [...lands, ...S.WATERS];
   assert.equal(new Set(lands).size, lands.length, 'none twice');
-  assert.equal(lands.length, 17, 'all 19 but water and sea');
+  assert.deepEqual(all.sort((a, b) => a - b), [...all.keys()], 'each kind of land but the waters, and they none');
   for (const m of S.MATERIALS) assert.ok(/^[a-z]+$/.test(m.name) && m.size > 0 && (m.shine ?? 0) <= 1, m.name);
   for (const m of S.MATERIALS) assert.ok(m.plain.length === 3 && m.plain.every(v => v > 0 && v < 256), `the plain colour of ${m.name}`);
-  // Its tiles fit ORIGIN (512 m, world3d.js) a whole number of times, so they stay where they lie when it moves.
-  for (const m of S.MATERIALS) assert.ok(Math.abs(512 / m.size - Math.round(512 / m.size)) < 1e-9, `the size of ${m.name}`);
-  assert.ok(S.MATERIALS.length < 255);
+  // Its tiles fit ORIGIN a whole number of times, so they stay where they lie when it moves.
+  for (const m of S.MATERIALS) assert.ok(Math.abs(S.ORIGIN / m.size - Math.round(S.ORIGIN / m.size)) < 1e-9, `the size of ${m.name}`);
   assert.equal(S.materialPicture(S.MATERIALS[0]), 'textures/grass.webp');
   if (!existsSync('web/textures')) return console.log('skip  the materials\' pictures: none here (make textures)');
-  assert.deepEqual(readdirSync('web/textures').sort(), S.MATERIALS.map(m => S.materialPicture(m).slice(9)).sort());
+  assert.deepEqual(readdirSync('web/textures').sort(), S.MATERIALS.map(m => S.materialPicture(m).split('/').pop()).sort());
+});
+
+// A corner of the ground has the colour of its own material's land, not
+// that of the land beside it, for its picture is changed by how far that
+// colour is from the plain one (docs/world3d.md, "Materials"): in summer each
+// corner of the wood and the meadow of the Kwaremont has their hue, also at
+// their edges (before, a corner of wood by a meadow had up to 1.02 red to
+// green, the wood's 0.6).
+test('a corner of the ground has the hue of its own material, also beside another land', need('kwaremont'), () => {
+  const w = load('kwaremont'), s = S.build(w.world, w.route);
+  for (const name of ['forest', 'meadow']) {
+    const at = S.MATERIALS.findIndex(m => m.name === name) + 1, plain = S.MATERIALS[at - 1].plain, hue = plain[0] / plain[1];
+    let n = 0;
+    for (const [, t] of triangles(s, 'near')) for (let k = 0; k < 3; k++) {
+      const v = s.idx[t + k];
+      if (s.col[v * 4 + 3] !== at) continue;
+      n++;
+      near(s.col[v * 4] / s.col[v * 4 + 1], hue, 0.03, `${name}: red to green`);
+    }
+    assert.ok(n > 5000, `${n} corners of ${name}`);
+  }
 });
 
 test('in a hairpin the road above shows a bank, never its underside', need('alpe'), () => {

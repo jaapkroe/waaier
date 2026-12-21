@@ -192,7 +192,9 @@ round it.
 **Colour.** The light is baked into the colours, so no light is worked out
 a frame: the colour of the land, rock where it is steep, snow over the snow
 line, and the light where the sun stands
-([below](#the-season-the-light-and-the-weather)).
+([below](#the-season-the-light-and-the-weather)). A corner's land is that
+round it of its own material, so a corner of wood beside a meadow has the
+wood's colour, which its picture is changed by.
 
 **Houses.** From the map, which can lie a little off the route's line. A
 house in the road, or on its verge, is moved straight off it (`moveOff`), or
@@ -265,8 +267,9 @@ and sized at random, with bushes under them. They are kept in groves.
 **Materials.** Each corner of the ground and the roads has its material
 beside its colour (`MATERIALS`), for its picture ([below](#materials)): the
 ground's by its kind of land, or rock or snow where they lie; a road's by its
-surface and class; verges their own, pavements of slabs, footpaths and tracks
-of dirt. Water, houses and walls have none.
+surface and class, on a bridge too; verges their own, pavements of slabs,
+footpaths and tracks of dirt; a bank its land's, or rock. Water, houses and
+walls have none.
 
 **Blocks.** All of it is gathered by blocks (`BLOCK` tiles a side), each in
 four meshes: the road, paths and walls; the lines; the near ground and
@@ -350,16 +353,20 @@ Each material has a photo of it seen from above, some metres to a side,
 whose edges meet those of the next ([generated pictures](generate.md)), and
 a plain colour: the one the world gives that land in summer, or that road
 where nothing changes it. A point of the ground shows the photos of the two
-materials it has most of, each times its colour there over that plain one:
-so the photo's own colours show, and the season, the region, the light and
-the rain change them as they change the world's colours. Each photo is laid
-twice, shifted by a noise fixed to the ground, and the two blended, so its
-tiles are not seen to repeat (`GROUND_FS`); some hundred metres off it goes
-over into its mean colour, which the far ground has too. In the rain a road
-shows the sky's picture, blurred, the more the flatter one looks along it,
-as much as its material shines. Until the pictures have come, the ground is
-its colour alone; so it is where they were not made (they are not in git:
-`make textures`).
+materials it has most of, each changed as the colours of its corners are
+from its plain one (`toward`, `tint`): as much lighter or darker, and what
+of their colour that leaves added. So a photo shows its own colours in
+summer, also where it borders another land, and the season, the region, the
+light and the rain change it as they change the world's colour, its details
+as they are. Each photo is
+laid twice, shifted by a noise fixed to the ground, the lighter of the two
+where both are as near, so its tiles are not seen to repeat and a stone
+stays whole (`GROUND_FS`); some hundred metres off it goes over into its
+mean colour, which the far ground has too. In the rain a road shows the
+sky's picture, blurred, the more the flatter one looks along it, as much as
+its material shines. Until the pictures have come, the ground is its colour
+alone; so it is where they were not made (they are not in git: `make
+textures`), and when frames are slow (`plain`).
 
 ### Shadows
 
@@ -423,7 +430,8 @@ the map's road that the route rides at each point (below); `surfaces` closes
 small gaps and leaves out short stretches.
 
 The app rides them: they roll harder ([physics](physics.md#the-roads-surface)),
-the profile names them, and in 3D the road has their colour and no lines.
+the profile names them, and in 3D the road has their colour, their picture
+and no lines.
 Its class for how it looks is the map's without its slips (`steady`); a
 road looks the same where the route leaves it (`roadOf`).
 

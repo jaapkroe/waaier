@@ -107,6 +107,7 @@ async function draw({ id, spots, W, H, approved, wide, OFF }) {
   const t0 = performance.now();
   for (w3.go(spots[0]); !w3.ready && !w3.failed; w3.go(spots[0])) await new Promise(r => setTimeout(r, 100));
   if (w3.failed) { box.remove(); return { failed: w3.failed }; }
+  await w3.pictures;
   const built = Math.round(performance.now() - t0);
   const b64 = async blob => {
     const s = new Uint8Array(await blob.arrayBuffer());

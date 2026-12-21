@@ -14,7 +14,7 @@
 // colours too, and in a few numbers set once: the sky, the haze, how far
 // one sees, the colour of the light.
 import { country } from '../engine/looks.js';
-import { BACK, EX, Ground, KINDS, MATERIALS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture, pathAt, placer, rays, room, sight }
+import { BACK, EX, Ground, KINDS, MATERIALS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture, ORIGIN, pathAt, placer, rays, room, sight }
   from '../engine/scenery.js';
 import { lightOf, skyPicture } from '../engine/sky.js';
 import { hex } from '../engine/things.js';
@@ -49,15 +49,25 @@ const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
 // The colour of the light, and less colour under a grey sky.
 const LIT = 'vec3 lit(vec3 c) { float y = dot(c, vec3(0.3, 0.59, 0.11)); return (vec3(y) + (c - y) * uSat) * uTint; }';
+// A picture's colour p where the world's colour is w and the picture
+// shows plain (docs/world3d.md, "Materials"): toward gives w's lightness
+// over plain's, and what of w that leaves; tint, p times the one and the
+// other added, what would come out lighter than white as light as white.
+const TINT = `const vec3 LUMA = vec3(0.3, 0.59, 0.11);
+vec4 toward(vec3 w, vec3 plain) { float s = dot(w, LUMA) / max(dot(plain, LUMA), 0.02); return vec4(w - s * plain, s); }
+vec3 tint(vec3 p, vec4 t) { vec3 c = max(t.a * p + t.rgb, 0.0); return c / max(1.0, max(c.r, max(c.g, c.b))); }`;
 // The light on what faces n, for what turns: as sky.js's shade (uLight: its amb and norm).
 const BRIGHT = `uniform vec3 uSunAt;
 uniform vec2 uLight;
 float bright(vec3 n) { return (uLight.x + (1.0 - uLight.x) * 1.25 * max(0.0, dot(n, uSunAt))) * uLight.y; }`;
 
-// The ground, roads and walls. Each point's material (scenery.js's
-// MATERIALS, in its colour's alpha: index + 1) as a weight of each, for
-// GROUND_FS; where on the ground, in m from uOrigin.
+// All that is not a tree or a rider. Each point's material (scenery.js's
+// MATERIALS, in its colour's alpha) as a weight of each, for GROUND_FS;
+// where on the ground, in m from uOrigin.
 const MAT_N = Math.ceil(MATERIALS.length / 4) * 4;
+// Each material's plain colour.
+const PLAINS = `const vec3 PLAIN[${MAT_N}] = vec3[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) =>
+  `vec3(${(MATERIALS[i]?.plain || [255, 255, 255]).map(v => (v / 255).toFixed(3))})`).join(', ')});`;
 const MESH_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aCol;
@@ -74,7 +84,10 @@ out float vFog; // how far into the haze
 out highp vec2 vW;
 out vec4 vMat[${MAT_N / 4}];
 out vec3 vP; // for SHADED
+out vec4 vTo; // toward: this corner's colour from its material's plain one
 ${LIT}
+${TINT}
+${PLAINS}
 void main() {
   vec3 p = vec3(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${EX.toFixed(3)} - uCam.z);
   float d = length(p);
@@ -86,6 +99,7 @@ void main() {
   vW = aPos.xy - uOrigin;
   int m = int(aCol.a * 255.0 + 0.5) - 1;
   for (int i = 0; i < ${MAT_N / 4}; i++) vMat[i] = vec4(equal(ivec4(4 * i) + ivec4(0, 1, 2, 3), ivec4(m)));
+  vTo = m < 0 ? vec4(0.0, 0.0, 0.0, 1.0) : toward(vCol, PLAIN[m]);
 }`;
 
 const TREE_VS = `#version 300 es
@@ -134,34 +148,37 @@ uniform float uSpan;
 uniform float uSun;
 vec3 skyAt(highp vec3 d, float lod) { return textureLod(uSky, vec2(0.5 + (atan(d.x, d.y) - uSun) / 6.2831853, 1.0 - asin(d.z) / uSpan), lod).rgb; }`;
 
-// The ground in its materials (docs/world3d.md, "Materials"): the pictures
-// of the two it has most of, each times what its colour here is to its plain
-// one (season, place, light). Each picture twice, shifted by a noise fixed to
-// the ground, so that its tiles are not seen to repeat (Quilez, "Texture
-// repetition", 3); from GRAIN_FAR / 2 to GRAIN_FAR m off it goes over into its
-// mean, its last mip. The noise's cells repeat over ORIGIN m, as uOrigin
-// moves. A wet road (darker by the build) shows the sky, the more the
-// flatter one looks along it.
-const GRAIN_FAR = 300, ORIGIN = 512, CELL = 8;
-const f1 = v => v.toFixed(3);
+// The ground in its materials (docs/world3d.md, "Materials"): the photos
+// of the two it has most of, each changed as its corners' colours are from
+// its plain one (vTo, tint), sharing what the others have. Each photo
+// twice, shifted by a noise fixed to the ground (Quilez, "Texture
+// repetition", 3): the lighter of the two where both are as near, a stone
+// over its joint. From PHOTO_FAR / 2 to PHOTO_FAR m off it goes over into
+// its mean, its last mip. The noise's cells, CELL m, repeat over ORIGIN m,
+// which uOrigin moves by, so vW stays small enough for its precision. A wet
+// road (darker by the build) shows the sky, the more the flatter one looks
+// along it.
+const PHOTO_FAR = 300, CELL = 8;
+const f3 = v => v.toFixed(3), f6 = v => v.toFixed(6);
 const GROUND_FS = `#version 300 es
 precision mediump float;
 in vec3 vCol;
 in float vFog;
 in highp vec2 vW;
 in vec4 vMat[${MAT_N / 4}];
+in vec4 vTo;
 uniform mediump sampler2DArray uMats;
-uniform float uGrain; // 1 with the materials' pictures
+uniform float uPhotos; // 1 with the materials' photos
 uniform float uWet;
 uniform vec3 uHaze;
 out vec4 o;
 ${SHADED}
 ${SKY_AT}
-const float SIZE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f1(MATERIALS[i]?.size || 1)).join(', ')});
-const float SHINE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f1(MATERIALS[i]?.shine || 0)).join(', ')});
-const vec3 PLAIN[${MAT_N}] = vec3[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => `vec3(${(MATERIALS[i]?.plain || [255, 255, 255]).map(v => f1(v / 255))})`).join(', ')});
+${TINT}
+const float SIZE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f6(MATERIALS[i]?.size || 1)).join(', ')});
+const float SHINE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f3(MATERIALS[i]?.shine || 0)).join(', ')});
 highp float hash(highp vec2 c) {
-  highp vec3 p = fract(vec3(mod(c, ${f1(ORIGIN / CELL)}).xyx) * 0.1031);
+  highp vec3 p = fract(vec3(mod(c, ${f3(ORIGIN / CELL)}).xyx) * 0.1031);
   p += dot(p, p.yzx + 33.33);
   return fract((p.x + p.y) * p.z);
 }
@@ -171,33 +188,35 @@ float noise(highp vec2 x) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-vec3 grain(int m, float k, vec2 dx, vec2 dy) {
+vec3 photo(int m, float k, vec2 dx, vec2 dy) {
   highp vec2 uv = vW / SIZE[m];
   float l = k * 8.0, i = floor(l);
   vec2 ga = dx / SIZE[m], gb = dy / SIZE[m];
   vec3 a = textureGrad(uMats, vec3(uv + sin(vec2(3.0, 7.0) * i), float(m)), ga, gb).rgb;
   vec3 b = textureGrad(uMats, vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0)), float(m)), ga, gb).rgb;
-  return mix(a, b, smoothstep(0.2, 0.8, fract(l) - 0.1 * dot(a - b, vec3(1.0))));
+  return mix(a, b, smoothstep(-0.1, 0.1, 2.0 * fract(l) - 1.0 + dot(b - a, vec3(0.33))));
 }
 vec3 look(int m, float k, vec2 dx, vec2 dy, float near) {
-  vec3 mean = textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0).rgb;
-  return (near > 0.0 ? mix(mean, grain(m, k, dx, dy), near) : mean) / PLAIN[m];
+  vec3 p = near < 1.0 ? textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0).rgb : vec3(0.0);
+  if (near > 0.0) p = mix(p, photo(m, k, dx, dy), near);
+  return tint(p, vTo);
 }
 void main() {
   vec2 dx = dFdx(vW), dy = dFdy(vW);
   float w[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => `vMat[${i >> 2}].${'xyzw'[i & 3]}`).join(', ')});
   int a = 0, b = 0;
-  float wa = 0.0, wb = 0.0, shine = 0.0;
+  float wa = 0.0, wb = 0.0, shine = 0.0, all = 0.0;
   for (int i = 0; i < ${MAT_N}; i++) {
     shine += w[i] * SHINE[i];
+    all += w[i];
     if (w[i] > wa) { b = a; wb = wa; a = i; wa = w[i]; } else if (w[i] > wb) { b = i; wb = w[i]; }
   }
   vec3 c = vCol;
-  if (uGrain > 0.0 && wa > 0.0) {
-    float near = 1.0 - smoothstep(${f1(GRAIN_FAR / 2)}, ${f1(GRAIN_FAR)}, length(vP)), k = near > 0.0 ? noise(vW / ${f1(CELL)}) : 0.0;
-    vec3 g = (1.0 - wa - wb) + wa * look(a, k, dx, dy, near);
+  if (uPhotos > 0.0 && wa > 0.0) {
+    float near = 1.0 - smoothstep(${f3(PHOTO_FAR / 2)}, ${f3(PHOTO_FAR)}, length(vP)), k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0;
+    vec3 g = wa * look(a, k, dx, dy, near);
     if (wb > 0.0) g += wb * look(b, k, dx, dy, near);
-    c *= g;
+    c = (1.0 - all) * c + all / (wa + wb) * g;
   }
   c = shaded(c);
   if (uWet * shine > 0.0) {
@@ -246,7 +265,7 @@ void main() {
 
 // For the sun's maps (shadows.js), which keep only how far it sees: of a
 // bare tree the boughs.
-const PLAIN = 'in highp vec3 vP;\nvec3 shaded(vec3 c) { return c; }\nvec3 shaded(vec3 c, vec3 n, float k) { return c; }'; // for SHADED where there are no shadows
+const UNSHADED = 'in highp vec3 vP;\nvec3 shaded(vec3 c) { return c; }\nvec3 shaded(vec3 c, vec3 n, float k) { return c; }'; // for SHADED where there are no shadows
 const DEPTH_FS = `#version 300 es
 precision mediump float;
 void main() {}`;
@@ -480,7 +499,7 @@ export class World3D {
       for (const k of [...this.parts.keys()]) this.#drop(k);
       for (const b of this.shared) gl.deleteBuffer(b);
       if (this.skyMap) gl.deleteTexture(this.skyMap);
-      if (this.grainMap) gl.deleteTexture(this.grainMap);
+      if (this.photoMap) gl.deleteTexture(this.photoMap);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     this.parts.clear();
@@ -539,7 +558,7 @@ export class World3D {
     const buffer = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); this.shared.push(b); return b; };
     // Shadows where the sun is seen, and not at the lowest detail.
     if (this.detail > 0 && this.L.clouds.grey < 0.5) this.shadows = new Shadows(gl, this.L.sun);
-    const seen = fs => (this.shadows ? fs : fs.replace(SHADED, PLAIN));
+    const seen = fs => (this.shadows ? fs : fs.replace(SHADED, UNSHADED));
     this.mesh = this.#program(MESH_VS, seen(GROUND_FS));
     this.tree = this.#program(TREE_VS, seen(TREE_FS));
     this.rider = this.#program(RIDER_VS, seen(FLAT_FS));
@@ -558,8 +577,8 @@ export class World3D {
     this.riderVaos = [false, true].map(woman => vao(riderModel(woman), 3, 3, 2));
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
-    this.#sky();
-    this.#grain();
+    // The pictures made beforehand, as they come (make views waits for them).
+    this.pictures = Promise.all([this.#sky(), this.#photos()]);
     // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy).
     const bare = new Set(m.bare);
     this.models = {};
@@ -593,7 +612,7 @@ export class World3D {
   }
 
   // The picture of the sky, on texture 3 once it has come; till then only
-  // its colours. It is drawn larger, or nearly as it is, so with no mipmaps.
+  // its colours; with mipmaps for the sky on a wet road, blurred.
   async #sky() {
     const gl = this.gl;
     const r = await fetch(skyPicture(this.sky)).catch(() => null);
@@ -614,18 +633,21 @@ export class World3D {
     this.drawn = null;
   }
 
-  // The materials' pictures (docs/world3d.md, "Materials"), one layer each
+  // The materials' photos (docs/world3d.md, "Materials"), one layer each
   // on unit 4; all or none.
-  async #grain() {
+  async #photos() {
     const gl = this.gl;
     const imgs = await Promise.all(MATERIALS.map(m => fetch(materialPicture(m)).then(r => (r.ok ? r.blob() : null))
       .then(b => b && createImageBitmap(b)).catch(() => null)));
     const n = imgs[0]?.width;
     if (gl.isContextLost() || imgs.some(i => !i || i.width !== n || i.height !== n)) { imgs.forEach(i => i?.close()); return; }
-    this.grainMap = gl.createTexture();
+    const map = gl.createTexture();
     gl.activeTexture(gl.TEXTURE4);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.grainMap);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, map);
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(n)) + 1, gl.RGBA8, n, n, imgs.length);
+    // Without room for them on the GPU, none.
+    if (gl.getError() !== gl.NO_ERROR) { imgs.forEach(i => i.close()); gl.deleteTexture(map); gl.activeTexture(gl.TEXTURE0); return; }
+    this.photoMap = map;
     imgs.forEach((img, i) => { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, n, n, 1, gl.RGBA, gl.UNSIGNED_BYTE, img); img.close(); });
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -709,7 +731,7 @@ export class World3D {
     const view = lens(this.cam, w, h, fr);
     const cam = this.cam;
     const scale = this.scale;
-    const riders = (this.shown = this.#riders(view, w, s)); // shown: for painter/capture.mjs too
+    const riders = this.#riders(view, w, s);
     // A piece more or less, or another under the rider (its far ground), is another picture.
     const key = [cam.x.toFixed(2), cam.y.toFixed(2), cam.z.toFixed(2), cam.yaw.toFixed(4), cam.pitch.toFixed(4), w, h, scale, fr.x, fr.y, fr.w, fr.h,
       this.at, ...this.parts.keys(), ...riders.flatMap(r => [...r.at, r.turned].map(v => v.toFixed(2)))].join();
@@ -788,7 +810,7 @@ export class World3D {
       if (u.uMats) {
         gl.uniform1i(u.uMats, 4);
         gl.uniform1i(u.uSky, 3);
-        gl.uniform1f(u.uGrain, this.grainMap ? 1 : 0);
+        gl.uniform1f(u.uPhotos, this.photoMap && !plain ? 1 : 0);
         gl.uniform2f(u.uOrigin, Math.floor(c.x / ORIGIN) * ORIGIN, Math.floor(c.y / ORIGIN) * ORIGIN);
         gl.uniform1f(u.uWet, L.wet);
         gl.uniform1f(u.uSpan, this.skyMap ? this.skySpan : 0);

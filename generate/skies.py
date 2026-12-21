@@ -95,7 +95,7 @@ def main():
     ap.add_argument("--raw", action="store_true", help="also the picture as it was made, into --out")
     args = ap.parse_args()
     names = args.only.split(",") if args.only else list(SKIES)
-    m = Model()
+    m = Model([words(n) for n in names])
     os.makedirs(args.out, exist_ok=True)
     for name in names:
         for seed in map(int, args.seeds.split(",")) if args.seeds else [SKIES[name]]:

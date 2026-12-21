@@ -12,8 +12,9 @@ is drawn in plain colours, and the ground in its colours alone.
 ## The model (`generate/model.py`)
 
 FLUX.2 klein 4B of Black Forest Labs (Apache 2.0), through diffusers. It
-turns words into a picture of the size asked, in four steps. On a GPU of
-16 GB it has each part on the GPU only while that part works.
+turns words into a picture of the size asked, in four steps. Its model of
+the words and its painter are too big for a GPU of 16 GB together: the one
+reads all the words first, then the other paints, each alone on the GPU.
 
 For a picture all the way round (`wrap`), its left and right edges have to
 meet, and for one laid side by side its top and bottom too. So it paints a
@@ -47,10 +48,10 @@ picture again.
 ## The materials (`generate/textures.py`)
 
 One for each of `MATERIALS` in `engine/scenery.js`, from the words `WORDS`
-has for it: a photo straight from above in its own colours, made 1280 px
-and wrapped both ways, kept 1024 px. Its light and dark patches wider than
-an eighth of it are brought to its mean colour, so that laid side by side
-it shows no pattern. Each takes some twenty seconds.
+has for it: a photo straight from above in its own colours, wrapped both
+ways. Its large light and dark patches are evened out, its hues left as
+they are, so that laid side by side it shows no pattern. Each takes some
+ten seconds.
 
     make textures [ONLY=grass,asphalt] [PYTHON=…]
     python generate/textures.py --only grass --seeds 1,2,3,4 --out /tmp/textures   # to choose from

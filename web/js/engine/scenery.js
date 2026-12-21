@@ -49,9 +49,12 @@ const SUMMER = { season: 'summer', time: 'day', weather: 'clear' };
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
 // The colours of a road of dirt, and of one unpaved.
 const LOOSE = { dirt: '#a8916d', unpaved: '#b29c7a' };
+// m: the ground's photos' tiles fit this a whole number of times, by which
+// the place they are laid from moves with the camera (world3d.js's GROUND_FS).
+export const ORIGIN = 512;
 // What the ground and the roads are of (docs/world3d.md, "Materials"): of
 // each a picture (generate/textures.py makes them), size m to a side, a
-// whole part of 512 m (world3d.js's ORIGIN); lands: the kinds of land of it;
+// whole part of ORIGIN; lands: the kinds of land of it;
 // shine: how much of the sky it shows when wet, 0 to 1; plain: the colour of
 // the road where nothing changes it, which its picture shows (of the land's:
 // its colour in summer, set below). Each corner of the ground and the roads
@@ -59,7 +62,7 @@ const LOOSE = { dirt: '#a8916d', unpaved: '#b29c7a' };
 export const MATERIALS = [
   { name: 'grass', size: 1.28, lands: [GRASS, PARK, TOWN, ORCHARD, CEMETERY, PITCH] },
   { name: 'meadow', size: 1.6, lands: [MEADOW] },
-  { name: 'field', size: 4, lands: [FARM] },
+  { name: 'field', size: 8, lands: [FARM] },
   { name: 'forest', size: 2, lands: [FOREST] },
   { name: 'heath', size: 2, lands: [HEATH, SCRUB] },
   { name: 'sand', size: 2, lands: [SAND] },
@@ -69,14 +72,17 @@ export const MATERIALS = [
   { name: 'soil', size: 1.6, lands: [VINEYARD] },
   { name: 'slabs', size: 2, lands: [PAVED], shine: 0.7 },
   { name: 'asphalt', size: 1.6, shine: 1, plain: BASE.road },
-  { name: 'setts', size: 1.6, shine: 0.7, plain: BASE.cobble },
+  { name: 'setts', size: 2, shine: 0.7, plain: BASE.cobble },
   { name: 'gravel', size: 1.6, plain: BASE.gravel },
   { name: 'dirt', size: 1.6, plain: LOOSE.dirt },
   { name: 'verge', size: 1.6, plain: BASE.verge },
 ];
 export const materialPicture = m => `textures/${m.name}.webp`;
+// The kinds of land that are water, of no material.
+export const WATERS = [WATER, SEA];
+// Of each material, by name, and of each kind of land: what a corner of it has in its alpha.
 const MAT = Object.fromEntries(MATERIALS.map((m, i) => [m.name, i + 1]));
-const LAND_MAT = new Uint8Array(19);
+const LAND_MAT = new Uint8Array(VINEYARD + 1);
 MATERIALS.forEach((m, i) => { for (const k of m.lands || []) LAND_MAT[k] = i + 1; });
 // The classes by the names looks.js gives them.
 const CLASS = { grass: GRASS, farm: FARM, meadow: MEADOW, forest: FOREST, heath: HEATH, sand: SAND, rock: ROCK, town: TOWN, wet: WET, orchard: ORCHARD,
@@ -1278,26 +1284,31 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   const tileStep = (ti, tj) => (ti < 0 || tj < 0 || ti >= tw || tj >= th ? 0 : stepOf(tileFar[tj * tw + ti]));
 
   // The colour of the ground round (x, y), over `foot` m each way: its
-  // classes, a slope too steep for grass, snow up high, and the light.
+  // classes of the material of the one at (x, y) (so the colour is that
+  // material's, for its picture: docs/world3d.md, "Materials"), a slope too
+  // steep for grass, snow up high, and the light.
   // Beyond the classes the ground at 0 m is the sea (the bake lifts its
   // floor to it), the rest wood, or meadow up high.
   // cut: how far it stands above a mountain road with edge lines beside it,
   // m: such a road was blasted or walled into the slope, and a bank of a
   // few metres over it is rock.
-  const acc = [0, 0, 0];
+  const acc = [0, 0, 0], ks = new Int8Array(9);
   const colour = (x, y, z, foot, nx, ny, nz, dRoad, cut = 0) => {
     acc[0] = acc[1] = acc[2] = 0;
     const wx = (noise(x, y, 14) - 0.5) * 6, wy = (noise(y + 50, x, 14) - 0.5) * 6;
-    let wild = 0, water = 0, outside = 0, land = 0;
+    let wild = 0, water = 0, outside = 0, n = 0;
     const n25 = noise(x, y, 25), n70 = noise(x, y, 70);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       let k = cls.nearest(x + a * foot + wx, y + b * foot + wy);
       if (k < 0) { outside++; k = z <= 0 ? SEA : z > 1950 ? MEADOW : FOREST; }
       if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB || (k === HEATH && hill)) wild++;
       if (wet(k)) water++;
-      if (!a && !b) land = k;
-      paint(acc, k, k === FARM ? n70 : n25, 1 / 9, own, now.fields);
+      ks[n++] = k;
     }
+    const land = ks[4], mat = LAND_MAT[land];
+    n = 0;
+    for (const k of ks) if (LAND_MAT[k] === mat) n++;
+    for (const k of ks) if (LAND_MAT[k] === mat) paint(acc, k, k === FARM ? n70 : n25, 1 / n, own, now.fields);
     const steep = 1 - nz;
     let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : water < 5 ? smooth(1.5, 4, cut) * smooth(0.06, 0.2, steep) : 0;
     if (outside) rock = Math.max(rock, Math.min(1, smooth(2250, 2500, z) + smooth(0.35, 0.6, steep)) * (outside / 9));
@@ -1309,7 +1320,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       acc[i] += (243 - acc[i]) * snow;
     }
     const l = water > 4 ? 1.05 * day.norm : lit(nx, ny, nz);
-    return [acc[0] * l, acc[1] * l, acc[2] * l, LAND_MAT[snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land]];
+    return [acc[0] * l, acc[1] * l, acc[2] * l, water > 4 ? 0 : LAND_MAT[snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land]];
   };
 
   phase('ground');
@@ -1883,7 +1894,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     const h = Math.hypot(drop * EX, s), nx = (Math.cos(p.dir) * e * drop * EX) / h, ny = (-Math.sin(p.dir) * e * drop * EX) / h, nz = s / h;
     const c = colour(x, y, z, 2.5, nx, ny, nz, 0), l = lit(nx, ny, nz);
     const t = smooth(3, 6, drop / s) * smooth(1, 2, drop);
-    const out = { o0, o1: o0 + s, z, drop, c: c.map((v, i) => v + (STONE[i] * l - v) * t) };
+    const out = { o0, o1: o0 + s, z, drop, c: [0, 1, 2].map(i => c[i] + (STONE[i] * l - c[i]) * t), mat: t > 0.5 ? MAT.rock : c[3] };
     banks.set(key, out);
     return out;
   };
@@ -1911,7 +1922,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       const p = bankOf(keep[n], e), q = bankOf(keep[n + 1], e);
       if ((p.drop < 0.7 && q.drop < 0.7) || open(e)) continue;
       const pts = [[...across(A, e * p.o0), A.z], [...across(A, e * p.o1), p.z], [...across(B, e * q.o1), q.z], [...across(B, e * q.o0), B.z]];
-      const v = pts.map(([x, y, z], i) => { const c = i < 2 ? p.c : q.c; grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2]); });
+      const v = pts.map(([x, y, z], i) => { const k = i < 2 ? p : q, c = k.c; grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2], k.mat); });
       m.quad(v[0], v[1], v[2], v[3]);
     }
     if (B.q.edge && lines && !open(-1)) strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, edgeLine);
@@ -2193,7 +2204,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         if (!mine((A.x + B.x) / 2, (A.y + B.y) / 2)) continue;
         const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), m = meshOf(b, 'road');
         const v = [[A.x - A.rx * hw, A.y - A.ry * hw, A.z], [B.x - B.rx * hw, B.y - B.ry * hw, B.z], [B.x + B.rx * hw, B.y + B.ry * hw, B.z],
-          [A.x + A.rx * hw, A.y + A.ry * hw, A.z]].map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2]); });
+          [A.x + A.rx * hw, A.y + A.ry * hw, A.z]].map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2], MAT[r.q.mat]); });
         m.quad(v[0], v[1], v[2], v[3]);
       }
       const pts = P.map(p => [p.x, p.y]), deckZ = (x, y) => r.zOf(x, y);

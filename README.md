@@ -215,9 +215,11 @@ package on ghcr.io is private until its owner makes it public in its package
 settings, here as in a fork (whose runs go to `ghcr.io/<its owner>/waaier`).
 Until then, or by choice, build it yourself: `make image`
 (`localhost/waaier:current`). The 3D worlds of our routes are not in git,
-so the image from ghcr.io has none, and its riders ride our routes on the
-drawn road; `make image` takes those `make worlds` made, and stops without
-them ([routes/README.md](routes/README.md)).
+nor their skies and materials, so the image from ghcr.io has none, and its
+riders ride our routes on the drawn road; `make image` takes those `make
+worlds` made, and stops without them ([routes/README.md](routes/README.md)),
+and the pictures `make skies` and `make textures` made
+([docs/generate.md](docs/generate.md)).
 
 **Podman, rootless, as your user's service.** `make install` builds the image,
 installs [the quadlet](deploy/waaier.container) and starts it on
