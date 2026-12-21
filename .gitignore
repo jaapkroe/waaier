@@ -10,5 +10,7 @@ build
 web/worlds/*.bin
 # their skies, made with make skies (docs/generate.md)
 web/skies/*.webp
+# the pictures of their materials, made with make textures
+web/textures/*.webp
 # made by Python (generate/)
 __pycache__

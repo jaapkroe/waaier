@@ -14,7 +14,8 @@
 // colours too, and in a few numbers set once: the sky, the haze, how far
 // one sees, the colour of the light.
 import { country } from '../engine/looks.js';
-import { BACK, EX, Ground, KINDS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, pathAt, placer, rays, room, sight } from '../engine/scenery.js';
+import { BACK, EX, Ground, KINDS, MATERIALS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture, pathAt, placer, rays, room, sight }
+  from '../engine/scenery.js';
 import { lightOf, skyPicture } from '../engine/sky.js';
 import { hex } from '../engine/things.js';
 import { store } from '../store.js';
@@ -53,6 +54,10 @@ const BRIGHT = `uniform vec3 uSunAt;
 uniform vec2 uLight;
 float bright(vec3 n) { return (uLight.x + (1.0 - uLight.x) * 1.25 * max(0.0, dot(n, uSunAt))) * uLight.y; }`;
 
+// The ground, roads and walls. Each point's material (scenery.js's
+// MATERIALS, in its colour's alpha: index + 1) as a weight of each, for
+// GROUND_FS; where on the ground, in m from uOrigin.
+const MAT_N = Math.ceil(MATERIALS.length / 4) * 4;
 const MESH_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aCol;
@@ -60,11 +65,14 @@ uniform mat4 uM;
 uniform vec3 uCam;
 uniform float uBase;
 uniform float uLift;
-uniform vec3 uHaze;
 uniform float uFog;
 uniform vec3 uTint;
 uniform float uSat;
-out vec3 vCol;
+uniform highp vec2 uOrigin;
+out vec3 vCol; // lit, out of the haze
+out float vFog; // how far into the haze
+out highp vec2 vW;
+out vec4 vMat[${MAT_N / 4}];
 out vec3 vP; // for SHADED
 ${LIT}
 void main() {
@@ -73,7 +81,11 @@ void main() {
   p.z += uLift * (1.0 + d * 0.004);
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
-  vCol = mix(lit(aCol.rgb), uHaze, 1.0 - exp(-d / uFog));
+  vCol = lit(aCol.rgb);
+  vFog = 1.0 - exp(-d / uFog);
+  vW = aPos.xy - uOrigin;
+  int m = int(aCol.a * 255.0 + 0.5) - 1;
+  for (int i = 0; i < ${MAT_N / 4}; i++) vMat[i] = vec4(equal(ivec4(4 * i) + ivec4(0, 1, 2, 3), ivec4(m)));
 }`;
 
 const TREE_VS = `#version 300 es
@@ -114,6 +126,81 @@ in vec3 vCol;
 out vec4 o;
 ${SHADED}
 void main() { o = vec4(shaded(vCol), 1.0); }`;
+
+// The sky's picture the way d looks, at mip level lod; uSpan: how high it
+// reaches (docs/world3d.md, "The sky").
+const SKY_AT = `uniform sampler2D uSky;
+uniform float uSpan;
+uniform float uSun;
+vec3 skyAt(highp vec3 d, float lod) { return textureLod(uSky, vec2(0.5 + (atan(d.x, d.y) - uSun) / 6.2831853, 1.0 - asin(d.z) / uSpan), lod).rgb; }`;
+
+// The ground in its materials (docs/world3d.md, "Materials"): the colour
+// times the grain of the two it has most of, to GRAIN_FAR m off; each
+// picture twice, shifted by a noise fixed to the ground, so that its tiles
+// are not seen to repeat (Quilez, "Texture repetition", 3). The noise's
+// cells repeat over ORIGIN m, as uOrigin moves. A wet road (darker by the
+// build) shows the sky, the more the flatter one looks along it.
+const GRAIN_FAR = 300, ORIGIN = 512, CELL = 8;
+const f1 = v => v.toFixed(3);
+const GROUND_FS = `#version 300 es
+precision mediump float;
+in vec3 vCol;
+in float vFog;
+in highp vec2 vW;
+in vec4 vMat[${MAT_N / 4}];
+uniform mediump sampler2DArray uMats;
+uniform float uGrain; // 1 with the materials' pictures
+uniform float uWet;
+uniform vec3 uHaze;
+out vec4 o;
+${SHADED}
+${SKY_AT}
+const float SIZE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f1(MATERIALS[i]?.size || 1)).join(', ')});
+const float SHINE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f1(MATERIALS[i]?.shine || 0)).join(', ')});
+highp float hash(highp vec2 c) {
+  highp vec3 p = fract(vec3(mod(c, ${f1(ORIGIN / CELL)}).xyx) * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float noise(highp vec2 x) {
+  highp vec2 i = floor(x);
+  vec2 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+vec3 grain(int m, float k, vec2 dx, vec2 dy) {
+  highp vec2 uv = vW / SIZE[m];
+  float l = k * 8.0, i = floor(l);
+  vec2 ga = dx / SIZE[m], gb = dy / SIZE[m];
+  vec3 a = textureGrad(uMats, vec3(uv + sin(vec2(3.0, 7.0) * i), float(m)), ga, gb).rgb;
+  vec3 b = textureGrad(uMats, vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0)), float(m)), ga, gb).rgb;
+  return mix(a, b, smoothstep(0.2, 0.8, fract(l) - 0.1 * dot(a - b, vec3(1.0)))) * ${f1(255 / 128)};
+}
+void main() {
+  vec2 dx = dFdx(vW), dy = dFdy(vW);
+  float w[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => `vMat[${i >> 2}].${'xyzw'[i & 3]}`).join(', ')});
+  int a = 0, b = 0;
+  float wa = 0.0, wb = 0.0, shine = 0.0;
+  for (int i = 0; i < ${MAT_N}; i++) {
+    shine += w[i] * SHINE[i];
+    if (w[i] > wa) { b = a; wb = wa; a = i; wa = w[i]; } else if (w[i] > wb) { b = i; wb = w[i]; }
+  }
+  vec3 c = vCol;
+  float near = uGrain * (1.0 - smoothstep(${f1(GRAIN_FAR / 2)}, ${f1(GRAIN_FAR)}, length(vP)));
+  if (near > 0.0 && wa > 0.0) {
+    float k = noise(vW / ${f1(CELL)});
+    vec3 g = 1.0 + wa * (grain(a, k, dx, dy) - 1.0);
+    if (wb > 0.0) g += wb * (grain(b, k, dx, dy) - 1.0);
+    c *= mix(vec3(1.0), g, near);
+  }
+  c = shaded(c);
+  if (uWet * shine > 0.0) {
+    highp vec3 v = normalize(vP);
+    vec3 sky = uSpan > 0.0 ? skyAt(vec3(v.xy, -v.z), 4.0) : uHaze;
+    c = mix(c, sky, uWet * shine * (0.04 + 0.5 * pow(1.0 - abs(v.z), 5.0)));
+  }
+  o = vec4(mix(c, uHaze, vFog), 1.0);
+}`;
 
 // A bare tree's crown, in winter, is a haze of twigs that what lies behind
 // shows through: drawn last, over the sky, a little of its colour over what
@@ -246,18 +333,14 @@ uniform float uHorizon;
 uniform vec3 uTop;
 uniform vec3 uLow;
 uniform vec3 uHaze;
-uniform sampler2D uSky;
-uniform float uSpan;
-uniform float uSun;
+${SKY_AT}
 out vec4 o;
 void main() {
   float t = clamp((vY - uHorizon) / max(0.05, 1.0 - uHorizon), 0.0, 1.0);
   vec3 c = mix(uLow, uTop, sqrt(t));
   if (uSpan > 0.0) {
     vec3 d = normalize(vWay);
-    float up = asin(d.z) / uSpan;
-    vec3 p = texture(uSky, vec2(0.5 + (atan(d.x, d.y) - uSun) / 6.2831853, 1.0 - up)).rgb;
-    c = mix(p, c, smoothstep(0.75, 1.0, up));
+    c = mix(skyAt(d, 0.0), c, smoothstep(0.75, 1.0, asin(d.z) / uSpan));
   }
   o = vec4(vY < uHorizon ? uHaze : c, 1.0);
 }`;
@@ -391,6 +474,7 @@ export class World3D {
       for (const k of [...this.parts.keys()]) this.#drop(k);
       for (const b of this.shared) gl.deleteBuffer(b);
       if (this.skyMap) gl.deleteTexture(this.skyMap);
+      if (this.grainMap) gl.deleteTexture(this.grainMap);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     this.parts.clear();
@@ -450,7 +534,7 @@ export class World3D {
     // Shadows where the sun is seen, and not at the lowest detail.
     if (this.detail > 0 && this.L.clouds.grey < 0.5) this.shadows = new Shadows(gl, this.L.sun);
     const seen = fs => (this.shadows ? fs : fs.replace(SHADED, PLAIN));
-    this.mesh = this.#program(MESH_VS, seen(FLAT_FS));
+    this.mesh = this.#program(MESH_VS, seen(GROUND_FS));
     this.tree = this.#program(TREE_VS, seen(TREE_FS));
     this.rider = this.#program(RIDER_VS, seen(FLAT_FS));
     if (this.shadows) this.casts = { mesh: this.#program(MESH_VS, DEPTH_FS), tree: this.#program(TREE_VS, TREE_DEPTH_FS), rider: this.#program(RIDER_VS, DEPTH_FS) };
@@ -469,6 +553,7 @@ export class World3D {
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     this.#sky();
+    this.#grain();
     // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy).
     const bare = new Set(m.bare);
     this.models = {};
@@ -512,13 +597,35 @@ export class World3D {
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, this.skyMap);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D); // for the sky on a wet road, blurred
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.activeTexture(gl.TEXTURE0);
     // As many pixels a degree up as round: it reaches this high (radians).
     this.skySpan = (2 * Math.PI * img.height) / img.width;
     img.close();
+    this.drawn = null;
+  }
+
+  // The materials' pictures (docs/world3d.md, "Materials"), one layer each
+  // on unit 4; all or none.
+  async #grain() {
+    const gl = this.gl;
+    const imgs = await Promise.all(MATERIALS.map(m => fetch(materialPicture(m)).then(r => (r.ok ? r.blob() : null))
+      .then(b => b && createImageBitmap(b)).catch(() => null)));
+    const n = imgs[0]?.width;
+    if (gl.isContextLost() || imgs.some(i => !i || i.width !== n || i.height !== n)) { imgs.forEach(i => i?.close()); return; }
+    this.grainMap = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.grainMap);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(n)) + 1, gl.RGBA8, n, n, imgs.length);
+    imgs.forEach((img, i) => { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, n, n, 1, gl.RGBA, gl.UNSIGNED_BYTE, img); img.close(); });
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    const an = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    gl.activeTexture(gl.TEXTURE0);
     this.drawn = null;
   }
 
@@ -672,6 +779,15 @@ export class World3D {
       gl.uniform1f(u.uSat, L.sat);
       if (u.uShade) this.shadows.tell(u, !plain);
       if (u.uSunAt) { gl.uniform3f(u.uSunAt, ...L.sun); gl.uniform2f(u.uLight, L.amb, L.norm); }
+      if (u.uMats) {
+        gl.uniform1i(u.uMats, 4);
+        gl.uniform1i(u.uSky, 3);
+        gl.uniform1f(u.uGrain, this.grainMap ? 1 : 0);
+        gl.uniform2f(u.uOrigin, Math.floor(c.x / ORIGIN) * ORIGIN, Math.floor(c.y / ORIGIN) * ORIGIN);
+        gl.uniform1f(u.uWet, L.wet);
+        gl.uniform1f(u.uSpan, this.skyMap ? this.skySpan : 0);
+        gl.uniform1f(u.uSun, Math.atan2(L.sun[0], L.sun[1]));
+      }
       if (u.uLeaves) { gl.uniform1i(u.uLeaves, 2); gl.uniform2f(u.uEye, cam.x, cam.y); gl.uniform1f(u.uNear, plain ? 0 : NEAR_AT[this.detail]); }
     };
     // Blocks in sight, from lo to hi m ahead, that lie next to each other are one draw.

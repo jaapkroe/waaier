@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
@@ -774,13 +774,13 @@ test('the surface of the road: stretches of a kind, from the map at each point',
 test('the 3D road looks like its surface: the clinkers of Nijmegen, without lines', need('nijmegen'), () => {
   const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
   // The colours of the triangles of a kind right under a point of the route.
-  const under = (d, kind = 'road') => {
+  const under = (d, kind = 'road', at = [0, 1, 2]) => {
     const p = place(d), out = new Set();
     for (const [, n] of triangles(s, kind)) {
       const [a, b, q] = [0, 1, 2].map(k => [s.pos[s.idx[n + k] * 3], s.pos[s.idx[n + k] * 3 + 1]]);
       const side = (o, e) => (e[0] - o[0]) * (p.y - o[1]) - (e[1] - o[1]) * (p.x - o[0]);
       const [u, v, w] = [side(a, b), side(b, q), side(q, a)];
-      if ((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0)) out.add([0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join());
+      if ((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0)) out.add(at.map(k => s.col[s.idx[n] * 4 + k]).join());
     }
     return out;
   };
@@ -802,6 +802,24 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
   assert.ok(seen > 40, `${seen} points of red-brown clinkers`);
   // The Waalbrug, of asphalt.
   for (const d of [1500, 1900]) assert.ok(under(d).size && !under(d).has(clinker), `asphalt at ${d} m`);
+  // Their materials, beside the colour: setts, and asphalt on the bridge.
+  const mat = name => String(S.MATERIALS.findIndex(m => m.name === name) + 1);
+  for (const [a, b] of stretches) for (let d = a + 15; d < b - 15; d += 20) assert.deepEqual([...under(d, 'road', [3])], [mat('setts')], `setts at ${d} m`);
+  for (const d of [1500, 1900]) assert.deepEqual([...under(d, 'road', [3])], [mat('asphalt')], `asphalt at ${d} m`);
+});
+
+// Every kind of land is of one material, but the water and the sea, of none;
+// and the world draws each material by its picture: a name and a size; where
+// make textures made them, there is one of each.
+test('every kind of land has its material, but water', () => {
+  const lands = S.MATERIALS.flatMap(m => m.lands || []);
+  assert.equal(new Set(lands).size, lands.length, 'none twice');
+  assert.equal(lands.length, 17, 'all 19 but water and sea');
+  for (const m of S.MATERIALS) assert.ok(/^[a-z]+$/.test(m.name) && m.size > 0 && (m.shine ?? 0) <= 1, m.name);
+  assert.ok(S.MATERIALS.length < 255);
+  assert.equal(S.materialPicture(S.MATERIALS[0]), 'textures/grass.webp');
+  if (!existsSync('web/textures')) return console.log('skip  the materials\' pictures: none here (make textures)');
+  assert.deepEqual(readdirSync('web/textures').sort(), S.MATERIALS.map(m => S.materialPicture(m).slice(9)).sort());
 });
 
 test('in a hairpin the road above shows a bank, never its underside', need('alpe'), () => {

@@ -262,8 +262,11 @@ class of land and height, and the map's own trees; none on our road or any
 other, a cut beside it, or in a house. Each kind has its own shape, turned
 and sized at random, with bushes under them. They are kept in groves.
 
-**The kind of land** of each point of the ground goes along beside its
-colour, for the frames a network paints ([the painter](painter.md)).
+**Materials.** Each corner of the ground and the roads has its material
+beside its colour (`MATERIALS`), for its picture ([below](#materials)): the
+ground's by its kind of land, or rock or snow where they lie; a road's by its
+surface and class; verges of gravel, pavements of slabs, footpaths and tracks
+of dirt. Water, houses and walls have none.
 
 **Blocks.** All of it is gathered by blocks (`BLOCK` tiles a side), each in
 four meshes: the road, paths and walls; the lines; the near ground and
@@ -340,6 +343,20 @@ sky (`lightOf`'s top and low), below the horizon is the haze; just over the
 horizon the picture has the haze's colour, into which the land fades far
 off. Until the picture has come, the sky is those colours alone; so it is
 where the skies were not made (they are not in git: `make skies`).
+
+### Materials
+
+Each material has a picture of it seen from above, some metres to a side,
+whose edges meet those of the next ([generated pictures](generate.md)). It
+holds only its detail: each pixel's colour over that of the picture round it.
+The ground's colour is multiplied by the pictures of the two materials a
+point has most of, so the season, the light and the place keep their colour.
+Each picture is laid twice, shifted by a noise fixed to the ground, and the
+two blended, so its tiles are not seen to repeat (`GROUND_FS`); some hundred
+metres off it fades out. In the rain a road shows the sky's picture, blurred,
+the more the flatter one looks along it, as much as its material shines.
+Until the pictures have come, the ground is its colour alone; so it is where
+they were not made (they are not in git: `make textures`).
 
 ### Shadows
 

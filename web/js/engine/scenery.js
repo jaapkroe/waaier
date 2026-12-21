@@ -47,8 +47,33 @@ const GROVE = 400;
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear' };
 
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
-// What kind of land it is, and 1, goes with each corner of the ground, beside
-// its colour: for the frames a network paints (painter/, docs/painter.md).
+// What the ground and the roads are of (docs/world3d.md, "Materials"): of
+// each a picture, size m to a side, that the 3D world lays over their colour
+// (generate/textures.py makes them); lands: the kinds of land of it; shine:
+// how much of the sky it shows when wet, 0 to 1. Each corner of the ground
+// and the roads has its material, and 1, beside its colour; 0: none (water,
+// houses, walls).
+export const MATERIALS = [
+  { name: 'grass', size: 2, lands: [GRASS, PARK, TOWN, ORCHARD, CEMETERY, PITCH] },
+  { name: 'meadow', size: 2, lands: [MEADOW] },
+  { name: 'field', size: 4, lands: [FARM] },
+  { name: 'forest', size: 2, lands: [FOREST] },
+  { name: 'heath', size: 2, lands: [HEATH, SCRUB] },
+  { name: 'sand', size: 2, lands: [SAND] },
+  { name: 'rock', size: 4, lands: [ROCK] },
+  { name: 'snow', size: 4, lands: [SNOW] },
+  { name: 'marsh', size: 2, lands: [WET] },
+  { name: 'soil', size: 2, lands: [VINEYARD] },
+  { name: 'slabs', size: 2, lands: [PAVED], shine: 0.7 },
+  { name: 'asphalt', size: 2, shine: 1 },
+  { name: 'setts', size: 2, shine: 0.7 },
+  { name: 'gravel', size: 2 },
+  { name: 'dirt', size: 2 },
+];
+export const materialPicture = m => `textures/${m.name}.webp`;
+const MAT = Object.fromEntries(MATERIALS.map((m, i) => [m.name, i + 1]));
+const LAND_MAT = new Uint8Array(19);
+MATERIALS.forEach((m, i) => { for (const k of m.lands || []) LAND_MAT[k] = i + 1; });
 // The classes by the names looks.js gives them.
 const CLASS = { grass: GRASS, farm: FARM, meadow: MEADOW, forest: FOREST, heath: HEATH, sand: SAND, rock: ROCK, town: TOWN, wet: WET, orchard: ORCHARD,
   paved: PAVED, park: PARK, scrub: SCRUB, vineyard: VINEYARD };
@@ -225,8 +250,8 @@ export class Ground extends Grid {
 
 class Mesh {
   constructor() { this.p = new Float32Array(3 * 1024); this.c = new Uint8Array(4 * 1024); this.i = new Uint32Array(3 * 1024); this.nv = 0; this.ni = 0; }
-  // land: the kind of land it is of, and 1; 0: none.
-  v(x, y, z, r, g, b, land = 0) {
+  // mat: its material (MATERIALS), and 1; 0: none.
+  v(x, y, z, r, g, b, mat = 0) {
     if (this.nv * 3 + 3 > this.p.length) {
       const p = new Float32Array(this.p.length * 2); p.set(this.p); this.p = p;
       const c = new Uint8Array(this.c.length * 2); c.set(this.c); this.c = c;
@@ -236,7 +261,7 @@ class Mesh {
     this.c[q] = Math.max(0, Math.min(255, Math.round(r)));
     this.c[q + 1] = Math.max(0, Math.min(255, Math.round(g)));
     this.c[q + 2] = Math.max(0, Math.min(255, Math.round(b)));
-    this.c[q + 3] = land;
+    this.c[q + 3] = mat;
     return this.nv++;
   }
   tri(a, b, c) {
@@ -268,17 +293,21 @@ function classOf([k, surf], S) {
   // Setts, cobbles and clinkers, and a road of gravel: their own colour, no lines.
   if (k !== 'track' && (surf === 'paving_stones' || (loose && k !== 'path' && k !== 'footway'))) {
     const q = classOf([k, null], S);
-    return { ...q, colour: surf === 'paving_stones' ? S.cobble : S.gravel, mid: false, edge: false };
+    return surf === 'paving_stones' ? { ...q, colour: S.cobble, mat: 'setts', mid: false, edge: false } : { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
   }
-  if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mid: 'path', edge: false };
-  if (k === 'pedestrian') return { w: 4, colour: S.road, mid: false, edge: false };
-  if (k === 'track') return { w: 3, colour: surf === 'paving_stones' ? S.cobble : loose ? S.gravel : '#8b8e93', mid: false, edge: false };
-  if (k === 'primary' || k === 'trunk') return { w: 7, colour: S.road, mid: true, edge: true };
-  if (k === 'secondary') return { w: 6.4, colour: S.road, mid: true, edge: true };
-  if (k === 'tertiary') return { w: 5.8, colour: S.road, mid: true, edge: true };
-  if (k === 'residential' || k === 'living_street' || k === 'unclassified') return { w: 5, colour: S.road, mid: false, edge: false };
-  if (k === 'service') return { w: 3.6, colour: S.road, mid: false, edge: false };
-  return { w: hill ? 6.4 : 3.4, colour: hill ? S.road : S.path, mid: true, edge: hill };
+  const A = 'asphalt';
+  if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mat: A, mid: 'path', edge: false };
+  if (k === 'pedestrian') return { w: 4, colour: S.road, mat: 'slabs', mid: false, edge: false };
+  if (k === 'track') {
+    const of = surf === 'paving_stones' ? { colour: S.cobble, mat: 'setts' } : loose ? { colour: S.gravel, mat: 'gravel' } : { colour: '#8b8e93', mat: A };
+    return { w: 3, ...of, mid: false, edge: false };
+  }
+  if (k === 'primary' || k === 'trunk') return { w: 7, colour: S.road, mat: A, mid: true, edge: true };
+  if (k === 'secondary') return { w: 6.4, colour: S.road, mat: A, mid: true, edge: true };
+  if (k === 'tertiary') return { w: 5.8, colour: S.road, mat: A, mid: true, edge: true };
+  if (k === 'residential' || k === 'living_street' || k === 'unclassified') return { w: 5, colour: S.road, mat: A, mid: false, edge: false };
+  if (k === 'service') return { w: 3.6, colour: S.road, mat: A, mid: false, edge: false };
+  return { w: hill ? 6.4 : 3.4, colour: hill ? S.road : S.path, mat: A, mid: true, edge: hill };
 }
 
 // The route's own road: its class from the map at each point, its surface
@@ -289,8 +318,9 @@ function classOf([k, surf], S) {
 const LOOSE = { dirt: '#a8916d', unpaved: '#b29c7a' };
 function roadOf([k], S, kind) {
   const q = classOf([k, null], S);
-  if (kind === 'paving_stones') return { ...q, colour: q.colour === S.path && !S.hill ? S.path : S.cobble, mid: false, edge: false };
-  return kind === 'gravel' || LOOSE[kind] ? { ...q, colour: kind === 'gravel' ? S.gravel : LOOSE[kind], mid: false, edge: false } : q;
+  if (kind === 'paving_stones') return { ...q, colour: q.colour === S.path && !S.hill ? S.path : S.cobble, mat: 'setts', mid: false, edge: false };
+  if (kind === 'gravel') return { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
+  return LOOSE[kind] ? { ...q, colour: LOOSE[kind], mat: 'dirt', mid: false, edge: false } : q;
 }
 
 // The class of the route's own road at each of its points, without the
@@ -322,9 +352,10 @@ export function steady(own) {
 function sideOf([k, surf], S) {
   const hill = S.hill;
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass|sand/.test(surf);
-  if (k === 'footway' || k === 'pedestrian' || k === 'steps' || k === 'sidewalk') return { w: 1.6, colour: '#cbc5b9' };
-  if (k === 'path' || k === 'bridleway') return { w: hill ? 1 : 1.4, colour: hill ? '#aaa684' : loose || !surf ? '#c8b48d' : '#cbc5b9' };
-  if (k === 'track') return { w: 2.6, colour: hill ? '#aaa684' : loose || !surf ? '#bba57f' : '#8b8e93' };
+  if (k === 'footway' || k === 'pedestrian' || k === 'steps' || k === 'sidewalk') return { w: 1.6, colour: '#cbc5b9', mat: 'slabs' };
+  const soft = hill || loose || !surf;
+  if (k === 'path' || k === 'bridleway') return { w: hill ? 1 : 1.4, colour: hill ? '#aaa684' : soft ? '#c8b48d' : '#cbc5b9', mat: soft ? 'dirt' : 'slabs' };
+  if (k === 'track') return { w: 2.6, colour: hill ? '#aaa684' : soft ? '#bba57f' : '#8b8e93', mat: soft ? 'dirt' : 'asphalt' };
   return roadOf([k], S, SURFACES.includes(surf) ? surf : '');
 }
 
@@ -1267,7 +1298,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       acc[i] += (243 - acc[i]) * snow;
     }
     const l = water > 4 ? 1.05 * day.norm : lit(nx, ny, nz);
-    return [acc[0] * l, acc[1] * l, acc[2] * l, (snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land) + 1];
+    return [acc[0] * l, acc[1] * l, acc[2] * l, LAND_MAT[snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land]];
   };
 
   phase('ground');
@@ -1727,7 +1758,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     for (const k of K.kerbs) {
       const [A, B] = [arms[k.i], arms[k.j]], side = J.main && J.main.includes(k.i) !== J.main.includes(k.j);
       const lead = side ? (J.main.includes(k.i) ? B : A) : A.rank >= B.rank ? A : B, yields = !!J.main && !J.main.includes(arms.indexOf(lead));
-      Object.assign(k, { shape: shape(k.ring), box: boxOf(k.ring, 0), rank: lead.rank, ours: !!lead.ours, colour: lead.q.colour, yields });
+      Object.assign(k, { shape: shape(k.ring), box: boxOf(k.ring, 0), rank: lead.rank, ours: !!lead.ours, colour: lead.q.colour, mat: lead.q.mat, yields });
     }
     // A way that gives way here lies under the others of its class.
     if (J.main) arms.forEach((a, i) => { if (a.way && !J.main.includes(i)) a.way.yields = true; });
@@ -1782,7 +1813,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   // on either side of a zebra, where it comes onto a road drawn before, and
   // where a junction's mouth begins or ends.
   const keep = [0];
-  const same = (p, q) => p.q.w === q.q.w && p.q.colour === q.q.colour && p.q.edge === q.q.edge && p.q.mid === q.q.mid;
+  const same = (p, q) => p.q.w === q.q.w && p.q.colour === q.q.colour && p.q.mat === q.q.mat && p.q.edge === q.q.edge && p.q.mid === q.q.mid;
   const stray = (a, c, p) => {
     const t = (p.d - a.d) / (c.d - a.d), dx = c.x - a.x, dy = c.y - a.y, l = Math.hypot(dx, dy) || 1;
     return Math.max(Math.abs(((p.x - a.x) * dy - (p.y - a.y) * dx) / l), Math.abs(a.z + (c.z - a.z) * t - p.z), Math.abs(wrap(c.dir - p.dir)) * 4);
@@ -1851,19 +1882,19 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), under = onRoad[keep[n]] && onRoad[keep[n + 1]];
     const m = meshOf(b, 'road'), mk = meshOf(b, 'mark'), dz = under ? -0.05 : 0;
     const side = (p, off, up = dz) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, p.z + up];
-    const strip = (mesh, a0, a1, b0, b1, c) => {
+    const strip = (mesh, a0, a1, b0, b1, c, mat = 0) => {
       const pa = side(A, a0), pb = side(A, a1), qb = side(B, b1), qa = side(B, b0);
-      const v = [pa, pb, qb, qa].map(([x, y, z]) => { grow(b, x, y, z); return mesh.v(x, y, z, c[0], c[1], c[2]); });
+      const v = [pa, pb, qb, qa].map(([x, y, z]) => { grow(b, x, y, z); return mesh.v(x, y, z, c[0], c[1], c[2], mat); });
       mesh.quad(v[0], v[1], v[2], v[3]);
     };
     const wa = A.q.w / 2, wb = B.q.w / 2;
-    if (under) { strip(m, -wa, wa, -wb, wb, tone(B.q.colour)); continue; }
+    if (under) { strip(m, -wa, wa, -wb, wb, tone(B.q.colour), MAT[B.q.mat]); continue; }
     // Where another road leaves ours, a junction's mouth: no verge, bank,
     // edge line or rail on that side; where ours gives way, no lines.
     const open = e => mouth[e > 0 ? 1 : 0][keep[n]] || mouth[e > 0 ? 1 : 0][keep[n + 1]], lines = !bare[keep[n]] && !bare[keep[n + 1]];
-    if (!open(-1)) strip(m, -wa - 0.45, -wa, -wb - 0.45, -wb, verge);
-    if (!open(1)) strip(m, wa, wa + 0.45, wb, wb + 0.45, verge);
-    strip(m, -wa, wa, -wb, wb, tone(B.q.colour));
+    if (!open(-1)) strip(m, -wa - 0.45, -wa, -wb - 0.45, -wb, verge, MAT.gravel);
+    if (!open(1)) strip(m, wa, wa + 0.45, wb, wb + 0.45, verge, MAT.gravel);
+    strip(m, -wa, wa, -wb, wb, tone(B.q.colour), MAT[B.q.mat]);
     // The banks, where there is more than a hand of them to see.
     for (const e of [-1, 1]) {
       const p = bankOf(keep[n], e), q = bankOf(keep[n + 1], e);
@@ -2086,16 +2117,16 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     return G.at(x, y);
   };
   const colours = new Map(), allKerbs = knots.flatMap(J => J.K.kerbs);
-  // A layer of a colour; of a class (rank), the roads that give way somewhere under those that do not.
-  const layer = (key, c, rank, yields, s) => {
-    const L = colours.get(key) || colours.set(key, { c, rank, yields, shapes: [] }).get(key);
+  // A layer of a colour and material; of a class (rank), the roads that give way somewhere under those that do not.
+  const layer = (key, c, mat, rank, yields, s) => {
+    const L = colours.get(key) || colours.set(key, { c, mat: MAT[mat] || 0, rank, yields, shapes: [] }).get(key);
     L.rank = Math.max(L.rank, rank);
     L.shapes.push(s);
   };
-  for (const w of ways) if (!w.gone) layer((w.yields ? '~' : '') + w.r.q.colour, w.c, w.rank, !!w.yields, w.band);
+  for (const w of ways) if (!w.gone) layer((w.yields ? '~' : '') + w.r.q.colour + w.r.q.mat, w.c, w.r.q.mat, w.rank, !!w.yields, w.band);
   for (const k of allKerbs) {
     const c = k.ours ? tone(k.colour) : rained(hex(k.colour).map(v => v * sun));
-    layer((k.ours ? '*' : '') + (k.yields ? '~' : '') + k.colour, c, k.rank, k.yields, k.shape);
+    layer((k.ours ? '*' : '') + (k.yields ? '~' : '') + k.colour + k.mat, c, k.mat, k.rank, k.yields, k.shape);
   }
   const layers = [...colours.values()].sort((a, b) => b.rank - a.rank || a.yields - b.yields);
   const lattice = { x0: near.x0 + near.cell / 2, y0: near.y1 - near.cell / 2, size: TILE * near.cell };
@@ -2103,8 +2134,8 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     let cx = 0, cy = 0;
     for (const [x, y] of pts) { cx += x / pts.length; cy += y / pts.length; }
     if (!mine(cx, cy)) return;
-    const c = layers[l].c, b = blockAt(cx, cy), m = meshOf(b, 'road');
-    const v = pts.map(([x, y]) => { const z = zAt(x, y); grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2]); });
+    const { c, mat } = layers[l], b = blockAt(cx, cy), m = meshOf(b, 'road');
+    const v = pts.map(([x, y]) => { const z = zAt(x, y); grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2], mat); });
     for (let k = 0; k < tris.length; k += 3) m.tri(v[tris[k]], v[tris[k + 2]], v[tris[k + 1]]);
   });
   // A mark, a quad [[x, y] × 4], within LINES m of ours; zf its height.

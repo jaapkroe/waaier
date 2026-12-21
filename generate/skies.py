@@ -99,7 +99,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     for name in names:
         for seed in map(int, args.seeds.split(",")) if args.seeds else [SKIES[name]]:
-            pic = m.make(words(name), WIDE, HIGH, seed, wrap=True)
+            pic = m.make(words(name), WIDE, HIGH, seed, wrap="round")
             to = f"{args.out}/{name}" + (f"-{seed}" if args.seeds else "")
             if args.raw:
                 pic.save(to + "-raw.png")
