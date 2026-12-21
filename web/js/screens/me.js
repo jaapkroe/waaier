@@ -7,6 +7,7 @@ import { myFtp, myMaxHr } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js';
 import { ask } from '../words.js';
+import { withWay } from './coach.js';
 import { appSheet, helpSheet, testflight } from './help.js';
 import { soloPlan } from './lobby.js';
 import { viewField } from './picture.js';
@@ -157,10 +158,10 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         age, maxhr,
         h('h3', {}, T('Op de fiets', 'On the bike')),
         steep,
-        toggle(T('Gelijke inzet als je alleen rijdt', 'Equal effort when you ride alone'),
-          T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: je gewicht telt, zoals buiten.',
-            'On: your speed depends on how hard you ride for what you can. Off: your weight counts, as outside.'),
-          alone.plan.even, v => { store.set('solo', { ...alone, plan: { ...alone.plan, even: v } }); draw(); }, ask('even')),
+        toggle(T('FTP %-niveau als je alleen rijdt', 'FTP % level when you ride alone'),
+          T('Aan: je snelheid volgt hoe hard je rijdt voor je eigen FTP. Uit: je gewicht telt, zoals buiten.',
+            'On: your speed follows how hard you ride for your own FTP. Off: your weight counts, as outside.'),
+          alone.plan.even, v => { store.set('solo', { ...alone, plan: withWay(alone.plan, v ? 'even' : 'off') }); draw(); }, ask('even')),
         btn(T('Verder', 'Continue'), () => {
           if (!me.name) {
             name.focus();

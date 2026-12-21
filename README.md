@@ -61,8 +61,11 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **Drafting**: up to 49% less wind in the line, and your speed only from
   your watts. Ride as hard as the wheel needs and you stay in it, less and
   you drop back; ride harder and you come past, ride easier at the front and
-  you hand it over. *Keep together*, if chosen before the start, holds a group
-  within a few metres: who rides harder pulls the others along.
+  you hand it over. Before the start, one of three ways to ride together:
+  on the *FTP % level* (80% of your FTP as fast as 80% of anyone's), *keep
+  together* (within a few metres: who rides harder pulls the others along)
+  or *each on their own*, as outside. Alone, up to eight computer riders
+  come along, like you or at a pace you set in W/kg or watts.
 - **A wide view**: a tap on the picture takes the camera back and up, over
   the rest of your group and who comes up behind you; a second tap, back.
   It stays on for later rides until you tap again. Not over street photos.

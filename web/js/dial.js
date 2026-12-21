@@ -7,9 +7,10 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 // free: this number may also be 0, for none; it then starts from `free`.
 // next(v, dir): the next one, when that is not simply v + step. text(v) is
 // what the typing starts with, mask(text) tidies it on the way, read(text)
-// makes it a number. named: the label shows inside.
+// makes it a number; inputmode: 'decimal' for a keyboard with a comma.
+// named: the label shows inside.
 export function dial({ label, get, set, lo, hi, step = 1, px = 8, free = 0, named = true, show, next, text = v => String(Math.round(v)), mask,
-  read = s => parseFloat(s.replace(',', '.')) }) {
+  read = s => parseFloat(s.replace(',', '.')), inputmode = 'numeric' }) {
   const el = h('div', { class: 'dial', role: 'group', 'aria-label': label });
   // What − and + passed, so that the other one goes back the same way.
   let trail = [];
@@ -73,7 +74,7 @@ export function dial({ label, get, set, lo, hi, step = 1, px = 8, free = 0, name
   num.addEventListener('click', () => {
     if (dragged) { dragged = false; return; }
     const was = get() ? text(get()) : '';
-    const input = h('input', { value: was, inputmode: 'numeric', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': label, placeholder: free ? T('vrij', 'any') : '' });
+    const input = h('input', { value: was, inputmode, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': label, placeholder: free ? T('vrij', 'any') : '' });
     const box = h('label', { class: 'num' }, named && h('small', {}, label), input);
     let open = true;
     const close = keep => {

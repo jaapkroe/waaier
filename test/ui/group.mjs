@@ -337,7 +337,7 @@ try {
       }
     }
   };
-  // Equal effort and equal legs ride beside each other, in the wind; Bram
+  // On the FTP % level, equal legs ride beside each other, in the wind; Bram
   // eases, and sits in a wheel.
   await agreeing(6000);
   await legs(c.page, Math.round(310 * 0.6));
@@ -417,7 +417,7 @@ try {
   await demo(c.page);
   console.log('ok  a reload in the ride: back on the road as fast as before it');
 
-  // A race to a line: the coach sets a finish, which turns equal effort off
+  // A race to a line: the coach sets a finish, which turns the FTP % level off
   // and is told to the others. Who is in stops and saves; the result there
   // grows as the others come in, through the room.
   await s.page.getByRole('button', { name: 'Stop', exact: true }).click();

@@ -42,7 +42,7 @@ try {
   await a.page.getByPlaceholder('Je naam').fill('Jaap');
   // The first time only: how one rides now, in plain words, gives a guess of
   // the FTP that follows the weight; or one's own FTP. The age guesses the
-  // heart; equal effort alone is off.
+  // heart; the FTP % level alone is off.
   const said = () => a.page.locator('dialog p.hint[aria-live]').innerText();
   const mine = () => a.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')));
   assert.match(await said(), / 175 W/, '2.4 W/kg of 75 kg, to 25 W');
@@ -71,18 +71,18 @@ try {
   // Under the weight, the weight: it stays here.
   const kg = a.page.locator('.field', { has: a.page.getByRole('button', { name: /^Gewicht \d/ }) });
   assert.equal(await kg.locator('small').first().innerText(), 'Blijft op je toestel: een groep hoort hem niet.');
-  assert.equal(await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false');
+  assert.equal(await a.page.getByRole('switch', { name: /^FTP %-niveau/ }).getAttribute('aria-checked'), 'false');
   // A word explained where it stands, with a ?: the FTP; from there all the
   // words, each to tap, and not the list again from one of them.
-  await a.page.getByRole('button', { name: 'Uitleg: FTP' }).click();
+  await a.page.getByRole('button', { name: 'Uitleg: FTP', exact: true }).click();
   await a.page.getByRole('dialog', { name: 'FTP', exact: true }).getByText(/een uur lang volhoudt/).waitFor();
   await a.page.getByRole('button', { name: 'Meer woorden' }).click();
-  await a.page.getByRole('dialog', { name: 'Wat betekent wat?' }).getByRole('button', { name: /^Gelijke inzet/ }).click();
-  const explained = a.page.getByRole('dialog', { name: 'Gelijke inzet' });
+  await a.page.getByRole('dialog', { name: 'Wat betekent wat?' }).getByRole('button', { name: /^FTP %-niveau/ }).click();
+  const explained = a.page.getByRole('dialog', { name: 'FTP %-niveau' });
   await explained.getByText(/alleen als ieders FTP klopt/).waitFor();
   assert.equal(await explained.getByRole('button', { name: 'Meer woorden' }).count(), 0);
   for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape');
-  await a.page.getByRole('switch', { name: /^Gelijke inzet/ }).waitFor();
+  await a.page.getByRole('switch', { name: /^FTP %-niveau/ }).waitFor();
   assert.equal(await a.page.locator('dialog[open]').count(), 1, 'back on the first questions');
   // No street photos asked for here: they are a choice of the picture, with the route.
   assert.equal(await a.page.getByRole('switch', { name: /^Straatfoto’s/ }).count(), 0);
@@ -769,9 +769,12 @@ try {
     return s.ride.band === 0 && bot.band === 0 && bot.d - s.ride.d > 6 && s.ride.v > 1; }`), 20000);
   console.log('ok  kept together with company: who stops pedalling is let go, by the company too');
 
-  // A race alone, against company of a fixed level: a finish turns equal
-  // effort off; on the bike the place, the gaps and the line, and who leads
-  // is told so; after it the result, the time against the record, badges.
+  // A race alone, against company of a fixed level: the group's choices in
+  // a sheet of their own, two riders like you at first, the three ways one
+  // at a time; a finish turns the FTP % level off; their pace by − and +,
+  // typed in watts or on the slider; on the bike the place, the gaps and
+  // the line, and who leads is told so; after it the result, the time
+  // against the record, badges.
   const q = await rider(b, 'Racer', { ftp: 250, kg: 70 }, { set: { world3d: false } });
   all.push(q);
   const tap = (name, o = {}) => q.page.getByRole('button', { name, exact: true, ...o }).click();
@@ -779,18 +782,42 @@ try {
   await legs(q.page, 300);
   await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
   const sheet = q.page.getByRole('dialog', { name: 'Alleen rijden' });
-  const even = sheet.getByRole('switch', { name: /^Gelijke inzet/ });
-  await even.click();
-  assert.equal(await even.getAttribute('aria-checked'), 'true');
+  const groupRow = sheet.getByRole('button', { name: /Hoe jullie samen rijden/ });
+  assert.match(await groupRow.innerText(), /^Ieder voor zich · 2 rijmaatjes, zoals jij/, 'two riders like you, at first');
+  const solo = () => q.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan);
+  await groupRow.click();
+  const group = q.page.getByRole('dialog', { name: 'De groep' });
+  const way = name => group.getByRole('radio', { name: new RegExp(`^${name}`) });
+  const on = async name => (await way(name).getAttribute('aria-checked')) === 'true';
+  await way('Bij elkaar blijven').click();
+  assert.deepEqual([await on('FTP %-niveau'), await on('Bij elkaar blijven'), await on('Ieder voor zich')], [false, true, false]);
+  await way('FTP %-niveau').click();
+  assert.deepEqual([await on('FTP %-niveau'), await on('Bij elkaar blijven'), await on('Ieder voor zich')], [true, false, false]);
+  assert.deepEqual(await solo().then(p => [p.even, p.together]), [true, false], 'one way at a time');
+  for (let i = 0; i < 9; i++) await tap('Rijmaatjes: meer');
+  assert.equal(await group.getByRole('group', { name: 'Rijmaatjes' }).innerText(), '8', 'eight at most');
+  for (let i = 0; i < 6; i++) await tap('Rijmaatjes: minder');
+  await way('Een eigen tempo').click();
+  const pace = group.getByRole('group', { name: 'Tempo van de rijmaatjes' });
+  assert.match(await pace.innerText(), /^2,7 W\/kg\s+189 W$/, 'from 75% of my FTP');
+  // Typed in watts, it is W/kg of my weight.
+  await pace.getByRole('button', { name: /^Tempo van de rijmaatjes 2,7/ }).click();
+  await pace.getByRole('textbox').fill('210');
+  await pace.getByRole('textbox').press('Enter');
+  assert.match(await pace.innerText(), /^3,0 W\/kg\s+210 W$/);
+  assert.equal(await solo().then(p => p.pace), 3);
+  const slider = group.getByRole('slider', { name: 'Tempo van de rijmaatjes' });
+  await slider.fill('2.2');
+  assert.match(await pace.innerText(), /^2,2 W\/kg\s+154 W$/, 'the slider moves the number');
+  await tap('Tempo van de rijmaatjes: minder');
+  await tap('Tempo van de rijmaatjes: minder');
+  assert.equal(await slider.inputValue(), '2', 'and the number the slider');
+  await q.page.keyboard.press('Escape');
   await tap('Finish: meer');
   await sheet.getByText(/^Een wedstrijd van [\d,]+ km: wie is het eerst binnen\?$/).waitFor();
   assert.equal(await sheet.getByRole('group', { name: 'Finish' }).innerText(), '1 ronde');
-  assert.equal(await even.getAttribute('aria-checked'), 'false', 'a race rides on real watts');
-  await tap('Tempo van de rijmaatjes: meer');
-  await tap('Tempo van de rijmaatjes: meer');
-  assert.match(await sheet.getByRole('group', { name: 'Tempo van de rijmaatjes' }).innerText(), /^W\/kg\s+2,0$/);
-  assert.deepEqual(await q.page.evaluate(() => { const p = JSON.parse(localStorage.getItem('waaier.solo')).plan; return [p.finish, p.pace, p.bots, p.even]; }),
-    [{ laps: 1 }, 2, 2, false]);
+  assert.match(await groupRow.innerText(), /^Ieder voor zich · 2 rijmaatjes, 2,0 W\/kg/, 'a race rides on real watts');
+  assert.deepEqual(await solo().then(p => [p.finish, p.pace, p.bots, p.even, p.together]), [{ laps: 1 }, 2, 2, false, false]);
   // A short line, for the check, and a record to beat on it.
   await q.page.keyboard.press('Escape');
   await q.page.evaluate(() => {

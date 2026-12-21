@@ -97,10 +97,10 @@ function where(app) {
       : T('Deze server bewaart niets van je ritten, ook niet van een groepsrit.', 'This server keeps nothing of your rides, not of a group ride either.'),
     T('Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. '
       + 'Je gewicht en leeftijd niet. Een geschatte FTP is afgerond op 25 W, en een geschatte maximale hartslag krijgt de groep niet: ze komen uit je gewicht en je leeftijd. '
-      + 'Maar in een rit op echte watts (een wedstrijd, of gelijke inzet uit) is je gewicht terug te rekenen uit je vermogen en je snelheid.',
+      + 'Maar in een rit op echte watts (een wedstrijd, of niet op FTP %-niveau) is je gewicht terug te rekenen uit je vermogen en je snelheid.',
     'Your group sees your name, FTP, maximum and threshold heart rate, and on the way your power, cadence, heart rate and where you ride. '
       + 'Not your weight and age. An estimated FTP is rounded to 25 W, and the group does not get an estimated maximum heart rate: they come from your weight and your age. '
-      + 'But in a ride on real watts (a race, or equal effort off) your weight can be worked out from your power and your speed.'),
+      + 'But in a ride on real watts (a race, or not on the FTP % level) your weight can be worked out from your power and your speed.'),
     T('Na een rit in een groep krijgt de groep je rit in een paar getallen: tijd, afstand, gemiddeld en genormaliseerd vermogen, hartslag, '
       + 'de tijd op je doel en in elke zone. Tot de volgende rit begint, en zonder je spoor. Verwijder je de rit bij het stoppen, dan niet.',
     'After a ride in a group, the group gets your ride in a few numbers: time, distance, average and normalized power, heart rate, '

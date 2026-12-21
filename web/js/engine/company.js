@@ -72,8 +72,10 @@ export function likeYou({ avg, secs }, effort, cf) {
   return { avg, secs };
 }
 
-// The fixed levels to choose from, in W/kg; 0 rides at mine.
-export const PACES = [0, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+// How many may come along at most.
+export const MOST = 8;
+// A fixed level to choose from, in W/kg of my weight; 0 rides at mine.
+export const PACE = { lo: 1.5, hi: 5 };
 
 export class Company {
   // names: one bot each; ftp, kg and even: as my rider, so that at my effort

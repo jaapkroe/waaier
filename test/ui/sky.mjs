@@ -203,8 +203,11 @@ try {
   await k.page.route('**/roads/alpe.json', async r => { await slow; await r.continue(); });
   await k.page.getByRole('button', { name: /^Samen rijden/ }).first().click();
   await k.page.getByText('Route laden…').waitFor();
-  assert.equal(await k.page.getByRole('switch', { name: /^Gelijke inzet/ }).getAttribute('aria-checked'), 'false', 'the kept plan, not another');
-  await k.page.getByRole('switch', { name: /^Bij elkaar blijven/ }).click();
+  await k.page.getByRole('button', { name: /Hoe we samen rijden/ }).click();
+  const ways = k.page.getByRole('dialog', { name: 'De groep' });
+  assert.equal(await ways.getByRole('radio', { name: /^Ieder voor zich/ }).getAttribute('aria-checked'), 'true', 'the kept plan, not another');
+  await ways.getByRole('radio', { name: /^Bij elkaar blijven/ }).click();
+  await k.page.keyboard.press('Escape');
   come();
   await until('plan and road with the group', () => peek(k.page, '(app, net) => net.room.plan.route === "alpe" && net.route?.name === "Alpe d’Huez"'));
   const sent = await peek(k.page, '(app, net) => net.room.plan');

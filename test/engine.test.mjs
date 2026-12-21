@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BIKE_KG, BIKE_LEN, CRR, DRIVE, EVEN, ROLLING, cda, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
-import { Company, LIKE_CF, RIDERS, companyEffort, lastMinute, likeYou, pickRiders } from '../web/js/engine/company.js';
+import { Company, LIKE_CF, MOST, RIDERS, companyEffort, lastMinute, likeYou, pickRiders } from '../web/js/engine/company.js';
 import { BAND, Ride, band } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
@@ -337,6 +337,18 @@ test('the company: a letter each, at random, none with mine', () => {
   assert.ok(new Set(rides.map(r => r.join())).size > 15, 'not the same company every time');
   assert.ok(new Set(rides.flat()).size === RIDERS.length - 1, 'everyone comes along some time');
   assert.equal(pickRiders(2, { mine: '' }).length, 2);
+  assert.ok(pickRiders(MOST, { mine: 'Jaap', random }).length === MOST && RIDERS.length - 1 >= MOST, 'as many as may come along');
+});
+
+// As many as may come along, like me, ride with me as I ride on at the
+// front: from the start ahead of me, after two minutes in a line behind,
+// at most beside me (2 m ahead), the last of eight within 20 m.
+test('eight like me ride with me: in a line behind me, the last within 20 m', () => {
+  for (const seed of [7, 8, 9]) {
+    const back = [];
+    withCompany(MOST, { watts: () => 200, secs: 900, seed, each: (t, { me, company }) => { if (t > 120) back.push(...company.seen().map(o => me.d - o.d)); } });
+    assert.ok(Math.min(...back) > -2 && Math.max(...back) < 20, `seed ${seed}: ${Math.min(...back).toFixed(1)} to ${Math.max(...back).toFixed(1)} m back`);
+  }
 });
 
 test('the company rides the workout as written, or my last minute', () => {
@@ -362,7 +374,7 @@ test('the company rides the workout as written, or my last minute', () => {
 function withCompany(n, { grade = 0, watts, wkg = 0, secs = 300, seed = 7, calm = false, even = false, at = {}, each = () => {} }) {
   const ftp = 265, kg = 72;
   const me = new Ride({ ftp, kg, even, d: 7.7 });
-  const company = new Company(Array.from({ length: n }, (_, i) => 'ABCD'[i]), { ftp, kg, even, wkg, random: calm ? () => 0.5 : seeded(seed) });
+  const company = new Company(RIDERS.slice(0, n), { ftp, kg, even, wkg, random: calm ? () => 0.5 : seeded(seed) });
   Object.assign(me, at.me);
   company.bots.forEach((b, i) => Object.assign(b.ride, at.bots?.[i]));
   const noise = seeded(seed + 1);
@@ -459,13 +471,13 @@ test('company of a fixed level rides its own pace: hang on, or be dropped', () =
   }
 });
 
-test('equal effort: 80% of 160 W and of 320 W ride side by side', () => {
+test('on the FTP % level: 80% of 160 W and of 320 W ride side by side', () => {
   const rs = [new Ride({ ftp: 320, kg: 80, even: true, d: 2 }), new Ride({ ftp: 160, kg: 58, even: true })];
   race(rs, 300, id => (id ? 128 : 256), { grade: 0.04 });
   assert.ok(Math.abs(rs[0].d - rs[1].d) < 5);
 });
 
-test('real watts and kilos: up the Alpe the light climber goes faster; equal effort, as fast', () => {
+test('real watts and kilos: up the Alpe the light climber goes faster; on the FTP % level, as fast', () => {
   for (const even of [false, true]) {
     const rs = [new Ride({ ftp: 261, kg: 58, even, d: 2 }), new Ride({ ftp: 231, kg: 110, even })];
     race(rs, 300, id => 0.95 * rs[id].ftp, { grade: 0.08 });

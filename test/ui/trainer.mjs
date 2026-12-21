@@ -175,8 +175,8 @@ try {
   assert.equal(told.filter(w => w[4] === 51).at(-1)[11], 140, 'the rolling resistance of clinkers, 0.007');
   assert.equal(told.find(w => w[4] === 252)[10], 40, 'at 40%');
   await n.page.locator('.c-surface', { hasText: 'klinkers' }).waitFor({ timeout: 3000 });
-  // Under the time which ride it is, with equal effort on; the route's name with its profile.
-  assert.equal(await n.page.locator('.step span').first().textContent(), 'Vrije rit · gelijke inzet');
+  // Under the time which ride it is, on the FTP % level; the route's name with its profile.
+  assert.equal(await n.page.locator('.step span').first().textContent(), 'Vrije rit · FTP %-niveau');
   assert.equal(await n.page.locator('.c-name').textContent(), await n.page.evaluate(async () => (await import('/js/main.js')).app.session.route.name));
   assert.deepEqual(n.errors, []);
   await n.ctx.close();
@@ -188,7 +188,7 @@ try {
   await kw.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await kw.page.getByRole('button', { name: 'Start', exact: true }).click();
   await kw.page.locator('.course').waitFor();
-  assert.equal(await kw.page.locator('.step span').first().textContent(), 'Tegen de klok · gelijke inzet');
+  assert.equal(await kw.page.locator('.step span').first().textContent(), 'Tegen de klok · FTP %-niveau');
   await peek(kw.page, 'app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: 1500, v: 0 }); }');
   await kw.page.locator('.c-surface', { hasText: 'kasseien' }).waitFor({ timeout: 5000 });
   assert.deepEqual(kw.errors, []);

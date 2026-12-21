@@ -67,8 +67,8 @@ export function raceBoard(x) {
     h('ol', { class: 'places' }, result(x.riders).map((r, i) => placed({ ...r, tag: x.even && r.est && T('FTP geschat', 'FTP estimated') }, r.place,
       !r.place ? T('niet binnen', 'not in') : i ? behindOf(r.behind) : fmt.time(r.secs)))),
     h('p', { class: 'hint' }, x.even
-      ? T('Met gelijke inzet: ieders snelheid volgde de eigen FTP, niet het gewicht. Een te lage FTP rijdt dan sneller.',
-        'With equal effort: everyone’s speed followed their own FTP, not their weight. An FTP set too low then rides faster.')
+      ? T('Op FTP %-niveau: ieders snelheid volgde de eigen FTP, niet het gewicht. Een te lage FTP rijdt dan sneller.',
+        'On the FTP % level: everyone’s speed followed their own FTP, not their weight. An FTP set too low then rides faster.')
         + (est ? T(' Bij wie ‘FTP geschat’ staat, kan het verschil daarin zitten.', ' Where it says ‘FTP estimated’, the difference may lie there.') : '')
       : T('Ieders gewicht telde, zoals buiten.', 'Everyone’s weight counted, as outside.')));
 }

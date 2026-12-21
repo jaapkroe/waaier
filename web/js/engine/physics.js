@@ -20,7 +20,7 @@ export const DRIVE = 0.97;
 export const ROLLING = { paving_stones: 0.007, gravel: 0.0075, dirt: 0.009, unpaved: 0.009, metal: CRR };
 export const crrOf = kind => (Object.hasOwn(ROLLING, kind) ? ROLLING[kind] : CRR);
 
-// Everyone is this rider in a ride of equal effort: 100% of your own FTP
+// Everyone is this rider in a ride on the FTP % level: 100% of your own FTP
 // moves you as fast as 100% of a friend's.
 export const EVEN = { ftp: 240, kg: 75 };
 

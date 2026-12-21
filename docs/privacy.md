@@ -50,8 +50,8 @@ afgerond op 25 W, en krijgt de groep een geschatte maximale hartslag niet
 je doel in een workout, de watts van je trainer op ERG en je zones na de
 rit zeggen niet meer. Wel kan wie meekijkt, in een workout met een plafond
 voor je hartslag op ERG, aan het moment waarop je watts zakken ongeveer je
-geschatte maximum zien. En in een rit op echte watts (een wedstrijd, of met
-gelijke inzet uit) kunnen de anderen je gewicht uitrekenen uit je vermogen
+geschatte maximum zien. En in een rit op echte watts (een wedstrijd, of niet
+op FTP %-niveau) kunnen de anderen je gewicht uitrekenen uit je vermogen
 en je snelheid. Iedereen in de groep
 ziet de route, ook een eigen GPX-bestand; hun ritten bewaren de GPX van een
 ander wel zonder plaatsen en zonder zijn naam, zodat hij met hun rit nergens
@@ -213,7 +213,7 @@ sees your heart rate in beats a minute only). You ride by that rounded FTP yours
 in a workout, your trainer's watts on ERG and your zones after the ride tell
 no more. But in a workout with a ceiling for your heart rate on ERG, who
 watches can see roughly your estimated maximum from the moment your watts
-drop. And in a ride on real watts (a race, or with equal effort off) the
+drop. And in a ride on real watts (a race, or not on the FTP % level) the
 others can work out your weight from your power and your speed. Everyone in the group
 sees the route, a GPX file of your own too; their rides keep another's GPX
 without its places and without its name, so that it goes nowhere with

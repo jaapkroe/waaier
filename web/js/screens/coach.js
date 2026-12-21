@@ -31,8 +31,6 @@ const RIDER = ['nice', 'wait', 'slow', 'stop', 'back'];
 const words = m => (PHRASES[m.k] ? T(...PHRASES[m.k]) : m.text || '');
 // A rider's own level on top of the coach's: +2%, −1%.
 export const ownText = x => (Math.abs(x - 1) < 0.005 ? '±0%' : (x > 1 ? '+' : '−') + Math.round(Math.abs(x - 1) * 100) + '%');
-// "Jaap", "Jaap en Bram", "Jaap, Bram en Eva".
-const names = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + T(' en ', ' and ') + a.at(-1));
 
 // ---------- words ----------
 
@@ -302,23 +300,31 @@ function ceiling(c, at, x) {
 
 // ---------- before and after the ride ----------
 
-// The ride's ways in a few words, for everyone, in the lobby and at the
-// start; equal effort is fair only when everyone's FTP is right.
-export function modeText(plan, riders = []) {
-  return (plan.even ? T('Gelijke inzet: wie op 80% van zijn kunnen rijdt, gaat even hard. ', 'Equal effort: riding at 80% of what you can goes equally fast. ')
-    + fairText(riders, !!plan.finish) + ' ' : T('Je gewicht telt, zoals buiten. ', 'Your weight counts, as outside. '))
-    + (plan.together ? T('We blijven bij elkaar: wie harder rijdt trekt de groep mee, wie achterop raakt wordt meegetrokken.',
-      'We keep together: who rides harder pulls the group along, who falls behind is pulled along.')
-      : T('Blijf in het wiel, anders raak je achter.', 'Stay on the wheel, or you fall behind.'));
-}
+// How a ride goes together, one of three ways, chosen before the start
+// (docs/physics.md, "Together"): on the FTP % level, everyone's speed from
+// their share of their own FTP (the plan's even); kept together by a band,
+// on real watts and kilos (together); or each on their own, as outside.
+export const WAYS = ['even', 'together', 'off'];
+export const wayOf = plan => (plan.together ? 'together' : plan.even ? 'even' : 'off');
+export const withWay = (plan, way) => ({ ...plan, even: way === 'even', together: way === 'together' });
+// A way's name, what it does, and the word that explains it (words.js).
+export const wayText = way => ({
+  even: [T('FTP %-niveau', 'FTP % level'), T('Je snelheid volgt hoe hard je rijdt voor je eigen FTP: op 80% gaat iedereen even hard, sterk of niet.',
+    'Your speed follows how hard you ride for your own FTP: at 80% everyone goes as fast, strong or not.'), 'even'],
+  together: [T('Bij elkaar blijven', 'Keep together'), T('Je gewicht telt, maar niemand raakt verder dan een paar meter van de groep: '
+    + 'wie harder rijdt trekt de groep mee, wie achterop raakt wordt meegetrokken.',
+  'Your weight counts, but nobody gets more than a few metres from the group: who rides harder pulls the group along, who falls behind is pulled along.'),
+  'together'],
+  off: [T('Ieder voor zich', 'Each on their own'), T('Je gewicht telt, zoals buiten: blijf in het wiel, anders raak je achter.',
+    'Your weight counts, as outside: stay on the wheel, or you fall behind.'), 'draft'],
+})[way];
+// A race on the FTP % level: its result marks a guessed FTP.
+export const raceText = () => T('De uitslag zegt wiens FTP geschat is.', 'The result says whose FTP is estimated.');
 
-// race: to a line, whose result says it.
-export function fairText(riders = [], race = false) {
-  const est = riders.filter(r => r.est && !r.watch).map(r => r.name);
-  return (est.length ? T(`Dat is alleen eerlijk als ieders FTP klopt; die van ${names(est)} is geschat.`,
-    `That is only fair when everyone’s FTP is right; ${names(est)}’s is estimated.`)
-    : T('Dat is alleen eerlijk als ieders FTP klopt.', 'That is only fair when everyone’s FTP is right.'))
-    + (race ? T(' De uitslag zegt wiens FTP geschat is.', ' The result says whose FTP is estimated.') : '');
+// The ride's way in a few words, for everyone at the start.
+export function modeText(plan) {
+  const [name, what] = wayText(wayOf(plan));
+  return `${name}. ${what}` + (plan.even && plan.finish ? ' ' + raceText() : '');
 }
 
 // For everyone: who leads, and what the coach can do.

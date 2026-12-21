@@ -141,14 +141,14 @@ fast, they slowly drop back; 0.3 km/h faster come past in 3.5 minutes,
 (ERG, the demo legs, a meter on a plain trainer) nothing answers the wheel,
 and nobody takes turns: two at 300 W ride side by side at 39.6 km/h, as
 alone; twelve at the same watts ride in one bunch, all in the wind. So a
-group's workout on ERG with equal effort rides as one group in the wind.
+group's workout on ERG on the FTP % level rides as one group in the wind.
 
 ## The company
 
-When you ride alone: up to four, picked at random from twelve known riders,
+When you ride alone: up to eight, picked at random from twelve known riders,
 each with a first letter of its own and none with yours. They have your FTP
-and your weight and ride as you do (equal effort or not), each on the slope
-where it is.
+and your weight and ride as you do (on the FTP % level or not), each on the
+slope where it is.
 
 Each rides its own **aim**:
 
@@ -158,9 +158,9 @@ Each rides its own **aim**:
   the wind (CF 0.9 or more; 60% of FTP until you have ridden 10 s so; in the
   first minute the mean of all so far), from 35% to 120% of FTP. The seconds on a
   wheel do not count, so sitting on theirs neither slows nor speeds them;
-- or **a fixed level** you choose, 1.5 to 5 W/kg of your weight (in a
-  workout it rides the step), in watts whatever your FTP: 5 W/kg is 375 W at
-  75 kg, also when your FTP is 150 W.
+- or **a fixed level** you choose, anywhere from 1.5 to 5 W/kg of your
+  weight, or its watts (in a workout it rides the step), in watts whatever
+  your FTP: 5 W/kg is 375 W at 75 kg, also when your FTP is 150 W.
 
 Each has a mood of its own, up to 6% either way, that changes every 25 to
 60 s. Like you, or in a workout, a bot more than 15 m ahead of you rides 2%
@@ -207,18 +207,19 @@ bike without a smart trainer the meter alone is enough to ride.
 
 ## Together
 
-- **Gelijke inzet** (equal effort): every rider counts as one of 75 kg with an
-  FTP of 240 W, so 80% of your FTP goes as fast as 80% of a friend's. Fair
-  only when everyone's FTP is right. Alone it is off unless you switch it on:
-  real watts and kilos, so up the Alpe at 95% of FTP a climber of 58 kg
-  (4.5 W/kg) goes far faster than a beginner of 110 kg (2.1 W/kg). The ride
-  screen says which one you ride.
-- **Bij elkaar blijven** (keep together), a rule of the game: a switch of its
-  own, next to equal effort, alone and in a group, on a route and in a
-  workout, chosen before the start and kept for the whole ride. Off unless
-  chosen, alone too; on at first in a group's workout (the coach can switch
-  it off). The trainer does not feel it. It holds those who pedalled in the
-  last 3 s within
+One of three ways, chosen before the start and kept for the whole ride,
+alone and in a group, on a route and in a workout (the plan's `even` and
+`together`, one of them on or neither):
+
+- **FTP %-niveau** (FTP % level, `even`): every rider counts as one of 75 kg
+  with an FTP of 240 W, so 80% of your FTP goes as fast as 80% of a
+  friend's. Fair only when everyone's FTP is right. A group rides so on a
+  route unless the host chooses another way; alone it is not chosen at
+  first. The ride screen says when you ride on it.
+- **Bij elkaar blijven** (keep together, `together`), a rule of the game, on
+  real watts and kilos: chosen at first in a group's workout (the coach can
+  choose another way). The trainer does not feel it. It holds those who
+  pedalled in the last 3 s within
 
       1 m + (n − 1) · 1.1 m
 
@@ -238,6 +239,9 @@ bike without a smart trainer the meter alone is enough to ride.
   made smaller together. Who stops pedalling is let go, and brought back
   once he pedals again. 520 W and 150 W ride 42.0 km/h together, 5.6 m
   apart; without it, 48.3 and 30.4.
+- **Ieder voor zich** (each on their own, neither): real watts and kilos, as
+  outside, so up the Alpe at 95% of FTP a climber of 58 kg (4.5 W/kg) goes
+  far faster than a beginner of 110 kg (2.1 W/kg). Alone, the way at first.
 
 **Sources.** Olds T. (1998), Eur J Appl Physiol 77:492-497, fitted to Kyle
 C.R. (1979), Ergonomics 22:387-397: roll-downs on the road, some 44% less
@@ -282,9 +286,9 @@ aside, 6% more drag side by side (left out).
 - **A finish**, chosen before the ride: after a number of laps of a loop, at
   the end of a road that is no loop (or back at the start), or after a number
   of kilometres. It lies that far from the start line; the grid is a few
-  metres behind it. A race rides on real watts and kilos unless equal
-  effort is switched on again, and the result then says so, and whose FTP
-  is a guess: with equal effort, an FTP set too low rides faster.
+  metres behind it. A race rides on real watts and kilos unless the FTP %
+  level is chosen again, and the result then says so, and whose FTP is a
+  guess: on the FTP % level, an FTP set too low rides faster.
 - **Times**: of each lap (the first from the start, when you start on the
   line), each climb of 20 m or more over the whole route (as in *The road
   ahead*, below), the sprint (the last 500 m to the line or the end of the
@@ -413,7 +417,7 @@ or it ended before the fourth stair (the best minute is then the warm-up's).
 A skip is the clock set forward by hand in the warm-up or on the stairs (from
 the stairs to the cool-down is the end), not a phone that stalled and catches
 up. Set back to 10 s or less after where a skip began (the undo), or before
-it, that skip is ridden after all; each skip counts on its own. Equal effort changes the speed only, not the watts:
+it, that skip is ridden after all; each skip counts on its own. The FTP % level changes the speed only, not the watts:
 it does not count. An own version keeps its result while its stairs stay as
 they are (10 or more in a row); changed, it says so. Ridden to the last
 stair, the FTP is at least that. Taken, that best minute is kept too, as MAP.

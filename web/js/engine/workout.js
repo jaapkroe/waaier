@@ -55,8 +55,8 @@ export const WORKOUTS = [
     about: ['De dag voor een wedstrijd of tocht: kort, met een paar felle stukjes, zodat je benen wakker zijn maar niet moe.',
       'The day before a race or a big ride: short, with a few sharp efforts, so your legs are awake but not tired.'] },
   { id: 'ramp', name: ['FTP-test (ramp)', 'FTP test (ramp)'], test: true, steps: [{ s: 300, p: 0.45 }, ...stairs(STAIRS), cool()],
-    about: ['Zo meet je je FTP: daarna passen de trainingen en gelijke inzet echt bij jou.',
-      'This measures your FTP: after it, the workouts and equal effort truly fit you.'] },
+    about: ['Zo meet je je FTP: daarna passen de trainingen en het FTP %-niveau echt bij jou.',
+      'This measures your FTP: after it, the workouts and the FTP % level truly fit you.'] },
 ];
 
 function round2(x) { return Math.round(x * 100) / 100; }

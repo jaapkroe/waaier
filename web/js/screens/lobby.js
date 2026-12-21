@@ -2,7 +2,7 @@
 import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { ics, linkOf, nextRide, validClub } from '../engine/club.js';
-import { PACES } from '../engine/company.js';
+import { MOST, PACE } from '../engine/company.js';
 import { finishLine, finishes, roadKey } from '../engine/race.js';
 import { grouped, landOf, partOf } from '../engine/lands.js';
 import { build, pack, parseGpx, unpack, withMapHeights } from '../engine/route.js';
@@ -15,12 +15,13 @@ import { net } from '../net.js';
 import { fetchRoad, roadOf } from '../roads.js';
 import { myFtp, profile } from '../session.js';
 import { me, store } from '../store.js';
+import { dial } from '../dial.js';
 import { JERSEYS, T, btn, choice, fill, fmt, h, icon, lang, note, sheet, stepper, toggle } from '../ui.js';
-import { ask, meaning } from '../words.js';
+import { ask } from '../words.js';
 import { editor } from './editor.js';
 import { routeMap, sketchOf, traceOf } from './map.js';
 import { bars, profileLine } from './graphs.js';
-import { codesSheet, fairText, groupSheet, leadSheet, ownText } from './coach.js';
+import { WAYS, codesSheet, groupSheet, leadSheet, ownText, raceText, wayOf, wayText, withWay } from './coach.js';
 import { profileSheet } from './me.js';
 import { skyRow } from './picture.js';
 import { bakeBar } from '../view/loading.js';
@@ -41,7 +42,6 @@ function planBoard(app, ctx) {
   const w = plan.workout;
   const most = w && watts(myFtp(), top(w), { map: me.map });
   const guess = me.ftp ? '' : T(' (je FTP is geschat)', ' (your FTP is estimated)');
-  const pace = PACES.includes(plan.pace) ? plan.pace : 0;
   const line = train ? 0 : finishLine(plan.finish, road);
   // Where one of ours lies: its country, before its length.
   const ours = app.roads.find(r => r.id === plan.route);
@@ -55,8 +55,9 @@ function planBoard(app, ctx) {
   return [
     can ? choice(T('Wat gaan we doen?', 'What shall we do?'),
       [['ride', T('Route rijden', 'Ride a route')], ['workout', T('Training', 'Workout')]], plan.mode,
-      // Keep together: on at first in a group's workout, off on a route.
-      mode => set({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(suggested()) : undefined, together: mode === 'workout' && !solo }))
+      // A group keeps together at first in a workout, and rides on the FTP % level on a route.
+      mode => set(withWay({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(suggested()) : undefined },
+        solo ? wayOf(plan) : mode === 'workout' ? 'together' : 'even')))
       : h('h2', {}, train ? T('Training', 'Workout') : T('Route rijden', 'Ride a route')),
     train && w && pick(w.name, w.test ? untilDone(w) : T(`${fmt.time(length(w))}, voor jou tot ${most} W`,
       `${fmt.time(length(w))}, up to ${most} W for you`) + guess, bars(w, { small: true }),
@@ -77,7 +78,7 @@ function planBoard(app, ctx) {
         '100% is the real slope, 50% half as steep: 8% then feels like 4%. Your speed always follows the real road.'))),
       stepper(T('Helling', 'Slope'), fmt.pct(me.steep), x => { changeMe({ steep: steeper(me.steep, x) }); ctx.redraw?.(); }, { small: true })),
     // A race: to a line, after laps or kilometres. It rides on real watts
-    // and kilos, unless equal effort is put on again.
+    // and kilos, unless the FTP % level is chosen again.
     can && !train && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Finish', 'Finish')),
       h('small', {}, !line ? T('Geen: je rijdt tot je stopt', 'None: you ride until you stop')
         : solo && !plan.bots ? T(`${kmOf(line)} km tegen de klok: je tijd telt.`, `${kmOf(line)} km against the clock: your time counts.`)
@@ -89,41 +90,71 @@ function planBoard(app, ctx) {
       }, { small: true })),
     !can && !train && line > 0 && h('p', { class: 'hint' }, T(`Een wedstrijd: de finish is na ${finishText(plan.finish, road)}`,
       `A race: the finish is after ${finishText(plan.finish, road)}`) + (plan.finish.km ? '.' : `, ${kmOf(line)} km.`)),
-    // In a group the riders' FTPs are named below (fairText).
-    solo && !train && line > 0 && plan.even && h('p', { class: 'hint' }, T('Met gelijke inzet telt ieders eigen FTP: eerlijk als die klopt. De uitslag zegt wiens FTP geschat is.',
-      'With equal effort everyone’s own FTP counts: fair when it is right. The result says whose FTP is estimated.')),
-    can && (solo || !train) && toggle(T('Gelijke inzet', 'Equal effort'),
-      solo ? T('Aan: je snelheid hangt af van hoe hard je rijdt voor jouw kunnen. Uit: je gewicht telt, zoals buiten.',
-        'On: your speed depends on how hard you ride for what you can. Off: your weight counts, as outside.')
-      : T('Wie op 80% van zijn kunnen rijdt, gaat even hard, sterk of niet. Uit: je gewicht telt, zoals buiten.',
-        'Riding at 80% of what you can goes equally fast, strong or not. Off: your weight counts, as outside.'), plan.even, v => set({ ...plan, even: v }), ask('even')),
-    // A rule of the game, chosen before the start: alone too, with company.
-    can && (!solo || plan.bots > 0) && toggle(T('Bij elkaar blijven', 'Keep together'),
-      T('Niemand raakt verder dan een paar meter van de groep: wie harder rijdt trekt de groep mee, wie achterop raakt wordt meegetrokken.',
-        'Nobody gets more than a few metres from the group: who rides harder pulls the group along, who falls behind is pulled along.'), plan.together,
-      v => set({ ...plan, together: v }), ask('together')),
-    // Who joins sees what the host chose, each with its ? as the host's
-    // switches have; a line each, so the two ? lie apart. Everyone knows
-    // which ride it is, and when equal effort is fair.
-    !can && h('div', {},
-      !train && h('p', { class: 'hint beside' }, h('span', {}, plan.even ? T('We rijden met gelijke inzet. ', 'We ride with equal effort. ') + fairText(ctx.riders, line > 0)
-        : T('Je gewicht telt, zoals buiten.', 'Your weight counts, as outside.')), ask('even')),
-      h('p', { class: 'hint beside' }, plan.together ? [h('span', {}, T('We blijven bij elkaar.', 'We keep together.')), ask('together')]
-        : [h('span', {}, T('Blijf in het wiel, anders raak je achter.', 'Stay on the wheel, or you fall behind.')), ask('draft')])),
-    can && !solo && !train && plan.even && h('p', { class: 'hint' }, fairText(ctx.riders, line > 0)),
-    solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company'), ask('company')),
-      h('small', {}, pace ? T('Een groep in een vast tempo, om bij te blijven', 'A group at a fixed pace, to keep up with')
-        : T('Computerrijders op jouw niveau: een wiel om achter te zitten', 'Computer riders at your level: a wheel to sit behind'))),
-      stepper(T('Rijmaatjes', 'Company'), String(plan.bots || 0), x => set({ ...plan, bots: Math.min(4, Math.max(0, (plan.bots || 0) + x)) }),
-      { small: true })),
-    // Their own pace, or mine: in a workout they ride its steps.
-    solo && !train && plan.bots > 0 && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hun tempo', 'Their pace')),
-      h('small', {}, pace ? T(`${Math.round(pace * me.kg)} W bij jouw gewicht. Ze wachten niet op je.`, `${Math.round(pace * me.kg)} W at your weight. They do not wait.`)
-        : T('Zoals jij: rij je weg, dan jagen ze je na; val je terug, dan wachten ze', 'Like you: ride away and they chase you; drop back and they wait'))),
-      stepper(T('Tempo van de rijmaatjes', 'Pace of the company'), pace ? fmt.num(pace, 1) : T('zoals jij', 'like you'),
-        x => set({ ...plan, pace: PACES[Math.min(PACES.length - 1, Math.max(0, PACES.indexOf(pace) + x))] }),
-        { small: true, name: pace ? 'W/kg' : '', about: pace ? meaning('wkg') : null })),
+    // How we ride together, and alone who comes along: a row, its choices in a sheet.
+    groupRow(ctx, train, line),
   ];
+}
+
+// How we ride together (one of WAYS) and, alone, the company: what was
+// chosen, in a row; for who may choose, a tap opens the choices.
+function groupRow(ctx, train, line) {
+  const { plan, can, solo } = ctx;
+  const [name, what, word] = wayText(wayOf(plan));
+  const n = plan.bots || 0;
+  const company = solo && (!n ? T('geen rijmaatjes', 'no company')
+    : T(n === 1 ? '1 rijmaatje' : `${n} rijmaatjes`, n === 1 ? '1 computer rider' : `${n} computer riders`)
+      + (train ? '' : ', ' + (plan.pace ? `${fmt.num(plan.pace, 1)} W/kg` : T('zoals jij', 'like you'))));
+  const text = h('span', { class: 'grow' }, h('b', {}, [name, company].filter(Boolean).join(' · ')),
+    h('small', {}, !can ? what : solo ? T('Hoe jullie samen rijden, met hoeveel en hoe hard', 'How you ride together, how many and how hard')
+      : T('Hoe we samen rijden', 'How we ride together')));
+  return can ? h('button', { type: 'button', class: 'pick', onclick: () => waySheet(ctx, train, line) }, text, h('em', {}, T('Kies', 'Pick')))
+    : h('div', { class: 'pick' }, text, ask(word));
+}
+
+// The choices of groupRow. Alone the company too: how many, up to MOST, and
+// their pace: mine, or one of their own on a slider, with − and +, or
+// typed in W/kg or in watts (more than 10 is watts). Moving it changes no
+// more than its numbers here, so a finger on it stays on it.
+function waySheet(ctx, train, line) {
+  const { solo } = ctx;
+  let { plan } = ctx;
+  sheet(T('De groep', 'The group'), draw => {
+    const set = (p, again = true) => { plan = p; ctx.set(p); if (again) draw(); };
+    const way = wayOf(plan), n = plan.bots || 0, pace = plan.pace || 0;
+    const label = T('Zo rijden we samen', 'How we ride together');
+    const paceLabel = T('Tempo van de rijmaatjes', 'Pace of the company');
+    const watt = v => `${Math.round(v * me.kg)} W`;
+    // From mine to a pace of their own: 75% of my FTP, in W/kg.
+    const start = () => Math.min(PACE.hi, Math.max(PACE.lo, Math.round(((0.75 * myFtp()) / me.kg) * 10) / 10));
+    const keep = v => {
+      v = Math.round(v * 100) / 100;
+      set({ ...plan, pace: v }, false);
+      slide.value = v;
+      slide.setAttribute('aria-valuetext', `${fmt.num(v, 1)} W/kg, ${watt(v)}`);
+    };
+    const typed = pace > 0 && dial({ label: paceLabel, named: false, lo: PACE.lo, hi: PACE.hi, step: 0.1, px: 6, inputmode: 'decimal',
+      get: () => plan.pace, set: keep, show: v => [`${fmt.num(v, 1)} W/kg`, watt(v)], text: v => fmt.num(v, 1),
+      next: (v, dir) => (dir > 0 ? Math.floor(v * 10 + 1e-6) + 1 : Math.ceil(v * 10 - 1e-6) - 1) / 10,
+      read: t => { const x = parseFloat(t.replace(',', '.')); return x > 10 ? x / me.kg : x; } });
+    const slide = pace > 0 && h('input', { type: 'range', class: 'pace', min: PACE.lo, max: PACE.hi, step: 0.1, value: pace, 'aria-label': paceLabel,
+      'aria-valuetext': `${fmt.num(pace, 1)} W/kg, ${watt(pace)}`, oninput: e => { keep(+e.target.value); typed.update(); } });
+    return [
+      h('div', { class: 'field tall' }, h('b', {}, label, ask(wayText(way)[2])),
+        choice(label, WAYS.map(x => [x, ...wayText(x).slice(0, 2)]), way, x => set(withWay(plan, x))),
+        plan.even && line > 0 && h('p', { class: 'hint' }, raceText())),
+      solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company'), ask('company')),
+        h('small', {}, T('Computerrijders: een wiel om achter te zitten', 'Computer riders: a wheel to sit behind'))),
+      stepper(T('Rijmaatjes', 'Company'), String(n), x => set({ ...plan, bots: Math.min(MOST, Math.max(0, n + x)) }), { small: true })),
+      // Their own pace, or mine; in a workout they ride its steps.
+      solo && !train && n > 0 && h('div', { class: 'field tall' }, h('b', {}, T('Hun tempo', 'Their pace')),
+        choice(T('Hun tempo', 'Their pace'), [['like', T('Zoals jij', 'Like you'), T('Rij je weg, dan jagen ze je na; val je terug, dan wachten ze',
+          'Ride away and they chase you; drop back and they wait')], ['own', T('Een eigen tempo', 'A pace of their own'),
+          T('Ze wachten niet op je: blijf in het wiel, of laat ze gaan', 'They do not wait: stay on the wheel, or let them go')]],
+        pace ? 'own' : 'like', x => set({ ...plan, pace: x === 'own' ? start() : 0 })),
+        typed, slide,
+        pace > 0 && h('p', { class: 'hint' }, T('Tik op het getal om te typen: W/kg, of watt.', 'Tap the number to type: W/kg, or watts.'))),
+    ];
+  });
 }
 
 // The slope by 10%, from 0 to 100%.
@@ -169,11 +200,13 @@ function testInfo(solo) {
       'With heart trouble, ask your doctor first. Stop at once if you feel dizzy, have chest pain or feel unwell.')));
 }
 
-// A ride alone as it was last set up. Equal effort was on there unseen
-// before it could be chosen: off once, as it now starts.
+// A ride alone as it was last set up, in one way (a plan of before may
+// have had two). The FTP % level was on there unseen before it could be
+// chosen: off once, as it now starts.
 export function soloPlan() {
   const last = store.get('solo') || { plan: { ...DEFAULT, even: false, bots: 2 }, road: null, v: 2 };
-  return last.v ? last : { ...last, plan: { ...last.plan, even: false }, v: 2 };
+  const plan = last.v ? last.plan : { ...last.plan, even: false };
+  return { ...last, plan: withWay(plan, wayOf(plan)), v: 2 };
 }
 
 // The 3D world of a route of one's own (a prototype: docs/world3d.md,
@@ -535,7 +568,7 @@ export function lobby(app) {
   let pending = null;
   // The host's plan as kept on the device, until the group has one: shown,
   // changed and sent from there, read anew each time.
-  const kept = () => store.get('plan') || DEFAULT;
+  const kept = () => { const p = store.get('plan') || DEFAULT; return withWay(p, wayOf(p)); };
   const choose = (id, then) => {
     pending = id;
     fetchRoad(id, true).then(p => {
@@ -615,7 +648,7 @@ export function lobby(app) {
           // The last ride, side by side, as each one's phone sent it.
           !riding && r.sums?.length > 0 && btn(T('De groep na de vorige rit', 'The group after the last ride'), () => groupSheet(!!mine?.watch),
             { ic: 'bars', cls: 'wide' }),
-          h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding && !r.follows, riders: r.riders, set, redraw: refresh,
+          h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding && !r.follows, set, redraw: refresh,
             wait: pending && { ...app.roads.find(x => x.id === pending), failed: false },
             setRoad: (id, p) => {
               if (!p || p.lat) { pending = null; set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); return; }

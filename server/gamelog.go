@@ -590,7 +590,7 @@ func (r *room) opts() map[string]any {
 }
 
 // planShort is what the game log keeps of a plan: a ride or a workout,
-// which route and which workout, equal effort, kept together.
+// which route and which workout, the FTP % level, kept together.
 type planShort struct {
 	Mode     string `json:"mode"`
 	Route    any    `json:"route"`

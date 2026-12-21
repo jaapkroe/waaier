@@ -597,12 +597,12 @@ export function rideScreen(app) {
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
   const shares = new Mean();
   // Which session it is: the workout's name, or what kind of ride (to a
-  // finish alone, against the clock). On a road equal effort too, as it
+  // finish alone, against the clock). On a road the FTP % level too, as it
   // changes the speed; the route's name where no profile carries it.
   const which = () => [s.workout ? s.workout.name
     : s.finish > 0 ? (s.solo && !s.company ? T('Tegen de klok', 'Against the clock') : T('Wedstrijd', 'Race'))
       : !s.solo ? T('Groepsrit', 'Group ride') : s.company ? T('Met rijmaatjes', 'With company') : T('Vrije rit', 'Free ride'),
-  s.route && s.ride.even && T('gelijke inzet', 'equal effort'), s.route && !course && s.route.name].filter(Boolean).join(' · ');
+  s.route && s.ride.even && T('FTP %-niveau', 'FTP % level'), s.route && !course && s.route.name].filter(Boolean).join(' · ');
   const secs = x => `${Math.floor(x / 5) * 5} s`;
 
   // What to say about the targets, once one has been missed for a while.
@@ -956,7 +956,7 @@ export function rideScreen(app) {
       // A trainer that only measures follows nothing: you shift yourself.
       else {
         // A group's ride on a road: which ride it is, and when it is fair.
-        const fair = !s.solo && s.route && !s.workout && modeText(s.plan, s.room.riders);
+        const fair = !s.solo && s.route && !s.workout && modeText(s.plan);
         const guessed = s.workout && !me.ftp && T(`Je doelen rekenen met een geschatte FTP van ${myFtp()} W. Weet je hem? Zet hem bij Instellingen, rechtsboven.`,
           `Your targets use an estimated FTP of ${myFtp()} W. Know yours? Set it in Settings, top right.`);
         const follows = !sensors.controls ? (s.workout

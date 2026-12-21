@@ -1,7 +1,7 @@
 // A ride under way, alone or in a room: my rider, the workout's clock, the
 // trainer's orders and the recording.
 import { sensors } from './ble/sensors.js';
-import { Company, WOMEN, companyEffort, likeYou, pickRiders } from './engine/company.js';
+import { Company, MOST, WOMEN, companyEffort, likeYou, pickRiders } from './engine/company.js';
 import { OnTarget, sumOf } from './engine/group.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf } from './engine/physics.js';
@@ -112,7 +112,7 @@ export class Session {
     // A test is watched from the start, the countdown too: who comes in
     // past its first stairs missed them.
     if (this.test) this.watch = new W.RampWatch(this.workout, this.clock, this.now(), { joined: !again });
-    if (solo) this.#addBots(plan.bots || 0);
+    if (solo) this.#addBots(Math.min(MOST, plan.bots || 0));
     else if (!again) forgetSpots();
     this.last = performance.now();
     this.timer = setInterval(() => this.tick(), 50);
@@ -186,8 +186,10 @@ export class Session {
     if (!n) return;
     const names = pickRiders(n, { mine: me.name || '' });
     this.company = new Company(names, { ftp: myFtp(), kg: me.kg, even: this.ride.even, wkg: this.workout ? 0 : this.plan.pace || 0 });
+    // A jersey of another colour than mine, each its own while there are enough.
     const colors = JERSEYS.map((_, k) => k).filter(k => k !== me.color);
-    names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, woman: WOMEN.includes(name), color: colors[i], ftp: myFtp(), maxhr: 185, on: true, bot: true }));
+    names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, woman: WOMEN.includes(name), color: colors[i % colors.length], ftp: myFtp(),
+      maxhr: 185, on: true, bot: true }));
   }
 
   // The others as my rider sees them.
@@ -289,7 +291,7 @@ export class Session {
     });
   }
 
-  // The race for the results: where the line was, equal effort or not, the
+  // The race for the results: where the line was, on the FTP % level or not, the
   // stretches, and each one's times; place and of: mine, and how many rode.
   race() {
     if (!this.finish && !this.segs.length) return null;
