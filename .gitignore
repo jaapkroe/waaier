@@ -8,3 +8,7 @@ ios/Waaier/Info.plist
 build
 # the 3D worlds of our routes, made with make worlds (routes/README.md)
 web/worlds/*.bin
+# their skies, made with make skies (docs/generate.md)
+web/skies/*.webp
+# made by Python (generate/)
+__pycache__

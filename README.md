@@ -184,6 +184,7 @@ speaks FTMS too: only there does it make you feel the road
 
     make dev        # http://localhost:8111
     make worlds     # the 3D worlds of our routes, not in git: some 15 minutes
+    make skies      # their skies, not in git: with a GPU (docs/generate.md)
 
 The iPhone app is built by the `ios` workflow on GitHub, which also sends it
 to TestFlight; on a Mac, `make ios` makes the Xcode project ([how](docs/ios.md)).

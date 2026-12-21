@@ -2,6 +2,9 @@
 // weather) for the whole group, and the picture: 2D, 3D or street view,
 // with a Mapillary token of one's own where the server has none.
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { skyPicture } from '../../web/js/engine/sky.js';
 import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
 
 const stop = await serve();
@@ -130,6 +133,8 @@ try {
   const c = await rider(b, 'Foto', { ftp: 250 }, { before: ctx => ctx.addInitScript(keep),
     set: { view: 'street', solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: false, bots: 0 }, road: null, v: 2 } } });
   all.push(c);
+  const skies = [];
+  c.page.on('response', r => { const p = new URL(r.url()).pathname; if (p.startsWith('/skies/')) skies.push(`${p} ${r.status()}`); });
   const asked = [];
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC', 'base64');
   const points = await c.page.evaluate(async () => {
@@ -176,8 +181,11 @@ try {
   else await until('the 3D world', () => c.page.evaluate(() => { const w = document.querySelector('canvas.world3d'); return !!w && !w.hidden && getComputedStyle(w).visibility === 'visible'; }), 60000);
   if (world('zevenheuvelen')) {
     assert.deepEqual(await c.page.evaluate(() => window.builds.at(-1).lines.map(l => l.kind + (l.end ? ' end' : ''))), ['line end', 'kom', 'kom end', 'sprint'], 'the lines across its road');
+    // It asks for the picture of its sky, of the ride's time of day and weather: there where make skies made them.
+    const sky = await c.page.evaluate(() => window.builds.at(-1).sky), there = existsSync(join('web', skyPicture(sky)));
+    await until('the picture of its sky', async () => skies.includes(`/${skyPicture(sky)} ${there ? 200 : 404}`));
   }
-  console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road');
+  console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road and the picture of its sky');
 
   // A host's kept plan, while its road comes: shown as kept, and a change
   // then goes to the group with the road, and is kept.

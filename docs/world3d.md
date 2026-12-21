@@ -294,6 +294,8 @@ start:
   darker.
 - **In a few numbers set once**: the sky, the haze, how far one sees, the
   colour of the light, which the shaders use.
+- **The sky's picture** of the time of day and the weather
+  ([below](#the-sky)).
 - **Shadows** under a clear sky ([below](#shadows)).
 - **Bare trees** in winter: boughs and a haze of twigs, with twigs to be
   seen near by.
@@ -323,6 +325,21 @@ picture of some sprays of leaves, needles or twigs, which the app draws
 itself at the start. They grow out of the lumps as the rider comes nearer,
 so no tree changes at once. The light on a tree, as on a rider, is worked
 out as it is drawn, by the way each spot of its crown faces.
+
+### The sky
+
+A photo of the sky all the way round, one for each time of day and weather
+(`web/skies/`, `skyPicture` in `engine/sky.js`), made beforehand by a model
+that makes pictures ([generated pictures](generate.md)). It reaches from the
+horizon some 60° up, as many pixels a degree up as round; its middle is where
+its sun is, or the light behind its clouds, and the app turns that towards
+the sun of the ride (`lightOf`). The sky is drawn last, where nothing else
+is: each pixel takes the picture's colour of the way it looks (`rays`, from
+`lens`). Near the top of the picture it goes over into the colours of the
+sky (`lightOf`'s top and low), below the horizon is the haze; just over the
+horizon the picture has the haze's colour, into which the land fades far
+off. Until the picture has come, the sky is those colours alone; so it is
+where the skies were not made (they are not in git: `make skies`).
 
 ### Shadows
 

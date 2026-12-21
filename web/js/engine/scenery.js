@@ -840,6 +840,17 @@ export function lens(cam, w, h, fr = { x: 0, y: 0, w, h }) {
   return { m, F, project, lift, horizon: my + F * Math.tan(cam.pitch) };
 }
 
+// What turns a point of the screen, (x, y, 1) with x and y of −1..1, into
+// the way it looks (x east, y north, z up), from lens's m: a mat3 as WebGL
+// has them. m takes a way to the screen's x, y and w; this undoes that.
+export function rays(m) {
+  const [x, y, w] = [0, 1, 3].map(r => [0, 1, 2].map(c => m[c * 4 + r]));
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const cols = [cross(y, w), cross(w, x), cross(x, y)];
+  const det = x[0] * cols[0][0] + x[1] * cols[0][1] + x[2] * cols[0][2];
+  return Float32Array.from(cols.flat(), v => v / det);
+}
+
 // How far round the camera may look past me on a w × h screen: I stay in
 // the middle half.
 export const room = (w, h) => Math.min(0.3, Math.atan((w * 0.25) / Math.max(h * 0.95, w * 0.5)));

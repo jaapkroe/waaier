@@ -30,6 +30,11 @@ ui: ## the browser checks (npm i --no-save playwright first)
 worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 15 minutes (IDS="alpe ballon" for some)
 	for id in $(IDS); do ROUTES_DATA=$(ROUTES_DATA) node routes/bake.mjs $$id --cache $(ROUTES_DATA)/parts --cache-mb 20000 || exit 1; done
 
+# With a GPU and Python with diffusers (docs/generate.md): PYTHON=~/venv/bin/python for one of its own.
+PYTHON ?= python3
+skies: ## the 3D world's skies in web/skies/, not in git: with a GPU, some 10 minutes (ONLY=day-clear,evening-rain for some)
+	$(PYTHON) generate/skies.py $(if $(ONLY),--only $(ONLY))
+
 views: ## the worlds at fixed spots of every route, against the pictures approved before (test/ui/views.mjs)
 	node test/ui/views.mjs
 

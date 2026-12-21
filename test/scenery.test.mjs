@@ -1167,3 +1167,17 @@ test('a route whose heights lie 40 m under the map: the water moves with the lan
   }
   assert.equal(up, 0);
 });
+
+// The sky's picture is drawn by the way each pixel looks (view/world3d.js).
+test('the way a point of the screen looks is the way to what lens draws there, also with the picture off the middle', () => {
+  const cam = { x: 10, y: -20, z: 105, ground: 100, yaw: 0.7, pitch: -0.12 };
+  for (const fr of [undefined, { x: 100, y: 0, w: 500, h: 300 }]) {
+    const view = S.lens(cam, 600, 400, fr), r = S.rays(view.m);
+    for (const [x, y, z] of [[60, 30, 101], [-40, 80, 130], [10, 200, 90]]) {
+      const [px, py] = view.project(x, y, z), sx = (2 * px) / 600 - 1, sy = 1 - (2 * py) / 400;
+      const way = [0, 1, 2].map(i => r[i] * sx + r[3 + i] * sy + r[6 + i]), to = [x - cam.x, y - cam.y, view.lift(z)];
+      const unit = v => v.map(c => c / Math.hypot(...v));
+      unit(way).forEach((c, i) => assert.ok(Math.abs(c - unit(to)[i]) < 1e-5, `${[x, y, z]}: ${way} towards ${to}`));
+    }
+  }
+});

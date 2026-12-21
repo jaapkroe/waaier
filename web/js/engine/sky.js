@@ -87,6 +87,11 @@ const WEATHER = {
   rain: { grey: 0.9, sky: ['#8796a2', '#b3bec6', '#b1bbc2'], far: 1600, sat: 0.78, amb: 0.84, dim: 0.8 },
 };
 
+// The picture of the sky all the way round of a time of day and weather, as
+// generate/skies.py makes it (docs/world3d.md, "The sky"); as lightOf, by day
+// and clear when it is not one of them.
+export const skyPicture = sky => `skies/${TIMES.includes(sky.time) ? sky.time : 'day'}-${WEATHERS.includes(sky.weather) ? sky.weather : 'clear'}.webp`;
+
 // The light of a sky (skyOf's): colours as [r, g, b] of 0..1.
 // sun: towards the sun (x east, y north, z up); amb and norm: the light of a
 // face is (amb + (1 − amb)·1.25·max(0, n·sun))·norm, so that flat ground is

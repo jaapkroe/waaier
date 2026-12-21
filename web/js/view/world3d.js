@@ -14,8 +14,8 @@
 // colours too, and in a few numbers set once: the sky, the haze, how far
 // one sees, the colour of the light.
 import { country } from '../engine/looks.js';
-import { BACK, EX, Ground, KINDS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, pathAt, placer, room, sight } from '../engine/scenery.js';
-import { lightOf } from '../engine/sky.js';
+import { BACK, EX, Ground, KINDS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, pathAt, placer, rays, room, sight } from '../engine/scenery.js';
+import { lightOf, skyPicture } from '../engine/sky.js';
 import { hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
@@ -227,22 +227,39 @@ void main() {
 }`;
 
 // The sky: one triangle over the whole screen, behind all else, drawn last
-// so only what nothing covers is coloured.
+// so only what nothing covers is coloured. Its colours from the horizon up,
+// and over them its picture all the way round (docs/world3d.md, "The sky"):
+// by the way each pixel looks (uRay: lens's rays), its sun towards the sun
+// (uSun), up to the top of the picture (uSpan: how high that is, 0 without
+// one). Below the horizon the haze.
 const SKY_VS = `#version 300 es
 layout(location = 0) in vec2 aXY;
+uniform mat3 uRay;
 out float vY;
-void main() { gl_Position = vec4(aXY, 1.0, 1.0); vY = aXY.y; }`;
+out vec3 vWay;
+void main() { gl_Position = vec4(aXY, 1.0, 1.0); vY = aXY.y; vWay = uRay * vec3(aXY, 1.0); }`;
 const SKY_FS = `#version 300 es
-precision mediump float;
+precision highp float;
 in float vY;
+in vec3 vWay;
 uniform float uHorizon;
 uniform vec3 uTop;
 uniform vec3 uLow;
 uniform vec3 uHaze;
+uniform sampler2D uSky;
+uniform float uSpan;
+uniform float uSun;
 out vec4 o;
 void main() {
   float t = clamp((vY - uHorizon) / max(0.05, 1.0 - uHorizon), 0.0, 1.0);
-  o = vec4(vY < uHorizon ? uHaze : mix(uLow, uTop, sqrt(t)), 1.0);
+  vec3 c = mix(uLow, uTop, sqrt(t));
+  if (uSpan > 0.0) {
+    vec3 d = normalize(vWay);
+    float up = asin(d.z) / uSpan;
+    vec3 p = texture(uSky, vec2(0.5 + (atan(d.x, d.y) - uSun) / 6.2831853, 1.0 - up)).rgb;
+    c = mix(p, c, smoothstep(0.75, 1.0, up));
+  }
+  o = vec4(vY < uHorizon ? uHaze : c, 1.0);
 }`;
 
 export class World3D {
@@ -373,6 +390,7 @@ export class World3D {
     if (gl && !gl.isContextLost()) {
       for (const k of [...this.parts.keys()]) this.#drop(k);
       for (const b of this.shared) gl.deleteBuffer(b);
+      if (this.skyMap) gl.deleteTexture(this.skyMap);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     this.parts.clear();
@@ -450,6 +468,7 @@ export class World3D {
     this.riderVaos = [false, true].map(woman => vao(riderModel(woman), 3, 3, 2));
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
+    this.#sky();
     // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy).
     const bare = new Set(m.bare);
     this.models = {};
@@ -480,6 +499,27 @@ export class World3D {
     [0, 1, 4].forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, CORNER * 4, i * 16); });
     gl.bindBuffer(gl.ARRAY_BUFFER, inst);
     for (const a of [2, 3]) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, (a - 2) * 16); gl.vertexAttribDivisor(a, 1); }
+  }
+
+  // The picture of the sky, on texture 3 once it has come; till then only
+  // its colours. It is drawn larger, or nearly as it is, so with no mipmaps.
+  async #sky() {
+    const gl = this.gl;
+    const r = await fetch(skyPicture(this.sky)).catch(() => null);
+    const img = r?.ok ? await createImageBitmap(await r.blob()).catch(() => null) : null;
+    if (!img || gl.isContextLost()) return;
+    this.skyMap = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, this.skyMap);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.activeTexture(gl.TEXTURE0);
+    // As many pixels a degree up as round: it reaches this high (radians).
+    this.skySpan = (2 * Math.PI * img.height) / img.width;
+    img.close();
+    this.drawn = null;
   }
 
   // A canvas into the texture bound, for use at every size; its colours times its alpha.
@@ -770,6 +810,10 @@ export class World3D {
     gl.uniform3f(this.skyP.u.uTop, ...L.top);
     gl.uniform3f(this.skyP.u.uLow, ...L.low);
     gl.uniform3f(this.skyP.u.uHaze, ...L.haze);
+    gl.uniformMatrix3fv(this.skyP.u.uRay, false, rays(view.m));
+    gl.uniform1i(this.skyP.u.uSky, 3);
+    gl.uniform1f(this.skyP.u.uSpan, this.skyMap ? this.skySpan : 0);
+    gl.uniform1f(this.skyP.u.uSun, Math.atan2(L.sun[0], L.sun[1]));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
     // The signs, each facing the camera; their edges over what is behind.

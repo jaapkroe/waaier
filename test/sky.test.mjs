@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import * as K from '../web/js/engine/sky.js';
 
 const day = (y, m, d) => new Date(y, m - 1, d, 12);
@@ -141,4 +141,13 @@ test('the drawn road has its start, its finish and its segments as lines', async
   const line = [{ at: 0, kind: 'line', end: true }], lap = ring.total;
   for (const d of [lap - 10, 2 * lap - 10]) assert.ok(fills(d, line) > fills(d) + 20, `chequers at ${Math.round(d)} m`);
   assert.equal(fills(lap / 2, line), fills(lap / 2), 'none half a lap off');
+});
+
+// The 3D world takes the one of its sky; make skies makes them all, or none are here.
+test('a picture of the sky for each time of day and weather, and of no other', () => {
+  assert.equal(K.skyPicture({ season: 'winter', time: 'evening', weather: 'rain' }), 'skies/evening-rain.webp');
+  assert.equal(K.skyPicture({}), 'skies/day-clear.webp', 'as lightOf: by day and clear');
+  const all = K.TIMES.flatMap(t => K.WEATHERS.map(w => `${t}-${w}.webp`)).sort();
+  if (!existsSync('web/skies')) return console.log('skip  the skies: none here (make skies)');
+  assert.deepEqual(readdirSync('web/skies').sort(), all);
 });
