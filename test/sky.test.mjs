@@ -151,3 +151,20 @@ test('a picture of the sky for each time of day and weather, and of no other', (
   if (!existsSync('web/skies')) return console.log('skip  the skies: none here (make skies)');
   assert.deepEqual(readdirSync('web/skies').sort(), all);
 });
+
+// The grade is the last the 3D world does to every colour (generate/grade.mjs fits it): of each time of day and
+// weather one, lightness and colour as GRADE says, and none at all when it says nothing.
+test('a colour grade of each time of day and weather: lightness by a and c, colour by s, u and v', () => {
+  assert.deepEqual(Object.keys(K.GRADE).sort(), K.TIMES.flatMap(t => K.WEATHERS.map(w => `${t}-${w}`)).sort());
+  assert.deepEqual(K.lightOf({}).grade, K.graded(K.GRADE['day-clear']), 'as lightOf: by day and clear');
+  const apply = ({ m, add }, p) => [0, 1, 2].map(i => m[i] * p[0] + m[3 + i] * p[1] + m[6 + i] * p[2] + add[i]);
+  const ych = ([r, g, b]) => { const y = 0.3 * r + 0.59 * g + 0.11 * b; return [y, b - y, r - y]; };
+  const near = (p, q) => p.forEach((v, i) => assert.ok(Math.abs(v - q[i]) < 1e-9, `${p} is not ${q}`));
+  const none = K.graded([1, 0, 1, 0, 0]);
+  for (const p of [[0, 0, 0], [1, 1, 1], [0.8, 0.3, 0.1], [0.1, 0.5, 0.9]]) near(apply(none, p), p);
+  const [a, c, s, u, v] = [1.3, -0.05, 1.2, 0.02, -0.01], g = K.graded([a, c, s, u, v]);
+  for (const p of [[0.5, 0.5, 0.5], [0.8, 0.3, 0.1], [0.1, 0.5, 0.9]]) {
+    const [y, cb, cr] = ych(p);
+    near(ych(apply(g, p)), [a * y + c, s * cb + u, s * cr + v]);
+  }
+});

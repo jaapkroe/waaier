@@ -311,6 +311,11 @@ start:
   colour of the light, which the shaders use.
 - **The sky's picture** of the time of day and the weather
   ([below](#the-sky)).
+- **A colour grade** of the time of day and the weather (`GRADE`), the
+  last that is done to every colour drawn, as a camera does: fitted on
+  photos a model made of the world ([generated](generate.md#the-grade)).
+  An affine one, so that what is laid over what is there with some alpha
+  comes out as if the whole picture were graded after it.
 - **Shadows** under a clear sky ([below](#shadows)).
 - **Bare trees** in winter: boughs and a haze of twigs.
 - **Rain** as streaks over the picture.

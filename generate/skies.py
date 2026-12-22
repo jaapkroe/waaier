@@ -24,8 +24,8 @@ WEATHERS = ["clear", "clouds", "fog", "rain"]
 # alike as may be.
 SKIES = {
     "morning-clear": 1, "morning-clouds": 2, "morning-fog": 1, "morning-rain": 2,
-    "day-clear": 1, "day-clouds": 3, "day-fog": 2, "day-rain": 1,
-    "evening-clear": 2, "evening-clouds": 3, "evening-fog": 1, "evening-rain": 1,
+    "day-clear": 1, "day-clouds": 3, "day-fog": 2, "day-rain": 3,
+    "evening-clear": 2, "evening-clouds": 3, "evening-fog": 1, "evening-rain": 3,
 }
 # How wide and high it is made: all the way round, and the upper half and more.
 WIDE, HIGH = 4096, 1024
@@ -41,7 +41,8 @@ WEATHER = {
     "clear": "A clear blue sky with a few thin wisps of high cloud.",
     "clouds": "A mostly overcast sky of grey and white clouds, with some patches of pale blue between them. The sun hidden behind them.",
     "fog": "Thick fog: a pale grey misty sky without any shape, everything soft and white-grey. The sun not to be seen.",
-    "rain": "A dark grey rainy sky of low heavy clouds, with veils of rain. The sun not to be seen.",
+    "rain": "A rainy sky as a photo shows it: one even sheet of low pale grey cloud, bright, with veils of rain. "
+            "The sun not to be seen.",
 }
 
 

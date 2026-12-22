@@ -84,13 +84,47 @@ const WEATHER = {
   clear: { grey: 0, sky: null, far: Infinity, sat: 1, amb: 0.62, dim: 1 },
   clouds: { grey: 0.75, sky: ['#a9b7c3', '#d4dbe0', '#d2d9dd'], far: 9000, sat: 0.9, amb: 0.8, dim: 0.93 },
   fog: { grey: 0.92, sky: ['#cfd6da', '#e4e8ea', '#e1e5e7'], far: 240, sat: 0.78, amb: 0.86, dim: 0.97 },
-  rain: { grey: 0.9, sky: ['#8796a2', '#b3bec6', '#b1bbc2'], far: 1600, sat: 0.78, amb: 0.84, dim: 0.8 },
+  rain: { grey: 0.9, sky: ['#d2d9df', '#b3bec6', '#b1bbc2'], far: 1600, sat: 0.78, amb: 0.84, dim: 0.8 },
 };
 
+// A sky's time of day and weather, as its picture and its grade are named;
+// as lightOf, by day and clear when it is not one of them.
+const skyName = sky => `${TIMES.includes(sky.time) ? sky.time : 'day'}-${WEATHERS.includes(sky.weather) ? sky.weather : 'clear'}`;
 // The picture of the sky all the way round of a time of day and weather, as
-// generate/skies.py makes it (docs/world3d.md, "The sky"); as lightOf, by day
-// and clear when it is not one of them.
-export const skyPicture = sky => `skies/${TIMES.includes(sky.time) ? sky.time : 'day'}-${WEATHERS.includes(sky.weather) ? sky.weather : 'clear'}.webp`;
+// generate/skies.py makes it (docs/world3d.md, "The sky").
+export const skyPicture = sky => `skies/${skyName(sky)}.webp`;
+
+// The colour grade of each time of day and weather, the last the 3D world
+// does to its picture, as a camera does: what makes its pictures, all
+// together, like the photos a model made of them (generate/grade.mjs;
+// docs/generate.md, "The grade"). [a, c, s, u, v]: the lightness (LUMA)
+// times a plus c, the colour (B − Y, R − Y) times s plus u and v; of N:
+// fitted on N photos.
+export const GRADE = {
+  'day-clear': [1.197, -0.054, 1.029, 0.014, 0], // of 138
+  'day-clouds': [1.391, -0.113, 1.05, -0.006, 0.002], // of 138
+  'day-fog': [0.943, 0.076, 0.938, 0.001, 0.003], // of 69
+  'day-rain': [1.241, 0.055, 1.504, -0.01, -0.005], // of 122
+  'evening-clear': [1.191, -0.077, 1.194, 0.051, -0.023], // of 128
+  'evening-clouds': [1.633, -0.183, 0.985, 0.015, -0.009], // of 130
+  'evening-fog': [1.049, 0.026, 1.116, 0.026, -0.014], // of 104
+  'evening-rain': [1.498, -0.034, 1.405, -0.007, -0.015], // of 100
+  'morning-clear': [1.146, -0.024, 1.137, 0.025, -0.011], // of 139
+  'morning-clouds': [1.523, -0.171, 0.972, 0.008, 0.002], // of 69
+  'morning-fog': [0.907, 0.104, 1.002, 0.012, -0.001], // of 108
+  'morning-rain': [1.115, 0.092, 1.676, 0.017, -0.001], // of 54
+};
+const LUMA = [0.3, 0.59, 0.11];
+// A grade as the shaders take it: out = m·in + add, m a 3 × 3 matrix by
+// columns.
+export function graded([a, c, s, u, v]) {
+  // To (Y, B − Y, R − Y) and back.
+  const T = [LUMA, [-LUMA[0], -LUMA[1], 1 - LUMA[2]], [1 - LUMA[0], -LUMA[1], -LUMA[2]]];
+  const back = [[1, 0, 1], [1, -LUMA[2] / LUMA[1], -LUMA[0] / LUMA[1]], [1, 1, 0]];
+  const k = [a, s, s], o = [c, u, v];
+  const M = back.map(r => [0, 1, 2].map(j => r.reduce((p, t, n) => p + t * k[n] * T[n][j], 0)));
+  return { m: [0, 1, 2].flatMap(j => M.map(r => r[j])), add: back.map(r => r.reduce((p, t, n) => p + t * o[n], 0)) };
+}
 
 // The light of a sky (skyOf's): colours as [r, g, b] of 0..1.
 // sun: towards the sun (x east, y north, z up); amb and norm: the light of a
@@ -98,7 +132,7 @@ export const skyPicture = sky => `skies/${TIMES.includes(sky.time) ? sky.time : 
 // nearly as light at every hour (a low sun lights it less, and what faces
 // the sun more), and the tint makes it warmer or darker.
 // far: m, the most one sees; rain, wet: 0..1; clouds: how many and how
-// grey; snow: the snow line (m).
+// grey; snow: the snow line (m); grade: its GRADE, as graded gives it.
 export function lightOf(sky) {
   const t = TIME[sky.time] || TIME.day, w = WEATHER[sky.weather] || WEATHER.clear;
   // By day the sun stands as high as at noon: 90° less how far the route
@@ -125,7 +159,7 @@ export function lightOf(sky) {
     top, low, haze, sun, amb, norm, tint, sat: w.sat, far: w.far,
     rain: sky.weather === 'rain' ? 1 : 0, wet: sky.weather === 'rain' ? 1 : 0, fog: sky.weather === 'fog' ? 1 : 0,
     clouds: { n: { clear: 8, clouds: 22, fog: 4, rain: 24 }[sky.weather] ?? 8, grey: w.grey, warm: sky.time === 'evening' ? 1 : sky.time === 'morning' ? 0.5 : 0 },
-    snow: snowLine(sky.season, sky.lat),
+    snow: snowLine(sky.season, sky.lat), grade: graded(GRADE[skyName(sky)]),
   };
 }
 

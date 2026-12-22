@@ -9,7 +9,9 @@ made on a computer with a GPU, not in the app, and, like the worlds, they
 are not in git: `make skies`, `make textures` and `make plants` make them
 into `web/skies/`, `web/textures/` and `web/plants/`, and `make image` takes
 what is there. Without them the sky is drawn in plain colours, the ground
-in its colours alone, and the trees are their lumps, with no plants.
+in its colours alone, and the trees are their lumps, with no plants. From
+photos the model made of the world comes its colour grade too, a few
+numbers that are in git ([below](#the-grade)).
 
 ## The model (`generate/model.py`)
 
@@ -17,6 +19,8 @@ FLUX.2 klein 4B of Black Forest Labs (Apache 2.0), through diffusers. It
 turns words into a picture of the size asked, in four steps. Its model of
 the words and its painter are too big for a GPU of 16 GB together: the one
 reads all the words first, then the other paints, each alone on the GPU.
+Beside the painter a whole sky does not fit to be turned into a picture,
+so that is done in tiles that overlap and are blended.
 
 For a picture all the way round (`wrap`), its left and right edges have to
 meet, and for one laid side by side its top and bottom too. So it paints a
@@ -45,7 +49,7 @@ Each takes some half a minute on an RTX 5070 Ti.
     python generate/skies.py --only day-clear --seeds 1,2,3 --out /tmp/skies   # three of each, to choose from
 
 `SKIES` holds the seed of each one chosen, so that the model makes the same
-picture again.
+picture again. A sky in the rain is pale and bright, as photos show one.
 
 ## The materials (`generate/textures.py`)
 
@@ -65,14 +69,32 @@ ten seconds.
 One for each of `SHEETS` in `engine/scenery.js`, from the words `WORDS` has
 for it. Leaves, needles and plants are photographed on white and cut out:
 what is clearly of the subject, of some colour or dark, is kept whole, and
-round it each pixel covers as much as its own colour says, in the colour
-of the subject near it, so that the studio's grey shadows go and nothing
-has a light rim, also further off, smaller. Bark is a photo straight at it, wrapped both ways, evened out as
-the materials are. Each is then brought to its plain colour on the whole,
-its lights and darks kept, so that the world's colours for each kind of
-tree and plant hold. Each takes some five seconds.
+round it each pixel covers as much as its own colour says, in the colour of
+the subject near it, so that the studio's grey shadows go and nothing has a
+light rim, also further off, smaller. Bark is a photo straight at it,
+wrapped both ways, evened out as the materials are. Each is then brought to
+its plain colour on the whole, its lights and darks kept, so that the
+world's colours for each kind of tree and plant hold. Each takes some five
+seconds.
 
     make plants [ONLY=broad,grass] [PYTHON=…]
     python generate/plants.py --only broad --seeds 1,2,3,4 --out /tmp/plants   # to choose from
 
 `WORDS` holds the seed of each one chosen.
+
+## The grade (`generate/grade.mjs`)
+
+Not a picture but five numbers for each time of day and weather, `GRADE` in
+`engine/sky.js`, in git. They are fitted on the photos the painter's
+teacher made of the 3D world (on the branch `neural-frames`): FLUX.2 klein
+painted them over the world's own pictures, of 33 routes in every season,
+time and weather, and each clip keeps the cameras it was taken from. The
+script draws the world as it is now, without a grade, from those cameras,
+and finds for each time of day and weather what makes its pictures, all
+together, like the photos: their lightness by its 10th, 50th and 90th
+percentiles, their colour by its spread and its mean. Not pixel by pixel:
+where the photo has something other than ours (a rider, a tree it thought
+up), such a fit flattens the picture. The photos are kept where they were
+made, not in git; run it again when the world's colours change much.
+
+    node generate/grade.mjs CLIPS
