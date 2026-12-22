@@ -70,6 +70,7 @@ jobs:
           gradle -p android --no-daemon test lintRelease assembleRelease 2>&1 | tee build.log | tail -60 || {
             grep -E '^e: |error:|FAILED|What went wrong' -A3 build.log | head -30 | sed 's/^/::error::/'; exit 1; }
           cp android/app/build/outputs/apk/release/app-release.apk waaier-test.apk
+          grep -h ' Warning: ' android/app/build/reports/lint-results-release.txt | sed 's#.*/android/##' || true
           ls -l waaier-test.apk
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --print-certs waaier-test.apk | head -3

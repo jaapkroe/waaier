@@ -253,7 +253,8 @@ class MainActivity : Activity(), Shell {
         problem = null
     }
 
-    // Before Android 13 back comes here.
+    // Before Android 13 back comes here; from then on to what onCreate registers.
+    @SuppressLint("GestureBackNavigation")
     @Deprecated("Android 12")
     override fun onBackPressed() = back()
 
