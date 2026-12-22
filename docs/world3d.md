@@ -182,7 +182,10 @@ height of the first time (`oneHeight` in `route.js`). Along it:
   lines, the country's low wall or guard rail;
 - on a bridge (where the road runs high over the land for a while, and over
   water somewhere on the way) a deck with parapets and piers; another road of the map on the same bridge on
-  the same deck; over a wide river a steel arch;
+  the same deck; over a wide river a steel arch; where its deck runs through
+  two or more of the map's towers (the parts of a building 20 m or more over
+  it), a suspension bridge: a cable on each side over their tops, hanging
+  down to the deck in each span, with hangers to it and no piers under it;
 - a bank under each edge down to the ground, a wall where another leg of
   the road comes first, also of the same hairpin.
 

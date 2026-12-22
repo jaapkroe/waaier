@@ -213,7 +213,13 @@ const WALLS = { brick: BRICK, plaster: ['#efe8da', '#e6dcc6', '#f2eee4'].map(hex
   stone: ['#b9b3a7', '#a8a196'].map(hex), concrete: ['#c9c6be'].map(hex), glass: ['#7f98a8'].map(hex), metal: ['#9aa3a8', '#b8bfc2'].map(hex) };
 const NAMED = { white: '#f2f0ea', black: '#333333', grey: '#9a9a9a', gray: '#9a9a9a', red: '#a34a3c', brown: '#7a5a3c', yellow: '#e3cf8f',
   beige: '#e3d6b8', green: '#5f7f5a', blue: '#5c6f8a', orange: '#d08a4a' };
-const colourOf = s => { if (!s) return null; const t = String(s).toLowerCase().trim(); if (/^#[0-9a-f]{6}$/.test(t)) return hex(t); return NAMED[t] ? hex(NAMED[t]) : null; };
+// A colour as the map gives it, a hex code or one of NAMED's words; else null.
+export const colourOf = s => {
+  if (!s) return null;
+  const t = String(s).toLowerCase().trim();
+  if (/^#[0-9a-f]{6}$/.test(t)) return hex(t);
+  return NAMED[t] ? hex(NAMED[t]) : null;
+};
 
 // What has no windows, or but a door.
 const BLIND = new Set(['garage', 'garages', 'shed', 'roof', 'carport', 'parking', 'service', 'bunker', 'storage_tank', 'silo', 'transformer_tower',
