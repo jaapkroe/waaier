@@ -157,6 +157,7 @@ try {
   await c.ctx.route(/photos\.test/, route => route.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: photo }));
   await c.ctx.route(/api\.panoramax\.xyz/, route => route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"features": []}' }));
   await c.page.getByRole('button', { name: /^Foto/ }).click();
+  await c.page.getByRole('radio', { name: 'Beeld', exact: true }).click();
   const settings = c.page.getByRole('dialog', { name: 'Instellingen' });
   assert.equal(await settings.getByRole('radio', { name: 'Straatbeeld' }).getAttribute('aria-checked'), 'true');
   await settings.getByText(/Deze server heeft geen Mapillary-token/).waitFor();

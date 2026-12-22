@@ -123,11 +123,16 @@ try {
   assert.ok(has > had - 12 && has > 10, `${has} of ${had} seconds kept`);
   console.log(`ok  reloaded during the ride: back in it, ${has} of ${had} seconds kept`);
 
-  // Afterwards, in the settings: the FTP as one number, the level a plain
-  // choice; picked, the FTP is a guess again, and says so.
+  // Afterwards, in the settings, in tabs, the rider first. The FTP as one
+  // number, the level a plain choice; picked, the FTP is a guess again, and
+  // says so.
   const v = await rider(b, 'Vast', { ftp: 250 });
   all.push(v);
   await v.page.getByRole('button', { name: /^Vast/ }).click();
+  const tab = name => v.page.getByRole('radiogroup', { name: 'Instellingen' }).getByRole('radio', { name, exact: true });
+  assert.deepEqual(await v.page.getByRole('radiogroup', { name: 'Instellingen' }).getByRole('radio').allInnerTexts(), ['Renner', 'Vorm', 'Rijden', 'Beeld']);
+  assert.equal(await tab('Renner').getAttribute('aria-checked'), 'true', 'the rider first');
+  await tab('Vorm').click();
   const dial = v.page.getByRole('button', { name: /^FTP \d/ });
   assert.equal(await dial.innerText(), '250 W');
   assert.equal(await v.page.getByRole('radio', { checked: true, name: /Net begonnen|Af en toe|Getraind|Wedstrijd/ }).count(), 0, 'an FTP of one’s own: no level');
@@ -135,7 +140,7 @@ try {
   await v.page.getByRole('radio', { name: 'Wedstrijd' }).click();
   assert.match(await dial.innerText(), /^300 W\s+geschat$/, '3.9 W/kg of 75 kg, to 25 W');
   assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
-  console.log('ok  the settings afterwards: the FTP one number, the level one plain choice that guesses it again');
+  console.log('ok  the settings afterwards, in tabs: the FTP one number, the level one plain choice that guesses it again');
   // Another language, a tap beside the settings on the home screen, which
   // shows the language it is in: the screen anew, the page is not reloaded,
   // so the demo trainer stays on; kept for the next time. The settings hold
@@ -177,6 +182,7 @@ try {
   assert.equal(await o.page.getByRole('dialog').count(), 0, 'nothing asked as the app opens');
   assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).street), 'off');
   await o.page.getByRole('button', { name: /^Oud/ }).click();
+  await o.page.getByRole('radio', { name: 'Beeld', exact: true }).click();
   const view = name => o.page.getByRole('radio', { name, exact: true });
   const notice = o.page.getByRole('dialog', { name: 'Straatbeeld' });
   assert.equal(await view('3D').getAttribute('aria-checked'), 'true');

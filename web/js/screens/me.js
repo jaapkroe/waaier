@@ -32,6 +32,8 @@ export function profileSheet(app, { first = false, then, riding = false, world =
   // Who knows their FTP, the first time: until it is typed it is the guess
   // still, said so, not their own.
   let own = me.ftp > 0;
+  // The settings in tabs: the rider, their body, the riding and the picture.
+  let tab = 'rider';
   const d = sheet(first ? T('Eerst even over jou', 'First, about you') : T('Instellingen', 'Settings'), (draw, close) => {
     const set = patch => { changeMe(patch); draw(); };
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'),
@@ -173,24 +175,27 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         }, { cls: 'go wide' }),
       ];
     }
-    return [
+    const rider = [
       named,
       h('div', { class: 'field tall' }, h('b', {}, T('Je trui', 'Your jersey')),
         h('div', { class: 'jerseys', role: 'radiogroup', 'aria-label': T('Je trui', 'Your jersey') }, JERSEYS.map((c, i) =>
         h('button', { type: 'button', role: 'radio', 'aria-checked': String(me.color === i),
           'aria-label': T(`Kleur ${i + 1}`, `Colour ${i + 1}`), style: { '--c': c }, onclick: () => set({ color: i }) })))),
-      weight, ftp, level, map,
-      h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr,
-      [
-        h('h3', {}, T('Tijdens het rijden', 'While riding')),
-        follows, steep, gears, beeps,
-        h('h3', {}, T('Beeld', 'View')), bigs, view(true),
-        h('p', { class: 'hint' }, T('Dit alles ook onderweg: met de knop rechtsboven, of tik op je eigen naam.',
-          'All this on the way too: with the button top right, or tap your own name.')),
-      ],
+    ];
+    return [
+      choice(T('Instellingen', 'Settings'), [['rider', T('Renner', 'Rider')], ['body', T('Vorm', 'Fitness')], ['ride', T('Rijden', 'Riding')],
+        ['view', T('Beeld', 'View')]], tab, v => { tab = v; draw(); }),
+      tab === 'rider' && rider,
+      tab === 'body' && [weight, ftp, level, map, h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr],
+      tab === 'ride' && [follows, steep, gears, beeps],
+      tab === 'view' && [bigs, view(true)],
+      (tab === 'ride' || tab === 'view') && h('p', { class: 'hint' }, T('Dit ook onderweg: met de knop rechtsboven, of tik op je eigen naam.',
+        'This on the way too: with the button top right, or tap your own name.')),
     ];
   });
   if (kit) d.addEventListener('close', sensors.watch(() => fill(kit, devices())));
+  // In tabs, as tall as the screen allows: the tabs stay where they are from one to the next.
+  if (!first && !riding) d.classList.add('tabbed');
   return d;
 }
 

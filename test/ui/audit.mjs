@@ -91,7 +91,12 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   if (await page.evaluate(() => [...document.querySelectorAll('.home button')].some(e => e.getBoundingClientRect().bottom > innerHeight + 1))) found.set('below the screen | home', [...(found.get('below the screen | home') || []), size]);
   await tap(/Meedoen/); await see('join'); await page.keyboard.press('Escape');
   await page.context().route('**/api/intervals/**', icu);
-  await tap(/Wilhelmina/); await see('me'); await page.keyboard.press('Escape');
+  // The settings, each of their tabs.
+  await tap(/Wilhelmina/); await see('me');
+  for (const [tab, screen] of [['Vorm', 'me-body'], ['Rijden', 'me-ride'], ['Beeld', 'me-view']]) {
+    await page.getByRole('radio', { name: tab, exact: true }).click(); await see(screen);
+  }
+  await page.keyboard.press('Escape');
   // The help: what the words mean, all of them and one; the trainer, the
   // iPhone app, what goes where.
   await tap('Hulp en uitleg'); await see('help');

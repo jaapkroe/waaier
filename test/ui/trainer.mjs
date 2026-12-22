@@ -403,6 +403,7 @@ try {
     await g.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
     await g.page.reload();
     await g.page.getByRole('button', { name: /^Jaap/ }).click();
+    await g.page.getByRole('radio', { name: 'Beeld', exact: true }).click();
     assert.equal(await g.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
     assert.equal(await g.page.getByRole('radio', { name: 'Normaal' }).getAttribute('aria-checked'), 'true', 'normal detail by default');
     await g.page.getByRole('radio', { name: '2D' }).click();
