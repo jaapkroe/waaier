@@ -80,35 +80,63 @@ jobs:
           name: waaier-test
           path: waaier-test.apk
           retention-days: 14
-      - name: Emulator's speed
-        run: |
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: android-reports
+          path: android/app/build/reports
+          retention-days: 7
+
+  probe:
+    needs: test
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: 36, gpu: swangle_indirect }
+          - { android: 36, gpu: 'swiftshader_indirect -feature -Vulkan' }
+          - { android: 35, gpu: swiftshader_indirect }
+          - { android: 34, gpu: swiftshader_indirect }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v8
+        with:
+          name: waaier-test
+      # The emulator needs the processor's own virtual machines.
+      - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Probe on an emulator
-        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+      - uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
-          api-level: 36
+          api-level: ${{ matrix.android }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
           cores: 4
           ram-size: 4096M
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: node android/probe.mjs waaier-test.apk shots
+      - name: What went wrong
+        if: failure()
+        run: |
+          free -m
+          sudo dmesg | tail -15
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: android-probe
-          path: |
-            shots
-            android/app/build/reports
+          name: android-probe-${{ strategy.job-index }}
+          path: shots
           retention-days: 7
 
   release:
     if: inputs.release || startsWith(github.ref, 'refs/tags/android-v')
-    needs: [worlds, test]
+    needs: [worlds, probe]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:

@@ -269,6 +269,7 @@ class MainActivity : Activity(), Shell {
     // ---------- the page's calls ----------
 
     /** A call {n, op, ...}, answered as {n, value} or {n, error}. */
+    @SuppressLint("RequiresFeature")
     private fun call(m: JSONObject, from: JavaScriptReplyProxy) {
         val n = m.optInt("n")
         val reply: Reply = { value, error ->
@@ -292,6 +293,7 @@ class MainActivity : Activity(), Shell {
         }
     }
 
+    @SuppressLint("RequiresFeature") // there is a page to speak to only where there is a port (open)
     override fun send(event: JSONObject) { page?.postMessage(JSONObject().put("event", event).toString()) }
 
     /**

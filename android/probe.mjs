@@ -19,6 +19,7 @@ async function until(what, fn, ms = 60000) {
   throw new Error('never: ' + what);
 }
 const picture = name => { try { writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26, timeout: 30000 })); } catch (e) { console.log(`no picture ${name}: ${e.message}`); } };
+const t0 = Date.now(), say = text => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(4)} s  ${text}`);
 const inFront = () => /mCurrentFocus.*nl\.yannie\.waaier/.test(quiet('shell', 'dumpsys', 'window'));
 
 // The page of the app, over the inspector's socket.
@@ -31,7 +32,8 @@ async function open() {
     return list.find(p => p.type === 'page' && p.url.startsWith('https://appassets.androidplatform.net/'));
   });
   const ws = new WebSocket(at.webSocketDebuggerUrl), waiting = new Map();
-  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('no inspector')); });
+  say(at.url);
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = e => no(new Error('no inspector: ' + (e.message || e.error?.message || ''))); });
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     waiting.get(m.id)?.(m);
@@ -57,12 +59,13 @@ try {
   // No network at all: riding alone needs none.
   adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable');
   adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', '1800000');
-  console.log(adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`));
+  say(adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`).replace(/\s+/g, ' '));
   await sleep(1500);
   picture('start');
   const page = await open();
-  console.log(await page.run('navigator.userAgent'));
+  say(await page.run('navigator.userAgent'));
   await until('the home screen', () => page.run("!!document.querySelector('.home .trainer')"));
+  say('the home screen');
   picture('home');
 
   // Back closes a sheet, and at home puts the app away as it is.
@@ -77,14 +80,17 @@ try {
   await until('the app again', inFront, 20000);
   if (!await page.run("!!document.querySelector('.home .trainer')")) throw new Error('the page started again');
 
+  say('back closes a sheet, and leaves the app at home');
+
   // The ride.
   await page.run(readFileSync(fileURLToPath(new URL('../app/probe.js', import.meta.url)), 'utf8') + '\n;0');
   const said = await until('a word of the probe', () => page.run("document.getElementById('probe')?.textContent || ''"), 480000);
+  say('the ride');
   picture('ride');
   if (!said.startsWith('probe: ok')) throw new Error(said);
   const bars = /type=statusBars[^\n]*?visible=(true|false)/.exec(quiet('shell', 'dumpsys', 'window', 'displays') + quiet('shell', 'dumpsys', 'window'))?.[1];
   const awake = /KEEP_SCREEN_ON/.test(quiet('shell', 'dumpsys', 'window', 'windows'));
-  console.log(`status bar visible in the ride: ${bars}; screen kept on: ${awake}`);
+  say(`status bar visible in the ride: ${bars}; screen kept on: ${awake}`);
   if (!awake) throw new Error('the screen may sleep in a ride');
   page.close();
   console.log(process.env.GITHUB_ACTIONS ? '::notice::' + said : said);
