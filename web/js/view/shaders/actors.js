@@ -321,6 +321,6 @@ void main() {
   if (vN.z > 0.5) a *= 1.0 - worn * smoothstep(0.35, 0.85, 0.55 * noise(vAt * 1.7) + 0.45 * noise(vAt * 23.0)) * 1.25;
   a = clamp(a, 0.0, 1.0) * (1.0 - 0.25 * worn);
   if (a < 0.02) discard;
-  vec3 c = vN.z > 0.5 ? mix(vec3(0.83, 0.82, 0.79), vec3(0.62, 0.61, 0.59), worn) : vec3(0.93);
+  vec3 c = vN.z > 0.5 ? mix(vec3(0.95, 0.94, 0.91), vec3(0.82, 0.81, 0.78), worn) : vec3(0.93);
   o = vec4(hazed(graded(c * light(vN, sunlit(vN, 1.0) * vSunny, 1.0)), vFog), a);
 }`;

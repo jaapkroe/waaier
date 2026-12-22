@@ -544,7 +544,7 @@ export function painted(route, land, lines, crowd) {
     if (c.kind !== 'kom') continue;
     const from = Math.max(c.from + Math.min(500, (c.to - c.from) * 0.3), c.to - 5000);
     for (let d = from, i = 0; d < c.to - 12; i++) {
-      const r = dice(land.seed, 14, Math.round(c.from), i), k = crowd(d), n = Math.round(d / land.step), p = land.road[n], u = r(), worn = 0.15 + 0.6 * r(), a = r(), b = r();
+      const r = dice(land.seed, 14, Math.round(c.from), i), k = crowd(d), n = Math.round(d / land.step), p = land.road[n], u = r(), worn = 0.05 + 0.6 * r(), a = r(), b = r();
       const mine = u < 0.34, text = mine || u > 0.72 ? names[Math.floor(a * names.length)] : cheers[Math.floor(a * cheers.length)];
       const wide = Math.min((p?.w || 0) - 0.9, Math.max(1.5, [...text].length * (0.42 + 0.16 * b))), long = 1.5 + 0.9 * r();
       const off = ((p?.w || 0) - 0.7 - wide) * (r() - 0.5);
