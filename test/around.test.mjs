@@ -218,6 +218,31 @@ test('no building behind a rider is painted over them', async () => {
   }
 });
 
+// A house goes out of the picture past its side, never at once while a wall
+// of it is still in sight near by.
+test('a house one rides by stays until it is out of the picture', async () => {
+  const { World } = await import('../web/js/view/world.js');
+  for (const [id, d0] of [['nijmegen', 3340], ['mosel', 3030], ['montroyal', 5040]]) {
+    const { canvas } = painter(), route = unpack(ROADS.find(p => p.id === id)), w = Object.assign(new World(canvas), { patience: Infinity });
+    let was = [], n = 0;
+    for (let d = d0; d < d0 + 80; d += 1) {
+      w.draw({ route, d, dt: 0.1, eye: 0.75, riders: [] });
+      const { x, y, sy, cy, F, mx } = w.v, now = new Set(w.levels.flatMap(l => [...(l.low || []), ...l.stands]).filter(o => o.what === 'house').map(o => `${o.x} ${o.y}`));
+      for (const h of was) {
+        if (now.has(`${h.x} ${h.y}`)) continue;
+        n++;
+        const c = Math.cos(h.turn), s = Math.sin(h.turn);
+        for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const dx = h.x + (u * h.l * c - v * h.w * s) / 2 - x, dy = h.y + (u * h.l * s + v * h.w * c) / 2 - y, f = dx * sy + dy * cy, side = dx * cy - dy * sy;
+          assert.ok(f < 1.5 || f > 120 || Math.abs(side) > (mx / F) * f, `${id} at ${d} m: a house of ${h.l} by ${h.w} m gone, a corner ${f.toFixed(0)} m ahead, ${side.toFixed(0)} m aside`);
+        }
+      }
+      was = w.levels.flatMap(l => [...(l.low || []), ...l.stands]).filter(o => o.what === 'house');
+    }
+    assert.ok(n > 0, id);
+  }
+});
+
 // The open road has no route, but a start line, and the finish of a race: the
 // picture goes on over both, from a little before the start.
 test('the start and the finish lie across the open road', async () => {

@@ -273,7 +273,7 @@ export class Land {
     }
     this.#road(i, j, at, put, o);
     // What the map has here, and what grows.
-    if (l !== 'w') for (const h of this.houses(i, j)) o.stands.push({ what: 'house', ...h, r: hyp(h.l, h.w) / 2, z: at(h.x, h.y), on: ground(h) });
+    if (l !== 'w') for (const h of this.houses(i, j)) o.stands.push({ what: 'house', ...h, r: hyp(h.l, h.w) / 2 + (h.kind === 'church' ? 7 : 0), z: at(h.x, h.y), on: ground(h) });
     for (const t of this.stood(i, j)) o.stands.push({ z: at(t.x, t.y), r: 1, ...t });
     this.#grow(o, l, at, x, y);
     if (this.pieces(x, y, CELL).length) o.stands = o.stands.filter(t => {
