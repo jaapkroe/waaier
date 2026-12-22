@@ -193,7 +193,9 @@ Each has a mood of its own, up to 2.5% either way, that changes every 25 to
 60 s. Like you, or in a workout, a bot more than 15 m ahead of you rides 2%
 of FTP easier for each metre more, and without keep together one more than
 20 m behind you 0.5% harder for each metre more, at most 15% (20% to 250% of
-FTP in all); at a fixed level they do neither. Their legs turn at
+FTP in all); at a fixed level they do neither. Waiting or easing up a climb
+they go no slower than 1.6 m/s while their aim holds that, as slower one
+stands still. Their legs turn at
 78 + 12 × effort rpm, ± 5.
 
 They ride as a rider does (ours). Each looks at the nearest rider ahead

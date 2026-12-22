@@ -1242,3 +1242,11 @@ test('nine like me pass each other for a reason only, and their watts change wit
   assert.ok(passes / 16 < 4, `${(passes / 16).toFixed(1)} a minute`);
   assert.ok(step < 0.3 * 265, `${step.toFixed(0)} W in a second`);
 });
+
+test('up a steep climb the company waits for me riding, not standing still', () => {
+  // 12%, I on 200 W; three like me start 40 m ahead of me.
+  const slowest = [];
+  withCompany(3, { grade: 0.12, watts: () => 200, secs: 90, at: { me: { d: 100, v: 2, power: 200 }, bots: [0, 1, 2].map(i => ({ d: 140 + 2.2 * i, v: 2, power: 200 })) },
+    each: (t, { company }) => slowest.push(...company.seen().map(o => o.v)) });
+  assert.ok(Math.min(...slowest) > 1.4, `${Math.min(...slowest).toFixed(2)} m/s`);
+});

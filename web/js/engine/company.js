@@ -46,6 +46,7 @@ const MARGIN = 0.06; // it comes past one that rides, in the wind, this much und
 const DIG = 1.2;     // it closes a gap to a wheel it can hold on up to this much of its aim
 const W0 = 0.4;      // /s: how fast it settles on a wheel
 const EASE = 0.8;    // ... easing to no less than this much of what the wheel needs
+const WALK = 1.6;    // m/s: waiting or easing it goes no slower than this up a climb, while its aim holds it: slower, one stops there (physics.js, step)
 const RAMP = 0.4;   // of FTP a second: its legs push no sooner harder or softer than this
 // "Like you" counts the seconds I ride with this much of the wind or more.
 export const LIKE_CF = 0.9;
@@ -113,14 +114,16 @@ export class Company {
       const wait = fixed ? 0 : Math.max(0, ahead - 15) * 0.02;
       const chase = together || fixed ? 0 : clamp((-ahead - 20) * 0.005, 0, 0.15);
       // A fixed level in its watts, whatever my FTP: no cap of mine on it.
-      const mine = fixed ? ((this.wkg * b.ride.kg) / b.ride.ftp) * (1 + b.mood) : clamp(effort * (1 + b.mood) - wait + chase, 0.2, 2.5);
+      const full = fixed ? ((this.wkg * b.ride.kg) / b.ride.ftp) * (1 + b.mood) : effort * (1 + b.mood);
+      const mine = fixed ? full : clamp(full - wait + chase, 0.2, 2.5);
       // Legs a little faster the harder it goes: 85 rpm at 60%, 95 at 140%.
       b.cadence += (clamp(78 + 12 * mine + b.spin, 70, 115) - b.cadence) * Math.min(1, dt / 3);
       b.ride.together = together;
       const others = [me, ...seen.filter(o => o.id !== b.id)];
       const here = road(b.ride.d);
       const r = b.ride;
-      const push = r.real(this.#watts(b, r.watts(r.ftp * mine), others, here));
+      const least = Math.min(r.watts(r.ftp * full), powerAt(WALK, here.grade, r.body, 1, here.crr));
+      const push = r.real(Math.max(least, this.#watts(b, r.watts(r.ftp * mine), others, here)));
       b.watts = clamp(push, b.watts - RAMP * r.ftp * dt, b.watts + RAMP * r.ftp * dt);
       b.ride.step(dt, { power: b.watts, ...here, others });
     }
