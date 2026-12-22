@@ -82,8 +82,8 @@ const WATER_SHADOW = 0.35;
 // m off it goes over into its mean, its last mip, and its slopes, which the
 // light falls on, from FINE_FAR / 2 to FINE_FAR into none. The noise's
 // cells, CELL m, repeat over ORIGIN m, which uOrigin moves by; so does the
-// wear laid over all (paintings.js's WIDE.wear), read twice, some 13 and 88
-// m wide, turned by whole steps. A wet road shows the sky, the more the
+// wear laid over all (paintings.js's WIDE.wear), read some 13, 88 and 360 m
+// wide, turned by whole steps. A wet road shows the sky, the more the
 // flatter one looks along it. FAR_FS is the same for what lies far off
 // (scenery.js's FAR_AT): without the pictures' detail, whose means it has, and
 // without shadows, as there are none there; so it costs a fraction.
@@ -136,9 +136,10 @@ float noise(highp vec2 x) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-// The picture of material m here, and how steep it is (to x and to y), of which fine shows. k: the noise.
-vec4 photo(int m, float k, highp vec2 dx, highp vec2 dy, float fine, out vec2 steep) {
-  highp vec2 uv = vW / SIZE[m], ga = dx / SIZE[m], gb = dy / SIZE[m];
+// The picture of material m at a place on it, m, and how steep it is (to its right and up it), of which fine
+// shows. k: the noise; dx, dy: how the place changes to the next pixel across and down.
+vec4 photo(int m, highp vec2 at, float k, highp vec2 dx, highp vec2 dy, float fine, out vec2 steep) {
+  highp vec2 uv = at / SIZE[m], ga = dx / SIZE[m], gb = dy / SIZE[m];
   float l = k * 8.0, i = floor(l), z = float(m);
   highp vec3 p = vec3(uv + floor(sin(vec2(3.0, 7.0) * i) * STEP[m]) / STEP[m], z), q = vec3(uv + floor(sin(vec2(3.0, 7.0) * (i + 1.0)) * STEP[m]) / STEP[m], z);
   // Which of the two: over most of the ground one alone, which is all that is read there.
@@ -184,7 +185,8 @@ vec3 front(int k, vec3 c, inout highp vec3 n, highp vec3 dx, highp vec3 dy, floa
 void main() {
   highp vec2 dx = dFdx(vW), dy = dFdy(vW);
   highp vec3 ex = vec3(dx, dFdx(vZ)), ey = vec3(dy, dFdy(vZ)), n = normalize(vN), lit = n;
-  ${far ? 'const float near = 0.0, fine = 0.0;' : `float away = length(vP), near = 1.0 - smoothstep(${f3(PHOTO_FAR / 2)}, ${f3(PHOTO_FAR)}, away);
+  float away = length(vP);
+  ${far ? 'const float near = 0.0, fine = 0.0;' : `float near = 1.0 - smoothstep(${f3(PHOTO_FAR / 2)}, ${f3(PHOTO_FAR)}, away);
   float fine = 1.0 - smoothstep(${f3(FINE_FAR / 2)}, ${f3(FINE_FAR)}, away);`}
   vec3 c = vCol;
   if (uPhotos > 0.0 && vOf.x < ${N} && vOf.w < 0) {
@@ -193,8 +195,23 @@ void main() {
     if (vOf.y == vOf.x) { w.x += w.y; w.y = 0.0; }
     if (vOf.z == vOf.x) { w.x += w.z; w.z = 0.0; } else if (vOf.z == vOf.y) { w.y += w.z; w.z = 0.0; }
     float k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0, all = 0.0;
+    // A steep face has them against it, its rows level, not from above: seen along x or y, which it faces more.
+    // By the way the triangle itself faces: n is the mean of those round it.
+    highp vec3 f = abs(cross(ex, ey));
+    int side = near <= 0.0 || f.z > (0.58 + 0.16 * k) * length(f) ? 0 : f.x > f.y ? 1 : 2;
+    highp vec2 on = vW, ax = dx, ay = dy;
+    if (side > 0) {
+      highp float up = vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)});
+      on = side == 1 ? vec2(vW.y, up) : vec2(vW.x, up);
+      ax = side == 1 ? ex.yz : ex.xz;
+      ay = side == 1 ? ey.yz : ey.xz;
+      k = noise(on / ${f3(CELL)});
+    }
     highp vec2 t = vW / ${f3(ORIGIN)};
-    vec4 worn = texture(uWide, vec3(dot(t, vec2(39.0, 8.0)), dot(t, vec2(-8.0, 39.0)), 0.0)), wide = texture(uWide, vec3(dot(t, vec2(5.0, 3.0)), dot(t, vec2(-3.0, 5.0)), 0.0));
+    // Far off the wear goes over into one wider still, as there one sees so much of it.
+    float gone = smoothstep(120.0, 500.0, away);
+    vec4 worn = ${far ? 'vec4(0.5)' : 'mix(texture(uWide, vec3(dot(t, vec2(39.0, 8.0)), dot(t, vec2(-8.0, 39.0)), 0.0)), vec4(0.5), gone)'};
+    vec4 wide = mix(texture(uWide, vec3(dot(t, vec2(5.0, 3.0)), dot(t, vec2(-3.0, 5.0)), 0.0)), texture(uWide, vec3(t.x + t.y, t.y - t.x, 0.0)), 0.75 * gone);
     float old = smoothstep(0.42, 0.6, wide.g); // a road is cracked and mended here and there, not all along
     vec3 g = vec3(0.0);
     vec2 slope = vec2(0.0);
@@ -203,7 +220,7 @@ void main() {
       vec4 p = vec4(vCol, 0.5);
       vec2 steep = vec2(0.0);
       if (m >= 0 && m < ${N}) {
-        if (near > 0.0) p = photo(m, k, dx, dy, fine, steep);
+        if (near > 0.0) p = photo(m, on, k, ax, ay, fine, steep);
         if (near < 1.0) p = mix(textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0), p, near);
         p.rgb = tint(p.rgb, vTo);
         vec2 of = WORN[m];
@@ -218,7 +235,9 @@ void main() {
       all += at;
     }
     c = g / all;
-    lit = normalize(n - vec3(slope / all * n.z, 0.0));
+    slope /= all;
+    highp vec3 to = side == 0 ? vec3(slope, 0.0) : side == 1 ? vec3(0.0, slope) : vec3(slope.x, 0.0, slope.y);
+    lit = normalize(n - to + n * dot(to, n));
   }
   if (uFronted > 0.0 && vOf.w >= 0) c = front(vOf.w, c, lit, ex, ey, fine);
   float s = sunlit(n, 1.0) * shaded(vW + uOrigin);

@@ -139,7 +139,7 @@ export const PLANTS = ['grass', 'flowers', 'fern', 'reed'];
 export const SHEETS = [
   { name: 'pine', plain: [69, 115, 79] }, { name: 'broad', plain: [94, 151, 87] }, { name: 'fir', plain: [48, 89, 65] }, { name: 'poplar', plain: [112, 164, 94] },
   { name: 'birch', plain: [144, 191, 107] }, { name: 'willow', plain: [141, 175, 121] }, { name: 'fruit', plain: [113, 169, 94] }, { name: 'bush', plain: [92, 132, 73] },
-  { name: 'bark', plain: [92, 74, 59] }, { name: 'birch-bark', plain: [219, 217, 204] }, { name: 'pine-bark', plain: [153, 97, 64] },
+  { name: 'bark', plain: [97, 84, 71] }, { name: 'birch-bark', plain: [219, 217, 204] }, { name: 'pine-bark', plain: [126, 99, 79] },
   { name: 'grass', plain: [122, 142, 75] }, { name: 'flowers', plain: [109, 119, 69] }, { name: 'fern', plain: [110, 135, 72] },
   { name: 'reed', plain: [112, 123, 82] },
 ];

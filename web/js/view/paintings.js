@@ -401,14 +401,14 @@ vec4 paint(vec2 u) {
   c = mix(c, c * vec3(1.02, 0.9, 0.76), smoothstep(0.0, 0.6, n) * 0.6);
   return vec4(c, 1.0);
 }` },
-  // A Scots pine's: thin plates that flake, orange where they have, grey-brown where not, dark seams up the trunk.
+  // A Scots pine's: long plates that flake, grey-brown, orange where they have, seams that run up the trunk.
   'pine-bark': { glsl: `
 vec4 paint(vec2 u) {
-  vec2 w = u + 0.03 * vec2(fbm(u, 7, 1), fbm(u, 7, 2));
-  vec4 a = cells(w, ivec2(7, 4), 3, 1.0), b = cells(w, ivec2(16, 9), 5, 1.0);
-  float n = fbm(u, 12, 7), fine = fbm(u, ivec2(40, 30), 9), old = smoothstep(-0.35, 0.35, fbm(u, ivec2(5, 3), 13) + 0.5 * (b.z - 0.5));
-  vec3 c = mix(P * vec3(1.12, 1.0, 0.88), P * vec3(0.8, 0.9, 1.0), old) * (0.9 + 0.18 * b.w) * (1.0 + 0.16 * n + 0.1 * fine);
-  c *= mix(0.62, 1.0, smoothstep(0.0, 0.14, a.y)) * mix(0.84, 1.0, smoothstep(0.0, 0.1, b.y));
+  vec2 w = u + 0.035 * vec2(fbm(u, 7, 1), fbm(u, 7, 2)) + 0.014 * vec2(fbm(u, 24, 3), fbm(u, 24, 4));
+  vec4 a = cells(w, ivec2(8, 3), 3, 1.0), b = cells(w, ivec2(17, 9), 5, 1.0);
+  float n = fbm(u, 12, 7), fine = fbm(u, ivec2(40, 24), 9), bare = smoothstep(0.1, 0.55, fbm(u, ivec2(5, 3), 13) + 0.7 * (b.z - 0.5));
+  vec3 c = mix(P * vec3(0.93, 0.98, 1.04), P * vec3(1.3, 1.02, 0.78), bare) * (0.88 + 0.22 * b.w) * (1.0 + 0.2 * n + 0.14 * fine);
+  c *= mix(0.6, 1.0, smoothstep(0.0, 0.16, a.y + 0.04 * n)) * mix(0.88, 1.0, smoothstep(0.0, 0.12, b.y));
   return vec4(c, 1.0);
 }` },
 };

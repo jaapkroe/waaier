@@ -602,7 +602,9 @@ So that no two metres are the same, each picture is laid twice, shifted by a
 noise fixed to the ground, the higher of the two where both are as near, and
 by whole stones where they lie in a bond (`step`); and over all lies the wear,
 much wider and turned: the cracks, seals and patches of asphalt, the lush and
-the dry of the land (`GROUND_FS`). Near by the light falls on their stones and
+the dry of the land (`GROUND_FS`), and far off one wider still. On a steep face
+the pictures lie against it, their rows level, not from above, so a rock's beds
+are not drawn out. Near by the light falls on their stones and
 furrows by how steep they are; some hundred metres off a picture goes over
 into its mean colour, which the far ground has too. In the rain a road shows
 the sky, blurred, the more the flatter one looks along it, as much as its
