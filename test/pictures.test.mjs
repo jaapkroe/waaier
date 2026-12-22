@@ -25,7 +25,7 @@ test('everything the world is made of has a painting', () => {
 });
 
 // Its arrays lie on units of their own, none that the signs (0), the shadows
-// (1), the skies (3, 7) or the painter (14, 15) use.
+// (1), the sky (3) or the painter (14, 15) use.
 test('each kind of picture has a texture unit of its own', () => {
   const units = Object.values(UNITS);
   assert.equal(new Set(units).size, units.length);
@@ -48,9 +48,9 @@ test('a bond is shifted by whole stones', () => {
 // How much of the sky the clouds cover grows from a clear sky to rain, and is
 // some at the least: a clear sky has a few.
 test('the clouds cover the more of the sky the greyer it is', () => {
-  const cover = weather => lightOf(skyOf({ ...DEFAULTS, weather })).clouds.cover;
+  const cover = weather => lightOf({ ...skyOf(DEFAULTS), weather }).clouds.cover;
   assert.ok(cover('clear') > 0.1 && cover('clear') < 0.5);
-  assert.ok(cover('clear') < cover('clouds') && cover('clouds') < cover('rain') && cover('rain') <= 1);
+  assert.ok(cover('clear') < cover('clouds') && cover('clouds') < 0.5 && cover('overcast') > 0.7 && cover('overcast') < cover('rain') && cover('rain') <= 1);
   for (const time of TIMES) for (const w of WEATHERS) assert.ok(lightOf(skyOf({ time, weather: w })).clouds.cover >= 0);
 });
 

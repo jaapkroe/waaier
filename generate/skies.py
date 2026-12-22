@@ -1,5 +1,5 @@
 """The skies of the 3D world: for each time of day and weather a picture of the sky all the way round, in
-web/skies/TIME-WEATHER.webp (docs/generate.md; how the world draws it: docs/world3d.md, "The sky").
+web/skies/TIME-WEATHER.webp, but for broken cloud, which the app paints (docs/generate.md; how the world draws it: docs/world3d.md, "The sky").
 
     python generate/skies.py [--only day-clear,evening-rain] [--seeds 1,2,3 --out DIR]
 
@@ -18,14 +18,12 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, os.path.dirname(__file__))
 from model import Model
 
-TIMES = ["morning", "day", "evening"]
-WEATHERS = ["clear", "clouds", "fog", "rain"]
 # The seed of each, chosen from three made (--seeds 1,2,3): not two suns, no tree left on the horizon, and as little
 # alike as may be.
 SKIES = {
-    "morning-clear": 1, "morning-clouds": 2, "morning-fog": 1, "morning-rain": 2,
-    "day-clear": 1, "day-clouds": 3, "day-fog": 2, "day-rain": 3,
-    "evening-clear": 2, "evening-clouds": 3, "evening-fog": 1, "evening-rain": 3,
+    "morning-clear": 1, "morning-fog": 1, "morning-rain": 2,
+    "day-clear": 1, "day-fog": 2, "day-rain": 3,
+    "evening-clear": 2, "evening-fog": 1, "evening-rain": 3,
 }
 # How wide and high it is made: all the way round, and the upper half and more.
 WIDE, HIGH = 4096, 1024
@@ -39,7 +37,6 @@ TIME = {
 }
 WEATHER = {
     "clear": "A clear blue sky with a few thin wisps of high cloud.",
-    "clouds": "A mostly overcast sky of grey and white clouds, with some patches of pale blue between them. The sun hidden behind them.",
     "fog": "Thick fog: a pale grey misty sky without any shape, everything soft and white-grey. The sun not to be seen.",
     "rain": "A rainy sky as a photo shows it: one even sheet of low pale grey cloud, bright, with veils of rain. "
             "The sun not to be seen.",

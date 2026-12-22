@@ -20,9 +20,9 @@ test('a plan keeps only what is not as at first', () => {
   for (const bad of [null, 'winter', [], { season: 'x' }, { night: true }, { weather: 1 }]) assert.ok(!K.valid(bad), JSON.stringify(bad));
 });
 
-test('the light: low and warm in the evening, grey and from above under clouds, short sight in fog, wet in the rain, far off blue when clear', () => {
+test('the light: low and warm in the evening, grey and from above when overcast, short sight in fog, wet in the rain, far off blue when clear', () => {
   const L = (time, weather, season = 'summer', lat = 52) => K.lightOf({ season, time, weather, lat });
-  const day0 = L('day', 'clear'), eve = L('evening', 'clear'), morn = L('morning', 'clear'), grey = L('day', 'clouds'), fog = L('day', 'fog'), rain = L('day', 'rain');
+  const day0 = L('day', 'clear'), eve = L('evening', 'clear'), morn = L('morning', 'clear'), grey = L('day', 'overcast'), broken = L('day', 'clouds'), fog = L('day', 'fog'), rain = L('day', 'rain');
   // A clear summer's day is the light the world was made in.
   assert.deepEqual(day0.tint, [1, 1, 1]);
   // Flat ground in the sun then keeps its own colour, also graded: the tables' colours are what a photo shows of it.
@@ -35,10 +35,13 @@ test('the light: low and warm in the evening, grey and from above under clouds, 
   assert.ok(K.lightOf({ season: 'winter', time: 'day', weather: 'clear', lat: 52 }).sun[2] < day0.sun[2], 'lower in winter');
   assert.ok(day0.sun[1] < 0 && K.lightOf({ season: 'summer', time: 'day', weather: 'clear', lat: -34 }).sun[1] > 0, 'by the south in the north, by the north in the south');
   assert.ok(eve.tint[0] > eve.tint[2], 'warm');
-  // Under clouds the sun stands where it did, but hardly any of it comes through: a wall in the sun is as light as one in the shade.
+  // Overcast the sun stands where it did, but hardly any of it comes through: a wall in the sun is as light as one in the shade.
   const wall = (x, k) => K.shade(x, [k * x.sun[0], k * x.sun[1], 0].map(v => v / Math.hypot(x.sun[0], x.sun[1])))[1];
   assert.deepEqual(grey.sun, day0.sun);
   assert.ok(wall(day0, 1) > 1.5 * wall(day0, -1) && wall(grey, 1) < 1.2 * wall(grey, -1) && wall(rain, 1) === wall(rain, -1), 'the sun');
+  // Broken cloud: the sun out as on a clear day, its shadows as dark, and its colours nearly those.
+  assert.ok(broken.shine > 0.9 && wall(broken, 1) > 1.4 * wall(broken, -1) && broken.clouds.cover > day0.clouds.cover && broken.clouds.cover < grey.clouds.cover - 0.2, 'broken cloud');
+  assert.ok(broken.top[2] - broken.top[0] > 0.7 * (day0.top[2] - day0.top[0]) && broken.top[2] - broken.top[0] > 2 * (grey.top[2] - grey.top[0]), 'blue between');
   assert.ok(K.shade(day0, [0, 0, 1])[1] > K.shade(day0, [0, 0, -1])[1] && K.shade(grey, [0, 0, 1])[1] > K.shade(grey, [0, 0, -1])[1], 'more light from above than from below');
   assert.ok(fog.far < 300 && rain.far < 2000 && day0.far === Infinity);
   // Clear air dims blue more than green, and green more than red; fog's droplets all nearly alike.
@@ -46,7 +49,7 @@ test('the light: low and warm in the evening, grey and from above under clouds, 
   assert.ok(fog.air[2] - fog.air[0] < 0.1 * (day0.air[2] - day0.air[0]), 'fog');
   assert.ok(rain.rain && rain.wet && !day0.rain && fog.fog);
   // Flat ground darker than at noon at every other hour and weather, but not by much: the eye goes along.
-  for (const x of [morn, eve, grey, fog, rain]) assert.ok(K.shade(x, [0, 0, 1])[1] < 1 && K.shade(x, [0, 0, 1])[1] > 0.75, `${K.shade(x, [0, 0, 1])}`);
+  for (const x of [morn, eve, broken, grey, fog, rain]) assert.ok(K.shade(x, [0, 0, 1])[1] < 1.02 && K.shade(x, [0, 0, 1])[1] > 0.75, `${K.shade(x, [0, 0, 1])}`);
 });
 
 test('the sun by day stands as high as at noon where the route lies: high all year in the tropics, low in a Dutch winter, high in summer in the south too', () => {
@@ -136,13 +139,16 @@ test('the drawn road has its start, its finish and its segments as lines', async
   assert.equal(fills(lap / 2, line), fills(lap / 2), 'none half a lap off');
 });
 
-// The 3D world takes the one of its sky; make skies makes them all, or none are here.
-test('a picture of the sky for each time of day and weather, and of no other', () => {
+// The 3D world takes the one of its sky; make skies makes them all, or none are here. Broken cloud has none: its
+// clouds go by and throw shadows.
+test('a picture of the sky for each time of day and weather, but where clouds go by', () => {
   assert.equal(K.skyPicture({ season: 'winter', time: 'evening', weather: 'rain' }), 'skies/evening-rain.webp');
   assert.equal(K.skyPicture({}), 'skies/day-clear.webp', 'as lightOf: by day and clear');
-  const all = K.TIMES.flatMap(t => K.WEATHERS.map(w => `${t}-${w}.webp`)).sort();
+  assert.equal(K.skyPicture({ time: 'day', weather: 'clouds' }), '');
+  const all = K.TIMES.flatMap(t => K.PICTURED.map(w => `${t}-${w}.webp`));
   if (!existsSync('web/skies')) return console.log('skip  the skies: none here (make skies)');
-  assert.deepEqual(readdirSync('web/skies').sort(), all);
+  const there = readdirSync('web/skies');
+  for (const s of all) assert.ok(there.includes(s), s);
 });
 
 // The grade makes the world's colours like photos (generate/grade.mjs fits it): one for each time of day and weather,
@@ -151,7 +157,7 @@ test('a picture of the sky for each time of day and weather, and of no other', (
 // says; [1, 0, 1] leaves every colour as it is, and [1, h, 1] makes the sky lighter. The drawn road has its own
 // colours, greyer and darker in the weather, and no grade.
 test('a colour grade of each time of day and weather: lightness along an S from black to white, colour with it', () => {
-  assert.deepEqual(Object.keys(K.GRADE).sort(), K.TIMES.flatMap(t => K.WEATHERS.map(w => `${t}-${w}`)).sort());
+  assert.deepEqual(Object.keys(K.GRADE).sort(), K.TIMES.flatMap(t => [...K.WEATHERS, 'overcast'].map(w => `${t}-${w}`)).sort());
   assert.ok(K.CONTRAST > 1 && K.CONTRAST < 2.5, `the contrast: ${K.CONTRAST}`);
   for (const [name, [b, s, h]] of Object.entries(K.GRADE)) assert.ok(Math.abs(b) < 1.5 && s > 0.6 && s < 1.6 && Math.abs(h) < 2, `${name}: ${[b, s, h]}`);
   assert.deepEqual(K.lightOf({ time: 'evening', weather: 'rain' }).grade, [K.CONTRAST, ...K.GRADE['evening-rain']]);

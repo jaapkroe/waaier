@@ -12,8 +12,7 @@ import { LUMA } from '../../engine/sky.js';
 // colour; uAir: how fast the air dims red, green and blue; uFog: m, how
 // far one sees on the level. uGrade: sky.js's grade. uTop, uLow: the sky's colours
 // at its top and low; uTop.a: how much of it the clouds cover, 0..1, uLow.a:
-// 1 once they are painted. uSkies: how high each of the two skies' pictures
-// reaches (rad; 0: none), how far of the way from the first to the second,
+// 1 once they are painted. uSpan: how high the sky's picture reaches (rad; 0: none),
 // and where the sun stands (rad from the north).
 export const SCENE = `layout(std140) uniform Scene {
   highp vec3 uSun; highp float uShine;
@@ -25,7 +24,7 @@ export const SCENE = `layout(std140) uniform Scene {
   highp vec4 uGrade;
   highp vec4 uTop;
   highp vec4 uLow;
-  highp vec4 uSkies;
+  highp vec4 uSpan;
 };`;
 
 // The light on what faces n (of length 1), to be multiplied by its colour (a
@@ -93,14 +92,13 @@ float thick(highp vec2 at, float fine) {
 }
 float shaded(highp vec2 at) {
   if (uLow.a < 0.5 || uShine < 0.02) return 1.0;
-  return 1.0 - 0.6 * smoothstep(0.0, 0.7, thick(at + uToSun.xy / max(uToSun.z, 0.2) * ${SKY_UP.toFixed(1)} + WIND * uTime, 0.0));
+  return 1.0 - 0.7 * smoothstep(0.0, 0.7, thick(at + uToSun.xy / max(uToSun.z, 0.2) * ${SKY_UP.toFixed(1)} + WIND * uTime, 0.0));
 }`;
 
-// The sky's pictures (uSkyA, uSkyB) the way d looks, at mip level lod,
+// The sky's picture (uSkyMap) the way d looks, at mip level lod,
 // lifted (after GRADED), or where there is none its colours without clouds;
 // docs/world3d.md, "The sky".
-export const SKY_AT = `uniform sampler2D uSkyA;
-uniform sampler2D uSkyB;
+export const SKY_AT = `uniform sampler2D uSkyMap;
 vec3 blue(highp vec3 d) {
   float up = max(d.z, 0.0), s = max(dot(d, uToSun), 0.0);
   vec3 top = uTop.rgb * mix(vec3(1.0), uTop.rgb, 0.9 * uShine), c = mix(uLow.rgb, top, 1.0 - exp2(-4.5 * up));
@@ -108,10 +106,7 @@ vec3 blue(highp vec3 d) {
   return mix(c, uHaze, exp2(-22.0 * up));
 }
 vec3 skyAt(highp vec3 d, float lod) {
-  if (max(uSkies.x, uSkies.y) <= 0.0) return mix(blue(d), 0.5 * (uLow.rgb + uTop.rgb), 0.6 * uTop.a);
-  highp vec2 at = vec2(0.5 + (atan(d.x, d.y) - uSkies.w) / 6.2831853, asin(d.z));
-  vec3 c = uSkies.z < 1.0 ? textureLod(uSkyA, vec2(at.x, 1.0 - at.y / uSkies.x), lod).rgb : vec3(0.0);
-  if (uSkies.z > 0.0) c = mix(c, textureLod(uSkyB, vec2(at.x, 1.0 - at.y / uSkies.y), lod).rgb, uSkies.z);
-  return lifted(c);
+  if (uSpan.x <= 0.0) return mix(blue(d), 0.5 * (uLow.rgb + uTop.rgb), 0.6 * uTop.a);
+  return lifted(textureLod(uSkyMap, vec2(0.5 + (atan(d.x, d.y) - uSpan.y) / 6.2831853, 1.0 - asin(d.z) / uSpan.x), lod).rgb);
 }`;
 

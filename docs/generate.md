@@ -32,8 +32,9 @@ from Hugging Face, some 16 GB.
 
 ## The skies (`generate/skies.py`)
 
-There are twelve, one for each time of day and weather of `engine/sky.js`,
-each 4096 px wide and from the horizon up. Each is made in five steps:
+There are nine, one for each time of day of a clear sky, of fog and of rain
+(`PICTURED` in `engine/sky.js`); where clouds go by and throw their shadows the
+app's own sky stays. Each is 4096 px wide and from the horizon up. Each is made in five steps:
 
 1. It is made 4096 × 1024 from the words for its time and weather, wrapped.
 2. It is cut off at its horizon, above anything dark standing on it.

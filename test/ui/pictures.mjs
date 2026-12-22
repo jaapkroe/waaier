@@ -66,7 +66,7 @@ try {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const u = k => gl.getUniformLocation(p, k), target = gl.createTexture();
     gl.useProgram(p);
-    for (const [k, unit] of [['uWide', 10], ['uSkyA', 3], ['uSkyB', 7]]) gl.uniform1i(u(k), unit);
+    for (const [k, unit] of [['uWide', 10], ['uSkyMap', 3]]) gl.uniform1i(u(k), unit);
     gl.uniformBlockBinding(p, gl.getUniformBlockIndex(p, 'Scene'), 0);
     gl.bindVertexArray(gl.createVertexArray());
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());

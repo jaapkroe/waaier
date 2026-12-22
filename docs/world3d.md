@@ -422,7 +422,7 @@ One WebGL2 canvas fills the screen, under the drawn world's 2D canvas, on
 which the names and the rain are drawn as on the drawn road. Its shaders are
 in `view/shaders/`, by what they draw: the ground, roads and houses, the
 trees, the riders, who is along the road, the boards (signs), the sky. The textures' units: 0 a
-sign's own, 1 the shadows, 3 and 7 the two skies, 14 and 15 while the
+sign's own, 1 the shadows, 3 the sky's, 14 and 15 while the
 pictures are painted, and those of the [pictures](#pictures) (`UNITS`).
 The camera aims at the part of the picture the riders' row, the numbers and
 the buttons leave free (`lens`).
@@ -548,14 +548,16 @@ one picture as wide as `SKY_WIDE` (`WIDE`, `CLOUDS` in `view/shaders/scene.js`),
 seen from below, that drifts with the wind as one rides. How much of the sky
 they cover, from none to all, is one number of the light (`cover` in
 `engine/sky.js`), so it may change on the way: what of the picture is thicker
-than that leaves is cloud. A cloud is lit by how much of it lies towards the
+than that leaves is cloud. *Cloudy* is broken cloud: nearly half of the sky,
+blue between them, so the sun is out most of the time. A cloud is lit by how much of it lies towards the
 sun and the top of the sky: a bright rim, a grey foot. While the sun shines
 the same clouds throw their shadows over the land, the trees and the riders
 (`shaded`).
 
 Where the server has a model's photo of the sky all the way round for this
 time of day and weather (`web/skies/`, `skyPicture` in `engine/sky.js`;
-[generated pictures](generate.md)), that takes the place of the painted one.
+[generated pictures](generate.md)), that takes the place of the painted one,
+but not under broken cloud: a photo's clouds stand still.
 It reaches from the horizon some 60° up, as many pixels a degree up as round;
 its middle is where its sun is, or the light behind its clouds, and the app
 turns that towards the sun of the ride (`lightOf`). Near its top it goes over

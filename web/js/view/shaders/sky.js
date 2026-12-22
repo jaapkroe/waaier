@@ -39,7 +39,7 @@ vec3 painted(vec3 d) {
   highp vec2 to = normalize(uToSun.xy * 0.8 * uShine - normalize(d.xy + 1e-4) * (1.1 - up) + 1e-4);
   float deep = 0.6 * min(thick(at + to * 110.0, 0.6), 1.0) + 0.8 * min(thick(at + to * 300.0, 0.0), 1.0) + 0.5 * k * k;
   float lit = exp(-1.15 * deep);
-  vec3 sun = mix(vec3(1.0), uSun / max(max(uSun.r, uSun.g), uSun.b), 0.9), foot = mix(uTop.rgb, vec3(dot(uTop.rgb, vec3(0.33))), 0.65);
+  vec3 sun = mix(vec3(1.0), uSun / max(max(max(uSun.r, uSun.g), uSun.b), 1e-3), 0.9 * smoothstep(0.0, 0.2, uShine)), foot = mix(uTop.rgb, vec3(dot(uTop.rgb, vec3(0.33))), 0.65);
   // Their feet hang lower here than there, and are the darker for it.
   foot *= mix(0.94, 0.8, uTop.a * uTop.a) * (1.1 - 0.12 * all - 0.14 * (all - thick(at + to * 200.0, 0.5)));
   vec3 cloud = mix(foot, mix(uLow.rgb, sun, 0.35 + 0.65 * uShine), lit);
@@ -49,8 +49,7 @@ vec3 painted(vec3 d) {
 }
 void main() {
   vec3 d = normalize(vWay), c;
-  float span = mix(uSkies.x, uSkies.y, uSkies.z);
-  if (span > 0.0) c = mix(skyAt(d, 0.0), blue(d), smoothstep(0.75, 1.0, asin(d.z) / span));
+  if (uSpan.x > 0.0) c = mix(skyAt(d, 0.0), blue(d), smoothstep(0.75, 1.0, asin(d.z) / uSpan.x));
   else c = min(painted(d), 1.0);
   o = vec4(vY < uHorizon ? uHaze : c, 1.0);
 }`;
