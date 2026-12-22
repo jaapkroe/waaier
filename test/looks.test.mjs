@@ -32,7 +32,7 @@ const REGION = {
   leaf: l => Object.entries(l).every(([k, v]) => TREES.has(k) && colours(v)),
   trees: t => mix(t.rest) && mix(t.map) && Object.entries(t).every(([k, v]) => (k === 'high' ? v[0] > 0 && mix(v[1]) : mix(v)))
     && Object.keys(t).every(k => ['forest', 'heath', 'scrub', 'wet', 'orchard', 'open', 'rest', 'map', 'high'].includes(k)),
-  pollards: v => typeof v === 'boolean',
+  pollards: v => typeof v === 'boolean', dry: v => typeof v === 'boolean',
 };
 const LAND = {
   mid: m => colour(m.c) && (m.dash === undefined || (m.dash[0] > 0 && m.dash[1] > m.dash[0])) && (m.double === undefined || m.double === true),

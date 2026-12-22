@@ -9,7 +9,7 @@ made on a computer with a GPU, not in the app, and, like the worlds, they
 are not in git: `make skies`, `make textures` and `make plants` make them
 into `web/skies/`, `web/textures/` and `web/plants/`, and `make image` takes
 what is there. Without them the sky is drawn in plain colours, the ground
-in its colours alone, and the trees without leaves near and with no plants.
+in its colours alone, and the trees are their lumps, with no plants.
 
 ## The model (`generate/model.py`)
 
@@ -63,10 +63,11 @@ ten seconds.
 ## The trees and the plants (`generate/plants.py`)
 
 One for each of `SHEETS` in `engine/scenery.js`, from the words `WORDS` has
-for it. Leaves, needles, twigs and plants are photographed on white and cut
-out: what is as white as the background goes, and the colour of what is
-kept is spread into what went, so that smaller, further off, they have no
-white rim. Bark is a photo straight at it, wrapped both ways, evened out as
+for it. Leaves, needles and plants are photographed on white and cut out:
+what is clearly of the subject, of some colour or dark, is kept whole, and
+round it each pixel covers as much as its own colour says, in the colour
+of the subject near it, so that the studio's grey shadows go and nothing
+has a light rim, also further off, smaller. Bark is a photo straight at it, wrapped both ways, evened out as
 the materials are. Each is then brought to its plain colour on the whole,
 its lights and darks kept, so that the world's colours for each kind of
 tree and plant hold. Each takes some five seconds.

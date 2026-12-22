@@ -38,8 +38,9 @@ export const BASE = {
   // scenery.js's ([two colours mixed by noise, how much]); leaf: of a kind
   // of tree, kept all year. trees: what grows on a class of land, kinds and
   // their shares (`rest`: on any other; `map`: a tree the map has; `high`:
-  // above that height, on all); pollards: willows along the ditches.
-  ground: {}, leaf: {}, pollards: false,
+  // above that height, on all); pollards: willows along the ditches; dry:
+  // summers too dry for ferns along the road.
+  ground: {}, leaf: {}, pollards: false, dry: false,
 };
 
 // The Low Countries' trees: pine and birch on the heath, willows by the
@@ -113,7 +114,7 @@ export const REGIONS = {
   // Provence and Tuscany: stone and render in ochre and cream under low
   // terracotta roofs, pale limestone, garrigue, holm oaks and pines,
   // cypresses (Ventoux #6 #0 #9 #1, #7; Strade: no photos).
-  med: { walls: ['#e8d9b8', '#d9c39a', '#cdb48a', '#efe4cc', '#c9a77c'], roofs: ['#b8653f', '#a85a38', '#c47a4f', '#9b5236'], road: '#7c7f86', verge: '#cfc7a9',
+  med: { dry: true, walls: ['#e8d9b8', '#d9c39a', '#cdb48a', '#efe4cc', '#c9a77c'], roofs: ['#b8653f', '#a85a38', '#c47a4f', '#9b5236'], road: '#7c7f86', verge: '#cfc7a9',
     cobble: '#8c8478', gravel: '#ddd3bd', hill: true, shapes: ['gabled', 'gabled', 'hipped'], pitch: 22, frame: '#e9e2d3', doors: ['#6b4a32', '#5a3d2a', '#3f5f4a', '#4f6f86'],
     shutters: ['#5f7f5a', '#7a5232', '#6d8a99', '#8a9a7a', '#a8b6b0'], church: { ...CHURCH_HILL, wall: '#ddcfb0' },
     ground: { rock: ['#d8d2c4', '#e6e1d5', 1], scrub: ['#9da36c', '#b0ad80', 1], heath: ['#9da36c', '#b0ad80', 1], sand: ['#e6d9b4', '#e6d9b4', 0] },
@@ -123,7 +124,7 @@ export const REGIONS = {
   // Mallorca: grey karst everywhere, low grey-green garrigue with tussocks
   // and sparse pines, dry-stone walls (Calobra #2 #7 #0 #8 #1 #3, #9 #4 #6,
   // #5); houses of stone under low tiles (few by the road; not seen near).
-  mallorca: { walls: ['#c9b79a', '#b8a78a', '#d9cbb2', '#e8dcc0'], roofs: ['#b8653f', '#a85a38', '#9b5236'], road: '#7c7f86', verge: '#c4c0b4', cobble: '#8c8478',
+  mallorca: { dry: true, walls: ['#c9b79a', '#b8a78a', '#d9cbb2', '#e8dcc0'], roofs: ['#b8653f', '#a85a38', '#9b5236'], road: '#7c7f86', verge: '#c4c0b4', cobble: '#8c8478',
     gravel: '#d6d0c2', hill: true, shapes: ['gabled', 'hipped', 'flat'], pitch: 20, frame: '#e9e2d3', doors: ['#6b4a32', '#3f5f4a', '#4f6f86'],
     shutters: ['#5f7f5a', '#7a5232', '#8a9a7a'], church: { ...CHURCH_HILL, wall: '#c9b79a' },
     ground: { rock: ['#b4b1aa', '#c6c3bc', 1], scrub: ['#8f9a72', '#a3a684', 1], heath: ['#8f9a72', '#a3a684', 1], grass: ['#a9ad84', '#b8b78f', 0.6],
@@ -141,7 +142,7 @@ export const REGIONS = {
   // The Cape: fynbos, low grey-green shrubs (Chapman #1 #4 #9 #7), stone
   // pines (#2), sandstone (#3 #8 #0); white houses under grey roofs (Hout
   // Bay; not seen near).
-  cape: { walls: ['#f2eee4', '#ece5d4', '#e3d6b8', '#c9a77c'], roofs: ['#5b6266', '#6e7377', '#3f444c', '#a85a38'], road: '#7a7d83', verge: '#c4bf9e',
+  cape: { dry: true, walls: ['#f2eee4', '#ece5d4', '#e3d6b8', '#c9a77c'], roofs: ['#5b6266', '#6e7377', '#3f444c', '#a85a38'], road: '#7a7d83', verge: '#c4bf9e',
     hill: true, shapes: ['hipped', 'gabled', 'flat'], pitch: 25, eaves: 0.5, church: { wall: '#ece6d8', roof: '#4f5560', spire: 0.65, copper: 0 },
     ground: { scrub: ['#8c9470', '#9ea07e', 1], heath: ['#8c9470', '#9ea07e', 1], rock: ['#b8a48a', '#c9b79c', 1] },
     leaf: { pine: ['#3f5f45', '#4a6a4c'], bush: ['#6f7d55', '#7b8760', '#66744f'] },
@@ -176,20 +177,20 @@ export const REGIONS = {
     trees: { high: [1800, { fir: 1 }], orchard: { fruit: 1 }, forest: { fir: 0.55, broad: 0.45 }, rest: { broad: 1 }, map: { broad: 1 } } },
   // South Australia: weatherboard and sandstone under iron, golden grass,
   // grey-green gum trees (Willunga #4 #2 #9 #3 #8); as the style was.
-  dry: { walls: ['#ece5d4', '#dccaa8', '#b9684f', '#f2eee4', '#c9b08a'], roofs: ['#8f969c', '#a3aaae', '#6e7a72', '#7b3f34', '#5b6266'], road: '#7a7d83',
+  dry: { dry: true, walls: ['#ece5d4', '#dccaa8', '#b9684f', '#f2eee4', '#c9b08a'], roofs: ['#8f969c', '#a3aaae', '#6e7a72', '#7b3f34', '#5b6266'], road: '#7a7d83',
     verge: '#cdbf94', gravel: '#cdb98f', hill: true, ground: DRY, leaf: DRY_LEAF,
     trees: { orchard: { fruit: 1 }, forest: { pine: 0.3, broad: 0.7 }, rest: { poplar: 0.2, broad: 0.8 }, map: { broad: 1 } } },
   // Otago: tussock (Crown #2 #7 #4), schist (#6 #9 #0 #5 #8), no poplars on
   // the open slopes (#2 #7 #9 #3); houses of one floor under iron (few; not
   // seen near).
-  otago: { walls: ['#f2eee4', '#ece5d4', '#dccaa8', '#9a9184'], roofs: ['#8f969c', '#6e7a72', '#7b3f34', '#5b6266'], road: '#7a7d83', verge: '#c9bb92',
+  otago: { dry: true, walls: ['#f2eee4', '#ece5d4', '#dccaa8', '#9a9184'], roofs: ['#8f969c', '#6e7a72', '#7b3f34', '#5b6266'], road: '#7a7d83', verge: '#c9bb92',
     gravel: '#c4b496', hill: true, floors: [1, 1, 2], shapes: ['gabled', 'gabled', 'hipped'], pitch: 25,
     ground: { ...DRY, grass: ['#bcaa76', '#cbbb88', 0.6], meadow: ['#bcaa76', '#cbbb88', 0.6], scrub: ['#a99a68', '#b8a878', 1], rock: ['#8f8a80', '#a09a90', 1] },
     leaf: DRY_LEAF, trees: { forest: { pine: 0.6, fir: 0.2, broad: 0.2 }, rest: { broad: 0.7, pine: 0.3 }, map: { broad: 0.7, poplar: 0.3 } } },
   // The Marin Headlands: golden grass and grey-green coastal scrub, groves of
   // pine, cypress and gum (Hawk Hill); white walls under tile and iron (the
   // forts; not seen near).
-  california: { walls: ['#f2eee4', '#ece5d4', '#e3d6b8', '#c9b08a'], roofs: ['#a8553a', '#9b4b36', '#8f969c', '#5b6266'], road: '#7a7d83', verge: '#cdbf94',
+  california: { dry: true, walls: ['#f2eee4', '#ece5d4', '#e3d6b8', '#c9b08a'], roofs: ['#a8553a', '#9b4b36', '#8f969c', '#5b6266'], road: '#7a7d83', verge: '#cdbf94',
     gravel: '#cdb98f', hill: true, floors: [2, 1, 2], shapes: ['hipped', 'gabled', 'flat'], pitch: 25, ground: DRY, leaf: DRY_LEAF,
     trees: { forest: { pine: 0.5, broad: 0.5 }, rest: { broad: 0.8, pine: 0.2 }, map: { broad: 0.8, pine: 0.2 } } },
   // Montréal: walk-ups of brick and grey stone, two and three floors under

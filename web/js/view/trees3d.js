@@ -1,6 +1,6 @@
 // The trees of the 3D world (world3d.js): a model of each kind, 1 m tall,
 // that every tree of that kind is drawn with, and the leaves of those near
-// the camera: cards with a picture of some sprays of leaves each (SHEETS),
+// the camera: cards with a picture of a spray of leaves each (SHEETS),
 // stuck all over the crown's lumps. From NEAR_AT on towards the camera the
 // cards grow out of the lumps, which shrink behind them, so nothing pops up.
 // The plants along the road are but cards, which grow out of the ground
@@ -17,6 +17,9 @@ const LEAF = 0, BARK = 1, BIRCH = 2, PINE = 3;
 const LAYER = Object.fromEntries(SHEETS.map((s, i) => [s.name, i])), BARKS = [0, LAYER.bark, LAYER['birch-bark'], LAYER['pine-bark']];
 // The plain colours of SHEETS, in GLSL, as SHEET[layer].
 export const SHEET = `const vec3 SHEET[${SHEETS.length}] = vec3[](${SHEETS.map(x => `vec3(${x.plain.map(v => (v / 255).toFixed(4))})`)});`;
+
+// Of each plant how many cards, and how wide (tuft).
+const TUFTS = { grass: [3, 1.3], flowers: [3, 1.3], fern: [5, 1.1], reed: [2, 0.9] };
 
 // The boughs of a bare tree: where they start, how thick, where each ends.
 const BOUGHS = {
@@ -63,10 +66,10 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 // card has besides (TREE_IN). core: the trunk and the lumps of its crown, in
 // full, or plain for far off; at low detail the plain cones of old. cards:
 // its leaves near by. bare: in winter, its boughs to be seen through its
-// twigs (world3d.js's TREE_FS), and twigs on its cards. Of a plant (PLANTS)
-// only cards.
+// twigs (world3d.js's TREE_FS), and no cards. Of a plant (PLANTS) only
+// cards.
 export function model(kind, far, detail = 1, bare = false) {
-  const core = [], cards = [], rnd = dice(kind.length * 977 + kind.charCodeAt(0) * 31 + 7), own = bare ? LAYER.twigs : LAYER[kind];
+  const core = [], cards = [], rnd = dice(kind.length * 977 + kind.charCodeAt(0) * 31 + 7), own = LAYER[kind];
   const put = (p, w, n, tone) => core.push(...p, w, ...n, tone, ...(w === LEAF ? n.map((c, i) => (kind === 'fir' ? -0.6 * p[i] * (i < 2) : -0.045 * c)) : [0, 0, 0]),
     -1 - (w === LEAF ? own : BARKS[w]));
   // A flat face; n: the way it faces, for each corner its own or one for all.
@@ -97,10 +100,10 @@ export function model(kind, far, detail = 1, bare = false) {
   };
   // A card of leaves: its middle, the way its spot of the crown faces (the
   // light on it), which way along it is up, half its width and height.
-  const card = (at, out, flat, up, w, h, cell, tone) => {
+  const card = (at, out, flat, up, w, h, layer, tone) => {
     const v = unit(up.map((c, i) => c - flat[i] * (up[0] * flat[0] + up[1] * flat[1] + up[2] * flat[2]))), u = cross(v, flat);
     const corner = k => { const [s, t] = [[-1, -1], [1, -1], [1, 1], [-1, 1]][k], o = u.map((c, i) => c * s * w + v[i] * t * h);
-      cards.push(...at, LEAF, ...unit(out.map((c, i) => c + (o[i] / Math.max(w, h)) * 0.45)), tone, ...o, k + 4 * cell); };
+      cards.push(...at, LEAF, ...unit(out.map((c, i) => c + (o[i] / Math.max(w, h)) * 0.45)), tone, ...o, k + 4 * layer); };
     for (const k of [0, 1, 2, 0, 2, 3]) corner(k);
   };
   // A lump of leaves: an icosahedron near (20 faces), an octahedron far off
@@ -122,7 +125,7 @@ export function model(kind, far, detail = 1, bare = false) {
     const p = v.map((c, i) => { const k = push(i); return c.map((o, j) => mid[j] + o * R[j] * k); }), out = c => unit(c.map((o, j) => o / R[j]));
     f.forEach((t, i) => face(t.map(k => p[k]), LEAF, t.map(k => out(v[k])), tone * jit(i + seed * 7) * (bare ? 0.75 : 1)));
     if (!far && !detail) return;
-    if (!far) for (let i = 0; i < n; i++) {
+    if (!far && !bare) for (let i = 0; i < n; i++) {
       const up = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996 + seed, r = Math.sqrt(1 - up * up), o = [Math.cos(a) * r, Math.sin(a) * r, up], k = 0.86 + rnd() * 0.2;
       const at = o.map((c, j) => mid[j] + c * R[j] * k);
       if (lumps.some(l => Math.hypot(...at.map((c, j) => (c - l.mid[j]) / l.R[j])) < 0.75)) continue;
@@ -133,8 +136,9 @@ export function model(kind, far, detail = 1, bare = false) {
     lumps.push({ mid, R });
   };
   const done = () => ({ core: new Float32Array(core), cards: new Float32Array(cards) });
-  // A plant: cards crossed round its foot, its picture standing on their
-  // lower edge, `wide` its height; light by the way it leans, darker low.
+  // A plant: n cards crossed round its foot, its picture standing on their
+  // lower edge, `wide` how wide, in its heights; light by the way it leans,
+  // darker low.
   const tuft = (n, wide) => {
     for (let i = 0; i < n; i++) {
       const a = ((i + rnd() * 0.5) / n) * Math.PI, u = [Math.cos(a), Math.sin(a)];
@@ -144,8 +148,7 @@ export function model(kind, far, detail = 1, bare = false) {
       }
     }
   };
-  if (kind === 'grass' || kind === 'flowers') { if (!far) tuft(3, 1.3); return done(); }
-  if (kind === 'fern' || kind === 'reed') { if (!far) tuft(kind === 'fern' ? 3 : 2, kind === 'fern' ? 1.6 : 0.9); return done(); }
+  if (TUFTS[kind]) { if (!far) tuft(...TUFTS[kind]); return done(); }
   if (detail === 0) {
     // As of old: two cones, four sides far off and six near.
     const sides = far ? 4 : 6;

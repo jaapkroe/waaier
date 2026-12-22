@@ -2,7 +2,7 @@
 // trees with their leaves, and the maps the sun's shadows are made with.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EX, TREES } from '../web/js/engine/scenery.js';
+import { BARE, EX, TREES } from '../web/js/engine/scenery.js';
 import { lightOf } from '../web/js/engine/sky.js';
 import { BONES_N, PAINTS, pose, riderModel } from '../web/js/view/rider3d.js';
 import { LAYERS, Shadows } from '../web/js/view/shadows.js';
@@ -45,14 +45,15 @@ for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bik
 });
 
 // Every kind of tree is some 1 m tall at every distance, its leaves stay
-// within reach of it, and it has cards only near by and not at low detail.
+// within reach of it, and it has cards only near by, not at low detail and
+// not when it is bare (BARE in winter).
 test('trees have leaves near by, of one size with the tree behind them', () => {
-  for (const kind of TREES) for (const bare of [false, true]) {
+  for (const kind of TREES) for (const bare of BARE.includes(kind) ? [false, true] : [false]) {
     const full = model(kind, false, 1, bare), far = model(kind, true, 1, bare), low = model(kind, false, 0, bare);
-    assert.ok(full.cards.length && !far.cards.length && !low.cards.length, kind);
+    assert.ok(!full.cards.length === bare && !far.cards.length && !low.cards.length, kind);
     assert.ok(far.core.length < full.core.length);
     const top = m => { let t = 0; for (let i = 0; i < m.length; i += CORNER) t = Math.max(t, m[i + 2] + (m[i + 11] < 0 ? 0 : m[i + 10])); return t; };
-    for (const m of [full.core, full.cards, far.core]) {
+    for (const m of [full.core, ...(bare ? [] : [full.cards]), far.core]) {
       assert.ok(m.every(Number.isFinite));
       assert.ok(top(m) > 0.75 && top(m) < 1.25, `${kind}: ${top(m)}`);
       for (let i = 0; i < m.length; i += CORNER) assert.ok(Math.hypot(m[i + 4], m[i + 5], m[i + 6]) < 1.1);

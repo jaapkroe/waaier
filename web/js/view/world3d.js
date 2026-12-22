@@ -65,7 +65,8 @@ float bright(vec3 n) { return (uLight.x + (1.0 - uLight.x) * 1.25 * max(0.0, dot
 // MATERIALS, in its colour's alpha) as a weight of each, for GROUND_FS;
 // where on the ground, in m from uOrigin.
 const MAT_N = Math.ceil(MATERIALS.length / 4) * 4;
-// Each material's plain colour; 0 for one whose picture takes only how light the colour is (under), else 1.
+// Each material's plain colour (PLAIN), and HUE: 0 for one `under`, whose
+// corner is its plain colour as light as the corner's, else 1.
 const PLAINS = `const vec3 PLAIN[${MAT_N}] = vec3[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) =>
   `vec3(${(MATERIALS[i]?.plain || [255, 255, 255]).map(v => (v / 255).toFixed(3))})`).join(', ')});
 const float HUE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => (MATERIALS[i]?.under ? '0.0' : '1.0')).join(', ')});`;
@@ -100,7 +101,8 @@ void main() {
   vW = aPos.xy - uOrigin;
   int m = int(aCol.a * 255.0 + 0.5) - 1;
   for (int i = 0; i < ${MAT_N / 4}; i++) vMat[i] = vec4(equal(ivec4(4 * i) + ivec4(0, 1, 2, 3), ivec4(m)));
-  vTo = m < 0 ? vec4(0.0, 0.0, 0.0, 1.0) : toward(vCol, PLAIN[m]) * vec4(vec3(HUE[m]), 1.0);
+  vTo = m < 0 ? vec4(0.0, 0.0, 0.0, 1.0)
+    : toward(lit(mix(PLAIN[m] * dot(aCol.rgb, LUMA) / max(dot(PLAIN[m], LUMA), 0.02), aCol.rgb, HUE[m])), PLAIN[m]);
 }`;
 
 const TREE_VS = `#version 300 es
@@ -241,8 +243,8 @@ void main() {
 // Each in the colours of its picture (SHEETS, tint), once they have come
 // (uSheets): a card's (vLeaf) what its picture leaves open is open, alpha
 // saying how much of the pixel a leaf covers, the more of it kept the
-// smaller it is; a lump that picture's mean; bark round the trunk, twice,
-// BARK m high.
+// smaller it is; bark round the trunk, twice, BARK m high. A lump keeps its
+// tree's colour, which is the picture's plain one as the tree has it.
 const TWIGS = 0.35, BARK = 1.2;
 const TREE_FS = `#version 300 es
 precision mediump float;
@@ -259,11 +261,13 @@ out vec4 o;
 ${SHADED}
 ${SHEET}
 ${TINT}
+float chroma(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
 void main() {
   bool crown = abs(vLeaf.z) < 0.5;
   if (uBare > 0.5 && crown == (uBare < 1.5)) discard;
   vec3 c = vCol;
-  vec4 to = toward(vCol, SHEET[int(vLeaf.w + 0.5)]);
+  vec3 plain = SHEET[int(vLeaf.w + 0.5)];
+  vec4 to = toward(vCol, plain);
   float a = 1.0;
   if (vLeaf.z > 0.5) {
     vec4 t = texture(uLeaves, vLeaf.xyw);
@@ -273,15 +277,14 @@ void main() {
     // A card seen from its side is but a spike: it goes.
     a *= smoothstep(0.08, 0.3, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), normalize(vP))));
     if (a < 0.1) discard;
-    c = tint(t.rgb, to);
-  } else if (uSheets > 0.0 && crown) {
-    c = tint(textureLod(uLeaves, vec3(0.5, 0.5, vLeaf.w), 16.0).rgb, to);
-  } else if (uSheets > 0.0) {
+    // The season's colour on what has colour, a leaf's or a blade's, not on its grey twigs.
+    c = tint(t.rgb, vec4(to.rgb * clamp(chroma(t.rgb) / max(chroma(plain), 0.05), 0.0, 1.0), to.a));
+  } else if (uSheets > 0.0 && !crown) {
     // Round the trunk from either side, so its seam has no jump in the mips.
     highp float u = atan(vBark.y, vBark.x) / 3.1415927, v = atan(-vBark.y, -vBark.x) / 3.1415927;
     highp float h = vBark.z / ${BARK.toFixed(2)};
-    highp vec2 dx = vec2(dFdx(u), dFdx(h)), dy = vec2(dFdy(u), dFdy(h));
-    if (abs(dx.x) + abs(dy.x) > 0.5) { dx.x = dFdx(v); dy.x = dFdy(v); }
+    highp vec2 dx = vec2(dFdx(u), dFdx(h)), dy = vec2(dFdy(u), dFdy(h)), dv = vec2(dFdx(v), dFdy(v));
+    if (abs(dx.x) + abs(dy.x) > 0.5) { dx.x = dv.x; dy.x = dv.y; }
     c = tint(textureGrad(uLeaves, vec3(u, h, vLeaf.w), dx, dy).rgb, to);
   }
   c = mix(uBare > 1.5 ? c : shaded(c, normalize(vN), vLeaf.z < -0.5 ? 1.0 : 4.0), uHaze, vFog);
@@ -525,6 +528,7 @@ export class World3D {
       for (const b of this.shared) gl.deleteBuffer(b);
       if (this.skyMap) gl.deleteTexture(this.skyMap);
       if (this.photoMap) gl.deleteTexture(this.photoMap);
+      if (this.sheetMap) gl.deleteTexture(this.sheetMap);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     this.parts.clear();
@@ -686,10 +690,13 @@ export class World3D {
   async #sheets() {
     this.sheetMap = await this.#layers(SHEETS.map(sheetPicture), 2);
     this.leafAt = null;
+    // The shadows of the crowns again, now with their leaves.
+    this.shadows?.layers.forEach(l => { l.key = null; });
   }
 
-  // The trees near enough for leaves, by kind, onto the GPU: again each
-  // STEP m the camera goes, or when a piece comes or goes.
+  // The trees near enough for leaves, and the plants near enough to be
+  // drawn, by kind, onto the GPU: again each STEP m the camera goes, or when
+  // a piece comes or goes.
   #leafy() {
     const { gl, cam } = this, STEP = 8, key = [...this.parts.keys()].join(), was = this.leafAt;
     if (this.plain || !this.sheetMap || (was?.key === key && Math.hypot(cam.x - was.x, cam.y - was.y) < STEP)) return;

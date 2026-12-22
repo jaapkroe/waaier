@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { MATERIALS, materialPicture } from '../../web/js/engine/scenery.js';
+import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../../web/js/engine/scenery.js';
 import { skyPicture } from '../../web/js/engine/sky.js';
 import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
 
@@ -135,7 +135,7 @@ try {
     set: { view: 'street', solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: false, bots: 0 }, road: null, v: 2 } } });
   all.push(c);
   const pictures = [];
-  c.page.on('response', r => { const p = new URL(r.url()).pathname; if (/^\/(skies|textures)\//.test(p)) pictures.push(`${p} ${r.status()}`); });
+  c.page.on('response', r => { const p = new URL(r.url()).pathname; if (/^\/(skies|textures|plants)\//.test(p)) pictures.push(`${p} ${r.status()}`); });
   const asked = [];
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC', 'base64');
   const points = await c.page.evaluate(async () => {
@@ -188,8 +188,11 @@ try {
     // And those of its materials, every one: there where make textures made them.
     const asks = MATERIALS.map(m => `/${materialPicture(m)} ${existsSync(join('web', materialPicture(m))) ? 200 : 404}`);
     await until('the pictures of its materials', async () => asks.every(a => pictures.includes(a)));
+    // And those of its trees and plants: there where make plants made them.
+    const sheets = SHEETS.map(s => `/${sheetPicture(s)} ${existsSync(join('web', sheetPicture(s))) ? 200 : 404}`);
+    await until('the pictures of its trees and plants', async () => sheets.every(a => pictures.includes(a)));
   }
-  console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road and the pictures of its sky and materials');
+  console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road and the pictures of its sky, materials, trees and plants');
 
   // A host's kept plan, while its road comes: shown as kept, and a change
   // then goes to the group with the road, and is kept.

@@ -182,14 +182,13 @@ const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 export const PLANTS = ['grass', 'flowers', 'fern', 'reed'];
 // The pictures of the trees and the plants (generate/plants.py makes them;
 // docs/world3d.md, "Trees and plants"), one each: of a kind of tree its
-// leaves or needles, the twigs of a bare one, and the plants, cut out for
-// cards; bark to lay round a trunk. plain: the colour its picture has on
-// the whole, which plants.py brings it to: of a tree's leaves those of
-// summer; a plant's own in summer, which changes as its land's colour does
-// (build).
+// leaves or needles, and the plants, cut out for cards; bark to lay round a
+// trunk. plain: the colour its picture has on the whole, which plants.py
+// brings it to: of a tree's leaves those of summer; a plant's own in summer
+// (build changes it).
 const mean = cs => cs.map(hex).reduce((a, c) => a.map((v, i) => v + c[i] / cs.length), [0, 0, 0]).map(Math.round);
 export const SHEETS = [
-  ...TREES.map(name => ({ name, plain: mean(LEAF[name]) })), { name: 'twigs', plain: mean(Object.values(SEASON.winter.leaf).flat()) },
+  ...TREES.map(name => ({ name, plain: mean(LEAF[name]) })),
   { name: 'bark', plain: [92, 74, 59] }, { name: 'birch-bark', plain: [219, 217, 204] }, { name: 'pine-bark', plain: [153, 97, 64] },
   { name: 'grass', plain: [122, 142, 75] }, { name: 'flowers', plain: [109, 119, 69] }, { name: 'fern', plain: [110, 135, 72] },
   { name: 'reed', plain: [112, 123, 82] },
@@ -205,8 +204,9 @@ const toLine = (x, y, [ax, ay], [bx, by]) => {
 // has seasons (sky.js's seasonal); in the mountains the woods are mostly fir,
 // and stay green. place: a region's own summer ground and leaves (looks.js);
 // its own leaves keep them all year, as the holm oaks, olives and cypresses
-// of the south do. bare: the kinds of tree without leaves now; vine: the
-// colour of the vines' rows.
+// of the south do. bare: the kinds of tree without leaves now; flowers:
+// whether the flowers of spring and summer are out; vine: the colour of the
+// vines' rows.
 export function seasonColours(season, lat, hill = false, place = {}) {
   const s = SEASON[season], k = s ? seasonal(lat) : 0;
   const base = { ...GROUND }, leaf = {};
@@ -218,7 +218,10 @@ export function seasonColours(season, lat, hill = false, place = {}) {
   }
   const fields = FIELDS.map((c, i) => blend(c, hex(s?.fields[i] || '#000000'), s ? k : 0));
   for (const kind of TREES) leaf[kind] = (place.leaf?.[kind] || (k > 0.5 && s?.leaf[kind] ? s.leaf[kind] : LEAF[kind])).map(hex);
-  return { ground, fields, leaf, bare: new Set(season === 'winter' && k > 0.5 ? BARE.filter(x => !place.leaf?.[x]) : []), vine: hex((k > 0.5 && s?.vine) || VINE) };
+  return {
+    ground, fields, leaf, bare: new Set(season === 'winter' && k > 0.5 ? BARE.filter(x => !place.leaf?.[x]) : []),
+    flowers: !(['autumn', 'winter'].includes(season) && k > 0.5), vine: hex((k > 0.5 && s?.vine) || VINE),
+  };
 }
 
 
@@ -2790,22 +2793,26 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   let plantCount = 0;
   if (detail > 0) {
     // Grass, flowers, ferns and reeds along our road, as its land grows them
-    // (GROWS: of each kind so many a metre of road on each side), the more
-    // the nearer the verge, out to PLANT_OUT m from it. Not in a junction's
+    // (GROWS: of each kind so many a metre of road on each side; grass for
+    // ferns where the summers are dry, looks.js's dry), the more the nearer
+    // the verge, out to PLANT_OUT m from it. Not in a junction's
     // mouth, on a bridge, a bank or a stretch ridden again, on another road,
-    // in a house, on a steep cut, nor where snow lies; flowers only in spring
-    // and summer.
+    // in a house, on water, on a steep cut, nor where snow lies; flowers
+    // only where they are out (seasonColours).
     const GROWS = {
       [GRASS]: { grass: 2 }, [MEADOW]: { grass: 1.4, flowers: 0.8 }, [FARM]: { grass: 1, flowers: 0.4 }, [ORCHARD]: { grass: 1.4 },
-      [FOREST]: { fern: 0.8, grass: 0.3 }, [SCRUB]: { fern: 0.5, grass: 0.8 }, [HEATH]: { grass: 0.8 }, [WET]: { reed: 1.6, grass: 0.5 },
+      [FOREST]: S.dry ? { grass: 0.6 } : { fern: 0.8, grass: 0.3 }, [SCRUB]: S.dry ? { grass: 1 } : { fern: 0.5, grass: 0.8 },
+      [HEATH]: { grass: 0.8 }, [WET]: { reed: 1.6, grass: 0.5 },
       [PARK]: { grass: 0.4 }, [TOWN]: { grass: 0.4 }, [CEMETERY]: { grass: 0.4 }, [PITCH]: { grass: 0.2 }, [VINEYARD]: { grass: 0.8 },
     };
-    const TALL = { grass: 0.55, flowers: 0.6, fern: 0.75, reed: 1.6 }, PLANT_OUT = 3.2;
-    // Each plant's colour: its plain one, as much lighter or darker as its
-    // land is now than in summer, and the rest of that change added.
-    const LAND_OF = { grass: GRASS, flowers: MEADOW, fern: FOREST, reed: WET };
-    const flowers = ['spring', 'summer'].includes(sky?.season || 'summer'), lum = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
-    const tint = Object.fromEntries(SHEETS.filter(x => PLANTS.includes(x.name)).map(({ name, plain }) => {
+    const TALL = { grass: 0.55, flowers: 0.6, fern: 0.75, reed: 1.6 }, PLANT_OUT = 3.2, SHADE = 0.85;
+    // Grass and flowers in the colour of the ground they stand in, a little
+    // darker in their own shade (SHADE). Ferns and reeds in their plain one,
+    // as much lighter or darker as their land (LAND_OF) is now than in
+    // summer, and the rest of that change added.
+    const LAND_OF = { fern: FOREST, reed: WET };
+    const lum = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    const tint = Object.fromEntries(SHEETS.filter(x => LAND_OF[x.name]).map(({ name, plain }) => {
       const was = summer(LAND_OF[name]), is = [0, 0, 0];
       for (const n of [0.1, 0.3, 0.5, 0.7, 0.9]) paint(is, LAND_OF[name], n, 0.2, own, now.fields);
       const k = lum(is) / lum(was);
@@ -2823,17 +2830,18 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         if (!grows) continue;
         let i = 0;
         for (const kind in grows) {
-          const many = grows[kind] * ROAD_STEP * (kind === 'flowers' && !flowers ? 0 : 1);
+          const many = grows[kind] * ROAD_STEP * (kind === 'flowers' && !now.flowers ? 0 : 1);
           for (let j = 0; j < many; j++, i++) {
             const seed = n * 97 + (e > 0 ? 53 : 0) + i * 7.1;
             if (j + 1 > many && hash(seed) > many - j) break;
             const t = hash(seed + 1) * ROAD_STEP, o = from + PLANT_OUT * hash(seed + 2) ** 1.5;
             if (bank.drop >= 0.7 && o < bank.o1) continue;
             const x = p.x + ax * t + rx * e * o, y = p.y + ay * t + ry * e * o;
-            if (!mine(x, y) || !clear(x, y) || !clearOfRoad(x, y) || inHouse(x, y, 0.3)) continue;
+            if (!mine(x, y) || !clear(x, y) || !clearOfRoad(x, y) || inHouse(x, y, 0.3) || WATERS.includes(cls.nearest(x, y))) continue;
             const z = G.at(x, y);
             if (Math.abs(G.at(x + 1, y) - G.at(x - 1, y)) + Math.abs(G.at(x, y + 1) - G.at(x, y - 1)) > 1.6 || snowAt(z) > 0.3) continue;
-            const c = tint[kind], v = 0.9 + 0.2 * hash(seed + 3), size = TALL[kind] * (0.75 + 0.5 * hash(seed + 4));
+            const c = tint[kind] || colour(x, y, z, 1, 0, 0, 1, 0).slice(0, 3).map(u => (u / sun) * SHADE);
+            const v = 0.9 + 0.2 * hash(seed + 3), size = TALL[kind] * (0.75 + 0.5 * hash(seed + 4));
             const b = blockAt(x, y, GROVE, 2);
             (b.trees[kind] ||= new Many()).add(x, y, z - 0.03, size, c[0] * v, c[1] * v, c[2] * v, hash(seed + 5) * Math.PI * 2);
             grow(b, x - size / 2, y - size / 2, z);

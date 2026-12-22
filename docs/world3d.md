@@ -19,9 +19,11 @@ It has three levels of detail (*Settings → View → Detail*):
 | Things of the map | towers, wind turbines, churches | and benches, lamps, bus stops, statues near the road | and bins, bollards, bike racks, gates |
 | Fences, hedges, wires | — | near the road | further |
 | Trees | cones | eight kinds | fuller and further; more bushes |
+| Plants along the road | — | near | further |
 
 How many and how far: `DETAILS` in `web/js/engine/scenery.js`, and for the
-trees `TREES_AT` in `web/js/view/world3d.js`. A world holds all its box
+trees `TREES_AT` in `web/js/view/world3d.js`, for their leaves and the
+plants `NEAR_AT` and `PLANT_AT` in `web/js/view/trees3d.js`. A world holds all its box
 has; the detail chooses how much of it is built, so a dense town gets the
 houses nearest the route. Each route's region and signs are in
 `routes/worlds.mjs`.
@@ -264,11 +266,11 @@ class of land and height, and the map's own trees; none on our road or any
 other, a cut beside it, or in a house. Each kind has its own shape, turned
 and sized at random, with bushes under them. They are kept in groves.
 
-**Plants.** Along our road, out to some metres from its verge and the more
-the nearer, what its land grows (`GROWS`, of `PLANTS`): grass, flowers in
-spring and summer, ferns in a wood, reeds in a marsh; in the colour that
-land has now. None in a junction's mouth, on a bridge, a bank, a steep cut
-or a stretch ridden again, on another road, in a house, or where snow lies.
+**Plants.** Near the verge of our road, what its land grows (`GROWS`, of
+`PLANTS`): grass, flowers but in a place's autumn and winter, ferns in a
+wood but where the summers are dry, reeds in a marsh. Grass and flowers
+have the colour of the ground they stand in, a little darker; ferns and
+reeds their own, changed as their land (`LAND_OF`) is now from summer.
 They are kept with the trees, each kind as a kind of tree.
 
 **Materials.** Each corner of the ground and the roads has its material
@@ -310,8 +312,7 @@ start:
 - **The sky's picture** of the time of day and the weather
   ([below](#the-sky)).
 - **Shadows** under a clear sky ([below](#shadows)).
-- **Bare trees** in winter: boughs and a haze of twigs, with twigs to be
-  seen near by.
+- **Bare trees** in winter: boughs and a haze of twigs.
 - **Rain** as streaks over the picture.
 
 The drawn road (`view/world.js`) has the same sky, light and season in its
@@ -336,18 +337,19 @@ pedals leaves the saddle and the bike leans under them.
 
 `web/js/view/trees3d.js`: a tree is a trunk and lumps for a crown, and near
 the camera (`NEAR_AT`) leaves: cards all over the lumps, each with the
-picture of a spray of its kind's leaves or needles, or in winter of twigs
-(`SHEETS`, [generated](generate.md)). They grow out of the lumps as the
-rider comes nearer, so no tree changes at once. A plant is but cards crossed
-at its foot, with its picture, which grow out of the ground from `PLANT_AT`
-on. A lump has the mean colour of its leaves' picture, and a trunk the
-picture of its bark laid round it. Each picture is changed as the tree's or
-the plant's colour is from the plain one of the picture, as the ground's
-are ([materials](#materials)). The light on a tree, as on a rider, is worked
-out as it is drawn, by the way each spot of its crown faces. Until the
-pictures have come, where they were not made (`make plants`), and when
-frames are slow (`plain`), the trees are their lumps in their colours, and
-there are no plants.
+picture of a spray of its kind's leaves or needles (`SHEETS`,
+[generated](generate.md)); a tree bare in winter has none. They grow out
+of the lumps as the rider comes nearer, so no tree changes at once. A plant
+is but cards crossed at its foot, with its picture, which grow out of the
+ground from `PLANT_AT` on. A lump has its tree's colour, and a trunk the
+picture of its bark laid round it. Each picture is changed as the tree's
+or the plant's colour is from the plain one of the picture, as the
+ground's are ([materials](#materials)); on a card only as much as a pixel
+has colour, so that the season turns the leaves and not their grey twigs.
+The light on a tree, as on a rider, is worked out as it is drawn, by the
+way each spot of its crown faces. Until the pictures have come, where they
+were not made (`make plants`), and when frames are slow (`plain`), the
+trees are their lumps in their colours, and there are no plants.
 
 ### The sky
 
@@ -479,8 +481,8 @@ which are there. Tap it for sharper or coarser.
 A weak GPU, or software rendering, may draw few frames a second. Then the
 world is drawn coarser by itself (`Pace` in `scenery.js`), never sharper
 than chosen, and sharper again when it keeps up, waiting longer each time so
-it does not swing to and fro. Below one pixel to a CSS pixel the shadows and
-the loose leaves go too (`plain` in `world3d.js`), which take most of the
+it does not swing to and fro. Below one pixel to a CSS pixel the shadows,
+the loose leaves and the plants go too (`plain` in `world3d.js`), which take most of the
 time there. It also measures the drawn road.
 
 ## Checking it

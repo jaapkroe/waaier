@@ -1,15 +1,14 @@
 """The trees' and the plants' pictures of the 3D world: for each of SHEETS in web/js/engine/scenery.js a picture,
-web/plants/NAME.webp (docs/generate.md; how the world draws them: docs/world3d.md, "Trees").
+web/plants/NAME.webp (docs/generate.md; how the world draws them: docs/world3d.md, "Trees and plants").
 
     python generate/plants.py [--only broad,grass] [--seeds 1,2,3,4 --out DIR]
 
 From the repository's root, with node. Without --seeds each is made with the seed WORDS has for it, into web/plants/;
 with them, each seed of each into DIR, to choose from.
 
-Leaves, needles, twigs and plants are photographed on white and cut out: what is white goes, and the colour of what is
-kept is spread into what went, so that further off, smaller, the picture has no white rim. Bark is a photo straight at
-it, its edges meeting the other side's, like the materials (textures.py). Each is then brought to its plain colour on
-the whole, its lights and darks kept, so that the world's colours for it hold.
+Leaves, needles and plants are photographed on white and cut out (cut). Bark is a photo straight at it, its edges
+meeting the other side's, like the materials (textures.py). Each is then brought to its plain colour on the whole, its
+lights and darks kept, so that the world's colours for it hold.
 """
 import argparse, json, os, subprocess, sys
 
@@ -45,8 +44,6 @@ WORDS = {
               "edges of the frame, with gaps between the leaves", CUT, 2),
     "bush": ("an irregular spray of small green hawthorn and hazel leaves on thin twigs, spreading out "
              "unevenly to the edges of the frame, with gaps between the leaves", CUT, 1),
-    "twigs": ("bare thin brown and grey twigs of a deciduous tree in winter, branching out from the bottom of the frame "
-              "and filling it, no leaves", CUT, 1),
     "bark": ("the bark of an old oak: deep rough furrows and ridges of grey-brown bark with a little green moss",
              LAID, 2),
     "birch-bark": ("the bark of a birch: smooth white bark with black horizontal marks and rough dark patches", LAID, 2),
@@ -63,46 +60,64 @@ WORDS = {
 
 
 def sheets():
-    """SHEETS of web/js/engine/scenery.js: [{name, plain}]."""
-    js = "import { SHEETS } from './web/js/engine/scenery.js'; console.log(JSON.stringify(SHEETS))"
+    """SHEETS and PLANTS of web/js/engine/scenery.js: [{name, plain}], [name]."""
+    js = "import { SHEETS, PLANTS } from './web/js/engine/scenery.js'; console.log(JSON.stringify([SHEETS, PLANTS]))"
     return json.loads(subprocess.run(["node", "--input-type=module", "-e", js], check=True, capture_output=True, text=True).stdout)
 
 
 def plain(pic, colour):
     """pic, where it is not open, of colour on the whole: as much lighter or darker as colour is than its mean, and the
-    rest added, as the world does with it (docs/world3d.md, "Materials")."""
+    rest added, as the world does with it (docs/world3d.md, "Materials"). What is open is then changed so that the
+    picture's mean as a whole, as its smallest mip has it, is that colour too."""
     a = np.asarray(pic.convert("RGBA"), np.float32)
     rgb, alpha, want = a[..., :3], a[..., 3:] / 255, np.float32(colour)
     mean = (rgb * alpha).sum((0, 1)) / max(alpha.sum(), 1)
     s = (want @ LUMA) / max(mean @ LUMA, 1)
-    a[..., :3] = (s * rgb + want - s * mean).clip(0, 255)
+    rgb[:] = s * rgb + want - s * mean
+    open_ = alpha[..., 0] < 0.02
+    if open_.any():
+        rgb[open_] += (want - rgb.reshape(-1, 3).mean(0)) * rgb[..., 0].size / open_.sum()
+    a[..., :3] = rgb.clip(0, 255)
     return Image.fromarray(a.round().astype(np.uint8), "RGBA").convert(pic.mode)
 
 
-def cut(pic):
-    """The picture at KEPT, with alpha: what is as white as its background open, a margin round it too; the colour of
-    what is kept spread into the open parts."""
+def cut(pic, foot=False):
+    """The picture at KEPT, with alpha, cut from its background, the white of its border. Inside the subject, where a
+    pixel and those beside it are clearly of it (of some colour, or dark), it is kept whole; elsewhere each pixel takes
+    the subject's colour near it, covering as much as it lies from the background towards that colour, and no more
+    than its own colour says, so that the studio's grey shadows go and nothing has a light rim. Towards the edges it
+    fades out, but at a plant's foot, where it stands on the ground."""
     a = np.asarray(pic.resize((KEPT, KEPT), Image.LANCZOS), np.float32)
     rim = np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)])
-    bg = np.median(rim, 0)
-    # How far each pixel is from the background, as alpha; the colour without the background in it.
-    d = np.abs(a - bg).max(2)
-    alpha = np.clip((d - 14) / 36, 0, 1)
-    m = KEPT // 64
-    alpha[:m], alpha[-m:], alpha[:, :m], alpha[:, -m:] = 0, 0, 0, 0
-    keep = alpha > 0.02
-    rgb = np.where(keep[..., None], (a - bg * (1 - alpha[..., None])) / np.maximum(alpha[..., None], 0.02), 0)
-    # Into the open parts the mean of what is kept round them, ever wider.
-    w, c = keep.astype(np.float32), rgb * keep[..., None]
-    out = rgb.copy()
-    filled = keep.copy()
+    light = rim @ LUMA
+    bg = np.median(rim[light >= np.median(light)], 0)
+    chroma = a.max(2) - a.min(2)
+    solid = (chroma >= 40) | (a @ LUMA <= bg @ LUMA - 150)
+    inside = solid.copy()
+    inside[1:] &= solid[:-1]
+    inside[:-1] &= solid[1:]
+    inside[:, 1:] &= solid[:, :-1]
+    inside[:, :-1] &= solid[:, 1:]
+    # The subject's colour near each pixel: the mean of what is inside round it, ever wider.
+    w, c = inside.astype(np.float32), a * inside[..., None]
+    near, filled = a.copy(), inside.copy()
     for r in (2, 6, 18, 54, 160):
         cw, cc = blur(w[..., None], r)[..., 0], blur(c, r)
         k = ~filled & (cw > 1e-3)
-        out[k] = cc[k] / cw[k, None]
+        near[k] = cc[k] / cw[k, None]
         filled |= k
-    out[~filled] = (c.sum((0, 1)) / max(w.sum(), 1))
-    rgba = np.concatenate([out.clip(0, 255), alpha[..., None] * 255], 2)
+    near[~filled] = c.sum((0, 1)) / max(w.sum(), 1)
+    f = near - bg
+    cover = ((a - bg) * f).sum(2) / np.maximum((f * f).sum(2), 1)
+    own = near.max(2) - near.min(2)
+    cover = np.where(own >= 40, np.minimum(cover, chroma / np.maximum(own, 1)), cover)
+    alpha = np.where(inside, 1, np.clip(cover, 0, 1))
+    # Out towards the edges, over a sixteenth of it: rows from the top (and the bottom), columns from either side.
+    i = np.arange(KEPT, dtype=np.float32)
+    side = np.minimum(i, KEPT - 1 - i) / (KEPT / 16)
+    alpha *= np.minimum.outer(i / (KEPT / 16) if foot else side, side).clip(0, 1)
+    rgb = np.where(inside[..., None], a, near)
+    rgba = np.concatenate([rgb.clip(0, 255), alpha[..., None] * 255], 2)
     return Image.fromarray(rgba.round().astype(np.uint8), "RGBA")
 
 
@@ -112,7 +127,8 @@ def main():
     ap.add_argument("--seeds", help="instead of WORDS's: these, into --out")
     ap.add_argument("--out", default="web/plants")
     args = ap.parse_args()
-    plains = {s["name"]: s["plain"] for s in sheets()}
+    all, plants = sheets()
+    plains = {s["name"]: s["plain"] for s in all}
     names = list(plains)
     missing = set(names) - set(WORDS)
     if missing:
@@ -126,7 +142,8 @@ def main():
         for seed in map(int, args.seeds.split(",")) if args.seeds else [chosen]:
             pic = m.make(look.format(what=what), MADE, MADE, seed, wrap="tile" if look == LAID else False)
             to = f"{args.out}/{name}" + (f"-{seed}" if args.seeds else "")
-            plain(finish(pic, KEPT) if look == LAID else cut(pic), plains[name]).save(to + ".webp", quality=90, method=6, exact=True)
+            pic = finish(pic, KEPT) if look == LAID else cut(pic, foot=name in plants)
+            plain(pic, plains[name]).save(to + ".webp", quality=90, method=6, exact=True)
             print(f"{to}.webp", flush=True)
 
 
