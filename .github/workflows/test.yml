@@ -2,6 +2,8 @@ name: test
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+# One run of a branch at a time; of those that wait only the newest, which has the others' changes too.
+concurrency: test-${{ github.ref }}
 jobs:
   test:
     runs-on: ubuntu-26.04
