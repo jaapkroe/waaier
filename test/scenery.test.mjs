@@ -535,6 +535,34 @@ test('the Golden Gate hangs from its cables over its towers, with no pier in the
   assert.ok(!here.some(([, , z]) => z < mid.z - 3), 'no pier under the middle of the span');
 });
 
+test('a railway bridge over our road stands 4 m clear of it: the Trouée d\'Arenberg, and the railway over Nijmegen\'s cycle path', need('arenberg', 'nijmegen'), () => {
+  // Where the mine railway crosses the cobbles (271 m) and where the railway
+  // crosses the cycle path in Nijmegen (3.79 km), the map has a bridge some
+  // 30 and 70 m long, on the ground beyond. Over the road there nothing lies
+  // between it and RAIL_CLEAR (4 m) over it, give or take the road's slope,
+  // but the deck does, over it.
+  for (const [id, a, b] of [['arenberg', 150, 350], ['nijmegen', 3700, 3880]]) {
+    const w = load(id), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [];
+    for (let d = a; d <= b; d += 2) ps.push(Object.assign(place(d), { d }));
+    const tris = [];
+    for (const kind of ['road', 'mark', 'near']) for (const [, n] of triangles(s, kind)) {
+      const t = [0, 1, 2].map(k => s.pos.subarray(s.idx[n + k] * 3, s.idx[n + k] * 3 + 3));
+      if (t.some(([x, y]) => ps.some(p => Math.abs(x - p.x) < 40 && Math.abs(y - p.y) < 40))) tris.push(t);
+    }
+    let over = 0;
+    for (const p of ps) for (const [A, B, C] of tris) {
+      const det = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]);
+      if (!det) continue;
+      const u = ((B[1] - C[1]) * (p.x - C[0]) + (C[0] - B[0]) * (p.y - C[1])) / det, v = ((C[1] - A[1]) * (p.x - C[0]) + (A[0] - C[0]) * (p.y - C[1])) / det;
+      if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const h = u * A[2] + v * B[2] + (1 - u - v) * C[2] - p.z;
+      assert.ok(h < 0.3 || h > 3.8, `${id} at ${p.d} m: something ${h.toFixed(1)} m over the road`);
+      if (h > 3.8 && h < 8) over++;
+    }
+    assert.ok(over > 0, `${id}: the railway's deck over the road`);
+  }
+});
+
 // Each faces a stretch of the road before it, 15 to 80 m off, from which
 // the riders see it on their way up.
 test('the signs of a climb stand on its verge, not on the wall beyond it, facing the riders', need('alpe'), () => {

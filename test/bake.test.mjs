@@ -37,7 +37,7 @@ test('a polygon is filled pixel for pixel as Pillow fills it', () => {
 });
 
 // A railway of some km with a bridge somewhere along it is on the ground but
-// for that bridge, which the app draws straight over what it crosses: the
+// for that bridge, which the app draws over what it crosses: the
 // mine railway of Arenberg is a deck only over the cobbles, not for 1.4 km.
 test('a road or railway is a bridge only where Overture says, and all in a tunnel not at all', () => {
   const B = (...between) => ({ values: ['is_bridge'], between }), T = (...between) => ({ values: ['is_tunnel'], between });

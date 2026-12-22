@@ -84,10 +84,9 @@ the app draws there, and far off the kinds of land in squares (`coarse` in
 
 The header has the houses, with what the map knows of each (height, roof,
 colours and materials, use); the parts of buildings; the trees on the map;
-the roads and railways, cut where a bridge begins or ends (`stretches` in
-`bake.js`: only a bridge's own stretch is one, and one all in a tunnel is left
-out); the route's own road at
-each of its points (`own`: its class and surface); and the map's `points`
+the roads, in stretches on the ground and over bridges (`stretches` in
+`bake.js`, as the `rails`); the route's own road at each of its points
+(`own`: its class and surface); and the map's `points`
 (towers, wind turbines, statues, crosses, benches, lamps, bus stops),
 `lines` (power lines, lifts, hedges, walls, fences, guard rails),
 `streams`, `rails`, `pois` (cafés, shops, churches by name) and `towns`.
@@ -248,9 +247,10 @@ road is a zebra. In town a lamp where the map has none.
 hedges, walls, fences and guard rails as the map has them; vines in a
 vineyard, and like a hedge on no road; a stream's banks and water; a
 railway's ballast, rails and, where its country has them, the masts of its
-wires. On a bridge it lies on a deck on piers, one just beside each road
-under it; one over our road clears it by 4 m, and the railway on either side
-climbs to it at 1 in 30 on a bank.
+wires. On a bridge it lies on a girder of steel (`RAIL_DECK`) on pairs of
+columns, one just beside each road under it; one over our road clears it
+(`RAIL_CLEAR`), and the railway on either side climbs to it on a bank, which
+ends at its own slope where the map's railway ends.
 
 **Town signs.** Where the road comes into a built-up place, a sign with the
 nearest place's name as its country signs it, on the side the riders keep
