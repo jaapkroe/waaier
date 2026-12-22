@@ -41,12 +41,15 @@ export function helpSheet(app, topic) {
   ]);
 }
 
+// A long line of a text file goes on in the next one, unless it ends in an address: whole again, for a narrow screen.
+const unwrap = t => t.replace(/([^\n]{60,})\n(?=\S)/g, (line, words) => (/https?:\S+$/.test(words) ? line : words + ' '));
+
 // What others made and under which licence: web/notices.txt, read here, as an
 // app has no window beside its own to open it in.
 function notices() {
   let text = '';
   sheet(T('Licenties', 'Licences'), draw => {
-    if (!text) fetch('/notices.txt').then(r => (r.ok ? r.text() : '')).then(t => { if (t) { text = t; draw(); } }).catch(() => {});
+    if (!text) fetch('/notices.txt').then(r => (r.ok ? r.text() : '')).then(t => { if (t) { text = unwrap(t); draw(); } }).catch(() => {});
     return h('p', { class: 'notices' }, text);
   });
 }
