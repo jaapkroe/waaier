@@ -3,13 +3,11 @@
 // the camera: cards with a picture of a spray of leaves each (SHEETS),
 // stuck all over the crown's lumps. Towards the camera the cards grow out of
 // the lumps, which shrink behind them, so nothing pops up: each tree from a
-// distance of its own up to NEAR_AT, so they come one by one, not along a
+// distance of its own up to LEVELS' `leaves`, so they come one by one, not along a
 // line. The plants along the road are but cards, which grow out of the
-// ground so, up to PLANT_AT.
+// ground so, up to its `plants`.
 import { SHEETS } from '../engine/scenery.js';
 
-// m: from how far the leaves and the plants may grow, by level of detail (0: none).
-export const NEAR_AT = [0, 140, 200], PLANT_AT = [0, 60, 80];
 export const CORNER = 12; // numbers to a corner: model()'s
 
 // What a corner is of: leaves (light by the crown), or bark of its colour.

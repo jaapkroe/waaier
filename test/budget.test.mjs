@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import * as S from '../web/js/engine/scenery.js';
+import * as R from '../web/js/engine/route.js';
+import { indexed } from '../web/js/view/indexed.js';
+import { RIDER_CORNER, riderModel } from '../web/js/view/rider3d.js';
+import { CORNER, model } from '../web/js/view/trees3d.js';
+
+const has = id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url));
+
+// A picture has no more triangles than its level of detail may (LEVELS' tris),
+// wherever one rides: on a climb with a view, in a town and in a wood, 40
+// spots along each, on a wide screen, which sees the most. Without the riders
+// and who is along the road, and without the sun's maps.
+for (const [id, detail] of [['alpe', 0], ['mook', 0], ['alpe', 1], ['nijmegen', 1], ['mook', 1], ['nijmegen', 2]]) {
+  test(`${id} at the ${S.DETAIL[detail]} detail keeps within its triangles`, has(id) ? {} : { skip: `no world of ${id}: make worlds` }, () => {
+    const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
+    const route = R.unpack(JSON.parse(readFileSync(new URL(`../web/roads/${id}.json`, import.meta.url), 'utf8')));
+    const w = S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail }), place = S.placer(route, w.lat0, w.lon0);
+    const models = Object.fromEntries([...S.TREES, ...S.PLANTS].map(kind => {
+      const [full, plain] = [false, true].map(far => model(kind, far, detail)), of = c => c.length / CORNER / 3;
+      return [kind, { full: of(full.core), plain: of(plain.core), cards: of(full.cards) }];
+    }));
+    let most = [0], draws = 0;
+    for (let i = 0; i < 40; i++) {
+      const d = ((i + 0.5) / 40) * route.total, cam = S.camera(place, d, S.pathAt(w, route, d, 0.75));
+      S.look(w, S.lens(cam, 1280, 800), cam);
+      const of = S.trianglesOf(w, detail, cam, models), all = Object.values(of).reduce((a, v) => a + v, 0);
+      if (all > most[0]) most = [all, d, of];
+      draws = Math.max(draws, [...S.KINDS, 'deco'].reduce((n, kind) => n + [...S.inSight(w, kind, 0, S.reachOf(kind, detail))].length, 0));
+    }
+    assert.ok(most[0] <= S.LEVELS[detail].tris, `${Math.round(most[0])} at ${Math.round(most[1])} m, of at most ${S.LEVELS[detail].tris}: ${JSON.stringify(most[2])}`);
+    assert.ok(draws <= 120, `${draws} draws of the ground, the roads and the houses`);
+  });
+}
+
+// What lies in a block is drawn with it, so nothing long lies in one whole
+// (a hedge, a stream, a railway): a kilometre of it is cut to its blocks.
+test('a line of the map is cut to the blocks it goes through', () => {
+  const W = { near: { cell: 10 } };
+  S.cutBlocks(W);
+  const line = Array.from({ length: 401 }, (_, i) => [100 + i * 4, 50 + i, 7]), parts = W.cut(line);
+  assert.equal(parts.length, 7);
+  assert.deepEqual(parts.flatMap((p, k) => (k ? p.slice(1) : p)), line, 'each goes on where the one before ends');
+  for (const p of parts) for (const c of [0, 1]) assert.ok(Math.max(...p.map(q => q[c])) - Math.min(...p.map(q => q[c])) <= 320 + 4);
+  assert.deepEqual(W.cut(line.slice(0, 2)), [line.slice(0, 2)]);
+});
+
+test('a model’s corners are each there once, and its triangles are the same', () => {
+  for (const [data, size] of [[riderModel(false, true), RIDER_CORNER], [model('broad', false).core, CORNER], [model('fir', false).cards, CORNER]]) {
+    const { data: own, idx } = indexed(data, size), n = data.length / size;
+    assert.equal(idx.length, n);
+    assert.ok(own.length / size <= n * 0.9, `${own.length / size} of ${n} corners`);
+    for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) if (own[idx[i] * size + k] !== data[i * size + k]) assert.fail(`corner ${i}`);
+    assert.equal(new Set(Array.from({ length: own.length / size }, (_, i) => own.subarray(i * size, (i + 1) * size).join())).size, own.length / size, 'none twice');
+  }
+});
+
+test('a device starts at the level it can draw', () => {
+  assert.equal(S.startLevel(), 1, 'one that says nothing');
+  assert.equal(S.startLevel({ touch: true, cores: 6 }), 1, 'an iPhone, which keeps its memory to itself');
+  assert.equal(S.startLevel({ touch: true, cores: 8, memory: 3 }), 0, 'an old phone');
+  assert.equal(S.startLevel({ touch: true, cores: 2, memory: 4 }), 0);
+  for (const gpu of ['ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (AMD, AMD Radeon RX 6700 XT Direct3D11)', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)', 'ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics Direct3D11)']) {
+    assert.equal(S.startLevel({ gpu, cores: 12 }), 2, gpu);
+    assert.equal(S.startLevel({ gpu, touch: true }), 1, 'a tablet has it for an hour in the hand');
+  }
+  for (const gpu of ['ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)', 'ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11)', 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)', 'Apple GPU', 'ANGLE (Intel, Intel(R) Arc(TM) Graphics Direct3D11)']) {
+    assert.equal(S.startLevel({ gpu, cores: 8 }), 1, gpu);
+  }
+});

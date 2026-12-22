@@ -13,25 +13,26 @@
 // colours; the time of day and the weather are light.js's, a few numbers the
 // shaders (shaders/) have, and may change while one rides (setSky).
 import { leaning } from '../engine/bunch.js';
-import { BACK, EX, Ground, KINDS, ORIGIN, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
-  acrossAt, pathAt, placer, rays, room, sight } from '../engine/scenery.js';
-import { hex } from '../engine/things.js';
+import { BACK, EX, Ground, KINDS, LEVELS, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
+  acrossAt, pathAt, placer, room, startLevel, within } from '../engine/scenery.js';
 import { store } from '../store.js';
 import { heat } from '../where.js';
 import { pieces, served } from '../worlds.js';
 import { Actors } from './actors3d.js';
 import { Letters } from './letters3d.js';
 import { Light } from './light.js';
+import { indexed } from './indexed.js';
+import { Frame, PASSES } from './passes.js';
 import { Pictures, UNITS } from './pictures.js';
 import { RIDER_CORNER, lookOf, pose, riderModel } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
-import { DEPTH_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
+import { DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
 import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
 import { SKY_FS, SKY_VS } from './shaders/sky.js';
-import { TREE_DEPTH_FS, TREE_FS, TREE_VS } from './shaders/trees.js';
+import { TREE_DEPTH_FS, TREE_VS, treeFs } from './shaders/trees.js';
 import { OPEN, SUNLIT, Shadows } from './shadows.js';
 import { PX, SURFACES, boardOf, surfaceOf, weathered } from './signs3d.js';
-import { CORNER, NEAR_AT, PLANT_AT, model } from './trees3d.js';
+import { CORNER, model } from './trees3d.js';
 import { rain, tag } from './world.js';
 
 // The routes of routes.json that have a world (web/worlds/<id>.bin).
@@ -57,15 +58,27 @@ export function scale3d() {
   const v = store.get('scale3d');
   return v > 0 ? SCALES.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)) : 0;
 }
-// How much is drawn (engine/things.js's DETAIL): 0 low, 1 normal, 2 high.
-export const detail3d = () => { const d = store.get('detail3d'); return d === 0 || d === 2 ? d : 1; };
+// How much is drawn (LEVELS, engine/things.js's DETAIL): 0 low, 1 normal, 2
+// high. Unless the rider chose, as the device can (startLevel).
+let start = null;
+export function detail3d() {
+  const d = store.get('detail3d');
+  if ([0, 1, 2].includes(d)) return d;
+  const { hardwareConcurrency: cores, deviceMemory: memory } = navigator;
+  return (start ??= startLevel({ touch: matchMedia('(pointer: coarse)').matches, cores, memory, gpu: gpuName() }));
+}
+// What the browser calls its GPU; '' where it does not say.
+function gpuName() {
+  const gl = document.createElement('canvas').getContext('webgl2'), ext = gl?.getExtension('WEBGL_debug_renderer_info');
+  const name = (gl && String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) || '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
+}
 // Whether the pictures of what the world is made of (generate/textures.py's) are drawn: unless turned off.
 export const textures3d = () => store.get('textures3d') !== false;
 // CSS px a metre: a rider drawn larger than this (some 60 px tall) is drawn
 // fine (rider3d.js), except at the low detail and while frames are slow.
 const FINE = 35;
-// m: groves nearer than FULL have their trees in full; none beyond FAR, they shrink away before.
-const TREES_AT = [{ full: 150, far: 900 }, { full: 200, far: 1000 }, { full: 330, far: 1300 }];
 // The texture units of the shaders' samplers of pictures.js.
 const SAMPLERS = { uLeaves: UNITS.sheets, uMats: UNITS.ground, uMatSlopes: UNITS.groundSlopes, uKit: UNITS.kit, uFronts: UNITS.fronts,
   uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide };
@@ -90,7 +103,7 @@ export class World3D {
     this.drawn = '';
     this.went = 0; // when the last picture was drawn, while it moves
     this.pace = null;
-    this.frame = { tris: 0, draws: 0, gpu: null, drew: false };
+    this.frame = { tris: 0, shade: 0, draws: 0, gpu: null, drew: false };
     this.built = null;
     // Its pieces, [{from, to, url}] in m along the route (one of ours is one
     // piece), and those built, by number, each its meshes on the GPU: those
@@ -249,7 +262,7 @@ export class World3D {
     this.parts.delete(k);
     if (!p || gl.isContextLost()) return;
     for (const b of p.buffers) gl.deleteBuffer(b);
-    for (const v of p.vaos) gl.deleteVertexArray(v);
+    for (const v of p.arrays) gl.deleteVertexArray(v);
     for (const g of p.signs) if (g.map) gl.deleteTexture(g.map);
     this.actors.drop(k);
     this.nears = null;
@@ -286,15 +299,29 @@ export class World3D {
     // Of what takes shadows two: in the open, and with them.
     const both = (vs, fs) => [this.#program(vs, fs.replace(SUNLIT, OPEN)), ...(this.shadows ? [this.#program(vs, fs)] : [])];
     this.mesh = both(MESH_VS, GROUND_FS);
-    this.tree = both(TREE_VS, TREE_FS);
+    this.far = this.#program(MESH_VS, FAR_FS);
+    this.tree = both(TREE_VS, treeFs('wood'));
+    this.leaves = both(TREE_VS, treeFs('leaves'));
+    if (m.bare.length) this.bareTree = both(TREE_VS, treeFs('bare'));
     this.rider = both(RIDER_VS, RIDER_FS);
-    if (this.shadows) this.casts = { mesh: this.#program(MESH_VS, DEPTH_FS), tree: this.#program(TREE_VS, TREE_DEPTH_FS), rider: this.#program(RIDER_VS, DEPTH_FS) };
+    if (this.shadows) {
+      const cast = (vs, fs = DEPTH_FS) => this.#program(vs, fs), leaves = cast(TREE_VS, TREE_DEPTH_FS);
+      this.casts = { mesh: cast(MESH_VS), tree: m.bare.length ? leaves : cast(TREE_VS), leaves, rider: cast(RIDER_VS) };
+    }
     this.patch = this.#program(BOARD_VS, PATCH_FS);
     this.sign = this.#program(BOARD_VS, SIGN_FS);
     this.skyP = this.#program(SKY_VS, SKY_FS);
     // Who is along the road, and what they painted on it.
     this.actors = new Actors(gl, (vs, fs) => this.#program(vs, fs), !!this.shadows, m.land, this.#cold);
     this.letters = new Letters(gl, (vs, fs) => this.#program(vs, fs), !!this.shadows, target => this.#sharp(target));
+    const numbers = idx => {
+      const b = gl.createBuffer();
+      this.shared.push(b);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      return b;
+    };
+    const type = idx => (idx.BYTES_PER_ELEMENT > 2 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT);
     const vao = (data, ...sizes) => {
       const v = gl.createVertexArray(), all = sizes.reduce((a, b) => a + b, 0);
       gl.bindVertexArray(v);
@@ -304,7 +331,11 @@ export class World3D {
       return Object.assign(v, { n: data.length / all });
     };
     // A man and a woman, each coarse and, but at the low detail, fine.
-    this.riderVaos = [false, true].map(woman => [false, ...(this.detail ? [true] : [])].map(fine => vao(riderModel(woman, fine), 3, 3, RIDER_CORNER - 6)));
+    this.riderVaos = [false, true].map(woman => [false, ...(this.detail ? [true] : [])].map(fine => {
+      const { data, idx } = indexed(riderModel(woman, fine), RIDER_CORNER), v = vao(data, 3, 3, RIDER_CORNER - 6);
+      numbers(idx);
+      return Object.assign(v, { n: idx.length, type: type(idx) });
+    }));
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     this.#paint();
@@ -316,12 +347,17 @@ export class World3D {
     this.leaf = {};
     for (const kind of [...TREES, ...PLANTS]) {
       const [full, plain] = [false, true].map(far => model(kind, far, this.detail, bare.has(kind)));
-      if (TREES.includes(kind)) this.models[kind] = [full, plain].map(({ core }) => ({ shape: buffer(core), n: core.length / CORNER }));
+      const made = corners => {
+        const { data, idx } = indexed(corners, CORNER);
+        gl.bindVertexArray(null);
+        return { shape: buffer(data), numbers: numbers(idx), n: idx.length, type: type(idx) };
+      };
+      if (TREES.includes(kind)) this.models[kind] = [full, plain].map(({ core }) => made(core));
       if (!full.cards.length) continue;
-      const shape = buffer(full.cards), inst = buffer(new Float32Array(8)), v = gl.createVertexArray();
+      const card = made(full.cards), inst = buffer(new Float32Array(8)), v = gl.createVertexArray();
       gl.bindVertexArray(v);
-      this.#tree(shape, inst);
-      this.leaf[kind] = { vao: v, inst, n: full.cards.length / CORNER, trees: 0, near: (PLANTS.includes(kind) ? PLANT_AT : NEAR_AT)[this.detail] };
+      this.#tree(card, inst);
+      this.leaf[kind] = { ...card, vao: v, inst, trees: 0, near: LEVELS[this.detail][PLANTS.includes(kind) ? 'plants' : 'leaves'] };
     }
     gl.bindVertexArray(null);
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
@@ -329,8 +365,9 @@ export class World3D {
   }
 
   // What a tree's vertex array reads: its model's corners (trees3d.js's TREE_IN), and the trees.
-  #tree(shape, inst) {
+  #tree({ shape, numbers }, inst) {
     const { gl } = this;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, numbers);
     gl.bindBuffer(gl.ARRAY_BUFFER, shape);
     [0, 1, 4].forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, CORNER * 4, i * 16); });
     gl.bindBuffer(gl.ARRAY_BUFFER, inst);
@@ -367,12 +404,7 @@ export class World3D {
     this.leafAt = { key, x: cam.x, y: cam.y };
     for (const [kind, l] of Object.entries(this.leaf)) {
       const out = [], { near } = l;
-      if (!near) { l.trees = 0; continue; }
-      for (const { runs, groves: g, all } of this.parts.values()) for (let i = 0; i < runs[kind].length; i += 3) {
-        const [b, first, n] = [runs[kind][i] * 6, runs[kind][i + 1], runs[kind][i + 2]], a = all[kind];
-        if (Math.hypot(Math.max(0, g[b] - cam.x, cam.x - g[b + 3]), Math.max(0, g[b + 1] - cam.y, cam.y - g[b + 4])) > near + STEP) continue;
-        for (let o = first * 8; o < (first + n) * 8; o += 8) if (Math.hypot(a[o] - cam.x, a[o + 1] - cam.y) < near + STEP) out.push(...a.subarray(o, o + 8));
-      }
+      if (near) for (const p of this.parts.values()) within(p, kind, cam, near + STEP, out);
       l.trees = out.length / 8;
       gl.bindBuffer(gl.ARRAY_BUFFER, l.inst);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW);
@@ -383,9 +415,9 @@ export class World3D {
   #upload(m) {
     const gl = this.gl;
     if (!this.mesh) this.#setup(m);
-    const buffers = [], vaos = [];
+    const buffers = [], arrays = [];
     const buffer = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); buffers.push(b); return b; };
-    const array = () => { const v = gl.createVertexArray(); vaos.push(v); gl.bindVertexArray(v); return v; };
+    const array = () => { const v = gl.createVertexArray(); arrays.push(v); gl.bindVertexArray(v); return v; };
     // The ground, the road, the houses: all in one.
     const vao = array();
     buffer(gl.ARRAY_BUFFER, m.pos);
@@ -402,16 +434,15 @@ export class World3D {
     gl.vertexAttribIPointer(3, 4, gl.UNSIGNED_BYTE, 0, 0);
     buffer(gl.ELEMENT_ARRAY_BUFFER, m.idx);
     // Trees: one model each, as many times as there are trees.
-    const trees = {};
+    const vaos = {};
     for (const kind of TREES) {
       const inst = buffer(gl.ARRAY_BUFFER, m.trees[kind].length ? m.trees[kind] : new Float32Array(8));
       // In full, and plain: the same trees, each with its own model.
-      trees[kind] = this.models[kind].map(({ shape, n }) => { const v = array(); this.#tree(shape, inst); return { vao: v, inst, n }; });
+      vaos[kind] = this.models[kind].map(x => { const v = array(); this.#tree(x, inst); return { vao: v, inst, n: x.n, type: x.type }; });
     }
     gl.bindVertexArray(null);
     return {
-      vao, buffers, vaos, trees, all: m.trees, runs: m.runs, boxes: m.boxes, near: new Float32Array(m.boxes.length / 6), groves: m.groves,
-      groveNear: new Float32Array(m.groves.length / 6), decos: m.decos, decoNear: new Float32Array(m.decos.length / 6), decoFar: m.decoFar,
+      vao, buffers, arrays, vaos, trees: m.trees, runs: m.runs, boxes: m.boxes, groves: m.groves, decos: m.decos,
       ground: new Ground(m.ground, m.ground.data), signs: m.signs, heard: m.life.near,
     };
   }
@@ -499,7 +530,7 @@ export class World3D {
   }
 
   // A sign's picture on the GPU, made when it first comes in sight.
-  #picture(g) {
+  picture(g) {
     const { gl } = this;
     const { w, h, draw } = (g.board = boardOf(g, this.land, this.surfaces)), c = document.createElement('canvas'), ctx = c.getContext('2d');
     c.width = w * PX;
@@ -520,220 +551,19 @@ export class World3D {
     if (timing) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, timing);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    const { plain, light, made } = this, parts = [...this.parts.values()];
-    light.write(this.time, made.has('wide'));
-    // The shadows while the sun is out, and there is time for them.
-    const shaded = this.shadows && !plain && light.L.shine > 0.02 ? 1 : 0, [mesh, tree, rider] = [this.mesh, this.tree, this.rider].map(p => p[shaded]);
-    if (shaded) this.shadows.aim(light.L.sun);
-    // How far off each block is, seen by `v` from `c`.
-    const look = (v, c) => {
-      for (const p of parts) for (const [boxes, near] of [[p.boxes, p.near], [p.groves, p.groveNear], [p.decos, p.decoNear]]) {
-        for (let n = 0; n < near.length; n++) near[n] = sight(v, c, boxes, n * 6);
-      }
-    };
-    let tris = 0, draws = 0;
-    for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS, 'life']) this.frame[k] = 0;
-    const count = ([t, d]) => { tris += t; draws += d; this.frame.life += t; };
-    this.actors.frame(cam, { clock: this.clock, time: this.time, riders: riders.map(r => r.at), detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded,
+    const { plain, light } = this;
+    light.write(this.time, this.made.has('wide'));
+    for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS, 'riders', 'life']) this.frame[k] = 0;
+    const f = new Frame(this, view, W, H, riders);
+    this.actors.frame(cam, { clock: this.clock, time: this.time, riders: riders.map(r => r.at), detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.shaded,
       rains: light.L.rain > 0.3 });
-    // A program of those above for use: seen by `v` from `c`.
-    const use = ({ p, u }, v = view, c = cam) => {
-      gl.useProgram(p);
-      gl.uniformMatrix4fv(u.uM, false, v.m);
-      gl.uniform3f(u.uCam, c.x, c.y, c.z);
-      gl.uniform1f(u.uBase, c.ground);
-      if (u.uShade) this.shadows.tell(u);
-      if (u.uMats) {
-        gl.uniform1f(u.uPhotos, made.has('ground') && !plain ? 1 : 0);
-        gl.uniform1f(u.uFronted, made.has('fronts') && !plain ? 1 : 0);
-        gl.uniform2f(u.uOrigin, Math.floor(c.x / ORIGIN) * ORIGIN, Math.floor(c.y / ORIGIN) * ORIGIN);
-      }
-      if (u.uKit) gl.uniform1f(u.uKits, made.has('kit') && !plain ? 1 : 0);
-      if (u.uLeaves) {
-        gl.uniform2f(u.uEye, cam.x, cam.y);
-        gl.uniform1f(u.uNear, plain || !made.has('sheets') ? 0 : NEAR_AT[this.detail]);
-        if (u.uSheets) gl.uniform1f(u.uSheets, made.has('sheets') && !plain ? 1 : 0);
-      }
-    };
-    // Blocks in sight, from lo to hi m ahead, that lie next to each other are one draw.
-    const each = (runs, lo, hi, draw, near) => {
-      let first = -1, count = 0;
-      for (let i = 0; i < runs.length; i += 3) {
-        if (near[runs[i]] >= hi || near[runs[i]] < lo) continue;
-        if (first >= 0 && runs[i + 1] === first + count) { count += runs[i + 2]; continue; }
-        if (first >= 0) draw(first, count);
-        first = runs[i + 1];
-        count = runs[i + 2];
-      }
-      if (first >= 0) draw(first, count);
-    };
-    // The far ground of the piece under the rider alone: each piece's is all of it round it (engine/scenery.js's build).
-    const meshes = (kind, lo, hi, near) => {
-      for (const p of kind === 'far' ? [this.parts.get(this.at)] : parts) {
-        gl.bindVertexArray(p.vao);
-        each(p.runs[kind], lo, hi ?? p.decoFar, (first, count) => {
-          gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
-          tris += count / 3;
-          draws++;
-          this.frame[kind] += count / 3;
-        }, p[near]);
-      }
-    };
-    const at = TREES_AT[this.detail];
-    // The trees of these kinds, from lo to hi m off, in full or plain; bare: uBare of a kind.
-    const trees = (prog, kinds, bare, ways) => {
-      for (const kind of kinds) for (const p of parts) for (const [far, lo, hi] of ways) {
-        const t = p.trees[kind][far];
-        gl.uniform1f(prog.u.uBare, bare(kind));
-        gl.bindVertexArray(t.vao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, t.inst);
-        each(p.runs[kind], lo, hi, (first, count) => {
-          gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, first * 32);
-          gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 32, first * 32 + 16);
-          gl.drawArraysInstanced(gl.TRIANGLES, 0, t.n, count);
-          tris += (count * t.n) / 3;
-          draws++;
-          this.frame[kind] += (count * t.n) / 3;
-        }, p.groveNear);
-      }
-    };
-    const boughs = kind => (this.bare.has(kind) ? 1 : 0);
-    // The leaves near, and the plants: of those kinds.
-    const leafy = (prog, kinds = Object.keys(this.leaf)) => {
-      if (plain || !made.has('sheets')) return;
-      for (const kind of kinds) {
-        const l = this.leaf[kind];
-        if (!l?.trees) continue;
-        gl.uniform1f(prog.u.uBare, boughs(kind));
-        gl.uniform1f(prog.u.uNear, l.near);
-        gl.bindVertexArray(l.vao);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, l.n, l.trees);
-        tris += (l.trees * l.n) / 3;
-        draws++;
-        this.frame[kind] += (l.trees * l.n) / 3;
-      }
-    };
     this.#leafy();
-    // coarse: as the sun sees them, whose map has no room for more.
-    const cyclists = (prog, eye, coarse) => {
-      for (const r of riders) {
-        const body = this.riderVaos[r.look.woman ? 1 : 0][r.fine && !coarse ? 1 : 0], { u } = prog;
-        gl.bindVertexArray(body);
-        gl.uniform3f(u.uAt, ...r.at.map((v, i) => v - eye[i]));
-        gl.uniformMatrix4fv(u['uBone[0]'], false, r.bones);
-        gl.uniform1f(u.uGirth, r.look.girth);
-        gl.uniform1f(u.uGlasses, r.look.glasses ? 1 : 0);
-        if (u['uPaint[0]']) {
-          gl.uniform3fv(u['uPaint[0]'], r.look.paint);
-          gl.uniform1f(u.uDesign, r.look.design);
-          gl.uniform4fv(u.uCut, r.look.cut);
-        }
-        gl.drawArrays(gl.TRIANGLES, 0, body.n);
-        tris += body.n / 3;
-        draws++;
-      }
-    };
-    // What the sun sees: the riders in the first layer, what stands still in
-    // the others (bridges and walls too), its trees in full in the nearer.
-    if (shaded) this.shadows.frame(cam, [...this.parts.keys()].join(), (k, v, c) => {
-      const { mesh, tree, rider } = this.casts;
-      if (!k) { use(rider, v, c); cyclists(rider, [c.x, c.y, c.z], true); count(this.actors.draw(p => use(p, v, c), 'moving')); return; }
-      look(v, c);
-      use(mesh, v, c);
-      gl.uniform1f(mesh.u.uLift, 0);
-      for (const kind of ['road', 'near', 'far']) meshes(kind, 0, Infinity, 'near');
-      if (k === 1) meshes('deco', 0, Infinity, 'decoNear');
-      use(tree, v, c);
-      gl.uniform1f(tree.u.uFar, 1e6);
-      trees(tree, TREES, boughs, [[k - 1, 0, Infinity]]);
-      if (k === 1) { leafy(tree, TREES); count(this.actors.draw(p => use(p, v, c), 'near')); }
-    });
-    look(view, cam);
-    gl.viewport(0, 0, W, H);
-    gl.clearColor(...light.haze, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    use(mesh);
-    for (const kind of KINDS) {
-      // The road lies on the ground: 10 cm over it, and more further off,
-      // where the depth buffer is coarser; the lines over the road.
-      const lift = kind === 'road' ? 1 : kind === 'mark' ? 2 : 0;
-      gl.uniform1f(mesh.u.uLift, lift ? 0.07 + lift * 0.03 : 0);
-      if (lift) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-lift, -2 * lift); } else gl.disable(gl.POLYGON_OFFSET_FILL);
-      meshes(kind, 0, Infinity, 'near');
-    }
-    // What is drawn only near: windows on their walls, lamps, hedges; a
-    // little in front of what they lie on.
-    gl.uniform1f(mesh.u.uLift, 0);
-    gl.enable(gl.POLYGON_OFFSET_FILL);
-    gl.polygonOffset(-1, -3);
-    meshes('deco', 0, null, 'decoNear');
-    gl.disable(gl.POLYGON_OFFSET_FILL);
-    // The riders, each over its patch on the road; as far as its bones know, from the camera.
-    const eye = [cam.x, cam.y, cam.z - cam.ground * (1 - EX)], over = (on, write) => { (on ? gl.enable : gl.disable).call(gl, gl.BLEND); gl.depthMask(!on || write); };
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    const board = ({ u }, p, side, up) => {
-      gl.uniform3f(u.uAt, ...p.map((v, i) => v - eye[i]));
-      gl.uniform3f(u.uSide, ...side);
-      gl.uniform3f(u.uUp, ...up);
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-      draws++;
-    };
-    over(true, false);
-    gl.enable(gl.POLYGON_OFFSET_FILL);
-    gl.polygonOffset(-3, -6);
-    count(this.letters.draw(use, shaded, false));
-    if (!plain) draws += this.actors.feet(use);
-    use(this.patch);
-    gl.bindVertexArray(this.boardVao);
-    for (const { at: [x, y, z], ahead: [a, b, c] } of riders) {
-      board(this.patch, [x - a * 1.1, y - b * 1.1, z - c * 1.1 + 0.035], [b * 0.8, -a * 0.8, 0], [a * 2.3, b * 2.3, c * 2.3]);
-    }
-    gl.disable(gl.POLYGON_OFFSET_FILL);
-    over(false);
-    use(rider);
-    cyclists(rider, eye);
-    count(this.actors.draw(use, shaded));
-    over(true, false);
-    count(this.letters.draw(use, shaded, true));
-    over(false);
-    use(tree);
-    gl.uniform1f(tree.u.uFar, at.far);
-    trees(tree, TREES, boughs, [[0, 0, at.full], [1, at.full, at.far]]);
-    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    leafy(tree);
-    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    gl.useProgram(this.skyP.p);
-    gl.bindVertexArray(this.skyVao);
-    gl.uniform1f(this.skyP.u.uHorizon, 1 - (2 * view.horizon) / h);
-    gl.uniformMatrix3fv(this.skyP.u.uRay, false, rays(view.m));
-    gl.uniform2f(this.skyP.u.uEye, cam.x, cam.y);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    draws++;
-    // The signs, each standing across the road towards the riders as they
-    // come, lit as it faces; their edges over what is behind.
-    use(this.sign);
-    over(true, true);
-    gl.bindVertexArray(this.boardVao);
-    for (const g of parts.flatMap(p => p.signs)) {
-      if (Math.abs(g.x - cam.x) > 400 || Math.abs(g.y - cam.y) > 400 || !view.project(g.x, g.y, g.z)) continue;
-      if (!g.map) this.#picture(g); else gl.bindTexture(gl.TEXTURE_2D, g.map);
-      const ahead = [Math.sin(g.dir), Math.cos(g.dir)];
-      gl.uniform3f(this.sign.u.uFace, -ahead[0], -ahead[1], 0);
-      gl.uniform3f(this.sign.u.uBack, ...hex(g.board.back).map(v => v / 255));
-      board(this.sign, [g.x, g.y, g.z * EX], [ahead[1] * g.board.w, -ahead[0] * g.board.w, 0], [0, 0, g.board.h]);
-    }
-    // The twigs of the bare crowns, over all of it (TREE_FS).
-    const bare = TREES.filter(kind => this.bare.has(kind));
-    if (bare.length) {
-      use(tree);
-      over(true, false);
-      trees(tree, bare, () => 2, [[0, 0, at.full], [1, at.full, at.far]]);
-    }
-    over(false);
+    for (const pass of PASSES) pass(f);
     gl.bindVertexArray(null);
     if (timing) { gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.queries.push(timing); }
-    this.frame.tris = Math.round(tris);
-    this.frame.draws = draws;
+    this.frame.tris = Math.round(f.tris);
+    this.frame.shade = Math.round(f.shade);
+    this.frame.draws = f.draws;
   }
 
   // What the GPU took for a frame some frames ago, where it says.

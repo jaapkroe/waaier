@@ -35,5 +35,12 @@ export function cutBlocks(W) {
     pen.foot = foot;
     return pen;
   };
-  Object.assign(W, { blocks, blockAt, meshOf, grow, penAt });
+  // A line of points in pieces that each lie in one block, so that a long one
+  // is not drawn as a whole wherever its first point is.
+  const cut = (pts, size = blockSize) => {
+    const at = i => `${Math.floor((pts[i][0] + pts[i + 1][0]) / 2 / size)},${Math.floor((pts[i][1] + pts[i + 1][1]) / 2 / size)}`, out = [];
+    for (let i = 0, a = 0; i + 1 < pts.length; i++) if (i + 2 === pts.length || at(i + 1) !== at(i)) { out.push(pts.slice(a, i + 2)); a = i + 1; }
+    return out;
+  };
+  Object.assign(W, { cut, blocks, blockAt, meshOf, grow, penAt });
 }

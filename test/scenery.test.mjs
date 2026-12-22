@@ -230,8 +230,6 @@ function inBlocks(s, id) {
     for (let i = 0; i < s.runs[kind].length; i += 3) { assert.equal(s.runs[kind][i + 1], n); n += s.runs[kind][i + 2]; }
     assert.equal(n * 8, s.trees[kind].length);
   }
-  // At normal detail; low has some 40 % of it.
-  assert.ok(s.stats.triangles < 1200000, `${id}: ${s.stats.triangles} triangles`);
 }
 
 // The ground is cut to the road: as high, and never through it, also in a
@@ -347,7 +345,6 @@ test('three levels of detail: low draws nothing small, high more than normal', n
   assert.equal(tris(low), 0, 'no windows, lamps or fences at the low detail');
   assert.ok(tris(normal) > 20000, `${tris(normal)} small triangles at the normal detail`);
   assert.ok(tris(high) > tris(normal) * 1.1, `${tris(high)} at the high detail, ${tris(normal)} at the normal`);
-  assert.ok(high.decoFar > normal.decoFar && normal.decoFar > 0);
   const trees = s => Object.values(s.trees).reduce((t, a) => t + a.length / 8, 0);
   assert.ok(trees(high) > trees(normal) && trees(normal) >= trees(low), `trees ${trees(low)}, ${trees(normal)}, ${trees(high)}`);
   // The kinds of tree: more than the one of the low detail.
@@ -355,14 +352,14 @@ test('three levels of detail: low draws nothing small, high more than normal', n
 });
 
 // A world keeps all its box has; of a dense town (Kigali's 43,000 houses)
-// each detail builds the houses nearest the route, as many as DETAILS says:
+// each detail builds the houses nearest the route, as many as LEVELS says:
 // kept, or left where there was no room.
 test('each detail builds as many houses as it says, of a world that has more', need('kigali'), () => {
   const w = load('kigali');
-  assert.ok(w.world.houses.length > S.DETAILS[1].houses);
+  assert.ok(w.world.houses.length > S.LEVELS[1].houses);
   for (const detail of [0, 1]) {
     const { kept, left } = S.build(w.world, w.route, { detail }).stats.houses;
-    assert.equal(kept + left, S.DETAILS[detail].houses, `detail ${detail}`);
+    assert.equal(kept + left, S.LEVELS[detail].houses, `detail ${detail}`);
   }
 });
 

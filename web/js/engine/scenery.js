@@ -16,7 +16,7 @@
 import { country, region } from './looks.js';
 import { snowLine } from './sky.js';
 import { seasonColours } from './world/land.js';
-import { DETAILS, M } from './world/levels.js';
+import { LEVELS, M } from './world/levels.js';
 import { smooth } from './world/maths.js';
 import { nearestD } from './world/pieces.js';
 import { cutBlocks } from './world/blocks.js';
@@ -38,7 +38,9 @@ export { BACK, UP, LOOK, DOWN, NEAR, FAR, camera, half, WIDE, wideBack, tailOf, 
 export { steady, waters, SURFACES, surfaces } from './world/classes.js';
 export { decode, Grid, Ground } from './world/grids.js';
 export { TREES, ORIGIN, MATERIALS, materialPicture, WATERS, PAINT_MAT, WATER_MAT, CLASSES, BARE, PLANTS, SHEETS, sheetPicture, seasonColours } from './world/land.js';
-export { EX, EARTH, TILE, DETAILS, KINDS, STAGES } from './world/levels.js';
+export { EX, EARTH, TILE, LEVELS, FAR_AT, KINDS, STAGES, startLevel } from './world/levels.js';
+export { inSight, look, reachOf, trianglesOf, within } from './world/drawn.js';
+export { cutBlocks } from './world/blocks.js';
 export { hairpins, line, placer } from './world/line.js';
 export { Mesh, unpacked } from './world/mesh.js';
 export { firstTime, nearestD, heldAt, drawnWith } from './world/pieces.js';
@@ -55,7 +57,7 @@ export { firstTime, nearestD, heldAt, drawnWith } from './world/pieces.js';
 // lies under their near ground (docs/world3d.md, "A world in pieces").
 // lines: those painted across our road (lines.js).
 export function build(world, route, { detail = 1, step, sky, span, held = span && [span], lines = [] } = {}) {
-  const t0 = Date.now(), DET = DETAILS[detail];
+  const t0 = Date.now(), DET = LEVELS[detail];
   const [s0, s1] = span || [0, Infinity];
   const within = (d, [a, b]) => d >= a && (d < b || b >= route.total);
   const ours = d => within(d, [s0, s1]);

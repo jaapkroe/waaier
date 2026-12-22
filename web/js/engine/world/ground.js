@@ -6,7 +6,7 @@ import { noise, smooth } from './maths.js';
 
 // How far the land lies from our road, and so how fine it is.
 export function sizeTiles(W) {
-  const { world, nearest, near, far, dist } = W;
+  const { world, DET, nearest, near, far, dist } = W;
   // How far each sample is from the road: exactly near it, beyond that as
   // a chamfer, in two sweeps of the grid (a few % too far at most).
   const reach = dist.slice();
@@ -45,7 +45,7 @@ export function sizeTiles(W) {
     }
     tileFar[tj * tw + ti] = v;
   }
-  const stepOf = far => (far < 200 ? 1 : far < 700 ? 2 : far < 1800 ? 4 : 8);
+  const [c1, c2, c4] = DET.cells, stepOf = far => (far < c1 ? 1 : far < c2 ? 2 : far < c4 ? 4 : 8);
   const tileStep = (ti, tj) => (ti < 0 || tj < 0 || ti >= tw || tj >= th ? 0 : stepOf(tileFar[tj * tw + ti]));
   Object.assign(W, { reach, edge, far2, tw, th, tileFar, tileStep });
 }
@@ -145,15 +145,15 @@ export function drawGround(W) {
 
 // The far ground, round it all, and the far view round that.
 export function drawFarGround(W) {
-  const { world, route, held, within, nearest, near, far, view, kx, blockAt, meshOf, grow, edge, colour } = W;
+  const { world, DET, route, held, within, nearest, near, far, view, kx, blockAt, meshOf, grow, edge, colour } = W;
   // A grid round another keeps out of its way: in blocks of `size`, the
   // cells kept (keep, of a cell e cells to a side), `drop` m lower where
-  // under it. From `fine` cells off its middle on, of two by two cells; the
+  // under it. From `from` to `to` cells off its middle of two by two cells; the
   // corners between two of those on their edge, where it meets the fine
   // ones, on the line between them, so no crack shows.
-  const belt = (g, size, keep, under, drop, fine = Infinity) => {
+  const belt = (g, size, keep, under, drop, from = Infinity, to = Infinity) => {
     const at = (i, j) => g.data[Math.min(g.h - 1, Math.max(0, j)) * g.w + Math.min(g.w - 1, Math.max(0, i))];
-    const coarse = (i, j) => Math.max(Math.abs(i - g.w / 2), Math.abs(j - g.h / 2)) >= fine;
+    const coarse = (i, j) => { const off = Math.max(Math.abs(i - g.w / 2), Math.abs(j - g.h / 2)); return off >= from && off <= to; };
     const gz = (i, j) => (!coarse(i, j) ? at(i, j) : i & 1 ? (at(i - 1, j) + at(i + 1, j)) / 2 : j & 1 ? (at(i, j - 1) + at(i, j + 1)) / 2 : at(i, j));
     const ids = new Map();
     let tags = 0;
@@ -174,7 +174,8 @@ export function drawFarGround(W) {
     };
     for (let j = 0; j + 1 < g.h; j++) for (let i = 0; i + 1 < g.w; i++) {
       // Of a block of two by two, its first cell draws it all.
-      const big = coarse(i & ~1, j & ~1) && coarse((i & ~1) + 2, j & ~1) && coarse(i & ~1, (j & ~1) + 2) && coarse((i & ~1) + 2, (j & ~1) + 2);
+      const i0 = i & ~1, j0 = j & ~1;
+      const big = i0 + 2 < g.w && j0 + 2 < g.h && coarse(i0, j0) && coarse(i0 + 2, j0) && coarse(i0, j0 + 2) && coarse(i0 + 2, j0 + 2);
       const e = big ? 2 : 1;
       if ((big && (i & 1 || j & 1)) || i + e >= g.w || j + e >= g.h || !keep(i, j, e)) continue;
       const b = blockAt(g.x(i), g.y(j), size, 1);
@@ -198,7 +199,7 @@ export function drawFarGround(W) {
       const d = nearest(x, y), k = Math.round(d / route.step);
       return held.some(h => within(d, h)) && Math.hypot(x - (route.lon[k] - world.lon0) * kx, y - (route.lat[k] - world.lat0) * M) < edge - 100;
     };
-    belt(far, FAR_BLOCK, (i, j, e) => nearest || corners(far, i, j, e, (x, y) => !inNear(x, y)), under, 25);
+    belt(far, FAR_BLOCK, (i, j, e) => nearest || corners(far, i, j, e, (x, y) => !inNear(x, y)), under, 25, DET.rough ? 0 : Infinity, far.w / 2 - 3);
   }
   // The far view beyond the far ground, of its own piece too: under it, where
   // its cells reach in, deep enough to stay under every hill of it, to its

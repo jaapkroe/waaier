@@ -6,12 +6,17 @@ import { Packed } from './mesh.js';
 // All in a few arrays for the GPU.
 export function packWorld(W) {
   const {
-    world, detail, t0, DET, ours, phase, style, now, riding, near, road, ground, blocks, bridges, partsOf, houses, treeCount, plantCount, signs, life,
+    world, detail, t0, ours, phase, style, now, riding, near, road, ground, blocks, bridges, partsOf, houses, treeCount, plantCount, signs, life,
   } = W;
   phase('pack');
-  // Kind by kind, and within a kind block by block, row by row: the blocks
-  // in sight next to each other in a row are then one draw.
-  const order = (a, b) => a.far - b.far || a.by - b.by || a.bx - b.bx;
+  // Kind by kind, and within a kind block by block, squares of blocks within
+  // squares (Morton's order): those in sight that lie together are then one draw.
+  const spread = v => {
+    let x = (v + 0x4000) & 0x7fff;
+    for (const [by, mask] of [[8, 0xff00ff], [4, 0xf0f0f0f], [2, 0x33333333], [1, 0x55555555]]) x = (x | (x << by)) & mask;
+    return x;
+  };
+  const turn = new Map([...blocks.values()].map(b => [b, spread(b.bx) + 2 * spread(b.by)])), order = (a, b) => a.far - b.far || turn.get(a) - turn.get(b);
   const list = [...blocks.values()].filter(b => b.far < 2).sort(order);
   const groves = [...blocks.values()].filter(b => b.far === 2).sort(order);
   const decos = [...blocks.values()].filter(b => b.far === 3 && b.m.deco?.ni).sort(order);
@@ -54,7 +59,7 @@ export function packWorld(W) {
   // The width of the road in the middle of its widths (of a piece, of its own stretch).
   const mid = list => { const w = (list.length ? list : road).map(p => p.q.w).sort((a, b) => a - b); return w[w.length >> 1]; };
   return {
-    pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, decoFar: DET.deco, life,
+    pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, life,
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', bare: [...now.bare],
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge

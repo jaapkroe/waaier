@@ -128,9 +128,5 @@ export function shapeLand(W) {
       ground[a] -= by * u; ground[b] -= by * v; ground[c] -= by * w;
     }
   }
-  const D = (x, y) => {
-    const i = Math.floor((x - near.x0) / near.cell), j = Math.floor((near.y1 - y) / near.cell);
-    return i < 0 || j < 0 || i >= near.w || j >= near.h ? 1e9 : dist[j * near.w + i];
-  };
   Object.assign(W, { dist, from, zn, ground, G, L, upAt });
 }

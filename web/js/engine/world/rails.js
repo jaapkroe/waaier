@@ -4,7 +4,7 @@ import { hex } from './maths.js';
 
 // The railways, their bridges and their banks.
 export function drawRails(W) {
-  const { world, detail, mine, C, near, road, nearRoad, G, blockAt, meshOf, grow, penAt, far2, colour, spot, CONCRETE, onGround, offRoad, offWays } = W;
+  const { world, detail, mine, C, near, road, nearRoad, G, blockAt, meshOf, grow, penAt, cut, far2, colour, spot, CONCRETE, onGround, offRoad, offWays } = W;
   // Railways: a bed of ballast, two rails, and masts for the wires in the
   // Netherlands. Over a bridge on a deck on piers, at heights straight from
   // end to end; one over our road RAIL_CLEAR m clear of it, and the railway
@@ -87,11 +87,10 @@ export function drawRails(W) {
     }
     for (const run of runs) {
       if (run.length < 2) continue;
-      penAt(run[0][0], run[0][1], 'road').strip(run.map(([x, y, z]) => [x, y, z + 0.02]), 3.4, BALLAST);
+      for (const part of cut(run)) penAt(part[0][0], part[0][1], 'road').strip(part.map(([x, y, z]) => [x, y, z + 0.02]), 3.4, BALLAST);
       // Its rails, as thin as a road's lines: as far off as those (LINES).
-      const m = penAt(run[0][0], run[0][1], 'mark');
       const parts = run.reduce((out, p) => (far2(p[0], p[1]) > LINES ? out.push([]) : out.at(-1).push(p), out), [[]]).filter(r => r.length > 1);
-      for (const part of parts) for (const e of [-0.72, 0.72]) m.strip(offset(part, e, 0.12), 0.12, RAILC);
+      for (const part of parts.flatMap(p => cut(p))) for (const e of [-0.72, 0.72]) penAt(part[0][0], part[0][1], 'mark').strip(offset(part, e, 0.12), 0.12, RAILC);
       if (detail > 0 && C.masts) {
         let left = 30;
         for (let i = 1; i < run.length; i++) {

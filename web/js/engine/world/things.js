@@ -43,7 +43,7 @@ export function drawPoints(W) {
 
 // What runs along a line of the map: wires, hedges, walls, streams.
 export function drawAlong(W) {
-  const { world, detail, DET, mine, near, cls, road, nearRoad, wet, G, penAt, far2, sides, ways, boxOf, allKerbs, ctx } = W;
+  const { world, DET, mine, near, cls, road, nearRoad, wet, G, penAt, cut, far2, sides, ways, boxOf, allKerbs, ctx } = W;
   // A line in pieces of 4 m at most, each point on the ground; cut where it
   // runs on our road (a hedge mapped up to the kerb).
   const onGround = (pts, step, keep = () => true) => {
@@ -105,18 +105,17 @@ export function drawAlong(W) {
       if (tops.length > 1) along(ctx, as, tops, dd);
       continue;
     }
-    if (detail === 0 && kind !== 'city_wall') continue;
-    if (dd > (detail > 1 ? 600 : 320)) continue;
+    if (dd > (kind === 'city_wall' ? DET.lines || 320 : DET.lines)) continue;
     // A hedge, as what grows, on no road at all.
     const keep = (x, y) => mine(x, y) && offRoad(0.6)(x, y) && (kind !== 'hedge' || offWays(0.6)(x, y));
-    for (const run of onGround(pts, 4, keep)) along(ctx, kind, run.map(([x, y, z]) => [x, y, z - 0.1]), dd);
+    for (const run of onGround(pts, 4, keep)) for (const part of cut(run)) along(ctx, kind, part.map(([x, y, z]) => [x, y, z - 0.1]), dd);
   }
   // Ditches, streams and canals: water on the ground, under the roads that cross them.
   const DITCH = GROUND[WATER][0], BANK = hex('#7e9f63');
   for (const [kind, pts] of world.streams || []) {
     const w = { stream: 2.2, ditch: 1.6, drain: 1.3, canal: 5 }[kind];
     if (!w || pts.length < 2 || !pts.some(([x, y]) => far2(x, y) <= DET.roads)) continue;
-    for (const run of onGround(pts, 4, (x, y) => !wet(cls.nearest(x, y)) && mine(x, y) && offRoad(0.2)(x, y))) {
+    for (const whole of onGround(pts, 4, (x, y) => !wet(cls.nearest(x, y)) && mine(x, y) && offRoad(0.2)(x, y))) for (const run of cut(whole)) {
       const m = penAt(run[0][0], run[0][1], 'road');
       m.strip(run.map(([x, y, z]) => [x, y, z - 0.02]), w + 1.2, BANK);
       m.strip(run.map(([x, y, z]) => [x, y, z + 0.0]), w, DITCH);

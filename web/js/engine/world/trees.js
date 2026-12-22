@@ -9,7 +9,7 @@ import { Many } from './mesh.js';
 // The trees, the bushes and the vines.
 export function plantTrees(W) {
   const {
-    world, detail, mine, phase, S, now, snowAt, near, cls, road, nearRoad, deck, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, ctx, onGround,
+    world, detail, DET, mine, phase, S, now, snowAt, near, cls, road, nearRoad, deck, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, ctx, onGround,
     offRoad, decks, offWays, stood,
   } = W;
   phase('trees');
@@ -59,8 +59,7 @@ export function plantTrees(W) {
     const kind = pickOf(T.map, hash(x * 0.7 + y));
     plant(x, y, kind, kind === 'broad' ? 9 + hash(x) * 7 : size(kind, hash(y)), x + y);
   }
-  const bands = [[0, 70, 6], [70, 300, 9], [300, 900, 14]];
-  if (detail > 1) bands.push([900, 1300, 20]);
+  const bands = [[0, 70, 6], [70, 300, 9], [300, 900, 14], [900, 1300, 20]].filter(([lo]) => lo < DET.woods);
   for (const [lo, hi, S2] of bands) {
     for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
       const f = tileFar[tj * tw + ti];
@@ -83,13 +82,12 @@ export function plantTrees(W) {
   // high in the gardens too.
   if (detail > 0) {
     const UNDER = { [FOREST]: 0.16, [SCRUB]: 0.22, [PARK]: 0.08, [HEATH]: 0.05, [WET]: 0.1, [TOWN]: detail > 1 ? 0.04 : 0 };
-    const reach2 = detail > 1 ? 220 : 120;
     for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
-      if (tileFar[tj * tw + ti] >= reach2) continue;
+      if (tileFar[tj * tw + ti] >= DET.bushes) continue;
       const xa = near.x(ti * TILE) - near.cell / 2, ya = near.y(Math.min(near.h - 1, (tj + 1) * TILE)) - near.cell / 2, side = TILE * near.cell;
       for (let gx = Math.floor(xa / 5); gx * 5 < xa + side; gx++) for (let gy = Math.floor(ya / 5); gy * 5 < ya + side; gy++) {
         const x = (gx + hash2(gy * 3, gx + 1)) * 5, y = (gy + hash2(gx - 5, gy * 7)) * 5;
-        if (x < xa || x >= xa + side || y < ya || y >= ya + side || far2(x, y) >= reach2) continue;
+        if (x < xa || x >= xa + side || y < ya || y >= ya + side || far2(x, y) >= DET.bushes) continue;
         const k = cls.nearest(x, y);
         if (hash2(gx * 7, gy * 11) > (UNDER[k] || 0)) continue;
         plant(x, y, 'bush', size('bush', hash2(gx, gy * 5)) * (k === FOREST ? 1.2 : 1), gx * 17 + gy * 3);
@@ -109,7 +107,7 @@ export function plantTrees(W) {
     }
     // Vines near the road, in rows 2.5 m apart down the slope: in squares of
     // 40 m, each its own way (to 15°), the rows of two squares the same way in line.
-    const VINES = detail > 1 ? 150 : 80, SQ = 40, GAP = 2.5;
+    const VINES = DET.vines, SQ = 40, GAP = 2.5;
     for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
       if (tileFar[tj * tw + ti] >= VINES) continue;
       const xa = near.x(ti * TILE) - near.cell / 2, ya = near.y(Math.min(near.h - 1, (tj + 1) * TILE)) - near.cell / 2, side = TILE * near.cell;

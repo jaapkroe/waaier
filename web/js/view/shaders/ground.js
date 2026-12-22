@@ -3,7 +3,7 @@
 import { EX, MATERIALS, ORIGIN, PAINT_MAT, WATER_MAT } from '../../engine/scenery.js';
 import { FRONTS, FRONT_AT } from '../../engine/things.js';
 import { GROUNDS } from '../paintings.js';
-import { SUNLIT } from '../shadows.js';
+import { OPEN, SUNLIT } from '../shadows.js';
 import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, SKY_AT, TINT } from './scene.js';
 
 const f3 = v => v.toFixed(3), f6 = v => v.toFixed(6);
@@ -84,12 +84,14 @@ const WATER_SHADOW = 0.35;
 // cells, CELL m, repeat over ORIGIN m, which uOrigin moves by; so does the
 // wear laid over all (paintings.js's WIDE.wear), read twice, some 13 and 88
 // m wide, turned by whole steps. A wet road shows the sky, the more the
-// flatter one looks along it.
+// flatter one looks along it. FAR_FS is the same for what lies far off
+// (scenery.js's FAR_AT): without the pictures' detail, whose means it has, and
+// without shadows, as there are none there; so it costs a fraction.
 const PHOTO_FAR = 300, FINE_FAR = 70, CELL = 8;
 // Of each material how much of the road's wear (its cracks and seals) it shows, and of the land's.
 const WORN = { asphalt: [1, 0], setts: [0, 0.5], clinkers: [0, 0.5], slabs: [0, 0.5], gravel: [0, 0.6], dirt: [0, 0.8], verge: [0, 0.8], snow: [0, 0.2], sand: [0, 0.5] };
 const v2 = (x, y) => `vec2(${f3(x)}, ${f3(y)})`;
-export const GROUND_FS = `#version 300 es
+const groundFs = far => `#version 300 es
 precision mediump float;
 precision mediump int;
 ${SCENE}
@@ -173,7 +175,8 @@ vec3 front(int k, vec3 c, inout highp vec3 n, highp vec3 dx, highp vec3 dy, floa
 void main() {
   highp vec2 dx = dFdx(vW), dy = dFdy(vW);
   highp vec3 ex = vec3(dx, dFdx(vZ)), ey = vec3(dy, dFdy(vZ)), n = normalize(vN), lit = n;
-  float away = length(vP), near = 1.0 - smoothstep(${f3(PHOTO_FAR / 2)}, ${f3(PHOTO_FAR)}, away), fine = 1.0 - smoothstep(${f3(FINE_FAR / 2)}, ${f3(FINE_FAR)}, away);
+  ${far ? 'const float near = 0.0, fine = 0.0;' : `float away = length(vP), near = 1.0 - smoothstep(${f3(PHOTO_FAR / 2)}, ${f3(PHOTO_FAR)}, away);
+  float fine = 1.0 - smoothstep(${f3(FINE_FAR / 2)}, ${f3(FINE_FAR)}, away);`}
   vec3 c = vCol;
   if (uPhotos > 0.0 && vOf.x < ${N} && vOf.w < 0) {
     // The same material twice is one.
@@ -219,6 +222,7 @@ void main() {
   }
   o = vec4(hazed(c, vFog), 1.0);
 }`;
+export const GROUND_FS = groundFs(false), FAR_FS = groundFs(true).replace(SUNLIT, OPEN);
 
 // For the sun's maps (shadows.js), which keep only how far it sees.
 export const DEPTH_FS = `#version 300 es

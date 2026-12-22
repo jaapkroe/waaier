@@ -13,7 +13,7 @@ uniform vec3 uCam;
 uniform vec2 uEye; // where the camera is
 uniform float uBase;
 uniform float uFar;
-uniform float uNear; // NEAR_AT
+uniform float uNear; // how far off the leaves (the plants) come out (LEVELS)
 out vec3 vCol;
 out float vTone; // how light its spot of the crown is
 out float vFog;
@@ -54,7 +54,10 @@ ${TREE_PART}
 // smaller it is; bark round the trunk, twice, BARK m high. A lump keeps its
 // tree's colour, which is the picture's plain one as the tree has it.
 const TWIGS = 0.35, BARK = 1.2;
-export const TREE_FS = `#version 300 es
+// One for each of what a tree is drawn in, so that what is whole has no pixel
+// to leave out (a GPU then knows sooner what lies behind it): 'wood', its trunk
+// and lumps; 'leaves', cards; 'bare', the wood of a bare one.
+export const treeFs = of => `#version 300 es
 precision mediump float;
 ${SCENE}
 in vec3 vCol;
@@ -77,22 +80,21 @@ ${GRADED}
 float chroma(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
 void main() {
   bool crown = abs(vLeaf.z) < 0.5;
-  if (uBare > 0.5 && crown == (uBare < 1.5)) discard;
+${of === 'bare' ? '  if (uBare > 0.5 && crown == (uBare < 1.5)) discard;' : ''}
   vec3 c = vCol;
   vec3 plain = SHEET[int(vLeaf.w + 0.5)];
   vec4 to = toward(vCol, plain);
   float a = 1.0;
-  if (vLeaf.z > 0.5) {
-    vec4 t = texture(uLeaves, vLeaf.xyw);
-    highp vec2 at = vLeaf.xy * vec2(textureSize(uLeaves, 0).xy), x = dFdx(at), y = dFdy(at);
-    a = t.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
-    a = clamp((a - 0.5) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
-    // A card seen from its side is but a spike: it goes.
-    a *= smoothstep(0.08, 0.3, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), normalize(vP))));
-    if (a < 0.1) discard;
-    // The season's colour on what has colour, a leaf's or a blade's, not on its grey twigs.
-    c = tint(t.rgb, vec4(to.rgb * clamp(chroma(t.rgb) / max(chroma(plain), 0.05), 0.0, 1.0), to.a));
-  } else if (uSheets > 0.0 && !crown) {
+${of === 'leaves' ? `  vec4 t = texture(uLeaves, vLeaf.xyw);
+  highp vec2 at = vLeaf.xy * vec2(textureSize(uLeaves, 0).xy), x = dFdx(at), y = dFdy(at);
+  a = t.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
+  a = clamp((a - 0.5) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
+  // A card seen from its side is but a spike: it goes.
+  a *= smoothstep(0.08, 0.3, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), normalize(vP))));
+  if (a < 0.1) discard;
+  // The season's colour on what has colour, a leaf's or a blade's, not on its grey twigs.
+  c = tint(t.rgb, vec4(to.rgb * clamp(chroma(t.rgb) / max(chroma(plain), 0.05), 0.0, 1.0), to.a));
+` : `  if (uSheets > 0.0 && !crown) {
     // Round the trunk from either side, so its seam has no jump in the mips.
     highp float u = atan(vBark.y, vBark.x) / 3.1415927, v = atan(-vBark.y, -vBark.x) / 3.1415927;
     highp float h = vBark.z / ${BARK.toFixed(2)};
@@ -100,7 +102,7 @@ void main() {
     if (abs(dx.x) + abs(dy.x) > 0.5) { dx.x = dv.x; dy.x = dv.y; }
     c = tint(textureGrad(uLeaves, vec3(u, h, vLeaf.w), dx, dy).rgb, to);
   }
-  // A bare crown's twigs (uBare 2) of one light all over: no faces to be seen in the haze.
+`}  // A bare crown's twigs (uBare 2) of one light all over: no faces to be seen in the haze.
   highp vec3 n = normalize(vN);
   c *= uBare > 1.5 ? 0.8 * sqrt(0.5 * uSun + uSky) : vTone * light(n, vSunny * sunlit(n, vLeaf.z < -0.5 ? 1.0 : 4.0), 1.0, vLeaf.z < -0.5 ? 0.0 : 0.3);
   c = hazed(graded(c), vFog);

@@ -11,7 +11,7 @@ meter](#the-resource-meter) shows what it costs.
 
 It has three levels of detail (*Settings → View → Detail*):
 
-| | Low | Normal (default) | High |
+| | Low | Normal | High |
 |---|---|---|---|
 | Houses | those nearest the route, boxes with their roofs | twice as many; windows, doors and shop fronts near the road | twice as many again; dormers, chimneys, solar panels |
 | Other roads, streams | near the route | further | further still |
@@ -21,9 +21,11 @@ It has three levels of detail (*Settings → View → Detail*):
 | Plants along the road | — | near | further |
 | Riders | coarse | fine where drawn large | fine where drawn large |
 
-How many and how far: `DETAILS` in `web/js/engine/world/levels.js`, and for the
-trees `TREES_AT` and the riders `FINE` in `web/js/view/world3d.js`, for their leaves and the
-plants `NEAR_AT` and `PLANT_AT` in `web/js/view/trees3d.js`. A world holds all its box
+How many, how far, and how many triangles a picture has at most: one table,
+`LEVELS` in `web/js/engine/world/levels.js`; when a rider is drawn fine, `FINE`
+in `web/js/view/world3d.js`. Unless the rider chooses, a device starts at normal, an old phone or
+tablet at low and a computer with a graphics card of its own at high
+(`startLevel`). A world holds all its box
 has; the detail chooses how much of it is built, so a dense town gets the
 houses nearest the route. Each route's region and signs are in
 `routes/worlds.mjs`.
@@ -322,7 +324,7 @@ in the hairpins of the climbs everyone knows (`FAME`), where they also paint
 names and cheers on the road (`painted`), at the timed lines and most of all
 at the finish, with an arch and barriers; elsewhere hardly anyone. None
 stands on a road, in a house, a tree or, but those that swim, in water. A
-lower detail has fewer of the same ones (`life` in `DETAILS`). What moves
+lower detail has fewer of the same ones (`life` in `LEVELS`). What moves
 has a way and a time: `driving` says where the cars are at a time of the
 ride's clock, on the roads near ours but never over it, and towards the
 riders on a road of ours wide enough, on their own side; they move aside for
@@ -352,8 +354,10 @@ its own (`Packed`); else it has its own, its two numbers, and 3. MESH_VS in
 four meshes: the road, paths and walls; the lines; the near ground and
 houses; the far ground and the far view, in bigger blocks of their own
 (`FAR_BLOCK`, `VIEW_BLOCK`). What is small (windows, doors, lamps, fences,
-wires) is kept in smaller blocks (`DECO`), drawn only near. The data goes to
-the page as typed arrays, handed over without a copy.
+wires) is kept in blocks of its own (`DECO`), drawn only near. A block is
+drawn whole wherever a part of it is in sight, so what runs on for long (a
+hedge, a stream, a railway) is cut to the blocks it goes through (`cut`). The
+data goes to the page as typed arrays, handed over without a copy.
 
 **While it builds** the ride goes on, the view dark under a bar that says
 what is being done (`web/js/view/loading.js`): the map fetched, unfolded,
@@ -424,6 +428,21 @@ in `view/shaders/`, by what they draw: the ground, roads and houses, the
 trees, the riders, who is along the road, the boards (signs), the sky. The textures' units: 0 a
 sign's own, 1 the shadows, 3 the sky's, 14 and 15 while the
 pictures are painted, and those of the [pictures](#pictures) (`UNITS`).
+
+**A picture, pass by pass** (`web/js/view/passes.js`). `PASSES` is what is
+drawn, in order: into the sun's maps; the land, the roads and the houses; what
+lies flat on the road; the riders, who is along the road, the trees' wood and
+lumps; the sky, where nothing is; then what one sees through: the leaves and
+plants, the signs, the twigs of bare trees. What is whole comes first and
+throws no pixel away, so a GPU knows soon what is hidden; the leaves have a
+program of their own. Each pass gets the `Frame`: who looks and from where,
+the programs with their numbers set (`use`), and what to count. What is in
+sight, by `LEVELS`, is said in one place for the page and for the test that
+counts it (`inSight` in `engine/world/drawn.js`): of the ground, the roads and
+the houses the blocks in the picture, those further than `FAR_AT` with a
+program that has their pictures' means but not their detail nor shadows. The
+models of the riders and the trees have each corner once (`indexed.js`).
+
 The camera aims at the part of the picture the riders' row, the numbers and
 the buttons leave free (`lens`).
 
@@ -524,12 +543,12 @@ the group.
 ### Trees and plants
 
 `web/js/view/trees3d.js`: a tree is a trunk and lumps for a crown, and near
-the camera (`NEAR_AT`) leaves: cards all over the lumps, each with the
+the camera (`leaves` in `LEVELS`) leaves: cards all over the lumps, each with the
 [picture](#pictures) of a spray of its kind's leaves or needles (`SHEETS`); a tree bare in winter has none. They grow out
 of the lumps as the rider comes nearer, each tree from a distance of its
 own, so no tree changes at once and they do not come along a line. A plant
 is but cards crossed at its foot, with its picture, which grow so out of the
-ground, up to `PLANT_AT` off. A lump has its tree's colour, and a trunk the
+ground, up to `plants` off. A lump has its tree's colour, and a trunk the
 picture of its bark laid round it. Each picture is changed as the tree's
 or the plant's colour is from the plain one of the picture, as the
 ground's are ([materials](#materials)); on a card only as much as a pixel
@@ -718,7 +737,8 @@ where their lines share a point. Where no road is near, the class is not known.
 
 Off unless chosen: *Settings → Screen → Resource meter*. Once a second it
 shows the frames a second, the main thread's time a frame, the GPU's time
-where the browser tells it, triangles and draws, the pixels per CSS pixel,
+where the browser tells it, the picture's triangles (without those of the
+sun's maps) and draws, the pixels per CSS pixel,
 the level of detail, how long building took and, of a world in pieces,
 which are there. It is there to read: a tap on it is one on the picture.
 
@@ -740,6 +760,8 @@ It also measures the drawn road.
 ## Checking it
 
 `test/ui/life.mjs` looks at who is along the road at the top of the Alpe.
+`test/budget.test.mjs` counts the triangles of a picture at 40 spots of three
+routes, against `LEVELS`.
 `make views` (`test/ui/views.mjs`) draws every route's world at fixed spots,
 as the rider sees it, and compares each picture with the one approved
 before: a change made for one place shows where else it changes the world.
