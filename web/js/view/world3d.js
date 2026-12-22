@@ -16,7 +16,7 @@
 import { country } from '../engine/looks.js';
 import { BACK, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   pathAt, placer, rays, room, sheetPicture, sight } from '../engine/scenery.js';
-import { lightOf, skyPicture } from '../engine/sky.js';
+import { KNEE, LUMA, lightOf, skyPicture } from '../engine/sky.js';
 import { hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
@@ -47,19 +47,22 @@ export const detail3d = () => { const d = store.get('detail3d'); return d === 0 
 const TREES_AT = [{ full: 150, far: 900 }, { full: 200, far: 1000 }, { full: 330, far: 1300 }];
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
-// The colour of the light, and less colour under a grey sky.
-const LIT = 'vec3 lit(vec3 c) { float y = dot(c, vec3(0.3, 0.59, 0.11)); return (vec3(y) + (c - y) * uSat) * uTint; }';
+// The colour of the light.
+const LIT = 'vec3 lit(vec3 c) { return c * uTint; }';
 // A picture's colour p where the world's colour is w and the picture
 // shows plain (docs/world3d.md, "Materials"): toward gives w's lightness
 // over plain's, and what of w that leaves; tint, p times the one and the
 // other added, what would come out lighter than white as light as white.
-const TINT = `const vec3 LUMA = vec3(0.3, 0.59, 0.11);
+const TINT = `const vec3 LUMA = vec3(${LUMA});
 vec4 toward(vec3 w, vec3 plain) { float s = dot(w, LUMA) / max(dot(plain, LUMA), 0.02); return vec4(w - s * plain, s); }
 vec3 tint(vec3 p, vec4 t) { vec3 c = max(t.a * p + t.rgb, 0.0); return c / max(1.0, max(c.r, max(c.g, c.b))); }`;
-// The grade (sky.js's GRADE), the last that is done to every colour drawn:
-// a matrix, and what is added, so that what is laid over what is there
-// with some alpha comes out as if the whole picture were graded after it.
-const GRADED = 'uniform mat3 uGrade;\nuniform vec3 uGradeAdd;\nvec3 graded(vec3 c) { return uGrade * c + uGradeAdd; }';
+// The grade (sky.js's graded) of the world's own colours, lit, before the
+// haze and what the wet road shows of the sky.
+const GRADED = `uniform vec3 uGrade;
+vec3 graded(vec3 c) {
+  vec3 g = uGrade.z * c + vec3((uGrade.x - uGrade.z) * dot(c, vec3(${LUMA})) + uGrade.y);
+  return min(g, ${KNEE.toFixed(3)}) + ${(1 - KNEE).toFixed(3)} * (1.0 - exp(-max(g - ${KNEE.toFixed(3)}, 0.0) / ${(1 - KNEE).toFixed(3)}));
+}`;
 // The light on what faces n, for what turns: as sky.js's shade (uLight: its amb and norm).
 const BRIGHT = `uniform vec3 uSunAt;
 uniform vec2 uLight;
@@ -83,7 +86,6 @@ uniform float uBase;
 uniform float uLift;
 uniform float uFog;
 uniform vec3 uTint;
-uniform float uSat;
 uniform highp vec2 uOrigin;
 out vec3 vCol; // lit, out of the haze
 out float vFog; // how far into the haze
@@ -120,7 +122,6 @@ uniform float uFog;
 uniform float uFar;
 uniform float uNear; // NEAR_AT
 uniform vec3 uTint;
-uniform float uSat;
 uniform mediump float uBare; // as TREE_FS has it
 out vec3 vCol;
 out float vFog;
@@ -148,10 +149,12 @@ ${TREE_PART}
 const FLAT_FS = `#version 300 es
 precision mediump float;
 in vec3 vCol;
+in float vFog;
+uniform vec3 uHaze;
 out vec4 o;
 ${SHADED}
 ${GRADED}
-void main() { o = vec4(graded(shaded(vCol)), 1.0); }`;
+void main() { o = vec4(mix(graded(shaded(vCol)), uHaze, vFog), 1.0); }`;
 
 // The sky's picture the way d looks, at mip level lod; uSpan: how high it
 // reaches (docs/world3d.md, "The sky").
@@ -231,13 +234,13 @@ void main() {
     if (wb > 0.0) g += wb * look(b, k, dx, dy, near);
     c = (1.0 - all) * c + all / (wa + wb) * g;
   }
-  c = shaded(c);
+  c = graded(shaded(c));
   if (uWet * shine > 0.0) {
     highp vec3 v = normalize(vP);
     vec3 sky = uSpan > 0.0 ? skyAt(vec3(v.xy, -v.z), 4.0) : uHaze;
     c = mix(c, sky, uWet * shine * (0.04 + 0.5 * pow(1.0 - abs(v.z), 5.0)));
   }
-  o = vec4(graded(mix(c, uHaze, vFog)), 1.0);
+  o = vec4(mix(c, uHaze, vFog), 1.0);
 }`;
 
 // A bare tree's crown, in winter, is a haze of twigs that what lies behind
@@ -294,8 +297,8 @@ void main() {
     if (abs(dx.x) + abs(dy.x) > 0.5) { dx.x = dv.x; dy.x = dv.y; }
     c = tint(textureGrad(uLeaves, vec3(u, h, vLeaf.w), dx, dy).rgb, to);
   }
-  c = mix(uBare > 1.5 ? c : shaded(c, normalize(vN), vLeaf.z < -0.5 ? 1.0 : 4.0), uHaze, vFog);
-  o = vec4(graded(c), uBare > 1.5 ? ${TWIGS.toFixed(2)} : a);
+  c = mix(graded(uBare > 1.5 ? c : shaded(c, normalize(vN), vLeaf.z < -0.5 ? 1.0 : 4.0)), uHaze, vFog);
+  o = vec4(c, uBare > 1.5 ? ${TWIGS.toFixed(2)} : a);
 }`;
 
 // For the sun's maps (shadows.js), which keep only how far it sees: of a
@@ -321,12 +324,11 @@ uniform mat4 uM;
 uniform vec3 uAt;
 uniform mat4 uBone[${BONES_N}];
 uniform vec3 uPaint[${PAINTS.length}];
-uniform vec3 uHaze;
 uniform highp float uFog;
 uniform vec3 uTint;
-uniform float uSat;
 out vec3 vCol;
 out vec3 vP;
+out float vFog;
 ${LIT}
 ${BRIGHT}
 void main() {
@@ -334,7 +336,8 @@ void main() {
   vec3 p = uAt + (b * vec4(aPos, 1.0)).xyz, n = normalize(mat3(b) * aN);
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
-  vCol = mix(lit(min(uPaint[int(aOf.y + 0.5)] * bright(n), 1.0)), uHaze, 1.0 - exp(-length(p) / uFog));
+  vCol = lit(min(uPaint[int(aOf.y + 0.5)] * bright(n), 1.0));
+  vFog = 1.0 - exp(-length(p) / uFog);
 }`;
 
 // A dim patch on the road under a rider, under any sky; and a sign, a
@@ -357,8 +360,7 @@ const PATCH_FS = `#version 300 es
 precision mediump float;
 in vec2 vXY;
 out vec4 o;
-${GRADED}
-void main() { o = vec4(graded(vec3(0.0)), 0.35 * smoothstep(0.5, 0.1, length(vXY - vec2(0.0, 0.5)))); }`;
+void main() { o = vec4(0.0, 0.0, 0.0, 0.35 * smoothstep(0.5, 0.1, length(vXY - vec2(0.0, 0.5)))); }`;
 const SIGN_FS = `#version 300 es
 precision mediump float;
 in vec2 vXY;
@@ -372,7 +374,7 @@ ${GRADED}
 void main() {
   vec4 c = texture(uPicture, vec2(vXY.x + 0.5, 1.0 - vXY.y));
   if (c.a < 0.02) discard;
-  o = vec4(graded(mix(c.rgb / c.a * uTint, uHaze, 1.0 - exp(-vFar / uFog))), c.a);
+  o = vec4(mix(graded(c.rgb / c.a * uTint), uHaze, 1.0 - exp(-vFar / uFog)), c.a);
 }`;
 
 // The sky: one triangle over the whole screen, behind all else, drawn last
@@ -396,7 +398,6 @@ uniform vec3 uTop;
 uniform vec3 uLow;
 uniform vec3 uHaze;
 ${SKY_AT}
-${GRADED}
 out vec4 o;
 void main() {
   float t = clamp((vY - uHorizon) / max(0.05, 1.0 - uHorizon), 0.0, 1.0);
@@ -405,7 +406,7 @@ void main() {
     vec3 d = normalize(vWay);
     c = mix(skyAt(d, 0.0), c, smoothstep(0.75, 1.0, asin(d.z) / uSpan));
   }
-  o = vec4(graded(vY < uHorizon ? uHaze : c), 1.0);
+  o = vec4(vY < uHorizon ? uHaze : c, 1.0);
 }`;
 
 export class World3D {
@@ -853,9 +854,7 @@ export class World3D {
       gl.uniform3f(u.uHaze, ...L.haze);
       gl.uniform1f(u.uFog, this.fog);
       gl.uniform3f(u.uTint, ...L.tint);
-      gl.uniform1f(u.uSat, L.sat);
-      gl.uniformMatrix3fv(u.uGrade, false, L.grade.m);
-      gl.uniform3fv(u.uGradeAdd, L.grade.add);
+      gl.uniform3fv(u.uGrade, L.grade);
       if (u.uShade) this.shadows.tell(u, !plain);
       if (u.uSunAt) { gl.uniform3f(u.uSunAt, ...L.sun); gl.uniform2f(u.uLight, L.amb, L.norm); }
       if (u.uMats) {
@@ -1018,8 +1017,6 @@ export class World3D {
     gl.uniform1i(this.skyP.u.uSky, 3);
     gl.uniform1f(this.skyP.u.uSpan, this.skyMap ? this.skySpan : 0);
     gl.uniform1f(this.skyP.u.uSun, Math.atan2(L.sun[0], L.sun[1]));
-    gl.uniformMatrix3fv(this.skyP.u.uGrade, false, L.grade.m);
-    gl.uniform3fv(this.skyP.u.uGradeAdd, L.grade.add);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
     // The signs, each facing the camera; their edges over what is behind.

@@ -97,6 +97,9 @@ def main():
     args = ap.parse_args()
     names = args.only.split(",") if args.only else list(SKIES)
     m = Model([words(n) for n in names])
+    # Back from the painter's numbers to a picture in tiles that overlap and are blended: a whole sky at once does
+    # not fit beside the painter on a GPU of 16 GB.
+    m.pipe.vae.enable_tiling()
     os.makedirs(args.out, exist_ok=True)
     for name in names:
         for seed in map(int, args.seeds.split(",")) if args.seeds else [SKIES[name]]:

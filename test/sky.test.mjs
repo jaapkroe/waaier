@@ -46,13 +46,8 @@ test('the light: low and warm in the evening, grey and from above under clouds, 
   assert.ok(grey.sun[2] > 0.85 && grey.amb > day0.amb, 'under clouds: from above, softer');
   assert.ok(fog.far < 300 && rain.far < 2000 && day0.far === Infinity);
   assert.ok(rain.rain && rain.wet && !day0.rain && fog.fog);
-  assert.ok(rain.tint.every(v => v < 0.85), 'rain is darker');
   // Flat ground nearly as light at every hour.
   for (const x of [morn, eve, grey, fog]) assert.ok(Math.abs(K.shade(x)(0, 0, 1) - 0.9785) < 0.2);
-  // A colour in the light: tinted, and greyer under clouds.
-  assert.deepEqual(K.tone(day0, [100, 150, 200]), [100, 150, 200]);
-  const g = K.tone(grey, [100, 150, 200]);
-  assert.ok(g[2] - g[0] < 100, 'less colour');
 });
 
 test('the sun by day stands as high as at noon where the route lies: high all year in the tropics, low in a Dutch winter, high in December in the south', () => {
@@ -152,19 +147,26 @@ test('a picture of the sky for each time of day and weather, and of no other', (
   assert.deepEqual(readdirSync('web/skies').sort(), all);
 });
 
-// The grade is the last the 3D world does to every colour (generate/grade.mjs fits it): of each time of day and
-// weather one, lightness and colour as GRADE says, and none at all when it says nothing.
-test('a colour grade of each time of day and weather: lightness by a and c, colour by s, u and v', () => {
+// The grade makes the world's colours like photos (generate/grade.mjs fits it): one for each time of day and weather,
+// within what a camera does, as lightOf gives it; it changes lightness and colour as its numbers say, comes slowly
+// nearer white above KNEE and never past it, and [1, 0, 1] leaves every colour below KNEE as it is. The drawn road
+// has its colours tinted and graded.
+test('a colour grade of each time of day and weather: lightness by a and c, colour by s, highlights soft', () => {
   assert.deepEqual(Object.keys(K.GRADE).sort(), K.TIMES.flatMap(t => K.WEATHERS.map(w => `${t}-${w}`)).sort());
-  assert.deepEqual(K.lightOf({}).grade, K.graded(K.GRADE['day-clear']), 'as lightOf: by day and clear');
-  const apply = ({ m, add }, p) => [0, 1, 2].map(i => m[i] * p[0] + m[3 + i] * p[1] + m[6 + i] * p[2] + add[i]);
-  const ych = ([r, g, b]) => { const y = 0.3 * r + 0.59 * g + 0.11 * b; return [y, b - y, r - y]; };
-  const near = (p, q) => p.forEach((v, i) => assert.ok(Math.abs(v - q[i]) < 1e-9, `${p} is not ${q}`));
-  const none = K.graded([1, 0, 1, 0, 0]);
-  for (const p of [[0, 0, 0], [1, 1, 1], [0.8, 0.3, 0.1], [0.1, 0.5, 0.9]]) near(apply(none, p), p);
-  const [a, c, s, u, v] = [1.3, -0.05, 1.2, 0.02, -0.01], g = K.graded([a, c, s, u, v]);
-  for (const p of [[0.5, 0.5, 0.5], [0.8, 0.3, 0.1], [0.1, 0.5, 0.9]]) {
-    const [y, cb, cr] = ych(p);
-    near(ych(apply(g, p)), [a * y + c, s * cb + u, s * cr + v]);
+  for (const [name, [a, c, s]] of Object.entries(K.GRADE)) {
+    // Black lifted by 0.1 at most, white not greyed: within what a camera does.
+    assert.ok(a > 0.8 && a <= 1.8 && c > -0.35 && c < 0.1 && a + c > 0.85 && s > 0.6 && s < 1.6, `${name}: ${[a, c, s]}`);
   }
+  assert.deepEqual(K.lightOf({ time: 'evening', weather: 'rain' }).grade, K.GRADE['evening-rain']);
+  assert.deepEqual(K.lightOf({}).grade, K.GRADE['day-clear'], 'as lightOf: by day and clear');
+  const near = (p, q) => p.forEach((v, i) => assert.ok(Math.abs(v - q[i]) < 1e-9, `${p} is not ${q}`));
+  const y = ([r, g, b]) => K.LUMA[0] * r + K.LUMA[1] * g + K.LUMA[2] * b;
+  for (const p of [[0, 0, 0], [0.8, 0.3, 0.1], [0.1, 0.5, 0.75]]) near(K.graded([1, 0, 1], p), p);
+  const p = [0.5, 0.3, 0.2], g = K.graded([1.2, -0.05, 1.3], p);
+  near([y(g)], [1.2 * y(p) - 0.05]);
+  near(g.map(v => v - y(g)), p.map(v => 1.3 * (v - y(p))));
+  const w = [0.7, 0.9, 1, 1.5, 3].map(v => K.graded([1, 0, 1], [v, v, v])[0]);
+  assert.ok(w.every((v, i) => v <= 1 && (i === 0 || v > w[i - 1])), `soft above the knee: ${w}`);
+  const L = K.lightOf({ time: 'evening', weather: 'clouds' });
+  near(K.tone(L, [100, 150, 200]), K.graded(L.grade, [100, 150, 200].map((v, i) => (v / 255) * L.tint[i])).map(v => v * 255));
 });

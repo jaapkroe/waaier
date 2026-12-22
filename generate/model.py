@@ -22,8 +22,6 @@ class Model:
         torch.cuda.empty_cache()
         self.pipe = Flux2KleinPipeline.from_pretrained(REPO, torch_dtype=torch.bfloat16, text_encoder=None, tokenizer=None)
         self.pipe.to("cuda")
-        # Back to a picture in tiles that overlap: a whole sky at once does not fit beside the painter.
-        self.pipe.vae.enable_tiling()
         self.pipe.set_progress_bar_config(disable=True)
 
     def make(self, words, width, height, seed, wrap=False):

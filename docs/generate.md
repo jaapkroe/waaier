@@ -19,8 +19,6 @@ FLUX.2 klein 4B of Black Forest Labs (Apache 2.0), through diffusers. It
 turns words into a picture of the size asked, in four steps. Its model of
 the words and its painter are too big for a GPU of 16 GB together: the one
 reads all the words first, then the other paints, each alone on the GPU.
-Beside the painter a whole sky does not fit to be turned into a picture,
-so that is done in tiles that overlap and are blended.
 
 For a picture all the way round (`wrap`), its left and right edges have to
 meet, and for one laid side by side its top and bottom too. So it paints a
@@ -50,6 +48,8 @@ Each takes some half a minute on an RTX 5070 Ti.
 
 `SKIES` holds the seed of each one chosen, so that the model makes the same
 picture again. A sky in the rain is pale and bright, as photos show one.
+A whole sky does not fit beside the painter to be turned back into a
+picture at once, so that is done in tiles that overlap and are blended.
 
 ## The materials (`generate/textures.py`)
 
@@ -84,17 +84,19 @@ seconds.
 
 ## The grade (`generate/grade.mjs`)
 
-Not a picture but five numbers for each time of day and weather, `GRADE` in
-`engine/sky.js`, in git. They are fitted on the photos the painter's
-teacher made of the 3D world (on the branch `neural-frames`): FLUX.2 klein
-painted them over the world's own pictures, of 33 routes in every season,
-time and weather, and each clip keeps the cameras it was taken from. The
-script draws the world as it is now, without a grade, from those cameras,
-and finds for each time of day and weather what makes its pictures, all
-together, like the photos: their lightness by its 10th, 50th and 90th
-percentiles, their colour by its spread and its mean. Not pixel by pixel:
-where the photo has something other than ours (a rider, a tree it thought
-up), such a fit flattens the picture. The photos are kept where they were
-made, not in git; run it again when the world's colours change much.
+Not a picture but three numbers for each time of day and weather, `GRADE`
+in `engine/sky.js`, in git. They are fitted on photos FLUX.2 klein made of
+the 3D world for an earlier trial (`painter/teach.py` on the branch
+`neural-frames`): it painted them over the world's own pictures, of the
+routes in every season, time and weather, and each clip keeps the cameras
+it was taken from. The script draws the world as it is now, without a
+grade, from those cameras, and finds for each time of day and weather what
+makes the world's pixels, all together, like the photos' (`fit`): their
+lightness by its spread and middle, with no more contrast added than
+`MOST`, their colour by its spread. Not the sky's, which is a photo
+already; and not pixel by pixel: where the photo has something other than
+ours (a rider, a tree it thought up), such a fit flattens the picture. It
+needs the worlds and the pictures above; the photos are kept where they
+were made, not in git. Run it again when the world's colours change much.
 
     node generate/grade.mjs CLIPS
