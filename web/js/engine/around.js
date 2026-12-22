@@ -122,8 +122,7 @@ export class Land {
       }
       if (old) { a.again = true; continue; }
       (near.get(k) || near.set(k, []).get(k)).push({ x, y, d: a.d, dir: a.dir });
-      const i0 = Math.floor(Math.min(a.x, b.x) / ROOM), i1 = Math.floor(Math.max(a.x, b.x) / ROOM), j0 = Math.floor(Math.min(a.y, b.y) / ROOM),
-        j1 = Math.floor(Math.max(a.y, b.y) / ROOM);
+      const [i0, i1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)].map(v => Math.floor(v / ROOM)), [j0, j1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)].map(v => Math.floor(v / ROOM));
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = key(i, j); (this.byRoad.get(c) || this.byRoad.set(c, []).get(c)).push(n); }
     }
     const xs = P.map(p => p.x), ys = P.map(p => p.y), span = (f, a) => a.reduce((m, v) => f(m, v));

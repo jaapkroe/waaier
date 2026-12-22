@@ -30,8 +30,9 @@ const mix = (a, b, t) => `#${toward(rgbOf(a), rgbOf(b), t).map(v => Math.round(v
 // What a season makes of summer's colours: of the land's, and of the
 // leaves'. In winter the broad trees are bare (blocks.js).
 const SEASON = {
-  spring: { land: ['#98dd78', 0.28], leaf: ['#b4dc62', 0.35] }, autumn: { land: ['#c9b26c', 0.22], leaf: ['#dd9438', 0.72] },
-    winter: { land: ['#b3ab98', 0.6], leaf: ['#9a927c', 0.45] },
+  spring: { land: ['#98dd78', 0.28], leaf: ['#b4dc62', 0.35] },
+  autumn: { land: ['#c9b26c', 0.22], leaf: ['#dd9438', 0.72] },
+  winter: { land: ['#b3ab98', 0.6], leaf: ['#9a927c', 0.45] },
 };
 const SNOW = [238, 242, 245];
 
@@ -61,11 +62,14 @@ const SUMMER = palette({ season: 'summer', time: 'day', weather: 'clear', lat: 5
 
 // The land's colours, two of each class by turns; a field of corn is one of
 // CROPS. A region's own (looks.js's ground) go before them.
-const GROUND = { grass: ['#b4d692', '#aed28c'], meadow: ['#aed48b', '#a8cf85'], farm: ['#d8cf8e', '#cfc784'], forest: ['#8db878', '#87b273'], heath: ['#b9a3a6', '#ad979f'],
+const GROUND = {
+  grass: ['#b4d692', '#aed28c'], meadow: ['#aed48b', '#a8cf85'], farm: ['#d8cf8e', '#cfc784'], forest: ['#8db878', '#87b273'], heath: ['#b9a3a6', '#ad979f'],
   sand: ['#e6d9b4', '#dfd1a9'], rock: ['#c3beb4', '#bcb7ad'], town: ['#c3d6a4', '#bcd09c'], water: ['#8fc3de', '#89bfdc'], snow: ['#f2f5f7', '#e9eef1'],
-    wet: ['#a5c98f', '#9dc288'],
-  orchard: ['#b0d18b', '#a6c982'], paved: ['#cfccc4', '#c7c4bc'], park: ['#a9d98a', '#a3d484'], scrub: ['#a3b47e', '#9aac76'], vineyard: ['#cdd29a', '#c4ca90'] };
+  wet: ['#a5c98f', '#9dc288'], orchard: ['#b0d18b', '#a6c982'], paved: ['#cfccc4', '#c7c4bc'], park: ['#a9d98a', '#a3d484'], scrub: ['#a3b47e', '#9aac76'],
+  vineyard: ['#cdd29a', '#c4ca90'],
+};
 const CROPS = [['#dccf86', '#d3c67c'], ['#dccf86', '#d3c67c'], ['#c2cf82', '#bac878'], ['#cdb68e', '#c4ad85'], ['#a4c878', '#9cc170']];
+const SURFACE = new Set(['path', 'road', 'cobble', 'gravel']);
 const GROWN = new Set(['grass', 'meadow', 'farm', 'forest', 'town', 'wet', 'orchard', 'park', 'scrub', 'vineyard', 'heath']);
 
 export class World {
@@ -108,14 +112,15 @@ export class World {
 
   // The region's colours: the road's and the land's by name, and its leaves.
   #colours() {
-    const { region: S, rules } = this.land, red = this.land.style && ['nl', 'coast', 'marl', 'flemish', 'mosel', 'meuse'].includes(this.land.style);
-    this.paint = { verge: '#d9dfcf', deck: '#cfccc4', path: red ? '#c65d49' : mix(S.path, '#ffffff', 0.16), road: mix(S.road, '#ffffff', 0.14),
-      cobble: mix(S.cobble, '#ffffff', 0.16), 'cobble dark': mix(S.cobble, '#ffffff', 0.02),
-      gravel: mix(S.gravel, '#ffffff', 0.18), 'gravel dark': mix(S.gravel, '#ffffff', 0.02), white: '#ffffff', 'line edge': rules.edge || '#ffffff', 'line mid': rules.mid.c,
-        stream: '#9fd0e6', ballast: '#b3aca1', steel: '#6b6661',
-      r: '#a9abb0', t: mix(S.gravel, '#ffffff', 0.25), p: red ? '#d08a78' : '#b4b6ba', beam: '#a9a7a0', pier: '#9a978f', bank: null, rail: rules.rail === 'wall' ? '#c9c3b6'
-        : rules.rail, 'deck rail': '#eef1f2', fence: '#937c5f',
-      post: rules.posts?.[0], band: rules.posts?.[1] };
+    const { region: S, rules, style } = this.land, light = (c, t = 0.16) => mix(c, '#ffffff', t);
+    // The Low Countries' cycle paths are red, as the home page's.
+    const red = ['nl', 'coast', 'marl', 'flemish', 'mosel', 'meuse'].includes(style);
+    this.paint = {
+      path: red ? '#c65d49' : light(S.path), road: light(S.road), cobble: light(S.cobble), 'cobble dark': S.cobble, gravel: light(S.gravel), 'gravel dark': S.gravel,
+      white: '#ffffff', 'line edge': rules.edge || '#ffffff', 'line mid': rules.mid.c, verge: '#d9dfcf', deck: '#cfccc4', beam: '#a9a7a0', pier: '#9a978f', 'deck rail': '#eef1f2',
+      rail: rules.rail === 'wall' ? '#c9c3b6' : rules.rail, fence: '#937c5f', post: rules.posts?.[0], band: rules.posts?.[1],
+      stream: '#9fd0e6', ballast: '#b3aca1', steel: '#6b6661', r: '#a9abb0', t: light(S.gravel, 0.25), p: red ? '#d08a78' : '#b4b6ba',
+    };
     this.ground = Object.fromEntries(Object.entries(GROUND).map(([k, c]) => {
       const own = S.ground[k];
       return [k, !own ? c : k === 'forest' ? c.map((v, i) => mix(v, own[i], 0.5)) : [own[0], mix(own[0], own[1], 0.4)]];
@@ -157,8 +162,8 @@ export class World {
     if (!this.land || this.route !== s.route) this.#open(s.route);
     // Made for the part the numbers leave free (over photos: all of it).
     const level = s.bare || s.horizon, more = Math.max(0, s.wider || 0);
-    const fr = s.horizon ? { x: ((s.center || 0.5) - 0.5) * w, y: (s.horizon - 0.5) * h, w, h } : !s.bare && s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame
-      : { x: 0, y: 0, w, h };
+    const fr = s.horizon ? { x: ((s.center || 0.5) - 0.5) * w, y: (s.horizon - 0.5) * h, w, h }
+      : !s.bare && s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
     const cam = this.cam = camera(this.land.place, s.d, s.eye || 0, this.cam, dt || 0.001, room(fr.w, fr.h), BACK + more, half(fr));
     const view = lens(level ? { ...cam, pitch: 0 } : cam, w, h, fr), pitch = level ? 0 : cam.pitch;
     this.v = { x: cam.x, y: cam.y, z: cam.z, ground: cam.ground, sy: Math.sin(cam.yaw), cy: Math.cos(cam.yaw), sp: Math.sin(pitch), cp: Math.cos(pitch), F: view.F,
@@ -205,8 +210,13 @@ export class World {
     }
     if (behind === n) return;
     let m = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    const to = (a, b, d) => { const u = mx + (F * a) / d, v = my - (F * b) / d; X[m] = u; Y[m++] = v; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v;
-      if (v > y1) y1 = v; };
+    const to = (a, b, d) => {
+      const u = X[m] = mx + (F * a) / d, v = Y[m++] = my - (F * b) / d;
+      if (u < x0) x0 = u;
+      if (u > x1) x1 = u;
+      if (v < y0) y0 = v;
+      if (v > y1) y1 = v;
+    };
     for (let i = 0; i < n; i++) {
       const j = i ? i - 1 : n - 1;
       if (behind && D[i] < NEAR !== D[j] < NEAR) { const t = (NEAR - D[j]) / (D[i] - D[j]); to(A[j] + (A[i] - A[j]) * t, B[j] + (B[i] - B[j]) * t, NEAR); }
@@ -241,8 +251,8 @@ export class World {
       const q = this.#way(hash(i) * 6.283 + this.life * 0.0012, 0.12 + 0.36 * hash(i + 40)), r = F * (0.02 + 0.045 * hash(i + 9));
       if (!q || q[0] < -4 * r || q[0] > w + 4 * r) continue;
       const lead = hash(i + 70) < 0.5 ? 1 : -1;
-      for (const [a, b, l, t] of [[-2, 0, 4, 0.75], [-1.2 * lead - (lead < 0 ? 2.2 : 0), -0.6, 2.2, 0.62],
-        [0.1 * lead - (lead < 0 ? 1.2 : 0), -1, 1.2, 0.42]]) ctx.fillRect(q[0] + a * r, q[1] + b * r, l * r, t * r);
+      const blocks = [[-2, 0, 4, 0.75], [-1.2 * lead - (lead < 0 ? 2.2 : 0), -0.6, 2.2, 0.62], [0.1 * lead - (lead < 0 ? 1.2 : 0), -1, 1.2, 0.42]];
+      for (const [a, b, l, t] of blocks) ctx.fillRect(q[0] + a * r, q[1] + b * r, l * r, t * r);
     }
     // In fog nothing far off is seen.
     if (L.fog) { ctx.fillStyle = C('#ffffff', '', 1, 0, 1); ctx.fillRect(0, horizon - 2, w, h - horizon + 2); return; }
@@ -295,8 +305,8 @@ export class World {
     if (land.region.hill) shades(round.near, C(this.near, 'land', 0.95), (q, r, list) => Math.min(list[r], list[q] * 0.35));
     // The sea, a lake or a wide river: from shore to shore, a point where it ends.
     for (let i = 0, run = []; round.sea && i <= 33; i++) {
-      const at = k => (((from + k) % ROUND) + ROUND) % ROUND, mid = k => (round.sea[at(k)] + round.coast[at(k)]) / 2, p = i < 33 && round.sea[at(i)] !== null
-        && this.#way((from + i) * step, round.sea[at(i)]);
+      const at = k => (((from + k) % ROUND) + ROUND) % ROUND, mid = k => (round.sea[at(k)] + round.coast[at(k)]) / 2;
+      const p = i < 33 && round.sea[at(i)] !== null && this.#way((from + i) * step, round.sea[at(i)]);
       if (p) {
         if (!run.length && i) run.push([this.#way((from + i - 0.5) * step, mid(i))]);
         run.push([p, this.#way((from + i) * step, round.coast[at(i)])]);
@@ -313,7 +323,7 @@ export class World {
       const { x, y, kind, high } = o.t, k = F / o.f, q = this.#way(Math.atan2(x - cam.x, y - cam.y), 0);
       if (!q || q[0] < -100 * k || q[0] > w + 100 * k) continue;
       this.pen.far = Math.min(0.45, o.f / 2600);
-      tower(this.pen, kind, q[0], Math.max(q[1], horizon) + 1, k * EX, high, this.life);
+      tower(this.pen, kind, q[0], Math.max(q[1], horizon) + 1, k * EX, high, this.life + x);
     }
     // Birds on their way, in a V.
     for (let i = 0; i < 3; i++) {
@@ -353,21 +363,19 @@ export class World {
   // each with all that lies on it, and then what stands there. That is right
   // whatever the heights, for the leg of a hairpin above or below too.
   #land(s, riders) {
-    const { land, levels, pen, p: { C, L, wet, light }, v: { x: ex, y: ey, sy, cy, mx, w, F } } = this, I = Math.floor(ex / CELL), J = Math.floor(ey / CELL),
-      wide = Math.max(mx, w - mx) / F;
-    const sight = L.fog ? 180 : SIGHT, flat = light([0, 0, 1]);
+    const { land, levels, pen, p: { C, L, wet, light }, v: { x: ex, y: ey, sy, cy, mx, w, F } } = this;
+    const I = Math.floor(ex / CELL), J = Math.floor(ey / CELL), wide = Math.max(mx, w - mx) / F, sight = L.fog ? 180 : SIGHT, flat = light([0, 0, 1]);
     for (const l of levels) { l.squares.length = 0; l.over.length = 0; l.stands.length = 0; }
     // As near as what stands there comes: after the nearest square it is on.
-    const near = (x, y, r) => Math.max(0, Math.floor((x - r) / CELL) - I, I - Math.floor((x + r) / CELL)) + Math.max(0, Math.floor((y - r) / CELL) - J,
-      J - Math.floor((y + r) / CELL));
+    const off = (a, b, i) => Math.max(0, Math.floor(a / CELL) - i, i - Math.floor(b / CELL)), near = (x, y, r) => off(x - r, x + r, I) + off(y - r, y + r, J);
     const stand = o => {
       const dx = o.x - ex, dy = o.y - ey, f = o.f = dx * sy + dy * cy, side = Math.abs(dx * cy - dy * sy), r = o.r || 1;
       if (f + r < NEAR || f > Math.min(sight, TO[o.what] || SIGHT) || side - r > wide * Math.max(f, 1) + 3 || (o.s < 1 && f > 45)) return;
       levels[Math.min(levels.length - 1, near(o.x, o.y, Math.max(1, r)))].stands.push(o); // a square's paint goes on up to 0.9 m past it
     };
     // From near to far, so that where there is much to make at once (the first
-    // frame, a jump) the near land is there first.
-    const until = clock() + this.patience, late = n => n > 4 && clock() > until;
+    // frame, a jump) the near land is there first. A picture that stands still has it all.
+    const until = s.dt ? clock() + this.patience : Infinity, late = n => n > 4 && clock() > until;
     for (let n = 0, busy = false; n <= 2 * R; n++) {
       busy ||= late(n);
       for (let a = -Math.min(n, R); a <= Math.min(n, R); a++) for (const b of n === Math.abs(a) ? [0] : [n - Math.abs(a), Math.abs(a) - n]) {
@@ -399,8 +407,8 @@ export class World {
     for (let n = levels.length - 1; n >= 0; n--) {
       const { squares, over, stands } = levels[n];
       for (const o of squares) {
-        const { i, j, z, k } = o, x = i * CELL, y = j * CELL, m = 0.2, far = this.#haze(o.f), water = k === 'water', snow = water ? 0 : this.snowAt((z[0] + z[2]) / 2),
-          of = GROWN.has(k) ? 'land' : '';
+        const { i, j, z, k } = o, x = i * CELL, y = j * CELL, m = 0.2, far = this.#haze(o.f), water = k === 'water', of = GROWN.has(k) ? 'land' : '';
+        const snow = water ? 0 : this.snowAt((z[0] + z[2]) / 2);
         let two = this.ground[k];
         // Corn on a field, or grass where it has animals.
         if (k === 'farm') {
@@ -414,7 +422,7 @@ export class World {
           C(two[(land.endless ? j : i + j) & 1], of, lit, snow, far));
         for (const [what, p, to] of o.flats) {
           if (o.f > to + 10 || (what === 'fence' && s.horizon)) continue; // no fence behind the home page's buttons
-          const wetter = what === 'path' || what === 'road' || what === 'cobble' || what === 'gravel' ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1;
+          const wetter = SURFACE.has(what) ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1;
           this.#poly(p, what === 'bank' ? C(water ? this.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow, far)
             : C(this.paint[what], '', wetter, what === 'verge' || what === 't' ? snow : 0, far));
         }
