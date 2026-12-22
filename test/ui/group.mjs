@@ -390,7 +390,7 @@ try {
   // First is who leads by some way, not by a wheel (engine/bunch.js, LEAD):
   // until then the two are beside each other and the place stays as it was;
   // then it is hers, and stays so while she pushes on.
-  const nth = async () => /^(\d)e van 3\n/.exec(await who.page.locator('.race').innerText())?.[1];
+  const nth = async () => /^(\d)e van 3$/.exec(await who.page.locator('.race strong').textContent())?.[1];
   await until('the place, on the bike', async () => (await nth()) === '1', 8000);
   await shot(who, 'attack-' + name);
   for (let i = 0; i < 6; i++, await sleep(200)) assert.equal(await nth(), '1', 'the place, kept');
