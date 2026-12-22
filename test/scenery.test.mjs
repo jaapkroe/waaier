@@ -12,7 +12,7 @@ import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
-import { FRONTS } from '../web/js/engine/things.js';
+import { FRONTS, FRONT_AT } from '../web/js/engine/things.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const M = 111195.08;
@@ -813,7 +813,8 @@ test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off
     if (world.far) assert.ok(lowest(world.far) >= 0, `${id}, far off: ${lowest(world.far)} m`);
   }
   // Past the land's classes, off Chapman's Peak: the ground at 0 m has the
-  // colour of the sea, blue, not of a wood.
+  // colour of the sea, blue, not of a wood, and is water to the view (its
+  // shadows faint).
   const c = load('chapman');
   const s = S.build(c.world, c.route, { detail: 0 });
   let [sea, wood] = [0, 0];
@@ -821,7 +822,7 @@ test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off
     for (let k = n; k < n + 3; k++) {
       const v = s.idx[k];
       if (s.pos[v * 3 + 2] !== 0 || c.world.cls.nearest(s.pos[v * 3], s.pos[v * 3 + 1]) >= 0) continue;
-      if (s.col[v * 4 + 2] > s.col[v * 4 + 1]) sea++;
+      if (s.col[v * 4 + 2] > s.col[v * 4 + 1] && s.col[v * 4 + 3] === S.WATER_MAT) sea++;
       else wood++;
     }
   }
@@ -914,13 +915,15 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
   }
 });
 
-// Every kind of land is of one material, but the water and the sea, of none;
-// and the world draws each material by its picture: a name, a size and the
-// colour it shows; where make textures made them, there is one of each.
+// Every kind of land is of one material, but the water and the sea, of none
+// (WATER_MAT, between the materials and the houses' fronts); and the world
+// draws each material by its picture: a name, a size and the colour it
+// shows; where make textures made them, there is one of each.
 test('every kind of land has its material, but water', () => {
   const lands = S.MATERIALS.flatMap(m => m.lands || []), all = [...lands, ...S.WATERS];
   assert.equal(new Set(lands).size, lands.length, 'none twice');
   assert.deepEqual(all.sort((a, b) => a - b), [...all.keys()], 'each kind of land but the waters, and they none');
+  assert.ok(S.WATER_MAT > S.MATERIALS.length && S.WATER_MAT < FRONT_AT, 'water no material nor front');
   for (const m of S.MATERIALS) assert.ok(/^[a-z]+$/.test(m.name) && m.size > 0 && (m.shine ?? 0) <= 1, m.name);
   for (const m of S.MATERIALS) assert.ok(m.plain.length === 3 && m.plain.every(v => v > 0 && v < 256), `the plain colour of ${m.name}`);
   // Its tiles fit ORIGIN a whole number of times, so they stay where they lie when it moves.

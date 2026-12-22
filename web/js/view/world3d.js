@@ -13,7 +13,7 @@
 // The season, the time of day and the weather (engine/sky.js) are in the
 // colours too, and in a few numbers set once: the sky, the haze, how far
 // one sees, the colour of the light.
-import { BACK, EARTH, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
+import { BACK, EARTH, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES, WATER_MAT, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   pathAt, placer, rays, room, sheetPicture, sight } from '../engine/scenery.js';
 import { LUMA, graded, lightOf, shade, skyPicture } from '../engine/sky.js';
 import { FRONTS, hex } from '../engine/things.js';
@@ -125,6 +125,7 @@ out vec4 vTo; // toward: this corner's colour from its material's plain one
 flat out int vFront; // what a house's face is made of, of things.js's FRONTS, or -1
 flat out highp vec2 vAlong; // and which way it faces, seen from above, to a step and either way
 out highp float vZ; // its height as drawn over the eye's ground (uBase)
+out float vWater; // 1 on water
 ${HAZE}
 ${CURVE}
 ${LIT}
@@ -149,6 +150,7 @@ void main() {
   for (int k = 0; k < ${FRONTS.length}; k++) if (m + 1 >= FRONT_AT[k]) vFront = k;
   float a = vFront < 0 ? 0.0 : float(m + 1 - FRONT_AT[max(vFront, 0)]) * ${Math.PI.toFixed(6)} / float(FRONT_TURNS[max(vFront, 0)]);
   vAlong = vec2(cos(a), sin(a));
+  vWater = m + 1 == ${WATER_MAT} ? 1.0 : 0.0;
   vTo = m < 0 || m >= ${MAT_N} ? vec4(0.0, 0.0, 0.0, 1.0)
     : toward(lit(mix(PLAIN[m] * dot(aCol.rgb, LUMA) / max(dot(PLAIN[m], LUMA), 0.02), aCol.rgb, HUE[m])), PLAIN[m]);
 }`;
@@ -193,6 +195,9 @@ ${TREE_PART}
 // How much of their pictures' light and dark the ground, the roads, the houses and the riders' skin and hair show:
 // a hint of what they are made of, not a pattern laid over them.
 const GRAIN = 0.45;
+// A shadow on water (scenery.js's WATER_MAT), as a part of one on land: most
+// of what water shows is the sky it mirrors.
+const WATER_SHADOW = 0.35;
 
 // A rider (rider3d.js), lit here for each pixel: dressed by its part, in the
 // rider's colours (uPaint, by LOOKS), with the picture of what it is made of.
@@ -271,6 +276,7 @@ in vec4 vTo;
 flat in int vFront;
 flat in highp vec2 vAlong;
 in highp float vZ;
+in float vWater;
 uniform highp float uBase;
 uniform mediump sampler2DArray uMats;
 uniform float uPhotos; // 1 with the materials' photos
@@ -348,7 +354,8 @@ void main() {
     c = (1.0 - all) * c + all / (wa + wb) * g;
   }
   if (uFronted > 0.0 && vFront >= 0) c *= mix(1.0, front(ex, ey), ${f3(GRAIN)});
-  c = graded(shaded(c));
+  vec3 s = shaded(c);
+  c = graded(mix(s, mix(c, s, ${f3(WATER_SHADOW)}), vWater));
   if (uWet * shine > 0.0) {
     highp vec3 v = normalize(vP);
     vec3 sky = uSpan > 0.0 ? skyAt(vec3(v.xy, -v.z), 4.0) : uHaze;

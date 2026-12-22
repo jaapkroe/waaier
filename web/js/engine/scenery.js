@@ -85,6 +85,9 @@ export const MATERIALS = [
 export const materialPicture = m => `textures/${m.name}.webp`;
 // The kinds of land that are water, of no material.
 export const WATERS = [WATER, SEA];
+// The material byte (Mesh.v) of water: no picture, between MATERIALS' and
+// things.js's FRONT_AT, so world3d.js knows it (its shadows are faint).
+export const WATER_MAT = 31;
 // Of each material, by name, and of each kind of land: what a corner of it has in its alpha.
 const MAT = Object.fromEntries(MATERIALS.map((m, i) => [m.name, i + 1]));
 const LAND_MAT = new Uint8Array(VINEYARD + 1);
@@ -1348,7 +1351,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       acc[i] += (243 - acc[i]) * snow;
     }
     const l = water > 4 ? 1.05 * day.norm : lit(nx, ny, nz);
-    return [acc[0] * l, acc[1] * l, acc[2] * l, water > 4 ? 0 : LAND_MAT[snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land]];
+    return [acc[0] * l, acc[1] * l, acc[2] * l, water > 4 ? WATER_MAT : LAND_MAT[snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land]];
   };
 
   phase('ground');
