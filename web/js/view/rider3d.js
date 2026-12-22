@@ -15,20 +15,20 @@ const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255);
 
 // What a rider is made of: a picture of each (generate/textures.py makes
 // them, engine/scenery.js's materialPicture names it), size m to a side in
-// the part's own frame, which gives its paint the cloth's or the skin's light
-// and dark (docs/world3d.md, "Drawing it").
-export const KIT = [{ name: 'fabric', size: 0.4 }, { name: 'skin', size: 0.2 }, { name: 'hair', size: 0.15 }, { name: 'tyre', size: 0.12 }];
+// the part's own frame, which gives its paint the skin's, the hair's or the
+// rubber's light and dark (docs/world3d.md, "Drawing it").
+export const KIT = [{ name: 'skin', size: 0.2 }, { name: 'hair', size: 0.15 }, { name: 'tyre', size: 0.12 }];
 // A rider's colours (lookOf), by name.
 export const LOOKS = ['frame', 'dark', 'steel', 'tyre', 'jersey', 'accent', 'shorts', 'skin', 'socks', 'shoes', 'helmet', 'gloves', 'hair', 'lens'];
 // What a corner of the model is part of: the shader (DRESS) gives it one of
 // the rider's colours, look, or by where on its bone it is; and what it is
-// made of, kit, or no picture where its paint is smooth (its gloss is not
-// drawn). Where cloth gives way to skin, it is of skin.
+// made of, kit, or no picture where its paint or cloth is smooth (its gloss
+// is not drawn). Wherever it is skin, it is of skin.
 export const PARTS = [
   { name: 'frame', look: 'frame' }, { name: 'dark', look: 'dark' }, { name: 'steel', look: 'steel' }, { name: 'tyre', look: 'tyre', kit: 'tyre' },
-  { name: 'jersey', look: 'jersey', kit: 'fabric' }, // the torso: the shorts below the jersey, the neck above
-  { name: 'sleeve', look: 'jersey', kit: 'fabric' }, { name: 'hand', look: 'skin', kit: 'fabric' }, // the upper arm; the forearm and a glove
-  { name: 'thigh', look: 'shorts', kit: 'fabric' }, { name: 'shin', look: 'skin', kit: 'fabric' }, // the shorts' legs; a sock
+  { name: 'jersey', look: 'jersey' }, // the torso: the shorts below the jersey, the neck above
+  { name: 'sleeve', look: 'jersey' }, { name: 'hand', look: 'skin' }, // the upper arm; the forearm and a glove
+  { name: 'thigh', look: 'shorts' }, { name: 'shin', look: 'skin' }, // the shorts' legs; a sock
   { name: 'shoe', look: 'shoes' }, { name: 'face', look: 'skin', kit: 'skin' }, { name: 'helmet', look: 'helmet' }, { name: 'stripe', look: 'accent' },
   { name: 'hair', look: 'hair', kit: 'hair' }, { name: 'lens', look: 'lens' },
 ];
@@ -46,7 +46,7 @@ export const BUILT = BONES.map(k => /^(torso|thigh|shin|arm|fore)/.test(k));
 const WHEEL = 0.34, CRANK = 0.1725;
 const REAR = [0, -0.41, WHEEL], FRONT = [0, 0.58, WHEEL], BOTTOM = [0, 0, 0.27]; // the hubs, and where the cranks turn
 const SEAT = [0, -0.2, 0.8], HEAD = [0, 0.38, 0.86], CROWN = [0, 0.44, 0.69], BAR = [0, 0.47, 0.91];
-const SADDLE = [0, -0.235, 0.925]; // the top of the saddle, some 9 cm under the hips, where the rider sits on it
+const SADDLE = [0, -0.235, 0.905]; // the top of the saddle, some 10 cm under the hips, where the rider sits on it
 // Where the hands hold the bars: on the hoods, and low in the drops; from
 // the one to the other along the front of the bend (ROUND, a curve's pull).
 const HOODS = [0.2, 0.56, 0.975], DROPS = [0.21, 0.545, 0.795], ROUND = [0.205, 0.71, 0.855];
@@ -81,9 +81,12 @@ export function riderModel(woman = false, fine = false) {
   // Rings of points joined into a skin.
   const skin = rings => {
     const at = (i, j) => rings[i][(j + rings[i].length) % rings[i].length], n = rings[0].length;
+    const middle = r => r.reduce((s, p) => add(s, p, 1 / r.length), [0, 0, 0]);
     const normal = (i, j) => {
       const c = cross(sub(at(i, j + 1), at(i, j - 1)), sub(at(Math.min(rings.length - 1, i + 1), j), at(Math.max(0, i - 1), j)));
-      return Math.hypot(...c) > 1e-9 ? unit(c) : null;
+      if (Math.hypot(...c) > 1e-9) return unit(c);
+      // A ring that is a point closes the skin: there it faces straight out, away from the ring beside it.
+      return Math.hypot(...sub(at(i, 1), at(i, 0))) < 1e-9 ? unit(sub(at(i, j), middle(rings[i ? i - 1 : 1]))) : null;
     };
     for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < n; j++) {
       const q = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]], flat = unit(cross(sub(at(i, j + 1), at(i, j)), sub(at(i + 1, j), at(i, j + 1))));
@@ -147,11 +150,11 @@ export function riderModel(woman = false, fine = false) {
   part = PART.steel;
   skin([[0.06, 0.1], [0.064, 0.1], [0.064, 0.085], [0.06, 0.085], [0.06, 0.1]].map(([x, r]) => round(F.hoop / 2, (c, s) => [x, c * r, -s * r])));
 
-  // The rider. The back along z from the hips, a little square across.
+  // The rider. The back along z from the hips, a little square across, closed below.
   bone = BONE.torso;
   part = PART.jersey;
   const square = v => Math.sign(v) * Math.abs(v) ** 0.85;
-  skin(finer(back, F.along).map(([z, w, d]) => round(F.around, (c, s) => [square(c) * w, square(s) * d, z])));
+  skin(finer([[back[0][0] - 0.015, 0, 0], ...back], F.along).map(([z, w, d]) => round(F.around, (c, s) => [square(c) * w, square(s) * d, z])));
   if (woman) for (const s of [-1, 1]) lump([s * 0.058, 0.062, 0.33], [0.056, 0.048, 0.058], small);
   bone = BONE.head;
   part = PART.face;
@@ -230,7 +233,7 @@ int dress(int part, highp vec3 p, vec3 n, out int kit) {
   else if (part == P_THIGH) c = p.z < uCut.x * ${THIGH} ? L_SHORTS : L_SKIN;
   else if (part == P_SHIN) c = p.z > uCut.y * ${SHIN} ? L_SOCKS : L_SKIN;
   else if (part == P_HELMET) c = p.z < 0.13 ? L_DARK : L_HELMET;
-  if (c == L_SKIN && kit < ${KIT.length}) kit = ${MADE.indexOf('skin')};
+  if (c == L_SKIN) kit = ${MADE.indexOf('skin')};
   return c;
 }`;
 

@@ -370,13 +370,14 @@ the weight in my settings, which only my device knows; the others, whose
 weight is not sent, are of one build. A corner of the model knows only its part
 (`PARTS`): the shader dresses it by where on its bone it is (`DRESS`), and
 lights each pixel by the way it faces there, in the sun and in the shade.
-Most parts are of something (`KIT`): its picture ([generated](generate.md))
-is laid on it in the part's own frame, along its three axes, each counting
-as much as the part faces along it, and gives its paint the cloth's or the
-skin's light and dark, the colour as it was (`worn` in `RIDER_FS`). The
-bike's frame, the helmet and the shoes are their smooth paint alone. Where
-the pictures were not made (`make textures`), until they have come, when
-one fails, and when frames are slow (`plain`), all is paint alone.
+The skin, the hair and the tyres are of something (`KIT`): its picture
+([generated](generate.md)) is laid on it in the part's own frame, along its
+three axes, each counting as much as the part faces along it, and gives its
+paint the skin's, the hair's or the rubber's light and dark, the colour as
+it was (`worn` in `RIDER_FS`). The bike's frame, the helmet, the shoes and
+the clothes are their smooth paint alone. Where the pictures were not made
+(`make textures`), until they have come, when one fails, and when frames
+are slow (`plain`), all is paint alone.
 
 **The signs** (`web/js/view/signs3d.js`) stand on the verge, across the road
 towards the riders as they come: the bends of the Alpe, the kilometres of a

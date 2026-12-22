@@ -59,8 +59,6 @@ WORDS = {
              "leaves and thin roots, no cracks", 2),
     "verge": ("the real worn edge of a country road: trampled short grass and bare brown earth with a little fine "
               "gravel", 3),
-    "fabric": ("the smooth fabric of a cycling jersey, plain light grey lycra: a very fine even knit with a soft sheen "
-               "and a few soft creases", 3),
     "skin": ("a flat stretch of smooth bare fair human skin, filling the whole frame edge to edge: an even tone with "
              "very fine pores and the faintest lines, soft light, no freckles, no spots, no outline of a body, no hairs", 5),
     "hair": ("a flat lock of straight brown human hair seen close, filling the whole frame edge to edge: its fine "

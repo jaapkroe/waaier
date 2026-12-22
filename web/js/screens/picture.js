@@ -119,8 +119,8 @@ export function viewField(app, draw, { world = true, street = true } = {}) {
         [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(),
         x => { store.set('detail3d', x); draw(); app.refresh(); })),
     v !== '2d' && toggle(T('Texturen', 'Textures'),
-      T('Gras, asfalt, baksteen, stof: beelden op de grond, de wegen, de huizen, de borden en de renners; uit: effen kleuren',
-        'Grass, asphalt, brick, cloth: pictures on the ground, the roads, the houses, the signs and the riders; off: plain colours'),
+      T('Gras, asfalt, baksteen, huid: beelden op de grond, de wegen, de huizen, de borden en de renners; uit: effen kleuren',
+        'Grass, asphalt, brick, skin: pictures on the ground, the roads, the houses, the signs and the riders; off: plain colours'),
       textures3d(), x => { store.set('textures3d', x); draw(); app.refresh(); }),
     v === 'street' && all.length > 0 && streetField(app, draw),
   ];

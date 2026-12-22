@@ -3,11 +3,11 @@
 The 3D world draws everything it shows itself, except for some pictures a
 model makes beforehand from words: its skies ([the 3D
 world](world3d.md#the-sky)), the pictures of what the ground and the roads
-are of ([materials](world3d.md#materials)), of what the riders wear and the
-signs are made of ([drawing it](world3d.md#drawing-it)), of the houses'
-walls and roofs ([materials](world3d.md#materials)), and those of the
-trees' leaves and bark and of the plants
-([trees](world3d.md#trees-and-plants)). They are made on a computer with a
+are of ([materials](world3d.md#materials)), of the riders' skin, hair and
+tyres and what the signs are made of ([drawing
+it](world3d.md#drawing-it)), of the houses' walls and roofs
+([materials](world3d.md#materials)), and those of the trees' leaves and
+bark and of the plants ([trees](world3d.md#trees-and-plants)). They are made on a computer with a
 GPU, not in the app, and, like the worlds, they are not in git: `make
 skies`, `make textures` and `make plants` make them into `web/skies/`,
 `web/textures/` and `web/plants/`, and `make image` takes what is there.
@@ -57,8 +57,8 @@ picture at once, so that is done in tiles that overlap and are blended.
 ## The materials (`generate/textures.py`)
 
 One for each of `MATERIALS` in `engine/scenery.js` (the ground and the
-roads), `KIT` in `view/rider3d.js` (what the riders and their bikes are made
-of), `SURFACES` in `view/signs3d.js` (the signs' faces and posts) and
+roads), `KIT` in `view/rider3d.js` (the riders' skin and hair, their
+tyres), `SURFACES` in `view/signs3d.js` (the signs' faces and posts) and
 `FRONTS` in `engine/things.js` (the houses' walls and roofs), from
 the words `WORDS` has for it: a photo straight from above, or of a wall or
 roof straight on, in its own colours, wrapped both ways, kept smaller for what is seen small (`LISTS`).

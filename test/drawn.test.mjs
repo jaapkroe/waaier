@@ -26,9 +26,10 @@ const MODED = { relaxed: {}, racing: { racing: 1 }, sprinting: { racing: 1, spri
 // whole at every turn of the cranks in each of its modes, and lower racing
 // than relaxed; the wheels stand on the road. Each part hangs on
 // its bones: the bike's on the bike, the clothes and the skin on the body,
-// the shoes on the feet. Near by it is finer. The bike's frame, the helmet
-// and the shoes are their paint alone; the face is of skin, the clothes of
-// cloth.
+// the shoes on the feet. Near by it is finer. The bike's frame, the helmet,
+// the shoes and the clothes are their paint alone (no folds drawn on the
+// cloth); the face is of skin. Every normal is whole, also where a skin
+// closes in a point (the torso's bottom).
 for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bike, relaxed, racing and sprinting`, () => {
   const where = k => (['bike', 'front', 'rear', 'cranks'].includes(BONES[k]) ? 'bike' : BONES[k] === 'head' ? 'head' : BONES[k].startsWith('foot') ? 'feet' : 'body');
   const coarse = riderModel(woman), fine = riderModel(woman, true), look = lookOf('Anna', '#1f6feb', woman);
@@ -45,8 +46,7 @@ for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bik
   }
   assert.ok(fine.length > coarse.length * 2.5, 'finer near by');
   const made = Object.fromEntries(PARTS.map(p => [p.name, p.kit || 'paint']));
-  assert.ok(['frame', 'helmet', 'shoe'].every(k => made[k] === 'paint') && made.face === 'skin');
-  assert.ok(['jersey', 'sleeve', 'thigh', 'shin', 'hand'].every(k => made[k] === 'fabric'));
+  assert.ok(['frame', 'helmet', 'shoe', 'jersey', 'sleeve', 'thigh', 'shin', 'hand'].every(k => made[k] === 'paint') && made.face === 'skin');
   const high = how => Math.max(...stands(pose(0, 3, how, look), coarse).map(p => p[2]));
   for (const how of Object.values(MODED)) for (let a = 0; a < 6.3; a += 0.7) {
     const bones = pose(a, a * 5, how, look), all = stands(bones, coarse);
