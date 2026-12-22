@@ -80,6 +80,8 @@ const NAMES = {
   ES: ['PABLO', 'LUCÍA', 'IKER', 'CARMEN', 'PACO', 'NEREA'], CH: ['URS', 'NINA', 'BEAT', 'LENA'], AT: ['SEPP', 'LENA', 'HANNES', 'RESI'],
   DE: ['MAX', 'LENA', 'OTTO', 'MIA'], RW: ['KEZA', 'MANZI', 'GANZA'], JP: ['ユイ', 'ハル', 'ケン'], CA: ['MAËL', 'ZOE', 'LIAM'], SI: ['MIHA', 'ANJA', 'JAKA'],
 };
+// Of a route its own word, which stands on its road in truth.
+const OWN = { huy: 'HUY' };
 const ANYWHERE = { cheers: ['GO GO GO', 'COME ON', 'GO!', 'DIG IN'], names: ['ALEX', 'SAM', 'KIM', 'ROBIN', 'CHARLIE'] };
 // The flags waved there (view/actors3d.js draws them): three colours, side
 // by side (across) or over one another.
@@ -367,7 +369,7 @@ export function ways(land, crowd = () => 0) {
       line.push(back ? to(o.len - f, ROW - g) : to(f, g));
     }
     if (!ours(near(o.x, o.y).at) || !line.every(([x, y]) => open.kind(x, y) === 'farm' && land.free(x, y, 1.6))) continue;
-    add(line.map(([x, y]) => [x, y, z(x, y)]), 2.6, 0, { gap: all / 96, every: 0, kinds: { tractor: 1 }, seed: Math.floor(chance(i, j, 203) * 1e9), own: false });
+    add(line.map(([x, y]) => [x, y, z(x, y)]), 2.6, 0, { gap: all / 96, every: 0, field: true, kinds: { tractor: 1 }, seed: Math.floor(chance(i, j, 203) * 1e9), own: false });
   }
   // Our own road, against the riders: where another stretch of it lies
   // beside this one, no cars.
@@ -409,6 +411,23 @@ export function driving(list, t, to = () => true) {
   return out;
 }
 
+// How a car that comes towards the riders on their own road (one of
+// driving's) keeps clear of them ([[x, y], ...]): [m it moves aside, to its
+// verge, how far it is there, 0..1]. Where that is not room enough (someone
+// rides on its side of the road, on the way back), it is not there: by the
+// time it is near, it is gone.
+const ROOM_BY = 0.65, ASIDE = 0.8; // m between them, over half a car and with half a rider; m to the verge at most
+export function aside(car, riders, keep = 1) {
+  const s = Math.sin(car.dir), c = Math.cos(car.dir), wide = VEHICLES[car.kind].wide / 2 + ROOM_BY;
+  let to = 0, there = 1;
+  for (const [x, y] of riders) {
+    const along = (x - car.x) * s + (y - car.y) * c, right = ((x - car.x) * c - (y - car.y) * s) * keep, near = 1 - smooth(14, 40, Math.abs(along));
+    if (!near || right < -wide || right > wide) continue;
+    if (right + wide > ASIDE) there = Math.min(there, 1 - near); else to = Math.max(to, (right + wide) * near);
+  }
+  return [to * keep, there];
+}
+
 // ---------- people ----------
 
 // How full the roadside is at d, 0..1 a side: near the top of a climb
@@ -442,7 +461,7 @@ export function crowds(route, id, lines = [], hairpins = []) {
 // the flag of a country of FLAGS. FULL: the most to a m of road and side.
 const FULL = 1.5;
 export function people(land, crowd) {
-  const { road, seed, z, near, free, step } = land, out = [], home = FLAGS[land.code] ? land.code : 'NL';
+  const { road, seed, z, near, free, step } = land, out = [], home = FLAGS[land.code] && land.code;
   for (let n = 1; n + 1 < road.length; n++) {
     const p = road[n], k = crowd(p.d), town = land.town(n);
     if (!land.ours(p.d) || land.again(p.d)) continue;
@@ -462,7 +481,7 @@ export function people(land, crowd) {
         const to = p.dir + Math.PI + side * (0.5 + 0.9 * look), lively = Math.min(1, 0.25 + k * 1.1);
         const pose = u < 0.06 * lively ? 'flag' : u < 0.36 * lively ? 'cheer' : u < 0.6 * lively ? 'wave' : u < 0.88 * lively ? 'clap' : 'stand';
         out.push({ kind: 'person', x, y, z: h, dir: wrap(to), size: (child ? 0.66 : 0.94 + 0.13 * s), seed: s, pose, d: p.d, side: side * o, rank,
-          flag: pose === 'flag' ? (look < 0.55 ? home : ABROAD[Math.floor(look * 997) % ABROAD.length]) : undefined });
+          flag: pose === 'flag' ? (home && look < 0.55 ? home : ABROAD[Math.floor(look * 997) % ABROAD.length]) : undefined });
       }
     }
   }
@@ -507,7 +526,7 @@ export function finish(land, lines) {
 export function painted(route, land, lines, crowd) {
   const fame = FAME[land.id] ?? FEW, out = [];
   if (fame < PAINTED) return out;
-  const cheers = CHEERS[land.code] || ANYWHERE.cheers, names = NAMES[land.code] || ANYWHERE.names;
+  const cheers = [...(CHEERS[land.code] || ANYWHERE.cheers), ...(OWN[land.id] ? Array(4).fill(OWN[land.id]) : [])], names = NAMES[land.code] || ANYWHERE.names;
   const taken = lines.map(l => l.at);
   let own = 0;
   for (const c of segments(route)) {

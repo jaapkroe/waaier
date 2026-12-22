@@ -127,6 +127,9 @@ export class World3D {
     this.c.addEventListener('webglcontextlost', () => { this.failed = 'lost'; this.ready = false; });
   }
 
+  // Whether its season is one for a coat.
+  get #cold() { return this.sky.season === 'winter' || this.sky.season === 'autumn'; }
+
   // What makes a sound near the road, for the sound of the ride (engine/actors.js's nearby).
   get near() { return (this.nears ||= [...this.parts.values()].flatMap(p => p.heard).sort((a, b) => a.d - b.d)); }
 
@@ -289,7 +292,7 @@ export class World3D {
     this.sign = this.#program(BOARD_VS, SIGN_FS);
     this.skyP = this.#program(SKY_VS, SKY_FS);
     // Who is along the road, and what they painted on it.
-    this.actors = new Actors(gl, (vs, fs) => this.#program(vs, fs), !!this.shadows, m.land);
+    this.actors = new Actors(gl, (vs, fs) => this.#program(vs, fs), !!this.shadows, m.land, this.#cold);
     this.letters = new Letters(gl, (vs, fs) => this.#program(vs, fs), !!this.shadows, target => this.#sharp(target));
     const vao = (data, ...sizes) => {
       const v = gl.createVertexArray(), all = sizes.reduce((a, b) => a + b, 0);
@@ -305,7 +308,7 @@ export class World3D {
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     this.#paint();
     // Those a model made, as they come (make views waits for them).
-    this.pictures = Promise.all([this.light.ask(), this.made.all, ...(this.textures ? [this.#surfaces()] : [])]);
+    this.pictures = Promise.all([this.letters.come, this.light.ask(), this.made.all, ...(this.textures ? [this.#surfaces()] : [])]);
     // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy); of each plant its cards.
     const bare = new Set(m.bare);
     this.models = {};
@@ -530,7 +533,8 @@ export class World3D {
     let tris = 0, draws = 0;
     for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS, 'life']) this.frame[k] = 0;
     const count = ([t, d]) => { tris += t; draws += d; this.frame.life += t; };
-    this.actors.frame(cam, { clock: this.clock, time: this.time, riders: riders.map(r => r.at), detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded });
+    this.actors.frame(cam, { clock: this.clock, time: this.time, riders: riders.map(r => r.at), detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded,
+      rains: light.L.rain > 0.3 });
     // A program of those above for use: seen by `v` from `c`.
     const use = ({ p, u }, v = view, c = cam) => {
       gl.useProgram(p);

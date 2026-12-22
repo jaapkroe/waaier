@@ -3,7 +3,7 @@
 // one draw a kind and level. Who is where comes from engine/actors.js (what
 // stands still, once, with the world) and is worked out here for what moves,
 // by the ride's clock. docs/world3d.md, "Life along the road".
-import { FLAGS, driving } from '../engine/actors.js';
+import { FLAGS, aside, driving } from '../engine/actors.js';
 import { GONE, bird, startles } from '../engine/herds.js';
 import { EX } from '../engine/scenery.js';
 import { CORNER, LEVELS, SHAPES, modelOf } from './models3d.js';
@@ -54,9 +54,10 @@ const PAIRS = { bus: [['#e3e0d6', '#2f6a9a'], ['#e3e0d6', '#b83a2f'], ['#d9b23c'
   tractor: [['#3f7a3d', '#d9b13a'], ['#ad3a2d', '#d6d2c6'], ['#2f5f97', '#d6d2c6']],
   camper: [['#e9e7e0', '#7f8c99'], ['#e9e7e0', '#a8653f'], ['#e2ddd0', '#54708a']] };
 // People: their tops, trousers, hair, and skin by land from light to dark.
-const TOPS = ['#b8342c', '#e0b42f', '#2f5f9f', '#e6e4dd', '#2c2f36', '#3f8a5a', '#d9722f', '#7fa8cc', '#8a3f6a', '#c9c3b4', '#5a6a4a', '#f0e6c8', '#4a5a7a', '#c76a7a'];
+const TOPS = ['#b8342c', '#e0b42f', '#2f5f9f', '#e6e4dd', '#4b4f59', '#3f8a5a', '#d9722f', '#7fa8cc', '#8a3f6a', '#c9c3b4', '#5a6a4a', '#f0e6c8', '#4a5a7a', '#c76a7a'];
 const BOTTOMS = ['#3b4658', '#2c2e33', '#5d6268', '#8f7f66', '#4d5d78', '#b5a688', '#3f4a3c'], HAIR = ['#2a211c', '#45322a', '#75573c', '#a88a5c', '#8e8a84', '#1f1a18', '#5a3a28'];
 const SKIN = ['#e3b697', '#dba884', '#cd9670', '#b07a56', '#7d5238', '#573726'], DARK = { RW: 4, ZA: 2, BR: 1.6, CO: 1.4, IN: 2.4 };
+const UMBRELLAS = ['#3a4a63', '#45484f', '#8f2f2c', '#3f6f5a', '#2f5f97', '#d0a63a', '#55585e'];
 // The race's colours: the boards on the barriers, and the arch.
 const RACE = ['#3f74ad', '#dcae35'];
 
@@ -69,16 +70,17 @@ const packed = c => { let v = numbers.get(c); if (v === undefined) numbers.set(c
   (v = (parseInt(c.slice(5, 7), 16) << 16 | parseInt(c.slice(3, 5), 16) << 8 | parseInt(c.slice(1, 3), 16) | 0xff000000) >>> 0)); return v; };
 const one = (list, u) => list[Math.floor((u % 1) * list.length)];
 
-// How one looks: [has (HAS), [a, b, c, d]], by its seed.
-function looks(kind, seed, land, flag) {
+// How one looks: [has (HAS), [a, b, c, d]], by its seed; covered: it is cold, or it rains.
+function looks(kind, seed, land, flag, covered) {
   const u = k => (seed * 977.13 * k) % 1;
   if (flag) return [0, [...flag.slice(0, 3), '#ffffff']];
   if (kind === 'person') {
     const dark = DARK[land] || 0, skin = SKIN[Math.min(SKIN.length - 1, Math.floor(dark + u(3) * (dark ? 2 : 2.7)))], long = u(5) < 0.42, warm = u(7);
-    return [(u(11) < 0.3 ? HAS.hat : 0) + (long ? HAS.long : 0) + (warm < 0.55 ? HAS.shins : 0) + (warm < 0.7 ? HAS.sleeves : 0),
+    return [(u(11) < 0.3 ? HAS.hat : 0) + (long ? HAS.long : 0) + (covered ? 0 : (warm < 0.55 ? HAS.shins : 0) + (warm < 0.7 ? HAS.sleeves : 0)),
       [one(TOPS, u(13)), one(BOTTOMS, u(17)), skin, dark > 2 ? HAIR[5] : one(HAIR, u(19))]];
   }
   if (PAIRS[kind]) { const [a, b] = one(PAIRS[kind], u(3)); return [0, [a, b, a, b]]; }
+  if (kind === 'umbrella') return [0, [one(UMBRELLAS, u(23)), '#ffffff', '#ffffff', '#ffffff']];
   if (kind === 'barrier' || kind === 'arch') return [0, [...RACE, ...RACE]];
   const c = COATS[kind];
   if (!c) { const a = one(kind === 'van' ? VANS : PAINT, u(3)); return [0, [a, a, a, a]]; }
@@ -89,10 +91,9 @@ function looks(kind, seed, land, flag) {
 // ---------- drawing them ----------
 
 export class Actors {
-  // program(vs, fs): makes one ({p, u}); shaded: with the sun's shadows; land: the world's country.
-  constructor(gl, program, shaded, land) {
-    this.gl = gl;
-    this.land = land;
+  // program(vs, fs): makes one ({p, u}); shaded: with the sun's shadows; land: the world's country; cold: its season is.
+  constructor(gl, program, shaded, land, cold) {
+    Object.assign(this, { gl, land, cold });
     this.programs = [program(ACTOR_VS, ACTOR_FS.replace(SUNLIT, OPEN)), ...(shaded ? [program(ACTOR_VS, ACTOR_FS)] : [])];
     if (shaded) this.cast = program(ACTOR_VS, DEPTH_FS);
     this.foot = program(FOOT_VS, FOOT_FS);
@@ -118,25 +119,35 @@ export class Actors {
       // Where it touches the ground, half as long and as wide: its patch.
       let foot = [0, 0];
       for (let i = 0; i < m.data.length; i += CORNER) if (m.data[i + 2] < 0.3 * m.tall) foot = [Math.max(foot[0], Math.abs(m.data[i + 1])), Math.max(foot[1], Math.abs(m.data[i]))];
-      if (/^(fly|flag|arch|barrier)/.test(SHAPES[k])) foot = null;
+      if (/^(fly|flag|umbrella|arch|barrier)/.test(SHAPES[k])) foot = null;
       this.models.set(key, { ...m, data: null, shape, n: m.tris * 3, kind: SHAPES[k], coat: COATS[SHAPES[k]] || {}, foot });
     }
     return this.models.get(key);
   }
 
   // One's numbers into the row at o of a Float32Array and the same as Uint32Array.
-  #row(f, u, o, kind, x, y, z, size, dir, seed, extra, [lx, ly, there, road], flag) {
-    const [has, colours] = looks(kind, seed, this.land, flag);
+  #row(f, u, o, kind, x, y, z, size, dir, seed, extra, [lx, ly, there, road], flag, wet) {
+    const [has, colours] = looks(kind, seed, this.land, flag, wet || this.cold);
     f.set([x, y, z, size, dir, seed, has, extra, lx, ly, there, road], o);
     colours.forEach((c, i) => { u[o + 12 + i] = packed(c); });
   }
 
   // A piece of the world, and who is there (engine/scenery.js's life). ground: its Ground, for how it slopes.
-  add(key, life, ground) {
+  add(key, life, ground) { this.parts.set(key, { life, ground, dry: null, wet: null }); this.seen = null; }
+
+  // Its rows {rows, kinds, big} of what stands still, when it is dry or, half of the people under an umbrella, when it rains.
+  #stood(part, rains) {
+    const name = rains ? 'wet' : 'dry';
+    return (part[name] ||= this.#rows(part, rains));
+  }
+
+  #rows({ life, ground }, wet) {
     const list = [];
     for (const a of life.still) {
-      list.push(a);
+      const dry = !wet || a.kind !== 'person' || a.flag || (a.seed * 531.7) % 1 > 0.55;
+      list.push(dry ? a : { ...a, pose: 'flag' }); // it holds that up as a flag
       if (a.flag) list.push({ ...a, kind: flagOf(a) });
+      if (!dry) list.push({ ...a, kind: 'umbrella' });
     }
     const all = list.length + life.fences.length + life.gates.length, f = new Float32Array(all * ROW), u = new Uint32Array(f.buffer), kinds = new Uint8Array(all),
       big = new Float32Array(all);
@@ -144,19 +155,18 @@ export class Actors {
     const put = (kind, a, size, extra, lean, flag) => {
       const k = SHAPES.indexOf(kind);
       if (k < 0) return;
-      this.#row(f, u, n * ROW, kind, a.x, a.y, a.z, size, a.dir, a.seed ?? 0, extra, lean, flag);
+      this.#row(f, u, n * ROW, kind, a.x, a.y, a.z, size, a.dir, a.seed ?? 0, extra, lean, flag, wet);
       kinds[n] = k;
       big[n++] = size;
     };
     const slope = (x, y, m) => [((ground.at(x + m, y) - ground.at(x - m, y)) / (2 * m)) * EX, ((ground.at(x, y + m) - ground.at(x, y - m)) / (2 * m)) * EX, 1, 0];
     for (const a of list) {
-      const person = a.kind === 'person' || a.kind.startsWith('flag');
+      const person = /^(person|flag|umbrella)/.test(a.kind);
       put(a.kind, a, a.size, person ? POSES.indexOf(a.pose) : 0, person ? [0, 0, 1, 0] : slope(a.x, a.y, 1), a.kind.startsWith('flag') ? FLAGS[a.flag] : null);
     }
     for (const a of life.fences) put('barrier', a, 1, 0, [0, 0, 1, 0]);
     for (const a of life.gates) put('arch', a, 1, a.w / 2, [0, 0, 1, 0]);
-    this.parts.set(key, { life, rows: f.subarray(0, n * ROW), kinds: kinds.subarray(0, n), big: big.subarray(0, n) });
-    this.seen = null;
+    return { rows: f.subarray(0, n * ROW), kinds: kinds.subarray(0, n), big: big.subarray(0, n) };
   }
 
   drop(key) { this.parts.delete(key); this.seen = null; }
@@ -240,7 +250,7 @@ export class Actors {
 
   // Who is in sight of cam, now. s: {clock: the ride's, s; time: s of
   // riding; riders: [[x, y], ...]; detail: the world's, less while frames are
-  // slow; half: rad from the middle of the picture to its side; shaded}.
+  // slow; half: rad from the middle of the picture to its side; shaded; rains}.
   frame(cam, s) {
     const wide = Math.cos(Math.min(3, s.half + TURN + 0.12)), ahead = [Math.sin(cam.yaw), Math.cos(cam.yaw)], was = this.seen;
     const level = (x, y, k, size) => {
@@ -249,9 +259,10 @@ export class Actors {
       const [a, b, c] = this.#reach(SHAPES[k], size, s.detail);
       return d > c ? -1 : d < a ? 0 : d < b ? 1 : 2;
     };
-    if (!was || was.detail !== s.detail || was.shaded !== s.shaded || Math.hypot(cam.x - was.x, cam.y - was.y) > STEP || Math.abs(Math.sin((cam.yaw - was.yaw) / 2)) > TURN / 2) {
-      this.seen = { x: cam.x, y: cam.y, yaw: cam.yaw, detail: s.detail, shaded: s.shaded };
-      const all = [...this.parts.values()];
+    if (!was || was.detail !== s.detail || was.shaded !== s.shaded || was.rains !== s.rains || Math.hypot(cam.x - was.x,
+      cam.y - was.y) > STEP || Math.abs(Math.sin((cam.yaw - was.yaw) / 2)) > TURN / 2) {
+      this.seen = { x: cam.x, y: cam.y, yaw: cam.yaw, detail: s.detail, shaded: s.shaded, rains: s.rains };
+      const all = [...this.parts.values()].map(p => this.#stood(p, s.rains));
       this.#fill(this.still, all, level);
       const x0 = cam.x + ahead[0] * 48, y0 = cam.y + ahead[1] * 48;
       if (s.shaded) this.#fill(this.near, all, (x, y) => (Math.abs(x - x0) > 78 || Math.abs(y - y0) > 78 ? -1 : Math.hypot(x - cam.x, y - cam.y) < 26 ? 1 : 2));
@@ -265,8 +276,9 @@ export class Actors {
     const rows = [], put = (kind, x, y, z, size, dir, seed, extra, lean) => rows.push([kind, x, y, z, size, dir, seed, extra, lean]);
     for (const [key, { life }] of this.parts) {
       for (const c of driving(life.ways, clock, (x, y) => Math.abs(x - cam.x) < 420 && Math.abs(y - cam.y) < 420)) {
-        const up = Math.tan(c.up) * EX;
-        put(c.kind, c.x, c.y, c.z, 1, c.dir, c.seed, c.gone % 1e4, [up * Math.sin(c.dir), up * Math.cos(c.dir), c.fade, c.kind === 'tractor' ? 0 : 1]);
+        const up = Math.tan(c.up) * EX, way = life.ways[c.way], [to, there] = way.own ? aside(c, riders, Math.sign(c.off)) : [0, 1];
+        if (there) put(c.kind, c.x + Math.cos(c.dir) * to, c.y - Math.sin(c.dir) * to, c.z, 1, c.dir, c.seed, c.gone % 1e4,
+          [up * Math.sin(c.dir), up * Math.cos(c.dir), c.fade * there, way.field ? 0 : 1]);
       }
       for (const [i, f] of life.flocks.entries()) {
         const far = Math.hypot(f.x - cam.x, f.y - cam.y), name = `${key} ${i}`;
@@ -313,7 +325,7 @@ export class Actors {
       gl.uniform1f(u.uFar, sun ? 1e6 : far);
       if (!sun) {
         gl.uniform1i(u.uCoat, coat.coat || 0);
-        gl.uniform1f(u.uShines, folk || coat.of || m.kind.startsWith('flag') ? 0 : 0.75);
+        gl.uniform1f(u.uShines, folk || coat.of || /^(flag|umbrella)/.test(m.kind) ? 0 : 0.75);
       }
       gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, n);
       tris += m.tris * n;

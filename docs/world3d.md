@@ -489,7 +489,8 @@ is drawn by `web/js/view/actors3d.js`: each kind a model made in code
 (`web/js/view/models3d.js`) at its real size, in full near by, plainer
 further on and a few faces far off (`REACH`), as many times as there are of
 it in one draw, each with its own colours (`COATS`, `looks`), as its seed
-has them. The shader (`view/shaders/actors.js`) moves them, each part about
+has them. In the cold and the rain people are covered, and in the rain half of
+them stand under an umbrella. The shader (`view/shaders/actors.js`) moves them, each part about
 its joint: heads go down to the grass and up again, a cow walks on a little
 and turns round, tails, wings and wheels, arms that wave and clap, flags.
 Who stands still is looked for again only when the camera has gone some way;
@@ -716,6 +717,7 @@ It also measures the drawn road.
 
 ## Checking it
 
+`test/ui/life.mjs` looks at who is along the road at the top of the Alpe.
 `make views` (`test/ui/views.mjs`) draws every route's world at fixed spots,
 as the rider sees it, and compares each picture with the one approved
 before: a change made for one place shows where else it changes the world.

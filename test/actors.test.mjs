@@ -112,6 +112,22 @@ test('cars drive on their own side, each on from where it was, and never on two 
   assert.deepEqual(A.driving(ways, 123456.7), A.driving(A.ways(flat({ id: 'x' })), 123456.7));
 });
 
+test('a car moves aside for riders by the middle of the road, and is gone where one rides on its side', () => {
+  // Coming south at x = -1.7 on a road of 5.8 m; the riders ride north on the right of it.
+  const car = (y, x = -1.7) => ({ kind: 'suv', x, y, dir: Math.PI }), half = A.VEHICLES.suv.wide / 2;
+  assert.deepEqual(A.aside(car(20), [[1, 0], [0.4, 3]]), [0, 1]);
+  for (let y = 60; y > -40; y -= 0.5) for (const x of [-0.6, -0.2, 0]) {
+    const [to, there] = A.aside(car(y), [[1, 0], [x, 0]]), at = -1.7 - to; // to its own right: west
+    assert.ok(there === 1 && to >= 0 && at - half > -3.45, `off the road at ${at}`);
+    if (Math.abs(y) < 5) assert.ok(x - 0.25 > at + half + 0.3, `${x}, beside a car at ${at}`);
+  }
+  assert.equal(A.aside(car(8), [[-1.6, 0]])[1], 0);
+  assert.equal(A.aside(car(60), [[-1.6, 0]])[1], 1);
+  // Where one keeps left, the mirror of it.
+  const [to] = A.aside({ kind: 'suv', x: 1.7, y: 3, dir: Math.PI }, [[0.4, 0]], -1);
+  assert.ok(to < 0 && 1.7 - to > 1.7);
+});
+
 test('the sound gets what is near, in order along the road', () => {
   const { near } = A.actors(climb, flat(), LINES, []);
   assert.ok(near.some(n => n.kind === 'crowd') && near.some(n => n.kind === 'cow' && n.n > 1));

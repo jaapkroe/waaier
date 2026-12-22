@@ -28,7 +28,7 @@ export class Letters {
     this.map = gl.createTexture();
     this.stale = false;
     // Drawn once the app's letters have come, and with others' for now.
-    globalThis.document?.fonts?.load(`600 ${HIGH}px Overpass`).then(() => { this.stale = true; }, () => {});
+    this.come = document.fonts.load(`600 ${HIGH}px Overpass`).then(() => { this.stale = true; }, () => {});
   }
 
   // A piece of the world: its words and its arch. place: the world's.

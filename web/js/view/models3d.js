@@ -395,6 +395,17 @@ function flag(level, across) {
   return { shape: S, head: [0, 0, 0, 0], walks: 0 };
 }
 
+// An umbrella, held up as a flag is.
+function umbrella(level) {
+  const S = new Shape(), n = [12, 8, 5][level], [x, y] = [0.1, 0.1], open = { ends: [false, false] };
+  S.tube([[0.25, 0.33, 1.08, 0.012], [x, y, 2.34, 0.008]], level ? 3 : 5, 'trim', undefined, open);
+  // Up over its edge to the top, and the same from below.
+  const rows = [[x, y, 2.0, 0.58], [x, y, 2.16, 0.46], [x, y, 2.27, 0.25], [x, y, 2.31, 0.02]].filter((_, i) => level < 2 || i !== 1);
+  S.tube(rows, n, 'a', undefined, open);
+  S.tube([...rows].reverse().map(([a, b, z, r]) => [a, b, z - 0.006, r * 0.99]), n, 'a', undefined, open);
+  return { shape: S, head: [0, 0, 0, 0], walks: 0 };
+}
+
 // ---------- cars ----------
 
 // From the front to the back, m. low: rows of the body [y, top, half wide,
@@ -604,7 +615,8 @@ function arch(level) {
 const KINDS = {
   ...Object.fromEntries(Object.keys(FOUR).map(k => [k, l => four(k, l)])), brown: l => four('cow', l), kangaroo, monkey,
   ...Object.fromEntries(Object.keys(FOWL).map(k => [k, l => fowl(k, l)])), ...Object.fromEntries(Object.keys(FLYING).map(k => [`fly ${k}`, l => flying(k, l)])),
-  person, flag: l => flag(l, false), 'flag across': l => flag(l, true), ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper, tractor, barrier, arch,
+  person, umbrella, flag: l => flag(l, false), 'flag across': l => flag(l, true), ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
+    tractor, barrier, arch,
 };
 export const SHAPES = Object.keys(KINDS);
 
