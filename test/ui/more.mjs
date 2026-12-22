@@ -692,6 +692,9 @@ try {
   await planned.locator('button.pick').click();
   await pl.page.locator('dialog[aria-label="Trainingen"]').waitFor({ state: 'detached' });
   await pl.page.getByText('Veertig minuten rustig doortrappen', { exact: false }).waitFor();
+  // Something chosen here keeps this ride alone for the next time.
+  await pl.page.getByRole('radio', { name: 'Route rijden' }).click();
+  await pl.page.getByRole('radio', { name: 'Training' }).click();
   // Ridden, and deleted at the stop after a second question that says what
   // goes: nothing kept, the times it put in the record book out again (one
   // beaten, one new), the plan not on; home. Then ridden again, and kept.
