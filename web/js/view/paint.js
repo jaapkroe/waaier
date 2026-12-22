@@ -1,0 +1,411 @@
+// The pictures of the 3D world made by the app itself, on the GPU, while the
+// world builds (docs/world3d.md, "Pictures"): of what the ground, the roads,
+// the houses, the riders and the trunks are made of (paintings.js) and the
+// sprays of leaves (leaves.js), each a layer of a texture array with its
+// mipmaps. Where the server has a model's picture of one (generate/), that
+// takes its layer's place as it comes.
+//
+// A layer is made in two steps: its painting, or a picture, on a sheet of
+// its own, with its colours and how high it is (its alpha); then from that
+// the layer, brought to its plain colour on the whole, and how steeply it
+// slopes at each point (`slopes`), for its light.
+
+import { LUMA } from '../engine/sky.js';
+
+// The noises the paintings are made of. All repeat over a whole number of
+// cells, so a painting's edges meet. u: the place on the painting, 0..1.
+export const NOISE = `
+uvec3 pcg(uvec3 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  return v;
+}
+ivec2 wrap(ivec2 c, ivec2 per) { return ((c % per) + per) % per; }
+// Three numbers, 0..1, of a cell.
+vec3 rnd(ivec2 c, ivec2 per, int s) { return vec3(pcg(uvec3(wrap(c, per), s)) >> 8u) / 16777215.0; }
+// Noise of all sizes, some -1..1, the largest of per cells (fours of them), read from CLOUDY; s: which.
+float fbm(vec2 u, ivec2 per, int s) {
+  vec2 k = max(floor(vec2(per) / 4.0 + 0.5), 1.0);
+  return textureLod(uNoise, u * k + vec2(float(s) * 0.37, float(s) * 0.613), log2(max(k.x, k.y) * 256.0 / uN))[s & 3] * 2.4 - 1.2;
+}
+float fbm(vec2 u, int per, int s) { return fbm(u, ivec2(per), s); }
+// Grains: noise of one size, of per cells, no two alike.
+float grit(vec2 u, int per, int s) {
+  vec2 x = u * float(per), f = fract(x), w = f * f * (3.0 - 2.0 * f);
+  ivec2 i = ivec2(floor(x)), n = ivec2(per);
+  return mix(mix(rnd(i, n, s).x, rnd(i + ivec2(1, 0), n, s).x, w.x), mix(rnd(i + ivec2(0, 1), n, s).x, rnd(i + 1, n, s).x, w.x), w.y) * 2.0 - 1.0;
+}
+// Stones, clods, plates: cells round a point each (Worley). How far to the
+// nearest point, how far to the edge with the next cell, and two numbers of its own; from it: the way from that point.
+vec2 from;
+vec4 cells(vec2 u, ivec2 per, int s, float loose) {
+  vec2 x = u * vec2(per), f = fract(x), near = vec2(0.0), at[9];
+  ivec2 i = ivec2(floor(x));
+  vec3 own = vec3(0.0);
+  float d1 = 9.0, edge = 9.0;
+  for (int k = 0; k < 9; k++) {
+    ivec2 o = ivec2(k % 3, k / 3) - 1;
+    vec3 r = rnd(i + o, per, s);
+    at[k] = vec2(o) + 0.5 + loose * (r.xy - 0.5) - f;
+    float d = dot(at[k], at[k]);
+    if (d < d1) { d1 = d; near = at[k]; own = r; }
+  }
+  for (int k = 0; k < 9; k++) {
+    vec2 to = at[k] - near;
+    if (dot(to, to) > 1e-4) edge = min(edge, dot(0.5 * (near + at[k]), normalize(to)));
+  }
+  from = -near;
+  return vec4(sqrt(d1), edge, own.z, fract(own.x * 17.31 + own.y * 5.17));
+}
+// A pebble in some of the cells, those whose number is over few: how high it stands here, 0..1, and two numbers of its own.
+vec3 pebble(vec2 u, int per, int s, float few) {
+  vec4 c = cells(u, ivec2(per), s, 0.8);
+  float a = c.w * 6.2832, r = 0.36 * (0.45 + 0.55 * fract(c.z * 91.7));
+  vec2 d = abs(mat2(cos(a), -sin(a), sin(a), cos(a)) * from) * vec2(1.0, 1.15 + 0.5 * fract(c.w * 13.3));
+  float l = pow(d.x * d.x * d.x + d.y * d.y * d.y, 0.3333) / r;
+  return vec3(c.z > few ? max(0.0, 1.0 - l * l) : 0.0, c.w, fract(c.z * 37.1));
+}
+// A row of bricks, slabs or tiles, one over the other, each row shifted by
+// shift of a brick: how far from the joint (m), the place on the brick (m, from its middle) and two numbers of its own.
+struct Brick { float edge; vec2 at; vec3 own; };
+Brick bricks(vec2 u, ivec2 per, vec2 size, float shift, float joint, float corner, float uneven, int s) {
+  float row = floor(u.y * float(per.y));
+  vec2 x = vec2(u.x * float(per.x) + shift * mod(row, 2.0), u.y * float(per.y));
+  ivec2 c = ivec2(floor(x));
+  vec3 r = rnd(c, per, s), q = rnd(c, per, s + 1);
+  vec2 cell = size / vec2(per), at = (fract(x) - 0.5) * cell, half_ = 0.5 * cell - 0.5 * joint - uneven * q.xy * joint;
+  vec2 e = abs(at + (r.xy - 0.5) * uneven * joint) - half_ + corner;
+  float d = corner - length(max(e, 0.0)) - min(max(e.x, e.y), 0.0);
+  return Brick(d, at, vec3(r.z, q.z, fract(r.x * 13.7 + q.y * 3.1)));
+}
+`;
+
+const VS = `#version 300 es
+void main() { gl_Position = vec4(vec2(gl_VertexID == 1, gl_VertexID == 2) * 4.0 - 1.0, 0.0, 1.0); }`;
+const HEAD = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;`;
+const GIVEN = `
+uniform vec3 P;
+uniform float S;
+uniform float uN;
+uniform sampler2D uNoise;
+${NOISE}`;
+
+// A painting's own shader: paint gives of a place u its colour and how
+// high it is, 0..1; P: its plain colour; S: m to a side.
+const ground = glsl => `${HEAD}
+out vec4 o;
+${GIVEN}
+${glsl}
+void main() { o = max(paint(gl_FragCoord.xy / uN), 0.0); }`;
+// What is strewn over it (paintings.js: strew), n of them, one over the
+// other: blades, leaves, twigs. lie: how long and how wide it is (m; 0: not
+// there), which way it lies and how far it bends, of where it lies (at),
+// numbers of its own (r, q) and how late it comes, so how high it lies (z);
+// look: its colour and height, of how far along it is (k), how far beside
+// its midrib (x, -1..1) and the same. leaf: 1 pointed at both ends, 0 only at
+// its tip. Each four times, so that what goes over an edge comes in at the
+// other: far: how far it can reach, m.
+const BENDS = 5;
+const strewn = ({ lie, look, leaf = 0, far = 0.12 }) => [`${HEAD}
+uniform float uMany;
+uniform int uSeed;
+${GIVEN}
+out vec2 vOn;
+flat out vec3 vR, vQ;
+flat out float vZ;
+vec4 lie(vec2 at, vec3 r, vec3 q, float z) { ${lie} }
+void main() {
+  int id = gl_InstanceID >> 2, n = gl_InstanceID & 3;
+  vec2 at = rnd(ivec2(id, 0), ivec2(1 << 20), uSeed).xy, to = vec2(n & 1, n >> 1) * (1.0 - 2.0 * step(0.5, at)), edge = min(at, 1.0 - at);
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if ((to.x != 0.0 && edge.x > ${far.toFixed(3)} / S) || (to.y != 0.0 && edge.y > ${far.toFixed(3)} / S)) return;
+  vR = rnd(ivec2(id, 1), ivec2(1 << 20), uSeed);
+  vQ = rnd(ivec2(id, 2), ivec2(1 << 20), uSeed);
+  vZ = (float(id) + 0.5) / uMany;
+  vec4 it = lie(at, vR, vQ, vZ);
+  if (it.x <= 0.0) return;
+  float k = float(gl_VertexID >> 1) / ${BENDS}.0, side = float(gl_VertexID & 1) * 2.0 - 1.0;
+  float w = max(it.y / S * 0.5 * ${leaf ? '2.6 * sqrt(k) * (1.0 - k)' : 'min(1.0, 1.35 * (1.0 - k * k))'}, 0.5 / uN);
+  vec2 d = vec2(cos(it.z), sin(it.z));
+  vOn = vec2(k, side);
+  gl_Position = vec4((at + to + (d * (k - 0.5) + vec2(-d.y, d.x) * it.w * (k * k - 0.33)) * it.x / S + vec2(-d.y, d.x) * side * w) * 2.0 - 1.0, 0.0, 1.0);
+}`, `${HEAD}
+${GIVEN}
+in vec2 vOn;
+flat in vec3 vR, vQ;
+flat in float vZ;
+out vec4 o;
+vec4 look(float k, float x, vec3 r, vec3 q, float z, vec2 u) { ${look} }
+void main() { o = max(look(vOn.x, vOn.y, vR, vQ, vZ, gl_FragCoord.xy / uN), 0.0); }`];
+// The noise fbm reads: four fields, each of six octaves of slopes at a grid's corners (Perlin), the first of 4 cells.
+const CLOUDY = `${HEAD}
+out vec4 o;
+uvec3 pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x;
+  v.z += v.x * v.y; return v; }
+vec4 noise(vec2 x, int per, int s) {
+  ivec2 i = ivec2(floor(x));
+  vec2 f = fract(x), w = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  vec4 v[4];
+  for (int k = 0; k < 4; k++) {
+    ivec2 at = ivec2(k & 1, k >> 1);
+    vec2 d = f - vec2(at);
+    uvec3 h = pcg(uvec3((i + at) % per, s));
+    vec4 a = vec4(h.x & 65535u, h.x >> 16u, h.y & 65535u, h.y >> 16u) * 6.2831853 / 65536.0;
+    v[k] = cos(a) * d.x + sin(a) * d.y;
+  }
+  return 1.6 * mix(mix(v[0], v[1], w.x), mix(v[2], v[3], w.x), w.y);
+}
+void main() {
+  vec4 v = vec4(0.0);
+  float a = 0.55;
+  int per = 4;
+  for (int i = 0; i < 6; i++) { v += a * noise(gl_FragCoord.xy / 256.0 * float(per), per, 7 + i); a *= 0.5; per *= 2; }
+  o = (v + 1.2) / 2.4;
+}`;
+
+// The sheet (uFrom) as its layer, and as its slopes. uGoal: the colour it is
+// to have on the whole, or below 0 its own; uShow: how much of its light and
+// dark it keeps; uSteep: how high its highest is, in pixels. uKind: 0 a
+// painting; 1 one with holes, its colours times its alpha, its colour beyond
+// its edges that of what is nearest, so that no rim shows; 2 one only laid
+// over a paint (WORN); 3 and 4 a picture, of colour and laid over a paint:
+// as high as it is light.
+const LAYER = `${HEAD}
+uniform sampler2D uFrom;
+uniform float uLast; // its last mip
+uniform float uN;
+uniform int uKind;
+uniform vec4 uGoal;
+uniform sampler2D uFirst;
+uniform float uShow, uSteep;
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 oSlope;
+const vec3 LUMA = vec3(${LUMA});
+vec4 at(vec2 p) { return textureLod(uFrom, p / uN, log2(float(textureSize(uFrom, 0).x) / uN)); }
+float high(vec2 p) { return uKind < 3 ? at(p).a : dot(textureLod(uFrom, p / uN, log2(float(textureSize(uFrom, 0).x) / uN) + 1.0).rgb, LUMA); }
+// How much of the goal the first try, uFirst, fell short (uGoal.a 1), as what is lightest is white already.
+vec3 lost() { return uGoal.rgb - textureLod(uFirst, vec2(0.5), 7.0).rgb; }
+void main() {
+  vec2 p = gl_FragCoord.xy;
+  vec4 c = at(p), all = textureLod(uFrom, vec2(0.5), uLast);
+  if (uKind == 1) {
+    vec4 q = c;
+    for (float l = 1.0; l <= uLast && q.a < 0.1; l += 1.0) q = textureLod(uFrom, p / uN, l);
+    c.rgb = q.rgb / max(q.a, 0.001);
+    all.rgb /= max(all.a, 0.001);
+  }
+  float y = dot(c.rgb, LUMA), mean = max(dot(all.rgb, LUMA), 0.02);
+  vec3 goal = uGoal.r < 0.0 ? all.rgb : uGoal.rgb;
+  if (uGoal.a > 0.5) goal += lost();
+  if (uKind == 2) o = vec4(0.5 * c.r / max(all.r, 0.02), c.gba);
+  else if (uKind == 4) o = vec4(0.5 * mix(1.0, y / mean, uShow), 0.0, 0.5, y);
+  else o = vec4(mix(goal, c.rgb * goal / max(all.rgb, vec3(0.004)), uShow), uKind == 3 ? y : c.a);
+  vec2 g = vec2(high(p + vec2(1, 0)) - high(p - vec2(1, 0)), high(p + vec2(0, 1)) - high(p - vec2(0, 1))) * 0.5 * uSteep;
+  oSlope = vec4(g / max(1.0, max(abs(g.x), abs(g.y))) * 0.5 + 0.5, 0.0, 1.0);
+}`;
+const OPEN = 1, WORN = 2;
+// The first of two texture units of its own, and how many pixels to a side its goal is measured at.
+const FROM = 14, FIRST = 128;
+
+const pause = () => new Promise(r => setTimeout(r));
+
+export class Painter {
+  constructor(gl) {
+    this.gl = gl;
+    this.layer = this.#program(LAYER);
+    this.frame = gl.createFramebuffer();
+    // As fine as the GPU has it: of 8 bits its slopes would show steps.
+    this.fine = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  }
+
+  // A program, not asked yet whether it is well: all compile side by side.
+  #program(fs, vs = VS) {
+    const { gl } = this, p = gl.createProgram();
+    p.shaders = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([type, src]) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      gl.attachShader(p, s);
+      return s;
+    });
+    gl.linkProgram(p);
+    return p;
+  }
+
+  // The program once it is linked, its uniforms by name.
+  async #ready(p) {
+    const { gl } = this, side = gl.getExtension('KHR_parallel_shader_compile');
+    while (side && !gl.isContextLost() && !gl.getProgramParameter(p, side.COMPLETION_STATUS_KHR)) await pause();
+    if (gl.isContextLost()) return null;
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${p.shaders.map(s => gl.getShaderInfoLog(s)).join('\n')} ${gl.getProgramInfoLog(p)}`);
+    p.shaders.forEach(s => gl.deleteShader(s));
+    p.shaders = [];
+    p.u ||= new Proxy({}, { get: (known, k) => (k in known ? known[k] : (known[k] = gl.getUniformLocation(p, k))) });
+    return p;
+  }
+
+  // An array of n × n pixels for `layers` pictures: map, and slopes with it
+  // (its light: which way and how steep it slopes, per m, ±1 over 0..1). null: no room.
+  array(n, layers, sloping) {
+    const { gl } = this, make = format => {
+      const map = gl.createTexture(), an = gl.getExtension('EXT_texture_filter_anisotropic');
+      gl.activeTexture(gl.TEXTURE0 + FROM);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, map);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(n) + 1, format, n, n, layers);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      return map;
+    };
+    while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost());
+    const out = { n, map: make(gl.RGBA8), slopes: sloping ? make(gl.RG8) : null };
+    if (gl.getError() === gl.NO_ERROR) return out;
+    this.drop(out);
+    return null;
+  }
+
+  drop(a) { for (const t of [a?.map, a?.slopes]) if (t) this.gl.deleteTexture(t); }
+
+  // A sheet of n × n, painted on or a picture put on it, with its mipmaps.
+  #sheet(n, source, format) {
+    const { gl } = this, map = gl.createTexture(), last = Math.floor(Math.log2(n));
+    gl.activeTexture(gl.TEXTURE0 + FROM);
+    gl.bindTexture(gl.TEXTURE_2D, map);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (!source) gl.texStorage2D(gl.TEXTURE_2D, last + 1, format || (this.fine ? gl.RGBA16F : gl.RGBA8), n, n);
+    else {
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    return { map, last };
+  }
+
+  // The program in use over the whole of what is attached, [map, layer], n × n; or `many` strips strewn over it.
+  #draw(n, at, many = 0) {
+    const { gl } = this;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame);
+    at.forEach(([map, layer], i) => (layer === undefined ? gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, map, 0)
+      : gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, map, 0, layer)));
+    gl.drawBuffers(at.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+    for (const k of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.SAMPLE_ALPHA_TO_COVERAGE]) gl.disable(k);
+    gl.viewport(0, 0, n, n);
+    gl.bindVertexArray(null);
+    if (many) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * BENDS + 2, 4 * many);
+    else gl.drawArrays(gl.TRIANGLES, 0, 3);
+    at.forEach((_, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, null, 0));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  // A sheet as layer i of a: kind, goal, show and steep as LAYER has them.
+  #put(a, i, sheet, { kind, goal, show = 1, steep = 0 }) {
+    const { gl } = this, { u } = this.layer;
+    const lay = (n, uGoal, to) => {
+      gl.useProgram(this.layer);
+      gl.activeTexture(gl.TEXTURE0 + FROM);
+      gl.bindTexture(gl.TEXTURE_2D, sheet.map);
+      gl.uniform1i(u.uFrom, FROM);
+      gl.uniform1i(u.uFirst, FROM + 1);
+      gl.uniform1f(u.uLast, sheet.last);
+      gl.uniform1f(u.uN, n);
+      gl.uniform1i(u.uKind, kind);
+      gl.uniform4f(u.uGoal, ...uGoal);
+      gl.uniform1f(u.uShow, show);
+      gl.uniform1f(u.uSteep, steep);
+      this.#draw(n, to);
+    };
+    // First small, to see what is lost of its lightest: that is added.
+    let first = null;
+    if (goal) {
+      first = this.#sheet(FIRST, null, gl.RGBA8);
+      gl.activeTexture(gl.TEXTURE0 + FROM + 1);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      lay(FIRST, [...goal, 0], [[first.map]]);
+      gl.activeTexture(gl.TEXTURE0 + FROM + 1);
+      gl.bindTexture(gl.TEXTURE_2D, first.map);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    lay(a.n, goal ? [...goal, 1] : [-1, -1, -1, 0], [[a.map, i], ...(a.slopes ? [[a.slopes, i]] : [])]);
+    for (const m of [sheet, first]) if (m) gl.deleteTexture(m.map);
+  }
+
+  // The paintings (paintings.js's, or of leaves.js, {draw} on a canvas), each
+  // {painting, plain, size}, as the layers of a, one by one, the page free in between. True once all are.
+  async paint(a, list) {
+    const { gl } = this, of = ({ painting: { glsl, strew = [] } }) => (glsl ? [this.#program(ground(glsl)), ...strew.map(s => this.#program(...strewn(s).reverse()))] : []);
+    const cloudy = !this.cloudy && this.#program(CLOUDY), programs = list.map(of);
+    if (!(await this.#ready(this.layer))) return false;
+    if (cloudy) {
+      if (!(await this.#ready(cloudy))) return false;
+      this.cloudy = this.#sheet(256).map;
+      gl.useProgram(cloudy);
+      this.#draw(256, [[this.cloudy]]);
+      gl.bindTexture(gl.TEXTURE_2D, this.cloudy);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.deleteProgram(cloudy);
+    }
+    for (const [i, { painting, plain, size = 1 }] of list.entries()) {
+      const goal = (painting.own ? [1, 3, 5].map(k => parseInt(painting.own.slice(k, k + 2), 16)) : plain)?.map(v => v / 255);
+      if (painting.draw) this.#put(a, i, this.#sheet(a.n, painting.draw(a.n, plain)), { kind: OPEN, goal });
+      else {
+        const sheet = this.#sheet(a.n);
+        for (const [k, q] of programs[i].entries()) {
+          if (!(await this.#ready(q))) return false;
+          gl.useProgram(q);
+          gl.activeTexture(gl.TEXTURE0 + FROM + 1);
+          gl.bindTexture(gl.TEXTURE_2D, this.cloudy);
+          gl.uniform1i(q.u.uNoise, FROM + 1);
+          gl.uniform1f(q.u.uN, a.n);
+          gl.uniform1f(q.u.S, size);
+          gl.uniform3f(q.u.P, ...(goal || [1, 1, 1]));
+          const { n } = painting.strew?.[k - 1] || {};
+          if (n) { gl.uniform1f(q.u.uMany, n); gl.uniform1i(q.u.uSeed, k); }
+          this.#draw(a.n, [[sheet.map]], n);
+          gl.deleteProgram(q);
+        }
+        gl.activeTexture(gl.TEXTURE0 + FROM);
+        gl.bindTexture(gl.TEXTURE_2D, sheet.map);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        this.#put(a, i, sheet, { kind: painting.worn ? WORN : 0, goal: painting.worn ? undefined : goal, steep: ((painting.relief || 0) * a.n) / size });
+      }
+      gl.activeTexture(gl.TEXTURE0);
+      await pause();
+      if (gl.isContextLost()) return false;
+    }
+    this.finish(a);
+    return true;
+  }
+
+  // Its mipmaps.
+  finish(a) {
+    const { gl } = this;
+    gl.activeTexture(gl.TEXTURE0 + FROM);
+    for (const t of [a.map, a.slopes]) if (t) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  // A model's picture (an ImageBitmap) as layer i of a, its colours its own: finish() when all are there.
+  // show: how much of its light and dark it shows; relief: how high its lightest is, m; size: m to a side.
+  picture(a, i, img, { worn, show, relief, size }) {
+    this.#put(a, i, this.#sheet(img.width, img), { kind: worn ? 4 : 3, show, steep: (relief * a.n) / size });
+  }
+
+  // One cut out (its alpha its own), as large as the layers are.
+  cut(a, i, img) {
+    const { gl } = this;
+    gl.activeTexture(gl.TEXTURE0 + FROM);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, a.map);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, a.n, a.n, 1, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  }
+
+  close() {
+    this.gl.deleteFramebuffer(this.frame);
+    this.gl.deleteProgram(this.layer);
+    this.gl.deleteTexture(this.cloudy || null);
+  }
+}

@@ -5,15 +5,18 @@
 import { LUMA } from '../engine/sky.js';
 import { country } from '../engine/looks.js';
 
-// What signs are made of: a picture of each (generate/textures.py makes
-// them, engine/scenery.js's materialPicture names it), size m to a side,
-// laid over the paint of the faces, the stones and the posts.
-export const SURFACES = [{ name: 'enamel', size: 0.8 }, { name: 'zinc', size: 1 }, { name: 'whitewash', size: 0.6 }];
+// What signs are made of, size m to a side, laid over the paint of the
+// faces, the stones and the posts: the app's own (weather), or a model's
+// picture (generate/textures.py makes them, engine/scenery.js's
+// materialPicture names it). grain: how much each spot differs; runs: how
+// much the rain has run down it; spots: how much larger ones do.
+export const SURFACES = [{ name: 'enamel', size: 0.8, grain: 0.02, runs: 0.05, spots: 0.03 }, { name: 'zinc', size: 1, grain: 0.05, runs: 0.05, spots: 0.12 },
+  { name: 'whitewash', size: 0.6, grain: 0.07, runs: 0.08, spots: 0.1 }];
 export const PX = 160; // pixels to a metre of a sign's picture
 
 // A sign: how wide and high it is, m, the colour of its back, and what
 // draws it on a 2D context, its foot in the middle at (0, 0), y down, m;
-// with the pictures of SURFACES by name (surfaceOf), of those that have come.
+// with the pictures of SURFACES by name (weathered, surfaceOf), if any.
 export function boardOf(g, land, pictures = {}) {
   const [w, h, draw, back] = g.kind === 'bend' ? [1.6, 3, bendSign, METAL] : g.kind === 'town' ? [2.5, 2.7, townSign, METAL]
     : [0.5, 1.05, kmPost, STONE];
@@ -26,16 +29,39 @@ const METAL = '#999999', STONE = '#f4f2ec'; // the back of a board, of a stone
 // world3d.js's worn), so over the paint it keeps the paint's colour.
 export async function surfaceOf(blob, s) {
   const n = Math.round(PX * s.size), b = await createImageBitmap(blob, { resizeWidth: n, resizeHeight: n, resizeQuality: 'high' });
-  const c = new OffscreenCanvas(n, n), ctx = c.getContext('2d');
+  const ctx = new OffscreenCanvas(n, n).getContext('2d');
   ctx.drawImage(b, 0, 0);
   b.close();
-  const im = ctx.getImageData(0, 0, n, n), d = im.data, y = new Float32Array(n * n);
-  let sum = 0;
-  for (let i = 0; i < y.length; i++) sum += y[i] = LUMA[0] * d[4 * i] + LUMA[1] * d[4 * i + 1] + LUMA[2] * d[4 * i + 2];
-  for (let i = 0; i < y.length; i++) d[4 * i] = d[4 * i + 1] = d[4 * i + 2] = Math.min(255, (255 * y[i] * y.length) / sum);
+  const { data: d } = ctx.getImageData(0, 0, n, n);
+  return grey(Float32Array.from({ length: n * n }, (_, i) => LUMA[0] * d[4 * i] + LUMA[1] * d[4 * i + 1] + LUMA[2] * d[4 * i + 2]), n);
+}
+// How light each of n × n pixels is, as such a picture.
+function grey(y, n) {
+  const c = new OffscreenCanvas(n, n), ctx = c.getContext('2d'), im = ctx.createImageData(n, n), mean = y.reduce((a, v) => a + v, 0) / y.length;
+  for (let i = 0; i < y.length; i++) { im.data.fill(Math.min(255, (255 * y[i]) / mean), 4 * i, 4 * i + 3); im.data[4 * i + 3] = 255; }
   ctx.putImageData(im, 0, 0);
   return c;
 }
+// The app's own of surface s: how light each of its n × n pixels is, about 1; its edges meet.
+export function weather({ grain, runs, spots }, n) {
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+  // Noise of a × b cells, smooth between them.
+  const noise = (a, b) => {
+    const at = Array.from({ length: a * b }, rnd), ease = t => t * t * (3 - 2 * t);
+    return (x, y) => {
+      const u = (x / n) * a, v = (y / n) * b, i = Math.floor(u), j = Math.floor(v), s = ease(u - i), t = ease(v - j), g = (p, q) => at[((q % b) * a) + (p % a)];
+      return (g(i, j) * (1 - s) + g(i + 1, j) * s) * (1 - t) + (g(i, j + 1) * (1 - s) + g(i + 1, j + 1) * s) * t;
+    };
+  };
+  const run = noise(Math.round(n / 5), 3), spot = noise(9, 9), fleck = noise(23, 23);
+  return Float32Array.from({ length: n * n }, (_, i) => {
+    const x = i % n, y = Math.floor(i / n);
+    return 1 + 2 * (grain * rnd() + runs * run(x, y) + spots * (0.6 * spot(x, y) + 0.4 * fleck(x, y)));
+  });
+}
+// Those of all SURFACES, by name.
+export const weathered = () => Object.fromEntries(SURFACES.map(s => { const n = Math.round(PX * s.size); return [s.name, grey(weather(s, n), n)]; }));
 
 // The surfaces on ctx.
 class Worn {

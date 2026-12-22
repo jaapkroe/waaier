@@ -3,7 +3,7 @@
 import { EX } from '../../engine/scenery.js';
 import { SUNLIT } from '../shadows.js';
 import { SHEET, TREE_IN, TREE_PART } from '../trees3d.js';
-import { CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, TINT } from './scene.js';
+import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, TINT } from './scene.js';
 
 export const TREE_VS = `#version 300 es
 ${SCENE}
@@ -21,8 +21,10 @@ out vec3 vP;
 out vec3 vN;
 out highp vec4 vLeaf;
 out highp vec3 vBark;
+flat out float vSunny; // how much of the sun the clouds let through
 ${HAZE}
 ${CURVE}
+${CLOUDS}
 void main() {
   vec3 b = vec3(aAt.xy - uCam.xy, uBase + (aAt.z - uBase) * ${EX.toFixed(3)} - uCam.z);
   vFog = haze(b);
@@ -37,6 +39,7 @@ ${TREE_PART}
   gl_Position = size > 0.05 ? uM * vec4(vP, 1.0) : vec4(0.0, 0.0, -2.0, 1.0);
   vCol = col;
   vTone = tone;
+  vSunny = shaded(aAt.xy);
 }`;
 
 // A bare tree's crown, in winter, is a haze of twigs that what lies behind
@@ -60,6 +63,7 @@ in float vFog;
 in vec3 vN;
 in highp vec4 vLeaf;
 in highp vec3 vBark;
+flat in float vSunny;
 uniform float uBare;
 uniform mediump sampler2DArray uLeaves;
 uniform float uSheets;
@@ -98,7 +102,7 @@ void main() {
   }
   // A bare crown's twigs (uBare 2) of one light all over: no faces to be seen in the haze.
   highp vec3 n = normalize(vN);
-  c *= uBare > 1.5 ? 0.75 * (0.6 * uSun + uSky) : vTone * light(n, sunlit(n, vLeaf.z < -0.5 ? 1.0 : 4.0), 1.0);
+  c *= uBare > 1.5 ? 0.75 * (0.6 * uSun + uSky) : vTone * light(n, vSunny * sunlit(n, vLeaf.z < -0.5 ? 1.0 : 4.0), 1.0);
   c = hazed(graded(c), vFog);
   o = vec4(c, uBare > 1.5 ? ${TWIGS.toFixed(2)} : a);
 }`;

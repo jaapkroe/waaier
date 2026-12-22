@@ -2,8 +2,9 @@
 // that is not a tree, a rider or a sign. docs/world3d.md, "A corner" and "Materials".
 import { EX, MATERIALS, ORIGIN, PAINT_MAT, WATER_MAT } from '../../engine/scenery.js';
 import { FRONTS, FRONT_AT } from '../../engine/things.js';
+import { GROUNDS } from '../paintings.js';
 import { SUNLIT } from '../shadows.js';
-import { CURVE, GRADED, GRAIN, HAZE, HAZED, LIGHT, SCENE, SKY_AT, TINT } from './scene.js';
+import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, SKY_AT, TINT } from './scene.js';
 
 const f3 = v => v.toFixed(3), f6 = v => v.toFixed(6);
 const N = MATERIALS.length;
@@ -72,15 +73,22 @@ void main() {
 // the sky it mirrors.
 const WATER_SHADOW = 0.35;
 
-// The ground in its materials (docs/world3d.md, "Materials"): the photos
+// The ground in its materials (docs/world3d.md, "Materials"): the pictures
 // of those of the triangle's corners, each changed as its corners' colours
-// are from its plain one (vTo, tint). Each photo twice, shifted by a noise
-// fixed to the ground (Quilez, "Texture repetition", 3): the lighter of the
-// two where both are as near, a stone over its joint. From PHOTO_FAR / 2 to
-// PHOTO_FAR m off it goes over into its mean, its last mip. The noise's
-// cells, CELL m, repeat over ORIGIN m, which uOrigin moves by. A wet road
-// shows the sky, the more the flatter one looks along it.
-const PHOTO_FAR = 300, CELL = 8;
+// are from its plain one (vTo, tint), the higher over the lower where they
+// meet. Each picture twice, shifted by a noise fixed to the ground (Quilez,
+// "Texture repetition", 3) by whole stones where it has a bond (STEP): the
+// higher of the two where both are as near. From PHOTO_FAR / 2 to PHOTO_FAR
+// m off it goes over into its mean, its last mip, and its slopes, which the
+// light falls on, from FINE_FAR / 2 to FINE_FAR into none. The noise's
+// cells, CELL m, repeat over ORIGIN m, which uOrigin moves by; so does the
+// wear laid over all (paintings.js's WIDE.wear), read twice, some 13 and 88
+// m wide, turned by whole steps. A wet road shows the sky, the more the
+// flatter one looks along it.
+const PHOTO_FAR = 300, FINE_FAR = 70, CELL = 8;
+// Of each material how much of the road's wear (its cracks and seals) it shows, and of the land's.
+const WORN = { asphalt: [1, 0], setts: [0, 0.5], clinkers: [0, 0.5], slabs: [0, 0.5], gravel: [0, 0.6], dirt: [0, 0.8], verge: [0, 0.8], snow: [0, 0.2], sand: [0, 0.5] };
+const v2 = (x, y) => `vec2(${f3(x)}, ${f3(y)})`;
 export const GROUND_FS = `#version 300 es
 precision mediump float;
 precision mediump int;
@@ -97,10 +105,12 @@ in vec4 vTo;
 in vec3 vWet;
 in vec2 vOwn;
 uniform highp float uBase;
-uniform mediump sampler2DArray uMats;
-uniform float uPhotos; // 1 with the materials' photos
-uniform mediump sampler2DArray uFronts;
-uniform float uFronted; // 1 with the pictures of FRONTS
+uniform mediump sampler2DArray uMats; // MATERIALS' pictures, in alpha how high they are, and their slopes
+uniform mediump sampler2DArray uMatSlopes;
+uniform float uPhotos; // 1 with them
+uniform mediump sampler2DArray uFronts; // and of FRONTS
+uniform mediump sampler2DArray uFrontSlopes;
+uniform float uFronted;
 uniform highp vec2 uOrigin;
 ${HAZED}
 out vec4 o;
@@ -108,8 +118,11 @@ ${SUNLIT}
 ${LIGHT}
 ${GRADED}
 ${SKY_AT}
+${CLOUDS}
 ${TINT}
 ${list('float', 'SIZE', MATERIALS.map(m => f6(m.size)))}
+${list('vec2', 'STEP', MATERIALS.map(m => v2(...(GROUNDS[m.name]?.step || [512, 512]))))}
+${list('vec2', 'WORN', MATERIALS.map(m => v2(...(WORN[m.name] || [0, 1]))))}
 highp float hash(highp vec2 c) {
   highp vec3 p = fract(vec3(mod(c, ${f3(ORIGIN / CELL)}).xyx) * 0.1031);
   p += dot(p, p.yzx + 33.33);
@@ -121,58 +134,86 @@ float noise(highp vec2 x) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-vec3 photo(int m, float k, vec2 dx, vec2 dy) {
-  highp vec2 uv = vW / SIZE[m];
-  float l = k * 8.0, i = floor(l);
-  vec2 ga = dx / SIZE[m], gb = dy / SIZE[m];
-  vec3 a = textureGrad(uMats, vec3(uv + sin(vec2(3.0, 7.0) * i), float(m)), ga, gb).rgb;
-  vec3 b = textureGrad(uMats, vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0)), float(m)), ga, gb).rgb;
-  return mix(a, b, smoothstep(-0.1, 0.1, 2.0 * fract(l) - 1.0 + dot(b - a, vec3(0.33))));
+// The picture of material m here, and how steep it is (to x and to y), of which fine shows. k: the noise.
+vec4 photo(int m, float k, highp vec2 dx, highp vec2 dy, float fine, out vec2 steep) {
+  highp vec2 uv = vW / SIZE[m], ga = dx / SIZE[m], gb = dy / SIZE[m];
+  float l = k * 8.0, i = floor(l), z = float(m);
+  highp vec3 p = vec3(uv + floor(sin(vec2(3.0, 7.0) * i) * STEP[m]) / STEP[m], z), q = vec3(uv + floor(sin(vec2(3.0, 7.0) * (i + 1.0)) * STEP[m]) / STEP[m], z);
+  vec4 a = textureGrad(uMats, p, ga, gb), b = textureGrad(uMats, q, ga, gb);
+  float t = smoothstep(-0.1, 0.1, 2.0 * fract(l) - 1.0 + 0.8 * (b.a - a.a));
+  steep = fine > 0.0 ? fine * (mix(textureGrad(uMatSlopes, p, ga, gb).rg, textureGrad(uMatSlopes, q, ga, gb).rg, t) * 2.0 - 1.0) : vec2(0.0);
+  return mix(a, b, t);
 }
 ${list('float', 'FRONT_SIZE', FRONTS.map(f => f6(f.size)))}
 ${list('bool', 'FRONT_ROOF', FRONTS.map(f => !!f.roof))}
-// How much lighter or darker the picture of what a house's face is made of
-// (vOf.w) is here than on the whole. Its rows lie level along the face (n:
-// the way it faces), and it goes down the face: down a wall by the height,
-// down a roof's slope by the way seen from above (so it is longer on a steep
-// roof), its top always up. Of the world's place within a picture of
-// uOrigin's and the eye's ground's, so no pixel loses precision. dx, dy: how
-// vW and vZ change to the next pixel across and down.
-float front(int k, highp vec3 n, highp vec3 dx, highp vec3 dy) {
+// A house's face of FRONTS k in the paint c: its picture's light and dark,
+// its mortar and its own hues over it (paintings.js), its slopes in n, the
+// way it faces. Its rows lie level along the face, and it goes down the
+// face: down a wall by the height, down a roof's slope by the way seen from
+// above (so it is longer on a steep roof), its top always up. Of the world's
+// place within a picture of uOrigin's and the eye's ground's, so no pixel
+// loses precision. dx, dy: how vW and vZ change to the next pixel across and
+// down.
+vec3 front(int k, vec3 c, inout highp vec3 n, highp vec3 dx, highp vec3 dy, float fine) {
   float s = FRONT_SIZE[k];
   highp vec2 out2 = length(n.xy) > 0.01 ? normalize(n.xy) : vec2(1.0, 0.0);
   highp vec3 q = vec3(-out2.y, out2.x, 0.0), o = vec3(uOrigin, uBase * ${f3(EX)}), p = vec3(vW, vZ);
   highp vec3 down = FRONT_ROOF[k] ? vec3(out2, 0.0) : vec3(0.0, 0.0, -1.0);
-  highp vec2 uv = vec2(dot(p, q) + mod(dot(o, q), s), dot(p, down) + mod(dot(o, down), s)) / s;
-  vec3 c = textureGrad(uFronts, vec3(uv, float(k)), vec2(dot(dx, q), dot(dx, down)) / s, vec2(dot(dy, q), dot(dy, down)) / s).rgb;
-  return dot(c, LUMA) / max(dot(textureLod(uFronts, vec3(0.5, 0.5, float(k)), 12.0).rgb, LUMA), 0.02);
-}
-vec3 look(int m, float k, vec2 dx, vec2 dy, float near) {
-  vec3 p = textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0).rgb;
-  if (near > 0.0) p = mix(p, photo(m, k, dx, dy), near * ${f3(GRAIN)});
-  return tint(p, vTo);
+  highp vec3 uv = vec3(vec2(dot(p, q) + mod(dot(o, q), s), dot(p, down) + mod(dot(o, down), s)) / s, float(k));
+  highp vec2 ga = vec2(dot(dx, q), dot(dx, down)) / s, gb = vec2(dot(dy, q), dot(dy, down)) / s;
+  vec4 w = textureGrad(uFronts, uv, ga, gb);
+  if (fine > 0.0) {
+    vec2 steep = fine * (textureGrad(uFrontSlopes, uv, ga, gb).rg * 2.0 - 1.0);
+    n = normalize(n - steep.x * q - steep.y * (down - n * dot(down, n)));
+  }
+  float y = dot(c, LUMA);
+  c = mix(c, vec3(y), max(0.0, 0.5 - w.b) * 1.2) * mix(vec3(1.0), vec3(1.25, 0.95, 0.75), max(0.0, w.b - 0.5));
+  return 2.0 * w.r * mix(c, mix(y, 0.72, 0.5) * vec3(1.03, 1.0, 0.95), 0.75 * w.g);
 }
 void main() {
-  vec2 dx = dFdx(vW), dy = dFdy(vW);
-  highp vec3 ex = vec3(dFdx(vW), dFdx(vZ)), ey = vec3(dFdy(vW), dFdy(vZ)), n = normalize(vN);
+  highp vec2 dx = dFdx(vW), dy = dFdy(vW);
+  highp vec3 ex = vec3(dx, dFdx(vZ)), ey = vec3(dy, dFdy(vZ)), n = normalize(vN), lit = n;
+  float away = length(vP), near = 1.0 - smoothstep(${f3(PHOTO_FAR / 2)}, ${f3(PHOTO_FAR)}, away), fine = 1.0 - smoothstep(${f3(FINE_FAR / 2)}, ${f3(FINE_FAR)}, away);
   vec3 c = vCol;
-  if (uPhotos > 0.0) {
+  if (uPhotos > 0.0 && vOf.x < ${N} && vOf.w < 0) {
     // The same material twice is one.
     vec3 w = vPart;
     if (vOf.y == vOf.x) { w.x += w.y; w.y = 0.0; }
     if (vOf.z == vOf.x) { w.x += w.z; w.z = 0.0; } else if (vOf.z == vOf.y) { w.y += w.z; w.z = 0.0; }
-    float near = 1.0 - smoothstep(${f3(PHOTO_FAR / 2)}, ${f3(PHOTO_FAR)}, length(vP)), k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0;
+    float k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0, all = 0.0;
+    highp vec2 t = vW / ${f3(ORIGIN)};
+    vec4 worn = texture(uWide, vec3(dot(t, vec2(39.0, 8.0)), dot(t, vec2(-8.0, 39.0)), 0.0)), wide = texture(uWide, vec3(dot(t, vec2(5.0, 3.0)), dot(t, vec2(-3.0, 5.0)), 0.0));
     vec3 g = vec3(0.0);
-    for (int i = 0; i < 3; i++) if (w[i] > 0.0) g += w[i] * (vOf[i] < 0 || vOf[i] >= ${N} ? vCol : look(vOf[i], k, dx, dy, near));
-    c = g;
+    vec2 slope = vec2(0.0);
+    for (int i = 0; i < 3; i++) if (w[i] > 0.0) {
+      int m = vOf[i];
+      vec4 p = vec4(vCol, 0.5);
+      vec2 steep = vec2(0.0);
+      if (m >= 0 && m < ${N}) {
+        p = textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0);
+        if (near > 0.0) p = mix(p, photo(m, k, dx, dy, fine, steep), near);
+        p.rgb = tint(p.rgb, vTo);
+        vec2 of = WORN[m];
+        float dry = (wide.b + 0.5 * worn.b - 0.75) * of.y;
+        p.rgb *= (1.0 + of.x * (0.6 * (2.0 * worn.r - 1.0) + 0.5 * (2.0 * wide.r - 1.0))) * (1.0 + of.y * (0.7 * (2.0 * worn.g - 1.0) + 1.1 * (2.0 * wide.g - 1.0)))
+          * (1.0 + dry * vec3(0.22, 0.02, -0.3));
+      }
+      // Where two meet, the higher of them.
+      float at = w[i] * exp2(6.0 * near * (p.a - 0.5));
+      g += at * p.rgb;
+      slope += at * steep;
+      all += at;
+    }
+    c = g / all;
+    lit = normalize(n - vec3(slope / all * n.z, 0.0));
   }
-  if (uFronted > 0.0 && vOf.w >= 0) c *= mix(1.0, front(vOf.w, n, ex, ey), ${f3(GRAIN)});
-  float s = sunlit(n, 1.0);
-  c *= (1.0 - uWet * vWet.x) * light(n, mix(s, 1.0, ${f3(1 - WATER_SHADOW)} * vWet.z), vAo);
+  if (uFronted > 0.0 && vOf.w >= 0) c = front(vOf.w, c, lit, ex, ey, fine);
+  float s = sunlit(n, 1.0) * shaded(vW + uOrigin);
+  c *= (1.0 - uWet * vWet.x) * light(lit, mix(s, 1.0, ${f3(1 - WATER_SHADOW)} * vWet.z), vAo);
   c = graded(c);
   if (uWet * vWet.y > 0.0) {
     highp vec3 v = normalize(vP);
-    vec3 sky = uSkies.x > 0.0 ? skyAt(vec3(v.xy, -v.z), 4.0) : uHaze;
+    vec3 sky = skyAt(vec3(v.xy, -v.z), 4.0);
     c = mix(c, sky, uWet * vWet.y * (0.04 + 0.5 * pow(1.0 - abs(v.z), 5.0)));
   }
   o = vec4(hazed(c, vFog), 1.0);

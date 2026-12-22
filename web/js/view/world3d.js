@@ -12,21 +12,22 @@
 // all while nothing moves. The season (engine/sky.js) is in the build's
 // colours; the time of day and the weather are light.js's, a few numbers the
 // shaders (shaders/) have, and may change while one rides (setSky).
-import { BACK, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
-  pathAt, placer, rays, room, sheetPicture, sight } from '../engine/scenery.js';
-import { FRONTS, hex } from '../engine/things.js';
+import { BACK, EX, Ground, KINDS, ORIGIN, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
+  pathAt, placer, rays, room, sight } from '../engine/scenery.js';
+import { hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { heat } from '../where.js';
 import { pieces, served } from '../worlds.js';
 import { Light } from './light.js';
-import { KIT, RIDER_CORNER, lookOf, pose, riderModel } from './rider3d.js';
+import { Pictures, UNITS } from './pictures.js';
+import { RIDER_CORNER, lookOf, pose, riderModel } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
 import { DEPTH_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
 import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
 import { SKY_FS, SKY_VS } from './shaders/sky.js';
 import { TREE_DEPTH_FS, TREE_FS, TREE_VS } from './shaders/trees.js';
 import { OPEN, SUNLIT, Shadows } from './shadows.js';
-import { PX, SURFACES, boardOf, surfaceOf } from './signs3d.js';
+import { PX, SURFACES, boardOf, surfaceOf, weathered } from './signs3d.js';
 import { CORNER, NEAR_AT, PLANT_AT, model } from './trees3d.js';
 import { rain, tag } from './world.js';
 
@@ -62,6 +63,9 @@ export const textures3d = () => store.get('textures3d') !== false;
 const FINE = 35;
 // m: groves nearer than FULL have their trees in full; none beyond FAR, they shrink away before.
 const TREES_AT = [{ full: 150, far: 900 }, { full: 200, far: 1000 }, { full: 330, far: 1300 }];
+// The texture units of the shaders' samplers of pictures.js.
+const SAMPLERS = { uLeaves: UNITS.sheets, uMats: UNITS.ground, uMatSlopes: UNITS.groundSlopes, uKit: UNITS.kit, uFronts: UNITS.fronts,
+  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide };
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
 export class World3D {
@@ -149,7 +153,7 @@ export class World3D {
     if (!this.job && next !== undefined) this.#build(next);
     this.at = at;
     this.waiting = !this.pieces[at].url || !this.pieces[own].url;
-    this.ready = this.parts.has(at) && this.parts.has(own);
+    this.ready = this.parts.has(at) && this.parts.has(own) && this.made.done;
     this.c.hidden = !this.ready;
   }
 
@@ -159,6 +163,7 @@ export class World3D {
     this.progress = { stage: 'fetch', at: 0, to: 0.22, t: performance.now() };
     worker.onmessage = e => {
       if (this.job !== job) return;
+      if (e.data.progress?.at > 0) this.#paint(); // there is a world: while it builds
       if (e.data.progress) { this.progress = { ...e.data.progress, t: performance.now() }; return; }
       worker.terminate();
       this.job = null;
@@ -195,10 +200,7 @@ export class World3D {
       for (const k of [...this.parts.keys()]) this.#drop(k);
       for (const b of this.shared) gl.deleteBuffer(b);
       this.light.close();
-      if (this.photoMap) gl.deleteTexture(this.photoMap);
-      if (this.sheetMap) gl.deleteTexture(this.sheetMap);
-      if (this.kitMap) gl.deleteTexture(this.kitMap);
-      if (this.frontMap) gl.deleteTexture(this.frontMap);
+      this.made?.close();
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     this.parts.clear();
@@ -250,6 +252,8 @@ export class World3D {
     const u = {};
     for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
     this.light.bind(p, u);
+    gl.useProgram(p);
+    for (const [name, unit] of Object.entries(SAMPLERS)) if (u[name]) gl.uniform1i(u[name], unit);
     return { p, u };
   }
 
@@ -281,8 +285,9 @@ export class World3D {
     this.riderVaos = [false, true].map(woman => [false, ...(this.detail ? [true] : [])].map(fine => vao(riderModel(woman, fine), 3, 3, RIDER_CORNER - 6)));
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
-    // The pictures made beforehand, as they come (make views waits for them).
-    this.pictures = Promise.all([this.light.ask(), this.#sheets(), ...(this.textures ? [this.#photos(), this.#kit(), this.#fronts(), this.#surfaces()] : [])]);
+    this.#paint();
+    // Those a model made, as they come (make views waits for them).
+    this.pictures = Promise.all([this.light.ask(), this.made.all, ...(this.textures ? [this.#surfaces()] : [])]);
     // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy); of each plant its cards.
     const bare = new Set(m.bare);
     this.models = {};
@@ -310,40 +315,14 @@ export class World3D {
     for (const a of [2, 3]) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, (a - 2) * 16); gl.vertexAttribDivisor(a, 1); }
   }
 
-  // Pictures of one size, each a layer of a 2D array with its mipmaps on
-  // texture unit `unit`: all or none, also without room for them on the GPU.
-  async #layers(urls, unit) {
-    const gl = this.gl;
-    const imgs = await Promise.all(urls.map(u => fetch(u).then(r => (r.ok ? r.blob() : null))
-      .then(b => b && createImageBitmap(b, { premultiplyAlpha: 'none' })).catch(() => null)));
-    const n = imgs[0]?.width;
-    if (gl.isContextLost() || imgs.some(i => !i || i.width !== n || i.height !== n)) { imgs.forEach(i => i?.close()); return null; }
-    const map = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, map);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(n)) + 1, gl.RGBA8, n, n, imgs.length);
-    if (gl.getError() !== gl.NO_ERROR) { imgs.forEach(i => i.close()); gl.deleteTexture(map); gl.activeTexture(gl.TEXTURE0); return null; }
-    imgs.forEach((img, i) => { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, n, n, 1, gl.RGBA, gl.UNSIGNED_BYTE, img); img.close(); });
-    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-    this.#sharp(gl.TEXTURE_2D_ARRAY);
-    gl.activeTexture(gl.TEXTURE0);
-    this.drawn = null;
-    return map;
-  }
-
-  // The materials' photos (docs/world3d.md, "Materials"), on unit 4.
-  async #photos() {
-    this.photoMap = await this.#layers(MATERIALS.map(materialPicture), 4);
-  }
-
-  // What the riders are made of (rider3d.js's KIT), on unit 5.
-  async #kit() {
-    this.kitMap = await this.#layers(KIT.map(materialPicture), 5);
-  }
-
-  // What the houses' walls and roofs are made of (things.js's FRONTS), on unit 6.
-  async #fronts() {
-    this.frontMap = await this.#layers(FRONTS.map(materialPicture), 6);
+  // The pictures of what the world is made of (pictures.js), painted from now on.
+  #paint() {
+    if (this.textures) this.surfaces ||= weathered();
+    this.made ||= new Pictures(this.gl, { textures: this.textures, most: this.detail ? 512 : 256, come: () => {
+      this.drawn = this.leafAt = null;
+      // The shadows of the crowns again, now with their leaves.
+      this.shadows?.layers.forEach(l => { l.key = null; });
+    } });
   }
 
   // What the signs are made of (signs3d.js's SURFACES), for their pictures;
@@ -351,19 +330,10 @@ export class World3D {
   async #surfaces() {
     const got = await Promise.all(SURFACES.map(s => fetch(materialPicture(s)).then(r => (r.ok ? r.blob() : null)).then(b => b && surfaceOf(b, s))
       .catch(() => null)));
-    if (this.gl.isContextLost()) return;
-    this.surfaces = Object.fromEntries(SURFACES.map((s, i) => [s.name, got[i]]).filter(([, i]) => i));
+    if (this.gl.isContextLost() || !got.some(i => i)) return;
+    SURFACES.forEach((s, i) => { if (got[i]) this.surfaces[s.name] = got[i]; });
     for (const p of this.parts.values()) for (const g of p.signs) if (g.map) { this.gl.deleteTexture(g.map); g.map = null; }
     this.drawn = null;
-  }
-
-  // The pictures of the trees and the plants (SHEETS), on unit 2; without
-  // them no leaves near, nor plants.
-  async #sheets() {
-    this.sheetMap = await this.#layers(SHEETS.map(sheetPicture), 2);
-    this.leafAt = null;
-    // The shadows of the crowns again, now with their leaves.
-    this.shadows?.layers.forEach(l => { l.key = null; });
   }
 
   // The trees near enough for leaves, and the plants near enough to be
@@ -371,7 +341,7 @@ export class World3D {
   // a piece comes or goes.
   #leafy() {
     const { gl, cam } = this, STEP = 8, key = [...this.parts.keys()].join(), was = this.leafAt;
-    if (this.plain || !this.sheetMap || (was?.key === key && Math.hypot(cam.x - was.x, cam.y - was.y) < STEP)) return;
+    if (this.plain || !this.made.has('sheets') || (was?.key === key && Math.hypot(cam.x - was.x, cam.y - was.y) < STEP)) return;
     this.leafAt = { key, x: cam.x, y: cam.y };
     for (const [kind, l] of Object.entries(this.leaf)) {
       const out = [], { near } = l;
@@ -518,8 +488,8 @@ export class World3D {
     if (timing) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, timing);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    const { plain, light } = this, parts = [...this.parts.values()];
-    light.write(this.time);
+    const { plain, light, made } = this, parts = [...this.parts.values()];
+    light.write(this.time, made.has('wide'));
     // The shadows while the sun is out, and there is time for them.
     const shaded = this.shadows && !plain && light.L.shine > 0.02 ? 1 : 0, [mesh, tree, rider] = [this.mesh, this.tree, this.rider].map(p => p[shaded]);
     if (shaded) this.shadows.aim(light.L.sun);
@@ -539,21 +509,15 @@ export class World3D {
       gl.uniform1f(u.uBase, c.ground);
       if (u.uShade) this.shadows.tell(u);
       if (u.uMats) {
-        gl.uniform1i(u.uMats, 4);
-        gl.uniform1f(u.uPhotos, this.photoMap && !plain ? 1 : 0);
-        gl.uniform1i(u.uFronts, 6);
-        gl.uniform1f(u.uFronted, this.frontMap && !plain ? 1 : 0);
+        gl.uniform1f(u.uPhotos, made.has('ground') && !plain ? 1 : 0);
+        gl.uniform1f(u.uFronted, made.has('fronts') && !plain ? 1 : 0);
         gl.uniform2f(u.uOrigin, Math.floor(c.x / ORIGIN) * ORIGIN, Math.floor(c.y / ORIGIN) * ORIGIN);
       }
-      if (u.uKit) {
-        gl.uniform1i(u.uKit, 5);
-        gl.uniform1f(u.uKits, this.kitMap && !plain ? 1 : 0);
-      }
+      if (u.uKit) gl.uniform1f(u.uKits, made.has('kit') && !plain ? 1 : 0);
       if (u.uLeaves) {
-        gl.uniform1i(u.uLeaves, 2);
         gl.uniform2f(u.uEye, cam.x, cam.y);
-        gl.uniform1f(u.uNear, plain || !this.sheetMap ? 0 : NEAR_AT[this.detail]);
-        if (u.uSheets) gl.uniform1f(u.uSheets, this.sheetMap && !plain ? 1 : 0);
+        gl.uniform1f(u.uNear, plain || !made.has('sheets') ? 0 : NEAR_AT[this.detail]);
+        if (u.uSheets) gl.uniform1f(u.uSheets, made.has('sheets') && !plain ? 1 : 0);
       }
     };
     // Blocks in sight, from lo to hi m ahead, that lie next to each other are one draw.
@@ -601,7 +565,7 @@ export class World3D {
     const boughs = kind => (this.bare.has(kind) ? 1 : 0);
     // The leaves near, and the plants: of those kinds.
     const leafy = (prog, kinds = Object.keys(this.leaf)) => {
-      if (plain || !this.sheetMap) return;
+      if (plain || !made.has('sheets')) return;
       for (const kind of kinds) {
         const l = this.leaf[kind];
         if (!l?.trees) continue;
@@ -701,6 +665,7 @@ export class World3D {
     gl.bindVertexArray(this.skyVao);
     gl.uniform1f(this.skyP.u.uHorizon, 1 - (2 * view.horizon) / h);
     gl.uniformMatrix3fv(this.skyP.u.uRay, false, rays(view.m));
+    gl.uniform2f(this.skyP.u.uEye, cam.x, cam.y);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
     // The signs, each standing across the road towards the riders as they

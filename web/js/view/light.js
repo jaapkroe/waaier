@@ -66,15 +66,16 @@ export class Light {
   // How far one sees on the level, m.
   get fog() { return Math.min(this.far, this.L.far); }
 
-  // As this frame has it: into the block, and the skies' pictures on units 3 and 7. time: s of riding.
-  write(time) {
+  // As this frame has it: into the block, and the skies' pictures on units 3 and 7. time: s of riding; clouds:
+  // whether they are painted (pictures.js).
+  write(time, clouds) {
     const { gl, L } = this, lift = c => graded([1, L.grade[3], 1], c), [a, b] = this.of.map(url => this.pictures.get(url));
     const up = [L.top, L.low, L.haze].map(lift), spans = [a?.span || 0, b?.span || 0];
     // Of two skies only one's picture there: that one.
     const k = !spans[1] ? 0 : !spans[0] ? 1 : this.k;
     this.haze = up[2];
     this.data.set([...L.sunlight, L.shine, ...L.sun, time % 3600, ...L.skylight, L.clouds.grey, ...L.groundlight, L.wet, ...up[2], this.fog, ...L.air, L.rain,
-      ...L.grade, ...up[0], 0, ...up[1], 0, spans[0], spans[1] || spans[0], k, Math.atan2(L.sun[0], L.sun[1])]);
+      ...L.grade, ...up[0], L.clouds.cover, ...up[1], clouds ? 1 : 0, spans[0], spans[1] || spans[0], k, Math.atan2(L.sun[0], L.sun[1])]);
     gl.bindBufferBase(gl.UNIFORM_BUFFER, AT, this.buffer);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.data);
     [[gl.TEXTURE3, a], [gl.TEXTURE7, b]].forEach(([unit, p]) => { if (p?.map) { gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D, p.map); } });

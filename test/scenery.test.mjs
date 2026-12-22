@@ -945,13 +945,13 @@ test('the surface of the road: stretches of a kind, from the map at each point',
 test('the 3D road looks like its surface: the clinkers of Nijmegen, without lines', need('nijmegen'), () => {
   const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
   // The colours of the triangles of a kind right under a point of the route.
-  const under = (d, kind = 'road', at = [0, 1, 2]) => {
+  const under = (d, kind = 'road') => {
     const p = place(d), out = new Set();
     for (const [, n] of triangles(s, kind)) {
       const [a, b, q] = [0, 1, 2].map(k => [s.pos[s.idx[n + k] * 3], s.pos[s.idx[n + k] * 3 + 1]]);
       const side = (o, e) => (e[0] - o[0]) * (p.y - o[1]) - (e[1] - o[1]) * (p.x - o[0]);
       const [u, v, w] = [side(a, b), side(b, q), side(q, a)];
-      if ((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0)) out.add(at.map(k => s.col[s.idx[n] * 4 + k]).join());
+      if ((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0)) out.add([0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).concat(matOf(s, s.idx[n])).join());
     }
     return out;
   };
@@ -960,16 +960,16 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
   const stretches = nij.route.surface;
   assert.ok(stretches.length > 3);
   let seen = 0;
-  // Each point's colours, and beside them their material: setts, and asphalt on the bridge.
+  // Each point's colours, and beside them their material: clinkers, and asphalt on the bridge.
   const mat = name => String(S.MATERIALS.findIndex(m => m.name === name) + 1);
-  const at = d => { const all = [...under(d, 'road', [0, 1, 2, 3])].map(c => c.split(',')); return [new Set(all.map(c => c.slice(0, 3).join())), [...new Set(all.map(c => c[3]))]]; };
+  const at = d => { const all = [...under(d)].map(c => c.split(',')); return [new Set(all.map(c => c.slice(0, 3).join())), [...new Set(all.map(c => c[3]))]]; };
   for (const [a, b, k] of stretches) {
     assert.equal(k, 'paving_stones');
     for (let d = a + 15; d < b - 15; d += 20) {
       const [c, m] = at(d);
       assert.ok(c.has(clinker) || c.has(path), `clinkers at ${d} m: ${[...c]}`);
       if (c.has(clinker)) seen++;
-      assert.deepEqual(m, [mat('setts')], `setts at ${d} m`);
+      assert.deepEqual(m, [mat('clinkers')], `of brick at ${d} m`);
       assert.equal(under(d, 'mark').size, 0, `no lines at ${d} m`);
     }
   }
@@ -999,13 +999,14 @@ test('every kind of land has its material, but water', () => {
 
 // make textures makes the pictures of the materials, of the riders' kit, of
 // the signs' surfaces and of the houses' fronts and roofs, each of its own
-// name: all of them, or none are here.
+// name; what lies in web/textures/ is of one of them.
 test('the pictures of what the world is made of: each of its own name', () => {
   assert.equal(S.materialPicture(S.MATERIALS[0]), 'textures/grass.webp');
   const made = [...S.MATERIALS, ...KIT, ...SURFACES, ...FRONTS].map(m => S.materialPicture(m).split('/').pop());
   assert.equal(new Set(made).size, made.length, 'no name twice');
   if (!existsSync('web/textures')) return console.log('skip  the materials\' pictures: none here (make textures)');
-  assert.deepEqual(readdirSync('web/textures').sort(), made.sort());
+  // One that is not there yet is the app's own painting.
+  for (const f of readdirSync('web/textures')) assert.ok(made.includes(f), `${f} is of nothing`);
 });
 
 // A corner of the ground has the colour of its own material's land, not

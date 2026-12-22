@@ -71,14 +71,14 @@ const TOP = 49;
 // The light of flat ground under it, on a clear day, which every other light
 // is brought near.
 const BASE = 0.62 + 0.38 * 1.25 * Math.sin((TOP * Math.PI) / 180);
-// The weather over that: how grey (0 clear, 1 all grey), its grey, how far
+// The weather over that: how grey (0 clear, 1 all grey), how much of the sky the clouds cover, its grey, how far
 // one sees at most (m), the light in the shade; how colourful and how light
 // the drawn road is in it (tone). How the 3D world looks in it is its GRADE.
 const WEATHER = {
-  clear: { grey: 0, sky: null, far: Infinity, amb: 0.62, sat: 1, dim: 1 },
-  clouds: { grey: 0.75, sky: ['#a9b7c3', '#d4dbe0', '#d2d9dd'], far: 9000, amb: 0.8, sat: 0.9, dim: 0.93 },
-  fog: { grey: 0.92, sky: ['#cfd6da', '#e4e8ea', '#e1e5e7'], far: 240, amb: 0.86, sat: 0.78, dim: 0.97 },
-  rain: { grey: 0.9, sky: ['#d2d9df', '#b3bec6', '#b1bbc2'], far: 1600, amb: 0.84, sat: 0.78, dim: 0.8 },
+  clear: { grey: 0, cover: 0.32, sky: null, far: Infinity, amb: 0.62, sat: 1, dim: 1 },
+  clouds: { grey: 0.75, cover: 0.72, sky: ['#a9b7c3', '#d4dbe0', '#d2d9dd'], far: 9000, amb: 0.8, sat: 0.9, dim: 0.93 },
+  fog: { grey: 0.92, cover: 0.9, sky: ['#cfd6da', '#e4e8ea', '#e1e5e7'], far: 240, amb: 0.86, sat: 0.78, dim: 0.97 },
+  rain: { grey: 0.9, cover: 0.95, sky: ['#d2d9df', '#b3bec6', '#b1bbc2'], far: 1600, amb: 0.84, sat: 0.78, dim: 0.8 },
 };
 
 // How much faster than green clear air dims blue, and slower red (at 450,
@@ -135,8 +135,8 @@ export function graded([p, b, s], rgb) {
 // n·sun))·norm, so that flat ground is nearly as light at every hour (a low
 // sun lights it less, and what faces the sun more), of the colour tint:
 // sunlight, the sun's part; skylight and groundlight, from above and below.
-// far: m, the most one sees; rain, wet: 0..1; clouds: how many and how
-// grey; snow: the snow line (m); grade: [CONTRAST, b, s, h] of its GRADE;
+// far: m, the most one sees; rain, wet: 0..1; clouds: how many, how
+// grey, how much of the sky they cover (0..1); snow: the snow line (m); grade: [CONTRAST, b, s, h] of its GRADE;
 // sat, dim: the weather's (tone).
 export function lightOf(sky) {
   const t = TIME[sky.time] || TIME.day, w = WEATHER[sky.weather] || WEATHER.clear;
@@ -165,7 +165,7 @@ export function lightOf(sky) {
     top, low, haze, air: mix(AIR, [1, 1, 1], w.grey), sun, shine, sunlight: tint.map(v => v * (1 - amb) * 1.25 * norm), skylight: open, groundlight: open,
     amb, norm, tint, far: w.far, sat: w.sat, dim: w.dim,
     rain: sky.weather === 'rain' ? 1 : 0, wet: sky.weather === 'rain' ? 1 : 0, fog: sky.weather === 'fog' ? 1 : 0,
-    clouds: { n: { clear: 8, clouds: 22, fog: 4, rain: 24 }[sky.weather] ?? 8, grey: w.grey, warm: sky.time === 'evening' ? 1 : sky.time === 'morning' ? 0.5 : 0 },
+    clouds: { n: { clear: 8, clouds: 22, fog: 4, rain: 24 }[sky.weather] ?? 8, grey: w.grey, cover: w.cover, warm: sky.time === 'evening' ? 1 : sky.time === 'morning' ? 0.5 : 0 },
     snow: snowLine(sky.season, sky.lat), grade: [CONTRAST, ...GRADE[skyName(sky)]],
   };
 }

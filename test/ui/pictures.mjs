@@ -1,0 +1,124 @@
+// The pictures the 3D world paints itself (docs/world3d.md, "Pictures"), on
+// the GPU of a browser: each has the colour it is to have on the whole, its
+// edges meet, the light finds it flat on the whole; a model's takes the place
+// of its own alone; and the sky has the more clouds the more they cover.
+// node test/ui/pictures.mjs
+import assert from 'node:assert/strict';
+import { URL as APP, launch, serve } from './lib.mjs';
+
+const stop = await serve();
+const b = await launch();
+try {
+  const page = await b.newPage(), faults = [];
+  page.on('pageerror', e => faults.push(e.message));
+  await page.goto(APP);
+  const got = await page.evaluate(async () => {
+    const [{ Pictures }, { GROUNDS, WALLS, KITS, BARKS }, { MATERIALS, SHEETS }, { FRONTS }, { KIT }] = await Promise.all(['/js/view/pictures.js', '/js/view/paintings.js',
+      '/js/engine/scenery.js', '/js/engine/things.js', '/js/view/rider3d.js'].map(m => import(m)));
+    const gl = new OffscreenCanvas(8, 8).getContext('webgl2'), f = gl.createFramebuffer(), real = window.fetch;
+    // A model's picture of asphalt, all of one colour, and of nothing else.
+    const flat = new OffscreenCanvas(16, 16), g = flat.getContext('2d');
+    g.fillStyle = 'rgb(180, 60, 40)';
+    g.fillRect(0, 0, 16, 16);
+    const blob = await flat.convertToBlob();
+    window.fetch = url => Promise.resolve(String(url).endsWith('textures/asphalt.webp') ? new Response(blob) : new Response('', { status: 404 }));
+    // A layer's pixels at a mip, n × n of them.
+    const read = (map, layer, level, n) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, map, level, layer);
+      const px = new Uint8Array(4 * n * n);
+      gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return px;
+    };
+    const mean = (map, layer, n) => [...read(map, layer, Math.log2(n), 1)];
+    const m = new Pictures(gl, { most: 256 });
+    await m.painted;
+    const all = kind => ({ kind, n: m.maps[kind].n });
+    // How unlike two columns or rows of it side by side are: at most within, and where it meets itself.
+    const seam = (px, n) => {
+      const of = at => { let d = 0; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) d += Math.abs(px[4 * at(i)[0] + c] - px[4 * at(i)[1] + c]); return d / n; };
+      const across = k => of(i => [i * n + k, i * n + ((k + 1) % n)]), up = k => of(i => [k * n + i, ((k + 1) % n) * n + i]);
+      return [across, up].map(q => [q(n - 1), Math.max(...Array.from({ length: n - 1 }, (_, k) => q(k)))]);
+    };
+    const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+    const { map, slopes, n } = m.maps.ground, out = { kinds: Object.keys(m.maps).map(all), error: String(m.error || '') };
+    const ground = () => MATERIALS.map((x, i) => ({ name: x.name, want: GROUNDS[x.name].own ? hex(GROUNDS[x.name].own) : x.plain, got: mean(map, i, n) }));
+    out.ground = ground().map((x, i) => ({ ...x, slope: mean(slopes, i, n).slice(0, 2), seams: seam(read(map, i, 0, n), n) }));
+    out.fronts = FRONTS.map((x, i) => ({ name: x.name, worn: !!WALLS[x.name].worn, got: mean(m.maps.fronts.map, i, m.maps.fronts.n) }));
+    out.kit = KIT.map((x, i) => ({ name: x.name, worn: !!KITS[x.name].worn, got: mean(m.maps.kit.map, i, m.maps.kit.n) }));
+    // Of a sheet its colour where there is some.
+    out.sheets = SHEETS.map((x, i) => {
+      const px = read(m.maps.sheets.map, i, 0, 256), sum = [0, 0, 0, 0];
+      for (let k = 0; k < px.length; k += 4) { for (let c = 0; c < 3; c++) sum[c] += px[k + c] * px[k + 3]; sum[3] += px[k + 3]; }
+      return { name: x.name, bark: !!BARKS[x.name], want: x.plain, got: sum.slice(0, 3).map(v => v / sum[3]), full: sum[3] / 255 / 65536 };
+    });
+    await m.all;
+    window.fetch = real;
+    out.after = ground();
+    out.gl = gl.getError();
+    // The sky by day straight up from the horizon, with fewer and more clouds: how much of it is not blue.
+    const [{ Light }, { SKY_FS, SKY_VS }, { skyOf }] = await Promise.all(['/js/view/light.js', '/js/view/shaders/sky.js', '/js/engine/sky.js'].map(x => import(x)));
+    const p = gl.createProgram();
+    for (const [kind, src] of [[gl.VERTEX_SHADER, SKY_VS], [gl.FRAGMENT_SHADER, SKY_FS]]) { const s = gl.createShader(kind); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = k => gl.getUniformLocation(p, k), target = gl.createTexture();
+    gl.useProgram(p);
+    for (const [k, unit] of [['uWide', 10], ['uSkyA', 3], ['uSkyB', 7]]) gl.uniform1i(u(k), unit);
+    gl.uniformBlockBinding(p, gl.getUniformBlockIndex(p, 'Scene'), 0);
+    gl.bindVertexArray(gl.createVertexArray());
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, target);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 128, 128);
+    out.sky = [0, 0.45, 0.6, 1].map(cover => {
+      const l = new Light(gl, skyOf({}), () => {});
+      l.L.clouds.cover = cover;
+      l.write(0, true);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
+      gl.viewport(0, 0, 128, 128);
+      // Looking away from the sun, 45° up.
+      const way = l.L.sun.slice(0, 2).map(v => -v / Math.hypot(l.L.sun[0], l.L.sun[1])), r = Math.SQRT1_2;
+      gl.uniformMatrix3fv(u('uRay'), false, [way[1], -way[0], 0, -way[0] * r, -way[1] * r, r, way[0] * r, way[1] * r, r]);
+      gl.uniform1f(u('uHorizon'), -2);
+      gl.uniform2f(u('uEye'), 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const px = new Uint8Array(4 * 128 * 128);
+      gl.readPixels(0, 0, 128, 128, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let grey = 0;
+      for (let k = 64 * 128 * 4; k < px.length; k += 4) if (px[k + 2] - px[k] < 40) grey++;
+      return grey / (64 * 128);
+    });
+    m.close();
+    return out;
+  });
+  assert.equal(got.error, '');
+  assert.equal(got.gl, 0);
+  assert.deepEqual(got.kinds.map(k => k.kind), ['wide', 'ground', 'sheets', 'fronts', 'kit']);
+  const near = (a, b, most, what) => b.forEach((v, i) => assert.ok(Math.abs(a[i] - v) <= most, `${what}: ${a.slice(0, b.length).map(Math.round)}, not ${b.map(Math.round)}`));
+  for (const { name, want, got: c, slope, seams } of got.ground) {
+    near(c, want, 16, `${name} on the whole`);
+    near(slope, [127.5, 127.5], 4, `${name}: how it slopes on the whole`);
+    for (const [there, most] of seams) assert.ok(there <= most * 1.2 + 2, `${name}: its edges meet (${there.toFixed(1)}, elsewhere ${most.toFixed(1)} at most)`);
+  }
+  for (const { name, worn, got: c } of [...got.fronts, ...got.kit]) { assert.ok(worn); near(c, [128], 3, `${name}: as light as its paint on the whole`); }
+  for (const { name, bark, want, got: c, full } of got.sheets) {
+    near(c, want, bark ? 4 : 14, `${name} on the whole`);
+    assert.ok(bark ? full > 0.99 : full > 0.15 && full < 0.8, `${name}: how much of its card it fills: ${full.toFixed(2)}`);
+  }
+  console.log('ok  what the ground, the houses, the riders and the trees are made of is painted, in its plain colour, its edges meeting');
+  got.after.forEach(({ name, got: c }, i) => (name === 'asphalt' ? near(c, [180, 60, 40], 3, 'the model\'s asphalt') : assert.deepEqual(c, got.ground[i].got, `${name} stays the app's own`)));
+  console.log('ok  a model\'s picture takes the place of its own alone');
+  const [none, few, more, full] = got.sky;
+  assert.ok(none < 0.02 && few > none + 0.02 && more > few + 0.1 && full > 0.95, `the clouds in the sky: ${got.sky.map(v => v.toFixed(2))}`);
+  console.log('ok  the sky has the more clouds the more they cover, none to all of it');
+  assert.deepEqual(faults, []);
+} finally {
+  await b.close();
+  stop();
+}

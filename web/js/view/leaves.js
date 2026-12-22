@@ -1,0 +1,259 @@
+// The sprays of leaves and needles and the plants of the 3D world, drawn on a
+// canvas (paint.js takes them for its layers; docs/world3d.md, "Pictures"):
+// one for each of SHEETS (engine/scenery.js) but the barks, by name, each the same
+// every time. A tree's fills its card unevenly, with gaps, for many cards lie
+// over each other; a plant stands on the lower edge. Drawn round their plain
+// colour, `c` below; what lies deeper is darker.
+
+// Pseudo-random, 0..1, the same each time.
+const dice = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const css = c => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v)))).join()})`;
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const WOOD = [92, 72, 54], HAY = [196, 176, 112];
+// The colour in more or less light: lit it turns to yellow, in the shade to blue.
+const lit = (c, k) => [c[0] * k * (k > 1 ? 1.05 : 0.97), c[1] * k, c[2] * k * (k > 1 ? 0.86 : 1.06)];
+
+// The outlines of a leaf 1 long from (0, 0) to (1, 0), one side of it, y 0..1 of its half width.
+const SHAPES = {
+  oval: [[0.12, 0.75, 0.36, 1.15, 0.58, 0.98], [0.8, 0.8, 0.92, 0.32, 1, 0]],      // beech, apple
+  heart: [[0.02, 1.0, 0.22, 1.25, 0.42, 1.0], [0.66, 0.7, 0.84, 0.18, 1, 0]],       // poplar, lime
+  drop: [[0.06, 0.9, 0.3, 1.2, 0.48, 1.0], [0.72, 0.72, 0.86, 0.2, 1, 0]],          // birch, hawthorn
+  lance: [[0.2, 0.8, 0.4, 1.05, 0.56, 0.95], [0.75, 0.8, 0.9, 0.35, 1, 0]],         // willow, olive
+};
+
+class Sheet {
+  constructor(n, c, seed) {
+    this.canvas = new OffscreenCanvas(n, n);
+    this.n = n;
+    this.c = c;
+    this.g = this.canvas.getContext('2d');
+    this.g.scale(n, n);
+    this.g.lineCap = this.g.lineJoin = 'round';
+    this.rnd = dice(seed);
+  }
+  span(a, b) { return a + (b - a) * this.rnd(); }
+
+  // A line through points, w wide (a part of the sheet).
+  line(pts, w, colour) {
+    const { g } = this;
+    g.strokeStyle = css(colour);
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(...pts[0]);
+    if (pts.length === 3) g.quadraticCurveTo(...pts[1], ...pts[2]); else for (const p of pts.slice(1)) g.lineTo(...p);
+    g.stroke();
+  }
+
+  // A leaf at (x, y) along `way` (rad), long and wide; k: how light.
+  leaf(x, y, way, long, wide, shape, k, c = this.c) {
+    const { g } = this, side = s => {
+      g.beginPath();
+      g.moveTo(0, 0);
+      for (const [a, b, d, e, p, q] of SHAPES[shape]) g.bezierCurveTo(a, b * s, d, e * s, p, q * s);
+      g.closePath();
+    };
+    g.save();
+    g.translate(x, y);
+    g.rotate(way);
+    g.scale(long, wide / 2);
+    // The half towards the light (from above, in the picture) lighter than the other.
+    const up = Math.cos(way) > 0 ? -1 : 1;
+    for (const s of [1, -1]) { side(s); g.fillStyle = css(lit(c, k * (s === up ? 1.1 : 0.88))); g.fill(); }
+    if (long * this.n > 16) {
+      g.strokeStyle = css(mix(lit(c, k * 1.3), HAY, 0.25));
+      g.lineWidth = 0.09;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(0.9, 0);
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  // A leaf of what is kept, on its place by its depth z (0 behind, 1 in front), darker the deeper.
+  dress(all) {
+    all.sort((a, b) => a.z - b.z);
+    for (const { x, y, way, long, wide, shape, z } of all) {
+      this.leaf(x, y, way, long, long * wide * this.span(0.8, 1.1), shape, (0.5 + 0.6 * z) * this.span(0.9, 1.1), this.rnd() > 0.94 ? mix(this.c, HAY, 0.35) : this.c);
+    }
+    return this.canvas;
+  }
+}
+
+// A tree's spray: `tips` twigs from the foot, spread evenly over a rounded card, each ending in a
+// tuft of `many` leaves, long and wide.
+const spray = (seed, { tips, many, long, wide, shape }) => (n, c) => {
+  const s = new Sheet(n, c, seed), all = [], twig = mix(WOOD, c, 0.25);
+  for (let i = 0; i < tips; i++) {
+    const a = i * 2.39996 + seed, r = (0.5 - long * 0.95) * Math.sqrt((i + 0.5) / tips) * s.span(0.85, 1.12), x = 0.5 + Math.cos(a) * r, y = 0.5 + Math.sin(a) * r;
+    const way = Math.atan2(y - 0.95, x - 0.5) + s.span(-0.5, 0.5), z = s.rnd();
+    s.line([[0.5, 0.97], [0.5 + (x - 0.5) * 0.35, 0.72], [x, y]], 0.0065, twig);
+    for (let k = 0; k < many; k++) {
+      const off = ((k + 0.5) / many - 0.5) * 3.6 + s.span(-0.3, 0.3), back = long * 0.55 * Math.abs(off) * s.span(0.3, 0.7);
+      const at = [x - Math.cos(way) * back, y - Math.sin(way) * back];
+      all.push({ x: at[0], y: at[1], way: way + off, long: long * s.span(0.72, 1.12), wide, shape, z: Math.min(1, Math.max(0, z * 0.7 + 0.3 * s.rnd())) });
+    }
+  }
+  return s.dress(all);
+};
+// One that hangs: `many` strands from above, leaves on both sides.
+const strands = (seed, { many, step, long, wide, shape, out }) => (n, c) => {
+  const s = new Sheet(n, c, seed), all = [], twig = mix(WOOD, c, 0.35);
+  for (let i = 0; i < many; i++) {
+    let x = 0.09 + (0.82 * (i + s.span(0.2, 0.8))) / many, way = Math.PI / 2 + s.span(-0.12, 0.12);
+    const reach = Math.sqrt(Math.max(0.02, 0.235 - (x - 0.5) ** 2)), z = s.rnd(), pts = [];
+    for (let y = 0.5 - reach * s.span(0.8, 1), k = 0; y < 0.5 + reach * s.span(0.55, 1) - long * 0.7; y += step, k++) {
+      way += s.span(-0.07, 0.07);
+      x += Math.cos(way) * step;
+      pts.push([x, y]);
+      all.push({ x, y, way: way + (k % 2 ? 1 : -1) * out * s.span(0.6, 1.3), long: long * s.span(0.75, 1.12), wide, shape, z: z * 0.6 + s.rnd() * 0.4 });
+    }
+    if (pts.length > 3) s.line(pts, 0.005, twig);
+  }
+  return s.dress(all);
+};
+const UP = -Math.PI / 2;
+
+// A blade of grass or reed from (x, y): how far its tip leans, how tall, how wide; k: how light at its tip.
+function blade(s, x, y, lean, tall, w, k, c) {
+  const { g } = s, tip = [x + lean, y - tall], mid = [x + lean * 0.22, y - tall * 0.62], f = g.createLinearGradient(0, y, 0, y - tall);
+  f.addColorStop(0, css(lit(c, k * 0.5)));
+  f.addColorStop(0.6, css(lit(c, k * 0.95)));
+  f.addColorStop(1, css(mix(lit(c, k * 1.12), HAY, 0.15)));
+  g.fillStyle = f;
+  g.beginPath();
+  g.moveTo(x - w / 2, y);
+  g.quadraticCurveTo(mid[0] - w * 0.5, mid[1], ...tip);
+  g.quadraticCurveTo(mid[0] + w * 0.5, mid[1], x + w / 2, y);
+  g.fill();
+}
+const clump = (s, n, c = s.c, [low, high] = [0.45, 0.98], wide = [0.011, 0.02], over = 0.3) => {
+  for (let i = 0; i < n; i++) {
+    const at = s.span(-1, 1), x = 0.5 + at * 0.3, out = s.rnd() < 0.2 ? 1.6 : 1;
+    blade(s, x, 1.01, (at * 0.55 + s.span(-0.35, 0.35)) * over * out, s.span(low, high) * (1 - 0.3 * at * at) / (out > 1 ? 1.3 : 1), s.span(...wide),
+      0.6 + (0.55 * i) / n, s.rnd() < 0.14 ? mix(c, HAY, 0.65) : c);
+  }
+};
+
+export const LEAVES = {
+  broad: { draw: spray(11, { tips: 25, many: 7, long: 0.115, wide: 0.62, shape: 'oval' }) },
+  poplar: { draw: spray(23, { tips: 30, many: 6, long: 0.088, wide: 0.92, shape: 'heart' }) },
+  birch: { draw: strands(37, { many: 9, step: 0.036, long: 0.078, wide: 0.72, shape: 'drop', out: 0.75 }) },
+  willow: { draw: strands(41, { many: 14, step: 0.032, long: 0.13, wide: 0.17, shape: 'lance', out: 0.42 }) },
+  fruit: { draw: spray(53, { tips: 25, many: 6, long: 0.105, wide: 0.56, shape: 'oval' }) },
+  bush: { draw: spray(67, { tips: 34, many: 7, long: 0.076, wide: 0.7, shape: 'drop' }) },
+  // Scots pine: twigs that end in tufts of long needles.
+  pine: { draw: (n, c) => {
+    const s = new Sheet(n, c, 71), tufts = [];
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.39996, r = 0.36 * Math.sqrt((i + 0.5) / 26), x = 0.5 + Math.cos(a) * r, y = 0.5 + Math.sin(a) * r;
+      s.line([[0.5, 0.98], [0.5 + (x - 0.5) * 0.4, 0.75], [x, y]], 0.008, WOOD);
+      tufts.push([x, y, Math.atan2(y - 0.85, x - 0.5) + s.span(-0.4, 0.4)]);
+    }
+    tufts.forEach(([x, y, way], t) => {
+      for (let i = 0; i < 46; i++) {
+        const back = s.rnd() * 0.07, a = way + s.span(-1.25, 1.25), l = s.span(0.075, 0.125), x0 = x - Math.cos(way) * back, y0 = y - Math.sin(way) * back;
+        s.line([[x0, y0], [x0 + Math.cos(a) * l * 0.6, y0 + Math.sin(a) * l * 0.6 - 0.004], [x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]], 0.0052,
+          lit(c, (0.5 + 0.55 * (t / 26)) * (0.75 + (0.5 * i) / 46) * s.span(0.85, 1.2)));
+      }
+    });
+    return s.canvas;
+  } },
+  // Spruce and fir: one flat bough up from the foot, side twigs full of short needles.
+  fir: { draw: (n, c) => {
+    const s = new Sheet(n, c, 83);
+    const needles = (x, y, way, length, k) => {
+      const m = Math.round(length / 0.0085);
+      for (let i = 0; i <= m; i++) {
+        const t = i / m, px = x + Math.cos(way) * length * t, py = y + Math.sin(way) * length * t, l = 0.036 * (1 - 0.55 * t * t) * s.span(0.8, 1.15);
+        for (const e of [-1, 1]) {
+          const a = way + e * s.span(0.6, 1.0);
+          const light = k * (e * Math.cos(way) > 0 ? 0.85 : 1.15) * s.span(0.8, 1.2);
+          s.line([[px, py], [px + Math.cos(a) * l, py + Math.sin(a) * l]], 0.0062, lit(mix(c, [150, 190, 110], 0.18 * t), light));
+        }
+      }
+      s.line([[x, y], [x + Math.cos(way) * length, y + Math.sin(way) * length]], 0.004, mix(WOOD, c, 0.4));
+    };
+    // The twigs behind first, then the bough and those over it.
+    for (const over of [0, 1]) {
+      for (let i = 0; i < 15; i++) for (const e of [-1, 1]) {
+        const t = (i + (e > 0 ? 0.5 : 0)) / 15, l = 0.43 * (1 - t) ** 0.75 * s.span(0.82, 1.05) + 0.03, way = UP + e * (0.98 - 0.35 * t) + s.span(-0.08, 0.08);
+        const x = 0.5, y = 0.97 - 0.9 * t;
+        if ((i + (e > 0 ? 1 : 0)) % 2 !== over) continue;
+        for (const [f, b] of [[0.45, 0.5], [0.62, -0.5]]) if (l > 0.14) needles(x + Math.cos(way) * l * f, y + Math.sin(way) * l * f, way + b, l * 0.36, 0.72 + 0.25 * over);
+        needles(x, y, way, l, 0.75 + 0.3 * over);
+      }
+      if (!over) needles(0.5, 0.98, UP, 0.95, 0.9);
+    }
+    return s.canvas;
+  } },
+  // Wild grass, some of it dry, a few stalks in seed.
+  grass: { draw: (n, c) => {
+    const s = new Sheet(n, c, 97);
+    clump(s, 115);
+    for (let i = 0; i < 7; i++) {
+      const x = s.span(0.3, 0.7), lean = s.span(-0.16, 0.16), tall = s.span(0.78, 0.96);
+      s.line([[x, 1], [x + lean * 0.3, 1 - tall * 0.6], [x + lean, 1 - tall]], 0.0055, mix(c, HAY, 0.6));
+      for (let k = 0; k < 16; k++) { const t = 1 - k * 0.012; s.leaf(x + lean * t, 1 - tall * t, UP + (k % 2 ? 0.5 : -0.5) + lean, 0.03, 0.009, 'lance', s.span(0.85, 1.15), HAY); }
+    }
+    return s.canvas;
+  } },
+  // The same with what flowers in a meadow: buttercups, daisies, clover, cornflowers.
+  flowers: { draw: (n, c) => {
+    const s = new Sheet(n, c, 101), { g } = s;
+    clump(s, 85, c, [0.4, 0.85]);
+    for (let i = 0; i < 17; i++) {
+      const x = 0.5 + s.span(-0.3, 0.3), lean = s.span(-0.12, 0.12), tall = s.span(0.55, 0.93), kind = i % 4, hx = x + lean, hy = 1 - tall, r = [0.021, 0.029, 0.023, 0.024][kind];
+      s.line([[x, 1], [x + lean * 0.3, 1 - tall * 0.6], [hx, hy]], 0.0055, lit(c, 0.9));
+      s.leaf(x + lean * 0.4, 1 - tall * 0.5, UP + (i % 2 ? 0.7 : -0.7), 0.075, 0.022, 'lance', 0.95);
+      const petals = (m, colour, long, wide) => { for (let k = 0; k < m; k++) s.leaf(hx, hy, (k / m) * Math.PI * 2 + i, long, wide, 'oval', s.span(0.9, 1.08), colour); };
+      const dot = (colour, q) => { g.fillStyle = css(colour); g.beginPath(); g.arc(hx, hy, q, 0, 7); g.fill(); };
+      if (kind === 0) { petals(5, [246, 208, 38], r, r * 1.1); dot([214, 160, 20], r * 0.35); }
+      if (kind === 1) { petals(13, [250, 249, 243], r, r * 0.36); dot([236, 184, 40], r * 0.38); }
+      if (kind === 2) for (let k = 0; k < 40; k++) s.leaf(hx, hy, s.span(-3.1, 3.1), r * s.span(0.6, 1.1), 0.006, 'lance', s.span(0.75, 1.2), [196, 96, 150]);
+      if (kind === 3) { petals(9, [82, 110, 208], r, r * 0.5); dot([70, 60, 140], r * 0.35); }
+    }
+    return s.canvas;
+  } },
+  // Bracken: fronds that arch out from the foot, each leaflet cut again.
+  fern: { draw: (n, c) => {
+    const s = new Sheet(n, c, 113);
+    // Of each how far out it goes, how high and how light.
+    const fronds = [[-0.45, 0.5, 0.6], [0.46, 0.46, 0.62], [-0.33, 0.76, 0.76], [0.3, 0.8, 0.8], [-0.05, 0.93, 0.92], [0.42, 0.24, 1.0], [-0.4, 0.27, 1.04]];
+    for (const [out, tall, k] of fronds) {
+      // Up, then over: how far along it, 0..1.
+      const at = t => [0.5 + out * t * (0.5 + 0.5 * t), 1.0 - tall * (1.5 * t - 0.55 * t * t)], m = 19;
+      s.line(Array.from({ length: 13 }, (_, i) => at(i / 12)), 0.007, mix(lit(c, k * 0.8), HAY, 0.3));
+      for (let i = 3; i <= m; i++) {
+        const t = i / m, [x, y] = at(t), [x2, y2] = at(t + 0.02), way = Math.atan2(y2 - y, x2 - x), l = 0.2 * (1 - t) ** 0.7 * Math.min(1, t * 3.2) * s.span(0.9, 1.08) + 0.012;
+        for (const e of [-1, 1]) {
+          const a = way + e * (1.25 - 0.35 * t), parts = Math.max(3, Math.round(l / 0.0125));
+          s.line([[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]], 0.004, lit(c, k * 0.95));
+          for (let j = 1; j <= parts; j++) {
+            const q = j / (parts + 0.6), px = x + Math.cos(a) * l * q, py = y + Math.sin(a) * l * q, w = 0.026 * (1 - 0.72 * q) * (0.35 + l / 0.2);
+            for (const f of [-1, 1]) s.leaf(px, py, a + f * 1.0, w, w * 0.55, 'oval', k * s.span(0.85, 1.12) * (f * e > 0 ? 1.1 : 0.88));
+          }
+        }
+      }
+    }
+    return s.canvas;
+  } },
+  // Reeds: stiff stems with long leaves, and plumes.
+  reed: { draw: (n, c) => {
+    const s = new Sheet(n, c, 127);
+    clump(s, 40, c, [0.3, 0.75], [0.012, 0.02], 0.25);
+    for (let i = 0; i < 19; i++) {
+      const x = 0.12 + (0.76 * (i + s.rnd())) / 19, lean = s.span(-0.05, 0.05), tall = s.span(0.68, 0.97), k = 0.75 + (0.4 * i) / 19, at = t => [x + lean * t * t, 1 - tall * t];
+      s.line([at(0), at(0.5), at(1)], 0.0085, mix(lit(c, k), HAY, 0.35));
+      for (let j = 0; j < 4; j++) {
+        const t = 0.25 + j * 0.17, [lx, ly] = at(t), e = (i + j) % 2 ? 1 : -1, l = s.span(0.16, 0.26);
+        s.leaf(lx, ly, UP + e * s.span(0.3, 0.75), l, 0.021, 'lance', k * s.span(0.9, 1.15));
+      }
+      if (i % 5 < 3) for (let j = 0; j < 60; j++) {
+        const t = 1.02 - (0.2 * j) / 60, [px, py] = at(t), l = 0.05 * Math.sin((Math.PI * (j + 8)) / 80) * s.span(0.5, 1.1), a = UP + s.span(-0.75, 0.95) + lean * 3;
+        s.line([[px, py], [px + Math.cos(a) * l, py + Math.sin(a) * l]], 0.0045, mix([128, 98, 78], HAY, s.rnd() * 0.6).map(v => v * k));
+      }
+    }
+    return s.canvas;
+  } },
+};

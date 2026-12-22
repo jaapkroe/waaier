@@ -53,6 +53,8 @@ WORDS = {
     "setts": ("the real old cobblestones of a Flemish farm road: tightly laid courses of dark grey-brown granite "
               "setts, each about 15 cm, their tops worn smooth and a little polished, uneven in height, with dark "
               "muddy joints, the same all over", 1),
+    "clinkers": ("the real street of a Dutch town: red-brown baked clinker bricks, 20 by 10 cm, laid tightly in a neat "
+                 "herringbone pattern, each brick a little different in colour, sand in the narrow joints", 1),
     "gravel": ("a real strade bianche road in Tuscany: compacted pale beige limestone gravel and dust with faint "
                "tyre ruts and a few small loose stones", 1),
     "dirt": ("a real path of packed earth through a wood: dark brown compacted soil with small stones, a few fallen "

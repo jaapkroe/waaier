@@ -26,9 +26,9 @@ Go (the version in `go.mod` or newer) and Node 22 or newer.
     make test     # go vet, the Go tests and the unit tests; a minute or so
     make ui       # the browser checks
     make worlds   # the 3D worlds of our routes, not in git: some 15 minutes (routes/README.md)
-    make skies    # their skies, not in git: with a GPU, some 10 minutes (docs/generate.md)
-    make textures # the pictures of what their ground, roads, riders, signs and houses are of, the same way: some 7 minutes
-    make plants   # and of their trees and plants: some 3 minutes
+    make skies    # a model's skies in place of the app's own, not in git: with a GPU, some 10 minutes (docs/generate.md)
+    make textures # and its pictures of what the ground, roads, riders, signs and houses are of, the same way: some 7 minutes
+    make plants   # and of the trees and plants: some 3 minutes
     make views    # those worlds at fixed spots of every route, against the pictures approved before
 
 `make dev` serves `web/` from disk: a reload shows a change. Without a

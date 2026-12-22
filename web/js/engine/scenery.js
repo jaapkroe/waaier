@@ -81,6 +81,7 @@ export const MATERIALS = [
   { name: 'slabs', size: 2, lands: [PAVED], shine: 0.7, dark: 0.32 },
   { name: 'asphalt', size: 1.6, shine: 1, dark: 0.32, plain: BASE.road },
   { name: 'setts', size: 2, shine: 0.7, dark: 0.32, plain: BASE.cobble },
+  { name: 'clinkers', size: 2, shine: 0.7, dark: 0.32, plain: '#9a6552' },
   { name: 'gravel', size: 1.6, dark: 0.32, plain: BASE.gravel },
   { name: 'dirt', size: 1.6, dark: 0.32, plain: LOOSE.dirt },
   { name: 'verge', size: 1.6, dark: 0.15, plain: BASE.verge },
@@ -405,6 +406,9 @@ class Many {
 
 // ---------- the road ----------
 
+// What the map calls paving stones, of a colour: red they are clinkers, of baked brick, else setts of stone.
+const paved = colour => { const [r, , b] = hex(colour); return { colour, mat: r - b > 50 ? 'clinkers' : 'setts' }; };
+
 // How wide a road of its class is, how it is marked (mid: the country's
 // line down the middle, 'path' a path's), and, where the map says it is of
 // setts or gravel, its colour then (roadOf, sideOf). S: the region
@@ -412,16 +416,16 @@ class Many {
 function classOf([k, surf], S) {
   const hill = S.hill;
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass/.test(surf);
-  // Setts, cobbles and clinkers, and a road of gravel: their own colour, no lines.
+  // Setts and clinkers (paved), and a road of gravel: their own colour, no lines.
   if (k !== 'track' && (surf === 'paving_stones' || (loose && k !== 'path' && k !== 'footway'))) {
     const q = classOf([k, null], S);
-    return surf === 'paving_stones' ? { ...q, colour: S.cobble, mat: 'setts', mid: false, edge: false } : { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
+    return surf === 'paving_stones' ? { ...q, ...paved(S.cobble), mid: false, edge: false } : { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
   }
   const A = 'asphalt';
   if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mat: A, mid: 'path', edge: false };
   if (k === 'pedestrian') return { w: 4, colour: S.road, mat: 'slabs', mid: false, edge: false };
   if (k === 'track') {
-    const of = surf === 'paving_stones' ? { colour: S.cobble, mat: 'setts' } : loose ? { colour: S.gravel, mat: 'gravel' } : { colour: '#8b8e93', mat: A };
+    const of = surf === 'paving_stones' ? paved(S.cobble) : loose ? { colour: S.gravel, mat: 'gravel' } : { colour: '#8b8e93', mat: A };
     return { w: 3, ...of, mid: false, edge: false };
   }
   if (k === 'primary' || k === 'trunk') return { w: 7, colour: S.road, mat: A, mid: true, edge: true };
@@ -439,7 +443,7 @@ function classOf([k, surf], S) {
 // and dirt (LOOSE). Without lines.
 function roadOf([k], S, kind) {
   const q = classOf([k, null], S);
-  if (kind === 'paving_stones') return { ...q, colour: q.colour === S.path && !S.hill ? S.path : S.cobble, mat: 'setts', mid: false, edge: false };
+  if (kind === 'paving_stones') return { ...q, ...paved(q.colour === S.path && !S.hill ? S.path : S.cobble), mid: false, edge: false };
   if (kind === 'gravel') return { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
   return LOOSE[kind] ? { ...q, colour: LOOSE[kind], mat: 'dirt', mid: false, edge: false } : q;
 }

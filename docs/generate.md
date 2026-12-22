@@ -1,19 +1,17 @@
 # Generated pictures
 
-The 3D world draws everything it shows itself, except for some pictures a
-model makes beforehand from words: its skies ([the 3D
-world](world3d.md#the-sky)), the pictures of what the ground and the roads
-are of ([materials](world3d.md#materials)), of the riders' skin, hair and
-tyres and what the signs are made of ([drawing
-it](world3d.md#drawing-it)), of the houses' walls and roofs
-([materials](world3d.md#materials)), and those of the trees' leaves and
-bark and of the plants ([trees](world3d.md#trees-and-plants)). They are made on a computer with a
+The 3D world paints everything it shows itself, also what it is made of
+and its sky ([pictures](world3d.md#pictures)). A model can make better ones of
+those beforehand, from words: its skies ([the 3D
+world](world3d.md#the-sky)), what the ground, the roads, the houses, the
+riders' skin, hair and tyres and the signs are made of, and the trees' leaves
+and bark and the plants. They are made on a computer with a
 GPU, not in the app, and, like the worlds, they are not in git: `make
 skies`, `make textures` and `make plants` make them into `web/skies/`,
-`web/textures/` and `web/plants/`, and `make image` takes what is there.
-Without them the sky is drawn in plain colours, the ground, the houses, the
-riders and the signs in their paint alone, and the trees are their lumps, with no
-plants. From photos the model made of the world comes its colour grade too,
+`web/textures/` and `web/plants/`, and `make image` takes what is there. The
+app asks for each: the one that is there takes the place of its own painting
+as it comes, and any other stays painted, so some may be made and others not.
+From photos the model made of the world comes its colour grade too,
 a few numbers that are in git ([below](#the-grade)).
 
 ## The model (`generate/model.py`)

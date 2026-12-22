@@ -402,9 +402,8 @@ One WebGL2 canvas fills the screen, under the drawn world's 2D canvas, on
 which the names and the rain are drawn as on the drawn road. Its shaders are
 in `view/shaders/`, by what they draw: the ground, roads and houses, the
 trees, the riders, the boards (signs), the sky. The textures' units: 0 a
-sign's own, 1 the shadows, 2 the leaves and barks (`SHEETS`), 3 and 7 the
-two skies, 4 the ground's `MATERIALS`, 5 the riders' `KIT`, 6 the houses'
-`FRONTS`; 8 and up are free.
+sign's own, 1 the shadows, 3 and 7 the two skies, 14 and 15 while the
+pictures are painted, and those of the [pictures](#pictures) (`UNITS`).
 The camera aims at the part of the picture the riders' row, the numbers and
 the buttons leave free (`lens`).
 
@@ -430,31 +429,57 @@ the weight in my settings, which only my device knows; the others, whose
 weight is not sent, are of one build. A corner of the model knows only its part
 (`PARTS`): the shader dresses it by where on its bone it is (`DRESS`), and
 lights each pixel by the way it faces there, in the sun and in the shade.
-The skin, the hair and the tyres are of something (`KIT`): its picture
-([generated](generate.md)) is laid on it in the part's own frame, along its
+The skin, the hair and the tyres are of something (`KIT`): its
+[picture](#pictures) is laid on it in the part's own frame, along its
 three axes, each counting as much as the part faces along it, and gives its
-paint as much of the skin's, the hair's or the rubber's light and dark as
-the ground shows of its photos (`GRAIN`), the colour as it was (`worn` in
-`RIDER_FS`). The bike's frame, the helmet, the shoes and
-the clothes are their smooth paint alone. Where the pictures were not made
-(`make textures`), until they have come, when one fails, and when frames
-are slow (`plain`), all is paint alone.
+paint the skin's, the hair's or the rubber's light and dark, the colour as it
+was (`worn` in `RIDER_FS`). The bike's frame, the helmet, the shoes and
+the clothes are their smooth paint alone, and when frames are slow
+(`plain`) all is.
 
 **The signs** (`web/js/view/signs3d.js`) stand on the verge, across the road
 towards the riders as they come: the bends of the Alpe, the kilometres of a
 climb and the names of the towns, each a picture on a board, drawn by the
 app, lit as it faces; the back of a board is metal grey, of a stone the
-stone's white. Their faces and posts are worn as pictures of what they are
-made of show (`SURFACES`), of only their light and dark, so they keep their
-paint's colour (`surfaceOf`); until those have come, and where they were not
-made, they are their paint alone, and drawn again when they come.
+stone's white. Their faces and posts are worn by the weather as what they are
+made of is (`SURFACES`, `weather`), of only its light and dark, so they keep
+their paint's colour; with a model's picture of it, where there is one, they
+are drawn again (`surfaceOf`).
+
+### Pictures
+
+What the ground and the roads, the houses, the riders, the trunks and the
+leaves are of is in pictures, each some metres to a side with edges that
+meet, which the app paints itself, on the GPU, once a world comes
+(`web/js/view/pictures.js`); the world shows as soon as they are there. What
+each shows is a few lines of shader, `web/js/view/paintings.js`: stones,
+bricks and grains from noise that repeats, and over it what is strewn there,
+blades of grass or fallen leaves, one by one. The sprays of leaves and the
+plants are drawn on a canvas (`web/js/view/leaves.js`). `web/js/view/paint.js`
+paints them, all of a kind in one array, in 8 bits with mipmaps: each brought
+to the colour it is to have on the whole (`plain`), so that far off and near by
+it is the same land, in its alpha how high each spot is, and in a second array
+how steep, from which the ground, the roads and the houses near by take the way
+they face in the light. Of what lies over a paint of any colour (a house's
+front, the riders' kit; `worn`) it holds how light it makes the paint, and
+what is mortar.
+
+One more kind is wider than all of these: the wear of the land and the roads,
+and the clouds (`WIDE`).
+
+Where the server has a model's picture of one of them
+([generated pictures](generate.md)), that takes the place of the app's own as
+it comes, of a photo only a part of its light and dark (`PHOTO`), as high as it
+is light. They are asked for each time, one by one: what is not there stays
+painted. With the textures turned off (*Settings → View → Textures*,
+`textures3d`) only the trees, the plants and the sky have theirs, and when
+frames are slow (`plain`) none but the sky.
 
 ### Trees and plants
 
 `web/js/view/trees3d.js`: a tree is a trunk and lumps for a crown, and near
 the camera (`NEAR_AT`) leaves: cards all over the lumps, each with the
-picture of a spray of its kind's leaves or needles (`SHEETS`,
-[generated](generate.md)); a tree bare in winter has none. They grow out
+[picture](#pictures) of a spray of its kind's leaves or needles (`SHEETS`); a tree bare in winter has none. They grow out
 of the lumps as the rider comes nearer, each tree from a distance of its
 own, so no tree changes at once and they do not come along a line. A plant
 is but cards crossed at its foot, with its picture, which grow so out of the
@@ -464,58 +489,65 @@ or the plant's colour is from the plain one of the picture, as the
 ground's are ([materials](#materials)); on a card only as much as a pixel
 has colour, so that the season turns the leaves and not their grey twigs.
 The light on a tree, as on a rider, is worked out as it is drawn, by the
-way each spot of its crown faces. Until the pictures have come, where they
-were not made (`make plants`), and when frames are slow (`plain`), the
+way each spot of its crown faces. When frames are slow (`plain`), the
 trees are their lumps in their colours, and there are no plants.
 
 ### The sky
 
-A photo of the sky all the way round, one for each time of day and weather
-(`web/skies/`, `skyPicture` in `engine/sky.js`), made beforehand by a model
-that makes pictures ([generated pictures](generate.md)). It reaches from the
-horizon some 60° up, as many pixels a degree up as round; its middle is where
-its sun is, or the light behind its clouds, and the app turns that towards
-the sun of the ride (`lightOf`). The sky is drawn last, where nothing else
-is: each pixel takes the picture's colour of the way it looks (`rays`, from
-`lens`). Near the top of the picture it goes over into the colours of the
-sky (`lightOf`'s top and low), below the horizon is the haze; just over the
-horizon the picture has the haze's colour, into which the land fades far
-off. Until the picture has come, the sky is those colours alone; so it is
-where the skies were not made (they are not in git: `make skies`).
+The app paints it for each pixel that nothing else covers, by the way that
+looks (`rays`, from `lens`; `painted` in `view/shaders/sky.js`): the colours of
+the sky (`lightOf`'s top and low), deeper overhead, the haze's at the horizon
+and below it, where the land fades into it; the sun; and the clouds. These are
+one picture as wide as `SKY_WIDE` (`WIDE`, `CLOUDS` in `view/shaders/scene.js`),
+seen from below, that drifts with the wind as one rides. How much of the sky
+they cover, from none to all, is one number of the light (`cover` in
+`engine/sky.js`), so it may change on the way: what of the picture is thicker
+than that leaves is cloud. A cloud is lit by how much of it lies towards the
+sun and the top of the sky: a bright rim, a grey foot. While the sun shines
+the same clouds throw their shadows over the land, the trees and the riders
+(`shaded`).
+
+Where the server has a model's photo of the sky all the way round for this
+time of day and weather (`web/skies/`, `skyPicture` in `engine/sky.js`;
+[generated pictures](generate.md)), that takes the place of the painted one.
+It reaches from the horizon some 60° up, as many pixels a degree up as round;
+its middle is where its sun is, or the light behind its clouds, and the app
+turns that towards the sun of the ride (`lightOf`). Near its top it goes over
+into the sky's colours; just over the horizon it has the haze's.
 
 ### Materials
 
-Each material has a photo of it seen from above, some metres to a side,
-whose edges meet those of the next ([generated pictures](generate.md)), and
+Each material has its [picture](#pictures) seen from above and
 a plain colour: the one the world gives that land in summer, or that road
-where nothing changes it. A point of the ground shows the photos of its
+where nothing changes it. A point of the ground shows the pictures of its
 triangle's corners' materials, each changed as the colours of its corners are
 from its plain one (`toward`, `tint`): as much lighter or darker, and what
-of their colour that leaves added. So a photo shows its own colours in
+of their colour that leaves added. So a picture shows its own colours in
 summer, also where it borders another land, and the season and the region
-change it as they change the world's colour, its details as they are. Of those details it shows but a part of their light and dark
-(`GRAIN` in `view/shaders/scene.js`): a hint of what the ground is made of, not a
-pattern laid over it. A wood's floor and a vineyard's soil (`under`) take only how
-light it is: their land's colour is that of the crowns and the vines over
-them, which turn in autumn while what lies under them does not. Each photo is
-laid twice, shifted by a noise fixed to the ground, the lighter of the two
-where both are as near, so its tiles are not seen to repeat and a stone
-stays whole (`GROUND_FS`); some hundred metres off it goes over into its
-mean colour, which the far ground has too. In the rain a road shows the
-sky's picture, blurred, the more the flatter one looks along it, as much as
-its material shines. Until the pictures have come, the ground is its colour
-alone; so it is where they were not made (they are not in git: `make
-textures`), when frames are slow (`plain`), and with the textures turned
-off (*Settings → View → Textures*, `textures3d`), which leaves the houses,
-the signs and the riders without theirs too.
+change it as they change the world's colour, its details as they are. Where two
+meet, the higher spots of each stand over the lower of the other: grass over
+gravel, not a blur of both. A wood's floor and a vineyard's soil (`under`) take
+only how light it is: their land's colour is that of the crowns and the vines
+over them, which turn in autumn while what lies under them does not.
+
+So that no two metres are the same, each picture is laid twice, shifted by a
+noise fixed to the ground, the higher of the two where both are as near, and
+by whole stones where they lie in a bond (`step`); and over all lies the wear,
+much wider and turned: the cracks, seals and patches of asphalt, the lush and
+the dry of the land (`GROUND_FS`). Near by the light falls on their stones and
+furrows by how steep they are; some hundred metres off a picture goes over
+into its mean colour, which the far ground has too. In the rain a road shows
+the sky, blurred, the more the flatter one looks along it, as much as its
+material shines.
+
+Paving stones are of baked brick, in herringbone, where a region's are red
+(`paved` in `engine/scenery.js`), else setts.
 
 A house's walls and roofs have pictures of what they are made of too
 (`FRONTS`), their rows level along each face, the picture's top up: down a
 wall by the height, down a roof's slope by the way seen from above, so on a
-steep roof it is drawn longer (`front` in `GROUND_FS`). Of such a picture only its light and dark
-count, as much of it as on the ground (`GRAIN`), over the face's own
-colour, so a region's houses keep their colours; they have no pictures
-where those were not made, nor when frames are slow.
+steep roof it is drawn longer (`front` in `GROUND_FS`). They lie over the face's
+own colour, so a region's houses keep their colours.
 
 ### Shadows
 

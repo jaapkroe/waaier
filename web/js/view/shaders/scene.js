@@ -11,7 +11,8 @@ import { LUMA } from '../../engine/sky.js';
 // uWet: how wet the road is, uRain: how hard it rains, 0..1. uHaze: the haze's
 // colour; uAir: how fast the air dims red, green and blue; uFog: m, how
 // far one sees on the level. uGrade: sky.js's grade. uTop, uLow: the sky's colours
-// without its picture. uSkies: how high each of the two skies' pictures
+// at its top and low; uTop.a: how much of it the clouds cover, 0..1, uLow.a:
+// 1 once they are painted. uSkies: how high each of the two skies' pictures
 // reaches (rad; 0: none), how far of the way from the first to the second,
 // and where the sun stands (rad from the north).
 export const SCENE = `layout(std140) uniform Scene {
@@ -70,17 +71,43 @@ export const HAZED = 'vec3 hazed(vec3 c, float f) { return mix(c, uHaze, 1.0 - p
 // above (EARTH); riders and signs are near, and take none.
 export const CURVE = `highp float fall(highp vec2 p) { return dot(p, p) / ${(2 * EARTH).toFixed(1)}; }`;
 
+// The clouds (paintings.js's WIDE.clouds, layer 1 of uWide), which lie flat
+// SKY_UP m over the land, repeat over SKY_WIDE m and drift with the wind
+// (a whole number of times SKY_WIDE in the hour uTime goes round in): thick,
+// how thick they are over a place, 0 at their edges to some 2, fine: how far
+// those fray.
+// shaded: how much of the sun they let through to a place at (m).
+const SKY_WIDE = 6144, SKY_UP = 1200;
+export const CLOUDS = `uniform mediump sampler2DArray uWide;
+const highp vec2 WIND = vec2(${(6 * SKY_WIDE / 3600).toFixed(2)}, ${(3 * SKY_WIDE / 3600).toFixed(2)});
+float thick(highp vec2 at, float fine) {
+  highp vec2 u = at / ${SKY_WIDE.toFixed(1)};
+  vec4 c = textureLod(uWide, vec3(u, 1.0), fine > 0.0 ? 0.0 : 2.0);
+  float k = c.r + 0.35 * (c.a - 0.5), over = 1.0 - uTop.a;
+  if (fine > 0.0) k -= fine * (0.17 * (1.0 - textureLod(uWide, vec3(u * 2.0, 1.0), 0.0).g) + 0.055 * (1.0 - textureLod(uWide, vec3(u * 7.0, 1.0), 0.0).b));
+  return max((k - over) / 0.32, 0.0);
+}
+float shaded(highp vec2 at) {
+  if (uLow.a < 0.5 || uShine < 0.02) return 1.0;
+  return 1.0 - 0.7 * smoothstep(0.0, 0.6, thick(at + uToSun.xy / max(uToSun.z, 0.2) * ${SKY_UP.toFixed(1)} + WIND * uTime, 0.0));
+}`;
+
 // The sky's pictures (uSkyA, uSkyB) the way d looks, at mip level lod,
-// lifted (after GRADED); docs/world3d.md, "The sky".
+// lifted (after GRADED), or where there is none its colours without clouds;
+// docs/world3d.md, "The sky".
 export const SKY_AT = `uniform sampler2D uSkyA;
 uniform sampler2D uSkyB;
+vec3 blue(highp vec3 d) {
+  float up = max(d.z, 0.0), s = max(dot(d, uToSun), 0.0);
+  vec3 top = uTop.rgb * mix(vec3(1.0), uTop.rgb, 0.9 * uShine), c = mix(uLow.rgb, top, 1.0 - exp2(-4.5 * up));
+  c += uShine * uSun * (0.1 * pow(s, 6.0) + 0.16 * pow(s, 60.0)) * (1.0 - c);
+  return mix(c, uHaze, exp2(-22.0 * up));
+}
 vec3 skyAt(highp vec3 d, float lod) {
+  if (max(uSkies.x, uSkies.y) <= 0.0) return mix(blue(d), 0.5 * (uLow.rgb + uTop.rgb), 0.6 * uTop.a);
   highp vec2 at = vec2(0.5 + (atan(d.x, d.y) - uSkies.w) / 6.2831853, asin(d.z));
   vec3 c = uSkies.z < 1.0 ? textureLod(uSkyA, vec2(at.x, 1.0 - at.y / uSkies.x), lod).rgb : vec3(0.0);
   if (uSkies.z > 0.0) c = mix(c, textureLod(uSkyB, vec2(at.x, 1.0 - at.y / uSkies.y), lod).rgb, uSkies.z);
   return lifted(c);
 }`;
 
-// How much lighter or darker the ground's, the roads', the houses' and the riders' skin's and hair's
-// pictures make them: a hint of what they are made of, not a pattern laid over them.
-export const GRAIN = 0.45;
