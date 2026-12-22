@@ -375,7 +375,7 @@ export class World {
     for (const l of levels) { l.squares.length = 0; l.low.length = 0; l.over.length = 0; l.stands.length = 0; }
     // As near as what stands there comes: after the nearest square it is on.
     const off = (a, b, i) => Math.max(0, Math.floor(a / CELL) - i, i - Math.floor(b / CELL)), near = (x, y, r) => off(x - r, x + r, I) + off(y - r, y + r, J);
-    const stand = o => {
+    const blocks = [], stand = (o, most = Infinity) => {
       const dx = o.x - ex, dy = o.y - ey, f = o.f = dx * sy + dy * cy, side = Math.abs(dx * cy - dy * sy), r = o.r || 1;
       if (f + r < NEAR || f > Math.min(sight, TO[o.what] || SIGHT) || side - r > wide * Math.max(f, 1) + 3 || (o.s < 1 && f > 45)) return;
       // A square's paint goes on up to 0.9 m past it. What has its foot behind
@@ -385,7 +385,10 @@ export class World {
         const a = beyond(o.road, ex, ey), t = a / (a - beyond(o.road, o.x, o.y));
         low = a < 0 && ez + (o.z - ez) * t < beside(o.road, ex + dx * t, ey + dy * t);
       }
-      levels[Math.min(levels.length - 1, near(o.x, o.y, low && o.what !== 'house' ? 0 : Math.max(1, r)))][low ? 'low' : 'stands'].push(o);
+      const at = o.on ? o.on.reduce((m, [i, j]) => Math.min(m, Math.abs(i - I) + Math.abs(j - J)), Infinity) : near(o.x, o.y, low ? 0 : Math.max(1, r));
+      const n = Math.min(levels.length - 1, at, most);
+      if (o.on?.length > 1) blocks.push([o, n]);
+      levels[n][low ? 'low' : 'stands'].push(o);
     };
     // From near to far, so that where there is much to make at once (the first
     // frame, a jump) the near land is there first. A picture that stands still has it all.
@@ -415,7 +418,13 @@ export class World {
       if (Math.hypot(points[0][0] - ex, points[0][1] - ey) > 1500) continue;
       train(points, this.life, hash(k)).forEach(([x, y, dir], q, all) => stand({ what: 'coach', x, y, dir, z: land.ele(x, y) + 0.2, r: 8, front: !q || q === all.length - 1 }));
     }
-    for (const o of riders) stand(o);
+    for (const o of riders) {
+      // A long building comes with the nearest square it is on, which can be
+      // nearer than a rider before it: the rider after it, then.
+      const behind = blocks.filter(([h]) => cuts(h, ex, ey, o.x, o.y, 8) && !cuts(h, ex, ey, o.x, o.y, 1));
+      stand(o, Math.min(...behind.map(([, n]) => n)));
+      o.f = Math.min(o.f, ...behind.map(([h]) => h.f - 0.01));
+    }
     this.#across(s, near);
     // From far to near.
     for (let n = levels.length - 1; n >= 0; n--) {
@@ -523,6 +532,18 @@ export class World {
     }
   }
 }
+// Whether the way from (x, y) to (u, v), or k times as far, goes through a house.
+function cuts({ x: hx, y: hy, l, w, turn }, x, y, u, v, k) {
+  const c = Math.cos(turn), s = Math.sin(turn);
+  let from = 0, to = k;
+  for (const [ax, ay, half] of [[c, s, l / 2], [-s, c, w / 2]]) {
+    const a = (x - hx) * ax + (y - hy) * ay, d = (u - x) * ax + (v - y) * ay || 1e-9, p = (-half - a) / d, q = (half - a) / d;
+    from = Math.max(from, Math.min(p, q));
+    to = Math.min(to, Math.max(p, q));
+  }
+  return from < to;
+}
+
 // For #poly, over and over: a shape's points from the camera, right, up and ahead, and on the screen.
 const [A, B, D, X, Y] = Array.from({ length: 5 }, () => new Float64Array(512));
 

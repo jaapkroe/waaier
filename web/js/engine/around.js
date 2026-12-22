@@ -71,6 +71,16 @@ function noise(x, y, s, k = 0) {
 // Of a table {name: share} the one at r, 0..1.
 const pick = (table, r) => { let last; for (const [k, share] of Object.entries(table)) { last = k; if ((r -= share) < 0) break; } return last; };
 
+// The squares a house stands on, [[i, j], ...]; a church with its tower.
+function ground({ x, y, l, w, turn, kind }) {
+  const c = Math.cos(turn), s = Math.sin(turn), on = new Map(), L = l + (kind === 'church' ? 6 : 0);
+  for (let u = 0, n = Math.ceil(L / 9); u <= n; u++) for (let v = 0, m = Math.ceil(w / 9); v <= m; v++) {
+    const a = l / 2 - (u / n) * L, b = (v / m - 0.5) * w, i = Math.floor((x + a * c - b * s) / CELL), j = Math.floor((y + a * s + b * c) / CELL);
+    on.set(key(i, j), [i, j]);
+  }
+  return [...on.values()];
+}
+
 // A flat polygon ([x, y, z, ...]) as far as it lies on square (i, j), or m past it.
 export function clip(p, i, j, m = 0) {
   for (const [axis, edge, sign] of [[0, i * CELL - m, 1], [0, (i + 1) * CELL + m, -1], [1, j * CELL - m, 1], [1, (j + 1) * CELL + m, -1]]) {
@@ -90,7 +100,8 @@ export function clip(p, i, j, m = 0) {
 // kept a while. What a square has (square(i, j)): k, its class (LAND); z,
 // its corners' heights (SW, SE, NE, NW); flats, what lies on it, in the order
 // it is painted: [what, polygon, to], drawn to `to` m off, and of a bank its edge (edgeOf); stands: what stands on
-// it, {what, x, y, z, r (as wide it is each way, m), road (above()), ...}.
+// it, {what, x, y, z, r (as wide it is each way, m), on (the squares, of a
+// house), road (above()), ...}.
 // And it is what herds.js's animals live on.
 export class Land {
   #squares = [new Map(), new Map()];
@@ -262,7 +273,7 @@ export class Land {
     }
     this.#road(i, j, at, put, o);
     // What the map has here, and what grows.
-    if (l !== 'w') for (const h of this.houses(i, j)) o.stands.push({ what: 'house', ...h, r: hyp(h.l, h.w) / 2, z: at(h.x, h.y) });
+    if (l !== 'w') for (const h of this.houses(i, j)) o.stands.push({ what: 'house', ...h, r: hyp(h.l, h.w) / 2, z: at(h.x, h.y), on: ground(h) });
     for (const t of this.stood(i, j)) o.stands.push({ z: at(t.x, t.y), r: 1, ...t });
     this.#grow(o, l, at, x, y);
     if (this.pieces(x, y, CELL).length) o.stands = o.stands.filter(t => {
@@ -435,7 +446,7 @@ export class Land {
     if ('hmgka'.includes(l) && off < 45) for (let q = 0; q < 3; q++) {
       if (r(80 + q) > (l === 'h' ? 0.9 : l === 'a' ? 0 : 0.4)) continue;
       const px = (i + r(90 + q)) * CELL, py = (j + r(100 + q)) * CELL;
-      if (this.off(px, py, 9) > 5) o.stands.push({ what: 'tree', kind: l === 'h' ? 'heather' : 'flower', x: px, y: py, z: at(px, py), s: 0.5, r: 0.3, seed: r(110 + q) });
+      if (this.clear(px, py, 0.5)) o.stands.push({ what: 'tree', kind: l === 'h' ? 'heather' : 'flower', x: px, y: py, z: at(px, py), s: 0.5, r: 0.3, seed: r(110 + q) });
     }
   }
 

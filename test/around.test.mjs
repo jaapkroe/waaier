@@ -206,6 +206,18 @@ test('round a hairpin nothing covers the road ahead: no tree below its edge, no 
   assert.deepEqual(over, []);
 });
 
+// A long building by the road is painted with the nearest square it stands
+// on: a rider before it is still in front of it, at its own depth.
+test('no building behind a rider is painted over them', async () => {
+  const { World } = await import('../web/js/view/world.js');
+  for (const [id, d, ahead] of [['strade', 130, 6], ['nijmegen', 8390, 6], ['alpe', 13430, 6], ['huy', 410, 25], ['montroyal', 5100, 60]]) {
+    const { fills, canvas } = painter(), route = unpack(ROADS.find(p => p.id === id)), w = Object.assign(new World(canvas), { patience: Infinity });
+    w.draw({ route, d, dt: 0.03, eye: 0.75, riders: [{ id: 1, d: d + ahead, side: 0, color: '#123456' }] });
+    const [{ x, y, k }] = canvas.riders, after = fills.slice(fills.findLastIndex(([c]) => c === '#123456') + 1).filter(([, q]) => inside(q, x, y - 1.2 * k));
+    assert.deepEqual(after.map(([c]) => c), [], `${id} at ${d} m: over the rider ${ahead} m ahead`);
+  }
+});
+
 // The open road has no route, but a start line, and the finish of a race: the
 // picture goes on over both, from a little before the start.
 test('the start and the finish lie across the open road', async () => {
