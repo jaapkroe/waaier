@@ -538,12 +538,14 @@ test('the Golden Gate hangs from its cables over its towers, with no pier in the
   assert.ok(!here.some(([, , z]) => z < mid.z - 3), 'no pier under the middle of the span');
 });
 
-test('a railway bridge over our road stands 4 m clear of it: the Trouée d\'Arenberg, and the railway over Nijmegen\'s cycle path', need('arenberg', 'nijmegen'), () => {
+test('a railway bridge over our road stands 4 m clear of it, and no tree on a railway: the Trouée d\'Arenberg, Nijmegen\'s cycle path', need('arenberg', 'nijmegen'), () => {
   // Where the mine railway crosses the cobbles (271 m) and where the railway
   // crosses the cycle path in Nijmegen (3.79 km), the map has a bridge some
   // 30 and 70 m long, on the ground beyond. Over the road there nothing lies
   // between it and RAIL_CLEAR (4 m) over it, give or take the road's slope,
-  // but the deck does, over it.
+  // but the deck does, over it. No tree stands within 2 m of a railway's
+  // line, on a bridge or not: some 140 stood on Arenberg's when only its
+  // bridges were kept free.
   for (const [id, a, b] of [['arenberg', 150, 350], ['nijmegen', 3700, 3880]]) {
     const w = load(id), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [];
     for (let d = a; d <= b; d += 2) ps.push(Object.assign(place(d), { d }));
@@ -563,6 +565,15 @@ test('a railway bridge over our road stands 4 m clear of it: the Trouée d\'Aren
       if (h > 3.8 && h < 8) over++;
     }
     assert.ok(over > 0, `${id}: the railway's deck over the road`);
+    const rails = (w.world.rails || []).flatMap(([, pts]) => pts.slice(1).map((p, i) => [pts[i], p]));
+    for (const kind of S.TREES) for (let i = 0; i < s.trees[kind].length; i += 8) {
+      const [x, y] = s.trees[kind].subarray(i, i + 2);
+      for (const [[ax, ay], [bx, by]] of rails) {
+        if (x < Math.min(ax, bx) - 2 || x > Math.max(ax, bx) + 2 || y < Math.min(ay, by) - 2 || y > Math.max(ay, by) + 2) continue;
+        const ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)));
+        assert.ok(Math.hypot(ax + ex * t - x, ay + ey * t - y) > 2, `${id}: a ${kind} on the railway at ${x.toFixed(0)}, ${y.toFixed(0)}`);
+      }
+    }
   }
 });
 

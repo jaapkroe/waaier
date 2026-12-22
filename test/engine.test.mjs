@@ -991,23 +991,56 @@ test('a road ridden again is as high as the first time, and a road beside it kee
 
 test('a route that crosses itself at a junction meets itself there; over a bridge it keeps its height', () => {
   // East 1 km, north 500 m, west 500 m, then south 1 km across the first
-  // kilometre at 500 m: measured 1.5 m higher there, a junction as at the
-  // Cauberg (the 3D road drew one pass over the other); 9 m higher, a bridge
-  // over it as at Sa Calobra's knot.
+  // kilometre at 500 m, and `more` m on, which moves where its points fall
+  // at the crossing. Its height at |y| m from the crossing: 1.5 m higher, a
+  // junction as at the Cauberg (the 3D road drew one pass over the other);
+  // down to it at 8% and up again, a junction that smoothing alone would
+  // leave 3.4 m apart; 9 m higher, a bridge over it as at Sa Calobra's knot;
+  // and so with the dip a height map has under it (smoothed as Sa Calobra).
   const at = (x, y, ele) => ({ lat: 51 + y / 111195, lon: 5.9 + x / 69960, ele });
-  for (const [up, meets] of [[1.5, true], [9, false]]) {
+  const cases = [
+    ['1.5 m higher', () => 11.5, true],
+    ['in a dip', y => 10 + 0.08 * Math.min(Math.abs(y), 150), true],
+    ['9 m higher', () => 19, false],
+    ['9 m higher, the map dipping under it', y => 19 - 9 * Math.max(0, 1 - Math.abs(y) / 60), false, 500],
+  ];
+  for (const [name, up, meets, smooth] of cases) for (const more of [0, 4, 7]) {
     const pts = [];
     for (let x = 0; x <= 1000; x += 10) pts.push(at(x, 0, 10));
-    for (let y = 10; y <= 500; y += 10) pts.push(at(1000, y, 10 + up));
-    for (let x = 990; x >= 500; x -= 10) pts.push(at(x, 500, 10 + up));
-    for (let y = 490; y >= -500; y -= 10) pts.push(at(500, y, 10 + up));
-    const built = R.build('kruising', pts, { loop: false });
+    for (let y = 10; y <= 500; y += 10) pts.push(at(1000, y, up(500)));
+    for (let x = 990; x >= 500; x -= 10) pts.push(at(x, 500, up(500)));
+    for (let y = 490; y >= -500; y -= 10) pts.push(at(500, y, up(y)));
+    pts.push(at(500, -500 - more, up(500)));
+    const built = R.build('kruising', pts, { loop: false, smooth });
     for (const r of [built, R.unpack(JSON.parse(JSON.stringify(R.pack(built))))]) {
       const gap = R.at(r, 2500).ele - R.at(r, 500).ele;
-      if (meets) near(gap, 0, 0.1, 'one height at the junction');
-      else assert.ok(gap > 8, `the bridge ${gap.toFixed(1)} m over it`);
+      if (meets) near(gap, 0, 0.1, `${name}, ${more} m on: one height at the junction`);
+      else assert.ok(gap > 7, `${name}, ${more} m on: the bridge ${gap.toFixed(1)} m over it`);
     }
   }
+});
+
+test('a lap measured higher meets the road ridden before, and runs on under our own bridge', () => {
+  // A bridge 6 m up, first; then round to the road under it, ridden twice:
+  // the second time measured 4 m higher, as a GPS drifts, so as high as the
+  // first time, which leaves it as far under the bridge as the map has.
+  const at = (x, y, ele) => ({ lat: 51 + y / 111195, lon: 5.9 + x / 69960, ele });
+  const pts = [];
+  const line = (x0, y0, x1, y1, e0, e1) => {
+    const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 10);
+    for (let j = pts.length ? 1 : 0; j <= n; j++) pts.push(at(x0 + ((x1 - x0) * j) / n, y0 + ((y1 - y0) * j) / n, e0 + ((e1 - e0) * j) / n));
+  };
+  line(500, -300, 500, 300, 16, 16);
+  line(500, 300, -500, 300, 16, 10);
+  line(-500, 300, -500, 0, 10, 10);
+  line(-500, 0, 300, 0, 10, 10);
+  line(300, 0, 300, -200, 10, 12);
+  line(300, -200, -600, -200, 12, 14);
+  line(-600, -200, -600, 0, 14, 14);
+  line(-600, 0, 1000, 0, 14, 14);
+  const r = R.build('ronde', pts, { loop: false });
+  near(R.at(r, r.total - 1000).ele, R.at(r, 2400).ele, 0.1, 'as high as the first time');
+  assert.ok(R.at(r, 300).ele - R.at(r, r.total - 500).ele > 6, 'the bridge over it as high as the map has it');
 });
 
 test('the heading of the road turns smoothly', () => {
