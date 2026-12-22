@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BARE, EX, TREES } from '../web/js/engine/scenery.js';
 import { lightOf } from '../web/js/engine/sky.js';
-import { BONES_N, PAINTS, pose, riderModel } from '../web/js/view/rider3d.js';
+import { BONES_N, KIT, PAINTS, RIDER_CORNER, pose, riderModel } from '../web/js/view/rider3d.js';
 import { LAYERS, Shadows } from '../web/js/view/shadows.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
 
@@ -13,7 +13,7 @@ const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 // The corners of the rider's model as they stand: [x, y, z] each.
 const stands = (bones, woman) => {
   const m = riderModel(woman), out = [];
-  for (let i = 0; i < m.length; i += 8) {
+  for (let i = 0; i < m.length; i += RIDER_CORNER) {
     const b = bone(bones, m[i + 6]);
     out.push([0, 1, 2].map(c => b.x[c] * m[i] + b.y[c] * m[i + 1] + b.z[c] * m[i + 2] + b.at[c]));
   }
@@ -22,13 +22,24 @@ const stands = (bones, woman) => {
 
 // A rider, man or woman, is as big as a person on a bike, whole at every
 // turn of the cranks, and stands taller than it sits; the wheels stand on
-// the road.
+// the road. Each part is of something: skin of skin, the bike of its frame
+// and tyres, the rest of cloth or a helmet's and shoes' shell.
 for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bike, seated and standing`, () => {
-  const m = riderModel(woman);
-  for (let i = 0; i < m.length; i += 8) {
+  const m = riderModel(woman), made = new Map(), names = KIT.map(k => k.name), BIKE = [0, 1, 2, 3];
+  assert.equal(m.length % RIDER_CORNER, 0);
+  for (let i = 0; i < m.length; i += RIDER_CORNER) {
     assert.ok(Math.abs(Math.hypot(m[i + 3], m[i + 4], m[i + 5]) - 1) < 1e-3, 'normals of 1');
-    assert.ok(m[i + 6] < BONES_N && m[i + 7] < PAINTS.length);
+    assert.ok(m[i + 6] < BONES_N && m[i + 7] < PAINTS.length && Number.isInteger(m[i + 8]) && m[i + 8] < KIT.length);
+    const key = `${BIKE.includes(m[i + 6]) ? 'bike' : 'rider'} ${PAINTS[m[i + 7]]}`;
+    made.set(key, new Set([...(made.get(key) || []), names[m[i + 8]]]));
   }
+  const of = key => [...made.get(key)].sort().join(' ');
+  assert.equal(of('rider #e0b394'), 'skin');
+  assert.equal(of('bike #1f262b'), 'tyre');
+  assert.equal(of('bike null'), 'frame', 'the frame in the rider\'s colour');
+  assert.equal(of('rider null'), 'fabric shell', 'the jersey, and a stripe on the helmet');
+  assert.equal(of('rider #f4f4f2'), 'fabric shell', 'a band, the socks, and the helmet and the shoes');
+  if (woman) assert.equal(of('rider #5b3d28'), 'hair');
   const high = (a, stand) => Math.max(...stands(pose(a, 3, stand, woman), woman).map(p => p[2]));
   for (let a = 0; a < 6.3; a += 0.7) for (const stand of [0, 1]) {
     const bones = pose(a, a * 5, stand, woman), all = stands(bones, woman);

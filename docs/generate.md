@@ -53,9 +53,11 @@ picture at once, so that is done in tiles that overlap and are blended.
 
 ## The materials (`generate/textures.py`)
 
-One for each of `MATERIALS` in `engine/scenery.js`, from the words `WORDS`
-has for it: a photo straight from above in its own colours, wrapped both
-ways. Its large light and dark patches are evened out, its hues left as
+One for each of `MATERIALS` in `engine/scenery.js` (the ground and the
+roads), `KIT` in `view/rider3d.js` (what the riders and their bikes are made
+of) and `SURFACES` in `view/signs3d.js` (the signs' faces and posts), from
+the words `WORDS` has for it: a photo straight from above in its own
+colours, wrapped both ways, kept smaller for what is seen small (`LISTS`). Its large light and dark patches are evened out, its hues left as
 they are, so that laid side by side it shows no pattern. Each takes some
 ten seconds.
 

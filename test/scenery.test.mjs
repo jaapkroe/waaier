@@ -7,6 +7,8 @@ import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, REGIONS } from '../web/js/engine/looks.js';
 import { ROADS } from './roads.mjs';
+import { KIT, kitPicture } from '../web/js/view/rider3d.js';
+import { SURFACES, surfacePicture } from '../web/js/view/signs3d.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const M = 111195.08;
@@ -418,14 +420,21 @@ test('the towers of the Golden Gate stand as the map has their parts, 225 m up i
   assert.equal(s.stats.parts.deck, 6, 'the deck at each tower: a slab between the legs and one round each leg');
 });
 
-test('the signs of a climb stand on its verge, not on the wall beyond it', need('alpe'), () => {
+// Each faces a stretch of the road before it, 15 to 80 m off, from which
+// the riders see it on their way up.
+test('the signs of a climb stand on its verge, not on the wall beyond it, facing the riders', need('alpe'), () => {
   for (const id of ['alpe', 'ballon']) {
     const w = id === 'alpe' ? alpe : load(id), s = id === 'alpe' ? alpeBuilt() : S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0);
     const line = [];
     for (let d = 0; d < w.route.total; d += 1) line.push(place(d));
     for (const g of s.signs.filter(g => g.kind === 'bend' || g.kind === 'km')) {
-      const off = Math.min(...line.map(p => Math.hypot(p.x - g.x, p.y - g.y)));
+      const far = line.map(p => Math.hypot(p.x - g.x, p.y - g.y)), off = Math.min(...far);
       assert.ok(off < 3.9, `${id}: a ${g.kind} sign ${off.toFixed(1)} m from the middle of the road`);
+      const faces = line.slice(0, far.indexOf(off)).some(p => {
+        const far = Math.hypot(p.x - g.x, p.y - g.y);
+        return far > 15 && far < 80 && -(Math.sin(g.dir) * (p.x - g.x) + Math.cos(g.dir) * (p.y - g.y)) / far > 0.9;
+      });
+      assert.ok(faces, `${id}: a ${g.kind} sign faces the riders`);
     }
   }
 });
@@ -824,8 +833,11 @@ test('every kind of land has its material, but water', () => {
   // Its tiles fit ORIGIN a whole number of times, so they stay where they lie when it moves.
   for (const m of S.MATERIALS) assert.ok(Math.abs(S.ORIGIN / m.size - Math.round(S.ORIGIN / m.size)) < 1e-9, `the size of ${m.name}`);
   assert.equal(S.materialPicture(S.MATERIALS[0]), 'textures/grass.webp');
+  // make textures makes the pictures of these, of the riders' kit and of the signs' surfaces, each of its own name, or none are here.
+  const made = [...S.MATERIALS.map(S.materialPicture), ...KIT.map(kitPicture), ...SURFACES.map(surfacePicture)].map(p => p.split('/').pop());
+  assert.equal(new Set(made).size, made.length, 'no name twice');
   if (!existsSync('web/textures')) return console.log('skip  the materials\' pictures: none here (make textures)');
-  assert.deepEqual(readdirSync('web/textures').sort(), S.MATERIALS.map(m => S.materialPicture(m).split('/').pop()).sort());
+  assert.deepEqual(readdirSync('web/textures').sort(), made.sort());
 });
 
 // A corner of the ground has the colour of its own material's land, not

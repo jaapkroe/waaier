@@ -13,15 +13,15 @@
 // The season, the time of day and the weather (engine/sky.js) are in the
 // colours too, and in a few numbers set once: the sky, the haze, how far
 // one sees, the colour of the light.
-import { country } from '../engine/looks.js';
 import { BACK, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   pathAt, placer, rays, room, sheetPicture, sight } from '../engine/scenery.js';
-import { LUMA, graded, lightOf, skyPicture } from '../engine/sky.js';
+import { LUMA, graded, lightOf, shade, skyPicture } from '../engine/sky.js';
 import { hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
-import { BONES_N, PAINTS, pose, riderModel } from './rider3d.js';
+import { BONES_N, KIT, PAINTS, RIDER_CORNER, kitPicture, pose, riderModel } from './rider3d.js';
 import { SHADED, Shadows } from './shadows.js';
+import { SURFACES, boardOf, surfacePicture } from './signs3d.js';
 import { CORNER, NEAR_AT, PLANT_AT, SHEET, TREE_IN, TREE_PART, model } from './trees3d.js';
 import { rain, tag } from './world.js';
 
@@ -153,11 +153,28 @@ const FLAT_FS = `#version 300 es
 precision mediump float;
 in vec3 vCol;
 in float vFog;
+in highp vec3 vOn;
+in vec3 vOnN;
+flat in int vKit;
+uniform mediump sampler2DArray uKit;
+uniform float uKits;
 uniform vec3 uHaze;
 out vec4 o;
 ${SHADED}
 ${GRADED}
-void main() { o = vec4(mix(graded(shaded(vCol)), uHaze, vFog), 1.0); }`;
+const float KIT_SIZE[${KIT.length}] = float[](${KIT.map(k => k.size.toFixed(3))});
+// How much lighter or darker the picture of what a rider's part is made of
+// is here than all over: laid on along each of the part's own three axes,
+// the more the more it faces that way.
+float worn() {
+  vec3 w = pow(abs(normalize(vOnN)), vec3(4.0));
+  w /= w.x + w.y + w.z;
+  highp vec3 p = vOn / KIT_SIZE[vKit];
+  float k = float(vKit);
+  vec3 c = w.x * texture(uKit, vec3(p.yz, k)).rgb + w.y * texture(uKit, vec3(p.xz, k)).rgb + w.z * texture(uKit, vec3(p.xy, k)).rgb;
+  return dot(c, vec3(${LUMA})) / max(dot(textureLod(uKit, vec3(0.5, 0.5, k), 12.0).rgb, vec3(${LUMA})), 0.02);
+}
+void main() { o = vec4(mix(graded(shaded(uKits > 0.5 ? vCol * worn() : vCol)), uHaze, vFog), 1.0); }`;
 
 // The sky's picture the way d looks, at mip level lod, lifted (after
 // GRADED); uSpan: how high it reaches (docs/world3d.md, "The sky").
@@ -330,7 +347,7 @@ void main() { if ((uBare > 0.5 && abs(vLeaf.z) < 0.5) || (vLeaf.z > 0.5 && textu
 const RIDER_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aN;
-layout(location = 2) in vec2 aOf; // the bone and the paint
+layout(location = 2) in vec3 aOf; // the bone, the paint and the kit
 uniform mat4 uM;
 uniform vec3 uAt;
 uniform mat4 uBone[${BONES_N}];
@@ -340,9 +357,15 @@ uniform vec3 uTint;
 out vec3 vCol;
 out vec3 vP;
 out float vFog;
+out vec3 vOn; // where on its part, m, which way it faces there, and its kit (FLAT_FS's worn)
+out vec3 vOnN;
+flat out int vKit;
 ${LIT}
 ${BRIGHT}
 void main() {
+  vOn = aPos;
+  vOnN = aN;
+  vKit = int(aOf.z + 0.5);
   mat4 b = uBone[int(aOf.x + 0.5)];
   vec3 p = uAt + (b * vec4(aPos, 1.0)).xyz, n = normalize(mat3(b) * aN);
   gl_Position = uM * vec4(p, 1.0);
@@ -352,7 +375,7 @@ void main() {
 }`;
 
 // A dim patch on the road under a rider, under any sky; and a sign, a
-// picture on a board that faces the camera.
+// picture on a board that stands as it is turned (uSide), with its grey back.
 const BOARD_VS = `#version 300 es
 layout(location = 0) in vec2 aXY; // -0.5..0.5 across, 0..1 up
 uniform mat4 uM;
@@ -380,12 +403,14 @@ uniform sampler2D uPicture;
 uniform vec3 uHaze;
 uniform highp float uFog;
 uniform vec3 uTint;
+uniform vec2 uLit; // the light on its face, and on its back
 out vec4 o;
 ${GRADED}
 void main() {
   vec4 c = texture(uPicture, vec2(vXY.x + 0.5, 1.0 - vXY.y));
   if (c.a < 0.02) discard;
-  o = vec4(mix(graded(c.rgb / c.a * uTint), uHaze, 1.0 - exp(-vFar / uFog)), c.a);
+  vec3 seen = gl_FrontFacing ? c.rgb / c.a * uLit.x : vec3(0.6) * uLit.y;
+  o = vec4(mix(graded(seen * uTint), uHaze, 1.0 - exp(-vFar / uFog)), c.a);
 }`;
 
 // The sky: one triangle over the whole screen, behind all else, drawn last
@@ -552,9 +577,12 @@ export class World3D {
       if (this.skyMap) gl.deleteTexture(this.skyMap);
       if (this.photoMap) gl.deleteTexture(this.photoMap);
       if (this.sheetMap) gl.deleteTexture(this.sheetMap);
+      if (this.kitMap) gl.deleteTexture(this.kitMap);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     this.parts.clear();
+    for (const i of Object.values(this.surfaces || {})) i.close();
+    this.surfaces = null;
     this.c.remove();
     this.ready = false;
   }
@@ -626,11 +654,11 @@ export class World3D {
       sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, all * 4, at * 4); at += n; });
       return Object.assign(v, { n: data.length / all });
     };
-    this.riderVaos = [false, true].map(woman => vao(riderModel(woman), 3, 3, 2));
+    this.riderVaos = [false, true].map(woman => vao(riderModel(woman), 3, 3, RIDER_CORNER - 6));
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     // The pictures made beforehand, as they come (make views waits for them).
-    this.pictures = Promise.all([this.#sky(), this.#photos(), this.#sheets()]);
+    this.pictures = Promise.all([this.#sky(), this.#photos(), this.#sheets(), this.#kit(), this.#surfaces()]);
     // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy); of each plant its cards.
     const bare = new Set(m.bare);
     this.models = {};
@@ -706,6 +734,22 @@ export class World3D {
   // The materials' photos (docs/world3d.md, "Materials"), on unit 4.
   async #photos() {
     this.photoMap = await this.#layers(MATERIALS.map(materialPicture), 4);
+  }
+
+  // What the riders are made of (rider3d.js's KIT), on unit 5.
+  async #kit() {
+    this.kitMap = await this.#layers(KIT.map(kitPicture), 5);
+  }
+
+  // What the signs are made of (signs3d.js's SURFACES), for their pictures;
+  // those already drawn are drawn again with them.
+  async #surfaces() {
+    const got = await Promise.all(SURFACES.map(s => fetch(surfacePicture(s)).then(r => (r.ok ? r.blob() : null)).then(b => b && createImageBitmap(b))
+      .catch(() => null)));
+    if (this.gl.isContextLost()) return got.forEach(i => i?.close());
+    this.surfaces = Object.fromEntries(SURFACES.map((s, i) => [s.name, got[i]]).filter(([, i]) => i));
+    for (const p of this.parts.values()) for (const g of p.signs) if (g.map) { this.gl.deleteTexture(g.map); g.map = null; }
+    this.drawn = null;
   }
 
   // The pictures of the trees and the plants (SHEETS), on unit 2; without
@@ -829,7 +873,7 @@ export class World3D {
   // A sign's picture on the GPU, made when it first comes in sight.
   #picture(g) {
     const { gl } = this, K = 160; // pixels to a metre
-    const { w, h, draw } = (g.board = boardOf(g, this.land)), c = document.createElement('canvas'), ctx = c.getContext('2d');
+    const { w, h, draw } = (g.board = boardOf(g, this.land, this.surfaces)), c = document.createElement('canvas'), ctx = c.getContext('2d');
     c.width = w * K;
     c.height = h * K;
     ctx.setTransform(K, 0, 0, K, c.width / 2, c.height);
@@ -877,6 +921,10 @@ export class World3D {
         gl.uniform1f(u.uWet, L.wet);
         gl.uniform1f(u.uSpan, this.skyMap ? this.skySpan : 0);
         gl.uniform1f(u.uSun, Math.atan2(L.sun[0], L.sun[1]));
+      }
+      if (u.uKit) {
+        gl.uniform1i(u.uKit, 5);
+        gl.uniform1f(u.uKits, this.kitMap && !plain ? 1 : 0);
       }
       if (u.uLeaves) {
         gl.uniform1i(u.uLeaves, 2);
@@ -1032,14 +1080,18 @@ export class World3D {
     gl.uniform4fv(this.skyP.u.uGrade, L.grade);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
-    // The signs, each facing the camera; their edges over what is behind.
+    // The signs, each standing across the road towards the riders as they
+    // come, lit as it faces; their edges over what is behind.
     use(this.sign);
     over(true, true);
     gl.bindVertexArray(this.boardVao);
+    const light = shade(L);
     for (const g of parts.flatMap(p => p.signs)) {
       if (Math.abs(g.x - cam.x) > 400 || Math.abs(g.y - cam.y) > 400 || !view.project(g.x, g.y, g.z)) continue;
       if (!g.map) this.#picture(g); else gl.bindTexture(gl.TEXTURE_2D, g.map);
-      board(this.sign, [g.x, g.y, g.z * EX], [Math.cos(cam.yaw) * g.board.w, -Math.sin(cam.yaw) * g.board.w, 0], [0, 0, g.board.h]);
+      const ahead = [Math.sin(g.dir), Math.cos(g.dir)];
+      gl.uniform2f(this.sign.u.uLit, light(-ahead[0], -ahead[1], 0), light(ahead[0], ahead[1], 0));
+      board(this.sign, [g.x, g.y, g.z * EX], [ahead[1] * g.board.w, -ahead[0] * g.board.w, 0], [0, 0, g.board.h]);
     }
     // The twigs of the bare crowns, over all of it (TREE_FS).
     const bare = TREES.filter(kind => this.bare.has(kind));
@@ -1097,69 +1149,4 @@ function standing(bones, dir, up) {
     bones[i + 2] = z;
   }
   return bones;
-}
-
-// The signs along the road, each a picture on a board: how wide and high it
-// is, m, and what draws it, its foot in the middle at (0, 0), y down, m.
-const boardOf = (g, land) => (g.kind === 'bend' ? { w: 1.6, h: 3, draw: ctx => bendSign(ctx, g.n, g.ele) }
-  : g.kind === 'town' ? { w: 2.5, h: 2.7, draw: ctx => townSign(ctx, g.name, land) } : { w: 0.5, h: 1.05, draw: ctx => kmPost(ctx, g.left, g.grade) });
-
-// The sign at each hairpin of the Alpe: its number, counted down to the
-// top, and how high it is (as on the real ones).
-function bendSign(ctx, n, ele) {
-  ctx.fillStyle = '#d8d8d8';
-  ctx.fillRect(-0.05, -2.3, 0.1, 2.3);
-  ctx.fillStyle = '#1f4e8c';
-  ctx.beginPath();
-  ctx.roundRect(-0.75, -2.95, 1.5, 0.8, 0.07);
-  ctx.fill();
-  ctx.fillStyle = '#fff';
-  fit(ctx, `Virage ${n}`, 800, 0.33, 1.29, -2.58);
-  fit(ctx, `alt. ${ele} m`, 600, 0.19, 1.29, -2.31);
-}
-
-// The name of a town where the road comes in, as the country signs it
-// (looks.js's sign: its rim, its field, its letters).
-function townSign(ctx, name, land) {
-  const [rim, field, ink, upper] = country(land).sign;
-  const bw = Math.min(2.4, 0.5 + name.length * 0.13), bh = 0.75, top = -2.6;
-  ctx.fillStyle = '#9aa0a6';
-  for (const e of [-0.3, 0.3]) ctx.fillRect(e * bw - 0.03, top + bh, 0.06, 2.6 - bh);
-  ctx.fillStyle = rim;
-  ctx.beginPath();
-  ctx.roundRect(-bw / 2, top, bw, bh, 0.06);
-  ctx.fill();
-  ctx.fillStyle = field;
-  ctx.beginPath();
-  ctx.roundRect(-bw / 2 + 0.05, top + 0.05, bw - 0.1, bh - 0.1, 0.04);
-  ctx.fill();
-  ctx.fillStyle = ink;
-  fit(ctx, upper ? name.toUpperCase() : name, 800, 0.36, bw - 0.25, top + 0.5);
-}
-
-// A kilometre post: how far to the top, and how steep the next kilometre.
-function kmPost(ctx, left, grade) {
-  ctx.fillStyle = '#f4f2ec';
-  ctx.beginPath();
-  ctx.roundRect(-0.22, -1, 0.44, 1, 0.05);
-  ctx.fill();
-  ctx.fillStyle = '#f2c94c';
-  ctx.fillRect(-0.22, -1, 0.44, 0.22);
-  ctx.fillStyle = '#14303d';
-  fit(ctx, `${left} km`, 800, 0.2, 0.38, -0.55);
-  fit(ctx, `${grade.toFixed(1).replace('.', ',')}%`, 600, 0.13, 0.38, -0.32);
-}
-
-// A line of text in the middle, its foot at y, `size` high and no wider than
-// room (m): smaller where it has to be. Set at 100 times its size: a browser
-// has no letters of less than a pixel.
-function fit(ctx, text, weight, size, room, y) {
-  ctx.save();
-  ctx.translate(0, y);
-  ctx.font = `${weight} 100px Overpass, sans-serif`;
-  ctx.textAlign = 'center';
-  const k = Math.min(size / 100, room / ctx.measureText(text).width);
-  ctx.scale(k, k);
-  ctx.fillText(text, 0, 0);
-  ctx.restore();
 }

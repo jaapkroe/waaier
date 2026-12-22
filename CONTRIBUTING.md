@@ -27,7 +27,7 @@ Go (the version in `go.mod` or newer) and Node 22 or newer.
     make ui       # the browser checks
     make worlds   # the 3D worlds of our routes, not in git: some 15 minutes (routes/README.md)
     make skies    # their skies, not in git: with a GPU, some 10 minutes (docs/generate.md)
-    make textures # the pictures of what their ground and roads are of, the same way: some 5 minutes
+    make textures # the pictures of what their ground, roads, riders and signs are of, the same way: some 7 minutes
     make plants   # and of their trees and plants: some 3 minutes
     make views    # those worlds at fixed spots of every route, against the pictures approved before
 

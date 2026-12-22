@@ -2857,9 +2857,10 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   // ---------- the signs on a climb: its hairpins, and every kilometre ----------
   // On the verge, in front of a wall (it is drawn over the picture, so
   // behind one it would seem to stand on it): the board of a hairpin on the
-  // side where it is seen on the way up to it; a post on the side the
-  // riders keep to, or on the other where the land falls away on theirs
-  // (a wall stands there) and not on the other.
+  // side where it is seen on the way up to it, turned to where it is seen
+  // from; a post on the side the riders keep to, or on the other where the
+  // land falls away on theirs (a wall stands there) and not on the other.
+  // Each with dir: the way its face looks away from, as place's.
   const signs = [];
   const half = d => road[Math.min(road.length - 1, Math.round(d / ROAD_STEP))].q.w / 2;
   if (signsOf.has('bends')) {
@@ -2877,7 +2878,8 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         return hidden(G, c, p.x, p.y, z + 2) ? n : n + 1 - Math.abs(wrap(Math.atan2(p.x - c.x, p.y - c.y) - c.yaw)) / 2;
       }, 0);
       const inside = bd.turn > 0 ? 1 : -1, e = seen(-inside) > seen(inside) ? -inside : inside;
-      signs.push({ kind: 'bend', n: bends.length - i, ele: Math.round(z), ...at2(e), z });
+      const at = at2(e), from = camera(place, bd.d - 40);
+      signs.push({ kind: 'bend', n: bends.length - i, ele: Math.round(z), ...at, z, dir: Math.atan2(at.x - from.x, at.y - from.y) });
     });
   }
   if (signsOf.has('km')) {
@@ -2887,7 +2889,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       const falls = e => L.at(x + Math.cos(dir) * e * (wa + 4), y - Math.sin(dir) * e * (wa + 4)) < z - 1.2;
       const e = hill && falls(riding) && !falls(-riding) ? -riding : riding, w = wa + 0.25;
       signs.push({ kind: 'km', left: Math.round((route.total - d0) / 1000),
-        grade: ((q.z - z) / Math.max(1, Math.min(1000, route.total - d0))) * 100, x: x + Math.cos(dir) * e * w, y: y - Math.sin(dir) * e * w, z });
+        grade: ((q.z - z) / Math.max(1, Math.min(1000, route.total - d0))) * 100, x: x + Math.cos(dir) * e * w, y: y - Math.sin(dir) * e * w, z, dir });
     }
   }
 
@@ -2916,7 +2918,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         for (const t of towns) { const dd = Math.hypot(t[0] - at0.x, t[1] - at0.y); if (dd < bd) { bd = dd; best = t; } }
         if (best && !(best[2] === last && p.d - lastD < 2500)) {
           const w = riding * (at0.q.w / 2 + 1.2);
-          if (ours(p.d)) signs.push({ kind: 'town', name: best[2], x: at0.x + Math.cos(at0.dir) * w, y: at0.y - Math.sin(at0.dir) * w, z: at0.z });
+          if (ours(p.d)) signs.push({ kind: 'town', name: best[2], x: at0.x + Math.cos(at0.dir) * w, y: at0.y - Math.sin(at0.dir) * w, z: at0.z, dir: at0.dir });
           last = best[2]; lastD = p.d;
         }
         out = 0;

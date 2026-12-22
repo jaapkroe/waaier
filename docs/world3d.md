@@ -332,15 +332,27 @@ the grade, which is of the 3D world's colours. Night is not among the times.
 One WebGL2 canvas fills the screen, under the drawn world's 2D canvas, on
 which the names and the rain are drawn as on the drawn road.
 The camera aims at the part of the picture the riders' row, the numbers and
-the buttons leave free (`lens`). The signs stand on the verge, each a picture
-on a board that faces the camera.
+the buttons leave free (`lens`).
 
 **The riders** (`web/js/view/rider3d.js`) are a model of a person on a racing
 bike, 1.66 m to the helmet in the saddle, in each rider's colour: a man or a
 woman (of the company of a ride alone: `WOMEN` in `engine/company.js`). Its
 parts hang on bones that `pose` puts where the cranks are, as fast as the
 rider pedals; the wheels turn as far as the rider goes; who stands on the
-pedals leaves the saddle and the bike leans under them.
+pedals leaves the saddle and the bike leans under them. Each part is of what
+it is made (`KIT`: fabric, skin, hair, a hard shell for the helmet and the
+shoes, the frame's paint, a tyre's rubber): its picture
+([generated](generate.md)) is laid on it in the part's own frame, along its
+three axes the more the more it faces them, and gives its paint the cloth's
+or the skin's light and dark, the colour as it was (`worn` in `FLAT_FS`);
+until its pictures have come, and when frames are slow (`plain`), the paint
+alone.
+
+**The signs** (`web/js/view/signs3d.js`) stand on the verge, across the road
+towards the riders as they come: the bends of the Alpe, the kilometres of a
+climb and the names of the towns, each a picture on a board, drawn by the
+app, lit as it faces, with a grey back. Their faces are worn as a picture of
+old enamel or whitewash shows, their posts are of zinc (`SURFACES`).
 
 ### Trees and plants
 
