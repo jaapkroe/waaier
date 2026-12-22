@@ -309,24 +309,26 @@ have the colour of the ground they stand in, a little darker; ferns and
 reeds their own, changed as their land (`LAND_OF`) is now from summer.
 They are kept with the trees, each kind as a kind of tree.
 
-**Life along the road** (`web/js/engine/actors.js`). Who lives, stands and
-drives there, from the map, the route and a seed that comes of them, so
-every rider sees the same cow at the same place. The herds, the flocks that
-fly up and the tractors on the land are those of the drawn road
-(`web/js/engine/herds.js`), field by field, on ground that is not too steep
-for them; besides them storks, herons and geese in the meadows, hens by a
-farm, and birds that circle over the hills and the water. Cars stand along a
-village's streets, on the drives of its houses and, with a camper, where the
-verge of a hill road is wide and flat. People come to watch where a crowd is
-(`crowds`): near the top, on the steepest ramps and in the hairpins of the climbs everyone knows
-(`FAME`), where they also paint names and cheers on the road (`painted`), at
-the timed lines and most of all at the finish, with an arch and barriers;
-elsewhere hardly anyone. None stands on a road, in a house, a tree or, but
-those that swim, in water. A lower detail has fewer of the same ones (`life`
-in `DETAILS`). What moves has a way and a time: `driving` says where the cars
-are at a time of the ride's clock, on the roads near ours but never over it,
-and towards the riders on a road of ours wide enough, on their own side.
-`near` lists for the sound what is near the road.
+**Life along the road** (`web/js/engine/actors.js`, from `world/life.js`).
+Who lives, stands and drives there, from the map, the route and a seed that
+comes of them, so every rider sees the same cow at the same place. The
+herds, the flocks that fly up and the tractors on the land are those of the
+drawn road (`web/js/engine/herds.js`), field by field, on ground that is not
+too steep for them; besides them storks, herons and geese in the meadows,
+hens by a farm, and birds that circle over the hills and the water. Cars
+stand along a village's streets, on the drives of its houses and, with a
+camper, where the verge of a hill road is wide and flat. People come to
+watch where a crowd is (`crowds`): near the top, on the steepest ramps and
+in the hairpins of the climbs everyone knows (`FAME`), where they also paint
+names and cheers on the road (`painted`), at the timed lines and most of all
+at the finish, with an arch and barriers; elsewhere hardly anyone. None
+stands on a road, in a house, a tree or, but those that swim, in water. A
+lower detail has fewer of the same ones (`life` in `DETAILS`). What moves
+has a way and a time: `driving` says where the cars are at a time of the
+ride's clock, on the roads near ours but never over it, and towards the
+riders on a road of ours wide enough, on their own side; they move aside for
+a rider by the middle of the road, and are not there where one rides on
+theirs (`aside`). `near` lists for the sound what is near the road.
 
 **Materials.** Each corner of the ground and the roads has its material
 beside its colour (`MATERIALS`), for its picture ([below](#materials)): the
@@ -496,23 +498,24 @@ frames are slow (`plain`) none but the sky.
 
 ### Life along the road
 
-Who stands and drives there ([above](#building-it-webjsenginesceneryjs-in-a-worker))
-is drawn by `web/js/view/actors3d.js`: each kind a model made in code
+Who stands and drives there
+([above](#building-it-webjsenginesceneryjs-in-a-worker)) is drawn by
+`web/js/view/actors3d.js`: each kind a model made in code
 (`web/js/view/models3d.js`) at its real size, in full near by, plainer
 further on and a few faces far off (`REACH`), as many times as there are of
 it in one draw, each with its own colours (`COATS`, `looks`), as its seed
-has them. In the cold and the rain people are covered, and in the rain half of
-them stand under an umbrella. The shader (`view/shaders/actors.js`) moves them, each part about
-its joint: heads go down to the grass and up again, a cow walks on a little
-and turns round, tails, wings and wheels, arms that wave and clap, flags.
-Who stands still is looked for again only when the camera has gone some way;
-the cars, the flocks that fly up and the birds that circle are put in their
-place for each picture, by the ride's clock, which is the same for all. They
-are lit and throw shadows as the riders do, and have a dim patch under them,
-so they stand on the ground also where no shadow falls. While the riders
-stand still they go on, at fewer pictures a second (`ALIVE` in
-`world3d.js`); at the low detail, and while frames are slow (`plain`), there
-are fewer, plainer ones.
+has them. In the cold and the rain people are covered, and in the rain half
+of them stand under an umbrella. The shader (`view/shaders/actors.js`) moves
+them, each part about its joint: heads go down to the grass and up again, a
+cow walks on a little and turns round, tails, wings and wheels, arms that
+wave and clap, flags. Who stands still is looked for again only when the
+camera has gone some way; the cars, the flocks that fly up and the birds
+that circle are put in their place for each picture, by the ride's clock,
+which is the same for all. They are lit and throw shadows as the riders do,
+and have a dim patch under them, so they stand on the ground also where no
+shadow falls. While the riders stand still they go on, at fewer pictures a
+second (`ALIVE` in `world3d.js`); at the low detail, and while frames are
+slow (`plain`), there are fewer, plainer ones.
 
 What fans painted on the road (`web/js/view/letters3d.js`) lies on it as
 strips that follow it, all words in one picture made in the app, worn by the

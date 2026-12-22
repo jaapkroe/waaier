@@ -3,13 +3,13 @@
 // move are at a time. All from the map, the route and a seed that comes of
 // them, never from chance: every rider sees the same cow at the same place,
 // and the same car at the same time. The 3D world draws them
-// (view/actors3d.js), its build places them (scenery.js), and the sound has
+// (view/actors3d.js), its build places them (world/life.js), and the sound has
 // what is near (nearby). The herds are herds.js's, the same as on the drawn
 // road. No DOM.
 //
 // Each stands on the ground, never on a road, in a house or, unless it
 // swims, in water: `land` answers for that, an object of what a place knows
-// (scenery.js's build makes it, and says what each is).
+// (world/life.js makes it; each function here says what it asks of it).
 import { FIELD, KINDS, chance, flocks, herd, tractor } from './herds.js';
 import { segments } from './race.js';
 
