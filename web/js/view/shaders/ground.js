@@ -44,7 +44,8 @@ ${HAZE}
 ${CURVE}
 ${TINT}
 ${list('vec3', 'PLAIN', MATERIALS.map(m => `vec3(${m.plain.map(v => f3(v / 255))})`))}
-// 0 for a material that lies under what stands over it (MATERIALS), whose corner is its plain colour as light as the corner's, else 1.
+// 0 for a material that lies under what stands over it (MATERIALS), whose corner is its plain colour as light as the corner's, else 1; from
+// 200 to 500 m off that goes over into the corner's own: of a wood one sees the crowns there, not its floor.
 ${list('float', 'HUE', MATERIALS.map(m => (m.under ? '0.0' : '1.0')))}
 ${list('vec2', 'WET', WET)}
 void main() {
@@ -66,7 +67,7 @@ void main() {
   else { vOf = ivec4(of.xyz - 1, -1); vPart = vec3(equal(ivec3(0, 1, 2), ivec3(of.w))); vOwn = vec2(0.0); }
   vWet = vec3(WET[m], m == ${WATER_MAT} ? 1.0 : 0.0);
   vTo = m < 1 || m > ${N} ? vec4(0.0, 0.0, 0.0, 1.0)
-    : toward(mix(PLAIN[m - 1] * dot(aCol.rgb, LUMA) / max(dot(PLAIN[m - 1], LUMA), 0.02), aCol.rgb, HUE[m - 1]), PLAIN[m - 1]);
+    : toward(mix(PLAIN[m - 1] * dot(aCol.rgb, LUMA) / max(dot(PLAIN[m - 1], LUMA), 0.02), aCol.rgb, max(HUE[m - 1], smoothstep(200.0, 500.0, d))), PLAIN[m - 1]);
 }`;
 
 // A shadow on water, as a part of one on land: most of what water shows is

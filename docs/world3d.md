@@ -605,7 +605,8 @@ change it as they change the world's colour, its details as they are. Where two
 meet, the higher spots of each stand over the lower of the other: grass over
 gravel, not a blur of both. A wood's floor and a vineyard's soil (`under`) take
 only how light it is: their land's colour is that of the crowns and the vines
-over them, which turn in autumn while what lies under them does not.
+over them, which turn in autumn while what lies under them does not. Some
+hundred metres off, where one sees those and not the floor, it has their colour.
 
 So that no two metres are the same, each picture is laid twice, shifted by a
 noise fixed to the ground, the higher of the two where both are as near, and
