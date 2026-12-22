@@ -31,14 +31,14 @@ try {
   assert.equal(await a.page.getByText(/^Bel mee\?/).count(), 0, 'alone, not asked');
   const s = await rider(b, 'Sanne', { ftp: 190, kg: 62, color: 3, maxhr: 192 }, { path: code, width: 844, height: 390, set });
   // Bram's trainer comes on just as he is in, before he heard who else is:
-  // the room's state is held up for him until then, on his first connection.
+  // the room's state is held up for him until then, on his first connection alone, not in another tab's.
   const held = ctx => ctx.addInitScript(() => {
     const W = window.WebSocket;
     window.WebSocket = class extends W {
       constructor(...x) {
         super(...x);
-        let kept = sessionStorage.getItem('held') ? null : [];
-        sessionStorage.setItem('held', '1');
+        let kept = localStorage.getItem('held') ? null : [];
+        localStorage.setItem('held', '1');
         window.pass = () => { const list = kept; kept = null; for (const e of list || []) this.onmessage(e); };
         this.addEventListener('message', e => { if (kept && JSON.parse(e.data).t === 'room') { e.stopImmediatePropagation(); kept.push(e); } });
       }
