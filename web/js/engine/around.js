@@ -306,9 +306,9 @@ export class Land {
           for (const z of [0.55, 0.95]) band('fence', e * out, e * out, S.map(q => foot(q) + z), S.map(q => foot(q) + z + 0.05), S, 90);
           each(4, 0.1, ([q]) => upright('fence', q, e * out, 0.08, foot(q) - 0.1, foot(q) + 1.15, 90));
         }
-        if (Math.max(...drop) > 0.4) band('bank', e * edge, drop.map(s => e * (edge + s)), 0, drop.map(s => -s / 1.7 - 0.1));
+        if (Math.max(...drop) > 0.4) band('bank', e * edge, drop.map(s => e * (edge + s)), 0, drop.map(s => -s / 1.7 - 0.1), S, 220);
       }
-      band(wet === 2 ? 'deck' : 'verge', -edge, edge, 0.02);
+      band(wet === 2 ? 'deck' : 'verge', -edge, edge, 0.02, 0.02, S, wet === 2 ? Infinity : 170);
       const what = kind || (own.path ? 'path' : 'road');
       band(what, -half, half);
       this.#marks(band, each, S, own, kind);
@@ -317,7 +317,7 @@ export class Land {
         upright('band', q, e * edge, 0.07, posts[2] * 0.7, posts[2] * 0.85, 90); } });
       // A rail or a low wall over the drop.
       for (const [e, name, z0, z1] of rails) {
-        band(name, e * (edge - 0.1), e * (edge - 0.1), z0, z1);
+        band(name, e * (edge - 0.1), e * (edge - 0.1), z0, z1, S, 220);
         if (z0) each(name === 'rail' ? 4 : 3, 0.1, ([q]) => upright(name, q, e * (edge - 0.1), 0.05, 0, z0, 70));
       }
     }
@@ -339,7 +339,7 @@ export class Land {
     }
     if (!lines) return;
     const { mid, edge } = this.rules, middle = mid.double ? [-0.12, 0.12] : [0];
-    if (edge) for (const e of [-1, 1]) band('line edge', e * (half - 0.32), e * (half - 0.2), 0.06, 0.06, S, 200);
+    if (edge) for (const e of [-1, 1]) band('line edge', e * (half - 0.32), e * (half - 0.2), 0.06, 0.06, S, 130);
     if (mid.dash) each(mid.dash[1], mid.dash[0], T => { for (const e of middle) band('line mid', e - 0.06, e + 0.06, 0.06, 0.06, T, 140); });
     else for (const e of middle) band('line mid', e - 0.05, e + 0.05, 0.06, 0.06, S, 140);
   }

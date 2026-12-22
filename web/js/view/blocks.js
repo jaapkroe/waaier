@@ -61,6 +61,12 @@ export function tree(pen, kind, x, y, s, seed) {
     return rect(ctx, pen.bare(kind) ? C('#94897a') : dark, x - s * w, y - s * h, 2 * s * w, s * (h - (kind === 'bush' ? 0 : 0.2)));
   }
   if (pen.bare(kind)) return bareTree(pen, kind, x, y, s);
+  // Nearer, still small: its trunk and its crown.
+  if (s < 26 && !['bush', 'pine', 'fir'].includes(kind)) {
+    const [w, h] = { poplar: [0.14, 0.4], birch: [0.2, 0.36], willow: [0.36, 0.33] }[kind] || [0.36, 0.3];
+    rect(ctx, C(kind === 'birch' ? '#ece8dd' : TRUNK), x - s * 0.03, y - s * 0.4, Math.max(1, s * 0.06), s * 0.4);
+    return blobs(ctx, dark, x, y - s * (0.95 - h), s * w, s * h);
+  }
   if (kind === 'pine' || kind === 'fir') {
     rect(ctx, C(TRUNK), x - s * 0.025, y - s * 0.13, s * 0.05, s * 0.13);
     shape(ctx, dark, x - s * 0.24, y - s * 0.12, x, y - s * 0.7, x + s * 0.24, y - s * 0.12);
