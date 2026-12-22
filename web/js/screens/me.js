@@ -204,8 +204,6 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       tab === 'body' && [weight, ftp, level, map, h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr],
       tab === 'ride' && [follows, steep, gears, beeps],
       tab === 'view' && [bigs, view(true)],
-      (tab === 'ride' || tab === 'view') && h('p', { class: 'hint' }, T('Dit ook onderweg: met de knop rechtsboven, of tik op je eigen naam.',
-        'This on the way too: with the button top right, or tap your own name.')),
     ];
   });
   if (kit) d.addEventListener('close', sensors.watch(() => fill(kit, devices())));
