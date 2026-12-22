@@ -239,8 +239,12 @@ try {
   await until('two steps on', async () => (await step()) === 2);
   assert.ok(await yellow(), 'Back takes it back');
   await until('Back no longer yellow', async () => !(await yellow()), 10000);
+  // At the start of the step: no further into it than the time since the
+  // tap (by the clock, as the session's goes back with it), however late
+  // this check looks on a busy machine, where it was 6 s in or more before.
+  const tapped = Date.now();
   await stepBack.click();
-  await until('the start of the step', () => peek(s.page, '(app) => { const a = app.session.target().at; return a.i === 2 && a.step.s - a.left < 2; }'));
+  await until('the start of the step', () => peek(s.page, `(app) => { const a = app.session.target().at; return a.i === 2 && a.step.s - a.left < (Date.now() - ${tapped}) / 1000 + 2; }`));
   assert.equal(await s.page.locator('.coachbar .btn .icon + span').count(), 4, 'pause, back, next and stop, each with its name');
   await s.page.evaluate(async () => { const { sensors } = await import('/js/ble/sensors.js'); sensors.stopDemo(); });
   await until('it waits for the legs', () => peek(s.page, '(app) => !app.session.clock.run'));
