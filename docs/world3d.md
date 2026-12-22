@@ -176,7 +176,8 @@ a curve. The route's distance is carried over to it, so the camera and the
 riders ride the same line. A stretch ridden again is drawn once, at the
 height of the first time (`oneHeight` in `route.js`). Along it:
 
-- the asphalt as wide as its kind of road, verges, edge lines on the bigger
+- the asphalt as wide as its kind of road, verges (on a bridge of its deck's
+  concrete), edge lines on the bigger
   roads, and the line down the middle as the country paints it;
 - in the mountains, where the land falls away beside a road with edge
   lines, the country's low wall or guard rail;
@@ -277,7 +278,8 @@ cut out; a route that rides out and back as a whole is kept.
 
 **Trees.** As dense as the land has woods, of the region's kinds for each
 class of land and height, and the map's own trees; none on our road or any
-other, a cut beside it, or in a house. Each kind has its own shape, turned
+other, a cut beside it, or in a house, nor with its crown through a bridge's
+deck. Each kind has its own shape, turned
 and sized at random, with bushes under them. They are kept in groves.
 
 **Plants.** Near the verge of our road, what its land grows (`GROWS`, of

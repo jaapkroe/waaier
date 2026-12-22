@@ -1965,8 +1965,10 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     // Where another road leaves ours, a junction's mouth: no verge, bank,
     // edge line or rail on that side; where ours gives way, no lines.
     const open = e => mouth[e > 0 ? 1 : 0][keep[n]] || mouth[e > 0 ? 1 : 0][keep[n + 1]], lines = !bare[keep[n]] && !bare[keep[n + 1]];
-    if (!open(-1)) strip(m, -wa - 0.45, -wa, -wb - 0.45, -wb, verge, MAT.verge);
-    if (!open(1)) strip(m, wa, wa + 0.45, wb, wb + 0.45, verge, MAT.verge);
+    // Its verges: on a deck of the deck's concrete.
+    const decked = deck[keep[n]] && deck[keep[n + 1]], [vc, vm] = decked ? [DECK, 0] : [verge, MAT.verge];
+    if (!open(-1)) strip(m, -wa - 0.45, -wa, -wb - 0.45, -wb, vc, vm);
+    if (!open(1)) strip(m, wa, wa + 0.45, wb, wb + 0.45, vc, vm);
     strip(m, -wa, wa, -wb, wb, tone(B.q.colour), MAT[B.q.mat]);
     // The banks, where there is more than a hand of them to see.
     for (const e of [-1, 1]) {
@@ -2581,10 +2583,10 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   const offRoad = pad => (x, y) => { const h2 = nearRoad(x, y, 12); return h2.n < 0 || h2.d > road[h2.n].q.w / 2 + pad; };
   // Whether (x, y) lies pad m or more off the map's other roads: their
   // bands and the kerbs of their junctions, filed in squares of BIN m.
-  const BIN = 32, filed = new Map();
-  const file = (box, s) => {
+  const BIN = 32, filed = new Map(), decks = new Map();
+  const file = (box, s, at = filed) => {
     for (let i = Math.floor(box[0] / BIN); i <= Math.floor(box[2] / BIN); i++) for (let j = Math.floor(box[1] / BIN); j <= Math.floor(box[3] / BIN); j++) {
-      (filed.get(i * 65536 + j) || filed.set(i * 65536 + j, []).get(i * 65536 + j)).push(s);
+      (at.get(i * 65536 + j) || at.set(i * 65536 + j, []).get(i * 65536 + j)).push(s);
     }
   };
   for (const w of ways) if (!w.gone) for (let i = 1; i < w.pts.length; i++) file(boxOf(w.pts.slice(i - 1, i + 1), w.r.hw), [w.pts[i - 1], w.pts[i], w.r.hw]);
@@ -2592,9 +2594,14 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     file(k.box, k);
     k.ring.forEach((p, i) => file(boxOf([p, k.ring[(i + 1) % k.ring.length]], 0), [p, k.ring[(i + 1) % k.ring.length], 0]));
   }
-  const offWays = pad => (x, y) => {
+  // The map's bridges, the same way: nothing grows through their decks.
+  for (const r of sides) if (r.bridge === 1) for (const { i, j } of r.runs) for (let t = i + 1; t <= j; t++) {
+    const seg = [[r.P[t - 1].x, r.P[t - 1].y], [r.P[t].x, r.P[t].y]];
+    file(boxOf(seg, r.hw), [...seg, r.hw], decks);
+  }
+  const offWays = (pad, at = filed) => (x, y) => {
     for (let i = Math.floor((x - pad) / BIN); i <= Math.floor((x + pad) / BIN); i++) for (let j = Math.floor((y - pad) / BIN); j <= Math.floor((y + pad) / BIN); j++) {
-      for (const s of filed.get(i * 65536 + j) || []) {
+      for (const s of at.get(i * 65536 + j) || []) {
         if (s.shape ? x > s.box[0] && x < s.box[2] && y > s.box[1] && y < s.box[3] && covers([s.shape], x, y) : toLine(x, y, s[0], s[1]) < s[2] + pad) return false;
       }
     }
@@ -2787,11 +2794,13 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   const plant = (x, y, kind, size, seed) => {
     // Not on the road, nor so near it that the camera rides into one: a
     // fir's lowest boughs, a third of its height out, not over it either.
+    // Nor its crown through a bridge's deck, ours to its edge or the map's.
     if (!mine(x, y)) return;
-    const reach = kind === 'bush' ? 2.5 : kind === 'fir' ? Math.max(5, size * 0.36 + 1) : 5;
-    const hit = far2(x, y) < 25 ? nearRoad(x, y, 16) : null;
+    const reach = kind === 'bush' ? 2.5 : kind === 'fir' ? Math.max(5, size * 0.36 + 1) : 5, crown = Math.max(reach, size * 0.4);
+    const hit = far2(x, y) < 25 ? nearRoad(x, y, 24) : null;
     const dRoad = hit ? hit.d : far2(x, y);
-    if (hit && hit.n >= 0 && dRoad < road[hit.n].q.w / 2 + reach) return;
+    if (hit && hit.n >= 0 && dRoad < (deck[hit.n] ? Math.max(edgeOf(hit.n, -1), edgeOf(hit.n, 1)) + crown : road[hit.n].q.w / 2 + reach)) return;
+    if (!offWays(crown, decks)(x, y)) return;
     // Not on the steep cut beside the road, nor in a house.
     if (dRoad < 30 && Math.abs(G.at(x + 3, y) - G.at(x - 3, y)) + Math.abs(G.at(x, y + 3) - G.at(x, y - 3)) > 5) return;
     if (dRoad < 500 && inHouse(x, y, kind === 'bush' ? 0.5 : 1.5)) return;
