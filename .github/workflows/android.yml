@@ -1,0 +1,157 @@
+# The Android app (docs/apps.md): the web app put in it, its tests, an apk,
+# and the probe (android/probe.mjs) on an emulator without a network. On a
+# change of the app or the web app, and by hand. What a push makes,
+# waaier-test.apk, has no server's address in it and rides alone: anyone on
+# GitHub can download it. A run by hand with "release", or a tag android-v*,
+# also makes the apk for riders, with the address (the secret
+# APP_SERVER_WAAIER) and the owner's key, and publishes it as a release.
+# Errors become annotations of the run. One run of a branch at a time; the
+# newest waits for it.
+name: android
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish the apk for riders, with the server's address in it, which anyone can then read
+        type: boolean
+        default: false
+  push:
+    branches: ['**']
+    tags: ['android-v*']
+    paths:
+      - 'android/**'
+      - 'app/**'
+      - 'web/**'
+      - '.github/workflows/android.yml'
+      - '.github/workflows/worlds.yml'
+permissions:
+  contents: read
+concurrency: android-${{ github.ref }}
+jobs:
+  worlds:
+    uses: ./.github/workflows/worlds.yml
+
+  test:
+    needs: worlds
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      APP_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: actions/cache/restore@v6
+        with:
+          path: web/worlds
+          key: ${{ needs.worlds.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Web app
+        run: node app/bundle.mjs --worlds build/android
+      - name: Key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          [ -n "$KEYSTORE" ] || { echo "::notice::no secret ANDROID_KEYSTORE: signed with a key of this run alone"; exit 0; }
+          printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/waaier.keystore"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/waaier.keystore" >> "$GITHUB_ENV"
+      - name: Build
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -o pipefail
+          gradle --version | grep Gradle
+          gradle -p android --no-daemon test lintRelease assembleRelease 2>&1 | tee build.log | tail -60 || {
+            grep -E '^e: |error:|FAILED|What went wrong' -A3 build.log | head -30 | sed 's/^/::error::/'; exit 1; }
+          cp android/app/build/outputs/apk/release/app-release.apk waaier-test.apk
+          ls -l waaier-test.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs waaier-test.apk | head -3
+          "$tools/aapt2" dump badging waaier-test.apk | head -3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: waaier-test
+          path: waaier-test.apk
+          retention-days: 14
+      - name: Emulator's speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Probe on an emulator
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: node android/probe.mjs waaier-test.apk shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-probe
+          path: |
+            shots
+            android/app/build/reports
+          retention-days: 7
+
+  release:
+    if: inputs.release || startsWith(github.ref, 'refs/tags/android-v')
+    needs: [worlds, test]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      APP_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache/restore@v6
+        with:
+          path: web/worlds
+          key: ${{ needs.worlds.outputs.key }}
+          fail-on-cache-miss: true
+      # A rider's phone takes a new version only when it is signed with the same key.
+      - name: Build
+        env:
+          APP_SERVER_WAAIER: ${{ secrets.APP_SERVER_WAAIER }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          for s in APP_SERVER_WAAIER:APP_SERVER_WAAIER ANDROID_KEYSTORE:KEYSTORE ANDROID_KEYSTORE_PASSWORD:ANDROID_KEYSTORE_PASSWORD; do
+            [ -n "$(printenv "${s#*:}")" ] || { echo "::error::the repository has no secret ${s%%:*}"; exit 1; }
+          done
+          version=$(cat app/version.txt)
+          case "$GITHUB_REF" in refs/tags/*) [ "$GITHUB_REF_NAME" = "android-v$version" ] || { echo "::error::the tag is not android-v$version, the version in app/version.txt"; exit 1; };; esac
+          printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/waaier.keystore"
+          node app/bundle.mjs --worlds --follow build/android
+          set -o pipefail
+          ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/waaier.keystore" gradle -p android --no-daemon assembleRelease 2>&1 | tee build.log | tail -20 || {
+            grep -E '^e: |error:|FAILED|What went wrong' -A3 build.log | head -30 | sed 's/^/::error::/'; exit 1; }
+          cp android/app/build/outputs/apk/release/app-release.apk "waaier-$version.apk"
+          sha256sum "waaier-$version.apk" | tee "waaier-$version.apk.sha256"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat app/version.txt)
+          gh release create "android-v$version" "waaier-$version.apk" "waaier-$version.apk.sha256" --target "$GITHUB_SHA" \
+            --title "Waaier $version for Android" --notes "Android 12 or newer. Download waaier-$version.apk on your phone or tablet and open it; a new version goes over the old one, and your rides stay."
+          echo "::notice::published: android-v$version"

@@ -23,7 +23,7 @@
   try {
     await until('the home screen', () => document.querySelector('.home .trainer'));
     found.home = Math.round(performance.now()); // ms from the page's start
-    found.bluetooth = await navigator.bluetooth.getAvailability();
+    found.bluetooth = await navigator.bluetooth.getAvailability().catch(e => e.message); // an emulator may have none
     found.has = [navigator.bluetooth.requestDevice, navigator.share, navigator.wakeLock.request, navigator.mediaDevices?.getUserMedia, crypto.subtle?.digest].map(f => typeof f).join();
     if (found.has !== Array(5).fill('function').join()) throw new Error('something is missing');
     const [{ app }, { me, saveMe, store, rides }, { net }, { profile }] = await Promise.all(['main', 'store', 'net', 'session'].map(f => import(`/js/${f}.js`)));

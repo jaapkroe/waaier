@@ -22,6 +22,9 @@ THE ROADS AS ONE SURFACE
 Clipper2 (vendor/clipper2.js), Boost Software License 1.0; earcut (vendor/earcut.js), ISC License.
 Their licences are at the top of those files.
 
+THE ANDROID APP
+AndroidX and Kotlin, Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
 THE SERVER
 Go, BSD 3-Clause License: https://go.dev/LICENSE
 coder/websocket (https://github.com/coder/websocket):

@@ -1,0 +1,96 @@
+// The Android app's probe on an emulator (docs/apps.md): the apk goes on the
+// one adb sees, the network goes off, and app/probe.js rides in the page:
+// it comes up, the shell answers it, and the demo trainer rides alone in a 3D
+// world the app built. Then back: a sheet closes, at home the app goes away.
+// The page is read over adb, as Chrome's inspector does, which an app
+// without a server lets a computer do (MainActivity.kt).
+//
+//   node android/probe.mjs <apk> [folder for screenshots]
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const [apk, out = '.'] = process.argv.slice(2), APP = 'nl.yannie.waaier', PORT = 9222;
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 180000 }).trim();
+const quiet = (...a) => { try { return adb(...a); } catch { return ''; } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(what, fn, ms = 60000) {
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(500)) { const v = await fn(); if (v) return v; }
+  throw new Error('never: ' + what);
+}
+const picture = name => { try { writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26, timeout: 30000 })); } catch (e) { console.log(`no picture ${name}: ${e.message}`); } };
+const inFront = () => /mCurrentFocus.*nl\.yannie\.waaier/.test(quiet('shell', 'dumpsys', 'window'));
+
+// The page of the app, over the inspector's socket.
+async function open() {
+  const pid = await until('the app', () => quiet('shell', 'pidof', APP));
+  await until('its inspector', () => quiet('shell', 'cat', '/proc/net/unix').includes(`webview_devtools_remote_${pid}`));
+  adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${pid}`);
+  const at = await until('its page', async () => {
+    const list = await fetch(`http://localhost:${PORT}/json`).then(r => r.json()).catch(() => []);
+    return list.find(p => p.type === 'page' && p.url.startsWith('https://appassets.androidplatform.net/'));
+  });
+  const ws = new WebSocket(at.webSocketDebuggerUrl), waiting = new Map();
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('no inspector')); });
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    waiting.get(m.id)?.(m);
+    waiting.delete(m.id);
+    if (m.method === 'Runtime.exceptionThrown') console.log('page: ' + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text));
+  };
+  let n = 0;
+  const ask = (method, params = {}) => new Promise(ok => { waiting.set(++n, ok); ws.send(JSON.stringify({ id: n, method, params })); });
+  await ask('Runtime.enable');
+  return {
+    async run(expression) {
+      const { result, error } = await ask('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (error || result.exceptionDetails) throw new Error(error?.message || result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+      return result.result.value;
+    },
+    close: () => ws.close(),
+  };
+}
+
+mkdirSync(out, { recursive: true });
+try {
+  adb('install', '-r', apk);
+  // No network at all: riding alone needs none.
+  adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable');
+  adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', '1800000');
+  console.log(adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`));
+  await sleep(1500);
+  picture('start');
+  const page = await open();
+  console.log(await page.run('navigator.userAgent'));
+  await until('the home screen', () => page.run("!!document.querySelector('.home .trainer')"));
+  picture('home');
+
+  // Back closes a sheet, and at home puts the app away as it is.
+  await page.run("document.querySelector('.home .trainer').click()");
+  await until('a sheet', () => page.run("!!document.querySelector('dialog[open]')"));
+  adb('shell', 'input', 'keyevent', 'BACK');
+  await until('back closing the sheet', () => page.run("!document.querySelector('dialog[open]')"), 10000);
+  if (!inFront()) throw new Error('back left the app with a sheet open');
+  adb('shell', 'input', 'keyevent', 'BACK');
+  await until('back leaving the app', () => !inFront(), 10000);
+  adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`);
+  await until('the app again', inFront, 20000);
+  if (!await page.run("!!document.querySelector('.home .trainer')")) throw new Error('the page started again');
+
+  // The ride.
+  await page.run(readFileSync(fileURLToPath(new URL('../app/probe.js', import.meta.url)), 'utf8') + '\n;0');
+  const said = await until('a word of the probe', () => page.run("document.getElementById('probe')?.textContent || ''"), 480000);
+  picture('ride');
+  if (!said.startsWith('probe: ok')) throw new Error(said);
+  const bars = /type=statusBars[^\n]*?visible=(true|false)/.exec(quiet('shell', 'dumpsys', 'window', 'displays') + quiet('shell', 'dumpsys', 'window'))?.[1];
+  const awake = /KEEP_SCREEN_ON/.test(quiet('shell', 'dumpsys', 'window', 'windows'));
+  console.log(`status bar visible in the ride: ${bars}; screen kept on: ${awake}`);
+  if (!awake) throw new Error('the screen may sleep in a ride');
+  page.close();
+  console.log(process.env.GITHUB_ACTIONS ? '::notice::' + said : said);
+} catch (e) {
+  picture('failed');
+  console.log(quiet('logcat', '-d', '-v', 'brief').split('\n').filter(l => /chromium|AndroidRuntime|waaier|cr_/i.test(l)).slice(-80).join('\n'));
+  console.log(`${process.env.GITHUB_ACTIONS ? '::error::' : ''}${e.message}`);
+  process.exitCode = 1;
+}

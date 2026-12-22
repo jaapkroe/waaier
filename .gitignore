@@ -16,3 +16,7 @@ web/textures/*.webp
 web/plants/*.webp
 # made by Python (generate/)
 __pycache__
+# the Android app, as Gradle builds it (make apk, the android workflow)
+android/.gradle
+android/.kotlin
+android/local.properties

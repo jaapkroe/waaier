@@ -64,6 +64,10 @@ app: ## the web app as the phone apps have it in them, in build/app/ (docs/apps.
 ios: app ## the iPhone app's Xcode project, on a Mac with XcodeGen
 	cd ios && APP_VERSION=$$(cat ../app/version.txt) APP_BUILD=$${APP_BUILD:-1} xcodegen
 
+apk: ## the Android app, for Android's SDK and Gradle: android/app/build/outputs/apk/release/ (docs/apps.md)
+	node app/bundle.mjs build/android
+	gradle -p android assembleRelease
+
 # --pull=newer: a Go fix published under the same tag reaches the next build.
 image: ## build localhost/waaier:current, with the worlds of make worlds
 	@ls web/worlds/*.bin >/dev/null 2>&1 || { echo 'web/worlds/ has no worlds: make worlds first'; exit 1; }
@@ -86,4 +90,4 @@ install: image unit ## build, install the unit and start it
 deploy: image unit ## build, renew the unit and restart
 	systemctl --user restart waaier
 
-.PHONY: help dev test ui worlds skies textures plants views vendor app ios image unit install deploy
+.PHONY: help dev test ui worlds skies textures plants views vendor app ios apk image unit install deploy

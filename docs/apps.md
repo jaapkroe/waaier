@@ -15,6 +15,7 @@ the like ask the server the app was made for.
 | `web/js/where.js` | where the server is, for the page |
 | `server/apps.go` | the server's side: which pages may ask it, and the oldest app it works with |
 | `ios/` | the iPhone and iPad app, in Swift |
+| `android/` | the Android app, in Kotlin |
 
 ## The web app in the app
 
@@ -25,7 +26,8 @@ page's CSP lets it ask that server and no other. What only a site needs (the
 service worker, the web app's manifest, Google's Street View) stays out.
 
 The page comes from an address of the app's own, `waaier://app/` on an
-iPhone, so its rides and settings are the app's. The server lets that
+iPhone and `https://appassets.androidplatform.net/`, which is on no network,
+on Android; so its rides and settings are the app's. The server lets that
 address in ([server.md](server.md), "The apps"). At the start, and each time
 the network is back, the page asks the server's `/api/config`; until it
 answers, all there is is what works without. A link it shares has the
@@ -57,10 +59,11 @@ base64. The shell answers only the app's own page, in its main frame.
   it is the browser's `NotFoundError`. A page that is left takes its
   connections with it.
 - **A ride** has the wake lock: the shell keeps the screen on, and hides the
-  status bar and the home indicator.
+  system's bars. An Android screen of 120 pictures a second draws 60 then.
 - **Heat**: how hot the phone says it is; from "hot" on, the 3D world is
   drawn at one pixel to a CSS pixel.
-- **Sharing**: the share sheet, a ride's FIT file under its own name.
+- **Sharing**: the share sheet, a ride's FIT file under its own name. What
+  the page saves goes to Downloads on Android.
 - **Other addresses** open in the phone's browser; Strava's sign-in stays in
   the app.
 
@@ -145,3 +148,57 @@ TestFlight comes first: the store takes one of its builds.
   must reach the server: one that turns away data centres may turn them away.
 - [ ] **Afterwards**: set `IOS_APP_URL` to the store's link: Safari on an
   iPhone then offers the App Store.
+
+## Android
+
+Chrome on Android connects a trainer as well, so nobody needs this app: it
+adds the whole screen, a start without a network, and the worlds on the
+device. It is for Android 12 and newer: before that, a search for a trainer
+asks where you are. `Site.kt` serves the page's files, `MainActivity.kt`
+holds the web view and answers the bridge, `Files.kt` shares and saves.
+
+`Bluetooth.kt` is Web Bluetooth's calls on Android's GATT, whose ways it
+takes from the page: a device is asked one thing at a time (`Queue.kt`),
+longer packets are agreed on before anything else, and a connection that
+fails at once, as often happens, is tried again. The phone turned, folded or
+split keeps the page, so a ride goes on. Back closes a sheet or goes a
+screen back; at home the app goes away. A new phone takes the rides over
+from the old one; Google's cloud does not get them.
+
+**By hand**, with Android's SDK and Gradle: `make apk`, with
+`APP_SERVER_WAAIER=https://...` for one with a server. For a server on that
+computer: `http://localhost:8111`, and `adb reverse tcp:8111 tcp:8111`.
+
+**On GitHub** the `android` workflow runs on every change of the app or of
+`web/`, and by hand. It tests the queue, makes the apk, and rides in it on an
+emulator without a network (`android/probe.mjs`: the start, back, the bridge,
+a ride alone in a 3D world). `waaier-test.apk` is among the run's artifacts;
+it has no server.
+
+### The apk for riders, once
+
+1. **The key.** Android takes a new version only from who made the one
+   before, by its key. Make it on your own computer and keep it, with its
+   password, where you will find it in ten years: who loses it can never
+   update the app, and riders lose their rides with the old one.
+
+       keytool -genkeypair -keystore waaier.keystore -alias waaier -keyalg RSA -keysize 4096 -validity 20000
+
+2. **The secrets** of the repository: `ANDROID_KEYSTORE`, what
+   `base64 -w0 waaier.keystore` prints, and `ANDROID_KEYSTORE_PASSWORD`; and
+   the server, `APP_SERVER_WAAIER`, which the iPhone app has too. Without the
+   key each run signs `waaier-test.apk` with one of its own: then a next one
+   does not go over it.
+3. **Google's verification.** Android is going to install only apps whose
+   maker has registered with Google, in some countries since September 2026
+   and elsewhere from 2027. Register `nl.yannie.waaier` with the key's
+   fingerprint (`keytool -list -v -keystore waaier.keystore`) at
+   [developer.android.com/developer-verification](https://developer.android.com/developer-verification).
+   The free account is for apps without a commercial aim and reaches 50
+   devices; for more, or for a subscription, there is the full one, with
+   identity papers.
+4. **A release**: raise `app/version.txt`, then *Actions*, *android*, *Run
+   workflow* with *release* ticked, or a tag `android-v<version>`. It puts
+   `waaier-<version>.apk` among the repository's releases. That apk is public,
+   and **who unpacks it reads the server's address in it**. Set
+   `ANDROID_APP_URL` on the server to the release, and the help links to it.

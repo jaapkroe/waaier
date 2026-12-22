@@ -188,7 +188,9 @@ with Bluetooth added, and riding alone in it needs no internet
 ([how](docs/apps.md)). A browser there shows the way to
 it step by step, from the server's `IOS_APP_URL`; a server without one says so.
 Getting it into the App Store takes the owner's Apple account: the
-checklist is in [docs/apps.md](docs/apps.md). Where a trainer cannot be
+checklist is in [docs/apps.md](docs/apps.md). On Android, Chrome is enough; there is an app
+too, over the whole screen and with riding alone without internet, where the
+server offers it (`ANDROID_APP_URL`). Where a trainer cannot be
 connected, the trainer sheet says why and what to do.
 
 Trainers that speak FTMS (most since about 2019) or Tacx's FE-C over
@@ -206,8 +208,9 @@ speaks FTMS too: only there does it make you feel the road
     make textures   # and its pictures of the ground, roads, riders, signs and houses, the same way
     make plants     # and of the trees and plants
 
-The iPhone app is built by the `ios` workflow on GitHub, which also sends it
-to TestFlight; on a Mac, `make ios` makes the Xcode project ([how](docs/apps.md)).
+The apps are built by the `ios` and `android` workflows on GitHub, which also
+send the one to TestFlight and publish the other's apk; by hand it takes
+`make ios` on a Mac, or `make apk` with Android's SDK ([how](docs/apps.md)).
 
 ## Host it yourself
 
