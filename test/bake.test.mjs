@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { png } from '../web/js/engine/png.js';
 import { fill } from '../web/js/engine/geom.js';
-import { bake, defaults, house, SIDE, withParts, worldBox } from '../web/js/engine/bake.js';
+import { bake, defaults, house, SIDE, stretches, withParts, worldBox } from '../web/js/engine/bake.js';
 import { piecesOf } from '../routes/bake.mjs';
 import { WORLDS } from '../routes/worlds.mjs';
 import * as S from '../web/js/engine/scenery.js';
@@ -34,6 +34,21 @@ test('a polygon is filled pixel for pixel as Pillow fills it', () => {
     for (const hole of holes) fill(m, w, h, hole, 0);
     assert.equal(Array.from({ length: h }, (_, j) => m.subarray(j * w, (j + 1) * w).join('')).join(' '), want);
   }
+});
+
+// A railway of some km with a bridge somewhere along it is on the ground but
+// for that bridge, which the app draws straight over what it crosses: the
+// mine railway of Arenberg is a deck only over the cobbles, not for 1.4 km.
+test('a road or railway is a bridge only where Overture says, and all in a tunnel not at all', () => {
+  const B = (...between) => ({ values: ['is_bridge'], between }), T = (...between) => ({ values: ['is_tunnel'], between });
+  assert.deepEqual(stretches(), [[0, 1, false]]);
+  assert.deepEqual(stretches(null), [[0, 1, false]], 'a railway Overture gives no flags');
+  assert.deepEqual(stretches([B(0.4, 0.42)]), [[0, 0.4, false], [0.4, 0.42, true], [0.42, 1, false]]);
+  assert.deepEqual(stretches([{ values: ['is_bridge'] }]), [[0, 1, true]]);
+  assert.deepEqual(stretches([{ values: ['is_tunnel'] }]), []);
+  assert.deepEqual(stretches([B(0.2, 0.3), T(0.7, 0.8)]), [[0, 0.2, false], [0.2, 0.3, true], [0.3, 1, false]], 'an underpass along it stays');
+  assert.deepEqual(stretches([B(0.2, 0.3), T(0.3, 1)]), [[0, 0.2, false], [0.2, 0.3, true]], 'a tunnel from a bridge on');
+  assert.deepEqual(stretches([B(0.1, 0.3), B(0.25, 0.5)]), [[0, 0.1, false], [0.1, 0.5, true], [0.5, 1, false]], 'overlapping, one bridge');
 });
 
 // The whole bake on a map with nothing on it and ground 12.5 m high: a

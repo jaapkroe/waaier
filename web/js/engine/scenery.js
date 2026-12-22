@@ -25,7 +25,7 @@ const FAR_BLOCK = 6400; // m: the far ground's blocks
 const VIEW_BLOCK = 25600; // m: the far view's
 const ROAD_STEP = 2.5;  // m between the road's cross-sections
 const MIN_PIECE = 20;  // m: a scrap of a side road left between cuts is not drawn
-const LINES = 150;     // m from ours: further, another road's lines are thinner than a pixel, and not drawn
+const LINES = 150;     // m from ours: further, another road's lines and a railway's rails are thinner than a pixel, and not drawn
 const JOIN = 8;        // m at most between a road on a bridge and its deck so far, at the map's widths: on the same deck
 const DECO = 320;     // m: the side of the small blocks of what is drawn only near
 // How far a thing on the map reaches from its point, m: kept that far off the road.
@@ -2639,35 +2639,70 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     }
   }
   // Railways: a bed of ballast, two rails, and masts for the wires in the
-  // Netherlands. Over a bridge straight from end to end, on a deck.
+  // Netherlands. Over a bridge on a deck on piers, at heights straight from
+  // end to end; one over our road 4 m clear of it, and the railway beside it
+  // up to that at 1 in 30, on a bank. No tree grows on one.
   const BALLAST = hex('#8f877b'), RAILC = hex('#5a5550'), DECKC = hex('#9a9890');
-  for (const [, pts, bridge] of world.rails || []) {
-    if (pts.length < 2) continue;
+  // The bridges first: where one ends raised for ours, the railway on rises to it.
+  const rails = (world.rails || []).filter(([, pts]) => pts.length > 1).sort((a, b) => !!b[2] - !!a[2]), lifted = new Map();
+  for (const [, pts, bridge] of rails) {
+    for (let i = 1; i < pts.length; i++) file(boxOf(pts.slice(i - 1, i + 1), 2.5), [pts[i - 1], pts[i], 2.5], decks);
     let runs;
     if (bridge) {
-      const a = pts[0], b = pts[pts.length - 1], za = G.at(...a), zb = G.at(...b),
-        L2 = pts.reduce((t, p, i) => t + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
-      let at0 = 0;
-      const run = pts.filter(([x, y]) => near.inside(x, y)).map(([x, y], i, arr) => {
-        if (i) at0 += Math.hypot(x - arr[i - 1][0], y - arr[i - 1][1]);
-        return [x, y, za + ((zb - za) * at0) / (L2 || 1) + 0.5, at0];
+      // Along the map's points, at heights straight from those of its ends;
+      // between them a point each 2 m, to find where it crosses ours.
+      const run = [];
+      for (let i = 0; i < pts.length; i++) {
+        const [x, y] = pts[i], last = run.at(-1), l = last ? Math.hypot(x - last[0], y - last[1]) : 0;
+        if (last && l < 0.1) continue;
+        const n = Math.ceil(l / 2);
+        for (let j = 1; j < n; j++) run.push([last[0] + ((x - last[0]) * j) / n, last[1] + ((y - last[1]) * j) / n, 0, last[3] + (l * j) / n, false]);
+        run.push([x, y, 0, last ? last[3] + l : 0, true]);
+      }
+      const k = run.length - 1, L2 = run[k][3], za = G.at(...pts[0]) + 0.5, zb = G.at(...pts.at(-1)) + 0.5;
+      if (L2 < 1) continue;
+      for (const p of run) p[2] = za + ((zb - za) * p[3]) / L2;
+      const need = run.map(([x, y]) => {
+        const h2 = near.inside(x, y) ? nearRoad(x, y, 15) : { n: -1 };
+        return h2.n >= 0 && h2.d < road[h2.n].q.w / 2 + 4 ? road[h2.n].z + 5.6 : -Infinity;
       });
-      if (!run.length || !mine(run[0][0], run[0][1])) continue;
-      // Over our road with 4 m under its deck, and up to that at 1 in 30.
-      const need = run.map(([x, y]) => { const h2 = nearRoad(x, y, 15); return h2.n >= 0 && h2.d < road[h2.n].q.w / 2 + 4 ? road[h2.n].z + 5.6 : -Infinity; });
-      for (let i = 1; i < run.length; i++) need[i] = Math.max(need[i], need[i - 1] - (run[i][3] - run[i - 1][3]) / 30);
-      for (let i = run.length - 2; i >= 0; i--) need[i] = Math.max(need[i], need[i + 1] - (run[i + 1][3] - run[i][3]) / 30);
-      runs = [run.map(([x, y, z], i) => [x, y, Math.max(z, need[i])])];
+      for (let i = 1; i <= k; i++) need[i] = Math.max(need[i], need[i - 1] - (run[i][3] - run[i - 1][3]) / 30);
+      for (let i = k - 1; i >= 0; i--) need[i] = Math.max(need[i], need[i + 1] - (run[i + 1][3] - run[i][3]) / 30);
+      const up = run.map(([x, y, z], i) => [x, y, Math.max(z, need[i])]);
+      if (up[0][2] > run[0][2]) lifted.set(spot(pts[0]), up[0][2]);
+      if (up[k][2] > run[k][2]) lifted.set(spot(pts.at(-1)), up[k][2]);
+      // The map's points, and those between where it rises for ours.
+      const kept = i => run[i][4] || [i - 1, i, i + 1].some(j => up[j]?.[2] > run[j]?.[2]);
+      runs = [up.filter(([x, y], i) => kept(i) && near.inside(x, y))];
+      if (runs[0].length < 2 || !mine(runs[0][0][0], runs[0][0][1])) continue;
       // With the roads: over ours it is a road over a road.
-      if (runs[0].length > 1) penAt(...runs[0][0].slice(0, 2), 'road').band(runs[0].map(([x, y, z]) => [x, y, z - 1.6]), 6, 1.6, DECKC);
-    } else runs = onGround(pts, 4, (x, y) => mine(x, y) && offRoad(-0.5)(x, y));
+      penAt(...runs[0][0].slice(0, 2), 'road').band(runs[0].map(([x, y, z]) => [x, y, z - 1.6]), 6, 1.6, DECKC);
+      // On piers where it stands 2 m or more over the ground: one just beside
+      // each road under it, ours or the map's, and 20 m apart between.
+      const clear = j => j < 0 || j > k || (offRoad(1.5)(up[j][0], up[j][1]) && offWays(0.5)(up[j][0], up[j][1]));
+      for (let i = 0, last = -Infinity; i <= k; i++) {
+        const [x, y, z] = up[i], g = G.at(x, y) - 0.5;
+        if (!near.inside(x, y) || !mine(x, y) || z - 1.6 - g < 2.5 || !clear(i)) continue;
+        if (run[i][3] - last < 20 && clear(i - 1) && clear(i + 1)) continue;
+        last = run[i][3];
+        const A = up[Math.max(0, i - 1)], B = up[Math.min(k, i + 1)];
+        penAt(x, y, 'road').box(x, y, g, 0.8, 5, z - 1.6 - g, Math.atan2(B[1] - A[1], B[0] - A[0]), DECKC);
+      }
+    } else {
+      const ends = [pts[0], pts.at(-1)].filter(p => lifted.has(spot(p))).map(p => [p, lifted.get(spot(p))]);
+      runs = onGround(pts, 4, (x, y) => mine(x, y) && offRoad(-0.5)(x, y))
+        .map(run => run.map(([x, y, z]) => [x, y, Math.max(z, ...ends.map(([p, top]) => top - Math.hypot(x - p[0], y - p[1]) / 30))]));
+      for (const run of runs) bank(run);
+    }
     for (const run of runs) {
       if (run.length < 2) continue;
       penAt(run[0][0], run[0][1], 'road').strip(run.map(([x, y, z]) => [x, y, z + 0.02]), 3.4, BALLAST);
+      // Its rails, as thin as a road's lines: as far off as those (LINES).
       const m = penAt(run[0][0], run[0][1], 'mark');
-      for (const e of [-0.72, 0.72]) {
-        const line = run.map((p, i) => {
-          const q = run[Math.min(run.length - 1, i + 1)], o = run[Math.max(0, i - 1)];
+      const parts = run.reduce((out, p) => (far2(p[0], p[1]) > LINES ? out.push([]) : out.at(-1).push(p), out), [[]]).filter(r => r.length > 1);
+      for (const part of parts) for (const e of [-0.72, 0.72]) {
+        const line = part.map((p, i) => {
+          const q = part[Math.min(part.length - 1, i + 1)], o = part[Math.max(0, i - 1)];
           const dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy) || 1;
           return [p[0] - (dy / l) * e, p[1] + (dx / l) * e, p[2] + 0.12];
         });
@@ -2685,6 +2720,24 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
           P2.box(x + nx * 2.6, y + ny * 2.6, z, 0.3, 0.3, 7, 0, hex('#8d959b'));
           P2.beam([x + nx * 2.6, y + ny * 2.6, z + 6.6], [x - nx * 0.4, y - ny * 0.4, z + 6.6], 0.06, hex('#8d959b'));
         }
+      }
+    }
+  }
+  // A railway's bank where it runs over the ground: from its ballast's edge
+  // down at 2 in 3 to a hand under the ground, in the land's colour.
+  function bank(run) {
+    for (let i = 0; i + 1 < run.length; i++) {
+      const A = run[i], B = run[i + 1], dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy);
+      const hA = A[2] - G.at(A[0], A[1]), hB = B[2] - G.at(B[0], B[1]);
+      if ((hA < 0.3 && hB < 0.3) || l < 0.1) continue;
+      const b = blockAt((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), m = meshOf(b, 'road');
+      for (const e of [-1, 1]) {
+        const rx = (dy / l) * e, ry = (-dx / l) * e, h = Math.max(hA, hB) + 0.3, k = Math.hypot(h, 1.5 * h), nx = (rx * h) / k, ny = (ry * h) / k, nz = (1.5 * h) / k;
+        const top = (P, o = 1.7) => [P[0] + rx * o, P[1] + ry * o, P[2]], foot = (P, hp) => top([P[0], P[1], P[2] - hp - 0.3], 1.7 + 1.5 * (hp + 0.3));
+        const pts = e > 0 ? [foot(A, hA), foot(B, hB), top(B), top(A)] : [foot(B, hB), foot(A, hA), top(A), top(B)];
+        const c = colour(pts[0][0], pts[0][1], pts[0][2], 2.5, nx, ny, nz, 0);
+        const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, c[0], c[1], c[2], c[3]); });
+        m.quad(v[0], v[1], v[2], v[3]);
       }
     }
   }

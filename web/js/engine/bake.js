@@ -485,43 +485,42 @@ function surfaceAt(rules, f) {
   return null;
 }
 
+// Of a road or railway with Overture's flags: its stretches, [a, b, bridge]
+// from 0 to 1 along it, cut where a bridge begins or ends; a bridge's marked
+// (it is not on the ground under it), one all in a tunnel left out.
+export function stretches(flags) {
+  const of = v => (flags || []).filter(f => (f.values ?? []).includes(v)).map(f => (f.between?.length ? f.between : [0, 1]));
+  const bridges = of('is_bridge'), tunnels = of('is_tunnel'), within = (spans, a, b) => spans.some(([s, e]) => s <= a + 1e-6 && e >= b - 1e-6);
+  const at = [...new Set([0, 1, ...bridges.flat()])].filter(t => t >= 0 && t <= 1).sort((a, b) => a - b), out = [];
+  for (let i = 0; i + 1 < at.length; i++) {
+    const a = at[i], b = at[i + 1], bridge = within(bridges, a, b), last = out.at(-1);
+    if (b - a < 1e-6 || within(tunnels, a, b)) continue;
+    if (last && last[1] === a && last[2] === bridge) last[1] = b;
+    else out.push([a, b, bridge]);
+  }
+  return out;
+}
+
 // The roads and railways in the box, and the route's own road at each of
 // its points (follow.js): [class, surface]. The roads the route rides
 // are among the roads too: the app builds each junction from all that meet
 // there (scenery.js).
 async function ways(rows, line, xs, ys) {
   const roads = [], rails = [], near = [];
-  const flagged = (f, v) => (f.values ?? []).includes(v);
   for await (const s of rows('segment')) {
     if ((s.subtype !== 'road' && s.subtype !== 'rail') || s.g.type !== 'LineString') continue;
-    const g = s.g.lines[0];
+    const g = s.g.lines[0], L = length(g);
+    // Its stretches as lines, those of a metre or more.
+    const parts = cuts => cuts.map(([a, b, bridge]) => [a * L === b * L ? [] : substring(g, a * L, b * L), bridge]).filter(([p]) => p.length >= 4 && length(p) >= 1);
     if (s.subtype === 'rail') {
-      const flags = s.rail_flags?.length ? s.rail_flags : s.road_flags ?? [];
-      if (s.class === 'subway' || flags.some(f => flagged(f, 'is_tunnel') && !f.between?.length)) continue;
-      rails.push([s.class || '', pts(g), ...(flags.some(f => flagged(f, 'is_bridge')) ? [1] : [])]);
+      if (s.class === 'subway') continue;
+      for (const [part, bridge] of parts(stretches(s.rail_flags?.length ? s.rail_flags : s.road_flags))) rails.push([s.class || '', pts(part), ...(bridge ? [1] : [])]);
       continue;
     }
-    const surf = s.road_surface?.length ? s.road_surface[0].value ?? null : null, L = length(g);
+    const surf = s.road_surface?.length ? s.road_surface[0].value ?? null : null;
     if (line.within(s.g, NEAR)) near.push({ line: g, foot: /footway|steps|pedestrian/.test(s.class), k: s.class, rules: s.road_surface, L });
-    // A bridge's stretch apart, marked: it is not on the ground under it; a tunnel's left out.
-    const flags = s.road_flags ?? [], span = f => (f.between?.length ? f.between : [0, 1]);
-    const spans = flags.filter(f => flagged(f, 'is_bridge')).map(span).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-    const tunnels = flags.filter(f => flagged(f, 'is_tunnel')).map(span);
-    const cuts = [];
-    let at = 0;
-    for (const [a, b] of spans) {
-      if (a > at) cuts.push([at, a, false]);
-      cuts.push([Math.max(a, at), b, true]);
-      at = Math.max(at, b);
-    }
-    if (at < 1) cuts.push([at, 1, false]);
     const walk = s.subclass === 'sidewalk';
-    for (const [a, b, bridge] of cuts) {
-      if (b - a < 1e-6 || tunnels.some(([ta, tb]) => ta <= a + 1e-6 && tb >= b - 1e-6) || a * L === b * L) continue;
-      const part = substring(g, a * L, b * L);
-      if (part.length < 4 || length(part) < 1) continue;
-      roads.push([s.class, surf, pts(part), ...(bridge ? [1] : walk ? [0] : []), ...(walk ? ['sidewalk'] : [])]);
-    }
+    for (const [part, bridge] of parts(stretches(s.road_flags))) roads.push([s.class, surf, pts(part), ...(bridge ? [1] : walk ? [0] : []), ...(walk ? ['sidewalk'] : [])]);
   }
   const own = follow(near, xs, ys).map(p => (p ? [near[p[0]].k, surfaceAt(near[p[0]].rules, p[1] / near[p[0]].L)] : [null, null]));
   return { roads, rails, own };
