@@ -1,0 +1,68 @@
+// The built world as the page and the GPU have it (scenery.js).
+import { PLANTS, TREES } from './land.js';
+import { KINDS, ROAD_STEP } from './levels.js';
+import { Packed } from './mesh.js';
+
+// All in a few arrays for the GPU.
+export function packWorld(W) {
+  const {
+    world, detail, t0, DET, ours, phase, style, now, riding, near, road, ground, blocks, bridges, partsOf, houses, treeCount, plantCount, signs, life,
+  } = W;
+  phase('pack');
+  // Kind by kind, and within a kind block by block, row by row: the blocks
+  // in sight next to each other in a row are then one draw.
+  const order = (a, b) => a.far - b.far || a.by - b.by || a.bx - b.bx;
+  const list = [...blocks.values()].filter(b => b.far < 2).sort(order);
+  const groves = [...blocks.values()].filter(b => b.far === 2).sort(order);
+  const decos = [...blocks.values()].filter(b => b.far === 3 && b.m.deco?.ni).sort(order);
+  const boxes = new Float32Array(list.length * 6), groveBoxes = new Float32Array(groves.length * 6), decoBoxes = new Float32Array(decos.length * 6);
+  list.forEach((b, n) => boxes.set(b.box, n * 6));
+  groves.forEach((b, n) => groveBoxes.set(b.box, n * 6));
+  decos.forEach((b, n) => decoBoxes.set(b.box, n * 6));
+  const nt = Object.fromEntries([...TREES, ...PLANTS].map(k => [k, 0]));
+  for (const b of groves) for (const k in b.trees) nt[k] += b.trees[k].n;
+  const all = new Packed([...list, ...decos].flatMap(b => Object.values(b.m)));
+  const trees = Object.fromEntries([...TREES, ...PLANTS].map(k => [k, new Float32Array(nt[k] * 8)]));
+  // Per kind: [block, first, count] after each other; count in indices, or in trees.
+  const runs = {};
+  for (const kind of [...KINDS, 'deco']) {
+    const r = [], from = kind === 'deco' ? decos : list;
+    for (let n = 0; n < from.length; n++) {
+      const m = from[n].m[kind];
+      if (!m || !m.ni) continue;
+      r.push(n, all.i, all.add(m));
+    }
+    runs[kind] = Int32Array.from(r);
+  }
+  for (const kind of [...TREES, ...PLANTS]) {
+    const r = [];
+    let t0 = 0;
+    for (let n = 0; n < groves.length; n++) {
+      const t = groves[n].trees[kind];
+      if (!t || !t.n) continue;
+      trees[kind].set(t.a.subarray(0, t.n * 8), t0 * 8);
+      r.push(n, t0, t.n);
+      t0 += t.n;
+    }
+    runs[kind] = Int32Array.from(r);
+  }
+  // How far from its middle a rider may ride at each sample: to 0.4 m from its
+  // edge; where it narrows, beforehand, 1 m every 10 m, and not at a jump.
+  const leeway = Float32Array.from(road, p => Math.max(0, p.q.w / 2 - 0.4)), R0 = leeway.length;
+  for (let k = 1; k < 2 * R0; k++) leeway[k % R0] = Math.min(leeway[k % R0], leeway[(k - 1) % R0] + ROAD_STEP / 10);
+  for (let k = 2 * R0 - 1; k > 0; k--) leeway[(k - 1) % R0] = Math.min(leeway[(k - 1) % R0], leeway[k % R0] + ROAD_STEP / 10);
+  // The width of the road in the middle of its widths (of a piece, of its own stretch).
+  const mid = list => { const w = (list.length ? list : road).map(p => p.q.w).sort((a, b) => a - b); return w[w.length >> 1]; };
+  return {
+    pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, decoFar: DET.deco, life,
+    ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
+    lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', bare: [...now.bare],
+    // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
+    lane: riding * Math.max(0, mid(road.filter(p => ours(p.d))) / 2 - 1.9), leeway,
+    stats: {
+      vertices: all.v, triangles: all.i / 3, trees: treeCount, plants: plantCount, blocks: list.length, groves: groves.length, decos: decos.length, houses,
+      parts: partsOf, bridges, detail,
+      ms: Date.now() - t0,
+    },
+  };
+}

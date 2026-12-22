@@ -22,7 +22,7 @@ It has three levels of detail (*Settings → View → Detail*):
 | Plants along the road | — | near | further |
 | Riders | coarse | fine where drawn large | fine where drawn large |
 
-How many and how far: `DETAILS` in `web/js/engine/scenery.js`, and for the
+How many and how far: `DETAILS` in `web/js/engine/world/levels.js`, and for the
 trees `TREES_AT` and the riders `FINE` in `web/js/view/world3d.js`, for their leaves and the
 plants `NEAR_AT` and `PLANT_AT` in `web/js/view/trees3d.js`. A world holds all its box
 has; the detail chooses how much of it is built, so a dense town gets the
@@ -170,6 +170,18 @@ view, all round, and a little lower under the pieces held with it (`build`'s
 `held`).
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
+
+`build` in `scenery.js` goes through the stages in turn; each is a function
+in `web/js/engine/world/`, in the file of what it makes: `heights`,
+`blocks`, `ground`, `road`, `bridges`, `ways` (the other roads), `houses`,
+`things`, `rails`, `trees`, `signs`, `life`, `pack`. They share one object,
+`W`, the world being made: a stage takes from it, in its first lines, what the
+stages before it left, and leaves on it, in its last, what those after it
+need. What they have in common is there too: the kinds of land, their
+materials and colours (`land`), sizes and limits (`levels`), the road classes
+(`classes`), the route's line (`line`), a long route's pieces (`pieces`), the
+meshes (`mesh`) and the camera (`camera`). All others take it from
+`scenery.js`, which passes it on.
 
 **The road.** The route's points are rounded and wobble, so its line is
 thinned and its corners rounded: straight stays straight, and a hairpin is

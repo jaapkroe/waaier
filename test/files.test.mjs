@@ -7,7 +7,7 @@ const web = new URL('../web/', import.meta.url);
 // Not the roads of the routes, nor the worlds: each is fetched when its
 // route is chosen, and kept from then on.
 test('the service worker keeps every file of the app', () => {
-  const list = JSON.parse(/const FILES = (\[.*?\]);/s.exec(readFileSync(new URL('sw.js', web), 'utf8'))[1].replaceAll("'", '"'));
+  const list = JSON.parse(/const FILES = (\[.*?\]);/s.exec(readFileSync(new URL('sw.js', web), 'utf8'))[1].replaceAll("'", '"').replace(/,\s*\]/, ']'));
   const files = readdirSync(web, { recursive: true }).filter(f => /\.(js|css|woff2|json|svg|webmanifest)$/.test(f) && !['sw.js', 'js/view/google.js'].includes(f)
     && !f.startsWith('roads/'));
   assert.deepEqual(list.sort(), ['/', ...files.map(f => '/' + f)].sort());

@@ -1,0 +1,39 @@
+// The blocks of the 3D world (scenery.js) and the pens that draw into them.
+import { Pen } from '../things.js';
+import { BLOCK, DECO, EX, TILE } from './levels.js';
+import { Mesh } from './mesh.js';
+
+// Where the triangles go.
+export function cutBlocks(W) {
+  const { near } = W;
+  // Blocks: what is left out, or drawn, at once. Each has a mesh per kind:
+  // road (and paths, and walls), mark (the lines on it), near (the ground
+  // round the road, and houses), far (the ground beyond).
+  const blocks = new Map();
+  const blockSize = BLOCK * TILE * near.cell;
+  const blockAt = (x, y, size = blockSize, far = 0) => {
+    const bx = Math.floor(x / size), by = Math.floor(y / size), key = `${far}:${size}:${bx},${by}`;
+    let b = blocks.get(key);
+    if (!b) blocks.set(key, (b = { far, bx, by, box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], m: {}, trees: {} }));
+    return b;
+  };
+  const meshOf = (b, kind) => b.m[kind] || (b.m[kind] = new Mesh());
+  const grow = (b, x, y, z) => {
+    const o = b.box;
+    o[0] = Math.min(o[0], x); o[1] = Math.min(o[1], y); o[2] = Math.min(o[2], z);
+    o[3] = Math.max(o[3], x); o[4] = Math.max(o[4], y); o[5] = Math.max(o[5], z);
+  };
+  // Pens for what stands about: 'near' in the blocks (seen from afar),
+  // 'deco' in small blocks drawn only near (windows, lamps, hedges), 'road'
+  // and 'mark' on the ground. foot: as Pen has it, until it is next asked for.
+  const pens = new Map();
+  const penAt = (x, y, kind, foot = null) => {
+    const b = kind === 'deco' ? blockAt(x, y, DECO, 3) : blockAt(x, y);
+    const key = `${b.far}:${b.bx},${b.by}:${kind}`;
+    let pen = pens.get(key);
+    if (!pen) pens.set(key, (pen = new Pen(meshOf(b, kind), (px, py, pz) => grow(b, px, py, pz), EX)));
+    pen.foot = foot;
+    return pen;
+  };
+  Object.assign(W, { blocks, blockAt, meshOf, grow, penAt });
+}

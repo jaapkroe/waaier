@@ -1,0 +1,264 @@
+// The camera of the 3D world: where it stands, what it sees, how sharp it draws.
+import { at } from '../route.js';
+import { EARTH, EX, ROAD_STEP } from './levels.js';
+import { smooth, wrap } from './maths.js';
+
+export const BACK = 7;   // m behind me, along the road
+export const UP = 2.4;   // m above the road
+export const EYE = 2;           // m
+export const LOOK = 20;  // m ahead, where it looks
+export const DOWN = 0.1; // rad below that: the near road stays in view
+export const NEAR = 1.5; // m: nothing nearer is drawn
+export const FAR = 160000; // m: nothing farther is drawn, past the far view's corners (bake.js's ROUND)
+
+// The camera for a rider at d, eye m right of the middle: on the road behind,
+// above it, and looking a little ahead and down; when climbing it looks up
+// with the road. It turns after the road softly (was: the camera dt s ago),
+// and into a bend no further than `room` rad past me, so I stay in sight.
+// back: m behind me, BACK unless the wide view (wideBack) wants more; the
+// further back, the higher (upFor), so it looks down over the group. With
+// riders behind me in it, it looks at the middle of us (the last, tailOf;
+// me; who rides WIDE.ahead m ahead of me), not ahead of me: in a hairpin
+// those behind ride round beside the camera, and past the end of a road
+// ridden back the point ahead lies under it. half: how wide and high the
+// picture is from its middle at the usual lens (half()): given, the lens
+// opens as far as it has to, to WIDE.least, so that we stay in it, I
+// above all.
+export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back = BACK, half = null) {
+  // At the start: on a loop, on the end of the lap, if that runs on into
+  // the start; else (a road, a lap that ends back down its stem) on the
+  // line back from the road's first metre. Just past the end of a road
+  // ridden back, those behind me ride on both sides of where the camera
+  // would stand: then it stands below us all, as far beyond the furthest
+  // from the end as WIDE.spare, on the way back, and looks back up at us
+  // (the wide view; the usual one is near enough). Just past the end that
+  // is where it stood; when it may stand behind me again, a cut.
+  const end = Math.floor(d / place.total) * place.total;
+  const turned = !place.loop && back > BACK && d - back >= 0 && d - back < end;
+  // Where the road turns back on itself the camera rides that half circle
+  // too, behind me: all as seen from my side of the road (on). It swings out
+  // to EYE m from the middle at the least, so I do not ride through it.
+  const turn = back <= BACK + 1 ? place.turn?.(d - back / 2, 25) ?? null : null, round = turn !== null;
+  const wide = round ? eye + (place.keep * Math.max(EYE, place.keep * eye) - eye) * smooth(25, 10, Math.abs(turn - d + back / 2)) : 0;
+  const on = round ? (x, off = eye) => place.ride(x, off) : place;
+  let c = turned ? place(end + Math.max(d - end, Math.abs(d - tailOf(back) - end)) + WIDE.spare) : d >= back ? on(d - back, wide) : null;
+  if (!c) {
+    const s = place(0), end = place.loop ? place(d - back + place.total) : null;
+    c = end && Math.abs(wrap(end.dir - s.dir)) < 1 ? end : { ...s, x: s.x - Math.sin(s.dir) * (back - d), y: s.y - Math.cos(s.dir) * (back - d) };
+  }
+  const t = on(d + LOOK), me = on(d);
+  const tail = tailOf(back), k = Math.min(1, tail / 10);
+  const last = k > 0 ? place(Math.max(0, d - tail)) : null;
+  // Who it frames: the last of us, me, and the one on my wheel ahead; and
+  // the road between the last and me, every 8 m: round a hairpin who rides
+  // in the bend lies outside the three.
+  const us = last ? [me, last, ...(WIDE.ahead ? [place(d + WIDE.ahead)] : [])] : [];
+  for (let x = d - tail + 8; last && x < d - 4; x += 8) us.push(place(x));
+  // Which way, and how far up, a point is from the camera (z m over the
+  // road there; the camera at.. m over its own).
+  const dirTo = p => Math.atan2(p.x - c.x, p.y - c.y);
+  const upAt = (p, at, z) => Math.atan2((p.z - c.z) * EX - at + z, Math.max(1, Math.hypot(p.x - c.x, p.y - c.y)));
+  // Higher the further back; but in a low picture (a phone on its side) no
+  // higher than lets us all in, from feet to heads, through the usual lens.
+  let high = upFor(back);
+  if (last && half) {
+    const fits = at => Math.max(...us.map(p => upAt(p, at, 2))) - Math.min(...us.map(p => upAt(p, at, 0))) <= 1.7 * Math.atan(half.h);
+    if (!fits(high)) {
+      let lo = UP, hi = high;
+      for (let i = 0; i < 12; i++) if (fits((lo + hi) / 2)) lo = (lo + hi) / 2; else hi = (lo + hi) / 2;
+      high = lo;
+    }
+    if (was?.ground !== undefined) high = was.z - was.ground + (high - (was.z - was.ground)) * Math.min(1, dt * 2);
+  }
+  const toMe = dirTo(me);
+  let want = toMe + Math.max(-room, Math.min(room, wrap(dirTo(t) - toMe)));
+  let up = Math.atan2((t.z - c.z) * EX - high + 1, Math.hypot(t.x - c.x, t.y - c.y)) - DOWN;
+  if (last) { // the middle of us, as the camera sees us
+    const aside = us.map(p => wrap(dirTo(p) - toMe));
+    want += wrap(toMe + (Math.min(...aside) + Math.max(...aside)) / 2 - want) * k;
+  }
+  // From one side of us to the other, at once: a cut, not a turn.
+  if (was && Math.hypot(was.x - c.x, was.y - c.y) > 20) was = null;
+  let yaw = was ? was.yaw + wrap(want - was.yaw) * Math.min(1, dt * (round ? 9 : 3)) : want;
+  // How far up a point is in the picture (z m over the road there): the
+  // lens is flat, so a point aside of where it looks lies as far from its
+  // middle as one straight ahead as far as it is ahead, not as far away.
+  const upTo = (p, z) => Math.atan2((p.z - c.z) * EX - high + z, Math.max(1, (p.x - c.x) * Math.sin(yaw) + (p.y - c.y) * Math.cos(yaw)));
+  // The middle of us, from the lowest feet to the highest head.
+  if (last) up += ((Math.min(...us.map(p => upTo(p, 0))) + Math.max(...us.map(p => upTo(p, 2)))) / 2 - up) * k;
+  const pitch = was ? was.pitch + (up - was.pitch) * Math.min(1, dt * 2) : up;
+  let zoom = 1;
+  if (last && half) {
+    // All of us in, with a rider's width and height to spare: no narrower
+    // a lens than lets the furthest aside in.
+    const width = p => 1 / Math.max(1, Math.hypot(p.x - c.x, p.y - c.y));
+    for (const p of us) {
+      const aside = Math.abs(wrap(dirTo(p) - yaw)) + width(p), high2 = Math.max(Math.abs(upTo(p, 0) - pitch), Math.abs(upTo(p, 2) - pitch));
+      zoom = Math.min(zoom, half.w / Math.tan(Math.min(1.4, aside)), (0.95 * half.h) / Math.tan(Math.min(1.4, high2)));
+    }
+    zoom = Math.max(WIDE.least, zoom);
+    if (was?.zoom) zoom = was.zoom + (zoom - was.zoom) * Math.min(1, dt * 2);
+    // Where even the widest is not enough (a hairpin): I stay in it.
+    const most = Math.atan(half.w / zoom) - width(me), off = wrap(toMe - yaw);
+    if (Math.abs(off) > most) yaw = toMe - Math.sign(off) * most;
+  }
+  const side = round ? 0 : eye;
+  return { x: c.x + Math.cos(c.dir) * side, y: c.y - Math.sin(c.dir) * side, ground: c.z, z: c.z + high, yaw: wrap(yaw), pitch, zoom };
+}
+
+// How wide and high a picture made for fr is from its middle, at the usual
+// lens: the tangents of its half angles (lens), for camera.
+export const half = fr => { const F = Math.max(fr.h * 0.95, fr.w * 0.5); return { w: fr.w / 2 / F, h: fr.h / 2 / F }; };
+
+// The wide view, on a tap: the camera back far enough to see the rest of my
+// group behind me (no gap over WIDE.group m) and the nearest group coming up
+// behind, its first within WIDE.reach m, with WIDE.spare m to spare: alone
+// that much, at most WIDE.max. others: their places. Who watches gives the
+// place followed.
+// It looks at the middle of the last of us, me and who rides WIDE.ahead m
+// ahead, through the usual lens, or one down to WIDE.least as long where it
+// must (a bend), and rises WIDE.rise m for each m further back.
+export const WIDE = { max: 90, reach: 80, group: 10, spare: 15, ahead: 5, least: 0.4, rise: 0.3 };
+export function wideBack(d, others) {
+  const back = others.filter(x => x < d).sort((a, b) => b - a);
+  // The last of the group from one at x on.
+  const end = x => { for (const y of back) if (y < x) { if (x - y > WIDE.group) break; x = y; } return x; };
+  const mine = end(d), next = back.find(x => x < mine);
+  return Math.min(WIDE.max, d - (next !== undefined && d - next <= WIDE.reach ? end(next) : mine) + WIDE.spare);
+}
+// How far behind me the last one in the wide view is, the camera back m.
+export const tailOf = back => Math.max(0, back - WIDE.spare);
+// How high the camera is, back m behind me: UP near, WIDE.rise of the extra further.
+export const upFor = back => UP + Math.max(0, back - BACK) * WIDE.rise;
+
+// How far from the middle of the road one can ride at d (leeway: both build's).
+export const leewayAt = ({ leeway }, route, d) => {
+  const u = Math.min(leeway.length - 1.001, at(route, d).x / ROAD_STEP), n = Math.floor(u);
+  return leeway[n] + (leeway[n + 1] - leeway[n]) * (u - n);
+};
+// Where a rider is at d, m right of the middle of the road: side from the
+// riders' path (lane), as bunch.js has it, but on the road, however narrow it is there.
+export function pathAt(path, route, d, side) {
+  const most = leewayAt(path, route, d);
+  return Math.min(most, Math.max(-most, side + path.lane));
+}
+// The room there for bunch.js, m right of the riders' path: from lo to hi, and the middle of the road.
+export function acrossAt(path, route, d) {
+  const most = leewayAt(path, route, d);
+  return { lo: -most - path.lane, hi: most - path.lane, mid: -path.lane };
+}
+
+// What the camera sees on a w × h screen (CSS px). m: the matrix for the
+// GPU, column by column, of a point relative to the camera with its height
+// already drawn EX higher about cam.ground and lowered by the earth's curve
+// (lift; the shaders do that); project:
+// the same for one point → [x, y, depth, px per m], or null behind the camera.
+// fr: the part of the screen the picture is made for ({x, y, w, h}), where
+// the numbers over it leave it free; the rest of the screen shows more of
+// the same around it.
+export function lens(cam, w, h, fr = { x: 0, y: 0, w, h }) {
+  const F = Math.max(fr.h * 0.95, fr.w * 0.5) * (cam.zoom || 1), mx = fr.x + fr.w / 2, my = fr.y + fr.h / 2;
+  const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
+  const ax = (2 * F) / w, ay = (2 * F) / h, A = (FAR + NEAR) / (FAR - NEAR), B = (-2 * FAR * NEAR) / (FAR - NEAR);
+  // right = cy·dx − sy·dy; up = −sy·sp·dx − cy·sp·dy + cp·dz; ahead = sy·cp·dx + cy·cp·dy + sp·dz
+  const m = new Float32Array([
+    ax * cy, -ay * sy * sp, A * sy * cp, sy * cp,
+    -ax * sy, -ay * cy * sp, A * cy * cp, cy * cp,
+    0, ay * cp, A * sp, sp,
+    0, 0, B, 0,
+  ]);
+  // Its middle off the screen's: x and y moved on by that much of the depth.
+  const kx = (2 * mx) / w - 1, ky = 1 - (2 * my) / h;
+  for (let c = 0; c < 16; c += 4) { m[c] += kx * m[c + 3]; m[c + 1] += ky * m[c + 3]; }
+  const lift = (z, dx = 0, dy = 0) => cam.ground + (z - cam.ground) * EX - cam.z - (dx * dx + dy * dy) / (2 * EARTH);
+  const project = (x, y, z) => {
+    const dx = x - cam.x, dy = y - cam.y, dz = lift(z, dx, dy);
+    const f0 = dx * sy + dy * cy, f = f0 * cp + dz * sp;
+    if (f < NEAR) return null;
+    return [mx + (F * (dx * cy - dy * sy)) / f, my - (F * (-f0 * sp + dz * cp)) / f, f, F / f];
+  };
+  return { m, F, project, lift, horizon: my + F * Math.tan(cam.pitch) };
+}
+
+// What turns a point of the screen, (x, y, 1) with x and y of −1..1, into
+// the way it looks (x east, y north, z up), from lens's m: a mat3 as WebGL
+// has them. m takes a way to the screen's x, y and w; this undoes that.
+export function rays(m) {
+  const [x, y, w] = [0, 1, 3].map(r => [0, 1, 2].map(c => m[c * 4 + r]));
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const cols = [cross(y, w), cross(w, x), cross(x, y)];
+  const det = x[0] * cols[0][0] + x[1] * cols[0][1] + x[2] * cols[0][2];
+  return Float32Array.from(cols.flat(), v => v / det);
+}
+
+// How far round the camera may look past me on a w × h screen: I stay in
+// the middle half.
+export const room = (w, h) => Math.min(0.3, Math.atan((w * 0.25) / Math.max(h * 0.95, w * 0.5)));
+
+// Whether the ground hides (x, y, z) from the camera: a hill, or the far
+// side of a hairpin below. ground: a Grid of the ground's heights.
+export function hidden(ground, cam, x, y, z) {
+  const zz = cam.ground + (z - cam.ground) * EX + 0.6;
+  for (let t = 0.1; t < 0.96; t += 0.06) {
+    const px = cam.x + (x - cam.x) * t, py = cam.y + (y - cam.y) * t;
+    if (!ground.inside(px, py)) continue;
+    if (cam.ground + (ground.at(px, py) - cam.ground) * EX > cam.z + (zz - cam.z) * t) return true;
+  }
+  return false;
+}
+
+// How far ahead a box (minx, miny, minz, maxx, maxy, maxz, at o) is at its
+// nearest corner; Infinity when it is out of sight: all its corners beyond
+// one edge of the screen, or behind the camera.
+export function sight(view, cam, box, o = 0) {
+  const { m } = view;
+  let left = 0, right = 0, below = 0, above = 0, behind = 0, near = Infinity;
+  for (let c = 0; c < 8; c++) {
+    const dx = box[o + (c & 1 ? 3 : 0)] - cam.x, dy = box[o + (c & 2 ? 4 : 1)] - cam.y, dz = view.lift(box[o + (c & 4 ? 5 : 2)], dx, dy);
+    const X = m[0] * dx + m[4] * dy + m[8] * dz + m[12], Y = m[1] * dx + m[5] * dy + m[9] * dz + m[13];
+    const W = m[3] * dx + m[7] * dy + m[11] * dz + m[15];
+    if (X < -W) left++;
+    if (X > W) right++;
+    if (Y < -W) below++;
+    if (Y > W) above++;
+    if (W < NEAR) behind++;
+    near = Math.min(near, W);
+  }
+  return left === 8 || right === 8 || below === 8 || above === 8 || behind === 8 ? Infinity : Math.max(0, near);
+}
+
+// How sharp to draw, pixels to a CSS pixel, so a weak GPU keeps up: one of
+// `steps`, from coarse to the chosen sharpness (the last). Over each two
+// seconds of frames drawn, more than SLOW ms a frame is a step coarser; less
+// than FAST ms, a step sharper again, but not within `wait` of going coarser,
+// which doubles each time (to 2 minutes), so it does not swing to and fro.
+// The ride draws at most every 30 ms: 33 or 40 ms a frame is keeping up.
+export const SLOW = 55, FAST = 45;
+export class Pace {
+  constructor(steps) {
+    this.steps = steps;
+    this.top = steps[steps.length - 1];
+    this.i = steps.length - 1;
+    this.ms = 0;
+    this.n = 0;
+    this.wait = 20000;
+    this.until = 0;
+  }
+
+  get scale() { return this.steps[this.i]; }
+
+  // gap: ms since the frame drawn before this one; now: ms.
+  frame(gap, now) {
+    if (!(gap > 0 && gap < 1000)) return; // a pause, a hidden page: not a frame's time
+    this.ms += gap;
+    this.n++;
+    if (this.ms < 2000) return;
+    const per = this.ms / this.n;
+    this.ms = this.n = 0;
+    if (per > SLOW && this.i > 0) {
+      this.i--;
+      this.until = now + this.wait;
+      this.wait = Math.min(120000, this.wait * 2);
+    } else if (per < FAST && this.i < this.steps.length - 1 && now >= this.until) this.i++;
+  }
+}

@@ -1,0 +1,494 @@
+// The other roads of the map in the 3D world (scenery.js): where they run and
+// meet, and their surface.
+import { kerbs, mainOf, rankOf, wayOut } from '../junction.js';
+import { band, covers, outside, pave, shape } from '../paving.js';
+import { sideOf } from './classes.js';
+import { MAT, PAINT_MAT } from './land.js';
+import { LINES, MIN_PIECE, ROAD_STEP, TILE } from './levels.js';
+import { hex } from './maths.js';
+import { LEVEL } from './mesh.js';
+
+// The map's other roads, where they are not ours.
+export function planSides(W) {
+  const { world, DET, S, near, cls, road, nearRoad, wet, deck, G, far2 } = W;
+  // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
+  // the map's own among them (corner): which way, and where they run. Where
+  // one runs along ours (its middle on ours, the same way: the same road) it
+  // is ours there and not drawn. Not on the water but on a bridge. Its runs:
+  // from a point drawn to the last before one not.
+  // How our road ranks where the map has it, as the map's road it runs along
+  // (the route's own class is not known where it rides part of one).
+  const alongRank = new Uint8Array(road.length);
+  // Where ours is a bridge of the map's (over a road, a railway): no road
+  // under it meets it.
+  const raised = new Uint8Array(road.length);
+  const sides = [];
+  for (const [k, surf, pts, bridge] of world.roads || []) {
+    if (!pts.some(([x, y]) => far2(x, y) <= DET.roads)) continue;
+    const q = sideOf([k, surf], S), hw = q.w / 2;
+    let zOf = (x, y) => G.at(x, y);
+    if (bridge === 1) {
+      const run = [0];
+      for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const z0 = G.at(...pts[0]), z1 = G.at(...pts.at(-1)), all = run.at(-1) || 1;
+      zOf = (x, y) => {
+        const hit = nearRoad(x, y, 30);
+        if (hit.n >= 0) return road[hit.n].z - 0.05;
+        let best = 0, bd = Infinity;
+        for (let i = 0; i < pts.length; i++) { const dd = Math.hypot(pts[i][0] - x, pts[i][1] - y); if (dd < bd) { bd = dd; best = run[i]; } }
+        return z0 + ((z1 - z0) * best) / all;
+      };
+    }
+    const P = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0);
+      if (l < 0.05) continue;
+      const m = Math.max(1, Math.ceil(l / (Math.min(far2(x0, y0), far2(x1, y1)) < 40 ? 2 : 6)));
+      for (let s2 = 0; s2 < m; s2++) P.push({ x: x0 + ((x1 - x0) * s2) / m, y: y0 + ((y1 - y0) * s2) / m, corner: s2 === 0 });
+    }
+    if (!P.length) continue;
+    P.push({ x: pts.at(-1)[0], y: pts.at(-1)[1], corner: true });
+    const n = P.length;
+    for (let i = 0; i < n; i++) {
+      const p = P[i], a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)];
+      let dx = b.x - a.x, dy = b.y - a.y;
+      const l = Math.hypot(dx, dy) || 1;
+      dx /= l; dy /= l;
+      // The mitre (of a bridge's band): wider by 1/cos of half the turn at a corner of the map's line.
+      let k2 = 1;
+      if (p.corner && i > 0 && i < n - 1) {
+        const ux = p.x - a.x, uy = p.y - a.y, vx = b.x - p.x, vy = b.y - p.y, lu = Math.hypot(ux, uy) || 1, lv = Math.hypot(vx, vy) || 1;
+        k2 = 1 / Math.max(0.5, Math.sqrt((1 + (ux * vx + uy * vy) / (lu * lv)) / 2));
+      }
+      p.s = i ? P[i - 1].s + Math.hypot(p.x - P[i - 1].x, p.y - P[i - 1].y) : 0;
+      p.rx = dy * k2; p.ry = -dx * k2;
+      p.off = !near.inside(p.x, p.y) || (bridge !== 1 && wet(cls.nearest(p.x, p.y)));
+      p.under = p.along = false;
+      if (far2(p.x, p.y) < 30) {
+        const hit = nearRoad(p.x, p.y, 25);
+        if (hit.n >= 0) {
+          const o = road[hit.n], along = Math.abs(dx * Math.sin(o.dir) + dy * Math.cos(o.dir)) > 0.85;
+          // Its middle on ours: under it (a junction), or ours itself.
+          if (hit.d < o.q.w / 2 - 0.2) {
+            p.under = true;
+            if (along) { p.off = p.along = true; alongRank[hit.n] = Math.max(alongRank[hit.n], rankOf(k)); if (bridge === 1) raised[hit.n] = 1; }
+          }
+        }
+      }
+      p.z = zOf(p.x, p.y);
+    }
+    sides.push({ k, surf, q, hw, bridge, pts, P, zOf, runs: [] });
+  }
+  // Ours where it rides part of a road, or the map has it a few metres
+  // apart (the ring of a roundabout the route cuts inside): a road of the
+  // class ours has there (the route's own, else of what runs along it), the
+  // same way, over ours.
+  const rankAt = n => {
+    if (road[n].k) return rankOf(road[n].k);
+    let v = 1;
+    for (let t = Math.max(0, n - 4); t <= Math.min(road.length - 1, n + 4); t++) v = Math.max(v, alongRank[t]);
+    return v;
+  };
+  for (const { k, hw, bridge, P } of sides) {
+    if (bridge === 1) continue;
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
+      if (p.off || far2(p.x, p.y) > 12) continue;
+      const hit = nearRoad(p.x, p.y, 15), o = road[hit.n];
+      if (hit.n < 0 || hit.d > o.q.w / 2 + hw - 0.1 || rankOf(k) !== rankAt(hit.n)) continue;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      if (Math.abs(dx * Math.sin(o.dir) + dy * Math.cos(o.dir)) > 0.85 * (Math.hypot(dx, dy) || 1)) p.off = p.under = p.along = true;
+    }
+  }
+  // Its runs. One under 20 m from a stretch of ours to another, or to its
+  // road's end within 10 m of ours (the corner of the map's that ours cuts
+  // where it turns), is ours too. One that crosses ours where ours is no
+  // bridge meets it: a crossing, its two halves two arms (not drawn over ours).
+  const aloft = n => { for (let t = Math.max(0, n - 4); t <= Math.min(road.length - 1, n + 4); t++) if (deck[t] || raised[t]) return true; return false; };
+  for (const r of sides) {
+    const { P } = r, n = P.length, near10 = p => { const h = nearRoad(p.x, p.y, 15); return h.n >= 0 && h.d < 10; };
+    if (r.bridge !== 1) for (let i = 1; i < n - 1; i++) {
+      if (!P[i].under || P[i].off || P[i - 1].under || P[i - 1].off) continue;
+      let j = i;
+      while (j + 1 < n && P[j + 1].under && !P[j + 1].off) j++;
+      const mid = P[(i + j) >> 1], hit = nearRoad(mid.x, mid.y, 15);
+      if (j + 1 < n && !P[j + 1].off && hit.n >= 0 && !aloft(hit.n)) for (let t = i; t <= j; t++) P[t].off = P[t].cross = true;
+      i = j;
+    }
+    for (let i = 0; i < n;) {
+      if (P[i].off) { i++; continue; }
+      let j = i;
+      while (j + 1 < n && !P[j + 1].off) j++;
+      const a = i > 0 && P[i - 1].along, b = j + 1 < n && P[j + 1].along;
+      if (P[j].s - P[i].s < 20 && ((a && b) || (a && j === n - 1 && near10(P[j])) || (b && i === 0 && near10(P[i])))) {
+        for (let t = i; t <= j; t++) P[t].off = P[t].along = true;
+      } else if (j > i) r.runs.push({ i, j });
+      i = j + 1;
+    }
+  }
+  Object.assign(W, { sides, rankAt, aloft });
+}
+
+// Those as ways, and the junctions where they meet each other and ours.
+export function joinWays(W) {
+  const { route, road, place, around, nearRoad, onRoad, sides, rankAt, aloft } = W;
+  // Each run a way (paving.js): its line widened to its width, square
+  // across where the run was cut off (the water, the edge of the world),
+  // round where its road ends. One that comes onto ours (its end on ours,
+  // where it leaves ours, or across it) goes on to ours' middle, where it
+  // meets ours in a junction: those within 6 m along ours in one. Two ways
+  // of the same road end to end are one; where more meet, or one ends on
+  // another, a junction too. In each the kerbs between its arms
+  // (junction.js).
+  const kerbOf = k => (/cycleway|footway|path|bridleway|steps|pedestrian|sidewalk/.test(k) ? 1.5 : k === 'track' || k === 'service' ? 2.5 : rankOf(k) >= 4 ? 6 : 4);
+  // Of our road: where another road leaves its side (mouth, each side: 0
+  // left, 1 right), and where it gives way (bare: no lines on it there).
+  const mouth = [new Uint8Array(road.length), new Uint8Array(road.length)], bare = new Uint8Array(road.length);
+  const mark = (flags, d0, a, b) => { for (let k = Math.max(0, Math.ceil((d0 + a) / ROAD_STEP)); k < road.length && road[k].d <= d0 + b; k++) flags[k] = 1; };
+  const on = dd => (route.loop ? dd : Math.min(route.total - 1e-6, Math.max(0, dd)));
+  // A run's point s m along it.
+  const pointAt = (P, i, j, s) => {
+    let t = i;
+    while (t + 1 < j && P[t + 1].s < s) t++;
+    const A = P[t], B = P[t + 1], f = B.s > A.s ? Math.min(1, Math.max(0, (s - A.s) / (B.s - A.s))) : 0;
+    return { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f };
+  };
+  // The sample nearest (x, y); of a road ridden again, the first time's.
+  const firstAt = (x, y, R) => {
+    const hit = nearRoad(x, y, R);
+    if (hit.n < 0 || !onRoad[hit.n]) return hit;
+    let n = hit.n;
+    around(x, y, R, (p, k) => { if (!onRoad[k] && k < n && Math.hypot(p.x - x, p.y - y) < hit.d + 1.5) n = k; });
+    return { n, d: Math.hypot(road[n].x - x, road[n].y - y) };
+  };
+  // The map's points where roads that are ours there end or bend, with
+  // ours along them on both sides: what ends at one meets ours, also where
+  // ours cuts the corner of the map's (not where the other half of a dual
+  // carriageway comes beside ours on one side only).
+  const spot = ([x, y]) => `${Math.round(x * 10)},${Math.round(y * 10)}`, sidesOf = new Map();
+  sides.forEach(({ P }, k) => {
+    const ends = P.filter((p, i) => p.corner || i === P.length - 1);
+    for (const p of P) if (p.along) for (const e of ends) if (Math.abs(e.s - p.s) < 15) {
+      const at = spot([e.x, e.y]);
+      (sidesOf.get(at) || sidesOf.set(at, new Set()).get(at)).add(`${k}${p.s < e.s ? '<' : '>'}`);
+    }
+  });
+  const ourNodes = new Set([...sidesOf].filter(([, s]) => s.size > 1).map(([at]) => at));
+  // Where a way's end e, near ours' sample n, comes onto ours' middle: on
+  // straight as it runs, or (along it, more or less) across: m along ours.
+  const onto = (pts, e, n) => {
+    const [px, py] = e ? pts.at(-1) : pts[0], [qx, qy] = e ? pts.at(-2) || pts[0] : pts[1] || pts[0], O = road[n];
+    const ux = px - qx, uy = py - qy, ul = Math.hypot(ux, uy) || 1, Dx = Math.sin(O.dir), Dy = Math.cos(O.dir), c = (ux * Dy - uy * Dx) / ul;
+    const f = Math.abs(c) > 0.35 ? ((O.x - px) * Dy - (O.y - py) * Dx) / c : 0, hx = px + (ux / ul) * f, hy = py + (uy / ul) * f;
+    return O.d + (f >= 0 && f < 15 ? (hx - O.x) * Dx + (hy - O.y) * Dy : (px - O.x) * Dx + (py - O.y) * Dy);
+  };
+  // Each end of a way: 'cut' (square), 'end' of its road (round, or a
+  // junction of the map's), 'ours' (at[e] m along ours).
+  const ways = [];
+  for (const r of sides) {
+    if (r.bridge === 1) continue;
+    for (const { i, j } of r.runs) {
+      const P = r.P, w = { r, rank: rankOf(r.k), pts: P.slice(i, j + 1).filter((p, t) => p.corner || t === 0 || t === j - i).map(p => [p.x, p.y]),
+        ends: ['cut', 'cut'], at: [-1, -1], len: P[j].s - P[i].s };
+      for (const e of [0, 1]) {
+        const end = e ? j : i, p = P[end], next = P[e ? j + 1 : i - 1], cut = !!next && (next.along || next.cross), own = end === 0 || end === P.length - 1;
+        if (!cut && !own) continue;
+        const hit = firstAt(p.x, p.y, 15);
+        let ours = hit.n >= 0 && !aloft(hit.n) && (cut || hit.d <= road[hit.n].q.w / 2 + 3 || ourNodes.has(spot([p.x, p.y])));
+        // Where it leaves ours, it meets ours only if it goes its own way: one
+        // still beside ours 15 m on is the same road mapped twice.
+        if (ours && cut) {
+          const by = pointAt(P, i, j, p.s + (e ? -1 : 1) * Math.min(15, w.len)), o = nearRoad(by.x, by.y, 30);
+          ours = !(o.n >= 0 && o.d < road[o.n].q.w / 2 + r.hw + 1);
+        }
+        if (ours) { w.ends[e] = 'ours'; w.at[e] = onto(w.pts, e, hit.n); } else if (own) w.ends[e] = 'end';
+      }
+      ways.push(w);
+    }
+  }
+  // The ends and the map's points of the ways, by where they lie: [{ w, e }] an end, [{ w, v }] a point between.
+  const byPoint = () => {
+    const at = new Map(), add = (p, x) => { const k = spot(p); (at.get(k) || at.set(k, []).get(k)).push(x); };
+    for (const w of ways) {
+      if (w.gone) continue;
+      w.pts.forEach((p, v) => (v === 0 || v === w.pts.length - 1 ? add(p, { w, e: v ? 1 : 0 }) : add(p, { w, v })));
+    }
+    return at;
+  };
+  // Two ways of a road that end on each other, and nothing else there: one,
+  // along each chain of them from its first.
+  for (const list of byPoint().values()) {
+    const [a, b] = list;
+    if (list.length !== 2 || a.e === undefined || b.e === undefined || a.w === b.w) continue;
+    if (a.w.ends[a.e] !== 'end' || b.w.ends[b.e] !== 'end' || a.w.r.k !== b.w.r.k || a.w.r.surf !== b.w.r.surf) continue;
+    (a.w.next ||= [null, null])[a.e] = [b.w, b.e];
+    (b.w.next ||= [null, null])[b.e] = [a.w, a.e];
+  }
+  for (const w of ways) {
+    if (!w.next || w.seen) continue;
+    // Back to its first (or round a ring to itself), then on from there.
+    let first = w, e = 0;
+    while (first.next?.[e] && first.next[e][0] !== w) [first, e] = [first.next[e][0], 1 - first.next[e][1]];
+    const pts = e ? [...first.pts].reverse() : [...first.pts], ends = [first.ends[e], null], at = [first.at[e], -1];
+    let cur = first, o = 1 - e, len = first.len;
+    first.seen = true;
+    while (cur.next?.[o] && !cur.next[o][0].seen) {
+      const [nw, ne] = cur.next[o];
+      for (const p of (ne ? [...nw.pts].reverse() : nw.pts).slice(1)) pts.push(p);
+      nw.seen = nw.gone = true;
+      len += nw.len;
+      [cur, o] = [nw, 1 - ne];
+    }
+    ends[1] = cur.ends[o];
+    at[1] = cur.at[o];
+    Object.assign(first, { pts, ends, at, len });
+  }
+  // An arm of a way, from its point v out, one way (dir).
+  const armOf = (w, v, dir) => ({ line: dir > 0 ? w.pts.slice(v) : w.pts.slice(0, v + 1).reverse(), w: w.r.hw, r: kerbOf(w.r.k), rank: w.rank, q: w.r.q, way: w });
+  const knots = [];
+  // Where the map's ways meet: a point with three arms or more.
+  for (const list of byPoint().values()) {
+    if (list.reduce((t, x) => t + (x.e === undefined ? 2 : 1), 0) < 3) continue;
+    const arms = [];
+    for (const x of list) {
+      if (x.e !== undefined) { x.w.ends[x.e] = 'knot'; arms.push(armOf(x.w, x.e ? x.w.pts.length - 1 : 0, x.e ? -1 : 1)); continue; }
+      // A road through: its two arms, the one the other's.
+      arms.push({ ...armOf(x.w, x.v, -1), from: arms.length + 1 }, { ...armOf(x.w, x.v, 1), from: arms.length });
+    }
+    knots.push({ at: arms[0].line[0], arms, K: kerbs(arms) });
+  }
+  // A scrap of a way that meets nothing at either end is left out.
+  for (const w of ways) if (w.len < MIN_PIECE && w.ends.every(e => e === 'cut' || e === 'end')) w.gone = true;
+  // Where ways come onto ours: those within 1.5 m along ours in one
+  // junction, where they come on the middle; each way on to there. Our two arms there,
+  // each as ours runs, as it ranks on its side. One that runs on along ours
+  // either way, and still lies beside it 20 m out, is ours mapped a little
+  // apart (a roundabout's ring where the route cuts inside it): no arm, and
+  // it stops square. A scrap with both ends in one junction lies on ours:
+  // left out.
+  const meets = ways.flatMap(w => (w.gone ? [] : [0, 1].filter(e => w.ends[e] === 'ours').map(e => ({ w, e, d: w.at[e] })))).sort((a, b) => a.d - b.d);
+  for (let g = 0; g < meets.length;) {
+    let h = g;
+    while (h + 1 < meets.length && meets[h + 1].d - meets[g].d <= 1.5) h++;
+    const group = meets.slice(g, h + 1), d0 = on(group[(group.length - 1) >> 1].d), n0 = Math.max(0, Math.min(road.length - 1, Math.round(d0 / ROAD_STEP)));
+    const O = { ...place(d0), q: road[n0].q, k: road[n0].k };
+    g = h + 1;
+    const ourArm = dir => {
+      const line = [[O.x, O.y]];
+      for (let t = 2; t <= 24; t += 2) {
+        const dd = d0 + dir * t;
+        if (!route.loop && (dd < 0 || dd > route.total)) break;
+        const p = place(on(dd));
+        line.push([p.x, p.y]);
+      }
+      const k = Math.max(0, Math.min(road.length - 1, Math.round(on(d0 + dir * 10) / ROAD_STEP)));
+      return { line, w: O.q.w / 2, r: kerbOf(O.k), rank: rankAt(k), q: road[k].q, ours: dir };
+    };
+    // Ours one road through: each the other's from (mainOf).
+    const arms = [ourArm(-1), ourArm(1)].filter(a => a.line.length > 4);
+    if (arms.length === 2) { arms[0].from = 1; arms[1].from = 0; }
+    const ourWays = arms.map(a => wayOut(a.line, 8));
+    // How far a point lies to the left of ours' middle there.
+    const left = ([x, y]) => (y - O.y) * Math.sin(O.dir) - (x - O.x) * Math.cos(O.dir);
+    // Whether a line from there, of a road hw m to each side, lies beside ours 20 m out.
+    const alongside = (line, hw) => {
+      let [x, y] = line.at(-1);
+      for (let i = 1, s = 0; i < line.length; i++) {
+        const l = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+        if (s + l >= 20) { const f = (20 - s) / l; x = line[i - 1][0] + (line[i][0] - line[i - 1][0]) * f; y = line[i - 1][1] + (line[i][1] - line[i - 1][1]) * f; break; }
+        s += l;
+      }
+      const hit = nearRoad(x, y, 30);
+      return hit.n >= 0 && hit.d < road[hit.n].q.w / 2 + hw + 2;
+    };
+    for (const { w, e } of group) {
+      if (w.gone) continue;
+      if (group.some(o => o.w === w && o.e !== e)) { w.gone = true; continue; }
+      // Its points past ours' middle left out: on to the middle, not back to it.
+      const toward = e ? w.pts : w.pts.reverse(), from = toward.findLast(p => Math.hypot(p[0] - O.x, p[1] - O.y) > 4);
+      const s = from ? Math.sign(left(from)) : 0;
+      while (s && toward.length > 1 && Math.sign(left(toward.at(-1))) !== s) toward.pop();
+      if (!e) w.pts.reverse();
+      const line = [[O.x, O.y], ...(e ? [...w.pts].reverse() : w.pts)], u = wayOut(line, 8);
+      if (!u || (ourWays.some(v => v && v[0] * u[0] + v[1] * u[1] > 0.9) && alongside(line, w.r.hw))) { w.ends[e] = 'cut'; continue; }
+      if (e) w.pts.push([O.x, O.y]); else w.pts.unshift([O.x, O.y]);
+      arms.push({ ...armOf(w, e ? w.pts.length - 1 : 0, e ? -1 : 1) });
+    }
+    if (arms.every(a => a.ours)) continue;
+    const K = kerbs(arms);
+    // Ours draws its own corner.
+    K.kerbs = K.kerbs.filter(k => !(arms[k.i].ours && arms[k.j].ours));
+    knots.push({ at: [O.x, O.y], arms, K, d0, n0 });
+  }
+  // Each way's band, each kerb's piece, and our road's band (where it is no
+  // bridge): with its box, [x0, y0, x1, y1].
+  const boxOf = (pts, m) => {
+    const b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, y] of pts) { b[0] = Math.min(b[0], x - m); b[1] = Math.min(b[1], y - m); b[2] = Math.max(b[2], x + m); b[3] = Math.max(b[3], y + m); }
+    return b;
+  };
+  const meet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  for (const J of knots) for (const a of J.arms) if (a.way) (a.way.knots ||= []).push(J);
+  for (const w of ways) {
+    w.knots ||= [];
+    if (w.gone) continue;
+    w.band = band(w.pts, w.r.hw, w.ends.map(e => e === 'end' || e === 'knot'));
+    w.box = boxOf(w.pts, w.r.hw);
+    w.c = hex(w.r.q.colour);
+  }
+  // The main road of each junction (with arms too short to tell, none).
+  // A kerb between it and another road is that road's, under the main
+  // road, so that the main road's edge runs on along it; else of the
+  // higher of its two arms.
+  for (const J of knots) {
+    const { arms, K } = J;
+    J.main = arms.every((_, i) => K.u[i]) ? mainOf(arms.map((a, i) => ({ ...a, u: K.u[i], from: a.from ?? -1 }))) : null;
+    for (const k of K.kerbs) {
+      const [A, B] = [arms[k.i], arms[k.j]], side = J.main && J.main.includes(k.i) !== J.main.includes(k.j);
+      const lead = side ? (J.main.includes(k.i) ? B : A) : A.rank >= B.rank ? A : B, yields = !!J.main && !J.main.includes(arms.indexOf(lead));
+      Object.assign(k, { shape: shape(k.ring), box: boxOf(k.ring, 0), rank: lead.rank, ours: !!lead.ours, colour: lead.q.colour, mat: lead.q.mat, yields });
+    }
+    // A way that gives way here lies under the others of its class.
+    if (J.main) arms.forEach((a, i) => { if (a.way && !J.main.includes(i)) a.way.yields = true; });
+  }
+  const ourBand = [];
+  for (let a = 0; a < road.length;) {
+    let b = a;
+    while (b + 1 < road.length && road[b + 1].q.w === road[a].q.w && aloft(b + 1) === aloft(a)) b++;
+    if (b > a && !aloft(a)) {
+      const pts = road.slice(a, b + 1).map(p => [p.x, p.y]);
+      // Round at its ends: where ours changes in a bend, no wedge between the two.
+      ourBand.push({ shape: band(pts, road[a].q.w / 2), box: boxOf(pts, road[a].q.w / 2) });
+    }
+    a = b + 1;
+  }
+  // Where other roads leave ours, its sides open (mouth); where it gives
+  // way, no lines on it (bare) between its kerbs.
+  for (const J of knots) {
+    const { arms, K } = J;
+    if (J.d0 === undefined) continue;
+    const { d0, n0, main } = J, by = [...K.kerbs.map(k => k.shape), ...arms.filter(a => a.way?.band).map(a => a.way.band)];
+    const open = n => {
+      const p = road[n], o = p.q.w / 2 + 0.3, lx = -Math.cos(p.dir), ly = Math.sin(p.dir);
+      if (covers(by, p.x + lx * o, p.y + ly * o)) mouth[0][n] = 1;
+      if (covers(by, p.x - lx * o, p.y - ly * o)) mouth[1][n] = 1;
+    };
+    for (let n = n0; n >= 0 && road[n].d > d0 - 25; n--) open(n);
+    for (let n = n0 + 1; n < road.length && road[n].d < d0 + 25; n++) open(n);
+    if (!(main && arms[main[0]].ours && arms[main[1]].ours)) {
+      const back = arms.findIndex(a => a.ours < 0), ahead = arms.findIndex(a => a.ours > 0);
+      mark(bare, d0, back >= 0 ? -K.throat[back] : 0, ahead >= 0 ? K.throat[ahead] : 0);
+    }
+  }
+  // Strips along a line [[x, y]], o0 to o1 m to its left, whole or in dashes
+  // ([on, every] m): quads [[x, y] × 4].
+  function stripsAlong(line, o0, o1, dash) {
+    const out = [];
+    let s = 0;
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [x0, y0] = line[i], [x1, y1] = line[i + 1], l = Math.hypot(x1 - x0, y1 - y0);
+      if (l < 1e-6) continue;
+      const nx = -(y1 - y0) / l, ny = (x1 - x0) / l, pt = (f, o) => [x0 + (x1 - x0) * f + nx * o, y0 + (y1 - y0) * f + ny * o];
+      const spans = dash ? [] : [[0, l]];
+      if (dash) for (let k = Math.floor(s / dash[1]) * dash[1]; k < s + l; k += dash[1]) spans.push([Math.max(0, k - s), Math.min(l, k + dash[0] - s)]);
+      for (const [a, b] of spans) if (b > a) out.push([pt(a / l, o0), pt(a / l, o1), pt(b / l, o1), pt(b / l, o0)]);
+      s += l;
+    }
+    return out;
+  }
+  Object.assign(W, { mouth, bare, spot, ways, knots, boxOf, meet, ourBand, stripsAlong });
+}
+
+// The other roads and paths, as one surface, and their lines.
+export function drawWays(W) {
+  const {
+    mine, phase, near, road, nearRoad, G, upAt, blockAt, meshOf, grow, far2, tileStep, edgeLine, midOf, sides, aloft, ways, knots, meet, ourBand,
+    stripsAlong,
+  } = W;
+  phase('roads');
+  // The surface (paving.js) in layers: ours on top, not drawn here (ours
+  // draws its own, above), then of each colour, the higher its class the
+  // higher; in the ground's tiles and cells, at the ground's height, or at
+  // ours where it lies on ours' edge (top: of a mark on it).
+  const zAt = (x, y, top = false) => {
+    if (far2(x, y) < 20) {
+      const hit = nearRoad(x, y, 12);
+      if (hit.n >= 0 && !aloft(hit.n) && hit.d < road[hit.n].q.w / 2 + 0.3) return road[hit.n].z - (top ? 0 : 0.04);
+    }
+    return G.at(x, y);
+  };
+  const colours = new Map(), allKerbs = knots.flatMap(J => J.K.kerbs);
+  // A layer of a colour and material; of a class (rank), the roads that give way somewhere under those that do not.
+  const layer = (key, c, mat, rank, yields, s) => {
+    const L = colours.get(key) || colours.set(key, { c, mat: MAT[mat] || 0, rank, yields, shapes: [] }).get(key);
+    L.rank = Math.max(L.rank, rank);
+    L.shapes.push(s);
+  };
+  for (const w of ways) if (!w.gone) layer((w.yields ? '~' : '') + w.r.q.colour + w.r.q.mat, w.c, w.r.q.mat, w.rank, !!w.yields, w.band);
+  for (const k of allKerbs) {
+    layer((k.ours ? '*' : '') + (k.yields ? '~' : '') + k.colour + k.mat, hex(k.colour), k.mat, k.rank, k.yields, k.shape);
+  }
+  const layers = [...colours.values()].sort((a, b) => b.rank - a.rank || a.yields - b.yields);
+  const lattice = { x0: near.x0 + near.cell / 2, y0: near.y1 - near.cell / 2, size: TILE * near.cell };
+  pave(ourBand.map(b => b.shape), layers.map(L => L.shapes), lattice, (i, j) => tileStep(i, j) * near.cell, (l, pts, tris) => {
+    let cx = 0, cy = 0;
+    for (const [x, y] of pts) { cx += x / pts.length; cy += y / pts.length; }
+    if (!mine(cx, cy)) return;
+    const { c, mat } = layers[l], b = blockAt(cx, cy), m = meshOf(b, 'road');
+    const v = pts.map(([x, y]) => { const z = zAt(x, y); grow(b, x, y, z); return m.v(x, y, z, upAt(x, y), c, mat); });
+    for (let k = 0; k < tris.length; k += 3) m.tri(v[tris[k]], v[tris[k + 2]], v[tris[k + 1]]);
+  });
+  // A mark, a quad [[x, y] × 4], within LINES m of ours; zf its height.
+  const markAt = (quad, col, zf = zAt) => {
+    const cx = (quad[0][0] + quad[2][0]) / 2, cy = (quad[0][1] + quad[2][1]) / 2;
+    if (!mine(cx, cy) || far2(cx, cy) > LINES) return;
+    const b = blockAt(cx, cy), mk = meshOf(b, 'mark');
+    const v = quad.map(([x, y]) => { const z = zf(x, y, true); grow(b, x, y, z); return mk.v(x, y, z, upAt(x, y), col, PAINT_MAT); });
+    mk.quad(v[0], v[1], v[2], v[3]);
+  };
+  // A line [[x, y]] o m to its left.
+  const aside = (pts, o) => pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    return [p[0] - (dy / l) * o, p[1] + (dx / l) * o];
+  });
+  // Their lines as the country paints their class, as on ours: down the
+  // middle but where it meets ours, a road of a higher class, or the main
+  // road of a junction it is not; along the edges where no other road,
+  // kerb or ours lies over them.
+  for (const w of ways) {
+    const q = w.r.q, mid = midOf(q);
+    if (w.gone || (!q.edge && !mid) || !w.pts.some(([x, y]) => far2(x, y) < LINES)) continue;
+    // What lies over it: ours, and the other roads and kerbs of its junctions.
+    const ours = ourBand.filter(b => meet(b.box, w.box)).map(b => b.shape), arms = w.knots.flatMap(J => J.arms.filter(a => a.way?.band && a.way !== w));
+    if (mid) {
+      const main = w.knots.flatMap(J => (J.main && !J.main.some(i => J.arms[i].way === w) ? J.main.map(i => J.arms[i].way).filter(o => o?.band) : []));
+      const over = [...ours, ...arms.filter(a => a.rank > w.rank).map(a => a.way.band), ...main.map(o => o.band)];
+      for (const piece of outside([w.pts], over)) for (const [o0, o1] of mid.at) for (const quad of stripsAlong(piece, o0, o1, mid.dash)) markAt(quad, mid.c);
+    }
+    if (q.edge) {
+      const over = [...ours, ...arms.map(a => a.way.band), ...w.knots.flatMap(J => J.K.kerbs.map(k => k.shape))], o = w.r.hw - 0.24;
+      for (const piece of outside([aside(w.pts, o), aside(w.pts, -o)], over)) for (const quad of stripsAlong(piece, -0.06, 0.06)) markAt(quad, edgeLine);
+    }
+  }
+  // The map's bridges: each a band on its deck, with its lines.
+  for (const r of sides) {
+    if (r.bridge !== 1) continue;
+    const c = hex(r.q.colour), mid = midOf(r.q), hw = r.hw;
+    for (const { i, j } of r.runs) {
+      const P = r.P.slice(i, j + 1);
+      if (P.at(-1).s - P[0].s < 2) continue;
+      for (let t = 0; t + 1 < P.length; t++) {
+        const A = P[t], B = P[t + 1];
+        if (!mine((A.x + B.x) / 2, (A.y + B.y) / 2)) continue;
+        const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), m = meshOf(b, 'road');
+        const v = [[A.x - A.rx * hw, A.y - A.ry * hw, A.z], [B.x - B.rx * hw, B.y - B.ry * hw, B.z], [B.x + B.rx * hw, B.y + B.ry * hw, B.z],
+          [A.x + A.rx * hw, A.y + A.ry * hw, A.z]].map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, LEVEL, c, MAT[r.q.mat]); });
+        m.quad(v[0], v[1], v[2], v[3]);
+      }
+      const pts = P.map(p => [p.x, p.y]), deckZ = (x, y) => r.zOf(x, y);
+      if (mid) for (const [o0, o1] of mid.at) for (const quad of stripsAlong(pts, o0, o1, mid.dash)) markAt(quad, mid.c, deckZ);
+      if (r.q.edge) for (const [o0, o1] of [[hw - 0.3, hw - 0.18], [0.18 - hw, 0.3 - hw]]) for (const quad of stripsAlong(pts, o0, o1)) markAt(quad, edgeLine, deckZ);
+    }
+  }
+  Object.assign(W, { allKerbs });
+}

@@ -1,0 +1,272 @@
+// Our bridges in the 3D world (scenery.js): their decks, piers, cables and arches.
+import { colourOf } from '../things.js';
+import { sideOf } from './classes.js';
+import { WATER } from './land.js';
+import { JOIN, ROAD_STEP } from './levels.js';
+import { hex } from './maths.js';
+
+// Where our road is a bridge, and how wide its deck is.
+export function findDecks(W) {
+  const { world, S, cls, road, nearRoad, wet, F } = W;
+  // Bridges: where the road runs 3 m or more over the land, or over water,
+  // for 20 m or more, and over water somewhere on the way. There the land
+  // is not filled up to the road (else a bridge is a dike): it stays, under
+  // a deck on piers.
+  const deck = new Uint8Array(road.length);
+  const over = p => p.z - F.at(p.x, p.y) >= 3 || wet(cls.nearest(p.x, p.y));
+  for (let a = 0; a < road.length;) {
+    if (!over(road[a])) { a++; continue; }
+    let b = a, water = false;
+    for (; b < road.length && over(road[b]); b++) water ||= wet(cls.nearest(road[b].x, road[b].y));
+    if (water && road[b - 1].d - road[a].d >= 20) deck.fill(1, a, b);
+    a = b;
+  }
+
+  // A bridge's other roads beside ours (the cars on the Waalbrug, a path on
+  // its far side): how far they reach to the left [0] and right [1] of our
+  // middle, so its deck is one, as wide as all of them.
+  // Only those that join on (JOIN; a main road is often a lane or two
+  // wider than the map's width); a bridge of its own beside ours, over the
+  // water between, stays apart.
+  const beside = [new Float32Array(road.length), new Float32Array(road.length)];
+  const lanes = [new Map(), new Map()];
+  for (const [k, surf, pts, bridge] of world.roads || []) {
+    if (bridge !== 1) continue;
+    const hw = sideOf([k, surf], S).w / 2;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0), dir = Math.atan2(x1 - x0, y1 - y0);
+      for (let t = 0; t <= l; t += 2) {
+        const x = x0 + ((x1 - x0) * t) / (l || 1), y = y0 + ((y1 - y0) * t) / (l || 1), hit = nearRoad(x, y, 30);
+        if (hit.n < 0 || !deck[hit.n] || Math.abs(Math.cos(dir - road[hit.n].dir)) < 0.9) continue;
+        const p = road[hit.n], o = (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir);
+        if (Math.abs(o) < p.q.w / 2 + hw * 0.5) continue;
+        const m = lanes[o > 0 ? 1 : 0];
+        (m.get(hit.n) || m.set(hit.n, []).get(hit.n)).push([Math.abs(o) - hw, Math.abs(o) + hw]);
+      }
+    }
+  }
+  lanes.forEach((m, e) => {
+    for (const [n, list] of m) {
+      let edge = road[n].q.w / 2;
+      for (const [inner, outer] of list.sort((a, b) => a[0] - b[0])) if (inner <= edge + JOIN) edge = Math.max(edge, outer);
+      if (edge > road[n].q.w / 2) beside[e][n] = edge;
+    }
+  });
+  for (const r of beside) {
+    const was = r.slice();
+    for (let n = 0; n < road.length; n++) {
+      let m = 0;
+      if (deck[n]) for (let k = Math.max(0, n - 4); k <= Math.min(road.length - 1, n + 4); k++) if (deck[k]) m = Math.max(m, was[k]);
+      r[n] = m;
+    }
+  }
+  // The outer edge of the deck, or of the road, each side (e: -1 left, 1 right).
+  const edgeOf = (n, e) => { const r = beside[e > 0 ? 1 : 0][n]; return r > road[n].q.w / 2 + 1 ? r + 0.3 : road[n].q.w / 2 + 0.45; };
+  Object.assign(W, { deck, edgeOf });
+}
+
+// What carries our bridges: cables, piers, arches.
+export function drawBridges(W) {
+  const { world, ours, S, cls, road, place, around, nearRoad, deck, edgeOf, G, blockAt, meshOf, grow, penAt, twice, CONCRETE, buildings } = W;
+  // A suspension bridge: where our deck runs through two or more of the
+  // map's buildings in parts (its towers) that stand TOWER m or more over it,
+  // a cable each side of the deck over their tops, in their colour: between
+  // two towers down to 2 m over the deck in the middle, beyond the outer ones
+  // down to LOW m over it a quarter of the main span off, or at the deck's
+  // end, sagging a SAG-th of that; and hangers every 15 m down to the deck.
+  // Where it hangs (hung) there are no piers.
+  const STEEL = hex('#8e9ca4'), TOWER = 20, LOW = 1.5, SAG = 40;
+  const hung = new Uint8Array(road.length), towers = [], hangs = [];
+  for (const all of buildings) {
+    const x0 = Math.min(...all.map(q => q.box[0])), y0 = Math.min(...all.map(q => q.box[1])), x1 = Math.max(...all.map(q => q.box[2])), y1 = Math.max(...all.map(q => q.box[3]));
+    let n0 = -1, best = Infinity;
+    around((x0 + x1) / 2, (y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2, (p, n) => {
+      const dd = Math.hypot(p.x - (x0 + x1) / 2, p.y - (y0 + y1) / 2);
+      if (deck[n] && !twice[n] && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && dd < best) { best = dd; n0 = n; }
+    });
+    if (n0 < 0) continue;
+    const top = Math.min(...all.flatMap(q => q.ring.map(([x, y]) => G.at(x, y)))) + Math.max(...all.map(q => q.top));
+    if (top - road[n0].z >= TOWER) towers.push({ n: n0, top, c: all.map(q => colourOf(q.map.fc)).find(Boolean) || STEEL });
+  }
+  towers.sort((a, b) => a.n - b.n);
+  const deckFrom = n => { while (n > 0 && deck[n - 1]) n--; return n; }, deckTo = n => { while (n + 1 < road.length && deck[n + 1]) n++; return n; };
+  for (let i = 0, j = 0; i < towers.length; i = j + 1) {
+    for (j = i; j + 1 < towers.length && deckFrom(towers[j + 1].n) === deckFrom(towers[i].n);) j++;
+    if (j > i) hangs.push(towers.slice(i, j + 1));
+  }
+  for (const group of hangs) {
+    const first = group[0], last = group.at(-1), side = Math.round((group[1].n - first.n) / 4);
+    const a = Math.max(deckFrom(first.n), first.n - side), b = Math.min(deckTo(first.n), last.n + side);
+    // Each stretch of cable: from n0 at z0 to n1 at z1, sagging s in the middle.
+    const runs = [[a, road[a].z + LOW, first.n, first.top, ((first.n - a) * ROAD_STEP) / SAG]];
+    for (let k = 0; k + 1 < group.length; k++) {
+      const A = group[k], B = group[k + 1];
+      runs.push([A.n, A.top, B.n, B.top, (A.top + B.top) / 2 - road[(A.n + B.n) >> 1].z - 2]);
+    }
+    runs.push([last.n, last.top, b, road[b].z + LOW, ((b - last.n) * ROAD_STEP) / SAG]);
+    hung.fill(1, a, b + 1);
+    hang(first.c, runs);
+  }
+  // Where a bridge spans water (not the sea) for 250 m or more, an arch
+  // over the middle of it (below), at most 290 m long, with no piers under.
+  const spans = [];
+  const river = n => deck[n] && !hung[n] && cls.nearest(road[n].x, road[n].y) === WATER;
+  for (let a = 0; a < road.length;) {
+    if (!river(a)) { a++; continue; }
+    let b = a + 1;
+    for (let gap = 0; b < road.length && gap * ROAD_STEP <= 10; b++) gap = river(b) ? 0 : gap + 1;
+    while (!river(b - 1)) b--;
+    const run = road[b - 1].d - road[a].d, L = Math.min(run - 40, 290);
+    if (run >= 250 && !twice[a]) spans.push([road[a].d + (run - L) / 2, L]);
+    a = b;
+  }
+  // The piers of a bridge, every 40 m: a wall of concrete across under the
+  // deck, down into the land or the water.
+  let piers = 0;
+  for (let n = 0, last = -Infinity; n < road.length; n++) {
+    const p = road[n];
+    if (!deck[n] || hung[n] || twice[n] || p.d - last < 40 || spans.some(([d0, L]) => p.d > d0 - 5 && p.d < d0 + L + 5)) continue;
+    const z1 = p.z - 1.1, z0 = G.at(p.x, p.y) - 0.5;
+    if (z1 - z0 < 2) continue;
+    last = p.d;
+    piers++;
+    if (!ours(p.d)) continue;
+    const b = blockAt(p.x, p.y), m = meshOf(b, 'road');
+    const ux = Math.sin(p.dir), uy = Math.cos(p.dir), rx = Math.cos(p.dir), ry = -Math.sin(p.dir), a = 0.7, wl = edgeOf(n, -1) - 0.65, wr = edgeOf(n, 1) - 0.65;
+    const c = [[-a, -wl], [a, -wl], [a, wr], [-a, wr]].map(([u, v]) => [p.x + ux * u + rx * v, p.y + uy * u + ry * v]);
+    for (let i = 0; i < 4; i++) {
+      const [x0, y0] = c[i], [x1, y1] = c[(i + 1) % 4], len = Math.hypot(x1 - x0, y1 - y0);
+      const out = [(y1 - y0) / len, -(x1 - x0) / len, 0];
+      const v = [[x0, y0, z0], [x1, y1, z0], [x1, y1, z1], [x0, y0, z1]].map(([x, y, z]) => {
+        grow(b, x, y, z);
+        return m.v(x, y, z, out, CONCRETE);
+      });
+      m.quad(v[0], v[1], v[2], v[3]);
+    }
+  }
+  // The arch over a river: of steel, a sixth as high as it is long; its
+  // ribs beside our road and beyond the roadway of the bridge, or each side
+  // of ours if it has none, with hangers down to the deck and braces
+  // between the ribs overhead.
+  for (const [d0, L] of spans) if (ours(d0)) arch(d0, L);
+  const bridges = {
+    decks: deck.reduce((t, v, n) => t + (v && !deck[n - 1] ? 1 : 0), 0), piers, arches: spans.length, hung: hangs.length,
+    // Metres of deck with another road beside ours, on the same deck.
+    shared: Math.round(road.reduce((t, p, n) => t + (deck[n] && (edgeOf(n, -1) > p.q.w / 2 + 1 || edgeOf(n, 1) > p.q.w / 2 + 1) ? ROAD_STEP : 0), 0)),
+  };
+  // The cables of a suspension bridge, in colour c, each side 0.6 m beyond
+  // the deck's edge, evened out over 25 m either way, less near its ends (not
+  // round a tower's legs), a tube 0.8 m across from one point to the next,
+  // 5 m on, from a block of concrete at each end; the hangers every 15 m,
+  // from the parapet's top up to the cable, where that is 2 m or more.
+  function hang(c, runs) {
+    const step = Math.round(5 / ROAD_STEP), every = Math.round(15 / ROAD_STEP), even = Math.round(25 / ROAD_STEP), r = 0.4;
+    const a = runs[0][0], b = runs.at(-1)[2];
+    const line = [-1, 1].map(e => {
+      const raw = [];
+      for (let n = a; n <= b; n++) { const p = road[n], o = e * (edgeOf(n, e) + 0.6); raw.push([p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o]); }
+      return raw.map((_, i) => {
+        const k = Math.min(even, i, raw.length - 1 - i), w = raw.slice(i - k, i + k + 1);
+        return [w.reduce((t, q) => t + q[0], 0) / w.length, w.reduce((t, q) => t + q[1], 0) / w.length];
+      });
+    });
+    const at3 = (n, e, z) => [...line[e > 0 ? 1 : 0][n - a], z];
+    const quad = (pts, ...n) => {
+      const b2 = blockAt((pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2), m = meshOf(b2, 'road');
+      const v = pts.map(([x, y, z]) => { grow(b2, x, y, z); return m.v(x, y, z, n, c); });
+      m.quad(v[0], v[1], v[2], v[3]);
+    };
+    // Of eight sides, each corner facing its own way, so it shades round, also close by.
+    const tube = (A, B, dir) => {
+      const sx = Math.cos(dir), sy = -Math.sin(dir), b2 = blockAt((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), m = meshOf(b2, 'road');
+      const ring = Q => Array.from({ length: 8 }, (_, k) => {
+        const u = Math.cos((k * Math.PI) / 4), w = Math.sin((k * Math.PI) / 4);
+        const x = Q[0] + sx * u * r, y = Q[1] + sy * u * r, z = Q[2] + w * r;
+        grow(b2, x, y, z);
+        return m.v(x, y, z, [sx * u, sy * u, w], c);
+      });
+      const ra = ring(A), rb = ring(B);
+      for (let k = 0; k < 8; k++) m.quad(ra[k], ra[(k + 1) % 8], rb[(k + 1) % 8], rb[k]);
+    };
+    for (const n of [a, b]) for (const e of [-1, 1]) {
+      if (!ours(road[n].d)) continue;
+      const [x, y] = at3(n, e, 0), p = road[n];
+      penAt(x, y, 'road').box(x, y, p.z - 1.1, 5, 2.4, LOW + 2.6, Math.atan2(Math.cos(p.dir), Math.sin(p.dir)), CONCRETE);
+    }
+    for (const [n0, z0, n1, z1, sag] of runs) {
+      const zAt = n => { const t = (n - n0) / Math.max(1, n1 - n0); return Math.max(road[n].z + LOW, z0 + (z1 - z0) * t - 4 * sag * t * (1 - t)); };
+      for (const e of [-1, 1]) {
+        for (let n = n0; n < n1; n += step) {
+          const m = Math.min(n1, n + step);
+          if (!ours(road[n].d)) continue;
+          tube(at3(n, e, zAt(n)), at3(m, e, zAt(m)), road[n].dir);
+        }
+        // A hanger: two strips across each other, seen from every side.
+        for (let n = n0 + every; n < n1; n += every) {
+          const z = zAt(n) - r, base = road[n].z + 1.05, dir = road[n].dir;
+          if (!ours(road[n].d) || z - base < 2) continue;
+          const [x, y] = at3(n, e, 0);
+          for (const [ux, uy, nx, ny] of [[Math.sin(dir), Math.cos(dir), Math.cos(dir) * e, -Math.sin(dir) * e], [Math.cos(dir), -Math.sin(dir), Math.sin(dir), Math.cos(dir)]]) {
+            const w = 0.08;
+            quad([[x - ux * w, y - uy * w, base], [x + ux * w, y + uy * w, base], [x + ux * w, y + uy * w, z], [x - ux * w, y - uy * w, z]], nx, ny, 0, 1);
+          }
+        }
+      }
+    }
+  }
+  function arch(d0, L) {
+    const n0 = Math.round(d0 / ROAD_STEP), n1 = Math.round((d0 + L) / ROAD_STEP), wa = road[n0].q.w / 2;
+    // How far the roadway of the bridge lies to the right of ours (- left).
+    const offs = [];
+    for (const [k, surf, pts, bridge] of world.roads || []) {
+      if (!bridge || /cycleway|footway|path|bridleway|steps|pedestrian/.test(k)) continue;
+      const hw = sideOf([k, surf], S).w / 2;
+      for (const [x, y] of pts) {
+        const hit = nearRoad(x, y, 40);
+        if (hit.n < n0 || hit.n > n1) continue;
+        const p = road[hit.n], o = (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir);
+        if (Math.abs(o) > wa) offs.push(o + Math.sign(o) * hw); // ours itself is among the map's roads
+      }
+    }
+    const e = offs.length ? Math.sign(offs.reduce((t, o) => t + o, 0)) || 1 : 0;
+    const ribs = e ? [e * (wa + 0.9), e * (Math.max(...offs.map(o => o * e)) + 0.9)] : [-(wa + 0.9), wa + 0.9];
+    const H = L / 6, N = 32;
+    const at3 = (t, o, up = 0) => {
+      const p = place(d0 + L * t);
+      return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + 4 * H * t * (1 - t) + up, p.dir];
+    };
+    const quad = (pts, ...n) => {
+      const b = blockAt((pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2), m = meshOf(b, 'road');
+      const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, n, STEEL); });
+      m.quad(v[0], v[1], v[2], v[3]);
+    };
+    for (const o of ribs) {
+      for (let i = 0; i < N; i++) {
+        // A box 1 m across and 1.6 m high, from one point of the rib to the next.
+        const [ax, ay, az, ad] = at3(i / N, o), [bx, by, bz, bd] = at3((i + 1) / N, o);
+        const ra = [Math.cos(ad) * 0.5, -Math.sin(ad) * 0.5], rb = [Math.cos(bd) * 0.5, -Math.sin(bd) * 0.5];
+        const P = (q, r, s, dz) => [q[0] + r[0] * s, q[1] + r[1] * s, q[2] + dz];
+        const A = [ax, ay, az], B = [bx, by, bz];
+        quad([P(A, ra, -1, 0.8), P(A, ra, 1, 0.8), P(B, rb, 1, 0.8), P(B, rb, -1, 0.8)], 0, 0, 1);
+        quad([P(A, ra, -1, -0.8), P(A, ra, 1, -0.8), P(B, rb, 1, -0.8), P(B, rb, -1, -0.8)], 0, 0, -1);
+        for (const s2 of [-1, 1]) quad([P(A, ra, s2, -0.8), P(B, rb, s2, -0.8), P(B, rb, s2, 0.8), P(A, ra, s2, 0.8)], ra[0] * 2 * s2, ra[1] * 2 * s2, 0);
+      }
+      // Hangers every 12 m, where the rib is 3 m or more over the deck.
+      for (let t = 12 / L; t < 1; t += 12 / L) {
+        const [x, y, z, dir] = at3(t, o), base = place(d0 + L * t).z + 1.05;
+        if (z - 0.8 - base < 3) continue;
+        const ux = Math.sin(dir) * 0.12, uy = Math.cos(dir) * 0.12;
+        quad([[x - ux, y - uy, base], [x + ux, y + uy, base], [x + ux, y + uy, z - 0.8], [x - ux, y - uy, z - 0.8]], Math.cos(dir), -Math.sin(dir), 0, 1);
+      }
+    }
+    // Braces between the ribs overhead, where one rides 8 m or more under them.
+    for (let t = 0.1; t < 0.95; t += 24 / L) {
+      const [x0, y0, z0] = at3(t, ribs[0], -0.8), [x1, y1, z1, dir] = at3(t, ribs[1], -0.8);
+      if (z0 - place(d0 + L * t).z < 8) continue;
+      const ux = Math.sin(dir) * 0.4, uy = Math.cos(dir) * 0.4;
+      quad([[x0 - ux, y0 - uy, z0], [x0 + ux, y0 + uy, z0], [x1 + ux, y1 + uy, z1], [x1 - ux, y1 - uy, z1]], 0, 0, -1, 1);
+      quad([[x0 - ux, y0 - uy, z0], [x1 - ux, y1 - uy, z1], [x1 - ux, y1 - uy, z1 + 0.8], [x0 - ux, y0 - uy, z0 + 0.8]], -Math.sin(dir), -Math.cos(dir), 0, 1);
+    }
+  }
+  Object.assign(W, { bridges });
+}
