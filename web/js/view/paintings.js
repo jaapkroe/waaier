@@ -10,8 +10,9 @@
 // it is to a side, and paint.js's NOISE. relief: how much higher its highest
 // is than its lowest, m, a little more than real so that the light shows it.
 // The mean of its colours is brought to the plain colour, so only how they
-// differ counts. own: the colour it has on the whole where that is not its
-// plain one (a wood's floor is not of its crowns' green).
+// differ counts; show: how much of that it shows, 1 where not said. own: its
+// colour where that is not its plain one, as light (a wood's floor is not of
+// its crowns' green).
 // step: over which parts of its width it is the same bond, so that it can be shifted by so many of them.
 // worn: laid over a paint of any colour. It gives then: how light, 1 as the
 // paint; how much it is a joint's mortar, not the paint; how much its own hue
@@ -53,15 +54,15 @@ vec4 paint(vec2 u) {
   vec4 clod = cells(u, ivec2(110), 21, 1.0), big = cells(u, ivec2(40), 23, 1.0);
   float lump = 0.6 * smoothstep(0.6, 0.0, clod.x) + 0.4 * smoothstep(0.7, 0.1, big.x), n = fbm(u, 4, 7);
   return vec4(mix(${EARTH} * 1.6, P, 0.3) * (0.55 + 0.4 * lump) * (0.9 + 0.2 * clod.z) * (0.8 + 0.3 * ridge) * (1.0 + 0.2 * n), 0.3 * ridge + 0.18 * lump);
-}`, strew: [{ n: 9000, far: 0.3, lie: `
+}`, strew: [{ n: 12000, far: 0.2, lie: `
     // Sown in rows, thinner where the ground is poor.
     float row = at.x * 16.0 + 0.4 * fbm(at, 4, 3), off = abs(fract(row) - 0.5) * 2.0;
     bool grown = off < 0.35 + 0.75 * r.x * r.x && fbm(at, 4, 7) + 1.1 * fbm(at, 20, 8) > -0.75 + 0.5 * off;
-    return grown ? vec4(0.24 * (0.6 + 0.6 * r.y), 0.05 * (0.6 + 0.6 * q.x), 6.2832 * r.z, 0.5 * (q.y - 0.5)) : vec4(0.0);`, look: `
-    vec3 c = P * mix(0.74, 1.1, k) * (0.88 + 0.24 * r.x) * mix(0.62, 1.08, z) * (1.0 + 0.2 * fbm(u, 4, 7));
+    return grown ? vec4(0.19 * (0.6 + 0.6 * r.y), 0.034 * (0.6 + 0.6 * q.x), 6.2832 * r.z, 0.5 * (q.y - 0.5)) : vec4(0.0);`, look: `
+    vec3 c = P * mix(0.78, 1.06, k) * (0.9 + 0.2 * r.x) * mix(0.7, 1.05, z) * (1.0 + 0.2 * fbm(u, 4, 7));
     return vec4(c * mix(vec3(1.0), vec3(1.1, 1.0, 0.8), step(0.7, q.z)) * (1.0 - 0.2 * x * x), 0.35 + 0.35 * z + 0.2 * k);` }] },
   // A wood's floor: fallen leaves over dark earth, twigs, moss.
-  forest: { relief: 0.05, own: '#6f5b43', glsl: `
+  forest: { relief: 0.05, own: '#6a5a42', glsl: `
 vec4 paint(vec2 u) {
   return vec4(vec3(0.2, 0.155, 0.11) * (1.0 + 0.6 * grit(u, 60, 17) + 0.4 * fbm(u, 8, 3)), 0.08 + 0.1 * fbm(u, 30, 5));
 }`, strew: [{ n: 3800, leaf: 1, lie: 'return vec4(0.085 * (0.6 + 0.7 * r.x), 0.042 * (0.7 + 0.5 * r.y), 6.2832 * r.z, 0.35 * (q.x - 0.5));', look: `
@@ -170,7 +171,7 @@ vec4 paint(vec2 u) {
   return vec4(mix(joint, c, on), clamp(0.15 + 0.6 * on + 0.12 * b.own.z * on + 0.05 * grit, 0.0, 1.0));
 }` },
   // Asphalt: the stones of its mix, pale and dark, worn bare, in bitumen with pores.
-  asphalt: { relief: 0.0045, glsl: `
+  asphalt: { relief: 0.0045, show: 0.6, glsl: `
 vec4 paint(vec2 u) {
   vec4 a = cells(u, ivec2(128), 1, 1.0), b = cells(u, ivec2(230), 3, 1.0);
   float n = fbm(u, 6, 5), worn = fbm(u, 11, 15);
@@ -184,7 +185,7 @@ vec4 paint(vec2 u) {
   return vec4(c, clamp(0.3 + 0.32 * s * (0.6 + 0.4 * a.z) + 0.2 * t + 0.08 * n - 0.3 * pore, 0.0, 1.0));
 }` },
   // Setts of stone in rows, their heads worn round, each its own grey; earth, grit and some moss between.
-  setts: { relief: 0.03, step: [12, 7], glsl: `
+  setts: { relief: 0.03, show: 0.8, step: [12, 7], glsl: `
 vec4 paint(vec2 u) {
   vec2 w = u + 0.006 * vec2(fbm(u, 16, 3), fbm(u, 16, 4));
   Brick b = bricks(w, ivec2(12, 14), vec2(S), 0.5, 0.013, 0.026, 0.8, 1);
@@ -220,7 +221,7 @@ vec4 paint(vec2 u) {
   return vec4(mix(joint, c, on), clamp(0.12 + on * (0.45 + 0.3 * smoothstep(0.0, 0.012, d) * (0.6 + 0.4 * q.y)) + 0.06 * rough, 0.0, 1.0));
 }` },
   // Gravel, rolled into its dust: pale stones of all sizes.
-  gravel: { relief: 0.022, glsl: `
+  gravel: { relief: 0.022, show: 0.7, glsl: `
 vec4 paint(vec2 u) {
   vec4 a = cells(u, ivec2(46), 1, 1.0), b = cells(u, ivec2(92), 3, 1.0), d = cells(u, ivec2(180), 5, 1.0);
   float n = fbm(u, 4, 7), dust = fbm(u, 30, 9);
@@ -275,7 +276,7 @@ vec4 paint(vec2 u) {
   float wave = fbm(u, ivec2(7, 5), 1), grain = grit(u, 120, 7), run = fbm(u, ivec2(24, 2), 11), stain = fbm(u, 3, 21);
   vec4 k = cells(u + 0.05 * vec2(fbm(u, 6, 31), fbm(u, 6, 32)), ivec2(3), 33, 1.0);
   float crack = smoothstep(0.012, 0.002, k.y) * smoothstep(0.1, 0.45, fbm(u, 4, 35));
-  float tone = 1.0 + 0.05 * wave + 0.055 * grain - 0.1 * smoothstep(0.0, 0.7, run) - 0.09 * smoothstep(0.05, 0.6, stain) - 0.2 * crack;
+  float tone = 1.0 + 0.05 * wave + 0.055 * grain - 0.055 * smoothstep(0.0, 0.7, run) - 0.09 * smoothstep(0.05, 0.6, stain) - 0.2 * crack;
   return vec4(tone, 0.0, clamp(0.5 + 0.12 * stain, 0.0, 1.0), clamp(0.5 + 0.28 * wave + 0.12 * grain - 0.4 * crack, 0.0, 1.0));
 }` },
   // Blocks of natural stone in rough courses, long and short, their faces dressed by hand.

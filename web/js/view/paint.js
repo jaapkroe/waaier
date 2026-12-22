@@ -218,6 +218,13 @@ const OPEN = 1, WORN = 2;
 // The first of two texture units of its own, and how many pixels to a side its goal is measured at.
 const FROM = 14, FIRST = 128;
 
+// The colour [r, g, b] a painting has on the whole: its plain one, or as light as that its own.
+export function wholeOf({ own }, plain) {
+  if (!own) return plain;
+  const c = [1, 3, 5].map(k => parseInt(own.slice(k, k + 2), 16)), y = v => LUMA[0] * v[0] + LUMA[1] * v[1] + LUMA[2] * v[2];
+  return c.map(v => (v * y(plain)) / y(c));
+}
+
 const pause = () => new Promise(r => setTimeout(r));
 
 export class Painter {
@@ -357,7 +364,7 @@ export class Painter {
       gl.deleteProgram(cloudy);
     }
     for (const [i, { painting, plain, size = 1 }] of list.entries()) {
-      const goal = (painting.own ? [1, 3, 5].map(k => parseInt(painting.own.slice(k, k + 2), 16)) : plain)?.map(v => v / 255);
+      const goal = plain && wholeOf(painting, plain).map(v => v / 255);
       if (painting.draw) this.#put(a, i, this.#sheet(a.n, painting.draw(a.n, plain)), { kind: OPEN, goal });
       else {
         const sheet = this.#sheet(a.n);
@@ -378,7 +385,8 @@ export class Painter {
         gl.activeTexture(gl.TEXTURE0 + FROM);
         gl.bindTexture(gl.TEXTURE_2D, sheet.map);
         gl.generateMipmap(gl.TEXTURE_2D);
-        this.#put(a, i, sheet, { kind: painting.worn ? WORN : 0, goal: painting.worn ? undefined : goal, steep: ((painting.relief || 0) * a.n) / size, even: !painting.wide });
+        const { worn, show, relief = 0, wide } = painting;
+        this.#put(a, i, sheet, { kind: worn ? WORN : 0, goal: worn ? undefined : goal, show, steep: (relief * a.n) / size, even: !wide });
       }
       gl.activeTexture(gl.TEXTURE0);
       await pause();

@@ -566,7 +566,7 @@ a plain colour: the one the world gives that land in summer, or that road
 where nothing changes it. A point of the ground shows the pictures of its
 triangle's corners' materials, each changed as the colours of its corners are
 from its plain one (`toward`, `tint`): as much lighter or darker, and what
-of their colour that leaves added. So a picture shows its own colours in
+of their colour that leaves added, as much as a spot is light. So a picture shows its own colours in
 summer, also where it borders another land, and the season and the region
 change it as they change the world's colour, its details as they are. Where two
 meet, the higher spots of each stand over the lower of the other: grass over

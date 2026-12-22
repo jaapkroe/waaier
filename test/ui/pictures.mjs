@@ -13,7 +13,7 @@ try {
   page.on('pageerror', e => faults.push(e.message));
   await page.goto(APP);
   const got = await page.evaluate(async () => {
-    const [{ Pictures }, { GROUNDS, WALLS, KITS, BARKS }, { MATERIALS, SHEETS }, { FRONTS }, { KIT }] = await Promise.all(['/js/view/pictures.js', '/js/view/paintings.js',
+    const [{ Pictures }, { wholeOf }, { GROUNDS, WALLS, KITS, BARKS }, { MATERIALS, SHEETS }, { FRONTS }, { KIT }] = await Promise.all(['/js/view/pictures.js', '/js/view/paint.js', '/js/view/paintings.js',
       '/js/engine/scenery.js', '/js/engine/things.js', '/js/view/rider3d.js'].map(m => import(m)));
     const gl = new OffscreenCanvas(8, 8).getContext('webgl2'), f = gl.createFramebuffer(), real = window.fetch;
     // A model's picture of asphalt, all of one colour, and of nothing else.
@@ -41,9 +41,8 @@ try {
       const across = k => of(i => [i * n + k, i * n + ((k + 1) % n)]), up = k => of(i => [k * n + i, ((k + 1) % n) * n + i]);
       return [across, up].map(q => [q(n - 1), Math.max(...Array.from({ length: n - 1 }, (_, k) => q(k)))]);
     };
-    const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
     const { map, slopes, n } = m.maps.ground, out = { kinds: Object.keys(m.maps).map(all), error: String(m.error || '') };
-    const ground = () => MATERIALS.map((x, i) => ({ name: x.name, want: GROUNDS[x.name].own ? hex(GROUNDS[x.name].own) : x.plain, got: mean(map, i, n) }));
+    const ground = () => MATERIALS.map((x, i) => ({ name: x.name, want: wholeOf(GROUNDS[x.name], x.plain), got: mean(map, i, n) }));
     // How light its sixteen parts are, the lightest to the darkest.
     const parts = (m2, i, k) => { const p = read(m2, i, Math.log2(k) - 2, 4), y = Array.from({ length: 16 }, (_, j) => p[4 * j] + 2 * p[4 * j + 1] + p[4 * j + 2]); return Math.max(...y) / Math.min(...y); };
     out.ground = ground().map((x, i) => ({ ...x, slope: mean(slopes, i, n).slice(0, 2), seams: seam(read(map, i, 0, n), n), patches: parts(map, i, n) }));
@@ -104,7 +103,7 @@ try {
   assert.deepEqual(got.kinds.map(k => k.kind), ['wide', 'ground', 'sheets', 'fronts', 'kit']);
   const near = (a, b, most, what) => b.forEach((v, i) => assert.ok(Math.abs(a[i] - v) <= most, `${what}: ${a.slice(0, b.length).map(Math.round)}, not ${b.map(Math.round)}`));
   for (const { name, want, got: c, slope, seams, patches } of got.ground) {
-    near(c, want, 16, `${name} on the whole`);
+    near(c, want, 4, `${name} on the whole`);
     near(slope, [127.5, 127.5], 4, `${name}: how it slopes on the whole`);
     for (const [there, most] of seams) assert.ok(there <= most * 1.2 + 2, `${name}: its edges meet (${there.toFixed(1)}, elsewhere ${most.toFixed(1)} at most)`);
     assert.ok(patches < 1.16, `${name}: no part of it so light or dark that one sees it again and again: ${patches.toFixed(2)}`);
