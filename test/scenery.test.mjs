@@ -677,14 +677,14 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
     for (const [, n] of triangles(s, kind)) { const c = [0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join(); out.set(c, (out.get(c) || 0) + 1); }
     return out;
   };
-  const stone = s => (s.get(inked('#a9a398')) || 0) + (s.get(inked('#b3ada1')) || 0), rail = s => s.get(inked('#a3aaae')) || 0;
+  const stone = s => (s.get(inked('#a9a398')) || 0) + (s.get(inked('#b3ada1')) || 0), rail = s => s.get(inked(LANDS.ES.rail)) || 0;
   const alps = colours(alpeBuilt(), 'road'), it = colours(S.build({ ...alpe.world, land: 'IT' }, alpe.route), 'road');
   assert.ok(stone(alps) > 500 && !rail(alps), `the Alpe: stone walls (${stone(alps)}), no rail`);
   assert.ok(stone(it) === stone(alps) && !rail(it), `in Italy stone walls as in France (${stone(it)}), no rail`);
   const co = S.build({ ...alpe.world, land: 'CO' }, alpe.route), t = colours(co, 'road');
   assert.ok(rail(t) > 500 && !stone(t), `in Colombia a guard rail (${rail(t)}), no stone wall`);
   // The lines of ours: built without the map's other roads, which have their own.
-  const yellow = s => colours(s, 'mark').get(inked('#e5b532')) || 0, white = s => colours(s, 'mark').get(inked('#ffffff')) || 0;
+  const yellow = s => colours(s, 'mark').get(inked(LANDS.US.mid.c)) || 0, white = s => colours(s, 'mark').get(inked(LANDS.FR.mid.c)) || 0;
   const alone = (w, land, r = alpe.route) => S.build({ ...w, roads: [], ...(land && { land }) }, r);
   const fr = white(alone(alpe.world));
   assert.ok(yellow(alone(alpe.world, 'CO')) > 100 && !yellow(alone(alpe.world)), 'yellow down the middle in Colombia, not in France');
@@ -708,7 +708,7 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
 test('the line down the middle stops at a zebra', need('alpe'), () => {
   const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), at = [2990, 5005].map(d => place(d));
   const points = [...(alpe.world.points || []), ...at.map(p => ['crossing', p.x, p.y])];
-  for (const [land, c] of [['US', '#e5b532'], ['FR', '#ffffff']]) {
+  for (const [land, c] of [['US', LANDS.US.mid.c], ['FR', LANDS.FR.mid.c]]) {
     const s = S.build({ ...alpe.world, land, points }, alpe.route), want = inked(c), near = [0, 0];
     for (const [, n] of triangles(s, 'mark')) {
       const v = [0, 1, 2].map(k => s.idx[n + k]);
@@ -968,7 +968,7 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
     return out;
   };
   // Red ones on a cycle path, else the red-brown of the Low Countries.
-  const clinker = inked('#9a6552'), path = inked(RED_PATH);
+  const clinker = inked(REGIONS.nl.cobble), path = inked(RED_PATH);
   const stretches = nij.route.surface;
   assert.ok(stretches.length > 3);
   let seen = 0;
@@ -1030,13 +1030,15 @@ test('the pictures of what the world is made of: each of its own name', () => {
 test('a corner of the ground has the hue of its own material, also beside another land', need('kwaremont'), () => {
   const w = load('kwaremont'), s = S.build(w.world, w.route);
   for (const name of ['forest', 'meadow']) {
-    const at = S.MATERIALS.findIndex(m => m.name === name) + 1, plain = S.MATERIALS[at - 1].plain, hue = plain[0] / plain[1];
+    // Its own is of two colours, mixed.
+    const at = S.MATERIALS.findIndex(m => m.name === name) + 1, two = S.seasonColours('summer', 52).ground[S.MATERIALS[at - 1].lands[0]].slice(0, 2).map(c => c[0] / c[1]);
     let n = 0;
     for (const [, t] of triangles(s, 'near')) for (let k = 0; k < 3; k++) {
       const v = s.idx[t + k];
       if (matOf(s, v) !== at) continue;
       n++;
-      near(s.col[v * 4] / s.col[v * 4 + 1], hue, 0.03, `${name}: red to green`);
+      const hue = s.col[v * 4] / s.col[v * 4 + 1];
+      assert.ok(hue > Math.min(...two) - 0.02 && hue < Math.max(...two) + 0.02, `${name}: red to green ${hue}, its own ${two}`);
     }
     assert.ok(n > 5000, `${n} corners of ${name}`);
   }
@@ -1347,7 +1349,7 @@ test('the seasons: fresh in spring, turning in autumn, bare in winter; less of i
   assert.ok(forest(S.seasonColours('winter', 45, true))[1] > forest(winter)[1], 'the green of a fir wood');
 });
 
-test('a world in the season and weather of the ride: bare trees, snow up high, a darker road in the rain', need('ballon'), () => {
+test('a world in the season of the ride: bare trees, snow up high; its weather is not in the build', need('ballon'), () => {
   const w = load('ballon');
   const mean = (s, kind, pick = () => true) => {
     const sum = [0, 0, 0];
@@ -1370,9 +1372,11 @@ test('a world in the season and weather of the ride: bare trees, snow up high, a
   const [cold, warm] = [mean(winter, 'near', top), mean(summer, 'near', top)];
   assert.ok(Math.min(...cold) > 200 && Math.min(...warm) < 200, `snow on the top in winter: ${cold.map(Math.round)}, not in summer: ${warm.map(Math.round)}`);
   assert.ok(Math.min(...mean(winter, 'near', low)) < 200, 'none down in the valley');
-  const road = s => mean(s, 'road').reduce((t, v) => t + v, 0);
-  assert.ok(road(winter) < road(summer) * 0.9, 'a wet road is darker');
-  assert.ok(winter.fog <= 1600, 'one sees less far in the rain');
+  // The rain, which the shaders have (view/light.js), may come and go: the road is as dry in its colours.
+  assert.deepEqual(mean(winter, 'mark'), mean(summer, 'mark'));
+  assert.equal(winter.fog, summer.fog);
+  const dark = Object.fromEntries(S.MATERIALS.map(m => [m.name, m.dark || 0]));
+  assert.ok(dark.asphalt > 0.25 && dark.asphalt > dark.verge && dark.snow === 0, 'a wet road is darker, more than grass');
 });
 
 // A long route's world comes in pieces whose grids overlap (docs/world3d.md,

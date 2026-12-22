@@ -68,20 +68,20 @@ export const ORIGIN = 512;
 // has its material, and 1, beside its colour; 0: none (water, walls); a
 // house's face what it is made of (things.js's FRONTS).
 export const MATERIALS = [
-  { name: 'grass', size: 1.28, lands: [GRASS, PARK, TOWN, ORCHARD, CEMETERY, PITCH] },
-  { name: 'meadow', size: 1.6, lands: [MEADOW] },
-  { name: 'field', size: 8, lands: [FARM] },
-  { name: 'forest', size: 2, lands: [FOREST], under: true },
-  { name: 'heath', size: 2, lands: [HEATH, SCRUB] },
-  { name: 'sand', size: 2, lands: [SAND] },
-  { name: 'rock', size: 2.56, lands: [ROCK] },
+  { name: 'grass', size: 1.28, lands: [GRASS, PARK, TOWN, ORCHARD, CEMETERY, PITCH], dark: 0.08 },
+  { name: 'meadow', size: 1.6, lands: [MEADOW], dark: 0.08 },
+  { name: 'field', size: 8, lands: [FARM], dark: 0.15 },
+  { name: 'forest', size: 2, lands: [FOREST], under: true, dark: 0.1 },
+  { name: 'heath', size: 2, lands: [HEATH, SCRUB], dark: 0.12 },
+  { name: 'sand', size: 2, lands: [SAND], dark: 0.3 },
+  { name: 'rock', size: 2.56, lands: [ROCK], dark: 0.28 },
   { name: 'snow', size: 3.2, lands: [SNOW] },
-  { name: 'marsh', size: 4, lands: [WET] },
-  { name: 'soil', size: 1.6, lands: [VINEYARD], under: true },
+  { name: 'marsh', size: 4, lands: [WET], dark: 0.08 },
+  { name: 'soil', size: 1.6, lands: [VINEYARD], under: true, dark: 0.3 },
   { name: 'slabs', size: 2, lands: [PAVED], shine: 0.7, dark: 0.32 },
   { name: 'asphalt', size: 1.6, shine: 1, dark: 0.32, plain: BASE.road },
   { name: 'setts', size: 2, shine: 0.7, dark: 0.32, plain: BASE.cobble },
-  { name: 'clinkers', size: 2, shine: 0.7, dark: 0.32, plain: '#9a6552' },
+  { name: 'clinkers', size: 2, shine: 0.7, dark: 0.32, plain: '#75655c' },
   { name: 'gravel', size: 1.6, dark: 0.32, plain: BASE.gravel },
   { name: 'dirt', size: 1.6, dark: 0.32, plain: LOOSE.dirt },
   { name: 'verge', size: 1.6, dark: 0.15, plain: BASE.verge },
@@ -122,15 +122,15 @@ function noise(x, y, s) {
 
 // Each class of ground: two colours, mixed by noise (FARM: one of five fields).
 const GROUND = {
-  [GRASS]: ['#a8cf86', '#bcd99b', 0.6], [MEADOW]: ['#a8cf86', '#bcd99b', 0.6], [PARK]: ['#b4d896', '#b4d896', 0],
-  [FOREST]: ['#4f8a55', '#5f9a5c', 1], [HEATH]: ['#94876a', '#a07f97', 1], [SAND]: ['#ebdcae', '#ebdcae', 0],
-  [ROCK]: ['#a29d95', '#b9b4aa', 1], [TOWN]: ['#b5cf98', '#c9d1b0', 1], [PAVED]: ['#c9c6be', '#c9c6be', 0],
-  [WATER]: ['#2f5a73', '#2f5a73', 0], [SEA]: ['#2b5672', '#31607a', 1], [SNOW]: ['#f3f6f9', '#f3f6f9', 0],
-  [WET]: ['#9cc4a4', '#9cc4a4', 0], [ORCHARD]: ['#b7d58a', '#b7d58a', 0], [SCRUB]: ['#8fa86c', '#a1b57c', 1],
-  [CEMETERY]: ['#97bf7f', '#a9c98e', 0.5], [PITCH]: ['#7fbf5f', '#8cc96b', 0.3], [VINEYARD]: ['#9fae66', '#b8a77c', 1],
+  [GRASS]: ['#6a7a38', '#828b46', 1], [MEADOW]: ['#6a7a38', '#828b46', 1], [PARK]: ['#687c38', '#7a8843', 1],
+  [FOREST]: ['#4b5330', '#625c40', 1], [HEATH]: ['#6a6640', '#63504a', 1], [SAND]: ['#cbbb93', '#cbbb93', 0],
+  [ROCK]: ['#8b897c', '#a3a096', 1], [TOWN]: ['#74803f', '#85806a', 1], [PAVED]: ['#a7a299', '#a7a299', 0],
+  [WATER]: ['#3c5b67', '#3c5b67', 0], [SEA]: ['#31596e', '#3a687b', 1], [SNOW]: ['#eef1f4', '#eef1f4', 0],
+  [WET]: ['#707d4c', '#707d4c', 0], [ORCHARD]: ['#72803f', '#72803f', 0], [SCRUB]: ['#626c37', '#76794a', 1],
+  [CEMETERY]: ['#6f8045', '#7c8a4e', 0.5], [PITCH]: ['#5f7f39', '#6a8a41', 0.3], [VINEYARD]: ['#64712f', '#8c7a57', 1],
 };
 for (const k in GROUND) GROUND[k] = [hex(GROUND[k][0]), hex(GROUND[k][1]), GROUND[k][2]];
-const FIELDS = ['#e3d28f', '#a8cf7e', '#c8d98a', '#b6d38c', '#d9c27c'].map(hex);
+const FIELDS = ['#93795b', '#5f7c3f', '#858c46', '#6f8040', '#a08763'].map(hex);
 // Adds the colour of ground of class k, times wt, to acc: of own (the
 // season's and the place's colours), else summer's.
 function paint(acc, k, n, wt, own = GROUND, fields = FIELDS) {
@@ -150,12 +150,12 @@ for (const m of MATERIALS) m.plain = m.plain ? hex(m.plain) : summer(m.lands[0])
 
 // The leaves of each kind of tree in summer.
 const LEAF = {
-  broad: ['#5f9a5c', '#6aa562', '#558f55', '#4f8a4c', '#679d55'], pine: ['#3f6f4f', '#4a7a55', '#466f4a'], fir: ['#2f5a40', '#36624a', '#2b5039'],
-  poplar: ['#6aa05a', '#75a862'], birch: ['#8fbf6a', '#9ac772', '#86b765'], willow: ['#8cae78', '#98b884', '#83a670'],
-  fruit: ['#6ea85c', '#7db368', '#689f55'], bush: ['#557f45', '#628c4f', '#6b9150', '#4d7440'],
+  broad: ['#647a3e', '#6c8044', '#597038', '#536834', '#68793c'], pine: ['#495a36', '#52643c', '#455532'], fir: ['#3b482a', '#435030', '#364329'],
+  poplar: ['#667d3e', '#6e8544'], birch: ['#7f9149', '#88994f', '#788a45'], willow: ['#7b8a55', '#84935d', '#72814e'],
+  fruit: ['#667f3e', '#708846', '#5f7638'], bush: ['#54642f', '#5e6e36', '#657238', '#4c5a2a'],
 };
 // The rows of vines in summer (things.js draws them).
-const VINE = '#6a8a3c';
+const VINE = '#5c6e2c';
 // What loses its leaves in winter: all but the pines and firs.
 export const BARE = ['broad', 'poplar', 'birch', 'willow', 'fruit', 'bush'];
 // The other seasons, over summer: the ground, the five fields, the leaves
@@ -164,26 +164,26 @@ export const BARE = ['broad', 'poplar', 'birch', 'willow', 'fruit', 'bush'];
 // leaves turning. Winter: dull grass, bare fields, bare woods.
 const SEASON = {
   spring: {
-    ground: { [GRASS]: ['#9fd27c', '#b5de94', 0.6], [MEADOW]: ['#9fd27c', '#b5de94', 0.6], [FOREST]: ['#5c9a52', '#78ad60', 1], [PARK]: ['#a6d888', '#a6d888', 0],
-      [ORCHARD]: ['#c9dcae', '#c9dcae', 0], [TOWN]: ['#acd28f', '#c3d6ac', 1], [SCRUB]: ['#8fae68', '#a3bb7a', 1], [VINEYARD]: ['#a7b86c', '#b8a77c', 1] },
-    fields: ['#b9dc84', '#9fcd73', '#e6d84e', '#a88f6d', '#c4df8c'], vine: '#86b357',
-    leaf: { broad: ['#7fb85e', '#8cc267', '#74ad58', '#93c46c'], birch: ['#a9d474', '#b3da7c'], poplar: ['#8cc26a', '#97c873'], willow: ['#a8c97e', '#b3d088'],
-      fruit: ['#f3ecef', '#f5e1e8', '#eef0e4'], bush: ['#6f9c50', '#7aa858', '#66924a'] },
+    ground: { [GRASS]: ['#7b8f45', '#8c9b53', 0.6], [MEADOW]: ['#7b8f45', '#8c9b53', 0.6], [FOREST]: ['#53602f', '#6e693b', 1], [PARK]: ['#748b3e', '#7e9148', 0],
+      [ORCHARD]: ['#8e9860', '#8e9860', 0], [TOWN]: ['#7c8b49', '#858657', 1], [SCRUB]: ['#667337', '#7a804a', 1], [VINEYARD]: ['#6e7b36', '#917f5b', 1] },
+    fields: ['#89904c', '#6b8740', '#cfc043', '#977f5e', '#8a8f52'], vine: '#6f8538',
+    leaf: { broad: ['#7c8e3f', '#879646', '#72863b', '#8c984a'], birch: ['#92a250', '#9aa756'], poplar: ['#819848', '#889d50'], willow: ['#8e9d58', '#97a45e'],
+      fruit: ['#ebe3e5', '#eddde2', '#e6e8de'], bush: ['#687a37', '#71833c', '#607132'] },
   },
   autumn: {
-    ground: { [GRASS]: ['#a9c27f', '#bccf95', 0.6], [MEADOW]: ['#a9c27f', '#bccf95', 0.6], [FOREST]: ['#7d7a43', '#9a6a3a', 1], [HEATH]: ['#8f7c5e', '#9a8a66', 1],
-      [PARK]: ['#b1c98b', '#b1c98b', 0], [ORCHARD]: ['#b5c487', '#b5c487', 0], [SCRUB]: ['#988e5c', '#a8925f', 1], [VINEYARD]: ['#b0a25e', '#b39a70', 1] },
-    fields: ['#c9a77c', '#b9965f', '#a8c27a', '#d7c084', '#9c7a58'], vine: '#c29a3e',
-    leaf: { broad: ['#c9893c', '#a8783e', '#d39b45', '#8f8a3e', '#b5652f'], birch: ['#d8b04a', '#e0bd55', '#c9a23f'], poplar: ['#d4b24c', '#c9a64a'],
-      willow: ['#b9b46a', '#a9a85e'], fruit: ['#c99a4a', '#b5873e', '#a8a04a'], bush: ['#9a7a3c', '#87763e', '#a3693a', '#7f7a40'] },
+    ground: { [GRASS]: ['#7d8648', '#8e9255', 0.6], [MEADOW]: ['#7d8648', '#8e9255', 0.6], [FOREST]: ['#715c34', '#954d2f', 1], [HEATH]: ['#685c35', '#7b693c', 1],
+      [PARK]: ['#788341', '#82894b', 0], [ORCHARD]: ['#818a4c', '#818a4c', 0], [SCRUB]: ['#796f40', '#8d764c', 1], [VINEYARD]: ['#837e3c', '#8c7551', 1] },
+    fields: ['#b5956b', '#a68652', '#869350', '#c2ab72', '#8c6d4c'], vine: '#af8935',
+    leaf: { broad: ['#b57a34', '#976b35', '#be8a3b', '#817b35', '#a35a28'], birch: ['#c29d40', '#caa849', '#b59036'], poplar: ['#bf9e41', '#b59440'],
+      willow: ['#a6a05b', '#989651'], fruit: ['#b58940', '#a37835', '#978e40'], bush: ['#8b6d34', '#7a6935', '#935d32', '#726d37'] },
   },
   winter: {
-    ground: { [GRASS]: ['#a6b088', '#b5bb98', 0.6], [MEADOW]: ['#a6b088', '#b5bb98', 0.6], [FOREST]: ['#6e6a58', '#5d6651', 1], [HEATH]: ['#8a7b68', '#958670', 1],
-      [PARK]: ['#adb690', '#adb690', 0], [TOWN]: ['#b7bea3', '#c5c6b3', 1], [ORCHARD]: ['#a7ae88', '#a7ae88', 0], [SCRUB]: ['#8d896c', '#9b957a', 1],
-      [WET]: ['#a2b29c', '#a2b29c', 0], [CEMETERY]: ['#9fae88', '#aab693', 0.5], [VINEYARD]: ['#9a9276', '#a8977a', 1] },
-    fields: ['#9c876b', '#a8946f', '#9fae84', '#8f7b63', '#b3a27c'], vine: '#76675a',
-    leaf: { broad: ['#7d6e60', '#86766a', '#756759'], birch: ['#938679', '#9d9083'], poplar: ['#7f7166', '#887a6e'], willow: ['#93845f', '#9c8c66'],
-      fruit: ['#7a6b5d', '#84756a'], bush: ['#7c6c58', '#86745f', '#6f6450'] },
+    ground: { [GRASS]: ['#808257', '#95956a', 0.6], [MEADOW]: ['#808257', '#95956a', 0.6], [FOREST]: ['#645044', '#504033', 1], [HEATH]: ['#645b3a', '#766641', 1],
+      [PARK]: ['#7b834d', '#86885a', 0], [TOWN]: ['#8c8f66', '#989075', 1], [ORCHARD]: ['#7f8459', '#7f8459', 0], [SCRUB]: ['#706b4c', '#837861', 1],
+      [WET]: ['#73774f', '#73774f', 0], [CEMETERY]: ['#737b4e', '#81865b', 0.5], [VINEYARD]: ['#74724b', '#847259', 1] },
+    fields: ['#8c785c', '#97845f', '#7e8659', '#816d55', '#a1906b'], vine: '#6a5c4d',
+    leaf: { broad: ['#706253', '#79695b', '#695c4d'], birch: ['#847768', '#8d8071'], poplar: ['#726558', '#7a6d5f'], willow: ['#847552', '#8c7d58'],
+      fruit: ['#6e5f50', '#77685b'], bush: ['#70604c', '#796752', '#645945'] },
   },
 };
 for (const s of Object.values(SEASON)) for (const k in s.ground) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
@@ -195,11 +195,10 @@ export const PLANTS = ['grass', 'flowers', 'fern', 'reed'];
 // docs/world3d.md, "Trees and plants"), one each: of a kind of tree its
 // leaves or needles, and the plants, cut out for cards; bark to lay round a
 // trunk. plain: the colour its picture has on the whole, which plants.py
-// brings it to: of a tree's leaves those of summer; a plant's own in summer
-// (build changes it).
-const mean = cs => cs.map(hex).reduce((a, c) => a.map((v, i) => v + c[i] / cs.length), [0, 0, 0]).map(Math.round);
+// brings it to; the trees' and the plants' colours change it (build).
 export const SHEETS = [
-  ...TREES.map(name => ({ name, plain: mean(LEAF[name]) })),
+  { name: 'pine', plain: [69, 115, 79] }, { name: 'broad', plain: [94, 151, 87] }, { name: 'fir', plain: [48, 89, 65] }, { name: 'poplar', plain: [112, 164, 94] },
+  { name: 'birch', plain: [144, 191, 107] }, { name: 'willow', plain: [141, 175, 121] }, { name: 'fruit', plain: [113, 169, 94] }, { name: 'bush', plain: [92, 132, 73] },
   { name: 'bark', plain: [92, 74, 59] }, { name: 'birch-bark', plain: [219, 217, 204] }, { name: 'pine-bark', plain: [153, 97, 64] },
   { name: 'grass', plain: [122, 142, 75] }, { name: 'flowers', plain: [109, 119, 69] }, { name: 'fern', plain: [110, 135, 72] },
   { name: 'reed', plain: [112, 123, 82] },
@@ -406,8 +405,8 @@ class Many {
 
 // ---------- the road ----------
 
-// What the map calls paving stones, of a colour: red they are clinkers, of baked brick, else setts of stone.
-const paved = colour => { const [r, , b] = hex(colour); return { colour, mat: r - b > 50 ? 'clinkers' : 'setts' }; };
+// What the map calls paving stones, in a colour of the region S.
+const paved = (S, colour) => ({ colour, mat: S.paving });
 
 // How wide a road of its class is, how it is marked (mid: the country's
 // line down the middle, 'path' a path's), and, where the map says it is of
@@ -419,13 +418,13 @@ function classOf([k, surf], S) {
   // Setts and clinkers (paved), and a road of gravel: their own colour, no lines.
   if (k !== 'track' && (surf === 'paving_stones' || (loose && k !== 'path' && k !== 'footway'))) {
     const q = classOf([k, null], S);
-    return surf === 'paving_stones' ? { ...q, ...paved(S.cobble), mid: false, edge: false } : { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
+    return surf === 'paving_stones' ? { ...q, ...paved(S, S.cobble), mid: false, edge: false } : { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
   }
   const A = 'asphalt';
   if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mat: A, mid: 'path', edge: false };
   if (k === 'pedestrian') return { w: 4, colour: S.road, mat: 'slabs', mid: false, edge: false };
   if (k === 'track') {
-    const of = surf === 'paving_stones' ? paved(S.cobble) : loose ? { colour: S.gravel, mat: 'gravel' } : { colour: '#8b8e93', mat: A };
+    const of = surf === 'paving_stones' ? paved(S, S.cobble) : loose ? { colour: S.gravel, mat: 'gravel' } : { colour: '#8b8e93', mat: A };
     return { w: 3, ...of, mid: false, edge: false };
   }
   if (k === 'primary' || k === 'trunk') return { w: 7, colour: S.road, mat: A, mid: true, edge: true };
@@ -443,7 +442,7 @@ function classOf([k, surf], S) {
 // and dirt (LOOSE). Without lines.
 function roadOf([k], S, kind) {
   const q = classOf([k, null], S);
-  if (kind === 'paving_stones') return { ...q, ...paved(q.colour === S.path && !S.hill ? S.path : S.cobble), mid: false, edge: false };
+  if (kind === 'paving_stones') return { ...q, ...paved(S, q.colour === S.path && !S.hill ? S.path : S.cobble), mid: false, edge: false };
   if (kind === 'gravel') return { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
   return LOOSE[kind] ? { ...q, colour: LOOSE[kind], mat: 'dirt', mid: false, edge: false } : q;
 }

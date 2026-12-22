@@ -28,11 +28,15 @@ export const SCENE = `layout(std140) uniform Scene {
   highp vec4 uSkies;
 };`;
 
-// The light on what faces n (of length 1), to be multiplied by its colour:
-// s of the sun reaches it (sunlit), and it lies open to the sky and the ground for ao.
-export const LIGHT = `vec3 light(highp vec3 n, float s, float ao) {
-  return uSun * (max(0.0, dot(n, uToSun)) * s) + mix(uGround, uSky, n.z * 0.5 + 0.5) * ao;
-}`;
+// The light on what faces n (of length 1), to be multiplied by its colour (a
+// sum of light, so its root for a colour as a screen has it, near enough 2.2):
+// s of the sun reaches it (sunlit), and it lies open to the sky and the ground for ao;
+// through: how much of the sun on its other side comes through it, as through a leaf.
+export const LIGHT = `vec3 light(highp vec3 n, float s, float ao, float through) {
+  highp float f = dot(n, uToSun);
+  return sqrt(uSun * (max(f, -through * f) * s) + mix(uGround, uSky, n.z * 0.5 + 0.5) * ao);
+}
+vec3 light(highp vec3 n, float s, float ao) { return light(n, s, ao, 0.0); }`;
 
 // A picture's colour p where the world's colour is w and the picture
 // shows plain (docs/world3d.md, "Materials"): toward gives w's lightness

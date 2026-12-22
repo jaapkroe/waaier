@@ -69,8 +69,9 @@ export class Light {
   // As this frame has it: into the block, and the skies' pictures on units 3 and 7. time: s of riding; clouds:
   // whether they are painted (pictures.js).
   write(time, clouds) {
-    const { gl, L } = this, lift = c => graded([1, L.grade[3], 1], c), [a, b] = this.of.map(url => this.pictures.get(url));
-    const up = [L.top, L.low, L.haze].map(lift), spans = [a?.span || 0, b?.span || 0];
+    const { gl, L } = this, [a, b] = this.of.map(url => this.pictures.get(url)), spans = [a?.span || 0, b?.span || 0];
+    // Lifted as the skies' pictures are, which the haze meets; the painted sky has its own colours.
+    const h = spans[0] || spans[1] ? L.grade[3] : 0, up = [L.top, L.low, L.haze].map(c => graded([1, h, 1], c));
     // Of two skies only one's picture there: that one.
     const k = !spans[1] ? 0 : !spans[0] ? 1 : this.k;
     this.haze = up[2];

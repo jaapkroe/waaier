@@ -207,8 +207,10 @@ curves away below the eye (`EARTH`, in `lens` and the shaders): of a
 mountain 100 km off only its upper part shows.
 
 **Colour.** Of the land, the season's: rock where it is steep, snow over the
-snow line. It is the colour in white light, with no light nor rain in it: those are the
-shaders' ([below](#the-light)). A corner's land is that
+snow line. A colour in the tables (`GROUND`, `LEAF`, `looks.js`) is what a
+photo of the place shows of it in the full sun by day, as measured on photos
+along the routes; the light, the shade and the rain on it are the shaders'
+([below](#the-light)). A corner's land is that
 round it of its own material, so a corner of wood beside a meadow has the
 wood's colour, which its picture is changed by.
 
@@ -373,10 +375,15 @@ another, their pictures too, with nothing built again.
 
 - **The sun** stands by day as high as at noon where the route lies in the
   season, no higher than on a Dutch summer's afternoon, low in the morning and the evening.
-  It lights what faces it and is not in the [shade](#shadows); under a grey
-  sky there is none to speak of. What it does not light has **the sky's**
-  light from above and **the ground's** from below, as much as it lies open
-  to them (`light`, in `scene.js` and, for Node, `shade` in `sky.js`).
+  It lights what faces it and is not in the [shade](#shadows), and a little
+  what is behind a leaf; low it is weaker and redder; under a grey
+  sky there is hardly any. **The sky's** light falls from above, bluish when
+  clear and as strong as all of it when grey, and what **the ground** throws
+  back from below, as much as a place lies open to them (a wall less at its
+  foot). They add up as light does, so a colour is multiplied by the root of
+  their sum (`light`, in `scene.js` and, for Node, `shade` in `sky.js`). The
+  eye goes along with less light (`EYE`), so an evening is darker than noon
+  but not as much as it is.
 - **Wet**, each material is darker (`dark` in `MATERIALS`), and a road shows the sky.
 - **The haze** thins with height
   above the eye: looking up at a peak it is thinner than on the level,
@@ -384,12 +391,12 @@ another, their pictures too, with nothing built again.
   dims blue more than red, so what lies far off turns blue before it fades;
   a grey sky's droplets dim them alike (`AIR` in `sky.js`).
 - **A colour grade** of the time of day and the weather (`GRADE`), as a
-  camera has, fitted on photos a model made of the world
-  ([generated](generate.md#the-grade)): how light, how contrasty and how
-  colourful the world's own colours come out, lit, along an S from black
-  to white that keeps both ends' detail. The sky is a picture made like a
-  photo and the haze meets it at the horizon: both are only made lighter
-  or darker, like the photos' sky. The names and the rain on the canvas
+  camera has: how light, how contrasty and how colourful the world's own
+  colours come out, lit, along an S from black to white that keeps both ends'
+  detail. It does little, as the colours are photos' own. The sky is a
+  picture made like a photo and the haze meets it at the horizon: both are
+  only made lighter or darker, as fitted on photos
+  ([generated](generate.md#the-grade)). The names and the rain on the canvas
   over it have none.
 
 The drawn road (`view/world.js`) has the same sky, light and season in its

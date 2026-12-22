@@ -52,14 +52,26 @@ const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255);
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // The light of each time of day under a clear sky: the sky from the top to
-// the horizon, the haze far off, the colour of the light (tint, times the
-// colours), how high the sun stands (degrees; by day as at noon, below) and
-// where (degrees from the north, where the noon sun stands to the south).
+// the horizon, the haze far off, the colour of the light on the drawn road
+// (tint, times the colours), how high the sun stands (degrees; by day as at
+// noon, below) and where (degrees from the north, where the noon sun stands to
+// the south); in the 3D world how strong the sun is (sun) and its colour
+// (light), and the same of the sky (sky, shade), a part of noon's.
 const TIME = {
-  morning: { top: '#9cc4e6', low: '#f2e2cc', haze: '#e8e0d4', tint: [1.02, 0.99, 0.93], high: 14, from: 110 },
-  day: { top: '#8fc4e8', low: '#dcecf4', haze: '#dfe9ee', tint: [1, 1, 1], high: null, from: 212.5 },
-  evening: { top: '#7d9fcf', low: '#f7cf9f', haze: '#efd6bb', tint: [1.06, 0.95, 0.82], high: 11, from: 252 },
+  morning: { top: '#9cc4e6', low: '#f2e2cc', haze: '#e8e0d4', tint: [1.02, 0.99, 0.93], high: 14, from: 110,
+    sun: 0.6, light: [1.1, 0.98, 0.8], sky: 0.62, shade: [0.9, 1, 1.16] },
+  day: { top: '#4f8fd0', low: '#bcd9ee', haze: '#d3e2ec', tint: [1, 1, 1], high: null, from: 212.5,
+    sun: 1, light: [1.01, 1, 0.97], sky: 1, shade: [0.92, 1, 1.13] },
+  evening: { top: '#7d9fcf', low: '#f7cf9f', haze: '#efd6bb', tint: [1.06, 0.95, 0.82], high: 11, from: 252,
+    sun: 0.55, light: [1.25, 0.96, 0.66], sky: 0.55, shade: [0.95, 0.99, 1.14] },
 };
+// How strong the sun of TIME's by day is on what faces it, and the sky above:
+// the two add up to about 1 on flat ground, which so has its own colour.
+const SUN = 1, SKY = 0.36;
+// Of the sun's light that the land throws back up at what faces down, and its colour.
+const BACK = 0.32, LAND = [1.04, 1, 0.86];
+// How far the eye goes along with less light: 0 not, 1 all the way, so that flat ground is as light at every hour.
+const EYE = 0.72;
 // Where the sun stands overhead at noon (its declination: the latitude, in
 // degrees), on average over each season as the north has them; south of the
 // equator the seasons are the other way round, and so is this.
@@ -68,17 +80,15 @@ const DECLINATION = { spring: 9, summer: 19, autumn: -9, winter: -19 };
 // afternoon, the light the colours were made in. Higher, with no shadows to
 // show it, it would only make the walls duller and the land flatter.
 const TOP = 49;
-// The light of flat ground under it, on a clear day, which every other light
-// is brought near.
-const BASE = 0.62 + 0.38 * 1.25 * Math.sin((TOP * Math.PI) / 180);
-// The weather over that: how grey (0 clear, 1 all grey), how much of the sky the clouds cover, its grey, how far
-// one sees at most (m), the light in the shade; how colourful and how light
-// the drawn road is in it (tone). How the 3D world looks in it is its GRADE.
+// The weather over that: how grey (0 clear, 1 all grey), how much of the sky
+// the clouds cover, its grey, how far one sees at most (m), how much of the
+// sun comes through, and how much of a clear day's sun and sky its sky gives
+// as light from above; how colourful and how light the drawn road is in it (tone). How the 3D world looks in it is its GRADE.
 const WEATHER = {
-  clear: { grey: 0, cover: 0.32, sky: null, far: Infinity, amb: 0.62, sat: 1, dim: 1 },
-  clouds: { grey: 0.75, cover: 0.72, sky: ['#a9b7c3', '#d4dbe0', '#d2d9dd'], far: 9000, amb: 0.8, sat: 0.9, dim: 0.93 },
-  fog: { grey: 0.92, cover: 0.9, sky: ['#cfd6da', '#e4e8ea', '#e1e5e7'], far: 240, amb: 0.86, sat: 0.78, dim: 0.97 },
-  rain: { grey: 0.9, cover: 0.95, sky: ['#d2d9df', '#b3bec6', '#b1bbc2'], far: 1600, amb: 0.84, sat: 0.78, dim: 0.8 },
+  clear: { grey: 0, cover: 0.32, sky: null, far: Infinity, sun: 1, open: 0, sat: 1, dim: 1 },
+  clouds: { grey: 0.75, cover: 0.72, sky: ['#a9b7c3', '#d4dbe0', '#d2d9dd'], far: 9000, sun: 0.1, open: 0.36, sat: 0.9, dim: 0.93 },
+  fog: { grey: 0.92, cover: 0.9, sky: ['#cfd6da', '#e4e8ea', '#e1e5e7'], far: 240, sun: 0, open: 0.42, sat: 0.78, dim: 0.97 },
+  rain: { grey: 0.9, cover: 0.95, sky: ['#d2d9df', '#b3bec6', '#b1bbc2'], far: 1600, sun: 0, open: 0.26, sat: 0.78, dim: 0.8 },
 };
 
 // How much faster than green clear air dims blue, and slower red (at 450,
@@ -100,26 +110,28 @@ export const skyPicture = sky => `skies/${skyName(sky)}.webp`;
 // straight in log-odds, CONTRAST times its own plus b, so that black and
 // white stay so; the colour goes with it, as colourful around it times s.
 // The sky is a picture made like a photo, and the haze meets it at the
-// horizon: both only lighter, like the photos' sky, by h in log-odds. The
-// contrast is the camera's; of each time of day and weather [b, s, h], of
-// N: fitted on N photos.
-export const CONTRAST = 1.774;
+// horizon: both only lighter, like the photos' sky, by h in log-odds, as
+// fitted on photos. The contrast is the camera's; of each time of day and
+// weather [b, s, h]. The colours are photos' own (scenery.js, looks.js), so
+// CONTRAST, b and s do little: flat ground in the sun by day keeps its own.
+export const CONTRAST = 1.14;
 export const GRADE = {
-  'day-clear': [0.714, 0.846, 0.159], // of 138
-  'day-clouds': [0.421, 0.936, 0.71], // of 138
-  'day-fog': [0.319, 0.791, 0.457], // of 69
-  'day-rain': [0.81, 0.843, 1.248], // of 122
-  'evening-clear': [0.55, 1.199, 0.268], // of 128
-  'evening-clouds': [0.483, 0.962, 1.154], // of 130
-  'evening-fog': [0.413, 0.864, 0.444], // of 104
-  'evening-rain': [0.854, 0.861, 1.543], // of 100
-  'morning-clear': [0.714, 1.218, 0.248], // of 139
-  'morning-clouds': [0.369, 0.87, 0.811], // of 69
-  'morning-fog': [0.379, 0.778, 0.269], // of 108
-  'morning-rain': [0.941, 0.902, 0.851], // of 54
+  'day-clear': [0.02, 1.12, 0.159],
+  'day-clouds': [-0.02, 0.95, 0.71],
+  'day-fog': [0.02, 0.86, 0.457],
+  'day-rain': [-0.08, 0.9, 1.248],
+  'evening-clear': [0.02, 1.1, 0.268],
+  'evening-clouds': [-0.02, 0.98, 1.154],
+  'evening-fog': [0.02, 0.88, 0.444],
+  'evening-rain': [-0.08, 0.92, 1.543],
+  'morning-clear': [0.02, 1.08, 0.248],
+  'morning-clouds': [-0.02, 0.95, 0.811],
+  'morning-fog': [0.02, 0.86, 0.269],
+  'morning-rain': [-0.08, 0.9, 0.851],
 };
 // How much each of red, green and blue makes a colour light.
 export const LUMA = [0.3, 0.59, 0.11];
+const luma = c => LUMA[0] * c[0] + LUMA[1] * c[1] + LUMA[2] * c[2];
 // A colour [r, g, b] of 0..1 graded by [p, b, s]: [CONTRAST, b, s] of a
 // GRADE, or [1, h, 1] for its sky; within 0..1. The 3D world's shaders do
 // the same (view/shaders/scene.js, GRADED and SKY_AT).
@@ -131,10 +143,11 @@ export function graded([p, b, s], rgb) {
 
 // The light of a sky (skyOf's): colours as [r, g, b] of 0..1.
 // sun: towards the sun (x east, y north, z up); shine: how much of it is out,
-// 0..1. The light of a face (shade) is (amb + (1 − amb)·1.25·max(0,
-// n·sun))·norm, so that flat ground is nearly as light at every hour (a low
-// sun lights it less, and what faces the sun more), of the colour tint:
-// sunlight, the sun's part; skylight and groundlight, from above and below.
+// 0..1. sunlight: its light on what faces it; skylight, groundlight: from above
+// and from below, on what lies open (shade puts them together; of linear
+// colours, so a sum of light is as in life). A grey sky's comes from all over,
+// the low sun's is little, and the eye goes along (EYE). tint: the colour
+// of the light for the drawn road (tone).
 // far: m, the most one sees; rain, wet: 0..1; clouds: how many, how
 // grey, how much of the sky they cover (0..1); snow: the snow line (m); grade: [CONTRAST, b, s, h] of its GRADE;
 // sat, dim: the weather's (tone).
@@ -148,22 +161,20 @@ export function lightOf(sky) {
   // in the tropics part of the year) it goes round by the north: the same
   // hour mirrored.
   const from = ((over > sky.lat ? 180 - t.from : t.from) * Math.PI) / 180;
-  // Under a grey sky the light comes from above, and hardly from a side.
-  const flat = [Math.sin(from) * Math.cos(high), Math.cos(from) * Math.cos(high), Math.sin(high)];
-  const up = mix(flat, [0, 0, 1], w.grey * 0.8);
-  const n = Math.hypot(...up);
-  const sun = up.map(v => v / n);
-  const amb = w.amb;
-  const norm = (BASE / (amb + (1 - amb) * 1.25 * Math.max(0.05, sun[2]))) ** 0.6;
+  const sun = [Math.sin(from) * Math.cos(high), Math.cos(from) * Math.cos(high), Math.sin(high)];
   const g = w.sky ? w.sky.map(hex) : null;
   const top = g ? mix(hex(t.top), g[0], w.grey) : hex(t.top);
   const low = g ? mix(hex(t.low), g[1], w.grey) : hex(t.low);
   const haze = g ? mix(hex(t.haze), g[2], w.grey) : hex(t.haze);
   const tint = mix(t.tint, [1, 1, 1], w.grey * 0.7);
-  const shine = w.grey < 0.5 ? 1 : 0, open = tint.map(v => v * amb * norm);
+  // The sun's light as it comes through the air, and the sky's: a clear one's blue, and a grey one's, that of all of both.
+  const strong = SUN * t.sun, up = Math.sin(high), all = strong * up + SKY * t.sky;
+  const direct = t.light.map(v => v * strong * w.sun), above = mix(t.shade, [1, 1, 1], w.grey).map(v => v * (SKY * t.sky * (1 - w.grey) + all * w.open * 1.6 * w.grey));
+  const flat = direct.map((v, i) => v * up + above[i]), eye = luma(flat) ** -EYE, light = c => c.map(v => v * eye);
   return {
-    top, low, haze, air: mix(AIR, [1, 1, 1], w.grey), sun, shine, sunlight: tint.map(v => v * (1 - amb) * 1.25 * norm), skylight: open, groundlight: open,
-    amb, norm, tint, far: w.far, sat: w.sat, dim: w.dim,
+    top, low, haze, air: mix(AIR, [1, 1, 1], w.grey), sun, shine: w.sun,
+    sunlight: light(direct), skylight: light(above), groundlight: light(flat.map((v, i) => v * BACK * LAND[i])),
+    tint, far: w.far, sat: w.sat, dim: w.dim,
     rain: sky.weather === 'rain' ? 1 : 0, wet: sky.weather === 'rain' ? 1 : 0, fog: sky.weather === 'fog' ? 1 : 0,
     clouds: { n: { clear: 8, clouds: 22, fog: 4, rain: 24 }[sky.weather] ?? 8, grey: w.grey, cover: w.cover, warm: sky.time === 'evening' ? 1 : sky.time === 'morning' ? 0.5 : 0 },
     snow: snowLine(sky.season, sky.lat), grade: [CONTRAST, ...GRADE[skyName(sky)]],
@@ -184,7 +195,7 @@ export function mixLight(a, b, k) {
 // LIGHT): s of the sun reaches it, and it is open to the sky for ao.
 export const shade = (L, [x, y, z], s = 1, ao = 1) => {
   const sun = Math.max(0, x * L.sun[0] + y * L.sun[1] + z * L.sun[2]) * s, up = z * 0.5 + 0.5;
-  return L.sunlight.map((v, i) => v * sun + (L.groundlight[i] + (L.skylight[i] - L.groundlight[i]) * up) * ao);
+  return L.sunlight.map((v, i) => Math.sqrt(v * sun + (L.groundlight[i] + (L.skylight[i] - L.groundlight[i]) * up) * ao));
 };
 
 // A colour [r, g, b] (0..255) in that light, as the drawn road has it

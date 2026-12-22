@@ -30,6 +30,8 @@ const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }
 
 // ---------- drawing ----------
 
+const FOOT = 0.68; // how open a wall's foot lies (Mesh.v's ao)
+
 // Into one mesh (scenery.js's Mesh), growing its block's box. foot: from
 // where what is drawn keeps its true height, where the ground is drawn
 // `tall` times higher (scenery.js's EX); null: it goes with the ground.
@@ -48,10 +50,10 @@ export class Pen {
     for (let i = 1; i + 1 < ids.length; i++) m.tri(ids[0], ids[i], ids[i + 1]);
   }
   // A wall from a to b ([x, y]), outward to the right of a → b (a ring
-  // anticlockwise has them all outward).
+  // anticlockwise has them all outward); less open at its foot.
   wall(a, b, z0, z1, c, of = 0) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    this.face([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], c, [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0], of);
+    this.face([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], c, [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0], of, [FOOT, FOOT, 1, 1]);
   }
   // A box l × w × h, its foot's middle at (x, y, z0), turned ang.
   box(x, y, z0, l, w, h, ang, side, top = side) {

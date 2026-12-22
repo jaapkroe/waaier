@@ -90,7 +90,12 @@ seconds.
 ## The grade (`generate/grade.mjs`)
 
 Not a picture but a few numbers, `CONTRAST` and three for each time of day
-and weather, `GRADE` in `engine/sky.js`, in git. They are fitted on photos
+and weather, `GRADE` in `engine/sky.js`, in git. That of the sky (the third)
+is fitted by this script. The contrast and the other two, of the world's own
+colours, were too, until those colours were taken from photos of the places
+themselves and the light worked out as it is drawn: now they are set by hand,
+near to none, and what the script prints for them is what photos would still
+change. They are fitted on photos
 FLUX.2 klein made of the 3D world for an earlier trial (`painter/teach.py`
 on the branch `neural-frames`): it painted them over the world's own
 pictures, of the routes in every season, time and weather, and each clip

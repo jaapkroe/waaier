@@ -25,20 +25,28 @@ test('the light: low and warm in the evening, grey and from above under clouds, 
   const day0 = L('day', 'clear'), eve = L('evening', 'clear'), morn = L('morning', 'clear'), grey = L('day', 'clouds'), fog = L('day', 'fog'), rain = L('day', 'rain');
   // A clear summer's day is the light the world was made in.
   assert.deepEqual(day0.tint, [1, 1, 1]);
-  assert.ok(Math.abs(K.shade(day0, [0, 0, 1])[1] - 0.9785) < 0.001);
+  // Flat ground in the sun then keeps its own colour, also graded: the tables' colours are what a photo shows of it.
+  for (const c of [[0.49, 0.54, 0.29], [0.49, 0.48, 0.46]]) {
+    const seen = K.graded(day0.grade, K.shade(day0, [0, 0, 1]).map((v, i) => v * c[i]));
+    assert.ok(seen.every((v, i) => Math.abs(v - c[i]) < 0.04), `${c} is seen as ${seen.map(v => v.toFixed(2))}`);
+  }
   assert.ok(eve.sun[2] < 0.25 && eve.sun[0] < -0.8, 'the evening sun low in the west');
   assert.ok(morn.sun[2] < 0.3 && morn.sun[0] > 0.8, 'the morning sun low in the east');
   assert.ok(K.lightOf({ season: 'winter', time: 'day', weather: 'clear', lat: 52 }).sun[2] < day0.sun[2], 'lower in winter');
   assert.ok(day0.sun[1] < 0 && K.lightOf({ season: 'summer', time: 'day', weather: 'clear', lat: -34 }).sun[1] > 0, 'by the south in the north, by the north in the south');
   assert.ok(eve.tint[0] > eve.tint[2], 'warm');
-  assert.ok(grey.sun[2] > 0.85 && grey.amb > day0.amb, 'under clouds: from above, softer');
+  // Under clouds the sun stands where it did, but hardly any of it comes through: a wall in the sun is as light as one in the shade.
+  const wall = (x, k) => K.shade(x, [k * x.sun[0], k * x.sun[1], 0].map(v => v / Math.hypot(x.sun[0], x.sun[1])))[1];
+  assert.deepEqual(grey.sun, day0.sun);
+  assert.ok(wall(day0, 1) > 1.5 * wall(day0, -1) && wall(grey, 1) < 1.2 * wall(grey, -1) && wall(rain, 1) === wall(rain, -1), 'the sun');
+  assert.ok(K.shade(day0, [0, 0, 1])[1] > K.shade(day0, [0, 0, -1])[1] && K.shade(grey, [0, 0, 1])[1] > K.shade(grey, [0, 0, -1])[1], 'more light from above than from below');
   assert.ok(fog.far < 300 && rain.far < 2000 && day0.far === Infinity);
   // Clear air dims blue more than green, and green more than red; fog's droplets all nearly alike.
   assert.ok(day0.air[0] < day0.air[1] && day0.air[1] < day0.air[2] && day0.air[1] === 1, 'clear air');
   assert.ok(fog.air[2] - fog.air[0] < 0.1 * (day0.air[2] - day0.air[0]), 'fog');
   assert.ok(rain.rain && rain.wet && !day0.rain && fog.fog);
-  // Flat ground nearly as light at every hour.
-  for (const x of [morn, eve, grey, fog]) assert.ok(Math.abs(K.shade(x, [0, 0, 1])[1] - 0.9785) < 0.2);
+  // Flat ground darker than at noon at every other hour and weather, but not by much: the eye goes along.
+  for (const x of [morn, eve, grey, fog, rain]) assert.ok(K.shade(x, [0, 0, 1])[1] < 1 && K.shade(x, [0, 0, 1])[1] > 0.75, `${K.shade(x, [0, 0, 1])}`);
 });
 
 test('the sun by day stands as high as at noon where the route lies: high all year in the tropics, low in a Dutch winter, high in summer in the south too', () => {
