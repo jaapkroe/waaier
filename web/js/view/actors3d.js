@@ -98,6 +98,8 @@ export class Actors {
     if (shaded) this.cast = program(ACTOR_VS, DEPTH_FS);
     this.foot = program(FOOT_VS, FOOT_FS);
     this.models = new Map();
+    this.reaches = [];
+    this.ahead = [];
     this.parts = new Map();
     this.up = new Map(); // the flocks that flew up: since when, by this.time
     // Who is drawn: what stands still, looked for again now and then; what
@@ -120,7 +122,7 @@ export class Actors {
       let foot = [0, 0];
       for (let i = 0; i < m.data.length; i += CORNER) if (m.data[i + 2] < 0.3 * m.tall) foot = [Math.max(foot[0], Math.abs(m.data[i + 1])), Math.max(foot[1], Math.abs(m.data[i]))];
       if (/^(fly|flag|umbrella|arch|barrier)/.test(SHAPES[k])) foot = null;
-      this.models.set(key, { ...m, data: null, shape, n: m.tris * 3, kind: SHAPES[k], coat: COATS[SHAPES[k]] || {}, foot });
+      this.models.set(key, { ...m, data: null, shape, n: m.tris * 3, k, kind: SHAPES[k], coat: COATS[SHAPES[k]] || {}, foot });
     }
     return this.models.get(key);
   }
@@ -133,7 +135,14 @@ export class Actors {
   }
 
   // A piece of the world, and who is there (engine/scenery.js's life). ground: its Ground, for how it slopes.
-  add(key, life, ground) { this.parts.set(key, { life, ground, dry: null, wet: null }); this.seen = null; }
+  add(key, life, ground) {
+    this.parts.set(key, { life, ground, dry: null, wet: null });
+    this.seen = null;
+    // The models it will ask for, made one a picture, before they come in sight.
+    const kinds = new Set([...life.still.map(a => a.kind), ...life.ways.flatMap(w => Object.keys(w.kinds)), ...life.birds.map(b => `fly ${b.bird}`),
+      ...(life.flocks.length ? ['crow', 'fly crow'] : [])]);
+    this.ahead = [...kinds].flatMap(k => [0, 1, 2].map(l => [SHAPES.indexOf(k), l]));
+  }
 
   // Its rows {rows, kinds, big} of what stands still, when it is dry or, half of the people under an umbrella, when it rains.
   #stood(part, rains) {
@@ -171,10 +180,11 @@ export class Actors {
 
   drop(key) { this.parts.delete(key); this.seen = null; }
 
-  // How far off a kind is drawn in full, less so and at all: m, by the detail.
-  #reach(kind, size, detail) {
-    const m = this.#model(SHAPES.indexOf(kind), 1), big = Math.max(m.tall, m.long) * size, [a, b, c] = REACH[detail];
-    return [a * big, b * big, Math.min(FURTHEST, c * big)];
+  // How far off kind number k is drawn in full, less so and at all, m for one of its full size, by the detail.
+  #reach(k, detail) {
+    const key = k * REACH.length + detail;
+    if (!this.reaches[key]) { const m = this.#model(k, 1), big = Math.max(m.tall, m.long); this.reaches[key] = REACH[detail].map(r => r * big); }
+    return this.reaches[key];
   }
 
   // Rows into a batch: list: [{rows (Float32Array), kinds, big}], of each those `level` gives one: 0..2, or -1.
@@ -256,8 +266,8 @@ export class Actors {
     const level = (x, y, k, size) => {
       const dx = x - cam.x, dy = y - cam.y, d = Math.hypot(dx, dy);
       if (d > FURTHEST || (d > 20 && dx * ahead[0] + dy * ahead[1] < d * wide)) return -1;
-      const [a, b, c] = this.#reach(SHAPES[k], size, s.detail);
-      return d > c ? -1 : d < a ? 0 : d < b ? 1 : 2;
+      const reach = this.#reach(k, s.detail), m = d / size;
+      return m > reach[2] ? -1 : m < reach[0] ? 0 : m < reach[1] ? 1 : 2;
     };
     if (!was || was.detail !== s.detail || was.shaded !== s.shaded || was.rains !== s.rains || Math.hypot(cam.x - was.x,
       cam.y - was.y) > STEP || Math.abs(Math.sin((cam.yaw - was.yaw) / 2)) > TURN / 2) {
@@ -268,6 +278,7 @@ export class Actors {
       if (s.shaded) this.#fill(this.near, all, (x, y) => (Math.abs(x - x0) > 78 || Math.abs(y - y0) > 78 ? -1 : Math.hypot(x - cam.x, y - cam.y) < 26 ? 1 : 2));
     }
     this.#fill(this.moving, [this.#movers(cam, s)], level);
+    while (this.ahead.length) { const [k, l] = this.ahead.pop(); if (!this.models.has(k * LEVELS + l)) { this.#model(k, l); break; } }
   }
 
   // Who moves, and is anywhere near: the cars on their ways, the flocks that
@@ -316,7 +327,7 @@ export class Actors {
     let tris = 0, draws = 0;
     use(prog);
     for (const b of sun ? [this[what]] : [this.still, this.moving]) for (const { vao, m, n } of b.runs) {
-      const { coat } = m, folk = m.kind === 'person', far = this.#reach(m.kind, 1, this.seen.detail)[2];
+      const { coat } = m, folk = m.kind === 'person', far = Math.min(FURTHEST, this.#reach(m.k, this.seen.detail)[2]);
       gl.bindVertexArray(vao);
       gl.uniform4f(u.uHead, ...m.head);
       // An animal grazes; -1: a person, 0: what does neither.

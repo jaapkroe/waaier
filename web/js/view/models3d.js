@@ -119,12 +119,22 @@ class Shape {
   // Every corner's numbers. Faces that meet at less than some 50° share one
   // light where they meet; at more, there is an edge.
   done(soft = 0.64) {
-    const key = p => p.map(v => Math.round(v * 2000)).join(), at = new Map(), out = new Float32Array(this.list.length * 3 * CORNER);
+    // A corner's place in half millimetres, as one number.
+    const key = ([x, y, z]) => ((Math.round(x * 2000) + 32768) * 65536 + Math.round(y * 2000) + 32768) * 65536 + Math.round(z * 2000) + 32768, at = new Map(),
+      out = new Float32Array(this.list.length * 3 * CORNER);
     for (const t of this.list) { t.u = unit(t.n); for (const p of t.p) { const k = key(p); (at.get(k) || at.set(k, []).get(k)).push(t); } }
     let o = 0;
-    for (const t of this.list) for (const [i, p] of t.p.entries()) {
-      const n = unit(at.get(key(p)).reduce((s, q) => (dot(q.u, t.u) > soft ? s.map((v, i) => v + q.n[i]) : s), [0, 0, 0]));
-      out.set([...p, ...n, t.of, ...(t.ats ? t.ats[i] : t.at)], o);
+    for (const t of this.list) for (let i = 0; i < 3; i++) {
+      const p = t.p[i], [u, v, w] = t.u;
+      let [x, y, z] = [0, 0, 0];
+      for (const q of at.get(key(p))) if (q.u[0] * u + q.u[1] * v + q.u[2] * w > soft) { x += q.n[0]; y += q.n[1]; z += q.n[2]; }
+      const l = Math.hypot(x, y, z) || 1;
+      out.set(p, o);
+      out[o + 3] = x / l;
+      out[o + 4] = y / l;
+      out[o + 5] = z / l;
+      out[o + 6] = t.of;
+      out.set(t.ats ? t.ats[i] : t.at, o + 7);
       o += CORNER;
     }
     return out;
