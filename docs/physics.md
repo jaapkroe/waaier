@@ -84,9 +84,10 @@ message for it, Wahoo and Elite trainers have none.
 
 The road is the same sum as alone; a wheel ahead only makes CF less than 1.
 The last term is ours, a rule of the game (*Together*, below): a band that
-keeps a group together, only when chosen. Nothing else changes a speed: there is no brake, no passing
-mode and no hold. Riders are placed only along the road: who overlaps
-another rides beside it, and the screen draws them side by side.
+keeps a group together, only when chosen. One rule more is ours, a light
+brake where the road is full (*No room, no pass*). Nothing else changes a
+speed: no passing mode and no hold. Riders are placed only along the road:
+who overlaps another rides beside it, and the screen draws them side by side.
 
 **Shelter.** CF = 1 − S, where S is the best of the wheels ahead:
 
@@ -130,9 +131,25 @@ gap grows. Coming up faster you never slow down: the shelter grows as you
 come closer and goes as you come beside. On the watts that hold 1 m/s more
 in the wind you pass three riders in 31 s, never slower than you came.
 
+**No room, no pass** (`mostSpeed` in `web/js/engine/ride.js`). Where four
+ride side by side at a wheel ahead, there is no room for a fifth. Your speed
+is then at most
+
+    v_wheel + (c − 0.3 m) / 0.8 s
+
+with c the room to that wheel, the foremost of the four, so you wait 0.3 m
+behind it until one of them has gone on or dropped back. It only brakes, by
+at most 2.5 m/s², and never pulls you to a wheel. Only who is ahead of you
+counts: of five beside each other the last gives way (c counts as −0.4 m at
+the least, so by 0.9 m/s), and there is always one whom nothing holds.
+Behind one, two or three side by side nothing changes, nor in the table
+above. The numbers are ours, and the same on every phone, whatever the width
+of the road there: so all phones agree. The company rides by it too. Ten on
+the same watts ride four, four and two.
+
 **On the trainer.** One that follows the road is told the slope and
-ρ·CdA·CF (below), not the band: it moves your rider, not your legs, and
-felt it would only be ridden through. On a wheel the pedals get lighter, in
+ρ·CdA·CF (below), not the band or the brake: they move your rider, not your
+legs, and felt they would only be ridden through. On a wheel the pedals get lighter, in
 the wind heavier; at a steady cadence your speed is the flywheel's (as far
 as the trainer knows your weight). Behind three riders on 150 W (30.4 km/h
 alone), steady legs some 0.1 km/h faster than that stay on the wheel; as
@@ -140,8 +157,7 @@ fast, they slowly drop back; 0.3 km/h faster come past in 3.5 minutes,
 1.1 km/h faster in one. At a steady power
 (ERG, the demo legs, a meter on a plain trainer) nothing answers the wheel,
 and nobody takes turns: two at 300 W ride side by side at 39.6 km/h, as
-alone; twelve at the same watts ride in one bunch, all in the wind. So a
-group's workout on ERG on the FTP % level rides as one group in the wind.
+alone; twelve at the same watts ride in one bunch, four wide.
 
 ## The company
 

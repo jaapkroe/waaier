@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BIKE_KG, BIKE_LEN, CRR, DRIVE, EVEN, ROLLING, cda, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
 import { Company, LIKE_CF, MOST, RIDERS, companyEffort, lastMinute, likeYou, pickRiders } from '../web/js/engine/company.js';
-import { BAND, Ride, band } from '../web/js/engine/ride.js';
+import { BAND, FULL, Ride, band, mostSpeed } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
 import { Recorder, best, normalized, stats } from '../web/js/engine/recorder.js';
@@ -162,16 +162,16 @@ test('520 W leaves a group riding 150 W in seconds, from the front and from the 
   }
 });
 
-// A group of five on each other's wheels at 35 km/h, at the watts of the
+// A group of three on each other's wheels at 35 km/h, at the watts of the
 // front, and one more 30 m behind it at `from` m/s, on the watts that hold
 // `legs` m/s alone in the wind, for `secs`.
 function catchUp({ from, legs, secs, behind = 30 }) {
   const v = 35 / 3.6;
-  const group = Array.from({ length: 5 }, (_, i) => rolling(100 + (4 - i) * 2.2, v, powerAt(v, 0, 75)));
+  const group = Array.from({ length: 3 }, (_, i) => rolling(100 + (4 - i) * 2.2, v, powerAt(v, 0, 75)));
   const me = rolling(100 - behind, from, powerAt(legs, 0, 75));
   const rs = [...group, me];
   const seen = { slowest: from, reach: null, past: null, groupSlowest: v };
-  race(rs, secs, id => powerAt(id < 5 ? v : legs, 0, 75), {
+  race(rs, secs, id => powerAt(id < 3 ? v : legs, 0, 75), {
     act: t => {
       const last = Math.min(...group.map(r => r.d)), first = Math.max(...group.map(r => r.d));
       if (seen.reach === null && me.d >= last - BIKE_LEN) seen.reach = t;
@@ -188,7 +188,7 @@ test('coming up faster, one goes past without slowing down', () => {
   for (const [more, within] of [[10 / 3.6, 6], [1, 20]]) {
     const fast = catchUp({ from: v + more, legs: v + more, secs: 60 });
     assert.ok(fast.slowest > v + more - 0.05, `+${more.toFixed(1)} m/s: no slower than it came, ${(fast.slowest * 3.6).toFixed(1)} km/h`);
-    assert.ok(fast.past - fast.reach < within, `past the five in ${(fast.past - fast.reach).toFixed(1)} s`);
+    assert.ok(fast.past - fast.reach < within, `past the three in ${(fast.past - fast.reach).toFixed(1)} s`);
     assert.ok(fast.groupSlowest > v - 0.1, `the group does not brake for it: ${(fast.groupSlowest * 3.6).toFixed(2)} km/h`);
   }
   // Up a climb as well: 20 km/h against 15 at 6%.
@@ -199,6 +199,50 @@ test('coming up faster, one goes past without slowing down', () => {
   let slowest = v20;
   race([...up, me], 30, id => (id < 3 ? p15 : p20), { grade: 0.06, act: () => { slowest = Math.min(slowest, me.v); } });
   assert.ok(slowest > v20 - 0.05 && me.d > up[0].d + 10, `up the climb: ${(slowest * 3.6).toFixed(1)} km/h at the slowest`);
+});
+
+// No room, no pass: a row of `n` side by side at 32 km/h, each a little further
+// on, and one from 20 m behind at 45 km/h, on the watts for that.
+function upTo(n, secs = 40) {
+  const v = 32 / 3.6, legs = 45 / 3.6, row = Array.from({ length: n }, (_, i) => rolling(100 + 0.1 * i, v, powerAt(v, 0, 75))), me = rolling(80, legs, powerAt(legs, 0, 75));
+  let hardest = 0, was = legs;
+  race([...row, me], secs, id => powerAt(id < n ? v : legs, 0, 75), { act: () => { hardest = Math.max(hardest, (was - me.v) / 0.1); was = me.v; } });
+  return { row, me, v, hardest };
+}
+
+test('where four ride side by side one more waits behind them: braked lightly, and pulled by nothing', () => {
+  const three = upTo(3);
+  assert.ok(three.me.d > three.row[2].d + 50, 'three leave room: past');
+  const four = upTo(4), c = four.row[3].d - BIKE_LEN - four.me.d;
+  near(c, FULL.GAP, 0.05, 'four do not: this far behind the wheel of the first of them');
+  near(four.me.v, four.v, 0.05, 'as fast as they go');
+  assert.ok(four.hardest > 1 && four.hardest <= FULL.A + 1e-9, `braked by ${four.hardest.toFixed(2)} m/s²`);
+  four.row.forEach(r => near(r.v, four.v, 0.1, 'and they ride on as they did'));
+  // One of the four drops back: there is room, and on.
+  race([...four.row, four.me], 40, id => (id === 4 ? powerAt(45 / 3.6, 0, 75) : id === 0 ? 0 : powerAt(four.v, 0, 75)));
+  assert.ok(four.me.d > four.row[3].d + 20, 'past once there is room');
+  // It never speeds anyone up: on too few watts for the wheel one is dropped.
+  const weak = [...upTo(4).row, rolling(97.5, 32 / 3.6, 60)];
+  Object.assign(weak[4], { d: weak[0].d - 2.2 });
+  race(weak, 120, id => (id === 4 ? 60 : powerAt(32 / 3.6, 0, 75)));
+  assert.ok(weak[0].d - weak[4].d > 50, 'dropped');
+  // Only who is ahead counts: of five beside each other the last gives way, and nobody else.
+  const five = [0, 0.1, 0.2, 0.3, 0.4].map((d, id) => ({ id, d: 100 + d, v: 9 }));
+  assert.deepEqual(five.map(me => mostSpeed(me, five) < 9), [true, false, false, false, false]);
+  // And nothing at a wheel of a line, however long.
+  const line = Array.from({ length: 9 }, (_, i) => ({ id: i, d: 100 + 2.2 * i, v: 9 }));
+  line.forEach(me => assert.equal(mostSpeed(me, line), Infinity));
+});
+
+test('twelve on the same watts ride in one bunch, never more than four side by side', () => {
+  const rs = roll(12);
+  let most = 0;
+  race(rs, 240, () => 200, { act: t => { if (t > 60) for (const w of rs) most = Math.max(most, rs.filter(o => o.d <= w.d && w.d - o.d < BIKE_LEN).length); } });
+  const back = Math.max(...rs.map(r => r.d)) - Math.min(...rs.map(r => r.d));
+  assert.equal(most, FULL.N);
+  assert.ok(back < 10, `the last ${back.toFixed(1)} m back`);
+  const alone = speedAt(200, 0, 75);
+  assert.ok(rs.every(r => r.v > alone - 0.05 && r.v < 1.02 * alone), 'as fast as alone, or a little faster');
 });
 
 test('equal watts ride beside each other; harder goes past and stays past', () => {

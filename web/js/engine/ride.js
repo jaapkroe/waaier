@@ -2,9 +2,9 @@
 // others are, so a slow connection never makes your own legs lag.
 //
 // Speed comes from power against resistance, as alone; a wheel ahead only
-// takes some of the wind away (physics.js). One force more is a rule of the
-// game (docs/physics.md), when chosen before the start: a band that keeps a
-// group together. The trainer does not feel it.
+// takes some of the wind away (physics.js). Two rules of the game more
+// (docs/physics.md), which the trainer does not feel: no room beside, no pass;
+// and, when chosen before the start, a band that keeps a group together.
 //
 // others: [{id, d, v, power}] at this moment: where, how fast and its watts
 // (0: not pedalling).
@@ -42,6 +42,25 @@ export function band(riders) {
   return a.map(x => BAND_M * k * x);
 }
 
+// No room, no pass: where N ride side by side at a wheel ahead, one more waits
+// GAP m behind it: no faster than that wheel and what is left to there in S s
+// (BACK m at most to go back). It only brakes, by A m/s² at most, and pulls
+// nobody on.
+export const FULL = { N: 4, GAP: 0.3, S: 0.8, BACK: 0.4, A: 2.5 };
+
+// How fast me may go for want of room, m/s, among others [{d, v}]: only those
+// ahead of me count, so of a row too full the last one gives way. Side by side
+// at a wheel ride who overlaps it from behind, and who comes up to it beside me.
+export function mostSpeed(me, others) {
+  const ahead = others.filter(o => o.d > me.d);
+  let most = Infinity;
+  for (const w of ahead) {
+    const n = ahead.filter(o => o.d <= w.d && (w.d - o.d < BIKE_LEN || o.d - me.d < BIKE_LEN)).length;
+    if (n >= FULL.N) most = Math.min(most, Math.max(0, w.v + (Math.max(-FULL.BACK, w.d - BIKE_LEN - me.d) - FULL.GAP) / FULL.S));
+  }
+  return most;
+}
+
 export class Ride {
   // eta: what of the watts reaches the wheel, DRIVE for a crank power meter.
   // together: keep together, chosen before the start.
@@ -73,7 +92,8 @@ export class Ride {
     const seen = others.filter(o => o.v > 0.3);
     this.cf = saving(this, seen).cf;
     this.band = this.together ? this.#band(seen, power) : 0;
-    this.v = step(this.v, this.watts(this.power), grade, kg, this.cf, dt, crr, this.band);
+    const v = step(this.v, this.watts(this.power), grade, kg, this.cf, dt, crr, this.band);
+    this.v = Math.min(v, Math.max(mostSpeed(this, seen), this.v - FULL.A * dt));
     this.d += this.v * dt;
     this.passing = seen.some(o => o.d > this.d && o.d - BIKE_LEN < this.d && this.v > o.v);
     return this;
