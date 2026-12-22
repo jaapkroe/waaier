@@ -143,7 +143,7 @@ type desc struct {
 }
 
 // profile is what a rider shows the others: what the coach needs to set
-// targets. The weight stays on the phone.
+// targets, and how the 3D world draws them. The weight stays on the phone.
 type profile struct {
 	Name  string  `json:"name"`
 	Ftp   int     `json:"ftp"`
@@ -152,6 +152,9 @@ type profile struct {
 	Lthr  int     `json:"lthr,omitempty"` // the threshold heart rate, for a ceiling of it (clock.Lt)
 	Own   float64 `json:"own,omitempty"`  // the rider's own level in a workout, on top of the coach's
 	Color int     `json:"color"`
+	Woman bool    `json:"woman,omitempty"` // the rider is drawn as a woman
+	Skin  int     `json:"skin,omitempty"`  // the rider's skin, 1 light to 7 dark; 0: by their name
+	Hair  int     `json:"hair,omitempty"`  // the rider's hair, 1 to 8 (web/js/view/rider3d.js's HAIRS); 0: by their name
 	Ready bool    `json:"ready"`           // a trainer is connected, or a power meter
 	Meter bool    `json:"meter,omitempty"` // ready with a power meter only: no trainer
 	Watch bool    `json:"watch,omitempty"` // watches or coaches: no place on the road
@@ -182,6 +185,7 @@ func (p *profile) clean() {
 		p.Own = clamp(p.Own, 0.8, 1.2)
 	}
 	p.Color = min(7, max(0, p.Color))
+	p.Skin, p.Hair = min(7, max(0, p.Skin)), min(8, max(0, p.Hair))
 	p.Meter = p.Meter && p.Ready
 }
 

@@ -123,15 +123,29 @@ try {
   assert.ok(has > had - 12 && has > 10, `${has} of ${had} seconds kept`);
   console.log(`ok  reloaded during the ride: back in it, ${has} of ${had} seconds kept`);
 
-  // Afterwards, in the settings, in tabs, the rider first. The FTP as one
-  // number, the level a plain choice; picked, the FTP is a guess again, and
-  // says so.
+  // Afterwards, in the settings, in tabs: first the rider, drawn by their
+  // name until they choose; chosen, a woman, a skin and a hair are kept and
+  // go to the group with the rest of the profile.
   const v = await rider(b, 'Vast', { ftp: 250 });
   all.push(v);
   await v.page.getByRole('button', { name: /^Vast/ }).click();
   const tab = name => v.page.getByRole('radiogroup', { name: 'Instellingen' }).getByRole('radio', { name, exact: true });
   assert.deepEqual(await v.page.getByRole('radiogroup', { name: 'Instellingen' }).getByRole('radio').allInnerTexts(), ['Renner', 'Vorm', 'Rijden', 'Beeld']);
   assert.equal(await tab('Renner').getAttribute('aria-checked'), 'true', 'the rider first');
+  const looks = () => v.page.evaluate(() => ['Je renner', 'Huid', 'Haar'].map(g => [...document.querySelectorAll(`[role=radiogroup][aria-label="${g}"] [aria-checked=true]`)]
+    .map(e => e.getAttribute('aria-label') || e.textContent)));
+  assert.deepEqual((await looks()).map(l => l.length), [1, 1, 1], 'one of each, by the name');
+  await v.page.getByRole('radio', { name: 'Vrouw' }).click();
+  await v.page.getByRole('radio', { name: 'Huid 6' }).click();
+  await v.page.getByRole('radio', { name: 'Rood' }).click();
+  assert.deepEqual(await looks(), [['Vrouw'], ['Huid 6'], ['Rood']]);
+  assert.deepEqual(await v.page.evaluate(async () => {
+    const { woman, skin, hair } = JSON.parse(localStorage.getItem('waaier.me')), p = (await import('/js/session.js')).profile();
+    return [woman, skin, hair, p.woman, p.skin, p.hair];
+  }), [true, 6, 7, true, 6, 7]);
+  console.log('ok  the rider in the settings: by their name, or a woman, a skin and a hair, chosen, kept and in the profile to the group');
+  // The FTP as one number, the level a plain choice; picked, the FTP is a
+  // guess again, and says so.
   await tab('Vorm').click();
   const dial = v.page.getByRole('button', { name: /^FTP \d/ });
   assert.equal(await dial.innerText(), '250 W');

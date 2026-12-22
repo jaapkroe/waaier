@@ -1054,12 +1054,13 @@ export function rideScreen(app) {
     (three && !bare ? world3d : world).draw({
       route: s.route, lines: across, d, dt, bare, eye: mine, frame, wider, riders: [
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
-        !s.watching && { id: s.you, who: myName(), kg: me.kg, d, me: true, color: JERSEYS[me.color], cadence: cad,
+        !s.watching && { id: s.you, who: myName(), woman: me.woman, skin: me.skin, hair: me.hair, kg: me.kg, d, me: true, color: JERSEYS[me.color], cadence: cad,
           ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine,
           ...(wider > 5 && !zen ? { name: T('Jij', 'You') } : {}) },
         ...line.map((o, i) => {
           const r = s.room?.riders.find(x => x.id === o.id);
-          return { id: o.id, who: r?.name, d: o.d, color: JERSEYS[r?.color || 0], name: zen ? '' : r?.name, woman: r?.woman, cadence: o.cadence,
+          return { id: o.id, who: r?.name, woman: r?.woman, skin: r?.skin, hair: r?.hair, d: o.d, color: JERSEYS[r?.color || 0], name: zen ? '' : r?.name,
+            cadence: o.cadence,
             ...mode(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1,
             side: side(o.id, lane(o), dt) };
         }),

@@ -11,7 +11,9 @@ export const store = {
 // street: where street view's photos come from, 'open' or 'google'; 'off'
 // (none chosen) takes the first this server has (source() in
 // screens/picture.js). Whether photos show at all is the picture, store 'view'.
-const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 0, age: 0, lthr: 0, map: 0, color: Math.floor(Math.random() * 8), steep: 1, erg: true, street: 'off' };
+// woman, skin and hair: how the 3D world draws me (view/rider3d.js's lookOf), 0 by my name.
+const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 0, age: 0, lthr: 0, map: 0, color: Math.floor(Math.random() * 8), steep: 1, erg: true, street: 'off',
+  woman: false, skin: 0, hair: 0 };
 const saved = store.get('me');
 // Before the age was asked, everyone had 185 unasked: that was a guess.
 if (saved && saved.age === undefined && saved.maxhr === 185) saved.maxhr = 0;

@@ -953,10 +953,10 @@ export class World3D {
     return out;
   }
 
-  // A rider's looks (rider3d.js's lookOf), kept: by who it is, else its id.
+  // A rider's looks (rider3d.js's lookOf), kept: by who it is, else its id, and as it is or chose.
   #look(r) {
-    const who = r.who || r.id, key = `${who} ${r.color} ${!!r.woman} ${r.kg || 0}`;
-    if (!this.looks.has(key)) this.looks.set(key, lookOf(who, r.color, r.woman, r.kg));
+    const who = r.who || r.id, own = { woman: !!r.woman, kg: r.kg || 0, skin: r.skin || 0, hair: r.hair || 0 }, key = `${who} ${r.color} ${Object.values(own)}`;
+    if (!this.looks.has(key)) this.looks.set(key, lookOf(who, r.color, own));
     return this.looks.get(key);
   }
 

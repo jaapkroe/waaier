@@ -1413,6 +1413,7 @@ func TestLevelsStay(t *testing.T) {
 
 // What the coach needs of a rider: the threshold heart rate, their own level.
 // A maximum heart rate not given stays 0: no number to work out shares of.
+// How the rider is drawn: a skin of the seven, a hair of the eight, else by their name.
 func TestProfile(t *testing.T) {
 	for _, c := range []struct{ in, want profile }{
 		{profile{Name: "a", Lthr: 300, Own: 2}, profile{Name: "a", Ftp: 50, Lthr: 220, Own: 1.2}},
@@ -1423,6 +1424,8 @@ func TestProfile(t *testing.T) {
 		// A power meter only is said when it is ready, not otherwise.
 		{profile{Name: "a", Ready: true, Meter: true}, profile{Name: "a", Ftp: 50, Ready: true, Meter: true}},
 		{profile{Name: "a", Meter: true}, profile{Name: "a", Ftp: 50}},
+		{profile{Name: "a", Woman: true, Skin: 3, Hair: 8}, profile{Name: "a", Ftp: 50, Woman: true, Skin: 3, Hair: 8}},
+		{profile{Name: "a", Skin: 9, Hair: -2}, profile{Name: "a", Ftp: 50, Skin: 7}},
 	} {
 		if c.in.clean(); c.in != c.want {
 			t.Errorf("%+v, not %+v", c.in, c.want)

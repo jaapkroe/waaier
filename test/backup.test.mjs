@@ -74,12 +74,13 @@ test('settings put together: only what is missing here, unless all; own workouts
 });
 
 test('a setting or a ride of another kind than the app makes stays out: nothing breaks, nothing comes along unasked', () => {
-  const settings = JSON.parse(`{"me": {"name": {"a": 1}, "kg": -5, "color": "x", "ftp": 210, "street": "google", "__proto__": {"p": 1}, "evil": 1},
+  const settings = JSON.parse(`{"me": {"name": {"a": 1}, "kg": -5, "color": "x", "ftp": 210, "street": "google", "__proto__": {"p": 1}, "evil": 1,
+    "woman": true, "skin": 9, "hair": 8},
     "workouts": [null, 42, {"name": "Goed", "steps": [{"s": 60, "p": 0.5}]}], "solo": "x", "zoom": {"a": 1}, "lang": "fr", "sound": false,
     "auto": {"strava": true}, "records": {"posbank": {"secs": 1500, "at": 1}}, "routes": [{"name": "kapot"}], "plan": {"mode": "ride", "route": "alpe"}}`);
   const r = { ...ride(5), meta: { ...ride(5).meta, records: {}, race: { place: 'x' }, reps: [[1, 2]], kg: 'zwaar', rpe: 7 } };
   const back = B.read({ waaier: 'backup', v: 1, settings, rides: [r] });
-  assert.deepEqual(back.settings, { me: { ftp: 210 }, sound: false, records: { posbank: { secs: 1500, at: 1 } }, plan: { mode: 'ride', route: 'alpe' },
+  assert.deepEqual(back.settings, { me: { ftp: 210, woman: true, hair: 8 }, sound: false, records: { posbank: { secs: 1500, at: 1 } }, plan: { mode: 'ride', route: 'alpe' },
     workouts: [{ name: 'Goed', steps: [{ s: 60, p: 0.5 }] }] }, 'of me only its own keys, each of its kind; of a list what is of its kind; the rest left out');
   assert.equal(Object.getPrototypeOf(back.settings.me), Object.prototype);
   assert.ok(!('evil' in back.settings.me) && !('street' in back.settings.me), 'nor photos chosen on another device');

@@ -1,7 +1,7 @@
 // A ride under way, alone or in a room: my rider, the workout's clock, the
 // trainer's orders and the recording.
 import { sensors } from './ble/sensors.js';
-import { Company, MOST, WOMEN, companyEffort, likeYou, pickRiders } from './engine/company.js';
+import { Company, MOST, RIDERS, companyEffort, likeYou, pickRiders } from './engine/company.js';
 import { OnTarget, sumOf } from './engine/group.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf } from './engine/physics.js';
@@ -42,7 +42,7 @@ export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 const told = () => ({ ftp: myFtp(), maxhr: me.maxhr || 0, lthr: me.lthr || Math.round(0.9 * (me.maxhr || 0)) });
 // My name as the others see it, also without one.
 export const myName = () => me.name || '?';
-export const profile = () => ({ name: myName(), ...told(), est: !me.ftp, color: me.color, ready: sensors.ready,
+export const profile = () => ({ name: myName(), ...told(), est: !me.ftp, color: me.color, woman: !!me.woman, skin: me.skin || 0, hair: me.hair || 0, ready: sensors.ready,
   ...(sensors.ready && !sensors.demo && sensors.slots.trainer?.state !== 'on' ? { meter: true } : {}),
   ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
 // My own level in a group's workout, a little above or below the coach's,
@@ -190,7 +190,7 @@ export class Session {
     this.company = new Company(names, { ftp: myFtp(), kg: me.kg, even: this.ride.even, wkg: this.workout ? 0 : this.plan.pace || 0 });
     // A jersey of another colour than mine, each its own while there are enough.
     const colors = JERSEYS.map((_, k) => k).filter(k => k !== me.color);
-    names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, woman: WOMEN.includes(name), color: colors[i % colors.length], ftp: myFtp(),
+    names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, ...RIDERS[name], color: colors[i % colors.length], ftp: myFtp(),
       maxhr: 185, on: true, bot: true }));
   }
 

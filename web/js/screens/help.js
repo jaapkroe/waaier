@@ -95,10 +95,11 @@ function where(app) {
         + 'workout and how far: your name, your IP address and your browser. Of your own route or workout not its name. '
         + 'Not who only watches or coaches.')
       : T('Deze server bewaart niets van je ritten, ook niet van een groepsrit.', 'This server keeps nothing of your rides, not of a group ride either.'),
-    T('Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag, en onderweg je vermogen, trapfrequentie, hartslag en waar je rijdt. '
+    T('Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag, hoe je renner eruitziet, en onderweg je vermogen, trapfrequentie, hartslag '
+      + 'en waar je rijdt. '
       + 'Je gewicht en leeftijd niet. Een geschatte FTP is afgerond op 25 W, en een geschatte maximale hartslag krijgt de groep niet: ze komen uit je gewicht en je leeftijd. '
       + 'Maar in een rit op echte watts (een wedstrijd, of niet op FTP %-niveau) is je gewicht terug te rekenen uit je vermogen en je snelheid.',
-    'Your group sees your name, FTP, maximum and threshold heart rate, and on the way your power, cadence, heart rate and where you ride. '
+    'Your group sees your name, FTP, maximum and threshold heart rate, how your rider looks, and on the way your power, cadence, heart rate and where you ride. '
       + 'Not your weight and age. An estimated FTP is rounded to 25 W, and the group does not get an estimated maximum heart rate: they come from your weight and your age. '
       + 'But in a ride on real watts (a race, or not on the FTP % level) your weight can be worked out from your power and your speed.'),
     T('Na een rit in een groep krijgt de groep je rit in een paar getallen: tijd, afstand, gemiddeld en genormaliseerd vermogen, hartslag, '

@@ -330,14 +330,15 @@ test('each of the company rides the slope where it is, not mine', () => {
 });
 
 test('the company: a letter each, at random, none with mine', () => {
-  assert.equal(new Set(RIDERS.map(r => r[0])).size, RIDERS.length, 'every first letter once');
+  const names = Object.keys(RIDERS);
+  assert.equal(new Set(names.map(r => r[0])).size, names.length, 'every first letter once');
   const random = seeded(3);
   const rides = Array.from({ length: 20 }, () => pickRiders(4, { mine: 'Jaap', random }));
   assert.ok(rides.every(r => r.length === 4 && new Set(r).size === 4 && !r.some(n => n[0] === 'J')));
   assert.ok(new Set(rides.map(r => r.join())).size > 15, 'not the same company every time');
-  assert.ok(new Set(rides.flat()).size === RIDERS.length - 1, 'everyone comes along some time');
+  assert.ok(new Set(rides.flat()).size === names.length - 1, 'everyone comes along some time');
   assert.equal(pickRiders(2, { mine: '' }).length, 2);
-  assert.ok(pickRiders(MOST, { mine: 'Jaap', random }).length === MOST && RIDERS.length - 1 >= MOST, 'as many as may come along');
+  assert.ok(pickRiders(MOST, { mine: 'Jaap', random }).length === MOST && names.length - 1 >= MOST, 'as many as may come along');
 });
 
 // As many as may come along, like me, ride with me as I ride on at the
@@ -374,7 +375,7 @@ test('the company rides the workout as written, or my last minute', () => {
 function withCompany(n, { grade = 0, watts, wkg = 0, secs = 300, seed = 7, calm = false, even = false, at = {}, each = () => {} }) {
   const ftp = 265, kg = 72;
   const me = new Ride({ ftp, kg, even, d: 7.7 });
-  const company = new Company(RIDERS.slice(0, n), { ftp, kg, even, wkg, random: calm ? () => 0.5 : seeded(seed) });
+  const company = new Company(Object.keys(RIDERS).slice(0, n), { ftp, kg, even, wkg, random: calm ? () => 0.5 : seeded(seed) });
   Object.assign(me, at.me);
   company.bots.forEach((b, i) => Object.assign(b.ride, at.bots?.[i]));
   const noise = seeded(seed + 1);

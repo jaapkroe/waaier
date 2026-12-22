@@ -10,28 +10,28 @@ import { Ride } from './ride.js';
 export const MOOD = 0.06;
 
 // Who may come along: first names of known riders, each with a letter of
-// its own, since the strip shows only that letter.
-export const RIDERS = [
-  'Annemiek', // van Vleuten
-  'Demi', // Vollering
-  'Elisa', // Longo Borghini
-  'Fem', // van Empel
-  'Jonas', // Vingegaard
-  'Kasia', // Niewiadoma
-  'Lotte', // Kopecky
-  'Marianne', // Vos
-  'Puck', // Pieterse
-  'Remco', // Evenepoel
-  'Tadej', // Pogačar
-  'Wout', // van Aert
-];
-// Who of them are women: the 3D world draws them so (view/rider3d.js).
-export const WOMEN = RIDERS.filter(r => !['Jonas', 'Remco', 'Tadej', 'Wout'].includes(r));
+// its own, since the strip shows only that letter; and how each looks, as
+// the 3D world draws them: a woman or not, and which of view/rider3d.js's
+// SKINS (1 light to 7 dark) and HAIRS (from 1), as they are.
+export const RIDERS = {
+  Annemiek: { woman: true, skin: 1, hair: 6 }, // van Vleuten
+  Demi: { woman: true, skin: 1, hair: 6 }, // Vollering
+  Elisa: { woman: true, skin: 2, hair: 3 }, // Longo Borghini
+  Fem: { woman: true, skin: 1, hair: 5 }, // van Empel
+  Jonas: { woman: false, skin: 1, hair: 4 }, // Vingegaard
+  Kasia: { woman: true, skin: 1, hair: 5 }, // Niewiadoma
+  Lotte: { woman: true, skin: 1, hair: 3 }, // Kopecky
+  Marianne: { woman: true, skin: 1, hair: 5 }, // Vos
+  Puck: { woman: true, skin: 1, hair: 6 }, // Pieterse
+  Remco: { woman: false, skin: 2, hair: 2 }, // Evenepoel
+  Tadej: { woman: false, skin: 1, hair: 3 }, // Pogačar
+  Wout: { woman: false, skin: 1, hair: 4 }, // van Aert
+};
 
 // n of them, at random, none with the first letter of my name.
 export function pickRiders(n, { mine = '', random = Math.random } = {}) {
   const letter = (mine.trim()[0] || '').toUpperCase();
-  const pool = RIDERS.filter(r => r[0] !== letter);
+  const pool = Object.keys(RIDERS).filter(r => r[0] !== letter);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];

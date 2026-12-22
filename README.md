@@ -114,7 +114,10 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   speed follows the real road. The 3D world is built at the start, with a bar
   of how far it is; meanwhile you ride the drawn road. In it each rider
   wears an outfit of their own, and rides relaxed, racing low in the drops
-  as they push, or sprinting out of the saddle. Its textures, the pictures
+  as they push, or sprinting out of the saddle. Your own rider is a man or
+  a woman, with the skin and the hair you pick in the settings; the known
+  riders who come along are as they are: a man or a woman, with their own
+  skin and hair. Its textures, the pictures
   of what the ground, the roads, the houses, the signs and the riders are
   made of, can be turned off in the settings.
 - **Workouts**: eleven to start with, each with a sentence on what it does;

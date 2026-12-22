@@ -3,9 +3,10 @@ import { sensors, supported } from '../ble/sensors.js';
 import { dial } from '../dial.js';
 import { LEVELS, fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
-import { myFtp, myMaxHr } from '../session.js';
+import { myFtp, myMaxHr, myName } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js';
+import { HAIRS, SKINS, lookOf } from '../view/rider3d.js';
 import { ask } from '../words.js';
 import { withWay } from './coach.js';
 import { appSheet, helpSheet, testflight } from './help.js';
@@ -20,6 +21,9 @@ const LEVEL = () => ({
   fit: [T('Getraind', 'Trained'), T('Ik train een paar keer per week', 'I train a few times a week')],
   race: [T('Wedstrijd', 'Racing'), T('Ik rijd wedstrijden of train met een plan', 'I race, or train with a plan')],
 });
+// The hair, in the order of view/rider3d.js's HAIRS.
+const HAIR = () => [T('Zwart', 'Black'), T('Donkerbruin', 'Dark brown'), T('Bruin', 'Brown'), T('Lichtbruin', 'Light brown'),
+  T('Donkerblond', 'Dark blond'), T('Blond', 'Blond'), T('Rood', 'Red'), T('Grijs', 'Grey')];
 
 // first: the questions before the first ride, once; `then` goes on.
 // riding: on the bike, only what matters there;
@@ -37,7 +41,9 @@ export function profileSheet(app, { first = false, then, riding = false, world =
   const d = sheet(first ? T('Eerst even over jou', 'First, about you') : T('Instellingen', 'Settings'), (draw, close) => {
     const set = patch => { changeMe(patch); draw(); };
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'),
-      'aria-label': T('Je naam', 'Your name'), oninput: () => changeMe({ name: name.value.trim() }) });
+      'aria-label': T('Je naam', 'Your name'), oninput: () => changeMe({ name: name.value.trim() }),
+      // A new name may give the rider another look: shown once it is typed.
+      onchange: () => { if (!first) draw(); } });
     const number = (key, label, lo, hi, unit, o) => dial({ label, named: false, get: () => me[key], set: v => changeMe({ [key]: Math.round(v) }),
       lo, hi, show: v => [v + unit], ...o });
     const field = (label, hint, ...kids) => h('div', { class: 'field' }, h('span', {}, h('b', {}, label), hint && h('small', {}, hint)), ...kids);
@@ -175,12 +181,21 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         }, { cls: 'go wide' }),
       ];
     }
+    // A colour to pick of several, as a row of rounds: which is i, its name named(i).
+    const swatches = (label, hint, colours, named, i, pick, cls = 'jerseys') => h('div', { class: 'field tall' }, h('span', {}, h('b', {}, label),
+      hint && h('small', {}, hint)), h('div', { class: cls, role: 'radiogroup', 'aria-label': label }, colours.map((c, k) =>
+      h('button', { type: 'button', role: 'radio', 'aria-checked': String(i === k), 'aria-label': named(k), style: { '--c': c }, onclick: () => pick(k) }))));
+    // How the 3D world draws me, for me and the others: as I chose, else as my name has it.
+    const look = lookOf(myName(), JERSEYS[me.color], me);
     const rider = [
       named,
-      h('div', { class: 'field tall' }, h('b', {}, T('Je trui', 'Your jersey')),
-        h('div', { class: 'jerseys', role: 'radiogroup', 'aria-label': T('Je trui', 'Your jersey') }, JERSEYS.map((c, i) =>
-        h('button', { type: 'button', role: 'radio', 'aria-checked': String(me.color === i),
-          'aria-label': T(`Kleur ${i + 1}`, `Colour ${i + 1}`), style: { '--c': c }, onclick: () => set({ color: i }) })))),
+      swatches(T('Je trui', 'Your jersey'), '', JERSEYS, k => T(`Kleur ${k + 1}`, `Colour ${k + 1}`), me.color, k => set({ color: k })),
+      h('div', { class: 'field tall' }, h('span', {}, h('b', {}, T('Je renner', 'Your rider')),
+        h('small', {}, T('Zo zien jij en de anderen je in de 3D-wereld.', 'This is how you and the others see you in the 3D world.'))),
+        choice(T('Je renner', 'Your rider'), [[false, T('Man', 'Man')], [true, T('Vrouw', 'Woman')]], !!me.woman, v => set({ woman: v }))),
+      swatches(T('Huid', 'Skin'), T('Van licht tot donker', 'From light to dark'), SKINS, k => T(`Huid ${k + 1}`, `Skin ${k + 1}`), look.skin - 1,
+        k => set({ skin: k + 1 }), 'jerseys tones'),
+      swatches(T('Haar', 'Hair'), '', HAIRS, k => HAIR()[k], look.hair - 1, k => set({ hair: k + 1 }), 'jerseys tones'),
     ];
     return [
       choice(T('Instellingen', 'Settings'), [['rider', T('Renner', 'Rider')], ['body', T('Vorm', 'Fitness')], ['ride', T('Rijden', 'Riding')],

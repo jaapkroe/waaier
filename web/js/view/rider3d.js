@@ -239,9 +239,10 @@ int dress(int part, highp vec3 p, vec3 n, out int kit) {
 
 // Black cloth and paint as dark as they are, with light enough on them to show their form.
 const WHITE = '#f4f4f2', BLACK = '#2b2f34', NAVY = '#1d2a44', GREY = '#c9ccd0';
-// Skins from light to dark, and the hair to them: from DARK_SKIN on only the dark hair (the first two) or grey.
-const SKINS = ['#f3d2b6', '#e8bc98', '#d9a47c', '#b97c53', '#8f5a38', '#6a3f26', '#4e2d1c'], DARK_SKIN = 4;
-const GREY_HAIR = '#9a9a96', HAIRS = ['#1e1612', '#3b2618', '#5b3d28', '#8a5a33', '#b58a52', '#d8bd86', '#8e4325', GREY_HAIR];
+// Skins from light to dark, and hair, each named in screens/me.js. By a name, from DARK_SKIN on only the dark hair (the first two) or grey.
+export const SKINS = ['#f3d2b6', '#e8bc98', '#d9a47c', '#b97c53', '#8f5a38', '#6a3f26', '#4e2d1c'];
+const DARK_SKIN = 4, GREY_HAIR = '#9a9a96';
+export const HAIRS = ['#1e1612', '#3b2618', '#5b3d28', '#8a5a33', '#b58a52', '#d8bd86', '#8e4325', GREY_HAIR];
 const LENSES = [BLACK, BLACK, '#26314f', '#4a2d5c', '#5e3a14', '#2a4a3a'];
 // A colour as far toward white (t > 0) or black (t < 0).
 const toward = (c, t) => '#' + hex(c).map(v => Math.round(255 * (t > 0 ? lerp(v, 1, t) : v * (1 + t))).toString(16).padStart(2, '0')).join('');
@@ -257,15 +258,17 @@ function seeded(text) {
 }
 
 // How a rider looks, the same on every screen: by who it is (a name, else
-// its id), in its colour (ui.js's JERSEYS) and as a man or a woman. Its
-// clothes, skin and hair (paint, by LOOKS, 0..1), the jersey's design
-// (DESIGNS), where the shorts, the socks, the sleeves and the gloves begin or
-// end (cut, of their bones), whether it wears glasses, how thick it is built
-// (girth: a little more as it is heavier, by its weight kg where known), and
-// how it rides: how its head looks up (nod), its elbows out and its back more
-// or less bent (hunch).
-export function lookOf(who, color, woman = false, kg = 0) {
+// its id), in its colour (ui.js's JERSEYS), and as it is or chose: a man or
+// a woman, its weight kg, its skin (1 to 7 of SKINS) and hair (1 to 8 of
+// HAIRS), 0 where not known. Its clothes, skin and hair (paint, by LOOKS,
+// 0..1; skin and hair, which of them), the jersey's design (DESIGNS), where
+// the shorts, the socks, the sleeves and the gloves begin or end (cut, of
+// their bones), whether it wears glasses, how thick it is built (girth: a
+// little more as it is heavier), and how it rides: how its head looks up
+// (nod), its elbows out and its back more or less bent (hunch).
+export function lookOf(who, color, { woman = false, kg = 0, skin = 0, hair = 0 } = {}) {
   const r = seeded(`${who}`), pick = list => list[Math.floor(r() * list.length)], between = (a, b) => lerp(a, b, r());
+  woman = !!woman;
   const built = woman ? WOMAN : MAN, girth = kg ? Math.min(1.12, Math.max(0.9, (kg / built.kg) ** 0.3)) : 1;
   const far = (c, from, d) => hex(c).reduce((s, v, i) => s + Math.abs(v - hex(from)[i]), 0) > d;
   // A second colour, not one to take for skin.
@@ -274,16 +277,18 @@ export function lookOf(who, color, woman = false, kg = 0) {
   // One thing besides the jersey, or none, in its colour.
   const own = pick(['frame', 'frame', 'helmet', 'socks', 'shoes', 'gloves', 'shorts', '']), or = (k, list) => (own === k ? color : pick(list));
   const design = Math.floor(r() * DESIGNS.length), gloves = own === 'gloves' ? color : pick([BLACK, '#2b3b44', WHITE, null]);
-  const skin = Math.floor(r() * SKINS.length);
+  // The skin and the hair as its name has them, drawn even where it chose its own, so the rest stays as its name has it.
+  const drawn = Math.floor(r() * SKINS.length), tone = skin >= 1 && skin <= SKINS.length ? skin - 1 : drawn;
   const by = {
     frame: or('frame', [BLACK, WHITE, GREY, accent]), dark: '#20262b', steel: '#8d959b', tyre: '#1f262b',
-    jersey: color, accent, shorts: or('shorts', [BLACK, BLACK, BLACK, NAVY, '#3a3f45']), skin: SKINS[skin],
+    jersey: color, accent, shorts: or('shorts', [BLACK, BLACK, BLACK, NAVY, '#3a3f45']), skin: SKINS[tone],
     socks: or('socks', [WHITE, WHITE, BLACK, accent]), shoes: or('shoes', [WHITE, BLACK, BLACK, GREY]),
     helmet: or('helmet', [WHITE, WHITE, BLACK, accent, GREY]), gloves: gloves || BLACK,
-    hair: pick(skin < DARK_SKIN ? HAIRS : HAIRS.slice(0, 2).concat(GREY_HAIR)), lens: pick(LENSES),
+    hair: pick(drawn < DARK_SKIN ? HAIRS : HAIRS.slice(0, 2).concat(GREY_HAIR)), lens: pick(LENSES),
   };
+  if (hair >= 1 && hair <= HAIRS.length) by.hair = HAIRS[hair - 1];
   return {
-    woman, design, glasses: r() < 0.7,
+    woman, skin: tone + 1, hair: HAIRS.indexOf(by.hair) + 1, design, glasses: r() < 0.7,
     paint: new Float32Array(LOOKS.flatMap(k => hex(by[k]))),
     cut: [between(0.55, 0.75), between(0.55, 0.75), between(0.6, 0.85), gloves ? 0.8 : 2],
     girth, nod: between(0.1, 0.26), elbows: between(0.25, 0.6), hunch: between(-0.04, 0.06),

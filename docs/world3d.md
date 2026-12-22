@@ -351,8 +351,7 @@ The camera aims at the part of the picture the riders' row, the numbers and
 the buttons leave free (`lens`).
 
 **The riders** (`web/js/view/rider3d.js`) are a model of a person on a racing
-bike, 1.7 m to the helmet relaxed in the saddle: a man or a woman (of the
-company of a ride alone: `WOMEN` in `engine/company.js`), fine where it is
+bike, 1.7 m to the helmet relaxed in the saddle: a man or a woman, fine where it is
 drawn large (`FINE` in `world3d.js`), and coarse further off, at the low
 detail, while frames are slow and for its shadow.
 Its parts hang on bones that `pose` puts where the cranks are, as fast as
@@ -361,7 +360,10 @@ rider rides relaxed, its back some 45° ahead and its hands on the hoods;
 racing, low and in the drops, its elbows bent, its hands going there round
 the front of the bars; or sprinting, as low, out of the saddle and ahead of
 it, the bike rocking under it (`riding`, `MODES`). It looks as its
-name says (`lookOf`; its id where it has none), the same on every screen:
+name says (`lookOf`; its id where it has none), the same on every screen,
+as a man or a woman, with the skin and hair the rider chose in their
+settings, or the company of a ride alone has as the riders they are named
+after (`LOOKS` in `engine/company.js`); and where nobody chose, by its name:
 its jersey in its colour, with a second in one of the `DESIGNS`; its
 shorts, socks, shoes, gloves, helmet and glasses, skin and hair, as they
 go together; how long its sleeves, shorts and socks are, and how it holds

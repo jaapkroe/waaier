@@ -3,8 +3,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BARE, EX, TREES } from '../web/js/engine/scenery.js';
+import { RIDERS } from '../web/js/engine/company.js';
 import { lightOf } from '../web/js/engine/sky.js';
-import { BONES, BONES_N, DESIGNS, LOOKS, MODES, PARTS, RIDER_CORNER, lookOf, pose, riderModel, riding } from '../web/js/view/rider3d.js';
+import { BONES, BONES_N, DESIGNS, HAIRS, LOOKS, MODES, PARTS, RIDER_CORNER, SKINS, lookOf, pose, riderModel, riding } from '../web/js/view/rider3d.js';
 import { LAYERS, Shadows } from '../web/js/view/shadows.js';
 import { JERSEYS } from '../web/js/ui.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
@@ -32,7 +33,7 @@ const MODED = { relaxed: {}, racing: { racing: 1 }, sprinting: { racing: 1, spri
 // closes in a point (the torso's bottom).
 for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bike, relaxed, racing and sprinting`, () => {
   const where = k => (['bike', 'front', 'rear', 'cranks'].includes(BONES[k]) ? 'bike' : BONES[k] === 'head' ? 'head' : BONES[k].startsWith('foot') ? 'feet' : 'body');
-  const coarse = riderModel(woman), fine = riderModel(woman, true), look = lookOf('Anna', '#1f6feb', woman);
+  const coarse = riderModel(woman), fine = riderModel(woman, true), look = lookOf('Anna', '#1f6feb', { woman });
   for (const m of [coarse, fine]) {
     const parts = {};
     assert.equal(m.length % RIDER_CORNER, 0);
@@ -86,7 +87,7 @@ test('a rider rides relaxed, racing and sprinting', () => {
   assert.ok(racing.elbow > relaxed.elbow + 0.3, 'more bent racing');
   const [arm, fore] = ['armR', 'foreR'].map(k => BONES.indexOf(k));
   for (let i = 0; i < 200; i++) {
-    const them = lookOf(`rider ${i}`, '#1e9e6a', i % 2 === 0);
+    const them = lookOf(`rider ${i}`, '#1e9e6a', { woman: i % 2 === 0 });
     for (const how of Object.values(MODED)) for (let a = 0; a < 6.3; a += 0.4) {
       const bones = pose(a, 0, how, them);
       assert.ok(Math.acos(Math.min(1, dot(bone(bones, arm).z, bone(bones, fore).z))) > 0.15, `rider ${i}'s arms bent`);
@@ -123,7 +124,7 @@ test('a rider is relaxed, racing or sprinting by its effort', () => {
 // their own; all of one build, as their weight is not known.
 test('riders look as they are, each its own', () => {
   const names = Array.from({ length: 60 }, (_, i) => `rider ${i}`), color = '#1e9e6a';
-  const all = names.map(n => lookOf(n, color, n.length % 2 === 0));
+  const all = names.map(n => lookOf(n, color, { woman: n.length % 2 === 0 }));
   assert.deepEqual(lookOf('rider 3', color), lookOf('rider 3', color));
   const slot = (l, k) => Array.from(l.paint.slice(LOOKS.indexOf(k) * 3, LOOKS.indexOf(k) * 3 + 3), v => Math.round(v * 255));
   for (const l of all) {
@@ -149,7 +150,7 @@ test('riders look as they are, each its own', () => {
 test('riders wear what goes together', () => {
   const slot = (l, k) => Array.from(l.paint.slice(LOOKS.indexOf(k) * 3, LOOKS.indexOf(k) * 3 + 3), v => Math.round(v * 255));
   const apart = (a, b) => a.reduce((s, v, j) => s + Math.abs(v - b[j]), 0), rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-  const all = JERSEYS.flatMap(color => Array.from({ length: 300 }, (_, i) => ({ color, l: lookOf(`rider ${i}`, color, i % 2 === 0) })));
+  const all = JERSEYS.flatMap(color => Array.from({ length: 300 }, (_, i) => ({ color, l: lookOf(`rider ${i}`, color, { woman: i % 2 === 0 }) })));
   const skins = [...new Set(all.map(({ l }) => slot(l, 'skin').join()))].map(k => k.split(',').map(Number)).sort((a, b) => apart(b, [0, 0, 0]) - apart(a, [0, 0, 0]));
   assert.equal(skins.length, 7);
   const darkest = skins.slice(-3).map(k => k.join());
@@ -165,13 +166,44 @@ test('riders wear what goes together', () => {
 // its build, and changes nothing else of how it looks: 60 kg some 7 % thinner
 // than 75, 90 kg some 6 % thicker; a woman's against her own build.
 test('a heavier rider is built a little thicker', () => {
-  const [light, mid, heavy] = [60, 75, 90].map(kg => lookOf('Bram', '#d9372c', false, kg));
+  const [light, mid, heavy] = [60, 75, 90].map(kg => lookOf('Bram', '#d9372c', { kg }));
   assert.ok(light.girth < mid.girth && mid.girth < heavy.girth);
   assert.ok(Math.abs(mid.girth - 1) < 1e-9 && light.girth > 0.92 && heavy.girth < 1.07);
-  assert.ok(Math.abs(lookOf('Eva', '#d9372c', true, 62).girth - 1) < 1e-9);
+  assert.ok(Math.abs(lookOf('Eva', '#d9372c', { woman: true, kg: 62 }).girth - 1) < 1e-9);
   assert.deepEqual({ ...light, girth: 0 }, { ...heavy, girth: 0 });
   assert.deepEqual({ ...lookOf('Bram', '#d9372c'), girth: 0 }, { ...mid, girth: 0 });
-  assert.ok(lookOf('Bram', '#d9372c', false, 300).girth <= 1.12 && lookOf('Bram', '#d9372c', false, 30).girth >= 0.9);
+  assert.ok(lookOf('Bram', '#d9372c', { kg: 300 }).girth <= 1.12 && lookOf('Bram', '#d9372c', { kg: 30 }).girth >= 0.9);
+});
+
+// A rider's own skin and hair, chosen (1 to 7 and 1 to 8, from light and
+// from black), are the ones drawn, whatever the name would give, and change
+// nothing else of how it looks, nor a skin the hair; out of range, or 0, the
+// name's. The known riders of the company look as they are.
+test('a rider looks as chosen', () => {
+  const slot = (l, k) => Array.from(l.paint.slice(LOOKS.indexOf(k) * 3, LOOKS.indexOf(k) * 3 + 3), v => Math.round(v * 255));
+  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  for (let i = 0; i < 40; i++) {
+    const own = { skin: 1 + (i % 7), hair: 1 + (i % 8) }, named = lookOf(`rider ${i}`, '#7a4fd0'), chosen = lookOf(`rider ${i}`, '#7a4fd0', own);
+    assert.deepEqual([chosen.skin, chosen.hair], [own.skin, own.hair]);
+    assert.deepEqual([slot(chosen, 'skin'), slot(chosen, 'hair')], [rgb(SKINS[own.skin - 1]), rgb(HAIRS[own.hair - 1])]);
+    const rest = l => ({ ...l, skin: 0, hair: 0, paint: LOOKS.filter(k => !['skin', 'hair'].includes(k)).map(k => slot(l, k).join()) });
+    assert.deepEqual(rest(chosen), rest(named), 'the rest as by the name');
+    assert.deepEqual(lookOf(`rider ${i}`, '#7a4fd0', { skin: 9, hair: -1 }), named);
+    assert.equal(lookOf(`rider ${i}`, '#7a4fd0', { skin: own.skin }).hair, named.hair, 'a skin chosen keeps the hair of the name');
+  }
+  for (const [name, own] of Object.entries(RIDERS)) {
+    const l = lookOf(name, '#1f6feb', own);
+    assert.deepEqual([l.woman, l.skin, l.hair], [own.woman, own.skin, own.hair], name);
+  }
+});
+
+// Who chose nothing looks as their name had it before riders could choose:
+// a friend's rider does not change with a new version.
+test('a rider keeps the look of its name', () => {
+  const slot = (l, k) => '#' + Array.from(l.paint.slice(LOOKS.indexOf(k) * 3, LOOKS.indexOf(k) * 3 + 3), v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  const seen = name => { const l = lookOf(name, '#d9372c'); return [l.design, l.glasses, ...['frame', 'shorts', 'skin', 'helmet', 'hair'].map(k => slot(l, k))]; };
+  assert.deepEqual(seen('Bram'), [3, true, '#d9372c', '#2b2f34', '#b97c53', '#f4f4f2', '#9a9a96']);
+  assert.deepEqual(seen('Eva'), [6, true, '#f4f4f2', '#1d2a44', '#4e2d1c', '#f4f4f2', '#9a9a96']);
 });
 
 // Every kind of tree is some 1 m tall at every distance, its leaves stay
