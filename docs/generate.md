@@ -62,8 +62,9 @@ tyres), `SURFACES` in `view/signs3d.js` (the signs' faces and posts) and
 `FRONTS` in `engine/things.js` (the houses' walls and roofs), from
 the words `WORDS` has for it: a photo straight from above, or of a wall or
 roof straight on, in its own colours, wrapped both ways, kept smaller for what is seen small (`LISTS`).
-Its large light and dark patches are evened out, its hues left as they are,
-so that laid side by side it shows no pattern. Each takes some ten seconds.
+Its patches of light, dark or colour, of a quarter of its width and more,
+are evened out, so that laid side by side it shows no pattern. Each takes
+some ten seconds.
 
     make textures [ONLY=grass,asphalt] [PYTHON=…]
     python generate/textures.py --only grass --seeds 1,2,3,4 --out /tmp/textures   # to choose from

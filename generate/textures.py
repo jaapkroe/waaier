@@ -9,8 +9,8 @@ From the repository's root, with node. Without --seeds each is made with the see
 with them, each seed of each into DIR, to choose from.
 
 A picture is a photo of its material straight from above, or of a wall or roof straight on, in its own colours, its
-edges meeting the other side's. Its large light and dark patches, of half its width and more, are evened out, so that
-laid side by side it shows no pattern.
+edges meeting the other side's. Its patches of light, dark or colour, of a quarter of its width and more, are evened
+out, so that laid side by side it shows no pattern.
 """
 import argparse, json, os, subprocess, sys
 
@@ -112,11 +112,10 @@ def blur(a, r):
 
 
 def finish(pic, kept):
-    """The picture at kept px, its lightness over that of a blur an eighth of it wide brought to its mean, its hue
-    as it is."""
+    """The picture at kept px, each of its colours over that of a blur a thirty-second of it wide brought to its mean:
+    what is a sixteenth of it or smaller stays, a patch of a quarter of it or larger goes."""
     a = np.asarray(pic.resize((kept, kept), Image.LANCZOS), np.float32)
-    y = a @ np.float32([0.3, 0.59, 0.11])
-    even = a * ((y.mean() + 4) / (blur(y[..., None], kept / 8)[..., 0] + 4))[..., None]
+    even = a * ((a.mean((0, 1)) + 4) / (blur(a, kept / 32) + 4))
     return Image.fromarray(even.clip(0, 255).round().astype(np.uint8))
 
 
