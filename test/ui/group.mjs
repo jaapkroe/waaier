@@ -30,10 +30,28 @@ try {
   const asked = r => r.page.getByText(/^Bel mee\? Jullie zijn met 3: zie en hoor elkaar, ook onderweg\.$/);
   assert.equal(await a.page.getByText(/^Bel mee\?/).count(), 0, 'alone, not asked');
   const s = await rider(b, 'Sanne', { ftp: 190, kg: 62, color: 3, maxhr: 192 }, { path: code, width: 844, height: 390, set });
-  const c = await rider(b, 'Bram', { ftp: 310, kg: 84, color: 1, maxhr: 180 }, { path: code, width: 1180, height: 820, set });
+  // Bram's trainer comes on just as he is in, before he heard who else is:
+  // the room's state is held up for him until then, on his first connection.
+  const held = ctx => ctx.addInitScript(() => {
+    const W = window.WebSocket;
+    window.WebSocket = class extends W {
+      constructor(...x) {
+        super(...x);
+        let kept = sessionStorage.getItem('held') ? null : [];
+        sessionStorage.setItem('held', '1');
+        window.pass = () => { const list = kept; kept = null; for (const e of list || []) this.onmessage(e); };
+        this.addEventListener('message', e => { if (kept && JSON.parse(e.data).t === 'room') { e.stopImmediatePropagation(); kept.push(e); } });
+      }
+    };
+  });
+  const c = await rider(b, 'Bram', { ftp: 310, kg: 84, color: 1, maxhr: 180 }, { path: code, width: 1180, height: 820, set, before: held });
   all.push(s, c);
   await demo(s.page);
+  await until('Bram in', () => peek(c.page, '(app, net) => net.online && !net.room'));
   await demo(c.page);
+  await c.page.evaluate(() => window.pass());
+  await until('each trainer seen', () => peek(a.page, '(app, net) => net.room.riders.length === 3 && net.room.riders.every(x => x.ready)'), 5000);
+  console.log('ok  a trainer that comes on just as its rider comes in is seen by the others');
   for (const r of all) await asked(r).waitFor();
   await c.page.getByRole('button', { name: 'Nu niet' }).click();
   await until('Bram not asked', async () => (await asked(c).count()) === 0);

@@ -265,7 +265,7 @@ sensors.watch(() => {
   const now = JSON.stringify([sensors.ready, !!profile().meter]);
   if (onRoad() || now !== kit) {
     kit = now;
-    if (net.room) net.profile(profile());
+    net.profile(profile()); // not only once net.room is there: that comes a moment after I am in
   }
   shown?.refresh?.();
 });
