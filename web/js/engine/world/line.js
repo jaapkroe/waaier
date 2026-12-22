@@ -71,7 +71,7 @@ export function line(route, lat0, lon0) {
     if (l1 < 1e-6 || l2 < 1e-6) continue;
     const th = Math.abs(wrap(Math.atan2(cx - bx, cy - by) - Math.atan2(bx - ax, by - ay)));
     turnAt[k] = th;
-    if (th < 1e-3 || th > 2.9) continue;
+    if (th < 1e-3 || th > 2.8) continue;
     const r = Math.min(Math.min(l1, l2) / 2 / Math.tan(th / 2), Math.max(TURN, CORNER / (1 / Math.cos(th / 2) - 1)));
     Rad[k] = r;
     T[k] = r * Math.tan(th / 2);

@@ -398,7 +398,7 @@ test('where a road turns back on itself one rides round, from one side of it to 
       if (Math.abs(off) > 1) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 1.5 * Math.abs(off), `${p.id}: across`);
     }
   }
-  assert.equal(ends, 26, 'the roads and laps that end so');
+  assert.equal(ends, 27, 'the roads and laps that end so');
   // Posbank there: as far on as ridden, where it stood still for 19 m.
   const r = R.unpack(ROADS.find(p => p.id === 'posbank')), place = S.placer(r, r.lat[0], r.lon[0]);
   for (let d = 2790; d < 2880; d++) if (place.turn(d + 0.5, 1) === null) near(Math.hypot(place(d + 1).x - place(d).x, place(d + 1).y - place(d).y), 1, 0.15, `at ${d} m`);
