@@ -1123,14 +1123,14 @@ export class World3D {
       }
     };
     // What the sun sees: the riders in the first layer, what stands still in
-    // the others, its trees in full in the nearer.
+    // the others (bridges and walls too), its trees in full in the nearer.
     if (!plain) this.shadows?.frame(cam, [...this.parts.keys()].join(), (k, v, c) => {
       const { mesh, tree, rider } = this.casts;
       if (!k) { use(rider, v, c); cyclists(rider, [c.x, c.y, c.z], true); return; }
       look(v, c);
       use(mesh, v, c);
       gl.uniform1f(mesh.u.uLift, 0);
-      for (const kind of ['near', 'far']) meshes(kind, 0, Infinity, 'near');
+      for (const kind of ['road', 'near', 'far']) meshes(kind, 0, Infinity, 'near');
       if (k === 1) meshes('deco', 0, Infinity, 'decoNear');
       use(tree, v, c);
       gl.uniform1f(tree.u.uFar, 1e6);

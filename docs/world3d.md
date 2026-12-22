@@ -471,7 +471,8 @@ where those were not made, nor when frames are slow.
 it, keeping only how far off things are, and a spot further from the sun
 than what is kept there lies in the shade. Three such maps lie round the
 camera (`LAYERS`): the riders alone, fine, every picture; what stands still
-near by, with the leaves; and all of it further off, coarse. The last two
+near by, with the leaves, and the bridges and walls of the road; and all of
+it further off, coarse. The last two
 are drawn again only when the camera has come some way, or a piece of the
 world comes. The sun's light is in the colours already, so a shadow takes it
 out again. There are none under a grey sky nor at the low detail; under a
