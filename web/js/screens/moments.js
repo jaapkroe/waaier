@@ -33,7 +33,7 @@ const WEIGHT = { line: 1, step: 2, end: 3 }; // a flag that is up gives way only
 // at its foot the line as it is painted: a band where something begins,
 // chequers where it ends (view/world.js paints the same).
 function sign() {
-  const el = h('div', { class: 'flag', role: 'status' });
+  const el = h('div', { class: 'moment', role: 'status' });
   let left = 0;     // ms it is still up
   let weight = 0;
   let last = 0;
@@ -55,7 +55,7 @@ function sign() {
     show({ ic, title, more = [], colour, ink = 'var(--paper)', end = false, ms = 4000, w = WEIGHT.line }) {
       if (left > 0 && w < weight) return;
       [left, weight, last] = [ms, w, performance.now()];
-      el.className = 'flag show' + (end ? ' end' : '');
+      el.className = 'moment show' + (end ? ' end' : '');
       el.style.setProperty('--c', colour);
       el.style.setProperty('--on', ink);
       fill(el, h('i', { 'aria-hidden': 'true' }, icon(ic)), h('div', {}, h('strong', {}, title), more.filter(Boolean).slice(0, 3).map(x => h('small', {}, x))));

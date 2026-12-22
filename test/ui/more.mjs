@@ -874,7 +874,7 @@ try {
   // At the line the sprint, the lap and the finish end at once: one flag,
   // the finish first, not the sprint over it.
   await peek(q.page, `(app) => app.session.news.push({ id: 'lap', secs: 754, pr: true, was: 800 }, { id: 's', secs: 45.2 }, { id: 'fin', secs: 754 })`);
-  await until('one flag at the line', async () => (await q.page.locator('.flag.show').innerText()) === 'Finish! 1e van 3\n12:34\nRonde: 12:34 · Record! 46 s sneller\nSprint: 0:45', 3000);
+  await until('one flag at the line', async () => (await q.page.locator('.moment.show').innerText()) === 'Finish! 1e van 3\n12:34\nRonde: 12:34 · Record! 46 s sneller\nSprint: 0:45', 3000);
   // Two laps more for the list of my times: each counted once.
   await peek(q.page, `(app) => app.session.records.push({ id: 'lap', secs: 754, was: 800, pr: true }, { id: 'lap', secs: 760, was: 754 })`);
   await tap('Stop');

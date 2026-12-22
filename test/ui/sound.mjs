@@ -51,7 +51,7 @@ try {
   const seek = x => page.evaluate(async t => { (await import('/js/main.js')).app.session.op('seek', t); }, x);
   // When the workout's clock is, or was, at t s: ms.
   const when = t => peek(page, `(app) => app.session.clock.at + (${t} - app.session.clock.pos) * 1000`);
-  const flag = () => page.locator('.flag.show').innerText();
+  const flag = () => page.locator('.moment.show').innerText();
   const count = () => page.locator('.step strong').innerText();
 
   // The settings: how loud, kept on the device, and heard at once.

@@ -153,7 +153,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await big(); await see('solo-race-big'); await big();
   // The flag at its fullest: the finish, with a lap and the sprint on the same line.
   await page.evaluate(async () => (await import('/js/main.js')).app.session.news.push({ id: 'lap', secs: 3605, was: 3700, pr: true }, { id: 's', secs: 70, was: 65 }, { id: 'fin', secs: 3605, was: 3500 }));
-  await page.locator('.flag.show').waitFor(); await see('solo-race-flag');
+  await page.locator('.moment.show').waitFor(); await see('solo-race-flag');
   await tap('Zen', { exact: true }); await see('solo-race-zen'); await tap('Zen', { exact: true });
   // The map in the corner, on its tiles: on and off in the settings.
   const corner = async () => { await tap('Instellingen', { exact: true }); await page.getByRole('switch', { name: /^Kaart in de hoek/ }).click(); await page.keyboard.press('Escape'); };

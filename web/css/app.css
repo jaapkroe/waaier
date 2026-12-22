@@ -891,25 +891,25 @@ button.metric { min-height: 44px; }
 /* What the ride says of itself (moments.js): a sign over the top of the
    picture, a mark in the colour of the line or the zone (--c), and at its
    foot the line as it lies on the road: a band, or chequers at an end. */
-.flag { position: absolute; z-index: 6; display: grid; grid-template-columns: auto minmax(0, 1fr); width: max-content; max-width: min(440px, calc(100% - 20px)); border-radius: 12px; overflow: hidden; background: var(--paper); box-shadow: 0 3px 14px rgba(34, 34, 59, .35); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, -14px); transition: transform .25s, opacity .2s, visibility .2s; }
-.flag.show:not(.waits) { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-.flag i { display: grid; place-items: center; width: 58px; padding-bottom: 8px; background: var(--c); color: var(--on); }
-.flag i .icon { width: 36px; height: 36px; stroke-width: 2.6; }
-.flag div { padding: 7px 18px 14px 14px; min-width: 0; }
-.flag strong { display: block; font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
-.flag small { display: block; font-size: 17px; font-weight: 600; color: var(--ink); }
-.flag::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--c); }
-.flag.end::after { background: conic-gradient(var(--c) 25%, var(--paper) 0 50%, var(--c) 0 75%, var(--paper) 0) 0 0 / 8px 8px; }
-.big .flag strong { font-size: 34px; }
-.big .flag small { font-size: 20px; }
+.moment { position: absolute; z-index: 6; display: grid; grid-template-columns: auto minmax(0, 1fr); width: max-content; max-width: min(440px, calc(100% - 20px)); border-radius: 12px; overflow: hidden; background: var(--paper); box-shadow: 0 3px 14px rgba(34, 34, 59, .35); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, -14px); transition: transform .25s, opacity .2s, visibility .2s; }
+.moment.show:not(.waits) { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.moment i { display: grid; place-items: center; width: 58px; padding-bottom: 8px; background: var(--c); color: var(--on); }
+.moment i .icon { width: 36px; height: 36px; stroke-width: 2.6; }
+.moment div { padding: 7px 18px 14px 14px; min-width: 0; }
+.moment strong { display: block; font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
+.moment small { display: block; font-size: 17px; font-weight: 600; color: var(--ink); }
+.moment::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--c); }
+.moment.end::after { background: conic-gradient(var(--c) 25%, var(--paper) 0 50%, var(--c) 0 75%, var(--paper) 0) 0 0 / 8px 8px; }
+.big .moment strong { font-size: 34px; }
+.big .moment small { font-size: 20px; }
 @media (max-height: 420px), (max-width: 360px) {
-  .flag i { width: 48px; }
-  .flag div { padding: 4px 14px 11px 10px; }
-  .flag strong, .big .flag strong { font-size: 23px; }
-  .flag small, .big .flag small { font-size: 15px; }
+  .moment i { width: 48px; }
+  .moment div { padding: 4px 14px 11px 10px; }
+  .moment strong, .big .moment strong { font-size: 23px; }
+  .moment small, .big .moment small { font-size: 15px; }
 }
 .scene .confetti { z-index: 1; pointer-events: none; }
-.ride.zen :is(.flag.show, .confetti) { visibility: hidden; }
+.ride.zen :is(.moment.show, .confetti) { visibility: hidden; }
 .big-video { display: block; width: 100%; max-height: 60dvh; border-radius: 12px; background: #000; object-fit: contain; cursor: zoom-out; }
 .big-video.self { transform: scaleX(-1); }
 .phrases { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
