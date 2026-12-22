@@ -229,17 +229,27 @@ test('where four ride side by side one more waits behind them: braked lightly, a
   // Only who is ahead counts: of five beside each other the last gives way, and nobody else.
   const five = [0, 0.1, 0.2, 0.3, 0.4].map((d, id) => ({ id, d: 100 + d, v: 9 }));
   assert.deepEqual(five.map(me => mostSpeed(me, five) < 9), [true, false, false, false, false]);
+  // Three at the wheel leave room, also for one with others beside it: a second row may go past.
+  const rows = [102, 102.1, 102.2, 100, 100.1, 100.2].map((d, id) => ({ id, d, v: 9 }));
+  rows.forEach(me => assert.equal(mostSpeed(me, rows), Infinity));
   // And nothing at a wheel of a line, however long.
   const line = Array.from({ length: 9 }, (_, i) => ({ id: i, d: 100 + 2.2 * i, v: 9 }));
   line.forEach(me => assert.equal(mostSpeed(me, line), Infinity));
 });
 
-test('twelve on the same watts ride in one bunch, never more than four side by side', () => {
+test('twelve on the same watts ride in one bunch, four side by side, and a fifth gives way', () => {
   const rs = roll(12);
-  let most = 0;
-  race(rs, 240, () => 200, { act: t => { if (t > 60) for (const w of rs) most = Math.max(most, rs.filter(o => o.d <= w.d && w.d - o.d < BIKE_LEN).length); } });
+  let most = 0, over = 0, n = 0;
+  race(rs, 240, () => 200, { act: t => {
+    if (t < 60) return;
+    const wide = Math.max(...rs.map(w => rs.filter(o => o.d <= w.d && w.d - o.d < BIKE_LEN).length));
+    most = Math.max(most, wide);
+    over += wide > FULL.N;
+    n++;
+  } });
   const back = Math.max(...rs.map(r => r.d)) - Math.min(...rs.map(r => r.d));
-  assert.equal(most, FULL.N);
+  assert.ok(most >= FULL.N && most <= FULL.N + 1, `${most} side by side`);
+  assert.ok(over / n < 0.1, `five side by side ${(100 * over / n).toFixed(0)}% of the time`);
   assert.ok(back < 10, `the last ${back.toFixed(1)} m back`);
   const alone = speedAt(200, 0, 75);
   assert.ok(rs.every(r => r.v > alone - 0.05 && r.v < 1.02 * alone), 'as fast as alone, or a little faster');

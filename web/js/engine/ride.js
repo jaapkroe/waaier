@@ -50,12 +50,12 @@ export const FULL = { N: 4, GAP: 0.3, S: 0.8, BACK: 0.4, A: 2.5 };
 
 // How fast me may go for want of room, m/s, among others [{d, v}]: only those
 // ahead of me count, so of a row too full the last one gives way. Side by side
-// at a wheel ride who overlaps it from behind, and who comes up to it beside me.
+// at a wheel ride who overlap it from behind: all of those overlap each other.
 export function mostSpeed(me, others) {
   const ahead = others.filter(o => o.d > me.d);
   let most = Infinity;
   for (const w of ahead) {
-    const n = ahead.filter(o => o.d <= w.d && (w.d - o.d < BIKE_LEN || o.d - me.d < BIKE_LEN)).length;
+    const n = ahead.filter(o => o.d <= w.d && w.d - o.d < BIKE_LEN).length;
     if (n >= FULL.N) most = Math.min(most, Math.max(0, w.v + (Math.max(-FULL.BACK, w.d - BIKE_LEN - me.d) - FULL.GAP) / FULL.S));
   }
   return most;
