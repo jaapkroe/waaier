@@ -874,8 +874,8 @@ try {
   assert.deepEqual([await on('FTP %-niveau'), await on('Bij elkaar blijven'), await on('Ieder voor zich')], [true, false, false]);
   assert.deepEqual(await solo().then(p => [p.even, p.together]), [true, false], 'one way at a time');
   for (let i = 0; i < 9; i++) await tap('Rijmaatjes: meer');
-  assert.equal(await group.getByRole('group', { name: 'Rijmaatjes' }).innerText(), '8', 'eight at most');
-  for (let i = 0; i < 6; i++) await tap('Rijmaatjes: minder');
+  assert.equal(await group.getByRole('group', { name: 'Rijmaatjes' }).innerText(), '9', 'nine at most');
+  for (let i = 0; i < 7; i++) await tap('Rijmaatjes: minder');
   await way('Een eigen tempo').click();
   const pace = group.getByRole('group', { name: 'Tempo van de rijmaatjes' });
   assert.match(await pace.innerText(), /^2,7 W\/kg\s+189 W$/, 'from 75% of my FTP');
