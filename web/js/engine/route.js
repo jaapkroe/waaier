@@ -386,6 +386,8 @@ export function unpack(p) {
   r.surface = (Array.isArray(p.surface) ? p.surface.slice(0, 500) : [])
     .filter(s => Array.isArray(s) && s.length === 3 && Number.isFinite(s[0]) && Number.isFinite(s[1]) && s[0] >= 0 && s[0] < s[1] && Object.hasOwn(ROLLING, s[2]))
     .map(([a, b, k]) => [a, b, k]);
+  // What stands round it, for the drawn road (around.js), as it is packed.
+  if (p.around && typeof p.around === 'object') r.around = p.around;
   // The rounded heights step by 0.1 m: smooth that away again. A road
   // ridden again as high as the first time, and one height where it crosses
   // itself at a junction, also in a route sent before.

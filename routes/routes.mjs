@@ -10,6 +10,7 @@ import { gunzipSync } from 'node:zlib';
 import { build, meters, pack, parseGpx, unpack } from '../web/js/engine/route.js';
 import * as scenery from '../web/js/engine/scenery.js';
 import { sketch } from '../web/js/engine/tiles.js';
+import { around as make } from './around.mjs';
 
 const NAMES = {
   zeeland: { name: 'Oosterscheldekering', smooth: 500, land: 'NL', hint: ['Vlak, en altijd wind', 'Flat, made for drafting'] },
@@ -109,9 +110,10 @@ const out = Object.entries(NAMES).map(([id, m]) => {
   for (let i = 10; i < r.n; i++) top = Math.max(top, (r.ele[i] - r.ele[i - 10]) / (10 * r.step));
   console.log(`${id}: ${(r.total / 1000).toFixed(1)} km, ${r.gain} m up, steepest 100 m ${(top * 100).toFixed(1)}%, loop ${r.loop}`);
   // From the route's 3D world, on the route as the app unpacks it: water on
-  // both sides, for the drawn road, and the surface of the road, for its feel.
+  // both sides and what stands round it (around.mjs), for the drawn road, and
+  // the surface of the road, for its feel.
   const world = new URL(`../web/worlds/${id}.bin`, import.meta.url);
-  let water, surface;
+  let water, surface, around;
   if (existsSync(world)) {
     const b = gunzipSync(readFileSync(world));
     const w = scenery.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
@@ -121,14 +123,15 @@ const out = Object.entries(NAMES).map(([id, m]) => {
     if (w.own?.length !== u.n) console.log(`${id}: the world has the road of another route (${w.own?.length} points, not ${u.n}): bake it again`);
     surface = scenery.surfaces(w, u);
     if (surface.length) console.log(`${id}: ${surface.map(([a, b, k]) => `${a}–${b} m ${k}`).join(', ')}`);
+    around = make(w, u);
   } else {
-    // The worlds are not in git (make worlds): without its world, the water
-    // and surface its road has already.
+    // The worlds are not in git (make worlds): without its world, what its
+    // road has of it already.
     const was = new URL(`../web/roads/${id}.json`, import.meta.url);
-    if (existsSync(was)) ({ water, surface } = JSON.parse(readFileSync(was, 'utf8')));
-    console.log(`${id}: no world (make worlds), so its water and surface as roads/${id}.json has them`);
+    if (existsSync(was)) ({ water, surface, around } = JSON.parse(readFileSync(was, 'utf8')));
+    console.log(`${id}: no world (make worlds), so its water, surface and surroundings as roads/${id}.json has them`);
   }
-  const road = { ...pack({ ...r, src: m.src || '© OpenStreetMap', water }), surface: surface?.length ? surface : undefined };
+  const road = { ...pack({ ...r, src: m.src || '© OpenStreetMap', water }), surface: surface?.length ? surface : undefined, around };
   return { id, land: m.land, hint: m.hint, road };
 });
 // The choice: what the road unpacks to, so the numbers are the ones of the

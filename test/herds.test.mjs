@@ -34,7 +34,7 @@ test('each region has its own animals, all of a kind that is known; goats and sh
   for (const [style, R] of Object.entries(REGIONS)) {
     for (const [k, t] of Object.entries(R.herds)) {
       const of = k === 'high' ? t[1] : t, sum = Object.values(of).reduce((a, b) => a + b, 0);
-      assert.ok(Object.keys(of).every(x => H.KINDS[x]) && sum > 0 && sum <= 0.6, `${style} ${k}`);
+      assert.ok(Object.keys(of).every(x => H.KINDS[x]) && sum > 0 && sum <= 0.75, `${style} ${k}`);
     }
     assert.ok(H.herds(plain(style)).length > 30, `${style}: animals on its meadows`);
   }

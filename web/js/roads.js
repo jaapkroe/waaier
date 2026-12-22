@@ -1,7 +1,8 @@
 // The roads of our routes. routes.json, loaded at the start, is light: what
-// the route choice shows. Each route's road (its points, water and surface)
-// is a file of its own, roads/<id>.json, fetched when the route is chosen;
-// the service worker keeps it from then on, for a ride without a network.
+// the route choice shows. Each route's road (its points, water, surface and
+// what stands round it) is a file of its own, roads/<id>.json, fetched when
+// the route is chosen; the service worker keeps it from then on, for a ride
+// without a network.
 import { unpack } from './engine/route.js';
 
 const asked = new Map(); // id → the promise of its road, packed, or of null

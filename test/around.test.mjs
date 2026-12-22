@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
+import { around } from '../routes/around.mjs';
+import { CELL, LAND, open } from '../web/js/engine/around.js';
+import { KINDS, herds } from '../web/js/engine/herds.js';
+import { REGIONS } from '../web/js/engine/looks.js';
+import { build, unpack } from '../web/js/engine/route.js';
+import { Grid } from '../web/js/engine/scenery.js';
+import { ROADS } from './roads.mjs';
+
+globalThis.devicePixelRatio ??= 1;
+const lands = new Map();
+const landOf = p => { if (!lands.has(p.id)) lands.set(p.id, open(unpack(p))); return lands.get(p.id); };
+
+// A world of 2 km by 2 km, as decode() gives one: a road north through it, a
+// lake in the east, woods in the west, a hill in the north.
+function world() {
+  const cls = new Uint8Array(400 * 400), near = new Float32Array(200 * 200), x0 = -1000, y1 = 1500;
+  for (let j = 0; j < 400; j++) for (let i = 0; i < 400; i++) { const x = x0 + (i + 0.5) * 5; cls[j * 400 + i] = x > 100 ? 8 : x < -100 ? 3 : 2; }
+  for (let j = 0; j < 200; j++) for (let i = 0; i < 200; i++) { const x = x0 + (i + 0.5) * 10, y = y1 - (j + 0.5) * 10; near[j * 200 + i] = x > 100 ? 2 : 20 + Math.max(0, y - 500) * 0.06; }
+  return { lat0: 52, lon0: 5, style: 'nl', land: 'NL', by: 'the map', near: new Grid({ x0, y1, cell: 10, w: 200, h: 200 }, near), cls: new Grid({ x0, y1, cell: 5, w: 400, h: 400 }, cls),
+    far: null, view: null, houses: [[-30, 200, 12, 8, 0.5, 7, 'gabled', 'house'], [2, 400, 20, 10, 0, 7, 'gabled', 'house'], [150, 300, 10, 8, 0, 5, 'gabled', 'house']], trees: [[20, 100]],
+    roads: [['residential', null, [[-200, 300], [200, 300]]]], own: null, streams: [], rails: [['standard_gauge', [[-60, 0], [-60, 900]]]], towns: [], points: [['wind_turbine', -400, 600, 100]] };
+}
+const north = () => build('Noord', Array.from({ length: 101 }, (_, i) => ({ lat: 52 + (i * 10) / 111195, lon: 5, ele: 20 + Math.max(0, i * 10 - 500) * 0.06 })));
+
+// Made of a world and opened again: the same land, and as high as it was.
+test('what stands round a route is packed small, and opens as the land it was', () => {
+  const route = north(), w = world(), a = around(w, route), land = open(unpack(JSON.parse(JSON.stringify({ ...JSON.parse(JSON.stringify(packed(route))), around: a }))));
+  assert.deepEqual(around(w, route), a, 'the same each time');
+  assert.equal(land.by, 'the map');
+  assert.deepEqual([[-150, 300], [50, 300], [150, 300], [900, 300]].map(([x, y]) => land.kind(x, y)), ['forest', 'meadow', 'water', '']);
+  for (const [x, y] of [[-150, 100], [50, 200], [-50, 700], [40, 900]]) assert.ok(Math.abs(land.ele(x, y) - w.near.at(x, y)) < 0.8, `${land.ele(x, y)} for ${w.near.at(x, y)} m at ${x}, ${y}`);
+  assert.ok(land.ele(160, 500) < 3, 'the lake as low as it lies');
+  // The house on the road is made smaller or left out; the one in the lake is not drawn.
+  const houses = [];
+  for (let i = -15; i < 15; i++) for (let j = -5; j < 60; j++) houses.push(...(land.square(i, j)?.stands.filter(o => o.what === 'house') || []));
+  assert.ok(houses.length === 1 && Math.hypot(houses[0].x + 30, houses[0].y - 200) < 1.5);
+  assert.equal(land.tracks.length, 1);
+  assert.equal(land.towers.length, 1);
+  const { near, sea } = land.skyline(500, 22), at = deg => Math.round(deg / 5);
+  assert.ok(near[at(0)] > near[at(180)] && sea[at(90)] < 0 && sea[at(270)] === null, 'the hill in the north, the lake in the east');
+});
+const packed = r => ({ name: r.name, loop: false, step: r.step, lat: diff(r.lat, 1e5), lon: diff(r.lon, 1e5), ele: diff(r.ele, 10) });
+const diff = (a, k) => { let p = 0; return a.map(v => { const q = Math.round(v * k), o = q - p; p = q; return o; }); };
+
+// Each of our routes: small enough to fetch over a phone, made for the road it
+// has now, land under all of it, and never over the road.
+test('each route has its surroundings: at most 45 kB, land all along, none of it over the road', () => {
+  let green = 0;
+  for (const p of ROADS) {
+    const { name, trace, shape, hint, ...file } = p, size = gzipSync(JSON.stringify(file)).length, land = landOf(p);
+    assert.ok(size < 45 << 10, `${p.id}: ${size} bytes`);
+    assert.ok(p.around && land.by.includes('OpenStreetMap') && REGIONS[land.style], `${p.id}: no surroundings (node routes/routes.mjs)`);
+    for (const { x, y, z, d } of land.P) {
+      const kind = land.kind(x, y);
+      assert.ok(Object.values(LAND).includes(kind), `${p.id}: no land at ${Math.round(d)} m`);
+      if (kind !== 'water') assert.ok(land.ele(x, y) < z + 0.5, `${p.id}: the land ${(land.ele(x, y) - z).toFixed(1)} m over the road at ${Math.round(d)} m`);
+    }
+    if (land.P.some(q => ['meadow', 'grass', 'farm', 'forest'].includes(land.kind(q.x, q.y)))) green++;
+  }
+  assert.ok(green > 30);
+});
+
+// The dam and the bridges of Zeeland: water under the road on piers.
+test('the Oosterscheldekering has the sea under it', () => {
+  const land = landOf(ROADS.find(p => p.id === 'zeeland')), on = land.P.filter(p => land.wet(p.d) === 2 && land.wet(p.d + 60) === 2 && land.wet(p.d - 60) === 2);
+  assert.ok(on.length > 50);
+  const wet = on.filter(p => land.kind(p.x, p.y) === 'water');
+  assert.ok(wet.length > on.length * 0.8, `${wet.length} of ${on.length}`);
+  const least = Math.min(...wet.map(p => p.z - land.ele(p.x, p.y)));
+  assert.ok(least > 0.9, `${least.toFixed(1)} m below the deck`);
+});
+
+// The animals stand on their land: none on a road, in a house or, unless it
+// swims, in the water; and there are some on most of the routes.
+test('animals graze along most routes, each where it can stand', () => {
+  let many = 0;
+  for (const id of ['alpe', 'zevenheuvelen', 'kwaremont', 'posbank', 'stelvio', 'zeeland', 'willunga', 'strade']) {
+    const land = landOf(ROADS.find(p => p.id === id)), all = herds(land);
+    if (all.length / (land.total / 1000) > 20) many++;
+    for (const o of all) {
+      assert.equal(land.kind(o.x, o.y) === 'water', !!KINDS[o.kind].swims || (o.kind === 'gull' && land.kind(o.x, o.y) === 'water'), `${id}: a ${o.kind} at ${o.x}, ${o.y}`);
+      assert.ok(land.off(o.x, o.y) > 6, `${id}: a ${o.kind} on the road`);
+    }
+  }
+  assert.ok(many >= 7, `${many} of 8 routes have many`);
+});
+
+// A road the map says nothing of: land by rule, along its own line.
+test('a rider’s own road has land made by rule, the open road a polder', () => {
+  const hill = build('Berg', Array.from({ length: 300 }, (_, i) => ({ lat: 45 + 0.0008 * Math.sin(i / 12) + i * 1e-5, lon: 6 + i * 1.2e-4, ele: 900 + i * 6 })));
+  const land = open(hill), kinds = new Set(), p = land.place(1000);
+  for (let a = -10; a < 10; a++) for (let b = -10; b < 10; b++) kinds.add(land.kind(p.x + a * 20, p.y + b * 20));
+  assert.ok(kinds.has('forest') && kinds.has('meadow'), [...kinds].join());
+  for (const q of land.P) assert.ok(land.ele(q.x, q.y) < q.z + 0.6, `the land ${(land.ele(q.x, q.y) - q.z).toFixed(1)} m over the road`);
+  const polder = open(null);
+  for (const d of [0, 5000, 123456]) { const q = polder.place(d); assert.ok(q.y === d && polder.square(Math.floor(q.x / CELL), Math.floor(q.y / CELL)).flats.some(([what]) => what === 'path')); }
+});

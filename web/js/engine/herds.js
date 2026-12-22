@@ -37,7 +37,7 @@ const VERGE = 7;         // m from the middle of our road: nearer stands nobody
 const table = (herds, k, z) => (herds.high && z > herds.high[0] ? { ...herds[k], ...herds.high[1] } : herds[k]) || (k === 'meadow' || k === 'grass' ? herds.open : null);
 
 // The animals on field (a, b): [{kind, x, y, dir, seed}]. dir: which way it
-// looks, rad from the north; seed: 0..1, its own, for how it moves. Half of
+// looks, rad from the north; seed: 0..1, its own, for how it moves. Most of
 // the herds stand on the side of the field by the road, where one sees them.
 export function herd(land, a, b) {
   const { herds } = land.region, spots = [];
@@ -47,7 +47,7 @@ export function herd(land, a, b) {
     if (of && off > VERGE + 3) spots.push({ x, y, of, off });
   }
   if (!spots.length) return [];
-  if (chance(a, b, 21) < 0.5) spots.sort((p, q) => p.off - q.off);
+  if (chance(a, b, 21) < 0.75) spots.sort((p, q) => p.off - q.off);
   const [at] = spots;
   let r = chance(a, b, 22), kind = null;
   for (const [k, share] of Object.entries(at.of)) { if (r < share) { kind = k; break; } r -= share; }

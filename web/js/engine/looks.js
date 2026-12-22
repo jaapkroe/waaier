@@ -16,14 +16,16 @@
 // cattle and heath sheep graze there (Natuurmonumenten); the rest is general
 // knowledge, not looked up place by place.
 const HERDS = {
-  open: { cow: 0.26, sheep: 0.1, horse: 0.05, pig: 0.05 }, farm: { pig: 0.05, sheep: 0.04 }, heath: { highland: 0.25, sheep: 0.25 }, orchard: { sheep: 0.25 },
-  wet: { cow: 0.15 }, park: { sheep: 0.08, deer: 0.08 }, forest: { deer: 0.05 }, water: { duck: 0.3, swan: 0.12 },
+  open: { cow: 0.42, sheep: 0.14, horse: 0.07, pig: 0.08 }, farm: { cow: 0.14, pig: 0.08, sheep: 0.08, horse: 0.03 }, heath: { highland: 0.32, sheep: 0.3 },
+  orchard: { sheep: 0.35 }, wet: { cow: 0.25 }, park: { sheep: 0.12, deer: 0.12, horse: 0.05 }, forest: { deer: 0.08 }, water: { duck: 0.35, swan: 0.14 },
 };
-const ALMS = { ...HERDS, open: { brown: 0.3, goat: 0.06, sheep: 0.06, horse: 0.04 }, heath: { brown: 0.15, goat: 0.12, sheep: 0.1 },
-  scrub: { goat: 0.1, sheep: 0.08 }, rock: { goat: 0.08 }, high: [1500, { sheep: 0.14, goat: 0.14, brown: 0.12 }] };
-const SOUTH = { ...HERDS, open: { sheep: 0.26, goat: 0.1, donkey: 0.05, horse: 0.03 }, farm: { sheep: 0.05, donkey: 0.02 }, heath: { sheep: 0.15, goat: 0.15 },
-  scrub: { goat: 0.12, sheep: 0.1 }, rock: { goat: 0.1 } };
-const TROPICAL = { open: { cow: 0.24, horse: 0.1, donkey: 0.05 }, scrub: { cow: 0.08, goat: 0.08 }, forest: { monkey: 0.06 }, park: { monkey: 0.08 }, water: { duck: 0.3 } };
+const ALMS = { ...HERDS, open: { brown: 0.42, goat: 0.08, sheep: 0.09, horse: 0.05 }, farm: { brown: 0.15, sheep: 0.08, horse: 0.04 },
+  heath: { brown: 0.2, goat: 0.15, sheep: 0.12 }, wet: { brown: 0.2 }, scrub: { goat: 0.14, sheep: 0.1 }, rock: { goat: 0.1 },
+  high: [1500, { sheep: 0.18, goat: 0.18, brown: 0.16 }] };
+const SOUTH = { ...HERDS, open: { sheep: 0.36, goat: 0.14, donkey: 0.08, horse: 0.04 }, farm: { sheep: 0.14, goat: 0.05, donkey: 0.05 }, heath: { sheep: 0.2, goat: 0.18 },
+  wet: { sheep: 0.15 }, scrub: { goat: 0.16, sheep: 0.14 }, rock: { goat: 0.12 } };
+const TROPICAL = { open: { cow: 0.36, horse: 0.12, donkey: 0.07 }, farm: { cow: 0.15, donkey: 0.05 }, scrub: { cow: 0.15, goat: 0.12 }, forest: { monkey: 0.12 },
+  park: { monkey: 0.12 }, town: { goat: 0.04 }, water: { duck: 0.35 } };
 
 // What a region has unless it says otherwise.
 export const BASE = {
@@ -110,7 +112,7 @@ export const REGIONS = {
     ground: { heath: ['#656b3c', '#7f7c50', 1], scrub: ['#5f6638', '#7a784c', 1], rock: ['#beb08a', '#c8bc99', 1] },
     trees: { ...LOW, forest: { pine: 0.5, birch: 0.1, broad: 0.4 }, map: { poplar: 0.35, broad: 0.65 } },
     waders: { goose: 0.14, heron: 0.05 },
-    herds: { ...HERDS, open: { sheep: 0.28, cow: 0.12, horse: 0.04 }, heath: { highland: 0.15, sheep: 0.15, horse: 0.1 }, scrub: { sheep: 0.1, horse: 0.08 },
+    herds: { ...HERDS, open: { sheep: 0.4, cow: 0.2, horse: 0.06 }, heath: { highland: 0.22, sheep: 0.2, horse: 0.12 }, scrub: { sheep: 0.2, horse: 0.12 },
       sand: { gull: 0.4 }, water: { gull: 0.25, duck: 0.12, swan: 0.05 } } },
   // South Limburg: marl and brick, fruit trees in the fields (Cauberg #3).
   marl: { walls: ['#e6d5a2', '#dccb93', '#efe3bd', '#d9c48a', '#ae8573'], road: '#85847f', roofs: ['#47494c', '#4f4f52', '#6b4f44'], path: RED_PATH,
@@ -136,7 +138,7 @@ export const REGIONS = {
     cobble: '#7f786c', frame: '#ece8de', doors: ['#4a3a2e', '#2f4a3a', '#6b2b26'], timber: '#4a3426', roofing: 'slate',
     church: { wall: '#ece6d8', roof: '#4f5560', spire: 0.65, copper: 0.3 }, trees: { ...LOW, rest: { birch: 0.1, broad: 0.9 } },
     waders: { heron: 0.03, stork: 0.02 },
-    herds: { ...HERDS, open: { brown: 0.2, sheep: 0.14, horse: 0.06, goat: 0.04 } } },
+    herds: { ...HERDS, open: { brown: 0.3, sheep: 0.2, horse: 0.08, goat: 0.06 } } },
   // The Vosges and Vaud: pale render, red-brown tiles, shutters, firs up high
   // (Ballon #2, Lavaux #3 #6).
   vosges: { walls: ['#eee5d3', '#e7d6bb', '#f3ecdc', '#dcc7a6', '#e6d3c3'], roofs: ['#7d493b', '#6f4036', '#6f5a51', '#525354'], road: '#7d7a76', verge: '#6e6f46',
@@ -144,7 +146,7 @@ export const REGIONS = {
     shutters: ['#5f7f5a', '#7d8fa3', '#8a5a3c', '#b9b29d', '#6d8a99'], brickFarms: true, fence: '#7a5a3c', church: CHURCH_HILL, ground: PASTURE,
     trees: { high: [1050, { fir: 1 }], rest: { fir: 0.5, broad: 0.5 }, map: { fir: 0.3, broad: 0.7 } },
     waders: { stork: 0.05 },
-    herds: { ...ALMS, open: { cow: 0.22, brown: 0.1, goat: 0.06, sheep: 0.05 } } },
+    herds: { ...ALMS, open: { cow: 0.34, brown: 0.14, goat: 0.08, sheep: 0.08 } } },
   // The French Alps: render, grey roofs, shutters and wooden balconies (Alpe
   // #9 #7 #0); as the style was.
   alps: { walls: ['#efe8da', '#e5dccb', '#d9cbb2', '#f4efe4', '#c9b79a'], roofs: ['#525354', '#5e5f61', '#80664f'], road: '#9b9691', verge: '#706e48', cobble: '#8f8b84',
@@ -185,7 +187,7 @@ export const REGIONS = {
     trees: { orchard: { fruit: 1 }, forest: { pine: 0.6, broad: 0.4 }, scrub: { bush: 0.6, pine: 0.25, broad: 0.15 }, rest: { pine: 0.3, broad: 0.4, bush: 0.3 },
       map: { pine: 0.4, broad: 0.6 } },
     raptor: 'vulture',
-    herds: { ...SOUTH, open: { sheep: 0.3, goat: 0.12, donkey: 0.05 }, scrub: { goat: 0.18, sheep: 0.08 }, forest: { goat: 0.06 } } },
+    herds: { ...SOUTH, open: { sheep: 0.38, goat: 0.16, donkey: 0.08 }, scrub: { goat: 0.22, sheep: 0.1 }, forest: { goat: 0.08 } } },
   // Asturias, the green north of Spain: its one photo (#0, from the top)
   // shows green hills and woods, no cypresses. The houses as the
   // Mediterranean's, not seen.
@@ -194,7 +196,7 @@ export const REGIONS = {
     ground: { ...PASTURE, grass: ['#748a4b', '#7f9354', 0.6], meadow: ['#748a4b', '#7f9354', 0.6] },
     trees: { orchard: { fruit: 1 }, forest: { broad: 0.8, pine: 0.2 }, rest: { broad: 0.85, birch: 0.15 }, map: { broad: 1 } },
     raptor: 'vulture',
-    herds: { ...ALMS, open: { brown: 0.3, horse: 0.1, sheep: 0.05 }, scrub: { horse: 0.08, goat: 0.1 } } },
+    herds: { ...ALMS, open: { brown: 0.42, horse: 0.14, sheep: 0.08 }, scrub: { horse: 0.12, goat: 0.14, brown: 0.08 } } },
   // The Cape: fynbos, low grey-green shrubs (Chapman #1 #4 #9 #7), stone
   // pines (#2), sandstone (#3 #8 #0); white houses under grey roofs (Hout
   // Bay; not seen near).
@@ -204,7 +206,7 @@ export const REGIONS = {
     leaf: { pine: ['#37462c', '#3f4f31'], bush: ['#585f38', '#616740', '#515834'] },
     trees: { forest: { pine: 0.7, broad: 0.3 }, scrub: { bush: 0.7, pine: 0.15, broad: 0.15 }, rest: { pine: 0.4, broad: 0.6 }, map: { pine: 0.4, broad: 0.6 } },
     raptor: 'eagle',
-    herds: { ...HERDS, open: { cow: 0.15, horse: 0.1 }, scrub: { monkey: 0.12 }, heath: { monkey: 0.12 }, rock: { monkey: 0.12 }, forest: { monkey: 0.05 },
+    herds: { ...HERDS, open: { cow: 0.25, horse: 0.14 }, scrub: { monkey: 0.2 }, heath: { monkey: 0.2 }, rock: { monkey: 0.18 }, forest: { monkey: 0.08 },
       sand: { gull: 0.4 }, water: { gull: 0.3 } } },
   // Bogotá's hills: orange-red brick terraces and walls (Patios #6), low shops
   // under flat and iron roofs (#8 #0 #4); pines and gum trees in the woods.
@@ -235,7 +237,7 @@ export const REGIONS = {
     ground: { ...TROPIC, town: ['#8f8655', '#b09a78', 1], sand: ['#a9694a', '#b29374', 1] }, leaf: TROPIC_LEAF,
     trees: { orchard: { fruit: 1 }, rest: { broad: 0.75, poplar: 0.25 }, map: { broad: 0.75, poplar: 0.25 } },
     raptor: 'eagle', waders: { stork: 0.04 },
-    herds: { ...TROPICAL, open: { longhorn: 0.24, goat: 0.14 }, farm: { goat: 0.1 }, scrub: { goat: 0.15, longhorn: 0.05 } } },
+    herds: { ...TROPICAL, open: { longhorn: 0.34, goat: 0.2 }, farm: { goat: 0.15, longhorn: 0.1 }, scrub: { goat: 0.2, longhorn: 0.1 }, town: { goat: 0.12 } } },
   // Japan: siding and dark wood over two floors under low hipped roofs of
   // grey-blue tile and iron, far out (Azami #8 #0: the brown walls read as
   // brick, gone); cedar woods; no churches.
@@ -244,7 +246,7 @@ export const REGIONS = {
     church: null, ground: { ...PASTURE, rock: ['#554d47', '#655c52', 1] },
     trees: { high: [1800, { fir: 1 }], orchard: { fruit: 1 }, forest: { fir: 0.55, broad: 0.45 }, rest: { broad: 1 }, map: { broad: 1 } },
     waders: { heron: 0.05 },
-    herds: { ...HERDS, open: { cow: 0.12, deer: 0.12, horse: 0.03 }, heath: { deer: 0.1 }, forest: { deer: 0.08, monkey: 0.04 }, scrub: { deer: 0.1 } } },
+    herds: { ...HERDS, open: { cow: 0.2, deer: 0.18, horse: 0.05 }, heath: { deer: 0.15 }, forest: { deer: 0.1, monkey: 0.06 }, scrub: { deer: 0.15 } } },
   // South Australia: weatherboard and sandstone under iron, golden grass,
   // grey-green gum trees (Willunga #4 #2 #9 #3 #8); as the style was.
   dry: { dry: true, walls: ['#ece5d4', '#dccaa8', '#9d6a5a', '#f2eee4', '#c9b08a'], road: '#8a8983', roofs: ['#7e8082', '#8f9192', '#636664', '#643d36', '#515355'],
@@ -252,8 +254,8 @@ export const REGIONS = {
     verge: '#877c58', gravel: '#cdb98f', hill: true, ground: DRY, leaf: DRY_LEAF,
     trees: { orchard: { fruit: 1 }, forest: { pine: 0.3, broad: 0.7 }, rest: { poplar: 0.2, broad: 0.8 }, map: { broad: 1 } },
     raptor: 'eagle',
-    herds: { ...HERDS, open: { kangaroo: 0.16, sheep: 0.18, cow: 0.05, horse: 0.04 }, farm: { kangaroo: 0.06, sheep: 0.08 }, scrub: { kangaroo: 0.2 },
-      forest: { kangaroo: 0.08 } } },
+    herds: { ...HERDS, open: { kangaroo: 0.24, sheep: 0.24, cow: 0.08, horse: 0.05 }, farm: { kangaroo: 0.12, sheep: 0.14 }, scrub: { kangaroo: 0.25 },
+      forest: { kangaroo: 0.12 } } },
   // Otago: tussock (Crown #2 #7 #4), schist (#6 #9 #0 #5 #8), no poplars on
   // the open slopes (#2 #7 #9 #3); houses of one floor under iron (few; not
   // seen near).
@@ -261,7 +263,7 @@ export const REGIONS = {
     roofing: [null, null, 'roof_tiles', null], gravel: '#c4b496', hill: true, floors: [1, 1, 2], shapes: ['gabled', 'gabled', 'hipped'], pitch: 25,
     ground: { ...DRY, grass: ['#978c62', '#ab9d74', 0.6], meadow: ['#978c62', '#ab9d74', 0.6], scrub: ['#857b55', '#958a61', 1], rock: ['#817b6e', '#90897c', 1] },
     leaf: DRY_LEAF, trees: { forest: { pine: 0.6, fir: 0.2, broad: 0.2 }, rest: { broad: 0.7, pine: 0.3 }, map: { broad: 0.7, poplar: 0.3 } },
-    herds: { ...HERDS, open: { sheep: 0.34, cow: 0.06, deer: 0.05 }, scrub: { sheep: 0.25 }, heath: { sheep: 0.25 }, rock: { sheep: 0.08 } } },
+    herds: { ...HERDS, open: { sheep: 0.42, cow: 0.1, deer: 0.06 }, scrub: { sheep: 0.25 }, heath: { sheep: 0.25 }, rock: { sheep: 0.08 } } },
   // The Marin Headlands: golden grass and grey-green coastal scrub, groves of
   // pine, cypress and gum (Hawk Hill); white walls under tile and iron (the
   // forts; not seen near).
@@ -270,7 +272,7 @@ export const REGIONS = {
     gravel: '#cdb98f', hill: true, floors: [2, 1, 2], shapes: ['hipped', 'gabled', 'flat'], pitch: 25, ground: DRY, leaf: DRY_LEAF,
     trees: { forest: { pine: 0.5, broad: 0.5 }, rest: { broad: 0.8, pine: 0.2 }, map: { broad: 0.8, pine: 0.2 } },
     raptor: 'vulture',
-    herds: { ...HERDS, open: { cow: 0.12, deer: 0.14, horse: 0.04 }, scrub: { deer: 0.15 }, heath: { deer: 0.12 }, sand: { gull: 0.4 }, water: { gull: 0.3 } } },
+    herds: { ...HERDS, open: { cow: 0.22, deer: 0.2, horse: 0.06 }, scrub: { deer: 0.2 }, heath: { deer: 0.18 }, sand: { gull: 0.4 }, water: { gull: 0.3 } } },
   // Montréal: walk-ups of brick and grey stone, two and three floors under
   // flat roofs (Mont Royal #8 #9 #3; the map's median is 3 floors);
   // maples, oaks, some birch and pine.
@@ -279,7 +281,7 @@ export const REGIONS = {
     front: ['brick', 'brick', 'brick', 'plaster', 'plaster'],
     trees: { ...LOW, heath: { birch: 0.15, broad: 0.85 }, scrub: { birch: 0.15, broad: 0.85 }, orchard: { birch: 0.15, broad: 0.85 },
       open: { birch: 0.15, broad: 0.85 }, rest: { birch: 0.15, broad: 0.85 } },
-    herds: { ...HERDS, open: { cow: 0.1, horse: 0.08, deer: 0.08 }, park: { deer: 0.1 } } },
+    herds: { ...HERDS, open: { cow: 0.2, horse: 0.12, deer: 0.12 }, park: { deer: 0.15 }, forest: { deer: 0.1 } } },
 };
 for (const k in REGIONS) REGIONS[k] = { ...BASE, ...REGIONS[k] };
 
