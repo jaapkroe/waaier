@@ -989,6 +989,27 @@ test('a road ridden again is as high as the first time, and a road beside it kee
   near(R.at(r, 500).ele, 10, 0.1, 'the road out');
 });
 
+test('a route that crosses itself at a junction meets itself there; over a bridge it keeps its height', () => {
+  // East 1 km, north 500 m, west 500 m, then south 1 km across the first
+  // kilometre at 500 m: measured 1.5 m higher there, a junction as at the
+  // Cauberg (the 3D road drew one pass over the other); 9 m higher, a bridge
+  // over it as at Sa Calobra's knot.
+  const at = (x, y, ele) => ({ lat: 51 + y / 111195, lon: 5.9 + x / 69960, ele });
+  for (const [up, meets] of [[1.5, true], [9, false]]) {
+    const pts = [];
+    for (let x = 0; x <= 1000; x += 10) pts.push(at(x, 0, 10));
+    for (let y = 10; y <= 500; y += 10) pts.push(at(1000, y, 10 + up));
+    for (let x = 990; x >= 500; x -= 10) pts.push(at(x, 500, 10 + up));
+    for (let y = 490; y >= -500; y -= 10) pts.push(at(500, y, 10 + up));
+    const built = R.build('kruising', pts, { loop: false });
+    for (const r of [built, R.unpack(JSON.parse(JSON.stringify(R.pack(built))))]) {
+      const gap = R.at(r, 2500).ele - R.at(r, 500).ele;
+      if (meets) near(gap, 0, 0.1, 'one height at the junction');
+      else assert.ok(gap > 8, `the bridge ${gap.toFixed(1)} m over it`);
+    }
+  }
+});
+
 test('the heading of the road turns smoothly', () => {
   const r = R.unpack(ROADS.find(p => p.id === 'nk2026'));
   let jump = 0;

@@ -90,21 +90,25 @@ export function withHeights(r, ele, { smooth = 120 } = {}) {
 // A road ridden again, a lap or out and back, is the same road, as high as
 // the first time: a point within SAME_ROAD m of where the route came by more
 // than 40 m before, running the same way or back, takes the height it had
-// there; a loop's last point is its first. A file's heights, or a map's,
+// there; so does one that crosses it there less than CROSS m higher or lower
+// (a junction, not a bridge over it as at Sa Calobra's knot); a loop's last
+// point is its first. A file's heights, or a map's,
 // differ by where on the road each lap was measured, by up to 6 m on the
 // laps of a town's round, and a GPS drifts: else a later lap rides above or
 // under the road drawn, the ground between bulges, and a loop has a step at
 // the line. What a stretch of road of its own is off at its two ends is
 // spread evenly along it.
 const SAME_ROAD = 2.5; // m: as the 3D road puts it onto the first time's line (scenery.js's line)
+const CROSS = 3; // m: two passes that cross closer in height than this are a junction (ours differ by up to 1.3 m; Sa Calobra's bridge by 9)
 function oneHeight(r, ele) {
   const n = r.n, kx = 111195 * Math.cos(r.lat[0] * rad), out = [...ele];
   const X = r.lon.map(v => (v - r.lon[0]) * kx), Y = r.lat.map(v => (v - r.lat[0]) * 111195);
   const size = r.step + SAME_ROAD, cells = new Map(), key = (i, j) => (i + 32768) * 65536 + j + 32768, gap = 40 / r.step;
-  // The points from `own` on are of their own, up to j: a point ridden before, or the end.
+  // The points from `own` on are of their own, up to j: a point ridden before, or the end
+  // (flat: off by as much as the one before them).
   let own = 0;
-  const spread = j => {
-    const a = own > 0 ? own - 1 : 0, dl = out[a] - ele[a], dr = j < n ? out[j] - ele[j] : dl;
+  const spread = (j, flat = j >= n) => {
+    const a = own > 0 ? own - 1 : 0, dl = out[a] - ele[a], dr = flat ? dl : out[j] - ele[j];
     for (let k = own; k < j; k++) out[k] = ele[k] + dl + ((dr - dl) * (k - a)) / (j - a);
   };
   for (let i = 0; i < n; i++) {
@@ -114,12 +118,16 @@ function oneHeight(r, ele) {
     for (let u = cx - 1; u <= cx + 1; u++) for (let v = cy - 1; v <= cy + 1; v++) for (const k of cells.get(key(u, v)) || []) {
       if (i - k - 1 <= gap || (first >= 0 && k > first)) continue;
       const ex = X[k + 1] - X[k], ey = Y[k + 1] - Y[k], el = Math.hypot(ex, ey);
-      if (el < 1e-6 || Math.abs((dx * ex + dy * ey) / (dn * el)) < 0.9) continue;
+      if (el < 1e-6) continue;
       const t = Math.min(1, Math.max(0, ((X[i] - X[k]) * ex + (Y[i] - Y[k]) * ey) / (el * el)));
-      if (Math.hypot(X[k] + ex * t - X[i], Y[k] + ey * t - Y[i]) <= SAME_ROAD) { first = k; ft = t; }
+      if (Math.hypot(X[k] + ex * t - X[i], Y[k] + ey * t - Y[i]) > SAME_ROAD) continue;
+      const across = Math.abs((dx * ex + dy * ey) / (dn * el)) < 0.9;
+      if (!across || Math.abs(out[k] + (out[k + 1] - out[k]) * t - out[i]) < CROSS) { first = k; ft = t; }
     }
     if (first < 0 && r.loop && i === n - 1) first = 0;
     if (first >= 0) {
+      // Ridden before in this stretch of its own (the route came back over itself): as it is up to there.
+      if (first + 1 >= own) { spread(first + 2, true); own = first + 2; }
       out[i] = out[first] + (out[first + 1] - out[first]) * ft;
       if (own < i) spread(i);
       own = i + 1;

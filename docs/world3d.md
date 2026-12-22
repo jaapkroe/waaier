@@ -175,7 +175,9 @@ view, all round, and a little lower under the pieces held with it (`build`'s
 thinned and its corners rounded: straight stays straight, and a hairpin is
 a curve. The route's distance is carried over to it, so the camera and the
 riders ride the same line. A stretch ridden again is drawn once, at the
-height of the first time (`oneHeight` in `route.js`). Along it:
+height of the first time, and where the route crosses itself at a junction
+(not a bridge, `CROSS`) the later pass meets the first there (`oneHeight` in
+`route.js`). Along it:
 
 - the asphalt as wide as its kind of road, verges (on a bridge of its
   deck's concrete), edge lines on the bigger roads, and the line down the
