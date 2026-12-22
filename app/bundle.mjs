@@ -26,10 +26,13 @@ function address(v) {
   if (!u?.hostname || (u.protocol !== 'https:' && !near) || u.pathname !== '/' || u.search || u.hash || u.username) stop('APP_SERVER_WAAIER is not an https:// address of a server');
   return u.origin;
 }
+// GitHub's log shows neither the address nor the host's name by itself, whatever else would print it.
+const hide = a => { if (a && process.env.GITHUB_ACTIONS) console.log(`::add-mask::${a}\n::add-mask::${new URL(a).hostname}`); };
 let server = address((process.env.APP_SERVER_WAAIER || '').trim());
+if (args.includes('--follow')) hide(server);
 if (server && args.includes('--follow')) {
   const to = await fetch(server + '/api/health', { signal: AbortSignal.timeout(20000) }).then(r => r.ok && new URL(r.url).origin, () => null);
-  if (process.env.GITHUB_ACTIONS) console.log(`::add-mask::${server}\n::add-mask::${to || server}`);
+  hide(to);
   if (!to) console.log('::warning::the server does not answer from here: its address is taken as it is given');
   server = address(to || server);
 }

@@ -1,25 +1,28 @@
 // The web app as the phone apps have it in them (app/bundle.mjs, docs/apps.md).
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const bundle = (server, dir) => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, ['app/bundle.mjs', dir], { cwd: new URL('..', import.meta.url), encoding: 'utf8',
-    env: { ...process.env, APP_SERVER_WAAIER: server, APP_BUILD: '12' } });
-  return { status, said: stdout + stderr };
+const bundle = async (server, dir, more = [], env = {}) => {
+  const p = spawn(process.execPath, ['app/bundle.mjs', dir, ...more], { cwd: new URL('..', import.meta.url),
+    env: { ...process.env, GITHUB_ACTIONS: '', APP_SERVER_WAAIER: server, APP_BUILD: '12', ...env } });
+  let said = '';
+  for (const s of [p.stdout, p.stderr]) s.on('data', b => { said += b; });
+  return { status: await new Promise(ok => p.on('close', ok)), said };
 };
 
 // The address is a secret of the repository, whose logs anyone reads: not a
 // word of it is printed, right or wrong. The page asks that server and no
 // other, and has the bridge before its own scripts.
-test('the app asks the server it was made for, and no log says which', () => {
+test('the app asks the server it was made for, and no log says which', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'waaier-bundle-'));
   try {
-    const { status, said } = bundle('  https://ride.secret.example/\n', dir), page = readFileSync(join(dir, 'index.html'), 'utf8');
+    const { status, said } = await bundle('  https://ride.secret.example/\n', dir), page = readFileSync(join(dir, 'index.html'), 'utf8');
     assert.equal(status, 0, said);
     assert.doesNotMatch(said, /secret/);
     const about = { server: 'https://ride.secret.example', version: read('app/version.txt').trim(), build: 12 };
@@ -35,17 +38,35 @@ test('the app asks the server it was made for, and no log says which', () => {
     for (const f of ['sw.js', 'manifest.webmanifest', 'streetview.html']) assert.ok(!existsSync(join(dir, f)), f);
     assert.ok(page.includes('modulepreload" href="js/view/world3d.js"'));
     for (const v of ['http://secret.example', 'secret.example', 'https://secret.example/waaier', 'https://me:secret@example.org']) {
-      const r = bundle(v, join(dir, 'x'));
+      const r = await bundle(v, join(dir, 'x'));
       assert.equal(r.status, 1, v);
       assert.doesNotMatch(r.said, /secret/);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('without a server the app is made all the same, to ride alone', () => {
+// A server that moved sends one on; a page in an app may not be sent on, so it
+// gets the new address. On GitHub both are hidden in the log before anything
+// else is said.
+test('a server that moved: the app asks the new address, and both are hidden in the log', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'waaier-bundle-'));
+  const now = createServer((q, r) => r.end('ok')), old = createServer((q, r) => { r.writeHead(302, { Location: `http://127.0.0.1:${now.address().port}${q.url}` }); r.end(); });
+  for (const s of [now, old]) await new Promise(ok => s.listen(0, '127.0.0.1', ok));
+  const [was, is] = [`http://localhost:${old.address().port}`, `http://127.0.0.1:${now.address().port}`];
+  try {
+    const { status, said } = await bundle(was, dir, ['--follow'], { GITHUB_ACTIONS: 'true' });
+    assert.equal(status, 0, said);
+    assert.equal(JSON.parse(readFileSync(join(dir, 'app.json'), 'utf8')).server, is);
+    const lines = said.trim().split('\n'), hidden = lines.filter(l => l.startsWith('::add-mask::')).map(l => l.slice(12));
+    assert.deepEqual(hidden, [was, 'localhost', is, '127.0.0.1']);
+    assert.doesNotMatch(lines.filter(l => !l.startsWith('::add-mask::')).join('\n'), /localhost|127\.0\.0\.1/);
+  } finally { now.close(); old.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('without a server the app is made all the same, to ride alone', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'waaier-bundle-'));
   try {
-    assert.equal(bundle('', dir).status, 0);
+    assert.equal((await bundle('', dir)).status, 0);
     assert.equal(JSON.parse(readFileSync(join(dir, 'app.json'), 'utf8')).server, '');
     assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), /connect-src 'self' blob:;/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
