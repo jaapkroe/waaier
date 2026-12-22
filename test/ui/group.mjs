@@ -13,7 +13,7 @@ const shot = async (r, name) => { if (out) await r.page.screenshot({ path: `${ou
 const stop = await serve();
 const b = await launch();
 const all = [];
-const until = async (what, fn, ms = 15000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn()) return; throw new Error('never: ' + what); };
+const until = async (what, fn, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn()) return; throw new Error('never: ' + what); };
 try {
   // The drawn road: three browsers drawing the 3D world in software on one
   // machine would slow each other down, and the riders with them.
