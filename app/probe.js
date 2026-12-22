@@ -27,7 +27,8 @@
     found.has = [navigator.bluetooth.requestDevice, navigator.share, navigator.wakeLock.request, navigator.mediaDevices?.getUserMedia, crypto.subtle?.digest].map(f => typeof f).join();
     if (found.has !== Array(5).fill('function').join()) throw new Error('something is missing');
     const [{ app }, { me, saveMe, store, rides }, { net }, { profile }] = await Promise.all(['main', 'store', 'net', 'session'].map(f => import(new URL(`js/${f}.js`, document.baseURI).href)));
-    Object.assign(found, { name: me.name, rides: (await rides.all()).length }); // what came along from the app before
+    Object.assign(found, { name: me.name, rides: (await rides.all()).length }); // what came along from the app before, and how (TakeOver.swift)
+    if (globalThis.takeOver) found.before = globalThis.takeOver;
     if (globalThis.waaierApp.server) {
       await until('the server', () => !app.config.offline);
       saveMe({ name: 'Probe' });
@@ -49,6 +50,7 @@
     const c = await until('the 3D world', () => { const w = document.querySelector('canvas.world3d'); return w && !w.hidden && w; }, 240000);
     found.built = Math.round(performance.now() - t0);
     const gl = c.getContext('webgl2'), x = gl.getExtension('WEBGL_debug_renderer_info');
+    c.addEventListener('webglcontextlost', () => { found.lost = Math.round(performance.now() - t0); });
     found.gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     let n = 0;
     const d0 = app.session.ride.d, t1 = performance.now(), count = () => { n++; requestAnimationFrame(count); };
@@ -57,6 +59,7 @@
     found.fps = Math.round((n * 1000) / (performance.now() - t1));
     found.size = `${innerWidth}x${innerHeight}@${devicePixelRatio}`;
     found.edges = ['l', 't', 'r', 'b'].map(k => getComputedStyle(document.documentElement).getPropertyValue('--' + k)).join(' ');
+    if (c.hidden || !c.isConnected || gl.isContextLost()) throw new Error('the 3D world went away');
     say('ok ' + JSON.stringify(found));
   } catch (e) {
     say(`failed: ${e.message} ${JSON.stringify(found)}`);

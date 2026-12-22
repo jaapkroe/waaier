@@ -77,7 +77,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         center.addObserver(self, selector: #selector(warmer), name: ProcessInfo.thermalStateDidChangeNotification, object: nil)
         guard TakeOver.due else { return load() }
         takeOver = TakeOver()
-        takeOver?.read { [weak self] text in
+        takeOver?.read(in: view) { [weak self] text in
             guard let self else { return }
             self.takeOver = nil
             guard let text else { return self.load() }
@@ -87,7 +87,14 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         }
     }
 
-    private func load(_ url: URL = SiteFiles.home) { web.load(URLRequest(url: url)) }
+    private func load(_ url: URL = SiteFiles.home) {
+        #if DEBUG
+        if let s = try? JSONEncoder().encode(TakeOver.said), let text = String(data: s, encoding: .utf8) {
+            web.configuration.userContentController.addUserScript(WKUserScript(source: "globalThis.takeOver = " + text, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        #endif
+        web.load(URLRequest(url: url))
+    }
 
     // In the background the screen may sleep; the page asks again when it
     // is back (the bridge releases its wake locks when hidden).
@@ -174,7 +181,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         guard let text = before else { return }
         before = nil
         web.callAsyncJavaScript(TakeOver.script + "\nreturn write(text);", arguments: ["text": text], in: nil, in: .page) { [weak self] result in
-            if case .success = result { TakeOver.done() }
+            TakeOver.written(result)
             self?.load()
         }
     }
