@@ -5,7 +5,7 @@
 // Its line, camera and lens are the 3D world's (engine/scenery.js). In the
 // season, the light and the weather of the ride (sky). Also draws only the
 // riders, over street photos.
-import { CELL, ROUND, open } from '../engine/around.js';
+import { CELL, ROUND, beside, beyond, open } from '../engine/around.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { FIELD, GONE, bird as flight, drives, flocks, startles, train } from '../engine/herds.js';
 import { passes, pattern } from '../engine/lines.js';
@@ -75,7 +75,7 @@ export class World {
     this.time = 0;   // s, for the rain
     this.life = 0;   // s, for the animals and all else that moves; none for who asked for less motion
     this.still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    this.levels = Array.from({ length: 2 * R + 4 }, () => ({ squares: [], over: [], stands: [] }));
+    this.levels = Array.from({ length: 2 * R + 4 }, () => ({ squares: [], low: [], over: [], stands: [] }));
     this.flown = new Map(); // a flock → when it flew up
     this.cam = null;
     this.last = 0;
@@ -359,18 +359,26 @@ export class World {
   // The land. Nothing on one square of it can hide anything on another that
   // lies farther both ways from the camera's, or as far one way: so from the
   // farthest in, by how many squares off they are, across and along together,
-  // each with all that lies on it, and then what stands there. That is right
-  // whatever the heights, for the leg of a hairpin above or below too.
+  // first the ground, then all that lies on it, and then what stands there.
+  // That is right whatever the heights, for the leg of a hairpin above or
+  // below too.
   #land(s, riders) {
     const { land, levels, look, pen, p: { C, L, wet, light }, v: { x: ex, y: ey, sy, cy, mx, w, F } } = this;
-    const I = Math.floor(ex / CELL), J = Math.floor(ey / CELL), wide = Math.max(mx, w - mx) / F, sight = L.fog ? 180 : SIGHT, flat = light([0, 0, 1]);
-    for (const l of levels) { l.squares.length = 0; l.over.length = 0; l.stands.length = 0; }
+    const ez = pen.eye.z, I = Math.floor(ex / CELL), J = Math.floor(ey / CELL), wide = Math.max(mx, w - mx) / F, sight = L.fog ? 180 : SIGHT, flat = light([0, 0, 1]);
+    for (const l of levels) { l.squares.length = 0; l.low.length = 0; l.over.length = 0; l.stands.length = 0; }
     // As near as what stands there comes: after the nearest square it is on.
     const off = (a, b, i) => Math.max(0, Math.floor(a / CELL) - i, i - Math.floor(b / CELL)), near = (x, y, r) => off(x - r, x + r, I) + off(y - r, y + r, J);
     const stand = o => {
       const dx = o.x - ex, dy = o.y - ey, f = o.f = dx * sy + dy * cy, side = Math.abs(dx * cy - dy * sy), r = o.r || 1;
       if (f + r < NEAR || f > Math.min(sight, TO[o.what] || SIGHT) || side - r > wide * Math.max(f, 1) + 3 || (o.s < 1 && f > 45)) return;
-      levels[Math.min(levels.length - 1, near(o.x, o.y, Math.max(1, r)))].stands.push(o); // a square's paint goes on up to 0.9 m past it
+      // A square's paint goes on up to 0.9 m past it. What has its foot behind
+      // our road's edge from here comes before that road is painted.
+      let low = false;
+      if (o.road) {
+        const a = beyond(o.road, ex, ey), t = a / (a - beyond(o.road, o.x, o.y));
+        low = a < 0 && ez + (o.z - ez) * t < beside(o.road, ex + dx * t, ey + dy * t);
+      }
+      levels[Math.min(levels.length - 1, near(o.x, o.y, low && o.what !== 'house' ? 0 : Math.max(1, r)))][low ? 'low' : 'stands'].push(o);
     };
     // From near to far, so that where there is much to make at once (the first
     // frame, a jump) the near land is there first. A picture that stands still has it all.
@@ -404,7 +412,7 @@ export class World {
     this.#across(s, near);
     // From far to near.
     for (let n = levels.length - 1; n >= 0; n--) {
-      const { squares, over, stands } = levels[n];
+      const { squares, low, over, stands } = levels[n], lie = [];
       for (const o of squares) {
         const { i, j, z, k } = o, x = i * CELL, y = j * CELL, m = 0.2, far = this.#haze(o.f), water = k === 'water', of = GROWN.has(k) ? 'land' : '';
         const snow = water ? 0 : this.snowAt((z[0] + z[2]) / 2);
@@ -419,13 +427,20 @@ export class World {
         const lit = water ? 1 : Math.min(1.12, Math.max(0.76, 1 + 0.55 * (light([-e / l, -u / l, 1 / l]) / flat - 1)));
         const even = L.fog && o.f < 120, fill = (p, of) => this.#poly(p, even ? of : of(far)), tint = two[(land.endless ? j : i + j) & 1];
         fill([x - m, y - m, z[0], x + CELL + m, y - m, z[1], x + CELL + m, y + CELL + m, z[2], x - m, y + CELL + m, z[3]], h => C(tint, of, lit, snow, h));
-        for (const [what, p, to] of o.flats) {
-          if (o.f > to + 10 || (what === 'fence' && s.horizon)) continue; // no fence behind the home page's buttons
-          const wetter = SURFACE.has(what) ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1, white = what === 'verge' || what === 't' ? snow : 0;
-          if (what === 'bank') fill(p, h => C(water ? look.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow, h));
-          else fill(p, h => C(look.paint[what], '', wetter, white, h));
-        }
+        if (o.flats.length) lie.push(() => {
+          // The bank of a leg of our road over us is before its surface, as one looks up at it.
+          const up = ([, , , edge]) => edge && beyond(edge, ex, ey) > 0 && ez < beside(edge, ex, ey);
+          for (const [what, p, to] of o.flats.some(up) ? [...o.flats.filter(f => !up(f)), ...o.flats.filter(up)] : o.flats) {
+            if (o.f > to + 10 || (what === 'fence' && s.horizon)) continue; // no fence behind the home page's buttons
+            const wetter = SURFACE.has(what) ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1, white = what === 'verge' || what === 't' ? snow : 0;
+            if (what === 'bank') fill(p, h => C(water ? look.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow, h));
+            else fill(p, h => C(look.paint[what], '', wetter, white, h));
+          }
+        });
       }
+      if (low.length > 1) low.sort((a, b) => b.f - a.f);
+      for (const o of low) this.#stand(o);
+      for (const paint of lie) paint();
       for (const [colour, p] of over) this.#poly(p, colour);
       if (stands.length > 1) stands.sort((a, b) => b.f - a.f);
       for (const o of stands) this.#stand(o);

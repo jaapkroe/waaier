@@ -698,7 +698,8 @@ The squares are painted from far to near by how many squares off they are,
 across and along together: nothing on a square can hide what is on one farther
 both ways, so a hairpin's upper leg, a dip and a bridge come out right at any
 height. The road is cut along the squares and painted with the one it lies
-on. What stands on the land follows the nearest square it touches.
+on. What stands on the land follows the nearest square it touches; what has its
+foot behind the road's edge, as a tree below it, comes before the road there.
 
 Who grazes where is one for both pictures: `web/js/engine/herds.js` places
 the animals of the region (`herds` in `looks.js`) field by field, the same for

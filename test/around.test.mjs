@@ -7,7 +7,7 @@ import { KINDS, herds } from '../web/js/engine/herds.js';
 import { lines } from '../web/js/engine/lines.js';
 import { LANDS, REGIONS } from '../web/js/engine/looks.js';
 import { build, unpack } from '../web/js/engine/route.js';
-import { Grid } from '../web/js/engine/scenery.js';
+import { EX, Grid } from '../web/js/engine/scenery.js';
 import { ROADS } from './roads.mjs';
 
 globalThis.devicePixelRatio ??= 1;
@@ -162,6 +162,39 @@ test('the road under the riders is always seen, on every route, in a few thousan
       assert.ok(last && roads.includes(last[0]), `${p.id} at ${d} m: ${last?.[0]} where the road is`);
     }
   }
+});
+
+// Round hairpins too, where trees stand right below the road's edge, the road
+// comes back on the same square and the next leg lies over it: nothing of all
+// that is painted over the road ahead of me.
+test('round a hairpin nothing covers the road ahead: no tree below its edge, no wall, no bank', async () => {
+  const { World } = await import('../web/js/view/world.js');
+  const over = [];
+  for (const id of ['stelvio', 'alpe', 'vrsic']) {
+    const route = unpack(ROADS.find(p => p.id === id)), { fills, canvas } = painter(), w = Object.assign(new World(canvas), { patience: Infinity });
+    w.draw({ route, d: 0, dt: 0.07, riders: [] });
+    // The sharpest bends, each ridden into.
+    const { land } = w;
+    const sharp = land.P.filter(p => { const t = land.place(p.d + 12).dir - land.place(Math.max(0, p.d - 12)).dir; return Math.abs(Math.atan2(Math.sin(t), Math.cos(t))) > 2.3; });
+    const bends = sharp.filter((p, i) => !i || p.d - sharp[i - 1].d > 40).slice(0, 12);
+    assert.ok(bends.length > 2, id);
+    for (const { d } of bends) {
+      const draw = d => w.draw({ route, d, dt: 0.28, eye: 0.75, riders: [] });
+      w.cam = null;
+      for (let q = 14; q > 0; q -= 2) draw(d - q);
+      fills.length = 0;
+      draw(d);
+      const roads = ['road', 'cobble', 'cobble dark', 'white', 'line mid', 'line edge'].map(what => w.p.C(w.look.paint[what], '', w.p.wet)), { x, y, z, ground, sy, cy, sp, cp, F, mx, my } = w.v;
+      for (const ahead of [1, 3, 5]) for (const side of [-1.2, 0.4, 1.8]) {
+        const p = land.place(d + ahead), dx = p.x + Math.cos(p.dir) * side - x, dy = p.y - Math.sin(p.dir) * side - y, dz = ground + (p.z - ground) * EX - z, f = dx * sy + dy * cy, k = F / (f * cp + dz * sp);
+        const u = mx + (dx * cy - dy * sy) * k, v = my - (dz * cp - f * sp) * k;
+        if (f < 3 || u < 0 || u > 640 || v < 0 || v > 400) continue;
+        const last = fills.findLast(([, q]) => q.length && inside(q, u, v));
+        if (!roads.includes(last?.[0])) over.push(`${id} ${Math.round(d)}+${ahead} ${side}: ${last?.[0]}`);
+      }
+    }
+  }
+  assert.deepEqual(over, []);
 });
 
 // The open road has no route, but a start line, and the finish of a race: the
