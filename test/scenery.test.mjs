@@ -87,6 +87,40 @@ const inked = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join();
 const CLIMBS = ['ventoux', 'angliru', 'calobra', 'stelvio', 'furka', 'schauinsland', 'vrsic', 'glockner', 'kitzhorn', 'patios', 'chinesa', 'azami', 'crown'];
 const SIGNS = { alpe: 'bends km', ballon: 'km', ...Object.fromEntries(CLIMBS.map(id => [id, 'km'])) };
 
+// Tiles of the near ground, the coarser the further from the road, over hills some 600 m apart: where two of another
+// fineness meet, each corner of the finer one on the other's edge lies on the line along it, so no crack shows there,
+// with what is under it as a row of dark dots.
+test('the tiles of the ground meet without a crack', async () => {
+  const lat = Array.from({ length: 200 }, (_, i) => 45.1 + i * 9e-5), lon = lat.map(() => 6.1), side = 2 ** 16;
+  const hill = (u, v) => 700 + 60 * Math.sin(u * side * 5) * Math.cos(v * side * 6);
+  const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] };
+  const dem = async (z, x, y) => rgb(256, 256, (i, j) => terrarium(hill((x + i / 256) / 2 ** z, (y + j / 256) / 2 ** z)), [0]);
+  const z = gunzipSync(Buffer.from(await bake({ lat, lon }, { margin: 1500, zoom: 14, far: false, land: 'FR' }, { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem })));
+  const w = S.decode(z.buffer.slice(z.byteOffset, z.byteOffset + z.length));
+  const s = S.build(w, R.build('near', lat.map((la, i) => ({ lat: la, lon: lon[i], ele: 700 })), { smooth: 0 }), { detail: 1 });
+  // The corners of the grid as drawn, each as high as it lies on top; and the longest side of a triangle from each to the next along x and y.
+  const { near: g } = w, at = new Map(), sides = [];
+  const cell = v => [(v[0] - g.x0) / g.cell - 0.5, (g.y1 - v[1]) / g.cell - 0.5], on = c => c.every(q => Math.abs(q - Math.round(q)) < 1e-3), key = c => c.map(Math.round).join();
+  for (const [, n] of triangles(s, 'near')) {
+    const t = [0, 1, 2].map(k => [...s.pos.subarray(s.idx[n + k] * 3, s.idx[n + k] * 3 + 3)]), c = t.map(cell);
+    if (!c.every(on) || new Set(c.map(key)).size < 3) continue;
+    t.forEach((v, k) => at.set(key(c[k]), Math.max(v[2], at.get(key(c[k])) ?? -Infinity)));
+    for (let k = 0; k < 3; k++) { const a = c[k].map(Math.round), b = c[(k + 1) % 3].map(Math.round); if ((a[0] === b[0]) !== (a[1] === b[1])) sides.push([a, b]); }
+  }
+  let met = 0;
+  for (const [a, b] of sides) {
+    const l = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+    for (let k = 1; k < l; k++) {
+      const h = at.get(key([0, 1].map(q => a[q] + ((b[q] - a[q]) * k) / l)));
+      if (h === undefined) continue;
+      met++;
+      const line = at.get(key(a)) + ((at.get(key(b)) - at.get(key(a))) * k) / l;
+      assert.ok(Math.abs(h - line) < 0.02, `a crack of ${(h - line).toFixed(2)} m at cell ${a} to ${b}`);
+    }
+  }
+  assert.ok(met > 100, `${met} corners where a fine tile meets a coarser one`);
+});
+
 // Mountains 2 km high, their ridges 15 km apart, the same at every zoom,
 // their valleys 50 m above the sea. Round them the far ground, and round
 // that the far view: the view leaves no gap round the far ground, none half

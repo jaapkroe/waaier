@@ -108,6 +108,15 @@ export function drawGround(W) {
     const own = nearest && js.map(j => is.map(i => mine(near.x(i), near.y(j)) && reach[j * near.w + i] <= edge));
     if (own && !own.some(r => r.includes(true))) continue;
     const ours4 = (r, q) => !own || own[r][q] || own[r][q + 1] || own[r + 1][q + 1] || own[r + 1][q];
+    // Where the next tile is coarser, the corners on their edge lie on the line between that one's: no crack shows.
+    const edges = [[is[0], tileStep(ti - 1, tj)], [is.at(-1), tileStep(ti + 1, tj)], [js[0], tileStep(ti, tj - 1)], [js.at(-1), tileStep(ti, tj + 1)]];
+    const high = (i, j) => {
+      for (const [n, [edge, S]] of edges.entries()) if (S > s && (n < 2 ? i : j) === edge) {
+        const [k, all, z] = n < 2 ? [j, js, q => gi(i, q)] : [i, is, q => gi(q, j)], a = all[0] + Math.floor((k - all[0]) / S) * S, b = Math.min(all.at(-1), a + S);
+        if (k > a) return (z(a) * (b - k) + z(b) * (k - a)) / (b - a);
+      }
+      return gi(i, j);
+    };
     const b = blockAt(near.x(ti * TILE + TILE / 2), near.y(tj * TILE + TILE / 2));
     const m = meshOf(b, 'near');
     const ids = [];
@@ -115,7 +124,7 @@ export function drawGround(W) {
     for (const j of js) {
       const row = [];
       for (const i of is) {
-        const x = near.x(i), y = near.y(j), z = gi(i, j);
+        const x = near.x(i), y = near.y(j), z = high(i, j);
         let nx = -((gi(i + s, j) - gi(i - s, j)) * EX) / (2 * e), ny = ((gi(i, j + s) - gi(i, j - s)) * EX) / (2 * e), nz = 1;
         const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
         const k = j * near.w + i, by = hill && dist[k] < 45 && road[Math.min(road.length - 1, Math.round(from[k] / ROAD_STEP))].q.edge;
@@ -135,7 +144,7 @@ export function drawGround(W) {
       });
       for (let q = 0; q + 1 < edge.length; q++) if (!ok || ok[q] || ok[q + 1]) m.quad(edge[q], edge[q + 1], low[q + 1], low[q]);
     };
-    // Only where the next tile is of another fineness: else they meet exactly.
+    // Only where the next tile is of another fineness: else their corners are the same.
     if (tileStep(ti, tj - 1) !== s) skirt(ids[0], own?.[0]);
     if (tileStep(ti, tj + 1) !== s) skirt(ids.at(-1), own?.at(-1));
     if (tileStep(ti - 1, tj) !== s) skirt(ids.map(r => r[0]), own?.map(r => r[0]));
