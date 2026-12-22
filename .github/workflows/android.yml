@@ -6,7 +6,8 @@
 # also makes the apk for riders, with the address (the secret
 # APP_SERVER_WAAIER) and the owner's key, and publishes it as a release.
 # Errors become annotations of the run. One run of a branch at a time; the
-# newest waits for it.
+# newest waits for it, so that with many changes one after the other some come
+# to their end.
 name: android
 on:
   workflow_dispatch:
@@ -26,7 +27,7 @@ on:
       - '.github/workflows/worlds.yml'
 permissions:
   contents: read
-concurrency: android-${{ github.ref }}
+concurrency: android-app-${{ github.ref }}
 jobs:
   worlds:
     uses: ./.github/workflows/worlds.yml
@@ -34,7 +35,7 @@ jobs:
   test:
     needs: worlds
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 25
     env:
       APP_BUILD: ${{ github.run_number }}
     steps:
@@ -90,7 +91,7 @@ jobs:
   probe:
     needs: test
     runs-on: ubuntu-26.04
-    timeout-minutes: 40
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

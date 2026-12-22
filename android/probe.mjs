@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const [apk, out = '.'] = process.argv.slice(2), APP = 'nl.yannie.waaier', PORT = 9222;
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 180000 }).trim();
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 60000 }).trim();
 const quiet = (...a) => { try { return adb(...a); } catch { return ''; } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(what, fn, ms = 60000) {
@@ -41,7 +41,13 @@ async function open() {
     if (m.method === 'Runtime.exceptionThrown') console.log('page: ' + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text));
   };
   let n = 0;
-  const ask = (method, params = {}) => new Promise(ok => { waiting.set(++n, ok); ws.send(JSON.stringify({ id: n, method, params })); });
+  // An emulator that ended answers nothing more, and does not say so.
+  const ask = (method, params = {}) => new Promise((ok, no) => {
+    waiting.set(++n, ok);
+    ws.send(JSON.stringify({ id: n, method, params }));
+    setTimeout(() => no(new Error(`the page does not answer: ${method}`)), 60000).unref();
+    ws.onclose = () => no(new Error('the page is gone'));
+  });
   await ask('Runtime.enable');
   return {
     async run(expression) {
@@ -98,5 +104,5 @@ try {
   picture('failed');
   console.log(quiet('logcat', '-d', '-v', 'brief').split('\n').filter(l => /chromium|AndroidRuntime|waaier|cr_/i.test(l)).slice(-80).join('\n'));
   console.log(`${process.env.GITHUB_ACTIONS ? '::error::' : ''}${e.message}`);
-  process.exitCode = 1;
+  process.exit(1);
 }
