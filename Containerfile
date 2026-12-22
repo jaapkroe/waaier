@@ -10,6 +10,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY embed.go ./
 COPY server/ server/
+COPY app/version.txt app/
 COPY web/ web/
 RUN go vet ./... && go test ./...
 ARG GIT_SHA=dev
