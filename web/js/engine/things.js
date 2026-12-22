@@ -12,6 +12,20 @@
 
 export const DETAIL = ['low', 'normal', 'high'];
 
+// What the walls and roofs of houses are made of, by the map's word for it:
+// a picture of each (generate/textures.py; scenery.js's materialPicture
+// names it), size m to a side, that world3d.js's front() lays on a face.
+export const FRONTS = [{ name: 'brick', size: 1.4 }, { name: 'plaster', size: 3 }, { name: 'stone', size: 2 }, { name: 'wood', size: 1.6 },
+  { name: 'roof_tiles', size: 4, roof: true }, { name: 'slate', size: 2, roof: true }];
+// A face of one has as its material (scenery.js's Mesh.v) a byte from
+// FRONT_AT up, above MATERIALS': its `at`, plus which way the face faces in
+// `turns` steps of half a turn (Pen.face). A wall's few, as a wrong one only
+// narrows its picture a little; a roof's many, so its courses lie along its
+// eaves.
+export const FRONT_AT = 32;
+for (let i = 0, at = FRONT_AT; i < FRONTS.length; at += FRONTS[i++].turns) Object.assign(FRONTS[i], { at, turns: FRONTS[i].roof ? 96 : 8 });
+const made = name => FRONTS.find(f => f.name === name)?.at || 0;
+
 export const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const pick = (list, n) => list[Math.floor(hash(n) * list.length) % list.length];
@@ -27,22 +41,24 @@ const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }
 export class Pen {
   constructor(m, grow, light, tall = 1) { this.m = m; this.grow = grow; this.light = light; this.tall = tall; this.foot = null; }
   // A flat face: its corners in order (a fan from the first), its colour or
-  // one per corner, lit as its normal n faces.
-  face(pts, c, n) {
+  // one per corner, lit as its normal n faces; of material `of` (Mesh.v's),
+  // of FRONTS with the way it faces.
+  face(pts, c, n, of = 0) {
     const l = this.light(n[0], n[1], n[2]), m = this.m, one = typeof c[0] === 'number';
+    if (of >= FRONT_AT) { const t = FRONTS.findLast(f => f.at <= of).turns; of += (Math.round((Math.atan2(n[1], n[0]) / Math.PI) * t) % t + t) % t; }
     const { foot, tall } = this;
     const ids = pts.map(([x, y, high], i) => {
       const z = foot === null ? high : foot + (high - foot) / tall, k = one ? c : c[i];
       this.grow(x, y, z);
-      return m.v(x, y, z, k[0] * l, k[1] * l, k[2] * l);
+      return m.v(x, y, z, k[0] * l, k[1] * l, k[2] * l, of);
     });
     for (let i = 1; i + 1 < ids.length; i++) m.tri(ids[0], ids[i], ids[i + 1]);
   }
   // A wall from a to b ([x, y]), outward to the right of a → b (a ring
   // anticlockwise has them all outward).
-  wall(a, b, z0, z1, c) {
+  wall(a, b, z0, z1, c, of = 0) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    this.face([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], c, [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0.15]);
+    this.face([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], c, [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0.15], of);
   }
   // A box l × w × h, its foot's middle at (x, y, z0), turned ang.
   box(x, y, z0, l, w, h, ang, side, top = side) {
@@ -51,10 +67,10 @@ export class Pen {
     for (let i = 0; i < 4; i++) this.wall(cs[i], cs[(i + 1) % 4], z0, z0 + h, side);
     if (top) this.face(cs.map(([a, b]) => [a, b, z0 + h]), top, [0, 0, 1]);
   }
-  // Walls round a ring of [x, y], z0 to z1, and a flat top.
-  prism(ring, z0, z1, side, top) {
+  // Walls round a ring of [x, y], z0 to z1, of material `of`, and a flat top.
+  prism(ring, z0, z1, side, top, of = 0) {
     const r = area(ring) < 0 ? [...ring].reverse() : ring;
-    for (let i = 0; i < r.length; i++) this.wall(r[i], r[(i + 1) % r.length], z0, z1, side);
+    for (let i = 0; i < r.length; i++) this.wall(r[i], r[(i + 1) % r.length], z0, z1, side, of);
     if (top) for (const [a, b, c] of earcut(r)) this.face([[...r[a], z1], [...r[b], z1], [...r[c], z1]], top, [0, 0, 1]);
   }
   // Round, n sides, radius r0 at z0 to r1 at z1 (0: a point).
@@ -205,6 +221,7 @@ const BLIND = new Set(['garage', 'garages', 'shed', 'roof', 'carport', 'parking'
 const BIG = new Set(['industrial', 'warehouse', 'commercial', 'retail', 'office', 'school', 'hospital', 'civic', 'government', 'public',
   'sports_hall', 'sports_centre', 'transportation', 'train_station', 'university', 'college', 'supermarket']);
 const FARM = new Set(['barn', 'farm_auxiliary', 'stable', 'cowshed', 'farm']);
+const TALL = 10; // m: walls higher are of a house of more than three floors
 const PITCHED = new Set(['gabled', 'hipped', 'pyramidal', 'gambrel', 'mansard', 'half_hipped', 'saltbox']);
 const CHURCHES = new Set(['church', 'chapel', 'cathedral']);
 // What has a flat roof where the map gives none.
@@ -226,8 +243,9 @@ export function form(R, { len, wid, ht, roof, kind, more = {}, seed }) {
 
 // ---------- houses ----------
 
-// h: {x, y, len, wid, ang, ht, roof, kind, more, z0, wet, wall, roofC, dx, dy, near (m from the route), street ([x, y] toward the
-// nearest street, or null), seed}. ctx: {pen(x, y, kind, foot), detail, region (looks.js), land (its country's rules), glass (m: windows up
+// h: {x, y, len, wid, ang, ht, roof, kind, more, z0, wet, wall, roofC, front, roofing (the place's colours of its walls and
+// roof, and what they are made of: looks.js's), dx, dy, near (m from the route), street ([x, y] toward the nearest street, or
+// null), seed}. ctx: {pen(x, y, kind, foot), detail, region (looks.js), land (its country's rules), glass (m: windows up
 // to), fine (m: chimneys and the like up to)}
 export function house(ctx, h) {
   const { x, y, len, wid, ang, kind, more = {}, z0, wet } = h;
@@ -242,15 +260,22 @@ export function house(ctx, h) {
   if (kind === 'windmill' && !wet) return mill(ctx, h, P);
   const ca = Math.cos(ang), sa = Math.sin(ang);
   const at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z];
-  // Its walls: of the map's material or colour where known, else the place's.
-  let wall = h.wall, roofC = h.roofC;
+  // Its walls and roof: of the map's colour and material where it gives
+  // them, else the place's; a farm of brick where the region's are, a big
+  // shed of metal or concrete or else the place's walls. Of a material that
+  // is none of FRONTS, plain.
+  const ours = (name, roof = false) => (FRONTS.some(f => f.name === name && !f.roof === !roof) ? name : null);
+  let wall = h.wall, roofC = h.roofC, walling = more.fm ? ours(more.fm) : h.front, roofing = more.rm ? ours(more.rm, true) : h.roofing;
   const fc = colourOf(more.fc), rc = colourOf(more.rc);
-  if (fc) wall = fc; else if (WALLS[more.fm]) wall = pick(WALLS[more.fm], seed);
-  else if (FARM.has(kind) && R.brickFarms) wall = pick(BRICK, seed);
-  else if (BIG.has(kind) && len * wid > 500) wall = pick([...WALLS.metal, ...WALLS.concrete, wall], seed);
-  if (kind === 'greenhouse') wall = roofC = hex('#cfdfe2');
+  if (fc || more.fm) wall = fc || (WALLS[more.fm] ? pick(WALLS[more.fm], seed) : wall);
+  else if (FARM.has(kind) && R.brickFarms) [wall, walling] = [pick(BRICK, seed), 'brick'];
+  else if (BIG.has(kind) && len * wid > 500) {
+    const shed = pick([...WALLS.metal, ...WALLS.concrete, null], seed);
+    if (shed) [wall, walling, roofing] = [shed, null, null];
+  }
+  if (kind === 'greenhouse') [wall, roofC, walling, roofing] = [hex('#cfdfe2'), hex('#cfdfe2'), null, null];
   if (rc) roofC = rc; else if (more.rm === 'thatch') roofC = THATCH; else if (more.rm === 'slate') roofC = SLATE; else if (more.rm === 'metal') roofC = METAL;
-  if (wet) { wall = hex(kind === 'houseboat' ? '#6d5a46' : '#e2dfd7'); roofC = hex('#8e8c86'); }
+  if (wet) [wall, roofC, walling, roofing] = [hex(kind === 'houseboat' ? '#6d5a46' : '#e2dfd7'), hex('#8e8c86'), null, null];
   // Its roof: pitched or flat, and how high: at its region's pitch; a
   // thatched one steep, a barn's big.
   const shape = more.poly && !PITCHED.has(roof) ? 'poly' : wet ? 'flat' : roof === 'hipped' || roof === 'half_hipped' ? 'hipped'
@@ -263,19 +288,27 @@ export function house(ctx, h) {
   if (more.h && pitched) wh = Math.max(2.5, wh - rh); // a measured height is to the ridge
   if (FARM.has(kind) && !more.h) wh = Math.min(wh, 4);
   const zb = z0 + 0.3, zt = zb + wh;
+  // The place's stone and wood are of houses of up to three floors; a taller
+  // one is rendered.
+  if (!more.fm && wh > TALL && (walling === 'stone' || walling === 'wood')) walling = 'plaster';
+  let of = made(walling);
+  const roofOf = made(roofing);
   // The walls.
   let ring;
   if (shape === 'poly') {
     ring = more.poly.map(([px, py]) => [px + (h.dx || 0), py + (h.dy || 0)]);
     if (area(ring) < 0) ring.reverse();
-    P.prism(ring, z0, zt, wall, roofC.map(c => c * 0.6 + 80));
+    P.prism(ring, z0, zt, wall, roofC.map(c => c * 0.6 + 80), of);
   } else {
     ring = [[-len / 2, -wid / 2], [len / 2, -wid / 2], [len / 2, wid / 2], [-len / 2, wid / 2]].map(([u, v]) => at(u, v).slice(0, 2));
-    // Where the region has them, the upper floors of half its houses of
-    // wood over the render below; the gables too.
-    const zu = look.upper && !wet && !BLIND.has(kind) && wh > 5 && hash(seed * 9.1) < 0.5 ? zb + 2.9 : zt;
-    for (let i = 0; i < 4; i++) P.wall(ring[i], ring[(i + 1) % 4], z0, zu, wall);
-    if (zu < zt) { wall = pick(look.upper, seed * 3.7); for (let i = 0; i < 4; i++) P.wall(ring[i], ring[(i + 1) % 4], zu, zt, wall); }
+    // Where the region has them, the upper floors of half its houses of up
+    // to three of wood over the render below; the gables too.
+    const zu = look.upper && !wet && !BLIND.has(kind) && wh > 5 && wh <= TALL && hash(seed * 9.1) < 0.5 ? zb + 2.9 : zt;
+    for (let i = 0; i < 4; i++) P.wall(ring[i], ring[(i + 1) % 4], z0, zu, wall, of);
+    if (zu < zt) {
+      [wall, of] = [pick(look.upper, seed * 3.7), made('wood')];
+      for (let i = 0; i < 4; i++) P.wall(ring[i], ring[(i + 1) % 4], zu, zt, wall, of);
+    }
   }
   // The roof, with its region's eaves at normal and high.
   const e = ctx.detail > 0 && pitched && !wet ? R.eaves : 0, half = wid / 2, L = len / 2;
@@ -283,20 +316,21 @@ export function house(ctx, h) {
   const ze = zt - (e * rh) / Math.max(0.1, half);
   if (shape === 'gabled') {
     for (const s of [-1, 1]) {
-      P.face([at(-L - e, s * (half + e), ze), at(L + e, s * (half + e), ze), at(L + e, 0, zt + rh), at(-L - e, 0, zt + rh)], roofC, slope(s));
+      P.face([at(-L - e, s * (half + e), ze), at(L + e, s * (half + e), ze), at(L + e, 0, zt + rh), at(-L - e, 0, zt + rh)], roofC, slope(s), roofOf);
       // The gable.
-      P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, 0, zt + rh)], wall, [ca * s, sa * s, 0.15]);
+      P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, 0, zt + rh)], wall, [ca * s, sa * s, 0.15], of);
     }
   } else if (shape === 'hipped' || shape === 'pyramid') {
     const r = shape === 'pyramid' ? 0 : Math.max(0, L - half);
     for (const s of [-1, 1]) {
-      P.face([at(-L - e, s * (half + e), ze), at(L + e, s * (half + e), ze), at(r, 0, zt + rh), at(-r, 0, zt + rh)], roofC, slope(s));
+      P.face([at(-L - e, s * (half + e), ze), at(L + e, s * (half + e), ze), at(r, 0, zt + rh), at(-r, 0, zt + rh)], roofC, slope(s), roofOf);
       const sl = Math.hypot(L - r, rh) || 1;
-      P.face([at(s * (L + e), half + e, ze), at(s * (L + e), -half - e, ze), at(s * r, 0, zt + rh)], roofC, [(ca * s * rh) / sl, (sa * s * rh) / sl, (L - r) / sl]);
+      P.face([at(s * (L + e), half + e, ze), at(s * (L + e), -half - e, ze), at(s * r, 0, zt + rh)], roofC, [(ca * s * rh) / sl, (sa * s * rh) / sl, (L - r) / sl],
+        roofOf);
     }
   } else if (shape === 'skillion') {
-    P.face([at(-L, -half, zt), at(L, -half, zt), at(L, half, zt + rh), at(-L, half, zt + rh)], roofC, slope(-1));
-    for (const s of [-1, 1]) P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, half, zt + rh)], wall, [ca * s, sa * s, 0.15]);
+    P.face([at(-L, -half, zt), at(L, -half, zt), at(L, half, zt + rh), at(-L, half, zt + rh)], roofC, slope(-1), roofOf);
+    for (const s of [-1, 1]) P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, half, zt + rh)], wall, [ca * s, sa * s, 0.15], of);
   } else if (shape === 'flat') {
     P.face(ring.map(([a, b]) => [a, b, zt]), roofC.map(c => c * 0.6 + 80), [0, 0, 1]);
     // A low edge round a big flat roof.

@@ -185,7 +185,7 @@ speaks FTMS too: only there does it make you feel the road
     make dev        # http://localhost:8111
     make worlds     # the 3D worlds of our routes, not in git: some 15 minutes
     make skies      # their skies, not in git: with a GPU (docs/generate.md)
-    make textures   # the pictures of their ground, roads, riders and signs, the same way
+    make textures   # the pictures of their ground, roads, riders, signs and houses, the same way
     make plants     # and of their trees and plants
 
 The iPhone app is built by the `ios` workflow on GitHub, which also sends it

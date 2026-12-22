@@ -8,6 +8,7 @@ import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../../web/js/e
 import { skyPicture } from '../../web/js/engine/sky.js';
 import { KIT } from '../../web/js/view/rider3d.js';
 import { SURFACES } from '../../web/js/view/signs3d.js';
+import { FRONTS } from '../../web/js/engine/things.js';
 import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
 
 const stop = await serve();
@@ -193,11 +194,11 @@ try {
     // And those of its trees and plants: there where make plants made them.
     const sheets = SHEETS.map(s => `/${sheetPicture(s)} ${existsSync(join('web', sheetPicture(s))) ? 200 : 404}`);
     await until('the pictures of its trees and plants', async () => sheets.every(a => pictures.includes(a)));
-    // And of what its riders and signs are made of: there where make textures made them.
-    const made = [...KIT, ...SURFACES].map(materialPicture).map(p => `/${p} ${existsSync(join('web', p)) ? 200 : 404}`);
-    await until('the pictures of its riders and signs', async () => made.every(a => pictures.includes(a)));
+    // And of what its riders, signs and houses are made of: there where make textures made them.
+    const made = [...KIT, ...SURFACES, ...FRONTS].map(materialPicture).map(p => `/${p} ${existsSync(join('web', p)) ? 200 : 404}`);
+    await until('the pictures of its riders, signs and houses', async () => made.every(a => pictures.includes(a)));
   }
-  console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road and the pictures of its sky, materials, trees, plants, riders and signs');
+  console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road and the pictures of its sky, materials, trees, plants, riders, signs and houses');
   // The 3D world's shaders grade as sky.js's graded() does (world3d.js's GRADED), with each grade: the world's
   // colours (graded, a row below) and the sky's (lifted, a row above), within a step of 255 or two.
   const apart = await c.page.evaluate(async () => {

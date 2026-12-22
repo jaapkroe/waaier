@@ -16,7 +16,7 @@
 import { BACK, EARTH, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   pathAt, placer, rays, room, sheetPicture, sight } from '../engine/scenery.js';
 import { LUMA, graded, lightOf, shade, skyPicture } from '../engine/sky.js';
-import { hex } from '../engine/things.js';
+import { FRONTS, hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
 import { BONES_N, KIT, PAINTS, RIDER_CORNER, pose, riderModel } from './rider3d.js';
@@ -117,13 +117,19 @@ out highp vec2 vW;
 out vec4 vMat[${MAT_N / 4}];
 out vec3 vP; // for SHADED
 out vec4 vTo; // toward: this corner's colour from its material's plain one
+flat out int vFront; // what a house's face is made of, of things.js's FRONTS, or -1
+flat out highp vec2 vAlong; // and which way it faces, seen from above, to a step and either way
+out highp float vZ; // its height as drawn over the eye's ground (uBase)
 ${HAZE}
 ${CURVE}
 ${LIT}
 ${TINT}
 ${PLAINS}
+const int FRONT_AT[${FRONTS.length}] = int[](${FRONTS.map(f => f.at).join(', ')});
+const int FRONT_TURNS[${FRONTS.length}] = int[](${FRONTS.map(f => f.turns).join(', ')});
 void main() {
-  vec3 p = vec3(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${EX.toFixed(3)} - uCam.z);
+  vZ = (aPos.z - uBase) * ${EX.toFixed(3)};
+  vec3 p = vec3(aPos.xy - uCam.xy, uBase + vZ - uCam.z);
   vFog = haze(p);
   p.z -= fall(p.xy);
   float d = length(p);
@@ -134,7 +140,11 @@ void main() {
   vW = aPos.xy - uOrigin;
   int m = int(aCol.a * 255.0 + 0.5) - 1;
   for (int i = 0; i < ${MAT_N / 4}; i++) vMat[i] = vec4(equal(ivec4(4 * i) + ivec4(0, 1, 2, 3), ivec4(m)));
-  vTo = m < 0 ? vec4(0.0, 0.0, 0.0, 1.0)
+  vFront = -1;
+  for (int k = 0; k < ${FRONTS.length}; k++) if (m + 1 >= FRONT_AT[k]) vFront = k;
+  float a = vFront < 0 ? 0.0 : float(m + 1 - FRONT_AT[max(vFront, 0)]) * ${Math.PI.toFixed(6)} / float(FRONT_TURNS[max(vFront, 0)]);
+  vAlong = vec2(cos(a), sin(a));
+  vTo = m < 0 || m >= ${MAT_N} ? vec4(0.0, 0.0, 0.0, 1.0)
     : toward(lit(mix(PLAIN[m] * dot(aCol.rgb, LUMA) / max(dot(PLAIN[m], LUMA), 0.02), aCol.rgb, HUE[m])), PLAIN[m]);
 }`;
 
@@ -235,8 +245,15 @@ in float vFog;
 in highp vec2 vW;
 in vec4 vMat[${MAT_N / 4}];
 in vec4 vTo;
+flat in int vFront;
+flat in highp vec2 vAlong;
+in highp float vZ;
+uniform highp float uBase;
 uniform mediump sampler2DArray uMats;
 uniform float uPhotos; // 1 with the materials' photos
+uniform mediump sampler2DArray uFronts;
+uniform float uFronted; // 1 with the pictures of FRONTS
+uniform highp vec2 uOrigin;
 uniform float uWet;
 ${HAZED}
 out vec4 o;
@@ -265,6 +282,25 @@ vec3 photo(int m, float k, vec2 dx, vec2 dy) {
   vec3 b = textureGrad(uMats, vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0)), float(m)), ga, gb).rgb;
   return mix(a, b, smoothstep(-0.1, 0.1, 2.0 * fract(l) - 1.0 + dot(b - a, vec3(0.33))));
 }
+const float FRONT_SIZE[${FRONTS.length}] = float[](${FRONTS.map(f => f6(f.size)).join(', ')});
+const bool FRONT_ROOF[${FRONTS.length}] = bool[](${FRONTS.map(f => !!f.roof).join(', ')});
+// How much lighter or darker the picture of what a house's face is made of
+// (vFront) is here than on the whole. Its rows lie level along the face, and
+// it goes down the face: down a wall by the height, down a roof's slope by
+// the way seen from above (so it is longer on a steep roof), its top always
+// up. Of the world's place within a picture of uOrigin's and the eye's
+// ground's, so no pixel loses precision. dx, dy: how vW and vZ change to the
+// next pixel across and down.
+float front(highp vec3 dx, highp vec3 dy) {
+  int k = vFront;
+  float s = FRONT_SIZE[k];
+  highp vec3 n = cross(dx, dy), q = vec3(-vAlong.y, vAlong.x, 0.0), o = vec3(uOrigin, uBase * ${EX.toFixed(3)}), p = vec3(vW, vZ);
+  // Down a roof is vAlong or the other way: where it falls.
+  highp vec3 down = FRONT_ROOF[k] ? vec3(dot(vAlong, n.xy) * n.z < 0.0 ? -vAlong : vAlong, 0.0) : vec3(0.0, 0.0, -1.0);
+  highp vec2 uv = vec2(dot(p, q) + mod(dot(o, q), s), dot(p, down) + mod(dot(o, down), s)) / s;
+  vec3 c = textureGrad(uFronts, vec3(uv, float(k)), vec2(dot(dx, q), dot(dx, down)) / s, vec2(dot(dy, q), dot(dy, down)) / s).rgb;
+  return dot(c, LUMA) / max(dot(textureLod(uFronts, vec3(0.5, 0.5, float(k)), 12.0).rgb, LUMA), 0.02);
+}
 vec3 look(int m, float k, vec2 dx, vec2 dy, float near) {
   vec3 p = near < 1.0 ? textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0).rgb : vec3(0.0);
   if (near > 0.0) p = mix(p, photo(m, k, dx, dy), near);
@@ -272,6 +308,7 @@ vec3 look(int m, float k, vec2 dx, vec2 dy, float near) {
 }
 void main() {
   vec2 dx = dFdx(vW), dy = dFdy(vW);
+  highp vec3 ex = vec3(dFdx(vW), dFdx(vZ)), ey = vec3(dFdy(vW), dFdy(vZ));
   float w[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => `vMat[${i >> 2}].${'xyzw'[i & 3]}`).join(', ')});
   int a = 0, b = 0;
   float wa = 0.0, wb = 0.0, shine = 0.0, all = 0.0;
@@ -287,6 +324,7 @@ void main() {
     if (wb > 0.0) g += wb * look(b, k, dx, dy, near);
     c = (1.0 - all) * c + all / (wa + wb) * g;
   }
+  if (uFronted > 0.0 && vFront >= 0) c *= front(ex, ey);
   c = graded(shaded(c));
   if (uWet * shine > 0.0) {
     highp vec3 v = normalize(vP);
@@ -604,6 +642,7 @@ export class World3D {
       if (this.photoMap) gl.deleteTexture(this.photoMap);
       if (this.sheetMap) gl.deleteTexture(this.sheetMap);
       if (this.kitMap) gl.deleteTexture(this.kitMap);
+      if (this.frontMap) gl.deleteTexture(this.frontMap);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     this.parts.clear();
@@ -683,7 +722,7 @@ export class World3D {
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     // The pictures made beforehand, as they come (make views waits for them).
-    this.pictures = Promise.all([this.#sky(), this.#photos(), this.#sheets(), this.#kit(), this.#surfaces()]);
+    this.pictures = Promise.all([this.#sky(), this.#photos(), this.#sheets(), this.#kit(), this.#fronts(), this.#surfaces()]);
     // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy); of each plant its cards.
     const bare = new Set(m.bare);
     this.models = {};
@@ -762,6 +801,11 @@ export class World3D {
   // What the riders are made of (rider3d.js's KIT), on unit 5.
   async #kit() {
     this.kitMap = await this.#layers(KIT.map(materialPicture), 5);
+  }
+
+  // What the houses' walls and roofs are made of (things.js's FRONTS), on unit 6.
+  async #fronts() {
+    this.frontMap = await this.#layers(FRONTS.map(materialPicture), 6);
   }
 
   // What the signs are made of (signs3d.js's SURFACES), for their pictures;
@@ -948,6 +992,8 @@ export class World3D {
         gl.uniform1i(u.uMats, 4);
         gl.uniform1i(u.uSky, 3);
         gl.uniform1f(u.uPhotos, this.photoMap && !plain ? 1 : 0);
+        gl.uniform1i(u.uFronts, 6);
+        gl.uniform1f(u.uFronted, this.frontMap && !plain ? 1 : 0);
         gl.uniform2f(u.uOrigin, Math.floor(c.x / ORIGIN) * ORIGIN, Math.floor(c.y / ORIGIN) * ORIGIN);
         gl.uniform1f(u.uWet, L.wet);
         gl.uniform1f(u.uSpan, this.skyMap ? this.skySpan : 0);

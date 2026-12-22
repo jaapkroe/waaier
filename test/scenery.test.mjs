@@ -11,6 +11,7 @@ import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
+import { FRONTS } from '../web/js/engine/things.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const M = 111195.08;
@@ -925,11 +926,12 @@ test('every kind of land has its material, but water', () => {
   for (const m of S.MATERIALS) assert.ok(Math.abs(S.ORIGIN / m.size - Math.round(S.ORIGIN / m.size)) < 1e-9, `the size of ${m.name}`);
 });
 
-// make textures makes the pictures of the materials, of the riders' kit and
-// of the signs' surfaces, each of its own name: all of them, or none are here.
+// make textures makes the pictures of the materials, of the riders' kit, of
+// the signs' surfaces and of the houses' fronts and roofs, each of its own
+// name: all of them, or none are here.
 test('the pictures of what the world is made of: each of its own name', () => {
   assert.equal(S.materialPicture(S.MATERIALS[0]), 'textures/grass.webp');
-  const made = [...S.MATERIALS, ...KIT, ...SURFACES].map(m => S.materialPicture(m).split('/').pop());
+  const made = [...S.MATERIALS, ...KIT, ...SURFACES, ...FRONTS].map(m => S.materialPicture(m).split('/').pop());
   assert.equal(new Set(made).size, made.length, 'no name twice');
   if (!existsSync('web/textures')) return console.log('skip  the materials\' pictures: none here (make textures)');
   assert.deepEqual(readdirSync('web/textures').sort(), made.sort());

@@ -1,14 +1,16 @@
 """The materials of the 3D world: for each of MATERIALS in web/js/engine/scenery.js, the ground's and the roads', KIT in
-web/js/view/rider3d.js, the riders', and SURFACES in web/js/view/signs3d.js, the signs', a picture to lay side by side,
-web/textures/NAME.webp (docs/generate.md; how the world draws them: docs/world3d.md, "Materials", "Drawing it").
+web/js/view/rider3d.js, the riders', SURFACES in web/js/view/signs3d.js, the signs', and FRONTS in
+web/js/engine/things.js, the houses', a picture to lay side by side, web/textures/NAME.webp (docs/generate.md; how the
+world draws them: docs/world3d.md, "Materials", "Drawing it").
 
     python generate/textures.py [--only grass,asphalt] [--seeds 1,2,3,4 --out DIR]
 
 From the repository's root, with node. Without --seeds each is made with the seed WORDS has for it, into web/textures/;
 with them, each seed of each into DIR, to choose from.
 
-A picture is a photo of its material straight from above, in its own colours, its edges meeting the other side's. Its
-large light and dark patches, of half its width and more, are evened out, so that laid side by side it shows no pattern.
+A picture is a photo of its material straight from above, or of a wall or roof straight on, in its own colours, its
+edges meeting the other side's. Its large light and dark patches, of half its width and more, are evened out, so that
+laid side by side it shows no pattern.
 """
 import argparse, json, os, subprocess, sys
 
@@ -21,7 +23,8 @@ from model import Model
 # How big each picture is made (px); and of each list, where it is and how big its pictures are kept (px), smaller for
 # the riders and signs, which are seen small.
 MADE = 1280
-LISTS = [("engine/scenery.js", "MATERIALS", 1024), ("view/rider3d.js", "KIT", 256), ("view/signs3d.js", "SURFACES", 256)]
+LISTS = [("engine/scenery.js", "MATERIALS", 1024), ("view/rider3d.js", "KIT", 256), ("view/signs3d.js", "SURFACES", 256),
+         ("engine/things.js", "FRONTS", 512)]
 # The words for each: what it is, in LOOK.
 LOOK = "A high-resolution, photorealistic photograph taken straight down from directly above at {what}. Soft overcast " \
        "daylight, sharp focus everywhere, natural colours. The surface fills the whole frame evenly, the same all over, " \
@@ -72,6 +75,24 @@ WORDS = {
     "whitewash": ("the flat face of a roadside kilometre stone filling the whole frame edge to edge: white painted "
                   "concrete, slightly rough, a few small chips, faint grey grime running down and small spots of "
                   "lichen", 2),
+    "brick": ("a flat stretch of an old brick wall seen straight on, filling the whole frame edge to edge: level "
+              "courses of red-brown bricks in stretcher bond, each brick a little different, thin pale grey mortar "
+              "joints, slightly weathered", 3),
+    "plaster": ("a flat stretch of a rendered house wall seen straight on, filling the whole frame edge to edge: "
+                "lime plaster painted off-white with a fine sandy grain, faint patches of weathering and a few "
+                "hairline cracks", 1),
+    "stone": ("a flat stretch of a wall of pale cream limestone ashlar seen straight on, filling the whole frame edge "
+              "to edge: smooth squared blocks in level courses, fine light mortar joints, clean even stone with a soft "
+              "grain", 3),
+    "wood": ("a flat stretch of the wooden wall of an alpine chalet seen straight on, filling the whole frame edge to "
+             "edge: weathered brown larch boards lying level one above another, their grain and the dark joints "
+             "between them", 3),
+    "roof_tiles": ("a flat stretch of a roof of red clay pantiles seen straight on, filling the whole frame edge to "
+                   "edge: level rows of curved interlocking tiles one above another, each tile a little different in "
+                   "colour, slightly weathered", 2),
+    "slate": ("a flat stretch of a roof of natural slate seen straight on, filling the whole frame edge to edge: "
+              "level courses of overlapping rectangular dark grey slates one above another, slightly uneven, "
+              "weathered", 3),
 }
 
 

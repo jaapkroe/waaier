@@ -218,7 +218,11 @@ through the parts is the bridge's deck, which the road draws. A building
 drawn as its parts is no house.
 
 **What a house looks like** (`web/js/engine/things.js`). Its walls and
-roof in the colour or material the map gives, else the region's; its roof
+roof of the colour and material the map gives, else of one of its region's
+colours and what that is of (looks.js's `front` and `roofing`): brick,
+plaster, stone or wood, roof tiles or slate (`FRONTS`), or plain. A big shed
+of metal or concrete is plain, a greenhouse and a house on the water too, and
+a house of more than three floors is not of stone or wood. Its roof
 gabled, hipped, a pyramid, a lean-to or flat, or its own outline flat on
 top. Near the road: windows, a door to the street, a shop's or café's glass
 front, awning and terrace, a church's nave and tower, a windmill's sails,
@@ -283,8 +287,8 @@ They are kept with the trees, each kind as a kind of tree.
 beside its colour (`MATERIALS`), for its picture ([below](#materials)): the
 ground's by its kind of land, or rock or snow where they lie; a road's by its
 surface and class, on a bridge too; verges their own, pavements of slabs,
-footpaths and tracks of dirt; a bank its land's, or rock. Water, houses and
-walls have none.
+footpaths and tracks of dirt; a bank its land's, or rock. A house's faces
+have theirs of `FRONTS` ([below](#materials)); water and walls have none.
 
 **Blocks.** All of it is gathered by blocks (`BLOCK` tiles a side), each in
 four meshes: the road, paths and walls; the lines; the near ground and
@@ -423,6 +427,16 @@ sky's picture, blurred, the more the flatter one looks along it, as much as
 its material shines. Until the pictures have come, the ground is its colour
 alone; so it is where they were not made (they are not in git: `make
 textures`), and when frames are slow (`plain`).
+
+A house's walls and roofs have pictures of what they are made of too
+(`FRONTS`), their rows level along each face, the picture's top up: down a
+wall by the height, down a roof's slope by the way seen from above, so on a
+steep roof it is drawn longer. Which way a face faces comes with its
+material, to a step (`turns`), so the picture lies the same in every pixel;
+which way is down a roof, the GPU sees from how the face rises across the
+screen (`front` in `GROUND_FS`). Of such a picture only its light and dark count, over the
+face's own colour, so a region's houses keep their colours; they have no
+pictures where those were not made, nor when frames are slow.
 
 ### Shadows
 

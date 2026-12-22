@@ -62,7 +62,8 @@ export const ORIGIN = 512;
 // vines), so its picture takes only how light that is; plain: the colour of
 // the road where nothing changes it, which its picture shows (of the land's:
 // its colour in summer, set below). Each corner of the ground and the roads
-// has its material, and 1, beside its colour; 0: none (water, houses, walls).
+// has its material, and 1, beside its colour; 0: none (water, walls); a
+// house's face what it is made of (things.js's FRONTS).
 export const MATERIALS = [
   { name: 'grass', size: 1.28, lands: [GRASS, PARK, TOWN, ORCHARD, CEMETERY, PITCH] },
   { name: 'meadow', size: 1.6, lands: [MEADOW] },
@@ -294,7 +295,7 @@ export class Ground extends Grid {
 
 class Mesh {
   constructor() { this.p = new Float32Array(3 * 1024); this.c = new Uint8Array(4 * 1024); this.i = new Uint32Array(3 * 1024); this.nv = 0; this.ni = 0; }
-  // mat: its material (MATERIALS), and 1; 0: none.
+  // mat: its material (MATERIALS), and 1, or FRONTS' from FRONT_AT; 0: none.
   v(x, y, z, r, g, b, mat = 0) {
     if (this.nv * 3 + 3 > this.p.length) {
       const p = new Float32Array(this.p.length * 2); p.set(this.p); this.p = p;
@@ -2352,11 +2353,12 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     }
     return h.most > 0 ? null : [dx, dy];
   };
-  // The place's walls and roofs, picked at (x, y); snow on a roof up high.
-  const coloursAt = (x, y, z) => ({
-    wall: hex(S.walls[Math.floor(hash(x * 0.37 + y * 1.3) * S.walls.length)]),
-    roofC: blend(hex(S.roofs[Math.floor(hash(x + y) * S.roofs.length)]), [236, 240, 243], snowAt(z) * 0.85),
-  });
+  // The place's walls and roofs, picked at (x, y), and what each is made of
+  // (looks.js's front and roofing); snow on a roof up high.
+  const coloursAt = (x, y, z) => {
+    const i = Math.floor(hash(x * 0.37 + y * 1.3) * S.walls.length), j = Math.floor(hash(x + y) * S.roofs.length), of = (v, k) => (Array.isArray(v) ? v[k] : v);
+    return { wall: hex(S.walls[i]), front: of(S.front, i), roofC: blend(hex(S.roofs[j]), [236, 240, 243], snowAt(z) * 0.85), roofing: of(S.roofing, j) };
+  };
 
   // The parts of buildings, as the map has them (docs/world3d.md, "Parts of
   // buildings"): a building's parts (those whose boxes touch) together, off
