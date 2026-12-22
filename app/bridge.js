@@ -186,8 +186,9 @@
       } else if (e?.type === 'back') {
         // Android's back: a sheet closes, a screen goes back (popstate in main.js);
         // false at home, where the app goes away.
-        if (!document.querySelector('dialog[open]') && history.state?.screen === 'home') return false;
-        history.back();
+        if (document.querySelector('dialog[open]')) window.dispatchEvent(new Event('popstate')); // there may be nothing to go back to yet
+        else if (history.state?.screen === 'home') return false;
+        else history.back();
         return true;
       }
     },

@@ -202,7 +202,8 @@ test('the phone says how hot it is and what its bars take, and its settings open
 
 // Android's back button: main.js's popstate closes the sheet or goes back.
 test('back closes a sheet or leaves a screen, and leaves the app only at home', () => {
-  let gone = 0, open = false;
+  let gone = 0, open = false, closed = 0;
+  globalThis.dispatchEvent = e => { if (e.type === 'popstate') closed++; }; // main.js closes its sheets on it
   globalThis.history = { state: { screen: 'ride' }, back: () => gone++ };
   document.querySelector = s => (s === 'dialog[open]' && open ? {} : null);
   assert.equal(__waaier({ type: 'back' }), true);
@@ -210,7 +211,7 @@ test('back closes a sheet or leaves a screen, and leaves the app only at home', 
   assert.equal(__waaier({ type: 'back' }), false);
   open = true;
   assert.equal(__waaier({ type: 'back' }), true);
-  assert.equal(gone, 2);
+  assert.deepEqual([gone, closed], [1, 1], 'a sheet closes without going back: at the start there is nothing before home');
 });
 
 test('a file the page saves goes to the shell on Android, and is the web view\'s own on an iPhone', async () => {

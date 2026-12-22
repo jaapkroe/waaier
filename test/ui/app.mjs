@@ -55,6 +55,18 @@ try {
   assert.equal(await page.evaluate(() => navigator.serviceWorker.controller), null, 'no service worker');
   if (out) await page.screenshot({ path: `${out}/alone.png` });
 
+  // Android's back, from the first moment on: a sheet closes, a screen goes back, and only at home the app may go away.
+  const back = () => page.evaluate(() => window.__waaier({ type: 'back' })), sheets = () => page.locator('dialog[open]').count();
+  await page.locator('.home .trainer').click();
+  assert.equal(await back(), true);
+  assert.equal(await sheets(), 0, 'the sheet is closed');
+  assert.equal(await back(), false, 'at home');
+  await page.getByRole('button', { name: 'Mijn ritten' }).click();
+  await page.waitForFunction(() => !document.querySelector('.home'));
+  assert.equal(await back(), true);
+  await page.locator('.home .trainer').waitFor();
+  assert.equal(await back(), false, 'home again');
+
   // The server is there: found when the network comes back, without a reload.
   stop = await serve({ ORIGINS: `http://localhost:${APP}` });
   await page.evaluate(() => dispatchEvent(new Event('online')));
@@ -65,7 +77,7 @@ try {
   await page.getByRole('button', { name: 'Deel link' }).click();
   await page.waitForFunction(() => window.told.some(m => m.op === 'share'));
   assert.equal(await page.evaluate(() => window.told.find(m => m.op === 'share').url), `${SITE}/${code}`, 'the server’s address, not the app’s');
-  console.log('ok  the app starts without a server, finds it when the network is back, opens a group and shares the server’s address');
+  console.log('ok  the app starts without a server, goes back as Android does, finds it when the network is back, opens a group and shares the server’s address');
 
   // Strava lets a site in by its host: the server's.
   await page.goto(`http://localhost:${APP}/`);
