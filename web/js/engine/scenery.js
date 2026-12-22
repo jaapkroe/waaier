@@ -2158,7 +2158,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   };
   // The cables of a suspension bridge, in colour c, each side 0.6 m beyond
   // the deck's edge, evened out over 25 m either way (not round a tower's
-  // legs), a box 0.8 m across from one point to the next, 5 m on, from a
+  // legs), a tube 0.8 m across from one point to the next, 5 m on, from a
   // block of concrete at each end; the hangers every 15 m, from the
   // parapet's top up to the cable, where that is 2 m or more.
   function hang(c, runs) {
@@ -2178,6 +2178,18 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       const v = pts.map(([x, y, z]) => { grow(b2, x, y, z); return m.v(x, y, z, c[0] * l, c[1] * l, c[2] * l); });
       m.quad(v[0], v[1], v[2], v[3]);
     };
+    // Of eight sides, each corner lit as it faces, so it shades round, also close by.
+    const tube = (A, B, dir) => {
+      const sx = Math.cos(dir), sy = -Math.sin(dir), b2 = blockAt((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), m = meshOf(b2, 'road');
+      const ring = Q => Array.from({ length: 8 }, (_, k) => {
+        const u = Math.cos((k * Math.PI) / 4), w = Math.sin((k * Math.PI) / 4), l = lit(sx * u, sy * u, w);
+        const x = Q[0] + sx * u * r, y = Q[1] + sy * u * r, z = Q[2] + w * r;
+        grow(b2, x, y, z);
+        return m.v(x, y, z, c[0] * l, c[1] * l, c[2] * l);
+      });
+      const ra = ring(A), rb = ring(B);
+      for (let k = 0; k < 8; k++) m.quad(ra[k], ra[(k + 1) % 8], rb[(k + 1) % 8], rb[k]);
+    };
     for (const n of [a, b]) for (const e of [-1, 1]) {
       if (!ours(road[n].d)) continue;
       const [x, y] = at3(n, e, 0), p = road[n];
@@ -2189,11 +2201,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         for (let n = n0; n < n1; n += step) {
           const m = Math.min(n1, n + step);
           if (!ours(road[n].d)) continue;
-          const A = at3(n, e, zAt(n)), B = at3(m, e, zAt(m)), dir = road[n].dir, rx = Math.cos(dir) * r, ry = -Math.sin(dir) * r;
-          const P = (q, s2, dz) => [q[0] + rx * s2, q[1] + ry * s2, q[2] + dz];
-          quad([P(A, -1, r), P(A, 1, r), P(B, 1, r), P(B, -1, r)], 0, 0, 1);
-          quad([P(A, -1, -r), P(B, -1, -r), P(B, 1, -r), P(A, 1, -r)], 0, 0, -1);
-          for (const s2 of [-1, 1]) quad([P(A, s2, -r), P(B, s2, -r), P(B, s2, r), P(A, s2, r)], Math.cos(dir) * s2, -Math.sin(dir) * s2, 0);
+          tube(at3(n, e, zAt(n)), at3(m, e, zAt(m)), road[n].dir);
         }
         // A hanger: two strips across each other, seen from every side.
         for (let n = n0 + every; n < n1; n += every) {
