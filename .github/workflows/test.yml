@@ -17,6 +17,13 @@ jobs:
         with:
           node-version: '24'
       - run: make test
+  # The image as make deploy builds it (with the files the Containerfile copies alone), pushed nowhere; without worlds.
+  image:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f Containerfile .
   # The browser checks side by side, each on a machine of its own: a run says of all of them how they went.
   ui:
     runs-on: ubuntu-26.04
