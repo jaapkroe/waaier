@@ -702,18 +702,25 @@ does not count for the load; and Koppelen, and once the note before the
 first ride, say to record the ride on the Garmin watch or bike computer as
 well when it should count.
 
-**The iPhone app** ([docs/ios.md](ios.md)) is this site, and the server sees
-it as Safari with `Waaier/<version>` at the end of the user agent. With
-`IOS_APP_URL` set, the public TestFlight link (or the App Store's, once it is
-there), `GET /api/config` says it as `ios`, and Safari on an iPhone links to
-the app, with the steps to get it. Without it, Safari says this server
-offers no app, and what to do instead.
+**The apps** ([docs/apps.md](apps.md)) have the web app in them, so their
+pages come from an address of their own, and a browser asks a server whether
+it lets such a page in. This one does (`server/apps.go`): the answers under
+`/api` go to pages of the two apps' addresses and of the sites of `ORIGINS`
+(CORS), as does `/ws`; no other site's page gets an answer it can read. There
+are no cookies, so such a page can do no more than any program can. `app` in
+`GET /api/config` is the oldest app this server still works with
+(`oldestApp`): an older one says at home that it is too old, and rides
+alone. With `IOS_APP_URL` set, the public TestFlight link (or the App
+Store's, once it is there), `GET /api/config` says it as `ios`, and Safari on
+an iPhone links to the app, with the steps to get it. Without it, Safari
+says this server offers no app, and what to do instead. `ANDROID_APP_URL`,
+where the apk is, comes as `android`: the help then has the steps for it.
 
 **Its addresses and flags.** Besides `/ws`: `GET /api/health` answers `ok`
 (the health check of the unit and of compose, which run `waaier
 -healthcheck`); `GET /api/config` says what the app may use: `photos`,
 `mapillary` (the token, when photos are on), `google`, `stun`, `ios`,
-`version` (the build's, on the home screen: an app open out of a ride and a room loads again
+`android`, `app`, `version` (the build's, on the home screen: an app open out of a ride and a room loads again
 when it changes, on coming back on the screen and every ten minutes),
 `riders`, `watchers`, `open`, `games`, `tiles` and `worlds`;
 `GET /api/open`, the open rides; `POST /api/solo`, a ride alone for the

@@ -101,8 +101,9 @@ type config struct {
 	TurnURL, TurnSecret string         // TURN_URL, TURN_SECRET: coturn's static-auth-secret
 	Stun                []string       // STUN_URLS, see stuns
 	Proxies             []netip.Prefix // TRUSTED_PROXIES, see proxies
-	Origins             []string       // ORIGINS: other sites that may connect, comma-separated
+	Origins             []string       // ORIGINS: other sites whose pages may ask, comma-separated (apps.go)
 	IOSApp              string         // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
+	AndroidApp          string         // ANDROID_APP_URL: where the Android app is offered, its apk or a page about it
 	Riders              int            // MAX_RIDERS: riders to a room, see riders
 	Clubs               []clubConf     // CLUBS: club rooms there from the start, see clubs
 	NoOpen              bool           // OPEN_RIDES=off: no group is on the list of open rides
@@ -128,7 +129,7 @@ func fromEnv() config {
 		Photos:    !off(os.Getenv("STREET_PHOTOS")),
 		Mapillary: os.Getenv("MAPILLARY_TOKEN"), Google: os.Getenv("GOOGLE_MAPS_KEY"),
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
-		IOSApp: address(os.Getenv("IOS_APP_URL")),
+		IOSApp: address(os.Getenv("IOS_APP_URL")), AndroidApp: address(os.Getenv("ANDROID_APP_URL")),
 		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")),
 		NoOpen:  off(os.Getenv("OPEN_RIDES")),
 		TileURL: tileSource(os.Getenv("TILES"), os.Getenv("TILE_URL")), TileDir: tileDir(os.Getenv("TILE_DIR")), TileMB: tileSize(os.Getenv("TILE_CACHE_MB")),
@@ -140,7 +141,11 @@ func fromEnv() config {
 		c.TileCredit = "CyclOSM"
 	}
 	if o := os.Getenv("ORIGINS"); o != "" {
-		c.Origins = strings.Split(o, ",")
+		for _, o := range strings.Split(o, ",") {
+			if o = strings.TrimSpace(o); o != "" {
+				c.Origins = append(c.Origins, o)
+			}
+		}
 	}
 	stun, set := os.LookupEnv("STUN_URLS")
 	c.Stun = stuns(stun, set, c.TurnURL)
@@ -293,7 +298,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 			mapillary = h.cfg.Mapillary
 		}
 		writeJSON(w, map[string]any{"photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
-			"stun": h.cfg.Stun, "ios": h.cfg.IOSApp, "version": version,
+			"stun": h.cfg.Stun, "ios": h.cfg.IOSApp, "android": h.cfg.AndroidApp, "app": oldestApp, "version": version,
 			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil,
 			"tiles": tl.about(), "worlds": ws != nil})
 	})
@@ -342,5 +347,5 @@ func routes(h *hub, web fs.FS) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
-	return gzipped(mux)
+	return cors(h.cfg, gzipped(mux))
 }
