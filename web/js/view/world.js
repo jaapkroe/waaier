@@ -313,11 +313,12 @@ export class World {
       if (snow) shades(far, C('#d3e0ea'), q => (snow[q] ? low[q] : null));
       shades(low || far, C(look.off, '', 0.95), (q, r, list) => Math.min(list[r], list[q] * 0.4));
     }
-    const grad = ctx.createLinearGradient(0, horizon, 0, horizon + F * 0.35), near = C(look.near, 'land');
+    // The hills round us have the snow that lies where we are.
+    const grad = ctx.createLinearGradient(0, horizon, 0, horizon + F * 0.35), white = this.snowAt(ground), near = C(look.near, 'land', 1, white * 0.9);
     grad.addColorStop(0, near);
-    grad.addColorStop(1, C(look.down, 'land'));
+    grad.addColorStop(1, C(look.down, 'land', 1, white * 0.9));
     ridge(round.near, grad, land.region.hill ? 0 : F * 0.013);
-    if (land.region.hill) shades(round.near, C(look.near, 'land', 0.95), (q, r, list) => Math.min(list[r], list[q] * 0.35));
+    if (land.region.hill) shades(round.near, C(look.near, 'land', 0.95, white * 0.8), (q, r, list) => Math.min(list[r], list[q] * 0.35));
     // The sea, a lake or a wide river: from shore to shore, a point where it ends.
     for (let i = 0, run = []; round.sea && i <= 33; i++) {
       const at = k => (((from + k) % ROUND) + ROUND) % ROUND, mid = k => (round.sea[at(k)] + round.coast[at(k)]) / 2;
