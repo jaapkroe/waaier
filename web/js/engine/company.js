@@ -7,7 +7,7 @@
 import { BIKE_KG, BIKE_LEN, CRR, HOLD, drag, powerAt, shelter } from './physics.js';
 import { Ride } from './ride.js';
 
-export const MOOD = 0.06;
+export const MOOD = 0.025;
 
 // Who may come along: first names of known riders, each with a letter of
 // its own, since the strip shows only that letter; and how each looks, as
@@ -42,10 +42,11 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 const REACH = 30;    // m: a bot looks at the nearest rider ahead this far, ...
 const LOSE = 2;      // ... or past one that lets this much open to the one ahead of it
-const MARGIN = 0.05; // it comes past one that rides, in the wind, this much under its aim
+const MARGIN = 0.06; // it comes past one that rides, in the wind, this much under its aim: more than two moods differ
 const DIG = 1.2;     // it closes a gap to a wheel it can hold on up to this much of its aim
-const W0 = 0.6;      // /s: how fast it settles on a wheel
+const W0 = 0.4;      // /s: how fast it settles on a wheel
 const EASE = 0.8;    // ... easing to no less than this much of what the wheel needs
+const RAMP = 0.4;   // of FTP a second: its legs push no sooner harder or softer than this
 // "Like you" counts the seconds I ride with this much of the wind or more.
 export const LIKE_CF = 0.9;
 
@@ -73,7 +74,7 @@ export function likeYou({ avg, secs }, effort, cf) {
 }
 
 // How many may come along at most.
-export const MOST = 8;
+export const MOST = 9;
 // A fixed level to choose from, in W/kg of my weight; 0 rides at mine.
 export const PACE = { lo: 1.5, hi: 5 };
 
@@ -86,7 +87,7 @@ export class Company {
     this.wkg = wkg;
     this.bots = names.map((name, i) => ({
       id: 'bot' + i, name, ride: new Ride({ ftp, kg, even, d: 10 + i * 2.3 }),
-      mood: 0, aim: 0, moodAt: i * 7, spin: 0, cadence: 88, going: null,
+      mood: 0, aim: 0, moodAt: i * 7, spin: 0, cadence: 88, going: null, watts: 0,
     }));
   }
 
@@ -119,7 +120,9 @@ export class Company {
       const others = [me, ...seen.filter(o => o.id !== b.id)];
       const here = road(b.ride.d);
       const r = b.ride;
-      b.ride.step(dt, { power: r.real(this.#watts(b, r.watts(r.ftp * mine), others, here)), ...here, others });
+      const push = r.real(this.#watts(b, r.watts(r.ftp * mine), others, here));
+      b.watts = clamp(push, b.watts - RAMP * r.ftp * dt, b.watts + RAMP * r.ftp * dt);
+      b.ride.step(dt, { power: b.watts, ...here, others });
     }
   }
 

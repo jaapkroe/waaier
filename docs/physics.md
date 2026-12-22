@@ -172,7 +172,7 @@ alone; twelve at the same watts ride in one bunch, four wide.
 
 ## The company
 
-When you ride alone: up to eight, picked at random from twelve known riders,
+When you ride alone: up to nine, picked at random from twelve known riders,
 each with a first letter of its own and none with yours. They have your FTP
 and your weight and ride as you do (on the FTP % level or not), each on the
 slope where it is.
@@ -189,7 +189,7 @@ Each rides its own **aim**:
   weight, or its watts (in a workout it rides the step), in watts whatever
   your FTP: 5 W/kg is 375 W at 75 kg, also when your FTP is 150 W.
 
-Each has a mood of its own, up to 6% either way, that changes every 25 to
+Each has a mood of its own, up to 2.5% either way, that changes every 25 to
 60 s. Like you, or in a workout, a bot more than 15 m ahead of you rides 2%
 of FTP easier for each metre more, and without keep together one more than
 20 m behind you 0.5% harder for each metre more, at most 15% (20% to 250% of
@@ -198,15 +198,15 @@ FTP in all); at a fixed level they do neither. Their legs turn at
 
 They ride as a rider does (ours). Each looks at the nearest rider ahead
 within 30 m, or past one that lets more than 2 m open to the next. When that
-one's effort in the wind (its watts and what its shelter saves it) is 5% or
-more below the bot's aim, the bot comes past on its aim, and keeps going
-while it stays below. Otherwise it rides to half a metre behind that one, on
+one's effort in the wind (its watts and what its shelter saves it) is 6% or
+more below the bot's aim, more than two moods differ, the bot comes past on
+its aim, and keeps going while it stays below. Otherwise it rides to half a metre behind that one, on
 what it takes: up to 20% over its aim to close a gap to a wheel it can hold,
 else up to its aim; and when it comes up too fast, down to 80% of what
 holding that wheel takes, no less: as a rider eases off in a wheel rather
 than stop pedalling, and coming closer, partly beside it, the wind does the
-rest. So ride 10% easier in
-front and the next one comes past in some 13 s; ride harder and they sit on
+rest. Its watts change by at most 40% of FTP a second. So ride 10% easier in
+front and the next one comes past in some 15 s; ride harder and they sit on
 your wheel while their aim holds it.
 
 By their effort a rider rides relaxed, racing or sprinting out of the

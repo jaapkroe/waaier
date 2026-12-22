@@ -387,8 +387,8 @@ test('the company: a letter each, at random, none with mine', () => {
 
 // As many as may come along, like me, ride with me as I ride on at the
 // front: from the start ahead of me, after two minutes in a line behind,
-// at most beside me (2 m ahead), the last of eight within 20 m.
-test('eight like me ride with me: in a line behind me, the last within 20 m', () => {
+// at most beside me (2 m ahead), the last of nine within 20 m.
+test('nine like me ride with me: in a line behind me, the last within 20 m', () => {
   for (const seed of [7, 8, 9]) {
     const back = [];
     withCompany(MOST, { watts: () => 200, secs: 900, seed, each: (t, { me, company }) => { if (t > 120) back.push(...company.seen().map(o => me.d - o.d)); } });
@@ -1216,4 +1216,29 @@ test('training plans: the next one, and on after riding it', () => {
   assert.ok(next(at).done);
   assert.equal(ridden(at, easy, W.length(easy)), at, 'done is done');
   assert.deepEqual(ridden({ id: 'base', n: 0 }, ramp, t, ''), { id: 'base', n: 1 }, 'Basis begins with the test');
+});
+
+test('nine like me pass each other for a reason only, and their watts change without steps', () => {
+  // Ten minutes at 200 W on the flat, once a line has formed: all the times
+  // one goes from a bike's length behind another to one ahead of it.
+  let passes = 0, step = 0;
+  for (const seed of [7, 8]) {
+    const side = new Map(), was = new Map();
+    withCompany(9, { watts: () => 200, secs: 600, seed, each: (t, { company }) => {
+      if (t < 120) return;
+      const all = company.seen();
+      for (const a of all) {
+        if (was.has(a.id)) step = Math.max(step, Math.abs(a.power - was.get(a.id)));
+        was.set(a.id, a.power);
+        for (const b of all) {
+          const x = a.d - b.d, k = a.id + b.id;
+          if (Math.abs(x) < BIKE_LEN) continue;
+          if (x > 0 && side.get(k) < 0) passes++;
+          side.set(k, x);
+        }
+      }
+    } });
+  }
+  assert.ok(passes / 16 < 4, `${(passes / 16).toFixed(1)} a minute`);
+  assert.ok(step < 0.3 * 265, `${step.toFixed(0)} W in a second`);
 });
