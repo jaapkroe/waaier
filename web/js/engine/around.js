@@ -348,7 +348,7 @@ export class Land {
   #grow(o, l, at, x, y) {
     const { i, j } = o, off = this.off(x, y), r = q => chance(i, j, q), T = this.region.trees, high = T.high && o.z[0] > T.high[0];
     if (o.stands.some(s => s.what === 'house' && s.r > 9)) return;
-    const bare = o.z[0] > this.treeline;
+    const bare = l !== 'b' && o.z[0] > this.treeline;
     const n = { b: off < 70 ? 4 : 2, o: 4, t: r(1) < 0.35 ? 1 : 0, k: r(1) < 0.45 ? 1 : 0, u: 2, h: r(1) < 0.45 ? 1 : 0, r: r(1) < 0.3 ? 1 : 0, q: 2, s: r(1) < 0.3 ? 1 : 0,
       m: r(1) < 0.07 ? 1 : 0, g: r(1) < 0.09 ? 1 : 0, a: r(1) < 0.03 ? 1 : 0 }[l] || 0;
     const of = (high && T.high[1]) || (l === 'b' && T.forest) || ('mga'.includes(l) && T.open) || (l === 'o' && T.orchard) || (l === 'h' && T.heath) || (l === 'q' && T.wet)
@@ -378,11 +378,15 @@ export class Land {
 }
 const ROOM = 50; // m: a cell of byRoad
 
+// Above it no trees grow, but where the map has a wood: some 2100 m in the Alps.
+const treeline = r => 3600 - 1500 * Math.min(1.8, (r.lat[0] / 46) ** 2);
+
 // The land the map gives round a route (around()'s).
 class Mapped extends Land {
   constructor(route, a) {
     super(route);
-    Object.assign(this, { region: region(a.style), rules: country(a.land), style: a.style, by: a.by, owns: a.own, treeline: Infinity, x: a.x, y: a.y, w: a.w });
+    Object.assign(this, { region: region(a.style), rules: country(a.land), style: a.style, by: a.by, owns: a.own, country: a.land, treeline: treeline(route), x: a.x, y: a.y,
+      w: a.w });
     this.K = new Uint8Array(a.w * a.cls.length);
     a.cls.forEach((s, q) => { [...letters(s)].forEach((c, i) => { this.K[q * a.w + i] = CODES.indexOf(c) + 1; }); });
     // The heights, only at the corners of squares there are.
@@ -424,7 +428,7 @@ class Mapped extends Land {
     this.towers = a.towers.map(([kind, x, y, high]) => ({ kind, x, y, high }));
     for (const [d, name] of a.signs) {
       const p = this.place(d), e = (this.own(d).half + 1.6) * (this.rules.left ? -1 : 1);
-      to(this.S, p.x + Math.cos(p.dir) * e, p.y - Math.sin(p.dir) * e, { what: 'sign', x: p.x + Math.cos(p.dir) * e, y: p.y - Math.sin(p.dir) * e, dir: p.dir, name });
+      to(this.S, p.x + Math.cos(p.dir) * e, p.y - Math.sin(p.dir) * e, { what: 'sign', x: p.x + Math.cos(p.dir) * e, y: p.y - Math.sin(p.dir) * e, z: p.z, dir: p.dir, name });
     }
     this.lanes = ['nl', 'coast', 'marl'].includes(a.style);
     const open2 = (list, unit) => list.map(([far, high]) => ({ far: [...far].map(c => c.charCodeAt(0) - 97), high: sum(numbers(high)).map(v => v * unit) }));
@@ -470,14 +474,15 @@ const NONE = [];
 class Made extends Land {
   constructor(route) {
     super(route);
-    const lat = Math.abs(route.lat[0]), top = Math.max(...route.ele);
+    const lat = Math.abs(route.lat[0]), top = route.ele.reduce((a, b) => Math.max(a, b));
     this.hills = route.flat ? 0 : Math.min(1, Math.max(0, ((route.gain / route.total) * 1000 - 3) / 12));
-    this.treeline = 3600 - 1500 * Math.min(1.8, (lat / 46) ** 2);
+    this.treeline = treeline(route);
     this.rule(top > MOUNTAIN && this.hills > 0.3 ? 'alps' : lat < 24 ? 'andes' : lat < 44 ? 'med' : 'nl');
   }
 
   rule(style) {
-    Object.assign(this, { region: region(style), rules: country(style === 'alps' ? 'FR' : 'NL'), style, by: '', owns: [[0, style === 'nl' ? 'p' : 'r']], towers: [],
+    Object.assign(this, { region: region(style), rules: country(style === 'alps' ? 'FR' : 'NL'), country: 'NL', style, by: '', owns: [[0, style === 'nl' ? 'p' : 'r']],
+      towers: [],
       tracks: [], lanes: false, Zs: new Map() });
     this.ditch = this.hills < 0.15 && style === 'nl';
   }

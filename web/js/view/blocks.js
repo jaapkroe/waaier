@@ -277,12 +277,13 @@ export function house(pen, o, far, foot) {
     poly([a[0], a[1], up, b[0], b[1], up, cx, cy, tip], top(S?.roof || '#4f5560', false, n & 1 ? 0.88 : 1)); }
 }
 
-// A coach of the train: `front` with its lights.
-export function coach(pen, x, y, dir, z, front) {
-  const turn = Math.PI / 2 - dir;
-  box(pen, x, y, 17, 2.8, turn, z + 0.9, z + 3.9, n => pen.C('#f4c430', n & 1 ? 0.92 : 1), pen.C('#d8dcde'), (n, a, b) => {
-    patch(pen, a, b, 0, 1, z + 0.6, z + 1.5, pen.C('#24457c'));
-    if (n & 1) patch(pen, a, b, 0.15, 0.85, z + 2.3, z + 3.4, pen.C(front ? '#2b3b44' : '#24457c'));
+// A coach of the train, in its country's colours: `front` with its windscreen.
+const TRAINS = { NL: ['#f4c430', '#24457c'], CH: ['#c62f2f', '#8d2226'], DE: ['#d8322c', '#a3241f'], AT: ['#d8322c', '#a3241f'], '': ['#dfe3e6', '#3a5f8a'] };
+export function coach(pen, x, y, dir, z, front, land) {
+  const turn = Math.PI / 2 - dir, [body, band] = TRAINS[land] || TRAINS[''];
+  box(pen, x, y, 17, 2.8, turn, z + 0.9, z + 3.9, n => pen.C(body, n & 1 ? 0.92 : 1), pen.C('#d8dcde'), (n, a, b) => {
+    patch(pen, a, b, 0, 1, z + 0.6, z + 1.5, pen.C(band));
+    if (n & 1) patch(pen, a, b, 0.15, 0.85, z + 2.3, z + 3.4, pen.C(front ? '#2b3b44' : band));
     else for (let i = 0; i < 6; i++) patch(pen, a, b, (i + 0.2) / 6, (i + 0.8) / 6, z + 2.2, z + 3.2, pen.C('#2b3b44'));
   });
 }

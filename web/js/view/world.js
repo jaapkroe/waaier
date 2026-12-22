@@ -432,7 +432,7 @@ export class World {
     pen.far = this.#haze(o.f);
     pen.snow = this.snowAt(o.z);
     if (o.what === 'house') { if (o.f > 2 + o.r * 0.6) house(pen, o, o.f, (px, py) => land.ele(px, py)); return; }
-    if (o.what === 'coach') { coach(pen, o.x, o.y, o.dir, o.z, o.front); return; }
+    if (o.what === 'coach') { coach(pen, o.x, o.y, o.dir, o.z, o.front, land.country); return; }
     if (o.what === 'vines') {
       const c = pen.leaf('#7f9f56'), t = pen.leaf('#95b268');
       this.#poly([o.x0, o.y0, o.z0, o.x1, o.y1, o.z1, o.x1, o.y1, o.z1 + 1.2, o.x0, o.y0, o.z0 + 1.2], c);
