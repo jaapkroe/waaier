@@ -652,7 +652,8 @@ and roads beside it, water with dams and piers, rails with a train now and
 then, and the hills or the skyline all round. `web/js/view/world.js` paints
 it on a 2D canvas, with `web/js/view/blocks.js` for what stands on the land,
 along the line of the 3D world, with its camera and lens (`line`, `camera`,
-`lens` in `scenery.js`).
+`lens` in `scenery.js`). Its colours are its own, by region
+(`web/js/view/flat.js`), not the photos' of the 3D world.
 
 It loads no world. What it needs is in `roads/<id>.json`, some 5 to 25 kB
 gzipped: `around`, which `routes/around.mjs` makes of the route's world when

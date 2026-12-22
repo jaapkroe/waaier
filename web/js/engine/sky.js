@@ -56,11 +56,12 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 // (tint, times the colours), how high the sun stands (degrees; by day as at
 // noon, below) and where (degrees from the north, where the noon sun stands to
 // the south); in the 3D world how strong the sun is (sun) and its colour
-// (light), and the same of the sky (sky, shade), a part of noon's.
+// (light), and the same of the sky (sky, shade), a part of noon's. drawn: the
+// drawn road's own top, low and haze, where they are not these.
 const TIME = {
   morning: { top: '#9cc4e6', low: '#f2e2cc', haze: '#e8e0d4', tint: [1.02, 0.99, 0.93], high: 14, from: 110,
     sun: 0.6, light: [1.1, 0.98, 0.8], sky: 0.62, shade: [0.9, 1, 1.16] },
-  day: { top: '#4f8fd0', low: '#bcd9ee', haze: '#d3e2ec', tint: [1, 1, 1], high: null, from: 212.5,
+  day: { drawn: ['#8fc4e8', '#dcecf4', '#dfe9ee'], top: '#4f8fd0', low: '#bcd9ee', haze: '#d3e2ec', tint: [1, 1, 1], high: null, from: 212.5,
     sun: 1, light: [1.01, 1, 0.97], sky: 1, shade: [0.92, 1, 1.13] },
   evening: { top: '#7d9fcf', low: '#f7cf9f', haze: '#efd6bb', tint: [1.06, 0.95, 0.82], high: 11, from: 252,
     sun: 0.55, light: [1.25, 0.96, 0.66], sky: 0.55, shade: [0.95, 0.99, 1.14] },
@@ -163,16 +164,14 @@ export function lightOf(sky) {
   const from = ((over > sky.lat ? 180 - t.from : t.from) * Math.PI) / 180;
   const sun = [Math.sin(from) * Math.cos(high), Math.cos(from) * Math.cos(high), Math.sin(high)];
   const g = w.sky ? w.sky.map(hex) : null;
-  const top = g ? mix(hex(t.top), g[0], w.grey) : hex(t.top);
-  const low = g ? mix(hex(t.low), g[1], w.grey) : hex(t.low);
-  const haze = g ? mix(hex(t.haze), g[2], w.grey) : hex(t.haze);
+  const under = list => list.map((c, i) => (g ? mix(hex(c), g[i], w.grey) : hex(c))), [top, low, haze] = under([t.top, t.low, t.haze]);
   const tint = mix(t.tint, [1, 1, 1], w.grey * 0.7);
   // The sun's light as it comes through the air, and the sky's: a clear one's blue, and a grey one's, that of all of both.
   const strong = SUN * t.sun, up = Math.sin(high), all = strong * up + SKY * t.sky;
   const direct = t.light.map(v => v * strong * w.sun), above = mix(t.shade, [1, 1, 1], w.grey).map(v => v * (SKY * t.sky * (1 - w.grey) + all * w.open * 1.6 * w.grey));
   const flat = direct.map((v, i) => v * up + above[i]), eye = luma(flat) ** -EYE, light = c => c.map(v => v * eye);
   return {
-    top, low, haze, air: mix(AIR, [1, 1, 1], w.grey), sun, shine: w.sun,
+    top, low, haze, drawn: under(t.drawn || [t.top, t.low, t.haze]), air: mix(AIR, [1, 1, 1], w.grey), sun, shine: w.sun,
     sunlight: light(direct), skylight: light(above), groundlight: light(flat.map((v, i) => v * BACK * LAND[i])),
     tint, far: w.far, sat: w.sat, dim: w.dim,
     rain: sky.weather === 'rain' ? 1 : 0, wet: sky.weather === 'rain' ? 1 : 0, fog: sky.weather === 'fog' ? 1 : 0,

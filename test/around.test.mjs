@@ -5,7 +5,7 @@ import { around } from '../routes/around.mjs';
 import { CELL, LAND, open } from '../web/js/engine/around.js';
 import { KINDS, herds } from '../web/js/engine/herds.js';
 import { lines } from '../web/js/engine/lines.js';
-import { REGIONS } from '../web/js/engine/looks.js';
+import { LANDS, REGIONS } from '../web/js/engine/looks.js';
 import { build, unpack } from '../web/js/engine/route.js';
 import { Grid } from '../web/js/engine/scenery.js';
 import { ROADS } from './roads.mjs';
@@ -158,7 +158,7 @@ test('the road under the riders is always seen, on every route, in a few thousan
       assert.ok(fills.length < 2600, `${p.id} at ${d} m: ${fills.length} shapes`);
       // Half a metre to the left of my wheel, on the road.
       const [{ x, y, k: m }] = canvas.riders, last = fills.findLast(([, q]) => q.length && inside(q, x - 0.6 * m, y - 1));
-      const roads = ['path', 'road', 'cobble', 'cobble dark', 'gravel', 'gravel dark', 'white', 'line mid', 'line edge'].map(what => w.p.C(w.paint[what], '', w.p.wet));
+      const roads = ['path', 'road', 'cobble', 'cobble dark', 'gravel', 'gravel dark', 'white', 'line mid', 'line edge'].map(what => w.p.C(w.look.paint[what], '', w.p.wet));
       assert.ok(last && roads.includes(last[0]), `${p.id} at ${d} m: ${last?.[0]} where the road is`);
     }
   }
@@ -171,6 +171,19 @@ test('the start and the finish lie across the open road', async () => {
   const at = (d, across) => { const { fills, canvas } = painter(); Object.assign(new World(canvas), { patience: Infinity }).draw({ route: null, lines: across, d, dt: 0, riders: [{ id: 1, d, color: '#123456' }] }); return fills.length; };
   for (const d of [0, 4900, 4995]) assert.ok(at(d, lines(null, 5000)) > at(d, []), `a line in sight at ${d} m`);
   assert.equal(at(2000, lines(null, 5000)), at(2000, []));
+});
+
+// The drawn road's colours are its own (view/flat.js), so a new region needs them there too.
+test('each region has its flat colours', async () => {
+  const flat = await import('../web/js/view/flat.js');
+  assert.deepEqual(Object.keys(flat.REGIONS).sort(), Object.keys(REGIONS).sort());
+  for (const k of Object.keys(REGIONS)) {
+    const c = flat.colours(k, LANDS.NL, REGIONS[k].hill), all = [...Object.values(c.ground).flat(), ...Object.values(c.crowns).flat(), ...c.walls, ...c.roofs, c.near, c.down, c.off];
+    assert.ok(all.every(v => /^#[0-9a-f]{6}$/.test(v)), `${k}: ${all.find(v => !/^#[0-9a-f]{6}$/.test(v))}`);
+  }
+  for (const [k, rules] of Object.entries(LANDS)) for (const [what, v] of Object.entries(flat.colours('nl', rules, false).paint)) {
+    assert.ok(/^#[0-9a-f]{6}$/.test(v) || (['post', 'band'].includes(what) && !rules.posts), `${k} ${what}: ${v}`);
+  }
 });
 
 test('a lap on, the picture is the same', async () => {

@@ -48,7 +48,8 @@ A new route needs:
 - in `web/js/view/world3d.js`, its id among the routes that have a world (`WORLDS`);
 - in `web/js/engine/looks.js`, its region in `REGIONS` and its country in
   `LANDS`, if they are not there yet: how its houses, trees and ground look,
-  and how its country marks its roads and on which side one keeps.
+  and how its country marks its roads and on which side one keeps;
+  and the region's flat colours for the drawn road in `web/js/view/flat.js`.
 
 A world is made for the route as `roads/<id>.json` has it, point by point: when a
 route changes, bake its world again.

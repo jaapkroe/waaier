@@ -6,7 +6,7 @@
 // pen, what they are drawn with, in the light and the haze where each stands:
 //   ctx; C(hex), a colour; leaf(hex), of leaves, by the season; top(hex), of
 //   what snow lies on; poly(p, colour), a flat shape of points [x, y, z, ...]
-//   on the land; crowns, the region's leaves, by kind; bare(kind), whether
+//   on the land; look, the region's colours (flat.js); bare(kind), whether
 //   it stands bare in this season; eye, where the camera is.
 
 const TAU = 2 * Math.PI;
@@ -29,9 +29,6 @@ const rect = (ctx, colour, x, y, w, h) => { ctx.fillStyle = colour; ctx.fillRect
 
 // ---------- trees ----------
 
-// The leaves of each kind: in the shade, and in the light.
-export const CROWNS = { broad: ['#5f9a5c', '#74ad68'], poplar: ['#6fae6b', '#83bd78'], pine: ['#4f8f6b', '#5f9f78'], fir: ['#47856a', '#579577'],
-  birch: ['#86b86a', '#9ccb7e'], willow: ['#8bb270', '#a1c585'], fruit: ['#6da85a', '#84bb6e'], bush: ['#7fa05f', '#92b271'] };
 const TRUNK = '#7d6a52';
 
 // s: px tall; seed: 0..1, its own.
@@ -53,7 +50,7 @@ export function tree(pen, kind, x, y, s, seed) {
     if (!pen.bare('fruit')) for (const [a, h] of [[-0.9, 0.5], [0, 0.8], [0.8, 0.45]]) rect(ctx, C(c), x + a * s, y - h * s, s * 0.3, s * 0.3);
     return;
   }
-  const [dark, lit] = (pen.crowns[kind] || pen.crowns.broad).map(pen.leaf);
+  const [dark, lit] = (pen.look.crowns[kind] || pen.look.crowns.broad).map(pen.leaf);
   // Far off a tree is a block or two.
   if (s < 13) {
     if (kind === 'pine' || kind === 'fir') return shape(ctx, dark, x - s * 0.24, y - s * 0.08, x, y - s, x + s * 0.24, y - s * 0.08);
@@ -245,10 +242,10 @@ const patch = (pen, a, b, u0, u1, z0, z1, colour) => {
 
 // A house (engine/around.js's), far m off, on ground foot(x, y) m high.
 export function house(pen, o, far, foot) {
-  const { C, top, poly, region: R } = pen, { x, y, z, l, w, turn, high, kind } = o, q = Math.floor(Math.abs(x * 3 + y * 7)) % 97;
+  const { C, top, poly, region: R, look: { walls, roofs } } = pen, { x, y, z, l, w, turn, high, kind } = o, q = Math.floor(Math.abs(x * 3 + y * 7)) % 97;
   const church = kind === 'church', farm = kind === 'farm', S = church && R.church;
-  const wall = S ? (S.wall === 'brick' ? '#a8644e' : S.wall) : farm && R.brickFarms ? '#a95b45' : R.walls[q % R.walls.length];
-  const roof = S ? S.roof : R.roofs[(q >> 2) % R.roofs.length], flat = kind === 'block' || (!church && !farm && R.shapes[q % R.shapes.length] === 'flat');
+  const wall = S ? (S.wall === 'brick' ? '#a8644e' : S.wall) : farm && R.brickFarms ? '#a95b45' : walls[q % walls.length];
+  const roof = S ? S.roof : roofs[(q >> 2) % roofs.length], flat = kind === 'block' || (!church && !farm && R.shapes[q % R.shapes.length] === 'flat');
   const ux = Math.cos(turn), uy = Math.sin(turn), L = l / 2, W = w / 2;
   const z1 = z + (flat ? high : church ? high * 0.7 : Math.max(2.4, high * 0.6)), z2 = z1 + (flat ? 0 : Math.min(high * 0.7, W * 1.15));
   const at = (u, v) => [x + ux * u - uy * v, y + uy * u + ux * v], base = [[-L, -W], [L, -W], [L, W], [-L, W]].map(([u, v]) => Math.min(z, foot(...at(u, v))) - 0.05);

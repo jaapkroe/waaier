@@ -12,7 +12,8 @@ import { passes, pattern } from '../engine/lines.js';
 import { place } from '../engine/route.js';
 import { BACK, EX, Pace, camera, half, lens, room } from '../engine/scenery.js';
 import { lightOf, seasonal, shade, tone } from '../engine/sky.js';
-import { CROWNS, animal, bird, coach, house, mill, post, shape, sign, tower, tractor, tree } from './blocks.js';
+import { animal, bird, coach, house, mill, post, shape, sign, tower, tractor, tree } from './blocks.js';
+import { CROPS, colours } from './flat.js';
 
 const SIGHT = 340; // m: so far the squares of the land are drawn; beyond it only the skyline
 const NEAR = 1;    // m: nothing nearer is drawn
@@ -23,10 +24,9 @@ const TO = { tree: 270, house: SIGHT, animal: 230, tractor: 230, coach: SIGHT, v
 const clock = () => globalThis.performance?.now() || 0;
 const frac = v => v - Math.floor(v);
 const hash = n => frac(Math.sin(n * 127.1) * 43758.5453);
-const rgbOf = s => (s[0] === '#' ? [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)) : s.match(/\d+/g).map(Number));
+const rgbOf = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
 const css = c => `rgb(${c.map(v => Math.round(v)).join()})`;
 const toward = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const mix = (a, b, t) => `#${toward(rgbOf(a), rgbOf(b), t).map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 
 // What a season makes of summer's colours: of the land's, and of the
 // leaves'. In winter the broad trees are bare (blocks.js).
@@ -42,7 +42,8 @@ const SNOW = [238, 242, 245];
 // or 'leaf', what the season changes; dark: 1, or how light its shade is;
 // snow, haze: 0..1, how white, and how far gone into the haze.
 export function palette(sky) {
-  const L = lightOf(sky), swap = (seasonal(sky.lat) > 0.5 && SEASON[sky.season]) || {}, made = new Map(), haze = L.haze.map(v => v * 255);
+  const L = lightOf(sky), swap = (seasonal(sky.lat) > 0.5 && SEASON[sky.season]) || {}, made = new Map();
+  const [top, low, haze] = L.drawn.map(c => c.map(v => v * 255));
   const C = (hex, of = '', dark = 1, snow = 0, far = 0) => {
     let all = made.get(hex + of);
     if (!all) made.set(hex + of, all = new Map());
@@ -56,20 +57,12 @@ export function palette(sky) {
     }
     return c;
   };
-  const [top, low] = [L.top, L.low].map(c => css(c.map(v => v * 255)));
-  return { C, L, top, low, season: seasonal(sky.lat) > 0.5 ? sky.season : 'summer', wet: L.wet ? 0.7 : 1, light: n => shade(L, n).reduce((sum, v) => sum + v, 0) };
+  const light = n => shade(L, n).reduce((sum, v) => sum + v, 0);
+  return { C, L, top: css(top), low: css(low), season: seasonal(sky.lat) > 0.5 ? sky.season : 'summer', wet: L.wet ? 0.7 : 1, light };
 }
 const SUMMER = palette({ season: 'summer', time: 'day', weather: 'clear', lat: 52 });
 
-// The land's colours, two of each class by turns; a field of corn is one of
-// CROPS. A region's own (looks.js's ground) go before them.
-const GROUND = {
-  grass: ['#b4d692', '#aed28c'], meadow: ['#aed48b', '#a8cf85'], farm: ['#d8cf8e', '#cfc784'], forest: ['#8db878', '#87b273'], heath: ['#b9a3a6', '#ad979f'],
-  sand: ['#e6d9b4', '#dfd1a9'], rock: ['#c3beb4', '#bcb7ad'], town: ['#c3d6a4', '#bcd09c'], water: ['#8fc3de', '#89bfdc'], snow: ['#f2f5f7', '#e9eef1'],
-  wet: ['#a5c98f', '#9dc288'], orchard: ['#b0d18b', '#a6c982'], paved: ['#cfccc4', '#c7c4bc'], park: ['#a9d98a', '#a3d484'], scrub: ['#a3b47e', '#9aac76'],
-  vineyard: ['#cdd29a', '#c4ca90'],
-};
-const CROPS = [['#dccf86', '#d3c67c'], ['#dccf86', '#d3c67c'], ['#c2cf82', '#bac878'], ['#cdb68e', '#c4ad85'], ['#a4c878', '#9cc170']];
+// What the rain makes darker, and which land the seasons change.
 const SURFACE = new Set(['path', 'road', 'cobble', 'gravel']);
 const GROWN = new Set(['grass', 'meadow', 'farm', 'forest', 'town', 'wet', 'orchard', 'park', 'scrub', 'vineyard', 'heath']);
 
@@ -119,23 +112,11 @@ export class World {
     this.#colours();
   }
 
-  // The region's colours: the road's and the land's by name, and its leaves.
+  // The region's colours (flat.js) in the light of the sky, and what the
+  // blocks are drawn with (blocks.js's pen).
   #colours() {
-    const { region: S, rules, style } = this.land, light = (c, t = 0.16) => mix(c, '#ffffff', t);
-    // The Low Countries' cycle paths are red, as the home page's.
-    const red = ['nl', 'coast', 'marl', 'flemish', 'mosel', 'meuse'].includes(style);
-    this.paint = {
-      path: red ? '#c65d49' : light(S.path), road: light(S.road), cobble: light(S.cobble), 'cobble dark': S.cobble, gravel: light(S.gravel), 'gravel dark': S.gravel,
-      white: '#ffffff', 'line edge': rules.edge || '#ffffff', 'line mid': rules.mid.c, verge: '#d9dfcf', deck: '#cfccc4', beam: '#a9a7a0', pier: '#9a978f', 'deck rail': '#eef1f2',
-      rail: rules.rail === 'wall' ? '#c9c3b6' : rules.rail, fence: '#937c5f', post: rules.posts?.[0], band: rules.posts?.[1],
-      stream: '#9fd0e6', ballast: '#b3aca1', steel: '#6b6661', r: '#a9abb0', t: light(S.gravel, 0.25), p: red ? '#d08a78' : '#b4b6ba',
-    };
-    this.ground = Object.fromEntries(Object.entries(GROUND).map(([k, c]) => {
-      const own = S.ground[k];
-      return [k, !own ? c : k === 'forest' ? c.map((v, i) => mix(v, own[i], 0.5)) : [own[0], mix(own[0], own[1], 0.4)]];
-    }));
-    const crowns = Object.fromEntries(Object.entries(CROWNS).map(([k, c]) => [k, S.leaf[k] ? [mix(c[0], S.leaf[k][0], 0.6), mix(c[1], S.leaf[k][0], 0.42)] : c]));
-    const { season, C, L } = this.p, pen = this.pen = { ctx: this.ctx, region: S, crowns, eye: null, far: 0, snow: 0, narrow: S.dry, spring: season === 'spring' };
+    const { region: S, rules, style } = this.land, { season, C, L } = this.p, look = this.look = colours(style, rules, S.hill);
+    const pen = this.pen = { ctx: this.ctx, region: S, look, eye: null, far: 0, snow: 0, narrow: S.dry, spring: season === 'spring' };
     pen.C = (hex, dark = 1) => C(hex, '', dark, 0, pen.far);
     pen.leaf = hex => C(hex, 'leaf', 1, pen.snow * 0.25, pen.far);
     // What snow lies on; given: its colour is there as pen.leaf gave it, but for the snow.
@@ -143,8 +124,6 @@ export class World {
     pen.bare = kind => season === 'winter' && !S.leaf[kind] && !['pine', 'fir'].includes(kind);
     pen.poly = (p, colour) => this.#poly(p, colour);
     this.snowAt = z => Math.min(1, Math.max(0, (z - L.snow) / 250));
-    this.near = mix(this.ground.grass[0], '#84adb0', S.hill ? 0.42 : 0.5);
-    this.off = mix(this.ground.grass[0], '#a8c3da', 0.82);
   }
 
   // How far gone into the haze what is f m off is: in fog soon, on a clear day hardly.
@@ -253,7 +232,7 @@ export class World {
 
   // The sky, its clouds and birds, and the land all round to the horizon.
   #sky(s) {
-    const { ctx, p: { L, C, top, low }, v: { w, h, horizon, F, ground }, land } = this, { cam } = this;
+    const { ctx, p: { L, C, top, low }, v: { w, h, horizon, F, ground }, land, look, cam } = this;
     const sky = ctx.createLinearGradient(0, 0, 0, Math.max(10, horizon));
     sky.addColorStop(0, top);
     sky.addColorStop(1, low);
@@ -308,16 +287,16 @@ export class World {
     };
     if (round.far) {
       const { far, snow } = round, low = snow && far.map((v, q) => v - snow[q]);
-      ridge(far, C(snow ? '#f4f8fb' : this.off));
-      if (snow) ridge(low, C(this.off));
+      ridge(far, C(snow ? '#f4f8fb' : look.off));
+      if (snow) ridge(low, C(look.off));
       if (snow) shades(far, C('#d3e0ea'), q => (snow[q] ? low[q] : null));
-      shades(low || far, C(this.off, '', 0.95), (q, r, list) => Math.min(list[r], list[q] * 0.4));
+      shades(low || far, C(look.off, '', 0.95), (q, r, list) => Math.min(list[r], list[q] * 0.4));
     }
-    const grad = ctx.createLinearGradient(0, horizon, 0, horizon + F * 0.35), near = C(this.near, 'land');
+    const grad = ctx.createLinearGradient(0, horizon, 0, horizon + F * 0.35), near = C(look.near, 'land');
     grad.addColorStop(0, near);
-    grad.addColorStop(1, C(mix(this.near, this.ground.meadow[0], 0.7), 'land'));
+    grad.addColorStop(1, C(look.down, 'land'));
     ridge(round.near, grad, land.region.hill ? 0 : F * 0.013);
-    if (land.region.hill) shades(round.near, C(this.near, 'land', 0.95), (q, r, list) => Math.min(list[r], list[q] * 0.35));
+    if (land.region.hill) shades(round.near, C(look.near, 'land', 0.95), (q, r, list) => Math.min(list[r], list[q] * 0.35));
     // The sea, a lake or a wide river: from shore to shore, a point where it ends.
     for (let i = 0, run = []; round.sea && i <= 33; i++) {
       const at = k => (((from + k) % ROUND) + ROUND) % ROUND, mid = k => (round.sea[at(k)] + round.coast[at(k)]) / 2;
@@ -380,7 +359,7 @@ export class World {
   // each with all that lies on it, and then what stands there. That is right
   // whatever the heights, for the leg of a hairpin above or below too.
   #land(s, riders) {
-    const { land, levels, pen, p: { C, L, wet, light }, v: { x: ex, y: ey, sy, cy, mx, w, F } } = this;
+    const { land, levels, look, pen, p: { C, L, wet, light }, v: { x: ex, y: ey, sy, cy, mx, w, F } } = this;
     const I = Math.floor(ex / CELL), J = Math.floor(ey / CELL), wide = Math.max(mx, w - mx) / F, sight = L.fog ? 180 : SIGHT, flat = light([0, 0, 1]);
     for (const l of levels) { l.squares.length = 0; l.over.length = 0; l.stands.length = 0; }
     // As near as what stands there comes: after the nearest square it is on.
@@ -426,22 +405,22 @@ export class World {
       for (const o of squares) {
         const { i, j, z, k } = o, x = i * CELL, y = j * CELL, m = 0.2, far = this.#haze(o.f), water = k === 'water', of = GROWN.has(k) ? 'land' : '';
         const snow = water ? 0 : this.snowAt((z[0] + z[2]) / 2);
-        let two = this.ground[k];
+        let two = look.ground[k];
         // Corn on a field, or grass where it has animals.
         if (k === 'farm') {
           const a = Math.floor(i / 4), b = Math.floor(j / 4);
-          two = land.field(a, b, true)?.some(t => t.what === 'animal') ? this.ground.meadow : CROPS[Math.floor(hash(a * 31 + b * 17) * CROPS.length)];
+          two = land.field(a, b, true)?.some(t => t.what === 'animal') ? look.ground.meadow : CROPS[Math.floor(hash(a * 31 + b * 17) * CROPS.length)];
         }
         // Lighter and darker by the way it slopes, against the sun of the ride.
         const e = (z[1] + z[2] - z[0] - z[3]) / 40, u = (z[2] + z[3] - z[0] - z[1]) / 40, l = Math.hypot(e, u, 1);
-        const lit = water ? 1 : Math.min(1.12, Math.max(0.76, 1 + 0.75 * (light([-e / l, -u / l, 1 / l]) / flat - 1)));
+        const lit = water ? 1 : Math.min(1.12, Math.max(0.76, 1 + 0.55 * (light([-e / l, -u / l, 1 / l]) / flat - 1)));
         const even = L.fog && o.f < 120, fill = (p, of) => this.#poly(p, even ? of : of(far)), tint = two[(land.endless ? j : i + j) & 1];
         fill([x - m, y - m, z[0], x + CELL + m, y - m, z[1], x + CELL + m, y + CELL + m, z[2], x - m, y + CELL + m, z[3]], h => C(tint, of, lit, snow, h));
         for (const [what, p, to] of o.flats) {
           if (o.f > to + 10 || (what === 'fence' && s.horizon)) continue; // no fence behind the home page's buttons
           const wetter = SURFACE.has(what) ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1, white = what === 'verge' || what === 't' ? snow : 0;
-          if (what === 'bank') fill(p, h => C(water ? this.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow, h));
-          else fill(p, h => C(this.paint[what], '', wetter, white, h));
+          if (what === 'bank') fill(p, h => C(water ? look.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow, h));
+          else fill(p, h => C(look.paint[what], '', wetter, white, h));
         }
       }
       for (const [colour, p] of over) this.#poly(p, colour);
