@@ -56,14 +56,17 @@ const LIT = 'vec3 lit(vec3 c) { return c * uTint; }';
 const TINT = `const vec3 LUMA = vec3(${LUMA});
 vec4 toward(vec3 w, vec3 plain) { float s = dot(w, LUMA) / max(dot(plain, LUMA), 0.02); return vec4(w - s * plain, s); }
 vec3 tint(vec3 p, vec4 t) { vec3 c = max(t.a * p + t.rgb, 0.0); return c / max(1.0, max(c.r, max(c.g, c.b))); }`;
-// The grade (sky.js's graded) of the world's own colours, lit, before the
-// haze and what the wet road shows of the sky.
+// The grade (sky.js's graded, by g): of the world's own colours, lit,
+// before the haze and what the wet road shows of the sky (graded); of the
+// sky and the haze (lifted). uGrade: lightOf's grade.
 export const GRADED = `uniform vec4 uGrade;
-vec3 graded(vec3 c) {
+vec3 curve(vec3 c, vec3 g) {
   highp float y = clamp(dot(c, vec3(${LUMA})), 1e-4, 1.0 - 1e-4);
-  highp float k = 1.0 / (1.0 + exp(-uGrade.y) * pow((1.0 - y) / y, uGrade.x)) / y;
-  return clamp(k * mix(vec3(y), c, uGrade.z), 0.0, 1.0);
-}`;
+  highp float k = 1.0 / (1.0 + exp(-g.y) * pow((1.0 - y) / y, g.x)) / y;
+  return clamp(k * mix(vec3(y), c, g.z), 0.0, 1.0);
+}
+vec3 graded(vec3 c) { return curve(c, uGrade.xyz); }
+vec3 lifted(vec3 c) { return curve(c, vec3(1.0, uGrade.w, 1.0)); }`;
 // The light on what faces n, for what turns: as sky.js's shade (uLight: its amb and norm).
 const BRIGHT = `uniform vec3 uSunAt;
 uniform vec2 uLight;
@@ -156,18 +159,16 @@ ${SHADED}
 ${GRADED}
 void main() { o = vec4(mix(graded(shaded(vCol)), uHaze, vFog), 1.0); }`;
 
-// The sky's picture the way d looks, at mip level lod; uSpan: how high it
-// reaches (docs/world3d.md, "The sky").
+// The sky's picture the way d looks, at mip level lod, lifted (after
+// GRADED); uSpan: how high it reaches (docs/world3d.md, "The sky").
 const SKY_AT = `uniform sampler2D uSky;
 uniform float uSpan;
 uniform float uSun;
-uniform float uLighter; // exp(-h) of the grade: lighter by h in log-odds, as lifted
 vec3 skyAt(highp vec3 d, float lod) {
-  vec3 c = textureLod(uSky, vec2(0.5 + (atan(d.x, d.y) - uSun) / 6.2831853, 1.0 - asin(d.z) / uSpan), lod).rgb;
-  return c / mix(uLighter, 1.0, dot(c, vec3(${LUMA})));
+  return lifted(textureLod(uSky, vec2(0.5 + (atan(d.x, d.y) - uSun) / 6.2831853, 1.0 - asin(d.z) / uSpan), lod).rgb);
 }`;
 // The light with the colours of its sky and haze as its grade lifts them,
-// like the sky's picture (SKY_AT).
+// like the sky's picture (GRADED's lifted).
 const lifted = L => {
   const up = c => graded([1, L.grade[3], 1], c);
   return { ...L, top: up(L.top), low: up(L.low), haze: up(L.haze) };
@@ -198,9 +199,9 @@ uniform float uWet;
 uniform vec3 uHaze;
 out vec4 o;
 ${SHADED}
+${GRADED}
 ${SKY_AT}
 ${TINT}
-${GRADED}
 const float SIZE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f6(MATERIALS[i]?.size || 1)).join(', ')});
 const float SHINE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f3(MATERIALS[i]?.shine || 0)).join(', ')});
 highp float hash(highp vec2 c) {
@@ -407,6 +408,7 @@ uniform float uHorizon;
 uniform vec3 uTop;
 uniform vec3 uLow;
 uniform vec3 uHaze;
+${GRADED}
 ${SKY_AT}
 out vec4 o;
 void main() {
@@ -875,7 +877,6 @@ export class World3D {
         gl.uniform1f(u.uWet, L.wet);
         gl.uniform1f(u.uSpan, this.skyMap ? this.skySpan : 0);
         gl.uniform1f(u.uSun, Math.atan2(L.sun[0], L.sun[1]));
-        gl.uniform1f(u.uLighter, Math.exp(-L.grade[3]));
       }
       if (u.uLeaves) {
         gl.uniform1i(u.uLeaves, 2);
@@ -1028,7 +1029,7 @@ export class World3D {
     gl.uniform1i(this.skyP.u.uSky, 3);
     gl.uniform1f(this.skyP.u.uSpan, this.skyMap ? this.skySpan : 0);
     gl.uniform1f(this.skyP.u.uSun, Math.atan2(L.sun[0], L.sun[1]));
-    gl.uniform1f(this.skyP.u.uLighter, Math.exp(-L.grade[3]));
+    gl.uniform4fv(this.skyP.u.uGrade, L.grade);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
     // The signs, each facing the camera; their edges over what is behind.

@@ -65,7 +65,7 @@ async function take({ id, season, time, weather, list, W, H, SMALL, SPEED, BUILT
   };
   await go(list[0].frames[0].d, () => w3.ready || w3.failed);
   if (w3.failed) throw new Error(w3.failed);
-  await w3.pictures;
+  await Promise.race([w3.pictures, new Promise((_, no) => setTimeout(() => no(new Error('no pictures in time')), BUILT))]);
   const o = new OffscreenCanvas(W, H), g = o.getContext('2d', { willReadFrequently: true }), w = W / SMALL, h = H / SMALL;
   // The picture on o in pixels of SMALL × SMALL.
   const small = data => {

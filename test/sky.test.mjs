@@ -148,10 +148,10 @@ test('a picture of the sky for each time of day and weather, and of no other', (
 });
 
 // The grade makes the world's colours like photos (generate/grade.mjs fits it): one for each time of day and weather,
-// within what a camera does, with the camera's contrast, as lightOf gives it. Lightness goes along an S that is straight in log-odds, from black
-// to white and never past them; the colour goes with it, as colourful around it as s says; [1, 0, 1] leaves every
-// colour as it is, and [1, h, 1] makes the sky lighter. The drawn road has its own colours, greyer and darker in the
-// weather, and no grade.
+// within what a camera does, with the camera's contrast, as lightOf gives it. Lightness goes along an S that is
+// straight in log-odds, from black to white and never past them; the colour goes with it, as colourful around it as s
+// says; [1, 0, 1] leaves every colour as it is, and [1, h, 1] makes the sky lighter. The drawn road has its own
+// colours, greyer and darker in the weather, and no grade.
 test('a colour grade of each time of day and weather: lightness along an S from black to white, colour with it', () => {
   assert.deepEqual(Object.keys(K.GRADE).sort(), K.TIMES.flatMap(t => K.WEATHERS.map(w => `${t}-${w}`)).sort());
   assert.ok(K.CONTRAST > 1 && K.CONTRAST < 2.5, `the contrast: ${K.CONTRAST}`);
