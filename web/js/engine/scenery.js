@@ -2630,13 +2630,13 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     file(k.box, k);
     k.ring.forEach((p, i) => file(boxOf([p, k.ring[(i + 1) % k.ring.length]], 0), [p, k.ring[(i + 1) % k.ring.length], 0]));
   }
-  // The map's bridges, of roads and railways (a deck RAIL_DECK wide), the
-  // same way: nothing grows through their decks.
+  // The map's bridges, the same way: nothing grows through their decks; nor
+  // on a railway, on a bridge or not (RAIL_DECK wide).
   for (const r of sides) if (r.bridge === 1) for (const { i, j } of r.runs) for (let t = i + 1; t <= j; t++) {
     const seg = [[r.P[t - 1].x, r.P[t - 1].y], [r.P[t].x, r.P[t].y]];
     file(boxOf(seg, r.hw), [...seg, r.hw], decks);
   }
-  for (const [, pts, bridge] of world.rails || []) if (bridge) for (let i = 1; i < pts.length; i++) {
+  for (const [, pts] of world.rails || []) for (let i = 1; i < pts.length; i++) {
     file(boxOf(pts.slice(i - 1, i + 1), RAIL_DECK[0] / 2), [pts[i - 1], pts[i], RAIL_DECK[0] / 2], decks);
   }
   const offWays = (pad, at = filed) => (x, y) => {
