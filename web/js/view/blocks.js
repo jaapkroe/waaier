@@ -57,7 +57,7 @@ export function tree(pen, kind, x, y, s, seed) {
   // Far off a tree is a block or two.
   if (s < 13) {
     if (kind === 'pine' || kind === 'fir') return shape(ctx, dark, x - s * 0.24, y - s * 0.08, x, y - s, x + s * 0.24, y - s * 0.08);
-    const [w, h] = { poplar: [0.13, 0.95], bush: [0.55, 0.75], birch: [0.2, 0.9] }[kind] || [0.32, 0.85];
+    const [w, h] = { poplar: [0.13, 0.95], bush: [0.5, 0.55], birch: [0.2, 0.9] }[kind] || [0.32, 0.85];
     return rect(ctx, pen.bare(kind) ? C('#94897a') : dark, x - s * w, y - s * h, 2 * s * w, s * (h - (kind === 'bush' ? 0 : 0.2)));
   }
   if (pen.bare(kind)) return bareTree(pen, kind, x, y, s);

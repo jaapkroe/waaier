@@ -17,7 +17,7 @@
 // knowledge, not looked up place by place.
 const HERDS = {
   open: { cow: 0.42, sheep: 0.14, horse: 0.07, pig: 0.08 }, farm: { cow: 0.14, pig: 0.08, sheep: 0.08, horse: 0.03 }, heath: { highland: 0.32, sheep: 0.3 },
-  orchard: { sheep: 0.35 }, wet: { cow: 0.25 }, park: { sheep: 0.12, deer: 0.12, horse: 0.05 }, forest: { deer: 0.08 }, water: { duck: 0.35, swan: 0.14 },
+  orchard: { sheep: 0.35 }, wet: { cow: 0.25 }, park: { sheep: 0.16, deer: 0.14, horse: 0.08 }, forest: { deer: 0.12 }, water: { duck: 0.35, swan: 0.14 },
 };
 const ALMS = { ...HERDS, open: { brown: 0.42, goat: 0.08, sheep: 0.09, horse: 0.05 }, farm: { brown: 0.15, sheep: 0.08, horse: 0.04 },
   heath: { brown: 0.2, goat: 0.15, sheep: 0.12 }, wet: { brown: 0.2 }, scrub: { goat: 0.14, sheep: 0.1 }, rock: { goat: 0.1 },

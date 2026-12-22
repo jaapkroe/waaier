@@ -118,7 +118,7 @@ export class World {
       post: rules.posts?.[0], band: rules.posts?.[1] };
     this.ground = Object.fromEntries(Object.entries(GROUND).map(([k, c]) => {
       const own = S.ground[k];
-      return [k, !own ? c : k === 'forest' ? c.map((v, i) => mix(v, own[i], 0.5)) : own.slice(0, 2)];
+      return [k, !own ? c : k === 'forest' ? c.map((v, i) => mix(v, own[i], 0.5)) : [own[0], mix(own[0], own[1], 0.4)]];
     }));
     const crowns = Object.fromEntries(Object.entries(CROWNS).map(([k, c]) => [k, S.leaf[k] ? [mix(c[0], S.leaf[k][0], 0.6), mix(c[1], S.leaf[k][0], 0.42)] : c]));
     const { season, C, L } = this.p, pen = this.pen = { ctx: this.ctx, region: S, crowns, eye: null, far: 0, snow: 0, narrow: S.dry, spring: season === 'spring' };
@@ -402,7 +402,11 @@ export class World {
         const { i, j, z, k } = o, x = i * CELL, y = j * CELL, m = 0.2, far = this.#haze(o.f), water = k === 'water', snow = water ? 0 : this.snowAt((z[0] + z[2]) / 2),
           of = GROWN.has(k) ? 'land' : '';
         let two = this.ground[k];
-        if (k === 'farm') two = CROPS[Math.floor(hash(Math.floor(i / 4) * 31 + Math.floor(j / 4) * 17) * CROPS.length)];
+        // Corn on a field, or grass where it has animals.
+        if (k === 'farm') {
+          const a = Math.floor(i / 4), b = Math.floor(j / 4);
+          two = land.field(a, b, true)?.some(t => t.what === 'animal') ? this.ground.meadow : CROPS[Math.floor(hash(a * 31 + b * 17) * CROPS.length)];
+        }
         // Lighter and darker by the way it slopes, against the sun of the ride.
         const e = (z[1] + z[2] - z[0] - z[3]) / 40, u = (z[2] + z[3] - z[0] - z[1]) / 40, l = Math.hypot(e, u, 1);
         const lit = water ? 1 : Math.min(1.12, Math.max(0.76, 1 + 0.75 * (light([-e / l, -u / l, 1 / l]) / flat - 1)));
@@ -411,7 +415,8 @@ export class World {
         for (const [what, p, to] of o.flats) {
           if (o.f > to + 10 || (what === 'fence' && s.horizon)) continue; // no fence behind the home page's buttons
           const wetter = what === 'path' || what === 'road' || what === 'cobble' || what === 'gravel' ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1;
-          this.#poly(p, what === 'bank' ? C(this.ground.grass[1], 'land', 0.93, snow, far) : C(this.paint[what], '', wetter, what === 'verge' || what === 't' ? snow : 0, far));
+          this.#poly(p, what === 'bank' ? C(water ? this.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow, far)
+            : C(this.paint[what], '', wetter, what === 'verge' || what === 't' ? snow : 0, far));
         }
       }
       for (const [colour, p] of over) this.#poly(p, colour);

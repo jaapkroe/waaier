@@ -49,7 +49,8 @@ export function herd(land, a, b) {
   if (!spots.length) return [];
   if (chance(a, b, 21) < 0.75) spots.sort((p, q) => p.off - q.off);
   const [at] = spots;
-  let r = chance(a, b, 22), kind = null;
+  // Oftener by the road: that is where one sees them.
+  let r = chance(a, b, 22) / (at.off < 45 ? 1.7 : 1), kind = null;
   for (const [k, share] of Object.entries(at.of)) { if (r < share) { kind = k; break; } r -= share; }
   if (!kind) return [];
   const { l, herd: [least, most], swims } = KINDS[kind], n = least + Math.floor(chance(a, b, 23) * (most - least + 1)), out = [];
@@ -73,14 +74,14 @@ export function herds(land) {
 
 // ---------- birds ----------
 
-const FLOCK = 260; // m of road to a flock, at most
+const FLOCK = 160; // m of road to a flock, at most
 const RISE = 32;   // m: as near as one comes before they fly up
 // Flocks on the ground beside the road (place: d → {x, y, dir}), over total m
 // of it: [{d, x, y, n, seed, away}]; away: which way they fly off, rad.
 export function flocks(land, place, total) {
   const out = [];
   for (let k = 0; (k + 1) * FLOCK < total; k++) {
-    if (chance(k, 7, 1) > 0.45) continue;
+    if (chance(k, 7, 1) > 0.55) continue;
     const d = (k + 0.2 + 0.6 * chance(k, 7, 2)) * FLOCK, p = place(d), side = chance(k, 7, 3) < 0.5 ? -1 : 1, off = 8 + 8 * chance(k, 7, 4);
     const x = p.x + Math.cos(p.dir) * off * side, y = p.y - Math.sin(p.dir) * off * side;
     if (!land.clear(x, y, 3) || !land.kind(x, y)) continue;

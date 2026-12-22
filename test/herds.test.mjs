@@ -45,7 +45,7 @@ test('each region has its own animals, all of a kind that is known; goats and sh
 
 test('birds sit by the road and fly up as one comes: up and away, and gone', () => {
   const land = plain(), all = H.flocks(land, place, 20000);
-  assert.ok(all.length > 20 && all.length < 50, `${all.length} flocks in 20 km`);
+  assert.ok(all.length > 40 && all.length < 100, `${all.length} flocks in 20 km`);
   const f = all[0];
   assert.ok(H.startles(f, 0, f.d) && !H.startles(f, 0, f.d - 100));
   for (let q = 0; q < f.n; q++) {
