@@ -68,37 +68,40 @@ const DRY = { grass: ['#c4b57a', '#d3c48c', 0.6], meadow: ['#c4b57a', '#d3c48c',
   heath: ['#a99c6c', '#b8aa7a', 1] };
 const DRY_LEAF = { broad: ['#6f8460', '#7a8c68', '#66795a', '#839270'], pine: ['#3f5f45', '#4a6a4c'], bush: ['#6f7d55', '#7b8760', '#66744f'] };
 
+// The red of a cycle path where they are red, muted: not orange.
+export const RED_PATH = '#9e584e';
+
 export const REGIONS = {
   // Brick houses of two floors under tiles, behind hedges (Zevenheuvelen #4
   // #9, Mook #5, Cauberg #3); as the style was.
-  nl: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: '#c65d49', cobble: '#9a6552',
+  nl: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: RED_PATH, cobble: '#9a6552',
     shapes: ['gabled', 'gabled', 'gabled', 'hipped'], doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#f2f0ea', '#7a5a3a'], brickFarms: true, solar: 0.3,
     wall: 'brick', front: BRICKS, trees: LOW, pollards: true },
   // Zeeland: Dutch, by the sea; its scrub is dune grass and buckthorn, its
   // bare ground sand; pines on the dunes (as the style was; no photos).
-  coast: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: '#c65d49', cobble: '#9a6552',
+  coast: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: RED_PATH, cobble: '#9a6552',
     shapes: ['gabled', 'gabled', 'gabled', 'hipped'], doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#f2f0ea', '#7a5a3a'], brickFarms: true, solar: 0.3,
     wall: 'brick', front: BRICKS, pollards: true,
     ground: { heath: ['#a9b489', '#bcc095', 1], scrub: ['#a3ad80', '#b4b98e', 1], rock: ['#d3caa9', '#ddd5b8', 1] },
     trees: { ...LOW, forest: { pine: 0.5, birch: 0.1, broad: 0.4 }, map: { poplar: 0.35, broad: 0.65 } } },
   // South Limburg: marl and brick, fruit trees in the fields (Cauberg #3).
-  marl: { walls: ['#e6d5a2', '#dccb93', '#efe3bd', '#d9c48a', '#c7876a'], roofs: ['#4f5560', '#5a5c66', '#6b4f44'], road: '#7a7e86', path: '#c65d49', cobble: '#9a6552',
+  marl: { walls: ['#e6d5a2', '#dccb93', '#efe3bd', '#d9c48a', '#c7876a'], roofs: ['#4f5560', '#5a5c66', '#6b4f44'], road: '#7a7e86', path: RED_PATH, cobble: '#9a6552',
     doors: ['#2f4a3a', '#24395a', '#6b2b26', '#7a5a3a'], brickFarms: true, solar: 0.3, wall: '#d9c99a',
     front: ['stone', 'stone', 'stone', 'stone', 'brick'],
     church: { wall: '#e3d3a0', roof: '#4f5560', spire: 0.65, copper: 0.3 }, trees: { ...LOW, open: { fruit: 0.3, broad: 0.7 } }, pollards: true },
   // Flanders and the north of France: dark red brick, red pantiles and grey
   // slate, setts of grey-brown stone (Kwaremont #8, Arenberg).
-  flemish: { walls: ['#8f4a3a', '#9c5442', '#7d4235', '#a8614c', '#e4ddcf'], roofs: ['#a4482f', '#5a5c66', '#8d3f2c', '#4a4d57'], path: '#a65a48', verge: '#d6dccb',
+  flemish: { walls: ['#8f4a3a', '#9c5442', '#7d4235', '#a8614c', '#e4ddcf'], roofs: ['#a4482f', '#5a5c66', '#8d3f2c', '#4a4d57'], path: RED_PATH, verge: '#d6dccb',
     cobble: '#7f786c', brickFarms: true, front: BRICKS, trees: LOW, pollards: true },
   // The Meuse: terraces of grey stone and brick, two and three floors, under
   // blue-grey slate (Huy #4 #5 #1 #2).
-  meuse: { walls: ['#b9b2a4', '#a8a194', '#c7bfae', '#9d968a', '#e2dbcc'], roofs: ['#4b5058', '#555a63', '#43474f'], road: '#7a7e86', path: '#a65a48', verge: '#d3d9c8',
+  meuse: { walls: ['#b9b2a4', '#a8a194', '#c7bfae', '#9d968a', '#e2dbcc'], roofs: ['#4b5058', '#555a63', '#43474f'], road: '#7a7e86', path: RED_PATH, verge: '#d3d9c8',
     cobble: '#7f786c', floors: [2, 2, 3], doors: ['#4a3a2e', '#2f3a45', '#5a2e2a', '#3f4a3a'], frame: '#e8e4da', roofing: 'slate',
     front: ['stone', 'stone', 'stone', 'stone', 'plaster'],
     church: { wall: '#b3ab9c', roof: '#4f5560', spire: 0.65, copper: 0.3 }, trees: { ...LOW, rest: { birch: 0.1, broad: 0.9 } } },
   // The Moselle: half-timbering, white between dark beams, under slate
   // (Mosel #0 #9: slate-and-stone villas).
-  mosel: { walls: ['#f0ebe0', '#e8dfcc', '#e3d6bf', '#d9c9ad', '#c8b8a0'], roofs: ['#3f444c', '#474c55', '#3a3e45'], path: '#a65a48', verge: '#d3d9c8', cobble: '#7f786c',
+  mosel: { walls: ['#f0ebe0', '#e8dfcc', '#e3d6bf', '#d9c9ad', '#c8b8a0'], roofs: ['#3f444c', '#474c55', '#3a3e45'], path: RED_PATH, verge: '#d3d9c8', cobble: '#7f786c',
     frame: '#ece8de', doors: ['#4a3a2e', '#2f4a3a', '#6b2b26'], timber: '#4a3426', roofing: 'slate',
     church: { wall: '#ece6d8', roof: '#4f5560', spire: 0.65, copper: 0.3 }, trees: { ...LOW, rest: { birch: 0.1, broad: 0.9 } } },
   // The Vosges and Vaud: pale render, red-brown tiles, shutters, firs up high

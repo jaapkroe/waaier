@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
+import { RED_PATH } from '../web/js/engine/looks.js';
 import { LANDS, REGIONS } from '../web/js/engine/looks.js';
 import { ROADS } from './roads.mjs';
 import { bake } from '../web/js/engine/bake.js';
@@ -887,7 +888,7 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
   };
   const sun = S.light(0, 0, 1), tone = c => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * sun)).join();
   // Red ones on a cycle path, else the red-brown of the Low Countries.
-  const clinker = tone('#9a6552'), path = tone('#c65d49');
+  const clinker = tone('#9a6552'), path = tone(RED_PATH);
   const stretches = nij.route.surface;
   assert.ok(stretches.length > 3);
   let seen = 0;

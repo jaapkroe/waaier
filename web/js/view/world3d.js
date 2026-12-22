@@ -189,6 +189,10 @@ ${TREE_PART}
   vCol = lit(col);
 }`;
 
+// How much of their pictures' light and dark the ground, the roads, the houses and the riders' skin and hair show:
+// a hint of what they are made of, not a pattern laid over them.
+const GRAIN = 0.45;
+
 // A rider (rider3d.js), lit here for each pixel: dressed by its part, in the
 // rider's colours (uPaint, by LOOKS), with the picture of what it is made of.
 const RIDER_FS = `#version 300 es
@@ -225,7 +229,7 @@ void main() {
   int kit;
   int c = dress(vPart, vOn, normalize(vOnN), kit);
   vec3 n = normalize(vN), col = lit(min(uPaint[c] * bright(n), 1.0));
-  if (uKits > 0.5 && kit < ${KIT.length}) col *= worn(kit);
+  if (uKits > 0.5 && kit < ${KIT.length}) col *= mix(1.0, worn(kit), ${GRAIN.toFixed(3)});
   o = vec4(hazed(graded(shaded(col, n, 1.0)), vFog), 1.0);
 }`;
 
@@ -320,8 +324,8 @@ float front(highp vec3 dx, highp vec3 dy) {
   return dot(c, LUMA) / max(dot(textureLod(uFronts, vec3(0.5, 0.5, float(k)), 12.0).rgb, LUMA), 0.02);
 }
 vec3 look(int m, float k, vec2 dx, vec2 dy, float near) {
-  vec3 p = near < 1.0 ? textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0).rgb : vec3(0.0);
-  if (near > 0.0) p = mix(p, photo(m, k, dx, dy), near);
+  vec3 p = textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0).rgb;
+  if (near > 0.0) p = mix(p, photo(m, k, dx, dy), near * ${f3(GRAIN)});
   return tint(p, vTo);
 }
 void main() {
@@ -342,7 +346,7 @@ void main() {
     if (wb > 0.0) g += wb * look(b, k, dx, dy, near);
     c = (1.0 - all) * c + all / (wa + wb) * g;
   }
-  if (uFronted > 0.0 && vFront >= 0) c *= front(ex, ey);
+  if (uFronted > 0.0 && vFront >= 0) c *= mix(1.0, front(ex, ey), ${f3(GRAIN)});
   c = graded(shaded(c));
   if (uWet * shine > 0.0) {
     highp vec3 v = normalize(vP);

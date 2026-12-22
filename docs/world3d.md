@@ -373,8 +373,9 @@ lights each pixel by the way it faces there, in the sun and in the shade.
 The skin, the hair and the tyres are of something (`KIT`): its picture
 ([generated](generate.md)) is laid on it in the part's own frame, along its
 three axes, each counting as much as the part faces along it, and gives its
-paint the skin's, the hair's or the rubber's light and dark, the colour as
-it was (`worn` in `RIDER_FS`). The bike's frame, the helmet, the shoes and
+paint as much of the skin's, the hair's or the rubber's light and dark as
+the ground shows of its photos (`GRAIN`), the colour as it was (`worn` in
+`RIDER_FS`). The bike's frame, the helmet, the shoes and
 the clothes are their smooth paint alone. Where the pictures were not made
 (`make textures`), until they have come, when one fails, and when frames
 are slow (`plain`), all is paint alone.
@@ -432,7 +433,9 @@ from its plain one (`toward`, `tint`): as much lighter or darker, and what
 of their colour that leaves added. So a photo shows its own colours in
 summer, also where it borders another land, and the season, the region, the
 light and the rain change it as they change the world's colour, its details
-as they are. A wood's floor and a vineyard's soil (`under`) take only how
+as they are. Of those details it shows but a part of their light and dark
+(`GRAIN` in `world3d.js`): a hint of what the ground is made of, not a
+pattern laid over it. A wood's floor and a vineyard's soil (`under`) take only how
 light it is: their land's colour is that of the crowns and the vines over
 them, which turn in autumn while what lies under them does not. Each photo is
 laid twice, shifted by a noise fixed to the ground, the lighter of the two
@@ -452,9 +455,10 @@ wall by the height, down a roof's slope by the way seen from above, so on a
 steep roof it is drawn longer. Which way a face faces comes with its
 material, to a step (`turns`), so the picture lies the same in every pixel;
 which way is down a roof, the GPU sees from how the face rises across the
-screen (`front` in `GROUND_FS`). Of such a picture only its light and dark count, over the
-face's own colour, so a region's houses keep their colours; they have no
-pictures where those were not made, nor when frames are slow.
+screen (`front` in `GROUND_FS`). Of such a picture only its light and dark
+count, as much of it as on the ground (`GRAIN`), over the face's own
+colour, so a region's houses keep their colours; they have no pictures
+where those were not made, nor when frames are slow.
 
 ### Shadows
 
