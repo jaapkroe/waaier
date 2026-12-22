@@ -177,9 +177,11 @@ export function riderBits(s, x, close) {
     x.id !== s.you && h('div', { class: 'row' },
       !x.watch && btn(T('Duim omhoog', 'Thumbs-up'), () => { cheer(x); close(); }, { ic: 'thumb', cls: 'go grow' }),
       s.leads && btn(T(`Bericht aan ${x.name}`, `Message to ${x.name}`), () => { close(); saySheet(x); }, { ic: 'chat', cls: 'grow' })),
-    // The word in the list of words, with what is on this tile.
-    !x.watch && h('p', { class: 'hint' }, pctText(), ask('pct', T(`Op de tegel van ${x.name}: de watts, het % van de eigen FTP en de hartslag.`,
-      `On ${x.name}’s tile: the watts, the % of their own FTP and the heart rate.`))),
+    // What is on this tile: on a route the gap; else the word in the list of words.
+    !x.watch && h('p', { class: 'hint' }, s.workout || s.watching ? [pctText(), ask('pct', T(`Op de tegel van ${x.name}: de watts, het % van de eigen FTP en de hartslag.`,
+      `On ${x.name}’s tile: the watts, the % of their own FTP and the heart rate.`))]
+      : T(`Op de tegel: hoe ver ${x.name} voor je rijdt (pijl omhoog) of achter je (pijl omlaag), in seconden; binnen een seconde in meters. Op je eigen tegel staat je plaats.`,
+        `On the tile: how far ${x.name} rides ahead of you (arrow up) or behind you (arrow down), in seconds; within a second in metres. Your own tile has your place.`)),
     r && leaderOf(r) === x.id && btn(T(`${x.name} leidt de training: wat kan de coach?`, `${x.name} leads the workout: what can the coach do?`),
       () => { close(); leadSheet(r); }, { cls: 'wide' }),
   ];

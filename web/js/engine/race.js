@@ -6,7 +6,7 @@ import { climbs } from './route.js';
 
 // In a wheel: more than a tenth less air drag from the wheel ahead. Less is
 // riding in the wind, on the screen too: the share out of the wind is said
-// from this on, and so is who sits in whose wheel (ride.js).
+// from this on, and so is who leads (ride.js).
 export const FELT = 0.1;
 
 // Where a rider was when, a point a second for the last ten minutes: for

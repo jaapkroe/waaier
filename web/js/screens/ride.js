@@ -77,14 +77,11 @@ export function rideScreen(app) {
   const hintText = new Text();
   const hint = h('div', { class: 'shelter', 'aria-live': 'off' }, hintText);
   const windAsk = ask('draft');
-  // The race: my place, who is just ahead and behind and how far in seconds
-  // and metres, the line. A few others: all of them; more: all on a tap.
-  // The button beside the place, not under it: no row more over the road.
-  let everyone = false;
+  // The race: my place, how far the line is, a climb or sprint under way.
+  // How far each of the others is, is on their tile.
   const standing = h('strong');
-  const raceAll = h('button', { type: 'button', class: 'all', hidden: true, onclick: () => { everyone = !everyone; } });
   const raceList = h('div', { class: 'list' });
-  const race = h('div', { class: 'race' }, h('div', { class: 'head' }, standing, raceAll), raceList);
+  const race = h('div', { class: 'race' }, standing, raceList);
   const faces = h('div', { class: 'faces' });
   const power = h('strong', { class: 'power' }, '0');
   const powerUnit = h('span', {}, 'W');
@@ -144,10 +141,10 @@ export function rideScreen(app) {
     'aria-label': T('Wijd beeld, ook wie achter je rijdt', 'Wide view, also who rides behind you'), onclick: flipWide,
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipWide(); } } }, streetEl, worldEl);
   const viewEl = h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, race, course?.el, callEl);
+  const dash = h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim),
+    h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h', 'speed'), metric('km', 'km', 'dist')));
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') + (wide ? ' wide' : '') },
-    scene, viewEl,
-    h('div', { class: 'top' }, faces, tools), h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim),
-      h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h', 'speed'), metric('km', 'km', 'dist'))),
+    scene, viewEl, h('div', { class: 'top' }, faces, tools), dash,
     planEl, h('div', { class: 'controls' }, coachEl, acts));
 
   // The coach's screen: everyone's numbers, instead of the road. Who leads
@@ -250,8 +247,14 @@ export function rideScreen(app) {
   // it covers nothing over the picture: under the race and the buttons;
   // beside the race, under the buttons (a phone on its side); there, left of
   // the call's buttons (in a group, too).
-  let free = null, between = null;
+  let free = null, between = null, tried = '';
   const measure = () => {
+    // Sideways the numbers lie under the riders; beside them where they are
+    // too tall for that (css, tight). Once there, tried again only when a size changes.
+    const sizes = [scene, dash, planEl].map(x => x.offsetHeight).join() + scene.offsetWidth + faces.children.length;
+    if (sizes !== tried) el.classList.remove('tight');
+    tried = sizes;
+    if (dash.offsetHeight + 8 > view.offsetHeight) el.classList.add('tight');
     const a = scene.getBoundingClientRect(), v = view.getBoundingClientRect();
     const low = v.height < LOW;
     el.classList.toggle('low', low);
@@ -638,52 +641,42 @@ export function rideScreen(app) {
   // ---------- the race ----------
 
   const far = m => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : fmt.km(m, 1) + ' km');
-  // How far apart: by 5 m up to 100 m, then by 10 m, from 950 m in km.
-  const apart = m => (m < 950 ? `${Math.round(m / (m < 100 ? 5 : 10)) * (m < 100 ? 5 : 10)} m` : fmt.km(m, 1) + ' km');
+  // The gap on a rider's tile (race.js, gaps): an arrow up for who is ahead
+  // of me, down for who is behind, and the seconds; within a second the
+  // metres, which say more there; who is in, their time.
+  const gapOf = o => (o.fin ? [icon('flag'), fmt.time(o.fin)] : o.m < BIKE_LEN ? T('naast je', 'beside you')
+    : [icon(o.up ? 'up' : 'down'), o.secs < 1 ? `${Math.round(o.m)} m` : secsOf(o.secs)]);
   let raceKey = '';
   let toldLead = false; // what leading is, said once a ride
 
-  // The box top left: my place of how many, the gaps to the others (to
-  // the riders just ahead and behind, of many), the line, a climb or sprint
-  // under way. Who sits in whose wheel goes by the shelter each one gets
-  // where they ride (race.js, wheels), as the share out of the wind does.
-  // What I do at the front, for the line over the road: 'pass', 'lead' or ''.
-  function racing() {
+  // Where we all are on the road, for the box and the tiles: mine, the
+  // others by id, each with the gap, and my place of how many. Null where
+  // there is no road to be on, for who watches, and in a workout, which is
+  // no race.
+  function onRoad() {
+    if (s.workout || s.watching || s.ride.d == null) return null;
     const all = s.racers;
     const mine = all.find(o => o.me);
-    const rest = all.filter(o => !o.me);
+    const rest = all.filter(o => !o.me), at = nth(standings(all, s.bunch.order).indexOf(mine) + 1);
+    return { all, mine, by: new Map([...rest.filter(o => o.fin), ...gaps(mine, rest, s.since, s.bunch.order)].map(o => [o.id, o])),
+      place: rest.length ? T(`${at} van ${all.length}`, `${at} of ${all.length}`) : '' };
+  }
+
+  // The box top left: my place of how many, the line, a climb or sprint
+  // under way. What I do at the front, for the line over the road: 'pass',
+  // 'lead' or '', by the shelter each one gets where they ride (race.js,
+  // wheels), as the share out of the wind is.
+  function racing(road) {
     const at = s.splits?.now(s.since)[0];
-    // A workout is no race. Who watches rides in none.
-    if (s.workout || s.watching || s.ride.d == null || (!rest.length && !s.finish && !at)) {
-      fill(raceList);
-      standing.textContent = '';
-      raceAll.hidden = true;
-      raceKey = '';
-      return '';
-    }
-    const place = standings(all, s.bunch.order).indexOf(mine) + 1;
-    const others = gaps(mine, rest, s.since, s.bunch.order);
-    const w = wheels(all.filter(o => !o.fin).map(o => ({ id: o.id, d: o.d, v: o.speed })));
-    const many = others.length > 3;
-    const shown = many && !everyone ? [others.filter(o => o.up).at(-1), others.find(o => !o.up)] : others;
-    const gapOf = o => o && h('span', { class: 'gap' }, icon(o.up ? 'up' : 'down'), h('b', {}, o.name),
-      o.up && w.get(mine.id) === o.id ? T('in het wiel', 'on the wheel') : !o.up && w.get(o.id) === mine.id ? T('in je wiel', 'on your wheel')
-        : o.m < BIKE_LEN ? T('naast je', 'beside you') : secsOf(o.secs) + (o.m >= 5 ? ` · ${apart(o.m)}` : ''));
-    const head = mine.fin ? (rest.length ? T(`Binnen: ${nth(place)} van ${all.length}`, `In: ${nth(place)} of ${all.length}`) : T('Binnen', 'In'))
-      : rest.length ? T(`${nth(place)} van ${all.length}`, `${nth(place)} of ${all.length}`) : '';
-    const lines = mine.fin ? [h('span', {}, fmt.time(mine.fin))]
-      : [shown.map(gapOf),
-        s.finish > 0 && h('span', {}, T(`finish over ${far(s.finish - mine.d)}`, `finish in ${far(s.finish - mine.d)}`)),
-        at && h('span', {}, `${stretch(at)} · ${fmt.time(at.secs)}`)];
-    const key = [head, ...lines.flat().map(x => x?.textContent || '')].join('|');
+    const { all, mine, place } = road || { all: [] };
+    const head = !road ? '' : !mine.fin ? place : place ? T(`Binnen: ${place}`, `In: ${place}`) : T('Binnen', 'In');
+    const lines = !road ? [] : mine.fin ? [fmt.time(mine.fin)]
+      : [s.finish > 0 && T(`finish over ${far(s.finish - mine.d)}`, `finish in ${far(s.finish - mine.d)}`), at && `${stretch(at)} · ${fmt.time(at.secs)}`].filter(Boolean);
+    const key = [head, ...lines].join('|');
     // A note lies under the race: again when it changes (ui.js, placeNote).
-    if (key !== raceKey) { raceKey = key; standing.textContent = head; fill(raceList, lines); placeNote(); }
-    // The button stays the same one: a tap is not lost to a gap that changed.
-    raceAll.hidden = !many || !!mine.fin;
-    const word = everyone ? T('Minder', 'Fewer') : T(`Alle ${others.length}`, `All ${others.length}`);
-    if (raceAll.textContent !== word) { fill(raceAll, h('span', {}, word)); raceAll.setAttribute('aria-expanded', String(everyone)); }
-    if (mine.fin) return '';
-    return s.ride.passing ? 'pass' : leads(mine.id, w) ? 'lead' : '';
+    if (key !== raceKey) { raceKey = key; standing.textContent = head; fill(raceList, lines.map(x => h('span', {}, x))); placeNote(); }
+    if (!road || mine.fin) return '';
+    return s.ride.passing ? 'pass' : leads(mine.id, wheels(all.filter(o => !o.fin).map(o => ({ id: o.id, d: o.d, v: o.speed })))) ? 'lead' : '';
   }
 
   // Watts as the screen writes them: a tap on the power gives W or W/kg. A
@@ -854,9 +847,12 @@ export function rideScreen(app) {
     if (course) course.update({ d: s.watching ? look ?? 0 : r.d || 0 });
 
     // The one at the front, ringed yellow, as on the profile; who watches is not on the road.
-    const road = [...(s.watching ? [] : [{ id: s.you, d: r.d ?? 0 }]), ...s.others];
-    const furthest = s.others.length ? road.reduce((a, b) => (b.d > a.d ? b : a)).id : '';
-    // Each one's share of their FTP, over 3 s, as the coach's screen has it.
+    const places = [...(s.watching ? [] : [{ id: s.you, d: r.d ?? 0 }]), ...s.others];
+    const furthest = s.others.length ? places.reduce((a, b) => (b.d > a.d ? b : a)).id : '';
+    // On a route each one's gap to me, and on my own tile my place. In a
+    // workout, and for who watches, each one's share of their FTP, over 3 s,
+    // as the coach's screen has it.
+    const road = onRoad();
     for (const tile of faces.children) {
       const id = tile.dataset.id;
       tile.classList.toggle('first', id === furthest);
@@ -864,6 +860,12 @@ export function rideScreen(app) {
       const rider = s.room.riders.find(x => x.id === id);
       const live = tile.querySelector('.live');
       if (call.lost(id) || rider?.watch) continue;
+      if (road) {
+        const o = road.by.get(id);
+        fill(live, id === s.you ? road.place : o && (o.fin || p?.power > 0 || p?.speed > 0.5) ? h('span', { class: 'gap' + (o.up ? ' up' : '') }, gapOf(o))
+          : h('span', { class: 'idle' }, T('rijdt niet', 'not riding')));
+        continue;
+      }
       const x = p ? shares.add(id, ms, p.power) : 0;
       fill(live, p && (p.power > 0 || p.speed > 0.5 || id === s.you)
         ? [h('span', { class: 'w' }, Math.round(x) + ' W'), h('span', { class: 'pct' }, fmt.pct(x / (rider?.ftp || 200)) + ' FTP'),
@@ -882,7 +884,7 @@ export function rideScreen(app) {
     const air = !line && !s.workout && s.others.length > 0 && 1 - r.cf > FELT;
     if (air) line = T(`${saved}% uit de wind`, `${saved}% less wind`);
     // On the way to the front, or at it: the wind is yours. What that means, once.
-    const front = racing();
+    const front = racing(road);
     mo.tick(a, (v.cadence || 0) > 0 || w > 20);
     const lead = !line && front ? (front === 'lead' ? T('Jij trekt', 'You lead') : T('Je gaat naar voren', 'You go to the front')) : '';
     if (lead) line = lead;

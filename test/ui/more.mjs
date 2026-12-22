@@ -317,12 +317,15 @@ try {
   await s.page.keyboard.press('Escape');
   await until('normal numbers', () => s.page.evaluate(() => !document.querySelector('.ride').classList.contains('big')));
   // On into the second: the count under way, and no average of the rest
-  // with it while the session begins the new one; its own after a while.
+  // with it while the session begins the new one; its own comes after 3 s.
   await s.page.evaluate(() => {
+    let at = 0;
     window.avgs = [];
     new MutationObserver(() => {
       const x = document.querySelector('.step .avg');
-      if (x && document.querySelector('.step .rep')?.textContent === 'interval 2/3') window.avgs.push(x.textContent);
+      if (document.querySelector('.step .rep')?.textContent !== 'interval 2/3') return;
+      at ||= performance.now();
+      if (x && performance.now() - at < 1500) window.avgs.push(x.textContent);
     }).observe(document.querySelector('.step'), { childList: true, subtree: true });
   });
   await nextStep.click();
@@ -762,25 +765,30 @@ try {
   console.log('ok  a plan: the next workout ready, from home too, skipped, deleted or ridden, then the one after; its FTP test counts once it gives one');
   console.log('ok  a ride deleted at the stop, after a second question: nothing kept, its records out of the book again, the plan not on');
 
-  // Of many others, the gaps to who rides just ahead and behind; to all
-  // of them on a tap, and back.
+  // With nine others: each one's tile has the gap to them, mine my place,
+  // which the box over the road has too, with what is left to the finish.
+  // Sideways the tiles start at the left edge, over the numbers.
   const many = await rider(b, 'Negen', { ftp: 250 }, { set: { world3d: false } });
   all.push(many);
   await demo(many.page);
-  await many.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'zevenheuvelen', even: true, together: false, bots: 9 }, road: null, v: 2 })));
+  await many.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'zevenheuvelen', even: true, together: false, bots: 9, finish: { laps: 1 } }, road: null, v: 2 })));
   await many.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await many.page.getByRole('button', { name: 'Start', exact: true }).click();
-  const everyone = many.page.getByRole('button', { name: 'Alle 9' });
-  await everyone.waitFor({ timeout: 15000 });
-  assert.ok((await many.page.locator('.race .gap').count()) <= 2, 'the nearest each way');
-  await everyone.click();
-  await until('all nine', async () => (await many.page.locator('.race .gap').count()) === 9);
-  await many.page.getByRole('button', { name: 'Minder', exact: true }).click();
-  await until('the nearest again', async () => (await many.page.locator('.race .gap').count()) <= 2);
+  await until('the gap to each of the nine', async () => (await many.page.locator('.tile:not(.mine) .live').allTextContents()).filter(t => /^(\d+ (s|m)|\d+:\d\d|naast je)$/.test(t)).length === 9, 20000);
+  await until('my place, twice', async () => (await many.page.locator('.tile.mine .live').textContent()) === (await many.page.locator('.race strong').textContent()));
+  assert.match(await many.page.locator('.race').innerText(), /^\d+e van 10\nfinish over [\d,]+ km$/);
+  const size = many.page.viewportSize();
+  for (const [width, height] of [[844, 390], [1180, 820]]) {
+    await many.page.setViewportSize({ width, height });
+    await sleep(500);
+    const [tile, dash] = await Promise.all([many.page.locator('.tile').first().boundingBox(), many.page.locator('.dash').boundingBox()]);
+    assert.ok(tile.x < 12 && tile.y + tile.height < dash.y, `${width} px: the tiles from the left edge, over the numbers: ${JSON.stringify([tile, dash])}`);
+  }
+  await many.page.setViewportSize(size);
   // Each on its own place across the road, as the picture is given it (engine/bunch.js).
   const sides = await peek(many.page, '(app) => { const s = app.session; return [s.you, ...s.others.map(o => o.id)].map(id => s.bunch.of(id, 0).side); }');
   assert.ok(sides.length === 10 && new Set(sides.map(x => x.toFixed(2))).size > 5 && sides.every(x => Math.abs(x) < 2.5), `ten riders across the road: ${sides.map(x => x.toFixed(2))}`);
-  console.log('ok  of nine others, the gaps to who rides just ahead and behind, and to everyone on a tap; each has a place of its own across the road');
+  console.log('ok  with nine others: the gap to each on their tile, my place on mine, the box over the road with my place and the finish; sideways the tiles from the left edge; each has a place of its own across the road');
 
   // Kept together with company: who stops pedalling is let go, by the
   // company too, which hears my watts as a group would, not their slow fall.
@@ -879,14 +887,15 @@ try {
   const noteText = () => q.page.locator('#note.show').innerText().catch(() => '');
   await until('in first', async () => {
     lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Jij trekt|Je gaat naar voren)$/.test(await q.page.locator('.shelter').innerText());
-    gap ||= /^1e van 3\n.+\n\d+ s · \d+ m\n/.test(await raceBox());
+    gap ||= (await q.page.locator('.tile:not(.mine) .gap:not(.up)').allTextContents()).some(t => /^\d+ s$/.test(t));
     if (!handed.length && /^Jij trekt: /.test(await noteText())) handed.push(await noteText());
     return /^Binnen: 1e van 3\n\d:\d\d$/.test(await raceBox());
   }, 100000);
   assert.ok(lead, 'at the front it says so, in yellow');
-  assert.ok(gap, 'the gap to who is behind, in seconds and metres');
+  assert.ok(gap, 'the gap to who is behind, in seconds, on their tile');
   assert.ok(handed.every(x => /Rij een poosje 10% rustiger, dan komt de volgende voorbij\.$/.test(x)), `how to hand over: ${handed}`);
   await until('the company in too', () => peek(q.page, '(app) => app.session.room.riders.every(r => r.times?.fin > 0)'), 40000);
+  await until('their times on their tiles', async () => (await q.page.locator('.tile:not(.mine) .gap').allTextContents()).every(t => /^\d:\d\d$/.test(t)), 3000);
   // At the line the sprint, the lap and the finish end at once: one flag,
   // the finish first, not the sprint over it.
   await peek(q.page, `(app) => app.session.news.push({ id: 'lap', secs: 754, pr: true, was: 800 }, { id: 's', secs: 45.2 }, { id: 'fin', secs: 754 })`);

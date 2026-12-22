@@ -292,25 +292,24 @@ aside, 6% more drag side by side (left out).
   where the one behind is now, so a hill between them does not stretch the
   gap. The screen keeps where each one was, a point a second for ten
   minutes; further back, or just joined: the metres at the speed of the one
-  behind (1.5 m/s at least). 30 m at 36 km/h is 3 s. On the bike the
-  metres between go with it (by 5 m up to 100 m, then by 10 m, from 950 m
-  in km). Instead of a gap it says *on the wheel* (*in your wheel*) when
-  the one behind gets more than 10% less air drag from the other
-  (*Shelter*, above: behind one rider alone, up to 4.2 m from the front
-  wheel to the back wheel ahead), the share from which the screen says how
-  much you are out of the wind; and *beside you* of one who overlaps you.
-  Of more than three others
-  the box shows who rides just ahead and behind, and all of them on a tap.
-  The height profile has the same gap between each two groups apart (a
-  stack of dots, or one alone): from the last of the one ahead to the first
-  of the one behind; on the whole route none where the road between them
-  is not the room between them, as beside one a lap ahead.
+  behind (1.5 m/s at least). 30 m at 36 km/h is 3 s. On a route each
+  rider's tile has it, with an arrow up for who is ahead of you and down for
+  who is behind: in seconds, within a second in metres, *beside you* of one
+  who overlaps you, and the time of who has finished; yours has your place.
+  In a workout the tiles have the share of the FTP. The height profile has
+  the same gap between each two groups apart (a stack of dots, or one
+  alone): from the last of the one ahead to the first of the one behind; on
+  the whole route none where the road between them is not the room between
+  them, as beside one a lap ahead.
 - **Place**: who has finished, by time, then who is furthest on. Who
   stopped before the line counts too, where the last position of them was:
   so every phone, and the coach's, counts as many. Who does not ride, as a
   coach without a trainer, is not counted.
 - **Leading**: someone in your wheel, and you in nobody's, as each phone
-  sees the places (`wheels` in `race.js`). To give
+  sees the places (`wheels` in `race.js`). In a wheel is who gets more than
+  10% less air drag from it (*Shelter*, above: behind one rider alone, up to
+  4.2 m from the front wheel to the back wheel ahead), the share from which
+  the screen says how much you are out of the wind. To give
   up the lead, ride easier: who is behind you and rides harder than you need
   in the wind comes past; the company does when you ride 10% easier (*With
   others*, *The company*).
@@ -551,8 +550,8 @@ and, in a workout, the target and the step.
 
 ## The group, as the coach sees it
 
-A rider's share of the FTP, on the tiles and the coach's screen, and the
-watts there, are the mean over the last 3 s, not each pedal stroke. On target
+A rider's share of the FTP, on the tiles of a workout and the coach's screen,
+and the watts there, are the mean over the last 3 s, not each pedal stroke. On target
 is within max(8 W, 5%) of one's own target, as on the bike, judged once a
 second on the mean of the last three seconds; time on target counts the
 seconds with a target (a workout, not paused, not done). After the ride each

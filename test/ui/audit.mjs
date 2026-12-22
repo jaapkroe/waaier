@@ -150,7 +150,6 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.getByRole('radio', { name: /^Een eigen tempo/ }).click(); await see('solo-group-pace');
   await page.getByRole('radio', { name: /^Zoals jij/ }).click(); await page.keyboard.press('Escape'); await see('solo-race');
   await tap('Start', { exact: true }); await page.locator('.race strong').waitFor({ timeout: 10000 }); await see('solo-race-ride');
-  await tap('Alle 4'); await see('solo-race-all'); await tap('Minder', { exact: true });
   await big(); await see('solo-race-big'); await big();
   // The flag at its fullest: the finish, with a lap and the sprint on the same line.
   await page.evaluate(async () => (await import('/js/main.js')).app.session.news.push({ id: 'lap', secs: 3605, was: 3700, pr: true }, { id: 's', secs: 70, was: 65 }, { id: 'fin', secs: 3605, was: 3500 }));

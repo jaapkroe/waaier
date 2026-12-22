@@ -552,28 +552,21 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
   .has-course:has(.meter) .shelter, .has-course:has(.meter) .callbtns, .has-course:has(.meter) .corner { bottom: 10px; }
   .credited .has-course:has(.meter) .shelter, .credited .has-course:has(.meter) .callbtns, .credited .has-course:has(.meter) .corner { bottom: 28px; }
 }
-/* The race, top left: my place, the gaps just ahead and behind, the line. */
+/* The race, top left: my place, the line, a climb or sprint under way. */
 .race { position: absolute; top: 8px; left: 8px; z-index: 3; display: flex; flex-direction: column; max-width: min(62%, 260px); padding: 5px 10px 3px; border-radius: 8px; background: var(--glass); font-size: 15px; font-weight: 600; line-height: 1.3; }
-.race:has(> .list:empty) { display: none; }
+.race:has(> strong:empty):has(> .list:empty) { display: none; }
 .race .list { display: flex; flex-direction: column; min-width: 0; }
-/* Of many, the gaps to everyone on a tap. */
-.race .head { display: flex; align-items: center; gap: 6px; }
-.race .all { display: flex; align-items: center; min-height: 44px; margin: -6px -10px -12px auto; padding: 0 10px; font-size: 14px; font-weight: 800; white-space: nowrap; }
-.race .all span { padding: 1px 8px; border-radius: 6px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); }
-.race .all[hidden] { display: none; }
 .race strong { font-size: 20px; line-height: 1.15; }
-.race .gap { display: flex; align-items: center; gap: 4px; white-space: nowrap; min-width: 0; }
-.race .gap b { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.race .icon { width: 16px; height: 16px; stroke-width: 3; }
 .alone .race { top: calc(8px + var(--t)); }
 .view:has(.meter) .race { top: 60px; }
 .alone .view:has(.meter) .race { top: calc(60px + var(--t)); }
 @container view (max-height: 260px) { .race { font-size: 14px; padding: 3px 8px 1px; } .race strong { font-size: 17px; } }
-/* In the wide view on a low picture (a phone on its side): the race in one
-   line, the place and the nearest gap, so that the picture under it has
-   room for us all (the camera aims under it); all on a tap, as ever. */
-.ride.wide.low .race:not(:has(.all[aria-expanded=true])) { flex-direction: row; align-items: center; gap: 8px; max-width: min(72%, 440px); }
-.ride.wide.low .race:not(:has(.all[aria-expanded=true])) .list > :not(:first-child) { display: none; }
+/* On a low picture (a phone on its side): the race in one line, so that the
+   picture under it has room for us all (in the wide view the camera aims
+   under it). */
+.ride.low .race { flex-flow: row wrap; align-items: center; gap: 0 8px; max-width: calc(100% - 132px); }
+.race > strong { white-space: nowrap; }
+.ride.low .race .list { flex-flow: row wrap; gap: 0 10px; }
 /* At the front: the wind is yours. */
 .shelter.lead { background: var(--lead); color: var(--on-lead); }
 /* While the 3D world is built: a bar, how far, and what is being done. */
@@ -621,6 +614,9 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .cap .icon { width: 14px; height: 14px; flex: none; }
 .live { display: flex; gap: 5px; font-size: 12px; font-weight: 600; white-space: nowrap; min-height: 13px; }
 .live .w { display: none; }
+/* The gap to who rides ahead (an arrow up) or behind. */
+.gap { display: inline-flex; align-items: center; gap: 2px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gap .icon { width: 12px; height: 12px; stroke-width: 3.4; }
 .beat { display: inline-flex; align-items: center; gap: 1px; }
 .beat .icon { width: 11px; height: 11px; stroke-width: 3; }
 /* Many on a narrow screen: each upright, the picture over the name and the
@@ -756,11 +752,12 @@ button.metric { min-height: 44px; }
   .sheet .field { flex-wrap: wrap; }
 }
 
-/* Sideways, and on a tablet: the numbers in a pane on the left, the riders
-   in a row at the top, the picture behind it all. */
+/* Sideways, and on a tablet: the riders in a row at the top, from the left
+   edge, the numbers in a pane on the left under them, the picture behind it
+   all. */
 @media (orientation: landscape) {
-  .ride { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan controls" auto / minmax(150px, 21%) minmax(0, 1fr); }
-  .ride.training { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan plan" auto "controls controls" auto / minmax(150px, 21%) minmax(0, 1fr); }
+  .ride { grid-template: "faces faces" auto "dash view" minmax(0, 1fr) "plan controls" auto / minmax(150px, 21%) minmax(0, 1fr); }
+  .ride.training { grid-template: "faces faces" auto "dash view" minmax(0, 1fr) "plan plan" auto "controls controls" auto / minmax(150px, 21%) minmax(0, 1fr); }
   .dash { align-self: end; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3vh; margin: 8px 0 8px 8px; border-top: 0; border-left: 6px solid var(--zone, var(--line)); border-radius: 8px; padding: 8px 10px 6px; }
   .power { font-size: clamp(44px, min(6.5vw, 18vh), 120px); }
   .watts span { font-size: clamp(16px, 2vw, 28px); }
@@ -773,6 +770,9 @@ button.metric { min-height: 44px; }
   .step span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .step span + span { display: none; }
   .step .mode { margin-left: 0; max-width: 100%; }
+  /* Where the numbers do not fit under the riders (ride.js, measure): beside them. */
+  .ride.tight { grid-template-areas: "dash faces" "dash view" "plan controls"; }
+  .ride.training.tight { grid-template-areas: "dash faces" "dash view" "plan plan" "controls controls"; }
   /* In a workout: this step in a column, what comes in the next. */
   .training .step { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; column-gap: 8px; min-width: 0; }
   .training .step .avg { grid-column: 1 / -1; }
@@ -782,8 +782,11 @@ button.metric { min-height: 44px; }
   .coachbar { justify-content: flex-start; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  .ride { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan controls" auto / minmax(140px, 20%) minmax(0, 1fr); }
-  .ride.training { grid-template: "dash faces" auto "dash view" minmax(0, 1fr) "plan plan" auto "controls controls" auto / minmax(140px, 20%) minmax(0, 1fr); }
+  .ride, .ride.training { grid-template-columns: minmax(140px, 20%) minmax(0, 1fr); }
+  /* This step on one line, which session it is under it. */
+  .training .step { grid-template-columns: auto auto auto; }
+  .training .step .avg { grid-column: auto; }
+  .training .step .mode { grid-column: 1 / -1; }
   /* Tight: the numbers and 'bpm · zone 2' stay on the pane, their rims off
      the profile beside it. A label may take two lines: the pane keeps to
      its column. */

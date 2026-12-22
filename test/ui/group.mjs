@@ -320,20 +320,14 @@ try {
   const spots = () => peek(a.page, '(app, net) => Object.fromEntries([[net.you, app.session.ride.d], ...app.session.others.map(o => [o.id, o.d])].map(([id, d]) => [net.room.riders.find(r => r.id === id)?.name, d]).filter(([n]) => n))');
   const first = async () => Object.entries(await spots()).sort((x, y) => y[1] - x[1])[0][0];
   const second = async () => Object.entries(await spots()).sort((x, y) => y[1] - x[1])[1][0];
-  // The words agree with the shelter each screen works out where each one
-  // rides (physics.js, saving): in a wheel ("in het wiel", "in je wiel")
-  // only with real shelter, "Jij trekt" only with someone in mine; a little
-  // slack, as the words are a quarter of a second behind the places.
+  // The word agrees with the shelter each screen works out where each one
+  // rides (physics.js, saving): "Jij trekt" only with someone in my wheel; a
+  // little slack, as the word is a quarter of a second behind the places.
   const agree = r => peek(r.page, `async (app) => {
     const { saving } = await import('/js/engine/physics.js');
     const all = app.session.racers.filter(o => !o.fin).map(o => ({ ...o, v: o.speed })), on = all.filter(o => o.v > 0.3), mine = all.find(o => o.me);
     const S = (a, b) => { const x = saving(a, on); return x.wheel?.id === b?.id ? x.S : 0; };
-    const bad = [...document.querySelectorAll('.race .gap')].filter(g => {
-      const o = all.find(x => x.name === g.querySelector('b').textContent);
-      return /in het wiel$/.test(g.textContent) ? !(S(mine, o) > 0.05) : /in je wiel$/.test(g.textContent) && !(S(o, mine) > 0.05);
-    }).map(g => g.textContent);
-    if (document.querySelector('.shelter').textContent === 'Jij trekt' && !all.some(o => S(o, mine) > 0.05)) bad.push('Jij trekt, nobody in my wheel');
-    return bad.join(', ');
+    return document.querySelector('.shelter').textContent === 'Jij trekt' && !all.some(o => S(o, mine) > 0.05) ? 'Jij trekt, nobody in my wheel' : '';
   }`);
   // One look may catch the words a draw behind; wrong twice in a row is wrong.
   const agreeing = async ms => {
@@ -351,13 +345,16 @@ try {
   await agreeing(6000);
   await legs(c.page, Math.round(310 * 0.6));
   await until('Bram shelters', () => peek(c.page, '(app) => app.session.ride.cf < 0.7'), 40000);
-  // Whose wheel, on his screen and on theirs.
-  const gapsOf = r => r.page.locator('.race .gap').allTextContents();
-  let wheel;
-  await until('Bram says whose wheel', async () => (wheel = (await gapsOf(c)).map(t => /^(Jaap|Sanne)in het wiel$/.exec(t)?.[1]).find(Boolean)), 5000);
-  await until(`${wheel} has Bram in the wheel`, async () => (await gapsOf(all.find(r => r.name === wheel))).includes('Bramin je wiel'), 5000);
+  // Whose wheel: on his screen its tile says ahead (an arrow up), on that
+  // one's screen Bram's says behind, in metres so close.
+  const tiles = r => r.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.faces .tile')]
+    .map(t => [t.querySelector('.cap b span').textContent, { text: t.querySelector('.live').textContent, up: !!t.querySelector('.gap.up') }])));
+  const wheel = await peek(c.page, `async (app, net) => { const { saving } = await import('/js/engine/physics.js');
+    const on = app.session.racers.map(o => ({ ...o, v: o.speed })); return net.room.riders.find(r => r.id === saving(on.find(o => o.me), on).wheel?.id)?.name; }`);
+  await until(`Bram has ${wheel} ahead`, async () => { const t = (await tiles(c))[wheel]; return t.up && /^\d+ m$/.test(t.text); }, 5000);
+  await until(`${wheel} has Bram behind`, async () => { const t = (await tiles(all.find(r => r.name === wheel))).Bram; return !t.up && /^\d+ m$/.test(t.text); }, 5000);
   await agreeing(3000);
-  console.log(`ok  the words go by the shelter: Bram in ${wheel}'s wheel on both screens, nobody in a wheel or leading without it`);
+  console.log(`ok  the wheel: Bram in ${wheel}'s, ahead on his screen and he behind on the other's, in metres; nobody leads without someone in the wheel`);
   // Two screens, one truth: a busy phone that gets to a pack late still
   // knows when the places in it were true, by its own place in it, which it
   // timed as it sent it. Here a pack comes 400 ms late; another's place in
@@ -393,33 +390,35 @@ try {
   await sleep(1200);
   await shot(who, 'attack-' + name);
   assert.match(await who.page.locator('.race').innerText(), /^1e van 3\n/, 'the place, on the bike');
-  // The gap to each of the others, in seconds and metres: the metres left
-  // out only when less than 5 m apart (slow, up a hill). No targets to set
-  // on a ride without a workout.
-  const apart = () => peek(a.page, `async (app) => {
+  // Each one's tile has the gap: seconds, within a second metres, beside me
+  // less than a bike's length off; ahead or behind as they ride. Mine has my
+  // place, as the box over the road. No targets to set on a ride without a
+  // workout.
+  const gapsNow = () => peek(a.page, `async (app) => {
     const { gaps } = await import('/js/engine/race.js');
     const all = app.session.racers;
-    const m = Object.fromEntries(gaps(all.find(o => o.me), all.filter(o => !o.me), app.session.since).map(o => [o.name, o.m]));
-    return [...document.querySelectorAll('.race .gap')].map(g => [g.textContent, m[g.querySelector('b').textContent]]);
+    return gaps(all.find(o => o.me), all.filter(o => !o.me), app.session.since).map(o => [o.name, o.up, o.m, o.secs]);
   }`);
-  await until('the gaps to both', async () => (await apart()).filter(([t, m]) => /^(Sanne|Bram)(in (het|je) wiel|naast je|\d+ s · [\d,]+ k?m)$/.test(t)
-    || (/^(Sanne|Bram)\d+ s$/.test(t) && m < 8)).length === 2, 5000);
+  await until('the gap on both tiles', async () => {
+    const t = await tiles(a), now = await gapsNow();
+    return now.length === 2 && now.every(([n, up, m, secs]) => (t[n].text === 'naast je' ? m < 2.5 : t[n].up === up
+      && (/ m$/.test(t[n].text) ? secs < 1.3 && Math.abs(parseInt(t[n].text) - m) < 3 : secs > 0.7 && Math.abs(parseInt(t[n].text) - secs) < 1.5)));
+  }, 8000);
+  await until('my place on my own', async () => /^[123]e van 3$/.test((await tiles(a)).Jij.text) && (await a.page.locator('.race strong').textContent()) === (await tiles(a)).Jij.text, 5000);
   assert.equal(await s.page.getByRole('button', { name: 'Extra doelen' }).count(), 0, 'no targets without a workout');
   await until('the yellow ring for who is in front', () => a.page.evaluate(n => document.querySelector('.tile.first')?.textContent.includes(n === 'Jaap' ? 'Jij' : n), name), 5000);
-  // A tile is as wide as its numbers: the heart rate whole beside more than
-  // 100% FTP, on the tablet as it lies and upright.
+  // A tile is as wide as its numbers, on the tablet as it lies and upright.
   const cut = r => r.page.evaluate(() => [...document.querySelectorAll('.faces .tile')].filter(t => {
     const x = t.querySelector('.cap');
     return x && (x.scrollWidth > x.clientWidth + 1 || t.scrollWidth > t.clientWidth + 1);
   }).map(t => t.querySelector('.live').textContent));
-  await until('over 100% on a tile', () => c.page.evaluate(() => [...document.querySelectorAll('.faces .live')].some(e => /^\d+ W1\d\d% FTP\d{3}$/.test(e.textContent))), 10000);
   for (const [width, height] of [[1180, 820], [820, 1180]]) {
     await c.page.setViewportSize({ width, height });
     await sleep(600);
     assert.deepEqual(await cut(c), [], `tiles cut off at ${width} × ${height}`);
   }
   await c.page.setViewportSize({ width: 1180, height: 820 });
-  console.log('ok  the tiles whole on the tablet, as it lies and upright: the share and the heart rate');
+  console.log('ok  the tiles whole on the tablet, as it lies and upright');
   // Bram reloads his page: back on the road, and as fast as he went, not
   // from a standstill; his trainer comes back after it (the demo, again).
   const was = await peek(c.page, '(app) => app.session.ride.v');
