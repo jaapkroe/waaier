@@ -465,7 +465,7 @@ blades of grass or fallen leaves, one by one. The sprays of leaves and the
 plants are drawn on a canvas (`web/js/view/leaves.js`). `web/js/view/paint.js`
 paints them, all of a kind in one array, in 8 bits with mipmaps: each brought
 to the colour it is to have on the whole (`plain`), so that far off and near by
-it is the same land, in its alpha how high each spot is, and in a second array
+it is the same land, its larger patches evened out, so that it shows no pattern, in its alpha how high each spot is, and in a second array
 how steep, from which the ground, the roads and the houses near by take the way
 they face in the light. Of what lies over a paint of any colour (a house's
 front, the riders' kit; `worn`) it holds how light it makes the paint, and

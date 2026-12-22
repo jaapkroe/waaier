@@ -263,7 +263,7 @@ export const WALLS = {
 vec4 paint(vec2 u) {
   Brick b = bricks(u, ivec2(6, 22), vec2(S), 0.5, 0.011, 0.003, 0.3, 1);
   float n = fbm(u, 4, 3), rough = grit(u, 60, 5), on = smoothstep(-0.0015, 0.002, b.edge);
-  float burnt = step(0.86, b.own.z), tone = (0.78 + 0.42 * b.own.x) * (1.0 - 0.3 * burnt) * (1.0 + 0.16 * rough + 0.1 * n);
+  float burnt = 0.7 * step(0.9, b.own.z), tone = (0.78 + 0.42 * b.own.x) * (1.0 - 0.3 * burnt) * (1.0 + 0.16 * rough + 0.1 * n);
   vec4 chip = cells(u, ivec2(60), 21, 1.0);
   tone *= 1.0 - 0.28 * smoothstep(0.22, 0.08, chip.x) * step(0.8, chip.z);
   float joint = 1.28 * (1.0 + 0.1 * rough) * mix(0.72, 1.0, smoothstep(-0.006, -0.002, b.edge));
@@ -275,7 +275,7 @@ vec4 paint(vec2 u) {
   float wave = fbm(u, ivec2(7, 5), 1), grain = grit(u, 120, 7), run = fbm(u, ivec2(24, 2), 11), stain = fbm(u, 3, 21);
   vec4 k = cells(u + 0.05 * vec2(fbm(u, 6, 31), fbm(u, 6, 32)), ivec2(3), 33, 1.0);
   float crack = smoothstep(0.012, 0.002, k.y) * smoothstep(0.1, 0.45, fbm(u, 4, 35));
-  float tone = 1.0 + 0.05 * wave + 0.055 * grain - 0.1 * smoothstep(0.0, 0.7, run) - 0.09 * smoothstep(0.05, 0.6, stain) - 0.32 * crack;
+  float tone = 1.0 + 0.05 * wave + 0.055 * grain - 0.1 * smoothstep(0.0, 0.7, run) - 0.09 * smoothstep(0.05, 0.6, stain) - 0.2 * crack;
   return vec4(tone, 0.0, clamp(0.5 + 0.12 * stain, 0.0, 1.0), clamp(0.5 + 0.28 * wave + 0.12 * grain - 0.4 * crack, 0.0, 1.0));
 }` },
   // Blocks of natural stone in rough courses, long and short, their faces dressed by hand.
@@ -329,7 +329,7 @@ vec4 paint(vec2 u) {
   float wave = 0.5 + 0.5 * cos(6.2831853 * (f.x - 0.36)), roll = pow(wave, 0.8), n = fbm(u, 5, 3), rough = grit(u, 90, 5);
   float lip = smoothstep(0.9, 1.0, f.y), under = smoothstep(0.2, 0.0, f.y), side = smoothstep(0.06, 0.0, f.x);
   float tone = (0.8 + 0.38 * r.x) * (0.74 + 0.34 * roll) * (1.0 + 0.1 * rough + 0.13 * n) * (1.0 - 0.52 * under) * (1.0 + 0.1 * lip) * (1.0 - 0.42 * side);
-  float moss = smoothstep(0.18, 0.5, fbm(u, 9, 11) + 0.25 * (1.0 - roll) + 0.15 * under);
+  float moss = 0.5 * smoothstep(0.1, 0.6, fbm(u, 9, 11) + 0.25 * (1.0 - roll) + 0.15 * under);
   tone *= 1.0 - 0.25 * moss;
   return vec4(tone, 0.0, clamp(0.5 + 0.42 * (r.z - 0.5) - 0.3 * moss, 0.0, 1.0), clamp(0.06 + 0.5 * roll + 0.3 * f.y + 0.05 * rough, 0.0, 1.0));
 }` },
@@ -392,8 +392,8 @@ vec4 paint(vec2 u) {
   'birch-bark': { glsl: `
 vec4 paint(vec2 u) {
   float n = fbm(u, ivec2(4, 10), 1), paper = fbm(u, ivec2(4, 60), 5), rough = fbm(u, ivec2(14, 40), 9);
-  vec4 l = cells(u + vec2(0.0, 0.01) * n, ivec2(5, 46), 7, 1.0), scar = cells(u + vec2(0.03, 0.02) * vec2(n, rough), ivec2(2, 7), 11, 0.9);
-  float dash = smoothstep(0.3, 0.12, l.x) * step(0.6, l.z), dark = smoothstep(0.34, 0.14, scar.x + 0.12 * rough) * step(0.62, scar.z);
+  vec4 l = cells(u + vec2(0.0, 0.01) * n, ivec2(5, 46), 7, 1.0), scar = cells(u + vec2(0.03, 0.02) * vec2(n, rough), ivec2(2, 5), 11, 0.9);
+  float dash = smoothstep(0.3, 0.12, l.x) * step(0.6, l.z), dark = smoothstep(0.3, 0.1, scar.x + 0.14 * rough) * step(0.7, scar.z);
   vec3 c = P * (1.0 + 0.09 * n + 0.07 * paper);
   c = mix(c, vec3(0.45, 0.41, 0.37), dash * 0.7);
   c = mix(c, vec3(0.24, 0.215, 0.195) * (1.0 + 0.8 * rough), dark * 0.9);
@@ -412,12 +412,12 @@ vec4 paint(vec2 u) {
 }` },
 };
 
-// What is wider than all of these (docs/world3d.md, "Pictures").
+// What is wider than all of these (docs/world3d.md, "Pictures"), and keeps its patches (wide).
 export const WIDE = {
   // The wear laid over the ground and the roads, larger and turned, so that no two metres are the same: how light,
   // 0.5 as they are: in red of a road, with its cracks, the dark lines they are sealed with, patches and stains; in
   // green of the land; in blue its hue, to dry (1) or fresh (0); in alpha of a wall, its rain and dirt.
-  wear: { plain: [127.5, 127.5, 127.5], glsl: `
+  wear: { wide: true, plain: [127.5, 127.5, 127.5], glsl: `
 vec4 paint(vec2 u) {
   vec2 w = u + 0.045 * vec2(fbm(u, 5, 1), fbm(u, 5, 2));
   vec4 a = cells(w, ivec2(4), 3, 1.0), b = cells(u + 0.02 * vec2(fbm(u, 11, 5), fbm(u, 11, 6)), ivec2(9), 7, 1.0);
@@ -437,7 +437,7 @@ vec4 paint(vec2 u) {
 }` },
   // The clouds from below: how thick, of round heaps on heaps, in red; what frays their edges in green, finer in
   // blue; in alpha where there are more or less of them.
-  clouds: { glsl: `
+  clouds: { wide: true, glsl: `
 float heaps(vec2 u, int per, int s) {
   float a = 0.0, k = 0.55;
   for (int i = 0; i < 3; i++) { a += k * (1.0 - cells(u, ivec2(per), s + i, 1.0).x); k *= 0.5; per *= 2; }

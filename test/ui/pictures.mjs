@@ -1,6 +1,6 @@
 // The pictures the 3D world paints itself (docs/world3d.md, "Pictures"), on
 // the GPU of a browser: each has the colour it is to have on the whole, its
-// edges meet, the light finds it flat on the whole; a model's takes the place
+// edges meet, no part of it stands out, the light finds it flat on the whole; a model's takes the place
 // of its own alone; and the sky has the more clouds the more they cover.
 // node test/ui/pictures.mjs
 import assert from 'node:assert/strict';
@@ -44,7 +44,9 @@ try {
     const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
     const { map, slopes, n } = m.maps.ground, out = { kinds: Object.keys(m.maps).map(all), error: String(m.error || '') };
     const ground = () => MATERIALS.map((x, i) => ({ name: x.name, want: GROUNDS[x.name].own ? hex(GROUNDS[x.name].own) : x.plain, got: mean(map, i, n) }));
-    out.ground = ground().map((x, i) => ({ ...x, slope: mean(slopes, i, n).slice(0, 2), seams: seam(read(map, i, 0, n), n) }));
+    // How light its sixteen parts are, the lightest to the darkest.
+    const parts = (m2, i, k) => { const p = read(m2, i, Math.log2(k) - 2, 4), y = Array.from({ length: 16 }, (_, j) => p[4 * j] + 2 * p[4 * j + 1] + p[4 * j + 2]); return Math.max(...y) / Math.min(...y); };
+    out.ground = ground().map((x, i) => ({ ...x, slope: mean(slopes, i, n).slice(0, 2), seams: seam(read(map, i, 0, n), n), patches: parts(map, i, n) }));
     out.fronts = FRONTS.map((x, i) => ({ name: x.name, worn: !!WALLS[x.name].worn, got: mean(m.maps.fronts.map, i, m.maps.fronts.n) }));
     out.kit = KIT.map((x, i) => ({ name: x.name, worn: !!KITS[x.name].worn, got: mean(m.maps.kit.map, i, m.maps.kit.n) }));
     // Of a sheet its colour where there is some.
@@ -101,10 +103,11 @@ try {
   assert.equal(got.gl, 0);
   assert.deepEqual(got.kinds.map(k => k.kind), ['wide', 'ground', 'sheets', 'fronts', 'kit']);
   const near = (a, b, most, what) => b.forEach((v, i) => assert.ok(Math.abs(a[i] - v) <= most, `${what}: ${a.slice(0, b.length).map(Math.round)}, not ${b.map(Math.round)}`));
-  for (const { name, want, got: c, slope, seams } of got.ground) {
+  for (const { name, want, got: c, slope, seams, patches } of got.ground) {
     near(c, want, 16, `${name} on the whole`);
     near(slope, [127.5, 127.5], 4, `${name}: how it slopes on the whole`);
     for (const [there, most] of seams) assert.ok(there <= most * 1.2 + 2, `${name}: its edges meet (${there.toFixed(1)}, elsewhere ${most.toFixed(1)} at most)`);
+    assert.ok(patches < 1.16, `${name}: no part of it so light or dark that one sees it again and again: ${patches.toFixed(2)}`);
   }
   for (const { name, worn, got: c } of [...got.fronts, ...got.kit]) { assert.ok(worn); near(c, [128], 3, `${name}: as light as its paint on the whole`); }
   for (const { name, bark, want, got: c, full } of got.sheets) {

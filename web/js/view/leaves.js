@@ -87,7 +87,7 @@ const spray = (seed, { tips, many, long, wide, shape }) => (n, c) => {
   for (let i = 0; i < tips; i++) {
     const a = i * 2.39996 + seed, r = (0.5 - long * 0.95) * Math.sqrt((i + 0.5) / tips) * s.span(0.85, 1.12), x = 0.5 + Math.cos(a) * r, y = 0.5 + Math.sin(a) * r;
     const way = Math.atan2(y - 0.95, x - 0.5) + s.span(-0.5, 0.5), z = s.rnd();
-    s.line([[0.5, 0.97], [0.5 + (x - 0.5) * 0.35, 0.72], [x, y]], 0.0065, twig);
+    if (i % 3 === 0) s.line([[0.5, 0.97], [0.5 + (x - 0.5) * 0.35, 0.72], [x, y]], 0.0065, twig);
     for (let k = 0; k < many; k++) {
       const off = ((k + 0.5) / many - 0.5) * 3.6 + s.span(-0.3, 0.3), back = long * 0.55 * Math.abs(off) * s.span(0.3, 0.7);
       const at = [x - Math.cos(way) * back, y - Math.sin(way) * back];
@@ -136,12 +136,12 @@ const clump = (s, n, c = s.c, [low, high] = [0.45, 0.98], wide = [0.011, 0.02], 
 };
 
 export const LEAVES = {
-  broad: { draw: spray(11, { tips: 25, many: 7, long: 0.115, wide: 0.62, shape: 'oval' }) },
-  poplar: { draw: spray(23, { tips: 30, many: 6, long: 0.088, wide: 0.92, shape: 'heart' }) },
-  birch: { draw: strands(37, { many: 9, step: 0.036, long: 0.078, wide: 0.72, shape: 'drop', out: 0.75 }) },
-  willow: { draw: strands(41, { many: 14, step: 0.032, long: 0.13, wide: 0.17, shape: 'lance', out: 0.42 }) },
-  fruit: { draw: spray(53, { tips: 25, many: 6, long: 0.105, wide: 0.56, shape: 'oval' }) },
-  bush: { draw: spray(67, { tips: 34, many: 7, long: 0.076, wide: 0.7, shape: 'drop' }) },
+  broad: { draw: spray(11, { tips: 48, many: 7, long: 0.08, wide: 0.58, shape: 'oval' }) },
+  poplar: { draw: spray(23, { tips: 62, many: 6, long: 0.066, wide: 0.92, shape: 'heart' }) },
+  birch: { draw: strands(37, { many: 17, step: 0.027, long: 0.056, wide: 0.7, shape: 'drop', out: 0.75 }) },
+  willow: { draw: strands(41, { many: 20, step: 0.028, long: 0.115, wide: 0.16, shape: 'lance', out: 0.42 }) },
+  fruit: { draw: spray(53, { tips: 46, many: 6, long: 0.082, wide: 0.52, shape: 'oval' }) },
+  bush: { draw: spray(67, { tips: 66, many: 7, long: 0.056, wide: 0.66, shape: 'drop' }) },
   // Scots pine: twigs that end in tufts of long needles.
   pine: { draw: (n, c) => {
     const s = new Sheet(n, c, 71), tufts = [];

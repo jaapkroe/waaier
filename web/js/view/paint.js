@@ -25,10 +25,13 @@ uvec3 pcg(uvec3 v) {
 ivec2 wrap(ivec2 c, ivec2 per) { return ((c % per) + per) % per; }
 // Three numbers, 0..1, of a cell.
 vec3 rnd(ivec2 c, ivec2 per, int s) { return vec3(pcg(uvec3(wrap(c, per), s)) >> 8u) / 16777215.0; }
-// Noise of all sizes, some -1..1, the largest of per cells (fours of them), read from CLOUDY; s: which.
+// Noise of all sizes, some -1..1, the largest of per cells (a whole number of times 4, 8, 16 or 32), read from
+// CLOUDY's field that begins there, so that it does not repeat within the painting where it can be seen; s: which.
 float fbm(vec2 u, ivec2 per, int s) {
-  vec2 k = max(floor(vec2(per) / 4.0 + 0.5), 1.0);
-  return textureLod(uNoise, u * k + vec2(float(s) * 0.37, float(s) * 0.613), log2(max(k.x, k.y) * 256.0 / uN))[s & 3] * 2.4 - 1.2;
+  float few = float(min(per.x, per.y));
+  int c = few < 6.0 ? 0 : few < 12.0 ? 1 : few < 24.0 ? 2 : 3;
+  vec2 k = max(floor(vec2(per) / float(4 << c) + 0.5), 1.0);
+  return textureLod(uNoise, u * k + vec2(float(s) * 0.37, float(s) * 0.613), log2(max(k.x, k.y) * 512.0 / uN))[c] * 2.4 - 1.2;
 }
 float fbm(vec2 u, int per, int s) { return fbm(u, ivec2(per), s); }
 // Grains: noise of one size, of per cells, no two alike.
@@ -142,35 +145,37 @@ flat in float vZ;
 out vec4 o;
 vec4 look(float k, float x, vec3 r, vec3 q, float z, vec2 u) { ${look} }
 void main() { o = max(look(vOn.x, vOn.y, vR, vQ, vZ, gl_FragCoord.xy / uN), 0.0); }`];
-// The noise fbm reads: four fields, each of six octaves of slopes at a grid's corners (Perlin), the first of 4 cells.
+// The noise fbm reads: four fields of slopes at a grid's corners (Perlin), octave on octave, the first of 4, 8, 16 and 32 cells.
 const CLOUDY = `${HEAD}
 out vec4 o;
 uvec3 pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x;
   v.z += v.x * v.y; return v; }
-vec4 noise(vec2 x, int per, int s) {
+float noise(vec2 x, int per, int s) {
   ivec2 i = ivec2(floor(x));
   vec2 f = fract(x), w = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  vec4 v[4];
+  float v[4];
   for (int k = 0; k < 4; k++) {
     ivec2 at = ivec2(k & 1, k >> 1);
-    vec2 d = f - vec2(at);
-    uvec3 h = pcg(uvec3((i + at) % per, s));
-    vec4 a = vec4(h.x & 65535u, h.x >> 16u, h.y & 65535u, h.y >> 16u) * 6.2831853 / 65536.0;
-    v[k] = cos(a) * d.x + sin(a) * d.y;
+    float a = float(pcg(uvec3((i + at) % per, s)).x >> 8u) * 6.2831853 / 16777216.0;
+    v[k] = dot(vec2(cos(a), sin(a)), f - vec2(at));
   }
   return 1.6 * mix(mix(v[0], v[1], w.x), mix(v[2], v[3], w.x), w.y);
 }
 void main() {
-  vec4 v = vec4(0.0);
-  float a = 0.55;
-  int per = 4;
-  for (int i = 0; i < 6; i++) { v += a * noise(gl_FragCoord.xy / 256.0 * float(per), per, 7 + i); a *= 0.5; per *= 2; }
-  o = (v + 1.2) / 2.4;
+  vec4 all;
+  for (int c = 0; c < 4; c++) {
+    float v = 0.0, a = 0.55;
+    for (int per = 4 << c; per <= 256; per *= 2) { v += a * noise(gl_FragCoord.xy / 512.0 * float(per), per, 7 * c + per); a *= 0.5; }
+    all[c] = (v + 1.2) / 2.4;
+  }
+  o = all;
 }`;
 
 // The sheet (uFrom) as its layer, and as its slopes. uGoal: the colour it is
 // to have on the whole, or below 0 its own; uShow: how much of its light and
-// dark it keeps; uSteep: how high its highest is, in pixels. uKind: 0 a
+// dark it keeps; uSteep: how high its highest is, in pixels; uEven: 1: its
+// patches of a quarter of its width and more are evened out, so that laid side
+// by side it shows no pattern. uKind: 0 a
 // painting; 1 one with holes, its colours times its alpha, its colour beyond
 // its edges that of what is nearest, so that no rim shows; 2 one only laid
 // over a paint (WORN); 3 and 4 a picture, of colour and laid over a paint:
@@ -182,7 +187,7 @@ uniform float uN;
 uniform int uKind;
 uniform vec4 uGoal;
 uniform sampler2D uFirst;
-uniform float uShow, uSteep;
+uniform float uShow, uSteep, uEven;
 layout(location = 0) out vec4 o;
 layout(location = 1) out vec4 oSlope;
 const vec3 LUMA = vec3(${LUMA});
@@ -199,6 +204,7 @@ void main() {
     c.rgb = q.rgb / max(q.a, 0.001);
     all.rgb /= max(all.a, 0.001);
   }
+  if (uEven > 0.5) c.rgb *= mix(vec3(1.0), all.rgb / max(textureLod(uFrom, p / uN, uLast - 2.5).rgb, vec3(0.02)), uKind == 2 ? vec3(1.0, 0.0, 0.0) : vec3(1.0));
   float y = dot(c.rgb, LUMA), mean = max(dot(all.rgb, LUMA), 0.02);
   vec3 goal = uGoal.r < 0.0 ? all.rgb : uGoal.rgb;
   if (uGoal.a > 0.5) goal += lost();
@@ -302,8 +308,8 @@ export class Painter {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  // A sheet as layer i of a: kind, goal, show and steep as LAYER has them.
-  #put(a, i, sheet, { kind, goal, show = 1, steep = 0 }) {
+  // A sheet as layer i of a: kind, goal, show, steep and even as LAYER has them.
+  #put(a, i, sheet, { kind, goal, show = 1, steep = 0, even = false }) {
     const { gl } = this, { u } = this.layer;
     const lay = (n, uGoal, to) => {
       gl.useProgram(this.layer);
@@ -317,6 +323,7 @@ export class Painter {
       gl.uniform4f(u.uGoal, ...uGoal);
       gl.uniform1f(u.uShow, show);
       gl.uniform1f(u.uSteep, steep);
+      gl.uniform1f(u.uEven, even ? 1 : 0);
       this.#draw(n, to);
     };
     // First small, to see what is lost of its lightest: that is added.
@@ -342,9 +349,9 @@ export class Painter {
     if (!(await this.#ready(this.layer))) return false;
     if (cloudy) {
       if (!(await this.#ready(cloudy))) return false;
-      this.cloudy = this.#sheet(256).map;
+      this.cloudy = this.#sheet(512).map;
       gl.useProgram(cloudy);
-      this.#draw(256, [[this.cloudy]]);
+      this.#draw(512, [[this.cloudy]]);
       gl.bindTexture(gl.TEXTURE_2D, this.cloudy);
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.deleteProgram(cloudy);
@@ -371,7 +378,7 @@ export class Painter {
         gl.activeTexture(gl.TEXTURE0 + FROM);
         gl.bindTexture(gl.TEXTURE_2D, sheet.map);
         gl.generateMipmap(gl.TEXTURE_2D);
-        this.#put(a, i, sheet, { kind: painting.worn ? WORN : 0, goal: painting.worn ? undefined : goal, steep: ((painting.relief || 0) * a.n) / size });
+        this.#put(a, i, sheet, { kind: painting.worn ? WORN : 0, goal: painting.worn ? undefined : goal, steep: ((painting.relief || 0) * a.n) / size, even: !painting.wide });
       }
       gl.activeTexture(gl.TEXTURE0);
       await pause();

@@ -183,6 +183,7 @@ void main() {
     float k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0, all = 0.0;
     highp vec2 t = vW / ${f3(ORIGIN)};
     vec4 worn = texture(uWide, vec3(dot(t, vec2(39.0, 8.0)), dot(t, vec2(-8.0, 39.0)), 0.0)), wide = texture(uWide, vec3(dot(t, vec2(5.0, 3.0)), dot(t, vec2(-3.0, 5.0)), 0.0));
+    float old = smoothstep(0.42, 0.6, wide.g); // a road is cracked and mended here and there, not all along
     vec3 g = vec3(0.0);
     vec2 slope = vec2(0.0);
     for (int i = 0; i < 3; i++) if (w[i] > 0.0) {
@@ -190,12 +191,12 @@ void main() {
       vec4 p = vec4(vCol, 0.5);
       vec2 steep = vec2(0.0);
       if (m >= 0 && m < ${N}) {
-        p = textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0);
-        if (near > 0.0) p = mix(p, photo(m, k, dx, dy, fine, steep), near);
+        if (near > 0.0) p = photo(m, k, dx, dy, fine, steep);
+        if (near < 1.0) p = mix(textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0), p, near);
         p.rgb = tint(p.rgb, vTo);
         vec2 of = WORN[m];
         float dry = (wide.b + 0.5 * worn.b - 0.75) * of.y;
-        p.rgb *= (1.0 + of.x * (0.6 * (2.0 * worn.r - 1.0) + 0.5 * (2.0 * wide.r - 1.0))) * (1.0 + of.y * (0.7 * (2.0 * worn.g - 1.0) + 1.1 * (2.0 * wide.g - 1.0)))
+        p.rgb *= (1.0 + of.x * (0.55 * old * (2.0 * worn.r - 1.0) + 0.5 * (2.0 * wide.g - 1.0))) * (1.0 + of.y * (0.7 * (2.0 * worn.g - 1.0) + 1.1 * (2.0 * wide.g - 1.0)))
           * (1.0 + dry * vec3(0.22, 0.02, -0.3));
       }
       // Where two meet, the higher of them.

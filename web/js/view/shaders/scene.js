@@ -93,7 +93,7 @@ float thick(highp vec2 at, float fine) {
 }
 float shaded(highp vec2 at) {
   if (uLow.a < 0.5 || uShine < 0.02) return 1.0;
-  return 1.0 - 0.7 * smoothstep(0.0, 0.6, thick(at + uToSun.xy / max(uToSun.z, 0.2) * ${SKY_UP.toFixed(1)} + WIND * uTime, 0.0));
+  return 1.0 - 0.6 * smoothstep(0.0, 0.7, thick(at + uToSun.xy / max(uToSun.z, 0.2) * ${SKY_UP.toFixed(1)} + WIND * uTime, 0.0));
 }`;
 
 // The sky's pictures (uSkyA, uSkyB) the way d looks, at mip level lod,
