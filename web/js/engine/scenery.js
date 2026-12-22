@@ -18,9 +18,11 @@ import { band, covers, outside, pave, shape } from './paving.js';
 
 const M = 111195.08;  // m to a degree of latitude, as the bake has it
 export const EX = 1.25; // heights are drawn this much bigger: slopes look flat on a screen
+export const EARTH = 6371000 / (1 - 0.13); // m: the earth's radius as light bends round it; d m off lies d² / 2·EARTH lower
 export const TILE = 16; // cells of the height grid to a tile's side
 const BLOCK = 8;      // tiles to a block's side: what is left out, or drawn, at once
 const FAR_BLOCK = 6400; // m: the far ground's blocks
+const VIEW_BLOCK = 25600; // m: the far view's
 const ROAD_STEP = 2.5;  // m between the road's cross-sections
 const MIN_PIECE = 20;  // m: a scrap of a side road left between cuts is not drawn
 const LINES = 150;     // m from ours: further, another road's lines are thinner than a pixel, and not drawn
@@ -251,6 +253,7 @@ export function decode(buf) {
     near: new Grid(head.near, heights(head.near)),
     cls: new Grid(head.cls, new Uint8Array(buf, head.cls.at, head.cls.w * head.cls.h)),
     far: head.far ? new Grid(head.far, heights(head.far)) : null,
+    view: head.view ? new Grid(head.view, heights(head.view)) : null,
   };
 }
 
@@ -585,7 +588,7 @@ export const UP = 2.4;   // m above the road
 export const LOOK = 20;  // m ahead, where it looks
 export const DOWN = 0.1; // rad below that: the near road stays in view
 export const NEAR = 1.5; // m: nothing nearer is drawn
-export const FAR = 30000;
+export const FAR = 160000; // m: nothing farther is drawn, past the far view's corners (bake.js's ROUND)
 const wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 // The road's line: straight where the road is straight, round in its
@@ -882,7 +885,8 @@ export function pathAt({ lane, leeway }, route, d, side) {
 
 // What the camera sees on a w × h screen (CSS px). m: the matrix for the
 // GPU, column by column, of a point relative to the camera with its height
-// already drawn EX higher about cam.ground (the shaders do that); project:
+// already drawn EX higher about cam.ground and lowered by the earth's curve
+// (lift; the shaders do that); project:
 // the same for one point → [x, y, depth, px per m], or null behind the camera.
 // fr: the part of the screen the picture is made for ({x, y, w, h}), where
 // the numbers over it leave it free; the rest of the screen shows more of
@@ -901,9 +905,9 @@ export function lens(cam, w, h, fr = { x: 0, y: 0, w, h }) {
   // Its middle off the screen's: x and y moved on by that much of the depth.
   const kx = (2 * mx) / w - 1, ky = 1 - (2 * my) / h;
   for (let c = 0; c < 16; c += 4) { m[c] += kx * m[c + 3]; m[c + 1] += ky * m[c + 3]; }
-  const lift = z => cam.ground + (z - cam.ground) * EX - cam.z;
+  const lift = (z, dx = 0, dy = 0) => cam.ground + (z - cam.ground) * EX - cam.z - (dx * dx + dy * dy) / (2 * EARTH);
   const project = (x, y, z) => {
-    const dx = x - cam.x, dy = y - cam.y, dz = lift(z);
+    const dx = x - cam.x, dy = y - cam.y, dz = lift(z, dx, dy);
     const f0 = dx * sy + dy * cy, f = f0 * cp + dz * sp;
     if (f < NEAR) return null;
     return [mx + (F * (dx * cy - dy * sy)) / f, my - (F * (-f0 * sp + dz * cp)) / f, f, F / f];
@@ -945,7 +949,7 @@ export function sight(view, cam, box, o = 0) {
   const { m } = view;
   let left = 0, right = 0, below = 0, above = 0, behind = 0, near = Infinity;
   for (let c = 0; c < 8; c++) {
-    const dx = box[o + (c & 1 ? 3 : 0)] - cam.x, dy = box[o + (c & 2 ? 4 : 1)] - cam.y, dz = view.lift(box[o + (c & 4 ? 5 : 2)]);
+    const dx = box[o + (c & 1 ? 3 : 0)] - cam.x, dy = box[o + (c & 2 ? 4 : 1)] - cam.y, dz = view.lift(box[o + (c & 4 ? 5 : 2)], dx, dy);
     const X = m[0] * dx + m[4] * dy + m[8] * dz + m[12], Y = m[1] * dx + m[5] * dy + m[9] * dz + m[13];
     const W = m[3] * dx + m[7] * dy + m[11] * dz + m[15];
     if (X < -W) left++;
@@ -1043,7 +1047,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   const signsOf = new Set((world.signs || '').split(' '));
   // The side of the road the riders keep to, as its country drives: 1 right, -1 left.
   const riding = C.left ? -1 : 1;
-  const { near, cls, far } = world;
+  const { near, cls, far, view } = world;
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
 
   // The road every ROAD_STEP m: where, how high, which way, what kind.
@@ -1253,7 +1257,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   const blocks = new Map();
   const blockSize = BLOCK * TILE * near.cell;
   const blockAt = (x, y, size = blockSize, far = 0) => {
-    const bx = Math.floor(x / size), by = Math.floor(y / size), key = `${far}:${bx},${by}`;
+    const bx = Math.floor(x / size), by = Math.floor(y / size), key = `${far}:${size}:${bx},${by}`;
     let b = blocks.get(key);
     if (!b) blocks.set(key, (b = { far, bx, by, box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], m: {}, trees: {} }));
     return b;
@@ -1392,45 +1396,68 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     if (tileStep(ti + 1, tj) !== s) skirt(ids.map(r => r.at(-1)), own?.map(r => r.at(-1)));
   }
 
-  // ---------- the far ground, round it all ----------
-  // Under the near ground it keeps out of its way, 25 m lower, but for the
-  // last 100 m of it. Of one world under all its near grid, and left out
-  // where it lies wholly under it. Of a piece under the near ground of the
-  // pieces drawn with it (held), and all of it there: the ride draws the far
-  // ground of the piece under the rider alone (view/world3d.js), and a
-  // neighbour may not be built yet.
-  if (far) {
-    const shrink = 100;
-    const inNear = (x, y) => x > near.x0 + shrink && x < near.x0 + near.w * near.cell - shrink && y < near.y1 - shrink && y > near.y1 - near.h * near.cell + shrink;
-    const fz = (i, j) => far.data[Math.min(far.h - 1, Math.max(0, j)) * far.w + Math.min(far.w - 1, Math.max(0, i))];
-    const under = !nearest ? inNear : (x, y) => {
-      const d = nearest(x, y), k = Math.round(d / route.step);
-      return held.some(h => within(d, h)) && Math.hypot(x - (route.lon[k] - world.lon0) * kx, y - (route.lat[k] - world.lat0) * M) < edge - shrink;
-    };
-    const keep = (i, j) => nearest || [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => !inNear(far.x(i + a), far.y(j + b)));
+  // ---------- the far ground, round it all, and the far view round that ----------
+  // A grid round another keeps out of its way: in blocks of `size`, the
+  // cells kept (keep, of a cell e cells to a side), `drop` m lower where
+  // under it. From `fine` cells off its middle on, of two by two cells; the
+  // corners between two of those on their edge, where it meets the fine
+  // ones, on the line between them, so no crack shows.
+  const belt = (g, size, keep, under, drop, fine = Infinity) => {
+    const at = (i, j) => g.data[Math.min(g.h - 1, Math.max(0, j)) * g.w + Math.min(g.w - 1, Math.max(0, i))];
+    const coarse = (i, j) => Math.max(Math.abs(i - g.w / 2), Math.abs(j - g.h / 2)) >= fine;
+    const gz = (i, j) => (!coarse(i, j) ? at(i, j) : i & 1 ? (at(i - 1, j) + at(i + 1, j)) / 2 : j & 1 ? (at(i, j - 1) + at(i, j + 1)) / 2 : at(i, j));
     const ids = new Map();
     let tags = 0;
     const vert = (b, m, i, j) => {
-      const key = m.tag * 1e6 + j * far.w + i;
+      const key = m.tag * 1e6 + j * g.w + i;
       if (ids.has(key)) return ids.get(key);
-      const x = far.x(i), y = far.y(j);
-      const z = fz(i, j) - (under(x, y) ? 25 : 0);
-      const e = far.cell;
-      let nx = -((fz(i + 1, j) - fz(i - 1, j)) * EX) / (2 * e), ny = ((fz(i, j + 1) - fz(i, j - 1)) * EX) / (2 * e), nz = 1;
+      const x = g.x(i), y = g.y(j);
+      const z = gz(i, j) - (under(x, y) ? drop : 0);
+      const e = g.cell;
+      let nx = -((gz(i + 1, j) - gz(i - 1, j)) * EX) / (2 * e), ny = ((gz(i, j + 1) - gz(i, j - 1)) * EX) / (2 * e), nz = 1;
       const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
-      const c = colour(x, y, z, e / 2, nx, ny, nz, 1e9);
+      // Of the land as high as it is, lowered or not.
+      const c = colour(x, y, gz(i, j), e / 2, nx, ny, nz, 1e9);
       const n = m.v(x, y, z, ...c);
       grow(b, x, y, z);
       ids.set(key, n);
       return n;
     };
-    for (let j = 0; j + 1 < far.h; j++) for (let i = 0; i + 1 < far.w; i++) {
-      if (!keep(i, j)) continue;
-      const b = blockAt(far.x(i), far.y(j), FAR_BLOCK, 1);
+    for (let j = 0; j + 1 < g.h; j++) for (let i = 0; i + 1 < g.w; i++) {
+      // Of a block of two by two, its first cell draws it all.
+      const big = coarse(i & ~1, j & ~1) && coarse((i & ~1) + 2, j & ~1) && coarse(i & ~1, (j & ~1) + 2) && coarse((i & ~1) + 2, (j & ~1) + 2);
+      const e = big ? 2 : 1;
+      if ((big && (i & 1 || j & 1)) || i + e >= g.w || j + e >= g.h || !keep(i, j, e)) continue;
+      const b = blockAt(g.x(i), g.y(j), size, 1);
       const m = meshOf(b, 'far');
       m.tag ??= tags++;
-      m.quad(vert(b, m, i, j), vert(b, m, i + 1, j), vert(b, m, i + 1, j + 1), vert(b, m, i, j + 1));
+      m.quad(vert(b, m, i, j), vert(b, m, i + e, j), vert(b, m, i + e, j + e), vert(b, m, i, j + e));
     }
+  };
+  // Whether (x, y) lies in a grid's square, `shrink` m in from its edge.
+  const inside = (g, shrink) => (x, y) => x > g.x0 + shrink && x < g.x0 + g.w * g.cell - shrink && y < g.y1 - shrink && y > g.y1 - g.h * g.cell + shrink;
+  const corners = (g, i, j, e, f) => [[0, 0], [e, 0], [0, e], [e, e]].some(([a, b]) => f(g.x(i + a), g.y(j + b)));
+  // The far ground under the near ground, 25 m lower but for the last 100 m
+  // of it. Of one world under all its near grid, and left out where it lies
+  // wholly under it. Of a piece under the near ground of the pieces drawn
+  // with it (held), and all of it there: the ride draws the far ground of the
+  // piece under the rider alone (view/world3d.js), and a neighbour may not
+  // be built yet.
+  if (far) {
+    const inNear = inside(near, 100);
+    const under = !nearest ? inNear : (x, y) => {
+      const d = nearest(x, y), k = Math.round(d / route.step);
+      return held.some(h => within(d, h)) && Math.hypot(x - (route.lon[k] - world.lon0) * kx, y - (route.lat[k] - world.lat0) * M) < edge - 100;
+    };
+    belt(far, FAR_BLOCK, (i, j, e) => nearest || corners(far, i, j, e, (x, y) => !inNear(x, y)), under, 25);
+  }
+  // The far view beyond the far ground, of its own piece too: under it, where
+  // its cells reach in, deep enough to stay under every hill of it, to its
+  // last row (half a cell in from its square); from half way out, of two by
+  // two cells.
+  if (far && view) {
+    const inFar = inside(far, far.cell / 2);
+    belt(view, VIEW_BLOCK, (i, j, e) => corners(view, i, j, e, (x, y) => !inFar(x, y)), inFar, 300, view.w / 4);
   }
 
   phase('road');

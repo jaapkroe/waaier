@@ -229,6 +229,29 @@ void main() { vec3 c = uC[int(gl_FragCoord.x)]; o = vec4(gl_FragCoord.y < 1.0 ? 
   });
   assert.ok(apart <= 2, `the shaders grade as graded() does: ${apart} of 255 apart`);
   console.log('ok  the 3D world\'s shaders grade as graded() does');
+  // Their haze (world3d.js's HAZE), 9 km off: on the level as far as one sees, 1 - 1/e; thinner looking up
+  // at a peak 2 km higher, thicker looking down into a valley 1 km lower.
+  const hazes = await c.page.evaluate(async () => {
+    const [{ HAZE }, { EX }] = await Promise.all([import('/js/view/world3d.js'), import('/js/engine/scenery.js')]);
+    const gl = new OffscreenCanvas(3, 1).getContext('webgl2'), p = gl.createProgram();
+    for (const [kind, src] of [[gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }'],
+      [gl.FRAGMENT_SHADER, `precision highp float;\n${HAZE}\nout vec4 o;
+void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(gl_FragCoord.x)] * ${EX.toFixed(3)})), 0.0, 0.0, 1.0); }`]]) {
+      const sh = gl.createShader(kind);
+      gl.shaderSource(sh, `#version 300 es\n${src}`);
+      gl.compileShader(sh);
+      gl.attachShader(p, sh);
+    }
+    gl.linkProgram(p);
+    gl.useProgram(p);
+    gl.uniform1f(gl.getUniformLocation(p, 'uFog'), 9000);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const px = new Uint8Array(12);
+    gl.readPixels(0, 0, 3, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return [0, 1, 2].map(i => px[4 * i] / 255);
+  });
+  assert.ok(Math.abs(hazes[0] - (1 - Math.exp(-1))) <= 2 / 255 && hazes[1] < hazes[0] - 0.1 && hazes[2] > hazes[0] + 0.1, `the haze: ${hazes}`);
+  console.log('ok  the 3D world\'s haze: as far as one sees on the level, thinner looking up, thicker looking down');
 
   // A host's kept plan, while its road comes: shown as kept, and a change
   // then goes to the group with the road, and is kept.

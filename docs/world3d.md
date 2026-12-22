@@ -72,7 +72,9 @@ aligned:
   the step from the one to its left, the first of a row from the first of
   the row above, as u16 that wrap round.
 - **cls:** the kind of land every 5 m, a byte each.
-- **far:** heights every 200 m round it, packed as near.
+- **far:** the heights of the mountains round it, coarser, packed as near;
+  and **view** round that, coarser still, out to 100 km round (`ROUND` in
+  `bake.js`).
 
 Sample (i, j) of a grid lies at x0 + (i + ½)·cell east and y1 − (j + ½)·cell
 north of (lat0, lon0). Away from the route the bake keeps only the heights
@@ -161,8 +163,9 @@ what lies nearer its own stretch of the route than another's (`nearestD`),
 and by a road ridden again what the first time's piece has (`firstTime`).
 So nothing is drawn twice or left out. On the line between two pieces both
 draw the squares of ground they share a corner of, so no gap shows. Where a
-route has far ground, only the piece under the rider draws it, all round,
-and a little lower under the pieces held with it (`build`'s `held`).
+route has far ground, only the piece under the rider draws it and its far
+view, all round, and a little lower under the pieces held with it (`build`'s
+`held`).
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
@@ -189,7 +192,10 @@ stays under the lower one, and where it would still stand up through a road
 it goes down to just under it. Water keeps its own height and lies flat. The
 ground is cut into tiles (`TILE`), coarser the further they lie from the
 road (`tileFar`), with a skirt where two sizes meet; the far ground lies
-round it.
+round it, and round that the far view, of cells twice as big from half way
+out, which reaches under the far ground's edge (`belt`). Far off the earth
+curves away below the eye (`EARTH`, in `lens` and the shaders): of a
+mountain 100 km off only its upper part shows.
 
 **Colour.** The light is baked into the colours, so no light is worked out
 a frame: the colour of the land, rock where it is steep, snow over the snow
@@ -282,7 +288,8 @@ walls have none.
 
 **Blocks.** All of it is gathered by blocks (`BLOCK` tiles a side), each in
 four meshes: the road, paths and walls; the lines; the near ground and
-houses; the far ground. What is small (windows, doors, lamps, fences,
+houses; the far ground and the far view, in bigger blocks of their own
+(`FAR_BLOCK`, `VIEW_BLOCK`). What is small (windows, doors, lamps, fences,
 wires) is kept in smaller blocks (`DECO`), drawn only near. The data goes to
 the page as typed arrays, handed over without a copy.
 
@@ -308,7 +315,11 @@ start:
   from its line up (`snowLine`), never on the road; in the rain the road is
   darker.
 - **In a few numbers set once**: the sky, the haze, how far one sees, the
-  colour of the light, which the shaders use.
+  colour of the light, which the shaders use. The haze thins with height
+  above the eye: looking up at a peak it is thinner than on the level,
+  looking down into a valley thicker (`HAZE` in `world3d.js`). Clear air
+  dims blue more than red, so what lies far off turns blue before it fades;
+  a grey sky's droplets dim them alike (`AIR` in `sky.js`).
 - **The sky's picture** of the time of day and the weather
   ([below](#the-sky)).
 - **A colour grade** of the time of day and the weather (`GRADE`), as a

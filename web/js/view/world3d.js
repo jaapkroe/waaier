@@ -13,7 +13,7 @@
 // The season, the time of day and the weather (engine/sky.js) are in the
 // colours too, and in a few numbers set once: the sky, the haze, how far
 // one sees, the colour of the light.
-import { BACK, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
+import { BACK, EARTH, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   pathAt, placer, rays, room, sheetPicture, sight } from '../engine/scenery.js';
 import { LUMA, graded, lightOf, shade, skyPicture } from '../engine/sky.js';
 import { hex } from '../engine/things.js';
@@ -81,6 +81,27 @@ const MAT_N = Math.ceil(MATERIALS.length / 4) * 4;
 const PLAINS = `const vec3 PLAIN[${MAT_N}] = vec3[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) =>
   `vec3(${(MATERIALS[i]?.plain || [255, 255, 255]).map(v => (v / 255).toFixed(3))})`).join(', ')});
 const float HUE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => (MATERIALS[i]?.under ? '0.0' : '1.0')).join(', ')});`;
+// How far into the haze a point p m from the eye is, as drawn (EX higher) before the earth's curve
+// lowers it. The haze thins by e every HAZE_UP m higher than the eye, so over the way to p it is as
+// thick as at the eye times the mean of that along the way: less looking up at a peak and more
+// looking down into a valley than on the level. uFog: how far one sees on the level.
+const HAZE_UP = 1500;
+export const HAZE = `uniform highp float uFog;
+float haze(highp vec3 p) {
+  highp float u = p.z / ${EX.toFixed(3)}, k = abs(u) < 1.0 ? 1.0 : ${HAZE_UP.toFixed(1)} * (1.0 - exp(-u / ${HAZE_UP.toFixed(1)})) / u;
+  return 1.0 - exp(-length(p) * k / uFog);
+}`;
+
+// How much lower the earth's curve draws what lies p m off, seen from
+// above (EARTH); riders and signs are near, and take none.
+const CURVE = `highp float fall(highp vec2 p) { return dot(p, p) / ${(2 * EARTH).toFixed(1)}; }`;
+
+// How the haze hides a colour c as far into it as f (HAZE's haze): red,
+// green and blue each as the air dims them (sky.js's lightOf, air).
+const HAZED = `uniform vec3 uHaze;
+uniform vec3 uAir;
+vec3 hazed(vec3 c, float f) { return mix(c, uHaze, 1.0 - pow(vec3(max(1.0 - f, 1e-4)), uAir)); }`;
+
 const MESH_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aCol;
@@ -88,7 +109,6 @@ uniform mat4 uM;
 uniform vec3 uCam;
 uniform float uBase;
 uniform float uLift;
-uniform float uFog;
 uniform vec3 uTint;
 uniform highp vec2 uOrigin;
 out vec3 vCol; // lit, out of the haze
@@ -97,17 +117,20 @@ out highp vec2 vW;
 out vec4 vMat[${MAT_N / 4}];
 out vec3 vP; // for SHADED
 out vec4 vTo; // toward: this corner's colour from its material's plain one
+${HAZE}
+${CURVE}
 ${LIT}
 ${TINT}
 ${PLAINS}
 void main() {
   vec3 p = vec3(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${EX.toFixed(3)} - uCam.z);
+  vFog = haze(p);
+  p.z -= fall(p.xy);
   float d = length(p);
   p.z += uLift * (1.0 + d * 0.004);
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
   vCol = lit(aCol.rgb);
-  vFog = 1.0 - exp(-d / uFog);
   vW = aPos.xy - uOrigin;
   int m = int(aCol.a * 255.0 + 0.5) - 1;
   for (int i = 0; i < ${MAT_N / 4}; i++) vMat[i] = vec4(equal(ivec4(4 * i) + ivec4(0, 1, 2, 3), ivec4(m)));
@@ -121,7 +144,6 @@ uniform mat4 uM;
 uniform vec3 uCam;
 uniform vec2 uEye; // where the camera is
 uniform float uBase;
-uniform float uFog;
 uniform float uFar;
 uniform float uNear; // NEAR_AT
 uniform vec3 uTint;
@@ -132,10 +154,14 @@ out vec3 vP;
 out vec3 vN;
 out highp vec4 vLeaf;
 out highp vec3 vBark;
+${HAZE}
+${CURVE}
 ${LIT}
 ${BRIGHT}
 void main() {
   vec3 b = vec3(aAt.xy - uCam.xy, uBase + (aAt.z - uBase) * ${EX.toFixed(3)} - uCam.z);
+  vFog = haze(b);
+  b.z -= fall(b.xy);
   float d = length(b), size = aAt.w * smoothstep(uFar, uFar * 0.7, d);
   float grow = uNear > 0.0 ? 1.0 - smoothstep(uNear * 0.7, uNear, distance(aAt.xy, uEye)) : 0.0;
 ${TREE_PART}
@@ -146,7 +172,6 @@ ${TREE_PART}
   // A bare crown's twigs (uBare 2, TREE_FS) of one light all over: no faces to be seen in the haze.
   col *= uBare > 1.5 ? 0.75 : bright(n) * tone;
   vCol = lit(col);
-  vFog = 1.0 - exp(-d / uFog);
 }`;
 
 const FLAT_FS = `#version 300 es
@@ -158,7 +183,7 @@ in vec3 vOnN;
 flat in int vKit;
 uniform mediump sampler2DArray uKit;
 uniform float uKits;
-uniform vec3 uHaze;
+${HAZED}
 out vec4 o;
 ${SHADED}
 ${GRADED}
@@ -174,7 +199,7 @@ float worn() {
   vec3 c = w.x * texture(uKit, vec3(p.yz, k)).rgb + w.y * texture(uKit, vec3(p.xz, k)).rgb + w.z * texture(uKit, vec3(p.xy, k)).rgb;
   return dot(c, vec3(${LUMA})) / max(dot(textureLod(uKit, vec3(0.5, 0.5, k), 12.0).rgb, vec3(${LUMA})), 0.02);
 }
-void main() { o = vec4(mix(graded(shaded(uKits > 0.5 && vKit < ${KIT.length} ? vCol * worn() : vCol)), uHaze, vFog), 1.0); }`;
+void main() { o = vec4(hazed(graded(shaded(uKits > 0.5 && vKit < ${KIT.length} ? vCol * worn() : vCol)), vFog), 1.0); }`;
 
 // The sky's picture the way d looks, at mip level lod, lifted (after
 // GRADED); uSpan: how high it reaches (docs/world3d.md, "The sky").
@@ -213,7 +238,7 @@ in vec4 vTo;
 uniform mediump sampler2DArray uMats;
 uniform float uPhotos; // 1 with the materials' photos
 uniform float uWet;
-uniform vec3 uHaze;
+${HAZED}
 out vec4 o;
 ${SHADED}
 ${GRADED}
@@ -268,7 +293,7 @@ void main() {
     vec3 sky = uSpan > 0.0 ? skyAt(vec3(v.xy, -v.z), 4.0) : uHaze;
     c = mix(c, sky, uWet * shine * (0.04 + 0.5 * pow(1.0 - abs(v.z), 5.0)));
   }
-  o = vec4(mix(c, uHaze, vFog), 1.0);
+  o = vec4(hazed(c, vFog), 1.0);
 }`;
 
 // A bare tree's crown, in winter, is a haze of twigs that what lies behind
@@ -293,7 +318,7 @@ in highp vec3 vBark;
 uniform float uBare;
 uniform mediump sampler2DArray uLeaves;
 uniform float uSheets;
-uniform vec3 uHaze;
+${HAZED}
 out vec4 o;
 ${SHADED}
 ${SHEET}
@@ -325,7 +350,7 @@ void main() {
     if (abs(dx.x) + abs(dy.x) > 0.5) { dx.x = dv.x; dy.x = dv.y; }
     c = tint(textureGrad(uLeaves, vec3(u, h, vLeaf.w), dx, dy).rgb, to);
   }
-  c = mix(graded(uBare > 1.5 ? c : shaded(c, normalize(vN), vLeaf.z < -0.5 ? 1.0 : 4.0)), uHaze, vFog);
+  c = hazed(graded(uBare > 1.5 ? c : shaded(c, normalize(vN), vLeaf.z < -0.5 ? 1.0 : 4.0)), vFog);
   o = vec4(c, uBare > 1.5 ? ${TWIGS.toFixed(2)} : a);
 }`;
 
@@ -352,7 +377,6 @@ uniform mat4 uM;
 uniform vec3 uAt;
 uniform mat4 uBone[${BONES_N}];
 uniform vec3 uPaint[${PAINTS.length}];
-uniform highp float uFog;
 uniform vec3 uTint;
 out vec3 vCol;
 out vec3 vP;
@@ -360,6 +384,7 @@ out float vFog;
 out vec3 vOn; // where on its part, m, which way it faces there, and its kit (FLAT_FS's worn)
 out vec3 vOnN;
 flat out int vKit;
+${HAZE}
 ${LIT}
 ${BRIGHT}
 void main() {
@@ -371,7 +396,7 @@ void main() {
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
   vCol = lit(min(uPaint[int(aOf.y + 0.5)] * bright(n), 1.0));
-  vFog = 1.0 - exp(-length(p) / uFog);
+  vFog = haze(p);
 }`;
 
 // A dim patch on the road under a rider, under any sky; and a sign, a
@@ -383,12 +408,13 @@ uniform vec3 uAt;
 uniform vec3 uSide;
 uniform vec3 uUp;
 out vec2 vXY;
-out highp float vFar;
+out float vFog;
+${HAZE}
 void main() {
   vec3 p = uAt + uSide * aXY.x + uUp * aXY.y;
   gl_Position = uM * vec4(p, 1.0);
   vXY = aXY;
-  vFar = length(p);
+  vFog = haze(p);
 }`;
 const PATCH_FS = `#version 300 es
 precision mediump float;
@@ -398,10 +424,9 @@ void main() { o = vec4(0.0, 0.0, 0.0, 0.35 * smoothstep(0.5, 0.1, length(vXY - v
 const SIGN_FS = `#version 300 es
 precision mediump float;
 in vec2 vXY;
-in highp float vFar;
+in float vFog;
 uniform sampler2D uPicture;
-uniform vec3 uHaze;
-uniform highp float uFog;
+${HAZED}
 uniform vec3 uTint;
 uniform vec2 uLit; // the light on its face, and on its back
 uniform vec3 uBack; // the colour of its back
@@ -411,7 +436,7 @@ void main() {
   vec4 c = texture(uPicture, vec2(vXY.x + 0.5, 1.0 - vXY.y));
   if (c.a < 0.02) discard;
   vec3 seen = gl_FrontFacing ? c.rgb / c.a * uLit.x : uBack * uLit.y;
-  o = vec4(mix(graded(seen * uTint), uHaze, 1.0 - exp(-vFar / uFog)), c.a);
+  o = vec4(hazed(graded(seen * uTint), vFog), c.a);
 }`;
 
 // The sky: one triangle over the whole screen, behind all else, drawn last
@@ -913,6 +938,7 @@ export class World3D {
       gl.uniform3f(u.uCam, c.x, c.y, c.z);
       gl.uniform1f(u.uBase, c.ground);
       gl.uniform3f(u.uHaze, ...L.haze);
+      gl.uniform3f(u.uAir, ...L.air);
       gl.uniform1f(u.uFog, this.fog);
       gl.uniform3f(u.uTint, ...L.tint);
       gl.uniform4fv(u.uGrade, L.grade);

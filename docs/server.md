@@ -401,7 +401,8 @@ route's length; each piece can be had once it is baked. A world baked
 before its index's version (`worldV` in `worlds.go`; 2: a route that fits
 is one piece, 3: its files named by their bytes, 4: the route's own roads
 among the roads, for its junctions, 5: the kind of road the route rides,
-found by following it) is none: posted again, it is baked again.
+found by following it, 6: the far view round the far ground) is none:
+posted again, it is baked again.
 
 - `POST /api/worlds` with `{"name": "…", "points": [[lat, lon, ele?], …]}`:
   2 to 40,000 points, 400 km of route at most, else a 400 (the name is not

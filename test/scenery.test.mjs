@@ -7,6 +7,8 @@ import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, REGIONS } from '../web/js/engine/looks.js';
 import { ROADS } from './roads.mjs';
+import { bake } from '../web/js/engine/bake.js';
+import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
 
@@ -78,6 +80,95 @@ function* triangles(s, kind) {
 // What holds in every world, each checked on its own route.
 const CLIMBS = ['ventoux', 'angliru', 'calobra', 'stelvio', 'furka', 'schauinsland', 'vrsic', 'glockner', 'kitzhorn', 'patios', 'chinesa', 'azami', 'crown'];
 const SIGNS = { alpe: 'bends km', ballon: 'km', ...Object.fromEntries(CLIMBS.map(id => [id, 'km'])) };
+
+// Mountains 2 km high, their ridges 15 km apart, the same at every zoom,
+// their valleys 50 m above the sea. Round them the far ground, and round
+// that the far view: the view leaves no gap round the far ground, none half
+// way out, where its cells become two by two, and none near its edge; and
+// where those meet, each corner on the edge of a two by two cell lies on
+// the line along it, so no crack shows. Where it reaches in under the far
+// ground it stays under it, from 100 m in from the far ground's last row,
+// and in those 100 m within 10 m of it: under a step of the depth there
+// (some 25 m at 25 km). And it is of the land, not of the sea its lowered
+// corners lie below. (Of the triangles of
+// the far meshes, those of the far view's are of cells of 500 m and more,
+// the far ground's of 200 m.)
+test('the far view reaches round the far ground, without a gap or a crack', async () => {
+  const lat = Array.from({ length: 60 }, (_, i) => 45.1 + i * 9e-5), lon = lat.map(() => 6.1);
+  const hill = (u, v) => 1050 + 1000 * Math.sin(u * 2 ** 14) * Math.cos(v * 2 ** 14);
+  const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] };
+  const dem = async (z, x, y) => rgb(256, 256, (i, j) => terrarium(hill((x + i / 256) / 2 ** z, (y + j / 256) / 2 ** z)), [0]);
+  const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem };
+  const z = gunzipSync(Buffer.from(await bake({ lat, lon }, { margin: 100, zoom: 15, far: true, land: 'FR' }, sources)));
+  const w = S.decode(z.buffer.slice(z.byteOffset, z.byteOffset + z.length));
+  const r = R.build('far', lat.map((la, i) => ({ lat: la, lon: lon[i], ele: 1500 })), { smooth: 0 });
+  const s = S.build(w, r, { detail: 0 });
+  // The view's triangles, by the km squares they reach into; its corners' heights.
+  const tris = [], by = new Map(), at = new Map(), key = (x, y) => `${Math.round(x)},${Math.round(y)}`, km = v => Math.floor(v / 1000);
+  const ground = new Map();
+  for (const [, n] of triangles(s, 'far')) {
+    const t = [0, 1, 2].map(k => [...s.pos.subarray(s.idx[n + k] * 3, s.idx[n + k] * 3 + 3)]);
+    const xs = t.map(c => c[0]), ys = t.map(c => c[1]);
+    if (Math.max(...xs) - Math.min(...xs) < w.view.cell - 1) { // the far ground's, 400 m at most
+      for (const [x, y] of t) ground.set(`${km(x)},${km(y)}`, [...(ground.get(`${km(x)},${km(y)}`) ?? []), t]);
+      continue;
+    }
+    for (let k = 0; k < 3; k++) assert.ok(s.col[s.idx[n + k] * 4 + 3] > 0, `the sea at ${t[k].map(Math.round)}`);
+    tris.push(t);
+    for (const [x, y, h] of t) at.set(key(x, y), h);
+    for (let i = km(Math.min(...xs)); i <= km(Math.max(...xs)); i++) for (let j = km(Math.min(...ys)); j <= km(Math.max(...ys)); j++) {
+      if (!by.has(`${i},${j}`)) by.set(`${i},${j}`, []);
+      by.get(`${i},${j}`).push(t);
+    }
+  }
+  // Each point of a square round the middle lies in a triangle of the view.
+  const inside = (t, x, y) => {
+    const d = k => (t[(k + 1) % 3][0] - t[k][0]) * (y - t[k][1]) - (t[(k + 1) % 3][1] - t[k][1]) * (x - t[k][0]);
+    const a = d(0), b = d(1), c = d(2);
+    return (a >= -1e-6 && b >= -1e-6 && c >= -1e-6) || (a <= 1e-6 && b <= 1e-6 && c <= 1e-6);
+  };
+  const mid = [w.far.x0 + (w.far.w * w.far.cell) / 2, w.far.y1 - (w.far.h * w.far.cell) / 2];
+  for (const half of [(w.far.w * w.far.cell) / 2 + 100, (w.view.w * w.view.cell) / 4 + 300, (w.view.w * w.view.cell) / 2 - 1500]) {
+    for (let a = -half; a < half; a += 250) {
+      for (const [x, y] of [[a, -half], [half, a], [-a, half], [-half, -a]]) {
+        const p = [mid[0] + x, mid[1] + y];
+        assert.ok((by.get(`${km(p[0])},${km(p[1])}`) ?? []).some(t => inside(t, ...p)), `a gap at ${p.map(Math.round)}, ${Math.round(half)} m out`);
+      }
+    }
+  }
+  // A two by two cell's sides: where a corner of its smaller neighbours lies
+  // on one, it lies on the line between that side's ends.
+  let met = 0;
+  for (const t of tris) for (let k = 0; k < 3; k++) {
+    const [a, b] = [t[k], t[(k + 1) % 3]];
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) !== 2 * w.view.cell) continue;
+    const h = at.get(key((a[0] + b[0]) / 2, (a[1] + b[1]) / 2));
+    if (h === undefined) continue;
+    met++;
+    assert.ok(Math.abs(h - (a[2] + b[2]) / 2) < 0.01, `a crack of ${(h - (a[2] + b[2]) / 2).toFixed(2)} m at ${a.map(Math.round)}`);
+  }
+  assert.ok(met > 100, `${met} corners where the two by two cells meet the others`);
+  // In from the far ground's last row, 100 m in from its square's edge, by e m.
+  const height = (t, x, y) => {
+    const [[ax, ay, az], [bx, by_, bz], [cx, cy, cz]] = t, d = (by_ - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    const u = ((by_ - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d;
+    return u * az + v * bz + (1 - u - v) * cz;
+  };
+  let under = 0;
+  for (const e of [5, 100]) {
+    const half = (w.far.w * w.far.cell) / 2 - 100 - e;
+    for (let a = -half; a < half; a += 50) {
+      for (const [x, y] of [[a, -half], [half, a], [-a, half], [-half, -a]]) {
+        const p = [mid[0] + x, mid[1] + y], k = `${km(p[0])},${km(p[1])}`;
+        const v = (by.get(k) ?? []).find(t => inside(t, ...p)), g = (ground.get(k) ?? []).find(t => inside(t, ...p));
+        if (!v || !g) continue;
+        under++;
+        assert.ok(height(v, ...p) < height(g, ...p) + (e < 100 ? 10 : 0), `the view over the far ground at ${p.map(Math.round)}`);
+      }
+    }
+  }
+  assert.ok(under > 1000, `${under} points where the view lies under the far ground`);
+});
 
 // Where the route is on a bridge, as scenery.js has it: over water, and on
 // from there as long as it is 3 m or more over the land (which stays, under
@@ -990,7 +1081,7 @@ test('the camera rides behind me and looks ahead along the road, up a climb', ne
   assert.equal(view.project(back.x - Math.sin(cam.yaw) * 20, back.y - Math.cos(cam.yaw) * 20, back.z), null, 'behind the camera');
   // The GPU's matrix puts a point where project does.
   const p = place(d + 80);
-  const dx = p.x - cam.x, dy = p.y - cam.y, dz = view.lift(p.z), m = view.m;
+  const dx = p.x - cam.x, dy = p.y - cam.y, dz = view.lift(p.z, dx, dy), m = view.m;
   const X = m[0] * dx + m[4] * dy + m[8] * dz, Y = m[1] * dx + m[5] * dy + m[9] * dz, Z = m[2] * dx + m[6] * dy + m[10] * dz + m[14], W = m[3] * dx + m[7] * dy + m[11] * dz;
   const r = view.project(p.x, p.y, p.z);
   near(200 + (X / W) * 200, r[0], 1e-3);
@@ -1268,6 +1359,18 @@ test('a route whose heights lie 40 m under the map: the water moves with the lan
   assert.equal(up, 0);
 });
 
+// Far off the earth curves away below the eye: what lies at the eye's
+// height is drawn as much lower as d² / 2·EARTH m is at d m off, EARTH a
+// little more than the earth's radius for the light bending round it.
+test('the earth curves away below what lies far off', () => {
+  assert.ok(S.EARTH > 6371000 && S.EARTH < 1.2 * 6371000, `${S.EARTH} m`);
+  const cam = { x: 0, y: 0, z: 2, ground: 0, yaw: 0, pitch: 0 }, view = S.lens(cam, 600, 400);
+  for (const d of [100, 10000, 100000]) {
+    const [, y, , px] = view.project(0, d, cam.z / S.EX);
+    near(y - 200, (px * d * d) / (2 * S.EARTH), 1e-9, `${d} m off`);
+  }
+});
+
 // The sky's picture is drawn by the way each pixel looks (view/world3d.js).
 test('the way a point of the screen looks is the way to what lens draws there, also with the picture off the middle', () => {
   const cam = { x: 10, y: -20, z: 105, ground: 100, yaw: 0.7, pitch: -0.12 };
@@ -1275,7 +1378,7 @@ test('the way a point of the screen looks is the way to what lens draws there, a
     const view = S.lens(cam, 600, 400, fr), r = S.rays(view.m);
     for (const [x, y, z] of [[60, 30, 101], [-40, 80, 130], [10, 200, 90]]) {
       const [px, py] = view.project(x, y, z), sx = (2 * px) / 600 - 1, sy = 1 - (2 * py) / 400;
-      const way = [0, 1, 2].map(i => r[i] * sx + r[3 + i] * sy + r[6 + i]), to = [x - cam.x, y - cam.y, view.lift(z)];
+      const way = [0, 1, 2].map(i => r[i] * sx + r[3 + i] * sy + r[6 + i]), to = [x - cam.x, y - cam.y, view.lift(z, x - cam.x, y - cam.y)];
       const unit = v => v.map(c => c / Math.hypot(...v));
       unit(way).forEach((c, i) => assert.ok(Math.abs(c - unit(to)[i]) < 1e-5, `${[x, y, z]}: ${way} towards ${to}`));
     }

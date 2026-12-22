@@ -88,6 +88,12 @@ const WEATHER = {
   rain: { grey: 0.9, sky: ['#d2d9df', '#b3bec6', '#b1bbc2'], far: 1600, amb: 0.84, sat: 0.78, dim: 0.8 },
 };
 
+// How much faster than green clear air dims blue, and slower red (at 450,
+// 550 and 650 nm: the air's own light and its dust's, with some 50 km of
+// sight): what lies far off turns blue before it fades. A grey sky's
+// droplets dim them alike.
+const AIR = [0.7, 1, 1.5];
+
 // A sky's time of day and weather, as its picture and its grade are named;
 // as lightOf, by day and clear when it is not one of them.
 const skyName = sky => `${TIMES.includes(sky.time) ? sky.time : 'day'}-${WEATHERS.includes(sky.weather) ? sky.weather : 'clear'}`;
@@ -161,7 +167,7 @@ export function lightOf(sky) {
   const haze = g ? mix(hex(t.haze), g[2], w.grey) : hex(t.haze);
   const tint = mix(t.tint, [1, 1, 1], w.grey * 0.7);
   return {
-    top, low, haze, sun, amb, norm, tint, far: w.far, sat: w.sat, dim: w.dim,
+    top, low, haze, air: mix(AIR, [1, 1, 1], w.grey), sun, amb, norm, tint, far: w.far, sat: w.sat, dim: w.dim,
     rain: sky.weather === 'rain' ? 1 : 0, wet: sky.weather === 'rain' ? 1 : 0, fog: sky.weather === 'fog' ? 1 : 0,
     clouds: { n: { clear: 8, clouds: 22, fog: 4, rain: 24 }[sky.weather] ?? 8, grey: w.grey, warm: sky.time === 'evening' ? 1 : sky.time === 'morning' ? 0.5 : 0 },
     snow: snowLine(sky.season, sky.lat), grade: [CONTRAST, ...GRADE[skyName(sky)]],

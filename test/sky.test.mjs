@@ -32,7 +32,7 @@ test('a plan keeps only what is not as now, so a season left alone follows the c
   for (const bad of [null, 'winter', [], { season: 'x' }, { night: true }, { weather: 1 }]) assert.ok(!K.valid(bad), JSON.stringify(bad));
 });
 
-test('the light: low and warm in the evening, grey and from above under clouds, short sight in fog, wet in the rain', () => {
+test('the light: low and warm in the evening, grey and from above under clouds, short sight in fog, wet in the rain, far off blue when clear', () => {
   const L = (time, weather, season = 'summer', lat = 52) => K.lightOf({ season, time, weather, lat });
   const day0 = L('day', 'clear'), eve = L('evening', 'clear'), morn = L('morning', 'clear'), grey = L('day', 'clouds'), fog = L('day', 'fog'), rain = L('day', 'rain');
   // A clear summer's day is the light the world was made in.
@@ -45,6 +45,9 @@ test('the light: low and warm in the evening, grey and from above under clouds, 
   assert.ok(eve.tint[0] > eve.tint[2], 'warm');
   assert.ok(grey.sun[2] > 0.85 && grey.amb > day0.amb, 'under clouds: from above, softer');
   assert.ok(fog.far < 300 && rain.far < 2000 && day0.far === Infinity);
+  // Clear air dims blue more than green, and green more than red; fog's droplets all nearly alike.
+  assert.ok(day0.air[0] < day0.air[1] && day0.air[1] < day0.air[2] && day0.air[1] === 1, 'clear air');
+  assert.ok(fog.air[2] - fog.air[0] < 0.1 * (day0.air[2] - day0.air[0]), 'fog');
   assert.ok(rain.rain && rain.wet && !day0.rain && fog.fog);
   // Flat ground nearly as light at every hour.
   for (const x of [morn, eve, grey, fog]) assert.ok(Math.abs(K.shade(x)(0, 0, 1) - 0.9785) < 0.2);
