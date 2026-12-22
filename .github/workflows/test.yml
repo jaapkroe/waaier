@@ -21,8 +21,6 @@ jobs:
   ui:
     runs-on: ubuntu-26.04
     timeout-minutes: 25
-    # New here, first seen to pass on this machine before a run hangs on them.
-    continue-on-error: ${{ contains(fromJSON('["club", "wide", "sky", "pictures"]'), matrix.check) }}
     strategy:
       fail-fast: false
       matrix:
