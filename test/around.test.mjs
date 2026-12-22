@@ -4,6 +4,7 @@ import { gzipSync } from 'node:zlib';
 import { around } from '../routes/around.mjs';
 import { CELL, LAND, open } from '../web/js/engine/around.js';
 import { KINDS, herds } from '../web/js/engine/herds.js';
+import { lines } from '../web/js/engine/lines.js';
 import { REGIONS } from '../web/js/engine/looks.js';
 import { build, unpack } from '../web/js/engine/route.js';
 import { Grid } from '../web/js/engine/scenery.js';
@@ -161,6 +162,15 @@ test('the road under the riders is always seen, on every route, in a few thousan
       assert.ok(last && roads.includes(last[0]), `${p.id} at ${d} m: ${last?.[0]} where the road is`);
     }
   }
+});
+
+// The open road has no route, but a start line, and the finish of a race: the
+// picture goes on over both, from a little before the start.
+test('the start and the finish lie across the open road', async () => {
+  const { World } = await import('../web/js/view/world.js');
+  const at = (d, across) => { const { fills, canvas } = painter(); Object.assign(new World(canvas), { patience: Infinity }).draw({ route: null, lines: across, d, dt: 0, riders: [{ id: 1, d, color: '#123456' }] }); return fills.length; };
+  for (const d of [0, 4900, 4995]) assert.ok(at(d, lines(null, 5000)) > at(d, []), `a line in sight at ${d} m`);
+  assert.equal(at(2000, lines(null, 5000)), at(2000, []));
 });
 
 test('a lap on, the picture is the same', async () => {

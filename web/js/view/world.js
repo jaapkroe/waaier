@@ -349,9 +349,11 @@ export class World {
     }
   }
 
-  // d on the route itself, as ridden there and back or round and round.
+  // d on the route itself, as ridden there and back or round and round; the
+  // open road just goes on.
   #along(d) {
     const T = this.land.total;
+    if (this.land.endless) return Math.max(0, d);
     if (d < 0) return this.route.loop ? d + T : 0;
     const x = d % T;
     return this.route.loop || Math.floor(d / T) % 2 === 0 ? x : T - x;
