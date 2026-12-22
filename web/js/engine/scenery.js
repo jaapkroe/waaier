@@ -2628,7 +2628,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     for (const run of onGround(pts, 4, keep)) along(ctx, kind, run.map(([x, y, z]) => [x, y, z - 0.1]), dd);
   }
   // Ditches, streams and canals: water on the ground, under the roads that cross them.
-  const DITCH = hex('#6c9fbd'), BANK = hex('#7e9f63');
+  const DITCH = GROUND[WATER][0], BANK = hex('#7e9f63');
   for (const [kind, pts] of world.streams || []) {
     const w = { stream: 2.2, ditch: 1.6, drain: 1.3, canal: 5 }[kind];
     if (!w || pts.length < 2 || !pts.some(([x, y]) => far2(x, y) <= DET.roads)) continue;
