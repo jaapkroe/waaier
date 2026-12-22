@@ -219,6 +219,16 @@ test('each region has its flat colours', async () => {
   }
 });
 
+// Pines and firs, and the holm oaks and cypresses of the south, stay green.
+test('in autumn the broad trees turn and the evergreens do not', async () => {
+  const { World } = await import('../web/js/view/world.js');
+  const at = (id, season, kind) => { const w = new World(painter().canvas), route = unpack(ROADS.find(p => p.id === id)); w.setSky({ season, time: 'day', weather: 'clear', lat: route.lat[0] });
+    w.draw({ route, d: 100, dt: 0.03, riders: [] }); w.pen.far = w.pen.snow = 0; return w.pen.leaf('#4f8f6b', kind); };
+  for (const [id, kind, turns] of [['posbank', 'pine', false], ['posbank', 'fir', false], ['posbank', 'broad', true], ['ventoux', 'broad', false], ['ventoux', 'birch', true]]) {
+    assert.equal(at(id, 'autumn', kind) !== at(id, 'summer', kind), turns, `${id}: ${kind}`);
+  }
+});
+
 // In a group the road comes from the room and its surroundings after it: then the land is the map's.
 test('what stands round a road may come after it', async () => {
   const { World } = await import('../web/js/view/world.js'), p = ROADS.find(o => o.id === 'huy'), route = unpack({ ...p, around: undefined }), w = new World(painter().canvas);

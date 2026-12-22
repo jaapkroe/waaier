@@ -4,10 +4,11 @@
 // metre; houses and coaches have sides (poly).
 //
 // pen, what they are drawn with, in the light and the haze where each stands:
-//   ctx; C(hex), a colour; leaf(hex), of leaves, by the season; top(hex), of
+//   ctx; C(hex), a colour; leaf(hex, kind), of leaves, by the season; top(hex), of
 //   what snow lies on; poly(p, colour), a flat shape of points [x, y, z, ...]
 //   on the land; look, the region's colours (flat.js); bare(kind), whether
-//   it stands bare in this season; eye, where the camera is.
+//   it stands bare in this season; season, summer where the place has
+//   none; eye, where the camera is.
 
 const TAU = 2 * Math.PI;
 const frac = v => v - Math.floor(v);
@@ -44,13 +45,13 @@ export function tree(pen, kind, x, y, s, seed) {
     if (kind === 'reed') { for (const [a, h] of [[-0.3, 0.8], [-0.1, 1], [0.12, 0.85], [0.3, 0.7]]) rect(ctx, pen.leaf('#93a562'), x + a * s, y - h * s,
       Math.max(1, s * 0.07), h * s); return; }
     if (kind === 'tuft') { for (const a of [-0.35, 0, 0.3]) rect(ctx, pen.leaf('#a9b06c'), x + a * s, y - s * (1 - Math.abs(a)), s * 0.2, s * (1 - Math.abs(a))); return; }
-    if (kind === 'heather') { rect(ctx, pen.leaf('#8f9a6a'), x - s, y - s * 0.6, 2 * s, s * 0.6); rect(ctx, C('#a05f9c'), x - s * 0.8, y - s * 0.9, 1.6 * s, s * 0.45);
-      return; }
+    if (kind === 'heather') { rect(ctx, pen.leaf('#8f9a6a'), x - s, y - s * 0.6, 2 * s, s * 0.6);
+      rect(ctx, C(pen.season === 'summer' ? '#a05f9c' : '#8a6f6d'), x - s * 0.8, y - s * 0.9, 1.6 * s, s * 0.45); return; }
     const c = ['#f4d35e', '#ffffff', '#e8657a'][Math.floor(seed * 3)];
-    if (!pen.bare('fruit')) for (const [a, h] of [[-0.9, 0.5], [0, 0.8], [0.8, 0.45]]) rect(ctx, C(c), x + a * s, y - h * s, s * 0.3, s * 0.3);
+    if (['spring', 'summer'].includes(pen.season)) for (const [a, h] of [[-0.9, 0.5], [0, 0.8], [0.8, 0.45]]) rect(ctx, C(c), x + a * s, y - h * s, s * 0.3, s * 0.3);
     return;
   }
-  const [dark, lit] = (pen.look.crowns[kind] || pen.look.crowns.broad).map(pen.leaf);
+  const [dark, lit] = (pen.look.crowns[kind] || pen.look.crowns.broad).map(c => pen.leaf(c, kind));
   // Far off a tree is a block or two.
   if (s < 13) {
     if (kind === 'pine' || kind === 'fir') return shape(ctx, dark, x - s * 0.24, y - s * 0.08, x, y - s, x + s * 0.24, y - s * 0.08);
@@ -101,7 +102,7 @@ export function tree(pen, kind, x, y, s, seed) {
   blobs(ctx, dark, x, y - s * 0.62, s * 0.3, s * 0.3, x - s * 0.18, y - s * 0.5, s * 0.2, s * 0.18, x + s * 0.2, y - s * 0.52, s * 0.19, s * 0.17);
   blobs(ctx, lit, x - s * 0.06, y - s * 0.7, s * 0.16, s * 0.14);
   if (kind === 'fruit' && s > 26) {
-    const c = C(pen.spring ? '#fbe3ea' : '#d9493a');
+    const c = C(pen.season === 'spring' ? '#fbe3ea' : '#d9493a');
     for (const [a, h] of [[-0.2, 0.52], [0.02, 0.5], [0.2, 0.58], [0.1, 0.78]]) rect(ctx, c, x + a * s, y - h * s, s * 0.05, s * 0.05);
   }
   return undefined;

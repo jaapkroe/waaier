@@ -117,12 +117,14 @@ export class World {
   // blocks are drawn with (blocks.js's pen).
   #colours() {
     const { region: S, rules, style } = this.land, { season, C, L } = this.p, look = this.look = colours(style, rules, S.hill);
-    const pen = this.pen = { ctx: this.ctx, region: S, look, eye: null, far: 0, snow: 0, narrow: S.dry, spring: season === 'spring' };
+    const pen = this.pen = { ctx: this.ctx, region: S, look, eye: null, far: 0, snow: 0, narrow: S.dry, season };
     pen.C = (hex, dark = 1) => C(hex, '', dark, 0, pen.far);
-    pen.leaf = hex => C(hex, 'leaf', 1, pen.snow * 0.25, pen.far);
+    // Pines, firs and the south's own trees keep their leaves all year.
+    pen.green = kind => !!S.leaf[kind] || kind === 'pine' || kind === 'fir';
+    pen.leaf = (hex, kind) => C(hex, pen.green(kind) ? '' : 'leaf', 1, pen.snow * 0.25, pen.far);
     // What snow lies on; given: its colour is there as pen.leaf gave it, but for the snow.
     pen.top = (hex, given = false, dark = 1) => (given ? (pen.snow > 0.3 ? C('#eef2f5', '', 1, 0, pen.far) : hex) : C(hex, '', dark, pen.snow, pen.far));
-    pen.bare = kind => season === 'winter' && !S.leaf[kind] && !['pine', 'fir'].includes(kind);
+    pen.bare = kind => season === 'winter' && !pen.green(kind);
     pen.poly = (p, colour) => this.#poly(p, colour);
     this.snowAt = z => Math.min(1, Math.max(0, (z - L.snow) / 250));
   }
@@ -218,7 +220,12 @@ export class World {
     if (m < 3 || x1 < 0 || x0 > w || y1 < 0 || y0 > h) return;
     if (typeof colour === 'function') {
       const up = colour(this.#haze(far)), down = colour(this.#haze(by));
-      if (up !== down) { colour = ctx.createLinearGradient(0, y0, 0, y1); colour.addColorStop(0, up); colour.addColorStop(1, down); } else colour = up;
+      if (up !== down) {
+        // Down the picture 1/depth goes evenly, on a flat shape.
+        const grad = ctx.createLinearGradient(0, y0, 0, y1);
+        for (const t of [0, 0.12, 0.35, 1]) grad.addColorStop(t, colour(this.#haze(1 / ((1 - t) / far + t / by))));
+        colour = grad;
+      } else colour = up;
     }
     ctx.fillStyle = colour;
     ctx.beginPath();
