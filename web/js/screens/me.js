@@ -310,7 +310,7 @@ function noBluetooth(app, why) {
     };
     return box(T('Chrome op Linux heeft Bluetooth voor websites achter een schakelaar. Open dit adres, zet de schakelaar op Enabled en start Chrome opnieuw:',
       'Chrome on Linux has Bluetooth for websites behind a switch. Open this address, set the switch to Enabled and restart Chrome:'),
-      false, h('p', { class: 'flag' }, FLAG), btn(T('Kopieer het adres', 'Copy the address'), copy),
+      false, h('p', { class: 'literal' }, FLAG), btn(T('Kopieer het adres', 'Copy the address'), copy),
       h('p', { class: 'hint' }, T('Werkt de knop Verbinden daarna nog niet, dan heeft je computer misschien geen Bluetooth LE: een dongle van 4.0 of nieuwer helpt.',
         'If Connect still does nothing after that, your computer may have no Bluetooth LE: a dongle of 4.0 or newer helps.') + rest));
   }

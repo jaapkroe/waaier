@@ -71,7 +71,7 @@ try {
   await page.goto(`http://localhost:${APP}/`);
   await page.getByRole('button', { name: /^Koppelen/ }).click();
   await page.getByRole('button', { name: 'Strava koppelen' }).click();
-  assert.equal(await page.locator('dialog[open] .copy .flag').innerText(), 'localhost');
+  assert.equal(await page.locator('dialog[open] .copy .literal').innerText(), 'localhost');
   await page.context().close();
 
   // The licences are read in the page: an app has no other window for them.

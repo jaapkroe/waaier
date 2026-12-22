@@ -105,7 +105,7 @@ export function stravaSheet() {
         h('li', {}, T('Open ', 'Open '), link('https://www.strava.com/settings/api', T('je API-instellingen bij Strava', 'your API settings at Strava')), '.'),
         h('li', {}, T('Maak een app. Naam, categorie en website kies je zelf. Bij Authorization Callback Domain vul je in:',
           'Create an app. Name, category and website are yours to choose. Under Authorization Callback Domain fill in:'),
-        h('span', { class: 'copy' }, h('b', { class: 'flag' }, host), btn(T('Kopieer', 'Copy'), copy, { cls: 'quiet', 'aria-label': T(`Kopieer ${host}`, `Copy ${host}`) }))),
+        h('span', { class: 'copy' }, h('b', { class: 'literal' }, host), btn(T('Kopieer', 'Copy'), copy, { cls: 'quiet', 'aria-label': T(`Kopieer ${host}`, `Copy ${host}`) }))),
         h('li', {}, T('Neem de Client ID en het Client Secret over (tik bij het secret op Show).', 'Copy the Client ID and the Client Secret here (tap Show by the secret).'))),
       h('label', { class: 'field tall' }, h('b', {}, 'Client ID'), who),
       h('label', { class: 'field tall' }, h('b', {}, 'Client Secret'), key),

@@ -67,7 +67,7 @@ a.btn { text-decoration: none; }
 .board.line small, .field small, .pick small, .rider small, .toggle small { display: block; }
 .board.alert { background: var(--alert); }
 /* An address to copy, as chrome://flags: whole at a tap, broken anywhere. */
-.flag { font-weight: 600; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.literal { font-weight: 600; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .copy { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; }
 /* Linked or not: a lamp and a word. */
 .state { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
