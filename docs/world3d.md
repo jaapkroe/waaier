@@ -565,9 +565,14 @@ Off unless chosen: *Settings → View → Resource meter*. Once a second it
 shows the frames a second, the main thread's time a frame, the GPU's time
 where the browser tells it, triangles and draws, the pixels per CSS pixel,
 the level of detail, how long building took and, of a world in pieces,
-which are there. Tap it for sharper or coarser.
+which are there. It is there to read: a tap on it is one on the picture.
 
-### Sharpness by itself
+### Sharpness
+
+How many pixels are drawn to a CSS pixel is chosen under *Settings → View →
+Sharpness* (`SCALES` in `world3d.js`), the next frame has it. *Automatic*
+is the screen's own, up to 2; a choice above that is drawn finer than the screen and
+shown smaller, which smooths the edges and costs that much more.
 
 A weak GPU, or software rendering, may draw few frames a second. Then the
 world is drawn coarser by itself (`Pace` in `scenery.js`), never sharper

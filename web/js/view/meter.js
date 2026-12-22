@@ -1,18 +1,18 @@
 // What drawing the ride costs, for trying the 3D world on a phone: frames a
 // second and the time from one to the next, the main thread's time a frame
 // and its share of all time, the GPU's where it says, and of the 3D world what
-// it draws, how sharp, what building it took and, of a long route's, which
-// of its pieces are there. Tap: sharper or coarser (3D
-// only); "auto" where it went coarser by itself, as the frames were slow.
+// it draws, how sharp ("auto" where it went coarser by itself, as the frames
+// were slow), what building it took and, of a long route's, which of its
+// pieces are there. To read only: the sharpness is chosen in the settings.
 import { T, h, lang } from '../ui.js';
 
 const num = (v, d = 1) => (lang() === 'nl' ? v.toFixed(d).replace('.', ',') : v.toFixed(d));
-// 0.75, 1, 1.5: as many decimals as it has.
-const sharp = v => num(v, Math.round(v * 100) % 10 ? 2 : Math.round(v * 10) % 10 ? 1 : 0);
+// A sharpness (world3d.js's SCALES), 0.75, 1, 1.5: as many decimals as it has.
+export const sharp = v => num(v, Math.round(v * 100) % 10 ? 2 : Math.round(v * 10) % 10 ? 1 : 0);
 
 export class Meter {
-  constructor(tap) {
-    this.el = h('button', { type: 'button', class: 'meter', onclick: tap, 'aria-label': T('Resourcemeter: tik voor scherpte', 'Resource meter: tap for sharpness') });
+  constructor() {
+    this.el = h('div', { class: 'meter' });
     this.from = performance.now();
     this.n = 0;
     this.busy = 0;
@@ -42,7 +42,6 @@ export class Meter {
       three && w.pieces.length > 1 && `${T('stukken', 'pieces')} ${[...w.parts.keys()].map(k => k + 1).sort((x, y) => x - y).join('+')} ${T('van', 'of')} ${w.pieces.length}`,
     ].filter(Boolean);
     this.el.replaceChildren(...lines.map(l => h('span', {}, l)));
-    this.el.disabled = !three;
     Object.assign(this, { from: now, n: 0, busy: 0, most: 0, gpu: 0, gpuN: 0 });
   }
 }

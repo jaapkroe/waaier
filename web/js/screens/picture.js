@@ -6,8 +6,9 @@
 import { SEASONS, TIMES, WEATHERS, keep, skyOf } from '../engine/sky.js';
 import { me, saveMe, store } from '../store.js';
 import { T, btn, choice, h, note, sheet, toggle } from '../ui.js';
+import { sharp } from '../view/meter.js';
 import { palette } from '../view/world.js';
-import { detail3d, textures3d } from '../view/world3d.js';
+import { SCALES, detail3d, scale3d, screenScale, textures3d } from '../view/world3d.js';
 
 export const VIEWS = ['2d', '3d', 'street'];
 
@@ -88,11 +89,13 @@ export function skySheet(app, { plan, lat, can, solo, set, redraw, world = true,
   });
 }
 
+const times = x => sharp(x) + '×';
+
 // What street view shows.
 const photos = () => T('Foto’s van de weg waar je rijdt, steeds de volgende; waar er geen is, de 3D-wereld.',
   'Photos of the road where you ride, each next one as you go; where there is none, the 3D world.');
 
-// The picture: 2D, 3D or street view; with 3D its detail and its textures,
+// The picture: 2D, 3D or street view; with 3D its detail, how sharp it is drawn and its textures,
 // with street view where the photos come from and what goes where. world:
 // the route has a 3D world (else 3D is the drawn road too); street: photos
 // may be shown on it.
@@ -118,6 +121,13 @@ export function viewField(app, draw, { world = true, street = true } = {}) {
       choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'),
         [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(),
         x => { store.set('detail3d', x); draw(); app.refresh(); })),
+    v !== '2d' && h('div', { class: 'field tall' }, h('span', {}, h('b', {}, T('Scherpte', 'Sharpness')),
+      h('small', {}, T(`Automatisch tekent zo fijn als je scherm, hier ${times(screenScale())}. Meer is fijner dan het scherm: gladdere randen, maar meer rekenwerk. `
+        + 'Is het te zwaar, dan tekent hij vanzelf grover.',
+      `Automatic draws as finely as your screen, here ${times(screenScale())}. More is finer than the screen: smoother edges, but more work. `
+        + 'When it is too heavy, it draws coarser by itself.'))),
+      h('div', { class: 'thirds' }, choice(T('Scherpte', 'Sharpness'), [[0, T('Automatisch', 'Automatic')], ...SCALES.map(x => [x, times(x)])], scale3d(),
+        x => { store.set('scale3d', x || undefined); draw(); app.refresh(); }))),
     v !== '2d' && toggle(T('Texturen', 'Textures'),
       T('Gras, asfalt, baksteen, huid: beelden op de grond, de wegen, de huizen, de borden en de renners; uit: effen kleuren',
         'Grass, asphalt, brick, skin: pictures on the ground, the roads, the houses, the signs and the riders; off: plain colours'),

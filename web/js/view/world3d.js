@@ -37,10 +37,17 @@ export const worldOf = (id, route) => (WORLDS.has(id) ? id : id === 'gpx' ? serv
 const piecesOf = (id, route) => (id.startsWith('gpx:') ? pieces(id.slice(4), route)
   : [{ from: 0, to: Infinity, url: new URL(`../../worlds/${id}.bin`, import.meta.url).href }]);
 
-// How sharp: pixels to a CSS pixel, at most the screen's own. Below 1 for a
-// weak GPU; while frames are slow it goes coarser by itself (Pace).
-export const SCALES = [0.5, 0.75, 1, 1.5, 2, 3];
-const SHARP = 2; // unless chosen: the screen's own, up to this many
+// How sharp: pixels to a CSS pixel. Unless chosen the screen's own, 1 to 2; a
+// choice goes above the screen's too, and is then drawn finer than it shows
+// (smoother edges). Below 1 for a weak GPU; while frames are slow it goes
+// coarser by itself (Pace).
+export const SCALES = [0.5, 0.75, 1, 1.5, 2];
+export const screenScale = () => Math.min(SCALES.at(-1), Math.max(1, devicePixelRatio || 1));
+// The one chosen (the nearest of SCALES, as an older app kept others too), or 0: by the screen.
+export function scale3d() {
+  const v = store.get('scale3d');
+  return v > 0 ? SCALES.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)) : 0;
+}
 // How much is drawn (engine/things.js's DETAIL): 0 low, 1 normal, 2 high.
 export const detail3d = () => { const d = store.get('detail3d'); return d === 0 || d === 2 ? d : 1; };
 // Whether the pictures of what the world is made of (generate/textures.py's) are drawn: unless turned off.
@@ -638,10 +645,7 @@ export class World3D {
 
   // The sharpness chosen, and the one drawn: that, or coarser while the
   // frames are slow.
-  get chosen() {
-    const most = Math.max(1, devicePixelRatio || 1);
-    return Math.min(most, store.get('scale3d') || SHARP);
-  }
+  get chosen() { return scale3d() || screenScale(); }
 
   get scale() {
     const c = this.chosen;
@@ -653,15 +657,6 @@ export class World3D {
 
   // Too slow for a sharpness of 1: then without shadows and loose leaves too.
   get plain() { return this.scale < 1 && this.coarser; }
-
-  // The next sharpness, round: the meter's tap.
-  sharper() {
-    const most = Math.max(1, devicePixelRatio || 1);
-    const steps = [...new Set([...SCALES.filter(s => s < most), most])];
-    const now = steps.findIndex(s => s >= this.chosen - 0.01);
-    store.set('scale3d', steps[(now + 1) % steps.length]);
-    this.drawn = '';
-  }
 
   close() {
     this.job?.worker.terminate();

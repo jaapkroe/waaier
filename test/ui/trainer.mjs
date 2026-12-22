@@ -465,27 +465,31 @@ try {
     // What each figure is: the time from frame to frame, the page's own share.
     assert.match(lines[0], /^3D · \d+ fps · per beeld \d+ ms$/);
     assert.match(lines[1], /^JS \d+,\d ms · max \d+,\d · \d+% van de tijd/);
-    assert.match(lines[2], /· ×(0,5|0,75|1)( auto)? ·/, 'a screen of 1 pixel a CSS pixel: 1 at most');
+    assert.match(lines[2], /· ×(0,5|0,75|1)( auto)? ·/, 'a screen of 1 pixel a CSS pixel: 1 at most, unless chosen');
     // The race box, the rider along ahead or behind, under the meter; on a
     // phone with a notch (the top inset) too.
     await underMeter(g.page);
-    // Coarser than 1 on a tap, round from the sharpest; not coarser by itself
-    // than the coarsest.
-    const sharp = async x => {
-      await g.page.locator('.meter').click();
-      await g.page.waitForFunction(x => document.querySelector('.meter span:nth-child(3)')?.textContent.includes(`· ×${x} ·`), x, { timeout: 5000 });
-    };
-    await g.page.evaluate(() => localStorage.setItem('waaier.scale3d', '1'));
-    await sharp('0,5');
-    await sharp('0,75');
-    assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.scale3d')), '0.75');
-    // On again in the ride: the world is built anew, with them.
+    // The meter is to read: a tap on it is one on the picture. The sharpness
+    // is a choice in the settings, by the screen until one is taken; not
+    // coarser by itself than the coarsest, and above 1 finer than this screen.
+    assert.equal(await g.page.locator('button.meter').count(), 0);
     await g.page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+    const sharp = g.page.getByRole('radiogroup', { name: 'Scherpte' });
+    assert.deepEqual(await sharp.getByRole('radio').allInnerTexts(), ['Automatisch', '0,5×', '0,75×', '1×', '1,5×', '2×']);
+    assert.equal(await sharp.getByRole('radio', { name: 'Automatisch' }).getAttribute('aria-checked'), 'true', 'by the screen at first');
+    const wide = () => g.page.evaluate(() => { const c = document.querySelector('canvas.world3d'); return c.width / c.clientWidth; });
+    for (const [name, x] of [['2×', 2], ['0,5×', 0.5]]) {
+      await sharp.getByRole('radio', { name, exact: true }).click();
+      assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.scale3d')), String(x));
+      if (x < 1) await g.page.waitForFunction(() => document.querySelector('.meter span:nth-child(3)')?.textContent.includes('· ×0,5 ·'), null, { timeout: 8000 });
+      else for (const t0 = Date.now(); Math.abs(await wide() - x) > 0.01; await sleep(50)) assert.ok(Date.now() - t0 < 8000, `drawn ${name}: ${await wide()}`);
+    }
+    // On again in the ride: the world is built anew, with them.
     await g.page.getByRole('switch', { name: /^Texturen/ }).click();
     await g.page.keyboard.press('Escape');
     for (const t0 = Date.now(); !pictures.length; await sleep(200)) assert.ok(Date.now() - t0 < 20000, 'textures asked for once on');
     assert.deepEqual(g.errors, []);
-    console.log('ok  the world, its detail, its textures (off: none asked for; on in the ride: built anew with them) and the meter chosen before the ride; the meter says all it measures, the race box under it, and a tap goes coarser than 1');
+    console.log('ok  the world, its detail, its textures (off: none asked for; on in the ride: built anew with them) and the meter chosen before the ride; the meter says all it measures, the race box under it; the sharpness chosen in the settings, above the screen too');
   }
   // Alone, without company, to a finish: the race box under the meter too.
   const k = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false, resources: true, solo: { plan: { mode: 'ride', route: 'alpe', bots: 0, finish: { laps: 1 } }, road: null } } });

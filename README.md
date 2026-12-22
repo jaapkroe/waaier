@@ -119,7 +119,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   riders who come along are as they are: a man or a woman, with their own
   skin and hair. Its textures, the pictures
   of what the ground, the roads, the houses, the signs and the riders are
-  made of, can be turned off in the settings.
+  made of, can be turned off in the settings, and how sharp it is drawn is
+  chosen there too: by your screen, coarser for a weak device, or finer.
 - **Workouts**: eleven to start with, each with a sentence on what it does;
   change one, build your own from blocks and intervals, or open a Zwift
   `.zwo`, an `.erg` or an `.mrc` (ramps, free riding and the texts at their

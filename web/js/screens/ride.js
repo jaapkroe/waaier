@@ -204,7 +204,7 @@ export function rideScreen(app) {
     if (world3d && !world3d.ready && !world3d.waiting && !loading) { count.before((loading = new Loading()).el); loading.of = world3d; }
     pickBake();
     const wants = store.get('resources') === true;
-    if (wants && !meter) view.append((meter = new Meter(() => world3d?.sharper())).el);
+    if (wants && !meter) view.append((meter = new Meter()).el);
     if (!wants && meter) { meter.el.remove(); meter = null; }
     pickStreet();
   }
