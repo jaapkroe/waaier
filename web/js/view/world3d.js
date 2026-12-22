@@ -19,6 +19,8 @@ import { hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { heat } from '../where.js';
 import { pieces, served } from '../worlds.js';
+import { Actors } from './actors3d.js';
+import { Letters } from './letters3d.js';
 import { Light } from './light.js';
 import { Pictures, UNITS } from './pictures.js';
 import { RIDER_CORNER, lookOf, pose, riderModel } from './rider3d.js';
@@ -67,6 +69,7 @@ const TREES_AT = [{ full: 150, far: 900 }, { full: 200, far: 1000 }, { full: 330
 // The texture units of the shaders' samplers of pictures.js.
 const SAMPLERS = { uLeaves: UNITS.sheets, uMats: UNITS.ground, uMatSlopes: UNITS.groundSlopes, uKit: UNITS.kit, uFronts: UNITS.fronts,
   uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide };
+const ALIVE = 15; // pictures a second of who is along the road, while nothing else moves
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
 export class World3D {
@@ -123,6 +126,9 @@ export class World3D {
     if (!this.pieces.length) this.failed = 'no world';
     this.c.addEventListener('webglcontextlost', () => { this.failed = 'lost'; this.ready = false; });
   }
+
+  // What makes a sound near the road, for the sound of the ride (engine/actors.js's nearby).
+  get near() { return (this.nears ||= [...this.parts.values()].flatMap(p => p.heard).sort((a, b) => a.d - b.d)); }
 
   // The light over it now (engine/sky.js's lightOf).
   get L() { return this.light.L; }
@@ -200,6 +206,8 @@ export class World3D {
     if (gl && !gl.isContextLost()) {
       for (const k of [...this.parts.keys()]) this.#drop(k);
       for (const b of this.shared) gl.deleteBuffer(b);
+      this.actors?.close();
+      this.letters?.close();
       this.light.close();
       this.made?.close();
       gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -215,6 +223,8 @@ export class World3D {
     if (this.failed) return;
     try {
       this.parts.set(k, this.#upload(m));
+      this.actors.add(k, m.life, this.parts.get(k).ground);
+      this.nears = null;
     } catch (e) {
       this.failed = String(e?.message || e);
       return;
@@ -224,6 +234,7 @@ export class World3D {
       this.place = placer(this.route, m.lat0, m.lon0);
       Object.assign(this, { path: { lane: m.lane, leeway: m.leeway }, land: m.land, by: m.by, bare: new Set(m.bare) });
     }
+    this.letters.add(k, m.life, this.place);
     this.light.far = m.fog;
     this.built = m.stats;
   }
@@ -236,6 +247,9 @@ export class World3D {
     for (const b of p.buffers) gl.deleteBuffer(b);
     for (const v of p.vaos) gl.deleteVertexArray(v);
     for (const g of p.signs) if (g.map) gl.deleteTexture(g.map);
+    this.actors.drop(k);
+    this.nears = null;
+    this.letters.drop(k);
   }
 
   #program(vs, fs) {
@@ -274,6 +288,9 @@ export class World3D {
     this.patch = this.#program(BOARD_VS, PATCH_FS);
     this.sign = this.#program(BOARD_VS, SIGN_FS);
     this.skyP = this.#program(SKY_VS, SKY_FS);
+    // Who is along the road, and what they painted on it.
+    this.actors = new Actors(gl, (vs, fs) => this.#program(vs, fs), !!this.shadows, m.land);
+    this.letters = new Letters(gl, (vs, fs) => this.#program(vs, fs), !!this.shadows, target => this.#sharp(target));
     const vao = (data, ...sizes) => {
       const v = gl.createVertexArray(), all = sizes.reduce((a, b) => a + b, 0);
       gl.bindVertexArray(v);
@@ -391,14 +408,14 @@ export class World3D {
     return {
       vao, buffers, vaos, trees, all: m.trees, runs: m.runs, boxes: m.boxes, near: new Float32Array(m.boxes.length / 6), groves: m.groves,
       groveNear: new Float32Array(m.groves.length / 6), decos: m.decos, decoNear: new Float32Array(m.decos.length / 6), decoFar: m.decoFar,
-      ground: new Ground(m.ground, m.ground.data), signs: m.signs,
+      ground: new Ground(m.ground, m.ground.data), signs: m.signs, heard: m.life.near,
     };
   }
 
   // The room across the road at d, for engine/bunch.js.
   across(d) { return acrossAt(this.path, this.route, d); }
 
-  // s: as World's: {route, d, dt, eye, riders, wider}
+  // s: as World's: {route, d, dt, eye, riders, wider}, and clock: the ride's, s, the same for all in it (engine/actors.js's driving).
   draw(s) {
     if (!this.ready) return;
     const t0 = performance.now();
@@ -412,9 +429,13 @@ export class World3D {
     const cam = this.cam;
     const scale = this.scale;
     const riders = this.#riders(view, w, s);
+    // Who is along the road moves on also while the riders stand still: some pictures a second for that, but at the low detail.
+    this.clock = s.clock ?? this.time;
+    this.letters.riders(s.riders.map(r => r.who || r.name));
+    const alive = this.detail ? Math.floor(this.clock * ALIVE) : 0;
     // A piece more or less, or another under the rider (its far ground), is another picture.
     const key = [cam.x.toFixed(2), cam.y.toFixed(2), cam.z.toFixed(2), cam.yaw.toFixed(4), cam.pitch.toFixed(4), w, h, scale, fr.x, fr.y, fr.w, fr.h,
-      this.at, ...this.parts.keys(), ...riders.flatMap(r => [...r.at, r.turned].map(v => v.toFixed(2)))].join();
+      this.at, ...this.parts.keys(), alive, ...riders.flatMap(r => [...r.at, r.turned].map(v => v.toFixed(2)))].join();
     this.frame.drew = key !== this.drawn;
     if (this.frame.drew) { this.drawn = key; this.#render(view, w, h, scale, riders); }
     // The time from one picture to the next, while it moves, sets the pace.
@@ -507,7 +528,9 @@ export class World3D {
       }
     };
     let tris = 0, draws = 0;
-    for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS]) this.frame[k] = 0;
+    for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS, 'life']) this.frame[k] = 0;
+    const count = ([t, d]) => { tris += t; draws += d; this.frame.life += t; };
+    this.actors.frame(cam, { clock: this.clock, time: this.time, riders: riders.map(r => r.at), detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded });
     // A program of those above for use: seen by `v` from `c`.
     const use = ({ p, u }, v = view, c = cam) => {
       gl.useProgram(p);
@@ -609,7 +632,7 @@ export class World3D {
     // the others (bridges and walls too), its trees in full in the nearer.
     if (shaded) this.shadows.frame(cam, [...this.parts.keys()].join(), (k, v, c) => {
       const { mesh, tree, rider } = this.casts;
-      if (!k) { use(rider, v, c); cyclists(rider, [c.x, c.y, c.z], true); return; }
+      if (!k) { use(rider, v, c); cyclists(rider, [c.x, c.y, c.z], true); count(this.actors.draw(p => use(p, v, c), 'moving')); return; }
       look(v, c);
       use(mesh, v, c);
       gl.uniform1f(mesh.u.uLift, 0);
@@ -618,7 +641,7 @@ export class World3D {
       use(tree, v, c);
       gl.uniform1f(tree.u.uFar, 1e6);
       trees(tree, TREES, boughs, [[k - 1, 0, Infinity]]);
-      if (k === 1) leafy(tree, TREES);
+      if (k === 1) { leafy(tree, TREES); count(this.actors.draw(p => use(p, v, c), 'near')); }
     });
     look(view, cam);
     gl.viewport(0, 0, W, H);
@@ -650,10 +673,12 @@ export class World3D {
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       draws++;
     };
-    use(this.patch);
     over(true, false);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(-3, -6);
+    count(this.letters.draw(use, shaded, false));
+    if (!plain) draws += this.actors.feet(use);
+    use(this.patch);
     gl.bindVertexArray(this.boardVao);
     for (const { at: [x, y, z], ahead: [a, b, c] } of riders) {
       board(this.patch, [x - a * 1.1, y - b * 1.1, z - c * 1.1 + 0.035], [b * 0.8, -a * 0.8, 0], [a * 2.3, b * 2.3, c * 2.3]);
@@ -662,6 +687,10 @@ export class World3D {
     over(false);
     use(rider);
     cyclists(rider, eye);
+    count(this.actors.draw(use, shaded));
+    over(true, false);
+    count(this.letters.draw(use, shaded, true));
+    over(false);
     use(tree);
     gl.uniform1f(tree.u.uFar, at.far);
     trees(tree, TREES, boughs, [[0, 0, at.full], [1, at.full, at.far]]);

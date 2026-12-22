@@ -214,7 +214,7 @@ export function parked(land) {
     const p = road[n];
     if (!land.town(n) || !STREETS.has(p.k) || !land.ours(p.d) || land.again(p.d)) continue;
     const full = dice(seed, 5, Math.floor(p.d / 90), side)(), r = dice(seed, 6, n, side);
-    if (r() > full * full * 0.62) continue;
+    if (r() > 0.1 + full * full * 0.75) continue;
     const kind = pick(PARKED, r()) || 'hatch';
     beside(n, side, kind, 0.12 + 0.1 * r(), r, 0.45);
   }
@@ -460,7 +460,7 @@ export function people(land, crowd) {
         if (Math.abs(h - p.z) > 0.9 || out.slice(-60).some(q => Math.hypot(q.x - x, q.y - y) < 0.5)) continue;
         // Towards the road, and down it to who comes.
         const to = p.dir + Math.PI + side * (0.5 + 0.9 * look), lively = Math.min(1, 0.25 + k * 1.1);
-        const pose = u < 0.09 * lively ? 'flag' : u < 0.36 * lively ? 'cheer' : u < 0.6 * lively ? 'wave' : u < 0.88 * lively ? 'clap' : 'stand';
+        const pose = u < 0.06 * lively ? 'flag' : u < 0.36 * lively ? 'cheer' : u < 0.6 * lively ? 'wave' : u < 0.88 * lively ? 'clap' : 'stand';
         out.push({ kind: 'person', x, y, z: h, dir: wrap(to), size: (child ? 0.66 : 0.94 + 0.13 * s), seed: s, pose, d: p.d, side: side * o, rank,
           flag: pose === 'flag' ? (look < 0.55 ? home : ABROAD[Math.floor(look * 997) % ABROAD.length]) : undefined });
       }

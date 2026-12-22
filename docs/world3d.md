@@ -401,7 +401,7 @@ the grade, which is of the 3D world's colours. Night is not among the times.
 One WebGL2 canvas fills the screen, under the drawn world's 2D canvas, on
 which the names and the rain are drawn as on the drawn road. Its shaders are
 in `view/shaders/`, by what they draw: the ground, roads and houses, the
-trees, the riders, the boards (signs), the sky. The textures' units: 0 a
+trees, the riders, who is along the road, the boards (signs), the sky. The textures' units: 0 a
 sign's own, 1 the shadows, 3 and 7 the two skies, 14 and 15 while the
 pictures are painted, and those of the [pictures](#pictures) (`UNITS`).
 The camera aims at the part of the picture the riders' row, the numbers and
@@ -474,6 +474,30 @@ is light. They are asked for each time, one by one: what is not there stays
 painted. With the textures turned off (*Settings → View → Textures*,
 `textures3d`) only the trees, the plants and the sky have theirs, and when
 frames are slow (`plain`) none but the sky.
+
+### Life along the road
+
+Who stands and drives there ([above](#building-it-webjsenginesceneryjs-in-a-worker))
+is drawn by `web/js/view/actors3d.js`: each kind a model made in code
+(`web/js/view/models3d.js`) at its real size, in full near by, plainer
+further on and a few faces far off (`REACH`), as many times as there are of
+it in one draw, each with its own colours (`COATS`, `looks`), as its seed
+has them. The shader (`view/shaders/actors.js`) moves them, each part about
+its joint: heads go down to the grass and up again, a cow walks on a little
+and turns round, tails, wings and wheels, arms that wave and clap, flags.
+Who stands still is looked for again only when the camera has gone some way;
+the cars, the flocks that fly up and the birds that circle are put in their
+place for each picture, by the ride's clock, which is the same for all. They
+are lit and throw shadows as the riders do, and have a dim patch under them,
+so they stand on the ground also where no shadow falls. While the riders
+stand still they go on, at fewer pictures a second (`ALIVE` in
+`world3d.js`); at the low detail, and while frames are slow (`plain`), there
+are fewer, plainer ones.
+
+What fans painted on the road (`web/js/view/letters3d.js`) lies on it as
+strips that follow it, all words in one picture made in the app, worn by the
+wheels. In some of the places for a name stands the first name of a rider of
+the group.
 
 ### Trees and plants
 

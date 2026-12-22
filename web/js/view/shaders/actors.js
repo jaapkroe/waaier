@@ -1,0 +1,321 @@
+// The shaders of who lives, stands and drives along the road
+// (view/actors3d.js), each as many times as there are of it, and of the
+// words painted on the road (view/letters3d.js).
+import { EX } from '../../engine/scenery.js';
+import { ELBOW, FIXED_AT, JOINTS, PAINTS, SHOULDER, fixed } from '../models3d.js';
+import { SUNLIT } from '../shadows.js';
+import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE } from './scene.js';
+
+const f3 = v => v.toFixed(3), J = Object.fromEntries(JOINTS.map((k, i) => [k, i]));
+// What one has besides its model, as bits of aHow.z: a cap, long hair, horns; lying down; bare shins and bare forearms.
+export const HAS = { hat: 1, long: 2, horns: 4, lies: 8, shins: 16, sleeves: 32 };
+// How someone stands (aHow.w).
+export const POSES = ['stand', 'wave', 'clap', 'cheer', 'flag'];
+
+// What each of them has, 12 numbers and four colours (actors3d.js's ROW).
+const EACH = `
+layout(location = 3) in vec4 aAt;   // where it stands, and how big it is
+layout(location = 4) in vec4 aHow;  // the way it looks (rad from the north), its seed, what it has (HAS); of a car how far it has driven, m,
+                                    // of a bird its wings, -1..1, of someone the pose, of the arch half its width
+layout(location = 5) in vec4 aLean; // how the ground rises, m a m to the east and the north; how far it is there, 0..1; 1: on a road, which lies higher
+`;
+// From where it stands, seen from the eye; and where an animal is on its way
+// (goes): now and then it walks `walks` m on and turns round, and later goes
+// back; one that swims drifts about. along: m from its place, round: how far
+// it has turned; gives how much it walks just now, 0..1.
+const STAND = `
+const float EX = ${f3(EX)};
+float part(float a, float b, float x) { return clamp((x - a) / (b - a), 0.0, 1.0); }
+float goes(vec4 how, float walks, bool swims, out vec2 along, out float round) {
+  float seed = how.y, own = fract(seed * 91.7), u = fract(uTime / (80.0 + 60.0 * own) + seed * 7.0);
+  along = vec2(0.0);
+  round = 0.0;
+  if ((int(how.z + 0.5) & ${HAS.lies}) != 0) return 0.0;
+  if (swims) {
+    along = 0.55 * vec2(sin(uTime * 0.11 + seed * 40.0), cos(uTime * 0.083 + own * 50.0));
+    round = 0.5 * sin(uTime * 0.07 + seed * 20.0);
+    return 0.0;
+  }
+  if (walks == 0.0) return 0.0;
+  along = vec2(sin(how.x), cos(how.x)) * walks * (part(0.40, 0.45, u) - part(0.90, 0.95, u));
+  round = 3.14159 * (smoothstep(0.45, 0.49, u) + smoothstep(0.95, 1.0, u));
+  return part(0.38, 0.40, u) * (1.0 - part(0.49, 0.51, u)) + part(0.88, 0.90, u);
+}
+vec3 stand(vec4 at, vec2 along, vec4 lean) {
+  vec3 b = vec3(at.xy + along - uCam.xy, uBase + (at.z - uBase) * EX - uCam.z + dot(lean.xy, along));
+  b.z += lean.w * 0.1 * (1.0 + length(b) * 0.004);
+  return b;
+}`;
+
+export const ACTOR_VS = `#version 300 es
+${SCENE}
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aN;
+layout(location = 2) in vec4 aOf;   // its paint + 32 x its joint, and the joint's point (models3d.js)
+${EACH}
+layout(location = 6) in vec4 aA;    // its own colours
+layout(location = 7) in vec4 aB;
+layout(location = 8) in vec4 aC;
+layout(location = 9) in vec4 aD;
+uniform mat4 uM;
+uniform vec3 uCam;
+uniform float uBase;
+uniform float uFar;   // m: none is drawn beyond
+uniform vec4 uHead;   // models3d.js's head
+uniform vec4 uWays;   // m it walks at a time; how much of the time its nose is in the grass; whether it swims; how high its belly is, m
+uniform float uTall;  // m
+out vec4 vCol;        // its paint, and how much that shines
+out highp vec3 vOn;   // where on it, m
+out highp vec3 vN;
+out highp vec3 vP;
+out float vAo;
+out float vSunny;     // how much of the sun the clouds let through
+out float vFog;
+flat out float vSeed;
+flat out float vOwn;  // 1: the paint is its coat
+flat out vec3 vPatch; // its second colour
+const vec4 FIXED[${fixed.length}] = vec4[](${fixed.map(c => `vec4(${c.map(f3)})`)});
+${HAZE}
+${CURVE}
+${CLOUDS}
+${STAND}
+void spin(inout vec2 v, float a) { float c = cos(a), s = sin(a); v = vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
+// About the axis across it (x), that along it (y) and the upright one (z), a point and what it faces.
+void nod(inout vec3 p, inout vec3 n, vec3 at, float a) { p -= at; spin(p.yz, a); spin(n.yz, a); p += at; }
+void roll(inout vec3 p, inout vec3 n, vec3 at, float a) { p -= at; spin(p.xz, a); spin(n.xz, a); p += at; }
+void yaw(inout vec3 p, inout vec3 n, vec3 at, float a) { p -= at; spin(p.xy, a); spin(n.xy, a); p += at; }
+void main() {
+  int of = int(aOf.x + 0.5), paint = of & 31, joint = of >> 5, has = int(aHow.z + 0.5);
+  float seed = aHow.y, own = fract(seed * 91.7), t = uTime, turned = aHow.x;
+  vec3 p = aPos, n = aN, at = aOf.yzw;
+  float e = at.x < 0.0 ? -1.0 : 1.0;
+  vec2 along = vec2(0.0);
+  float up = 0.0;
+  bool lies = (has & ${HAS.lies}) != 0;
+  if (uWays.y > 0.0) {
+    // It stands with its nose in the grass, and now and then looks up or walks on.
+    float round, on = goes(aHow, uWays.x, uWays.z > 0.5, along, round);
+    turned += round;
+    float looks = sin(t * 0.21 + seed * 60.0) + 0.6 * sin(t * 0.083 + own * 40.0);
+    float down = lies ? 0.0 : (1.0 - on) * smoothstep(-0.25, 0.25, uWays.y * 3.2 - 1.6 - looks);
+    if (joint == ${J.head} || joint == ${J.horns}) {
+      vec3 q = vec3(0.0, uHead.xy);
+      p.yz = q.yz + (p.yz - q.yz) * (1.0 + uHead.w * down);
+      nod(p, n, q, -uHead.z * down * (1.0 - 0.04 * sin(t * 3.0 + seed * 50.0)));
+      yaw(p, n, q, 0.35 * sin(t * 0.4 + seed * 30.0) * (1.0 - 0.6 * down));
+    } else if (joint == ${J.tail}) roll(p, n, at, 0.5 * sin(t * 2.6 + seed * 70.0) * smoothstep(0.1, 0.8, sin(t * 0.37 + own * 30.0)));
+    else if (joint == ${J.legA} || joint == ${J.legB}) {
+      if (lies) p.z *= 0.12; else nod(p, n, at, (joint == ${J.legA} ? 0.34 : -0.34) * on * sin(t * 4.2 + seed * 9.0));
+    }
+    if (lies && joint != ${J.legA} && joint != ${J.legB}) p.z -= uWays.w * 1.03;
+    if (uWays.z > 0.5) up = 0.012 * sin(t * 1.7 + seed * 30.0);
+  }
+  if (joint == ${J.arm} || joint == ${J.fore}) {
+    int pose = int(aHow.w + 0.5);
+    float beat = t * (6.0 + 2.5 * own) + seed * 40.0, a = 0.06 + 0.05 * sin(t * 0.7 + seed * 20.0), b = 0.07, bend = 0.2, in_ = 0.0, sway = 0.0;
+    bool one = pose == 1 && e > 0.0;
+    if (pose == 0 && own > 0.45) { a = 0.32; bend = 1.75; in_ = 0.95; } // arms crossed
+    else if (one) { a = 0.25; b = 2.35; sway = 0.55 * sin(beat); bend = 0.1; }
+    else if (pose == 2) { a = 0.55; bend = 1.45; in_ = 0.42 + 0.24 * sin(beat * 1.5); }
+    else if (pose == 3) { a = 2.65 + 0.28 * sin(beat); b = -0.34 - 0.1 * own; bend = 0.3 + 0.25 * sin(beat + 1.0); }
+    else if (pose == 4) { a = 0.75; bend = 0.95; in_ = e > 0.0 ? 0.0 : 1.0; }
+    if (joint == ${J.fore}) {
+      vec3 q = vec3(e * ${f3(ELBOW[0])}, ${f3(ELBOW[1])}, ${f3(ELBOW[2])});
+      nod(p, n, q, bend);
+      yaw(p, n, q, e * in_);
+      roll(p, n, q, sway);
+    }
+    vec3 s = vec3(e * ${f3(SHOULDER[0])}, ${f3(SHOULDER[1])}, ${f3(SHOULDER[2])});
+    nod(p, n, s, a);
+    roll(p, n, s, e * b);
+  }
+  if (joint == ${J.wheel}) nod(p, n, at, -aHow.w / at.z);
+  if (joint == ${J.wing} || joint == ${J.tip}) {
+    if (joint == ${J.tip}) roll(p, n, at, e * (aHow.w * 0.55 - 0.08));
+    roll(p, n, vec3(0.0), e * (0.14 + aHow.w * 0.7));
+  }
+  if (joint == ${J.cloth}) {
+    float s = p.x - at.x, w = 7.0 * s - t * 8.0 - seed * 30.0;
+    if (at.x > 0.0) {
+      p.y += 0.17 * s * sin(w);
+      p.z += -0.16 * s * s + 0.05 * s * sin(w * 0.6);
+      n = normalize(vec3(-0.17 * (sin(w) + 7.0 * s * cos(w)), 1.0, 0.0)) * sign(n.y);
+    }
+    vec3 q = vec3(0.27, 0.35, 1.05);
+    roll(p, n, q, 0.35 * sin(t * (2.0 + own) + seed * 9.0));
+    nod(p, n, q, -0.12 + 0.12 * sin(t * 1.3 + seed * 5.0));
+  }
+  if (joint == ${J.span}) p.x += at.x * aHow.w;
+  bool gone = (joint == ${J.hat} && (has & ${HAS.hat}) == 0) || (joint == ${J.long} && (has & ${HAS.long}) == 0) || (joint == ${J.horns} && (has & ${HAS.horns}) == 0);
+  if (uWays.y < 0.0) { // people: some jump, all shift their weight
+    turned += 0.18 * sin(t * 0.5 + seed * 20.0);
+    if (aHow.w > 2.5 && aHow.w < 3.5) up = 0.11 * own * max(0.0, sin(t * (6.0 + 2.5 * own) + seed * 40.0));
+  }
+  vOn = aPos;
+  float c = cos(turned), s = sin(turned);
+  p.xy = vec2(c * p.x + s * p.y, c * p.y - s * p.x);
+  n.xy = vec2(c * n.x + s * n.y, c * n.y - s * n.x);
+  vec3 b = stand(aAt, along, aLean);
+  vFog = haze(b);
+  float size = aAt.w * aLean.z * (1.0 - smoothstep(uFar * 0.75, uFar, length(b)));
+  b.z -= fall(b.xy);
+  b += vec3(p.xy, p.z + up + dot(aLean.xy, p.xy)) * size;
+  gl_Position = gone || size < 0.02 ? vec4(0.0, 0.0, -2.0, 1.0) : uM * vec4(b, 1.0);
+  vP = b;
+  vN = normalize(n - vec3(aLean.xy * n.z, 0.0));
+  vAo = mix(0.55, 1.0, smoothstep(0.0, 0.45 * uTall, aPos.z));
+  if (paint == ${PAINTS.indexOf('shin')}) paint = (has & ${HAS.shins}) != 0 ? 2 : 1;
+  if (paint == ${PAINTS.indexOf('sleeve')}) paint = (has & ${HAS.sleeves}) != 0 ? 2 : 0;
+  vCol = paint == 0 ? vec4(aA.rgb, 0.0) : paint == 1 ? vec4(aB.rgb, 0.0) : paint == 2 ? vec4(aC.rgb, 0.0) : paint == 3 ? vec4(aD.rgb, 0.0) : FIXED[paint - ${FIXED_AT}];
+  vOwn = paint == 0 ? 1.0 : 0.0;
+  vSeed = seed;
+  vSunny = shaded(aAt.xy);
+  vPatch = aB.rgb;
+}`;
+
+// Lit for each pixel. A coat (uCoat, actors3d.js's COATS): 1 patches of its
+// second colour (aB), 2 wool, 3 long hair, 4 pale below. What shines shows
+// the sky, more the flatter one looks along it, and the sun.
+export const ACTOR_FS = `#version 300 es
+precision mediump float;
+${SCENE}
+in vec4 vCol;
+in highp vec3 vOn;
+in highp vec3 vN;
+in float vAo;
+in float vSunny;
+in float vFog;
+flat in float vSeed;
+flat in float vOwn;
+uniform int uCoat;
+flat in vec3 vPatch;
+uniform float uShines; // how much its own paint does
+out vec4 o;
+${SUNLIT}
+${LIGHT}
+${GRADED}
+${HAZED}
+highp float hash(highp vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float noise(highp vec3 p) {
+  highp vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+void main() {
+  highp vec3 n = normalize(vN);
+  vec3 c = vCol.rgb;
+  float shines = max(vCol.a, vOwn * uShines);
+  if (vOwn > 0.5 && uCoat > 0) {
+    highp vec3 at = vOn + vSeed * vec3(31.0, 47.0, 19.0), wide = fwidth(vOn);
+    // How fine a grain one sees at all here: none finer than the pixels.
+    float fine = 1.0 - smoothstep(0.015, 0.05, max(wide.x, max(wide.y, wide.z)));
+    if (uCoat == 1) c = mix(c, vPatch, smoothstep(0.47, 0.485, noise(at * vec3(2.1, 1.9, 1.8)) * 0.82 + noise(at * 5.0) * 0.18));
+    else if (uCoat == 2) { float w = noise(at * 17.0) - 0.5; c *= 1.0 + 0.4 * w * fine;
+      n = normalize(n + 0.5 * fine * vec3(noise(at * 17.0 + 5.0) - 0.5, noise(at * 17.0 + 9.0) - 0.5, w)); }
+    else if (uCoat == 3) c *= 1.0 + fine * (0.35 * noise(vec3(at.xy * 60.0, at.z * 9.0)) + 0.2 * noise(vec3(at.xy * 24.0, at.z * 5.0)) - 0.28);
+    else c = mix(c, vec3(0.86, 0.8, 0.7), (1.0 - smoothstep(-0.8, -0.35, vN.z)) * 0.8);
+  }
+  float s = sunlit(n, 1.0) * vSunny;
+  c = graded(c * light(n, s, vAo));
+  if (shines > 0.0) {
+    highp vec3 v = normalize(vP), r = reflect(v, n);
+    float edge = pow(1.0 - clamp(-dot(v, n), 0.0, 1.0), 4.0);
+    vec3 sky = r.z > 0.0 ? mix(uLow.rgb, uTop.rgb, smoothstep(0.05, 0.7, r.z)) : uLow.rgb * mix(0.55, 0.3, min(1.0, -4.0 * r.z));
+    c = mix(c, sky, shines * (0.07 + 0.55 * edge)) + shines * uShine * s * pow(max(dot(r, uToSun), 0.0), 90.0) * 0.7;
+  }
+  o = vec4(hazed(min(c, 1.0), vFog), 1.0);
+}`;
+
+// The dim patch under each of them, where little of the sky's light comes: 6 corners, no buffer of their own.
+export const FOOT_VS = `#version 300 es
+${SCENE}
+${EACH}
+layout(location = 6) in vec4 aFoot; // half as long and as wide as it is, m; how far it walks, m, and whether it swims
+uniform mat4 uM;
+uniform vec3 uCam;
+uniform float uBase;
+uniform float uFar;
+out vec2 vXY;
+out float vDim;
+${CURVE}
+${STAND}
+void main() {
+  vec2 q = vec2(gl_VertexID == 1 || gl_VertexID == 2 || gl_VertexID == 4 ? 1.0 : -1.0, gl_VertexID == 2 || gl_VertexID > 3 ? 1.0 : -1.0);
+  vec2 along;
+  float round;
+  goes(aHow, aFoot.z, aFoot.w > 0.5, along, round);
+  float c = cos(aHow.x + round), s = sin(aHow.x + round);
+  vec2 p = q * (aFoot.yx * 1.12 + 0.12) * aAt.w;
+  vec3 b = stand(aAt, along + vec2(c * p.x + s * p.y, c * p.y - s * p.x), aLean);
+  b.z += 0.03 * (1.0 + length(b) * 0.02) - fall(b.xy);
+  vXY = q;
+  vDim = 0.5 * aLean.z * (1.0 - smoothstep(uFar * 0.6, uFar, length(b)));
+  gl_Position = vDim > 0.0 ? uM * vec4(b, 1.0) : vec4(0.0, 0.0, -2.0, 1.0);
+}`;
+export const FOOT_FS = `#version 300 es
+precision mediump float;
+in vec2 vXY;
+in float vDim;
+out vec4 o;
+void main() { vec2 q = vXY * vXY; o = vec4(0.0, 0.0, 0.0, vDim * (1.0 - smoothstep(0.25, 1.0, sqrt(dot(q, q))))); }`;
+
+// Words: on the road as it runs, or on the arch (its face upright). uv: where in their picture; worn 0..1.
+export const WORD_VS = `#version 300 es
+${SCENE}
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aN;
+layout(location = 2) in vec4 aWord; // where in the picture, how worn, its seed
+uniform mat4 uM;
+uniform vec3 uCam;
+uniform float uBase;
+out vec3 vP;
+out vec3 vN;
+out highp vec4 vWord;
+out highp vec2 vAt;
+out float vSunny;
+out float vFog;
+${HAZE}
+${CURVE}
+${CLOUDS}
+void main() {
+  vec3 p = vec3(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${f3(EX)} - uCam.z);
+  vFog = haze(p);
+  p.z -= fall(p.xy);
+  if (aN.z > 0.5) p.z += 0.13 * (1.0 + length(p) * 0.004); // as the lines on the road
+  vP = p;
+  vN = aN;
+  vWord = aWord;
+  vAt = fract(aPos.xy / 512.0) * 512.0;
+  vSunny = shaded(aPos.xy);
+  gl_Position = uM * vec4(p, 1.0);
+}`;
+export const WORD_FS = `#version 300 es
+precision mediump float;
+${SCENE}
+in vec3 vN;
+in highp vec4 vWord;
+in highp vec2 vAt;
+in float vSunny;
+in float vFog;
+uniform sampler2D uWords;
+${HAZED}
+out vec4 o;
+${SUNLIT}
+${LIGHT}
+${GRADED}
+highp float hash(highp vec2 p) { highp vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(highp vec2 p) {
+  highp vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void main() {
+  float a = texture(uWords, vWord.xy).r, worn = vWord.z;
+  // The road shows through where the wheels have worn it: grains and patches.
+  if (vN.z > 0.5) a *= 1.0 - worn * smoothstep(0.35, 0.85, 0.55 * noise(vAt * 1.7) + 0.45 * noise(vAt * 23.0)) * 1.25;
+  a = clamp(a, 0.0, 1.0) * (1.0 - 0.25 * worn);
+  if (a < 0.02) discard;
+  vec3 c = vN.z > 0.5 ? mix(vec3(0.83, 0.82, 0.79), vec3(0.62, 0.61, 0.59), worn) : vec3(0.93);
+  o = vec4(hazed(graded(c * light(vN, sunlit(vN, 1.0) * vSunny, 1.0)), vFog), a);
+}`;
