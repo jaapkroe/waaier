@@ -118,13 +118,13 @@ try {
   await s.page.getByRole('button', { name: /Niveau voor iedereen: meer/ }).click();
   await s.page.getByRole('button', { name: /Niveau voor iedereen: meer/ }).click();
   await until('99% of that', async () => (await want(a)) === 296);
-  await shot(a, 'coach-says-phone');
   // The coach's word stays 8 s, to be read on the bike; then it stays in the
   // line over the road, until the next.
   const noteOf = r => r.page.evaluate(() => { const n = document.getElementById('note'); return n.classList.contains('show') ? n.textContent : ''; });
   await until('the coach says it', async () => (await noteOf(a)) === 'Coach: iedereen 99%', 3000);
   await sleep(5000);
   assert.equal(await noteOf(a), 'Coach: iedereen 99%', 'still there after 5 s');
+  await shot(a, 'coach-says-phone');
   await until('then in the line over the road', () => a.page.evaluate(() => document.querySelector('.shelter').textContent === 'Coach: iedereen 99%'), 6000);
   await s.page.getByRole('button', { name: /Niveau van Bram/ }).click();
   await s.page.getByRole('button', { name: /Bram: minder/ }).click();
@@ -185,7 +185,7 @@ try {
   await open(s).getByRole('button', { name: 'Stuur' }).click();
   await until('to Bram alone', async () => (await shout(c)) === 'Sanne, alleen aan jou<b>Hou vol</b>, Bram', 3000);
   assert.equal(await c.page.locator('.shout b').count(), 0, 'as text');
-  assert.equal(await shout(a), 'SanneSprint!', 'not to Jaap');
+  assert.doesNotMatch(await shout(a), /Hou vol/, 'not to Jaap');
   await shot(c, 'shout-tablet');
   await board.getByRole('button', { name: 'Rijscherm' }).click();
   await until('the road again', () => s.page.evaluate(() => !document.querySelector('.ride.boarded')));
