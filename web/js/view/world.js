@@ -2,6 +2,7 @@
 // over a dam or a bridge with water on both sides, with the riders on it.
 // In the season, the light and the weather of the ride (sky). Also draws
 // only the riders, over street photos.
+import { leaning } from '../engine/bunch.js';
 import { passes, pattern } from '../engine/lines.js';
 import { heading, spot, turn, waterAt } from '../engine/route.js';
 import { lightOf, seasonal, tone } from '../engine/sky.js';
@@ -150,7 +151,13 @@ export class World {
     for (const { r, p } of riders) {
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
       this.pedal.set(r.id, turned);
-      cyclist(ctx, p.x + (r.side || 0) * p.k, p.y, p.k, r, turned);
+      // Leaning into the bend, and as it moves aside.
+      const bend = turn(heading(s.route, r.d - 4), heading(s.route, r.d + 4)) * (Math.PI / 180);
+      ctx.save();
+      ctx.translate(p.x + (r.side || 0) * p.k, p.y);
+      ctx.rotate(leaning(r.v || 0, bend / 8, r.ay));
+      cyclist(ctx, 0, 0, p.k, r, turned);
+      ctx.restore();
     }
     // Names: mine first (only the wide view gives me one), the front
     // rider's, then from near to far, where there is room; in the wide view

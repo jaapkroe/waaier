@@ -87,7 +87,8 @@ The last term is ours, a rule of the game (*Together*, below): a band that
 keeps a group together, only when chosen. One rule more is ours, a light
 brake where the road is full (*No room, no pass*). Nothing else changes a
 speed: no passing mode and no hold. Riders are placed only along the road:
-who overlaps another rides beside it, and the screen draws them side by side.
+who overlaps another rides beside it, and the screen gives each a place
+across the road (*Across the road*).
 
 **Shelter.** CF = 1 − S, where S is the best of the wheels ahead:
 
@@ -146,6 +147,16 @@ Behind one, two or three side by side nothing changes, nor in the table
 above. The numbers are ours, and the same on every phone, whatever the width
 of the road there: so all phones agree. The company rides by it too. Ten on
 the same watts ride four, four and two.
+
+**Across the road** (`web/js/engine/bunch.js`). Each rider has a line of its
+own, you out toward the verge, and leaves it only to go round one it comes up
+to: out in time, at most 0.6 m/s sideways, with 0.8 m between them where
+there is room and never less than 0.55, and back once past. The one behind
+goes round, and stays the one behind until it is 0.8 m ahead: two side by
+side do not change about. This changes no speed, gap or shelter. Who has not
+found room beside yet is drawn up to a bike's length from where it is, behind
+the wheel ahead. On every phone the others keep the same lines; how they go
+round each other is each phone's own.
 
 **On the trainer.** One that follows the road is told the slope and
 ρ·CdA·CF (below), not the band or the brake: they move your rider, not your

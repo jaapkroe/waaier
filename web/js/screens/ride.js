@@ -2,12 +2,13 @@
 import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { Mean, leaderOf } from '../engine/group.js';
+import { ALONG } from '../engine/bunch.js';
 import { keepsLeft } from '../engine/lands.js';
 import { lines } from '../engine/lines.js';
 import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, gaps, leads, standings, wheels } from '../engine/race.js';
 import { place, spot } from '../engine/route.js';
-import { BACK, abreast, wideBack } from '../engine/scenery.js';
+import { BACK, wideBack } from '../engine/scenery.js';
 import { skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zoneOf }
   from '../engine/workout.js';
@@ -116,7 +117,7 @@ export function rideScreen(app) {
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   // The road's heights, when it has them: where I am, and what comes.
   const land = app.roads.find(r => r.id === s.plan?.route)?.land;
-  const keep = keepsLeft(land) ? -1 : 1; // the side of the road we keep to, as its country drives: 1 right, -1 left
+  s.bunch.keep = keepsLeft(land) ? -1 : 1; // the side of the road we keep to, as its country drives: 1 right, -1 left
   // The profile and the map in the corner show as much, the road around me
   // or the whole route: a tap on either changes both. Kept on the device
   // (an older app kept 'close' too: near).
@@ -1006,6 +1007,8 @@ export function rideScreen(app) {
     // The camera: BACK m behind me, or in the wide view (not over photos)
     // back as far as who rides behind me, gliding there and back.
     const moved = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since }));
+    const view = three && !bare ? shown : world;
+    s.across = view.across && (d => view.across(d)); // the room the road in this picture has
     // The map in the corner: near me where I ride in its middle, or who watches where the group is.
     if (corner) {
       const here = spot(s.route, d);
@@ -1014,31 +1017,28 @@ export function rideScreen(app) {
     }
     const to = wide && !bare ? wideBack(d, moved.map(o => o.d)) - BACK : 0;
     wider += (to - wider) * Math.min(1, dt * 1.5);
-    // Those ahead fan out toward the middle of the road (abreast), so each is
-    // seen; who rides behind me fans out on their own: who comes into sight
-    // there moves no one ahead. Everyone in front of the camera, so one coming
-    // up or seen as the camera goes back is drawn as soon as it is in the
-    // picture, not only once it is beside me.
-    const line = moved.filter(o => o.d > d - BACK - wider).sort((a, b) => a.d - b.d);
-    const ahead = line.filter(o => o.d > d - 0.6), behind = line.filter(o => o.d <= d - 0.6).reverse();
-    const lane = o => { const i = ahead.indexOf(o); return abreast(keep, i < 0 ? behind.indexOf(o) : i); };
-    const mine = side('me', abreast(keep, -1, s.ride.passing), dt);
+    // Each on its own line across the road, round who is beside (engine/bunch.js).
+    // Everyone in front of the camera, so one coming up or seen as the camera
+    // goes back is drawn as soon as it is in the picture, not only once it is
+    // beside me.
+    const line = moved.filter(o => o.d > d - BACK - wider - ALONG);
+    const front = s.bunch.order.find(id => id !== s.you), mine = s.bunch.of(s.you, d, since);
     // The frame: between the tiles and the profile, as far as the camera has
     // gone back. In zen nothing lies over the picture: no frame, all of it.
     const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
     const frame = zen ? null : free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
-    if (!dark || bare) (three && !bare ? shown : world).draw({
-      route: s.route, lines: across, d, dt, bare, eye: mine, frame, wider, riders: [
+    if (!dark || bare) view.draw({
+      route: s.route, lines: across, d, dt, bare, eye: mine.side, frame, wider, riders: [
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
         !s.watching && { id: s.you, who: myName(), woman: me.woman, skin: me.skin, hair: me.hair, kg: me.kg, d, me: true, color: JERSEYS[me.color], cadence: cad,
-          ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine,
+          ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), v: s.ride.v, ...mine,
           ...(wider > 5 && !zen ? { name: T('Jij', 'You') } : {}) },
-        ...line.map((o, i) => {
+        ...line.map(o => {
           const r = s.room?.riders.find(x => x.id === o.id);
           return { id: o.id, who: r?.name, woman: r?.woman, skin: r?.skin, hair: r?.hair, d: o.d, color: JERSEYS[r?.color || 0], name: zen ? '' : r?.name,
             cadence: o.cadence,
-            ...mode(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1,
-            side: side(o.id, lane(o), dt) };
+            ...mode(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: o.id === front,
+            v: o.speed || 0, ...s.bunch.of(o.id, o.d, since) };
         }),
       ].filter(Boolean),
     });
@@ -1058,9 +1058,6 @@ export function rideScreen(app) {
     look = look === null || Math.abs(to - look) > 200 ? to : look + (to - look) * Math.min(1, dt * 2);
     return look;
   };
-  // Moves a rider across the path without a jump.
-  const sides = new Map();
-  const side = (id, to, dt) => { const x = sides.get(id) ?? to; const n = x + (to - x) * Math.min(1, dt * 1.8); sides.set(id, n); return n; };
   // How each rides, by its effort: relaxed, racing or sprinting (rider3d.js's riding).
   const modes = new Map();
   const mode = (id, watts, ftp, cadence, dt) => {

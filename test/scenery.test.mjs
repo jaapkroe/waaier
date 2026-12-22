@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { MINE } from '../web/js/engine/bunch.js';
 import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
@@ -299,15 +300,20 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     const left = keepsLeft(ROUTES.find(r => r.id === id).land), keep = left ? -1 : 1;
     assert.equal(keepsLeft(w.world.land), left, `${id}: the world in ${w.world.land || 'no country'}`);
     assert.ok(left ? s.lane < 0 : s.lane >= 0, `${id}: the path ${s.lane} m right of the middle`);
-    for (const passing of [false, true]) {
-      const me = s.lane + S.abreast(keep, -1, passing);
-      assert.ok(keep * me > 0, `${id}: I ride ${me.toFixed(2)} m right of the middle${passing ? ', passing' : ''}`);
-    }
+    const me = s.lane + keep * MINE;
+    assert.ok(keep * me > 0, `${id}: I ride ${me.toFixed(2)} m right of the middle`);
     // However narrow it gets: each of us stays on the asphalt (where the
     // ground lies under the road), and no one jumps aside.
-    for (const i of [-1, 0, 1, 2]) for (let d = 1; d < w.route.total; d += 4) {
-      const [a, b] = [d - 1, d].map(e => S.pathAt(s, w.route, e, S.abreast(keep, i)));
-      assert.ok(Math.abs(b) <= s.leeway[Math.round(d / 2.5)] + 0.15 && Math.abs(a - b) < 0.11, `${id}: rider ${i} ${b.toFixed(2)} m from the middle at ${d} m, a metre before ${a.toFixed(2)}`);
+    // And the room the riders are told (bunch.js) is that asphalt.
+    for (const side of [MINE, 0, -0.8, -1.6]) for (let d = 1; d < w.route.total; d += 4) {
+      const [a, b] = [d - 1, d].map(e => S.pathAt(s, w.route, e, keep * side));
+      assert.ok(Math.abs(b) <= s.leeway[Math.round(d / 2.5)] + 0.15 && Math.abs(a - b) < 0.11, `${id}: a rider ${b.toFixed(2)} m from the middle at ${d} m, a metre before ${a.toFixed(2)}`);
+    }
+    for (let d = 0; d < w.route.total; d += 50) {
+      const { lo, hi, mid } = S.acrossAt(s, w.route, d);
+      assert.ok(hi - lo > 1.5 && lo <= mid && mid <= hi, `${id}: from ${lo} to ${hi} m at ${d} m`);
+      near(S.pathAt(s, w.route, d, hi + 1), hi + s.lane, 1e-9);
+      near(S.pathAt(s, w.route, d, lo - 1), lo + s.lane, 1e-9);
     }
     liesUnder(w, id);
     inBlocks(s, id);
@@ -617,8 +623,7 @@ test('the signs of a climb stand on its verge, not on the wall beyond it, facing
 // The Alpe as if it lay in Japan, where one drives on the left: the group
 // keeps left, as the mirror image of how it keeps right: each of us as far
 // from the left edge as from the right (the road, the same in both, lies
-// evenly about its line), me nearest the verge and those ahead fanned out
-// toward the middle. The town signs stand on the left; the km posts too,
+// evenly about its line). The town signs stand on the left; the km posts too,
 // but where the land falls away on one side only a post stands on the
 // other, as before. A hairpin's board stays where it is seen.
 test('where the country drives on the left, the riders keep left and their signs stand there', need('alpe'), () => {
@@ -631,11 +636,7 @@ test('where the country drives on the left, the riders keep left and their signs
   assert.equal(right.pos.length, left.pos.length);
   assert.ok(right.pos.every((v, i) => v === left.pos[i]), 'no corner moved');
   assert.ok(right.lane > 1, `${right.lane} m right`);
-  for (const i of [-1, 0, 1, 2, 3]) for (const passing of [false, true]) {
-    const r = right.lane + S.abreast(1, i, passing), l = left.lane + S.abreast(-1, i, passing);
-    near(l, -r, 1e-9, `rider ${i}${passing ? ', passing' : ''} as far from the left edge as from the right`);
-    if (i >= 0) assert.ok(r < right.lane + S.abreast(1) && l > left.lane + S.abreast(-1), `rider ${i} toward the middle from me`);
-  }
+  near(left.lane, -right.lane, 1e-9, 'as far from the left edge as from the right');
   const line = [];
   for (let d = 0; d < alpe.route.total; d += 2) line.push(place(d));
   // How far right of the middle of the road a sign stands (- left).

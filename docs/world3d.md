@@ -564,9 +564,11 @@ under a rider there is always a dim patch on the road.
 
 ### Riders and camera
 
-The riders keep to their side of the road, out toward its verge, those ahead
-fanning out toward the middle (`lane` of the build, `abreast` in
-`scenery.js`), and on the asphalt where it is narrow (`leeway`, `pathAt`); in
+The riders keep to their side of the road (`lane` of the build), each on a
+line of its own across it, and go round each other
+([physics](physics.md), "Across the road"), on the asphalt also where it is
+narrow (`leeway`, `acrossAt`, `pathAt`); they lean into a bend by their speed,
+and a little as they move aside (`leaning` in `bunch.js`); in
 a country that keeps left (`keepsLeft` in `lands.js`) the mirror of it, and
 its posts and signs stand on the left. The road and the world are not
 mirrored. Every rider in front of the camera is drawn, behind me too, so

@@ -12,8 +12,9 @@
 // all while nothing moves. The season (engine/sky.js) is in the build's
 // colours; the time of day and the weather are light.js's, a few numbers the
 // shaders (shaders/) have, and may change while one rides (setSky).
+import { leaning } from '../engine/bunch.js';
 import { BACK, EX, Ground, KINDS, ORIGIN, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
-  pathAt, placer, rays, room, sight } from '../engine/scenery.js';
+  acrossAt, pathAt, placer, rays, room, sight } from '../engine/scenery.js';
 import { hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { heat } from '../where.js';
@@ -394,6 +395,9 @@ export class World3D {
     };
   }
 
+  // The room across the road at d, for engine/bunch.js.
+  across(d) { return acrossAt(this.path, this.route, d); }
+
   // s: as World's: {route, d, dt, eye, riders, wider}
   draw(s) {
     if (!this.ready) return;
@@ -434,9 +438,12 @@ export class World3D {
       if (!q || q[2] > 300 || (!r.me && hidden(ground, cam, x, y, p.z + 1))) continue;
       // On the road as it is drawn: over the ground (the mesh's uLift), its slope between the wheels.
       const at = [x, y, p.z * EX + 0.1 * (1 + q[2] * 0.004)], up = Math.atan((this.place(r.d + 0.6).z - this.place(r.d - 0.4).z) * EX);
-      const ahead = [Math.sin(p.dir) * Math.cos(up), Math.cos(p.dir) * Math.cos(up), Math.sin(up)];
+      // Its wheels where it goes: aside too; and leaning into the bend.
+      const dir = p.dir + Math.atan2(r.vy || 0, Math.max(2, r.v || 0)), bend = this.place(r.d + 4).dir - this.place(Math.max(0, r.d - 4)).dir;
+      const roll = leaning(r.v || 0, Math.atan2(Math.sin(bend), Math.cos(bend)) / 8, r.ay);
+      const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
       const look = this.#look(r);
-      out.push({ r, q, at, turned, ahead, look, fine: this.detail > 0 && !this.plain && q[3] > FINE, bones: standing(pose(turned, r.d, r, look), p.dir, up) });
+      out.push({ r, q, at, turned, ahead, look, fine: this.detail > 0 && !this.plain && q[3] > FINE, bones: standing(pose(turned, r.d, r, look), dir, up, roll) });
     }
     return out;
   }
@@ -728,10 +735,10 @@ export class World3D {
 
 // A rider's bones (pose()), as it rides in direction dir (rad from the
 // north), up a slope (rad).
-function standing(bones, dir, up) {
-  const s = Math.sin(dir), c = Math.cos(dir), su = Math.sin(up), cu = Math.cos(up);
+function standing(bones, dir, up, roll = 0) {
+  const s = Math.sin(dir), c = Math.cos(dir), su = Math.sin(up), cu = Math.cos(up), sr = Math.sin(roll), cr = Math.cos(roll);
   for (let i = 0; i < bones.length; i += 4) {
-    const [x, y, z] = [bones[i], bones[i + 1] * cu - bones[i + 2] * su, bones[i + 1] * su + bones[i + 2] * cu];
+    const h = bones[i + 2] * cr - bones[i] * sr, x = bones[i] * cr + bones[i + 2] * sr, y = bones[i + 1] * cu - h * su, z = bones[i + 1] * su + h * cu;
     bones[i] = c * x + s * y;
     bones[i + 1] = c * y - s * x;
     bones[i + 2] = z;

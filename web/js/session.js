@@ -1,6 +1,7 @@
 // A ride under way, alone or in a room: my rider, the workout's clock, the
 // trainer's orders and the recording.
 import { sensors } from './ble/sensors.js';
+import { Bunch } from './engine/bunch.js';
 import { Company, MOST, RIDERS, companyEffort, likeYou, pickRiders } from './engine/company.js';
 import { OnTarget, sumOf } from './engine/group.js';
 import { Recorder, stats } from './engine/recorder.js';
@@ -83,6 +84,8 @@ export class Session {
     this.idle = 0;
     this.leadSecs = 0;
     this.others = [];
+    this.bunch = new Bunch(); // where each of us rides across the road
+    this.across = undefined;  // ... in what room: the picture's (ride.js)
     this.company = null;
     this.like = { avg: null, secs: 0 }; // "like you" (company.js): my effort over the last minute in the wind
     // A race: a line to cross, and times over the stretches of the road, mine
@@ -310,7 +313,8 @@ export class Session {
 
   tick() {
     const t = performance.now();
-    let dt = Math.min(5, (t - this.last) / 1000);
+    const gone = Math.min(5, (t - this.last) / 1000);
+    let dt = gone;
     this.last = t;
     if (!this.room) return;
     this.seenRoom = this.room;
@@ -320,7 +324,7 @@ export class Session {
       w && this.wait === 0 ? W.at(w, at).i : undefined, i => stepCue(w, i, this.reps));
     if (this.wait > 0) return;
     this.others = this.#seen(dt);
-    if (this.watching) return;
+    if (this.watching) { this.#beside(gone); return; }
     if (!this.#place()) return;
     const s = sensors.now();
     const effort = this.company && companyEffort({ at: this.workout && W.at(this.workout, this.elapsed), ...this.like });
@@ -329,12 +333,16 @@ export class Session {
     while (dt > 0) {
       const step = Math.min(0.1, dt);
       const r = this.ride;
+      // The others where they were when I was here, dt s ago.
+      const others = this.company?.seen() || this.others.map(o => ({ ...o, d: o.d - (o.speed || 0) * dt }));
       // The company sees my watts as a group hears them: 0 once I stop.
       this.company?.step(step, { effort, road: d => this.roadAt(d), together: r.together,
         me: { id: 'me', d: r.d, v: r.v, power: s.power || 0, wind: r.wind, ftp: r.ftp } });
-      this.ride.step(step, { power: s.power || 0, ...this.roadAt(r.d), others: this.others });
+      this.ride.step(step, { power: s.power || 0, ...this.roadAt(r.d), others });
       dt -= step;
     }
+    if (this.company) this.others = this.company.seen(); // where they are now, as I am
+    this.#beside(gone);
     // The times of what was ridden meanwhile: from the last tick to now.
     const t1 = this.since;
     const t0 = this.at ?? t1;
@@ -358,6 +366,13 @@ export class Session {
       net.send({ t: 'pos', p: [round(r.d, 2), round(r.v, 2), round(r.speed, 2), Math.round(s.power || 0), Math.round(s.cadence || 0),
         Math.round(s.hr || 0), r.passing ? 2 : 0, this.aim || 0] });
     }
+  }
+
+  // Each of us across the road (engine/bunch.js), dt s on; after a tab was
+  // hidden, a second or two brings everyone to their place.
+  #beside(dt) {
+    const all = [...(this.watching ? [] : [{ id: this.you, d: this.ride.d, v: this.ride.v, me: true }]), ...this.others];
+    for (let left = Math.min(2, dt); left > 1e-6; left -= 0.1) this.bunch.step(Math.min(0.1, left), all, this.across);
   }
 
   get grade() { return spot(this.route, this.ride.d || 0).grade; }
