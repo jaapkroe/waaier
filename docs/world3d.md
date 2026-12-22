@@ -637,9 +637,14 @@ camera (`LAYERS`): the riders alone, fine, every picture; what stands still
 near by, with the leaves, and the bridges and walls of the road; and all of
 it further off, coarse. The last two are drawn again only when the camera
 has come some way, the sun has gone round a little, or a piece of the world
-comes. What lies in a shadow has no sun (`sunlit`), on water only some less
-(`WATER_SHADOW`). There are none under a grey sky nor at the low detail;
-under a rider there is always a dim patch on the road.
+comes, and then beside the ones that show, a part each picture (`parts`), so that
+no picture takes longer for it. Their edges are soft, over some pixels of the
+map, and where one map ends it goes over into the next (`sunlit`). What is less
+wide than `THIN` (wires, bars; `Pen` in `things.js`) throws none: a map would
+keep a row of dashes of it. What lies in a shadow has no sun, so the shadows
+fade as the sun does; on water only some less (`WATER_SHADOW`). There are none
+under a grey sky nor at the low detail; under a rider there is always a dim
+patch on the road.
 
 ### Riders and camera
 

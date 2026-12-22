@@ -252,7 +252,19 @@ void main() {
 }`;
 export const GROUND_FS = groundFs(false), FAR_FS = groundFs(true).replace(SUNLIT, OPEN);
 
-// For the sun's maps (shadows.js), which keep only how far it sees.
+// For the sun's maps (shadows.js), which keep only how far it sees: but its
+// place no more of a corner. What is too thin for them (things.js's THIN)
+// would be a row of dashes there, and throws none: as in life, where the
+// shadow of a wire high up is too faint to see.
+export const CAST_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 3) in uvec4 aMat;
+uniform mat4 uM;
+uniform vec3 uCam;
+uniform float uBase;
+void main() {
+  gl_Position = aMat == uvec4(0, 255, 0, 3) ? vec4(2.0, 2.0, 2.0, 1.0) : uM * vec4(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${f3(EX)} - uCam.z, 1.0);
+}`;
 export const DEPTH_FS = `#version 300 es
 precision mediump float;
 void main() {}`;

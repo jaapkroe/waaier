@@ -26,7 +26,7 @@ import { Frame, PASSES } from './passes.js';
 import { Pictures, UNITS } from './pictures.js';
 import { RIDER_CORNER, lookOf, pose, riderModel } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
-import { DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
+import { CAST_VS, DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
 import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
 import { SKY_FS, SKY_VS } from './shaders/sky.js';
 import { TREE_DEPTH_FS, TREE_VS, treeFs } from './shaders/trees.js';
@@ -312,7 +312,7 @@ export class World3D {
     this.rider = both(RIDER_VS, RIDER_FS);
     if (this.shadows) {
       const cast = (vs, fs = DEPTH_FS) => this.#program(vs, fs), leaves = cast(TREE_VS, TREE_DEPTH_FS);
-      this.casts = { mesh: cast(MESH_VS), tree: m.bare.length ? leaves : cast(TREE_VS), leaves, rider: cast(RIDER_VS) };
+      this.casts = { mesh: cast(CAST_VS), tree: m.bare.length ? leaves : cast(TREE_VS), leaves, rider: cast(RIDER_VS) };
     }
     this.patch = this.#program(BOARD_VS, PATCH_FS);
     this.sign = this.#program(BOARD_VS, SIGN_FS);
@@ -561,7 +561,7 @@ export class World3D {
     light.write(this.time, this.made.has('wide'));
     for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS, 'riders', 'life']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
-    this.actors.frame(cam, { clock: this.clock, time: this.time, riders: riders.map(r => r.at), detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.shaded,
+    this.actors.frame(cam, { clock: this.clock, time: this.time, riders: riders.map(r => r.at), detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
       rains: light.L.rain > 0.3 });
     this.#leafy();
     for (const pass of PASSES) pass(f);

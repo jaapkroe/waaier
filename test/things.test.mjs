@@ -4,12 +4,12 @@ import { FRONTS, FRONT_AT, Pen, area, earcut, house, thing, along } from '../web
 import { MATERIALS } from '../web/js/engine/scenery.js';
 import { country, region } from '../web/js/engine/looks.js';
 
-// A mesh that keeps what is drawn in it: [x, y, z, its normal, its colour, its material] per vertex, triangles.
+// A mesh that keeps what is drawn in it: [x, y, z, its normal, its colour, its material, how open, its own first number] per vertex, triangles.
 function meshes() {
   const all = {};
   const pen = (x, y, kind) => {
     const m = (all[kind] ||= { v: [], t: [], v_(...a) { return this.v.push(a) - 1; } });
-    return new Pen({ v: (x2, y2, z, n, c, mat) => m.v.push([x2, y2, z, n, c, mat]) - 1, tri: (a, b, c) => m.t.push([a, b, c]) }, () => {});
+    return new Pen({ v: (x2, y2, z, n, c, mat, ao, a) => m.v.push([x2, y2, z, n, c, mat, ao, a]) - 1, tri: (a, b, c) => m.t.push([a, b, c]) }, () => {});
   };
   return { all, pen };
 }
@@ -139,4 +139,7 @@ test('a power line hangs on pylons where the map has its points, its wires only 
   }
   assert.equal(low.m.all.deco, undefined, 'no wires at the low detail');
   assert.ok(normal.m.all.deco.t.length > 0, 'wires at the normal detail');
+  // They are too thin to throw a shadow (shaders/ground.js's CAST_VS); the pylon's legs do.
+  assert.ok(normal.m.all.deco.v.every(v => v[5] === 0 && v[7] === 1), 'no shadow of a wire');
+  assert.ok(normal.m.all.near.v.some(v => v[7] === 0), 'one of a pylon');
 });

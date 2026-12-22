@@ -1,36 +1,58 @@
 // The shadows the sun throws in the 3D world (world3d.js; docs/world3d.md,
 // "Shadows"): what it sees, as depths, in LAYERS round the camera. What
 // stands still is drawn in them once and again only when the camera has come
-// some way; the riders every picture, in a layer of their own.
+// some way, a part each picture; the riders every picture, in a layer of
+// their own.
 import { EX } from '../engine/scenery.js';
 
 const SIZE = 2048; // pixels to a side of each layer
 const DEEP = 700;  // m towards the sun and away from it
-// r: m from the middle to each side; ahead: m from the camera to the middle.
-export const LAYERS = [{ r: 26, ahead: 24 }, { r: 60, ahead: 48 }, { r: 480, ahead: 400 }];
+// r: m from the middle to each side; ahead: m from the camera to the middle;
+// parts: in how many goes what stands still is drawn in it; slope: how much
+// further off than it is that is kept, times how steep it lies to the sun.
+export const LAYERS = [{ r: 26, ahead: 24, slope: 1.5 }, { r: 60, ahead: 48, parts: 3, slope: 1.5 }, { r: 360, ahead: 300, parts: 4, slope: 3 }];
 const MOVES = 0.12; // of r: how far the middle goes before what stands still is drawn again
+const LEAPS = 0.5;  // of r: how far it is before that is drawn at once, not in parts
 
 // For the shaders (after shaders/scene.js's SCENE). In the vertex shader vP
 // is the place from the camera, m, as drawn. sunlit(n, k): how much of the
 // sun reaches what faces n, 0 where something stands between, 1 in the open;
-// k: how rough it is, so that it does not shade itself. The haze takes the
+// k: how rough it is, so that it does not shade itself. An edge is soft over
+// some three of a map's pixels, in the widest some five: a tent, by four and
+// by nine looks (Castaño, "Shadow Mapping Summary", 2013), so that it has no
+// stairs; and where a map ends it goes over into the next. The haze takes the
 // shadows with it.
+const px = (1 / SIZE).toFixed(9), n1 = v => v.toFixed(1);
 export const SUNLIT = `
 in highp vec3 vP;
 uniform highp sampler2DArrayShadow uShade;
 uniform highp mat4 uSunM[${LAYERS.length}];
-float open(int k, highp vec3 q) {
-  highp float t = ${(0.75 / SIZE).toFixed(6)};
-  return (texture(uShade, vec4(q.xy + vec2(-t, -t), float(k), q.z)) + texture(uShade, vec4(q.xy + vec2(t, -t), float(k), q.z))
-    + texture(uShade, vec4(q.xy + vec2(-t, t), float(k), q.z)) + texture(uShade, vec4(q.xy + vec2(t, t), float(k), q.z))) * 0.25;
+uniform highp float uSlot[${LAYERS.length}]; // which of the array each layer is now
+float soft(highp float slot, highp vec3 q) {
+  highp vec2 uv = q.xy * ${n1(SIZE)} + 0.5, b = floor(uv), s = uv - b, v = 3.0 - 2.0 * s, w = 1.0 + 2.0 * s;
+  highp vec2 l = (b - 1.5 + (2.0 - s) / v) * ${px}, r = (b + 0.5 + s / w) * ${px};
+  return (v.x * v.y * texture(uShade, vec4(l, slot, q.z)) + w.x * v.y * texture(uShade, vec4(r.x, l.y, slot, q.z))
+    + v.x * w.y * texture(uShade, vec4(l.x, r.y, slot, q.z)) + w.x * w.y * texture(uShade, vec4(r, slot, q.z))) / 16.0;
 }
-bool within(highp vec3 q) { return all(greaterThan(q, vec3(0.004))) && all(lessThan(q, vec3(0.996))); }
+float softer(highp float slot, highp vec3 q) {
+  highp vec2 uv = q.xy * ${n1(SIZE)} + 0.5, b = floor(uv), s = uv - b;
+  highp vec2 w[3] = vec2[](4.0 - 3.0 * s, vec2(7.0), 1.0 + 3.0 * s), at[3] = vec2[]((3.0 - 2.0 * s) / w[0] - 2.5, (3.0 + s) / 7.0 - 0.5, s / w[2] + 1.5);
+  float all = 0.0;
+  for (int i = 0; i < 9; i++) all += w[i % 3].x * w[i / 3].y * texture(uShade, vec4((b + vec2(at[i % 3].x, at[i / 3].y)) * ${px}, slot, q.z));
+  return all / 144.0;
+}
+// How far within a map: 1, and from \`from\` of the way to its edge down to 0.
+float within(highp vec3 q, float from) {
+  highp vec2 e = abs(q.xy - 0.5) * 2.0;
+  return q.z > 0.001 && q.z < 0.999 ? 1.0 - smoothstep(from, 0.99, max(e.x, e.y)) : 0.0;
+}
 float sunlit(highp vec3 n, float k) {
   if (dot(n, uToSun) <= 0.0) return 1.0;
-  highp vec3 q0 = (uSunM[0] * vec4(vP + n * 0.03 * k, 1.0)).xyz, q1 = (uSunM[1] * vec4(vP + n * 0.1 * k, 1.0)).xyz, q2 = (uSunM[2] * vec4(vP + n * 0.7 * k, 1.0)).xyz;
-  float l = within(q1) ? open(1, q1) : 1.0;
-  if (!within(q1) && within(q2)) { highp vec2 e = abs(q2.xy - 0.5) * 2.0; l = mix(open(2, q2), 1.0, smoothstep(0.8, 1.0, max(e.x, e.y))); }
-  if (within(q0)) l = min(l, open(0, q0));
+  highp vec3 q0 = (uSunM[0] * vec4(vP + n * 0.04 * k, 1.0)).xyz, q1 = (uSunM[1] * vec4(vP + n * 0.1 * k, 1.0)).xyz, q2 = (uSunM[2] * vec4(vP + n * 0.8 * k, 1.0)).xyz;
+  float l = 1.0, near = within(q1, 0.86), far = near < 1.0 ? within(q2, 0.8) : 0.0;
+  if (far > 0.0) l = mix(1.0, softer(uSlot[2], q2), far);
+  if (near > 0.0) l = mix(l, soft(uSlot[1], q1), near);
+  if (within(q0, 0.95) > 0.0) l = min(l, soft(uSlot[0], q0));
   return mix(1.0, l, exp(-length(vP) / uFog));
 }`;
 // In place of it where there are none.
@@ -40,21 +62,28 @@ export class Shadows {
   constructor(gl) {
     this.gl = gl;
     this.map = gl.createTexture();
+    // One more than there are layers: what stands still is drawn there in
+    // parts, one a picture, so that no picture waits for all of it, and then
+    // takes the place of the one it is of.
+    const slots = LAYERS.length + 1;
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.map);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.DEPTH_COMPONENT16, SIZE, SIZE, LAYERS.length);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.DEPTH_COMPONENT16, SIZE, SIZE, slots);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.LINEAR);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
     gl.activeTexture(gl.TEXTURE0);
-    this.layers = LAYERS.map((l, k) => {
+    this.targets = Array.from({ length: slots }, (_, k) => {
       const f = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, this.map, 0, k);
       gl.drawBuffers([gl.NONE]);
-      return { ...l, f, at: null, key: null };
+      return f;
     });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.layers = LAYERS.map((l, k) => ({ ...l, slot: k, at: null, key: null }));
+    this.spare = LAYERS.length;
+    this.job = null; // the layer being drawn anew: {k, at, key, part}
     this.matrices = new Float32Array(16 * LAYERS.length);
   }
 
@@ -70,33 +99,54 @@ export class Shadows {
   }
 
   // The layers for this camera. key: what stands still is another when this
-  // is; draw(k, view, at): draws what throws shadows in layer k, as seen by
-  // view (scenery.js's lens, as far as its `sight` reads it) from `at`.
-  frame(cam, key, draw) {
-    const { gl } = this, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  // is; draw(k, view, at, part): draws that part of what throws shadows in
+  // layer k, as seen by view (scenery.js's lens, as far as its `sight` reads
+  // it) from `at`. late: no hurry: also a first time in parts, as no shadow
+  // shows yet. True: every layer has been drawn.
+  frame(cam, key, draw, late = false) {
     // The camera as drawn: heights EX times as big, above the sea.
     const eye = [cam.x, cam.y, cam.z - cam.ground * (1 - EX)], foot = cam.ground * EX;
     this.layers.forEach((l, k) => {
-      const want = [cam.x + Math.sin(cam.yaw) * l.ahead, cam.y + Math.cos(cam.yaw) * l.ahead, foot];
-      const gone = !l.at || Math.hypot(want[0] - l.at[0], want[1] - l.at[1], want[2] - l.at[2]) > l.r * MOVES;
-      if (k && !gone && l.key === key) return;
-      // Its middle on whole pixels: what stands still throws the same shadow each time.
-      const px = (2 * l.r) / SIZE, a = Math.round(dot(this.right, want) / px) * px, b = Math.round(dot(this.up, want) / px) * px, c = dot(this.sun, want);
-      l.at = [0, 1, 2].map(i => this.right[i] * a + this.up[i] * b + this.sun[i] * c);
-      l.key = key;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, l.f);
-      gl.viewport(0, 0, SIZE, SIZE);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      // Twice all of it: the same place on the map, and 2 m ahead for `sight`, not behind.
-      const m = this.#matrix(l, [0, 0, 0], 2, 0);
-      const at = l.at;
-      gl.enable(gl.POLYGON_OFFSET_FILL);
-      gl.polygonOffset(1.5, 3);
-      draw(k, { m, lift: z => z * EX - at[2] }, { x: at[0], y: at[1], z: at[2], ground: 0 });
-      gl.disable(gl.POLYGON_OFFSET_FILL);
+      const want = [cam.x + Math.sin(cam.yaw) * l.ahead, cam.y + Math.cos(cam.yaw) * l.ahead, foot], off = l.at ? Math.hypot(...want.map((v, i) => v - l.at[i])) / l.r : Infinity;
+      if (!k || (off > LEAPS && !late)) {
+        l.at = this.#middle(l, want);
+        l.key = key;
+        if (this.job?.k === k) this.job = null;
+        for (let part = 0; part < (l.parts || 1); part++) this.#draw(k, l.slot, l.at, part, draw);
+      } else if (!this.job && (off > MOVES || l.key !== key)) this.job = { k, at: this.#middle(l, want), key, part: 0 };
     });
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.layers.forEach((l, k) => this.matrices.set(this.#matrix(l, eye.map((v, i) => v - l.at[i]), 0.5, 0.5), k * 16));
+    const { job } = this, l = this.layers[job?.k];
+    if (job) {
+      this.#draw(job.k, this.spare, job.at, job.part++, draw);
+      if (job.part === l.parts) {
+        [l.slot, this.spare] = [this.spare, l.slot];
+        Object.assign(l, { at: job.at, key: job.key });
+        this.job = null;
+      }
+    }
+    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+    this.layers.forEach((l, k) => { if (l.at) this.matrices.set(this.#matrix(l, eye.map((v, i) => v - l.at[i]), 0.5, 0.5), k * 16); });
+    return this.layers.every(l => l.at);
+  }
+
+  // The middle of a layer nearest to `want` on whole pixels: what stands still throws the same shadow each time.
+  #middle({ r }, want) {
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], p = (2 * r) / SIZE;
+    const a = Math.round(dot(this.right, want) / p) * p, b = Math.round(dot(this.up, want) / p) * p, c = dot(this.sun, want);
+    return [0, 1, 2].map(i => this.right[i] * a + this.up[i] * b + this.sun[i] * c);
+  }
+
+  #draw(k, slot, at, part, draw) {
+    const { gl } = this, l = this.layers[k];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.targets[slot]);
+    gl.viewport(0, 0, SIZE, SIZE);
+    if (!part) gl.clear(gl.DEPTH_BUFFER_BIT);
+    // Twice all of it: the same place on the map, and 2 m ahead for `sight`, not behind.
+    const m = this.#matrix(l, [0, 0, 0], 2, 0);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(l.slope, 3);
+    draw(k, { m, lift: z => z * EX - at[2] }, { x: at[0], y: at[1], z: at[2], ground: 0 }, part);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
   }
 
   // From a place (from `off` m beside the layer's middle) to where it lies on its map, times k plus `plus`.
@@ -114,10 +164,11 @@ export class Shadows {
   tell(u) {
     this.gl.uniform1i(u.uShade, 1);
     this.gl.uniformMatrix4fv(u['uSunM[0]'], false, this.matrices);
+    this.gl.uniform1fv(u['uSlot[0]'], this.layers.map(l => l.slot));
   }
 
   close() {
-    for (const l of this.layers) this.gl.deleteFramebuffer(l.f);
+    for (const f of this.targets) this.gl.deleteFramebuffer(f);
     this.gl.deleteTexture(this.map);
   }
 }

@@ -11,8 +11,9 @@ export class Frame {
     const { gl, cam, detail, plain, light, shadows } = world;
     Object.assign(this, { world, gl, view, cam, W, H, riders, plain, made: world.made, level: LEVELS[detail] });
     this.parts = [...world.parts.values()];
-    // The shadows while the sun is out, and there is time for them.
-    this.shaded = shadows && !plain && light.L.shine > 0.02 ? 1 : 0;
+    // The shadows while the sun is out, and there is time for them; as it comes out they are drawn before they show (cast).
+    this.cast = shadows && !plain && light.L.shine > 0;
+    this.shaded = this.cast && light.L.shine > 0.02 ? 1 : 0;
     // The camera as drawn: heights EX times as big, above the sea.
     this.eye = [cam.x, cam.y, cam.z - cam.ground * (1 - EX)];
     this.from = { view, cam }; // who looks: in the sun's maps the sun
@@ -159,26 +160,28 @@ const boughs = f => kind => (f.world.bare.has(kind) ? 1 : 0);
 
 // What the sun sees, into its maps (shadows.js): the riders and who moves in
 // the first, what stands still in the others (bridges and walls too), its
-// trees in full in the nearer.
+// trees in full in the nearer, in as many parts as LAYERS says.
 function sunMaps(f) {
   const { gl, world } = f, { mesh, tree, leaves, rider } = world.casts || {};
-  if (!f.shaded) return;
+  if (!f.cast) return;
   world.shadows.aim(world.light.L.sun);
-  world.shadows.frame(f.cam, [...world.parts.keys()].join(), (k, v, c) => f.asSun(v, c, () => {
+  world.shadows.frame(f.cam, [...world.parts.keys()].join(), (k, v, c, part) => f.asSun(v, c, () => {
     const actors = what => f.count(world.actors.draw(p => f.use(p), what));
     if (!k) { f.use(rider); f.cyclists(rider, [c.x, c.y, c.z], true); actors('moving'); return; }
-    f.use(mesh);
-    gl.uniform1f(mesh.u.uLift, 0);
-    for (const kind of ['road', 'near', 'far', ...(k === 1 ? ['deco'] : [])]) f.meshes(kind);
+    if (part < 2) {
+      f.use(mesh);
+      for (const kind of part ? ['near'] : ['road', 'far', ...(k === 1 ? ['deco'] : [])]) f.meshes(kind);
+      return;
+    }
     f.use(tree);
     gl.uniform1f(tree.u.uFar, 1e6);
-    f.trees(tree, TREES, boughs(f), [[k - 1, 0, Infinity]]);
-    if (k > 1) return;
+    if (k > 1) { f.trees(tree, TREES.filter((_, i) => i % 2 === part - 2), boughs(f), [[1, 0, Infinity]]); return; }
+    f.trees(tree, TREES, boughs(f), [[0, 0, Infinity]]);
     f.use(leaves);
     gl.uniform1f(leaves.u.uFar, 1e6);
     f.leaves(leaves, TREES);
     actors('near');
-  }));
+  }), !f.shaded);
 }
 
 function clear({ gl, W, H, world }) {

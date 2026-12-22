@@ -31,12 +31,13 @@ const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }
 // ---------- drawing ----------
 
 const FOOT = 0.68; // how open a wall's foot lies (Mesh.v's ao)
+const THIN = 0.15; // m: a wire, a rail or a bar less wide throws no shadow (Mesh.v's a of what has no material; shaders/ground.js's CAST_VS)
 
 // Into one mesh (scenery.js's Mesh), growing its block's box. foot: from
 // where what is drawn keeps its true height, where the ground is drawn
 // `tall` times higher (scenery.js's EX); null: it goes with the ground.
 export class Pen {
-  constructor(m, grow, tall = 1) { this.m = m; this.grow = grow; this.tall = tall; this.foot = null; }
+  constructor(m, grow, tall = 1) { this.m = m; this.grow = grow; this.tall = tall; this.foot = null; this.thin = 0; }
   // A flat face: its corners in order (a fan from the first); its colour c,
   // the way it faces n (as Mesh.v has it) and how open it lies ao, each one
   // for all or one per corner; of material `of`.
@@ -45,7 +46,7 @@ export class Pen {
     const ids = pts.map(([x, y, high], i) => {
       const z = foot === null ? high : foot + (high - foot) / tall;
       this.grow(x, y, z);
-      return m.v(x, y, z, one(n) ? n : n[i], one(c) ? c : c[i], of, typeof ao === 'number' ? ao : ao[i]);
+      return m.v(x, y, z, one(n) ? n : n[i], one(c) ? c : c[i], of, typeof ao === 'number' ? ao : ao[i], of ? 0 : this.thin);
     });
     for (let i = 1; i + 1 < ids.length; i++) m.tri(ids[0], ids[i], ids[i + 1]);
   }
@@ -85,12 +86,14 @@ export class Pen {
     const u = unit(cross(d, Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), v = cross(d, u);
     const off = (s, t) => [(s * u[0] + t * v[0]) * r, (s * u[1] + t * v[1]) * r, (s * u[2] + t * v[2]) * r];
     const sq = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+    this.thin = 2 * r < THIN ? 1 : 0;
     for (let i = 0; i < 4; i++) {
       const o0 = off(...sq[i]), o1 = off(...sq[(i + 1) % 4]);
       const n = [o0[0] + o1[0], o0[1] + o1[1], o0[2] + o1[2]];
       this.face([[a[0] + o0[0], a[1] + o0[1], a[2] + o0[2]], [a[0] + o1[0], a[1] + o1[1], a[2] + o1[2]],
         [b[0] + o1[0], b[1] + o1[1], b[2] + o1[2]], [b[0] + o0[0], b[1] + o0[1], b[2] + o0[2]]], c, n);
     }
+    this.thin = 0;
   }
   // A lump: an ellipsoid of n sides, its middle at (x, y, z).
   blob(x, y, z, rx, ry, rz, c, n = 6, turn = 0) {
@@ -127,10 +130,12 @@ export class Pen {
   }
   // A ribbon standing h high along [x, y, z] points: a rail, a wire.
   ribbon(pts, h, c) {
+    this.thin = h < THIN ? 1 : 0;
     for (let i = 0; i + 1 < pts.length; i++) {
       const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       this.face([a, b, [b[0], b[1], b[2] + h], [a[0], a[1], a[2] + h]], c, [(b[1] - a[1]) / L, -(b[0] - a[0]) / L, 0, 1]);
     }
+    this.thin = 0;
   }
 }
 

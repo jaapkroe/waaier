@@ -228,21 +228,33 @@ test('trees have leaves near by, of one size with the tree behind them', () => {
 
 // What lies behind each other for the sun is at one spot of its map, the
 // nearer to the sun the less deep; and what stands still is drawn again only
-// when the camera has come some way or the sun has gone round, the riders every time.
+// when the camera has come some way or the sun has gone round, a part each picture and shown when all of it is there,
+// so that no picture waits for it; the riders every time.
 test('the sun’s maps', () => {
   const gl = new Proxy({}, { get: (t, k) => (k === k.toUpperCase() ? 1 : () => ({})) });
   const sun = lightOf({ season: 'autumn', time: 'evening', weather: 'clear', lat: 52 }).sun;
   const s = new Shadows(gl), drawn = [];
   s.aim(sun);
   const cam = (x, y) => ({ x, y, z: 102.4, ground: 100, yaw: 0.7, pitch: 0 });
-  const go = (x, y, key = 'a') => { drawn.length = 0; s.frame(cam(x, y), key, k => drawn.push(k)); return drawn.join(); };
-  const all = LAYERS.map((_, k) => k).join();
+  const go = (x, y, key = 'a', late = false) => { drawn.length = 0; s.frame(cam(x, y), key, (k, v, at, part) => drawn.push(k + ['a', 'b', 'c', 'd'][part]), late); return drawn.join(); };
+  const of = k => Array.from({ length: LAYERS[k].parts || 1 }, (_, i) => k + ['a', 'b', 'c', 'd'][i]), all = LAYERS.flatMap((_, k) => of(k)).join();
   assert.equal(go(0, 0), all);
-  assert.equal(go(1, 1), '0');
-  assert.equal(go(1, 1, 'b'), all);
-  assert.match(go(20, 20), /^0,1/);
+  assert.equal(go(1, 1), '0a');
+  // Another key (a piece of the world comes): layer by layer, a part each time, and only when it is all there does it show.
+  const was = s.layers.map(l => l.slot);
+  for (const k of [1, 2]) for (const part of of(k)) { assert.equal(s.layers[k].slot, was[k]); assert.equal(go(1, 1, 'b'), `0a,${part}`); }
+  assert.ok(s.layers[1].slot !== was[1] && s.layers[2].slot !== was[2] && new Set([...s.layers.map(l => l.slot), s.spare]).size === LAYERS.length + 1, 'each a map of its own');
+  assert.equal(go(1, 1, 'b'), '0a');
+  // Further on: the near one again; far off, at once.
+  assert.equal(go(7, 7, 'b'), '0a,1a');
+  assert.equal(go(7, 7, 'b'), '0a,1b');
+  assert.equal(go(60, 60, 'b'), ['0a', ...of(1), '2a'].join());
+  for (const part of of(2).slice(1)) assert.equal(go(60, 60, 'b'), `0a,${part}`);
   s.aim(sun.map((v, i) => v + (i ? 0 : 0.001)));
-  assert.equal(go(20, 20), '0');
+  assert.equal(go(60, 60, 'b'), '0a');
+  // Before the sun is out nothing hurries.
+  s.aim(sun.map((v, i) => v + (i ? 0 : 0.02)));
+  assert.equal(go(60, 60, 'b', true), '0a,1a');
   s.aim(lightOf({ season: 'autumn', time: 'morning', weather: 'clear', lat: 52 }).sun);
   assert.equal(go(20, 20), all);
   s.aim(sun);
