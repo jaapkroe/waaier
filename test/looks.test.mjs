@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { LANDS, REGIONS, country, region } from '../web/js/engine/looks.js';
+import { KINDS } from '../web/js/engine/herds.js';
 import { CLASSES } from '../web/js/engine/scenery.js';
 import { FRONTS, form } from '../web/js/engine/things.js';
 
@@ -37,6 +38,8 @@ const REGION = {
   trees: t => mix(t.rest) && mix(t.map) && Object.entries(t).every(([k, v]) => (k === 'high' ? v[0] > 0 && mix(v[1]) : mix(v)))
     && Object.keys(t).every(k => ['forest', 'heath', 'scrub', 'wet', 'orchard', 'open', 'rest', 'map', 'high'].includes(k)),
   pollards: v => typeof v === 'boolean', dry: v => typeof v === 'boolean',
+  herds: t => t.open && Object.entries(t).every(([k, v]) => ['open', 'high', 'water', ...CLASSES].includes(k)
+    && Object.keys(k === 'high' ? v[1] : v).every(x => KINDS[x])),
 };
 const LAND = {
   mid: m => colour(m.c) && (m.dash === undefined || (m.dash[0] > 0 && m.dash[1] > m.dash[0])) && (m.double === undefined || m.double === true),
