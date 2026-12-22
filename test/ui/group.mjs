@@ -387,9 +387,13 @@ try {
   assert.equal(await peek(s.page, '(app, net) => !!net.route.around'), false, 'the room has the road alone');
   for (const r of all) await until(`${r.name} rides through the map's land`, async () => (await r.page.locator('.by').textContent()).includes('OpenStreetMap'));
   console.log('ok  each rides through the land of the map, which the room does not send');
-  await sleep(1200);
+  // First is who leads by some way, not by a wheel (engine/bunch.js, LEAD):
+  // until then the two are beside each other and the place stays as it was;
+  // then it is hers, and stays so while she pushes on.
+  const nth = async () => /^(\d)e van 3\n/.exec(await who.page.locator('.race').innerText())?.[1];
+  await until('the place, on the bike', async () => (await nth()) === '1', 8000);
   await shot(who, 'attack-' + name);
-  assert.match(await who.page.locator('.race').innerText(), /^1e van 3\n/, 'the place, on the bike');
+  for (let i = 0; i < 6; i++, await sleep(200)) assert.equal(await nth(), '1', 'the place, kept');
   // Each one's tile has the gap: seconds, within a second metres, beside me
   // less than a bike's length off; ahead or behind as they ride. Mine has my
   // place, as the box over the road. No targets to set on a ride without a
