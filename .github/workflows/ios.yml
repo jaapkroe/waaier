@@ -33,9 +33,10 @@ jobs:
     uses: ./.github/workflows/worlds.yml
   build:
     needs: worlds
-    # App Store Connect takes only builds made with the newest iOS SDK; this
-    # image has Xcode 27.
-    runs-on: xcode-27
+    # App Store Connect takes only builds made with the newest iOS SDK, of
+    # Xcode 27. GitHub has few machines with that, and gives up on a run that
+    # finds none: what is not for TestFlight runs on the common one.
+    runs-on: ${{ (inputs.testflight || startsWith(github.ref, 'refs/tags/ios-v')) && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
