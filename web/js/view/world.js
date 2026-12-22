@@ -199,7 +199,9 @@ export class World {
     if (!s.bare) rain(ctx, w, h, this.p.L, this.time);
   }
 
-  // A flat shape on the land, [x, y, z, ...], cut where it comes too near.
+  // A flat shape on the land, [x, y, z, ...], cut where it comes too near. colour:
+  // or, in fog, of how far gone into the haze it is, so that it goes on into
+  // it evenly from its near end to its far one.
   #poly(p, colour) {
     const { x, y, z, ground, sy, cy, sp, cp, F, mx, my, w, h } = this.v, { ctx } = this, n = p.length / 3;
     let behind = 0;
@@ -209,13 +211,13 @@ export class World {
       if (D[i] < NEAR) behind++;
     }
     if (behind === n) return;
-    let m = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    let m = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, far = 0, by = 0;
     const to = (a, b, d) => {
       const u = X[m] = mx + (F * a) / d, v = Y[m++] = my - (F * b) / d;
       if (u < x0) x0 = u;
       if (u > x1) x1 = u;
-      if (v < y0) y0 = v;
-      if (v > y1) y1 = v;
+      if (v < y0) { y0 = v; far = d; }
+      if (v > y1) { y1 = v; by = d; }
     };
     for (let i = 0; i < n; i++) {
       const j = i ? i - 1 : n - 1;
@@ -223,6 +225,10 @@ export class World {
       if (D[i] >= NEAR) to(A[i], B[i], D[i]);
     }
     if (m < 3 || x1 < 0 || x0 > w || y1 < 0 || y0 > h) return;
+    if (typeof colour === 'function') {
+      const up = colour(this.#haze(far)), down = colour(this.#haze(by));
+      if (up !== down) { colour = ctx.createLinearGradient(0, y0, 0, y1); colour.addColorStop(0, up); colour.addColorStop(1, down); } else colour = up;
+    }
     ctx.fillStyle = colour;
     ctx.beginPath();
     ctx.moveTo(X[0], Y[0]);
@@ -418,13 +424,13 @@ export class World {
         // Lighter and darker by the way it slopes, against the sun of the ride.
         const e = (z[1] + z[2] - z[0] - z[3]) / 40, u = (z[2] + z[3] - z[0] - z[1]) / 40, l = Math.hypot(e, u, 1);
         const lit = water ? 1 : Math.min(1.12, Math.max(0.76, 1 + 0.75 * (light([-e / l, -u / l, 1 / l]) / flat - 1)));
-        this.#poly([x - m, y - m, z[0], x + CELL + m, y - m, z[1], x + CELL + m, y + CELL + m, z[2], x - m, y + CELL + m, z[3]],
-          C(two[(land.endless ? j : i + j) & 1], of, lit, snow, far));
+        const even = L.fog && o.f < 120, fill = (p, of) => this.#poly(p, even ? of : of(far)), tint = two[(land.endless ? j : i + j) & 1];
+        fill([x - m, y - m, z[0], x + CELL + m, y - m, z[1], x + CELL + m, y + CELL + m, z[2], x - m, y + CELL + m, z[3]], h => C(tint, of, lit, snow, h));
         for (const [what, p, to] of o.flats) {
           if (o.f > to + 10 || (what === 'fence' && s.horizon)) continue; // no fence behind the home page's buttons
-          const wetter = SURFACE.has(what) ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1;
-          this.#poly(p, what === 'bank' ? C(water ? this.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow, far)
-            : C(this.paint[what], '', wetter, what === 'verge' || what === 't' ? snow : 0, far));
+          const wetter = SURFACE.has(what) ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1, white = what === 'verge' || what === 't' ? snow : 0;
+          if (what === 'bank') fill(p, h => C(water ? this.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow, h));
+          else fill(p, h => C(this.paint[what], '', wetter, white, h));
         }
       }
       for (const [colour, p] of over) this.#poly(p, colour);
