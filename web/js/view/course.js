@@ -63,6 +63,9 @@ export class Course {
     if (this.last) this.update(this.last);
   }
 
+  // In another look: its colours read again.
+  recolour() { this.ink = ''; this.drawn = ''; }
+
   // The words, a few times a second. d: where I am.
   update(now) {
     this.last = now;
@@ -71,7 +74,7 @@ export class Course {
     const o = (this.outlook = outlook(r, d));
     // The slope over 20 m, and the height in the middle of it: here.
     const [e0, here, e1] = ahead(r, d, { back: 10, len: 10, step: 10 });
-    const grade = (e1 - e0) / 20;
+    const grade = (this.grade = (e1 - e0) / 20);
     this.el.classList.toggle('all', this.zoom === 'all');
     const surface = SURFACE[surfaceAt(r, d)]?.(this.land);
     fill2(this.left, h('b', {}, fmt.num(grade * 100, 1) + '%'), surface && h('span', { class: 'c-surface' }, ` ${surface}`),

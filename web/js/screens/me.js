@@ -4,6 +4,7 @@ import { dial } from '../dial.js';
 import { LEVELS, fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { myFtp, myMaxHr, myName } from '../session.js';
+import { screenTab } from '../hud.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js';
 import { HAIRS, SKINS, lookOf } from '../view/rider3d.js';
@@ -36,9 +37,8 @@ const HAIR = () => [T('Zwart', 'Black'), T('Donkerbruin', 'Dark brown'), T('Brui
 // first: the questions before the first ride, once; `then` goes on.
 export function profileSheet(app, { first = false, then } = {}) {
   const s = app.session;
-  // What this ride's route has: a 3D world, street photos, a place on the map.
+  // What this ride's route has: a 3D world, street photos.
   const world = !s || !!worldOf(s.plan?.route, s.route), street = !s || mayPhoto(app, s);
-  const onMap = !s || !!s.route?.lat;
   // Only the devices follow the devices: a dial in use stays as it is.
   const kit = h('div', { class: 'kit' });
   // Who knows their FTP, the first time: until it is typed it is the guess
@@ -78,10 +78,6 @@ export function profileSheet(app, { first = false, then } = {}) {
       T('Voor een trainer met één tandwiel (zoals een Zwift Cog), of om op het scherm te schakelen. De versnellingen van je fiets werken altijd.',
         'For a trainer with one cog (such as a Zwift Cog), or to shift on the screen. Your bike’s own gears always work.'), store.get('gears') === true,
       v => { store.set('gears', v); if (!v && app.session) app.session.gear = 0; draw(); app.refresh(); });
-    // Big numbers on the bike, for eyes that want them.
-    const bigs = toggle(T('Grote cijfers', 'Big numbers'), T('Vermogen, hartslag, snelheid en tijd groter, met minder beeld.',
-      'Power, heart rate, speed and time larger, with less picture.'), store.get('big') === true,
-      v => { store.set('big', v); draw(); app.refresh(); });
     // The FTP, one number. Until it is set, a guess from the level and the
     // weight, said so, and it follows the weight. Set, the hint says so too.
     const ftpDial = number('ftp', 'FTP', 50, 600, ' W', { step: 5, get: myFtp, show: v => [v + ' W', !me.ftp && guessed],
@@ -185,16 +181,6 @@ export function profileSheet(app, { first = false, then } = {}) {
         k => set({ skin: k + 1 }), 'jerseys tones'),
       swatches(T('Haar', 'Hair'), '', HAIRS, k => HAIR()[k], look.hair - 1, k => set({ hair: k + 1 }), 'jerseys tones'),
     ];
-    // What lies over the picture: the size of the numbers, a small map in a
-    // corner, and the meter of what drawing costs.
-    const over = [
-      bigs,
-      onMap && toggle(T('Kaart in de hoek', 'Map in the corner'),
-        T('Waar je rijdt, met de route en de anderen; het noorden boven', 'Where you ride, with the route and the others; north up'),
-        store.get('corner') === true, v => { store.set('corner', v); draw(); app.refresh(); }),
-      toggle(T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'),
-        store.get('resources') === true, v => { store.set('resources', v); draw(); app.refresh(); }),
-    ];
     return [
       h('div', { class: 'tabs' }, choice(T('Instellingen', 'Settings'), [['rider', T('Renner', 'Rider')], ['body', T('Vorm', 'Fitness')], ['ride', T('Rijden', 'Riding')],
         ['view', T('Beeld', 'View')], ['screen', T('Scherm', 'Screen')]], tab, v => { tab = v; draw(); })),
@@ -205,7 +191,7 @@ export function profileSheet(app, { first = false, then } = {}) {
         h('h3', {}, T('De trainer', 'The trainer')), follows, steep, gears, soundFields(draw)],
       tab === 'view' && ((world || street) ? viewField(app, draw, { world, street })
         : h('p', {}, T('Deze route heeft geen 3D-wereld en geen foto’s: je ziet de getekende weg.', 'This route has no 3D world and no photos: you see the drawn road.'))),
-      tab === 'screen' && over,
+      tab === 'screen' && screenTab(app, draw),
     ];
   });
   d.addEventListener('close', sensors.watch(() => { if (kit.isConnected) fill(kit, kitOf(app)); }));

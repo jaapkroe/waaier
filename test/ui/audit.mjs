@@ -84,8 +84,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   };
   const see = screen => look(page, screen);
   const tap = (name, o = {}) => page.getByRole('button', { name, ...o }).first().click();
-  // Big numbers, on or off in the settings on the bike.
-  const big = async () => { await settings(page, 'Scherm'); await page.getByRole('switch', { name: /^Grote cijfers/ }).click(); await page.keyboard.press('Escape'); };
+  // What lies over the ride, chosen in the settings on the bike: the size, a look, a part.
+  const screen = async (...taps) => { const d = await settings(page, 'Scherm'); for (const [role, name] of taps) await d.getByRole(role, { name }).click(); await page.keyboard.press('Escape'); await d.waitFor({ state: 'detached' }); };
+  const big = on => screen(['radio', on ? 'Groot' : 'Normaal']);
   await see('home');
   // The signpost and what is under it, all on the screen: no scrolling to find them.
   if (await page.evaluate(() => [...document.querySelectorAll('.home button')].some(e => e.getBoundingClientRect().bottom > innerHeight + 1))) found.set('below the screen | home', [...(found.get('below the screen | home') || []), size]);
@@ -96,6 +97,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   for (const [tab, screen] of [['Vorm', 'me-body'], ['Rijden', 'me-ride'], ['Beeld', 'me-view'], ['Scherm', 'me-screen']]) {
     await page.getByRole('radio', { name: tab, exact: true }).click(); await see(screen);
   }
+  // What a number of the cycle computer shows, out of the list.
+  await tap(/^Getal 4/); await see('me-number'); await page.keyboard.press('Escape');
   // Street view: the first time it says what it sends where; then with the steps to a Mapillary token.
   await settings(page, 'Beeld'); await page.getByRole('radio', { name: 'Straatbeeld' }).click(); await see('street-told');
   await tap('Zet het aan'); await see('me-view-street'); await page.getByRole('radio', { name: '3D' }).click();
@@ -134,7 +137,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Seizoen, tijd en weer/); await see('sky'); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
   await tap(/^Niveau voor iedereen 100%: wat is dat/); await see('level'); await page.keyboard.press('Escape');
-  await big(); await see('solo-training-big'); await big();
+  await big(true); await see('solo-training-big');
+  await screen(['radio', 'Donker']); await see('solo-training-big-dark'); await big(false); await see('solo-training-dark');
+  await screen(['radio', 'Licht'], ['switch', /^Training/], ['switch', /^Fietscomputer/]); await see('solo-training-off'); await screen(['switch', /^Training/], ['switch', /^Fietscomputer/]);
   await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');
   // The same sheet on the way, from my own tile: without what cannot be chosen then.
   await tap('Jij: instellingen'); await see('ride-settings'); await settings(page, 'Rijden'); await see('ride-settings-ride'); await page.keyboard.press('Escape');
@@ -150,13 +155,15 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.getByRole('radio', { name: /^Een eigen tempo/ }).click(); await see('solo-group-pace');
   await page.getByRole('radio', { name: /^Zoals jij/ }).click(); await page.keyboard.press('Escape'); await see('solo-race');
   await tap('Start', { exact: true }); await page.locator('.race strong').waitFor({ timeout: 10000 }); await see('solo-race-ride');
-  await big(); await see('solo-race-big'); await big();
+  await big(true); await see('solo-race-big'); await big(false);
+  await screen(['radio', 'Doorzichtig'], ['switch', /^Renners/]); await see('solo-race-clear'); await screen(['radio', 'Donker'], ['switch', /^Renners/]); await see('solo-race-dark');
+  await screen(['radio', 'Licht']);
   // The flag at its fullest: the finish, with a lap and the sprint on the same line.
   await page.evaluate(async () => (await import('/js/main.js')).app.session.news.push({ id: 'lap', secs: 3605, was: 3700, pr: true }, { id: 's', secs: 70, was: 65 }, { id: 'fin', secs: 3605, was: 3500 }));
   await page.locator('.moment.show').waitFor(); await see('solo-race-flag');
   await tap('Zen', { exact: true }); await see('solo-race-zen'); await tap('Zen', { exact: true });
   // The map in the corner, on its tiles: on and off in the settings.
-  const corner = async () => { await settings(page, 'Scherm'); await page.getByRole('switch', { name: /^Kaart in de hoek/ }).click(); await page.keyboard.press('Escape'); };
+  const corner = () => screen(['switch', /^Kaart in de hoek/]);
   await corner(); await page.locator('.corner .tiles img').first().waitFor(); await sleep(500); await see('solo-race-map'); await corner();
   await page.evaluate(async () => {
     const { app } = await import('/js/main.js');

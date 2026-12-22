@@ -21,7 +21,7 @@ import { LEVELS, valid } from './workout.js';
 // in screens/picture.js reads it where no view is chosen; sound likewise is
 // the beeps on or off, as sound.js still reads it.
 export const KEPT = ['me', 'lang', 'sound', 'big', 'view', 'world3d', 'detail3d', 'textures3d', 'resources', 'scale3d', 'watts', 'fields', 'zoom', 'call',
-  'solo', 'plan', 'schedule', 'workouts', 'routes', 'records', 'clubs', 'gears', 'wide', 'zen', 'corner', 'volume', 'ambience', 'voice'];
+  'solo', 'plan', 'schedule', 'workouts', 'routes', 'records', 'clubs', 'gears', 'wide', 'zen', 'corner', 'hud', 'volume', 'ambience', 'voice'];
 // Marks of where a ride went, so it does not go twice from another device.
 const SENT = ['strava', 'endurain', 'intervals'];
 const MOST = 20000; // rides in one file, more than anyone rides in years
@@ -38,6 +38,7 @@ const text = (x, n) => (typeof x === 'string' ? x.slice(0, n) : undefined);
 const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const within = (x, lo, hi) => num(x) && x >= lo && x <= hi;
 const flag = x => typeof x === 'boolean';
+const short = x => typeof x === 'string' && x.length <= 12;
 const one = (...xs) => x => xs.includes(x);
 const list = (x, most, ok) => Array.isArray(x) && x.length <= most && x.every(ok);
 
@@ -65,7 +66,9 @@ const SHAPES = {
   lang: is(one('nl', 'en')), sound: is(flag), big: is(flag), view: is(one('2d', '3d')), resources: is(flag), watts: is(flag), detail3d: is(one(0, 1, 2)),
   textures3d: is(flag), gears: is(flag), wide: is(flag), zen: is(flag), corner: is(flag), world3d: is(flag),
   scale3d: is(x => within(x, 0.25, 4)), zoom: is(one('close', 'near', 'all')), call: is(x => obj(x) && flag(x.mic) && flag(x.cam)), plan: is(plan),
-  fields: is(x => obj(x) && Object.keys(x).length <= 12 && Object.values(x).every(v => typeof v === 'string' && v.length <= 12)),
+  fields: is(x => obj(x) && Object.keys(x).length <= 12 && Object.values(x).every(short)),
+  // The parts on or off, the size and the look, the numbers: hud.js takes of these the ones it knows.
+  hud: is(x => obj(x) && Object.keys(x).length <= 20 && Object.values(x).every(v => flag(v) || short(v) || list(v, 8, short))),
   solo: is(x => obj(x) && plan(x.plan) && (x.road == null || !!unpack(x.road)) && (x.v === undefined || Number.isInteger(x.v))),
   schedule: is(x => obj(x) && typeof x.id === 'string' && x.id.length <= 40 && Number.isInteger(x.n ?? 0) && (x.n ?? 0) >= 0),
   workouts: some(workout, 200), routes: some(r => !!unpack(r), 12), clubs: some(c => club(c), 3),

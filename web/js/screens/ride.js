@@ -7,6 +7,7 @@ import { keepsLeft } from '../engine/lands.js';
 import { lines } from '../engine/lines.js';
 import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, gaps, leads, standings, wheels } from '../engine/race.js';
+import { stats } from '../engine/recorder.js';
 import { place, spot } from '../engine/route.js';
 import { BACK, wideBack } from '../engine/scenery.js';
 import { skyOf } from '../engine/sky.js';
@@ -17,6 +18,7 @@ import { KINDS } from './me.js';
 import { moments, nth, secsOf, stretch } from './moments.js';
 import { net } from '../net.js';
 import { fetchRoad } from '../roads.js';
+import { FIELDS, computer, hud, nextField, setField, settle, wear } from '../hud.js';
 import { GEARS, myFtp, myMaxHr, myName, setOwn } from '../session.js';
 import { cue } from '../sound.js';
 import { me, store } from '../store.js';
@@ -37,9 +39,6 @@ import { lockToggle, seatActs, watchMe } from './lobby.js';
 import { chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits } from './coach.js';
 
 const HISTORY = 120; // s of power and heart rate behind their numbers
-const LOW = 400;     // px: a picture lower than this, a phone on its side, is low
-// What a tile shows; a tap gives the next.
-const FIELDS = { power: ['w', 'wkg'], speed: ['kmh', 'vam'], dist: ['km', 'time', 'clock'] };
 
 // A short history behind a number: the last HISTORY seconds, quietly.
 function spark(cls) {
@@ -83,26 +82,33 @@ export function rideScreen(app) {
   const raceList = h('div', { class: 'list' });
   const race = h('div', { class: 'race' }, standing, raceList);
   const faces = h('div', { class: 'faces' });
-  const power = h('strong', { class: 'power' }, '0');
-  const powerUnit = h('span', {}, 'W');
   const aim = h('div', { class: 'aim' });
-  const small = {};
   const sparks = { power: spark('s-power'), hr: spark('s-hr') };
-  const shows = { power: 'w', speed: 'kmh', dist: 'km' };
-  for (const [k, v] of Object.entries(store.get('fields') || {})) if (FIELDS[k]?.includes(v)) shows[k] = v;
+  // The cycle computer: the numbers as chosen in the settings (hud.js); a
+  // tap on one gives the next of its kind.
+  const dash = h('div', { class: 'dash' });
+  let fields = [], cells = [], labels = {};
   // A number that is not plain says what it is, as it comes.
   const SAYS = { wkg: () => T('W/kg: je watts gedeeld door je gewicht.', 'W/kg: your watts divided by your weight.'),
-    vam: () => T('VAM: hoeveel meter je per uur klimt, over de laatste minuut.', 'VAM: how many metres an hour you climb, over the last minute.') };
-  const flip = k => {
-    shows[k] = FIELDS[k][(FIELDS[k].indexOf(shows[k]) + 1) % FIELDS[k].length];
-    store.set('fields', { ...shows });
-    if (SAYS[shows[k]]) note(SAYS[shows[k]]());
+    vam: () => T('VAM: hoeveel meter je per uur klimt, over de laatste minuut.', 'VAM: how many metres an hour you climb, over the last minute.'),
+    np: () => T('NP: je vermogen over de hele rit, waarin pieken zwaarder tellen.', 'NP: your power over the whole ride, in which peaks count for more.') };
+  const turn = i => {
+    const f = nextField(i);
+    setField(i, f);
+    if (SAYS[f]) note(SAYS[f]());
+    refresh();
     numbers();
+    cells[i].el.focus();
   };
-  const tapHint = () => h('span', { class: 'sr' }, T(', tik om te wisselen', ', tap to switch'));
-  const metric = (k, unit, flips) => h(flips ? 'button' : 'div', { type: flips ? 'button' : null, class: 'metric m-' + k, onclick: flips ? () => flip(flips) : null },
-    (small[k] = h('b', {}, '–')), h('span', {}, unit), flips && tapHint(), k === 'hr' && sparks.hr.el);
-  const watts = h('button', { type: 'button', class: 'watts', onclick: () => flip('power') }, sparks.power.el, power, powerUnit, tapHint());
+  const dress = () => {
+    const o = wear(el, (s.room?.riders.length || 0) > 1);
+    if (o.look !== el.look) { el.look = o.look; course?.recolour(); }
+    if (o.fields.join() === fields.join()) return o;
+    [fields, labels] = [o.fields, {}];
+    const behind = { ...(FIELDS()[fields[0]][3] === 'power' && { [fields[0]]: sparks.power.el }), hr: sparks.hr.el };
+    cells = computer(dash, fields, aim, { tap: turn, behind });
+    return o;
+  };
   const planEl = h('div', { class: 'plan' });
   const coachEl = h('div', { class: 'coachbar', role: 'group', 'aria-label': T('Coach', 'Coach') });
   const acts = h('div', { class: 'acts' });
@@ -140,9 +146,7 @@ export function rideScreen(app) {
   const scene = h('div', { class: 'scene', role: 'button', tabindex: '0', 'aria-pressed': String(wide),
     'aria-label': T('Wijd beeld, ook wie achter je rijdt', 'Wide view, also who rides behind you'), onclick: flipWide,
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipWide(); } } }, streetEl, worldEl);
-  const viewEl = h('div', { class: 'view' + (course ? ' has-course' : '') }, by, hint, count, race, course?.el, callEl);
-  const dash = h('div', { class: 'dash' }, h('div', { class: 'main' }, watts, aim),
-    h('div', { class: 'metrics' }, metric('rpm', 'rpm'), metric('hr', 'bpm'), metric('kmh', 'km/h', 'speed'), metric('km', 'km', 'dist')));
+  const viewEl = h('div', { class: 'view' }, by, hint, count, race, course?.el, callEl);
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') + (wide ? ' wide' : '') },
     scene, viewEl, h('div', { class: 'top' }, faces, tools), dash,
     planEl, h('div', { class: 'controls' }, coachEl, acts));
@@ -204,7 +208,7 @@ export function rideScreen(app) {
     if (loading && (loading.of !== world3d || world3d.waiting)) { loading.el.remove(); loading = null; }
     if (world3d && !world3d.ready && !world3d.waiting && !loading) { count.before((loading = new Loading()).el); loading.of = world3d; }
     pickBake();
-    const wants = store.get('resources') === true;
+    const wants = hud().meter;
     if (wants && !meter) view.append((meter = new Meter()).el);
     if (!wants && meter) { meter.el.remove(); meter = null; }
     pickStreet();
@@ -249,15 +253,12 @@ export function rideScreen(app) {
   // the call's buttons (in a group, too).
   let free = null, between = null, tried = '';
   const measure = () => {
-    // Sideways the numbers lie under the riders; beside them where they are
-    // too tall for that (css, tight). Once there, tried again only when a size changes.
+    // Its size (hud.js); the numbers beside the riders, not under them: tried again only when a size changes.
     const sizes = [scene, dash, planEl].map(x => x.offsetHeight).join() + scene.offsetWidth + faces.children.length;
-    if (sizes !== tried) el.classList.remove('tight');
+    settle(el, sizes !== tried);
     tried = sizes;
-    if (dash.offsetHeight + 8 > view.offsetHeight) el.classList.add('tight');
     const a = scene.getBoundingClientRect(), v = view.getBoundingClientRect();
-    const low = v.height < LOW;
-    el.classList.toggle('low', low);
+    const low = el.classList.contains('low');
     free = { x: Math.round(v.left - a.left), y: 0, w: Math.round(v.width), h: Math.round(v.bottom - a.top) };
     const boxes = xs => xs.map(x => x?.getBoundingClientRect()).filter(r => r?.height);
     const top = Math.round(v.top - a.top), end = Math.min(free.h, ...boxes([course?.el, hint]).map(r => Math.round(r.top - a.top - 4)));
@@ -286,6 +287,7 @@ export function rideScreen(app) {
   // This step: how long still, which interval, my average, which session.
   // Then: what comes, how long the whole still runs.
   const now = h('div', { class: 'step' });
+  const stepAim = h('div', { class: 'aim' }); // its target, where the numbers or the workout are off (css)
   const then = h('div', { class: 'then' });
   // What I rode, over the bars.
   const trace = s.workout ? new Trace() : null;
@@ -436,14 +438,14 @@ export function rideScreen(app) {
   // (settings): made as it is turned on.
   let corner = null;
   const pickCorner = () => {
-    const on = !!s.route?.lat && store.get('corner') === true;
+    const on = !!s.route?.lat && hud().map;
     if (on && !corner) viewEl.append((corner = cornerMap(s.route, app.config.tiles, { zoom, tap: flipZoom })).el);
     else if (!on && corner) { corner.el.remove(); corner = null; }
   };
   function refresh() {
     pickWorld();
     pickCorner();
-    el.classList.toggle('big', store.get('big') === true);
+    const { riders } = dress();
     // Zen on the road only: the coach's screen is no picture.
     el.classList.toggle('zen', zen && !boardOn);
     fit();
@@ -458,7 +460,7 @@ export function rideScreen(app) {
     // word to everyone are the leader's.
     if (!s.leads) boardOn = false;
     const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask, r.watch, !!r.call, r.own]),
-      s.you, room.coach, room.host, room.follows, c.run, c.level, c.rpm, c.hr, c.lt, c.own, call.in, call.mic, call.cam, call.busy, call.up > 0, !!sensors.demo,
+      s.you, riders, room.coach, room.host, room.follows, c.run, c.level, c.rpm, c.hr, c.lt, c.own, call.in, call.mic, call.cam, call.busy, call.up > 0, !!sensors.demo,
       KINDS().map(([k]) => sensors.slots[k]?.state), !!undo, s.workout && s.elapsed >= length(s.workout), climbing, me.erg, s.shifts, s.gear, boardOn, s.leads, s.watching]);
     if (key === drawn) return;
     drawn = key;
@@ -469,10 +471,9 @@ export function rideScreen(app) {
     // when in the call; not me then: I have no rider.
     const shown = room.riders.filter(r => !r.watch || (r.call && r.id !== s.you));
     const group = room.riders.length > 1;
-    el.classList.toggle('alone', !group);
     el.classList.toggle('many', shown.length > 2);
     const order = [...shown.filter(r => r.id !== s.you), ...shown.filter(r => r.id === s.you)];
-    if (group) {
+    if (group && riders) {
       fill(faces, order.map(r => {
         const v = boardOn ? null : call.video(r.id);
         const mineTile = r.id === s.you;
@@ -603,10 +604,10 @@ export function rideScreen(app) {
   let told = '';    // the warning on screen
   let fixed = 0;    // when a warning was put right
   let tick = 0;
-  const labels = {};
   let aimKey = '';
   const heights = []; // [second, height] over the last minute: the VAM
   let drawnSec = -1;  // the second the histories were drawn for
+  let whole = null, wholeSec = -1; // the ride's numbers so far, and their second
   let planKey = ''; // the plan's lines as drawn
   let heardAt = null; // the workout's second up to which its words were said
   let stepNow;        // the step, to say once that it has no target; -1 before the start and after the end
@@ -679,10 +680,11 @@ export function rideScreen(app) {
     return s.ride.passing ? 'pass' : leads(mine.id, wheels(all.filter(o => !o.fin).map(o => ({ id: o.id, d: o.d, v: o.speed })))) ? 'lead' : '';
   }
 
-  // Watts as the screen writes them: a tap on the power gives W or W/kg. A
-  // step's target: who watches has no watts of their own, so a coach without a
-  // bike sees the share of the FTP, which means the same to every rider.
-  const perKg = () => shows.power === 'wkg', unit = () => (perKg() ? ' W/kg' : ' W');
+  // Watts as the screen writes them: in W/kg where the cycle computer shows
+  // that and no watts. A step's target: who watches has no watts of their
+  // own, so a coach without a bike sees the share of the FTP, which means the
+  // same to every rider.
+  const perKg = () => fields.includes('wkg') && !fields.includes('w'), unit = () => (perKg() ? ' W/kg' : ' W');
   const inUnit = x => (perKg() ? fmt.num(x / s.ride.kg, 1) : String(Math.round(x)));
   const aimOf = x => (x.max ? T('alles wat je hebt', 'all you have') : x.free ? T('vrij', 'free')
     : s.watching ? [x.p].flat().map(p => fmt.pct(p)).join('–') : [x.p].flat().map(p => inUnit(s.wattsAt(p))).join('–') + unit());
@@ -719,9 +721,6 @@ export function rideScreen(app) {
     const ms = performance.now();
     const dt = tick ? Math.min(1, (ms - tick) / 1000) : 0;
     tick = ms;
-    const text = inUnit(w);
-    if (power.textContent !== text) power.textContent = text;
-    if (powerUnit.textContent !== unit().trim()) powerUnit.textContent = unit().trim();
 
     // Each target judged: green on it, yellow near, red far off, with an
     // arrow the way to go.
@@ -731,17 +730,6 @@ export function rideScreen(app) {
     const jr = t.rpm && v.cadence !== undefined && riding ? judge(v.cadence, t.rpm, 5) : null;
     const jh = t.hr && v.hr ? judge(v.hr, t.hr, 5, { ceiling: true }) : null;
     for (const [k, j] of [['power', jp], ['rpm', jr], ['hr', jh]]) offFor[k] = j && j.state !== 'good' ? offFor[k] + dt : 0;
-    const put = (k, text, j, label) => {
-      if (small[k].textContent !== text) small[k].textContent = text;
-      const cls = `metric m-${k}` + (j ? ' t-' + j.state : '') + (text.length > 5 ? ' long' : '');
-      if (small[k].parentNode.className !== cls) small[k].parentNode.className = cls;
-      const key = JSON.stringify([label, j?.state, j?.way]);
-      if (labels[k] !== key) { labels[k] = key; fill(small[k].nextSibling, j && way(j), label); }
-    };
-    put('rpm', v.cadence === undefined ? '–' : String(Math.round(v.cadence)), jr, t.rpm ? T(`doel ${t.rpm}`, `aim ${t.rpm}`) + (jr ? '' : ' rpm') : 'rpm');
-    // Under a ceiling, the ceiling; else the zone, of the threshold when it is known.
-    put('hr', v.hr === undefined ? '–' : String(v.hr), jh,
-      t.hr ? T(`tot ${t.hr}`, `max ${t.hr}`) + (jh ? '' : ' bpm') : v.hr ? 'bpm · zone ' + hrZone(v.hr, { max: myMaxHr(), lthr: me.lthr }) : 'bpm');
     // The VAM: metres climbed an hour, over the last minute of the road.
     const sec = s.rec.samples.length;
     let vam = null;
@@ -751,11 +739,31 @@ export function rideScreen(app) {
       const [s0, e0] = heights[0];
       vam = sec - s0 >= 20 ? Math.max(0, ((ele - e0) / (sec - s0)) * 3600) : 0;
     }
-    if (shows.speed === 'vam') put('kmh', vam === null ? '–' : String(Math.round(vam)), null, T('VAM m/u', 'VAM m/h'));
-    else put('kmh', fmt.num(r.speed * 3.6, 1), null, 'km/h');
-    if (shows.dist === 'time') put('km', fmt.time(sec), null, T('tijd', 'time'));
-    else if (shows.dist === 'clock') put('km', fmt.clock(new Date()), null, T('klok', 'clock'));
-    else put('km', fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2), null, 'km');
+    // Over the whole ride, as after it (recorder.js), once a second and only for who has one of them on.
+    if (sec !== wholeSec && fields.some(f => ['wavg', 'np', 'kj', 'vavg', 'up'].includes(f))) { wholeSec = sec; whole = stats(s.rec.samples, r.ftp); }
+    const none = '–', all = FIELDS(), last3 = s.rec.samples.slice(-3);
+    const togo = s.finish > 0 ? Math.max(0, s.finish - (r.d || 0)) : course?.outlook?.toGo;
+    // Each number as it reads now, with the judgement of its target and the words under it where they are not its unit.
+    const NOW = {
+      w: () => [String(w)], wkg: () => [fmt.num(w / r.kg, 1)], w3: () => [String(Math.round(last3.reduce((a, x) => a + x[1], 0) / (last3.length || 1)))],
+      wavg: () => [String(whole?.power ?? 0)], np: () => [String(whole?.np ?? 0)], kj: () => [String(whole?.kj ?? 0)],
+      rpm: () => [v.cadence === undefined ? none : String(Math.round(v.cadence)), jr, t.rpm && T(`doel ${t.rpm}`, `aim ${t.rpm}`) + (jr ? '' : ' rpm')],
+      // Under a ceiling, the ceiling; else the zone, of the threshold when it is known.
+      hr: () => [v.hr === undefined ? none : String(v.hr), jh, t.hr ? T(`tot ${t.hr}`, `max ${t.hr}`) + (jh ? '' : ' bpm')
+        : v.hr && 'bpm · zone ' + hrZone(v.hr, { max: myMaxHr(), lthr: me.lthr })],
+      kmh: () => [fmt.num(r.speed * 3.6, 1)], vam: () => [vam === null ? none : String(Math.round(vam))], vavg: () => [fmt.num((whole?.v || 0) * 3.6, 1)],
+      slope: () => [course?.grade === undefined ? none : fmt.num(course.grade * 100, 1)],
+      km: () => [fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2)], time: () => [fmt.time(sec)], clock: () => [fmt.clock(new Date())],
+      togo: () => [togo === undefined ? none : fmt.km(togo, togo < 9950 ? 2 : 1)], up: () => [String(whole?.up ?? 0)],
+    };
+    for (const [i, f] of fields.entries()) {
+      const { el: cell, num, unit } = cells[i], [text, j, label = all[f][1]] = NOW[f]();
+      if (num.textContent !== text) num.textContent = text;
+      const cls = (i ? `metric m-${f}` : 'watts') + (j ? ' t-' + j.state : '') + (text.length > 5 ? ' long' : '');
+      if (cell.className !== cls) cell.className = cls;
+      const key = JSON.stringify([label, j?.state, j?.way]);
+      if (labels[i] !== key) { labels[i] = key; fill(unit, j && way(j), (i && label) || all[f][1]); } // beside the large one there is room for its unit
+    }
 
     // Power and heart rate over the last two minutes, behind their numbers.
     if (sec !== drawnSec) {
@@ -782,7 +790,7 @@ export function rideScreen(app) {
       if (key !== aimKey) {
         aimKey = key;
         const say = jp ? (jp.state === 'good' ? T('op doel', 'on target') : jp.way > 0 ? T('harder', 'push') : T('rustiger', 'ease off')) : '';
-        fill(aim, a.done ? T('Klaar. Rijd rustig uit.', 'Done. Spin easy.') : free ? h('span', { class: 'goal' }, h('b', {}, free))
+        for (const to of [aim, stepAim]) fill(to, a.done ? T('Klaar. Rijd rustig uit.', 'Done. Spin easy.') : free ? h('span', { class: 'goal' }, h('b', {}, free))
           : h('span', { class: 'goal' + (jp ? ' t-' + jp.state : ''), title: say }, jp && way(jp),
           h('span', {}, T('doel ', 'target '), h('b', {}, inUnit(t.watts) + unit())),
           say && h('span', { class: 'sr' }, ', ' + say)));
@@ -811,7 +819,7 @@ export function rideScreen(app) {
         planKey = lines;
         fill(now, h('strong', {}, clock),
           rep?.n > 0 && h('b', { class: 'rep' + (rep.on ? '' : ' off') }, h('span', { class: 'sr' }, T('interval ', 'interval ')),
-            rep.on ? `${rep.n}/${rep.of}` : T(`${rep.n}/${rep.of} klaar`, `${rep.n}/${rep.of} done`)),
+            rep.on ? `${rep.n}/${rep.of}` : T(`${rep.n}/${rep.of} klaar`, `${rep.n}/${rep.of} done`)), stepAim,
           avg && h('span', { class: 'avg' }, T('gem. ', 'avg '), h('b', {}, avg)), h('small', { class: 'mode' }, which()));
         fill(then, next && h('span', {}, next), togo && h('span', { class: 'togo' }, T(`nog ${togo}`, `${togo} to go`)));
       }
@@ -832,7 +840,7 @@ export function rideScreen(app) {
       }
       stepNow = a.done || wait > 0 ? -1 : a.i;
     } else {
-      const other = perKg() ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
+      const other = !fields.includes('w') ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;
       fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, which()));
     }

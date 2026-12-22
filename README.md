@@ -78,6 +78,16 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **One sheet of settings**, the same before the ride and on the way (top
   right, or a tap on your own name): your rider, your numbers, the trainer
   and its sensors, the picture and the screen over it.
+- **A screen of your own** on the bike, in the settings (Screen): each part
+  over the picture on or off (the riders, your place and the finish, the
+  cycle computer, the workout, the height profile, the map, the resource
+  meter), normal or large, light, dark or see-through. You choose what the
+  five numbers of the cycle computer show: your power now, over 3 seconds,
+  average, normalised or per kilo, work, cadence, heart rate, speed now or
+  average, slope, VAM, distance ridden or to go, ascent, time or the clock;
+  a tap on one in the ride gives the next of its kind. A small drawing shows
+  it before you ride. With the workout off, its step, your target and the
+  time stay on one line.
 - **A map in the corner**, if you choose it in the settings (Screen): where
   you ride, in its middle, north up, with the route and everyone's dot on
   it. It stays on for later rides until you turn it off.
@@ -107,7 +117,7 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   the host picks the season, the time of day (morning, day, evening) and the
   weather (clear, cloudy, fog, rain), for the whole group: summer, by day
   and clear unless chosen. The picture
-  fills the screen, the numbers over it, big ones if you like. A height
+  fills the screen, the numbers over it. A height
   profile shows the slope, the height you ride at, the next climb, how far
   round, who rides where and the seconds between the groups: the 1.5 km
   around you, a third of it behind you, or the whole route, with a scale bar;

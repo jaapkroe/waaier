@@ -126,6 +126,14 @@ test('a zip of FIT files, stored: each file whole, with its CRC, and a directory
   assert.equal(v.getUint32(at + 42, true), 0, 'the first file at the start');
 });
 
+// What lies over the ride, as chosen (hud.js): the kinds of it, no more.
+test('the parts, the size, the look and the numbers of the ride screen come along', () => {
+  const read = hud => B.read({ waaier: 'backup', v: 1, settings: { hud }, rides: [] }).settings;
+  const hud = { map: true, riders: false, size: 'big', look: 'dark', fields: ['w', 'np', 'hr', 'togo', 'clock'] };
+  assert.deepEqual(read(hud), { hud });
+  for (const x of ['big', [1], { map: 1 }, { look: 'x'.repeat(40) }, { fields: [{}] }]) assert.deepEqual(read(x), {});
+});
+
 // The textures of the 3D world turned off come along, as off or on alone.
 test('the textures off come along, and nothing else for them', () => {
   assert.ok(B.KEPT.includes('textures3d'));

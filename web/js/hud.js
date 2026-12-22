@@ -1,0 +1,202 @@
+// What lies over the picture in the ride: its parts, each on or off, their
+// size and look, and what the numbers of the cycle computer show. Chosen in
+// the settings (screenTab), kept under one key, `hud`. The ride
+// (screens/ride.js) and the drawing of it in the settings are dressed alike:
+// the same elements and classes (computer, wear), the same css.
+import { WORKOUTS } from './engine/workout.js';
+import { bars } from './screens/graphs.js';
+import { store } from './store.js';
+import { JERSEYS, T, choice, fill, h, icon, inkOn, sheet, toggle } from './ui.js';
+
+// The parts, in the order of the settings: key, name, what it is, and
+// whether it is on until chosen otherwise.
+export const PARTS = () => [
+  ['riders', T('Renners', 'Riders'), T('Ieders beeld, met hoe ver ze voor of achter je rijden; in een training hoe hard ze trappen',
+    'Each one’s picture, with how far ahead or behind they ride; in a workout how hard they pedal'), true],
+  ['positions', T('Plaats en finish', 'Place and finish'), T('De hoeveelste je bent, hoe ver de finish nog is, en je tijd op een klim of sprint',
+    'Your place, how far the finish is, and your time on a climb or sprint'), true],
+  ['numbers', T('Fietscomputer', 'Cycle computer'), T('Je vermogen, hartslag en wat je hieronder kiest', 'Your power, heart rate and what you choose below'), true],
+  ['workout', T('Training', 'Workout'), T('De blokken en wat er komt. Uit: alleen deze stap, met je doel en de tijd',
+    'The blocks and what comes. Off: this step alone, with your target and the time'), true],
+  ['profile', T('Hoogteprofiel', 'Height profile'), T('De helling, de volgende klim, en wie waar rijdt', 'The slope, the next climb, and who rides where'), true],
+  ['map', T('Kaart in de hoek', 'Map in the corner'), T('Waar je rijdt, met de route en de anderen; het noorden boven',
+    'Where you ride, with the route and the others; north up'), false],
+  ['meter', T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'), false],
+];
+
+// What a number can show: its name, its unit, one to draw it with, and its
+// kind. A tap on it in the ride gives the next of its kind.
+export const FIELDS = () => ({
+  w: [T('Vermogen', 'Power'), 'W', '215', 'power'],
+  wkg: [T('Watt per kilo', 'Watts per kilo'), 'W/kg', '2,9', 'power'],
+  w3: [T('Vermogen over 3 s', 'Power over 3 s'), 'W · 3 s', '218', 'power'],
+  wavg: [T('Gemiddeld vermogen', 'Average power'), T('W gem.', 'W avg'), '196', 'power'],
+  np: [T('Genormaliseerd vermogen', 'Normalised power'), 'W NP', '204', 'power'],
+  kj: [T('Arbeid', 'Work'), 'kJ', '412', 'power'],
+  rpm: [T('Trapfrequentie', 'Cadence'), 'rpm', '88', 'cadence'],
+  hr: [T('Hartslag', 'Heart rate'), 'bpm', '142', 'heart'],
+  kmh: [T('Snelheid', 'Speed'), 'km/h', '32,4', 'speed'],
+  vam: [T('VAM, meters klimmen per uur', 'VAM, metres climbed an hour'), T('VAM m/u', 'VAM m/h'), '640', 'speed'],
+  vavg: [T('Gemiddelde snelheid', 'Average speed'), T('km/h gem.', 'km/h avg'), '30,8', 'speed'],
+  slope: [T('Helling', 'Slope'), T('% helling', '% slope'), '4,2', 'speed'],
+  km: [T('Afstand', 'Distance'), 'km', '12,60', 'way'],
+  time: [T('Tijd', 'Time'), T('tijd', 'time'), '34:12', 'way'],
+  clock: [T('Klok', 'Clock'), T('klok', 'clock'), '19:42', 'way'],
+  togo: [T('Afstand te gaan', 'Distance to go'), T('km te gaan', 'km to go'), '8,4', 'way'],
+  up: [T('Hoogtemeters', 'Ascent'), T('m omhoog', 'm up'), '184', 'way'],
+});
+const FIRST = ['w', 'rpm', 'hr', 'kmh', 'km']; // the large one, then the four small
+// The large one takes a number that stays short.
+const LARGE = ['w', 'wkg', 'w3', 'wavg', 'np', 'hr', 'rpm', 'kmh'];
+const fits = (i, f) => i > 0 || LARGE.includes(f);
+// Five numbers out of a list, each shown once: one that is none of ours, does
+// not fit or is there already gives way to the first that is free.
+function five(list) {
+  const known = FIELDS();
+  const out = FIRST.map((_, i) => (Object.hasOwn(known, list[i] ?? '') && fits(i, list[i]) && list.indexOf(list[i]) === i ? list[i] : null));
+  for (const [i, f] of out.entries()) out[i] = f || [FIRST[i], ...FIRST, ...Object.keys(known)].find(k => fits(i, k) && !out.includes(k));
+  return out;
+}
+
+// As chosen. Some of it had a key of its own before `hud` (corner,
+// resources, big, fields): read where hud does not say.
+export function hud() {
+  const own = store.get('hud') || {}, old = store.get('fields') || {};
+  const was = { map: store.get('corner'), meter: store.get('resources') };
+  return {
+    ...Object.fromEntries(PARTS().map(([k, , , on]) => [k, [own[k], was[k], on].find(x => typeof x === 'boolean')])),
+    size: own.size === 'big' || (!own.size && store.get('big') === true) ? 'big' : 'normal',
+    look: ['dark', 'clear'].includes(own.look) ? own.look : 'light',
+    fields: five(Array.isArray(own.fields) ? own.fields : [old.power, 'rpm', 'hr', old.speed, old.dist]),
+  };
+}
+export const setHud = patch => store.set('hud', { ...store.get('hud'), ...patch });
+
+// Number i shows f from now on; where f stood already comes what i showed,
+// where that fits.
+export function setField(i, f) {
+  const { fields } = hud(), at = fields.indexOf(f);
+  if (at >= 0) fields[at] = fits(at, fields[i]) ? fields[i] : null;
+  fields[i] = f;
+  setHud({ fields: five(fields) });
+}
+// What a tap on number i gives: the next of its kind that shows nowhere yet.
+export function nextField(i) {
+  const { fields } = hud(), all = FIELDS(), kind = Object.keys(all).filter(k => all[k][3] === all[fields[i]][3] && fits(i, k));
+  const at = kind.indexOf(fields[i]);
+  return [...kind.slice(at + 1), ...kind.slice(0, at)].find(k => !fields.includes(k));
+}
+
+// The cycle computer's pane, filled: the large number with aim (the target)
+// under it, and the small ones. tap(i): a number is a button where a tap has
+// something to give; behind: what is drawn behind a number, by its key.
+// → [{num, unit, el}], for the ride to keep up.
+export function computer(pane, fields, aim, { tap, behind = {} } = {}) {
+  const all = FIELDS();
+  const cells = fields.map((f, i) => {
+    const num = h(i ? 'b' : 'strong', { class: i ? '' : 'power' }, tap ? '–' : all[f][2]), unit = h('span', {}, all[f][1]);
+    const turns = tap && nextField(i);
+    return { num, unit, el: h(turns ? 'button' : 'div', { type: turns ? 'button' : null, class: i ? `metric m-${f}` : 'watts', onclick: turns ? () => tap(i) : null },
+      behind[f], num, unit, turns && h('span', { class: 'sr' }, T(', tik om te wisselen', ', tap to switch'))) };
+  });
+  fill(pane, h('div', { class: 'main' }, cells[0].el, aim), h('div', { class: 'metrics' }, cells.slice(1).map(c => c.el)));
+  return cells;
+}
+
+// A ride's element dressed as chosen; group: there are riders to show. What
+// is off is gone by the css, and kept up meanwhile.
+export function wear(el, group) {
+  const o = hud();
+  for (const [k] of PARTS()) el.classList.toggle('no-' + k, !o[k]);
+  el.classList.toggle('big', o.size === 'big');
+  el.classList.toggle('alone', !group || !o.riders);
+  el.dataset.look = o.look;
+  const view = el.querySelector('.view');
+  view.classList.toggle('has-course', o.profile && !!view.querySelector('.course'));
+  return o;
+}
+const LOW = 400; // px: a picture lower than this, a phone on its side, is low
+// Its size: a low picture; and, sideways, the numbers beside the riders where
+// they are too tall for under them (css, tight). anew: try that again.
+export function settle(el, anew = true) {
+  const [view, dash] = ['.view', '.dash'].map(x => el.querySelector(x));
+  if (anew) el.classList.remove('tight');
+  if (dash.offsetHeight + 8 > view.offsetHeight) el.classList.add('tight');
+  el.classList.toggle('low', view.offsetHeight < LOW);
+}
+
+// ---------- the settings ----------
+
+const svg = (box, ...paths) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  el.setAttribute('viewBox', box);
+  el.setAttribute('preserveAspectRatio', 'none');
+  for (const [cls, d] of paths) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('class', cls); p.setAttribute('d', d); el.append(p); }
+  return el;
+};
+
+// The ride's screen in small, as chosen: the elements of the ride with made
+// up numbers, as large as this screen and then drawn smaller, so that the
+// ride's own css lays them out, upright or sideways.
+function drawing() {
+  const o = hud();
+  const tile = (name, color, live, mine) => h('span', { class: 'tile' + (mine ? ' mine' : ''), style: { '--c': JERSEYS[color], '--on': inkOn(JERSEYS[color]) } },
+    h('span', { class: 'shot' }, h('i', { class: 'jersey' }, name[0])), h('span', { class: 'cap' }, h('b', {}, h('span', {}, name)), h('span', { class: 'live' }, live)));
+  const gap = (up, text) => h('span', { class: 'gap' }, icon(up ? 'up' : 'down'), text);
+  const dash = h('div', { class: 'dash', style: { '--zone': 'var(--z3)' } });
+  const goal = () => h('span', { class: 'goal t-good' }, icon('check'), h('span', {}, T('doel ', 'target '), h('b', {}, '220 W')));
+  computer(dash, o.fields, h('div', { class: 'aim' }, goal()));
+  const el = h('div', { class: 'ride training', inert: true, 'aria-hidden': 'true' },
+    h('div', { class: 'scene' }, svg('0 0 100 100', ['land', 'M0 45Q30 38 55 44T100 42V100H0Z'], ['road', 'M49 46L30 100H75L52 46Z'])),
+    h('div', { class: 'view' },
+      h('div', { class: 'race' }, h('strong', {}, T('2e van 3', '2nd of 3')), h('div', { class: 'list' }, h('span', {}, T('finish over 8,4 km', 'finish in 8.4 km')))),
+      h('div', { class: 'course' }, h('div', { class: 'c-top' }, h('span', { class: 'c-left' }, h('b', {}, '4,2%')),
+        h('span', { class: 'c-right' }, T('klim over 250 m', 'climb in 250 m'))),
+        svg('0 0 100 30', ['hill', 'M0 27Q20 26 38 16T70 8T100 20V30H0Z'])),
+      o.map && h('div', { class: 'map corner' }, svg('0 0 100 100', ['way', 'M18 80C5 40 40 60 45 35S85 10 82 45S60 95 40 84'])),
+      o.meter && h('div', { class: 'meter' }, h('span', {}, '60 fps · 3D'))),
+    h('div', { class: 'top' }, h('div', { class: 'faces' }, tile('Fem', 1, gap(true, '4 s')), tile('Wout', 4, gap(false, '12 s')),
+      tile(T('Jij', 'You'), 2, T('2e van 3', '2nd of 3'), true)),
+      h('div', { class: 'tools' }, ['tune', 'lotus'].map(x => h('span', { class: 'btn' }, icon(x))))),
+    dash,
+    h('div', { class: 'plan' }, h('div', { class: 'step' }, h('strong', {}, '6:40'), h('b', { class: 'rep' }, '2/3'), h('div', { class: 'aim' }, goal())),
+      h('div', { class: 'then' }, h('span', {}, T('daarna 4:00 op 140 W', 'then 4:00 at 140 W'))), h('div', { class: 'graph-box' }, bars(WORKOUTS.find(w => w.id === 'sweet')))),
+    h('div', { class: 'controls' }, h('div', { class: 'acts' }, h('span', { class: 'btn stop' }, 'Stop'))));
+  const names = PARTS().filter(([k]) => o[k]).map(x => x[1]).join(', ');
+  const box = h('div', { class: 'hud-pic', role: 'img',
+    'aria-label': T(`Je scherm onderweg: ${names || 'alleen het beeld'}`, `Your screen on the way: ${names || 'the picture alone'}`) }, el);
+  wear(el, true);
+  new ResizeObserver(() => {
+    if (!box.clientWidth) return;
+    const k = Math.min(box.clientWidth / innerWidth, innerWidth > innerHeight ? 0.42 : 0.36);
+    Object.assign(el.style, { width: `${innerWidth}px`, height: `${innerHeight}px`, transform: `scale(${k})`, marginLeft: `${(box.clientWidth - innerWidth * k) / 2}px` });
+    box.style.height = `${innerHeight * k}px`;
+    settle(el);
+  }).observe(box);
+  return box;
+}
+
+// The settings' tab Screen. s: the ride under way, or none; what its route
+// lacks is not offered.
+export function screenTab(app, draw) {
+  const o = hud(), all = FIELDS(), s = app.session;
+  const has = { map: !s || !!s.route?.lat, profile: !s || !!(s.route && !s.route.flat) };
+  const drawn = () => { draw(); app.refresh(); };
+  const set = patch => { setHud(patch); drawn(); };
+  const pick = i => sheet(i ? T(`Getal ${i + 1}`, `Number ${i + 1}`) : T('Het grote getal', 'The large number'), (_, close) =>
+    h('div', { class: 'shown' }, choice(T('Wat het toont', 'What it shows'), Object.entries(all).filter(([f]) => fits(i, f)).map(([f, [name, unit]]) => [f, name, unit]),
+      o.fields[i], f => { setField(i, f); close(); drawn(); })));
+  const row = (label, options, value, k) => h('div', { class: 'field tall' }, h('b', {}, label), choice(label, options, value, v => set({ [k]: v })));
+  return [
+    drawing(),
+    PARTS().filter(([k]) => has[k] !== false).map(([k, name, what]) => toggle(name, what, o[k], v => set({ [k]: v }))),
+    row(T('Grootte', 'Size'), [['normal', T('Normaal', 'Normal')], ['big', T('Groot', 'Large')]], o.size, 'size'),
+    row(T('Uiterlijk', 'Look'), [['light', T('Licht', 'Light')], ['dark', T('Donker', 'Dark')], ['clear', T('Doorzichtig', 'See-through')]], o.look, 'look'),
+    h('h3', {}, T('De getallen van de fietscomputer', 'The numbers of the cycle computer')),
+    h('div', { class: 'nums' }, o.fields.map((f, i) => h('button', { type: 'button', class: 'num', onclick: () => pick(i) },
+      h('span', { class: 'sr' }, i ? T(`Getal ${i + 1}: `, `Number ${i + 1}: `) : T('Het grote getal: ', 'The large number: ')),
+      h('b', {}, all[f][0]), h('small', {}, all[f][1])))),
+    h('p', { class: 'hint' }, T('Tik op een getal om te kiezen wat het toont. Onderweg geeft een tik op een getal het volgende van zijn soort.',
+      'Tap a number to choose what it shows. On the way a tap on a number gives the next of its kind.')),
+  ];
+}

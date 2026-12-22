@@ -304,18 +304,42 @@ try {
   assert.equal(await peek(s.page, '(app) => app.session.erg'), false);
   await erg.click();
   await until('ERG on', async () => (await erg.getAttribute('aria-pressed')) === 'true');
-  // Big numbers in the settings, kept for the next ride: no button of their
-  // own over the picture.
-  assert.equal(await s.page.getByRole('button', { name: 'Grote cijfers' }).count(), 0);
-  await settings(s.page, 'Scherm');
-  const big = s.page.getByRole('switch', { name: /^Grote cijfers/ });
-  await big.click();
-  await until('big numbers', () => s.page.evaluate(() => document.querySelector('.ride').classList.contains('big')));
-  assert.equal(await s.page.evaluate(() => localStorage.getItem('waaier.big')), 'true');
-  assert.equal(await big.getAttribute('aria-checked'), 'true');
-  await big.click();
+  // What lies over the picture, in the settings (hud.js): each part gone and
+  // back at its switch, on the ride and in the drawing of it alike; with the
+  // workout off its step stays on one line with the target; the settings'
+  // button always stays; large numbers; another look, whose text is light on
+  // the ride, not on the notes or the sheets; kept for the next ride.
+  const over = await settings(s.page, 'Scherm');
+  const shows = (where, sel) => s.page.locator(`${where} ${sel}`).first().isVisible();
+  const hudKept = () => s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.hud')));
+  for (const [part, sel, key] of [['Fietscomputer', '.dash', 'numbers'], ['Training', '.graph-box', 'workout'], ['Hoogteprofiel', '.course', 'profile'], ['Resourcemeter', '.meter', 'meter']]) {
+    const sw = over.getByRole('switch', { name: new RegExp('^' + part) });
+    for (const on of part === 'Resourcemeter' ? [true, false] : [false, true]) {
+      await sw.click();
+      await until(`${part} ${on ? 'on' : 'off'}`, async () => (await shows('.hud-pic', sel)) === on && (await shows('#app .ride', sel)) === on);
+      assert.equal((await hudKept())[key], on);
+      assert.equal(await sw.getAttribute('aria-checked'), String(on));
+      if (/^(numbers|workout)$/.test(key)) assert.equal(await shows('#app .ride', '.step .goal'), !on, `the target in the line of this step when ${part} is ${on ? 'on' : 'off'}`);
+      assert.equal(await s.page.locator('#app .gear-btn').isVisible(), true);
+    }
+  }
+  await over.getByRole('radio', { name: 'Groot' }).click();
+  await until('large numbers', () => s.page.evaluate(() => [...document.querySelectorAll('.ride')].every(r => r.classList.contains('big'))));
+  await over.getByRole('radio', { name: 'Donker' }).click();
+  await until('the dark look', () => s.page.evaluate(() => getComputedStyle(document.querySelector('#app .dash')).color === 'rgb(251, 246, 234)'
+    && getComputedStyle(document.querySelector('dialog .sheet-body')).color === 'rgb(34, 34, 59)'));
+  assert.deepEqual([(await hudKept()).size, (await hudKept()).look], ['big', 'dark']);
+  await over.getByRole('radio', { name: 'Normaal' }).click();
+  await over.getByRole('radio', { name: 'Licht' }).click();
+  // A number of the cycle computer, chosen from the list: there it is.
+  await over.getByRole('button', { name: /^Getal 5: Afstand/ }).click();
+  await s.page.getByRole('dialog', { name: 'Getal 5' }).getByRole('radio', { name: /^Genormaliseerd vermogen/ }).click();
+  await until('the normalised power', async () => /^\d+\nW NP/.test(await s.page.locator('#app .m-np').innerText()));
+  await over.getByRole('button', { name: /^Getal 5: Genormaliseerd vermogen/ }).click();
+  await s.page.getByRole('dialog', { name: 'Getal 5' }).getByRole('radio', { name: /^Afstand km$/ }).click();
   await s.page.keyboard.press('Escape');
   await until('normal numbers', () => s.page.evaluate(() => !document.querySelector('.ride').classList.contains('big')));
+  console.log('ok  what lies over the ride: each part off and on, in the settings\' drawing too, large numbers, a dark look, a number of the cycle computer from the list');
   // On into the second: the count under way, and no average of the rest
   // with it while the session begins the new one; its own comes after 3 s.
   await s.page.evaluate(() => {
@@ -358,7 +382,8 @@ try {
   await s.page.setViewportSize({ width: 390, height: 844 });
   console.log('ok  the coach’s bar on one line from 320 px: with the names where they fit, else the icons alone, each named; the targets and ERG top right');
   // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time,
-  // the clock. What W/kg and VAM are is said as they come.
+  // the clock, the distance to go: the next of its kind. What W/kg and VAM
+  // are is said as they come.
   const tile = cls => s.page.locator(cls);
   const shown = () => s.page.locator('#note.show').textContent();
   await tile('button.watts').click();
@@ -366,12 +391,13 @@ try {
   await tile('button.m-kmh').click();
   assert.equal(await shown(), 'VAM: hoeveel meter je per uur klimt, over de laatste minuut.');
   await tile('button.m-km').click();
-  await until('W/kg, VAM and time', async () => /W\/kg/.test(await tile('.watts').innerText()) && /VAM/.test(await tile('.m-kmh').innerText()) && /^\d+:\d\d\n/.test(await tile('.m-km').innerText()));
-  await tile('button.m-km').click();
-  await until('the clock, of 24 hours', async () => /^\d\d:\d\d\nklok/.test(await tile('.m-km').innerText()));
-  await tile('button.m-km').click();
-  assert.deepEqual(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.fields'))), { power: 'wkg', speed: 'vam', dist: 'km' });
-  assert.match(await s.page.locator('.goal').innerText(), /W\/kg/, 'the target in W/kg too');
+  await until('W/kg, VAM and time', async () => /W\/kg/.test(await tile('.watts').innerText()) && /VAM/.test(await tile('.m-vam').innerText()) && /^\d+:\d\d\n/.test(await tile('.m-time').innerText()));
+  await tile('button.m-time').click();
+  await until('the clock, of 24 hours', async () => /^\d\d:\d\d\nklok/.test(await tile('.m-clock').innerText()));
+  await tile('button.m-clock').click();
+  await until('the distance to go', async () => /^\d+,\d+\nkm te gaan/.test(await tile('.m-togo').innerText()));
+  assert.deepEqual((await hudKept()).fields, ['wkg', 'rpm', 'hr', 'vam', 'togo']);
+  assert.match(await s.page.locator('.dash .goal').innerText(), /W\/kg/, 'the target in W/kg too');
   // The profile: the 1.5 km around me, or the whole route; it stays so.
   const zooms = [];
   for (let i = 0; i < 2; i++) { await s.page.locator('.course').click(); zooms.push(await s.page.locator('.course').getAttribute('data-zoom')); }
@@ -406,11 +432,12 @@ try {
     await settings(s.page, 'Scherm');
     await s.page.getByRole('switch', { name: /^Kaart in de hoek/ }).click();
     await s.page.keyboard.press('Escape');
+    await s.page.locator('.hud-pic').waitFor({ state: 'detached' }); // it has a map and a profile too
   };
   await mapSwitch();
   const corner = s.page.locator('.view .map.corner');
   await corner.waitFor();
-  assert.equal(await s.page.evaluate(() => localStorage.getItem('waaier.corner')), 'true');
+  assert.equal((await hudKept()).map, true);
   const sq = await corner.boundingBox(), pic = await s.page.locator('.view').boundingBox();
   assert.ok(sq.width >= 80 && Math.abs(sq.width - sq.height) < 1 && sq.x + sq.width <= pic.x + pic.width - 7, `a square bottom right: ${JSON.stringify(sq)}`);
   await until('my dot in the middle', async () => {
@@ -488,7 +515,7 @@ try {
 
   // The FTP test alone: told before what it is and when not to; the warm-up
   // skipped, so no FTP from it, and said why; 'Ik kan niet meer' ends it.
-  const t = await rider(b, 'Test', { ftp: 250 });
+  const t = await rider(b, 'Test', { ftp: 250 }, { set: { world3d: false } });
   all.push(t);
   await demo(t.page);
   await t.page.getByRole('button', { name: /Alleen rijden/ }).click();
@@ -659,9 +686,9 @@ try {
   await zap('Start');
   await until('the file’s own words, at their second: the very first', async () => (await z.page.locator('#note').innerText()) === 'Daar gaan we', 30000);
   await until('riding free', () => peek(z.page, '(app) => app.session.elapsed > 20.5 && app.session.elapsed < 27 && !app.session.erg && !app.session.target().watts'), 30000);
-  assert.equal(await z.page.locator('.aim').innerText(), 'Vrij rijden');
+  assert.equal(await z.page.locator('.dash .aim').innerText(), 'Vrij rijden');
   await until('the trainer let go, and said so', async () => /^Vrij rijden: geen doel.*De trainer laat je even los\.$/.test(await z.page.locator('#note').innerText()));
-  await until('all out', async () => (await z.page.locator('.aim').innerText()) === 'Alles wat je hebt!');
+  await until('all out', async () => (await z.page.locator('.dash .aim').innerText()) === 'Alles wat je hebt!');
   assert.equal(await peek(z.page, '(app) => app.session.erg'), false);
   await until('a target again', () => peek(z.page, '(app) => app.session.erg && app.session.target().watts > 0'));
   // One that starts free, with words at its first second: both said at the start.

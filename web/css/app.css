@@ -18,9 +18,22 @@
   --bands: linear-gradient(#2a5fa8 0 20%, #c8312b 20% 40%, #1d1d1d 40% 60%, #f2c230 60% 80%, #2f8f4e 80%);
   /* The power zones: a bar, a block, the line under the numbers. */
   --z1: #a9bbc6; --z2: #4c9be8; --z3: #2fa86e; --z4: #f2b705; --z5: #f0791e; --z6: #db3a34; --z7: #8e3fa8;
+  /* What the drawing of the ride in the settings is painted with. */
+  --draw-sky: #bfe0ee; --draw-land: #93b981; --draw-hill: #d9b45c;
   --l: env(safe-area-inset-left); --r: env(safe-area-inset-right); --t: env(safe-area-inset-top); --b: env(safe-area-inset-bottom);
   color-scheme: light;
 }
+/* The two other looks of what lies over the ride's picture (hud.js), not of
+   the picture, the flags on it and the coach's screen: dark, light text on a
+   dark pane; and see-through, as thin as the ink still reads at 4.5:1 with
+   black behind it (test/hud.test.mjs), where small words are in the ink too. */
+.ride[data-look=dark]:not(.boarded) > :not(.scene, .flag) {
+  --ink: #fbf6ea; --soft: #d3ccbd; --line: #5b6078; --sky: #43485f; --paper: #2b2e42; --mute: #8f94ab;
+  --glass: rgba(27, 29, 46, .84); --go: #24807a; --go-text: #9fe3db; --bad: #ff9d8a; --focus: #a9cbff;
+  --good-bg: #1c4a30; --good: #62c98a; --near-bg: #5a4310; --near: #f2c230; --far-bg: #64281c; --far: #ff9d8a;
+  color: var(--ink); color-scheme: dark;
+}
+.ride[data-look=clear]:not(.boarded) > :not(.scene, .flag) { --glass: rgba(251, 246, 234, .57); --soft: var(--ink); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { font: 400 17px/1.4 Overpass, system-ui, sans-serif; color: var(--ink); background: var(--sky); font-feature-settings: 'tnum'; -webkit-text-size-adjust: none; overscroll-behavior: none; }
@@ -95,6 +108,25 @@ a.btn { text-decoration: none; }
 .tabs .choice button { padding-inline: 4px; }
 @media (max-width: 420px) { .tabs .choice { gap: 4px; } .tabs .choice button { padding-inline: 2px; font-size: 16px; } }
 @media (max-width: 360px) { .tabs .choice button { font-size: 14px; } }
+/* The drawing of the ride's screen (hud.js), in its own size and drawn
+   smaller; it stays in sight over the choices where the screen is tall. */
+.hud-pic { flex: none; overflow: hidden; border-radius: 8px; background: var(--paper); }
+@media (min-height: 700px) { .hud-pic { position: sticky; top: 58px; z-index: 1; box-shadow: 0 0 0 8px var(--paper); } }
+.hud-pic .ride { padding: 0; transform-origin: 0 0; border-radius: 16px; --t: 0px; --b: 0px; --l: 0px; --r: 0px; }
+.hud-pic .ride > .scene { background: var(--draw-sky); }
+.hud-pic .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hud-pic .land { fill: var(--draw-land); }
+.hud-pic .road { fill: var(--path); }
+.hud-pic .course svg { flex: 1; width: 100%; min-height: 0; }
+.hud-pic .hill { fill: var(--draw-hill); stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.hud-pic .corner { background: var(--draw-land); }
+.hud-pic .corner .way { fill: none; stroke: var(--path); stroke-width: 4; vector-effect: non-scaling-stroke; }
+/* The numbers to choose, as they stand on the cycle computer. */
+.nums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.num { min-height: 56px; padding: 6px 12px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--line); background: var(--field); }
+.num:first-child { grid-column: 1 / -1; }
+.num b, .num small { display: block; line-height: 1.2; }
+.shown .choice { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 /* The devices in the settings, spaced as the sheet's own rows. */
 .kit { display: flex; flex-direction: column; gap: 14px; }
 /* A device that dropped out has two buttons: under its words where they need the room. */
@@ -451,6 +483,16 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .tools .btn.on { box-shadow: inset 0 0 0 3px var(--go); }
 .tools .erg-btn { font-size: 15px; }
 .tools .erg-btn small { font-size: 12px; }
+/* The parts turned off in the settings (hud.js). Without the riders the top
+   is as when riding alone (.alone). Without the workout, or the numbers, its
+   step stays on one line with the target in it. */
+.no-positions .race, .no-riders .faces, .no-numbers .dash, .no-profile .course { display: none; }
+.step .aim { display: none; }
+.no-workout .step .aim, .no-numbers .step .aim { display: block; font-size: 18px; }
+.step .aim .goal { margin: 0; }
+.step .aim span { font-size: inherit; color: var(--ink); }
+.no-workout .plan > :not(.step), .no-workout .step > :is(.avg, .mode) { display: none; }
+.ride.training.no-workout .step { display: flex; flex-flow: row nowrap; align-items: center; gap: 0 10px; }
 /* Zen: the picture with the riders, and its button; all else over it is
    gone, the notes too. The rows round the picture and the button's row
    keep their room (visibility), so the button stays where it was; what
@@ -770,7 +812,10 @@ button.metric { min-height: 44px; }
   .step span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .step span + span { display: none; }
   .step .mode { margin-left: 0; max-width: 100%; }
-  /* Where the numbers do not fit under the riders (ride.js, measure): beside them. */
+  /* No numbers: the picture is free up to the edge. */
+  .ride.no-numbers { grid-template-areas: "faces faces" "view view" "plan controls"; }
+  .ride.training.no-numbers { grid-template-areas: "faces faces" "view view" "plan plan" "controls controls"; }
+  /* Where the numbers do not fit under the riders (hud.js, settle): beside them. */
   .ride.tight { grid-template-areas: "dash faces" "dash view" "plan controls"; }
   .ride.training.tight { grid-template-areas: "dash faces" "dash view" "plan plan" "controls controls"; }
   /* In a workout: this step in a column, what comes in the next. */
