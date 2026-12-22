@@ -35,8 +35,8 @@ export const REACH = { aerialway_station: 7.5, water_tower: 5, wind_turbine: 3, 
 // (marks), the trees in full (full), and all of them (trees); a tree's leaves
 // come out within `leaves`, plants within `plants` (view/trees3d.js).
 export const LEVELS = [
-  { tris: 300e3, houses: 2500, roads: 300, glass: 0, fine: 0, furniture: 0, lines: 0, bushes: 0, vines: 0, woods: 800, life: 0.35,
-    cells: [100, 350, 1000], rough: true, deco: 0, marks: 400, full: 60, trees: 800, leaves: 0, plants: 0 },
+  { tris: 300e3, houses: 2000, roads: 300, glass: 0, fine: 0, furniture: 0, lines: 0, bushes: 0, vines: 0, woods: 550, life: 0.35,
+    cells: [80, 250, 800], rough: true, deco: 0, marks: 400, full: 60, trees: 550, leaves: 0, plants: 0 },
   { tris: 1e6, houses: 6000, roads: 600, glass: 220, fine: 120, furniture: 150, lines: 320, bushes: 120, vines: 80, woods: 900, life: 0.8,
     cells: [200, 700, 1800], deco: 450, marks: 700, full: 200, trees: 1000, leaves: 140, plants: 60 },
   { tris: 2e6, houses: 12000, roads: 1200, glass: 450, fine: 300, furniture: 280, lines: 600, bushes: 220, vines: 150, woods: 1300, life: 1,
