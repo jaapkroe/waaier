@@ -151,6 +151,7 @@ a.btn { text-decoration: none; }
 .choice [aria-checked=true] { background: var(--ink); color: var(--paper); box-shadow: none; }
 .thirds .choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .thirds .choice button { padding-inline: 4px; }
+@media (max-width: 360px) { .thirds .choice { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .choice.rows { flex-direction: column; }
 .choice.rows button { text-align: left; }
 .choice.rows b, .choice.rows small { display: block; }
