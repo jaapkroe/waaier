@@ -361,8 +361,9 @@ try {
   // On the FTP % level, equal legs ride beside each other, in the wind; Bram
   // eases, and sits in a wheel.
   await agreeing(6000);
-  await legs(c.page, Math.round(310 * 0.6));
-  await until('Bram shelters', () => peek(c.page, '(app) => app.session.ride.cf < 0.7'), 40000);
+  // (At 70%, not less: up this road he is in it for some 6 s then, at 60% for 2.)
+  await legs(c.page, Math.round(310 * 0.7));
+  await until('Bram shelters', () => peek(c.page, '(app) => app.session.ride.cf < 0.7'), 60000);
   // Whose wheel: on his screen its tile says ahead (an arrow up), on that
   // one's screen Bram's says behind, in metres so close.
   const tiles = r => r.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.faces .tile')]
