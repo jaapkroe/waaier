@@ -27,13 +27,13 @@
    the picture, the flags on it and the coach's screen: dark, light text on a
    dark pane; and see-through, as thin as the ink still reads at 4.5:1 with
    black behind it (test/hud.test.mjs), where small words are in the ink too. */
-.ride[data-look=dark]:not(.boarded) > :not(.scene, .flag) {
+.ride[data-look=dark]:not(.boarded) > :not(.scene, .moment) {
   --ink: #fbf6ea; --soft: #d3ccbd; --line: #5b6078; --sky: #43485f; --paper: #2b2e42; --mute: #8f94ab;
   --glass: rgba(27, 29, 46, .84); --go: #24807a; --go-text: #9fe3db; --bad: #ff9d8a; --focus: #a9cbff;
   --good-bg: #1c4a30; --good: #62c98a; --near-bg: #5a4310; --near: #f2c230; --far-bg: #64281c; --far: #ff9d8a;
   color: var(--ink); color-scheme: dark;
 }
-.ride[data-look=clear]:not(.boarded) > :not(.scene, .flag) { --glass: rgba(251, 246, 234, .57); --soft: var(--ink); }
+.ride[data-look=clear]:not(.boarded) > :not(.scene, .moment) { --glass: rgba(251, 246, 234, .57); --soft: var(--ink); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { font: 400 17px/1.4 Overpass, system-ui, sans-serif; color: var(--ink); background: var(--sky); font-feature-settings: 'tnum'; -webkit-text-size-adjust: none; overscroll-behavior: none; }
