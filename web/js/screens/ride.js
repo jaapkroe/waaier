@@ -16,7 +16,7 @@ import { KINDS, profileSheet } from './me.js';
 import { net } from '../net.js';
 import { GEARS, myFtp, myMaxHr, myName, setOwn } from '../session.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, ZONES, beep, btn, choice, fill, fmt, h, icon, inkOn, note, placeNote, sheet, stepper } from '../ui.js';
+import { JERSEYS, T, ZONES, beep, btn, choice, fill, fmt, h, icon, inkOn, note, placeNote, relive, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
 import { Loading, bakeBar } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
@@ -286,17 +286,16 @@ export function rideScreen(app) {
 
   // The host and the coach: the roles, the places, the lock, during the ride too.
   const boss = () => !s.solo && !!s.room && (s.room.host === s.you || s.room.coach === s.you);
-  const riderSheet = was => sheet(was.name, (draw, close) => {
+  const riderSheet = was => sheet(was.name, (_, close) => {
     const r = s.room?.riders.find(x => x.id === was.id) || was; // as it is now: away, asked for
     const adj = s.clock.adj?.[r.id] || 1;
     // Who asks for the place is answered first.
-    const group = boss() && [h('h3', {}, T('In de groep', 'In the group')), seatActs(s.room, r, close),
-      lockToggle(s.room, () => setTimeout(draw, 150))];
+    const group = boss() && [h('h3', {}, T('In de groep', 'In the group')), seatActs(s.room, r, close), lockToggle(s.room)];
     return [riderBits(s, r, close), !!r.ask && group, s.leads && s.workout && !r.watch && [
       h('p', {}, T('Maak het voor één rijder zwaarder of lichter. Iedereen ziet alleen zijn eigen watts.',
         'Make it harder or easier for one rider. Everyone sees only their own watts.')),
       h('div', { class: 'field' }, h('b', {}, T(`Niveau van ${r.name}`, `Level of ${r.name}`)),
-        stepper(r.name, fmt.pct(adj), x => { s.op('adj', Math.round((adj + x * 0.05) * 100) / 100, r.id); setTimeout(draw, 150); })),
+        stepper(r.name, fmt.pct(adj), x => s.op('adj', Math.round((adj + x * 0.05) * 100) / 100, r.id))),
       // What the rider set themselves comes on top: the coach sees it.
       r.own && h('p', { class: 'hint' }, T(`Eigen niveau van ${r.name}: ${ownText(r.own)}, bovenop dit.`,
         `${r.name}’s own level: ${ownText(r.own)}, on top of this.`)),
@@ -304,14 +303,14 @@ export function rideScreen(app) {
       r.est && h('p', { class: 'hint' }, T(`De FTP van ${r.name} is geschat: ${r.ftp} W. Te zwaar of te licht? Dan helpt dit.`,
         `${r.name}’s FTP is estimated: ${r.ftp} W. Too hard or too easy? This helps.`))],
     !r.ask && group];
-  });
+  }, { live: () => JSON.stringify([s.clock.adj, s.room?.locked, s.room?.riders.find(x => x.id === was.id)]) });
   // A ceiling of the heart rate is a share of each rider's maximum (hr), or
   // of their threshold heart rate (lt), which may go a little over it. Which
   // one can be chosen before there is a ceiling: kept here until then.
   let kind = 'hr';
   const targetSheet = () => sheet(T('Extra doelen', 'Extra targets'), draw => {
     const c = s.clock;
-    const put = (op, x) => { s.op(op, x); setTimeout(draw, 150); };
+    const put = (op, x) => { s.op(op, x); relive(); }; // alone it is so at once, in a group when the room says it
     const rpm = c.rpm || 0;
     const by = (kind = c.lt ? 'lt' : c.hr ? 'hr' : kind);
     const hr = c[by] || 0;
@@ -336,7 +335,7 @@ export function rideScreen(app) {
         stepper(T('Eigen niveau', 'Own level'), c.own ? '±' + fmt.pct(c.own) : T('uit', 'off'),
           x => put('own', Math.min(0.1, Math.max(0, Math.round(((c.own || 0) + x * 0.01) * 100) / 100))))),
     ];
-  });
+  }, { live: () => JSON.stringify([s.clock.rpm, s.clock.hr, s.clock.lt, s.clock.own]) });
   // Kept, or deleted after a second question that says what goes, and in a
   // group what the group has already.
   const stop = () => {

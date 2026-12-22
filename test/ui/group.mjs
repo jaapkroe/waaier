@@ -137,7 +137,14 @@ try {
   for (let i = 0; i < 2; i++) { await a.page.getByRole('button', { name: 'Mijn eigen niveau: meer' }).click(); await sleep(300); }
   await until('Jaap 2% more', async () => (await want(a)) === Math.round(260 * 1.15 * 0.99 * 1.02));
   await s.page.getByRole('button', { name: 'Extra doelen' }).click();
-  for (let i = 0; i < 4; i++) { await open(s).getByRole('button', { name: 'Eigen niveau: minder' }).click(); await sleep(300); }
+  // On a link of half a second: the sheet has the new number when the room
+  // answers, so that the next tap goes on from it.
+  await s.page.evaluate(() => { const w = window.sockets.at(-1); w.send = m => setTimeout(() => WebSocket.prototype.send.call(w, m), 500); });
+  for (const most of ['±4%', '±3%', '±2%', '±1%']) {
+    await open(s).getByRole('button', { name: 'Eigen niveau: minder' }).click();
+    await open(s).getByText(most, { exact: true }).waitFor({ timeout: 15000 });
+  }
+  await s.page.evaluate(() => { delete window.sockets.at(-1).send; });
   await until('1% at most now', async () => (await want(a)) === Math.round(260 * 1.15 * 0.99 * 1.01));
   await s.page.keyboard.press('Escape');
   assert.equal(await want(c), Math.round(310 * 1.15 * 0.99 * 0.95), 'Bram as he was');
@@ -226,11 +233,10 @@ try {
   await until('95% of the threshold', () => peek(a.page, '(app) => app.session.target().hr === Math.round(0.95 * Math.round(0.9 * 188))'));
   await until('Targets is on', async () => / on/.test(await s.page.locator('.aim-btn').getAttribute('class')));
   for (const x of [1, 1.05, 1.1, 0]) {
-    await sleep(250);
     await s.page.getByRole('button', { name: /Hartslag: meer/ }).click();
     await until(`the threshold at ${x}`, async () => (await lt()) === x);
+    await open(s).getByText(x ? `${Math.round(x * 100)}%` : 'uit', { exact: true }).first().waitFor();
   }
-  await sleep(250);
   assert.equal(await s.page.getByRole('radio', { name: 'drempel' }).getAttribute('aria-checked'), 'true', 'off, still of the threshold');
   await s.page.getByRole('radio', { name: 'maximum' }).click();
   await s.page.getByRole('button', { name: /Trapfrequentie: meer/ }).click();

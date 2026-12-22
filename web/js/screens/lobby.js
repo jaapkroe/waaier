@@ -731,11 +731,11 @@ export function watchMe(app, r, v) {
 
 // One rider's own level, on top of everyone's: before the start too, and it
 // stays with them from ride to ride in this group.
-export function levelRow(r, p, draw) {
+export function levelRow(r, p) {
   const adj = r.clock.adj?.[p.id] || 1;
   return [h('div', { class: 'field' }, h('span', {}, h('b', {}, T(`Niveau van ${p.name}`, `Level of ${p.name}`)),
     h('small', {}, T('Blijft voor de volgende ritten', 'Stays for the rides to come'))),
-    stepper(p.name, fmt.pct(adj), x => { net.send({ t: 'clock', op: 'adj', id: p.id, x: Math.round((adj + x * 0.05) * 100) / 100 }); setTimeout(draw, 150); })),
+    stepper(p.name, fmt.pct(adj), x => { net.send({ t: 'clock', op: 'adj', id: p.id, x: Math.round((adj + x * 0.05) * 100) / 100 }); })),
   p.est && h('p', { class: 'hint' }, T(`De FTP van ${p.name} is geschat: ${p.ftp} W. Te zwaar of te licht? Dan helpt dit.`,
     `${p.name}’s FTP is estimated: ${p.ftp} W. Too hard or too easy? This helps.`))];
 }
@@ -776,11 +776,11 @@ export function coachSheet(r) {
 // ---------- the roles and the places: the host's and the coach's ----------
 
 // As the room is now; in a workout, who leads sets the rider's own level here.
-const seatSheet = (r, p) => sheet(p.name, (draw, close) => {
+const seatSheet = (r, p) => sheet(p.name, (_, close) => {
   const now = net.room || r;
   const q = now.riders.find(x => x.id === p.id) || p;
-  return [leads(now) && now.plan.mode === 'workout' && !q.watch && levelRow(now, q, draw), seatActs(now, q, close)];
-});
+  return [leads(now) && now.plan.mode === 'workout' && !q.watch && levelRow(now, q), seatActs(now, q, close)];
+}, { live: () => JSON.stringify([net.room?.clock.adj, net.room?.riders.find(x => x.id === p.id)]) });
 
 // What the host or coach can do about one rider (p): make them coach, or
 // host; free the place of one who is away, put out one who is here; and say
@@ -816,9 +816,9 @@ const openToggle = r => toggle(T('Open rit', 'Open ride'),
     'Everyone on this server sees the group under Join in, with the host’s name and the route, and can join without a code.'),
   !!r.open, v => net.send({ t: 'open', ok: v }));
 
-export const lockToggle = (r, then) => toggle(T('Groep op slot', 'Lock the group'),
+export const lockToggle = r => toggle(T('Groep op slot', 'Lock the group'),
   T('Niemand nieuw komt erbij. Wie al meereed, kan terug.', 'Nobody new joins. Who rode along can come back.'),
-  r.locked, v => { net.send({ t: v ? 'lock' : 'unlock' }); then?.(); });
+  r.locked, v => net.send({ t: v ? 'lock' : 'unlock' }));
 
 // A phone died, and its rider goes on here: which of the riders who are
 // away is it? why: 'full' or 'locked', or '' when my name is among them,

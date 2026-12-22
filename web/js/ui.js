@@ -99,7 +99,10 @@ export function placeNote() {
 
 // A sheet over the screen; closes with its button, Escape or a tap beside it.
 // ask: says whether it may close that way, when there is something to lose.
-export function sheet(title, build, { ask = () => true } = {}) {
+// live: a key of what it shows of the room; relive() draws it again when that
+// changed, so that the next tap starts from the answer to the last, however
+// slow the link.
+export function sheet(title, build, { ask = () => true, live } = {}) {
   let down = null; // a drag that ends beside the sheet is not a tap there
   const leave = () => { if (ask()) d.close(); };
   const d = h('dialog', { class: 'sheet', 'aria-label': title, onpointerdown: e => { down = e.target; },
@@ -109,11 +112,15 @@ export function sheet(title, build, { ask = () => true } = {}) {
   const draw = () => fill(body, h('header', { class: 'sheet-head' }, h('h2', {}, title),
     btn(T('Sluiten', 'Close'), leave, { ic: 'close', bare: true, cls: 'quiet' })), build(draw, () => d.close()));
   draw();
+  let was = live?.();
+  d.relive = () => { const now = live?.(); if (now !== was) { was = now; draw(); } };
   d.append(body);
   document.body.append(d);
   d.showModal();
   return d;
 }
+
+export const relive = () => { for (const d of document.querySelectorAll('dialog[open]')) d.relive?.(); };
 
 // − value +, for tired fingers. about: a tap on the value says what it is.
 export function stepper(label, text, change, { small = false, name = '', about } = {}) {

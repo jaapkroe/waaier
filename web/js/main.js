@@ -15,7 +15,7 @@ import { Session, keep, profile } from './session.js';
 import { Recorder } from './engine/recorder.js';
 import { me, saveMe, store } from './store.js';
 import { claim } from './strava.js';
-import { T, btn, h, lang, note, placeNote, sheet } from './ui.js';
+import { T, btn, h, lang, note, placeNote, relive, sheet } from './ui.js';
 
 export const app = { screen: '', session: null, config: { offline: true }, roads: [], go, start, finish, open, refresh: () => shown?.refresh?.() };
 const root = document.getElementById('app');
@@ -171,6 +171,7 @@ net.on('room', () => {
   askers(r, app.screen === 'ride');
   leadNote(r);
   shown?.refresh?.();
+  relive();
 });
 // The route comes in a message of its own, before or after the state.
 const sameRoute = r => !r.routeV || r.routeV === net.routeV;
