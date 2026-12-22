@@ -235,6 +235,7 @@ export class World3D {
     // All pieces in one frame: the route's first point (docs/world3d.md, "A world in pieces").
     if (!this.place) {
       this.place = placer(this.route, m.lat0, m.lon0);
+      this.place.keep = m.lane < 0 ? -1 : 1;
       Object.assign(this, { path: { lane: m.lane, leeway: m.leeway }, land: m.land, by: m.by, bare: new Set(m.bare) });
     }
     this.letters.add(k, m.life, this.place);
@@ -454,16 +455,15 @@ export class World3D {
   #riders(view, w, s) {
     const { cam } = this, ground = this.parts.get(this.at).ground, out = [];
     for (const r of s.riders) {
-      const p = this.place(r.d), off = pathAt(this.path, this.route, r.d, r.side || 0);
-      const x = p.x + Math.cos(p.dir) * off, y = p.y - Math.sin(p.dir) * off;
+      const off = pathAt(this.path, this.route, r.d, r.side || 0), by = more => this.place.ride(Math.max(0, r.d + more), off), p = by(0), { x, y } = p;
       const q = view.project(x, y, p.z + 0.04);
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
       this.pedal.set(r.id, turned);
       if (!q || q[2] > 300 || (!r.me && hidden(ground, cam, x, y, p.z + 1))) continue;
       // On the road as it is drawn: over the ground (the mesh's uLift), its slope between the wheels.
-      const at = [x, y, p.z * EX + 0.1 * (1 + q[2] * 0.004)], up = Math.atan((this.place(r.d + 0.6).z - this.place(r.d - 0.4).z) * EX);
+      const at = [x, y, p.z * EX + 0.1 * (1 + q[2] * 0.004)], up = Math.atan((by(0.6).z - by(-0.4).z) * EX);
       // Its wheels where it goes: aside too; and leaning into the bend.
-      const dir = p.dir + Math.atan2(r.vy || 0, Math.max(2, r.v || 0)), bend = this.place(r.d + 4).dir - this.place(Math.max(0, r.d - 4)).dir;
+      const dir = p.dir + Math.atan2(r.vy || 0, Math.max(2, r.v || 0)), bend = by(4).dir - by(-4).dir;
       const roll = leaning(r.v || 0, Math.atan2(Math.sin(bend), Math.cos(bend)) / 8, r.ay);
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
       const look = this.#look(r);

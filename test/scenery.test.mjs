@@ -373,6 +373,40 @@ test('the build tells each of its stages as it begins, in order; their shares ma
   near(S.STAGES.reduce((t, [, share]) => t + share, 0), 1, 1e-9, 'the shares');
 });
 
+// On every road: who rides on, on whatever side of the middle, is drawn as far
+// on, also where the road turns back on itself: at its end, at the seam of a lap
+// that goes out and back, and halfway one (Posbank, 2.8 km).
+test('where a road turns back on itself one rides round, from one side of it to the other, without a jump; so does the camera', () => {
+  let ends = 0;
+  for (const p of ROADS) {
+    const r = Object.assign(R.unpack(p), { id: p.id }), place = S.placer(r, r.lat[0], r.lon[0]), T = r.total, at = new Set([place.turn(T, 40), p.id === 'posbank' ? place.turn(2840, 40) : null]);
+    at.delete(null);
+    if (at.has(T)) ends++;
+    if (p.id === 'posbank') assert.equal(at.size, 2, 'and the one halfway');
+    place.keep = keepsLeft(p.land) ? -1 : 1;
+    for (const e of at) for (const off of [2.35, 0.8, -0.3].map(x => x * place.keep)) {
+      let was = null, cam = null;
+      for (let d = e - 14; d < e + 14; d += 0.25) {
+        const q = place.ride(d, off), c = S.camera(place, d, off, cam, 1 / 30, 0.3), seen = Math.atan2(q.x - c.x, q.y - c.y) - c.yaw;
+        if (was) {
+          const on = Math.hypot(q.x - was.x, q.y - was.y), turned = Math.acos(Math.min(1, Math.cos(q.dir - was.dir)));
+          assert.ok(on < 0.5 && turned < 0.27, `${p.id}: ${on.toFixed(2)} m and ${turned.toFixed(2)} rad on for 0.25 m, at ${d}, ${off} m aside`);
+          assert.ok(Math.hypot(c.x - cam.x, c.y - cam.y) < 0.5, `${p.id}: the camera jumps at ${d}`);
+          assert.ok(Math.cos(seen) > 0.8 && Math.hypot(q.x - c.x, q.y - c.y) > (off * place.keep > 0.5 ? 2.5 : 1.5), `${p.id}: I am out of sight at ${(d - e).toFixed(1)}, ${off} m aside: ${seen.toFixed(2)} rad, ${Math.hypot(q.x - c.x, q.y - c.y).toFixed(1)} m`);
+        }
+        [was, cam] = [q, c];
+      }
+      // On the way back I keep to the same side as I see it: the other one.
+      const a = place.ride(e - 6, off), b = place.ride(e + 6, off);
+      if (Math.abs(off) > 1) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 1.5 * Math.abs(off), `${p.id}: across`);
+    }
+  }
+  assert.equal(ends, 26, 'the roads and laps that end so');
+  // Posbank there: as far on as ridden, where it stood still for 19 m.
+  const r = R.unpack(ROADS.find(p => p.id === 'posbank')), place = S.placer(r, r.lat[0], r.lon[0]);
+  for (let d = 2790; d < 2880; d++) if (place.turn(d + 0.5, 1) === null) near(Math.hypot(place(d + 1).x - place(d).x, place(d + 1).y - place(d).y), 1, 0.15, `at ${d} m`);
+});
+
 test('a straight road is drawn straight, whatever the rounding of its points', () => {
   // Points every 10 m along a straight line at 20° north of east, rounded to
   // 1e-5° as routes.json packs them (up to some 0.5 m off), and a corner of

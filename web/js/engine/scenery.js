@@ -666,6 +666,8 @@ export function drawnWith(pieces, route, k, first) {
 
 export const BACK = 7;   // m behind me, along the road
 export const UP = 2.4;   // m above the road
+const TURN_R = 1;        // m: who rides near the middle turns back at the end no tighter than this
+const EYE = 2;           // m
 export const LOOK = 20;  // m ahead, where it looks
 export const DOWN = 0.1; // rad below that: the near road stays in view
 export const NEAR = 1.5; // m: nothing nearer is drawn
@@ -805,7 +807,8 @@ export function line(route, lat0, lon0) {
       let best = Infinity, bs = S[i - 1];
       for (let q = Math.floor(base); q <= Math.ceil(base) + look; q++) {
         const j = ring ? q % (N - 1) : Math.min(N - 1, q);
-        const dd = Math.hypot(CX[j] - X[i], CY[j] - Y[i]);
+        // Where a road turns back on itself, it lies as near on the way back: the one a step on, then.
+        const dd = Math.hypot(CX[j] - X[i], CY[j] - Y[i]) + 0.02 * Math.abs(q - base - route.step / h);
         if (dd < best) { best = dd; bs = Math.max(S[i - 1], q * h); }
         if (q >= (ring ? S[0] / h + N - 1 : N - 1)) break;
       }
@@ -819,6 +822,11 @@ export function line(route, lat0, lon0) {
 
 // Where d is on the route, in metres east and north of (lat0, lon0), and
 // which way the road runs there (rad, clockwise from north): on line().
+// .ride(d, off): where one rides there, off m right of the middle
+// (.keep: 1 on a road kept on the right, -1 on the left). Where the road turns
+// back on itself (its end, ridden back, or a lap that goes out and back) that
+// is a half circle before the end, from one side of the road to the other:
+// as long as the metres ridden meanwhile, so nobody jumps across.
 export function placer(route, lat0, lon0) {
   const c = line(route, lat0, lon0), { X, Y, D, N, h, L, ring, S } = c;
   const fn = d => {
@@ -833,6 +841,29 @@ export function placer(route, lat0, lon0) {
   fn.loop = route.loop;
   fn.total = route.total;
   fn.line = c;
+  // The turns of one lap, m from its start, and whether its end is one.
+  const about = (a, b) => Math.abs(wrap(b - a)) > 2.4, turns = [];
+  for (let j = 0, i = 0; j < N - 1; j++) if (about(D[j], D[j + 1])) {
+    const s = (j + 0.5) * h + (ring && (j + 0.5) * h < S[0] ? L : 0);
+    while (i < route.n - 2 && S[i + 1] < s) i++;
+    if (i && S[i + 1] > S[i]) turns.push(route.step * (i + Math.min(1, (s - S[i]) / (S[i + 1] - S[i]))));
+  }
+  const ends = !route.loop || about(fn(route.total - 0.5).dir, fn(route.total + 0.5).dir), T = route.total;
+  // The turn nearest d, or null where none is within m.
+  fn.turn = (d, m) => {
+    const lap = Math.floor(d / T), back = !route.loop && lap % 2 === 1;
+    const near = [...turns.map(x => (lap + (back ? 1 : 0)) * T + (back ? -x : x)), ...(ends ? [lap * T, (lap + 1) * T] : [])].filter(e => e > 0 && Math.abs(e - d) < m);
+    return near.length ? near.reduce((a, b) => (Math.abs(b - d) < Math.abs(a - d) ? b : a)) : null;
+  };
+  fn.keep = 1;
+  fn.ride = (d, off) => {
+    const r = Math.max(TURN_R, Math.abs(off)), len = Math.PI * r, e = fn.turn(d, len / 2);
+    if (e === null) { const p = fn(d); return { ...p, x: p.x + Math.cos(p.dir) * off, y: p.y - Math.sin(p.dir) * off }; }
+    // Round a point on the middle of the road, the same on the way there and back.
+    const a = (d - e + len / 2) / r, p = fn(e - len / 2), q = fn(e + len / 2), k = a / Math.PI;
+    const on = Math.sin(a) * r, aside = Math.cos(a) * off, sin = Math.sin(p.dir), cos = Math.cos(p.dir);
+    return { x: p.x + (q.x - p.x) * k + sin * on + cos * aside, y: p.y + (q.y - p.y) * k + cos * on - sin * aside, z: fn(e - len / 2 + on).z, dir: wrap(p.dir - fn.keep * a) };
+  };
   return fn;
 }
 
@@ -860,12 +891,18 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
   // is where it stood; when it may stand behind me again, a cut.
   const end = Math.floor(d / place.total) * place.total;
   const turned = !place.loop && back > BACK && d - back >= 0 && d - back < end;
-  let c = turned ? place(end + Math.max(d - end, Math.abs(d - tailOf(back) - end)) + WIDE.spare) : d >= back ? place(d - back) : null;
+  // Where the road turns back on itself the camera rides that half circle
+  // too, behind me: all as seen from my side of the road (on). It swings out
+  // to EYE m from the middle at the least, so I do not ride through it.
+  const turn = back <= BACK + 1 ? place.turn?.(d - back / 2, 25) ?? null : null, round = turn !== null;
+  const wide = round ? eye + (place.keep * Math.max(EYE, place.keep * eye) - eye) * smooth(25, 10, Math.abs(turn - d + back / 2)) : 0;
+  const on = round ? (x, off = eye) => place.ride(x, off) : place;
+  let c = turned ? place(end + Math.max(d - end, Math.abs(d - tailOf(back) - end)) + WIDE.spare) : d >= back ? on(d - back, wide) : null;
   if (!c) {
     const s = place(0), end = place.loop ? place(d - back + place.total) : null;
     c = end && Math.abs(wrap(end.dir - s.dir)) < 1 ? end : { ...s, x: s.x - Math.sin(s.dir) * (back - d), y: s.y - Math.cos(s.dir) * (back - d) };
   }
-  const t = place(d + LOOK), me = place(d);
+  const t = on(d + LOOK), me = on(d);
   const tail = tailOf(back), k = Math.min(1, tail / 10);
   const last = k > 0 ? place(Math.max(0, d - tail)) : null;
   // Who it frames: the last of us, me, and the one on my wheel ahead; and
@@ -898,7 +935,7 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
   }
   // From one side of us to the other, at once: a cut, not a turn.
   if (was && Math.hypot(was.x - c.x, was.y - c.y) > 20) was = null;
-  let yaw = was ? was.yaw + wrap(want - was.yaw) * Math.min(1, dt * 3) : want;
+  let yaw = was ? was.yaw + wrap(want - was.yaw) * Math.min(1, dt * (round ? 9 : 3)) : want;
   // How far up a point is in the picture (z m over the road there): the
   // lens is flat, so a point aside of where it looks lies as far from its
   // middle as one straight ahead as far as it is ahead, not as far away.
@@ -921,7 +958,8 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
     const most = Math.atan(half.w / zoom) - width(me), off = wrap(toMe - yaw);
     if (Math.abs(off) > most) yaw = toMe - Math.sign(off) * most;
   }
-  return { x: c.x + Math.cos(c.dir) * eye, y: c.y - Math.sin(c.dir) * eye, ground: c.z, z: c.z + high, yaw: wrap(yaw), pitch, zoom };
+  const side = round ? 0 : eye;
+  return { x: c.x + Math.cos(c.dir) * side, y: c.y - Math.sin(c.dir) * side, ground: c.z, z: c.z + high, yaw: wrap(yaw), pitch, zoom };
 }
 
 // How wide and high a picture made for fr is from its middle, at the usual

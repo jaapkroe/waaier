@@ -607,6 +607,11 @@ mirrored. Every rider in front of the camera is drawn, behind me too, so
 one coming up shows as soon as it is in the picture
 (`web/js/screens/ride.js`).
 
+Where the road turns back on itself (the end of a road ridden back, the seam
+of a lap that goes out and back) everyone rides a half circle just before the
+end, from one side of the road to the other, as long as the metres ridden
+meanwhile (`placer`'s `ride`); the camera rides it too, further out.
+
 The camera rides behind and above on the road, looks ahead and a little
 down, looks up with a climb, and turns after the road softly, in a hairpin
 no further than keeps you in sight. A tap on the picture gives the wide
