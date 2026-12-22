@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { crc } from '../../web/js/engine/fit.js';
-import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
+import { demo, launch, legs, peek, rider, serve, settings, sleep } from './lib.mjs';
 
 // BAKE=off: the GPX route's world is no bake from S3 beside the check (worlds.mjs plays those).
 const stop = await serve({ BAKE: 'off' });
@@ -130,7 +130,7 @@ try {
   all.push(v);
   await v.page.getByRole('button', { name: /^Vast/ }).click();
   const tab = name => v.page.getByRole('radiogroup', { name: 'Instellingen' }).getByRole('radio', { name, exact: true });
-  assert.deepEqual(await v.page.getByRole('radiogroup', { name: 'Instellingen' }).getByRole('radio').allInnerTexts(), ['Renner', 'Vorm', 'Rijden', 'Beeld']);
+  assert.deepEqual(await v.page.getByRole('radiogroup', { name: 'Instellingen' }).getByRole('radio').allInnerTexts(), ['Renner', 'Vorm', 'Rijden', 'Beeld', 'Scherm']);
   assert.equal(await tab('Renner').getAttribute('aria-checked'), 'true', 'the rider first');
   const looks = () => v.page.evaluate(() => ['Je renner', 'Huid', 'Haar'].map(g => [...document.querySelectorAll(`[role=radiogroup][aria-label="${g}"] [aria-checked=true]`)]
     .map(e => e.getAttribute('aria-label') || e.textContent)));
@@ -307,7 +307,7 @@ try {
   // Big numbers in the settings, kept for the next ride: no button of their
   // own over the picture.
   assert.equal(await s.page.getByRole('button', { name: 'Grote cijfers' }).count(), 0);
-  await s.page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+  await settings(s.page, 'Scherm');
   const big = s.page.getByRole('switch', { name: /^Grote cijfers/ });
   await big.click();
   await until('big numbers', () => s.page.evaluate(() => document.querySelector('.ride').classList.contains('big')));
@@ -400,7 +400,7 @@ try {
   // tiles. Kept on the device; off again, it is gone.
   assert.equal(await s.page.locator('.corner').count(), 0, 'no map unless chosen');
   const mapSwitch = async () => {
-    await s.page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+    await settings(s.page, 'Scherm');
     await s.page.getByRole('switch', { name: /^Kaart in de hoek/ }).click();
     await s.page.keyboard.press('Escape');
   };
@@ -792,6 +792,22 @@ try {
   await lo.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await lo.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('riding with one of the company', () => peek(lo.page, '(app) => app.session?.ride.together && app.session.company?.bots.length === 1 && app.session.ride.v > 5'), 30000);
+  // The settings on the way are those of before the ride, on their Screen
+  // tab at first: my rider too, whose name and jersey my own tile then has;
+  // only the level is not there, as it would set my FTP back to a guess.
+  const mineNow = await settings(lo.page, 'Vorm');
+  assert.deepEqual(await mineNow.getByRole('radiogroup', { name: 'Instellingen' }).getByRole('radio').allInnerTexts(), ['Renner', 'Vorm', 'Rijden', 'Beeld', 'Scherm']);
+  assert.equal(await mineNow.getByRole('button', { name: /^FTP 250 W/ }).count(), 1);
+  assert.equal(await mineNow.getByRole('radiogroup', { name: 'Niveau' }).count(), 0, 'no level on the way');
+  await settings(lo.page, 'Rijden');
+  await mineNow.locator('.kit').getByRole('button', { name: 'Trainer verbinden' }).waitFor(); // this browser has no Bluetooth: the way to why
+  await settings(lo.page, 'Renner');
+  await mineNow.getByRole('radio', { name: 'Kleur 8' }).click();
+  await mineNow.getByRole('textbox', { name: 'Je naam' }).fill('Zus');
+  await lo.page.keyboard.press('Escape');
+  await until('my own tile as I am now', () => lo.page.evaluate(() => { const t = document.querySelector('.tile.mine');
+    return t.querySelector('.jersey').textContent === 'Z' && t.style.getPropertyValue('--c') === '#8a5a2b'; }));
+  console.log('ok  one sheet of settings, before the ride and on the way: my name and jersey changed on the way show on my own tile, also alone');
   await legs(lo.page, 0);
   await until('let go, by the company too', () => peek(lo.page, `(app) => { const s = app.session, bot = s.company.bots[0].ride;
     return s.ride.band === 0 && bot.band === 0 && bot.d - s.ride.d > 6 && s.ride.v > 1; }`), 20000);

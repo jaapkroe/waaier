@@ -5,7 +5,7 @@
 // back, one put out. About five minutes: node test/ui/group.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
-import { URL, demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
+import { URL, demo, launch, legs, peek, rider, serve, settings, sleep } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -68,8 +68,7 @@ try {
   // the road.
   const steep = r => r.page.evaluate(async () => (await import('/js/store.js')).me.steep);
   assert.equal(await a.page.getByRole('button', { name: 'Helling: minder' }).count(), 0, 'not with the road');
-  await c.page.locator('.me-btn').click();
-  await c.page.getByRole('radio', { name: 'Rijden', exact: true }).click();
+  await settings(c.page, 'Rijden');
   await c.page.getByRole('button', { name: 'Helling: minder' }).click();
   await until('Bram’s slope', async () => (await steep(c)) === 0.9);
   assert.equal(await c.page.getByRole('button', { name: 'Helling 90%' }).count(), 1);

@@ -145,6 +145,15 @@ export const gpxFile = (name, lat0, heights = true) => `<gpx><trk><name>${name}<
 // A world's pieces as the server's index lists them, the first k baked.
 export const pieces = (n, k = 0) => Array.from({ length: n }, (_, i) => ({ from: i * 1000, to: (i + 1) * 1000, at: i * 100, ...(i < k ? { file: `${i}-0123456789ab.bin` } : {}) }));
 
+// The settings on one of their tabs, opened where they are not open yet:
+// from my own name, before a ride, or top right, on the way.
+export async function settings(page, tab) {
+  const d = page.getByRole('dialog', { name: 'Instellingen', exact: true });
+  if (!(await d.count())) await page.locator('.gear-btn, .me-btn').first().click();
+  await d.getByRole('radiogroup', { name: 'Instellingen' }).getByRole('radio', { name: tab, exact: true }).click();
+  return d;
+}
+
 // The demo trainer, as a person switches it on.
 export async function demo(page) {
   await page.evaluate(async () => { const { sensors } = await import('/js/ble/sensors.js'); const s = await import('/js/session.js'); sensors.startDemo({ ftp: s.myFtp(), maxhr: s.myMaxHr() }); });

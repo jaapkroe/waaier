@@ -68,8 +68,8 @@ export class Session {
     this.reps = this.workout ? W.intervals(this.workout) : [];
     this.rideNo = solo ? 0 : net.room.ride;
     if (solo) {
-      this.local = { riders: [{ id: 'me', ...profile(), ftp: myFtp(), maxhr: myMaxHr(), lthr: myLthr(), on: true, times: {} }], host: 'me', coach: '',
-        clock: { pos: 0, at: Date.now() + 3000, run: true, level: 1 } };
+      this.local = { riders: [{ id: 'me', on: true, times: {} }], host: 'me', coach: '', clock: { pos: 0, at: Date.now() + 3000, run: true, level: 1 } };
+      this.renew();
     }
     this.you = solo ? 'me' : net.you;
     this.begins = this.clock.at;
@@ -127,6 +127,10 @@ export class Session {
     this.last = performance.now();
     this.timer = setInterval(() => this.tick(), 50);
   }
+
+  // My rider alone, as I am now: again when a name, a jersey or an FTP
+  // changes on the way (changeMe in main.js). In a group the room says it.
+  renew() { if (this.solo) Object.assign(this.local.riders[0], profile(), { ftp: myFtp(), maxhr: myMaxHr(), lthr: myLthr() }); }
 
   title() { return this.workout ? this.workout.name : this.foreign ? T('Groepsrit', 'Group ride') : this.route?.name || T('Vrije rit', 'Free ride'); }
   get room() { return this.solo ? this.local : net.room; }

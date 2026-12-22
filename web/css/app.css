@@ -90,7 +90,12 @@ a.btn { text-decoration: none; }
 @media (min-width: 700px) and (min-height: 560px) { .sheet { margin: auto; border-radius: 16px; } }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; }
 .field.tall { flex-direction: column; align-items: stretch; gap: 10px; }
-/* The devices in the settings on the bike, spaced as the sheet's own rows. */
+/* The settings' tabs, five on one line on a phone of 320 px too. */
+.tabs .choice { gap: 6px; flex-wrap: nowrap; }
+.tabs .choice button { padding-inline: 4px; }
+@media (max-width: 420px) { .tabs .choice { gap: 4px; } .tabs .choice button { padding-inline: 2px; font-size: 16px; } }
+@media (max-width: 360px) { .tabs .choice button { font-size: 14px; } }
+/* The devices in the settings, spaced as the sheet's own rows. */
 .kit { display: flex; flex-direction: column; gap: 14px; }
 /* A device that dropped out has two buttons: under its words where they need the room. */
 .field.lost { flex-wrap: wrap; row-gap: 8px; }

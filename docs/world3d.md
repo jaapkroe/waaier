@@ -715,7 +715,7 @@ where their lines share a point. Where no road is near, the class is not known.
 
 ## The resource meter
 
-Off unless chosen: *Settings → View → Resource meter*. Once a second it
+Off unless chosen: *Settings → Screen → Resource meter*. Once a second it
 shows the frames a second, the main thread's time a frame, the GPU's time
 where the browser tells it, triangles and draws, the pixels per CSS pixel,
 the level of detail, how long building took and, of a world in pieces,

@@ -3,7 +3,7 @@
 // screen, and buttons with names. node test/ui/audit.mjs [folder] keeps a
 // picture of each screen there.
 import { mkdirSync } from 'node:fs';
-import { URL as HOME, bakery, demo, gpxFile, launch, pastRides, pieces, rider, serve, sleep, tileHost } from './lib.mjs';
+import { URL as HOME, bakery, demo, gpxFile, launch, pastRides, pieces, rider, serve, settings, sleep, tileHost } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -85,7 +85,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   const see = screen => look(page, screen);
   const tap = (name, o = {}) => page.getByRole('button', { name, ...o }).first().click();
   // Big numbers, on or off in the settings on the bike.
-  const big = async () => { await tap('Instellingen', { exact: true }); await page.getByRole('switch', { name: /^Grote cijfers/ }).click(); await page.keyboard.press('Escape'); };
+  const big = async () => { await settings(page, 'Scherm'); await page.getByRole('switch', { name: /^Grote cijfers/ }).click(); await page.keyboard.press('Escape'); };
   await see('home');
   // The signpost and what is under it, all on the screen: no scrolling to find them.
   if (await page.evaluate(() => [...document.querySelectorAll('.home button')].some(e => e.getBoundingClientRect().bottom > innerHeight + 1))) found.set('below the screen | home', [...(found.get('below the screen | home') || []), size]);
@@ -93,7 +93,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.context().route('**/api/intervals/**', icu);
   // The settings, each of their tabs.
   await tap(/Wilhelmina/); await see('me');
-  for (const [tab, screen] of [['Vorm', 'me-body'], ['Rijden', 'me-ride'], ['Beeld', 'me-view']]) {
+  for (const [tab, screen] of [['Vorm', 'me-body'], ['Rijden', 'me-ride'], ['Beeld', 'me-view'], ['Scherm', 'me-screen']]) {
     await page.getByRole('radio', { name: tab, exact: true }).click(); await see(screen);
   }
   await page.keyboard.press('Escape');
@@ -136,7 +136,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/^Niveau voor iedereen 100%: wat is dat/); await see('level'); await page.keyboard.press('Escape');
   await big(); await see('solo-training-big'); await big();
   await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');
-  await tap('Jij: instellingen'); await see('ride-settings'); await page.keyboard.press('Escape');
+  // The same sheet on the way, from my own tile: without what cannot be chosen then.
+  await tap('Jij: instellingen'); await see('ride-settings'); await settings(page, 'Rijden'); await see('ride-settings-ride'); await page.keyboard.press('Escape');
   await tap('Stop', { exact: true }); await see('stop');
   // Deleted: whether it reached the 30 s a kept ride needs depends on how fast this computer draws.
   await tap('Stop en verwijder de rit'); await see('stop-delete'); await tap('Ja, verwijder de rit'); await sleep(300);
@@ -156,7 +157,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.locator('.moment.show').waitFor(); await see('solo-race-flag');
   await tap('Zen', { exact: true }); await see('solo-race-zen'); await tap('Zen', { exact: true });
   // The map in the corner, on its tiles: on and off in the settings.
-  const corner = async () => { await tap('Instellingen', { exact: true }); await page.getByRole('switch', { name: /^Kaart in de hoek/ }).click(); await page.keyboard.press('Escape'); };
+  const corner = async () => { await settings(page, 'Scherm'); await page.getByRole('switch', { name: /^Kaart in de hoek/ }).click(); await page.keyboard.press('Escape'); };
   await corner(); await page.locator('.corner .tiles img').first().waitFor(); await sleep(500); await see('solo-race-map'); await corner();
   await page.evaluate(async () => {
     const { app } = await import('/js/main.js');

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { URL, demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
+import { URL, demo, launch, peek, rider, serve, settings, skip, sleep, world } from './lib.mjs';
 
 const fake = kind => {
   const long = n => (typeof n === 'number' ? `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb` : n);
@@ -110,7 +110,7 @@ try {
       console.log(`ok  ${kind}: connected in the sheet, ${power} W on the screen, ${kind === 'power' ? 'and you shift yourself' : 'the trainer gets its target'}`);
       if (kind === 'ftms') {
         // On the way: settings, and the trainer follows the route instead.
-        await page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+        await settings(page, 'Rijden');
         await page.getByRole('radio', { name: 'de route' }).click();
         await page.keyboard.press('Escape');
         const from = await page.evaluate(() => window.wrote.length);
@@ -118,7 +118,7 @@ try {
         assert.ok(await page.evaluate(n => window.wrote.slice(n).every(w => w[0] !== 5), from + 1), 'no more watts set');
         // Virtual gears are off unless chosen: no stepper until they are on.
         assert.equal(await page.getByRole('button', { name: 'Versnelling: meer' }).count(), 0, 'no gears by default');
-        await page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+        await settings(page, 'Rijden');
         const gears = page.getByRole('switch', { name: /Virtuele versnellingen/ });
         assert.equal(await gears.getAttribute('aria-checked'), 'false');
         await gears.click();
@@ -228,7 +228,7 @@ try {
   await wattsAgain(at);
   await again.waitFor({ state: 'detached', timeout: 3000 });
   console.log('ok  a trainer drops out: said, a button to connect again, the ride records on; back by itself, it takes control and gets its watts again');
-  await x.page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+  await settings(x.page, 'Rijden');
   const kit = x.page.locator('dialog .kit');
   await kit.getByText('Verbonden', { exact: true }).waitFor({ timeout: 3000 });
   await kit.getByRole('button', { name: 'Loskoppelen' }).first().click();
@@ -370,9 +370,10 @@ try {
       return out;
     });
     assert.equal(bg, ink, 'dark: the ink');
-    const settings = f.page.getByRole('button', { name: 'Instellingen', exact: true });
-    await settings.click();
+    const view = () => settings(f.page, 'Beeld');
+    await view();
     assert.equal(await f.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
+    await settings(f.page, 'Scherm');
     await f.page.getByRole('switch', { name: /^Resourcemeter/ }).click();
     await f.page.keyboard.press('Escape');
     await f.page.waitForSelector('canvas.world3d:not([hidden])', { timeout: 20000 });
@@ -382,7 +383,7 @@ try {
     assert.ok(fTextures.length > 0, 'its textures asked for');
     // Another detail: the world before is drawn until the new one is ready, never the drawn road nor dark,
     // under one bar of how far the new one is, done only when it is ready.
-    await settings.click();
+    await view();
     await f.page.getByRole('radio', { name: 'Hoog' }).click();
     await f.page.keyboard.press('Escape');
     for (let t0 = Date.now(), two = false; ; await sleep(50)) {
@@ -397,7 +398,7 @@ try {
     }
     // Back to the detail before, and to this one again while that builds: this one is drawn on, and none built anew.
     for (const name of ['Normaal', 'Hoog']) {
-      await settings.click();
+      await view();
       await f.page.getByRole('radio', { name }).click();
       await f.page.keyboard.press('Escape');
       if (name === 'Normaal') await f.page.waitForFunction(() => document.querySelectorAll('canvas.world3d').length === 2, null, { timeout: 5000 });
@@ -407,13 +408,13 @@ try {
       const now = await f.page.evaluate(() => ({ all: document.querySelectorAll('canvas.world3d').length, building: document.querySelectorAll('.loading:not(.done)').length }));
       assert.ok(now.all === 1 && now.building === 0, `the one before taken again: ${JSON.stringify(now)}`);
     }
-    await settings.click();
+    await view();
     await f.page.getByRole('radio', { name: '2D' }).click();
     await f.page.keyboard.press('Escape');
     await f.page.waitForFunction(() => !document.querySelector('canvas.world3d') && /^2D/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
     await sleep(1500);
     assert.equal(photos(), 0, 'none in 2D');
-    await settings.click();
+    await view();
     await f.page.getByRole('radio', { name: 'Straatbeeld' }).click();
     // The first time, what it sends where: none asked for until it is on.
     await sleep(1500);
@@ -422,7 +423,7 @@ try {
     await f.page.keyboard.press('Escape');
     for (const t0 = Date.now(); !photos() && Date.now() - t0 < 5000;) await sleep(100);
     assert.ok(photos() > 0, 'in street view the photos are asked for');
-    await settings.click();
+    await view();
     await f.page.getByRole('radio', { name: '3D' }).click();
     await f.page.keyboard.press('Escape');
     const asked = photos(), t3d = Date.now();
@@ -451,6 +452,7 @@ try {
     assert.equal(await textures.getAttribute('aria-checked'), 'true', 'textures on by default');
     await textures.click();
     assert.equal(await textures.getAttribute('aria-checked'), 'false');
+    await settings(g.page, 'Scherm');
     await g.page.getByRole('switch', { name: /^Resourcemeter/ }).click();
     await g.page.keyboard.press('Escape');
     await demo(g.page);
@@ -473,7 +475,7 @@ try {
     // is a choice in the settings, by the screen until one is taken; not
     // coarser by itself than the coarsest, and above 1 finer than this screen.
     assert.equal(await g.page.locator('button.meter').count(), 0);
-    await g.page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+    await settings(g.page, 'Beeld');
     const sharp = g.page.getByRole('radiogroup', { name: 'Scherpte' });
     assert.deepEqual(await sharp.getByRole('radio').allInnerTexts(), ['Automatisch', '0,5×', '0,75×', '1×', '1,5×', '2×']);
     assert.equal(await sharp.getByRole('radio', { name: 'Automatisch' }).getAttribute('aria-checked'), 'true', 'by the screen at first');

@@ -74,9 +74,9 @@ function trainerSheet(app) {
     'Cobbles, gravel and dirt roll heavier: a trainer that follows the route gets heavier there. Only a Tacx NEO also lets you feel the road: '
       + 'it shakes on them. Other trainers cannot.')),
     h('p', {}, T('Sturen (Zwift Ride, Elite Sterzo) en de knoppen van een Zwift Ride, Click of Play werken in Waaier niet: hun makers houden geheim hoe ze praten. '
-      + 'Schakelen kan op het scherm: zet Virtuele versnellingen aan bij Instellingen, onder De trainer.',
+      + 'Schakelen kan op het scherm: zet Virtuele versnellingen aan bij Instellingen, onder Rijden.',
     'Steering (Zwift Ride, Elite Sterzo) and the buttons of a Zwift Ride, Click or Play do not work in Waaier: their makers keep how they talk closed. '
-      + 'You can shift on the screen: turn on Virtual gears in Settings, under The trainer.')),
+      + 'You can shift on the screen: turn on Virtual gears in Settings, under Riding.')),
     h('p', { class: 'hint' }, T('Staat je trainer niet in de lijst, tik dan op ‘Trainer niet in de lijst? Toon alles’. Werkt het nog niet, '
       + 'kopieer dan daar het logboek en stuur het mee met je vraag.',
     'Is your trainer not in the list, tap ‘Trainer not listed? Show all’. If it still does not work, copy the log there and send it along with your question.')),

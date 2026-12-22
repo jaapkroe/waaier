@@ -274,6 +274,7 @@ call.onchange(() => shown?.refresh?.());
 export function changeMe(patch) {
   saveMe(patch);
   if (net.room) net.profile(profile());
+  app.session?.renew();
   shown?.refresh?.();
 }
 

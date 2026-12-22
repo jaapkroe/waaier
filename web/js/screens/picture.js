@@ -29,6 +29,8 @@ export function source(config) {
   const all = sources(config);
   return all.includes(me.street) ? me.street : all[0] || '';
 }
+// May a ride (session.js's Session) have photos: one of our routes; one's own GPX tells where it starts, often at home.
+export const mayPhoto = (app, s) => !!s.route?.lat && app.roads.some(r => r.id === s.plan?.route);
 // The Mapillary token: the server's, else the rider's own, kept on this device.
 export const mapillary = config => config.mapillary || store.get('mapillary') || '';
 export const validToken = t => /^MLY\|\d{5,20}\|[0-9a-f]{20,64}$/i.test(t);

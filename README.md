@@ -57,7 +57,7 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   their makers keep how they talk closed. Shift on the screen instead, with
   the virtual gears. A trainer or sensor that drops out during a ride is
   tried again by itself while the ride and its recording go on; the ride
-  screen says so, and the settings on the bike connect it again or swap it.
+  screen says so, and the settings connect it again or swap it.
 - **Drafting**: up to 49% less wind in the line, and your speed only from
   your watts. Ride as hard as the wheel needs and you stay in it, less and
   you drop back; ride harder and you come past, ride easier at the front and
@@ -75,7 +75,10 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   trainer and the call go on. A second tap, or Escape, brings it all back;
   it stays on for later rides until then. The credit of the photos or the
   map stays, as their licences ask.
-- **A map in the corner**, if you choose it in the settings (View): where
+- **One sheet of settings**, the same before the ride and on the way (top
+  right, or a tap on your own name): your rider, your numbers, the trainer
+  and its sensors, the picture and the screen over it.
+- **A map in the corner**, if you choose it in the settings (Screen): where
   you ride, in its middle, north up, with the route and everyone's dot on
   it. It stays on for later rides until you turn it off.
 - **A race**: to a line after a number of laps or kilometres, on real watts

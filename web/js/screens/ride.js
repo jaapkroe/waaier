@@ -13,7 +13,7 @@ import { skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zoneOf }
   from '../engine/workout.js';
 import { changeMe } from '../main.js';
-import { KINDS, profileSheet } from './me.js';
+import { KINDS } from './me.js';
 import { moments, nth, secsOf, stretch } from './moments.js';
 import { net } from '../net.js';
 import { fetchRoad } from '../roads.js';
@@ -30,7 +30,7 @@ import { riding } from '../view/rider3d.js';
 import { World3D, detail3d, textures3d, worldOf } from '../view/world3d.js';
 import { bars, ridden } from './graphs.js';
 import { cornerMap } from './map.js';
-import { mapillary, picture, setPicture, source } from './picture.js';
+import { mapillary, mayPhoto, picture, setPicture, source } from './picture.js';
 import { ask, meaning } from '../words.js';
 import { keyNow, stateNow } from '../worlds.js';
 import { lockToggle, seatActs, watchMe } from './lobby.js';
@@ -110,14 +110,10 @@ export function rideScreen(app) {
   const coachEl = h('div', { class: 'coachbar', role: 'group', 'aria-label': T('Coach', 'Coach') });
   const acts = h('div', { class: 'acts' });
   const callEl = h('div', { class: 'callbtns' });
-  // Settings: tap your own name, or the button top right. ours: a route of
-  // routes.json, which may have street photos; one's own GPX tells where it
-  // starts, often at home.
-  const ours = !!s.route?.lat && app.roads.some(r => r.id === s.plan?.route);
   // In a group the road came from the room, without what stands round it for the drawn road: that is in its own file.
-  if (ours && !s.route.around) fetchRoad(s.plan.route).then(p => { if (p?.around) s.route.around = p.around; });
-  const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route, s.route), street: ours, onMap: !!s.route?.lat });
-  const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
+  if (s.route?.lat && !s.route.around && app.roads.some(r => r.id === s.plan?.route)) fetchRoad(s.plan.route).then(p => { if (p?.around) s.route.around = p.around; });
+  // Settings: tap your own name, or the button top right.
+  const gear = btn(T('Instellingen', 'Settings'), app.me, { ic: 'tune', bare: true, cls: 'gear-btn' });
   // The road's heights, when it has them: where I am, and what comes.
   const land = app.roads.find(r => r.id === s.plan?.route)?.land;
   s.bunch.keep = keepsLeft(land) ? -1 : 1; // the side of the road we keep to, as its country drives: 1 right, -1 left
@@ -136,9 +132,8 @@ export function rideScreen(app) {
   const setZen = on => { zen = on; store.set('zen', on); zenBtn.setAttribute('aria-pressed', String(on)); refresh(); };
   const calm = e => { if (e.key === 'Escape' && zen && !document.querySelector('dialog[open]')) setZen(false); };
   addEventListener('keydown', calm);
-  // Top right, beside the riders' tiles, two rows high: the settings (3D or
-  // 2D, big numbers and the meter are there), and zen last, where it stays
-  // alone in zen.
+  // Top right, beside the riders' tiles, two rows high: the settings, and
+  // zen last, where it stays alone in zen.
   const tools = h('div', { class: 'tools' }, gear, zenBtn);
   // The picture fills the screen; all else lies over it. A tap on it, and
   // only on it, gives the wide view and back: the camera further back and
@@ -229,8 +224,10 @@ export function rideScreen(app) {
     bake?.set(st);
   }
   // Street view, for who chose it, where the server offers it, and only on
-  // one of our routes: open photos (with the server's Mapillary token, or
+  // one of our routes (ours; one's own GPX tells where it starts, often at
+  // home): open photos (with the server's Mapillary token, or
   // the rider's own) or Google's. Nothing is asked in 2D or 3D.
+  const ours = mayPhoto(app, s);
   let street = null;
   function pickStreet() {
     const kind = ours && picture() === 'street' ? source(app.config) : '';
@@ -489,7 +486,7 @@ export function rideScreen(app) {
         // Every tile is a button: the picture large, a thumbs-up, what its
         // share means; for the coach and the host more.
         const f = h('button', { type: 'button', class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : '') + (asks ? ' asked' : ''), 'data-id': r.id,
-          style: { '--c': JERSEYS[r.color], '--on': inkOn(JERSEYS[r.color]) }, 'aria-label': label, onclick: mineTile ? settings : () => riderSheet(r) },
+          style: { '--c': JERSEYS[r.color], '--on': inkOn(JERSEYS[r.color]) }, 'aria-label': label, onclick: mineTile ? app.me : () => riderSheet(r) },
           h('div', { class: 'shot' + (mineTile ? ' self' : '') },
             v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(r.name || '').trim()][0] || '?').toUpperCase()),
             r.call && !r.call.mic && icon('micOff')),
@@ -958,8 +955,8 @@ export function rideScreen(app) {
         // long as nobody chose: it is off unless turned on (it was on).
         const gearsTip = sensors.controls && !s.erg && store.get('gears') == null && !store.get('gearsSaid') && store.set('gearsSaid', true)
           && T('Schakelen op het scherm (virtuele versnellingen) staat uit. '
-            + 'Een trainer met één tandwiel, zoals een Zwift Cog? Zet ze aan bij Instellingen, onder De trainer.',
-            'Shifting on the screen (virtual gears) is off. A trainer with one cog, such as a Zwift Cog? Turn them on in Settings, under The trainer.');
+            + 'Een trainer met één tandwiel, zoals een Zwift Cog? Zet ze aan bij Instellingen, onder Rijden.',
+            'Shifting on the screen (virtual gears) is off. A trainer with one cog, such as a Zwift Cog? Turn them on in Settings, under Riding.');
         // After what the workout itself says at its start.
         const first = Math.max(0, ...says.map(x => x[1]));
         [fair, guessed, follows, best, wideTip, gearsTip].filter(Boolean)

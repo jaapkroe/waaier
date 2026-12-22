@@ -7,12 +7,13 @@ import { myFtp, myMaxHr, myName } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js';
 import { HAIRS, SKINS, lookOf } from '../view/rider3d.js';
+import { worldOf } from '../view/world3d.js';
 import { APP } from '../where.js';
 import { ask } from '../words.js';
 import { withWay } from './coach.js';
 import { appSheet, helpSheet, testflight } from './help.js';
 import { soloPlan } from './lobby.js';
-import { viewField } from './picture.js';
+import { mayPhoto, viewField } from './picture.js';
 import { soundFields } from './sounds.js';
 
 // How a rider who does not know their FTP rides now: in plain words, and
@@ -27,19 +28,25 @@ const LEVEL = () => ({
 const HAIR = () => [T('Zwart', 'Black'), T('Donkerbruin', 'Dark brown'), T('Bruin', 'Brown'), T('Lichtbruin', 'Light brown'),
   T('Donkerblond', 'Dark blond'), T('Blond', 'Blond'), T('Rood', 'Red'), T('Grijs', 'Grey')];
 
+// The settings: one sheet, the same before the ride and on the way, where it
+// all counts from the next second. Left out on the way is only what cannot
+// be chosen then: the level, as it would set the FTP, and so every target,
+// back to a guess in the middle of a workout; and a picture or a map this
+// route does not have.
 // first: the questions before the first ride, once; `then` goes on.
-// riding: on the bike, only what matters there;
-// world: the route has a 3D world; street: it may have street photos; onMap: it lies on the map.
-export function profileSheet(app, { first = false, then, riding = false, world = false, street = false, onMap = false } = {}) {
-  // On the bike the devices come first: one that dropped out is connected
-  // again, or swapped, here. Only they follow the devices: a dial in use
-  // stays as it is.
-  const kit = riding && supported() && h('div', { class: 'kit' });
+export function profileSheet(app, { first = false, then } = {}) {
+  const s = app.session;
+  // What this ride's route has: a 3D world, street photos, a place on the map.
+  const world = !s || !!worldOf(s.plan?.route, s.route), street = !s || mayPhoto(app, s);
+  const onMap = !s || !!s.route?.lat;
+  // Only the devices follow the devices: a dial in use stays as it is.
+  const kit = h('div', { class: 'kit' });
   // Who knows their FTP, the first time: until it is typed it is the guess
   // still, said so, not their own.
   let own = me.ftp > 0;
-  // The settings in tabs: the rider, their body, the riding and the picture.
-  let tab = 'rider';
+  // In tabs: the rider, their body, the riding, the picture, and the screen
+  // over it. First the rider; on the way the screen.
+  let tab = s ? 'screen' : 'rider';
   const d = sheet(first ? T('Eerst even over jou', 'First, about you') : T('Instellingen', 'Settings'), (draw, close) => {
     const set = patch => { changeMe(patch); draw(); };
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'),
@@ -108,9 +115,9 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const age = field(T('Leeftijd', 'Age'), T('Voor de schatting van je maximale hartslag. Die blijft op je toestel: een groep hoort hem niet.',
       'To estimate your maximum heart rate. That stays on your device: a group does not hear it.'),
       number('age', T('Leeftijd', 'Age'), 12, 99, '', { free: 40, show: unset, set: v => { changeMe({ age: Math.round(v) }); hrDial.update(); } }));
-    const lthr = field([T('Drempelhartslag', 'Threshold heart rate'), ask('lthr')],
+    const lthr = h('div', { class: 'field tall' }, h('span', {}, h('b', {}, T('Drempelhartslag', 'Threshold heart rate'), ask('lthr')), h('small', {},
       T('Je hartslag als je een uur zo hard rijdt als je kunt, meestal rond 90% van je maximum. Hoeft niet: met je eigen getal kloppen je hartslagzones beter.',
-        'Your heart rate riding as hard as you can for an hour, usually around 90% of your maximum. Optional: with your own number your heart rate zones fit better.'),
+        'Your heart rate riding as hard as you can for an hour, usually around 90% of your maximum. Optional: with your own number your heart rate zones fit better.'))),
       number('lthr', T('Drempelhartslag', 'Threshold heart rate'), 100, 220, '', { free: Math.round(0.9 * myMaxHr()), show: unset }));
     // How strong, as one plain choice: picked, the FTP is guessed from it
     // again, and the best minute of a test goes with the FTP it gave.
@@ -129,26 +136,6 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const map = me.map > 0 && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Beste minuut', 'Best minute')), fitted),
       number('map', T('Beste minuut', 'Best minute'), 100, 1500, ' W',
       { step: 5, free: 1, show: v => (v ? [v + ' W'] : unset(v)), set: v => { changeMe({ map: Math.round(v) }); fit(); } }));
-    // The picture: 2D, 3D or street view, how much detail, its textures, and the resource
-    // meter of what drawing costs. On the way where the route has a world or
-    // photos (the meter always), and before a ride for every route. 3D at the
-    // normal detail unless chosen. One choice, here and with the route.
-    const view = all => [
-      (all || world || street) && viewField(app, draw, { world: all || world, street: all || street }),
-      // A small map in a corner of the ride, where the route is on the map.
-      (all || onMap) && toggle(T('Kaart in de hoek', 'Map in the corner'),
-        T('Waar je rijdt, met de route en de anderen; het noorden boven', 'Where you ride, with the route and the others; north up'),
-        store.get('corner') === true, v => { store.set('corner', v); draw(); app.refresh(); }),
-      toggle(T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'),
-        store.get('resources') === true, v => { store.set('resources', v); draw(); app.refresh(); }),
-    ];
-    // On the bike: it all counts from the next second.
-    if (riding) return [
-      kit && [h('h3', {}, T('Trainer en sensoren', 'Trainer and sensors')), fill(kit, devices())],
-      ftp, weight, maxhr,
-      h('h3', {}, T('De trainer', 'The trainer')), follows, steep, gears, soundFields(draw),
-      h('h3', {}, T('Beeld', 'View')), bigs, view(false),
-    ];
     const named = h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name);
     // The first time only: how you ride now, in plain words, or your own FTP;
     // the heart; and how the road should feel. It does not come back.
@@ -198,20 +185,37 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         k => set({ skin: k + 1 }), 'jerseys tones'),
       swatches(T('Haar', 'Hair'), '', HAIRS, k => HAIR()[k], look.hair - 1, k => set({ hair: k + 1 }), 'jerseys tones'),
     ];
+    // What lies over the picture: the size of the numbers, a small map in a
+    // corner, and the meter of what drawing costs.
+    const over = [
+      bigs,
+      onMap && toggle(T('Kaart in de hoek', 'Map in the corner'),
+        T('Waar je rijdt, met de route en de anderen; het noorden boven', 'Where you ride, with the route and the others; north up'),
+        store.get('corner') === true, v => { store.set('corner', v); draw(); app.refresh(); }),
+      toggle(T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'),
+        store.get('resources') === true, v => { store.set('resources', v); draw(); app.refresh(); }),
+    ];
     return [
-      choice(T('Instellingen', 'Settings'), [['rider', T('Renner', 'Rider')], ['body', T('Vorm', 'Fitness')], ['ride', T('Rijden', 'Riding')],
-        ['view', T('Beeld', 'View')]], tab, v => { tab = v; draw(); }),
+      h('div', { class: 'tabs' }, choice(T('Instellingen', 'Settings'), [['rider', T('Renner', 'Rider')], ['body', T('Vorm', 'Fitness')], ['ride', T('Rijden', 'Riding')],
+        ['view', T('Beeld', 'View')], ['screen', T('Scherm', 'Screen')]], tab, v => { tab = v; draw(); })),
       tab === 'rider' && rider,
-      tab === 'body' && [weight, ftp, level, map, h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr],
-      tab === 'ride' && [follows, steep, gears, soundFields(draw)],
-      tab === 'view' && [bigs, view(true)],
+      tab === 'body' && [weight, ftp, !s && level, map, h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr],
+      // The devices first: one that dropped out is connected again, or swapped, here.
+      tab === 'ride' && [h('h3', {}, T('Trainer en sensoren', 'Trainer and sensors')), fill(kit, kitOf(app)),
+        h('h3', {}, T('De trainer', 'The trainer')), follows, steep, gears, soundFields(draw)],
+      tab === 'view' && ((world || street) ? viewField(app, draw, { world, street })
+        : h('p', {}, T('Deze route heeft geen 3D-wereld en geen foto’s: je ziet de getekende weg.', 'This route has no 3D world and no photos: you see the drawn road.'))),
+      tab === 'screen' && over,
     ];
   });
-  if (kit) d.addEventListener('close', sensors.watch(() => fill(kit, devices())));
+  d.addEventListener('close', sensors.watch(() => { if (kit.isConnected) fill(kit, kitOf(app)); }));
   // In tabs, as tall as the screen allows: the tabs stay where they are from one to the next.
-  if (!first && !riding) d.classList.add('tabbed');
+  if (!first) d.classList.add('tabbed');
   return d;
 }
+
+// The devices in the settings; without Bluetooth here, the way to the sheet that says why.
+const kitOf = app => (supported() ? devices() : btn(T('Trainer verbinden', 'Connect your trainer'), app.sensors, { cls: 'wide' }));
 
 export const KINDS = () => [
   ['trainer', T('Trainer', 'Trainer'), T('Tacx, Wahoo, Elite en andere met Bluetooth', 'Tacx, Wahoo, Elite and others with Bluetooth')],

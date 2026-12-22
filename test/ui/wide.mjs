@@ -26,7 +26,7 @@ try {
   // The first ride with others: once, how to get it.
   await until('the tip', () => page.evaluate(() => /^Tik op het beeld voor een wijd beeld/.test(document.getElementById('note').textContent)), 15000);
   // With a trainer that takes orders, once: shifting on the screen is off, and where it goes on.
-  await until('the gears tip', () => page.evaluate(() => /^Schakelen op het scherm \(virtuele versnellingen\) staat uit\..*Instellingen, onder De trainer/.test(document.getElementById('note').textContent)), 12000);
+  await until('the gears tip', () => page.evaluate(() => /^Schakelen op het scherm \(virtuele versnellingen\) staat uit\..*Instellingen, onder Rijden/.test(document.getElementById('note').textContent)), 12000);
   assert.equal(await page.evaluate(() => localStorage.getItem('waaier.gearsSaid')), 'true');
   console.log('ok  the first ride: how to get the wide view, then that shifting on the screen is off and where it goes on');
   if (!alpe) skip('alpe', 'a bar while the 3D world builds');
