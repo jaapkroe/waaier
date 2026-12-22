@@ -44,6 +44,8 @@ test('the light: low and warm in the evening, grey and from above when overcast,
   assert.ok(broken.top[2] - broken.top[0] > 0.7 * (day0.top[2] - day0.top[0]) && broken.top[2] - broken.top[0] > 2 * (grey.top[2] - grey.top[0]), 'blue between');
   assert.ok(K.shade(day0, [0, 0, 1])[1] > K.shade(day0, [0, 0, -1])[1] && K.shade(grey, [0, 0, 1])[1] > K.shade(grey, [0, 0, -1])[1], 'more light from above than from below');
   assert.ok(fog.far < 300 && rain.far < 2000 && day0.far === Infinity);
+  // Where one sees 240 m no cloud shows, dark over a pale hill: the sky is as light as the fog.
+  assert.ok(fog.clouds.cover === 0 && [0, 1, 2].every(i => fog.haze[i] - fog.top[i] < 0.12), 'fog hides the clouds');
   // Clear air dims blue more than green, and green more than red; fog's droplets all nearly alike.
   assert.ok(day0.air[0] < day0.air[1] && day0.air[1] < day0.air[2] && day0.air[1] === 1, 'clear air');
   assert.ok(fog.air[2] - fog.air[0] < 0.1 * (day0.air[2] - day0.air[0]), 'fog');
