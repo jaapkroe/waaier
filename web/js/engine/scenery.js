@@ -117,7 +117,7 @@ const GROUND = {
   [GRASS]: ['#a8cf86', '#bcd99b', 0.6], [MEADOW]: ['#a8cf86', '#bcd99b', 0.6], [PARK]: ['#b4d896', '#b4d896', 0],
   [FOREST]: ['#4f8a55', '#5f9a5c', 1], [HEATH]: ['#94876a', '#a07f97', 1], [SAND]: ['#ebdcae', '#ebdcae', 0],
   [ROCK]: ['#a29d95', '#b9b4aa', 1], [TOWN]: ['#b5cf98', '#c9d1b0', 1], [PAVED]: ['#c9c6be', '#c9c6be', 0],
-  [WATER]: ['#79b6d8', '#79b6d8', 0], [SEA]: ['#5d9cc6', '#6eaad0', 1], [SNOW]: ['#f3f6f9', '#f3f6f9', 0],
+  [WATER]: ['#2f5a73', '#2f5a73', 0], [SEA]: ['#2b5672', '#31607a', 1], [SNOW]: ['#f3f6f9', '#f3f6f9', 0],
   [WET]: ['#9cc4a4', '#9cc4a4', 0], [ORCHARD]: ['#b7d58a', '#b7d58a', 0], [SCRUB]: ['#8fa86c', '#a1b57c', 1],
   [CEMETERY]: ['#97bf7f', '#a9c98e', 0.5], [PITCH]: ['#7fbf5f', '#8cc96b', 0.3], [VINEYARD]: ['#9fae66', '#b8a77c', 1],
 };
