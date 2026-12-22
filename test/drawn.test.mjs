@@ -144,9 +144,10 @@ test('riders look as they are, each its own', () => {
 });
 
 // A rider's clothes go together as real ones do, in every jersey colour:
-// besides the jersey at most one thing in its colour; no second colour
-// that looks like skin (a peach helmet reads as a bald head); and on a dark
-// skin dark or grey hair.
+// besides the jersey at most one thing in its colour, never the shorts (with
+// the jersey, one bulge over the saddle from behind); no second colour that
+// looks like skin (a peach helmet reads as a bald head); and on a dark skin
+// dark or grey hair.
 test('riders wear what goes together', () => {
   const slot = (l, k) => Array.from(l.paint.slice(LOOKS.indexOf(k) * 3, LOOKS.indexOf(k) * 3 + 3), v => Math.round(v * 255));
   const apart = (a, b) => a.reduce((s, v, j) => s + Math.abs(v - b[j]), 0), rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
@@ -156,6 +157,7 @@ test('riders wear what goes together', () => {
   const darkest = skins.slice(-3).map(k => k.join());
   for (const { color, l } of all) {
     assert.ok(['frame', 'shorts', 'socks', 'shoes', 'helmet', 'gloves'].filter(k => apart(slot(l, k), rgb(color)) < 3).length <= 1, `${color}: one thing in its colour`);
+    assert.ok(apart(slot(l, 'shorts'), rgb(color)) > 60, `${color}: shorts of another colour`);
     assert.ok(skins.every(k => apart(k, slot(l, 'accent')) > 0.35 * 255), `${color}: an accent not of skin`);
     const hair = slot(l, 'hair');
     if (darkest.includes(slot(l, 'skin').join())) assert.ok(apart(hair, [0, 0, 0]) < 200 || Math.max(...hair) - Math.min(...hair) < 8, 'dark or grey hair to a dark skin');

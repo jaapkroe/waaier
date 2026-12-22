@@ -193,7 +193,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
       h('div', { class: 'field tall' }, h('span', {}, h('b', {}, T('Je renner', 'Your rider')),
         h('small', {}, T('Zo zien jij en de anderen je in de 3D-wereld.', 'This is how you and the others see you in the 3D world.'))),
         choice(T('Je renner', 'Your rider'), [[false, T('Man', 'Man')], [true, T('Vrouw', 'Woman')]], !!me.woman, v => set({ woman: v }))),
-      swatches(T('Huid', 'Skin'), T('Van licht tot donker', 'From light to dark'), SKINS, k => T(`Huid ${k + 1}`, `Skin ${k + 1}`), look.skin - 1,
+      swatches(T('Huid', 'Skin'), '', SKINS, k => T(`Huid ${k + 1}`, `Skin ${k + 1}`), look.skin - 1,
         k => set({ skin: k + 1 }), 'jerseys tones'),
       swatches(T('Haar', 'Hair'), '', HAIRS, k => HAIR()[k], look.hair - 1, k => set({ hair: k + 1 }), 'jerseys tones'),
     ];

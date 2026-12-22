@@ -274,14 +274,14 @@ export function lookOf(who, color, { woman = false, kg = 0, skin = 0, hair = 0 }
   // A second colour, not one to take for skin.
   const accent = pick([WHITE, WHITE, BLACK, NAVY, '#f2c230', '#d23a32', '#8fd3e8', toward(color, 0.55), toward(color, -0.55)]
     .filter(c => far(c, color, 0.45) && SKINS.every(k => far(c, k, 0.35))));
-  // One thing besides the jersey, or none, in its colour.
-  const own = pick(['frame', 'frame', 'helmet', 'socks', 'shoes', 'gloves', 'shorts', '']), or = (k, list) => (own === k ? color : pick(list));
+  // One thing besides the jersey, or none, in its colour; never the shorts, which with the jersey seen from behind are one bulge.
+  const own = pick(['frame', 'frame', 'helmet', 'socks', 'shoes', 'gloves', '', '']), or = (k, list) => (own === k ? color : pick(list));
   const design = Math.floor(r() * DESIGNS.length), gloves = own === 'gloves' ? color : pick([BLACK, '#2b3b44', WHITE, null]);
   // The skin and the hair as its name has them, drawn even where it chose its own, so the rest stays as its name has it.
   const drawn = Math.floor(r() * SKINS.length), tone = skin >= 1 && skin <= SKINS.length ? skin - 1 : drawn;
   const by = {
     frame: or('frame', [BLACK, WHITE, GREY, accent]), dark: '#20262b', steel: '#8d959b', tyre: '#1f262b',
-    jersey: color, accent, shorts: or('shorts', [BLACK, BLACK, BLACK, NAVY, '#3a3f45']), skin: SKINS[tone],
+    jersey: color, accent, shorts: pick([BLACK, BLACK, BLACK, NAVY, '#3a3f45']), skin: SKINS[tone],
     socks: or('socks', [WHITE, WHITE, BLACK, accent]), shoes: or('shoes', [WHITE, BLACK, BLACK, GREY]),
     helmet: or('helmet', [WHITE, WHITE, BLACK, accent, GREY]), gloves: gloves || BLACK,
     hair: pick(drawn < DARK_SKIN ? HAIRS : HAIRS.slice(0, 2).concat(GREY_HAIR)), lens: pick(LENSES),
