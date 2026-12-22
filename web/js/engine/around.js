@@ -71,14 +71,18 @@ function noise(x, y, s, k = 0) {
 // Of a table {name: share} the one at r, 0..1.
 const pick = (table, r) => { let last; for (const [k, share] of Object.entries(table)) { last = k; if ((r -= share) < 0) break; } return last; };
 
-// The squares a house stands on, [[i, j], ...]; a church with its tower.
+// The parts of a house on each square it stands on, with its eaves, and a church's
+// with its tower: {i, j, x, y, corners}, about the middle of the part and round it.
 function ground({ x, y, l, w, turn, kind }) {
-  const c = Math.cos(turn), s = Math.sin(turn), on = new Map(), L = l + (kind === 'church' ? 6 : 0);
-  for (let u = 0, n = Math.ceil(L / 9); u <= n; u++) for (let v = 0, m = Math.ceil(w / 9); v <= m; v++) {
-    const a = l / 2 - (u / n) * L, b = (v / m - 0.5) * w, i = Math.floor((x + a * c - b * s) / CELL), j = Math.floor((y + a * s + b * c) / CELL);
-    on.set(key(i, j), [i, j]);
+  const c = Math.cos(turn), s = Math.sin(turn), W = w / 2 + 0.5, on = [];
+  const west = -l / 2 - (kind === 'church' ? 7 : 0.5), east = l / 2 + 0.5;
+  const p = [[west, -W], [east, -W], [east, W], [west, W]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c, 0]);
+  const [[i0, i1], [j0, j1]] = [0, 1].map(k => [Math.min, Math.max].map(f => Math.floor(f(...p.map(q => q[k])) / CELL)));
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const q = clip(p.flat(), i, j), mean = k => q.reduce((sum, v, n) => sum + (n % 3 === k ? v : 0), 0) / (q.length / 3);
+    if (q) on.push({ i, j, x: mean(0), y: mean(1), corners: Array.from({ length: q.length / 3 }, (_, n) => [q[3 * n], q[3 * n + 1]]) });
   }
-  return [...on.values()];
+  return on;
 }
 
 // A flat polygon ([x, y, z, ...]) as far as it lies on square (i, j), or m past it.
@@ -100,8 +104,8 @@ export function clip(p, i, j, m = 0) {
 // kept a while. What a square has (square(i, j)): k, its class (LAND); z,
 // its corners' heights (SW, SE, NE, NW); flats, what lies on it, in the order
 // it is painted: [what, polygon, to], drawn to `to` m off, and of a bank its edge (edgeOf); stands: what stands on
-// it, {what, x, y, z, r (as wide it is each way, m), on (the squares, of a
-// house), road (above()), ...}.
+// it, {what, x, y, z, r (as wide it is each way, m), parts (of a house,
+// ground()), road (above()), ...}.
 // And it is what herds.js's animals live on.
 export class Land {
   #squares = [new Map(), new Map()];
@@ -273,12 +277,22 @@ export class Land {
     }
     this.#road(i, j, at, put, o);
     // What the map has here, and what grows.
-    if (l !== 'w') for (const h of this.houses(i, j)) o.stands.push({ what: 'house', ...h, r: hyp(h.l, h.w) / 2 + (h.kind === 'church' ? 7 : 0), z: at(h.x, h.y), on: ground(h) });
+    if (l !== 'w') for (const h of this.houses(i, j)) {
+      o.stands.push({ what: 'house', ...h, parts: ground(h), r: hyp(h.l, h.w) / 2 + (h.kind === 'church' ? 7 : 0), z: at(h.x, h.y) });
+    }
     for (const t of this.stood(i, j)) o.stands.push({ z: at(t.x, t.y), r: 1, ...t });
     this.#grow(o, l, at, x, y);
     if (this.pieces(x, y, CELL).length) o.stands = o.stands.filter(t => {
       if (t.what === 'vines') return true;
-      t.road = this.above(t.x, t.y, t.z);
+      // A house, and each part of it, where it comes nearest to our road.
+      for (const p of t.parts || []) {
+        for (const [u, v] of p.corners) {
+          const z = Math.min(t.z, this.ele(u, v)), road = this.above(u, v, z);
+          if (road && road.off < (p.road?.off ?? 99)) Object.assign(p, { road, foot: [u, v, z] });
+        }
+        if (p.road && p.road.off < (t.road?.off ?? 99)) Object.assign(t, { road: p.road, foot: p.foot });
+      }
+      if (!t.parts) t.road = this.above(t.x, t.y, t.z);
       return !(t.what === 'tree' && t.road?.up > 2 && t.road.off < BANK + 3); // none on the road's bank
     });
     return o;

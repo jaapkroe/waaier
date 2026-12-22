@@ -173,6 +173,21 @@ test('the road under the riders is always seen, on every route, in a few thousan
   }
 });
 
+// Where the road is covered so many m ahead of d, and with what: seen from
+// w's camera, of all that was painted.
+function covered(w, fills, d, aheads) {
+  const { x, y, z, ground, sy, cy, sp, cp, F, mx, my } = w.v, out = [];
+  const roads = ['road', 'cobble', 'cobble dark', 'white', 'line mid', 'line edge'].map(what => w.p.C(w.look.paint[what], '', w.p.wet));
+  for (const ahead of aheads) for (const side of [-1.2, 0.4, 1.8]) {
+    const p = w.land.place(d + ahead), dx = p.x + Math.cos(p.dir) * side - x, dy = p.y - Math.sin(p.dir) * side - y, dz = ground + (p.z - ground) * EX - z;
+    const f = dx * sy + dy * cy, k = F / (f * cp + dz * sp), u = mx + (dx * cy - dy * sy) * k, v = my - (dz * cp - f * sp) * k;
+    if (f < 3 || u < 0 || u > 640 || v < 0 || v > 400) continue;
+    const last = fills.findLast(([, q]) => q.length && inside(q, u, v));
+    if (!roads.includes(last?.[0])) out.push(`${Math.round(d)}+${ahead} ${side}: ${last?.[0]}`);
+  }
+  return out;
+}
+
 // Round hairpins too, where trees stand right below the road's edge, the road
 // comes back on the same square and the next leg lies over it: nothing of all
 // that is painted over the road ahead of me.
@@ -193,22 +208,15 @@ test('round a hairpin nothing covers the road ahead: no tree below its edge, no 
       for (let q = 14; q > 0; q -= 2) draw(d - q);
       fills.length = 0;
       draw(d);
-      const roads = ['road', 'cobble', 'cobble dark', 'white', 'line mid', 'line edge'].map(what => w.p.C(w.look.paint[what], '', w.p.wet)), { x, y, z, ground, sy, cy, sp, cp, F, mx, my } = w.v;
-      for (const ahead of [1, 3, 5]) for (const side of [-1.2, 0.4, 1.8]) {
-        const p = land.place(d + ahead), dx = p.x + Math.cos(p.dir) * side - x, dy = p.y - Math.sin(p.dir) * side - y, dz = ground + (p.z - ground) * EX - z, f = dx * sy + dy * cy, k = F / (f * cp + dz * sp);
-        const u = mx + (dx * cy - dy * sy) * k, v = my - (dz * cp - f * sp) * k;
-        if (f < 3 || u < 0 || u > 640 || v < 0 || v > 400) continue;
-        const last = fills.findLast(([, q]) => q.length && inside(q, u, v));
-        if (!roads.includes(last?.[0])) over.push(`${id} ${Math.round(d)}+${ahead} ${side}: ${last?.[0]}`);
-      }
+      over.push(...covered(w, fills, d, [1, 3, 5]).map(o => `${id} ${o}`));
     }
   }
   assert.deepEqual(over, []);
 });
 
-// A long building by the road is painted with the nearest square it stands
-// on: a rider before it is still in front of it, at its own depth.
-test('no building behind a rider is painted over them', async () => {
+// A long building stands on many squares: a rider before it is still in front
+// of it, and so is the road where it bends along it.
+test('no building is painted over a rider or a road before it', async () => {
   const { World } = await import('../web/js/view/world.js');
   for (const [id, d, ahead] of [['strade', 130, 6], ['nijmegen', 8390, 6], ['alpe', 13430, 6], ['huy', 410, 25], ['montroyal', 5100, 60]]) {
     const { fills, canvas } = painter(), route = unpack(ROADS.find(p => p.id === id)), w = Object.assign(new World(canvas), { patience: Infinity });
@@ -216,6 +224,8 @@ test('no building behind a rider is painted over them', async () => {
     const [{ x, y, k }] = canvas.riders, after = fills.slice(fills.findLastIndex(([c]) => c === '#123456') + 1).filter(([, q]) => inside(q, x, y - 1.2 * k));
     assert.deepEqual(after.map(([c]) => c), [], `${id} at ${d} m: over the rider ${ahead} m ahead`);
   }
+  const { fills, canvas } = painter(), route = unpack(ROADS.find(p => p.id === 'montroyal')), w = Object.assign(new World(canvas), { patience: Infinity });
+  for (const d of [5042, 5046, 5050]) { fills.length = 0; w.cam = null; w.draw({ route, d, dt: 0.03, eye: 0.75, riders: [] }); assert.deepEqual(covered(w, fills, d, [10, 15]), []); }
 });
 
 // A house goes out of the picture past its side, never at once while a wall
@@ -224,10 +234,11 @@ test('a house one rides by stays until it is out of the picture', async () => {
   const { World } = await import('../web/js/view/world.js');
   for (const [id, d0] of [['nijmegen', 3340], ['mosel', 3030], ['montroyal', 5040]]) {
     const { canvas } = painter(), route = unpack(ROADS.find(p => p.id === id)), w = Object.assign(new World(canvas), { patience: Infinity });
+    const houses = () => w.levels.flatMap(l => [...l.low, ...l.stands]).filter(o => o.what === 'house').map(o => o.whole || o);
     let was = [], n = 0;
     for (let d = d0; d < d0 + 80; d += 1) {
       w.draw({ route, d, dt: 0.1, eye: 0.75, riders: [] });
-      const { x, y, sy, cy, F, mx } = w.v, now = new Set(w.levels.flatMap(l => [...(l.low || []), ...l.stands]).filter(o => o.what === 'house').map(o => `${o.x} ${o.y}`));
+      const { x, y, sy, cy, F, mx } = w.v, all = houses(), now = new Set(all.map(o => `${o.x} ${o.y}`));
       for (const h of was) {
         if (now.has(`${h.x} ${h.y}`)) continue;
         n++;
@@ -237,7 +248,7 @@ test('a house one rides by stays until it is out of the picture', async () => {
           assert.ok(f < 1.5 || f > 120 || Math.abs(side) > (mx / F) * f, `${id} at ${d} m: a house of ${h.l} by ${h.w} m gone, a corner ${f.toFixed(0)} m ahead, ${side.toFixed(0)} m aside`);
         }
       }
-      was = w.levels.flatMap(l => [...(l.low || []), ...l.stands]).filter(o => o.what === 'house');
+      was = all;
     }
     assert.ok(n > 0, id);
   }

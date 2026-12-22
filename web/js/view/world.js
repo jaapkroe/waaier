@@ -5,7 +5,7 @@
 // Its line, camera and lens are the 3D world's (engine/scenery.js). In the
 // season, the light and the weather of the ride (sky). Also draws only the
 // riders, over street photos.
-import { CELL, ROUND, beside, beyond, open } from '../engine/around.js';
+import { CELL, ROUND, beside, beyond, clip, open } from '../engine/around.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { FIELD, GONE, bird as flight, drives, flocks, startles, train } from '../engine/herds.js';
 import { passes, pattern } from '../engine/lines.js';
@@ -22,6 +22,7 @@ const R = Math.ceil(SIGHT / CELL);
 const TO = { tree: 270, house: SIGHT, animal: 230, tractor: 230, coach: SIGHT, vines: 170, post: 110, sign: 170, bird: 150 };
 
 const FADE = 30; // m: over so much of that it comes in
+const LONG = 13; // m: half as long as a house that is painted a square at a time
 
 const clock = () => globalThis.performance?.now() || 0;
 const frac = v => v - Math.floor(v);
@@ -134,7 +135,7 @@ export class World {
     // What snow lies on; given: its colour is there as pen.leaf gave it, but for the snow.
     pen.top = (hex, given = false, dark = 1) => (given ? (pen.snow > 0.3 ? C('#eef2f5', '', 1, 0, pen.far) : hex) : C(hex, '', dark, pen.snow, pen.far));
     pen.bare = kind => season === 'winter' && !pen.green(kind);
-    pen.poly = (p, colour) => this.#poly(p, colour);
+    pen.poly = this.poly = (p, colour) => this.#poly(p, colour);
     this.snowAt = z => Math.min(1, Math.max(0, (z - L.snow) / 250));
   }
 
@@ -386,20 +387,25 @@ export class World {
     for (const l of levels) { l.squares.length = 0; l.low.length = 0; l.over.length = 0; l.stands.length = 0; }
     // As near as what stands there comes: after the nearest square it is on.
     const off = (a, b, i) => Math.max(0, Math.floor(a / CELL) - i, i - Math.floor(b / CELL)), near = (x, y, r) => off(x - r, x + r, I) + off(y - r, y + r, J);
-    const blocks = [], stand = (o, most = Infinity) => {
+    // Whether [x, y, z] is behind our road's edge from here: that comes before that road is painted.
+    const below = (edge, foot) => {
+      if (!edge) return false;
+      const [x, y, z] = foot;
+      const a = beyond(edge, ex, ey), t = a / (a - beyond(edge, x, y));
+      return a < 0 && ez + (z - ez) * t < beside(edge, ex + (x - ex) * t, ey + (y - ey) * t);
+    };
+    const stand = o => {
       const dx = o.x - ex, dy = o.y - ey, f = o.f = dx * sy + dy * cy, side = Math.abs(dx * cy - dy * sy), r = o.r || 1;
       if (f + r < NEAR || f > Math.min(sight, TO[o.what] || SIGHT) || side - wide * f > (r + 3) * slant || (o.s < 1 && f > 45)) return;
-      // A square's paint goes on up to 0.9 m past it. What has its foot behind
-      // our road's edge from here comes before that road is painted.
-      let low = false;
-      if (o.road) {
-        const a = beyond(o.road, ex, ey), t = a / (a - beyond(o.road, o.x, o.y));
-        low = a < 0 && ez + (o.z - ez) * t < beside(o.road, ex + dx * t, ey + dy * t);
+      const put = (n, o, low) => levels[Math.min(levels.length - 1, n)][low ? 'low' : 'stands'].push(o), to = p => Math.abs(p.i - I) + Math.abs(p.j - J);
+      // A house near by, or a long one, comes with each square it stands on, what of it is there.
+      if (o.parts?.length > 1 && (r > LONG || f < 60)) {
+        for (const part of o.parts) put(to(part), { what: 'house', whole: o, part, f: (part.x - ex) * sy + (part.y - ey) * cy }, below(part.road, part.foot));
+        return;
       }
-      const at = o.on ? o.on.reduce((m, [i, j]) => Math.min(m, Math.abs(i - I) + Math.abs(j - J)), Infinity) : near(o.x, o.y, low ? 0 : Math.max(1, r));
-      const n = Math.min(levels.length - 1, at, most);
-      if (o.on?.length > 1) blocks.push([o, n]);
-      levels[n][low ? 'low' : 'stands'].push(o);
+      // A square's paint goes on up to 0.9 m past it.
+      const low = below(o.road, o.foot || [o.x, o.y, o.z]);
+      put(o.parts ? Math.min(...o.parts.map(to)) : near(o.x, o.y, low ? 0 : Math.max(1, r)), o, low);
     };
     // From near to far, so that where there is much to make at once (the first
     // frame, a jump) the near land is there first. A picture that stands still has it all.
@@ -414,7 +420,7 @@ export class World {
         if (f > sight || past > 60 || f < -60) continue;
         const o = land.square(i, j, busy);
         if (!o) continue;
-        if (out) { for (const t of o.stands) if (t.r > 13) stand(t); continue; }
+        if (out) { for (const t of o.stands) if (t.r > LONG) stand(t); continue; }
         o.f = f;
         levels[n].squares.push(o);
         for (const t of o.stands) stand(t);
@@ -432,13 +438,7 @@ export class World {
       if (Math.hypot(points[0][0] - ex, points[0][1] - ey) > 1500) continue;
       train(points, this.life, hash(k)).forEach(([x, y, dir], q, all) => stand({ what: 'coach', x, y, dir, z: land.ele(x, y) + 0.2, r: 8, front: !q || q === all.length - 1 }));
     }
-    for (const o of riders) {
-      // A long building comes with the nearest square it is on, which can be
-      // nearer than a rider before it: the rider after it, then.
-      const behind = blocks.filter(([h]) => cuts(h, ex, ey, o.x, o.y, 8) && !cuts(h, ex, ey, o.x, o.y, 1));
-      stand(o, Math.min(...behind.map(([, n]) => n)));
-      o.f = Math.min(o.f, ...behind.map(([h]) => h.f - 0.01));
-    }
+    for (const o of riders) stand(o);
     this.#across(s, near);
     // From far to near.
     for (let n = levels.length - 1; n >= 0; n--) {
@@ -479,7 +479,9 @@ export class World {
   }
 
   // One of what stands on the land; where one first sees it, it comes in bit by bit.
-  #stand(o, sight) {
+  #stand(part, sight) {
+    const o = part.whole || part;
+    this.pen.poly = part.whole ? (p, colour) => { p = onSquare(p, part.part.i, part.part.j); return p ? this.#poly(p, colour) : false; } : this.poly;
     const { ctx } = this, there = Math.min(1, (Math.min(sight, TO[o.what] || SIGHT) - o.f) / FADE);
     if (there < 1) ctx.globalAlpha = Math.max(0.02, there);
     this.#paint(o);
@@ -554,16 +556,15 @@ export class World {
     }
   }
 }
-// Whether the way from (x, y) to (u, v), or k times as far, goes through a house.
-function cuts({ x: hx, y: hy, l, w, turn }, x, y, u, v, k) {
-  const c = Math.cos(turn), s = Math.sin(turn);
-  let from = 0, to = k;
-  for (const [ax, ay, half] of [[c, s, l / 2], [-s, c, w / 2]]) {
-    const a = (x - hx) * ax + (y - hy) * ay, d = (u - x) * ax + (v - y) * ay || 1e-9, p = (-half - a) / d, q = (half - a) / d;
-    from = Math.max(from, Math.min(p, q));
-    to = Math.min(to, Math.max(p, q));
+// A flat shape as far as it lies on square (i, j), a little past its sides; null: not at all.
+function onSquare(p, i, j) {
+  const m = 0.2, x0 = i * CELL - m, x1 = x0 + CELL + 2 * m, y0 = j * CELL - m, y1 = y0 + CELL + 2 * m;
+  let west = 1, east = 1, south = 1, north = 1, all = 1;
+  for (let q = 0; q < p.length; q += 3) {
+    const a = p[q] < x0, b = p[q] > x1, c = p[q + 1] < y0, d = p[q + 1] > y1;
+    west &= a; east &= b; south &= c; north &= d; all &= !(a || b || c || d);
   }
-  return from < to;
+  return all ? p : west || east || south || north ? null : clip(p, i, j, m);
 }
 
 // For #poly, over and over: a shape's points from the camera, right, up and ahead, and on the screen.

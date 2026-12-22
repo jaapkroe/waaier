@@ -6,7 +6,7 @@
 // pen, what they are drawn with, in the light and the haze where each stands:
 //   ctx; C(hex), a colour; leaf(hex, kind), of leaves, by the season; top(hex), of
 //   what snow lies on; poly(p, colour), a flat shape of points [x, y, z, ...]
-//   on the land; look, the region's colours (flat.js); bare(kind), whether
+//   on the land, false where it draws none of it; look, the region's colours (flat.js); bare(kind), whether
 //   it stands bare in this season; season, summer where the place has
 //   none; eye, where the camera is.
 
@@ -228,8 +228,7 @@ function box(pen, x, y, l, w, turn, z0, z1, colour, top, seen) {
   for (let n = 0; n < 4; n++) {
     if (!faces[n]) continue;
     const a = at[n], b = at[(n + 1) & 3];
-    poly([a[0], a[1], foot(n), b[0], b[1], foot((n + 1) & 3), b[0], b[1], z1, a[0], a[1], z1], colour(n));
-    seen?.(n, a, b);
+    if (poly([a[0], a[1], foot(n), b[0], b[1], foot((n + 1) & 3), b[0], b[1], z1, a[0], a[1], z1], colour(n)) !== false) seen?.(n, a, b);
   }
   if (top && eye.z > z1) poly(at.flatMap(p => [p[0], p[1], z1]), top);
   return { at, faces };
