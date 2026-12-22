@@ -114,7 +114,22 @@ world skips it and says so.
   of a change that shows. AI tools are fine: say when a large part came from
   one, and read and test it as if you wrote it yourself.
 
-Waaier is under the [AGPL-3.0](LICENSE); what you contribute is too.
+## Licence and your contribution
+
+Waaier is free for noncommercial use, and only the owner may sell it
+([LICENSE](LICENSE)). So that a contribution can be part of both, you agree
+to this by opening a pull request:
+
+1. You keep the copyright of what you made.
+2. You give the owner of Waaier a worldwide, perpetual, irrevocable, free,
+   non-exclusive licence on it, which may be transferred and sublicensed, for
+   any use, commercial too, and under any terms.
+3. The same goes for your patents, as far as your contribution needs them.
+4. You do not use your moral rights against changes to it, as far as the law
+   allows that.
+5. You made it yourself, or say whose it is, and you may give it: your
+   employer too, where that matters.
+6. Nothing is owed for it. Thank you!
 
 ## Out of scope
 

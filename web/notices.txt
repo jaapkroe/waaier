@@ -1,0 +1,41 @@
+Waaier
+Copyright jaapkroe (https://github.com/jaapkroe/waaier)
+Free to use, change and share for any noncommercial purpose, under the
+PolyForm Noncommercial License 1.0.0: https://polyformproject.org/licenses/noncommercial/1.0.0
+
+These parts are of others, each under its own licence, which Waaier's does not limit.
+
+THE MAP DATA
+The routes (routes.json, roads/, routes/*.gpx) and the 3D worlds made from them (worlds/) are derived from
+OpenStreetMap, © OpenStreetMap contributors, and from Overture Maps. They are available under the
+Open Database License 1.0: https://opendatacommons.org/licenses/odbl/1-0/ . You may use, change and share
+them, also commercially, if you name the source and share a changed database under the same licence.
+The ground's cover is from ESA WorldCover 2021, © ESA WorldCover project, CC BY 4.0:
+https://creativecommons.org/licenses/by/4.0/
+Heights: Terrarium tiles by Mapzen, from open data of others: https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+The map after a ride and in the corner: CyclOSM (https://www.cyclosm.org), © OpenStreetMap contributors.
+
+THE LETTERS
+Overpass, SIL Open Font License 1.1: fonts/OFL.txt
+
+THE ROADS AS ONE SURFACE
+Clipper2 (vendor/clipper2.js), Boost Software License 1.0; earcut (vendor/earcut.js), ISC License.
+Their licences are at the top of those files.
+
+THE SERVER
+Go, BSD 3-Clause License: https://go.dev/LICENSE
+coder/websocket (https://github.com/coder/websocket):
+
+Copyright (c) 2025 Coder
+
+Permission to use, copy, modify, and distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.

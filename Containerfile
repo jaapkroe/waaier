@@ -19,6 +19,7 @@ RUN mkdir -p /out/cache && chown 65532:65532 /out/cache
 FROM docker.io/library/node:22-alpine AS node
 
 FROM scratch
+LABEL org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0" org.opencontainers.image.source="https://github.com/jaapkroe/waaier"
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=node /lib/ld-musl-*.so.1 /lib/libc.musl-*.so.1 /lib/
 COPY --from=node /usr/lib/libstdc++.so.6* /usr/lib/libgcc_s.so.1 /usr/lib/

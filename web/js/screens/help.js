@@ -31,8 +31,10 @@ export function helpSheet(app, topic) {
   sheet(T('Hulp', 'Help'), () => [
     TOPICS(app).map(([key, name, sub, open]) => h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', 'data-topic': key, onclick: open },
       h('span', { class: 'grow' }, h('b', {}, name), h('small', {}, sub))))),
-    h('p', { class: 'hint' }, `Waaier ${app.config.version || ''}. `, T('Vrije software (AGPL): de broncode staat op ', 'Free software (AGPL): the source is on '),
-      link('https://github.com/jaapkroe/waaier', 'GitHub'), '.'),
+    h('p', { class: 'hint' }, `Waaier ${app.config.version || ''}. `,
+      T('Gratis voor iedereen die er geen geld mee verdient. De broncode staat op ', 'Free for everyone who makes no money with it. The source is on '),
+      link('https://github.com/jaapkroe/waaier', 'GitHub'), T('. Wat van anderen is, staat bij de ', '. What others made is listed with the '),
+      link('/notices.txt', T('licenties', 'licences')), '.'),
   ]);
 }
 

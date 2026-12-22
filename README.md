@@ -326,4 +326,12 @@ The call comes from [jannie](https://github.com/jaapkroe/jannie). Routes:
 Overture Maps; the NK 2026 lap as the Omloop der Zevenheuvelen published it.
 The map after a ride and in the corner: [CyclOSM](https://www.cyclosm.org), © OpenStreetMap
 contributors. Typeface: Overpass (OFL).
-Waaier is free software under the [AGPL-3.0](LICENSE).
+
+## Licence
+
+Waaier is free to use, change, share and host for anyone who does not make
+money with it: the [PolyForm Noncommercial License](LICENSE). A gym, a shop
+or a company that wants to use it, or anyone who wants to sell it, asks the
+owner first. The map data and the parts of others have
+[their own licences](web/notices.txt). Versions up to 22 December 2026 were
+published under the AGPL-3.0 and stay so.
