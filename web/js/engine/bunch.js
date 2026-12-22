@@ -23,10 +23,11 @@ export const LEAD = 0.8;  // m: who was behind is in front once this far ahead
 export const MINE = 0.75; // m: my own line, out toward the verge
 const SEP = 0.8;          // m between two beside each other, where there is room
 const BACK = 0.35;        // m/s: back to one's own line
-const LINES = [-0.75, 0.3]; // m: from where to where the others' own lines lie: beside mine, so nobody hides right in front of me
+const LINES = [-0.95, 0.1]; // m: from where to where the others' own lines lie: beside mine, so nobody hides right in front of me, nor rides into the camera
 const DRIFT = 0.1;        // m: nobody rides dead straight: this far either way of it, over some 20 s
 const STEER = 0.25;       // of one's speed, at most, aside: a bike that stands does not slide
 const SOON = 2.5;         // s before the wheel ahead: time enough to move out for it
+const NARROW = [5, 3.5, 2, 1, 0]; // s ahead: who rides wide moves in before the road narrows
 const CLEAR = 0.8;        // m past one, before coming back in
 const TAIL = 0.25;        // m behind a wheel, drawn there for want of room
 const SLIP = 1.2;         // m/s: back to where the ride has one, ...
@@ -81,10 +82,10 @@ export class Bunch {
       return Object.assign(s, { id: r.id, d: r.d, v: r.v, me: !!r.me });
     });
     this.order = list.map(s => s.id);
-    // The road each has, the least of the next SOON s: out of its way in time.
+    // The road each has, the least of the next few seconds: out of its way in time.
     for (const s of list) {
       let lo = -Infinity, hi = Infinity, mid = 0;
-      for (const k of [SOON, SOON / 2, 0]) {
+      for (const k of NARROW) {
         const r = room(s.d + s.v * k), [l, h] = this.keep > 0 ? [r.lo, r.hi] : [-r.hi, -r.lo];
         lo = Math.max(lo, l); hi = Math.min(hi, h); mid = this.keep * (r.mid || 0);
       }

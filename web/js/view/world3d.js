@@ -459,7 +459,8 @@ export class World3D {
       const q = view.project(x, y, p.z + 0.04);
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
       this.pedal.set(r.id, turned);
-      if (!q || q[2] > 300 || (!r.me && hidden(ground, cam, x, y, p.z + 1))) continue;
+      // Nor one the camera would ride through: the picture would be from inside it.
+      if (!q || q[2] > 300 || (!r.me && (Math.hypot(x - cam.x, y - cam.y) < 1.4 || hidden(ground, cam, x, y, p.z + 1)))) continue;
       // On the road as it is drawn: over the ground (the mesh's uLift), its slope between the wheels.
       const at = [x, y, p.z * EX + 0.1 * (1 + q[2] * 0.004)], up = Math.atan((by(0.6).z - by(-0.4).z) * EX);
       // Its wheels where it goes: aside too; and leaning into the bend.

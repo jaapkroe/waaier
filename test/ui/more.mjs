@@ -764,20 +764,23 @@ try {
 
   // Of many others, the gaps to who rides just ahead and behind; to all
   // of them on a tap, and back.
-  const many = await rider(b, 'Vier', { ftp: 250 }, { set: { world3d: false } });
+  const many = await rider(b, 'Negen', { ftp: 250 }, { set: { world3d: false } });
   all.push(many);
   await demo(many.page);
-  await many.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'zevenheuvelen', even: true, together: false, bots: 4 }, road: null, v: 2 })));
+  await many.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'zevenheuvelen', even: true, together: false, bots: 9 }, road: null, v: 2 })));
   await many.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await many.page.getByRole('button', { name: 'Start', exact: true }).click();
-  const everyone = many.page.getByRole('button', { name: 'Alle 4' });
+  const everyone = many.page.getByRole('button', { name: 'Alle 9' });
   await everyone.waitFor({ timeout: 15000 });
   assert.ok((await many.page.locator('.race .gap').count()) <= 2, 'the nearest each way');
   await everyone.click();
-  await until('all four', async () => (await many.page.locator('.race .gap').count()) === 4);
+  await until('all nine', async () => (await many.page.locator('.race .gap').count()) === 9);
   await many.page.getByRole('button', { name: 'Minder', exact: true }).click();
   await until('the nearest again', async () => (await many.page.locator('.race .gap').count()) <= 2);
-  console.log('ok  of many, the gaps to who rides just ahead and behind, and to everyone on a tap');
+  // Each on its own place across the road, as the picture is given it (engine/bunch.js).
+  const sides = await peek(many.page, '(app) => { const s = app.session; return [s.you, ...s.others.map(o => o.id)].map(id => s.bunch.of(id, 0).side); }');
+  assert.ok(sides.length === 10 && new Set(sides.map(x => x.toFixed(2))).size > 5 && sides.every(x => Math.abs(x) < 2.5), `ten riders across the road: ${sides.map(x => x.toFixed(2))}`);
+  console.log('ok  of nine others, the gaps to who rides just ahead and behind, and to everyone on a tap; each has a place of its own across the road');
 
   // Kept together with company: who stops pedalling is let go, by the
   // company too, which hears my watts as a group would, not their slow fall.
