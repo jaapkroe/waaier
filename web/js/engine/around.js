@@ -405,6 +405,7 @@ class Mapped extends Land {
     super(route);
     Object.assign(this, { region: region(a.style), rules: country(a.land), style: a.style, by: a.by, owns: a.own, country: a.land, treeline: treeline(route), x: a.x, y: a.y,
       w: a.w });
+    this.place.keep = this.rules.left ? -1 : 1; // which way round one turns at the end
     this.K = new Uint8Array(a.w * a.cls.length);
     a.cls.forEach((s, q) => { [...letters(s)].forEach((c, i) => { this.K[q * a.w + i] = CODES.indexOf(c) + 1; }); });
     // The heights, only at the corners of squares there are.

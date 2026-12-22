@@ -12,7 +12,7 @@
 // all while nothing moves. The season (engine/sky.js) is in the build's
 // colours; the time of day and the weather are light.js's, a few numbers the
 // shaders (shaders/) have, and may change while one rides (setSky).
-import { leaning } from '../engine/bunch.js';
+import { bending, leaning } from '../engine/bunch.js';
 import { BACK, EX, Ground, KINDS, LEVELS, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   acrossAt, pathAt, placer, room, startLevel, within } from '../engine/scenery.js';
 import { store } from '../store.js';
@@ -495,8 +495,8 @@ export class World3D {
       // On the road as it is drawn: over the ground (the mesh's uLift), its slope between the wheels.
       const at = [x, y, p.z * EX + 0.1 * (1 + q[2] * 0.004)], up = Math.atan((by(0.6).z - by(-0.4).z) * EX);
       // Its wheels where it goes: aside too; and leaning into the bend.
-      const dir = p.dir + Math.atan2(r.vy || 0, Math.max(2, r.v || 0)), bend = by(4).dir - by(-4).dir;
-      const roll = leaning(r.v || 0, Math.atan2(Math.sin(bend), Math.cos(bend)) / 8, r.ay);
+      const dir = p.dir + Math.atan2(r.vy || 0, Math.max(2, r.v || 0));
+      const roll = leaning(r.v || 0, bending(m => by(m).dir), r.ay);
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
       const look = this.#look(r);
       out.push({ r, q, at, turned, ahead, look, fine: this.detail > 0 && !this.plain && q[3] > FINE, bones: standing(pose(turned, r.d, r, look), dir, up, roll) });

@@ -2,7 +2,7 @@
 // another, nobody jumps aside, and who is beside whom does not change about.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALONG, AY, Bunch, MINE, MIN, VY, leaning } from '../web/js/engine/bunch.js';
+import { ALONG, AY, Bunch, MINE, MIN, VY, bending, leaning } from '../web/js/engine/bunch.js';
 import { Company, RIDERS, companyEffort, likeYou } from '../web/js/engine/company.js';
 import { BIKE_LEN } from '../web/js/engine/physics.js';
 import { Ride } from '../web/js/engine/ride.js';
@@ -139,4 +139,11 @@ test('a rider leans into a bend, the more the faster, and no further than it dar
   assert.ok(leaning(5, 1 / 50) < leaning(10, 1 / 50));
   assert.ok(leaning(20, 1 / 8) <= 0.5);
   assert.ok(leaning(8, 0, AY) > 0.05 && leaning(8, 0, AY) < 0.1, 'a little as it moves aside');
+  // How sharp the road bends: 50 m to the right; and turning left right round at
+  // its end, in a half circle of 1 or 2.4 m (placer's ride), to the left all the way.
+  near(bending(m => 1 + m / 50), 1 / 50, 1e-9);
+  for (const r of [1, 2.4]) for (let at = 0.2; at < Math.PI * r; at += 0.2) {
+    const b = bending(m => 3 - Math.min(Math.PI, Math.max(0, (at + m) / r)));
+    assert.ok(b < -0.03, `${r} m, ${at.toFixed(1)} m round: ${b.toFixed(2)}`);
+  }
 });

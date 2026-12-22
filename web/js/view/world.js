@@ -6,7 +6,7 @@
 // season, the light and the weather of the ride (sky). Also draws only the
 // riders, over street photos.
 import { CELL, ROUND, open } from '../engine/around.js';
-import { leaning } from '../engine/bunch.js';
+import { bending, leaning } from '../engine/bunch.js';
 import { FIELD, GONE, bird as flight, drives, flocks, startles, train } from '../engine/herds.js';
 import { passes, pattern } from '../engine/lines.js';
 import { place } from '../engine/route.js';
@@ -162,11 +162,13 @@ export class World {
     if (!this.still) this.life += dt;
     const riders = [];
     for (const r of s.riders) {
-      const p = this.land.place(r.d), x = p.x + Math.cos(p.dir) * (r.side || 0), y = p.y - Math.sin(p.dir) * (r.side || 0), q = view.project(x, y, p.z);
+      // Where it rides, also round the turn at the end of a road; the open road has no end.
+      const { place } = this.land, by = more => (place.ride ? place.ride(Math.max(0, r.d + more), r.side || 0) : { ...place(r.d), x: place(r.d).x + (r.side || 0) });
+      const p = by(0), { x, y } = p, q = view.project(x, y, p.z);
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * dt;
       this.pedal.set(r.id, turned);
-      // Leaning into the bend, and as it moves aside.
-      const bend = this.land.place(r.d + 4).dir - this.land.place(Math.max(0, r.d - 4)).dir, lean = leaning(r.v || 0, Math.atan2(Math.sin(bend), Math.cos(bend)) / 8, r.ay);
+      // Leaning into the bend, and as it moves aside; who comes toward me the other way.
+      const lean = leaning(r.v || 0, bending(m => by(m).dir), r.ay) * Math.cos(p.dir - cam.yaw);
       if (q && q[2] < 125) riders.push({ what: 'rider', rider: r, x, y, z: p.z, r: 0.45, q, turned, lean });
     }
     if (s.bare) {
