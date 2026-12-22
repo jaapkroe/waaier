@@ -47,7 +47,7 @@ export function skyText(sky, lat) {
 // The sky in small: its colours from the top to the horizon, and the land.
 export function swatch(sky, lat) {
   const p = palette(skyOf(sky, lat));
-  return h('i', { class: 'swatch', 'aria-hidden': 'true', style: { '--paint': `linear-gradient(${p.top}, ${p.low} 62%, ${p.C('#aed28c')} 62%)` } });
+  return h('i', { class: 'swatch', 'aria-hidden': 'true', style: { '--paint': `linear-gradient(${p.top}, ${p.low} 62%, ${p.C('#aed28c', 'land')} 62%)` } });
 }
 
 // The row under the route: the sky, and my picture. A tap opens skySheet.
