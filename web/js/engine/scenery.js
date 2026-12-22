@@ -2157,10 +2157,10 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     shared: Math.round(road.reduce((t, p, n) => t + (deck[n] && (edgeOf(n, -1) > p.q.w / 2 + 1 || edgeOf(n, 1) > p.q.w / 2 + 1) ? ROAD_STEP : 0), 0)),
   };
   // The cables of a suspension bridge, in colour c, each side 0.6 m beyond
-  // the deck's edge, evened out over 25 m either way (not round a tower's
-  // legs), a tube 0.8 m across from one point to the next, 5 m on, from a
-  // block of concrete at each end; the hangers every 15 m, from the
-  // parapet's top up to the cable, where that is 2 m or more.
+  // the deck's edge, evened out over 25 m either way, less near its ends (not
+  // round a tower's legs), a tube 0.8 m across from one point to the next,
+  // 5 m on, from a block of concrete at each end; the hangers every 15 m,
+  // from the parapet's top up to the cable, where that is 2 m or more.
   function hang(c, runs) {
     const step = Math.round(5 / ROAD_STEP), every = Math.round(15 / ROAD_STEP), even = Math.round(25 / ROAD_STEP), r = 0.4;
     const a = runs[0][0], b = runs.at(-1)[2];
@@ -2168,7 +2168,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       const raw = [];
       for (let n = a; n <= b; n++) { const p = road[n], o = e * (edgeOf(n, e) + 0.6); raw.push([p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o]); }
       return raw.map((_, i) => {
-        const w = raw.slice(Math.max(0, i - even), i + even + 1);
+        const k = Math.min(even, i, raw.length - 1 - i), w = raw.slice(i - k, i + k + 1);
         return [w.reduce((t, q) => t + q[0], 0) / w.length, w.reduce((t, q) => t + q[1], 0) / w.length];
       });
     });
