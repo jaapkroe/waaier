@@ -64,8 +64,8 @@ let start = null;
 export function detail3d() {
   const d = store.get('detail3d');
   if ([0, 1, 2].includes(d)) return d;
-  const { hardwareConcurrency: cores, deviceMemory: memory } = navigator;
-  return (start ??= startLevel({ touch: matchMedia('(pointer: coarse)').matches, cores, memory, gpu: gpuName() }));
+  const { hardwareConcurrency: cores, deviceMemory: memory } = navigator, touch = matchMedia('(pointer: coarse)').matches;
+  return (start ??= startLevel({ touch, cores, memory, gpu: touch ? '' : gpuName() }));
 }
 // What the browser calls its GPU; '' where it does not say.
 function gpuName() {
