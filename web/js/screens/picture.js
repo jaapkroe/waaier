@@ -5,9 +5,9 @@
 // host's, for the whole group (the plan's `sky`).
 import { SEASONS, TIMES, WEATHERS, keep, skyOf } from '../engine/sky.js';
 import { me, saveMe, store } from '../store.js';
-import { T, btn, choice, h, note, sheet } from '../ui.js';
+import { T, btn, choice, h, note, sheet, toggle } from '../ui.js';
 import { palette } from '../view/world.js';
-import { detail3d } from '../view/world3d.js';
+import { detail3d, textures3d } from '../view/world3d.js';
 
 export const VIEWS = ['2d', '3d', 'street'];
 
@@ -92,9 +92,10 @@ export function skySheet(app, { plan, lat, can, solo, set, redraw, world = true,
 const photos = () => T('Foto’s van de weg waar je rijdt, steeds de volgende; waar er geen is, de 3D-wereld.',
   'Photos of the road where you ride, each next one as you go; where there is none, the 3D world.');
 
-// The picture: 2D, 3D or street view; with 3D its detail, with street view
-// where the photos come from and what goes where. world: the route has a
-// 3D world (else 3D is the drawn road too); street: photos may be shown on it.
+// The picture: 2D, 3D or street view; with 3D its detail and its textures,
+// with street view where the photos come from and what goes where. world:
+// the route has a 3D world (else 3D is the drawn road too); street: photos
+// may be shown on it.
 export function viewField(app, draw, { world = true, street = true } = {}) {
   const v = picture();
   const all = sources(app.config);
@@ -117,6 +118,10 @@ export function viewField(app, draw, { world = true, street = true } = {}) {
       choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'),
         [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(),
         x => { store.set('detail3d', x); draw(); app.refresh(); })),
+    v !== '2d' && toggle(T('Texturen', 'Textures'),
+      T('Gras, asfalt, baksteen, stof: beelden op de grond, de wegen, de huizen, de borden en de renners; uit: effen kleuren',
+        'Grass, asphalt, brick, cloth: pictures on the ground, the roads, the houses, the signs and the riders; off: plain colours'),
+      textures3d(), x => { store.set('textures3d', x); draw(); app.refresh(); }),
     v === 'street' && all.length > 0 && streetField(app, draw),
   ];
 }

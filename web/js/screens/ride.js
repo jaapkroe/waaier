@@ -22,7 +22,7 @@ import { Loading, bakeBar } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
 import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
-import { World3D, detail3d, worldOf } from '../view/world3d.js';
+import { World3D, detail3d, textures3d, worldOf } from '../view/world3d.js';
 import { bars, ridden } from './graphs.js';
 import { cornerMap } from './map.js';
 import { mapillary, picture, setPicture, source } from './picture.js';
@@ -177,8 +177,8 @@ export function rideScreen(app) {
   const view = el.querySelector('.view');
   function pickWorld() {
     const id = picture() !== '2d' && !broken && s.route ? worldOf(s.plan?.route, s.route) : null;
-    // Another level of detail: built anew.
-    if (world3d && world3d.detail !== detail3d()) { world3d.close(); world3d = null; }
+    // Another level of detail, or the textures on or off: built anew.
+    if (world3d && (world3d.detail !== detail3d() || world3d.textures !== textures3d())) { world3d.close(); world3d = null; }
     if (id && !world3d) world3d = new World3D(world, id, s.route, sky, across);
     if (world3d?.failed) {
       note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',

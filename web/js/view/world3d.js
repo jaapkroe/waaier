@@ -43,6 +43,8 @@ export const SCALES = [0.5, 0.75, 1, 1.5, 2, 3];
 const SHARP = 2; // unless chosen: the screen's own, up to this many
 // How much is drawn (engine/things.js's DETAIL): 0 low, 1 normal, 2 high.
 export const detail3d = () => { const d = store.get('detail3d'); return d === 0 || d === 2 ? d : 1; };
+// Whether the pictures of what the world is made of (generate/textures.py's) are drawn: unless turned off.
+export const textures3d = () => store.get('textures3d') !== false;
 // m: groves nearer than FULL have their trees in full; none beyond FAR, they shrink away before.
 const TREES_AT = [{ full: 150, far: 900 }, { full: 200, far: 1000 }, { full: 330, far: 1300 }];
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
@@ -549,6 +551,7 @@ export class World3D {
     this.at = -1;
     this.shared = []; // the buffers all pieces draw with: the trees' models, the sky
     this.detail = detail3d();
+    this.textures = textures3d();
     // How far the build is: its stage, and how far of all as it began (at)
     // and once it is done (to), 0..1; since when (t).
     this.progress = { stage: 'fetch', at: 0, to: 0.22, t: performance.now() };
@@ -722,7 +725,7 @@ export class World3D {
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     // The pictures made beforehand, as they come (make views waits for them).
-    this.pictures = Promise.all([this.#sky(), this.#photos(), this.#sheets(), this.#kit(), this.#fronts(), this.#surfaces()]);
+    this.pictures = Promise.all([this.#sky(), this.#sheets(), ...(this.textures ? [this.#photos(), this.#kit(), this.#fronts(), this.#surfaces()] : [])]);
     // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy); of each plant its cards.
     const bare = new Set(m.bare);
     this.models = {};

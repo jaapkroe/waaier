@@ -125,6 +125,13 @@ test('a zip of FIT files, stored: each file whole, with its CRC, and a directory
   assert.equal(v.getUint32(at + 42, true), 0, 'the first file at the start');
 });
 
+// The textures of the 3D world turned off come along, as off or on alone.
+test('the textures off come along, and nothing else for them', () => {
+  assert.ok(B.KEPT.includes('textures3d'));
+  assert.deepEqual(B.read({ waaier: 'backup', v: 1, settings: { textures3d: false }, rides: [] }).settings, { textures3d: false });
+  assert.deepEqual(B.read({ waaier: 'backup', v: 1, settings: { textures3d: 'off' }, rides: [] }).settings, {});
+});
+
 test('the gears, the wide view, zen and the map in the corner come along, each of its kind; the look of an older backup, of when there were three, stays out', () => {
   for (const k of ['gears', 'wide', 'zen', 'corner']) assert.ok(B.KEPT.includes(k), k);
   assert.ok(!B.KEPT.includes('theme'));

@@ -426,7 +426,9 @@ mean colour, which the far ground has too. In the rain a road shows the
 sky's picture, blurred, the more the flatter one looks along it, as much as
 its material shines. Until the pictures have come, the ground is its colour
 alone; so it is where they were not made (they are not in git: `make
-textures`), and when frames are slow (`plain`).
+textures`), when frames are slow (`plain`), and with the textures turned
+off (*Settings → View → Textures*, `textures3d`), which leaves the houses,
+the signs and the riders without theirs too.
 
 A house's walls and roofs have pictures of what they are made of too
 (`FRONTS`), their rows level along each face, the picture's top up: down a

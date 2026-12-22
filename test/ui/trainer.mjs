@@ -351,6 +351,9 @@ try {
     // there too, and street view, and back. Photos asked for in street view alone.
     const f = await rider(b, 'Jaap', { ftp: 260, street: 'open' });
     const photos = () => f.outside.filter(u => /panoramax|mapillary/.test(u)).length;
+    // The pictures of what the world is made of that a page asks for (web/textures).
+    const textured = page => { const asked = []; page.on('request', r => /\/textures\//.test(r.url()) && asked.push(r.url())); return asked; };
+    const fTextures = textured(f.page);
     await f.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
     await f.page.reload();
     await f.page.getByRole('button', { name: /^Alleen rijden/ }).click();
@@ -367,6 +370,7 @@ try {
     await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
     assert.equal(await f.page.evaluate(() => document.querySelector('.ride').classList.contains('photos')), false, 'no photos meanwhile');
     assert.equal(photos(), 0, 'none asked for while the 3D world was built or shown');
+    assert.ok(fTextures.length > 0, 'its textures asked for');
     await settings.click();
     await f.page.getByRole('radio', { name: '2D' }).click();
     await f.page.keyboard.press('Escape');
@@ -392,7 +396,7 @@ try {
     await sleep(Math.max(1500, t3d + 6000 - Date.now()));
     assert.equal(photos(), asked, 'none asked for in 3D again');
     assert.deepEqual(f.errors, []);
-    console.log('ok  the 3D world on the Alpe: on by default, built, drawn; the meter on in the settings says 3D; 2D there, street view with its photos, and back without them');
+    console.log('ok  the 3D world on the Alpe: on by default, built, drawn with its textures; the meter on in the settings says 3D; 2D there, street view with its photos, and back without them');
     // Before the ride, in the settings: the world, its detail and the meter.
     // On a phone with a rider along, the meter says all it measures.
     const g = await rider(b, 'Jaap', { ftp: 260 });
@@ -405,12 +409,18 @@ try {
     await g.page.getByRole('radio', { name: 'Hoog' }).waitFor({ state: 'detached', timeout: 2000 });
     await g.page.getByRole('radio', { name: '3D' }).click();
     await g.page.getByRole('radio', { name: 'Hoog' }).click();
+    // The textures on by default; off, the 3D world asks for none of its pictures.
+    const textures = g.page.getByRole('switch', { name: /^Texturen/ }), pictures = textured(g.page);
+    assert.equal(await textures.getAttribute('aria-checked'), 'true', 'textures on by default');
+    await textures.click();
+    assert.equal(await textures.getAttribute('aria-checked'), 'false');
     await g.page.getByRole('switch', { name: /^Resourcemeter/ }).click();
     await g.page.keyboard.press('Escape');
     await demo(g.page);
     await g.page.getByRole('button', { name: /^Alleen rijden/ }).click();
     await g.page.getByRole('button', { name: 'Start', exact: true }).click();
     await g.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 25000 });
+    assert.deepEqual(pictures, [], 'no textures asked for');
     const lines = await g.page.$$eval('.meter span', s => s.filter(e => e.offsetHeight).map(e => e.textContent));
     assert.equal(lines.length, 3, lines.join(' | '));
     assert.match(lines[2], /k △ .* hoog · bouw/);
@@ -431,8 +441,13 @@ try {
     await sharp('0,5');
     await sharp('0,75');
     assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.scale3d')), '0.75');
+    // On again in the ride: the world is built anew, with them.
+    await g.page.getByRole('button', { name: 'Instellingen', exact: true }).click();
+    await g.page.getByRole('switch', { name: /^Texturen/ }).click();
+    await g.page.keyboard.press('Escape');
+    for (const t0 = Date.now(); !pictures.length; await sleep(200)) assert.ok(Date.now() - t0 < 20000, 'textures asked for once on');
     assert.deepEqual(g.errors, []);
-    console.log('ok  the world, its detail and the meter chosen before the ride; the meter says all it measures, the race box under it, and a tap goes coarser than 1');
+    console.log('ok  the world, its detail, its textures (off: none asked for; on in the ride: built anew with them) and the meter chosen before the ride; the meter says all it measures, the race box under it, and a tap goes coarser than 1');
   }
   // Alone, without company, to a finish: the race box under the meter too.
   const k = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false, resources: true, solo: { plan: { mode: 'ride', route: 'alpe', bots: 0, finish: { laps: 1 } }, road: null } } });

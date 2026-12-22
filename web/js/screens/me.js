@@ -120,7 +120,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const map = me.map > 0 && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Beste minuut', 'Best minute')), fitted),
       number('map', T('Beste minuut', 'Best minute'), 100, 1500, ' W',
       { step: 5, free: 1, show: v => (v ? [v + ' W'] : unset(v)), set: v => { changeMe({ map: Math.round(v) }); fit(); } }));
-    // The picture: 2D, 3D or street view, how much detail, and the resource
+    // The picture: 2D, 3D or street view, how much detail, its textures, and the resource
     // meter of what drawing costs. On the way where the route has a world or
     // photos (the meter always), and before a ride for every route. 3D at the
     // normal detail unless chosen. One choice, here and with the route.
