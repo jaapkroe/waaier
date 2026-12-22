@@ -490,7 +490,8 @@ are drawn again (`surfaceOf`).
 What the ground and the roads, the houses, the riders, the trunks and the
 leaves are of is in pictures, each some metres to a side with edges that
 meet, which the app paints itself, on the GPU, once a world comes
-(`web/js/view/pictures.js`); the world shows as soon as they are there. What
+(`web/js/view/pictures.js`), one by one, so that the page goes on; the world
+waits for them, a few seconds at most (`PAINT_WAIT`). What
 each shows is a few lines of shader, `web/js/view/paintings.js`: stones,
 bricks and grains from noise that repeats, and over it what is strewn there,
 blades of grass or fallen leaves, one by one. The sprays of leaves and the

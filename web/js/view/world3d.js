@@ -79,6 +79,9 @@ export const textures3d = () => store.get('textures3d') !== false;
 // CSS px a metre: a rider drawn larger than this (some 60 px tall) is drawn
 // fine (rider3d.js), except at the low detail and while frames are slow.
 const FINE = 35;
+// ms: how long a world that is built waits at most for its pictures (pictures.js), which are mostly there before it: then it shows in plain
+// colours till they come.
+const PAINT_WAIT = 3000;
 // The texture units of the shaders' samplers of pictures.js.
 const SAMPLERS = { uLeaves: UNITS.sheets, uMats: UNITS.ground, uMatSlopes: UNITS.groundSlopes, uKit: UNITS.kit, uFronts: UNITS.fronts,
   uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide };
@@ -118,6 +121,7 @@ export class World3D {
     this.pieces = piecesOf(id, route);
     this.first = null;
     this.waiting = !this.pieces[0]?.url;
+    this.since = 0; // when the first was built
     this.parts = new Map();
     this.job = null;
     this.at = -1;
@@ -176,7 +180,9 @@ export class World3D {
     if (!this.job && next !== undefined) this.#build(next);
     this.at = at;
     this.waiting = !this.pieces[at].url || !this.pieces[own].url;
-    this.ready = this.parts.has(at) && this.parts.has(own) && this.made.done;
+    const there = this.parts.has(at) && this.parts.has(own);
+    if (there) this.since ||= performance.now();
+    this.ready = there && (this.made.done || performance.now() - this.since > PAINT_WAIT);
     this.c.hidden = !this.ready;
   }
 

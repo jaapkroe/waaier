@@ -141,10 +141,19 @@ vec4 photo(int m, float k, highp vec2 dx, highp vec2 dy, float fine, out vec2 st
   highp vec2 uv = vW / SIZE[m], ga = dx / SIZE[m], gb = dy / SIZE[m];
   float l = k * 8.0, i = floor(l), z = float(m);
   highp vec3 p = vec3(uv + floor(sin(vec2(3.0, 7.0) * i) * STEP[m]) / STEP[m], z), q = vec3(uv + floor(sin(vec2(3.0, 7.0) * (i + 1.0)) * STEP[m]) / STEP[m], z);
-  vec4 a = textureGrad(uMats, p, ga, gb), b = textureGrad(uMats, q, ga, gb);
-  float t = smoothstep(-0.1, 0.1, 2.0 * fract(l) - 1.0 + 0.8 * (b.a - a.a));
-  steep = fine > 0.0 ? fine * (mix(textureGrad(uMatSlopes, p, ga, gb).rg, textureGrad(uMatSlopes, q, ga, gb).rg, t) * 2.0 - 1.0) : vec2(0.0);
-  return mix(a, b, t);
+  // Which of the two: over most of the ground one alone, which is all that is read there.
+  float t = 2.0 * fract(l) - 1.0;
+  vec4 c;
+  if (abs(t) < 0.5) {
+    vec4 a = textureGrad(uMats, p, ga, gb), b = textureGrad(uMats, q, ga, gb);
+    t = smoothstep(-0.08, 0.08, t + clamp(0.8 * (b.a - a.a), -0.42, 0.42));
+    c = mix(a, b, t);
+  } else {
+    t = step(0.0, t);
+    c = textureGrad(uMats, t > 0.5 ? q : p, ga, gb);
+  }
+  steep = fine > 0.0 ? fine * (textureGrad(uMatSlopes, t > 0.5 ? q : p, ga, gb).rg * 2.0 - 1.0) : vec2(0.0);
+  return c;
 }
 ${list('float', 'FRONT_SIZE', FRONTS.map(f => f6(f.size)))}
 ${list('bool', 'FRONT_ROOF', FRONTS.map(f => !!f.roof))}
