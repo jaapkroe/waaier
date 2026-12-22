@@ -13,7 +13,7 @@ export const surroundings = () => kept('ambience', 40);
 const loud = v => 2 * (v / 100) ** 1.5; // 60 is some 1, 100 twice that, 20 a sixth
 
 const CALLED = 0.25;   // the surroundings in a call: 12 dB less
-const SPEAKS = 0.005;  // from this level on, someone in the call speaks
+const SPEAKS = 0.02;   // from this level on it is taken for speech, not for their fan: a guess, no real microphone was measured
 const HELD = 1000;     // ms after that until the surroundings are back
 const REST = 7000;     // ms without a ride before the device's sound is let go
 
