@@ -563,6 +563,24 @@ test('a railway bridge over our road stands 4 m clear of it: the Trouée d\'Aren
   }
 });
 
+test('no tree reaches through a bridge\'s deck: the Waalbrug, the Golden Gate', need('nijmegen', 'hawkhill'), () => {
+  // Of the trees that stand 3 m or more below our road where it runs on a
+  // deck and reach higher than it, the crowns (0.4 of their height across)
+  // keep 20 m off our road: beyond those decks, with the cars' roadway
+  // beside ours. They stood through the Waalbrug's deck at 1.7 km.
+  for (const [id, a, b] of [['nijmegen', 1500, 2100], ['hawkhill', 0, 2400]]) {
+    const w = load(id), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [];
+    for (let d = a; d <= b; d += 2) ps.push(place(d));
+    for (const kind of S.TREES) for (let i = 0; i < s.trees[kind].length; i += 8) {
+      const [x, y, z, size] = s.trees[kind].subarray(i, i + 4);
+      let p = ps[0];
+      for (const q of ps) if (Math.hypot(x - q.x, y - q.y) < Math.hypot(x - p.x, y - p.y)) p = q;
+      if (z > p.z - 3 || z + size < p.z) continue;
+      assert.ok(Math.hypot(x - p.x, y - p.y) - 0.4 * size > 20, `${id}: a ${kind} of ${size.toFixed(0)} m by our deck`);
+    }
+  }
+});
+
 // Each faces a stretch of the road before it, 15 to 80 m off, from which
 // the riders see it on their way up.
 test('the signs of a climb stand on its verge, not on the wall beyond it, facing the riders', need('alpe'), () => {

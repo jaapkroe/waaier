@@ -284,8 +284,8 @@ cut out; a route that rides out and back as a whole is kept.
 **Trees.** As dense as the land has woods, of the region's kinds for each
 class of land and height, and the map's own trees; none on our road or any
 other, a cut beside it, or in a house, nor with its crown through a bridge's
-deck. Each kind has its own shape, turned
-and sized at random, with bushes under them. They are kept in groves.
+deck. Each kind has its own shape, turned and sized at random, with bushes
+under them. They are kept in groves.
 
 **Plants.** Near the verge of our road, what its land grows (`GROWS`, of
 `PLANTS`): grass, flowers but in a place's autumn and winter, ferns in a
