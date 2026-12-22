@@ -298,10 +298,12 @@ houses; the far ground and the far view, in bigger blocks of their own
 wires) is kept in smaller blocks (`DECO`), drawn only near. The data goes to
 the page as typed arrays, handed over without a copy.
 
-**While it builds** the ride goes on, on the drawn road, under a bar that
-says what is being done (`web/js/view/loading.js`): the map fetched,
-unfolded, then each stage of `build` (`STAGES`, each with its share of the
-time).
+**While it builds** the ride goes on, the view dark under a bar that says
+what is being done (`web/js/view/loading.js`): the map fetched, unfolded,
+then each stage of `build` (`STAGES`, each with its share of the time).
+Built anew for another detail or the textures turned, the world before is
+drawn under the bar until the new one is ready; while the server still
+bakes it, the ride goes on on the drawn road (`web/js/screens/ride.js`).
 
 ## The season, the light and the weather
 

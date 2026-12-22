@@ -361,6 +361,9 @@ try {
     await f.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: 4000 });
     await f.page.keyboard.press('Escape');
     await f.page.getByRole('button', { name: 'Start', exact: true }).click();
+    // While it is first built: dark under its bar, not the drawn road (docs/world3d.md, "While it builds").
+    await f.page.waitForFunction(() => document.querySelector('.ride.dark3d') && document.querySelector('.loading'), null, { timeout: 5000 });
+    assert.equal(await f.page.evaluate(() => getComputedStyle(document.querySelector('.ride > .scene')).backgroundColor), 'rgb(34, 34, 59)', 'dark');
     const settings = f.page.getByRole('button', { name: 'Instellingen', exact: true });
     await settings.click();
     assert.equal(await f.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
@@ -371,6 +374,18 @@ try {
     assert.equal(await f.page.evaluate(() => document.querySelector('.ride').classList.contains('photos')), false, 'no photos meanwhile');
     assert.equal(photos(), 0, 'none asked for while the 3D world was built or shown');
     assert.ok(fTextures.length > 0, 'its textures asked for');
+    // Another detail: the world before is drawn until the new one is ready, never the drawn road nor dark.
+    await settings.click();
+    await f.page.getByRole('radio', { name: 'Hoog' }).click();
+    await f.page.keyboard.press('Escape');
+    for (let t0 = Date.now(), two = false; ; await sleep(50)) {
+      const now = await f.page.evaluate(() => ({ all: document.querySelectorAll('canvas.world3d').length, shown: document.querySelectorAll('canvas.world3d:not([hidden])').length,
+        dark: document.querySelector('.ride').classList.contains('dark3d') }));
+      assert.ok(now.shown === 1 && !now.dark, `one 3D world drawn all along: ${JSON.stringify(now)}`);
+      two ||= now.all === 2;
+      if (two && now.all === 1) break;
+      assert.ok(Date.now() - t0 < 30000, 'the new one ready');
+    }
     await settings.click();
     await f.page.getByRole('radio', { name: '2D' }).click();
     await f.page.keyboard.press('Escape');
@@ -396,7 +411,7 @@ try {
     await sleep(Math.max(1500, t3d + 6000 - Date.now()));
     assert.equal(photos(), asked, 'none asked for in 3D again');
     assert.deepEqual(f.errors, []);
-    console.log('ok  the 3D world on the Alpe: on by default, built, drawn with its textures; the meter on in the settings says 3D; 2D there, street view with its photos, and back without them');
+    console.log('ok  the 3D world on the Alpe: on by default, dark while first built, drawn with its textures; at another detail the one before until the new is ready; the meter on in the settings says 3D; 2D there, street view with its photos, and back without them');
     // Before the ride, in the settings: the world, its detail and the meter.
     // On a phone with a rider along, the meter says all it measures.
     const g = await rider(b, 'Jaap', { ftp: 260 });

@@ -93,6 +93,12 @@ export class World {
     return this.land.hills;
   }
 
+  // Nothing drawn: what lies under it shows.
+  clear() {
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.clearRect(0, 0, this.c.width, this.c.height);
+  }
+
   // s: {route, d, riders: [{id, who, kg, d, color, name, cadence, racing, sprinting, side, lead, me, woman}], eye, bare, dt, wider, lines}
   // lines: those across the road (engine/lines.js).
   // side and eye: metres right of the middle of the path, of a rider and of the camera.

@@ -33,7 +33,7 @@ export class Loading {
       h('div', { class: 'l-top' }, h('b', {}, T('De wereld wordt gebouwd', 'Building the world')), this.pct),
       h('div', { class: 'l-track' }, this.bar),
       this.say,
-      h('small', {}, T('Tot dan rij je over de getekende weg.', 'Until then you ride the drawn road.')));
+      h('small', {}, T('Je rit gaat intussen gewoon door.', 'Your ride goes on meanwhile.')));
     this.shown = 0;
     this.pc = -1;
     this.stage = '';

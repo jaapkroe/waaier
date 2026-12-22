@@ -166,10 +166,13 @@ export function rideScreen(app) {
   // The start, the finish, the climbs, the sprint and the cobbles, as lines across the road.
   const across = lines(s.route, s.finish, land);
 
-  // The 3D world where the route has one, in 3D and under street view; until
-  // it is built, or where it cannot be, the drawn one. And the meter of what
-  // drawing costs, for who wants to see.
+  // The 3D world where the route has one, in 3D and under street view; while
+  // it is first built the view is dark, and where it cannot be, or while the
+  // server still bakes it, the drawn one goes on. Built anew for another
+  // detail or the textures turned, the one before is drawn until it is
+  // ready (was). And the meter of what drawing costs, for who wants to see.
   let world3d = null;
+  let was = null;
   let broken = false; // the 3D world failed on this device: not again this ride
   let meter = null;
   let loading = null;
@@ -177,7 +180,10 @@ export function rideScreen(app) {
   function pickWorld() {
     const id = picture() !== '2d' && !broken && s.route ? worldOf(s.plan?.route, s.route) : null;
     // Another level of detail, or the textures on or off: built anew.
-    if (world3d && (world3d.detail !== detail3d() || world3d.textures !== textures3d())) { world3d.close(); world3d = null; }
+    if (world3d && (world3d.detail !== detail3d() || world3d.textures !== textures3d())) {
+      if (world3d.ready) { was?.close(); was = world3d; } else world3d.close();
+      world3d = null;
+    }
     if (id && !world3d) world3d = new World3D(world, id, s.route, sky, across);
     if (world3d?.failed) {
       note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
@@ -188,6 +194,7 @@ export function rideScreen(app) {
       if (picture() === '3d') setPicture('2d');
     }
     if (world3d && (!id || world3d.failed)) { world3d.close(); world3d = null; }
+    if (was && !world3d) { was.close(); was = null; }
     // While it builds the piece here: how far it is. Not while the server
     // still bakes that piece: its own bar says so.
     if (loading && (loading.of !== world3d || world3d.waiting)) { loading.el.remove(); loading = null; }
@@ -1014,14 +1021,19 @@ export function rideScreen(app) {
     // (.photos hides it) for where there is none. A long route's is built a
     // piece at a time, where I ride (world3d.js's go).
     world3d?.go(d);
-    const three = !!world3d?.ready;
+    if (was && world3d?.ready) { was.close(); was = null; }
+    was?.go(d);
+    const shown = world3d?.ready ? world3d : was, three = !!shown?.ready;
+    // Built for the first time: dark under its bar, not the drawn road.
+    const dark = !three && !!world3d && !world3d.waiting && !world3d.failed;
+    if (dark !== el.classList.contains('dark3d')) { el.classList.toggle('dark3d', dark); world.clear(); }
     if (loading && three) { loading.done(); loading = null; }
     else if (loading) loading.update(world3d.progress, t0);
     street?.update(d);
     const bare = !!street?.live;
     el.classList.toggle('photos', bare);
     // Whose photos, or whose map the 3D world is made from.
-    const credit = bare ? street.by : three ? world3d.by : '';
+    const credit = bare ? street.by : three ? shown.by : '';
     el.classList.toggle('credited', !!credit);
     if (by.textContent !== credit) by.textContent = credit;
     const v = sensors.now();
@@ -1051,7 +1063,7 @@ export function rideScreen(app) {
     // gone back. In zen nothing lies over the picture: no frame, all of it.
     const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
     const frame = zen ? null : free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
-    (three && !bare ? world3d : world).draw({
+    if (!dark || bare) (three && !bare ? shown : world).draw({
       route: s.route, lines: across, d, dt, bare, eye: mine, frame, wider, riders: [
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
         !s.watching && { id: s.you, who: myName(), woman: me.woman, skin: me.skin, hair: me.hair, kg: me.kg, d, me: true, color: JERSEYS[me.color], cadence: cad,
@@ -1072,7 +1084,7 @@ export function rideScreen(app) {
       const r = s.room?.riders.find(x => x.id === o.id);
       return { d: o.d + (o.speed || 0) * since, color: r?.color, name: r?.name, speed: o.speed, trail: s.trails.get(o.id) };
     })].filter(Boolean), s.since);
-    meter?.add(performance.now() - t0, three && !bare ? world3d : null);
+    meter?.add(performance.now() - t0, three && !bare ? shown : null);
   };
   // Who watches: just behind the middle of the group, gliding along with it.
   const follow = (since, dt) => {
@@ -1095,5 +1107,5 @@ export function rideScreen(app) {
   refresh();
   numbers();
   raf = requestAnimationFrame(loop);
-  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); street?.close(); world3d?.close(); removeEventListener('keydown', calm); } };
+  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); street?.close(); world3d?.close(); was?.close(); removeEventListener('keydown', calm); } };
 }
