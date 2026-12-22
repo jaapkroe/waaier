@@ -1,98 +1,93 @@
-// The drawn road: a red cycle path through the polder, or up a mountain,
-// over a dam or a bridge with water on both sides, with the riders on it.
-// In the season, the light and the weather of the ride (sky). Also draws
-// only the riders, over street photos.
+// The drawn road, in flat colours and few shapes: the route's own road, as
+// it bends and climbs, through the land the map has beside it (or, without
+// one, land made up by rule: engine/around.js), with who lives there
+// (engine/herds.js) and the riders on it; docs/world3d.md, "The drawn road".
+// Its line, camera and lens are the 3D world's (engine/scenery.js). In the
+// season, the light and the weather of the ride (sky). Also draws only the
+// riders, over street photos.
+import { CELL, ROUND, open } from '../engine/around.js';
 import { leaning } from '../engine/bunch.js';
+import { FIELD, GONE, bird as flight, drives, flocks, startles, train } from '../engine/herds.js';
 import { passes, pattern } from '../engine/lines.js';
-import { heading, spot, turn, waterAt } from '../engine/route.js';
-import { lightOf, seasonal, tone } from '../engine/sky.js';
+import { BACK, EX, Pace, camera, half, lens, room } from '../engine/scenery.js';
+import { lightOf, seasonal, shade, tone } from '../engine/sky.js';
+import { CROWNS, animal, bird, coach, house, mill, post, shape, sign, tower, tractor, tree } from './blocks.js';
 
-const CAM_BACK = 6.5; // m behind me
-const CAM_UP = 2.5;
-const WIDE = 1.9;     // half the path
-const FAR = 190;
-// Slopes look flatter on a screen than on the road: drawn this much steeper.
-const STEEP = 2.5;
-// The camera leans with the road by this much of the (drawn) slope, so the
-// horizon drops as you climb and rises as you go down.
-const LEAN = 0.6;
+const SIGHT = 340; // m: so far the squares of the land are drawn; beyond it only the skyline
+const NEAR = 1;    // m: nothing nearer is drawn
+const R = Math.ceil(SIGHT / CELL);
+// How far off what stands on the land is still drawn, m.
+const TO = { tree: 270, house: SIGHT, animal: 230, tractor: 230, coach: SIGHT, vines: 170, post: 110, sign: 170, bird: 150 };
 
-const hash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
-
-// Below the road the water lies this far, by waterAt: none, a dam, on piers.
-const DROP = [0, 2.5, 6];
-
-// What a season makes of summer's colours: the grass, the far hills, the
-// leaves. In winter the broad trees and poplars are bare (bare()).
-const SEASON = {
-  spring: { '#b4d692': '#a9d98a', '#aed28c': '#a3d684', '#b9d89a': '#b0db92', '#5f9a5c': '#7fb85e', '#74ad68': '#93c46c', '#6fae6b': '#8cc26a',
-    '#83bd78': '#9fcd7f' },
-  autumn: { '#b4d692': '#b9c98a', '#a2c98a': '#a9bd80', '#aed28c': '#b3c486', '#9cc384': '#a2b67c', '#b9d89a': '#bccb92', '#a6cc8c': '#aabd85',
-    '#a8c6a6': '#b5b48a', '#8fb68c': '#a39a6c', '#9dbfae': '#aeb29a', '#5f9a5c': '#c9893c', '#74ad68': '#e0a650', '#6fae6b': '#d4b24c', '#83bd78': '#e0c260',
-    '#a9cf88': '#b3c486', '#a2ca82': '#a9bd80' },
-  winter: { '#b4d692': '#b3ba98', '#a2c98a': '#a6ae8c', '#aed28c': '#adb492', '#9cc384': '#9fa887', '#b9d89a': '#b8bea0', '#a6cc8c': '#a9b190',
-    '#a8c98f': '#aab595', '#a8c6a6': '#a9ad9f', '#8fb68c': '#8f9686', '#9dbfae': '#a3a99f', '#a9cf88': '#aab48e', '#a2ca82': '#a3ad88' },
-};
-const SNOW = [238, 242, 245];
+const frac = v => v - Math.floor(v);
+const hash = n => frac(Math.sin(n * 127.1) * 43758.5453);
 const rgbOf = s => (s[0] === '#' ? [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)) : s.match(/\d+/g).map(Number));
 const css = c => `rgb(${c.map(v => Math.round(v)).join()})`;
+const toward = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const mix = (a, b, t) => `#${toward(rgbOf(a), rgbOf(b), t).map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 
-// The colours of a sky: each of summer's by day, as the season, the light,
-// a wet road or snow make it; worked out once each. snow: 0..1, how white.
+// What a season makes of summer's colours: of the land's, and of the
+// leaves'. In winter the broad trees are bare (blocks.js).
+const SEASON = {
+  spring: { land: ['#98dd78', 0.28], leaf: ['#b4dc62', 0.35] }, autumn: { land: ['#c9b26c', 0.22], leaf: ['#dd9438', 0.72] },
+    winter: { land: ['#b3ab98', 0.6], leaf: ['#9a927c', 0.45] },
+};
+const SNOW = [238, 242, 245];
+
+// The colours of a sky: each of a clear summer's day as the season, the
+// light, a wet road, snow and haze make it, worked out once each. of: 'land'
+// or 'leaf', what the season changes; dark: 1, or how light its shade is;
+// snow, haze: 0..1, how white, and how far gone into the haze.
 export function palette(sky) {
-  const L = lightOf(sky), swap = seasonal(sky.lat) > 0.5 ? SEASON[sky.season] || {} : {};
-  const made = new Map();
-  const C = (hex, { snow = 0, wet = 1 } = {}) => {
-    const key = `${hex}${snow.toFixed(2)}${wet}`;
-    if (!made.has(key)) {
-      let c = rgbOf(swap[hex] || hex);
-      if (snow) c = c.map((v, i) => v + (SNOW[i] - v) * snow);
-      made.set(key, css(tone(L, c.map(v => v * wet))));
+  const L = lightOf(sky), swap = (seasonal(sky.lat) > 0.5 && SEASON[sky.season]) || {}, made = new Map(), haze = L.haze.map(v => v * 255);
+  const C = (hex, of = '', dark = 1, snow = 0, far = 0) => {
+    let all = made.get(hex + of);
+    if (!all) made.set(hex + of, all = new Map());
+    const key = (Math.round(dark * 40) * 16 + Math.round(snow * 8)) * 64 + Math.round(far * 40);
+    let c = all.get(key);
+    if (!c) {
+      let v = rgbOf(hex);
+      if (swap[of]) v = toward(v, rgbOf(swap[of][0]), swap[of][1]);
+      v = tone(L, toward(v, SNOW, Math.round(snow * 8) / 8).map(x => (x * Math.round(dark * 40)) / 40));
+      all.set(key, c = css(toward(v, haze, Math.round(far * 40) / 40)));
     }
-    return made.get(key);
+    return c;
   };
-  const [top, low, haze] = [L.top, L.low, L.haze].map(c => css(c.map(v => v * 255)));
-  return { C, L, top, low, haze, hazeRgb: L.haze.map(v => Math.round(v * 255)), bare: sky.season === 'winter' && seasonal(sky.lat) > 0.5,
-    wet: L.wet ? 0.7 : 1 };
+  const [top, low] = [L.top, L.low].map(c => css(c.map(v => v * 255)));
+  return { C, L, top, low, season: seasonal(sky.lat) > 0.5 ? sky.season : 'summer', wet: L.wet ? 0.7 : 1, light: n => shade(L, n).reduce((sum, v) => sum + v, 0) };
 }
 const SUMMER = palette({ season: 'summer', time: 'day', weather: 'clear', lat: 52 });
+
+// The land's colours, two of each class by turns; a field of corn is one of
+// CROPS. A region's own (looks.js's ground) go before them.
+const GROUND = { grass: ['#b4d692', '#aed28c'], meadow: ['#aed48b', '#a8cf85'], farm: ['#d8cf8e', '#cfc784'], forest: ['#8db878', '#87b273'], heath: ['#b9a3a6', '#ad979f'],
+  sand: ['#e6d9b4', '#dfd1a9'], rock: ['#c3beb4', '#bcb7ad'], town: ['#c3d6a4', '#bcd09c'], water: ['#8fc3de', '#89bfdc'], snow: ['#f2f5f7', '#e9eef1'],
+    wet: ['#a5c98f', '#9dc288'],
+  orchard: ['#b0d18b', '#a6c982'], paved: ['#cfccc4', '#c7c4bc'], park: ['#a9d98a', '#a3d484'], scrub: ['#a3b47e', '#9aac76'], vineyard: ['#cdd29a', '#c4ca90'] };
+const CROPS = [['#dccf86', '#d3c67c'], ['#dccf86', '#d3c67c'], ['#c2cf82', '#bac878'], ['#cdb68e', '#c4ad85'], ['#a4c878', '#9cc170']];
+const GROWN = new Set(['grass', 'meadow', 'farm', 'forest', 'town', 'wet', 'orchard', 'park', 'scrub', 'vineyard', 'heath']);
 
 export class World {
   constructor(canvas) {
     this.c = canvas;
     this.ctx = canvas.getContext('2d');
     this.pedal = new Map(); // rider id → angle of the cranks
-    this.lean = 0;          // the camera's slope, smoothed
-    this.look = null;       // which way the camera looks: smoothed, and not wrapped round at 360, so the far view never jumps back
-    this.land = { at: -1e9, hills: 0 };
     this.p = SUMMER; // the colours of the ride's sky
     this.time = 0;   // s, for the rain
+    this.life = 0;   // s, for the animals and all else that moves; none for who asked for less motion
+    this.still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.levels = Array.from({ length: 2 * R + 4 }, () => ({ squares: [], over: [], stands: [] }));
+    this.flown = new Map(); // a flock → when it flew up
+    this.cam = null;
+    this.last = 0;
   }
 
   // The season, the light and the weather (engine/sky.js's skyOf); on the
   // canvas too, for the checks.
-  setSky(sky) { this.p = sky ? palette(sky) : SUMMER; this.c.sky = sky; }
+  setSky(sky) { this.p = sky ? palette(sky) : SUMMER; this.c.sky = sky; if (this.land) this.#colours(); }
 
-  // How hilly the land around d is: 0 a polder, 1 hills. The heights a
-  // kilometre each way (round a loop), worked out again every 50 m; and a
-  // hilly route as a whole (more than some 10 m up a kilometre) is hills all
-  // the way, also on its flatter bits.
-  #hills(route, d) {
-    if (!route?.lat || route.flat) return 0;
-    if (Math.abs(d - this.land.at) < 50) return this.land.hills;
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (let x = -1000; x <= 1000; x += 100) {
-      const at = route.loop ? (((d + x) % route.total) + route.total) % route.total : Math.max(0, d + x);
-      const e = spot(route, at).ele;
-      lo = Math.min(lo, e);
-      hi = Math.max(hi, e);
-    }
-    const here = (hi - lo - 8) / 20;
-    const all = ((route.gain / route.total) * 1000 - 4) / 6;
-    this.land = { at: d, hills: Math.min(1, Math.max(0, here, all)) };
-    return this.land.hills;
-  }
+  // Whose map the land is made from, '' for land made up by rule.
+  get by() { return this.land?.by || ''; }
 
   // Nothing drawn: what lies under it shows.
   clear() {
@@ -100,247 +95,390 @@ export class World {
     this.ctx.clearRect(0, 0, this.c.width, this.c.height);
   }
 
-  // s: {route, d, riders: [{id, who, kg, d, color, name, cadence, racing, sprinting, side, lead, me, woman}], eye, bare, dt, wider, lines}
+  #open(route) {
+    this.route = route;
+    this.land = open(route);
+    this.cam = null;
+    this.flown.clear();
+    this.flocks = new Map();
+    this.#colours();
+  }
+
+  // The region's colours: the road's and the land's by name, and its leaves.
+  #colours() {
+    const { region: S, rules } = this.land, red = this.land.style && ['nl', 'coast', 'marl', 'flemish', 'mosel', 'meuse'].includes(this.land.style);
+    this.paint = { verge: '#d9dfcf', deck: '#cfccc4', path: red ? '#c65d49' : mix(S.path, '#ffffff', 0.16), road: mix(S.road, '#ffffff', 0.14),
+      cobble: mix(S.cobble, '#ffffff', 0.16), 'cobble dark': mix(S.cobble, '#ffffff', 0.02),
+      gravel: mix(S.gravel, '#ffffff', 0.18), 'gravel dark': mix(S.gravel, '#ffffff', 0.02), white: '#ffffff', 'line edge': rules.edge || '#ffffff', 'line mid': rules.mid.c,
+        stream: '#9fd0e6', ballast: '#b3aca1', steel: '#6b6661',
+      r: '#a9abb0', t: mix(S.gravel, '#ffffff', 0.25), p: red ? '#d08a78' : '#b4b6ba', beam: '#a9a7a0', pier: '#9a978f', bank: null, rail: rules.rail === 'wall' ? '#c9c3b6'
+        : rules.rail, 'deck rail': '#eef1f2', fence: '#937c5f',
+      post: rules.posts?.[0], band: rules.posts?.[1] };
+    this.ground = Object.fromEntries(Object.entries(GROUND).map(([k, c]) => {
+      const own = S.ground[k];
+      return [k, !own ? c : k === 'forest' ? c.map((v, i) => mix(v, own[i], 0.5)) : own.slice(0, 2)];
+    }));
+    const crowns = Object.fromEntries(Object.entries(CROWNS).map(([k, c]) => [k, S.leaf[k] ? [mix(c[0], S.leaf[k][0], 0.6), mix(c[1], S.leaf[k][0], 0.42)] : c]));
+    const { season, C, L } = this.p, pen = this.pen = { ctx: this.ctx, region: S, crowns, eye: null, far: 0, snow: 0, narrow: S.dry, spring: season === 'spring' };
+    pen.C = (hex, dark = 1) => C(hex, '', dark, 0, pen.far);
+    pen.leaf = hex => C(hex, 'leaf', 1, pen.snow * 0.25, pen.far);
+    // What snow lies on; given: its colour is there as pen.leaf gave it, but for the snow.
+    pen.top = (hex, given = false, dark = 1) => (given ? (pen.snow > 0.3 ? C('#eef2f5', '', 1, 0, pen.far) : hex) : C(hex, '', dark, pen.snow, pen.far));
+    pen.bare = kind => season === 'winter' && !S.leaf[kind] && !['pine', 'fir'].includes(kind);
+    pen.poly = (p, colour) => this.#poly(p, colour);
+    this.snowAt = z => Math.min(1, Math.max(0, (z - L.snow) / 250));
+    this.near = mix(this.ground.grass[0], '#84adb0', S.hill ? 0.42 : 0.5);
+    this.off = mix(this.ground.grass[0], '#a8c3da', 0.82);
+  }
+
+  // How far gone into the haze what is f m off is: in fog soon, on a clear day hardly.
+  #haze(f) { return this.p.L.fog ? 1 - Math.exp(-f / 55) : Math.min(0.3, Math.max(0, f - 110) / 800); }
+
+  // s: {route, d, riders: [{id, who, kg, d, color, name, cadence, racing, sprinting, side, lead, me, woman}], eye, bare, dt, wider, lines, frame, horizon, center}
   // lines: those across the road (engine/lines.js).
   // side and eye: metres right of the middle of the path, of a rider and of the camera.
-  // wider: m further back, for the wide view: higher too, with the horizon higher up.
+  // wider: m further back, for the wide view. frame: the part of the picture
+  // the numbers leave free; or, on the home page, horizon and center: where
+  // the horizon and the road are in it, 0..1 of its height and width.
   draw(s) {
-    const { c, ctx } = this;
-    const ratio = Math.min(2, devicePixelRatio || 1);
-    const w = c.clientWidth;
-    const h = c.clientHeight;
+    const { c, ctx } = this, w = c.clientWidth, h = c.clientHeight, dt = s.dt || 0, now = globalThis.performance?.now() || 0;
     if (!w || !h) return;
+    // As sharp as the screen, or less where this device does not keep up (Pace).
+    const most = Math.min(2, devicePixelRatio || 1);
+    if (this.pace?.top !== most) this.pace = new Pace([0.75, 1, 1.5, 2].filter(x => x < most).concat(most));
+    if (this.last) this.pace.frame(now - this.last, now);
+    this.last = now;
+    const ratio = this.pace.scale;
     if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
     if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (!this.land || this.route !== s.route) this.#open(s.route);
     // Made for the part the numbers leave free (over photos: all of it).
-    const fr = !s.bare && s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
-    const f = Math.max(fr.h * 0.95, fr.w * 0.5);
-    const cx = fr.x + fr.w * (s.center || 0.5);
-    const eye = s.eye || 0;
-    // The camera turns after the road, softly. Further back (the wide
-    // view) the road from it to me is drawn straight: in a hairpin it would
-    // turn round, and leave those behind me aside.
-    const more = Math.max(0, s.wider || 0), back = CAM_BACK + more, wide = Math.min(1, more / 40);
-    const want = heading(s.route, s.d);
-    if (this.look === null) this.look = want;
-    else this.look += turn(((this.look % 360) + 360) % 360, want) * Math.min(1, (s.dt || 0.03) * 2.5);
-    const road = this.#road(s, this.look, back, more);
-    this.lean += (road.lean - this.lean) * Math.min(1, (s.dt || 0.03) * 1.5);
-    const horizon = fr.y + fr.h * ((s.bare ? 0.5 : s.horizon || 0.44) - 0.24 * wide) + f * Math.max(-0.15, Math.min(0.15, this.lean));
-    // Higher the further back, but not so high that the last of us, some
-    // 15 m ahead of the camera, is drawn under the frame (a phone on its side).
-    const up = Math.max(CAM_UP, Math.min(CAM_UP + more * 0.2, ((fr.y + fr.h - 6 - horizon) * Math.min(back, 15)) / f));
-    road.hills = this.#hills(s.route, s.d);
-    const at = d => { // a place on the road → the screen
-      const z = d - road.from;
-      if (z < 1.2 || z > FAR) return null;
-      const i = Math.min(road.z.length - 2, road.z.findIndex((x, k) => road.z[k + 1] >= z));
-      const t = (z - road.z[i]) / (road.z[i + 1] - road.z[i]);
-      const x = road.x[i] + (road.x[i + 1] - road.x[i]) * t;
-      const y = road.y[i] + (road.y[i + 1] - road.y[i]) * t;
-      return { x: cx + (f * (x - eye)) / z, y: horizon + (f * (up - y)) / z, k: f / z };
-    };
-    road.up = up;
-    this.time += s.dt || 0;
-    if (s.bare) ctx.clearRect(0, 0, w, h);
-    else this.#land(ctx, w, h, horizon, f, cx, road, at, s);
-    const riders = s.riders.map(r => ({ r, p: at(r.d) })).filter(o => o.p && o.r.d - s.d < 104).sort((a, b) => b.r.d - a.r.d);
-    // Who was drawn where, for the checks.
-    c.riders = riders.map(({ r, p }) => ({ id: r.id, x: p.x + (r.side || 0) * p.k, y: p.y, k: p.k }));
-    for (const { r, p } of riders) {
-      const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
+    const level = s.bare || s.horizon, more = Math.max(0, s.wider || 0);
+    const fr = s.horizon ? { x: ((s.center || 0.5) - 0.5) * w, y: (s.horizon - 0.5) * h, w, h } : !s.bare && s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame
+      : { x: 0, y: 0, w, h };
+    const cam = this.cam = camera(this.land.place, s.d, s.eye || 0, this.cam, dt || 0.001, room(fr.w, fr.h), BACK + more, half(fr));
+    const view = lens(level ? { ...cam, pitch: 0 } : cam, w, h, fr), pitch = level ? 0 : cam.pitch;
+    this.v = { x: cam.x, y: cam.y, z: cam.z, ground: cam.ground, sy: Math.sin(cam.yaw), cy: Math.cos(cam.yaw), sp: Math.sin(pitch), cp: Math.cos(pitch), F: view.F,
+      mx: fr.x + fr.w / 2, my: fr.y + fr.h / 2, w, h, horizon: view.horizon };
+    this.pen.eye = { x: cam.x, y: cam.y, z: cam.ground + (cam.z - cam.ground) / EX };
+    this.time += dt;
+    if (!this.still) this.life += dt;
+    const riders = [];
+    for (const r of s.riders) {
+      const p = this.land.place(r.d), x = p.x + Math.cos(p.dir) * (r.side || 0), y = p.y - Math.sin(p.dir) * (r.side || 0), q = view.project(x, y, p.z);
+      const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * dt;
       this.pedal.set(r.id, turned);
       // Leaning into the bend, and as it moves aside.
-      const bend = turn(heading(s.route, r.d - 4), heading(s.route, r.d + 4)) * (Math.PI / 180);
-      ctx.save();
-      ctx.translate(p.x + (r.side || 0) * p.k, p.y);
-      ctx.rotate(leaning(r.v || 0, bend / 8, r.ay));
-      cyclist(ctx, 0, 0, p.k, r, turned);
-      ctx.restore();
+      const bend = this.land.place(r.d + 4).dir - this.land.place(Math.max(0, r.d - 4)).dir, lean = leaning(r.v || 0, Math.atan2(Math.sin(bend), Math.cos(bend)) / 8, r.ay);
+      if (q && q[2] < 125) riders.push({ what: 'rider', rider: r, x, y, z: p.z, r: 0.45, q, turned, lean });
     }
+    if (s.bare) {
+      ctx.clearRect(0, 0, w, h);
+      for (const o of riders.sort((a, b) => b.q[2] - a.q[2])) this.#rider(o, o.q[0], o.q[1], o.q[3]);
+    } else {
+      this.#sky(s);
+      this.#land(s, riders);
+    }
+    // Who was drawn where, for the checks.
+    c.riders = riders.map(({ rider, q }) => ({ id: rider.id, x: q[0], y: q[1], k: q[3] }));
     // Names: mine first (only the wide view gives me one), the front
     // rider's, then from near to far, where there is room; in the wide view
     // also of who is small.
     const taken = [], least = more > 5 ? 4 : 9;
-    for (const { r, p } of [...riders].reverse().sort((a, b) => !!b.r.me - !!a.r.me || !!b.r.lead - !!a.r.lead)) {
-      if (r.name && (r.me || p.k >= least)) tag(ctx, p.x + (r.side || 0) * p.k, p.y, p.k, r, taken);
+    for (const { rider: r, q } of riders.sort((a, b) => !!b.rider.me - !!a.rider.me || !!b.rider.lead - !!a.rider.lead || a.q[2] - b.q[2])) {
+      if (r.name && (r.me || q[3] >= least)) tag(ctx, q[0], q[1], q[3], r, taken);
     }
     if (!s.bare) rain(ctx, w, h, this.p.L, this.time);
   }
 
-  // The road ahead of the camera: how far it has turned aside and climbed.
-  // look: which way the camera looks, in degrees; straight: for so many m
-  // from the camera the road does not turn.
-  #road({ route, d }, look, back = CAM_BACK, straight = 0) {
-    const from = d - back;
-    const start = spot(route, Math.max(0, from));
-    const ahead = ((look % 360) + 360) % 360;
-    const out = { from, z: [], x: [], y: [], ele: start.ele, grade: start.grade, look, lean: start.grade * STEEP * LEAN };
-    let x = 0;
-    let y = 0;
-    let z = 0;
-    let a = 0;
-    for (let step = 1.2; z < FAR; step *= 1.085) {
-      out.z.push(z);
-      out.x.push(x);
-      out.y.push(y);
-      const p = spot(route, Math.max(0, from + z));
-      // Follow bends softly: a hairpin would leave the screen at once.
-      a += ((z < straight ? 0 : turn(ahead, heading(route, from + z)) * (Math.PI / 180) * 0.75) - a) * Math.min(1, step / 18);
-      x += Math.sin(Math.max(-1.2, Math.min(1.2, a))) * step;
-      y += p.grade * STEEP * step;
-      z += step;
+  // A flat shape on the land, [x, y, z, ...], cut where it comes too near.
+  #poly(p, colour) {
+    const { x, y, z, ground, sy, cy, sp, cp, F, mx, my, w, h } = this.v, { ctx } = this, n = p.length / 3;
+    let behind = 0;
+    for (let i = 0; i < n; i++) {
+      const dx = p[3 * i] - x, dy = p[3 * i + 1] - y, dz = ground + (p[3 * i + 2] - ground) * EX - z, f = dx * sy + dy * cy;
+      A[i] = dx * cy - dy * sy; B[i] = dz * cp - f * sp; D[i] = f * cp + dz * sp;
+      if (D[i] < NEAR) behind++;
     }
-    return out;
+    if (behind === n) return;
+    let m = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const to = (a, b, d) => { const u = mx + (F * a) / d, v = my - (F * b) / d; X[m] = u; Y[m++] = v; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v;
+      if (v > y1) y1 = v; };
+    for (let i = 0; i < n; i++) {
+      const j = i ? i - 1 : n - 1;
+      if (behind && D[i] < NEAR !== D[j] < NEAR) { const t = (NEAR - D[j]) / (D[i] - D[j]); to(A[j] + (A[i] - A[j]) * t, B[j] + (B[i] - B[j]) * t, NEAR); }
+      if (D[i] >= NEAR) to(A[i], B[i], D[i]);
+    }
+    if (m < 3 || x1 < 0 || x0 > w || y1 < 0 || y0 > h) return;
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(X[0], Y[0]);
+    for (let i = 1; i < m; i++) ctx.lineTo(X[i], Y[i]);
+    ctx.fill();
   }
 
-  #land(ctx, w, h, horizon, f, cx, road, at, s) {
-    const pal = this.p, { C } = pal;
-    const high = Math.min(1, Math.max(0, (road.ele - 250) / 500));
-    const hills = road.hills * (1 - high);
-    const end = road.z.length - 1;
-    // Snow from its line up, on the land and not the road.
-    const snow = Math.min(1, Math.max(0, (road.ele - pal.L.snow) / 250));
-    const G = hex => C(hex, { snow });
-    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, pal.top);
-    sky.addColorStop(1, pal.low);
+  // Where a way over the horizon is on the screen: a rad from the north, as steep up as `up`.
+  #way(a, up) {
+    const { sy, cy, sp, cp, F, mx, my } = this.v, s = Math.sin(a), c = Math.cos(a), ahead = c * cy + s * sy, f = ahead * cp + up * sp;
+    return f < 0.12 ? null : [mx + (F * (s * cy - c * sy)) / f, my - (F * (up * cp - ahead * sp)) / f];
+  }
+
+  // The sky, its clouds and birds, and the land all round to the horizon.
+  #sky(s) {
+    const { ctx, p: { L, C, top, low }, v: { w, h, horizon, F, ground }, land } = this, { cam } = this;
+    const sky = ctx.createLinearGradient(0, 0, 0, Math.max(10, horizon));
+    sky.addColorStop(0, top);
+    sky.addColorStop(1, low);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
-    const pan = (road.look / 360) * 5 * w; // the far view turns with the road
-    const edge = Math.min(horizon + 4, horizon + (f * (road.up - road.y[end])) / road.z[end]);
-    clouds(ctx, w, horizon, pan, s.d, pal.L.clouds);
+    // Clouds of blocks: more under a grey sky, and greyer; warmer in the evening.
+    const { n, grey, warm } = L.clouds, c = toward(toward([255, 255, 255], [196, 204, 211], grey), [255, 226, 196], warm * (1 - grey));
+    ctx.fillStyle = `rgba(${c.map(Math.round).join()},${grey > 0.85 ? 0.45 : 0.88})`;
+    for (let i = 0; i < n * 2; i++) {
+      const q = this.#way(hash(i) * 6.283 + this.life * 0.0012, 0.12 + 0.36 * hash(i + 40)), r = F * (0.02 + 0.045 * hash(i + 9));
+      if (!q || q[0] < -4 * r || q[0] > w + 4 * r) continue;
+      const lead = hash(i + 70) < 0.5 ? 1 : -1;
+      for (const [a, b, l, t] of [[-2, 0, 4, 0.75], [-1.2 * lead - (lead < 0 ? 2.2 : 0), -0.6, 2.2, 0.62],
+        [0.1 * lead - (lead < 0 ? 1.2 : 0), -1, 1.2, 0.42]]) ctx.fillRect(q[0] + a * r, q[1] + b * r, l * r, t * r);
+    }
     // In fog nothing far off is seen.
-    const fog = pal.L.fog;
-    if (high > 0 && !fog) peaks(ctx, w, edge, pan, high, C);
-    if (hills > 0 && !fog) rolling(ctx, w, edge, pan, hills, G);
-    // Out on the water, the far view is water too, under a low coast.
-    const wets = road.z.map(z => waterAt(s.route, road.from + z));
-    const sea = wets.filter(Boolean).length / wets.length;
-    if (high < 1 && hills < 1 && !fog) skyline(ctx, w, edge, pan, (1 - high) * (1 - hills) * (1 - sea * 0.6), C('#9dbfae'));
-    ctx.fillStyle = mix(mix(mix(G('#b9d89a'), G('#a6cc8c'), hills), G('#a8c98f'), high), C('#8cc0dc'), sea);
-    ctx.fillRect(0, edge - 1, w, h - edge + 1);
-    const P = i => ({ x: cx + (f * (road.x[i] - (s.eye || 0))) / road.z[i], y: horizon + (f * (road.up - road.y[i])) / road.z[i], k: f / road.z[i] });
-    // From l to r m right of the middle, from a to b; down: m below the
-    // road at l and at r (a dam's slope, the water).
-    const quad = (a, b, l, r, color, dl = 0, dr = dl) => {
-      ctx.fillStyle = color;
+    if (L.fog) { ctx.fillStyle = C('#ffffff', '', 1, 0, 1); ctx.fillRect(0, horizon - 2, w, h - horizon + 2); return; }
+    const round = land.skyline(land.endless ? 0 : this.#along(s.d), ground + (this.v.z - ground) / EX, L.snow), from = Math.floor(((cam.yaw * 180) / Math.PI - 80) / 5),
+      step = (2 * Math.PI) / ROUND;
+    const ridge = (list, colour, blocks) => {
+      ctx.fillStyle = colour;
       ctx.beginPath();
-      ctx.moveTo(a.x + l * a.k, a.y + dl * a.k);
-      ctx.lineTo(b.x + l * b.k, b.y + dl * b.k - 1.5);
-      ctx.lineTo(b.x + r * b.k, b.y + dr * b.k - 1.5);
-      ctx.lineTo(a.x + r * a.k, a.y + dr * a.k);
+      let open = false, last = 0, was = null;
+      for (let i = 0; i <= 32; i++) {
+        const q = (((from + i) % ROUND) + ROUND) % ROUND, e = list[q];
+        const at = e === null ? null : this.#way((from + i) * step, e);
+        if (!at) { if (open) { ctx.lineTo(last, h); open = false; } was = null; continue; }
+        if (!open) { ctx.moveTo(at[0], h); open = true; }
+        // The trees on it, where it is not steep: blocks, five to a step.
+        if (blocks && was && Math.abs(at[1] - was[1]) < blocks * 2) for (let b = 0; b < 5; b++) {
+          const x0 = was[0] + ((at[0] - was[0]) * b) / 5, x1 = was[0] + ((at[0] - was[0]) * (b + 1)) / 5,
+            y = was[1] + ((at[1] - was[1]) * (b + 0.5)) / 5 - blocks * (0.3 + hash(q * 5 + b));
+          ctx.lineTo(x0, y); ctx.lineTo(x1, y);
+        } else ctx.lineTo(at[0], at[1]);
+        last = at[0]; was = at;
+      }
+      if (open) ctx.lineTo(last, h);
       ctx.fill();
     };
-    const props = [];
-    for (let i = Math.floor((road.from + FAR * 0.9) / 9); i * 9 > road.from + 2; i--) props.push(i);
-    const things = props.map(i => ({ i, p: at(i * 9) })).filter(o => o.p);
-    // What a crest hides is left out; then each layer is painted whole, from
-    // far to near, so no layer shows through the seams of another.
-    const seen = [];
-    const hidden = new Array(end + 1).fill(false);
-    let top = Infinity;
-    for (let i = 1; i < end; i++) {
-      const a = P(i);
-      const b = P(i + 1);
-      if ((hidden[i] = b.y > top - 0.2)) continue;
-      top = b.y;
-      seen.unshift({ a, b, strip: Math.floor((road.from + road.z[i]) / 7) % 2 === 0, wet: wets[i] });
-    }
-    const behind = m => hidden[road.z.findIndex((z, i) => i > 0 && road.from + z >= m) - 1];
-    for (const { a, b, strip, wet } of seen) {
-      if (wet) quad(a, b, -400, 400, strip ? C('#86bddb') : C('#8fc3de'), DROP[wet]);
-      else quad(a, b, -400, 400, strip ? mix(mix(G('#b4d692'), G('#a2c98a'), hills), G('#a3c589'), high) : mix(mix(G('#aed28c'), G('#9cc384'), hills), G('#9dc084'), high));
-    }
-    if (!high && hills < 0.5) for (const { a, b, wet } of seen) if (!wet) quad(a, b, 4.6, 6.4, C('#9fd0e6')); // the ditch
-    // A dam: grass down to the water each side, stones where it meets it.
-    // On piers: the deck's edge, and a pier every 24 m under each side.
-    const DECK = WIDE + 0.9;
-    for (const { a, b, strip, wet } of seen) {
-      if (wet === 1) for (const e of [-1, 1]) {
-        quad(a, b, e * (WIDE + 0.35), e * (WIDE + 4), strip ? G('#a9cf88') : G('#a2ca82'), 0, DROP[1] - 0.6);
-        quad(a, b, e * (WIDE + 4), e * (WIDE + 5), C('#8d8a80'), DROP[1] - 0.6, DROP[1]);
+    // One side of each top in the shade, down to foot(the top, where it ends).
+    const shades = (list, colour, foot) => {
+      for (let i = 0; i <= 32; i++) {
+        const at = k => (((from + i + k) % ROUND) + ROUND) % ROUND;
+        if (list[at(0)] <= list[at(-1)] || list[at(0)] < 0.02) continue;
+        let k = 0;
+        while (k < 4 && list[at(k + 1)] < list[at(k)]) k++;
+        const down = foot(at(0), at(k), list);
+        if (!k || down === null) continue;
+        const p = [...Array.from({ length: k + 1 }, (_, n) => this.#way((from + i + n) * step, list[at(n)])), this.#way((from + i + k * 0.45) * step, down)];
+        if (p.every(Boolean)) shape(ctx, colour, ...p.flat());
       }
-      if (wet === 2) for (const e of [-1, 1]) quad(a, b, e * DECK, e * DECK, C('#a9a7a0'), 0, 1.1);
+    };
+    if (round.far) {
+      const { far, snow } = round, low = snow && far.map((v, q) => v - snow[q]);
+      ridge(far, C(snow ? '#f4f8fb' : this.off));
+      if (snow) ridge(low, C(this.off));
+      if (snow) shades(far, C('#d3e0ea'), q => (snow[q] ? low[q] : null));
+      shades(low || far, C(this.off, '', 0.95), (q, r, list) => Math.min(list[r], list[q] * 0.4));
     }
-    // A pier: 2.5 m along the road, out 1.6 m from the deck, from just
-    // under it down into the water.
-    for (let m = Math.floor((road.from + FAR * 0.9) / 24) * 24; m > road.from + 2; m -= 24) {
-      const p = at(m);
-      const q = at(m + 2.5);
-      if (!p || !q || waterAt(s.route, m) !== 2 || behind(m)) continue;
-      for (const e of [-1, 1]) {
-        const [o, u] = [e * DECK, e * (DECK + 1.6)];
-        quad(q, p, u, u, C('#8a877f'), 0.5, DROP[2]);
-        quad(p, q, o, u, C('#b5b2aa'), 0.5);
-        ctx.fillStyle = C('#9a978f');
-        ctx.fillRect(p.x + Math.min(o, u) * p.k, p.y + 0.5 * p.k, 1.6 * p.k, (DROP[2] - 0.5) * p.k);
+    const grad = ctx.createLinearGradient(0, horizon, 0, horizon + F * 0.35), near = C(this.near, 'land');
+    grad.addColorStop(0, near);
+    grad.addColorStop(1, C(mix(this.near, this.ground.meadow[0], 0.7), 'land'));
+    ridge(round.near, grad, land.region.hill ? 0 : F * 0.013);
+    if (land.region.hill) shades(round.near, C(this.near, 'land', 0.95), (q, r, list) => Math.min(list[r], list[q] * 0.35));
+    // The sea, a lake or a wide river: from shore to shore, a point where it ends.
+    for (let i = 0, run = []; round.sea && i <= 33; i++) {
+      const at = k => (((from + k) % ROUND) + ROUND) % ROUND, mid = k => (round.sea[at(k)] + round.coast[at(k)]) / 2, p = i < 33 && round.sea[at(i)] !== null
+        && this.#way((from + i) * step, round.sea[at(i)]);
+      if (p) {
+        if (!run.length && i) run.push([this.#way((from + i - 0.5) * step, mid(i))]);
+        run.push([p, this.#way((from + i) * step, round.coast[at(i)])]);
+      } else if (run.length) {
+        if (i < 33) run.push([this.#way((from + i - 0.5) * step, mid(i - 1))]);
+        const all = [...run.map(q => q[0]), ...run.map(q => q[1]).filter(Boolean).reverse()].filter(Boolean);
+        if (all.length > 2) shape(ctx, C('#93c2da'), ...all.flat());
+        run = [];
       }
     }
-    // In the rain the path and its verge are wet: darker.
-    const verge = C('#d9dfcf', { wet: (1 + pal.wet) / 2 }), deck = C('#cfccc4', { wet: (1 + pal.wet) / 2 }), path = C('#c65d49', { wet: pal.wet });
-    for (const { a, b, wet } of seen) quad(a, b, -(wet === 2 ? DECK : WIDE + 0.35), wet === 2 ? DECK : WIDE + 0.35, wet === 2 ? deck : verge);
-    for (const { a, b } of seen) quad(a, b, -WIDE, WIDE, path);
-    // White dashes down the middle, 1 m in every 3.
-    ctx.fillStyle = C('#ffffff');
-    for (let m = Math.ceil((road.from + 70) / 3) * 3; m > road.from + 1.5; m -= 3) {
-      const a = at(m);
-      const b = at(m + 1);
-      if (!a || !b || a.y < b.y || behind(m)) continue;
-      ctx.beginPath();
-      ctx.moveTo(a.x - 0.05 * a.k, a.y);
-      ctx.lineTo(b.x - 0.05 * b.k, b.y);
-      ctx.lineTo(b.x + 0.05 * b.k, b.y);
-      ctx.lineTo(a.x + 0.05 * a.k, a.y);
-      ctx.fill();
+    if (!land.region.hill) this.#landmarks(near, F, round.near);
+    // Wind turbines and the like, far over the land.
+    for (const o of land.towers.map(t => ({ t, f: (t.x - cam.x) * this.v.sy + (t.y - cam.y) * this.v.cy })).filter(o => o.f > 40 && o.f < 1700).sort((a, b) => b.f - a.f)) {
+      const { x, y, kind, high } = o.t, k = F / o.f, q = this.#way(Math.atan2(x - cam.x, y - cam.y), 0);
+      if (!q || q[0] < -100 * k || q[0] > w + 100 * k) continue;
+      this.pen.far = Math.min(0.45, o.f / 2600);
+      tower(this.pen, kind, q[0], Math.max(q[1], horizon) + 1, k * EX, high, this.life);
     }
-    // The lines across it, those far off first.
-    const across = (s.lines || []).flatMap(l => passes(s.route, l.at, road.from, road.from + FAR * 0.6).map(m => ({ l, m }))).sort((a, b) => b.m - a.m);
-    for (const { l, m } of across) {
-      if (behind(m)) continue;
-      for (const [o0, o1, f0, f1, c] of pattern(l, WIDE)) {
-        const a = at(Math.max(road.from + 1.3, m + f0)), b = at(m + f1);
-        if (!a || !b || b.y > a.y) continue;
-        ctx.fillStyle = C(c, { wet: pal.wet });
-        ctx.beginPath();
-        ctx.moveTo(a.x + o0 * a.k, a.y);
-        ctx.lineTo(b.x + o0 * b.k, b.y);
-        ctx.lineTo(b.x + o1 * b.k, b.y);
-        ctx.lineTo(a.x + o1 * a.k, a.y);
-        ctx.fill();
+    // Birds on their way, in a V.
+    for (let i = 0; i < 3; i++) {
+      const q = this.#way(hash(i + 3 + Math.floor(s.d / 900)) * 6.283 + this.life * 0.012 * (i % 2 ? 1 : -1), 0.13 + 0.12 * hash(i + 23)), k = F / 75,
+        m = 3 + Math.floor(hash(i + 5) * 5);
+      this.pen.far = 0.1;
+      if (q) for (let b = 0; b < m; b++) bird(this.pen, q[0] + (b - m / 2) * 1.5 * k, q[1] + Math.abs(b - (m - 1) / 2) * 0.8 * k, k, Math.sin(this.life * 8 + b * 1.7) || 0.4);
+    }
+  }
+
+  // d on the route itself, as ridden there and back or round and round.
+  #along(d) {
+    const T = this.land.total;
+    if (d < 0) return this.route.loop ? d + T : 0;
+    const x = d % T;
+    return this.route.loop || Math.floor(d / T) % 2 === 0 ? x : T - x;
+  }
+
+  // Far off in flat land a church here and there, and in the Low Countries a mill.
+  #landmarks(colour, F, ridge) {
+    const mills = ['nl', 'coast', 'flemish'].includes(this.land.style), { ctx } = this;
+    for (let i = 0; i < 26; i++) {
+      const a = (i + 0.15 + 0.7 * hash(i + 31)) * 0.2417, n = Math.round((a * ROUND) / 2 / Math.PI) % ROUND, q = this.#way(a, ridge[n]), r = hash(i + 57);
+      if (!q || r > 0.62) continue;
+      const [x, y] = q, u = F * (0.04 + 0.025 * hash(i + 91));
+      ctx.fillStyle = colour;
+      if (mills && r < 0.24) { mill(ctx, x, y, u * 0.85, colour, colour, this.life); continue; }
+      ctx.fillRect(x, y - u * 0.42, u * 0.75, u * 0.42);
+      ctx.fillRect(x - u * 0.2, y - u * 0.72, u * 0.24, u * 0.72);
+      ctx.beginPath(); ctx.moveTo(x - u * 0.24, y - u * 0.72); ctx.lineTo(x - u * 0.08, y - u * 1.35); ctx.lineTo(x + u * 0.08, y - u * 0.72); ctx.fill();
+    }
+  }
+
+  // The land. Nothing on one square of it can hide anything on another that
+  // lies farther both ways from the camera's, or as far one way: so from the
+  // farthest in, by how many squares off they are, across and along together,
+  // each with all that lies on it, and then what stands there. That is right
+  // whatever the heights, for the leg of a hairpin above or below too.
+  #land(s, riders) {
+    const { land, levels, pen, p: { C, L, wet, light }, v: { x: ex, y: ey, sy, cy, mx, w, F } } = this, I = Math.floor(ex / CELL), J = Math.floor(ey / CELL),
+      wide = Math.max(mx, w - mx) / F;
+    const sight = L.fog ? 180 : SIGHT, flat = light([0, 0, 1]);
+    for (const l of levels) { l.squares.length = 0; l.over.length = 0; l.stands.length = 0; }
+    // As near as what stands there comes: after the nearest square it is on.
+    const near = (x, y, r) => Math.max(0, Math.floor((x - r) / CELL) - I, I - Math.floor((x + r) / CELL)) + Math.max(0, Math.floor((y - r) / CELL) - J,
+      J - Math.floor((y + r) / CELL));
+    const stand = o => {
+      const dx = o.x - ex, dy = o.y - ey, f = o.f = dx * sy + dy * cy, side = Math.abs(dx * cy - dy * sy), r = o.r || 1;
+      if (f + r < NEAR || f > Math.min(sight, TO[o.what] || SIGHT) || side - r > wide * Math.max(f, 1) + 3 || (o.s < 1 && f > 45)) return;
+      levels[Math.min(levels.length - 1, near(o.x, o.y, Math.max(1, r)))].stands.push(o); // a square's paint goes on up to 0.9 m past it
+    };
+    for (let j = J - R; j <= J + R; j++) for (let i = I - R; i <= I + R; i++) {
+      const dx = (i + 0.5) * CELL - ex, dy = (j + 0.5) * CELL - ey, f = dx * sy + dy * cy;
+      if (f < -15 || f > sight || Math.abs(dx * cy - dy * sy) > wide * Math.max(f, 0) + 26) continue;
+      const o = land.square(i, j);
+      if (!o) continue;
+      o.f = f;
+      levels[Math.abs(i - I) + Math.abs(j - J)].squares.push(o);
+      for (const t of o.stands) stand(t);
+    }
+    const N = Math.ceil(TO.animal / FIELD), a0 = Math.floor(ex / FIELD), b0 = Math.floor(ey / FIELD);
+    for (let b = b0 - N; b <= b0 + N; b++) for (let a = a0 - N; a <= a0 + N; a++) for (const o of land.field(a, b)) {
+      if (o.what === 'tractor') { const at = drives(o, this.life); stand({ ...o, ...at, z: land.ele(at.x, at.y) }); } else stand(o);
+    }
+    this.#birds(s, stand);
+    for (const [k, points] of land.tracks.entries()) {
+      if (Math.hypot(points[0][0] - ex, points[0][1] - ey) > 1500) continue;
+      train(points, this.life, hash(k)).forEach(([x, y, dir], q, all) => stand({ what: 'coach', x, y, dir, z: land.ele(x, y) + 0.2, r: 8, front: !q || q === all.length - 1 }));
+    }
+    for (const o of riders) stand(o);
+    this.#across(s, near);
+    // From far to near.
+    for (let n = levels.length - 1; n >= 0; n--) {
+      const { squares, over, stands } = levels[n];
+      for (const o of squares) {
+        const { i, j, z, k } = o, x = i * CELL, y = j * CELL, m = 0.2, far = this.#haze(o.f), water = k === 'water', snow = water ? 0 : this.snowAt((z[0] + z[2]) / 2),
+          of = GROWN.has(k) ? 'land' : '';
+        let two = this.ground[k];
+        if (k === 'farm') two = CROPS[Math.floor(hash(Math.floor(i / 4) * 31 + Math.floor(j / 4) * 17) * CROPS.length)];
+        // Lighter and darker by the way it slopes, against the sun of the ride.
+        const e = (z[1] + z[2] - z[0] - z[3]) / 40, u = (z[2] + z[3] - z[0] - z[1]) / 40, l = Math.hypot(e, u, 1);
+        const lit = water ? 1 : Math.min(1.12, Math.max(0.76, 1 + 0.75 * (light([-e / l, -u / l, 1 / l]) / flat - 1)));
+        this.#poly([x - m, y - m, z[0], x + CELL + m, y - m, z[1], x + CELL + m, y + CELL + m, z[2], x - m, y + CELL + m, z[3]],
+          C(two[(land.endless ? j : i + j) & 1], of, lit, snow, far));
+        for (const [what, p, to] of o.flats) {
+          if (o.f > to + 10) continue;
+          const wetter = what === 'path' || what === 'road' || what === 'cobble' || what === 'gravel' ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1;
+          this.#poly(p, what === 'bank' ? C(this.ground.grass[1], 'land', 0.93, snow, far) : C(this.paint[what], '', wetter, what === 'verge' || what === 't' ? snow : 0, far));
+        }
+      }
+      for (const [colour, p] of over) this.#poly(p, colour);
+      if (stands.length > 1) stands.sort((a, b) => b.f - a.f);
+      for (const o of stands) this.#stand(o);
+    }
+    pen.far = 0;
+  }
+
+  // One of what stands on the land, where it stands.
+  #stand(o) {
+    const { pen, ctx, land, v: { x, y, z, ground, sy, cy, sp, cp, F, mx, my, w } } = this;
+    pen.far = this.#haze(o.f);
+    pen.snow = this.snowAt(o.z);
+    if (o.what === 'house') { if (o.f > 2 + o.r * 0.6) house(pen, o, o.f, (px, py) => land.ele(px, py)); return; }
+    if (o.what === 'coach') { coach(pen, o.x, o.y, o.dir, o.z, o.front); return; }
+    if (o.what === 'vines') {
+      const c = pen.leaf('#7f9f56'), t = pen.leaf('#95b268');
+      this.#poly([o.x0, o.y0, o.z0, o.x1, o.y1, o.z1, o.x1, o.y1, o.z1 + 1.2, o.x0, o.y0, o.z0 + 1.2], c);
+      if (o.f < 60) this.#poly([o.x0, o.y0, o.z0 + 0.9, o.x1, o.y1, o.z1 + 0.9, o.x1, o.y1, o.z1 + 1.2, o.x0, o.y0, o.z0 + 1.2], t);
+      return;
+    }
+    const dx = o.x - x, dy = o.y - y, dz = ground + (o.z - ground) * EX - z, f0 = dx * sy + dy * cy, f = f0 * cp + dz * sp;
+    if (f < NEAR) return;
+    const k = F / f, px = mx + (dx * cy - dy * sy) * k, py = my - (dz * cp - f0 * sp) * k;
+    if (o.what === 'rider') { this.#rider(o, px, py, k); return; }
+    const reach = (o.s || 3) * k;
+    if (px < -reach || px > w + reach) return;
+    // Which way it goes, as seen from here.
+    const side = () => Math.sin(o.dir - Math.atan2(dx, dy));
+    if (o.what === 'tree') tree(pen, o.kind, px, py, k * o.s, o.seed);
+    else if (o.what === 'animal') animal(pen, o.kind, px, py, k * 1.25, side(), o.seed, this.life);
+    else if (o.what === 'tractor') tractor(pen, px, py, k, side(), o.colour, this.life);
+    else if (o.what === 'bird') bird(pen, px, py - o.up * k, k, o.flap, o.colour);
+    else if (o.what === 'post') post(pen, px, py, k, o.n);
+    else if (o.what === 'sign') sign(pen, px, py, k, o.name, land.rules.sign);
+  }
+
+  #rider({ rider, turned, lean }, x, y, k) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(lean);
+    cyclist(ctx, 0, 0, k, rider, turned);
+    ctx.restore();
+  }
+
+  // The flocks beside the road, and up and away as one of us comes by.
+  #birds(s, stand) {
+    const { land, flown, life } = this, len = land.endless ? 2600 : land.total, part = Math.floor(s.d / len);
+    for (const n of land.endless ? [part, part + 1] : [0]) {
+      if (!this.flocks.has(n)) { if (this.flocks.size > 4) this.flocks.clear(); this.flocks.set(n, flocks(land, d => land.place(d + n * len), len)); }
+      for (const f of this.flocks.get(n)) {
+        const far = Math.hypot(f.x - this.cam.x, f.y - this.cam.y);
+        if (far > TO.bird) { if (far > 400) flown.delete(f); continue; }
+        if (!flown.has(f) && !this.still && s.riders.some(r => { const p = land.place(r.d); return startles(f, p.x, p.y); })) flown.set(f, life);
+        const t = flown.has(f) ? life - flown.get(f) : 0;
+        if (t > GONE) continue;
+        const z = land.ele(f.x, f.y), colour = f.seed < 0.5 ? '#46525a' : f.seed < 0.8 ? '#6b5a48' : '#ffffff';
+        for (let q = 0; q < f.n; q++) { const [x, y, up, flap] = flight(f, q, t); stand({ what: 'bird', x, y, z, up, flap, colour, r: 0.5 }); }
       }
     }
-    // On piers, a rail each side on a post every 3 m; nothing of the land
-    // stands in the water.
-    for (const { a, b, wet } of seen) if (wet === 2) for (const e of [-1, 1]) quad(a, b, e * (DECK - 0.1), e * (DECK - 0.1), C('#eef1f2'), -1.05, -0.95);
-    ctx.fillStyle = C('#eef1f2');
-    for (let m = Math.ceil((road.from + 60) / 3) * 3; m > road.from + 1.5; m -= 3) {
-      const p = at(m);
-      if (!p || waterAt(s.route, m) !== 2 || behind(m)) continue;
-      for (const e of [-1, 1]) ctx.fillRect(p.x + (e * (DECK - 0.1) - 0.03) * p.k, p.y - 1 * p.k, Math.max(1, 0.06 * p.k), p.k);
+  }
+
+  // The lines across the road.
+  #across(s, near) {
+    const { land, levels, p: { C, wet } } = this;
+    for (const l of s.lines || []) for (const m of passes(s.route, l.at, s.d - 12, s.d + 190)) {
+      const { half: hw } = land.own(this.#along(m));
+      for (const [o0, o1, f0, f1, colour] of pattern(l, hw)) {
+        const [a, b] = [f0, f1].map(f => land.place(Math.max(0, m + f))), at = (p, o) => [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + 0.08];
+        levels[Math.min(levels.length - 1, near((a.x + b.x) / 2, (a.y + b.y) / 2, hw))].over.push([C(colour, '', wet),
+          [...at(a, o0), ...at(b, o0), ...at(b, o1), ...at(a, o1)]]);
+      }
     }
-    // Fog: over the land the further the thicker; what stands in it fades by how far it is.
-    if (fog) mist(ctx, w, h, edge, pal.hazeRgb);
-    for (const t of things) {
-      if (behind(t.i * 9) || waterAt(s.route, t.i * 9)) continue;
-      if (fog) ctx.globalAlpha = Math.exp(-(t.i * 9 - road.from) / 55);
-      thing(ctx, t, high, hills, pal);
-    }
-    ctx.globalAlpha = 1;
   }
 }
-
-// Fog over the land, from the horizon down: thick far off, thin near.
-function mist(ctx, w, h, edge, [r, g, b]) {
-  const grad = ctx.createLinearGradient(0, edge - 2, 0, h);
-  grad.addColorStop(0, `rgba(${r},${g},${b},.97)`);
-  grad.addColorStop(0.15, `rgba(${r},${g},${b},.75)`);
-  grad.addColorStop(0.5, `rgba(${r},${g},${b},.3)`);
-  grad.addColorStop(1, `rgba(${r},${g},${b},.1)`);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, edge - 2, w, h - edge + 2);
-}
+// For #poly, over and over: a shape's points from the camera, right, up and ahead, and on the screen.
+const [A, B, D, X, Y] = Array.from({ length: 5 }, () => new Float64Array(512));
 
 // Rain: streaks that fall, slanting a little, over all of it. t: s.
 export function rain(ctx, w, h, L, t) {
@@ -356,233 +494,6 @@ export function rain(ctx, w, h, L, t) {
     ctx.lineTo(x - len * 0.18, y + len);
   }
   ctx.stroke();
-}
-
-// Of '#rrggbb' or what mix gave: mixed twice, the grass was no colour at all.
-function mix(a, b, t) {
-  const n = s => (s[0] === '#' ? [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)) : s.match(/\d+/g).map(Number));
-  const x = n(a);
-  const y = n(b);
-  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join()})`;
-}
-
-// Clouds: more under a grey sky, and greyer; warmer in the evening.
-function clouds(ctx, w, horizon, pan, d, { n, grey, warm } = { n: 12, grey: 0, warm: 0 }) {
-  const c = [255, 255, 255].map((v, i) => v + ([196, 204, 211][i] - v) * grey + ([255, 226, 196][i] - v) * warm * (1 - grey));
-  ctx.fillStyle = `rgba(${c.map(Math.round).join()},${grey > 0.85 ? 0.45 : 0.85})`;
-  for (let i = 0; i < n; i++) {
-    const r = 18 + hash(i) * 46;
-    const x = ((hash(i + 40) * 5 * w - pan + d * 0.15) % (5 * w) + 5 * w) % (5 * w) - w * 0.5;
-    if (x > w * 1.3) continue;
-    const y = horizon * (0.12 + hash(i + 80) * 0.5);
-    ctx.beginPath();
-    ctx.ellipse(x, y, r * 1.9, r * 0.36, 0, 0, 7);
-    ctx.ellipse(x + r * 0.5, y - r * 0.25, r, r * 0.42, 0, 0, 7);
-    ctx.ellipse(x - r * 0.6, y - r * 0.15, r * 0.7, r * 0.3, 0, 0, 7);
-    ctx.fill();
-  }
-}
-
-function peaks(ctx, w, y, pan, high, C) {
-  for (const [k, color, tall] of [[0, '#c5d9e4', 0.34], [1, '#a9c4cf', 0.2]]) {
-    ctx.fillStyle = C(color);
-    ctx.beginPath();
-    ctx.moveTo(0, y + 2);
-    const step = w / 5;
-    const off = (pan * (0.6 + k * 0.4)) % step;
-    const base = Math.floor((pan * (0.6 + k * 0.4)) / step);
-    for (let i = -1; i <= 7; i++) ctx.lineTo(i * step - off, y - (i & 1 ? 0.45 : 1) * (0.5 + 0.5 * hash(((base + i + 500) % 25) + k * 60)) * tall * y * high * 1.6);
-    ctx.lineTo(w, y + 2);
-    ctx.fill();
-  }
-}
-
-// Far trees, a church and a windmill.
-function skyline(ctx, w, y, pan, a, color) {
-  ctx.globalAlpha = a;
-  ctx.fillStyle = color;
-  const step = 26;
-  for (let i = Math.floor(pan / step) - 1; i * step - pan < w + step; i++) {
-    const n = ((i % 400) + 400) % 400;
-    const x = i * step - pan;
-    const t = 3 + hash(n) * 9;
-    ctx.fillRect(x, y - t, step + 1, t + 2);
-    if (n % 61 === 7) { // a church
-      ctx.fillRect(x, y - 24, 9, 24);
-      ctx.beginPath();
-      ctx.moveTo(x - 1, y - 24);
-      ctx.lineTo(x + 4.5, y - 44);
-      ctx.lineTo(x + 10, y - 24);
-      ctx.fill();
-    }
-    if (n % 83 === 30) { // a windmill
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + 4, y - 24);
-      ctx.lineTo(x + 12, y - 24);
-      ctx.lineTo(x + 16, y);
-      ctx.fill();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      for (const q of [0.4, 1.97]) {
-        ctx.beginPath();
-        ctx.moveTo(x + 8 - Math.cos(q) * 19, y - 25 - Math.sin(q) * 19);
-        ctx.lineTo(x + 8 + Math.cos(q) * 19, y - 25 + Math.sin(q) * 19);
-        ctx.stroke();
-      }
-    }
-  }
-  ctx.globalAlpha = 1;
-}
-
-// What stands along the road, the same every time one comes by: in the
-// polder poplars and cows, in the hills a wood on both sides, up high pines.
-// In winter the broad trees and poplars are bare, and the cows inside.
-function thing(ctx, { i, p }, high, hills, P = SUMMER) {
-  const r = hash(i);
-  const left = hash(i + 9) < 0.5;
-  const side = left ? -1 : 1;
-  const k = p.k;
-  const { C } = P;
-  const broad = P.bare ? bareOak : oak;
-  if (i % 11 === 0) return post(ctx, p.x + 2.7 * k, p.y, k, 10 + (Math.abs(i) % 89));
-  if (high <= 0.5 && hills > 0.5) {
-    if (r < 0.12) return undefined;
-    const near = p.x + side * (3.4 + r * 9) * k;
-    if (hash(i + 3) < 0.55) broad(ctx, near, p.y, k * (6 + r * 6), C);
-    broad(ctx, p.x - side * (4 + hash(i + 5) * 10) * k, p.y, k * (6 + hash(i + 7) * 5), C);
-    return undefined;
-  }
-  if (r < 0.45) return undefined;
-  const x = p.x + side * (left ? 4 + r * 14 : 8 + r * 14) * k;
-  if (high > 0.5) return pine(ctx, x, p.y, k * (4 + r * 5), C);
-  if (r < 0.8) return (P.bare ? barePoplar : poplar)(ctx, x, p.y, k * (5 + r * 5), C);
-  return P.bare ? undefined : cow(ctx, p.x + side * (left ? 7 : 10) * (1 + r) * k, p.y, k);
-}
-
-// A cycling-node post, with its green ring.
-function post(ctx, x, y, k, n) {
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(x - 0.05 * k, y - 1.5 * k, 0.1 * k, 1.5 * k);
-  ctx.beginPath();
-  ctx.arc(x, y - 1.6 * k, 0.28 * k, 0, 7);
-  ctx.fill();
-  ctx.strokeStyle = '#0b7a4b';
-  ctx.lineWidth = 0.07 * k;
-  ctx.stroke();
-  if (k < 28) return;
-  ctx.fillStyle = '#0b7a4b';
-  ctx.font = `800 ${0.28 * k}px Overpass, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.fillText(n, x, y - 1.5 * k);
-}
-
-// Rolling hills far off, two layers, wooded.
-function rolling(ctx, w, y, pan, a, C) {
-  ctx.globalAlpha = a;
-  for (const [k, color, tall] of [[0, '#a8c6a6', 0.13], [1, '#8fb68c', 0.08]]) {
-    const off = pan * (0.5 + k * 0.4);
-    ctx.fillStyle = C(color);
-    ctx.beginPath();
-    ctx.moveTo(0, y + 2);
-    for (let x = 0; x <= w + 8; x += 8) {
-      const u = (x + off) / w;
-      const bump = 0.55 + 0.25 * Math.sin(u * 5.1 + k * 2) + 0.2 * Math.sin(u * 13.7 + k * 5);
-      ctx.lineTo(x, y - bump * tall * y);
-    }
-    ctx.lineTo(w, y + 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-}
-
-// A broad tree: an oak or a beech, as in the woods near Nijmegen.
-function oak(ctx, x, y, s, C) {
-  ctx.fillStyle = C('#7d6a52');
-  ctx.fillRect(x - s * 0.03, y - s * 0.35, s * 0.06, s * 0.35);
-  ctx.fillStyle = C('#5f9a5c');
-  ctx.beginPath();
-  ctx.ellipse(x, y - s * 0.62, s * 0.3, s * 0.3, 0, 0, 7);
-  ctx.ellipse(x - s * 0.18, y - s * 0.5, s * 0.2, s * 0.18, 0, 0, 7);
-  ctx.ellipse(x + s * 0.2, y - s * 0.52, s * 0.19, s * 0.17, 0, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = C('#74ad68');
-  ctx.beginPath();
-  ctx.ellipse(x - s * 0.06, y - s * 0.7, s * 0.16, s * 0.14, 0, 0, 7);
-  ctx.fill();
-}
-
-// A broad tree in winter: the trunk, its boughs, and a haze of twigs. The
-// haze is fainter than the tree; in fog the whole fades (the alpha given).
-function bareOak(ctx, x, y, s, C) {
-  const a = ctx.globalAlpha;
-  ctx.fillStyle = C('#8a7a6a');
-  ctx.globalAlpha = a * 0.45;
-  ctx.beginPath();
-  ctx.ellipse(x, y - s * 0.62, s * 0.3, s * 0.3, 0, 0, 7);
-  ctx.fill();
-  ctx.globalAlpha = a;
-  ctx.strokeStyle = C('#6b5a4a');
-  ctx.lineCap = 'round';
-  ctx.lineWidth = Math.max(1, s * 0.05);
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x, y - s * 0.42);
-  ctx.stroke();
-  ctx.lineWidth = Math.max(1, s * 0.022);
-  ctx.beginPath();
-  for (const [a, b, c, d] of [[0, 0.4, -0.22, 0.78], [0, 0.42, 0.24, 0.8], [0, 0.45, 0.04, 0.9], [0, 0.36, -0.28, 0.58], [0, 0.38, 0.3, 0.6]]) {
-    ctx.moveTo(x + a * s, y - b * s);
-    ctx.lineTo(x + c * s, y - d * s);
-  }
-  ctx.stroke();
-}
-
-function poplar(ctx, x, y, s, C) {
-  ctx.fillStyle = C('#8f7a5f');
-  ctx.fillRect(x - s * 0.02, y - s * 0.25, s * 0.04, s * 0.25);
-  ctx.fillStyle = C('#6fae6b');
-  ctx.beginPath();
-  ctx.ellipse(x, y - s * 0.6, s * 0.14, s * 0.42, 0, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = C('#83bd78');
-  ctx.beginPath();
-  ctx.ellipse(x - s * 0.03, y - s * 0.64, s * 0.08, s * 0.34, 0, 0, 7);
-  ctx.fill();
-}
-
-// A poplar in winter: a narrow broom of twigs, faint as the oak's.
-function barePoplar(ctx, x, y, s, C) {
-  const a = ctx.globalAlpha;
-  ctx.fillStyle = C('#857565');
-  ctx.globalAlpha = a * 0.5;
-  ctx.beginPath();
-  ctx.ellipse(x, y - s * 0.6, s * 0.12, s * 0.42, 0, 0, 7);
-  ctx.fill();
-  ctx.globalAlpha = a;
-  ctx.fillStyle = C('#6b5a4a');
-  ctx.fillRect(x - s * 0.018, y - s * 0.85, s * 0.036, s * 0.85);
-}
-
-function pine(ctx, x, y, s, C) {
-  for (const [c, a, b, t] of [['#4f8f6b', 0.24, 0.12, 0.7], ['#5f9f78', 0.18, 0.42, 1]]) {
-    ctx.fillStyle = C(c);
-    ctx.beginPath();
-    ctx.moveTo(x - s * a, y - s * b);
-    ctx.lineTo(x, y - s * t);
-    ctx.lineTo(x + s * a, y - s * b);
-    ctx.fill();
-  }
-}
-
-function cow(ctx, x, y, k) {
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(x - 0.9 * k, y - 1.35 * k, 1.8 * k, 0.8 * k);
-  ctx.fillRect(x + 0.8 * k, y - 1.5 * k, 0.5 * k, 0.45 * k);
-  ctx.fillStyle = '#3c4a52';
-  ctx.fillRect(x - 0.6 * k, y - 1.35 * k, 0.5 * k, 0.5 * k);
-  ctx.fillRect(x + 0.2 * k, y - 1.1 * k, 0.45 * k, 0.5 * k);
-  for (const l of [-0.8, -0.55, 0.45, 0.7]) ctx.fillRect(x + l * k, y - 0.6 * k, 0.11 * k, 0.6 * k);
 }
 
 // A rider from behind, standing on the road at (x, y), k px to a metre; a:

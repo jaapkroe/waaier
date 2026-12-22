@@ -93,24 +93,25 @@ test('in fog the drawn road fades what stands in it by how far it is: the bare t
   const { unpack } = await import('../web/js/engine/route.js');
   const route = unpack(JSON.parse(readFileSync(new URL('../web/roads/zevenheuvelen.json', import.meta.url), 'utf8')));
   for (const season of K.SEASONS) {
-    // A canvas that keeps what is painted: its alpha, and whether it is of a
-    // gradient. The last of those is the fog's veil; after it what stands in it.
+    // A canvas that keeps the colours painted, from far to near.
     const painted = [];
     const ctx = new Proxy({ globalAlpha: 1, fillStyle: '' }, {
       get(o, k) {
         if (k in o) return o[k];
         if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
         if (k === 'measureText') return () => ({ width: 10 });
-        if (['fill', 'fillRect', 'stroke'].includes(k)) return () => painted.push([k !== 'stroke' && typeof o.fillStyle === 'object', o.globalAlpha]);
+        if (['fill', 'fillRect'].includes(k)) return () => { if (typeof o.fillStyle === 'string') painted.push(o.fillStyle); };
         return () => {};
       },
       set(o, k, v) { o[k] = v; return true; },
     });
-    const w = new World({ clientWidth: 800, clientHeight: 500, getContext: () => ctx });
-    w.setSky(K.skyOf({ season, weather: 'fog' }, 51.8));
+    const w = new World({ clientWidth: 800, clientHeight: 500, getContext: () => ctx }), sky = K.skyOf({ season, weather: 'fog' }, 51.8);
+    w.setSky(sky);
     w.draw({ route, d: 3000, riders: [], dt: 0.03 });
-    const veil = painted.findLastIndex(([grad]) => grad), standing = painted.slice(veil + 1).map(([, a]) => a);
-    assert.ok(standing.length > 30 && standing.every(a => a < 0.95), `${season}: ${standing.filter(a => a >= 0.95).length} of ${standing.length} not faded`);
+    // How far each is from the haze, on average: far off all but gone, near by not.
+    const haze = K.lightOf(sky).haze.map(v => v * 255), land = painted.filter(c => c.startsWith('rgb('));
+    const clear = list => list.reduce((sum, c) => sum + Math.hypot(...c.match(/\d+/g).map((v, i) => v - haze[i])), 0) / list.length, n = Math.floor(land.length / 5);
+    assert.ok(land.length > 200 && clear(land.slice(0, n)) < 0.4 * clear(land.slice(-n)), `${season}: ${clear(land.slice(0, n)).toFixed(0)} far off, ${clear(land.slice(-n)).toFixed(0)} near`);
   }
 });
 

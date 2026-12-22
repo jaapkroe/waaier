@@ -626,15 +626,42 @@ when the route lies in it. Without WebGL2, module workers or
 `DecompressionStream`, or when the GPU is lost, the drawn road goes on and
 the setting goes off.
 
-## Water in the drawn road
+## The drawn road
 
-The drawn road (`web/js/view/world.js`) loads no world, but
-`roads/<id>.json` says where the road has water on both sides: `water`,
-`[from, to, piers]` in metres of the road, made from the route's world by
-`waters` in `scenery.js` when `node routes/routes.mjs` builds the routes
-(`waterAt` in `route.js` finds them along the road). There it draws a dam,
-or a deck on piers where the road lies over the water, and nothing of the
-land stands in it.
+In 2D the road goes through its own land too, in flat colours and few
+shapes: fields, woods and vineyards in squares of 20 m, the houses, churches
+and roads beside it, water with dams and piers, rails with a train now and
+then, and the hills or the skyline all round. `web/js/view/world.js` paints
+it on a 2D canvas, with `web/js/view/blocks.js` for what stands on the land,
+along the line of the 3D world, with its camera and lens (`line`, `camera`,
+`lens` in `scenery.js`).
+
+It loads no world. What it needs is in `roads/<id>.json`, some 5 to 25 kB
+gzipped: `around`, which `routes/around.mjs` makes of the route's world when
+`node routes/routes.mjs` builds the routes (its parts are named there), and
+`water`, `[from, to, piers]` in metres of the road, where it has water on both
+sides (`waters` in `scenery.js`, `waterAt` in `route.js`). A road by a slope
+lies on the land as in 3D: near it the ground is as high as the road, of two
+legs of a hairpin the lower.
+
+`web/js/engine/around.js` opens it as a `Land`, and makes each square as it
+comes into sight. A rider's own GPX file has no `around`: its land is made by
+rule along its real line and heights (`Made`), and the open road and the
+home page go straight through a polder (`Polder`).
+
+The squares are painted from far to near by how many squares off they are,
+across and along together: nothing on a square can hide what is on one farther
+both ways, so a hairpin's upper leg, a dip and a bridge come out right at any
+height. The road is cut along the squares and painted with the one it lies
+on. What stands on the land follows the nearest square it touches.
+
+Who grazes where is one for both pictures: `web/js/engine/herds.js` places
+the animals of the region (`herds` in `looks.js`) field by field, the same for
+every rider; also the flocks that fly up as one comes by, the tractor and
+the train. They stand still for who asked the device for less motion.
+
+Where a device does not keep up, the picture is drawn coarser (`Pace`), as the
+3D world.
 
 ## The road's surface
 
@@ -647,8 +674,8 @@ the map's road that the route rides at each point (below); `surfaces` closes
 small gaps and leaves out short stretches.
 
 The app rides them: they roll harder ([physics](physics.md#the-roads-surface)),
-the profile names them, and in 3D the road has their colour, their picture
-and no lines.
+the profile names them, the road has their colour and no lines, and in 3D
+their picture.
 Its class for how it looks is the map's without its slips (`steady`); a
 road looks the same where the route leaves it (`roadOf`).
 

@@ -98,3 +98,60 @@ test('a rider’s own road has land made by rule, the open road a polder', () =>
   const polder = open(null);
   for (const d of [0, 5000, 123456]) { const q = polder.place(d); assert.ok(q.y === d && polder.square(Math.floor(q.x / CELL), Math.floor(q.y / CELL)).flats.some(([what]) => what === 'path')); }
 });
+
+// ---------- the painter ----------
+
+// A canvas that keeps what was filled: [colour, points].
+function painter(w = 640, h = 400) {
+  const fills = [];
+  let path = [];
+  const ctx = new Proxy({ globalAlpha: 1, fillStyle: '' }, {
+    get(o, k) {
+      if (k in o) return o[k];
+      if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
+      if (k === 'measureText') return () => ({ width: 10 });
+      if (k === 'beginPath') return () => { path = []; };
+      if (k === 'moveTo' || k === 'lineTo') return (x, y) => path.push(x, y);
+      if (k === 'fill') return () => fills.push([o.fillStyle, path]);
+      if (k === 'fillRect') return (x, y, a, b) => fills.push([o.fillStyle, [x, y, x + a, y, x + a, y + b, x, y + b]]);
+      return () => {};
+    },
+    set(o, k, v) { o[k] = v; return true; },
+  });
+  return { fills, canvas: { clientWidth: w, clientHeight: h, getContext: () => ctx } };
+}
+const inside = (p, x, y) => {
+  let on = false;
+  for (let a = p.length - 2, b = 0; b < p.length; a = b, b += 2) if (p[a + 1] > y !== p[b + 1] > y && x < ((p[b] - p[a]) * (y - p[a + 1])) / (p[b + 1] - p[a + 1]) + p[a]) on = !on;
+  return on;
+};
+
+// The one hard part of painting the land without depth: the road one rides on
+// is never covered by the ground of another square, on any route, at any bend
+// or crest; and a frame takes no more shapes than a phone can draw.
+test('the road under the riders is always seen, on every route, in a few thousand shapes', async () => {
+  const { World } = await import('../web/js/view/world.js');
+  for (const p of ROADS) {
+    const { fills, canvas } = painter(), w = new World(canvas), route = unpack(p);
+    for (let k = 0; k < 6; k++) {
+      const d = Math.round(route.total * (0.04 + 0.17 * k));
+      fills.length = 0;
+      w.cam = null;
+      w.draw({ route, d, dt: 0.03, eye: 0.75, riders: [{ id: 1, d, side: 0.75, color: '#123456' }] });
+      assert.ok(fills.length < 2600, `${p.id} at ${d} m: ${fills.length} shapes`);
+      // Half a metre to the left of my wheel, on the road.
+      const [{ x, y, k: m }] = canvas.riders, last = fills.findLast(([, q]) => q.length && inside(q, x - 0.6 * m, y - 1));
+      const roads = ['path', 'road', 'cobble', 'cobble dark', 'gravel', 'gravel dark', 'white', 'line mid', 'line edge'].map(what => w.p.C(w.paint[what], '', w.p.wet));
+      assert.ok(last && roads.includes(last[0]), `${p.id} at ${d} m: ${last?.[0]} where the road is`);
+    }
+  }
+});
+
+test('a lap on, the picture is the same', async () => {
+  const { World } = await import('../web/js/view/world.js'), route = unpack(ROADS.find(p => p.id === 'cauberg'));
+  const at = d => { const { fills, canvas } = painter(), w = new World(canvas); w.draw({ route, d, dt: 0, riders: [] }); return fills; };
+  // The clouds and the far birds go their own way: only the land.
+  const land = f => f.filter(([c, p]) => typeof c === 'string' && p.length === 8).slice(-200);
+  assert.ok(route.loop);
+  assert.deepEqual(land(at(2000)).map(f => f[0]), land(at(2000 + route.total)).map(f => f[0]));
+});

@@ -997,8 +997,8 @@ export function rideScreen(app) {
     street?.update(d);
     const bare = !!street?.live;
     el.classList.toggle('photos', bare);
-    // Whose photos, or whose map the 3D world is made from.
-    const credit = bare ? street.by : three ? shown.by : '';
+    // Whose photos, or whose map the 3D world or the drawn road is made from.
+    const credit = bare ? street.by : three ? shown.by : dark ? '' : world.by;
     el.classList.toggle('credited', !!credit);
     if (by.textContent !== credit) by.textContent = credit;
     const v = sensors.now();

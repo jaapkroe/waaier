@@ -91,8 +91,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   to Hawk Hill, or your own GPX; chosen by part of the world and country,
   each with its heights and its road drawn from above, a tap away from the
   map. In the route's real
-  surroundings in 3D, in 2D (a drawn road, with water on both sides over a
-  dam or a bridge), or in street view: photos of the road where you ride,
+  surroundings in 3D, in 2D (the same road drawn in flat colours, with its
+  fields, houses, water and hills, and the animals that graze there), or in
+  street view: photos of the road where you ride,
   the 3D world where there are none (never on a GPX route of your own; with
   a Mapillary token of your own where the server has none). A GPX route of
   your own gets its 3D world made by the server as soon as you load it,
