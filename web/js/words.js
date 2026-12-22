@@ -31,14 +31,21 @@ const WORDS = {
       'Each zone trains something else: in 2 you build endurance, in 4 your FTP moves up, in 5 and above your top power.'),
     T('De kleur op het rijscherm is de zone waarin je nu rijdt. Je hartslag heeft er vijf, van je maximale hartslag of je drempelhartslag.',
       'The colour on the ride screen is the zone you ride in now. Your heart rate has five, of your maximum or your threshold heart rate.')],
-  heart: () => [T('Maximale hartslag en drempelhartslag', 'Maximum and threshold heart rate'),
-    T('Je maximale hartslag is het hoogste dat je hart haalt, als je alles geeft. Weet je hem niet, dan schatten we hem uit je leeftijd: 208 min 0,7 keer je leeftijd.',
-      'Your maximum heart rate is the highest your heart reaches, giving all you have. If you do not know it, we estimate it from your age: '
-      + '208 minus 0.7 times your age.'),
-    T('Je drempelhartslag is je hartslag op je FTP: als je een uur lang zo hard rijdt als je kunt. Wie hem kent, krijgt preciezere zones.',
-      'Your threshold heart rate is your heart rate at your FTP: riding as hard as you can for an hour. Who knows it gets more precise zones.'),
-    T('Ze zijn er voor je hartslagzones, en voor een plafond in een training: kom je erboven, dan zakken je watts vanzelf mee.',
-      'They are there for your heart rate zones, and for a ceiling in a workout: go above it, and your watts ease off by themselves.')],
+  heart: () => [T('Maximale hartslag', 'Maximum heart rate'),
+    T('Het hoogste dat je hart haalt, als je alles geeft. Weet je hem niet, dan schatten we hem uit je leeftijd: 208 min 0,7 keer je leeftijd.',
+      'The highest your heart reaches, giving all you have. If you do not know it, we estimate it from your age: 208 minus 0.7 times your age.'),
+    T('Hij is er voor je hartslagzones, en voor een plafond in een training: kom je erboven, dan zakken je watts vanzelf mee.',
+      'It is there for your heart rate zones, and for a ceiling in a workout: go above it, and your watts ease off by themselves.')],
+  lthr: () => [T('Drempelhartslag', 'Threshold heart rate'),
+    T('Je hartslag als je een uur lang zo hard rijdt als je kunt: de hartslag die bij je FTP hoort. Meestal ligt hij rond 90% van je maximum, maar dat verschilt per persoon.',
+      'Your heart rate when you ride as hard as you can for an hour: the heart rate that goes with your FTP. '
+      + 'It is usually around 90% of your maximum, but that differs from one person to the next.'),
+    T('Zo vind je hem: rij goed in, en daarna 30 minuten zo hard als je kunt volhouden. De gemiddelde hartslag van de laatste 20 minuten is je drempel.',
+      'To find it: warm up well, then ride for 30 minutes as hard as you can keep up. Your average heart rate over the last 20 minutes is your threshold.'),
+    T('Vul je hem in, dan gaan je hartslagzones ervan uit in plaats van je maximum: dat past beter bij jou. Een plafond in een training kan er ook een deel van zijn.',
+      'Fill it in, and your heart rate zones are of it instead of your maximum: that suits you better. A ceiling in a workout can be a share of it too.'),
+    T('Weet je hem niet, laat hem dan leeg: we rekenen met 90% van je maximum waar hij nodig is.',
+      'If you do not know it, leave it empty: where it is needed we use 90% of your maximum.')],
   cadence: () => [T('Trapfrequentie (rpm)', 'Cadence (rpm)'),
     T('Hoe vaak je pedalen per minuut rondgaan: rpm, rondjes per minuut.', 'How often your pedals go round a minute: rpm, revolutions per minute.'),
     T('Voor de meesten is 80 tot 95 prettig. Langzaam en zwaar kost je benen kracht; snel en licht kost meer adem.',
@@ -160,7 +167,7 @@ const WORDS = {
 };
 
 // The words of the ride screen, for its settings.
-export const RIDE = ['wkg', 'pct', 'zones', 'cadence', 'vam', 'heart', 'erg', 'level', 'even', 'together', 'draft', 'company', 'aim', 'own', 'watch', 'ftp'];
+export const RIDE = ['wkg', 'pct', 'zones', 'cadence', 'vam', 'heart', 'lthr', 'erg', 'level', 'even', 'together', 'draft', 'company', 'aim', 'own', 'watch', 'ftp'];
 export const KEYS = Object.keys(WORDS);
 export const word = key => WORDS[key]();
 

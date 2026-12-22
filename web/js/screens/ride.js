@@ -322,7 +322,7 @@ export function rideScreen(app) {
         h('small', {}, T('Voor iedereen gelijk', 'The same for everyone'))),
         stepper(T('Trapfrequentie', 'Cadence'), rpm ? rpm + ' rpm' : T('uit', 'off'),
         x => put('rpm', rpm ? (rpm + x * 5 < 60 ? 0 : Math.min(120, rpm + x * 5)) : 90))),
-      h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hartslag hooguit', 'Heart rate at most'), ask('heart')),
+      h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hartslag hooguit', 'Heart rate at most'), ask(by === 'lt' ? 'lthr' : 'heart')),
         h('small', {}, s.workout ? of + T('. Wie erboven komt, krijgt vanzelf minder watt.', '. Above it, the watts ease off by themselves.') : of)),
         stepper(T('Hartslag', 'Heart rate'), hr ? fmt.pct(hr) : T('uit', 'off'),
         x => put(by, hr ? (hr + x * 0.05 > top + 0.001 ? 0 : Math.max(0.6, Math.round((hr + x * 0.05) * 100) / 100)) : by === 'lt' ? 0.95 : 0.85))),

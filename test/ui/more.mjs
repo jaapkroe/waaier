@@ -154,7 +154,12 @@ try {
   await v.page.getByRole('radio', { name: 'Wedstrijd' }).click();
   assert.match(await dial.innerText(), /^300 W\s+geschat$/, '3.9 W/kg of 75 kg, to 25 W');
   assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
-  console.log('ok  the settings afterwards, in tabs: the FTP one number, the level one plain choice that guesses it again');
+  // The threshold heart rate says what it is, and its ? how to find it.
+  await v.page.getByText(/^Je hartslag als je een uur zo hard rijdt als je kunt/).waitFor();
+  await v.page.getByRole('button', { name: 'Uitleg: Drempelhartslag' }).click();
+  await v.page.getByRole('dialog', { name: 'Drempelhartslag' }).getByText(/De gemiddelde hartslag van de laatste 20 minuten is je drempel/).waitFor();
+  await v.page.keyboard.press('Escape');
+  console.log('ok  the settings afterwards, in tabs: the FTP one number, the level one plain choice that guesses it again; the threshold heart rate explained');
   // Another language, a tap beside the settings on the home screen, which
   // shows the language it is in: the screen anew, the page is not reloaded,
   // so the demo trainer stays on; kept for the next time. The settings hold

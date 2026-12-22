@@ -108,8 +108,9 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     const age = field(T('Leeftijd', 'Age'), T('Voor de schatting van je maximale hartslag. Die blijft op je toestel: een groep hoort hem niet.',
       'To estimate your maximum heart rate. That stays on your device: a group does not hear it.'),
       number('age', T('Leeftijd', 'Age'), 12, 99, '', { free: 40, show: unset, set: v => { changeMe({ age: Math.round(v) }); hrDial.update(); } }));
-    const lthr = field(T('Drempelhartslag', 'Threshold heart rate'),
-      T('Je hartslag op je FTP. Dan kan een plafond ook in % daarvan.', 'Your heart rate at your FTP. Then a ceiling can be a % of it.'),
+    const lthr = field([T('Drempelhartslag', 'Threshold heart rate'), ask('lthr')],
+      T('Je hartslag als je een uur zo hard rijdt als je kunt, meestal rond 90% van je maximum. Hoeft niet: met je eigen getal kloppen je hartslagzones beter.',
+        'Your heart rate riding as hard as you can for an hour, usually around 90% of your maximum. Optional: with your own number your heart rate zones fit better.'),
       number('lthr', T('Drempelhartslag', 'Threshold heart rate'), 100, 220, '', { free: Math.round(0.9 * myMaxHr()), show: unset }));
     // How strong, as one plain choice: picked, the FTP is guessed from it
     // again, and the best minute of a test goes with the FTP it gave.
