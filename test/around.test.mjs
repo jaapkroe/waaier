@@ -186,6 +186,16 @@ test('each region has its flat colours', async () => {
   }
 });
 
+// In a group the road comes from the room and its surroundings after it: then the land is the map's.
+test('what stands round a road may come after it', async () => {
+  const { World } = await import('../web/js/view/world.js'), p = ROADS.find(o => o.id === 'huy'), route = unpack({ ...p, around: undefined }), w = new World(painter().canvas);
+  w.draw({ route, d: 100, dt: 0.03, riders: [] });
+  assert.equal(w.by, '');
+  route.around = p.around;
+  w.draw({ route, d: 100, dt: 0.03, riders: [] });
+  assert.match(w.by, /OpenStreetMap/);
+});
+
 test('a lap on, the picture is the same', async () => {
   const { World } = await import('../web/js/view/world.js'), route = unpack(ROADS.find(p => p.id === 'cauberg'));
   const at = d => { const { fills, canvas } = painter(), w = Object.assign(new World(canvas), { patience: Infinity }); w.draw({ route, d, dt: 0, riders: [] }); return fills; };

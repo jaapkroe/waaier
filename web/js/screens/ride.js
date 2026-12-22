@@ -16,6 +16,7 @@ import { changeMe } from '../main.js';
 import { KINDS, profileSheet } from './me.js';
 import { moments, nth, secsOf, stretch } from './moments.js';
 import { net } from '../net.js';
+import { fetchRoad } from '../roads.js';
 import { GEARS, myFtp, myMaxHr, myName, setOwn } from '../session.js';
 import { cue } from '../sound.js';
 import { me, store } from '../store.js';
@@ -113,6 +114,8 @@ export function rideScreen(app) {
   // routes.json, which may have street photos; one's own GPX tells where it
   // starts, often at home.
   const ours = !!s.route?.lat && app.roads.some(r => r.id === s.plan?.route);
+  // In a group the road came from the room, without what stands round it for the drawn road: that is in its own file.
+  if (ours && !s.route.around) fetchRoad(s.plan.route).then(p => { if (p?.around) s.route.around = p.around; });
   const settings = () => profileSheet(app, { riding: true, world: !!worldOf(s.plan?.route, s.route), street: ours, onMap: !!s.route?.lat });
   const gear = btn(T('Instellingen', 'Settings'), settings, { ic: 'tune', bare: true, cls: 'gear-btn' });
   // The road's heights, when it has them: where I am, and what comes.

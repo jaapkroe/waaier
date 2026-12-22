@@ -387,6 +387,10 @@ try {
   await legs(who.page, (await peek(who.page, '(app) => app.session.ride.ftp')) * 1.3);
   await until(`${name} pushes to the front`, async () => (await first()) === name, 25000);
   console.log(`ok  drafting on the route, and ${name} pushed to the front`);
+  // The land beside the drawn road is of the map for each of them, also for who has the road from the room, without it.
+  assert.equal(await peek(s.page, '(app, net) => !!net.route.around'), false, 'the room has the road alone');
+  for (const r of all) await until(`${r.name} rides through the map's land`, async () => (await r.page.locator('.by').textContent()).includes('OpenStreetMap'));
+  console.log('ok  each rides through the land of the map, which the room does not send');
   await sleep(1200);
   await shot(who, 'attack-' + name);
   assert.match(await who.page.locator('.race').innerText(), /^1e van 3\n/, 'the place, on the bike');

@@ -51,6 +51,10 @@ export const net = {
   // before it stays in the room.
   road(plan = this.room?.plan) { return plan?.route === 'open' ? null : unpack(this.route); },
 
+  // The road for the room (packed), but not what stands round one of ours:
+  // that is most of it, and each app has it itself (ride.js).
+  give({ around, ...road }) { send({ t: 'route', route: road }); },
+
   // code '' opens a new room. as: the place of a rider who is away, to ride
   // on in from this screen, once the host or coach says yes. watch: to watch
   // or coach, as this tab did there before a reload.

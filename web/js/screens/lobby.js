@@ -578,7 +578,7 @@ export function lobby(app) {
     const keeps = boss && !r.stands?.includes(net.you);
     if (boss && !r.plan.mode && !asked) {
       asked = true;
-      const start = p => { const now = kept(); net.send({ t: 'plan', plan: { ...now, route: p ? now.route : 'open' } }); if (p) net.send({ t: 'route', route: p }); };
+      const start = p => { const now = kept(); net.send({ t: 'plan', plan: { ...now, route: p ? now.route : 'open' } }); if (p) net.give(p); };
       const was = kept().route;
       if (was === 'open' || was === 'gpx') start(null);
       else choose(was, start);
@@ -643,12 +643,12 @@ export function lobby(app) {
           h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding && !r.follows, set, redraw: refresh,
             wait: pending && { ...app.roads.find(x => x.id === pending), failed: false },
             setRoad: (id, p) => {
-              if (!p || p.lat) { pending = null; set({ ...plan, route: id }); if (p) net.send({ t: 'route', route: p }); return; }
+              if (!p || p.lat) { pending = null; set({ ...plan, route: id }); if (p) net.give(p); return; }
               choose(id, road => {
                 if (!road) { note(T('Deze route laadt nu niet. Probeer het zo nog eens.', 'This route does not load now. Try again in a moment.'), { kind: 'bad' }); return; }
                 const now = net.room.plan.mode ? net.room.plan : kept();
                 set({ ...now, route: id });
-                net.send({ t: 'route', route: road });
+                net.give(road);
               });
               refresh();
             } })),

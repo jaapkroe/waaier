@@ -750,8 +750,8 @@ bytes. A `HEAD` gets the headers of its `GET`, without a length when packed. Not
 gzip inside; the pictures; the fonts), a part of a file (`Range`), and the
 websocket. The app's routes come in two: `routes.json`, light, at the start
 (what the route choice shows), and each route's road, `roads/<id>.json`,
-when it is chosen. The host sends that road to the group as `route`, as it
-is.
+when it is chosen. The host sends that road to the group as `route`, without
+`around`, which each app reads from the file itself.
 
 ## Game log
 
