@@ -1,0 +1,568 @@
+// Life along the road (docs/world3d.md, "Life along the road"): which
+// animals, cars and people there are, where they stand, and where those that
+// move are at a time. All from the map, the route and a seed that comes of
+// them, never from chance: every rider sees the same cow at the same place,
+// and the same car at the same time. The 3D world draws them
+// (view/actors3d.js), its build places them (scenery.js), and the sound has
+// what is near (nearby). The herds are herds.js's, the same as on the drawn
+// road. No DOM.
+//
+// Each stands on the ground, never on a road, in a house or, unless it
+// swims, in water: `land` answers for that, an object of what a place knows
+// (scenery.js's build makes it, and says what each is).
+import { FIELD, KINDS, chance, flocks, herd, tractor } from './herds.js';
+import { segments } from './race.js';
+
+// ---------- chance that is the same everywhere ----------
+
+// Numbers of 0..1, one after another, always the same for the same seeds
+// (whole numbers), on every machine.
+export function dice(...seeds) {
+  let h = 0x9e3779b9;
+  for (const s of seeds) { h = Math.imul(h ^ (s | 0), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; }
+  return () => {
+    h = (h + 0x6d2b79f5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+const WATER = new Set(['water', 'sea']);
+// How far (x, y) lies to the right of the road at p, m.
+const sideAt = (p, x, y) => (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir);
+
+// ---------- who there is ----------
+
+// The animals: herds.js's, and the birds that stand in a meadow or a yard.
+// l: long, h: high at the back, m; herd: the fewest and the most together.
+export const ANIMALS = {
+  ...KINDS,
+  hen: { l: 0.4, h: 0.35, herd: [4, 9] }, goose: { l: 0.75, h: 0.45, herd: [5, 16] }, stork: { l: 0.95, h: 0.75, herd: [1, 2] }, heron: { l: 0.85, h: 0.65, herd: [1, 1] },
+};
+// The cars and the like, m: long, wide, high. v: m/s on a straight road of
+// its kind; share: how many of all that drive, and of all parked.
+export const VEHICLES = {
+  hatch: { long: 4.05, wide: 1.76, high: 1.48, v: 1, share: [0.4, 0.46] },
+  estate: { long: 4.65, wide: 1.82, high: 1.47, v: 1, share: [0.24, 0.24] },
+  suv: { long: 4.45, wide: 1.86, high: 1.66, v: 1, share: [0.18, 0.18] },
+  van: { long: 5.3, wide: 2, high: 2.35, v: 1, share: [0.12, 0.1] },
+  camper: { long: 6.2, wide: 2.2, high: 2.9, v: 0.9, share: [0.02, 0.02] },
+  bus: { long: 11.6, wide: 2.5, high: 3.1, v: 0.85, share: [0.04, 0] },
+  tractor: { long: 4.2, wide: 2.2, high: 2.75, v: 0.5, share: [0, 0] },
+};
+// One of a table {name: share} by u, 0..1; null past them all.
+const pick = (table, u) => { for (const k in table) if ((u -= table[k]) < 0) return k; return null; };
+const PARKED = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v.share[1]]));
+const DRIVEN = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v.share[0]]));
+
+// How many come to watch on the climbs of our routes, 0..1: those everyone
+// knows are full near the top; any other route's have a few.
+export const FAME = {
+  alpe: 1, ventoux: 0.9, kwaremont: 1, huy: 1, angliru: 0.95, cauberg: 0.9, stelvio: 0.75, arenberg: 0.9, kigali: 0.9, glockner: 0.6, furka: 0.5,
+  nk2026: 0.5, kitzhorn: 0.5, willunga: 0.6, japancup: 0.5, montroyal: 0.45, strade: 0.5, ballon: 0.4, vrsic: 0.4, schauinsland: 0.4, calobra: 0.3, patios: 0.4,
+};
+const FEW = 0.1; // the fame of any other route
+const PAINTED = 0.5; // from this fame on, names and cheers are painted on the road
+
+// How each country cheers, as it is painted on the road, and first names
+// there: invented fans', of nobody in particular.
+const CHEERS = {
+  NL: ['HUP HUP', 'KOM OP', 'HUP', 'ZET HEM OP', 'BIJNA!'], BE: ['KOM OP', 'ALLEZ', 'HUP', 'ALLEZ ALLEZ', 'DOORGAAN'], FR: ['ALLEZ', 'ALLEZ ALLEZ', 'COURAGE', 'VAS-Y', 'ALLEZ!'],
+  IT: ['FORZA', 'DAI DAI', 'VAI!', 'DAI', 'FORZA!'], ES: ['VENGA', '¡VAMOS!', 'ÁNIMO', 'VENGA VENGA', 'AÚPA'], CH: ['HOPP', 'HOPP HOPP', 'ALLEZ', 'HOPP SCHWIIZ'],
+  AT: ['AUF GEHT’S', 'HOPP', 'GEMMA', 'LOS LOS'], DE: ['AUF GEHT’S', 'LOS', 'HOPP HOPP', 'ZIEH!'], SI: ['GREMO', 'DAJMO', 'BRAVO', 'GREMO!'],
+  CO: ['VAMOS', '¡DALE!', 'VAMOS'], RW: ['KOMERA', 'ALLEZ', 'KOMERA!'], JP: ['ファイト', '頑張れ', 'GO GO'], CA: ['ALLEZ', 'LET’S GO', 'GO GO GO'],
+};
+const NAMES = {
+  NL: ['JIP', 'SANNE', 'TEUN', 'FLEUR', 'MEES', 'NOOR', 'OPA JAN', 'ROOS'], BE: ['JEF', 'LIEN', 'STAF', 'AMBER', 'WARD', 'JOKE', 'MIEL', 'LORE'],
+  FR: ['LUCAS', 'CHLOÉ', 'HUGO', 'MANON', 'PAPA', 'LÉA', 'JULES', 'ZOÉ'], IT: ['LUCA', 'GIULIA', 'NONNO', 'CHIARA', 'PIPPO', 'SARA'],
+  ES: ['PABLO', 'LUCÍA', 'IKER', 'CARMEN', 'PACO', 'NEREA'], CH: ['URS', 'NINA', 'BEAT', 'LENA'], AT: ['SEPP', 'LENA', 'HANNES', 'RESI'],
+  DE: ['MAX', 'LENA', 'OTTO', 'MIA'], RW: ['KEZA', 'MANZI', 'GANZA'], JP: ['ユイ', 'ハル', 'ケン'], CA: ['MAËL', 'ZOE', 'LIAM'], SI: ['MIHA', 'ANJA', 'JAKA'],
+};
+const ANYWHERE = { cheers: ['GO GO GO', 'COME ON', 'GO!', 'DIG IN'], names: ['ALEX', 'SAM', 'KIM', 'ROBIN', 'CHARLIE'] };
+// The flags waved there (view/actors3d.js draws them): three colours, side
+// by side (across) or over one another.
+export const FLAGS = {
+  NL: ['#ae1c28', '#f4f4f0', '#21468b'], BE: ['#1c1c1c', '#f2c230', '#c8202c', true], FR: ['#23408f', '#f4f4f0', '#d3303c', true],
+  IT: ['#1f8a4c', '#f4f4f0', '#c8303a', true], ES: ['#b8222c', '#f0b929', '#b8222c'], DE: ['#1c1c1c', '#c8202c', '#f2c230'], AT: ['#c8303a', '#f4f4f0', '#c8303a'],
+  CO: ['#f2c230', '#21468b', '#c8202c'], RW: ['#2f8fd0', '#f2c230', '#2a8a4a'], SI: ['#f4f4f0', '#21468b', '#c8202c'], IE: ['#1f8a4c', '#f4f4f0', '#e8842c', true],
+};
+const ABROAD = ['NL', 'BE', 'FR', 'IT', 'ES', 'DE', 'CO'];
+
+// ---------- animals ----------
+
+const VERGE = 3;            // m at least from the road's edge to an animal
+const NEAR = 180;           // m from our road's middle: further off none is drawn
+const GENTLE = 0.35, STEEP = 0.7; // the steepest ground (m a m) the big ones stand on, and the others
+const MEADOW = new Set(['meadow', 'grass', 'wet']);
+
+// What herds.js asks of the land, and its fields near our road, [[a, b]].
+function fieldsOf(land) {
+  const { region, road, at, z, free, near, ours } = land, wet = (x, y) => WATER.has(at(x, y)), names = new Set(), fields = [], R = Math.ceil(NEAR / FIELD);
+  const round = (x, y, r) => [[r, 0], [-r, 0], [0, r], [0, -r]].map(([i, j]) => [x + i, y + j]);
+  for (const p of road) {
+    if (!ours(p.d)) continue;
+    const a = Math.floor(p.x / FIELD), b = Math.floor(p.y / FIELD);
+    if (names.has(`${a},${b},`)) continue; // round this one it has been
+    names.add(`${a},${b},`);
+    for (let i = a - R; i <= a + R; i++) for (let j = b - R; j <= b + R; j++) if (!names.has(`${i},${j}`)) { names.add(`${i},${j}`); fields.push([i, j]); }
+  }
+  const clear = (x, y, r) => (wet(x, y) ? round(x, y, r).every(p => wet(...p)) : free(x, y, r));
+  return { fields, open: { region, ele: z, off: (x, y) => near(x, y).d, kind: (x, y) => at(x, y) || '', clear } };
+}
+
+// The animals near our road: herds.js's herds, field by field, those of them
+// that the ground is not too steep for; and the birds that stand about: the
+// region's in its meadows (looks.js's waders), and hens in the farms' yards.
+// land: {seed, total, region, road, place(d) → {x, y, z, dir}, half(d): m
+// from the road's middle to its edge, at(x, y): the name of its class of
+// land, z(x, y), free(x, y, r): whether r m round it is off every road,
+// house and thing, and dry, near(x, y) → {d, at}: m to the middle of our
+// road and where along it, ours(d): whether this piece draws it, yards:
+// [{x, y, r}] of farms}. Out: [{kind, x, y, z, dir, size, seed, d, side,
+// herd, rank}]; side: m to the right of the road; rank: 0..1, of a detail
+// that draws less than all it draws the lowest.
+export function grazing(land) {
+  const { seed, region, at, z, free, near, ours } = land, out = [];
+  const steep = (x, y) => Math.max(Math.abs(z(x + 2, y) - z(x - 2, y)), Math.abs(z(x, y + 2) - z(x, y - 2))) / 4;
+  const add = (a, name) => {
+    const by = near(a.x, a.y), { l, h } = ANIMALS[a.kind];
+    if (by.d > NEAR || !ours(by.at) || by.d < land.half(by.at) + VERGE + l / 2) return false;
+    if (!ANIMALS[a.kind].swims && steep(a.x, a.y) > (h > 1.3 ? GENTLE : STEEP)) return false;
+    const p = land.place(by.at), own = dice(seed, Math.round(a.x * 10), Math.round(a.y * 10)), young = own() < 0.12 && l > 1;
+    out.push({ ...a, z: z(a.x, a.y), dir: wrap(a.dir), size: (young ? 0.64 : 1) * (0.94 + 0.12 * a.seed), d: by.at, side: sideAt(p, a.x, a.y), herd: name,
+      rank: own() });
+    return true;
+  };
+  const { open, fields } = fieldsOf(land);
+  for (const [i, j] of fields) for (const o of herd(open, i, j)) add(o, `${i},${j}`);
+  // So many of one kind round (x, y), m apart.
+  const stand = (kind, x, y, r, m, on) => {
+    const [least, most] = ANIMALS[kind].herd, n = least + Math.floor((most - least + 1) * r()), wide = m * Math.sqrt(n), way = r() * 7;
+    const mine = [], name = `${kind},${Math.round(x)},${Math.round(y)}`;
+    for (let t = 0; t < n * 3 && mine.length < n; t++) {
+      const a = r() * 7, o = n > 1 ? wide * Math.sqrt(r()) : 0, px = x + Math.cos(a) * o, py = y + Math.sin(a) * o, dir = way + (r() - 0.5) * 2.6, s = r();
+      if (!on(at(px, py)) || !free(px, py, 0.4) || mine.some(q => Math.hypot(q[0] - px, q[1] - py) < m * 0.6)) continue;
+      if (add({ kind, x: px, y: py, dir, seed: s }, name)) mine.push([px, py]);
+    }
+  };
+  for (let c = 0; (c + 0.5) * 100 < land.total; c++) for (const side of [-1, 1]) {
+    const r = dice(seed, 1, c, side), d = (c + 0.15 + 0.7 * r()) * 100, kind = pick(region.waders, r()), o = side * (land.half(d) + 9 + 45 * r() ** 1.5);
+    if (!kind || !ours(d) || land.again(d)) continue;
+    const p = land.place(d), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
+    if (MEADOW.has(at(x, y)) && !out.some(a => Math.hypot(a.x - x, a.y - y) < 12)) stand(kind, x, y, r, kind === 'goose' ? 1.5 : 4, k => MEADOW.has(k));
+  }
+  for (const { x, y, r: reach } of land.yards) {
+    const r = dice(seed, 2, Math.round(x), Math.round(y)), a = r() * 7;
+    if (r() < 0.35) stand('hen', x + Math.cos(a) * (reach + 4), y + Math.sin(a) * (reach + 4), r, 0.9, k => k && !WATER.has(k) && k !== 'forest');
+  }
+  return out;
+}
+
+// The birds that circle over a hill (looks.js's raptor) or the water (gulls):
+// [{bird, x, y, z, n, over: m above the ground, wide: m from the middle,
+// turn: s to a round, way: 1 or -1, seed, d, side}]. The flocks beside the
+// road that fly up are herds.js's.
+export function circling(land) {
+  const { region: { raptor, hill }, seed, total, at, z, ours, again } = land, out = [];
+  const place = (d, o) => { const p = land.place(d); return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o]; };
+  for (let c = 0; (c + 0.5) * 900 < total; c++) {
+    const r = dice(seed, 4, c), d = (c + 0.1 + 0.8 * r()) * 900, side = r() < 0.5 ? -1 : 1, u = r(), s = r();
+    if (!ours(d) || again(d)) continue;
+    const water = [30, 80, 140].flatMap(m => [-m, m]).find(m => at(...place(d, m)) === 'sea' || (at(...place(d, m)) === 'water' && at(...place(d, m * 1.4)) === 'water'));
+    const o = water || side * (45 + 70 * r()), [x, y] = place(d, o);
+    if (water ? u > 0.85 : !hill || u > 0.55) continue;
+    const wide = water ? 9 + 9 * r() : 16 + 16 * r();
+    out.push({ bird: water ? 'gull' : raptor, x, y, z: z(x, y), n: water ? 3 + Math.floor(r() * 5) : 1 + Math.floor(r() * 2.4), over: water ? 9 + 9 * r() : 32 + 30 * r(),
+      wide, turn: wide * 0.8, way: r() < 0.5 ? 1 : -1, seed: s, d, side: o });
+  }
+  return out;
+}
+
+// ---------- cars that stand still ----------
+
+// Parked: along the streets of a village, half on the verge, never on the
+// road; by the houses, nose to the street; and in the hills where the verge
+// is wide and flat, a camper where the map has a viewpoint.
+// land has besides: road: [{d, x, y, z, dir, w, k (its class)}], every STEP
+// m; town(n), bare(n, side): whether sample n is in town, and whether its
+// side is free of a junction's mouth, a bridge, a wall or a bank; houses:
+// [{x, y, ca, sa, l, w}] (half lengths), street(x, y): {d, u} the nearest
+// road's edge and the way to it; views: [{x, y}].
+const STREETS = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'secondary', 'primary']);
+export function parked(land) {
+  const { road, seed, z, free, near, step } = land, out = [];
+  const car = (kind, x, y, dir, r, d, side) => out.push({ kind, x, y, z: z(x, y), dir: wrap(dir), size: 1, seed: r(), d, side, rank: r() });
+  const flat = (x, y, dir, l, w, by) => {
+    const ax = Math.sin(dir) / 2, ay = Math.cos(dir) / 2, h = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => z(x + ax * i * l + ay * j * w, y + ay * i * l - ax * j * w));
+    return Math.max(...h) - Math.min(...h) < by;
+  };
+  // Beside our road: o m from its edge to the car.
+  const beside = (n, side, kind, o, r, by = 0.7) => {
+    const p = road[n], V = VEHICLES[kind], off = side * (p.w / 2 + o + V.wide / 2), x = p.x + Math.cos(p.dir) * off, y = p.y - Math.sin(p.dir) * off;
+    for (let k = -Math.ceil(V.long / 2 / step) - 1; k <= Math.ceil(V.long / 2 / step) + 1; k++) if (!road[n + k] || !land.bare(n + k, side)) return false;
+    const ax = Math.sin(p.dir), ay = Math.cos(p.dir), l = V.long / 2 - 0.4;
+    if (Math.abs(z(x, y) - p.z) > by || !flat(x, y, p.dir, V.long, V.wide, by) || near(x, y).d < p.w / 2 + V.wide / 2) return false;
+    if (![-1, 0, 1].every(i => free(x + ax * l * i, y + ay * l * i, V.wide / 2 + 0.1))) return false;
+    car(kind, x, y, p.dir + (side === land.keep ? 0 : Math.PI) + (r() - 0.5) * 0.04, r, p.d, side);
+    return true;
+  };
+  // Along the streets, in rows: some streets full, others with a car here and there.
+  const SLOT = Math.round(7.5 / step);
+  for (const side of [-1, 1]) for (let n = SLOT; n + SLOT < road.length; n += SLOT) {
+    const p = road[n];
+    if (!land.town(n) || !STREETS.has(p.k) || !land.ours(p.d) || land.again(p.d)) continue;
+    const full = dice(seed, 5, Math.floor(p.d / 90), side)(), r = dice(seed, 6, n, side);
+    if (r() > full * full * 0.62) continue;
+    const kind = pick(PARKED, r()) || 'hatch';
+    beside(n, side, kind, 0.12 + 0.1 * r(), r, 0.45);
+  }
+  // On the drives: beside a house, its nose to the street or away from it.
+  for (const h of land.houses) {
+    const by = near(h.x, h.y);
+    if (by.d > 75 || h.l * h.w > 120 || h.l * h.w < 14 || !land.ours(by.at)) continue;
+    const r = dice(seed, 7, Math.round(h.x * 2), Math.round(h.y * 2)), to = land.street(h.x, h.y);
+    if (r() > 0.42 || !to || to.d < 5.5 || to.d > 30) continue;
+    const kind = pick(PARKED, r()) || 'estate', V = VEHICLES[kind], [ux, uy] = to.u, e = r() < 0.5 ? 1 : -1;
+    // How far the house reaches along the street, and towards it.
+    const across = Math.abs(ux * h.ca + uy * h.sa), along = Math.abs(ux * h.sa - uy * h.ca), wide = along * h.l + across * h.w, deep = across * h.l + along * h.w;
+    const s = e * (wide + V.wide / 2 + 0.7), f = Math.max(0, deep - 1.5) * r(), x = h.x - uy * s + ux * f, y = h.y + ux * s + uy * f, dir = Math.atan2(ux, uy);
+    const l = V.long / 2 - 0.3;
+    if (![-1, 0, 1].every(i => free(x + ux * l * i, y + uy * l * i, V.wide / 2 + 0.25)) || !flat(x, y, dir, V.long, V.wide, 0.8)) continue;
+    const by2 = near(x, y), p = land.place(by2.at);
+    if (by2.d < land.half(by2.at) + V.long / 2 + 0.4) continue;
+    car(kind, x, y, dir + (r() < 0.3 ? Math.PI : 0), r, by2.at, (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir) > 0 ? 1 : -1);
+  }
+  // A camper at a viewpoint, and by itself now and then in the hills: the
+  // first place within 60 m where the verge is flat.
+  const stops = (land.views || []).map(v => near(v.x, v.y)).filter(v => v.d < 60).map(v => v.at);
+  if (land.region.hill) for (let c = 0; c * 1300 < land.total; c++) { const r = dice(seed, 8, c); if (r() < 0.6) stops.push((c + r()) * 1300); }
+  for (const d of stops) {
+    if (!land.ours(d) || land.again(d)) continue;
+    const r = dice(seed, 9, Math.round(d)), kind = r() < 0.65 ? 'camper' : pick(PARKED, r()) || 'hatch', first = r() < 0.5 ? 1 : -1;
+    let done = false;
+    for (let i = 0; i < 24 && !done; i++) for (const side of [first, -first]) {
+      const n = Math.round(d / step) + (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+      if (!done && road[n] && !land.town(n) && !out.some(o => Math.hypot(o.x - road[n].x, o.y - road[n].y) < 14)) done = beside(n, side, kind, 0.5 + r(), r, 0.8);
+    }
+  }
+  return out;
+}
+
+// ---------- cars that drive ----------
+
+// The ways cars drive, each a line of points `gap` m apart from its
+// beginning to its end: [x, y, z, dir, s] (s: how long they take to it), at
+// `off` m to its side; every: s between two cars, or 0: one that goes round
+// it; kinds: the shares of what drives there. Along the map's other roads near ours, never over ours
+// nor on it (they end FAR m from it where they come to it, so none seems to
+// stop in mid-air near by), and on our own road towards the riders where it
+// is WIDE m wide or more, not where people stand along it (crowd(d), 0..1)
+// nor where it is ridden the other way too.
+// land has besides: roads: [[class, surface, points, bridge]], width(road):
+// m, inside(x, y): on the map, far(x, y): some m to our road.
+const AHEAD = 5, WIDE = 5.8, KEEP = 60;
+const DRIVES = { primary: 17, secondary: 16, tertiary: 14, unclassified: 11, residential: 8, living_street: 5 };
+export function ways(land, crowd = () => 0) {
+  const { road, seed, z, near, ours, keep, step } = land, out = [];
+  // A way along `line` ([[x, y, z]], evenly gap m apart), v m/s at most, slower in a bend.
+  const add = (line, v, off, { gap = AHEAD, ...more }) => {
+    if (line.length < 20) return;
+    const n = line.length, dir = line.map((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)]; return Math.atan2(b[0] - a[0], b[1] - a[1]); });
+    const at = new Float32Array(n * 5), vs = dir.map((a, i) => {
+      const turn = Math.abs(wrap(dir[Math.min(n - 1, i + 2)] - dir[Math.max(0, i - 2)])) / (4 * gap);
+      return Math.min(v, Math.sqrt(1.9 / Math.max(turn, 1e-4)), more.every ? 3 + 0.9 * Math.min(i, n - 1 - i) : v);
+    });
+    // It brakes before a bend and picks up after it, at 1.5 m/s² at most.
+    for (let i = 1; i < n; i++) vs[i] = Math.min(vs[i], Math.sqrt(vs[i - 1] ** 2 + 2 * 1.2 * gap));
+    for (let i = n - 2; i >= 0; i--) vs[i] = Math.min(vs[i], Math.sqrt(vs[i + 1] ** 2 + 2 * 1.5 * gap));
+    let s = 0, last = 0;
+    line.forEach((p, i) => {
+      if (i) { s += (2 * gap) / (vs[i - 1] + vs[i]); last += wrap(dir[i] - dir[i - 1]); } else last = dir[0];
+      at.set([p[0], p[1], p[2], last, s], i * 5);
+    });
+    out.push({ at, off, gap, time: s, ...more });
+  };
+  const even = pts => {
+    const line = [];
+    let rest = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0);
+      let t = rest;
+      for (; t < l; t += AHEAD) line.push([x0 + ((x1 - x0) * t) / l, y0 + ((y1 - y0) * t) / l]);
+      rest = t - l;
+    }
+    return line;
+  };
+  // The map's roads, end to end where two meet and run on straight.
+  const list = (land.roads || []).filter(r => DRIVES[r[0]] && !r[3] && r[2].length > 1), ends = new Map(), key = p => `${Math.round(p[0] * 2)},${Math.round(p[1] * 2)}`;
+  list.forEach((r, i) => { for (const e of [0, 1]) { const k = key(r[2].at(e ? -1 : 0)); (ends.get(k) || ends.set(k, []).get(k)).push([i, e]); } });
+  const used = new Set();
+  // From the end e of road i on: the next road that is not used, ahead within 40°.
+  const on = (i, e) => {
+    const P = list[i][2], a = P.at(e ? -1 : 0), b = P.at(e ? -2 : 1), way = Math.atan2(a[0] - b[0], a[1] - b[1]);
+    let best = null, least = 0.7;
+    for (const [j, f] of ends.get(key(a)) || []) {
+      if (used.has(j)) continue;
+      const Q = list[j][2], q = Q.at(f ? -2 : 1), t = Math.abs(wrap(Math.atan2(q[0] - a[0], q[1] - a[1]) - way)) + (list[j][0] === list[i][0] ? 0 : 0.2);
+      if (t < least) { least = t; best = [j, f]; }
+    }
+    return best;
+  };
+  const order = list.map((r, i) => [i, DRIVES[r[0]]]).filter(([i]) => list[i][2].some(p => land.inside(...p) && land.far(...p) < 260)).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  for (const [i0] of order) {
+    if (used.has(i0)) continue;
+    used.add(i0);
+    const chain = [[i0, 1]]; // [road, which end leads on]
+    for (const e of [1, 0]) for (let at = [i0, e], k = 0; k < 40; k++) {
+      const next = on(...at);
+      if (!next) break;
+      used.add(next[0]);
+      at = [next[0], 1 - next[1]];
+      if (e) chain.push([next[0], 1 - next[1]]); else chain.unshift([next[0], next[1]]);
+    }
+    const pts = chain.flatMap(([i, e]) => (e ? list[i][2] : [...list[i][2]].reverse())), w = Math.min(...chain.map(([i]) => land.width(list[i])));
+    const v = Math.min(...chain.map(([i]) => DRIVES[list[i][0]])), line = even(pts);
+    // The stretches of it that keep off ours, on dry land the map knows.
+    const by = line.map(([x, y]) => (land.inside(x, y) ? land.far(x, y) : 1e9));
+    const ok = line.map(([x, y], i) => {
+      if (by[i] > 420 || ['water', 'sea', undefined].includes(land.at(x, y))) return false;
+      if (by[i] > 25) return true;
+      const q = near(x, y);
+      return q.d > land.half(q.at) + w / 2 + 0.8;
+    });
+    for (let a = 0; a < line.length;) {
+      if (!ok[a]) { a++; continue; }
+      let b = a;
+      while (b + 1 < line.length && ok[b + 1]) b++;
+      let [i, j] = [a, b];
+      a = b + 1;
+      // Its ends away from our road, unless it runs along it for long.
+      const [i1, j1] = [i, j];
+      while (i < j && by[i] < KEEP) i++;
+      while (j > i && by[j] < KEEP) j--;
+      if (j - i < 40) { if (j1 - i1 < 140) continue; [i, j] = [i1, j1]; }
+      const part = line.slice(i, j + 1), least = Math.min(...by.slice(i, j + 1));
+      if (least > 230 || part.length < 40) continue;
+      const mid = part[part.length >> 1], r = dice(seed, 10, Math.round(mid[0]), Math.round(mid[1]));
+      const farmed = part.filter(([x, y]) => ['farm', 'meadow', 'vineyard'].includes(land.at(x, y))).length > part.length * 0.6;
+      const up = part.map(([x, y]) => [x, y, z(x, y) + 0.05]), slow = farmed && v <= 11 && r() < 0.4;
+      const kinds = slow ? { tractor: 1 } : v < 9 ? { ...DRIVEN, bus: 0 } : DRIVEN, two = w >= 5.4 && !slow, off = two ? w / 4 : 0;
+      // Now and then a car each way; on a narrow road one at a time.
+      const time = (part.length * AHEAD) / (slow ? 7 : v), every = Math.max((slow ? 3 : v > 13 ? 34 : 75) * (0.8 + 0.6 * r()), two ? 0 : time * 1.6 + 20);
+      add(up, slow ? 7 : v, keep * off, { every, kinds, seed: Math.floor(r() * 1e9), own: false });
+      if (two) add([...up].reverse(), v, keep * off, { every: every * 1.1, kinds, seed: Math.floor(r() * 1e9), own: false });
+    }
+  }
+  // On the fields: herds.js's tractor, up one row and back along the next.
+  const { open, fields } = fieldsOf(land);
+  for (const [i, j] of fields) {
+    const o = tractor(open, i, j), ROW = 7, turn = (Math.PI * ROW) / 2, line = [];
+    if (!o) continue;
+    const u = [Math.sin(o.dir), Math.cos(o.dir)], to = (a, b) => [o.x + u[0] * a + u[1] * b, o.y + u[1] * a - u[0] * b], all = 2 * (o.len + turn);
+    for (let m = 0; m < all + 1; m += all / 96) {
+      const back = m > o.len + turn, k = back ? m - o.len - turn : m, a = Math.max(0, k - o.len) / (ROW / 2);
+      const [f, g] = [Math.min(k, o.len) + Math.sin(a) * (ROW / 2), (1 - Math.cos(a)) * (ROW / 2)];
+      line.push(back ? to(o.len - f, ROW - g) : to(f, g));
+    }
+    if (!ours(near(o.x, o.y).at) || !line.every(([x, y]) => open.kind(x, y) === 'farm' && land.free(x, y, 1.6))) continue;
+    add(line.map(([x, y]) => [x, y, z(x, y)]), 2.6, 0, { gap: all / 96, every: 0, kinds: { tractor: 1 }, seed: Math.floor(chance(i, j, 203) * 1e9), own: false });
+  }
+  // Our own road, against the riders: where another stretch of it lies
+  // beside this one, no cars.
+  const lone = road.map((p, n) => p.w >= WIDE && land.wheels(n) && land.ours(p.d) && !land.again(p.d) && !land.both(n) && crowd(p.d) < 0.25);
+  for (let a = 0; a < road.length;) {
+    if (!lone[a]) { a++; continue; }
+    let b = a;
+    while (b + 1 < road.length && lone[b + 1]) b++;
+    const part = road.slice(a, b + 1).filter((_, i) => i % Math.round(AHEAD / step) === 0).map(p => [p.x, p.y, p.z]).reverse();
+    a = b + 1;
+    if (part.length < 120) continue;
+    const r = dice(seed, 11, Math.round(road[b].d)), w = Math.min(...road.slice(b - part.length, b + 1).map(p => p.w));
+    add(part, w > 6.6 ? 15 : 12.5, keep * (w / 2 - 1.2), { every: 95 + 60 * r(), kinds: { ...DRIVEN, bus: w > 6.2 ? 0.05 : 0 }, seed: Math.floor(r() * 1e9), own: true });
+  }
+  return out;
+}
+
+// Where the cars on `ways` are at t, s of the ride's clock (the server's, so
+// the same for all): [{kind, seed, x, y, z, dir, up, gone (m driven), way, off, fade}], where
+// off is what each keeps to its side, and fade 0..1 as it comes and goes at
+// its way's ends. to(x, y): whether one there is wanted.
+export function driving(list, t, to = () => true) {
+  const out = [];
+  for (const [w, way] of list.entries()) {
+    const { at, time, every, kinds, seed, off, gap } = way, n = at.length / 5;
+    for (let k = every ? Math.floor(t / every) : 0, first = every ? k - Math.ceil(time / every) - 1 : 0; k >= first; k--) {
+      const r = dice(seed, k % 1e6), u = r(), s = every ? t - (k + 0.6 * u) * every : (t + u * time) % time;
+      if (s < 0 || s >= time) continue;
+      let lo = 0, hi = n - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at[m * 5 + 4] <= s) lo = m; else hi = m; }
+      const a = lo * 5, b = a + 5, f = (s - at[a + 4]) / (at[b + 4] - at[a + 4]), mix = i => at[a + i] + (at[b + i] - at[a + i]) * f;
+      const dir = mix(3), x = mix(0) + Math.cos(dir) * off, y = mix(1) - Math.sin(dir) * off;
+      if (!to(x, y)) continue;
+      const gone = (lo + f) * gap + (every ? 0 : Math.floor(t / time) * (n - 1) * gap);
+      out.push({ kind: pick(kinds, r() * 0.9999) || 'hatch', seed: r(), x, y, z: mix(2), dir, up: Math.atan2(at[b + 2] - at[a + 2], gap), gone, way: w, off,
+        fade: every ? Math.min(1, gone / 25, ((n - 1) * gap - gone) / 25) : 1 });
+    }
+  }
+  return out;
+}
+
+// ---------- people ----------
+
+// How full the roadside is at d, 0..1 a side: near the top of a climb
+// everyone knows, in its hairpins, at the lines across the road and most of
+// all at the finish; and hardly anyone on a quiet lane.
+export function crowds(route, id, lines = [], hairpins = []) {
+  const fame = FAME[id] ?? FEW, climbs = segments(route).filter(s => s.kind === 'kom'), most = Math.max(1, ...climbs.map(c => c.gain));
+  const loop = route.loop, total = route.total;
+  const by = (d, x) => { const u = d - x; return loop ? u - total * Math.round(u / total) : u; }; // m past x
+  return d => {
+    let k = 0;
+    for (const c of climbs) {
+      if (d < c.from || d > c.to + 40) continue;
+      const f = fame * Math.max(0.35, Math.min(1, (c.gain / most) * 1.2)), last = Math.min(3200, (c.to - c.from) * 0.4), u = 1 - (c.to - d) / last;
+      k = Math.max(k, f * (0.05 + (u > 0 ? 0.1 + 0.75 * u * u : 0)));
+      for (const b of hairpins) if (Math.abs(b.d - d) < 30) k = Math.max(k, f * 0.55 * (1 - Math.abs(b.d - d) / 60));
+    }
+    for (const { at, kind, end } of lines) {
+      const m = by(d, at), finish = kind === 'line' && end;
+      if (finish) k = Math.max(k, (0.55 + 0.45 * fame) * smooth(-170, -30, m) * smooth(35, 15, m));
+      else if (end) k = Math.max(k, (0.25 + 0.5 * fame) * smooth(-70, -10, m) * smooth(25, 10, m));
+      else if (kind === 'line') k = Math.max(k, 0.35 * smooth(-25, -5, m) * smooth(45, 15, m));
+    }
+    return k;
+  };
+}
+
+// Who stands there: [{x, y, z, dir, size, seed, pose, flag, d, side, rank}],
+// in up to three rows from 1 m off the road's edge, faces to the road and
+// to who comes. pose: cheer (both arms up), wave, clap, stand, or flag, with
+// the flag of a country of FLAGS. FULL: the most to a m of road and side.
+const FULL = 1.5;
+export function people(land, crowd) {
+  const { road, seed, z, near, free, step } = land, out = [], home = FLAGS[land.code] ? land.code : 'NL';
+  for (let n = 1; n + 1 < road.length; n++) {
+    const p = road[n], k = crowd(p.d), town = land.town(n);
+    if (!land.ours(p.d) || land.again(p.d)) continue;
+    for (const side of [-1, 1]) {
+      const r = dice(seed, 12, n, side), many = step * (FULL * k ** 1.3 + (town && STREETS.has(p.k) ? 0.012 : 0.0006));
+      // They stand together: where one stands, others do.
+      const lump = 0.35 + 1.3 * dice(seed, 13, Math.floor(p.d / 11), side)(), want = many * (k > 0.5 ? 1 : lump * lump);
+      for (let i = 0; i < want; i++) {
+        if (r() > want - i) break;
+        const row = Math.floor(r() * Math.min(3, 1 + k * 2.6)), o = p.w / 2 + (land.fence?.(p.d) ? 1.25 : 0.85) + row * 0.75 + r() * 0.35, along = (r() - 0.5) * step;
+        const x = p.x + Math.cos(p.dir) * side * o + Math.sin(p.dir) * along, y = p.y - Math.sin(p.dir) * side * o + Math.cos(p.dir) * along;
+        const s = r(), u = r(), rank = r(), child = r() < 0.13, look = r();
+        if (!land.bare(n, side) || near(x, y).d < p.w / 2 + 0.55 || !free(x, y, 0.3)) continue;
+        const h = z(x, y);
+        if (Math.abs(h - p.z) > 0.9 || out.slice(-60).some(q => Math.hypot(q.x - x, q.y - y) < 0.5)) continue;
+        // Towards the road, and down it to who comes.
+        const to = p.dir + Math.PI + side * (0.5 + 0.9 * look), lively = Math.min(1, 0.25 + k * 1.1);
+        const pose = u < 0.09 * lively ? 'flag' : u < 0.36 * lively ? 'cheer' : u < 0.6 * lively ? 'wave' : u < 0.88 * lively ? 'clap' : 'stand';
+        out.push({ kind: 'person', x, y, z: h, dir: wrap(to), size: (child ? 0.66 : 0.94 + 0.13 * s), seed: s, pose, d: p.d, side: side * o, rank,
+          flag: pose === 'flag' ? (look < 0.55 ? home : ABROAD[Math.floor(look * 997) % ABROAD.length]) : undefined });
+      }
+    }
+  }
+  return out;
+}
+
+// ---------- what fans leave on the road ----------
+
+// The arch over the finish, or as near to it as its legs have room beside the
+// road (ROOM m), and the barriers before and after it: gates [{x, y, z, dir,
+// w (m between its legs), d}], fences [{x, y, z, dir, d, side}] of BAR m each.
+export const BAR = 2.4;
+const ROOM = [0.75, 1.3, 2];
+export function finish(land, lines) {
+  const { road, step, z } = land, gates = [], fences = [];
+  for (const { at, kind, end } of lines) {
+    if (kind !== 'line' || !end || !land.ours(at)) continue;
+    const on = d => road[Math.min(road.length - 2, Math.max(1, Math.round((land.loop ? (d + land.total) % land.total : d) / step)))];
+    const room = (p, o) => [-1, 1].every(e => land.free(p.x + Math.cos(p.dir) * e * (p.w / 2 + o), p.y - Math.sin(p.dir) * e * (p.w / 2 + o), 0.3));
+    for (let k = 0, found = false; k < 25 && !found; k++) {
+      const p = on(at + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * step), o = land.again(p.d) ? 0 : ROOM.find(o => room(p, o));
+      if ((found = !!o)) gates.push({ x: p.x, y: p.y, z: p.z, dir: p.dir, w: p.w + 2 * o, d: p.d });
+    }
+    for (const side of [-1, 1]) for (let m = -62; m <= 26; m += BAR) {
+      let d = at + m;
+      if (land.loop) d = (d + land.total) % land.total;
+      const i = Math.round(d / step), q = road[i];
+      if (d < 0 || !q || !land.bare(i, side) || land.again(q.d)) continue;
+      const o = side * (q.w / 2 + 0.55), f = d - q.d, x = q.x + Math.cos(q.dir) * o + Math.sin(q.dir) * f, y = q.y - Math.sin(q.dir) * o + Math.cos(q.dir) * f, h = z(x, y);
+      if (Math.abs(h - q.z) > 0.6 || !land.free(x, y, 0.1) || land.near(x, y).d < q.w / 2 + 0.3) continue;
+      fences.push({ x, y, z: h, dir: q.dir, d: q.d, side });
+    }
+  }
+  return { gates, fences };
+}
+
+// The words painted on a climb everyone knows, for the riders coming up:
+// [{d, off, long, wide, text, own, worn, seed}]: d: where along the road its
+// middle lies, off: m right of the road's middle, long and wide, m, along the
+// road and across it; worn 0..1. own: the number of the rider of the group
+// whose name goes there instead, where there are so many (view/actors3d.js).
+export function painted(route, land, lines, crowd) {
+  const fame = FAME[land.id] ?? FEW, out = [];
+  if (fame < PAINTED) return out;
+  const cheers = CHEERS[land.code] || ANYWHERE.cheers, names = NAMES[land.code] || ANYWHERE.names;
+  const taken = lines.map(l => l.at);
+  let own = 0;
+  for (const c of segments(route)) {
+    if (c.kind !== 'kom' && land.id !== 'arenberg') continue;
+    const from = c.kind === 'kom' ? Math.max(c.from + (c.to - c.from) * 0.3, c.to - 5000) : c.from;
+    for (let d = from, i = 0; d < c.to - 12; i++) {
+      const r = dice(land.seed, 14, Math.round(c.from), i), k = crowd(d), n = Math.round(d / land.step), p = land.road[n], u = r(), worn = 0.15 + 0.6 * r(), a = r(), b = r();
+      const mine = u < 0.34, text = mine || u > 0.72 ? names[Math.floor(a * names.length)] : cheers[Math.floor(a * cheers.length)];
+      const wide = Math.min((p?.w || 0) - 0.9, Math.max(1.5, [...text].length * (0.42 + 0.16 * b))), long = 1.5 + 0.9 * r();
+      const off = ((p?.w || 0) - 0.7 - wide) * (r() - 0.5);
+      const here = d;
+      // Closer together the nearer the top.
+      d += long + 1.5 + (6 + 46 * r()) * (1.15 - Math.min(1, k * 1.3));
+      if (!p || !land.ours(here) || land.again(here) || !land.wheels(n) || taken.some(t => Math.abs(t - here) < long / 2 + 4) || land.crossed?.(here)) continue;
+      out.push({ d: here, off, long, wide, text, own: mine ? own++ : -1, worn, seed: r() });
+    }
+  }
+  return out;
+}
+
+// ---------- all of it ----------
+
+// Everything along a route, or the piece of it land.ours says: still (the
+// animals, parked cars, people), flocks (herds.js's), birds, ways, gates, fences, painted, and near. Of
+// what stands still, share (0..1) of the ranks: how much the detail draws.
+export function actors(route, land, lines, hairpins, share = 1) {
+  const crowd = crowds(route, land.id, lines, hairpins), line = lines.find(l => l.kind === 'line' && l.end)?.at ?? -1e9;
+  const by = d => { const u = d - line; return land.loop ? u - land.total * Math.round(u / land.total) : u; };
+  const L = { ...land, fence: d => by(d) > -63 && by(d) < 27 };
+  const most = a => a.rank < share;
+  const animals = grazing(L), cars = parked(L).filter(c => crowd(c.d) < 0.3 || L.near(c.x, c.y).d > L.half(c.d) + 7);
+  // People step round the cars and the barriers.
+  const hit = (list, r) => (x, y) => list.some(c => Math.abs(c.x - x) < r && Math.abs(c.y - y) < r && Math.hypot(c.x - x, c.y - y) < r);
+  const inCar = hit(cars, 2.6), folk = people({ ...L, free: (x, y, r) => L.free(x, y, r) && !inCar(x, y) }, crowd);
+  const { gates, fences } = finish(L, lines), birds = circling(L), drives = ways(L, crowd);
+  const sits = { clear: L.free, kind: (x, y) => (MEADOW.has(L.at(x, y)) || L.at(x, y) === 'farm' ? 'field' : '') };
+  const flown = flocks(sits, L.place, L.total).filter(f => L.ours(f.d) && !L.again(f.d)).map(f => ({ ...f, z: L.z(f.x, f.y), side: sideAt(L.place(f.d), f.x, f.y) }));
+  return {
+    still: [...animals, ...cars, ...folk].filter(most), flocks: flown, birds, ways: drives, gates, fences,
+    painted: painted(route, L, lines, crowd), near: nearby([...animals, ...folk, ...birds], land.streams),
+  };
+}
+
+// What makes a sound near the road, for the sound of the ride (sounds.js):
+// [{d, side, kind, n}], d in m along the route and side in m to the right of
+// it, in order: each herd, the crowd every 25 m of road and side, the gulls,
+// and the streams ([{d, side}]). kind: who is heard, by HEARD, or the animal.
+const HEARD = { brown: 'cow', highland: 'cow', longhorn: 'cow', goat: 'sheep', person: 'crowd' };
+export function nearby(list, streams = []) {
+  const all = new Map();
+  for (const a of list) {
+    const who = a.kind || a.bird, kind = HEARD[who] || who, key = kind === 'crowd' ? `${Math.floor(a.d / 25)},${a.side > 0}` : a.herd || `${who}${a.d}`;
+    const o = all.get(key) || all.set(key, { d: 0, side: 0, kind, n: 0, m: 0 }).get(key);
+    o.d += a.d; o.side += a.side; o.n += a.n || 1; o.m++;
+  }
+  return [...all.values()].map(({ d, side, kind, n, m }) => ({ d: Math.round(d / m), side: Math.round(side / m), kind, n })).filter(o => o.kind !== 'crowd' || o.n > 2)
+    .concat(streams.map(({ d, side }) => ({ d: Math.round(d), side: Math.round(side), kind: 'stream', n: 1 }))).sort((a, b) => a.d - b.d);
+}

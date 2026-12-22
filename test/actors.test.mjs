@@ -1,0 +1,141 @@
+// Life along the road (web/js/engine/actors.js): that who stands there
+// stands where it can, that it is the same twice and at every detail, and
+// that no car drives through a rider. On a made-up road, and on some of our
+// routes' worlds where those are made.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import * as A from '../web/js/engine/actors.js';
+import { lines } from '../web/js/engine/lines.js';
+import { REGIONS } from '../web/js/engine/looks.js';
+import * as R from '../web/js/engine/route.js';
+import * as S from '../web/js/engine/scenery.js';
+import { ROADS } from './roads.mjs';
+
+// A straight road north, 3 km, through meadows; a lake from 1 to 1.4 km on
+// the right, a village with houses from 2 km; a road beside ours 60 m to the left.
+const STEP = 2.5;
+const flat = (over = {}) => {
+  const total = 3000, wet = (x, y) => x > 12 && y > 1000 && y < 1400, inHouse = (x, y, r) => y > 2000 && Math.abs(Math.abs(x) - 16) < 5 + r && Math.abs(((y + 12) % 25) - 12) < 5 + r;
+  const road = Array.from({ length: total / STEP + 1 }, (_, n) => ({ d: n * STEP, x: 0, y: n * STEP, z: 0, dir: 0, w: 6.4, k: 'secondary' }));
+  const houses = [];
+  for (let y = 2012; y < 3000; y += 25) for (const x of [-16, 16]) houses.push({ x, y, ca: 1, sa: 0, l: 5, w: 5 });
+  const side = [];
+  for (let y = 0; y <= total; y += 50) side.push([-60, y]);
+  return {
+    id: 'alpe', code: 'FR', seed: 7, region: REGIONS.nl, keep: 1, total, loop: false, step: STEP, road, houses, yards: [], views: [],
+    place: d => ({ x: 0, y: d, z: 0, dir: 0 }), half: () => 3.2, ours: () => true, again: () => false, town: n => n * STEP > 2000, bare: (n, e) => !!road[n] && !wet(e * 13, n * STEP),
+    both: () => false, wheels: () => true, at: (x, y) => (wet(x, y) ? 'water' : y > 2000 ? 'town' : 'meadow'), z: () => 0, inside: (x, y) => y >= 0 && y <= total && Math.abs(x) < 400,
+    far: x => Math.abs(x), near: (x, y) => (y < 0 || y > total ? { d: 1e3, at: -1e9 } : { d: Math.abs(x), at: y }), width: () => 5.8, roads: [['tertiary', null, side, 0]],
+    free: (x, y, r) => !wet(x, y) && !inHouse(x, y, r) && Math.abs(x) > 3.2 + r && Math.abs(x + 60) > 2.9 + r,
+    street: (x, y) => ({ d: Math.abs(x) - 3.2, u: [-Math.sign(x), 0] }), inHouse, wet, ...over,
+  };
+};
+// A route that climbs all the way, as crowds and the paint ask of it.
+const climb = { id: 'alpe', loop: false, total: 3000, step: 10, n: 301, lat: Array.from({ length: 301 }, (_, i) => 45 + i * 9e-5), lon: Array(301).fill(6), ele: Array.from({ length: 301 }, (_, i) => i * 0.8), flat: false };
+const LINES = [{ at: 3000, kind: 'line', end: true }, { at: 0, kind: 'line', end: false }];
+
+test('a die gives the same numbers for the same seeds, spread over 0 to 1', () => {
+  const a = A.dice(3, 1, 4), b = A.dice(3, 1, 4), all = Array.from({ length: 2000 }, a);
+  assert.deepEqual(all.slice(0, 9), Array.from({ length: 9 }, b));
+  assert.notEqual(A.dice(3, 1, 5)(), all[0]);
+  assert.ok(Math.abs(all.reduce((x, y) => x + y) / 2000 - 0.5) < 0.03 && all.every(v => v >= 0 && v < 1));
+});
+
+test('all that lives on a made-up road stands where it can, and is the same twice', () => {
+  const land = flat(), life = A.actors(climb, land, LINES, []), again = A.actors(climb, flat(), LINES, []);
+  assert.deepEqual(life, again);
+  const animals = life.still.filter(a => A.ANIMALS[a.kind]), cars = life.still.filter(a => A.VEHICLES[a.kind]), people = life.still.filter(a => a.kind === 'person');
+  assert.ok(animals.length > 40 && cars.length > 10 && people.length > 300, `${animals.length} animals, ${cars.length} cars, ${people.length} people`);
+  assert.ok(animals.some(a => A.ANIMALS[a.kind].swims), 'none on the lake');
+  for (const a of animals) {
+    assert.ok(Math.abs(a.x) > 3.2 + A.ANIMALS[a.kind].l / 2, `${a.kind} on the road at ${a.y}`);
+    assert.equal(land.wet(a.x, a.y), !!A.ANIMALS[a.kind].swims, `${a.kind} at ${a.x}, ${a.y}`);
+  }
+  for (const a of life.still) assert.ok(!land.inHouse(a.x, a.y, 0), `${a.kind} in a house`);
+  for (const c of cars) {
+    const V = A.VEHICLES[c.kind], ax = Math.abs(Math.sin(c.dir)), ay = Math.abs(Math.cos(c.dir));
+    assert.ok(Math.abs(c.x) - (V.wide * ay + V.long * ax) / 2 > 3.2, `a ${c.kind} on the road at ${c.y}`);
+    assert.ok(c.y > 2000, 'parked out of town');
+  }
+  for (const p of people) assert.ok(Math.abs(p.x) > 3.7 && !cars.some(c => Math.hypot(c.x - p.x, c.y - p.y) < 1), 'a person on the road or in a car');
+});
+
+test('the crowd is full near the top of a climb everyone knows, and thin on any other', () => {
+  const famous = A.crowds(climb, 'alpe', LINES), other = A.crowds(climb, 'gpx:x', LINES);
+  assert.ok(famous(2900) > 0.6 && famous(1000) < 0.1, `${famous(2900)}, ${famous(1000)}`);
+  assert.ok(other(2700) < 0.12);
+  // More of them the higher the detail; those of a lower one are all in a higher.
+  const count = share => A.actors(climb, flat(), LINES, [], share).still;
+  const [low, all] = [count(0.35), count(1)];
+  assert.ok(low.length < all.length * 0.45 && low.length > all.length * 0.25);
+  const key = a => `${a.kind} ${a.x} ${a.y}`, have = new Set(all.map(key));
+  assert.ok(low.every(a => have.has(key(a))));
+});
+
+test('the finish has an arch over the road and barriers beside it, and the climb words on it', () => {
+  const life = A.actors(climb, flat(), LINES, []);
+  assert.equal(life.gates.length, 1);
+  assert.ok(life.fences.length > 30 && life.fences.every(f => Math.abs(f.x) > 3.5));
+  assert.ok(life.painted.length > 20);
+  for (const p of life.painted) {
+    assert.ok(Math.abs(p.off) + p.wide / 2 < 3.2, `${p.text} runs off the road`);
+    assert.ok(p.text === p.text.toUpperCase());
+  }
+  assert.deepEqual(life.painted.filter(p => p.own >= 0).map(p => p.own), [...Array(life.painted.filter(p => p.own >= 0).length).keys()]);
+  // None on a road nobody knows.
+  assert.equal(A.actors({ ...climb, id: 'x' }, flat({ id: 'x' }), LINES, []).painted.length, 0);
+});
+
+test('cars drive on their own side, each on from where it was, and never on two places at once', () => {
+  const land = flat({ id: 'x' }), ways = A.ways(land), own = ways.filter(w => w.own);
+  assert.ok(own.length === 1 && ways.length === 3, `${ways.length} ways, ${own.length} on our road`);
+  const seen = new Map();
+  let most = 0;
+  for (let t = 1e6; t < 1e6 + 600; t += 0.5) {
+    const now = A.driving(ways, t);
+    most = Math.max(most, now.length);
+    for (const c of now) {
+      const V = A.VEHICLES[c.kind];
+      // Ours is ridden north on the right: a car comes south on the left, clear of the middle.
+      if (ways[c.way].own) assert.ok(c.x + V.wide / 2 < -0.5 && c.x - V.wide / 2 > -3.4 && Math.cos(c.dir) < -0.99, `${c.kind} at ${c.x}`);
+      else assert.ok(Math.abs(c.x + 60) < 2.9);
+      const was = seen.get(c.seed);
+      if (was) assert.ok(Math.hypot(c.x - was.x, c.y - was.y) < 10, 'it jumps');
+      seen.set(c.seed, c);
+    }
+    const line = now.filter(c => ways[c.way].own).map(c => c.y).sort((a, b) => a - b);
+    for (let i = 1; i < line.length; i++) assert.ok(line[i] - line[i - 1] > 12, 'one in another');
+  }
+  assert.ok(most > 3 && seen.size > 12, `${seen.size} cars, ${most} at most`);
+  assert.deepEqual(A.driving(ways, 123456.7), A.driving(A.ways(flat({ id: 'x' })), 123456.7));
+});
+
+test('the sound gets what is near, in order along the road', () => {
+  const { near } = A.actors(climb, flat(), LINES, []);
+  assert.ok(near.some(n => n.kind === 'crowd') && near.some(n => n.kind === 'cow' && n.n > 1));
+  assert.ok(near.every((n, i) => (!i || n.d >= near[i - 1].d) && Math.abs(n.side) > 3 && n.d >= 0 && n.d <= 3000));
+});
+
+// On real worlds: nobody on a road, in a house or, unless it swims, in water.
+const has = id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url));
+for (const id of ['posbank', 'kwaremont']) {
+  test(`on ${id} all of them stand on free ground`, has(id) ? {} : { skip: `no world of ${id}: make worlds` }, () => {
+    const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url))), packed = ROADS.find(r => r.id === id), route = R.unpack(packed);
+    const world = S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), { life } = S.build(world, route, { detail: 2, lines: lines(route, 0, packed.land) });
+    const place = S.placer(route, world.lat0, world.lon0), G = Array.from({ length: Math.floor(route.total / 5) }, (_, i) => place(i * 5));
+    const name = (x, y) => world.cls.nearest(x, y);
+    assert.ok(life.still.length > 100);
+    for (const a of life.still) {
+      const off = Math.min(...G.map(p => Math.hypot(p.x - a.x, p.y - a.y)));
+      const least = (A.VEHICLES[a.kind]?.wide || 0.4) / 2 + 1.5; // the narrowest of our roads is 3 m wide
+      assert.ok(off > least, `${a.kind} ${off.toFixed(1)} m from the road's middle`);
+      assert.equal(S.WATERS.includes(name(a.x, a.y)), !!A.ANIMALS[a.kind]?.swims, `${a.kind} in the water`);
+    }
+    // And no way of a car comes onto ours but those that are ours.
+    for (const w of life.ways) if (!w.own) for (let i = 0; i < w.at.length; i += 15) {
+      assert.ok(!G.some(p => Math.hypot(p.x - w.at[i], p.y - w.at[i + 1]) < 2.4), 'a car on our road');
+    }
+  });
+}

@@ -8,6 +8,7 @@
 // and coarse away from it, once, instead of anew for every frame: tiles of
 // 160 m, of 10 m cells near the road and of 80 m ones far from it. A tile
 // hangs a skirt from its edges, so no gap shows where it meets a coarser one.
+import { actors } from './actors.js';
 import { BASE, PATH, country, region } from './looks.js';
 import { at, place, turn } from './route.js';
 import { LUMA, seasonal, snowLine } from './sky.js';
@@ -38,9 +39,9 @@ const REACH = { aerialway_station: 7.5, water_tower: 5, wind_turbine: 3, lightho
 // and its streams, windows and doors, chimneys and dormers, street
 // furniture, and what is drawn only near (deco).
 export const DETAILS = [
-  { houses: 3000, roads: 400, glass: 0, fine: 0, furniture: 0, deco: 0 },
-  { houses: 6000, roads: 600, glass: 220, fine: 120, furniture: 150, deco: 450 },
-  { houses: 12000, roads: 1200, glass: 450, fine: 300, furniture: 280, deco: 800 },
+  { houses: 3000, roads: 400, glass: 0, fine: 0, furniture: 0, deco: 0, life: 0.35 },
+  { houses: 6000, roads: 600, glass: 220, fine: 120, furniture: 150, deco: 450, life: 0.8 },
+  { houses: 12000, roads: 1200, glass: 450, fine: 300, furniture: 280, deco: 800, life: 1 },
 ];
 export { DETAIL };
 export const KINDS = ['road', 'mark', 'near', 'far']; // the meshes of a block, in the order drawn
@@ -98,6 +99,8 @@ MATERIALS.forEach((m, i) => { for (const k of m.lands || []) LAND_MAT[k] = i + 1
 const CLASS = { grass: GRASS, farm: FARM, meadow: MEADOW, forest: FOREST, heath: HEATH, sand: SAND, rock: ROCK, town: TOWN, wet: WET, orchard: ORCHARD,
   paved: PAVED, park: PARK, scrub: SCRUB, vineyard: VINEYARD };
 export const CLASSES = Object.keys(CLASS);
+// And every class's name, by its number.
+const NAMED = Object.fromEntries(Object.entries({ ...CLASS, water: WATER, sea: SEA, snow: SNOW, cemetery: CEMETERY, pitch: PITCH }).map(([k, v]) => [v, k]));
 
 const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -2875,6 +2878,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     return n >= 3;
   };
   const inTown = road.map(p => town(p.x, p.y));
+  const stood = []; // [x, y, r] of the lamps, posts, poles and trees set below: no car or person stands in one
   // Lamps along our road: in town every 32 m, on a bridge each side every
   // 36 m; not where the map has its own lamps.
   if (detail > 0) {
@@ -2889,6 +2893,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         for (const e of [-1, 1]) {
           if (!ours(p.d)) break;
           const o = edgeOf(n, e) - 0.3;
+          stood.push([p.x + Math.cos(p.dir) * o * e, p.y - Math.sin(p.dir) * o * e]);
           lamp(penAt(p.x, p.y, 'deco', p.z), p.x + Math.cos(p.dir) * o * e, p.y - Math.sin(p.dir) * o * e, p.z,
             Math.atan2(e * Math.sin(p.dir), -e * Math.cos(p.dir)) + Math.PI / 2, C.lamp);
         }
@@ -2899,6 +2904,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
       const o = p.q.w / 2 + 0.7, x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
       if (inHouse(x, y, 0.5) || !ours(p.d)) continue;
       const z = G.at(x, y) - 0.05;
+      stood.push([x, y]);
       lamp(penAt(x, y, 'deco', z), x, y, z, facing(x, y, 6), C.lamp);
     }
   }
@@ -2916,6 +2922,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         if (!ours(p.d)) break;
         if (mouth[e > 0 ? 1 : 0][n]) continue;
         const o = e * (p.q.w / 2 + 1.1), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = G.at(x, y) - 0.05, D = penAt(x, y, 'deco');
+        stood.push([x, y]);
         D.box(x, y, z, 0.12, 0.12, ph, 0, hex(pc), null);
         D.box(x, y, z + ph * 0.72, 0.13, 0.13, ph * 0.14, 0, hex(band), null);
       }
@@ -2951,6 +2958,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
         });
         if (over) hang();
         run.push([x, y, G.at(x, y) - 0.1]);
+        stood.push([x, y]);
       }
       hang();
     }
@@ -2983,6 +2991,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     if (dRoad < 500 && inHouse(x, y, kind === 'bush' ? 0.5 : 1.5)) return;
     // Nor on another road: its trunk, or a bush's leaves (world3d.js's trees).
     if (!offWays(kind === 'bush' ? size * 0.65 : 0.5)(x, y)) return;
+    if (dRoad < 160) stood.push([x, y, kind === 'bush' ? size * 0.4 : 0.35]);
     const leaves = now.leaf[kind] || now.leaf.broad;
     const z = G.at(x, y) - 0.3;
     const c = blend(leaves[Math.floor(hash(seed * 3.1) * leaves.length)], [236, 240, 243], now.bare.has(kind) ? 0 : snowAt(z) * 0.3);
@@ -3210,6 +3219,45 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     }
   }
 
+  // ---------- who lives, stands and drives along it (actors.js) ----------
+  // What they keep off besides the roads and the houses, filed as the ways:
+  // streams, railways, fences and hedges, and what stands (stood, the map's
+  // points, the signs).
+  const off = new Map();
+  const keepOff = (pts, hw) => { for (let i = 1; i < pts.length; i++) if (far2(...pts[i]) < 400) file(boxOf(pts.slice(i - 1, i + 1), hw), [pts[i - 1], pts[i], hw], off); };
+  for (const [kind, pts] of world.streams || []) keepOff(pts, { canal: 3.2, stream: 1.8 }[kind] || 1.5);
+  for (const [, pts] of world.rails || []) keepOff(pts, 2.6);
+  for (const [kind, pts] of world.lines || []) if (!/line|lift|gondola|cable|platter|t-bar|rope/.test(kind)) keepOff(pts, 0.4);
+  for (const [x, y, r = 0.3] of [...stood, ...(world.points || []).map(([k, x, y]) => [x, y, REACH[k] || 0.5]), ...signs.map(g => [g.x, g.y, 0.6])]) keepOff([[x, y], [x, y]], r);
+  // Where a stream is near enough to hear: its nearest point for every 40 m of our road.
+  const murmur = pts => {
+    const best = new Map();
+    for (let i = 1; i < pts.length; i++) for (let [[x0, y0], [x1, y1]] = [pts[i - 1], pts[i]], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 10), k = 0; k < n; k++) {
+      const x = x0 + ((x1 - x0) * k) / n, y = y0 + ((y1 - y0) * k) / n, h = far2(x, y) < 70 ? nearRoad(x, y, 50) : { n: -1 };
+      if (h.n < 0 || !ours(road[h.n].d) || h.d >= (best.get(h.n >> 4)?.m ?? 50)) continue;
+      const p = road[h.n];
+      best.set(h.n >> 4, { d: p.d, side: (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir), m: h.d });
+    }
+    return [...best.values()];
+  };
+  const lifeAt = d => Math.min(road.length - 1, Math.max(0, Math.round(d / ROAD_STEP)));
+  const life = actors(route, {
+    id: world.id, code: world.land, seed: Math.round(route.lat[0] * 1e5) ^ Math.round(route.lon[0] * 1e5), region: S, keep: riding, total: route.total, loop: route.loop,
+    step: ROAD_STEP, road: road.map(p => ({ d: p.d, x: p.x, y: p.y, z: p.z, dir: p.dir, w: p.q.w, k: p.k })), place, ours,
+    half: d => road[lifeAt(d)].q.w / 2, again: d => onRoad[lifeAt(d)], town: n => inTown[n],
+    bare: (n, e) => !!road[n] && !mouth[e > 0 ? 1 : 0][n] && !deck[n] && !onRoad[n] && bankOf(n, e).drop < 0.75,
+    both: n => { let hit = false; around(road[n].x, road[n].y, 10, p => { hit ||= Math.abs(p.d - road[n].d) > 60 && Math.cos(p.dir - road[n].dir) < 0.2; }); return hit; },
+    wheels: n => !/gravel|dirt/.test(road[n].q.mat), crossed: d => atZebra(d - 1.5, d + 1.5),
+    at: (x, y) => NAMED[cls.nearest(x, y)], z: (x, y) => G.at(x, y), inside: (x, y) => near.inside(x, y), far: far2,
+    near: (x, y) => { const f = far2(x, y), h = f < 200 ? nearRoad(x, y, f + 12) : { n: -1 }; return h.n < 0 ? { d: f, at: -1e9 } : { d: h.d, at: road[h.n].d }; },
+    free: (x, y, r) => near.inside(x, y) && !wet(cls.nearest(x, y)) && !inHouse(x, y, r) && offRoad(r + 0.1)(x, y) && offWays(r + 0.1)(x, y) && offWays(r, off)(x, y),
+    street: (x, y) => toStreet(x, y, 45), width: ([k, surf]) => sideOf([k, surf], S).w,
+    roads: world.roads, houses: [...built.values()].flat().map(([x, y, ca, sa, l, w]) => ({ x, y, ca, sa, l, w })),
+    yards: (world.houses || []).filter(h => /^(farm|barn|farm_auxiliary|cowshed|stable)$/.test(h[7])).map(([x, y, l, w]) => ({ x, y, r: Math.max(l, w) / 2 })),
+    streams: (world.streams || []).filter(([kind]) => kind === 'river' || kind === 'stream').flatMap(([, pts]) => murmur(pts)),
+    views: (world.points || []).filter(([k]) => k === 'viewpoint').map(([, x, y]) => ({ x, y })),
+  }, lines, hairpins(route), DET.life);
+
   phase('pack');
   // ---------- all in a few arrays ----------
   // Kind by kind, and within a kind block by block, row by row: the blocks
@@ -3257,7 +3305,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   // The width of the road in the middle of its widths (of a piece, of its own stretch).
   const mid = list => { const w = (list.length ? list : road).map(p => p.q.w).sort((a, b) => a - b); return w[w.length >> 1]; };
   return {
-    pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, decoFar: DET.deco,
+    pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, decoFar: DET.deco, life,
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', bare: [...now.bare],
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge

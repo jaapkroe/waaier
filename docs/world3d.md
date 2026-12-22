@@ -295,6 +295,25 @@ have the colour of the ground they stand in, a little darker; ferns and
 reeds their own, changed as their land (`LAND_OF`) is now from summer.
 They are kept with the trees, each kind as a kind of tree.
 
+**Life along the road** (`web/js/engine/actors.js`). Who lives, stands and
+drives there, from the map, the route and a seed that comes of them, so
+every rider sees the same cow at the same place. The herds, the flocks that
+fly up and the tractors on the land are those of the drawn road
+(`web/js/engine/herds.js`), field by field, on ground that is not too steep
+for them; besides them storks, herons and geese in the meadows, hens by a
+farm, and birds that circle over the hills and the water. Cars stand along a
+village's streets, on the drives of its houses and, with a camper, where the
+verge of a hill road is wide and flat. People come to watch where a crowd is
+(`crowds`): near the top and in the hairpins of the climbs everyone knows
+(`FAME`), where they also paint names and cheers on the road (`painted`), at
+the timed lines and most of all at the finish, with an arch and barriers;
+elsewhere hardly anyone. None stands on a road, in a house, a tree or, but
+those that swim, in water. A lower detail has fewer of the same ones (`life`
+in `DETAILS`). What moves has a way and a time: `driving` says where the cars
+are at a time of the ride's clock, on the roads near ours but never over it,
+and towards the riders on a road of ours wide enough, on their own side.
+`near` lists for the sound what is near the road.
+
 **Materials.** Each corner of the ground and the roads has its material
 beside its colour (`MATERIALS`), for its picture ([below](#materials)): the
 ground's by its kind of land, or rock or snow where they lie; a road's by its

@@ -62,6 +62,9 @@ export const BASE = {
   // often a field of it has some (`open`: grass and meadow; `water`: the sea
   // too; `high`: above that height, over the land's own).
   herds: HERDS,
+  // Which bird of prey circles over its hills, and which birds stand in its
+  // meadows (actors.js), a share of every 100 m of road and side.
+  raptor: 'buzzard', waders: {},
 };
 
 // The Low Countries' trees: pine and birch on the heath, willows by the
@@ -92,6 +95,7 @@ export const REGIONS = {
   // Brick houses of two floors under tiles, behind hedges (Zevenheuvelen #4
   // #9, Mook #5, Cauberg #3); as the style was.
   nl: { walls: ['#b8674c', '#a95b45', '#c7876a', '#9c5a48', '#d8d2c4'], roofs: ['#5a5c66', '#b5553c', '#6d4a3f', '#4a4d57'], path: RED_PATH, cobble: '#9a6552',
+    waders: { goose: 0.1, stork: 0.03, heron: 0.05 },
     shapes: ['gabled', 'gabled', 'gabled', 'hipped'], doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#f2f0ea', '#7a5a3a'], brickFarms: true, solar: 0.3,
     wall: 'brick', front: BRICKS, trees: LOW, pollards: true },
   // Zeeland: Dutch, by the sea; its scrub is dune grass and buckthorn, its
@@ -101,16 +105,19 @@ export const REGIONS = {
     wall: 'brick', front: BRICKS, pollards: true,
     ground: { heath: ['#a9b489', '#bcc095', 1], scrub: ['#a3ad80', '#b4b98e', 1], rock: ['#d3caa9', '#ddd5b8', 1] },
     trees: { ...LOW, forest: { pine: 0.5, birch: 0.1, broad: 0.4 }, map: { poplar: 0.35, broad: 0.65 } },
+    waders: { goose: 0.14, heron: 0.05 },
     herds: { ...HERDS, open: { sheep: 0.28, cow: 0.12, horse: 0.04 }, heath: { highland: 0.15, sheep: 0.15, horse: 0.1 }, scrub: { sheep: 0.1, horse: 0.08 },
       sand: { gull: 0.4 }, water: { gull: 0.25, duck: 0.12, swan: 0.05 } } },
   // South Limburg: marl and brick, fruit trees in the fields (Cauberg #3).
   marl: { walls: ['#e6d5a2', '#dccb93', '#efe3bd', '#d9c48a', '#c7876a'], roofs: ['#4f5560', '#5a5c66', '#6b4f44'], road: '#7a7e86', path: RED_PATH, cobble: '#9a6552',
+    waders: { heron: 0.03 },
     doors: ['#2f4a3a', '#24395a', '#6b2b26', '#7a5a3a'], brickFarms: true, solar: 0.3, wall: '#d9c99a',
     front: ['stone', 'stone', 'stone', 'stone', 'brick'],
     church: { wall: '#e3d3a0', roof: '#4f5560', spire: 0.65, copper: 0.3 }, trees: { ...LOW, open: { fruit: 0.3, broad: 0.7 } }, pollards: true },
   // Flanders and the north of France: dark red brick, red pantiles and grey
   // slate, setts of grey-brown stone (Kwaremont #8, Arenberg).
   flemish: { walls: ['#8f4a3a', '#9c5442', '#7d4235', '#a8614c', '#e4ddcf'], roofs: ['#a4482f', '#5a5c66', '#8d3f2c', '#4a4d57'], path: RED_PATH, verge: '#d6dccb',
+    waders: { goose: 0.08, heron: 0.04 },
     cobble: '#7f786c', brickFarms: true, front: BRICKS, trees: LOW, pollards: true },
   // The Meuse: terraces of grey stone and brick, two and three floors, under
   // blue-grey slate (Huy #4 #5 #1 #2).
@@ -123,6 +130,7 @@ export const REGIONS = {
   mosel: { walls: ['#f0ebe0', '#e8dfcc', '#e3d6bf', '#d9c9ad', '#c8b8a0'], roofs: ['#3f444c', '#474c55', '#3a3e45'], path: RED_PATH, verge: '#d3d9c8', cobble: '#7f786c',
     frame: '#ece8de', doors: ['#4a3a2e', '#2f4a3a', '#6b2b26'], timber: '#4a3426', roofing: 'slate',
     church: { wall: '#ece6d8', roof: '#4f5560', spire: 0.65, copper: 0.3 }, trees: { ...LOW, rest: { birch: 0.1, broad: 0.9 } },
+    waders: { heron: 0.03, stork: 0.02 },
     herds: { ...HERDS, open: { brown: 0.2, sheep: 0.14, horse: 0.06, goat: 0.04 } } },
   // The Vosges and Vaud: pale render, red-brown tiles, shutters, firs up high
   // (Ballon #2, Lavaux #3 #6).
@@ -130,12 +138,14 @@ export const REGIONS = {
     cobble: '#8f8b84', hill: true, shapes: ['gabled', 'gabled', 'hipped'], frame: '#ece8de', doors: ['#6b4a32', '#3f5f4a', '#5c6b7a'],
     shutters: ['#5f7f5a', '#7d8fa3', '#8a5a3c', '#b9b29d', '#6d8a99'], brickFarms: true, fence: '#7a5a3c', church: CHURCH_HILL, ground: PASTURE,
     trees: { high: [1050, { fir: 1 }], rest: { fir: 0.5, broad: 0.5 }, map: { fir: 0.3, broad: 0.7 } },
+    waders: { stork: 0.05 },
     herds: { ...ALMS, open: { cow: 0.22, brown: 0.1, goat: 0.06, sheep: 0.05 } } },
   // The French Alps: render, grey roofs, shutters and wooden balconies (Alpe
   // #9 #7 #0); as the style was.
   alps: { walls: ['#efe8da', '#e5dccb', '#d9cbb2', '#f4efe4', '#c9b79a'], roofs: ['#5e6066', '#6c6e75', '#80664f'], road: '#7c7f86', verge: '#b9b2a2', cobble: '#8f8b84',
     hill: true, frame: '#e8e2d4', doors: ['#6b4a32', '#5a3d2a'], shutters: ['#7a5232', '#5f7f5a', '#8b3a2f'], balcony: '#7a5232', fence: '#7a5a3c', roofing: 'slate',
     church: CHURCH_HILL, ground: PASTURE, trees: { high: [1500, { fir: 1 }], rest: { fir: 0.55, broad: 0.45 }, map: { fir: 0.3, broad: 0.7 } },
+    raptor: 'eagle',
     herds: ALMS },
   // Tyrol, Switzerland, Slovenia, the Black Forest: white render below and
   // dark wood above, low wide roofs far out (Furka #6, Glockner #8,
@@ -144,6 +154,7 @@ export const REGIONS = {
     hill: true, shapes: ['gabled', 'gabled', 'hipped'], pitch: 28, eaves: 1, upper: ['#8a6448', '#7a5638', '#6b4a30'], frame: '#e8e2d4',
     doors: ['#6b4a32', '#5a3d2a'], shutters: ['#3f6a3f', '#8b3a2f', '#6b4a32'], balcony: '#6b4a30', church: CHURCH_HILL, ground: PASTURE,
     trees: { high: [1300, { fir: 1 }], rest: { fir: 0.65, broad: 0.35 }, map: { fir: 0.3, broad: 0.7 } },
+    raptor: 'eagle',
     herds: ALMS },
   // Provence and Tuscany: stone and render in ochre and cream under low
   // terracotta roofs, pale limestone, garrigue, holm oaks and pines,
@@ -155,6 +166,7 @@ export const REGIONS = {
     leaf: { broad: ['#4d7443', '#577d4b', '#46693d'], pine: ['#4a6e45', '#557a4c'], poplar: ['#2f5236', '#365a3c'], fruit: ['#8a9a6c', '#97a678'] },
     trees: { high: [1300, { fir: 0.6, broad: 0.4 }], orchard: { fruit: 1 }, forest: { pine: 0.45, broad: 0.55 }, rest: { poplar: 0.3, broad: 0.7 },
       map: { poplar: 0.3, broad: 0.7 } },
+    raptor: 'eagle', waders: { stork: 0.02 },
     herds: SOUTH },
   // Mallorca: grey karst everywhere, low grey-green garrigue with tussocks
   // and sparse pines, dry-stone walls (Calobra #2 #7 #0 #8 #1 #3, #9 #4 #6,
@@ -167,6 +179,7 @@ export const REGIONS = {
     leaf: { broad: ['#4d6b45', '#58744c'], pine: ['#4a6e45', '#557a4c'], bush: ['#6f7d5a', '#7b8664', '#86906c'] },
     trees: { orchard: { fruit: 1 }, forest: { pine: 0.6, broad: 0.4 }, scrub: { bush: 0.6, pine: 0.25, broad: 0.15 }, rest: { pine: 0.3, broad: 0.4, bush: 0.3 },
       map: { pine: 0.4, broad: 0.6 } },
+    raptor: 'vulture',
     herds: { ...SOUTH, open: { sheep: 0.3, goat: 0.12, donkey: 0.05 }, scrub: { goat: 0.18, sheep: 0.08 }, forest: { goat: 0.06 } } },
   // Asturias, the green north of Spain: its one photo (#0, from the top)
   // shows green hills and woods, no cypresses. The houses as the
@@ -175,6 +188,7 @@ export const REGIONS = {
     hill: true, shapes: ['hipped', 'gabled'], pitch: 25, frame: '#e9e2d3', doors: ['#6b4a32', '#3f5f4a'], church: { ...CHURCH_HILL, wall: '#c9b79a' },
     ground: { ...PASTURE, grass: ['#93c46f', '#a7cf84', 0.6], meadow: ['#93c46f', '#a7cf84', 0.6] },
     trees: { orchard: { fruit: 1 }, forest: { broad: 0.8, pine: 0.2 }, rest: { broad: 0.85, birch: 0.15 }, map: { broad: 1 } },
+    raptor: 'vulture',
     herds: { ...ALMS, open: { brown: 0.3, horse: 0.1, sheep: 0.05 }, scrub: { horse: 0.08, goat: 0.1 } } },
   // The Cape: fynbos, low grey-green shrubs (Chapman #1 #4 #9 #7), stone
   // pines (#2), sandstone (#3 #8 #0); white houses under grey roofs (Hout
@@ -184,6 +198,7 @@ export const REGIONS = {
     ground: { scrub: ['#8c9470', '#9ea07e', 1], heath: ['#8c9470', '#9ea07e', 1], rock: ['#b8a48a', '#c9b79c', 1] },
     leaf: { pine: ['#3f5f45', '#4a6a4c'], bush: ['#6f7d55', '#7b8760', '#66744f'] },
     trees: { forest: { pine: 0.7, broad: 0.3 }, scrub: { bush: 0.7, pine: 0.15, broad: 0.15 }, rest: { pine: 0.4, broad: 0.6 }, map: { pine: 0.4, broad: 0.6 } },
+    raptor: 'eagle',
     herds: { ...HERDS, open: { cow: 0.15, horse: 0.1 }, scrub: { monkey: 0.12 }, heath: { monkey: 0.12 }, rock: { monkey: 0.12 }, forest: { monkey: 0.05 },
       sand: { gull: 0.4 }, water: { gull: 0.3 } } },
   // Bogotá's hills: orange-red brick terraces and walls (Patios #6), low shops
@@ -193,6 +208,7 @@ export const REGIONS = {
     cobble: '#7d776c', gravel: '#c49a78', hill: true, floors: [2, 2, 3, 1], shapes: ['flat', 'flat', 'gabled', 'skillion'], pitch: 20, eaves: 0.4,
     frame: '#ece8de', doors: ['#6b4a32', '#3f6a5a', '#4f6f86', '#8a3a2f'], church: { wall: '#ece6d8', roof: '#4f5560', spire: 0.65, copper: 0 },
     ground: TROPIC, leaf: TROPIC_LEAF, trees: { orchard: { fruit: 1 }, forest: { pine: 0.4, broad: 0.6 }, rest: { broad: 1 }, map: { broad: 1 } },
+    raptor: 'vulture',
     herds: TROPICAL },
   // Rio: render in pale colours over two floors, flat and low tiled roofs
   // (Chinesa #9 #8), high walls along the street (#5 #3 #2 #0), giant
@@ -202,6 +218,7 @@ export const REGIONS = {
     cobble: '#7d776c', gravel: '#c49a78', hill: true, floors: [2, 2, 1, 3], shapes: ['hipped', 'flat', 'flat', 'gabled'], pitch: 20, eaves: 0.5, frame: '#ece8de',
     doors: ['#6b4a32', '#3f6a5a', '#4f6f86', '#8a3a2f'], wall: '#c9c6be', church: { wall: '#ece6d8', roof: '#4f5560', spire: 0.65, copper: 0 },
     ground: TROPIC, leaf: TROPIC_LEAF, trees: { orchard: { fruit: 1 }, rest: { broad: 1 }, map: { broad: 1 } },
+    raptor: 'vulture',
     herds: TROPICAL },
   // Kigali: rows of low shops and houses of one floor under hipped iron
   // roofs far out (#7 #2 #4), a few blocks of four or five (#0 #8); red earth
@@ -212,6 +229,7 @@ export const REGIONS = {
     frame: '#ece8de', doors: ['#6b4a32', '#3f6a5a', '#4f6f86', '#8a3a2f'], wall: '#5e5a56',
     ground: { ...TROPIC, town: ['#a9b88c', '#c4b39c', 1], sand: ['#b9805f', '#c48f70', 1] }, leaf: TROPIC_LEAF,
     trees: { orchard: { fruit: 1 }, rest: { broad: 0.75, poplar: 0.25 }, map: { broad: 0.75, poplar: 0.25 } },
+    raptor: 'eagle', waders: { stork: 0.04 },
     herds: { ...TROPICAL, open: { longhorn: 0.24, goat: 0.14 }, farm: { goat: 0.1 }, scrub: { goat: 0.15, longhorn: 0.05 } } },
   // Japan: siding and dark wood over two floors under low hipped roofs of
   // grey-blue tile and iron, far out (Azami #8 #0: the brown walls read as
@@ -220,6 +238,7 @@ export const REGIONS = {
     hill: true, floors: [2, 2, 2, 1], shapes: ['hipped', 'hipped', 'gabled'], pitch: 24, eaves: 0.6, frame: '#a4a9ad', doors: ['#5a4a3a', '#3f4a52', '#7a6a55'],
     church: null, ground: { ...PASTURE, rock: ['#5e5752', '#70675f', 1] },
     trees: { high: [1800, { fir: 1 }], orchard: { fruit: 1 }, forest: { fir: 0.55, broad: 0.45 }, rest: { broad: 1 }, map: { broad: 1 } },
+    waders: { heron: 0.05 },
     herds: { ...HERDS, open: { cow: 0.12, deer: 0.12, horse: 0.03 }, heath: { deer: 0.1 }, forest: { deer: 0.08, monkey: 0.04 }, scrub: { deer: 0.1 } } },
   // South Australia: weatherboard and sandstone under iron, golden grass,
   // grey-green gum trees (Willunga #4 #2 #9 #3 #8); as the style was.
@@ -227,6 +246,7 @@ export const REGIONS = {
     front: ['plaster', 'stone', 'brick', 'plaster', 'stone'], roofing: [null, null, null, 'roof_tiles', null],
     verge: '#cdbf94', gravel: '#cdb98f', hill: true, ground: DRY, leaf: DRY_LEAF,
     trees: { orchard: { fruit: 1 }, forest: { pine: 0.3, broad: 0.7 }, rest: { poplar: 0.2, broad: 0.8 }, map: { broad: 1 } },
+    raptor: 'eagle',
     herds: { ...HERDS, open: { kangaroo: 0.16, sheep: 0.18, cow: 0.05, horse: 0.04 }, farm: { kangaroo: 0.06, sheep: 0.08 }, scrub: { kangaroo: 0.2 },
       forest: { kangaroo: 0.08 } } },
   // Otago: tussock (Crown #2 #7 #4), schist (#6 #9 #0 #5 #8), no poplars on
@@ -244,6 +264,7 @@ export const REGIONS = {
     roofing: ['roof_tiles', 'roof_tiles', null, null],
     gravel: '#cdb98f', hill: true, floors: [2, 1, 2], shapes: ['hipped', 'gabled', 'flat'], pitch: 25, ground: DRY, leaf: DRY_LEAF,
     trees: { forest: { pine: 0.5, broad: 0.5 }, rest: { broad: 0.8, pine: 0.2 }, map: { broad: 0.8, pine: 0.2 } },
+    raptor: 'vulture',
     herds: { ...HERDS, open: { cow: 0.12, deer: 0.14, horse: 0.04 }, scrub: { deer: 0.15 }, heath: { deer: 0.12 }, sand: { gull: 0.4 }, water: { gull: 0.3 } } },
   // Montréal: walk-ups of brick and grey stone, two and three floors under
   // flat roofs (Mont Royal #8 #9 #3; the map's median is 3 floors);
