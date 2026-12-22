@@ -73,7 +73,7 @@ function sign() {
 
 // s: the session; land: the route's country; sky: skyOf(); scene: where the
 // confetti falls; aimOf(step): its target in my watts, watts(w): so many watts
-// as the screen writes them; near(): what stands by the road (heard).
+// as the screen writes them; near(d): what stands by the road (heard).
 export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) {
   const flag = sign();
   s.marks = marks(s.route, land);
@@ -233,7 +233,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     duck(call.in, call.level);
     surround(s.watching || s.wait > 0 || r.d == null ? null : {
       ...ambience({ v: r.speed, cf: r.cf, surface: s.surface, coasting: !pedalling, rain: sky.weather === 'rain' ? 1 : 0 }),
-      birds: spot(s.route, d).ele > 1200 ? birds(sky, spot(s.route, d).ele) : calls, near: heard(near(), s.route, d, s.finish) });
+      birds: spot(s.route, d).ele > 1200 ? birds(sky, spot(s.route, d).ele) : calls, near: heard(near(d), s.route, d, s.finish) });
   }
   return { el: flag.el, tick, due, get on() { return flag.on; }, close: () => ride(false) };
 }

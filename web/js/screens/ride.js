@@ -169,7 +169,7 @@ export function rideScreen(app) {
   // The start, the finish, the climbs, the sprint and the cobbles, as lines across the road.
   const across = lines(s.route, s.finish, land);
   // The flags at them and at a workout's steps, and the sounds of the ride.
-  const mo = moments(s, { land, sky, scene, aimOf: x => aimOf(x), watts: w => inUnit(w) + unit(), near: () => (world3d?.ready ? world3d.near : world.near) });
+  const mo = moments(s, { land, sky, scene, aimOf: x => aimOf(x), watts: w => inUnit(w) + unit(), near: d => (world3d?.ready ? world3d.near : world.beside(d)) });
   el.append(mo.el);
 
   // The 3D world where the route has one, in 3D and under street view; while

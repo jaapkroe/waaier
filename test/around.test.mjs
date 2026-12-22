@@ -88,6 +88,22 @@ test('animals graze along most routes, each where it can stand', () => {
   assert.ok(many >= 7, `${many} of 8 routes have many`);
 });
 
+// What the ride hears of the drawn road (sounds.js) is what stands there: each
+// herd at its place along the road and on its own side.
+test('the sound gets the animals beside the road, and a stream in the hills', () => {
+  const heard = new Set();
+  for (const id of ['kwaremont', 'posbank', 'alpe']) {
+    const land = landOf(ROADS.find(p => p.id === id)), all = herds(land);
+    for (let d = 0; d < Math.min(land.total, 9000); d += 60) for (const o of land.near(d)) {
+      heard.add(o.kind);
+      assert.ok(o.n > 0 && Math.hypot(o.d - d, o.side) < 260, `${id}: ${JSON.stringify(o)} from ${d}`);
+      const p = land.place(d), along = o.d - d, x = p.x + Math.sin(p.dir) * along + Math.cos(p.dir) * o.side, y = p.y + Math.cos(p.dir) * along - Math.sin(p.dir) * o.side;
+      if (o.kind === 'cow' && o.n > 1) assert.ok(all.some(h => Math.hypot(h.x - x, h.y - y) < 40), `${id}: a cow at ${x}, ${y}`);
+    }
+  }
+  assert.ok(['cow', 'sheep', 'stream'].every(k => heard.has(k)), [...heard].join());
+});
+
 // A road the map says nothing of: land by rule, along its own line.
 test('a rider’s own road has land made by rule, the open road a polder', () => {
   const hill = build('Berg', Array.from({ length: 300 }, (_, i) => ({ lat: 45 + 0.0008 * Math.sin(i / 12) + i * 1e-5, lon: 6 + i * 1.2e-4, ele: 900 + i * 6 })));

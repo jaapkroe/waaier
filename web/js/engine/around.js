@@ -8,7 +8,8 @@
 //
 // All in metres east and north of the route's first point; heights at the
 // squares' corners.
-import { chance, herd, tractor } from './herds.js';
+import { nearby } from './actors.js';
+import { FIELD, chance, herd, tractor } from './herds.js';
 import { MOUNTAIN, country, region } from './looks.js';
 import { surfaceAt, waterAt } from './route.js';
 import { EARTH, EX, placer } from './scenery.js';
@@ -199,6 +200,24 @@ export class Land {
       if (t) stands.push({ ...t, what: 'tractor', r: 3 });
       return stands;
     });
+  }
+
+  // What makes a sound beside the road about d m along it, as the 3D world
+  // gives it (nearby): the animals on the fields around, and in the hills the
+  // nearest stream; a ditch in flat land stands still.
+  near(d) {
+    const p = this.place(d), [sin, cos] = [Math.sin(p.dir), Math.cos(p.dir)], animals = [];
+    const by = (x, y) => ({ d: d + (x - p.x) * sin + (y - p.y) * cos, side: (x - p.x) * cos - (y - p.y) * sin });
+    const [a, b, i, j] = [p.x / FIELD, p.y / FIELD, p.x / CELL, p.y / CELL].map(Math.floor);
+    for (let q = a - 1; q <= a + 1; q++) for (let r = b - 1; r <= b + 1; r++) {
+      for (const o of this.field(q, r)) if (o.what === 'animal') animals.push({ kind: o.kind, herd: `${q} ${r}`, ...by(o.x, o.y) });
+    }
+    const streams = [];
+    if (this.region.hill) for (let q = i - 2; q <= i + 2; q++) for (let r = j - 2; r <= j + 2; r++) {
+      for (const [kind, , x0, y0, x1, y1] of this.lines(q, r)) if (kind === 'stream') streams.push(by((x0 + x1) / 2, (y0 + y1) / 2));
+    }
+    const far = o => hyp(o.d - d, o.side);
+    return nearby(animals, streams.sort((o, u) => far(o) - far(u)).slice(0, 1));
   }
 
   #square(i, j) {

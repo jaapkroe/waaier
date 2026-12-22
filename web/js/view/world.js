@@ -9,6 +9,7 @@ import { CELL, ROUND, open } from '../engine/around.js';
 import { leaning } from '../engine/bunch.js';
 import { FIELD, GONE, bird as flight, drives, flocks, startles, train } from '../engine/herds.js';
 import { passes, pattern } from '../engine/lines.js';
+import { place } from '../engine/route.js';
 import { BACK, EX, Pace, camera, half, lens, room } from '../engine/scenery.js';
 import { lightOf, seasonal, shade, tone } from '../engine/sky.js';
 import { CROWNS, animal, bird, coach, house, mill, post, shape, sign, tower, tractor, tree } from './blocks.js';
@@ -94,6 +95,14 @@ export class World {
 
   // Whose map the land is made from, '' for land made up by rule.
   get by() { return this.land?.by || ''; }
+
+  // What makes a sound beside the road where the ride is at d (Land.near), looked up again every 20 m.
+  beside(d) {
+    if (!this.land || !this.route?.lat) return [];
+    const at = Math.round(place(this.route, Math.max(0, d)).x / 20) * 20;
+    if (at !== this.heard?.at || this.heard.land !== this.land) this.heard = { at, land: this.land, near: this.land.near(at) };
+    return this.heard.near;
+  }
 
   // Nothing drawn: what lies under it shows.
   clear() {
