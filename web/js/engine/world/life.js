@@ -8,7 +8,7 @@ import { hairpins } from './line.js';
 // Who lives, stands and drives along it (actors.js).
 export function fillLife(W) {
   const {
-    world, route, lines, DET, ours, S, riding, near, cls, road, place, around, nearRoad, wet, deck, G, far2, atZebra, onRoad, mouth, boxOf, bankOf,
+    world, route, lines, DET, ours, mine, S, riding, near, cls, road, place, around, nearRoad, wet, deck, G, far2, atZebra, onRoad, mouth, boxOf, bankOf,
     toStreet, built, inHouse, offRoad, file, offWays, inTown, stood, signs,
   } = W;
   // What they keep off besides the roads and the houses, filed as the ways:
@@ -39,7 +39,7 @@ export function fillLife(W) {
     bare: (n, e) => !!road[n] && !mouth[e > 0 ? 1 : 0][n] && !deck[n] && !onRoad[n] && bankOf(n, e).drop < 0.75,
     both: n => { let hit = false; around(road[n].x, road[n].y, 10, p => { hit ||= Math.abs(p.d - road[n].d) > 60 && Math.cos(p.dir - road[n].dir) < 0.2; }); return hit; },
     wheels: n => !/gravel|dirt/.test(road[n].q.mat), crossed: d => atZebra(d - 1.5, d + 1.5),
-    at: (x, y) => NAMED[cls.nearest(x, y)], z: (x, y) => G.at(x, y), inside: (x, y) => near.inside(x, y), far: far2,
+    at: (x, y) => NAMED[cls.nearest(x, y)], z: (x, y) => G.at(x, y), inside: (x, y) => near.inside(x, y), mine, far: far2,
     near: (x, y) => { const f = far2(x, y), h = f < 200 ? nearRoad(x, y, f + 12) : { n: -1 }; return h.n < 0 ? { d: f, at: -1e9 } : { d: h.d, at: road[h.n].d }; },
     free: (x, y, r) => near.inside(x, y) && !wet(cls.nearest(x, y)) && !inHouse(x, y, r) && offRoad(r + 0.1)(x, y) && offWays(r + 0.1)(x, y) && offWays(r, off)(x, y),
     street: (x, y) => toStreet(x, y, 45), width: ([k, surf]) => sideOf([k, surf], S).w,

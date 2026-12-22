@@ -265,7 +265,8 @@ export function parked(land) {
 // is WIDE m wide or more, not where people stand along it (crowd(d), 0..1)
 // nor where it is ridden the other way too.
 // land has besides: roads: [[class, surface, points, bridge]], width(road):
-// m, inside(x, y): on the map, far(x, y): some m to our road.
+// m, inside(x, y): on the map, mine(x, y): this piece's to draw, far(x, y):
+// some m to our road.
 const AHEAD = 5, WIDE = 5.8, KEEP = 60;
 const DRIVES = { primary: 17, secondary: 16, tertiary: 14, unclassified: 11, residential: 8, living_street: 5 };
 export function ways(land, crowd = () => 0) {
@@ -331,7 +332,7 @@ export function ways(land, crowd = () => 0) {
     // The stretches of it that keep off ours, on dry land the map knows.
     const by = line.map(([x, y]) => (land.inside(x, y) ? land.far(x, y) : 1e9));
     const ok = line.map(([x, y], i) => {
-      if (by[i] > 420 || ['water', 'sea', undefined].includes(land.at(x, y))) return false;
+      if (by[i] > 420 || !land.mine(x, y) || ['water', 'sea', undefined].includes(land.at(x, y))) return false;
       if (by[i] > 25) return true;
       const q = near(x, y);
       return q.d > land.half(q.at) + w / 2 + 0.8;

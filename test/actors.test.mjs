@@ -26,7 +26,7 @@ const flat = (over = {}) => {
   return {
     id: 'alpe', code: 'FR', seed: 7, region: REGIONS.nl, keep: 1, total, loop: false, step: STEP, road, houses, yards: [], views: [],
     place: d => ({ x: 0, y: d, z: 0, dir: 0 }), half: () => 3.2, ours: () => true, again: () => false, town: n => n * STEP > 2000, bare: (n, e) => !!road[n] && !wet(e * 13, n * STEP),
-    both: () => false, wheels: () => true, at: (x, y) => (wet(x, y) ? 'water' : y > 2000 ? 'town' : 'meadow'), z: () => 0, inside: (x, y) => y >= 0 && y <= total && Math.abs(x) < 400,
+    both: () => false, wheels: () => true, at: (x, y) => (wet(x, y) ? 'water' : y > 2000 ? 'town' : 'meadow'), z: () => 0, mine: () => true, inside: (x, y) => y >= 0 && y <= total && Math.abs(x) < 400,
     far: x => Math.abs(x), near: (x, y) => (y < 0 || y > total ? { d: 1e3, at: -1e9 } : { d: Math.abs(x), at: y }), width: () => 5.8, roads: [['tertiary', null, side, 0]],
     free: (x, y, r) => !wet(x, y) && !inHouse(x, y, r) && Math.abs(x) > 3.2 + r && Math.abs(x + 60) > 2.9 + r,
     street: (x, y) => ({ d: Math.abs(x) - 3.2, u: [-Math.sign(x), 0] }), inHouse, wet, ...over,
@@ -155,3 +155,14 @@ for (const id of ['posbank', 'kwaremont']) {
     }
   });
 }
+
+test('of a world in pieces each has its own: nobody twice, nobody missing, and no two cars on one stretch', has('kwaremont') ? {} : { skip: 'no world of kwaremont: make worlds' }, () => {
+  const b = gunzipSync(readFileSync(new URL('../web/worlds/kwaremont.bin', import.meta.url))), packed = ROADS.find(r => r.id === 'kwaremont'), route = R.unpack(packed), m = route.total / 2;
+  const life = more => S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail: 2, lines: lines(route, 0, packed.land), ...more }).life;
+  const whole = life(), [one, two] = [[0, m], [m, route.total]].map((span, i, all) => life({ span, held: [all[1 - i]] }));
+  const key = a => `${a.kind} ${a.x.toFixed(2)} ${a.y.toFixed(2)}`;
+  assert.deepEqual([...one.still, ...two.still].map(key).sort(), whole.still.map(key).sort());
+  const at = life => life.ways.filter(w => !w.own).flatMap(w => Array.from({ length: w.at.length / 5 }, (_, i) => `${Math.round(w.at[i * 5] / 6)},${Math.round(w.at[i * 5 + 1] / 6)}`));
+  const first = new Set(at(one)), twice = at(two).filter(k => first.has(k)).length;
+  assert.ok(twice < 12, `${twice} places where both have cars`); // where one ends and the next begins
+});
