@@ -5,6 +5,7 @@ import * as endurain from '../endurain.js';
 import * as icu from '../intervals.js';
 import * as strava from '../strava.js';
 import { T, btn, h, note, sheet, toggle } from '../ui.js';
+import { HOME } from '../where.js';
 
 // Each ride to it by itself, once linked: chosen for each way out.
 export const auto = x => store.get('auto')?.[x] === true;
@@ -33,6 +34,11 @@ export function linkSheet(app, changed) {
         : btn(T('Koppelen', 'Connect'), connect, { cls: again ? 'go' : '', 'aria-label': T(`${name} koppelen`, `Connect ${name}`) })),
       on && byItself(name, auto(x), v => { setAuto(x, v); draw(); }),
     ];
+    // An app without a server (docs/apps.md): nothing passes a ride on.
+    if (!HOME) {
+      return [h('p', {}, T('Deze versie van de app heeft geen server, en koppelen gaat via een server. Bewaar na een rit het FIT-bestand: dat leest elke app.',
+        'This version of the app has no server, and linking goes through one. Save the FIT file after a ride: any app reads it.'))];
+    }
     return [
       h('p', {}, T('Stuur je ritten naar waar je ze bijhoudt: met een tik na de rit, of vanzelf. Wat je hier koppelt, blijft op dit apparaat.',
         'Send your rides to where you keep them: with a tap after the ride, or by themselves. What you link here stays on this device.')),
@@ -70,7 +76,7 @@ function garmin() {
 export function stravaSheet() {
   const mine = strava.app();
   let [id, secret, want] = [mine?.id || '', mine?.secret || '', auto('strava')];
-  const host = location.hostname;
+  const host = new URL(HOME).hostname;
   sheet(T('Strava koppelen', 'Connect Strava'), draw => {
     const field = (label, o) => h('input', { class: 'text wide', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, 'aria-label': label, ...o });
     const who = field('Client ID', { value: id, inputmode: 'numeric', placeholder: '12345', oninput: () => { id = who.value; } });

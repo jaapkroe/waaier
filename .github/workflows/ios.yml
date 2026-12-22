@@ -1,16 +1,17 @@
-# The iPhone and iPad app (docs/ios.md) on GitHub's macOS runners: a build
-# and the probe (UITests) on a simulator, against the server run on the
-# runner, and an unsigned archive for a device, for the site in the secret
-# APP_SERVER_WAAIER. On a change of the app or
-# the bridge, and by hand. A run by hand with "testflight", or a tag ios-v*,
-# also sends the build to TestFlight, with the App Store Connect API key in
-# the repository's secrets. Errors become annotations of the run.
+# The iPhone and iPad app (docs/apps.md) on GitHub's macOS runners: the web
+# app put in it, a build and the probe (UITests) on a simulator, for the
+# server run on the runner, and an unsigned archive for a device. On a change
+# of the app or the web app, and by hand. A run by hand with "testflight", or
+# a tag ios-v*, also sends the build to TestFlight, with the App Store
+# Connect API key in the repository's secrets; only that build knows the
+# server's address, the secret APP_SERVER_WAAIER. Errors become annotations
+# of the run. One run of a branch at a time; the newest waits for it.
 name: ios
 on:
   workflow_dispatch:
     inputs:
       testflight:
-        description: Send the build to TestFlight
+        description: Send the build to TestFlight, with the server's address in it
         type: boolean
         default: false
   push:
@@ -18,44 +19,53 @@ on:
     tags: ['ios-v*']
     paths:
       - 'ios/**'
-      - 'web/js/ble/**'
+      - 'app/**'
+      - 'web/**'
       - '.github/workflows/ios.yml'
+      - '.github/workflows/worlds.yml'
 permissions:
   contents: read
+concurrency: ios-${{ github.ref }}
+env:
+  RELEASE: ${{ inputs.testflight || startsWith(github.ref, 'refs/tags/ios-v') }}
 jobs:
+  worlds:
+    uses: ./.github/workflows/worlds.yml
   build:
+    needs: worlds
     # App Store Connect takes only builds made with the newest iOS SDK; this
     # image has Xcode 27.
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/cache/restore@v6
+        with:
+          path: web/worlds
+          key: ${{ needs.worlds.outputs.key }}
+          fail-on-cache-miss: true
       - name: Project
         run: |
           xcodebuild -version
           brew install xcodegen
+          # Without the secret: the probe's app asks the runner's own server.
+          export APP_SERVER_WAAIER=http://localhost:8111 APP_BUILD=${{ github.run_number }}
+          node app/bundle.mjs --worlds
           # The build number rises with every run, as App Store Connect wants.
-          cd ios && APP_BUILD=${{ github.run_number }} xcodegen
-      # The probe loads 127.0.0.1:8112, which sends it on to the server, as a
-      # site that moved does: the app must follow, not hand it to Safari.
+          cd ios && APP_VERSION=$(cat ../app/version.txt) xcodegen
       - name: Server for the probe
         run: |
           go build -o waaier-server ./server
-          ./waaier-server -web web > server.log 2>&1 &
-          python3 -c '
-          from http.server import BaseHTTPRequestHandler, HTTPServer
-          class Moved(BaseHTTPRequestHandler):
-              def do_GET(self):
-                  self.send_response(301)
-                  self.send_header("Location", "http://localhost:8111" + self.path)
-                  self.end_headers()
-          HTTPServer(("127.0.0.1", 8112), Moved).serve_forever()' > moved.log 2>&1 &
-          for i in $(seq 30); do curl -fs localhost:8111/api/health && curl -fsL 127.0.0.1:8112/api/health && exit 0; sleep 1; done
-          cat server.log moved.log; echo "::error::the servers did not start"; exit 1
+          BAKE=off TILES=off ./waaier-server -web web > server.log 2>&1 &
+          for i in $(seq 30); do curl -fs localhost:8111/api/health && exit 0; sleep 1; done
+          cat server.log; echo "::error::the server did not start"; exit 1
       - name: Build and probe on a simulator
         run: |
           # An iPhone of the newest runtime the selected Xcode's SDK supports.
@@ -76,34 +86,52 @@ jobs:
           print(udid)')
           set -o pipefail
           xcodebuild test -project ios/Waaier.xcodeproj -scheme Waaier \
+            -resultBundlePath probe.xcresult \
             -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | tail -40 || {
             grep -E 'error:|failed|XCTAssert|Fatal' test.log | head -20 | sed 's/^/::error::/'; exit 1; }
+          grep -m1 'probe: ok' test.log | sed 's/^/::notice::/' || true
+      - name: What the probe saw
+        if: always()
+        run: xcrun xcresulttool export attachments --path probe.xcresult --output-path shots || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-probe
+          path: |
+            shots
+            server.log
+          retention-days: 7
       - name: Archive for a device, unsigned
         env:
-          SITE: ${{ secrets.APP_SERVER_WAAIER }}
+          # Only for TestFlight: never in what a push builds.
+          APP_SERVER_WAAIER: ${{ env.RELEASE == 'true' && secrets.APP_SERVER_WAAIER || '' }}
+          APP_BUILD: ${{ github.run_number }}
         run: |
-          # The site's address is in the secret, never in the repository or the log.
-          SITE=$(printf %s "$SITE" | tr -d '[:space:]')
-          echo "::add-mask::$SITE"
-          case "$SITE" in https://?*) ;; *) echo "::error::the secret APP_SERVER_WAAIER is not an https:// address"; exit 1;; esac
+          if [ "$RELEASE" = true ]; then
+            [ -n "$APP_SERVER_WAAIER" ] || { echo "::error::the repository has no secret APP_SERVER_WAAIER"; exit 1; }
+            node app/bundle.mjs --worlds --follow
+          else
+            node app/bundle.mjs --worlds
+          fi
           set -o pipefail
-          xcodebuild archive -project ios/Waaier.xcodeproj -scheme Waaier WAAIER_SITE="$SITE" \
+          xcodebuild archive -project ios/Waaier.xcodeproj -scheme Waaier \
             -destination 'generic/platform=iOS' -archivePath build/Waaier.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 \
             | tee archive.log | tail -20 || { grep -E 'error:' archive.log | head -20 | sed 's/^/::error::/'; exit 1; }
           app=build/Waaier.xcarchive/Products/Applications/Waaier.app
           # App Store Connect refuses an app without its privacy manifest,
-          # and the app is nothing without its bridge.
-          for f in PrivacyInfo.xcprivacy bridge.js; do
+          # and the app is nothing without its page; the probe is not for riders.
+          for f in PrivacyInfo.xcprivacy takeover.js app/index.html app/app.json app/worlds/alpe.bin; do
             [ -f "$app/$f" ] || { echo "::error::the app has no $f"; exit 1; }
           done
-          [ "$(/usr/libexec/PlistBuddy -c 'Print :WaaierSite' "$app/Info.plist")" = "$SITE" ] || { echo "::error::the app does not know the site"; exit 1; }
+          [ ! -e "$app/probe.js" ] || { echo "::error::the app has the probe in it"; exit 1; }
+          du -sh "$app"
       # The archive is built unsigned: signing it with the API key would have
       # Apple issue a new development certificate on every run. An ad hoc
       # signature gives the app the entitlements the export keeps; the export
       # signs it for the App Store with the team's cloud-managed distribution
       # certificate (the key needs the Admin role) and uploads it.
       - name: Upload to TestFlight
-        if: inputs.testflight || startsWith(github.ref, 'refs/tags/ios-v')
+        if: env.RELEASE == 'true'
         env:
           ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

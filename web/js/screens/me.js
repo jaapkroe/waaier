@@ -7,6 +7,7 @@ import { myFtp, myMaxHr, myName } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js';
 import { HAIRS, SKINS, lookOf } from '../view/rider3d.js';
+import { APP } from '../where.js';
 import { ask } from '../words.js';
 import { withWay } from './coach.js';
 import { appSheet, helpSheet, testflight } from './help.js';
@@ -228,8 +229,8 @@ async function copyLog() {
 }
 
 // Why there is no Bluetooth here, and where there is. Every browser on an
-// iPhone is Safari inside; the app (docs/ios.md) brings Bluetooth, and its
-// user agent ends in Waaier/<version>. A web app on the home screen has the
+// iPhone is Safari inside; the app (docs/apps.md) brings Bluetooth, and its
+// user agent ends in Waaier/<version>, on Android too. A web app on the home screen has the
 // same icon as the app, and no Bluetooth either. Elsewhere: Firefox has none;
 // Chrome on Linux has it behind a switch; a laptop may have no Bluetooth LE,
 // or the browser may not use it. why: sensors.none, or 'api' when the
@@ -244,11 +245,18 @@ function noBluetooth(app, why) {
   const dongle = T('Op een laptop of pc: Windows 10 of nieuwer, met een Bluetooth-dongle van 4.0 of nieuwer (een tientje), werkt wel. ',
     'On a laptop or PC: Windows 10 or newer, with a Bluetooth dongle of 4.0 or newer (about ten euros), does work. ')
     + T('Een trainer met alleen ANT+ kan niet: een browser kent geen ANT+.', 'A trainer with only ANT+ cannot: a browser knows no ANT+.');
+  if (why === 'radio') {
+    return box(T('Dit apparaat heeft geen Bluetooth LE, dus geen trainer.', 'This device has no Bluetooth LE, so no trainer.') + rest,
+      h('p', {}, dongle));
+  }
   if (/ Waaier\//.test(ua)) {
-    // Its Bluetooth is there, so iOS holds it back: every iPhone has Bluetooth LE.
+    // Its Bluetooth is there, so the phone holds it back.
     if (why !== 'api') {
-      return box(T('Waaier mag Bluetooth niet gebruiken. Open Instellingen, kies Waaier en zet Bluetooth aan.',
-        'Waaier may not use Bluetooth. Open Settings, choose Waaier and turn on Bluetooth.') + rest);
+      return box((/Android/.test(ua) ? T('Waaier mag Bluetooth niet gebruiken. Open de instellingen van de app, kies Machtigingen en sta Apparaten in de buurt toe.',
+        'Waaier may not use Bluetooth. Open the app’s settings, choose Permissions and allow Nearby devices.')
+        : T('Waaier mag Bluetooth niet gebruiken. Open Instellingen, kies Waaier en zet Bluetooth aan.',
+          'Waaier may not use Bluetooth. Open Settings, choose Waaier and turn on Bluetooth.')) + rest,
+      APP?.settings && btn(T('Open de instellingen', 'Open the settings'), () => APP.settings(), { ic: 'tune' }));
     }
     return box(T('De Waaier-app kon Bluetooth niet klaarzetten. Sluit de app helemaal af (omhoog vegen) en open hem opnieuw. ',
       'The Waaier app could not set up Bluetooth. Close the app fully (swipe it up) and open it again. ')
@@ -281,10 +289,6 @@ function noBluetooth(app, why) {
       + 'Watching, calling, coaching and a second screen beside your laptop do work: they need no Bluetooth. ')
       + T('Zelf fietsen kan met de Waaier-app voor iPhone en iPad, of met Chrome op Android of een computer.',
         'To ride, use the Waaier app for iPhone and iPad, or Chrome on Android or a computer.'), way);
-  }
-  if (why === 'radio') {
-    return box(T('Dit apparaat heeft geen Bluetooth LE, dus geen trainer.', 'This device has no Bluetooth LE, so no trainer.') + rest,
-      h('p', {}, dongle));
   }
   // Chrome says no when asked in both cases; a tap on Connect tells which.
   if (why === 'unavailable') {

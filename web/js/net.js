@@ -3,6 +3,7 @@
 import { linkOf } from './engine/club.js';
 import { unpack } from './engine/route.js';
 import { store } from './store.js';
+import { socket } from './where.js';
 
 const handlers = {};
 let ws = null;
@@ -102,7 +103,7 @@ function send(m) {
 const emit = (t, m) => handlers[t]?.(m);
 
 function connect() {
-  const s = (ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'));
+  const s = (ws = new WebSocket(socket()));
   s.onopen = () => {
     hello(s);
     trip = Infinity;

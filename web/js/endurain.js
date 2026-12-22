@@ -3,6 +3,7 @@
 // lets no browser send it there.
 import { encode } from './engine/fit.js';
 import { store } from './store.js';
+import { api } from './where.js';
 
 // The address of the rider's Endurain: '' while none is known. A key kept
 // from before, of the Endurain the server had, waits for one (again()).
@@ -33,7 +34,7 @@ const head = (key, at) => ({ 'X-API-Key': key, 'X-Endurain': at });
 // 'ok', 'key' when Endurain does not know it, 'address' when the server
 // will not go there, or 'away' when it cannot be reached.
 export async function link(key, at) {
-  const res = await fetch('/api/endurain/check', { headers: head(key, at) }).catch(() => null);
+  const res = await fetch(api('/api/endurain/check'), { headers: head(key, at) }).catch(() => null);
   if (!res || res.status >= 500) return 'away';
   if (res.status === 400) return 'address';
   if (res.status === 401 || res.status === 403) return 'key';
@@ -48,7 +49,7 @@ export async function link(key, at) {
 export async function upload(ride) {
   if (!linked()) throw new Error('link');
   const headers = head(store.get('endurain'), own());
-  const res = await fetch('/api/endurain/upload?id=' + ride.id, { method: 'POST', headers, body: encode(ride) });
+  const res = await fetch(api('/api/endurain/upload?id=' + ride.id), { method: 'POST', headers, body: encode(ride) });
   if (res.status === 401) { unlink(); throw new Error('link'); }
   if (res.status === 400) throw new Error('address');
   if (res.status === 403) throw new Error('scope');
@@ -59,7 +60,7 @@ export async function upload(ride) {
   let after = Number(res.headers.get('Retry-After')) || 1;
   for (let i = 0; i < 30 && (job.status === 'queued' || job.status === 'running'); i++) {
     await wait(Math.min(5, Math.max(1, after)) * 1000);
-    const r = await fetch('/api/endurain/jobs/' + id, { headers });
+    const r = await fetch(api('/api/endurain/jobs/' + id), { headers });
     if (r.status === 429) { after = 5; continue; } // asked too often: the job goes on meanwhile
     if (!r.ok) throw new Error('Endurain ' + r.status);
     after = Number(r.headers.get('Retry-After')) || 2;

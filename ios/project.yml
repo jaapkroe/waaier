@@ -1,31 +1,36 @@
-# The iPhone and iPad app (docs/ios.md), for XcodeGen on a Mac: `make ios`
-# writes Waaier.xcodeproj and Waaier/Info.plist next to this file. APP_BUILD
-# is the build number, which must rise with every upload to App Store
-# Connect; the workflow (.github/workflows/ios.yml) gives its run number.
+# The iPhone and iPad app (docs/apps.md), for XcodeGen on a Mac: `make ios`
+# writes Waaier.xcodeproj and Waaier/Info.plist next to this file, with the
+# web app of build/app (app/bundle.mjs) in it. APP_VERSION is
+# app/version.txt; APP_BUILD the build number, which must rise with every
+# upload to App Store Connect: the workflow (.github/workflows/ios.yml)
+# gives its run number.
 name: Waaier
 options:
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "16.4" # from here on WebKit has what the 3D world needs
   createIntermediateGroups: true
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0"
+    MARKETING_VERSION: "${APP_VERSION}"
     CURRENT_PROJECT_VERSION: "${APP_BUILD}"
-    # The site the app shows, https://...: given to xcodebuild, not kept here
-    # (the workflow takes it from the secret APP_SERVER_WAAIER).
-    WAAIER_SITE: ""
 targets:
   Waaier:
     type: application
     platform: iOS
     sources:
       - path: Waaier
-        excludes: [PrivacyInfo.xcprivacy, bridge.js]
-      # XcodeGen puts neither in a build phase by itself.
+        excludes: [PrivacyInfo.xcprivacy]
+      # XcodeGen puts none of these in a build phase by itself.
       - path: Waaier/PrivacyInfo.xcprivacy
         buildPhase: resources
-      - path: Waaier/bridge.js
+      - path: ../app/takeover.js
+        buildPhase: resources
+      - path: ../app/probe.js
+        buildPhase: resources
+      # The web app, as the folder `app` it is.
+      - path: ../build/app
+        type: folder
         buildPhase: resources
     info:
       path: Waaier/Info.plist
@@ -36,14 +41,13 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.healthcare-fitness
-        WaaierSite: $(WAAIER_SITE)
         ITSAppUsesNonExemptEncryption: false
         # What iOS shows when it first asks; in Dutch in nl.lproj.
         NSBluetoothAlwaysUsageDescription: "To connect your home trainer, heart rate strap and cadence sensor."
         NSCameraUsageDescription: "So the others in your group see you when you turn on your camera."
         NSMicrophoneUsageDescription: "So the others in your group hear you on a call."
-        # A debug build may load a server on the Mac or the local network
-        # over http (`-base`, the probe).
+        # A build for a server on the Mac or the local network (the probe's)
+        # asks it over http.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UIRequiredDeviceCapabilities: [bluetooth-le]
@@ -51,8 +55,6 @@ targets:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
-        UIStatusBarStyle: UIStatusBarStyleDarkContent
-        UIViewControllerBasedStatusBarAppearance: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -70,6 +72,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: YES
         LOCALIZATION_PREFERS_STRING_CATALOGS: NO
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: probe.js
   WaaierUITests:
     type: bundle.ui-testing
     platform: iOS

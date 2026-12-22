@@ -13,6 +13,7 @@ import * as W from './engine/workout.js';
 import { forgetSpots, got, net, others } from './net.js';
 import { me, rides, store } from './store.js';
 import { JERSEYS, T, beep, note } from './ui.js';
+import { api } from './where.js';
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 // Virtual gears for a trainer with one cog: the road's pull, 12% a gear.
@@ -474,7 +475,7 @@ export class Session {
     const { mode, route, even, together } = this.plan;
     const plan = { mode, route, even, together, ...(this.workout ? { workout: { name: this.workout.name } } : {}) };
     const body = { name: me.name, plan, secs: Math.round(this.since), m };
-    fetch('/api/solo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
+    fetch(api('/api/solo'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
   }
 }
 

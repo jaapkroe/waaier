@@ -24,6 +24,7 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/results.mjs
 	node test/ui/wide.mjs
 	node test/ui/sky.mjs
+	node test/ui/app.mjs
 	node test/ui/audit.mjs
 
 # The map's parts it read are kept in ROUTES_DATA/parts, for the next bake.
@@ -55,8 +56,11 @@ vendor: ## web/vendor/ again from npm: Clipper2 (the roads as one surface) and e
 	cd build/vendor && { echo '/* earcut 3.2.5 (https://github.com/mapbox/earcut), bundled by make vendor.'; echo; cat node_modules/earcut/LICENSE; echo '*/'; \
 		npx esbuild node_modules/earcut/src/earcut.js --bundle --format=esm --target=es2022 --log-level=warning; } >$(CURDIR)/web/vendor/earcut.js
 
-ios: ## the iPhone app's Xcode project, on a Mac with XcodeGen (docs/ios.md)
-	cd ios && APP_BUILD=$${APP_BUILD:-1} xcodegen
+app: ## the web app as the phone apps have it in them, in build/app/ (docs/apps.md); APP_SERVER_WAAIER=https://... for one with a server
+	node app/bundle.mjs
+
+ios: app ## the iPhone app's Xcode project, on a Mac with XcodeGen
+	cd ios && APP_VERSION=$$(cat ../app/version.txt) APP_BUILD=$${APP_BUILD:-1} xcodegen
 
 # --pull=newer: a Go fix published under the same tag reaches the next build.
 image: ## build localhost/waaier:current, with the worlds of make worlds
@@ -80,4 +84,4 @@ install: image unit ## build, install the unit and start it
 deploy: image unit ## build, renew the unit and restart
 	systemctl --user restart waaier
 
-.PHONY: help dev test ui worlds skies textures plants views vendor ios image unit install deploy
+.PHONY: help dev test ui worlds skies textures plants views vendor app ios image unit install deploy

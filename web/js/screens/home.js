@@ -9,6 +9,7 @@ import { helpSheet } from './help.js';
 import { linkAgain, linkSheet, linkedNames } from './links.js';
 import { clubs, nextText, soloSheet, workoutSheet } from './lobby.js';
 import { profileSheet } from './me.js';
+import { APP, api } from '../where.js';
 
 export function home(app) {
   const canvas = h('canvas', { class: 'scene', 'aria-hidden': 'true' });
@@ -40,7 +41,7 @@ export function home(app) {
     el.querySelector('.sign.left small').textContent = clubs.all().length || open.length ? T('Club, open rit of code', 'Club, open ride or code')
       : T('Met de code van je groep', 'With your group’s code');
   };
-  const peek = () => fetch('/api/open').then(r => (r.ok ? r.json() : [])).then(x => { open = x; signLine(); relist?.(); }).catch(() => {});
+  const peek = () => fetch(api('/api/open')).then(r => (r.ok ? r.json() : [])).then(x => { open = x; signLine(); relist?.(); }).catch(() => {});
   const every = setInterval(() => app.config.open && peek(), 20000);
 
   const refresh = () => {
@@ -57,6 +58,7 @@ export function home(app) {
     const t = sensors.slots.trainer || sensors.slots.meter; // pedals that measure ride too
     const linked = linkedNames();
     fill(foot,
+      app.config.old && updateBoard(app),
       left && h('div', { class: 'board alert' }, h('p', {},
         T(`Er staat nog een rit van ${fmt.time(left.rec.samples.length)} open.`,
         `There is an unfinished ride of ${fmt.time(left.rec.samples.length)}.`)),
@@ -70,8 +72,8 @@ export function home(app) {
           : linked.length > 0 && h('small', {}, linked.length > 1 ? T(`${linked.length} gekoppeld`, `${linked.length} linked`) : linked[0]))),
       h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => alone(w)()) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
       h('button', { type: 'button', class: 'board line', onclick: () => app.go('rides') }, icon('list'), h('span', {}, T('Mijn ritten', 'My rides'))),
-      // Which version this is: the server's build, as help says it too.
-      app.config.version && h('p', { class: 'version' }, `Waaier ${app.config.version}`));
+      // Which version this is: the server's build, or the app's, as help says it too.
+      (APP || app.config).version && h('p', { class: 'version' }, `Waaier ${(APP || app.config).version}`));
   };
   // The language, NL or EN, and the other one at a tap: this screen anew,
   // not the page, so that a trainer, the demo one too, a group and a call
@@ -112,6 +114,14 @@ export function home(app) {
   };
   raf = requestAnimationFrame(frame);
   return { el, refresh, close: () => { cancelAnimationFrame(raf); clearInterval(every); } };
+}
+
+// The app is older than this server works with (reach in main.js): where the new one is.
+function updateBoard(app) {
+  const at = /Android/.test(navigator.userAgent) ? app.config.android : app.config.ios;
+  return h('div', { class: 'board alert' }, h('p', {}, T('Deze app is te oud voor de server: samen rijden kan pas met de nieuwe. Alleen rijden kan wel.',
+    'This app is too old for the server: riding together takes the new one. Riding alone does work.')),
+  at && h('a', { class: 'btn go', href: at, target: '_blank', rel: 'noopener' }, T('Haal de nieuwe app', 'Get the new app')));
 }
 
 // An open ride, said: "Sweetspot 3×10 · 3 van 16 · rijdt nu".

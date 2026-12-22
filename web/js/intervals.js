@@ -3,6 +3,7 @@
 // send the key there.
 import { encode } from './engine/fit.js';
 import { store } from './store.js';
+import { api } from './where.js';
 
 export const linked = () => !!store.get('intervals');
 export const unlink = () => store.set('intervals', undefined);
@@ -16,7 +17,7 @@ const two = n => String(n).padStart(2, '0');
 
 // 'ok', 'key' when intervals.icu knows not the two together, or 'away'.
 export async function link(id, key) {
-  const res = await fetch('/api/intervals/check', { headers: head({ id, key }) }).catch(() => null);
+  const res = await fetch(api('/api/intervals/check'), { headers: head({ id, key }) }).catch(() => null);
   if (!res || res.status >= 500) return 'away';
   if (res.status === 401 || res.status === 403 || res.status === 404) return 'key';
   if (!res.ok) return 'away';
@@ -29,7 +30,7 @@ export async function link(id, key) {
 export async function upload(ride, about = '') {
   if (!linked()) throw new Error('link');
   const q = new URLSearchParams({ id: ride.id, name: ride.meta.name, description: about });
-  const res = await fetch('/api/intervals/upload?' + q, { method: 'POST', headers: head(), body: encode(ride) });
+  const res = await fetch(api('/api/intervals/upload?' + q), { method: 'POST', headers: head(), body: encode(ride) });
   if (res.status === 401 || res.status === 403) { unlink(); throw new Error('link'); }
   const text = await res.text();
   if (res.status === 409 || (!res.ok && /duplicate/i.test(text))) return 'duplicate';
@@ -49,14 +50,14 @@ const bike = e => /^\d{1,20}$/.test(e?.id) && (!e.type || /Ride$/.test(e.type));
 // none came). Throws 'link' or 'away'.
 export async function today(now = new Date()) {
   const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-  const res = await fetch('/api/intervals/today?day=' + day, { headers: head() }).catch(() => null);
+  const res = await fetch(api('/api/intervals/today?day=' + day), { headers: head() }).catch(() => null);
   if (res?.status === 401 || res?.status === 403) throw new Error('link');
   if (!res?.ok) throw new Error('away');
   const list = await res.json().catch(() => []);
   return Promise.all((Array.isArray(list) ? list : []).filter(bike).slice(0, 8).map(async e => {
     let text = '';
     try { text = e.workout_file_base64 ? unbase64(e.workout_file_base64) : ''; } catch { /* asked for below */ }
-    if (!text) text = await fetch('/api/intervals/workout/' + e.id, { headers: head() }).then(r => (r.ok ? r.text() : '')).catch(() => '');
+    if (!text) text = await fetch(api('/api/intervals/workout/' + e.id), { headers: head() }).then(r => (r.ok ? r.text() : '')).catch(() => '');
     return { id: e.id, name: typeof e.name === 'string' ? e.name : '', text };
   }));
 }

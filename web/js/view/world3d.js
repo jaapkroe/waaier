@@ -16,6 +16,7 @@ import { BACK, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES
   pathAt, placer, rays, room, sheetPicture, sight } from '../engine/scenery.js';
 import { FRONTS, hex } from '../engine/things.js';
 import { store } from '../store.js';
+import { heat } from '../where.js';
 import { pieces, served } from '../worlds.js';
 import { Light } from './light.js';
 import { KIT, RIDER_CORNER, lookOf, pose, riderModel } from './rider3d.js';
@@ -171,9 +172,9 @@ export class World3D {
     worker.postMessage({ url: p.url, route, detail, sky, lines, span: many ? [p.from, p.to] : undefined, held: many ? held : undefined });
   }
 
-  // The sharpness chosen, and the one drawn: that, or coarser while the
-  // frames are slow.
-  get chosen() { return scale3d() || screenScale(); }
+  // The sharpness chosen, but no more than 1 on a phone too hot for it (in
+  // the app), and the one drawn: that, or coarser while the frames are slow.
+  get chosen() { return Math.min(scale3d() || screenScale(), heat() > 1 ? 1 : Infinity); }
 
   get scale() {
     const c = this.chosen;

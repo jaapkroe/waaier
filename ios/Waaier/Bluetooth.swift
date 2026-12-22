@@ -2,7 +2,7 @@ import CoreBluetooth
 import Foundation
 
 // Web Bluetooth's calls from the page (bridge.js) on CoreBluetooth
-// (docs/ios.md#bluetooth). The page names services and characteristics by
+// (docs/apps.md, "The bridge"). The page names services and characteristics by
 // their full UUID in small letters, as Web Bluetooth does; values travel as
 // base64. Every call is answered once: with a value, or with an error
 // "NameError: message" that the bridge makes the browser's DOMException.

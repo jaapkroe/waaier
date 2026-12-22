@@ -1,18 +1,36 @@
-// What the app adds to the page (docs/ios.md): Web Bluetooth, sharing and
-// the screen's wake lock, which WebKit in an app does not have, over the
-// shell's message handler `waaier`. The shell injects this before the
-// page's own scripts, in the main frame of its own site only. A call's
-// answer is the promise of postMessage; an error comes back as
-// "NameError: message" and is made the DOMException a browser would throw.
-// What the devices say comes back through window.__waaier.
+// What the iPhone and the Android app add to the page (docs/apps.md): Web
+// Bluetooth, sharing, saving and the screen's wake lock, which a web view in
+// an app does not have, over calls to the app's shell. app/bundle.mjs puts
+// this before the page's own scripts. A call is {op, ...}; an error comes
+// back as "NameError: message" and is made the DOMException a browser would
+// throw. What the devices and the phone say comes in through window.__waaier.
 (() => {
   'use strict';
-  const port = window.webkit?.messageHandlers?.waaier;
-  if (!port) return;
+  // On an iPhone the answer is the promise of the message handler `waaier`.
+  // Android's `waaierPort` takes and gives text: each call has a number, n,
+  // which its answer {n, value} or {n, error} has too; {event} is news.
+  const ios = window.webkit?.messageHandlers?.waaier, android = window.waaierPort;
+  if (!ios && !android) return;
+  const asked = new Map();
+  let n = 0;
+  const post = ios ? m => ios.postMessage(m) : m => new Promise((ok, no) => {
+    asked.set(++n, { ok, no });
+    android.postMessage(JSON.stringify({ n, ...m }));
+  });
+  if (!ios) {
+    android.onmessage = ({ data }) => {
+      const m = JSON.parse(data), p = asked.get(m.n);
+      if (m.event) window.__waaier(m.event);
+      if (!p) return;
+      asked.delete(m.n);
+      if (m.error) p.no(new Error(m.error));
+      else p.ok(m.value ?? null);
+    };
+  }
 
   const call = async (op, args = {}) => {
     try {
-      return await port.postMessage({ op, ...args });
+      return await post({ op, ...args });
     } catch (e) {
       const m = /^([A-Za-z]*Error): ?([\s\S]*)$/.exec(e?.message ?? String(e));
       if (!m) throw e;
@@ -24,9 +42,9 @@
 
   const b64 = v => {
     const u = v instanceof ArrayBuffer ? new Uint8Array(v) : new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
-    let s = '';
-    for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
-    return btoa(s);
+    const s = [];
+    for (let i = 0; i < u.length; i += 8192) s.push(String.fromCharCode(...u.subarray(i, i + 8192)));
+    return btoa(s.join(''));
   };
   const view = s => {
     const b = atob(s || '');
@@ -159,6 +177,18 @@
       } else if (e?.type === 'disconnected') {
         const d = devices.get(e.id);
         if (d) lost(d);
+      } else if (e?.type === 'heat') {
+        if (window.waaierApp) window.waaierApp.heat = e.level;
+      } else if (e?.type === 'insets') {
+        // What of the screen's edges the system's bars and the camera take, in CSS pixels
+        // (Android): in the place of env(safe-area-inset-*) in css/app.css.
+        for (const k of ['l', 'r', 't', 'b']) document.documentElement.style.setProperty('--' + k, (e[k] || 0) + 'px');
+      } else if (e?.type === 'back') {
+        // Android's back: a sheet closes, a screen goes back (popstate in main.js);
+        // false at home, where the app goes away.
+        if (!document.querySelector('dialog[open]') && history.state?.screen === 'home') return false;
+        history.back();
+        return true;
       }
     },
   });
@@ -214,13 +244,14 @@
 
   // ---------- sharing ----------
 
-  // The share sheet of iOS, with the files written out as files: a ride
+  // The phone's share sheet, with the files written out as files: a ride
   // goes to Files, AirDrop or another app. Closed without a choice is an
-  // AbortError, as in Safari.
+  // AbortError on an iPhone, as in Safari; Android does not say.
+  const written = async (name, f) => ({ name: String(name || 'file'), type: f.type || '', data: b64(await f.arrayBuffer()) });
   const canShare = (d = {}) => !!(d.files?.length || d.url || d.text || d.title);
   const share = async (d = {}) => {
     if (!canShare(d)) throw new TypeError('No known share data fields supplied.');
-    const files = await Promise.all([...(d.files || [])].map(async f => ({ name: String(f.name || 'file'), data: b64(await f.arrayBuffer()) })));
+    const files = await Promise.all([...(d.files || [])].map(f => written(f.name, f)));
     const m = { files };
     for (const k of ['title', 'text', 'url']) if (d[k]) m[k] = String(d[k]);
     if (m.url) m.url = new URL(m.url, location.href).href;
@@ -228,4 +259,22 @@
   };
   Object.defineProperty(navigator, 'canShare', { value: canShare, configurable: true, writable: true });
   Object.defineProperty(navigator, 'share', { value: share, configurable: true, writable: true });
+
+  // A file the page made and saves (a[download]): iOS downloads it, Android's
+  // web view does nothing with it, so there the shell puts it in Downloads.
+  if (!ios) {
+    document.addEventListener('click', e => {
+      const a = e.target?.closest?.('a[download][href^="blob:"]');
+      if (!a) return;
+      e.preventDefault();
+      fetch(a.href).then(r => r.blob()).then(f => written(a.download, f)).then(f => call('save', { files: [f] })).catch(() => {});
+    }, true);
+  }
+
+  // ---------- the phone ----------
+
+  // The app's page in the phone's settings, where Bluetooth is allowed.
+  if (window.waaierApp) window.waaierApp.settings = () => call('settings');
+  // The shell knows the page is there, and says how the phone is.
+  call('hello').then(h => { for (const e of h?.news || []) window.__waaier(e); }, () => {});
 })();

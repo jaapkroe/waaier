@@ -2,12 +2,10 @@ import SwiftUI
 import UIKit
 import WebKit
 
-// The site in a WKWebView (docs/ios.md). Its own pages, and Strava's while
-// it is linked, stay in the app; any other address opens in Safari. Where
-// the first load is sent on (a site that moved, behind a redirect) becomes
-// the site. The
-// shell injects bridge.js before the page's scripts, and the page talks to
-// the shell through the message handler `waaier`; answers come back as the
+// The web app in a WKWebView (docs/apps.md), from this app's own files
+// (SiteFiles). Its pages, and Strava's while it is linked, stay in the app;
+// any other address opens in Safari. The page talks to the shell through
+// the message handler `waaier` (app/bridge.js); answers come back as the
 // promise of postMessage, the devices' news through window.__waaier. The
 // page may have the camera and the microphone for a call, once the person
 // allows them for the app.
@@ -18,41 +16,29 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     // The page's process may end once more within this long of the last
     // start before the app gives up on it (a page that ends at every load).
     static let crashWindow: TimeInterval = 10
-    // The probe (UITests): what the page has, in a line on top.
-    static let probeScript = """
-        (async () => {
-          let a = 'none';
-          try { a = String(await navigator.bluetooth.getAvailability()); } catch (e) { a = e.name; }
-          const p = document.createElement('p');
-          p.textContent = `probe: bluetooth ${typeof navigator.bluetooth?.requestDevice} ${a}, share ${typeof navigator.share}, ` +
-            `wakeLock ${typeof navigator.wakeLock?.request}, secure ${isSecureContext}, getUserMedia ${typeof navigator.mediaDevices?.getUserMedia}`;
-          p.style.cssText = 'position:fixed;top:60px;left:0;right:0;z-index:2147483647;margin:0;background:#fff;color:#000;pointer-events:none';
-          document.body.append(p);
-        })();
-        """
-
     private var web: WKWebView!
     private var problem: UIView?
     private var lastGone: Date?
     private var list: UIViewController?
     private var downloads: [ObjectIdentifier: URL] = [:]
-    private var site = Shell.base
-    private var committed = false
+    private var takeOver: TakeOver?
+    private var before: String?
     private let bluetooth = Bluetooth()
 
     override func loadView() {
         let config = WKWebViewConfiguration()
         let content = config.userContentController
         content.addScriptMessageHandler(WeakHandler(self), contentWorld: .page, name: "waaier")
-        if let url = Bundle.main.url(forResource: "bridge", withExtension: "js"), let js = try? String(contentsOf: url, encoding: .utf8) {
-            content.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.setURLSchemeHandler(SiteFiles(), forURLScheme: SiteFiles.scheme)
+        #if DEBUG
+        // The probe (UITests) rides in the page itself and writes on it what came of it.
+        if Shell.argument("-probe") != nil, let url = Bundle.main.url(forResource: "probe", withExtension: "js"), let js = try? String(contentsOf: url, encoding: .utf8) {
+            content.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         }
-        if Shell.probe {
-            content.addUserScript(WKUserScript(source: Self.probeScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        }
+        #endif
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
-        // The server's log can tell the app from Safari.
+        // The page and the server's log can tell the app from Safari.
         config.applicationNameForUserAgent = "Mobile/15E148 Waaier/\(Shell.version)"
 
         web = WKWebView(frame: .zero, configuration: config)
@@ -66,7 +52,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         web.allowsBackForwardNavigationGestures = false
         web.allowsLinkPreview = false
         #if DEBUG
-        if #available(iOS 16.4, *) { web.isInspectable = true }
+        web.isInspectable = true
         #endif
 
         let root = UIView()
@@ -86,51 +72,75 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        NotificationCenter.default.addObserver(self, selector: #selector(away),
-                                               name: UIApplication.didEnterBackgroundNotification, object: nil)
-        web.load(URLRequest(url: Shell.base))
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(away), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(warmer), name: ProcessInfo.thermalStateDidChangeNotification, object: nil)
+        guard TakeOver.due else { return load() }
+        takeOver = TakeOver()
+        takeOver?.read { [weak self] text in
+            guard let self else { return }
+            self.takeOver = nil
+            guard let text else { return self.load() }
+            // First an empty page of the app's own, to write it in (didFinish).
+            self.before = text
+            self.web.loadHTMLString("<!doctype html>", baseURL: SiteFiles.home)
+        }
     }
+
+    private func load(_ url: URL = SiteFiles.home) { web.load(URLRequest(url: url)) }
 
     // In the background the screen may sleep; the page asks again when it
     // is back (the bridge releases its wake locks when hidden).
     @objc private func away() {
-        UIApplication.shared.isIdleTimerDisabled = false
+        Ride.now.on = false
+    }
+
+    // How hot the phone is: the page draws less of it (heat in web/js/where.js).
+    private var heat: [String: Any] { ["type": "heat", "level": ProcessInfo.processInfo.thermalState.rawValue] }
+    @objc private func warmer() {
+        DispatchQueue.main.async { self.send(self.heat) }
     }
 
     // ---------- where the page may go ----------
 
-    func own(_ url: URL) -> Bool {
-        url.scheme == site.scheme && url.host?.lowercased() == site.host?.lowercased() && url.port == site.port
+    func own(_ url: URL) -> Bool { Shell.origin(url) == Shell.origin(SiteFiles.home) }
+
+    func own(_ origin: WKSecurityOrigin) -> Bool { origin.protocol == SiteFiles.scheme && origin.host == SiteFiles.home.host }
+
+    // The server's own address in the app is its page here: Strava comes
+    // back to it with a code after the # (server/strava.go, back). A server
+    // that moved gives its new address there; the page takes only the code
+    // that comes with the state it sent.
+    func ours(_ url: URL) -> URL? {
+        guard url.scheme == "https" || url.scheme == "http", !url.path.hasPrefix("/api/") else { return nil }
+        let back = url.fragment?.hasPrefix("strava=") == true && url.path.count < 2
+        guard back || (Shell.server != nil && Shell.origin(url) == Shell.server) else { return nil }
+        var c = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        c?.scheme = SiteFiles.scheme
+        c?.host = SiteFiles.home.host
+        c?.port = nil
+        if c?.path.isEmpty == true { c?.path = "/" }
+        return c?.url
     }
 
-    func own(_ origin: WKSecurityOrigin) -> Bool {
-        origin.protocol == site.scheme && origin.host.lowercased() == site.host?.lowercased() && origin.port == (site.port ?? 0)
-    }
-
-    // Linking Strava is a round trip through its pages, back to ours, in
-    // the same page store (strava.js keeps a secret there).
+    // Linking Strava is a round trip through the server and Strava's pages,
+    // in the same page store (strava.js keeps a secret there).
     func stays(_ url: URL) -> Bool {
-        if own(url) { return true }
+        if own(url) || (Shell.server != nil && Shell.origin(url) == Shell.server && url.path.hasPrefix("/api/strava/")) { return true }
         guard url.scheme == "https", let host = url.host?.lowercased() else { return false }
-        return host == "strava.com" || host.hasSuffix(".strava.com")
+        return host == "strava.com" || host.hasSuffix(".strava.com") || url.path == "/api/strava/back"
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
         if action.shouldPerformDownload { return decisionHandler(.download) }
-        // Frames in the page (Street View) load what the page puts in them.
         if let frame = action.targetFrame, !frame.isMainFrame { return decisionHandler(.allow) }
-        if ["about", "blob", "data"].contains(url.scheme ?? "") || stays(url) { return decisionHandler(.allow) }
-        // Before the first page: the site's own redirect, to where it lives now.
-        if !committed, action.navigationType == .other, url.scheme == site.scheme, let host = url.host {
-            var moved = URLComponents()
-            moved.scheme = site.scheme
-            moved.host = host
-            moved.port = url.port
-            site = moved.url ?? site
-            return decisionHandler(.allow)
+        if let here = ours(url) {
+            decisionHandler(.cancel)
+            return load(here)
         }
+        if ["about", "blob", "data"].contains(url.scheme ?? "") || stays(url) { return decisionHandler(.allow) }
         if ["http", "https", "mailto", "tel", "itms-beta", "itms-apps"].contains(url.scheme ?? "") { UIApplication.shared.open(url) }
         decisionHandler(.cancel)
     }
@@ -146,49 +156,57 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
-            if stays(url) { webView.load(action.request) } else if url.scheme == "https" || url.scheme == "http" { UIApplication.shared.open(url) }
+            if let here = ours(url) { load(here) } else if stays(url) { webView.load(action.request) } else if url.scheme == "https" || url.scheme == "http" { UIApplication.shared.open(url) }
         }
         return nil
     }
 
     // A new page: the old one's Bluetooth connections go, as in a browser.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        committed = true
         bluetooth.reset()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         problem?.removeFromSuperview()
         problem = nil
+        // The empty page before the first: what the app before kept, written
+        // there; when that worked it is done for good.
+        guard let text = before else { return }
+        before = nil
+        web.callAsyncJavaScript(TakeOver.script + "\nreturn write(text);", arguments: ["text": text], in: nil, in: .page) { [weak self] result in
+            if case .success = result { TakeOver.done() }
+            self?.load()
+        }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         unreachable(error)
     }
 
-    // The site does not answer (no network, or the server is away): a word
-    // and a button to try again, rather than a white page.
+    // A page of Strava's that does not come (no network), or our own whose
+    // process keeps ending: a word and a button to go on, rather than a white
+    // page.
     private func unreachable(_ error: Error) {
         let e = error as NSError
         // Given up for another page, or handed to a download or Safari.
         if (e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled) || (e.domain == "WebKitErrorDomain" && e.code == 102) { return }
         guard problem == nil else { return }
         let text = UILabel()
-        text.text = Shell.t("Waaier is nu niet te bereiken. Is er internet?", "Waaier cannot be reached right now. Is there internet?")
+        text.text = Shell.t("Deze pagina komt niet. Is er internet?", "This page does not come. Is there internet?")
         text.textColor = Shell.ink
         text.font = .preferredFont(forTextStyle: .title3)
         text.adjustsFontForContentSizeCategory = true
         text.numberOfLines = 0
         text.textAlignment = .center
         var look = UIButton.Configuration.filled()
-        look.title = Shell.t("Opnieuw proberen", "Try again")
+        look.title = Shell.t("Terug naar Waaier", "Back to Waaier")
         look.baseBackgroundColor = Shell.green
         look.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24)
         let again = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
             self.problem?.removeFromSuperview()
             self.problem = nil
-            self.web.load(URLRequest(url: self.web.url.flatMap { self.own($0) ? $0 : nil } ?? self.site))
+            self.load()
         })
         let stack = UIStackView(arrangedSubviews: [text, again])
         stack.axis = .vertical
@@ -215,14 +233,14 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     // background): start again at its address. A page whose process ends
     // again at once gets a message instead (an app does not quit itself).
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        UIApplication.shared.isIdleTimerDisabled = false
+        Ride.now.on = false
         bluetooth.reset()
         if let last = lastGone, Date().timeIntervalSince(last) < Self.crashWindow {
             unreachable(NSError(domain: "Waaier", code: 1))
             return
         }
         lastGone = Date()
-        webView.load(URLRequest(url: webView.url.flatMap { own($0) ? $0 : nil } ?? site))
+        load(webView.url.flatMap { own($0) ? $0 : nil } ?? SiteFiles.home)
     }
 
     // ---------- camera, microphone, dialogs ----------
@@ -276,9 +294,12 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         }
         switch op {
         case "hello":
-            replyHandler(["platform": "ios", "version": Shell.version], nil)
+            replyHandler(["platform": "ios", "version": Shell.version, "news": [heat]], nil)
         case "awake":
-            UIApplication.shared.isIdleTimerDisabled = (m["on"] as? Bool) ?? false
+            Ride.now.on = (m["on"] as? Bool) ?? false
+            replyHandler(nil, nil)
+        case "settings":
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             replyHandler(nil, nil)
         case "share":
             share(m, replyHandler)

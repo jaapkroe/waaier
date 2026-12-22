@@ -1,27 +1,27 @@
 import XCTest
 
-// The app's probe on a simulator (docs/ios.md), against the server the
-// workflow starts on the Mac at localhost:8111, reached through a redirect
-// from 127.0.0.1:8112, as a site that moved: the site comes up in the app,
-// the bridge is in it and the shell answers it, and the page offers to
-// connect a trainer, as it does where there is Web Bluetooth. Asks for
-// nothing; the simulator has no Bluetooth. About half a minute.
+// The app's probe on a simulator (docs/apps.md): the web app that lies in
+// the app rides by itself (app/probe.js), and writes on the page what came
+// of it. The page comes up, the shell answers it, the demo trainer rides
+// alone in a 3D world the app built, and it opens a group on the server the
+// workflow starts on the Mac, which the app was made for. Before that, what
+// the app of before kept for the server's address has come along
+// (TakeOver). The simulator has no Bluetooth.
 final class ProbeTests: XCTestCase {
-    func testThePageHasBluetooth() {
+    func testARideInTheApp() {
         let app = XCUIApplication()
-        app.launchArguments = ["-base", "http://127.0.0.1:8112", "-probe"]
+        app.launchArguments = ["-probe", "-before", #"{"kept":{"waaier.me":"{\"name\":\"Ina\"}"},"rides":[{"id":1700000000000,"samples":[]}]}"#]
         app.launch()
 
-        let probe = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'probe:'")).firstMatch
-        XCTAssertTrue(probe.waitForExistence(timeout: 60), "no probe line in the page")
-        // getAvailability is answered by the shell: true or false, not an error.
-        XCTAssertTrue(probe.label.hasPrefix("probe: bluetooth function true,") || probe.label.hasPrefix("probe: bluetooth function false,"), probe.label)
-        XCTAssertTrue(probe.label.contains("share function, wakeLock function"), probe.label)
-
-        let trainer = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Trainer verbinden' OR label CONTAINS 'Connect your trainer'")).firstMatch
-        XCTAssertTrue(trainer.waitForExistence(timeout: 30), "no trainer button on the home screen")
-        trainer.tap()
-        let connect = app.webViews.buttons.matching(NSPredicate(format: "label == 'Verbinden' OR label == 'Connect'")).firstMatch
-        XCTAssertTrue(connect.waitForExistence(timeout: 15), "the page says it cannot connect a trainer")
+        let line = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'probe: ok' OR label BEGINSWITH 'probe: failed'")).firstMatch
+        let came = line.waitForExistence(timeout: 420)
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = "ride"
+        picture.lifetime = .keepAlways
+        add(picture)
+        XCTAssertTrue(came, "the probe wrote nothing: \(app.webViews.staticTexts.allElementsBoundByIndex.prefix(20).map(\.label))")
+        print(line.label)
+        XCTAssertTrue(line.label.hasPrefix("probe: ok"), line.label)
+        XCTAssertTrue(line.label.contains(#""name":"Ina","rides":1"#), "what the app before kept did not come along: \(line.label)")
     }
 }

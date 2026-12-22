@@ -3,8 +3,9 @@
 // when they are needed, and the file when a ride goes up.
 import { encode } from './engine/fit.js';
 import { store } from './store.js';
+import { api } from './where.js';
 
-const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+const post = (path, body) => fetch(api(path), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   .then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
 const hex = bytes => [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
 
@@ -29,7 +30,7 @@ export function connect(id, secret) {
   const state = hex(crypto.getRandomValues(new Uint8Array(32)));
   store.set('strava.app', { id, secret });
   store.set('strava.wait', state);
-  location.href = '/api/strava/start?' + new URLSearchParams({ c: id, s: state });
+  location.href = api('/api/strava/start?' + new URLSearchParams({ c: id, s: state }));
 }
 
 // Back from Strava (q: what came after the #): the code made into tokens,
@@ -70,17 +71,17 @@ async function token() {
 export async function upload(ride, about = '') {
   const headers = await token();
   const q = new URLSearchParams({ name: ride.meta.name, id: ride.id, description: about });
-  const res = await fetch('/api/strava/upload?' + q, { method: 'POST', headers, body: encode(ride) });
+  const res = await fetch(api('/api/strava/upload?' + q), { method: 'POST', headers, body: encode(ride) });
   if (res.status === 401 || res.status === 403) { store.set('strava', undefined); throw new Error('link'); }
   if (!res.ok) throw new Error('Strava ' + res.status);
   let up = await res.json();
   for (let i = 0; i < 20 && !up.activity_id && !up.error; i++) {
     await new Promise(r => setTimeout(r, 1500));
-    up = await fetch('/api/strava/upload/' + (up.id_str || up.id), { headers }).then(r => r.json());
+    up = await fetch(api('/api/strava/upload/' + (up.id_str || up.id)), { headers }).then(r => r.json());
   }
   if (up.error) throw new Error(/duplicate/i.test(up.error) ? 'duplicate' : up.error);
   if (!up.activity_id) throw new Error('busy');
   // On a real road the ride must not count for its segments.
-  if (ride.samples.some(s => s[6] != null)) await fetch('/api/strava/virtual/' + up.activity_id, { method: 'PUT', headers });
+  if (ride.samples.some(s => s[6] != null)) await fetch(api('/api/strava/virtual/' + up.activity_id), { method: 'PUT', headers });
   return up.activity_id;
 }

@@ -26,6 +26,7 @@ import { profileSheet } from './me.js';
 import { skyRow } from './picture.js';
 import { bakeBar } from '../view/loading.js';
 import { worldOf } from '../view/world3d.js';
+import { HOME } from '../where.js';
 import { keyNow, make, stateNow } from '../worlds.js';
 
 // Words of our own come in both languages, those of a file in its own.
@@ -598,7 +599,7 @@ export function lobby(app) {
           h('div', { class: 'board invite' }, h('span', { class: 'grow' },
             h('small', {}, r.club ? T('Vaste link van de club', 'The club’s fixed link') : T('Code om mee te doen', 'Code to join')),
             r.club ? h('strong', { class: 'code club' }, r.club) : h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)),
-            btn(T('Deel link', 'Share link'), () => share(location.origin + net.path()), { ic: 'share', cls: 'go' })),
+            btn(T('Deel link', 'Share link'), () => share(HOME + net.path()), { ic: 'share', cls: 'go' })),
           r.club ? clubBoard(r, keeps) : boss && btn(T('Maak er een vaste clublink van', 'Make it a fixed club link'), clubSheet, { ic: 'link', cls: 'wide quiet' }),
           boss && !keeps && h('p', { class: 'hint' },
             T('Je neemt het over tot de host van de club er is. De vaste tijd, de open rit, meerijden en wie eruit moet, laat je aan de club zelf.',
@@ -983,7 +984,7 @@ function whenSheet(r) {
 
 // The ride each week into one's own calendar: a file made here; nothing is sent.
 function toCalendar(r) {
-  const url = location.origin + linkOf(r.club);
+  const url = HOME + linkOf(r.club);
   const text = ics({ name: r.club, url, when: r.when, title: T(`Fietsen met ${r.club}`, `Riding with ${r.club}`),
     text: T('Samen op de hometrainer, met Waaier:', 'Together on the home trainer, with Waaier:') });
   const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), download: r.club + '.ics', hidden: true });
@@ -1003,7 +1004,7 @@ function mateSheet() {
   net.send({ t: 'mate' });
   sheet(T('Telefoon als tweede scherm', 'Phone as a second screen'), draw => {
     redraw = draw;
-    const url = key && location.origin + net.path() + '?mate=' + key;
+    const url = key && HOME + net.path() + '?mate=' + key;
     return [
       h('p', {}, T('Open deze link op je telefoon. Die toont je vermogen, doel, cadans en hartslag groot, en zet het gesprek op deze laptop aan en uit. '
         + 'Hij neemt geen plek in de groep in.',

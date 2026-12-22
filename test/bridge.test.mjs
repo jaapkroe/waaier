@@ -1,12 +1,14 @@
-// The iPhone app's bridge (ios/Waaier/bridge.js, docs/ios.md) against a
-// pretend shell: what a page asks reaches the shell in its form, what the
-// shell answers comes back as a browser would give it, and the app's own
-// Bluetooth code (sensors.js) connects and drives a trainer through it.
+// The apps' bridge (app/bridge.js, docs/apps.md) against a pretend shell:
+// what a page asks reaches the shell in its form, what the shell answers
+// comes back as a browser would give it, and the app's own Bluetooth code
+// (sensors.js) connects and drives a trainer through it. The shell is an
+// iPhone's, or with WAAIER_SHELL=android (bridge-android.test.mjs) Android's.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
+const ANDROID = process.env.WAAIER_SHELL === 'android';
 const B = '-0000-1000-8000-00805f9b34fb';
 const full = n => n.toString(16).padStart(8, '0') + B;
 const b64 = a => Buffer.from(a).toString('base64');
@@ -24,7 +26,7 @@ const SERVICES = {
   [full(0x1826)]: { [full(0x2ad2)]: { notify: true }, [full(0x2ad9)]: { write: true, indicate: true } },
   [full(0x180a)]: { [full(0x2a29)]: { read: true } },
 };
-const emit = e => queueMicrotask(() => globalThis.__waaier(e));
+const emit = e => queueMicrotask(() => (ANDROID ? waaierPort.onmessage({ data: JSON.stringify({ event: e }) }) : globalThis.__waaier(e)));
 const need = () => { if (!st.connected) throw new Error('NetworkError: GATT Server is disconnected.'); };
 const drop = () => { st.connected = false; st.notifying.clear(); clearInterval(st.timer); };
 const ops = {
@@ -51,16 +53,28 @@ const ops = {
   read: () => { need(); return b64([...'Tacx'].map(c => c.charCodeAt(0))); },
   awake: m => { st.awake = m.on; },
   share: m => { st.shared = m; if (st.cancel) throw new Error('AbortError: Share canceled'); },
+  save: m => { st.saved = m; },
+  settings: () => { st.settings = true; },
+  hello: () => ({ platform: 'test', news: [{ type: 'heat', level: 1 }, { type: 'insets', t: 24.5, b: 16 }] }),
 };
+const answer = async m => { sent.push(structuredClone(m)); return (await ops[m.op]?.(m)) ?? null; };
 
-// The page's world as WebKit in the app gives it, then the bridge, as the
-// shell injects it before the page's scripts.
+// The page's world as the web view in the app gives it, then the bridge, as
+// the page of the bundle (app/bundle.mjs) runs it before its own scripts.
 globalThis.window = globalThis;
-globalThis.webkit = { messageHandlers: { waaier: { postMessage: async m => { sent.push(structuredClone(m)); return (await ops[m.op]?.(m)) ?? null; } } } };
-globalThis.document = Object.assign(new EventTarget(), { hidden: false });
+if (ANDROID) {
+  globalThis.waaierPort = { postMessage: text => {
+    assert.equal(typeof text, 'string');
+    const { n, ...m } = JSON.parse(text);
+    answer(m).then(value => ({ n, value }), e => ({ n, error: e.message })).then(data => waaierPort.onmessage({ data: JSON.stringify(data) }));
+  } };
+} else globalThis.webkit = { messageHandlers: { waaier: { postMessage: answer } } };
+const edges = {};
+globalThis.document = Object.assign(new EventTarget(), { hidden: false, documentElement: { style: { setProperty: (k, v) => { edges[k] = v; } } } });
 globalThis.location = { href: 'https://waaier.example.org/ABCD' };
+globalThis.waaierApp = { server: 'https://waaier.example.org', version: '1.1' };
 Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true, writable: true });
-vm.runInThisContext(readFileSync(new URL('../ios/Waaier/bridge.js', import.meta.url), 'utf8'));
+vm.runInThisContext(readFileSync(new URL('../app/bridge.js', import.meta.url), 'utf8'));
 const { sensors, supported } = await import('../web/js/ble/sensors.js');
 const last = op => sent.findLast(m => m.op === op);
 
@@ -167,10 +181,46 @@ test('the screen stays on until released or hidden', async () => {
 
 test('a ride is shared as a file, and closing the sheet is an AbortError', async () => {
   await navigator.share({ files: [new File([Uint8Array.of(14, 16, 0, 255)], 'waaier-2026-12-10-0930.fit')] });
-  assert.deepEqual(st.shared.files, [{ name: 'waaier-2026-12-10-0930.fit', data: b64([14, 16, 0, 255]) }]);
+  assert.deepEqual(st.shared.files, [{ name: 'waaier-2026-12-10-0930.fit', type: '', data: b64([14, 16, 0, 255]) }]);
   await navigator.share({ title: 'Waaier', text: 'Fiets je mee?', url: '/ABCD' });
   assert.deepEqual(st.shared, { op: 'share', files: [], title: 'Waaier', text: 'Fiets je mee?', url: 'https://waaier.example.org/ABCD' });
   st.cancel = true;
   await assert.rejects(navigator.share({ text: 'x' }), { name: 'AbortError' });
   await assert.rejects(navigator.share({}), TypeError);
+});
+
+test('the phone says how hot it is and what its bars take, and its settings open', async () => {
+  const { heat } = await import('../web/js/where.js');
+  await until(() => edges['--t']);
+  assert.equal(heat(), 1, 'said at once, with the first answer');
+  assert.deepEqual(edges, { '--l': '0px', '--r': '0px', '--t': '24.5px', '--b': '16px' });
+  emit({ type: 'heat', level: 3 });
+  await until(() => heat() === 3);
+  await waaierApp.settings();
+  assert.equal(st.settings, true);
+});
+
+// Android's back button: main.js's popstate closes the sheet or goes back.
+test('back closes a sheet or leaves a screen, and leaves the app only at home', () => {
+  let gone = 0, open = false;
+  globalThis.history = { state: { screen: 'ride' }, back: () => gone++ };
+  document.querySelector = s => (s === 'dialog[open]' && open ? {} : null);
+  assert.equal(__waaier({ type: 'back' }), true);
+  history.state = { screen: 'home' };
+  assert.equal(__waaier({ type: 'back' }), false);
+  open = true;
+  assert.equal(__waaier({ type: 'back' }), true);
+  assert.equal(gone, 2);
+});
+
+test('a file the page saves goes to the shell on Android, and is the web view\'s own on an iPhone', async () => {
+  const bytes = new Uint8Array(20000).map((_, i) => i);
+  const a = { href: URL.createObjectURL(new Blob([bytes], { type: 'application/zip' })), download: 'waaier.zip' };
+  document.closest = s => (s === 'a[download][href^="blob:"]' ? a : null); // an event here has the document as its target
+  const click = new Event('click', { cancelable: true });
+  document.dispatchEvent(click);
+  assert.equal(click.defaultPrevented, ANDROID);
+  await sleep(50);
+  assert.deepEqual(st.saved, ANDROID ? { op: 'save', files: [{ name: 'waaier.zip', type: 'application/zip', data: b64(bytes) }] } : undefined);
+  URL.revokeObjectURL(a.href);
 });

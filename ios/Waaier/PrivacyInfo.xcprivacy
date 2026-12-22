@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- The app's privacy manifest (docs/ios.md): no tracking, and none of the
+<!-- The app's privacy manifest (docs/apps.md): no tracking, and none of the
      APIs Apple asks a reason for. The site's own data is the server's
      (docs/server.md). -->
 <plist version="1.0">

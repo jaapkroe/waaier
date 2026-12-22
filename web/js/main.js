@@ -16,6 +16,7 @@ import { Recorder } from './engine/recorder.js';
 import { me, saveMe, store } from './store.js';
 import { claim } from './strava.js';
 import { T, btn, h, lang, note, placeNote, relive, sheet } from './ui.js';
+import { APP, HOME, api, outdated } from './where.js';
 
 export const app = { screen: '', session: null, config: { offline: true }, roads: [], go, start, finish, open, refresh: () => shown?.refresh?.() };
 const root = document.getElementById('app');
@@ -70,9 +71,12 @@ export function leaveRoom() {
 }
 
 // Into a room ('' makes one), after the first questions about the rider.
-function open(code) {
-  if (app.config.offline) {
-    note(T('De server is niet bereikbaar. Alleen rijden kan wel.', 'The server cannot be reached. Riding alone does work.'), { ms: 5000, kind: 'bad' });
+async function open(code) {
+  if (app.config.offline && !(await reach())) {
+    note(app.config.old ? T('Deze app is te oud voor de server. Zet de nieuwe erop; alleen rijden kan wel.',
+      'This app is too old for the server. Install the new one; riding alone does work.')
+      : HOME ? T('De server is niet bereikbaar. Alleen rijden kan wel.', 'The server cannot be reached. Riding alone does work.')
+        : T('Deze versie van de app heeft geen server: alleen rijden kan wel.', 'This version of the app has no server: riding alone does work.'), { ms: 5000, kind: 'bad' });
     return;
   }
   if (!me.name) { profileSheet(app, { first: true, then: () => open(code) }); return; }
@@ -279,8 +283,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ap
 // A new version of the server: the app is loaded again, as soon as it is
 // neither in a ride nor in a room, when it comes back on the screen and every
 // ten minutes. Else a tab or a home-screen app left open keeps the old one.
+// Not in the apps, whose pages do not come from the server.
 async function newer() {
-  if (document.hidden || app.session || net.room || !app.config.version) return;
+  if (APP || document.hidden || app.session || net.room || !app.config.version) return;
   try {
     const c = await (await fetch('/api/config', { cache: 'no-store' })).json();
     if (c.version && c.version !== app.config.version && !app.session && !net.room) location.reload();
@@ -308,8 +313,33 @@ if (strava.has('strava')) {
   });
 }
 fetch('routes.json').then(r => r.json()).then(list => { app.roads = list; shown?.refresh?.(); }).catch(() => {});
-fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(c => {
-  app.config = c;
+// What the server is and has (GET /api/config). Without an answer the app
+// goes on alone, and it is asked again when the network is back, on coming
+// back on the screen, and at a tap that needs the server (open). True once
+// it answered. A server that no longer works with this app counts as away.
+let reaching = null, arrived = false;
+function reach() {
+  if (!HOME) return Promise.resolve(false);
+  return (reaching ??= fetch(api('/api/config'), { cache: 'no-store', signal: AbortSignal.timeout?.(10000) }).then(r => (r.ok ? r.json() : Promise.reject())).then(c => {
+    const old = outdated(c.app);
+    app.config = old ? { offline: true, old, ios: c.ios, android: c.android } : c;
+    if (APP) delete c.google; // its street view is a page of the site (streetview.html)
+    if (!old) arrive();
+    shown?.refresh?.();
+    return !old;
+  }).catch(() => { shown?.refresh?.(); return false; }).finally(() => { reaching = null; }));
+}
+const again = () => { if (app.config.offline && !document.hidden) reach(); };
+addEventListener('online', again);
+document.addEventListener('visibilitychange', again);
+reach();
+
+// Where the address leads, once the server answers for the first time; not
+// out of a ride alone, begun before it did.
+function arrive() {
+  if (arrived) return;
+  arrived = true;
+  if (app.session) return;
   // /ABCD is a room, /c/<name> a club's.
   const code = location.pathname.slice(1).toUpperCase();
   const club = /^\/c\/([a-z0-9-]{6,24})\/?$/.exec(location.pathname)?.[1];
@@ -331,9 +361,11 @@ fetch('/api/config').then(r => (r.ok ? r.json() : Promise.reject())).then(c => {
   if (/^[0-9a-f]{32}$/.test(mate) && (club || /^[A-Z]{4}$/.test(code))) { note(T('Verbinden…', 'Connecting…'), { ms: 8000 }); net.pair(club || code, mate); }
   else if (club) open(club);
   else if (/^[A-Z]{4}$/.test(code)) open(code);
-  shown?.refresh?.();
-}).catch(() => shown?.refresh?.());
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+// The site stays on the device by its service worker; the apps have it in
+// them, and ask to keep the rides when space runs short.
+if (APP) navigator.storage?.persist?.().catch(() => {});
+else if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 // A ride that ended with the app, not with the finish.
 export function unfinished() {

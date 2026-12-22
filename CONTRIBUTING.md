@@ -48,8 +48,9 @@ world skips it and says so.
 | `routes/` | the routes' sources, and the scripts that build `web/routes.json`, `web/roads/` and `web/worlds/` |
 | `generate/` | the scripts that make pictures for the 3D world beforehand with a model: its skies, its materials, and its trees' and plants' pictures; and the one that fits its colour grade on photos ([docs/generate.md](docs/generate.md)) |
 | `test/` | the unit tests (`node --test`); `test/ui/` the browser checks |
-| `docs/` | how it works: [physics](docs/physics.md), [server](docs/server.md), [3D world](docs/world3d.md), [generated pictures](docs/generate.md), [iPhone app](docs/ios.md), [privacy](docs/privacy.md) |
-| `deploy/`, `ios/` | hosting it (README), and the iPhone app's shell |
+| `docs/` | how it works: [physics](docs/physics.md), [server](docs/server.md), [3D world](docs/world3d.md), [generated pictures](docs/generate.md), [apps](docs/apps.md), [privacy](docs/privacy.md) |
+| `deploy/` | hosting it (README) |
+| `app/`, `ios/` | the web app put in the phone apps, and the iPhone app's shell |
 
 ## The rules
 
@@ -81,7 +82,7 @@ world skips it and says so.
   They change with the code, in the same commit: a formula in
   `docs/physics.md`; a message, address or setting of the server in
   `docs/server.md` (a setting also in `deploy/waaier.env.example`); the 3D
-  world in `docs/world3d.md`; the iPhone app in `docs/ios.md`; what is kept or
+  world in `docs/world3d.md`; the phone apps in `docs/apps.md`; what is kept or
   sent where in `docs/privacy.md`; what a rider can do in `README.md`.
 - **Names others rely on stay**: the `waaier.` keys in localStorage and the
   rides in IndexedDB on riders' devices (a renamed one still reads the old),
@@ -140,5 +141,5 @@ to this by opening a pull request:
   controllers, whose makers keep how they talk closed.
 - Sending rides straight to Garmin Connect: Garmin lets only its partners in,
   which a server anyone can run is not.
-- An app beyond the iPhone shell ([docs/ios.md](docs/ios.md)): elsewhere
-  Chrome and Edge have Bluetooth.
+- An app beyond the shell round the web app ([docs/apps.md](docs/apps.md)): what
+  a rider sees is in `web/`, once.

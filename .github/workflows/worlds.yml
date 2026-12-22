@@ -1,0 +1,47 @@
+# The 3D worlds of our routes, for the apps (ios.yml, android.yml), which have
+# them in them. They are not in git: baked here with make worlds (some 15
+# minutes), and kept in the cache of GitHub's Actions until the bake or a
+# route changes. Not everything the bake imports is in the key: of looks.js
+# and scenery.js it takes two constants.
+name: worlds
+on:
+  workflow_call:
+    outputs:
+      key:
+        description: The cache's key, for actions/cache/restore of web/worlds
+        value: ${{ jobs.worlds.outputs.key }}
+permissions:
+  contents: read
+jobs:
+  worlds:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: key
+        run: echo "key=worlds-${{ hashFiles('routes/bake.mjs', 'routes/worlds.mjs', 'web/roads/*.json', 'web/js/engine/bake.js', 'web/js/engine/follow.js', 'web/js/engine/geom.js', 'web/js/engine/parquet.js', 'web/js/engine/profile.js', 'web/js/engine/route.js', 'web/js/engine/wkb.js') }}" >> "$GITHUB_OUTPUT"
+      - id: kept
+        uses: actions/cache/restore@v6
+        with:
+          path: web/worlds
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - uses: actions/setup-node@v7
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          node-version: '24'
+      # The first alone: it indexes the map's files for the others.
+      - name: Bake
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          ids=$(node -p "require('./web/routes.json').map(r => r.id).join('\n')")
+          make worlds IDS="$(echo "$ids" | head -1)"
+          echo "$ids" | tail -n +2 | xargs -P 4 -I{} make worlds IDS={}
+          ls -l web/worlds
+      - uses: actions/cache/save@v6
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: web/worlds
+          key: ${{ steps.key.outputs.key }}

@@ -13,7 +13,9 @@ not legal advice.
 
 **Geen account.** Je maakt geen account. Je naam, gewicht, FTP, hartslag,
 instellingen en ritten staan in je browser, op je eigen toestel, en je
-wist ze met de sitegegevens van je browser. Wat ervan je toestel verlaat,
+wist ze met de sitegegevens van je browser. [Biedt deze server een app aan:]
+In de app staan ze in de app; je wist ze door hem te verwijderen, en alleen
+rijden doet hij zonder deze server. Wat ervan je toestel verlaat,
 staat hieronder. [Als deze server het spellog bijhoudt:] Van elke
 groepsrit, en van een rit alleen die je bewaart, zijn dat het begin en het
 eind, het plan in het kort (de route, de naam van de training, met welke
@@ -179,7 +181,9 @@ Persoonsgegevens.
 
 **No account.** You make no account. Your name, weight, FTP, heart rate,
 settings and rides are in your browser, on your own device, and you delete
-them with your browser's site data. What of them leaves your device is
+them with your browser's site data. [If this server offers an app:] In the
+app they are in the app; you delete them by removing it, and riding alone it
+does without this server. What of them leaves your device is
 below. [If this server keeps the game log:] Of each group ride, and of a
 ride alone that you keep, that is its start and end, the plan in short
 (the route, the workout's name, which group your group rode along with)

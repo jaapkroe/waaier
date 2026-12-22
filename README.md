@@ -177,11 +177,12 @@ nothing; the app says so there). A computer needs Bluetooth LE (4.0 or newer):
 a laptop without it can use a USB dongle, on Windows 10 or newer. Firefox has
 no Web Bluetooth. Safari on an iPhone or iPad has no Bluetooth, nor has any
 other browser there: in them you can join, call and coach. To ride on an
-iPhone or iPad there is the Waaier app, through TestFlight: the same site,
-with Bluetooth added ([how](docs/ios.md)). A browser there shows the way to
+iPhone or iPad there is the Waaier app, through TestFlight: the same Waaier,
+with Bluetooth added, and riding alone in it needs no internet
+([how](docs/apps.md)). A browser there shows the way to
 it step by step, from the server's `IOS_APP_URL`; a server without one says so.
 Getting it into the App Store takes the owner's Apple account: the
-checklist is in [docs/ios.md](docs/ios.md). Where a trainer cannot be
+checklist is in [docs/apps.md](docs/apps.md). Where a trainer cannot be
 connected, the trainer sheet says why and what to do.
 
 Trainers that speak FTMS (most since about 2019) or Tacx's FE-C over
@@ -200,7 +201,7 @@ speaks FTMS too: only there does it make you feel the road
     make plants     # and of their trees and plants
 
 The iPhone app is built by the `ios` workflow on GitHub, which also sends it
-to TestFlight; on a Mac, `make ios` makes the Xcode project ([how](docs/ios.md)).
+to TestFlight; on a Mac, `make ios` makes the Xcode project ([how](docs/apps.md)).
 
 ## Host it yourself
 
@@ -320,7 +321,7 @@ that by themselves.
 
 ## More
 
-[How fast you go](docs/physics.md), [the server](docs/server.md), [the iPhone app](docs/ios.md), [the 3D world](docs/world3d.md), [the routes](routes/README.md), [privacy](docs/privacy.md).
+[How fast you go](docs/physics.md), [the server](docs/server.md), [the apps](docs/apps.md), [the 3D world](docs/world3d.md), [the routes](routes/README.md), [privacy](docs/privacy.md).
 
 The call comes from [jannie](https://github.com/jaapkroe/jannie). Routes:
 © OpenStreetMap contributors (ODbL), by Valhalla, or over the roads of

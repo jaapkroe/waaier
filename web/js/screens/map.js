@@ -9,6 +9,7 @@ import { unpack } from '../engine/route.js';
 import { ZOOMS, cover, fill, fit, pixel, place, sketch, zoomAt } from '../engine/tiles.js';
 import { fetchRoad, roadOf } from '../roads.js';
 import { T, btn, h, sheet } from '../ui.js';
+import { api } from '../where.js';
 import { svg } from './graphs.js';
 
 // Room around the road, and under it for the credit, in pixels.
@@ -83,7 +84,7 @@ export function roadMap(ll, tiles) {
       const now = new Map();
       for (const t of cover(v)) {
         const key = `${t.z}/${t.x}/${t.y}`;
-        const img = imgs.get(key) || h('img', { src: `/api/tiles/${key}.png`, alt: '', draggable: 'false', onload: () => got++, onerror: miss });
+        const img = imgs.get(key) || h('img', { src: api(`/api/tiles/${key}.png`), alt: '', draggable: 'false', onload: () => got++, onerror: miss });
         img.style.left = `${t.left}px`;
         img.style.top = `${t.top}px`;
         now.set(key, img);
@@ -214,7 +215,7 @@ export function cornerMap(r, tiles, { zoom, tap }) {
         const now = new Map();
         for (const t of cover(view)) {
           const key = `${t.z}/${t.x}/${t.y}`;
-          const img = imgs.get(key) || h('img', { src: `/api/tiles/${key}.png`, alt: '', draggable: 'false', onload: () => got++, onerror: miss });
+          const img = imgs.get(key) || h('img', { src: api(`/api/tiles/${key}.png`), alt: '', draggable: 'false', onload: () => got++, onerror: miss });
           Object.assign(img.style, { left: `${t.left}px`, top: `${t.top}px`, width: `${t.w}px`, height: `${t.h}px` });
           now.set(key, img);
         }

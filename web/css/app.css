@@ -289,6 +289,7 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .code.club, .code-in.club { font-size: 26px; letter-spacing: 0; overflow-wrap: anywhere; text-transform: none; }
 .code-in.club { padding-top: 4px; }
 .link-text { font-weight: 600; overflow-wrap: anywhere; user-select: all; }
+.notices { white-space: pre-line; overflow-wrap: anywhere; }
 .mate { max-width: 640px; margin: 0 auto; padding: calc(8px + var(--t)) calc(16px + var(--r)) calc(20px + var(--b)) calc(16px + var(--l)); display: flex; flex-direction: column; gap: 12px; }
 .mate-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mate-nums .num { background: var(--paper); border-radius: 10px; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }

@@ -1,4 +1,4 @@
-// The app icon for iOS from web/icon.svg (docs/ios.md): 1024 px, square
+// The app icon for iOS from web/icon.svg (docs/apps.md): 1024 px, square
 // (iOS rounds the corners itself), without an alpha channel, which App
 // Store Connect refuses. Run once after a change of the icon:
 //   node ios/ios-icon.mjs

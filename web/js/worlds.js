@@ -5,6 +5,7 @@
 // JavaScript writes a number. So whoever rides the route, alone or in the
 // host's group, finds the same world.
 import { app } from './main.js';
+import { api } from './where.js';
 
 const r6 = x => Math.round(x * 1e6) / 1e6;
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -29,7 +30,7 @@ const states = new Map(), asking = new Set();
 export const stateOf = key => states.get(key);
 export async function ask(key) {
   try {
-    const res = await fetch(`/api/worlds/${key}`, { cache: 'no-store' });
+    const res = await fetch(api(`/api/worlds/${key}`), { cache: 'no-store' });
     if (res.ok || res.status === 404) states.set(key, { ...(res.ok ? await res.json() : { state: 'none' }), at: Date.now() });
     else states.set(key, { ...states.get(key), at: Date.now() });
   } catch {
@@ -59,7 +60,7 @@ export async function make(route) {
 async function post(route, mine) {
   const points = route.lat.map((lat, i) => (route.flat ? [r6(lat), r6(route.lon[i])] : [r6(lat), r6(route.lon[i]), Math.round(route.ele[i] * 10) / 10]));
   try {
-    const res = await fetch('/api/worlds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: route.name, points }) });
+    const res = await fetch(api('/api/worlds'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: route.name, points }) });
     const text = await res.text();
     let s = null;
     try { s = JSON.parse(text); } catch { /* a refusal of another kind */ }
@@ -98,7 +99,7 @@ export function pieces(key, route) {
   const list = (s?.index || []).filter(p => Number.isInteger(p.at)).sort((a, b) => a.at - b.at);
   const from = p => Math.min(route.n - 1, Math.max(0, p.at)) * route.step;
   const out = list.map((p, k) => ({ from: k ? from(p) : 0, to: k < list.length - 1 ? from(list[k + 1]) : Infinity,
-    url: /^\d+-[0-9a-f]{12}\.bin$/.test(p.file) ? `/api/worlds/${key}/${p.file}` : null }));
+    url: /^\d+-[0-9a-f]{12}\.bin$/.test(p.file) ? api(`/api/worlds/${key}/${p.file}`) : null }));
   if (s) lists.set(s, out);
   return out;
 }

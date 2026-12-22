@@ -1,8 +1,9 @@
 // Help, behind the ? on the home screen: what the words mean, how a trainer
-// connects, the app on an iPhone, the rides, and what goes where.
+// connects, the apps for a phone or tablet, the rides, and what goes where.
 import { me } from '../store.js';
 import * as icu from '../intervals.js';
 import { T, btn, h, sheet } from '../ui.js';
+import { APP } from '../where.js';
 import { glossary } from '../words.js';
 import { linkSheet } from './links.js';
 import { picture } from './picture.js';
@@ -11,14 +12,16 @@ const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' },
 const apple = () => /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const device = () => (/iPhone/.test(navigator.userAgent) ? 'iPhone' : 'iPad');
 
-// The topics: [key, name, what it is about, open]. The iPhone app only
-// where this server offers it.
+// The topics: [key, name, what it is about, open]. The iPhone and the
+// Android app only where this server offers them, and not in an app itself.
 const TOPICS = app => [
   ['words', T('Wat betekent wat?', 'What does what mean?'), T('FTP, zones, ERG, uit de wind en meer', 'FTP, zones, ERG, out of the wind and more'), () => glossary()],
   ['trainer', T('Je trainer verbinden', 'Connecting your trainer'), T('Bluetooth, welke browser, en als het niet lukt', 'Bluetooth, which browser, and when it does not work'),
     () => trainerSheet(app)],
-  app.config.ios && ['iphone', T('Op een iPhone of iPad', 'On an iPhone or iPad'), T('De Waaier-app, stap voor stap', 'The Waaier app, step by step'),
+  !APP && app.config.ios && ['iphone', T('Op een iPhone of iPad', 'On an iPhone or iPad'), T('De Waaier-app, stap voor stap', 'The Waaier app, step by step'),
     () => appSheet(app.config.ios, apple() ? device() : 'iPhone')],
+  !APP && app.config.android && ['android', T('Op een Android-telefoon of -tablet', 'On an Android phone or tablet'),
+    T('De Waaier-app, stap voor stap', 'The Waaier app, step by step'), () => androidSheet(app.config.android)],
   ['rides', T('Je ritten', 'Your rides'), T('Bewaard, verstuurd, naar een ander apparaat', 'Kept, sent, moved to another device'), () => ridesSheet(app)],
   ['where', T('Wat gaat waarheen', 'What goes where'), T('Wie wat ziet van jou en je ritten', 'Who sees what of you and your rides'),
     () => sheet(T('Wat gaat waarheen', 'What goes where'), () => where(app))],
@@ -31,11 +34,21 @@ export function helpSheet(app, topic) {
   sheet(T('Hulp', 'Help'), () => [
     TOPICS(app).map(([key, name, sub, open]) => h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', 'data-topic': key, onclick: open },
       h('span', { class: 'grow' }, h('b', {}, name), h('small', {}, sub))))),
-    h('p', { class: 'hint' }, `Waaier ${app.config.version || ''}. `,
+    h('p', { class: 'hint' }, `Waaier ${(APP || app.config).version || ''}. `,
       T('Gratis voor iedereen die er geen geld mee verdient. De broncode staat op ', 'Free for everyone who makes no money with it. The source is on '),
       link('https://github.com/jaapkroe/waaier', 'GitHub'), T('. Wat van anderen is, staat bij de ', '. What others made is listed with the '),
-      link('/notices.txt', T('licenties', 'licences')), '.'),
+      h('a', { href: '/notices.txt', onclick: e => { e.preventDefault(); notices(); } }, T('licenties', 'licences')), '.'),
   ]);
+}
+
+// What others made and under which licence: web/notices.txt, read here, as an
+// app has no window beside its own to open it in.
+function notices() {
+  let text = '';
+  sheet(T('Licenties', 'Licences'), draw => {
+    if (!text) fetch('/notices.txt').then(r => (r.ok ? r.text() : '')).then(t => { if (t) { text = t; draw(); } }).catch(() => {});
+    return h('p', { class: 'notices' }, text);
+  });
 }
 
 // How a trainer connects, and what does not work.
@@ -45,12 +58,13 @@ function trainerSheet(app) {
       h('li', {}, T('Zet je trainer aan en trap even, dan is hij wakker.', 'Switch your trainer on and pedal a little, so that it is awake.')),
       h('li', {}, T('Tik op het beginscherm op Trainer verbinden, en dan bij Trainer op Verbinden.',
         'On the home screen tap Connect your trainer, and then Connect by Trainer.')),
-      h('li', {}, T('Kies je trainer in de lijst die de browser toont. Een hartslagband, trapfrequentiemeter of vermogensmeter verbind je net zo.',
-        'Pick your trainer in the list the browser shows. A heart rate strap, cadence sensor or power meter connects the same way.'))),
+      h('li', {}, T('Kies je trainer in de lijst die verschijnt. Een hartslagband, trapfrequentiemeter of vermogensmeter verbind je net zo.',
+        'Pick your trainer in the list that appears. A heart rate strap, cadence sensor or power meter connects the same way.'))),
     h('p', {}, T('Dit gaat via Bluetooth, niet via ANT+. Een trainer praat met één app tegelijk: sluit Zwift en Tacx Training ook op je andere apparaten.',
       'This uses Bluetooth, not ANT+. A trainer talks to one app at a time: close Zwift and Tacx Training on your other devices too.')),
-    h('p', {}, T('Het kan met Chrome of Edge, op een computer of een Android-telefoon, en met de Waaier-app op een iPhone of iPad.',
-      'It works with Chrome or Edge, on a computer or an Android phone, and with the Waaier app on an iPhone or iPad.')),
+    h('p', {}, APP ? T('Het kan met deze app, en met Chrome of Edge op een computer.', 'It works with this app, and with Chrome or Edge on a computer.')
+      : T('Het kan met Chrome of Edge, op een computer of een Android-telefoon, en met de Waaier-app op een iPhone of iPad.',
+        'It works with Chrome or Edge, on a computer or an Android phone, and with the Waaier app on an iPhone or iPad.')),
     // The road's surface: what every trainer that follows the route does, and the NEO's own.
     h('p', {}, T('Klinkers, grind en onverhard rollen zwaarder: een trainer die de route volgt, wordt daar zwaarder. Alleen een Tacx NEO laat je het wegdek ook voelen: '
       + 'hij trilt erop. Andere trainers kunnen dat niet.',
@@ -142,7 +156,8 @@ export const testflight = ios => /^https:\/\/testflight\.apple\.com\//.test(ios 
 export function appSheet(ios, device) {
   const flight = testflight(ios);
   sheet(T(`De Waaier-app op je ${device}`, `The Waaier app on your ${device}`), () => [
-    h('p', {}, T('De app is deze zelfde Waaier, met Bluetooth erbij. ', 'The app is this same Waaier, with Bluetooth added. '),
+    h('p', {}, T('De app is deze zelfde Waaier, met Bluetooth erbij; alleen rijden kan er ook zonder internet mee. ',
+      'The app is this same Waaier, with Bluetooth added; riding alone works in it without internet too. '),
       flight ? T('Hij staat nog niet in de App Store: je krijgt hem via TestFlight, de app van Apple zelf om apps uit te proberen voor ze in de winkel staan. '
         + 'Het is gratis, en een account bij Waaier is er niet voor nodig.',
       'It is not in the App Store yet: you get it through TestFlight, Apple’s own app to try apps before they are in the store. '
@@ -164,5 +179,25 @@ export function appSheet(ios, device) {
     'A version from TestFlight works for 90 days; TestFlight says when there is a new one. If it no longer works, ask whoever showed you Waaier for a new one.')),
     h('p', { class: 'hint' }, T('Je instellingen en ritten in de browser en in de app staan los van elkaar. Zet ze over met een back-up, bij Mijn ritten.',
       'Your settings and rides in the browser and in the app are kept apart. Move them with a backup, in My rides.')),
+  ]);
+}
+
+// The app on Android, step by step: an apk, installed by hand. at: the
+// server's link to it (ANDROID_APP_URL). Chrome there connects a trainer as
+// well, so nobody needs the app.
+function androidSheet(at) {
+  sheet(T('De Waaier-app voor Android', 'The Waaier app for Android'), () => [
+    h('p', {}, T('De app is deze zelfde Waaier, over het hele scherm en ook zonder internet: dan kun je alleen rijden. Het hoeft niet: in Chrome werkt je trainer ook.',
+      'The app is this same Waaier, over the whole screen and without internet too: you can ride alone then. You do not need it: your trainer works in Chrome as well.')),
+    h('ol', { class: 'how' },
+      h('li', {}, T('Download de app met de knop hieronder. Hij komt niet uit de Play Store, dus je telefoon vraagt of je dat zeker weet.',
+        'Download the app with the button below. It does not come from the Play Store, so your phone asks whether you are sure.')),
+      h('li', {}, T('Open het bestand. Vraagt Android of je browser apps mag installeren, sta dat dan toe, en tik op Installeren.',
+        'Open the file. When Android asks whether your browser may install apps, allow it, and tap Install.')),
+      h('li', {}, T('Open Waaier en tik op Trainer verbinden. Vraagt hij naar apparaten in de buurt, zeg dan ja: dat is Bluetooth.',
+        'Open Waaier and tap Connect your trainer. When it asks for nearby devices, say yes: that is Bluetooth.'))),
+    h('a', { class: 'btn go wide', href: at, target: '_blank', rel: 'noopener' }, T('Download de app', 'Download the app')),
+    h('p', { class: 'hint' }, T('Een nieuwe versie zet je er net zo overheen: je ritten blijven staan. Wat je in de browser hebt, zet je over met een back-up, bij Mijn ritten.',
+      'A new version goes over it the same way: your rides stay. What you have in the browser you move with a backup, in My rides.')),
   ]);
 }
