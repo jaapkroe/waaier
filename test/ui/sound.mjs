@@ -45,8 +45,8 @@ try {
   const tap = (name, o = {}) => page.getByRole('button', { name, exact: true, ...o }).first().click();
   const names = await page.evaluate(async () => { const { CALLS, CUES } = await import('/js/engine/sounds.js'); return Object.keys({ ...CUES, ...CALLS }); });
   const calls = new Set(await page.evaluate(async () => Object.keys((await import('/js/engine/sounds.js')).CALLS)));
-  // The cues since the last look that did sound, or will: [name, ms].
-  const cues = async () => (await page.evaluate(() => window.played.splice(0))).filter(x => !x.off).map(x => [names[x.nth], x.at]).filter(x => !calls.has(x[0]));
+  // The cues since the last look that did sound, or will, in that order: [name, ms].
+  const cues = async () => (await page.evaluate(() => window.played.splice(0))).filter(x => !x.off).map(x => [names[x.nth], x.at]).filter(x => !calls.has(x[0])).sort((x, y) => x[1] - y[1]);
   const on = () => peek(page, '(app) => (app.session?.wait > 0 ? 0 : app.session?.elapsed)');
   const seek = x => page.evaluate(async t => { (await import('/js/main.js')).app.session.op('seek', t); }, x);
   // When the workout's clock is, or was, at t s: ms.

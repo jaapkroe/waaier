@@ -85,6 +85,24 @@ test('a step skipped to sounds at once, one time, and nothing of the step before
   assert.deepEqual(a.heard().slice(2).map(x => x[0]), ['go', 'tick', 'tick', 'tick', 'up']);
 });
 
+// A busy phone looks a little late now and then. A sound about to begin is
+// left as it is: in a headphone, for which it goes out a quarter of a second
+// sooner, it would be heard twice.
+test('looked at late, each tick to the start still sounds once', () => {
+  for (const lag of [0.01, 0.03, 0.045]) for (let shift = 0; shift < 0.05; shift += 0.005) {
+    const a = audio(), c = new Countdown(a.play);
+    let asked = 0;
+    a.play = c.play = (play => (...x) => { asked++; return play(...x); })(a.play);
+    // The first look at each sound is the late one: it gives less time than there is.
+    for (let k = 0; k < 110; k++) {
+      a.now = shift + k * 0.05;
+      const late = k % 20 === 0 ? lag : 0, wait = Math.max(0, 5 - a.now - late);
+      c.look(a.now, coming({ wait }), undefined, () => 'x');
+    }
+    assert.deepEqual([asked, a.heard().map(x => x[0]).join()], [4, 'tick,tick,tick,go'], `${lag} s late, from ${shift.toFixed(3)}`);
+  }
+});
+
 // The fault of before: a browser that holds its sound until the first tap
 // kept every beep, and let them all go at once at that tap.
 test('nothing piles up while the browser holds the sound', () => {

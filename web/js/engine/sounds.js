@@ -99,7 +99,7 @@ export class Countdown {
     for (const [key, p] of this.plan) {
       const x = list.find(y => y.key === key);
       const moved = !x || Math.abs(p.at - now - x.after) > SLIP;
-      const again = p.at < now - 2 || x?.after > LATE; // it has sounded, and may once more: back in the step
+      const again = p.at < now - 2 || (moved && x?.after > LATE); // it has sounded, or begins to, and may once more: back in the step
       if (p.at > now + LATE ? moved : again) { p.stop?.(); this.plan.delete(key); }
     }
     for (const x of list) {
