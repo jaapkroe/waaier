@@ -936,8 +936,9 @@ try {
   await tap(/Stop en bewaar/);
   const result = q.page.locator('.board', { has: q.page.getByRole('heading', { name: 'Uitslag' }) });
   await result.waitFor();
-  const places = await result.locator('.places li').allInnerTexts();
-  assert.equal(places.length, 3);
+  // Read again where the screen was drawn anew meanwhile: what it left has no lines of text.
+  let places = [];
+  await until('three places', async () => { places = await result.locator('.places li').allInnerTexts(); return places.length === 3 && places.every(x => /^\d\s/.test(x)); });
   assert.match(places[0], /^1\s+Racer \(jij\)\s+\d:\d\d$/);
   assert.match(places[2], /^3\s+\S+\s+\+[\d,]+ s$/);
   await result.getByText('Ieders gewicht telde, zoals buiten.').waitFor();
