@@ -19,7 +19,7 @@ import { LUMA, graded, lightOf, shade, skyPicture } from '../engine/sky.js';
 import { FRONTS, hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
-import { BONES_N, KIT, PAINTS, RIDER_CORNER, pose, riderModel } from './rider3d.js';
+import { BONES_N, BUILT, DRESS, KIT, LOOKS, PARTS, RIDER_CORNER, lookOf, pose, riderModel } from './rider3d.js';
 import { SHADED, Shadows } from './shadows.js';
 import { PX, SURFACES, boardOf, surfaceOf } from './signs3d.js';
 import { CORNER, NEAR_AT, PLANT_AT, SHEET, TREE_IN, TREE_PART, model } from './trees3d.js';
@@ -45,6 +45,9 @@ const SHARP = 2; // unless chosen: the screen's own, up to this many
 export const detail3d = () => { const d = store.get('detail3d'); return d === 0 || d === 2 ? d : 1; };
 // Whether the pictures of what the world is made of (generate/textures.py's) are drawn: unless turned off.
 export const textures3d = () => store.get('textures3d') !== false;
+// CSS px a metre: a rider drawn larger than this (some 60 px tall) is drawn
+// fine (rider3d.js), except at the low detail and while frames are slow.
+const FINE = 35;
 // m: groves nearer than FULL have their trees in full; none beyond FAR, they shrink away before.
 const TREES_AT = [{ full: 150, far: 900 }, { full: 200, far: 1000 }, { full: 330, far: 1300 }];
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
@@ -186,32 +189,45 @@ ${TREE_PART}
   vCol = lit(col);
 }`;
 
-const FLAT_FS = `#version 300 es
+// A rider (rider3d.js), lit here for each pixel: dressed by its part, in the
+// rider's colours (uPaint, by LOOKS), with the picture of what it is made of.
+const RIDER_FS = `#version 300 es
 precision mediump float;
-in vec3 vCol;
 in float vFog;
+in highp vec3 vN;
 in highp vec3 vOn;
 in vec3 vOnN;
-flat in int vKit;
+flat in int vPart;
+uniform vec3 uPaint[${LOOKS.length}];
 uniform mediump sampler2DArray uKit;
 uniform float uKits;
+uniform vec3 uTint;
+${LIT}
+${BRIGHT}
 ${HAZED}
 out vec4 o;
 ${SHADED}
 ${GRADED}
+${DRESS}
 const float KIT_SIZE[${KIT.length}] = float[](${KIT.map(k => k.size.toFixed(3))});
 // How much lighter or darker the picture of what a rider's part is made of
 // is here than all over: laid on along each of the part's own three axes,
 // each counting as much as the part faces along it.
-float worn() {
+float worn(int kit) {
   vec3 w = pow(abs(normalize(vOnN)), vec3(4.0));
   w /= w.x + w.y + w.z;
-  highp vec3 p = vOn / KIT_SIZE[vKit];
-  float k = float(vKit);
+  highp vec3 p = vOn / KIT_SIZE[kit];
+  float k = float(kit);
   vec3 c = w.x * texture(uKit, vec3(p.yz, k)).rgb + w.y * texture(uKit, vec3(p.xz, k)).rgb + w.z * texture(uKit, vec3(p.xy, k)).rgb;
   return dot(c, vec3(${LUMA})) / max(dot(textureLod(uKit, vec3(0.5, 0.5, k), 12.0).rgb, vec3(${LUMA})), 0.02);
 }
-void main() { o = vec4(hazed(graded(shaded(uKits > 0.5 && vKit < ${KIT.length} ? vCol * worn() : vCol)), vFog), 1.0); }`;
+void main() {
+  int kit;
+  int c = dress(vPart, vOn, normalize(vOnN), kit);
+  vec3 n = normalize(vN), col = lit(min(uPaint[c] * bright(n), 1.0));
+  if (uKits > 0.5 && kit < ${KIT.length}) col *= worn(kit);
+  o = vec4(hazed(graded(shaded(col, n, 1.0)), vFog), 1.0);
+}`;
 
 // The sky's picture the way d looks, at mip level lod, lifted (after
 // GRADED); uSpan: how high it reaches (docs/world3d.md, "The sky").
@@ -407,36 +423,36 @@ uniform float uBare;
 uniform mediump sampler2DArray uLeaves;
 void main() { if ((uBare > 0.5 && abs(vLeaf.z) < 0.5) || (vLeaf.z > 0.5 && texture(uLeaves, vLeaf.xyw).a < 0.5)) discard; }`;
 
-// A rider (rider3d.js): its bones from uAt, the road under the bike; the
-// light is worked out here, as it moves.
+// A rider (rider3d.js): its bones from uAt, the road under the bike, as
+// thick as it is built (uGirth); its glasses only if it wears them.
 const RIDER_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aN;
-layout(location = 2) in vec3 aOf; // the bone, the paint and the kit
+layout(location = 2) in vec2 aOf; // the bone and the part
 uniform mat4 uM;
 uniform vec3 uAt;
 uniform mat4 uBone[${BONES_N}];
-uniform vec3 uPaint[${PAINTS.length}];
-uniform vec3 uTint;
-out vec3 vCol;
+uniform float uGirth;
+uniform float uGlasses;
 out vec3 vP;
+out vec3 vN;
 out float vFog;
-out vec3 vOn; // where on its part, m, which way it faces there, and its kit (FLAT_FS's worn)
+out vec3 vOn; // where on its part, m, and which way it faces there (RIDER_FS's dress and worn)
 out vec3 vOnN;
-flat out int vKit;
+flat out int vPart;
+const float BUILT[${BONES_N}] = float[](${BUILT.map(b => (b ? '1.0' : '0.0'))});
 ${HAZE}
-${LIT}
-${BRIGHT}
 void main() {
+  int bone = int(aOf.x + 0.5);
+  vPart = int(aOf.y + 0.5);
   vOn = aPos;
   vOnN = aN;
-  vKit = int(aOf.z + 0.5);
-  mat4 b = uBone[int(aOf.x + 0.5)];
-  vec3 p = uAt + (b * vec4(aPos, 1.0)).xyz, n = normalize(mat3(b) * aN);
-  gl_Position = uM * vec4(p, 1.0);
+  mat4 b = uBone[bone];
+  vec3 p = uAt + (b * vec4(aPos.xy * mix(1.0, uGirth, BUILT[bone]), aPos.z, 1.0)).xyz;
+  vN = normalize(mat3(b) * aN);
   vP = p;
-  vCol = lit(min(uPaint[int(aOf.y + 0.5)] * bright(n), 1.0));
   vFog = haze(p);
+  gl_Position = vPart == ${PARTS.findIndex(p => p.name === 'lens')} && uGlasses < 0.5 ? vec4(0.0, 0.0, -2.0, 1.0) : uM * vec4(p, 1.0);
 }`;
 
 // A dim patch on the road under a rider, under any sky; and a sign, a
@@ -552,6 +568,7 @@ export class World3D {
     this.shared = []; // the buffers all pieces draw with: the trees' models, the sky
     this.detail = detail3d();
     this.textures = textures3d();
+    this.looks = new Map();
     // How far the build is: its stage, and how far of all as it began (at)
     // and once it is done (to), 0..1; since when (t).
     this.progress = { stage: 'fetch', at: 0, to: 0.22, t: performance.now() };
@@ -708,7 +725,7 @@ export class World3D {
     const seen = fs => (this.shadows ? fs : fs.replace(SHADED, UNSHADED));
     this.mesh = this.#program(MESH_VS, seen(GROUND_FS));
     this.tree = this.#program(TREE_VS, seen(TREE_FS));
-    this.rider = this.#program(RIDER_VS, seen(FLAT_FS));
+    this.rider = this.#program(RIDER_VS, seen(RIDER_FS));
     if (this.shadows) this.casts = { mesh: this.#program(MESH_VS, DEPTH_FS), tree: this.#program(TREE_VS, TREE_DEPTH_FS), rider: this.#program(RIDER_VS, DEPTH_FS) };
     this.patch = this.#program(BOARD_VS, PATCH_FS);
     this.sign = this.#program(BOARD_VS, SIGN_FS);
@@ -721,7 +738,8 @@ export class World3D {
       sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, all * 4, at * 4); at += n; });
       return Object.assign(v, { n: data.length / all });
     };
-    this.riderVaos = [false, true].map(woman => vao(riderModel(woman), 3, 3, RIDER_CORNER - 6));
+    // A man and a woman, each coarse and, but at the low detail, fine.
+    this.riderVaos = [false, true].map(woman => [false, ...(this.detail ? [true] : [])].map(fine => vao(riderModel(woman, fine), 3, 3, RIDER_CORNER - 6)));
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     // The pictures made beforehand, as they come (make views waits for them).
@@ -924,9 +942,17 @@ export class World3D {
       // On the road as it is drawn: over the ground (the mesh's uLift), its slope between the wheels.
       const at = [x, y, p.z * EX + 0.1 * (1 + q[2] * 0.004)], up = Math.atan((this.place(r.d + 0.6).z - this.place(r.d - 0.4).z) * EX);
       const ahead = [Math.sin(p.dir) * Math.cos(up), Math.cos(p.dir) * Math.cos(up), Math.sin(up)];
-      out.push({ r, q, at, turned, ahead, bones: standing(pose(turned, r.d, r.stand || 0, r.woman), p.dir, up) });
+      const look = this.#look(r);
+      out.push({ r, q, at, turned, ahead, look, fine: this.detail > 0 && !this.plain && q[3] > FINE, bones: standing(pose(turned, r.d, r, look), p.dir, up) });
     }
     return out;
+  }
+
+  // A rider's looks (rider3d.js's lookOf), kept: by who it is, else its id.
+  #look(r) {
+    const who = r.who || r.id, key = `${who} ${r.color} ${!!r.woman} ${r.kg || 0}`;
+    if (!this.looks.has(key)) this.looks.set(key, lookOf(who, r.color, r.woman, r.kg));
+    return this.looks.get(key);
   }
 
   // A canvas into the texture bound, for use at every size; its colours times its alpha.
@@ -1072,13 +1098,20 @@ export class World3D {
       }
     };
     this.#leafy();
-    const cyclists = (prog, eye) => {
+    // coarse: as the sun sees them, whose map has no room for more.
+    const cyclists = (prog, eye, coarse) => {
       for (const r of riders) {
-        const body = this.riderVaos[r.r.woman ? 1 : 0];
+        const body = this.riderVaos[r.look.woman ? 1 : 0][r.fine && !coarse ? 1 : 0], { u } = prog;
         gl.bindVertexArray(body);
-        gl.uniform3f(prog.u.uAt, ...r.at.map((v, i) => v - eye[i]));
-        gl.uniformMatrix4fv(prog.u['uBone[0]'], false, r.bones);
-        if (prog.u['uPaint[0]']) gl.uniform3fv(prog.u['uPaint[0]'], PAINTS.flatMap(c => hex(c || r.r.color).map(v => v / 255)));
+        gl.uniform3f(u.uAt, ...r.at.map((v, i) => v - eye[i]));
+        gl.uniformMatrix4fv(u['uBone[0]'], false, r.bones);
+        gl.uniform1f(u.uGirth, r.look.girth);
+        gl.uniform1f(u.uGlasses, r.look.glasses ? 1 : 0);
+        if (u['uPaint[0]']) {
+          gl.uniform3fv(u['uPaint[0]'], r.look.paint);
+          gl.uniform1f(u.uDesign, r.look.design);
+          gl.uniform4fv(u.uCut, r.look.cut);
+        }
         gl.drawArrays(gl.TRIANGLES, 0, body.n);
         tris += body.n / 3;
         draws++;
@@ -1088,7 +1121,7 @@ export class World3D {
     // the others, its trees in full in the nearer.
     if (!plain) this.shadows?.frame(cam, [...this.parts.keys()].join(), (k, v, c) => {
       const { mesh, tree, rider } = this.casts;
-      if (!k) { use(rider, v, c); cyclists(rider, [c.x, c.y, c.z]); return; }
+      if (!k) { use(rider, v, c); cyclists(rider, [c.x, c.y, c.z], true); return; }
       look(v, c);
       use(mesh, v, c);
       gl.uniform1f(mesh.u.uLift, 0);

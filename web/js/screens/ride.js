@@ -14,7 +14,7 @@ import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep,
 import { changeMe } from '../main.js';
 import { KINDS, profileSheet } from './me.js';
 import { net } from '../net.js';
-import { GEARS, myFtp, myMaxHr, setOwn } from '../session.js';
+import { GEARS, myFtp, myMaxHr, myName, setOwn } from '../session.js';
 import { me, store } from '../store.js';
 import { JERSEYS, T, ZONES, beep, btn, choice, fill, fmt, h, icon, inkOn, note, placeNote, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
@@ -22,6 +22,7 @@ import { Loading, bakeBar } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
 import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
+import { riding } from '../view/rider3d.js';
 import { World3D, detail3d, textures3d, worldOf } from '../view/world3d.js';
 import { bars, ridden } from './graphs.js';
 import { cornerMap } from './map.js';
@@ -31,8 +32,6 @@ import { keyNow, stateNow } from '../worlds.js';
 import { lockToggle, seatActs, watchMe } from './lobby.js';
 import { chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits } from './coach.js';
 
-const STAND = 1.5;  // of FTP: a rider stands on the pedals from here
-const SIT = 1.3;    // ... and sits down again below this
 const HISTORY = 120; // s of power and heart rate behind their numbers
 const LOW = 400;     // px: a picture lower than this, a phone on its side, is low
 // What a tile shows; a tap gives the next.
@@ -1054,13 +1053,14 @@ export function rideScreen(app) {
     const frame = zen ? null : free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
     (three && !bare ? world3d : world).draw({
       route: s.route, lines: across, d, dt, bare, eye: mine, frame, wider, riders: [
-        // In zen no names over us either: no text at all.
-        !s.watching && { id: s.you, d, me: true, color: JERSEYS[me.color], cadence: cad, stand: stand(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine,
+        // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
+        !s.watching && { id: s.you, who: myName(), kg: me.kg, d, me: true, color: JERSEYS[me.color], cadence: cad,
+          ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), side: mine,
           ...(wider > 5 && !zen ? { name: T('Jij', 'You') } : {}) },
         ...line.map((o, i) => {
           const r = s.room?.riders.find(x => x.id === o.id);
-          return { id: o.id, d: o.d, color: JERSEYS[r?.color || 0], name: zen ? '' : r?.name, woman: r?.woman, cadence: o.cadence,
-            stand: stand(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1,
+          return { id: o.id, who: r?.name, d: o.d, color: JERSEYS[r?.color || 0], name: zen ? '' : r?.name, woman: r?.woman, cadence: o.cadence,
+            ...mode(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: i === line.length - 1,
             side: side(o.id, lane(o), dt) };
         }),
       ].filter(Boolean),
@@ -1084,16 +1084,12 @@ export function rideScreen(app) {
   // Moves a rider across the path without a jump.
   const sides = new Map();
   const side = (id, to, dt) => { const x = sides.get(id) ?? to; const n = x + (to - x) * Math.min(1, dt * 1.8); sides.set(id, n); return n; };
-  // Standing on the pedals above STAND of FTP, seated again below SIT, and
-  // the change in a fifth of a second.
-  const stands = new Map();
-  const stand = (id, watts, ftp, cadence, dt) => {
-    const o = stands.get(id) || { up: false, x: 0 };
-    const e = (watts || 0) / (ftp || 250);
-    o.up = cadence > 30 && (e >= STAND || (o.up && e >= SIT));
-    o.x += ((o.up ? 1 : 0) - o.x) * Math.min(1, dt * 5);
-    stands.set(id, o);
-    return o.x;
+  // How each rides, by its effort: relaxed, racing or sprinting (rider3d.js's riding).
+  const modes = new Map();
+  const mode = (id, watts, ftp, cadence, dt) => {
+    const o = riding(modes.get(id) || {}, (watts || 0) / (ftp || 250), cadence, dt);
+    modes.set(id, o);
+    return { racing: o.racing, sprinting: o.sprinting };
   };
   refresh();
   numbers();

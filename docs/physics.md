@@ -182,9 +182,10 @@ rest. So ride 10% easier in
 front and the next one comes past in some 13 s; ride harder and they sit on
 your wheel while their aim holds it.
 
-A rider stands on the pedals above 150% of their FTP and sits down again
-below 130%. A trainer that gives no cadence turns the legs at 85 rpm while it
-gives power.
+By their effort a rider rides relaxed, racing or sprinting out of the
+saddle ([the 3D world](world3d.md), "The riders"): how they look, not how
+fast they go. A trainer that gives no cadence turns the legs at 85 rpm
+while it gives power.
 
 A trainer that takes orders feels it too: it gets the slope (× your own
 setting, 100% at first) and the wind drag ρ·CdA·CF. A road's slope counts up

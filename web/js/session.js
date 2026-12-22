@@ -40,7 +40,9 @@ export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 // coach sees my heart rate then in beats only, and my ride without heart
 // rate zones (sum); my own heart targets keep the guess from the age.
 const told = () => ({ ftp: myFtp(), maxhr: me.maxhr || 0, lthr: me.lthr || Math.round(0.9 * (me.maxhr || 0)) });
-export const profile = () => ({ name: me.name || '?', ...told(), est: !me.ftp, color: me.color, ready: sensors.ready,
+// My name as the others see it, also without one.
+export const myName = () => me.name || '?';
+export const profile = () => ({ name: myName(), ...told(), est: !me.ftp, color: me.color, ready: sensors.ready,
   ...(sensors.ready && !sensors.demo && sensors.slots.trainer?.state !== 'on' ? { meter: true } : {}),
   ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
 // My own level in a group's workout, a little above or below the coach's,

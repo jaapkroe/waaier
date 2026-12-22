@@ -4,57 +4,52 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BARE, EX, TREES } from '../web/js/engine/scenery.js';
 import { lightOf } from '../web/js/engine/sky.js';
-import { BONES, BONES_N, KIT, PAINTS, RIDER_CORNER, pose, riderModel } from '../web/js/view/rider3d.js';
+import { BONES, BONES_N, DESIGNS, LOOKS, MODES, PARTS, RIDER_CORNER, lookOf, pose, riderModel, riding } from '../web/js/view/rider3d.js';
 import { LAYERS, Shadows } from '../web/js/view/shadows.js';
+import { JERSEYS } from '../web/js/ui.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
 
 const bone = (m, k) => ({ x: m.slice(k * 16, k * 16 + 3), y: m.slice(k * 16 + 4, k * 16 + 7), z: m.slice(k * 16 + 8, k * 16 + 11), at: m.slice(k * 16 + 12, k * 16 + 15) });
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
-// The corners of the rider's model as they stand: [x, y, z] each.
-const stands = (bones, woman) => {
-  const m = riderModel(woman), out = [];
+// The corners of a rider's model as they stand: [x, y, z] each, with its part's name.
+const stands = (bones, m) => {
+  const out = [];
   for (let i = 0; i < m.length; i += RIDER_CORNER) {
     const b = bone(bones, m[i + 6]);
-    out.push([0, 1, 2].map(c => b.x[c] * m[i] + b.y[c] * m[i + 1] + b.z[c] * m[i + 2] + b.at[c]));
+    out.push(Object.assign([0, 1, 2].map(c => b.x[c] * m[i] + b.y[c] * m[i + 1] + b.z[c] * m[i + 2] + b.at[c]), { part: PARTS[m[i + 7]].name, bone: BONES[m[i + 6]] }));
   }
   return out;
 };
+const MODED = { relaxed: {}, racing: { racing: 1 }, sprinting: { racing: 1, sprinting: 1 } };
 
-// A rider, man or woman, is as big as a person on a bike, whole at every
-// turn of the cranks, and stands taller than it sits; the wheels stand on
-// the road. Each part is of something: skin of skin, the bike of its frame
-// and tyres, the helmet and the shoes their paint alone, the rest of the
-// rider of cloth.
-for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bike, seated and standing`, () => {
-  const m = riderModel(woman), made = new Map(), names = KIT.map(k => k.name);
-  const part = k => (['bike', 'front', 'rear', 'cranks'].includes(BONES[k]) ? 'bike' : BONES[k] === 'head' ? 'head' : BONES[k].startsWith('foot') ? 'feet' : 'body');
-  assert.equal(m.length % RIDER_CORNER, 0);
-  for (let i = 0; i < m.length; i += RIDER_CORNER) {
-    assert.ok(Math.abs(Math.hypot(m[i + 3], m[i + 4], m[i + 5]) - 1) < 1e-3, 'normals of 1');
-    assert.ok(m[i + 6] < BONES_N && m[i + 7] < PAINTS.length && Number.isInteger(m[i + 8]) && m[i + 8] <= KIT.length);
-    const key = `${part(m[i + 6])} ${PAINTS[m[i + 7]]}`;
-    made.set(key, new Set([...(made.get(key) || []), names[m[i + 8]] ?? 'paint']));
+// A rider, man or woman, coarse or fine, is as big as a person on a bike,
+// whole at every turn of the cranks in each of its modes, and lower racing
+// than relaxed; the wheels stand on the road. Each part hangs on
+// its bones: the bike's on the bike, the clothes and the skin on the body,
+// the shoes on the feet. Near by it is finer. The bike's frame, the helmet
+// and the shoes are their paint alone; the face is of skin, the clothes of
+// cloth.
+for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bike, relaxed, racing and sprinting`, () => {
+  const where = k => (['bike', 'front', 'rear', 'cranks'].includes(BONES[k]) ? 'bike' : BONES[k] === 'head' ? 'head' : BONES[k].startsWith('foot') ? 'feet' : 'body');
+  const coarse = riderModel(woman), fine = riderModel(woman, true), look = lookOf('Anna', '#1f6feb', woman);
+  for (const m of [coarse, fine]) {
+    const parts = {};
+    assert.equal(m.length % RIDER_CORNER, 0);
+    for (let i = 0; i < m.length; i += RIDER_CORNER) {
+      assert.ok(Math.abs(Math.hypot(m[i + 3], m[i + 4], m[i + 5]) - 1) < 1e-3, 'normals of 1');
+      assert.ok(Number.isInteger(m[i + 6]) && m[i + 6] < BONES_N && Number.isInteger(m[i + 7]) && m[i + 7] < PARTS.length);
+      (parts[where(m[i + 6])] ||= new Set()).add(PARTS[m[i + 7]].name);
+    }
+    assert.deepEqual(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, [...v].sort().join(' ')])), {
+      bike: 'dark frame steel tyre', head: 'face hair helmet lens stripe', body: 'hand jersey shin sleeve thigh', feet: 'shoe' });
   }
-  const of = Object.fromEntries([...made].map(([key, kits]) => [key, [...kits].sort().join(' ')]));
-  assert.deepEqual(of, {
-    'bike null': 'paint', // the frame in the rider's colour
-    'bike #2b3b44': 'paint', // the saddle, the bars, the fork
-    'bike #8d959b': 'paint', // the spokes, the cranks
-    'bike #1f262b': 'tyre',
-    'head #e0b394': 'skin', // the face
-    'head null': 'paint', // the helmet's stripe in the rider's colour
-    'head #2b3b44': 'paint',
-    'head #f4f4f2': 'paint',
-    ...(woman ? { 'head #5b3d28': 'hair' } : {}), // a ponytail
-    'body null': 'fabric', // the jersey and its sleeves
-    'body #2b3b44': 'fabric', // the shorts, the gloves
-    'body #f4f4f2': 'fabric', // a band, the socks
-    'body #e0b394': 'skin', // the arms, the legs, the neck
-    'feet #f4f4f2': 'paint', // the shoes
-  });
-  const high = (a, stand) => Math.max(...stands(pose(a, 3, stand, woman), woman).map(p => p[2]));
-  for (let a = 0; a < 6.3; a += 0.7) for (const stand of [0, 1]) {
-    const bones = pose(a, a * 5, stand, woman), all = stands(bones, woman);
+  assert.ok(fine.length > coarse.length * 2.5, 'finer near by');
+  const made = Object.fromEntries(PARTS.map(p => [p.name, p.kit || 'paint']));
+  assert.ok(['frame', 'helmet', 'shoe'].every(k => made[k] === 'paint') && made.face === 'skin');
+  assert.ok(['jersey', 'sleeve', 'thigh', 'shin', 'hand'].every(k => made[k] === 'fabric'));
+  const high = how => Math.max(...stands(pose(0, 3, how, look), coarse).map(p => p[2]));
+  for (const how of Object.values(MODED)) for (let a = 0; a < 6.3; a += 0.7) {
+    const bones = pose(a, a * 5, how, look), all = stands(bones, coarse);
     assert.ok(bones.every(Number.isFinite));
     for (let k = 0; k < BONES_N; k++) {
       const b = bone(bones, k);
@@ -64,7 +59,119 @@ for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bik
     assert.ok(Math.abs(Math.min(...all.map(p => p[2]))) < 0.02, 'on the road');
     assert.ok(Math.max(...all.map(p => Math.abs(p[0]))) < 0.4 && Math.max(...all.map(p => Math.abs(p[1]))) < 1.05);
   }
-  assert.ok(high(0, 0) > 1.5 && high(0, 0) < 1.8 && high(0, 1) > high(0, 0) + 0.08);
+  assert.ok(high(MODED.relaxed) > 1.5 && high(MODED.relaxed) < 1.8 && high(MODED.racing) < high(MODED.relaxed) - 0.1);
+});
+
+// Relaxed, the back leans some 45° ahead and the hands are on the hoods;
+// racing, it is low, some 25° from flat, and the hands are in the drops,
+// the elbows bent; sprinting as low, the hips up out of the saddle and
+// ahead. In each the hands hold the bars, and no rider's arms are
+// stretched at any turn of the cranks; from the hoods to the drops the
+// hands go round the front of the bars, not through their tops.
+test('a rider rides relaxed, racing and sprinting', () => {
+  const m = riderModel(), look = lookOf('Bram', '#d9372c');
+  const of = how => {
+    const bones = pose(1, 0, how, look), all = stands(bones, m), t = bone(bones, BONES.indexOf('torso'));
+    const hands = all.filter(p => p.part === 'hand'), bars = all.filter(p => p.part === 'dark' && p.bone === 'bike' && p[2] > 0.7 && p[1] > 0.4);
+    const holds = Math.min(...hands.map(h => Math.min(...bars.map(b => Math.hypot(h[0] - b[0], h[1] - b[1], h[2] - b[2])))));
+    const arm = bone(bones, BONES.indexOf('armR')), fore = bone(bones, BONES.indexOf('foreR'));
+    return { back: Math.atan2(t.z[1], t.z[2]), hand: Math.min(...hands.map(p => p[2])), holds, elbow: Math.acos(dot(arm.z, fore.z)), hip: t.at[2], ahead: t.at[1] };
+  };
+  const [relaxed, racing, sprinting] = [MODED.relaxed, MODED.racing, MODED.sprinting].map(of);
+  assert.ok(relaxed.back > 0.7 && relaxed.back < 0.9, `relaxed ${relaxed.back}`);
+  assert.ok(racing.back > 1.05 && racing.back < 1.2, `racing ${racing.back}`);
+  assert.ok(Math.abs(sprinting.back - racing.back) < 0.05 && sprinting.hip > relaxed.hip + 0.05 && sprinting.ahead > relaxed.ahead + 0.1);
+  assert.ok(racing.hand < relaxed.hand - 0.12, 'in the drops');
+  for (const r of [relaxed, racing, sprinting]) assert.ok(r.holds < 0.02 && r.elbow > 0.15, 'on the bars, the arms bent');
+  assert.ok(racing.elbow > relaxed.elbow + 0.3, 'more bent racing');
+  const [arm, fore] = ['armR', 'foreR'].map(k => BONES.indexOf(k));
+  for (let i = 0; i < 200; i++) {
+    const them = lookOf(`rider ${i}`, '#1e9e6a', i % 2 === 0);
+    for (const how of Object.values(MODED)) for (let a = 0; a < 6.3; a += 0.4) {
+      const bones = pose(a, 0, how, them);
+      assert.ok(Math.acos(Math.min(1, dot(bone(bones, arm).z, bone(bones, fore).z))) > 0.15, `rider ${i}'s arms bent`);
+    }
+  }
+  for (let low = 0; low <= 1; low += 0.125) {
+    const all = stands(pose(1, 0, { racing: low }, look), m), hands = all.filter(p => p.part === 'hand');
+    const tops = all.filter(p => p.part === 'dark' && p.bone === 'bike' && p[2] > 0.88 && p[2] < 0.94 && p[1] < 0.52 && Math.abs(p[0]) > 0.03);
+    const gap = Math.min(...hands.map(h => Math.min(...tops.map(b => Math.hypot(h[0] - b[0], h[1] - b[1], h[2] - b[2])))));
+    assert.ok(gap > 0.025, `clear of the tops at ${low}: ${gap}`);
+  }
+});
+
+// How a rider rides comes from its effort: relaxed below 80% of FTP,
+// racing from there and till below 65%, coming on and going off in about
+// a second; sprinting from 150% while pedalling, till below 130%, in a fifth.
+test('a rider is relaxed, racing or sprinting by its effort', () => {
+  const ride = (o, e, s, cadence = 90) => { for (let t = 0; t < s; t += 0.05) riding(o, e, cadence, 0.05); return o; };
+  const o = ride({}, 0.6, 3);
+  assert.ok(o.racing < 0.01 && o.sprinting < 0.01, 'relaxed');
+  assert.ok(ride(o, 0.85, 0.5).racing > 0.5 && o.racing < 0.8 && ride(o, 0.85, 2).racing > 0.97, 'racing, in a second');
+  assert.ok(ride(o, 0.7, 3).racing > 0.97, 'still racing at 70%');
+  assert.ok(ride(o, 0.6, 3).racing < 0.01, 'relaxed again below 65%');
+  assert.ok(ride(o, 1.6, 3, 0).sprinting < 0.01, 'no sprint without pedalling');
+  assert.ok(ride(o, 1.6, 0.4).sprinting > 0.8 && o.racing > 0.5, 'a sprint in a fifth of a second, low');
+  assert.ok(ride(o, 1.35, 2).sprinting > 0.97 && ride(o, 1.2, 1).sprinting < 0.01, 'seated below 130%');
+  assert.deepEqual(Object.keys(MODES), ['racing', 'sprinting']);
+});
+
+// Riders look alike only by chance: each by its name the same each time,
+// in its own colour, with a second colour that is not near it, and among
+// them all designs, skins, hair, both with and without glasses and gloves,
+// shorts, socks and sleeves of different lengths, and ways of riding of
+// their own; all of one build, as their weight is not known.
+test('riders look as they are, each its own', () => {
+  const names = Array.from({ length: 60 }, (_, i) => `rider ${i}`), color = '#1e9e6a';
+  const all = names.map(n => lookOf(n, color, n.length % 2 === 0));
+  assert.deepEqual(lookOf('rider 3', color), lookOf('rider 3', color));
+  const slot = (l, k) => Array.from(l.paint.slice(LOOKS.indexOf(k) * 3, LOOKS.indexOf(k) * 3 + 3), v => Math.round(v * 255));
+  for (const l of all) {
+    assert.deepEqual(slot(l, 'jersey'), [0x1e, 0x9e, 0x6a]);
+    assert.ok(slot(l, 'accent').reduce((s, v, i) => s + Math.abs(v - slot(l, 'jersey')[i]), 0) > 0.45 * 255, 'a second colour of its own');
+    assert.ok(l.paint.length === LOOKS.length * 3 && l.paint.every(v => v >= 0 && v <= 1));
+    assert.ok(l.cut.slice(0, 3).every(c => c >= 0.55 && c <= 0.85) && [0.8, 2].includes(l.cut[3]));
+    assert.ok(l.girth === 1 && l.nod > 0 && l.elbows > 0);
+  }
+  const kinds = f => new Set(all.map(f)).size;
+  assert.equal(kinds(l => l.design), DESIGNS.length);
+  assert.ok(kinds(l => slot(l, 'skin').join()) >= 5 && kinds(l => slot(l, 'hair').join()) >= 5 && kinds(l => slot(l, 'helmet').join()) >= 4);
+  assert.ok(kinds(l => l.glasses) === 2 && kinds(l => l.cut[3]) === 2);
+  for (const k of ['cut0', 'cut1', 'cut2', 'nod', 'elbows', 'hunch']) {
+    assert.ok(kinds(l => Math.round((k.startsWith('cut') ? l.cut[k[3]] : l[k]) * 50)) >= 4, `${k} of its own`);
+  }
+});
+
+// A rider's clothes go together as real ones do, in every jersey colour:
+// besides the jersey at most one thing in its colour; no second colour
+// that looks like skin (a peach helmet reads as a bald head); and on a dark
+// skin dark or grey hair.
+test('riders wear what goes together', () => {
+  const slot = (l, k) => Array.from(l.paint.slice(LOOKS.indexOf(k) * 3, LOOKS.indexOf(k) * 3 + 3), v => Math.round(v * 255));
+  const apart = (a, b) => a.reduce((s, v, j) => s + Math.abs(v - b[j]), 0), rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const all = JERSEYS.flatMap(color => Array.from({ length: 300 }, (_, i) => ({ color, l: lookOf(`rider ${i}`, color, i % 2 === 0) })));
+  const skins = [...new Set(all.map(({ l }) => slot(l, 'skin').join()))].map(k => k.split(',').map(Number)).sort((a, b) => apart(b, [0, 0, 0]) - apart(a, [0, 0, 0]));
+  assert.equal(skins.length, 7);
+  const darkest = skins.slice(-3).map(k => k.join());
+  for (const { color, l } of all) {
+    assert.ok(['frame', 'shorts', 'socks', 'shoes', 'helmet', 'gloves'].filter(k => apart(slot(l, k), rgb(color)) < 3).length <= 1, `${color}: one thing in its colour`);
+    assert.ok(skins.every(k => apart(k, slot(l, 'accent')) > 0.35 * 255), `${color}: an accent not of skin`);
+    const hair = slot(l, 'hair');
+    if (darkest.includes(slot(l, 'skin').join())) assert.ok(apart(hair, [0, 0, 0]) < 200 || Math.max(...hair) - Math.min(...hair) < 8, 'dark or grey hair to a dark skin');
+  }
+});
+
+// A rider's weight, where known, makes it a little thicker or thinner than
+// its build, and changes nothing else of how it looks: 60 kg some 7 % thinner
+// than 75, 90 kg some 6 % thicker; a woman's against her own build.
+test('a heavier rider is built a little thicker', () => {
+  const [light, mid, heavy] = [60, 75, 90].map(kg => lookOf('Bram', '#d9372c', false, kg));
+  assert.ok(light.girth < mid.girth && mid.girth < heavy.girth);
+  assert.ok(Math.abs(mid.girth - 1) < 1e-9 && light.girth > 0.92 && heavy.girth < 1.07);
+  assert.ok(Math.abs(lookOf('Eva', '#d9372c', true, 62).girth - 1) < 1e-9);
+  assert.deepEqual({ ...light, girth: 0 }, { ...heavy, girth: 0 });
+  assert.deepEqual({ ...lookOf('Bram', '#d9372c'), girth: 0 }, { ...mid, girth: 0 });
+  assert.ok(lookOf('Bram', '#d9372c', false, 300).girth <= 1.12 && lookOf('Bram', '#d9372c', false, 30).girth >= 0.9);
 });
 
 // Every kind of tree is some 1 m tall at every distance, its leaves stay

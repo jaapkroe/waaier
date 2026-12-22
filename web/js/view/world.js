@@ -93,7 +93,7 @@ export class World {
     return this.land.hills;
   }
 
-  // s: {route, d, riders: [{id, d, color, name, cadence, stand, side, lead, me, woman}], eye, bare, dt, wider, lines}
+  // s: {route, d, riders: [{id, who, kg, d, color, name, cadence, racing, sprinting, side, lead, me, woman}], eye, bare, dt, wider, lines}
   // lines: those across the road (engine/lines.js).
   // side and eye: metres right of the middle of the path, of a rider and of the camera.
   // wider: m further back, for the wide view: higher too, with the horizon higher up.
@@ -572,10 +572,10 @@ function cow(ctx, x, y, k) {
   for (const l of [-0.8, -0.55, 0.45, 0.7]) ctx.fillRect(x + l * k, y - 0.6 * k, 0.11 * k, 0.6 * k);
 }
 
-// A rider from behind, k pixels to the metre; a: the cranks' angle. Out of
-// the saddle (r.stand, 0 to 1) the rider is higher and the bike rocks from
-// side to side under them with each stroke.
-// A rider from behind, standing on the road at (x, y), k px to a metre; a: the cranks.
+// A rider from behind, standing on the road at (x, y), k px to a metre; a:
+// the cranks' angle. Sprinting, out of the saddle (r.sprinting, 0 to 1,
+// rider3d.js's riding), the rider is higher and the bike rocks from side to
+// side under them with each stroke.
 export function cyclist(ctx, x, y, k, r, a) {
   const limb = (pts, width, color) => {
     ctx.strokeStyle = color;
@@ -584,7 +584,7 @@ export function cyclist(ctx, x, y, k, r, a) {
     pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px * k, y - py * k) : ctx.moveTo(x + px * k, y - py * k)));
     ctx.stroke();
   };
-  const up = r.stand || 0;
+  const up = r.sprinting || 0;
   const lift = up * 0.2;
   const rock = Math.sin(a) * up * 0.12; // how far the bike leans, per metre of height
   const sway = Math.sin(a) * (0.015 + up * 0.02);

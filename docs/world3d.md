@@ -20,9 +20,10 @@ It has three levels of detail (*Settings → View → Detail*):
 | Fences, hedges, wires | — | near the road | further |
 | Trees | cones | eight kinds | fuller and further; more bushes |
 | Plants along the road | — | near | further |
+| Riders | coarse | fine where drawn large | fine where drawn large |
 
 How many and how far: `DETAILS` in `web/js/engine/scenery.js`, and for the
-trees `TREES_AT` in `web/js/view/world3d.js`, for their leaves and the
+trees `TREES_AT` and the riders `FINE` in `web/js/view/world3d.js`, for their leaves and the
 plants `NEAR_AT` and `PLANT_AT` in `web/js/view/trees3d.js`. A world holds all its box
 has; the detail chooses how much of it is built, so a dense town gets the
 houses nearest the route. Each route's region and signs are in
@@ -350,18 +351,32 @@ The camera aims at the part of the picture the riders' row, the numbers and
 the buttons leave free (`lens`).
 
 **The riders** (`web/js/view/rider3d.js`) are a model of a person on a racing
-bike, 1.66 m to the helmet in the saddle, in each rider's colour: a man or a
-woman (of the company of a ride alone: `WOMEN` in `engine/company.js`). Its
-parts hang on bones that `pose` puts where the cranks are, as fast as the
-rider pedals; the wheels turn as far as the rider goes; who stands on the
-pedals leaves the saddle and the bike leans under them. Most parts are of
-something (`KIT`; `kitOf`): its picture ([generated](generate.md)) is laid
-on it in the part's own frame, along its three axes, each counting as much
-as the part faces along it, and gives its paint the cloth's or the skin's
-light and dark, the colour as it was (`worn` in `FLAT_FS`). The bike's
-frame, the helmet and the shoes are their smooth paint alone. Where the
-pictures were not made (`make textures`), until they have come, when one
-fails, and when frames are slow (`plain`), all is paint alone.
+bike, 1.7 m to the helmet relaxed in the saddle: a man or a woman (of the
+company of a ride alone: `WOMEN` in `engine/company.js`), fine where it is
+drawn large (`FINE` in `world3d.js`), and coarse further off, at the low
+detail, while frames are slow and for its shadow.
+Its parts hang on bones that `pose` puts where the cranks are, as fast as
+the rider pedals; the wheels turn as far as the rider goes. By its effort a
+rider rides relaxed, its back some 45° ahead and its hands on the hoods;
+racing, low and in the drops, its elbows bent, its hands going there round
+the front of the bars; or sprinting, as low, out of the saddle and ahead of
+it, the bike rocking under it (`riding`, `MODES`). It looks as its
+name says (`lookOf`; its id where it has none), the same on every screen:
+its jersey in its colour, with a second in one of the `DESIGNS`; its
+shorts, socks, shoes, gloves, helmet and glasses, skin and hair, as they
+go together; how long its sleeves, shorts and socks are, and how it holds
+its head, elbows and back. Mine is a little thicker as I am heavier, by
+the weight in my settings, which only my device knows; the others, whose
+weight is not sent, are of one build. A corner of the model knows only its part
+(`PARTS`): the shader dresses it by where on its bone it is (`DRESS`), and
+lights each pixel by the way it faces there, in the sun and in the shade.
+Most parts are of something (`KIT`): its picture ([generated](generate.md))
+is laid on it in the part's own frame, along its three axes, each counting
+as much as the part faces along it, and gives its paint the cloth's or the
+skin's light and dark, the colour as it was (`worn` in `RIDER_FS`). The
+bike's frame, the helmet and the shoes are their smooth paint alone. Where
+the pictures were not made (`make textures`), until they have come, when
+one fails, and when frames are slow (`plain`), all is paint alone.
 
 **The signs** (`web/js/view/signs3d.js`) stand on the verge, across the road
 towards the riders as they come: the bends of the Alpe, the kilometres of a
