@@ -18,7 +18,7 @@ import { BIKE_LEN, G } from './physics.js';
 export const MIN = 0.55;  // m: two beside each other come no closer, elbow to elbow
 export const VY = 0.6;    // m/s: no faster aside, ...
 export const AY = 0.8;    // m/s²: ... and no sooner; ours, no source gives how fast riders move aside
-export const ALONG = 1.7; // m: drawn no further ahead of or behind where the ride has one, a bike's length
+export const ALONG = 1;   // m: drawn no further ahead of or behind where the ride has one
 export const LEAD = 0.8;  // m: who was behind is in front once this far ahead
 export const MINE = 0.75; // m: my own line, out toward the verge
 const SEP = 0.8;          // m between two beside each other, where there is room
@@ -92,6 +92,10 @@ export class Bunch {
       if (lo > hi) lo = hi = (lo + hi) / 2;
       Object.assign(s, { lo, hi, mid });
     }
+    // Who rides beside one at the edge makes room for it as the road narrows, and the next for that one.
+    const across = list.filter(s => s.y !== null).sort((a, b) => b.y - a.y), beside = (p, q) => Math.abs(p.d + p.a - q.d - q.a) < BIKE_LEN + 0.3;
+    for (const [i, p] of across.entries()) for (const q of across.slice(i + 1)) if (beside(p, q)) q.hi = Math.max(q.lo, Math.min(q.hi, p.hi - MIN));
+    for (const [i, q] of across.reverse().entries()) for (const p of across.slice(i + 1)) if (beside(p, q)) p.lo = Math.min(p.hi, Math.max(p.lo, q.lo + MIN));
     // Each finds its place, those in front first: who is behind goes round.
     list.forEach((s, i) => { s.to = this.#pick(s, i, list); if (s.y === null) s.y = s.to; });
     this.#aside(dt, list);

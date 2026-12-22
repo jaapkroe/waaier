@@ -78,19 +78,33 @@ test('on the left it is the mirror of on the right', () => {
   near(new Bunch({ keep: -1 }).of('me', 5).side, -MINE, 1e-9, 'before the first step');
 });
 
-test('ten at one place on a narrow road: who has no room beside is drawn behind, at most a little, and I where I am', () => {
-  const riders = [{ id: 'me', d: 100, v: 9, me: true }, ...Array.from({ length: 9 }, (_, i) => ({ id: 'r' + i, d: 100 + 0.1 * (i - 4), v: 9 }))];
-  let over = 0, n = 0, aside = 0;
+test('ten on the same watts, four side by side as the physics leaves them, on a narrow road: none in another, and I where I am', () => {
+  // Rows of four, four and two, 2 m apart, each a little off its row; on 3 m of road.
+  const noise = seeded(4), riders = Array.from({ length: 10 }, (_, i) => ({ id: i ? 'r' + i : 'me', d: 100 - 2 * (i >> 2) + 0.3 * (noise() - 0.5), v: 9, me: !i }));
+  let over = 0, n = 0, along = 0;
   ride(riders, 40, { room: road(-1.8, 1.2, -0.6), each: (t, p, b) => {
     if (t < 15) return;
     const all = Object.values(p);
     for (const [i, a] of all.entries()) for (const q of all.slice(i + 1)) { n++; if (through(a, q)) over++; }
-    for (const [id, s] of b.all) { assert.ok(Math.abs(s.a) <= ALONG + 1e-9, `${id} ${s.a} m along`); aside = Math.max(aside, Math.abs(s.va)); }
+    for (const [id, s] of b.all) { assert.ok(Math.abs(s.a) <= ALONG + 1e-9, `${id} ${s.a} m along`); along = Math.max(along, Math.abs(s.va)); }
     assert.equal(b.all.get('me').a, 0, 'I where I am');
     for (const s of b.all.values()) assert.ok(s.y < 1.3 && s.y > -1.9, `on the road: ${s.y}`);
   } });
   assert.ok(over / n < 0.01, `${over} of ${n} through each other`);
-  assert.ok(aside < 0.05, 'and at rest');
+  assert.ok(along < 0.05, 'and at rest');
+});
+
+test('where the road narrows on my side, I move in and who rides beside me makes room', () => {
+  // Three side by side at 9 m/s, 0.8 m apart; my edge goes from 1.5 to -0.2 m within 20 m, as at the Mosel.
+  const at = [{ id: 'me', d: 100, v: 9, me: true, y: 0.75 }, { id: 'a', d: 100.2, v: 9, y: -0.05 }, { id: 'b', d: 99.8, v: 9, y: -0.85 }];
+  let edge = 9, close = 9;
+  ride(at, 20, { room: d => ({ lo: -3, hi: Math.max(-0.2, Math.min(1.5, 1.5 - (d - 200) * 0.085)), mid: -1.6 }), each: (t, p) => {
+    const hi = Math.max(-0.2, Math.min(1.5, 1.5 - (100 + 9 * t - 200) * 0.085));
+    edge = Math.min(edge, hi - p.me.side);
+    close = Math.min(close, p.me.side - p.a.side, p.a.side - p.b.side);
+  } });
+  assert.ok(edge > -0.05, `${(-edge).toFixed(2)} m over the edge`);
+  assert.ok(close > 0.5, `no closer than ${close.toFixed(2)} m`);
 });
 
 test('the company of nine on the road, a minute and a half: nobody through another for long, nobody jumps', () => {

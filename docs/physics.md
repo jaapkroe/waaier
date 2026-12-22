@@ -154,9 +154,10 @@ to: out in time, at most 0.6 m/s sideways, with 0.8 m between them where
 there is room and never less than 0.55, and back once past. The one behind
 goes round, and stays the one behind until it is 0.8 m ahead: two side by
 side do not change about. This changes no speed, gap or shelter. Who has not
-found room beside yet is drawn up to a bike's length from where it is, behind
-the wheel ahead. On every phone the others keep the same lines; how they go
-round each other is each phone's own.
+found room beside yet is drawn up to a metre from where it is, behind the
+wheel ahead. Where the road narrows, those by its edge move in, and those
+beside them make room. On every phone the others keep the same lines; how
+they go round each other is each phone's own.
 
 **On the trainer.** One that follows the road is told the slope and
 ρ·CdA·CF (below), not the band or the brake: they move your rider, not your
