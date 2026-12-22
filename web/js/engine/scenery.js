@@ -1272,6 +1272,18 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     o[0] = Math.min(o[0], x); o[1] = Math.min(o[1], y); o[2] = Math.min(o[2], z);
     o[3] = Math.max(o[3], x); o[4] = Math.max(o[4], y); o[5] = Math.max(o[5], z);
   };
+  // Pens for what stands about: 'near' in the blocks (seen from afar),
+  // 'deco' in small blocks drawn only near (windows, lamps, hedges), 'road'
+  // and 'mark' on the ground. foot: as Pen has it, until it is next asked for.
+  const pens = new Map();
+  const penAt = (x, y, kind, foot = null) => {
+    const b = kind === 'deco' ? blockAt(x, y, DECO, 3) : blockAt(x, y);
+    const key = `${b.far}:${b.bx},${b.by}:${kind}`;
+    let pen = pens.get(key);
+    if (!pen) pens.set(key, (pen = new Pen(meshOf(b, kind), (px, py, pz) => grow(b, px, py, pz), lit, EX)));
+    pen.foot = foot;
+    return pen;
+  };
 
   // How far each sample is from the road: exactly near it, beyond that as
   // a chamfer, in two sweeps of the grid (a few % too far at most).
@@ -2056,12 +2068,13 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     buildings.push([...joins.flat(), q]);
   }
   // A suspension bridge: where our deck runs through two or more of the
-  // map's buildings in parts (its towers) that stand 20 m or more over it, a
-  // cable each side of the deck over their tops, in their colour: between two
-  // towers down to 2 m over the deck in the middle, beyond the outer ones down
-  // to it a quarter of the main span off, or at the deck's end; and hangers
-  // every 15 m down to the deck. Where it hangs (hung) there are no piers.
-  const STEEL = hex('#8e9ca4');
+  // map's buildings in parts (its towers) that stand TOWER m or more over it,
+  // a cable each side of the deck over their tops, in their colour: between
+  // two towers down to 2 m over the deck in the middle, beyond the outer ones
+  // down to LOW m over it a quarter of the main span off, or at the deck's
+  // end, sagging a SAG-th of that; and hangers every 15 m down to the deck.
+  // Where it hangs (hung) there are no piers.
+  const STEEL = hex('#8e9ca4'), TOWER = 20, LOW = 1.5, SAG = 40;
   const hung = new Uint8Array(road.length), towers = [], hangs = [];
   for (const all of buildings) {
     const x0 = Math.min(...all.map(q => q.box[0])), y0 = Math.min(...all.map(q => q.box[1])), x1 = Math.max(...all.map(q => q.box[2])), y1 = Math.max(...all.map(q => q.box[3]));
@@ -2072,7 +2085,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     });
     if (n0 < 0) continue;
     const top = Math.min(...all.flatMap(q => q.ring.map(([x, y]) => G.at(x, y)))) + Math.max(...all.map(q => q.top));
-    if (top - road[n0].z >= 20) towers.push({ n: n0, top, c: all.map(q => colourOf(q.map.fc)).find(Boolean) || STEEL });
+    if (top - road[n0].z >= TOWER) towers.push({ n: n0, top, c: all.map(q => colourOf(q.map.fc)).find(Boolean) || STEEL });
   }
   towers.sort((a, b) => a.n - b.n);
   const deckFrom = n => { while (n > 0 && deck[n - 1]) n--; return n; }, deckTo = n => { while (n + 1 < road.length && deck[n + 1]) n++; return n; };
@@ -2080,17 +2093,18 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     for (j = i; j + 1 < towers.length && deckFrom(towers[j + 1].n) === deckFrom(towers[i].n);) j++;
     if (j > i) hangs.push(towers.slice(i, j + 1));
   }
-  for (const T of hangs) {
-    const side = Math.round((T[1].n - T[0].n) / 4), a = Math.max(deckFrom(T[0].n), T[0].n - side), b = Math.min(deckTo(T[0].n), T.at(-1).n + side);
+  for (const group of hangs) {
+    const first = group[0], last = group.at(-1), side = Math.round((group[1].n - first.n) / 4);
+    const a = Math.max(deckFrom(first.n), first.n - side), b = Math.min(deckTo(first.n), last.n + side);
     // Each stretch of cable: from n0 at z0 to n1 at z1, sagging s in the middle.
-    const runs = [[a, road[a].z + 1.5, T[0].n, T[0].top, (T[0].n - a) * ROAD_STEP / 40]];
-    for (let k = 0; k + 1 < T.length; k++) {
-      const A = T[k], B = T[k + 1];
+    const runs = [[a, road[a].z + LOW, first.n, first.top, ((first.n - a) * ROAD_STEP) / SAG]];
+    for (let k = 0; k + 1 < group.length; k++) {
+      const A = group[k], B = group[k + 1];
       runs.push([A.n, A.top, B.n, B.top, (A.top + B.top) / 2 - road[(A.n + B.n) >> 1].z - 2]);
     }
-    runs.push([T.at(-1).n, T.at(-1).top, b, road[b].z + 1.5, (b - T.at(-1).n) * ROAD_STEP / 40]);
+    runs.push([last.n, last.top, b, road[b].z + LOW, ((b - last.n) * ROAD_STEP) / SAG]);
     hung.fill(1, a, b + 1);
-    hang(T, runs);
+    hang(first.c, runs);
   }
   // Where a bridge spans water (not the sea) for 250 m or more, an arch
   // over the middle of it (below), at most 290 m long, with no piers under.
@@ -2139,19 +2153,35 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     // Metres of deck with another road beside ours, on the same deck.
     shared: Math.round(road.reduce((t, p, n) => t + (deck[n] && (edgeOf(n, -1) > p.q.w / 2 + 1 || edgeOf(n, 1) > p.q.w / 2 + 1) ? ROAD_STEP : 0), 0)),
   };
-  // The cables of a suspension bridge, each side 0.6 m beyond the deck's
-  // edge, a box 0.8 m across from one point to the next, 5 m on; the hangers
-  // every 15 m, from the parapet's top up to the cable, where that is 2 m or more.
-  function hang(T, runs) {
-    const c = T[0].c, step = Math.round(5 / ROAD_STEP), r = 0.4;
-    const at3 = (n, e, z) => { const p = road[n], o = e * (edgeOf(n, e) + 0.6); return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, z]; };
+  // The cables of a suspension bridge, in colour c, each side 0.6 m beyond
+  // the deck's edge, evened out over 25 m either way (not round a tower's
+  // legs), a box 0.8 m across from one point to the next, 5 m on, from a
+  // block of concrete at each end; the hangers every 15 m, from the
+  // parapet's top up to the cable, where that is 2 m or more.
+  function hang(c, runs) {
+    const step = Math.round(5 / ROAD_STEP), every = Math.round(15 / ROAD_STEP), even = Math.round(25 / ROAD_STEP), r = 0.4;
+    const a = runs[0][0], b = runs.at(-1)[2];
+    const line = [-1, 1].map(e => {
+      const raw = [];
+      for (let n = a; n <= b; n++) { const p = road[n], o = e * (edgeOf(n, e) + 0.6); raw.push([p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o]); }
+      return raw.map((_, i) => {
+        const w = raw.slice(Math.max(0, i - even), i + even + 1);
+        return [w.reduce((t, q) => t + q[0], 0) / w.length, w.reduce((t, q) => t + q[1], 0) / w.length];
+      });
+    });
+    const at3 = (n, e, z) => [...line[e > 0 ? 1 : 0][n - a], z];
     const quad = (pts, nx, ny, nz) => {
-      const b = blockAt((pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2), m = meshOf(b, 'road'), l = lit(nx, ny, nz);
-      const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, c[0] * l, c[1] * l, c[2] * l); });
+      const b2 = blockAt((pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2), m = meshOf(b2, 'road'), l = lit(nx, ny, nz);
+      const v = pts.map(([x, y, z]) => { grow(b2, x, y, z); return m.v(x, y, z, c[0] * l, c[1] * l, c[2] * l); });
       m.quad(v[0], v[1], v[2], v[3]);
     };
+    for (const n of [a, b]) for (const e of [-1, 1]) {
+      if (!ours(road[n].d)) continue;
+      const [x, y] = at3(n, e, 0), p = road[n];
+      penAt(x, y, 'road').box(x, y, p.z - 1.1, 5, 2.4, LOW + 2.6, Math.atan2(Math.cos(p.dir), Math.sin(p.dir)), CONCRETE);
+    }
     for (const [n0, z0, n1, z1, sag] of runs) {
-      const zAt = n => { const t = (n - n0) / Math.max(1, n1 - n0); return Math.max(road[n].z + 1.5, z0 + (z1 - z0) * t - 4 * sag * t * (1 - t)); };
+      const zAt = n => { const t = (n - n0) / Math.max(1, n1 - n0); return Math.max(road[n].z + LOW, z0 + (z1 - z0) * t - 4 * sag * t * (1 - t)); };
       for (const e of [-1, 1]) {
         for (let n = n0; n < n1; n += step) {
           const m = Math.min(n1, n + step);
@@ -2162,11 +2192,15 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
           quad([P(A, -1, -r), P(B, -1, -r), P(B, 1, -r), P(A, 1, -r)], 0, 0, -1);
           for (const s2 of [-1, 1]) quad([P(A, s2, -r), P(B, s2, -r), P(B, s2, r), P(A, s2, r)], Math.cos(dir) * s2, -Math.sin(dir) * s2, 0);
         }
-        for (let n = n0 + Math.round(15 / ROAD_STEP); n < n1; n += Math.round(15 / ROAD_STEP)) {
-          const z = zAt(n) - r, base = road[n].z + 1.05;
+        // A hanger: two strips across each other, seen from every side.
+        for (let n = n0 + every; n < n1; n += every) {
+          const z = zAt(n) - r, base = road[n].z + 1.05, dir = road[n].dir;
           if (!ours(road[n].d) || z - base < 2) continue;
-          const [x, y] = at3(n, e, 0), ux = Math.sin(road[n].dir) * 0.06, uy = Math.cos(road[n].dir) * 0.06;
-          quad([[x - ux, y - uy, base], [x + ux, y + uy, base], [x + ux, y + uy, z], [x - ux, y - uy, z]], Math.cos(road[n].dir) * e, -Math.sin(road[n].dir) * e, 0);
+          const [x, y] = at3(n, e, 0);
+          for (const [ux, uy, nx, ny] of [[Math.sin(dir), Math.cos(dir), Math.cos(dir) * e, -Math.sin(dir) * e], [Math.cos(dir), -Math.sin(dir), Math.sin(dir), Math.cos(dir)]]) {
+            const w = 0.08;
+            quad([[x - ux * w, y - uy * w, base], [x + ux * w, y + uy * w, base], [x + ux * w, y + uy * w, z], [x - ux * w, y - uy * w, z]], nx, ny, 0);
+          }
         }
       }
     }
@@ -2352,18 +2386,6 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   }
 
   // ---------- what is drawn, and how near ----------
-  // Pens for what stands about: 'near' in the blocks (seen from afar),
-  // 'deco' in small blocks drawn only near (windows, lamps, hedges), 'road'
-  // and 'mark' on the ground. foot: as Pen has it, until it is next asked for.
-  const pens = new Map();
-  const penAt = (x, y, kind, foot = null) => {
-    const b = kind === 'deco' ? blockAt(x, y, DECO, 3) : blockAt(x, y);
-    const key = `${b.far}:${b.bx},${b.by}:${kind}`;
-    let pen = pens.get(key);
-    if (!pen) pens.set(key, (pen = new Pen(meshOf(b, kind), (px, py, pz) => grow(b, px, py, pz), lit, EX)));
-    pen.foot = foot;
-    return pen;
-  };
   // The other roads, every 4 m in buckets of 25 m, to find the street a
   // house or a bench faces.
   const streets = new Map();

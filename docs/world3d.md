@@ -178,17 +178,18 @@ a curve. The route's distance is carried over to it, so the camera and the
 riders ride the same line. A stretch ridden again is drawn once, at the
 height of the first time (`oneHeight` in `route.js`). Along it:
 
-- the asphalt as wide as its kind of road, verges (on a bridge of its deck's
-  concrete), edge lines on the bigger
-  roads, and the line down the middle as the country paints it;
+- the asphalt as wide as its kind of road, verges (on a bridge of its
+  deck's concrete), edge lines on the bigger roads, and the line down the
+  middle as the country paints it;
 - in the mountains, where the land falls away beside a road with edge
   lines, the country's low wall or guard rail;
 - on a bridge (where the road runs high over the land for a while, and over
-  water somewhere on the way) a deck with parapets and piers; another road of the map on the same bridge on
-  the same deck; over a wide river a steel arch; where its deck runs through
-  two or more of the map's towers (the parts of a building 20 m or more over
-  it), a suspension bridge: a cable on each side over their tops, hanging
-  down to the deck in each span, with hangers to it and no piers under it;
+  water somewhere on the way) a deck with parapets and piers; another road
+  of the map on the same bridge on the same deck; over a wide river a steel
+  arch; where its deck runs through two or more of the map's towers (tall
+  parts of buildings), a suspension bridge: a cable on each side over their
+  tops, sagging between them and down to the deck beyond them, with hangers
+  to it and no piers under it;
 - a bank under each edge down to the ground, a wall where another leg of
   the road comes first, also of the same hairpin.
 

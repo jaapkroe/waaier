@@ -513,6 +513,28 @@ test('the towers of the Golden Gate stand as the map has their parts, 225 m up i
   assert.equal(s.stats.parts.deck, 6, 'the deck at each tower: a slab between the legs and one round each leg');
 });
 
+test('the Golden Gate hangs from its cables over its towers, with no pier in the sea under it', need('hawkhill'), () => {
+  // Our deck runs through the map's two towers: a cable each side over
+  // their tops, some 225 m up, sagging to a few metres over the deck in the
+  // middle of the span between them, and nothing of the road's below the
+  // deck there: the piers of a deck stand only beyond the cables' ends.
+  const hh = load('hawkhill'), s = S.build(hh.world, hh.route), place = S.placer(hh.route, s.lat0, s.lon0);
+  assert.equal(s.stats.bridges.hung, 1, JSON.stringify(s.stats.bridges));
+  const legs = hh.world.parts.filter(p => p[1] > 224).map(([r]) => [r.reduce((t, q) => t + q[0], 0) / r.length, r.reduce((t, q) => t + q[1], 0) / r.length]);
+  const along = ([x, y]) => {
+    let best = 0;
+    for (let d = 0, bd = Infinity; d < hh.route.total; d += 5) { const p = place(d), dd = Math.hypot(p.x - x, p.y - y); if (dd < bd) { bd = dd; best = d; } }
+    return best;
+  };
+  const ds = legs.map(along).sort((a, b) => a - b), mid = place((ds[0] + ds.at(-1)) / 2);
+  const road = [];
+  for (const [, n] of triangles(s, 'road')) for (let k = 0; k < 3; k++) road.push(s.pos.subarray(s.idx[n + k] * 3, s.idx[n + k] * 3 + 3));
+  for (const [x, y] of legs) assert.ok(road.some(([vx, vy, vz]) => Math.hypot(vx - x, vy - y) < 20 && vz > 215), `a cable over the leg at ${x.toFixed(0)}, ${y.toFixed(0)}`);
+  const here = road.filter(([x, y]) => Math.hypot(x - mid.x, y - mid.y) < 25);
+  assert.ok(here.some(([, , z]) => z > mid.z + 1 && z < mid.z + 5), 'the cables low over the middle of the span');
+  assert.ok(!here.some(([, , z]) => z < mid.z - 3), 'no pier under the middle of the span');
+});
+
 // Each faces a stretch of the road before it, 15 to 80 m off, from which
 // the riders see it on their way up.
 test('the signs of a climb stand on its verge, not on the wall beyond it, facing the riders', need('alpe'), () => {
