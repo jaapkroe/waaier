@@ -74,6 +74,15 @@ test('the Oosterscheldekering has the sea under it', () => {
   assert.ok(least > 0.9, `${least.toFixed(1)} m below the deck`);
 });
 
+// Rivers near a town: seen as far as they are, not on to the horizon where
+// the map's classes end, and not through the land before them. The sea and a
+// great lake go on.
+test('a river is no sea on the skyline, and water behind a hill is not seen', () => {
+  const each = (id, f) => { const land = landOf(ROADS.find(p => p.id === id)); for (let d = 0; d < land.total; d += 125) { const s = land.skyline(d, land.place(d).z + 2.4); s.sea.forEach((v, q) => v !== null && f(v, s, q, d)); } };
+  for (const id of ['huy', 'nijmegen', 'mook', 'posbank']) each(id, (v, { near }, q, d) => assert.ok(v < near[q] + 0.012, `${id} at ${d} m, ${q * 5}°: water at ${v.toFixed(3)}, land at ${near[q].toFixed(3)}`));
+  for (const id of ['zeeland', 'lavaux', 'hawkhill', 'chapman']) { let far = 0; each(id, v => { if (Math.abs(v) < 0.03) far++; }); assert.ok(far > 50, `${id}: ${far}`); }
+});
+
 // The animals stand on their land: none on a road, in a house or, unless it
 // swims, in the water; and there are some on most of the routes.
 test('animals graze along most routes, each where it can stand', () => {

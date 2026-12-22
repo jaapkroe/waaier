@@ -59,7 +59,7 @@ export const NEARS = q => 250 * 1.12 ** q, FURTHER = q => MID * 1.16 ** q;
 
 // ---------- the land along a route ----------
 
-const letters = s => { let out = ''; for (const [, c, n] of s.matchAll(/([a-z.])(\d*)/g)) out += c.repeat(+n || 1); return out; };
+const letters = s => { let out = ''; for (const [, c, n] of s.matchAll(/([a-z.])(\d*)/gi)) out += c.repeat(+n || 1); return out; };
 const sum = a => { let s = 0; return a.map(v => (s += v)); };
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // Smooth noise, 0..1, at a scale of s metres.
@@ -539,11 +539,14 @@ class Mapped extends Land {
       return Array.from({ length: ROUND }, (_, q) => { const a = of(A, q), b = of(B, q); return a === null || b === null ? (t < 0.5 ? a : b) : a + (b - a) * t; });
     };
     const up = (h, r) => (EX * (h - (r * r) / (2 * EARTH) - z)) / r, { near, far, sea } = this.view;
-    const wet = (o, q, c) => (!c || c === '.' ? null : up(o.high[q], c === 'z' ? 2e4 : c === 'a' ? 60 : NEARS(c.charCodeAt(0) - 97)));
+    const wet = (o, q, c) => (!c || c === '.' ? null : up(o.high[q], c === 'z' ? 2e4 : c < 'a' ? FURTHER(c.charCodeAt(0) - 65) : NEARS(c.charCodeAt(0) - 97)));
     const snow = at(far, FARS, (o, q) => (Math.max(0, o.high[q] - line) / FURTHER(o.far[q] + 0.5)) * EX * (q & 1 ? 0.7 : 1));
-    return { near: at(near, NEAR, (o, q) => up(o.high[q], NEARS(o.far[q] + 0.5))), far: at(far, FARS, (o, q) => up(o.high[q], FURTHER(o.far[q] + 0.5))),
-      snow: snow.some(Boolean) ? snow : null,
-      sea: at(sea, NEAR, (o, q) => wet(o, q, o?.far[q])), coast: at(sea, NEAR, (o, q) => wet(o, q, o?.from[q])) };
+    const hills = at(near, NEAR, (o, q) => up(o.high[q], NEARS(o.far[q] + 0.5)));
+    // Water no farther than those hills is never over them.
+    const here = sea[Math.min(sea.length - 1, Math.round(d / NEAR))], low = (v, q) => (v !== null && /[a-y]/.test(here?.far[q]) ? Math.min(v, hills[q]) : v);
+    const shore = at(sea, NEAR, (o, q) => (o?.from[q] === 'a' ? Math.min(up(o.high[q], 60), wet(o, q, 'a')) : wet(o, q, o?.from[q])));
+    return { near: hills, far: at(far, FARS, (o, q) => up(o.high[q], FURTHER(o.far[q] + 0.5))), snow: snow.some(Boolean) ? snow : null,
+      sea: at(sea, NEAR, (o, q) => wet(o, q, o?.far[q])).map(low), coast: shore.map(low) };
   }
 }
 const NONE = [];

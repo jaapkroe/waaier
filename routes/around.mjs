@@ -231,7 +231,7 @@ function townSigns(world, { P }, K) {
 // The skyline at each station: for each direction two letters, how far (NEARS,
 // FURTHER) and how high (in steps of 2 m near, 10 m far) the land stands that
 // stands out most; and from where to where there is water there (a '.': there is
-// none; 'z': to the horizon) and how high it lies.
+// none; 'z': to the horizon; a capital: FURTHER) and how high it lies.
 function skyline(world, place, total) {
   const grids = [world.near, world.far, world.view].filter(Boolean), at = (x, y) => { for (const g of grids) if (g.inside(x, y)) return g.at(x, y); return null; };
   const look = (d, of, n, unit) => {
@@ -257,24 +257,44 @@ function skyline(world, place, total) {
     const p = place(Math.min(total - 1e-6, d));
     let from = '', far = '', high = '', was = 0;
     for (let a = 0; a < ROUND; a++) {
-      const t = (a * 2 * Math.PI) / ROUND, at = r => [p.x + Math.sin(t) * r, p.y + Math.cos(t) * r];
-      let ch = '.', first = '.', s = was;
-      for (let k = 0; k < 22; k++) {
-        const [x, y] = at(NEARS(k)), c = world.cls.nearest(x, y);
-        if (c < 0 && ch !== '.') ch = 'z';
-        if (c >= 0 && LETTERS[c] !== 'w' && ch === '.' && k < 18) continue; // land first, as below a cliff
-        if (c < 0 || LETTERS[c] !== 'w') break;
-        ch = String.fromCharCode(97 + k);
-        if (first === '.') first = ch;
-        s = Math.round(world.near.at(x, y) / 2);
+      const t = (a * 2 * Math.PI) / ROUND, spot = (r, turn = 0) => [p.x + Math.sin(t + turn) * r, p.y + Math.cos(t + turn) * r];
+      const cls = (r, turn) => { const c = world.cls.nearest(...spot(r, turn)); return c < 0 ? '' : LETTERS[c]; };
+      // How steep the land before it goes up: water lower than that is not seen.
+      let last = '.', first = '.', s = was, up = -Infinity;
+      const seen = (r, h) => { const e = (h - (r * r) / 1.464e7 - p.z - 2.4) / r, on = e >= up - 0.001; up = Math.max(up, e); return on; };
+      let k = 0;
+      for (let on = false; k < 22; k++) {
+        const r = NEARS(k), c = cls(r), h = world.near.at(...spot(r));
+        if (c !== 'w') {
+          if (on || !c || k >= 18) break; // land first, as below a cliff
+          seen(r, h);
+          continue;
+        }
+        on = true;
+        if (!seen(r, h)) continue;
+        last = String.fromCharCode(97 + k);
+        if (first === '.') first = last;
+        s = Math.round(h / 2);
+      }
+      // Half a kilometre wide where the land's classes end, it goes on as far as the heights are as its own.
+      const r = NEARS(k - 1);
+      if (last !== '.' && (k === 22 || !cls(NEARS(k))) && cls(r, -250 / r) === 'w' && cls(r, 250 / r) === 'w') {
+        last = 'z';
+        for (let n = 0; n < 14; n++) {
+          const h = at(...spot(FURTHER(n)));
+          if (h === null) break;
+          if (Math.abs(h - s * 2) < 2.5) continue;
+          last = String.fromCharCode(65 + n);
+          break;
+        }
       }
       from += first;
-      far += ch;
+      far += last;
       high += small(s - was);
       was = s;
     }
     const few = v => v.replace(/(.)\1{2,}/g, m => m[0] + m.length);
-    return /[a-z]/.test(far) ? [few(from), few(far), runs(high)] : 0;
+    return /[a-z]/i.test(far) ? [few(from), few(far), runs(high)] : 0;
   };
   const list = (every, f) => Array.from({ length: Math.floor(total / every) + 1 }, (_, k) => f(k * every));
   return { near: list(NEAR, d => look(d, NEARS, 22, 2)), far: list(FARS, d => look(d, FURTHER, 23, 10)), sea: list(NEAR, wet) };
