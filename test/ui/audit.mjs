@@ -96,6 +96,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   for (const [tab, screen] of [['Vorm', 'me-body'], ['Rijden', 'me-ride'], ['Beeld', 'me-view'], ['Scherm', 'me-screen']]) {
     await page.getByRole('radio', { name: tab, exact: true }).click(); await see(screen);
   }
+  // Street view: the first time it says what it sends where; then with the steps to a Mapillary token.
+  await settings(page, 'Beeld'); await page.getByRole('radio', { name: 'Straatbeeld' }).click(); await see('street-told');
+  await tap('Zet het aan'); await see('me-view-street'); await page.getByRole('radio', { name: '3D' }).click();
   await page.keyboard.press('Escape');
   // The help: what the words mean, all of them and one; the trainer, the
   // iPhone app, what goes where.
@@ -127,11 +130,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Maak je eigen/); await see('editor'); await page.getByRole('button', { name: 'Warming-up', exact: true }).click(); await tap('Meer opties'); await tap('Trappen: meer'); await tap('Hartslag: meer'); await tap(/^Duur \d/); await see('editor-ramp'); for (let i = 0; i < 3; i++) await page.keyboard.press('Escape'); // the number, the editor, the list
  
   await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes'); await page.keyboard.press('Escape');
-  // The weather and the picture beside the route; street view with the steps to a Mapillary token.
-  // The first time street view is chosen, it says what it sends where.
-  await tap(/Seizoen, tijd en weer/); await see('sky'); await page.getByRole('radio', { name: 'Straatbeeld' }).click(); await see('street-told');
-  await tap('Zet het aan'); await see('sky-street');
-  await page.getByRole('radio', { name: '3D' }).click(); await page.keyboard.press('Escape');
+  // The weather, with the route.
+  await tap(/Seizoen, tijd en weer/); await see('sky'); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
   await tap(/^Niveau voor iedereen 100%: wat is dat/); await see('level'); await page.keyboard.press('Escape');
   await big(); await see('solo-training-big'); await big();

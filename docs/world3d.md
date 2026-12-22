@@ -4,9 +4,8 @@ Every route in 3D, from its real surroundings: the ground, the road and the
 other roads, the houses of the villages and towns, trees where the land has
 woods, water and bridges, and the signs of a climb (the Alpe d’Huez's
 hairpins, a post every kilometre). It is on unless chosen otherwise:
-*Settings → View → World* (and *Weather and view* with the route) has 2D
-(the drawn road), 3D or street view (photos of the road, and this world
-where there are none). It is drawn in the [season, light and
+*Settings → View → World* has 2D (the drawn road), 3D or street view (photos
+of the road, and this world where there are none). It is drawn in the [season, light and
 weather](#the-season-the-light-and-the-weather) of the ride; the [resource
 meter](#the-resource-meter) shows what it costs.
 

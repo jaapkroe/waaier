@@ -38,7 +38,6 @@ export const validToken = t => /^MLY\|\d{5,20}\|[0-9a-f]{20,64}$/i.test(t);
 const SEASON = () => ({ spring: T('Lente', 'Spring'), summer: T('Zomer', 'Summer'), autumn: T('Herfst', 'Autumn'), winter: T('Winter', 'Winter') });
 const TIME = () => ({ morning: T('Ochtend', 'Morning'), day: T('Overdag', 'Day'), evening: T('Avond', 'Evening') });
 const WEATHER = () => ({ clear: T('Helder', 'Clear'), clouds: T('Bewolkt', 'Cloudy'), fog: T('Mist', 'Fog'), rain: T('Regen', 'Rain') });
-const VIEW = () => ({ '2d': '2D', '3d': '3D', street: T('Straatbeeld', 'Street view') });
 
 // "Winter, overdag, helder".
 export function skyText(sky, lat) {
@@ -52,41 +51,33 @@ export function swatch(sky, lat) {
   return h('i', { class: 'swatch', 'aria-hidden': 'true', style: { '--paint': `linear-gradient(${p.top}, ${p.low} 62%, ${p.C('#aed28c', 'land')} 62%)` } });
 }
 
-// The row under the route: the sky, and my picture. A tap opens skySheet.
-// o: {plan, lat, can, solo, set(plan), redraw, world, street} as planBoard
-// has them; world: the route has a 3D world; street: it may have photos (one
-// of ours); redraw: the screen or sheet under it, for my picture.
-export function skyRow(app, o) {
-  const { plan, lat, can } = o;
-  return h('button', { type: 'button', class: 'pick', onclick: () => skySheet(app, o) },
+// The row under the route: the sky, the group's. A tap opens skySheet, for
+// who chooses it. o: {plan, lat, can, solo, set(plan), redraw} as planBoard
+// has them. Each rider's own picture is in the settings.
+export function skyRow({ plan, lat, can, solo, set, redraw }) {
+  return h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? () => skySheet({ plan, lat, solo, set, redraw }) : null },
     h('span', { class: 'grow' }, h('b', {}, skyText(plan.sky, lat)),
-      h('small', {}, T(`Seizoen, tijd en weer${can ? '' : ', van de host'}. Jouw beeld: ${VIEW()[picture()]}`,
-        `Season, time and weather${can ? '' : ', the host’s'}. Your view: ${VIEW()[picture()]}`))),
-    swatch(plan.sky, lat), h('em', {}, T('Kies', 'Pick')));
+      h('small', {}, can ? T('Seizoen, tijd en weer', 'Season, time and weather') : T('Seizoen, tijd en weer, van de host', 'Season, time and weather, the host’s'))),
+    swatch(plan.sky, lat), can && h('em', {}, T('Kies', 'Pick')));
 }
 
-// The season, the time of day and the weather, for who chooses them; and
-// for everyone their own picture.
-export function skySheet(app, { plan, lat, can, solo, set, redraw, world = true, street = true }) {
+// The season, the time of day and the weather.
+function skySheet({ plan, lat, solo, set, redraw }) {
   let sky = plan.sky;
-  sheet(T('Weer en beeld', 'Weather and view'), draw0 => {
-    const draw = () => { draw0(); redraw?.(); };
+  sheet(T('Seizoen, tijd en weer', 'Season, time and weather'), draw => {
     const s = skyOf(sky, lat);
-    const pick = (k, v) => { sky = keep({ ...s, [k]: v }); set({ ...plan, sky }); draw(); };
+    const pick = (k, v) => { sky = keep({ ...s, [k]: v }); set({ ...plan, sky }); draw(); redraw?.(); };
     const row = (label, k, all, names) => h('div', { class: 'field tall' }, h('b', {}, label),
       choice(label, all.map(v => [v, names[v]]), s[k], v => pick(k, v)));
     return [
-      can ? [
-        row(T('Seizoen', 'Season'), 'season', SEASONS, SEASON()),
-        row(T('Tijd van de dag', 'Time of day'), 'time', TIMES, TIME()),
-        row(T('Weer', 'Weather'), 'weather', WEATHERS, WEATHER()),
-        h('p', { class: 'hint' }, T('Zomer, overdag en helder, tot je iets anders kiest: dat blijft dan, rit na rit. ',
-          'Summer, by day and clear, until you pick something else: that then stays, ride after ride. ')
-          + (solo ? '' : T('Iedereen in de groep rijdt erin. ', 'Everyone in the group rides in it. '))
-          + T('In de 2D- en de 3D-wereld; straatbeeld toont de foto’s zoals ze zijn.', 'In the 2D and the 3D world; street view shows the photos as they are.')),
-      ] : h('p', {}, T(`De host kiest het weer: ${skyText(sky, lat)}.`, `The host picks the weather: ${skyText(sky, lat)}.`)),
-      h('h3', {}, T('Jouw beeld', 'Your view')),
-      viewField(app, draw, { world, street }),
+      row(T('Seizoen', 'Season'), 'season', SEASONS, SEASON()),
+      row(T('Tijd van de dag', 'Time of day'), 'time', TIMES, TIME()),
+      row(T('Weer', 'Weather'), 'weather', WEATHERS, WEATHER()),
+      h('p', { class: 'hint' }, T('Zomer, overdag en helder, tot je iets anders kiest: dat blijft dan, rit na rit. ',
+        'Summer, by day and clear, until you pick something else: that then stays, ride after ride. ')
+        + (solo ? '' : T('Iedereen in de groep rijdt erin. ', 'Everyone in the group rides in it. '))
+        + T('In de 2D- en de 3D-wereld; straatbeeld toont de foto’s zoals ze zijn. Welke je ziet, kies je bij Instellingen, onder Beeld.',
+          'In the 2D and the 3D world; street view shows the photos as they are. Which you see, you choose in Settings, under View.')),
     ];
   });
 }

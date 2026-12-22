@@ -25,7 +25,6 @@ import { WAYS, codesSheet, groupSheet, leadSheet, ownText, raceText, wayOf, wayT
 import { profileSheet } from './me.js';
 import { skyRow } from './picture.js';
 import { bakeBar } from '../view/loading.js';
-import { worldOf } from '../view/world3d.js';
 import { HOME } from '../where.js';
 import { keyNow, make, stateNow } from '../worlds.js';
 
@@ -70,8 +69,8 @@ function planBoard(app, ctx) {
         : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
       () => routeSheet(app, ctx.setRoad, plan.route)),
     plan.route === 'gpx' && road?.lat && app.config.worlds && ownWorld(road, can, ctx.redraw),
-    // The season, the time of day and the weather of the ride, with it; and my own picture.
-    skyRow(app, { plan, lat: road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw, world: !!worldOf(plan.route, road), street: !!ours }),
+    // The season, the time of day and the weather of the ride, with it.
+    skyRow({ plan, lat: road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw }),
     // A race: to a line, after laps or kilometres. It rides on real watts
     // and kilos, unless the FTP % level is chosen again.
     can && !train && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Finish', 'Finish')),

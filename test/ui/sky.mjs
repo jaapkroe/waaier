@@ -9,7 +9,7 @@ import { skyPicture } from '../../web/js/engine/sky.js';
 import { KIT } from '../../web/js/view/rider3d.js';
 import { SURFACES } from '../../web/js/view/signs3d.js';
 import { FRONTS } from '../../web/js/engine/things.js';
-import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
+import { demo, launch, peek, rider, serve, settings, skip, sleep, world } from './lib.mjs';
 
 const stop = await serve();
 const b = await launch();
@@ -108,7 +108,7 @@ try {
   // fog; what is as at first is not kept.
   const season = await other(page);
   await solo.getByRole('button', { name: /Seizoen, tijd en weer/ }).click();
-  const sky = page.getByRole('dialog', { name: 'Weer en beeld' });
+  const sky = page.getByRole('dialog', { name: 'Seizoen, tijd en weer' });
   assert.equal(await sky.getByRole('radio', { name: 'Zomer' }).getAttribute('aria-checked'), 'true', 'summer');
   assert.equal(await sky.getByRole('radio', { name: 'Overdag' }).getAttribute('aria-checked'), 'true', 'by day');
   assert.equal(await sky.getByRole('radio', { name: 'Helder' }).getAttribute('aria-checked'), 'true', 'clear');
@@ -119,12 +119,17 @@ try {
   assert.deepEqual(await kept(), { season, time: 'evening', weather: 'fog' });
   await sky.getByRole('radio', { name: 'Overdag' }).click();
   assert.deepEqual(await kept(), { season, weather: 'fog' });
-  // The picture, in the same sheet: 3D by default.
-  assert.equal(await sky.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true');
-  await sky.getByRole('radio', { name: '2D' }).click();
+  // The picture is not in it: each rider's own, in the settings, 3D by default.
+  assert.equal(await sky.getByRole('radio', { name: '3D' }).count(), 0);
+  await page.keyboard.press('Escape');
+  assert.match(await solo.getByRole('button', { name: /Seizoen, tijd en weer/ }).textContent(), new RegExp(`^${NAMES[season]}, overdag, mist`));
+  await page.keyboard.press('Escape');
+  const mine = await settings(page, 'Beeld');
+  assert.equal(await mine.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true');
+  await mine.getByRole('radio', { name: '2D' }).click();
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.view'))), '2d');
   await page.keyboard.press('Escape');
-  assert.match(await solo.getByRole('button', { name: /Seizoen, tijd en weer/ }).textContent(), new RegExp(`^${NAMES[season]}, overdag, mist.*Jouw beeld: 2D`));
+  await page.getByRole('button', { name: /Alleen rijden/ }).click();
   await demo(page);
   await solo.getByRole('button', { name: 'Start', exact: true }).click();
   await until('the sky of the ride', () => page.evaluate(s => { const k = document.querySelector('canvas.world')?.sky; return k?.season === s && k.time === 'day' && k.weather === 'fog'; }, season));
@@ -156,19 +161,17 @@ try {
   });
   await c.ctx.route(/photos\.test/, route => route.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: photo }));
   await c.ctx.route(/api\.panoramax\.xyz/, route => route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"features": []}' }));
-  await c.page.getByRole('button', { name: /^Foto/ }).click();
-  await c.page.getByRole('radio', { name: 'Beeld', exact: true }).click();
-  const settings = c.page.getByRole('dialog', { name: 'Instellingen' });
-  assert.equal(await settings.getByRole('radio', { name: 'Straatbeeld' }).getAttribute('aria-checked'), 'true');
-  await settings.getByText(/Deze server heeft geen Mapillary-token/).waitFor();
-  await settings.getByText(/mapillary\.com\/dashboard\/developers/).waitFor();
-  const token = settings.getByRole('textbox', { name: 'Je Mapillary-token' });
+  const own = await settings(c.page, 'Beeld');
+  assert.equal(await own.getByRole('radio', { name: 'Straatbeeld' }).getAttribute('aria-checked'), 'true');
+  await own.getByText(/Deze server heeft geen Mapillary-token/).waitFor();
+  await own.getByText(/mapillary\.com\/dashboard\/developers/).waitFor();
+  const token = own.getByRole('textbox', { name: 'Je Mapillary-token' });
   await token.fill('geen token');
-  await settings.getByRole('button', { name: 'Bewaar' }).click();
+  await own.getByRole('button', { name: 'Bewaar' }).click();
   assert.equal(await c.page.evaluate(() => localStorage.getItem('waaier.mapillary')), null, 'not one');
   await token.fill('MLY|1234567890|0123456789abcdef0123456789abcdef');
-  await settings.getByRole('button', { name: 'Bewaar' }).click();
-  await settings.getByText(/Je eigen Mapillary-token staat erin/).waitFor();
+  await own.getByRole('button', { name: 'Bewaar' }).click();
+  await own.getByText(/Je eigen Mapillary-token staat erin/).waitFor();
   await c.page.keyboard.press('Escape');
   // What goes where, in the help, says so too.
   await c.page.getByRole('button', { name: 'Hulp en uitleg' }).click();
@@ -291,21 +294,20 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   await g.page.waitForSelector('.lobby');
   const hs = await other(h.page);
   await h.page.getByRole('button', { name: /Seizoen, tijd en weer/ }).click();
-  const hsky = h.page.getByRole('dialog', { name: 'Weer en beeld' });
+  const hsky = h.page.getByRole('dialog', { name: 'Seizoen, tijd en weer' });
   await hsky.getByText('Iedereen in de groep rijdt erin.', { exact: false }).waitFor();
   await hsky.getByRole('radio', { name: NAMES[hs] }).click();
   await hsky.getByRole('radio', { name: 'Ochtend' }).click();
   await hsky.getByRole('radio', { name: 'Regen' }).click();
   await h.page.keyboard.press('Escape');
   const want = new RegExp(`^${NAMES[hs]}, ochtend, regen`);
-  await until('the guest sees it', async () => want.test(await g.page.getByRole('button', { name: /Seizoen, tijd en weer, van de host/ }).textContent()));
-  await g.page.getByRole('button', { name: /Seizoen, tijd en weer, van de host/ }).click();
-  const gsky = g.page.getByRole('dialog', { name: 'Weer en beeld' });
-  await gsky.getByText(new RegExp(`^De host kiest het weer: ${NAMES[hs]}, ochtend, regen\\.`)).waitFor();
-  assert.equal(await gsky.getByRole('radio', { name: 'Regen' }).count(), 0, 'not the guest’s to choose');
-  await gsky.getByRole('radio', { name: '3D' }).click();
+  const row = g.page.locator('.pick', { hasText: 'Seizoen, tijd en weer, van de host' });
+  await until('the guest sees it', async () => want.test(await row.textContent()));
+  assert.equal(await g.page.getByRole('button', { name: /Seizoen, tijd en weer/ }).count(), 0, 'not the guest’s to choose');
+  // But the picture is, in the guest's own settings.
+  await (await settings(g.page, 'Beeld')).getByRole('radio', { name: '3D' }).click();
   await g.page.keyboard.press('Escape');
-  assert.equal(await g.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.view'))), '3d', 'but the picture is');
+  assert.equal(await g.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.view'))), '3d');
   await demo(h.page);
   await demo(g.page);
   await h.page.getByRole('button', { name: /Start de rit/ }).click();
