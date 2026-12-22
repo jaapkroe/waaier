@@ -190,10 +190,12 @@ test('a workout as a FIT workout file, for a Garmin', () => {
 
 test('a crafted file is read at once: no line or element is looked for again to the end', async () => {
   const { parseGpx } = await import('../web/js/engine/route.js');
+  // Of work, not on the clock, which also counts the wait for a processor on a busy machine.
   const quick = (what, f) => {
-    const t0 = performance.now();
+    const t0 = process.cpuUsage();
     f();
-    assert.ok(performance.now() - t0 < 100, `${what}: ${Math.round(performance.now() - t0)} ms`);
+    const t = process.cpuUsage(t0), ms = (t.user + t.system) / 1000;
+    assert.ok(ms < 100, `${what}: ${Math.round(ms)} ms`);
   };
   // 100 000 empty lines in the header: each line start once over them all, before.
   const erg = '[COURSE HEADER]' + '\n'.repeat(100000) + '[END COURSE HEADER]\n[COURSE DATA]\n0 100\n10 200\n[END COURSE DATA]';
