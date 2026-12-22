@@ -156,7 +156,7 @@ const FOUR = {
   cow: { body: [[-0.98, 1.24, 0.08, 0.1], [-0.9, 1.17, 0.24, 0.25], [-0.64, 1.09, 0.32, 0.35], [-0.2, 1.0, 0.39, 0.43], [0.25, 1.0, 0.37, 0.42],
     [0.58, 1.06, 0.28, 0.38], [0.8, 1.1, 0.17, 0.28]],
     neck: [[0.52, 1.12, 0.17, 0.27], [0.86, 1.22, 0.12, 0.2], [1.14, 1.32, 0.105, 0.15]], head: [[1.1, 1.38, 0.1, 0.1], [1.22, 1.36, 0.125, 0.135],
-      [1.42, 1.26, 0.1, 0.11], [1.58, 1.17, 0.075, 0.08], [1.68, 1.12, 0.08, 0.07]],
+      [1.42, 1.26, 0.1, 0.11], [1.57, 1.185, 0.088, 0.088], [1.67, 1.13, 0.092, 0.08], [1.72, 1.1, 0.06, 0.05]],
     front: [0.19, 0.56], hind: [0.21, -0.68], thick: 1, bend: 0.1, ears: [0.17, 0.065, 0],
       horns: [[0.09, 1.16, 1.46, 0.022], [0.17, 1.17, 1.52, 0.018], [0.2, 1.21, 1.6, 0.006]], udder: 0.17, tail: [0.78, 0.022, 0.05] },
   highland: { like: 'cow', shaggy: 1, thick: 1.35, ears: [0.16, 0.07, -0.3], horns: [[0.09, 1.16, 1.44, 0.034], [0.32, 1.18, 1.46, 0.03], [0.5, 1.24, 1.58, 0.02],
@@ -191,7 +191,7 @@ const FOUR = {
 
 function four(name, level) {
   const own = FOUR[name], f = own.like ? { ...FOUR[own.like], ...own } : own, S = new Shape(), k = f.scale || 1;
-  const n = [12, 7, 5][level], limb = [6, 4, 3][level], fine = level === 0, at = r => r.map(v => v * k);
+  const n = [12, 7, 6][level], limb = [6, 4, 3][level], fine = level === 0, at = r => r.map(v => v * k);
   const row = ([y, z, w, h]) => at([0, y, z, w, h]);
   const some = rows => (level < 2 ? rows : rows.filter((_, i) => i % 2 === (rows.length > 5 ? 1 : 0) || i === rows.length - 1));
   const [cy, cz, cw, ch] = f.body.at(-1);
@@ -218,7 +218,7 @@ function four(name, level) {
     const [a, b, c] = f.neck, crest = ([y, z, , h], w) => [0, (y - h * 0.62) * k, (z + h * 0.62) * k, w * k, 0.09 * k];
     S.tube([crest(a, 0.02), crest(b, 0.045), crest(c, 0.04), [0, (f.head[0][0] + 0.02) * k, (f.head[0][1] + 0.05) * k, 0.035 * k, 0.05 * k],
       [0, (f.head[1][0] + 0.05) * k, (f.head[1][1] + 0.08) * k, 0.02 * k, 0.015 * k]],
-      level ? 4 : 6, 'b', J);
+      [6, 4, 3][level], 'b', J);
   }
   if (f.shaggy && level < 2) S.tube([[0, 1.17, 1.5, 0.1, 0.05], [0, 1.31, 1.44, 0.1, 0.05], [0, 1.43, 1.28, 0.07, 0.02]], 6, 'a', J);
   // The legs: down to a hoof; the hind ones over the hock.
@@ -254,7 +254,7 @@ function kangaroo(level) {
     if (level < 2) S.tube([[e * 0.03, 0.09, 1.35, 0.018, 0.012], [e * 0.07, 0.08, 1.45, 0.03, 0.012], [e * 0.08, 0.08, 1.53, 0.004, 0.004]], 5, 'a', J);
     S.tube([[e * 0.13, -0.14, 0.6, 0.09, 0.15], [e * 0.16, 0.04, 0.42, 0.06, 0.1], [e * 0.16, -0.14, 0.2, 0.035, 0.045], [e * 0.16, -0.2, 0.05, 0.035, 0.035],
       [e * 0.16, 0.02, 0.03, 0.035, 0.025], [e * 0.16, 0.18, 0.015, 0.02, 0.012]], few, 'a');
-    if (level < 2) S.tube([[e * 0.11, 0.08, 0.94, 0.035], [e * 0.13, 0.2, 0.8, 0.024], [e * 0.1, 0.28, 0.82, 0.02], [e * 0.1, 0.33, 0.79, 0.012]], 5, 'a');
+    if (level < 2) S.tube([[e * 0.08, 0.04, 0.97, 0.05], [e * 0.12, 0.2, 0.8, 0.026], [e * 0.1, 0.28, 0.82, 0.02], [e * 0.1, 0.33, 0.79, 0.012]], 5, 'a');
   }
   return { shape: S, head: [0.06, 0.95, 0.7, 0], walks: 0 };
 }
@@ -357,15 +357,16 @@ function flying(name, level) {
 // arms hang; the shader raises them (JOINTS).
 export const SHOULDER = [0.185, 0, 1.4], ELBOW = [0.215, -0.01, 1.13];
 function person(level) {
-  const S = new Shape(), far = level > 1, n = [8, 6, 4][level], limb = [6, 4, 3][level], [N, m] = [[9, 6], [6, 4], [4, 2]][level],
+  const S = new Shape(), far = level > 1, n = [8, 6, 4][level], limb = [6, 4, 3][level], [N, m] = [[9, 6], [6, 4]][level] || [],
     few = rows => (far ? [rows[0], rows.at(-1)] : rows);
   const torso = [[0, 0, 0.82, 0.15, 0.112], [0, 0, 0.95, 0.168, 0.118], [0, 0.005, 1.08, 0.15, 0.1], [0, 0.005, 1.25, 0.18, 0.115], [0, -0.005, 1.37, 0.192, 0.1],
     [0, -0.01, 1.435, 0.16, 0.08], [0, -0.005, 1.475, 0.085, 0.062], [0, 0, 1.495, 0.052, 0.052]];
-  S.tube([torso, [0, 1, 3, 5, 6].map(i => torso[i]), [0, 3, 5].map(i => torso[i])][level], n, i => (i < 1 && !far ? 'b' : 'a'), undefined, { pow: 2.3, ends: [false, true] });
+  S.tube([torso, [0, 1, 3, 5, 6].map(i => torso[i]), [0, 3, 5, 7].map(i => torso[i])][level], n, i => (i < 1 && !far ? 'b' : 'a'), undefined,
+    { pow: 2.3, ends: [false, !far] });
   if (!far) S.tube([[0, 0, 1.44, 0.055], [0, 0.012, 1.56, 0.05]], limb, 'c', undefined, { ends: [false, false] });
-  S.egg([0, 0.02, 1.635], [0.078, 0.098, 0.122], N, m, 'c');
-  // The hair: over the skull and down behind; long: to the shoulders. A cap with its peak over it.
-  S.egg([0, 0.002, 1.665], [0.087, 0.102, 0.108], N, m, 'd');
+  // The head, and the hair over the skull and down behind; far off one lump, its top and its back hair. A cap with its peak over it; long: to the shoulders.
+  if (far) S.egg([0, 0.01, 1.625], [0.105, 0.115, 0.155], n, 3, (i, k) => (i > 1 || (i && k === 2) ? 'd' : 'c'));
+  else for (const [at, r, paint] of [[[0, 0.02, 1.635], [0.078, 0.098, 0.122], 'c'], [[0, 0.002, 1.665], [0.087, 0.102, 0.108], 'd']]) S.egg(at, r, N, m, paint);
   if (!far) {
     S.tube([[0, -0.05, 1.7, 0.08, 0.05], [0, -0.075, 1.6, 0.088, 0.04], [0, -0.085, 1.46, 0.08, 0.03], [0, -0.09, 1.38, 0.04, 0.012]], limb, 'd', ['long', 0, 0, 0]);
     S.tube([[0, 0, 1.685, 0.095, 0.112], [0, 0, 1.74, 0.088, 0.103], [0, 0, 1.785, 0.04, 0.05]], N, 'pale', ['hat', 0, 0, 0], { ends: [false, true] });
@@ -438,7 +439,7 @@ const CARS = {
       axles: [1.36, -1.32], wheel: 0.37, sill: true },
   van: { low: [[2.64, 0.6, 0.72, 0.32], [2.58, 0.84, 0.86, 0.26], [2.36, 1.04, 0.96, 0.24], [1.95, 1.16, 0.99, 0.24], [1.6, 1.2, 1, 0.24], [0.6, 1.2, 1, 0.24],
     [-1.2, 1.2, 1, 0.24], [-2.4, 1.2, 1, 0.26], [-2.62, 1.2, 0.97, 0.32], [-2.65, 0.6, 0.94, 0.36]],
-    cabin: [[2.02, 1.17, 0.88], [1.2, 2.12, 0.8], [0.85, 2.31, 0.83], [0.4, 2.35, 0.85], [-2.35, 2.33, 0.85], [-2.63, 1.2, 0.93]], belt: 1.19, pillars: [2], panel: 2,
+    cabin: [[2.02, 1.17, 0.88], [1.2, 2.12, 0.8], [0.85, 2.31, 0.83], [0.4, 2.35, 0.85], [-2.35, 2.33, 0.85], [-2.612, 1.2, 0.93]], belt: 1.19, pillars: [2], panel: 2,
       axles: [1.68, -1.62], wheel: 0.35 },
 };
 function car(name, level) {
@@ -487,7 +488,7 @@ function car(name, level) {
     // The lamps, half sunk in its corners.
     S.egg([e * w1 * 0.8, y1 - 0.05, h1], [0.15, 0.12, 0.07], near ? 8 : 5, near ? 5 : 3, 'lamp');
     if (name === 'van') S.box([e * 0.9 - 0.05, -2.67, 0.95], [e * 0.9 + 0.05, -2.5, 1.35], 'tail');
-    else S.egg([e * w2 * 0.9, y2 + 0.02, t2 + 0.02], [0.13, 0.06, 0.1], near ? 8 : 5, near ? 5 : 3, 'tail');
+    else S.box([e * w2 * 0.81 - w2 * 0.17, y2 - 0.036, t2 - 0.19], [e * w2 * 0.81 + w2 * 0.17, y2 + 0.1, t2 - 0.01], 'tail');
     const [my, mz] = [f.cabin[0][0] - 0.28, f.belt + 0.1];
     S.egg([e * (wx * 0.95 + 0.06), my, mz], [0.12, 0.05, name === 'van' ? 0.14 : 0.065], near ? 8 : 5, near ? 5 : 3, near ? 'a' : 'trim');
     if (near && f.sill) S.box([e * (wx + 0.012) - 0.012, f.axles[1] + 0.42, 0.27], [e * (wx + 0.012) + 0.012, f.axles[0] - 0.42, 0.42], 'trim');
@@ -543,7 +544,7 @@ function camper(level) {
   // The bed over the cab.
   hull(S, [2.35, 1.2], 2.14, [2.02, 2.8], level < 2 ? 3 : 2, 'a', { r: 0.14, nose: 0.35 });
   const cab = [[3.1, 0.66, 0.72, 0.34], [3.03, 0.9, 0.88, 0.28], [2.8, 1.06, 0.96, 0.26], [2.42, 1.18, 0.98, 0.26], [1.4, 1.22, 0.98, 0.26]];
-  S.skin(cab.map(([y, t, w, z]) => whole([[0, y, z], [-w * 0.95, y, z], [-w, y, z + 0.3], [-w * 0.98, y, t - 0.08], [-w * 0.88, y, t], [0, y, t + 0.02]])),
+  S.skin(cab.map(([y, t, w, z]) => whole([[0, y, z], [-w * 0.95, y, z], [-w, y, z + Math.min(0.3, (t - z) / 2)], [-w * 0.98, y, t - 0.08], [-w * 0.88, y, t], [0, y, t + 0.02]])),
     (i, k) => (k === 0 || k === 9 ? 'trim' : 'a'));
   S.skin([[2.5, 1.17], [1.86, 2.06], [1.35, 2.08]].map(([y, z]) => whole([[0, y, 1.1], [-0.9, y, 1.16], [-(z > 1.5 ? 0.8 : 0.88), y, z], [0, y, z + 0.01]])),
     (i, k) => (k === 0 || k === 5 ? 'trim' : (k === 1 || k === 4) || !i ? 'glass' : 'a'));
@@ -563,7 +564,8 @@ function camper(level) {
 }
 function tractor(level) {
   const S = new Shape(), n = [18, 11, 7][level], few = [8, 6, 4][level];
-  S.tube([[0, 2, 0.95, 0.24, 0.22], [0, 1.9, 1.05, 0.32, 0.32], [0, 1.2, 1.12, 0.36, 0.36], [0, 0.4, 1.16, 0.38, 0.38]], few + 4, 'a', undefined, { pow: 5 });
+  S.tube([[0, 0.4, 1.16, 0.38, 0.38], [0, 1.2, 1.13, 0.36, 0.36], [0, 1.9, 1.09, 0.32, 0.31], [0, 1.99, 1.08, 0.25, 0.24]], few + 4,
+    i => (i > 1 && level < 2 ? 'black' : 'a'), undefined, { pow: 5 });
   S.box([-0.26, 0.2, 0.5], [0.26, 1.95, 0.9], 'trim');
   S.box([-0.4, -1.3, 0.55], [0.4, 0.4, 1.05], 'trim');
   // The cab: glass between four posts, its roof over them.
@@ -578,7 +580,7 @@ function tractor(level) {
     const m = level < 2 ? 6 : 3, arc = k => Array.from({ length: m + 1 }, (_, i) => { const a = 0.35 + (i / m) * 2.3;
       return [k, -0.72 + Math.cos(a) * 0.95, 0.85 + Math.sin(a) * 0.95]; }), [p, q] = [arc(e * 0.6), arc(e * 1.12)];
     for (let i = 0; i < m; i++) S.sheet(p[i], q[i], q[i + 1], p[i + 1], 'a');
-    if (level < 2) S.egg([e * 0.2, 1.98, 1.08], [0.08, 0.05, 0.08], 6, 4, 'lamp');
+    if (level < 2) S.egg([e * 0.15, 1.98, 1.14], [0.07, 0.05, 0.06], 6, 4, 'lamp');
   }
   if (level < 2) S.tube([[0.26, 0.9, 1.4, 0.035], [0.26, 0.9, 2.15, 0.035]], 6, 'black');
   return { shape: S, head: [0, 0, 0, 0], walks: 0 };
