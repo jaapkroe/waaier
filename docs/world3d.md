@@ -610,8 +610,8 @@ into its mean colour, which the far ground has too. In the rain a road shows
 the sky, blurred, the more the flatter one looks along it, as much as its
 material shines.
 
-Paving stones are of baked brick, in herringbone, where a region's are red
-(`paved` in `engine/scenery.js`), else setts.
+Paving stones are clinkers of baked brick, in herringbone, where a region has
+those (`paving` in `engine/looks.js`), else setts.
 
 A house's walls and roofs have pictures of what they are made of too
 (`FRONTS`), their rows level along each face, the picture's top up: down a

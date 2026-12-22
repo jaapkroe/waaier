@@ -215,7 +215,7 @@ vec4 paint(vec2 u) {
   vec2 p = (f - mid) * S / 20.0 + (r.xy - 0.5) * 0.002, h = (flat_ ? vec2(0.1, 0.05) : vec2(0.05, 0.1)) - 0.0022, e = abs(p) - h + 0.005;
   float d = 0.005 - length(max(e, 0.0)) - min(max(e.x, e.y), 0.0);
   float n = fbm(u, 5, 5), rough = grit(u, 60, 7), on = smoothstep(-0.001, 0.003, d);
-  vec3 c = P * (0.8 + 0.38 * r.z) * mix(vec3(1.0), q.x < 0.28 ? vec3(0.86, 0.95, 1.12) : q.x > 0.7 ? vec3(1.14, 0.96, 0.82) : vec3(1.0), 0.85);
+  vec3 c = P * (0.84 + 0.32 * r.z) * mix(vec3(1.0), q.x < 0.28 ? vec3(0.88, 0.95, 1.08) : q.x > 0.7 ? vec3(1.14, 0.97, 0.86) : vec3(1.0), 0.5);
   c *= (0.86 + 0.14 * smoothstep(0.0, 0.014, d)) * (1.0 + 0.12 * rough + 0.1 * n);
   vec3 joint = mix(vec3(0.42, 0.36, 0.28), vec3(0.27, 0.30, 0.15), smoothstep(0.1, 0.45, fbm(u, 5, 21))) * (1.0 + 0.3 * rough);
   return vec4(mix(joint, c, on), clamp(0.12 + on * (0.45 + 0.3 * smoothstep(0.0, 0.012, d) * (0.6 + 0.4 * q.y)) + 0.06 * rough, 0.0, 1.0));
