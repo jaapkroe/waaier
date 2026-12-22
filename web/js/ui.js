@@ -36,7 +36,8 @@ const PATHS = {
   target: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', download: 'M12 4v11M8 11l4 4 4-4M5 20h14',
   ask: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.6 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.4M12 17v.1',
   chat: 'M4 5h16v11H10l-5 4v-4H4z', thumb: 'M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2l-2 6a2 2 0 0 1-2 2H7',
-  peak: 'M2 20L9 8l4 6 3-4 6 10z', lotus: 'M12 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.5 15.5L9 10h6l3.5 5.5M12 10v5M3 18.5c4-3.2 14-3.2 18 0-4 2.2-14 2.2-18 0z',
+  peak: 'M2 20L9 8l4 6 3-4 6 10z', bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', lap: 'M19 12a7 7 0 1 1-2-5M19 3v5h-5', stones: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h4v6H4zM10 13h10v6H10z',
+  lotus: 'M12 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.5 15.5L9 10h6l3.5 5.5M12 10v5M3 18.5c4-3.2 14-3.2 18 0-4 2.2-14 2.2-18 0z',
 };
 export function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -168,20 +169,3 @@ export const fmt = {
   // The time of day on a 24-hour clock, in every language: 07:05, 19:45.
   clock: t => [t.getHours(), t.getMinutes()].map(n => String(n).padStart(2, '0')).join(':'),
 };
-
-// Beeps for the last seconds of a step, and one for its start.
-let audio;
-export function beep(high = false) {
-  if (store.get('sound') === false) return;
-  audio ||= new (window.AudioContext || window.webkitAudioContext)();
-  audio.resume();
-  const o = audio.createOscillator();
-  const g = audio.createGain();
-  const t = audio.currentTime;
-  o.frequency.value = high ? 880 : 560;
-  g.gain.setValueAtTime(0.12, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + (high ? 0.45 : 0.16));
-  o.connect(g).connect(audio.destination);
-  o.start(t);
-  o.stop(t + 0.5);
-}

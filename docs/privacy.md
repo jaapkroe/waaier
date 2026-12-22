@@ -108,6 +108,9 @@ verstuurt, niet wat. De server geeft de beschrijvingen van het gesprek door;
 vergelijk je de veiligheidscode in de groep, dan weet je dat niemand
 meekijkt, ook wij niet.
 
+**De geluiden** van je rit maakt je browser zelf. De stem, als je die
+aanzet, is er een van je eigen toestel: wat hij zegt gaat nergens heen.
+
 **De kaart** onder je rit, bij de uitslag, onder een route die je
 bekijkt, en in de hoek tijdens het rijden als je die kiest, is [CyclOSM, de fietskaart van OpenStreetMap]. Je browser haalt
 hem bij onze server; die vraagt [tile-cyclosm.openstreetmap.fr] om de
@@ -270,6 +273,9 @@ direct connection does not work, the call goes encrypted through our TURN
 server [turn.example.org]: it sees your IP address and how much you send, not
 what. The server passes on the call's descriptions; compare the safety code
 in the group, and you know that nobody listens in, not even us.
+
+**The sounds** of your ride are made by your browser itself. The voice, if
+you turn it on, is one of your own device: what it says goes nowhere.
 
 **The map** under your ride, with its results, under a route you look
 at, and in the corner while you ride if you choose it, is [CyclOSM, OpenStreetMap's bike map]. Your browser gets it from our

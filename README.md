@@ -121,6 +121,12 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   of what the ground, the roads, the houses, the signs and the riders are
   made of, can be turned off in the settings, and how sharp it is drawn is
   chosen there too: by your screen, coarser for a weak device, or finer.
+- **Sound and flags**: a countdown to the start and to every step, on the
+  second; a flag with your time and your record at each climb, sprint and lap;
+  a fanfare and confetti at the finish. Around you the wind, calmer in a
+  wheel, the tyres on the road, rain and birds. How loud, you set for each; in
+  a call the surroundings give way to who speaks. A voice that says the next
+  step, if you turn it on.
 - **Workouts**: eleven to start with, each with a sentence on what it does;
   change one, build your own from blocks and intervals, or open a Zwift
   `.zwo`, an `.erg` or an `.mrc` (ramps, free riding and the texts at their
@@ -321,7 +327,7 @@ that by themselves.
 
 ## More
 
-[How fast you go](docs/physics.md), [the server](docs/server.md), [the apps](docs/apps.md), [the 3D world](docs/world3d.md), [the routes](routes/README.md), [privacy](docs/privacy.md).
+[How fast you go](docs/physics.md), [the server](docs/server.md), [the apps](docs/apps.md), [the 3D world](docs/world3d.md), [sound](docs/sound.md), [the routes](routes/README.md), [privacy](docs/privacy.md).
 
 The call comes from [jannie](https://github.com/jaapkroe/jannie). Routes:
 © OpenStreetMap contributors (ODbL), by Valhalla, or over the roads of

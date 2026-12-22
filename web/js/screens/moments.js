@@ -1,0 +1,239 @@
+// What the ride says of itself: a flag over the picture at each line, with
+// its times and what they are against, before each step of a workout and
+// after each interval, and at the end; the cues with them, the voice, and
+// the sound of the surroundings. docs/sound.md.
+import { call } from '../call.js';
+import { against } from '../engine/history.js';
+import { COLOUR, marks } from '../engine/lines.js';
+import { spot } from '../engine/route.js';
+import { ranking, standings } from '../engine/race.js';
+import { ambience, birds, heard, loudest } from '../engine/sounds.js';
+import { at, length, loose, zone } from '../engine/workout.js';
+import { cue, duck, ride, say, surround } from '../sound.js';
+import { store } from '../store.js';
+import { T, ZONES, fill, fmt, h, icon } from '../ui.js';
+import { confetti } from '../view/confetti.js';
+
+export const nth = n => T(`${n}e`, n + (Math.floor(n / 10) % 10 === 1 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'));
+export const secsOf = x => (x < 60 ? `${Math.round(x)} s` : fmt.time(x));
+export const stretch = x => (x.kind === 'sprint' ? T('Sprint', 'Sprint') : T(`Klim ${x.id.slice(1)}`, `Climb ${x.id.slice(1)}`));
+const gapOf = x => (x < 9.95 ? `${fmt.num(x, 1)} s` : secsOf(x));
+const far = m => (m < 950 ? `${Math.round(m / 10) * 10} m` : `${fmt.km(m, 1)} km`);
+// As a voice reads it: 1:30 is a minute and a half, not one to thirty.
+const spoken = s => {
+  const [m, r] = [Math.floor(s / 60), Math.round(s % 60)];
+  return [m && (m === 1 ? T('1 minuut', '1 minute') : T(`${m} minuten`, `${m} minutes`)), r && T(`${r} seconden`, `${r} seconds`)].filter(Boolean).join(T(' en ', ' and '));
+};
+
+const SHORT = 30;  // s: before or after a shorter step its flag is up for less long
+const LEAD = 3;    // s before a step its flag comes
+const WEIGHT = { line: 1, step: 2, end: 3 }; // a flag that is up gives way only to one as weighty
+
+// The flag itself: a sign with a mark in the colour of the line or the zone,
+// at its foot the line as it is painted: a band where something begins,
+// chequers where it ends (view/world.js paints the same).
+function sign() {
+  const el = h('div', { class: 'flag', role: 'status' });
+  let left = 0;     // ms it is still up
+  let weight = 0;
+  let last = 0;
+  // Under what lies over the top of the picture there, and the note; on the
+  // coach's screen, which has no picture, at its foot.
+  const put = () => {
+    const ride = el.parentNode, box = ride.getBoundingClientRect(), view = ride.querySelector('.view').getBoundingClientRect();
+    const mid = view.width ? view.left + view.width / 2 : box.left + box.width / 2, half = el.offsetWidth / 2;
+    const heads = [...ride.querySelectorAll('.faces, .race, .meter, .tools > *'), ...document.querySelectorAll('#note.show')].map(e => e.getBoundingClientRect())
+      .filter(r => r.height && r.right > mid - half && r.left < mid + half);
+    const top = view.width ? Math.max(view.top, ...heads.map(r => r.bottom)) + 8 : ride.querySelector('.plan').getBoundingClientRect().top - el.offsetHeight - 8;
+    Object.assign(el.style, { top: `${Math.round(top - box.top)}px`, left: `${Math.round(mid - box.left)}px` });
+  };
+  return {
+    el,
+    get on() { return left > 0; },
+    // ic: an icon; more: up to three lines under the title; end: chequers;
+    // ink: of the icon on the colour; w: how weighty.
+    show({ ic, title, more = [], colour, ink = 'var(--paper)', end = false, ms = 4000, w = WEIGHT.line }) {
+      if (left > 0 && w < weight) return;
+      [left, weight, last] = [ms, w, performance.now()];
+      el.className = 'flag show' + (end ? ' end' : '');
+      el.style.setProperty('--c', colour);
+      el.style.setProperty('--on', ink);
+      fill(el, h('i', { 'aria-hidden': 'true' }, icon(ic)), h('div', {}, h('strong', {}, title), more.filter(Boolean).slice(0, 3).map(x => h('small', {}, x))));
+      put();
+    },
+    // Some four times a second. The coach's word goes before it: it waits.
+    keep() {
+      const now = performance.now(), waits = !!document.querySelector('.shout.show');
+      el.classList.toggle('waits', waits);
+      if (left > 0 && !waits) { left -= now - last; if (left > 0) put(); else el.classList.remove('show'); }
+      last = now;
+    },
+  };
+}
+
+// s: the session; land: the route's country; sky: skyOf(); scene: where the
+// confetti falls; aimOf(step): its target in my watts, watts(w): so many watts
+// as the screen writes them; near(): what stands by the road (heard).
+export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) {
+  const flag = sign();
+  s.marks = marks(s.route, land);
+  ride(true);
+  const calls = birds(sky, 0);
+  const segs = s.segs.length ? s.segs : s.marks.filter(m => m.kind !== 'cobbles');
+  const book = id => (store.get('records') || {})[`${s.road}:${id}`]?.secs;
+
+  // ---------- the lines ----------
+
+  // A time against my record: {secs, was, pr}, as race.js's record gives it.
+  const mine = n => (n.pr ? T(`Record! ${gapOf(n.was - n.secs)} sneller`, `Record! ${gapOf(n.was - n.secs)} faster`)
+    : !n.was ? '' : n.secs - n.was < 0.05 ? T('Precies je record', 'Exactly your record')
+      : T(`${gapOf(n.secs - n.was)} boven je record van ${fmt.time(n.was)}`, `${gapOf(n.secs - n.was)} over your record of ${fmt.time(n.was)}`));
+  const than = (secs, was, what) => (Math.abs(secs - was) < 0.05 ? T(`Even snel als ${what}`, `As fast as ${what}`)
+    : secs < was ? T(`${gapOf(was - secs)} sneller dan ${what}`, `${gapOf(was - secs)} faster than ${what}`)
+      : T(`${gapOf(secs - was)} langzamer dan ${what}`, `${gapOf(secs - was)} slower than ${what}`));
+  // ... and against the quickest of the others over it so far.
+  const theirs = n => { const x = ranking(s.racers.filter(o => !o.me), n.id)[0]; return x && than(n.secs, x.secs, x.name); };
+
+  // What each line gives: a flag (sign.show), its cue, what the voice says,
+  // and `line`, it in short, for under a weightier one of the same moment.
+  function finish(n) {
+    const all = s.racers, order = standings(all), i = order.findIndex(o => o.me), first = order[0], time = fmt.time(n.secs);
+    const behind = i > 0 && first.fin && T(`${gapOf(n.secs - first.fin)} achter ${first.name}`, `${gapOf(n.secs - first.fin)} behind ${first.name}`);
+    return { ic: 'flag', end: true, colour: COLOUR.line, w: WEIGHT.end, ms: 9000, cue: 'fin', party: true,
+      title: all.length > 1 ? T(`Finish! ${nth(i + 1)} van ${all.length}`, `Finish! ${nth(i + 1)} of ${all.length}`) : `Finish! ${time}`,
+      more: [[all.length > 1 && time, behind].filter(Boolean).join(' · '), mine(n)],
+      say: `Finish! ${spoken(n.secs)}.${n.pr ? T(' Een record!', ' A record!') : ''}` };
+  }
+  // The line of the start again. n: the lap's time, where it was timed; round:
+  // how many are ridden. A road that is no loop is ridden back from its end.
+  function lap(n, round) {
+    const { loop, total } = s.route, left = round && s.finish > s.ride.d ? Math.ceil((s.finish - s.ride.d) / total - 0.001) : 0;
+    const back = !!round && !loop && round.n % 2 === 1, last = loop && left === 1;
+    const name = !loop ? T('De hele route', 'The whole route') : T('Ronde', 'Lap') + (round ? ` ${round.n}` : '');
+    const whole = n ? `${name}: ${fmt.time(n.secs)}` : '';
+    const before = s.records.filter(r => r.id === 'lap').slice(0, -1);
+    const versus = !n ? '' : n.pr || !loop || !before.length ? mine(n) : than(n.secs, before.at(-1).secs, T(`ronde ${before.length}`, `lap ${before.length}`));
+    const on = back ? (left ? T('Nu terug naar de finish', 'Now back to the finish') : T('Je rijdt hem nu terug, tot je stopt', 'You now ride it back, until you stop'))
+      : left > 1 ? T(`Nog ${left} te gaan`, `${left} to go`) : !round || s.finish ? ''
+        : !loop ? T('Je rijdt hem weer heen', 'You ride it out again') : round.n === 1 ? T('De route gaat rond tot je stopt', 'The route goes round until you stop') : '';
+    const title = last ? T('Laatste ronde!', 'Last lap!') : back ? T('Eind van de route', 'End of the route') : round && !loop ? T('Terug bij de start', 'Back at the start') : '';
+    return { ic: loop ? 'lap' : 'flag', end: true, colour: COLOUR.line, ms: 5000, cue: last ? 'bell' : n?.pr ? 'pr' : 'lap', say: last ? title : '',
+      title: title || whole || T(`${name} klaar`, `${name} done`), more: [title && whole, versus, on], line: whole && [whole, n.pr && mine(n)].filter(Boolean).join(' · ') };
+  }
+  // A climb, a sprint or cobbles begin.
+  function begins(m) {
+    const len = far(m.to - m.from), best = !s.workout && book(m.id), rec = best ? `Record ${fmt.time(best)}` : '';
+    if (m.kind === 'cobbles') return { ic: 'stones', colour: COLOUR.cobbles, ink: COLOUR.line, ms: 3000, cue: 'same', title: T('Kasseien!', 'Cobbles!'), more: [len] };
+    if (m.kind === 'sprint') return { ic: 'bolt', colour: COLOUR.sprint, ms: 3000, cue: 'sprint', title: `Sprint! ${len}`, more: [rec], line: 'Sprint!' };
+    const how = `${len} · ${fmt.num(m.grade * 100, 1)}%`;
+    return { ic: 'peak', colour: COLOUR.kom, ms: 4000, cue: 'climb', title: stretch(m), more: [how, rec], line: `${stretch(m)}: ${how}`, say: `${stretch(m)}: ${how}` };
+  }
+  // A climb or a sprint is done; n: my time over it, where it was timed.
+  function ends(m, n) {
+    const kom = m.kind === 'kom', time = n && fmt.time(n.secs), name = stretch(m);
+    if (!n && !kom) return null; // cobbles, or a sprint that was not timed
+    return { ic: kom ? 'peak' : 'bolt', end: true, colour: COLOUR[m.kind], ms: 5000, cue: n?.pr ? 'pr' : kom ? 'top' : 'same',
+      title: !kom ? `Sprint: ${time}` : T('Boven!', 'Top!') + (time ? ` ${time}` : ''), more: [kom && name, n && mine(n), n && theirs(n)],
+      line: time ? `${name}: ${time}${n.pr ? T(', een record!', ', a record!') : ''}` : '' };
+  }
+
+  // All that happened since the last look, the weightiest first: one flag
+  // with the rest under it in short, and one sound.
+  function lines(news) {
+    const timed = id => news.find(n => n.id === id && n.secs);
+    const round = news.find(n => n.id === 'round'), done = s.finish > 0 && s.finish <= s.ride.d;
+    const list = [timed('fin') && finish(timed('fin')), (timed('lap') || (round && !done)) && lap(timed('lap'), done ? null : round),
+      ...segs.filter(x => timed(x.id)).map(x => ends(x, timed(x.id))),
+      ...news.filter(n => n.mark && !(n.mark.end && timed(n.id))).map(({ mark: m }) => (m.end ? ends(m) : begins(m)))].filter(Boolean);
+    if (!list.length) return;
+    const [top, ...rest] = list;
+    flag.show({ ...top, more: [...top.more.filter(Boolean), ...rest.map(x => x.line)] });
+    loudest(list.map(x => x.cue)).forEach(c => cue(c));
+    say(top.say);
+    if (top.party) party();
+  }
+  const party = () => { if (!scene.closest('.zen, .boarded')) confetti(scene); };
+
+  // ---------- a workout ----------
+
+  let step;       // the one under way, as last seen
+  let told = -1;  // the one whose flag was shown
+  const what = x => (loose(x) ? (x.max ? T('Alles wat je hebt!', 'All you have!') : T('Vrij rijden', 'Ride free')) : aimOf(x));
+  function announce(i, ms) {
+    const x = s.workout.steps[i], was = s.workout.steps[i - 1];
+    told = i;
+    const n = s.reps.findIndex(([a, b]) => i >= a && i < b);
+    const up = !was || [x.p].flat()[0] > [was.p].flat().at(-1), z = zone(Math.max(...[x.p].flat()));
+    flag.show({ ic: up ? 'up' : 'down', title: `${what(x)} · ${fmt.time(x.s)}`, colour: ZONES[z], ink: z < 6 ? 'var(--ink)' : undefined, ms, w: WEIGHT.step,
+      more: [[n >= 0 && T(`Interval ${n + 1} van ${s.reps.length}`, `Interval ${n + 1} of ${s.reps.length}`), x.rpm && `${x.rpm} rpm`].filter(Boolean).join(' · ')] });
+  }
+  const tell = x => {
+    if (x.s < SHORT) return;
+    say(loose(x) ? `${what(x)} ${spoken(x.s)}` : `${spoken(x.s)} ${T('op', 'at')} ${aimOf(x).replace(/ W$/, ' watt')}`);
+  };
+  // The interval that ended at step i, held against its target; false when
+  // it was no interval, or hardly ridden.
+  function verdict(i) {
+    const n = s.reps.findIndex(([, b]) => b === i), rep = s.reps[n];
+    const planned = rep ? s.workout.steps.slice(...rep).reduce((a, x) => a + x.s, 0) : 0;
+    const x = rep && against(s.rec.samples, [rep])[0];
+    if (!x || x.secs < planned / 2) return false;
+    const next = s.workout.steps[i], off = Math.abs(x.watts - x.aim);
+    flag.show({ ic: x.state === 'good' || !x.aim ? 'check' : x.watts > x.aim ? 'up' : 'down', title: `${n + 1}/${s.reps.length} · ${watts(x.watts)}`,
+      colour: `var(--${x.state || 'good'})`, ms: planned < SHORT ? 2000 : 4000, w: WEIGHT.step,
+      more: [!x.aim ? '' : x.state === 'good' ? T(`Op doel (${watts(x.aim)})`, `On target (${watts(x.aim)})`)
+        : x.watts > x.aim ? T(`${watts(off)} boven je doel van ${watts(x.aim)}`, `${watts(off)} over your target of ${watts(x.aim)}`)
+          : T(`${watts(off)} onder je doel van ${watts(x.aim)}`, `${watts(off)} under your target of ${watts(x.aim)}`),
+      T(`Nu ${fmt.time(next.s)} ${loose(next) ? '' : 'op '}${aimOf(next)}`, `Now ${fmt.time(next.s)} ${loose(next) ? '' : 'at '}${aimOf(next)}`)] });
+    return true;
+  }
+  function over() {
+    const secs = s.rec.samples.length, { on, aimed } = s.hit, reps = against(s.rec.samples, s.reps).filter(x => x.aim);
+    const good = reps.filter(x => x.state === 'good').length, share = aimed > 0 && fmt.pct(on / aimed);
+    flag.show({ ic: 'check', end: true, title: T('Klaar! Goed gedaan', 'Done! Well ridden'), colour: 'var(--go)', ms: 10000, w: WEIGHT.end,
+      more: [[secs < 60 ? secsOf(secs) : `${Math.round(secs / 60)} min`, share && T(`${share} op doel`, `${share} on target`)].filter(Boolean).join(' · '),
+        reps.length > 1 && T(`${good} van de ${reps.length} intervallen op doel`, `${good} of ${reps.length} intervals on target`)] });
+    say(T('Klaar! Goed gedaan.', 'Done! Well ridden.'));
+    if (secs > length(s.workout) / 2) party();
+  }
+  function steps(a) {
+    const { steps: all } = s.workout, next = all[a.i + 1];
+    if (step !== undefined && a.i !== step) {
+      if (a.done) over();
+      else {
+        const ended = a.i === step + 1 && !s.watching && verdict(a.i);
+        if (!ended && told !== a.i) announce(a.i, 2500);
+        tell(all[a.i]);
+      }
+      told = a.i;
+    }
+    step = a.i;
+    const lead = Math.min(a.step.s, next?.s) < SHORT ? 1 : LEAD;
+    if (next && !a.done && s.clock.run && told !== a.i + 1 && a.left <= lead) announce(a.i + 1, (a.left + (lead > 1 ? 2 : 1)) * 1000);
+  }
+
+  // ---------- each look ----------
+
+  // Whether something is to be said or counted now, to be asked each frame:
+  // then the screen does not wait for its next quarter of a second.
+  let beat = '';
+  const due = () => {
+    const a = s.workout && s.room && s.wait === 0 && at(s.workout, s.elapsed);
+    const now = `${s.room ? Math.ceil(s.wait) : ''} ${a ? a.i : ''} ${a && a.left <= LEAD ? Math.ceil(a.left) : ''}`;
+    const is = s.news.length > 0 || now !== beat;
+    beat = now;
+    return is;
+  };
+  // a: where the workout is; pedalling: whether the legs turn.
+  function tick(a, pedalling) {
+    lines(s.news.splice(0));
+    if (a && s.wait === 0) steps(a);
+    flag.keep();
+    const r = s.ride, d = r.d || 0;
+    duck(call.in, call.level);
+    surround(s.watching || s.wait > 0 || r.d == null ? null : {
+      ...ambience({ v: r.speed, cf: r.cf, surface: s.surface, coasting: !pedalling, rain: sky.weather === 'rain' ? 1 : 0 }),
+      birds: spot(s.route, d).ele > 1200 ? birds(sky, spot(s.route, d).ele) : calls, near: heard(near(), s.route, d, s.finish) });
+  }
+  return { el: flag.el, tick, due, get on() { return flag.on; }, close: () => ride(false) };
+}

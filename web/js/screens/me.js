@@ -13,6 +13,7 @@ import { withWay } from './coach.js';
 import { appSheet, helpSheet, testflight } from './help.js';
 import { soloPlan } from './lobby.js';
 import { viewField } from './picture.js';
+import { soundFields } from './sounds.js';
 
 // How a rider who does not know their FTP rides now: in plain words, and
 // what that means.
@@ -65,8 +66,6 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         'At 100% you feel the real slope, at 50% 8% feels like 4%. Your speed always follows the real road.'))),
       number('steep', T('Helling', 'Slope'), 0, 100, '%', { step: 10, px: 14, get: () => Math.round(me.steep * 100),
       set: v => changeMe({ steep: Math.round(v) / 100 }) }));
-    const beeps = toggle(T('Piepjes', 'Beeps'), T('Voor de laatste seconden van een stap', 'For the last seconds of a step'),
-      store.get('sound') !== false, v => { store.set('sound', v); draw(); });
     // Virtual gears, off unless chosen: off, the gear is neutral at once.
     const gears = toggle(T('Virtuele versnellingen', 'Virtual gears'),
       T('Voor een trainer met één tandwiel (zoals een Zwift Cog), of om op het scherm te schakelen. De versnellingen van je fiets werken altijd.',
@@ -147,7 +146,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
     if (riding) return [
       kit && [h('h3', {}, T('Trainer en sensoren', 'Trainer and sensors')), fill(kit, devices())],
       ftp, weight, maxhr,
-      h('h3', {}, T('De trainer', 'The trainer')), follows, steep, gears, beeps,
+      h('h3', {}, T('De trainer', 'The trainer')), follows, steep, gears, soundFields(draw),
       h('h3', {}, T('Beeld', 'View')), bigs, view(false),
     ];
     const named = h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name);
@@ -204,7 +203,7 @@ export function profileSheet(app, { first = false, then, riding = false, world =
         ['view', T('Beeld', 'View')]], tab, v => { tab = v; draw(); }),
       tab === 'rider' && rider,
       tab === 'body' && [weight, ftp, level, map, h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr],
-      tab === 'ride' && [follows, steep, gears, beeps],
+      tab === 'ride' && [follows, steep, gears, soundFields(draw)],
       tab === 'view' && [bigs, view(true)],
     ];
   });

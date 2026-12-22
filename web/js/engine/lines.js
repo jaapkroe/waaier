@@ -8,7 +8,16 @@ import { place, setts } from './route.js';
 const COBBLES = 150; // m: a shorter stretch of them, as a paved hairpin, gets no lines
 const WHITE = '#f2f2ee';
 // What each is painted in, on white: a start as a band, an end in chequers.
-const COLOUR = { line: '#1d1d1f', kom: '#d62f2f', sprint: '#1f9d45', cobbles: '#f5c518' };
+export const COLOUR = { line: '#1d1d1f', kom: '#d62f2f', sprint: '#1f9d45', cobbles: '#f5c518' };
+
+// The stretches that have a line at both ends: the timed ones (segments) and
+// each stretch of cobbles, in m along the route: [{id, kind, from, to, ...}].
+// What is painted here is what the ride says and sounds (sounds.js, crossed).
+export function marks(route, land) {
+  if (!route?.lat) return [];
+  const cobbles = setts(land) ? (route.surface || []).filter(([a, b, k]) => k === 'paving_stones' && b - a >= COBBLES) : [];
+  return [...segments(route), ...cobbles.map(([from, to], i) => ({ id: 'c' + (i + 1), kind: 'cobbles', from, to }))];
+}
 
 // Where they lie, m along the route (as route.js's place), and which:
 // [{at, kind, end}]. The finish is where the ride ends (finish, m as
@@ -20,9 +29,7 @@ export function lines(route, finish = 0, land) {
   if (!route?.lat) return [{ at: 0, kind: 'line', end: false }, ...(finish > 0 ? [{ at: finish, kind: 'line', end: true }] : [])];
   const { loop, total } = route;
   const all = [{ at: finish > 0 ? place(route, finish).x : total, kind: 'line', end: true }, { at: 0, kind: 'line', end: false }];
-  const both = (kind, from, to) => all.push({ at: from, kind, end: false }, { at: to, kind, end: true });
-  for (const s of segments(route)) both(s.kind, s.from, s.to);
-  if (setts(land)) for (const [a, b, k] of route.surface || []) if (k === 'paving_stones' && b - a >= COBBLES) both('cobbles', a, b);
+  for (const { kind, from, to } of marks(route, land)) all.push({ at: from, kind, end: false }, { at: to, kind, end: true });
   const out = [];
   for (const l of all) {
     const at = loop && total - l.at < 0.01 ? 0 : l.at; // a loop's end is its start

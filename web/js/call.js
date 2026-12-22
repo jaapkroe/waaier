@@ -114,6 +114,16 @@ export const call = {
   get far() { return far; },
   // How many connections are up.
   get up() { return [...peers.values()].filter(p => p.up).length; },
+  // How loud the loudest of the others is now, 0 to 1; undefined where the
+  // browser does not say. The sounds of the ride give way to them (sound.js).
+  get level() {
+    let top;
+    for (const p of peers.values()) for (const r of p.pc?.getReceivers() || []) {
+      const x = r.track?.kind === 'audio' ? r.getSynchronizationSources?.()[0]?.audioLevel : undefined;
+      if (x !== undefined) top = Math.max(top || 0, x);
+    }
+    return top;
+  },
   // The safety code with each rider the call is up with: [{rider, code}].
   async codes() {
     const up = [...peers.values()].filter(p => p.up && p.pc);

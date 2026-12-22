@@ -14,6 +14,7 @@ import { list, summary } from './screens/rides.js';
 import { Session, keep, profile } from './session.js';
 import { Recorder } from './engine/recorder.js';
 import { me, saveMe, store } from './store.js';
+import { cue } from './sound.js';
 import { claim } from './strava.js';
 import { T, btn, h, lang, note, placeNote, relive, sheet } from './ui.js';
 import { APP, HOME, api, outdated } from './where.js';
@@ -149,6 +150,7 @@ net.on('joined', () => {
     note(T('Je plek was intussen vrijgegeven. Je rijdt verder als nieuwe rijder.', 'Your place was freed meanwhile. You ride on as a new rider.'), { ms: 8000 });
   }
   rejoined = true;
+  if (s && !s.solo) cue('back');
   if (app.screen !== 'ride' && app.screen !== 'summary') go('lobby');
 });
 // My name, away: perhaps me, on a screen that is gone. Asked before I am in.
@@ -216,7 +218,10 @@ net.on('no', m => note({
   dropped: T('De groep waarmee jullie meereden, heeft jullie losgelaten: jullie rijden weer op jezelf.', 'The group you rode along with let you go: you ride on your own again.'),
   talk: T('Even rustig: je stuurt veel berichten achter elkaar. Over een paar tellen kan het weer.', 'Easy: you send many messages in a row. In a few seconds you can again.'),
 }[m.code] || m.code, { ms: 6000, kind: 'bad' }));
-net.on('lost', () => note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.'), { ms: 6000, kind: 'bad' }));
+net.on('lost', () => {
+  if (app.session) cue('lost');
+  note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.'), { ms: 6000, kind: 'bad' });
+});
 net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
   document.querySelectorAll('dialog').forEach(d => d.close()); // waiting for a yes, too
   note({

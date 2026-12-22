@@ -9,10 +9,12 @@ import { Splits, Trail, finishLine, record, result, roadKey, segments } from './
 import { Ride } from './engine/ride.js';
 import { place, spot, surfaceAt } from './engine/route.js';
 import { next, ridden } from './engine/schedule.js';
+import { Countdown, coming, crossed, stepCue } from './engine/sounds.js';
 import * as W from './engine/workout.js';
 import { forgetSpots, got, net, others } from './net.js';
+import { cue } from './sound.js';
 import { me, rides, store } from './store.js';
-import { JERSEYS, T, beep, note } from './ui.js';
+import { JERSEYS, T, note } from './ui.js';
 import { api } from './where.js';
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -91,7 +93,9 @@ export class Session {
     this.times = {};   // mine in this ride: at the finish, the best over each stretch
     this.records = []; // each time of mine, and what it was in the book: {id, secs, was, pr, end: a lap to the end of a road}
     this.booked = {};  // each key of the book this ride wrote, as it was before: back, if the ride is deleted (0: none)
-    this.news = [];    // ... for the screen to say
+    this.news = [];    // ... for the screen to say, with the lines passed and the rounds begun (moments.js)
+    this.marks = [];   // the stretches that have lines across the road, from the screen, which paints them
+    this.countdown = new Countdown(cue);
     this.trails = new Map(); // id: where each one was when, for the gaps
     // A GPX of another's, the host's, not on this device: where it starts
     // may be their home. It is ridden, but kept without its places and its
@@ -310,6 +314,10 @@ export class Session {
     this.last = t;
     if (!this.room) return;
     this.seenRoom = this.room;
+    // The countdown to the start and to each step, on the audio clock.
+    const [w, c, at] = [this.workout, this.clock, this.elapsed];
+    this.countdown.look(t / 1000, coming({ wait: this.wait, race: this.finish > 0, workout: w, t: at, run: c.run, reps: this.reps }),
+      w && this.wait === 0 ? W.at(w, at).i : undefined, i => stepCue(w, i, this.reps));
     if (this.wait > 0) return;
     this.others = this.#seen(dt);
     if (this.watching) return;
@@ -336,6 +344,9 @@ export class Session {
       this.trails.get(o.id).add(o.d, t1);
     }
     if (!this.watching) for (const e of this.splits?.step(d0, this.ride.d, t0, t1) || []) this.#timed(e);
+    for (const m of crossed(this.route, this.marks, d0, this.ride.d)) this.news.push({ id: m.id, mark: m });
+    const rounds = d => (this.route?.lat ? Math.floor(d / this.route.total) : 0);
+    if (rounds(this.ride.d) > rounds(d0)) this.news.push({ id: 'round', n: rounds(this.ride.d) });
     this.company?.bots.forEach((b, i) => { for (const e of this.botSplits[i]?.step(bots[i], b.ride.d, t0, t1) || []) this.#botTimed(b.id, e); });
     this.secs += (t - (this.lastSec || t)) / 1000;
     this.lastSec = t;
@@ -398,9 +409,7 @@ export class Session {
     }
 
     if (goal.at) {
-      const left = Math.ceil(goal.at.left);
-      if (this.clock.run && !goal.at.done && left <= 3 && left > 0) beep();
-      if (this.step !== undefined && goal.at.i !== this.step) { this.rec.lap(); beep(true); }
+      if (this.step !== undefined && goal.at.i !== this.step) this.rec.lap();
       this.step = goal.at.i;
       // What my average on the screen is of: this step, or the whole
       // interval of over and under; {first: its first step, at: its first sample}.
@@ -429,6 +438,7 @@ export class Session {
   // numbers to the group and no step on in the plan.
   async end(drop = false) {
     clearInterval(this.timer);
+    this.countdown.stop();
     sensors.drive({ grade: 0, kg: me.kg, cf: 1 });
     if (drop) {
       const book = store.get('records') || {};

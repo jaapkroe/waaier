@@ -18,9 +18,10 @@ import { LEVELS, valid } from './workout.js';
 // street view (view 'street', me.street) and each ride sent by itself (auto);
 // nor a Mapillary token of one's own. world3d is the picture as it was kept
 // before view (false: 2D): a backup of then still brings it, and picture()
-// in screens/picture.js reads it where no view is chosen.
+// in screens/picture.js reads it where no view is chosen; sound likewise is
+// the beeps on or off, as sound.js still reads it.
 export const KEPT = ['me', 'lang', 'sound', 'big', 'view', 'world3d', 'detail3d', 'textures3d', 'resources', 'scale3d', 'watts', 'fields', 'zoom', 'call',
-  'solo', 'plan', 'schedule', 'workouts', 'routes', 'records', 'clubs', 'gears', 'wide', 'zen', 'corner'];
+  'solo', 'plan', 'schedule', 'workouts', 'routes', 'records', 'clubs', 'gears', 'wide', 'zen', 'corner', 'volume', 'ambience', 'voice'];
 // Marks of where a ride went, so it does not go twice from another device.
 const SENT = ['strava', 'endurain', 'intervals'];
 const MOST = 20000; // rides in one file, more than anyone rides in years
@@ -60,6 +61,7 @@ const is = ok => x => (ok(x) ? x : undefined);
 const some = (ok, most) => x => { const y = Array.isArray(x) ? x.filter(ok).slice(0, most) : []; return y.length ? y : undefined; };
 const record = ([k, r]) => k.length <= 200 && obj(r) && within(r.secs, 0, 1e6) && (r.at === undefined || num(r.at));
 const SHAPES = {
+  volume: is(x => within(x, 0, 100)), ambience: is(x => within(x, 0, 100)), voice: is(flag),
   lang: is(one('nl', 'en')), sound: is(flag), big: is(flag), view: is(one('2d', '3d')), resources: is(flag), watts: is(flag), detail3d: is(one(0, 1, 2)),
   textures3d: is(flag), gears: is(flag), wide: is(flag), zen: is(flag), corner: is(flag), world3d: is(flag),
   scale3d: is(x => within(x, 0.25, 4)), zoom: is(one('close', 'near', 'all')), call: is(x => obj(x) && flag(x.mic) && flag(x.cam)), plan: is(plan),

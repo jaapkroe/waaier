@@ -7,7 +7,8 @@ import { Mean, csv, leadChange, leaderOf } from '../engine/group.js';
 import { finishLine, segments } from '../engine/race.js';
 import { judge, loose, powerMargin } from '../engine/workout.js';
 import { got, net } from '../net.js';
-import { JERSEYS, T, ZONES, beep, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
+import { cue, say } from '../sound.js';
+import { JERSEYS, T, ZONES, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
 import { raceBoard, stretchBoard } from './rides.js';
 import { ask } from '../words.js';
 
@@ -38,6 +39,7 @@ export const ownText = x => (Math.abs(x - 1) < 0.005 ? '±0%' : (x > 1 ? '+' : '
 // A countdown counts down from the same moment on every screen.
 let shoutEl = null;
 let shoutTimer = 0;
+let counting = []; // the sounds of a countdown, on the audio clock
 // In an open sheet it goes in the sheet, as the note does; again when that closes.
 const place = () => {
   const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
@@ -46,17 +48,19 @@ const place = () => {
 export function shout(m) {
   shoutEl ||= h('div', { class: 'shout', role: 'status', 'aria-live': 'assertive' });
   place();
-  clearInterval(shoutTimer);
+  quiet();
   const who = m.to ? T(`${m.name}, alleen aan jou`, `${m.name}, to you alone`) : m.name;
   const hide = () => { clearInterval(shoutTimer); shoutEl.classList.remove('show'); };
   shoutEl.classList.add('show');
   if (m.k !== 'count') {
     fill(shoutEl, h('small', {}, who), h('strong', {}, words(m)));
+    if (m.from !== net.you) { cue('word'); say(words(m)); }
     const end = Date.now() + 8000;
     shoutTimer = setInterval(() => { place(); if (Date.now() > end) hide(); }, 250);
     return;
   }
   const end = m.at + m.n * 1000;
+  counting = [3, 2, 1, 0].map(n => [n, (end - net.now()) / 1000 - n]).filter(x => x[1] > -0.3).map(([n, after]) => cue(n ? 'tick' : 'go', Math.max(0, after))).filter(Boolean);
   let was = null;
   const tick = () => {
     const left = Math.ceil((end - net.now()) / 1000);
@@ -64,15 +68,20 @@ export function shout(m) {
     if (left === was) return;
     was = left;
     fill(shoutEl, h('small', {}, who), h('strong', { class: 'count-down' }, left > 0 ? String(left) : T('Nu!', 'Go!')));
-    if (left >= 0 && left <= 3) beep(left === 0);
     if (left < -2) hide();
   };
   tick();
   shoutTimer = setInterval(tick, 100);
 }
 
+// One countdown over another: the sounds of the first go.
+function quiet() {
+  clearInterval(shoutTimer);
+  for (const c of counting) c.stop();
+  counting = [];
+}
 // The ride over, its words go too.
-export const hush = () => { clearInterval(shoutTimer); shoutEl?.classList.remove('show'); };
+export const hush = () => { quiet(); shoutEl?.classList.remove('show'); };
 
 // The riders' own words: a note, and the last few in the messages sheet;
 // those of this group only, not of one left before.
@@ -88,7 +97,10 @@ export function heard(m) {
 const drawChats = () => fill(chatList, here().length ? chats.slice(-8).map(c => h('li', {}, h('b', {}, c.from === net.you ? T('Jij', 'You') : c.name), ' ', words(c)))
   : h('li', { class: 'hint' }, T('Nog niemand zei iets.', 'Nobody said anything yet.')));
 
-export const cheered = m => note(T(`${m.name} steekt een duim naar je op!`, `${m.name} gives you a thumbs-up!`), { ms: 5000 });
+export const cheered = m => {
+  cue('thumb');
+  note(T(`${m.name} steekt een duim naar je op!`, `${m.name} gives you a thumbs-up!`), { ms: 5000 });
+};
 export function cheer(x) {
   net.send({ t: 'cheer', id: x.id });
   note(T(`Duim omhoog voor ${x.name}.`, `Thumbs-up for ${x.name}.`));

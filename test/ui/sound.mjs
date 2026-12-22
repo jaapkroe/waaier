@@ -1,0 +1,130 @@
+// The sounds of a ride and the flags with them: the countdown to a step on
+// the second of the workout's clock, taken back at a pause, kept while the
+// browser holds its sound; no cue at volume 0; the next step, the interval
+// and the end on a flag, with confetti; and the settings.
+import assert from 'node:assert/strict';
+import { demo, launch, peek, rider, serve, sleep } from './lib.mjs';
+
+const stop = await serve();
+const b = await launch();
+const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(60)) { const x = await fn().catch(() => false); if (x) return x; } throw new Error('never: ' + what); };
+// What is started on the audio clock, by the cue's name: when it sounds, ms
+// (Date.now), and whether it was taken back before that; and how loud each
+// sound is at most. window.held: as before the first tap of a visit.
+const listen = ctx => ctx.addInitScript(() => {
+  window.played = [];
+  window.peaks = [];
+  const [start, end, cut] = [AudioBufferSourceNode.prototype.start, AudioScheduledSourceNode.prototype.stop, OfflineAudioContext.prototype.startRendering];
+  const state = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state').get;
+  Object.defineProperty(AudioContext.prototype, 'state', { get() { return window.held ? 'suspended' : state.call(this); } });
+  OfflineAudioContext.prototype.startRendering = async function () {
+    const made = await cut.call(this);
+    made.nth = window.peaks.push(made.getChannelData(0).reduce((a, x) => Math.max(a, Math.abs(x)), 0)) - 1;
+    return made;
+  };
+  AudioBufferSourceNode.prototype.start = function (at = 0, ...rest) {
+    const { currentTime, outputLatency } = this.context;
+    if (this.buffer?.nth !== undefined) window.played.push(this.is = { nth: this.buffer.nth, at: Date.now() + (Math.max(at, currentTime) - currentTime + (at > currentTime ? Math.min(0.4, outputLatency || 0) : 0)) * 1000 });
+    return start.call(this, at, ...rest);
+  };
+  AudioScheduledSourceNode.prototype.stop = function (at = 0) { if (this.is && Date.now() < this.is.at) this.is.off = true; return end.call(this, at); };
+});
+const all = [];
+try {
+  const step = (s, p, more) => ({ s, p, ...more });
+  const workout = { id: 'own-1', name: 'Kort', steps: [step(40, 0.5), step(40, 0.95), step(40, 0.5), step(40, 1.1, { rpm: 95 }), step(40, 0.5)] };
+  const set = { world3d: false, workouts: [workout], solo: { plan: { mode: 'workout', workout, route: 'posbank', even: false, bots: 0 }, road: null, v: 2 } };
+  const r = await rider(b, 'Jaap', { ftp: 250, kg: 72 }, { width: 1280, height: 720, set, before: listen });
+  all.push(r);
+  const { page } = r;
+  const tap = (name, o = {}) => page.getByRole('button', { name, exact: true, ...o }).first().click();
+  const names = await page.evaluate(async () => { const { CALLS, CUES } = await import('/js/engine/sounds.js'); return Object.keys({ ...CUES, ...CALLS }); });
+  const calls = new Set(await page.evaluate(async () => Object.keys((await import('/js/engine/sounds.js')).CALLS)));
+  // The cues since the last look that did sound, or will: [name, ms].
+  const cues = async () => (await page.evaluate(() => window.played.splice(0))).filter(x => !x.off).map(x => [names[x.nth], x.at]).filter(x => !calls.has(x[0]));
+  const on = () => peek(page, '(app) => (app.session?.wait > 0 ? 0 : app.session?.elapsed)');
+  const seek = x => page.evaluate(async t => { (await import('/js/main.js')).app.session.op('seek', t); }, x);
+  // When the workout's clock is, or was, at t s: ms.
+  const when = t => peek(page, `(app) => app.session.clock.at + (${t} - app.session.clock.pos) * 1000`);
+  const flag = () => page.locator('.flag.show').innerText();
+  const count = () => page.locator('.step strong').innerText();
+
+  // The settings: how loud, kept on the device, and heard at once.
+  await demo(page);
+  await page.getByRole('button', { name: /Jaap/ }).click();
+  await page.getByRole('radio', { name: 'Rijden', exact: true }).click();
+  await page.getByRole('heading', { name: 'Geluid' }).waitFor();
+  assert.match(await page.getByRole('group', { name: 'Signalen' }).innerText(), /60%/);
+  await tap('Signalen: meer');
+  await until('kept', () => page.evaluate(() => localStorage.getItem('waaier.volume') === '80'));
+  assert.deepEqual(await until('a sound to judge it by', async () => { const x = await cues(); return x.length && x.map(y => y[0]); }), ['up']);
+  assert.match(await page.getByRole('group', { name: 'Omgeving' }).innerText(), /40%/);
+  await page.keyboard.press('Escape');
+  await until('each sound made', async () => (await page.evaluate(() => window.peaks.length)) === names.length);
+  for (const [i, x] of (await page.evaluate(() => window.peaks)).entries()) assert.ok(x > 0.02 && x < 1, `${names[i]} peaks at ${x}`);
+
+  // The start, and the change to a harder step: each on its second.
+  await page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await tap('Start');
+  await until('riding', async () => (await on()) > 1);
+  const first = await cues();
+  assert.deepEqual(first.at(-1)[0], 'go');
+  assert.ok(first.slice(0, -1).every(x => x[0] === 'tick') && first.length > 1, `${first}`);
+  await seek(35.5);
+  await until('counted down large', async () => /^[123]$/.test(await count()));
+  await until('the next step on a flag', async () => (await flag()) === '238 W · 0:40\nInterval 1 van 2');
+  await until('the step', async () => (await on()) > 41);
+  const [heard, change] = [await cues(), await when(40)];
+  assert.deepEqual(heard.map(x => x[0]), ['tick', 'tick', 'tick', 'up']);
+  heard.forEach(([name, at], i) => assert.ok(Math.abs(at - (change - (3 - i) * 1000)) < 80, `${name} ${i}: ${Math.round(at - (change - (3 - i) * 1000))} ms off`));
+
+  // The interval against its target; what it was planned to sound at a pause
+  // is taken back, and planned anew when it goes on.
+  await sleep(20000 - Math.min(20000, ((await on()) - 40) * 1000));
+  await seek(76.5);
+  await until('counting', async () => /^[123]$/.test(await count()));
+  await tap('Pauze');
+  await sleep(300);
+  const before = await cues();
+  await sleep(3500);
+  assert.deepEqual((await cues()).map(x => x[0]), [], 'paused, nothing sounds');
+  assert.ok(!before.some(x => x[0] === 'rest'), 'the change taken back');
+  await tap('Verder');
+  await until('the interval held against its target', async () => /^1\/2 · \d+ W\n(Op doel|\d+ W (onder|boven) je doel).*\nNu 0:40 op 125 W$/.test(await flag()));
+  assert.equal((await cues()).at(-1)[0], 'rest');
+
+  // While the browser holds its sound nothing is kept to go off later.
+  await page.evaluate(() => { window.held = true; });
+  await seek(115.5);
+  await until('the next interval', async () => (await on()) > 121);
+  await page.evaluate(() => { window.held = false; });
+  await sleep(500);
+  assert.deepEqual(await cues(), []);
+
+  // The end: a fanfare, what it came to, and confetti; at volume 0 no cue.
+  const party = () => page.evaluate(() => !!document.querySelector('canvas.confetti'));
+  await page.evaluate(async () => { const { app } = await import('/js/main.js'); const s = app.session.rec.samples; while (s.length < 110) s.push([...s.at(-1)]); });
+  await seek(195.5);
+  await until('done', async () => /^Klaar! Goed gedaan\n\d min · \d+% op doel/.test(await flag()));
+  await until('confetti', party, 3000);
+  assert.equal((await cues()).at(-1)[0], 'done');
+  await until('it falls and is gone', async () => !(await party()), 12000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => localStorage.setItem('waaier.volume', '0'));
+  await seek(150);
+  await sleep(400);
+  await seek(196);
+  await until('done once more', async () => /^Klaar!/.test(await flag()) && (await on()) > 201);
+  assert.equal(await party(), false, 'none for who asked for less motion');
+  assert.deepEqual(await cues(), [], 'silent at 0');
+  console.log('ok  sounds: every one under its peak; the start and each step on the second, taken back at a pause, none held up, none at 0; '
+    + 'the next step, the interval and the end on a flag, with confetti but not for who wants less motion; how loud, in the settings');
+  assert.deepEqual(r.errors, []);
+} catch (e) {
+  console.error('FAILED', e.message, all.flatMap(r => r.errors));
+  for (const r of all) await r.page.screenshot({ path: `/tmp/sound-${r.name}.png` });
+  process.exitCode = 1;
+} finally {
+  await b.close();
+  stop();
+}

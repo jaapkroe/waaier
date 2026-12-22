@@ -13,10 +13,12 @@ import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep,
   from '../engine/workout.js';
 import { changeMe } from '../main.js';
 import { KINDS, profileSheet } from './me.js';
+import { moments, nth, secsOf, stretch } from './moments.js';
 import { net } from '../net.js';
 import { GEARS, myFtp, myMaxHr, myName, setOwn } from '../session.js';
+import { cue } from '../sound.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, ZONES, beep, btn, choice, fill, fmt, h, icon, inkOn, note, placeNote, relive, sheet, stepper } from '../ui.js';
+import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, icon, inkOn, note, placeNote, relive, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
 import { Loading, bakeBar } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
@@ -165,6 +167,9 @@ export function rideScreen(app) {
   world.setSky(sky);
   // The start, the finish, the climbs, the sprint and the cobbles, as lines across the road.
   const across = lines(s.route, s.finish, land);
+  // The flags at them and at a workout's steps, and the sounds of the ride.
+  const mo = moments(s, { land, sky, scene, aimOf: x => aimOf(x), watts: w => inUnit(w) + unit(), near: () => (world3d?.ready ? world3d.near : world.near) });
+  el.append(mo.el);
 
   // The 3D world where the route has one, in 3D and under street view; while
   // it is first built the view is dark, and where it cannot be, or while the
@@ -546,7 +551,7 @@ export function rideScreen(app) {
       !s.solo && s.watching && sensors.ready && btn(T('Fiets mee', 'Ride along'), () => watchMe(app, s.room, false), { cls: 'go' }),
       // Virtual gears, for a trainer with one cog: lighter or heavier than the road.
       sensors.ready && s.shifts && stepper(T('Versnelling', 'Gear'), String(s.gear + GEARS + 1),
-        x => { s.gear = Math.min(GEARS, Math.max(-GEARS, s.gear + x)); refresh(); }, { small: true, name: T('Versnelling', 'Gear') }),
+        x => { s.gear = Math.min(GEARS, Math.max(-GEARS, s.gear + x)); cue('gear'); refresh(); }, { small: true, name: T('Versnelling', 'Gear') }),
       // A little harder or easier than the coach's, as far as allowed.
       !s.solo && s.workout && !s.test && !leads && !s.watching && c.own > 0 && stepper(T('Mijn eigen niveau', 'My own level'), ownText(s.own),
         x => { setOwn(Math.min(1 + c.own, Math.max(1 - c.own, Math.round((s.own + x * 0.01) * 100) / 100))); setTimeout(refresh, 150); },
@@ -598,7 +603,6 @@ export function rideScreen(app) {
   let aimKey = '';
   const heights = []; // [second, height] over the last minute: the VAM
   let drawnSec = -1;  // the second the histories were drawn for
-  let lap = '';
   let planKey = ''; // the plan's lines as drawn
   let heardAt = null; // the workout's second up to which its words were said
   let stepNow;        // the step, to say once that it has no target; -1 before the start and after the end
@@ -632,12 +636,9 @@ export function rideScreen(app) {
 
   // ---------- the race ----------
 
-  const nth = n => T(`${n}e`, n + (Math.floor(n / 10) % 10 === 1 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'));
-  const secsOf = x => (x < 60 ? `${Math.round(x)} s` : fmt.time(x));
   const far = m => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : fmt.km(m, 1) + ' km');
   // How far apart: by 5 m up to 100 m, then by 10 m, from 950 m in km.
   const apart = m => (m < 950 ? `${Math.round(m / (m < 100 ? 5 : 10)) * (m < 100 ? 5 : 10)} m` : fmt.km(m, 1) + ' km');
-  const stretch = x => (x.kind === 'sprint' ? T('Sprint', 'Sprint') : T(`Klim ${x.id.slice(1)}`, `Climb ${x.id.slice(1)}`));
   let raceKey = '';
   let toldLead = false; // what leading is, said once a ride
 
@@ -684,36 +685,16 @@ export function rideScreen(app) {
     return s.ride.passing ? 'pass' : leads(mine.id, w) ? 'lead' : '';
   }
 
-  // What the ride says of itself: the finish, a record, a climb or sprint
-  // done; [text, ms] each, for say().
-  function news() {
-    const out = [];
-    for (const n of s.news.splice(0)) {
-      const was = n.pr ? T(`, ${secsOf(n.was - n.secs)} sneller dan je record.`, `, ${secsOf(n.was - n.secs)} faster than your record.`)
-        : n.was ? T(`. Je record: ${fmt.time(n.was)}.`, `. Your record: ${fmt.time(n.was)}.`) : '.';
-      if (n.id === 'fin') {
-        const all = s.racers;
-        const place = standings(all).findIndex(o => o.me) + 1;
-        const time = fmt.time(n.secs);
-        // The finish first: at the line a lap and the sprint end with it.
-        out.unshift([(all.length > 1 ? T(`Finish! Je bent ${nth(place)} van ${all.length}, in ${time}`, `Finish! You are ${nth(place)} of ${all.length}, in ${time}`)
-          : T(`Finish! In ${time}`, `Finish! In ${time}`)) + was, 9000]);
-        beep(true);
-      } else if (n.id === 'lap') {
-        const time = fmt.time(n.secs);
-        const what = s.route.loop ? T(`Een ronde in ${time}`, `A lap in ${time}`) : T(`De hele route in ${time}`, `The whole route in ${time}`);
-        if (n.pr) out.push([T('Record! ', 'Record! ') + what + was, 8000]);
-      } else {
-        const x = s.segs.find(o => o.id === n.id);
-        if (x) out.push([`${n.pr ? T('Record! ', 'Record! ') : ''}${stretch(x)}: ${fmt.time(n.secs)}${was}`, 8000]);
-      }
-    }
-    return out;
-  }
+  // Watts as the screen writes them: a tap on the power gives W or W/kg. A
+  // step's target: who watches has no watts of their own, so a coach without a
+  // bike sees the share of the FTP, which means the same to every rider.
+  const perKg = () => shows.power === 'wkg', unit = () => (perKg() ? ' W/kg' : ' W');
+  const inUnit = x => (perKg() ? fmt.num(x / s.ride.kg, 1) : String(Math.round(x)));
+  const aimOf = x => (x.max ? T('alles wat je hebt', 'all you have') : x.free ? T('vrij', 'free')
+    : s.watching ? [x.p].flat().map(p => fmt.pct(p)).join('–') : [x.p].flat().map(p => inUnit(s.wattsAt(p))).join('–') + unit());
 
-  // All the ride says at one moment in one note: at the line the finish, the
-  // lap, a record and the sprint come together, and a note of each would put
-  // out the one before at once.
+  // All the ride says at one moment in one note, or each would put out the
+  // one before at once.
   function say(list) {
     if (list.length) note(list.map(x => x[0]).join(' '), { ms: Math.max(...list.map(x => x[1])) });
   }
@@ -726,10 +707,11 @@ export function rideScreen(app) {
       if (state === seen[k]) continue;
       if (state === 'lost' && seen[k] === 'on') {
         dropped.add(k);
+        cue('lost');
         note(k === 'trainer' ? T('Trainer weg. Trap door, we verbinden opnieuw.', 'Trainer lost. Keep pedalling, reconnecting.')
           : T(`${name} weg. We verbinden opnieuw.`, `${name} lost. Reconnecting.`), { ms: 6000, kind: 'bad' });
       }
-      if (state === 'on' && dropped.delete(k)) note(T(`${name} is er weer.`, `${name} is back.`));
+      if (state === 'on' && dropped.delete(k)) { cue('back'); note(T(`${name} is er weer.`, `${name} is back.`)); }
       if (!state) dropped.delete(k);
       seen[k] = state;
     }
@@ -743,11 +725,9 @@ export function rideScreen(app) {
     const ms = performance.now();
     const dt = tick ? Math.min(1, (ms - tick) / 1000) : 0;
     tick = ms;
-    const perKg = shows.power === 'wkg';
-    const inUnit = x => (perKg ? fmt.num(x / r.kg, 1) : String(Math.round(x)));
     const text = inUnit(w);
     if (power.textContent !== text) power.textContent = text;
-    if (powerUnit.textContent !== (perKg ? 'W/kg' : 'W')) powerUnit.textContent = perKg ? 'W/kg' : 'W';
+    if (powerUnit.textContent !== unit().trim()) powerUnit.textContent = unit().trim();
 
     // Each target judged: green on it, yellow near, red far off, with an
     // arrow the way to go.
@@ -804,39 +784,38 @@ export function rideScreen(app) {
     el.style.setProperty('--zone', ZONES[zoneOf(t.watts || w, s.ride.ftp, s.map)]);
     if (s.workout) {
       const free = !a.done && loose(a.step) && (a.step.max ? T('Alles wat je hebt!', 'All you have!') : T('Vrij rijden', 'Ride free'));
-      const key = a.done ? 'done' : JSON.stringify([t.watts, jp?.state, jp?.way, perKg, free]);
+      const key = a.done ? 'done' : JSON.stringify([t.watts, jp?.state, jp?.way, unit(), free]);
       if (key !== aimKey) {
         aimKey = key;
         const say = jp ? (jp.state === 'good' ? T('op doel', 'on target') : jp.way > 0 ? T('harder', 'push') : T('rustiger', 'ease off')) : '';
         fill(aim, a.done ? T('Klaar. Rijd rustig uit.', 'Done. Spin easy.') : free ? h('span', { class: 'goal' }, h('b', {}, free))
           : h('span', { class: 'goal' + (jp ? ' t-' + jp.state : ''), title: say }, jp && way(jp),
-          h('span', {}, T('doel ', 'target '), h('b', {}, inUnit(t.watts) + (perKg ? ' W/kg' : ' W'))),
+          h('span', {}, T('doel ', 'target '), h('b', {}, inUnit(t.watts) + unit())),
           say && h('span', { class: 'sr' }, ', ' + say)));
       }
-      // This step: how long still, which interval, my average so far, the
-      // workout's name. Then: what comes, in my watts, and how long the
-      // whole still runs. Who watches has no
-      // watts of their own: a coach without a bike sees the share of the
-      // FTP, which means the same to every rider.
+      // This step: how long still, its last seconds counted down large, which
+      // interval, my average so far, the workout's name. Then: what comes, in
+      // my watts, and how long the whole still runs.
       const nx = nextStep(s.workout, s.elapsed);
-      const aimOf = x => (x.max ? T('alles wat je hebt', 'all you have') : x.free ? T('vrij', 'free')
-        : s.watching ? [x.p].flat().map(p => fmt.pct(p)).join('–') : [x.p].flat().map(p => inUnit(s.wattsAt(p))).join('–') + (perKg ? ' W/kg' : ' W'));
+      const soon = !a.done && s.clock.run && wait === 0 && a.left <= 3;
+      const clock = a.done ? fmt.time(s.elapsed) : soon ? String(Math.ceil(a.left)) : fmt.time(a.left);
+      planEl.classList.toggle('soon', soon);
       // Which interval: under way, or done and resting. My average: of the
       // step, or of the whole interval of over and under; shown once the
       // session has begun it (once a second), so never the one before's.
       const rep = !a.done && intervalOf(s.workout, a.i, s.reps);
       const mine = rep && s.part?.first === rep.first && s.rec.current(s.part.at);
-      const avg = mine?.secs >= 3 && inUnit(mine.watts) + (perKg ? ' W/kg' : ' W');
+      const avg = mine?.secs >= 3 && inUnit(mine.watts) + unit();
       const next = !s.clock.run ? T('Gepauzeerd', 'Paused') : nx ? (loose(nx.step) ? T(`daarna ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`,
         `then ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`) : T(`daarna ${fmt.time(nx.step.s)} op ${aimOf(nx.step)}`, `then ${fmt.time(nx.step.s)} at ${aimOf(nx.step)}`))
         : a.done ? '' : T('laatste stap', 'last step');
       // A ramp test past where it ends for the FTP: as long as you can.
       const still = a.done ? null : remaining(s.workout, s.elapsed);
       const togo = still !== null && fmt.time(still);
-      const lines = JSON.stringify([a.done ? fmt.time(s.elapsed) : fmt.time(a.left), rep?.n, rep?.on, avg, next, togo]);
+      const lines = JSON.stringify([clock, rep?.n, rep?.on, avg, next, togo]);
       if (lines !== planKey) {
         planKey = lines;
-        fill(now, h('strong', {}, a.done ? fmt.time(s.elapsed) : fmt.time(a.left)),
+        fill(now, h('strong', {}, clock),
           rep?.n > 0 && h('b', { class: 'rep' + (rep.on ? '' : ' off') }, h('span', { class: 'sr' }, T('interval ', 'interval ')),
             rep.on ? `${rep.n}/${rep.of}` : T(`${rep.n}/${rep.of} klaar`, `${rep.n}/${rep.of} done`)),
           avg && h('span', { class: 'avg' }, T('gem. ', 'avg '), h('b', {}, avg)), h('small', { class: 'mode' }, which()));
@@ -859,7 +838,7 @@ export function rideScreen(app) {
       }
       stepNow = a.done || wait > 0 ? -1 : a.i;
     } else {
-      const other = perKg ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
+      const other = perKg() ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;
       fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, which()));
     }
@@ -871,24 +850,7 @@ export function rideScreen(app) {
       showWhere(x);
     }
 
-    // The road: the profile, a new lap.
-    if (course) {
-      course.update({ d: s.watching ? look ?? 0 : r.d || 0 });
-      const o = course.outlook;
-      const here = `${o.lap} ${o.back}`;
-      // To a finish: how many laps to go, the last one said.
-      const left = s.finish > (r.d || 0) ? Math.ceil((s.finish - r.d) / s.route.total - 0.001) : 0;
-      // At the end of a road that is no loop, the last leg is the way back.
-      if (lap && here !== lap && r.speed > 0.5 && left) {
-        says.push([o.back ? T('Eind van de route: nu terug naar de finish.', 'End of the route: now back to the finish.') : left === 1 ? T('Laatste ronde!', 'Last lap!')
-          : T(`Ronde ${o.lap - 1} klaar. Nog ${left} te gaan.`, `Lap ${o.lap - 1} done. ${left} to go.`), 5000]);
-      } else if (lap && here !== lap && r.speed > 0.5 && !s.finish) {
-        says.push([o.back ? T('Eind van de route: je rijdt hem nu terug, tot je stopt.', 'End of the route: you now ride it back, until you stop.')
-          : s.route.loop ? T(`Ronde ${o.lap - 1} klaar. De route gaat rond tot je stopt.`, `Lap ${o.lap - 1} done. The route goes round until you stop.`)
-            : T('Terug bij de start: je rijdt hem weer heen.', 'Back at the start: you ride it out again.'), 5000]);
-      }
-      lap = here;
-    }
+    if (course) course.update({ d: s.watching ? look ?? 0 : r.d || 0 });
 
     // The one at the front, ringed yellow, as on the profile; who watches is not on the road.
     const road = [...(s.watching ? [] : [{ id: s.you, d: r.d ?? 0 }]), ...s.others];
@@ -920,11 +882,11 @@ export function rideScreen(app) {
     if (air) line = T(`${saved}% uit de wind`, `${saved}% less wind`);
     // On the way to the front, or at it: the wind is yours. What that means, once.
     const front = racing();
-    says.push(...news());
+    mo.tick(a, (v.cadence || 0) > 0 || w > 20);
     const lead = !line && front ? (front === 'lead' ? T('Jij trekt', 'You lead') : T('Je gaat naar voren', 'You go to the front')) : '';
     if (lead) line = lead;
     // How to hand over, once on the way, and not over another note.
-    const busy = says.length || document.getElementById('note').classList.contains('show');
+    const busy = says.length || mo.on || document.getElementById('note').classList.contains('show');
     if (front === 'lead' && !toldLead && wait === 0 && !busy) {
       toldLead = true;
       says.push([T('Jij trekt: er zit iemand in je wiel. Kop afgeven? Rij een poosje 10% rustiger, dan komt de volgende voorbij.',
@@ -1014,7 +976,7 @@ export function rideScreen(app) {
     const t0 = performance.now();
     const dt = last ? Math.min(0.2, (t - last) / 1000) : 0;
     last = t;
-    if (t - slow > 250) { slow = t; numbers(); refresh(); }
+    if (mo.due() || t - slow > 250) { slow = t; numbers(); refresh(); }
     // Positions move on 20 times a second; drawn more often, each is carried
     // on at its speed for the time since, so nothing stutters.
     const since = Math.max(0, Math.min(0.12, (performance.now() - s.last) / 1000));
@@ -1109,5 +1071,6 @@ export function rideScreen(app) {
   refresh();
   numbers();
   raf = requestAnimationFrame(loop);
-  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); street?.close(); world3d?.close(); was?.close(); removeEventListener('keydown', calm); } };
+  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); mo.close();
+    street?.close(); world3d?.close(); was?.close(); removeEventListener('keydown', calm); } };
 }
