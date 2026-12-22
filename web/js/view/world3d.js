@@ -19,9 +19,9 @@ import { LUMA, graded, lightOf, shade, skyPicture } from '../engine/sky.js';
 import { hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
-import { BONES_N, KIT, PAINTS, RIDER_CORNER, kitPicture, pose, riderModel } from './rider3d.js';
+import { BONES_N, KIT, PAINTS, RIDER_CORNER, pose, riderModel } from './rider3d.js';
 import { SHADED, Shadows } from './shadows.js';
-import { SURFACES, boardOf, surfacePicture } from './signs3d.js';
+import { PX, SURFACES, boardOf, surfaceOf } from './signs3d.js';
 import { CORNER, NEAR_AT, PLANT_AT, SHEET, TREE_IN, TREE_PART, model } from './trees3d.js';
 import { rain, tag } from './world.js';
 
@@ -165,7 +165,7 @@ ${GRADED}
 const float KIT_SIZE[${KIT.length}] = float[](${KIT.map(k => k.size.toFixed(3))});
 // How much lighter or darker the picture of what a rider's part is made of
 // is here than all over: laid on along each of the part's own three axes,
-// the more the more it faces that way.
+// each counting as much as the part faces along it.
 float worn() {
   vec3 w = pow(abs(normalize(vOnN)), vec3(4.0));
   w /= w.x + w.y + w.z;
@@ -174,7 +174,7 @@ float worn() {
   vec3 c = w.x * texture(uKit, vec3(p.yz, k)).rgb + w.y * texture(uKit, vec3(p.xz, k)).rgb + w.z * texture(uKit, vec3(p.xy, k)).rgb;
   return dot(c, vec3(${LUMA})) / max(dot(textureLod(uKit, vec3(0.5, 0.5, k), 12.0).rgb, vec3(${LUMA})), 0.02);
 }
-void main() { o = vec4(mix(graded(shaded(uKits > 0.5 ? vCol * worn() : vCol)), uHaze, vFog), 1.0); }`;
+void main() { o = vec4(mix(graded(shaded(uKits > 0.5 && vKit < ${KIT.length} ? vCol * worn() : vCol)), uHaze, vFog), 1.0); }`;
 
 // The sky's picture the way d looks, at mip level lod, lifted (after
 // GRADED); uSpan: how high it reaches (docs/world3d.md, "The sky").
@@ -375,7 +375,7 @@ void main() {
 }`;
 
 // A dim patch on the road under a rider, under any sky; and a sign, a
-// picture on a board that stands as it is turned (uSide), with its grey back.
+// picture on a board that stands as it is turned (uSide), with its back of one colour.
 const BOARD_VS = `#version 300 es
 layout(location = 0) in vec2 aXY; // -0.5..0.5 across, 0..1 up
 uniform mat4 uM;
@@ -404,12 +404,13 @@ uniform vec3 uHaze;
 uniform highp float uFog;
 uniform vec3 uTint;
 uniform vec2 uLit; // the light on its face, and on its back
+uniform vec3 uBack; // the colour of its back
 out vec4 o;
 ${GRADED}
 void main() {
   vec4 c = texture(uPicture, vec2(vXY.x + 0.5, 1.0 - vXY.y));
   if (c.a < 0.02) discard;
-  vec3 seen = gl_FrontFacing ? c.rgb / c.a * uLit.x : vec3(0.6) * uLit.y;
+  vec3 seen = gl_FrontFacing ? c.rgb / c.a * uLit.x : uBack * uLit.y;
   o = vec4(mix(graded(seen * uTint), uHaze, 1.0 - exp(-vFar / uFog)), c.a);
 }`;
 
@@ -581,7 +582,6 @@ export class World3D {
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     this.parts.clear();
-    for (const i of Object.values(this.surfaces || {})) i.close();
     this.surfaces = null;
     this.c.remove();
     this.ready = false;
@@ -723,9 +723,7 @@ export class World3D {
     if (gl.getError() !== gl.NO_ERROR) { imgs.forEach(i => i.close()); gl.deleteTexture(map); gl.activeTexture(gl.TEXTURE0); return null; }
     imgs.forEach((img, i) => { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, n, n, 1, gl.RGBA, gl.UNSIGNED_BYTE, img); img.close(); });
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    const an = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    this.#sharp(gl.TEXTURE_2D_ARRAY);
     gl.activeTexture(gl.TEXTURE0);
     this.drawn = null;
     return map;
@@ -738,15 +736,15 @@ export class World3D {
 
   // What the riders are made of (rider3d.js's KIT), on unit 5.
   async #kit() {
-    this.kitMap = await this.#layers(KIT.map(kitPicture), 5);
+    this.kitMap = await this.#layers(KIT.map(materialPicture), 5);
   }
 
   // What the signs are made of (signs3d.js's SURFACES), for their pictures;
   // those already drawn are drawn again with them.
   async #surfaces() {
-    const got = await Promise.all(SURFACES.map(s => fetch(surfacePicture(s)).then(r => (r.ok ? r.blob() : null)).then(b => b && createImageBitmap(b))
+    const got = await Promise.all(SURFACES.map(s => fetch(materialPicture(s)).then(r => (r.ok ? r.blob() : null)).then(b => b && surfaceOf(b, s))
       .catch(() => null)));
-    if (this.gl.isContextLost()) return got.forEach(i => i?.close());
+    if (this.gl.isContextLost()) return;
     this.surfaces = Object.fromEntries(SURFACES.map((s, i) => [s.name, got[i]]).filter(([, i]) => i));
     for (const p of this.parts.values()) for (const g of p.signs) if (g.map) { this.gl.deleteTexture(g.map); g.map = null; }
     this.drawn = null;
@@ -866,17 +864,24 @@ export class World3D {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    this.#sharp(gl.TEXTURE_2D);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  }
+
+  // A texture with mipmaps, sharp also where it is seen at a slant.
+  #sharp(target) {
+    const { gl } = this, an = gl.getExtension('EXT_texture_filter_anisotropic');
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (an) gl.texParameterf(target, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   }
 
   // A sign's picture on the GPU, made when it first comes in sight.
   #picture(g) {
-    const { gl } = this, K = 160; // pixels to a metre
+    const { gl } = this;
     const { w, h, draw } = (g.board = boardOf(g, this.land, this.surfaces)), c = document.createElement('canvas'), ctx = c.getContext('2d');
-    c.width = w * K;
-    c.height = h * K;
-    ctx.setTransform(K, 0, 0, K, c.width / 2, c.height);
+    c.width = w * PX;
+    c.height = h * PX;
+    ctx.setTransform(PX, 0, 0, PX, c.width / 2, c.height);
     draw(ctx);
     g.map = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, g.map);
@@ -1091,6 +1096,7 @@ export class World3D {
       if (!g.map) this.#picture(g); else gl.bindTexture(gl.TEXTURE_2D, g.map);
       const ahead = [Math.sin(g.dir), Math.cos(g.dir)];
       gl.uniform2f(this.sign.u.uLit, light(-ahead[0], -ahead[1], 0), light(ahead[0], ahead[1], 0));
+      gl.uniform3f(this.sign.u.uBack, ...hex(g.board.back).map(v => v / 255));
       board(this.sign, [g.x, g.y, g.z * EX], [ahead[1] * g.board.w, -ahead[0] * g.board.w, 0], [0, 0, g.board.h]);
     }
     // The twigs of the bare crowns, over all of it (TREE_FS).

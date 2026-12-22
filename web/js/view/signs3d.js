@@ -1,22 +1,40 @@
 // The signs along the road in the 3D world (world3d.js), each drawn on a
 // board: the bends and the kilometres of a climb, and the names of the towns
 // as their country signs them. Their faces and posts are worn as pictures of
-// what they are made of show (docs/world3d.md, "Signs").
+// what they are made of show (docs/world3d.md, "Drawing it").
+import { LUMA } from '../engine/sky.js';
 import { country } from '../engine/looks.js';
 
 // What signs are made of: a picture of each (generate/textures.py makes
-// them), laid on m by m. The faces' enamel and the stones' whitewash over
-// their paint, the posts of zinc as it is.
+// them, engine/scenery.js's materialPicture names it), size m to a side,
+// laid over the paint of the faces, the stones and the posts.
 export const SURFACES = [{ name: 'enamel', size: 0.8 }, { name: 'zinc', size: 1 }, { name: 'whitewash', size: 0.6 }];
-export const surfacePicture = s => `textures/${s.name}.webp`;
-const SIZE = Object.fromEntries(SURFACES.map(s => [s.name, s.size]));
+export const PX = 160; // pixels to a metre of a sign's picture
 
-// A sign: how wide and high it is, m, and what draws it on a 2D context,
-// its foot in the middle at (0, 0), y down, m; with the pictures of
-// SURFACES by name, of those that have come.
+// A sign: how wide and high it is, m, the colour of its back, and what
+// draws it on a 2D context, its foot in the middle at (0, 0), y down, m;
+// with the pictures of SURFACES by name (surfaceOf), of those that have come.
 export function boardOf(g, land, pictures = {}) {
-  const [w, h, draw] = g.kind === 'bend' ? [1.6, 3, bendSign] : g.kind === 'town' ? [2.5, 2.7, townSign] : [0.5, 1.05, kmPost];
-  return { w, h, draw: ctx => draw(ctx, g, new Worn(ctx, pictures), land) };
+  const [w, h, draw, back] = g.kind === 'bend' ? [1.6, 3, bendSign, METAL] : g.kind === 'town' ? [2.5, 2.7, townSign, METAL]
+    : [0.5, 1.05, kmPost, STONE];
+  return { w, h, back, draw: ctx => draw(ctx, g, new Worn(ctx, pictures), land) };
+}
+const METAL = '#999999', STONE = '#f4f2ec'; // the back of a board, of a stone
+
+// The picture of surface s as a sign wears it: as many pixels as it is drawn
+// with, and of only its light and dark, its mean 1 (as the riders' kit,
+// world3d.js's worn), so over the paint it keeps the paint's colour.
+export async function surfaceOf(blob, s) {
+  const n = Math.round(PX * s.size), b = await createImageBitmap(blob, { resizeWidth: n, resizeHeight: n, resizeQuality: 'high' });
+  const c = new OffscreenCanvas(n, n), ctx = c.getContext('2d');
+  ctx.drawImage(b, 0, 0);
+  b.close();
+  const im = ctx.getImageData(0, 0, n, n), d = im.data, y = new Float32Array(n * n);
+  let sum = 0;
+  for (let i = 0; i < y.length; i++) sum += y[i] = LUMA[0] * d[4 * i] + LUMA[1] * d[4 * i + 1] + LUMA[2] * d[4 * i + 2];
+  for (let i = 0; i < y.length; i++) d[4 * i] = d[4 * i + 1] = d[4 * i + 2] = Math.min(255, (255 * y[i] * y.length) / sum);
+  ctx.putImageData(im, 0, 0);
+  return c;
 }
 
 // The surfaces on ctx.
@@ -25,23 +43,16 @@ class Worn {
     Object.assign(this, { ctx, pictures });
   }
 
-  // A fill of the picture of surface `name`, else `colour`.
-  fill(name, colour) {
-    const pic = this.pictures[name];
-    if (!pic) return colour;
-    const f = this.ctx.createPattern(pic, 'repeat');
-    f.setTransform(new DOMMatrix().scale(SIZE[name] / pic.width));
-    return f;
-  }
-
   // What shape() outlines, worn as the picture of surface `name` shows:
   // its light and dark over the paint drawn there.
   over(name, shape) {
-    const { ctx } = this;
-    if (!this.pictures[name]) return;
+    const { ctx } = this, pic = this.pictures[name];
+    if (!pic) return;
+    const f = ctx.createPattern(pic, 'repeat');
+    f.setTransform(new DOMMatrix().scale(1 / PX));
     ctx.save();
     ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = this.fill(name);
+    ctx.fillStyle = f;
     ctx.beginPath();
     shape();
     ctx.fill();
@@ -52,8 +63,12 @@ class Worn {
 // The sign at each hairpin of the Alpe: its number, counted down to the
 // top, and how high it is (as on the real ones).
 function bendSign(ctx, { n, ele }, worn) {
-  ctx.fillStyle = worn.fill('zinc', '#d8d8d8');
-  ctx.fillRect(-0.05, -2.3, 0.1, 2.3);
+  const post = () => ctx.rect(-0.05, -2.3, 0.1, 2.3);
+  ctx.fillStyle = '#d8d8d8';
+  ctx.beginPath();
+  post();
+  ctx.fill();
+  worn.over('zinc', post);
   ctx.fillStyle = '#1f4e8c';
   const face = () => ctx.roundRect(-0.75, -2.95, 1.5, 0.8, 0.07);
   ctx.beginPath();
@@ -70,8 +85,12 @@ function bendSign(ctx, { n, ele }, worn) {
 function townSign(ctx, { name }, worn, land) {
   const [rim, field, ink, upper] = country(land).sign;
   const bw = Math.min(2.4, 0.5 + name.length * 0.13), bh = 0.75, top = -2.6;
-  ctx.fillStyle = worn.fill('zinc', '#9aa0a6');
-  for (const e of [-0.3, 0.3]) ctx.fillRect(e * bw - 0.03, top + bh, 0.06, 2.6 - bh);
+  const posts = () => { for (const e of [-0.3, 0.3]) ctx.rect(e * bw - 0.03, top + bh, 0.06, 2.6 - bh); };
+  ctx.fillStyle = '#9aa0a6';
+  ctx.beginPath();
+  posts();
+  ctx.fill();
+  worn.over('zinc', posts);
   const face = () => ctx.roundRect(-bw / 2, top, bw, bh, 0.06);
   ctx.fillStyle = rim;
   ctx.beginPath();
@@ -89,7 +108,7 @@ function townSign(ctx, { name }, worn, land) {
 // A kilometre post: how far to the top, and how steep the next kilometre.
 function kmPost(ctx, { left, grade }, worn) {
   const stone = () => ctx.roundRect(-0.22, -1, 0.44, 1, 0.05);
-  ctx.fillStyle = '#f4f2ec';
+  ctx.fillStyle = STONE;
   ctx.beginPath();
   stone();
   ctx.fill();

@@ -1,6 +1,6 @@
 """The materials of the 3D world: for each of MATERIALS in web/js/engine/scenery.js, the ground's and the roads', KIT in
 web/js/view/rider3d.js, the riders', and SURFACES in web/js/view/signs3d.js, the signs', a picture to lay side by side,
-web/textures/NAME.webp (docs/generate.md; how the world draws them: docs/world3d.md, "Materials", "Riders", "Signs").
+web/textures/NAME.webp (docs/generate.md; how the world draws them: docs/world3d.md, "Materials", "Drawing it").
 
     python generate/textures.py [--only grass,asphalt] [--seeds 1,2,3,4 --out DIR]
 
@@ -18,10 +18,10 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from model import Model
 
-# How big it is made (px); and of each list, where it is and how big its pictures are kept (px): a rider's or a sign's
-# are seen small.
+# How big each picture is made (px); and of each list, where it is and how big its pictures are kept (px), smaller for
+# the riders and signs, which are seen small.
 MADE = 1280
-LISTS = [("engine/scenery.js", "MATERIALS", 1024), ("view/rider3d.js", "KIT", 256), ("view/signs3d.js", "SURFACES", 512)]
+LISTS = [("engine/scenery.js", "MATERIALS", 1024), ("view/rider3d.js", "KIT", 256), ("view/signs3d.js", "SURFACES", 256)]
 # The words for each: what it is, in LOOK.
 LOOK = "A high-resolution, photorealistic photograph taken straight down from directly above at {what}. Soft overcast " \
        "daylight, sharp focus everywhere, natural colours. The surface fills the whole frame evenly, the same all over, " \
@@ -58,19 +58,15 @@ WORDS = {
               "gravel", 3),
     "fabric": ("the smooth fabric of a cycling jersey, plain light grey lycra: a very fine even knit with a soft sheen "
                "and a few soft creases", 3),
-    "skin": ("a flat stretch of bare fair human skin seen very close, filling the whole frame edge to edge: fine pores "
-             "and fine lines, a few freckles, even soft light, no outline of a body, no hairs", 1),
+    "skin": ("a flat stretch of smooth bare fair human skin, filling the whole frame edge to edge: an even tone with "
+             "very fine pores and the faintest lines, soft light, no freckles, no spots, no outline of a body, no hairs", 5),
     "hair": ("a flat lock of straight brown human hair seen close, filling the whole frame edge to edge: its fine "
-             "strands all lying side by side from top to bottom, no parting, no crown, no skin", 2),
-    "shell": ("a flat sheet of smooth glossy white plastic filling the whole frame edge to edge, seen straight on: an "
-              "even surface with a faint orange-peel texture, a few fine scratches and specks of dust, no object, no "
-              "edges", 3),
-    "frame": ("a flat sheet of glossy painted metal, as a racing bicycle's frame is, filling the whole frame edge to "
-              "edge: plain light grey paint under a clear coat, a faint orange-peel texture, a few tiny scratches", 3),
+             "strands all lying side by side from top to bottom, no parting, no crown, no skin", 5),
     "tyre": ("black rubber filling the whole frame edge to edge, seen straight on: the fine diamond file pattern of "
              "a road tyre's tread all over it, evenly, a little grey road dust, no edges, no stripes", 2),
-    "enamel": ("the flat face of an old road sign filling the whole frame edge to edge: white enamelled sheet metal, "
-               "fine scratches, a little dust and faint rain streaks, no edges or corners", 3),
+    "enamel": ("the flat face of an old white enamelled road sign seen close, filling the whole frame edge to edge: "
+               "smooth white enamel with fine hairline scratches, faint grey streaks of dried rain and a little dust, "
+               "all even", 15),
     "zinc": ("the flat galvanised steel of a road sign's post filling the whole frame edge to edge: dull grey zinc "
              "with spangles, streaks and a little rust", 1),
     "whitewash": ("the flat face of a roadside kilometre stone filling the whole frame edge to edge: white painted "

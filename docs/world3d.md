@@ -339,20 +339,23 @@ bike, 1.66 m to the helmet in the saddle, in each rider's colour: a man or a
 woman (of the company of a ride alone: `WOMEN` in `engine/company.js`). Its
 parts hang on bones that `pose` puts where the cranks are, as fast as the
 rider pedals; the wheels turn as far as the rider goes; who stands on the
-pedals leaves the saddle and the bike leans under them. Each part is of what
-it is made (`KIT`: fabric, skin, hair, a hard shell for the helmet and the
-shoes, the frame's paint, a tyre's rubber): its picture
-([generated](generate.md)) is laid on it in the part's own frame, along its
-three axes the more the more it faces them, and gives its paint the cloth's
-or the skin's light and dark, the colour as it was (`worn` in `FLAT_FS`);
-until its pictures have come, and when frames are slow (`plain`), the paint
-alone.
+pedals leaves the saddle and the bike leans under them. Most parts are of
+something (`KIT`; `kitOf`): its picture ([generated](generate.md)) is laid
+on it in the part's own frame, along its three axes, each counting as much
+as the part faces along it, and gives its paint the cloth's or the skin's
+light and dark, the colour as it was (`worn` in `FLAT_FS`). The bike's
+frame, the helmet and the shoes are their smooth paint alone. Where the
+pictures were not made (`make textures`), until they have come, when one
+fails, and when frames are slow (`plain`), all is paint alone.
 
 **The signs** (`web/js/view/signs3d.js`) stand on the verge, across the road
 towards the riders as they come: the bends of the Alpe, the kilometres of a
 climb and the names of the towns, each a picture on a board, drawn by the
-app, lit as it faces, with a grey back. Their faces are worn as a picture of
-old enamel or whitewash shows, their posts are of zinc (`SURFACES`).
+app, lit as it faces; the back of a board is metal grey, of a stone the
+stone's white. Their faces and posts are worn as pictures of what they are
+made of show (`SURFACES`), of only their light and dark, so they keep their
+paint's colour (`surfaceOf`); until those have come, and where they were not
+made, they are their paint alone, and drawn again when they come.
 
 ### Trees and plants
 
@@ -503,8 +506,9 @@ A weak GPU, or software rendering, may draw few frames a second. Then the
 world is drawn coarser by itself (`Pace` in `scenery.js`), never sharper
 than chosen, and sharper again when it keeps up, waiting longer each time so
 it does not swing to and fro. Below one pixel to a CSS pixel the shadows,
-the loose leaves and the plants go too (`plain` in `world3d.js`), which take most of the
-time there. It also measures the drawn road.
+the loose leaves and the plants, and the pictures of the ground and the
+riders go too (`plain` in `world3d.js`), which take most of the time there.
+It also measures the drawn road.
 
 ## Checking it
 

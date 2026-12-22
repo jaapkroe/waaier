@@ -7,8 +7,8 @@ import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, REGIONS } from '../web/js/engine/looks.js';
 import { ROADS } from './roads.mjs';
-import { KIT, kitPicture } from '../web/js/view/rider3d.js';
-import { SURFACES, surfacePicture } from '../web/js/view/signs3d.js';
+import { KIT } from '../web/js/view/rider3d.js';
+import { SURFACES } from '../web/js/view/signs3d.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const M = 111195.08;
@@ -832,9 +832,13 @@ test('every kind of land has its material, but water', () => {
   for (const m of S.MATERIALS) assert.ok(m.plain.length === 3 && m.plain.every(v => v > 0 && v < 256), `the plain colour of ${m.name}`);
   // Its tiles fit ORIGIN a whole number of times, so they stay where they lie when it moves.
   for (const m of S.MATERIALS) assert.ok(Math.abs(S.ORIGIN / m.size - Math.round(S.ORIGIN / m.size)) < 1e-9, `the size of ${m.name}`);
+});
+
+// make textures makes the pictures of the materials, of the riders' kit and
+// of the signs' surfaces, each of its own name: all of them, or none are here.
+test('the pictures of what the world is made of: each of its own name', () => {
   assert.equal(S.materialPicture(S.MATERIALS[0]), 'textures/grass.webp');
-  // make textures makes the pictures of these, of the riders' kit and of the signs' surfaces, each of its own name, or none are here.
-  const made = [...S.MATERIALS.map(S.materialPicture), ...KIT.map(kitPicture), ...SURFACES.map(surfacePicture)].map(p => p.split('/').pop());
+  const made = [...S.MATERIALS, ...KIT, ...SURFACES].map(m => S.materialPicture(m).split('/').pop());
   assert.equal(new Set(made).size, made.length, 'no name twice');
   if (!existsSync('web/textures')) return console.log('skip  the materials\' pictures: none here (make textures)');
   assert.deepEqual(readdirSync('web/textures').sort(), made.sort());

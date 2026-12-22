@@ -3,15 +3,17 @@
 The 3D world draws everything it shows itself, except for some pictures a
 model makes beforehand from words: its skies ([the 3D
 world](world3d.md#the-sky)), the pictures of what the ground and the roads
-are of ([materials](world3d.md#materials)), and those of the trees' leaves
-and bark and of the plants ([trees](world3d.md#trees-and-plants)). They are
-made on a computer with a GPU, not in the app, and, like the worlds, they
-are not in git: `make skies`, `make textures` and `make plants` make them
-into `web/skies/`, `web/textures/` and `web/plants/`, and `make image` takes
-what is there. Without them the sky is drawn in plain colours, the ground
-in its colours alone, and the trees are their lumps, with no plants. From
-photos the model made of the world comes its colour grade too, a few
-numbers that are in git ([below](#the-grade)).
+are of ([materials](world3d.md#materials)), of what the riders wear and the
+signs are made of ([drawing it](world3d.md#drawing-it)), and those of the
+trees' leaves and bark and of the plants
+([trees](world3d.md#trees-and-plants)). They are made on a computer with a
+GPU, not in the app, and, like the worlds, they are not in git: `make
+skies`, `make textures` and `make plants` make them into `web/skies/`,
+`web/textures/` and `web/plants/`, and `make image` takes what is there.
+Without them the sky is drawn in plain colours, the ground, the riders and
+the signs in their paint alone, and the trees are their lumps, with no
+plants. From photos the model made of the world comes its colour grade too,
+a few numbers that are in git ([below](#the-grade)).
 
 ## The model (`generate/model.py`)
 
@@ -57,9 +59,9 @@ One for each of `MATERIALS` in `engine/scenery.js` (the ground and the
 roads), `KIT` in `view/rider3d.js` (what the riders and their bikes are made
 of) and `SURFACES` in `view/signs3d.js` (the signs' faces and posts), from
 the words `WORDS` has for it: a photo straight from above in its own
-colours, wrapped both ways, kept smaller for what is seen small (`LISTS`). Its large light and dark patches are evened out, its hues left as
-they are, so that laid side by side it shows no pattern. Each takes some
-ten seconds.
+colours, wrapped both ways, kept smaller for what is seen small (`LISTS`).
+Its large light and dark patches are evened out, its hues left as they are,
+so that laid side by side it shows no pattern. Each takes some ten seconds.
 
     make textures [ONLY=grass,asphalt] [PYTHON=…]
     python generate/textures.py --only grass --seeds 1,2,3,4 --out /tmp/textures   # to choose from
