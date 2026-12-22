@@ -23,8 +23,9 @@ void main() {
 export const PATCH_FS = `#version 300 es
 precision mediump float;
 in vec2 vXY;
+in float vFog;
 out vec4 o;
-void main() { o = vec4(0.0, 0.0, 0.0, 0.35 * smoothstep(0.5, 0.1, length(vXY - vec2(0.0, 0.5)))); }`;
+void main() { o = vec4(0.0, 0.0, 0.0, 0.35 * (1.0 - vFog) * smoothstep(0.5, 0.1, length(vXY - vec2(0.0, 0.5)))); }`;
 export const SIGN_FS = `#version 300 es
 precision mediump float;
 ${SCENE}
