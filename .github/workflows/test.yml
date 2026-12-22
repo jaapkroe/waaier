@@ -5,7 +5,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-26.04
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -15,18 +15,28 @@ jobs:
         with:
           node-version: '24'
       - run: make test
+  # The browser checks side by side, each on a machine of its own: a run says of all of them how they went.
+  ui:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [group, trainer, more, sound, worlds, results, audit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
       - name: Browser
         run: npm i --no-save playwright && npx playwright install --with-deps chromium
-      - run: node test/ui/group.mjs shots/group
-      - run: node test/ui/trainer.mjs
-      - run: node test/ui/more.mjs
-      - run: node test/ui/sound.mjs
-      - run: node test/ui/worlds.mjs shots/worlds
-      - run: node test/ui/results.mjs
-      - run: node test/ui/audit.mjs shots/audit
+      - run: node test/ui/${{ matrix.check }}.mjs shots/${{ matrix.check }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.check }}
           path: shots
           retention-days: 7
