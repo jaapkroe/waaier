@@ -902,7 +902,7 @@ button.metric { min-height: 44px; }
 .flag.end::after { background: conic-gradient(var(--c) 25%, var(--paper) 0 50%, var(--c) 0 75%, var(--paper) 0) 0 0 / 8px 8px; }
 .big .flag strong { font-size: 34px; }
 .big .flag small { font-size: 20px; }
-@media (max-height: 420px) {
+@media (max-height: 420px), (max-width: 360px) {
   .flag i { width: 48px; }
   .flag div { padding: 4px 14px 11px 10px; }
   .flag strong, .big .flag strong { font-size: 23px; }

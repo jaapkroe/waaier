@@ -198,6 +198,8 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
   }
   function steps(a) {
     const { steps: all } = s.workout, next = all[a.i + 1];
+    // The first one as the workout starts, not after a reload in it.
+    if (step === undefined && a.i === 0 && s.elapsed < 1) { announce(0, 2500); tell(all[0]); }
     if (step !== undefined && a.i !== step) {
       if (a.done) over();
       else {

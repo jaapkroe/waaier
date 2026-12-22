@@ -1,7 +1,7 @@
 // The sounds of a ride and the flags with them: the countdown to a step on
 // the second of the workout's clock, taken back at a pause, kept while the
 // browser holds its sound; no cue at volume 0; the next step, the interval
-// and the end on a flag, with confetti; and the settings.
+// and the end on a flag, with confetti; the voice; and the settings.
 import assert from 'node:assert/strict';
 import { demo, launch, peek, rider, serve, sleep } from './lib.mjs';
 
@@ -27,6 +27,11 @@ const listen = ctx => ctx.addInitScript(() => {
     if (this.buffer?.nth !== undefined) window.played.push(this.is = { nth: this.buffer.nth, at: Date.now() + (Math.max(at, currentTime) - currentTime + (at > currentTime ? Math.min(0.4, outputLatency || 0) : 0)) * 1000 });
     return start.call(this, at, ...rest);
   };
+  // Two voices: one of the device, one that asks a server. What is said: [text, voice].
+  window.said = [];
+  const voices = [{ name: 'Ver', lang: 'nl-NL', localService: false }, { name: 'Eigen', lang: 'nl-NL', localService: true }];
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => voices, cancel() {}, speak(u) { window.said.push([u.text, u.voice.name]); } } });
   AudioScheduledSourceNode.prototype.stop = function (at = 0) { if (this.is && Date.now() < this.is.at) this.is.off = true; return end.call(this, at); };
 });
 const all = [];
@@ -59,6 +64,10 @@ try {
   await until('kept', () => page.evaluate(() => localStorage.getItem('waaier.volume') === '80'));
   assert.deepEqual(await until('a sound to judge it by', async () => { const x = await cues(); return x.length && x.map(y => y[0]); }), ['up']);
   assert.match(await page.getByRole('group', { name: 'Omgeving' }).innerText(), /40%/);
+  // The voice is off unless turned on.
+  const voice = page.getByRole('switch', { name: /^Stem/ });
+  assert.equal(await voice.getAttribute('aria-checked'), 'false');
+  await voice.click();
   await page.keyboard.press('Escape');
   await until('each sound made', async () => (await page.evaluate(() => window.peaks.length)) === names.length);
   for (const [i, x] of (await page.evaluate(() => window.peaks)).entries()) assert.ok(x > 0.02 && x < 1, `${names[i]} peaks at ${x}`);
@@ -72,11 +81,14 @@ try {
   assert.ok(first.slice(0, -1).every(x => x[0] === 'tick') && first.length > 1, `${first}`);
   await seek(35.5);
   await until('counted down large', async () => /^[123]$/.test(await count()));
+  assert.deepEqual(await page.evaluate(() => window.said.splice(0)), [['40 seconden op 125 watt', 'Eigen']], 'the first step said, by a voice of the device');
   await until('the next step on a flag', async () => (await flag()) === '238 W · 0:40\nInterval 1 van 2');
   await until('the step', async () => (await on()) > 41);
   const [heard, change] = [await cues(), await when(40)];
   assert.deepEqual(heard.map(x => x[0]), ['tick', 'tick', 'tick', 'up']);
   heard.forEach(([name, at], i) => assert.ok(Math.abs(at - (change - (3 - i) * 1000)) < 80, `${name} ${i}: ${Math.round(at - (change - (3 - i) * 1000))} ms off`));
+
+  assert.deepEqual(await page.evaluate(() => window.said.splice(0)), [['40 seconden op 238 watt', 'Eigen']]);
 
   // The interval against its target; what it was planned to sound at a pause
   // is taken back, and planned anew when it goes on.
@@ -118,7 +130,7 @@ try {
   assert.equal(await party(), false, 'none for who asked for less motion');
   assert.deepEqual(await cues(), [], 'silent at 0');
   console.log('ok  sounds: every one under its peak; the start and each step on the second, taken back at a pause, none held up, none at 0; '
-    + 'the next step, the interval and the end on a flag, with confetti but not for who wants less motion; how loud, in the settings');
+    + 'the next step, the interval and the end on a flag, with confetti but not for who wants less motion; the voice of the device alone; how loud, in the settings');
   assert.deepEqual(r.errors, []);
 } catch (e) {
   console.error('FAILED', e.message, all.flatMap(r => r.errors));
