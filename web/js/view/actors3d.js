@@ -6,6 +6,7 @@
 import { FLAGS, aside, driving } from '../engine/actors.js';
 import { GONE, bird, startles } from '../engine/herds.js';
 import { EX } from '../engine/scenery.js';
+import { indexed } from './indexed.js';
 import { CORNER, LEVELS, SHAPES, modelOf } from './models3d.js';
 import { ACTOR_FS, ACTOR_VS, FOOT_FS, FOOT_VS, HAS, POSES } from './shaders/actors.js';
 import { DEPTH_FS } from './shaders/ground.js';
@@ -13,7 +14,10 @@ import { OPEN, SUNLIT } from './shadows.js';
 
 // By the world's level of detail, m for each m that one is big: up to where
 // it is drawn in full, up to where less so, and how far off it still is.
-const REACH = [[0, 10, 70], [8, 20, 130], [14, 36, 180]];
+export const REACH = [[0, 10, 70], [8, 20, 130], [14, 36, 180]];
+// How big a model (models3d.js's) of a kind is for that, m: a bird in the
+// air, against the sky, from tip to tip; and none so small as to go before it is out of sight.
+export const bigOf = (kind, { tall, long, wide }) => Math.max(tall, long, kind.startsWith('fly') ? 2 * wide : 0.5);
 const FURTHEST = 650; // m: none is drawn beyond, however big
 const STEP = 6;       // m the camera goes, or TURN rad it turns, before it is looked again who stands in sight
 const TURN = 0.15;
@@ -116,14 +120,17 @@ export class Actors {
   #model(k, level) {
     const key = k * LEVELS + level;
     if (!this.models.has(key)) {
-      const { gl } = this, m = modelOf(SHAPES[k], level), shape = gl.createBuffer();
+      const { gl } = this, m = modelOf(SHAPES[k], level), { data, idx } = indexed(m.data, CORNER), shape = gl.createBuffer(), corners = gl.createBuffer();
+      gl.bindVertexArray(null);
       gl.bindBuffer(gl.ARRAY_BUFFER, shape);
-      gl.bufferData(gl.ARRAY_BUFFER, m.data, gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, corners);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
       // Where it touches the ground, half as long and as wide: its patch.
       let foot = [0, 0];
       for (let i = 0; i < m.data.length; i += CORNER) if (m.data[i + 2] < 0.3 * m.tall) foot = [Math.max(foot[0], Math.abs(m.data[i + 1])), Math.max(foot[1], Math.abs(m.data[i]))];
       if (/^(fly|flag|umbrella|arch|barrier)/.test(SHAPES[k])) foot = null;
-      this.models.set(key, { ...m, data: null, shape, n: m.tris * 3, k, kind: SHAPES[k], coat: COATS[SHAPES[k]] || {}, foot });
+      this.models.set(key, { ...m, data: null, shape, corners, n: idx.length, k, kind: SHAPES[k], coat: COATS[SHAPES[k]] || {}, foot });
     }
     return this.models.get(key);
   }
@@ -184,7 +191,7 @@ export class Actors {
   // How far off kind number k is drawn in full, less so and at all, m for one of its full size, by the detail.
   #reach(k, detail) {
     const key = k * REACH.length + detail;
-    if (!this.reaches[key]) { const m = this.#model(k, 1), big = Math.max(m.tall, m.long); this.reaches[key] = REACH[detail].map(r => r * big); }
+    if (!this.reaches[key]) { const big = bigOf(SHAPES[k], this.#model(k, 1)); this.reaches[key] = REACH[detail].map(r => r * big); }
     return this.reaches[key];
   }
 
@@ -246,6 +253,7 @@ export class Actors {
     else {
       batch.vaos.set(r.key, (v = gl.createVertexArray()));
       gl.bindVertexArray(v);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.corners);
       gl.bindBuffer(gl.ARRAY_BUFFER, m.shape);
       [[3, 0], [3, 3], [4, 6]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, CORNER * 4, o * 4); });
     }
@@ -327,6 +335,8 @@ export class Actors {
     const { gl } = this, sun = typeof what === 'string', prog = sun ? this.cast : this.programs[what], { u } = prog;
     let tris = 0, draws = 0;
     use(prog);
+    // One that comes or goes covers a part of each pixel: it fades, at its full size.
+    if (!sun) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     for (const b of sun ? [this[what]] : [this.still, this.moving]) for (const { vao, m, n } of b.runs) {
       const { coat } = m, folk = m.kind === 'person', far = Math.min(FURTHEST, this.#reach(m.k, this.seen.detail)[2]);
       gl.bindVertexArray(vao);
@@ -339,10 +349,11 @@ export class Actors {
         gl.uniform1i(u.uCoat, coat.coat || 0);
         gl.uniform1f(u.uShines, folk || coat.of || /^(flag|umbrella)/.test(m.kind) ? 0 : 0.75);
       }
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, n);
+      gl.drawElementsInstanced(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0, n);
       tris += m.tris * n;
       draws++;
     }
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.bindVertexArray(null);
     return [tris, draws];
   }
@@ -364,7 +375,7 @@ export class Actors {
 
   close() {
     const { gl } = this;
-    for (const m of this.models.values()) gl.deleteBuffer(m.shape);
+    for (const m of this.models.values()) for (const b of [m.shape, m.corners]) gl.deleteBuffer(b);
     for (const b of [this.still, this.moving, this.near]) {
       gl.deleteBuffer(b.buffer);
       gl.deleteBuffer(b.feet);

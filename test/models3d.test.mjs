@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMALS, VEHICLES } from '../web/js/engine/actors.js';
 import { REGIONS } from '../web/js/engine/looks.js';
+import { REACH, bigOf } from '../web/js/view/actors3d.js';
 import { CORNER, JOINTS, PAINTS, SHAPES, modelOf } from '../web/js/view/models3d.js';
 
 const models = Object.fromEntries(SHAPES.map(k => [k, [0, 1, 2].map(l => modelOf(k, l))]));
@@ -33,6 +34,12 @@ test('each has fewer triangles the further off, and never more than a frame has 
     assert.ok(near <= (big ? 1700 : 950) && mid <= (big ? 1050 : 600) && far <= (big ? 620 : 210), `${k}: ${near}, ${mid}, ${far}`);
   }
   assert.ok(models.person[2].tris <= 90 && models.person[1].tris <= 400, 'a crowd is many of them');
+});
+
+// A bird of prey circles some 70 m aside and 40 m up, 100 m ahead: there it must be drawn, however short it is from bill to tail.
+test('what flies is seen from as far as it circles', () => {
+  for (const k of ['fly buzzard', 'fly eagle', 'fly vulture', 'fly gull']) assert.ok(REACH[1][2] * bigOf(k, models[k][1]) > Math.hypot(100, 70, 40), k);
+  assert.ok(REACH[1][2] * bigOf('duck', models.duck[1]) > 60);
 });
 
 test('their faces look outward, and every corner has a paint, a joint and a normal of length 1', () => {

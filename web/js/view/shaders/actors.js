@@ -60,7 +60,7 @@ layout(location = 9) in vec4 aD;
 uniform mat4 uM;
 uniform vec3 uCam;
 uniform float uBase;
-uniform float uFar;   // m: none is drawn beyond
+uniform float uFar;   // m: none is drawn beyond; as the sun sees them 1e6: half there is all there
 uniform vec4 uHead;   // models3d.js's head
 uniform vec4 uWays;   // m it walks at a time; how much of the time its nose is in the grass; whether it swims; how high its belly is, m
 uniform float uTall;  // m
@@ -71,6 +71,7 @@ out highp vec3 vP;
 out float vAo;
 out float vSunny;     // how much of the sun the clouds let through
 out float vFog;
+flat out float vThere; // how far it is there, 0..1
 flat out float vSeed;
 flat out float vOwn;  // 1: the paint is its coat
 flat out vec3 vPatch; // its second colour
@@ -158,10 +159,10 @@ void main() {
   n.xy = vec2(c * n.x + s * n.y, c * n.y - s * n.x);
   vec3 b = stand(aAt, along, aLean);
   vFog = haze(b);
-  float size = aAt.w * aLean.z * (1.0 - smoothstep(uFar * 0.75, uFar, length(b)));
+  vThere = aLean.z * (1.0 - smoothstep(uFar * 0.75, uFar, length(b)));
   b.z -= fall(b.xy);
-  b += vec3(p.xy, p.z + up + dot(aLean.xy, p.xy)) * size;
-  gl_Position = gone || size < 0.02 ? vec4(0.0, 0.0, -2.0, 1.0) : uM * vec4(b, 1.0);
+  b += vec3(p.xy, p.z + up + dot(aLean.xy, p.xy)) * aAt.w;
+  gl_Position = gone || vThere < (uFar > 1e5 ? 0.5 : 0.02) ? vec4(0.0, 0.0, -2.0, 1.0) : uM * vec4(b, 1.0);
   vP = b;
   vN = normalize(n - vec3(aLean.xy * n.z, 0.0));
   vAo = mix(0.55, 1.0, smoothstep(0.0, 0.45 * uTall, aPos.z));
@@ -187,6 +188,7 @@ in highp vec3 vN;
 in float vAo;
 in float vSunny;
 in float vFog;
+flat in float vThere;
 flat in float vSeed;
 flat in float vOwn;
 uniform int uCoat;
@@ -229,7 +231,7 @@ void main() {
   }
   // Under a grey sky and a low sun they drive with their lamps on.
   c = mix(c, min(vCol.rgb * 1.5, 1.0), vLit * (1.0 - uShine * smoothstep(0.15, 0.4, uToSun.z)));
-  o = vec4(hazed(min(c, 1.0), vFog * (1.0 - 0.4 * vLit)), 1.0);
+  o = vec4(hazed(min(c, 1.0), vFog * (1.0 - 0.4 * vLit)), vThere); // as much of each pixel (actors3d.js's draw)
 }`;
 
 // The dim patch under each of them, where little of the sky's light comes: 6 corners, no buffer of their own.
