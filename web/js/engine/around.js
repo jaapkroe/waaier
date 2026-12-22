@@ -178,10 +178,12 @@ export class Land {
   }
 
   // Kept as long as it is asked for: the squares behind us go, some time on.
-  #kept(two, k, make) {
+  // busy: undefined for one that is not there yet.
+  #kept(two, k, busy, make) {
     let o = two[0].get(k);
     if (o === undefined) {
       o = two[1].get(k);
+      if (o === undefined && busy) return undefined;
       if (o === undefined) o = make();
       if (two[0].size > 1600) { two[1] = two[0]; two[0] = new Map(); }
       two[0].set(k, o);
@@ -189,11 +191,11 @@ export class Land {
     return o;
   }
 
-  square(i, j) { return this.#kept(this.#squares, key(i, j), () => this.#square(i, j)); }
+  square(i, j, busy = false) { return this.#kept(this.#squares, key(i, j), busy, () => this.#square(i, j)); }
 
   // The animals on field (a, b), and its tractor.
-  field(a, b) {
-    return this.#kept(this.#fields, key(a, b), () => {
+  field(a, b, busy = false) {
+    return this.#kept(this.#fields, key(a, b), busy, () => {
       const stands = herd(this, a, b).map(o => ({ ...o, what: 'animal', z: this.ele(o.x, o.y), r: 1 })), t = tractor(this, a, b);
       if (t) stands.push({ ...t, what: 'tractor', r: 3 });
       return stands;

@@ -19,6 +19,7 @@ const R = Math.ceil(SIGHT / CELL);
 // How far off what stands on the land is still drawn, m.
 const TO = { tree: 270, house: SIGHT, animal: 230, tractor: 230, coach: SIGHT, vines: 170, post: 110, sign: 170, bird: 150 };
 
+const clock = () => globalThis.performance?.now() || 0;
 const frac = v => v - Math.floor(v);
 const hash = n => frac(Math.sin(n * 127.1) * 43758.5453);
 const rgbOf = s => (s[0] === '#' ? [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)) : s.match(/\d+/g).map(Number));
@@ -80,6 +81,7 @@ export class World {
     this.flown = new Map(); // a flock → when it flew up
     this.cam = null;
     this.last = 0;
+    this.patience = 14; // ms of a frame for making what comes into sight; the rest, farther off, in the next ones
   }
 
   // The season, the light and the weather (engine/sky.js's skyOf); on the
@@ -141,7 +143,7 @@ export class World {
   // the numbers leave free; or, on the home page, horizon and center: where
   // the horizon and the road are in it, 0..1 of its height and width.
   draw(s) {
-    const { c, ctx } = this, w = c.clientWidth, h = c.clientHeight, dt = s.dt || 0, now = globalThis.performance?.now() || 0;
+    const { c, ctx } = this, w = c.clientWidth, h = c.clientHeight, dt = s.dt || 0, now = clock();
     if (!w || !h) return;
     // As sharp as the screen, or less where this device does not keep up (Pace).
     const most = Math.min(2, devicePixelRatio || 1);
@@ -363,18 +365,28 @@ export class World {
       if (f + r < NEAR || f > Math.min(sight, TO[o.what] || SIGHT) || side - r > wide * Math.max(f, 1) + 3 || (o.s < 1 && f > 45)) return;
       levels[Math.min(levels.length - 1, near(o.x, o.y, Math.max(1, r)))].stands.push(o); // a square's paint goes on up to 0.9 m past it
     };
-    for (let j = J - R; j <= J + R; j++) for (let i = I - R; i <= I + R; i++) {
-      const dx = (i + 0.5) * CELL - ex, dy = (j + 0.5) * CELL - ey, f = dx * sy + dy * cy;
-      if (f < -15 || f > sight || Math.abs(dx * cy - dy * sy) > wide * Math.max(f, 0) + 26) continue;
-      const o = land.square(i, j);
-      if (!o) continue;
-      o.f = f;
-      levels[Math.abs(i - I) + Math.abs(j - J)].squares.push(o);
-      for (const t of o.stands) stand(t);
+    // From near to far, so that where there is much to make at once (the first
+    // frame, a jump) the near land is there first.
+    const until = clock() + this.patience, late = n => n > 4 && clock() > until;
+    for (let n = 0, busy = false; n <= 2 * R; n++) {
+      busy ||= late(n);
+      for (let a = -Math.min(n, R); a <= Math.min(n, R); a++) for (const b of n === Math.abs(a) ? [0] : [n - Math.abs(a), Math.abs(a) - n]) {
+        if (Math.abs(b) > R) continue;
+        const i = I + a, j = J + b, dx = (i + 0.5) * CELL - ex, dy = (j + 0.5) * CELL - ey, f = dx * sy + dy * cy;
+        if (f < -15 || f > sight || Math.abs(dx * cy - dy * sy) > wide * Math.max(f, 0) + 26) continue;
+        const o = land.square(i, j, busy);
+        if (!o) continue;
+        o.f = f;
+        levels[n].squares.push(o);
+        for (const t of o.stands) stand(t);
+      }
     }
     const N = Math.ceil(TO.animal / FIELD), a0 = Math.floor(ex / FIELD), b0 = Math.floor(ey / FIELD);
-    for (let b = b0 - N; b <= b0 + N; b++) for (let a = a0 - N; a <= a0 + N; a++) for (const o of land.field(a, b)) {
-      if (o.what === 'tractor') { const at = drives(o, this.life); stand({ ...o, ...at, z: land.ele(at.x, at.y) }); } else stand(o);
+    for (let n = 0; n <= N; n++) for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
+      if (Math.max(Math.abs(a), Math.abs(b)) !== n) continue;
+      for (const o of land.field(a0 + a, b0 + b, late(n + 4)) || []) {
+        if (o.what === 'tractor') { const at = drives(o, this.life); stand({ ...o, ...at, z: land.ele(at.x, at.y) }); } else stand(o);
+      }
     }
     this.#birds(s, stand);
     for (const [k, points] of land.tracks.entries()) {
@@ -397,7 +409,7 @@ export class World {
         this.#poly([x - m, y - m, z[0], x + CELL + m, y - m, z[1], x + CELL + m, y + CELL + m, z[2], x - m, y + CELL + m, z[3]],
           C(two[(land.endless ? j : i + j) & 1], of, lit, snow, far));
         for (const [what, p, to] of o.flats) {
-          if (o.f > to + 10) continue;
+          if (o.f > to + 10 || (what === 'fence' && s.horizon)) continue; // no fence behind the home page's buttons
           const wetter = what === 'path' || what === 'road' || what === 'cobble' || what === 'gravel' ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1;
           this.#poly(p, what === 'bank' ? C(this.ground.grass[1], 'land', 0.93, snow, far) : C(this.paint[what], '', wetter, what === 'verge' || what === 't' ? snow : 0, far));
         }

@@ -500,9 +500,8 @@ try {
   assert.equal(await k.page.evaluate(() => document.querySelector('.ride').classList.contains('alone')), true);
   assert.deepEqual(k.errors, []);
   console.log('ok  alone to a finish with the meter: the race box under it, on a phone with a notch too');
-  // The drawn road on the Oosterscheldekering: water each side on the
-  // barrier, the land of Neeltje Jans between; on the way back from the end
-  // as well.
+  // The drawn road on the Oosterscheldekering: water beside the barrier,
+  // the land of Neeltje Jans between; on the way back from the end as well.
   const by = await k.page.evaluate(async () => {
     const [{ World }, { unpack }, { app }] = await Promise.all([import('/js/view/world.js'), import('/js/engine/route.js'), import('/js/main.js')]);
     const route = unpack(await (await fetch('/roads/zeeland.json')).json());
@@ -510,9 +509,9 @@ try {
     c.style.cssText = 'position: fixed; left: 0; top: 0; width: 400px; height: 250px';
     const w = new World(c);
     const side = d => {
-      w.draw({ route, d, riders: [], dt: 0.03 });
-      const [, g, b] = c.getContext('2d').getImageData(5, c.height - 5, 1, 1).data;
-      return b > g ? 'water' : 'land';
+      // All of it made at once; the busy road lies beside the path on one side.
+      Object.assign(w, { cam: null, patience: Infinity }).draw({ route, d, riders: [], dt: 0.03 });
+      return [5, c.width - 5].some(x => { const [r, , b] = c.getContext('2d').getImageData(x, Math.round(c.height * 0.62), 1, 1).data; return b > r + 40; }) ? 'water' : 'land';
     };
     const out = [1100, 5000, 8000, 2 * route.total - 1100, 2 * route.total - 5000].map(side);
     c.remove();

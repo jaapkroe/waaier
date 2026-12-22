@@ -132,7 +132,7 @@ const inside = (p, x, y) => {
 test('the road under the riders is always seen, on every route, in a few thousand shapes', async () => {
   const { World } = await import('../web/js/view/world.js');
   for (const p of ROADS) {
-    const { fills, canvas } = painter(), w = new World(canvas), route = unpack(p);
+    const { fills, canvas } = painter(), w = Object.assign(new World(canvas), { patience: Infinity }), route = unpack(p);
     for (let k = 0; k < 6; k++) {
       const d = Math.round(route.total * (0.04 + 0.17 * k));
       fills.length = 0;
@@ -149,7 +149,7 @@ test('the road under the riders is always seen, on every route, in a few thousan
 
 test('a lap on, the picture is the same', async () => {
   const { World } = await import('../web/js/view/world.js'), route = unpack(ROADS.find(p => p.id === 'cauberg'));
-  const at = d => { const { fills, canvas } = painter(), w = new World(canvas); w.draw({ route, d, dt: 0, riders: [] }); return fills; };
+  const at = d => { const { fills, canvas } = painter(), w = Object.assign(new World(canvas), { patience: Infinity }); w.draw({ route, d, dt: 0, riders: [] }); return fills; };
   // The clouds and the far birds go their own way: only the land.
   const land = f => f.filter(([c, p]) => typeof c === 'string' && p.length === 8).slice(-200);
   assert.ok(route.loop);

@@ -105,7 +105,7 @@ test('in fog the drawn road fades what stands in it by how far it is: the bare t
       },
       set(o, k, v) { o[k] = v; return true; },
     });
-    const w = new World({ clientWidth: 800, clientHeight: 500, getContext: () => ctx }), sky = K.skyOf({ season, weather: 'fog' }, 51.8);
+    const w = Object.assign(new World({ clientWidth: 800, clientHeight: 500, getContext: () => ctx }), { patience: Infinity }), sky = K.skyOf({ season, weather: 'fog' }, 51.8);
     w.setSky(sky);
     w.draw({ route, d: 3000, riders: [], dt: 0.03 });
     // How far each is from the haze, on average: far off all but gone, near by not.
@@ -128,7 +128,7 @@ test('the drawn road has its start, its finish and its segments as lines', async
       get: (o, k) => (k in o ? o[k] : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k === 'fill' ? () => { n++; } : () => {}),
       set(o, k, v) { o[k] = v; return true; },
     });
-    new World({ clientWidth: 800, clientHeight: 500, getContext: () => ctx }).draw({ route: ring, d, riders: [], dt: 0.03, lines });
+    Object.assign(new World({ clientWidth: 800, clientHeight: 500, getContext: () => ctx }), { patience: Infinity }).draw({ route: ring, d, riders: [], dt: 0.03, lines });
     return n;
   };
   const line = [{ at: 0, kind: 'line', end: true }], lap = ring.total;
