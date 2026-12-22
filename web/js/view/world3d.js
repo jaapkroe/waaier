@@ -178,7 +178,8 @@ void main() {
   vFog = haze(b);
   b.z -= fall(b.xy);
   float d = length(b), size = aAt.w * smoothstep(uFar, uFar * 0.7, d);
-  float grow = uNear > 0.0 ? 1.0 - smoothstep(uNear * 0.7, uNear, distance(aAt.xy, uEye)) : 0.0;
+  // Each tree and plant from a distance of its own (by its turn) up to uNear: one by one, not along a line.
+  float reach = uNear * (0.75 + 0.25 * fract(aLeaf.w * 0.477)), grow = uNear > 0.0 ? 1.0 - smoothstep(reach * 0.6, reach, distance(aAt.xy, uEye)) : 0.0;
 ${TREE_PART}
   vP = b + q * size;
   vN = n;

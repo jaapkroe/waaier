@@ -395,9 +395,10 @@ made, they are their paint alone, and drawn again when they come.
 the camera (`NEAR_AT`) leaves: cards all over the lumps, each with the
 picture of a spray of its kind's leaves or needles (`SHEETS`,
 [generated](generate.md)); a tree bare in winter has none. They grow out
-of the lumps as the rider comes nearer, so no tree changes at once. A plant
-is but cards crossed at its foot, with its picture, which grow out of the
-ground from `PLANT_AT` on. A lump has its tree's colour, and a trunk the
+of the lumps as the rider comes nearer, each tree from a distance of its
+own, so no tree changes at once and they do not come along a line. A plant
+is but cards crossed at its foot, with its picture, which grow so out of the
+ground, up to `PLANT_AT` off. A lump has its tree's colour, and a trunk the
 picture of its bark laid round it. Each picture is changed as the tree's
 or the plant's colour is from the plain one of the picture, as the
 ground's are ([materials](#materials)); on a card only as much as a pixel

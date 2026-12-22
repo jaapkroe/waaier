@@ -1,14 +1,15 @@
 // The trees of the 3D world (world3d.js): a model of each kind, 1 m tall,
 // that every tree of that kind is drawn with, and the leaves of those near
 // the camera: cards with a picture of a spray of leaves each (SHEETS),
-// stuck all over the crown's lumps. From NEAR_AT on towards the camera the
-// cards grow out of the lumps, which shrink behind them, so nothing pops up.
-// The plants along the road are but cards, which grow out of the ground
-// from PLANT_AT on.
+// stuck all over the crown's lumps. Towards the camera the cards grow out of
+// the lumps, which shrink behind them, so nothing pops up: each tree from a
+// distance of its own up to NEAR_AT, so they come one by one, not along a
+// line. The plants along the road are but cards, which grow out of the
+// ground so, up to PLANT_AT.
 import { SHEETS } from '../engine/scenery.js';
 
-// m: from where to how near the leaves and the plants grow, by level of detail (0: none).
-export const NEAR_AT = [0, 120, 180], PLANT_AT = [0, 35, 50];
+// m: from how far the leaves and the plants may grow, by level of detail (0: none).
+export const NEAR_AT = [0, 140, 200], PLANT_AT = [0, 60, 80];
 export const CORNER = 12; // numbers to a corner: model()'s
 
 // What a corner is of: leaves (light by the crown), or bark of its colour.
