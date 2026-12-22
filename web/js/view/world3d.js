@@ -16,7 +16,7 @@
 import { country } from '../engine/looks.js';
 import { BACK, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   pathAt, placer, rays, room, sheetPicture, sight } from '../engine/scenery.js';
-import { KNEE, LUMA, lightOf, skyPicture } from '../engine/sky.js';
+import { LUMA, graded, lightOf, skyPicture } from '../engine/sky.js';
 import { hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
@@ -58,10 +58,11 @@ vec4 toward(vec3 w, vec3 plain) { float s = dot(w, LUMA) / max(dot(plain, LUMA),
 vec3 tint(vec3 p, vec4 t) { vec3 c = max(t.a * p + t.rgb, 0.0); return c / max(1.0, max(c.r, max(c.g, c.b))); }`;
 // The grade (sky.js's graded) of the world's own colours, lit, before the
 // haze and what the wet road shows of the sky.
-const GRADED = `uniform vec3 uGrade;
+export const GRADED = `uniform vec4 uGrade;
 vec3 graded(vec3 c) {
-  vec3 g = uGrade.z * c + vec3((uGrade.x - uGrade.z) * dot(c, vec3(${LUMA})) + uGrade.y);
-  return min(g, ${KNEE.toFixed(3)}) + ${(1 - KNEE).toFixed(3)} * (1.0 - exp(-max(g - ${KNEE.toFixed(3)}, 0.0) / ${(1 - KNEE).toFixed(3)}));
+  highp float y = clamp(dot(c, vec3(${LUMA})), 1e-4, 1.0 - 1e-4);
+  highp float k = 1.0 / (1.0 + exp(-uGrade.y) * pow((1.0 - y) / y, uGrade.x)) / y;
+  return clamp(k * mix(vec3(y), c, uGrade.z), 0.0, 1.0);
 }`;
 // The light on what faces n, for what turns: as sky.js's shade (uLight: its amb and norm).
 const BRIGHT = `uniform vec3 uSunAt;
@@ -117,7 +118,6 @@ uniform mat4 uM;
 uniform vec3 uCam;
 uniform vec2 uEye; // where the camera is
 uniform float uBase;
-uniform vec3 uHaze;
 uniform float uFog;
 uniform float uFar;
 uniform float uNear; // NEAR_AT
@@ -161,7 +161,17 @@ void main() { o = vec4(mix(graded(shaded(vCol)), uHaze, vFog), 1.0); }`;
 const SKY_AT = `uniform sampler2D uSky;
 uniform float uSpan;
 uniform float uSun;
-vec3 skyAt(highp vec3 d, float lod) { return textureLod(uSky, vec2(0.5 + (atan(d.x, d.y) - uSun) / 6.2831853, 1.0 - asin(d.z) / uSpan), lod).rgb; }`;
+uniform float uLighter; // exp(-h) of the grade: lighter by h in log-odds, as lifted
+vec3 skyAt(highp vec3 d, float lod) {
+  vec3 c = textureLod(uSky, vec2(0.5 + (atan(d.x, d.y) - uSun) / 6.2831853, 1.0 - asin(d.z) / uSpan), lod).rgb;
+  return c / mix(uLighter, 1.0, dot(c, vec3(${LUMA})));
+}`;
+// The light with the colours of its sky and haze as its grade lifts them,
+// like the sky's picture (SKY_AT).
+const lifted = L => {
+  const up = c => graded([1, L.grade[3], 1], c);
+  return { ...L, top: up(L.top), low: up(L.low), haze: up(L.haze) };
+};
 
 // The ground in its materials (docs/world3d.md, "Materials"): the photos
 // of the two it has most of, each changed as its corners' colours are from
@@ -836,7 +846,7 @@ export class World3D {
     if (timing) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, timing);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    const { L, plain } = this, parts = [...this.parts.values()];
+    const { plain } = this, L = lifted(this.L), parts = [...this.parts.values()];
     // How far off each block is, seen by `v` from `c`.
     const look = (v, c) => {
       for (const p of parts) for (const [boxes, near] of [[p.boxes, p.near], [p.groves, p.groveNear], [p.decos, p.decoNear]]) {
@@ -854,7 +864,7 @@ export class World3D {
       gl.uniform3f(u.uHaze, ...L.haze);
       gl.uniform1f(u.uFog, this.fog);
       gl.uniform3f(u.uTint, ...L.tint);
-      gl.uniform3fv(u.uGrade, L.grade);
+      gl.uniform4fv(u.uGrade, L.grade);
       if (u.uShade) this.shadows.tell(u, !plain);
       if (u.uSunAt) { gl.uniform3f(u.uSunAt, ...L.sun); gl.uniform2f(u.uLight, L.amb, L.norm); }
       if (u.uMats) {
@@ -865,6 +875,7 @@ export class World3D {
         gl.uniform1f(u.uWet, L.wet);
         gl.uniform1f(u.uSpan, this.skyMap ? this.skySpan : 0);
         gl.uniform1f(u.uSun, Math.atan2(L.sun[0], L.sun[1]));
+        gl.uniform1f(u.uLighter, Math.exp(-L.grade[3]));
       }
       if (u.uLeaves) {
         gl.uniform1i(u.uLeaves, 2);
@@ -1017,6 +1028,7 @@ export class World3D {
     gl.uniform1i(this.skyP.u.uSky, 3);
     gl.uniform1f(this.skyP.u.uSpan, this.skyMap ? this.skySpan : 0);
     gl.uniform1f(this.skyP.u.uSun, Math.atan2(L.sun[0], L.sun[1]));
+    gl.uniform1f(this.skyP.u.uLighter, Math.exp(-L.grade[3]));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
     // The signs, each facing the camera; their edges over what is behind.

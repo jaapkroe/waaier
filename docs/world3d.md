@@ -312,18 +312,20 @@ start:
 - **The sky's picture** of the time of day and the weather
   ([below](#the-sky)).
 - **A colour grade** of the time of day and the weather (`GRADE`), as a
-  camera has: how light, how contrasty and how colourful the world's own
-  colours come out, lit, fitted on photos a model made of it
-  ([generated](generate.md#the-grade)); highlights come slowly nearer
-  white rather than past it. The sky and the haze are pictures of photos
-  already and have none, nor have the names and the rain on the canvas
-  over it.
+  camera has, fitted on photos a model made of the world
+  ([generated](generate.md#the-grade)): how light, how contrasty and how
+  colourful the world's own colours come out, lit, along an S from black
+  to white that keeps both ends' detail. The sky is a picture made like a
+  photo and the haze meets it at the horizon: both are only made lighter
+  or darker, like the photos' sky. The names and the rain on the canvas
+  over it have none.
 - **Shadows** under a clear sky ([below](#shadows)).
 - **Bare trees** in winter: boughs and a haze of twigs.
 - **Rain** as streaks over the picture.
 
-The drawn road (`view/world.js`) has the same sky, light, grade and season
-in its own colours (`palette`). Night is not among the times.
+The drawn road (`view/world.js`) has the same sky, light and season in its
+own colours (`palette`), greyer and darker in the weather (`tone`), without
+the grade, which is of the 3D world's colours. Night is not among the times.
 
 ## Drawing it (`web/js/view/world3d.js`)
 

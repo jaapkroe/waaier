@@ -148,25 +148,31 @@ test('a picture of the sky for each time of day and weather, and of no other', (
 });
 
 // The grade makes the world's colours like photos (generate/grade.mjs fits it): one for each time of day and weather,
-// within what a camera does, as lightOf gives it; it changes lightness and colour as its numbers say, comes slowly
-// nearer white above KNEE and never past it, and [1, 0, 1] leaves every colour below KNEE as it is. The drawn road
-// has its colours tinted and graded.
-test('a colour grade of each time of day and weather: lightness by a and c, colour by s, highlights soft', () => {
+// within what a camera does, with the camera's contrast, as lightOf gives it. Lightness goes along an S that is straight in log-odds, from black
+// to white and never past them; the colour goes with it, as colourful around it as s says; [1, 0, 1] leaves every
+// colour as it is, and [1, h, 1] makes the sky lighter. The drawn road has its own colours, greyer and darker in the
+// weather, and no grade.
+test('a colour grade of each time of day and weather: lightness along an S from black to white, colour with it', () => {
   assert.deepEqual(Object.keys(K.GRADE).sort(), K.TIMES.flatMap(t => K.WEATHERS.map(w => `${t}-${w}`)).sort());
-  for (const [name, [a, c, s]] of Object.entries(K.GRADE)) {
-    // Black lifted by 0.1 at most, white not greyed: within what a camera does.
-    assert.ok(a > 0.8 && a <= 1.8 && c > -0.35 && c < 0.1 && a + c > 0.85 && s > 0.6 && s < 1.6, `${name}: ${[a, c, s]}`);
+  assert.ok(K.CONTRAST > 1 && K.CONTRAST < 2.5, `the contrast: ${K.CONTRAST}`);
+  for (const [name, [b, s, h]] of Object.entries(K.GRADE)) assert.ok(Math.abs(b) < 1.5 && s > 0.6 && s < 1.6 && Math.abs(h) < 2, `${name}: ${[b, s, h]}`);
+  assert.deepEqual(K.lightOf({ time: 'evening', weather: 'rain' }).grade, [K.CONTRAST, ...K.GRADE['evening-rain']]);
+  assert.deepEqual(K.lightOf({}).grade, [K.CONTRAST, ...K.GRADE['day-clear']], 'as lightOf: by day and clear');
+  const near = (p, q, e = 1e-9) => p.forEach((v, i) => assert.ok(Math.abs(v - q[i]) < e, `${p} is not ${q}`));
+  const y = ([r, g, b]) => K.LUMA[0] * r + K.LUMA[1] * g + K.LUMA[2] * b, odds = v => Math.log(v / (1 - v));
+  for (const c of [[0, 0, 0], [1, 1, 1], [0.8, 0.3, 0.1], [0.1, 0.5, 0.75], [0.02, 0.01, 0.005]]) near(K.graded([1, 0, 1], c), c);
+  const c = [0.5, 0.3, 0.2], g = K.graded([1.6, 0.3, 1.2], c);
+  near([odds(y(g))], [1.6 * odds(y(c)) + 0.3]);
+  near(g.map(v => v - y(g)), c.map(v => (y(g) / y(c)) * 1.2 * (v - y(c))));
+  const grey = [0, 0.05, 0.2, 0.5, 0.8, 0.95, 1].map(v => K.graded([1.8, 0.4, 1], [v, v, v])[0]);
+  assert.ok(grey[0] === 0 && grey.at(-1) === 1 && grey.every((v, i) => i === 0 || v > grey[i - 1]), `black to white: ${grey}`);
+  for (const g of Object.values(K.GRADE)) for (const c of [[1, 0, 0], [0, 0, 1], [0.05, 0.1, 0.01], [1, 0.95, 0.2]]) {
+    assert.ok(K.graded([K.CONTRAST, ...g], c).every(v => v >= 0 && v <= 1), `${g} of ${c}`);
   }
-  assert.deepEqual(K.lightOf({ time: 'evening', weather: 'rain' }).grade, K.GRADE['evening-rain']);
-  assert.deepEqual(K.lightOf({}).grade, K.GRADE['day-clear'], 'as lightOf: by day and clear');
-  const near = (p, q) => p.forEach((v, i) => assert.ok(Math.abs(v - q[i]) < 1e-9, `${p} is not ${q}`));
-  const y = ([r, g, b]) => K.LUMA[0] * r + K.LUMA[1] * g + K.LUMA[2] * b;
-  for (const p of [[0, 0, 0], [0.8, 0.3, 0.1], [0.1, 0.5, 0.75]]) near(K.graded([1, 0, 1], p), p);
-  const p = [0.5, 0.3, 0.2], g = K.graded([1.2, -0.05, 1.3], p);
-  near([y(g)], [1.2 * y(p) - 0.05]);
-  near(g.map(v => v - y(g)), p.map(v => 1.3 * (v - y(p))));
-  const w = [0.7, 0.9, 1, 1.5, 3].map(v => K.graded([1, 0, 1], [v, v, v])[0]);
-  assert.ok(w.every((v, i) => v <= 1 && (i === 0 || v > w[i - 1])), `soft above the knee: ${w}`);
-  const L = K.lightOf({ time: 'evening', weather: 'clouds' });
-  near(K.tone(L, [100, 150, 200]), K.graded(L.grade, [100, 150, 200].map((v, i) => (v / 255) * L.tint[i])).map(v => v * 255));
+  assert.ok(y(K.graded([1, 0.5, 1], [0.5, 0.55, 0.6])) > 0.6, 'the sky lighter by h');
+  // The drawn road: as it is by a clear day; greyer and darker in the rain, and tinted.
+  near(K.tone(K.lightOf({}), [180, 214, 146]), [180, 214, 146]);
+  const L = K.lightOf({ time: 'evening', weather: 'rain' }), wet = K.tone(L, [180, 214, 146]), m = y(wet);
+  near(wet.map((v, i) => v / L.tint[i] / L.dim), [180, 214, 146].map(v => y([180, 214, 146]) + (v - y([180, 214, 146])) * L.sat), 1e-6);
+  assert.ok(L.sat < 1 && L.dim < 1 && m < y([180, 214, 146]), `${wet}`);
 });

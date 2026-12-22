@@ -79,13 +79,13 @@ const TOP = 49;
 // is brought near.
 const BASE = 0.62 + 0.38 * 1.25 * Math.sin((TOP * Math.PI) / 180);
 // The weather over that: how grey (0 clear, 1 all grey), its grey, how far
-// one sees at most (m), the light in the shade. How light and colourful the
-// world looks in it is its GRADE.
+// one sees at most (m), the light in the shade; how colourful and how light
+// the drawn road is in it (tone). How the 3D world looks in it is its GRADE.
 const WEATHER = {
-  clear: { grey: 0, sky: null, far: Infinity, amb: 0.62 },
-  clouds: { grey: 0.75, sky: ['#a9b7c3', '#d4dbe0', '#d2d9dd'], far: 9000, amb: 0.8 },
-  fog: { grey: 0.92, sky: ['#cfd6da', '#e4e8ea', '#e1e5e7'], far: 240, amb: 0.86 },
-  rain: { grey: 0.9, sky: ['#d2d9df', '#b3bec6', '#b1bbc2'], far: 1600, amb: 0.84 },
+  clear: { grey: 0, sky: null, far: Infinity, amb: 0.62, sat: 1, dim: 1 },
+  clouds: { grey: 0.75, sky: ['#a9b7c3', '#d4dbe0', '#d2d9dd'], far: 9000, amb: 0.8, sat: 0.9, dim: 0.93 },
+  fog: { grey: 0.92, sky: ['#cfd6da', '#e4e8ea', '#e1e5e7'], far: 240, amb: 0.86, sat: 0.78, dim: 0.97 },
+  rain: { grey: 0.9, sky: ['#d2d9df', '#b3bec6', '#b1bbc2'], far: 1600, amb: 0.84, sat: 0.78, dim: 0.8 },
 };
 
 // A sky's time of day and weather, as its picture and its grade are named;
@@ -95,36 +95,39 @@ const skyName = sky => `${TIMES.includes(sky.time) ? sky.time : 'day'}-${WEATHER
 // generate/skies.py makes it (docs/world3d.md, "The sky").
 export const skyPicture = sky => `skies/${skyName(sky)}.webp`;
 
-// The colour grade of each time of day and weather, as a camera has: what
-// makes the world's own colours, lit, all together like photos of it
-// (generate/grade.mjs; docs/generate.md, "The grade"). [a, c, s]: the
-// lightness (LUMA) times a plus c, the colour around it times s; of N:
-// fitted on N photos. The sky and the haze are of photos already, and have
-// none.
+// The colour grade, as a camera has (generate/grade.mjs; docs/generate.md,
+// "The grade"): what makes the world's own colours, lit, all together like
+// those of photos of it. Their lightness (LUMA) goes along an S that is
+// straight in log-odds, CONTRAST times its own plus b, so that black and
+// white stay so; the colour goes with it, as colourful around it times s.
+// The sky is a picture made like a photo, and the haze meets it at the
+// horizon: both only lighter, like the photos' sky, by h in log-odds. The
+// contrast is the camera's; of each time of day and weather [b, s, h], of
+// N: fitted on N photos.
+export const CONTRAST = 1.774;
 export const GRADE = {
-  'day-clear': [1.8, -0.236, 0.968], // of 138
-  'day-clouds': [1.631, -0.236, 0.956], // of 138
-  'day-fog': [0.905, 0.066, 0.786], // of 69
-  'day-rain': [1.721, -0.216, 1.092], // of 122
-  'evening-clear': [1.463, -0.163, 1.258], // of 128
-  'evening-clouds': [1.7, -0.245, 1.025], // of 130
-  'evening-fog': [1.177, -0.045, 0.856], // of 104
-  'evening-rain': [1.8, -0.229, 1.107], // of 100
-  'morning-clear': [1.416, -0.113, 1.323], // of 139
-  'morning-clouds': [1.738, -0.277, 0.823], // of 69
-  'morning-fog': [0.895, 0.083, 0.791], // of 108
-  'morning-rain': [1.714, -0.2, 1.21], // of 54
+  'day-clear': [0.714, 0.846, 0.159], // of 138
+  'day-clouds': [0.421, 0.936, 0.71], // of 138
+  'day-fog': [0.319, 0.791, 0.457], // of 69
+  'day-rain': [0.81, 0.843, 1.248], // of 122
+  'evening-clear': [0.55, 1.199, 0.268], // of 128
+  'evening-clouds': [0.483, 0.962, 1.154], // of 130
+  'evening-fog': [0.413, 0.864, 0.444], // of 104
+  'evening-rain': [0.854, 0.861, 1.543], // of 100
+  'morning-clear': [0.714, 1.218, 0.248], // of 139
+  'morning-clouds': [0.369, 0.87, 0.811], // of 69
+  'morning-fog': [0.379, 0.778, 0.269], // of 108
+  'morning-rain': [0.941, 0.902, 0.851], // of 54
 };
 // How much each of red, green and blue makes a colour light.
 export const LUMA = [0.3, 0.59, 0.11];
-// Above KNEE a graded colour comes ever more slowly nearer white, as on
-// film, and never past it.
-export const KNEE = 0.8;
-// A colour [r, g, b] of 0..1 graded ([a, c, s] of GRADE); the 3D world's
-// shaders do the same (view/world3d.js, GRADED).
-export function graded([a, c, s], rgb) {
-  const y = LUMA[0] * rgb[0] + LUMA[1] * rgb[1] + LUMA[2] * rgb[2];
-  return rgb.map(v => s * v + (a - s) * y + c).map(g => Math.min(g, KNEE) + (1 - KNEE) * (1 - Math.exp(-Math.max(g - KNEE, 0) / (1 - KNEE))));
+// A colour [r, g, b] of 0..1 graded by [p, b, s]: [CONTRAST, b, s] of a
+// GRADE, or [1, h, 1] for its sky; within 0..1. The 3D world's shaders do
+// the same (view/world3d.js, GRADED and SKY_AT).
+export function graded([p, b, s], rgb) {
+  const y = Math.min(Math.max(LUMA[0] * rgb[0] + LUMA[1] * rgb[1] + LUMA[2] * rgb[2], 1e-4), 1 - 1e-4);
+  const k = 1 / (1 + Math.exp(-b) * ((1 - y) / y) ** p) / y;
+  return rgb.map(v => Math.min(1, Math.max(0, k * (y + s * (v - y)))));
 }
 
 // The light of a sky (skyOf's): colours as [r, g, b] of 0..1.
@@ -133,7 +136,8 @@ export function graded([a, c, s], rgb) {
 // nearly as light at every hour (a low sun lights it less, and what faces
 // the sun more), and the tint is the colour of the light.
 // far: m, the most one sees; rain, wet: 0..1; clouds: how many and how
-// grey; snow: the snow line (m); grade: its GRADE.
+// grey; snow: the snow line (m); grade: [CONTRAST, b, s, h] of its GRADE;
+// sat, dim: the weather's (tone).
 export function lightOf(sky) {
   const t = TIME[sky.time] || TIME.day, w = WEATHER[sky.weather] || WEATHER.clear;
   // By day the sun stands as high as at noon: 90° less how far the route
@@ -157,16 +161,20 @@ export function lightOf(sky) {
   const haze = g ? mix(hex(t.haze), g[2], w.grey) : hex(t.haze);
   const tint = mix(t.tint, [1, 1, 1], w.grey * 0.7);
   return {
-    top, low, haze, sun, amb, norm, tint, far: w.far,
+    top, low, haze, sun, amb, norm, tint, far: w.far, sat: w.sat, dim: w.dim,
     rain: sky.weather === 'rain' ? 1 : 0, wet: sky.weather === 'rain' ? 1 : 0, fog: sky.weather === 'fog' ? 1 : 0,
     clouds: { n: { clear: 8, clouds: 22, fog: 4, rain: 24 }[sky.weather] ?? 8, grey: w.grey, warm: sky.time === 'evening' ? 1 : sky.time === 'morning' ? 0.5 : 0 },
-    snow: snowLine(sky.season, sky.lat), grade: GRADE[skyName(sky)],
+    snow: snowLine(sky.season, sky.lat), grade: [CONTRAST, ...GRADE[skyName(sky)]],
   };
 }
 
 // The light on a face with normal (nx, ny, nz), as lightOf gives it.
 export const shade = L => (nx, ny, nz) => (L.amb + (1 - L.amb) * 1.25 * Math.max(0, nx * L.sun[0] + ny * L.sun[1] + nz * L.sun[2])) * L.norm;
 
-// A colour [r, g, b] (0..255) in that light: tinted and graded, as the 3D
-// world has it. For what is drawn without the GPU (view/world.js).
-export const tone = (L, c) => graded(L.grade, c.map((v, i) => (v / 255) * L.tint[i])).map(v => Math.max(0, v * 255));
+// A colour [r, g, b] (0..255) in that light, as the drawn road has it
+// (view/world.js): greyer and darker in the weather, and tinted. Its colours
+// are its own, not the world's, and have no grade.
+export function tone(L, c) {
+  const y = LUMA[0] * c[0] + LUMA[1] * c[1] + LUMA[2] * c[2];
+  return c.map((v, i) => Math.max(0, Math.min(255, (y + (v - y) * L.sat) * L.tint[i] * L.dim)));
+}

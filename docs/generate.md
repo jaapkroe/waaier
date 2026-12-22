@@ -84,19 +84,22 @@ seconds.
 
 ## The grade (`generate/grade.mjs`)
 
-Not a picture but three numbers for each time of day and weather, `GRADE`
-in `engine/sky.js`, in git. They are fitted on photos FLUX.2 klein made of
-the 3D world for an earlier trial (`painter/teach.py` on the branch
-`neural-frames`): it painted them over the world's own pictures, of the
-routes in every season, time and weather, and each clip keeps the cameras
-it was taken from. The script draws the world as it is now, without a
-grade, from those cameras, and finds for each time of day and weather what
-makes the world's pixels, all together, like the photos' (`fit`): their
-lightness by its spread and middle, with no more contrast added than
-`MOST`, their colour by its spread. Not the sky's, which is a photo
-already; and not pixel by pixel: where the photo has something other than
-ours (a rider, a tree it thought up), such a fit flattens the picture. It
-needs the worlds and the pictures above; the photos are kept where they
-were made, not in git. Run it again when the world's colours change much.
+Not a picture but a few numbers, `CONTRAST` and three for each time of day
+and weather, `GRADE` in `engine/sky.js`, in git. They are fitted on photos
+FLUX.2 klein made of the 3D world for an earlier trial (`painter/teach.py`
+on the branch `neural-frames`): it painted them over the world's own
+pictures, of the routes in every season, time and weather, and each clip
+keeps the cameras it was taken from. The script draws the world as it is
+now, without a grade, from those cameras, and finds for each time of day and
+weather what makes its pixels, all together, like the photos' (`fit`). Of
+the world's own, with hardly any haze in them: the lightness by its
+percentiles along an S, whose contrast, the camera's, is one for all, and
+the colour by its spread. Of the sky's: its lightness alone. What the photos
+have more of in one weather (the spread of a wet road that shines) is in
+their world, not in their camera, and the grade does not stretch ours to it.
+Not pixel by pixel: where the photo has something other than ours (a rider,
+a tree it thought up), such a fit flattens the picture. It needs the worlds
+and the pictures above; the photos are kept where they were made, not in
+git. Run it again when the world's colours or the skies change much.
 
     node generate/grade.mjs CLIPS

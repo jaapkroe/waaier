@@ -193,6 +193,34 @@ try {
     await until('the pictures of its trees and plants', async () => sheets.every(a => pictures.includes(a)));
   }
   console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road and the pictures of its sky, materials, trees and plants');
+  // The 3D world's shaders grade as sky.js's graded() does (world3d.js's GRADED), with each grade, within a step of
+  // 255 or two.
+  const apart = await c.page.evaluate(async () => {
+    const [{ GRADED }, { CONTRAST, GRADE, graded }] = await Promise.all([import('/js/view/world3d.js'), import('/js/engine/sky.js')]);
+    const cs = [[0, 0, 0], [1, 1, 1], [0.5, 0.3, 0.2], [0.1, 0.5, 0.75], [0.05, 0.1, 0.01], [0.9, 0.85, 0.7], [0.3, 0.3, 0.32], [1, 0.95, 0.2]];
+    const gl = new OffscreenCanvas(cs.length, 1).getContext('webgl2'), p = gl.createProgram();
+    for (const [kind, src] of [[gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }'],
+      [gl.FRAGMENT_SHADER, `precision mediump float;\nuniform vec3 uC[${cs.length}];\n${GRADED}\nout vec4 o;\nvoid main() { o = vec4(graded(uC[int(gl_FragCoord.x)]), 1.0); }`]]) {
+      const sh = gl.createShader(kind);
+      gl.shaderSource(sh, `#version 300 es\n${src}`);
+      gl.compileShader(sh);
+      gl.attachShader(p, sh);
+    }
+    gl.linkProgram(p);
+    gl.useProgram(p);
+    gl.uniform3fv(gl.getUniformLocation(p, 'uC'), cs.flat());
+    let most = 0;
+    for (const g of Object.values(GRADE).map(g => [CONTRAST, ...g])) {
+      gl.uniform4fv(gl.getUniformLocation(p, 'uGrade'), g);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const px = new Uint8Array(4 * cs.length);
+      gl.readPixels(0, 0, cs.length, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      cs.forEach((c, i) => graded(g, c).forEach((v, k) => { most = Math.max(most, Math.abs(v * 255 - px[4 * i + k])); }));
+    }
+    return most;
+  });
+  assert.ok(apart <= 2, `the shaders grade as graded() does: ${apart} of 255 apart`);
+  console.log('ok  the 3D world\'s shaders grade as graded() does');
 
   // A host's kept plan, while its road comes: shown as kept, and a change
   // then goes to the group with the road, and is kept.

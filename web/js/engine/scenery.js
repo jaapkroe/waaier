@@ -10,7 +10,7 @@
 // hangs a skirt from its edges, so no gap shows where it meets a coarser one.
 import { BASE, PATH, country, region } from './looks.js';
 import { at, place, turn } from './route.js';
-import { lightOf, seasonal, shade } from './sky.js';
+import { LUMA, lightOf, seasonal, shade } from './sky.js';
 import { DETAIL, Pen, along, house, lamp, part, thing } from './things.js';
 import { kerbs, mainOf, rankOf, wayOut } from './junction.js';
 import { pattern } from './lines.js';
@@ -2811,7 +2811,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     // as much lighter or darker as their land (LAND_OF) is now than in
     // summer, and the rest of that change added.
     const LAND_OF = { fern: FOREST, reed: WET };
-    const lum = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    const lum = c => LUMA[0] * c[0] + LUMA[1] * c[1] + LUMA[2] * c[2];
     const tint = Object.fromEntries(SHEETS.filter(x => LAND_OF[x.name]).map(({ name, plain }) => {
       const was = summer(LAND_OF[name]), is = [0, 0, 0];
       for (const n of [0.1, 0.3, 0.5, 0.7, 0.9]) paint(is, LAND_OF[name], n, 0.2, own, now.fields);

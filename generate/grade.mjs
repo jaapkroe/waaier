@@ -2,7 +2,7 @@
 // (engine/sky.js's GRADE; docs/generate.md, "The grade"): the world as it is
 // now, without a grade, at the camera of each photo FLUX.2 klein made of
 // it, and what makes the world's pixels of one time and weather, all
-// together, like those of the photos.
+// together, like those of the photos, and its sky's like theirs.
 //
 //   node generate/grade.mjs CLIPS
 //
@@ -11,12 +11,12 @@
 // its sky and the cameras of its pictures, and <name>-photo.png, the photo
 // of its third. From the repository's root, on a computer with a GPU, with
 // Playwright, the worlds, skies, textures and plants (make worlds, skies,
-// textures, plants); prints GRADE.
+// textures, plants); prints CONTRAST and GRADE.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { URL, serve } from '../test/ui/lib.mjs';
-import { LUMA } from '../web/js/engine/sky.js';
+import { LUMA, graded } from '../web/js/engine/sky.js';
 
 const [clips] = process.argv.slice(2);
 if (!clips) throw new Error('node generate/grade.mjs CLIPS');
@@ -25,10 +25,10 @@ for (const dir of ['worlds', 'skies', 'textures', 'plants']) {
 }
 // The size the pictures are compared at, after the photo's; the camera's
 // speed as the clips were taken (painter/capture.mjs's SPEED); how long a
-// world may take to be built (ms); the most contrast a grade may add: what
-// the photos have more of because of what ours lacks (a wet road that
-// shines in the rain) is not made up by it, which would wash out the rest.
-const W = 640, H = 384, SMALL = 4, SPEED = 35 / 3.6, BUILT = 120000, MOST = 1.8;
+// world may take to be built, or a part of it (ms); the most of a pixel that
+// may be of the haze or the sky, which the grade does not change; the
+// percentiles of the lightness that are to meet.
+const W = 640, H = 384, SMALL = 4, SPEED = 35 / 3.6, BUILT = 120000, NEAR = 0.2, Q = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
 
 // The clips by route and sky, so that each world is built once.
 const groups = new Map();
@@ -41,10 +41,11 @@ for (const name of readdirSync(clips).filter(f => f.endsWith('.json')).map(f => 
 
 // In the page: of each clip of a route and sky, the world without a grade at
 // the camera of its third picture, as the clip went there, and the photo,
-// both in pixels of SMALL × SMALL as RGB bytes, and which of those are all
-// of the world, not of the sky: [ours, theirs, world]; null for one whose
-// camera was further back (its `wider`), whose view is not ours.
-async function take({ id, season, time, weather, list, W, H, SMALL, SPEED, BUILT }) {
+// both in pixels of SMALL × SMALL as RGB bytes, and which of those are of
+// the world, with less than NEAR of the haze or the sky in any of its
+// pixels (1), or all of the sky (2): [ours, theirs, which]; null for one
+// whose camera was further back (its `wider`), whose view is not ours.
+async function take({ id, season, time, weather, list, W, H, SMALL, SPEED, BUILT, NEAR }) {
   const [{ World }, { World3D }, { unpack }] = await Promise.all([import('/js/view/world.js'), import('/js/view/world3d.js'), import('/js/engine/route.js')]);
   const route = unpack(await (await fetch(`/roads/${id}.json`)).json());
   const box = document.body.appendChild(document.createElement('div'));
@@ -55,19 +56,20 @@ async function take({ id, season, time, weather, list, W, H, SMALL, SPEED, BUILT
   w3.c.style.cssText = c.style.cssText;
   Object.defineProperty(w3, 'scale', { get: () => 1 });
   w3.pace = { frame() {} };
-  w3.L.grade = [1, 0, 1];
-  const until = Date.now() + BUILT;
-  for (w3.go(list[0].frames[0].d); !w3.ready && !w3.failed; w3.go(list[0].frames[0].d)) {
-    if (Date.now() > until) throw new Error('not built in time');
-    await new Promise(r => setTimeout(r, 50));
-  }
+  w3.L.grade = [1, 0, 1, 0];
+  // Until done() holds, going to d; at most BUILT.
+  const go = async (d, done) => {
+    for (const until = Date.now() + BUILT; (w3.go(d), !done()); await new Promise(r => setTimeout(r, 30))) {
+      if (Date.now() > until) throw new Error(`not built in time at ${d} m`);
+    }
+  };
+  await go(list[0].frames[0].d, () => w3.ready || w3.failed);
   if (w3.failed) throw new Error(w3.failed);
   await w3.pictures;
   const o = new OffscreenCanvas(W, H), g = o.getContext('2d', { willReadFrequently: true }), w = W / SMALL, h = H / SMALL;
-  // The picture on o in pixels of SMALL × SMALL; and which of them have no
-  // pixel of the sky drawn magenta.
-  const small = () => {
-    const data = g.getImageData(0, 0, W, H).data, s = new Uint8Array(w * h * 3);
+  // The picture on o in pixels of SMALL × SMALL.
+  const small = data => {
+    const s = new Uint8Array(w * h * 3);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let k = 0; k < 3; k++) {
       let a = 0;
       for (let j = 0; j < SMALL; j++) for (let i = 0; i < SMALL; i++) a += data[((y * SMALL + j) * W + x * SMALL + i) * 4 + k];
@@ -75,15 +77,20 @@ async function take({ id, season, time, weather, list, W, H, SMALL, SPEED, BUILT
     }
     return Array.from(s);
   };
-  const ground = () => {
-    const data = g.getImageData(0, 0, W, H).data, s = [];
+  const shot = () => { g.drawImage(w3.c, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
+  // Which pixels of SMALL × SMALL are of the world and which of the sky:
+  // drawn again with the sky and the haze magenta, how much of the haze's
+  // green each pixel lost is how much of it is of the haze, or the sky.
+  const which = (was, now, haze) => {
+    const s = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      let sky = false;
+      let most = 0, sky = true;
       for (let j = 0; j < SMALL; j++) for (let i = 0; i < SMALL; i++) {
         const p = ((y * SMALL + j) * W + x * SMALL + i) * 4;
-        sky ||= data[p + 1] < 96 && data[p] > 128 && data[p + 2] > 128;
+        most = Math.max(most, (was[p + 1] - now[p + 1]) / 255 / haze);
+        sky &&= now[p] > 252 && now[p + 1] < 3 && now[p + 2] > 252;
       }
-      s.push(sky ? 0 : 1);
+      s.push(most < NEAR ? 1 : sky ? 2 : 0);
     }
     return s;
   };
@@ -93,50 +100,69 @@ async function take({ id, season, time, weather, list, W, H, SMALL, SPEED, BUILT
     w3.pedal.clear();
     const dt = Math.max(1e-3, (frames[1].d - frames[0].d) / SPEED);
     for (const f of frames) {
-      for (w3.go(f.d); w3.waiting || w3.job; w3.go(f.d)) await new Promise(r => setTimeout(r, 30));
+      await go(f.d, () => !w3.waiting && !w3.job);
       w3.drawn = '';
       w3.draw({ route, d: f.d, dt, wider: 0, riders: [] });
     }
     const at = frames[2].at;
     if (Math.hypot(w3.cam.x - at[0], w3.cam.y - at[1], w3.cam.z - at[2]) > 0.05) { out.push(null); continue; }
-    g.drawImage(w3.c, 0, 0, W, H);
-    const ours = small();
-    // Once more, as still as may be, with the sky magenta.
+    const ours = shot();
+    // Once more, as still as may be, with the sky and the haze magenta.
     const { L, skyMap } = w3;
-    w3.L = { ...L, top: [1, 0, 1], low: [1, 0, 1] };
+    w3.L = { ...L, top: [1, 0, 1], low: [1, 0, 1], haze: [1, 0, 1] };
     w3.skyMap = null;
     w3.drawn = '';
     w3.draw({ route, d: frames[2].d, dt: 1e-9, wider: 0, riders: [] });
-    g.drawImage(w3.c, 0, 0, W, H);
-    const world = ground();
+    const mask = which(ours, shot(), L.haze[1]);
     w3.L = L;
     w3.skyMap = skyMap;
     g.drawImage(await createImageBitmap(await (await fetch(`/photo/${name}`)).blob()), 0, 0, W, H);
-    out.push([ours, small(), world]);
+    out.push([small(ours), small(g.getImageData(0, 0, W, H).data), mask]);
   }
   return out;
 }
 
-// What makes the world's pixels of ours like theirs: the lightness's 10th,
-// 50th and 90th percentiles meet (a and c by least squares over the three,
-// a at most MOST), and the colour's spread around it, from its 10th to its
-// 90th percentile (s, the ratio of the two). With those percentiles.
-function fit(pairs) {
-  const Y = [[], []], C = [[], []];
-  for (const [ours, theirs, world] of pairs) [ours, theirs].forEach((p, s) => {
-    for (let i = 0; i < world.length; i++) {
-      if (!world[i]) continue;
-      const [r, g, b] = [p[3 * i] / 255, p[3 * i + 1] / 255, p[3 * i + 2] / 255], y = LUMA[0] * r + LUMA[1] * g + LUMA[2] * b;
-      Y[s].push(y);
-      C[s].push([b - y, r - y]);
-    }
-  });
-  const at = (xs, q) => { const s = [...xs].sort((a, b) => a - b); return q.map(p => s[Math.floor(p * (s.length - 1))]); };
-  const q = Y.map(y => at(y, [0.1, 0.5, 0.9]));
-  const mo = (q[0][0] + q[0][1] + q[0][2]) / 3, mt = (q[1][0] + q[1][1] + q[1][2]) / 3;
-  const a = Math.min(MOST, q[0].reduce((p, x, i) => p + (x - mo) * (q[1][i] - mt), 0) / q[0].reduce((p, x) => p + (x - mo) ** 2, 0));
-  const spread = cs => [0, 1].reduce((p, k) => { const [lo, hi] = at(cs.map(c => c[k]), [0.1, 0.9]); return p + hi - lo; }, 0);
-  return { grade: [a, mt - a * mo, spread(C[1]) / spread(C[0])], q };
+// What makes the world's pixels of ours like theirs, of each time and
+// weather (by): the lightness's percentiles Q meet, by a straight line in
+// log-odds, whose slope p, the contrast, is that of all of them together
+// (by least squares over each one's percentiles about its mean) and whose
+// offset b is each one's; then the colour's spread around it, from its 10th
+// to its 90th percentile, of ours graded so meets that of theirs (s, the
+// ratio of the two). The sky's percentiles meet by a shift in log-odds
+// alone (h, their mean). With the lightness's 10th, 50th and 90th
+// percentiles of ours, theirs and ours graded, of the world and of the sky.
+function fit(by) {
+  const lum = c => LUMA[0] * c[0] + LUMA[1] * c[1] + LUMA[2] * c[2];
+  const at = (xs, q) => { const s = Float64Array.from(xs).sort(); return q.map(p => s[Math.floor(p * (s.length - 1))]); };
+  const odds = y => { const v = Math.min(Math.max(y, 1e-3), 1 - 1e-3); return Math.log(v / (1 - v)); };
+  const mean = xs => xs.reduce((a, v) => a + v, 0) / xs.length;
+  const ten = cs => at(cs.map(lum), [0.1, 0.5, 0.9]);
+  // Of pairs: [[ours, theirs] of the world, [ours, theirs] of the sky], each [r, g, b] of 0..1.
+  const pixels = pairs => {
+    const rgb = [[[], []], [[], []]];
+    for (const [ours, theirs, which] of pairs) [ours, theirs].forEach((p, s) => {
+      for (let i = 0; i < which.length; i++) if (which[i]) rgb[which[i] - 1][s].push([p[3 * i] / 255, p[3 * i + 1] / 255, p[3 * i + 2] / 255]);
+    });
+    return rgb;
+  };
+  const xy = new Map([...by].map(([k, pairs]) => [k, pixels(pairs)[0].map(cs => at(cs.map(lum), Q).map(odds))]));
+  let sxy = 0, sxx = 0;
+  for (const [x, y] of xy.values()) x.forEach((v, i) => { sxy += (v - mean(x)) * (y[i] - mean(y)); sxx += (v - mean(x)) ** 2; });
+  const p = sxy / sxx;
+  const spread = cs => [2, 0].reduce((a, k) => { const [lo, hi] = at(cs.map(c => c[k] - lum(c)), [0.1, 0.9]); return a + hi - lo; }, 0);
+  return {
+    p,
+    each: [...by].map(([k, pairs]) => {
+      const [world, sky] = pixels(pairs), [x, y] = xy.get(k), b = mean(y) - p * mean(x);
+      const s = spread(world[1]) / spread(world[0].map(c => graded([p, b, 1], c)));
+      const [xs, ys] = sky.map(cs => at(cs.map(lum), Q).map(odds)), h = mean(ys) - mean(xs);
+      return {
+        k, n: pairs.length, grade: [b, s, h],
+        world: [...world, world[0].map(c => graded([p, b, s], c))].map(ten),
+        sky: [...sky, sky[0].map(c => graded([1, h, 1], c))].map(ten),
+      };
+    }),
+  };
 }
 
 const stop = await serve();
@@ -156,7 +182,7 @@ try {
     await page.goto(URL);
     let pairs;
     try {
-      pairs = await page.evaluate(take, { id, season, time, weather, list, W, H, SMALL, SPEED, BUILT });
+      pairs = await page.evaluate(take, { id, season, time, weather, list, W, H, SMALL, SPEED, BUILT, NEAR });
     } catch (e) {
       console.error(`${key}: left out, ${e.message.split('\n')[0]}`);
       continue;
@@ -166,12 +192,14 @@ try {
     for (const p of pairs) if (p) { by.get(k).push(p.map(x => Uint8Array.from(x))); kept++; }
     console.error(`${key}: ${n} clips, ${kept} kept`);
   }
-  const f3 = v => +v.toFixed(3);
+  const f3 = v => +v.toFixed(3), { p, each } = fit(new Map([...by].sort()));
+  console.log(`export const CONTRAST = ${f3(p)};`);
   console.log('export const GRADE = {');
-  for (const [k, pairs] of [...by].sort()) {
-    const { grade, q } = fit(pairs);
-    console.log(`  '${k}': [${grade.map(f3).join(', ')}], // of ${pairs.length}`);
-    console.error(`${k}: lightness 10/50/90 ours ${q[0].map(f3).join(' ')}, theirs ${q[1].map(f3).join(' ')}`);
+  for (const { k, n, grade, world, sky } of each) {
+    console.log(`  '${k}': [${grade.map(f3).join(', ')}], // of ${n}`);
+    for (const [what, q] of [['world', world], ['sky', sky]]) {
+      console.error(`${k}: ${what}'s lightness 10/50/90 ours ${q[0].map(f3).join(' ')}, theirs ${q[1].map(f3).join(' ')}, graded ${q[2].map(f3).join(' ')}`);
+    }
   }
   console.log('};');
 } finally {
