@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [group, trainer, more, sound, worlds, results, audit]
+        check: [group, trainer, more, sound, worlds, app, results, audit]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
