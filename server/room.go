@@ -53,6 +53,7 @@ type message struct {
 	Op    string          `json:"op"`
 	X     float64         `json:"x"`
 	P     []float64       `json:"p"`
+	At    float64         `json:"at"` // pos: when that was, ms by the server's clock as the phone has it
 	To    string          `json:"to"`
 	Desc  *desc           `json:"desc"`
 	Mic   bool            `json:"mic"`
@@ -230,6 +231,17 @@ type rider struct {
 	talk   float64 // messages they may still send in a row (talks)
 	talkAt time.Time
 	st     *seat // its seat in the game log's ride, while it rides on it (gamelog.go)
+}
+
+// said is when a place (pos) was true: at, in ms by this clock as the phone
+// has it, but no more than a second ago and never later than now; now for an
+// older app, which does not say.
+func said(at float64, now time.Time) time.Time {
+	ago := float64(now.UnixMilli()) - at
+	if at <= 0 || ago <= 0 {
+		return now
+	}
+	return now.Add(-time.Duration(min(ago, 1000)) * time.Millisecond)
 }
 
 // clock is the workout as the coach leads it: Pos seconds at At (ms), going
@@ -715,7 +727,7 @@ func (c *client) handle(m *message) {
 			if p.pos == nil {
 				p.from = m.P[0]
 			}
-			p.pos, p.posAt, p.fresh = m.P, time.Now(), true
+			p.pos, p.posAt, p.fresh = m.P, said(m.At, time.Now()), true
 			r.moves(p)
 			r.ridden(p)
 		}

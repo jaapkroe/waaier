@@ -28,7 +28,7 @@ JSON over a websocket at `/ws`, `t` says what a message is.
 | `chat {k, text}` | anyone: a short word to the room, as `say` but small, and no countdown |
 | `cheer {id}` | anyone: a thumbs-up, on that rider's screen |
 | `sum {s}` | a rider, after the ride: their own numbers of it, for everyone's overview: `secs`, `dist` (m), `power`, `np` (W), `hr` (bpm), `on` (s on target, of `aimed`, the seconds with one), `zones` (s in each power zone, 7) and `hrzones` (s in each heart rate zone, 5). Not from who watches |
-| `pos {p}` | 4 a second: metres, speed, speed (the same twice), watts, rpm, bpm, flags (2: passing, overlapping one ahead and faster), and the rider's own target in watts (0 without one; an older app leaves it out). Not from who watches |
+| `pos {p, at}` | 4 a second: metres, speed, speed (the same twice), watts, rpm, bpm, flags (2: passing, overlapping one ahead and faster), and the rider's own target in watts (0 without one; an older app leaves it out). `at`: when that was, in ms by the server's clock as the phone measures it, held to the last second; without it (an older app) when it came in. Not from who watches |
 | `time {id, x}` | a time of your own in this ride, in seconds: `fin` at the finish, `k1`, `k2`, … over a climb, `s` over the sprint. In the rider's `times` in `room` until the next `start`; 16 at most. Not from who watches |
 | `call`, `rtc` | who is in the call, and the WebRTC descriptions, as in jannie; `call` with a session id another place in the room has is ignored, as that place would hear what is meant for the other, and speak as them |
 | `leave`, `ping` | |
@@ -50,10 +50,13 @@ The workout's clock is `{pos, at, run}`: second `pos` at server time `at`.
 Each phone measures its offset to the server's clock and works out the rest.
 A `pack` it times by its own place in it: it knows when it sent that, so
 when the pack left the server (that place's age later) and when each other
-place in it was true (its age before that), everyone's way to the server
-taken as long as its own. So a busy phone that gets to a pack late does not
-show the others behind where they are. Without a place of its own in it,
-it counts from when the pack came, less half the way back.
+place in it was true (its age before that). So a busy phone that gets to a
+pack late does not show the others behind where they are. Without a place of
+its own in it, it counts from when the pack came, less half the way back.
+Between two packs the others ride on at their speed; of what a new one says
+otherwise a fifth counts at once (all of it over 3 m), as most of it is the
+network's, and it is shown over a second, so nobody jumps or rolls backwards
+(`web/js/engine/heard.js`).
 
 **The sky.** The plan can have a `sky`: `{season, time, weather}`, the
 season (`spring` `summer` `autumn` `winter`), the time of day (`morning`

@@ -19,6 +19,11 @@ test('the gap in seconds: the distance at the speed of the one behind', () => {
   // Everyone, from the front to the back, in metres and seconds.
   assert.deepEqual(X.gaps(me, others).map(o => [o.id, o.up, o.m, o.secs]), [['a', true, 40, 4], ['b', true, 20, 2], ['c', false, 30, 5]]);
   assert.deepEqual(X.standings([...others, { id: 'me', ...me }, { id: 'e', d: 950, fin: 280 }]).map(o => o.id).join(''), 'edabmec');
+  // Side by side the order of the bunch holds, by a little: b just ahead of
+  // me stays behind me; who is not in it goes by where it is.
+  const by = [{ id: 'b', d: 500.4, speed: 10 }, { id: 'a', d: 540, speed: 9 }, { id: 'x', d: 490, speed: 9 }], order = ['a', 'me', 'b'];
+  assert.deepEqual(X.gaps({ id: 'me', ...me }, by, null, order).map(o => [o.id, o.up]), [['a', true], ['b', false], ['x', false]]);
+  assert.equal(X.standings([...by, { id: 'me', ...me }], order).map(o => o.id).join(' '), 'a me b x');
 });
 
 // The words on the bike go by the shelter the physics gives: in a wheel is

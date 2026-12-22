@@ -244,8 +244,28 @@ func TestARideWithACoach(t *testing.T) {
 	if len(v.R) != 1 || v.R[0][0] != b.me || v.R[0][2].([]any)[0] != 120.5 {
 		t.Errorf("pack %v", v.R)
 	}
+	// A place that says when it was true is as old as that in the pack.
+	b.say(fmt.Sprintf(`{"t":"pos","p":[130,9.1,9.1,210,90,150,0],"at":%d}`, time.Now().UnixMilli()-700))
+	v = a.until("an older place", func(v *view) bool { return v.T == "pack" && v.R[0][2].([]any)[0] == 130.0 })
+	if age := v.R[0][1].(float64); age < 700 {
+		t.Errorf("%v ms old", age)
+	}
 	b.say(`{"t":"stop"}`)
 	a.until("lobby", func(v *view) bool { return v.Room.Phase == "lobby" && v.Room.Coach != "" })
+}
+
+// When a place was true, as the phone says it: a second ago at most and never
+// later than now, as its clock may be wrong; now when it does not say.
+func TestSaid(t *testing.T) {
+	now := time.Now()
+	for _, c := range []struct{ at, ago int64 }{{-300, 300}, {-1000, 1000}, {-60000, 1000}, {0, 0}, {5000, 0}} {
+		if got := now.Sub(said(float64(now.UnixMilli()+c.at), now)).Milliseconds(); got != c.ago {
+			t.Errorf("said %d ms from now: %d ms ago, not %d", c.at, got, c.ago)
+		}
+	}
+	if got := said(0, now); !got.Equal(now) {
+		t.Errorf("an older app: %v", got)
+	}
 }
 
 // A race: each rider's times reach everyone, and stay until the next start.

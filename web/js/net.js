@@ -1,6 +1,7 @@
 // The room on the server: who is there, the plan, the coach's clock, and
 // where everyone rides.
 import { linkOf } from './engine/club.js';
+import { Heard } from './engine/heard.js';
 import { unpack } from './engine/route.js';
 import { store } from './store.js';
 import { socket } from './where.js';
@@ -73,9 +74,7 @@ export const net = {
     ws = null;
     Object.assign(this, { room: null, code: '', route: null, routeV: 0, online: false, from: 0, watch: false, mate: '' });
     paired.set(undefined);
-    spots.clear();
-    road.clear();
-    far.clear();
+    heard.clear();
   },
   send,
   profile(rider) { if (want) want.rider = rider; send({ t: 'me', rider }); },
@@ -176,9 +175,9 @@ function hear(m) {
       return;
     case 'room':
       offset ??= m.now - Date.now();
-      if (net.room && net.room.ride !== m.room.ride) far.clear();
+      if (net.room && net.room.ride !== m.room.ride) heard.far.clear();
       net.room = m.room;
-      for (const id of spots.keys()) if (!m.room.riders.some(r => r.id === id)) spots.delete(id);
+      for (const id of heard.spots.keys()) if (!m.room.riders.some(r => r.id === id)) heard.spots.delete(id);
       emit('room');
       return;
     case 'route': net.route = m.route; net.routeV = m.v; emit('route'); return;
@@ -197,55 +196,32 @@ function hear(m) {
 
 // ---------- where the others are ----------
 
-const spots = new Map(); // rider id → what it last said, when, and where we show it
-let sentAt = [];         // my last places sent, [d, when on my clock], to time the packs by
-const road = new Map();  // rider id → metres, as the last pack said: mine too, the same on every phone
-const far = new Map();   // ... and as the last pack that had them said, this ride: who stopped is in no pack
+const heard = new Heard();
+let sentAt = []; // my last places sent, [d, when on my clock], to time the packs by
 
 // When each place was true, on my clock: their age before the moment the
 // pack left the server. That moment is when my own place in it left me, as
-// I timed it (sentAt), and its age; each one's way to the server taken as
-// long as mine. So a busy phone that gets to the pack late does not show
-// the others behind where they are. Without a place of mine in it (who
-// watches, a second screen, just after a reload): from when it came, less
-// half the way back.
+// I timed it (sentAt), and its age. So a busy phone that gets to the pack
+// late does not show the others behind where they are. Without a place of
+// mine in it (who watches, a second screen, just after a reload): from when
+// it came, less half the way back.
 function pack(list) {
-  road.clear();
-  for (const [id, , p] of list) { road.set(id, p[0]); far.set(id, p[0]); }
   const now = performance.now();
   const own = list.find(([id]) => id === net.you);
   const left = own && sentAt.findLast(([d]) => d === own[2][0]);
   const base = left ? Math.min(now, left[1] + own[1]) : now - Math.min(150, trip / 2 || 0);
-  for (const [id, age, p] of list) {
-    if (id === net.you && !net.mate) continue;
-    const [d, v, speed, power, cadence, hr, flags, aim = 0] = p; // aim: their own target, W
-    const at = base - age;
-    const s = spots.get(id) || { id, show: d + (speed * (now - at)) / 1000 };
-    spots.set(id, Object.assign(s, { d, v, speed, power, cadence, hr, aim, pass: !!(flags & 2), at }));
-  }
+  heard.pack(list, base, now, net.mate ? '' : net.you);
 }
 
-// The others at this moment. A message is up to half a second old, so they
-// ride on at their speed; a correction is spread over a second.
-export function others(dt) {
-  const now = performance.now();
-  const out = [];
-  for (const s of spots.values()) {
-    const age = (now - s.at) / 1000;
-    if (age > 8) continue;
-    const real = s.d + s.speed * Math.min(3, age);
-    s.show = Math.abs(real - s.show) > 25 ? real : s.show + s.speed * dt + (real - s.show - s.speed * dt) * Math.min(1, dt * 1.5);
-    out.push({ ...s, d: s.show });
-  }
-  return out;
-}
+// The others at this moment, riding on from what they last said.
+export const others = dt => heard.others(performance.now(), dt);
 // What a rider last said: on a second screen, the rider's own numbers.
-export const spotOf = id => spots.get(id);
-export const forgetSpots = () => spots.clear();
+export const spotOf = id => heard.spots.get(id);
+export const forgetSpots = () => heard.spots.clear();
 // Where a rider is on the road, me too, as the last pack said: metres. Not
 // as fresh as my own, but every phone had that pack, and so picks whom to
 // call alike (call.js).
-export const where = id => road.get(id);
+export const where = id => heard.road.get(id);
 // How far a rider got this ride, as the last pack that had them said: also
 // of who stopped before the line, whom the packs leave out after 15 s.
-export const got = id => far.get(id);
+export const got = id => heard.far.get(id);

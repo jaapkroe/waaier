@@ -661,8 +661,8 @@ export function rideScreen(app) {
       raceKey = '';
       return '';
     }
-    const place = standings(all).indexOf(mine) + 1;
-    const others = gaps(mine, rest, s.since);
+    const place = standings(all, s.bunch.order).indexOf(mine) + 1;
+    const others = gaps(mine, rest, s.since, s.bunch.order);
     const w = wheels(all.filter(o => !o.fin).map(o => ({ id: o.id, d: o.d, v: o.speed })));
     const many = others.length > 3;
     const shown = many && !everyone ? [others.filter(o => o.up).at(-1), others.find(o => !o.up)] : others;

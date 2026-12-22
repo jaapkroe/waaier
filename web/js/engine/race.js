@@ -42,9 +42,13 @@ export function gap(ahead, behind, now) {
   return t == null ? (ahead.d - behind.d) / Math.max(1.5, behind.speed || 0) : Math.max(0, now - t);
 }
 
-// The order: who finished first, by time, then who is furthest on.
-// riders: [{d, fin}], fin the time at the finish or 0.
-export const standings = riders => [...riders].sort((a, b) => (a.fin && b.fin ? a.fin - b.fin : (b.fin ? 1 : 0) - (a.fin ? 1 : 0) || b.d - a.d));
+// Who is ahead of whom: who is furthest on; or, where order has both (the ids
+// from the front, bunch.js), as that says, so two side by side do not change about.
+const from = order => (a, b) => (order?.includes(a.id) && order.includes(b.id) ? order.indexOf(a.id) - order.indexOf(b.id) : b.d - a.d);
+
+// The order: who finished first, by time, then who is ahead.
+// riders: [{id, d, fin}], fin the time at the finish or 0.
+export const standings = (riders, order) => [...riders].sort((a, b) => (a.fin && b.fin ? a.fin - b.fin : (b.fin ? 1 : 0) - (a.fin ? 1 : 0) || from(order)(a, b)));
 
 // The ones just ahead of me and just behind on the road, each with the gap
 // in seconds at now; null where there is none. Who has finished rides no more.
@@ -57,9 +61,9 @@ export function around(me, others, now) {
 
 // Every other one on the road, from the front to the back: ahead of me
 // (up) or not, how far in metres, and the gap in seconds at now.
-export function gaps(me, others, now) {
-  return others.filter(o => !o.fin).sort((a, b) => b.d - a.d)
-    .map(o => ({ ...o, up: o.d > me.d, m: Math.abs(o.d - me.d), secs: o.d > me.d ? gap(o, me, now) : gap(me, o, now) }));
+export function gaps(me, others, now, order) {
+  return others.filter(o => !o.fin).sort(from(order))
+    .map(o => ({ ...o, up: from(order)(o, me) < 0, m: Math.abs(o.d - me.d), secs: o.d > me.d ? gap(o, me, now) : gap(me, o, now) }));
 }
 
 // Who sits in whose wheel, by the shelter the physics gives each one where
