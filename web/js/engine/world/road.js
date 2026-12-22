@@ -124,6 +124,8 @@ export function drawRoad(W) {
   // first, be it the same hairpin's, it ends there, steeper: a wall of stone.
   const STONE = hex('#a8a296');
   const across = (p, off) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off];
+  // Whether the land falls away on side e (−1, 1) of the road at p: there stands a wall or a rail.
+  const falls = (p, e) => L.at(...across(p, e * (p.q.w / 2 + 4))) < p.z - 1.2;
   const otherLeg = (x, y, d) => {
     let hit = null;
     around(x, y, 10, p => { if (!hit && Math.abs(p.d - d) > 8 && Math.hypot(p.x - x, p.y - y) < p.q.w / 2 + 1) hit = p; });
@@ -204,8 +206,7 @@ export function drawRoad(W) {
       const bend = turn(at(route, Math.max(0, A.d - 8)).dir, at(route, Math.min(route.total, A.d + 8)).dir);
       for (const e of [-1, 1]) {
         if (!A.q.edge || (Math.abs(bend) > 25 && Math.sign(bend) === e) || open(e)) continue;
-        const [gx, gy] = side(A, e * (wa + 4));
-        if (L.at(gx, gy) >= A.z - 1.2) continue;
+        if (!falls(A, e)) continue;
         const stone = railColour || hex(Math.floor(A.d / 4) % 2 ? '#a9a398' : '#b3ada1');
         const w0 = e * (wa + 0.5), w1 = e * (wa + 0.9), v0 = e * (wb + 0.5), v1 = e * (wb + 0.9);
         const aside = (o, both) => [Math.cos(A.dir) * o, -Math.sin(A.dir) * o, 0, both];
@@ -253,7 +254,7 @@ export function drawRoad(W) {
       }
     }
   }
-  Object.assign(W, { CONCRETE, across, bankOf });
+  Object.assign(W, { CONCRETE, across, bankOf, falls });
 }
 
 // The dashes down the middle, and the lines across.

@@ -319,7 +319,8 @@ drawn road (`web/js/engine/herds.js`), field by field, on ground that is not
 too steep for them; besides them storks, herons and geese in the meadows,
 hens by a farm, and birds that circle over the hills and the water. Cars
 stand along a village's streets, on the drives of its houses and, with a
-camper, where the verge of a hill road is wide and flat. People come to
+camper, at a viewpoint and where the verge of a hill road is level. What is
+wild keeps away from a crowd (`SHY`). People come to
 watch where a crowd is (`crowds`): near the top, on the steepest ramps and
 in the hairpins of the climbs everyone knows (`FAME`), where they also paint
 names and cheers on the road (`painted`), at the timed lines and most of all
@@ -328,7 +329,8 @@ stands on a road, in a house, a tree or, but those that swim, in water. A
 lower detail has fewer of the same ones (`life` in `LEVELS`). What moves
 has a way and a time: `driving` says where the cars are at a time of the
 ride's clock, on the roads near ours but never over it, and towards the
-riders on a road of ours wide enough, on their own side; they move aside for
+riders on our own road, on their own side, but not where a crowd stands or
+on a path; where it is narrow (`ROOMY`) only small ones, slowly. They move aside for
 a rider by the middle of the road, and are not there where one rides on
 theirs (`aside`). `near` lists for the sound what is near the road.
 
@@ -540,8 +542,9 @@ cow walks on a little and turns round, tails, wings and wheels, arms that
 wave and clap, flags. Who stands still is looked for again only when the
 camera has gone some way; the cars, the flocks that fly up and the birds
 that circle are put in their place for each picture, by the ride's clock,
-which is the same for all. They are lit and throw shadows as the riders do,
-and have a dim patch under them, so they stand on the ground also where no
+which is the same for all. They are lit and throw shadows as the riders do.
+One that comes or goes covers more or less of each pixel, at its full size.
+They have a dim patch under them, so they stand on the ground also where no
 shadow falls. While the riders stand still they go on, at fewer pictures a
 second (`ALIVE` in `world3d.js`); at the low detail, and while frames are
 slow (`plain`), there are fewer, plainer ones.

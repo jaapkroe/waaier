@@ -82,7 +82,7 @@ const NAMES = {
   DE: ['MAX', 'LENA', 'OTTO', 'MIA'], RW: ['KEZA', 'MANZI', 'GANZA'], JP: ['ユイ', 'ハル', 'ケン'], CA: ['MAËL', 'ZOE', 'LIAM'], SI: ['MIHA', 'ANJA', 'JAKA'],
 };
 // Of a route its own word, which stands on its road in truth.
-const OWN = { huy: 'HUY' };
+const OWN = { huy: 'HUY', kitzhorn: 'KITZBÜHEL' };
 const ANYWHERE = { cheers: ['GO GO GO', 'COME ON', 'GO!', 'DIG IN'], names: ['ALEX', 'SAM', 'KIM', 'ROBIN', 'CHARLIE'] };
 // The flags waved there (view/actors3d.js draws them): three colours, side
 // by side (across) or over one another.
@@ -98,7 +98,7 @@ const ABROAD = ['NL', 'BE', 'FR', 'IT', 'ES', 'DE', 'CO'];
 const VERGE = 3;            // m at least from the road's edge to an animal
 const NEAR = 180;           // m from our road's middle: further off none is drawn
 const GENTLE = 0.35, STEEP = 0.7; // the steepest ground (m a m) the big ones stand on, and the others
-const MEADOW = new Set(['meadow', 'grass', 'wet']);
+const MEADOW = new Set(['meadow', 'grass', 'wet']), SHY = new Set(['deer', 'kangaroo', 'stork', 'heron']);
 
 // What herds.js asks of the land, and its fields near our road, [[a, b]].
 function fieldsOf(land) {
@@ -163,7 +163,8 @@ export function grazing(land) {
   return out;
 }
 
-// The birds that circle over a hill (looks.js's raptor) or the water (gulls):
+// The birds that circle over the land (looks.js's raptor; most over hills) or
+// the water (gulls), low and near enough to be in the picture as one comes:
 // [{bird, x, y, z, n, over: m above the ground, wide: m from the middle,
 // turn: s to a round, way: 1 or -1, seed, d, side}]. The flocks beside the
 // road that fly up are herds.js's.
@@ -175,10 +176,12 @@ export function circling(land) {
     const r = dice(seed, 4, c), d = (c + 0.1 + 0.8 * r()) * CIRCLES, side = r() < 0.5 ? -1 : 1, u = r(), s = r();
     if (!ours(d) || again(d)) continue;
     const water = [30, 80, 140].flatMap(m => [-m, m]).find(m => at(...place(d, m)) === 'sea' || (at(...place(d, m)) === 'water' && at(...place(d, m * 1.4)) === 'water'));
-    const o = water || side * (45 + 70 * r()), [x, y] = place(d, o);
-    if (water ? u > 0.85 : !hill || u > 0.27) continue;
-    const wide = water ? 9 + 9 * r() : 16 + 16 * r();
-    out.push({ bird: water ? 'gull' : raptor, x, y, z: z(x, y), n: water ? 3 + Math.floor(r() * 5) : 1 + Math.floor(r() * 2.4), over: water ? 9 + 9 * r() : 32 + 30 * r(),
+    const o = water || side * (25 + 45 * r()), [x, y] = place(d, o);
+    if (u > (water ? 0.85 : hill ? 0.35 : 0.1)) continue;
+    const wide = water ? 9 + 9 * r() : 12 + 14 * r();
+    // Over the ground there, and over the road where that falls away.
+    out.push({ bird: water ? 'gull' : raptor, x, y, z: Math.max(z(x, y), land.place(d).z), n: water ? 3 + Math.floor(r() * 5) : 1 + Math.floor(r() * 2.4),
+      over: water ? 9 + 9 * r() : 13 + 17 * r(),
       wide, turn: wide * 0.8, way: r() < 0.5 ? 1 : -1, seed: s, d, side: o });
   }
   return out;
@@ -186,28 +189,33 @@ export function circling(land) {
 
 // ---------- cars that stand still ----------
 
-// Parked: along the streets of a village, half on the verge, never on the
-// road; by the houses, nose to the street; and in the hills where the verge
-// is wide and flat, a camper where the map has a viewpoint.
+// Parked: along the streets of a village, just past the verge; by the
+// houses, nose to the street; and at a viewpoint and here and there in the
+// hills. Each stands level, and none behind a rail.
 // land has besides: road: [{d, x, y, z, dir, w, k (its class)}], every STEP
-// m; town(n), bare(n, side): whether sample n is in town, and whether its
-// side is free of a junction's mouth, a bridge, a wall or a bank; houses:
+// m; town(n), bare(n, side), railed(n, side): whether sample n is in town,
+// whether its side is free of a junction's mouth, a bridge or a bank, and
+// whether a wall or a rail stands along it; houses:
 // [{x, y, ca, sa, l, w}] (half lengths), street(x, y): {d, u} the nearest
 // road's edge and the way to it; views: [{x, y}].
 const STREETS = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'secondary', 'primary']);
 export function parked(land) {
   const { road, seed, z, free, near, step } = land, out = [];
   const car = (kind, x, y, dir, r, d, side) => out.push({ kind, x, y, z: z(x, y), dir: wrap(dir), size: 1, seed: r(), d, side, rank: r() });
-  const flat = (x, y, dir, l, w, by) => {
-    const ax = Math.sin(dir) / 2, ay = Math.cos(dir) / 2, h = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => z(x + ax * i * l + ay * j * w, y + ay * i * l - ax * j * w));
-    return Math.max(...h) - Math.min(...h) < by;
+  // Whether a car stands there on its four wheels, near level: no steeper along it than TILT and `more`, nor across it.
+  const TILT = 0.07;
+  const level = (x, y, dir, l, w, more = 0) => {
+    const ax = Math.sin(dir) / 2, ay = Math.cos(dir) / 2;
+    const [a, b, c, d] = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => z(x + ax * i * l + ay * j * w, y + ay * i * l - ax * j * w));
+    return Math.abs(a + b - c - d) / 2 < l * (TILT + more) && Math.abs(a - b + c - d) / 2 < w * TILT && Math.abs(a - b - c + d) / 2 < 0.2;
   };
-  // Beside our road: o m from its edge to the car.
-  const beside = (n, side, kind, o, r, by = 0.7) => {
+  // Beside our road, which may climb: o m from its edge to the car.
+  const beside = (n, side, kind, o, r) => {
     const p = road[n], V = VEHICLES[kind], off = side * (p.w / 2 + o + V.wide / 2), x = p.x + Math.cos(p.dir) * off, y = p.y - Math.sin(p.dir) * off;
-    for (let k = -Math.ceil(V.long / 2 / step) - 1; k <= Math.ceil(V.long / 2 / step) + 1; k++) if (!road[n + k] || !land.bare(n + k, side)) return false;
-    const ax = Math.sin(p.dir), ay = Math.cos(p.dir), l = V.long / 2 - 0.4;
-    if (Math.abs(z(x, y) - p.z) > by || !flat(x, y, p.dir, V.long, V.wide, by) || near(x, y).d < p.w / 2 + V.wide / 2) return false;
+    const reach = Math.ceil(V.long / 2 / step) + 1;
+    for (let k = n - reach; k <= n + reach; k++) if (!road[k] || !land.bare(k, side) || land.railed?.(k, side)) return false;
+    const ax = Math.sin(p.dir), ay = Math.cos(p.dir), l = V.long / 2 - 0.4, climb = Math.abs(road[n + 1].z - road[n - 1].z) / (2 * step);
+    if (Math.abs(z(x, y) - p.z) > 0.45 || !level(x, y, p.dir, V.long, V.wide, climb) || near(x, y).d < p.w / 2 + V.wide / 2) return false;
     if (![-1, 0, 1].every(i => free(x + ax * l * i, y + ay * l * i, V.wide / 2 - 0.05))) return false;
     car(kind, x, y, p.dir + (side === land.keep ? 0 : Math.PI) + (r() - 0.5) * 0.04, r, p.d, side);
     return true;
@@ -220,7 +228,7 @@ export function parked(land) {
     const full = dice(seed, 5, Math.floor(p.d / 90), side)(), r = dice(seed, 6, n, side);
     if (r() > 0.4 + full * 0.55) continue;
     const kind = pick(PARKED, r()) || 'hatch';
-    beside(n, side, kind, 0.15 + 0.15 * r(), r, 0.45);
+    beside(n, side, kind, 0.5 + 0.15 * r(), r); // past the verge
   }
   // On the drives: beside a house, its nose to the street or away from it.
   for (const h of land.houses) {
@@ -233,22 +241,23 @@ export function parked(land) {
     const across = Math.abs(ux * h.ca + uy * h.sa), along = Math.abs(ux * h.sa - uy * h.ca), wide = along * h.l + across * h.w, deep = across * h.l + along * h.w;
     const s = e * (wide + V.wide / 2 + 0.7), f = Math.max(0, deep - 1.5) * r(), x = h.x - uy * s + ux * f, y = h.y + ux * s + uy * f, dir = Math.atan2(ux, uy);
     const l = V.long / 2 - 0.3;
-    if (![-1, 0, 1].every(i => free(x + ux * l * i, y + uy * l * i, V.wide / 2 + 0.25)) || !flat(x, y, dir, V.long, V.wide, 0.8)) continue;
+    if (![-1, 0, 1].every(i => free(x + ux * l * i, y + uy * l * i, V.wide / 2 + 0.25)) || !level(x, y, dir, V.long, V.wide, 0.05)) continue; // a drive may slope
     const by2 = near(x, y), p = land.place(by2.at);
     if (by2.d < land.half(by2.at) + V.long / 2 + 0.4) continue;
     car(kind, x, y, dir + (r() < 0.3 ? Math.PI : 0), r, by2.at, (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir) > 0 ? 1 : -1);
   }
-  // A camper at a viewpoint, and by itself now and then in the hills: the
-  // first place within 60 m where the verge is flat.
-  const stops = (land.views || []).map(v => near(v.x, v.y)).filter(v => v.d < 60).map(v => v.at);
-  if (land.region.hill) for (let c = 0; c * 1300 < land.total; c++) { const r = dice(seed, 8, c); if (r() < 0.6) stops.push((c + r()) * 1300); }
-  for (const d of stops) {
+  // Up to four at a viewpoint, and one now and then by itself in the hills,
+  // a camper often: at the first places within 60 m where the verge is level.
+  const stops = (land.views || []).map(v => near(v.x, v.y)).filter(v => v.d < 60).map(v => [v.at, 4]);
+  if (land.region.hill) for (let c = 0; c * 1300 < land.total; c++) { const r = dice(seed, 8, c); if (r() < 0.6) stops.push([(c + r()) * 1300, 1]); }
+  for (const [d, most] of stops) {
     if (!land.ours(d) || land.again(d)) continue;
-    const r = dice(seed, 9, Math.round(d)), kind = r() < 0.65 ? 'camper' : pick(PARKED, r()) || 'hatch', first = r() < 0.5 ? 1 : -1;
-    let done = false;
-    for (let i = 0; i < 24 && !done; i++) for (const side of [first, -first]) {
-      const n = Math.round(d / step) + (i % 2 ? 1 : -1) * Math.ceil(i / 2);
-      if (!done && road[n] && !land.town(n) && !out.some(o => Math.hypot(o.x - road[n].x, o.y - road[n].y) < 14)) done = beside(n, side, kind, 0.5 + r(), r, 0.8);
+    const r = dice(seed, 9, Math.round(d)), first = r() < 0.5 ? 1 : -1;
+    let left = 1 + Math.floor(r() * most);
+    for (let i = 0; i < 48 && left; i++) for (const side of [first, -first]) {
+      const n = Math.round(d / step) + (i % 2 ? 1 : -1) * Math.ceil(i / 2), p = road[n];
+      if (!left || !p || land.town(n) || out.some(o => Math.hypot(o.x - p.x, o.y - p.y) < p.w / 2 + 8)) continue;
+      if (beside(n, side, r() < 0.65 / most ** 0.5 ? 'camper' : pick(PARKED, r()) || 'hatch', 0.5 + r(), r)) left--;
     }
   }
   return out;
@@ -259,15 +268,17 @@ export function parked(land) {
 // The ways cars drive, each a line of points `gap` m apart from its
 // beginning to its end: [x, y, z, dir, s] (s: how long they take to it), at
 // `off` m to its side; every: s between two cars, or 0: one that goes round
-// it; kinds: the shares of what drives there. Along the map's other roads near ours, never over ours
-// nor on it (they end FAR m from it where they come to it, so none seems to
-// stop in mid-air near by), and on our own road towards the riders where it
-// is WIDE m wide or more, not where people stand along it (crowd(d), 0..1)
-// nor where it is ridden the other way too.
+// it; kinds: the shares of what drives there. Along the map's other roads
+// near ours, never over ours nor on it (they end KEEP m from it where they
+// come to it, so none seems to stop in mid-air near by), and on our own road
+// towards the riders where it is WIDE m wide or more (up to ROOMY m only
+// small ones, slower and fewer), not on a path, nor where many stand along
+// it (crowd(d), 0..1) or it is ridden the other way too.
 // land has besides: roads: [[class, surface, points, bridge]], width(road):
 // m, inside(x, y): on the map, mine(x, y): this piece's to draw, far(x, y):
 // some m to our road.
-const AHEAD = 5, WIDE = 5.8, KEEP = 60;
+const AHEAD = 5, WIDE = 4.5, ROOMY = 5.8, KEEP = 60;
+const NO_CARS = /cycleway|footway|path|bridleway|steps|pedestrian|track/;
 const DRIVES = { primary: 17, secondary: 16, tertiary: 14, unclassified: 11, residential: 8, living_street: 5 };
 export function ways(land, crowd = () => 0) {
   const { road, seed, z, near, ours, keep, step } = land, out = [];
@@ -376,16 +387,18 @@ export function ways(land, crowd = () => 0) {
   }
   // Our own road, against the riders: where another stretch of it lies
   // beside this one, no cars.
-  const lone = road.map((p, n) => p.w >= WIDE && land.wheels(n) && land.ours(p.d) && !land.again(p.d) && !land.both(n) && crowd(p.d) < 0.25);
+  const driven = (p, n) => p.w >= WIDE && !NO_CARS.test(p.k) && land.wheels(n) && !land.both(n) && crowd(p.d) < 0.6 && !land.fence?.(p.d);
+  const lone = road.map((p, n) => land.ours(p.d) && !land.again(p.d) && driven(p, n));
   for (let a = 0; a < road.length;) {
     if (!lone[a]) { a++; continue; }
     let b = a;
     while (b + 1 < road.length && lone[b + 1]) b++;
-    const part = road.slice(a, b + 1).filter((_, i) => i % Math.round(AHEAD / step) === 0).map(p => [p.x, p.y, p.z]).reverse();
+    const all = road.slice(a, b + 1), part = all.filter((_, i) => i % Math.round(AHEAD / step) === 0).map(p => [p.x, p.y, p.z]).reverse();
     a = b + 1;
-    if (part.length < 120) continue;
-    const r = dice(seed, 11, Math.round(road[b].d)), w = Math.min(...road.slice(b - part.length, b + 1).map(p => p.w));
-    add(part, w > 6.6 ? 15 : 12.5, keep * (w / 2 - 1.2), { every: 42 + 30 * r(), kinds: { ...DRIVEN, bus: w > 6.2 ? 0.05 : 0 }, seed: Math.floor(r() * 1e9), own: true });
+    if (part.length < 60) continue;
+    const r = dice(seed, 11, Math.round(road[b].d)), w = all.reduce((m, p) => Math.min(m, p.w), 99), narrow = w < ROOMY;
+    add(part, w > 6.6 ? 15 : narrow ? 8.5 : 12.5, keep * (w / 2 - (narrow ? 1.08 : 1.2)), { every: (narrow ? 85 : 60) + 40 * r(),
+      kinds: { ...DRIVEN, bus: w > 6.2 ? 0.05 : 0, ...(narrow ? { van: 0, camper: 0 } : {}) }, seed: Math.floor(r() * 1e9), own: true });
   }
   return out;
 }
@@ -419,7 +432,7 @@ export function driving(list, t, to = () => true) {
 // verge, how far it is there, 0..1]. Where that is not room enough (someone
 // rides on its side of the road, on the way back), it is not there: by the
 // time it is near, it is gone.
-const ROOM_BY = 0.65, ASIDE = 0.8; // m between them, over half a car and with half a rider; m to the verge at most
+const ROOM_BY = 0.65, ASIDE = 0.5; // m between them, over half a car and with half a rider; m to the verge at most: not into who stands there
 export function aside(car, riders, keep = 1) {
   const s = Math.sin(car.dir), c = Math.cos(car.dir), wide = VEHICLES[car.kind].wide / 2 + ROOM_BY;
   let to = 0, there = 1;
@@ -568,7 +581,9 @@ export function actors(route, land, lines, hairpins, share = 1) {
   const by = d => { const u = d - line; return land.loop ? u - land.total * Math.round(u / land.total) : u; };
   const L = { ...land, fence: d => by(d) > -63 && by(d) < 27 };
   const most = a => a.rank < share;
-  const animals = grazing(L), cars = parked(L).filter(c => crowd(c.d) < 0.3 || L.near(c.x, c.y).d > L.half(c.d) + 7);
+  // What is wild keeps away from a crowd.
+  const calm = d => [-60, 0, 60].every(m => crowd(d + m) < 0.12);
+  const animals = grazing(L).filter(a => !SHY.has(a.kind) || calm(a.d)), cars = parked(L).filter(c => crowd(c.d) < 0.3 || L.near(c.x, c.y).d > L.half(c.d) + 7);
   // People step round the cars and the barriers.
   const hit = (list, r) => (x, y) => list.some(c => Math.abs(c.x - x) < r && Math.abs(c.y - y) < r && Math.hypot(c.x - x, c.y - y) < r);
   const inCar = hit(cars, 2.6), folk = people({ ...L, free: (x, y, r) => L.free(x, y, r) && !inCar(x, y) }, crowd);

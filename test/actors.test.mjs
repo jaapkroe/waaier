@@ -62,6 +62,18 @@ test('all that lives on a made-up road stands where it can, and is the same twic
   for (const p of people) assert.ok(Math.abs(p.x) > 3.7 && !cars.some(c => Math.hypot(c.x - p.x, c.y - p.y) < 1), 'a person on the road or in a car');
 });
 
+test('no car stands on a bank, and nothing wild by a crowd', () => {
+  const cars = over => A.actors(climb, flat(over), LINES, []).still.filter(a => A.VEHICLES[a.kind]), level = cars(), bank = cars({ z: x => Math.max(0, x - 3.2) * 0.25 });
+  assert.ok(level.some(c => c.x > 0) && bank.length > 5 && bank.every(c => c.x < 0), 'on the bank right of the road');
+  // None stands behind a rail but on a drive: of those on the bank side of it, none along the road.
+  assert.ok(cars({ railed: (n, e) => e > 0 }).every(c => c.x < 0 || c.x > 6), 'behind the rail');
+  // The road may climb: so may the car that stands beside it.
+  const road = flat().road.map(p => ({ ...p, z: p.d * 0.1 }));
+  assert.ok(cars({ road, z: (x, y) => y * 0.1 }).length > level.length * 0.5);
+  const wild = A.actors({ ...climb, id: 'x' }, flat({ id: 'x', at: () => 'forest' }), LINES, []).still.filter(a => a.kind === 'deer');
+  assert.ok(wild.length > 5 && wild.every(a => a.d < 2940 && a.d > 40), wild.map(a => Math.round(a.d)).join());
+});
+
 test('the crowd is full near the top of a climb everyone knows, and thin on any other', () => {
   const famous = A.crowds(climb, 'alpe', LINES), other = A.crowds(climb, 'gpx:x', LINES);
   assert.ok(famous(2900) > 0.6 && famous(1000) < 0.1, `${famous(2900)}, ${famous(1000)}`);
@@ -112,13 +124,27 @@ test('cars drive on their own side, each on from where it was, and never on two 
   assert.deepEqual(A.driving(ways, 123456.7), A.driving(A.ways(flat({ id: 'x' })), 123456.7));
 });
 
+// Where the road is narrow only small cars come, slowly, and between one and
+// a rider on the right of the road there is half a metre and more.
+test('on a narrow road small cars come, at some distance from who keeps right', () => {
+  const road = flat().road.map(p => ({ ...p, w: 4.6 })), ways = A.ways(flat({ id: 'x', road, half: () => 2.3 })).filter(w => w.own), kinds = new Set();
+  assert.equal(ways.length, 1);
+  for (let t = 1e6; t < 1e6 + 4000; t += 5) for (const c of A.driving(ways, t)) {
+    const [to, there] = A.aside(c, [[0.6, c.y]]), half = A.VEHICLES[c.kind].wide / 2, x = c.x - to;
+    kinds.add(c.kind);
+    assert.ok(there === 1 && 0.6 - 0.25 - (x + half) > 0.39 && x - half > -2.3 - 0.5, `a ${c.kind} at ${x}`);
+  }
+  assert.ok(kinds.size > 2 && !['bus', 'van', 'camper'].some(k => kinds.has(k)), [...kinds].join());
+  for (const path of [{ w: 3 }, { k: 'cycleway' }]) assert.equal(A.ways(flat({ id: 'x', road: road.map(p => ({ ...p, ...path })) })).filter(w => w.own).length, 0, 'on a path');
+});
+
 test('a car moves aside for riders by the middle of the road, and is gone where one rides on its side', () => {
   // Coming south at x = -1.7 on a road of 5.8 m; the riders ride north on the right of it.
   const car = (y, x = -1.7) => ({ kind: 'suv', x, y, dir: Math.PI }), half = A.VEHICLES.suv.wide / 2;
   assert.deepEqual(A.aside(car(20), [[1, 0], [0.4, 3]]), [0, 1]);
   for (let y = 60; y > -40; y -= 0.5) for (const x of [-0.6, -0.2, 0]) {
     const [to, there] = A.aside(car(y), [[1, 0], [x, 0]]), at = -1.7 - to; // to its own right: west
-    assert.ok(there === 1 && to >= 0 && at - half > -3.45, `off the road at ${at}`);
+    assert.ok(there === 1 && to >= 0 && at - half > -3.2, `off the road at ${at}`);
     if (Math.abs(y) < 5) assert.ok(x - 0.25 > at + half + 0.3, `${x}, beside a car at ${at}`);
   }
   assert.equal(A.aside(car(8), [[-1.6, 0]])[1], 0);
@@ -155,6 +181,14 @@ for (const id of ['posbank', 'kwaremont']) {
     }
   });
 }
+
+// The legs of a hairpin lie near each other, but are not one road ridden there and back.
+test('up the Alpe cars come down towards the riders all the way, but where the crowd is thick', has('alpe') ? {} : { skip: 'no world of alpe: make worlds' }, () => {
+  const b = gunzipSync(readFileSync(new URL('../web/worlds/alpe.bin', import.meta.url))), packed = ROADS.find(r => r.id === 'alpe'), route = R.unpack(packed);
+  const { life } = S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail: 0, lines: lines(route, 0, packed.land) });
+  const long = life.ways.filter(w => w.own).reduce((s, w) => s + (w.at.length / 5) * w.gap, 0);
+  assert.ok(long > route.total * 0.75 && long < route.total * 0.97, `on ${Math.round(long)} of ${Math.round(route.total)} m`);
+});
 
 test('of a world in pieces each has its own: nobody twice, nobody missing, and no two cars on one stretch', has('kwaremont') ? {} : { skip: 'no world of kwaremont: make worlds' }, () => {
   const b = gunzipSync(readFileSync(new URL('../web/worlds/kwaremont.bin', import.meta.url))), packed = ROADS.find(r => r.id === 'kwaremont'), route = R.unpack(packed), m = route.total / 2;

@@ -9,7 +9,7 @@ import { hairpins } from './line.js';
 export function fillLife(W) {
   const {
     world, route, lines, DET, ours, mine, S, riding, near, cls, road, place, around, nearRoad, wet, deck, G, far2, atZebra, onRoad, mouth, boxOf, bankOf,
-    toStreet, built, inHouse, offRoad, file, offWays, inTown, stood, signs,
+    toStreet, built, inHouse, offRoad, file, offWays, inTown, stood, signs, hill, falls,
   } = W;
   // What they keep off besides the roads and the houses, filed as the ways:
   // streams, railways, fences and hedges, and what stands (stood, the map's
@@ -37,7 +37,13 @@ export function fillLife(W) {
     step: ROAD_STEP, road: road.map(p => ({ d: p.d, x: p.x, y: p.y, z: p.z, dir: p.dir, w: p.q.w, k: p.k })), place, ours,
     half: d => road[lifeAt(d)].q.w / 2, again: d => onRoad[lifeAt(d)], town: n => inTown[n],
     bare: (n, e) => !!road[n] && !mouth[e > 0 ? 1 : 0][n] && !deck[n] && !onRoad[n] && bankOf(n, e).drop < 0.75,
-    both: n => { let hit = false; around(road[n].x, road[n].y, 10, p => { hit ||= Math.abs(p.d - road[n].d) > 60 && Math.cos(p.dir - road[n].dir) < 0.2; }); return hit; },
+    railed: (n, e) => hill && !!road[n].q.edge && falls(road[n], e),
+    // Ridden the other way too, there or within 10 m (around gives all within its squares).
+    both: (n, q = road[n]) => {
+      let hit = false;
+      around(q.x, q.y, 10, p => { hit ||= Math.abs(p.d - q.d) > 60 && Math.cos(p.dir - q.dir) < 0.2 && Math.hypot(p.x - q.x, p.y - q.y) < 10; });
+      return hit;
+    },
     wheels: n => !/gravel|dirt/.test(road[n].q.mat), crossed: d => atZebra(d - 1.5, d + 1.5),
     at: (x, y) => NAMED[cls.nearest(x, y)], z: (x, y) => G.at(x, y), inside: (x, y) => near.inside(x, y), mine, far: far2,
     near: (x, y) => { const f = far2(x, y), h = f < 200 ? nearRoad(x, y, f + 12) : { n: -1 }; return h.n < 0 ? { d: f, at: -1e9 } : { d: h.d, at: road[h.n].d }; },
