@@ -87,8 +87,9 @@ export function note(text, { ms = 3500, kind = '' } = {}) {
 // never over it: the title, and on the bike the others' tiles, the race and
 // each button top right (their second row may hang below the tiles); again
 // when either changes under it. A head that reaches past the middle of the
-// screen it lies over, at the top. In an open sheet it goes in the sheet:
-// else the sheet hides it, and it is not read out.
+// screen it lies over, at the top. In the ride it is over the picture, not
+// over the numbers beside it. In an open sheet it goes in the sheet: else the
+// sheet hides it, and it is not read out.
 export function placeNote() {
   const el = document.getElementById('note');
   const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
@@ -96,6 +97,8 @@ export function placeNote() {
   const head = host === document.body ? [...document.querySelectorAll('#app h1, #app .faces, #app .race, #app .tools > *')] : [host.querySelector('.sheet-head')];
   const end = Math.max(0, ...head.map(e => e?.getBoundingClientRect()).filter(r => r?.height && r.bottom > 0).map(r => r.bottom));
   el.style.top = end && end < innerHeight / 2 ? `${Math.round(end + 4)}px` : '';
+  const view = host === document.body && document.querySelector('#app .ride:not(.boarded) > .view')?.getBoundingClientRect();
+  Object.assign(el.style, view ? { left: `${Math.round(view.left + view.width / 2)}px`, maxWidth: `${Math.min(440, Math.round(view.width - 24))}px` } : { left: '', maxWidth: '' });
 }
 
 // A sheet over the screen; closes with its button, Escape or a tap beside it.

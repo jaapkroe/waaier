@@ -810,12 +810,15 @@ try {
     await sleep(500);
     const [tile, dash] = await Promise.all([many.page.locator('.tile').first().boundingBox(), many.page.locator('.dash').boundingBox()]);
     assert.ok(tile.x < 12 && tile.y + tile.height < dash.y, `${width} px: the tiles from the left edge, over the numbers: ${JSON.stringify([tile, dash])}`);
+    await many.page.evaluate(async () => (await import('/js/ui.js')).note('Een bericht dat zo lang is dat het twee regels nodig heeft, ook op een groot scherm.'));
+    const said = await many.page.locator('#note.show').boundingBox();
+    assert.ok(said.x >= dash.x + dash.width, `${width} px: a note beside the numbers, not over them: ${JSON.stringify([said, dash])}`);
   }
   await many.page.setViewportSize(size);
   // Each on its own place across the road, as the picture is given it (engine/bunch.js).
   const sides = await peek(many.page, '(app) => { const s = app.session; return [s.you, ...s.others.map(o => o.id)].map(id => s.bunch.of(id, 0).side); }');
   assert.ok(sides.length === 10 && new Set(sides.map(x => x.toFixed(2))).size > 5 && sides.every(x => Math.abs(x) < 2.5), `ten riders across the road: ${sides.map(x => x.toFixed(2))}`);
-  console.log('ok  with nine others: the gap to each on their tile, my place on mine, the box over the road with my place and the finish; sideways the tiles from the left edge; each has a place of its own across the road');
+  console.log('ok  with nine others: the gap to each on their tile, my place on mine, the box over the road with my place and the finish; sideways the tiles from the left edge, and a note beside the numbers; each has a place of its own across the road');
 
   // Kept together with company: who stops pedalling is let go, by the
   // company too, which hears my watts as a group would, not their slow fall.
