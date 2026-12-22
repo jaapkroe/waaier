@@ -19,9 +19,11 @@ It has three levels of detail (*Settings → View → Detail*):
 | Things of the map | towers, wind turbines, churches | and benches, lamps, bus stops, statues near the road | and bins, bollards, bike racks, gates |
 | Fences, hedges, wires | — | near the road | further |
 | Trees | cones | eight kinds | fuller and further; more bushes |
+| Plants along the road | — | near | further |
 
 How many and how far: `DETAILS` in `web/js/engine/scenery.js`, and for the
-trees `TREES_AT` in `web/js/view/world3d.js`. A world holds all its box
+trees `TREES_AT` in `web/js/view/world3d.js`, for their leaves and the
+plants `NEAR_AT` and `PLANT_AT` in `web/js/view/trees3d.js`. A world holds all its box
 has; the detail chooses how much of it is built, so a dense town gets the
 houses nearest the route. Each route's region and signs are in
 `routes/worlds.mjs`.
@@ -70,7 +72,9 @@ aligned:
   the step from the one to its left, the first of a row from the first of
   the row above, as u16 that wrap round.
 - **cls:** the kind of land every 5 m, a byte each.
-- **far:** heights every 200 m round it, packed as near.
+- **far:** the heights of the mountains round it, coarser, packed as near;
+  and **view** round that, coarser still, out to 100 km round (`ROUND` in
+  `bake.js`).
 
 Sample (i, j) of a grid lies at x0 + (i + ½)·cell east and y1 − (j + ½)·cell
 north of (lat0, lon0). Away from the route the bake keeps only the heights
@@ -159,8 +163,9 @@ what lies nearer its own stretch of the route than another's (`nearestD`),
 and by a road ridden again what the first time's piece has (`firstTime`).
 So nothing is drawn twice or left out. On the line between two pieces both
 draw the squares of ground they share a corner of, so no gap shows. Where a
-route has far ground, only the piece under the rider draws it, all round,
-and a little lower under the pieces held with it (`build`'s `held`).
+route has far ground, only the piece under the rider draws it and its far
+view, all round, and a little lower under the pieces held with it (`build`'s
+`held`).
 
 ## Building it (`web/js/engine/scenery.js`, in a worker)
 
@@ -187,12 +192,17 @@ stays under the lower one, and where it would still stand up through a road
 it goes down to just under it. Water keeps its own height and lies flat. The
 ground is cut into tiles (`TILE`), coarser the further they lie from the
 road (`tileFar`), with a skirt where two sizes meet; the far ground lies
-round it.
+round it, and round that the far view, of cells twice as big from half way
+out, which reaches under the far ground's edge (`belt`). Far off the earth
+curves away below the eye (`EARTH`, in `lens` and the shaders): of a
+mountain 100 km off only its upper part shows.
 
 **Colour.** The light is baked into the colours, so no light is worked out
 a frame: the colour of the land, rock where it is steep, snow over the snow
 line, and the light where the sun stands
-([below](#the-season-the-light-and-the-weather)).
+([below](#the-season-the-light-and-the-weather)). A corner's land is that
+round it of its own material, so a corner of wood beside a meadow has the
+wood's colour, which its picture is changed by.
 
 **Houses.** From the map, which can lie a little off the route's line. A
 house in the road, or on its verge, is moved straight off it (`moveOff`), or
@@ -208,7 +218,11 @@ through the parts is the bridge's deck, which the road draws. A building
 drawn as its parts is no house.
 
 **What a house looks like** (`web/js/engine/things.js`). Its walls and
-roof in the colour or material the map gives, else the region's; its roof
+roof of the colour and material the map gives, else of one of its region's
+colours and what that is of (looks.js's `front` and `roofing`): brick,
+plaster, stone or wood, roof tiles or slate (`FRONTS`), or plain. A big shed
+of metal or concrete is plain, a greenhouse and a house on the water too, and
+a house of more than three floors is not of stone or wood. Its roof
 gabled, hipped, a pyramid, a lean-to or flat, or its own outline flat on
 top. Near the road: windows, a door to the street, a shop's or café's glass
 front, awning and terrace, a church's nave and tower, a windmill's sails,
@@ -262,15 +276,24 @@ class of land and height, and the map's own trees; none on our road or any
 other, a cut beside it, or in a house. Each kind has its own shape, turned
 and sized at random, with bushes under them. They are kept in groves.
 
+**Plants.** Near the verge of our road, what its land grows (`GROWS`, of
+`PLANTS`): grass, flowers but in a place's autumn and winter, ferns in a
+wood but where the summers are dry, reeds in a marsh. Grass and flowers
+have the colour of the ground they stand in, a little darker; ferns and
+reeds their own, changed as their land (`LAND_OF`) is now from summer.
+They are kept with the trees, each kind as a kind of tree.
+
 **Materials.** Each corner of the ground and the roads has its material
 beside its colour (`MATERIALS`), for its picture ([below](#materials)): the
 ground's by its kind of land, or rock or snow where they lie; a road's by its
-surface and class; verges their own, pavements of slabs, footpaths and tracks
-of dirt. Water, houses and walls have none.
+surface and class, on a bridge too; verges their own, pavements of slabs,
+footpaths and tracks of dirt; a bank its land's, or rock. A house's faces
+have theirs of `FRONTS` ([below](#materials)); water and walls have none.
 
 **Blocks.** All of it is gathered by blocks (`BLOCK` tiles a side), each in
 four meshes: the road, paths and walls; the lines; the near ground and
-houses; the far ground. What is small (windows, doors, lamps, fences,
+houses; the far ground and the far view, in bigger blocks of their own
+(`FAR_BLOCK`, `VIEW_BLOCK`). What is small (windows, doors, lamps, fences,
 wires) is kept in smaller blocks (`DECO`), drawn only near. The data goes to
 the page as typed arrays, handed over without a copy.
 
@@ -296,38 +319,76 @@ start:
   from its line up (`snowLine`), never on the road; in the rain the road is
   darker.
 - **In a few numbers set once**: the sky, the haze, how far one sees, the
-  colour of the light, which the shaders use.
+  colour of the light, which the shaders use. The haze thins with height
+  above the eye: looking up at a peak it is thinner than on the level,
+  looking down into a valley thicker (`HAZE` in `world3d.js`). Clear air
+  dims blue more than red, so what lies far off turns blue before it fades;
+  a grey sky's droplets dim them alike (`AIR` in `sky.js`).
 - **The sky's picture** of the time of day and the weather
   ([below](#the-sky)).
+- **A colour grade** of the time of day and the weather (`GRADE`), as a
+  camera has, fitted on photos a model made of the world
+  ([generated](generate.md#the-grade)): how light, how contrasty and how
+  colourful the world's own colours come out, lit, along an S from black
+  to white that keeps both ends' detail. The sky is a picture made like a
+  photo and the haze meets it at the horizon: both are only made lighter
+  or darker, like the photos' sky. The names and the rain on the canvas
+  over it have none.
 - **Shadows** under a clear sky ([below](#shadows)).
-- **Bare trees** in winter: boughs and a haze of twigs, with twigs to be
-  seen near by.
+- **Bare trees** in winter: boughs and a haze of twigs.
 - **Rain** as streaks over the picture.
 
 The drawn road (`view/world.js`) has the same sky, light and season in its
-own colours (`palette`). Night is not among the times.
+own colours (`palette`), greyer and darker in the weather (`tone`), without
+the grade, which is of the 3D world's colours. Night is not among the times.
 
 ## Drawing it (`web/js/view/world3d.js`)
 
 One WebGL2 canvas fills the screen, under the drawn world's 2D canvas, on
 which the names and the rain are drawn as on the drawn road.
 The camera aims at the part of the picture the riders' row, the numbers and
-the buttons leave free (`lens`). The signs stand on the verge, each a picture
-on a board that faces the camera.
+the buttons leave free (`lens`).
 
 **The riders** (`web/js/view/rider3d.js`) are a model of a person on a racing
 bike, 1.66 m to the helmet in the saddle, in each rider's colour: a man or a
 woman (of the company of a ride alone: `WOMEN` in `engine/company.js`). Its
 parts hang on bones that `pose` puts where the cranks are, as fast as the
 rider pedals; the wheels turn as far as the rider goes; who stands on the
-pedals leaves the saddle and the bike leans under them.
+pedals leaves the saddle and the bike leans under them. Most parts are of
+something (`KIT`; `kitOf`): its picture ([generated](generate.md)) is laid
+on it in the part's own frame, along its three axes, each counting as much
+as the part faces along it, and gives its paint the cloth's or the skin's
+light and dark, the colour as it was (`worn` in `FLAT_FS`). The bike's
+frame, the helmet and the shoes are their smooth paint alone. Where the
+pictures were not made (`make textures`), until they have come, when one
+fails, and when frames are slow (`plain`), all is paint alone.
 
-**The trees** (`web/js/view/trees3d.js`): a trunk and lumps for a crown, and
-near the camera (`NEAR_AT`) leaves: cards all over the lumps, each with a
-picture of some sprays of leaves, needles or twigs, which the app draws
-itself at the start. They grow out of the lumps as the rider comes nearer,
-so no tree changes at once. The light on a tree, as on a rider, is worked
-out as it is drawn, by the way each spot of its crown faces.
+**The signs** (`web/js/view/signs3d.js`) stand on the verge, across the road
+towards the riders as they come: the bends of the Alpe, the kilometres of a
+climb and the names of the towns, each a picture on a board, drawn by the
+app, lit as it faces; the back of a board is metal grey, of a stone the
+stone's white. Their faces and posts are worn as pictures of what they are
+made of show (`SURFACES`), of only their light and dark, so they keep their
+paint's colour (`surfaceOf`); until those have come, and where they were not
+made, they are their paint alone, and drawn again when they come.
+
+### Trees and plants
+
+`web/js/view/trees3d.js`: a tree is a trunk and lumps for a crown, and near
+the camera (`NEAR_AT`) leaves: cards all over the lumps, each with the
+picture of a spray of its kind's leaves or needles (`SHEETS`,
+[generated](generate.md)); a tree bare in winter has none. They grow out
+of the lumps as the rider comes nearer, so no tree changes at once. A plant
+is but cards crossed at its foot, with its picture, which grow out of the
+ground from `PLANT_AT` on. A lump has its tree's colour, and a trunk the
+picture of its bark laid round it. Each picture is changed as the tree's
+or the plant's colour is from the plain one of the picture, as the
+ground's are ([materials](#materials)); on a card only as much as a pixel
+has colour, so that the season turns the leaves and not their grey twigs.
+The light on a tree, as on a rider, is worked out as it is drawn, by the
+way each spot of its crown faces. Until the pictures have come, where they
+were not made (`make plants`), and when frames are slow (`plain`), the
+trees are their lumps in their colours, and there are no plants.
 
 ### The sky
 
@@ -350,16 +411,32 @@ Each material has a photo of it seen from above, some metres to a side,
 whose edges meet those of the next ([generated pictures](generate.md)), and
 a plain colour: the one the world gives that land in summer, or that road
 where nothing changes it. A point of the ground shows the photos of the two
-materials it has most of, each times its colour there over that plain one:
-so the photo's own colours show, and the season, the region, the light and
-the rain change them as they change the world's colours. Each photo is laid
-twice, shifted by a noise fixed to the ground, and the two blended, so its
-tiles are not seen to repeat (`GROUND_FS`); some hundred metres off it goes
-over into its mean colour, which the far ground has too. In the rain a road
-shows the sky's picture, blurred, the more the flatter one looks along it,
-as much as its material shines. Until the pictures have come, the ground is
-its colour alone; so it is where they were not made (they are not in git:
-`make textures`).
+materials it has most of, each changed as the colours of its corners are
+from its plain one (`toward`, `tint`): as much lighter or darker, and what
+of their colour that leaves added. So a photo shows its own colours in
+summer, also where it borders another land, and the season, the region, the
+light and the rain change it as they change the world's colour, its details
+as they are. A wood's floor and a vineyard's soil (`under`) take only how
+light it is: their land's colour is that of the crowns and the vines over
+them, which turn in autumn while what lies under them does not. Each photo is
+laid twice, shifted by a noise fixed to the ground, the lighter of the two
+where both are as near, so its tiles are not seen to repeat and a stone
+stays whole (`GROUND_FS`); some hundred metres off it goes over into its
+mean colour, which the far ground has too. In the rain a road shows the
+sky's picture, blurred, the more the flatter one looks along it, as much as
+its material shines. Until the pictures have come, the ground is its colour
+alone; so it is where they were not made (they are not in git: `make
+textures`), and when frames are slow (`plain`).
+
+A house's walls and roofs have pictures of what they are made of too
+(`FRONTS`), their rows level along each face, the picture's top up: down a
+wall by the height, down a roof's slope by the way seen from above, so on a
+steep roof it is drawn longer. Which way a face faces comes with its
+material, to a step (`turns`), so the picture lies the same in every pixel;
+which way is down a roof, the GPU sees from how the face rises across the
+screen (`front` in `GROUND_FS`). Of such a picture only its light and dark count, over the
+face's own colour, so a region's houses keep their colours; they have no
+pictures where those were not made, nor when frames are slow.
 
 ### Shadows
 
@@ -425,7 +502,8 @@ the map's road that the route rides at each point (below); `surfaces` closes
 small gaps and leaves out short stretches.
 
 The app rides them: they roll harder ([physics](physics.md#the-roads-surface)),
-the profile names them, and in 3D the road has their colour and no lines.
+the profile names them, and in 3D the road has their colour, their picture
+and no lines.
 Its class for how it looks is the map's without its slips (`steady`); a
 road looks the same where the route leaves it (`roadOf`).
 
@@ -454,9 +532,10 @@ which are there. Tap it for sharper or coarser.
 A weak GPU, or software rendering, may draw few frames a second. Then the
 world is drawn coarser by itself (`Pace` in `scenery.js`), never sharper
 than chosen, and sharper again when it keeps up, waiting longer each time so
-it does not swing to and fro. Below one pixel to a CSS pixel the shadows and
-the loose leaves go too (`plain` in `world3d.js`), which take most of the
-time there. It also measures the drawn road.
+it does not swing to and fro. Below one pixel to a CSS pixel the shadows,
+the loose leaves and the plants, and the pictures of the ground and the
+riders go too (`plain` in `world3d.js`), which take most of the time there.
+It also measures the drawn road.
 
 ## Checking it
 

@@ -13,9 +13,19 @@ const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }
 // What a part is painted as: the rider's own colour (OWN), the rest alike for all.
 const OWN = 0, DARK = 1, SKIN = 2, WHITE = 3, STEEL = 4, TYRE = 5, HAIR = 6;
 export const PAINTS = [null, '#2b3b44', '#e0b394', '#f4f4f2', '#8d959b', '#1f262b', '#5b3d28'];
+// What a part is made of: a picture of it (generate/textures.py makes them,
+// engine/scenery.js's materialPicture names it), size m to a side in the
+// part's own frame, which gives its paint the cloth's or the skin's light and
+// dark (docs/world3d.md, "Drawing it"). The bike's frame, the helmet and the
+// shoes have none (NONE): their paint is smooth, and what shows of it is its
+// gloss, which is not drawn.
+export const KIT = [{ name: 'fabric', size: 0.4 }, { name: 'skin', size: 0.2 }, { name: 'hair', size: 0.15 }, { name: 'tyre', size: 0.12 }];
+const MADE = Object.fromEntries(KIT.map((k, i) => [k.name, i])), NONE = KIT.length;
+// The numbers of a corner of the model: its place, its normal, its bone, its paint and its kit.
+export const RIDER_CORNER = 9;
 
 // The bones: the bike (which leans under a standing rider) and what turns in it, then the rider's.
-const BONES = ['bike', 'front', 'rear', 'cranks', 'torso', 'head', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'armL', 'armR', 'foreL', 'foreR'];
+export const BONES = ['bike', 'front', 'rear', 'cranks', 'torso', 'head', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'armL', 'armR', 'foreL', 'foreR'];
 const BONE = Object.fromEntries(BONES.map((k, i) => [k, i]));
 export const BONES_N = BONES.length;
 
@@ -31,11 +41,15 @@ const MAN = { hip: 0.085, shoulder: 0.17, slim: 1, back: [[-0.1, 0.06, 0.05], [-
 const WOMAN = { hip: 0.093, shoulder: 0.147, slim: 0.86, back: [[-0.1, 0.07, 0.05], [-0.07, 0.145, 0.105], [0, 0.182, 0.13], [0.09, 0.158, 0.113], [0.2, 0.121, 0.092],
   [0.31, 0.135, 0.108], [0.38, 0.145, 0.112], [0.46, 0.153, 0.098], [0.52, 0.128, 0.075], [0.56, 0.062, 0.052], [0.63, 0.042, 0.045]] };
 
-// The model: for each corner its place and normal on its bone, the bone and the paint.
+// The model: for each corner its place and normal on its bone, the bone, the paint and the kit (RIDER_CORNER):
+// skin, hair and tyres are their own (OWN_KIT), the rest is of what its bone is: the bike's, the
+// head's and the feet's of none, the rider's other bones of cloth.
+const OWN_KIT = { [SKIN]: MADE.skin, [HAIR]: MADE.hair, [TYRE]: MADE.tyre };
+export const kitOf = (bone, paint) => OWN_KIT[paint] ?? (bone < BONE.torso || [BONE.head, BONE.footL, BONE.footR].includes(bone) ? NONE : MADE.fabric);
 export function riderModel(woman = false) {
   const out = [], { back, slim } = woman ? WOMAN : MAN;
   let bone = 0;
-  const put = (p, n, paint) => out.push(...p, ...n, bone, paint);
+  const put = (p, n, paint) => out.push(...p, ...n, bone, paint, kitOf(bone, paint));
   // Rings of points joined into a skin; paint(i): that of the band from ring i to the next.
   const skin = (rings, paint) => {
     const at = (i, j) => rings[i][(j + rings[i].length) % rings[i].length], n = rings[0].length;
@@ -64,11 +78,10 @@ export function riderModel(woman = false) {
   }), i => paint(((i + 0.5) / (rings - 1)) * 2 - 1));
 
   bone = BONE.bike;
-  const own = OWN;
-  tube(SEAT, HEAD, 0.016, own); tube(BOTTOM, CROWN, 0.021, own); tube(BOTTOM, SEAT, 0.016, own); tube(HEAD, CROWN, 0.02, own);
+  tube(SEAT, HEAD, 0.016, OWN); tube(BOTTOM, CROWN, 0.021, OWN); tube(BOTTOM, SEAT, 0.016, OWN); tube(HEAD, CROWN, 0.02, OWN);
   for (const s of [-1, 1]) {
-    tube([s * 0.03, BOTTOM[1], BOTTOM[2]], [s * 0.06, REAR[1], REAR[2]], 0.009, own);
-    tube([s * 0.02, SEAT[1] + 0.02, SEAT[2] - 0.12], [s * 0.06, REAR[1], REAR[2]], 0.008, own);
+    tube([s * 0.03, BOTTOM[1], BOTTOM[2]], [s * 0.06, REAR[1], REAR[2]], 0.009, OWN);
+    tube([s * 0.02, SEAT[1] + 0.02, SEAT[2] - 0.12], [s * 0.06, REAR[1], REAR[2]], 0.008, OWN);
     tube([s * 0.03, CROWN[1], CROWN[2]], [s * 0.05, FRONT[1], FRONT[2]], 0.011, DARK);
     // The bars: across, ahead to the hood, and round down.
     const path = [[0, 0, 0], [0.18, 0, 0], [0.2, 0.09, 0], [0.205, 0.13, -0.07], [0.21, 0.06, -0.14]].map(([x, y, z]) => [s * x, BAR[1] + y, BAR[2] + z]);
@@ -96,7 +109,7 @@ export function riderModel(woman = false) {
   }
   skin([[0.06, 0.1], [0.064, 0.1], [0.064, 0.085], [0.06, 0.085], [0.06, 0.1]].map(([x, r]) => round(18, (c, s) => [x, c * r, -s * r])), () => STEEL);
 
-  // The rider. The back along z from the hips; the shorts below, a white band over the shirt.
+  // The rider, in cloth. The back along z from the hips; the shorts below, a white band over the shirt.
   bone = BONE.torso;
   skin(back.map(([z, w, d]) => round(14, (c, s) => [c * w, s * d, z])),
     i => (i < 3 ? DARK : i === 5 ? WHITE : i > 8 ? SKIN : OWN));

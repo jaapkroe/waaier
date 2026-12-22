@@ -27,7 +27,8 @@ Go (the version in `go.mod` or newer) and Node 22 or newer.
     make ui       # the browser checks
     make worlds   # the 3D worlds of our routes, not in git: some 15 minutes (routes/README.md)
     make skies    # their skies, not in git: with a GPU, some 10 minutes (docs/generate.md)
-    make textures # the pictures of what their ground and roads are of, the same way: some 5 minutes
+    make textures # the pictures of what their ground, roads, riders, signs and houses are of, the same way: some 7 minutes
+    make plants   # and of their trees and plants: some 3 minutes
     make views    # those worlds at fixed spots of every route, against the pictures approved before
 
 `make dev` serves `web/` from disk: a reload shows a change. Without a
@@ -45,7 +46,7 @@ world skips it and says so.
 | `server/` | the Go server: rooms, the relays to Strava, Endurain and intervals.icu, the map's tiles, the game log |
 | `web/` | the app, served as it is: `js/engine/` the numbers, `js/ble/` Bluetooth, `js/screens/` the screens, `js/view/` the picture of the road, `vendor/` the packages it uses (`make vendor`) |
 | `routes/` | the routes' sources, and the scripts that build `web/routes.json`, `web/roads/` and `web/worlds/` |
-| `generate/` | the scripts that make pictures for the 3D world beforehand with a model: its skies and its materials ([docs/generate.md](docs/generate.md)) |
+| `generate/` | the scripts that make pictures for the 3D world beforehand with a model: its skies, its materials, and its trees' and plants' pictures; and the one that fits its colour grade on photos ([docs/generate.md](docs/generate.md)) |
 | `test/` | the unit tests (`node --test`); `test/ui/` the browser checks |
 | `docs/` | how it works: [physics](docs/physics.md), [server](docs/server.md), [3D world](docs/world3d.md), [generated pictures](docs/generate.md), [iPhone app](docs/ios.md), [privacy](docs/privacy.md) |
 | `deploy/`, `ios/` | hosting it (README), and the iPhone app's shell |

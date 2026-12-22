@@ -1,13 +1,16 @@
-"""The materials of the 3D world's ground and roads: for each of MATERIALS in web/js/engine/scenery.js a picture to lay
-side by side, web/textures/NAME.webp (docs/generate.md; how the world draws them: docs/world3d.md, "Materials").
+"""The materials of the 3D world: for each of MATERIALS in web/js/engine/scenery.js, the ground's and the roads', KIT in
+web/js/view/rider3d.js, the riders', SURFACES in web/js/view/signs3d.js, the signs', and FRONTS in
+web/js/engine/things.js, the houses', a picture to lay side by side, web/textures/NAME.webp (docs/generate.md; how the
+world draws them: docs/world3d.md, "Materials", "Drawing it").
 
     python generate/textures.py [--only grass,asphalt] [--seeds 1,2,3,4 --out DIR]
 
 From the repository's root, with node. Without --seeds each is made with the seed WORDS has for it, into web/textures/;
 with them, each seed of each into DIR, to choose from.
 
-A picture is a photo of its material straight from above, in its own colours, its edges meeting the other side's. Its
-light and dark patches wider than an eighth of it are evened out, so that laid side by side it shows no pattern.
+A picture is a photo of its material straight from above, or of a wall or roof straight on, in its own colours, its
+edges meeting the other side's. Its large light and dark patches, of half its width and more, are evened out, so that
+laid side by side it shows no pattern.
 """
 import argparse, json, os, subprocess, sys
 
@@ -17,8 +20,12 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from model import Model
 
-# How big it is made, and kept (px).
-MADE, KEPT = 1280, 1024
+# How big each picture is made (px); and of each list, where it is and how big its pictures are kept (px), smaller for
+# the riders and signs, which are seen small.
+MADE = 1280
+LISTS = [("engine/scenery.js", "MATERIALS", 1024), ("view/rider3d.js", "KIT", 256), ("view/signs3d.js", "SURFACES", 256),
+         ("engine/things.js", "FRONTS", 512)]
+# The words for each: what it is, in LOOK.
 LOOK = "A high-resolution, photorealistic photograph taken straight down from directly above at {what}. Soft overcast " \
        "daylight, sharp focus everywhere, natural colours. The surface fills the whole frame evenly, the same all over, " \
        "with no single large object. No perspective, no horizon, no sky, no shadows of people or things, no text, " \
@@ -29,10 +36,10 @@ WORDS = {
               "leaves and small weeds, bits of brown soil and dry blades between them", 3),
     "meadow": ("a real unmown meadow: long uneven grass blades bending every way, clover, dandelion leaves, a few small "
                "wild flowers and some dry yellow stalks", 3),
-    "field": ("a real field of ripening wheat: dense yellow-green leaves and ears close together, glimpses of soil "
-              "between them", 1),
-    "forest": ("the real floor of a deciduous forest in summer: moss, short grass, small ferns and ivy among fallen "
-               "leaves and twigs", 2),
+    "field": ("a field of young green crop like an even carpet, its short shoots all alike and close together, "
+              "the same all over, no rows, no tracks, no centre", 3),
+    "forest": ("the real floor of a beech forest in summer: dark brown fallen leaves, small twigs, beech nuts and "
+               "soil, with a few small patches of moss", 2),
     "heath": ("a real heathland: dense low heather with small purple flowers and brown woody stems, some dry grass", 4),
     "sand": ("real dry fine sand with small wind ripples and a few tiny shell fragments", 3),
     "rock": ("real bare grey mountain rock: rough weathered limestone with cracks, lichen and small loose stones", 2),
@@ -43,20 +50,60 @@ WORDS = {
               "straight grid with narrow joints", 2),
     "asphalt": ("a real asphalt road surface: dark grey bitumen with the small light grey and brown stones of its "
                 "aggregate showing, a little worn, a few fine cracks and stains", 2),
-    "setts": ("real old Belgian cobblestones: rough rounded blocks of grey and blue-grey sandstone, each about 15 cm, "
-              "uneven in size and height, worn smooth on top, in irregular rows with dark gaps of sand and earth "
-              "between them", 2),
-    "gravel": ("a real white gravel road: compacted pale limestone gravel and dust with small loose stones", 4),
-    "dirt": ("a real dirt track: compacted brown earth with small stones and fine dry cracks", 3),
-    "verge": ("the real gravel shoulder of a country road: fine grey gravel, sand and dust with a few small tufts of "
-              "grass and weeds", 2),
+    "setts": ("the real old cobblestones of a Flemish farm road: tightly laid courses of dark grey-brown granite "
+              "setts, each about 15 cm, their tops worn smooth and a little polished, uneven in height, with dark "
+              "muddy joints, the same all over", 1),
+    "gravel": ("a real strade bianche road in Tuscany: compacted pale beige limestone gravel and dust with faint "
+               "tyre ruts and a few small loose stones", 1),
+    "dirt": ("a real path of packed earth through a wood: dark brown compacted soil with small stones, a few fallen "
+             "leaves and thin roots, no cracks", 2),
+    "verge": ("the real worn edge of a country road: trampled short grass and bare brown earth with a little fine "
+              "gravel", 3),
+    "fabric": ("the smooth fabric of a cycling jersey, plain light grey lycra: a very fine even knit with a soft sheen "
+               "and a few soft creases", 3),
+    "skin": ("a flat stretch of smooth bare fair human skin, filling the whole frame edge to edge: an even tone with "
+             "very fine pores and the faintest lines, soft light, no freckles, no spots, no outline of a body, no hairs", 5),
+    "hair": ("a flat lock of straight brown human hair seen close, filling the whole frame edge to edge: its fine "
+             "strands all lying side by side from top to bottom, no parting, no crown, no skin", 5),
+    "tyre": ("black rubber filling the whole frame edge to edge, seen straight on: the fine diamond file pattern of "
+             "a road tyre's tread all over it, evenly, a little grey road dust, no edges, no stripes", 2),
+    "enamel": ("the flat face of an old white enamelled road sign seen close, filling the whole frame edge to edge: "
+               "smooth white enamel with fine hairline scratches, faint grey streaks of dried rain and a little dust, "
+               "all even", 15),
+    "zinc": ("the flat galvanised steel of a road sign's post filling the whole frame edge to edge: dull grey zinc "
+             "with spangles, streaks and a little rust", 1),
+    "whitewash": ("the flat face of a roadside kilometre stone filling the whole frame edge to edge: white painted "
+                  "concrete, slightly rough, a few small chips, faint grey grime running down and small spots of "
+                  "lichen", 2),
+    "brick": ("a flat stretch of an old brick wall seen straight on, filling the whole frame edge to edge: level "
+              "courses of red-brown bricks in stretcher bond, each brick a little different, thin pale grey mortar "
+              "joints, slightly weathered", 3),
+    "plaster": ("a flat stretch of a rendered house wall seen straight on, filling the whole frame edge to edge: "
+                "lime plaster painted off-white with a fine sandy grain, faint patches of weathering and a few "
+                "hairline cracks", 1),
+    "stone": ("a flat stretch of a wall of pale cream limestone ashlar seen straight on, filling the whole frame edge "
+              "to edge: smooth squared blocks in level courses, fine light mortar joints, clean even stone with a soft "
+              "grain", 3),
+    "wood": ("a flat stretch of the wooden wall of an alpine chalet seen straight on, filling the whole frame edge to "
+             "edge: weathered brown larch boards lying level one above another, their grain and the dark joints "
+             "between them", 3),
+    "roof_tiles": ("a flat stretch of a roof of red clay pantiles seen straight on, filling the whole frame edge to "
+                   "edge: level rows of curved interlocking tiles one above another, each tile a little different in "
+                   "colour, slightly weathered", 2),
+    "slate": ("a flat stretch of a roof of natural slate seen straight on, filling the whole frame edge to edge: "
+              "level courses of overlapping rectangular dark grey slates one above another, slightly uneven, "
+              "weathered", 3),
 }
 
 
 def materials():
-    """MATERIALS of web/js/engine/scenery.js: [{name, size, ...}]."""
-    js = "import { MATERIALS } from './web/js/engine/scenery.js'; console.log(JSON.stringify(MATERIALS))"
-    return json.loads(subprocess.run(["node", "--input-type=module", "-e", js], check=True, capture_output=True, text=True).stdout)
+    """Of each of LISTS, each of its names: {name: kept}."""
+    out = {}
+    for path, name, kept in LISTS:
+        js = f"import {{ {name} }} from './web/js/{path}'; console.log(JSON.stringify({name}))"
+        made = subprocess.run(["node", "--input-type=module", "-e", js], check=True, capture_output=True, text=True).stdout
+        out.update({m["name"]: kept for m in json.loads(made)})
+    return out
 
 
 def blur(a, r):
@@ -66,10 +113,12 @@ def blur(a, r):
     return np.real(np.fft.ifft2(np.fft.fft2(a, axes=(0, 1)) * g[..., None], axes=(0, 1)))
 
 
-def finish(pic):
-    """The picture at KEPT, its patches wider than an eighth of it brought to its mean colour."""
-    a = np.asarray(pic.resize((KEPT, KEPT), Image.LANCZOS), np.float32)
-    even = a * (a.mean((0, 1)) + 4) / (blur(a, KEPT / 8) + 4)
+def finish(pic, kept):
+    """The picture at kept px, its lightness over that of a blur an eighth of it wide brought to its mean, its hue
+    as it is."""
+    a = np.asarray(pic.resize((kept, kept), Image.LANCZOS), np.float32)
+    y = a @ np.float32([0.3, 0.59, 0.11])
+    even = a * ((y.mean() + 4) / (blur(y[..., None], kept / 8)[..., 0] + 4))[..., None]
     return Image.fromarray(even.clip(0, 255).round().astype(np.uint8))
 
 
@@ -79,20 +128,21 @@ def main():
     ap.add_argument("--seeds", help="instead of WORDS's: these, into --out")
     ap.add_argument("--out", default="web/textures")
     args = ap.parse_args()
-    names = [m["name"] for m in materials()]
+    kept = materials()
+    names = list(kept)
     missing = set(names) - set(WORDS)
     if missing:
         raise SystemExit(f"no words for {', '.join(sorted(missing))}")
     if args.only:
         names = [n for n in names if n in args.only.split(",")]
-    m = Model()
+    m = Model([LOOK.format(what=WORDS[n][0]) for n in names])
     os.makedirs(args.out, exist_ok=True)
     for name in names:
         what, chosen = WORDS[name]
         for seed in map(int, args.seeds.split(",")) if args.seeds else [chosen]:
             pic = m.make(LOOK.format(what=what), MADE, MADE, seed, wrap="tile")
             to = f"{args.out}/{name}" + (f"-{seed}" if args.seeds else "")
-            finish(pic).save(to + ".webp", quality=90, method=6)
+            finish(pic, kept[name]).save(to + ".webp", quality=90, method=6)
             print(f"{to}.webp", flush=True)
 
 

@@ -1,9 +1,9 @@
 // How the worlds of the app's own routes are baked (routes/bake.mjs, with
 // web/js/engine/bake.js), each by its id in web/routes.json: how far round
 // the route (margin, m), the zoom of its heights, whether it has the
-// mountains 25 km round (far), its region (style: looks.js's REGIONS), how
-// far one sees (fog, m) and its signs ('bends': the Alpe's numbered
-// hairpins; 'km': a post every kilometre of a climb).
+// mountains round (far: bake.js's ROUND), its region (style: looks.js's
+// REGIONS), how far one sees (fog, m) and its signs ('bends': the Alpe's
+// numbered hairpins; 'km': a post every kilometre of a climb).
 export const WORLDS = {
   zeeland: { margin: 900, zoom: 14, far: false, style: 'coast', fog: 4500 },
   zevenheuvelen: { margin: 900, zoom: 14, far: false, style: 'nl', fog: 3500 },

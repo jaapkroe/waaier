@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { LANDS, REGIONS, country, region } from '../web/js/engine/looks.js';
 import { CLASSES } from '../web/js/engine/scenery.js';
-import { form } from '../web/js/engine/things.js';
+import { FRONTS, form } from '../web/js/engine/things.js';
 
 const ROUTES = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
 // A baked world's header (bake.js): its region (style) and country (land);
@@ -18,6 +18,9 @@ const head = id => {
 const colour = c => typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c);
 const colours = l => Array.isArray(l) && l.length > 0 && l.every(colour);
 const TREES = new Set(['broad', 'pine', 'fir', 'poplar', 'birch', 'willow', 'fruit', 'bush']);
+// Of FRONTS a wall's (a roof's), or null: one, or one for each of list.
+const madeOf = (v, list, roof) => (!Array.isArray(v) || v.length === list.length)
+  && [v].flat().every(n => n === null || FRONTS.some(f => f.name === n && !!f.roof === roof));
 const mix = m => m && Object.keys(m).length > 0 && Object.entries(m).every(([k, v]) => TREES.has(k) && v > 0) && Math.abs(Object.values(m).reduce((a, b) => a + b) - 1) < 1e-9;
 // What each field of a region may hold; a field not here is one no code reads.
 const REGION = {
@@ -25,6 +28,7 @@ const REGION = {
   floors: l => Array.isArray(l) && l.length > 0 && l.every(f => Number.isInteger(f) && f >= 1 && f <= 4),
   shapes: l => Array.isArray(l) && l.length > 0 && l.every(s => ['gabled', 'hipped', 'flat', 'skillion', 'pyramidal'].includes(s)),
   pitch: v => v >= 10 && v <= 50, eaves: v => v >= 0.2 && v <= 1.2, upper: v => v === null || colours(v),
+  front: (v, R) => madeOf(v, R.walls, false), roofing: (v, R) => madeOf(v, R.roofs, true),
   frame: colour, doors: colours, shutters: v => v === null || colours(v), balcony: v => v === null || colour(v), timber: v => v === null || colour(v),
   brickFarms: v => typeof v === 'boolean', solar: v => v >= 0 && v <= 1, wall: v => v === 'brick' || colour(v), fence: colour,
   church: v => v === null || ((v.wall === 'brick' || colour(v.wall)) && colour(v.roof) && v.spire >= 0 && v.spire <= 1 && v.copper >= 0 && v.copper <= 1),
@@ -32,7 +36,7 @@ const REGION = {
   leaf: l => Object.entries(l).every(([k, v]) => TREES.has(k) && colours(v)),
   trees: t => mix(t.rest) && mix(t.map) && Object.entries(t).every(([k, v]) => (k === 'high' ? v[0] > 0 && mix(v[1]) : mix(v)))
     && Object.keys(t).every(k => ['forest', 'heath', 'scrub', 'wet', 'orchard', 'open', 'rest', 'map', 'high'].includes(k)),
-  pollards: v => typeof v === 'boolean',
+  pollards: v => typeof v === 'boolean', dry: v => typeof v === 'boolean',
 };
 const LAND = {
   mid: m => colour(m.c) && (m.dash === undefined || (m.dash[0] > 0 && m.dash[1] > m.dash[0])) && (m.double === undefined || m.double === true),
@@ -54,7 +58,7 @@ test('every route has its region and country in the tables, and every field is o
   }
   for (const [name, R] of Object.entries(REGIONS)) {
     assert.deepEqual(Object.keys(R).sort(), Object.keys(REGION).sort(), name);
-    for (const [k, ok] of Object.entries(REGION)) assert.ok(ok(R[k]), `${name}.${k}: ${JSON.stringify(R[k])}`);
+    for (const [k, ok] of Object.entries(REGION)) assert.ok(ok(R[k], R), `${name}.${k}: ${JSON.stringify(R[k])}`);
   }
   for (const [name, C] of Object.entries(LANDS)) {
     assert.deepEqual(Object.keys(C).sort(), Object.keys(LAND).sort(), name);

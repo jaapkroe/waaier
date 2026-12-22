@@ -94,7 +94,7 @@ const (
 	worldMostPieces = 10000 // what a bake says it will bake: more is no plan
 	// The version of a baked world's index (routes/bake.mjs's WORLD_V): one
 	// of an older version is no world, and is baked again when posted.
-	worldV = 5
+	worldV = 6
 )
 
 // The profile of a route posted without heights: two at once, each with

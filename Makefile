@@ -34,8 +34,10 @@ worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 15 minut
 PYTHON ?= python3
 skies: ## the 3D world's skies in web/skies/, not in git: with a GPU, some 10 minutes (ONLY=day-clear,evening-rain for some)
 	$(PYTHON) generate/skies.py $(if $(ONLY),--only $(ONLY))
-textures: ## the pictures of the 3D world's materials in web/textures/, not in git: with a GPU, some 5 minutes (ONLY=grass,asphalt for some)
+textures: ## the pictures of what the 3D world is made of in web/textures/, not in git: with a GPU, some 7 minutes (ONLY=grass,asphalt for some)
 	$(PYTHON) generate/textures.py $(if $(ONLY),--only $(ONLY))
+plants: ## the pictures of the 3D world's trees and plants in web/plants/, not in git: with a GPU, some 3 minutes (ONLY=broad,grass for some)
+	$(PYTHON) generate/plants.py $(if $(ONLY),--only $(ONLY))
 
 views: ## the worlds at fixed spots of every route, against the pictures approved before (test/ui/views.mjs)
 	node test/ui/views.mjs
@@ -78,4 +80,4 @@ install: image unit ## build, install the unit and start it
 deploy: image unit ## build, renew the unit and restart
 	systemctl --user restart waaier
 
-.PHONY: help dev test ui worlds skies textures views vendor ios image unit install deploy
+.PHONY: help dev test ui worlds skies textures plants views vendor ios image unit install deploy

@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Pen, area, earcut, house, thing, along } from '../web/js/engine/things.js';
+import { FRONTS, FRONT_AT, Pen, area, earcut, house, thing, along } from '../web/js/engine/things.js';
+import { MATERIALS } from '../web/js/engine/scenery.js';
 import { country, region } from '../web/js/engine/looks.js';
 
-// A mesh that keeps what is drawn in it: [x, y, z] per vertex, triangles.
+// A mesh that keeps what is drawn in it: [x, y, z, r, g, b, material] per vertex, triangles.
 function meshes() {
   const all = {};
   const pen = (x, y, kind) => {
     const m = (all[kind] ||= { v: [], t: [], v_(...a) { return this.v.push(a) - 1; } });
-    return new Pen({ v: (x2, y2, z, r, g, b) => m.v.push([x2, y2, z, r, g, b]) - 1, tri: (a, b, c) => m.t.push([a, b, c]) }, () => {}, () => 1);
+    return new Pen({ v: (x2, y2, z, r, g, b, mat) => m.v.push([x2, y2, z, r, g, b, mat]) - 1, tri: (a, b, c) => m.t.push([a, b, c]) }, () => {}, () => 1);
   };
   return { all, pen };
 }
@@ -51,6 +52,75 @@ test('a house near has windows and a door; at the low detail, or far off, none',
   // All of it on its walls: none further than a hand from the house.
   const R = Math.hypot(5, 4) + 0.4;
   for (const v of normal.m.all.deco.v) assert.ok(Math.hypot(v[0], v[1]) < R, `a window off the house at ${v[0].toFixed(1)}, ${v[1].toFixed(1)}`);
+});
+
+// What a house's walls and roof are made of, as drawn: [walls, roof], each
+// the names of FRONTS on them ('plain': none) in order. Its region's
+// colour `colour` and what that is made of, as scenery.js's coloursAt picks
+// them; h: more of the house. Every face is of one material, turned the way
+// it faces to within half a step of its front's.
+function madeOf(style, h = {}, colour = 0) {
+  const R = region(style), pickOf = (v, n) => (Array.isArray(v) ? v[colour % n] : v);
+  const { m, ctx } = ctxAt(0, { region: R }), got = { walls: new Set(), roof: new Set() };
+  house(ctx, { x: 0, y: 0, len: 10, wid: 8, ang: 0.4, ht: 9, roof: 'gabled', kind: 'house', more: {}, z0: 0, wall: [200, 180, 160], roofC: [90, 90, 90],
+    front: pickOf(R.front, R.walls.length), roofing: pickOf(R.roofing, R.roofs.length), seed: 0.3, near: 50, ...h });
+  const frontOf = b => FRONTS.findLast(f => f.at <= b);
+  for (const [a, b, c] of m.all.near.t) {
+    const [p, q, r] = [a, b, c].map(i => m.all.near.v[i]), n = [(q[1] - p[1]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[1] - p[1]),
+      (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]), (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])];
+    assert.ok(p[6] === q[6] && q[6] === r[6], 'a face of one material');
+    if (Math.hypot(...n) < 1e-9) continue; // a pyramid's quad, its top a point
+    const f = p[6] ? frontOf(p[6]) : null;
+    if (f) {
+      const turn = (p[6] - f.at) * (Math.PI / f.turns), off = Math.atan2(n[1], n[0]) - turn;
+      assert.ok(Math.abs(Math.sin(off)) <= Math.sin(Math.PI / f.turns / 2) + 1e-9, `${f.name} faces ${Math.atan2(n[1], n[0]).toFixed(3)}, turned ${turn.toFixed(3)}`);
+    }
+    got[Math.abs(n[2]) < 1e-6 * Math.hypot(...n) ? 'walls' : 'roof'].add(f ? f.name : 'plain');
+  }
+  return [[...got.walls].sort().join(' '), [...got.roof].sort().join(' ')];
+}
+
+// A house's walls and roof are of what the map says they are made of, else
+// of what its region's colour for them is: brick under tiles in the
+// Netherlands but the pale walls rendered, the red walls among the marl of
+// brick, slate on the Moselle, an iron roof in Kigali plain. A material of
+// the map's there is no picture of is plain, and so is a big shed of metal
+// or concrete, walls and roof, a greenhouse and a house on the water. The
+// region's stone is of houses of up to three floors; the upper floors of
+// some in Tyrol of wood, but not of a taller one. The materials and FRONTS
+// share a byte, the materials up to world3d.js's MAT_N, a multiple of four.
+test('a house is made of what the map says, else of what its region\'s colour for it is', () => {
+  const last = FRONTS.at(-1);
+  assert.ok(Math.ceil(MATERIALS.length / 4) * 4 < FRONT_AT && last.at + last.turns <= 256, 'the materials and FRONTS in a byte');
+  assert.deepEqual(madeOf('nl'), ['brick', 'roof_tiles']);
+  assert.deepEqual(madeOf('nl', {}, 4), ['plaster', 'roof_tiles'], 'pale walls rendered');
+  assert.deepEqual(madeOf('marl', {}, 4), ['brick', 'roof_tiles'], 'red walls of brick');
+  assert.deepEqual(madeOf('mosel'), ['plaster', 'slate']);
+  assert.deepEqual(madeOf('rwanda'), ['plaster', 'plain'], 'an iron roof plain');
+  assert.deepEqual(madeOf('nl', { more: { fm: 'stone', rm: 'slate' } }), ['stone', 'slate']);
+  assert.deepEqual(madeOf('nl', { more: { fm: 'concrete', rm: 'metal' } }), ['plain', 'plain']);
+  assert.deepEqual(madeOf('flemish', { kind: 'farm' }, 4), ['brick', 'roof_tiles'], 'a farm of brick');
+  assert.deepEqual(madeOf('flemish', { kind: 'farm', more: { fm: 'timber_framing' } }, 4), ['plain', 'roof_tiles'], 'but not where the map says');
+  const sheds = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].map(seed => madeOf('nl', { kind: 'warehouse', len: 40, wid: 20, seed }).join(' under '));
+  assert.ok(sheds.every(s => s === 'plain under plain' || s === 'brick under roof_tiles') && new Set(sheds).size === 2, `sheds: ${sheds.join(', ')}`);
+  assert.deepEqual(madeOf('nl', { kind: 'greenhouse' }), ['plain', 'plain']);
+  assert.deepEqual(madeOf('nl', { wet: true }), ['plain', 'plain']);
+  assert.deepEqual(madeOf('meuse', { roof: 'flat', more: { f: 3 } }), ['stone', 'plain']);
+  assert.deepEqual(madeOf('meuse', { roof: 'flat', ht: 15, more: { f: 5 } }), ['plaster', 'plain'], 'a block of five floors rendered');
+  const seeds = [0.3, 1.3, 2.3, 3.3, 4.3, 5.3, 6.3, 7.3];
+  const tyrol = seeds.map(seed => madeOf('tyrol', { seed })[0]), tall = seeds.map(seed => madeOf('tyrol', { seed, roof: 'flat', ht: 13, more: { f: 4 } })[0]);
+  assert.ok(tyrol.includes('plaster') && tyrol.includes('plaster wood'), `the walls of Tyrol's houses: ${tyrol.join(', ')}`);
+  assert.ok(tall.every(w => w === 'plaster'), `of its blocks: ${tall.join(', ')}`);
+});
+
+// Every roof's faces and every wall, of an outline either way round, carry
+// the way they face (madeOf checks it), so a picture lies level along them.
+test('a house\'s faces are turned the way they face, of every roof and outline', () => {
+  for (const roof of ['gabled', 'hipped', 'pyramidal', 'skillion']) {
+    for (const ang of [0, 0.4, 2, -1.2]) assert.deepEqual(madeOf('nl', { roof, ang }), ['brick', 'roof_tiles'], `${roof} at ${ang}`);
+  }
+  const L = [[0, 0], [0, 10], [5, 10], [5, 5], [12, 5], [12, 0]];
+  for (const poly of [L, [...L].reverse()]) assert.deepEqual(madeOf('nl', { roof: 'flat', more: { poly } }), ['brick', 'plain']);
 });
 
 test('a wind turbine is as tall as the map says, its hub where the map has it', () => {

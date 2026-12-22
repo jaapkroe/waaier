@@ -45,7 +45,9 @@ export const SIDE = 4000; // cells a side at most: 20 km (the Alpe's world is 8 
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] =
   Array.from({ length: 19 }, (_, i) => i);
 const LANDS = 25000; // m: how far from the box a place still says which country it is
-const FAR_GROUND = { n: 250, cell: 200 }; // the far ground: samples to a side, m apart (50 km)
+// Round a route in the mountains: the far ground, and beyond it the far view; samples to a side, m apart,
+// and the zoom of their heights (50 and 200 km a side; 10 the least the server's heights have).
+const ROUND = { far: { n: 250, cell: 200, zoom: 10 }, view: { n: 400, cell: 500, zoom: 10 } };
 // Row groups read ahead: AHEAD at most, BUDGET bytes of them at most (a
 // group's chunks, compressed; once decoded some three times that). Requests
 // at once, for Overture's bytes and the heights.
@@ -80,9 +82,9 @@ const RANK = { church: 5, hotel: 4, cafe: 3, museum: 2, shop: 1, monument: 0 };
 // The settings for a route of one's own: 1 km round it, so that its start
 // and end, and each road and street it crosses, lie in a town or a land and
 // not at the edge of one; one whose highest point (its ele) lies 300 m or
-// more above its lowest also gets the mountains 25 km round (far), and then
-// 1500 m round it with heights of zoom 14, as Calobra and Lavaux have. The
-// grids coarse away from the route, as every world's.
+// more above its lowest also gets the mountains round it (far: ROUND), and
+// then 1500 m round it with heights of zoom 14, as Calobra and Lavaux have.
+// The grids coarse away from the route, as every world's.
 export function defaults(route) {
   let lo = Infinity, hi = -Infinity;
   for (const e of route.ele ?? []) if (Number.isFinite(e)) { lo = Math.min(lo, e); hi = Math.max(hi, e); }
@@ -318,15 +320,18 @@ export async function bake(route, options, sources, progress = () => {}) {
   const lons = Float64Array.from({ length: W }, (_, i) => lon0 + (x0 + (i + 0.5) * CELL) / kx);
   const lats = Float64Array.from({ length: H }, (_, j) => lat0 + (y1 - (j + 0.5) * CELL) / M);
   const grid = await heights(lats, lons, o.zoom, dem, queue);
-  let far = null;
+  const round = {};
   if (o.far) {
     tell('far');
     // Round the middle of the route (of a piece, of its stretch), on the frame's lattice of its cell:
-    // so where the far grounds of two pieces overlap, their samples and heights are the same.
-    const F = FAR_GROUND.n, c = FAR_GROUND.cell, i0 = Math.round((lo(xs) + hi(xs)) / 2 / c) - F / 2, j0 = Math.round((lo(ys) + hi(ys)) / 2 / c) + F / 2;
-    const fx = Float64Array.from({ length: F }, (_, i) => (i0 + i) * c), fy = Float64Array.from({ length: F }, (_, j) => (j0 - j) * c);
-    far = { x0: fx[0], y1: fy[0], cell: c, w: F, h: F,
-      data: await heights(Float64Array.from(fy, y => lat0 + y / M), Float64Array.from(fx, x => lon0 + x / kx), 10, dem, queue) };
+    // so where those of two pieces overlap, their samples and heights are the same. To the metre:
+    // finer is not seen from kilometres off, and packs worse.
+    for (const [name, { n: F, cell: c, zoom }] of Object.entries(ROUND)) {
+      const i0 = Math.round((lo(xs) + hi(xs)) / 2 / c) - F / 2, j0 = Math.round((lo(ys) + hi(ys)) / 2 / c) + F / 2;
+      const fx = Float64Array.from({ length: F }, (_, i) => (i0 + i) * c), fy = Float64Array.from({ length: F }, (_, j) => (j0 - j) * c);
+      round[name] = { x0: fx[0], y1: fy[0], cell: c, w: F, h: F,
+        data: (await heights(Float64Array.from(fy, y => lat0 + y / M), Float64Array.from(fx, x => lon0 + x / kx), zoom, dem, queue)).map(Math.round) };
+    }
   }
   tell('pack');
   let top = -Infinity;
@@ -335,7 +340,7 @@ export async function bake(route, options, sources, progress = () => {}) {
     top = Math.max(top, grid[r * W + c]);
   }
   const world = { id: o.id ?? '', lat0, lon0, land, style: o.style ?? styleOf(land, top), fog: o.fog ?? (o.far ? 9000 : 3500), signs: o.signs ?? (o.far ? 'km' : ''),
-    x0, y1, W, H, dem: grid, cls, far, coarse: o.coarse, line, piece: o.piece ? { ...o.piece, margin: o.margin } : null,
+    x0, y1, W, H, dem: grid, cls, far: round.far ?? null, view: round.view ?? null, coarse: o.coarse, line, piece: o.piece ? { ...o.piece, margin: o.margin } : null,
     houses, trees, roads, own, parts, pois, points, lines, streams, rails, towns };
   return gzip(pack(world));
 }
@@ -702,17 +707,20 @@ function pack(o) {
     near: { x0, y1, cell: 2 * CELL, w: w2, h: h2, base },
     cls: { x0, y1, cell: CELL, w: W, h: H },
     far: null,
+    view: null,
     houses: o.houses.map(x => [...x.slice(0, 8), ...(Object.keys(x[8]).length ? [x[8]] : [])]), trees: o.trees, roads: o.roads, own: o.own,
     parts: o.parts, pois: o.pois, points: o.points, lines: o.lines, streams: o.streams, rails: o.rails, towns: o.towns,
   };
   if (o.piece) head.piece = o.piece;
-  if (o.far) {
-    const f = o.far, fh = f.data;
+  for (const name of Object.keys(ROUND)) {
+    const f = o[name];
+    if (!f) continue;
+    const fh = f.data;
     if (o.land !== 'NL') for (let k = 0; k < fh.length; k++) fh[k] = Math.max(fh[k], 0);
     const fbase = floorMin(fh);
-    // The far samples are centres: the grid's edge lies half a cell out.
-    head.far = { x0: f.x0 - f.cell / 2, y1: f.y1 + f.cell / 2, cell: f.cell, w: f.w, h: f.h, base: fbase };
-    grids.push(['far', new Uint8Array(steps(fh, f.w, f.h, fbase).buffer)]);
+    // The samples are centres: the grid's edge lies half a cell out.
+    head[name] = { x0: f.x0 - f.cell / 2, y1: f.y1 + f.cell / 2, cell: f.cell, w: f.w, h: f.h, base: fbase };
+    grids.push([name, new Uint8Array(steps(fh, f.w, f.h, fbase).buffer)]);
   }
   // The offsets go into the header, whose length moves them: until they stay.
   let text;

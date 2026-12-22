@@ -4,8 +4,11 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { MATERIALS, materialPicture } from '../../web/js/engine/scenery.js';
+import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../../web/js/engine/scenery.js';
 import { skyPicture } from '../../web/js/engine/sky.js';
+import { KIT } from '../../web/js/view/rider3d.js';
+import { SURFACES } from '../../web/js/view/signs3d.js';
+import { FRONTS } from '../../web/js/engine/things.js';
 import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
 
 const stop = await serve();
@@ -137,7 +140,7 @@ try {
     set: { view: 'street', solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: false, bots: 0 }, road: null, v: 2 } } });
   all.push(c);
   const pictures = [];
-  c.page.on('response', r => { const p = new URL(r.url()).pathname; if (/^\/(skies|textures)\//.test(p)) pictures.push(`${p} ${r.status()}`); });
+  c.page.on('response', r => { const p = new URL(r.url()).pathname; if (/^\/(skies|textures|plants)\//.test(p)) pictures.push(`${p} ${r.status()}`); });
   const asked = [];
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC', 'base64');
   const points = await c.page.evaluate(async () => {
@@ -190,8 +193,68 @@ try {
     // And those of its materials, every one: there where make textures made them.
     const asks = MATERIALS.map(m => `/${materialPicture(m)} ${existsSync(join('web', materialPicture(m))) ? 200 : 404}`);
     await until('the pictures of its materials', async () => asks.every(a => pictures.includes(a)));
+    // And those of its trees and plants: there where make plants made them.
+    const sheets = SHEETS.map(s => `/${sheetPicture(s)} ${existsSync(join('web', sheetPicture(s))) ? 200 : 404}`);
+    await until('the pictures of its trees and plants', async () => sheets.every(a => pictures.includes(a)));
+    // And of what its riders, signs and houses are made of: there where make textures made them.
+    const made = [...KIT, ...SURFACES, ...FRONTS].map(materialPicture).map(p => `/${p} ${existsSync(join('web', p)) ? 200 : 404}`);
+    await until('the pictures of its riders, signs and houses', async () => made.every(a => pictures.includes(a)));
   }
-  console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road and the pictures of its sky and materials');
+  console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road and the pictures of its sky, materials, trees, plants, riders, signs and houses');
+  // The 3D world's shaders grade as sky.js's graded() does (world3d.js's GRADED), with each grade: the world's
+  // colours (graded, a row below) and the sky's (lifted, a row above), within a step of 255 or two.
+  const apart = await c.page.evaluate(async () => {
+    const [{ GRADED }, { CONTRAST, GRADE, graded }] = await Promise.all([import('/js/view/world3d.js'), import('/js/engine/sky.js')]);
+    const cs = [[0, 0, 0], [1, 1, 1], [0.5, 0.3, 0.2], [0.1, 0.5, 0.75], [0.05, 0.1, 0.01], [0.9, 0.85, 0.7], [0.3, 0.3, 0.32], [1, 0.95, 0.2]];
+    const gl = new OffscreenCanvas(cs.length, 2).getContext('webgl2'), p = gl.createProgram();
+    for (const [kind, src] of [[gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }'],
+      [gl.FRAGMENT_SHADER, `precision mediump float;\nuniform vec3 uC[${cs.length}];\n${GRADED}\nout vec4 o;
+void main() { vec3 c = uC[int(gl_FragCoord.x)]; o = vec4(gl_FragCoord.y < 1.0 ? graded(c) : lifted(c), 1.0); }`]]) {
+      const sh = gl.createShader(kind);
+      gl.shaderSource(sh, `#version 300 es\n${src}`);
+      gl.compileShader(sh);
+      gl.attachShader(p, sh);
+    }
+    gl.linkProgram(p);
+    gl.useProgram(p);
+    gl.uniform3fv(gl.getUniformLocation(p, 'uC'), cs.flat());
+    let most = 0;
+    for (const g of Object.values(GRADE).map(g => [CONTRAST, ...g])) {
+      gl.uniform4fv(gl.getUniformLocation(p, 'uGrade'), g);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const px = new Uint8Array(8 * cs.length);
+      gl.readPixels(0, 0, cs.length, 2, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (const [row, by] of [[0, g.slice(0, 3)], [1, [1, g[3], 1]]]) {
+        cs.forEach((c, i) => graded(by, c).forEach((v, k) => { most = Math.max(most, Math.abs(v * 255 - px[4 * (row * cs.length + i) + k])); }));
+      }
+    }
+    return most;
+  });
+  assert.ok(apart <= 2, `the shaders grade as graded() does: ${apart} of 255 apart`);
+  console.log('ok  the 3D world\'s shaders grade as graded() does');
+  // Their haze (world3d.js's HAZE), 9 km off: on the level as far as one sees, 1 - 1/e; thinner looking up
+  // at a peak 2 km higher, thicker looking down into a valley 1 km lower.
+  const hazes = await c.page.evaluate(async () => {
+    const [{ HAZE }, { EX }] = await Promise.all([import('/js/view/world3d.js'), import('/js/engine/scenery.js')]);
+    const gl = new OffscreenCanvas(3, 1).getContext('webgl2'), p = gl.createProgram();
+    for (const [kind, src] of [[gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }'],
+      [gl.FRAGMENT_SHADER, `precision highp float;\n${HAZE}\nout vec4 o;
+void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(gl_FragCoord.x)] * ${EX.toFixed(3)})), 0.0, 0.0, 1.0); }`]]) {
+      const sh = gl.createShader(kind);
+      gl.shaderSource(sh, `#version 300 es\n${src}`);
+      gl.compileShader(sh);
+      gl.attachShader(p, sh);
+    }
+    gl.linkProgram(p);
+    gl.useProgram(p);
+    gl.uniform1f(gl.getUniformLocation(p, 'uFog'), 9000);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const px = new Uint8Array(12);
+    gl.readPixels(0, 0, 3, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return [0, 1, 2].map(i => px[4 * i] / 255);
+  });
+  assert.ok(Math.abs(hazes[0] - (1 - Math.exp(-1))) <= 2 / 255 && hazes[1] < hazes[0] - 0.1 && hazes[2] > hazes[0] + 0.1, `the haze: ${hazes}`);
+  console.log('ok  the 3D world\'s haze: as far as one sees on the level, thinner looking up, thicker looking down');
 
   // A host's kept plan, while its road comes: shown as kept, and a change
   // then goes to the group with the road, and is kept.

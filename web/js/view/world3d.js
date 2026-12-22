@@ -13,16 +13,16 @@
 // The season, the time of day and the weather (engine/sky.js) are in the
 // colours too, and in a few numbers set once: the sky, the haze, how far
 // one sees, the colour of the light.
-import { country } from '../engine/looks.js';
-import { BACK, EX, Ground, KINDS, MATERIALS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture, pathAt, placer, rays, room, sight }
-  from '../engine/scenery.js';
-import { lightOf, skyPicture } from '../engine/sky.js';
-import { hex } from '../engine/things.js';
+import { BACK, EARTH, EX, Ground, KINDS, MATERIALS, ORIGIN, PLANTS, Pace, SHEETS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
+  pathAt, placer, rays, room, sheetPicture, sight } from '../engine/scenery.js';
+import { LUMA, graded, lightOf, shade, skyPicture } from '../engine/sky.js';
+import { FRONTS, hex } from '../engine/things.js';
 import { store } from '../store.js';
 import { pieces, served } from '../worlds.js';
-import { BONES_N, PAINTS, pose, riderModel } from './rider3d.js';
+import { BONES_N, KIT, PAINTS, RIDER_CORNER, pose, riderModel } from './rider3d.js';
 import { SHADED, Shadows } from './shadows.js';
-import { CORNER, NEAR_AT, TREE_IN, TREE_PART, leaves, model } from './trees3d.js';
+import { PX, SURFACES, boardOf, surfaceOf } from './signs3d.js';
+import { CORNER, NEAR_AT, PLANT_AT, SHEET, TREE_IN, TREE_PART, model } from './trees3d.js';
 import { rain, tag } from './world.js';
 
 // The routes of routes.json that have a world (web/worlds/<id>.bin).
@@ -47,17 +47,61 @@ export const detail3d = () => { const d = store.get('detail3d'); return d === 0 
 const TREES_AT = [{ full: 150, far: 900 }, { full: 200, far: 1000 }, { full: 330, far: 1300 }];
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
-// The colour of the light, and less colour under a grey sky.
-const LIT = 'vec3 lit(vec3 c) { float y = dot(c, vec3(0.3, 0.59, 0.11)); return (vec3(y) + (c - y) * uSat) * uTint; }';
+// The colour of the light.
+const LIT = 'vec3 lit(vec3 c) { return c * uTint; }';
+// A picture's colour p where the world's colour is w and the picture
+// shows plain (docs/world3d.md, "Materials"): toward gives w's lightness
+// over plain's, and what of w that leaves; tint, p times the one and the
+// other added, what would come out lighter than white as light as white.
+const TINT = `const vec3 LUMA = vec3(${LUMA});
+vec4 toward(vec3 w, vec3 plain) { float s = dot(w, LUMA) / max(dot(plain, LUMA), 0.02); return vec4(w - s * plain, s); }
+vec3 tint(vec3 p, vec4 t) { vec3 c = max(t.a * p + t.rgb, 0.0); return c / max(1.0, max(c.r, max(c.g, c.b))); }`;
+// The grade (sky.js's graded, by g): of the world's own colours, lit,
+// before the haze and what the wet road shows of the sky (graded); of the
+// sky and the haze (lifted). uGrade: lightOf's grade.
+export const GRADED = `uniform vec4 uGrade;
+vec3 curve(vec3 c, vec3 g) {
+  highp float y = clamp(dot(c, vec3(${LUMA})), 1e-4, 1.0 - 1e-4);
+  highp float k = 1.0 / (1.0 + exp(-g.y) * pow((1.0 - y) / y, g.x)) / y;
+  return clamp(k * mix(vec3(y), c, g.z), 0.0, 1.0);
+}
+vec3 graded(vec3 c) { return curve(c, uGrade.xyz); }
+vec3 lifted(vec3 c) { return curve(c, vec3(1.0, uGrade.w, 1.0)); }`;
 // The light on what faces n, for what turns: as sky.js's shade (uLight: its amb and norm).
 const BRIGHT = `uniform vec3 uSunAt;
 uniform vec2 uLight;
 float bright(vec3 n) { return (uLight.x + (1.0 - uLight.x) * 1.25 * max(0.0, dot(n, uSunAt))) * uLight.y; }`;
 
-// The ground, roads and walls. Each point's material (scenery.js's
-// MATERIALS, in its colour's alpha: index + 1) as a weight of each, for
-// GROUND_FS; where on the ground, in m from uOrigin.
+// All that is not a tree or a rider. Each point's material (scenery.js's
+// MATERIALS, in its colour's alpha) as a weight of each, for GROUND_FS;
+// where on the ground, in m from uOrigin.
 const MAT_N = Math.ceil(MATERIALS.length / 4) * 4;
+// Each material's plain colour (PLAIN), and HUE: 0 for one `under`, whose
+// corner is its plain colour as light as the corner's, else 1.
+const PLAINS = `const vec3 PLAIN[${MAT_N}] = vec3[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) =>
+  `vec3(${(MATERIALS[i]?.plain || [255, 255, 255]).map(v => (v / 255).toFixed(3))})`).join(', ')});
+const float HUE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => (MATERIALS[i]?.under ? '0.0' : '1.0')).join(', ')});`;
+// How far into the haze a point p m from the eye is, as drawn (EX higher) before the earth's curve
+// lowers it. The haze thins by e every HAZE_UP m higher than the eye, so over the way to p it is as
+// thick as at the eye times the mean of that along the way: less looking up at a peak and more
+// looking down into a valley than on the level. uFog: how far one sees on the level.
+const HAZE_UP = 1500;
+export const HAZE = `uniform highp float uFog;
+float haze(highp vec3 p) {
+  highp float u = p.z / ${EX.toFixed(3)}, k = abs(u) < 1.0 ? 1.0 : ${HAZE_UP.toFixed(1)} * (1.0 - exp(-u / ${HAZE_UP.toFixed(1)})) / u;
+  return 1.0 - exp(-length(p) * k / uFog);
+}`;
+
+// How much lower the earth's curve draws what lies p m off, seen from
+// above (EARTH); riders and signs are near, and take none.
+const CURVE = `highp float fall(highp vec2 p) { return dot(p, p) / ${(2 * EARTH).toFixed(1)}; }`;
+
+// How the haze hides a colour c as far into it as f (HAZE's haze): red,
+// green and blue each as the air dims them (sky.js's lightOf, air).
+const HAZED = `uniform vec3 uHaze;
+uniform vec3 uAir;
+vec3 hazed(vec3 c, float f) { return mix(c, uHaze, 1.0 - pow(vec3(max(1.0 - f, 1e-4)), uAir)); }`;
+
 const MESH_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aCol;
@@ -65,27 +109,43 @@ uniform mat4 uM;
 uniform vec3 uCam;
 uniform float uBase;
 uniform float uLift;
-uniform float uFog;
 uniform vec3 uTint;
-uniform float uSat;
 uniform highp vec2 uOrigin;
 out vec3 vCol; // lit, out of the haze
 out float vFog; // how far into the haze
 out highp vec2 vW;
 out vec4 vMat[${MAT_N / 4}];
 out vec3 vP; // for SHADED
+out vec4 vTo; // toward: this corner's colour from its material's plain one
+flat out int vFront; // what a house's face is made of, of things.js's FRONTS, or -1
+flat out highp vec2 vAlong; // and which way it faces, seen from above, to a step and either way
+out highp float vZ; // its height as drawn over the eye's ground (uBase)
+${HAZE}
+${CURVE}
 ${LIT}
+${TINT}
+${PLAINS}
+const int FRONT_AT[${FRONTS.length}] = int[](${FRONTS.map(f => f.at).join(', ')});
+const int FRONT_TURNS[${FRONTS.length}] = int[](${FRONTS.map(f => f.turns).join(', ')});
 void main() {
-  vec3 p = vec3(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${EX.toFixed(3)} - uCam.z);
+  vZ = (aPos.z - uBase) * ${EX.toFixed(3)};
+  vec3 p = vec3(aPos.xy - uCam.xy, uBase + vZ - uCam.z);
+  vFog = haze(p);
+  p.z -= fall(p.xy);
   float d = length(p);
   p.z += uLift * (1.0 + d * 0.004);
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
   vCol = lit(aCol.rgb);
-  vFog = 1.0 - exp(-d / uFog);
   vW = aPos.xy - uOrigin;
   int m = int(aCol.a * 255.0 + 0.5) - 1;
   for (int i = 0; i < ${MAT_N / 4}; i++) vMat[i] = vec4(equal(ivec4(4 * i) + ivec4(0, 1, 2, 3), ivec4(m)));
+  vFront = -1;
+  for (int k = 0; k < ${FRONTS.length}; k++) if (m + 1 >= FRONT_AT[k]) vFront = k;
+  float a = vFront < 0 ? 0.0 : float(m + 1 - FRONT_AT[max(vFront, 0)]) * ${Math.PI.toFixed(6)} / float(FRONT_TURNS[max(vFront, 0)]);
+  vAlong = vec2(cos(a), sin(a));
+  vTo = m < 0 || m >= ${MAT_N} ? vec4(0.0, 0.0, 0.0, 1.0)
+    : toward(lit(mix(PLAIN[m] * dot(aCol.rgb, LUMA) / max(dot(PLAIN[m], LUMA), 0.02), aCol.rgb, HUE[m])), PLAIN[m]);
 }`;
 
 const TREE_VS = `#version 300 es
@@ -94,74 +154,117 @@ uniform mat4 uM;
 uniform vec3 uCam;
 uniform vec2 uEye; // where the camera is
 uniform float uBase;
-uniform vec3 uHaze;
-uniform float uFog;
 uniform float uFar;
 uniform float uNear; // NEAR_AT
 uniform vec3 uTint;
-uniform float uSat;
 uniform mediump float uBare; // as TREE_FS has it
 out vec3 vCol;
+out float vFog;
 out vec3 vP;
 out vec3 vN;
-out vec3 vLeaf;
+out highp vec4 vLeaf;
+out highp vec3 vBark;
+${HAZE}
+${CURVE}
 ${LIT}
 ${BRIGHT}
 void main() {
   vec3 b = vec3(aAt.xy - uCam.xy, uBase + (aAt.z - uBase) * ${EX.toFixed(3)} - uCam.z);
+  vFog = haze(b);
+  b.z -= fall(b.xy);
   float d = length(b), size = aAt.w * smoothstep(uFar, uFar * 0.7, d);
   float grow = uNear > 0.0 ? 1.0 - smoothstep(uNear * 0.7, uNear, distance(aAt.xy, uEye)) : 0.0;
 ${TREE_PART}
   vP = b + q * size;
   vN = n;
+  vBark = q * size;
   gl_Position = size > 0.05 ? uM * vec4(vP, 1.0) : vec4(0.0, 0.0, -2.0, 1.0);
   // A bare crown's twigs (uBare 2, TREE_FS) of one light all over: no faces to be seen in the haze.
   col *= uBare > 1.5 ? 0.75 : bright(n) * tone;
-  vCol = mix(lit(col), uHaze, 1.0 - exp(-d / uFog));
+  vCol = lit(col);
 }`;
 
 const FLAT_FS = `#version 300 es
 precision mediump float;
 in vec3 vCol;
+in float vFog;
+in highp vec3 vOn;
+in vec3 vOnN;
+flat in int vKit;
+uniform mediump sampler2DArray uKit;
+uniform float uKits;
+${HAZED}
 out vec4 o;
 ${SHADED}
-void main() { o = vec4(shaded(vCol), 1.0); }`;
+${GRADED}
+const float KIT_SIZE[${KIT.length}] = float[](${KIT.map(k => k.size.toFixed(3))});
+// How much lighter or darker the picture of what a rider's part is made of
+// is here than all over: laid on along each of the part's own three axes,
+// each counting as much as the part faces along it.
+float worn() {
+  vec3 w = pow(abs(normalize(vOnN)), vec3(4.0));
+  w /= w.x + w.y + w.z;
+  highp vec3 p = vOn / KIT_SIZE[vKit];
+  float k = float(vKit);
+  vec3 c = w.x * texture(uKit, vec3(p.yz, k)).rgb + w.y * texture(uKit, vec3(p.xz, k)).rgb + w.z * texture(uKit, vec3(p.xy, k)).rgb;
+  return dot(c, vec3(${LUMA})) / max(dot(textureLod(uKit, vec3(0.5, 0.5, k), 12.0).rgb, vec3(${LUMA})), 0.02);
+}
+void main() { o = vec4(hazed(graded(shaded(uKits > 0.5 && vKit < ${KIT.length} ? vCol * worn() : vCol)), vFog), 1.0); }`;
 
-// The sky's picture the way d looks, at mip level lod; uSpan: how high it
-// reaches (docs/world3d.md, "The sky").
+// The sky's picture the way d looks, at mip level lod, lifted (after
+// GRADED); uSpan: how high it reaches (docs/world3d.md, "The sky").
 const SKY_AT = `uniform sampler2D uSky;
 uniform float uSpan;
 uniform float uSun;
-vec3 skyAt(highp vec3 d, float lod) { return textureLod(uSky, vec2(0.5 + (atan(d.x, d.y) - uSun) / 6.2831853, 1.0 - asin(d.z) / uSpan), lod).rgb; }`;
+vec3 skyAt(highp vec3 d, float lod) {
+  return lifted(textureLod(uSky, vec2(0.5 + (atan(d.x, d.y) - uSun) / 6.2831853, 1.0 - asin(d.z) / uSpan), lod).rgb);
+}`;
+// The light with the colours of its sky and haze as its grade lifts them,
+// like the sky's picture (GRADED's lifted).
+const lifted = L => {
+  const up = c => graded([1, L.grade[3], 1], c);
+  return { ...L, top: up(L.top), low: up(L.low), haze: up(L.haze) };
+};
 
-// The ground in its materials (docs/world3d.md, "Materials"): the pictures
-// of the two it has most of, each times what its colour here is to its plain
-// one (season, place, light). Each picture twice, shifted by a noise fixed to
-// the ground, so that its tiles are not seen to repeat (Quilez, "Texture
-// repetition", 3); from GRAIN_FAR / 2 to GRAIN_FAR m off it goes over into its
-// mean, its last mip. The noise's cells repeat over ORIGIN m, as uOrigin
-// moves. A wet road (darker by the build) shows the sky, the more the
-// flatter one looks along it.
-const GRAIN_FAR = 300, ORIGIN = 512, CELL = 8;
-const f1 = v => v.toFixed(3);
+// The ground in its materials (docs/world3d.md, "Materials"): the photos
+// of the two it has most of, each changed as its corners' colours are from
+// its plain one (vTo, tint), sharing what the others have. Each photo
+// twice, shifted by a noise fixed to the ground (Quilez, "Texture
+// repetition", 3): the lighter of the two where both are as near, a stone
+// over its joint. From PHOTO_FAR / 2 to PHOTO_FAR m off it goes over into
+// its mean, its last mip. The noise's cells, CELL m, repeat over ORIGIN m,
+// which uOrigin moves by, so vW stays small enough for its precision. A wet
+// road (darker by the build) shows the sky, the more the flatter one looks
+// along it.
+const PHOTO_FAR = 300, CELL = 8;
+const f3 = v => v.toFixed(3), f6 = v => v.toFixed(6);
 const GROUND_FS = `#version 300 es
 precision mediump float;
 in vec3 vCol;
 in float vFog;
 in highp vec2 vW;
 in vec4 vMat[${MAT_N / 4}];
+in vec4 vTo;
+flat in int vFront;
+flat in highp vec2 vAlong;
+in highp float vZ;
+uniform highp float uBase;
 uniform mediump sampler2DArray uMats;
-uniform float uGrain; // 1 with the materials' pictures
+uniform float uPhotos; // 1 with the materials' photos
+uniform mediump sampler2DArray uFronts;
+uniform float uFronted; // 1 with the pictures of FRONTS
+uniform highp vec2 uOrigin;
 uniform float uWet;
-uniform vec3 uHaze;
+${HAZED}
 out vec4 o;
 ${SHADED}
+${GRADED}
 ${SKY_AT}
-const float SIZE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f1(MATERIALS[i]?.size || 1)).join(', ')});
-const float SHINE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f1(MATERIALS[i]?.shine || 0)).join(', ')});
-const vec3 PLAIN[${MAT_N}] = vec3[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => `vec3(${(MATERIALS[i]?.plain || [255, 255, 255]).map(v => f1(v / 255))})`).join(', ')});
+${TINT}
+const float SIZE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f6(MATERIALS[i]?.size || 1)).join(', ')});
+const float SHINE[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => f3(MATERIALS[i]?.shine || 0)).join(', ')});
 highp float hash(highp vec2 c) {
-  highp vec3 p = fract(vec3(mod(c, ${f1(ORIGIN / CELL)}).xyx) * 0.1031);
+  highp vec3 p = fract(vec3(mod(c, ${f3(ORIGIN / CELL)}).xyx) * 0.1031);
   p += dot(p, p.yzx + 33.33);
   return fract((p.x + p.y) * p.z);
 }
@@ -171,41 +274,64 @@ float noise(highp vec2 x) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-vec3 grain(int m, float k, vec2 dx, vec2 dy) {
+vec3 photo(int m, float k, vec2 dx, vec2 dy) {
   highp vec2 uv = vW / SIZE[m];
   float l = k * 8.0, i = floor(l);
   vec2 ga = dx / SIZE[m], gb = dy / SIZE[m];
   vec3 a = textureGrad(uMats, vec3(uv + sin(vec2(3.0, 7.0) * i), float(m)), ga, gb).rgb;
   vec3 b = textureGrad(uMats, vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0)), float(m)), ga, gb).rgb;
-  return mix(a, b, smoothstep(0.2, 0.8, fract(l) - 0.1 * dot(a - b, vec3(1.0))));
+  return mix(a, b, smoothstep(-0.1, 0.1, 2.0 * fract(l) - 1.0 + dot(b - a, vec3(0.33))));
+}
+const float FRONT_SIZE[${FRONTS.length}] = float[](${FRONTS.map(f => f6(f.size)).join(', ')});
+const bool FRONT_ROOF[${FRONTS.length}] = bool[](${FRONTS.map(f => !!f.roof).join(', ')});
+// How much lighter or darker the picture of what a house's face is made of
+// (vFront) is here than on the whole. Its rows lie level along the face, and
+// it goes down the face: down a wall by the height, down a roof's slope by
+// the way seen from above (so it is longer on a steep roof), its top always
+// up. Of the world's place within a picture of uOrigin's and the eye's
+// ground's, so no pixel loses precision. dx, dy: how vW and vZ change to the
+// next pixel across and down.
+float front(highp vec3 dx, highp vec3 dy) {
+  int k = vFront;
+  float s = FRONT_SIZE[k];
+  highp vec3 n = cross(dx, dy), q = vec3(-vAlong.y, vAlong.x, 0.0), o = vec3(uOrigin, uBase * ${EX.toFixed(3)}), p = vec3(vW, vZ);
+  // Down a roof is vAlong or the other way: where it falls.
+  highp vec3 down = FRONT_ROOF[k] ? vec3(dot(vAlong, n.xy) * n.z < 0.0 ? -vAlong : vAlong, 0.0) : vec3(0.0, 0.0, -1.0);
+  highp vec2 uv = vec2(dot(p, q) + mod(dot(o, q), s), dot(p, down) + mod(dot(o, down), s)) / s;
+  vec3 c = textureGrad(uFronts, vec3(uv, float(k)), vec2(dot(dx, q), dot(dx, down)) / s, vec2(dot(dy, q), dot(dy, down)) / s).rgb;
+  return dot(c, LUMA) / max(dot(textureLod(uFronts, vec3(0.5, 0.5, float(k)), 12.0).rgb, LUMA), 0.02);
 }
 vec3 look(int m, float k, vec2 dx, vec2 dy, float near) {
-  vec3 mean = textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0).rgb;
-  return (near > 0.0 ? mix(mean, grain(m, k, dx, dy), near) : mean) / PLAIN[m];
+  vec3 p = near < 1.0 ? textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0).rgb : vec3(0.0);
+  if (near > 0.0) p = mix(p, photo(m, k, dx, dy), near);
+  return tint(p, vTo);
 }
 void main() {
   vec2 dx = dFdx(vW), dy = dFdy(vW);
+  highp vec3 ex = vec3(dFdx(vW), dFdx(vZ)), ey = vec3(dFdy(vW), dFdy(vZ));
   float w[${MAT_N}] = float[${MAT_N}](${Array.from({ length: MAT_N }, (_, i) => `vMat[${i >> 2}].${'xyzw'[i & 3]}`).join(', ')});
   int a = 0, b = 0;
-  float wa = 0.0, wb = 0.0, shine = 0.0;
+  float wa = 0.0, wb = 0.0, shine = 0.0, all = 0.0;
   for (int i = 0; i < ${MAT_N}; i++) {
     shine += w[i] * SHINE[i];
+    all += w[i];
     if (w[i] > wa) { b = a; wb = wa; a = i; wa = w[i]; } else if (w[i] > wb) { b = i; wb = w[i]; }
   }
   vec3 c = vCol;
-  if (uGrain > 0.0 && wa > 0.0) {
-    float near = 1.0 - smoothstep(${f1(GRAIN_FAR / 2)}, ${f1(GRAIN_FAR)}, length(vP)), k = near > 0.0 ? noise(vW / ${f1(CELL)}) : 0.0;
-    vec3 g = (1.0 - wa - wb) + wa * look(a, k, dx, dy, near);
+  if (uPhotos > 0.0 && wa > 0.0) {
+    float near = 1.0 - smoothstep(${f3(PHOTO_FAR / 2)}, ${f3(PHOTO_FAR)}, length(vP)), k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0;
+    vec3 g = wa * look(a, k, dx, dy, near);
     if (wb > 0.0) g += wb * look(b, k, dx, dy, near);
-    c *= g;
+    c = (1.0 - all) * c + all / (wa + wb) * g;
   }
-  c = shaded(c);
+  if (uFronted > 0.0 && vFront >= 0) c *= front(ex, ey);
+  c = graded(shaded(c));
   if (uWet * shine > 0.0) {
     highp vec3 v = normalize(vP);
     vec3 sky = uSpan > 0.0 ? skyAt(vec3(v.xy, -v.z), 4.0) : uHaze;
     c = mix(c, sky, uWet * shine * (0.04 + 0.5 * pow(1.0 - abs(v.z), 5.0)));
   }
-  o = vec4(mix(c, uHaze, vFog), 1.0);
+  o = vec4(hazed(c, vFog), 1.0);
 }`;
 
 // A bare tree's crown, in winter, is a haze of twigs that what lies behind
@@ -214,77 +340,105 @@ void main() {
 // thicker where its lumps meet. Not a pattern of the screen's pixels, which
 // lines up from crown to crown, the more so at a lower sharpness. uBare: 0
 // the whole tree; 1 but that haze; 2 only it.
-// Of a card (vLeaf) what its picture leaves open is open: alpha says how
-// much of the pixel a leaf covers, the more of it kept the smaller it is.
-const TWIGS = 0.35;
+// Each in the colours of its picture (SHEETS, tint), once they have come
+// (uSheets): a card's (vLeaf) what its picture leaves open is open, alpha
+// saying how much of the pixel a leaf covers, the more of it kept the
+// smaller it is; bark round the trunk, twice, BARK m high. A lump keeps its
+// tree's colour, which is the picture's plain one as the tree has it.
+const TWIGS = 0.35, BARK = 1.2;
 const TREE_FS = `#version 300 es
 precision mediump float;
 in vec3 vCol;
+in float vFog;
 in vec3 vN;
-in highp vec3 vLeaf;
+in highp vec4 vLeaf;
+in highp vec3 vBark;
 uniform float uBare;
-uniform sampler2D uLeaves;
+uniform mediump sampler2DArray uLeaves;
+uniform float uSheets;
+${HAZED}
 out vec4 o;
 ${SHADED}
+${SHEET}
+${TINT}
+${GRADED}
+float chroma(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
 void main() {
   bool crown = abs(vLeaf.z) < 0.5;
   if (uBare > 0.5 && crown == (uBare < 1.5)) discard;
   vec3 c = vCol;
+  vec3 plain = SHEET[int(vLeaf.w + 0.5)];
+  vec4 to = toward(vCol, plain);
   float a = 1.0;
   if (vLeaf.z > 0.5) {
-    vec4 t = texture(uLeaves, vLeaf.xy);
-    highp vec2 at = vLeaf.xy * vec2(textureSize(uLeaves, 0)), x = dFdx(at), y = dFdy(at);
+    vec4 t = texture(uLeaves, vLeaf.xyw);
+    highp vec2 at = vLeaf.xy * vec2(textureSize(uLeaves, 0).xy), x = dFdx(at), y = dFdy(at);
     a = t.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
     a = clamp((a - 0.5) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
     // A card seen from its side is but a spike: it goes.
     a *= smoothstep(0.08, 0.3, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), normalize(vP))));
     if (a < 0.1) discard;
-    c *= t.rgb / max(t.a, 0.01);
+    // The season's colour on what has colour, a leaf's or a blade's, not on its grey twigs.
+    c = tint(t.rgb, vec4(to.rgb * clamp(chroma(t.rgb) / max(chroma(plain), 0.05), 0.0, 1.0), to.a));
+  } else if (uSheets > 0.0 && !crown) {
+    // Round the trunk from either side, so its seam has no jump in the mips.
+    highp float u = atan(vBark.y, vBark.x) / 3.1415927, v = atan(-vBark.y, -vBark.x) / 3.1415927;
+    highp float h = vBark.z / ${BARK.toFixed(2)};
+    highp vec2 dx = vec2(dFdx(u), dFdx(h)), dy = vec2(dFdy(u), dFdy(h)), dv = vec2(dFdx(v), dFdy(v));
+    if (abs(dx.x) + abs(dy.x) > 0.5) { dx.x = dv.x; dy.x = dv.y; }
+    c = tint(textureGrad(uLeaves, vec3(u, h, vLeaf.w), dx, dy).rgb, to);
   }
-  o = uBare > 1.5 ? vec4(c, ${TWIGS.toFixed(2)}) : vec4(shaded(c, normalize(vN), vLeaf.z < -0.5 ? 1.0 : 4.0), a);
+  c = hazed(graded(uBare > 1.5 ? c : shaded(c, normalize(vN), vLeaf.z < -0.5 ? 1.0 : 4.0)), vFog);
+  o = vec4(c, uBare > 1.5 ? ${TWIGS.toFixed(2)} : a);
 }`;
 
 // For the sun's maps (shadows.js), which keep only how far it sees: of a
 // bare tree the boughs.
-const PLAIN = 'in highp vec3 vP;\nvec3 shaded(vec3 c) { return c; }\nvec3 shaded(vec3 c, vec3 n, float k) { return c; }'; // for SHADED where there are no shadows
+const UNSHADED = 'in highp vec3 vP;\nvec3 shaded(vec3 c) { return c; }\nvec3 shaded(vec3 c, vec3 n, float k) { return c; }'; // for SHADED where there are no shadows
 const DEPTH_FS = `#version 300 es
 precision mediump float;
 void main() {}`;
 const TREE_DEPTH_FS = `#version 300 es
 precision mediump float;
-in highp vec3 vLeaf;
+in highp vec4 vLeaf;
 uniform float uBare;
-uniform sampler2D uLeaves;
-void main() { if ((uBare > 0.5 && abs(vLeaf.z) < 0.5) || (vLeaf.z > 0.5 && texture(uLeaves, vLeaf.xy).a < 0.5)) discard; }`;
+uniform mediump sampler2DArray uLeaves;
+void main() { if ((uBare > 0.5 && abs(vLeaf.z) < 0.5) || (vLeaf.z > 0.5 && texture(uLeaves, vLeaf.xyw).a < 0.5)) discard; }`;
 
 // A rider (rider3d.js): its bones from uAt, the road under the bike; the
 // light is worked out here, as it moves.
 const RIDER_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aN;
-layout(location = 2) in vec2 aOf; // the bone and the paint
+layout(location = 2) in vec3 aOf; // the bone, the paint and the kit
 uniform mat4 uM;
 uniform vec3 uAt;
 uniform mat4 uBone[${BONES_N}];
 uniform vec3 uPaint[${PAINTS.length}];
-uniform vec3 uHaze;
-uniform highp float uFog;
 uniform vec3 uTint;
-uniform float uSat;
 out vec3 vCol;
 out vec3 vP;
+out float vFog;
+out vec3 vOn; // where on its part, m, which way it faces there, and its kit (FLAT_FS's worn)
+out vec3 vOnN;
+flat out int vKit;
+${HAZE}
 ${LIT}
 ${BRIGHT}
 void main() {
+  vOn = aPos;
+  vOnN = aN;
+  vKit = int(aOf.z + 0.5);
   mat4 b = uBone[int(aOf.x + 0.5)];
   vec3 p = uAt + (b * vec4(aPos, 1.0)).xyz, n = normalize(mat3(b) * aN);
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
-  vCol = mix(lit(min(uPaint[int(aOf.y + 0.5)] * bright(n), 1.0)), uHaze, 1.0 - exp(-length(p) / uFog));
+  vCol = lit(min(uPaint[int(aOf.y + 0.5)] * bright(n), 1.0));
+  vFog = haze(p);
 }`;
 
 // A dim patch on the road under a rider, under any sky; and a sign, a
-// picture on a board that faces the camera.
+// picture on a board that stands as it is turned (uSide), with its back of one colour.
 const BOARD_VS = `#version 300 es
 layout(location = 0) in vec2 aXY; // -0.5..0.5 across, 0..1 up
 uniform mat4 uM;
@@ -292,12 +446,13 @@ uniform vec3 uAt;
 uniform vec3 uSide;
 uniform vec3 uUp;
 out vec2 vXY;
-out highp float vFar;
+out float vFog;
+${HAZE}
 void main() {
   vec3 p = uAt + uSide * aXY.x + uUp * aXY.y;
   gl_Position = uM * vec4(p, 1.0);
   vXY = aXY;
-  vFar = length(p);
+  vFog = haze(p);
 }`;
 const PATCH_FS = `#version 300 es
 precision mediump float;
@@ -307,16 +462,19 @@ void main() { o = vec4(0.0, 0.0, 0.0, 0.35 * smoothstep(0.5, 0.1, length(vXY - v
 const SIGN_FS = `#version 300 es
 precision mediump float;
 in vec2 vXY;
-in highp float vFar;
+in float vFog;
 uniform sampler2D uPicture;
-uniform vec3 uHaze;
-uniform highp float uFog;
+${HAZED}
 uniform vec3 uTint;
+uniform vec2 uLit; // the light on its face, and on its back
+uniform vec3 uBack; // the colour of its back
 out vec4 o;
+${GRADED}
 void main() {
   vec4 c = texture(uPicture, vec2(vXY.x + 0.5, 1.0 - vXY.y));
   if (c.a < 0.02) discard;
-  o = vec4(mix(c.rgb / c.a * uTint, uHaze, 1.0 - exp(-vFar / uFog)), c.a);
+  vec3 seen = gl_FrontFacing ? c.rgb / c.a * uLit.x : uBack * uLit.y;
+  o = vec4(hazed(graded(seen * uTint), vFog), c.a);
 }`;
 
 // The sky: one triangle over the whole screen, behind all else, drawn last
@@ -339,6 +497,7 @@ uniform float uHorizon;
 uniform vec3 uTop;
 uniform vec3 uLow;
 uniform vec3 uHaze;
+${GRADED}
 ${SKY_AT}
 out vec4 o;
 void main() {
@@ -480,10 +639,14 @@ export class World3D {
       for (const k of [...this.parts.keys()]) this.#drop(k);
       for (const b of this.shared) gl.deleteBuffer(b);
       if (this.skyMap) gl.deleteTexture(this.skyMap);
-      if (this.grainMap) gl.deleteTexture(this.grainMap);
+      if (this.photoMap) gl.deleteTexture(this.photoMap);
+      if (this.sheetMap) gl.deleteTexture(this.sheetMap);
+      if (this.kitMap) gl.deleteTexture(this.kitMap);
+      if (this.frontMap) gl.deleteTexture(this.frontMap);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     this.parts.clear();
+    this.surfaces = null;
     this.c.remove();
     this.ready = false;
   }
@@ -539,7 +702,7 @@ export class World3D {
     const buffer = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); this.shared.push(b); return b; };
     // Shadows where the sun is seen, and not at the lowest detail.
     if (this.detail > 0 && this.L.clouds.grey < 0.5) this.shadows = new Shadows(gl, this.L.sun);
-    const seen = fs => (this.shadows ? fs : fs.replace(SHADED, PLAIN));
+    const seen = fs => (this.shadows ? fs : fs.replace(SHADED, UNSHADED));
     this.mesh = this.#program(MESH_VS, seen(GROUND_FS));
     this.tree = this.#program(TREE_VS, seen(TREE_FS));
     this.rider = this.#program(RIDER_VS, seen(FLAT_FS));
@@ -555,29 +718,24 @@ export class World3D {
       sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, all * 4, at * 4); at += n; });
       return Object.assign(v, { n: data.length / all });
     };
-    this.riderVaos = [false, true].map(woman => vao(riderModel(woman), 3, 3, 2));
+    this.riderVaos = [false, true].map(woman => vao(riderModel(woman), 3, 3, RIDER_CORNER - 6));
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
-    this.#sky();
-    this.#grain();
-    // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy).
+    // The pictures made beforehand, as they come (make views waits for them).
+    this.pictures = Promise.all([this.#sky(), this.#photos(), this.#sheets(), this.#kit(), this.#fronts(), this.#surfaces()]);
+    // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy); of each plant its cards.
     const bare = new Set(m.bare);
     this.models = {};
     this.leaf = {};
-    for (const kind of TREES) {
+    for (const kind of [...TREES, ...PLANTS]) {
       const [full, plain] = [false, true].map(far => model(kind, far, this.detail, bare.has(kind)));
-      this.models[kind] = [full, plain].map(({ core }) => ({ shape: buffer(core), n: core.length / CORNER }));
+      if (TREES.includes(kind)) this.models[kind] = [full, plain].map(({ core }) => ({ shape: buffer(core), n: core.length / CORNER }));
       if (!full.cards.length) continue;
       const shape = buffer(full.cards), inst = buffer(new Float32Array(8)), v = gl.createVertexArray();
       gl.bindVertexArray(v);
       this.#tree(shape, inst);
-      this.leaf[kind] = { vao: v, inst, n: full.cards.length / CORNER, trees: 0 };
+      this.leaf[kind] = { vao: v, inst, n: full.cards.length / CORNER, trees: 0, near: (PLANTS.includes(kind) ? PLANT_AT : NEAR_AT)[this.detail] };
     }
-    this.leaves = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, this.leaves);
-    this.#image(leaves());
-    gl.activeTexture(gl.TEXTURE0);
     gl.bindVertexArray(null);
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.queries = [];
@@ -593,7 +751,7 @@ export class World3D {
   }
 
   // The picture of the sky, on texture 3 once it has come; till then only
-  // its colours. It is drawn larger, or nearly as it is, so with no mipmaps.
+  // its colours; with mipmaps for the sky on a wet road, blurred.
   async #sky() {
     const gl = this.gl;
     const r = await fetch(skyPicture(this.sky)).catch(() => null);
@@ -614,46 +772,72 @@ export class World3D {
     this.drawn = null;
   }
 
-  // The materials' pictures (docs/world3d.md, "Materials"), one layer each
-  // on unit 4; all or none.
-  async #grain() {
+  // Pictures of one size, each a layer of a 2D array with its mipmaps on
+  // texture unit `unit`: all or none, also without room for them on the GPU.
+  async #layers(urls, unit) {
     const gl = this.gl;
-    const imgs = await Promise.all(MATERIALS.map(m => fetch(materialPicture(m)).then(r => (r.ok ? r.blob() : null))
-      .then(b => b && createImageBitmap(b)).catch(() => null)));
+    const imgs = await Promise.all(urls.map(u => fetch(u).then(r => (r.ok ? r.blob() : null))
+      .then(b => b && createImageBitmap(b, { premultiplyAlpha: 'none' })).catch(() => null)));
     const n = imgs[0]?.width;
-    if (gl.isContextLost() || imgs.some(i => !i || i.width !== n || i.height !== n)) { imgs.forEach(i => i?.close()); return; }
-    this.grainMap = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE4);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.grainMap);
+    if (gl.isContextLost() || imgs.some(i => !i || i.width !== n || i.height !== n)) { imgs.forEach(i => i?.close()); return null; }
+    const map = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, map);
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(n)) + 1, gl.RGBA8, n, n, imgs.length);
+    if (gl.getError() !== gl.NO_ERROR) { imgs.forEach(i => i.close()); gl.deleteTexture(map); gl.activeTexture(gl.TEXTURE0); return null; }
     imgs.forEach((img, i) => { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, n, n, 1, gl.RGBA, gl.UNSIGNED_BYTE, img); img.close(); });
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    const an = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    this.#sharp(gl.TEXTURE_2D_ARRAY);
     gl.activeTexture(gl.TEXTURE0);
+    this.drawn = null;
+    return map;
+  }
+
+  // The materials' photos (docs/world3d.md, "Materials"), on unit 4.
+  async #photos() {
+    this.photoMap = await this.#layers(MATERIALS.map(materialPicture), 4);
+  }
+
+  // What the riders are made of (rider3d.js's KIT), on unit 5.
+  async #kit() {
+    this.kitMap = await this.#layers(KIT.map(materialPicture), 5);
+  }
+
+  // What the houses' walls and roofs are made of (things.js's FRONTS), on unit 6.
+  async #fronts() {
+    this.frontMap = await this.#layers(FRONTS.map(materialPicture), 6);
+  }
+
+  // What the signs are made of (signs3d.js's SURFACES), for their pictures;
+  // those already drawn are drawn again with them.
+  async #surfaces() {
+    const got = await Promise.all(SURFACES.map(s => fetch(materialPicture(s)).then(r => (r.ok ? r.blob() : null)).then(b => b && surfaceOf(b, s))
+      .catch(() => null)));
+    if (this.gl.isContextLost()) return;
+    this.surfaces = Object.fromEntries(SURFACES.map((s, i) => [s.name, got[i]]).filter(([, i]) => i));
+    for (const p of this.parts.values()) for (const g of p.signs) if (g.map) { this.gl.deleteTexture(g.map); g.map = null; }
     this.drawn = null;
   }
 
-  // A canvas into the texture bound, for use at every size; its colours times its alpha.
-  #image(c) {
-    const { gl } = this;
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  // The pictures of the trees and the plants (SHEETS), on unit 2; without
+  // them no leaves near, nor plants.
+  async #sheets() {
+    this.sheetMap = await this.#layers(SHEETS.map(sheetPicture), 2);
+    this.leafAt = null;
+    // The shadows of the crowns again, now with their leaves.
+    this.shadows?.layers.forEach(l => { l.key = null; });
   }
 
-  // The trees near enough for leaves, by kind, onto the GPU: again each
-  // STEP m the camera goes, or when a piece comes or goes.
+  // The trees near enough for leaves, and the plants near enough to be
+  // drawn, by kind, onto the GPU: again each STEP m the camera goes, or when
+  // a piece comes or goes.
   #leafy() {
-    const { gl, cam } = this, STEP = 8, near = this.plain ? 0 : NEAR_AT[this.detail], key = [...this.parts.keys()].join(), was = this.leafAt;
-    if (!near || (was?.key === key && Math.hypot(cam.x - was.x, cam.y - was.y) < STEP)) return;
+    const { gl, cam } = this, STEP = 8, key = [...this.parts.keys()].join(), was = this.leafAt;
+    if (this.plain || !this.sheetMap || (was?.key === key && Math.hypot(cam.x - was.x, cam.y - was.y) < STEP)) return;
     this.leafAt = { key, x: cam.x, y: cam.y };
     for (const [kind, l] of Object.entries(this.leaf)) {
-      const out = [];
+      const out = [], { near } = l;
+      if (!near) { l.trees = 0; continue; }
       for (const { runs, groves: g, all } of this.parts.values()) for (let i = 0; i < runs[kind].length; i += 3) {
         const [b, first, n] = [runs[kind][i] * 6, runs[kind][i + 1], runs[kind][i + 2]], a = all[kind];
         if (Math.hypot(Math.max(0, g[b] - cam.x, cam.x - g[b + 3]), Math.max(0, g[b + 1] - cam.y, cam.y - g[b + 4])) > near + STEP) continue;
@@ -709,7 +893,7 @@ export class World3D {
     const view = lens(this.cam, w, h, fr);
     const cam = this.cam;
     const scale = this.scale;
-    const riders = (this.shown = this.#riders(view, w, s)); // shown: for painter/capture.mjs too
+    const riders = this.#riders(view, w, s);
     // A piece more or less, or another under the rider (its far ground), is another picture.
     const key = [cam.x.toFixed(2), cam.y.toFixed(2), cam.z.toFixed(2), cam.yaw.toFixed(4), cam.pitch.toFixed(4), w, h, scale, fr.x, fr.y, fr.w, fr.h,
       this.at, ...this.parts.keys(), ...riders.flatMap(r => [...r.at, r.turned].map(v => v.toFixed(2)))].join();
@@ -742,13 +926,31 @@ export class World3D {
     return out;
   }
 
+  // A canvas into the texture bound, for use at every size; its colours times its alpha.
+  #image(c) {
+    const { gl } = this;
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.#sharp(gl.TEXTURE_2D);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  }
+
+  // A texture with mipmaps, sharp also where it is seen at a slant.
+  #sharp(target) {
+    const { gl } = this, an = gl.getExtension('EXT_texture_filter_anisotropic');
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (an) gl.texParameterf(target, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  }
+
   // A sign's picture on the GPU, made when it first comes in sight.
   #picture(g) {
-    const { gl } = this, K = 160; // pixels to a metre
-    const { w, h, draw } = (g.board = boardOf(g, this.land)), c = document.createElement('canvas'), ctx = c.getContext('2d');
-    c.width = w * K;
-    c.height = h * K;
-    ctx.setTransform(K, 0, 0, K, c.width / 2, c.height);
+    const { gl } = this;
+    const { w, h, draw } = (g.board = boardOf(g, this.land, this.surfaces)), c = document.createElement('canvas'), ctx = c.getContext('2d');
+    c.width = w * PX;
+    c.height = h * PX;
+    ctx.setTransform(PX, 0, 0, PX, c.width / 2, c.height);
     draw(ctx);
     g.map = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, g.map);
@@ -764,7 +966,7 @@ export class World3D {
     if (timing) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, timing);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    const { L, plain } = this, parts = [...this.parts.values()];
+    const { plain } = this, L = lifted(this.L), parts = [...this.parts.values()];
     // How far off each block is, seen by `v` from `c`.
     const look = (v, c) => {
       for (const p of parts) for (const [boxes, near] of [[p.boxes, p.near], [p.groves, p.groveNear], [p.decos, p.decoNear]]) {
@@ -772,7 +974,7 @@ export class World3D {
       }
     };
     let tris = 0, draws = 0;
-    for (const k of [...KINDS, 'deco', ...TREES]) this.frame[k] = 0;
+    for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS]) this.frame[k] = 0;
     // A program of those above for use: seen by `v` from `c`.
     const use = ({ p, u }, v = view, c = cam) => {
       gl.useProgram(p);
@@ -780,21 +982,33 @@ export class World3D {
       gl.uniform3f(u.uCam, c.x, c.y, c.z);
       gl.uniform1f(u.uBase, c.ground);
       gl.uniform3f(u.uHaze, ...L.haze);
+      gl.uniform3f(u.uAir, ...L.air);
       gl.uniform1f(u.uFog, this.fog);
       gl.uniform3f(u.uTint, ...L.tint);
-      gl.uniform1f(u.uSat, L.sat);
+      gl.uniform4fv(u.uGrade, L.grade);
       if (u.uShade) this.shadows.tell(u, !plain);
       if (u.uSunAt) { gl.uniform3f(u.uSunAt, ...L.sun); gl.uniform2f(u.uLight, L.amb, L.norm); }
       if (u.uMats) {
         gl.uniform1i(u.uMats, 4);
         gl.uniform1i(u.uSky, 3);
-        gl.uniform1f(u.uGrain, this.grainMap ? 1 : 0);
+        gl.uniform1f(u.uPhotos, this.photoMap && !plain ? 1 : 0);
+        gl.uniform1i(u.uFronts, 6);
+        gl.uniform1f(u.uFronted, this.frontMap && !plain ? 1 : 0);
         gl.uniform2f(u.uOrigin, Math.floor(c.x / ORIGIN) * ORIGIN, Math.floor(c.y / ORIGIN) * ORIGIN);
         gl.uniform1f(u.uWet, L.wet);
         gl.uniform1f(u.uSpan, this.skyMap ? this.skySpan : 0);
         gl.uniform1f(u.uSun, Math.atan2(L.sun[0], L.sun[1]));
       }
-      if (u.uLeaves) { gl.uniform1i(u.uLeaves, 2); gl.uniform2f(u.uEye, cam.x, cam.y); gl.uniform1f(u.uNear, plain ? 0 : NEAR_AT[this.detail]); }
+      if (u.uKit) {
+        gl.uniform1i(u.uKit, 5);
+        gl.uniform1f(u.uKits, this.kitMap && !plain ? 1 : 0);
+      }
+      if (u.uLeaves) {
+        gl.uniform1i(u.uLeaves, 2);
+        gl.uniform2f(u.uEye, cam.x, cam.y);
+        gl.uniform1f(u.uNear, plain || !this.sheetMap ? 0 : NEAR_AT[this.detail]);
+        if (u.uSheets) gl.uniform1f(u.uSheets, this.sheetMap && !plain ? 1 : 0);
+      }
     };
     // Blocks in sight, from lo to hi m ahead, that lie next to each other are one draw.
     const each = (runs, lo, hi, draw, near) => {
@@ -839,10 +1053,14 @@ export class World3D {
       }
     };
     const boughs = kind => (this.bare.has(kind) ? 1 : 0);
-    const leafy = prog => {
-      if (plain) return;
-      for (const [kind, l] of Object.entries(this.leaf)) {
+    // The leaves near, and the plants: of those kinds.
+    const leafy = (prog, kinds = Object.keys(this.leaf)) => {
+      if (plain || !this.sheetMap) return;
+      for (const kind of kinds) {
+        const l = this.leaf[kind];
+        if (!l?.trees) continue;
         gl.uniform1f(prog.u.uBare, boughs(kind));
+        gl.uniform1f(prog.u.uNear, l.near);
         gl.bindVertexArray(l.vao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, l.n, l.trees);
         tris += (l.trees * l.n) / 3;
@@ -876,7 +1094,7 @@ export class World3D {
       use(tree, v, c);
       gl.uniform1f(tree.u.uFar, 1e6);
       trees(tree, TREES, boughs, [[k - 1, 0, Infinity]]);
-      if (k === 1) leafy(tree);
+      if (k === 1) leafy(tree, TREES);
     });
     look(view, cam);
     gl.viewport(0, 0, W, H);
@@ -936,16 +1154,22 @@ export class World3D {
     gl.uniform1i(this.skyP.u.uSky, 3);
     gl.uniform1f(this.skyP.u.uSpan, this.skyMap ? this.skySpan : 0);
     gl.uniform1f(this.skyP.u.uSun, Math.atan2(L.sun[0], L.sun[1]));
+    gl.uniform4fv(this.skyP.u.uGrade, L.grade);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
-    // The signs, each facing the camera; their edges over what is behind.
+    // The signs, each standing across the road towards the riders as they
+    // come, lit as it faces; their edges over what is behind.
     use(this.sign);
     over(true, true);
     gl.bindVertexArray(this.boardVao);
+    const light = shade(L);
     for (const g of parts.flatMap(p => p.signs)) {
       if (Math.abs(g.x - cam.x) > 400 || Math.abs(g.y - cam.y) > 400 || !view.project(g.x, g.y, g.z)) continue;
       if (!g.map) this.#picture(g); else gl.bindTexture(gl.TEXTURE_2D, g.map);
-      board(this.sign, [g.x, g.y, g.z * EX], [Math.cos(cam.yaw) * g.board.w, -Math.sin(cam.yaw) * g.board.w, 0], [0, 0, g.board.h]);
+      const ahead = [Math.sin(g.dir), Math.cos(g.dir)];
+      gl.uniform2f(this.sign.u.uLit, light(-ahead[0], -ahead[1], 0), light(ahead[0], ahead[1], 0));
+      gl.uniform3f(this.sign.u.uBack, ...hex(g.board.back).map(v => v / 255));
+      board(this.sign, [g.x, g.y, g.z * EX], [ahead[1] * g.board.w, -ahead[0] * g.board.w, 0], [0, 0, g.board.h]);
     }
     // The twigs of the bare crowns, over all of it (TREE_FS).
     const bare = TREES.filter(kind => this.bare.has(kind));
@@ -1003,69 +1227,4 @@ function standing(bones, dir, up) {
     bones[i + 2] = z;
   }
   return bones;
-}
-
-// The signs along the road, each a picture on a board: how wide and high it
-// is, m, and what draws it, its foot in the middle at (0, 0), y down, m.
-const boardOf = (g, land) => (g.kind === 'bend' ? { w: 1.6, h: 3, draw: ctx => bendSign(ctx, g.n, g.ele) }
-  : g.kind === 'town' ? { w: 2.5, h: 2.7, draw: ctx => townSign(ctx, g.name, land) } : { w: 0.5, h: 1.05, draw: ctx => kmPost(ctx, g.left, g.grade) });
-
-// The sign at each hairpin of the Alpe: its number, counted down to the
-// top, and how high it is (as on the real ones).
-function bendSign(ctx, n, ele) {
-  ctx.fillStyle = '#d8d8d8';
-  ctx.fillRect(-0.05, -2.3, 0.1, 2.3);
-  ctx.fillStyle = '#1f4e8c';
-  ctx.beginPath();
-  ctx.roundRect(-0.75, -2.95, 1.5, 0.8, 0.07);
-  ctx.fill();
-  ctx.fillStyle = '#fff';
-  fit(ctx, `Virage ${n}`, 800, 0.33, 1.29, -2.58);
-  fit(ctx, `alt. ${ele} m`, 600, 0.19, 1.29, -2.31);
-}
-
-// The name of a town where the road comes in, as the country signs it
-// (looks.js's sign: its rim, its field, its letters).
-function townSign(ctx, name, land) {
-  const [rim, field, ink, upper] = country(land).sign;
-  const bw = Math.min(2.4, 0.5 + name.length * 0.13), bh = 0.75, top = -2.6;
-  ctx.fillStyle = '#9aa0a6';
-  for (const e of [-0.3, 0.3]) ctx.fillRect(e * bw - 0.03, top + bh, 0.06, 2.6 - bh);
-  ctx.fillStyle = rim;
-  ctx.beginPath();
-  ctx.roundRect(-bw / 2, top, bw, bh, 0.06);
-  ctx.fill();
-  ctx.fillStyle = field;
-  ctx.beginPath();
-  ctx.roundRect(-bw / 2 + 0.05, top + 0.05, bw - 0.1, bh - 0.1, 0.04);
-  ctx.fill();
-  ctx.fillStyle = ink;
-  fit(ctx, upper ? name.toUpperCase() : name, 800, 0.36, bw - 0.25, top + 0.5);
-}
-
-// A kilometre post: how far to the top, and how steep the next kilometre.
-function kmPost(ctx, left, grade) {
-  ctx.fillStyle = '#f4f2ec';
-  ctx.beginPath();
-  ctx.roundRect(-0.22, -1, 0.44, 1, 0.05);
-  ctx.fill();
-  ctx.fillStyle = '#f2c94c';
-  ctx.fillRect(-0.22, -1, 0.44, 0.22);
-  ctx.fillStyle = '#14303d';
-  fit(ctx, `${left} km`, 800, 0.2, 0.38, -0.55);
-  fit(ctx, `${grade.toFixed(1).replace('.', ',')}%`, 600, 0.13, 0.38, -0.32);
-}
-
-// A line of text in the middle, its foot at y, `size` high and no wider than
-// room (m): smaller where it has to be. Set at 100 times its size: a browser
-// has no letters of less than a pixel.
-function fit(ctx, text, weight, size, room, y) {
-  ctx.save();
-  ctx.translate(0, y);
-  ctx.font = `${weight} 100px Overpass, sans-serif`;
-  ctx.textAlign = 'center';
-  const k = Math.min(size / 100, room / ctx.measureText(text).width);
-  ctx.scale(k, k);
-  ctx.fillText(text, 0, 0);
-  ctx.restore();
 }

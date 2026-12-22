@@ -7,6 +7,11 @@ import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, REGIONS } from '../web/js/engine/looks.js';
 import { ROADS } from './roads.mjs';
+import { bake } from '../web/js/engine/bake.js';
+import { rgb, terrarium } from './png.mjs';
+import { KIT } from '../web/js/view/rider3d.js';
+import { SURFACES } from '../web/js/view/signs3d.js';
+import { FRONTS } from '../web/js/engine/things.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const M = 111195.08;
@@ -76,6 +81,95 @@ function* triangles(s, kind) {
 // What holds in every world, each checked on its own route.
 const CLIMBS = ['ventoux', 'angliru', 'calobra', 'stelvio', 'furka', 'schauinsland', 'vrsic', 'glockner', 'kitzhorn', 'patios', 'chinesa', 'azami', 'crown'];
 const SIGNS = { alpe: 'bends km', ballon: 'km', ...Object.fromEntries(CLIMBS.map(id => [id, 'km'])) };
+
+// Mountains 2 km high, their ridges 15 km apart, the same at every zoom,
+// their valleys 50 m above the sea. Round them the far ground, and round
+// that the far view: the view leaves no gap round the far ground, none half
+// way out, where its cells become two by two, and none near its edge; and
+// where those meet, each corner on the edge of a two by two cell lies on
+// the line along it, so no crack shows. Where it reaches in under the far
+// ground it stays under it, from 100 m in from the far ground's last row,
+// and in those 100 m within 10 m of it: under a step of the depth there
+// (some 25 m at 25 km). And it is of the land, not of the sea its lowered
+// corners lie below. (Of the triangles of
+// the far meshes, those of the far view's are of cells of 500 m and more,
+// the far ground's of 200 m.)
+test('the far view reaches round the far ground, without a gap or a crack', async () => {
+  const lat = Array.from({ length: 60 }, (_, i) => 45.1 + i * 9e-5), lon = lat.map(() => 6.1);
+  const hill = (u, v) => 1050 + 1000 * Math.sin(u * 2 ** 14) * Math.cos(v * 2 ** 14);
+  const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] };
+  const dem = async (z, x, y) => rgb(256, 256, (i, j) => terrarium(hill((x + i / 256) / 2 ** z, (y + j / 256) / 2 ** z)), [0]);
+  const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem };
+  const z = gunzipSync(Buffer.from(await bake({ lat, lon }, { margin: 100, zoom: 15, far: true, land: 'FR' }, sources)));
+  const w = S.decode(z.buffer.slice(z.byteOffset, z.byteOffset + z.length));
+  const r = R.build('far', lat.map((la, i) => ({ lat: la, lon: lon[i], ele: 1500 })), { smooth: 0 });
+  const s = S.build(w, r, { detail: 0 });
+  // The view's triangles, by the km squares they reach into; its corners' heights.
+  const tris = [], by = new Map(), at = new Map(), key = (x, y) => `${Math.round(x)},${Math.round(y)}`, km = v => Math.floor(v / 1000);
+  const ground = new Map();
+  for (const [, n] of triangles(s, 'far')) {
+    const t = [0, 1, 2].map(k => [...s.pos.subarray(s.idx[n + k] * 3, s.idx[n + k] * 3 + 3)]);
+    const xs = t.map(c => c[0]), ys = t.map(c => c[1]);
+    if (Math.max(...xs) - Math.min(...xs) < w.view.cell - 1) { // the far ground's, 400 m at most
+      for (const [x, y] of t) ground.set(`${km(x)},${km(y)}`, [...(ground.get(`${km(x)},${km(y)}`) ?? []), t]);
+      continue;
+    }
+    for (let k = 0; k < 3; k++) assert.ok(s.col[s.idx[n + k] * 4 + 3] > 0, `the sea at ${t[k].map(Math.round)}`);
+    tris.push(t);
+    for (const [x, y, h] of t) at.set(key(x, y), h);
+    for (let i = km(Math.min(...xs)); i <= km(Math.max(...xs)); i++) for (let j = km(Math.min(...ys)); j <= km(Math.max(...ys)); j++) {
+      if (!by.has(`${i},${j}`)) by.set(`${i},${j}`, []);
+      by.get(`${i},${j}`).push(t);
+    }
+  }
+  // Each point of a square round the middle lies in a triangle of the view.
+  const inside = (t, x, y) => {
+    const d = k => (t[(k + 1) % 3][0] - t[k][0]) * (y - t[k][1]) - (t[(k + 1) % 3][1] - t[k][1]) * (x - t[k][0]);
+    const a = d(0), b = d(1), c = d(2);
+    return (a >= -1e-6 && b >= -1e-6 && c >= -1e-6) || (a <= 1e-6 && b <= 1e-6 && c <= 1e-6);
+  };
+  const mid = [w.far.x0 + (w.far.w * w.far.cell) / 2, w.far.y1 - (w.far.h * w.far.cell) / 2];
+  for (const half of [(w.far.w * w.far.cell) / 2 + 100, (w.view.w * w.view.cell) / 4 + 300, (w.view.w * w.view.cell) / 2 - 1500]) {
+    for (let a = -half; a < half; a += 250) {
+      for (const [x, y] of [[a, -half], [half, a], [-a, half], [-half, -a]]) {
+        const p = [mid[0] + x, mid[1] + y];
+        assert.ok((by.get(`${km(p[0])},${km(p[1])}`) ?? []).some(t => inside(t, ...p)), `a gap at ${p.map(Math.round)}, ${Math.round(half)} m out`);
+      }
+    }
+  }
+  // A two by two cell's sides: where a corner of its smaller neighbours lies
+  // on one, it lies on the line between that side's ends.
+  let met = 0;
+  for (const t of tris) for (let k = 0; k < 3; k++) {
+    const [a, b] = [t[k], t[(k + 1) % 3]];
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) !== 2 * w.view.cell) continue;
+    const h = at.get(key((a[0] + b[0]) / 2, (a[1] + b[1]) / 2));
+    if (h === undefined) continue;
+    met++;
+    assert.ok(Math.abs(h - (a[2] + b[2]) / 2) < 0.01, `a crack of ${(h - (a[2] + b[2]) / 2).toFixed(2)} m at ${a.map(Math.round)}`);
+  }
+  assert.ok(met > 100, `${met} corners where the two by two cells meet the others`);
+  // In from the far ground's last row, 100 m in from its square's edge, by e m.
+  const height = (t, x, y) => {
+    const [[ax, ay, az], [bx, by_, bz], [cx, cy, cz]] = t, d = (by_ - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    const u = ((by_ - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d;
+    return u * az + v * bz + (1 - u - v) * cz;
+  };
+  let under = 0;
+  for (const e of [5, 100]) {
+    const half = (w.far.w * w.far.cell) / 2 - 100 - e;
+    for (let a = -half; a < half; a += 50) {
+      for (const [x, y] of [[a, -half], [half, a], [-a, half], [-half, -a]]) {
+        const p = [mid[0] + x, mid[1] + y], k = `${km(p[0])},${km(p[1])}`;
+        const v = (by.get(k) ?? []).find(t => inside(t, ...p)), g = (ground.get(k) ?? []).find(t => inside(t, ...p));
+        if (!v || !g) continue;
+        under++;
+        assert.ok(height(v, ...p) < height(g, ...p) + (e < 100 ? 10 : 0), `the view over the far ground at ${p.map(Math.round)}`);
+      }
+    }
+  }
+  assert.ok(under > 1000, `${under} points where the view lies under the far ground`);
+});
 
 // Where the route is on a bridge, as scenery.js has it: over water, and on
 // from there as long as it is 3 m or more over the land (which stays, under
@@ -418,14 +512,21 @@ test('the towers of the Golden Gate stand as the map has their parts, 225 m up i
   assert.equal(s.stats.parts.deck, 6, 'the deck at each tower: a slab between the legs and one round each leg');
 });
 
-test('the signs of a climb stand on its verge, not on the wall beyond it', need('alpe'), () => {
+// Each faces a stretch of the road before it, 15 to 80 m off, from which
+// the riders see it on their way up.
+test('the signs of a climb stand on its verge, not on the wall beyond it, facing the riders', need('alpe'), () => {
   for (const id of ['alpe', 'ballon']) {
     const w = id === 'alpe' ? alpe : load(id), s = id === 'alpe' ? alpeBuilt() : S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0);
     const line = [];
     for (let d = 0; d < w.route.total; d += 1) line.push(place(d));
     for (const g of s.signs.filter(g => g.kind === 'bend' || g.kind === 'km')) {
-      const off = Math.min(...line.map(p => Math.hypot(p.x - g.x, p.y - g.y)));
+      const far = line.map(p => Math.hypot(p.x - g.x, p.y - g.y)), off = Math.min(...far);
       assert.ok(off < 3.9, `${id}: a ${g.kind} sign ${off.toFixed(1)} m from the middle of the road`);
+      const faces = line.slice(0, far.indexOf(off)).some(p => {
+        const far = Math.hypot(p.x - g.x, p.y - g.y);
+        return far > 15 && far < 80 && -(Math.sin(g.dir) * (p.x - g.x) + Math.cos(g.dir) * (p.y - g.y)) / far > 0.9;
+      });
+      assert.ok(faces, `${id}: a ${g.kind} sign faces the riders`);
     }
   }
 });
@@ -790,39 +891,110 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
   const stretches = nij.route.surface;
   assert.ok(stretches.length > 3);
   let seen = 0;
+  // Each point's colours, and beside them their material: setts, and asphalt on the bridge.
+  const mat = name => String(S.MATERIALS.findIndex(m => m.name === name) + 1);
+  const at = d => { const all = [...under(d, 'road', [0, 1, 2, 3])].map(c => c.split(',')); return [new Set(all.map(c => c.slice(0, 3).join())), [...new Set(all.map(c => c[3]))]]; };
   for (const [a, b, k] of stretches) {
     assert.equal(k, 'paving_stones');
     for (let d = a + 15; d < b - 15; d += 20) {
-      const c = under(d);
+      const [c, m] = at(d);
       assert.ok(c.has(clinker) || c.has(path), `clinkers at ${d} m: ${[...c]}`);
       if (c.has(clinker)) seen++;
+      assert.deepEqual(m, [mat('setts')], `setts at ${d} m`);
       assert.equal(under(d, 'mark').size, 0, `no lines at ${d} m`);
     }
   }
   assert.ok(seen > 40, `${seen} points of red-brown clinkers`);
   // The Waalbrug, of asphalt.
-  for (const d of [1500, 1900]) assert.ok(under(d).size && !under(d).has(clinker), `asphalt at ${d} m`);
-  // Their materials, beside the colour: setts, and asphalt on the bridge.
-  const mat = name => String(S.MATERIALS.findIndex(m => m.name === name) + 1);
-  for (const [a, b] of stretches) for (let d = a + 15; d < b - 15; d += 20) assert.deepEqual([...under(d, 'road', [3])], [mat('setts')], `setts at ${d} m`);
-  for (const d of [1500, 1900]) assert.deepEqual([...under(d, 'road', [3])], [mat('asphalt')], `asphalt at ${d} m`);
+  for (const d of [1500, 1900]) {
+    const [c, m] = at(d);
+    assert.ok(c.size && !c.has(clinker), `asphalt at ${d} m`);
+    assert.deepEqual(m, [mat('asphalt')], `asphalt at ${d} m`);
+  }
 });
 
 // Every kind of land is of one material, but the water and the sea, of none;
 // and the world draws each material by its picture: a name, a size and the
 // colour it shows; where make textures made them, there is one of each.
 test('every kind of land has its material, but water', () => {
-  const lands = S.MATERIALS.flatMap(m => m.lands || []);
+  const lands = S.MATERIALS.flatMap(m => m.lands || []), all = [...lands, ...S.WATERS];
   assert.equal(new Set(lands).size, lands.length, 'none twice');
-  assert.equal(lands.length, 17, 'all 19 but water and sea');
+  assert.deepEqual(all.sort((a, b) => a - b), [...all.keys()], 'each kind of land but the waters, and they none');
   for (const m of S.MATERIALS) assert.ok(/^[a-z]+$/.test(m.name) && m.size > 0 && (m.shine ?? 0) <= 1, m.name);
   for (const m of S.MATERIALS) assert.ok(m.plain.length === 3 && m.plain.every(v => v > 0 && v < 256), `the plain colour of ${m.name}`);
-  // Its tiles fit ORIGIN (512 m, world3d.js) a whole number of times, so they stay where they lie when it moves.
-  for (const m of S.MATERIALS) assert.ok(Math.abs(512 / m.size - Math.round(512 / m.size)) < 1e-9, `the size of ${m.name}`);
-  assert.ok(S.MATERIALS.length < 255);
+  // Its tiles fit ORIGIN a whole number of times, so they stay where they lie when it moves.
+  for (const m of S.MATERIALS) assert.ok(Math.abs(S.ORIGIN / m.size - Math.round(S.ORIGIN / m.size)) < 1e-9, `the size of ${m.name}`);
+});
+
+// make textures makes the pictures of the materials, of the riders' kit, of
+// the signs' surfaces and of the houses' fronts and roofs, each of its own
+// name: all of them, or none are here.
+test('the pictures of what the world is made of: each of its own name', () => {
   assert.equal(S.materialPicture(S.MATERIALS[0]), 'textures/grass.webp');
+  const made = [...S.MATERIALS, ...KIT, ...SURFACES, ...FRONTS].map(m => S.materialPicture(m).split('/').pop());
+  assert.equal(new Set(made).size, made.length, 'no name twice');
   if (!existsSync('web/textures')) return console.log('skip  the materials\' pictures: none here (make textures)');
-  assert.deepEqual(readdirSync('web/textures').sort(), S.MATERIALS.map(m => S.materialPicture(m).slice(9)).sort());
+  assert.deepEqual(readdirSync('web/textures').sort(), made.sort());
+});
+
+// A corner of the ground has the colour of its own material's land, not
+// that of the land beside it, for its picture is changed by how far that
+// colour is from the plain one (docs/world3d.md, "Materials"): in summer each
+// corner of the wood and the meadow of the Kwaremont has their hue, also at
+// their edges (before, a corner of wood by a meadow had up to 1.02 red to
+// green, the wood's 0.6).
+test('a corner of the ground has the hue of its own material, also beside another land', need('kwaremont'), () => {
+  const w = load('kwaremont'), s = S.build(w.world, w.route);
+  for (const name of ['forest', 'meadow']) {
+    const at = S.MATERIALS.findIndex(m => m.name === name) + 1, plain = S.MATERIALS[at - 1].plain, hue = plain[0] / plain[1];
+    let n = 0;
+    for (const [, t] of triangles(s, 'near')) for (let k = 0; k < 3; k++) {
+      const v = s.idx[t + k];
+      if (s.col[v * 4 + 3] !== at) continue;
+      n++;
+      near(s.col[v * 4] / s.col[v * 4 + 1], hue, 0.03, `${name}: red to green`);
+    }
+    assert.ok(n > 5000, `${n} corners of ${name}`);
+  }
+});
+
+// The pictures of the trees and the plants (docs/world3d.md, "Trees and
+// plants"): one of each kind's leaves, of three barks and of each
+// plant, each with the colour it has on the whole; where make plants made
+// them, there is one of each.
+test('every tree and plant has its picture', () => {
+  const names = S.SHEETS.map(s => s.name);
+  assert.deepEqual(names, [...S.TREES, 'bark', 'birch-bark', 'pine-bark', ...S.PLANTS]);
+  for (const s of S.SHEETS) assert.ok(s.plain.length === 3 && s.plain.every(v => v > 0 && v < 256), `the plain colour of ${s.name}`);
+  assert.equal(S.sheetPicture(S.SHEETS[0]), 'plants/pine.webp');
+  if (!existsSync('web/plants')) return console.log('skip  the pictures of the trees and plants: none here (make plants)');
+  assert.deepEqual(readdirSync('web/plants').sort(), S.SHEETS.map(s => S.sheetPicture(s).split('/').pop()).sort());
+});
+
+// The plants along the Kwaremont: beside the road, off its tarmac and its
+// cobbles (some 5 m wide there), out to PLANT_OUT (3.2 m) past its verge,
+// where its land grows them; the flowers of summer gone in winter, and no
+// plants at low detail (docs/world3d.md, "Plants"). Those beyond the
+// route's start or end are measured to no road and left out.
+test('plants grow beside the road, as its land and the season have them', need('kwaremont'), () => {
+  const w = load('kwaremont'), sky = season => ({ season, time: 'day', weather: 'clear', lat: 50.8 });
+  const s = S.build(w.world, w.route, { sky: sky('summer') }), place = S.placer(w.route, s.lat0, s.lon0), nearest = S.nearestD(w.route, s.lat0, s.lon0);
+  for (const kind of S.PLANTS.filter(k => k !== 'reed')) assert.ok(s.trees[kind].length / 8 > 100, `${s.trees[kind].length / 8} of ${kind}`);
+  assert.equal(s.stats.plants, S.PLANTS.reduce((n, k) => n + s.trees[k].length / 8, 0));
+  for (const kind of S.PLANTS) {
+    const t = s.trees[kind];
+    for (let i = 0; i < t.length; i += 8) {
+      const d = nearest(t[i], t[i + 1]);
+      if (d <= 0 || d >= w.route.total) continue;
+      const p = place(d), gap = Math.hypot(p.x - t[i], p.y - t[i + 1]);
+      assert.ok(gap > 2.6 && gap < 9, `a ${kind} ${gap.toFixed(1)} m from the middle of the road`);
+      assert.ok(t[i + 3] > 0.3 && t[i + 3] < 2.1, `a ${kind} ${t[i + 3].toFixed(2)} m high`);
+    }
+  }
+  const winter = S.build(w.world, w.route, { sky: sky('winter') });
+  assert.equal(winter.trees.flowers.length, 0, 'no flowers in winter');
+  assert.ok(winter.trees.grass.length > 0, 'but grass');
+  assert.equal(S.build(w.world, w.route, { detail: 0, sky: sky('summer') }).stats.plants, 0, 'none at low detail');
 });
 
 test('in a hairpin the road above shows a bank, never its underside', need('alpe'), () => {
@@ -911,7 +1083,7 @@ test('the camera rides behind me and looks ahead along the road, up a climb', ne
   assert.equal(view.project(back.x - Math.sin(cam.yaw) * 20, back.y - Math.cos(cam.yaw) * 20, back.z), null, 'behind the camera');
   // The GPU's matrix puts a point where project does.
   const p = place(d + 80);
-  const dx = p.x - cam.x, dy = p.y - cam.y, dz = view.lift(p.z), m = view.m;
+  const dx = p.x - cam.x, dy = p.y - cam.y, dz = view.lift(p.z, dx, dy), m = view.m;
   const X = m[0] * dx + m[4] * dy + m[8] * dz, Y = m[1] * dx + m[5] * dy + m[9] * dz, Z = m[2] * dx + m[6] * dy + m[10] * dz + m[14], W = m[3] * dx + m[7] * dy + m[11] * dz;
   const r = view.project(p.x, p.y, p.z);
   near(200 + (X / W) * 200, r[0], 1e-3);
@@ -1189,6 +1361,18 @@ test('a route whose heights lie 40 m under the map: the water moves with the lan
   assert.equal(up, 0);
 });
 
+// Far off the earth curves away below the eye: what lies at the eye's
+// height is drawn as much lower as d² / 2·EARTH m is at d m off, EARTH a
+// little more than the earth's radius for the light bending round it.
+test('the earth curves away below what lies far off', () => {
+  assert.ok(S.EARTH > 6371000 && S.EARTH < 1.2 * 6371000, `${S.EARTH} m`);
+  const cam = { x: 0, y: 0, z: 2, ground: 0, yaw: 0, pitch: 0 }, view = S.lens(cam, 600, 400);
+  for (const d of [100, 10000, 100000]) {
+    const [, y, , px] = view.project(0, d, cam.z / S.EX);
+    near(y - 200, (px * d * d) / (2 * S.EARTH), 1e-9, `${d} m off`);
+  }
+});
+
 // The sky's picture is drawn by the way each pixel looks (view/world3d.js).
 test('the way a point of the screen looks is the way to what lens draws there, also with the picture off the middle', () => {
   const cam = { x: 10, y: -20, z: 105, ground: 100, yaw: 0.7, pitch: -0.12 };
@@ -1196,7 +1380,7 @@ test('the way a point of the screen looks is the way to what lens draws there, a
     const view = S.lens(cam, 600, 400, fr), r = S.rays(view.m);
     for (const [x, y, z] of [[60, 30, 101], [-40, 80, 130], [10, 200, 90]]) {
       const [px, py] = view.project(x, y, z), sx = (2 * px) / 600 - 1, sy = 1 - (2 * py) / 400;
-      const way = [0, 1, 2].map(i => r[i] * sx + r[3 + i] * sy + r[6 + i]), to = [x - cam.x, y - cam.y, view.lift(z)];
+      const way = [0, 1, 2].map(i => r[i] * sx + r[3 + i] * sy + r[6 + i]), to = [x - cam.x, y - cam.y, view.lift(z, x - cam.x, y - cam.y)];
       const unit = v => v.map(c => c / Math.hypot(...v));
       unit(way).forEach((c, i) => assert.ok(Math.abs(c - unit(to)[i]) < 1e-5, `${[x, y, z]}: ${way} towards ${to}`));
     }

@@ -58,8 +58,9 @@ test('a route on an empty map bakes to a world of flat grass', async () => {
 
 // The pieces of a long route each have their own box, but on lattices of
 // the route's frame: the near ground's edges on the 160 m of the app's tiles,
-// the far ground's samples every 200 m. Where two pieces' grids overlap,
-// their samples, tiles and far ground lie at the same places.
+// the far ground's samples every 200 m, the far view's every 500 m. Where
+// two pieces' grids overlap, their samples, tiles and far ground lie at the
+// same places.
 test('the pieces of a route share the lattices of their grids', async () => {
   const lat = Array.from({ length: 120 }, (_, i) => 51.9 + i * 9e-5), lon = lat.map((_, i) => 5.8 + i * 4e-5);
   const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] }, flat = rgb(256, 256, () => terrarium(12.5), [0]);
@@ -75,6 +76,8 @@ test('the pieces of a route share the lattices of their grids', async () => {
     assert.ok(on(w.near.x0, 160) && on(w.near.y1, 160), `the near ground from ${w.near.x0}, ${w.near.y1}`);
     assert.equal(w.far.cell, 200);
     assert.ok(on(w.far.x(0), 200) && on(w.far.y(0), 200), `the far ground's first sample at ${w.far.x(0)}, ${w.far.y(0)}`);
+    assert.equal(w.view.cell, 500);
+    assert.ok(on(w.view.x(0), 500) && on(w.view.y(0), 500), `the far view's first sample at ${w.view.x(0)}, ${w.view.y(0)}`);
     assert.equal(w.piece.margin, 100, 'its margin in its header');
   }
   assert.notEqual(p.near.y1, q.near.y1, 'each its own box');

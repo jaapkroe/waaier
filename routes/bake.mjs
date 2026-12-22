@@ -56,8 +56,8 @@ const S3 = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/';
 const FETCHES = 16, PART = 1 << 20, PIECE = 5000;
 // The index's version: the server bakes again a world of an older one (server/worlds.go's worldV).
 // 2: a route that fits is one piece; 3: its files named by their bytes; 4: the route's own roads among the roads;
-// 5: the kind of road the route rides, found by following it (follow.js).
-const WORLD_V = 5;
+// 5: the kind of road the route rides, found by following it (follow.js); 6: the far view round the far ground.
+const WORLD_V = 6;
 // Fetching, again after a while when it fails.
 async function get(url, init, ok = [200]) {
   for (let k = 0; ; k++) {
