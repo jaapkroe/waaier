@@ -202,14 +202,14 @@ try {
     await until('the pictures of its riders, signs and houses', async () => made.every(a => pictures.includes(a)));
   }
   console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road and the pictures of its sky, materials, trees, plants, riders, signs and houses');
-  // The 3D world's shaders grade as sky.js's graded() does (world3d.js's GRADED), with each grade: the world's
+  // The 3D world's shaders grade as sky.js's graded() does (shaders/scene.js's GRADED), with each grade: the world's
   // colours (graded, a row below) and the sky's (lifted, a row above), within a step of 255 or two.
   const apart = await c.page.evaluate(async () => {
-    const [{ GRADED }, { CONTRAST, GRADE, graded }] = await Promise.all([import('/js/view/world3d.js'), import('/js/engine/sky.js')]);
+    const [{ GRADED }, { CONTRAST, GRADE, graded }] = await Promise.all([import('/js/view/shaders/scene.js'), import('/js/engine/sky.js')]);
     const cs = [[0, 0, 0], [1, 1, 1], [0.5, 0.3, 0.2], [0.1, 0.5, 0.75], [0.05, 0.1, 0.01], [0.9, 0.85, 0.7], [0.3, 0.3, 0.32], [1, 0.95, 0.2]];
     const gl = new OffscreenCanvas(cs.length, 2).getContext('webgl2'), p = gl.createProgram();
     for (const [kind, src] of [[gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }'],
-      [gl.FRAGMENT_SHADER, `precision mediump float;\nuniform vec3 uC[${cs.length}];\n${GRADED}\nout vec4 o;
+      [gl.FRAGMENT_SHADER, `precision mediump float;\nuniform vec3 uC[${cs.length}];\nuniform vec4 uGrade;\n${GRADED}\nout vec4 o;
 void main() { vec3 c = uC[int(gl_FragCoord.x)]; o = vec4(gl_FragCoord.y < 1.0 ? graded(c) : lifted(c), 1.0); }`]]) {
       const sh = gl.createShader(kind);
       gl.shaderSource(sh, `#version 300 es\n${src}`);
@@ -233,13 +233,13 @@ void main() { vec3 c = uC[int(gl_FragCoord.x)]; o = vec4(gl_FragCoord.y < 1.0 ? 
   });
   assert.ok(apart <= 2, `the shaders grade as graded() does: ${apart} of 255 apart`);
   console.log('ok  the 3D world\'s shaders grade as graded() does');
-  // Their haze (world3d.js's HAZE), 9 km off: on the level as far as one sees, 1 - 1/e; thinner looking up
+  // Their haze (shaders/scene.js's HAZE), 9 km off: on the level as far as one sees, 1 - 1/e; thinner looking up
   // at a peak 2 km higher, thicker looking down into a valley 1 km lower.
   const hazes = await c.page.evaluate(async () => {
-    const [{ HAZE }, { EX }] = await Promise.all([import('/js/view/world3d.js'), import('/js/engine/scenery.js')]);
+    const [{ HAZE }, { EX }] = await Promise.all([import('/js/view/shaders/scene.js'), import('/js/engine/scenery.js')]);
     const gl = new OffscreenCanvas(3, 1).getContext('webgl2'), p = gl.createProgram();
     for (const [kind, src] of [[gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }'],
-      [gl.FRAGMENT_SHADER, `precision highp float;\n${HAZE}\nout vec4 o;
+      [gl.FRAGMENT_SHADER, `precision highp float;\nuniform float uFog;\n${HAZE}\nout vec4 o;
 void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(gl_FragCoord.x)] * ${EX.toFixed(3)})), 0.0, 0.0, 1.0); }`]]) {
       const sh = gl.createShader(kind);
       gl.shaderSource(sh, `#version 300 es\n${src}`);

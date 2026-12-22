@@ -4,12 +4,12 @@ import { FRONTS, FRONT_AT, Pen, area, earcut, house, thing, along } from '../web
 import { MATERIALS } from '../web/js/engine/scenery.js';
 import { country, region } from '../web/js/engine/looks.js';
 
-// A mesh that keeps what is drawn in it: [x, y, z, r, g, b, material] per vertex, triangles.
+// A mesh that keeps what is drawn in it: [x, y, z, its normal, its colour, its material] per vertex, triangles.
 function meshes() {
   const all = {};
   const pen = (x, y, kind) => {
     const m = (all[kind] ||= { v: [], t: [], v_(...a) { return this.v.push(a) - 1; } });
-    return new Pen({ v: (x2, y2, z, r, g, b, mat) => m.v.push([x2, y2, z, r, g, b, mat]) - 1, tri: (a, b, c) => m.t.push([a, b, c]) }, () => {}, () => 1);
+    return new Pen({ v: (x2, y2, z, n, c, mat) => m.v.push([x2, y2, z, n, c, mat]) - 1, tri: (a, b, c) => m.t.push([a, b, c]) }, () => {});
   };
   return { all, pen };
 }
@@ -57,24 +57,20 @@ test('a house near has windows and a door; at the low detail, or far off, none',
 // What a house's walls and roof are made of, as drawn: [walls, roof], each
 // the names of FRONTS on them ('plain': none) in order. Its region's
 // colour `colour` and what that is made of, as scenery.js's coloursAt picks
-// them; h: more of the house. Every face is of one material, turned the way
-// it faces to within half a step of its front's.
+// them; h: more of the house. Every face is of one material, and its normal
+// is the way it faces, one way or the other.
 function madeOf(style, h = {}, colour = 0) {
   const R = region(style), pickOf = (v, n) => (Array.isArray(v) ? v[colour % n] : v);
   const { m, ctx } = ctxAt(0, { region: R }), got = { walls: new Set(), roof: new Set() };
   house(ctx, { x: 0, y: 0, len: 10, wid: 8, ang: 0.4, ht: 9, roof: 'gabled', kind: 'house', more: {}, z0: 0, wall: [200, 180, 160], roofC: [90, 90, 90],
     front: pickOf(R.front, R.walls.length), roofing: pickOf(R.roofing, R.roofs.length), seed: 0.3, near: 50, ...h });
-  const frontOf = b => FRONTS.findLast(f => f.at <= b);
   for (const [a, b, c] of m.all.near.t) {
     const [p, q, r] = [a, b, c].map(i => m.all.near.v[i]), n = [(q[1] - p[1]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[1] - p[1]),
       (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]), (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])];
-    assert.ok(p[6] === q[6] && q[6] === r[6], 'a face of one material');
+    assert.ok(p[5] === q[5] && q[5] === r[5], 'a face of one material');
     if (Math.hypot(...n) < 1e-9) continue; // a pyramid's quad, its top a point
-    const f = p[6] ? frontOf(p[6]) : null;
-    if (f) {
-      const turn = (p[6] - f.at) * (Math.PI / f.turns), off = Math.atan2(n[1], n[0]) - turn;
-      assert.ok(Math.abs(Math.sin(off)) <= Math.sin(Math.PI / f.turns / 2) + 1e-9, `${f.name} faces ${Math.atan2(n[1], n[0]).toFixed(3)}, turned ${turn.toFixed(3)}`);
-    }
+    const f = p[5] ? FRONTS[p[5] - FRONT_AT] : null, own = p[3], turned = Math.abs(n[0] * own[0] + n[1] * own[1] + n[2] * own[2]) / Math.hypot(...n) / Math.hypot(...own);
+    assert.ok(turned > 0.99, `${f?.name || 'plain'} faces ${n.map(v => v.toFixed(2))}, its normal is ${own}`);
     got[Math.abs(n[2]) < 1e-6 * Math.hypot(...n) ? 'walls' : 'roof'].add(f ? f.name : 'plain');
   }
   return [[...got.walls].sort().join(' '), [...got.roof].sort().join(' ')];
@@ -88,10 +84,9 @@ function madeOf(style, h = {}, colour = 0) {
 // or concrete, walls and roof, a greenhouse and a house on the water. The
 // region's stone is of houses of up to three floors; the upper floors of
 // some in Tyrol of wood, but not of a taller one. The materials and FRONTS
-// share a byte, the materials up to world3d.js's MAT_N, a multiple of four.
+// share a byte.
 test('a house is made of what the map says, else of what its region\'s colour for it is', () => {
-  const last = FRONTS.at(-1);
-  assert.ok(Math.ceil(MATERIALS.length / 4) * 4 < FRONT_AT && last.at + last.turns <= 256, 'the materials and FRONTS in a byte');
+  assert.ok(MATERIALS.length < FRONT_AT && FRONTS.every((f, i) => f.at === FRONT_AT + i && f.at < 256), 'the materials and FRONTS in a byte');
   assert.deepEqual(madeOf('nl'), ['brick', 'roof_tiles']);
   assert.deepEqual(madeOf('nl', {}, 4), ['plaster', 'roof_tiles'], 'pale walls rendered');
   assert.deepEqual(madeOf('marl', {}, 4), ['brick', 'roof_tiles'], 'red walls of brick');

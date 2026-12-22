@@ -228,11 +228,12 @@ test('trees have leaves near by, of one size with the tree behind them', () => {
 
 // What lies behind each other for the sun is at one spot of its map, the
 // nearer to the sun the less deep; and what stands still is drawn again only
-// when the camera has come some way, the riders every time.
+// when the camera has come some way or the sun has gone round, the riders every time.
 test('the sun’s maps', () => {
   const gl = new Proxy({}, { get: (t, k) => (k === k.toUpperCase() ? 1 : () => ({})) });
   const sun = lightOf({ season: 'autumn', time: 'evening', weather: 'clear', lat: 52 }).sun;
-  const s = new Shadows(gl, sun), drawn = [];
+  const s = new Shadows(gl), drawn = [];
+  s.aim(sun);
   const cam = (x, y) => ({ x, y, z: 102.4, ground: 100, yaw: 0.7, pitch: 0 });
   const go = (x, y, key = 'a') => { drawn.length = 0; s.frame(cam(x, y), key, k => drawn.push(k)); return drawn.join(); };
   const all = LAYERS.map((_, k) => k).join();
@@ -240,6 +241,12 @@ test('the sun’s maps', () => {
   assert.equal(go(1, 1), '0');
   assert.equal(go(1, 1, 'b'), all);
   assert.match(go(20, 20), /^0,1/);
+  s.aim(sun.map((v, i) => v + (i ? 0 : 0.001)));
+  assert.equal(go(20, 20), '0');
+  s.aim(lightOf({ season: 'autumn', time: 'morning', weather: 'clear', lat: 52 }).sun);
+  assert.equal(go(20, 20), all);
+  s.aim(sun);
+  go(20, 20);
   const seen = (k, p) => [0, 1, 2].map(i => dot([0, 1, 2].map(c => s.matrices[k * 16 + c * 4 + i]), p) + s.matrices[k * 16 + 12 + i]);
   const p = [6, 9, -2.4 * 1]; // from the camera, on the road ahead
   for (const k of LAYERS.keys()) {

@@ -25,7 +25,7 @@ test('the light: low and warm in the evening, grey and from above under clouds, 
   const day0 = L('day', 'clear'), eve = L('evening', 'clear'), morn = L('morning', 'clear'), grey = L('day', 'clouds'), fog = L('day', 'fog'), rain = L('day', 'rain');
   // A clear summer's day is the light the world was made in.
   assert.deepEqual(day0.tint, [1, 1, 1]);
-  assert.ok(Math.abs(K.shade(day0)(0, 0, 1) - 0.9785) < 0.001);
+  assert.ok(Math.abs(K.shade(day0, [0, 0, 1])[1] - 0.9785) < 0.001);
   assert.ok(eve.sun[2] < 0.25 && eve.sun[0] < -0.8, 'the evening sun low in the west');
   assert.ok(morn.sun[2] < 0.3 && morn.sun[0] > 0.8, 'the morning sun low in the east');
   assert.ok(K.lightOf({ season: 'winter', time: 'day', weather: 'clear', lat: 52 }).sun[2] < day0.sun[2], 'lower in winter');
@@ -38,7 +38,7 @@ test('the light: low and warm in the evening, grey and from above under clouds, 
   assert.ok(fog.air[2] - fog.air[0] < 0.1 * (day0.air[2] - day0.air[0]), 'fog');
   assert.ok(rain.rain && rain.wet && !day0.rain && fog.fog);
   // Flat ground nearly as light at every hour.
-  for (const x of [morn, eve, grey, fog]) assert.ok(Math.abs(K.shade(x)(0, 0, 1) - 0.9785) < 0.2);
+  for (const x of [morn, eve, grey, fog]) assert.ok(Math.abs(K.shade(x, [0, 0, 1])[1] - 0.9785) < 0.2);
 });
 
 test('the sun by day stands as high as at noon where the route lies: high all year in the tropics, low in a Dutch winter, high in summer in the south too', () => {

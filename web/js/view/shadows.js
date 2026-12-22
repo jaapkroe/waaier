@@ -10,50 +10,35 @@ const DEEP = 700;  // m towards the sun and away from it
 export const LAYERS = [{ r: 26, ahead: 24 }, { r: 60, ahead: 48 }, { r: 480, ahead: 400 }];
 const MOVES = 0.12; // of r: how far the middle goes before what stands still is drawn again
 
-const NOWHERE = new Float32Array(16 * LAYERS.length);
-
-// For the shaders. In the vertex shader vP is the place from the camera, m,
-// as drawn. shaded(c, n, k): the colour c of what faces n, that has the sun
-// in it, as it is where something stands between; k: how rough it is, so
-// that it does not shade itself. How much darker comes from how much of a place's
-// light the sun gives: SKY against the sun on the face, as on a screen (2.2).
-export const SHADED = `
+// For the shaders (after shaders/scene.js's SCENE). In the vertex shader vP
+// is the place from the camera, m, as drawn. sunlit(n, k): how much of the
+// sun reaches what faces n, 0 where something stands between, 1 in the open;
+// k: how rough it is, so that it does not shade itself. The haze takes the
+// shadows with it.
+export const SUNLIT = `
 in highp vec3 vP;
 uniform highp sampler2DArrayShadow uShade;
 uniform highp mat4 uSunM[${LAYERS.length}];
-uniform highp vec3 uToSun; // towards the sun
-uniform highp float uFog;
-const float SKY = 0.3;
-float lit(int k, highp vec3 q) {
+float open(int k, highp vec3 q) {
   highp float t = ${(0.75 / SIZE).toFixed(6)};
   return (texture(uShade, vec4(q.xy + vec2(-t, -t), float(k), q.z)) + texture(uShade, vec4(q.xy + vec2(t, -t), float(k), q.z))
     + texture(uShade, vec4(q.xy + vec2(-t, t), float(k), q.z)) + texture(uShade, vec4(q.xy + vec2(t, t), float(k), q.z))) * 0.25;
 }
 bool within(highp vec3 q) { return all(greaterThan(q, vec3(0.004))) && all(lessThan(q, vec3(0.996))); }
-vec3 shaded(vec3 c, highp vec3 n, float k) {
-  float sun = dot(n, uToSun);
-  if (sun <= 0.0) return c;
+float sunlit(highp vec3 n, float k) {
+  if (dot(n, uToSun) <= 0.0) return 1.0;
   highp vec3 q0 = (uSunM[0] * vec4(vP + n * 0.03 * k, 1.0)).xyz, q1 = (uSunM[1] * vec4(vP + n * 0.1 * k, 1.0)).xyz, q2 = (uSunM[2] * vec4(vP + n * 0.7 * k, 1.0)).xyz;
-  float l = within(q1) ? lit(1, q1) : 1.0;
-  if (!within(q1) && within(q2)) { highp vec2 e = abs(q2.xy - 0.5) * 2.0; l = mix(lit(2, q2), 1.0, smoothstep(0.8, 1.0, max(e.x, e.y))); }
-  if (within(q0)) l = min(l, lit(0, q0));
-  vec3 dark = pow(vec3(SKY) / (SKY + sun), vec3(0.47, 0.455, 0.42)); // the sky's light is a little blue
-  return c * mix(vec3(1.0), dark, (1.0 - l) * exp(-length(vP) / uFog));
-}
-// Of a flat face.
-vec3 shaded(vec3 c) {
-  highp vec3 n = cross(dFdx(vP), dFdy(vP));
-  return shaded(c, normalize(n) * (dot(n, vP) > 0.0 ? -1.0 : 1.0), 1.0);
+  float l = within(q1) ? open(1, q1) : 1.0;
+  if (!within(q1) && within(q2)) { highp vec2 e = abs(q2.xy - 0.5) * 2.0; l = mix(open(2, q2), 1.0, smoothstep(0.8, 1.0, max(e.x, e.y))); }
+  if (within(q0)) l = min(l, open(0, q0));
+  return mix(1.0, l, exp(-length(vP) / uFog));
 }`;
+// In place of it where there are none.
+export const OPEN = 'in highp vec3 vP;\nfloat sunlit(highp vec3 n, float k) { return 1.0; }';
 
 export class Shadows {
-  // sun: towards it (engine/sky.js's lightOf).
-  constructor(gl, sun) {
+  constructor(gl) {
     this.gl = gl;
-    this.sun = sun;
-    const [x, y] = sun, h = Math.hypot(x, y) || 1;
-    this.right = [y / h, -x / h, 0];
-    this.up = [-this.right[1] * -sun[2], -sun[2] * this.right[0], -(sun[0] * this.right[1] - sun[1] * this.right[0])];
     this.map = gl.createTexture();
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.map);
@@ -62,7 +47,6 @@ export class Shadows {
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
     gl.activeTexture(gl.TEXTURE0);
-    const was = gl.getParameter(gl.FRAMEBUFFER_BINDING);
     this.layers = LAYERS.map((l, k) => {
       const f = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
@@ -70,8 +54,19 @@ export class Shadows {
       gl.drawBuffers([gl.NONE]);
       return { ...l, f, at: null, key: null };
     });
-    gl.bindFramebuffer(gl.FRAMEBUFFER, was);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.matrices = new Float32Array(16 * LAYERS.length);
+  }
+
+  // Towards the sun (engine/sky.js's lightOf). As it goes round, what stands
+  // still is drawn again each quarter of a degree.
+  aim(sun) {
+    if (this.sun && Math.hypot(...sun.map((v, i) => v - this.sun[i])) < 0.004) return;
+    this.sun = sun;
+    const [x, y] = sun, h = Math.hypot(x, y) || 1;
+    this.right = [y / h, -x / h, 0];
+    this.up = [-this.right[1] * -sun[2], -sun[2] * this.right[0], -(sun[0] * this.right[1] - sun[1] * this.right[0])];
+    for (const l of this.layers) l.at = null;
   }
 
   // The layers for this camera. key: what stands still is another when this
@@ -81,7 +76,6 @@ export class Shadows {
     const { gl } = this, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     // The camera as drawn: heights EX times as big, above the sea.
     const eye = [cam.x, cam.y, cam.z - cam.ground * (1 - EX)], foot = cam.ground * EX;
-    const was = gl.getParameter(gl.FRAMEBUFFER_BINDING);
     this.layers.forEach((l, k) => {
       const want = [cam.x + Math.sin(cam.yaw) * l.ahead, cam.y + Math.cos(cam.yaw) * l.ahead, foot];
       const gone = !l.at || Math.hypot(want[0] - l.at[0], want[1] - l.at[1], want[2] - l.at[2]) > l.r * MOVES;
@@ -101,7 +95,7 @@ export class Shadows {
       draw(k, { m, lift: z => z * EX - at[2] }, { x: at[0], y: at[1], z: at[2], ground: 0 });
       gl.disable(gl.POLYGON_OFFSET_FILL);
     });
-    gl.bindFramebuffer(gl.FRAMEBUFFER, was);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.layers.forEach((l, k) => this.matrices.set(this.#matrix(l, eye.map((v, i) => v - l.at[i]), 0.5, 0.5), k * 16));
   }
 
@@ -116,12 +110,10 @@ export class Shadows {
     return m;
   }
 
-  // For a program that has SHADED. on: else every place lies outside the maps, in the sun.
-  tell(u, on = true) {
-    const { gl } = this;
-    gl.uniform1i(u.uShade, 1);
-    gl.uniformMatrix4fv(u['uSunM[0]'], false, on ? this.matrices : NOWHERE);
-    gl.uniform3f(u.uToSun, ...this.sun);
+  // For a program that has SUNLIT.
+  tell(u) {
+    this.gl.uniform1i(u.uShade, 1);
+    this.gl.uniformMatrix4fv(u['uSunM[0]'], false, this.matrices);
   }
 
   close() {

@@ -206,10 +206,9 @@ out, which reaches under the far ground's edge (`belt`). Far off the earth
 curves away below the eye (`EARTH`, in `lens` and the shaders): of a
 mountain 100 km off only its upper part shows.
 
-**Colour.** The light is baked into the colours, so no light is worked out
-a frame: the colour of the land, rock where it is steep, snow over the snow
-line, and the light where the sun stands
-([below](#the-season-the-light-and-the-weather)). A corner's land is that
+**Colour.** Of the land, the season's: rock where it is steep, snow over the
+snow line. It is the colour in white light, with no light nor rain in it: those are the
+shaders' ([below](#the-light)). A corner's land is that
 round it of its own material, so a corner of wood beside a meadow has the
 wood's colour, which its picture is changed by.
 
@@ -301,7 +300,19 @@ beside its colour (`MATERIALS`), for its picture ([below](#materials)): the
 ground's by its kind of land, or rock or snow where they lie; a road's by its
 surface and class, on a bridge too; verges their own, pavements of slabs,
 footpaths and tracks of dirt; a bank its land's, or rock. A house's faces
-have theirs of `FRONTS` ([below](#materials)); water and walls have none.
+have theirs of `FRONTS` ([below](#materials)). Without a picture are the
+lines' paint (`PAINT_MAT`), water (`WATER_MAT`) and 0, but a colour.
+
+**A corner** (`Mesh.v`) is its place, the way it faces, its colour, how open
+it lies to the sky, its material and two numbers its material may use. On
+the GPU, 24 bytes: its place (`pos`, three floats: metres east, north and
+up, heights as they are, `EX` in the shader), the way it faces as drawn
+(`nrm`, INT_2_10_10_10_REV; its last two bits say that it is a sheet, seen
+from both sides), its colour and in its alpha how open it lies (`col`), and
+its material (`mat`). A pixel between corners of different materials shows a
+part of each, so each corner of such a triangle knows all three and which is
+its own (`Packed`); else it has its own, its two numbers, and 3. MESH_VS in
+`view/shaders/ground.js` reads it.
 
 **Blocks.** All of it is gathered by blocks (`BLOCK` tiles a side), each in
 four meshes: the road, paths and walls; the lines; the near ground and
@@ -321,26 +332,38 @@ bakes it, the ride goes on on the drawn road (`web/js/screens/ride.js`).
 
 In `web/js/engine/sky.js`. With the route the host picks the season, the time of day and the weather
 (the plan's `sky`, [the server](server.md)); unless chosen, summer, by day,
-clear. All of it is worked out once, at the
-start:
+clear.
 
-- **In the colours, by the build**: the light of each face of the ground
-  and the houses comes from where
-  the sun stands (`lightOf`): by day as high as at noon where the route lies
-  in the season, no higher than the light the colours were made in, low in
-  the morning and the evening, from nearly above under a grey sky. The
-  ground, the fields and the leaves are the season's (`seasonColours` in
-  `scenery.js`), as much as the latitude has seasons (`seasonal`); snow lies
-  from its line up (`snowLine`), never on the road; in the rain the road is
-  darker.
-- **In a few numbers set once**: the sky, the haze, how far one sees, the
-  colour of the light, which the shaders use. The haze thins with height
-  above the eye: looking up at a peak it is thinner than on the level,
-  looking down into a valley thicker (`HAZE` in `world3d.js`). Clear air
-  dims blue more than red, so what lies far off turns blue before it fades;
-  a grey sky's droplets dim them alike (`AIR` in `sky.js`).
+- **The season** is in the build's colours: the ground, the fields and the
+  leaves (`seasonColours` in `scenery.js`), as much as the latitude has
+  seasons (`seasonal`); snow lies from its line up (`snowLine`), never on
+  the road. **Bare trees** in winter: boughs and a haze of twigs.
+- **The time of day and the weather** are numbers the shaders have, which may
+  change while one rides (below).
 - **The sky's picture** of the time of day and the weather
   ([below](#the-sky)).
+- **Rain** as streaks over the picture.
+
+### The light
+
+`lightOf` in `sky.js` gives the light of a sky, `mixLight` one between two.
+`view/light.js` writes it once a frame into one block of uniforms that
+every program has (`SCENE` in `view/shaders/scene.js`, where each is
+explained), so `setSky(a, b, k)` of `world3d.js` goes from one sky to
+another, their pictures too, with nothing built again.
+
+- **The sun** stands by day as high as at noon where the route lies in the
+  season, no higher than on a Dutch summer's afternoon, low in the morning and the evening.
+  It lights what faces it and is not in the [shade](#shadows); under a grey
+  sky there is none to speak of. What it does not light has **the sky's**
+  light from above and **the ground's** from below, as much as it lies open
+  to them (`light`, in `scene.js` and, for Node, `shade` in `sky.js`).
+- **Wet**, each material is darker (`dark` in `MATERIALS`), and a road shows the sky.
+- **The haze** thins with height
+  above the eye: looking up at a peak it is thinner than on the level,
+  looking down into a valley thicker (`HAZE`). Clear air
+  dims blue more than red, so what lies far off turns blue before it fades;
+  a grey sky's droplets dim them alike (`AIR` in `sky.js`).
 - **A colour grade** of the time of day and the weather (`GRADE`), as a
   camera has, fitted on photos a model made of the world
   ([generated](generate.md#the-grade)): how light, how contrasty and how
@@ -349,9 +372,6 @@ start:
   photo and the haze meets it at the horizon: both are only made lighter
   or darker, like the photos' sky. The names and the rain on the canvas
   over it have none.
-- **Shadows** under a clear sky ([below](#shadows)).
-- **Bare trees** in winter: boughs and a haze of twigs.
-- **Rain** as streaks over the picture.
 
 The drawn road (`view/world.js`) has the same sky, light and season in its
 own colours (`palette`), greyer and darker in the weather (`tone`), without
@@ -360,7 +380,12 @@ the grade, which is of the 3D world's colours. Night is not among the times.
 ## Drawing it (`web/js/view/world3d.js`)
 
 One WebGL2 canvas fills the screen, under the drawn world's 2D canvas, on
-which the names and the rain are drawn as on the drawn road.
+which the names and the rain are drawn as on the drawn road. Its shaders are
+in `view/shaders/`, by what they draw: the ground, roads and houses, the
+trees, the riders, the boards (signs), the sky. The textures' units: 0 a
+sign's own, 1 the shadows, 2 the leaves and barks (`SHEETS`), 3 and 7 the
+two skies, 4 the ground's `MATERIALS`, 5 the riders' `KIT`, 6 the houses'
+`FRONTS`; 8 and up are free.
 The camera aims at the part of the picture the riders' row, the numbers and
 the buttons leave free (`lens`).
 
@@ -444,14 +469,13 @@ where the skies were not made (they are not in git: `make skies`).
 Each material has a photo of it seen from above, some metres to a side,
 whose edges meet those of the next ([generated pictures](generate.md)), and
 a plain colour: the one the world gives that land in summer, or that road
-where nothing changes it. A point of the ground shows the photos of the two
-materials it has most of, each changed as the colours of its corners are
+where nothing changes it. A point of the ground shows the photos of its
+triangle's corners' materials, each changed as the colours of its corners are
 from its plain one (`toward`, `tint`): as much lighter or darker, and what
 of their colour that leaves added. So a photo shows its own colours in
-summer, also where it borders another land, and the season, the region, the
-light and the rain change it as they change the world's colour, its details
-as they are. Of those details it shows but a part of their light and dark
-(`GRAIN` in `world3d.js`): a hint of what the ground is made of, not a
+summer, also where it borders another land, and the season and the region
+change it as they change the world's colour, its details as they are. Of those details it shows but a part of their light and dark
+(`GRAIN` in `view/shaders/scene.js`): a hint of what the ground is made of, not a
 pattern laid over it. A wood's floor and a vineyard's soil (`under`) take only how
 light it is: their land's colour is that of the crowns and the vines over
 them, which turn in autumn while what lies under them does not. Each photo is
@@ -469,10 +493,7 @@ the signs and the riders without theirs too.
 A house's walls and roofs have pictures of what they are made of too
 (`FRONTS`), their rows level along each face, the picture's top up: down a
 wall by the height, down a roof's slope by the way seen from above, so on a
-steep roof it is drawn longer. Which way a face faces comes with its
-material, to a step (`turns`), so the picture lies the same in every pixel;
-which way is down a roof, the GPU sees from how the face rises across the
-screen (`front` in `GROUND_FS`). Of such a picture only its light and dark
+steep roof it is drawn longer (`front` in `GROUND_FS`). Of such a picture only its light and dark
 count, as much of it as on the ground (`GRAIN`), over the face's own
 colour, so a region's houses keep their colours; they have no pictures
 where those were not made, nor when frames are slow.
@@ -485,10 +506,10 @@ than what is kept there lies in the shade. Three such maps lie round the
 camera (`LAYERS`): the riders alone, fine, every picture; what stands still
 near by, with the leaves, and the bridges and walls of the road; and all of
 it further off, coarse. The last two are drawn again only when the camera
-has come some way, or a piece of the world comes. The sun's light is in the
-colours already, so a shadow takes it out again, on water only some of it
-(`WATER_SHADOW` in `world3d.js`). There are none under a grey sky nor at the
-low detail; under a rider there is always a dim patch on the road.
+has come some way, the sun has gone round a little, or a piece of the world
+comes. What lies in a shadow has no sun (`sunlit`), on water only some less
+(`WATER_SHADOW`). There are none under a grey sky nor at the low detail;
+under a rider there is always a dim patch on the road.
 
 ### Riders and camera
 

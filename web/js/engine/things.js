@@ -3,7 +3,7 @@
 // their towers, shops and cafés with their fronts and terraces, mills,
 // towers, wind turbines and pylons; lamps, benches and bus stops; hedges,
 // walls, fences, ditches, railways and power lines. As triangles in
-// scenery.js's meshes, the light in their colours. No DOM.
+// scenery.js's meshes. No DOM.
 //
 // Three levels of detail (0 low, 1 normal, 2 high): low is the plain
 // shapes; normal adds the windows, doors and shop fronts of what is near,
@@ -17,13 +17,9 @@ export const DETAIL = ['low', 'normal', 'high'];
 // names it), size m to a side, that world3d.js's front() lays on a face.
 export const FRONTS = [{ name: 'brick', size: 1.4 }, { name: 'plaster', size: 3 }, { name: 'stone', size: 2 }, { name: 'wood', size: 1.6 },
   { name: 'roof_tiles', size: 4, roof: true }, { name: 'slate', size: 2, roof: true }];
-// A face of one has as its material (scenery.js's Mesh.v) a byte from
-// FRONT_AT up, above MATERIALS': its `at`, plus which way the face faces in
-// `turns` steps of half a turn (Pen.face). A wall's few, as a wrong one only
-// narrows its picture a little; a roof's many, so its courses lie along its
-// eaves.
+// The material (scenery.js's Mesh.v) of a face of one: from FRONT_AT up, above MATERIALS'.
 export const FRONT_AT = 32;
-for (let i = 0, at = FRONT_AT; i < FRONTS.length; at += FRONTS[i++].turns) Object.assign(FRONTS[i], { at, turns: FRONTS[i].roof ? 96 : 8 });
+FRONTS.forEach((f, i) => { f.at = FRONT_AT + i; });
 const made = name => FRONTS.find(f => f.name === name)?.at || 0;
 
 export const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
@@ -34,23 +30,20 @@ const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }
 
 // ---------- drawing ----------
 
-// Into one mesh (scenery.js's Mesh), growing its block's box. light(nx, ny,
-// nz): how bright a face is that faces that way. foot: from where what is
-// drawn keeps its true height, where the ground is drawn `tall` times
-// higher (scenery.js's EX); null: it goes with the ground.
+// Into one mesh (scenery.js's Mesh), growing its block's box. foot: from
+// where what is drawn keeps its true height, where the ground is drawn
+// `tall` times higher (scenery.js's EX); null: it goes with the ground.
 export class Pen {
-  constructor(m, grow, light, tall = 1) { this.m = m; this.grow = grow; this.light = light; this.tall = tall; this.foot = null; }
-  // A flat face: its corners in order (a fan from the first), its colour or
-  // one per corner, lit as its normal n faces; of material `of` (Mesh.v's),
-  // of FRONTS with the way it faces.
-  face(pts, c, n, of = 0) {
-    const l = this.light(n[0], n[1], n[2]), m = this.m, one = typeof c[0] === 'number';
-    if (of >= FRONT_AT) { const t = FRONTS.findLast(f => f.at <= of).turns; of += (Math.round((Math.atan2(n[1], n[0]) / Math.PI) * t) % t + t) % t; }
-    const { foot, tall } = this;
+  constructor(m, grow, tall = 1) { this.m = m; this.grow = grow; this.tall = tall; this.foot = null; }
+  // A flat face: its corners in order (a fan from the first); its colour c,
+  // the way it faces n (as Mesh.v has it) and how open it lies ao, each one
+  // for all or one per corner; of material `of`.
+  face(pts, c, n, of = 0, ao = 1) {
+    const { m, foot, tall } = this, one = v => typeof v[0] === 'number';
     const ids = pts.map(([x, y, high], i) => {
-      const z = foot === null ? high : foot + (high - foot) / tall, k = one ? c : c[i];
+      const z = foot === null ? high : foot + (high - foot) / tall;
       this.grow(x, y, z);
-      return m.v(x, y, z, k[0] * l, k[1] * l, k[2] * l, of);
+      return m.v(x, y, z, one(n) ? n : n[i], one(c) ? c : c[i], of, typeof ao === 'number' ? ao : ao[i]);
     });
     for (let i = 1; i + 1 < ids.length; i++) m.tri(ids[0], ids[i], ids[i + 1]);
   }
@@ -58,7 +51,7 @@ export class Pen {
   // anticlockwise has them all outward).
   wall(a, b, z0, z1, c, of = 0) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    this.face([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], c, [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0.15], of);
+    this.face([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], c, [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0], of);
   }
   // A box l × w × h, its foot's middle at (x, y, z0), turned ang.
   box(x, y, z0, l, w, h, ang, side, top = side) {
@@ -78,7 +71,7 @@ export class Pen {
     const k = (r0 - r1) / Math.max(0.01, z1 - z0);
     const at = (i, r, z) => { const a = (i / n) * 2 * Math.PI; return [x + Math.cos(a) * r, y + Math.sin(a) * r, z]; };
     for (let i = 0; i < n; i++) {
-      const m = ((i + 0.5) / n) * 2 * Math.PI, nn = unit([Math.cos(m), Math.sin(m), k + 0.15]);
+      const m = ((i + 0.5) / n) * 2 * Math.PI, nn = [Math.cos(m), Math.sin(m), k];
       if (r1 > 0) this.face([at(i, r0, z0), at(i + 1, r0, z0), at(i + 1, r1, z1), at(i, r1, z1)], c, nn);
       else this.face([at(i, r0, z0), at(i + 1, r0, z0), [x, y, z1]], c, nn);
     }
@@ -92,7 +85,7 @@ export class Pen {
     const sq = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
     for (let i = 0; i < 4; i++) {
       const o0 = off(...sq[i]), o1 = off(...sq[(i + 1) % 4]);
-      const n = unit([o0[0] + o1[0], o0[1] + o1[1], o0[2] + o1[2] + 0.1 * r]);
+      const n = [o0[0] + o1[0], o0[1] + o1[1], o0[2] + o1[2]];
       this.face([[a[0] + o0[0], a[1] + o0[1], a[2] + o0[2]], [a[0] + o1[0], a[1] + o1[1], a[2] + o1[2]],
         [b[0] + o1[0], b[1] + o1[1], b[2] + o1[2]], [b[0] + o0[0], b[1] + o0[1], b[2] + o0[2]]], c, n);
     }
@@ -119,13 +112,13 @@ export class Pen {
       const [l0, r0] = side[i], [l1, r1] = side[i + 1];
       const dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1], L = Math.hypot(dx, dy) || 1;
       const up = p => [p[0], p[1], p[2] + h];
-      this.face([r0, r1, up(r1), up(r0)], c, [dy / L, -dx / L, 0.15]);
-      this.face([l1, l0, up(l0), up(l1)], c, [-dy / L, dx / L, 0.15]);
+      this.face([r0, r1, up(r1), up(r0)], c, [dy / L, -dx / L, 0]);
+      this.face([l1, l0, up(l0), up(l1)], c, [-dy / L, dx / L, 0]);
       this.face([up(l0), up(r0), up(r1), up(l1)], top, [0, 0, 1]);
     }
     const end = (i, s) => {
       const [l, r] = side[i];
-      const n = unit([pts[i][0] - pts[i - s][0], pts[i][1] - pts[i - s][1], 0.15]);
+      const n = [pts[i][0] - pts[i - s][0], pts[i][1] - pts[i - s][1], 0];
       this.face([l, r, [r[0], r[1], r[2] + h], [l[0], l[1], l[2] + h]], c, n);
     };
     if (pts.length > 1) { end(0, -1); end(pts.length - 1, 1); }
@@ -134,7 +127,7 @@ export class Pen {
   ribbon(pts, h, c) {
     for (let i = 0; i + 1 < pts.length; i++) {
       const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      this.face([a, b, [b[0], b[1], b[2] + h], [a[0], a[1], a[2] + h]], c, [(b[1] - a[1]) / L, -(b[0] - a[0]) / L, 0.4]);
+      this.face([a, b, [b[0], b[1], b[2] + h], [a[0], a[1], a[2] + h]], c, [(b[1] - a[1]) / L, -(b[0] - a[0]) / L, 0, 1]);
     }
   }
 }
@@ -324,7 +317,7 @@ export function house(ctx, h) {
     for (const s of [-1, 1]) {
       P.face([at(-L - e, s * (half + e), ze), at(L + e, s * (half + e), ze), at(L + e, 0, zt + rh), at(-L - e, 0, zt + rh)], roofC, slope(s), roofOf);
       // The gable.
-      P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, 0, zt + rh)], wall, [ca * s, sa * s, 0.15], of);
+      P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, 0, zt + rh)], wall, [ca * s, sa * s, 0], of);
     }
   } else if (shape === 'hipped' || shape === 'pyramid') {
     const r = shape === 'pyramid' ? 0 : Math.max(0, L - half);
@@ -335,8 +328,8 @@ export function house(ctx, h) {
         roofOf);
     }
   } else if (shape === 'skillion') {
-    P.face([at(-L, -half, zt), at(L, -half, zt), at(L, half, zt + rh), at(-L, half, zt + rh)], roofC, slope(-1), roofOf);
-    for (const s of [-1, 1]) P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, half, zt + rh)], wall, [ca * s, sa * s, 0.15], of);
+    P.face([at(-L, -half, zt), at(L, -half, zt), at(L, half, zt + rh), at(-L, half, zt + rh)], roofC, [sa * rh, -ca * rh, wid], roofOf);
+    for (const s of [-1, 1]) P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, half, zt + rh)], wall, [ca * s, sa * s, 0], of);
   } else if (shape === 'flat') {
     P.face(ring.map(([a, b]) => [a, b, zt]), roofC.map(c => c * 0.6 + 80), [0, 0, 1]);
     // A low edge round a big flat roof.
@@ -447,7 +440,7 @@ function timber(D, ring, zb, zt, floors, c) {
 
 // A point s m along the wall a → b, o m out of it, at height z.
 const onWall = (a, b, w, s, o, z) => { const ux = (b[0] - a[0]) / w, uy = (b[1] - a[1]) / w; return [a[0] + ux * s + uy * o, a[1] + uy * s - ux * o, z]; };
-const outOf = (a, b, w) => [(b[1] - a[1]) / w, -(b[0] - a[0]) / w, 0.15];
+const outOf = (a, b, w) => [(b[1] - a[1]) / w, -(b[0] - a[0]) / w, 0];
 
 // One window: its frame, then its glass, s m along the wall, from z up.
 function pane(D, a, b, s, z, ww, wh, look, glass, shutters) {
@@ -539,8 +532,8 @@ function roofThings(P, D, at, o) {
     for (let k = 0; k < n; k++) {
       const u = -L + ((k + 0.5) * len) / n, w2 = 0.85;
       const f0 = at(u - w2, vf, zf), f1 = at(u + w2, vf, zf), t0 = at(u - w2, vf, zh), t1 = at(u + w2, vf, zh);
-      P.face([f0, f1, t1, t0], wall, [-sa * side, ca * side, 0.15]);
-      for (const e of [-1, 1]) P.face([at(u + e * w2, vf, zf), at(u + e * w2, vf, zh), at(u + e * w2, vb, zh)], wall, [ca * e, sa * e, 0.15]);
+      P.face([f0, f1, t1, t0], wall, [-sa * side, ca * side, 0]);
+      for (const e of [-1, 1]) P.face([at(u + e * w2, vf, zf), at(u + e * w2, vf, zh), at(u + e * w2, vb, zh)], wall, [ca * e, sa * e, 0]);
       P.face([at(u - w2 - 0.1, vf + side * 0.15, zh), at(u + w2 + 0.1, vf + side * 0.15, zh), at(u + w2 + 0.1, vb, zh + 0.05), at(u - w2 - 0.1, vb, zh + 0.05)], roofC, [0, 0, 1]);
       if (D) {
         const a = at(u - w2, vf, 0), b = at(u + w2, vf, 0);
@@ -584,7 +577,7 @@ function church(ctx, h, P, D, look, small) {
     const sl = Math.hypot(half, rh);
     P.face([at(-L - 0.3, s * (half + 0.3), zt - (0.3 * rh) / half), at(L + 0.3, s * (half + 0.3), zt - (0.3 * rh) / half),
       at(L + 0.3, 0, zt + rh), at(-L - 0.3, 0, zt + rh)], roofC, [(-sa * rh * s) / sl, (ca * rh * s) / sl, half / sl]);
-    P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, 0, zt + rh)], wall, [ca * s, sa * s, 0.15]);
+    P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, 0, zt + rh)], wall, [ca * s, sa * s, 0]);
   }
   // Its west end: the end of the long axis that lies more to the west.
   const w = ca > 0 ? -1 : 1;
@@ -612,7 +605,7 @@ function church(ctx, h, P, D, look, small) {
       for (const s of [-1, 1]) {
         const sl = Math.hypot(tt, spire);
         P.face([tat(-tt, s * tt, top), tat(tt, s * tt, top), tat(tt, 0, top + spire), tat(-tt, 0, top + spire)], sc, [(-sa * spire * s) / sl, (ca * spire * s) / sl, tt / sl]);
-        P.face([tat(s * tt, -tt, top), tat(s * tt, tt, top), tat(s * tt, 0, top + spire)], wall, [ca * s, sa * s, 0.15]);
+        P.face([tat(s * tt, -tt, top), tat(s * tt, tt, top), tat(s * tt, 0, top + spire)], wall, [ca * s, sa * s, 0]);
       }
     }
     // A cross or a weathercock.
@@ -661,7 +654,7 @@ function mill(ctx, h, P) {
     P.beam(hub, tip, 0.18, hex('#3a3a3a'));
     const s = [-fy * -Math.sin(t), fx * -Math.sin(t), Math.cos(t)];
     P.face([[hub[0] + ex * 2, hub[1] + ey * 2, hub[2] + ez * 2], tip, [tip[0] + s[0] * 1.8, tip[1] + s[1] * 1.8, tip[2] + s[2] * 1.8],
-      [hub[0] + ex * 2 + s[0] * 1.8, hub[1] + ey * 2 + s[1] * 1.8, hub[2] + ez * 2 + s[2] * 1.8]], hex('#e8e2d2'), [fx, fy, 0.2]);
+      [hub[0] + ex * 2 + s[0] * 1.8, hub[1] + ey * 2 + s[1] * 1.8, hub[2] + ez * 2 + s[2] * 1.8]], hex('#e8e2d2'), [fx, fy, 0, 1]);
   }
 }
 
@@ -686,7 +679,7 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
         const p = l => [c[0] + e[0] * l, c[1] + e[1] * l, c[2] + e[2] * l];
         const w0 = blade * 0.045, w1 = blade * 0.012, A = p(1.5), B = p(blade);
         P.face([[A[0] - s[0] * w0, A[1] - s[1] * w0, A[2] - s[2] * w0], [B[0] - s[0] * w1, B[1] - s[1] * w1, B[2] - s[2] * w1],
-          [B[0] + s[0] * w1, B[1] + s[1] * w1, B[2] + s[2] * w1], [A[0] + s[0] * w0, A[1] + s[1] * w0, A[2] + s[2] * w0]], WHITE, [fx, fy, 0.3]);
+          [B[0] + s[0] * w1, B[1] + s[1] * w1, B[2] + s[2] * w1], [A[0] + s[0] * w0, A[1] + s[1] * w0, A[2] + s[2] * w0]], WHITE, [fx, fy, 0, 1]);
       }
       P.cyl(c[0], c[1], c[2] - 1.2, c[2] + 1.2, 1.3, 0.3, 6, WHITE);
       return;

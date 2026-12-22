@@ -67,7 +67,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 // card has besides (TREE_IN). core: the trunk and the lumps of its crown, in
 // full, or plain for far off; at low detail the plain cones of old. cards:
 // its leaves near by. bare: in winter, its boughs to be seen through its
-// twigs (world3d.js's TREE_FS), and no cards. Of a plant (PLANTS) only
+// twigs (shaders/trees.js), and no cards. Of a plant (PLANTS) only
 // cards.
 export function model(kind, far, detail = 1, bare = false) {
   const core = [], cards = [], rnd = dice(kind.length * 977 + kind.charCodeAt(0) * 31 + 7), own = LAYER[kind];

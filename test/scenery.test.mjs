@@ -78,6 +78,9 @@ function* triangles(s, kind) {
   const r = s.runs[kind];
   for (let i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n += 3) yield [r[i], n];
 }
+// The material of corner v: its own, of its triangle's three.
+const matOf = (s, v) => { const k = s.mat[v * 4 + 3]; return s.mat[v * 4 + (k === 3 ? 0 : k)]; };
+const inked = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join();
 
 // What holds in every world, each checked on its own route.
 const CLIMBS = ['ventoux', 'angliru', 'calobra', 'stelvio', 'furka', 'schauinsland', 'vrsic', 'glockner', 'kitzhorn', 'patios', 'chinesa', 'azami', 'crown'];
@@ -115,7 +118,7 @@ test('the far view reaches round the far ground, without a gap or a crack', asyn
       for (const [x, y] of t) ground.set(`${km(x)},${km(y)}`, [...(ground.get(`${km(x)},${km(y)}`) ?? []), t]);
       continue;
     }
-    for (let k = 0; k < 3; k++) assert.ok(s.col[s.idx[n + k] * 4 + 3] > 0, `the sea at ${t[k].map(Math.round)}`);
+    for (let k = 0; k < 3; k++) assert.ok(matOf(s, s.idx[n + k]) > 0, `the sea at ${t[k].map(Math.round)}`);
     tris.push(t);
     for (const [x, y, h] of t) at.set(key(x, y), h);
     for (let i = km(Math.min(...xs)); i <= km(Math.max(...xs)); i++) for (let j = km(Math.min(...ys)); j <= km(Math.max(...ys)); j++) {
@@ -662,15 +665,14 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
     for (const [, n] of triangles(s, kind)) { const c = [0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join(); out.set(c, (out.get(c) || 0) + 1); }
     return out;
   };
-  const sun = Math.min(1, S.light(0, 0, 1)), rgb = (c, k = 1) => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k)).join();
-  const stone = s => (s.get(rgb('#a9a398')) || 0) + (s.get(rgb('#b3ada1')) || 0), rail = s => s.get(rgb('#a3aaae')) || 0;
+  const stone = s => (s.get(inked('#a9a398')) || 0) + (s.get(inked('#b3ada1')) || 0), rail = s => s.get(inked('#a3aaae')) || 0;
   const alps = colours(alpeBuilt(), 'road'), it = colours(S.build({ ...alpe.world, land: 'IT' }, alpe.route), 'road');
   assert.ok(stone(alps) > 500 && !rail(alps), `the Alpe: stone walls (${stone(alps)}), no rail`);
   assert.ok(stone(it) === stone(alps) && !rail(it), `in Italy stone walls as in France (${stone(it)}), no rail`);
   const co = S.build({ ...alpe.world, land: 'CO' }, alpe.route), t = colours(co, 'road');
   assert.ok(rail(t) > 500 && !stone(t), `in Colombia a guard rail (${rail(t)}), no stone wall`);
   // The lines of ours: built without the map's other roads, which have their own.
-  const yellow = s => colours(s, 'mark').get(rgb('#e5b532', sun)) || 0, white = s => colours(s, 'mark').get(rgb('#ffffff', sun)) || 0;
+  const yellow = s => colours(s, 'mark').get(inked('#e5b532')) || 0, white = s => colours(s, 'mark').get(inked('#ffffff')) || 0;
   const alone = (w, land, r = alpe.route) => S.build({ ...w, roads: [], ...(land && { land }) }, r);
   const fr = white(alone(alpe.world));
   assert.ok(yellow(alone(alpe.world, 'CO')) > 100 && !yellow(alone(alpe.world)), 'yellow down the middle in Colombia, not in France');
@@ -694,9 +696,8 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
 test('the line down the middle stops at a zebra', need('alpe'), () => {
   const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), at = [2990, 5005].map(d => place(d));
   const points = [...(alpe.world.points || []), ...at.map(p => ['crossing', p.x, p.y])];
-  const sun = Math.min(1, S.light(0, 0, 1)), rgb = (c, k = 1) => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k)).join();
   for (const [land, c] of [['US', '#e5b532'], ['FR', '#ffffff']]) {
-    const s = S.build({ ...alpe.world, land, points }, alpe.route), want = rgb(c, sun), near = [0, 0];
+    const s = S.build({ ...alpe.world, land, points }, alpe.route), want = inked(c), near = [0, 0];
     for (const [, n] of triangles(s, 'mark')) {
       const v = [0, 1, 2].map(k => s.idx[n + k]);
       if ([0, 1, 2].map(k => s.col[v[0] * 4 + k]).join() !== want) continue;
@@ -717,11 +718,10 @@ test('the line down the middle stops at a zebra', need('alpe'), () => {
 // they were asked, and at the ends of a road that is no loop not past them.
 test('the start, the finish and the lines of a climb lie across the road', need('alpe'), () => {
   const at = [0, 5000, alpe.route.total], s = S.build(alpe.world, alpe.route, { lines: at.map((d, i) => ({ at: d, kind: ['line', 'kom', 'line'][i], end: i > 0 })) });
-  const was = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0), sun = Math.min(1, S.light(0, 0, 1));
-  const rgb = c => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * sun)).join();
+  const was = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   for (const [d, c] of [[1.3, '#f2f2ee'], [5000, '#d62f2f'], [alpe.route.total - 1.3, '#1d1d1f']]) {
     const p = place(d), along = [], across = [], found = b => [...triangles(b, 'mark')].flatMap(([, n]) => [0, 1, 2].map(k => b.idx[n + k]))
-      .filter(i => [0, 1, 2].map(k => b.col[i * 4 + k]).join() === rgb(c) && Math.hypot(b.pos[i * 3] - p.x, b.pos[i * 3 + 1] - p.y) < 8);
+      .filter(i => [0, 1, 2].map(k => b.col[i * 4 + k]).join() === inked(c) && Math.hypot(b.pos[i * 3] - p.x, b.pos[i * 3 + 1] - p.y) < 8);
     assert.equal(found(was).length, 0, `none at ${d} m unless asked`);
     for (const i of found(s)) {
       const dx = s.pos[i * 3] - p.x, dy = s.pos[i * 3 + 1] - p.y;
@@ -890,7 +890,7 @@ test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off
     for (let k = n; k < n + 3; k++) {
       const v = s.idx[k];
       if (s.pos[v * 3 + 2] !== 0 || c.world.cls.nearest(s.pos[v * 3], s.pos[v * 3 + 1]) >= 0) continue;
-      if (s.col[v * 4 + 2] > s.col[v * 4 + 1] && s.col[v * 4 + 3] === S.WATER_MAT) sea++;
+      if (s.col[v * 4 + 2] > s.col[v * 4 + 1] && matOf(s, v) === S.WATER_MAT) sea++;
       else wood++;
     }
   }
@@ -955,9 +955,8 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
     }
     return out;
   };
-  const sun = S.light(0, 0, 1), tone = c => [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * sun)).join();
   // Red ones on a cycle path, else the red-brown of the Low Countries.
-  const clinker = tone('#9a6552'), path = tone(RED_PATH);
+  const clinker = inked('#9a6552'), path = inked(RED_PATH);
   const stretches = nij.route.surface;
   assert.ok(stretches.length > 3);
   let seen = 0;
@@ -1022,7 +1021,7 @@ test('a corner of the ground has the hue of its own material, also beside anothe
     let n = 0;
     for (const [, t] of triangles(s, 'near')) for (let k = 0; k < 3; k++) {
       const v = s.idx[t + k];
-      if (s.col[v * 4 + 3] !== at) continue;
+      if (matOf(s, v) !== at) continue;
       n++;
       near(s.col[v * 4] / s.col[v * 4 + 1], hue, 0.03, `${name}: red to green`);
     }

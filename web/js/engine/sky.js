@@ -122,7 +122,7 @@ export const GRADE = {
 export const LUMA = [0.3, 0.59, 0.11];
 // A colour [r, g, b] of 0..1 graded by [p, b, s]: [CONTRAST, b, s] of a
 // GRADE, or [1, h, 1] for its sky; within 0..1. The 3D world's shaders do
-// the same (view/world3d.js, GRADED and SKY_AT).
+// the same (view/shaders/scene.js, GRADED and SKY_AT).
 export function graded([p, b, s], rgb) {
   const y = Math.min(Math.max(LUMA[0] * rgb[0] + LUMA[1] * rgb[1] + LUMA[2] * rgb[2], 1e-4), 1 - 1e-4);
   const k = 1 / (1 + Math.exp(-b) * ((1 - y) / y) ** p) / y;
@@ -130,10 +130,11 @@ export function graded([p, b, s], rgb) {
 }
 
 // The light of a sky (skyOf's): colours as [r, g, b] of 0..1.
-// sun: towards the sun (x east, y north, z up); amb and norm: the light of a
-// face is (amb + (1 − amb)·1.25·max(0, n·sun))·norm, so that flat ground is
-// nearly as light at every hour (a low sun lights it less, and what faces
-// the sun more), and the tint is the colour of the light.
+// sun: towards the sun (x east, y north, z up); shine: how much of it is out,
+// 0..1. The light of a face (shade) is (amb + (1 − amb)·1.25·max(0,
+// n·sun))·norm, so that flat ground is nearly as light at every hour (a low
+// sun lights it less, and what faces the sun more), of the colour tint:
+// sunlight, the sun's part; skylight and groundlight, from above and below.
 // far: m, the most one sees; rain, wet: 0..1; clouds: how many and how
 // grey; snow: the snow line (m); grade: [CONTRAST, b, s, h] of its GRADE;
 // sat, dim: the weather's (tone).
@@ -159,16 +160,32 @@ export function lightOf(sky) {
   const low = g ? mix(hex(t.low), g[1], w.grey) : hex(t.low);
   const haze = g ? mix(hex(t.haze), g[2], w.grey) : hex(t.haze);
   const tint = mix(t.tint, [1, 1, 1], w.grey * 0.7);
+  const shine = w.grey < 0.5 ? 1 : 0, open = tint.map(v => v * amb * norm);
   return {
-    top, low, haze, air: mix(AIR, [1, 1, 1], w.grey), sun, amb, norm, tint, far: w.far, sat: w.sat, dim: w.dim,
+    top, low, haze, air: mix(AIR, [1, 1, 1], w.grey), sun, shine, sunlight: tint.map(v => v * (1 - amb) * 1.25 * norm), skylight: open, groundlight: open,
+    amb, norm, tint, far: w.far, sat: w.sat, dim: w.dim,
     rain: sky.weather === 'rain' ? 1 : 0, wet: sky.weather === 'rain' ? 1 : 0, fog: sky.weather === 'fog' ? 1 : 0,
     clouds: { n: { clear: 8, clouds: 22, fog: 4, rain: 24 }[sky.weather] ?? 8, grey: w.grey, warm: sky.time === 'evening' ? 1 : sky.time === 'morning' ? 0.5 : 0 },
     snow: snowLine(sky.season, sky.lat), grade: [CONTRAST, ...GRADE[skyName(sky)]],
   };
 }
 
-// The light on a face with normal (nx, ny, nz), as lightOf gives it.
-export const shade = L => (nx, ny, nz) => (L.amb + (1 - L.amb) * 1.25 * Math.max(0, nx * L.sun[0] + ny * L.sun[1] + nz * L.sun[2])) * L.norm;
+// Two skies' light (lightOf's a and b), k of the way from a to b: every
+// number between theirs, how far one sees as the haze thickens (1/far).
+export function mixLight(a, b, k) {
+  const between = (x, y) => (Array.isArray(x) ? x.map((v, i) => between(v, y[i])) : typeof x === 'object' ? Object.fromEntries(Object.keys(x).map(i => [i, between(x[i], y[i])]))
+    : x === y ? x : x + (y - x) * k);
+  const L = between(a, b), l = Math.hypot(...L.sun);
+  return { ...L, sun: L.sun.map(v => v / l), far: 1 / between(1 / a.far, 1 / b.far) };
+}
+
+// The light on what faces n (of length 1), as [r, g, b] to multiply its
+// colour by, as the 3D world's shaders have it (view/shaders/scene.js's
+// LIGHT): s of the sun reaches it, and it is open to the sky for ao.
+export const shade = (L, [x, y, z], s = 1, ao = 1) => {
+  const sun = Math.max(0, x * L.sun[0] + y * L.sun[1] + z * L.sun[2]) * s, up = z * 0.5 + 0.5;
+  return L.sunlight.map((v, i) => v * sun + (L.groundlight[i] + (L.skylight[i] - L.groundlight[i]) * up) * ao);
+};
 
 // A colour [r, g, b] (0..255) in that light, as the drawn road has it
 // (view/world.js): greyer and darker in the weather, and tinted. Its colours

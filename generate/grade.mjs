@@ -56,7 +56,7 @@ async function take({ id, season, time, weather, list, W, H, SMALL, SPEED, BUILT
   w3.c.style.cssText = c.style.cssText;
   Object.defineProperty(w3, 'scale', { get: () => 1 });
   w3.pace = { frame() {} };
-  w3.L.grade = [1, 0, 1, 0];
+  w3.light.L.grade = [1, 0, 1, 0];
   // Until done() holds, going to d; at most BUILT.
   const go = async (d, done) => {
     for (const until = Date.now() + BUILT; (w3.go(d), !done()); await new Promise(r => setTimeout(r, 30))) {
@@ -108,14 +108,12 @@ async function take({ id, season, time, weather, list, W, H, SMALL, SPEED, BUILT
     if (Math.hypot(w3.cam.x - at[0], w3.cam.y - at[1], w3.cam.z - at[2]) > 0.05) { out.push(null); continue; }
     const ours = shot();
     // Once more, as still as may be, with the sky and the haze magenta.
-    const { L, skyMap } = w3;
-    w3.L = { ...L, top: [1, 0, 1], low: [1, 0, 1], haze: [1, 0, 1] };
-    w3.skyMap = null;
+    const { L, pictures } = w3.light;
+    Object.assign(w3.light, { L: { ...L, top: [1, 0, 1], low: [1, 0, 1], haze: [1, 0, 1] }, pictures: new Map() });
     w3.drawn = '';
     w3.draw({ route, d: frames[2].d, dt: 1e-9, wider: 0, riders: [] });
     const mask = which(ours, shot(), L.haze[1]);
-    w3.L = L;
-    w3.skyMap = skyMap;
+    Object.assign(w3.light, { L, pictures });
     g.drawImage(await createImageBitmap(await (await fetch(`/photo/${name}`)).blob()), 0, 0, W, H);
     out.push([small(ours), small(g.getImageData(0, 0, W, H).data), mask]);
   }
