@@ -318,7 +318,7 @@ for them; besides them storks, herons and geese in the meadows, hens by a
 farm, and birds that circle over the hills and the water. Cars stand along a
 village's streets, on the drives of its houses and, with a camper, where the
 verge of a hill road is wide and flat. People come to watch where a crowd is
-(`crowds`): near the top and in the hairpins of the climbs everyone knows
+(`crowds`): near the top, on the steepest ramps and in the hairpins of the climbs everyone knows
 (`FAME`), where they also paint names and cheers on the road (`painted`), at
 the timed lines and most of all at the finish, with an arch and barriers;
 elsewhere hardly anyone. None stands on a road, in a house, a tree or, but

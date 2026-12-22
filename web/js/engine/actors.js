@@ -44,9 +44,10 @@ export const ANIMALS = {
 // The cars and the like, m: long, wide, high. v: m/s on a straight road of
 // its kind; share: how many of all that drive, and of all parked.
 export const VEHICLES = {
-  hatch: { long: 4.05, wide: 1.76, high: 1.48, v: 1, share: [0.4, 0.46] },
-  estate: { long: 4.65, wide: 1.82, high: 1.47, v: 1, share: [0.24, 0.24] },
-  suv: { long: 4.45, wide: 1.86, high: 1.66, v: 1, share: [0.18, 0.18] },
+  hatch: { long: 4.05, wide: 1.76, high: 1.48, v: 1, share: [0.34, 0.46] },
+  estate: { long: 4.65, wide: 1.82, high: 1.47, v: 1, share: [0.21, 0.24] },
+  suv: { long: 4.45, wide: 1.86, high: 1.66, v: 1, share: [0.17, 0.18] },
+  moto: { long: 2.15, wide: 0.78, high: 1.48, v: 1, share: [0.1, 0] },
   van: { long: 5.3, wide: 2, high: 2.35, v: 1, share: [0.12, 0.1] },
   camper: { long: 6.2, wide: 2.2, high: 2.9, v: 0.9, share: [0.02, 0.02] },
   bus: { long: 11.6, wide: 2.5, high: 3.1, v: 0.85, share: [0.04, 0] },
@@ -166,15 +167,16 @@ export function grazing(land) {
 // [{bird, x, y, z, n, over: m above the ground, wide: m from the middle,
 // turn: s to a round, way: 1 or -1, seed, d, side}]. The flocks beside the
 // road that fly up are herds.js's.
+const CIRCLES = 450; // m of road to one place where some circle, at most
 export function circling(land) {
   const { region: { raptor, hill }, seed, total, at, z, ours, again } = land, out = [];
   const place = (d, o) => { const p = land.place(d); return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o]; };
-  for (let c = 0; (c + 0.5) * 900 < total; c++) {
-    const r = dice(seed, 4, c), d = (c + 0.1 + 0.8 * r()) * 900, side = r() < 0.5 ? -1 : 1, u = r(), s = r();
+  for (let c = 0; (c + 0.5) * CIRCLES < total; c++) {
+    const r = dice(seed, 4, c), d = (c + 0.1 + 0.8 * r()) * CIRCLES, side = r() < 0.5 ? -1 : 1, u = r(), s = r();
     if (!ours(d) || again(d)) continue;
     const water = [30, 80, 140].flatMap(m => [-m, m]).find(m => at(...place(d, m)) === 'sea' || (at(...place(d, m)) === 'water' && at(...place(d, m * 1.4)) === 'water'));
     const o = water || side * (45 + 70 * r()), [x, y] = place(d, o);
-    if (water ? u > 0.85 : !hill || u > 0.55) continue;
+    if (water ? u > 0.85 : !hill || u > 0.27) continue;
     const wide = water ? 9 + 9 * r() : 16 + 16 * r();
     out.push({ bird: water ? 'gull' : raptor, x, y, z: z(x, y), n: water ? 3 + Math.floor(r() * 5) : 1 + Math.floor(r() * 2.4), over: water ? 9 + 9 * r() : 32 + 30 * r(),
       wide, turn: wide * 0.8, way: r() < 0.5 ? 1 : -1, seed: s, d, side: o });
@@ -206,7 +208,7 @@ export function parked(land) {
     for (let k = -Math.ceil(V.long / 2 / step) - 1; k <= Math.ceil(V.long / 2 / step) + 1; k++) if (!road[n + k] || !land.bare(n + k, side)) return false;
     const ax = Math.sin(p.dir), ay = Math.cos(p.dir), l = V.long / 2 - 0.4;
     if (Math.abs(z(x, y) - p.z) > by || !flat(x, y, p.dir, V.long, V.wide, by) || near(x, y).d < p.w / 2 + V.wide / 2) return false;
-    if (![-1, 0, 1].every(i => free(x + ax * l * i, y + ay * l * i, V.wide / 2 + 0.1))) return false;
+    if (![-1, 0, 1].every(i => free(x + ax * l * i, y + ay * l * i, V.wide / 2 - 0.05))) return false;
     car(kind, x, y, p.dir + (side === land.keep ? 0 : Math.PI) + (r() - 0.5) * 0.04, r, p.d, side);
     return true;
   };
@@ -216,9 +218,9 @@ export function parked(land) {
     const p = road[n];
     if (!land.town(n) || !STREETS.has(p.k) || !land.ours(p.d) || land.again(p.d)) continue;
     const full = dice(seed, 5, Math.floor(p.d / 90), side)(), r = dice(seed, 6, n, side);
-    if (r() > 0.1 + full * full * 0.75) continue;
+    if (r() > 0.4 + full * 0.55) continue;
     const kind = pick(PARKED, r()) || 'hatch';
-    beside(n, side, kind, 0.12 + 0.1 * r(), r, 0.45);
+    beside(n, side, kind, 0.15 + 0.15 * r(), r, 0.45);
   }
   // On the drives: beside a house, its nose to the street or away from it.
   for (const h of land.houses) {
@@ -352,7 +354,7 @@ export function ways(land, crowd = () => 0) {
       const up = part.map(([x, y]) => [x, y, z(x, y) + 0.05]), slow = farmed && v <= 11 && r() < 0.4;
       const kinds = slow ? { tractor: 1 } : v < 9 ? { ...DRIVEN, bus: 0 } : DRIVEN, two = w >= 5.4 && !slow, off = two ? w / 4 : 0;
       // Now and then a car each way; on a narrow road one at a time.
-      const time = (part.length * AHEAD) / (slow ? 7 : v), every = Math.max((slow ? 3 : v > 13 ? 34 : 75) * (0.8 + 0.6 * r()), two ? 0 : time * 1.6 + 20);
+      const time = (part.length * AHEAD) / (slow ? 7 : v), every = Math.max((slow ? 3 : v > 15 ? 13 : v > 13 ? 20 : 48) * (0.8 + 0.6 * r()), two ? 0 : time * 1.6 + 20);
       add(up, slow ? 7 : v, keep * off, { every, kinds, seed: Math.floor(r() * 1e9), own: false });
       if (two) add([...up].reverse(), v, keep * off, { every: every * 1.1, kinds, seed: Math.floor(r() * 1e9), own: false });
     }
@@ -382,7 +384,7 @@ export function ways(land, crowd = () => 0) {
     a = b + 1;
     if (part.length < 120) continue;
     const r = dice(seed, 11, Math.round(road[b].d)), w = Math.min(...road.slice(b - part.length, b + 1).map(p => p.w));
-    add(part, w > 6.6 ? 15 : 12.5, keep * (w / 2 - 1.2), { every: 95 + 60 * r(), kinds: { ...DRIVEN, bus: w > 6.2 ? 0.05 : 0 }, seed: Math.floor(r() * 1e9), own: true });
+    add(part, w > 6.6 ? 15 : 12.5, keep * (w / 2 - 1.2), { every: 42 + 30 * r(), kinds: { ...DRIVEN, bus: w > 6.2 ? 0.05 : 0 }, seed: Math.floor(r() * 1e9), own: true });
   }
   return out;
 }
@@ -431,20 +433,28 @@ export function aside(car, riders, keep = 1) {
 // ---------- people ----------
 
 // How full the roadside is at d, 0..1 a side: near the top of a climb
-// everyone knows, in its hairpins, at the lines across the road and most of
-// all at the finish; and hardly anyone on a quiet lane.
+// everyone knows, where it is at its steepest and in its hairpins, along its
+// cobbles, at the lines across the road and most of all at the finish; and
+// hardly anyone on a quiet lane.
 export function crowds(route, id, lines = [], hairpins = []) {
   const fame = FAME[id] ?? FEW, climbs = segments(route).filter(s => s.kind === 'kom'), most = Math.max(1, ...climbs.map(c => c.gain));
-  const loop = route.loop, total = route.total;
+  const loop = route.loop, total = route.total, high = d => { const u = Math.min(route.n - 1.001, Math.max(0, d / route.step)), i = Math.floor(u);
+    return route.ele[i] + (route.ele[i + 1] - route.ele[i]) * (u - i); };
+  // How steep it is over 100 m; and of each climb that at its steepest, and on the whole.
+  const steep = d => (high(d + 50) - high(d - 50)) / 100, mean = climbs.map(c => c.gain / (c.to - c.from));
+  const worst = climbs.map((c, i) => { let g = mean[i] + 0.03; for (let d = c.from + 50; d < c.to - 50; d += 20) g = Math.max(g, steep(d)); return g; });
+  const from = lines.filter(l => l.kind === 'cobbles' && !l.end).map(l => l.at),
+    cobbles = lines.filter(l => l.kind === 'cobbles' && l.end).map(l => [Math.max(...from.filter(a => a < l.at)), l.at]);
   const by = (d, x) => { const u = d - x; return loop ? u - total * Math.round(u / total) : u; }; // m past x
   return d => {
     let k = 0;
-    for (const c of climbs) {
+    for (const [i, c] of climbs.entries()) {
       if (d < c.from || d > c.to + 40) continue;
       const f = fame * Math.max(0.35, Math.min(1, (c.gain / most) * 1.2)), last = Math.min(3200, (c.to - c.from) * 0.4), u = 1 - (c.to - d) / last;
-      k = Math.max(k, f * (0.05 + (u > 0 ? 0.1 + 0.75 * u * u : 0)));
+      k = Math.max(k, f * (0.05 + (u > 0 ? 0.1 + 0.75 * u * u : 0)), f * 0.7 * smooth(0.4, 0.95, (steep(d) - mean[i]) / (worst[i] - mean[i])) * smooth(0.05, 0.11, steep(d)));
       for (const b of hairpins) if (Math.abs(b.d - d) < 30) k = Math.max(k, f * 0.55 * (1 - Math.abs(b.d - d) / 60));
     }
+    if (fame >= PAINTED && cobbles.some(([a, b]) => d > a && d < b)) k = Math.max(k, 0.42 * fame);
     for (const { at, kind, end } of lines) {
       const m = by(d, at), finish = kind === 'line' && end;
       if (finish) k = Math.max(k, (0.55 + 0.45 * fame) * smooth(-170, -30, m) * smooth(35, 15, m));
@@ -530,8 +540,8 @@ export function painted(route, land, lines, crowd) {
   const taken = lines.map(l => l.at);
   let own = 0;
   for (const c of segments(route)) {
-    if (c.kind !== 'kom' && land.id !== 'arenberg') continue;
-    const from = c.kind === 'kom' ? Math.max(c.from + (c.to - c.from) * 0.3, c.to - 5000) : c.from;
+    if (c.kind !== 'kom') continue;
+    const from = Math.max(c.from + Math.min(500, (c.to - c.from) * 0.3), c.to - 5000);
     for (let d = from, i = 0; d < c.to - 12; i++) {
       const r = dice(land.seed, 14, Math.round(c.from), i), k = crowd(d), n = Math.round(d / land.step), p = land.road[n], u = r(), worn = 0.15 + 0.6 * r(), a = r(), b = r();
       const mine = u < 0.34, text = mine || u > 0.72 ? names[Math.floor(a * names.length)] : cheers[Math.floor(a * cheers.length)];

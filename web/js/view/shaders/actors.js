@@ -74,6 +74,7 @@ out float vFog;
 flat out float vSeed;
 flat out float vOwn;  // 1: the paint is its coat
 flat out vec3 vPatch; // its second colour
+flat out float vLit;  // 1: the lamp of one that drives
 const vec4 FIXED[${fixed.length}] = vec4[](${fixed.map(c => `vec4(${c.map(f3)})`)});
 ${HAZE}
 ${CURVE}
@@ -171,6 +172,7 @@ void main() {
   vSeed = seed;
   vSunny = shaded(aAt.xy);
   vPatch = aB.rgb;
+  vLit = aLean.w > 0.5 && (paint == ${PAINTS.indexOf('lamp')} || paint == ${PAINTS.indexOf('tail')}) ? 1.0 : 0.0;
 }`;
 
 // Lit for each pixel. A coat (uCoat, actors3d.js's COATS): 1 patches of its
@@ -189,6 +191,7 @@ flat in float vSeed;
 flat in float vOwn;
 uniform int uCoat;
 flat in vec3 vPatch;
+flat in float vLit;
 uniform float uShines; // how much its own paint does
 out vec4 o;
 ${SUNLIT}
@@ -224,7 +227,9 @@ void main() {
     vec3 sky = r.z > 0.0 ? mix(uLow.rgb, uTop.rgb, smoothstep(0.05, 0.7, r.z)) : uLow.rgb * mix(0.55, 0.3, min(1.0, -4.0 * r.z));
     c = mix(c, sky, shines * (0.07 + 0.55 * edge)) + shines * uShine * s * pow(max(dot(r, uToSun), 0.0), 90.0) * 0.7;
   }
-  o = vec4(hazed(min(c, 1.0), vFog), 1.0);
+  // Under a grey sky and a low sun they drive with their lamps on.
+  c = mix(c, min(vCol.rgb * 1.5, 1.0), vLit * (1.0 - uShine * smoothstep(0.15, 0.4, uToSun.z)));
+  o = vec4(hazed(min(c, 1.0), vFog * (1.0 - 0.4 * vLit)), 1.0);
 }`;
 
 // The dim patch under each of them, where little of the sky's light comes: 6 corners, no buffer of their own.

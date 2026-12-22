@@ -52,6 +52,7 @@ const PAINT = ['#e4e4e1', '#e4e4e1', '#e4e4e1', '#2d2f32', '#2d2f32', '#2d2f32',
 const VANS = ['#e6e6e2', '#e6e6e2', '#e6e6e2', '#c9cccc', '#36496a', '#d0a63a'];
 const PAIRS = { bus: [['#e3e0d6', '#2f6a9a'], ['#e3e0d6', '#b83a2f'], ['#d9b23c', '#e3e0d6'], ['#e3e0d6', '#3f8550']],
   tractor: [['#3f7a3d', '#d9b13a'], ['#ad3a2d', '#d6d2c6'], ['#2f5f97', '#d6d2c6']],
+  moto: [['#a8322a', '#3a3c42'], ['#36496a', '#4b4640'], ['#4a4d52', '#3a3c42'], ['#3f6a4a', '#5a4a3a']],
   camper: [['#e9e7e0', '#7f8c99'], ['#e9e7e0', '#a8653f'], ['#e2ddd0', '#54708a']] };
 // People: their tops, trousers, hair, and skin by land from light to dark.
 const TOPS = ['#b8342c', '#e0b42f', '#2f5f9f', '#e6e4dd', '#4b4f59', '#3f8a5a', '#d9722f', '#7fa8cc', '#8a3f6a', '#c9c3b4', '#5a6a4a', '#f0e6c8', '#4a5a7a', '#c76a7a'];
@@ -79,7 +80,7 @@ function looks(kind, seed, land, flag, covered) {
     return [(u(11) < 0.3 ? HAS.hat : 0) + (long ? HAS.long : 0) + (covered ? 0 : (warm < 0.55 ? HAS.shins : 0) + (warm < 0.7 ? HAS.sleeves : 0)),
       [one(TOPS, u(13)), one(BOTTOMS, u(17)), skin, dark > 2 ? HAIR[5] : one(HAIR, u(19))]];
   }
-  if (PAIRS[kind]) { const [a, b] = one(PAIRS[kind], u(3)); return [0, [a, b, a, b]]; }
+  if (PAIRS[kind]) { const [a, b] = one(PAIRS[kind], u(3)); return [0, [a, b, kind === 'moto' ? one(['#d6d4cc', '#a8322a', '#3a3c42'], u(5)) : a, b]]; }
   if (kind === 'umbrella') return [0, [one(UMBRELLAS, u(23)), '#ffffff', '#ffffff', '#ffffff']];
   if (kind === 'barrier' || kind === 'arch') return [0, [...RACE, ...RACE]];
   const c = COATS[kind];

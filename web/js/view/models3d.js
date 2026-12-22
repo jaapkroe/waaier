@@ -584,6 +584,31 @@ function tractor(level) {
   return { shape: S, head: [0, 0, 0, 0], walks: 0 };
 }
 
+// A motorbike and who rides it, in leather (b) and a helmet (c).
+function moto(level) {
+  const S = new Shape(), n = [16, 10, 6][level], few = [7, 5, 3][level], tube = (rows, paint, more) => S.tube(rows, few, paint, undefined, more);
+  for (const [y, w] of [[0.74, 0.06], [-0.72, 0.09]]) for (const e of SIDES) S.wheel((e * w) / 2, y, 0.32, w, n);
+  // The frame and the engine, the tank and the seat, the fork and its lamp.
+  tube([[0, -0.5, 0.42, 0.1, 0.1], [0, -0.15, 0.42, 0.16, 0.16], [0, 0.3, 0.46, 0.14, 0.18], [0, 0.45, 0.55, 0.06, 0.08]], 'trim');
+  tube([[0, 0.5, 0.86, 0.06, 0.08], [0, 0.32, 0.88, 0.16, 0.13], [0, 0.02, 0.82, 0.15, 0.11], [0, -0.3, 0.78, 0.14, 0.07], [0, -0.72, 0.86, 0.12, 0.05],
+    [0, -0.95, 0.92, 0.05, 0.03]], 'a');
+  for (const e of SIDES) {
+    if (level < 2) S.tube([[e * 0.1, 0.74, 0.34, 0.025], [e * 0.1, 0.52, 0.98, 0.025]], 4, 'steel');
+    tube([[e * 0.13, 0.1, 0.36, 0.05], [e * 0.17, -0.35, 0.36, 0.055], [e * 0.18, -0.85, 0.46, 0.05]], 'steel');
+    // The rider's legs, and the arms to the bars.
+    tube([[e * 0.12, -0.28, 0.9, 0.09, 0.1], [e * 0.22, 0.16, 0.78, 0.07], [e * 0.2, -0.02, 0.4, 0.055], [e * 0.2, 0.1, 0.32, 0.045, 0.04]], 'b');
+    tube([[e * 0.17, -0.02, 1.32, 0.07], [e * 0.29, 0.2, 1.1, 0.055], [e * 0.33, 0.45, 1.06, 0.045]], 'b');
+    if (level < 2) S.box([e * 0.38 - 0.05, 0.42, 1.12], [e * 0.38 + 0.05, 0.45, 1.2], 'trim');
+  }
+  tube([[-0.38, 0.48, 1.04, 0.018], [0.38, 0.48, 1.04, 0.018]], 'trim', { wide: [0, 1, 0] });
+  S.egg([0, 0.62, 0.92], [0.12, 0.1, 0.12], few + 2, [6, 4, 3][level], 'lamp');
+  S.box([-0.08, -0.98, 0.84], [0.08, -0.94, 0.9], 'tail');
+  S.tube([[0, -0.3, 0.84, 0.15, 0.13], [0, -0.26, 1.02, 0.16, 0.13], [0, -0.12, 1.25, 0.2, 0.13], [0, -0.03, 1.36, 0.13, 0.09]], few + 2, 'b', undefined, { pow: 2.3 });
+  S.egg([0, 0.04, 1.36], [0.125, 0.15, 0.135], few + 3, [7, 5, 3][level], 'c');
+  if (level < 2) S.egg([0, 0.09, 1.37], [0.1, 0.112, 0.05], few + 3, 4, 'glass');
+  return { shape: S, head: [0, 0, 0, 0], walks: 0 };
+}
+
 // ---------- at the finish ----------
 
 // A barrier of 2.4 m, along the road: a frame of tube, bars, and a board of the race's colour.
@@ -626,7 +651,7 @@ const KINDS = {
   ...Object.fromEntries(Object.keys(FOUR).map(k => [k, l => four(k, l)])), brown: l => four('cow', l), kangaroo, monkey,
   ...Object.fromEntries(Object.keys(FOWL).map(k => [k, l => fowl(k, l)])), ...Object.fromEntries(Object.keys(FLYING).map(k => [`fly ${k}`, l => flying(k, l)])),
   person, umbrella, flag: l => flag(l, false), 'flag across': l => flag(l, true), ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
-    tractor, barrier, arch,
+    tractor, moto, barrier, arch,
 };
 export const SHAPES = Object.keys(KINDS);
 
