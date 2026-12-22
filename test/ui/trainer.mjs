@@ -363,7 +363,13 @@ try {
     await f.page.getByRole('button', { name: 'Start', exact: true }).click();
     // While it is first built: dark under its bar, not the drawn road (docs/world3d.md, "While it builds").
     await f.page.waitForFunction(() => document.querySelector('.ride.dark3d') && document.querySelector('.loading'), null, { timeout: 5000 });
-    assert.equal(await f.page.evaluate(() => getComputedStyle(document.querySelector('.ride > .scene')).backgroundColor), 'rgb(34, 34, 59)', 'dark');
+    const [bg, ink] = await f.page.evaluate(() => {
+      const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'color: var(--ink)' }));
+      const out = [getComputedStyle(document.querySelector('.ride > .scene')).backgroundColor, getComputedStyle(probe).color];
+      probe.remove();
+      return out;
+    });
+    assert.equal(bg, ink, 'dark: the ink');
     const settings = f.page.getByRole('button', { name: 'Instellingen', exact: true });
     await settings.click();
     assert.equal(await f.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
@@ -374,17 +380,32 @@ try {
     assert.equal(await f.page.evaluate(() => document.querySelector('.ride').classList.contains('photos')), false, 'no photos meanwhile');
     assert.equal(photos(), 0, 'none asked for while the 3D world was built or shown');
     assert.ok(fTextures.length > 0, 'its textures asked for');
-    // Another detail: the world before is drawn until the new one is ready, never the drawn road nor dark.
+    // Another detail: the world before is drawn until the new one is ready, never the drawn road nor dark,
+    // under one bar of how far the new one is, done only when it is ready.
     await settings.click();
     await f.page.getByRole('radio', { name: 'Hoog' }).click();
     await f.page.keyboard.press('Escape');
     for (let t0 = Date.now(), two = false; ; await sleep(50)) {
       const now = await f.page.evaluate(() => ({ all: document.querySelectorAll('canvas.world3d').length, shown: document.querySelectorAll('canvas.world3d:not([hidden])').length,
-        dark: document.querySelector('.ride').classList.contains('dark3d') }));
+        dark: document.querySelector('.ride').classList.contains('dark3d'), bars: document.querySelectorAll('.loading').length,
+        done: document.querySelectorAll('.loading.done').length }));
       assert.ok(now.shown === 1 && !now.dark, `one 3D world drawn all along: ${JSON.stringify(now)}`);
+      assert.ok(now.bars <= 1 && (now.all < 2 || now.done === 0), `one bar, not done while it builds: ${JSON.stringify(now)}`);
       two ||= now.all === 2;
       if (two && now.all === 1) break;
       assert.ok(Date.now() - t0 < 30000, 'the new one ready');
+    }
+    // Back to the detail before, and to this one again while that builds: this one is drawn on, and none built anew.
+    for (const name of ['Normaal', 'Hoog']) {
+      await settings.click();
+      await f.page.getByRole('radio', { name }).click();
+      await f.page.keyboard.press('Escape');
+      if (name === 'Normaal') await f.page.waitForFunction(() => document.querySelectorAll('canvas.world3d').length === 2, null, { timeout: 5000 });
+    }
+    await f.page.waitForFunction(() => document.querySelectorAll('canvas.world3d').length === 1, null, { timeout: 2000 });
+    for (let t0 = Date.now(); Date.now() - t0 < 1500; await sleep(50)) {
+      const now = await f.page.evaluate(() => ({ all: document.querySelectorAll('canvas.world3d').length, building: document.querySelectorAll('.loading:not(.done)').length }));
+      assert.ok(now.all === 1 && now.building === 0, `the one before taken again: ${JSON.stringify(now)}`);
     }
     await settings.click();
     await f.page.getByRole('radio', { name: '2D' }).click();
@@ -411,7 +432,7 @@ try {
     await sleep(Math.max(1500, t3d + 6000 - Date.now()));
     assert.equal(photos(), asked, 'none asked for in 3D again');
     assert.deepEqual(f.errors, []);
-    console.log('ok  the 3D world on the Alpe: on by default, dark while first built, drawn with its textures; at another detail the one before until the new is ready; the meter on in the settings says 3D; 2D there, street view with its photos, and back without them');
+    console.log('ok  the 3D world on the Alpe: on by default, dark while first built, drawn with its textures; at another detail the one before until the new is ready, and taken again on going back; the meter on in the settings says 3D; 2D there, street view with its photos, and back without them');
     // Before the ride, in the settings: the world, its detail and the meter.
     // On a phone with a rider along, the meter says all it measures.
     const g = await rider(b, 'Jaap', { ftp: 260 });
@@ -437,7 +458,8 @@ try {
     await g.page.getByRole('button', { name: 'Start', exact: true }).click();
     await g.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 25000 });
     assert.deepEqual(pictures, [], 'no textures asked for');
-    const lines = await g.page.$$eval('.meter span', s => s.filter(e => e.offsetHeight).map(e => e.textContent));
+    // In one go: $$eval finds the lines before it reads them, and a slow frame may replace them between.
+    const lines = await g.page.evaluate(() => [...document.querySelectorAll('.meter span')].filter(e => e.offsetHeight).map(e => e.textContent));
     assert.equal(lines.length, 3, lines.join(' | '));
     assert.match(lines[2], /k △ .* hoog · bouw/);
     // What each figure is: the time from frame to frame, the page's own share.

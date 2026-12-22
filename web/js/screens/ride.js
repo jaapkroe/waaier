@@ -184,6 +184,8 @@ export function rideScreen(app) {
       if (world3d.ready) { was?.close(); was = world3d; } else world3d.close();
       world3d = null;
     }
+    // Back to what the one before was built for: that one again.
+    if (!world3d && was?.detail === detail3d() && was.textures === textures3d()) { world3d = was; was = null; }
     if (id && !world3d) world3d = new World3D(world, id, s.route, sky, across);
     if (world3d?.failed) {
       note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
@@ -191,7 +193,8 @@ export function rideScreen(app) {
         : T('De 3D-wereld lukt hier niet; de getekende weg gaat door.', 'The 3D world does not work here; the drawn road goes on.'));
       console.warn('3D:', world3d.failed);
       broken = true;
-      if (picture() === '3d') setPicture('2d');
+      // Not for good where it failed beside the one before (two at once).
+      if (picture() === '3d' && !was) setPicture('2d');
     }
     if (world3d && (!id || world3d.failed)) { world3d.close(); world3d = null; }
     if (was && !world3d) { was.close(); was = null; }
@@ -1024,10 +1027,10 @@ export function rideScreen(app) {
     if (was && world3d?.ready) { was.close(); was = null; }
     was?.go(d);
     const shown = world3d?.ready ? world3d : was, three = !!shown?.ready;
-    // Built for the first time: dark under its bar, not the drawn road.
+    // Not built here yet (at first, or after a jump): dark under its bar, not the drawn road.
     const dark = !three && !!world3d && !world3d.waiting && !world3d.failed;
     if (dark !== el.classList.contains('dark3d')) { el.classList.toggle('dark3d', dark); world.clear(); }
-    if (loading && three) { loading.done(); loading = null; }
+    if (loading && world3d?.ready) { loading.done(); loading = null; }
     else if (loading) loading.update(world3d.progress, t0);
     street?.update(d);
     const bare = !!street?.live;
