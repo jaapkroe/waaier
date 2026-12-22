@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The page's --sky and --go (web/css/app.css), and the icon's green (web/icon.svg). -->
+    <!-- The page's colours sky and go (web/css/app.css), and the icon's green (web/icon.svg). -->
     <color name="sky">#efe5cf</color>
     <color name="go">#1d6b66</color>
     <color name="icon">#0b7a4b</color>

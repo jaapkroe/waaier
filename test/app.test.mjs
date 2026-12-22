@@ -1,7 +1,7 @@
 // The web app as the phone apps have it in them (app/bundle.mjs, docs/apps.md).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -71,4 +71,11 @@ test('the shells and the server agree on the apps\' address, and the shells have
   assert.ok(read('android/app/src/main/res/drawable/ic_front.xml').includes(`pathData="${/<path d="([^"]+)"/.exec(read('web/icon.svg'))[1]}"`), 'its strokes');
   const [r, g, b] = hex(css('sky').toUpperCase());
   assert.ok(read('ios/Waaier/Assets.xcassets/LaunchBackground.colorset/Contents.json').includes(`"blue" : "0x${b}", "green" : "0x${g}", "red" : "0x${r}"`), 'the start screen is --sky');
+});
+
+// Android's tools refuse a comment with -- in it, but only on GitHub.
+test('no comment in the Android app\'s XML has a --', () => {
+  const files = readdirSync(new URL('../android/app/src/main/', import.meta.url), { recursive: true }).filter(f => f.endsWith('.xml'));
+  assert.ok(files.length > 5);
+  for (const f of files) for (const [, c] of read('android/app/src/main/' + f).matchAll(/<!--([\s\S]*?)-->/g)) assert.ok(!c.includes('--'), f);
 });
