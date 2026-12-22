@@ -429,8 +429,9 @@ function withCompany(n, { grade = 0, watts, wkg = 0, secs = 300, seed = 7, calm 
     const power = Math.max(0, p + (noise() - 0.5) * 12);
     const effort = companyEffort(like);
     for (let k = 0; k < 10; k++) {
+      const others = company.seen(); // where they are now, not a step on
       company.step(0.1, { effort, grade, me: mine(me, power) });
-      me.step(0.1, { power, grade, others: company.seen() });
+      me.step(0.1, { power, grade, others });
     }
     like = likeYou(like, power / ftp, me.cf);
     each(t + 1, { me, company, like });
@@ -481,11 +482,11 @@ test('"like you" counts only my seconds in the wind: sitting in their wheel neit
     const effort = companyEffort(like), n = (noise() - 0.5) * 12;
     let sum = 0;
     for (let k = 0; k < 10; k++) {
-      const last = company.seen().reduce((a, o) => (o.d < a.d ? o : a));
+      const others = company.seen(), last = others.reduce((a, o) => (o.d < a.d ? o : a));
       const power = t < 300 ? Math.max(0, 142 + 30 * (last.d - BIKE_LEN - me.d - 0.45) + 300 * (last.v - me.v) + n) : 230 + n;
       sum += power;
       company.step(0.1, { effort, me: mine(me, power) });
-      me.step(0.1, { power, grade: 0, others: company.seen() });
+      me.step(0.1, { power, grade: 0, others });
     }
     like = likeYou(like, sum / 10 / ftp, me.cf);
     if (t < 300 && me.cf < LIKE_CF - 0.1 && company.seen().every(o => o.d > me.d)) sheltered++;

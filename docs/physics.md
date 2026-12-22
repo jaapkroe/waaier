@@ -201,7 +201,7 @@ stands still. Their legs turn at
 
 They ride as a rider does (ours). Each looks at the nearest rider ahead
 within 30 m, or past one that lets more than 2 m open to the next. When that
-one's effort in the wind (its watts and what its shelter saves it) is 6% or
+one's effort in the wind (its watts and what a wheel ahead saves it) is 6% or
 more below the bot's aim, more than two moods differ, the bot comes past on
 its aim, and keeps going while it stays below. Otherwise it rides to half a metre behind that one, on
 what it takes: up to 20% over its aim to close a gap to a wheel it can hold,

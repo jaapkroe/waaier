@@ -68,6 +68,7 @@ export class Ride {
     Object.assign(this, { ftp, kg, even, together, d, eta });
     this.v = 0;
     this.cf = 1;          // the share of the wind that is left
+    this.S = 0;           // the share that a wheel ahead takes
     this.power = 0;       // smoothed over a second or so
     this.passing = false; // overlapping one ahead, and faster
     this.band = 0;        // the band's force, in newton
@@ -81,8 +82,9 @@ export class Ride {
   watts(p) { return this.even ? (p / this.ftp) * EVEN.ftp : p * this.eta; }
   // ... and back: the watts that move the physics' rider as w.
   real(w) { return this.even ? (w / EVEN.ftp) * this.ftp : w / this.eta; }
-  // My watts in the wind: what I ride and what my shelter saves me.
-  get wind() { return this.watts(this.power) + (1 - this.cf) * 0.5 * RHO * cda(this.body) * this.v ** 3; }
+  // My watts in the wind: what I ride and what my shelter saves me; not what
+  // those behind me save me in front, as whoever comes past gets that too.
+  get wind() { return this.watts(this.power) + this.S * 0.5 * RHO * cda(this.body) * this.v ** 3; }
 
   // grade and crr: the slope and the rolling resistance where I am.
   step(dt, { power, grade, crr = CRR, others = [] }) {
@@ -90,7 +92,9 @@ export class Ride {
     this.power += (power - this.power) * Math.min(1, dt / 1.2);
     const kg = this.body;
     const seen = others.filter(o => o.v > 0.3);
-    this.cf = saving(this, seen).cf;
+    const { S, cf } = saving(this, seen);
+    this.S = S;
+    this.cf = cf;
     this.band = this.together ? this.#band(seen, power) : 0;
     const v = step(this.v, this.watts(this.power), grade, kg, this.cf, dt, crr, this.band);
     this.v = Math.min(v, Math.max(mostSpeed(this, seen), this.v - FULL.A * dt));
