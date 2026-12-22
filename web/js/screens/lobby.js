@@ -10,7 +10,7 @@ import { SCHEDULES, next } from '../engine/schedule.js';
 import { fromFile, needsFtp } from '../engine/workfile.js';
 import { WORKOUTS, length, load, remaining, watts } from '../engine/workout.js';
 import * as icu from '../intervals.js';
-import { changeMe, leaveRoom } from '../main.js';
+import { leaveRoom } from '../main.js';
 import { net } from '../net.js';
 import { fetchRoad, roadOf } from '../roads.js';
 import { myFtp, profile } from '../session.js';
@@ -71,12 +71,6 @@ function planBoard(app, ctx) {
     plan.route === 'gpx' && road?.lat && app.config.worlds && ownWorld(road, can, ctx.redraw),
     // The season, the time of day and the weather of the ride, with it; and my own picture.
     skyRow(app, { plan, lat: road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw, world: !!worldOf(plan.route, road), street: !!ours }),
-    // How steep a climb feels is each rider's own, chosen with the road;
-    // a workout on ERG feels none.
-    road && !road.flat && !(train && me.erg) && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Helling', 'Slope')),
-      h('small', {}, T('100% is de echte helling, 50% half zo steil: 8% voelt dan als 4%. Je snelheid volgt altijd de echte weg.',
-        '100% is the real slope, 50% half as steep: 8% then feels like 4%. Your speed always follows the real road.'))),
-      stepper(T('Helling', 'Slope'), fmt.pct(me.steep), x => { changeMe({ steep: steeper(me.steep, x) }); ctx.redraw?.(); }, { small: true })),
     // A race: to a line, after laps or kilometres. It rides on real watts
     // and kilos, unless the FTP % level is chosen again.
     can && !train && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Finish', 'Finish')),
@@ -156,9 +150,6 @@ function waySheet(ctx, train, line) {
     ];
   });
 }
-
-// The slope by 10%, from 0 to 100%.
-const steeper = (x, by) => { const t = Math.round(x * 100); return Math.min(100, Math.max(0, by > 0 ? Math.floor(t / 10) * 10 + 10 : Math.ceil(t / 10) * 10 - 10)) / 100; };
 
 // An end of a ride in a few words.
 const kmOf = m => fmt.km(m, m % 1000 ? 1 : 0);

@@ -109,8 +109,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   a tap changes it, and the map in the corner, if you turn it on, with it. A
   loop goes round, any other road is ridden back, until you stop or reach the
   finish. Lines across the road show the start, the finish, and where a
-  climb, a sprint or a stretch of cobbles begins and ends. With the route you
-  choose how steep it feels: 100% is the real slope, 50% half of it; your
+  climb, a sprint or a stretch of cobbles begins and ends. In the settings
+  you choose how steep it feels: 100% is the real slope, 50% half of it; your
   speed follows the real road. The 3D world is built at the start, with a bar
   of how far it is; meanwhile you ride the drawn road. In it each rider
   wears an outfit of their own, and rides relaxed, racing low in the drops

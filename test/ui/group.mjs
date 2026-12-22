@@ -63,14 +63,19 @@ try {
   assert.notEqual(codes.Jaap.Sanne, codes.Jaap.Bram);
   console.log('ok  the safety code of each two in the call is the same on both screens');
 
-  // How steep a climb feels is each one's own, chosen with the road: also
-  // by who does not pick the road.
+  // How steep a climb feels is each rider's own, so it is in the settings
+  // and not with the road, which is the group's; also of who does not pick
+  // the road.
   const steep = r => r.page.evaluate(async () => (await import('/js/store.js')).me.steep);
+  assert.equal(await a.page.getByRole('button', { name: 'Helling: minder' }).count(), 0, 'not with the road');
+  await c.page.locator('.me-btn').click();
+  await c.page.getByRole('radio', { name: 'Rijden', exact: true }).click();
   await c.page.getByRole('button', { name: 'Helling: minder' }).click();
   await until('Bram’s slope', async () => (await steep(c)) === 0.9);
-  assert.equal(await c.page.getByRole('group', { name: 'Helling' }).locator('output').innerText(), '90%');
+  assert.equal(await c.page.getByRole('button', { name: 'Helling 90%' }).count(), 1);
+  await c.page.keyboard.press('Escape');
   assert.equal(await steep(a), 1, 'only his');
-  console.log('ok  the slope chosen in the lobby with the road, by each rider for themselves');
+  console.log('ok  the slope chosen in the settings, by each rider for themselves, and not with the road');
 
   // A power meter, no smart trainer: the lobby says so, not that a trainer is ready.
   const meter = on => c.page.evaluate(async x => {
@@ -97,7 +102,6 @@ try {
   await a.page.locator('dialog').getByRole('button', { name: 'Sanne' }).click();
   await until('Sanne coaches', () => peek(s.page, '(app, net) => net.room.coach === net.you'));
   await c.page.getByText('Vijf keer drie minuten heel hard, met evenveel rust', { exact: false }).waitFor();
-  assert.equal(await c.page.getByRole('button', { name: 'Helling: meer' }).count(), 0, 'a workout on ERG feels no slope');
   await shot(c, 'lobby-tablet');
   await s.page.getByRole('button', { name: /Start de rit/ }).click();
   for (const r of all) await until('the ride', () => peek(r.page, '(app) => app.session?.elapsed > 1'));

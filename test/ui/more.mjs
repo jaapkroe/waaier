@@ -675,7 +675,7 @@ try {
   console.log('ok  workout files: .zwo with ramps, free, all out, words and its description; .erg in watts; out as .zwo and FIT; ridden free with the trainer let go, from the first second on');
 
   // A plan: the next workout ready in the list; ridden for the most part,
-  // on to the one after. The slope chosen with the road, with what it means.
+  // on to the one after.
   const pl = await rider(b, 'Schema', { ftp: 250 }, { set: { world3d: false } });
   all.push(pl);
   const pp = (name, o = {}) => pl.page.getByRole('button', { name, exact: true, ...o }).first().click();
@@ -692,13 +692,6 @@ try {
   await planned.locator('button.pick').click();
   await pl.page.locator('dialog[aria-label="Trainingen"]').waitFor({ state: 'detached' });
   await pl.page.getByText('Veertig minuten rustig doortrappen', { exact: false }).waitFor();
-  assert.equal(await pl.page.getByRole('button', { name: 'Helling: meer' }).count(), 0, 'a workout on ERG feels no slope');
-  await pl.page.getByRole('radio', { name: 'Route rijden' }).click();
-  await pl.page.getByText('100% is de echte helling, 50% half zo steil: 8% voelt dan als 4%.', { exact: false }).waitFor();
-  await pp('Helling: minder');
-  assert.equal(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).steep), 0.9);
-  assert.equal(await pl.page.getByRole('group', { name: 'Helling' }).locator('output').innerText(), '90%');
-  await pl.page.getByRole('radio', { name: 'Training' }).click();
   // Ridden, and deleted at the stop after a second question that says what
   // goes: nothing kept, the times it put in the record book out again (one
   // beaten, one new), the plan not on; home. Then ridden again, and kept.
@@ -763,7 +756,7 @@ try {
   await pp(/Stop en bewaar/);
   await pl.page.getByText('Gedaan voor je schema. Volgende keer: Rustig samen.').waitFor();
   assert.deepEqual(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.schedule'))), { id: 'base', n: 1 });
-  console.log('ok  a plan: the next workout ready, from home too, skipped, deleted or ridden, then the one after; its FTP test counts once it gives one; the slope with the road');
+  console.log('ok  a plan: the next workout ready, from home too, skipped, deleted or ridden, then the one after; its FTP test counts once it gives one');
   console.log('ok  a ride deleted at the stop, after a second question: nothing kept, its records out of the book again, the plan not on');
 
   // Of many others, the gaps to who rides just ahead and behind; to all
