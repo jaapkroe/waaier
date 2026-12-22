@@ -7,6 +7,7 @@ import { against } from '../engine/history.js';
 import { COLOUR, marks } from '../engine/lines.js';
 import { spot } from '../engine/route.js';
 import { ranking, standings } from '../engine/race.js';
+import { rainOf } from '../engine/sky.js';
 import { ambience, birds, heard, loudest } from '../engine/sounds.js';
 import { at, length, loose, zone } from '../engine/workout.js';
 import { cue, duck, ride, say, surround } from '../sound.js';
@@ -27,7 +28,7 @@ const spoken = s => {
 
 const SHORT = 30;  // s: before or after a shorter step its flag is up for less long
 const LEAD = 3;    // s before a step its flag comes
-const WEIGHT = { line: 1, step: 2, end: 3 }; // a flag that is up gives way only to one as weighty
+const WEIGHT = { sky: 0, line: 1, step: 2, end: 3 }; // a flag that is up gives way only to one as weighty
 
 // The flag itself: a sign with a mark in the colour of the line or the zone,
 // at its foot the line as it is painted: a band where something begins,
@@ -71,14 +72,13 @@ function sign() {
   };
 }
 
-// s: the session; land: the route's country; sky: skyOf(); scene: where the
+// s: the session; land: the route's country; sky(): the one over the ride now (engine/sky.js); scene: where the
 // confetti falls; aimOf(step): its target in my watts, watts(w): so many watts
 // as the screen writes them; near(d): what stands by the road (heard).
 export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) {
   const flag = sign();
   s.marks = marks(s.route, land);
   ride(true);
-  const calls = birds(sky, 0);
   const segs = s.segs.length ? s.segs : s.marks.filter(m => m.kind !== 'cobbles');
   const book = id => (store.get('records') || {})[`${s.road}:${id}`]?.secs;
 
@@ -214,6 +214,18 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     if (next && !a.done && s.clock.run && told !== a.i + 1 && a.left <= lead) announce(a.i + 1, (a.left + (lead > 1 ? 2 : 1)) * 1000);
   }
 
+  // ---------- the weather, where it changes ----------
+
+  // A word as a shower comes, and one as it clears; once each, where no other flag is up.
+  let turn = '';
+  function turns() {
+    const { weather, to, k } = sky(), now = !(k > 0) ? '' : to === 'rain' ? 'rain' : weather === 'rain' ? 'sun' : '';
+    if (now && now !== turn && flag.on) return;
+    if (now && now !== turn) flag.show({ ic: now, w: WEIGHT.sky, ms: 4000, colour: now === 'rain' ? 'var(--z2)' : 'var(--sun)', ink: 'var(--ink)',
+      title: now === 'rain' ? T('Er komt een bui aan', 'A shower is coming') : T('Het klaart op', 'It is clearing up') });
+    turn = now;
+  }
+
   // ---------- each look ----------
 
   // Whether something is to be said or counted now, to be asked each frame:
@@ -230,12 +242,13 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
   function tick(a, pedalling) {
     lines(s.news.splice(0));
     if (a && s.wait === 0) steps(a);
+    if (s.wait === 0) turns();
     flag.keep();
     const r = s.ride, d = r.d || 0;
     duck(call.in, call.level);
     surround(s.watching || s.wait > 0 || r.d == null ? null : {
-      ...ambience({ v: r.speed, cf: r.cf, surface: s.surface, coasting: !pedalling, rain: sky.weather === 'rain' ? 1 : 0 }),
-      birds: spot(s.route, d).ele > 1200 ? birds(sky, spot(s.route, d).ele) : calls, near: heard(near(d), s.route, d, s.finish) });
+      ...ambience({ v: r.speed, cf: r.cf, surface: s.surface, coasting: !pedalling, rain: rainOf(sky()) }),
+      birds: birds(sky(), spot(s.route, d).ele > 1200 ? spot(s.route, d).ele : 0), near: heard(near(d), s.route, d, s.finish) });
   }
   return { el: flag.el, tick, due, get on() { return flag.on; }, close: () => ride(false) };
 }

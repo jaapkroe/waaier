@@ -158,7 +158,7 @@ test('birds: in spring most, none in the rain, in winter or up by the snow', () 
   const { rate, calls } = birds(sky, 300);
   assert.ok(rate > birds({ ...sky, season: 'summer' }, 300).rate);
   assert.ok(calls.includes('cuckoo') && calls.every(c => CALLS[c]));
-  for (const x of [{ weather: 'rain' }, { season: 'winter' }]) assert.equal(birds({ ...sky, ...x }, 300).rate, 0);
+  for (const x of [{ weather: 'rain' }, { rain: 0.5 }, { season: 'winter' }]) assert.equal(birds({ ...sky, ...x }, 300).rate, 0);
   assert.equal(birds(sky, 2600).rate, 0);
 });
 

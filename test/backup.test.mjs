@@ -178,5 +178,7 @@ test('the picture comes along as 2D or 3D, also from a backup of before, never s
   assert.equal(read({ world3d: 'no' }).world3d, undefined);
   assert.deepEqual(read({ plan: { mode: 'ride', route: 'alpe', sky: { season: 'winter', weather: 'fog' } } }).plan.sky, { season: 'winter', weather: 'fog' });
   assert.equal(read({ plan: { mode: 'ride', route: 'alpe', sky: { season: 'monsoon' } } }).plan, undefined);
+  assert.equal(read({ plan: { mode: 'ride', route: 'alpe', sky: { weather: 'clouds' }, changing: 48213 } }).plan.changing, 48213, 'weather that changes');
+  assert.equal(read({ plan: { mode: 'ride', route: 'alpe', changing: 'yes' } }).plan, undefined);
   assert.equal(read({ solo: { plan: { mode: 'ride', route: 'alpe', sky: 'rain' }, road: null } }).solo, undefined);
 });

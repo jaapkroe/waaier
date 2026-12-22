@@ -1,15 +1,14 @@
 // The light and the weather over the 3D world (world3d.js), as its shaders
 // have them (shaders/scene.js's SCENE): one block of numbers, written once a
 // frame, so that all of them may change while one rides. docs/world3d.md,
-// "The light". Of two skies a part of each: lightOf's numbers mixed
-// (engine/sky.js's mixLight), under the painted sky.
-import { graded, lightOf, mixLight, skyPicture } from '../engine/sky.js';
+// "The light".
+import { graded, lightOf, skyPicture } from '../engine/sky.js';
 
 // The binding every program has its block Scene on.
 const AT = 0;
 
 export class Light {
-  // sky: skyOf's. fog: m, how far one sees at most, whatever the weather. come: called when a sky's picture has.
+  // sky: skyOf's or skyNow's. fog: m, how far one sees at most, whatever the weather. come: called when a sky's picture has.
   constructor(gl, sky, come) {
     this.gl = gl;
     this.come = come;
@@ -22,14 +21,13 @@ export class Light {
     this.set(sky);
   }
 
-  // The sky is k of the way from sky a to sky b (skyOf's). Their season is the build's, not this.
-  // True: another light than there was.
-  set(a, b = a, k = 0) {
-    const key = [a.time, a.weather, a.lat, b.time, b.weather, b.lat, k].join();
+  // From now on it is this sky. Its season is the build's, not this. True: another light than there was.
+  set(sky) {
+    const { time, weather, lat, to, k = 0, rain, wet } = sky, key = [time, weather, lat, ...(k ? [to, k] : []), rain, wet].join();
     if (key === this.key) return false;
     this.key = key;
-    this.L = k ? mixLight(lightOf(a), lightOf(b), k) : lightOf(a);
-    this.url = k ? '' : skyPicture(a); // a sky on its way to another has none
+    this.L = lightOf(sky);
+    this.url = skyPicture(sky);
     return true;
   }
 

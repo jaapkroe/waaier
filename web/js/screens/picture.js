@@ -2,8 +2,9 @@
 // own, kept on this device: 2D (the drawn road), 3D (the world of the
 // route), or street view (photos of the road, the 3D world where there are
 // none). The sky (season, time of day, weather) goes with the route: the
-// host's, for the whole group (the plan's `sky`).
-import { SEASONS, TIMES, WEATHERS, keep, skyOf } from '../engine/sky.js';
+// host's, for the whole group (the plan's `sky`, and `changing` where the
+// weather changes on the way).
+import { SEASONS, TIMES, WEATHERS, course, keep, skyOf } from '../engine/sky.js';
 import { me, saveMe, store } from '../store.js';
 import { T, btn, choice, h, note, sheet, toggle } from '../ui.js';
 import { sharp } from '../view/meter.js';
@@ -37,12 +38,13 @@ export const validToken = t => /^MLY\|\d{5,20}\|[0-9a-f]{20,64}$/i.test(t);
 
 const SEASON = () => ({ spring: T('Lente', 'Spring'), summer: T('Zomer', 'Summer'), autumn: T('Herfst', 'Autumn'), winter: T('Winter', 'Winter') });
 const TIME = () => ({ morning: T('Ochtend', 'Morning'), day: T('Overdag', 'Day'), evening: T('Avond', 'Evening') });
-const WEATHER = () => ({ clear: T('Helder', 'Clear'), clouds: T('Bewolkt', 'Cloudy'), fog: T('Mist', 'Fog'), rain: T('Regen', 'Rain') });
+const WEATHER = () => ({ clear: T('Helder', 'Clear'), clouds: T('Bewolkt', 'Cloudy'), fog: T('Mist', 'Fog'), rain: T('Regen', 'Rain'),
+  changing: T('Wisselend', 'Changing') });
 
 // "Winter, overdag, helder".
-export function skyText(sky, lat) {
-  const s = skyOf(sky, lat);
-  return [SEASON()[s.season], TIME()[s.time].toLowerCase(), WEATHER()[s.weather].toLowerCase()].join(', ');
+export function skyText(plan, lat) {
+  const s = skyOf(plan.sky, lat);
+  return [SEASON()[s.season], TIME()[s.time].toLowerCase(), WEATHER()[plan.changing ? 'changing' : s.weather].toLowerCase()].join(', ');
 }
 
 // The sky in small: its colours from the top to the horizon, and the land.
@@ -56,23 +58,27 @@ export function swatch(sky, lat) {
 // has them. Each rider's own picture is in the settings.
 export function skyRow({ plan, lat, can, solo, set, redraw }) {
   return h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? () => skySheet({ plan, lat, solo, set, redraw }) : null },
-    h('span', { class: 'grow' }, h('b', {}, skyText(plan.sky, lat)),
+    h('span', { class: 'grow' }, h('b', {}, skyText(plan, lat)),
       h('small', {}, can ? T('Seizoen, tijd en weer', 'Season, time and weather') : T('Seizoen, tijd en weer, van de host', 'Season, time and weather, the host’s'))),
     swatch(plan.sky, lat), can && h('em', {}, T('Kies', 'Pick')));
 }
 
 // The season, the time of day and the weather.
 function skySheet({ plan, lat, solo, set, redraw }) {
-  let sky = plan.sky;
   sheet(T('Seizoen, tijd en weer', 'Season, time and weather'), draw => {
-    const s = skyOf(sky, lat);
-    const pick = (k, v) => { sky = keep({ ...s, [k]: v }); set({ ...plan, sky }); draw(); redraw?.(); };
+    const s = skyOf(plan.sky, lat);
+    const put = (sky, more) => { plan = { ...plan, sky: keep({ ...s, ...sky }), ...more }; set(plan); draw(); redraw?.(); };
     const row = (label, k, all, names) => h('div', { class: 'field tall' }, h('b', {}, label),
-      choice(label, all.map(v => [v, names[v]]), s[k], v => pick(k, v)));
+      choice(label, all.map(v => [v, names[v]]), s[k], v => put({ [k]: v })));
     return [
       row(T('Seizoen', 'Season'), 'season', SEASONS, SEASON()),
       row(T('Tijd van de dag', 'Time of day'), 'time', TIMES, TIME()),
-      row(T('Weer', 'Weather'), 'weather', WEATHERS, WEATHER()),
+      h('div', { class: 'field tall' }, h('b', {}, T('Weer', 'Weather')),
+        choice(T('Weer', 'Weather'), [...WEATHERS, 'changing'].map(v => [v, WEATHER()[v]]), plan.changing ? 'changing' : s.weather,
+          // Cloudy is the nearest to it, for an app that knows no changing weather (sky.js).
+          v => (v === 'changing' ? put({ weather: 'clouds' }, { changing: course() }) : put({ weather: v }, { changing: undefined }))),
+        plan.changing && h('p', { class: 'hint' }, T('Van helder naar bewolkt, een bui en weer droog: elke rit anders, voor iedereen in de groep gelijk.',
+          'From clear to cloudy, a shower and dry again: different each ride, the same for everyone in the group.'))),
       h('p', { class: 'hint' }, T('Zomer, overdag en helder, tot je iets anders kiest: dat blijft dan, rit na rit. ',
         'Summer, by day and clear, until you pick something else: that then stays, ride after ride. ')
         + (solo ? '' : T('Iedereen in de groep rijdt erin. ', 'Everyone in the group rides in it. '))

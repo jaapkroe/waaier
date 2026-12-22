@@ -62,8 +62,11 @@ network's, and it is shown over a second, so nobody jumps or rolls backwards
 season (`spring` `summer` `autumn` `winter`), the time of day (`morning`
 `day` `evening`) and the weather (`clear` `clouds` `fog` `rain`) that the
 host chose with the route. Each is left out when it is as at first:
-summer, by day, clear. The server passes it on with the rest of the plan;
-every phone draws the ride in it.
+summer, by day, clear. Where the weather changes on the way the plan also has
+`changing`, a number from which every phone works out the same course of it by
+the ride's clock (`skyNow` in `web/js/engine/sky.js`), beside a `sky` with
+`clouds`, which an app that does not know it rides in. The server passes them
+on with the rest of the plan; every phone draws the ride in it.
 
 **A race.** The plan can have a finish (`finish`: `{laps}` or `{km}`), and
 each phone times its own rider, as it moves it: at the line, and over the

@@ -380,15 +380,24 @@ clear.
   change while one rides (below).
 - **The sky's picture** of the time of day and the weather
   ([below](#the-sky)).
-- **Rain** as streaks over the picture.
+- **Rain** as streaks over the picture, the more the harder it rains.
+- **Weather that changes** (*Changing*, the plan's `changing`; `skyNow`) goes
+  through a course of its own from that number, by the ride's clock, the same
+  for every rider: clear, broken cloud, overcast, a shower and a wet road that
+  dries, clear again, each some 5 to 10 minutes (`STAGE`), going over into the
+  next in the last three. The first shower comes within some twenty minutes, so a
+  ride of half an hour has one. It is always under the painted sky. Whoever
+  comes in later, or whose coach skips a step, has the weather of that moment;
+  it goes there quickly, not at once (`weather` in `screens/ride.js`). The
+  drawn road and the sound of the ride follow it.
 
 ### The light
 
-`lightOf` in `sky.js` gives the light of a sky, `mixLight` one between two.
+`lightOf` in `sky.js` gives the light of a sky, also of one on its way to another.
 `view/light.js` writes it once a frame into one block of uniforms that
 every program has (`SCENE` in `view/shaders/scene.js`, where each is
-explained), so `setSky(a, b, k)` of `world3d.js` goes from one sky to
-another, their pictures too, with nothing built again.
+explained), so `setSky` of `world3d.js` gives it another light with nothing
+built again.
 
 - **The sun** stands by day as high as at noon where the route lies in the
   season, no higher than on a Dutch summer's afternoon, low in the morning and the evening.

@@ -60,7 +60,7 @@ asked their device for less motion.
 
 The wind grows with your speed and is calmer in a wheel, as it is on the
 road. The tyres hiss on asphalt, rattle over setts and crackle on gravel; the
-freewheel ticks when you stop pedalling; rain falls where the sky has rain
+freewheel ticks when you stop pedalling; rain falls as hard as the sky has it
 (`ambience`). Birds call by the season, the time of day and the height, and
 not in the rain (`birds`).
 

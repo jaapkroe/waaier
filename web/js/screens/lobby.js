@@ -7,6 +7,7 @@ import { finishLine, finishes, roadKey } from '../engine/race.js';
 import { grouped, landOf, partOf } from '../engine/lands.js';
 import { build, pack, parseGpx, unpack, withMapHeights } from '../engine/route.js';
 import { SCHEDULES, next } from '../engine/schedule.js';
+import { anew } from '../engine/sky.js';
 import { fromFile, needsFtp } from '../engine/workfile.js';
 import { WORKOUTS, length, load, remaining, watts } from '../engine/workout.js';
 import * as icu from '../intervals.js';
@@ -274,7 +275,7 @@ export function soloSheet(app, workout) {
       planBoard(app, { plan, road: route, wait: w.wait, can: true, solo: true, redraw: draw, set: p => { plan = p; save(); },
         setRoad: (id, r) => { plan = { ...plan, route: id }; road = id === 'gpx' ? r : null; save(); } }),
       w.wait ? h('p', { class: 'wait' }, waitText(w.wait))
-      : sensors.ready ? btn(T('Start', 'Start'), () => { close(); app.start(true, plan, route); }, { cls: 'go wide big' })
+      : sensors.ready ? btn(T('Start', 'Start'), () => { close(); app.start(true, anew(plan), route); }, { cls: 'go wide big' })
         : [btn(T('Trainer verbinden', 'Connect your trainer'), app.sensors, { cls: 'go wide big' }),
           h('p', { class: 'hint' }, T('Nog geen fiets bij de hand? Zet daar de proeftrainer aan.',
           'No bike at hand? Switch on the demo trainer there.'))],
@@ -577,7 +578,7 @@ export function lobby(app) {
     const keeps = boss && !r.stands?.includes(net.you);
     if (boss && !r.plan.mode && !asked) {
       asked = true;
-      const start = p => { const now = kept(); net.send({ t: 'plan', plan: { ...now, route: p ? now.route : 'open' } }); if (p) net.give(p); };
+      const start = p => { const now = anew(kept()); net.send({ t: 'plan', plan: { ...now, route: p ? now.route : 'open' } }); if (p) net.give(p); };
       const was = kept().route;
       if (was === 'open' || was === 'gpx') start(null);
       else choose(was, start);

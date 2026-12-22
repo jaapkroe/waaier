@@ -10,7 +10,7 @@ import { FELT, gaps, leads, standings, wheels } from '../engine/race.js';
 import { stats } from '../engine/recorder.js';
 import { place, spot } from '../engine/route.js';
 import { BACK, wideBack } from '../engine/scenery.js';
-import { skyOf } from '../engine/sky.js';
+import { skyNow, skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zoneOf }
   from '../engine/workout.js';
 import { changeMe } from '../main.js';
@@ -160,15 +160,24 @@ export function rideScreen(app) {
   // Who watches has no rider: the road follows the group.
   let look = null;
 
-  // The season, the time of day and the weather the host chose, or as now
-  // where the route lies: in the drawn world and the 3D one.
-  const sky = skyOf(s.plan?.sky, s.route?.lat?.[0] ?? 52);
+  // The season, the time of day and the weather the host chose, or as at
+  // first: in the drawn world and the 3D one. Where the weather changes on
+  // the way, it is that of the ride's clock (at: s), a second at a time;
+  // when that jumps (a step skipped), the weather hurries after it.
+  const chosen = skyOf(s.plan?.sky, s.route?.lat?.[0] ?? 52), turns = s.plan?.changing && s.plan.changing + s.rideNo;
+  let at = s.elapsed;
+  let sky = turns ? skyNow(chosen, turns, Math.floor(at)) : chosen;
+  const weather = dt => {
+    const was = Math.floor(at);
+    at += Math.max(-60 * dt, Math.min(60 * dt, s.elapsed - at));
+    if (Math.floor(at) !== was) sky = skyNow(chosen, turns, Math.floor(at));
+  };
   const world = new World(worldEl);
   world.setSky(sky);
   // The start, the finish, the climbs, the sprint and the cobbles, as lines across the road.
   const across = lines(s.route, s.finish, land);
   // The flags at them and at a workout's steps, and the sounds of the ride.
-  const mo = moments(s, { land, sky, scene, aimOf: x => aimOf(x), watts: w => inUnit(w) + unit(), near: d => (world3d?.ready ? world3d.near : world.beside(d)) });
+  const mo = moments(s, { land, sky: () => sky, scene, aimOf: x => aimOf(x), watts: w => inUnit(w) + unit(), near: d => (world3d?.ready ? world3d.near : world.beside(d)) });
   el.append(mo.el);
 
   // The 3D world where the route has one, in 3D and under street view; while
@@ -1018,6 +1027,9 @@ export function rideScreen(app) {
     // back as far as who rides behind me, gliding there and back.
     const moved = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since }));
     const view = three && !bare ? shown : world;
+    if (turns) weather(dt);
+    view.setSky(sky);
+    worldEl.sky = sky; // for the checks
     s.across = view.across && (d => view.across(d)); // the room the road in this picture has
     // The map in the corner: near me where I ride in its middle, or who watches where the group is.
     if (corner) {

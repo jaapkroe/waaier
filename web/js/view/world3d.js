@@ -153,11 +153,11 @@ export class World3D {
   // The light over it now (engine/sky.js's lightOf).
   get L() { return this.light.L; }
 
-  // From now on the sky is k of the way from sky a to sky b (skyOf's): the
-  // light, the weather and how far one sees, with nothing built again. The
-  // season stays the one it was made in.
-  setSky(a, b = a, k = 0) {
-    if (!this.light?.set(a, b, k)) return;
+  // From now on it is this sky (skyOf's or skyNow's): the light, the weather
+  // and how far one sees, with nothing built again. The season stays the one
+  // it was made in.
+  setSky(sky) {
+    if (!this.light?.set(sky)) return;
     this.drawn = null;
     if (this.mesh) this.light.ask();
   }

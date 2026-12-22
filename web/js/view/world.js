@@ -60,7 +60,7 @@ export function palette(sky) {
     return c;
   };
   const light = n => shade(L, n).reduce((sum, v) => sum + v, 0);
-  return { C, L, top: css(top), low: css(low), season: seasonal(sky.lat) > 0.5 ? sky.season : 'summer', wet: L.wet ? 0.7 : 1, light };
+  return { C, L, top: css(top), low: css(low), season: seasonal(sky.lat) > 0.5 ? sky.season : 'summer', wet: 1 - 0.3 * L.wet, light };
 }
 const SUMMER = palette({ season: 'summer', time: 'day', weather: 'clear', lat: 52 });
 
@@ -84,9 +84,16 @@ export class World {
     this.patience = 14; // ms of a frame for making what comes into sight; the rest, farther off, in the next ones
   }
 
-  // The season, the light and the weather (engine/sky.js's skyOf); on the
-  // canvas too, for the checks.
-  setSky(sky) { this.p = sky ? palette(sky) : SUMMER; this.c.sky = sky; if (this.land) this.#colours(); }
+  // The season, the light and the weather (engine/sky.js's skyOf or skyNow).
+  // All colours are worked out anew, so while the weather changes every few
+  // seconds.
+  setSky(sky) {
+    if (this.p !== SUMMER && (sky === this.sky || (sky?.to && clock() < this.turned))) return;
+    this.p = sky ? palette(sky) : SUMMER;
+    this.sky = sky;
+    this.turned = clock() + 4000;
+    if (this.land) this.#colours();
+  }
 
   // Whose map the land is made from, '' for land made up by rule.
   get by() { return this.land?.by || ''; }
@@ -252,9 +259,10 @@ export class World {
     ctx.fillRect(0, 0, w, h);
     // Clouds of blocks: more under a grey sky, and greyer; warmer in the evening.
     const { n, grey, warm } = L.clouds, c = toward(toward([255, 255, 255], [196, 204, 211], grey), [255, 226, 196], warm * (1 - grey));
-    ctx.fillStyle = `rgba(${c.map(Math.round).join()},${grey > 0.85 ? 0.45 : 0.88})`;
+    ctx.fillStyle = `rgba(${c.map(Math.round).join()},${0.88 - 0.43 * Math.min(1, Math.max(0, grey - 0.8) * 10)})`;
     for (let i = 0; i < n * 2; i++) {
-      const q = this.#way(hash(i) * 6.283 + this.life * 0.0012, 0.12 + 0.36 * hash(i + 40)), r = F * (0.02 + 0.045 * hash(i + 9));
+      // As their number grows the last one does.
+      const q = this.#way(hash(i) * 6.283 + this.life * 0.0012, 0.12 + 0.36 * hash(i + 40)), r = F * (0.02 + 0.045 * hash(i + 9)) * Math.min(1, n * 2 - i);
       if (!q || q[0] < -4 * r || q[0] > w + 4 * r) continue;
       const lead = hash(i + 70) < 0.5 ? 1 : -1;
       const blocks = [[-2, 0, 4, 0.75], [-1.2 * lead - (lead < 0 ? 2.2 : 0), -0.6, 2.2, 0.62], [0.1 * lead - (lead < 0 ? 1.2 : 0), -1, 1.2, 0.42]];
@@ -561,13 +569,14 @@ function cuts({ x: hx, y: hy, l, w, turn }, x, y, u, v, k) {
 // For #poly, over and over: a shape's points from the camera, right, up and ahead, and on the screen.
 const [A, B, D, X, Y] = Array.from({ length: 5 }, () => new Float64Array(512));
 
-// Rain: streaks that fall, slanting a little, over all of it. t: s.
+// Rain: streaks that fall, slanting a little, over all of it, the more and
+// the clearer the harder it rains (L.rain). t: s.
 export function rain(ctx, w, h, L, t) {
   if (!L.rain) return;
-  ctx.strokeStyle = 'rgba(225,232,240,.5)';
+  ctx.strokeStyle = `rgba(225,232,240,${0.3 + 0.2 * L.rain})`;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  const n = Math.round(Math.min(160, (w * h) / 6000));
+  const n = Math.round(Math.min(160, (w * h) / 6000) * L.rain);
   for (let i = 0; i < n; i++) {
     const len = 14 + hash(i + 300) * 18, fall = 700 + hash(i + 400) * 500;
     const x = hash(i + 100) * (w + 60) - 30, y = ((hash(i + 200) * (h + len) + t * fall) % (h + len)) - len;

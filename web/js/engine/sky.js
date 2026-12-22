@@ -1,7 +1,8 @@
 // The sky over a ride: the season, the time of day and the weather. The
 // host chooses them with the route (the plan's `sky`), or they are as at
-// first: summer, by day, and clear. From them the light: the sky's colours,
-// where the sun stands, how far one sees. Worked out once, at the start; the
+// first: summer, by day, and clear. The weather may also change on the way
+// (the plan's `changing`; skyNow). From them the light: the sky's colours,
+// where the sun stands, how far one sees; the
 // worlds draw with it (view/world.js, view/world3d.js, engine/scenery.js).
 // No DOM.
 
@@ -46,6 +47,59 @@ export function snowLine(season, lat) {
   const by = { winter: low, spring: low + 600, autumn: low + 1300, summer: top };
   return Math.min(top, by[season] + (1 - k) * 2500);
 }
+
+// ---------- weather that changes ----------
+
+// Its course: how long each stage takes at least and at most (min), the last TURN of it on the way to the next.
+// From a clear sky by broken cloud either back again or on to overcast and a shower, which clears up. The first round
+// brings the shower, so that a ride of half an hour sees one. A plan has it as `changing`, the course's seed, beside a
+// `sky` with the weather nearest to it: an app of before, which knows no other, then rides in that.
+const STAGE = { clear: [5, 9], clouds: [5, 9], overcast: [4, 5], rain: [6, 10] }, TURN = 3;
+const DRY = 7; // min: a wet road dries in so long
+export const COURSES = 2 ** 31; // seeds, from 1
+export const course = () => 1 + Math.floor(Math.random() * (COURSES - 1));
+// A plan for another ride: the weather takes another course.
+export const anew = plan => (plan.changing ? { ...plan, changing: course() } : plan);
+export const validCourse = x => x === undefined || (Number.isInteger(x) && x > 0 && x < COURSES);
+
+// 0..1, the same for the same seed and number.
+function chance(seed, n) {
+  let h = Math.imul(seed ^ Math.imul(n + 1, 0x9e3779b1), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
+}
+
+// The stages that begin before t (min), and the next: [{weather, from, to, hard: how hard it rains}].
+function stages(seed, t) {
+  const out = [];
+  for (let i = 0, from = 0, weather = 'clear', up = true; ; i++) {
+    const r = k => chance(seed, i * 4 + k), [a, b] = STAGE[weather], to = from + a + r(0) * (b - a) - (i ? 0 : 1);
+    out.push({ weather, from, to, hard: 0.55 + 0.45 * r(1) });
+    if (from > t) return out;
+    from = to;
+    if (weather === 'clear') [weather, up] = ['clouds', true];
+    else if (weather === 'clouds') weather = r(2) < (i < 2 ? 1 : up ? 0.7 : 0.35) ? 'overcast' : 'clear';
+    else [weather, up] = weather === 'overcast' ? ['rain', true] : ['clouds', false];
+  }
+}
+
+// The sky s s into the ride where the weather changes: skyOf's `sky`, with the weather it is, on its way `to` the
+// next by k (0..1), how hard it rains and how wet the road is (0..1). The same for the same seed: every phone works
+// it out for itself, by the ride's clock.
+export function skyNow(sky, seed, s) {
+  const t = Math.max(0, s) / 60, all = stages(seed, t), i = all.findLastIndex(x => x.from <= t), at = all[i];
+  let rain = 0, wet = 0;
+  for (const x of all) {
+    if (x.weather !== 'rain') continue;
+    // From half way the turn into its stage, to half way the turn out of it; at its hardest a while later, by gusts.
+    const falls = smooth(x.from - TURN / 2, x.from + 1, t) * (1 - smooth(x.to - TURN, x.to - TURN / 2, t));
+    rain = Math.max(rain, falls * x.hard * (0.85 + 0.15 * Math.sin(t * 2.6 + x.from)));
+    wet = Math.max(wet, smooth(x.from - TURN / 2, x.from + 1.5, t) * (1 - smooth(x.to - TURN / 2, x.to - TURN / 2 + DRY, t)));
+  }
+  return { ...sky, weather: at.weather, to: all[i + 1].weather, k: smooth(at.to - TURN, at.to, t), rain, wet };
+}
+// How hard it rains under a sky, 0..1.
+export const rainOf = sky => sky.rain ?? (sky.weather === 'rain' ? 1 : 0);
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255);
@@ -107,9 +161,9 @@ const AIR = [0.7, 1, 1.5];
 const skyName = sky => `${TIMES.includes(sky.time) ? sky.time : 'day'}-${WEATHER[sky.weather] ? sky.weather : 'clear'}`;
 // The picture of the sky all the way round of a time of day and weather, as
 // generate/skies.py makes it (docs/world3d.md, "The sky"); '' where the clouds
-// go by and throw their shadows, which only the painted sky's do.
+// go by, or the weather changes: only the painted sky's do.
 export const PICTURED = ['clear', 'fog', 'rain'];
-export const skyPicture = sky => (PICTURED.includes(sky.weather ?? 'clear') ? `skies/${skyName(sky)}.webp` : '');
+export const skyPicture = sky => (sky.to || !PICTURED.includes(sky.weather ?? 'clear') ? '' : `skies/${skyName(sky)}.webp`);
 
 // The colour grade, as a camera has (generate/grade.mjs; docs/generate.md,
 // "The grade"): what makes the world's own colours, lit, all together like
@@ -151,7 +205,7 @@ export function graded([p, b, s], rgb) {
   return rgb.map(v => Math.min(1, Math.max(0, k * (y + s * (v - y)))));
 }
 
-// The light of a sky (skyOf's): colours as [r, g, b] of 0..1.
+// The light of a sky (skyOf's, or skyNow's between two): colours as [r, g, b] of 0..1.
 // sun: towards the sun (x east, y north, z up); shine: how much of it is out,
 // 0..1. sunlight: its light on what faces it; skylight, groundlight: from above
 // and from below, on what lies open (shade puts them together; of linear
@@ -162,6 +216,11 @@ export function graded([p, b, s], rgb) {
 // grey, how much of the sky they cover (0..1); snow: the snow line (m); grade: [CONTRAST, b, s, h] of its GRADE;
 // sat, dim: the weather's (tone).
 export function lightOf(sky) {
+  const L = sky.k ? mixLight(lightIn(sky), lightIn({ ...sky, weather: sky.to }), sky.k) : lightIn(sky), rain = rainOf(sky);
+  return { ...L, rain, wet: sky.wet ?? rain };
+}
+// ... of its `weather` alone.
+function lightIn(sky) {
   const t = TIME[sky.time] || TIME.day, w = WEATHER[sky.weather] || WEATHER.clear;
   // By day the sun stands as high as at noon: 90° less how far the route
   // lies from where it stands overhead, at most TOP.
@@ -183,15 +242,15 @@ export function lightOf(sky) {
     top, low, haze, drawn: under(t.drawn || [t.top, t.low, t.haze]), air: mix(AIR, [1, 1, 1], w.grey), sun, shine: w.sun,
     sunlight: light(direct), skylight: light(above), groundlight: light(flat.map((v, i) => v * BACK * LAND[i])),
     tint, far: w.far, sat: w.sat, dim: w.dim,
-    rain: sky.weather === 'rain' ? 1 : 0, wet: sky.weather === 'rain' ? 1 : 0, fog: sky.weather === 'fog' ? 1 : 0,
+    fog: sky.weather === 'fog' ? 1 : 0,
     clouds: { n: w.n, grey: w.grey, cover: w.cover, warm: sky.time === 'evening' ? 1 : sky.time === 'morning' ? 0.5 : 0 },
     snow: snowLine(sky.season, sky.lat), grade: [CONTRAST, ...GRADE[skyName(sky)]],
   };
 }
 
-// Two skies' light (lightOf's a and b), k of the way from a to b: every
+// Two skies' light (lightIn's a and b), k of the way from a to b: every
 // number between theirs, how far one sees as the haze thickens (1/far).
-export function mixLight(a, b, k) {
+function mixLight(a, b, k) {
   const between = (x, y) => (Array.isArray(x) ? x.map((v, i) => between(v, y[i])) : typeof x === 'object' ? Object.fromEntries(Object.keys(x).map(i => [i, between(x[i], y[i])]))
     : x === y ? x : x + (y - x) * k);
   const L = between(a, b), l = Math.hypot(...L.sun);

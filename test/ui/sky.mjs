@@ -119,6 +119,15 @@ try {
   assert.deepEqual(await kept(), { season, time: 'evening', weather: 'fog' });
   await sky.getByRole('radio', { name: 'Overdag' }).click();
   assert.deepEqual(await kept(), { season, weather: 'fog' });
+  // Weather that changes: its course beside the sky, with the weather nearest to it, for an app of before.
+  await sky.getByRole('radio', { name: 'Wisselend' }).click();
+  assert.equal(await sky.getByRole('radio', { name: 'Wisselend' }).getAttribute('aria-checked'), 'true', 'changing');
+  await sky.getByText(/een bui en weer droog/).waitFor();
+  assert.deepEqual(await kept(), { season, weather: 'clouds' });
+  const changing = () => page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.changing);
+  assert.ok(await changing() > 0);
+  await sky.getByRole('radio', { name: 'Mist' }).click();
+  assert.deepEqual([await kept(), await changing()], [{ season, weather: 'fog' }, undefined], 'fog, that stays');
   // The picture is not in it: each rider's own, in the settings, 3D by default.
   assert.equal(await sky.getByRole('radio', { name: '3D' }).count(), 0);
   await page.keyboard.press('Escape');
@@ -298,9 +307,9 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   await hsky.getByText('Iedereen in de groep rijdt erin.', { exact: false }).waitFor();
   await hsky.getByRole('radio', { name: NAMES[hs] }).click();
   await hsky.getByRole('radio', { name: 'Ochtend' }).click();
-  await hsky.getByRole('radio', { name: 'Regen' }).click();
+  await hsky.getByRole('radio', { name: 'Wisselend' }).click();
   await h.page.keyboard.press('Escape');
-  const want = new RegExp(`^${NAMES[hs]}, ochtend, regen`);
+  const want = new RegExp(`^${NAMES[hs]}, ochtend, wisselend`);
   const row = g.page.locator('.pick', { hasText: 'Seizoen, tijd en weer, van de host' });
   await until('the guest sees it', async () => want.test(await row.textContent()));
   assert.equal(await g.page.getByRole('button', { name: /Seizoen, tijd en weer/ }).count(), 0, 'not the guest’s to choose');
@@ -310,9 +319,24 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   assert.equal(await g.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.view'))), '3d');
   await demo(h.page);
   await demo(g.page);
+  await peek(h.page, (app, net) => net.send({ t: 'plan', plan: { ...net.room.plan, changing: 1 } }));
+  await until('the guest has it', () => peek(g.page, (app, net) => net.room.plan.changing === 1));
   await h.page.getByRole('button', { name: /Start de rit/ }).click();
-  await until('the guest rides in it', () => g.page.evaluate(s => { const k = document.querySelector('canvas.world')?.sky; return k?.season === s && k.time === 'morning' && k.weather === 'rain'; }, hs), 30000);
+  await until('the guest rides in it', () => g.page.evaluate(s => { const k = document.querySelector('canvas.world')?.sky; return k?.season === s && k.time === 'morning' && k.weather === 'clear' && k.to === 'clouds'; }, hs), 30000);
   console.log('ok  in a group the host chooses the sky, for everyone; the guest sees it, and picks only the picture');
+  // The weather changes for both alike, by the ride's clock: of course 2 (the plan's seed and the ride's number) it
+  // rains after some twenty minutes. The host moves the clock on, as to a workout's step: the weather hurries after it.
+  const both = [h.page, g.page];
+  for (const p of both) await p.waitForSelector('.moment', { state: 'attached' });
+  await Promise.all(both.map(p => p.evaluate(() => {
+    window.words = [];
+    new MutationObserver(() => { const f = document.querySelector('.moment.show strong')?.textContent; if (f && window.words.at(-1) !== f) window.words.push(f); })
+      .observe(document.querySelector('.moment'), { attributes: true, childList: true });
+  })));
+  await peek(h.page, app => app.session.op('seek', 20 * 60));
+  await until('it rains on both', async () => (await Promise.all(both.map(p => p.evaluate(() => document.querySelector('canvas.world').sky.wet > 0.5)))).every(Boolean), 120000);
+  for (const p of both) assert.ok((await p.evaluate(() => window.words)).includes('Er komt een bui aan'), `the ride says so: ${await p.evaluate(() => window.words)}`);
+  console.log('ok  weather that changes: the same for the whole group, from clear to a shower, which the ride announces');
   const errors = all.flatMap(r => r.errors);
   assert.deepEqual(errors, []);
 } finally {

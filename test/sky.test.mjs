@@ -52,6 +52,51 @@ test('the light: low and warm in the evening, grey and from above when overcast,
   for (const x of [morn, eve, broken, grey, fog, rain]) assert.ok(K.shade(x, [0, 0, 1])[1] < 1.02 && K.shade(x, [0, 0, 1])[1] > 0.75, `${K.shade(x, [0, 0, 1])}`);
 });
 
+// Weather that changes (a plan's `changing`): from its seed alone, so the same on every phone; from clear by cloudy and
+// overcast to a shower within some twenty minutes, and dry and clear again; never a leap. What is in the plan's sky
+// stays of the kinds an app of before knows.
+test('weather that changes: the same course for a seed, easing from clear to a shower and back', () => {
+  const sky = K.skyOf({ season: 'autumn', time: 'evening', weather: 'clouds' }, 45), NEXT = { clear: ['clouds'], clouds: ['clear', 'overcast'], overcast: ['rain'], rain: ['clouds'] };
+  const seeds = [1, 2, 77, 123456, K.COURSES - 1], rainy = [];
+  for (const seed of seeds) {
+    let was = null, first = 0, dry = 0;
+    const seen = new Set();
+    for (let s = 0; s < 5400; s += 4) {
+      const now = K.skyNow(sky, seed, s), L = K.lightOf(now);
+      assert.deepEqual(K.skyNow(sky, seed, s), now);
+      assert.deepEqual([now.season, now.time, now.lat], ['autumn', 'evening', 45]);
+      assert.ok(NEXT[now.weather].includes(now.to) && now.k >= 0 && now.k <= 1 && now.rain >= 0 && now.rain <= 1 && now.wet >= now.rain * 0.4 && now.wet <= 1, JSON.stringify(now));
+      assert.ok(Object.values(L).flat().every(v => typeof v === 'object' || Number.isFinite(v) || v === Infinity), JSON.stringify(L));
+      seen.add(now.weather);
+      if (now.rain > 0.1) first ||= s; else if (first && now.wet === 0) dry ||= s;
+      // Rain falls from a grey sky.
+      if (now.rain > 0.1) assert.ok(L.clouds.grey > 0.5 && L.shine < 0.5, `${seed} ${s}: ${JSON.stringify(now)}`);
+      // In four seconds nothing changes by more than an eye would hardly see.
+      if (was) for (const [a, b] of [[L.shine, was.shine], [L.wet, was.wet], [L.rain, was.rain], [L.clouds.cover, was.clouds.cover], [1 / L.far, 1 / was.far], ...['top', 'low', 'haze', 'sunlight', 'skylight', 'grade'].flatMap(k => L[k].map((v, i) => [v, was[k][i]]))]) {
+        assert.ok(Math.abs(a - b) < 0.08, `${seed} at ${s} s: ${b} to ${a}`);
+      }
+      was = L;
+    }
+    assert.equal(K.skyNow(sky, seed, 0).weather, 'clear');
+    assert.equal(seen.size, 4);
+    assert.ok(first > 9 * 60 && first < 24 * 60, `the first rain after ${(first / 60).toFixed(1)} min`);
+    assert.ok(dry > first && dry < first + 25 * 60, `dry again after ${(dry / 60).toFixed(1)} min`);
+    rainy.push(first);
+  }
+  assert.equal(new Set(rainy).size, seeds.length, 'each seed its own');
+  // At a stage's end it is wholly the next one's.
+  const L = K.lightOf({ ...sky, weather: 'clear', to: 'clouds', k: 1 }), to = K.lightOf(sky);
+  for (const k of ['top', 'sunlight', 'grade']) L[k].forEach((v, i) => assert.ok(Math.abs(v - to[k][i]) < 1e-9, k));
+  assert.equal(K.skyPicture(K.skyNow(sky, 1, 0)), '', 'under the painted sky');
+  // The plan: a seed, or none; another ride another course.
+  for (const ok of [undefined, 1, K.course(), K.COURSES - 1]) assert.ok(K.validCourse(ok), String(ok));
+  for (const bad of [0, -1, 1.5, NaN, K.COURSES, '7', true, null]) assert.ok(!K.validCourse(bad), String(bad));
+  const plan = { mode: 'ride', route: 'alpe', sky: { weather: 'clouds' }, changing: 7 };
+  assert.ok(K.validCourse(K.anew(plan).changing) && K.anew(plan).changing !== 7);
+  assert.deepEqual({ ...K.anew(plan), changing: 7 }, plan);
+  assert.equal(K.anew(K.DEFAULTS), K.DEFAULTS);
+});
+
 test('the sun by day stands as high as at noon where the route lies: high all year in the tropics, low in a Dutch winter, high in summer in the south too', () => {
   // How high it stands (degrees) and whether to the north, on a clear day.
   const sun = (season, lat, time = 'day') => K.lightOf({ season, time, weather: 'clear', lat }).sun;

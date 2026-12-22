@@ -3,7 +3,7 @@
 // rain are, and what is heard of what stands beside the road. sound.js makes
 // the sound of it. docs/sound.md. No DOM.
 import { place, spot } from './route.js';
-import { snowLine } from './sky.js';
+import { rainOf, snowLine } from './sky.js';
 import { at, intervalOf, intervals } from './workout.js';
 
 // The cues. A note: [at, Hz, length, level, timbre], at and length in s, the
@@ -157,8 +157,9 @@ export function ambience({ v = 0, cf = 1, surface = '', coasting = false, rain =
 // How many times a minute a bird calls, and which: by the season, the time
 // of day, the weather and the height (ele, m). None in the rain, in winter,
 // or up where snow lies near.
-export function birds({ season, time, weather, lat = 52 }, ele = 0) {
-  if (weather === 'rain' || season === 'winter' || ele > snowLine(season, lat) - 700) return { rate: 0, calls: [] };
+export function birds(sky, ele = 0) {
+  const { season, time, weather, lat = 52 } = sky;
+  if (rainOf(sky) > 0.15 || season === 'winter' || ele > snowLine(season, lat) - 700) return { rate: 0, calls: [] };
   const rate = { spring: 9, summer: 6, autumn: 3 }[season] * { morning: 1.4, day: 1, evening: 0.7 }[time] * (weather === 'fog' ? 0.5 : 1);
   return { rate, calls: ['tit', 'finch', 'sparrow', ...(season === 'spring' && time === 'morning' && lat > 35 ? ['cuckoo'] : [])] };
 }
