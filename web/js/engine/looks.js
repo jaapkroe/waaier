@@ -56,6 +56,8 @@ export const BASE = {
   // a colour), its roof, the share of towers with a tall spire (else a saddle
   // roof), the share of spires of copper; null: no churches.
   brickFarms: false, solar: 0, wall: '#b9b3a7', fence: '#4d5a52', church: { wall: 'brick', roof: '#4f5560', spire: 0.65, copper: 0.3 },
+  // bare: what its bare land is of, where the map has nothing growing: rock, or sand.
+  bare: 'rock',
   // ground: the colours of a class of land where they differ from
   // scenery.js's ([two colours mixed by noise, how much]); leaf: of a kind
   // of tree, kept all year. trees: what grows on a class of land, kinds and
@@ -102,14 +104,14 @@ export const REGIONS = {
   nl: { walls: ['#8f6a52', '#855e4b', '#a07d66', '#7a584a', '#cfc8b8'], roofs: ['#4f4f52', '#915343', '#6d4a3f', '#414245'], path: RED_PATH, cobble: '#75655c', paving: 'clinkers',
     waders: { goose: 0.1, stork: 0.03, heron: 0.05 },
     shapes: ['gabled', 'gabled', 'gabled', 'hipped'], doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#f2f0ea', '#7a5a3a'], brickFarms: true, solar: 0.3,
-    wall: 'brick', front: BRICKS, trees: LOW, pollards: true },
+    wall: 'brick', front: BRICKS, bare: 'sand', trees: LOW, pollards: true },
   // Zeeland: Dutch, by the sea; its scrub is dune grass and buckthorn, its
   // bare ground sand; pines on the dunes (as the style was; no photos).
   coast: { walls: ['#8f6a52', '#855e4b', '#a07d66', '#7a584a', '#cfc8b8'], roofs: ['#4f4f52', '#915343', '#6d4a3f', '#414245'], path: RED_PATH,
     cobble: '#75655c', paving: 'clinkers',
     shapes: ['gabled', 'gabled', 'gabled', 'hipped'], doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#f2f0ea', '#7a5a3a'], brickFarms: true, solar: 0.3,
     wall: 'brick', front: BRICKS, pollards: true,
-    ground: { heath: ['#656b3c', '#7f7c50', 1], scrub: ['#5f6638', '#7a784c', 1], rock: ['#beb08a', '#c8bc99', 1] },
+    bare: 'sand', ground: { heath: ['#656b3c', '#7f7c50', 1], scrub: ['#5f6638', '#7a784c', 1], sand: ['#beb08a', '#c8bc99', 1] },
     trees: { ...LOW, forest: { pine: 0.5, birch: 0.1, broad: 0.4 }, map: { poplar: 0.35, broad: 0.65 } },
     waders: { goose: 0.14, heron: 0.05 },
     herds: { ...HERDS, open: { sheep: 0.4, cow: 0.2, horse: 0.06 }, heath: { highland: 0.22, sheep: 0.2, horse: 0.12 }, scrub: { sheep: 0.2, horse: 0.12 },

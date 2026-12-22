@@ -1122,6 +1122,18 @@ test('every tree and plant has its picture', () => {
   assert.deepEqual(readdirSync('web/plants').sort(), S.SHEETS.map(s => S.sheetPicture(s).split('/').pop()).sort());
 });
 
+// Where nothing grows the map has bare land: rock in the mountains, sand on
+// the Dutch coast (looks.js's bare), in its colour and of its picture.
+test('bare land is of rock, or of sand where a region has that', () => {
+  const ROCK = 6, side = 48, flat = Array(side).fill(Array(side).fill(5)), of = name => S.MATERIALS.findIndex(m => m.name === name) + 1;
+  const r = R.build('bare', Array.from({ length: 30 }, (_, i) => ({ lat: 45 + ((i - 15) * 10) / M, lon: 6, ele: 5 })), { smooth: 0 });
+  for (const [style, name] of [['coast', 'sand'], ['alps', 'rock']]) {
+    const at = { x0: -240, y1: 240 }, head = { v: 1, id: 't', lat0: 45, lon0: 6, style, near: { ...at, cell: 10 }, cls: { ...at, cell: 5 }, houses: [], trees: [], roads: [], own: [] };
+    const s = S.build(S.decode(pack(head, flat, Array(2 * side).fill(Array(2 * side).fill(ROCK)))), r);
+    assert.deepEqual([...new Set([...triangles(s, 'near')].map(([, n]) => matOf(s, s.idx[n])))], [of(name)], style);
+  }
+});
+
 // The plants along the Kwaremont: beside the road, off its tarmac and its
 // cobbles (some 5 m wide there), out to PLANT_OUT (3.2 m) past its verge,
 // where its land grows them; the flowers of summer gone in winter, and no

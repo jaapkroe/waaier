@@ -34,6 +34,7 @@ const REGION = {
   frame: colour, doors: colours, shutters: v => v === null || colours(v), balcony: v => v === null || colour(v), timber: v => v === null || colour(v),
   brickFarms: v => typeof v === 'boolean', solar: v => v >= 0 && v <= 1, wall: v => v === 'brick' || colour(v), fence: colour,
   church: v => v === null || ((v.wall === 'brick' || colour(v.wall)) && colour(v.roof) && v.spire >= 0 && v.spire <= 1 && v.copper >= 0 && v.copper <= 1),
+  bare: v => ['rock', 'sand'].includes(v),
   ground: g => Object.entries(g).every(([k, [a, b, n]]) => CLASSES.includes(k) && colour(a) && colour(b) && n >= 0 && n <= 1),
   leaf: l => Object.entries(l).every(([k, v]) => TREES.has(k) && colours(v)),
   trees: t => mix(t.rest) && mix(t.map) && Object.entries(t).every(([k, v]) => (k === 'high' ? v[0] > 0 && mix(v[1]) : mix(v)))

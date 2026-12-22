@@ -40,7 +40,8 @@ is in. Each entry says which photos of the route its values rest on.
   builders make. Walls and roofs (the map gives the height of few houses
   and the roof of fewer, so the region decides most), the road, the verge,
   setts and gravel, whether it is a hill land, windows, doors, shutters and
-  balconies, the land's colours, and which trees grow where.
+  balconies, the land's colours, whether its bare land is rock or sand, and
+  which trees grow where.
 - **The country** (`LANDS`, the route's `land` in `routes.json`): what the
   rules of its roads make. The lines, a low wall or guard rail where the
   land falls away, posts, lamps, the town sign, kerbs and poles with wires

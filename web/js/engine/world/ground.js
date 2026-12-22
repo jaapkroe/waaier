@@ -1,6 +1,6 @@
 // The ground of the 3D world (scenery.js): its colours, its tiles near the
 // road, the far ground and the far view.
-import { FARM, FOREST, GRASS, GROUND, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER_MAT } from './land.js';
+import { CLASS, FARM, FOREST, GRASS, GROUND, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER_MAT } from './land.js';
 import { EX, FAR_BLOCK, M, ROAD_STEP, TILE, VIEW_BLOCK } from './levels.js';
 import { noise, smooth } from './maths.js';
 
@@ -52,7 +52,7 @@ export function sizeTiles(W) {
 
 // What colour the ground has, and of what it is.
 export function mixColours(W) {
-  const { hill, now, own, snowAt, cls, wet } = W;
+  const { S, hill, now, own, snowAt, cls, wet } = W, bare = CLASS[S.bare];
   // The colour of the ground round (x, y), over `foot` m each way: its
   // classes of the material of the one at (x, y) (so the colour is that
   // material's, for its picture: docs/world3d.md, "Materials"), a slope too
@@ -71,6 +71,7 @@ export function mixColours(W) {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       let k = cls.nearest(x + a * foot + wx, y + b * foot + wy);
       if (k < 0) { outside++; k = z <= 0 ? SEA : z > 1950 ? MEADOW : FOREST; }
+      if (k === ROCK) k = bare;
       if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB || (k === HEATH && hill)) wild++;
       if (wet(k)) water++;
       ks[n++] = k;
