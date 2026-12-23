@@ -133,7 +133,7 @@ class Drawn extends Ground {
 
 // How high its points are: W's G from here on.
 export function layGround(W) {
-  const { near, ground, road, reach, onRoad, deck, G: low, DET, beside, sideBase, surface, topAt, waterAt, bedAt, cls, small, past, tipAt } = W, w = near.w;
+  const { near, ground, road, reach, onRoad, deck, G: low, DET, beside, sideBase, surface, topAt, waterAt, bedAt, cls, small, past, land, tipAt, pastTip } = W, w = near.w;
   const { by, slots, far, from, way, mid, id, X0, Y0, e } = small, out = new Grid(near, reach);
   const own = new Float32Array(far.length), drawn = new Float32Array(far.length), cap = new Float32Array(far.length).fill(Infinity), hid = new Uint8Array(far.length);
   // Beside each sample a point stays as low as the road's side is within
@@ -183,6 +183,8 @@ export function layGround(W) {
       }
     }
   });
+  // The land by itself, as the large cells have it, but at once its own past the end of a bridge.
+  const rest = (x, y) => (pastTip(x, y) ? Math.min(low.at(x, y), land.at(x, y)) : low.at(x, y));
   // How high the road would lie m beyond its end at sample n.
   const goesOn = (n, m) => { const p = road[n], q = road[n ? n - 1 : 1]; return p.z + ((p.z - q.z) * m) / Math.abs(p.d - q.d); };
   for (let j = 0; j < near.h; j++) for (let i = 0; i < w; i++) {
@@ -190,7 +192,7 @@ export function layGround(W) {
     if (s < 0) continue;
     for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
       const v = s * 16 + b * 4 + a, x = X0 + i * near.cell + a * e, y = Y0 - j * near.cell - b * e, d = far[v];
-      let z = low.at(x, y);
+      let z = rest(x, y);
       const after = d < 18 && past(from[v], x, y);
       if (after) z += (goesOn(from[v], after) - z) * smooth(12, 1, d) * smooth(0.2, 0.8, after / d);
       else if (d < 18 && !deck[from[v]]) z += (sideBase(x, y, d, from[v]) - z) * smooth(18, 14, d);
@@ -206,7 +208,7 @@ export function layGround(W) {
       // Another road goes along a slope level from side to side, its bed cut in and filled up; under a deck of ours too.
       const near2 = deck[from[v]] === 1 ? 1 : smooth(10, 15, d);
       const bed = way[v] < 2.4 && mid[2 * v] && water === null && !atTip ? smooth(2.4, 0.3, way[v]) * near2 * smooth(DET.small - 1, DET.small - 7, out.at(x, y)) : 0;
-      if (bed > 0) z += (Math.max(low.at(mid[2 * v], mid[2 * v + 1]), tipAt(mid[2 * v], mid[2 * v + 1]) ?? -Infinity) - z) * bed;
+      if (bed > 0) z += (Math.max(rest(mid[2 * v], mid[2 * v + 1]), tipAt(mid[2 * v], mid[2 * v + 1]) ?? -Infinity) - z) * bed;
       if (water === null && !atTip) z -= bedAt(x, y) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
       // Where it is not as the large cells have it, a road on it is cut at the small ones (ways.js).
       if (way[v] < VERGE && Math.abs(z - low.at(x, y)) > 0.02) for (const q of [0, -1, -w, -w - 1]) by[j * w + i + q] |= 4;

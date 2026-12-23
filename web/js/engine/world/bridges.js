@@ -167,18 +167,22 @@ export function findDecks(W) {
   // Its ends, where the road goes on over land: the sample there, which way is off it (out), and how wide it is there to the left and right.
   const tips = stretches(deck.map(v => (v === 1 ? 1 : 0))).flatMap(([a, b]) => [[a, -1], [b, 1]]).filter(([n, out]) => road[n + out])
     .map(([n, out]) => ({ n, out, wide: [-1, 1].map(e => edgeOf(n, e)) }));
+  // (x, y) from such an end: m along ours off the deck, - on it, and m right of ours.
+  const fromTip = ({ n, out }, x, y) => { const p = road[n], dx = x - p.x, dy = y - p.y; return [(dx * p.sa + dy * p.ca) * out, dx * p.ca - dy * p.sa]; };
   // How high the land lies there at (x, y), or null: as high as the deck, from its one side to the other and ABUT m in under it, where a wall
   // stands (drawBridges), its sides down at 2 in 3 from 3 m beyond it; a hand lower where the deck lies on it.
   const tipAt = (x, y) => {
     let z = null;
-    for (const { n, out, wide } of tips) {
-      const p = road[n], dx = x - p.x, dy = y - p.y, t = (dx * p.sa + dy * p.ca) * out, o = dx * p.ca - dy * p.sa;
+    for (const tip of tips) {
+      const [t, o] = fromTip(tip, x, y), { n, out, wide } = tip, spare = t < 0 ? 0 : 3;
       if (t < -ABUT || t > 20 || Math.abs(o) > 60) continue;
       const at = Math.min(N - 1, Math.max(0, n + (out * t) / ROAD_STEP)), k = Math.min(N - 2, Math.floor(at)), high = road[k].z + (road[k + 1].z - road[k].z) * (at - k);
-      z = Math.max(z ?? -Infinity, high - 0.08 - 0.19 * smooth(10, 3, t) - Math.max(0, -o - wide[0] - 3, o - wide[1] - 3) / 1.5);
+      z = Math.max(z ?? -Infinity, high - 0.08 - 0.19 * smooth(10, 3, t) - Math.max(0, -o - wide[0] - spare, o - wide[1] - spare) / 1.5);
     }
     return z;
   };
+  // Whether (x, y) lies just past that wall, under the deck or beside it: there the land is its own at once, for a street along its foot.
+  const pastTip = (x, y) => tips.some(tip => { const [t, o] = fromTip(tip, x, y); return t < -ABUT && t > -16 && o > -tip.wide[0] - 40 && o < tip.wide[1] + 40; });
   // The bridge one knows it by here (landmarks.js), or null; and the railing at the edge of its deck at sample n: [how, colour], of steel
   // where the map's land is flat; null: a parapet of concrete.
   const known = (x, y) => bridgeAt(world.lat0 + y / M, world.lon0 + x / W.kx), rail = new Map();
@@ -187,7 +191,7 @@ export function findDecks(W) {
     if (!rail.has(k)) rail.set(k, known(road[n].x, road[n].y)?.rail || (S.hill ? null : ['tubes', '#9aa3a8']));
     return rail.get(k);
   };
-  Object.assign(W, { deck, wideAt, edgeOf, rimAt, byDeck, openAt, carsAt, tips, tipAt, known, railing });
+  Object.assign(W, { deck, wideAt, edgeOf, rimAt, byDeck, openAt, carsAt, tips, tipAt, pastTip, known, railing });
 }
 
 // What carries our bridges: cables, piers, arches.

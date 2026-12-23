@@ -237,6 +237,13 @@ test('the roads beside ours come onto a bridge without a gap or a step, also whe
   assert.ok(over(s, 5, 242, ['road']).some(([z]) => z < 99.5 && z > 99), 'the wall under its end');
 });
 
+test('a street along the foot of a bridge, just past its wall, goes level under it', () => {
+  // Ours comes to it on a bank 2.8 m high over a valley floor.
+  const floor = (x, y) => 100 - 2.8 * Math.min(1, Math.max(0, (y - 150) / 30)) * Math.min(1, Math.max(0, (450 - y) / 30));
+  const { s } = river({ z: floor, line: [[0, 238], [0, 362]], roads: [['service', null, [[-60, 243], [60, 243]]]] });
+  for (let x = -18; x <= 18; x++) near(over(s, x, 243).findLast(([, of]) => of === 'asphalt')?.[0] ?? NaN, 97.2, 0.25, `${x} m aside`);
+});
+
 test('the edge of a deck follows the roads on it, and no rail or kerb crosses them, where ours goes round the leg of a tower', () => {
   // Ours swings 6 m out over 30 m, the main road goes straight on.
   const aside = y => -6 * Math.max(0, Math.cos(((y - 300) / 30) * Math.PI) + 1) / 2 * (Math.abs(y - 300) < 30 ? 1 : 0), line = Array.from({ length: 61 }, (_, i) => [aside(i * 10), i * 10]);
