@@ -226,7 +226,7 @@ export const LEAVES = {
     const s = new Sheet(n, c, 151);
     for (let i = 0; i < 190; i++) {
       const x = (i * 0.618) % 1, k = i / 190, tall = s.span(0.35, 0.9) * (1 - 0.25 * k) * (1 - 0.6 * Math.abs(2 * x - 1) ** 3);
-      blade(s, x, 1.01, s.span(-0.16, 0.16), tall, s.span(0.01, 0.019), 0.55 + 0.6 * k, s.rnd() < 0.2 ? mix(c, HAY, 0.6) : c);
+      blade(s, x, 1.01, s.span(-0.16, 0.16), tall, s.span(0.01, 0.019), 0.64 + 0.7 * k, s.rnd() < 0.2 ? mix(c, HAY, 0.6) : c);
     }
     for (let i = 0; i < 11; i++) {
       const x = (i + s.rnd()) / 11, lean = s.span(-0.1, 0.1), tall = s.span(0.72, 0.97) * (1 - 0.5 * Math.abs(2 * x - 1) ** 3);

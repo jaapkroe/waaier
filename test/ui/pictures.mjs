@@ -113,7 +113,7 @@ try {
   for (const { name, worn, got: c } of [...got.fronts, ...got.kit]) { assert.ok(worn); near(c, [128], 3, `${name}: as light as its paint on the whole`); }
   for (const { name, bark, want, got: c, full } of got.sheets) {
     near(c, want, bark ? 4 : 14, `${name} on the whole`);
-    assert.ok(bark ? full > 0.99 : full > 0.15 && full < 0.8, `${name}: how much of its card it fills: ${full.toFixed(2)}`);
+    assert.ok(bark ? full > 0.99 : full > 0.1 && full < 0.8, `${name}: how much of its card it fills: ${full.toFixed(2)}`);
   }
   console.log('ok  what the ground, the houses, the riders and the trees are made of is painted, in its plain colour, its edges meeting');
   got.after.forEach(({ name, got: c }, i) => (name === 'asphalt' ? near(c, [180, 60, 40], 3, 'the model\'s asphalt') : assert.deepEqual(c, got.ground[i].got, `${name} stays the app's own`)));

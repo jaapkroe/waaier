@@ -289,7 +289,7 @@ flat in vec4 vOf;
 flat in vec2 vTurn;
 flat in float vSunny;
 uniform mediump sampler2DArray uShots;
-uniform mediump sampler2DArray uWays;
+uniform mediump sampler2DArray uShotWays;
 ${HAZED}
 out vec4 o;
 ${SUNLIT}
@@ -306,7 +306,7 @@ void main() {
   float a = t.a * (1.0 + 0.2 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
   a = (vOf.z == ${TWIGS} ? part(t.a * 0.999) : clamp((a - 0.42) / max(fwidth(a), 0.25) + 0.5, 0.0, 1.0)) * part(vShow);
   if (a < 0.1) discard;
-  vec4 w = texture(uWays, at);
+  vec4 w = texture(uShotWays, at);
   vec3 c = t.rgb / max(t.a, 0.01) / 0.9;
   w.xyz /= max(w.a, 0.01);
   highp vec3 n = vec3(w.xy * 2.0 - 1.0, 0.0);

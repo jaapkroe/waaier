@@ -15,7 +15,7 @@ import { CORNER, boxOf, leafLayer, model } from './trees3d.js';
 const CAST = 112; // m: so far off a tree still throws a shadow into the nearer of the sun's maps (shadows.js's LAYERS)
 const SHOT = 192; // px: the picture of a kind far off, from one side
 const [SHOTS, WAYS] = [12, 13]; // the texture units of those pictures: their colours, and which way they face
-export const FOREST_UNITS = { uShots: SHOTS, uWays: WAYS };
+export const FOREST_UNITS = { uShots: SHOTS, uShotWays: WAYS };
 
 export class Forest {
   // program(vs, fs): world3d.js's. shadows: whether there are any. still: the wind does not blow.

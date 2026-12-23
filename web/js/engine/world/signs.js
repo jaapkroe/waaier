@@ -41,7 +41,7 @@ export function putSigns(W) {
   if (board) {
     numbered(route, board.up).forEach(bd => {
       if (!ours(bd.d)) return;
-      const { x, y, z, dir } = place(bd.d), w = half(bd.d) + 0.25;
+      const { x, y, z, dir } = place(bd.d), w = half(bd.d) + 0.6;
       // On the way up to it, how often its board is seen on the inside and
       // on the outside, and how far off the middle of the picture: where it
       // is seen most and nearest the middle.
@@ -103,7 +103,8 @@ export function putSigns(W) {
         let best = null, bd = 3000;
         for (const t of towns) { const dd = Math.hypot(t[0] - here.x, t[1] - here.y); if (dd < bd) { bd = dd; best = t; } }
         if (best && !(best[2] === last && p.d - lastD < 2500)) {
-          const w = riding * (at0.q.w / 2 + 1.2);
+          // Its inner edge half a metre from the asphalt.
+          const w = riding * (at0.q.w / 2 + 0.5 + sized({ kind: 'town', name: best[2] }).size[0] / 2);
           if (ours(p.d)) add({ kind: 'town', name: best[2], x: at0.x + Math.cos(at0.dir) * w, y: at0.y - Math.sin(at0.dir) * w, z: at0.z, dir: at0.dir });
           last = best[2]; lastD = p.d;
         }
