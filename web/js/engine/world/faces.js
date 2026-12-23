@@ -42,7 +42,8 @@ export function faces(W, snowed) {
     const at = (t, v) => {
       const f = mix(foot, t), g = mix(top, t), h = Math.abs(A.h + (B.h - A.h) * t), k = A.own + (B.own - A.own) * t, u = out(t);
       const lip = turf ? 0.34 * smooth(0.76, 0.88, v) * (1 - smooth(0.92, 1, v)) * noise(PA.d + len * t, s * 19, 1.3) * Math.min(1, h) : 0;
-      const w = k && h > 0.1 ? k * (swell(of, PA.d + len * t, s, v * h, h) + lip) : 0;
+      // Out to the road where the land rises, away from it where it falls, there never in under the road's edge.
+      const stands = k && h > 0.1 ? k * (swell(of, PA.d + len * t, s, v * h, h) + lip) : 0, w = up ? stands : -Math.max(stands, -0.2 * v * h);
       return [f[0] + (g[0] - f[0]) * v - u[0] * w, f[1] + (g[1] - f[1]) * v - u[1] * w, f[2] + (g[2] - f[2]) * v];
     };
     const b = blockAt((foot[0][0] + foot[1][0]) / 2, (foot[0][1] + foot[1][1]) / 2), m = meshOf(b, 'close'), ids = [];

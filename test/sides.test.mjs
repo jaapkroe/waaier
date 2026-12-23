@@ -151,6 +151,16 @@ test('a wall comes down to the ground at its end, of stone and with its coping; 
   assert.ok(Math.min(...by) === 0 && Math.max(...by) > 1.5, `${by.map(h => h.toFixed(1))} by the street`);
 });
 
+test("where the land falls beside our road its face stands under the road's edge or out from it, never in under it", () => {
+  const { s, world: w, route } = world({ z: x => 800 - 0.35 * x }), W = S.raise(w, route, { detail: 1 }), rock = S.MATERIALS.findIndex(m => m.name === 'rock') + 1;
+  const falls = W.road.map((p, n) => ({ y: p.y, o: W.beside[n][1], hw: p.q.w / 2 })).filter(({ y, o }) => y > 60 && y < 540 && o.of === 'rock' && o.h < -1);
+  assert.ok(falls.length > 20, `${falls.length} samples with a face of rock down from the road`);
+  for (let i = 0, n = 0; i < s.pos.length / 3; i++) {
+    const [x, y, z] = s.pos.subarray(i * 3, i * 3 + 3), by = s.mat[i * 4] === rock && x > 0 && x < 6 && z < 799.6 && falls.find(f => Math.abs(f.y - y) < 1.3);
+    if (by) assert.ok(++n && x > by.hw + by.o.E[3] - 0.15, `${(by.hw + by.o.E[3] - x).toFixed(2)} m in under the edge at ${y.toFixed(0)}, ${(800 - z).toFixed(1)} m down`);
+  }
+});
+
 test('in a town the road has a kerb and a pavement; land built up with no house on it is no town', () => {
   const houses = Array.from({ length: 30 }, (_, i) => [i % 2 ? 14 : -14, 20 + i * 20, 9, 8, 0, 6]), town = world({ z: () => 50, land: 7, style: 'nl', country: 'NL', houses, k: 'residential' });
   let kerbs = 0;
