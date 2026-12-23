@@ -50,11 +50,12 @@ test('a tap gives the next of its kind that shows nowhere, and round again', () 
 });
 
 test('every part and number says what it is, in both languages', () => {
-  const said = l => { kept['waaier.lang'] = `"${l}"`; return [PARTS().map(p => [p[1], p[2]]), Object.values(FIELDS()).map(f => f[0])]; };
+  const said = l => { kept['waaier.lang'] = `"${l}"`; return [PARTS().map(p => [p[1], p[2]]), Object.values(FIELDS()).map(f => f[0]), FIELDS().kmh[2]]; };
   const [nl, en] = [said('nl'), said('en')];
   kept['waaier.lang'] = '"nl"';
   assert.equal(nl[0].length, 7);
   assert.equal(nl[1].length, 17);
+  assert.deepEqual([nl[2], en[2]], ['32,4', '32.4'], 'the drawing writes a number as the ride does');
   nl[0].forEach(([name, what], i) => assert.ok(name && what && what !== en[0][i][1]));
 });
 

@@ -6,7 +6,7 @@
 import { WORKOUTS } from './engine/workout.js';
 import { bars } from './screens/graphs.js';
 import { store } from './store.js';
-import { JERSEYS, T, choice, fill, h, icon, inkOn, sheet, toggle } from './ui.js';
+import { JERSEYS, T, choice, fill, fmt, h, icon, inkOn, sheet, toggle } from './ui.js';
 
 // The parts, in the order of the settings: key, name, what it is, and
 // whether it is on until chosen otherwise.
@@ -28,21 +28,21 @@ export const PARTS = () => [
 // kind. A tap on it in the ride gives the next of its kind.
 export const FIELDS = () => ({
   w: [T('Vermogen', 'Power'), 'W', '215', 'power'],
-  wkg: [T('Watt per kilo', 'Watts per kilo'), 'W/kg', '2,9', 'power'],
+  wkg: [T('Watt per kilo', 'Watts per kilo'), 'W/kg', fmt.num(2.9, 1), 'power'],
   w3: [T('Vermogen over 3 s', 'Power over 3 s'), 'W · 3 s', '218', 'power'],
   wavg: [T('Gemiddeld vermogen', 'Average power'), T('W gem.', 'W avg'), '196', 'power'],
   np: [T('Genormaliseerd vermogen', 'Normalised power'), 'W NP', '204', 'power'],
   kj: [T('Arbeid', 'Work'), 'kJ', '412', 'power'],
   rpm: [T('Trapfrequentie', 'Cadence'), 'rpm', '88', 'cadence'],
   hr: [T('Hartslag', 'Heart rate'), 'bpm', '142', 'heart'],
-  kmh: [T('Snelheid', 'Speed'), 'km/h', '32,4', 'speed'],
+  kmh: [T('Snelheid', 'Speed'), 'km/h', fmt.num(32.4, 1), 'speed'],
   vam: [T('VAM, meters klimmen per uur', 'VAM, metres climbed an hour'), T('VAM m/u', 'VAM m/h'), '640', 'speed'],
-  vavg: [T('Gemiddelde snelheid', 'Average speed'), T('km/h gem.', 'km/h avg'), '30,8', 'speed'],
-  slope: [T('Helling', 'Slope'), T('% helling', '% slope'), '4,2', 'speed'],
-  km: [T('Afstand', 'Distance'), 'km', '12,60', 'way'],
+  vavg: [T('Gemiddelde snelheid', 'Average speed'), T('km/h gem.', 'km/h avg'), fmt.num(30.8, 1), 'speed'],
+  slope: [T('Helling', 'Slope'), T('% helling', '% slope'), fmt.num(4.2, 1), 'speed'],
+  km: [T('Afstand', 'Distance'), 'km', fmt.num(12.6, 2), 'way'],
   time: [T('Tijd', 'Time'), T('tijd', 'time'), '34:12', 'way'],
   clock: [T('Klok', 'Clock'), T('klok', 'clock'), '19:42', 'way'],
-  togo: [T('Afstand te gaan', 'Distance to go'), T('km te gaan', 'km to go'), '8,4', 'way'],
+  togo: [T('Afstand te gaan', 'Distance to go'), T('km te gaan', 'km to go'), fmt.num(8.4, 1), 'way'],
   up: [T('Hoogtemeters', 'Ascent'), T('m omhoog', 'm up'), '184', 'way'],
 });
 const FIRST = ['w', 'rpm', 'hr', 'kmh', 'km']; // the large one, then the four small
@@ -154,7 +154,7 @@ function drawing() {
     h('div', { class: 'scene' }, svg('0 0 100 100', ['land', 'M0 45Q30 38 55 44T100 42V100H0Z'], ['road', 'M49 46L30 100H75L52 46Z'])),
     h('div', { class: 'view' },
       h('div', { class: 'race' }, h('strong', {}, T('2e van 3', '2nd of 3')), h('div', { class: 'list' }, h('span', {}, T('finish over 8,4 km', 'finish in 8.4 km')))),
-      h('div', { class: 'course' }, h('div', { class: 'c-top' }, h('span', { class: 'c-left' }, h('b', {}, '4,2%')),
+      h('div', { class: 'course' }, h('div', { class: 'c-top' }, h('span', { class: 'c-left' }, h('b', {}, fmt.num(4.2, 1) + '%')),
         h('span', { class: 'c-right' }, T('klim over 250 m', 'climb in 250 m'))),
         svg('0 0 100 30', ['hill', 'M0 27Q20 26 38 16T70 8T100 20V30H0Z'])),
       o.map && h('div', { class: 'map corner' }, svg('0 0 100 100', ['way', 'M18 80C5 40 40 60 45 35S85 10 82 45S60 95 40 84'])),
