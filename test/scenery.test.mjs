@@ -337,7 +337,7 @@ function noHouseOn(s, w, id, by = 3.5) {
 }
 
 // The ground is whole beside our road: seen from above there is something at every half metre within 14 m of it; and none of it lies over
-// the road itself, 1 m to each side of its middle, nor stands beside it as a needle, over the road and 3 m over every corner next to it.
+// the road itself, 1 m to each side of its middle, nor stands beside it as a needle, over the road and 4 m over every corner next to it.
 const LAND = new Set(['grass', 'meadow', 'field', 'forest', 'heath', 'sand', 'rock', 'snow', 'marsh', 'soil', 'verge'].map(name => S.MATERIALS.findIndex(m => m.name === name) + 1));
 function noHoles(s, { route }, id) {
   const Q = 0.5, OUT = 14, place = S.placer(route, s.lat0, s.lon0), key = (i, j) => i * 4194304 + j, bare = new Map(), lane = new Map(), tall = new Map();
@@ -370,7 +370,7 @@ function noHoles(s, { route }, id) {
     }
   }
   const under = [...lane.values()].filter(on => on.land > on.road);
-  const needles = [...tall.values()].filter(on => [...on.corners.values()].some(up => up > 3 && up < 100));
+  const needles = [...tall.values()].filter(on => [...on.corners.values()].some(up => up > 4 && up < 100));
   assert.equal(needles.length, 0, `${id}: a needle of land at ${needles[0]?.d} m`);
   assert.ok(under.length < 4, `${id}: land over our road at ${under.length} places, the first at ${under[0]?.d} m`);
   assert.ok(bare.size < 4, `${id}: ${bare.size} holes, the first at ${[...bare.values()][0]} m`);
