@@ -133,16 +133,22 @@ try {
   // The level by 1%: taps quicker than the room answers add up.
   for (let i = 0; i < 3; i++) await s.page.getByRole('button', { name: /Niveau voor iedereen: minder/ }).click();
   await until('97% of that', () => peek(a.page, '(app, net) => net.room.clock.level === 0.97'));
+  // The coach's word stays 8 s, to be read on the bike; then it stays in the
+  // line over the road, until the next. Timed on the phone itself, which a
+  // busy machine does not make shorter.
+  const noteOf = r => r.page.evaluate(() => { const n = document.getElementById('note'); return n.classList.contains('show') ? n.textContent : ''; });
+  const held = a.page.evaluate(() => new Promise(ok => {
+    const n = document.getElementById('note'), on = () => n.classList.contains('show') && n.textContent === 'Coach: iedereen 99%';
+    let from = 0;
+    const look = setInterval(() => { if (on()) from ||= performance.now(); else if (from) { clearInterval(look); ok(performance.now() - from); } }, 50);
+  }));
   await s.page.getByRole('button', { name: /Niveau voor iedereen: meer/ }).click();
   await s.page.getByRole('button', { name: /Niveau voor iedereen: meer/ }).click();
   await until('99% of that', async () => (await want(a)) === 296);
-  // The coach's word stays 8 s, to be read on the bike; then it stays in the
-  // line over the road, until the next.
-  const noteOf = r => r.page.evaluate(() => { const n = document.getElementById('note'); return n.classList.contains('show') ? n.textContent : ''; });
   await until('the coach says it', async () => (await noteOf(a)) === 'Coach: iedereen 99%', 3000);
-  await sleep(5000);
-  assert.equal(await noteOf(a), 'Coach: iedereen 99%', 'still there after 5 s');
   await shot(a, 'coach-says-phone');
+  const ms = await held;
+  assert.ok(ms > 5000, `still there after 5 s, not gone after ${Math.round(ms)} ms`);
   await until('then in the line over the road', () => a.page.evaluate(() => document.querySelector('.shelter').textContent === 'Coach: iedereen 99%'), 6000);
   await s.page.getByRole('button', { name: /Niveau van Bram/ }).click();
   await s.page.getByRole('button', { name: /Bram: minder/ }).click();
