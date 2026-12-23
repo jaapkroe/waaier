@@ -81,9 +81,9 @@ function along(code, k, gap, o) {
     const m = JSON.parse(data);
     if (m.t === 'room') host = m.room.host;
     const x = m.t === 'pack' && m.r.find(q => q[0] === host);
-    if (x && !coach) pos(o.spot ?? x[2][0]);
+    if (x && !coach && !o.spot) pos(x[2][0]);
   };
-  const timer = coach && setInterval(() => pos(at + ((Date.now() - t0) / 1000) * v), 250);
+  const timer = setInterval(() => { if (coach || o.spot) pos(coach ? at + ((Date.now() - t0) / 1000) * v : o.spot); }, 250);
   return { stop: () => { clearInterval(timer); ws.close(); } };
 }
 
@@ -148,7 +148,7 @@ async function ride(name) {
   }`);
   if (o.workout) await peek(page, `app => app.session.op('seek', ${o.workout[1]})`);
   await sleep(o.set?.view === '2d' ? 12000 : 4000); // the flags of the start gone, the heart at work
-  if (!o.coach) await until('the crew is near', () => peek(page, 'app => app.session.others.every(x => Math.abs(x.d - app.session.ride.d) < 25)'), 300000);
+  if (!o.coach) await until('the crew is near', () => peek(page, 'app => app.session.others.length === app.session.room.riders.length - 1 && app.session.others.every(x => Math.abs(x.d - app.session.ride.d) < 25)'), 300000);
   const n = await page.evaluate(() => window.drawn || 0);
   if (o.set?.view !== '2d') await until('drawn', () => page.evaluate(was => window.drawn > was + 2, n), 300000);
   await page.evaluate(() => { window.still = true; }); // the last one stands, and the page has time for its numbers
