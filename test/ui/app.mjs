@@ -5,17 +5,19 @@
 // old says so. The probe of the real apps (app/probe.js) rides in it. And the
 // rides of the iPhone app before come along (app/takeover.js), once and over
 // nothing. Under a minute: node test/ui/app.mjs [folder for screenshots]
+// On a Mac, WAAIER_UI_BROWSER=webkit: that ride alone, in WebKit on the Mac's
+// GPU, as an iPhone has them (.github/workflows/ios.yml).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import { PORT, launch, serve, skip, sleep, world } from './lib.mjs';
+import { PORT, WEBKIT, launch, serve, skip, sleep, world } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
-const dir = mkdtempSync(join(tmpdir(), 'waaier-app-')), APP = PORT + 1, SITE = `http://localhost:${PORT}`;
+const dir = mkdtempSync(join(tmpdir(), 'waaier-app-')), APP = PORT + 1, SITE = `http://localhost:${PORT}`, HERE = `http://127.0.0.1:${APP}`;
 execFileSync('node', ['app/bundle.mjs', dir], { env: { ...process.env, APP_SERVER_WAAIER: SITE, APP_BUILD: '7' }, stdio: 'inherit' });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 const shell = createServer((q, r) => {
@@ -42,11 +44,12 @@ async function start(before) {
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.stack || e.message));
   page.on('console', m => { if (/Content Security Policy|blocked by CORS/.test(m.text()) && !/ERR_FAILED/.test(m.text()) && stop) errors.push(m.text()); });
-  await page.goto(`http://localhost:${APP}/`);
+  await page.goto(`${HERE}/`);
   return page;
 }
 const note = page => page.locator('#note').innerText();
-try {
+
+async function app() {
   // No server yet: at home at once, and riding alone is all there is.
   const page = await start(ctx => ctx.addInitScript(() => localStorage.getItem('waaier.me') || localStorage.setItem('waaier.me', '{"name":"Ina","ftp":220}')));
   await page.getByRole('button', { name: /Samen rijden/ }).click();
@@ -68,7 +71,7 @@ try {
   assert.equal(await back(), false, 'home again');
 
   // The server is there: found when the network comes back, without a reload.
-  stop = await serve({ ORIGINS: `http://localhost:${APP}` });
+  stop = await serve({ ORIGINS: HERE });
   await page.evaluate(() => dispatchEvent(new Event('online')));
   await page.waitForFunction(async () => !(await import('/js/main.js')).app.config.offline);
   await page.getByRole('button', { name: /Samen rijden/ }).click();
@@ -80,7 +83,7 @@ try {
   console.log('ok  the app starts without a server, goes back as Android does, finds it when the network is back, opens a group and shares the server’s address');
 
   // Strava lets a site in by its host: the server's.
-  await page.goto(`http://localhost:${APP}/`);
+  await page.goto(`${HERE}/`);
   await page.getByRole('button', { name: /^Koppelen/ }).click();
   await page.getByRole('button', { name: 'Strava koppelen' }).click();
   assert.equal(await page.locator('dialog[open] .copy .literal').innerText(), 'localhost');
@@ -115,32 +118,39 @@ try {
   await at.evaluate(() => localStorage.setItem('else', 'not ours'));
   const text = await run('read()');
   assert.deepEqual(JSON.parse(text), before);
-  await at.goto(`http://localhost:${APP}/empty`);
+  await at.goto(`${HERE}/empty`);
   await run('write(arg)', JSON.stringify({ kept: { 'waaier.me': '{"name":"Ina, now"}' }, rides: [{ id: 2, samples: [[9]] }] }));
   assert.equal(await run('write(arg)', text), 2);
   assert.deepEqual(JSON.parse(await run('read()')), { kept: { ...before.kept, 'waaier.me': '{"name":"Ina, now"}' }, rides: [before.rides[0], { id: 2, samples: [[9]] }] });
-  await at.goto(`http://localhost:${APP}/`);
+  await at.goto(`${HERE}/`);
   await at.getByRole('button', { name: /Ina, now/ }).waitFor();
   await ctx.close();
   console.log('ok  the rides and settings of the app before come along, over nothing the app has');
 
-  // The probe of the real apps, here with the pretend shell.
-  if (!world('zeeland')) skip('zeeland', 'the ride of the apps’ probe');
-  else {
-    const p = await start();
-    await p.evaluate(readFileSync('app/probe.js', 'utf8'));
-    const line = p.locator('#probe', { hasText: /probe: (ok|failed)/ });
-    await line.waitFor({ timeout: 300000 });
-    const said = await line.innerText();
-    assert.match(said, /^probe: ok/, said);
-    assert.ok(await p.evaluate(() => window.told.some(m => m.op === 'awake' && m.on)), 'the screen stays on');
-    if (out) await p.screenshot({ path: `${out}/ride.png` });
-    // A file it saves goes to the shell.
-    await p.evaluate(async () => (await import('/js/ui.js')).saveFile(new File(['x'], 'a.fit')));
-    await p.waitForFunction(() => window.told.some(m => m.op === 'save' && m.files[0].name === 'a.fit' && m.files[0].data === 'eA=='));
-    await p.context().close();
-    console.log('ok  ' + said);
-  }
+}
+
+// The probe of the real apps, here with the pretend shell.
+async function ride() {
+  if (!world('zeeland')) return skip('zeeland', 'the ride of the apps’ probe');
+  const p = await start();
+  await p.evaluate(readFileSync('app/probe.js', 'utf8'));
+  const line = p.locator('#probe', { hasText: /probe: (ok|failed)/ });
+  await line.waitFor({ timeout: 300000 });
+  const said = await line.innerText();
+  assert.match(said, /^probe: ok/, said);
+  assert.ok(await p.evaluate(() => window.told.some(m => m.op === 'awake' && m.on)), 'the screen stays on');
+  if (out) await p.screenshot({ path: `${out}/ride.png` });
+  // A file it saves goes to the shell.
+  await p.evaluate(async () => (await import('/js/ui.js')).saveFile(new File(['x'], 'a.fit')));
+  await p.waitForFunction(() => window.told.some(m => m.op === 'save' && m.files[0].name === 'a.fit' && m.files[0].data === 'eA=='));
+  await p.context().close();
+  console.log('ok  ' + said);
+}
+
+try {
+  if (WEBKIT) stop = await serve({ ORIGINS: HERE });
+  else await app();
+  await ride();
   assert.deepEqual(errors, []);
 } finally {
   await b.close();

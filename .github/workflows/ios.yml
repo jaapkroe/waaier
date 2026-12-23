@@ -35,8 +35,13 @@ jobs:
     needs: worlds
     # App Store Connect takes only builds made with the newest iOS SDK, of
     # Xcode 27. GitHub has few machines with that, and gives up on a run that
-    # finds none: what is not for TestFlight runs on the common one.
-    runs-on: ${{ (inputs.testflight || startsWith(github.ref, 'refs/tags/ios-v')) && 'xcode-27' || 'macos-26' }}
+    # finds none: what is not for TestFlight runs on the common ones, of which
+    # the older has the iOS before this one.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: ${{ fromJSON((inputs.testflight || startsWith(github.ref, 'refs/tags/ios-v')) && '["xcode-27"]' || '["macos-26", "macos-15"]') }}
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -114,12 +119,21 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ios-probe
+          name: ios-probe-${{ matrix.mac }}
           path: |
             shots
             server.log
             webkit.log
           retention-days: 7
+      # In a simulator WebKit draws through a process of the simulator's own, on
+      # the Mac itself with the Mac's GPU, as on an iPhone with the phone's.
+      - name: The 3D world in the Mac's own WebKit
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: |
+          npm i --no-save playwright && npx playwright install webkit
+          WAAIER_UI_BROWSER=webkit node test/ui/app.mjs shots
+          sips -Z 480 -s format jpeg -s formatOptions 50 shots/ride.png --out s.jpg >/dev/null && echo "SHOT $(base64 < s.jpg | tr -d '\n')"
       # Also when the probe failed: whether the app is whole is another question.
       - name: Archive for a device, unsigned
         if: ${{ !cancelled() }}

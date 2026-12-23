@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 
 const require = createRequire(import.meta.url);
-const { chromium } = (() => { for (const p of ['playwright', '/opt/node22/lib/node_modules/playwright']) { try { return require(p); } catch { /* the next */ } } throw new Error('npm i playwright'); })();
+const { chromium, webkit } = (() => { for (const p of ['playwright', '/opt/node22/lib/node_modules/playwright']) { try { return require(p); } catch { /* the next */ } } throw new Error('npm i playwright'); })();
 
 // WAAIER_UI_PORT: another port, for checks that run beside others.
 export const PORT = Number(process.env.WAAIER_UI_PORT) || 18111;
@@ -78,7 +78,9 @@ function mapTile(tx, ty) {
 export const world = id => existsSync(join('web', 'worlds', `${id}.bin`));
 export const skip = (id, what) => console.log(`skip  ${what}: no world of ${id} here (make worlds)`);
 
-export const launch = () => chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
+// WAAIER_UI_BROWSER=webkit: Safari's engine, for the check that asks for it (app.mjs).
+export const WEBKIT = process.env.WAAIER_UI_BROWSER === 'webkit';
+export const launch = () => WEBKIT ? webkit.launch() : chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
 
 // Safari on an iPhone, which has no Bluetooth, as no browser there has.
 export const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
