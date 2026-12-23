@@ -743,7 +743,7 @@ try {
   const planned = pl.page.locator('.plan-next');
   assert.match(await planned.innerText(), /^Basis, week 1 van 6: training 1 van 3\s+FTP-test \(ramp\)/);
   await pp('Sla deze over');
-  assert.match(await planned.innerText(), /^Basis, week 1 van 6: training 2 van 3\s+Rustig samen/);
+  assert.match(await planned.innerText(), /^Basis, week 1 van 6: training 2 van 3\s+Rustig rijden/);
   await planned.locator('button.pick').click();
   await pl.page.locator('dialog[aria-label="Trainingen"]').waitFor({ state: 'detached' });
   await pl.page.getByText('Veertig minuten rustig doortrappen', { exact: false }).waitFor();
@@ -784,7 +784,7 @@ try {
   assert.equal(await pl.page.evaluate(() => localStorage.getItem('waaier.live')), null, 'no ride left open');
   assert.equal(await pl.page.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length), 0, 'none kept');
   await pp('Alleen rijden', { exact: false });
-  await pl.page.locator('dialog button.pick', { hasText: 'Rustig samen' }).waitFor();
+  await pl.page.locator('dialog button.pick', { hasText: 'Rustig rijden' }).waitFor();
   await pp('Start');
   await until('riding the plan’s next', () => peek(pl.page, '(app) => app.session?.workout?.id === "easy" && app.session.rec.samples.length > 0'));
   await pl.page.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (samples.length < 2000) samples.push([...samples.at(-1)]); });
@@ -813,7 +813,7 @@ try {
   assert.equal(await peek(pl.page, '(app) => app.session.testOff'), '');
   await pp('Stop');
   await pp(/Stop en bewaar/);
-  await pl.page.getByText('Gedaan voor je schema. Volgende keer: Rustig samen.').waitFor();
+  await pl.page.getByText('Gedaan voor je schema. Volgende keer: Rustig rijden.').waitFor();
   assert.deepEqual(await pl.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.schedule'))), { id: 'base', n: 1 });
   console.log('ok  a plan: the next workout ready, from home too, skipped, deleted or ridden, then the one after; its FTP test counts once it gives one');
   console.log('ok  a ride deleted at the stop, after a second question: nothing kept, its records out of the book again, the plan not on');

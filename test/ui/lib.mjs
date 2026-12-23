@@ -179,7 +179,7 @@ export const pastRides = page => page.evaluate(async () => {
   const keep = rec => rides.put({ id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, rec.meta.ftp) });
   for (let k = 0; k < 24; k++) {
     const ftp = k < 6 ? 180 : k < 14 ? 220 : 250;
-    const rec = new Recorder({ start: Date.now() - (70 - k * 3) * DAY, ftp, est: k < 6, kg: 72, name: k % 3 ? 'Rustig samen' : 'Sweetspot 3×10', maxhr: 188 });
+    const rec = new Recorder({ start: Date.now() - (70 - k * 3) * DAY, ftp, est: k < 6, kg: 72, name: k % 3 ? 'Rustig rijden' : 'Sweetspot 3×10', maxhr: 188 });
     for (let t = 0; t < 1800 + (k % 4) * 600; t++) {
       rec.add({ power: Math.round(ftp * (0.6 + 0.3 * Math.sin(t / 300) ** 2)) + (t % 997 < 5 ? 400 : 0), cadence: 88, hr: 130, v: 8, d: t * 8 });
       rec.samples.at(-1)[0] = t;

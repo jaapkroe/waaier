@@ -22,7 +22,7 @@ const stairs = n => Array.from({ length: n }, (_, i) => ({ s: STAIR, p: round2(F
 
 // Each with what it is for and how it feels, in one plain sentence.
 export const WORKOUTS = [
-  { id: 'easy', name: ['Rustig samen', 'Easy together'], steps: [warm(300), { s: 1800, p: 0.65, rpm: 88 }, cool()],
+  { id: 'easy', name: ['Rustig rijden', 'Easy ride'], steps: [warm(300), { s: 1800, p: 0.65, rpm: 88 }, cool()],
     about: ['Veertig minuten rustig doortrappen: goed voor je basis, en je kunt er makkelijk bij praten.',
       'Forty minutes of easy pedalling: good for your base, and easy enough to talk.'] },
   { id: 'long90', name: ['Duurrit 90 min', 'Endurance 90 min'], steps: [warm(600), ...rep(3, { s: 1320, p: 0.68 }, { s: 180, p: 0.68, rpm: 100 }), cool()],
