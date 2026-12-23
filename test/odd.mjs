@@ -521,10 +521,12 @@ function ground(s, say) {
   };
   // The height map as heights.js moves it to our road: by how much, the middle of what it is round about, as a bank raised there is in it too,
   // but not by those roads, to which the land is cut.
-  const moved = road.map((p, n) => {
+  const by8 = road.map((p, n) => {
     const at = n % 8 ? [] : [-110, -80, -55, 55, 80, 110].map(o => [p.x + p.ca * o, p.y - p.sa * o]), clear = at.filter(q => side(...q) === null), by = (clear.length ? clear : at).map(q => land.at(...q) - F.at(...q));
     return by.sort((a, b) => a - b)[by.length >> 1] || 0;
   });
+  // Evened out over some 80 m either way, as that is there.
+  const moved = by8.map((v, n) => { let t = 0, all = 0; if (!(n % 8)) for (let k = -4; k <= 4; k++) if (n + k * 8 in by8) { t += by8[n + k * 8]; all++; } return t / (all || 1); });
   // Nor its shore, which a map of 30 m has as high as the land.
   const shore = (x, y) => [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]].some(([a, b]) => wide(x + a, y + b));
   for (const o of OUTS) {
@@ -539,7 +541,9 @@ function ground(s, say) {
       if (Math.abs(by) > 1.2) off.push({ ...q, size: Math.abs(by) * 6, what: `${Math.abs(by).toFixed(1)} m ${by > 0 ? 'over' : 'under'} both the height map and our road` });
       if (q.wet || q.side !== null) return;
       const K = 8, w = q.z - mean(row, i, K, v => v.z), r = q.road - mean(row, i, K, v => v.road), m = q.map - mean(row, i, K, v => v.map);
-      if (Math.abs(w) > 1 && Math.abs(r) < 0.4 && (!hill || Math.abs(w - m) > 0.6 * Math.abs(w))) waves.push({ ...q, size: Math.abs(w) * (Math.abs(w - m) > 0.6 * Math.abs(w) ? 8 : 3), what: `${w > 0 ? 'a hump' : 'a hollow'} of ${Math.abs(w).toFixed(1)} m; the height map ${m.toFixed(1)}` });
+      // More than the map does there, not less.
+      const more = (w - m) * Math.sign(w) > 0.6 * Math.abs(w);
+      if (Math.abs(w) > 1 && Math.abs(r) < 0.4 && (!hill || more)) waves.push({ ...q, size: Math.abs(w) * (more ? 8 : 3), what: `${w > 0 ? 'a hump' : 'a hollow'} of ${Math.abs(w).toFixed(1)} m; the height map ${m.toFixed(1)}` });
     });
   }
   for (const [law, list] of [['land', off], ['waves', waves]]) for (const g of near(list, 16)) {
