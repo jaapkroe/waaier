@@ -483,6 +483,16 @@ test('a railway level with our road crosses it with its rails', () => {
   assert.ok(rails.size >= 5, `rails at ${[...rails]} m from its middle`);
 });
 
+test('where a railway crosses ours no wall stands over its track, and one that ends by itself has a buffer', () => {
+  // Ours along a slope, with a wall on its high side; the railway across it, another that ends 30 m from ours, and one that goes on from its end.
+  const slope = { z: x => 100 + 0.35 * Math.max(-15, Math.min(15, x)), runs: () => 100, land: 4 }, rail = (...pts) => ['standard_gauge', pts];
+  const { s, W } = world({ ...slope, rails: [rail([-150, 300], [150, 300]), rail([30, 400], [140, 400]), rail([140, 400], [280, 400])] });
+  const high = (r, y) => Math.max(...[4, 4.5, 5, 5.5, 6].map(x => top(r, x, y)[0]));
+  assert.ok(high(s, 340) > 101 && high(s, 300) < 101, `the side is ${high(s, 340)} m high along ours, ${high(s, 300)} m at the track`);
+  const buffers = fitted(W, 'box', 'bit').concat(corners(s, 'deco').map(([x, y, z]) => ({ x, y, z }))).filter(f => Math.abs(f.y - 400) < 1.3 && f.x > 20);
+  assert.ok(buffers.some(f => Math.abs(f.x - 31) < 0.5) && !buffers.some(f => f.x > 120), 'a buffer at its loose end alone');
+});
+
 test('a railway is in a tunnel where the land goes up as none can, with a mouth at each end, and does not come over our road there', () => {
   // A hill of 40 m under our road, the railway straight through it.
   const hill = x => 100 + 40 * Math.exp(-((x / 45) ** 2)), { s } = world({ z: hill, land: 4, rails: [['standard_gauge', [[-290, 300], [290, 300]]]] }), rails = corners(s, 'mark').filter(([x, y]) => Math.abs(y - 300) < 0.9 && Math.abs(x) > 4);

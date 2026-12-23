@@ -170,7 +170,7 @@ A road that crosses over ours gets a bridge that clears it, with the land rising
 to meet it (`over.js`): the map says that there is a bridge, not how high. A
 main road on level land stays level, and there our own route dips under it
 (`routes/under.mjs`). Rails do the same (`rails.js`), and where a railway
-crosses ours level its rails go over it. Where the land goes up as no railway
+crosses ours level its rails go over it, with our sides open there. Where the land goes up as no railway
 can, it is in a tunnel and has a mouth at each end; of one lifted or closed only
 the bridges and the banks up to them stand. Any other bridge of the map's runs
 straight from the land or the bridge it begins on to where it ends

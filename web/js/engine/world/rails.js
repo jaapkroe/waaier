@@ -2,11 +2,11 @@
 import { FRONTS } from '../things.js';
 import { MAT } from './land.js';
 import { EX, LINES, RAIL_CLEAR, RAIL_DECK, RAIL_GRADE } from './levels.js';
-import { hex, spot } from './maths.js';
+import { hex, spot, toLine } from './maths.js';
 import { lifted, piers, runOf } from './over.js';
 
 // m a railway climbs in a metre at most; one of another class (a funicular, a tram, the monorail of a vineyard) climbs as the land does.
-const CLIMBS = { standard_gauge: 0.04, light_rail: 0.07, narrow_gauge: 0.12 };
+const CLIMBS = { standard_gauge: 0.04, light_rail: 0.07, narrow_gauge: 0.15 };
 const HILL = 15, MOUTH = 4; // m of land over it: with so much somewhere it is in a tunnel there, from where it has MOUTH over it
 const BED = 1.7;            // m from its middle to the edge of its ballast
 
@@ -46,9 +46,34 @@ export function layTracks(W) {
   Object.assign(W, { tracks });
 }
 
+// Where those cross ours level (W.crossings): our sample there, the place, the way the railway runs and how square it crosses (cos). There
+// our sides open as at a street's mouth, with no wall or kerb over the track.
+export function crossRails(W) {
+  const { tracks, road, nearRoad, deck, onRoad, mouth } = W, crossings = [];
+  for (const { pts, bridge, gone } of tracks) {
+    if (bridge || gone) continue;
+    let last = null;
+    for (const [x, y] of runOf(pts, () => 0)) {
+      const { n } = nearRoad(x, y, 12), p = road[n], off = p && (x - p.x) * p.ca - (y - p.y) * p.sa, a = last;
+      last = p && { x, y, n, off };
+      // From the last point on one side of ours to this one on the other.
+      if (!a || !last || !a.off || a.off * off > 0 || Math.abs(n - a.n) > 8 || deck[n] || onRoad[n]) continue;
+      const l = Math.hypot(x - a.x, y - a.y) || 1, ux = (x - a.x) / l, uy = (y - a.y) / l, cos = Math.abs(ux * p.ca - uy * p.sa);
+      if (cos < 0.35) continue; // it runs along ours
+      const t = (l * Math.abs(a.off)) / Math.max(0.01, Math.abs(a.off) + Math.abs(off)), at = { n, x: a.x + ux * t, y: a.y + uy * t, ux, uy, cos };
+      crossings.push(at);
+      for (let k = Math.max(0, n - 12); k < Math.min(road.length, n + 13); k++) for (const e of [0, 1]) {
+        const o = (e ? 1 : -1) * (road[k].q.w / 2), dx = road[k].x + road[k].ca * o - at.x, dy = road[k].y - road[k].sa * o - at.y;
+        if (Math.abs(dx * uy - dy * ux) < BED + 1.3) mouth[e][k] = 1;
+      }
+    }
+  }
+  Object.assign(W, { crossings });
+}
+
 // The railways, their bridges and their banks.
 export function drawRails(W) {
-  const { tracks, detail, mine, C, near, road, nearRoad, surface, deck, onRoad, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad, offWays, decks, known } = W;
+  const { tracks, crossings, detail, mine, C, near, road, nearRoad, surface, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad, offWays, decks, known } = W;
   // Railways: a bed of ballast, two rails, and masts for the wires in the
   // Netherlands. Over a bridge on a deck on piers, at heights straight from
   // end to end; one over our road RAIL_CLEAR m clear of it, and the railway
@@ -57,6 +82,8 @@ export function drawRails(W) {
   // The bridges first: where one ends raised for ours, the railway on rises to it.
   const rails = [...tracks].sort((a, b) => b.bridge - a.bridge), raised = new Map();
   const joined = new Set(rails.filter(r => !r.bridge).flatMap(({ pts }) => [spot(pts[0]), spot(pts.at(-1))]));
+  // Whether one of those runs on at the end p of this one.
+  const onward = ([x, y], own) => tracks.some(({ pts }) => pts !== own && pts.some((b, i) => i && toLine(x, y, pts[i - 1], b) < 1.5));
   // Points o m to the left of a line's, dz up.
   const offset = (P, o, dz = 0) => P.map((p, i) => {
     const q = P[Math.min(P.length - 1, i + 1)], b = P[Math.max(0, i - 1)], dx = q[0] - b[0], dy = q[1] - b[1], l = Math.hypot(dx, dy) || 1;
@@ -124,15 +151,31 @@ export function drawRails(W) {
         const a = all[Math.max(0, i - 1)], b = all[Math.min(all.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
         return beside(p, (b[0] - a[0]) / l, (b[1] - a[1]) / l);
       });
-      runs = onGround(line, 4, (x, y) => mine(x, y) && clear(x, y) && (!gone || rise(x, y, -Infinity) > G.at(x, y))).map(run => run.map(([x, y, z]) => [x, y, rise(x, y, z)]));
+      // Cut where it comes to ours, to a hand.
+      const laid = line.flatMap((p, i) => {
+        const q = line[i + 1], on = clear(...p);
+        if (!q || clear(...q) === on) return [p];
+        let [t0, t1] = [0, 1];
+        const at = t => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+        for (let k = 0; k < 6; k++) { const t = (t0 + t1) / 2; if (clear(...at(t)) === on) t0 = t; else t1 = t; }
+        return [p, at(on ? t0 : t1)];
+      });
+      runs = onGround(laid, 4, (x, y) => mine(x, y) && clear(x, y) && (!gone || rise(x, y, -Infinity) > G.at(x, y))).map(run => run.map(([x, y, z]) => [x, y, rise(x, y, z)]));
       for (const run of runs) bank(run);
       // What is out of use is grown over, and has neither rails nor masts.
       if (gone) {
         for (const run of runs) for (const part of cut(run)) penAt(part[0][0], part[0][1], 'road').strip(part.map(([x, y, z]) => [x, y, z + 0.02]), 2 * BED, GROWN, MAT.verge);
         continue;
       }
-      level(pts);
       for (const way of mouths) mouth(way);
+      // A track that ends by itself has a buffer there.
+      for (const [p, q] of [[pts[0], pts[1]], [pts.at(-1), pts.at(-2)]]) {
+        const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, x = p[0] - (p[0] - q[0]) / l, y = p[1] - (p[1] - q[1]) / l;
+        if (!detail || !near.inside(x, y) || !mine(x, y) || !clear(x, y) || far2(x, y) > LINES || mouths.some(([m]) => spot(m) === spot(p)) || onward(p, pts)) continue;
+        const z = rise(x, y, G.at(x, y)), F = penAt(x, y, 'deco'), turn = Math.atan2(p[1] - q[1], p[0] - q[0]);
+        for (const o of [-0.72, 0.72]) F.box(x - Math.sin(turn) * o, y + Math.cos(turn) * o, z, 0.25, 0.18, 0.9, turn, RAILC);
+        F.box(x, y, z + 0.65, 0.3, 2.3, 0.35, turn, hex('#b23a30'));
+      }
     }
     for (const run of runs) {
       if (run.length < 2) continue;
@@ -158,28 +201,15 @@ export function drawRails(W) {
       }
     }
   }
-  // Over our road, level: its rails let into slabs, from the one side to the other.
-  function level(pts) {
-    const slabs = [];
-    let last = null;
-    for (const [x, y] of runOf(pts, () => 0)) {
-      const { n } = nearRoad(x, y, 12), p = road[n], off = p && (x - p.x) * p.ca - (y - p.y) * p.sa, a = last;
-      last = p && { x, y, n, off };
-      // From the last point on one side of ours to this one on the other.
-      if (!a || !last || a.off * off > 0 || Math.abs(n - a.n) > 8 || deck[n] || onRoad[n] || !mine(x, y)) continue;
-      const l = Math.hypot(x - a.x, y - a.y) || 1, ux = (x - a.x) / l, uy = (y - a.y) / l, cos = Math.abs(ux * p.ca - uy * p.sa);
-      if (cos < 0.35) continue; // it runs along ours
-      const t0 = (l * Math.abs(a.off)) / Math.max(0.01, Math.abs(a.off) + Math.abs(off)), half = (p.q.w / 2 + BED + 0.5) / cos; // on to where its ballast begins
-      slabs.push(Array.from({ length: 13 }, (_, i) => {
-        const t = t0 + half * (i / 6 - 1), qx = a.x + ux * t, qy = a.y + uy * t, o = road[nearRoad(qx, qy, 20).n], to = (qx - o.x) * o.ca - (qy - o.y) * o.sa;
-        return [qx, qy, Math.abs(to) > o.q.w / 2 ? G.at(qx, qy) + 0.02 : surface(o, to)];
-      }));
-    }
-    for (const run of slabs) {
-      const pen = penAt(run[6][0], run[6][1], 'mark');
-      pen.strip(run.map(([x, y, z]) => [x, y, z + 0.012]), 2.6, hex('#85827a'));
-      for (const e of [-0.72, 0.72]) pen.strip(offset(run, e, 0.02), 0.12, RAILC);
-    }
+  // Where one crosses ours level: its rails let into slabs, from the one side to the other.
+  for (const { n, x, y, ux, uy, cos } of crossings) {
+    if (!mine(x, y)) continue;
+    const half = (road[n].q.w / 2 + BED + 0.3) / cos, pen = penAt(x, y, 'mark'), run = Array.from({ length: 13 }, (_, i) => {
+      const t = half * (i / 6 - 1), qx = x + ux * t, qy = y + uy * t, o = road[nearRoad(qx, qy, 20).n], to = (qx - o.x) * o.ca - (qy - o.y) * o.sa;
+      return [qx, qy, Math.abs(to) > o.q.w / 2 ? G.at(qx, qy) + 0.02 : surface(o, to)];
+    });
+    pen.strip(run.map(([a, b, z]) => [a, b, z + 0.012]), 2.6, hex('#85827a'));
+    for (const e of [-0.72, 0.72]) pen.strip(offset(run, e, 0.02), 0.12, RAILC);
   }
   // The mouth of a tunnel: a box of stone, open in front, from there on into the hill to where the land lies over it; none where a road comes first.
   function mouth(way) {
@@ -228,7 +258,7 @@ export function drawRails(W) {
     // Its ends closed, by a wall under the bridge it comes to.
     for (const [P, Q] of [[run[0], run[1]], [run.at(-1), run.at(-2)]]) {
       const l = Q ? Math.hypot(P[0] - Q[0], P[1] - Q[1]) : 0, h = P[2] - G.at(P[0], P[1]) + 0.3;
-      if (h < 0.6 || l < 0.1) continue;
+      if (h < 0.42 || l < 0.1) continue;
       const ux = (P[0] - Q[0]) / l, uy = (P[1] - Q[1]) / l, b = blockAt(P[0], P[1]), m = meshOf(b, 'road'), [wl, wr] = [-1, 1].map(e => OUT + wideOf(P, uy * e, -ux * e, h));
       const v = [[-wl, -h], [wr, -h], [OUT, 0], [-OUT, 0]].map(([o, up]) => {
         const [x, y, z] = [P[0] + uy * o, P[1] - ux * o, P[2] + up];

@@ -188,7 +188,7 @@ export function shapeLand(W) {
   if (over.length) for (let k = 0; k < N; k++) if (isWet[k]) land[k] -= sunk(near.x(k % near.w), near.y(Math.floor(k / near.w)), land[k]);
   // How far (x, y) lies from our road's edge, d m from its middle at sample n: beyond its end and under its bridges there is none.
   const offOurs = (x, y, d, n) => (past(n, x, y) > 0 || deck[n] === 1 ? Infinity : d - road[n].q.w / 2);
-  const railsOver = (W.world.rails || []).filter(([, pts, bridge]) => bridge && pts.length > 1 && crossingOf(W, pts) >= 0).map(([, pts]) => pts);
+  const railsOver = W.tracks.filter(({ pts, bridge }) => bridge && crossingOf(W, pts) >= 0).map(({ pts }) => pts);
   const { laid, lineBy, lift, uneven } = layRoads(W, land, [...over.map(([, pts]) => pts), ...railsOver].flatMap(pts => [pts[0], pts.at(-1)]), (x, y) => {
     const { n, d } = nearRoad(x, y, R), p = road[n], tip = p ? tipAt(x, y) : null;
     // What comes onto a bridge with ours does so at its end, beside us.

@@ -28,7 +28,7 @@ import { joinParts, planStreets, drawHouses } from './world/houses.js';
 import { fillLife } from './world/life.js';
 import { packWorld, usesOf } from './world/pack.js';
 import { drawOvers, liftBridges } from './world/over.js';
-import { drawRails, layTracks } from './world/rails.js';
+import { crossRails, drawRails, layTracks } from './world/rails.js';
 import { drawRoofs } from './world/roofs.js';
 import { sampleRoad, planMarks, cutRoad, drawRoad, drawLines } from './world/road.js';
 import { putRails } from './world/barriers.js';
@@ -96,6 +96,7 @@ export function raise(world, route, { detail = 1, step, sky, span, held = span &
   sampleRoad(W);
   layWater(W);
   findDecks(W);
+  layTracks(W);
   shapeLand(W);
   liftBridges(W);
   settleTowns(W);
@@ -106,7 +107,7 @@ export function raise(world, route, { detail = 1, step, sky, span, held = span &
   planMarks(W);
   planSides(W);
   joinWays(W);
-  layTracks(W);
+  crossRails(W);
   fileWays(W);
   cutSmall(W);
   shapeSides(W);

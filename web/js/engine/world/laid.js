@@ -89,7 +89,7 @@ export function layRoads(W, land, ends, own) {
 // Those roads as lines: their points P (of what: foot 1 where it is walked on, half its width, its weight; z: how high the land is there;
 // next: the points next to it, with how far that is), the links between them [a, b, foot, hw], and each point by its place (at): two roads
 // meet in a point of the map's.
-function linesOf({ world, S, near, road, isWet, wet, cls }, land) {
+function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
   const { w, h, cell } = near, C = 50, P = [], links = [], at = new Map(), far = Math.ceil(SEEN[0] / C) + 1;
   // How far ours is, in squares of C m.
   const cw = Math.ceil((w * cell) / C) + 1, ch = Math.ceil((h * cell) / C) + 1, off = new Float32Array(cw * ch).fill(Infinity);
@@ -121,8 +121,8 @@ function linesOf({ world, S, near, road, isWet, wet, cls }, land) {
     const foot = +WALKED.test(k);
     return [pts, { foot, hw: sideOf([k, surf], S).w / 2, weight: foot ? 0.3 : rankOf(k) }];
   });
-  // A railway too.
-  for (const [, pts, bridge] of world.rails || []) if (!bridge) lines.push([pts, { foot: 0, hw: RAIL_DECK[0] / 2, weight: 6 }]);
+  // A railway too (rails.js).
+  for (const { pts, bridge, gone } of tracks) if (!bridge && !gone) lines.push([pts, { foot: 0, hw: RAIL_DECK[0] / 2, weight: 6 }]);
   for (const [pts, of] of lines) {
     const { foot } = of;
     let last = -1;
