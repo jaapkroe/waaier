@@ -270,7 +270,7 @@ int dress(int part, highp vec3 p, vec3 n, out int kit, out float two) {
 
 // Black cloth and paint as dark as they are, with light enough on them to show their form.
 const [WHITE, BLACK, YELLOW, SKY, NAVY] = COLOURS.slice(8), GREY = '#c9ccd0';
-// Skins from light to dark, and hair, each named in screens/me.js. By a name, from DARK_SKIN on only the dark hair (the first two) or grey.
+// Skins from light to dark, and hair, each named in screens/wardrobe.js. By a name, from DARK_SKIN on only the dark hair (the first two) or grey.
 export const SKINS = ['#f3d2b6', '#e8bc98', '#d9a47c', '#b97c53', '#8f5a38', '#6a3f26', '#4e2d1c'];
 const DARK_SKIN = 4, GREY_HAIR = '#9a9a96';
 export const HAIRS = ['#1e1612', '#3b2618', '#5b3d28', '#8a5a33', '#b58a52', '#d8bd86', '#8e4325', GREY_HAIR];

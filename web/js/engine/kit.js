@@ -61,11 +61,15 @@ export function apart(colors) {
     return best;
   });
 }
-// ... of its riders, by their id; kept while they are the same, as the ride asks every frame.
+// ... of its riders, by their id, who only watches after all who ride, as no
+// dot or place is theirs; kept while they are the same, as the ride asks every frame.
 let last = {};
 export function hues(riders) {
-  const key = riders.map(r => `${r.id} ${r.color}`).join();
-  if (key !== last.key) { const c = apart(riders.map(r => r.color)); last = { key, of: new Map(riders.map((r, i) => [r.id, c[i]])) }; }
+  const key = riders.map(r => `${r.id} ${r.color} ${!!r.watch}`).join();
+  if (key !== last.key) {
+    const all = [...riders].sort((a, b) => !!a.watch - !!b.watch), c = apart(all.map(r => r.color));
+    last = { key, of: new Map(all.map((r, i) => [r.id, c[i]])) };
+  }
   return last.of;
 }
 

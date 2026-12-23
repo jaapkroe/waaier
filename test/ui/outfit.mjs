@@ -88,6 +88,10 @@ try {
   const tile = (r, name) => r.page.evaluate(n => [...document.querySelectorAll('.tile')].find(t => t.textContent.includes(n))?.style.getPropertyValue('--c'), name);
   assert.deepEqual([await tile(h, 'Lotte'), await tile(h, 'Jij')], c1);
   await shot(h, 'road');
+  // The race kept with the ride has them in the room's order on both phones, not me first: on the results each has the colour of the way.
+  const kept = r => peek(r.page, '(app) => app.session.race().riders.map(x => x.name)');
+  for (const r of all) await until('both in the race', async () => (await kept(r)).length === 2);
+  assert.deepEqual([await kept(a), await kept(h)], [['Lotte', 'Henk'], ['Lotte', 'Henk']]);
   // Dressed anew on the way: on her own tile and on his.
   await settings(a.page, 'Renner');
   await until('her rider in the settings', async () => (await seen('#f2c230')) > 0.006);

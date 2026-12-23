@@ -325,10 +325,13 @@ export class Session {
 
   // The race for the results: where the line was, on the FTP % level or not, the
   // stretches, and each one's times; place and of: mine, and how many rode.
+  // The riders in the room's order, so that each has the colour it had on the way (engine/kit.js's apart).
   race() {
     if (!this.finish && !this.segs.length) return null;
+    const room = this.room || this.seenRoom, order = [...room.riders, ...(room.done || [])].map(x => x.id), at = x => order.indexOf(x.id);
     // How far each got, for the order of who is not in yet.
-    const riders = this.racers.map(({ id, name, color, est, times, d, me: mine }) => ({ id, name, color, est, times, d: Math.round(d || 0), ...(mine ? { me: true } : {}) }));
+    const riders = this.racers.map(({ id, name, color, est, times, d, me: mine }) => ({ id, name, color, est, times, d: Math.round(d || 0), ...(mine ? { me: true } : {}) }))
+      .sort((a, b) => at(a) - at(b));
     const res = result(riders);
     return { line: this.finish, even: !!this.plan.even, ride: this.rideNo, segs: this.segs, riders, place: res.find(x => x.me)?.place || 0, of: riders.length };
   }

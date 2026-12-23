@@ -4,7 +4,7 @@
 import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { Mean, csv, leadChange, leaderOf } from '../engine/group.js';
-import { apart } from '../engine/kit.js';
+import { hexOf, hues } from '../engine/kit.js';
 import { finishLine, segments } from '../engine/race.js';
 import { judge, loose, powerMargin } from '../engine/workout.js';
 import { got, net } from '../net.js';
@@ -443,7 +443,7 @@ export function groupSheet(watched = false) {
   const now = () => JSON.stringify([net.room?.sums || [], watched && [...(net.room?.riders || []), ...(net.room?.done || [])].map(x => x.times)]);
   const d = sheet(T('De groep na de rit', 'The group after the ride'), draw => {
     const r = net.room;
-    const sums = r?.sums || [], hue = apart(sums.map(x => x.color));
+    const sums = r?.sums || [], hue = hues(r?.riders || []);
     const race = watched && r && roomRace(r);
     seen = now();
     clearInterval(timer);
@@ -452,7 +452,7 @@ export function groupSheet(watched = false) {
     return [
       race && [raceBoard(race), stretchBoard(race)],
       !sums.length && h('p', {}, T('Nog geen getallen: die komen zodra de rijders stoppen.', 'No numbers yet: they come as the riders stop.')),
-      sums.map((x, i) => h('div', { class: 'gsum', style: { '--c': hue[i] } },
+      sums.map(x => h('div', { class: 'gsum', style: { '--c': hue.get(x.id) || hexOf(x.color) } },
         h('b', {}, x.name + (x.id === net.you ? T(' (jij)', ' (you)') : '')),
         h('div', { class: 'stats' },
           stat(fmt.time(x.secs), T('gereden', 'ridden')), stat(fmt.km(x.dist), T('km', 'km')),

@@ -50,6 +50,9 @@ test('riders in the same jersey are told apart', () => {
   const riders = [{ id: 'a', color: 2 }, { id: 'b', color: 2 }], of = hues(riders);
   assert.deepEqual([...of], [['a', COLOURS[2]], ['b', apart([2, 2])[1]]]);
   assert.equal(hues(riders.map(x => ({ ...x }))), of, 'kept while the group is the same');
+  // Who coaches without a bike takes no rider's colour.
+  const coached = hues([{ id: 'a', color: 2, watch: true }, { id: 'b', color: 2 }]);
+  assert.deepEqual([coached.get('b'), coached.get('a')], [COLOURS[2], apart([2, 2])[1]]);
 });
 
 // A kit by chance is whole and one a rider would wear: a second colour that
