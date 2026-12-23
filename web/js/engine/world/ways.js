@@ -129,9 +129,9 @@ export function planSides(W) {
       p.rx = dy * k2; p.ry = -dx * k2;
       // Out in the water there is none that is no bridge, but a road on its quay, or up to its bridge (laid.js).
       p.off = !near.inside(p.x, p.y) || (bridge !== 1 && wet(cls.nearest(p.x, p.y)) && (WALKED.test(k) || G.at(p.x, p.y) < (waterAt(p.x, p.y) ?? -Infinity) + 0.2));
-      // Nobody walks up a wall: a path the map has over a cut beside our road ends below it, and goes on above.
-      const level = (x, y) => L.at(x, y) + (bankAt ? bankAt(x, y) : 0), climb = () => Math.abs(level(p.x + dx * 4, p.y + dy * 4) - level(p.x - dx * 4, p.y - dy * 4));
-      if (bridge !== 1 && WALKED.test(k) && far2(p.x, p.y) < 60 && climb() > 4) p.off = true;
+      // Nobody walks up a wall: a path the map has over a cut beside our road, or over the wall there, ends below it, and goes on above.
+      const level = (x, y) => L.at(x, y) + (bankAt ? bankAt(x, y) : 0), climb = (at, m) => Math.abs(at(p.x + dx * m, p.y + dy * m) - at(p.x - dx * m, p.y - dy * m));
+      if (bridge !== 1 && WALKED.test(k) && far2(p.x, p.y) < 60 && (climb(level, 4) > 4 || climb((x, y) => G.at(x, y), 0.8) > 1.1)) p.off = true;
       p.under = p.along = false;
       p.z = zOf(p.x, p.y);
       if (far2(p.x, p.y) < 30) {

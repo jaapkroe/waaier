@@ -308,6 +308,13 @@ test('a path that leaves ours goes down from the land beside it, without a hump'
   for (let x = 5; x < 40; x += 1) assert.ok(top(s, x + 1, 300)[0] < top(s, x, 300)[0] + 0.12, `${x} m from ours it goes up ${top(s, x + 1, 300)[0] - top(s, x, 300)[0]} m`);
 });
 
+// The bank of a road along a slope goes down beyond the footway that runs along it: it went down from the road's edge, with the footway on it.
+test('a footway along our road is level with it, also where the land falls away beyond', () => {
+  const { s } = world({ z: x => 200 - 0.6 * Math.max(0, x - 6), roads: [['footway', null, [[5, 60], [5, 540]]]] });
+  for (let y = 80; y < 520; y += 5) near(top(s, 5, y)[0], 200, 0.3, `the footway at ${y} m`);
+  assert.ok(top(s, 14, 300)[0] < 197, 'the slope beyond it');
+});
+
 // A cycle path that ours rides for a while and that turns off to a bridge close by (Nijmegen, 2,965 m): the few metres between were taken for
 // ours too, and the bridge began in the grass.
 test('a path that turns off ours to a bridge beside it goes up to that', () => {

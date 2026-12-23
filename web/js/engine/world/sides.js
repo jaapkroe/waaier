@@ -280,10 +280,10 @@ export function shapeSides(W) {
       o.h = Math.sign(o.h) * Math.min(t / w, o.most);
     });
   });
-  // How far each leans back, m a m up, and where its foot is, m from the asphalt's edge (of what rises beyond a road that runs along in
+  // How far each leans back, m a m up, and where its foot is, m from the asphalt's edge (beyond a road that runs along in
   // it): a bank rises to the wall it comes to over some metres, and a wall goes round behind that road, not with a twist at once.
   along(list => {
-    list.forEach((o, n) => { if (o) o.foot = o.h < 0 ? 1.05 : Math.max(0.55 + 0.35 * noise(road[n].d, o.s * 33, 12), o.along && o.h > 0 ? o.way[1] + 0.5 : 0); });
+    list.forEach((o, n) => { if (o) o.foot = Math.max(o.h < 0 ? 1.05 : 0.55 + 0.35 * noise(road[n].d, o.s * 33, 12), o.along && o.h ? o.way[1] + 0.5 : 0); });
     for (const o of list) if (o) o.lean = !o.h ? 1 : o.water && o.h < 0 ? 1.15 : o.of === 'wall' ? 0.12 : o.of === 'rock' ? 0.24 : o.h > 0 ? 1 : 1.15;
     for (const by of [1, -1]) for (let i = 0, last = null; i < N; i++) {
       const o = list[by > 0 ? i : N - 1 - i];
