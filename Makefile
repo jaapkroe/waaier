@@ -77,7 +77,7 @@ image: ## build localhost/waaier:current, with the worlds of make worlds
 
 # The unit, on every install and deploy: an older one may lack what the new
 # binary needs (TRUSTED_PROXIES). Changes of your own go in a drop-in
-# (README). Turns on the Secret= line of each podman secret that exists.
+# (docs/hosting.md). Turns on the Secret= line of each podman secret that exists.
 unit:
 	mkdir -p $(UNITS) && cp deploy/waaier.container $(UNITS)/
 	for s in $$(sed -n 's/^#Secret=\([^,]*\),.*/\1/p' deploy/waaier.container); do \

@@ -1,5 +1,5 @@
 # Waaier with docker compose or podman compose, behind a reverse proxy on
-# this machine (README, "Host it yourself"):
+# this machine (docs/hosting.md):
 #   cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
 #   docker compose -f deploy/compose.yaml up -d --build
 # Rooms live in memory: a restart ends the rides in progress. No game log
@@ -16,7 +16,7 @@ services:
     restart: unless-stopped
     # Only the reverse proxy may reach this, so the address it names counts
     # wherever it comes from: it must set X-Forwarded-For or add to it
-    # (README); X-Real-IP counts only without one.
+    # (docs/hosting.md); X-Real-IP counts only without one.
     ports:
       - 127.0.0.1:8111:8111
     environment:

@@ -1,6 +1,6 @@
 # Podman quadlet: ~/.config/containers/systemd/waaier.container (`make install`).
 # make install and make deploy copy it afresh: changes of your own go in a
-# drop-in, ~/.config/containers/systemd/waaier.container.d/*.conf (README).
+# drop-in, ~/.config/containers/systemd/waaier.container.d/*.conf (docs/hosting.md).
 # Rooms live in memory: a restart ends the rides in progress. The game log of
 # the rides, in groups and alone, goes to the named volume waaier-games,
 # owned by the server's user (:U) (docs/server.md, "Game log"): each rider's
@@ -23,9 +23,9 @@ ContainerName=waaier
 Pull=never
 # Only the reverse proxy may reach this, from wherever podman makes it come:
 # the server trusts the address it names, so it must set X-Forwarded-For or
-# add to it (README); X-Real-IP counts only without one. Any process on this
+# add to it (docs/hosting.md); X-Real-IP counts only without one. Any process on this
 # machine reaches 127.0.0.1:8111 too, and could name any address: on a
-# machine you share, see README, "The reverse proxy".
+# machine you share, see docs/hosting.md, "The reverse proxy".
 PublishPort=127.0.0.1:8111:8111
 Environment=TRUSTED_PROXIES=0.0.0.0/0,::/0
 # Optional settings, mostly public, but CLUBS host keys are secrets: keep

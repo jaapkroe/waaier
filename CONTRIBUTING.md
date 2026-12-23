@@ -49,7 +49,7 @@ world skips it and says so.
 | `generate/` | the scripts that make pictures for the 3D world beforehand with a model: its skies, its materials, and its trees' and plants' pictures; and the one that fits its colour grade on photos ([docs/generate.md](docs/generate.md)) |
 | `test/` | the unit tests (`node --test`); `test/ui/` the browser checks; `ten.mjs` rides ten riders over every route and counts what is odd |
 | `docs/` | how it works: [physics](docs/physics.md), [server](docs/server.md), [3D world](docs/world3d.md), [sound](docs/sound.md), [generated pictures](docs/generate.md), [apps](docs/apps.md), [privacy](docs/privacy.md) |
-| `deploy/` | hosting it (README) |
+| `deploy/` | what hosting it takes ([how](docs/hosting.md)) |
 | `app/`, `ios/`, `android/` | the web app put in the phone apps, and the shells round it for the iPhone and for Android |
 
 ## The rules
