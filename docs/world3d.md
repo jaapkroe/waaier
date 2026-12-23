@@ -397,26 +397,33 @@ steep to walk up.
 from a map's roads turns into a side street and comes straight back, is
 cut out; a route that rides out and back as a whole is kept.
 
-**Trees** (`world/trees.js`, `world/kinds.js`). As dense as the land has woods, of the region's kinds for each
-class of land and, in the mountains, for each belt of height (`trees` in `looks.js`: beech in the valley,
-spruce, larch, dwarf pine, then nothing), and the map's own trees. A wood comes to 1.5 m from the
-road: near it a tree a few metres from the next, its crown over the road where that hangs higher than
-`CLEAR`, and at its edge bushes that close it down to the ground; further off fewer
-and larger ones (`BANDS`), as many as it takes to look like a wood. On open land they stand in groups, in an
-orchard in rows, and beside some stretches of a road in a row (`rows`), where the region has those. None
-on our road, any other or a railway, a cut beside it, or in a house, nor with its crown
-through a bridge's deck. They are kept in groves.
+**Trees** (`world/trees.js`, `world/kinds.js`). As dense as the land has
+woods, of the region's kinds for each class of land and, in the mountains, for
+each belt of height (`trees` in `looks.js`: beech in the valley, spruce,
+larch, dwarf pine, then nothing), and the map's own trees. A wood comes to 1.5
+m from the road: near it a tree a few metres from the next, its crown over the
+road where that hangs higher than `CLEAR`, and at its edge bushes that close
+it down to the ground; further off fewer and larger ones (`BANDS`), as many as
+it takes to look like a wood. On open land they stand in groups, dwarf pine
+and bushes on a mountain in patches, and none where a route is known to lie
+open (`open` in `web/js/engine/stretches.js`), in an orchard in rows, and
+beside some stretches of a road in a row (`rows`), where the region has those.
+None on our road, any other or a railway, a cut beside it, or in a house, nor
+with its crown through a bridge's deck. They are kept in groves.
 
-**Plants.** Along our road, what its land grows (`GROWS`, of `PLANTS`): from the edge of the asphalt on the
-sward, long grass without a gap, higher and lower by the stretch as it was mown, not in town; behind
-it tufts of grass, flowers but in a place's autumn and winter, cow parsley most in spring,
-poppies by the corn in summer, ferns in a wood but where the summers are dry, heather on the heath, reeds in a marsh.
-Grass and flowers have the colour of the ground they stand in, a little darker; ferns and
-reeds their own, changed as their land (`LAND_OF`) is now from summer.
-They are kept with the trees, each kind as a kind of tree.
+**Plants.** Along our road, what its land grows (`GROWS`, of `PLANTS`): from
+the edge of the asphalt on the sward, long grass without a gap, higher and
+lower by the stretch as it was mown, not in town; behind it tufts of grass,
+flowers but in a place's autumn and winter, cow parsley most in spring,
+poppies by the corn in summer, ferns in a wood but where the summers are dry,
+heather on the heath, reeds in a marsh. Grass and flowers have the colour of
+the ground they stand in and of grass there, a little darker; ferns and reeds
+their own, changed as their land (`LAND_OF`) is now from summer. They are kept
+with the trees, each kind as a kind of tree.
 
-**Crops.** Vines stand one by one, in rows down the slope, on no road; wheat and maize on the fields near our road
-that have their colour (`fieldAt`), in the seasons they stand there. They are drawn as trees are.
+**Crops.** Vines stand one by one, in rows down the slope, on no road; wheat
+and maize on the fields near our road that have their colour (`fieldAt`), in
+the seasons they stand there. They are drawn as trees are.
 
 **Life along the road** (`web/js/engine/actors.js`, from `world/life.js`). Who
 lives, stands and drives there, from the map, the route and a seed that comes
@@ -689,25 +696,32 @@ the group, but not of the company, who have those of known riders.
 
 ### Trees and plants
 
-`web/js/view/trees3d.js` has the shape of each kind: limbs that taper and fork, and cards, each with
-the [picture](#pictures) of a spray of leaves, needles or, of a tree bare in winter, twigs (`SHEETS`), in bunches
-at the ends of its boughs. Each spot faces out from the crown and is the darker the deeper it lies, so a
-crown is lit as one round thing, warm where the sun falls on it and cooler within, and a leaf with the
-sun behind it lets some through. `web/js/view/forest.js` draws them, at three distances (`LEVELS`):
-near by in all their leaves; further on in fewer, larger ones, at the same places; and from `mid` on as a
-picture of the kind, two triangles turned to who looks. Those pictures it makes itself at the start, once
-the leaves are painted, of the near models, from eight sides, with their colour and the way each spot
-faces, so that they have the light, the shade and the season of what stands near. One goes over into the next card by
-card, each tree at a distance of its own, so nothing pops. Which trees are near is looked for again as the
-camera goes and turns; those out of its sight are left out.
+`web/js/view/trees3d.js` has the shape of each kind: limbs that taper and
+fork, and cards, each with the [picture](#pictures) of a spray of leaves,
+needles or, of a tree bare in winter, twigs (`SHEETS`), in bunches at the ends
+of its boughs. Each spot faces out from the crown and is the darker the deeper
+it lies, so a crown is lit as one round thing, warm where the sun falls on it
+and cooler within, and a leaf with the sun behind it lets some through.
+`web/js/view/forest.js` draws them, at three distances (`LEVELS`): near by in
+all their leaves; further on in fewer, larger ones, at the same places; and
+from `mid` on as a picture of the kind, two triangles turned to who looks.
+Those pictures it makes itself at the start, once the leaves are painted, of
+the near models, from eight sides, with their colour and the way each spot
+faces, so that they have the light, the shade and the season of what stands
+near. One goes over into the next card by card, each tree at a distance of its
+own, so nothing pops. Which trees are near is looked for again as the camera
+goes and turns; those out of its sight are left out.
 
-A plant is cards that stand on their foot, with its picture, and grow out of the ground as the rider
-comes nearer, up to `plants` off. Each picture is changed as the tree's or the plant's colour is from the
-plain one of the picture, as the ground's are ([materials](#materials)); on a card only as much as a pixel has
-colour, so that the season turns the leaves and not their grey twigs. Leaves and plants go with the wind, in
-gusts that run over the land, near by; not while the ride stands still, nor for who asked the device
-for less motion. What hangs between the camera and the rider is left out, so that a crown over the
-road hides nobody. When frames are slow (`plain`), all but the nearest are their pictures, and there are no plants.
+A plant is cards that stand on their foot, with its picture, and grow out of
+the ground as the rider comes nearer, up to `plants` off. Each picture is
+changed as the tree's or the plant's colour is from the plain one of the
+picture, as the ground's are ([materials](#materials)); on a card only as much
+as a pixel has colour, so that the season turns the leaves and not their grey
+twigs. Leaves and plants go with the wind, in gusts that run over the land,
+near by; not for who asked the device for less motion. What hangs between the
+camera and the rider is left out, so that a crown over the road hides nobody.
+When frames are slow (`plain`), all but the nearest are their pictures, and
+there are no plants.
 
 ### The sky
 

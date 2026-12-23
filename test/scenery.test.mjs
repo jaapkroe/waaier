@@ -1235,7 +1235,7 @@ test('plants grow beside the road, as its land and the season have them', need('
       const d = nearest(t[i], t[i + 1]);
       if (d <= 0 || d >= w.route.total) continue;
       const p = place(d), gap = Math.hypot(p.x - t[i], p.y - t[i + 1]);
-      assert.ok(gap > (kind === 'sward' ? 1.8 : 2.1) && gap < (kind === 'heather' ? 15 : 10), `a ${kind} ${gap.toFixed(1)} m from the middle of the road`);
+      assert.ok(gap > (kind === 'sward' ? 1.8 : 2.1) && gap < (kind === 'heather' ? 15 : 12), `a ${kind} ${gap.toFixed(1)} m from the middle of the road`);
       assert.ok(t[i + 3] > 0.08 && t[i + 3] < 2.3, `a ${kind} ${t[i + 3].toFixed(2)} m high`);
     }
   }

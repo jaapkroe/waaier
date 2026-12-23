@@ -16,10 +16,11 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //         'wall', c: its colour, side: -1 or 1, there also where it does not fall}
 //   red   a red lane for cyclists down each side, a broken white line along it
 //   banks how high the land stands over a sunken road, left and right, m
+//   open  no trees beside it, though the map has a wood there: -1 left, 1 right, 0 on both sides
 //   bare  what the bare land round the route is of, where its region (looks.js) has another; of all of it
 export const STRETCHES = {
   alpe: [[0, END, { edge: every(3, 6.5) }]],
-  angliru: [[0, END, { edge: null }]],
+  angliru: [[0, END, { edge: null }], [11800, END, { open: 0 }]],
   azami: [[0, END, { rail: { of: 'bars', c: '#4c443d' } }], ...[[1500, 3900], [5200, 7400], [9200, 10800]].map(([a, b]) => [a, b, { mid: every(5, 10, { c: WHITE }) }])],
   ballon: [[0, END, { edge: null }]],
   bled: [[0, END, { edge: null, rail: { of: 'logs', c: '#4a4036' } }]],
@@ -32,7 +33,7 @@ export const STRETCHES = {
   japancup: [[1300, 2800, { rail: { of: 'beam', c: '#56765c', side: -1 } }], [0, END, { mid: every(5, 10, { c: WORN }), edge: { c: WORN } }]],
   kigali: [[2980, 3380, NONE]],
   kitzhorn: [[0, END, NONE]],
-  kwaremont: [[1150, 1350, { banks: [1.8, 1.8] }], [2200, 2400, { banks: [1.8, 1.8] }]],
+  kwaremont: [[1150, 1350, { banks: [1.8, 1.8] }], [2200, 2400, { banks: [1.8, 1.8] }], [5950, 6350, { open: 0 }]],
   lavaux: [[4260, 8880, NONE]],
   mosel: [[300, 12000, { rail: { of: 'beam', c: STEEL, side: -1 } }]],
   mook: [[6700, 8700, RED], [6650, 7000, { banks: [5.5, 5.5] }], [14300, 16200, RED]],

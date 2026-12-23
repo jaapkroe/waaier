@@ -325,5 +325,5 @@ flat in vec4 vOf;
 uniform mediump sampler2DArray uShots;
 ${TILE}
 void main() {
-  if (fleck(3.5) || texture(uShots, tile(vOf.x)).a < 0.5) discard;
+  if (fleck(2.2) || texture(uShots, tile(vOf.x)).a < 0.5) discard;
 }`;

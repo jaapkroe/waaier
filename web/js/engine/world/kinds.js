@@ -11,13 +11,13 @@ const [FIR, HOLM] = [['#445331', '#4b5a36', '#3f4d2d'], ['#4a5835', '#53613b', '
 export const KIND = {
   // Lime, ash, maple: an even round crown.
   broad: { tall: 12.5, low: 0.25, wide: 0.4, bare: true, leaf: { summer: ['#647a3e', '#6c8044', '#597038', '#536834', '#68793c'],
-    spring: ['#7c8e3f', '#879646', '#72863b', '#8c984a'], autumn: ['#b57a34', '#a5803a', '#be8a3b', '#918438', '#a35a28'], winter: ['#706253', '#79695b', '#695c4d'] } },
+    spring: ['#7c8e3f', '#879646', '#72863b', '#8c984a'], autumn: ['#ab7c3c', '#9a803e', '#b48a44', '#83803e', '#99633a', '#7b7c3c'], winter: ['#706253', '#79695b', '#695c4d'] } },
   // A wide crown on heavy boughs.
   oak: { tall: 13.5, low: 0.31, wide: 0.5, like: 'broad', bare: true, leaf: { summer: ['#5f7339', '#677a3e', '#566a35', '#6d7a41'],
     spring: ['#8a9145', '#7d8a3e', '#94974e'], autumn: ['#9a7535', '#8a6a33', '#a7803a', '#807236'], winter: ['#6c5d4d', '#746453', '#655848'] } },
   // A tall grey trunk under leaves in layers.
   beech: { tall: 18, low: 0.33, wide: 0.37, like: 'broad', bare: true, leaf: { summer: ['#61783a', '#6a8140', '#587034', '#718745'],
-    spring: ['#8aa046', '#94a84e', '#7e963f'], autumn: ['#b2692c', '#bf7a33', '#9f5a29', '#c18a3c'], winter: ['#766a60', '#7f7369', '#6d6258'] } },
+    spring: ['#8aa046', '#94a84e', '#7e963f'], autumn: ['#a76c37', '#b27c3e', '#936038', '#b3893f'], winter: ['#766a60', '#7f7369', '#6d6258'] } },
   birch: { tall: 12, low: 0.34, wide: 0.26, bare: true, leaf: { summer: ['#7f9149', '#88994f', '#788a45'], spring: ['#92a250', '#9aa756'],
     autumn: ['#c29d40', '#caa849', '#b59036'], winter: ['#847768', '#8d8071'] } },
   // The Lombardy poplar.

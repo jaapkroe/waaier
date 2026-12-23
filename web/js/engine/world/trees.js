@@ -3,7 +3,7 @@ import { LUMA } from '../sky.js';
 import { CROP, CROPS, KIND, LOW, beltAt, pickOf } from './kinds.js';
 import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, fieldAt, paint, PARK, PITCH, ROCK, SAND, SCRUB, SHEETS, summer, TOWN, VINEYARD, WATERS, WET } from './land.js';
 import { GROVE, ROAD_STEP, TILE } from './levels.js';
-import { LAST, TOP } from './sides.js';
+import { LAST, PAVEMENT, TOP } from './sides.js';
 import { blend, hash, hash2, noise } from './maths.js';
 import { Many } from './mesh.js';
 
@@ -31,20 +31,29 @@ export function plantTrees(W) {
   } = W;
   phase('trees');
   let treeCount = 0;
+  // Where a stretch of our road lies open (stretches.js), so far to each side.
+  const opens = road.some(p => p.has?.open !== undefined), OPEN_FOR = 90;
   // A tree at (x, y), its size in m, larger or smaller where the road is near: its crown over the road where that hangs
   // high enough, else beside it. Not on a road, a railway or a cut beside ours, in a house, nor its crown through a bridge's deck.
   const plant = (x, y, kind, size, seed, turn = hash(seed * 7.3) * Math.PI * 2) => {
     if (!mine(x, y)) return false;
+    if (opens && !LOW.includes(kind) && far2(x, y) < OPEN_FOR) {
+      const p = road[nearRoad(x, y, OPEN_FOR).n], side = p?.has?.open;
+      if (side === 0 || (side && ((x - p.x) * p.ca - (y - p.y) * p.sa) * side > 0)) return false;
+    }
     const K = KIND[kind], low = LOW.includes(kind), wide = K.wide, hit = far2(x, y) < 40 ? nearRoad(x, y, 32) : null, dRoad = hit && hit.n >= 0 ? hit.d : far2(x, y);
     if (hit?.n >= 0) {
       if (deck[hit.n]) { if (dRoad < Math.max(edgeOf(hit.n, -1), edgeOf(hit.n, 1)) + size * wide + 1) return false; } else {
         const gap = dRoad - road[hit.n].q.w / 2;
         if (gap < (CROPS.includes(kind) ? 0.9 + size * wide * 0.7 : low ? 0.7 : TRUNK)) return false;
-        // Not in a wall, on a rock's face or in the ditch beside it, but behind that.
+        // Not in a wall, on the face of a rock or a bank or in the ditch beside it, but behind that.
         const { ca, sa, x: px, y: py } = road[hit.n], o = beside[hit.n][(x - px) * ca - (y - py) * sa > 0 ? 1 : 0];
-        if (o && !o.deck && (o.ditch > 0 ? gap < o.E[LAST - 2] : (o.of === 'wall' || o.of === 'rock') && gap < o.E[TOP] + 0.5)) return false;
+        if (o && !o.deck && (o.ditch > 0 ? gap < o.E[LAST - 2] : Math.abs(o.h) >= 1 && gap < o.E[TOP] + (o.of === 'earth' ? 0.2 : 0.5))) return false;
+        // Beyond a pavement, not on it.
+        const paved = o?.town && !o.open && !o.deck ? PAVEMENT : 0;
+        if (paved && gap < paved + 0.6) return false;
         // Over setts through a wood the sky is open (Arenberg).
-        if (low) size = CROPS.includes(kind) ? size : Math.min(size, (gap - 0.25) / wide);
+        if (low) size = CROPS.includes(kind) ? size : Math.min(size, (gap - paved - 0.25) / wide);
         else if (road[hit.n].q.mat === 'setts') size = gap < 2.6 ? 0 : Math.min(size, (gap + 1.2) / wide);
         else if (gap < size * wide + 0.4 && size * K.low < CLEAR) {
           const tall = (CLEAR + 0.3 * hash(seed)) / Math.max(K.low, 0.01);
@@ -100,11 +109,12 @@ export function plantTrees(W) {
       if (!many || r > many * (SHRUBS[k] || 1) * 2.4) return;
       const [mix, share] = grows(k, G.at(x, y));
       if (!mix || (k === ROCK && !beltAt(T, G.at(x, y)))) return;
-      const kind = pickOf(mix, hash2(i + 1, j * 9)), low = LOW.includes(kind);
+      const kind = pickOf(mix, hash2(i + 1, j * 9)), low = LOW.includes(kind), thin = S.dry && k === FOREST && !low ? 0.6 : 1; // a dry wood is open
       // Low ones are not seen from afar.
       if (low && lo >= 160 && kind === 'bush') return;
-      const grouped = OPEN.includes(k) && !low ? (noise(x, y, 40) > 0.7 ? 2.4 : 0.35) : 1;
-      if (r > many * (low ? SHRUBS[k] || 1 : 1) * share * grouped) return;
+      // On open land the trees stand in groups, and what is low on a mountain in patches.
+      const grouped = OPEN.includes(k) && !low ? (noise(x, y, 40) > 0.7 ? 2.4 : 0.35) : low && lo && k !== FOREST ? (noise(x, y, 55) > 0.6 ? 2.4 : 0.25) : 1;
+      if (r > many * (low ? SHRUBS[k] || 1 : 1) * share * grouped * thin) return;
       // An orchard's trees in rows.
       if (k === ORCHARD) { x = (Math.floor(x / 5) + 0.5) * 5; y = (Math.floor(y / 5) + 0.5) * 5; }
       plant(x, y, kind, sizeOf(kind, hash2(j * 13, i)) * more, i * 31 + j);
@@ -210,7 +220,8 @@ export function growPlants(W) {
     const TALL = { grass: 0.45, flowers: 0.55, umbels: 0.95, poppies: 0.6, heather: 0.42, fern: 0.75, reed: 1.7 }, SWARD = 0.46;
     // How far from the verge they grow, m, and how much nearer than evenly spread.
     const OUT = { heather: [11, 1.1], fern: [4.5, 1.2] }, PLANT_OUT = [3.4, 1.5], SHADE = 0.97;
-    // Grass and flowers in the colour of the ground they stand in, a little
+    // Grass and flowers half in the colour of the ground they stand in, half in
+    // that of grass there, so that none is as brown as a wood's floor, a little
     // darker in their own shade (SHADE). Ferns and reeds in their plain one,
     // as much lighter or darker as their land (LAND_OF) is now than in
     // summer, and the rest of that change added; heather purple while it is in bloom.
@@ -229,7 +240,9 @@ export function growPlants(W) {
       if (!mine(x, y) || !clear(x, y) || !clearOfRoad(x, y) || inHouse(x, y, 0.3) || WATERS.includes(cls.nearest(x, y))) return;
       const z = G.at(x, y);
       if (Math.abs(G.at(x + 1, y) - G.at(x - 1, y)) + Math.abs(G.at(x, y + 1) - G.at(x, y - 1)) > 2.2 || snowAt(z) > 0.3) return;
-      const c = tint[kind] || colour(x, y, z, 1, 1, 0).slice(0, 3).map(u => u * SHADE), v = 0.88 + 0.24 * hash(seed + 3), b = blockAt(x, y, GROVE, 2);
+      const green = [0, 0, 0];
+      paint(green, GRASS, noise(x, y, 25), 1, own, now.fields);
+      const c = tint[kind] || blend(colour(x, y, z, 1, 1, 0).slice(0, 3), green, 0.55).map(u => u * SHADE), v = 0.88 + 0.24 * hash(seed + 3), b = blockAt(x, y, GROVE, 2);
       (b.trees[kind] ||= new Many()).add(x, y, z - 0.03, size, c[0] * v, c[1] * v, c[2] * v * (0.94 + 0.1 * hash(seed + 7)), turn);
       grow(b, x - size, y - size, z);
       grow(b, x + size, y + size, z + size);
@@ -242,12 +255,13 @@ export function growPlants(W) {
       const ax = Math.sin(p.dir), ay = Math.cos(p.dir), rx = Math.cos(p.dir), ry = -Math.sin(p.dir), way = Math.PI / 2 - p.dir;
       for (const e of [-1, 1]) {
         if (mouth[e > 0 ? 1 : 0][n]) continue;
-        const bank = bankOf(n, e), from = p.q.w / 2;
+        // In a town from beyond the pavement on.
+        const side = beside[n][e > 0 ? 1 : 0], bank = bankOf(n, e), from = p.q.w / 2 + (side?.town && !side.open ? PAVEMENT + 0.2 : 0);
         const at = across(p, e * (from + 1.3)), grows = GROWS[cls.nearest(at[0], at[1])];
         if (!grows) continue;
         const place = (t, o) => [p.x + ax * t + rx * e * o, p.y + ay * t + ry * e * o];
         // Not on a bank that begins at the road.
-        const falls = o => bank.drop >= 0.7 && o < bank.o1, foot = beside[n][e > 0 ? 1 : 0]?.h > 0;
+        const falls = o => bank.drop >= 0.7 && o < bank.o1, foot = side?.h > 0;
         // Mown now and then, or not at all: some tens of metres of it alike.
         if (grows.sward && !inTown[n]) for (let j = 0; j < 7; j++) {
           const seed = n * 97 + (e > 0 ? 53 : 0) + j * 11.3 + 0.7, row = j < 4 ? 0 : 1, t = ((row ? j - 4 : j) + 0.2 + 0.6 * hash(seed)) * (row ? ROAD_STEP / 3 : ROAD_STEP / 4);
