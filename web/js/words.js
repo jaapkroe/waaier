@@ -83,10 +83,10 @@ const WORDS = {
     'It is only fair when everyone’s FTP is right: an FTP set too low rides too fast. Keep together and each on their own: your weight counts, '
       + 'as outside, and then the light climb better.')],
   together: () => [T('Bij elkaar blijven', 'Keep together'),
-    T('Een spelregel die je voor de start kiest: niemand raakt verder dan een paar meter van de groep. '
-      + 'Wie harder rijdt, trekt de groep mee; wie achterop raakt, wordt meegetrokken.',
-    'A rule of the game, chosen before the start: nobody gets more than a few metres from the group. '
-      + 'Who rides harder pulls the group along; who falls behind is pulled along.'),
+    T('Een spelregel die je voor de start kiest: niemand raakt verder dan een paar meter van de rest. '
+      + 'Wie harder rijdt, trekt de rest mee; wie achterop raakt, wordt meegetrokken.',
+    'A rule of the game, chosen before the start: nobody gets more than a few metres from the rest. '
+      + 'Who rides harder pulls the rest along; who falls behind is pulled along.'),
     T('Je gewicht telt, zoals buiten, en binnen die paar meter gaat alles zoals zonder: uit de wind in het wiel, vooraan in de wind. '
       + 'Je trainer voelt er niets van. Wie stopt met trappen, wordt losgelaten tot hij weer trapt.',
     'Your weight counts, as outside, and within those few metres all goes as without it: out of the wind on a wheel, in the wind at the front. '
@@ -111,7 +111,7 @@ const WORDS = {
     'Who rides at the front has the full wind, less 2 to 5% with someone close behind. '
       + 'Ride 10% easier at the front, and the next one comes past.')],
   company: () => [T('Rijmaatjes', 'Company'),
-    T('Computerrijders die meefietsen als je alleen rijdt, geen echte mensen: zo ben je niet alleen, en heb je een wiel om achter te zitten.',
+    T('Rijders van de computer die meefietsen als je alleen rijdt, geen echte mensen: zo ben je niet alleen, en heb je een wiel om achter te zitten.',
       'Computer riders who come along when you ride alone, not real people: so you are not alone, and have a wheel to sit behind.'),
     T('Ze rijden zoals jij in de wind rijdt, of in een eigen tempo dat je kiest, in W/kg of watt. Dan wachten ze niet: blijf in het wiel, of laat ze gaan.',
       'They ride as you do in the wind, or at a pace of their own you pick, in W/kg or watts. Then they do not wait: stay on the wheel, or let them go.'),

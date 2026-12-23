@@ -893,11 +893,11 @@ try {
   await legs(q.page, 300);
   await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
   const sheet = q.page.getByRole('dialog', { name: 'Alleen rijden' });
-  const groupRow = sheet.getByRole('button', { name: /Hoe jullie samen rijden/ });
-  assert.match(await groupRow.innerText(), /^Ieder voor zich · 2 rijmaatjes, zoals jij/, 'two riders like you, at first');
+  const groupRow = sheet.getByRole('button', { name: /Rijders van de computer erbij/ });
+  assert.match(await groupRow.innerText(), /^Ieder voor zich · 2 computerrijders, zoals jij/, 'two riders like you, at first');
   const solo = () => q.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan);
   await groupRow.click();
-  const group = q.page.getByRole('dialog', { name: 'De groep' });
+  const group = q.page.getByRole('dialog', { name: 'Rijmaatjes', exact: true });
   const way = name => group.getByRole('radio', { name: new RegExp(`^${name}`) });
   const on = async name => (await way(name).getAttribute('aria-checked')) === 'true';
   await way('Bij elkaar blijven').click();
@@ -927,7 +927,7 @@ try {
   await tap('Finish: meer');
   await sheet.getByText(/^Een wedstrijd van [\d,]+ km: wie is het eerst binnen\?$/).waitFor();
   assert.equal(await sheet.getByRole('group', { name: 'Finish' }).innerText(), '1 ronde');
-  assert.match(await groupRow.innerText(), /^Ieder voor zich · 2 rijmaatjes, 2,0 W\/kg/, 'a race rides on real watts');
+  assert.match(await groupRow.innerText(), /^Ieder voor zich · 2 computerrijders, 2,0 W\/kg/, 'a race rides on real watts');
   assert.deepEqual(await solo().then(p => [p.finish, p.pace, p.bots, p.even, p.together]), [{ laps: 1 }, 2, 2, false, false]);
   // A short line, for the check, and a record to beat on it.
   await q.page.keyboard.press('Escape');

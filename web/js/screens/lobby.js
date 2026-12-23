@@ -90,17 +90,17 @@ function planBoard(app, ctx) {
   ];
 }
 
-// How we ride together (one of WAYS) and, alone, the company: what was
+// How we ride together (one of WAYS) and, alone, the computer's riders: what was
 // chosen, in a row; for who may choose, a tap opens the choices.
 function groupRow(ctx, train, line) {
   const { plan, can, solo } = ctx;
-  const [name, what, word] = wayText(wayOf(plan));
   const n = plan.bots || 0;
-  const company = solo && (!n ? T('geen rijmaatjes', 'no company')
-    : T(n === 1 ? '1 rijmaatje' : `${n} rijmaatjes`, n === 1 ? '1 computer rider' : `${n} computer riders`)
+  const [name, what, word] = wayText(wayOf(plan), solo && !n);
+  const company = solo && (!n ? T('niemand mee', 'nobody along')
+    : T(n === 1 ? '1 computerrijder' : `${n} computerrijders`, n === 1 ? '1 computer rider' : `${n} computer riders`)
       + (train ? '' : ', ' + (plan.pace ? `${fmt.num(plan.pace, 1)} W/kg` : T('zoals jij', 'like you'))));
   const text = h('span', { class: 'grow' }, h('b', {}, [name, company].filter(Boolean).join(' · ')),
-    h('small', {}, !can ? what : solo ? T('Hoe jullie samen rijden, met hoeveel en hoe hard', 'How you ride together, how many and how hard')
+    h('small', {}, !can ? what : solo ? T('Rijders van de computer erbij: hoeveel en hoe hard', 'Riders of the computer along: how many, how hard')
       : T('Hoe we samen rijden', 'How we ride together')));
   return can ? h('button', { type: 'button', class: 'pick', onclick: () => waySheet(ctx, train, line) }, text, h('em', {}, T('Kies', 'Pick')))
     : h('div', { class: 'pick' }, text, ask(word));
@@ -113,10 +113,11 @@ function groupRow(ctx, train, line) {
 function waySheet(ctx, train, line) {
   const { solo } = ctx;
   let { plan } = ctx;
-  sheet(T('De groep', 'The group'), draw => {
+  sheet(solo ? T('Rijmaatjes', 'Company') : T('De groep', 'The group'), draw => {
     const set = (p, again = true) => { plan = p; ctx.set(p); if (again) draw(); };
     const way = wayOf(plan), n = plan.bots || 0, pace = plan.pace || 0;
-    const label = T('Zo rijden we samen', 'How we ride together');
+    const alone = solo && !n;
+    const label = !solo ? T('Zo rijden we samen', 'How we ride together') : alone ? T('Je snelheid', 'Your speed') : T('Zo rijden jullie', 'How you ride');
     const paceLabel = T('Tempo van de rijmaatjes', 'Pace of the company');
     const watt = v => `${Math.round(v * me.kg)} W`;
     // From mine to a pace of their own: 75% of my FTP, in W/kg.
@@ -134,12 +135,14 @@ function waySheet(ctx, train, line) {
     const slide = pace > 0 && h('input', { type: 'range', class: 'pace', min: PACE.lo, max: PACE.hi, step: 0.1, value: pace, 'aria-label': paceLabel,
       'aria-valuetext': `${fmt.num(pace, 1)} W/kg, ${watt(pace)}`, oninput: e => { keep(+e.target.value); typed.update(); } });
     return [
-      h('div', { class: 'field tall' }, h('b', {}, label, ask(wayText(way)[2])),
-        choice(label, WAYS.map(x => [x, ...wayText(x).slice(0, 2)]), way, x => set(withWay(plan, x))),
-        plan.even && line > 0 && h('p', { class: 'hint' }, raceText())),
       solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company'), ask('company')),
-        h('small', {}, T('Computerrijders: een wiel om achter te zitten', 'Computer riders: a wheel to sit behind'))),
+        h('small', {}, T('Rijders van de computer: een wiel om achter te zitten', 'Riders of the computer: a wheel to sit behind'))),
       stepper(T('Rijmaatjes', 'Company'), String(n), x => set({ ...plan, bots: Math.min(MOST, Math.max(0, n + x)) }), { small: true })),
+      // With nobody along there is nobody to keep together with.
+      h('div', { class: 'field tall' }, h('b', {}, label, ask(wayText(way)[2])),
+        choice(label, WAYS.filter(x => !alone || x !== 'together').map(x => [x, ...wayText(x, alone).slice(0, 2)]),
+          alone && way === 'together' ? 'off' : way, x => set(withWay(plan, x))),
+        plan.even && line > 0 && !alone && h('p', { class: 'hint' }, raceText())),
       // Their own pace, or mine; in a workout they ride its steps.
       solo && !train && n > 0 && h('div', { class: 'field tall' }, h('b', {}, T('Hun tempo', 'Their pace')),
         choice(T('Hun tempo', 'Their pace'), [['like', T('Zoals jij', 'Like you'), T('Rij je weg, dan jagen ze je na; val je terug, dan wachten ze',

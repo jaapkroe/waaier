@@ -174,7 +174,7 @@ export function riderBits(s, x, close) {
   const r = s.room;
   return [
     large(x.id, close),
-    x.id !== s.you && h('div', { class: 'row' },
+    x.bot ? h('p', {}, T('Een rijder van de computer, geen echt mens.', 'A rider of the computer, not a real person.')) : x.id !== s.you && h('div', { class: 'row' },
       !x.watch && btn(T('Duim omhoog', 'Thumbs-up'), () => { cheer(x); close(); }, { ic: 'thumb', cls: 'go grow' }),
       s.leads && btn(T(`Bericht aan ${x.name}`, `Message to ${x.name}`), () => { close(); saySheet(x); }, { ic: 'chat', cls: 'grow' })),
     // What is on this tile: on a route the gap; else the word in the list of words.
@@ -322,16 +322,18 @@ export const WAYS = ['even', 'together', 'off'];
 export const wayOf = plan => (plan.together ? 'together' : plan.even ? 'even' : 'off');
 export const withWay = (plan, way) => ({ ...plan, even: way === 'even', together: way === 'together' });
 // A way's name, what it does, and the word that explains it (words.js).
-export const wayText = way => ({
+// alone: with nobody along, not of the computer either, where the others go unsaid.
+export const wayText = (way, alone = false) => (alone && way !== 'even' ? [T('Zoals buiten', 'As outside'),
+  T('Je watt en je gewicht bepalen hoe hard je gaat.', 'Your watts and your weight set how fast you go.'), 'draft'] : {
   even: [T('FTP %-niveau', 'FTP % level'), T('Je snelheid volgt hoe hard je rijdt voor je eigen FTP: op 80% gaat iedereen even hard, sterk of niet.',
     'Your speed follows how hard you ride for your own FTP: at 80% everyone goes as fast, strong or not.'), 'even'],
-  together: [T('Bij elkaar blijven', 'Keep together'), T('Je gewicht telt, maar niemand raakt verder dan een paar meter van de groep: '
-    + 'wie harder rijdt trekt de groep mee, wie achterop raakt wordt meegetrokken.',
-  'Your weight counts, but nobody gets more than a few metres from the group: who rides harder pulls the group along, who falls behind is pulled along.'),
+  together: [T('Bij elkaar blijven', 'Keep together'), T('Je gewicht telt, maar niemand raakt verder dan een paar meter van de rest: '
+    + 'wie harder rijdt trekt de rest mee, wie achterop raakt wordt meegetrokken.',
+  'Your weight counts, but nobody gets more than a few metres from the rest: who rides harder pulls the rest along, who falls behind is pulled along.'),
   'together'],
   off: [T('Ieder voor zich', 'Each on their own'), T('Je gewicht telt, zoals buiten: blijf in het wiel, anders raak je achter.',
     'Your weight counts, as outside: stay on the wheel, or you fall behind.'), 'draft'],
-})[way];
+}[way]);
 // A race on the FTP % level: its result marks a guessed FTP.
 export const raceText = () => T('De uitslag zegt wiens FTP geschat is.', 'The result says whose FTP is estimated.');
 
