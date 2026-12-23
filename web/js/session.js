@@ -477,8 +477,12 @@ export class Session {
       this.step = goal.at.i;
       // What my average on the screen is of: this step, or the whole
       // interval of over and under; {first: its first step, at: its first sample}.
-      const { first } = W.intervalOf(this.workout, goal.at.i, this.reps);
-      if (first !== this.part?.first) this.part = { first, at: this.rec.laps.at(-1) };
+      // did: the average of the last interval ridden, for the rest after it.
+      const { first, on } = W.intervalOf(this.workout, goal.at.i, this.reps);
+      if (first !== this.part?.first) {
+        if (this.part?.on) this.did = this.rec.current(this.part.at);
+        this.part = { first, on, at: this.rec.laps.at(-1) };
+      }
     }
     // In a workout: the target and the step, to hold the intervals against
     // afterwards; not while its clock stands, as those seconds are no part of it.

@@ -182,7 +182,8 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
   }
   const tell = x => {
     if (x.s < SHORT) return;
-    say(loose(x) ? `${what(x)} ${spoken(x.s)}` : `${spoken(x.s)} ${T('op', 'at')} ${aimOf(x).replace(/ W$/, ' watt')}`);
+    say((loose(x) ? `${what(x)} ${spoken(x.s)}` : `${spoken(x.s)} ${T('op', 'at')} ${aimOf(x).replace(/ W$/, ' watt')}`)
+      + (x.rpm ? T(`, cadans ${x.rpm}`, `, cadence ${x.rpm}`) : ''));
   };
   // The interval that ended at step i, held against its target; false when
   // it was no interval, or hardly ridden.

@@ -68,7 +68,7 @@ iPhone the silent switch works.
 
 ## The voice
 
-Off until you turn it on. It says the next step, a climb, the finish and the
+Off until you turn it on. It says the next step with its cadence, a climb, the finish and the
 coach's words, but not during a call. Only voices of the device itself are used,
 since others send the text to a server. A device without one does not offer it.
 

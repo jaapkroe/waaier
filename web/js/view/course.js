@@ -163,7 +163,6 @@ export class Course {
     e.forEach((v, i) => (i ? g.lineTo(px(i), yOf(v)) : g.moveTo(px(i), yOf(v))));
     g.stroke();
     const height = x => { const f = (x / w) * (e.length - 1); const i = Math.max(0, Math.min(e.length - 2, Math.floor(f))); return yOf(e[i] + (e[i + 1] - e[i]) * (f - i)); };
-    const bar = this.#scale(g, w, hgt, wide);
     // The finish: a chequered post across the road, where it is in view.
     const fx = this.finish > 0 && (z ? xOf(this.finish) : (place(r, this.finish).x / r.total) * w);
     const post = fx !== false && fx >= 0 && fx <= w ? Math.min(w - 4, Math.max(4, fx)) : null;
@@ -198,6 +197,8 @@ export class Course {
       const line = st.all.includes(mine) ? mine.x : x;
       return { ...st, ...p, x, tw, at, l: Math.min(x - R, tw ? at : x, line - 1), r: Math.max(x + R, tw ? at + tw : x, line + 1) };
     });
+    // The scale bar low at the right, or at the top where riders are there.
+    const bar = this.#scale(g, w, hgt, wide, piles);
     // Between each two groups apart, the gap in seconds as the race box has
     // it, in the room between them, clear of the post and the scale bar.
     g.font = TAG;
@@ -216,9 +217,9 @@ export class Course {
     }
   }
 
-  // How far is how wide: a bar of a round length, bottom right. → the room
-  // it takes, a little more: {x0, y0, x1, y1}.
-  #scale(g, w, hgt, metres) {
+  // How far is how wide: a bar of a round length, bottom right, or top right
+  // where one of the piles is there. → the room it takes, a little more: {x0, y0, x1, y1}.
+  #scale(g, w, hgt, metres, piles) {
     const m = scale(metres);
     const len = (m / metres) * w;
     const text = length(m);
@@ -226,7 +227,7 @@ export class Course {
     const tw = g.measureText(text).width;
     const x1 = w - 6;
     const x0 = x1 - len;
-    const y = hgt - 5;
+    const y = scaleAt(piles, x0 - tw - 12, hgt);
     g.fillStyle = this.paper;
     g.globalAlpha = 0.85;
     g.beginPath();
@@ -245,9 +246,13 @@ export class Course {
     g.lineTo(x1, y - 2);
     g.lineTo(x1, y - 7);
     g.stroke();
-    return { x0: x0 - tw - 12, y0: y - 15, x1: w, y1: hgt };
+    return { x0: x0 - tw - 12, y0: y - 15, x1: w, y1: y + 5 };
   }
 }
+
+// Where the scale bar's words stand, from x0 to the right edge: low, or at the top where a pile
+// ({r: its right, ys: its dots}) reaches down into it there, but not as high as the top.
+export const scaleAt = (piles, x0, hgt) => (piles.some(p => p.r > x0 && Math.max(...p.ys) > hgt - 30 && Math.min(...p.ys) > 30) ? 15 : hgt - 5);
 
 // Riders at x (on the canvas) and d (on the road) as stacks: those less
 // than gap apart are one, at the x of the one most to the right, with all of

@@ -235,7 +235,8 @@ less 7% for each ten years over 35 (Balmer, Bird and Davison, J Sports Sci
 2008), to 25 W. That coarse, it does not give your weight away.
 
 On the bike (`web/js/engine/workout.js`) you see which interval of how many, the
-next step, your average of this one, and a line of what you rode over the bars.
+next step, your average of this one or, in the rest, of the interval before it,
+and a line of what you rode over the bars.
 On target is within 5%, or 8 W. An interval is a step above the middle between
 the easiest and the hardest one.
 

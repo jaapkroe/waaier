@@ -113,6 +113,7 @@ try {
   await until('the next interval', async () => (await on()) > 121);
   await page.evaluate(() => { window.held = false; });
   await sleep(500);
+  assert.equal(await page.evaluate(() => window.said.at(-1)?.[0]), '40 seconden op 275 watt, cadans 95', 'a step with a cadence says it');
   assert.deepEqual(await cues(), []);
   // Held again on the way, as by a phone call: what was planned is not kept for after it.
   await seek(156.4);

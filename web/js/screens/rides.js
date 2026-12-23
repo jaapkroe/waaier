@@ -123,7 +123,6 @@ const POWER_ZONES = () => [T('Herstel', 'Recovery'), T('Duur', 'Endurance'), 'Te
   'Sprint'].map((x, i) => `${i + 1} ${x}`);
 const HEART_ZONES = () => [T('Herstel', 'Recovery'), T('Duur', 'Endurance'), 'Tempo', T('Drempel', 'Threshold'), T('Maximaal', 'Maximum')]
   .map((x, i) => `${i + 1} ${x}`);
-const HEART = [ZONES[1], ZONES[2], ZONES[3], ZONES[5], ZONES[6]];
 const effortName = d => (d < 60 ? `${d} s` : `${d / 60} min`);
 // How hard it felt, 1 to 10 (Borg's CR10, as a session RPE).
 const FELT = () => [T('heel licht', 'very easy'), T('licht', 'easy'), T('matig', 'moderate'), T('wat zwaar', 'somewhat hard'), T('zwaar', 'hard'),
@@ -264,7 +263,7 @@ function zoneBoard(ride, est) {
     h('p', { class: 'hint' }, fits(m.ftp, m.map) ? T(`Zones van je ${est}FTP, ${m.ftp} W; erboven leunen ze op je beste minuut, ${m.map} W, zoals je doelen.`,
       `Zones of your ${est}FTP, ${m.ftp} W; above it they lean on your best minute, ${m.map} W, as your targets do.`)
       : T(`Zones van je ${est}FTP, ${m.ftp} W.`, `Zones of your ${est}FTP, ${m.ftp} W.`), ask('zones')),
-    s.hr > 0 && [h('h3', {}, T('Hartslag', 'Heart rate')), zoneBars(hrTimes(samples, heart), HEART_ZONES(), HEART),
+    s.hr > 0 && [h('h3', {}, T('Hartslag', 'Heart rate')), zoneBars(hrTimes(samples, heart), HEART_ZONES(), ZONES.slice(1)),
       h('p', { class: 'hint' }, heart.lthr ? T(`Zones van je drempelhartslag, ${heart.lthr}.`, `Zones of your threshold heart rate, ${heart.lthr}.`)
         : guessed ? T(`Zones van je geschatte maximale hartslag, ${heart.max}. Vul hem in bij Instellingen.`,
           `Zones of your estimated maximum heart rate, ${heart.max}. Fill it in in Settings.`)

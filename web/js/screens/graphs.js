@@ -33,11 +33,15 @@ export function bars(w, { small = false, hot = null } = {}) {
 const topOf = w => Math.max(1.1, ...w.steps.map(s => Math.max(...[s.p].flat())));
 
 // What was ridden, over a workout's bars: runs of [second, share of the
-// plan], as Trace gives them, in a rim of the look's paper so it shows on every colour.
+// plan], as Trace gives them, in a rim of the look's paper so it shows on every
+// colour. Over the highest bar the whole graph makes room, a tenth of it at a
+// time, up to OVER times as high.
+const OVER = 2;
 export function ridden(graph, w, runs) {
-  const top = topOf(w);
-  const d = runs.map(r => r.map(([t, p], i) => `${i ? 'L' : 'M'}${t} ${(100 - Math.min(1, p / top) * 100).toFixed(1)}`).join('')
+  const top = topOf(w), high = Math.min(OVER, Math.max(1, Math.ceil(Math.max(0, ...runs.flat().map(([, p]) => p / top)) * 10) / 10));
+  const d = runs.map(r => r.map(([t, p], i) => `${i ? 'L' : 'M'}${t} ${(100 - Math.min(high, p / top) * 100).toFixed(1)}`).join('')
     + (r.length === 1 ? 'l0 0' : '')).join('');
+  graph.setAttribute('viewBox', `0 ${100 - 100 * high} ${length(w)} ${100 * high}`);
   if (!graph.querySelector('.ridden')) graph.append(svg('path', { class: 'ridden rim' }), svg('path', { class: 'ridden' }));
   for (const l of graph.querySelectorAll('.ridden')) l.setAttribute('d', d);
 }

@@ -274,6 +274,8 @@ try {
   await until('one step on', async () => (await step()) === 1);
   await sleep(1000);
   assert.equal(await step(), 1, 'not two');
+  const average = () => s.page.locator('.avg').innerText().catch(() => '');
+  await until('my average of the interval', async () => /^gem\. \d+ W$/.test(await average()));
   await nextStep.click();
   await until('two steps on', async () => (await step()) === 2);
   assert.ok(await yellow(), 'Back takes it back');
@@ -296,7 +298,7 @@ try {
   const then = () => s.page.locator('.then').innerText();
   await until('the next step in watts', async () => /^daarna 10:00 op 225 W\s+nog \d+:\d\d$/.test(await then()));
   assert.equal(await s.page.locator('.rep.off').textContent(), 'interval 1/3 klaar');
-  await until('my average of the step', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
+  await until('the average of the interval done, in the rest', async () => (await average()) === await peek(s.page, '(app) => `gem. ${app.session.did.watts} W`'));
   await until('my power over the bars', async () => /L/.test(await s.page.locator('.graph .ridden:not(.rim)').getAttribute('d').catch(() => '')));
   const ys = [...(await s.page.locator('.graph .ridden:not(.rim)').getAttribute('d')).matchAll(/[ML][\d.]+ ([\d.]+)/g)].map(m => +m[1]);
   assert.ok(ys.some(y => y > 20 && y < 80), `the warm-up and the rest as ridden, halfway up the bars: ${ys}`);
@@ -354,6 +356,32 @@ try {
   await s.page.keyboard.press('Escape');
   await until('normal numbers', () => s.page.evaluate(() => !document.querySelector('.ride').classList.contains('big')));
   console.log('ok  what lies over the ride: each part off and on, in the settings\' drawing too, large numbers, a dark look, a number of the cycle computer from the list');
+  // What I ride over the highest bar shows as well: the graph makes room.
+  const [box, line] = await s.page.evaluate(async () => {
+    const { bars, ridden } = await import('/js/screens/graphs.js'), w = { steps: [{ s: 60, p: 0.5 }, { s: 60, p: 1.2 }] }, g = bars(w);
+    ridden(g, w, [[[2.5, 0.5], [62.5, 1.8], [67.5, 1.7]]]);
+    return [g.getAttribute('viewBox').split(' ').map(Number), [...g.querySelector('.ridden').getAttribute('d').matchAll(/[ML][\d.]+ (-?[\d.]+)/g)].map(m => +m[1])];
+  });
+  assert.ok(box[1] === -50 && box[3] === 150 && line[1] >= box[1] && line[1] < line[2] && line[2] < 0, `150% of the highest bar: ${line} in ${box}`);
+  // The bar keeps its size and its graph its place as the steps go by, from
+  // the rest into the interval and into the rest after it, on a phone either way and on a tablet.
+  const was = await peek(s.page, '(app) => app.session.elapsed');
+  for (const [width, height] of [[844, 390], [1180, 820], [390, 844]]) {
+    await s.page.setViewportSize({ width, height });
+    await sleep(500);
+    await s.page.evaluate(() => {
+      const plan = document.querySelector('.plan'), graph = plan.querySelector('.graph'), at = window.sizes = new Set();
+      window.looks = setInterval(() => { const r = graph.getBoundingClientRect(); at.add([plan.offsetHeight, Math.round(r.left), Math.round(r.width)].join()); }, 30);
+    });
+    for (const i of [2, 3, 4]) {
+      await peek(s.page, `async (app) => { const W = await import('/js/engine/workout.js'); app.session.op('seek', W.startOf(app.session.workout, ${i})); }`);
+      await until(`step ${i}, and its average`, async () => (await step()) === i && (await s.page.locator('.rep').textContent()) === `interval ${['1/3 klaar', '2/3', '2/3 klaar'][i - 2]}` && /\d/.test(await average()));
+    }
+    const sizes = await s.page.evaluate(() => { clearInterval(window.looks); return [...window.sizes]; });
+    assert.equal(sizes.length, 1, `at ${width}x${height} the plan and its graph (height, left, width): ${sizes.join(' | ')}`);
+  }
+  await peek(s.page, `(app) => app.session.op('seek', ${was})`);
+  await until('back in the first rest', async () => (await step()) === 2);
   // On into the second: the count under way, and no average of the rest
   // with it while the session begins the new one; its own comes after 3 s.
   await s.page.evaluate(() => {
@@ -363,7 +391,7 @@ try {
       const x = document.querySelector('.step .avg');
       if (document.querySelector('.step .rep')?.textContent !== 'interval 2/3') return;
       at ||= performance.now();
-      if (x && performance.now() - at < 1500) window.avgs.push(x.textContent);
+      if (/\d/.test(x?.textContent) && performance.now() - at < 1500) window.avgs.push(x.textContent);
     }).observe(document.querySelector('.step'), { childList: true, subtree: true });
   });
   await nextStep.click();
@@ -987,6 +1015,7 @@ try {
   assert.ok(handed.every(x => /Rij een poosje 10% rustiger, dan komt de volgende voorbij\.$/.test(x)), `how to hand over: ${handed}`);
   await until('the company in too', () => peek(q.page, '(app) => app.session.room.riders.every(r => r.times?.fin > 0)'), 40000);
   await until('their times on their tiles', async () => (await q.page.locator('.tile:not(.mine) .gap').allTextContents()).every(t => /^\d:\d\d$/.test(t)), 3000);
+  assert.equal(await q.page.locator('.step strong').innerText(), (await raceBox()).split('\n')[1], 'one time for the race: its clock stands at the finish');
   // At the line the sprint, the lap and the finish end at once: one flag,
   // the finish first, not the sprint over it.
   await peek(q.page, `(app) => app.session.news.push({ id: 'lap', secs: 754, pr: true, was: 800 }, { id: 's', secs: 45.2 }, { id: 'fin', secs: 754 })`);

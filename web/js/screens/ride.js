@@ -776,7 +776,9 @@ export function rideScreen(app) {
     const jh = t.hr && v.hr ? judge(v.hr, t.hr, 5, { ceiling: true }) : null;
     for (const [k, j] of [['power', jp], ['rpm', jr], ['hr', jh]]) offFor[k] = j && j.state !== 'good' ? offFor[k] + dt : 0;
     // The VAM: metres climbed an hour, over the last minute of the road.
-    const sec = s.rec.samples.length;
+    // The clock: the seconds ridden; in a race the race's, up to my finish; for
+    // who watches, who rides none, those since the start.
+    const sec = s.rec.samples.length, time = s.times.fin || (s.watching || s.finish > 0 ? Math.max(0, s.since) : sec);
     let vam = null;
     if (course) {
       const ele = spot(s.route, r.d || 0).ele;
@@ -798,7 +800,7 @@ export function rideScreen(app) {
         : v.hr && 'bpm · zone\u00a0' + hrZone(v.hr, { max: myMaxHr(), lthr: me.lthr })],
       kmh: () => [fmt.num(r.speed * 3.6, 1)], vam: () => [vam === null ? none : String(Math.round(vam))], vavg: () => [fmt.num((whole?.v || 0) * 3.6, 1)],
       slope: () => [course?.grade === undefined ? none : fmt.num(course.grade * 100, 1)],
-      km: () => [fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2)], time: () => [fmt.time(sec)], clock: () => [fmt.clock(new Date())],
+      km: () => [fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2)], time: () => [fmt.time(time)], clock: () => [fmt.clock(new Date())],
       togo: () => [togo === undefined ? none : fmt.km(togo, togo < 9950 ? 2 : 1)], up: () => [String(whole?.up ?? 0)],
     };
     for (const [i, f] of fields.entries()) {
@@ -849,11 +851,12 @@ export function rideScreen(app) {
       const clock = a.done ? fmt.time(s.elapsed) : soon ? String(Math.ceil(a.left)) : fmt.time(a.left);
       planEl.classList.toggle('soon', soon);
       // Which interval: under way, or done and resting. My average: of the
-      // step, or of the whole interval of over and under; shown once the
-      // session has begun it (once a second), so never the one before's.
+      // step, or of the whole interval of over and under, once the session has
+      // begun it (once a second); in the rest that of the interval done. Its
+      // place is there all the time, so that nothing moves as it comes.
       const rep = !a.done && intervalOf(s.workout, a.i, s.reps);
-      const mine = rep && s.part?.first === rep.first && s.rec.current(s.part.at);
-      const avg = mine?.secs >= 3 && inUnit(mine.watts) + unit();
+      const mine = rep && s.part?.first === rep.first && (rep.n > 0 && !rep.on ? s.did : s.rec.current(s.part.at));
+      const avg = rep && (mine?.secs >= 3 ? inUnit(mine.watts) + unit() : '–');
       const next = !s.clock.run ? T('Gepauzeerd', 'Paused') : nx ? (loose(nx.step) ? T(`daarna ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`,
         `then ${fmt.time(nx.step.s)} ${aimOf(nx.step)}`) : T(`daarna ${fmt.time(nx.step.s)} op ${aimOf(nx.step)}`, `then ${fmt.time(nx.step.s)} at ${aimOf(nx.step)}`))
         : a.done ? '' : T('laatste stap', 'last step');
@@ -882,8 +885,7 @@ export function rideScreen(app) {
     } else {
       const other = !fields.includes('w') ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;
-      // Who watches rides no seconds of their own: since the start.
-      fill(now, h('strong', {}, fmt.time(s.watching ? Math.max(0, s.since) : s.rec.samples.length)), h('span', {}, which()));
+      fill(now, h('strong', {}, fmt.time(time)), h('span', {}, which()));
     }
 
     // The demo trainer's slide: where I ride, while it is not moved.

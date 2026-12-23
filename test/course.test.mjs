@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Trail } from '../web/js/engine/race.js';
-import { NEAR, apart, pile, scale, secs, stacks, tags } from '../web/js/view/course.js';
+import { NEAR, apart, pile, scale, scaleAt, secs, stacks, tags } from '../web/js/view/course.js';
 import { fmt } from '../web/js/ui.js';
 
 test('every rider at the real place; too close together, one stack there, the front on top', () => {
@@ -95,6 +95,14 @@ test('a gap goes between the groups, clear of the finish post and the scale bar,
   assert.deepEqual(tags([{ from: 40, to: 160, w: 30 }], [{ ...bar, y0: 14, y1: 34 }], () => 34, 34), [{ x: 75, y: 24 }]);
   // Each room its own: the one with no place is left out, the rest stays.
   assert.deepEqual(tags([{ from: 0, to: 20, w: 30 }, { from: 40, to: 80, w: 30 }], [], road, hgt), [null, { x: 60, y: 30 }]);
+});
+
+test('the scale bar gives way to riders low at the right: to the top, unless they are there too', () => {
+  const at = piles => scaleAt(piles, 300, 80);
+  assert.equal(at([]), 75);
+  assert.equal(at([{ r: 340, ys: [66] }]), 15, 'one low in the corner');
+  assert.equal(at([{ r: 340, ys: [40] }, { r: 200, ys: [66] }]), 75, 'one over it, and one low beside it');
+  assert.equal(at([{ r: 340, ys: [20, 66] }]), 75, 'a pile over all of it');
 });
 
 test('the clock goes round 24 hours, in every language', () => {

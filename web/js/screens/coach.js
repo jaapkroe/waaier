@@ -457,9 +457,6 @@ export async function codesSheet() {
   ]);
 }
 
-// The heart rate zones' colours, on the power zones' scale.
-const HZ = [ZONES[1], ZONES[2], ZONES[3], ZONES[5], ZONES[6]];
-
 // The race as the room keeps it, everyone's times, for who watched it:
 // they have no ride of their own to show the result with. Who is not in
 // yet, by how far they got: also who stopped, whom the packs left out.
@@ -499,7 +496,7 @@ export function groupSheet(watched = false) {
             : T('hartslag', 'heart rate')),
           x.aimed > 0 && stat(fmt.pct(x.on / x.aimed), T(`op doel, ${fmt.time(x.on)}`, `on target, ${fmt.time(x.on)}`))),
         zoneBar(x.zones, ZONES.slice(1), T('Vermogenszones', 'Power zones')),
-        x.hrzones.some(Boolean) && zoneBar(x.hrzones, HZ, T('Hartslagzones', 'Heart rate zones')))),
+        x.hrzones.some(Boolean) && zoneBar(x.hrzones, ZONES.slice(1), T('Hartslagzones', 'Heart rate zones')))),
       sums.length > 0 && h('p', { class: 'hint' }, T('Per zone de tijd erin, van zone 1 (heel rustig) tot de hoogste. '
         + 'Op doel: binnen 5% (minstens 8 W) van het eigen doel, over 3 seconden. ', 'The time in each zone, from zone 1 (very easy) to the highest. '
         + 'On target: within 5% (at least 8 W) of one’s own target, over 3 seconds. ')
