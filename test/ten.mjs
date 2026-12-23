@@ -66,25 +66,45 @@ function world(id, route) {
   const file = new URL(`../web/worlds/${id}.bin`, import.meta.url);
   if (!existsSync(file)) return null;
   const b = gunzipSync(readFileSync(file)), w = S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), s = S.build(w, route, { detail: 1 });
-  return { lat0: s.lat0, lon0: s.lon0, lane: s.lane, leeway: s.leeway, solid: solid(s), cars: s.life.ways.filter(x => x.own !== null) };
+  return { lat0: s.lat0, lon0: s.lon0, lane: s.lane, leeway: s.leeway, solid: solid(s, S.placer(route, s.lat0, s.lon0), route.total), cars: s.life.ways.filter(x => x.own !== null) };
 }
-// What stands up out of the ground, in cells of 2 m: the corners of every
-// mesh but the ground and the roads, and the trunks. (x, y, z, r) => is something there?
-function solid(s) {
-  const cells = new Map(), put = (x, y, z0, z1, r, what) => { const k = `${Math.floor(x / 2)},${Math.floor(y / 2)}`; (cells.get(k) || cells.set(k, []).get(k)).push([x, y, z0, z1, r, what]); };
+// What stands up out of the ground by our road, as high as it is drawn, in
+// cells of 2 m: points of every mesh but the ground and the roads, the
+// trunks, and who and what stands there. (x, y, z) => is something there?
+function solid(s, place, total) {
+  const cells = new Map(), by = new Map(), cell = (x, y) => Math.floor(x / 2) * 1e6 + Math.floor(y / 2);
+  for (let d = 0; d < total; d++) {
+    const { x, y, z } = place(d);
+    for (let a = -4; a < 5; a += 2) for (let b = -4; b < 5; b += 2) {
+      const k = cell(x + a, y + b), l = by.get(k);
+      by.set(k, l ? [Math.min(l[0], z * S.EX), Math.max(l[1], z * S.EX)] : [z * S.EX, z * S.EX]);
+    }
+  }
+  // Only what reaches a rider's height above the road there; of points in the same 0.2 m one.
+  const reach = (k, z0, z1) => { const l = by.get(k); return l && z1 > l[0] && z0 < l[1] + 2; };
+  const put = (x, y, z0, z1, r, what) => {
+    const k = cell(x, y);
+    if (!reach(k, z0, z1)) return;
+    if (!cells.has(k)) cells.set(k, new Map());
+    cells.get(k).set([x, y, z0].map(v => Math.round(v * 5)).join(), [x, y, z0, z1, r, what]);
+  };
+  for (const { kind, x, y, z } of s.life.still) put(x, y, z * S.EX, z * S.EX + 1, 0.3, kind);
   for (const [kind, runs] of Object.entries(s.runs)) {
-    if (s.trees[kind]) { if (S.TREES.includes(kind)) for (let i = 0; i < s.trees[kind].length; i += 8) { const [x, y, z, h] = s.trees[kind].subarray(i, i + 4); put(x, y, z, z + h, 0.2, kind); } continue; }
+    if (s.trees[kind]) { if (S.TREES.includes(kind)) for (let i = 0; i < s.trees[kind].length; i += 8) { const [x, y, z, h] = s.trees[kind].subarray(i, i + 4); put(x, y, z * S.EX, z * S.EX + h, 0.2, kind); } continue; }
     if (kind === 'road' || kind === 'mark') continue;
-    const seen = new Set();
-    for (let r = 0; r < runs.length; r += 3) for (let i = runs[r + 1]; i < runs[r + 1] + runs[r + 2]; i++) {
-      const v = s.idx[i];
-      if (seen.has(v)) continue;
-      seen.add(v);
-      put(s.pos[v * 3], s.pos[v * 3 + 1], s.pos[v * 3 + 2], s.pos[v * 3 + 2], 0.1, kind);
+    // Each triangle that reaches there, in points 0.4 m apart at the most.
+    for (let r = 0; r < runs.length; r += 3) for (let i = runs[r + 1]; i < runs[r + 1] + runs[r + 2]; i += 3) {
+      const [a, b, c] = [s.idx[i] * 3, s.idx[i + 1] * 3, s.idx[i + 2] * 3], P = s.pos, lo = k => Math.min(P[a + k], P[b + k], P[c + k]), hi = k => Math.max(P[a + k], P[b + k], P[c + k]);
+      const x1 = hi(0) + 2, y1 = hi(1) + 2, z0 = lo(2) * S.EX, z1 = hi(2) * S.EX;
+      let near = false;
+      for (let x = lo(0); !near && x < x1; x += 2) for (let y = lo(1); !near && y < y1; y += 2) near = reach(cell(x, y), z0, z1);
+      if (!near) continue;
+      const n = Math.min(200, Math.ceil(Math.hypot(x1 - 2 - lo(0), y1 - 2 - lo(1), hi(2) - lo(2)) / 0.4)) || 1, at = (k, u, v) => P[a + k] + ((P[b + k] - P[a + k]) * u + (P[c + k] - P[a + k]) * v) / n;
+      for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { const z = at(2, u, v) * S.EX; put(at(0, u, v), at(1, u, v), z, z, 0.1, kind); }
     }
   }
   return (x, y, z) => {
-    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [px, py, z0, z1, r, what] of cells.get(`${Math.floor(x / 2) + a},${Math.floor(y / 2) + b}`) || []) {
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [px, py, z0, z1, r, what] of cells.get(cell(x + 2 * a, y + 2 * b))?.values() || []) {
       if (Math.hypot(px - x, py - y) < 0.2 + r && z1 > z * S.EX + 0.4 && z0 < z * S.EX + 1.8) return what;
     }
     return null;
@@ -94,7 +114,7 @@ function solid(s) {
 function part(id, { secs, seed }) {
   const k = LIGHT.findIndex(r => r.id === id), route = unpack(ROADS[k]), w = world(id, route);
   const place = S.placer(route, w?.lat0 ?? route.lat[0], w?.lon0 ?? route.lon[0]), keep = keepsLeft(LIGHT[k].land) ? -1 : 1;
-  const path = w || { lane: keep, leeway: new Float32Array(Math.ceil(route.total / 2.5) + 2).fill(2.6) };
+  const path = w || { lane: keep, leeway: S.leewayOf(place, new Float32Array(Math.ceil(route.total / 2.5) + 2).fill(3)) };
   place.keep = keep;
   const rnd = seeded(1000 * seed + 37 * k + 1), odd = Object.fromEntries(Object.keys(ODD).map(o => [o, { n: 0, at: null, worst: 0 }])), T = route.total;
   const add = (o, n, d, how, what = '') => { odd[o].n += n; if (how > odd[o].worst) Object.assign(odd[o], { worst: how, at: Math.round(d), what }); };
