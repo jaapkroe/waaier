@@ -759,9 +759,12 @@ legs of a hairpin the lower.
 comes into sight. Our road is what the map says it is: setts in rows, gravel
 with two worn tracks, a red path or lane in the Low Countries, the lines of its
 country; a pavement along it where houses stand by it in a town (`street`),
-elsewhere an edge of darker grass and grit; a rail or a low wall over a drop. A rider's own GPX file has no `around`: its land is made by
-rule along its real line and heights (`Made`), and the open road and the
-home page go straight through a polder (`Polder`).
+elsewhere an edge of darker grass and grit; a rail or a low wall over a drop.
+Where the route comes back on its own road the road is drawn once, and where it
+runs into itself the two are one surface. A road beside ours over the water
+lies on a deck as ours does. A rider's own GPX file has no `around`: its land is
+made by rule along its real line and heights (`Made`), and the open road and
+the home page go straight through a polder (`Polder`).
 
 The squares are painted from far to near by how many squares off they are,
 across and along together: nothing on a square can hide what is on one farther

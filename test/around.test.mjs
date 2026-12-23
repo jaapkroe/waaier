@@ -14,6 +14,13 @@ globalThis.devicePixelRatio ??= 1;
 const lands = new Map();
 const landOf = p => { if (!lands.has(p.id)) lands.set(p.id, open(unpack(p))); return lands.get(p.id); };
 
+// Whether (x, y) lies in a flat of the land: [x, y, z, ...].
+const over = (p, x, y) => {
+  let on = false;
+  for (let a = p.length - 3, b = 0; b < p.length; a = b, b += 3) if (p[a + 1] > y !== p[b + 1] > y && x < ((p[b] - p[a]) * (y - p[a + 1])) / (p[b + 1] - p[a + 1]) + p[a]) on = !on;
+  return on;
+};
+
 // A world of 2 km by 2 km, as decode() gives one: a road north through it, a
 // lake in the east, woods in the west, a hill in the north.
 function world() {
@@ -72,6 +79,33 @@ test('the Oosterscheldekering has the sea under it', () => {
   assert.ok(wet.length > on.length * 0.8, `${wet.length} of ${on.length}`);
   const least = Math.min(...wet.map(p => p.z - land.ele(p.x, p.y)));
   assert.ok(least > 0.9, `${least.toFixed(1)} m below the deck`);
+});
+
+// A route that comes back on its own road, which is drawn once, has no gap
+// where the two meet (Huy at 3,600 m, Nijmegen at its finish); and there no
+// kerb, pavement or bank of the one lies over the surface of the other.
+test('the road lies under its own middle from end to end, and is one where it meets itself', () => {
+  for (const id of ['huy', 'nijmegen']) {
+    const land = landOf(ROADS.find(p => p.id === id)), gaps = [];
+    const flats = d => { const { x, y } = land.place(d); return { x, y, flats: land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats }; };
+    for (let d = 1; d < land.total; d += 2) {
+      const o = flats(d);
+      if (!o.flats.some(([what, p]) => ['road', 'path', 'cobble', 'gravel'].includes(what) && over(p, o.x, o.y))) gaps.push(d);
+    }
+    assert.deepEqual(gaps, [], `${id}: no road at ${gaps} m`);
+    if (id !== 'huy') continue;
+    const all = flats(5472).flats.map(([what]) => what);
+    assert.ok(all.filter(what => what === 'road').length > 1);
+    assert.ok(Math.max(...['kerb', 'pavement', 'bank'].map(what => all.lastIndexOf(what))) < all.indexOf('road'), all.join(' '));
+  }
+});
+
+// The Waalbrug's lanes beside our cycle path.
+test('a road beside ours over the water lies on a deck, as ours does', () => {
+  const land = landOf(ROADS.find(p => p.id === 'nijmegen')), { x, y } = land.place(5290), i = Math.floor(x / CELL), j = Math.floor(y / CELL);
+  const all = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => land.square(i + a, j + b)?.flats.map(([what, , , , leg]) => (leg === undefined ? what : '')) || [])).filter(l => l.includes('r'));
+  assert.ok(all.length);
+  for (const l of all) assert.ok(l.includes('deck') && l.lastIndexOf('deck') < l.indexOf('r'), l.join(' '));
 });
 
 // Rivers near a town: seen as far as they are, not on to the horizon where

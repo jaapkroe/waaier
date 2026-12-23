@@ -86,6 +86,12 @@ function ground({ x, y, l, w, turn, kind }) {
   return on;
 }
 
+// How far (x, y) is from the line a to b, and which share of it along (t).
+function toLine(x, y, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, t = Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return { t, off: hyp(x - a.x - dx * t, y - a.y - dy * t) };
+}
+
 // A flat polygon ([x, y, z, ...]) as far as it lies on square (i, j), or m past it.
 export function clip(p, i, j, m = 0) {
   for (const [axis, edge, sign] of [[0, i * CELL - m, 1], [0, (i + 1) * CELL + m, -1], [1, j * CELL - m, 1], [1, (j + 1) * CELL + m, -1]]) {
@@ -131,15 +137,11 @@ export class Land {
     const near = new Map();
     for (let n = 0; n + 1 < P.length; n++) {
       const a = P[n], b = P[n + 1], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
-      // Ridden before, out and back or a lap's own stretch: it lies there already.
-      const k = key(Math.floor(x / 8), Math.floor(y / 8));
-      let old = false;
-      for (let q = -1; q <= 1 && !old; q++) for (let r = -1; r <= 1 && !old; r++) {
-        old = (near.get(k + q * 65536 + r) || []).some(o => o.d < a.d - 40 && Math.abs(Math.cos(o.dir - a.dir)) > 0.98
-          && Math.abs((x - o.x) * Math.cos(o.dir) - (y - o.y) * Math.sin(o.dir)) < 0.6 && hyp(x - o.x, y - o.y) < 7);
-      }
-      if (old) { a.again = true; continue; }
-      (near.get(k) || near.set(k, []).get(k)).push({ x, y, d: a.d, dir: a.dir });
+      // Ridden before, out and back or a lap's own stretch: it lies there already, from its one end to its other.
+      const k = (u, v) => key(Math.floor(u / 8), Math.floor(v / 8));
+      if ([[a.x, a.y], [x, y], [b.x, b.y]].every(([u, v]) => [-1, 0, 1].some(q => [-1, 0, 1].some(r => (near.get(k(u, v) + q * 65536 + r) || [])
+        .some(([o, to]) => o.d < a.d - 40 && Math.abs(Math.cos(o.dir - a.dir)) > 0.98 && toLine(u, v, o, to).off < 0.6))))) continue;
+      (near.get(k(x, y)) || near.set(k(x, y), []).get(k(x, y))).push([a, b]);
       const [i0, i1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)].map(v => Math.floor(v / ROOM)), [j0, j1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)].map(v => Math.floor(v / ROOM));
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = key(i, j); (this.byRoad.get(c) || this.byRoad.set(c, []).get(c)).push(n); }
     }
@@ -188,8 +190,7 @@ export class Land {
   leg(x, y, r = 99) {
     const best = { off: r, z: null };
     for (const n of this.pieces(x, y, r)) {
-      const a = this.sample(n), b = this.sample(n + 1), dx = b.x - a.x, dy = b.y - a.y;
-      const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))), off = hyp(x - a.x - dx * t, y - a.y - dy * t);
+      const a = this.sample(n), b = this.sample(n + 1), { t, off } = toLine(x, y, a, b);
       if (off < best.off) { best.off = off; best.z = a.z + (b.z - a.z) * t; }
     }
     return best;
@@ -288,8 +289,8 @@ export class Land {
       }
     }
     // The streams, railways and roads beside ours.
-    for (const kind of ['stream', 'rail', 't', 'p', 'r']) for (const [of, w, x0, y0, x1, y1] of this.lines(i, j)) {
-      if (of !== kind) continue;
+    for (const kind of ['stream', 'deck', 'rail', 't', 'p', 'r']) for (const [of, w, x0, y0, x1, y1] of this.lines(i, j)) {
+      if (of !== kind && (kind !== 'deck' || of === 'stream')) continue;
       const L = hyp(x1 - x0, y1 - y0) || 1, ex = (x1 - x0) / L, ey = (y1 - y0) / L, on = Math.min(w / 3, 1.5);
       // One beside ours over the water is as high as ours, and where ours is still on its bridge over the shore too.
       const ours = kind === 'stream' || !(l === 'w' || this.route.water?.length) ? NONE : this.pieces(x, y, 45), beside = l === 'w' ? ours[0]
@@ -299,6 +300,8 @@ export class Land {
       const [ax, ay, bx, by] = [x0 - ex * on, y0 - ey * on, x1 + ex * on, y1 + ey * on];
       const band = (what, a, b, up, to) => put(what, [[ax, ay, a], [bx, by, a], [bx, by, b], [ax, ay, b]].flatMap(([px, py, s]) => [px + ey * s, py - ex * s, 0]), to,
         (px, py) => high(px, py) + up);
+      // The deck it lies on, there: under all of them, so that two lanes with a slit between them are one bridge.
+      if (kind === 'deck') { if (deck !== null) band(kind, -w / 2 - 1.5, w / 2 + 1.5, 0.04); continue; }
       if (kind !== 'rail') { band(kind, -w / 2, w / 2, 0.08); continue; }
       band('ballast', -1.6, 1.6, 0.2);
       for (const e of [-0.75, 0.75]) band('steel', e - 0.06, e + 0.06, 0.35, 140);
@@ -360,17 +363,17 @@ export class Land {
       else runs.push({ from: n, to: n + 1, own, kind, wet, street, z: a.z });
     }
     // Two legs of it on one square: the lower one first. What goes on from
-    // one to the next, or lies as high as another, is one road: all its banks
-    // under all its surfaces.
+    // one to the next, or comes to another at its height, is one road: all its
+    // banks under all its surfaces.
     const lists = [];
+    const meets = (o, run) => o.S.some(a => run.S.some(b => Math.abs(a.z - b.z) < 1.5 && hyp(a.x - b.x, a.y - b.y) < 10));
     for (const [q, run] of runs.entries()) {
-      run.list = (q && runs[q - 1].to === run.from ? runs[q - 1] : runs.slice(0, q).find(o => Math.abs(o.z - run.z) < 1.5))?.list;
+      run.S = Array.from({ length: run.to + 1 - run.from }, (_, n) => this.sample(run.from + n));
+      run.list = (q && runs[q - 1].to === run.from ? runs[q - 1] : runs.slice(0, q).find(o => meets(o, run)))?.list;
       if (!run.list) lists.push(Object.assign(run.list = [], { z: run.z }));
     }
     lists.sort((a, b) => a.z - b.z);
-    for (const { from, to, own, kind, wet, street, list } of runs) {
-      const S = [];
-      for (let n = from; n <= to; n++) S.push(this.sample(n));
+    for (const { from, S, own, kind, wet, street, list } of runs) {
       // It begins a little before, under the end of the stretch before it.
       if (from) S[0] = { ...S[0], x: S[0].x - Math.sin(S[0].dir) * 0.3, y: S[0].y - Math.cos(S[0].dir) * 0.3 };
       // From l to r m right of the middle, [dz] over it; l, r: numbers, or one for each sample.
@@ -429,7 +432,7 @@ export class Land {
         // and none where one above comes down to ours.
         const foot = [], drop = S.map(({ x, y, z, dir }) => {
           const out = s => [x + Math.cos(dir) * e * (edge + s), y - Math.sin(dir) * e * (edge + s)];
-          let last = 0.1, was = 0;
+          let last = 0, was = 0;
           if (!(this.region.hill && this.above(...out(3), z + 0.7)?.off < 7)) for (let s = 0; ; s += 1.5) {
             const p = out(s), leg = this.leg(...p, 24), other = s && leg.off < edge + s - 1;
             if (leg.off < edge + (s ? 0.4 : -0.6)) break;
