@@ -220,6 +220,11 @@ try {
     // None of what it has not (a sign's wood or iron may be a roof's too).
     const others = [...all.filter(m => !has(m) && !SURFACES.some(s => s.name === m.name)).map(materialPicture), ...SHEETS.filter((_, i) => !leaves.has(i)).map(sheetPicture)];
     assert.deepEqual(others.filter(p => pictures.some(a => a.startsWith(`/${p} `))), [], 'nor any it has not');
+    // Under another sky, the picture of that: the weather may change on the way.
+    const next = { ...sky, time: 'evening', weather: 'rain' };
+    assert.notEqual(skyPicture(next), skyPicture(sky));
+    await c.page.evaluate(async sky => { const { World3D } = await import('/js/view/world3d.js'), { draw } = World3D.prototype; World3D.prototype.draw = function (s) { this.setSky(sky); return draw.call(this, s); }; }, next);
+    await until('the picture of the next sky', async () => pictures.some(a => a.startsWith(`/${skyPicture(next)} `)));
   }
   console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road and the pictures of its sky, materials, trees, plants, riders, signs and houses');
   // The 3D world's shaders grade as sky.js's graded() does (shaders/scene.js's GRADED), with each grade: the world's

@@ -129,7 +129,7 @@ export class World3D {
   setSky(sky) {
     if (!this.light?.set(sky)) return;
     this.drawn = null;
-    if (this.models) this.light.ask();
+    if (this.pictures) this.light.ask();
   }
 
   // Where the rider is, d m along as ridden (route.js's place): the pieces
