@@ -24,10 +24,13 @@ const t0 = Date.now(), say = text => console.log(`${((Date.now() - t0) / 1000).t
 // how it was when an app last did not answer, one of the emulator's own as it starts.
 const front = () => [...quiet('shell', 'dumpsys', 'window').matchAll(/mCurrentFocus=(.*)/g)].at(-1)?.[1] || 'none';
 const inFront = () => front().includes(APP);
-// The app in front, opened again where it is not.
+// The app in front, opened again where it is not. A slow emulator's own home
+// screen may stop answering as it starts: Android's window that says so,
+// over the app, is closed, and that home screen with it.
 async function show() {
   await until('the app in front', async () => {
     if (inFront()) return true;
+    adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS');
     adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`);
     await sleep(2000);
     return inFront();
@@ -77,7 +80,6 @@ try {
   // No network at all: riding alone needs none.
   adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable');
   adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', '1800000');
-  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'); // of the emulator's own apps, just started
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); // Android's own word on leaving the whole screen, once on each phone
   // A phone that has just started brings its home screen late, over an app opened before it.
   await until('the phone’s home screen', () => /launcher/i.test(front()), 60000).catch(e => say(`${e.message}, but ${front()}`));
