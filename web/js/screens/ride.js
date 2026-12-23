@@ -776,12 +776,13 @@ export function rideScreen(app) {
       togo: () => [togo === undefined ? none : fmt.km(togo, togo < 9950 ? 2 : 1)], up: () => [String(whole?.up ?? 0)],
     };
     for (const [i, f] of fields.entries()) {
-      const { el: cell, num, unit } = cells[i], [text, j, label = all[f][1]] = NOW[f]();
+      const { el: cell, num, unit } = cells[i], [text, j, said] = NOW[f]();
       if (num.textContent !== text) num.textContent = text;
       const cls = (i ? `metric m-${f}` : 'watts') + (j ? ' t-' + j.state : '') + (text.length > 5 ? ' long' : '');
       if (cell.className !== cls) cell.className = cls;
-      const key = JSON.stringify([label, j?.state, j?.way]);
-      if (labels[i] !== key) { labels[i] = key; fill(unit, j && way(j), i || t[f] ? label : all[f][1]); } // beside the large one there is room for its unit, or its target
+      // Beside the large one there is room for its unit, or its target.
+      const label = ((i || t[f]) && said) || all[f][1], key = JSON.stringify([label, j?.state, j?.way]);
+      if (labels[i] !== key) { labels[i] = key; fill(unit, j && way(j), label); }
     }
 
     // Power and heart rate over the last two minutes, behind their numbers.

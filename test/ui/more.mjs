@@ -398,6 +398,7 @@ try {
   await until('the distance to go', async () => /^\d+,\d+\nkm te gaan/.test(await tile('.m-togo').innerText()));
   assert.deepEqual((await hudKept()).fields, ['wkg', 'rpm', 'hr', 'vam', 'togo']);
   assert.match(await s.page.locator('.dash .goal').innerText(), /W\/kg/, 'the target in W/kg too');
+  await until('a number without an aim says its unit', async () => /^\d+\nrpm$/.test(await tile('.m-rpm').innerText()));
   // The profile: the 1.5 km around me, or the whole route; it stays so.
   const zooms = [];
   for (let i = 0; i < 2; i++) { await s.page.locator('.course').click(); zooms.push(await s.page.locator('.course').getAttribute('data-zoom')); }
