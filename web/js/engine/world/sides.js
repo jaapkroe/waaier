@@ -21,6 +21,7 @@ const CANT = 0.055; // and at most to the inside of a bend
 export const KERB = 0.12, PAVEMENT = 1.6; // m high, and wide with its kerb
 const PATCH = 40; // m
 const MOUTH = 2.5; // m: how far the road's own ground goes where another road leaves it
+const NARROW = 14; // m from two stretches of our road: nearer to both the land is no higher than they are
 const SHORE = 5;   // samples: how far round about a shore is evened out
 const CLOSE = 5;   // m between two legs of a hairpin: no further apart one stands over the other on a wall or a bank of its own
 const FALL = 3;    // m the land falls beside a road before it has a rail or a wall
@@ -72,8 +73,11 @@ export function shapeSides(W) {
   const base = (x, y, d, n) => {
     const w = waterAt(x, y);
     if (w !== null) return w;
-    const q = small.other(x, y, n), own = 1 - blendTo(d - spare(n, x, y)), its = q ? 1 - blendTo(Math.hypot(q.x - x, q.y - y)) : 0, z = road[n].z;
-    const l = land.at(x, y), bank = bankAt ? bankAt(x, y) : 0;
+    const q = small.other(x, y, n), far = q ? Math.hypot(q.x - x, q.y - y) : Infinity, own = 1 - blendTo(d - spare(n, x, y)), its = 1 - blendTo(far), z = road[n].z;
+    const bank = bankAt ? bankAt(x, y) : 0;
+    let l = land.at(x, y);
+    // Between the two, as inside a hairpin, no hill stands over both.
+    if (q) l -= Math.max(0, l - Math.max(z, q.z)) * smooth(NARROW + 6, NARROW, Math.max(d, far));
     const to = its > 0 && own + its > 0 ? (own * own * z + its * its * q.z) / (own * own + its * its) : z;
     return l + (to - l) * Math.max(own, its) + bank;
   };

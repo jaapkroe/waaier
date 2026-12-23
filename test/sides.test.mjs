@@ -141,6 +141,15 @@ test('water does not climb a steep shore', () => {
   assert.equal(dry, 0);
 });
 
+// The height map knows no road: where a hairpin was dug into a slope it can have the slope as it was, over both its legs.
+test('inside a hairpin the land goes from the one leg to the other, with no hill over both', () => {
+  const pts = [...Array(28).keys()].map(i => [0, i * 10]);
+  for (let a = 0; a <= 8; a++) pts.push([11 - 11 * Math.cos((a * Math.PI) / 8), 274 + 11 * Math.sin((a * Math.PI) / 8)]);
+  for (let i = 27; i >= 0; i--) pts.push([22, i * 10]);
+  const { s } = world({ z: x => 100 + x / 11 + 9 * Math.max(0, 1 - Math.abs(x - 11) / 11), runs: x => 100 + x / 11, land: 1, pts });
+  for (let y = 60; y <= 260; y += 8) for (let x = 5; x <= 17; x += 2) assert.ok(top(s, x, y)[0] < 102.5, `${top(s, x, y)[0]} m at ${x}, ${y}`);
+});
+
 // The map has a shore in steps, now nearer our road and now further off: beside it one wall or bank runs on down into the water, and
 // nothing comes and goes.
 test('along a lake the side of the road runs on down to the water, whole and even, with no piece of a bridge beside it', () => {

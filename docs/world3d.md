@@ -142,7 +142,8 @@ there is a face of rock, a bank of earth, as steep as earth lies and with ragged
 turf on it, or a wall of stone (`faces.js`), as the region has them, and where it
 drops there is one below you. A face comes up from nothing at its ends, as at a
 street's mouth. Along a lake or a river the side runs on down into the water, its
-shore evened out. Over a drop or by the water stands the country's guard rail or
+shore evened out. Inside a hairpin the land lies between the two legs, over neither.
+Over a drop or by the water stands the country's guard rail or
 wall (`barriers.js`). Over a road hewn into a cliff, as Chapman's
 Peak Drive, hangs a gallery or the rock itself (`roofs.js`).
 
