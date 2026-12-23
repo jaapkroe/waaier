@@ -118,7 +118,7 @@ A route's points wobble a little, so its line is thinned and its corners are
 rounded: straight is straight and a hairpin is a curve. The camera and the
 riders follow the same line. A stretch you ride twice is drawn once, at one
 height, and where the road passes over itself, as at Sa Calobra's knot, it is a
-bridge. A needless spur into a side street is cut out (`route.js`).
+bridge of rubble that follows it round and up. A needless spur into a side street is cut out (`route.js`).
 
 The road is as wide as its class, with the lines its country paints. Where it
 rides a bridge of the map's, or runs high over water, it is a deck on piers with

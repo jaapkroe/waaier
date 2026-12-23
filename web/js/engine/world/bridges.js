@@ -402,33 +402,39 @@ export function drawBridges(W) {
       (cells.get(key) || cells.set(key, []).get(key)).push(n);
     });
   }
+  // It follows the road on it, up and round: u m along that from the middle, v m to its left, h m over the lower road; top: how high it is there, just under that road.
   function masonry(lo, hi) {
-    const ux = Math.sin(hi.dir), uy = Math.cos(hi.dir), P = penAt(lo.x, lo.y, 'road', lo.z), at = (u, v, h) => [lo.x + ux * u - uy * v, lo.y + uy * u + ux * v, lo.z + h];
-    const a = (lo.q.w / 2 + 0.9) / Math.abs(Math.sin(hi.dir - lo.dir)), H = (hi.z - lo.z) * EX - 0.3, crown = Math.min(H - 1.1, a + 5), foot = Math.max(1.5, crown - a),
-      T = hi.q.w / 2 + 0.8;
-    const E = a + 8, N = 14, of = made('stone'), c = hex(S.stone), pale = c.map(v => v * 1.14),
+    const P = penAt(lo.x, lo.y, 'road', lo.z), at = (u, v, h) => { const p = place(hi.d + u); return [p.x - Math.cos(p.dir) * v, p.y + Math.sin(p.dir) * v, lo.z + h]; };
+    const top = u => (place(hi.d + u).z - lo.z) * EX - 0.3, a = (lo.q.w / 2 + 0.9) / Math.abs(Math.sin(hi.dir - lo.dir)), H = Math.min(top(-a), top(a)), T = hi.q.w / 2 + 0.8;
+    const crown = Math.min(H - 1.1, a + 5), foot = Math.max(1.5, crown - a), E = a + 8, N = 14, of = made('stone'), c = hex(S.stone), pale = c.map(v => v * 1.14),
       arc = k => { const t = (k / N) * Math.PI; return [-a * Math.cos(t), foot + (crown - foot) * Math.sin(t)]; };
+    // Along it in steps of some 2 m.
+    const steps = (u0, u1, fn) => { for (let k = 0, n = Math.ceil((u1 - u0) / 2), l = (u1 - u0) / n; k < n; k++) fn(u0 + k * l, u0 + (k + 1) * l); };
     for (const s of [-1, 1]) {
       const face = (pts, col, out = 0) => { const q = pts.map(([u, h]) => at(u, s * (T + out), h)); P.flat(s > 0 ? q.reverse() : q, col, of); };
-      face([[-E, -2], [-a, -2], [-a, H], [-E, H]], c);
-      face([[a, -2], [E, -2], [E, H], [a, H]], c);
+      for (const [u0, u1] of [[-E, -a], [a, E]]) steps(u0, u1, (p, q) => face([[p, -2], [q, -2], [q, top(q)], [p, top(p)]], c));
       for (let k = 0; k < N; k++) {
         const [p, q] = [arc(k), arc(k + 1)], r = 0.75, over = ([u, h]) => { const l = Math.hypot(u / a, (h - foot) / (crown - foot)) || 1;
           return [u * (1 + r / a / l), h + (r * (h - foot)) / (crown - foot) / l]; };
-        face([p, q, [q[0], H], [p[0], H]], c);
+        face([p, q, [q[0], top(q[0])], [p[0], top(p[0])]], c);
         // The stones of the arch, a hand proud.
         face([p, q, over(q), over(p)], k % 2 ? pale : pale.map(v => v * 0.93), 0.09);
       }
       // Pilasters beside it, and the parapet on it.
-      for (const u of [-a - 1.1, a + 1.1]) P.box(...at(u, s * T, -2), 0.9, 0.5, H + 2.9, Math.atan2(uy, ux), pale, pale, of);
-      P.box(...at(0, s * (T - 0.12), H - 0.2), 2 * E, 0.42, 1.25, Math.atan2(uy, ux), c, pale, of);
-      P.flat(s > 0 ? [at(E, -T, -2), at(E, T, -2), at(E, T, H), at(E, -T, H)] : [at(-E, T, -2), at(-E, -T, -2), at(-E, -T, H), at(-E, T, H)], c, of);
-      P.flat(s > 0 ? [at(a, T, -2), at(a, -T, -2), at(a, -T, foot), at(a, T, foot)] : [at(-a, -T, -2), at(-a, T, -2), at(-a, T, foot), at(-a, -T, foot)], c.map(v => v * 0.85),
-        of, 0.7);
+      for (const u of [-a - 1.1, a + 1.1]) P.box(...at(u, s * T, -2), 0.9, 0.5, top(u) + 2.9, Math.PI / 2 - place(hi.d + u).dir, pale, pale, of);
+      steps(-E, E, (p, q) => {
+        const wall = (v0, h0, v1, h1, col) => P.flat([at(p, v0, top(p) + h0), at(q, v0, top(q) + h0), at(q, v1, top(q) + h1), at(p, v1, top(p) + h1)], col, of);
+        const inner = s * (T - 0.33), outer = s * (T + 0.09), [left, right] = s > 0 ? [outer, inner] : [inner, outer];
+        wall(right, -0.2, right, 1.05, c); wall(right, 1.05, left, 1.05, pale); wall(left, 1.05, left, -0.2, c);
+      });
+      for (const [u, out] of [[s * E, -s], [s * a, s]]) {
+        const h = Math.abs(u) > a ? top(u) : foot, q = [at(u, out * T, -2), at(u, -out * T, -2), at(u, -out * T, h), at(u, out * T, h)];
+        P.flat(q, out === s ? c.map(v => v * 0.85) : c, of, ...(out === s ? [0.7] : []));
+      }
     }
     for (let k = 0; k < N; k++) { const [p, q] = [arc(k), arc(k + 1)]; P.flat([at(p[0], T, p[1]), at(q[0], T, q[1]), at(q[0], -T, q[1]), at(p[0], -T, p[1])].reverse(),
       c.map(v => v * 0.8), of, 0.6); }
-    P.flat([at(-E, -T, H), at(E, -T, H), at(E, T, H), at(-E, T, H)], c, of);
+    steps(-E, E, (p, q) => P.flat([at(p, -T, top(p)), at(q, -T, top(q)), at(q, T, top(q)), at(p, T, top(p))], c, of));
   }
 
   // One of the map's bridges over ours, hung from two cables over two gates, each at the bank it goes over the water from; deck half `half` m wide.

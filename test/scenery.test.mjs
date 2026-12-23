@@ -669,12 +669,12 @@ test('a road that comes onto itself goes onto its first line over some metres, n
   near(place(place.total - 60).y, 0, 0.4, 'on its first line');
 });
 
-test('where our road passes over itself it is on a deck, and nothing of it stands on the road below: Sa Calobra', need('calobra'), () => {
+test('where our road passes over itself it is on a deck, and nothing of it stands on the road below nor on the one above: Sa Calobra', need('calobra'), () => {
   const { world, route } = load('calobra'), s = S.build(world, route), place = S.placer(route, s.lat0, s.lon0);
   assert.equal(s.stats.bridges.decks, 1);
-  // Under it, over the whole lane, there is 4 m of air.
+  // Under it, over the whole lane, there is 4 m of air; and over it, where it climbs in a bend.
   let over = 0;
-  for (let d = 9230; d <= 9260; d++) for (const off of [-2.5, 0, 2.5]) {
+  for (const [from, to] of [[9230, 9260], [9365, 9410]]) for (let d = from; d <= to; d++) for (const off of [-2.5, 0, 2.5]) {
     const p = place(d), x = p.x + Math.cos(p.dir) * off, y = p.y - Math.sin(p.dir) * off;
     for (const kind of ['road', 'near']) for (const [blk, n] of triangles(s, kind)) {
       const o = blk * 6;
