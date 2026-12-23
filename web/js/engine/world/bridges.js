@@ -194,7 +194,7 @@ export function findDecks(W) {
 export function drawBridges(W) {
   const {
     world, ours, S, cls, road, place, around, nearRoad, deck, wideAt, edgeOf, rimAt, openAt, tips, G, blockAt, meshOf, grow, penAt, fitAt, twice, mouth, CONCRETE, buildings, known,
-    railing, overs, wet,
+    railing, overs, wet, offWays,
   } = W;
   // A suspension bridge: where our deck runs through two or more of the
   // map's buildings in parts (its towers) that stand TOWER m or more over it,
@@ -249,13 +249,17 @@ export function drawBridges(W) {
     a = b;
   }
   // The piers of a bridge, every 40 m: a wall of concrete across under the
-  // deck, down into the land or the water.
+  // deck, down into the land or the water; beside a road that goes under it, no more than 70 m from the last.
   let piers = 0;
   for (let n = 0, last = -Infinity; n < road.length; n++) {
     const p = road[n];
     if (deck[n] !== 1 || hung[n] || twice[n] || p.d - last < 40 || spans.some(([d0, L]) => p.d > d0 - 5 && p.d < d0 + L + 5)) continue;
     const z1 = p.z - 1.1, z0 = G.at(p.x, p.y) - 0.5;
     if (z1 - z0 < 2) continue;
+    if (p.d - last < 70 && [0, 0.2, 0.4, 0.6, 0.8, 1].some(t => {
+      const [[x0, y0], [x1, y1]] = [rimAt(n, -1), rimAt(n, 1)];
+      return !offWays(1.2)(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+    })) continue;
     last = p.d;
     piers++;
     if (!ours(p.d)) continue;
@@ -465,8 +469,10 @@ export function drawBridges(W) {
       }
     }
     const e = offs.length ? Math.sign(offs.reduce((t, o) => t + o, 0)) || 1 : 0;
-    const ribs = e ? [e * (wa + 0.9), e * (Math.max(...offs.map(o => o * e)) + 0.9)] : [-(wa + 0.9), wa + 0.9], mid = (ribs[0] + ribs[1]) / 2;
+    const by = how === 'rib' ? 1.5 : 1.1, ribs = e ? [e * (wa + by), e * (Math.max(...offs.map(o => o * e)) + by)] : [-(wa + by), wa + by], mid = (ribs[0] + ribs[1]) / 2;
     const H = L / (how === 'rib' ? 5 : 6), N = Math.round(L / 12), high = t => 4 * H * t * (1 - t);
+    // The k-th of n places along it, the first and the last a little under the deck.
+    const step = (k, n) => (k === 0 ? -0.6 / H : k === n ? 1 + 0.6 / H : k / n);
     // A place on it: t of its length on, o m right of our road, up m over the deck, as high as it is.
     const at = (t, o, up) => { const p = place(d0 + L * t); return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + up / EX]; };
     const beam = (a, b, r) => penAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'road').beam(a, b, r, c);
@@ -479,9 +485,9 @@ export function drawBridges(W) {
     if (how === 'rib') {
       // Its legs come together where it is LEG m over the deck.
       const LEG = 15, half = Math.abs(ribs[1] - ribs[0]) / 2;
-      const splay = z => half * Math.max(0, 1 - z / LEG);
+      const splay = z => half * Math.min(1, Math.max(0, 1 - z / LEG));
       for (let i = 0; i < 2 * N; i++) {
-        const [t0, t1] = [i / (2 * N), (i + 1) / (2 * N)], [z0, z1] = [high(t0), high(t1)], [s0, s1] = [splay(z0), splay(z1)];
+        const [t0, t1] = [step(i, 2 * N), step(i + 1, 2 * N)], [z0, z1] = [high(t0), high(t1)], [s0, s1] = [splay(z0), splay(z1)];
         for (const s of s0 || s1 ? [-1, 1] : [0]) girder(t0, t1, mid + s * s0, mid + s * s1, z0, z1, s ? 2 : 3.2, 2.6);
       }
       // Its cables, slanting both ways to each edge of the deck.
@@ -493,7 +499,7 @@ export function drawBridges(W) {
     }
     const truss = how === 'truss', deep = t => 4.6 + 5 * Math.abs(2 * t - 1) ** 2;
     for (const o of ribs) for (let i = 0; i < N; i++) {
-      const [t0, t1] = [i / N, (i + 1) / N], [z0, z1] = [high(t0), high(t1)];
+      const [t0, t1] = [step(i, N), step(i + 1, N)], [z0, z1] = [high(t0), high(t1)];
       girder(t0, t1, o, o, z0, z1, 1, truss ? 0.9 : 1.6);
       if (truss) {
         const [d1, d2] = [deep(t0), deep(t1)];
