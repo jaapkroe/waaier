@@ -342,7 +342,7 @@ export function joinWays(W) {
       line.push([p.x, p.y]);
     }
     const k = Math.max(0, Math.min(road.length - 1, Math.round(on(d0 + dir * 10) / ROAD_STEP)));
-    return { line, w: O.q.w / 2, r: kerbOf(O.k), rank: rankAt(k), q: road[k].q, ours: dir };
+    return { line, w: O.q.w / 2 - HEM, r: kerbOf(O.k), rank: rankAt(k), q: road[k].q, ours: dir };
   };
   // Where ways come onto ours: those within 1.5 m along ours in one
   // junction, where they come on the middle; each way on to there. Our two arms there,
@@ -425,7 +425,7 @@ export function joinWays(W) {
   for (const w of ways) {
     w.knots ||= [];
     if (w.gone) continue;
-    w.band = band(w.pts, w.r.hw, w.ends.map(e => e === 'end' || e === 'knot'));
+    w.band = band(w.pts, w.r.hw + SEAM, w.ends.map(e => e === 'end' || e === 'knot'));
     w.box = boxOf(w.pts, w.r.hw);
     w.c = hex(w.r.q.colour);
   }
@@ -444,6 +444,7 @@ export function joinWays(W) {
     // A way that gives way here lies under the others of its class.
     if (J.main) arms.forEach((a, i) => { if (a.way && !J.main.includes(i)) a.way.yields = true; });
   }
+  // Ours, which the others go on to, HEM m in under its edge.
   const ourBand = [];
   for (let a = 0; a < road.length;) {
     let b = a;
@@ -452,7 +453,7 @@ export function joinWays(W) {
       const pts = road.slice(a, b + 1).map(p => [p.x, p.y]);
       // Round at its ends: where ours changes in a bend, no wedge between the two; but not where it stops, and the map's goes on.
       const round = [ring || a > 0, ring || b < road.length - 1];
-      ourBand.push({ shape: band(pts, road[a].q.w / 2, round), box: boxOf(pts, road[a].q.w / 2) });
+      ourBand.push({ shape: band(pts, road[a].q.w / 2 - HEM, round), box: boxOf(pts, road[a].q.w / 2) });
     }
     a = b + 1;
   }
@@ -552,6 +553,9 @@ export function fileWays(W) {
   Object.assign(W, { allKerbs, selves, offRoad, decks, file, offWays, bedAt });
 }
 
+// So that no slit shows between two: how far another road goes on in under ours, whose edge is drawn in longer pieces than its
+// line has, and how much wider each is, m.
+const HEM = 0.08, SEAM = 0.03;
 const RIMS = 32; // m from our road: further off the edge of another is only its colour's
 // The other roads and paths, as one surface, and their lines.
 export function drawWays(W) {
@@ -606,7 +610,6 @@ export function drawWays(W) {
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, len = Math.hypot(x1 - x0, y1 - y0);
     if (DET.rough || len < 0.02 || far2(cx, cy) > RIMS || !mine(cx, cy)) return;
     const { c, mat } = layers[l], b = blockAt(cx, cy), m = meshOf(b, 'close'), nx = (y1 - y0) / len, ny = -(x1 - x0) / len;
-    const many = Math.max(1, Math.ceil(len / (far2(cx, cy) < 16 ? 2.5 : 6)));
     const row = t => {
       const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = zAt(x, y), at = o => [x + nx * o, y + ny * o];
       const [ex, ey] = at(0.26), low = Math.min(z, G.at(ex, ey) + 0.012), way = (out, up) => [nx * out, ny * out, up];
@@ -616,9 +619,12 @@ export function drawWays(W) {
     };
     // Not where the road goes on beyond it, or ours: a hair of an opening between two pieces of it is no edge.
     const off = t => { const x = x0 + (x1 - x0) * t + nx * 0.3, y = y0 + (y1 - y0) * t + ny * 0.3; return near2.offWay(x, y, 0) && free(x, y); };
-    for (let k = 0; k < many; k++) {
-      if (!off((k + 0.5) / many)) continue;
-      const a = row(k / many), d = row((k + 1) / many);
+    const by = far2(cx, cy) < 16, many = Math.max(1, Math.ceil(len / (by ? 0.5 : 1.5))), most = by ? 5 : 4;
+    for (let k = 0, j; k < many; k = j) {
+      const is = off((k + 0.5) / many);
+      for (j = k + 1; j < many && j - k < most && off((j + 0.5) / many) === is;) j++;
+      if (!is) continue;
+      const a = row(k / many), d = row(j / many);
       for (let i = 0; i < 3; i++) m.quad(a[i], d[i], d[i + 1], a[i + 1]);
     }
   }
