@@ -2,13 +2,20 @@
 // banks, walls and rails, and the lines on it.
 import { pattern } from '../lines.js';
 import { PATH } from '../looks.js';
-import { at, turn } from '../route.js';
 import { roadOf, steady, surfaces } from './classes.js';
 import { MAT, PAINT_MAT } from './land.js';
-import { EX, ROAD_STEP } from './levels.js';
+import { EX, LAID, ROAD_STEP } from './levels.js';
 import { placer } from './line.js';
-import { hex, smooth, wrap } from './maths.js';
+import { hex, wrap } from './maths.js';
 import { LEVEL } from './mesh.js';
+import { roadside } from './roadside.js';
+import { LAST } from './sides.js';
+
+const FAR_CUT = 40, FAR_STRAY = 0.4; // m: how long a piece of the road is far off, at most, and how far it may stray from its line
+const PAINTED = 0.004; // m: how thick the lines lie on the road
+
+// How steeply the road's surface falls to the right, off m right of its middle, as drawn.
+const riseSlope = (p, off) => (off === 0 ? 0 : p.fall[off > 0 ? 1 : 0] * Math.sign(off) * EX);
 
 // Our road, sampled, and how to find the nearest of it.
 export function sampleRoad(W) {
@@ -27,10 +34,12 @@ export function sampleRoad(W) {
     const i = Math.min(kinds.length - 1, Math.round(d / route.step)), [k, src] = kinds[i] || ['', i];
     road.push({ d, ...place(Math.min(d, route.total - 1e-6)), k, q: roadOf([k], S, kindAt(d + (src - i) * route.step)) });
   }
-  // The way it faces there, up its slope as drawn (EX).
+  // The way it faces there, up its slope as drawn (EX), and which way is right of it: (ca, -sa).
   road.forEach((p, n) => {
     const a = road[Math.max(0, n - 1)], b = road[Math.min(road.length - 1, n + 1)], g = ((b.z - a.z) * EX) / Math.max(1, b.d - a.d);
     p.up = [-g * Math.sin(p.dir), -g * Math.cos(p.dir), 1];
+    p.ca = Math.cos(p.dir);
+    p.sa = Math.sin(p.dir);
   });
   // The road's samples in buckets of 25 m, to find the nearest quickly.
   const BUCKET = 25;
@@ -51,8 +60,7 @@ export function sampleRoad(W) {
 
 // The lines on our road, and where it runs over itself.
 export function planMarks(W) {
-  const { world, route, detail, lines, ours, phase, S, C, near, road, around, nearRoad, deck } = W;
-  phase('road');
+  const { world, route, detail, lines, ours, S, C, near, road, around, nearRoad, deck } = W;
   const verge = hex(S.verge);
   // The lines as its country paints them: down the middle (two, side by
   // side, where it has a double one; a path's as paths have it), along the
@@ -89,211 +97,219 @@ export function planMarks(W) {
   Object.assign(W, { verge, edgeLine, midOf, zebra, sampleAt, painted, atZebra, twice, onRoad });
 }
 
-// Our road: its asphalt, verges, banks, walls and rails.
-export function drawRoad(W) {
-  const {
-    route, ours, C, hill, cls, road, around, wet, deck, edgeOf, G, L, blockAt, meshOf, grow, colour, verge, edgeLine, midOf, zebra, atZebra, twice,
-    onRoad, mouth, bare,
-  } = W;
-  // Its cross-sections: every 2.5 m in a bend, further apart where it runs
-  // straight and even, as long as no point between strays more than 3 cm;
-  // on either side of a zebra, where it comes onto a road drawn before, and
-  // where a junction's mouth begins or ends.
-  const keep = [0];
-  const same = (p, q) => p.q.w === q.q.w && p.q.colour === q.q.colour && p.q.mat === q.q.mat && p.q.edge === q.q.edge && p.q.mid === q.q.mid;
+// How the road's surface is drawn across: straight between these points, m right of its middle.
+const crossOf = (p, detail) => { const w = p.q.w / 2; return detail && w > 1.2 ? [-w, -w + 0.45, 0, w - 0.45, w] : [-w, 0, w]; };
+const like = (p, q) => ['w', 'colour', 'mat', 'edge', 'mid'].every(k => p.q[k] === q.q[k]);
+
+// The stops along it at which its cross-section is drawn: every 2.5 m in a
+// bend, and more in a sharp one (KINK), further apart where it runs straight
+// and even and its sides do, as long as no point between strays more than
+// STRAY; at each LAID m, where what it is laid of begins anew; on either side
+// of a zebra, where it comes onto a road drawn before, where a junction's
+// mouth begins or ends, or another road lies by its side. A stop: {i, its
+// number; n, the sample it is at or after; p, that sample, or one like it
+// between two; o, its two sides (sides.js)}.
+export function cutRoad(W) {
+  const { detail, route, road, place, onRoad, zebra, mouth, bare, beside, rails, surface } = W, STRAY = 0.05, KINK = 0.11, every = Math.round(LAID / ROAD_STEP);
+  const across = (p, off) => [p.x + p.ca * off, p.y - p.sa * off];
+  Object.assign(W, { across });
+  const side = roadside(W), points = [...Array(LAST).keys()];
+  const busy = Uint8Array.from(beside, sides => (sides.some(o => o?.low) ? 1 : 0));
   const stray = (a, c, p) => {
     const t = (p.d - a.d) / (c.d - a.d), dx = c.x - a.x, dy = c.y - a.y, l = Math.hypot(dx, dy) || 1;
-    return Math.max(Math.abs(((p.x - a.x) * dy - (p.y - a.y) * dx) / l), Math.abs(a.z + (c.z - a.z) * t - p.z), Math.abs(wrap(c.dir - p.dir)) * 4);
+    return Math.max(Math.abs(((p.x - a.x) * dy - (p.y - a.y) * dx) / l), Math.abs(a.z + (c.z - a.z) * t - p.z) * 2, Math.abs(wrap(c.dir - p.dir)) * 1.5);
   };
-  for (let a = 0, b = 1; b < road.length - 1; b++) {
-    let ok = road[b + 1].d - road[a].d <= 20 && same(road[a], road[b + 1]) && !zebra[b - 1] && !zebra[b] && !zebra[b + 1] && onRoad[b + 1] === onRoad[a]
-      && mouth[0][b + 1] === mouth[0][a] && mouth[1][b + 1] === mouth[1][a] && bare[b + 1] === bare[a];
-    for (let i = a + 1; ok && i <= b; i++) ok = stray(road[a], road[b + 1], road[i]) < 0.03;
-    if (!ok) { keep.push(b); a = b; }
+  // Whether the sides at n are as they would be drawn from a to c.
+  const even = (n, a, c) => [0, 1].every(e => {
+    const [o, p, q] = [n, a, c].map(k => beside[k][e]), t = (n - a) / (c - a);
+    if (!o || !p || !q) return !o === !p && !p === !q;
+    if (['deck', 'face', 'of'].some(k => o[k] !== p[k] || p[k] !== q[k]) || (rails[e][a] > 0) !== (rails[e][c] > 0)) return false;
+    if (side.kerbed(p) !== side.kerbed(q) || side.kerbed(p) !== side.kerbed(o)) return false;
+    return points.every(j => Math.abs(p.Z[j] + (q.Z[j] - p.Z[j]) * t - o.Z[j]) < 0.08 + 0.04 * o.E[j]
+      && Math.abs(p.E[j] + (q.E[j] - p.E[j]) * t - o.E[j]) < 0.15 + 0.12 * o.E[j]);
+  });
+  const none = n => !zebra[n] && !busy[n], cuts = fits => {
+    const keep = [0];
+    for (let a = 0, b = 1; b < road.length - 1; b++) if (!fits(a, b, b + 1)) { keep.push(b); a = b; }
+    return [...keep, road.length - 1];
+  };
+  const all = (a, c, fits) => { for (let i = a + 1; i < c; i++) if (!fits(i)) return false; return true; }, flags = [onRoad, bare, ...mouth];
+  const keep = cuts((a, b, c) => b % every !== 0 && like(road[a], road[c]) && none(a) && none(b - 1) && none(b) && none(c) && flags.every(f => f[c] === f[a])
+    && all(a, c, i => stray(road[a], road[c], road[i]) < STRAY && (onRoad[a] || even(i, a, c))));
+  // The few of the road as it is far off (levels.js's KINDS): samples.
+  const other = (o, q) => !o !== !q || (o && (o.deck !== q.deck || o.face !== q.face));
+  const farCuts = cuts((a, b, c) => c - a <= FAR_CUT / ROAD_STEP && like(road[a], road[c]) && onRoad[a] === onRoad[c]
+    && !beside[a].some((o, e) => other(o, beside[c][e])) && all(a, c, i => stray(road[a], road[c], road[i]) < FAR_STRAY));
+  // The stops, with those between two samples in a sharp bend.
+  const stops = [], stop = (n, p, o) => stops.push({ i: stops.length, n, p, o }), mix = (a, b, t) => a + (b - a) * t;
+  const between = (a, c, t) => {
+    const A = road[a], C = road[c], d = mix(A.d, C.d, t), { x, y, dir } = place(Math.min(d, route.total - 1e-6));
+    const p = { ...A, d, x, y, z: mix(A.z, C.z, t), dir, ca: Math.cos(dir), sa: Math.sin(dir), up: A.up.map((v, i) => mix(v, C.up[i], t)),
+      fall: A.fall.map((v, i) => mix(v, C.fall[i], t)) };
+    const o = [0, 1].map(e => {
+      const [u, v] = [beside[a][e], beside[c][e]];
+      if (!u || !v || u.deck || v.deck) return u && { ...u, z: surface(p, u.s * p.q.w / 2) };
+      const all2 = k => u[k].map((q, i) => mix(q, v[k][i], t));
+      return side.placed({ ...u, h: mix(u.h, v.h, t), own: mix(u.own, v.own, t), out: mix(u.out, v.out, t), E: all2('E'), Z: all2('Z'), low: u.low & v.low }, p);
+    });
+    return [p, o];
+  };
+  for (let k = 0; k < keep.length; k++) {
+    const a = keep[k], c = keep[k + 1];
+    stop(a, road[a], beside[a]);
+    const turn = c === undefined || c - a > 2 || road[a].q.w !== road[c].q.w ? 0 : Math.abs(wrap(road[c].dir - road[a].dir));
+    const many = Math.min(detail ? 5 : 2, Math.ceil(turn / KINK));
+    for (let i = 1; i < many; i++) stop(a, ...between(a, c, i / many));
   }
-  keep.push(road.length - 1);
-  // Water beside the road, 1 m off its verge: a bridge, or a quay.
-  const wetBy = (p, e) => wet(cls.nearest(...across(p, e * (p.q.w / 2 + 1.45))));
+  // The road as it is drawn, d m along and off m right of its middle: [x, y, z], flat from one stop to the next.
+  const from = new Int32Array(road.length);
+  for (const { i, n } of stops) if (!from[n]) from[n] = i;
+  for (let n = 1; n < from.length; n++) from[n] ||= from[n - 1];
+  const topOf = (p, off) => {
+    const c = crossOf(p, detail), i = Math.min(c.length - 2, Math.max(0, c.findIndex(v => v > off) - 1)), [z0, z1] = [surface(p, c[i]), surface(p, c[i + 1])];
+    return z0 + ((z1 - z0) * (off - c[i])) / (c[i + 1] - c[i]);
+  };
+  const onTop = (d, off) => {
+    let i = Math.min(stops.length - 2, from[Math.min(road.length - 1, Math.max(0, Math.floor(d / ROAD_STEP + 1e-6)))]);
+    while (i < stops.length - 2 && stops[i + 1].p.d <= d) i++;
+    const [A, B] = [stops[i].p, stops[i + 1].p], t = Math.min(1, Math.max(0, (d - A.d) / (B.d - A.d))), a = [...across(A, off), topOf(A, off)];
+    return [...across(B, off), topOf(B, off)].map((v, k) => mix(a[k], v, t));
+  };
+  // How far along the road's cross-sections are between d0 and d1, both included.
+  const cutsAt = (d0, d1) => [d0, ...stops.slice(from[Math.max(0, Math.floor(d0 / ROAD_STEP))]).map(s => s.p.d).filter((d, i) => i < 40 && d > d0 + 0.01 && d < d1 - 0.01), d1];
+  Object.assign(W, { stops, farCuts, side, topOf, onTop, cutsAt });
+}
+
+// Our road: its asphalt and its sides, as one ground, its lines that run on,
+// and the edge of its deck.
+export function drawRoad(W) {
+  const {
+    phase, ours, road, stops, farCuts, side, across, topOf, surface, deck, edgeOf, blockAt, meshOf, grow, edgeLine, midOf, atZebra, twice, onRoad, mouth, bare, beside,
+    rails, detail, C, S,
+  } = W;
+  phase('road');
   const CONCRETE = hex('#bdbab2'), DECK = hex('#a9a7a0'), RAIL = hex('#9aa3a8');
-  const railColour = C.rail !== 'wall' && hex(C.rail);
-  // The bank under each edge of the road, down to the ground: where the land
-  // falls away, and above all in a hairpin, where the ground between the two
-  // legs stays under the lower one. From below, a road above is a slope of
-  // the land round it, and never its underside: out at 1 down to 1 across
-  // till it meets the ground. Where another stretch of the road comes near
-  // first, be it the same hairpin's, it ends there, steeper: a wall of stone.
-  const STONE = hex('#a8a296');
-  const across = (p, off) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off];
-  // Whether the land falls away on side e (−1, 1) of the road at p: there stands a wall or a rail.
-  const falls = (p, e) => L.at(...across(p, e * (p.q.w / 2 + 4))) < p.z - 1.2;
-  const otherLeg = (x, y, d) => {
-    let hit = null;
-    around(x, y, 10, p => { if (!hit && Math.abs(p.d - d) > 8 && Math.hypot(p.x - x, p.y - y) < p.q.w / 2 + 1) hit = p; });
-    return hit;
-  };
-  const banks = new Map();
-  const bankOf = (n, e) => {
-    const key = n * 2 + (e > 0 ? 1 : 0);
-    if (banks.has(key)) return banks.get(key);
-    const p = road[n], o0 = edgeOf(n, e);
-    // On a bridge, or over water, the edge of a deck, or of a quay: 1.1 m
-    // of concrete, straight down.
-    if (deck[n] || wetBy(p, e)) {
-      const out = { o0, o1: o0 + 0.05, z: p.z - 1.1, drop: 1.1, n: [Math.cos(p.dir) * e, -Math.sin(p.dir) * e, 0], c: CONCRETE };
-      banks.set(key, out);
-      return out;
+  // The corners a block has already, by what they are, so that what lies side by side shares them: anew for each block.
+  let shared = new Map(), last = null;
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const [P, Q] = [stops[i], stops[i + 1]], A = P.p, B = Q.p, a = P.n, c = Math.min(road.length - 1, Q.p === road[Q.n] ? Q.n : Q.n + 1);
+    if ((twice[a] && twice[c]) || !ours(A.d)) continue;
+    const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), under = onRoad[a] && onRoad[c], m = meshOf(b, 'close'), mk = meshOf(b, 'mark');
+    if (b !== last) { shared = new Map(); last = b; }
+    const put = (mesh, [x, y, z], ...more) => { grow(b, x, y, z); return mesh.v(x, y, z, ...more); };
+    // The asphalt, round from side to side, a little under a road ridden
+    // before that it lies on. Its corners know where they lie on it (Mesh.v's laid).
+    const from = Math.floor(A.d / LAID + 1e-6) * LAID, tar = hex(B.q.colour), mat = MAT[B.q.mat];
+    const top = ({ i: k, p, o: sides }) => crossOf(p, detail).map((off, j, all) => {
+      const o = (j === 0 || j === all.length - 1) && !under ? sides[off > 0 ? 1 : 0] : null, at = o ? off + o.s * o.out : off, slope = riseSlope(p, off);
+      const key = k * 8192 + 512 + j * 16 + (p === B ? (p.d - from >= LAID - 1e-6 ? 1 : 0) : like(A, B) ? 0 : 2);
+      if (!shared.has(key)) {
+        const way = [p.up[0] + slope * p.ca, p.up[1] - slope * p.sa, 1], open = !o || o.deck || o.open ? 1 : 0.86;
+        shared.set(key, put(m, [...across(p, at), surface(p, off) - (under ? 0.05 : 0)], way, tar, mat, open, 0.5 + at / 16, (p.d - from) / LAID, 4));
+      }
+      return shared.get(key);
+    });
+    const ta = top(P), tb = top(Q);
+    if (ta.length === tb.length) for (let j = 0; j + 1 < ta.length; j++) m.quad(ta[j], ta[j + 1], tb[j + 1], tb[j]);
+    else m.quad(ta[0], ta.at(-1), tb.at(-1), tb[0]);
+    if (under) continue;
+    side.strips(P, Q, b, shared);
+    // Where another road leaves ours, a junction's mouth: no edge line or
+    // rail on that side; where ours gives way, no lines; along a kerb no edge line.
+    const open = e => mouth[e][a] || mouth[e][c], lines = !bare[a] && !bare[c];
+    const line = (o0, o1, col) => mk.quad(...[[A, o0, 0], [A, o1, 1], [B, o1, 1], [B, o0, 0]]
+      .map(([p, off, right]) => put(mk, [...across(p, off), topOf(p, off) + PAINTED], p.up, col, PAINT_MAT, 1, right, 1)));
+    for (const e of [0, 1]) {
+      const s = e ? 1 : -1, w = B.q.w / 2;
+      if (B.q.edge && lines && !open(e) && !side.kerbed(P.o[e]) && !side.kerbed(Q.o[e])) line(s * (w - 0.3), s * (w - 0.18), edgeLine);
     }
-    let s = 0.5, z = 0;
-    for (; s <= 30; s += 0.5) {
-      const [x, y] = across(p, e * (o0 + s)), g = G.at(x, y);
-      const leg = otherLeg(x, y, p.d);
-      // Beside it, as high (out and back a few metres apart): no bank between.
-      if (leg && Math.abs(leg.z - p.z) < 1) { s = 0.5; z = p.z; break; }
-      if (leg) { s = Math.max(0.5, s - 0.5); z = G.at(...across(p, e * (o0 + s))); break; }
-      z = g;
-      if (p.z - s <= g) break;
-    }
-    s = Math.min(s, 30);
-    // A hand into the ground, so no slit shows between the two.
-    z = Math.min(z, p.z) - 0.4;
-    const [x, y] = across(p, e * (o0 + s)), drop = p.z - z;
-    const h = Math.hypot(drop * EX, s), nx = (Math.cos(p.dir) * e * drop * EX) / h, ny = (-Math.sin(p.dir) * e * drop * EX) / h, nz = s / h;
-    const c = colour(x, y, z, 2.5, nz, 0);
-    const t = smooth(3, 6, drop / s) * smooth(1, 2, drop);
-    const out = { o0, o1: o0 + s, z, drop, n: [nx, ny, nz], c: [0, 1, 2].map(i => c[i] + (STONE[i] - c[i]) * t), mat: t > 0.5 ? MAT.rock : c[3] };
-    banks.set(key, out);
-    return out;
-  };
-  for (let n = 0; n + 1 < keep.length; n++) {
-    const A = road[keep[n]], B = road[keep[n + 1]];
-    if ((twice[keep[n]] && twice[keep[n + 1]]) || !ours(A.d)) continue;
-    const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), under = onRoad[keep[n]] && onRoad[keep[n + 1]];
-    const m = meshOf(b, 'road'), mk = meshOf(b, 'mark'), dz = under ? -0.05 : 0;
-    const side = (p, off, up = dz) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, p.z + up];
-    const strip = (mesh, a0, a1, b0, b1, c, mat = 0) => {
-      const pa = side(A, a0), pb = side(A, a1), qb = side(B, b1), qa = side(B, b0);
-      const v = [pa, pb, qb, qa].map(([x, y, z], i) => { grow(b, x, y, z); return mesh.v(x, y, z, i < 2 ? A.up : B.up, c, mat); });
-      mesh.quad(v[0], v[1], v[2], v[3]);
-    };
-    const wa = A.q.w / 2, wb = B.q.w / 2;
-    if (under) { strip(m, -wa, wa, -wb, wb, hex(B.q.colour), MAT[B.q.mat]); continue; }
-    // Where another road leaves ours, a junction's mouth: no verge, bank,
-    // edge line or rail on that side; where ours gives way, no lines.
-    const open = e => mouth[e > 0 ? 1 : 0][keep[n]] || mouth[e > 0 ? 1 : 0][keep[n + 1]], lines = !bare[keep[n]] && !bare[keep[n + 1]];
-    // Its verges: on a deck of the deck's concrete.
-    const decked = deck[keep[n]] && deck[keep[n + 1]], [vc, vm] = decked ? [DECK, 0] : [verge, MAT.verge];
-    if (!open(-1)) strip(m, -wa - 0.45, -wa, -wb - 0.45, -wb, vc, vm);
-    if (!open(1)) strip(m, wa, wa + 0.45, wb, wb + 0.45, vc, vm);
-    strip(m, -wa, wa, -wb, wb, hex(B.q.colour), MAT[B.q.mat]);
-    // The banks, where there is more than a hand of them to see.
-    for (const e of [-1, 1]) {
-      const p = bankOf(keep[n], e), q = bankOf(keep[n + 1], e);
-      if ((p.drop < 0.7 && q.drop < 0.7) || open(e)) continue;
-      const pts = [[...across(A, e * p.o0), A.z], [...across(A, e * p.o1), p.z], [...across(B, e * q.o1), q.z], [...across(B, e * q.o0), B.z]];
-      const v = pts.map(([x, y, z], i) => { const k = i < 2 ? p : q; grow(b, x, y, z); return m.v(x, y, z, k.n, k.c, k.mat); });
-      m.quad(v[0], v[1], v[2], v[3]);
-    }
-    if (B.q.edge && lines && !open(-1)) strip(mk, -wa + 0.18, -wa + 0.3, -wb + 0.18, -wb + 0.3, edgeLine, PAINT_MAT);
-    if (B.q.edge && lines && !open(1)) strip(mk, wa - 0.3, wa - 0.18, wb - 0.3, wb - 0.18, edgeLine, PAINT_MAT);
     // A line down the middle that runs on (the dashes: below).
     const mid = midOf(B.q);
-    if (mid && !mid.dash && lines && !atZebra(A.d + 0.01, B.d - 0.01)) for (const [o0, o1] of mid.at) strip(mk, o0, o1, o0, o1, mid.c, PAINT_MAT);
-    // Where the ground falls away beside a mountain road with edge lines (a
-    // lane over the meadows has none), but not inside a hairpin: a low stone
-    // wall, or the country's steel guard rail on posts. A bridge has its
-    // parapets in every place (below).
-    if (hill && !deck[keep[n]]) {
-      const bend = turn(at(route, Math.max(0, A.d - 8)).dir, at(route, Math.min(route.total, A.d + 8)).dir);
-      for (const e of [-1, 1]) {
-        if (!A.q.edge || (Math.abs(bend) > 25 && Math.sign(bend) === e) || open(e)) continue;
-        if (!falls(A, e)) continue;
-        const stone = railColour || hex(Math.floor(A.d / 4) % 2 ? '#a9a398' : '#b3ada1');
-        const w0 = e * (wa + 0.5), w1 = e * (wa + 0.9), v0 = e * (wb + 0.5), v1 = e * (wb + 0.9);
-        const aside = (o, both) => [Math.cos(A.dir) * o, -Math.sin(A.dir) * o, 0, both];
-        const face = (o0, o1, p0, p1, z0, z1, n, P = A, Q = B) => {
-          const pts = [side(P, o0, z0), side(P, o1, z1), side(Q, p1, z1), side(Q, p0, z0)];
-          const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, n, stone); });
-          m.quad(v[0], v[1], v[2], v[3]);
-        };
-        if (railColour) {
-          face(w0, w0, v0, v0, 0.45, 0.75, aside(-e, 1)); // the rail
-          // A post every 4 m, across the road, so it shows as one looks along it.
-          for (let d = Math.ceil(A.d / 4) * 4; d < B.d; d += 4) {
-            const f = (d - A.d) / (B.d - A.d), o = w0 + (v0 - w0) * f;
-            const P = { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f, z: A.z + (B.z - A.z) * f, dir: A.dir };
-            face(o - 0.05, o - 0.05, o + 0.05, o + 0.05, 0, 0.7, [Math.sin(A.dir), Math.cos(A.dir), 0, 1], P, P);
-          }
-          continue;
-        }
-        face(w0, w0, v0, v0, 0, 0.6, aside(-e)); // facing the road
-        face(w0, w1, v0, v1, 0.6, 0.6, LEVEL);  // the top
-        face(w1, w1, v1, v1, 0.6, -1.5, aside(e)); // facing away, down the slope
-      }
-    } else {
-      // On a bridge, or over water, a parapet of concrete each side, at the
-      // deck's outer edge; where the bridge's roadway lies beside ours, the
-      // deck between, a hand lower, and a steel rail at our edge.
-      for (const e of [-1, 1]) {
-        if (!(deck[keep[n]] && deck[keep[n + 1]]) && !(wetBy(A, e) && wetBy(B, e))) continue;
-        const ea = edgeOf(keep[n], e), eb = edgeOf(keep[n + 1], e);
-        const aside = (o, both) => [Math.cos(A.dir) * o, -Math.sin(A.dir) * o, 0, both];
-        const face = (o0, o1, p0, p1, z0, z1, n, col = CONCRETE) => {
-          const pts = [side(A, o0, z0), side(A, o1, z1), side(B, p1, z1), side(B, p0, z0)];
-          const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, n, col); });
-          m.quad(v[0], v[1], v[2], v[3]);
-        };
-        const w0 = e * (ea - 0.15), w1 = e * (ea + 0.05), v0 = e * (eb - 0.15), v1 = e * (eb + 0.05);
-        face(w0, w0, v0, v0, 0, 1.05, aside(-e));
-        face(w0, w1, v0, v1, 1.05, 1.05, LEVEL);
-        face(w1, w1, v1, v1, 1.05, -1.1, aside(e));
-        if (ea > wa + 1 || eb > wb + 1) {
-          face(e * (wa + 0.45), e * (ea - 0.15), e * (wb + 0.45), e * (eb - 0.15), -0.1, -0.1, LEVEL, DECK);
-          face(e * (wa + 0.5), e * (wa + 0.5), e * (wb + 0.5), e * (wb + 0.5), -0.1, 0.75, aside(e, 1), RAIL);
-          face(e * (wa + 0.5), e * (wa + 0.62), e * (wb + 0.5), e * (wb + 0.62), 0.75, 0.75, LEVEL, RAIL);
-        }
+    if (mid && !mid.dash && lines && !atZebra(A.d + 0.01, B.d - 0.01)) for (const [o0, o1] of mid.at) line(o0, o1, mid.c);
+    // On a bridge, or over water, the deck's verge and a parapet of
+    // concrete each side, at the deck's outer edge; where the bridge's
+    // roadway lies beside ours, the deck between, a hand lower, and a steel rail at our edge.
+    for (const e of [-1, 1]) {
+      const o = P.o[e > 0 ? 1 : 0], q = Q.o[e > 0 ? 1 : 0];
+      if (!(o?.deck || q?.deck) || open(e > 0 ? 1 : 0)) continue;
+      const wa = A.q.w / 2, wb = B.q.w / 2, ea = edgeOf(a, e), eb = edgeOf(c, e), aside = (k, both) => [A.ca * k, -A.sa * k, 0, both];
+      const wall = (o0, o1, p0, p1, z0, z1, way, col = CONCRETE) => m.quad(...[[A, o0, z0], [A, o1, z1], [B, p1, z1], [B, p0, z0]]
+        .map(([p, off, z]) => put(m, [...across(p, off), p.z + z], way, col)));
+      wall(e * wa, e * (wa + 0.45), e * wb, e * (wb + 0.45), 0, 0, LEVEL, DECK);
+      if (!o?.deck || !q?.deck) continue;
+      const w0 = e * (ea - 0.15), w1 = e * (ea + 0.05), v0 = e * (eb - 0.15), v1 = e * (eb + 0.05);
+      wall(w0, w0, v0, v0, -0.1, 1.05, aside(-e));
+      wall(w0, w1, v0, v1, 1.05, 1.05, LEVEL);
+      wall(w1, w1, v1, v1, 1.05, -1.1, aside(e));
+      if (ea > wa + 1 || eb > wb + 1) {
+        wall(e * (wa + 0.45), e * (ea - 0.15), e * (wb + 0.45), e * (eb - 0.15), -0.1, -0.1, LEVEL, DECK);
+        wall(e * (wa + 0.5), e * (wa + 0.5), e * (wb + 0.5), e * (wb + 0.5), -0.1, 0.75, aside(e, 1), RAIL);
+        wall(e * (wa + 0.5), e * (wa + 0.62), e * (wb + 0.5), e * (wb + 0.62), 0.75, 0.75, LEVEL, RAIL);
       }
     }
   }
-  Object.assign(W, { CONCRETE, across, bankOf, falls });
+  // The road far off: flat, with its sides plain, its rails a strip, and its deck's edges.
+  for (let n = 0; n + 1 < farCuts.length; n++) {
+    const a = farCuts[n], c = farCuts[n + 1], A = road[a], B = road[c], b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), m = meshOf(b, 'plain');
+    if ((twice[a] && twice[c]) || !ours(A.d)) continue;
+    const flat = (o0, o1, p0, p1, z0, z1, way, col, mat = 0) => m.quad(...[[A, o0, z0], [A, o1, z1], [B, p1, z1], [B, p0, z0]].map(([p, off, up]) => {
+      const [x, y] = across(p, off), z = surface(p, Math.sign(off) * Math.min(Math.abs(off), p.q.w / 2)) + up;
+      grow(b, x, y, z);
+      return m.v(x, y, z, way || p.up, col, mat);
+    }));
+    const wa = A.q.w / 2, wb = B.q.w / 2, dz = onRoad[a] && onRoad[c] ? -0.05 : 0, wall = C.rail === 'wall';
+    flat(-wa, wa, -wb, wb, dz, dz, null, hex(B.q.colour), MAT[B.q.mat]);
+    if (dz) continue;
+    side.plain(a, c, b);
+    for (const e of [0, 1]) {
+      const s = e ? 1 : -1, decked = beside[a][e]?.deck && beside[c][e]?.deck, out = [A.ca * s, -A.sa * s, 0, 1];
+      if (!decked && !(rails[e][a] && rails[e][c])) continue;
+      const [ea, eb] = decked ? [edgeOf(a, s), edgeOf(c, s)] : [wa + 0.6, wb + 0.6];
+      if (decked) flat(s * wa, s * ea, s * wb, s * eb, 0, 0, null, DECK);
+      flat(s * ea, s * ea, s * eb, s * eb, decked || wall ? -1.1 : 0.45, decked ? 1.05 : 0.75, out, decked ? CONCRETE : hex(wall ? S.stone : C.rail));
+    }
+  }
+  // How the side of the road lies in its first metres, for who stands or
+  // grows there: drop, how far up or down it goes there, and o1, m from the
+  // middle of the road, up to where it does.
+  const bankOf = (n, e) => {
+    const o = beside[n][e > 0 ? 1 : 0], hw = road[n].q.w / 2;
+    if (!o || o.deck) return { drop: 1.1, o1: hw + 0.5 };
+    let drop = 0, o1 = hw + 0.45;
+    for (let j = 1; j < LAST && o.E[j - 1] < 2.6; j++) if (Math.abs(o.Z[j] - o.z) > Math.max(0.7, drop)) { drop = Math.abs(o.Z[j] - o.z); o1 = hw + o.E[j]; }
+    return { drop, o1 };
+  };
+  Object.assign(W, { CONCRETE, bankOf });
 }
 
 // The dashes down the middle, and the lines across.
 export function drawLines(W) {
-  const { route, ours, road, blockAt, meshOf, grow, midOf, sampleAt, painted, atZebra, onRoad, bare } = W;
-  // The dashes down the middle: `on` m of every `every`, as the country (or a path) has them.
+  const { route, ours, road, blockAt, meshOf, grow, midOf, sampleAt, painted, atZebra, onRoad, bare, onTop, cutsAt } = W;
+  // A piece of paint: [m along, m right of the middle, whether that is its right edge, of a line whose edges wear] of each corner.
+  const paint = (b, mk, up, col, lift, corners, worn = 0) => mk.quad(...corners.map(([d, off, right]) => {
+    const [x, y, z] = onTop(d, off);
+    grow(b, x, y, z + lift);
+    return mk.v(x, y, z + lift, up, col, PAINT_MAT, 1, worn ? right : 0.5, worn);
+  }));
+  // The dashes down the middle: `on` m of every `every`, as the country (or a
+  // path) has them; cut where the road's cross-sections are, so that they lie on it.
   for (let n = 0; n < road.length; n++) {
     const A = road[n], mid = midOf(A.q), [on, every] = mid?.dash || [0, 0];
     if (!on || onRoad[n] || bare[n] || !ours(A.d) || A.d % every >= ROAD_STEP - 1e-6 || n + 1 >= road.length || atZebra(A.d, A.d + on)) continue;
-    // Its end, between the samples it falls between.
-    const k = Math.min(road.length - 2, n + Math.floor(on / ROAD_STEP)), B = road[k], C2 = road[k + 1], f = Math.min(1, (on - (B.d - A.d)) / ROAD_STEP);
-    const E = { ...B, x: B.x + (C2.x - B.x) * f, y: B.y + (C2.y - B.y) * f, z: B.z + (C2.z - B.z) * f };
-    const b = blockAt((A.x + E.x) / 2, (A.y + E.y) / 2);
-    const mk = meshOf(b, 'mark');
-    for (const [o0, o1] of mid.at) {
-      const v = [[A, o0], [E, o0], [E, o1], [A, o1]].map(([p, o]) => {
-        const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o; grow(b, x, y, p.z);
-        return mk.v(x, y, p.z, p.up, mid.c, PAINT_MAT);
-      });
-      mk.quad(v[0], v[1], v[2], v[3]);
+    const end = Math.min(A.d + on, road.at(-1).d), b = blockAt(A.x, A.y), mk = meshOf(b, 'mark');
+    const at = cutsAt(A.d, end);
+    for (const [o0, o1] of mid.at) for (let k = 0; k + 1 < at.length; k++) {
+      const [d, f] = [at[k], at[k + 1]];
+      paint(b, mk, A.up, mid.c, PAINTED, [[d, o0, 0], [f, o0, 0], [f, o1, 1], [d, o1, 1]], 1);
     }
   }
-
-  // The lines across it, at its slope: each corner between the samples it
-  // falls between (of a loop, round over its start).
-  const roadAt = d => {
-    const x = route.loop ? ((d % route.total) + route.total) % route.total : d;
-    const n = sampleAt(x), A = road[n], B = road[n + 1], f = (x - A.d) / (B.d - A.d);
-    return { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f, z: A.z + (B.z - A.z) * f, dir: A.dir + wrap(B.dir - A.dir) * f };
-  };
+  // The lines across it, at its slope (of a loop, round over its start).
+  const on = d => (route.loop ? ((d % route.total) + route.total) % route.total : Math.min(road.at(-1).d, Math.max(0, d)));
   for (const l of painted) {
     const b = blockAt(road[l.n].x, road[l.n].y), mk = meshOf(b, 'mark');
     for (const [o0, o1, f0, f1, c] of pattern(l, road[l.n].q.w / 2)) {
-      const A = roadAt(l.at + f0), E = roadAt(l.at + f1), col = hex(c);
-      const v = [[A, o0], [A, o1], [E, o1], [E, o0]].map(([p, o]) => {
-        const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = p.z + 0.01; grow(b, x, y, z);
-        return mk.v(x, y, z, road[l.n].up, col, PAINT_MAT);
-      });
-      mk.quad(v[0], v[1], v[2], v[3]);
+      const [d0, d1] = [on(l.at + f0), on(l.at + f1)];
+      paint(b, mk, road[l.n].up, hex(c), 0.01, [[d0, o0], [d0, o1], [d1, o1], [d1, o0]]);
     }
   }
 }

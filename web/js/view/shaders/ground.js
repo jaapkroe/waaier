@@ -1,6 +1,6 @@
 // The ground, the roads and the houses: all of the 3D world (world3d.js)
 // that is not a tree, a rider or a sign. docs/world3d.md, "A corner" and "Materials".
-import { EX, MATERIALS, ORIGIN, PAINT_MAT, WATER_MAT } from '../../engine/scenery.js';
+import { EX, GROUND, LAID, MATERIALS, ORIGIN, PAINT_MAT, WATER, WATER_MAT, liftOf } from '../../engine/scenery.js';
 import { FRONTS, FRONT_AT } from '../../engine/things.js';
 import { GROUNDS } from '../paintings.js';
 import { OPEN, SUNLIT } from '../shadows.js';
@@ -15,7 +15,8 @@ const WET = Array.from({ length: FRONT_AT + FRONTS.length }, (_, i) => {
   return `vec2(${f3(m.dark || 0)}, ${f3(m.shine || 0)})`;
 });
 
-// uLift: how much higher than the ground it is drawn (the roads); uOrigin: the ground's
+// uLift: how much higher than it is it is drawn far off (the roads, over the
+// ground), where the depth buffer is coarser (scenery.js's liftOf); uOrigin: the ground's
 // pictures are laid from there, near the eye, so vW stays small enough for its precision.
 export const MESH_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
@@ -35,11 +36,13 @@ out float vFog; // how far into the haze
 out highp vec2 vW; // where on the ground, m from uOrigin
 out highp float vZ; // its height as drawn over the eye's ground (uBase)
 out vec3 vP; // where from the eye, for SUNLIT
-flat out ivec4 vOf; // of the triangle's three corners the material (-1: none), and of a house's face what it is made of, of FRONTS (-1: not one)
+// Of the triangle's three corners the material (-1: none; the third -2: vOwn is its place on our road), and of a
+// house's face what it is made of, of FRONTS (-1: not one).
+flat out ivec4 vOf;
 out vec3 vPart; // how much of each of those three
 out vec4 vTo; // toward: this corner's colour from its material's plain one
 out vec3 vWet; // how much darker the rain makes it, how much of the sky it then shows; 1 on water
-out vec2 vOwn; // Mesh.v's a and b
+out highp vec2 vOwn; // Mesh.v's a and b
 ${HAZE}
 ${CURVE}
 ${TINT}
@@ -53,8 +56,7 @@ void main() {
   vec3 p = vec3(aPos.xy - uCam.xy, uBase + vZ - uCam.z);
   vFog = haze(p);
   p.z -= fall(p.xy);
-  float d = length(p);
-  p.z += uLift * (1.0 + d * 0.004);
+  p.z += uLift * ${liftOf('length(p)')};
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
   vW = aPos.xy - uOrigin;
@@ -63,7 +65,7 @@ void main() {
   vN = aN.w > 0.5 && dot(aN.xyz, p) > 0.0 ? -aN.xyz : aN.xyz;
   ivec4 of = ivec4(aMat);
   int m = of.w == 1 ? of.y : of.w == 2 ? of.z : of.x;
-  if (of.w == 3) { vOf = ivec4(m - 1, -1, -1, m - ${FRONT_AT}); vPart = vec3(1.0, 0.0, 0.0); vOwn = vec2(aMat.yz) / 255.0; }
+  if (of.w >= 3) { vOf = ivec4(m - 1, -1, of.w == 4 ? -2 : -1, m - ${FRONT_AT}); vPart = vec3(1.0, 0.0, 0.0); vOwn = vec2(aMat.yz) / 255.0; }
   else { vOf = ivec4(of.xyz - 1, -1); vPart = vec3(equal(ivec3(0, 1, 2), ivec3(of.w))); vOwn = vec2(0.0); }
   vWet = vec3(WET[m], m == ${WATER_MAT} ? 1.0 : 0.0);
   vTo = m < 1 || m > ${N} ? vec4(0.0, 0.0, 0.0, 1.0)
@@ -91,6 +93,8 @@ const WATER_SHADOW = 0.35;
 const PHOTO_FAR = 300, FINE_FAR = 70, CELL = 8;
 // Of each material how much of the road's wear (its cracks and seals) it shows, and of the land's.
 const WORN = { asphalt: [1, 0], setts: [0, 0.5], clinkers: [0, 0.5], slabs: [0, 0.5], gravel: [0, 0.6], dirt: [0, 0.8], verge: [0, 0.8], snow: [0, 0.2], sand: [0, 0.5] };
+// What is laid in rows across the road, a whole number of its pictures to LAID m.
+const ROWS = ['setts', 'clinkers', 'slabs'];
 const v2 = (x, y) => `vec2(${f3(x)}, ${f3(y)})`;
 const groundFs = far => `#version 300 es
 precision mediump float;
@@ -106,7 +110,7 @@ flat in ivec4 vOf;
 in vec3 vPart;
 in vec4 vTo;
 in vec3 vWet;
-in vec2 vOwn;
+in highp vec2 vOwn;
 uniform highp float uBase;
 uniform mediump sampler2DArray uMats; // MATERIALS' pictures, in alpha how high they are, and their slopes
 uniform mediump sampler2DArray uMatSlopes;
@@ -126,6 +130,8 @@ ${TINT}
 ${list('float', 'SIZE', MATERIALS.map(m => f6(m.size)))}
 ${list('vec2', 'STEP', MATERIALS.map(m => v2(...(GROUNDS[m.name]?.step || [512, 512]))))}
 ${list('vec2', 'WORN', MATERIALS.map(m => v2(...(WORN[m.name] || [0, 1]))))}
+const vec3 WATER = vec3(${GROUND[WATER][0].map(v => f3(v / 255))});
+${list('bool', 'ROWS', MATERIALS.map(m => ROWS.includes(m.name)))}
 highp float hash(highp vec2 c) {
   highp vec3 p = fract(vec3(mod(c, ${f3(ORIGIN / CELL)}).xyx) * 0.1031);
   p += dot(p, p.yzx + 33.33);
@@ -171,7 +177,7 @@ vec3 front(int k, vec3 c, inout highp vec3 n, highp vec3 dx, highp vec3 dy, floa
   float s = FRONT_SIZE[k];
   highp vec2 out2 = length(n.xy) > 0.01 ? normalize(n.xy) : vec2(1.0, 0.0);
   highp vec3 q = vec3(-out2.y, out2.x, 0.0), o = vec3(uOrigin, uBase * ${f3(EX)}), p = vec3(vW, vZ);
-  highp vec3 down = FRONT_ROOF[k] ? vec3(out2, 0.0) : vec3(0.0, 0.0, -1.0);
+  highp vec3 down = FRONT_ROOF[k] || n.z > 0.7 ? vec3(out2, 0.0) : vec3(0.0, 0.0, -1.0); // the top of a wall as a roof
   highp vec3 uv = vec3(vec2(dot(p, q) + mod(dot(o, q), s), dot(p, down) + mod(dot(o, down), s)) / s, float(k));
   highp vec2 ga = vec2(dot(dx, q), dot(dx, down)) / s, gb = vec2(dot(dy, q), dot(dy, down)) / s;
   vec4 w = textureGrad(uFronts, uv, ga, gb);
@@ -183,6 +189,12 @@ vec3 front(int k, vec3 c, inout highp vec3 n, highp vec3 dx, highp vec3 dy, floa
   c = mix(c, vec3(y), max(0.0, 0.5 - w.b) * 1.2) * mix(vec3(1.0), vec3(1.25, 0.95, 0.75), max(0.0, w.b - 0.5));
   return 2.0 * w.r * mix(c, mix(y, 0.72, 0.5) * vec3(1.03, 1.0, 0.95), 0.75 * w.g);
 }
+// How much of a road's paint is left here: worn at its edges (vOwn.x, across a line where vOwn.y is 1) and where the stones stand out.
+float paint(float near) {
+  float n = noise(vW * 9.0) * 0.6 + noise(vW * 2.3) * 0.4, side = vOwn.y > 0.5 ? min(vOwn.x, 1.0 - vOwn.x) * 2.0 : 1.0;
+  float w = max(0.12, fwidth(side) * 1.5);
+  return mix(0.85, smoothstep(0.32 * n - 0.02, 0.32 * n + w, side) * (1.0 - 0.5 * smoothstep(0.6, 0.85, n)), near);
+}
 void main() {
   highp vec2 dx = dFdx(vW), dy = dFdy(vW);
   highp vec3 ex = vec3(dx, dFdx(vZ)), ey = vec3(dy, dFdy(vZ)), n = normalize(vN), lit = n;
@@ -190,6 +202,7 @@ void main() {
   ${far ? 'const float near = 0.0, fine = 0.0;' : `float near = 1.0 - smoothstep(${f3(PHOTO_FAR / 2)}, ${f3(PHOTO_FAR)}, away);
   float fine = 1.0 - smoothstep(${f3(FINE_FAR / 2)}, ${f3(FINE_FAR)}, away);`}
   vec3 c = vCol;
+  float water = vWet.z, shore = 1.0;
   if (uPhotos > 0.0 && vOf.x < ${N} && vOf.w < 0) {
     // The same material twice is one.
     vec3 w = vPart;
@@ -197,16 +210,28 @@ void main() {
     if (vOf.z == vOf.x) { w.x += w.z; w.z = 0.0; } else if (vOf.z == vOf.y) { w.y += w.z; w.z = 0.0; }
     float k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0, all = 0.0;
     // A steep face has them against it, its rows level, not from above: seen along x or y, which it faces more.
-    // By the way the triangle itself faces: n is the mean of those round it.
+    // By the way the triangle itself faces: n is the mean of those round it. What is laid in rows on our road
+    // lies as the road runs. (across, up2): the ways a picture lies along.
     highp vec3 f = abs(cross(ex, ey));
-    int side = near <= 0.0 || f.z > (0.58 + 0.16 * k) * length(f) ? 0 : f.x > f.y ? 1 : 2;
+    bool ours = vOf.z == -2;
+    int side = near <= 0.0 || ours || f.z > (0.58 + 0.16 * k) * length(f) ? 0 : f.x > f.y ? 1 : 2;
     highp vec2 on = vW, ax = dx, ay = dy;
+    highp vec3 across = vec3(1.0, 0.0, 0.0), up2 = vec3(0.0, 1.0, 0.0);
     if (side > 0) {
       highp float up = vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)});
       on = side == 1 ? vec2(vW.y, up) : vec2(vW.x, up);
       ax = side == 1 ? ex.yz : ex.xz;
       ay = side == 1 ? ey.yz : ey.xz;
       k = noise(on / ${f3(CELL)});
+      across = side == 1 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+      up2 = vec3(0.0, 0.0, 1.0);
+    } else if (ours && ROWS[vOf.x]) {
+      on = vec2((vOwn.x - 0.5) * 16.0, vOwn.y * ${f3(LAID)});
+      ax = dFdx(on);
+      ay = dFdy(on);
+      highp vec2 g = vec2(ax.x * dy.y - ay.x * dx.y, ay.x * dx.x - ax.x * dy.x) * sign(dx.x * dy.y - dx.y * dy.x);
+      across.xy = g / max(length(g), 1e-9);
+      up2.xy = vec2(-across.y, across.x);
     }
     highp vec2 t = vW / ${f3(ORIGIN)};
     // Far off the wear goes over into one wider still, as there one sees so much of it.
@@ -214,11 +239,20 @@ void main() {
     vec4 worn = ${far ? 'vec4(0.5)' : 'mix(texture(uWide, vec3(dot(t, vec2(39.0, 8.0)), dot(t, vec2(-8.0, 39.0)), 0.0)), vec4(0.5), gone)'};
     vec4 wide = mix(texture(uWide, vec3(dot(t, vec2(5.0, 3.0)), dot(t, vec2(-3.0, 5.0)), 0.0)), texture(uWide, vec3(t.x + t.y, t.y - t.x, 0.0)), 0.75 * gone);
     float old = smoothstep(0.42, 0.6, wide.g); // a road is cracked and mended here and there, not all along
+    // Water ends at a shore, not in a mix with the land: where it is half of what is here, a little more or less by turns.
+    vec3 sea = vec3(equal(vOf.xyz, ivec3(${WATER_MAT - 1})));
+    float half2 = dot(w, sea);
+    if (half2 > 0.0 && half2 < 1.0) {
+      float s = max(0.04, fwidth(half2) * 0.8), at = half2 + near * 0.28 * (noise(vW * 0.8) - 0.5);
+      water = smoothstep(0.5 - s, 0.5 + s, at);
+      w *= mix(vec3((1.0 - water) / (1.0 - half2)), vec3(water / half2), sea);
+      shore = 1.0 - 0.4 * smoothstep(0.2, 0.5, at); // the land dark where it is wet
+    }
     vec3 g = vec3(0.0);
     vec2 slope = vec2(0.0);
     for (int i = 0; i < 3; i++) if (w[i] > 0.0) {
       int m = vOf[i];
-      vec4 p = vec4(vCol, 0.5);
+      vec4 p = vec4(sea[i] > 0.0 && half2 < 1.0 ? WATER : vCol, 0.5);
       vec2 steep = vec2(0.0);
       if (m >= 0 && m < ${N}) {
         if (near > 0.0) p = photo(m, on, k, ax, ay, fine, steep);
@@ -227,7 +261,7 @@ void main() {
         vec2 of = WORN[m];
         float dry = (wide.b + 0.5 * worn.b - 0.75) * of.y;
         p.rgb *= (1.0 + of.x * (0.55 * old * (2.0 * worn.r - 1.0) + 0.5 * (2.0 * wide.g - 1.0))) * (1.0 + of.y * (0.7 * (2.0 * worn.g - 1.0) + 1.1 * (2.0 * wide.g - 1.0)))
-          * (1.0 + dry * vec3(0.22, 0.02, -0.3));
+          * (1.0 + dry * vec3(0.22, 0.02, -0.3)) * shore;
       }
       // Where two meet, the higher of them.
       float at = w[i] * exp2(6.0 * near * (p.a - 0.5));
@@ -237,19 +271,25 @@ void main() {
     }
     c = g / all;
     slope /= all;
-    highp vec3 to = side == 0 ? vec3(slope, 0.0) : side == 1 ? vec3(0.0, slope) : vec3(slope.x, 0.0, slope.y);
+    highp vec3 to = slope.x * across + slope.y * up2;
     lit = normalize(n - to + n * dot(to, n));
+    // Where the wheels of the cars go the tar is worn paler, and darker between them, where they drip; loose stuff they
+    // press flat and bare.
+    if (ours && !ROWS[vOf.x]) {
+      float off = abs(vOwn.x - 0.5) * 16.0, a = (off - 0.82) / 0.34, b = (off - 2.3) / 0.36, on2 = exp(-a * a) + exp(-b * b), mid = (off - 1.56) / 0.3;
+      c *= vOf.x == ${MATERIALS.findIndex(m => m.name === 'asphalt')} ? 1.0 + (0.09 * on2 - 0.07 * exp(-mid * mid)) * (0.4 + 1.2 * wide.b) : 0.92 + 0.16 * on2;
+    }
   }
   if (uFronted > 0.0 && vOf.w >= 0) c = front(vOf.w, c, lit, ex, ey, fine);
   float s = sunlit(n, 1.0) * shaded(vW + uOrigin);
-  c *= (1.0 - uWet * vWet.x) * light(lit, mix(s, 1.0, ${f3(1 - WATER_SHADOW)} * vWet.z), vAo);
+  c *= (1.0 - uWet * vWet.x) * light(lit, mix(s, 1.0, ${f3(1 - WATER_SHADOW)} * water), vAo);
   c = graded(c);
   if (uWet * vWet.y > 0.0) {
     highp vec3 v = normalize(vP);
     vec3 sky = skyAt(vec3(v.xy, -v.z), 4.0);
     c = mix(c, sky, uWet * vWet.y * (0.04 + 0.5 * pow(1.0 - abs(v.z), 5.0)));
   }
-  o = vec4(hazed(c, vFog), 1.0);
+  o = vec4(hazed(c, vFog), vOf.x == ${PAINT_MAT - 1} ? paint(near) : 1.0);
 }`;
 export const GROUND_FS = groundFs(false), FAR_FS = groundFs(true).replace(SUNLIT, OPEN);
 

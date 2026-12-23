@@ -39,6 +39,7 @@ const REGION = {
   leaf: l => Object.entries(l).every(([k, v]) => TREES.has(k) && colours(v)),
   trees: t => mix(t.rest) && mix(t.map) && Object.entries(t).every(([k, v]) => (k === 'high' ? v[0] > 0 && mix(v[1]) : mix(v)))
     && Object.keys(t).every(k => ['forest', 'heath', 'scrub', 'wet', 'orchard', 'open', 'rest', 'map', 'high'].includes(k)),
+  cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1, stone: colour, soil: colour, ditches: v => v >= 0 && v <= 1,
   pollards: v => typeof v === 'boolean', dry: v => typeof v === 'boolean',
   herds: t => t.open && Object.entries(t).every(([k, v]) => ['open', 'high', 'water', ...CLASSES].includes(k)
     && Object.keys(k === 'high' ? v[1] : v).every(x => KINDS[x])),
@@ -46,7 +47,7 @@ const REGION = {
 };
 const LAND = {
   mid: m => colour(m.c) && (m.dash === undefined || (m.dash[0] > 0 && m.dash[1] > m.dash[0])) && (m.double === undefined || m.double === true),
-  edge: colour, rail: v => v === 'wall' || colour(v), posts: v => v === null || (colour(v[0]) && colour(v[1]) && v[2] > 0.5 && v[2] <= 2.5),
+  edge: colour, rail: v => v === 'wall' || colour(v), tubes: v => typeof v === 'boolean', posts: v => v === null || (colour(v[0]) && colour(v[1]) && v[2] > 0.5 && v[2] <= 2.5),
   lamp: v => v === 'arm' || v === 'lantern', sign: v => v.slice(0, 3).every(colour) && (v.length === 3 || v[3] === true),
   kerb: v => v === null || colours(v), wires: v => v === null || colour(v), masts: v => typeof v === 'boolean', stop: colour, left: v => typeof v === 'boolean',
 };

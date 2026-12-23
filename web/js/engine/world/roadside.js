@@ -1,0 +1,118 @@
+// The ground beside our road in the 3D world (scenery.js), drawn from its
+// cross-sections (sides.js): the asphalt's worn lip, the grit and grass of
+// the shoulder, or a kerb and a pavement in town; what holds the land
+// (faces.js), and the land to where the rest of it goes on (small.js).
+import { faces } from './faces.js';
+import { GROUND, MAT, ROCK, WATER, WATER_MAT } from './land.js';
+import { EX, ROAD_STEP } from './levels.js';
+import { blend, hex } from './maths.js';
+import { EDGE, FOOT, LAST, LIP, SHOULDER, TOP } from './sides.js';
+
+const SNOW = [236, 240, 243];
+// The points that are drawn, all of them, and at the low detail these (kerbed: those of a side with a kerb).
+const ALL = [...Array(LAST + 1).keys()], FEW = [EDGE, SHOULDER, FOOT, TOP, LAST - 1, LAST], FEW_KERBED = [EDGE, SHOULDER, TOP, TOP + 1, TOP + 2, LAST - 1, LAST];
+const TALL = 0.9; // m: a face lower than this is a slope of the ground
+
+// strips(A, B, b, shared): both sides from stop A to stop B (road.js's
+// cutRoad), into block b; shared: what corners it has there already.
+// plain(a, c, b): from sample a to c the same for far off (levels.js's KINDS).
+// kerbed(o): whether a side has a kerb.
+export function roadside(W) {
+  const { road, beside, small, colour, hill, verge, own, snowAt, meshOf, grow, detail, S, C } = W;
+  const KERBS = (C.kerb || ['#aba79c']).map(hex), SLABS = hex('#8d867d'), GRIT = blend(verge, hex('#7f7565'), 0.6);
+  const kerbOf = p => KERBS[Math.floor(p.d / ROAD_STEP) % KERBS.length];
+  const snowed = (c, z) => { const k = snowAt(z) * 0.85; return k ? blend(c, SNOW, k) : c; };
+  const kerbed = o => !!o && o.town && !o.open;
+  // A side with the places of its points (X, Y), by the sample p it is at: m
+  // from the asphalt's edge as that wanders.
+  const placed = (o, p) => {
+    o.X = new Float64Array(LAST + 1);
+    o.Y = new Float64Array(LAST + 1);
+    for (let j = 0; j <= LAST; j++) {
+      const off = o.s * (p.q.w / 2 + o.E[j] + o.out * Math.max(0, 1 - o.E[j] / 1.4));
+      o.X[j] = p.x + p.ca * off;
+      o.Y[j] = p.y - p.sa * off;
+    }
+    return o;
+  };
+  // Of each sample's sides, which points another road lies over (low, a bit
+  // each), and how much of its own shape its face has: none where another kind of face begins.
+  const kindOf = (n, e) => (beside[n]?.[e]?.h ? beside[n][e].of : null);
+  for (let n = 0; n < road.length; n++) for (const e of [0, 1]) {
+    const o = beside[n][e];
+    if (!o) continue;
+    placed(o, road[n]);
+    o.low = 0;
+    if (!o.deck) for (let j = 0; j < LAST; j++) if (!small.offWay(o.X[j], o.Y[j], 0.12)) o.low |= 1 << j;
+    const k = kindOf(n, e), alike = m => kindOf(n - m, e) === k && kindOf(n + m, e) === k;
+    o.own = !k || !alike(1) ? 0 : alike(2) ? 1 : 0.6;
+  }
+  const face = faces(W, snowed);
+  // What point j is of, as a corner of what lies inside it (from point j - 1)
+  // or outside it: its colour, its material and how open it lies.
+  const look = (o, p, j, inside, town) => {
+    const x = o.X[j], y = o.Y[j], z = o.Z[j];
+    if (j === EDGE) return town && !inside ? [kerbOf(p), 0, 0.62] : [hex(p.q.colour), MAT[p.q.mat], o.open ? 1 : 0.86];
+    if (town && j <= TOP) return j < FOOT || (j === FOOT && inside) ? [snowed(kerbOf(p), z), 0, 1] : [snowed(SLABS, z), MAT.slabs, 1];
+    if (j === LIP) return [snowed(GRIT, z), MAT.dirt, 0.8];
+    if (j === SHOULDER) return [snowed(verge, z), MAT.verge, 1];
+    if (o.ditch > 0 && j === TOP + 1) return [GROUND[WATER][0], WATER_MAT, 0.8];
+    const [a, b] = [Math.max(1, j - 1), Math.min(LAST - 1, j + 1)], g = ((o.Z[b] - o.Z[a]) * EX) / Math.max(0.2, o.E[b] - o.E[a]);
+    const c = colour(x, y, z, 1.6, 1 / Math.hypot(1, g), 0, hill && o.h > 0 ? z - p.z : 0);
+    return [c, c[3], (j === o.face && o.h > 0) || (o.ditch > 0 && (j === TOP || j === TOP + 2)) ? 0.7 : 1];
+  };
+  // Corner i of a stop's side e, of the strip from point j to the next; town: with its kerb, whose edges are sharp, so each strip has its own.
+  const corner = (m, b, shared, stop, e, i, j, town) => {
+    const sharp = town && j < TOP, twin = i === j && (i === EDGE || (town && i <= TOP));
+    const key = stop.i * 8192 + (town ? 4096 : 0) + e * 2048 + i * 16 + (sharp ? 1 + j : 0) + (twin ? 8 : 0);
+    let v = shared.get(key);
+    if (v !== undefined) return v;
+    const o = stop.o[e], p = stop.p, i0 = sharp ? j : Math.max(0, i - 1), i1 = sharp ? j + 1 : Math.min(LAST - 1, i + 1);
+    const z = o.Z[i] - (i > EDGE && (o.low >> i) & 1 ? 0.22 : 0), l = look(o, p, i, i > j, town);
+    const g = Math.max(-8, Math.min(8, ((o.Z[i1] - o.Z[i0]) * EX) / Math.max(0.01, o.E[i1] - o.E[i0]))) * o.s;
+    grow(b, o.X[i], o.Y[i], z);
+    shared.set(key, (v = m.v(o.X[i], o.Y[i], z, [p.up[0] - g * p.ca, p.up[1] + g * p.sa, 1], l[0], l[1], l[2])));
+    return v;
+  };
+  const strips = (A, B, b, shared) => {
+    const m = meshOf(b, 'close');
+    for (let e = 0; e < 2; e++) {
+      const o = A.o[e], q = B.o[e];
+      if (!o || !q || o.deck || q.deck) continue;
+      // Where a kerb ends it goes down into the verge.
+      const town = kerbed(o) && kerbed(q), tall = Math.max(Math.abs(o.h), Math.abs(q.h)) >= TALL && !o.ditch && !q.ditch;
+      const row = detail ? ALL : town ? FEW_KERBED : FEW;
+      for (let k = 0; k + 1 < row.length; k++) {
+        const j = row[k], i = row[k + 1];
+        if (j === o.face && tall) { face(A, B, e); continue; }
+        if (o.E[i] - o.E[j] < 1e-3 && q.E[i] - q.E[j] < 1e-3 && Math.abs(o.Z[i] - o.Z[j]) < 1e-3) continue;
+        // All of it under another road: not seen.
+        const both = o.low & q.low;
+        if ((both >> j) & (both >> i) & 1) continue;
+        m.quad(corner(m, b, shared, A, e, j, j, town), corner(m, b, shared, A, e, i, j, town),
+          corner(m, b, shared, B, e, i, j, town), corner(m, b, shared, B, e, j, j, town));
+      }
+    }
+  };
+  // The same plain, for far off: the verge, a face or a bank flat, and the land beyond.
+  const PLAIN = o => [EDGE, SHOULDER, o.face, o.face + 1, LAST - 1, LAST];
+  const plain = (a, c, b) => {
+    const m = meshOf(b, 'plain');
+    for (const e of [0, 1]) {
+      const o = beside[a][e], q = beside[c][e];
+      if (!o || !q || o.deck || q.deck || (o.open && q.open)) continue;
+      const row = (n, s) => PLAIN(s).map(j => {
+        const x = s.X[j], y = s.Y[j], z = s.Z[j], p = road[n], [col, mat, ao] = j === EDGE ? [verge, MAT.verge, 1] : look(s, p, j, false, false);
+        const [i0, i1] = [Math.max(0, j - 1), Math.min(LAST - 1, j + 1)], g = Math.max(-3, Math.min(3, ((s.Z[i1] - s.Z[i0]) * EX) / Math.max(0.2, s.E[i1] - s.E[i0]))) * s.s;
+        grow(b, x, y, z);
+        const at = j === s.face || j === s.face + 1 ? stuffOf(s) || [col, mat] : [col, mat];
+        return m.v(x, y, z, [p.up[0] - g * p.ca, p.up[1] + g * p.sa, 1], at[0], at[1], ao);
+      });
+      const ra = row(a, o), rc = row(c, q);
+      for (let i = 0; i + 1 < ra.length; i++) m.quad(ra[i], ra[i + 1], rc[i + 1], rc[i]);
+    }
+  };
+  const [rock, stone, soil] = [own[ROCK][0], hex(S.stone), hex(S.soil)];
+  const stuffOf = o => (Math.abs(o.h) < TALL ? null : o.of === 'rock' ? [rock, MAT.rock] : o.of === 'wall' ? [stone, 0] : [blend(soil, verge, 0.4), MAT.dirt]);
+  return { strips, plain, kerbed, placed };
+}

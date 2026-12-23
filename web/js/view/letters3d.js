@@ -111,8 +111,8 @@ export class Letters {
         if (!uv) continue;
         const n = Math.max(2, Math.ceil(p.long / 0.8)), seen = i => Math.min(1, Math.max(0, i / n));
         // Over a stretch of road from its foot to its top, as the road runs.
-        const row = i => { const q = place(p.d + (seen(i) - 0.5) * p.long); return [-1, 1].map((e, k) => { const o = p.off + (e * p.wide) / 2;
-          return [q.x + Math.cos(q.dir) * o, q.y - Math.sin(q.dir) * o, q.z, 0, 0, 1, k ? uv[2] : uv[0], uv[3] + (uv[1] - uv[3]) * seen(i), p.worn, p.seed]; }); };
+        const row = i => [-1, 1].map((e, k) => { const q = place.on(p.d + (seen(i) - 0.5) * p.long, p.off + (e * p.wide) / 2);
+          return [q.x, q.y, q.z + 0.006, 0, 0, 1, k ? uv[2] : uv[0], uv[3] + (uv[1] - uv[3]) * seen(i), p.worn, p.seed]; });
         for (let i = 0, a = row(0); i < n; i++) { const b = row(i + 1); quad(a[0], a[1], b[1], b[0]); a = b; }
       }
       part.flat = out.length / NUMBERS;

@@ -2,6 +2,7 @@
 import { at } from '../route.js';
 import { EARTH, EX, ROAD_STEP } from './levels.js';
 import { smooth, wrap } from './maths.js';
+import { riseOf } from './sides.js';
 
 export const BACK = 7;   // m behind me, along the road
 export const UP = 2.4;   // m above the road
@@ -142,6 +143,19 @@ export function pathAt(path, route, d, side) {
   const most = leewayAt(path, route, d);
   return Math.min(most, Math.max(-most, side + path.lane));
 }
+// How high the road's surface lies off m right of its middle at d, over its
+// middle (falls: the build's, two to a sample: how it falls to the left and to
+// the right, sides.js's riseOf).
+export const riseAt = ({ falls }, route, d, off) => {
+  const u = Math.min(falls.length / 2 - 1.001, at(route, d).x / ROAD_STEP), n = Math.floor(u), k = 2 * n + (off > 0 ? 1 : 0), back = at(route, d).back;
+  if (back) return riseAt({ falls }, route, at(route, d).x, -off);
+  const f = falls[k] + (falls[k + 2] - falls[k]) * (u - n);
+  return riseOf([f, f], off);
+};
+// The road and its lines are drawn a little higher over the ground far off,
+// where the depth buffer is coarser: how much of it at d m, a number or a
+// shader's (the mesh's uLift is all of it).
+export const liftOf = d => (typeof d === 'number' ? Math.max(0, d - 40) * 0.004 : `max(0.0, ${d} - 40.0) * 0.004`);
 // The room there for bunch.js, m right of the riders' path: from lo to hi, and the middle of the road.
 export function acrossAt(path, route, d) {
   const most = leewayAt(path, route, d);

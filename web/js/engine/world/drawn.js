@@ -30,8 +30,11 @@ export function* inSight(p, kind, lo = 0, hi = Infinity) {
   if (first >= 0) yield [first, count];
 }
 
-// How far off a kind of mesh is drawn, m.
-export const reachOf = (kind, detail) => ({ deco: LEVELS[detail].deco, mark: LEVELS[detail].marks }[kind] ?? Infinity);
+// From how far off to how far a kind of mesh is drawn, m.
+export const reachOf = (kind, detail) => {
+  const { deco, marks, plain } = LEVELS[detail];
+  return { deco: [0, deco], mark: [0, marks], close: [0, plain], plain: [plain, Infinity] }[kind] || [0, Infinity];
+};
 
 // The trees of a kind of a piece within r m of cam, or its plants, whatever
 // way it looks: their numbers, eight each, put into `out`.
@@ -51,7 +54,7 @@ export function within(p, kind, cam, r, out) {
 // plain, cards}, view/trees3d.js's). whole: also its far ground, as of the piece under the rider.
 export function trianglesOf(p, detail, cam, models, whole = true) {
   const L = LEVELS[detail], of = {};
-  for (const kind of [...KINDS, 'deco']) if (whole || kind !== 'far') { of[kind] = 0; for (const [, n] of inSight(p, kind, 0, reachOf(kind, detail))) of[kind] += n / 3; }
+  for (const kind of [...KINDS, 'deco']) if (whole || kind !== 'far') { of[kind] = 0; for (const [, n] of inSight(p, kind, ...reachOf(kind, detail))) of[kind] += n / 3; }
   for (const kind of TREES) {
     of[kind] = 0;
     for (const [, n] of inSight(p, kind, 0, L.full)) of[kind] += n * models[kind].full;

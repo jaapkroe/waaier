@@ -166,7 +166,8 @@ export function line(route, lat0, lon0) {
 // Where d is on the route, in metres east and north of (lat0, lon0), and
 // which way the road runs there (rad, clockwise from north): on line().
 // .ride(d, off): where one rides there, off m right of the middle
-// (.keep: 1 on a road kept on the right, -1 on the left). Where the road turns
+// (.keep: 1 on a road kept on the right, -1 on the left), as high as the road
+// lies there. Where the road turns
 // back on itself (its end, ridden back, or a lap that goes out and back) that
 // is a half circle before the end, from one side of the road to the other:
 // as long as the metres ridden meanwhile, so nobody jumps across.
@@ -199,9 +200,13 @@ export function placer(route, lat0, lon0) {
     return near.length ? near.reduce((a, b) => (Math.abs(b - d) < Math.abs(a - d) ? b : a)) : null;
   };
   fn.keep = 1;
+  // How much higher the road is off m right of its middle at d (camera.js's
+  // riseAt), once its world is built; and the place there, on it.
+  fn.rise = () => 0;
+  fn.on = (d, off) => { const p = fn(d); return { ...p, x: p.x + Math.cos(p.dir) * off, y: p.y - Math.sin(p.dir) * off, z: p.z + fn.rise(d, off) }; };
   fn.ride = (d, off) => {
     const r = Math.max(TURN_R, Math.abs(off)), len = Math.PI * r, e = fn.turn(d, len / 2);
-    if (e === null) { const p = fn(d); return { ...p, x: p.x + Math.cos(p.dir) * off, y: p.y - Math.sin(p.dir) * off }; }
+    if (e === null) return fn.on(d, off);
     // Round a point on the middle of the road, the same on the way there and back.
     const a = (d - e + len / 2) / r, p = fn(e - len / 2), q = fn(e + len / 2), k = a / Math.PI;
     const on = Math.sin(a) * r, aside = Math.cos(a) * off, sin = Math.sin(p.dir), cos = Math.cos(p.dir);

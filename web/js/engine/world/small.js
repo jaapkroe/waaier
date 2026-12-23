@@ -1,0 +1,187 @@
+// The ground near our road in the 3D world (scenery.js), in cells of its own,
+// FINE to a side of the others: a lattice of points, that knows of each how
+// far the road and the other roads are. As uneven as its land is, and under
+// what lies on it: the road's sides (sides.js), which it meets where they
+// end, and the other roads.
+import { Grid, Ground } from './grids.js';
+import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, PARK, PAVED, PITCH, ROCK, SAND, SCRUB, TOWN } from './land.js';
+import { noise, smooth, toLine } from './maths.js';
+import { LAST, OUT } from './sides.js';
+
+export const FINE = 4;
+export const APART = 14; // m along the route: further than this, another stretch of the road
+const REACH = 19; // m from the road's middle, within which each point knows its nearest sample
+// How uneven each land is, m.
+const ROUGH = { [ROCK]: 0.5, [SCRUB]: 0.34, [FOREST]: 0.3, [HEATH]: 0.36, [MEADOW]: 0.24, [GRASS]: 0.24, [SAND]: 0.3, [ORCHARD]: 0.16, [FARM]: 0.14,
+  [PARK]: 0.12, [CEMETERY]: 0.08, [TOWN]: 0.06, [PITCH]: 0, [PAVED]: 0 };
+
+// The points: slots, of each of the grid's cells where its sixteen are, or -1; by: of a cell 1, it is of small ones,
+// 2, and near the road's sides, 4, and with the bed of another road; far, from: how far the road's middle is, and its sample there; way: how far the edge of another
+// road, less than 0 on it, and mid the place on its line; own: how high the ground is, drawn: and is drawn, under what lies on it, hid: 1 where that hides it.
+export function cutSmall(W) {
+  const { near, reach, route, road, onRoad, DET, ways, selves, allKerbs, offWays } = W, w = near.w, N = w * near.h, e = near.cell / FINE;
+  const X0 = near.x0 + near.cell / 2, Y0 = near.y1 - near.cell / 2;
+  const by = new Uint8Array(N), slots = new Int32Array(N).fill(-1);
+  // The cells it takes: those with a corner nearer the road than DET.small. Of each its points but those on its far edges, which the next have.
+  let many = 0;
+  for (let j = 0; j + 1 < near.h; j++) for (let i = 0; i + 1 < w; i++) {
+    const k = j * w + i;
+    if (Math.min(reach[k], reach[k + 1], reach[k + w], reach[k + w + 1]) >= DET.small) continue;
+    by[k] = 1;
+    for (const q of [k, k + 1, k + w, k + w + 1]) if (slots[q] < 0) slots[q] = many++;
+  }
+  const many16 = many * 16, far = new Float32Array(many16).fill(1e9), from = new Int32Array(many16).fill(-1), way = new Float32Array(many16).fill(9);
+  const mid = new Float32Array(many16 * 2);
+  const id = (I, J) => {
+    const i = I >> 2, j = J >> 2, s = I < 0 || J < 0 || i >= w || j >= near.h ? -1 : slots[j * w + i];
+    return s < 0 ? -1 : s * 16 + (J & 3) * 4 + (I & 3);
+  };
+  // Every point in the box round (x, y), r m each way: fn(its number, its place from there).
+  const round = (x0, y0, x1, y1, fn) => {
+    for (let J = Math.max(0, Math.floor((Y0 - y1) / e)); J <= (Y0 - y0) / e + 1; J++) for (let I = Math.max(0, Math.floor((x0 - X0) / e)); I <= (x1 - X0) / e + 1; I++) {
+      const v = id(I, J);
+      if (v >= 0) fn(v, X0 + I * e, Y0 - J * e);
+    }
+  };
+  road.forEach((p, n) => {
+    if (!onRoad[n]) round(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, (v, x, y) => {
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < far[v]) { far[v] = d; from[v] = n; }
+    });
+  });
+  // And the nearest of another stretch of the road, as the other leg of a hairpin, or -1.
+  const apart = (a, b) => { const d = Math.abs(road[a].d - road[b].d); return (route.loop ? Math.min(d, route.total - d) : d) > APART; };
+  const far2 = new Float32Array(many16).fill(1e9), from2 = new Int32Array(many16).fill(-1);
+  road.forEach((p, n) => {
+    if (!onRoad[n]) round(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, (v, x, y) => {
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < far2[v] && apart(n, from[v])) { far2[v] = d; from2[v] = n; }
+    });
+  });
+  const segment = (a, b, hw) => {
+    const m = hw + 2;
+    round(Math.min(a[0], b[0]) - m, Math.min(a[1], b[1]) - m, Math.max(a[0], b[0]) + m, Math.max(a[1], b[1]) + m, (v, x, y) => {
+      const d = toLine(x, y, a, b) - hw;
+      if (d >= way[v]) return;
+      const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      way[v] = d;
+      mid[2 * v] = a[0] + dx * t; mid[2 * v + 1] = a[1] + dy * t;
+    });
+  };
+  for (const o of ways) if (!o.gone) for (let i = 1; i < o.pts.length; i++) segment(o.pts[i - 1], o.pts[i], o.r.hw);
+  for (const [a, b, hw] of selves) segment(a, b, hw);
+  for (const k of allKerbs) round(...k.box.map((v, i) => v + (i < 2 ? -2 : 2)), (v, x, y) => {
+    if (way[v] > -0.2) way[v] = Math.min(way[v], offWays(0)(x, y) ? 1 : -0.2);
+  });
+  for (let j = 0; j < near.h; j++) for (let i = 0; i < w; i++) {
+    const s = slots[j * w + i];
+    if (s < 0) continue;
+    let close = false;
+    for (let v = s * 16; v < s * 16 + 16; v++) close ||= far[v] < 13;
+    if (close) for (const q of [0, -1, -w, -w - 1]) if (by[j * w + i + q]) by[j * w + i + q] |= 2;
+  }
+  // The point nearest (x, y), or -1; the road's sample nearest it, as far as OUT and a bit beside the road, or -1.
+  const at = (x, y) => id(Math.round((x - X0) / e), Math.round((Y0 - y) / e));
+  const sample = (x, y) => {
+    const v = at(x, y);
+    if (v < 0 || from[v] < 0) return -1;
+    let n = from[v], best = Infinity;
+    for (let k = Math.max(0, n - 3), to = Math.min(road.length - 1, n + 3); k <= to; k++) {
+      const d = onRoad[k] ? Infinity : Math.hypot(road[k].x - x, road[k].y - y);
+      if (d < best) { best = d; n = k; }
+    }
+    return n;
+  };
+  // Another stretch of the road by (x, y) than that of sample n, or null.
+  const other = (x, y, n) => {
+    const v = at(x, y), k = v < 0 || from[v] < 0 ? -1 : apart(from[v], n) ? from[v] : from2[v];
+    return k < 0 ? null : road[k];
+  };
+  // Whether (x, y) lies pad m or more off the other roads: as offWays, but asked there only close by.
+  const offWay = (x, y, pad) => { const v = at(x, y); return v < 0 || way[v] > pad + e * 0.75 || offWays(pad)(x, y); };
+  Object.assign(W, { small: { by, slots, far, from, way, mid, id, sample, other, offWay, X0, Y0, e } });
+}
+
+// The ground as high as it is drawn, with what lies on it.
+class Drawn extends Ground {
+  constructor(g, data, small, topAt) { super(g, data); Object.assign(this, { small, topAt }); }
+  at(x, y) {
+    const { slots, own, by } = this.small, fi = (x - this.x0) / this.cell - 0.5, fj = (this.y1 - y) / this.cell - 0.5;
+    const i = Math.floor(fi), j = Math.floor(fj);
+    if (i < 0 || j < 0 || i >= this.w - 1 || j >= this.h - 1) return super.at(x, y);
+    const k = j * this.w + i;
+    if (!(by[k] & 1)) return super.at(x, y);
+    if (by[k] & 2) { const t = this.topAt(x, y); if (t !== null) return t; }
+    // In the small cell's two triangles, as Ground's.
+    const a = Math.min(FINE - 1, Math.floor((fi - i) * FINE)), b = Math.min(FINE - 1, Math.floor((fj - j) * FINE));
+    const u = (fi - i) * FINE - a, v = (fj - j) * FINE - b;
+    const z = (p, q) => { const s = slots[(j + (q >> 2)) * this.w + i + (p >> 2)]; return own[s * 16 + (q & 3) * 4 + (p & 3)]; };
+    return u >= v ? z(a, b) * (1 - u) + z(a + 1, b) * (u - v) + z(a + 1, b + 1) * v : z(a, b) * (1 - v) + z(a, b + 1) * (v - u) + z(a + 1, b + 1) * u;
+  }
+}
+
+// How high its points are: W's G from here on.
+export function layGround(W) {
+  const { near, ground, road, reach, onRoad, G: low, DET, beside, sideBase, surface, topAt, waterAt, bedAt, cls, small } = W, w = near.w;
+  const { by, slots, far, from, way, mid, id, X0, Y0, e } = small, out = new Grid(near, reach);
+  const own = new Float32Array(far.length), drawn = new Float32Array(far.length), cap = new Float32Array(far.length).fill(Infinity), hid = new Uint8Array(far.length);
+  // Beside each sample a point stays as low as the road's side is within
+  // EDGE m of it, so that no edge of a small cell cuts through its faces and
+  // banks; less and less so to where the side ends.
+  const EDGE = 3.6, step = new Float32Array(2 * OUT + 4);
+  road.forEach((p, n) => {
+    if (onRoad[n]) return;
+    const ca = Math.cos(p.dir), sa = Math.sin(p.dir), hw = p.q.w / 2, inside = [surface(p, -hw), surface(p, hw)];
+    const ci = (p.x - X0) / e, cj = (Y0 - p.y) / e, r = Math.ceil((hw + OUT + 1) / e);
+    for (const k of [0, 1]) {
+      const o = beside[n][k];
+      if (!o || o.deck) continue;
+      const { E, Z, to } = o, at = m => {
+        if (m <= 0) return inside[k];
+        for (let j = 1; j < LAST; j++) if (m <= E[j]) return Z[j - 1] + (Z[j] - Z[j - 1]) * (E[j] > E[j - 1] ? (m - E[j - 1]) / (E[j] - E[j - 1]) : 1);
+        return Z[LAST - 1];
+      };
+      const last = Math.min(step.length - 1, Math.ceil((to + 1) * 2));
+      for (let q = 0; q <= last; q++) step[q] = at(q / 2);
+      const wide = Math.max(0, -p.bend * o.s);
+      for (let J = Math.floor(cj) - r; J <= cj + r + 1; J++) for (let I = Math.floor(ci) - r; I <= ci + r + 1; I++) {
+        const dx = (I - ci) * e, dy = (cj - J) * e, off = (dx * ca - dy * sa) * o.s, m = off - hw;
+        if (off < 0 || m > to || Math.abs(dx * sa + dy * ca) > 1.4 * (1 + wide * off)) continue;
+        const v = id(I, J);
+        if (v < 0) continue;
+        const l = m < 4 ? EDGE : EDGE * Math.max(0, (to - m) / Math.max(0.5, to - 4));
+        let z = Math.min(at(m), at(Math.min(to, m + l)), at(m - l));
+        for (let q = Math.max(0, Math.ceil((m - l) * 2)), end = Math.min(last, Math.floor((m + l) * 2)); q <= end; q++) z = Math.min(z, step[q]);
+        cap[v] = Math.min(cap[v], z - 0.32 * Math.min(1, l / EDGE));
+        if (m < to - 1.2) hid[v] = 1;
+      }
+    }
+  });
+  for (let j = 0; j < near.h; j++) for (let i = 0; i < w; i++) {
+    const s = slots[j * w + i];
+    if (s < 0) continue;
+    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
+      const v = s * 16 + b * 4 + a, x = X0 + i * near.cell + a * e, y = Y0 - j * near.cell - b * e, d = far[v];
+      let z = low.at(x, y);
+      if (d < 18) z += (sideBase(x, y, d, from[v]) - z) * smooth(18, 14, d);
+      const water = waterAt(x, y);
+      if (water !== null) z = Math.min(z, water);
+      else if (d > 13 && way[v] > 1.3) {
+        const rough = (ROUGH[cls.nearest(x, y)] || 0) * smooth(13, 19, d) * smooth(DET.small - 1, DET.small - 8, out.at(x, y));
+        z += rough * (noise(x, y, 6) + 0.4 * noise(y, x, 2.6) - 0.7);
+      }
+      // Another road goes along a slope level from side to side, its bed cut in and filled up.
+      const bed = way[v] < 2.4 && mid[2 * v] && water === null ? smooth(2.4, 0.3, way[v]) * smooth(10, 15, d) * smooth(DET.small - 1, DET.small - 7, out.at(x, y)) : 0;
+      if (bed > 0) {
+        const by2 = (low.at(mid[2 * v], mid[2 * v + 1]) - z) * bed;
+        z += by2;
+        if (Math.abs(by2) > 0.03) for (const q of [0, -1, -w, -w - 1]) by[j * w + i + q] |= 4;
+      }
+      if (water === null) z -= bedAt(x, y) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
+      own[v] = z;
+      drawn[v] = Math.min(way[v] < 0.1 && d < 1e8 ? z - 0.2 : z, cap[v]);
+    }
+  }
+  Object.assign(small, { own, drawn, hid });
+  Object.assign(W, { G: new Drawn(near, ground, small, topAt) });
+}

@@ -57,9 +57,15 @@ export function outside(lines, shapes) {
 // (x0, y0), i east and j south: of each tile in which there are any, and of
 // each layer, what is of it and of none above; each shape's edge simplified
 // first. Cut into the tile's cells, cellOf(i, j) m to a side (one that
-// divides size; 0: the tile is not drawn), and each piece in triangles:
+// divides size; 0: the tile is not drawn), those where small(x, y), of a
+// cell's north-west corner, is more than 1 into so many again each way, and
+// each of them (but where it is 0) along its diagonal, north-west to
+// south-east, as the ground's are (grids.js's Ground), so that it lies flat on it; in triangles:
 // piece(layer, pts [[x, y]], tris [a, b, c, ...] each anticlockwise).
-export function pave(over, layers, { x0, y0, size }, cellOf, piece) {
+// Of a cell in small ones piece is called for those, with `close` true, and
+// for the cell whole, false; of any other cell with undefined. rim(layer,
+// [x, y], [x, y]): each stretch of a layer's edge, the layer on its left.
+export function pave(over, layers, { x0, y0, size }, cellOf, piece, { small = () => 1, rim = null } = {}) {
   const S = Math.round(size * U), X0 = Math.round(x0 * U), Y0 = Math.round(y0 * U), tiles = new Map();
   [over, ...layers].forEach((shapes, l) => {
     for (const s of shapes) {
@@ -85,7 +91,14 @@ export function pave(over, layers, { x0, y0, size }, cellOf, piece) {
       if (!by[l].length) continue;
       const all = union(rectClip(rect, by[l]), FillRule.NonZero), [a, b, c, d] = boxOf(all);
       const over = above.filter(({ box }) => box[0] <= c && box[2] >= a && box[1] <= d && box[3] >= b).map(o => o.p);
-      cut(over.length ? difference(all, over, FillRule.NonZero) : all, rect, cell, (pts, tris) => piece(l - 1, pts, tris));
+      const own = over.length ? difference(all, over, FillRule.NonZero) : all;
+      cut(own, rect, cell, (x, y) => small(x / U, y / U), (pts, tris, close) => piece(l - 1, pts, tris, close));
+      // Its edge, but where the tile's cuts it.
+      if (rim) for (const p of own) p.forEach((q, k) => {
+        const r = p[(k + 1) % p.length];
+        if ((q.x === r.x && (q.x === rect.left || q.x === rect.right)) || (q.y === r.y && (q.y === rect.top || q.y === rect.bottom))) return;
+        rim(l - 1, [q.x / U, q.y / U], [r.x / U, r.y / U]);
+      });
       for (const p of all) above.push({ p, box: boxOf([p]) });
     }
   }
@@ -98,9 +111,9 @@ function boxOf(paths) {
   return [a, b, c, d];
 }
 
-// Paths cut into cells of a rectangle (rows, then the cells of a row), each
-// piece in triangles: fn(pts, tris).
-function cut(paths, rect, cell, fn) {
+// Paths cut into cells of a rectangle (rows, then the cells of a row; those small() says into smaller ones), each
+// piece in triangles, none over its cell's diagonal: fn(pts, tris).
+function cut(paths, rect, cell, small, fn) {
   if (!paths.length) return;
   for (let y = rect.top; y < rect.bottom; y += cell) {
     const row = rectClip({ left: rect.left, right: rect.right, top: y, bottom: y + cell }, paths);
@@ -108,10 +121,44 @@ function cut(paths, rect, cell, fn) {
     let a = Infinity, c = -Infinity;
     for (const p of row) for (const q of p) { if (q.x < a) a = q.x; if (q.x > c) c = q.x; }
     for (let x = rect.left + Math.floor((a - rect.left) / cell) * cell; x < c; x += cell) {
-      const piece = rectClip({ left: x, right: x + cell, top: y, bottom: y + cell }, row);
-      if (piece.length) triangles(piece, fn);
+      const piece = rectClip({ left: x, right: x + cell, top: y, bottom: y + cell }, row), k = piece.length ? small(x, y + cell) : 1;
+      if (!piece.length) continue;
+      if (k === 0) { triangles(piece, fn); continue; }
+      const X = x / U, Y = (y + cell) / U, e = cell / k / U;
+      triangles(piece, (pts, tris) => {
+        fn(pts, split(pts, tris, 1, 1, X + Y), k > 1 ? false : undefined);
+        if (k === 1) return;
+        // The small cells: along their edges, and the diagonal of each.
+        for (let i = 1; i < k; i++) { tris = split(pts, tris, 1, 0, X + i * e); tris = split(pts, tris, 0, 1, Y - i * e); }
+        for (let i = 1 - k; i < k; i++) tris = split(pts, tris, 1, 1, X + Y + i * e);
+        fn(pts, tris, true);
+      });
     }
   }
+}
+
+// Triangles cut where they cross the line a x + b y = c, the points there added to pts: the triangles of it.
+function split(pts, tris, a, b, c) {
+  const NEAR = 0.004, side = v => { const d = a * pts[v][0] + b * pts[v][1] - c; return d > NEAR ? 1 : d < -NEAR ? -1 : 0; };
+  let out = null, made = null;
+  const between = (u, v) => {
+    const key = u < v ? u * 65536 + v : v * 65536 + u;
+    if (!made.has(key)) {
+      const p = pts[u], q = pts[v], du = a * p[0] + b * p[1] - c, t = du / (du - (a * q[0] + b * q[1] - c));
+      made.set(key, pts.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]) - 1);
+    }
+    return made.get(key);
+  };
+  for (let k = 0; k < tris.length; k += 3) {
+    const t = [tris[k], tris[k + 1], tris[k + 2]], s = t.map(side);
+    if (Math.max(...s) < 1 || Math.min(...s) > -1) { out?.push(...t); continue; }
+    if (!out) { out = tris.slice(0, k); made = new Map(); }
+    // Turned so that the first corner is on the line, or alone on its side of it.
+    const on = s.indexOf(0), alone = on >= 0 ? on : s.findIndex((v, i) => v !== s[(i + 1) % 3] && v !== s[(i + 2) % 3]);
+    const [p, q, r] = [t[alone], t[(alone + 1) % 3], t[(alone + 2) % 3]];
+    if (on >= 0) { const m = between(q, r); out.push(p, q, m, p, m, r); } else { const m = between(p, q), n = between(p, r); out.push(p, m, n, m, q, r, m, r, n); }
+  }
+  return out || tris;
 }
 
 // A piece (outer rings anticlockwise, holes clockwise) in triangles, each

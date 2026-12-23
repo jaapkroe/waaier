@@ -170,7 +170,7 @@ function sunMaps(f) {
     if (!k) { f.use(rider); f.cyclists(rider, [c.x, c.y, c.z], true); actors('moving'); return; }
     if (part < 2) {
       f.use(mesh);
-      for (const kind of part ? ['near'] : ['road', 'far', ...(k === 1 ? ['deco'] : [])]) f.meshes(kind);
+      for (const kind of part ? ['near', 'close'] : ['road', 'far', ...(k === 1 ? ['deco'] : [])]) f.meshes(kind);
       return;
     }
     f.use(tree);
@@ -197,14 +197,16 @@ function land(f) {
   for (const [prog, lo, hi] of [[world.mesh[shaded], 0, FAR_AT], [world.far, FAR_AT, Infinity]]) {
     f.use(prog);
     for (const kind of [...KINDS, 'deco']) {
-      const most = Math.min(hi, reachOf(kind, detail));
-      if (most <= lo) continue;
-      // The road lies on the ground: 10 cm over it, and more further off, where the depth buffer is coarser; the
-      // lines over the road; what is small a little in front of what it lies on (windows on their walls).
-      const lift = kind === 'road' ? 1 : kind === 'mark' ? 2 : 0;
+      const [from, to] = reachOf(kind, detail), least = Math.max(lo, from), most = Math.min(hi, to);
+      if (most <= least) continue;
+      // The road over the ground and its lines over the road, the more the further off (liftOf); the lines are paint, that
+      // the road shows through where it is worn; what is small a little in front of what it lies on (windows on their walls).
+      const lift = kind === 'road' || kind === 'plain' ? 1 : kind === 'mark' ? 2 : 0;
       gl.uniform1f(prog.u.uLift, lift ? 0.07 + lift * 0.03 : 0);
-      if (kind === 'deco') f.nearer(1, 3); else f.nearer(lift, 2 * lift);
-      f.meshes(kind, lo, most);
+      if (kind === 'deco') f.nearer(1, 3); else f.nearer(lift && lift + 1, 3 * lift);
+      if (kind === 'mark') f.over(true, false);
+      f.meshes(kind, least, most);
+      if (kind === 'mark') f.over(false);
     }
   }
   f.nearer(0);

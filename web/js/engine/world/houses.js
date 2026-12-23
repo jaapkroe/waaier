@@ -75,7 +75,7 @@ export function planStreets(W) {
 
 // The houses and the parts of buildings, where they stand.
 export function drawHouses(W) {
-  const { world, detail, DET, mine, phase, S, snowAt, near, cls, BUCKET, around, wet, deck, G, penAt, far2, buildings, toStreet, built, ctx } = W;
+  const { world, detail, DET, mine, phase, S, snowAt, near, cls, BUCKET, around, wet, deck, G, penAt, far2, buildings, toStreet, built, offWays, ctx } = W;
   phase('houses');
   // Never on the road: the map's houses and the route's line can lie a few
   // metres apart. How far a footprint stands into the road and pad m beside
@@ -169,14 +169,36 @@ export function drawHouses(W) {
     const dx = px - x, dy = py - y, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
     return Math.hypot(Math.max(0, Math.abs(u) - len / 2), Math.max(0, Math.abs(v) - wid / 2));
   };
+  // Nor on another road near ours, whose width the map does not have: the
+  // side of a rectangle that stands in one is set back to its edge, up to CUT
+  // m and a third of it. Gives [x, y, len, wid]; as it was where that is not enough.
+  const CUT = 2.5, setBack = (x, y, len, wid, ca, sa) => {
+    let [u0, u1, v0, v1] = [-len / 2, len / 2, -wid / 2, wid / 2];
+    const clear = offWays(0.2), row = (a, b, at) => {
+      for (let k = 0, n = Math.max(2, Math.ceil(b - a)); k <= n; k++) if (!at(a + ((b - a) * k) / n)) return false;
+      return true;
+    };
+    const on = (u, v) => clear(x + u * ca - v * sa, y + u * sa + v * ca);
+    for (let turn = 0; turn < 3; turn++) {
+      const sides = [m => row(v0, v1, v => on(u0 + m, v)), m => row(v0, v1, v => on(u1 - m, v)), m => row(u0, u1, u => on(u, v0 + m)), m => row(u0, u1, u => on(u, v1 - m))];
+      if (sides.every(free => free(0))) break;
+      const deep = sides.map((free, i) => { for (let m = 0; m <= Math.min(CUT, (i < 2 ? len : wid) / 3); m += 0.25) if (free(m)) return m; return Infinity; });
+      const best = deep.reduce((a, m, i) => (m > 0 && m < deep[a] ? i : a), deep.findIndex(m => m > 0));
+      if (deep[best] === Infinity) return [x, y, len, wid];
+      if (best === 0) u0 += deep[0]; else if (best === 1) u1 -= deep[1]; else if (best === 2) v0 += deep[2]; else v1 -= deep[3];
+    }
+    const u = (u0 + u1) / 2, v = (v0 + v1) / 2;
+    return [x + u * ca - v * sa, y + u * sa + v * ca, u1 - u0, v1 - v0];
+  };
   const houses = { kept: 0, moved: 0, left: 0 };
   // The houses nearest the route, as many as the detail builds: out to
   // where the last of them stands.
   const houseOffs = (world.houses || []).map(h => (near.inside(h[0], h[1]) ? far2(h[0], h[1]) : 1e9)).sort((a, b) => a - b);
   const housesTo = houseOffs.length > DET.houses ? houseOffs[DET.houses - 1] : Infinity;
-  for (const [hx0, hy0, len, wid, ang, ht, roof, kind, more = {}] of world.houses || []) {
-    if (!near.inside(hx0, hy0) || far2(hx0, hy0) > housesTo) continue;
+  for (const [mx, my, long, across, ang, ht, roof, kind, more = {}] of world.houses || []) {
+    if (!near.inside(mx, my) || far2(mx, my) > housesTo) continue;
     const ca = Math.cos(ang), sa = Math.sin(ang);
+    const [hx0, hy0, len, wid] = far2(mx, my) < 80 ? setBack(mx, my, long, across, ca, sa) : [mx, my, long, across];
     // A church's tower stands out beyond its west end.
     const churchy = kind === 'church' || kind === 'cathedral' || (more.use === 'church' && len * wid > 150);
     const tower = churchy ? 1.6 * Math.max(4.5, Math.min(8, wid * 0.5)) : kind === 'chapel' ? 1 : 0;

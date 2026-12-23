@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as S from '../web/js/engine/scenery.js';
+import { REGIONS } from '../web/js/engine/looks.js';
+
+// The road's cross-section (web/js/engine/world/sides.js) on small worlds
+// made here: a road 600 m north, of the map's class k, over land of class
+// `land` whose height is z(x, y), m east of the road and m along it.
+const M = 111195.08, LAT = 45, LON = 6, KX = M * Math.cos((LAT * Math.PI) / 180), LONG = 600;
+const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
+const nameOf = m => S.MATERIALS[m - 1]?.name || (m >= 32 ? 'front' : 'plain');
+function world({ z, k = 'secondary', land = 2, style = 'alps', country = 'FR', bend = () => 0, ...more }) {
+  const cell = 10, w = 60, h = 100, x0 = -300, y1 = 800, n = LONG / 10 + 1;
+  const g = { x0, y1, cell, w, h }, at = (i, j) => [x0 + (i + 0.5) * cell, y1 - (j + 0.5) * cell];
+  const heights = Float32Array.from({ length: w * h }, (_, i) => z(...at(i % w, Math.floor(i / w))));
+  const c = { x0, y1, cell: 5, w: w * 2, h: h * 2 }, cls = Uint8Array.from({ length: c.w * c.h }, (_, i) => {
+    const x = x0 + ((i % c.w) + 0.5) * 5, y = y1 - (Math.floor(i / c.w) + 0.5) * 5;
+    return typeof land === 'function' ? land(x, y) : land;
+  });
+  const pts = Array.from({ length: n }, (_, i) => [bend(i * 10), i * 10]);
+  const lat = pts.map(([, y]) => LAT + y / M), lon = pts.map(([x]) => LON + x / KX), ele = pts.map(([x, y]) => z(x, y) - (more.under || 0));
+  let total = 0;
+  for (let i = 1; i < n; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const route = { n, step: total / (n - 1), total, loop: false, lat, lon, ele, grade: ele.map(() => 0) };
+  const made = { id: 't', lat0: LAT, lon0: LON, style, land: country, near: new S.Grid(g, heights), cls: new S.Grid(c, cls), far: null, view: null, houses: [], trees: [], roads: [],
+    own: Array(n).fill([k, null]), ...more };
+  return { world: made, route, s: S.build(made, route, { detail: more.detail ?? 1 }) };
+}
+// The triangles over (x, y), topmost first: [its height there, what it is of].
+function over(s, x, y, kinds = ['close', 'road', 'near']) {
+  const out = [];
+  for (const kind of kinds) for (let r = s.runs[kind], i = 0; i < r.length; i += 3) {
+    const b = s.boxes.subarray(r[i] * 6, r[i] * 6 + 6);
+    if (b[0] > x || b[3] < x || b[1] > y || b[4] < y) continue;
+    for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n += 3) {
+      const [A, B, C] = [0, 1, 2].map(q => s.pos.subarray(s.idx[n + q] * 3, s.idx[n + q] * 3 + 3));
+      const d = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]);
+      const u = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / d, v = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / d;
+      if (!(u >= 0 && v >= 0 && u + v <= 1)) continue;
+      const own = s.mat.subarray(s.idx[n] * 4, s.idx[n] * 4 + 4);
+      out.push([u * A[2] + v * B[2] + (1 - u - v) * C[2], own[3] < 3 ? 'between two' : nameOf(own[0])]);
+    }
+  }
+  return out.sort((a, b) => b[0] - a[0]);
+}
+const top = (s, x, y) => over(s, x, y)[0] || [NaN, 'nothing'];
+
+test('a road is round, and leans over to the inside of a bend', () => {
+  const flat = world({ z: () => 100 }), path = { falls: flat.s.falls }, at = (d, off, r = flat) => S.riseAt(r === flat ? path : { falls: r.s.falls }, r.route, d, off);
+  near(at(300, 0), 0, 1e-9);
+  assert.ok(at(300, 3) < -0.04 && at(300, 3) > -0.1 && Math.abs(at(300, 3) - at(300, -3)) < 1e-6, `${at(300, 3)} m`);
+  // So it is drawn, and so the place on it says.
+  const place = S.placer(flat.route, flat.s.lat0, flat.s.lon0);
+  place.rise = (d, off) => at(d, off);
+  for (const off of [-3, -1.5, 0, 1.5, 3]) near(top(flat.s, off, 300)[0], place.on(300, off).z, 0.012, `${off} m right of its middle`);
+  near(place.ride(300, 2).z, place.on(300, 2).z, 1e-9, 'who rides there');
+  // Setts are laid rounder. A bend to the right of some 60 m radius falls to its right side all across.
+  const setts = world({ z: () => 100, own: Array(61).fill(['secondary', 'paving_stones']) });
+  assert.ok(at(300, 2, setts) < 1.5 * at(300, 2), 'setts');
+  const round = world({ z: () => 100, bend: y => 60 - Math.sqrt(Math.max(0, 3600 - Math.min(55, Math.max(0, y - 270)) ** 2)) });
+  const d = round.route.total * (295 / 600);
+  assert.ok(at(d, 2, round) < -0.05 && at(d, -2, round) > 0.03, `${at(d, 2, round)} right, ${at(d, -2, round)} left`);
+});
+
+test('where the land rises beside a hill road there is a face, where it falls a wall; the ground is whole from the one to the other', () => {
+  // A slope of 45 %, up to the left of the road.
+  const { s } = world({ z: (x, y) => 800 - 0.45 * x + y * 0.05 });
+  const z = y => 800 + y * 0.05;
+  for (let y = 100; y <= 500; y += 40) {
+    // The land stands over the shoulder within 3 m of the asphalt, as high as a rider and more.
+    const rise = top(s, -3.2 - 3, y)[0] - z(y), fall = top(s, 3.2 + 5, y)[0] - z(y);
+    assert.ok(rise > 1.2, `${rise.toFixed(1)} m up at ${y} m`);
+    assert.ok(fall < -1, `${fall.toFixed(1)} m down at ${y} m`);
+    for (const x of [-3, 0, 3]) assert.equal(top(s, x, y)[1], 'asphalt', `the road at ${x}, ${y}`);
+    // No hole, and no step but the faces: every half metre something, over what the land is at most the road is moved.
+    for (let x = -28; x <= 28; x += 0.5) {
+      const [h] = top(s, x, y);
+      assert.ok(h > 800 - 0.45 * x + y * 0.05 - 9 && h < 800 - 0.45 * x + y * 0.05 + 9, `${h} at ${x}, ${y}`);
+    }
+  }
+  // The wall beside the drop, its top some 0.7 m over the road, and none on the other side.
+  const walls = e => { let n = 0; for (let i = 0; i < s.pos.length / 3; i++) if (nameOf(s.mat[i * 4]) === 'front' && s.mat[i * 4 + 3] === 3) { const [x, y, h] = s.pos.subarray(i * 3, i * 3 + 3); if (x * e > 3.5 && x * e < 4.3 && h > z(y) + 0.3) n++; } return n; };
+  assert.ok(walls(1) > 400, `${walls(1)} corners of a wall by the drop`);
+  // The country's rail instead of it.
+  const co = world({ z: (x, y) => 800 - 0.45 * x + y * 0.05, country: 'ES' }), high = [];
+  for (let i = 0; i < co.s.pos.length / 3; i++) { const [x, y, h] = co.s.pos.subarray(i * 3, i * 3 + 3); if (x > 3.6 && x < 4 && y > 100 && y < 500 && h > z(y) + 0.2) high.push(h - z(y)); }
+  assert.ok(high.length > 400 && Math.max(...high) < 0.75, `a rail of ${high.length} corners, ${Math.max(...high)} m high`);
+});
+
+test('in a town the road has a kerb and a pavement; land built up with no house on it is no town', () => {
+  const houses = Array.from({ length: 30 }, (_, i) => [i % 2 ? 14 : -14, 20 + i * 20, 9, 8, 0, 6]), town = world({ z: () => 50, land: 7, style: 'nl', country: 'NL', houses, k: 'residential' });
+  let kerbs = 0;
+  for (let y = 60; y < 540; y += 30) for (const e of [-1, 1]) {
+    const edge = 2.5, foot = top(town.s, e * (edge - 0.02), y), [up, of] = top(town.s, e * (edge + 1), y);
+    assert.equal(of, 'slabs', `a pavement at ${y} m`);
+    near(up - foot[0], 0.13, 0.04, `its height at ${y} m`);
+    kerbs++;
+  }
+  assert.ok(kerbs > 20);
+  const empty = world({ z: () => 50, land: 7, style: 'nl', country: 'NL', k: 'residential' });
+  assert.notEqual(top(empty.s, 3.6, 300)[1], 'slabs');
+});
+
+test('another road lies on the land with a thickness, level from side to side, and nothing over it', () => {
+  // A street that leaves ours to the right, on a slope of 12 % down to the north, and a path beside ours.
+  const { s } = world({ z: (x, y) => 200 - 0.12 * y + Math.sin(x / 9) * 0.8, roads: [['residential', null, [[0, 300], [60, 300], [120, 300]]], ['cycleway', null, [[-9, 40], [-9, 560]]]] });
+  for (let x = 6; x <= 100; x += 2) for (const off of [-2, 0, 2]) assert.equal(top(s, x, 300 + off)[1], 'asphalt', `the street at ${x}, ${off}`);
+  for (let y = 60; y <= 540; y += 5) assert.equal(top(s, -9, y)[1], 'asphalt', `the path at ${y}`);
+  for (let x = 14; x <= 18; x += 1) near(top(s, x, 298)[0], top(s, x, 302)[0], 0.12, `level at ${x} m`);
+  // Its mouth: no kerb nor face of ours across it.
+  for (const off of [-1.5, 0, 1.5]) near(top(s, 3.4, 300 + off)[0], top(s, 3, 300 + off)[0], 0.05, 'even from ours to it');
+});
+
+test('along the fields of the low lands there is a ditch here and there, and none in the hills', () => {
+  const deep = s => { let n = 0; for (let y = 20; y < 580; y += 5) for (const e of [-1, 1]) if (Math.min(...[5.5, 6, 6.5, 7].map(x => top(s, e * x, y)[0])) < 10 - 0.4) n++; return n; };
+  assert.ok(REGIONS.nl.ditches > 0);
+  const nl = deep(world({ z: () => 10, land: 1, style: 'nl', country: 'NL' }).s);
+  assert.ok(nl > 10 && nl < 200, `${nl} places by a ditch`);
+  assert.equal(deep(world({ z: () => 10, land: 1 }).s), 0);
+});

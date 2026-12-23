@@ -5,7 +5,7 @@
 // and two numbers of its own (m). docs/world3d.md, "A corner".
 export class Mesh {
   constructor() {
-    this.p = new Float32Array(3 * 1024); this.n = new Int32Array(1024); this.c = new Uint8Array(4 * 1024); this.m = new Uint8Array(4 * 1024);
+    this.p = new Float32Array(3 * 1024); this.n = new Int32Array(1024); this.c = new Uint8ClampedArray(4 * 1024); this.m = new Uint8Array(4 * 1024);
     this.i = new Uint32Array(3 * 1024); this.nv = 0; this.ni = 0;
   }
   #more() {
@@ -18,14 +18,16 @@ export class Mesh {
   // snow, but no light nor rain in it (world3d.js does those). mat: its
   // material: MATERIALS' number + 1, one of FRONTS' `at`, PAINT_MAT,
   // WATER_MAT, or 0. ao: how much of the sky it sees, 0..1. a, b: 0..1, for
-  // what its material makes of them, where all three corners are of one.
-  v(x, y, z, n, c, mat = 0, ao = 1, a = 0, b = 0) {
+  // what its material makes of them, where all three corners are of one (of
+  // paint a: across the line). laid 4: they are its place on our road: a, m
+  // right of its middle, over 16, and half; b, m along it, over LAID (levels.js).
+  v(x, y, z, n, c, mat = 0, ao = 1, a = 0, b = 0, laid = 3) {
     if (this.nv === this.n.length) this.#more();
-    const o = this.nv * 3, q = this.nv * 4, byte = v => Math.max(0, Math.min(255, Math.round(v)));
-    this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z;
+    const o = this.nv * 3, q = this.nv * 4, { p, c: col, m } = this;
+    p[o] = x; p[o + 1] = y; p[o + 2] = z;
     this.n[this.nv] = packed(n);
-    this.c[q] = byte(c[0]); this.c[q + 1] = byte(c[1]); this.c[q + 2] = byte(c[2]); this.c[q + 3] = byte(ao * 255);
-    this.m[q] = mat; this.m[q + 1] = byte(a * 255); this.m[q + 2] = byte(b * 255); this.m[q + 3] = 3;
+    col[q] = c[0]; col[q + 1] = c[1]; col[q + 2] = c[2]; col[q + 3] = ao * 255;
+    m[q] = mat; m[q + 1] = Math.round(a * 255); m[q + 2] = Math.round(b * 255); m[q + 3] = laid;
     return this.nv++;
   }
   // One as corner i, dz m higher.
@@ -37,6 +39,14 @@ export class Mesh {
     for (const k of ['c', 'm']) this[k].copyWithin(this.nv * 4, i * 4, i * 4 + 4);
     return this.nv++;
   }
+  // Corner i of mesh m, here too.
+  copy(m, i) {
+    if (this.nv === this.n.length) this.#more();
+    this.p.set(m.p.subarray(i * 3, i * 3 + 3), this.nv * 3);
+    this.n[this.nv] = m.n[i];
+    for (const k of ['c', 'm']) this[k].set(m[k].subarray(i * 4, i * 4 + 4), this.nv * 4);
+    return this.nv++;
+  }
   tri(a, b, c) {
     if (this.ni + 3 > this.i.length) { const i = new Uint32Array(this.i.length * 2); i.set(this.i); this.i = i; }
     this.i[this.ni++] = a; this.i[this.ni++] = b; this.i[this.ni++] = c;
@@ -45,9 +55,9 @@ export class Mesh {
 }
 
 // A way [x, y, z, both sides] as WebGL's INT_2_10_10_10_REV.
-export const packed = ([x, y, z, both = 0]) => {
-  const l = 511 / (Math.hypot(x, y, z) || 1), bits = v => Math.round(v * l) & 1023;
-  return bits(x) | (bits(y) << 10) | (bits(z) << 20) | (both << 30);
+export const packed = n => {
+  const l = 511 / (Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) || 1);
+  return (Math.round(n[0] * l) & 1023) | ((Math.round(n[1] * l) & 1023) << 10) | ((Math.round(n[2] * l) & 1023) << 20) | ((n[3] || 0) << 30);
 };
 // And back.
 export const unpacked = n => [0, 10, 20].map(k => ((n << (22 - k)) >> 22) / 511);

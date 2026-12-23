@@ -1,7 +1,7 @@
 // The shaders of who lives, stands and drives along the road
 // (view/actors3d.js), each as many times as there are of it, and of the
 // words painted on the road (view/letters3d.js).
-import { EX } from '../../engine/scenery.js';
+import { EX, liftOf } from '../../engine/scenery.js';
 import { ELBOW, FIXED_AT, JOINTS, PAINTS, SHOULDER, fixed } from '../models3d.js';
 import { SUNLIT } from '../shadows.js';
 import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE } from './scene.js';
@@ -43,7 +43,7 @@ float goes(vec4 how, float walks, bool swims, out vec2 along, out float round) {
 }
 vec3 stand(vec4 at, vec2 along, vec4 lean) {
   vec3 b = vec3(at.xy + along - uCam.xy, uBase + (at.z - uBase) * EX - uCam.z + dot(lean.xy, along));
-  b.z += lean.w * 0.1 * (1.0 + length(b) * 0.004);
+  b.z += lean.w * 0.1 * ${liftOf('length(b)')};
   return b;
 }`;
 
@@ -289,7 +289,7 @@ void main() {
   vec3 p = vec3(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${f3(EX)} - uCam.z);
   vFog = haze(p);
   p.z -= fall(p.xy);
-  if (aN.z > 0.5) p.z += 0.13 * (1.0 + length(p) * 0.004); // as the lines on the road
+  if (aN.z > 0.5) p.z += 0.13 * ${liftOf('length(p)')}; // as the lines on the road
   vP = p;
   vN = aN;
   vWord = aWord;

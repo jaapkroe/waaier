@@ -176,7 +176,8 @@ view, all round, and a little lower under the pieces held with it (`build`'s
 `build` in `scenery.js` goes through the stages in turn; each is a function
 in `web/js/engine/world/`, in the file of what it makes: `heights`,
 `blocks`, `ground`, `road`, `bridges`, `ways` (the other roads), `houses`,
-`things`, `rails`, `trees`, `signs`, `life`, `pack`. They share one object,
+`things`, `rails`, `trees`, `signs`, `life`, `pack`; and round our own road
+`sides`, `roadside`, `faces`, `barriers` and `small`. They share one object,
 `W`, the world being made: a stage takes from it, in its first lines, what the
 stages before it left, and leaves on it, in its last, what those after it
 need. What they have in common is there too: the kinds of land, their
@@ -193,11 +194,8 @@ height of the first time, and where the route crosses itself at a junction
 (not a bridge, `CROSS`) the later pass meets the first there (`oneHeight` in
 `route.js`). Along it:
 
-- the asphalt as wide as its kind of road, verges (on a bridge of its
-  deck's concrete), edge lines on the bigger roads, and the line down the
-  middle as the country paints it;
-- in the mountains, where the land falls away beside a road with edge
-  lines, the country's low wall or guard rail;
+- the asphalt as wide as its kind of road, edge lines on the bigger roads
+  (but along a kerb), and the line down the middle as the country paints it;
 - on a bridge (where the road runs high over the land for a while, and over
   water somewhere on the way) a deck with parapets and piers; another road
   of the map on the same bridge on the same deck; over a wide river a steel
@@ -205,14 +203,41 @@ height of the first time, and where the route crosses itself at a junction
   parts of buildings), a suspension bridge: a cable on each side over their
   tops, sagging between them and down to the deck beyond them, with hangers
   to it and no piers under it;
-- a bank under each edge down to the ground, a wall where another leg of
-  the road comes first, also of the same hairpin.
+- elsewhere its own cross-section, to each side.
+
+**The road's cross-section** (`world/sides.js`; `roadside.js` draws it). The
+road is round: it falls to both sides (`camberOf`; setts more than asphalt),
+and in a bend over to the inside (`CANT`). `riseOf` says how high its surface
+lies off its middle; all that is on the road asks that: the build by
+`surface`, the page by `riseAt` (`camera.js`) with the build's `falls`, as
+`place.on(d, off)` and `place.ride(d, off)` do. Beside every sample of the
+road lie, on each side, `COLUMNS` points out to `OUT` m, or to where another
+stretch of our road or water comes sooner. They are what is there: a worn
+lip of asphalt, a shoulder of grit and grass, and the land; in town (where
+houses stand: `settled`) a kerb, a pavement, and behind it the garden or a
+wall; along the fields of the Low Countries here and there a ditch
+(`ditches` in `looks.js`). In a hill land the road was cut into the slope:
+where the land rises beside it there is a face (`world/faces.js`), of rock
+in beds with ledges, a bank of earth, or a wall of stone with its coping, in
+the shares its region has (`cut` in `looks.js`), a stretch at a time; where
+it falls away the same downward, as under the upper leg of a hairpin. A side
+road leaves through an even gap in it.
+
+Where the land falls a few metres (`FALL`) beside a road with edge lines, or
+to the water, the country's guard rail or low wall stands
+(`world/barriers.js`), on posts, its ends let down; `planRails` leaves no
+scraps and closes short gaps. A pavement over a drop has its wall in every country.
 
 **The ground.** The height map and the route's heights differ, so near the
 road the land is moved to the road's height, less and less further off. It
-is cut and filled flat beside the road; between the two legs of a hairpin it
-stays under the lower one, and where it would still stand up through a road
-it goes down to just under it. Water keeps its own height and lies flat. The
+is brought to the road's height beside it, sooner the land's own again in a
+hill land; between the two legs of a hairpin it stays under the lower one.
+Water keeps its own height and lies flat. Near the road (`small` in
+`LEVELS`) its cells are a quarter as wide (`world/small.js`): as uneven as
+their land is, level from side to side under another road, and under all
+that lies on it: the road's sides, which it meets where they end, and the
+other roads. `G.at` gives the ground as it is drawn, with all of that, for
+whatever stands on it. The
 ground is cut into tiles (`TILE`), coarser the further they lie from the
 road (`tileFar`), with a skirt where two sizes meet; the far ground lies
 round it, and round that the far view, of cells twice as big from half way
@@ -284,7 +309,9 @@ have, smaller where it would reach too far out along them (`kerbs`). All of
 it is then one surface in layers: ours on top (drawn on its own), then the
 others by class, of a class those that give way under the others, each less
 what lies above it. It is cut tile by tile into
-the ground's cells, so that it lies on them, and in triangles (`pave`). The
+the ground's cells and along their diagonal, so that it lies flat on them a
+few centimetres thick (`THICK`), and in triangles (`pave`); near ours with a
+hand of grit along its edge (`rim`). The
 shapes are Clipper2's, the triangles earcut's, both in `web/vendor/`, as
 `make vendor` bundles them from npm (with a fix to Clipper2's `rectClip`).
 
@@ -292,7 +319,9 @@ Two arms of a junction are the main road (`mainOf`), its lines on through;
 the others, and their kerbs, end at its edge, in their own colour. The map
 has no right of way: this is the likely one. A road's lines stop where
 another road lies over them. A road on a bridge is its own
-deck, apart from the surface.
+deck, apart from the surface. Where our road comes onto itself, a stretch it
+rode before, that is a junction like any other. A path stops below a cut too
+steep to walk up.
 
 **The route itself** (`web/js/engine/route.js`). A spur, where a route made
 from a map's roads turns into a side street and comes straight back, is
@@ -339,8 +368,8 @@ theirs (`aside`). `near` lists for the sound what is near the road.
 **Materials.** Each corner of the ground and the roads has its material
 beside its colour (`MATERIALS`), for its picture ([below](#materials)): the
 ground's by its kind of land, or rock or snow where they lie; a road's by its
-surface and class, on a bridge too; verges their own, pavements of slabs,
-footpaths and tracks of dirt; a bank its land's, or rock. A house's faces
+surface and class, on a bridge too; the shoulder dirt and verge, pavements of slabs,
+footpaths and tracks of dirt; a face dirt, rock or stone. A house's faces
 have theirs of `FRONTS` ([below](#materials)). Without a picture are the
 lines' paint (`PAINT_MAT`), water (`WATER_MAT`) and 0, but a colour.
 
@@ -352,8 +381,10 @@ up, heights as they are, `EX` in the shader), the way it faces as drawn
 from both sides), its colour and in its alpha how open it lies (`col`), and
 its material (`mat`). A pixel between corners of different materials shows a
 part of each, so each corner of such a triangle knows all three and which is
-its own (`Packed`); else it has its own, its two numbers, and 3. MESH_VS in
-`view/shaders/ground.js` reads it.
+its own (`Packed`); else it has its own, its two numbers, and 3, or 4: then
+the two are its place on our road, across it and along it, by which what is
+laid in rows lies across the road (`ROWS` in `view/shaders/ground.js`), and
+wheels have worn it. MESH_VS there reads it.
 
 **Blocks.** All of it is gathered by blocks (`BLOCK` tiles a side), each in
 four meshes: the road, paths and walls; the lines; the near ground and
@@ -609,7 +640,10 @@ of their colour that leaves added, as much as a spot is light. So a picture show
 summer, also where it borders another land, and the season and the region
 change it as they change the world's colour, its details as they are. Where two
 meet, the higher spots of each stand over the lower of the other: grass over
-gravel, not a blur of both. A wood's floor and a vineyard's soil (`under`) take
+gravel, not a blur of both. Water ends at a shore, drawn where it is half of
+what lies there, with the land dark beside it. On a steep face a picture is
+seen from the face's front, not from above. The lines' paint wears off at its
+edges, and the road shows through (`paint`). A wood's floor and a vineyard's soil (`under`) take
 only how light it is: their land's colour is that of the crowns and the vines
 over them, which turn in autumn while what lies under them does not. Some
 hundred metres off, where one sees those and not the floor, it has their colour.

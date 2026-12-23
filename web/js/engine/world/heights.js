@@ -1,7 +1,7 @@
 // How high the ground of the 3D world lies (scenery.js): the water flat, the
 // land brought to our road.
 import { Grid, Ground } from './grids.js';
-import { SEA, WATER } from './land.js';
+import { GRASS, PAVED, ROCK, SEA, TOWN, WATER } from './land.js';
 import { EX } from './levels.js';
 import { smooth } from './maths.js';
 
@@ -39,12 +39,14 @@ export function layWater(W) {
 
 // How high the ground is drawn: the map's, brought to our road's.
 export function shapeLand(W) {
-  const { phase, near, road, N, flat, isWet, deck } = W;
+  const { phase, near, cls, hill, wet, road, N, flat, isWet, deck } = W;
   phase('land');
   // The ground under and beside the road follows the road's height (cut and
-  // fill): flat to 8 m, the land itself from 40 m. Water keeps its own level
-  // (moved as the land round it is), and the land under a bridge.
-  const R = 45;
+  // fill): flat to 8 m, the land itself from 40 m; from 5 m to 15 m in a hill
+  // land, whose roads are cut into the slope, with a face beside them
+  // (sides.js). Water keeps its own level (moved as the land round it is),
+  // and the land under a bridge.
+  const R = 45, blendTo = d => smooth(hill ? 5 : 8, hill ? 15 : 40, d);
   const dist = new Float32Array(N).fill(1e9), top = new Float32Array(N), from = new Float32Array(N);
   const zn = new Float32Array(N), bridged = new Uint8Array(N);
   for (const [n, p] of road.entries()) {
@@ -108,7 +110,7 @@ export function shapeLand(W) {
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
     const k = j * near.w + i, water = isWet[k];
     const dem = (land[k] = (water ? flat[k] : near.data[k]) + shift.at(near.x(i), near.y(j)));
-    ground[k] = Math.min(cap[k], dist[k] > 1e8 || water || bridged[k] ? dem : top[k] + (dem - top[k]) * smooth(8, 40, dist[k]));
+    ground[k] = Math.min(cap[k], dist[k] > 1e8 || water || bridged[k] ? dem : top[k] + (dem - top[k]) * blendTo(dist[k]));
   }
   // It never comes up through the road: one sample up the bank of a cutting,
   // or by the higher leg of a hairpin, lifts the grass through the road's
@@ -128,5 +130,45 @@ export function shapeLand(W) {
       ground[a] -= by * u; ground[b] -= by * v; ground[c] -= by * w;
     }
   }
-  Object.assign(W, { dist, from, zn, ground, G, L, upAt });
+  // The land itself, flat between its samples as the ground is drawn; and how high the water lies at (x, y), null where there is none.
+  const own = new Ground(near, land);
+  const waterAt = (x, y) => {
+    if (!wet(cls.nearest(x, y)) || !near.inside(x, y)) return null;
+    const [a, , b, , c] = own.round(x, y), at = [a, b, c].filter(k => isWet[k]);
+    return Math.min(...(at.length ? at.map(k => land[k]) : [own.at(x, y) - 0.4]));
+  };
+  Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, blendTo, upAt });
+}
+
+// The map has land built up along a cliff road for a wall or a lay-by, with no
+// house near: town only where two houses or more stand within 80 m, else
+// rock where it is steep and the land round it where it is not. settled(x, y):
+// whether our road runs through a town there: town or paved land round it.
+export function settleTowns(W) {
+  const { world, near, cls, dist, land } = W, B = 40, houses = new Map(), key = (x, y) => Math.floor(x / B) * 65536 + Math.floor(y / B);
+  for (const [x, y] of world.houses || []) { const k = key(x, y); (houses.get(k) || houses.set(k, []).get(k)).push([x, y]); }
+  const lived = (x, y) => {
+    let n = 0;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      for (const h of houses.get(key(x + i * B, y + j * B)) || []) if (Math.hypot(h[0] - x, h[1] - y) < 80 && ++n > 1) return true;
+    }
+    return false;
+  };
+  const data = cls.data.slice(), built = k => k === TOWN || k === PAVED;
+  for (let j = 0; j < cls.h; j++) for (let i = 0; i < cls.w; i++) {
+    const k = j * cls.w + i;
+    if (cls.data[k] !== TOWN) continue;
+    const x = cls.x(i), y = cls.y(j), gi = Math.floor((x - near.x0) / near.cell), gj = Math.floor((near.y1 - y) / near.cell);
+    if (gi < 0 || gj < 0 || gi >= near.w || gj >= near.h || dist[gj * near.w + gi] > 1e8 || lived(x, y)) continue;
+    if (Math.abs(land.at(x + 6, y) - land.at(x - 6, y)) + Math.abs(land.at(x, y + 6) - land.at(x, y - 6)) > 9) { data[k] = ROCK; continue; }
+    let own = GRASS;
+    look: for (let r = 2; r < 24; r += 2) for (let a = 0; a < 8; a++) {
+      const o = cls.nearest(x + Math.cos(a * 0.785) * r * cls.cell, y + Math.sin(a * 0.785) * r * cls.cell);
+      if (o >= 0 && !built(o) && o !== WATER && o !== SEA) { own = o; break look; }
+    }
+    data[k] = own;
+  }
+  const grid = new Grid(cls, data);
+  const settled = (x, y) => [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]].filter(([a, b]) => built(grid.nearest(x + a, y + b))).length >= 3;
+  Object.assign(W, { cls: grid, settled });
 }

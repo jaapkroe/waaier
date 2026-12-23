@@ -1,0 +1,71 @@
+// What holds the land beside our road in the 3D world (scenery.js), where it
+// was cut into a slope or stands over one (sides.js's h and of): faces of
+// rock, in beds with ledges; banks of earth with grass over their tops; and
+// walls of stone with a coping.
+import { FRONTS } from '../things.js';
+import { FOREST, MAT, ROCK } from './land.js';
+import { EX } from './levels.js';
+import { blend, hex, noise, smooth, wrap } from './maths.js';
+import { LEVEL } from './mesh.js';
+
+// Of each detail: how many rows a face has, and how long its pieces are along the road, m.
+const ROWS = [3, 5, 6], LONG = [2.5, 1.25, 0.9];
+// The coping of a wall, seen along it: [m to the road, m over the wall].
+const COPING = [[0.07, 0], [0.07, 0.11], [0.04, 0.14], [-0.34, 0.14], [-0.36, -0.1]];
+
+// face(A, B, e): the face from stop A to stop B (road.js's cutRoad) on side e;
+// snowed: a colour with the snow that lies on it.
+export function faces(W, snowed) {
+  const { detail, S, now, own, verge, blockAt, meshOf, grow } = W;
+  const rows = ROWS[detail], long = LONG[detail], wallMat = FRONTS.find(f => f.name === 'stone').at;
+  const [rockA, rockB] = own[ROCK], STONE = hex(S.stone), EARTH = blend(hex(S.soil), now.ground[FOREST][0], 0.25);
+  // How far a face stands out from its plane, m, at d along the road and y up its h m.
+  const swell = (of, d, s, y, h) => {
+    if (of === 'wall') return 0;
+    const big = noise(d + s * 31, y * 1.3, 3.4) - 0.5, small = noise(d - s * 31, y * 1.6 + 9, 1.25) - 0.5;
+    const on = Math.min(1, (6 * y) / h, 5 * (1 - y / h)) * Math.min(1, h / 1.6);
+    if (of === 'earth') return on * (0.5 * big + 0.24 * small);
+    // Rock lies in beds: each stands out over the one above it.
+    const bed = y / 1.25 + 1.3 * noise(d, s * 31, 8);
+    return on * (0.75 * big + 0.42 * small + 0.34 * (0.5 - smooth(0.55, 1, bed - Math.floor(bed))));
+  };
+  return (from, to, e) => {
+    const A = from.o[e], B = to.o[e], of = Math.abs(A.h) >= Math.abs(B.h) ? A.of : B.of, up = A.h + B.h > 0, s = A.s;
+    const PA = from.p, PB = to.p, len = PB.d - PA.d, wall = of === 'wall', high = Math.max(Math.abs(A.h), Math.abs(B.h));
+    const R = wall ? 1 : rows, C = Math.max(1, Math.round(len / (wall ? 5 : long))), point = (o, j) => [o.X[j], o.Y[j], o.Z[j]];
+    const foot = [A, B].map(o => point(o, A.face)), top = [A, B].map(o => point(o, A.face + 1));
+    const mix = ([p, q], t) => p.map((v, i) => v + (q[i] - v) * t);
+    // The way out from the road, t of the way along; and the point v of the way up.
+    const out = t => { const d = PA.dir + wrap(PB.dir - PA.dir) * t; return [Math.cos(d) * s, -Math.sin(d) * s]; };
+    const at = (t, v) => {
+      const f = mix(foot, t), g = mix(top, t), h = Math.abs(A.h + (B.h - A.h) * t), k = A.own + (B.own - A.own) * t, u = out(t);
+      const w = k && h > 0.1 ? k * swell(of, PA.d + len * t, s, v * h, h) : 0;
+      return [f[0] + (g[0] - f[0]) * v - u[0] * w, f[1] + (g[1] - f[1]) * v - u[1] * w, f[2] + (g[2] - f[2]) * v];
+    };
+    const b = blockAt((foot[0][0] + foot[1][0]) / 2, (foot[0][1] + foot[1][1]) / 2), m = meshOf(b, 'close'), ids = [];
+    const span = (p, q) => [q[0] - p[0], q[1] - p[1], (q[2] - p[2]) * EX];
+    for (let r = 0; r <= R; r++) for (let q = 0; q <= C; q++) {
+      const t = q / C, v = r / R, P = at(t, v), dt = 0.35 / Math.max(0.35, len), dv = 0.5 / R, u = out(t);
+      // The way it faces: across the ways along it and up it, to the road where the land rises, from it where it falls.
+      const l = span(at(t - dt, v), at(t + dt, v)), w = span(at(t, Math.max(0, v - dv)), at(t, Math.min(1, v + dv)));
+      let n = [l[1] * w[2] - l[2] * w[1], l[2] * w[0] - l[0] * w[2], l[0] * w[1] - l[1] * w[0]];
+      if ((n[0] * u[0] + n[1] * u[1] > 0) === up) n = n.map(k => -k);
+      const d = PA.d + len * t, n1 = noise(d + s * 9, P[2] * 1.4, 3), n2 = noise(d * 1.3, P[2] * 2.2, 1.1), grass = smooth(0.5, 1, v + 0.5 * (n1 - 0.5));
+      const [col, mat] = wall ? [STONE.map(k => k * (0.88 + 0.2 * noise(d, s * 5, 5))), wallMat]
+        : of === 'rock' ? [blend(rockA, rockB, n1).map(k => k * (0.86 + 0.24 * n2)), MAT.rock]
+          : [blend(EARTH, verge, grass).map(k => k * (0.88 + 0.2 * n2)), v > 0.75 ? MAT.verge : MAT.dirt];
+      grow(b, ...P);
+      // Hardly any snow holds on a face: as much as lies 150 m lower, but on its top.
+      ids.push(m.v(...P, n, snowed(col, P[2] - 150 * (1 - v)), mat, up ? 0.66 + 0.34 * smooth(0, 0.35, v) : 0.9));
+    }
+    for (let r = 0; r < R; r++) for (let q = 0; q < C; q++) { const i = r * (C + 1) + q; m.quad(ids[i], ids[i + 1], ids[i + C + 2], ids[i + C + 1]); }
+    if (!wall || !detail || high < 0.8) return;
+    // Its coping stands out a little on the side it faces.
+    const line = up ? top : foot, k = up ? 1 : -1, u = out(0.5).map(v => v * k), ways = [[-u[0], -u[1], 0], [-u[0], -u[1], 1], LEVEL, [...u, 0]];
+    const edge = (t, [o, z]) => { const P = mix(line, t), w = out(t); return [P[0] - w[0] * o * k, P[1] - w[1] * o * k, P[2] + z]; };
+    const pale = STONE.map(v => v * 1.08);
+    for (let i = 0; i + 1 < COPING.length; i++) {
+      m.quad(...[[0, i], [0, i + 1], [1, i + 1], [1, i]].map(([t, j]) => { const P = edge(t, COPING[j]); grow(b, ...P); return m.v(...P, ways[i], pale, wallMat, i ? 1 : 0.85); }));
+    }
+  };
+}

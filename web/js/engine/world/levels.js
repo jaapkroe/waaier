@@ -10,6 +10,8 @@ export const FAR_AT = 900;   // m: blocks further off are drawn without pictures
 export const FAR_BLOCK = 6400; // m: the far ground's blocks
 export const VIEW_BLOCK = 25600; // m: the far view's
 export const ROAD_STEP = 2.5;  // m between the road's cross-sections
+export const STREAMS = { stream: 2.2, ditch: 1.6, drain: 1.3, canal: 5 }, BED = 0.7; // m wide, as the map has them, and how deep their beds lie near our road
+export const LAID = 10;        // m along our road after which what it is laid of begins anew (Mesh.v's b)
 export const MIN_PIECE = 20;  // m: a scrap of a side road left between cuts is not drawn
 export const LINES = 150;     // m from ours: further, another road's lines and a railway's rails are thinner than a pixel, and not drawn
 export const RAIL_CLEAR = 4;  // m a railway's bridge over our road stands clear of it
@@ -27,20 +29,21 @@ export const REACH = { aerialway_station: 7.5, water_tower: 5, wind_turbine: 3, 
 // the route, in m, the map's other roads and its streams (roads), windows and
 // doors (glass), chimneys and dormers (fine), street furniture, hedges and
 // walls (lines), bushes, rows of vines, and what grows on the land (woods);
-// life: how much of who is along the road; cells: up to how far from the
-// route the near ground has cells of 10, 20 and 40 m, and 80 beyond; rough: the far
-// ground in cells twice as big, but by its edge.
+// life: how much of who is along the road; small, cells: up to how far from the
+// route the near ground has cells of 2.5 m, and of 10, 20 and 40 m, and 80
+// beyond; rough: no small cells, and the far ground in cells twice as big, but by its edge.
 //
 // Drawn, m from the camera: what is small (deco), the lines on the roads
 // (marks), the trees in full (full), and all of them (trees); a tree's leaves
-// come out within `leaves`, plants within `plants` (view/trees3d.js).
+// come out within `leaves`, plants within `plants` (view/trees3d.js); from
+// `plain` on our road and what lies beside it is plain (KINDS).
 export const LEVELS = [
   { tris: 300e3, houses: 2000, roads: 300, glass: 0, fine: 0, furniture: 0, lines: 0, bushes: 0, vines: 0, woods: 550, life: 0.35,
-    cells: [80, 250, 800], rough: true, deco: 0, marks: 400, full: 60, trees: 550, leaves: 0, plants: 0 },
+    small: 18, cells: [80, 220, 700], rough: true, deco: 0, plain: 30, marks: 320, full: 60, trees: 550, leaves: 0, plants: 0 },
   { tris: 1e6, houses: 6000, roads: 600, glass: 220, fine: 120, furniture: 150, lines: 320, bushes: 120, vines: 80, woods: 900, life: 0.8,
-    cells: [200, 700, 1800], deco: 450, marks: 700, full: 200, trees: 1000, leaves: 140, plants: 60 },
+    small: 26, cells: [150, 520, 1500], deco: 450, plain: 90, marks: 600, full: 200, trees: 1000, leaves: 140, plants: 60 },
   { tris: 2e6, houses: 12000, roads: 1200, glass: 450, fine: 300, furniture: 280, lines: 600, bushes: 220, vines: 150, woods: 1300, life: 1,
-    cells: [200, 700, 1800], deco: 800, marks: 1000, full: 330, trees: 1300, leaves: 200, plants: 80 },
+    small: 40, cells: [200, 700, 1800], deco: 800, plain: 360, marks: 1000, full: 330, trees: 1300, leaves: 200, plants: 80 },
 ];
 // The level a device starts at, until the rider chooses: low on a phone or
 // tablet with little memory or few cores, high where a graphics card of its
@@ -50,12 +53,15 @@ export function startLevel({ touch = false, cores = 8, memory = 8, gpu = '' } = 
   if (touch) return cores < 4 || memory < 4 ? 0 : 1;
   return /nvidia|geforce|quadro|rtx|radeon (rx|pro)|arc\W+(tm\W+)?[ab]\d|apple m\d+ (pro|max|ultra)/i.test(gpu) ? 2 : 1;
 }
-export const KINDS = ['road', 'mark', 'near', 'far']; // the meshes of a block, in the order drawn
+// The meshes of a block, in the order drawn. Our road, its sides and the
+// ground and the roads beside them are there twice: close by in all their
+// shape (close), and plain, as LEVELS' plain has it from how far.
+export const KINDS = ['close', 'plain', 'road', 'mark', 'near', 'far'];
 export const GROVE = 400;
 
 // The stages of build, in order, each with its share of the time it takes
 // (about: a world of water takes longer over it, one of houses over those).
 // build calls its step(stage) as each begins; a bar of how far it is goes by
 // the shares.
-export const STAGES = [['water', 0.28], ['land', 0.25], ['ground', 0.08], ['road', 0.03], ['roads', 0.09], ['houses', 0.14], ['things', 0.03],
-  ['trees', 0.06], ['signs', 0.01], ['pack', 0.03]];
+export const STAGES = [['water', 0.2], ['land', 0.27], ['ground', 0.12], ['road', 0.1], ['roads', 0.12], ['houses', 0.08], ['things', 0.02],
+  ['trees', 0.04], ['signs', 0.01], ['pack', 0.04]];

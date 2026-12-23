@@ -1,0 +1,312 @@
+// What lies beside our road in the 3D world (scenery.js): its cross-section,
+// from the crown of the road over its edge out to where the land goes on
+// (docs/world3d.md, "The road's cross-section"). Of each sample of the road,
+// each side, a row of COLUMNS points; road.js draws the rows as one ground
+// along the road, and the ground round it (ground.js) stays under that.
+import { FARM, FOREST, GRASS, HEATH, MEADOW, PAVED, TOWN } from './land.js';
+import { ROAD_STEP } from './levels.js';
+import { noise, smooth, wrap } from './maths.js';
+import { APART } from './small.js';
+
+// m from the asphalt's edge to where the road's own ground ends, at most.
+export const OUT = 9;
+// The points of a side, from the asphalt's edge out: the edge itself, the foot of its lip, the shoulder, the foot of a face
+// or a bank and its top, four over the land, and one under it, so that no slit shows.
+export const COLUMNS = 10;
+export const [EDGE, LIP, SHOULDER, FOOT, TOP] = [0, 1, 2, 3, 4], LAST = COLUMNS - 1;
+// How far the road falls to its sides, m a m: of asphalt, of loose stuff, and of setts, which are laid round.
+const camberOf = q => (q.mat === 'setts' || q.mat === 'clinkers' ? 0.04 : /gravel|dirt/.test(q.mat) ? 0.03 : 0.02);
+const CANT = 0.055; // and at most to the inside of a bend
+export const KERB = 0.12, PAVEMENT = 1.6; // m high, and wide with its kerb
+const CLOSE = 5;   // m between two legs of a hairpin: no further apart one stands over the other on a wall or a bank of its own
+const FALL = 3;    // m the land falls beside a road before it has a rail or a wall
+const WALL_LEAST = 20; // m
+const RAIL_LEAST = 20, RAIL_GAP = 25; // m: no shorter piece of one, no shorter gap in one
+
+// How high the road's surface lies off m right of its middle, over its middle: fall, [left, right], m a m down from its crown,
+// which is round.
+export const riseOf = (fall, off) => -fall[off > 0 ? 1 : 0] * (Math.hypot(off, 0.3) - 0.3);
+
+// How the road lies: round, and over to the inside of its bends.
+export function tiltRoad(W) {
+  const { road, deck, route } = W, N = road.length;
+  const on = n => (route.loop ? (n + N) % N : Math.min(N - 1, Math.max(0, n)));
+  // How sharply it turns, 1 / m, + to the right.
+  const bend = Float32Array.from(road, (_, n) => {
+    const a = road[on(n - 3)], b = road[on(n + 3)];
+    return wrap(b.dir - a.dir) / (6 * ROAD_STEP);
+  });
+  const raw = road.map((p, n) => {
+    const c = deck[n] ? 0 : camberOf(p.q), s = deck[n] ? 0 : Math.max(-CANT, Math.min(CANT, bend[n] * 2.4)), k = smooth(0, 0.03, Math.abs(s));
+    const inner = Math.max(c, Math.abs(s)), outer = c + (-Math.abs(s) - c) * k;
+    return s >= 0 ? [outer, inner] : [inner, outer];
+  });
+  road.forEach((p, n) => {
+    p.fall = [0, 1].map(e => { let t = 0; for (let k = -4; k <= 4; k++) t += raw[on(n + k)][e]; return t / 9; });
+    p.bend = bend[n];
+  });
+  // The surface at sample p, off m right of its middle.
+  const surface = (p, off) => p.z + riseOf(p.fall, off);
+  Object.assign(W, { surface });
+}
+
+// The rows of points beside the road, and from them how high the ground lies there.
+export function shapeSides(W) {
+  const {
+    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, wet, waterAt, bedAt, small, settled, blendTo, surface, detail,
+  } = W;
+  const N = road.length, inTown = Uint8Array.from(road, p => settled(p.x, p.y));
+  const apart = (a, b) => { const d = Math.abs(a - b); return route.loop ? Math.min(d, route.total - d) : d; };
+  const across = (p, off) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off];
+  // The land itself, brought to the road's height, d m from the middle of it
+  // at sample n; between two stretches of it to both, each the more the nearer it is.
+  const base = (x, y, d, n) => {
+    const w = waterAt(x, y);
+    if (w !== null) return w;
+    const q = small.other(x, y, n), own = 1 - blendTo(d), its = q ? 1 - blendTo(Math.hypot(q.x - x, q.y - y)) : 0, z = road[n].z, l = land.at(x, y);
+    const to = its > 0 && own + its > 0 ? (own * own * z + its * its * q.z) / (own * own + its * its) : z;
+    return l + (to - l) * Math.max(own, its);
+  };
+  const beside = Array.from({ length: N }, () => [null, null]);
+  // What a side is like, before its points: how far it goes (to), what lies there (leg: another stretch of our road; water),
+  // how high the land rises or falls (up), and whether another road runs along in it (way: from, to).
+  for (let n = 0; n < N; n++) {
+    const p = road[n];
+    if (onRoad[n]) continue;
+    const hw = p.q.w / 2, ca = Math.cos(p.dir), sa = Math.sin(p.dir);
+    for (const e of [0, 1]) {
+      const s = e ? 1 : -1, o = { n, s, to: OUT, leg: null, water: false, way: null, face: FOOT, open: !!mouth[e][n], town: !!inTown[n] && p.q.w > 4.4, h: 0, ditch: 0 };
+      beside[n][e] = o;
+      o.open ||= !deck[n] && !small.offWay(...across(p, s * (hw + 0.2)), 0.05);
+      o.hard = o.town || o.open || !!deck[n];
+      const turn = p.bend * s;
+      if (turn > 0.02) o.to = Math.min(o.to, Math.max(0.5, 1 / turn - hw - 0.4));
+      // Where the road is a bridge, or a quay, its deck ends there (road.js).
+      o.deck = !!deck[n] || wet(cls.nearest(...across(p, s * (hw + 1.45))));
+      let best = Infinity;
+      around(p.x, p.y, hw + CLOSE + 6, (q, k) => {
+        if (onRoad[k] || apart(q.d, p.d) <= 8) return;
+        const dx = q.x - p.x, dy = q.y - p.y, off = (dx * ca - dy * sa) * s;
+        if (off <= 0 || Math.abs(dx * sa + dy * ca) > 1.8) return;
+        const far = off - hw - q.q.w / 2;
+        if (far < best) { best = far; o.leg = { far: Math.max(0.05, far), up: q.z - p.z }; }
+      });
+      if (o.leg && o.leg.far > CLOSE) o.leg = null;
+      // Where another stretch comes nearer (the other leg of a hairpin, a junction of ours with ours), the ground is that one's.
+      if (!o.leg) for (let m = 0.5; m <= o.to; m += 0.5) {
+        const k = small.sample(...across(p, s * (hw + m)));
+        if (k >= 0 && apart(road[k].d, p.d) > APART) { o.to = Math.max(0.3, m - 0.4); o.met = true; break; }
+      }
+      const z = (o.z = surface(p, s * hw));
+      const at = m => { const [x, y] = across(p, s * (hw + m)); return base(x, y, hw + m, n) - z; };
+      if (!o.deck) for (let m = 1; m <= o.to; m += 1) {
+        const [x, y] = across(p, s * (hw + m));
+        if (waterAt(x, y) !== null) { o.water = true; o.to = Math.max(1.6, m); break; }
+      }
+      for (let m = 0.4; m <= Math.min(7.5, o.to); m += 0.5) {
+        if (small.offWay(...across(p, s * (hw + m)), 0.25)) continue;
+        if (!o.way) o.way = [m, m]; else o.way[1] = m;
+      }
+      if (o.leg) {
+        if (o.leg.up > 1) o.to = Math.min(o.to, 0.9);
+        else if (o.leg.up < -1) o.to = Math.min(o.to, Math.max(0.9, o.leg.far - 0.6));
+        else o.to = Math.min(o.to, o.leg.far / 2);
+      }
+      o.up = o.leg ? (o.leg.up > 1 ? -0.1 : o.leg.up < -1 ? o.leg.up - 0.05 : o.leg.up / 2) : at(o.to);
+      o.mid = o.leg ? o.up / 2 : at(o.to * 0.55);
+      o.at = at;
+    }
+  }
+  // Where a house stands by the road, its door at the street: no wall before it.
+  const fronts = [new Uint8Array(N), new Uint8Array(N)];
+  for (const [x, y, len, wid] of world.houses || []) {
+    const n = small.sample(x, y);
+    if (n < 0) continue;
+    const p = road[n], off = (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir), r = Math.max(len, wid) / 2;
+    const wide = Math.ceil(r / ROAD_STEP) + 1, by = Math.abs(off) - Math.min(len, wid) / 2 < p.q.w / 2 + 6;
+    if (by) fronts[off > 0 ? 1 : 0].fill(1, Math.max(0, n - wide), n + wide + 1);
+  }
+  // Runs along the road: fn(list of a side's) for each side.
+  const along = fn => { for (const e of [0, 1]) fn(beside.map(r => r[e])); };
+  // How high the face or the bank beside it is: where a hill road was cut into the slope, a face that takes most of the
+  // rise (up); where it falls away, a wall or a bank down. Even along the road, so it comes and goes slowly.
+  along(list => {
+    const raw = list.map((o, n) => {
+      if (!o || o.deck || o.open || (o.to < 3.2 && !(o.leg?.up < -1)) || (o.town && fronts[o.s > 0 ? 1 : 0][n])) return 0;
+      if (o.leg) return o.leg.up < -1 ? o.up : 0;
+      // Not on the inside of a hairpin; nor where another road goes up through it, only beyond one that runs along with ours.
+      const beside2 = o.way && o.way[1] <= 4.5 && [-6, 6].every(k => Math.abs((list[n + k]?.way?.[1] ?? 99) - o.way[1]) < 0.8);
+      if (road[n].bend * o.s > 0.045 || (o.way && !beside2)) return 0;
+      if (o.up > 1.1 && hill) return Math.min(o.town ? 2.2 : 5.2, o.up * 0.72);
+      if (o.up < -1 && !o.water) return Math.max(o.town ? -2.2 : -7, o.up * 0.9);
+      return 0;
+    });
+    list.forEach((o, n) => {
+      if (!o || o.deck || o.open) return;
+      let t = 0, w = 0;
+      for (let k = -4; k <= 4; k++) if (list[n + k]) { const q = 5 - Math.abs(k); t += raw[n + k] * q; w += q; }
+      let h = o.leg?.up < -1 ? raw[n] : t / w;
+      if (h > 0) h *= 0.85 + 0.4 * noise(road[n].d, o.s * 40, 14);
+      if (o.to < 3.2 && h > 0) h = 0;
+      o.h = Math.abs(h) < 0.35 ? 0 : h;
+    });
+  });
+  // Of what a face is: a wall of stone, rock, or earth (looks.js's cut), a stretch at a time.
+  along(list => list.forEach((o, n) => {
+    if (!o || !o.h) return;
+    const cut = S.cut, r = (noise(road[n].d, o.s * 77 + 13, 90) - 0.5) * 1.5 + 0.5, high = Math.abs(o.h);
+    const wall = o.h < 0 ? (C.rail === 'wall' ? 0.6 : 0.25) : cut.wall;
+    o.of = o.town ? 'wall' : high < 1 ? 'earth' : o.h < 0 && o.leg && (o.to - 0.9) / high < 0.7 ? 'wall' : r < wall ? 'wall' : r < wall + cut.rock ? 'rock' : 'earth';
+  }));
+  // No scrap of a wall: under WALL_LEAST m it is a bank as those round it.
+  along(list => {
+    for (let a = 0; a < N;) {
+      let b = a;
+      while (b + 1 < N && list[b + 1]?.of === list[a]?.of) b++;
+      if (list[a]?.of === 'wall' && !list[a].town && (b - a) * ROAD_STEP < WALL_LEAST) for (let n = a; n <= b; n++) list[n].of = 'earth';
+      a = b + 1;
+    }
+  });
+  // A ditch along the fields of the low lands: on runs of 40 m or more where nothing else is.
+  if (S.ditches && detail > 0) along(list => {
+    const ok = list.map((o, n) => {
+      if (!o || o.deck || o.open || o.town || o.leg || o.water || o.way || o.to < 7 || Math.abs(o.up) > 1.2) return false;
+      const k = cls.nearest(...across(road[n], o.s * (road[n].q.w / 2 + 6))), j = cls.nearest(...across(road[n], o.s * (road[n].q.w / 2 + 3)));
+      return [FARM, MEADOW, GRASS].includes(k) && ![FOREST, TOWN, PAVED, HEATH].includes(j) && noise(road[n].d, o.s * 31 + 5, 260) < S.ditches;
+    });
+    for (let a = 0; a < N;) {
+      if (!ok[a]) { a++; continue; }
+      let b = a;
+      while (b + 1 < N && ok[b + 1]) b++;
+      if ((b - a) * ROAD_STEP >= 40) for (let n = a; n <= b; n++) list[n].ditch = smooth(0, 5, Math.min(n - a, b - n)) * (0.6 + 0.35 * noise(road[n].d, list[n].s * 9, 40));
+      a = b + 1;
+    }
+  });
+
+  // The points of a side: E m out from the asphalt's edge, Z their height.
+  const zero = () => ({ E: new Float32Array(COLUMNS), Z: new Float32Array(COLUMNS) });
+  for (let n = 0; n < N; n++) for (const e of [0, 1]) {
+    const o = beside[n][e];
+    if (!o) continue;
+    const p = road[n], hw = p.q.w / 2, { E, Z } = zero(), z = o.z, to = o.to;
+    // An old edge wanders: broken off here, a hand of tar further out there.
+    o.out = o.hard || o.deck || o.leg ? 0 : (noise(p.d, o.s * 50 + 3, 5) - 0.5) * 0.24;
+    o.E = E; o.Z = Z;
+    const set = (j, m, up) => { E[j] = m; Z[j] = z + up; };
+    set(EDGE, 0, 0);
+    if (o.deck) { for (let j = 1; j < COLUMNS; j++) set(j, 0.05, 0); continue; }
+    // Its last point, well under the ground beyond its end.
+    const dive = () => set(LAST, to + 0.4, (o.leg ? o.up : Math.min(o.at(to), o.at(to + 0.4))) - 1);
+    // From point j on over the land, from u above the edge there: what j is off the land it loses on the way to its end.
+    const landOn = (j0, u) => {
+      const m0 = E[j0], off = u - (o.leg ? u : o.at(m0));
+      for (let j = j0 + 1; j < LAST; j++) {
+        const t = (j - j0) / (LAST - 1 - j0), m = m0 + (to - m0) * t ** 1.35;
+        set(j, m, o.leg ? u + (o.up - u) * t : o.at(m) + off * (1 - smooth(m0, to, m)));
+      }
+      dive();
+    };
+    if (o.town && !o.open) {
+      const wide = Math.min(PAVEMENT, Math.max(0.3, to - 0.5));
+      set(LIP, 0.012, KERB - 0.025); set(SHOULDER, 0.04, KERB); set(FOOT, 0.16, KERB + 0.004); set(TOP, wide, KERB + 0.025);
+      // Behind the pavement the garden, or a wall where the land rises or falls.
+      o.face = TOP + 1;
+      set(TOP + 1, wide + 0.06, KERB + 0.01);
+      set(TOP + 2, wide + 0.1 + 0.1 * Math.abs(o.h), KERB + 0.01 + o.h);
+      landOn(TOP + 2, KERB + 0.01 + o.h);
+      continue;
+    }
+    // In a junction's mouth the other road's edge lies on ours: no lip.
+    const lip = o.open ? 0.01 : 0.035, sh = Math.min(0.42 + 0.2 * noise(p.d, o.s * 20, 9), to * 0.5);
+    set(LIP, Math.min(0.05, to * 0.3), -lip);
+    set(SHOULDER, sh, -lip - 0.02 * !o.open);
+    if (o.ditch > 0) {
+      // Its bank, the water's edge, its middle, and up again to the field.
+      const v = 1.5 + 0.5 * noise(p.d, o.s * 60, 30), u = o.at(v) * 0.5 - 0.06, deep = o.ditch, wide = 0.5 + 0.2 * noise(p.d, o.s * 70, 16);
+      [[v, u], [v + 0.8, u - deep], [v + 0.8 + wide, u - deep - 0.02], [v + 0.8 + 2 * wide, u - deep]].forEach(([m, z2], k) => set(FOOT + k, m, z2));
+      const w = v + 1.7 + 2 * wide;
+      set(LAST - 2, w, o.at(w));
+      set(LAST - 1, to, o.at(to));
+      dive();
+      continue;
+    }
+    // The foot of what rises, beyond a road that runs along in it; the edge of what falls.
+    const f = Math.min(Math.max(o.h < 0 ? 1.05 : 0.55 + 0.35 * noise(p.d, o.s * 33, 12), o.way && o.h > 0 ? o.way[1] + 0.5 : 0), to * 0.75);
+    set(FOOT, Math.max(f, sh + 0.02), -lip - 0.045);
+    if (o.h) {
+      const high = Math.abs(o.h), room = Math.max(0.1, to - E[FOOT] - 0.3);
+      const lean = Math.min(room, high * (o.of === 'wall' ? 0.12 : o.of === 'rock' ? 0.24 : o.h > 0 ? 0.62 : 1.15));
+      // A bank of earth goes down no steeper than it lies, so not as deep.
+      const h = o.of === 'earth' && o.h < 0 && !o.leg ? Math.max(o.h, -lean / 1.15) : o.h;
+      set(TOP, E[FOOT] + lean, h - lip - 0.045);
+      landOn(TOP, h - lip - 0.045);
+    } else {
+      set(TOP, E[FOOT] + 0.03, -lip - 0.05);
+      landOn(TOP, -lip - 0.05);
+    }
+  }
+
+  // A stream that comes under the road has its bed in its sides too, up to the shoulder.
+  for (let n = 0; n < N; n++) for (const o of beside[n]) if (o && !o.deck && !o.town) for (let j = FOOT; j <= LAST; j++) {
+    const deep = bedAt(...across(road[n], o.s * (road[n].q.w / 2 + o.E[j])));
+    if (deep) o.Z[j] -= deep * smooth(0.5, 1.6, o.E[j]);
+  }
+
+  // How high the road and its sides lie at (x, y): null where that is the land's.
+  const level = (o, m) => {
+    const { E, Z } = o;
+    if (m <= 0) return null;
+    for (let j = 1; j < LAST; j++) if (m <= E[j]) { const t = E[j] > E[j - 1] ? (m - E[j - 1]) / (E[j] - E[j - 1]) : 1; return Z[j - 1] + (Z[j] - Z[j - 1]) * t; }
+    return null;
+  };
+  const topAt = (x, y) => {
+    const n = small.sample(x, y);
+    if (n < 0) return null;
+    const p = road[n], dx = x - p.x, dy = y - p.y, f = (dx * Math.sin(p.dir) + dy * Math.cos(p.dir)) / ROAD_STEP, m = Math.min(N - 1, Math.max(0, n + (f < 0 ? -1 : 1)));
+    const t = Math.min(1, Math.abs(f)), one = k => {
+      if (deck[k]) return null; // what is under a bridge
+      const q = road[k], off = (x - q.x) * Math.cos(q.dir) - (y - q.y) * Math.sin(q.dir), hw = q.q.w / 2, o = beside[k][off > 0 ? 1 : 0];
+      if (Math.abs(off) <= hw) return surface(q, off);
+      return !o || o.deck ? null : level(o, Math.abs(off) - hw);
+    };
+    const a = one(n), b = beside[m][0] ? one(m) : null;
+    return a === null ? null : b === null ? a : a + (b - a) * t;
+  };
+  Object.assign(W, { beside, inTown, topAt, sideBase: base, levelOf: (o, m) => level(o, m) ?? o.z });
+}
+
+// Where a rail or a low wall stands beside the road: what its country has, where the land falls FALL m or more, not
+// inside a hairpin, no scrap of one, and no short gap in one. rails[side][n]: 0, or how much of it is there, to 1 (its ends).
+export function planRails(W) {
+  const { road, beside, hill, mouth, deck, onRoad } = W, N = road.length;
+  const rails = [0, 1].map(e => {
+    const list = road.map((p, n) => {
+      const o = beside[n][e];
+      if (!o || onRoad[n] || deck[n] || o.deck || mouth[e][n]) return false;
+      if (o.town) return o.h < -1;
+      if (!p.q.edge && !(p.q.w > 5 && o.up < -FALL)) return false;
+      if (!hill && !o.water) return false;
+      if (p.bend * o.s > 0.045) return false;
+      if (o.leg) return o.leg.up < -2.2 && o.leg.far < 12;
+      return o.up < -FALL || (o.water && o.up < -1);
+    });
+    const fill = (value, most) => {
+      for (let a = 0; a < N;) {
+        if (list[a] !== value) { a++; continue; }
+        let b = a;
+        while (b + 1 < N && list[b + 1] === value) b++;
+        let held = false; // a gap that has to stay
+        for (let n = a; n <= b && !value; n++) held ||= !beside[n][e] || beside[n][e].deck || mouth[e][n] || onRoad[n] || road[n].bend * beside[n][e].s > 0.045;
+        if ((b - a + 1) * ROAD_STEP < most && a > 0 && b < N - 1 && !held) for (let n = a; n <= b; n++) list[n] = !value;
+        a = b + 1;
+      }
+    };
+    fill(false, RAIL_GAP);
+    fill(true, RAIL_LEAST);
+    const out = new Float32Array(N);
+    for (let n = 0; n < N; n++) if (list[n]) { let k = 0; while (k < 3 && list[n - k - 1] && list[n + k + 1]) k++; out[n] = [0.25, 0.8, 1, 1][k]; }
+    return out;
+  });
+  Object.assign(W, { rails });
+}
+

@@ -64,6 +64,8 @@ export function packWorld(W) {
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', bare: [...now.bare],
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
     lane: riding * Math.max(0, mid(road.filter(p => ours(p.d))) / 2 - 1.9), leeway,
+    // How the road falls to its sides at each sample, left and right (riseAt).
+    falls: Float32Array.from(road.flatMap(p => p.fall)),
     stats: {
       vertices: all.v, triangles: all.i / 3, trees: treeCount, plants: plantCount, blocks: list.length, groves: groves.length, decos: decos.length, houses,
       parts: partsOf, bridges, detail,

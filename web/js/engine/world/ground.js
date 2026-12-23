@@ -1,8 +1,9 @@
 // The ground of the 3D world (scenery.js): its colours, its tiles near the
 // road, the far ground and the far view.
-import { CLASS, FARM, FOREST, GRASS, GROUND, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER_MAT } from './land.js';
+import { CLASS, FARM, FOREST, GRASS, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER_MAT } from './land.js';
 import { EX, FAR_BLOCK, M, ROAD_STEP, TILE, VIEW_BLOCK } from './levels.js';
 import { noise, smooth } from './maths.js';
+import { FINE } from './small.js';
 
 // How far the land lies from our road, and so how fine it is.
 export function sizeTiles(W) {
@@ -85,9 +86,10 @@ export function mixColours(W) {
     if (outside) rock = Math.max(rock, Math.min(1, smooth(2250, 2500, z) + smooth(0.35, 0.6, steep)) * (outside / 9));
     // No snow on the water.
     const snow = water > 4 ? 0 : snowAt(z, steep);
-    const rk = GROUND[ROCK][0];
+    // The place's own rock, in its two tones.
+    const [ra, rb] = own[ROCK];
     for (let i = 0; i < 3; i++) {
-      acc[i] += (rk[i] - acc[i]) * rock;
+      acc[i] += (ra[i] + (rb[i] - ra[i]) * n25 - acc[i]) * rock;
       acc[i] += (243 - acc[i]) * snow;
     }
     return [acc[0], acc[1], acc[2], water > 4 ? WATER_MAT : LAND_MAT[snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land]];
@@ -97,7 +99,7 @@ export function mixColours(W) {
 
 // The near ground, tile by tile.
 export function drawGround(W) {
-  const { nearest, mine, phase, hill, near, road, dist, from, zn, ground, blockAt, meshOf, grow, reach, edge, tw, th, tileStep, colour } = W;
+  const { DET, nearest, mine, phase, hill, near, road, dist, from, zn, ground, small, blockAt, meshOf, grow, reach, edge, tw, th, tileStep, colour } = W;
   phase('ground');
   const gi = (i, j) => ground[Math.min(near.h - 1, Math.max(0, j)) * near.w + Math.min(near.w - 1, Math.max(0, i))];
   for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
@@ -119,13 +121,14 @@ export function drawGround(W) {
       return gi(i, j);
     };
     const b = blockAt(near.x(ti * TILE + TILE / 2), near.y(tj * TILE + TILE / 2));
-    const m = meshOf(b, 'near');
+    const m = meshOf(b, 'near'), close = meshOf(b, 'close'), plain = meshOf(b, 'plain');
     const ids = [];
     const e = s * near.cell;
     for (const j of js) {
       const row = [];
       for (const i of is) {
-        const x = near.x(i), y = near.y(j), z = high(i, j);
+        // Under the road's sides where those lie over it.
+        const x = near.x(i), y = near.y(j), low = small.id(i * FINE, j * FINE), z = low < 0 ? high(i, j) : Math.min(high(i, j), small.drawn[low]);
         let nx = -((gi(i + s, j) - gi(i - s, j)) * EX) / (2 * e), ny = ((gi(i, j + s) - gi(i, j - s)) * EX) / (2 * e), nz = 1;
         const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
         const k = j * near.w + i, by = hill && dist[k] < 45 && road[Math.min(road.length - 1, Math.round(from[k] / ROAD_STEP))].q.edge;
@@ -135,7 +138,51 @@ export function drawGround(W) {
       }
       ids.push(row);
     }
-    for (let r = 0; r + 1 < ids.length; r++) for (let q = 0; q + 1 < ids[r].length; q++) if (ours4(r, q)) m.quad(ids[r][q], ids[r][q + 1], ids[r + 1][q + 1], ids[r + 1][q]);
+    // A point of the small cells, by its number in the lattice of them.
+    const made = [new Map(), new Map()], f = near.cell / FINE, point = (I, J, mesh = close) => {
+      const key = J * 65536 + I, there = made[mesh === close ? 0 : 1];
+      let v = there.get(key);
+      if (v !== undefined) return v;
+      const own2 = small.id(I, J), x = near.x(0) + I * f, y = near.y(0) - J * f, z = small.drawn[own2], d = small.far[own2];
+      // How it slopes from one neighbour to the other, of which one can be missing.
+      const slope = (a, b) => {
+        const [p, q] = [small.id(...a), small.id(...b)];
+        return ((q < 0 ? z : small.drawn[q]) - (p < 0 ? z : small.drawn[p])) / ((p < 0 || q < 0 ? 1 : 2) * f);
+      };
+      const n = [-slope([I - 1, J], [I + 1, J]) * EX, slope([I, J - 1], [I, J + 1]) * EX, 1], l = Math.hypot(...n);
+      const k = (J >> 2) * near.w + (I >> 2), by = hill && d < 45 && dist[k] < 1e8 && road[Math.min(road.length - 1, Math.round(from[k] / ROAD_STEP))].q.edge;
+      const c = colour(x, y, z, 1.6, 1 / l, d, by ? z - zn[k] : 0);
+      v = mesh.v(x, y, z, n, c, c[3]);
+      grow(b, x, y, z);
+      there.set(key, v);
+      return v;
+    };
+    const copied = new Map(), isSmall = (i, j) => !DET.rough && s === 1 && i >= 0 && j >= 0 && small.by[j * near.w + i] & 1;
+    for (let r = 0; r + 1 < ids.length; r++) for (let q = 0; q + 1 < ids[r].length; q++) {
+      if (!ours4(r, q)) continue;
+      const i = is[q], j = js[r];
+      if (isSmall(i, j)) {
+        // Close by of small ones, but where the road and its sides hide them; far off whole.
+        for (let b2 = 0; b2 < FINE; b2++) for (let a = 0; a < FINE; a++) {
+          const I = i * FINE + a, J = j * FINE + b2, four = [[I, J], [I + 1, J], [I + 1, J + 1], [I, J + 1]];
+          if (!four.every(q => small.hid[small.id(...q)])) close.quad(...four.map(q => point(...q)));
+        }
+        plain.quad(...[ids[r][q], ids[r][q + 1], ids[r + 1][q + 1], ids[r + 1][q]].map(v => { if (!copied.has(v)) copied.set(v, plain.copy(m, v)); return copied.get(v); }));
+        continue;
+      }
+      // Beside a cell of small ones its edge has their points too, so no crack shows.
+      const sides = [isSmall(i, j - 1), isSmall(i + 1, j), isSmall(i, j + 1), isSmall(i - 1, j)];
+      if (!sides.some(Boolean)) { m.quad(ids[r][q], ids[r][q + 1], ids[r + 1][q + 1], ids[r + 1][q]); continue; }
+      const I = i * FINE, J = j * FINE, ring = [], go = [[1, 0], [0, 1], [-1, 0], [0, -1]], at = [[0, 0], [FINE, 0], [FINE, FINE], [0, FINE]];
+      const own4 = [ids[r][q], ids[r][q + 1], ids[r + 1][q + 1], ids[r + 1][q]];
+      for (let t = 0; t < 4; t++) {
+        ring.push(own4[t]);
+        if (sides[t]) for (let a = 1; a < FINE; a++) ring.push(point(I + at[t][0] + go[t][0] * a, J + at[t][1] + go[t][1] * a, m));
+      }
+      const mid = m.v(near.x(i) + near.cell / 2, near.y(j) - near.cell / 2, (gi(i, j) + gi(i + 1, j + 1)) / 2, [0, 0, 1], [0, 0, 0]);
+      for (const [arr, wide] of [[m.n, 1], [m.c, 4], [m.m, 4]]) arr.copyWithin(mid * wide, own4[0] * wide, own4[0] * wide + wide);
+      for (let t = 0; t < ring.length; t++) m.tri(ring[t], ring[(t + 1) % ring.length], mid);
+    }
     // The skirt, down from each edge (of a piece's, its own part).
     const drop = 2 + e * 0.35;
     const skirt = (edge, ok) => {

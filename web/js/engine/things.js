@@ -105,10 +105,10 @@ export class Pen {
         unit([Math.cos(a) * Math.cos(t) / rx, Math.sin(a) * Math.cos(t) / ry, Math.sin(t) / rz]));
     }
   }
-  // A flat band w wide along [x, y, z] points, mitred at the corners.
-  strip(pts, w, c) {
+  // A flat band w wide along [x, y, z] points, mitred at the corners, of material `of`.
+  strip(pts, w, c, of = 0) {
     const side = sides(pts, w / 2);
-    for (let i = 0; i + 1 < pts.length; i++) this.face([side[i][0], side[i + 1][0], side[i + 1][1], side[i][1]], c, [0, 0, 1]);
+    for (let i = 0; i + 1 < pts.length; i++) this.face([side[i][0], side[i + 1][0], side[i + 1][1], side[i][1]], c, [0, 0, 1], of);
   }
   // A wall w thick and h high along [x, y, z] points (its foot), with a top.
   band(pts, w, h, c, top = c) {
