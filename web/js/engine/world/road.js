@@ -229,7 +229,7 @@ export function cutRoad(W) {
 // and the edge of its deck.
 export function drawRoad(W) {
   const {
-    phase, ours, road, stops, farCuts, side, across, topOf, surface, deck, wideAt, rimAt, carsAt, blockAt, meshOf, grow, atZebra, twice, onRoad, mouth, bare, beside,
+    phase, ours, road, stops, farCuts, side, across, topOf, surface, deck, wideAt, rimAt, openAt, carsAt, blockAt, meshOf, grow, atZebra, twice, onRoad, mouth, bare, beside,
     rails, detail, C, S, railing,
   } = W;
   phase('road');
@@ -290,8 +290,8 @@ export function drawRoad(W) {
       if (!o?.deck || !q?.deck || deck[a] === 2) continue;
       const wide = wideAt(a, e) || wideAt(c, e), rim = more => [rimAt(a, e, more), rimAt(c, e, more)];
       if (off && !wide) continue;
-      // Of concrete all the way up, or a kerb under a railing (bridges.js).
-      const up = railing(a) ? 0.24 : 1.05, [w0, w1] = [rim(-0.15), rim(0.05)];
+      // Of concrete all the way up, or a kerb under a railing (bridges.js); neither where a road comes onto it.
+      const up = openAt(a, c, e) ? -0.1 : railing(a) ? 0.24 : 1.05, [w0, w1] = [rim(-0.15), rim(0.05)];
       wall(w0, w0, -0.22, up, aside(-e));
       wall(w0, w1, up, up, LEVEL);
       wall(w1, w1, up, -1.1, aside(e));
@@ -299,7 +299,7 @@ export function drawRoad(W) {
       wall(verge, verge, -0.22, 0, aside(e, 1), DECK);
       wall(verge, w0, -0.22, -0.22, LEVEL, DECK);
       const cars = [carsAt(a, e), carsAt(c, e)];
-      if (off || !cars[0] || !cars[1]) continue;
+      if (off || !cars[0] || !cars[1] || openAt(a, c, e)) continue;
       const over = cars.map(([x, y]) => [x + A.ca * e * 0.12, y - A.sa * e * 0.12]);
       wall(cars, cars, -0.22, 0.75, aside(e, 1), RAIL);
       wall(cars, over, 0.75, 0.75, LEVEL, RAIL);

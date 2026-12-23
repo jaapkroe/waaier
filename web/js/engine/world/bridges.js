@@ -91,7 +91,8 @@ export function findDecks(W) {
   // The line of our decks: ours, evened out over EVEN samples either way, less near their ends, so that it goes straight on
   // where ours goes round the leg of a tower. { x, y, ca, sa }, as a sample of ours.
   const EVEN = 25 / ROAD_STEP, line = [...road];
-  for (const [a, b] of stretches(deck)) for (let n = a; n <= b; n++) {
+  const decks = stretches(deck);
+  for (const [a, b] of decks) for (let n = a; n <= b; n++) {
     const k = Math.min(EVEN, n - a, b - n), q = { x: 0, y: 0 };
     if (!k) continue;
     let dx = 0, dy = 0;
@@ -108,7 +109,7 @@ export function findDecks(W) {
   // Only those that join on (JOIN; a main road is often a lane or two
   // wider than the map's width); a bridge of its own beside ours, over the
   // water between, stays apart. One that joins on, and again within TOWER m, does so between,
-  // where it goes round the other leg of a tower.
+  // where it goes round the other leg of a tower, and from an end of the deck that near.
   const beside = [new Float32Array(N), new Float32Array(N)], cars = [new Float32Array(N), new Float32Array(N)], TOWER = 60 / ROAD_STEP;
   for (const [e, s] of [[0, -1], [1, 1]]) {
     const at = Array.from({ length: N }, () => []), joined = new Map();
@@ -123,7 +124,14 @@ export function findDecks(W) {
         (joined.get(r) || joined.set(r, new Uint8Array(N)).get(r))[n] = 1;
       }
     });
-    for (const list of joined.values()) close(list, TOWER);
+    for (const list of joined.values()) {
+      close(list, TOWER);
+      // And from an end of the deck.
+      for (const [a, b] of decks) {
+        for (let n = a; n <= Math.min(b, a + TOWER); n++) if (list[n]) { list.fill(1, a, n); break; }
+        for (let n = b; n >= Math.max(a, b - TOWER); n--) if (list[n]) { list.fill(1, n, b + 1); break; }
+      }
+    }
     at.forEach((list, n) => {
       const on = list.filter(([, , r]) => joined.get(r)?.[n]), wheels = on.filter(([, , r]) => !WALKED.test(r[0]));
       if (on.length) beside[e][n] = Math.max(...on.map(l => l[1]));
@@ -147,6 +155,8 @@ export function findDecks(W) {
   const wideAt = (n, e) => beside[e > 0 ? 1 : 0][n] > road[n].q.w / 2 + 1;
   const edgeOf = (n, e) => (wideAt(n, e) ? beside[e > 0 ? 1 : 0][n] + 0.3 : road[n].q.w / 2 + 0.45);
   const off = (q, o) => [q.x + q.ca * o, q.y - q.sa * o], rimAt = (n, e, more = 0) => off(wideAt(n, e) ? line[n] : road[n], e * (edgeOf(n, e) + more));
+  // Where a road leaves that deck or comes onto it (its edge jumps from sample a to c): there it has no rail nor kerb.
+  const openAt = (a, c, e) => Math.abs(edgeOf(c, e) - edgeOf(a, e)) > (c - a) * ROAD_STEP * 0.6;
   // Where a rail stands between us and the cars beside ours on the deck, or null where there are none.
   const carsAt = (n, e) => { const c = wideAt(n, e) && cars[e > 0 ? 1 : 0][n]; return c ? off(line[n], e * (c - 0.45)) : null; };
   // Its ends, where the road goes on over land: the sample there, which way is off it (out), and how wide it is there to the left and right.
@@ -172,13 +182,13 @@ export function findDecks(W) {
     if (!rail.has(k)) rail.set(k, known(road[n].x, road[n].y)?.rail || (S.hill ? null : ['tubes', '#9aa3a8']));
     return rail.get(k);
   };
-  Object.assign(W, { deck, wideAt, edgeOf, rimAt, carsAt, tips, tipAt, known, railing });
+  Object.assign(W, { deck, wideAt, edgeOf, rimAt, openAt, carsAt, tips, tipAt, known, railing });
 }
 
 // What carries our bridges: cables, piers, arches.
 export function drawBridges(W) {
   const {
-    world, ours, S, cls, road, place, around, nearRoad, deck, wideAt, rimAt, tips, G, blockAt, meshOf, grow, penAt, fitAt, twice, mouth, CONCRETE, buildings, known,
+    world, ours, S, cls, road, place, around, nearRoad, deck, wideAt, rimAt, openAt, tips, G, blockAt, meshOf, grow, penAt, fitAt, twice, mouth, CONCRETE, buildings, known,
     railing, overs, wet,
   } = W;
   // A suspension bridge: where our deck runs through two or more of the
@@ -349,7 +359,7 @@ export function drawBridges(W) {
       if (deck[n] !== 1 || !deck[n + 2] || twice[n] || !ours(road[n].d) || !railing(n)) continue;
       const [how, colour] = railing(n), c = hex(colour), [A, B] = [road[n], road[n + 2]];
       for (const e of [-1, 1]) {
-        if (mouth[e > 0 ? 1 : 0][n] || mouth[e > 0 ? 1 : 0][n + 2]) continue;
+        if (mouth[e > 0 ? 1 : 0][n] || mouth[e > 0 ? 1 : 0][n + 2] || openAt(n, n + 2, e)) continue;
         const [a, b] = [[A, n], [B, n + 2]].map(([p, m]) => [...rimAt(m, e, -0.05), p.z]);
         const F = fitAt(a[0], a[1]), up = ([x, y, z], h) => [x, y, z + h / EX], mid = [0, 1, 2].map(i => (a[i] + b[i]) / 2), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
         F.pipe(up(a, 1.12), up(b, 1.12), 0.05, c, { small: false });

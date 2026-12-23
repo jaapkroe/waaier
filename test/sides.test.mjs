@@ -214,12 +214,12 @@ test('a bridge of the map\'s beside ours lies on the land where that comes up to
 });
 
 // Ours over a river 100 m wide in a valley 8 m deep, on a bridge of the map's, and a main road beside it, whose bridge the map begins
-// and ends 10 m further on; more: roads and such.
-const river = ({ roads = [], land = 4, ...more } = {}) => world({
+// and ends 10 m further on (or `bridges`); more: roads and such.
+const river = ({ roads = [], bridges, land = 4, ...more } = {}) => world({
   z: (x, y) => 100 - 8 * Math.min(1, Math.max(0, (y - 235) / 15, 0) * Math.max(0, (365 - y) / 15)), runs: () => 100, style: 'nl', country: 'NL',
   land: (x, y) => (y > 255 && y < 345 ? WATER : land), pts: more.pts, roads: [
     ['cycleway', null, more.line || [[0, 240], [0, 360]], 1],
-    ['primary', null, [[10, 0], [10, 250]]], ['primary', null, [[10, 250], [10, 350]], 1], ['primary', null, [[10, 350], [10, 600]]], ...roads], ...more });
+    ...bridges || [['primary', null, [[10, 0], [10, 250]]], ['primary', null, [[10, 250], [10, 350]], 1], ['primary', null, [[10, 350], [10, 600]]]], ...roads], ...more });
 
 test('the roads beside ours come onto a bridge without a gap or a step, also where the map begins their bridge elsewhere', () => {
   const { s } = river();
@@ -250,6 +250,14 @@ test('the edge of a deck follows the roads on it, and no rail or kerb crosses th
     }
   }
   for (let y = 245; y < 355; y += 1) for (let x = 7; x <= 13; x += 1) near(top(s, x, y)[0], 100, 0.25, `the main road at ${x}, ${y}`);
+  // Nor where the main road comes nearer to ours on the bridge: it is on the same deck from its end on.
+  const wide = river({ bridges: [['primary', null, [[17, 0], [17, 238]]], ['primary', null, [[17, 238], [17, 245], [10, 275], [10, 362]], 1], ['primary', null, [[10, 362], [10, 600]]]] }).s;
+  for (let y = 236; y < 275; y += 1) for (const o of [-2.5, 0, 2.5]) near(top(wide, 10 + 7 * Math.min(1, (275 - y) / 30) + o, y)[0], 100, 0.35, `the main road ${o} m off its middle at ${y} m`);
+  const v = new DataView(wide.fits.round.buffer, wide.fits.round.byteOffset);
+  for (let i = 0; i < wide.fits.round.length / 32; i++) {
+    const [x, y, l] = [v.getFloat32(i * 32, true), v.getFloat32(i * 32 + 4, true), v.getUint16(i * 32 + 16, true) / 200];
+    assert.ok(!(y > 230 && y < 370 && l > 6 && x < 16), `a rail of ${l} m from ${x}, ${y}, across the road`);
+  }
   // And its rail stands along the far edge of the main road all the way.
   for (let y = 250; y < 350; y += 5) assert.ok(Array.from({ length: 15 }, (_, i) => 13.5 + i / 10).some(x => top(s, x, y)[0] > 100.1), `a kerb at ${y} m`);
 });
