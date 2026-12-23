@@ -37,7 +37,8 @@ export function layWater(W) {
       }
     }
     // How long it is, how high its cells lie, and how steeply it falls: from the highest but a few to the lowest.
-    const long = Math.hypot(i1 - i0 + 1, j1 - j0 + 1) * cell, share = (f, data = near.data) => Float32Array.from(its, k => data[k]).sort()[Math.floor(f * (its.length - 1))];
+    const long = Math.hypot(i1 - i0 + 1, j1 - j0 + 1) * cell, sorted = data => Float32Array.from(its, k => data[k]).sort(), map = sorted(near.data);
+    const share = (f, of = map) => of[Math.floor(f * (its.length - 1))];
     if (long < POND && long * long < 4 * cell * cell * its.length) {
       const z = share(0.2);
       for (const k of its) flat[k] = z;
@@ -59,8 +60,8 @@ export function layWater(W) {
     // lower half lies level, is so as high as that; and where it was dug since, its bed as high as the land beside it there: not a ditch
     // that comes out in it, nor its reach over a weir, whose banks are higher. Not one that goes on in another piece of the world: that
     // may have it at another height.
-    const one = share(0.5) - share(0.2) < 0.1, z = share(0.5, one ? near.data : flat);
-    if ((!one && z - share(0.1, flat) > 1) || (W.world.piece && (!i0 || !j0 || i1 === w - 1 || j1 === h - 1))) continue;
+    const own = sorted(flat), one = share(0.5) - share(0.2) < 0.1, z = share(0.5, one ? map : own);
+    if ((!one && z - share(0.1, own) > 1) || (W.world.piece && (!i0 || !j0 || i1 === w - 1 || j1 === h - 1))) continue;
     const beside = k => [k - 1, k + 1, k - w, k + w], wide = k => beside(k).every(q => body[q] === first);
     const lake = its.filter(k => flat[k] < z + 1.5 && Math.max(flat[k], near.data[k]) > z - (one ? 3 : 1.5));
     const high = its.filter(k => flat[k] >= z + 1.5 && (wide(k) || beside(k).some(q => body[q] === first && wide(q))));
