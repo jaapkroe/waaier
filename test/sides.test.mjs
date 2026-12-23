@@ -267,6 +267,22 @@ test("a path on a little bridge under ours lies down there, not beside us in the
   for (const x of [-28, -20, -12]) near(top(s, x, 252.5)[0], 92.5, 1.2, `${x} m aside`);
 });
 
+test("a bridge of the map's away from ours is a deck with a rail on columns, and comes onto the land without a step", () => {
+  // A dell 6 m deep beside our road; the land rises a little higher than straight across before it falls.
+  const dell = x => 100 - 0.8 * Math.min(1, Math.max(0, (x - 14) / 10)) - 5.2 * Math.min(1, Math.max(0, (x - 24) / 8)) * Math.min(1, Math.max(0, (76 - x) / 8));
+  const { s } = world({ z: dell, land: 4, roads: [['footway', 'paved', [[8, 300], [14, 300]]], ['footway', 'paved', [[14, 300], [90, 300]], 1], ['footway', 'paved', [[90, 300], [120, 300]]]] });
+  const way = Array.from({ length: 100 }, (_, i) => over(s, 12 + i, 300).find(([, of]) => of !== 'plain')[0]);
+  way.slice(1).forEach((z, i) => near(z, way[i], 0.2, `no step ${13 + i} m aside`));
+  assert.ok(over(s, 50, 300).at(-1)[0] < 94.6 && way[38] > 99, 'over the dell');
+  assert.ok(over(s, 50, 300).some(([z, of]) => of === 'plain' && z < way[38] && z > way[38] - 0.2), 'on a deck of its own');
+  let low = 0;
+  for (const kind of ['road', 'close']) for (let r = s.runs[kind], i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) {
+    const [x, y, z] = s.pos.subarray(s.idx[n] * 3, s.idx[n] * 3 + 3);
+    if (x > 34 && x < 66 && Math.abs(y - 300) < 2 && z < 94.3 && nameOf(s.mat[s.idx[n] * 4]) === 'plain') low++;
+  }
+  assert.ok(low > 0, 'columns under it');
+});
+
 test('along the fields of the low lands there is a ditch here and there, and none in the hills', () => {
   const deep = s => { let n = 0; for (let y = 20; y < 580; y += 5) for (const e of [-1, 1]) if (Math.min(...[5.5, 6, 6.5, 7].map(x => top(s, e * x, y)[0])) < 10 - 0.4) n++; return n; };
   assert.ok(REGIONS.nl.ditches > 0);

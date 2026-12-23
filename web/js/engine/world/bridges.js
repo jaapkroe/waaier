@@ -155,6 +155,11 @@ export function findDecks(W) {
   const wideAt = (n, e) => beside[e > 0 ? 1 : 0][n] > road[n].q.w / 2 + 1;
   const edgeOf = (n, e) => (wideAt(n, e) ? beside[e > 0 ? 1 : 0][n] + 0.3 : road[n].q.w / 2 + 0.45);
   const off = (q, o) => [q.x + q.ca * o, q.y - q.sa * o], rimAt = (n, e, more = 0) => off(wideAt(n, e) ? line[n] : road[n], e * (edgeOf(n, e) + more));
+  // Whether (x, y) lies over or under it.
+  const byDeck = (x, y) => {
+    const { n } = nearRoad(x, y, 30), p = road[n], o = p && (x - p.x) * p.ca - (y - p.y) * p.sa;
+    return !!p && deck[n] === 1 && Math.abs(o) < edgeOf(n, o) + 0.5;
+  };
   // Where a road leaves that deck or comes onto it (its edge jumps from sample a to c): there it has no rail nor kerb.
   const openAt = (a, c, e) => Math.abs(edgeOf(c, e) - edgeOf(a, e)) > (c - a) * ROAD_STEP * 0.6;
   // Where a rail stands between us and the cars beside ours on the deck, or null where there are none.
@@ -182,7 +187,7 @@ export function findDecks(W) {
     if (!rail.has(k)) rail.set(k, known(road[n].x, road[n].y)?.rail || (S.hill ? null : ['tubes', '#9aa3a8']));
     return rail.get(k);
   };
-  Object.assign(W, { deck, wideAt, edgeOf, rimAt, openAt, carsAt, tips, tipAt, known, railing });
+  Object.assign(W, { deck, wideAt, edgeOf, rimAt, byDeck, openAt, carsAt, tips, tipAt, known, railing });
 }
 
 // What carries our bridges: cables, piers, arches.

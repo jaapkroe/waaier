@@ -13,7 +13,7 @@ const WALKED = /footway|path|bridleway|steps|track|pedestrian/;
 
 // The map's other roads, where they are not ours.
 export function planSides(W) {
-  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, edgeOf, tips, G, land: L, bankAt, far2, past } = W;
+  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, byDeck, tips, G, land: L, bankAt, far2, past } = W;
   // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
   // the map's own among them (corner): which way, and where they run. Where
   // one runs along ours (its middle on ours, the same way: the same road) it
@@ -28,7 +28,8 @@ export function planSides(W) {
   const sides = [];
   // How high the map's bridges lie that do not go over ours, as over.js's runs, and whether each point is on our deck: as that
   // where they are on it, and from there, or from the land they end on, straight on to the next. An end where only bridges meet
-  // lies between those, one where nothing does as high as its other end: `ends` has each, with the lines to it.
+  // lies between those; one where nothing does on the land or just over the water (a jetty), but as high as its other end if that
+  // is on our deck. `ends` has each, with the lines to it.
   const close = (world.roads || []).filter(([, , pts]) => pts.some(([x, y]) => far2(x, y) <= DET.roads));
   const bridges = new Map(), ends = new Map(), tied = new Map(), landed = new Set();
   // Down to the land at our deck's ends (bridges.js's tipAt): 1 there, 0 from 10 m on.
@@ -38,21 +39,22 @@ export function planSides(W) {
     const run = runOf(r[2], () => NaN), last = run.length - 1;
     run.forEach((p, i) => {
       const a = run[Math.max(0, i - 1)], b = run[Math.min(last, i + 1)], { n } = nearRoad(p[0], p[1], 30), o = road[n];
-      if (!o || deck[n] !== 1 || Math.abs((b[0] - a[0]) * o.sa + (b[1] - a[1]) * o.ca) < 0.9 * Math.hypot(b[0] - a[0], b[1] - a[1])) return;
-      const aside = (p[0] - o.x) * o.ca - (p[1] - o.y) * o.sa;
-      if (Math.abs(aside) < edgeOf(n, aside > 0 ? 1 : -1) + 0.5) {
-        // As high as ours is just there, between two samples.
-        const on = road[n + 1] || road[n - 1], m = (p[0] - o.x) * o.sa + (p[1] - o.y) * o.ca;
-        p[2] = o.z + ((on.z - o.z) * m) / (on.d - o.d) - 0.05 - 0.12 * nearTip(n);
-        p[5] = true;
-        if (p[4]) tied.set(spot(p), p[2]);
-      }
+      if (!byDeck(p[0], p[1]) || Math.abs((b[0] - a[0]) * o.sa + (b[1] - a[1]) * o.ca) < 0.9 * Math.hypot(b[0] - a[0], b[1] - a[1])) return;
+      // As high as ours is just there, between two samples.
+      const on = road[n + 1] || road[n - 1], m = (p[0] - o.x) * o.sa + (p[1] - o.y) * o.ca;
+      p[2] = o.z + ((on.z - o.z) * m) / (on.d - o.d) - 0.05 - 0.12 * nearTip(n);
+      p[5] = true;
+      if (p[4]) tied.set(spot(p), p[2]);
     });
     bridges.set(r, run);
     for (const p of [run[0], run[last]]) { const at = spot(p); (ends.get(at) || ends.set(at, []).get(at)).push([run, p]); }
   }
   const known = p => p[2] === p[2];
-  for (const [at, list] of ends) if (!tied.has(at) && landed.has(at)) tied.set(at, G.at(...list[0][1]));
+  for (const [at, list] of ends) {
+    const [run, p] = list[0];
+    if (tied.has(at) || (!landed.has(at) && (list.length > 1 || run[0][5] || run.at(-1)[5]))) continue;
+    tied.set(at, G.at(p[0], p[1]) + (!landed.has(at) && wet(cls.nearest(p[0], p[1])) ? 0.6 : 0));
+  }
   const high = new Map([...ends].map(([at, list]) => [at, tied.get(at) ?? G.at(...list[0][1])]));
   for (let t = 0; t < 40; t++) for (const [at, list] of ends) if (!tied.has(at)) {
     let sum = 0, all = 0;
@@ -78,6 +80,10 @@ export function planSides(W) {
       const hit = nearRoad(x, y, 30), o = road[hit.n];
       return ours || !near.inside(x, y) || wet(cls.nearest(x, y)) || !!(o && hit.d < o.q.w / 2) || z - G.at(x, y) >= 1;
     });
+    // From where it stands clear on to where the land is as high as it: no step there.
+    const clear = i => line[i][2] - G.at(line[i][0], line[i][1]) > 0.1;
+    for (let i = 1; i < n; i++) up[i] ||= up[i - 1] && clear(i);
+    for (let i = n - 2; i >= 0; i--) up[i] ||= up[i + 1] && clear(i);
     const last = i => { while (i + 1 < n && up[i + 1] === up[i]) i++; return i; };
     for (let i = 0, j; i < n; i = j + 1) { j = last(i); if (!up[i] && i > 0 && j < n - 1 && line[j][3] - line[i][3] < LANDED) up.fill(true, i, j + 1); }
     for (let i = 0, j; i < n; i = j + 1) {

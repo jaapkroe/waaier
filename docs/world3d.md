@@ -158,8 +158,8 @@ to meet it (`over.js`): the map says that there is a bridge, not how high. A
 main road on level land stays level, and there our own route dips under it
 (`routes/under.mjs`). Rails do the same (`rails.js`). Any other bridge of the
 map's runs straight from the land or the bridge it begins on to where it ends
-(`planSides`); where the land comes up to it, as on a ramp or a dike, its road
-lies on the land.
+(`planSides`), on a deck with a rail and columns of its own; where the land comes
+up to it, as on a ramp or a dike, its road lies on the land.
 
 ### The ground
 

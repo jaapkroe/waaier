@@ -169,10 +169,21 @@ export const deckAt = ({ run }) => (x, y) => {
   return z;
 };
 
-// Their decks, with a rail each side, and what carries them (ways.js draws the road on it).
+// Their decks, with a rail each side, and what carries them (ways.js draws the road on it); and those of the map's other bridges, where
+// they stand clear of the land and are not on our deck.
 export function drawOvers(W) {
-  const { overs, mine, near, penAt, cut, CONCRETE } = W, STEEL = hex('#7f8a8c');
-  for (const { run, wide } of overs.values()) {
+  const { overs, sides, mine, near, G, byDeck, penAt, cut, CONCRETE } = W, STEEL = hex('#7f8a8c'), over = new Set([...overs.keys()].map(r => r[2]));
+  const decks = [...overs.values()].map(({ run, wide }) => ({ run, wide, deep: DECK }));
+  for (const { bridge, pts, P, hw, runs } of sides) if (bridge === 1 && !over.has(pts)) for (const { i, j } of runs) {
+    const free = t => t >= i && t <= j && P[t].z - G.at(P[t].x, P[t].y) > 0.1 && !byDeck(P[t].x, P[t].y);
+    for (let a = i; a <= j; a++) if (free(a)) {
+      let b = a;
+      while (free(b + 1)) b++;
+      decks.push({ run: P.slice(Math.max(i, a - 1), Math.min(j, b + 1) + 1).map(p => [p.x, p.y, p.z, p.s]), wide: 2 * hw, deep: hw < 2 ? DECK / 2 : DECK });
+      a = b;
+    }
+  }
+  for (const { run, wide, deep } of decks) {
     const w = wide + 0.9, on = run.filter(([x, y]) => near.inside(x, y));
     if (on.length < 2 || !mine(on[0][0], on[0][1])) continue;
     // To the left of its line by o m, and up.
@@ -181,13 +192,13 @@ export function drawOvers(W) {
       return [x - ((b[1] - a[1]) / l) * o, y + ((b[0] - a[0]) / l) * o, z + up];
     });
     const each = (pts, fn) => { for (const part of cut(pts)) fn(penAt(part[0][0], part[0][1], 'road'), part); };
-    each(aside(0, -DECK - 0.03), (pen, p) => pen.band(p, w, DECK, CONCRETE));
+    each(aside(0, -deep - 0.03), (pen, p) => pen.band(p, w, deep, CONCRETE));
     for (const e of [-1, 1]) {
       each(aside(e * (w / 2 - 0.12), -0.03), (pen, p) => pen.band(p, 0.3, 0.28, CONCRETE.map(v => v * 1.06)));
       const line = aside(e * (w / 2 - 0.12), 0.25);
       for (const up of [0.4, 0.78]) each(line, (pen, p) => pen.ribbon(p.map(([x, y, z]) => [x, y, z + up]), 0.07, STEEL));
       for (let i = 0; i < line.length; i += 1) { const [x, y, z] = line[i]; penAt(x, y, 'road').box(x, y, z, 0.07, 0.07, 0.85, 0, STEEL); }
     }
-    piers(W, on, w, DECK);
+    piers(W, on, w, deep);
   }
 }
