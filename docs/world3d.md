@@ -279,8 +279,8 @@ of the Golden Gate, a church's tower), each part is its outline raised from
 its lower height to its upper, with its roof, in the map's colours, else
 the place's. The parts that touch stand together, off the road as a house,
 but with only the road kept clear; a slab where our road crosses a bridge
-through the parts is the bridge's deck, which the road draws. A building
-drawn as its parts is no house.
+through the parts is the bridge's deck, which the road draws. A big part with a flat top has bands of
+windows, a thin roof over an open floor posts. A building drawn as its parts is no house.
 
 **What a house looks like** (`web/js/engine/house.js`). Its walls and
 roof of the colour and material the map gives, else of one of its region's

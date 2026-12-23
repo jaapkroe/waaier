@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FACE_TRIS, FIT, FITS, Fits, Fitter, OPENINGS, STUFFS, TRIS } from '../web/js/engine/fittings.js';
-import { homes, house } from '../web/js/engine/house.js';
+import { homes, house, part } from '../web/js/engine/house.js';
 import { DRAW, LANDMARKS, pier, piersOf } from '../web/js/engine/landmarks.js';
 import { FRONTS, FRONT_AT, Pen, area, earcut, thing, along } from '../web/js/engine/things.js';
 import { MATERIALS } from '../web/js/engine/scenery.js';
@@ -258,6 +258,26 @@ test('a house\'s faces are turned the way they face, of every roof and outline',
   }
   const L = [[0, 0], [0, 10], [5, 10], [5, 5], [12, 5], [12, 0]];
   for (const poly of [L, [...L].reverse()]) assert.deepEqual(madeOf('nl', { roof: 'flat', more: { poly } }), ['brick', 'plain']);
+});
+
+// A building the map has in parts: a big block has windows on each floor, but
+// not where another part or the ground is before them; a tower or one with a
+// pitched roof none; a roof over a forecourt stands on posts.
+test('a part of a building has its windows, or its posts', () => {
+  const square = (r, x = 0) => [[x - r, -r], [x + r, -r], [x + r, r], [x - r, r]], M2 = { roof: '', rh: 0, fc: '', rc: '' };
+  const drawn = (ring, z0, z1, map = {}, more = {}) => {
+    const { m, ctx } = ctxAt(1);
+    part(ctx.pen(0, 0, 'near'), ring, z0, z1, { ...M2, ...map }, [200, 190, 180], [90, 90, 90], z0 > 1, { F: ctx.fit(0, 0), rise: () => 0, ...more });
+    return { windows: readBack(m.fits, WINDOWS), near: m.all.near };
+  };
+  const block = drawn(square(10), 0, 10).windows;
+  assert.equal(block.length, 3 * 4 * 4, 'three floors of four each side');
+  assert.ok(block.every(o => o.z > 0.5 && o.z + o.h < 10 && Math.abs(Math.max(Math.abs(o.x), Math.abs(o.y)) - 10) < 0.01), 'in its walls');
+  assert.equal(drawn(square(10), 0, 10, {}, { covered: x => x > 10 }).windows.length, 36, 'none on the side of the next part');
+  assert.equal(drawn(square(3), 0, 30).windows.length + drawn(square(10), 0, 10, { roof: 'gabled' }).windows.length + drawn(square(10), 0, 10, {}, { F: null }).windows.length, 0);
+  const roof = drawn(square(10), 4.8, 5).near;
+  assert.ok(roof.v.some(v => v[2] < 0) && roof.v.every(v => v[2] > 4.7 || Math.max(Math.abs(v[0]), Math.abs(v[1])) < 10), 'on posts within its edge');
+  assert.ok(drawn(square(10), 12, 13).near.v.every(v => v[2] > 11), 'one high up on none');
 });
 
 test('a wind turbine is as tall as the map says, its hub where the map has it', () => {

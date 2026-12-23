@@ -701,21 +701,39 @@ function timber(F, side, z0, zt, floors, c) {
 // colours (fc, rc) else the place's (wall, roofC). Gabled or hipped on four
 // corners, the ridge along the long sides; a pyramid on any other ring, and
 // for a dome or an onion a low one; else flat. One that stands off the
-// ground (under) is closed below.
+// ground (under) is closed below, and where it is a roof over an open floor (a
+// forecourt's) it has posts. of: what its walls are made of, where the map does
+// not say; F: for the bands of windows in one that is flat on top, near only, no
+// tower's; rise(x, y): the ground's height; covered(x, y, z): whether another part is there.
 const DOMES = new Set(['dome', 'onion', 'round', 'spherical']);
-export function part(P, ring, z0, z1, { roof, rh, fc, rc }, wall, roofC, under) {
+export function part(P, ring, z0, z1, { roof, rh, fc, rc }, wall, roofC, under, { of = 0, F = null, rise = () => z0, covered = () => false } = {}) {
   const r = area(ring) < 0 ? [...ring].reverse() : ring, n = r.length;
   const box = n === 4 && PITCHED.has(roof) && roof !== 'pyramidal', pyramid = !box && (PITCHED.has(roof) || DOMES.has(roof));
   const side = (a, b) => Math.hypot(r[b][0] - r[a][0], r[b][1] - r[a][1]);
   const across = n === 4 ? Math.min(side(0, 1), side(1, 2)) : 2 * Math.sqrt(Math.abs(area(r)) / Math.PI);
   const h = box || pyramid ? Math.min(rh || across * (DOMES.has(roof) ? 0.25 : 0.42), z1 - z0) : 0, zt = z1 - h;
+  if (fc) of = 0;
   wall = colourOf(fc) || wall;
   const top = colourOf(rc) || (h ? roofC : roofC.map(c => c * 0.6 + 66));
-  P.prism(r, z0, zt, wall, h ? null : top);
+  P.prism(r, z0, zt, wall, h ? null : top, of);
   if (under) for (const [a, b, c] of earcut(r)) P.face([[...r[c], z0], [...r[b], z0], [...r[a], z0]], wall, [0, 0, -1]);
-  const at = ([x, y], z) => [x, y, z];
+  const at = ([x, y], z) => [x, y, z], [mx, my] = [0, 1].map(i => r.reduce((s, p) => s + p[i], 0) / n);
+  if (under && z1 - z0 <= 1.5 && n <= 12) for (const [x, y] of r) {
+    const l = Math.hypot(mx - x, my - y) || 1, px = x + ((mx - x) / l) * 0.8, py = y + ((my - y) / l) * 0.8, g = rise(px, py);
+    if (z0 - g > 2 && z0 - g < 9 && !covered(px, py, z0 - 0.5)) P.cyl(px, py, g - 0.2, z0, 0.14, 0.14, 8, wall);
+  }
+  if (F && !under && !h && z1 - z0 > 3 && Math.abs(area(r)) > 150) {
+    const floors = Math.max(1, Math.round((z1 - z0) / 3.3)), storey = (z1 - z0) / floors;
+    for (let i = 0; i < n; i++) {
+      const s = new Side(r[i], r[(i + 1) % n]), bays = Math.max(1, Math.floor((s.w - 0.6) / 4.2)), w = s.w / bays;
+      if (s.w > 2.6) for (let f = 0; f < floors; f++) for (let k = 0; k < bays; k++) {
+        const m = (k + 0.5) * w, z = z0 + f * storey + 1.2, [ox, oy] = s.at(m, 0.6, 0), [x, y] = s.at(m, 0, 0);
+        if (rise(ox, oy) < z - 0.1 && !covered(ox, oy, z)) F.open(x, y, z, s.u, w - 0.75, storey - 1.7, { what: 'ribbon', frame: DARK, wall, deep: 0.12, seed: hash(m + z) });
+      }
+    }
+  }
   if (pyramid) {
-    const tip = [r.reduce((s, p) => s + p[0], 0) / n, r.reduce((s, p) => s + p[1], 0) / n, z1];
+    const tip = [mx, my, z1];
     for (let i = 0; i < n; i++) P.flat([at(r[i], zt), at(r[(i + 1) % n], zt), tip], top);
   } else if (box) {
     // The long sides first: a b c d, the ridge from A (by d a) to B (by b c),
