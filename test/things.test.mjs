@@ -365,6 +365,14 @@ test('the piers of a storm barrier are found by their row', () => {
 
 // What we set along the footway of a town and in a field of ourselves
 // (world/things.js's furnish) stands on the ground, no higher than a man.
+test('the station of a lift is a hall one looks into at both ends, under a roof out over it', () => {
+  const { m, ctx } = ctxAt(0);
+  thing(ctx, 'aerialway_station', 0, 0, 5, 0, 0, 20, 0);
+  const { v } = m.all.near, dark = v.filter(p => p[4].every(c => c < 40)), wide = z => Math.max(...v.filter(p => Math.abs(p[2] - z) < 0.01).map(p => p[0]));
+  for (const e of [-1, 1]) assert.ok(dark.some(p => p[0] * e > 6 && p[2] > 9), `an opening at ${e}`);
+  assert.ok(wide(5 + 5.95) > wide(5 + 5.5 - 4.4) + 0.5, 'its roof');
+});
+
 test('street furniture and bales stand on the ground', () => {
   for (const kind of ['waste_basket', 'planter', 'bench', 'post_box', 'bicycle_parking', 'bollard', 'bale']) {
     const { m, ctx } = ctxAt(1);

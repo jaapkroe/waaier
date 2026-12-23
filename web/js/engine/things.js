@@ -298,7 +298,15 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
     }
     case 'power_tower': return; // drawn with its line
     case 'pylon': if (d > 0) { const H = ht || 12; P.cyl(x, y, z, z + H, 0.45, 0.3, 6, STEEL); P.box(x, y, z + H, 5, 0.4, 0.4, dir + Math.PI / 2, STEEL); } return;
-    case 'aerialway_station': P.box(x, y, z, 12, 8, 6, dir, hex('#8a8f96'), hex('#5e636a')); return;
+    // Of a lift: a hall of sheet metal on a concrete foot, open at both ends for its cabins, glass along its sides, a roof out over it.
+    case 'aerialway_station': {
+      const box = (u, v, up, l, w, h, c, top) => P.box(x + u * ca - v * sa, y + u * sa + v * ca, z + up, l, w, h, dir, hex(c), hex(top || c));
+      box(0, 0, 0, 12.4, 8.4, 1.1, '#9d9a92');
+      box(0, 0, 1.1, 12, 8, 4.4, '#b4b9bc');
+      box(0, 0, 5.5, 14, 9.4, 0.45, '#5e636a');
+      for (const e of [-1, 1]) { box(e * 5.98, 0, 1.1, 0.12, 5.4, 3.5, '#1b1e20'); box(0, e * 3.98, 2.6, 9.6, 0.12, 1.5, '#3b4a54'); }
+      return;
+    }
   }
   // Street furniture: near only.
   if (!d || near > ctx.furniture) return;
