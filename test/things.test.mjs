@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FACE_TRIS, FIT, FITS, Fits, Fitter, OPENINGS, STUFFS, TRIS } from '../web/js/engine/fittings.js';
-import { homes, house, part } from '../web/js/engine/house.js';
+import { form, homes, house, part } from '../web/js/engine/house.js';
 import { DRAW, LANDMARKS, pier, piersOf } from '../web/js/engine/landmarks.js';
 import { FRONTS, FRONT_AT, Pen, area, colourOf, earcut, thing, along } from '../web/js/engine/things.js';
 import { MATERIALS } from '../web/js/engine/scenery.js';
@@ -113,6 +113,16 @@ test('no window lies in the ground, nor against another house', () => {
 });
 
 // A door high over the ground has steps all the way down, each as high as one is in life: straight out where there is room, else along the wall.
+test('a building in the water is a works with a door, louvres and a roof slab, and a garage has a pitched roof in the hills', () => {
+  const built = (detail, kind = '') => { const { m, ctx } = ctxAt(detail); house(ctx, { x: 0, y: 0, len: 9, wid: 9, ang: 0, ht: 6.5, roof: '', kind, z0: 10, wet: true, wall: [200, 180, 160], roofC: [90, 90, 90], street: [0, -1], seed: 0.3, near: 30 }); return readBack(m.fits); };
+  const now = built(1).map(f => f.what);
+  assert.ok(now.filter(v => v === 'louvre').length >= 4 && now.filter(v => v === 'boarded').length === 1, now.join());
+  assert.ok(built(1).some(f => f.kind === 'box' && f.l > 9.5 && f.z > 16), 'a slab over its walls');
+  assert.equal(built(0).length, 0);
+  const roof = (name, kind) => form(region(name), { len: 7, wid: 5, ht: 2.6, roof: '', kind, seed: 0.3 }).roof;
+  assert.deepEqual([roof('nl', 'garage'), roof('alps', 'garage') === 'flat', roof('alps', 'garages')], ['flat', false, 'flat']);
+});
+
 test('steps go from a door down to the ground', () => {
   for (const [floor, gap, straight] of [[1, 6, true], [1, 1.2, false], [2.6, 6, false]]) {
     const { m, ctx } = ctxAt(1);

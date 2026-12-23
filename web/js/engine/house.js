@@ -34,15 +34,15 @@ const FLAT = new Set(['garage', 'garages', 'carport', 'roof']);
 
 // How a house stands where the map says little of it, as its region R
 // builds (looks.js): a roof the map does not give ('') one of the region's
-// shapes, flat on 300 m² or more, and on a garage, a row of garages, a
-// carport or a roof on posts; without a height or floors from the map,
+// shapes, flat on 300 m² or more, and on a row of garages, a carport, a roof
+// on posts or, but in the hills, a garage; without a height or floors from the map,
 // the region's floors (one more on 400 m² or more), each STOREY high, unless
 // it is a shed, a farm, a hall, a block of flats or a church, which keep the
 // bake's. h: as house's; kin: the seed of the row it stands in, whose houses
 // are of one height and shape. Returns {roof, ht}.
 export function form(R, { len, wid, ht, roof, kind, more = {}, seed, kin = seed }) {
   const area = len * wid;
-  if (!roof) roof = area < 300 && !FLAT.has(kind) ? pick(R.shapes, kin * 1.7) : 'flat';
+  if (!roof) roof = area < 300 && (!FLAT.has(kind) || (kind === 'garage' && R.hill)) ? pick(R.shapes, kin * 1.7) : 'flat';
   if (more.h || more.f || BLIND.has(kind) || BIG.has(kind) || FARM.has(kind) || CHURCHES.has(kind) || kind === 'apartments') return { roof, ht };
   return { roof, ht: (pick(R.floors, kin * 2.9) + (area >= 400 ? 1 : 0)) * STOREY + 0.7 };
 }
@@ -155,7 +155,7 @@ export function house(ctx, h) {
     trim, ang, whole, seed, kin, look, R, h, party };
   const lies = ROOFS[shape](O, ring);
   if (kind === 'greenhouse') { ridges(P, at, len, wid, zt, roofC); return; }
-  if (!F || (wet && kind !== 'houseboat')) return;
+  if (!F) return;
   // The foot under its walls, a hand out of them, darker, of stone or render; on a slope as high as the ground falls.
   if (whole && look.plinth && !blind && !wet) {
     const c = pick(look.plinth, kin * 5.1), up = (R.foot - 0.3) * (0.7 + 0.6 * hash(kin * 6.1)), o = 0.045;
@@ -172,12 +172,13 @@ export function house(ctx, h) {
   }
   const facing = sides.map(s => (h.street ? s.n[0] * h.street[0] + s.n[1] * h.street[1] : 0)), front = facing.indexOf(Math.max(...facing));
   const garage = kind === 'garage' || kind === 'garages' || kind === 'carport';
-  // Half-timbering on the upper floors of most houses, under the windows.
-  if (look.timber && !blind && !big && !farm && floors > 1 && hash(seed * 8.3) < 0.65) for (const s of sides) if (!s.party) timber(F, s, zf + STOREY, zt, floors - 1,
-    pick(look.timber, seed));
   const D = { ...O, ctx, zf, floors, storey: Math.min(3.5, (zt - zf) / floors), rise, below, belowOf, seed, street: h.street, gap: h.gap ?? 5, kind };
   // What a wall is of at height z, for the depth of its windows.
   D.wallAt = z => (z >= zu - 0.2 ? wall : below);
+  if (wet && kind !== 'houseboat') { works(D, facing[front] > 0.3 ? front : 0); return; }
+  // Half-timbering on the upper floors of most houses, under the windows.
+  if (look.timber && !blind && !big && !farm && floors > 1 && hash(seed * 8.3) < 0.65) for (const s of sides) if (!s.party) timber(F, s, zf + STOREY, zt, floors - 1,
+    pick(look.timber, seed));
   sides.forEach((s, i) => {
     if (s.w < 1.5 || s.party) return;
     const isFront = i === front && facing[i] > 0.3, turn = hash(seed + i * 7.7);
@@ -538,8 +539,8 @@ function garden(D, side, doorAt) {
     const mid = [(s0 + s1) / 2, (o0 + o1) / 2], l = Math.hypot(s1 - s0, o1 - o0), turn = side.turn + (o0 === o1 ? 0 : Math.PI / 2);
     if (l < 0.3 || !free(...mid) || !free(s0, o0) || !free(s1, o1)) return;
     const [x, y] = side.at(...mid, 0), z = Math.min(D.rise(...side.at(s0, o0, 0)), D.rise(...side.at(s1, o1, 0)), D.rise(x, y));
-    if (what === 'hedge') { F.box(x, y, z - 0.2, l + 0.1, 0.5, high + 0.2, turn, c, undefined, { of: 'leaves', small: false, seed: s0 }); return; }
     ctx.stand?.(side.at(s0, o0, 0), side.at(s1, o1, 0), what === 'hedge' ? 0.25 : 0.12);
+    if (what === 'hedge') { F.box(x, y, z - 0.2, l + 0.1, 0.5, high + 0.2, turn, c, undefined, { of: 'leaves', small: false, seed: s0 }); return; }
     if (what === 'wall') {
       F.box(x, y, z - 0.4, l + 0.02, 0.24, high + 0.4, turn, c, undefined, { of: brick ? 'brick' : 'stone', small: false });
       F.box(x, y, z + high, l + 0.04, 0.34, 0.07, turn, SLAB, SLAB, { of: 'stone' });
@@ -679,6 +680,21 @@ function shopFront(D, side, use) {
     parasol(F, x, y, g, pick(PARASOLS, seed + i), ctx.detail);
     ctx.stand?.([x, y], [x, y], 1.2);
   }
+}
+
+// A building in the water or by it, a lock's or a pumping station's: a foot of stone at the waterline, a slab for a roof out over its walls,
+// louvres up under that, and in front a door of steel.
+function works(D, front) {
+  const { F, sides, zf, zt, h, party } = D, STONE = hex('#8f8c84'), LID = hex('#a3a097');
+  sides.forEach((s, i) => {
+    if (party[i]) return;
+    F.plank(s.at(-0.1, 0.03, h.z0 + 0.45), s.at(s.w + 0.1, 0.03, h.z0 + 0.45), 0.3, 0.9, STONE, undefined, { of: 'stone', small: false });
+    F.plank(s.at(-0.35, 0.1, zt + 0.12), s.at(s.w + 0.35, 0.1, zt + 0.12), 0.5, 0.3, LID, undefined, { small: false });
+    const n = Math.max(1, Math.round(s.w / 3.2)), w = s.w / n;
+    if (zt - zf > 3.4 && s.w > 1.8) for (let k = 0; k < n; k++) put(D, s, (k + 0.5) * w, zt - 1.35, Math.min(1.7, w - 0.6), 0.85,
+      { what: 'louvre', frame: LID, deep: 0.08, band: 0 });
+    if (i === front && s.w > 2) put(D, s, s.w * 0.5, zf - 0.1, 1.15, 2.2, { what: 'boarded', leaf: hex('#5d6b70'), frame: LID, deep: 0.1, band: 0 });
+  });
 }
 
 // A farm's or stable's side: its big doors, small high windows.

@@ -1,6 +1,7 @@
 // The houses of the 3D world (scenery.js): where they stand (house.js
 // draws them), how high, beside what, and the streets they face.
 import { DRIVES } from '../actors.js';
+import { inPolygon } from '../geom.js';
 import { BLIND, CHURCHES, FARM, homes, house, isChurch, part } from '../house.js';
 import { DRAW, landmarks, pier, piersOf } from '../landmarks.js';
 import { made } from '../things.js';
@@ -71,7 +72,10 @@ export function planStreets(W) {
       const all = built.get(cellKey(i, j));
       if (all) for (const one of all) {
         const dx = x - one[0], dy = y - one[1], ca = one[2], sa = one[3];
-        if (one !== but && Math.abs(dx * ca + dy * sa) < one[4] + pad && Math.abs(-dx * sa + dy * ca) < one[5] + pad) return true;
+        if (one === but || Math.abs(dx * ca + dy * sa) >= one[4] + pad || Math.abs(-dx * sa + dy * ca) >= one[5] + pad) continue;
+        // In its rectangle; of one with an outline of its own, right by its wall, in that.
+        const { more, dx: mx = 0, dy: my = 0 } = one.of || {};
+        if (pad || !more?.poly || inPolygon([[...more.poly, more.poly[0]].flat()], x - mx, y - my)) return true;
       }
     }
     return false;
