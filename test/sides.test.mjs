@@ -14,14 +14,14 @@ const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''}
 const nameOf = m => S.MATERIALS[m - 1]?.name || (m >= 32 ? 'front' : 'plain');
 function world({ z, k = 'secondary', land = 2, style = 'alps', country = 'FR', bend = () => 0, from = [LAT, LON], ...more }) {
   const [LAT, LON] = from, KX = M * Math.cos((LAT * Math.PI) / 180);
-  const cell = 10, w = 60, h = 100, x0 = -300, y1 = 800, n = LONG / 10 + 1;
+  const cell = 10, w = 60, h = 100, x0 = -300, y1 = 800, n = more.pts?.length || LONG / 10 + 1;
   const g = { x0, y1, cell, w, h }, at = (i, j) => [x0 + (i + 0.5) * cell, y1 - (j + 0.5) * cell];
   const heights = Float32Array.from({ length: w * h }, (_, i) => z(...at(i % w, Math.floor(i / w))));
   const c = { x0, y1, cell: 5, w: w * 2, h: h * 2 }, cls = Uint8Array.from({ length: c.w * c.h }, (_, i) => {
     const x = x0 + ((i % c.w) + 0.5) * 5, y = y1 - (Math.floor(i / c.w) + 0.5) * 5;
     return typeof land === 'function' ? land(x, y) : land;
   });
-  const pts = Array.from({ length: n }, (_, i) => [bend(i * 10), i * 10]);
+  const pts = more.pts || Array.from({ length: n }, (_, i) => [bend(i * 10), i * 10]);
   const lat = pts.map(([, y]) => LAT + y / M), lon = pts.map(([x]) => LON + x / KX), ele = pts.map(([x, y]) => (more.runs || z)(x, y) - (more.under || 0));
   let total = 0;
   for (let i = 1; i < n; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
@@ -255,6 +255,23 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   // The path beside the setts of Arenberg, which its map has unpaved, is of asphalt.
   const path = id => top(world({ z: () => 100, style: 'nl', country: 'FR', id, roads: [['path', 'unpaved', [[7, 0], [7, 200], [7, 600]], 0]] }).s, 7, 311)[1];
   assert.deepEqual([path('t'), path('arenberg')], ['dirt', 'asphalt']);
+});
+
+test('where our road joins its earlier pass there is only asphalt, and no side of the one across the other', () => {
+  // North over 400 m, round to the left, and back onto it from the side at (0, 200).
+  const way = [[0, 0], [0, 400], [-60, 460], [-140, 400], [-140, 120], [0, 200], [0, 330]], pts = [way[0]];
+  for (let i = 1; i < way.length; i++) {
+    const [[a, b], [c, d]] = [way[i - 1], way[i]], k = Math.round(Math.hypot(c - a, d - b) / 10);
+    for (let j = 1; j <= k; j++) pts.push([a + ((c - a) * j) / k, b + ((d - b) * j) / k]);
+  }
+  const { s } = world({ z: () => 100, pts });
+  // Up the first pass, and over the last metres to it.
+  const spots = Array.from({ length: 40 }, (_, i) => [0.5, 170 + i * 2]);
+  for (let m = 1; m < 24; m += 0.5) for (const o of [-1.2, 0, 1.2]) spots.push([-0.87 * m - 0.5 * o, 200 - 0.5 * m + 0.87 * o]);
+  for (const [x, y] of spots) {
+    const [z, of] = top(s, x, y);
+    assert.ok(of === 'asphalt' && Math.abs(z - 100) < 0.15 && over(s, x, y).filter(([v]) => v > 99.75).every(([, v]) => v === 'asphalt'), `${of} at ${x}, ${y}: ${z}`);
+  }
 });
 
 test('a road hewn into a cliff has a roof over it, clear of who rides there, and no rail under it', t => {

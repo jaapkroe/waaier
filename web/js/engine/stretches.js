@@ -25,7 +25,7 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //   bare  what the bare land round the route is of, where its region (looks.js) has another; of all of it
 export const STRETCHES = {
   alpe: [[0, END, { edge: every(3, 6.5) }]],
-  angliru: [[0, END, { edge: null }], [11800, END, { open: 0 }]],
+  angliru: [[0, END, { edge: null, cut: { wall: 0.05, rock: 0.9 } }], [11800, END, { open: 0 }]],
   azami: [[0, END, { rail: { of: 'bars', c: '#4c443d' } }], ...[[1500, 3900], [5200, 7400], [9200, 10800]].map(([a, b]) => [a, b, { mid: every(5, 10, { c: WHITE }) }])],
   arenberg: [[80, 2360, { path: '#7d7873' }]],
   ballon: [[0, END, { edge: null }]],
@@ -54,7 +54,7 @@ export const STRETCHES = {
   posbank: [[800, 2700, RED], [2950, 4900, RED]],
   schauinsland: [[0, END, { rail: { of: 'double', c: STEEL }, cut: { wall: 0, rock: 0.6 } }]],
   stelvio: [[0, END, { mid: null }]],
-  strade: [[0, END, { bare: 'grass', cut: { wall: 0, rock: 0 } }]],
+  strade: [[0, END, { bare: 'grass', cut: { wall: 0, rock: 0 }, rail: {}, kerb: false }]],
   ventoux: [[0, END, { mid: null, edge: every(3, 6.5) }], [15500, END, { cut: { wall: 0.1, rock: 0.9 }, posts: { c: '#d3ae33', band: '#26262a', high: 2.4, every: 40 } }]],
   vrsic: [[0, END, { edge: every(3, 9) }], [4400, 4700, { rail: { of: 'logs', c: '#6a4a38', side: -1 } }], [8500, END, NONE]],
   willunga: [[0, 3000, { mid: {}, edge: every(3, 9) }]],

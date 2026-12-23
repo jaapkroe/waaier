@@ -146,6 +146,11 @@ export function layGround(W) {
     const ci = (p.x - X0) / e, cj = (Y0 - p.y) / e, r = Math.ceil((hw + OUT + 1) / e);
     for (const k of [0, 1]) {
       const o = beside[n][k];
+      // On the asphalt of another stretch: the ground stays under both.
+      if (!o) for (let J = Math.floor(cj) - r; J <= cj + r + 1; J++) for (let I = Math.floor(ci) - r; I <= ci + r + 1; I++) {
+        const dx = (I - ci) * e, dy = (cj - J) * e, off = (dx * ca - dy * sa) * (k ? 1 : -1), v = id(I, J);
+        if (v >= 0 && off >= 0 && off < hw + 2 && Math.abs(dx * sa + dy * ca) < 2) cap[v] = Math.min(cap[v], inside[k] - 0.35);
+      }
       if (!o || deck[n]) continue;
       // Along a quay (deck of this side alone) under its edge.
       const { E, Z } = o, to = o.deck ? 3 : o.to, at = m => {
