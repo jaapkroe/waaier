@@ -77,8 +77,9 @@ function skySheet({ plan, lat, solo, set, redraw }) {
         choice(T('Weer', 'Weather'), [...WEATHERS, 'changing'].map(v => [v, WEATHER()[v]]), plan.changing ? 'changing' : s.weather,
           // Cloudy is the nearest to it, for an app that knows no changing weather (sky.js).
           v => (v === 'changing' ? put({ weather: 'clouds' }, { changing: course() }) : put({ weather: v }, { changing: undefined }))),
-        plan.changing && h('p', { class: 'hint' }, T('Van helder naar bewolkt, een bui en weer droog: elke rit anders, voor iedereen in de groep gelijk.',
-          'From clear to cloudy, a shower and dry again: different each ride, the same for everyone in the group.'))),
+        plan.changing && h('p', { class: 'hint' }, T('Van helder naar bewolkt, een bui en weer droog: elke rit anders',
+          'From clear to cloudy, a shower and dry again: different each ride')
+          + (solo ? '.' : T(', voor iedereen in de groep gelijk.', ', the same for everyone in the group.')))),
       h('p', { class: 'hint' }, T('Zomer, overdag en helder, tot je iets anders kiest: dat blijft dan, rit na rit. ',
         'Summer, by day and clear, until you pick something else: that then stays, ride after ride. ')
         + (solo ? '' : T('Iedereen in de groep rijdt erin. ', 'Everyone in the group rides in it. '))
