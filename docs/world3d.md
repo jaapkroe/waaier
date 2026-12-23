@@ -263,8 +263,8 @@ small things have small blocks that are drawn only near by.
 ### While it builds
 
 The ride goes on. The view is dark under a bar that says what is being done
-(`loading.js`). When you change the detail on the way, the old world stays until
-the new one is ready.
+(`loading.js`), also while the app still fetches the code of the 3D world. When
+you change the detail on the way, the old world stays until the new one is ready.
 
 ## The season, the light and the weather
 

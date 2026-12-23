@@ -233,10 +233,12 @@ export function rideScreen(app) {
     }
     if (world3d && (!id || world3d.failed)) { world3d.close(); world3d = null; }
     if (was && !world3d) { was.close(); was = null; }
-    // While it builds the piece here: how far it is. Not while the server
-    // still bakes that piece: its own bar says so.
-    if (loading && (loading.of !== world3d || world3d.waiting)) { loading.el.remove(); loading = null; }
-    if (world3d && !world3d.ready && !world3d.waiting && !loading) { count.before((loading = new Loading()).el); loading.of = world3d; }
+    // While its code comes and it builds the piece here: how far it is, on
+    // one bar. Not while the server still bakes that piece: its own bar says so.
+    const builds = loads || (!!world3d && !world3d.waiting);
+    if (loading && (!builds || (loading.of && loading.of !== world3d))) { loading.el.remove(); loading = null; }
+    if (builds && !world3d?.ready && !loading) count.before((loading = new Loading()).el);
+    if (loading) loading.of = world3d;
     pickBake();
     const wants = hud().meter;
     if (wants && !meter) view.append((meter = new Meter()).el);
@@ -1046,7 +1048,7 @@ export function rideScreen(app) {
     const dark = !three && (loads || (!!world3d && !world3d.waiting && !world3d.failed));
     if (dark !== el.classList.contains('dark3d')) { el.classList.toggle('dark3d', dark); world.clear(); }
     if (loading && world3d?.ready) { loading.done(); loading = null; }
-    else if (loading) loading.update(world3d.progress, t0);
+    else if (loading) loading.update(world3d?.progress, t0);
     street?.update(d);
     const bare = !!street?.live;
     el.classList.toggle('photos', bare);

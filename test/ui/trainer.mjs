@@ -354,12 +354,14 @@ try {
   assert.deepEqual(e.errors, []);
   console.log('ok  ride alone: Start shows once the demo trainer is on, without going back');
   // The code of the 3D world comes as a ride in it is planned (view/choice3d.js), not with the home page. Where it does not
-  // come, the ride says so and goes on on the drawn road. Without the service worker, that may have it.
-  let asked = 0;
+  // come, the ride says so and goes on on the drawn road; until then it is dark under the bar, as while the world is built.
+  // Without the service worker, that may have it.
+  let asked = 0, given;
+  const up = new Promise(ok => { given = ok; });
   const plan = { plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null, v: 2 };
   const g = await rider(b, 'Jaap', { ftp: 260 }, { set: { solo: plan }, before: async ctx => {
     await ctx.addInitScript(() => { delete Navigator.prototype.serviceWorker; });
-    await ctx.route('**/js/view/world3d.js', r => { asked++; return r.abort(); });
+    await ctx.route('**/js/view/world3d.js', async r => { asked++; await up; await r.abort(); });
   } });
   await demo(g.page);
   await g.page.getByRole('button', { name: /^Alleen rijden/ }).waitFor();
@@ -369,6 +371,8 @@ try {
   await start.waitFor();
   assert.ok(asked > 0, 'as the ride is planned');
   await start.click();
+  await g.page.waitForFunction(() => document.querySelector('.ride.dark3d .loading'), null, { timeout: 8000 });
+  given();
   await g.page.waitForFunction(() => /^De 3D-wereld kon niet geladen worden/.test(document.querySelector('#note')?.textContent), null, { timeout: 8000 });
   await g.page.waitForFunction(() => document.querySelector('.ride') && !document.querySelector('.ride.dark3d, .loading'), null, { timeout: 5000 });
   assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.view')), null, 'the picture chosen stays 3D');

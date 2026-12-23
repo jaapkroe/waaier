@@ -37,10 +37,11 @@ export class Loading {
     this.shown = 0;
     this.pc = -1;
     this.stage = '';
+    this.code = { stage: 'fetch', at: 0, to: 0.1, t: performance.now() };
   }
 
-  // p: World3D's progress; now: performance.now().
-  update(p, now) {
+  // p: World3D's progress, or none while its code comes; now: performance.now().
+  update(p = this.code, now) {
     const t = Math.max(0, now - p.t) / 1000;
     this.shown = Math.min(1, Math.max(this.shown, p.at + (p.to - p.at) * 0.9 * (1 - Math.exp(-t / CREEP))));
     this.#show(Math.floor(this.shown * 100), p.stage);
