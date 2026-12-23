@@ -203,9 +203,10 @@ try {
     // It asks for the picture of its sky, of the ride's time of day and weather: there where make skies made them.
     const sky = await c.page.evaluate(() => window.builds.at(-1).sky), there = existsSync(join('web', skyPicture(sky)));
     await until('the picture of its sky', async () => pictures.includes(`/${skyPicture(sky)} ${there ? 200 : 404}`));
-    // And those of its materials, every one: there where make textures made them.
+    // And those of its materials, every one: there where make textures made them. They are asked for once all is
+    // painted (pictures.js), which without a GPU takes a while.
     const asks = MATERIALS.map(m => `/${materialPicture(m)} ${existsSync(join('web', materialPicture(m))) ? 200 : 404}`);
-    await until('the pictures of its materials', async () => asks.every(a => pictures.includes(a)));
+    await until('the pictures of its materials', async () => asks.every(a => pictures.includes(a)), 120000);
     // And those of its trees and plants: there where make plants made them.
     const sheets = SHEETS.map(s => `/${sheetPicture(s)} ${existsSync(join('web', sheetPicture(s))) ? 200 : 404}`);
     await until('the pictures of its trees and plants', async () => sheets.every(a => pictures.includes(a)));
