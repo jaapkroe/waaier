@@ -432,6 +432,7 @@ try {
   assert.ok(units[0].every(u => /^\d+ W$/.test(u)) && units[1].every(u => /^\d+ bpm$/.test(u)) && units[2].every(u => /^\d+ rpm$/.test(u)), JSON.stringify(units));
   const read = plots.locator('.readout');
   assert.equal(await read.textContent(), 'Tik of wijs een moment aan voor de waarden');
+  await plots.evaluate(e => e.scrollIntoView({ block: 'end' })); // under the map: in sight, for the mouse
   const area = await plots.locator('.area').first().boundingBox();
   const lines = () => plots.locator('.cursor').evaluateAll(xs => xs.map(x => (x.hidden ? null : Math.round(x.getBoundingClientRect().left))));
   const secs = (await stored(vo2)).samples.length;

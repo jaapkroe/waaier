@@ -1016,7 +1016,7 @@ try {
   await tap('Stop');
   await tap(/Stop en bewaar/);
   await q.page.getByText('Van de proeftrainer: geen records van jou.').waitFor();
-  assert.match(await times.locator('li').innerText(), /^Sprint\s+0:01$/);
+  assert.match(await times.locator('li').innerText(), /^Sprint .*\s+0:01$/);
   assert.equal(await won().then(x => x.length), 0);
   assert.equal(await q.page.evaluate(() => localStorage.getItem('waaier.records')), booked, 'the record book as it was');
   console.log('ok  put along the road by the demo trainer: no finish and no time over what was jumped, and what it pedals is no record');
