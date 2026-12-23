@@ -3,6 +3,7 @@ import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { ics, linkOf, nextRide, validClub } from '../engine/club.js';
 import { MOST, PACE } from '../engine/company.js';
+import { hexOf, hues } from '../engine/kit.js';
 import { finishLine, finishes, roadKey } from '../engine/race.js';
 import { grouped, landOf, partOf } from '../engine/lands.js';
 import { build, pack, parseGpx, unpack, withMapHeights } from '../engine/route.js';
@@ -17,7 +18,7 @@ import { fetchRoad, roadOf } from '../roads.js';
 import { myFtp, profile } from '../session.js';
 import { me, store } from '../store.js';
 import { dial } from '../dial.js';
-import { JERSEYS, T, btn, choice, fill, fmt, h, icon, lang, note, sheet, stepper, toggle } from '../ui.js';
+import { T, btn, choice, fill, fmt, h, icon, lang, note, sheet, stepper, toggle } from '../ui.js';
 import { ask } from '../words.js';
 import { editor } from './editor.js';
 import { routeMap, sketchOf, traceOf } from './map.js';
@@ -595,7 +596,7 @@ export function lobby(app) {
     fill(el,
       h('header', { class: 'bar' }, btn(T('Verlaten', 'Leave'), leaveRoom,
         { ic: 'back', cls: 'quiet tool', 'aria-label': T('Groep verlaten', 'Leave the group') }), h('h1', {}, T('Jullie groep', 'Your group')),
-        h('button', { type: 'button', class: 'me-btn', onclick: app.me }, h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }),
+        h('button', { type: 'button', class: 'me-btn', onclick: app.me }, h('i', { class: 'jersey', style: { '--c': hues(r.riders).get(net.you) || hexOf(me.color) } }),
         h('span', {}, me.name))),
       h('div', { class: 'lobby-cols' },
         h('div', { class: 'col' },
@@ -706,7 +707,7 @@ function riderRow(p, i, r, boss) {
   const what = p.id === r.coach ? T('Coach', 'Coach') : '';
   const adj = r.clock.adj?.[p.id] || 1;
   const own = p.own ? T(` · eigen ${ownText(p.own)}`, ` · own ${ownText(p.own)}`) : '';
-  return h('button', { type: 'button', class: 'rider' + (p.on ? '' : ' away'), style: { '--i': i % 8, '--c': JERSEYS[p.color] }, disabled: !boss,
+  return h('button', { type: 'button', class: 'rider' + (p.on ? '' : ' away'), style: { '--i': i % 8, '--c': hues(r.riders).get(p.id) }, disabled: !boss,
     onclick: () => seatSheet(r, p) },
     h('span', { class: 'face', 'data-face': p.id }, h('i', { class: 'jersey' })),
       h('span', { class: 'grow' }, h('b', {}, p.name + (p.id === net.you ? T(' (jij)', ' (you)') : '')),

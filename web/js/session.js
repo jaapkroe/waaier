@@ -4,6 +4,7 @@ import { sensors } from './ble/sensors.js';
 import { Bunch } from './engine/bunch.js';
 import { Company, MOST, RIDERS, companyEffort, likeYou, pickRiders } from './engine/company.js';
 import { OnTarget, sumOf } from './engine/group.js';
+import { COLOURS, hues, looksOf, outfit, seeded } from './engine/kit.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf } from './engine/physics.js';
 import { Splits, Trail, finishLine, record, result, roadKey, segments } from './engine/race.js';
@@ -15,7 +16,7 @@ import * as W from './engine/workout.js';
 import { forgetSpots, got, net, others } from './net.js';
 import { cue } from './sound.js';
 import { me, rides, store } from './store.js';
-import { JERSEYS, T, note } from './ui.js';
+import { T, note } from './ui.js';
 import { api } from './where.js';
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -49,7 +50,7 @@ export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 const told = () => ({ ftp: myFtp(), maxhr: me.maxhr || 0, lthr: me.lthr || Math.round(0.9 * (me.maxhr || 0)) });
 // My name as the others see it, also without one.
 export const myName = () => me.name || '?';
-export const profile = () => ({ name: myName(), ...told(), est: !me.ftp, color: me.color, woman: !!me.woman, skin: me.skin || 0, hair: me.hair || 0, ready: sensors.ready,
+export const profile = () => ({ name: myName(), ...told(), est: !me.ftp, color: me.color, ...looksOf(me), ready: sensors.ready,
   ...(sensors.ready && !sensors.demo && sensors.slots.trainer?.state !== 'on' ? { meter: true } : {}),
   ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
 // My own level in a group's workout, a little above or below the coach's,
@@ -137,6 +138,8 @@ export class Session {
 
   title() { return this.workout ? this.workout.name : this.foreign ? T('Groepsrit', 'Group ride') : this.route?.name || T('Vrije rit', 'Free ride'); }
   get room() { return this.solo ? this.local : net.room; }
+  // Each rider's colour on the dots, the tiles and the lists, by their id.
+  get hues() { return hues((this.room || this.seenRoom).riders); }
   get clock() { return (this.solo ? this.local : net.room).clock; }
   now() { return this.solo ? Date.now() : net.now(); }
   get wait() { return Math.max(0, (this.begins - this.now()) / 1000); }
@@ -203,9 +206,9 @@ export class Session {
     if (!n) return;
     const names = pickRiders(n, { mine: me.name || '' });
     this.company = new Company(names, { ftp: myFtp(), kg: me.kg, even: this.ride.even, wkg: this.workout ? 0 : this.plan.pace || 0, line: this.finish });
-    // A jersey of another colour than mine, each its own while there are enough.
-    const colors = JERSEYS.map((_, k) => k).filter(k => k !== me.color);
-    names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, ...RIDERS[name], color: colors[i % colors.length], ftp: myFtp(),
+    // Each a jersey of its own colour, none mine, and a kit that goes with it, by its name.
+    const colors = COLOURS.map((_, k) => k).filter(k => k !== me.color);
+    names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, ...RIDERS[name], color: colors[i], kit: outfit(colors[i], seeded(name)), ftp: myFtp(),
       maxhr: 185, on: true, bot: true }));
   }
 

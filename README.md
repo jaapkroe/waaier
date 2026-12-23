@@ -133,8 +133,11 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   of how far it is; your ride goes on meanwhile, under a dark picture (on the
   drawn road while the server still makes a route of your own). In it each rider
   wears an outfit of their own, and rides relaxed, racing low in the drops
-  as they push, or sprinting out of the saddle. Your own rider is a man or
-  a woman, with the skin and the hair you pick in the settings; the known
+  as they push, or sprinting out of the saddle. You dress your own rider in
+  the settings and see it turn as you do: a man or a woman, the skin and the
+  hair, the jersey's design and its two colours, shorts, helmet, socks and
+  bike, or all of it by surprise. The others see you so, in 3D and on the
+  drawn road; two in the same jersey have dots of their own. The known
   riders who come along are as they are: a man or a woman, with their own
   skin and hair. Animals of the region stand in the fields, cars come by on
   their own side of the road, and on the climbs everyone knows names are

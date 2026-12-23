@@ -135,6 +135,7 @@ try {
   const tab = name => v.page.getByRole('radiogroup', { name: 'Instellingen' }).getByRole('radio', { name, exact: true });
   assert.deepEqual(await v.page.getByRole('radiogroup', { name: 'Instellingen' }).getByRole('radio').allInnerTexts(), ['Renner', 'Vorm', 'Rijden', 'Beeld', 'Scherm']);
   assert.equal(await tab('Renner').getAttribute('aria-checked'), 'true', 'the rider first');
+  await v.page.getByRole('radio', { name: 'Huid, haar' }).click();
   const looks = () => v.page.evaluate(() => ['Je renner', 'Huid', 'Haar'].map(g => [...document.querySelectorAll(`[role=radiogroup][aria-label="${g}"] [aria-checked=true]`)]
     .map(e => e.getAttribute('aria-label') || e.textContent)));
   assert.deepEqual((await looks()).map(l => l.length), [1, 1, 1], 'one of each, by the name');
@@ -506,16 +507,16 @@ try {
   const seen = await s.page.evaluate(async () => {
     const { Course } = await import('/js/view/course.js');
     const { build } = await import('/js/engine/route.js');
-    const { JERSEYS } = await import('/js/ui.js');
+    const { COLOURS } = await import('/js/engine/kit.js');
     const road = build('Vlak', Array.from({ length: 200 }, (_, i) => ({ lat: 52 + i * 0.0001, lon: 5, ele: 0 })));
     const c = new Course(road, { zoom: 'near' });
     Object.assign(c.canvas.style, { display: 'block', width: '300px', height: '50px' });
     document.body.append(c.el);
-    c.draw(500, [{ d: 500, color: 0, me: true }, ...[954, 953, 952, 951, 950].map((d, i) => ({ d, color: i + 1 })), { d: 1400, color: 6 }]);
+    c.draw(500, [{ d: 500, color: COLOURS[0], me: true }, ...[954, 953, 952, 951, 950].map((d, i) => ({ d, color: COLOURS[i + 1] })), { d: 1400, color: COLOURS[6] }]);
     const g = c.canvas.getContext('2d');
     const hex = ([r, gg, b]) => '#' + [r, gg, b].map(v => v.toString(16).padStart(2, '0')).join('');
     // The jerseys down a column, each once, top first.
-    const column = x => [...new Set(Array.from({ length: 50 }, (_, y) => JERSEYS.indexOf(hex(g.getImageData(x, y, 1, 1).data))).filter(i => i >= 0))];
+    const column = x => [...new Set(Array.from({ length: 50 }, (_, y) => COLOURS.indexOf(hex(g.getImageData(x, y, 1, 1).data))).filter(i => i >= 0))];
     const xOf = d => Math.round((d / 1500) * 300);
     // The +n on the look's paper.
     const paper = getComputedStyle(c.el).getPropertyValue('--paper').trim();
@@ -870,7 +871,7 @@ try {
   await settings(lo.page, 'Rijden');
   await mineNow.locator('.kit').getByRole('button', { name: 'Trainer verbinden' }).waitFor(); // this browser has no Bluetooth: the way to why
   await settings(lo.page, 'Renner');
-  await mineNow.getByRole('radio', { name: 'Kleur 8' }).click();
+  await mineNow.getByRole('radiogroup', { name: 'Kleur', exact: true }).getByRole('radio', { name: 'Bruin' }).click();
   await mineNow.getByRole('textbox', { name: 'Je naam' }).fill('Zus');
   await lo.page.keyboard.press('Escape');
   await until('my own tile as I am now', () => lo.page.evaluate(() => { const t = document.querySelector('.tile.mine');

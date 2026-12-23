@@ -4,11 +4,12 @@
 import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { Mean, csv, leadChange, leaderOf } from '../engine/group.js';
+import { apart } from '../engine/kit.js';
 import { finishLine, segments } from '../engine/race.js';
 import { judge, loose, powerMargin } from '../engine/workout.js';
 import { got, net } from '../net.js';
 import { cue, say } from '../sound.js';
-import { JERSEYS, T, ZONES, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
+import { T, ZONES, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
 import { raceBoard, stretchBoard } from './rides.js';
 import { ask } from '../words.js';
 
@@ -229,7 +230,7 @@ export function coachBoard(s, { open, road }) {
       const shot = h('span', { class: 'shot' }, v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(x.name || '').trim()][0] || '?').toUpperCase()));
       v?.play().catch(() => {});
       cells.set(x.id, c);
-      return h('div', { class: 'cb-row', role: 'listitem', 'data-id': x.id, style: { '--c': JERSEYS[x.color], '--on': inkOn(JERSEYS[x.color]) } },
+      return h('div', { class: 'cb-row', role: 'listitem', 'data-id': x.id, style: { '--c': s.hues.get(x.id), '--on': inkOn(s.hues.get(x.id)) } },
         v ? h('button', { type: 'button', class: 'cb-face', 'aria-label': T(`Beeld van ${x.name} groot`, `${x.name}’s picture large`),
           onclick: () => bigVideo(x.id, x.name) }, shot) : h('span', { class: 'cb-face' }, shot),
         h('button', { type: 'button', class: 'cb-main', onclick: () => open(x) },
@@ -442,7 +443,7 @@ export function groupSheet(watched = false) {
   const now = () => JSON.stringify([net.room?.sums || [], watched && [...(net.room?.riders || []), ...(net.room?.done || [])].map(x => x.times)]);
   const d = sheet(T('De groep na de rit', 'The group after the ride'), draw => {
     const r = net.room;
-    const sums = r?.sums || [];
+    const sums = r?.sums || [], hue = apart(sums.map(x => x.color));
     const race = watched && r && roomRace(r);
     seen = now();
     clearInterval(timer);
@@ -451,7 +452,7 @@ export function groupSheet(watched = false) {
     return [
       race && [raceBoard(race), stretchBoard(race)],
       !sums.length && h('p', {}, T('Nog geen getallen: die komen zodra de rijders stoppen.', 'No numbers yet: they come as the riders stop.')),
-      sums.map(x => h('div', { class: 'gsum', style: { '--c': JERSEYS[x.color] } },
+      sums.map((x, i) => h('div', { class: 'gsum', style: { '--c': hue[i] } },
         h('b', {}, x.name + (x.id === net.you ? T(' (jij)', ' (you)') : '')),
         h('div', { class: 'stats' },
           stat(fmt.time(x.secs), T('gereden', 'ridden')), stat(fmt.km(x.dist), T('km', 'km')),

@@ -73,8 +73,9 @@ float worn(int kit) {
 }
 void main() {
   int kit;
-  int c = dress(vPart, vOn, normalize(vOnN), kit);
-  vec3 n = normalize(vN), col = uPaint[c];
+  float two;
+  int c = dress(vPart, vOn, normalize(vOnN), kit, two);
+  vec3 n = normalize(vN), col = mix(uPaint[c], uPaint[L_ACCENT], two);
   if (uKits > 0.5 && kit < ${KIT.length}) col *= worn(kit);
   o = vec4(hazed(graded(col * light(n, sunlit(n, 1.0) * vSunny, 1.0)), vFog, vP), 1.0);
 }`;

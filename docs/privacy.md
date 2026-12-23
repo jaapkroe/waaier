@@ -43,7 +43,7 @@ hij bestaat, de anderen zien het niet.
 
 **Je groep** ziet je naam, je FTP (en of die geschat is), je maximale
 hartslag als je die zelf gaf, je drempelhartslag, je kleur en hoe je renner
-eruitziet, en tijdens de rit je vermogen,
+eruitziet en wat hij draagt, en tijdens de rit je vermogen,
 trapfrequentie, hartslag, snelheid, waar je rijdt en in een wedstrijd je
 tijden. Niet je gewicht en je leeftijd. Een geschatte FTP komt uit je
 gewicht en niveau, een geschatte maximale hartslag uit je leeftijd, en uit
@@ -212,7 +212,7 @@ others do not see it.
 
 **Your group** sees your name, your FTP (and whether it is estimated), your
 maximum heart rate if you gave it, your threshold heart rate, your colour
-and how your rider looks, and during the ride your power, cadence, heart
+and how your rider looks and what it wears, and during the ride your power, cadence, heart
 rate, speed, where you ride and in a race your times. Not your weight and
 age. An estimated FTP comes from your
 weight and level, an estimated maximum heart rate from your age, and the

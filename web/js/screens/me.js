@@ -3,11 +3,10 @@ import { sensors, supported } from '../ble/sensors.js';
 import { dial } from '../dial.js';
 import { LEVELS, fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
-import { myFtp, myMaxHr, myName } from '../session.js';
+import { myFtp, myMaxHr } from '../session.js';
 import { screenTab } from '../hud.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js';
-import { HAIRS, SKINS, lookOf } from '../view/rider3d.js';
+import { T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js';
 import { worldOf } from '../view/world3d.js';
 import { APP } from '../where.js';
 import { ask } from '../words.js';
@@ -16,6 +15,7 @@ import { appSheet, helpSheet, testflight } from './help.js';
 import { soloPlan } from './lobby.js';
 import { mayPhoto, viewField } from './picture.js';
 import { soundFields } from './sounds.js';
+import { wardrobe } from './wardrobe.js';
 
 // How a rider who does not know their FTP rides now: in plain words, and
 // what that means.
@@ -25,9 +25,6 @@ const LEVEL = () => ({
   fit: [T('Getraind', 'Trained'), T('Ik train een paar keer per week', 'I train a few times a week')],
   race: [T('Wedstrijd', 'Racing'), T('Ik rijd wedstrijden of train met een plan', 'I race, or train with a plan')],
 });
-// The hair, in the order of view/rider3d.js's HAIRS.
-const HAIR = () => [T('Zwart', 'Black'), T('Donkerbruin', 'Dark brown'), T('Bruin', 'Brown'), T('Lichtbruin', 'Light brown'),
-  T('Donkerblond', 'Dark blond'), T('Blond', 'Blond'), T('Rood', 'Red'), T('Grijs', 'Grey')];
 
 // The settings: one sheet, the same before the ride and on the way, where it
 // all counts from the next second. Left out on the way is only what cannot
@@ -41,6 +38,8 @@ export function profileSheet(app, { first = false, then } = {}) {
   const world = !s || !!worldOf(s.plan?.route, s.route), street = !s || mayPhoto(app, s);
   // Only the devices follow the devices: a dial in use stays as it is.
   const kit = h('div', { class: 'kit' });
+  // My rider and what it wears: one drawing, that goes on turning from choice to choice.
+  const closet = wardrobe({ first });
   // Who knows their FTP, the first time: until it is typed it is the guess
   // still, said so, not their own.
   let own = me.ftp > 0;
@@ -52,7 +51,7 @@ export function profileSheet(app, { first = false, then } = {}) {
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'),
       'aria-label': T('Je naam', 'Your name'), oninput: () => changeMe({ name: name.value.trim() }),
       // A new name may give the rider another look: shown once it is typed.
-      onchange: () => { if (!first) draw(); } });
+      onchange: closet.show });
     const number = (key, label, lo, hi, unit, o) => dial({ label, named: false, get: () => me[key], set: v => changeMe({ [key]: Math.round(v) }),
       lo, hi, show: v => [v + unit], ...o });
     const field = (label, hint, ...kids) => h('div', { class: 'field' }, h('span', {}, h('b', {}, label), hint && h('small', {}, hint)), ...kids);
@@ -140,7 +139,7 @@ export function profileSheet(app, { first = false, then } = {}) {
       return [
         h('p', {}, T('Een paar vragen, zodat trainingen en je snelheid bij je passen. Alles kun je later veranderen bij Instellingen.',
           'A few questions, so that workouts and your speed suit you. You can change it all later in Settings.')),
-        named, weight, age,
+        named, closet.view(set), weight, age,
         h('div', { class: 'field tall' }, h('b', {}, T('Hoe fiets je nu?', 'How do you ride now?')),
           choice(T('Hoe fiets je nu?', 'How do you ride now?'),
             [...LEVELS.map(([id]) => [id, ...LEVEL()[id]]), ['own', T('Ik weet mijn FTP', 'I know my FTP'),
@@ -165,26 +164,10 @@ export function profileSheet(app, { first = false, then } = {}) {
         }, { cls: 'go wide' }),
       ];
     }
-    // A colour to pick of several, as a row of rounds: which is i, its name named(i).
-    const swatches = (label, hint, colours, named, i, pick, cls = 'jerseys') => h('div', { class: 'field tall' }, h('span', {}, h('b', {}, label),
-      hint && h('small', {}, hint)), h('div', { class: cls, role: 'radiogroup', 'aria-label': label }, colours.map((c, k) =>
-      h('button', { type: 'button', role: 'radio', 'aria-checked': String(i === k), 'aria-label': named(k), style: { '--c': c }, onclick: () => pick(k) }))));
-    // How the 3D world draws me, for me and the others: as I chose, else as my name has it.
-    const look = lookOf(myName(), JERSEYS[me.color], me);
-    const rider = [
-      named,
-      swatches(T('Je trui', 'Your jersey'), '', JERSEYS, k => T(`Kleur ${k + 1}`, `Colour ${k + 1}`), me.color, k => set({ color: k })),
-      h('div', { class: 'field tall' }, h('span', {}, h('b', {}, T('Je renner', 'Your rider')),
-        h('small', {}, T('Zo zien jij en de anderen je in de 3D-wereld.', 'This is how you and the others see you in the 3D world.'))),
-        choice(T('Je renner', 'Your rider'), [[false, T('Man', 'Man')], [true, T('Vrouw', 'Woman')]], !!me.woman, v => set({ woman: v }))),
-      swatches(T('Huid', 'Skin'), '', SKINS, k => T(`Huid ${k + 1}`, `Skin ${k + 1}`), look.skin - 1,
-        k => set({ skin: k + 1 }), 'jerseys tones'),
-      swatches(T('Haar', 'Hair'), '', HAIRS, k => HAIR()[k], look.hair - 1, k => set({ hair: k + 1 }), 'jerseys tones'),
-    ];
     return [
       h('div', { class: 'tabs' }, choice(T('Instellingen', 'Settings'), [['rider', T('Renner', 'Rider')], ['body', T('Vorm', 'Fitness')], ['ride', T('Rijden', 'Riding')],
         ['view', T('Beeld', 'View')], ['screen', T('Scherm', 'Screen')]], tab, v => { tab = v; draw(); })),
-      tab === 'rider' && rider,
+      tab === 'rider' && [named, closet.view(set)],
       tab === 'body' && [weight, ftp, !s && level, map, h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr],
       // The devices first: one that dropped out is connected again, or swapped, here.
       tab === 'ride' && [h('h3', {}, T('Trainer en sensoren', 'Trainer and sensors')), fill(kit, kitOf(app)),
@@ -194,6 +177,7 @@ export function profileSheet(app, { first = false, then } = {}) {
       tab === 'screen' && screenTab(app, draw),
     ];
   });
+  d.addEventListener('close', closet.stop);
   d.addEventListener('close', sensors.watch(() => { if (kit.isConnected) fill(kit, kitOf(app)); }));
   // In tabs, as tall as the screen allows: the tabs stay where they are from one to the next.
   if (!first) d.classList.add('tabbed');

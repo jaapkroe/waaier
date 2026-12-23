@@ -3,6 +3,7 @@
 // that pose() puts where the cranks and the rider's mode (riding()) have
 // them, dressed as the rider's looks (lookOf) say. Metres: x to the right,
 // y ahead, z up, from the road under the bike.
+import { COLOURS, DESIGNS, NAMED, kitOf, rgb, seeded, toward } from '../engine/kit.js';
 
 const add = (a, b, t = 1) => a.map((v, i) => v + b[i] * t);
 const sub = (a, b) => a.map((v, i) => v - b[i]);
@@ -11,7 +12,6 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // n points round: at(cos, sin) of each.
 const round = (n, at) => Array.from({ length: n }, (_, i) => { const w = (i / n) * Math.PI * 2; return at(Math.cos(w), Math.sin(w)); });
 const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
-const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255);
 
 // What a rider is made of: a picture of each (generate/textures.py makes
 // them, engine/scenery.js's materialPicture names it), size m to a side in
@@ -196,12 +196,12 @@ export function riderModel(woman = false, fine = false) {
   return new Float32Array(out);
 }
 
-// The jerseys' designs (DRESS): of one colour, or with a second as
-// a band, hoops, sides, a yoke, a lower half, a stripe, a sash or a chevron.
-export const DESIGNS = ['plain', 'band', 'hoops', 'sides', 'yoke', 'halves', 'stripe', 'sash', 'chevron'];
 // How the shader dresses a rider: the colour (LOOKS) of a corner of a part
-// (PARTS), at p on its bone, facing n there, by the rider's uDesign and uCut
-// (lookOf); and kit, what it is made of (KIT, or none past its end).
+// (PARTS), at p on its bone, facing n there, by the rider's uDesign (one of
+// engine/kit.js's DESIGNS) and uCut (lookOf); how much of the jersey's second
+// colour lies on it there, two; and kit, what it is made of (KIT, or none
+// past its end). A design is as soft at its edges as a pixel is wide (w), and
+// evens out where that is wider than what it repeats.
 const glsl = (name, list) => list.map((k, i) => `const int ${name}_${(k.name || k).toUpperCase()} = ${i};`).join('\n');
 const MADE = KIT.map(k => k.name), LOOK = Object.fromEntries(LOOKS.map((k, i) => [k, i]));
 export const DRESS = `uniform float uDesign;
@@ -211,25 +211,56 @@ ${glsl('L', LOOKS)}
 ${glsl('D', DESIGNS)}
 const int LOOK_OF[${PARTS.length}] = int[](${PARTS.map(p => LOOK[p.look]).join(', ')});
 const int KIT_OF[${PARTS.length}] = int[](${PARTS.map(p => (p.kit ? MADE.indexOf(p.kit) : KIT.length)).join(', ')});
-// The jersey's second colour on the torso, by its design (DESIGNS).
-bool accent(int d, highp vec3 p, vec3 n) {
-  float z = p.z, x = abs(p.x);
-  if (d == D_BAND) return z > 0.3 && z < 0.37;
-  if (d == D_HOOPS) return z > 0.12 && z < 0.5 && fract((z - 0.12) / 0.11) < 0.45;
-  if (d == D_SIDES) return abs(n.x) > 0.72;
-  if (d == D_YOKE) return z > 0.42;
-  if (d == D_HALVES) return z < 0.25;
-  if (d == D_STRIPE) return x < 0.035;
-  if (d == D_SASH) return abs(p.x + (z - 0.3) * 0.9) < 0.05;
-  if (d == D_CHEVRON) return abs(z - 0.36 + x * 0.7) < 0.035;
-  return false;
+float over(highp float x, float edge, float w) { return clamp((x - edge) / w + 0.5, 0.0, 1.0); }
+float between(highp float x, float a, float b, float w) { return over(x, a, w) - over(x, b, w); }
+// The first 'part' of every 'size'.
+float every(highp float x, float size, float part, float w) {
+  highp float at = fract(x / size) * size;
+  return mix(between(at, 0.0, part * size, w) + over(at, size, w), part, clamp(1.5 * w / size - 0.5, 0.0, 1.0));
 }
-int dress(int part, highp vec3 p, vec3 n, out int kit) {
+// Dots, n round a part r thick: v along it.
+float dots(highp vec3 p, float n, float r, float w) {
+  highp float row = p.z / 0.082, u = atan(p.x, p.y) / 6.2831853 * n + 0.5 * mod(floor(row), 2.0);
+  highp vec2 at = (vec2(fract(u), fract(row)) - 0.5) * vec2(6.2831853 * r / n, 0.082);
+  return mix(1.0 - over(length(at), 0.027, w), 0.32, clamp(w / 0.05 - 0.5, 0.0, 1.0));
+}
+// How much of the second colour is on the torso here, and on a sleeve.
+float onTorso(int d, highp vec3 p, vec3 n, float w) {
+  highp float z = p.z, x = abs(p.x);
+  if (d == D_BAND) return between(z, 0.3, 0.37, w);
+  if (d == D_HOOPS) return z > 0.12 && z < 0.5 ? every(z - 0.12, 0.11, 0.45, w) : 0.0;
+  if (d == D_SIDES) return abs(n.x) > 0.72 ? 1.0 : 0.0;
+  if (d == D_YOKE) return over(z, 0.42, w);
+  if (d == D_HALVES) return 1.0 - over(z, 0.25, w);
+  if (d == D_STRIPE) return 1.0 - over(x, 0.035, w);
+  if (d == D_SASH) return 1.0 - over(abs(p.x + (z - 0.3) * 0.9), 0.05, w);
+  if (d == D_CHEVRON) return 1.0 - over(abs(z - 0.36 + x * 0.7), 0.035, w);
+  if (d == D_PANEL) return between(z, 0.225, 0.425, w) - between(z, 0.24, 0.252, w) - between(z, 0.398, 0.41, w);
+  if (d == D_STRIPES) return every(p.x + 0.0135, 0.054, 0.5, w);
+  if (d == D_DOTS) return dots(p, 11.0, 0.155, w);
+  if (d == D_FADE) return 0.2 * (over(z, 0.14, w) + over(z, 0.215, w) + over(z, 0.29, w) + over(z, 0.365, w) + over(z, 0.44, w));
+  return 0.0;
+}
+float onSleeve(int d, highp vec3 p, float end, float w) {
+  float hem = over(p.z, end - 0.025, w);
+  if (d == D_SIDES || d == D_YOKE || d == D_FADE) return 1.0;
+  if (d == D_HOOPS) return max(hem, every(p.z - 0.03, 0.11, 0.45, w));
+  if (d == D_DOTS) return max(hem, dots(p, 4.0, 0.05, w));
+  return hem;
+}
+int dress(int part, highp vec3 p, vec3 n, out int kit, out float two) {
   int d = int(uDesign + 0.5), c = LOOK_OF[part];
+  highp vec3 wide = fwidth(p);
+  float w = max(0.0004, length(wide) * 0.8);
   kit = KIT_OF[part];
-  if (part == P_JERSEY) c = p.z < ${HEM} ? L_SHORTS : p.z > ${NECK} ? L_SKIN : p.z > ${COLLAR} || accent(d, p, n) ? L_ACCENT : L_JERSEY;
-  else if (part == P_SLEEVE) c = p.z > uCut.z * ${UPPER} ? L_SKIN : d == D_SIDES || d == D_YOKE || p.z > uCut.z * ${UPPER} - 0.025 ? L_ACCENT : L_JERSEY;
-  else if (part == P_HAND) c = p.z > uCut.w * ${FORE} ? L_GLOVES : L_SKIN;
+  two = 0.0;
+  if (part == P_JERSEY) {
+    c = p.z < ${HEM} ? L_SHORTS : p.z > ${NECK} ? L_SKIN : L_JERSEY;
+    if (c == L_JERSEY) two = max(over(p.z, ${COLLAR}, w), onTorso(d, p, n, d == D_STRIPE || d == D_STRIPES ? max(0.0004, wide.x * 0.8) : w));
+  } else if (part == P_SLEEVE) {
+    c = p.z > uCut.z * ${UPPER} ? L_SKIN : L_JERSEY;
+    if (c == L_JERSEY) two = onSleeve(d, p, uCut.z * ${UPPER}, w);
+  } else if (part == P_HAND) c = p.z > uCut.w * ${FORE} ? L_GLOVES : L_SKIN;
   else if (part == P_THIGH) c = p.z < uCut.x * ${THIGH} ? L_SHORTS : L_SKIN;
   else if (part == P_SHIN) c = p.z > uCut.y * ${SHIN} ? L_SOCKS : L_SKIN;
   else if (part == P_HELMET) c = p.z < 0.13 ? L_DARK : L_HELMET;
@@ -238,46 +269,35 @@ int dress(int part, highp vec3 p, vec3 n, out int kit) {
 }`;
 
 // Black cloth and paint as dark as they are, with light enough on them to show their form.
-const WHITE = '#f4f4f2', BLACK = '#2b2f34', NAVY = '#1d2a44', GREY = '#c9ccd0';
+const [WHITE, BLACK, YELLOW, SKY, NAVY] = COLOURS.slice(8), GREY = '#c9ccd0';
 // Skins from light to dark, and hair, each named in screens/me.js. By a name, from DARK_SKIN on only the dark hair (the first two) or grey.
 export const SKINS = ['#f3d2b6', '#e8bc98', '#d9a47c', '#b97c53', '#8f5a38', '#6a3f26', '#4e2d1c'];
 const DARK_SKIN = 4, GREY_HAIR = '#9a9a96';
 export const HAIRS = ['#1e1612', '#3b2618', '#5b3d28', '#8a5a33', '#b58a52', '#d8bd86', '#8e4325', GREY_HAIR];
+const SOCKS = [0.86, 0.46]; // where short and long ones begin, of the shin from the knee down
 const LENSES = [BLACK, BLACK, '#26314f', '#4a2d5c', '#5e3a14', '#2a4a3a'];
-// A colour as far toward white (t > 0) or black (t < 0).
-const toward = (c, t) => '#' + hex(c).map(v => Math.round(255 * (t > 0 ? lerp(v, 1, t) : v * (1 + t))).toString(16).padStart(2, '0')).join('');
-// 0..1, the same each time for the same text.
-function seeded(text) {
-  let h = 2166136261;
-  for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
-  return () => {
-    h = Math.imul(h ^ (h >>> 15), 2246822507);
-    h = Math.imul(h ^ (h >>> 13), 3266489909);
-    return ((h ^= h >>> 16) >>> 0) / 4294967296;
-  };
-}
-
 // How a rider looks, the same on every screen: by who it is (a name, else
-// its id), in its colour (ui.js's JERSEYS), and as it is or chose: a man or
-// a woman, its weight kg, its skin (1 to 7 of SKINS) and hair (1 to 8 of
-// HAIRS), 0 where not known. Its clothes, skin and hair (paint, by LOOKS,
-// 0..1; skin and hair, which of them), the jersey's design (DESIGNS), where
-// the shorts, the socks, the sleeves and the gloves begin or end (cut, of
-// their bones), whether it wears glasses, how thick it is built (girth: a
-// little more as it is heavier), and how it rides: how its head looks up
-// (nod), its elbows out and its back more or less bent (hunch).
-export function lookOf(who, color, { woman = false, kg = 0, skin = 0, hair = 0 } = {}) {
+// its id), in its colour (engine/kit.js's COLOURS), and as it is or chose: a
+// man or a woman, its weight kg, its skin (1 to 7 of SKINS) and hair (1 to 8
+// of HAIRS), 0 where not known, and its kit (engine/kit.js's CHOICES). Its
+// clothes, skin and hair (wear, a colour each of LOOKS; paint, the same for
+// the shader, 0..1; skin and hair, which of them), the jersey's design (of
+// DESIGNS), where the shorts, the socks, the sleeves and the gloves begin or
+// end (cut, of their bones), whether it wears glasses, how thick it is built
+// (girth: a little more as it is heavier), and how it rides: how its head
+// looks up (nod), its elbows out and its back more or less bent (hunch).
+export function lookOf(who, color, { woman = false, kg = 0, skin = 0, hair = 0, kit } = {}) {
   const r = seeded(`${who}`), pick = list => list[Math.floor(r() * list.length)], between = (a, b) => lerp(a, b, r());
   woman = !!woman;
   const built = woman ? WOMAN : MAN, girth = kg ? Math.min(1.12, Math.max(0.9, (kg / built.kg) ** 0.3)) : 1;
-  const far = (c, from, d) => hex(c).reduce((s, v, i) => s + Math.abs(v - hex(from)[i]), 0) > d;
-  // A second colour, not one to take for skin.
-  const accent = pick([WHITE, WHITE, BLACK, NAVY, '#f2c230', '#d23a32', '#8fd3e8', toward(color, 0.55), toward(color, -0.55)]
-    .filter(c => far(c, color, 0.45) && SKINS.every(k => far(c, k, 0.35))));
+  const far = (c, from, d) => rgb(c).reduce((s, v, i) => s + Math.abs(v - rgb(from)[i]), 0) > d;
+  // A second colour, not one to take for skin; drawn even where it chose its own, so the rest of its kit stays as its name has it.
+  const mine = kitOf(kit), given = pick([WHITE, WHITE, BLACK, NAVY, YELLOW, '#d23a32', SKY, toward(color, 0.55), toward(color, -0.55)]
+    .filter(c => far(c, color, 0.45) && SKINS.every(k => far(c, k, 0.35)))), accent = mine.second ? COLOURS[mine.second - 1] : given;
   // One thing besides the jersey, or none, in its colour; never the shorts, which with the jersey seen from behind are one bulge.
   const own = pick(['frame', 'frame', 'helmet', 'socks', 'shoes', 'gloves', '', '']), or = (k, list) => (own === k ? color : pick(list));
-  const design = Math.floor(r() * DESIGNS.length), gloves = own === 'gloves' ? color : pick([BLACK, '#2b3b44', WHITE, null]);
-  // The skin and the hair as its name has them, drawn even where it chose its own, so the rest stays as its name has it.
+  const design = Math.floor(r() * NAMED), gloves = own === 'gloves' ? color : pick([BLACK, '#2b3b44', WHITE, null]);
+  // The skin and the hair as its name has them, likewise.
   const drawn = Math.floor(r() * SKINS.length), tone = skin >= 1 && skin <= SKINS.length ? skin - 1 : drawn;
   const by = {
     frame: or('frame', [BLACK, WHITE, GREY, accent]), dark: '#20262b', steel: '#8d959b', tyre: '#1f262b',
@@ -287,12 +307,25 @@ export function lookOf(who, color, { woman = false, kg = 0, skin = 0, hair = 0 }
     hair: pick(drawn < DARK_SKIN ? HAIRS : HAIRS.slice(0, 2).concat(GREY_HAIR)), lens: pick(LENSES),
   };
   if (hair >= 1 && hair <= HAIRS.length) by.hair = HAIRS[hair - 1];
-  return {
-    woman, skin: tone + 1, hair: HAIRS.indexOf(by.hair) + 1, design, glasses: r() < 0.7,
-    paint: new Float32Array(LOOKS.flatMap(k => hex(by[k]))),
+  const look = {
+    woman, skin: tone + 1, hair: HAIRS.indexOf(by.hair) + 1, design, glasses: r() < 0.7, wear: by, paint: null,
     cut: [between(0.55, 0.75), between(0.55, 0.75), between(0.6, 0.85), gloves ? 0.8 : 2],
     girth, nod: between(0.1, 0.26), elbows: between(0.25, 0.6), hunch: between(-0.04, 0.06),
   };
+  // What it chose of its kit in place of what its name gives.
+  for (const [k, part] of [['shorts', 'shorts'], ['helmet', 'helmet'], ['socks', 'socks'], ['bike', 'frame']]) if (mine[k]) by[part] = COLOURS[mine[k] - 1];
+  if (mine.design) look.design = mine.design - 1;
+  if (mine.high) look.cut[1] = SOCKS[mine.high - 1];
+  look.paint = new Float32Array(LOOKS.flatMap(k => rgb(by[k])));
+  return look;
+}
+// ... kept, by who it is, for the pictures that ask it every frame. r: a rider as ride.js gives the picture.
+const kept = new Map();
+export function lookFor(r) {
+  const who = r.who || r.id, key = [who, r.color, !!r.woman, r.kg || 0, r.skin || 0, r.hair || 0, ...Object.entries(r.kit || {})].join();
+  if (kept.size > 500) kept.clear();
+  if (!kept.has(key)) kept.set(key, lookOf(who, r.color, r));
+  return kept.get(key);
 }
 
 // How a rider rides (docs/world3d.md, "The riders"), by effort (watts over FTP):

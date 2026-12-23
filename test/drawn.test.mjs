@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BARE, EX, KIND, TREES } from '../web/js/engine/scenery.js';
 import { RIDERS } from '../web/js/engine/company.js';
+import { COLOURS, DESIGNS, NAMED, outfit, seeded } from '../web/js/engine/kit.js';
 import { lightOf } from '../web/js/engine/sky.js';
-import { BONES, BONES_N, DESIGNS, HAIRS, LOOKS, MODES, PARTS, RIDER_CORNER, SKINS, lookOf, pose, riderModel, riding } from '../web/js/view/rider3d.js';
+import { BONES, BONES_N, DRESS, HAIRS, LOOKS, MODES, PARTS, RIDER_CORNER, SKINS, lookFor, lookOf, pose, riderModel, riding } from '../web/js/view/rider3d.js';
 import { LAYERS, Shadows } from '../web/js/view/shadows.js';
-import { JERSEYS } from '../web/js/ui.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
 
 const bone = (m, k) => ({ x: m.slice(k * 16, k * 16 + 3), y: m.slice(k * 16 + 4, k * 16 + 7), z: m.slice(k * 16 + 8, k * 16 + 11), at: m.slice(k * 16 + 12, k * 16 + 15) });
@@ -119,7 +119,7 @@ test('a rider is relaxed, racing or sprinting by its effort', () => {
 
 // Riders look alike only by chance: each by its name the same each time,
 // in its own colour, with a second colour that is not near it, and among
-// them all designs, skins, hair, both with and without glasses and gloves,
+// them all the designs a name gives, skins, hair, both with and without glasses and gloves,
 // shorts, socks and sleeves of different lengths, and ways of riding of
 // their own; all of one build, as their weight is not known.
 test('riders look as they are, each its own', () => {
@@ -135,7 +135,7 @@ test('riders look as they are, each its own', () => {
     assert.ok(l.girth === 1 && l.nod > 0 && l.elbows > 0);
   }
   const kinds = f => new Set(all.map(f)).size;
-  assert.equal(kinds(l => l.design), DESIGNS.length);
+  assert.equal(kinds(l => l.design), NAMED);
   assert.ok(kinds(l => slot(l, 'skin').join()) >= 5 && kinds(l => slot(l, 'hair').join()) >= 5 && kinds(l => slot(l, 'helmet').join()) >= 4);
   assert.ok(kinds(l => l.glasses) === 2 && kinds(l => l.cut[3]) === 2);
   for (const k of ['cut0', 'cut1', 'cut2', 'nod', 'elbows', 'hunch']) {
@@ -143,7 +143,7 @@ test('riders look as they are, each its own', () => {
   }
 });
 
-// A rider's clothes go together as real ones do, in every jersey colour:
+// A rider's clothes go together as real ones do, in every bright jersey:
 // besides the jersey at most one thing in its colour, never the shorts (with
 // the jersey, one bulge over the saddle from behind); no second colour that
 // looks like skin (a peach helmet reads as a bald head); and on a dark skin
@@ -151,7 +151,7 @@ test('riders look as they are, each its own', () => {
 test('riders wear what goes together', () => {
   const slot = (l, k) => Array.from(l.paint.slice(LOOKS.indexOf(k) * 3, LOOKS.indexOf(k) * 3 + 3), v => Math.round(v * 255));
   const apart = (a, b) => a.reduce((s, v, j) => s + Math.abs(v - b[j]), 0), rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-  const all = JERSEYS.flatMap(color => Array.from({ length: 300 }, (_, i) => ({ color, l: lookOf(`rider ${i}`, color, { woman: i % 2 === 0 }) })));
+  const all = COLOURS.slice(0, 8).flatMap(color => Array.from({ length: 300 }, (_, i) => ({ color, l: lookOf(`rider ${i}`, color, { woman: i % 2 === 0 }) })));
   const skins = [...new Set(all.map(({ l }) => slot(l, 'skin').join()))].map(k => k.split(',').map(Number)).sort((a, b) => apart(b, [0, 0, 0]) - apart(a, [0, 0, 0]));
   assert.equal(skins.length, 7);
   const darkest = skins.slice(-3).map(k => k.join());
@@ -188,7 +188,7 @@ test('a rider looks as chosen', () => {
     const own = { skin: 1 + (i % 7), hair: 1 + (i % 8) }, named = lookOf(`rider ${i}`, '#7a4fd0'), chosen = lookOf(`rider ${i}`, '#7a4fd0', own);
     assert.deepEqual([chosen.skin, chosen.hair], [own.skin, own.hair]);
     assert.deepEqual([slot(chosen, 'skin'), slot(chosen, 'hair')], [rgb(SKINS[own.skin - 1]), rgb(HAIRS[own.hair - 1])]);
-    const rest = l => ({ ...l, skin: 0, hair: 0, paint: LOOKS.filter(k => !['skin', 'hair'].includes(k)).map(k => slot(l, k).join()) });
+    const rest = l => ({ ...l, skin: 0, hair: 0, wear: { ...l.wear, skin: '', hair: '' }, paint: LOOKS.filter(k => !['skin', 'hair'].includes(k)).map(k => slot(l, k).join()) });
     assert.deepEqual(rest(chosen), rest(named), 'the rest as by the name');
     assert.deepEqual(lookOf(`rider ${i}`, '#7a4fd0', { skin: 9, hair: -1 }), named);
     assert.equal(lookOf(`rider ${i}`, '#7a4fd0', { skin: own.skin }).hair, named.hair, 'a skin chosen keeps the hair of the name');
@@ -197,6 +197,32 @@ test('a rider looks as chosen', () => {
     const l = lookOf(name, '#1f6feb', own);
     assert.deepEqual([l.woman, l.skin, l.hair], [own.woman, own.skin, own.hair], name);
   }
+});
+
+// A kit chosen (engine/kit.js) is the one worn, by the numbers for the shader
+// and by the colours for the flat pictures alike, whatever the name would
+// give, and changes nothing else; what is not chosen stays as the name has
+// it, but for what it had in the second colour; and a number that is not
+// there is none. Kept by who it is: a kit changed is another look.
+test('a rider wears the kit it chose', () => {
+  const slot = (l, k) => '#' + Array.from(l.paint.slice(LOOKS.indexOf(k) * 3, LOOKS.indexOf(k) * 3 + 3), v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  const r = seeded('kits'), WORN = { second: 'accent', shorts: 'shorts', helmet: 'helmet', socks: 'socks', bike: 'frame' };
+  for (let i = 0; i < 60; i++) {
+    const color = COLOURS[i % COLOURS.length], kit = outfit(i % COLOURS.length, r), named = lookOf(`rider ${i}`, color), l = lookOf(`rider ${i}`, color, { kit });
+    assert.equal(DESIGNS[l.design], DESIGNS[kit.design - 1]);
+    for (const [k, part] of Object.entries(WORN)) assert.deepEqual([slot(l, part), l.wear[part]], [COLOURS[kit[k] - 1], COLOURS[kit[k] - 1]], k);
+    assert.ok(kit.high === 1 ? l.cut[1] > 0.8 : l.cut[1] < 0.5, 'its socks short or long');
+    for (const k of ['woman', 'skin', 'hair', 'glasses', 'girth', 'nod', 'elbows', 'hunch']) assert.equal(l[k], named[k], k);
+    for (const k of ['jersey', 'skin', 'hair', 'lens', 'tyre']) assert.equal(slot(l, k), slot(named, k), k);
+    assert.deepEqual([l.cut[0], l.cut[2], l.cut[3]], [named.cut[0], named.cut[2], named.cut[3]]);
+    const helmet = lookOf(`rider ${i}`, color, { kit: { helmet: 4 } });
+    assert.deepEqual({ ...helmet.wear, helmet: '' }, { ...named.wear, helmet: '' }, 'a helmet alone');
+    assert.deepEqual(lookOf(`rider ${i}`, color, { kit: { design: 99, second: -1, bike: 'x' } }), named);
+  }
+  const me = { who: 'Eva', color: COLOURS[2], kit: { design: 12 } };
+  assert.ok(lookFor(me) === lookFor({ ...me, kit: { design: 12 } }) && lookFor(me) !== lookFor({ ...me, kit: { design: 11 } }) && lookFor({ ...me, kit: { design: 11 } }).design === 10);
+  // The shader knows every design by name.
+  for (const [i, k] of DESIGNS.entries()) assert.ok(DRESS.includes(`const int D_${k.toUpperCase()} = ${i};`) && (k === 'plain' || DRESS.includes(`d == D_${k.toUpperCase()}`)), k);
 });
 
 // Who chose nothing looks as their name had it before riders could choose:

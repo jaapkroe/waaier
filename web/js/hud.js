@@ -3,10 +3,11 @@
 // the settings (screenTab), kept under one key, `hud`. The ride
 // (screens/ride.js) and the drawing of it in the settings are dressed alike:
 // the same elements and classes (computer, wear), the same css.
+import { hexOf } from './engine/kit.js';
 import { WORKOUTS } from './engine/workout.js';
 import { bars } from './screens/graphs.js';
 import { store } from './store.js';
-import { JERSEYS, T, choice, fill, fmt, h, icon, inkOn, sheet, toggle } from './ui.js';
+import { T, choice, fill, fmt, h, icon, inkOn, sheet, toggle } from './ui.js';
 
 // The parts, in the order of the settings: key, name, what it is, and
 // whether it is on until chosen otherwise.
@@ -146,7 +147,7 @@ const svg = (box, ...paths) => {
 // ride's own css lays them out, upright or sideways.
 function drawing() {
   const o = hud();
-  const tile = (name, color, live, mine) => h('span', { class: 'tile' + (mine ? ' mine' : ''), style: { '--c': JERSEYS[color], '--on': inkOn(JERSEYS[color]) } },
+  const tile = (name, color, live, mine) => h('span', { class: 'tile' + (mine ? ' mine' : ''), style: { '--c': hexOf(color), '--on': inkOn(hexOf(color)) } },
     h('span', { class: 'shot' }, h('i', { class: 'jersey' }, name[0])), h('span', { class: 'cap' }, h('b', {}, h('span', {}, name)), h('span', { class: 'live' }, live)));
   const gap = (up, text) => h('span', { class: 'gap' }, icon(up ? 'up' : 'down'), text);
   const dash = h('div', { class: 'dash', style: { '--zone': 'var(--z3)' } });

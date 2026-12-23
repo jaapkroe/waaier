@@ -14,6 +14,8 @@ import { BACK, EX, Pace, acrossAt, camera, half, lens, pathAt, room } from '../e
 import { lightOf, seasonal, shade, tone } from '../engine/sky.js';
 import { animal, bird, coach, house, mill, post, shape, sign, tower, tractor, tree } from './blocks.js';
 import { CROPS, colours } from './flat.js';
+import { cyclist } from './rider2d.js';
+import { lookFor } from './rider3d.js';
 
 const SIGHT = 340; // m: so far the squares of the land are drawn; beyond it only the skyline
 const NEAR = 1;    // m: nothing nearer is drawn
@@ -150,7 +152,8 @@ export class World {
   // How far gone into the haze what is f m off is: in fog soon, on a clear day hardly.
   #haze(f) { return this.p.L.fog ? 1 - Math.exp(-f / 55) : Math.min(0.3, Math.max(0, f - 110) / 800); }
 
-  // s: {route, d, riders: [{id, who, kg, d, color, name, cadence, racing, sprinting, side, lead, me, woman}], eye, bare, dt, wider, lines, frame, horizon, center}
+  // s: {route, d, riders: [{id, who, kg, d, color, name, hue, cadence, racing, sprinting, side, lead, me, woman, skin, hair, kit}],
+  // eye, bare, dt, wider, lines, frame, horizon, center}
   // lines: those across the road (engine/lines.js).
   // side and eye: metres right of the riders' path, of a rider and of the camera.
   // wider: m further back, for the wide view. frame: the part of the picture
@@ -536,7 +539,7 @@ export class World {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(lean);
-    cyclist(ctx, 0, 0, k, rider, turned);
+    cyclist(ctx, 0, 0, k, lookFor(rider), turned, rider.sprinting);
     ctx.restore();
   }
 
@@ -601,63 +604,13 @@ export function rain(ctx, w, h, L, t) {
   ctx.stroke();
 }
 
-// A rider from behind, standing on the road at (x, y), k px to a metre; a:
-// the cranks' angle. Sprinting, out of the saddle (r.sprinting, 0 to 1,
-// rider3d.js's riding), the rider is higher and the bike rocks from side to
-// side under them with each stroke.
-export function cyclist(ctx, x, y, k, r, a) {
-  const limb = (pts, width, color) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width * k;
-    ctx.beginPath();
-    pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px * k, y - py * k) : ctx.moveTo(x + px * k, y - py * k)));
-    ctx.stroke();
-  };
-  const up = r.sprinting || 0;
-  const lift = up * 0.2;
-  const rock = Math.sin(a) * up * 0.12; // how far the bike leans, per metre of height
-  const sway = Math.sin(a) * (0.015 + up * 0.02);
-  ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.fillStyle = 'rgba(40,50,50,.18)';
-  ctx.beginPath();
-  ctx.ellipse(x, y, 0.34 * k, 0.07 * k, 0, 0, 7);
-  ctx.fill();
-  limb([[0, 0.03], [rock * 0.66, 0.66]], 0.05, '#22333b'); // the wheel
-  if (up > 0.3) limb([[rock * 0.92 - 0.06, 0.93], [rock * 0.92 + 0.06, 0.93]], 0.08, '#22333b'); // the saddle, in sight
-  for (const s of [-1, 1]) {
-    const foot = 0.3 + 0.16 * Math.sin(a + (s > 0 ? Math.PI : 0));
-    const knee = [s * 0.14 + rock * 0.5, 0.42 + foot * 0.55 + lift * 0.7];
-    const ankle = [s * 0.12 + rock * foot, foot];
-    limb([[s * 0.1 + sway, 0.92 + lift], knee], 0.14, '#2b3b44');
-    limb([knee, ankle], 0.095, '#e0b394');
-    limb([ankle, [ankle[0], foot - 0.04]], 0.1, '#fff');
-  }
-  for (const s of [-1, 1]) limb([[s * 0.17 + sway, 1.34 + lift], [s * 0.25 + rock * 1.1, 1.1 + lift * 0.4], [s * 0.2 + rock, 0.98]], 0.085, r.color); // arms
-  limb([[sway, 0.97 + lift], [0, 1.0 + lift]], 0.3, '#2b3b44');
-  const top = (dy, dx = 0) => [x + (sway + dx) * k, y - (dy + lift) * k];
-  ctx.fillStyle = r.color;
-  ctx.beginPath();
-  ctx.moveTo(...top(0.98, -0.14));
-  ctx.quadraticCurveTo(...top(1.3, -0.26), ...top(1.43, -0.16));
-  ctx.lineTo(...top(1.43, 0.16));
-  ctx.quadraticCurveTo(...top(1.3, 0.26), ...top(0.98, 0.14));
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.9)';
-  ctx.fillRect(...top(1.27, -0.2), 0.4 * k, 0.07 * k);
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.ellipse(...top(1.56), 0.12 * k, 0.14 * k, 0, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = r.color;
-  ctx.fillRect(...top(1.7, -0.025), 0.05 * k, 0.24 * k);
-}
-
-// A rider's name over their head, where no other is yet (taken).
+// A rider's name over their head, where no other is yet (taken), after a dot
+// of the colour the rider has on the tiles and the profile (hue).
 export function tag(ctx, x, y, k, r, taken) {
   const size = Math.max(12, Math.min(17, 0.2 * k));
   ctx.font = `600 ${size}px Overpass, sans-serif`;
   ctx.textAlign = 'center';
-  const w = ctx.measureText(r.name).width + size;
+  const dot = r.hue ? size * 0.85 : 0, w = ctx.measureText(r.name).width + size + dot;
   const top = y - 1.85 * k - size;
   // Wholly in the picture, over a rider who is in it.
   const room = ctx.canvas.clientWidth || Infinity;
@@ -670,5 +623,13 @@ export function tag(ctx, x, y, k, r, taken) {
   ctx.roundRect(x - w / 2, top, w, size * 1.45, 4);
   ctx.fill();
   ctx.fillStyle = '#14303d';
-  ctx.fillText(r.name, x, top + size * 1.06);
+  ctx.fillText(r.name, x + dot / 2, top + size * 1.06);
+  if (!dot) return;
+  ctx.fillStyle = r.hue;
+  ctx.strokeStyle = 'rgba(20,48,61,.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(x - w / 2 + size * 0.75, top + size * 0.72, size * 0.34, 0, 7);
+  ctx.fill();
+  ctx.stroke();
 }

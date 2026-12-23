@@ -6,7 +6,7 @@
 // seconds. Beside the slope, the road's surface where it is no plain road.
 import { gap } from '../engine/race.js';
 import { ahead, outlook, place, setts, surfaceAt } from '../engine/route.js';
-import { JERSEYS, T, fmt, h, icon, inkOn } from '../ui.js';
+import { T, fmt, h, icon, inkOn } from '../ui.js';
 
 // The one that follows the road: metres behind me, ahead, and a height every
 // so many metres. Me at a third, to see who comes behind as well as ahead.
@@ -210,7 +210,7 @@ export class Course {
     for (const st of [...piles.filter(st => !st.all.includes(mine)), ...piles.filter(st => st.all.includes(mine))]) {
       for (let i = st.shown.length - 1; i >= 0; i--) {
         const o = st.shown[i];
-        dot(g, st.x, st.ys[i], R, JERSEYS[o.color] || '#888888', o.me ? this.ink : o.lead ? this.lead : this.paper, ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
+        dot(g, st.x, st.ys[i], R, o.color || '#888888', o.me ? this.ink : o.lead ? this.lead : this.paper, ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
       }
       if (st.more) more(g, st.at, st.ys[0], st.tw, `+${st.more}`, this.ink, this.paper);
     }
@@ -380,6 +380,8 @@ function dot(g, x, y, r, fill, ring, letter, me) {
   g.lineWidth = me ? 3 : 2;
   g.strokeStyle = ring;
   g.stroke();
+  // A light one has a thin line round it, or it is lost on the look's paper.
+  if (inkOn(fill) === '#000' && !me) { g.lineWidth = 1; g.strokeStyle = 'rgba(20,48,61,.55)'; g.beginPath(); g.arc(x, y, r + 1, 0, Math.PI * 2); g.stroke(); }
   if (!letter) return;
   g.fillStyle = inkOn(fill);
   g.font = `800 ${Math.round(r * 1.25)}px Overpass, system-ui, sans-serif`;

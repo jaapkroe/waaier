@@ -1433,7 +1433,8 @@ func TestLevelsStay(t *testing.T) {
 
 // What the coach needs of a rider: the threshold heart rate, their own level.
 // A maximum heart rate not given stays 0: no number to work out shares of.
-// How the rider is drawn: a skin of the seven, a hair of the eight, else by their name.
+// How the rider is drawn: a skin of the seven, a hair of the eight, else by
+// their name; a kit's numbers as they are, but none this server does not know.
 func TestProfile(t *testing.T) {
 	for _, c := range []struct{ in, want profile }{
 		{profile{Name: "a", Lthr: 300, Own: 2}, profile{Name: "a", Ftp: 50, Lthr: 220, Own: 1.2}},
@@ -1446,6 +1447,8 @@ func TestProfile(t *testing.T) {
 		{profile{Name: "a", Meter: true}, profile{Name: "a", Ftp: 50}},
 		{profile{Name: "a", Woman: true, Skin: 3, Hair: 8}, profile{Name: "a", Ftp: 50, Woman: true, Skin: 3, Hair: 8}},
 		{profile{Name: "a", Skin: 9, Hair: -2}, profile{Name: "a", Ftp: 50, Skin: 7}},
+		{profile{Name: "a", Color: 17, Kit: kit{13, 18, 10, 1, 9, 2, 18}}, profile{Name: "a", Ftp: 50, Color: 17, Kit: kit{13, 18, 10, 1, 9, 2, 18}}},
+		{profile{Name: "a", Color: 18, Kit: kit{14, 19, -1, 3, 99, 3, 0}}, profile{Name: "a", Ftp: 50, Color: 17, Kit: kit{Helmet: 3}}},
 	} {
 		if c.in.clean(); c.in != c.want {
 			t.Errorf("%+v, not %+v", c.in, c.want)
@@ -1456,6 +1459,20 @@ func TestProfile(t *testing.T) {
 			t.Errorf("MAX_RIDERS=%q: %d, not %d", v, got, want)
 		}
 	}
+}
+
+// What a rider wears reaches the others, in the ride too; of a newer app's
+// kit what this server knows, and an older app's rider has none.
+func TestKit(t *testing.T) {
+	s, _ := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	a.say(`{"t":"start"}`)
+	b.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
+	a.say(`{"t":"me","rider":{"name":"Jaap","color":10,"kit":{"design":12,"second":7,"high":2,"bike":99,"shoes":4}}}`)
+	b.until("his kit", func(v *view) bool {
+		return v.T == "room" && v.Room.Riders[0].Color == 10 && v.Room.Riders[0].Kit == kit{Design: 12, Second: 7, High: 2} && v.Room.Riders[1].Kit == kit{}
+	})
 }
 
 // soon: until ok, for a while.

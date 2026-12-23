@@ -3,6 +3,7 @@
 // already is not taken twice: rides are the same by their id, the moment they
 // began.
 import { validClub } from './club.js';
+import { CHOICES, COLOURS } from './kit.js';
 import { stats } from './recorder.js';
 import { unpack } from './route.js';
 import { validCourse, valid as validSky } from './sky.js';
@@ -49,8 +50,9 @@ const list = (x, most, ok) => Array.isArray(x) && x.length <= most && x.every(ok
 const ME = {
   name: x => typeof x === 'string' && x.length <= 16, kg: x => within(x, 35, 160), level: one(...LEVELS.map(l => l[0])),
   ftp: x => x === 0 || within(x, 50, 600), maxhr: x => x === 0 || within(x, 120, 230), age: x => x === 0 || within(x, 12, 99),
-  lthr: x => x === 0 || within(x, 100, 220), map: x => x === 0 || within(x, 100, 1500), color: x => Number.isInteger(x) && x >= 0 && x <= 7,
+  lthr: x => x === 0 || within(x, 100, 220), map: x => x === 0 || within(x, 100, 1500), color: x => Number.isInteger(x) && x >= 0 && x < COLOURS.length,
   steep: x => within(x, 0, 1), erg: flag, woman: flag, skin: x => Number.isInteger(x) && x >= 0 && x <= 7, hair: x => Number.isInteger(x) && x >= 0 && x <= 8,
+  kit: x => obj(x) && Object.entries(x).every(([k, v]) => Object.hasOwn(CHOICES, k) && Number.isInteger(v) && v >= 0 && v <= CHOICES[k]),
 };
 const plan = p => obj(p) && one('ride', 'workout')(p.mode) && typeof p.route === 'string' && p.route.length <= 64
   && [p.even, p.together].every(x => x === undefined || flag(x)) && (p.workout === undefined || valid(p.workout))

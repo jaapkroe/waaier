@@ -156,9 +156,41 @@ type profile struct {
 	Woman bool    `json:"woman,omitempty"` // the rider is drawn as a woman
 	Skin  int     `json:"skin,omitempty"`  // the rider's skin, 1 light to 7 dark; 0: by their name
 	Hair  int     `json:"hair,omitempty"`  // the rider's hair, 1 to 8 (web/js/view/rider3d.js's HAIRS); 0: by their name
+	Kit   kit     `json:"kit,omitzero"`    // what the rider wears
 	Ready bool    `json:"ready"`           // a trainer is connected, or a power meter
 	Meter bool    `json:"meter,omitempty"` // ready with a power meter only: no trainer
 	Watch bool    `json:"watch,omitempty"` // watches or coaches: no place on the road
+}
+
+// kit is what a rider wears, by the numbers of web/js/engine/kit.js (its
+// CHOICES): each from 1, 0 as their name has it. The jersey's own colour is
+// the profile's Color.
+type kit struct {
+	Design int `json:"design,omitempty"` // of the jersey
+	Second int `json:"second,omitempty"` // the design's colour
+	Shorts int `json:"shorts,omitempty"`
+	Helmet int `json:"helmet,omitempty"`
+	Socks  int `json:"socks,omitempty"`
+	High   int `json:"high,omitempty"` // the socks: 1 short, 2 long
+	Bike   int `json:"bike,omitempty"`
+}
+
+// How many colours (COLOURS) and designs (DESIGNS) web/js/engine/kit.js has.
+const (
+	colours = 18
+	designs = 13
+)
+
+// A number this server does not know, of a newer app's, is as none chosen.
+func (k *kit) clean() {
+	for _, x := range []struct {
+		n    *int
+		most int
+	}{{&k.Design, designs}, {&k.Second, colours}, {&k.Shorts, colours}, {&k.Helmet, colours}, {&k.Socks, colours}, {&k.High, 2}, {&k.Bike, colours}} {
+		if *x.n < 0 || *x.n > x.most {
+			*x.n = 0
+		}
+	}
 }
 
 func (p *profile) clean() {
@@ -185,8 +217,9 @@ func (p *profile) clean() {
 	if p.Own != 0 {
 		p.Own = clamp(p.Own, 0.8, 1.2)
 	}
-	p.Color = min(7, max(0, p.Color))
+	p.Color = min(colours-1, max(0, p.Color))
 	p.Skin, p.Hair = min(7, max(0, p.Skin)), min(8, max(0, p.Hair))
+	p.Kit.clean()
 	p.Meter = p.Meter && p.Ready
 }
 

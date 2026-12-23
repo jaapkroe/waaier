@@ -3,6 +3,7 @@ import { sensors, supported } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { Mean, leaderOf } from '../engine/group.js';
 import { ALONG } from '../engine/bunch.js';
+import { hexOf, looksOf } from '../engine/kit.js';
 import { keepsLeft } from '../engine/lands.js';
 import { lines } from '../engine/lines.js';
 import { nameAt, names } from '../engine/names.js';
@@ -23,7 +24,7 @@ import { FIELDS, computer, hud, nextField, setField, settle, wear } from '../hud
 import { GEARS, myFtp, myMaxHr, myName, setOwn } from '../session.js';
 import { cue } from '../sound.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, icon, inkOn, note, placeNote, relive, sheet, stepper } from '../ui.js';
+import { T, ZONES, btn, choice, fill, fmt, h, icon, inkOn, note, placeNote, relive, sheet, stepper } from '../ui.js';
 import { Course } from '../view/course.js';
 import { Loading, bakeBar } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
@@ -515,7 +516,7 @@ export function rideScreen(app) {
         // Every tile is a button: the picture large, a thumbs-up, what its
         // share means; for the coach and the host more.
         const f = h('button', { type: 'button', class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : '') + (asks ? ' asked' : ''), 'data-id': r.id,
-          style: { '--c': JERSEYS[r.color], '--on': inkOn(JERSEYS[r.color]) }, 'aria-label': label, onclick: mineTile ? app.me : () => riderSheet(r) },
+          style: { '--c': s.hues.get(r.id), '--on': inkOn(s.hues.get(r.id)) }, 'aria-label': label, onclick: mineTile ? app.me : () => riderSheet(r) },
           h('div', { class: 'shot' + (mineTile ? ' self' : '') },
             v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(r.name || '').trim()][0] || '?').toUpperCase()),
             r.call && !r.call.mic && icon('micOff')),
@@ -1048,6 +1049,7 @@ export function rideScreen(app) {
     const cad = v.cadence ?? ((v.power || 0) > 20 ? 85 : 0);
     // The camera: BACK m behind me, or in the wide view (not over photos)
     // back as far as who rides behind me, gliding there and back.
+    const hue = s.hues;
     const moved = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since }));
     const view = three && !bare ? shown : world;
     if (turns) weather(past);
@@ -1057,8 +1059,8 @@ export function rideScreen(app) {
     // The map in the corner: near me where I ride in its middle, or who watches where the group is.
     if (corner) {
       const here = spot(s.route, d);
-      corner.update(!s.watching && { ...here, c: JERSEYS[me.color] }, here,
-        moved.map(o => ({ ...spot(s.route, o.d), c: JERSEYS[s.room?.riders.find(x => x.id === o.id)?.color || 0] })));
+      corner.update(!s.watching && { ...here, c: hue.get(s.you) }, here,
+        moved.map(o => ({ ...spot(s.route, o.d), c: hue.get(o.id) || hexOf() })));
     }
     const to = wide && !bare ? wideBack(d, moved.map(o => o.d)) - BACK : 0;
     wider += (to - wider) * Math.min(1, dt * 1.5);
@@ -1075,12 +1077,12 @@ export function rideScreen(app) {
     if (!dark || bare) view.draw({
       route: s.route, lines: across, d, dt, clock: s.now() / 1000, bare, eye: mine.side, frame, wider, riders: [
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
-        !s.watching && { id: s.you, who: myName(), woman: me.woman, skin: me.skin, hair: me.hair, kg: me.kg, d, me: true, color: JERSEYS[me.color], cadence: cad,
+        !s.watching && { id: s.you, who: myName(), ...looksOf(me), kg: me.kg, d, me: true, color: hexOf(me.color), cadence: cad,
           ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), v: s.ride.v, ...mine,
-          ...(wider > 5 && !zen ? { name: T('Jij', 'You') } : {}) },
+          ...(wider > 5 && !zen ? { name: T('Jij', 'You'), hue: hue.get(s.you) } : {}) },
         ...line.map(o => {
           const r = s.room?.riders.find(x => x.id === o.id);
-          return { id: o.id, who: r?.name, woman: r?.woman, skin: r?.skin, hair: r?.hair, d: o.d, color: JERSEYS[r?.color || 0], name: zen ? '' : r?.name,
+          return { id: o.id, who: r?.name, ...looksOf(r), d: o.d, color: hexOf(r?.color), name: zen ? '' : r?.name, hue: hue.get(o.id),
             cadence: o.cadence,
             ...mode(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: o.id === front,
             v: o.speed || 0, ...s.bunch.of(o.id, o.d, since) };
@@ -1089,9 +1091,9 @@ export function rideScreen(app) {
     });
     // On the profile: all of us, a dot each; who watches has none. With the
     // speeds and where each was when, for the gaps between the groups.
-    course?.draw(d, [!s.watching && { d, color: me.color, name: me.name, me: true, speed: s.ride.speed, trail: s.trails.get(s.you) }, ...s.others.map(o => {
+    course?.draw(d, [!s.watching && { d, color: hue.get(s.you), name: me.name, me: true, speed: s.ride.speed, trail: s.trails.get(s.you) }, ...s.others.map(o => {
       const r = s.room?.riders.find(x => x.id === o.id);
-      return { d: o.d + (o.speed || 0) * since, color: r?.color, name: r?.name, speed: o.speed, trail: s.trails.get(o.id) };
+      return { d: o.d + (o.speed || 0) * since, color: hue.get(o.id), name: r?.name, speed: o.speed, trail: s.trails.get(o.id) };
     })].filter(Boolean), s.since);
     meter?.add(performance.now() - t0, three && !bare ? shown : null);
   };

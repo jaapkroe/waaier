@@ -91,6 +91,17 @@ test('a setting or a ride of another kind than the app makes stays out: nothing 
   assert.equal(B.read({ waaier: 'backup', settings: { workouts: [null], routes: [{}], records: { x: 1 } }, rides: [] }).settings.workouts, undefined, 'none of them: nothing');
 });
 
+// What I wear (engine/kit.js) comes along with my colour, whole or not at
+// all: a number that is not there, or a part of another kind, and I am
+// dressed by my name.
+test('the kit comes along', () => {
+  const of = me => B.read(JSON.parse(JSON.stringify(B.backup([], { me })))).settings.me;
+  const me = { color: 17, kit: { design: 12, second: 7, high: 2 } };
+  assert.deepEqual(of(me), me);
+  assert.deepEqual(of({ color: 2, kit: {} }), { color: 2, kit: {} });
+  for (const kit of [{ design: 99 }, { cape: 1 }, { second: 'rood' }, [1], 'x', null]) assert.deepEqual(of({ color: 18, name: 'Eva', kit }), { name: 'Eva' }, JSON.stringify(kit));
+});
+
 test('the clubs ridden with come along, at most three, those here first', () => {
   const here = { clubs: [{ name: 'dinsdag-team', when: { day: 2, min: 1170 } }] };
   const there = { clubs: [{ name: 'wtc-de-waaier', when: null }, { name: 'dinsdag-team', when: null }, { name: 'X', when: null },

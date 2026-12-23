@@ -2,6 +2,7 @@
 import { KEPT, backup, merge, read, settle, zip } from '../engine/backup.js';
 import { encode } from '../engine/fit.js';
 import { EFFORTS, against, countWith, describe, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, totals, zoneTimes } from '../engine/history.js';
+import { apart } from '../engine/kit.js';
 import { BADGES, earned, ranking, result, roadRecords, streak, update } from '../engine/race.js';
 import { fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
@@ -13,7 +14,7 @@ import * as endurain from '../endurain.js';
 import * as icu from '../intervals.js';
 import * as strava from '../strava.js';
 import { auto, endurainSheet, intervalsSheet, linkSheet, stravaSheet } from './links.js';
-import { JERSEYS, T, ZONES, btn, choice, fill, fmt, h, lang, note, saveFile, sheet, toggle } from '../ui.js';
+import { T, ZONES, btn, choice, fill, fmt, h, lang, note, saveFile, sheet, toggle } from '../ui.js';
 import { ftpSteps, heights, loadLines, rideGraphs, zoneBars } from './graphs.js';
 import { track } from './map.js';
 import { ask, meaning } from '../words.js';
@@ -54,9 +55,11 @@ function stretchName(id, segs = []) {
 const behindOf = x => '+' + (x < 60 ? `${fmt.num(x, x < 10 ? 1 : 0)} s` : fmt.time(x));
 const nth = n => T(`${n}e`, n + (Math.floor(n / 10) % 10 === 1 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'));
 
+// The riders of a race, each with a colour they are told apart by.
+const told = riders => { const c = apart(riders.map(r => r.color)); return riders.map((r, i) => ({ ...r, hue: c[i] })); };
 // A rider in a list of places: the place, the jersey, the name.
 const placed = (r, n, end) => h('li', { class: r.me ? 'me' : '' }, h('span', { class: 'n' }, n || '–'),
-  h('i', { class: 'jersey', style: { '--c': JERSEYS[r.color] || JERSEYS[0] } }),
+  h('i', { class: 'jersey', style: { '--c': r.hue } }),
   h('span', { class: 'grow' }, h('b', {}, r.name, r.me && T(' (jij)', ' (you)')), r.tag && h('small', {}, r.tag)), h('span', { class: 'nums' }, end));
 
 // Who was in first, the gaps, who is not in; and whether it was on real watts.
@@ -64,7 +67,7 @@ export function raceBoard(x) {
   if (!x?.line || x.riders.length < 2) return null;
   const est = x.even && x.riders.some(r => r.est);
   return h('div', { class: 'board' }, h('h2', {}, T('Uitslag', 'Result')),
-    h('ol', { class: 'places' }, result(x.riders).map((r, i) => placed({ ...r, tag: x.even && r.est && T('FTP geschat', 'FTP estimated') }, r.place,
+    h('ol', { class: 'places' }, result(told(x.riders)).map((r, i) => placed({ ...r, tag: x.even && r.est && T('FTP geschat', 'FTP estimated') }, r.place,
       !r.place ? T('niet binnen', 'not in') : i ? behindOf(r.behind) : fmt.time(r.secs)))),
     h('p', { class: 'hint' }, x.even
       ? T('Op FTP %-niveau: ieders snelheid volgde de eigen FTP, niet het gewicht. Een te lage FTP rijdt dan sneller.',
@@ -75,7 +78,7 @@ export function raceBoard(x) {
 
 // The climbs and the sprint: who was quickest of the group.
 export function stretchBoard(x) {
-  const segs = (x?.segs || []).map(o => ({ ...o, rank: ranking(x.riders, o.id) })).filter(o => o.rank.length > 1);
+  const segs = (x?.segs || []).map(o => ({ ...o, rank: ranking(told(x.riders), o.id) })).filter(o => o.rank.length > 1);
   if (!segs.length) return null;
   return h('div', { class: 'board' }, h('h2', {}, T('Klimmen en sprint', 'Climbs and sprint')), segs.map(o => {
     const mine = o.rank.findIndex(r => r.me);

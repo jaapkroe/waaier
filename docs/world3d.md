@@ -588,17 +588,20 @@ racing, low and in the drops, its elbows bent, its hands going there round
 the front of the bars; or sprinting, as low, out of the saddle and ahead of
 it, the bike rocking under it (`riding`, `MODES`). It looks as its
 name says (`lookOf`; its id where it has none), the same on every screen,
-as a man or a woman, with the skin and hair the rider chose in their
-settings, or the company of a ride alone has as the riders they are named
-after (`LOOKS` in `engine/company.js`); and where nobody chose, by its name:
-its jersey in its colour, with a second in one of the `DESIGNS`; its
+as a man or a woman, with the skin, the hair and the kit the rider chose
+in the wardrobe (below), or the company of a ride alone has as the riders
+they are named after (`RIDERS` in `engine/company.js`), in a kit by chance
+that goes together (`outfit`); and where nobody chose, by its name:
+its jersey in its colour, with a second in one of the first `DESIGNS`; its
 shorts, socks, shoes, gloves, helmet and glasses, skin and hair, as they
 go together; how long its sleeves, shorts and socks are, and how it holds
 its head, elbows and back. Mine is a little thicker as I am heavier, by
 the weight in my settings, which only my device knows; the others, whose
 weight is not sent, are of one build. A corner of the model knows only its part
-(`PARTS`): the shader dresses it by where on its bone it is (`DRESS`), and
-lights each pixel by the way it faces there, in the sun and in the shade.
+(`PARTS`): the shader dresses it by where on its bone it is (`DRESS`), the
+jersey's design too, soft at its edges, so ten riders in ten kits are the
+same ten draws; and lights each pixel by the way it faces there, in the sun
+and in the shade.
 The skin, the hair and the tyres are of something (`KIT`): its
 [picture](#pictures) is laid on it in the part's own frame, along its
 three axes, each counting as much as the part faces along it, and gives its
@@ -606,6 +609,15 @@ paint the skin's, the hair's or the rubber's light and dark, the colour as it
 was (`worn` in `RIDER_FS`). The bike's frame, the helmet, the shoes and
 the clothes are their smooth paint alone, and when frames are slow
 (`plain`) all is.
+
+**The wardrobe** (`web/js/screens/wardrobe.js`, in the settings' tab of the
+rider and in the first questions) shows the rider, on a canvas of its own
+that turns slowly or by a swipe (`web/js/view/fitting.js`; the drawn road's
+flat rider without WebGL2), and what it wears: small numbers that
+`web/js/engine/kit.js` names, kept with the rider's settings and sent to the
+group with the profile. The drawn road's riders (`web/js/view/rider2d.js`)
+wear the same. In a group two may wear the same jersey: each keeps it, but the
+later one's dots, tiles and lists have its colour lighter or darker (`apart`).
 
 **The signs** (`web/js/view/signs3d.js`): what is on each board or stone, a picture
 drawn by the app, lit as it faces. It is worn by the weather as what it is made of

@@ -1,10 +1,13 @@
 // Home: a signpost on the cycle path.
 import { sensors } from '../ble/sensors.js';
 import { saveUnfinished, unfinished } from '../main.js';
+import { myName } from '../session.js';
 import { me, store } from '../store.js';
-import { JERSEYS, T, btn, fill, fmt, h, icon, lang, sheet } from '../ui.js';
+import { T, btn, fill, fmt, h, icon, lang, sheet } from '../ui.js';
 import { World } from '../view/world.js';
 import { validClub } from '../engine/club.js';
+import { RIDERS } from '../engine/company.js';
+import { COLOURS, hexOf, looksOf, outfit, seeded } from '../engine/kit.js';
 import { helpSheet } from './help.js';
 import { linkAgain, linkSheet, linkedNames } from './links.js';
 import { clubs, nextText, soloSheet, workoutSheet } from './lobby.js';
@@ -52,7 +55,7 @@ export function home(app) {
       speak(),
       h('button', { type: 'button', class: 'me-btn' + (me.name ? ' named' : ''), onclick: app.me,
         'aria-label': me.name ? T(`${me.name}: instellingen`, `${me.name}: settings`) : T('Instellingen', 'Settings') },
-      me.name ? h('i', { class: 'jersey', style: { '--c': JERSEYS[me.color] } }) : icon('tune'), h('span', {}, me.name || T('Instellingen', 'Settings'))));
+      me.name ? h('i', { class: 'jersey', style: { '--c': hexOf(me.color) } }) : icon('tune'), h('span', {}, me.name || T('Instellingen', 'Settings'))));
     signLine();
     const left = unfinished();
     const t = sensors.slots.trainer || sensors.slots.meter; // pedals that measure ride too
@@ -96,6 +99,11 @@ export function home(app) {
   // A small group rides by, unless the person asked for less motion.
   const world = new World(canvas);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Three of the company before me, each in a jersey of another colour.
+  const friends = ['Kasia', 'Wout', 'Demi'].map((who, i) => {
+    const color = (me.color + [1, 6, 4][i]) % COLOURS.length;
+    return { ...RIDERS[who], who, color, kit: outfit(color, seeded(who)) };
+  });
   let d = 240;
   let last = 0;
   let raf = 0;
@@ -108,8 +116,8 @@ export function home(app) {
     const tall = canvas.clientHeight > canvas.clientWidth;
     // The echelon: each a little behind and beside the next.
     world.draw({ route: null, d, dt: still ? 0 : dt, horizon: tall ? 0.3 : 0.36, center: tall ? 0.5 : 0.72,
-      riders: [0, 1, 2, 3].map(i => ({ id: i, d: d + 13 - i * 2.1, side: -0.85 + i * 0.62, color: JERSEYS[(me.color + [1, 6, 4, 0][i]) % 8],
-      cadence: 84 + i })) });
+      riders: [...friends, { ...looksOf(me), who: myName(), color: me.color }].map((r, i) => ({ ...r, id: i, d: d + 13 - i * 2.1, side: -0.85 + i * 0.62, color: hexOf(r.color),
+        cadence: 84 + i })) });
     if (still) cancelAnimationFrame(raf);
   };
   raf = requestAnimationFrame(frame);

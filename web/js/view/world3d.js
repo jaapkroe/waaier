@@ -31,7 +31,7 @@ import { indexed } from './indexed.js';
 import { Frame, PASSES } from './passes.js';
 import { Pictures, UNITS } from './pictures.js';
 import { linked, pause, program } from './programs.js';
-import { RIDER_CORNER, lookOf, pose, riderModel } from './rider3d.js';
+import { RIDER_CORNER, lookFor, pose, riderModel } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
 import { CAST_VS, DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
 import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
@@ -133,7 +133,6 @@ export class World3D {
     this.shared = []; // the buffers all pieces draw with: the trees' models, the sky
     this.detail = detail3d();
     this.textures = textures3d();
-    this.looks = new Map();
     // How far the build is: its stage, and how far of all as it began (at)
     // and once it is done (to), 0..1; since when (t).
     this.progress = { stage: 'fetch', at: 0, to: 0.22, t: performance.now() };
@@ -475,17 +474,10 @@ export class World3D {
       const dir = p.dir + Math.atan2(r.vy || 0, Math.max(2, r.v || 0));
       const roll = leaning(r.v || 0, bending(m => by(m).dir), r.ay);
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
-      const look = this.#look(r);
+      const look = lookFor(r);
       out.push({ r, q, at, off, turned, ahead, look, fine: this.detail > 0 && !this.plain && q[3] > FINE, bones: standing(pose(turned, r.d, r, look), dir, up, roll) });
     }
     return out;
-  }
-
-  // A rider's looks (rider3d.js's lookOf), kept: by who it is, else its id, and as it is or chose.
-  #look(r) {
-    const who = r.who || r.id, own = { woman: !!r.woman, kg: r.kg || 0, skin: r.skin || 0, hair: r.hair || 0 }, key = `${who} ${r.color} ${Object.values(own)}`;
-    if (!this.looks.has(key)) this.looks.set(key, lookOf(who, r.color, own));
-    return this.looks.get(key);
   }
 
   // A canvas into the texture bound, for use at every size; its colours times its alpha.

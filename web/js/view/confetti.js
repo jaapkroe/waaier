@@ -1,7 +1,8 @@
 // Confetti over the picture, for a finish and the end of a workout: a few
 // seconds, out of both lower corners, in the colours of the jerseys. None
 // for who asked their device for less motion.
-import { JERSEYS, h } from '../ui.js';
+import { COLOURS } from '../engine/kit.js';
+import { h } from '../ui.js';
 
 const N = 130;      // pieces
 const LAST = 4.5;   // s
@@ -18,7 +19,7 @@ export function confetti(host) {
   const pieces = Array.from({ length: N }, (_, i) => {
     const left = i % 2 === 0;
     return { x: left ? -10 : w + 10, vx: (left ? 1 : -1) * any(0.15, 1.15) * Math.max(w, y0 * 0.7), vy: any(1, 2.3) * y0, at: any(0, 0.35),
-      size: any(6, 12) * Math.min(1.6, Math.max(1, w / 900)), spin: any(4, 11), turn: any(0, 7), sway: any(6, 22), c: JERSEYS[i % JERSEYS.length] };
+      size: any(6, 12) * Math.min(1.6, Math.max(1, w / 900)), spin: any(4, 11), turn: any(0, 7), sway: any(6, 22), c: COLOURS[i % 8] };
   });
   const t0 = performance.now();
   const draw = () => {

@@ -39,6 +39,7 @@ const PATHS = {
   peak: 'M2 20L9 8l4 6 3-4 6 10z', bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', lap: 'M19 12a7 7 0 1 1-2-5M19 3v5h-5', stones: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h4v6H4zM10 13h10v6H10z',
   rain: 'M7 14a4 4 0 0 1 .4-8 5 5 0 0 1 9.3 1.2A3.500 3.500 0 0 1 17 14zM8 17l-1 3M13 17l-1 3M18 17l-1 3',
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
+  dice: 'M5 5h14v14H5zM9 9v.1M15 9v.1M12 12v.1M9 15v.1M15 15v.1',
   lotus: 'M12 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.5 15.5L9 10h6l3.5 5.5M12 10v5M3 18.5c4-3.2 14-3.2 18 0-4 2.2-14 2.2-18 0z',
 };
 export function icon(name) {
@@ -151,7 +152,6 @@ export function toggle(label, hint, on, set, beside) {
   return beside ? h('div', { class: 'beside' }, el, beside) : el;
 }
 
-export const JERSEYS = ['#1f6feb', '#f08a24', '#1e9e6a', '#d6408a', '#7a4fd0', '#0f93a3', '#d9372c', '#8a5a2b'];
 // White or black, whichever reads on a colour: white when it reaches 4.5:1.
 export function inkOn(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
