@@ -208,7 +208,7 @@ export function earcut(r) {
 
 const BRICK = ['#8f5a49', '#9a5b48', '#7f4b3d', '#a3654f'].map(hex);
 const SLATE = hex('#4a4f57');
-const WHITE = hex('#e6e6e1'), STEEL = hex('#8d959b'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), STONE = hex('#b0aa9e'), VINE = hex('#6a8a3c');
+const WHITE = hex('#e6e6e1'), STEEL = hex('#8d959b'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), STONE = hex('#b0aa9e');
 const NAMED = { white: '#ebe8e0', black: '#333333', grey: '#9a9a9a', gray: '#9a9a9a', red: '#9a4a3e', brown: '#7a5a3c', yellow: '#d9c385',
   beige: '#d9ccb0', green: '#5f7f5a', blue: '#5c6f8a', orange: '#c08048' };
 // A colour as the map gives it, a hex code or one of NAMED's words; else null.
@@ -463,14 +463,6 @@ export function along(ctx, kind, pts, near) {
       if (!F) return;
       const h = 1.15 + hash(x0) * 0.75, of = { of: 'leaves' };
       run(h / 2 - 0.15, 0.75, h + 0.3, hex(hash(y0) < 0.5 ? '#4e6636' : '#58703a'), hex('#66803f'), of);
-      return;
-    }
-    case 'vines': { // a row: leaves on wires between posts, of the season (scenery.js)
-      if (!F) return;
-      // In the sun as light as the leaves are, which lie in their own shade.
-      const c = (ctx.vine || VINE).map(v => v * 1.3);
-      run(0.95, 0.45, 0.95, c, c.map(v => v * 1.15), { of: 'leaves' });
-      for (const [x, y, z] of pts) F.box(x, y, z - 0.2, 0.07, 0.07, 1.75, 0, WOOD);
       return;
     }
     case 'wall': case 'retaining_wall': {

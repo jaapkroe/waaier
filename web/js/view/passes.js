@@ -2,7 +2,7 @@
 // other. Who has something new to draw adds a pass of its own there: a
 // function of the Frame, which knows what is seen and from where, uses the
 // programs, and counts. docs/world3d.md, "A picture, pass by pass".
-import { EX, FAR_AT, KINDS, LEVELS, ORIGIN, PLANTS, TREES, inSight, look, rays, reachOf } from '../engine/scenery.js';
+import { EX, FAR_AT, KINDS, LEVELS, ORIGIN, inSight, look, rays, reachOf } from '../engine/scenery.js';
 import { hex } from '../engine/things.js';
 
 export class Frame {
@@ -32,7 +32,7 @@ export class Frame {
 
   // A program ({p, u}: world3d.js's) for use, as who looks sees.
   use({ p, u }) {
-    const { gl, made, plain, world, level, from: { view, cam } } = this;
+    const { gl, made, plain, world, from: { view, cam } } = this;
     gl.useProgram(p);
     gl.uniformMatrix4fv(u.uM, false, view.m);
     gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
@@ -44,11 +44,8 @@ export class Frame {
       gl.uniform2f(u.uOrigin, Math.floor(cam.x / ORIGIN) * ORIGIN, Math.floor(cam.y / ORIGIN) * ORIGIN);
     }
     if (u.uKit) gl.uniform1f(u.uKits, made.has('kit') && !plain ? 1 : 0);
-    if (u.uFar) {
-      gl.uniform2f(u.uEye, this.cam.x, this.cam.y);
-      gl.uniform1f(u.uNear, plain || !made.has('sheets') ? 0 : level.leaves);
-      if (u.uSheets) gl.uniform1f(u.uSheets, made.has('sheets') && !plain ? 1 : 0);
-    }
+    if (u.uEye) gl.uniform2f(u.uEye, this.cam.x, this.cam.y);
+    if (u.uSheets) gl.uniform1f(u.uSheets, made.has('sheets') ? 1 : 0);
   }
 
   // As the sun sees it from cam: what draws in there is of its maps. Then as before.
@@ -73,38 +70,6 @@ export class Frame {
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
         this.count([count / 3], kind);
       }
-    }
-  }
-
-  // The trees of these kinds, from lo to hi m off, in full (0) or plain (1): [[0 or 1, lo, hi]]; bare: uBare of a kind.
-  trees({ u }, kinds, bare, ways) {
-    const { gl } = this;
-    for (const kind of kinds) for (const p of this.parts) for (const [plain, lo, hi] of ways) {
-      const t = p.vaos[kind][plain];
-      gl.uniform1f(u.uBare, bare(kind));
-      gl.bindVertexArray(t.vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, t.inst);
-      for (const [first, count] of inSight(p, kind, lo, hi)) {
-        gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, first * 32);
-        gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 32, first * 32 + 16);
-        gl.drawElementsInstanced(gl.TRIANGLES, t.n, t.type, 0, count);
-        this.count([(count * t.n) / 3], kind);
-      }
-    }
-  }
-
-  // The leaves near, and the plants: of those kinds (world3d.js's #leafy).
-  leaves({ u }, kinds) {
-    const { gl, world, plain, made } = this;
-    if (plain || !made.has('sheets')) return;
-    for (const kind of kinds) {
-      const l = world.leaf[kind];
-      if (!l?.trees) continue;
-      gl.uniform1f(u.uBare, 0);
-      gl.uniform1f(u.uNear, l.near);
-      gl.bindVertexArray(l.vao);
-      gl.drawElementsInstanced(gl.TRIANGLES, l.n, l.type, 0, l.trees);
-      this.count([(l.trees * l.n) / 3], kind);
     }
   }
 
@@ -155,14 +120,11 @@ export class Frame {
   }
 }
 
-// Of a kind of tree: 1 where it is bare, of which first the wood is drawn, and its twigs last (shaders/trees.js).
-const boughs = f => kind => (f.world.bare.has(kind) ? 1 : 0);
-
 // What the sun sees, into its maps (shadows.js): the riders and who moves in
 // the first, what stands still in the others (bridges and walls too), its
-// trees in full in the nearer, in as many parts as LAYERS says.
+// trees near by in the nearer, in as many parts as LAYERS says.
 function sunMaps(f) {
-  const { gl, world } = f, { mesh, tree, leaves, rider } = world.casts || {};
+  const { world } = f, { mesh, rider } = world.casts || {};
   if (!f.cast) return;
   world.shadows.aim(world.light.L.sun);
   world.shadows.frame(f.cam, [...world.parts.keys()].join(), (k, v, c, part) => f.asSun(v, c, () => {
@@ -174,13 +136,8 @@ function sunMaps(f) {
       if (part && k === 1) world.fittings.draw(f, 'sun');
       return;
     }
-    f.use(tree);
-    gl.uniform1f(tree.u.uFar, 1e6);
-    if (k > 1) { f.trees(tree, TREES.filter((_, i) => i % 2 === part - 2), boughs(f), [[1, 0, Infinity]]); return; }
-    f.trees(tree, TREES, boughs(f), [[0, 0, Infinity]]);
-    f.use(leaves);
-    gl.uniform1f(leaves.u.uFar, 1e6);
-    f.leaves(leaves, TREES);
+    world.forest.cast(f, k, world.light.L.sun);
+    if (k > 1) return;
     actors('near');
   }), !f.shaded);
 }
@@ -247,17 +204,6 @@ function banners(f) {
   f.over(false);
 }
 
-// The trees' wood and lumps: those of a bare kind in a program of their own, that leaves their twigs out.
-function trees(f) {
-  const { gl, world, level, shaded } = f;
-  for (const [prog, kinds] of [[world.tree[shaded], TREES.filter(k => !world.bare.has(k))], [world.bareTree?.[shaded], TREES.filter(k => world.bare.has(k))]]) {
-    if (!prog || !kinds.length) continue;
-    f.use(prog);
-    gl.uniform1f(prog.u.uFar, level.trees);
-    f.trees(prog, kinds, boughs(f), [[0, 0, level.full], [1, level.full, level.trees]]);
-  }
-}
-
 // Only where nothing is in front of it.
 function sky(f) {
   const { gl, world: { skyP: { p, u }, skyVao }, view, cam } = f;
@@ -270,15 +216,8 @@ function sky(f) {
   f.count([1]);
 }
 
-// The leaves and the plants, after all that is whole: a pixel they cover in part shows what is behind.
-function leaves(f) {
-  const { gl, world, level, shaded } = f, prog = world.leaves[shaded];
-  f.use(prog);
-  gl.uniform1f(prog.u.uFar, level.trees);
-  gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-  f.leaves(prog, [...TREES, ...PLANTS]);
-  gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-}
+// The trees and the plants, after all that is whole: a pixel their leaves cover in part shows what is behind.
+function forest(f) { f.world.forest.draw(f); }
 
 // The signs, each standing across the road towards the riders as they come, lit as it faces; their edges over what is behind.
 function signs(f) {
@@ -297,16 +236,5 @@ function signs(f) {
   f.over(false);
 }
 
-// The twigs of the bare crowns, over all of it.
-function twigs(f) {
-  const { gl, world, level, shaded } = f, prog = world.bareTree?.[shaded];
-  if (!prog) return;
-  f.use(prog);
-  gl.uniform1f(prog.u.uFar, level.trees);
-  f.over(true, false);
-  f.trees(prog, TREES.filter(kind => world.bare.has(kind)), () => 2, [[0, 0, level.full], [1, level.full, level.trees]]);
-  f.over(false);
-}
-
 // In this order: what is whole from near to far, then the sky where nothing is, then what one sees through.
-export const PASSES = [sunMaps, clear, land, fittings, onRoad, riders, life, banners, trees, sky, leaves, signs, twigs];
+export const PASSES = [sunMaps, clear, land, fittings, onRoad, riders, life, banners, sky, forest, signs];

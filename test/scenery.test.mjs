@@ -746,7 +746,7 @@ test('a railway bridge over our road stands 4 m clear of it, and no tree on a ra
 
 test('no tree reaches through a bridge\'s deck: the Waalbrug, the Golden Gate', need('nijmegen', 'hawkhill'), () => {
   // Of the trees that stand 3 m or more below our road where it runs on a
-  // deck and reach higher than it, the crowns (0.4 of their height across)
+  // deck and reach higher than it, the crowns (KIND's wide)
   // keep 20 m off our road: beyond those decks, with the cars' roadway
   // beside ours. They stood through the Waalbrug's deck at 1.7 km.
   for (const [id, a, b] of [['nijmegen', 1500, 2100], ['hawkhill', 0, 2400]]) {
@@ -757,7 +757,7 @@ test('no tree reaches through a bridge\'s deck: the Waalbrug, the Golden Gate', 
       let p = ps[0];
       for (const q of ps) if (Math.hypot(x - q.x, y - q.y) < Math.hypot(x - p.x, y - p.y)) p = q;
       if (z > p.z - 3 || z + size < p.z) continue;
-      assert.ok(Math.hypot(x - p.x, y - p.y) - 0.4 * size > 20, `${id}: a ${kind} of ${size.toFixed(0)} m by our deck`);
+      assert.ok(Math.hypot(x - p.x, y - p.y) - S.KIND[kind].wide * size > 20, `${id}: a ${kind} of ${size.toFixed(0)} m by our deck`);
     }
   }
 });
@@ -1195,7 +1195,7 @@ test('a corner of the ground has the hue of its own material, also beside anothe
 // them, there is one of each.
 test('every tree and plant has its picture', () => {
   const names = S.SHEETS.map(s => s.name);
-  assert.deepEqual(names, [...S.TREES, 'bark', 'birch-bark', 'pine-bark', ...S.PLANTS]);
+  assert.ok(new Set(names).size === names.length && ['bark', 'birch-bark', 'pine-bark', 'twigs', ...S.PLANTS].every(n => names.includes(n)), names.join());
   for (const s of S.SHEETS) assert.ok(s.plain.length === 3 && s.plain.every(v => v > 0 && v < 256), `the plain colour of ${s.name}`);
   assert.equal(S.sheetPicture(S.SHEETS[0]), 'plants/pine.webp');
   if (!existsSync('web/plants')) return console.log('skip  the pictures of the trees and plants: none here (make plants)');
@@ -1216,13 +1216,14 @@ test('bare land is of rock, or of sand where a region has that', () => {
 
 // The plants along the Kwaremont: beside the road, off its tarmac and its
 // cobbles (some 5 m wide there), out to PLANT_OUT (3.2 m) past its verge,
-// where its land grows them; the flowers of summer gone in winter, and no
+// where its land grows them, its edge a sward from the asphalt on; the flowers of summer gone in winter, and no
 // plants at low detail (docs/world3d.md, "Plants"). Those beyond the
 // route's start or end are measured to no road and left out.
 test('plants grow beside the road, as its land and the season have them', need('kwaremont'), () => {
   const w = load('kwaremont'), sky = season => ({ season, time: 'day', weather: 'clear', lat: 50.8 });
   const s = S.build(w.world, w.route, { sky: sky('summer') }), place = S.placer(w.route, s.lat0, s.lon0), nearest = S.nearestD(w.route, s.lat0, s.lon0);
-  for (const kind of S.PLANTS.filter(k => k !== 'reed')) assert.ok(s.trees[kind].length / 8 > 100, `${s.trees[kind].length / 8} of ${kind}`);
+  for (const kind of S.PLANTS.filter(k => !['reed', 'heather'].includes(k))) assert.ok(s.trees[kind].length / 8 > 100, `${s.trees[kind].length / 8} of ${kind}`);
+  assert.ok(s.trees.sward.length / 8 > w.route.total * 2, 'the long grass goes on along it');
   assert.equal(s.stats.plants, S.PLANTS.reduce((n, k) => n + s.trees[k].length / 8, 0));
   for (const kind of S.PLANTS) {
     const t = s.trees[kind];
@@ -1230,8 +1231,8 @@ test('plants grow beside the road, as its land and the season have them', need('
       const d = nearest(t[i], t[i + 1]);
       if (d <= 0 || d >= w.route.total) continue;
       const p = place(d), gap = Math.hypot(p.x - t[i], p.y - t[i + 1]);
-      assert.ok(gap > 2.6 && gap < 9, `a ${kind} ${gap.toFixed(1)} m from the middle of the road`);
-      assert.ok(t[i + 3] > 0.3 && t[i + 3] < 2.1, `a ${kind} ${t[i + 3].toFixed(2)} m high`);
+      assert.ok(gap > (kind === 'sward' ? 1.8 : 2.1) && gap < (kind === 'heather' ? 15 : 10), `a ${kind} ${gap.toFixed(1)} m from the middle of the road`);
+      assert.ok(t[i + 3] > 0.08 && t[i + 3] < 2.3, `a ${kind} ${t[i + 3].toFixed(2)} m high`);
     }
   }
   const winter = S.build(w.world, w.route, { sky: sky('winter') });
@@ -1295,13 +1296,20 @@ test('trees stand off the road; the climb has its 21 hairpins and a post every k
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const road = [];
   for (let d = 0; d < alpe.route.total; d += 2) road.push(place(d));
+  // A trunk 1.5 m off the asphalt (2.4 m from its middle where the road is narrowest) at the least, a
+  // bush or a crown beside the road, but one that hangs 4.5 m over it or more.
+  let over = 0;
   for (const kind of S.TREES) {
-    const t = s.trees[kind];
+    const t = s.trees[kind], { low, wide } = S.KIND[kind];
     for (let i = 0; i < t.length; i += 8 * 13) {
-      const gap = Math.min(...road.map(p => Math.hypot(p.x - t[i], p.y - t[i + 1])));
-      assert.ok(gap > (kind === 'bush' ? 4.5 : 7), `a ${kind} ${gap.toFixed(1)} m from the road`);
+      const gap = Math.min(...road.map(p => Math.hypot(p.x - t[i], p.y - t[i + 1]))) - 2.4, size = t[i + 3], trunk = !S.LOW.includes(kind);
+      assert.ok(gap > (trunk ? 1.4 : 0.6), `a ${kind} ${gap.toFixed(1)} m from the road`);
+      if (gap > size * wide + 0.1) continue;
+      assert.ok(trunk && size * low > 4.5, `a ${kind} of ${size.toFixed(1)} m hangs in the road, ${gap.toFixed(1)} m off it`);
+      over++;
     }
   }
+  assert.ok(over > 5, `${over} crowns over the road, of one in 13`);
   const bends = s.signs.filter(g => g.kind === 'bend');
   assert.deepEqual(bends.map(b => b.n), Array.from({ length: 21 }, (_, i) => 21 - i));
   assert.ok(bends[0].ele < bends[20].ele, 'counted down to the top');

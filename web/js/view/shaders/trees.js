@@ -1,75 +1,295 @@
-// The trees, the bushes and the plants of the 3D world (world3d.js), each
-// as many times as there are of it: trees3d.js's models.
-import { EX } from '../../engine/scenery.js';
+// The trees, the bushes and the plants of the 3D world (forest.js), each
+// as many times as there are of it: trees3d.js's models near by, and further
+// off a picture of each kind's, made of those same models (FAR_*, SHOT_*).
+import { EX, OVER } from '../../engine/scenery.js';
 import { SUNLIT } from '../shadows.js';
-import { SHEET, TREE_IN, TREE_PART } from '../trees3d.js';
+import { LAYER, SHEET } from '../trees3d.js';
 import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, TINT } from './scene.js';
+
+const BARK = 0.9; // m: a bark's picture is so high
+export const VIEWS = 8; // the ways round a tree its picture is made from
+const OFF = 'vec4(0.0, 0.0, -2.0, 1.0)'; // nowhere in the picture
+
+// A tree or a plant (Many's numbers): its foot and its height; the colour of
+// its leaves, and its turn, and of woodsOf's its kind, times 8.
+const ONE = `layout(location = 2) in vec4 aAt;
+layout(location = 3) in vec4 aLeaf;`;
+
+// How wide one of them is, of its model's: no two alike. And how far off it
+// goes over from one level to the next, of the usual, so that they do not all
+// along one line: from OVER of that to all of it (over: 0 to 1).
+const OWN = `
+float girth(float turn) { return 0.86 + 0.28 * fract(turn * 5.31); }
+float over(float d, float at, float turn) { return smoothstep(${OVER.toFixed(2)}, 1.0, d / at * (1.0 + 0.16 * fract(turn * 2.77))); }`;
+
+// What shows in part (a, 0 to 1), as so many of a pixel's samples: with a
+// little noise, so that there are no steps.
+const PART = `float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
+float part(float a) { return a >= 1.0 ? 1.0 : a + (dither() - 0.5) * 0.24; }`, TWIGS = `${LAYER.twigs}.0`;
+
+// How far a leaf goes with the wind: a slow sway, and gusts that run over the
+// land. at: where it stands; k: how far, of its own.
+const WIND = `
+uniform float uWind; // how hard it blows, 0: still
+vec3 blown(highp vec2 at, highp vec3 q, float k) {
+  highp float t = uTime;
+  float gust = 0.35 + 0.65 * smoothstep(0.2, 0.9, 0.5 + 0.5 * sin(dot(at, vec2(0.043, 0.021)) - t * 0.75) * sin(dot(at, vec2(-0.013, 0.031)) - t * 0.31));
+  float a = sin(t * 1.3 + dot(at, vec2(0.31, 0.17))) * 0.6 + 0.5;
+  vec2 flutter = vec2(sin(t * 4.7 + dot(q, vec3(3.1, 1.7, 2.3))), sin(t * 4.1 + dot(q, vec3(1.9, 2.9, 1.3)))) * 0.22;
+  return vec3((vec2(0.89, 0.45) * a + flutter) * gust, 0.0) * k * uWind;
+}`;
 
 export const TREE_VS = `#version 300 es
 ${SCENE}
-${TREE_IN}
+layout(location = 0) in vec4 aPos;  // the place, and what it is of: 0 a leaf, else WOOD's number + 1
+layout(location = 1) in vec4 aN;    // the way it faces, and how light its spot of the crown is
+layout(location = 4) in vec4 aCard; // where on its picture it is, that picture's layer, and how far it goes with the wind
+${ONE}
+${SHEET}
 uniform mat4 uM;
 uniform vec3 uCam;
 uniform vec2 uEye; // where the camera is
 uniform float uBase;
-uniform float uFar;
-uniform float uNear; // how far off the leaves (the plants) come out (LEVELS)
+uniform vec2 uReach; // from how far off on it is there, and to how far, m: there its cards go one by one, as those of the next come
+uniform float uGrow; // 1: it comes out of the ground (a plant)
+uniform vec3 uMe;    // where I ride, from the camera: nothing hides me; 0: who looks is the sun
 out vec3 vCol;
-out float vTone; // how light its spot of the crown is
+out float vTone;
 out float vFog;
 out vec3 vP;
 out vec3 vN;
-out highp vec4 vLeaf;
-out highp vec3 vBark;
+out vec2 vAt;
+out float vShow; // how much of it is there
+flat out vec2 vOf; // its picture's layer; 1 a leaf, 0 wood
 flat out float vSunny; // how much of the sun the clouds let through
 ${HAZE}
 ${CURVE}
 ${CLOUDS}
+${OWN}
+${WIND}
 void main() {
   vec3 b = vec3(aAt.xy - uCam.xy, uBase + (aAt.z - uBase) * ${EX.toFixed(3)} - uCam.z);
   vFog = haze(b);
   b.z -= fall(b.xy);
-  float d = length(b), size = aAt.w * smoothstep(uFar, uFar * 0.7, d);
-  // Each tree and plant from a distance of its own (by its turn) up to uNear: one by one, not along a line.
-  float reach = uNear * (0.75 + 0.25 * fract(aLeaf.w * 0.477)), grow = uNear > 0.0 ? 1.0 - smoothstep(reach * 0.6, reach, distance(aAt.xy, uEye)) : 0.0;
-${TREE_PART}
-  vP = b + q * size;
+  float d = distance(aAt.xy, uEye), size = aAt.w, turn = aLeaf.w;
+  float gone = over(d, uReach.y, turn), come = uReach.x > 0.0 ? over(d, uReach.x, turn) : 1.0, leaf = float(aPos.w < 0.5), own = fract(aN.w * 91.7);
+  if (uGrow > 0.5) { size *= 1.0 - gone; vShow = float(gone < 0.98); }
+  else if (leaf > 0.5) vShow = (1.0 - smoothstep(0.0, 0.1, gone - 0.4 - 0.5 * own)) * smoothstep(0.0, 0.1, come - 0.5 * own);
+  else vShow = float(gone < 0.7 && come > 0.3);
+  if (vShow <= 0.0) { gl_Position = ${OFF}; return; }
+  float c = cos(turn), s = sin(turn);
+  vec3 q = aPos.xyz * vec3(vec2(uGrow > 0.5 ? 1.0 : girth(turn)), 1.0), n = aN.xyz;
+  q = vec3(c * q.x - s * q.y, s * q.x + c * q.y, q.z) * size;
+  n = vec3(c * n.x - s * n.y, s * n.x + c * n.y, n.z);
+  if (uWind > 0.0) q += blown(aAt.xy, q, aCard.w * (uGrow > 0.5 ? 0.34 * size : 0.05 * sqrt(size * 8.0)) * (1.0 - smoothstep(45.0, 75.0, d)));
+  vP = b + q;
+  // What hangs between me and the camera, or before it, is not there.
+  float t = clamp(dot(vP, uMe) / max(dot(uMe, uMe), 1.0), 0.0, 1.0);
+  if (dot(uMe, uMe) > 0.0) vShow *= smoothstep(0.0, 1.0, (length(vP - t * uMe) - 1.1 - 0.045 * length(uMe)) / 1.6);
+  gl_Position = uM * vec4(vP, 1.0);
   vN = n;
-  vBark = q * size;
-  gl_Position = size > 0.05 ? uM * vec4(vP, 1.0) : vec4(0.0, 0.0, -2.0, 1.0);
-  vCol = col;
-  vTone = tone;
+  vCol = leaf > 0.5 ? aLeaf.rgb : WOOD[int(aPos.w) - 1].rgb;
+  vTone = aN.w;
+  vAt = leaf > 0.5 ? aCard.xy : vec2(aCard.x, aCard.y * size / ${BARK.toFixed(1)});
+  vOf = vec2(leaf > 0.5 ? aCard.z : WOOD[int(aPos.w) - 1].w, leaf);
   vSunny = shaded(aAt.xy);
 }`;
 
-// A bare tree's crown, in winter, is a haze of twigs that what lies behind
-// shows through: drawn last, over the sky, a little of its colour over what
-// is there (TWIGS), as often as the crown's faces lie over each other, so
-// thicker where its lumps meet. Not a pattern of the screen's pixels, which
-// lines up from crown to crown, the more so at a lower sharpness. uBare: 0
-// the whole tree; 1 but that haze; 2 only it.
-// Each in the colours of its picture (SHEETS, tint), once they have come
-// (uSheets): a card's (vLeaf) what its picture leaves open is open, alpha
-// saying how much of the pixel a leaf covers, the more of it kept the
-// smaller it is; bark round the trunk, twice, BARK m high. A lump keeps its
-// tree's colour, which is the picture's plain one as the tree has it.
-const TWIGS = 0.35, BARK = 1.2;
-// One for each of what a tree is drawn in, so that what is whole has no pixel
-// to leave out (a GPU then knows sooner what lies behind it): 'wood', its trunk
-// and lumps; 'leaves', cards; 'bare', the wood of a bare one.
-export const treeFs = of => `#version 300 es
+// A card has the colours of its picture (SHEETS, tint), its tree's as that is
+// from the plain one; what the picture leaves open is open, alpha saying
+// how much of the pixel a leaf covers, the more of it kept the smaller it
+// is. Until the pictures have come (uSheets) a card is a round spot.
+const LEAFY = `
+in vec3 vCol;
+in float vTone;
+in vec2 vAt;
+flat in vec2 vOf;
+uniform mediump sampler2DArray uLeaves;
+uniform float uSheets;
+${SHEET}
+${TINT}
+float chroma(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+vec4 leafy() {
+  vec3 plain = SHEET[int(vOf.x + 0.5)];
+  vec4 to = toward(vCol, plain);
+  if (uSheets < 0.5) { float r = length(vAt - 0.5); return vec4(vCol, vOf.y < 0.5 ? 1.0 : smoothstep(0.5, 0.42, r)); }
+  vec4 t = texture(uLeaves, vec3(vAt, vOf.x));
+  if (vOf.y < 0.5) return vec4(tint(t.rgb, to), 1.0);
+  highp vec2 at = vAt * vec2(textureSize(uLeaves, 0).xy), x = dFdx(at), y = dFdy(at);
+  float a = t.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
+  a = clamp((a - 0.5) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
+  // Twigs are finer than a pixel: one sees through them, as far as they leave it open.
+  if (vOf.x == ${TWIGS}) return vec4(tint(t.rgb, to), part(t.a * 0.999));
+  // The season's colour on what has colour, a leaf's or a blade's, not on its grey twigs.
+  return vec4(tint(t.rgb, vec4(to.rgb * clamp(chroma(t.rgb) / max(chroma(plain), 0.05), 0.0, 1.0), to.a)), a);
+}`;
+
+// How a leaf lies in the light: warm where that falls on the crown, cooler within.
+const CROWN = 'vec3 crown(float tone) { return mix(vec3(0.9, 0.98, 1.1), vec3(1.03, 1.0, 0.95), tone) * tone; }';
+
+export const TREE_FS = `#version 300 es
+precision mediump float;
+${SCENE}
+in float vFog;
+in vec3 vN;
+in float vShow;
+flat in float vSunny;
+${HAZED}
+out vec4 o;
+${SUNLIT}
+${LIGHT}
+${PART}
+${LEAFY}
+${GRADED}
+${CROWN}
+void main() {
+  vec4 c = leafy();
+  // A card seen from its side is but a spike: it goes.
+  if (vOf.y > 0.5) c.a *= smoothstep(0.13, 0.22, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), normalize(vP))));
+  c.a *= part(vShow);
+  if (c.a < 0.2) discard;
+  highp vec3 n = normalize(vN);
+  float leaf = vOf.y;
+  c.rgb *= crown(vTone) * light(n, vSunny * sunlit(n, leaf > 0.5 ? 4.0 : 1.0), 1.0, leaf * 0.4);
+  o = vec4(hazed(graded(c.rgb), vFog, vP), c.a);
+}`;
+
+// For the sun's maps (shadows.js). Between the leaves it finds its way to the
+// ground in flecks, some `size` m wide: where, goes by the ray, so that it
+// comes through all the crowns there.
+const FLECK = `
+in highp vec3 vP;
+uniform highp mat4 uM;
+uniform highp vec3 uCam;
+highp float rand(highp vec2 i) { return fract(sin(dot(mod(i, 289.0), vec2(12.9898, 78.233))) * 4375.85); }
+bool fleck(highp float size) {
+  highp vec3 p = vP + uCam, a = normalize(vec3(uM[0].x, uM[1].x, uM[2].x)), b = normalize(vec3(uM[0].y, uM[1].y, uM[2].y));
+  highp vec2 q = vec2(dot(a, p), dot(b, p)) / size, i = floor(q), f = q - i;
+  f *= f * (3.0 - 2.0 * f);
+  return mix(mix(rand(i), rand(i + vec2(1.0, 0.0)), f.x), mix(rand(i + vec2(0.0, 1.0)), rand(i + 1.0), f.x), f.y) > 0.68;
+}`;
+export const TREE_DEPTH_FS = `#version 300 es
+precision mediump float;
+${FLECK}
+in vec2 vAt;
+flat in vec2 vOf;
+uniform mediump sampler2DArray uLeaves;
+uniform float uSheets;
+void main() { if (vOf.y > 0.5 && (fleck(1.0) || (uSheets > 0.5 ? texture(uLeaves, vec3(vAt, vOf.x)).a < 0.5 : length(vAt - 0.5) > 0.45))) discard; }`;
+
+// The picture of a kind, from one of VIEWS sides (uSide: towards who looks,
+// lying flat; uBox: how wide it is from its middle, and from where to where
+// high). What it has: its colour, its leaves in the plain one of their
+// picture, times how much is there; and the way each spot faces, as
+// round() lays it flat, and how much of it is leaves.
+export const SHOT_VS = `#version 300 es
+layout(location = 0) in vec4 aPos;
+layout(location = 1) in vec4 aN;
+layout(location = 4) in vec4 aCard;
+${SHEET}
+uniform vec2 uSide;
+uniform vec3 uBox;
+uniform float uTall;
+out vec3 vCol;
+out float vTone;
+out vec3 vN;
+out vec2 vAt;
+flat out vec2 vOf;
+void main() {
+  float leaf = float(aPos.w < 0.5);
+  gl_Position = vec4(dot(aPos.xy, vec2(-uSide.y, uSide.x)) / uBox.x, 2.0 * (aPos.z - uBox.y) / (uBox.z - uBox.y) - 1.0, -0.5 * dot(aPos.xy, uSide) / uBox.x, 1.0);
+  vOf = vec2(leaf > 0.5 ? aCard.z : WOOD[int(aPos.w) - 1].w, leaf);
+  vCol = leaf > 0.5 ? SHEET[int(aCard.z + 0.5)] : WOOD[int(aPos.w) - 1].rgb;
+  vTone = aN.w;
+  vN = aN.xyz;
+  vAt = leaf > 0.5 ? aCard.xy : vec2(aCard.x, aCard.y * uTall / ${BARK.toFixed(1)});
+}`;
+export const SHOT_FS = `#version 300 es
+precision mediump float;
+in vec3 vN;
+${PART}
+${LEAFY}
+${CROWN}
+layout(location = 0) out vec4 oCol;
+layout(location = 1) out vec4 oWay;
+void main() {
+  vec4 c = leafy();
+  if (c.a < (vOf.x == ${TWIGS} ? 0.1 + 0.8 * dither() : 0.4)) discard;
+  vec3 n = normalize(vN);
+  n /= abs(n.x) + abs(n.y) + abs(n.z);
+  if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0);
+  oCol = vec4(c.rgb * crown(vTone) * 0.9, 1.0);
+  oWay = vec4(n.xy * 0.5 + 0.5, vOf.y, 1.0);
+}`;
+
+// A tree far off: its kind's picture, upright, turned to who looks, or to the
+// sun, of the two sides it was made from nearest to that.
+export const FAR_VS = kinds => `#version 300 es
+${SCENE}
+layout(location = 0) in vec2 aPos; // −1 to 1, 0 to 1
+${ONE}
+uniform mat4 uM;
+uniform vec3 uCam;
+uniform vec2 uEye;
+uniform float uBase;
+uniform float uFar;   // where the last of them ends, m
+uniform vec2 uReach;  // from how far off on it is there
+uniform vec4 uToward; // 0: towards who looks; 1: this way
+uniform vec4 uKind[${kinds}]; // of each kind its box, and its picture's layer, −1: none
+uniform float uPlain[${kinds}]; // and the layer of its leaves
+out vec3 vCol;
+out float vFog;
+out vec3 vP;
+out vec3 vAt;
+flat out float vShow;
+flat out vec4 vOf; // the two sides, the leaves' layer, and how wide it is, m
+flat out vec2 vTurn;
+out float vSide;
+flat out float vSunny;
+${HAZE}
+${CURVE}
+${CLOUDS}
+${OWN}
+void main() {
+  float turn = mod(aLeaf.w, 8.0), d = distance(aAt.xy, uEye);
+  int kind = int(aLeaf.w / 8.0);
+  vec4 box = uKind[kind];
+  vShow = uReach.x > 0.0 ? smoothstep(0.1, 0.35, over(d, uReach.x, turn)) : 1.0;
+  float size = aAt.w * smoothstep(uFar, uFar * 0.75, d);
+  if (vShow <= 0.0 || size < 0.05 || box.w < 0.0) { gl_Position = ${OFF}; return; }
+  vec3 b = vec3(aAt.xy - uCam.xy, uBase + (aAt.z - uBase) * ${EX.toFixed(3)} - uCam.z);
+  vFog = haze(b);
+  b.z -= fall(b.xy);
+  vec3 to = uToward.w > 0.5 ? uToward.xyz : normalize(-b);
+  vec2 way = normalize(to.xy + 1e-5);
+  // Seen from above it leans back, towards who looks.
+  vec3 right = vec3(-way.y, way.x, 0.0), up = normalize(vec3(-way * to.z * 0.7, 1.0));
+  float wide = box.x * girth(turn) * size;
+  vP = b + right * aPos.x * wide + up * mix(box.y, box.z, aPos.y) * size;
+  gl_Position = uM * vec4(vP, 1.0);
+  float side = mod((atan(way.y, way.x) - turn) / 6.2831853 + 2.0, 1.0) * ${VIEWS.toFixed(1)}, one = floor(side);
+  vSide = smoothstep(0.3, 0.7, side - one);
+  vOf = vec4(one, mod(one + 1.0, ${VIEWS.toFixed(1)}), uPlain[kind], wide);
+  vAt = vec3(aPos.x * 0.5 + 0.5, aPos.y, box.w);
+  vTurn = vec2(cos(turn), sin(turn));
+  vCol = aLeaf.rgb;
+  vSunny = shaded(aAt.xy);
+}`;
+// Where on a kind's picture (VIEWS of them, four in a row) a spot is, of view v.
+const TILE = 'vec3 tile(float v) { return vec3((clamp(vAt.xy, 0.01, 0.99) + vec2(mod(v, 4.0), floor(v / 4.0))) * vec2(0.25, 0.5), vAt.z); }';
+export const FAR_FS = `#version 300 es
 precision mediump float;
 ${SCENE}
 in vec3 vCol;
-in float vTone;
 in float vFog;
-in vec3 vN;
-in highp vec4 vLeaf;
-in highp vec3 vBark;
+in vec3 vAt;
+flat in float vShow;
+in float vSide;
+flat in vec4 vOf;
+flat in vec2 vTurn;
 flat in float vSunny;
-uniform float uBare;
-uniform mediump sampler2DArray uLeaves;
-uniform float uSheets;
+uniform mediump sampler2DArray uShots;
+uniform mediump sampler2DArray uWays;
 ${HAZED}
 out vec4 o;
 ${SUNLIT}
@@ -77,43 +297,33 @@ ${LIGHT}
 ${SHEET}
 ${TINT}
 ${GRADED}
-float chroma(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+${PART}
+${TILE}
 void main() {
-  bool crown = abs(vLeaf.z) < 0.5;
-${of === 'bare' ? '  if (uBare > 0.5 && crown == (uBare < 1.5)) discard;' : ''}
-  vec3 c = vCol;
-  vec3 plain = SHEET[int(vLeaf.w + 0.5)];
-  vec4 to = toward(vCol, plain);
-  float a = 1.0;
-${of === 'leaves' ? `  vec4 t = texture(uLeaves, vLeaf.xyw);
-  highp vec2 at = vLeaf.xy * vec2(textureSize(uLeaves, 0).xy), x = dFdx(at), y = dFdy(at);
-  a = t.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
-  a = clamp((a - 0.5) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
-  // A card seen from its side is but a spike: it goes.
-  a *= smoothstep(0.08, 0.3, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), normalize(vP))));
+  vec3 at = tile(dither() < vSide ? vOf.y : vOf.x);
+  vec4 t = texture(uShots, at);
+  highp vec2 u = at.xy * vec2(textureSize(uShots, 0).xy), x = dFdx(u), y = dFdy(u);
+  float a = t.a * (1.0 + 0.2 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
+  a = (vOf.z == ${TWIGS} ? part(t.a * 0.999) : clamp((a - 0.42) / max(fwidth(a), 0.25) + 0.5, 0.0, 1.0)) * part(vShow);
   if (a < 0.1) discard;
-  // The season's colour on what has colour, a leaf's or a blade's, not on its grey twigs.
-  c = tint(t.rgb, vec4(to.rgb * clamp(chroma(t.rgb) / max(chroma(plain), 0.05), 0.0, 1.0), to.a));
-` : `  if (uSheets > 0.0 && !crown) {
-    // Round the trunk from either side, so its seam has no jump in the mips.
-    highp float u = atan(vBark.y, vBark.x) / 3.1415927, v = atan(-vBark.y, -vBark.x) / 3.1415927;
-    highp float h = vBark.z / ${BARK.toFixed(2)};
-    highp vec2 dx = vec2(dFdx(u), dFdx(h)), dy = vec2(dFdy(u), dFdy(h)), dv = vec2(dFdx(v), dFdy(v));
-    if (abs(dx.x) + abs(dy.x) > 0.5) { dx.x = dv.x; dy.x = dv.y; }
-    c = tint(textureGrad(uLeaves, vec3(u, h, vLeaf.w), dx, dy).rgb, to);
-  }
-`}  // A bare crown's twigs (uBare 2) of one light all over: no faces to be seen in the haze.
-  highp vec3 n = normalize(vN);
-  c *= uBare > 1.5 ? 0.8 * sqrt(0.5 * uSun + uSky) : vTone * light(n, vSunny * sunlit(n, vLeaf.z < -0.5 ? 1.0 : 4.0), 1.0, vLeaf.z < -0.5 ? 0.0 : 0.4);
-  c = hazed(graded(c), vFog, vP);
-  o = vec4(c, uBare > 1.5 ? ${TWIGS.toFixed(2)} : a);
+  vec4 w = texture(uWays, at);
+  vec3 c = t.rgb / max(t.a, 0.01) / 0.9;
+  w.xyz /= max(w.a, 0.01);
+  highp vec3 n = vec3(w.xy * 2.0 - 1.0, 0.0);
+  n.z = 1.0 - abs(n.x) - abs(n.y);
+  if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0);
+  n = normalize(vec3(vTurn.x * n.x - vTurn.y * n.y, vTurn.y * n.x + vTurn.x * n.y, n.z));
+  c = mix(c, tint(c, toward(vCol, SHEET[int(vOf.z + 0.5)])), w.z);
+  c *= light(n, vSunny * sunlit(n, 6.0), 1.0, 0.4 * w.z);
+  o = vec4(hazed(graded(c), vFog, vP), a);
 }`;
-
-// For the sun's maps (shadows.js): of a bare tree the boughs.
-export const TREE_DEPTH_FS = `#version 300 es
+export const FAR_DEPTH_FS = `#version 300 es
 precision mediump float;
-in highp vec4 vLeaf;
-uniform float uBare;
-uniform mediump sampler2DArray uLeaves;
-void main() { if ((uBare > 0.5 && abs(vLeaf.z) < 0.5) || (vLeaf.z > 0.5 && texture(uLeaves, vLeaf.xyw).a < 0.5)) discard; }`;
-
+${FLECK}
+in vec3 vAt;
+flat in vec4 vOf;
+uniform mediump sampler2DArray uShots;
+${TILE}
+void main() {
+  if (fleck(3.5) || texture(uShots, tile(vOf.x)).a < 0.5) discard;
+}`;

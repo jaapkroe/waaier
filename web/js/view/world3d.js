@@ -15,8 +15,8 @@
 import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at } from '../engine/route.js';
-import { BACK, EX, Ground, KINDS, LEVELS, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
-  acrossAt, liftOf, pathAt, riseAt, placer, room, startLevel, within } from '../engine/scenery.js';
+import { BACK, EX, Ground, KINDS, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
+  acrossAt, liftOf, pathAt, riseAt, placer, room, startLevel } from '../engine/scenery.js';
 import { FITS } from '../engine/fittings.js';
 import { wordsOf } from '../engine/looks.js';
 import { store } from '../store.js';
@@ -24,6 +24,7 @@ import { heat } from '../where.js';
 import { pieces, served } from '../worlds.js';
 import { Actors } from './actors3d.js';
 import { Fittings } from './fittings3d.js';
+import { FOREST_UNITS, Forest } from './forest.js';
 import { Letters } from './letters3d.js';
 import { Light } from './light.js';
 import { indexed } from './indexed.js';
@@ -35,10 +36,8 @@ import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
 import { CAST_VS, DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
 import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
 import { SKY_FS, SKY_VS } from './shaders/sky.js';
-import { TREE_DEPTH_FS, TREE_VS, treeFs } from './shaders/trees.js';
 import { OPEN, SUNLIT, Shadows } from './shadows.js';
 import { PX, SURFACES, boardOf, surfaceOf, weathered } from './signs3d.js';
-import { CORNER, model } from './trees3d.js';
 import { rain, tag } from './world.js';
 
 // The routes of routes.json that have a world (web/worlds/<id>.bin).
@@ -90,7 +89,7 @@ const FINE = 35;
 const PAINT_WAIT = 3000;
 // The texture units of the shaders' samplers of pictures.js.
 const SAMPLERS = { uLeaves: UNITS.sheets, uMats: UNITS.ground, uMatSlopes: UNITS.groundSlopes, uKit: UNITS.kit, uFronts: UNITS.fronts,
-  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide };
+  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, ...FOREST_UNITS };
 const ALIVE = 15; // pictures a second of who is along the road, while nothing else moves
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
@@ -237,6 +236,7 @@ export class World3D {
       for (const b of this.shared) gl.deleteBuffer(b);
       this.actors?.close();
       this.fittings?.close();
+      this.forest?.close();
       this.letters?.close();
       this.light.close();
       this.made?.close();
@@ -265,9 +265,10 @@ export class World3D {
       this.place = placer(this.route, m.lat0, m.lon0);
       this.place.keep = m.lane < 0 ? -1 : 1;
       this.place.rise = (d, off) => riseAt(this.path, this.route, d, off);
-      Object.assign(this, { path: { lane: m.lane, leeway: m.leeway, falls: m.falls }, land: m.land, by: m.by, bare: new Set(m.bare) });
+      Object.assign(this, { path: { lane: m.lane, leeway: m.leeway, falls: m.falls }, land: m.land, by: m.by });
     }
     this.parts.set(k, part);
+    this.forest.add(k, part);
     this.actors.add(k, m.life);
     this.letters.add(k, m.life, this.place);
     this.nears = null;
@@ -282,6 +283,7 @@ export class World3D {
     if (!p || this.gl.isContextLost()) return;
     this.#free(p);
     this.actors.drop(k);
+    this.forest.drop(k);
     this.nears = null;
     this.letters.drop(k);
   }
@@ -302,7 +304,8 @@ export class World3D {
     const { gl } = this;
     if (this.textures) this.surfaces = weathered();
     this.made = new Pictures(gl, { textures: this.textures, most: this.detail ? 512 : 256, come: () => {
-      this.drawn = this.leafAt = null;
+      this.drawn = null;
+      this.forest?.come();
       // The shadows of the crowns again, now with their leaves.
       this.shadows?.layers.forEach(l => { l.key = null; });
     } });
@@ -313,15 +316,10 @@ export class World3D {
     const both = (vs, fs) => [make(vs, fs.replace(SUNLIT, OPEN)), ...(this.shadows ? [make(vs, fs)] : [])];
     this.mesh = both(MESH_VS, GROUND_FS);
     this.far = make(MESH_VS, FAR_FS);
-    this.tree = both(TREE_VS, treeFs('wood'));
-    this.leaves = both(TREE_VS, treeFs('leaves'));
-    // Only in winter are trees bare.
-    const winter = this.sky.season === 'winter';
-    if (winter) this.bareTree = both(TREE_VS, treeFs('bare'));
     this.rider = both(RIDER_VS, RIDER_FS);
     if (this.shadows) {
-      const cast = (vs, fs = DEPTH_FS) => make(vs, fs), leaves = cast(TREE_VS, TREE_DEPTH_FS);
-      this.casts = { mesh: cast(CAST_VS), tree: winter ? leaves : cast(TREE_VS), leaves, rider: cast(RIDER_VS) };
+      const cast = vs => make(vs, DEPTH_FS);
+      this.casts = { mesh: cast(CAST_VS), rider: cast(RIDER_VS) };
     }
     this.patch = make(BOARD_VS, PATCH_FS);
     this.sign = make(BOARD_VS, SIGN_FS);
@@ -330,6 +328,7 @@ export class World3D {
     this.actors = new Actors(gl, make, !!this.shadows, this.#cold);
     this.fittings = new Fittings(gl, make, !!this.shadows);
     this.letters = new Letters(gl, make, !!this.shadows, target => this.#sharp(target));
+    this.forest = new Forest(gl, make, { detail: this.detail, shadows: !!this.shadows, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
     this.linked = this.#link(all);
     this.linked.catch(() => {}); // who waits for it hears of it
   }
@@ -346,7 +345,7 @@ export class World3D {
     return true;
   }
 
-  // And their shapes: the riders, each kind of tree's models (in full, and plain), as the season has them.
+  // And their shapes: the riders, and the trees as the season has them.
   async #setup(m) {
     if (!(await this.linked)) return false;
     const gl = this.gl;
@@ -384,39 +383,11 @@ export class World3D {
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     // Those a model made, as they come (make views waits for them).
     this.pictures = Promise.all([this.letters.come, this.fittings.come, this.light.ask(), this.made.all, ...(this.textures ? [this.#surfaces()] : [])]);
-    // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy); of each plant its cards.
-    const bare = new Set(m.bare);
-    this.models = {};
-    this.leaf = {};
-    for (const kind of [...TREES, ...PLANTS]) {
-      await pause();
-      const [full, plain] = [false, true].map(far => model(kind, far, this.detail, bare.has(kind)));
-      const made = corners => {
-        const { data, idx } = indexed(corners, CORNER);
-        gl.bindVertexArray(null);
-        return { shape: buffer(data), numbers: numbers(idx), n: idx.length, type: type(idx) };
-      };
-      if (TREES.includes(kind)) this.models[kind] = [full, plain].map(({ core }) => made(core));
-      if (!full.cards.length) continue;
-      const card = made(full.cards), inst = buffer(new Float32Array(8)), v = gl.createVertexArray();
-      gl.bindVertexArray(v);
-      this.#tree(card, inst);
-      this.leaf[kind] = { ...card, vao: v, inst, trees: 0, near: LEVELS[this.detail][PLANTS.includes(kind) ? 'plants' : 'leaves'] };
-    }
+    await this.forest.grow(new Set(m.bare));
     gl.bindVertexArray(null);
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.queries = [];
     return !gl.isContextLost();
-  }
-
-  // What a tree's vertex array reads: its model's corners (trees3d.js's TREE_IN), and the trees.
-  #tree({ shape, numbers }, inst) {
-    const { gl } = this;
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, numbers);
-    gl.bindBuffer(gl.ARRAY_BUFFER, shape);
-    [0, 1, 4].forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, CORNER * 4, i * 16); });
-    gl.bindBuffer(gl.ARRAY_BUFFER, inst);
-    for (const a of [2, 3]) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, (a - 2) * 16); gl.vertexAttribDivisor(a, 1); }
   }
 
   // What the signs are made of (signs3d.js's SURFACES), for their pictures;
@@ -430,28 +401,12 @@ export class World3D {
     this.drawn = null;
   }
 
-  // The trees near enough for leaves, and the plants near enough to be
-  // drawn, by kind, onto the GPU: again each STEP m the camera goes, or when
-  // a piece comes or goes.
-  #leafy() {
-    const { gl, cam } = this, STEP = 8, key = [...this.parts.keys()].join(), was = this.leafAt;
-    if (this.plain || !this.made.has('sheets') || (was?.key === key && Math.hypot(cam.x - was.x, cam.y - was.y) < STEP)) return;
-    this.leafAt = { key, x: cam.x, y: cam.y };
-    for (const [kind, l] of Object.entries(this.leaf)) {
-      const out = [], { near } = l;
-      if (near) for (const p of this.parts.values()) within(p, kind, cam, near + STEP, out);
-      l.trees = out.length / 8;
-      gl.bindBuffer(gl.ARRAY_BUFFER, l.inst);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW);
-    }
-  }
-
-  // What brings a piece's meshes onto the GPU, step by step, into part: {vao, buffers, arrays, vaos, runs, boxes, ...}.
+  // What brings a piece's meshes onto the GPU, step by step, into part: {vao, buffers, arrays, runs, boxes, ...}.
   #steps(m, part) {
     const { gl } = this, { buffers, arrays } = part;
     const buffer = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); buffers.push(b); return b; };
     const array = () => { const v = gl.createVertexArray(); arrays.push(v); gl.bindVertexArray(v); return v; };
-    Object.assign(part, { vao: array(), vaos: {}, trees: m.trees, runs: m.runs, boxes: m.boxes, groves: m.groves, decos: m.decos,
+    Object.assign(part, { vao: array(), trees: m.trees, runs: m.runs, boxes: m.boxes, groves: m.groves, decos: m.decos,
       ground: new Ground(m.ground, m.ground.data), signs: m.signs, heard: m.life.near });
     // The ground, the road, the houses: all in one, a corner's numbers each in a buffer of its own.
     const corners = (at, data, n, type, whole = false) => () => {
@@ -463,11 +418,6 @@ export class World3D {
     return [
       corners(0, m.pos, 3, gl.FLOAT), corners(1, m.col, 4, gl.UNSIGNED_BYTE), corners(2, m.nrm, 4, gl.INT_2_10_10_10_REV), corners(3, m.mat, 4, gl.UNSIGNED_BYTE, true),
       () => { gl.bindVertexArray(part.vao); buffer(gl.ELEMENT_ARRAY_BUFFER, m.idx); },
-      // Trees: one model each, as many times as there are trees; in full, and plain: the same trees, each with its own model.
-      ...TREES.map(kind => () => {
-        const inst = buffer(gl.ARRAY_BUFFER, m.trees[kind].length ? m.trees[kind] : new Float32Array(8));
-        part.vaos[kind] = this.models[kind].map(x => { const v = array(); this.#tree(x, inst); return { vao: v, inst, n: x.n, type: x.type }; });
-      }),
       // The houses' windows and what else there is much of.
       ...FITS.map(kind => () => { (part.fits ||= {})[kind] = this.fittings.upload(kind, m.fits[kind], part); }),
     ];
@@ -580,12 +530,12 @@ export class World3D {
     gl.depthFunc(gl.LEQUAL);
     const { plain, light } = this;
     light.write(this.time, this.made.has('wide'));
-    for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS, 'riders', 'life', 'fittings']) this.frame[k] = 0;
+    for (const k of [...KINDS, 'deco', 'trees', ...TREES, ...PLANTS, 'riders', 'life', 'fittings']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
     const rides = riders.map(({ at: [x, y], r, off }) => ({ x, y, d: at(this.route, r.d).x, off }));
     this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
       rains: light.L.rain > 0.3 });
-    this.#leafy();
+    this.forest.frame(cam, Math.atan2(w, 2 * view.F), this.made.has('sheets'));
     for (const pass of PASSES) pass(f);
     gl.bindVertexArray(null);
     if (timing) { gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.queries.push(timing); }

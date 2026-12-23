@@ -3,7 +3,8 @@
 // draws just this (view/passes.js), and test/budget.test.mjs counts it.
 import { FACE_TRIS, FITS, SMALL, TRIS } from '../fittings.js';
 import { sight } from './camera.js';
-import { PLANTS, TREES } from './land.js';
+import { TREES } from './kinds.js';
+import { PLANTS } from './land.js';
 import { KINDS, LEVELS } from './levels.js';
 
 // p: a piece {runs, boxes, groves, decos, trees}. How far ahead each of its
@@ -14,8 +15,32 @@ export function look(p, view, cam) {
   for (const k in p.far) { const far = p.far[k], b = p[k]; for (let n = 0; n < far.length; n++) far[n] = sight(view, cam, b, n * 6); }
 }
 
+// All its trees in one: grove by grove, and in each kind by kind, so that
+// those of the groves in sight are few draws (p.runs.trees: [grove, first,
+// count]). Eight numbers each, as Many's (mesh.js), but the kind's number in
+// TREES, times 8, with its turn.
+export function woodsOf(p) {
+  const at = TREES.map(() => 0), runs = [], n = TREES.reduce((t, k) => t + p.trees[k].length, 0), all = new Float32Array(n);
+  let o = 0;
+  for (let g = 0; g < p.groves.length / 6; g++) {
+    const first = o;
+    TREES.forEach((kind, k) => {
+      const r = p.runs[kind];
+      if (r[at[k]] !== g) return;
+      const from = p.trees[kind].subarray(r[at[k] + 1] * 8, (r[at[k] + 1] + r[at[k] + 2]) * 8);
+      all.set(from, o);
+      for (let i = o + 7; i < o + from.length; i += 8) all[i] += 8 * k;
+      o += from.length;
+      at[k] += 3;
+    });
+    if (o > first) runs.push(g, first / 8, (o - first) / 8);
+  }
+  p.runs.trees = Int32Array.from(runs);
+  return all;
+}
+
 // Its runs of a kind in sight from lo to hi m ahead (scenery.js's KINDS or
-// 'deco': [first, count] of its indices; one of TREES: of its trees), as few
+// 'deco': [first, count] of its indices; 'trees': of woodsOf's), as few
 // as there can be: what lies next to each other is one.
 export function* inSight(p, kind, lo = 0, hi = Infinity) {
   const runs = p.runs[kind], far = p.far[kind === 'deco' || FITS.includes(kind) ? 'decos' : KINDS.includes(kind) ? 'boxes' : 'groves'];
@@ -38,39 +63,44 @@ export const reachOf = (kind, detail) => {
   return { deco: [0, deco], mark: [0, marks], close: [0, plain], plain: [plain, Infinity] }[kind] || [0, Infinity];
 };
 
-// The trees of a kind of a piece within r m of cam, or its plants, whatever
-// way it looks: their numbers, eight each, put into `out`.
-export function within(p, kind, cam, r, out) {
-  const runs = p.runs[kind], g = p.groves, a = p.trees[kind];
+// The trees of a kind of a piece within r m of cam, or its plants: their
+// numbers, eight each, put into `out`. Those the camera may see before it goes STEP m or
+// turns by TURN: half, half as wide as it sees, rad; without it all round.
+export const STEP = 8, TURN = 0.2, BY = 14; // BY: m, so near it takes all
+export function within(p, kind, cam, r, out, half = Math.PI) {
+  const runs = p.runs[kind], g = p.groves, a = p.trees[kind], most = half + TURN + 0.12, least = most < Math.PI ? Math.cos(most) : -2;
+  const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   for (let i = 0; i < runs.length; i += 3) {
     const [b, first, n] = [runs[i] * 6, runs[i + 1], runs[i + 2]];
     if (Math.hypot(Math.max(0, g[b] - cam.x, cam.x - g[b + 3]), Math.max(0, g[b + 1] - cam.y, cam.y - g[b + 4])) > r) continue;
-    for (let o = first * 8; o < (first + n) * 8; o += 8) if (Math.hypot(a[o] - cam.x, a[o + 1] - cam.y) < r) for (let k = 0; k < 8; k++) out.push(a[o + k]);
+    for (let o = first * 8; o < (first + n) * 8; o += 8) {
+      const dx = a[o] - cam.x, dy = a[o + 1] - cam.y, d = Math.hypot(dx, dy);
+      if (d < r && (d < BY || dx * sy + dy * cy > least * d)) for (let k = 0; k < 8; k++) out.push(a[o + k]);
+    }
   }
   return out;
 }
 
+// How far off a tree goes over from one level to the next: from OVER of where
+// that is, each a little sooner or later than the others (view/shaders/trees.js).
+export const OVER = 0.82;
+
 // How many triangles of a piece are in a picture, but for riders and who is
 // along the road; look() before. models: of each kind of tree its triangles
-// in full and plain, and of its leaves and of each kind of plant ({full,
-// plain, cards}, view/trees3d.js's). whole: also its far ground, as of the piece under the rider.
-export function trianglesOf(p, detail, cam, models, whole = true) {
-  const L = LEVELS[detail], of = {};
+// near and in the middle, [near, mid], further off two, and of each kind of plant
+// ([n]; view/trees3d.js's). half: within's. whole: also its far ground, as of the piece under the rider.
+export function trianglesOf(p, detail, cam, models, half, whole = true) {
+  const L = LEVELS[detail], of = { trees: 0, fittings: 0 };
   for (const kind of [...KINDS, 'deco']) if (whole || kind !== 'far') { of[kind] = 0; for (const [, n] of inSight(p, kind, ...reachOf(kind, detail))) of[kind] += n / 3; }
-  of.fittings = 0;
   for (const kind of FITS) {
     const window = kind === 'window' || kind === 'shuttered';
     for (const [, n] of inSight(p, kind, 0, window ? L.bits : reachOf(kind, detail)[1])) of.fittings += n * TRIS[kind];
     if (window) for (const [, n] of inSight(p, kind, L.bits, L.fits)) of.fittings += n * FACE_TRIS;
   }
-  for (const kind of TREES) {
-    of[kind] = 0;
-    for (const [, n] of inSight(p, kind, 0, L.full)) of[kind] += n * models[kind].full;
-    for (const [, n] of inSight(p, kind, L.full, L.trees)) of[kind] += n * models[kind].plain;
-  }
-  for (const kind of [...TREES, ...PLANTS]) {
-    const r = PLANTS.includes(kind) ? L.plants : L.leaves;
-    if (r && models[kind].cards) of[`${kind} leaves`] = (within(p, kind, cam, r + 8, []).length / 8) * models[kind].cards;
+  if (!p.runs.trees) woodsOf(p);
+  for (const [, n] of inSight(p, 'trees', 0, L.trees)) of.trees += 2 * n;
+  for (const kind of [...TREES, ...PLANTS]) for (const [i, r] of (PLANTS.includes(kind) ? [L.plants] : [L.near, L.mid]).entries()) {
+    if (r) of[kind] = (of[kind] || 0) + (within(p, kind, cam, r + STEP, [], half).length / 8) * models[kind][i];
   }
   return of;
 }

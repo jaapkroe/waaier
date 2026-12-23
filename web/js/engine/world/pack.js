@@ -1,7 +1,8 @@
 // The built world as the page and the GPU have it (scenery.js).
 import { FIT, FITS } from '../fittings.js';
 import { leewayOf } from './camera.js';
-import { PLANTS, TREES } from './land.js';
+import { TREES } from './kinds.js';
+import { PLANTS } from './land.js';
 import { KINDS } from './levels.js';
 import { Packed } from './mesh.js';
 

@@ -2,7 +2,7 @@
 // trees with their leaves, and the maps the sun's shadows are made with.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BARE, EX, TREES } from '../web/js/engine/scenery.js';
+import { BARE, EX, KIND, TREES } from '../web/js/engine/scenery.js';
 import { RIDERS } from '../web/js/engine/company.js';
 import { lightOf } from '../web/js/engine/sky.js';
 import { BONES, BONES_N, DESIGNS, HAIRS, LOOKS, MODES, PARTS, RIDER_CORNER, SKINS, lookOf, pose, riderModel, riding } from '../web/js/view/rider3d.js';
@@ -208,21 +208,39 @@ test('a rider keeps the look of its name', () => {
   assert.deepEqual(seen('Eva'), [6, true, '#f4f4f2', '#1d2a44', '#4e2d1c', '#f4f4f2', '#9a9a96']);
 });
 
-// Every kind of tree is some 1 m tall at every distance, its leaves stay
-// within reach of it, and it has cards only near by, not at low detail and
-// not when it is bare (BARE in winter).
-test('trees have leaves near by, of one size with the tree behind them', () => {
+// Every kind of tree is some 1 m tall near by and further on, its crown begins
+// and ends where the build believes it does (KIND's low and wide, by which none
+// hangs in the road), and further on it is as large and as light, of fewer triangles.
+test('a tree is as tall, as wide and as light near by as further on, and hangs as low as the build believes', () => {
   for (const kind of TREES) for (const bare of BARE.includes(kind) ? [false, true] : [false]) {
-    const full = model(kind, false, 1, bare), far = model(kind, true, 1, bare), low = model(kind, false, 0, bare);
-    assert.ok(!full.cards.length === bare && !far.cards.length && !low.cards.length, kind);
-    assert.ok(far.core.length < full.core.length);
-    const top = m => { let t = 0; for (let i = 0; i < m.length; i += CORNER) t = Math.max(t, m[i + 2] + (m[i + 11] < 0 ? 0 : m[i + 10])); return t; };
-    for (const m of [full.core, ...(bare ? [] : [full.cards]), far.core]) {
-      assert.ok(m.every(Number.isFinite));
-      assert.ok(top(m) > 0.75 && top(m) < 1.25, `${kind}: ${top(m)}`);
-      for (let i = 0; i < m.length; i += CORNER) assert.ok(Math.hypot(m[i + 4], m[i + 5], m[i + 6]) < 1.1);
+    const [near, mid, high] = [[0, 1], [1, 1], [0, 2]].map(([level, detail]) => {
+      const m = model(kind, level, detail, bare), of = { n: m.length / CORNER / 3, top: 0, low: 9, wide: 0, tone: 0, area: 0 };
+      assert.ok(m.every(Number.isFinite), kind);
+      for (let i = 0; i < m.length; i += CORNER) {
+        assert.ok(Math.abs(Math.hypot(m[i + 4], m[i + 5], m[i + 6]) - 1) < 1e-3, `${kind}: the way it faces`);
+        of.top = Math.max(of.top, m[i + 2]);
+        if (m[i + 3]) continue;
+        const r = Math.hypot(m[i], m[i + 1]);
+        of.wide = Math.max(of.wide, r);
+        if (r > 0.08) of.low = Math.min(of.low, m[i + 2]);
+        of.area++;
+        of.tone += m[i + 7];
+      }
+      return { ...of, tone: of.tone / of.area };
+    });
+    const { low, wide } = KIND[kind];
+    assert.ok(high.n >= near.n, `${kind}: as full at the high detail, or fuller`);
+    assert.ok(mid.n < near.n * 0.5, `${kind}: ${mid.n} further on, ${near.n} near by`);
+    assert.ok(near.n < 1100 && mid.n <= 280, `${kind}: ${near.n} and ${mid.n} triangles`);
+    for (const m of [near, mid]) {
+      // The corners of the larger cards, where their picture is open, stick out further.
+      const more = m === mid ? 0.15 : 0.05;
+      assert.ok(m.top > 0.86 && m.top < 1.14 + more, `${kind}: ${m.top.toFixed(2)} high`);
+      assert.ok(m.low > low - more - 0.09, `${kind}: leaves ${m.low.toFixed(2)} up, not ${low}`);
+      assert.ok(m.wide < wide * (1.02 + more * 1.6) + 0.01 && m.wide > wide * 0.9, `${kind}: ${m.wide.toFixed(2)} wide, not ${wide}`);
     }
-    assert.deepEqual(model(kind, false, 1, bare), full, 'the same each time');
+    assert.ok(Math.abs(mid.tone - near.tone) < 0.07, `${kind}: as light, ${near.tone.toFixed(2)} and ${mid.tone.toFixed(2)}`);
+    assert.deepEqual(model(kind, 0, 1, bare), model(kind, 0, 1, bare), 'the same each time');
   }
 });
 

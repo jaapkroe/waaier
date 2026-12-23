@@ -187,6 +187,29 @@ export const LEAVES = {
     }
     return s.canvas;
   } },
+  // What a tree is in winter: twigs that fork, ever thinner.
+  twigs: { draw: (n, c) => {
+    const s = new Sheet(n, c, 139);
+    const grow = (x, y, way, long, w, depth) => {
+      const bend = s.span(-0.25, 0.25), x1 = x + Math.cos(way) * long * 0.5, y1 = y + Math.sin(way) * long * 0.5, x2 = x1 + Math.cos(way + bend) * long * 0.5,
+        y2 = y1 + Math.sin(way + bend) * long * 0.5;
+      s.line([[x, y], [x1, y1], [x2, y2]], w, lit(c, s.span(0.75, 1.2)));
+      if (depth) for (const e of [-1, 1, s.span(-0.4, 0.4)]) grow(x2, y2, way + bend + e * s.span(0.35, 0.75), long * s.span(0.6, 0.85), w * 0.68, depth - 1);
+      if (depth) for (const t of [0.35, 0.7]) grow(x + (x2 - x) * t, y + (y2 - y) * t, way + (s.rnd() < 0.5 ? -1 : 1) * s.span(0.5, 1), long * 0.5, w * 0.6, depth - 1);
+    };
+    for (const [x, way] of [[0.5, UP], [0.42, UP - 0.6], [0.58, UP + 0.6]]) grow(x, 0.98, way, 0.3, 0.012, 3);
+    return s.canvas;
+  } },
+  // A palm's frond, up from the foot.
+  frond: { draw: (n, c) => {
+    const s = new Sheet(n, c, 149);
+    for (let i = 0; i < 46; i++) for (const e of [-1, 1]) {
+      const t = (i + (e > 0 ? 0.5 : 0)) / 46, l = 0.46 * Math.sin(Math.PI * (0.12 + 0.86 * t)) ** 0.6 * s.span(0.85, 1.05);
+      s.leaf(0.5, 0.94 - 0.86 * t, UP + e * (1.25 - 0.75 * t) + s.span(-0.07, 0.07), l, 0.034, 'lance', s.span(0.75, 1.15) * (e > 0 ? 1.06 : 0.9));
+    }
+    s.line([[0.5, 0.99], [0.5, 0.05]], 0.011, mix(c, HAY, 0.55));
+    return s.canvas;
+  } },
   // Wild grass, some of it dry, a few stalks in seed.
   grass: { draw: (n, c) => {
     const s = new Sheet(n, c, 97);
@@ -195,6 +218,98 @@ export const LEAVES = {
       const x = s.span(0.3, 0.7), lean = s.span(-0.16, 0.16), tall = s.span(0.78, 0.96);
       s.line([[x, 1], [x + lean * 0.3, 1 - tall * 0.6], [x + lean, 1 - tall]], 0.0055, mix(c, HAY, 0.6));
       for (let k = 0; k < 16; k++) { const t = 1 - k * 0.012; s.leaf(x + lean * t, 1 - tall * t, UP + (k % 2 ? 0.5 : -0.5) + lean, 0.03, 0.009, 'lance', s.span(0.85, 1.15), HAY); }
+    }
+    return s.canvas;
+  } },
+  // The long grass along a road, thick but for the ends of its card, where the next one goes on.
+  sward: { draw: (n, c) => {
+    const s = new Sheet(n, c, 151);
+    for (let i = 0; i < 190; i++) {
+      const x = (i * 0.618) % 1, k = i / 190, tall = s.span(0.35, 0.9) * (1 - 0.25 * k) * (1 - 0.6 * Math.abs(2 * x - 1) ** 3);
+      blade(s, x, 1.01, s.span(-0.16, 0.16), tall, s.span(0.01, 0.019), 0.55 + 0.6 * k, s.rnd() < 0.2 ? mix(c, HAY, 0.6) : c);
+    }
+    for (let i = 0; i < 11; i++) {
+      const x = (i + s.rnd()) / 11, lean = s.span(-0.1, 0.1), tall = s.span(0.72, 0.97) * (1 - 0.5 * Math.abs(2 * x - 1) ** 3);
+      s.line([[x, 1], [x + lean * 0.3, 1 - tall * 0.6], [x + lean, 1 - tall]], 0.005, mix(c, HAY, 0.65));
+      for (let k = 0; k < 14; k++) { const t = 1 - k * 0.013; s.leaf(x + lean * t, 1 - tall * t, UP + (k % 2 ? 0.5 : -0.5) + lean, 0.03, 0.009, 'lance', s.span(0.85, 1.15), HAY); }
+    }
+    return s.canvas;
+  } },
+  // Heather: woody stems full of small bells, brown between them.
+  heather: { draw: (n, c) => {
+    const s = new Sheet(n, c, 157), stem = [104, 84, 62];
+    for (let i = 0; i < 74; i++) {
+      const x = 0.5 + s.span(-0.4, 0.4), lean = (x - 0.5) * s.span(0.1, 0.5), tall = s.span(0.4, 0.95) * (1 - 0.9 * (x - 0.5) ** 2), at = t => [x + lean * t * t,
+        1 - tall * t], k = 0.6 + (0.5 * i) / 74;
+      s.line([at(0), at(0.5), at(1)], 0.0065, mix(stem, c, 0.2).map(v => v * k));
+      for (let j = 0; j < 26; j++) {
+        const t = 0.25 + (0.75 * j) / 26, [px, py] = at(t);
+        s.leaf(px, py, UP + (j % 2 ? 1 : -1) * s.span(0.3, 1.1), s.span(0.02, 0.034), 0.014, 'drop', k * s.span(0.8, 1.2), t > 0.55 && i % 3 ? c : [98, 106, 62]);
+      }
+    }
+    return s.canvas;
+  } },
+  // Cow parsley: white umbels over ferny leaves.
+  umbels: { draw: (n, c) => {
+    const s = new Sheet(n, c, 163), { g } = s;
+    clump(s, 60, c, [0.3, 0.7]);
+    for (let i = 0; i < 9; i++) {
+      const x = 0.5 + s.span(-0.22, 0.22), tall = s.span(0.6, 0.9), hx = 0.5 + ((i * 0.618) % 1 - 0.5) * 0.76, hy = 1 - tall;
+      s.line([[x, 1], [x + (hx - x) * 0.3, 1 - tall * 0.6], [hx, hy + 0.06]], 0.0075, lit(c, 0.85));
+      for (let j = 0; j < 3; j++) s.leaf(x + (hx - x) * 0.12 * j, 1 - tall * (0.2 + 0.13 * j), UP + (j % 2 ? 0.9 : -0.9), 0.15, 0.05, 'drop', s.span(0.75, 1.05));
+      for (let j = 0; j < 11; j++) {
+        const a = UP + ((j - 5) / 5) * 1.15, l = 0.085, px = hx + Math.cos(a) * l, py = hy + 0.06 + Math.sin(a) * l * 0.72;
+        s.line([[hx, hy + 0.06], [px, py]], 0.003, lit(c, 0.95));
+        for (let k = 0; k < 9; k++) { g.fillStyle = css([246, 246, 236].map(v => v * s.span(0.84, 1))); g.beginPath(); g.arc(px + s.span(-0.015, 0.015), py + s.span(-0.009,
+          0.009), s.span(0.004, 0.0075), 0, 7); g.fill(); }
+      }
+    }
+    return s.canvas;
+  } },
+  // Poppies at the edge of the corn.
+  poppies: { draw: (n, c) => {
+    const s = new Sheet(n, c, 167), { g } = s;
+    clump(s, 75, c, [0.35, 0.8]);
+    for (let i = 0; i < 12; i++) {
+      const x = 0.5 + s.span(-0.3, 0.3), lean = s.span(-0.14, 0.14), tall = s.span(0.5, 0.92), hx = x + lean, hy = 1 - tall, r = s.span(0.036, 0.05);
+      s.line([[x, 1], [x + lean * 0.3, 1 - tall * 0.6], [hx, hy]], 0.0048, lit(c, 0.9));
+      for (let k = 0; k < 5; k++) s.leaf(hx, hy + r * 0.3, UP + (k - 2) * 0.62 + s.span(-0.1, 0.1), r * 1.25, r * 1.1, 'drop', s.span(0.8, 1.12), [214, 52, 30]);
+      g.fillStyle = css([44, 32, 34]); g.beginPath(); g.arc(hx, hy + r * 0.12, r * 0.2, 0, 7); g.fill();
+    }
+    return s.canvas;
+  } },
+  // Wheat, its ears over the straw; barley with it.
+  wheat: { draw: (n, c) => {
+    const s = new Sheet(n, c, 173);
+    for (let i = 0; i < 120; i++) {
+      const x = (i * 0.618) % 1, k = 0.55 + (0.55 * i) / 120, tall = s.span(0.72, 0.93) - 0.1 * (i / 120), lean = s.span(-0.05, 0.05), hx = x + lean, hy = 1 - tall;
+      s.line([[x, 1], [x + lean * 0.4, 1 - tall * 0.6], [hx, hy]], 0.0062, lit(c, k * 0.88));
+      if (i % 3 === 0) s.leaf(x + lean * 0.3, 1 - tall * s.span(0.35, 0.6), UP + s.span(-0.9, 0.9), 0.17, 0.014, 'lance', k * 0.85);
+      const way = UP + lean * 5 + s.span(-0.3, 0.3);
+      for (let j = 0; j < 9; j++) for (const e of [-1, 1]) s.leaf(hx + Math.cos(way) * j * 0.0095, hy + Math.sin(way) * j * 0.0095, way + e * 0.42, 0.03, 0.013, 'oval',
+        k * s.span(0.95, 1.2));
+      for (let j = 0; j < 4; j++) s.line([[hx, hy], [hx + Math.cos(way + (j - 1.5) * 0.13) * 0.12, hy + Math.sin(way + (j - 1.5) * 0.13) * 0.12]], 0.002, lit(c, k * 1.1));
+    }
+    return s.canvas;
+  } },
+  // Maize: stalks with long arched leaves, a plume on each.
+  maize: { draw: (n, c) => {
+    const s = new Sheet(n, c, 179), { g } = s;
+    for (let i = 0; i < 11; i++) {
+      const x = (i * 0.618 + 0.05) % 1, k = 0.6 + (0.5 * i) / 11, tall = s.span(0.82, 0.93);
+      s.line([[x, 1], [x, 1 - tall]], 0.019, lit(c, k * 0.9));
+      for (let j = 0; j < 11; j++) {
+        const y = 1 - tall * (0.12 + j * 0.078), e = (i + j) % 2 ? 1 : -1, l = s.span(0.2, 0.3) * (1 - 0.03 * j), light = k * s.span(0.82, 1.2), top = [x + e * l * 0.45,
+          y - 0.09], tip = [x + e * l, y + s.span(-0.01, 0.07)];
+        g.fillStyle = css(lit(c, light));
+        g.beginPath();
+        g.moveTo(x, y + 0.013);
+        g.quadraticCurveTo(top[0], top[1] + 0.012, ...tip);
+        g.quadraticCurveTo(top[0], top[1] - 0.026, x, y - 0.015);
+        g.fill();
+        s.line([[x, y], top.map((v, q) => v - (q ? 0.004 : 0)), tip], 0.0026, mix(lit(c, light * 1.3), HAY, 0.3));
+      }
+      for (let j = 0; j < 9; j++) { const a = UP + (j - 4) * 0.16; s.line([[x, 1 - tall], [x + Math.cos(a) * 0.075, 1 - tall + Math.sin(a) * 0.065]], 0.0042, mix(HAY, c, 0.15)); }
     }
     return s.canvas;
   } },

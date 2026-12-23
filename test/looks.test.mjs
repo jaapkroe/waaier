@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { LANDS, OWN, REGIONS, country, region } from '../web/js/engine/looks.js';
 import { ANIMALS } from '../web/js/engine/actors.js';
 import { KINDS } from '../web/js/engine/herds.js';
-import { CLASSES } from '../web/js/engine/scenery.js';
+import { CLASSES, KIND } from '../web/js/engine/scenery.js';
 import { OPENINGS, STUFFS, SURROUNDS } from '../web/js/engine/fittings.js';
 import { form } from '../web/js/engine/house.js';
 import { FRONTS } from '../web/js/engine/things.js';
@@ -21,12 +21,11 @@ const head = id => {
 
 const colour = c => typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c);
 const colours = l => Array.isArray(l) && l.length > 0 && l.every(colour);
-const TREES = new Set(['broad', 'pine', 'fir', 'poplar', 'birch', 'willow', 'fruit', 'bush']);
 // Of FRONTS a wall's (a roof's), or null: one, or one for each of list.
 const madeOf = (v, list, roof) => (!Array.isArray(v) || v.length === list.length)
   && [v].flat().every(n => n === null || FRONTS.some(f => f.name === n && !!f.roof === roof));
 const share = v => v >= 0 && v <= 1, list = (l, ok) => Array.isArray(l) && l.length > 0 && l.every(ok);
-const mix = m => m && Object.keys(m).length > 0 && Object.entries(m).every(([k, v]) => TREES.has(k) && v > 0) && Math.abs(Object.values(m).reduce((a, b) => a + b) - 1) < 1e-9;
+const mix = m => m && Object.keys(m).length > 0 && Object.entries(m).every(([k, v]) => KIND[k] && v >= 0) && Math.abs(Object.values(m).reduce((a, b) => a + b) - 1) < 1e-9;
 // What each field of a region may hold; a field not here is one no code reads.
 const REGION = {
   walls: colours, roofs: colours, road: colour, path: colour, verge: colour, cobble: colour, gravel: colour, paving: v => ['setts', 'clinkers'].includes(v), hill: v => typeof v === 'boolean',
@@ -48,10 +47,12 @@ const REGION = {
   church: v => v === null || ((v.wall === 'brick' || colour(v.wall)) && colour(v.roof) && v.spire >= 0 && v.spire <= 1 && v.copper >= 0 && v.copper <= 1),
   bare: v => ['rock', 'sand'].includes(v),
   ground: g => Object.entries(g).every(([k, [a, b, n]]) => CLASSES.includes(k) && colour(a) && colour(b) && n >= 0 && n <= 1),
-  leaf: l => Object.entries(l).every(([k, v]) => TREES.has(k) && colours(v)),
-  trees: t => mix(t.rest) && mix(t.map) && Object.entries(t).every(([k, v]) => (k === 'high' ? v[0] > 0 && mix(v[1]) : mix(v)))
+  leaf: l => Object.entries(l).every(([k, v]) => KIND[k] && colours(v)),
+  trees: t => mix(t.rest) && mix(t.map) && Object.entries(t).every(([k, v]) => (k === 'high'
+    ? v.every(([z, kinds, share = 1], i) => z > (v[i - 1]?.[0] || 0) && (kinds === null || mix(kinds)) && share > 0 && share <= 1) : mix(v)))
     && Object.keys(t).every(k => ['forest', 'heath', 'scrub', 'wet', 'orchard', 'open', 'rest', 'map', 'high'].includes(k)),
   cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1, stone: colour, soil: colour, ditches: v => v >= 0 && v <= 1,
+  rows: v => v === null || (v[0] > 0 && v[0] < 1 && mix(v[1]) && v[2] >= 5),
   pollards: v => typeof v === 'boolean', dry: v => typeof v === 'boolean',
   herds: t => t.open && Object.entries(t).every(([k, v]) => ['open', 'high', 'water', ...CLASSES].includes(k)
     && Object.keys(k === 'high' ? v[1] : v).every(x => KINDS[x])),

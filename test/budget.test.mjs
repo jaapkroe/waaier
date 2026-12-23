@@ -13,23 +13,21 @@ const has = id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)
 
 // A picture has no more triangles than its level of detail may (LEVELS' tris)
 // at nine of ten spots, and nowhere a tenth more: on a climb with a view, in a
-// town and in a wood, 40 spots along each, on a wide screen, which sees the most. Without the riders
+// town and in a wood, in winter too, when the trees show their boughs, 40 spots along each, on a wide screen, which sees the most. Without the riders
 // and who is along the road, and without the sun's maps.
-for (const [id, detail] of [['alpe', 0], ['mook', 0], ['alpe', 1], ['nijmegen', 1], ['mook', 1], ['nijmegen', 2]]) {
-  test(`${id} at the ${S.DETAIL[detail]} detail keeps within its triangles`, has(id) ? {} : { skip: `no world of ${id}: make worlds` }, () => {
+for (const [id, detail, season = 'summer'] of [['alpe', 0], ['mook', 0], ['alpe', 1], ['nijmegen', 1], ['mook', 1], ['vrsic', 1, 'winter'], ['nijmegen', 2]]) {
+  test(`${id} at the ${S.DETAIL[detail]} detail in ${season} keeps within its triangles`, has(id) ? {} : { skip: `no world of ${id}: make worlds` }, () => {
     const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
     const route = R.unpack(JSON.parse(readFileSync(new URL(`../web/roads/${id}.json`, import.meta.url), 'utf8')));
-    const w = S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail }), place = S.placer(route, w.lat0, w.lon0);
-    const models = Object.fromEntries([...S.TREES, ...S.PLANTS].map(kind => {
-      const [full, plain] = [false, true].map(far => model(kind, far, detail)), of = c => c.length / CORNER / 3;
-      return [kind, { full: of(full.core), plain: of(plain.core), cards: of(full.cards) }];
-    }));
+    const w = S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail, sky: { season, lat: route.lat[0] } }), place = S.placer(route, w.lat0, w.lon0);
+    const models = Object.fromEntries([...S.TREES, ...S.PLANTS].map(kind => [kind, [0, 1].map(level => model(kind, level, detail, w.bare.includes(kind)).length / CORNER / 3)]));
     let most = [0], draws = 0;
     const each = [];
     for (let i = 0; i < 40; i++) {
       const d = ((i + 0.5) / 40) * route.total, cam = S.camera(place, d, S.pathAt(w, route, d, 0.75));
-      S.look(w, S.lens(cam, 1280, 800), cam);
-      const of = S.trianglesOf(w, detail, cam, models), all = Object.values(of).reduce((a, v) => a + v, 0);
+      const view = S.lens(cam, 1280, 800);
+      S.look(w, view, cam);
+      const of = S.trianglesOf(w, detail, cam, models, Math.atan2(1280, 2 * view.F)), all = Object.values(of).reduce((a, v) => a + v, 0);
       each.push(all);
       if (all > most[0]) most = [all, d, of];
       draws = Math.max(draws, [...S.KINDS, 'deco', ...FITS].reduce((n, kind) => n + [...S.inSight(w, kind, ...S.reachOf(kind, detail))].length, 0));
@@ -54,7 +52,7 @@ test('a line of the map is cut to the blocks it goes through', () => {
 });
 
 test('a model’s corners are each there once, and its triangles are the same', () => {
-  for (const [data, size] of [[riderModel(false, true), RIDER_CORNER], [model('broad', false).core, CORNER], [model('fir', false).cards, CORNER]]) {
+  for (const [data, size] of [[riderModel(false, true), RIDER_CORNER], [model('broad'), CORNER], [model('fir'), CORNER]]) {
     const { data: own, idx } = indexed(data, size), n = data.length / size;
     assert.equal(idx.length, n);
     assert.ok(own.length / size <= n * 0.9, `${own.length / size} of ${n} corners`);

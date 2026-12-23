@@ -1,159 +1,219 @@
 // What grows in the 3D world (scenery.js): trees, bushes, vines and plants.
 import { LUMA } from '../sky.js';
-import { along } from '../things.js';
-import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, paint, PARK, PITCH, SCRUB, SHEETS, summer, TOWN, VINEYARD, WATERS, WET } from './land.js';
+import { CROP, CROPS, KIND, LOW, beltAt, pickOf } from './kinds.js';
+import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, fieldAt, paint, PARK, PITCH, ROCK, SAND, SCRUB, SHEETS, summer, TOWN, VINEYARD, WATERS, WET } from './land.js';
 import { GROVE, ROAD_STEP, TILE } from './levels.js';
-import { blend, hash, hash2 } from './maths.js';
+import { LAST, TOP } from './sides.js';
+import { blend, hash, hash2, noise } from './maths.js';
 import { Many } from './mesh.js';
+
+// How many trees stand on a hectare of each land, near our road; further off
+// fewer and larger ones, as many as it takes to look like a wood. Bushes and
+// dwarf pine, where a region has those for trees, so many times as many.
+const DENSE = { [FOREST]: 480, [PARK]: 26, [TOWN]: 14, [MEADOW]: 3, [GRASS]: 5, [FARM]: 0.6, [HEATH]: 10, [SCRUB]: 22, [ORCHARD]: 260, [WET]: 11, [CEMETERY]: 17 };
+const SHRUBS = { [SCRUB]: 22, [HEATH]: 12, [FOREST]: 0.8, [ROCK]: 4 };
+// By how far off our road, [from, to] m: a tree a square of so many m at most, and how much larger it is.
+const BANDS = [[0, 16, 3, 1], [16, 60, 4.6, 1], [60, 160, 7, 1.08], [160, 450, 11, 1.25], [450, 1000, 16, 1.5], [1000, 1600, 23, 1.8]];
+// On open land the trees stand in groups.
+const OPEN = [MEADOW, GRASS, FARM];
+// Bushes: under a wood's trees, thick along its edge, which is then closed down to the ground, and on other land, a share of squares of 2.6 m by our road.
+const UNDER = { [FOREST]: 0.13, [SCRUB]: 0.1, [PARK]: 0.03, [HEATH]: 0.02, [WET]: 0.06, [TOWN]: 0.006 }, EDGE = 0.5;
+const CLEAR = 4.6;  // m: a crown over our road hangs no lower
+const TRUNK = 1.5;  // m between our road's edge and a trunk, at the least
+const SHORE = [[3, 0], [-3, 0], [0, 3], [0, -3]];
+const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 
 // The trees, the bushes and the vines.
 export function plantTrees(W) {
   const {
-    world, detail, DET, mine, phase, S, now, snowAt, near, cls, road, nearRoad, deck, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, ctx, onGround,
-    offRoad, decks, offWays, stood,
+    world, detail, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse,
+    decks, offWays, stood, beside,
   } = W;
   phase('trees');
-  // Close to the road as dense as the land is; further off fewer but as
-  // many as it takes to look like a wood; none beyond 900 m (1300 m at
-  // high). Of the kinds that grow there: spruce and fir in the mountains,
-  // Scots pine and birch on the heath, willows by the ditches, poplars in
-  // the polder, fruit trees in an orchard, bushes under the trees.
-  const DENSE = { [FOREST]: 0.55, [PARK]: 0.07, [TOWN]: 0.05, [MEADOW]: 0.008, [GRASS]: 0.02, [FARM]: 0.003, [HEATH]: 0.035, [SCRUB]: 0.06,
-    [ORCHARD]: 0.35, [WET]: 0.04, [CEMETERY]: 0.06 };
-  // The leaves of the season (in winter the twigs of a bare tree); a fir in the snow a little white.
-  const GROWN = { broad: 11, pine: 15, fir: 21, poplar: 21, birch: 12, willow: 6.5, fruit: 5, bush: 1.8 };
   let treeCount = 0;
-  const plant = (x, y, kind, size, seed) => {
-    // Not on the road, nor so near it that the camera rides into one: a
-    // fir's lowest boughs, a third of its height out, not over it either.
-    // Nor its crown through a bridge's deck, ours to its edge or the map's.
-    if (!mine(x, y)) return;
-    const reach = kind === 'bush' ? 2.5 : kind === 'fir' ? Math.max(5, size * 0.36 + 1) : 5, crown = Math.max(reach, size * 0.4);
-    const hit = far2(x, y) < 25 ? nearRoad(x, y, 24) : null;
-    const dRoad = hit ? hit.d : far2(x, y);
-    if (hit && hit.n >= 0 && dRoad < (deck[hit.n] ? Math.max(edgeOf(hit.n, -1), edgeOf(hit.n, 1)) + crown : road[hit.n].q.w / 2 + reach)) return;
-    if (!offWays(crown, decks)(x, y)) return;
-    // Not on the steep cut beside the road, nor in a house.
-    if (dRoad < 30 && Math.abs(G.at(x + 3, y) - G.at(x - 3, y)) + Math.abs(G.at(x, y + 3) - G.at(x, y - 3)) > 5) return;
-    if (dRoad < 500 && inHouse(x, y, kind === 'bush' ? 0.5 : 1.5)) return;
-    // Nor on another road: its trunk, or a bush's leaves (world3d.js's trees).
-    if (!offWays(kind === 'bush' ? size * 0.65 : 0.5)(x, y)) return;
-    if (dRoad < 160) stood.push([x, y, kind === 'bush' ? size * 0.4 : 0.35]);
-    const leaves = now.leaf[kind] || now.leaf.broad;
-    const z = G.at(x, y) - 0.3;
-    const c = blend(leaves[Math.floor(hash(seed * 3.1) * leaves.length)], [236, 240, 243], now.bare.has(kind) ? 0 : snowAt(z) * 0.3);
+  // A tree at (x, y), its size in m, larger or smaller where the road is near: its crown over the road where that hangs
+  // high enough, else beside it. Not on a road, a railway or a cut beside ours, in a house, nor its crown through a bridge's deck.
+  const plant = (x, y, kind, size, seed, turn = hash(seed * 7.3) * Math.PI * 2) => {
+    if (!mine(x, y)) return false;
+    const K = KIND[kind], low = LOW.includes(kind), wide = K.wide, hit = far2(x, y) < 40 ? nearRoad(x, y, 32) : null, dRoad = hit && hit.n >= 0 ? hit.d : far2(x, y);
+    if (hit?.n >= 0) {
+      if (deck[hit.n]) { if (dRoad < Math.max(edgeOf(hit.n, -1), edgeOf(hit.n, 1)) + size * wide + 1) return false; } else {
+        const gap = dRoad - road[hit.n].q.w / 2;
+        if (gap < (CROPS.includes(kind) ? 0.9 + size * wide * 0.7 : low ? 0.7 : TRUNK)) return false;
+        // Not in a wall, on a rock's face or in the ditch beside it, but behind that.
+        const { ca, sa, x: px, y: py } = road[hit.n], o = beside[hit.n][(x - px) * ca - (y - py) * sa > 0 ? 1 : 0];
+        if (o && !o.deck && (o.ditch > 0 ? gap < o.E[LAST - 2] : (o.of === 'wall' || o.of === 'rock') && gap < o.E[TOP] + 0.5)) return false;
+        // Over setts through a wood the sky is open (Arenberg).
+        if (low) size = CROPS.includes(kind) ? size : Math.min(size, (gap - 0.25) / wide);
+        else if (road[hit.n].q.mat === 'setts') size = gap < 2.6 ? 0 : Math.min(size, (gap + 1.2) / wide);
+        else if (gap < size * wide + 0.4 && size * K.low < CLEAR) {
+          const tall = (CLEAR + 0.3 * hash(seed)) / Math.max(K.low, 0.01);
+          size = tall < K.tall * 1.5 ? Math.max(size, tall) : (gap - 0.4) / wide;
+        }
+        if (size < K.tall * (low ? 0.22 : 0.42)) return false;
+      }
+    }
+    if (!offWays(size * wide, decks)(x, y)) return false;
+    if (dRoad < 30 && Math.hypot(G.at(x + 3, y) - G.at(x - 3, y), G.at(x, y + 3) - G.at(x, y - 3)) > 6.5) return false;
+    if (dRoad < 500 && inHouse(x, y, low ? 0.5 : 1.5)) return false;
+    // Nor on the very edge of water, but willows and bushes.
+    if (!low && kind !== 'willow' && dRoad < 160 && SHORE.some(([a, b]) => WATERS.includes(cls.nearest(x + a, y + b)))) return false;
+    if (!offWays(low ? size * wide : 0.6)(x, y)) return false;
+    if (dRoad < 160) stood.push([x, y, low ? size * 0.4 : 0.35]);
+    const leaves = now.leaf[kind], z = G.at(x, y) - (low ? 0.1 : 0.2);
+    const c = blend(leaves[Math.floor(hash(seed * 3.1) * leaves.length)], [236, 240, 243], now.bare.has(kind) ? 0 : snowAt(z) * 0.3), v = 0.93 + 0.14 * hash(seed * 5.7);
     const b = blockAt(x, y, GROVE, 2);
-    (b.trees[kind] ||= new Many()).add(x, y, z, size, c[0], c[1], c[2], hash(seed * 7.3) * Math.PI * 2);
+    (b.trees[kind] ||= new Many()).add(x, y, z, size, c[0] * v, c[1] * v, c[2] * v, turn);
     grow(b, x - size * 0.4, y - size * 0.4, z);
     grow(b, x + size * 0.4, y + size * 0.4, z + size);
     treeCount++;
+    return true;
   };
-  // What grows on ground of class k at height z, as its region has it
-  // (looks.js's trees); r: 0..1 at random.
+  // What grows on ground of class k at height z, as its region has it, and how much of the usual: [kinds, share].
   const ON = { [FOREST]: 'forest', [HEATH]: 'heath', [SCRUB]: 'scrub', [WET]: 'wet', [ORCHARD]: 'orchard', [FARM]: 'open', [MEADOW]: 'open', [GRASS]: 'open' };
-  const pickOf = (mix, r) => { const k = Object.keys(mix); for (const kind of k) if ((r -= mix[kind]) < 0) return kind; return k.at(-1); };
-  const T = S.trees, species = (k, z, r) => pickOf(T.high && z > T.high[0] ? T.high[1] : T[ON[k]] || T.rest, r);
-  const size = (kind, r) => GROWN[kind] * (0.7 + r * 0.6);
+  const T = S.trees, grows = (k, z) => { const belt = beltAt(T, z); return belt ? [belt[1], belt[2] ?? 1] : [T[ON[k]] || T.rest, 1]; };
+  const sizeOf = (kind, r) => KIND[kind].tall * (0.72 + r * 0.56);
   for (const [x, y] of world.trees || []) {
     if (!near.inside(x, y)) continue;
     const kind = pickOf(T.map, hash(x * 0.7 + y));
-    plant(x, y, kind, kind === 'broad' ? 9 + hash(x) * 7 : size(kind, hash(y)), x + y);
+    plant(x, y, kind, sizeOf(kind, hash(y)) * 0.9, x + y);
   }
-  const bands = [[0, 70, 6], [70, 300, 9], [300, 900, 14], [900, 1300, 20]].filter(([lo]) => lo < DET.woods);
-  for (const [lo, hi, S2] of bands) {
+  // Each square of `cell` m of the tiles that lie from lo to hi m off our road: fn(x, y, i, j), a place in it at random.
+  const squares = (lo, hi, cell, fn) => {
+    const side = TILE * near.cell;
     for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
       const f = tileFar[tj * tw + ti];
-      if (f >= hi || f + TILE * near.cell * 1.5 < lo) continue;
+      if (f >= hi || f + side * 1.5 < lo) continue;
       const xa = near.x(ti * TILE) - near.cell / 2, ya = near.y(Math.min(near.h - 1, (tj + 1) * TILE)) - near.cell / 2;
-      const side = TILE * near.cell;
-      for (let gx = Math.floor(xa / S2); gx * S2 < xa + side; gx++) for (let gy = Math.floor(ya / S2); gy * S2 < ya + side; gy++) {
-        const x = (gx + hash2(gy, gx)) * S2, y = (gy + hash2(gx + 7, gy - 3)) * S2;
+      for (let i = Math.floor(xa / cell); i * cell < xa + side; i++) for (let j = Math.floor(ya / cell); j * cell < ya + side; j++) {
+        const x = (i + hash2(j, i)) * cell, y = (j + hash2(i + 7, j - 3)) * cell;
         if (x < xa || x >= xa + side || y < ya || y >= ya + side) continue;
-        const dd = far2(x, y);
-        if (dd < lo || dd >= hi) continue;
-        const k = cls.nearest(x, y);
-        if (hash2(gx, gy) > (DENSE[k] || 0)) continue;
-        const kind = species(k, G.at(x, y), hash2(gx + 1, gy * 9));
-        plant(x, y, kind, size(kind, hash2(gy * 13, gx)) * (S2 > 6 ? 1.1 : 1), gx * 31 + gy);
+        const d = far2(x, y);
+        if (d >= lo && d < hi) fn(x, y, i, j);
+      }
+    }
+  };
+  for (const [lo, hi, cell, more] of BANDS) {
+    if (lo >= DET.woods) break;
+    squares(lo, Math.min(hi, DET.woods), cell, (x, y, i, j) => {
+      const k = cls.nearest(x, y), many = DENSE[k] || (SHRUBS[k] ? 1 : 0), r = hash2(i, j) * 1e4 / (cell * cell);
+      if (!many || r > many * (SHRUBS[k] || 1) * 2.4) return;
+      const [mix, share] = grows(k, G.at(x, y));
+      if (!mix || (k === ROCK && !beltAt(T, G.at(x, y)))) return;
+      const kind = pickOf(mix, hash2(i + 1, j * 9)), low = LOW.includes(kind);
+      // Low ones are not seen from afar.
+      if (low && lo >= 160 && kind === 'bush') return;
+      const grouped = OPEN.includes(k) && !low ? (noise(x, y, 40) > 0.7 ? 2.4 : 0.35) : 1;
+      if (r > many * (low ? SHRUBS[k] || 1 : 1) * share * grouped) return;
+      // An orchard's trees in rows.
+      if (k === ORCHARD) { x = (Math.floor(x / 5) + 0.5) * 5; y = (Math.floor(y / 5) + 0.5) * 5; }
+      plant(x, y, kind, sizeOf(kind, hash2(j * 13, i)) * more, i * 31 + j);
+    });
+  }
+  // Bushes, thickest along a wood's edge: by our road, and where other land begins.
+  if (DET.bushes) squares(0, DET.bushes, 2.6, (x, y, i, j) => {
+    const k = cls.nearest(x, y), r = hash2(i * 7, j * 11);
+    if (r > (k === FOREST ? EDGE : UNDER[k] || 0)) return;
+    const belt = beltAt(T, G.at(x, y));
+    if (belt && !belt[1]) return;
+    if (k === FOREST && r > UNDER[k]) {
+      const hit = nearRoad(x, y, 24), byRoad = hit.n >= 0 && hit.d < road[hit.n].q.w / 2 + 7;
+      if (!byRoad && [[6, 0], [-6, 0], [0, 6], [0, -6]].every(([a, b]) => cls.nearest(x + a, y + b) === FOREST)) return;
+    }
+    plant(x, y, 'bush', sizeOf('bush', hash2(i, j * 5)) * (k === FOREST ? 0.7 + 1.1 * hash2(i + 3, j) ** 2 : 0.85), i * 17 + j * 3);
+  });
+  // Trees in a row along our road through open land, on one side or on both.
+  if (S.rows) {
+    const [share, kinds, gap] = S.rows, near0 = Math.round(world.lat0 * 1e4) % 997;
+    for (let n = 1; n + 1 < road.length; n++) {
+      const p = road[n], at = Math.floor(p.d / ROW), kind = pickOf(kinds, hash2(at, near0 + 5));
+      if (hash2(at, near0) > share || Math.floor(p.d / gap) === Math.floor(road[n - 1].d / gap) || !ours(p.d) || twice[n] || deck[n]) continue;
+      for (const e of [-1, 1]) {
+        if (hash2(at, near0 + 9) > 0.55 && (e > 0) !== hash2(at, near0 + 11) > 0.5) continue;
+        if (mouth[e > 0 ? 1 : 0][n]) continue;
+        const by = beside[n][e > 0 ? 1 : 0], o = e * (p.q.w / 2 + (by?.ditch > 0 ? by.E[LAST - 2] + 0.7 : 1.9 + 0.8 * hash2(at, near0 + 13)));
+        const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
+        const land = cls.nearest(p.x + Math.cos(p.dir) * e * 14, p.y - Math.sin(p.dir) * e * 14);
+        if (!OPEN.includes(land) && land !== HEATH) continue;
+        plant(x, y, kind, sizeOf(kind, 0.35 + 0.4 * hash2(n, e + 3)), n * 7 + e);
       }
     }
   }
-  // Bushes under the trees and along the woods' edges, near the road; at
-  // high in the gardens too.
-  if (detail > 0) {
-    const UNDER = { [FOREST]: 0.16, [SCRUB]: 0.22, [PARK]: 0.08, [HEATH]: 0.05, [WET]: 0.1, [TOWN]: detail > 1 ? 0.04 : 0 };
-    for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
-      if (tileFar[tj * tw + ti] >= DET.bushes) continue;
-      const xa = near.x(ti * TILE) - near.cell / 2, ya = near.y(Math.min(near.h - 1, (tj + 1) * TILE)) - near.cell / 2, side = TILE * near.cell;
-      for (let gx = Math.floor(xa / 5); gx * 5 < xa + side; gx++) for (let gy = Math.floor(ya / 5); gy * 5 < ya + side; gy++) {
-        const x = (gx + hash2(gy * 3, gx + 1)) * 5, y = (gy + hash2(gx - 5, gy * 7)) * 5;
-        if (x < xa || x >= xa + side || y < ya || y >= ya + side || far2(x, y) >= DET.bushes) continue;
-        const k = cls.nearest(x, y);
-        if (hash2(gx * 7, gy * 11) > (UNDER[k] || 0)) continue;
-        plant(x, y, 'bush', size('bush', hash2(gx, gy * 5)) * (k === FOREST ? 1.2 : 1), gx * 17 + gy * 3);
-      }
-    }
-    // Pollard willows along the ditches of the Netherlands.
-    if (S.pollards) for (const [kind, pts] of world.streams || []) {
-      if (kind !== 'ditch' && kind !== 'stream' && kind !== 'drain') continue;
-      for (let i = 0; i + 1 < pts.length; i++) {
-        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0);
-        for (let t = 4; t < l; t += 8) {
-          const x = x0 + ((x1 - x0) * t) / l + ((y1 - y0) / l) * 2.2, y = y0 + ((y1 - y0) * t) / l - ((x1 - x0) / l) * 2.2;
-          if (!near.inside(x, y) || far2(x, y) > 700 || hash(x * 1.7 + y) > 0.22) continue;
-          plant(x, y, 'willow', size('willow', hash(x - y)), x * 3 + y);
-        }
-      }
-    }
-    // Vines near the road, in rows 2.5 m apart down the slope: in squares of
-    // 40 m, each its own way (to 15°), the rows of two squares the same way in line.
-    const VINES = DET.vines, SQ = 40, GAP = 2.5;
-    for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
-      if (tileFar[tj * tw + ti] >= VINES) continue;
-      const xa = near.x(ti * TILE) - near.cell / 2, ya = near.y(Math.min(near.h - 1, (tj + 1) * TILE)) - near.cell / 2, side = TILE * near.cell;
-      for (let px = xa; px < xa + side; px += SQ) for (let py = ya; py < ya + side; py += SQ) {
-        const cx = px + SQ / 2, cy = py + SQ / 2;
-        if (![-1, 0, 1].some(a => [-1, 0, 1].some(b => cls.nearest(cx + a * 15, cy + b * 15) === VINEYARD))) continue;
-        const gx = G.at(cx + 10, cy) - G.at(cx - 10, cy), gy = G.at(cx, cy + 10) - G.at(cx, cy - 10);
-        const a = Math.round((Math.hypot(gx, gy) > 0.5 ? Math.atan2(gy, gx) : 0) / (Math.PI / 12)) * (Math.PI / 12);
-        const ux = Math.cos(a), uy = Math.sin(a), at = cx * -uy + cy * ux, R = SQ * 0.72;
-        const keep = (x, y) => x >= px && x < px + SQ && y >= py && y < py + SQ && cls.nearest(x, y) === VINEYARD && far2(x, y) < VINES && mine(x, y)
-          && offRoad(1.2)(x, y) && offWays(1.2)(x, y);
-        for (let o = Math.ceil((at - R) / GAP) * GAP - at; o <= R; o += GAP) {
-          const x = cx - uy * o, y = cy + ux * o;
-          for (const run of onGround([[x - ux * R, y - uy * R], [x + ux * R, y + uy * R]], 6, keep)) along(ctx, 'vines', run, far2(x, y));
-        }
+  // Pollard willows along the ditches of the Netherlands.
+  if (S.pollards) for (const [kind, pts] of world.streams || []) {
+    if (kind !== 'ditch' && kind !== 'stream' && kind !== 'drain') continue;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0);
+      for (let t = 4; t < l; t += 8) {
+        const x = x0 + ((x1 - x0) * t) / l + ((y1 - y0) / l) * 2.2, y = y0 + ((y1 - y0) * t) / l - ((x1 - x0) / l) * 2.2;
+        if (!near.inside(x, y) || far2(x, y) > 700 || hash(x * 1.7 + y) > 0.22) continue;
+        plant(x, y, 'willow', sizeOf('willow', hash(x - y)), x * 3 + y);
       }
     }
   }
+  // Vines near the road, one by one, in rows 2.5 m apart down the slope: in squares of
+  // 40 m, each its own way (to 15°), the rows of two squares the same way in line.
+  const VINES = DET.vines, SQ = 40, GAP = 2.5, NEXT = 1.25;
+  for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
+    if (tileFar[tj * tw + ti] >= VINES) continue;
+    const xa = near.x(ti * TILE) - near.cell / 2, ya = near.y(Math.min(near.h - 1, (tj + 1) * TILE)) - near.cell / 2, side = TILE * near.cell;
+    for (let px = xa; px < xa + side; px += SQ) for (let py = ya; py < ya + side; py += SQ) {
+      const cx = px + SQ / 2, cy = py + SQ / 2;
+      if (![-1, 0, 1].some(a => [-1, 0, 1].some(b => cls.nearest(cx + a * 15, cy + b * 15) === VINEYARD))) continue;
+      const gx = G.at(cx + 10, cy) - G.at(cx - 10, cy), gy = G.at(cx, cy + 10) - G.at(cx, cy - 10);
+      const a = Math.round((Math.hypot(gx, gy) > 0.5 ? Math.atan2(gy, gx) : 0) / (Math.PI / 12)) * (Math.PI / 12);
+      const ux = Math.cos(a), uy = Math.sin(a), at = cx * -uy + cy * ux, along = cx * ux + cy * uy, R = SQ * 0.72;
+      for (let o = Math.ceil((at - R) / GAP) * GAP - at; o <= R; o += GAP) for (let t = Math.ceil((along - R) / NEXT) * NEXT - along; t <= R; t += NEXT) {
+        const x = cx - uy * o + ux * t, y = cy + ux * o + uy * t, i = Math.round((along + t) / NEXT), j = Math.round((at + o) / GAP);
+        if (x < px || x >= px + SQ || y < py || y >= py + SQ || cls.nearest(x, y) !== VINEYARD) continue;
+        const d = far2(x, y);
+        // Further off every other one, a little larger.
+        if (d >= VINES || (d > 45 && (i + j) & 1)) continue;
+        plant(x, y, 'vine', KIND.vine.tall * (0.9 + 0.2 * hash2(i, j)) * (d > 45 ? 1.12 : 1), i * 7 + j, a + (i & 1 ? Math.PI : 0));
+      }
+    }
+  }
+  // Corn and maize on the fields by our road, whole fields of it, where the ground has its colour (land.js's FIELDS).
+  const crops = { spring: ['wheat'], summer: ['wheat', S.dry ? null : 'maize'], autumn: [null, S.dry ? null : 'maize'] }[now.season] || [];
+  if (crops.length) for (const [lo, hi, cell] of [[0, 45, CROP], [45, DET.crops, CROP * 1.7]]) squares(lo, hi, cell, (x0, y0, i, j) => {
+    const x = (i + 0.5 + 0.14 * (hash2(j, i) - 0.5)) * cell, y = (j + 0.5 + 0.14 * (hash2(i + 7, j - 3) - 0.5)) * cell;
+    if (cls.nearest(x, y) !== FARM) return;
+    const kind = crops[fieldAt(x, y)];
+    if (kind) plant(x, y, kind, KIND[kind].tall * (0.92 + 0.16 * hash2(i, j)) * (now.season === 'spring' ? 0.5 : 1), i * 13 + j, Math.floor(hash2(i,
+      j) * 4) * Math.PI / 2 + 0.2 * hash2(j, i));
+  });
   Object.assign(W, { treeCount });
 }
 
 // The plants along our road.
 export function growPlants(W) {
   const {
-    detail, ours, mine, S, now, own, snowAt, cls, road, deck, G, blockAt, grow, colour, twice, onRoad, mouth, across, bankOf, inHouse, offRoad, offWays,
+    detail, ours, mine, S, now, own, snowAt, cls, road, deck, G, blockAt, grow, colour, twice, onRoad, mouth, across, bankOf, beside, inHouse, offRoad, offWays, inTown,
   } = W;
   let plantCount = 0;
   if (detail > 0) {
-    // Grass, flowers, ferns and reeds along our road, as its land grows them
-    // (GROWS: of each kind so many a metre of road on each side; grass for
-    // ferns where the summers are dry, looks.js's dry), the more the nearer
-    // the verge, out to PLANT_OUT m from it. Not in a junction's
-    // mouth, on a bridge, a bank or a stretch ridden again, on another road,
+    // What grows along our road, as its land has it: the sward, long grass from
+    // the edge of the asphalt on, how high (of SWARD), but on what is mown in town; and of
+    // each other kind so many a metre of road on each side, the more the nearer. Not in a
+    // junction's mouth, on a bridge, a bank or a stretch ridden again, on another road,
     // in a house, on water, on a steep cut, nor where snow lies; flowers
-    // only where they are out (seasonColours).
+    // only where they are out.
+    const wet = { fern: 1.3, grass: 0.5 }, spring = now.season === 'spring', summer3 = now.season === 'summer', F = now.flowers ? 1 : 0;
+    const heath = S.hill ? { sward: 0.8, grass: 1, flowers: 0.8 * F } : { sward: 0.6, grass: 1.6, heather: 5 };
     const GROWS = {
-      [GRASS]: { grass: 2 }, [MEADOW]: { grass: 1.4, flowers: 0.8 }, [FARM]: { grass: 1, flowers: 0.4 }, [ORCHARD]: { grass: 1.4 },
-      [FOREST]: S.dry ? { grass: 0.6 } : { fern: 0.8, grass: 0.3 }, [SCRUB]: S.dry ? { grass: 1 } : { fern: 0.5, grass: 0.8 },
-      [HEATH]: { grass: 0.8 }, [WET]: { reed: 1.6, grass: 0.5 },
-      [PARK]: { grass: 0.4 }, [TOWN]: { grass: 0.4 }, [CEMETERY]: { grass: 0.4 }, [PITCH]: { grass: 0.2 }, [VINEYARD]: { grass: 0.8 },
+      [GRASS]: { sward: 1, grass: 1.4, flowers: 0.7 * F, umbels: (spring ? 0.7 : 0.25) * F }, [MEADOW]: { sward: 1, grass: 1, flowers: 0.8 * F, umbels: (spring ? 0.7 : 0.2) * F },
+      [FARM]: { sward: 0.95, grass: 0.8, flowers: 0.25 * F, poppies: summer3 ? 0.4 : 0, umbels: 0.2 * F }, [ORCHARD]: { sward: 0.7, grass: 1, flowers: 0.4 * F },
+      [FOREST]: S.dry ? { sward: 0.5, grass: 0.6 } : { sward: 0.55, ...wet }, [SCRUB]: S.dry ? { sward: 0.8, grass: 1.4 } : { sward: 0.9, fern: 0.6, grass: 1 },
+      [HEATH]: heath, [WET]: { sward: 1.1, reed: 1.8, grass: 0.6 }, [VINEYARD]: { sward: 0.6, grass: 0.8, flowers: 0.2 * F }, [ROCK]: { grass: 0.5 }, [SAND]: { grass: 0.8 },
+      [PARK]: { sward: 0.45, grass: 0.4 }, [TOWN]: { sward: 0.4, grass: 0.4 }, [CEMETERY]: { sward: 0.35, grass: 0.4 }, [PITCH]: { grass: 0.2 },
     };
-    const TALL = { grass: 0.55, flowers: 0.6, fern: 0.75, reed: 1.6 }, PLANT_OUT = 3.2, SHADE = 0.85;
+    const TALL = { grass: 0.45, flowers: 0.55, umbels: 0.95, poppies: 0.6, heather: 0.42, fern: 0.75, reed: 1.7 }, SWARD = 0.46;
+    // How far from the verge they grow, m, and how much nearer than evenly spread.
+    const OUT = { heather: [11, 1.1], fern: [4.5, 1.2] }, PLANT_OUT = [3.4, 1.5], SHADE = 0.97;
     // Grass and flowers in the colour of the ground they stand in, a little
     // darker in their own shade (SHADE). Ferns and reeds in their plain one,
     // as much lighter or darker as their land (LAND_OF) is now than in
-    // summer, and the rest of that change added.
+    // summer, and the rest of that change added; heather purple while it is in bloom.
     const LAND_OF = { fern: FOREST, reed: WET };
     const lum = c => LUMA[0] * c[0] + LUMA[1] * c[1] + LUMA[2] * c[2];
     const tint = Object.fromEntries(SHEETS.filter(x => LAND_OF[x.name]).map(({ name, plain }) => {
@@ -162,35 +222,49 @@ export function growPlants(W) {
       const k = lum(is) / lum(was);
       return [name, plain.map((v, i) => Math.max(0, k * v + is[i] - k * was[i]))];
     }));
-    const clear = offWays(0.3), clearOfRoad = offRoad(0.5);
+    tint.heather = summer3 ? [126, 100, 104] : [104, 88, 70];
+    const clear = offWays(0.3), clearOfRoad = offRoad(0.08);
+    // One of a kind at (x, y), size m high. seed: its own.
+    const put = (kind, x, y, size, turn, seed) => {
+      if (!mine(x, y) || !clear(x, y) || !clearOfRoad(x, y) || inHouse(x, y, 0.3) || WATERS.includes(cls.nearest(x, y))) return;
+      const z = G.at(x, y);
+      if (Math.abs(G.at(x + 1, y) - G.at(x - 1, y)) + Math.abs(G.at(x, y + 1) - G.at(x, y - 1)) > 2.2 || snowAt(z) > 0.3) return;
+      const c = tint[kind] || colour(x, y, z, 1, 1, 0).slice(0, 3).map(u => u * SHADE), v = 0.88 + 0.24 * hash(seed + 3), b = blockAt(x, y, GROVE, 2);
+      (b.trees[kind] ||= new Many()).add(x, y, z - 0.03, size, c[0] * v, c[1] * v, c[2] * v * (0.94 + 0.1 * hash(seed + 7)), turn);
+      grow(b, x - size, y - size, z);
+      grow(b, x + size, y + size, z + size);
+      plantCount++;
+    };
+    const low = now.season === 'winter' ? 0.6 : now.season === 'spring' ? 0.8 : 1;
     for (let n = 0; n + 1 < road.length; n++) {
       const p = road[n];
       if (!ours(p.d) || twice[n] || deck[n] || onRoad[n]) continue;
-      const ax = Math.sin(p.dir), ay = Math.cos(p.dir), rx = Math.cos(p.dir), ry = -Math.sin(p.dir);
+      const ax = Math.sin(p.dir), ay = Math.cos(p.dir), rx = Math.cos(p.dir), ry = -Math.sin(p.dir), way = Math.PI / 2 - p.dir;
       for (const e of [-1, 1]) {
         if (mouth[e > 0 ? 1 : 0][n]) continue;
-        const bank = bankOf(n, e), from = p.q.w / 2 + 0.3;
-        const at = across(p, e * (from + 1)), grows = GROWS[cls.nearest(at[0], at[1])];
+        const bank = bankOf(n, e), from = p.q.w / 2;
+        const at = across(p, e * (from + 1.3)), grows = GROWS[cls.nearest(at[0], at[1])];
         if (!grows) continue;
+        const place = (t, o) => [p.x + ax * t + rx * e * o, p.y + ay * t + ry * e * o];
+        // Not on a bank that begins at the road.
+        const falls = o => bank.drop >= 0.7 && o < bank.o1, foot = beside[n][e > 0 ? 1 : 0]?.h > 0;
+        // Mown now and then, or not at all: some tens of metres of it alike.
+        if (grows.sward && !inTown[n]) for (let j = 0; j < 7; j++) {
+          const seed = n * 97 + (e > 0 ? 53 : 0) + j * 11.3 + 0.7, row = j < 4 ? 0 : 1, t = ((row ? j - 4 : j) + 0.2 + 0.6 * hash(seed)) * (row ? ROAD_STEP / 3 : ROAD_STEP / 4);
+          const o = from + (row ? 0.62 + 0.4 * hash(seed + 2) : 0.2 + 0.16 * hash(seed + 2)), [x, y] = place(t, o);
+          if (falls(o) && (row || !foot)) continue; // but at the foot of what rises
+          put('sward', x, y, 0.06 + SWARD * grows.sward * low * (0.62 + 0.62 * noise(x, y, 24)) * (row ? 1.25 : 0.72) * (0.85 + 0.3 * hash(seed + 4)),
+            way + (hash(seed + 5) - 0.5) * 0.3 + (e > 0 ? Math.PI : 0), seed);
+        }
         let i = 0;
         for (const kind in grows) {
-          const many = grows[kind] * ROAD_STEP * (kind === 'flowers' && !now.flowers ? 0 : 1);
+          if (kind === 'sward') continue;
+          const many = grows[kind] * ROAD_STEP, [out, near1] = OUT[kind] || PLANT_OUT;
           for (let j = 0; j < many; j++, i++) {
             const seed = n * 97 + (e > 0 ? 53 : 0) + i * 7.1;
             if (j + 1 > many && hash(seed) > many - j) break;
-            const t = hash(seed + 1) * ROAD_STEP, o = from + PLANT_OUT * hash(seed + 2) ** 1.5;
-            if (bank.drop >= 0.7 && o < bank.o1) continue;
-            const x = p.x + ax * t + rx * e * o, y = p.y + ay * t + ry * e * o;
-            if (!mine(x, y) || !clear(x, y) || !clearOfRoad(x, y) || inHouse(x, y, 0.3) || WATERS.includes(cls.nearest(x, y))) continue;
-            const z = G.at(x, y);
-            if (Math.abs(G.at(x + 1, y) - G.at(x - 1, y)) + Math.abs(G.at(x, y + 1) - G.at(x, y - 1)) > 1.6 || snowAt(z) > 0.3) continue;
-            const c = tint[kind] || colour(x, y, z, 1, 1, 0).slice(0, 3).map(u => u * SHADE);
-            const v = 0.9 + 0.2 * hash(seed + 3), size = TALL[kind] * (0.75 + 0.5 * hash(seed + 4));
-            const b = blockAt(x, y, GROVE, 2);
-            (b.trees[kind] ||= new Many()).add(x, y, z - 0.03, size, c[0] * v, c[1] * v, c[2] * v, hash(seed + 5) * Math.PI * 2);
-            grow(b, x - size / 2, y - size / 2, z);
-            grow(b, x + size / 2, y + size / 2, z + size);
-            plantCount++;
+            const o = from + 0.5 + out * hash(seed + 2) ** near1, [x, y] = place(hash(seed + 1) * ROAD_STEP, o);
+            if (!falls(o)) put(kind, x, y, TALL[kind] * (kind === 'reed' ? 1 : low) * (0.7 + 0.6 * hash(seed + 4)), hash(seed + 5) * Math.PI * 2, seed);
           }
         }
       }

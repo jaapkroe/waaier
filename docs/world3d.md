@@ -17,7 +17,7 @@ It has three levels of detail (*Settings → View → Detail*):
 | Other roads, streams | near the route | further | further still |
 | Things of the map | towers, wind turbines, churches | and benches, lamps, bus stops, statues near the road | and bins, bollards, bike racks, gates |
 | Fences, hedges, wires | — | near the road | further |
-| Trees | cones | eight kinds | fuller and further; more bushes |
+| Trees | their pictures, but the nearest | in all their leaves near by | fuller and further; more bushes |
 | Plants along the road | — | near | further |
 | Riders | coarse | fine where drawn large | fine where drawn large |
 
@@ -347,8 +347,8 @@ their country's colour, bins, benches, tubs of flowers and bollards (`furnish`);
 in summer and autumn bales of straw.
 
 **Lines.** Power lines on pylons or poles, their wires hanging; lifts;
-hedges, walls, fences and guard rails as the map has them; vines in a
-vineyard, and like a hedge on no road; a stream's banks and water; a
+hedges, walls, fences and guard rails as the map has them, a
+hedge on no road; a stream's banks and water; a
 railway's ballast, rails and, where its country has them, the masts of its
 wires. On a bridge it lies on a girder of steel (`RAIL_DECK`) on pairs of
 columns, one just beside each road under it; one over our road clears it
@@ -395,18 +395,26 @@ steep to walk up.
 from a map's roads turns into a side street and comes straight back, is
 cut out; a route that rides out and back as a whole is kept.
 
-**Trees.** As dense as the land has woods, of the region's kinds for each
-class of land and height, and the map's own trees; none on our road, any
-other or a railway, a cut beside it, or in a house, nor with its crown
-through a bridge's deck. Each kind has its own shape, turned and sized at
-random, with bushes under them. They are kept in groves.
+**Trees** (`world/trees.js`, `world/kinds.js`). As dense as the land has woods, of the region's kinds for each
+class of land and, in the mountains, for each belt of height (`trees` in `looks.js`: beech in the valley,
+spruce, larch, dwarf pine, then nothing), and the map's own trees. A wood comes to 1.5 m from the
+road: near it a tree a few metres from the next, its crown over the road where that hangs higher than
+`CLEAR`, and at its edge bushes that close it down to the ground; further off fewer
+and larger ones (`BANDS`), as many as it takes to look like a wood. On open land they stand in groups, in an
+orchard in rows, and beside some stretches of a road in a row (`rows`), where the region has those. None
+on our road, any other or a railway, a cut beside it, or in a house, nor with its crown
+through a bridge's deck. They are kept in groves.
 
-**Plants.** Near the verge of our road, what its land grows (`GROWS`, of
-`PLANTS`): grass, flowers but in a place's autumn and winter, ferns in a
-wood but where the summers are dry, reeds in a marsh. Grass and flowers
-have the colour of the ground they stand in, a little darker; ferns and
+**Plants.** Along our road, what its land grows (`GROWS`, of `PLANTS`): from the edge of the asphalt on the
+sward, long grass without a gap, higher and lower by the stretch as it was mown, not in town; behind
+it tufts of grass, flowers but in a place's autumn and winter, cow parsley most in spring,
+poppies by the corn in summer, ferns in a wood but where the summers are dry, heather on the heath, reeds in a marsh.
+Grass and flowers have the colour of the ground they stand in, a little darker; ferns and
 reeds their own, changed as their land (`LAND_OF`) is now from summer.
 They are kept with the trees, each kind as a kind of tree.
+
+**Crops.** Vines stand one by one, in rows down the slope, on no road; wheat and maize on the fields near our road
+that have their colour (`fieldAt`), in the seasons they stand there. They are drawn as trees are.
 
 **Life along the road** (`web/js/engine/actors.js`, from `world/life.js`). Who
 lives, stands and drives there, from the map, the route and a seed that comes
@@ -548,16 +556,15 @@ One WebGL2 canvas fills the screen, under the drawn world's 2D canvas, on
 which the names and the rain are drawn as on the drawn road. Its shaders are
 in `view/shaders/`, by what they draw: the ground, roads and houses, the
 trees, the riders, who is along the road, the boards (signs), the sky. The textures' units: 0 a
-sign's own, 1 the shadows, 3 the sky's, 11 the shops' words, 14 and 15 while the
-pictures are painted, and those of the [pictures](#pictures) (`UNITS`).
+sign's own, 1 the shadows, 3 the sky's, 11 the shops' words, 12 and 13 the pictures of the
+trees far off, 14 and 15 while the pictures are painted, and those of the [pictures](#pictures) (`UNITS`).
 
 **A picture, pass by pass** (`web/js/view/passes.js`). `PASSES` is what is
 drawn, in order: into the sun's maps; the land, the roads and the houses; their
-fittings; what lies flat on the road; the riders, who is along the road, the trees' wood and
-lumps; the sky, where nothing is; then what one sees through: the leaves and
-plants, the signs, the twigs of bare trees. What is whole comes first and
-throws no pixel away, so a GPU knows soon what is hidden; the leaves have a
-program of their own. Each pass gets the `Frame`: who looks and from where,
+fittings; what lies flat on the road; the riders, who is along the road; the
+sky, where nothing is; then what one sees through: the trees and the plants,
+the signs. What is whole comes first and throws no pixel away, so a GPU knows
+soon what is hidden. Each pass gets the `Frame`: who looks and from where,
 the programs with their numbers set (`use`), and what to count. What is in
 sight, by `LEVELS`, is said in one place for the page and for the test that
 counts it (`inSight` in `engine/world/drawn.js`): of the ground, the roads and
@@ -663,20 +670,25 @@ the group, but not of the company, who have those of known riders.
 
 ### Trees and plants
 
-`web/js/view/trees3d.js`: a tree is a trunk and lumps for a crown, and near
-the camera (`leaves` in `LEVELS`) leaves: cards all over the lumps, each with the
-[picture](#pictures) of a spray of its kind's leaves or needles (`SHEETS`); a tree bare in winter has none. They grow out
-of the lumps as the rider comes nearer, each tree from a distance of its
-own, so no tree changes at once and they do not come along a line. A plant
-is but cards crossed at its foot, with its picture, which grow so out of the
-ground, up to `plants` off. A lump has its tree's colour, and a trunk the
-picture of its bark laid round it. Each picture is changed as the tree's
-or the plant's colour is from the plain one of the picture, as the
-ground's are ([materials](#materials)); on a card only as much as a pixel
-has colour, so that the season turns the leaves and not their grey twigs.
-The light on a tree, as on a rider, is worked out as it is drawn, by the
-way each spot of its crown faces. When frames are slow (`plain`), the
-trees are their lumps in their colours, and there are no plants.
+`web/js/view/trees3d.js` has the shape of each kind: limbs that taper and fork, and cards, each with
+the [picture](#pictures) of a spray of leaves, needles or, of a tree bare in winter, twigs (`SHEETS`), in bunches
+at the ends of its boughs. Each spot faces out from the crown and is the darker the deeper it lies, so a
+crown is lit as one round thing, warm where the sun falls on it and cooler within, and a leaf with the
+sun behind it lets some through. `web/js/view/forest.js` draws them, at three distances (`LEVELS`):
+near by in all their leaves; further on in fewer, larger ones, at the same places; and from `mid` on as a
+picture of the kind, two triangles turned to who looks. Those pictures it makes itself at the start, once
+the leaves are painted, of the near models, from eight sides, with their colour and the way each spot
+faces, so that they have the light, the shade and the season of what stands near. One goes over into the next card by
+card, each tree at a distance of its own, so nothing pops. Which trees are near is looked for again as the
+camera goes and turns; those out of its sight are left out.
+
+A plant is cards that stand on their foot, with its picture, and grow out of the ground as the rider
+comes nearer, up to `plants` off. Each picture is changed as the tree's or the plant's colour is from the
+plain one of the picture, as the ground's are ([materials](#materials)); on a card only as much as a pixel has
+colour, so that the season turns the leaves and not their grey twigs. Leaves and plants go with the wind, in
+gusts that run over the land, near by; not while the ride stands still, nor for who asked the device
+for less motion. What hangs between the camera and the rider is left out, so that a crown over the
+road hides nobody. When frames are slow (`plain`), all but the nearest are their pictures, and there are no plants.
 
 ### The sky
 
@@ -757,7 +769,8 @@ own colour, so a region's houses keep their colours.
 it, keeping only how far off things are, and a spot further from the sun
 than what is kept there lies in the shade. Three such maps lie round the
 camera (`LAYERS`): the riders alone, fine, every picture; what stands still
-near by, with the leaves, and the bridges and walls of the road; and all of
+near by, with the leaves, between which the sun comes in flecks (`fleck` in
+`shaders/trees.js`), and the bridges and walls of the road; and all of
 it further off, coarse. The last two are drawn again only when the camera
 has come some way, the sun has gone round a little, or a piece of the world
 comes, and then beside the ones that show, a part each picture (`parts`), so that
@@ -797,9 +810,9 @@ it must to keep you all in. Heights are drawn a little higher than they are
 (slopes look flat on a screen), in the shader.
 
 Each frame a block out of sight is left out by its box; the road is drawn a
-little up with a polygon offset, the lines on it; the trees near in full,
-the rest simpler, shrinking away; the small things of the blocks near
-enough; the sky; the haze. While nothing moves, the riders neither, the
+little up with a polygon offset, the lines on it; the small things of the
+blocks near enough; the sky; the trees, near by as models, the rest as their
+pictures; the haze. While nothing moves, the riders neither, the
 picture is not drawn again. Pixels: as many per CSS pixel as the screen has,
 up to `SHARP`.
 

@@ -143,6 +143,8 @@ const FILES = [
   '/js/view/signs3d.js',
   '/js/view/street.js',
   '/js/view/trees3d.js',
+  '/js/view/forest.js',
+  '/js/engine/world/kinds.js',
   '/js/view/world.js',
   '/js/view/world3d.js',
   '/js/where.js',

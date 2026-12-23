@@ -2,11 +2,8 @@
 // colours, and those of the leaves, over the seasons.
 import { BASE } from '../looks.js';
 import { seasonal } from '../sky.js';
-import { blend, hex } from './maths.js';
-
-// Trees, in groves of GROVE m: those near the camera in full, the others
-// plainer (view/world3d.js), as a grove is near or far.
-export const TREES = ['pine', 'broad', 'fir', 'poplar', 'birch', 'willow', 'fruit', 'bush'];
+import { BARE, leavesOf } from './kinds.js';
+import { blend, hex, noise } from './maths.js';
 
 export const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
 // The colours of a road of dirt, and of one unpaved.
@@ -72,6 +69,8 @@ export const GROUND = {
 };
 for (const k in GROUND) GROUND[k] = [hex(GROUND[k][0]), hex(GROUND[k][1]), GROUND[k][2]];
 export const FIELDS = ['#93795b', '#5f7c3f', '#858c46', '#6f8040', '#a08763'].map(hex);
+// Which of the fields lies at (x, y).
+export const fieldAt = (x, y) => Math.min(4, Math.floor(noise(x, y, 70) * 5));
 // Adds the colour of ground of class k, times wt, to acc: of own (the
 // season's and the place's colours), else summer's.
 export function paint(acc, k, n, wt, own = GROUND, fields = FIELDS) {
@@ -89,59 +88,44 @@ export const summer = k => {
 };
 for (const m of MATERIALS) m.plain = m.plain ? hex(m.plain) : summer(m.lands[0]);
 
-// The leaves of each kind of tree in summer.
-export const LEAF = {
-  broad: ['#647a3e', '#6c8044', '#597038', '#536834', '#68793c'], pine: ['#495a36', '#52643c', '#455532'], fir: ['#3b482a', '#435030', '#364329'],
-  poplar: ['#667d3e', '#6e8544'], birch: ['#7f9149', '#88994f', '#788a45'], willow: ['#7b8a55', '#84935d', '#72814e'],
-  fruit: ['#667f3e', '#708846', '#5f7638'], bush: ['#54642f', '#5e6e36', '#657238', '#4c5a2a'],
-};
-// The rows of vines in summer (things.js draws them).
-export const VINE = '#6a7744';
-// What loses its leaves in winter: all but the pines and firs.
-export const BARE = ['broad', 'poplar', 'birch', 'willow', 'fruit', 'bush'];
-// The other seasons, over summer: the ground, the five fields, the leaves
-// (in winter the twigs of what is bare) and the vines. Spring: fresh green, a field
-// of rapeseed, fruit trees in blossom. Autumn: stubble and ploughed land,
-// leaves turning. Winter: dull grass, bare fields, bare woods.
+// The other seasons, over summer: the ground and the five fields
+// (the leaves: kinds.js). Spring: fresh green, a field of rapeseed. Autumn:
+// stubble and ploughed land. Winter: dull grass, bare fields.
 export const SEASON = {
   spring: {
     ground: { [GRASS]: ['#7b8f45', '#8c9b53', 0.6], [MEADOW]: ['#7b8f45', '#8c9b53', 0.6], [FOREST]: ['#53602f', '#6e693b', 1], [PARK]: ['#748b3e', '#7e9148', 0],
       [ORCHARD]: ['#8e9860', '#8e9860', 0], [TOWN]: ['#7c8b49', '#858657', 1], [SCRUB]: ['#667337', '#7a804a', 1], [VINEYARD]: ['#6e7b36', '#917f5b', 1] },
-    fields: ['#89904c', '#6b8740', '#cfc043', '#977f5e', '#8a8f52'], vine: '#6f8538',
-    leaf: { broad: ['#7c8e3f', '#879646', '#72863b', '#8c984a'], birch: ['#92a250', '#9aa756'], poplar: ['#819848', '#889d50'], willow: ['#8e9d58', '#97a45e'],
-      fruit: ['#ebe3e5', '#eddde2', '#e6e8de'], bush: ['#687a37', '#71833c', '#607132'] },
+    fields: ['#89904c', '#6b8740', '#cfc043', '#977f5e', '#8a8f52'],
   },
   autumn: {
     ground: { [GRASS]: ['#7d8648', '#8e9255', 0.6], [MEADOW]: ['#7d8648', '#8e9255', 0.6], [FOREST]: ['#715c34', '#954d2f', 1], [HEATH]: ['#685c35', '#7b693c', 1],
       [PARK]: ['#788341', '#82894b', 0], [ORCHARD]: ['#818a4c', '#818a4c', 0], [SCRUB]: ['#796f40', '#8d764c', 1], [VINEYARD]: ['#837e3c', '#8c7551', 1] },
-    fields: ['#b5956b', '#a68652', '#869350', '#c2ab72', '#8c6d4c'], vine: '#af8935',
-    leaf: { broad: ['#b57a34', '#976b35', '#be8a3b', '#817b35', '#a35a28'], birch: ['#c29d40', '#caa849', '#b59036'], poplar: ['#bf9e41', '#b59440'],
-      willow: ['#a6a05b', '#989651'], fruit: ['#b58940', '#a37835', '#978e40'], bush: ['#8b6d34', '#7a6935', '#935d32', '#726d37'] },
+    fields: ['#b5956b', '#a68652', '#869350', '#c2ab72', '#8c6d4c'],
   },
   winter: {
     ground: { [GRASS]: ['#808257', '#95956a', 0.6], [MEADOW]: ['#808257', '#95956a', 0.6], [FOREST]: ['#645044', '#504033', 1], [HEATH]: ['#645b3a', '#766641', 1],
       [PARK]: ['#7b834d', '#86885a', 0], [TOWN]: ['#8c8f66', '#989075', 1], [ORCHARD]: ['#7f8459', '#7f8459', 0], [SCRUB]: ['#706b4c', '#837861', 1],
       [WET]: ['#73774f', '#73774f', 0], [CEMETERY]: ['#737b4e', '#81865b', 0.5], [VINEYARD]: ['#74724b', '#847259', 1] },
-    fields: ['#8c785c', '#97845f', '#7e8659', '#816d55', '#a1906b'], vine: '#6a5c4d',
-    leaf: { broad: ['#706253', '#79695b', '#695c4d'], birch: ['#847768', '#8d8071'], poplar: ['#726558', '#7a6d5f'], willow: ['#847552', '#8c7d58'],
-      fruit: ['#6e5f50', '#77685b'], bush: ['#70604c', '#796752', '#645945'] },
+    fields: ['#8c785c', '#97845f', '#7e8659', '#816d55', '#a1906b'],
   },
 };
 for (const s of Object.values(SEASON)) for (const k in s.ground) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
 
 // The plants along the road, by the land they grow on (build).
-export const PLANTS = ['grass', 'flowers', 'fern', 'reed'];
+export const PLANTS = ['sward', 'grass', 'flowers', 'umbels', 'poppies', 'heather', 'fern', 'reed'];
 // The pictures of the trees and the plants (generate/plants.py makes them;
-// docs/world3d.md, "Trees and plants"), one each: of a kind of tree its
-// leaves or needles, and the plants, cut out for cards; bark to lay round a
-// trunk. plain: the colour its picture has on the whole, which plants.py
+// docs/world3d.md, "Trees and plants"): sprays of leaves, needles or bare
+// twigs, of which each kind of tree has one (view/trees3d.js), and the plants, cut
+// out for cards; bark to lay round a trunk. plain: the colour its picture has on the whole, which plants.py
 // brings it to; the trees' and the plants' colours change it (build).
 export const SHEETS = [
   { name: 'pine', plain: [69, 115, 79] }, { name: 'broad', plain: [94, 151, 87] }, { name: 'fir', plain: [48, 89, 65] }, { name: 'poplar', plain: [112, 164, 94] },
   { name: 'birch', plain: [144, 191, 107] }, { name: 'willow', plain: [141, 175, 121] }, { name: 'fruit', plain: [113, 169, 94] }, { name: 'bush', plain: [92, 132, 73] },
   { name: 'bark', plain: [97, 84, 71] }, { name: 'birch-bark', plain: [219, 217, 204] }, { name: 'pine-bark', plain: [126, 99, 79] },
   { name: 'grass', plain: [122, 142, 75] }, { name: 'flowers', plain: [109, 119, 69] }, { name: 'fern', plain: [110, 135, 72] },
-  { name: 'reed', plain: [112, 123, 82] },
+  { name: 'reed', plain: [112, 123, 82] }, { name: 'twigs', plain: [116, 101, 85] }, { name: 'frond', plain: [104, 136, 70] },
+  { name: 'sward', plain: [120, 134, 70] }, { name: 'heather', plain: [124, 98, 100] }, { name: 'umbels', plain: [138, 148, 104] }, { name: 'poppies', plain: [138, 106, 58] },
+  { name: 'wheat', plain: [178, 148, 88] }, { name: 'maize', plain: [92, 126, 58] },
 ];
 export const sheetPicture = s => `plants/${s.name}.webp`;
 
@@ -150,11 +134,11 @@ export const sheetPicture = s => `plants/${s.name}.webp`;
 // and stay green. place: a region's own summer ground and leaves (looks.js);
 // its own leaves keep them all year, as the holm oaks, olives and cypresses
 // of the south do. bare: the kinds of tree without leaves now; flowers:
-// whether the flowers of spring and summer are out; vine: the colour of the
-// vines' rows.
+// whether the flowers of spring and summer are out; season: what of the year it is
+// there, summer where the place has none.
 export function seasonColours(season, lat, hill = false, place = {}) {
   const s = SEASON[season], k = s ? seasonal(lat) : 0;
-  const base = { ...GROUND }, leaf = {};
+  const base = { ...GROUND };
   for (const [c, v] of Object.entries(place.ground || {})) base[CLASS[c]] = [hex(v[0]), hex(v[1]), v[2]];
   const ground = { ...base };
   for (const [c, v] of Object.entries(s?.ground || {})) {
@@ -162,9 +146,8 @@ export function seasonColours(season, lat, hill = false, place = {}) {
     ground[c] = [blend(base[c][0], v[0], t), blend(base[c][1], v[1], t), base[c][2]];
   }
   const fields = FIELDS.map((c, i) => blend(c, hex(s?.fields[i] || '#000000'), s ? k : 0));
-  for (const kind of TREES) leaf[kind] = (place.leaf?.[kind] || (k > 0.5 && s?.leaf[kind] ? s.leaf[kind] : LEAF[kind])).map(hex);
   return {
-    ground, fields, leaf, bare: new Set(season === 'winter' && k > 0.5 ? BARE.filter(x => !place.leaf?.[x]) : []),
-    flowers: !(['autumn', 'winter'].includes(season) && k > 0.5), vine: hex((k > 0.5 && s?.vine) || VINE),
+    ground, fields, leaf: leavesOf(season, k > 0.5, place.leaf), bare: new Set(season === 'winter' && k > 0.5 ? BARE.filter(x => !place.leaf?.[x]) : []),
+    season: s && k > 0.5 ? season : 'summer', flowers: !(['autumn', 'winter'].includes(season) && k > 0.5),
   };
 }

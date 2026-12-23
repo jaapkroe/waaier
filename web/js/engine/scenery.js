@@ -42,10 +42,11 @@ export { BACK, UP, LOOK, DOWN, NEAR, FAR, camera, half, WIDE, wideBack, tailOf, 
   riseAt, liftOf, lens, rays, room, hidden, sight, Pace } from './world/camera.js';
 export { steady, waters, SURFACES, surfaces } from './world/classes.js';
 export { decode, Grid, Ground } from './world/grids.js';
+export { KIND, TREES, BARE, LOW, CROP, beltAt, likeOf, pickOf } from './world/kinds.js';
 export { GROUND, WATER } from './world/land.js';
-export { TREES, ORIGIN, MATERIALS, materialPicture, WATERS, PAINT_MAT, WATER_MAT, CLASSES, BARE, PLANTS, SHEETS, sheetPicture, seasonColours } from './world/land.js';
+export { ORIGIN, MATERIALS, materialPicture, WATERS, PAINT_MAT, WATER_MAT, CLASSES, PLANTS, SHEETS, sheetPicture, seasonColours } from './world/land.js';
 export { EX, LAID, EARTH, TILE, LEVELS, FAR_AT, KINDS, STAGES, startLevel } from './world/levels.js';
-export { inSight, look, reachOf, trianglesOf, within } from './world/drawn.js';
+export { OVER, STEP, TURN, inSight, look, reachOf, trianglesOf, within, woodsOf } from './world/drawn.js';
 export { cutBlocks } from './world/blocks.js';
 export { hairpins, line, placer } from './world/line.js';
 export { Mesh, unpacked } from './world/mesh.js';

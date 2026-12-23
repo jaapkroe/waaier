@@ -12,7 +12,7 @@ import { nearby } from './actors.js';
 import { FIELD, chance, herd, tractor } from './herds.js';
 import { MOUNTAIN, country, region } from './looks.js';
 import { surfaceAt, waterAt } from './route.js';
-import { EARTH, EX, leewayOf, placer } from './scenery.js';
+import { EARTH, EX, beltAt, leewayOf, likeOf, pickOf, placer } from './scenery.js';
 import { stretchAt } from './stretches.js';
 import { ROAD_STEP } from './world/levels.js';
 
@@ -71,7 +71,6 @@ function noise(x, y, s, k = 0) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 // Of a table {name: share} the one at r, 0..1.
-const pick = (table, r) => { let last; for (const [k, share] of Object.entries(table)) { last = k; if ((r -= share) < 0) break; } return last; };
 
 // The parts of a house on each square it stands on, with its eaves, and a church's
 // with its tower: {i, j, x, y, corners}, about the middle of the part and round it.
@@ -525,20 +524,21 @@ export class Land {
 
   // What grows on a square: trees by the region (looks.js), bushes, reed, stones.
   #grow(o, l, at, x, y) {
-    const { i, j } = o, off = this.off(x, y), r = q => chance(i, j, q), T = this.region.trees, high = T.high && o.z[0] > T.high[0];
+    const { i, j } = o, off = this.off(x, y), r = q => chance(i, j, q), T = this.region.trees, belt = beltAt(T, o.z[0]);
     if (o.stands.some(s => s.what === 'house' && s.r > 9)) return;
     const bare = l !== 'b' && o.z[0] > this.treeline;
     const n = { b: off < 70 ? 4 : 2, o: 4, t: r(1) < 0.35 ? 1 : 0, k: r(1) < 0.45 ? 1 : 0, u: 2, h: r(1) < 0.45 ? 1 : 0, r: r(1) < 0.3 ? 1 : 0, q: 2, s: r(1) < 0.3 ? 1 : 0,
       m: r(1) < 0.07 ? 1 : 0, g: r(1) < 0.09 ? 1 : 0, a: r(1) < 0.03 ? 1 : 0 }[l] || 0;
-    const of = (high && T.high[1]) || (l === 'b' && T.forest) || ('mga'.includes(l) && T.open) || (l === 'o' && T.orchard) || (l === 'h' && T.heath) || (l === 'q' && T.wet)
+    const of = belt ? belt[1] : (l === 'b' && T.forest) || ('mga'.includes(l) && T.open) || (l === 'o' && T.orchard) || (l === 'h' && T.heath) || (l === 'q' && T.wet)
       || T.rest;
     for (let q = 0; q < n; q++) {
       // One in each quarter, so that no two stand in each other.
       const s = l === 'o' ? 0.5 : r(20 + q) * 0.8 + 0.1, t = l === 'o' ? 0.5 : r(30 + q) * 0.8 + 0.1, w = n > 2 ? q : (q * 3 + Math.floor(r(3) * 4)) & 3;
       const px = (i + ((w & 1) + s) / 2) * CELL, py = (j + ((w >> 1) + t) / 2) * CELL;
-      let kind = l === 'u' ? 'bush' : l === 'r' ? 'stone' : l === 's' ? 'tuft' : l === 'q' && q ? 'reed' : pick(of, r(40 + q)), size = 0.8 + 0.45 * r(50 + q);
+      let kind = l === 'u' ? 'bush' : l === 'r' ? 'stone' : l === 's' ? 'tuft' : l === 'q' && q ? 'reed' : of ? likeOf(pickOf(of, r(40 + q))) : 'stone',
+        size = 0.8 + 0.45 * r(50 + q);
       if (bare && l !== 'r') { if (r(60 + q) < 0.75) continue; kind = 'stone'; }
-      if (kind === 'pine' && !high && l === 'h') size *= 0.7;
+      if (kind === 'pine' && !belt && l === 'h') size *= 0.7;
       const tall = { bush: 1.9, stone: 1.1, tuft: 0.7, reed: 1.7, fruit: 4.2, birch: 8, poplar: 11, willow: 6, pine: 10, fir: 11 }[kind] || 9;
       if (this.clear(px, py, tall > 3 ? 2.6 : 1)) o.stands.push({ what: 'tree', kind, x: px, y: py, z: at(px, py), s: tall * size, r: tall > 3 ? tall * size * 0.25 : 0.6,
         seed: r(70 + q) });
@@ -600,7 +600,7 @@ class Mapped extends Land {
     const to = (map, x, y, o) => { const k = key(Math.floor(x / CELL), Math.floor(y / CELL)); (map.get(k) || map.set(k, []).get(k)).push(o); };
     const points = (list, n, f) => { for (let q = 0, x = 0, y = 0; q < list.length; q += n) f(x += list[q], y += list[q + 1], ...list.slice(q + 2, q + n)); };
     points(a.houses, 7, (x, y, l, w, turn, high, kind) => to(this.H, x, y, { x, y, l, w, turn: (turn * Math.PI) / 18, high, kind: HOUSES[kind] }));
-    points(a.trees, 2, (x, y) => to(this.S, x, y, { what: 'tree', kind: pick(this.region.trees.map || {}, chance(x, y, 1)) || 'broad', x, y, s: 6 + 5 * chance(x, y, 2),
+    points(a.trees, 2, (x, y) => to(this.S, x, y, { what: 'tree', kind: likeOf(pickOf(this.region.trees.map, chance(x, y, 1))), x, y, s: 6 + 5 * chance(x, y, 2),
       r: 2.4, seed: chance(x, y, 3) }));
     // The lines beside it, in pieces, by the squares they come by.
     this.tracks = [];

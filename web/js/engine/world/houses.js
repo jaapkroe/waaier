@@ -74,7 +74,7 @@ export function planStreets(W) {
   const free = (x, y) => { const s = toStreet(x, y, 8); return (!s || s.d > 0.6) && !inHouse(x, y, 0.3); };
   const ctx = { pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
     apart: (x, y) => toStreet(x, y, 8)?.d ?? 8,
-    blooms: season !== 'winter', vine: now.vine };
+    blooms: season !== 'winter' };
   Object.assign(W, { toStreet, facing, built, inHouse, ctx });
 }
 

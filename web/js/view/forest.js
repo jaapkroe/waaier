@@ -1,0 +1,261 @@
+// The trees and the plants of the 3D world (world3d.js) on the GPU: which of
+// them are drawn how (LEVELS). Near the camera each in all its leaves, further
+// on in fewer, larger ones, both looked for again as the camera goes; from
+// `mid` on a picture of its kind, made here of those same models once their
+// leaves are painted, two triangles each, the light on it as on them. One
+// goes over into the next pixel by pixel, so nothing pops.
+// docs/world3d.md, "Trees and plants".
+import { LEVELS, PLANTS, STEP, TREES, TURN, inSight, within, woodsOf } from '../engine/scenery.js';
+import { indexed } from './indexed.js';
+import { pause } from './programs.js';
+import { FAR_DEPTH_FS, FAR_FS, FAR_VS, SHOT_FS, SHOT_VS, TREE_DEPTH_FS, TREE_FS, TREE_VS, VIEWS } from './shaders/trees.js';
+import { OPEN, SUNLIT } from './shadows.js';
+import { CORNER, boxOf, leafLayer, model } from './trees3d.js';
+
+const CAST = 112; // m: so far off a tree still throws a shadow into the nearer of the sun's maps (shadows.js's LAYERS)
+const SHOT = 192; // px: the picture of a kind far off, from one side
+const [SHOTS, WAYS] = [12, 13]; // the texture units of those pictures: their colours, and which way they face
+export const FOREST_UNITS = { uShots: SHOTS, uWays: WAYS };
+
+export class Forest {
+  // program(vs, fs): world3d.js's. shadows: whether there are any. still: the wind does not blow.
+  constructor(gl, program, { detail, shadows, still }) {
+    Object.assign(this, { gl, detail, shadows, level: LEVELS[detail], still, buffers: [], near: [], parts: new Map(), at: null, shots: null });
+    const both = (vs, fs) => [program(vs, fs.replace(SUNLIT, OPEN)), ...(shadows ? [program(vs, fs)] : [])];
+    this.tree = both(TREE_VS, TREE_FS);
+    this.far = both(FAR_VS(TREES.length), FAR_FS);
+    if (shadows) this.casts = { tree: program(TREE_VS, TREE_DEPTH_FS), far: program(FAR_VS(TREES.length), FAR_DEPTH_FS) };
+    this.shot = program(SHOT_VS, SHOT_FS);
+  }
+
+  // Their models, the page free in between. bare: the kinds without leaves now.
+  async grow(bare) {
+    const { gl, detail, shadows } = this;
+    const upload = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); this.buffers.push(b); return b; };
+    this.bare = bare;
+    // Of each kind [near, middle], or a plant's one, each {shape, numbers, n, type}.
+    this.boxes = {};
+    this.models = {};
+    for (const kind of [...TREES, ...PLANTS]) {
+      await pause();
+      gl.bindVertexArray(null);
+      this.models[kind] = (PLANTS.includes(kind) ? [0] : [0, 1]).map(level => {
+        const corners = model(kind, level, detail, bare.has(kind)), { data, idx } = indexed(corners, CORNER);
+        if (!level) this.boxes[kind] = boxOf(corners);
+        return { shape: upload(gl.ARRAY_BUFFER, data), numbers: upload(gl.ELEMENT_ARRAY_BUFFER, idx), n: idx.length,
+          type: idx.BYTES_PER_ELEMENT > 2 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+      });
+    }
+    // Those near, in the middle, and the plants: whichever are in reach and in sight now, all kinds in one buffer; and all
+    // round, those that throw a shadow (cast).
+    this.near = [['near', TREES, 0], ['mid', TREES, 1], ['plants', PLANTS, 0], ...(shadows ? [['cast', TREES, 1]] : [])].map(([reach, kinds, i]) => {
+      const inst = gl.createBuffer();
+      this.buffers.push(inst);
+      return { reach, inst, kinds, of: Object.fromEntries(kinds.map(kind => [kind, { vao: this.#array(this.models[kind][i], inst), first: 0, count: 0 }])) };
+    });
+    this.quad = upload(gl.ARRAY_BUFFER, new Float32Array([-1, 0, 1, 0, -1, 1, 1, 1]));
+    gl.bindVertexArray(null);
+  }
+
+  // What a tree's vertex array reads: its model's corners (TREE_VS), and the trees.
+  #array({ shape, numbers, n, type }, inst) {
+    const { gl } = this, vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, numbers);
+    gl.bindBuffer(gl.ARRAY_BUFFER, shape);
+    [0, 1, 4].forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, CORNER * 4, i * 16); });
+    this.#each(inst, 0);
+    for (const a of [2, 3]) { gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); }
+    return Object.assign(vao, { n, type });
+  }
+
+  // From the first of the trees in `inst` on.
+  #each(inst, first) {
+    const { gl } = this;
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+    for (const a of [2, 3]) gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, first * 32 + (a - 2) * 16);
+  }
+
+  // A piece of the world, by its number: {trees, runs, groves, ...} (scenery.js's build); and gone again.
+  add(k, p) {
+    const { gl } = this, inst = gl.createBuffer(), vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+    gl.bufferData(gl.ARRAY_BUFFER, woodsOf(p), gl.STATIC_DRAW);
+    for (const a of [2, 3]) { gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); }
+    gl.bindVertexArray(null);
+    this.parts.set(k, { p, inst, vao });
+    this.at = null;
+    const kinds = TREES.filter(kind => p.trees[kind].length);
+    if (this.shots && kinds.some(kind => !this.shots.kinds.includes(kind))) this.#forget();
+  }
+
+  drop(k) {
+    const { gl } = this, { inst, vao } = this.parts.get(k) || {};
+    if (inst) { gl.deleteBuffer(inst); gl.deleteVertexArray(vao); }
+    this.parts.delete(k);
+    this.at = null;
+  }
+
+  #forget() {
+    for (const t of this.shots?.maps || []) this.gl.deleteTexture(t);
+    this.shots = null;
+  }
+
+  // The leaves have come, or others: their pictures again.
+  come() { this.#forget(); this.at = null; }
+
+  // Before a picture: from cam, which sees `half` rad to each side; sheets: whether the leaves are painted. Who is
+  // near, again as the camera goes or turns; and the pictures of the kinds far off.
+  frame(cam, half, sheets) {
+    const { gl, at } = this;
+    this.sheets = sheets;
+    if (!this.shots) this.#shoot();
+    const turned = at ? Math.abs(((cam.yaw - at.yaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) : 9;
+    if (at && at.half >= half && turned < TURN && Math.hypot(cam.x - at.x, cam.y - at.y) < STEP) return;
+    this.at = { x: cam.x, y: cam.y, yaw: cam.yaw, half: half + 0.05 };
+    for (const l of this.near) {
+      const all = l.reach === 'cast', r = all ? CAST : this.level[l.reach], out = [];
+      for (const kind of l.kinds) {
+        const o = l.of[kind];
+        o.first = out.length / 8;
+        if (r) for (const { p } of this.parts.values()) within(p, kind, cam, r + STEP, out, all ? Math.PI : this.at.half);
+        o.count = out.length / 8 - o.first;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, l.inst);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW);
+    }
+  }
+
+  // The picture of each kind there is, from VIEWS sides, of its near model.
+  #shoot() {
+    const { gl } = this, kinds = TREES.filter(kind => [...this.parts.values()].some(({ p }) => p.trees[kind].length));
+    this.uKind = new Float32Array(TREES.length * 4).fill(-1);
+    this.uPlain = new Float32Array(TREES.length);
+    TREES.forEach((kind, k) => { this.uKind.set([...this.boxes[kind], kinds.indexOf(kind)], k * 4); this.uPlain[k] = leafLayer(kind, this.bare.has(kind)); });
+    const W = SHOT * 4, H = (SHOT * VIEWS) / 4, maps = [SHOTS, WAYS].map(unit => {
+      const t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 5, gl.RGBA8, W, H, Math.max(1, kinds.length));
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, wrap, gl.CLAMP_TO_EDGE);
+      return t;
+    });
+    this.shots = { kinds, maps };
+    const to = gl.createFramebuffer(), deep = gl.createRenderbuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, deep);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W, H);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, deep);
+    const { p, u } = this.shot;
+    gl.useProgram(p);
+    gl.uniform1f(u.uSheets, this.sheets ? 1 : 0);
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    kinds.forEach((kind, layer) => {
+      maps.forEach((map, i) => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, map, 0, layer));
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      gl.viewport(0, 0, W, H);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniform3f(u.uBox, ...this.boxes[kind]);
+      gl.uniform1f(u.uTall, 14);
+      const v = this.near[0].of[kind].vao;
+      gl.bindVertexArray(v);
+      // Its trees are not read, but must be there.
+      this.#each(this.quad, 0);
+      for (let k = 0; k < VIEWS; k++) {
+        const a = (k / VIEWS) * 2 * Math.PI;
+        gl.viewport((k % 4) * SHOT, Math.floor(k / 4) * SHOT, SHOT, SHOT);
+        gl.uniform2f(u.uSide, Math.cos(a), Math.sin(a));
+        gl.drawElements(gl.TRIANGLES, v.n, v.type, 0);
+      }
+    });
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    maps.forEach((map, i) => { gl.activeTexture(gl.TEXTURE0 + [SHOTS, WAYS][i]); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); });
+    gl.activeTexture(gl.TEXTURE0);
+    gl.deleteRenderbuffer(deep);
+    gl.deleteFramebuffer(to);
+  }
+
+  // Of those near one level (this.near's), with the program in use: each kind's one draw.
+  #some(f, l) {
+    const { gl } = this;
+    for (const kind of l.kinds) {
+      const { vao, first, count } = l.of[kind];
+      if (!count) continue;
+      gl.bindVertexArray(vao);
+      this.#each(l.inst, first);
+      gl.drawElementsInstanced(gl.TRIANGLES, vao.n, vao.type, 0, count);
+      f.count([(count * vao.n) / 3], kind);
+    }
+  }
+
+  #all(f, { u }, hi) {
+    const { gl } = this;
+    gl.uniform4fv(u['uKind[0]'], this.uKind);
+    if (u['uPlain[0]']) gl.uniform1fv(u['uPlain[0]'], this.uPlain);
+    for (const { p, inst, vao } of this.parts.values()) {
+      gl.bindVertexArray(vao);
+      for (const [first, count] of inSight(p, 'trees', 0, hi)) {
+        this.#each(inst, first);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+        f.count([2 * count], 'trees');
+      }
+    }
+  }
+
+  // Into the picture: the nearest first. f: passes.js's Frame.
+  draw(f) {
+    const { gl, level } = this, [near, mid, plants] = this.near, tree = this.tree[f.shaded], far = this.far[f.shaded], me = f.riders.find(r => r.r.me)?.at;
+    const [N, M] = f.plain ? [0, Math.min(30, level.mid)] : [level.near, level.mid];
+    f.use(tree);
+    // My middle, from the camera; not seen: a little ahead of it.
+    const at = me ? [me[0], me[1], me[2] + 1.1].map((v, i) => v - f.eye[i]) : [Math.sin(f.cam.yaw) * 7, Math.cos(f.cam.yaw) * 7, -1.4];
+    gl.uniform3f(tree.u.uMe, ...at);
+    gl.uniform1f(tree.u.uWind, this.still || f.plain ? 0 : 1);
+    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.uniform1f(tree.u.uGrow, 0);
+    if (N) { gl.uniform2f(tree.u.uReach, 0, N); this.#some(f, near); }
+    gl.uniform2f(tree.u.uReach, N, M);
+    this.#some(f, mid);
+    if (level.plants && !f.plain) { gl.uniform1f(tree.u.uGrow, 1); gl.uniform2f(tree.u.uReach, 0, level.plants); this.#some(f, plants); }
+    f.use(far);
+    gl.uniform2f(far.u.uReach, M, 0);
+    gl.uniform1f(far.u.uFar, level.trees);
+    gl.uniform4f(far.u.uToward, 0, 0, 0, 0);
+    this.#all(f, far, level.trees);
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  }
+
+  // Into the sun's maps, layer k: those near by, or all of them as their pictures, turned to the sun.
+  cast(f, k, sun) {
+    const { gl } = this, prog = k === 1 ? this.casts.tree : this.casts.far;
+    f.use(prog);
+    if (k === 1) {
+      gl.uniform2f(prog.u.uReach, 0, 1e6);
+      gl.uniform1f(prog.u.uGrow, 0);
+      gl.uniform1f(prog.u.uWind, 0);
+      gl.uniform3f(prog.u.uMe, 0, 0, 0);
+      this.#some(f, this.near[3]);
+      return;
+    }
+    gl.uniform2f(prog.u.uReach, 0, 0);
+    gl.uniform1f(prog.u.uFar, 1e6);
+    gl.uniform4f(prog.u.uToward, ...sun, 1);
+    this.#all(f, prog, Infinity);
+  }
+
+  close() {
+    const { gl } = this;
+    for (const k of [...this.parts.keys()]) this.drop(k);
+    for (const b of this.buffers) gl.deleteBuffer(b);
+    this.#forget();
+  }
+}

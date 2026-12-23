@@ -56,6 +56,19 @@ WORDS = {
              CUT, 3),
     "reed": ("one clump of tall common reeds growing up from the bottom edge of the frame: green stems and leaves and "
              "a few brown plumes at the top", CUT, 2),
+    "twigs": ("a dense spray of bare leafless winter twigs of a beech, forking ever thinner up from the bottom edge of "
+              "the frame and filling it", CUT, 1),
+    "sward": ("a dense strip of long wild roadside grass seen from the side, from the left edge of the frame to the right, "
+              "green and some dry blades with seed heads, growing up from the bottom edge", CUT, 1),
+    "heather": ("one low bush of heather growing up from the bottom edge of the frame, dull purple bells on woody stems", CUT, 1),
+    "umbels": ("one clump of cow parsley growing up from the bottom edge of the frame: white umbels over green stems and "
+               "ferny leaves", CUT, 1),
+    "poppies": ("one clump of red field poppies among green grass growing up from the bottom edge of the frame", CUT, 1),
+    "wheat": ("a dense strip of ripe wheat seen from the side, from the left edge of the frame to the right, its ears near "
+              "the top", CUT, 1),
+    "maize": ("a dense row of tall green maize plants seen from the side, from the left edge of the frame to the right, "
+              "with plumes at the top", CUT, 1),
+    "frond": ("one palm frond standing straight up from the bottom edge of the frame, its leaflets on both sides", CUT, 1),
 }
 
 
