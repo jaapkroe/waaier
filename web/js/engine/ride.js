@@ -44,8 +44,9 @@ export function band(riders) {
 
 // No room, no pass: where N ride side by side at a wheel ahead, one more waits
 // GAP m behind it: no faster than that wheel and what is left to there in S s
-// (BACK m at most to go back). It only brakes, by A m/s² at most, and pulls
-// nobody on.
+// (BACK m at most to go back; and half its speed at the least, so that nobody
+// stands still for it on a steep climb). It only brakes, by A m/s² at most, and
+// pulls nobody on.
 export const FULL = { N: 4, GAP: 0.3, S: 0.8, BACK: 0.4, A: 2.5 };
 
 // How fast me may go for want of room, m/s, among others [{d, v}]: only those
@@ -56,7 +57,7 @@ export function mostSpeed(me, others) {
   let most = Infinity;
   for (const w of ahead) {
     const n = ahead.filter(o => o.d <= w.d && w.d - o.d < BIKE_LEN).length;
-    if (n >= FULL.N) most = Math.min(most, Math.max(0, w.v + (Math.max(-FULL.BACK, w.d - BIKE_LEN - me.d) - FULL.GAP) / FULL.S));
+    if (n >= FULL.N) most = Math.min(most, Math.max(w.v / 2, w.v + (Math.max(-FULL.BACK, w.d - BIKE_LEN - me.d) - FULL.GAP) / FULL.S));
   }
   return most;
 }

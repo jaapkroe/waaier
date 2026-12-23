@@ -17,6 +17,8 @@ and `ride.js`, the company `company.js`.
 | CF | the share of the air drag that is left, 1 in the wind |
 
 200 W and 75 kg: 34.0 km/h on the flat. Nobody goes faster than 79 km/h.
+Below 0.5 m/s P/v is P/0.5, so that a wheel that stands is not pushed without
+end: 100 W up a wall of 23% still rides, at 1.9 km/h.
 
 ### The road's surface
 
@@ -142,7 +144,8 @@ with c the room to that wheel, the foremost of the four, so you wait 0.3 m
 behind it until one of them has gone on or dropped back. It only brakes, by
 at most 2.5 m/s², and never pulls you to a wheel. Only who is ahead of you
 counts: of five beside each other the last gives way (c counts as −0.4 m at
-the least, so by 0.9 m/s), and there is always one whom nothing holds.
+the least, so by 0.9 m/s, and by half the wheel's speed at the most), and
+there is always one whom nothing holds.
 Behind one, two or three side by side nothing changes, nor in the table
 above. The numbers are ours, and the same on every phone, whatever the width
 of the road there: so all phones agree. The company rides by it too. Ten on
@@ -195,9 +198,8 @@ Each has a mood of its own, up to 2.5% either way, that changes every 25 to
 of FTP easier for each metre more, and without keep together one more than
 20 m behind you 0.5% harder for each metre more, at most 15% (20% to 250% of
 FTP in all); at a fixed level they do neither. Waiting or easing up a climb
-they go no slower than 1.6 m/s while their aim holds that, as slower one
-stands still. Their legs turn at
-78 + 12 × effort rpm, ± 5.
+they go no slower than 1.6 m/s while their aim holds that: slower, nobody
+stays upright. Their legs turn at 78 + 12 × effort rpm, ± 5.
 
 They ride as a rider does (ours). Each looks at the nearest rider ahead
 within 30 m, or past one that lets more than 2 m open to the next. When that

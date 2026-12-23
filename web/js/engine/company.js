@@ -46,7 +46,7 @@ const MARGIN = 0.06; // it comes past one that rides, in the wind, this much und
 const DIG = 1.2;     // it closes a gap to a wheel it can hold on up to this much of its aim
 const W0 = 0.4;      // /s: how fast it settles on a wheel
 const EASE = 0.8;    // ... easing to no less than this much of what the wheel needs
-const WALK = 1.6;    // m/s: waiting or easing it goes no slower than this up a climb, while its aim holds it: slower, one stops there (physics.js, step)
+const WALK = 1.6;    // m/s: waiting or easing it goes no slower than this up a climb, while its aim holds it: slower, nobody stays upright
 const RAMP = 0.4;   // of FTP a second: its legs push no sooner harder or softer than this
 // "Like you" counts the seconds I ride with this much of the wind or more.
 export const LIKE_CF = 0.9;

@@ -104,11 +104,11 @@ export function speedAt(power, grade, kg, cf = 1, crr = CRR) {
   return lo;
 }
 
-// One step of dt seconds. Below walking pace the push is that of 1.5 m/s,
-// so a standing start does not divide by zero. force: more in newton, the
-// band of a group (ride.js).
+// One step of dt seconds. force: more in newton, the band of a group
+// (ride.js).
+const START = 0.5; // m/s: below it the push is that of this speed: watts on a wheel that stands would be a push without end
 export function step(v, power, grade, kg, cf, dt, crr = CRR, force = 0) {
-  const push = power / Math.max(1.5, v);
+  const push = power / Math.max(START, v);
   const a = (push - drag(v, grade, kg, cf, crr) + force) / (kg + BIKE_KG);
   return Math.min(MAX_V, Math.max(0, v + a * dt));
 }

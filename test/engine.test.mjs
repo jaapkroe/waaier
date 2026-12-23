@@ -36,6 +36,17 @@ test('speed is that of a real road', () => {
   near(v, speedAt(200, 0, 75), 0.05, 'two minutes after a standing start');
 });
 
+// The steepest of our routes is the Angliru's 23%. Below 5.4 km/h the watts
+// used to push ever less, and 150 W came to a stop on the Mur de Huy.
+test('few watts up a steep road go slowly, and do not stop there', () => {
+  for (const [watts, kg, grade] of [[150, 60, 0.194], [100, 75, 0.12], [200, 85, 0.23], [100, 75, 0.23]]) {
+    for (let v of [0, 4]) {
+      for (let i = 0; i < 300; i++) v = step(v, watts, grade, kg, 1, 0.1);
+      near(v, speedAt(watts, grade, kg), 0.01, `${watts} W, ${kg} kg up ${grade * 100}%`);
+    }
+  }
+});
+
 test('the surface of the road: clinkers, gravel and dirt roll harder than asphalt', () => {
   assert.deepEqual([undefined, '', 'paved', 'metal', 'toString'].map(crrOf), [CRR, CRR, CRR, CRR, CRR], 'asphalt, and what is no kind of ours');
   assert.deepEqual(['paving_stones', 'gravel', 'dirt', 'unpaved'].map(crrOf), [0.007, 0.0075, 0.009, 0.009]);
@@ -235,6 +246,8 @@ test('where four ride side by side one more waits behind them: braked lightly, a
   // And nothing at a wheel of a line, however long.
   const line = Array.from({ length: 9 }, (_, i) => ({ id: i, d: 100 + 2.2 * i, v: 9 }));
   line.forEach(me => assert.equal(mostSpeed(me, line), Infinity));
+  // Up a wall at 3 km/h the last of five gives way, but does not stand still.
+  assert.ok(mostSpeed({ d: 0, v: 0.9 }, [0.1, 0.2, 0.3, 0.4].map(d => ({ d, v: 0.8 }))) === 0.4);
 });
 
 test('twelve on the same watts ride in one bunch, four side by side, and a fifth gives way', () => {
