@@ -80,7 +80,14 @@ export function sampleRoad(W) {
     }
     return { d: best, n: at2 };
   };
-  Object.assign(W, { road, place, BUCKET, around, nearRoad });
+  // Whether it runs on into itself: a lap that ends the way it came is no ring, there the road has an end.
+  const ring = route.loop && Math.abs(wrap(road[0].dir - road.at(-1).dir)) < 1.6;
+  // How far (x, y) lies beyond an end of the road, if n is the sample at that end, m; else 0.
+  const past = (n, x, y) => {
+    const s = ring ? 0 : n === 0 ? -1 : n === road.length - 1 ? 1 : 0, p = road[n];
+    return s && Math.max(0, s * ((x - p.x) * p.sa + (y - p.y) * p.ca));
+  };
+  Object.assign(W, { road, place, BUCKET, around, nearRoad, ring, past });
 }
 
 // The lines on our road, and where it runs over itself.

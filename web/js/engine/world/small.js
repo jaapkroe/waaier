@@ -10,14 +10,16 @@ import { LAST, OUT } from './sides.js';
 
 export const FINE = 4;
 export const APART = 14; // m along the route: further than this, another stretch of the road
+const VERGE = 3.8; // m beside another road the land is even: as far as a small cell that it lies in goes
 const REACH = 19; // m from the road's middle, within which each point knows its nearest sample
 // How uneven each land is, m.
 const ROUGH = { [ROCK]: 0.5, [SCRUB]: 0.34, [FOREST]: 0.3, [HEATH]: 0.36, [MEADOW]: 0.24, [GRASS]: 0.24, [SAND]: 0.3, [ORCHARD]: 0.16, [FARM]: 0.14,
   [PARK]: 0.12, [CEMETERY]: 0.08, [TOWN]: 0.06, [PITCH]: 0, [PAVED]: 0 };
 
 // The points: slots, of each of the grid's cells where its sixteen are, or -1; by: of a cell 1, it is of small ones,
-// 2, and near the road's sides, 4, and with the bed of another road; far, from: how far the road's middle is, and its sample there; way: how far the edge of another
-// road, less than 0 on it, and mid the place on its line; own: how high the ground is, drawn: and is drawn, under what lies on it, hid: 1 where that hides it.
+// 2, and near the road's sides, 4, and another road lies there on land not as the large cells have it; far, from: how far the
+// road's middle is, and its sample there; way: how far the edge of another road, less than 0 on it, and mid the place on its
+// line; own: how high the ground is, drawn: and is drawn, under what lies on it, hid: 1 where that hides it.
 export function cutSmall(W) {
   const { near, reach, route, road, deck, onRoad, DET, ways, selves, allKerbs, offWays } = W, w = near.w, N = w * near.h, e = near.cell / FINE;
   const X0 = near.x0 + near.cell / 2, Y0 = near.y1 - near.cell / 2;
@@ -49,8 +51,12 @@ export function cutSmall(W) {
       if (d < far[v]) { far[v] = d; from[v] = n; }
     });
   });
-  // And the nearest of another stretch of the road, as the other leg of a hairpin, or -1.
-  const apart = (a, b) => { const d = Math.abs(road[a].d - road[b].d); return (route.loop ? Math.min(d, route.total - d) : d) > APART; };
+  // And the nearest of another stretch of the road, as the other leg of a hairpin, or -1: far from it along the route, and nearer as
+  // the crow flies, else it is this one a little further on.
+  const apart = (a, b) => {
+    const p = road[a], q = road[b], d = Math.abs(p.d - q.d), along = route.loop ? Math.min(d, route.total - d) : d;
+    return along > APART && Math.hypot(p.x - q.x, p.y - q.y) < along * 0.8;
+  };
   const far2 = new Float32Array(many16).fill(1e9), from2 = new Int32Array(many16).fill(-1);
   road.forEach((p, n) => {
     if (!onRoad[n] && deck[n] !== 2) round(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, (v, x, y) => {
@@ -59,7 +65,7 @@ export function cutSmall(W) {
     });
   });
   const segment = (a, b, hw) => {
-    const m = hw + 2;
+    const m = hw + VERGE;
     round(Math.min(a[0], b[0]) - m, Math.min(a[1], b[1]) - m, Math.max(a[0], b[0]) + m, Math.max(a[1], b[1]) + m, (v, x, y) => {
       const d = toLine(x, y, a, b) - hw;
       if (d >= way[v]) return;
@@ -122,7 +128,7 @@ class Drawn extends Ground {
 
 // How high its points are: W's G from here on.
 export function layGround(W) {
-  const { near, ground, road, reach, onRoad, G: low, DET, beside, sideBase, surface, topAt, waterAt, bedAt, cls, small } = W, w = near.w;
+  const { near, ground, road, reach, onRoad, deck, G: low, DET, beside, sideBase, surface, topAt, waterAt, bedAt, cls, small, past } = W, w = near.w;
   const { by, slots, far, from, way, mid, id, X0, Y0, e } = small, out = new Grid(near, reach);
   const own = new Float32Array(far.length), drawn = new Float32Array(far.length), cap = new Float32Array(far.length).fill(Infinity), hid = new Uint8Array(far.length);
   // Beside each sample a point stays as low as the road's side is within
@@ -166,27 +172,29 @@ export function layGround(W) {
       }
     }
   });
+  // How high the road would lie m beyond its end at sample n.
+  const goesOn = (n, m) => { const p = road[n], q = road[n ? n - 1 : 1]; return p.z + ((p.z - q.z) * m) / Math.abs(p.d - q.d); };
   for (let j = 0; j < near.h; j++) for (let i = 0; i < w; i++) {
     const s = slots[j * w + i];
     if (s < 0) continue;
     for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
       const v = s * 16 + b * 4 + a, x = X0 + i * near.cell + a * e, y = Y0 - j * near.cell - b * e, d = far[v];
       let z = low.at(x, y);
-      if (d < 18) z += (sideBase(x, y, d, from[v]) - z) * smooth(18, 14, d);
+      const after = d < 18 && past(from[v], x, y);
+      if (after) z += (goesOn(from[v], after) - z) * smooth(12, 1, d) * smooth(0.2, 0.8, after / d);
+      else if (d < 18 && !deck[from[v]]) z += (sideBase(x, y, d, from[v]) - z) * smooth(18, 14, d);
       const water = waterAt(x, y);
       if (water !== null) z = Math.min(z, water);
-      else if (d > 13 && way[v] > 1.3) {
+      else if (d > 13 && way[v] > VERGE) {
         const rough = (ROUGH[cls.nearest(x, y)] || 0) * smooth(13, 19, d) * smooth(DET.small - 1, DET.small - 8, out.at(x, y));
         z += rough * (noise(x, y, 6) + 0.4 * noise(y, x, 2.6) - 0.7);
       }
       // Another road goes along a slope level from side to side, its bed cut in and filled up.
       const bed = way[v] < 2.4 && mid[2 * v] && water === null ? smooth(2.4, 0.3, way[v]) * smooth(10, 15, d) * smooth(DET.small - 1, DET.small - 7, out.at(x, y)) : 0;
-      if (bed > 0) {
-        const by2 = (low.at(mid[2 * v], mid[2 * v + 1]) - z) * bed;
-        z += by2;
-        if (Math.abs(by2) > 0.03) for (const q of [0, -1, -w, -w - 1]) by[j * w + i + q] |= 4;
-      }
+      if (bed > 0) z += (low.at(mid[2 * v], mid[2 * v + 1]) - z) * bed;
       if (water === null) z -= bedAt(x, y) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
+      // Where it is not as the large cells have it, a road on it is cut at the small ones (ways.js).
+      if (way[v] < VERGE && Math.abs(z - low.at(x, y)) > 0.02) for (const q of [0, -1, -w, -w - 1]) by[j * w + i + q] |= 4;
       own[v] = z;
       drawn[v] = Math.min(way[v] < 0.1 && d < 1e8 ? z - 0.2 : z, cap[v]);
     }

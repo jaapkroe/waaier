@@ -20,6 +20,7 @@ const camberOf = q => (q.mat === 'setts' || q.mat === 'clinkers' ? 0.04 : /grave
 const CANT = 0.055; // and at most to the inside of a bend
 export const KERB = 0.12, PAVEMENT = 1.6; // m high, and wide with its kerb
 const PATCH = 40; // m
+const MOUTH = 2.5; // m: how far the road's own ground goes where another road leaves it
 const CLOSE = 5;   // m between two legs of a hairpin: no further apart one stands over the other on a wall or a bank of its own
 const FALL = 3;    // m the land falls beside a road before it has a rail or a wall
 const WALL_LEAST = 20; // m
@@ -51,7 +52,7 @@ export function tiltRoad(W) {
 // The rows of points beside the road, and from them how high the ground lies there.
 export function shapeSides(W) {
   const {
-    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, wet, waterAt, bedAt, small, settled, blendTo, bankAt, surface, detail,
+    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, wet, waterAt, bedAt, small, settled, blendTo, bankAt, surface, detail, past,
   } = W;
   const N = road.length, inTown = Uint8Array.from(road, p => settled(p.x, p.y));
   // A pavement does not come and go: no gap in a town shorter than PATCH, and then no scrap of one.
@@ -88,6 +89,8 @@ export function shapeSides(W) {
       beside[n][e] = o;
       o.open ||= !deck[n] && !small.offWay(...across(p, s * (hw + 0.2)), 0.05);
       o.hard = o.town || o.open || !!deck[n];
+      // In a junction's mouth the other road lies on the land's small cells, which it follows: no further than there.
+      if (o.open) o.to = MOUTH;
       const turn = p.bend * s;
       if (turn > 0.02) o.to = Math.min(o.to, Math.max(0.5, 1 / turn - hw - 0.4));
       o.short = o.to < OUT;
@@ -117,7 +120,7 @@ export function shapeSides(W) {
         const [x, y] = across(p, s * (hw + m));
         if (waterAt(x, y) !== null) { o.water = true; o.to = Math.max(1.6, m); break; }
       }
-      for (let m = 0.4; m <= Math.min(7.5, o.to); m += 0.5) {
+      for (let m = 0.4; m <= o.to; m += 0.5) {
         if (small.offWay(...across(p, s * (hw + m)), 0.25)) continue;
         if (!o.way) o.way = [m, m]; else o.way[1] = m;
       }
@@ -142,6 +145,13 @@ export function shapeSides(W) {
   }
   // Runs along the road: fn(list of a side's) for each side.
   const along = fn => { for (const e of [0, 1]) fn(beside.map(r => r[e])); };
+  // Another road within its first metres that runs along with ours lies on our side of it; any other on the land's small cells,
+  // which it follows, so there ours ends before it.
+  const besides = [0, 1].map(e => Uint8Array.from(beside, (r, n) => {
+    const way = r[e]?.way;
+    return way && way[1] <= 4.5 && [-6, 6].every(k => Math.abs((beside[n + k]?.[e]?.way?.[1] ?? 99) - way[1]) < 0.8) ? 1 : 0;
+  }));
+  beside.forEach((r, n) => r.forEach((o, e) => { if (o?.way && !o.deck && !o.leg && !besides[e][n]) o.to = Math.min(o.to, Math.max(MOUTH, o.way[0] - 0.3)); }));
   // How high the face or the bank beside it is: where a hill road was cut into the slope, a face that takes most of the
   // rise (up); where it falls away, a wall or a bank down. Even along the road, so it comes and goes slowly.
   along(list => {
@@ -149,8 +159,7 @@ export function shapeSides(W) {
       if (!o || o.deck || o.open || (o.to < 3.2 && !(o.leg?.up < -1)) || (o.town && fronts[o.s > 0 ? 1 : 0][n])) return 0;
       if (o.leg) return o.leg.up < -1 ? o.up : 0;
       // Not on the inside of a hairpin; nor where another road goes up through it, only beyond one that runs along with ours.
-      const beside2 = o.way && o.way[1] <= 4.5 && [-6, 6].every(k => Math.abs((list[n + k]?.way?.[1] ?? 99) - o.way[1]) < 0.8);
-      if (road[n].bend * o.s > 0.045 || (o.way && !beside2)) return 0;
+      if (road[n].bend * o.s > 0.045 || (o.way && !besides[o.s > 0 ? 1 : 0][n])) return 0;
       if (o.up > 1.1 && (hill || banked(n, o))) return Math.min(o.town ? 2.2 : 5.2, o.up * 0.72);
       if (o.up < -1 && !o.water) return Math.max(o.town ? -2.2 : -7, o.up * 0.9);
       return 0;
@@ -283,7 +292,9 @@ export function shapeSides(W) {
   const topAt = (x, y) => {
     const n = small.sample(x, y);
     if (n < 0) return null;
-    const p = road[n], dx = x - p.x, dy = y - p.y, f = (dx * Math.sin(p.dir) + dy * Math.cos(p.dir)) / ROAD_STEP, m = Math.min(N - 1, Math.max(0, n + (f < 0 ? -1 : 1)));
+    const p = road[n], dx = x - p.x, dy = y - p.y, f = (dx * Math.sin(p.dir) + dy * Math.cos(p.dir)) / ROAD_STEP;
+    if (past(n, x, y) > 0) return null;
+    const m = Math.min(N - 1, Math.max(0, n + (f < 0 ? -1 : 1)));
     const t = Math.min(1, Math.abs(f)), one = k => {
       if (deck[k]) return null; // what is under a bridge
       const q = road[k], off = (x - q.x) * Math.cos(q.dir) - (y - q.y) * Math.sin(q.dir), hw = q.q.w / 2, o = beside[k][off > 0 ? 1 : 0];

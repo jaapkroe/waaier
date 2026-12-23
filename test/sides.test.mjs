@@ -8,7 +8,7 @@ import { STRETCHES, stretchAt } from '../web/js/engine/stretches.js';
 
 // The road's cross-section (web/js/engine/world/sides.js) on small worlds
 // made here: a road 600 m north, of the map's class k, over land of class
-// `land` whose height is z(x, y), m east of the road and m along it.
+// `land` whose height is z(x, y), m east of the road and m along it; the road's own height, where the map has it otherwise: runs(x, y).
 const M = 111195.08, LAT = 45, LON = 6, KX = M * Math.cos((LAT * Math.PI) / 180), LONG = 600;
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const nameOf = m => S.MATERIALS[m - 1]?.name || (m >= 32 ? 'front' : 'plain');
@@ -22,7 +22,7 @@ function world({ z, k = 'secondary', land = 2, style = 'alps', country = 'FR', b
     return typeof land === 'function' ? land(x, y) : land;
   });
   const pts = Array.from({ length: n }, (_, i) => [bend(i * 10), i * 10]);
-  const lat = pts.map(([, y]) => LAT + y / M), lon = pts.map(([x]) => LON + x / KX), ele = pts.map(([x, y]) => z(x, y) - (more.under || 0));
+  const lat = pts.map(([, y]) => LAT + y / M), lon = pts.map(([x]) => LON + x / KX), ele = pts.map(([x, y]) => (more.runs || z)(x, y) - (more.under || 0));
   let total = 0;
   for (let i = 1; i < n; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   const route = { n, step: total / (n - 1), total, loop: false, lat, lon, ele, grade: ele.map(() => 0) };
@@ -173,6 +173,28 @@ test('another road lies on the land with a thickness, level from side to side, a
   for (let x = 14; x <= 18; x += 1) near(top(s, x, 298)[0], top(s, x, 302)[0], 0.12, `level at ${x} m`);
   // Its mouth: no kerb nor face of ours across it.
   for (const off of [-1.5, 0, 1.5]) near(top(s, 3.4, 300 + off)[0], top(s, 3, 300 + off)[0], 0.05, 'even from ours to it');
+});
+
+test('beside a straight road down a slope the land goes down as evenly as the road, in a flat land too', () => {
+  const { s } = world({ z: (x, y) => 100 - 0.07 * y, land: 4, style: 'nl', country: 'NL' });
+  for (let y = 60; y < 540; y += 3) for (const x of [-11, -8, -5, 5, 8, 11]) near(top(s, x, y)[0], 100 - 0.07 * y, 0.25, `${x} m aside at ${y} m`);
+});
+
+test('where ours begins and ends the map\'s road goes on without a gap or a step, though the land there is higher than ours', () => {
+  const up = y => 4 * Math.min(1, Math.max(0, (y - 560) / 40, (40 - y) / 40));
+  const { s } = world({ z: (x, y) => 100 + up(y), runs: () => 100, land: 4, roads: [['secondary', null, [[0, -120], [0, 0], [0, 600], [0, 760]]]] });
+  for (const [a, b] of [[-100, 6], [594, 740]]) for (let y = a; y < b; y += 1) {
+    assert.equal(top(s, 0.4, y)[1], 'asphalt', `at ${y} m`);
+    near(top(s, 0.4, y)[0], top(s, 0.4, y + 1)[0], 0.3, `no step at ${y} m`);
+  }
+});
+
+test('a bridge of the map\'s beside ours lies on the land where that comes up to it, and is a deck where it does not', () => {
+  // The land falls 8 m away beside ours for 60 m.
+  const gap = (x, y) => (x > 14 && y > 270 && y < 330 ? 8 : 0);
+  const { s } = world({ z: (x, y) => 100 - gap(x, y), land: 4, style: 'nl', country: 'NL', roads: [['tertiary', null, [[26, 100], [26, 500]], 1]] });
+  for (let y = 110; y < 490; y += 4) for (const x of [24, 26, 28]) assert.equal(top(s, x, y)[1], 'asphalt', `${x} m aside at ${y} m`);
+  assert.ok(over(s, 26, 300).at(-1)[0] < top(s, 26, 300)[0] - 4, 'clear of the land under it');
 });
 
 test('along the fields of the low lands there is a ditch here and there, and none in the hills', () => {

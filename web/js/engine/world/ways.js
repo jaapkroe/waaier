@@ -7,13 +7,13 @@ import { MAT, PAINT_MAT } from './land.js';
 import { BED, LINES, MIN_PIECE, RAIL_DECK, ROAD_STEP, STREAMS, TILE } from './levels.js';
 import { hex, smooth, spot, toLine } from './maths.js';
 import { LEVEL } from './mesh.js';
-import { deckAt } from './over.js';
+import { deckAt, runOf } from './over.js';
 
 const WALKED = /footway|path|bridleway|steps|track|pedestrian/;
 
 // The map's other roads, where they are not ours.
 export function planSides(W) {
-  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, G, land: L, bankAt, far2 } = W;
+  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, G, land: L, bankAt, far2, past } = W;
   // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
   // the map's own among them (corner): which way, and where they run. Where
   // one runs along ours (its middle on ours, the same way: the same road) it
@@ -26,23 +26,39 @@ export function planSides(W) {
   // under it meets it.
   const raised = new Uint8Array(road.length);
   const sides = [];
-  for (const r of world.roads || []) {
-    const [k, surf, pts, bridge] = r;
-    if (!pts.some(([x, y]) => far2(x, y) <= DET.roads)) continue;
-    const q = sideOf([k, surf], S), hw = q.w / 2, over = overs.get(r);
-    let zOf = over ? deckAt(over) : (x, y) => G.at(x, y);
-    if (bridge === 1 && !over) {
-      const run = [0];
-      for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-      const z0 = G.at(...pts[0]), z1 = G.at(...pts.at(-1)), all = run.at(-1) || 1;
-      zOf = (x, y) => {
-        const hit = nearRoad(x, y, 30);
-        if (hit.n >= 0) return road[hit.n].z - 0.05;
-        let best = 0, bd = Infinity;
-        for (let i = 0; i < pts.length; i++) { const dd = Math.hypot(pts[i][0] - x, pts[i][1] - y); if (dd < bd) { bd = dd; best = run[i]; } }
-        return z0 + ((z1 - z0) * best) / all;
-      };
-    }
+  // How high a bridge of the map's lies that does not go over ours: as ours by it, else straight from end to end.
+  const deckOf = pts => {
+    const run = [0];
+    for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const z0 = G.at(...pts[0]), z1 = G.at(...pts.at(-1)), all = run.at(-1) || 1;
+    return (x, y) => {
+      const hit = nearRoad(x, y, 30);
+      if (hit.n >= 0) return road[hit.n].z - 0.05;
+      let best = 0, bd = Infinity;
+      for (let i = 0; i < pts.length; i++) { const dd = Math.hypot(pts[i][0] - x, pts[i][1] - y); if (dd < bd) { bd = dd; best = run[i]; } }
+      return z0 + ((z1 - z0) * best) / all;
+    };
+  };
+  // Such a road in parts, each with how high it lies: from either end, as far as the land comes up to it (a ramp, a dike), it is a road on the land.
+  const onLand = (x, y) => G.at(x, y);
+  const partsOf = (pts, bridge) => {
+    if (bridge !== 1) return [[pts, bridge, onLand]];
+    const zOf = deckOf(pts), landed = ([x, y]) => {
+      const hit = nearRoad(x, y, 30), o = road[hit.n];
+      return near.inside(x, y) && !wet(cls.nearest(x, y)) && !(o && (deck[hit.n] || hit.d < o.q.w / 2)) && zOf(x, y) - G.at(x, y) < 1;
+    };
+    const line = runOf(pts, () => 0);
+    let a = 0, b = line.length - 1;
+    while (a <= b && landed(line[a])) a++;
+    if (a > b) return [[pts, 0, onLand]];
+    while (landed(line[b])) b--;
+    const cut = (i, j) => line.slice(i, j + 1).filter((p, t, all) => p[4] || t === 0 || t === all.length - 1).map(([x, y]) => [x, y]);
+    return [[0, a, 0, onLand], [a, b, 1, zOf], [b, line.length - 1, 0, onLand]].filter(([i, j]) => j > i).map(([i, j, of, z]) => [cut(i, j), of, z]);
+  };
+  const close = (world.roads || []).filter(([, , pts]) => pts.some(([x, y]) => far2(x, y) <= DET.roads));
+  const parts = close.flatMap(r => (overs.has(r) ? [[r, r[2], 1, deckAt(overs.get(r))]] : partsOf(r[2], r[3]).map(p => [r, ...p])));
+  for (const [[k, surf], pts, bridge, zOf] of parts) {
+    const q = sideOf([k, surf], S), hw = q.w / 2;
     const P = [];
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0);
@@ -73,7 +89,7 @@ export function planSides(W) {
       p.under = p.along = false;
       if (far2(p.x, p.y) < 30) {
         const hit = nearRoad(p.x, p.y, 25);
-        if (hit.n >= 0) {
+        if (hit.n >= 0 && !past(hit.n, p.x, p.y)) {
           const o = road[hit.n], along = Math.abs(dx * Math.sin(o.dir) + dy * Math.cos(o.dir)) > 0.85;
           // Its middle on ours: under it (a junction), or ours itself.
           if (hit.d < o.q.w / 2 - 0.2) {
@@ -102,7 +118,7 @@ export function planSides(W) {
       const p = P[i], a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
       if (p.off || far2(p.x, p.y) > 12) continue;
       const hit = nearRoad(p.x, p.y, 15), o = road[hit.n];
-      if (hit.n < 0 || hit.d > o.q.w / 2 + hw - 0.1 || rankOf(k) !== rankAt(hit.n)) continue;
+      if (hit.n < 0 || past(hit.n, p.x, p.y) || hit.d > o.q.w / 2 + hw - 0.1 || rankOf(k) !== rankAt(hit.n)) continue;
       const dx = b.x - a.x, dy = b.y - a.y;
       if (Math.abs(dx * Math.sin(o.dir) + dy * Math.cos(o.dir)) > 0.85 * (Math.hypot(dx, dy) || 1)) p.off = p.under = p.along = true;
     }
@@ -140,7 +156,7 @@ export function planSides(W) {
 
 // Those as ways, and the junctions where they meet each other and ours.
 export function joinWays(W) {
-  const { route, road, place, around, nearRoad, onRoad, sides, rankAt, aloft, decked } = W;
+  const { route, road, place, around, nearRoad, onRoad, sides, rankAt, aloft, decked, ring } = W;
   // Each run a way (paving.js): its line widened to its width, square
   // across where the run was cut off (the water, the edge of the world),
   // round where its road ends. One that comes onto ours (its end on ours,
@@ -386,8 +402,9 @@ export function joinWays(W) {
     while (b + 1 < road.length && road[b + 1].q.w === road[a].q.w && decked(b + 1) === decked(a)) b++;
     if (b > a && !decked(a)) {
       const pts = road.slice(a, b + 1).map(p => [p.x, p.y]);
-      // Round at its ends: where ours changes in a bend, no wedge between the two.
-      ourBand.push({ shape: band(pts, road[a].q.w / 2), box: boxOf(pts, road[a].q.w / 2) });
+      // Round at its ends: where ours changes in a bend, no wedge between the two; but not where it stops, and the map's goes on.
+      const round = [ring || a > 0, ring || b < road.length - 1];
+      ourBand.push({ shape: band(pts, road[a].q.w / 2, round), box: boxOf(pts, road[a].q.w / 2) });
     }
     a = b + 1;
   }
@@ -491,14 +508,14 @@ const RIMS = 32; // m from our road: further off the edge of another is only its
 export function drawWays(W) {
   const {
     DET, mine, phase, near, road, G, upAt, blockAt, meshOf, grow, far2, tileStep, edgeLine, midOf, sides, decked, ways, knots, meet, ourBand,
-    stripsAlong, allKerbs, small: near2, reach, verge,
+    stripsAlong, allKerbs, small: near2, reach, verge, offRoad,
   } = W;
   phase('roads');
   // The surface (paving.js) in layers: ours on top, not drawn here (ours
   // draws its own, above), then of each colour, the higher its class the
   // higher; in the ground's tiles and cells, THICK over the ground, or at
   // ours where it lies on ours' edge (top: of a mark on it).
-  const THICK = 0.035;
+  const THICK = 0.035, free = offRoad(-0.1), before = offRoad(2);
   const zAt = (x, y, top = false) => {
     let thick = THICK;
     if (far2(x, y) < 20) {
@@ -548,12 +565,25 @@ export function drawWays(W) {
         [ex, ey, low, verge, MAT.verge, way(0.1, 1), 1], [...at(0.32), low - 0.25, verge, MAT.verge, way(1, 0.3), 0.8]]
         .map(([px, py, pz, col, of, n, ao]) => { grow(b, px, py, pz); return m.v(px, py, pz, n, col, of, ao); });
     };
-    for (let k = 0, a = row(0); k < many; k++) { const d = row((k + 1) / many); for (let i = 0; i < 3; i++) m.quad(a[i], d[i], d[i + 1], a[i + 1]); a = d; }
+    // Not where the road goes on beyond it, or ours: a hair of an opening between two pieces of it is no edge.
+    const off = t => { const x = x0 + (x1 - x0) * t + nx * 0.3, y = y0 + (y1 - y0) * t + ny * 0.3; return near2.offWay(x, y, 0) && free(x, y); };
+    for (let k = 0; k < many; k++) {
+      if (!off((k + 0.5) / many)) continue;
+      const a = row(k / many), d = row((k + 1) / many);
+      for (let i = 0; i < 3; i++) m.quad(a[i], d[i], d[i + 1], a[i + 1]);
+    }
   }
   // A mark, a quad [[x, y] × 4], within LINES m of ours; zf its height.
   const markAt = (quad, col, zf = zAt) => {
-    const cx = (quad[0][0] + quad[2][0]) / 2, cy = (quad[0][1] + quad[2][1]) / 2;
-    if (!mine(cx, cy) || far2(cx, cy) > LINES) return;
+    const cx = (quad[0][0] + quad[2][0]) / 2, cy = (quad[0][1] + quad[2][1]) / 2, off = far2(cx, cy);
+    if (!mine(cx, cy) || off > LINES) return;
+    // In pieces as short as the ground's small cells near ours, so that it lies on them.
+    const many = off < 25 ? Math.ceil(Math.hypot(quad[3][0] - quad[0][0], quad[3][1] - quad[0][1]) / 1.3) : 1;
+    if (many > 1) {
+      const at = (a, b, t) => [quad[a][0] + (quad[b][0] - quad[a][0]) * t, quad[a][1] + (quad[b][1] - quad[a][1]) * t];
+      for (let k = 0; k < many; k++) markAt([at(0, 3, k / many), at(1, 2, k / many), at(1, 2, (k + 1) / many), at(0, 3, (k + 1) / many)], col, zf);
+      return;
+    }
     const b = blockAt(cx, cy), mk = meshOf(b, 'mark');
     const v = quad.map(([x, y], i) => { const z = zf(x, y, true); grow(b, x, y, z); return mk.v(x, y, z, upAt(x, y), col, PAINT_MAT, 1, i === 1 || i === 2 ? 1 : 0, 1); });
     mk.quad(v[0], v[1], v[2], v[3]);
@@ -575,7 +605,10 @@ export function drawWays(W) {
     if (mid) {
       const main = w.knots.flatMap(J => (J.main && !J.main.some(i => J.arms[i].way === w) ? J.main.map(i => J.arms[i].way).filter(o => o?.band) : []));
       const over = [...ours, ...arms.filter(a => a.rank > w.rank).map(a => a.way.band), ...main.map(o => o.band)];
-      for (const piece of outside([w.pts], over)) for (const [o0, o1] of mid.at) for (const quad of stripsAlong(piece, o0, o1, mid.dash)) markAt(quad, mid.c);
+      for (const piece of outside([w.pts], over)) for (const [o0, o1] of mid.at) for (const quad of stripsAlong(piece, o0, o1, mid.dash)) {
+        // It ends a car's bonnet before ours.
+        if (before((quad[0][0] + quad[2][0]) / 2, (quad[0][1] + quad[2][1]) / 2)) markAt(quad, mid.c);
+      }
     }
     if (q.edge) {
       const over = [...ours, ...arms.map(a => a.way.band), ...w.knots.flatMap(J => J.K.kerbs.map(k => k.shape))], o = w.r.hw - 0.24;

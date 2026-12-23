@@ -222,7 +222,7 @@ lies off its middle; all that is on the road asks that: the build by
 `surface`, the page by `riseAt` (`camera.js`) with the build's `falls`, as
 `place.on(d, off)` and `place.ride(d, off)` do. Beside every sample of the
 road lie, on each side, `COLUMNS` points out to `OUT` m, or to where another
-stretch of our road or water comes sooner. They are what is there: a worn
+stretch of our road, another road or water comes sooner. They are what is there: a worn
 lip of asphalt, a shoulder of grit and grass, and the land; in town (where
 houses stand: `settled`) a kerb, a pavement, and behind it the garden or a
 wall; along the fields of the Low Countries here and there a ditch
@@ -247,7 +247,9 @@ have (`raiseBanks` in `world/heights.js`). A pavement over a drop has its wall i
 **The ground.** The height map and the route's heights differ, so near the
 road the land is moved to the road's height, less and less further off. It
 is brought to the road's height beside it, sooner the land's own again in a
-hill land; between the two legs of a hairpin it stays under the lower one.
+hill land; between the two legs of a hairpin it stays under the lower one,
+and under a bridge clear of its deck. Where a route begins and ends the land
+goes on from the road's height, and with it the map's road there.
 Water keeps its own height and lies flat: what lies over it on a bank is of the land. Near the road (`small` in
 `LEVELS`) its cells are a quarter as wide (`world/small.js`): as uneven as
 their land is, level from side to side under another road, and under all
@@ -391,7 +393,8 @@ Two arms of a junction are the main road (`mainOf`), its lines on through;
 the others, and their kerbs, end at its edge, in their own colour. The map
 has no right of way: this is the likely one. A road's lines stop where
 another road lies over them. A road on a bridge is its own
-deck, apart from the surface. One that crosses over ours goes clear over it
+deck, apart from the surface, but where the land comes up to it, as on a ramp
+or a dike, it lies on that (`partsOf`). One that crosses over ours goes clear over it
 (`world/over.js`): the map does not say how high a bridge is, so it is
 `OVER_CLEAR` m over ours, on a deck with rails and columns that goes on
 along its road to where the land is its own again, and there the land comes

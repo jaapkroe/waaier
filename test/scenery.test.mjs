@@ -336,24 +336,35 @@ function noHouseOn(s, w, id, by = 3.5) {
   assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 50), `${id}: ${JSON.stringify(s.stats.houses)}`);
 }
 
-// The ground is whole beside our road: seen from above there is something at every half metre within 14 m of it.
+// The ground is whole beside our road: seen from above there is something at every half metre within 14 m of it; and none of it lies over
+// the road itself, 1 m to each side of its middle.
+const LAND = new Set(['grass', 'meadow', 'field', 'forest', 'heath', 'sand', 'rock', 'snow', 'marsh', 'soil', 'verge'].map(name => S.MATERIALS.findIndex(m => m.name === name) + 1));
 function noHoles(s, { route }, id) {
-  const Q = 0.5, OUT = 14, place = S.placer(route, s.lat0, s.lon0), key = (i, j) => i * 4194304 + j, bare = new Map();
+  const Q = 0.5, OUT = 14, place = S.placer(route, s.lat0, s.lon0), key = (i, j) => i * 4194304 + j, bare = new Map(), lane = new Map();
   for (let d = 2; d < route.total - 2; d += Q) {
     const p = place(d), ca = Math.cos(p.dir), sa = Math.sin(p.dir);
-    for (let o = -OUT; o <= OUT; o += Q) bare.set(key(Math.floor((p.x + ca * o) / Q), Math.floor((p.y - sa * o) / Q)), d);
+    for (let o = -OUT; o <= OUT; o += Q) {
+      const at = key(Math.floor((p.x + ca * o) / Q), Math.floor((p.y - sa * o) / Q));
+      bare.set(at, d);
+      if (Math.abs(o) <= 1) lane.set(at, { d, z: p.z, land: -Infinity, road: -Infinity });
+    }
   }
   for (const kind of ['road', 'near', 'deco']) for (const [, n] of triangles(s, kind)) {
     const [A, B, C] = [0, 1, 2].map(k => s.idx[n + k] * 3), P = s.pos, ax = P[A], ay = P[A + 1], bx = P[B], by = P[B + 1], cx = P[C], cy = P[C + 1];
     const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     if (Math.abs(area) < 1e-7) continue;
     for (let i = Math.floor(Math.min(ax, bx, cx) / Q); i <= Math.max(ax, bx, cx) / Q; i++) for (let j = Math.floor(Math.min(ay, by, cy) / Q); j <= Math.max(ay, by, cy) / Q; j++) {
-      const k = key(i, j);
-      if (!bare.has(k)) continue;
+      const k = key(i, j), on = lane.get(k);
+      if (!bare.has(k) && !on) continue;
       const x = (i + 0.5) * Q, y = (j + 0.5) * Q, u = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area, v = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area;
-      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) bare.delete(k);
+      if (!(u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6)) continue;
+      bare.delete(k);
+      const z = u * P[A + 2] + v * P[B + 2] + (1 - u - v) * P[C + 2], of = LAND.has(s.mat[s.idx[n] * 4]) ? 'land' : 'road';
+      if (on && z > on[of] && z < on.z + 1.5) on[of] = z;
     }
   }
+  const under = [...lane.values()].filter(on => on.land > on.road);
+  assert.ok(under.length < 4, `${id}: land over our road at ${under.length} places, the first at ${under[0]?.d} m`);
   assert.ok(bare.size < 4, `${id}: ${bare.size} holes, the first at ${[...bare.values()][0]} m`);
 }
 
