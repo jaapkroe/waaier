@@ -140,6 +140,17 @@ test('beyond the foot of a wall the land goes on down with no trench, and a bank
   assert.ok(kinds > 2, `${kinds} places where one kind of face goes over into another`);
 });
 
+test('a wall comes down to the ground at its end, of stone and with its coping; no scrap of another kind stands there', () => {
+  // A slope up to the right that begins at 200 m, with a street into ours at 400 m.
+  const { world: w, route } = world({ z: (x, y) => 800 + 0.3 * x * Math.min(1, Math.max(0, (y - 180) / 60)), lines: [['retaining_wall', [[5, 190], [5, 560]]]],
+    roads: [['residential', null, [[0, 400], [40, 400]]]] });
+  const W = S.raise(w, route, { detail: 1 }), row = W.road.map((p, n) => ({ d: p.d, o: W.beside[n][1] })).filter(({ d, o }) => o && d > 150 && d < 550), stands = row.filter(({ o }) => o.h);
+  assert.deepEqual([...new Set(stands.map(({ o }) => o.of))], ['wall']);
+  for (const [i, { d, o }] of row.entries()) if (i && row[i - 1].d > d - 3) assert.ok(Math.abs(o.h - row[i - 1].o.h) < 1.3, `${row[i - 1].o.h} to ${o.h} m high at ${d} m`);
+  const by = row.filter(({ d }) => Math.abs(d - 400) < 14).map(({ o }) => o.h);
+  assert.ok(Math.min(...by) === 0 && Math.max(...by) > 1.5, `${by.map(h => h.toFixed(1))} by the street`);
+});
+
 test('in a town the road has a kerb and a pavement; land built up with no house on it is no town', () => {
   const houses = Array.from({ length: 30 }, (_, i) => [i % 2 ? 14 : -14, 20 + i * 20, 9, 8, 0, 6]), town = world({ z: () => 50, land: 7, style: 'nl', country: 'NL', houses, k: 'residential' });
   let kerbs = 0;

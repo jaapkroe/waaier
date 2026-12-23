@@ -11,7 +11,8 @@ import { EDGE, FOOT, LAST, LIP, SHOULDER, TOP } from './sides.js';
 // The points that are drawn, all of them, and at the low detail these (kerbed: those of a side with a kerb).
 const ALL = [...Array(LAST + 1).keys()], FEW = [EDGE, SHOULDER, FOOT, TOP, LAST - 1, LAST], FEW_KERBED = [EDGE, SHOULDER, TOP, TOP + 1, TOP + 2, LAST - 1, LAST];
 const STRIPE = 1; // m
-const TALL = 0.9; // m: a face lower than this is a slope of the ground
+// How high a face is at least, m, or it is a slope of the ground: a wall comes down to the ground at its ends.
+const isTall = o => Math.abs(o?.h || 0) >= (o?.of === 'wall' ? 0.3 : 0.9);
 
 // strips(A, B, b, shared): both sides from stop A to stop B (road.js's
 // cutRoad), into block b; shared: what corners it has there already.
@@ -37,7 +38,7 @@ export function roadside(W) {
   };
   // Of each sample's sides, which points another road lies over (low, a bit
   // each), and how much of its own shape its face has: none where another kind of face begins, or none is.
-  const kindOf = (n, e) => (Math.abs(beside[n]?.[e]?.h || 0) >= TALL ? beside[n][e].of : null);
+  const kindOf = (n, e) => (isTall(beside[n]?.[e]) ? beside[n][e].of : null);
   for (let n = 0; n < road.length; n++) for (const e of [0, 1]) {
     const o = beside[n][e];
     if (!o) continue;
@@ -91,7 +92,7 @@ export function roadside(W) {
       const o = A.o[e], q = B.o[e];
       if (!o || !q || o.deck || q.deck) continue;
       // Where a kerb ends it goes down into the verge.
-      const town = kerbed(o) && kerbed(q), tall = Math.max(Math.abs(o.h), Math.abs(q.h)) >= TALL && !o.ditch && !q.ditch;
+      const town = kerbed(o) && kerbed(q), tall = (isTall(o) || isTall(q)) && !o.ditch && !q.ditch;
       const row = detail ? ALL : town ? FEW_KERBED : FEW;
       for (let k = 0; k + 1 < row.length; k++) {
         const j = row[k], i = row[k + 1];
@@ -122,6 +123,6 @@ export function roadside(W) {
     }
   };
   const [rock, stone, soil] = [own[ROCK][0], hex(S.stone), hex(S.soil)];
-  const stuffOf = o => (Math.abs(o.h) < TALL ? null : o.of === 'rock' ? [rock, MAT.rock] : o.of === 'wall' ? [stone, 0] : [blend(soil, verge, 0.4), MAT.dirt]);
+  const stuffOf = o => (!isTall(o) ? null : o.of === 'rock' ? [rock, MAT.rock] : o.of === 'wall' ? [stone, 0] : [blend(soil, verge, 0.4), MAT.dirt]);
   return { strips, plain, kerbed, placed };
 }

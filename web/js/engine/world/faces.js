@@ -65,7 +65,7 @@ export function faces(W, snowed) {
       ids.push(m.v(...P, n, over || snowed(col, P[2] - 150 * (1 - v)), laid ?? mat, up ? 0.66 + 0.34 * smooth(0, 0.35, v) : 0.9));
     }
     for (let r = 0; r < R; r++) for (let q = 0; q < C; q++) { const i = r * (C + 1) + q; m.quad(ids[i], ids[i + 1], ids[i + C + 2], ids[i + C + 1]); }
-    if (!wall || !detail || high < 0.8) return;
+    if (!wall || !detail || high < 0.5) return;
     // Its coping stands out a little on the side it faces.
     const line = up ? top : foot, k = up ? 1 : -1, u = out(0.5).map(v => v * k), ways = [[-u[0], -u[1], 0], [-u[0], -u[1], 1], LEVEL, [...u, 0]];
     const edge = (t, [o, z]) => { const P = mix(line, t), w = out(t); return [P[0] - w[0] * o * k, P[1] - w[1] * o * k, P[2] + z]; };
