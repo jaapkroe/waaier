@@ -210,7 +210,7 @@ export function cutRoad(W) {
       const [f, g, h] = [n, a, c].map(k => rimAt(k, o.s));
       if (Math.hypot(g[0] + (h[0] - g[0]) * t - f[0], g[1] + (h[1] - g[1]) * t - f[1]) > 0.12) return false;
     }
-    if (['deck', 'face', 'of'].some(k => o[k] !== p[k] || p[k] !== q[k]) || (rails[e][a] > 0) !== (rails[e][c] > 0)) return false;
+    if (o.toe || p.toe || q.toe || ['deck', 'face', 'of'].some(k => o[k] !== p[k] || p[k] !== q[k]) || (rails[e][a] > 0) !== (rails[e][c] > 0)) return false;
     if (side.kerbed(p) !== side.kerbed(q) || side.kerbed(p) !== side.kerbed(o)) return false;
     return points.every(j => Math.abs(p.Z[j] + (q.Z[j] - p.Z[j]) * t - o.Z[j]) < 0.08 + 0.04 * o.E[j]
       && Math.abs(p.E[j] + (q.E[j] - p.E[j]) * t - o.E[j]) < 0.15 + 0.12 * o.E[j]);
@@ -238,7 +238,7 @@ export function cutRoad(W) {
       if (!u || !v || u.deck || v.deck) return u && { ...u, z: surface(p, u.s * p.q.w / 2) };
       const all2 = k => u[k].map((q, i) => mix(q, v[k][i], t));
       const of = { h: mix(u.h, v.h, t), own: mix(u.own, v.own, t), out: mix(u.out, v.out, t), E: all2('E'), Z: all2('Z'),
-        of: u.of || v.of, low: u.low & v.low, seam: u.seam || v.seam };
+        of: u.of || v.of, toe: u.toe && v.toe && [u.toe[0], mix(u.toe[1], v.toe[1], t)], low: u.low & v.low, seam: u.seam || v.seam };
       return side.placed({ ...u, ...of }, p);
     });
     return [p, o];

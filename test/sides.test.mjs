@@ -161,7 +161,7 @@ test('beyond the foot of a wall the land goes on down with no trench, and a bank
     if (!(a?.h * b?.h > 0)) continue;
     if (a.of !== b.of) kinds++;
     const lean = o => (o.E[o.face + 1] - o.E[o.face]) / Math.abs(o.h);
-    assert.ok(Math.abs(lean(a) - lean(b)) < 0.2, `from ${lean(a).toFixed(2)} to ${lean(b).toFixed(2)} at ${W.road[n].d} m`);
+    assert.ok(Math.abs(lean(a) - lean(b)) < 0.3, `from ${lean(a).toFixed(2)} to ${lean(b).toFixed(2)} at ${W.road[n].d} m`);
   }
   assert.ok(kinds > 2, `${kinds} places where one kind of face goes over into another`);
 });
@@ -175,6 +175,25 @@ test('a wall comes down to the ground at its end, of stone and with its coping; 
   for (const [i, { d, o }] of row.entries()) if (i && row[i - 1].d > d - 3) assert.ok(Math.abs(o.h - row[i - 1].o.h) < 1.3, `${row[i - 1].o.h} to ${o.h} m high at ${d} m`);
   const by = row.filter(({ d }) => Math.abs(d - 400) < 14).map(({ o }) => o.h);
   assert.ok(Math.min(...by) === 0 && Math.max(...by) > 1.5, `${by.map(h => h.toFixed(1))} by the street`);
+});
+
+test('a face comes up from nothing also where the slope turns from up to down beside our road', () => {
+  const { W } = world({ z: (x, y) => 800 + 0.5 * x * Math.max(-1, Math.min(1, (300 - y) / 8)) });
+  for (const e of [0, 1]) {
+    const row = W.road.map((p, n) => ({ d: p.d, h: W.beside[n][e]?.h || 0 })).filter(({ d }) => d > 30 && d < 570), high = row.map(({ h }) => h);
+    assert.ok(Math.max(...high) > 2 && Math.min(...high) < -2, `${Math.max(...high)} up and ${Math.min(...high)} down`);
+    row.forEach(({ d, h }, i) => { if (i) assert.ok(Math.abs(h - row[i - 1].h) < 1.3, `${row[i - 1].h} to ${h} m at ${d} m`); });
+  }
+});
+
+test('where a wall gives way to rock or a bank it comes down along the foot of that, not in one line at full height', () => {
+  const { s, W } = world({ z: x => 800 + 0.7 * Math.max(0, x), lines: [['retaining_wall', [[5, 150], [5, 300]]]] }), row = W.road.map((p, n) => ({ p, o: W.beside[n][1] }));
+  const i = row.findIndex(({ p, o }, n) => p.d > 280 && row[n - 1].o.of === 'wall' && o.of !== 'wall'), { p, o } = row[i];
+  assert.ok(o.h > 2.5 && o.toe[0] === 'wall' && o.toe[1] < row[i - 1].o.h, `${o.toe} of a face of ${o.h} m`);
+  // From there on stones of the wall lie low in the face, and of the other kind over them.
+  const stones = S.MATERIALS.length, by = (from, to) => [...Array(s.pos.length / 3).keys()].filter(v => { const [x, y] = s.pos.subarray(v * 3); return x > 3 && x < 6 && y > from && y < to; });
+  const high = own => by(p.y + 0.1, p.y + 2.4).filter(v => (s.mat[v * 4] > stones) === own).map(v => s.pos[v * 3 + 2] - 800);
+  assert.ok(high(true).length && Math.max(...high(true)) < o.h - 1 && Math.max(...high(false)) > o.h - 0.8, `${Math.max(...high(true))} m of wall, ${Math.max(...high(false))} m in all`);
 });
 
 test("where the land falls beside our road its face stands under the road's edge or out from it, never in under it", () => {

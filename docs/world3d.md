@@ -144,12 +144,15 @@ there is a face of rock, a bank of earth, as steep as earth lies and grown over
 as the land it is of but for some bare patches, or a wall of stone
 (`faces.js`): as the region has them, a wall where the map has one, and what is
 high without one is rock. Where it drops there is one below you. A face comes
-up from nothing at its ends, as at a street's mouth. Along a lake or a river
+up from nothing at its ends, as at a street's mouth or where the slope turns
+from up to down. Where two kinds meet, the firmer runs on low before the other,
+a wall stone by stone. Along a lake or a river
 the side runs on down into the water, its shore evened out. Inside a hairpin
-the land lies between the two legs, over neither, and where they are close it
-goes up in walls. Over a drop or by the water stands the country's guard rail
-or wall (`barriers.js`). Over a road hewn into a cliff, as Chapman's Peak
-Drive, hangs a gallery or the rock itself (`roofs.js`).
+the land lies between the two legs, over neither: the sides of both meet
+halfway, and where they are close it goes up in walls. Over a drop or by the
+water stands the country's guard rail or wall (`barriers.js`). Over a road hewn
+into a cliff, as Chapman's Peak Drive, hangs a gallery or the rock itself
+(`roofs.js`).
 
 ### The other roads
 

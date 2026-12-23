@@ -4,6 +4,7 @@
 // each side, a row of COLUMNS points; road.js draws the rows as one ground
 // along the road, and the ground round it (ground.js) stays under that.
 import { riseOf } from './camera.js';
+import { FIRM } from './faces.js';
 import { FARM, FOREST, GRASS, HEATH, MEADOW, PAVED, TOWN } from './land.js';
 import { EX, MOUTH, ROAD_STEP } from './levels.js';
 import { noise, smooth, wrap } from './maths.js';
@@ -28,7 +29,7 @@ const FALL = 3;    // m the land falls beside a road before it has a rail or a w
 const FACE_LEAST = 20; // m along the road
 const ENDS = 0.5;  // m up a m along the road that a face or a wall has at its ends
 const WALL_MOST = 3; // m: how high a wall over our road is where the map has none
-const TWIST = 0.15, ROUND = 0.8; // m a m up: how much more one leans back than the sample before it; and m, how much nearer its foot is
+const TWIST = 0.25, ROUND = 0.8; // m a m up: how much more one leans back than the sample before it; and m, how much nearer its foot is
 const EVEN = 6;    // samples: how far round about the top of a wall is evened out
 const WALLS = new Set(['wall', 'retaining_wall']), HOLDS = new Set([...WALLS, 'guard_rail', 'jersey_barrier']); // of the map's lines
 const RAIL_LEAST = 20, RAIL_GAP = 25; // m: no shorter piece of one, no shorter gap in one
@@ -242,15 +243,20 @@ export function shapeSides(W) {
       o.shut ||= o.path || (roomOf(o) < LEAST && h > 0);
       o.h = o.shut ? 0 : h;
     });
-    // At its ends, a street's mouth, a bridge or where there is no room for it, it comes up from nothing, not at once.
-    for (const by of [1, -1]) for (let i = 0, most = Infinity; i < N; i++) {
+    // At its ends it comes up from nothing, not at once: beside a street's mouth, at a bridge, where there is no room for it or the
+    // land beside the road lies level, and where a face up goes over into one down.
+    for (const o of list) if (o && Math.abs(o.h) < 0.35) o.h = 0;
+    // street: that is the mouth of one.
+    for (const by of [1, -1]) for (let i = 0, most = Infinity, last = null, street = false; i < N; i++) {
       const o = list[by > 0 ? i : N - 1 - i];
-      most = !o || o.deck || o.open || o.shut ? 0 : most + ENDS * ROAD_STEP;
+      if (o?.open) [most, street] = [-ENDS * ROAD_STEP, true];
+      else if (!o?.h || o.deck || o.shut || last?.h * o.h < 0) [most, street] = [0, false];
+      else most += ENDS * ROAD_STEP;
+      last = o;
       if (!o) continue;
-      o.most = Math.min(o.most ?? Infinity, most);
+      if (!(o.most <= most)) Object.assign(o, { most, street });
       if (Math.abs(o.h) > most) o.h = Math.sign(o.h) * most;
     }
-    for (const o of list) if (o && Math.abs(o.h) < 0.35) o.h = 0;
   });
   // Where the map has a wall along our road, on our side of it: what stands there is a wall.
   for (const [kind, pts] of world.lines || []) if (WALLS.has(kind)) for (let i = 1; i < pts.length; i++) {
@@ -304,6 +310,17 @@ export function shapeSides(W) {
       for (let k = -EVEN; k <= EVEN; k++) if (was[n + k] * o.h > 0) { const q = EVEN + 1 - Math.abs(k); t += Math.abs(was[n + k]) * q; w += q; }
       o.h = Math.sign(o.h) * Math.min(t / w, o.most);
     });
+  });
+  // Where two kinds meet, the firmer goes on along the foot of the other, and comes down to the ground as far on as it is high (faces.js):
+  // toe: [what it is of, how high it still stands, m].
+  along(list => {
+    for (const by of [1, -1]) for (let i = 0, last = null; i < N; i++) {
+      const o = list[by > 0 ? i : N - 1 - i], was = last;
+      last = o;
+      if (!(was?.h * o?.h > 0)) continue;
+      const [of, high] = FIRM[was.of] > FIRM[o.of] ? [was.of, Math.abs(was.h)] : was.toe || [o.of, 0], left = high - ROAD_STEP;
+      if (left > 0 && FIRM[of] > FIRM[o.of] && !(o.toe?.[1] > left)) o.toe = [of, left];
+    }
   });
   // How far each leans back, m a m up, and where its foot is, m from the asphalt's edge (beyond a road that runs along in
   // it): a bank rises to the wall it comes to over some metres, and a wall goes round behind that road, not with a twist at once.
@@ -388,8 +405,8 @@ export function shapeSides(W) {
       dive();
       continue;
     }
-    // At its end by a street's mouth it turns away from ours.
-    const turn = o.h > 0 ? 1.8 * Math.max(0, 1 - o.most / 3) : 0;
+    // At its end by a street's mouth it turns away from ours, up to where it is nothing.
+    const turn = o.street && [-1, 0, 1].some(k => beside[n + k]?.[e]?.h > 0) ? 1.8 * Math.max(0, 1 - o.most / 3) : 0;
     set(FOOT, Math.max(Math.min(o.foot + turn, to * 0.75), sh + 0.02), -lip - 0.045);
     if (o.h) {
       const high = Math.abs(o.h), room = Math.max(0.1, to - E[FOOT] - 0.3), shore = o.water && o.h < 0;
