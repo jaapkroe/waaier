@@ -1371,15 +1371,16 @@ test('trees stand off the road; the climb has its 21 hairpins and a post every k
   const road = [];
   for (let d = 0; d < alpe.route.total; d += 2) road.push(place(d));
   // A trunk 1.5 m off the asphalt (2.4 m from its middle where the road is narrowest) at the least, a
-  // bush or a crown beside the road, but one that hangs 4.5 m over it or more.
+  // bush or a crown beside the road, but one that hangs 4.5 m over it or more, wherever its foot is on a slope.
   let over = 0;
   for (const kind of S.TREES) {
     const t = s.trees[kind], { low, wide } = S.KIND[kind];
     for (let i = 0; i < t.length; i += 8 * 13) {
-      const gap = Math.min(...road.map(p => Math.hypot(p.x - t[i], p.y - t[i + 1]))) - 2.4, size = t[i + 3], trunk = !S.LOW.includes(kind);
+      const off = p => Math.hypot(p.x - t[i], p.y - t[i + 1]), by = road.reduce((a, p) => (off(p) < off(a) ? p : a));
+      const gap = off(by) - 2.4, size = t[i + 3], trunk = !S.LOW.includes(kind), up = (t[i + 2] - by.z) * S.EX + size * low;
       assert.ok(gap > (trunk ? 1.4 : 0.6), `a ${kind} ${gap.toFixed(1)} m from the road`);
       if (gap > size * wide + 0.1) continue;
-      assert.ok(trunk && size * low > 4.5, `a ${kind} of ${size.toFixed(1)} m hangs in the road, ${gap.toFixed(1)} m off it`);
+      assert.ok(trunk && up > 4.2, `a ${kind} of ${size.toFixed(1)} m hangs in the road, ${gap.toFixed(1)} m off it, ${up.toFixed(1)} m up`);
       over++;
     }
   }

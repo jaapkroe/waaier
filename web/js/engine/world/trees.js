@@ -2,7 +2,7 @@
 import { LUMA } from '../sky.js';
 import { CROP, CROPS, KIND, LOW, beltAt, pickOf } from './kinds.js';
 import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, fieldAt, paint, PARK, PITCH, ROCK, SAND, SCRUB, SHEETS, summer, TOWN, VINEYARD, WATERS, WET } from './land.js';
-import { GROVE, ROAD_STEP, TILE } from './levels.js';
+import { EX, GROVE, ROAD_STEP, TILE } from './levels.js';
 import { LAST, PAVEMENT, TOP } from './sides.js';
 import { blend, hash, hash2, noise } from './maths.js';
 import { Many } from './mesh.js';
@@ -55,9 +55,13 @@ export function plantTrees(W) {
         // Over setts through a wood the sky is open (Arenberg).
         if (low) size = CROPS.includes(kind) ? size : Math.min(size, (gap - paved - 0.25) / wide);
         else if (road[hit.n].q.mat === 'setts') size = gap < 2.6 ? 0 : Math.min(size, (gap + 1.2) / wide);
-        else if (gap < size * wide + 0.4 && size * K.low < CLEAR) {
-          const tall = (CLEAR + 0.3 * hash(seed)) / Math.max(K.low, 0.01);
-          size = tall < K.tall * 1.5 ? Math.max(size, tall) : (gap - 0.4) / wide;
+        else {
+          // From the road up to its crown, which on a slope begins at the tree's own foot.
+          const up = CLEAR - (G.at(x, y) - 0.2 - road[hit.n].z) * EX;
+          if (gap < size * wide + 0.4 && size * K.low < up) {
+            const tall = (up + 0.3 * hash(seed)) / Math.max(K.low, 0.01);
+            size = tall < K.tall * 1.5 ? Math.max(size, tall) : Math.min(size, (gap - 0.4) / wide);
+          }
         }
         if (size < K.tall * (low ? 0.22 : 0.42)) return false;
       }

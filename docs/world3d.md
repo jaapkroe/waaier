@@ -411,14 +411,15 @@ woods, of the region's kinds for each class of land and, in the mountains, for
 each belt of height (`trees` in `looks.js`: beech in the valley, spruce,
 larch, dwarf pine, then nothing), and the map's own trees. A wood comes to 1.5
 m from the road: near it a tree a few metres from the next, its crown over the
-road where that hangs higher than `CLEAR`, and at its edge bushes that close
-it down to the ground; further off fewer and larger ones (`BANDS`), as many as
-it takes to look like a wood. On open land they stand in groups, dwarf pine
-and bushes on a mountain in patches, and none where a route is known to lie
-open (`open` in `web/js/engine/stretches.js`), in an orchard in rows, and
-beside some stretches of a road in a row (`rows`), where the region has those.
-None on our road, any other or a railway, a cut beside it, or in a house, nor
-with its crown through a bridge's deck. They are kept in groves.
+road where that hangs higher than `CLEAR` over it, on a slope too, and at its
+edge bushes that close it down to the ground; further off fewer and larger
+ones (`BANDS`), as many as it takes to look like a wood. On open land they
+stand in groups, dwarf pine and bushes on a mountain in patches, and none
+where a route is known to lie open (`open` in `web/js/engine/stretches.js`),
+in an orchard in rows, and beside some stretches of a road in a row (`rows`),
+where the region has those. None on our road, any other or a railway, a cut
+beside it, or in a house, nor with its crown through a bridge's deck. They are
+kept in groves.
 
 **Plants.** Along our road, what its land grows (`GROWS`, of `PLANTS`): from
 the edge of the asphalt on the sward, long grass without a gap, higher and
