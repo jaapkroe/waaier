@@ -69,24 +69,27 @@ function world(id, route) {
   return { lat0: s.lat0, lon0: s.lon0, lane: s.lane, leeway: s.leeway, solid: solid(s, S.placer(route, s.lat0, s.lon0), route.total), cars: s.life.ways.filter(x => x.own !== null) };
 }
 // What stands up out of the ground by our road, as high as it is drawn, in
-// cells of 2 m: points of every mesh but the ground and the roads, the
+// cells of 2 m: points of every mesh but the roads and their lines, the
 // trunks, and who and what stands there. (x, y, z) => is something there?
+const LOW = 0.4, HIGH = 1.8; // m above the road: what a rider would hit
 function solid(s, place, total) {
-  const cells = new Map(), by = new Map(), cell = (x, y) => Math.floor(x / 2) * 1e6 + Math.floor(y / 2);
+  const cells = new Map(), by = new Map(), cell = (x, y, m = 2) => Math.floor(x / m) * 1e6 + Math.floor(y / m), about = new Set(); // about: squares of 64 m
   for (let d = 0; d < total; d++) {
     const { x, y, z } = place(d);
-    for (let a = -4; a < 5; a += 2) for (let b = -4; b < 5; b += 2) {
+    for (let a = -3; a < 4; a += 1.5) for (let b = -3; b < 4; b += 1.5) {
       const k = cell(x + a, y + b), l = by.get(k);
       by.set(k, l ? [Math.min(l[0], z * S.EX), Math.max(l[1], z * S.EX)] : [z * S.EX, z * S.EX]);
+      about.add(cell(x + a, y + b, 64));
     }
   }
   // Only what reaches a rider's height above the road there; of points in the same 0.2 m one.
-  const reach = (k, z0, z1) => { const l = by.get(k); return l && z1 > l[0] && z0 < l[1] + 2; };
+  const reach = (k, z0, z1) => { const l = by.get(k); return l && z1 > l[0] + LOW && z0 < l[1] + HIGH; };
   const put = (x, y, z0, z1, r, what) => {
     const k = cell(x, y);
     if (!reach(k, z0, z1)) return;
     if (!cells.has(k)) cells.set(k, new Map());
-    cells.get(k).set([x, y, z0].map(v => Math.round(v * 5)).join(), [x, y, z0, z1, r, what]);
+    const [i, j, h] = [x, y, z0].map(v => Math.round(v * 5));
+    cells.get(k).set(((i & 15) * 16 + (j & 15)) * 65536 + (h & 65535), [x, y, z0, z1, r, what]);
   };
   for (const { kind, x, y, z } of s.life.still) put(x, y, z * S.EX, z * S.EX + 1, 0.3, kind);
   for (const [kind, runs] of Object.entries(s.runs)) {
@@ -97,7 +100,8 @@ function solid(s, place, total) {
       const [a, b, c] = [s.idx[i] * 3, s.idx[i + 1] * 3, s.idx[i + 2] * 3], P = s.pos, lo = k => Math.min(P[a + k], P[b + k], P[c + k]), hi = k => Math.max(P[a + k], P[b + k], P[c + k]);
       const x1 = hi(0) + 2, y1 = hi(1) + 2, z0 = lo(2) * S.EX, z1 = hi(2) * S.EX;
       let near = false;
-      for (let x = lo(0); !near && x < x1; x += 2) for (let y = lo(1); !near && y < y1; y += 2) near = reach(cell(x, y), z0, z1);
+      for (let x = lo(0); !near && x < x1 + 62; x += 64) for (let y = lo(1); !near && y < y1 + 62; y += 64) near = about.has(cell(x, y, 64));
+      if (near) for (let x = ((near = false), lo(0)); !near && x < x1; x += 2) for (let y = lo(1); !near && y < y1; y += 2) near = reach(cell(x, y), z0, z1);
       if (!near) continue;
       const n = Math.min(200, Math.ceil(Math.hypot(x1 - 2 - lo(0), y1 - 2 - lo(1), hi(2) - lo(2)) / 0.4)) || 1, at = (k, u, v) => P[a + k] + ((P[b + k] - P[a + k]) * u + (P[c + k] - P[a + k]) * v) / n;
       for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { const z = at(2, u, v) * S.EX; put(at(0, u, v), at(1, u, v), z, z, 0.1, kind); }
@@ -105,7 +109,7 @@ function solid(s, place, total) {
   }
   return (x, y, z) => {
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [px, py, z0, z1, r, what] of cells.get(cell(x + 2 * a, y + 2 * b))?.values() || []) {
-      if (Math.hypot(px - x, py - y) < 0.2 + r && z1 > z * S.EX + 0.4 && z0 < z * S.EX + 1.8) return what;
+      if (Math.hypot(px - x, py - y) < 0.2 + r && z1 > z * S.EX + LOW && z0 < z * S.EX + HIGH) return what;
     }
     return null;
   };
