@@ -173,7 +173,7 @@ export function planSides(W) {
   }
   // Its runs. One under 20 m from a stretch of ours to another, or to its
   // road's end within 10 m of ours (the corner of the map's that ours cuts
-  // where it turns), is ours too; and one on a bridge less than 4 m from ours all along. One that crosses ours where ours is no
+  // where it turns; not where a bridge begins), is ours too; and one on a bridge less than 4 m from ours all along. One that crosses ours where ours is no
   // bridge meets it: a crossing, its two halves two arms (not drawn over ours).
   // Where it is on a deck (or on a little bridge of the map's, just before it and after it): there the others go on under it. At
   // the end of a deck they meet it.
@@ -181,7 +181,7 @@ export function planSides(W) {
   const decked = n => deck[n] === 1 || by(n, t => deck[t] === 2), atTip = (n, by) => tips.some(t => Math.abs(t.n - n) <= by);
   const aloft = n => (deck[n] === 1 && !atTip(n, 1)) || by(n, t => deck[t] === 2 || (raised[t] && !deck[t]));
   for (const r of sides) {
-    const { P } = r, n = P.length, near10 = p => { const h = nearRoad(p.x, p.y, 15); return h.n >= 0 && h.d < 10; };
+    const { P } = r, n = P.length, near10 = p => { const h = nearRoad(p.x, p.y, 15); return h.n >= 0 && h.d < 10 && !ends.has(spot([p.x, p.y])); };
     if (r.bridge !== 1) for (let i = 1; i < n - 1; i++) {
       if (!P[i].under || P[i].off || P[i - 1].under || P[i - 1].off) continue;
       let j = i;
@@ -202,12 +202,12 @@ export function planSides(W) {
       i = j + 1;
     }
   }
-  Object.assign(W, { sides, rankAt, aloft, decked, atTip });
+  Object.assign(W, { sides, rankAt, aloft, decked, atTip, bridgeEnds: ends });
 }
 
 // Those as ways, and the junctions where they meet each other and ours.
 export function joinWays(W) {
-  const { route, road, place, around, nearRoad, onRoad, deck, sides, rankAt, aloft, decked, atTip, ring } = W;
+  const { route, road, place, around, nearRoad, onRoad, deck, sides, rankAt, aloft, decked, atTip, bridgeEnds, ring } = W;
   // Each run a way (paving.js): its line widened to its width, square
   // across where the run was cut off (the water, the edge of the world),
   // round where its road ends. One that comes onto ours (its end on ours,
@@ -270,7 +270,9 @@ export function joinWays(W) {
         const end = e ? j : i, p = P[end], next = P[e ? j + 1 : i - 1], cut = !!next && (next.along || next.cross), own = end === 0 || end === P.length - 1;
         if (!cut && !own) continue;
         const hit = firstAt(p.x, p.y, 15);
-        let ours = hit.n >= 0 && !aloft(hit.n) && (cut || hit.d <= road[hit.n].q.w / 2 + 3 || ourNodes.has(spot([p.x, p.y])));
+        // Near ours, but not on it, one goes on to the bridge that begins there.
+        const at = spot([p.x, p.y]), off = hit.n < 0 ? 0 : hit.d - road[hit.n].q.w / 2;
+        let ours = hit.n >= 0 && !aloft(hit.n) && (cut || off <= (bridgeEnds.has(at) ? 0 : 3) || ourNodes.has(at));
         // Where it leaves ours, it meets ours only if it goes its own way: one
         // still beside ours 15 m on is the same road mapped twice.
         if (ours && cut) {

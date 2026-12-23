@@ -308,6 +308,14 @@ test('a path that leaves ours goes down from the land beside it, without a hump'
   for (let x = 5; x < 40; x += 1) assert.ok(top(s, x + 1, 300)[0] < top(s, x, 300)[0] + 0.12, `${x} m from ours it goes up ${top(s, x + 1, 300)[0] - top(s, x, 300)[0]} m`);
 });
 
+// A cycle path that ours rides for a while and that turns off to a bridge close by (Nijmegen, 2,965 m): the few metres between were taken for
+// ours too, and the bridge began in the grass.
+test('a path that turns off ours to a bridge beside it goes up to that', () => {
+  const { s } = world({ z: x => (x > 10 && x < 40 ? 96 : 100), k: 'cycleway', land: x => (x > 10 && x < 40 ? 8 : 4), style: 'nl', country: 'NL',
+    roads: [['cycleway', null, [[0, 100], [0, 300], [7, 303]]], ['cycleway', null, [[7, 303], [44, 319]], 1], ['cycleway', null, [[44, 319], [80, 334]]]] });
+  for (let x = 1; x <= 60; x += 1) assert.equal(top(s, x, 300 + (x * 3) / 7)[1], 'asphalt', `${x} m from ours`);
+});
+
 // The waves of a lake are too big for a ditch: between its banks it sees less of the sky, and by that the ground's shader (`waves`) lays it still.
 test('a ditch sees less of the sky than a lake', () => {
   const { s } = world({ z: x => (x > 200 ? 90 : 97), land: x => (x > 200 ? 8 : 1), streams: [['ditch', [[60, 100], [60, 400]]]] }), sky = { ditch: new Set(), lake: new Set() };
