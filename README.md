@@ -78,16 +78,17 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
 - **One sheet of settings**, the same before the ride and on the way (top
   right, or a tap on your own name): your rider, your numbers, the trainer
   and its sensors, the picture and the screen over it.
-- **A screen of your own** on the bike, in the settings (Screen): each part
-  over the picture on or off (the riders, your place and the finish, the
-  cycle computer, the workout, the height profile, the map, the resource
-  meter), normal or large, light, dark or see-through. You choose what the
-  five numbers of the cycle computer show: your power now, over 3 seconds,
-  average, normalised or per kilo, work, cadence, heart rate, speed now or
-  average, slope, VAM, distance ridden or to go, ascent, time or the clock;
-  a tap on one in the ride gives the next of its kind. A small drawing shows
-  it before you ride. With the workout off, its step, your target and the
-  time stay on one line.
+- **A screen of your own** on the bike, in the settings (Screen): each
+  part over the picture on or off (the riders, your place and the finish,
+  the cycle computer, the workout, the height profile, the village or
+  numbered bend you pass, the map, the resource meter), normal or large,
+  light, dark or see-through. You choose what the five numbers of the
+  cycle computer show: your power now, over 3 seconds, average, normalised
+  or per kilo, work, cadence, heart rate, speed now or average, slope,
+  VAM, distance ridden or to go, ascent, time or the clock; a tap on one
+  in the ride gives the next of its kind. A small drawing shows it before
+  you ride. With the workout off, its step, your target and the time stay
+  on one line.
 - **A map in the corner**, if you choose it in the settings (Screen): where
   you ride, in its middle, north up, with the route and everyone's dot on
   it. It stays on for later rides until you turn it off; a picture too

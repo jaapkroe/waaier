@@ -5,6 +5,7 @@ import { Mean, leaderOf } from '../engine/group.js';
 import { ALONG } from '../engine/bunch.js';
 import { keepsLeft } from '../engine/lands.js';
 import { lines } from '../engine/lines.js';
+import { nameAt, names } from '../engine/names.js';
 import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, gaps, leads, standings, wheels } from '../engine/race.js';
 import { stats } from '../engine/recorder.js';
@@ -665,6 +666,14 @@ export function rideScreen(app) {
   // metres, which say more there; who is in, their time.
   const gapOf = o => (o.fin ? [icon('flag'), fmt.time(o.fin)] : o.m < BIKE_LEN ? T('naast je', 'beside you')
     : [icon(o.up ? 'up' : 'down'), o.secs < 1 ? `${Math.round(o.m)} m` : secsOf(o.secs)]);
+  // Where I am, as I pass it: a village, a numbered bend (names.js).
+  let along = null, alongOf;
+  const placeName = () => {
+    if (!s.route?.lat || s.watching || s.ride.d == null || el.classList.contains('no-places')) return '';
+    if (!along || alongOf !== s.route.around) [along, alongOf] = [names(s.route), s.route.around]; // what is round the road may come after it
+    const x = nameAt(along, s.route, s.ride.d);
+    return !x ? '' : x.name || T(`Bocht ${x.bend}`, `Bend ${x.bend}`);
+  };
   let raceKey = '';
   let toldLead = false; // what leading is, said once a ride
 
@@ -904,6 +913,8 @@ export function rideScreen(app) {
     if (line) { told = line; fixed = 0; } else if (told) { told = ''; fixed = ms; }
     if (!line && fixed && ms - fixed < 3000) line = T('Goed zo, weer op doel.', 'Good, on target again.');
     const saved = Math.round((1 - r.cf) * 100);
+    const here = !line && placeName();
+    if (here) line = here;
     const air = !line && !s.workout && s.others.length > 0 && 1 - r.cf > FELT;
     if (air) line = T(`${saved}% uit de wind`, `${saved}% less wind`);
     // On the way to the front, or at it: the wind is yours. What that means, once.
@@ -925,7 +936,7 @@ export function rideScreen(app) {
     if (hintText.data !== line) hintText.data = line;
     if ((windAsk.parentNode === hint) !== air) { if (air) hint.append(windAsk); else windAsk.remove(); }
     hint.classList.toggle('warn', !!told);
-    hint.classList.toggle('said', !!quiet);
+    hint.classList.toggle('said', !!quiet || !!here);
     hint.classList.toggle('lead', !!lead);
 
     if (wait > 0) count.textContent = Math.ceil(wait);

@@ -36,6 +36,7 @@ const FILES = [
   '/js/engine/lines.js',
   '/js/engine/looks.js',
   '/js/engine/mesh.js',
+  '/js/engine/names.js',
   '/js/engine/parquet.js',
   '/js/engine/paving.js',
   '/js/engine/physics.js',

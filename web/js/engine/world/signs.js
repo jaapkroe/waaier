@@ -4,7 +4,7 @@ import { hex } from '../things.js';
 import { camera, hidden } from './camera.js';
 import { PAVED, TOWN } from './land.js';
 import { ROAD_STEP } from './levels.js';
-import { hairpins } from './line.js';
+import { numbered } from './line.js';
 import { wrap } from './maths.js';
 
 // How big a sign is, m: its board, wide and high, and how far up it hangs (a stone: 0); a town's as long as its name.
@@ -39,8 +39,7 @@ export function putSigns(W) {
   const half = d => road[Math.min(road.length - 1, Math.round(d / ROAD_STEP))].q.w / 2;
   const board = bendsAt(world.lat0, world.lon0) || (signsOf.has('bends') ? { look: 'alpe' } : null);
   if (board) {
-    const bends = hairpins(route);
-    bends.forEach((bd, i) => {
+    numbered(route, board.up).forEach(bd => {
       if (!ours(bd.d)) return;
       const { x, y, z, dir } = place(bd.d), w = half(bd.d) + 0.25;
       // On the way up to it, how often its board is seen on the inside and
@@ -54,7 +53,7 @@ export function putSigns(W) {
       }, 0);
       const inside = bd.turn > 0 ? 1 : -1, e = seen(-inside) > seen(inside) ? -inside : inside;
       const at = at2(e), from = camera(place, bd.d - 40);
-      add({ kind: 'bend', look: board.look, n: board.up ? i + 1 : bends.length - i, ele: Math.round(z), turn: bd.turn, ...at, z, dir: Math.atan2(at.x - from.x, at.y - from.y) });
+      add({ kind: 'bend', look: board.look, n: bd.n, ele: Math.round(z), turn: bd.turn, ...at, z, dir: Math.atan2(at.x - from.x, at.y - from.y) });
     });
   }
   if (signsOf.has('km')) {

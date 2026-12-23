@@ -15,6 +15,8 @@ export function hairpins(route) {
   }
   return out.filter(b => b.d < route.total - 200);
 }
+// ... with the number (n) on their boards: up from the foot, else down to the top.
+export const numbered = (route, up) => hairpins(route).map((b, i, all) => ({ ...b, n: up ? i + 1 : all.length - i }));
 export const TURN_R = 1;        // m: who rides near the middle turns back at the end no tighter than this
 
 // The road's line: straight where the road is straight, round in its

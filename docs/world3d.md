@@ -355,11 +355,13 @@ columns, one just beside each road under it; one over our road clears it
 (`RAIL_CLEAR`), and the railway on either side climbs to it on a bank, which
 ends at its own slope where the map's railway ends.
 
-**Signs** (`world/signs.js`). Where the road comes into a built-up place, a sign with the
-nearest place's name as its country signs it, on the side the riders keep
-to; a stone every kilometre of a climb; and at each hairpin its board, on the
-roads whose hairpins have one (`BENDS` in `landmarks.js`: the Alpe, the
-Stelvio, the Vršič, the Glockner, the Kitzbüheler Horn, each as there). The board, its posts and the stone are fittings; what is on them is a picture
+**Signs** (`world/signs.js`). Where the road comes into a built-up place, a sign
+with the nearest place's name as its country signs it, on the side the riders
+keep to; a stone every kilometre of a climb; and at each hairpin its board, on
+the roads whose hairpins have one (`BENDS` in `landmarks.js`: the Alpe, the
+Stelvio, the Vršič, the Glockner, the Kitzbüheler Horn, each as there). The
+ride's line says both as one passes them (`engine/names.js`). The board, its
+posts and the stone are fittings; what is on them is a picture
 (`view/signs3d.js`).
 
 **Other roads, as one surface** (`web/js/engine/paving.js`,
