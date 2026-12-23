@@ -582,21 +582,25 @@ export function people(land, crowd) {
 
 // ---------- what fans leave on the road ----------
 
-// The arch over the finish, or as near to it as its legs have room beside the
-// road (ROOM m), and in a race the barriers before and after it: gates [{x,
+// The arch over the finish, or as near to it as its legs have room on level
+// ground beside the road (ROOM m off it, the first that fits; LEG m thick), and in a race the barriers before and after it: gates [{x,
 // y, z, dir, w (m between its legs), d}], fences [{x, y, z, dir, d, side}] of
 // BAR m each.
 export const BAR = 2.4;
-const ROOM = [0.75, 1.3, 2];
+const ROOM = [0.5, 0.15, 1.2, 2, 3, 4], LEG = 0.9;
 export function finish(land, lines) {
   const { road, step, z } = land, gates = [], fences = [];
   for (const { at, kind, end, race } of lines) {
-    if (kind !== 'line' || !end || !land.ours(at)) continue;
+    if (kind !== 'line' || !end) continue;
     const on = d => road[Math.min(road.length - 2, Math.max(1, Math.round((land.loop ? (d + land.total) % land.total : d) / step)))];
-    const room = (p, o) => [-1, 1].every(e => land.free(p.x + Math.cos(p.dir) * e * (p.w / 2 + o), p.y - Math.sin(p.dir) * e * (p.w / 2 + o), 0.3));
+    const beside = (p, m) => [p.x + Math.cos(p.dir) * m, p.y - Math.sin(p.dir) * m];
+    const room = (p, o) => [-1, 1].every(e => {
+      const at = m => beside(p, e * (p.w / 2 + o + m));
+      return land.free(...at(LEG / 2), LEG / 2) && [0, LEG / 2, LEG * 0.85].every(m => Math.abs(z(...at(m)) - p.z) < 0.4);
+    });
     for (let k = 0, found = false; k < 25 && !found; k++) {
       const p = on(at + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * step), o = land.again(p.d) ? 0 : ROOM.find(o => room(p, o));
-      if ((found = !!o)) gates.push({ x: p.x, y: p.y, z: p.z, dir: p.dir, w: p.w + 2 * o, d: p.d });
+      if ((found = !!o)) gates.push({ x: p.x, y: p.y, z: p.z, dir: p.dir, w: p.w + 2 * o, d: p.d, legs: [-1, 1].map(e => beside(p, e * (p.w / 2 + o + LEG / 2))) });
     }
     if (race) for (const side of [-1, 1]) for (let m = -62; m <= 26; m += BAR) {
       let d = at + m;
@@ -652,7 +656,8 @@ export function actors(route, land, lines, hairpins, share = 1) {
   const views = (land.views || []).map(v => land.near(v.x, v.y)).filter(v => v.d < 60).map(v => v.at);
   const [crowd, full] = [race, true].map(race => crowds(route, land.id, { lines, hairpins, views, race }));
   const by = d => { const u = d - end.at; return land.loop ? u - land.total * Math.round(u / land.total) : u; };
-  const L = { ...land, fence: d => race && by(d) > -63 && by(d) < 27 };
+  const { gates, fences } = finish(land, lines), legs = gates.flatMap(g => g.legs);
+  const L = { ...land, fence: d => race && by(d) > -63 && by(d) < 27, free: (x, y, r) => land.free(x, y, r) && legs.every(([u, v]) => Math.hypot(x - u, y - v) > r + LEG) };
   const most = a => a.rank < share;
   // What is wild keeps away from a crowd.
   const calm = d => [-60, 0, 60].every(m => crowd(d + m) < 0.12);
@@ -660,11 +665,11 @@ export function actors(route, land, lines, hairpins, share = 1) {
   // People step round the cars and the barriers.
   const hit = (list, r) => (x, y) => list.some(c => Math.abs(c.x - x) < r && Math.abs(c.y - y) < r && Math.hypot(c.x - x, c.y - y) < r);
   const inCar = hit(cars, 2.6), folk = people({ ...L, free: (x, y, r) => L.free(x, y, r) && !inCar(x, y) }, crowd);
-  const { gates, fences } = finish(L, lines), birds = circling(L), drives = ways(L, crowd);
+  const birds = circling(L), drives = ways(L, crowd);
   const sits = { clear: L.free, kind: (x, y) => (MEADOW.has(L.at(x, y)) || L.at(x, y) === 'farm' ? 'field' : '') };
   const flown = flocks(sits, L.place, L.total).filter(f => L.ours(f.d) && !L.again(f.d)).map(f => ({ ...f, z: L.z(f.x, f.y), side: sideAt(L.place(f.d), f.x, f.y) }));
   return {
-    still: [...animals, ...cars, ...folk].filter(most), flocks: flown, birds, ways: drives, gates, fences,
+    still: [...animals, ...cars, ...folk].filter(most), flocks: flown, birds, ways: drives, gates: gates.filter(g => land.ours(g.d)), fences: fences.filter(f => land.ours(f.d)),
     painted: painted(route, L, lines, full), near: nearby([...animals, ...folk, ...birds], land.streams),
   };
 }

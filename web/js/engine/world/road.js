@@ -160,7 +160,7 @@ export function planMarks(W) {
     });
     return hit;
   }));
-  Object.assign(W, { verge, edgeLine, midOf, zebra, sampleAt, painted, atZebra, twice, onRoad, shared });
+  Object.assign(W, { verge, edgeLine, midOf, zebra, painted, atZebra, twice, onRoad, shared });
 }
 
 // Where on it a place `off` m right of its middle lies, inside a hairpin as far in as its surface goes there (sampleRoad's reach).
@@ -386,7 +386,7 @@ export function drawRoad(W) {
 
 // The dashes down the middle, and the lines across.
 export function drawLines(W) {
-  const { route, ours, road, blockAt, meshOf, grow, sampleAt, painted, atZebra, onRoad, bare, onTop, cutsAt, side, beside, mouth, shared } = W;
+  const { ours, road, place, around, blockAt, meshOf, grow, painted, atZebra, onRoad, bare, onTop, cutsAt, side, beside, mouth, shared } = W;
   // A piece of paint: [m along, m right of the middle, whether that is its right edge, of a line whose edges wear] of each corner.
   const paint = (b, mk, up, col, lift, corners, worn = 0) => mk.quad(...corners.map(([d, off, right]) => {
     const [x, y, z] = onTop(d, off);
@@ -419,13 +419,31 @@ export function drawLines(W) {
       if (red) dashes(n, LANE, span(w - laneOf(p) + LINE / 2));
     }
   }
-  // The lines across it, at its slope (of a loop, round over its start).
-  const on = d => (route.loop ? ((d % route.total) + route.total) % route.total : Math.min(road.at(-1).d, Math.max(0, d)));
+  // How high the road lies at (x, y), as drawn: the highest there of all its passes (OVER_SELF) by z, each from its sample most square to it.
+  const topAt = (x, y, z) => {
+    const ahead = p => (p ? (x - p.x) * p.sa + (y - p.y) * p.ca : Infinity);
+    let top = -Infinity;
+    around(x, y, 8, (p, n) => {
+      const m = ahead(p), off = (x - p.x) * p.ca - (y - p.y) * p.sa, on = d => onTop(Math.min(road.at(-1).d, Math.max(0, d)), off);
+      if (Math.abs(p.z - z) > OVER_SELF || Math.abs(off) > p.q.w / 2 + 0.05 || Math.abs(m) > ROAD_STEP) return;
+      if ([n - 1, n + 1].some(k => Math.abs(ahead(road[k])) < Math.abs(m))) return;
+      const [u, v] = on(p.d + m);
+      top = Math.max(top, on(p.d + m + (x - u) * p.sa + (y - v) * p.ca)[2]);
+    });
+    return top > -Infinity ? top : z;
+  };
+  // The lines across it: each straight, square to the road where it lies, and over all of the road there, in pieces of half a metre at most.
+  const cuts = (a, b, n = Math.ceil((b - a) / 0.5 - 1e-6)) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
   for (const l of painted) {
-    const b = blockAt(road[l.n].x, road[l.n].y), mk = meshOf(b, 'mark');
-    for (const [o0, o1, f0, f1, c] of pattern(l, road[l.n].q.w / 2)) {
-      const [d0, d1] = [on(l.at + f0), on(l.at + f1)];
-      paint(b, mk, road[l.n].up, hex(c), 0.01, [[d0, o0], [d0, o1], [d1, o1], [d1, o0]]);
+    const at = place(l.at), n = road[l.n], [sa, ca] = [Math.sin(at.dir), Math.cos(at.dir)], b = blockAt(at.x, at.y), mk = meshOf(b, 'mark');
+    for (const [o0, o1, f0, f1, c] of pattern(l, n.q.w / 2)) {
+      const [os, fs, col] = [cuts(o0, o1), cuts(f0, f1), hex(c)];
+      const corners = fs.map(f => os.map(o => {
+        const x = at.x + ca * o + sa * f, y = at.y - sa * o + ca * f, z = topAt(x, y, at.z) + 0.01;
+        grow(b, x, y, z);
+        return mk.v(x, y, z, n.up, col, PAINT_MAT, 1, 0.5, 0);
+      }));
+      for (let j = 0; j + 1 < fs.length; j++) for (let i = 0; i + 1 < os.length; i++) mk.quad(corners[j][i], corners[j][i + 1], corners[j + 1][i + 1], corners[j + 1][i]);
     }
   }
 }

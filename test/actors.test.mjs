@@ -108,6 +108,17 @@ test('on an ordinary ride one or two people stand here and there, and a few at t
   assert.deepEqual(life.painted, A.actors(climb, flat(), LINES, []).painted);
 });
 
+// Its legs stand on level ground beside the road, further out where the kerb is in use, and a car parks clear of them; between a wall
+// and a drop there is none.
+test('the arch over the finish stands on the ground, not in a wall or a car', () => {
+  const at = more => A.actors(climb, flat(more), QUIET, []);
+  const [gate] = at().gates, [wide] = at({ free: (x, y, r) => Math.abs(x) > 5 + r }).gates;
+  assert.ok(gate.w > 6.4 && gate.w < 8 && wide.w >= 10, `${gate.w} m and ${wide.w} m between its legs`);
+  for (const wall of [1.3, -1.3]) assert.equal(at({ z: x => (x < -3.7 ? wall : 0) }).gates.length, 0);
+  const { still, gates: [{ legs }] } = at({ town: () => true });
+  for (const [x, y] of legs) assert.ok(still.every(a => Math.hypot(a.x - x, a.y - y) > (A.VEHICLES[a.kind] ? 1.2 : 0.9)), 'nothing stands in a leg');
+});
+
 test('the finish of a race has an arch over the road and barriers beside it, and the climb words on it', () => {
   const life = A.actors(climb, flat(), LINES, []);
   assert.equal(life.gates.length, 1);

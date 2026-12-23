@@ -31,7 +31,7 @@ function world({ z, k = 'secondary', land = 2, style = 'alps', country = 'FR', b
   const route = { n, step: total / (n - 1), total, loop: false, lat, lon, ele, grade: ele.map(() => 0) };
   const made = { id: 't', lat0: LAT, lon0: LON, style, land: country, near: new S.Grid(g, heights), cls: new S.Grid(c, cls), far: null, view: null, houses: [], trees: [], roads: [],
     own: Array(n).fill([k, null]), ...more };
-  const make = { s: S.build, W: S.raise }, once = {}, of = k => (once[k] ||= make[k](made, route, { detail: more.detail ?? 1 }));
+  const make = { s: S.build, W: S.raise }, once = {}, of = k => (once[k] ||= make[k](made, route, { detail: more.detail ?? 1, lines: more.across }));
   return { world: made, route, get s() { return of('s'); }, get W() { return of('W'); } };
 }
 // The corners of its triangles of a kind, [x, y, z] each; and its fittings of those kinds, {x, y, z, l, w, h, turn}.
@@ -211,6 +211,24 @@ test('in a town the road has a kerb and a pavement; land built up with no house 
   assert.ok(kerbs > 20);
   const empty = world({ z: () => 50, land: 7, style: 'nl', country: 'NL', k: 'residential' });
   assert.notEqual(top(empty.s, 3.6, 300)[1], 'slabs');
+});
+
+// The chequers of the finish and the white of the start run over the whole of the road, which is higher in its middle; and where the
+// road comes over its own earlier pass, a little higher or lower than that, they lie on the higher of the two.
+test('the lines across our road lie on top of it, whole, also where it crosses its earlier pass', () => {
+  // North over 400 m, round to the left, and back over it at (0, 200).
+  const way = [[0, 0], [0, 400], [-60, 460], [-140, 400], [-140, 200], [140, 200]], pts = [way[0]];
+  for (let i = 1; i < way.length; i++) {
+    const [[a, b], [c, d]] = [way[i - 1], way[i]], k = Math.round(Math.hypot(c - a, d - b) / 10);
+    for (let j = 1; j <= k; j++) pts.push([a + ((c - a) * j) / k, b + ((d - b) * j) / k]);
+  }
+  const long = pts.reduce((sum, p, i) => sum + (i && Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])), 0);
+  const lines = [{ at: 100, kind: 'line', end: false }, { at: long - 140, kind: 'line', end: true }, { at: 300, kind: 'kom', end: true }];
+  const { s, W } = world({ z: () => 100, pts, across: lines }), high = (x, y, kind) => over(s, x, y, [kind])[0]?.[0];
+  for (const { at } of lines) for (let p = W.place(at), o = -2.9; o <= 2.9; o += 0.21) for (const f of [-0.33, 0.04, 0.38]) {
+    const [ca, sa] = [Math.cos(p.dir), Math.sin(p.dir)], [x, y] = [p.x + ca * o + sa * f, p.y - sa * o + ca * f], [paint, road] = [high(x, y, 'mark'), high(x, y, 'close')];
+    assert.ok(paint > road + 0.002 && paint < road + 0.06, `${(paint - road).toFixed(3)} m over the road at ${o.toFixed(1)}, ${f} of the line at ${at} m`);
+  }
 });
 
 // Where a shop stands back from the pavement a few metres the ground between is paved; before a farm it is not.

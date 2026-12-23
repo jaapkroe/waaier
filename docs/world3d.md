@@ -290,7 +290,8 @@ on the drives and a few people about.
 People come out for a race: near the top, in the hairpins of the famous climbs,
 at the timed lines, and thicker towards the finish. On an ordinary Tuesday you
 get one or two. The names on the road are there all year, and one of them may be
-a friend's (`letters3d.js`).
+a friend's (`letters3d.js`). The arch stands over the finish, or as near to it as
+there is level ground for both its legs; between a wall and a drop there is none.
 
 Cars drive on the roads near ours and towards us on our own, never through you:
 they move aside, you make room, and if that fails the car is not there. They
@@ -455,7 +456,8 @@ takes the cycle path, not the main road beside it.
 
 Lines lie across the road where something begins or ends (`lines.js`): white at
 the start, chequers at the finish, red for a climb, green for a sprint, yellow
-for cobbles.
+for cobbles. In the 3D world each is straight, square to the road, and lies on top
+of all the asphalt there, also where the road crosses itself (`drawLines`).
 
 ## When it gets heavy
 
