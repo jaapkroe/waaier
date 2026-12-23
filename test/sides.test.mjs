@@ -577,6 +577,13 @@ test('where a railway crosses ours no wall stands over its track, and one that e
   assert.ok(buffers.some(f => Math.abs(f.x - 31) < 0.5) && !buffers.some(f => f.x > 120), 'a buffer at its loose end alone');
 });
 
+test('a railway that crosses ours at a sharp angle goes straight on over it', () => {
+  // 22 degrees from our way: north 2.5 m for each to the right.
+  const { s } = world({ z: () => 100, land: 4, rails: [['standard_gauge', [[-80, 100], [80, 500]]]] }), off = corners(s, 'mark')
+    .filter(([x]) => Math.abs(x) > 3.4).map(([x, y]) => Math.abs((x * 2.5 - (y - 300)) / Math.hypot(1, 2.5)));
+  assert.ok(off.length > 200 && off.every(o => Math.abs(o - 0.72) < 0.1 || Math.abs(o - 1.3) < 0.01), `rails and slabs ${Math.min(...off).toFixed(2)} to ${Math.max(...off).toFixed(2)} m from its middle`);
+});
+
 test('a railway is in a tunnel where the land goes up as none can, with a mouth at each end, and does not come over our road there', () => {
   // A hill of 40 m under our road, the railway straight through it.
   const hill = x => 100 + 40 * Math.exp(-((x / 45) ** 2)), { s } = world({ z: hill, land: 4, rails: [['standard_gauge', [[-290, 300], [290, 300]]]] }), rails = corners(s, 'mark').filter(([x, y]) => Math.abs(y - 300) < 0.9 && Math.abs(x) > 4);

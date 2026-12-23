@@ -89,10 +89,12 @@ export function drawRails(W) {
     const q = P[Math.min(P.length - 1, i + 1)], b = P[Math.max(0, i - 1)], dx = q[0] - b[0], dy = q[1] - b[1], l = Math.hypot(dx, dy) || 1;
     return [p[0] - (dy / l) * o, p[1] + (dx / l) * o, p[2] + dz];
   });
-  // Its bed lies beside our road, not on it: a point of a railway along it is moved to its edge, and one that crosses it stops there.
+  // Its bed lies beside our road, not on it: a point of a railway along it is moved to its edge, and one that crosses it goes straight on
+  // and stops there.
   const beside = ([x, y], dx, dy) => {
     const { n, d } = nearRoad(x, y, 12), p = road[n], need = p && p.q.w / 2 + BED + 0.2;
     if (!p || d >= need || d < need - 2 || Math.abs(dx * p.sa + dy * p.ca) < 0.9) return [x, y];
+    if (crossings.some(c => Math.hypot(c.x - x, c.y - y) < (need + 1) / c.cos)) return [x, y];
     return [p.x + ((x - p.x) * need) / d, p.y + ((y - p.y) * need) / d];
   };
   const clear = (x, y) => {
