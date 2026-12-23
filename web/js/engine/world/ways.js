@@ -39,21 +39,24 @@ export function planSides(W) {
       return z0 + ((z1 - z0) * best) / all;
     };
   };
-  // Such a road in parts, each with how high it lies: from either end, as far as the land comes up to it (a ramp, a dike), it is a road on the land.
-  const onLand = (x, y) => G.at(x, y);
+  // Such a road in parts, each with how high it lies: where the land comes up to it for a while (a ramp, a dike) it is a road on the land.
+  const onLand = (x, y) => G.at(x, y), LANDED = 10; // m
   const partsOf = (pts, bridge) => {
     if (bridge !== 1) return [[pts, bridge, onLand]];
-    const zOf = deckOf(pts), landed = ([x, y]) => {
+    const zOf = deckOf(pts), line = runOf(pts, () => 0), n = line.length, parts = [], up = line.map(([x, y]) => {
       const hit = nearRoad(x, y, 30), o = road[hit.n];
-      return near.inside(x, y) && !wet(cls.nearest(x, y)) && !(o && (deck[hit.n] || hit.d < o.q.w / 2)) && zOf(x, y) - G.at(x, y) < 1;
-    };
-    const line = runOf(pts, () => 0);
-    let a = 0, b = line.length - 1;
-    while (a <= b && landed(line[a])) a++;
-    if (a > b) return [[pts, 0, onLand]];
-    while (landed(line[b])) b--;
-    const cut = (i, j) => line.slice(i, j + 1).filter((p, t, all) => p[4] || t === 0 || t === all.length - 1).map(([x, y]) => [x, y]);
-    return [[0, a, 0, onLand], [a, b, 1, zOf], [b, line.length - 1, 0, onLand]].filter(([i, j]) => j > i).map(([i, j, of, z]) => [cut(i, j), of, z]);
+      return !near.inside(x, y) || wet(cls.nearest(x, y)) || !!(o && (deck[hit.n] || hit.d < o.q.w / 2)) || zOf(x, y) - G.at(x, y) >= 1;
+    });
+    const last = i => { while (i + 1 < n && up[i + 1] === up[i]) i++; return i; };
+    for (let i = 0, j; i < n; i = j + 1) { j = last(i); if (!up[i] && i > 0 && j < n - 1 && line[j][3] - line[i][3] < LANDED) up.fill(true, i, j + 1); }
+    for (let i = 0, j; i < n; i = j + 1) {
+      j = last(i);
+      // On the land it goes on to where the deck begins.
+      const own = up[i], a = own ? i : Math.max(0, i - 1), b = own ? j : Math.min(n - 1, j + 1);
+      const part = line.slice(a, b + 1).filter((p, t) => p[4] || t === 0 || t === b - a).map(([x, y]) => [x, y]);
+      if (b > a) parts.push([part, own ? 1 : 0, own ? zOf : onLand]);
+    }
+    return parts;
   };
   const close = (world.roads || []).filter(([, , pts]) => pts.some(([x, y]) => far2(x, y) <= DET.roads));
   const parts = close.flatMap(r => (overs.has(r) ? [[r, r[2], 1, deckAt(overs.get(r))]] : partsOf(r[2], r[3]).map(p => [r, ...p])));

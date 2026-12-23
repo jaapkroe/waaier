@@ -4,11 +4,11 @@ import { colourOf, made } from '../things.js';
 import { sideOf } from './classes.js';
 import { WATER } from './land.js';
 import { EX, JOIN, M, OVER_SELF, ROAD_STEP } from './levels.js';
-import { hex } from './maths.js';
+import { hex, spot } from './maths.js';
 
 // Where our road is a bridge, and how wide its deck is.
 export function findDecks(W) {
-  const { world, S, cls, road, around, nearRoad, wet, F } = W;
+  const { S, cls, road, around, nearRoad, wet, F } = W;
   // Bridges: where the road runs 3 m or more over the land, or over water,
   // for 20 m or more, and over water somewhere on the way. There the land
   // is not filled up to the road (else a bridge is a dike): it stays, under
@@ -36,6 +36,11 @@ export function findDecks(W) {
     deck.fill(2, lo, hi + 1);
   }
 
+  // Between two bridges of the map's its roads by our deck are on that too: the abutment the map has there is in no height map.
+  const ends = new Set((W.world.roads || []).flatMap(([, , pts, bridge]) => (bridge === 1 ? [spot(pts[0]), spot(pts.at(-1))] : [])));
+  const joins = p => { const hit = nearRoad(...p, 30); return ends.has(spot(p)) && hit.n >= 0 && deck[hit.n] === 1; };
+  const roads = W.world.roads?.map(r => (r[3] !== 1 && joins(r[2][0]) && joins(r[2].at(-1)) ? [r[0], r[1], r[2], 1] : r));
+  const world = (W.world = { ...W.world, roads });
   // A bridge's other roads beside ours (the cars on the Waalbrug, a path on
   // its far side): how far they reach to the left [0] and right [1] of our
   // middle, so its deck is one, as wide as all of them.
@@ -49,8 +54,9 @@ export function findDecks(W) {
     const hw = sideOf([k, surf], S).w / 2;
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0), dir = Math.atan2(x1 - x0, y1 - y0);
+      if (l < 0.5) continue; // the map can have two points in one place
       for (let t = 0; t <= l; t += 2) {
-        const x = x0 + ((x1 - x0) * t) / (l || 1), y = y0 + ((y1 - y0) * t) / (l || 1), hit = nearRoad(x, y, 30);
+        const x = x0 + ((x1 - x0) * t) / l, y = y0 + ((y1 - y0) * t) / l, hit = nearRoad(x, y, 30);
         if (hit.n < 0 || !deck[hit.n] || Math.abs(Math.cos(dir - road[hit.n].dir)) < 0.9) continue;
         const p = road[hit.n], o = (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir);
         if (Math.abs(o) < p.q.w / 2 + hw * 0.5) continue;

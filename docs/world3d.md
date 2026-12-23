@@ -147,13 +147,16 @@ gives way. The shapes are done by Clipper2 and earcut, in `web/vendor/`.
 
 A road that crosses over ours gets a bridge that clears it, with the land rising
 to meet it (`over.js`): the map says that there is a bridge, not how high. Rails
-do the same (`rails.js`).
+do the same (`rails.js`). Where the land comes up to a bridge of the map's, as on
+a ramp or a dike, its road lies on the land (`partsOf`).
 
 ### The ground
 
 The height map and the route's own heights never quite agree. So near the road
 the land is moved to the road, and further off it is its own again. Between two
-legs of a hairpin it stays below the lower one. Water lies flat. The ground is
+legs of a hairpin it stays below the lower one, and under a bridge clear of the
+deck. Where a route begins or ends the land goes on from the road, and the map's
+road with it. Water lies flat. The ground is
 finest beside the road and coarser the further it lies (`small.js`, `cells` in
 `LEVELS`), and far off the earth curves away, so that of a mountain 100 km off
 you see only the top.

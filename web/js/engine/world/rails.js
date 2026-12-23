@@ -112,7 +112,7 @@ export function drawRails(W) {
         const at = (P, o, z) => [P[0] + rx * (OUT + o), P[1] + ry * (OUT + o), z], [fA, fB] = [at(A, wA, A[2] - hA), at(B, wB, B[2] - hB)];
         const pts = e > 0 ? [fA, fB, at(B, 0, B[2]), at(A, 0, A[2])] : [fB, fA, at(A, 0, A[2]), at(B, 0, B[2])];
         const c = wall ? [...hex(W.S.stone), FRONTS.find(f => f.name === 'stone').at] : colour(pts[0][0], pts[0][1], pts[0][2], 2.5, nz, 0);
-        const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, [nx, ny, nz], c, c[3]); });
+        const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, wall ? [rx, ry, 0] : [nx, ny, nz], c, c[3]); });
         m.quad(v[0], v[1], v[2], v[3]);
       }
     }
