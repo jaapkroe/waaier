@@ -205,7 +205,10 @@ export function cutRoad(W) {
     return [...across(B, off), topOf(B, off)].map((v, k) => mix(a[k], v, t));
   };
   // How far along the road's cross-sections are between d0 and d1, both included.
-  const cutsAt = (d0, d1) => [d0, ...stops.slice(from[Math.max(0, Math.floor(d0 / ROAD_STEP))]).map(s => s.p.d).filter((d, i) => i < 40 && d > d0 + 0.01 && d < d1 - 0.01), d1];
+  const cutsAt = (d0, d1) => {
+    const i = from[Math.max(0, Math.floor(d0 / ROAD_STEP))];
+    return [d0, ...stops.slice(i, i + 40).map(s => s.p.d).filter(d => d > d0 + 0.01 && d < d1 - 0.01), d1];
+  };
   Object.assign(W, { stops, farCuts, side, topOf, onTop, cutsAt });
 }
 
