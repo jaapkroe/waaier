@@ -665,11 +665,16 @@ export function names(ctx, riders, room, small) {
       return { r, x, y, k, size, w, h: size * 1.45, at: Math.max(w / 2 + 4, Math.min(room - w / 2 - 4, x)) };
     });
   ctx.textAlign = 'center';
-  namesAt(list).forEach((top, i) => {
+  const tops = namesAt(list), colour = r => (r.lead ? '#ffd23f' : '#fff');
+  tops.forEach((top, i) => { // the lines under all the names
+    const { r, x, y, k, h } = list[i], line = y - HEAD * k - top - h;
+    ctx.fillStyle = colour(r);
+    if (top !== null && line > 1) ctx.fillRect(x - 1, top + h, 2, line);
+  });
+  tops.forEach((top, i) => {
     if (top === null) return;
-    const { r, x, y, k, size, w, h, at } = list[i], head = y - HEAD * k;
-    ctx.fillStyle = r.lead ? '#ffd23f' : '#fff';
-    if (head - top - h > 1) ctx.fillRect(x - 1, top + h, 2, head - top - h);
+    const { r, size, w, h, at } = list[i];
+    ctx.fillStyle = colour(r);
     ctx.beginPath();
     ctx.roundRect(at - w / 2, top, w, h, 4);
     ctx.fill();
