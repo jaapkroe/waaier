@@ -194,7 +194,7 @@ export function shapeSides(W) {
     const far = list.map(o => o?.way?.[1] ?? 99);
     list.forEach((o, n) => {
       if (!o?.way) return;
-      o.along = far[n] <= 4.5 && [-6, 6].every(k => Math.abs((far[n + k] ?? 99) - far[n]) < 0.8);
+      o.along = far[n] <= 4.5 && [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].every(k => Math.abs((far[n + k] ?? 99) - far[n]) < 0.8);
       if (!o.along && !o.deck && !o.leg) o.to = Math.min(o.to, Math.max(MOUTH, o.way[0] - 0.3));
     });
   });
@@ -323,13 +323,13 @@ export function shapeSides(W) {
     const dive = () => set(LAST, to + 0.4, (o.leg || o.water ? o.up : Math.min(o.at(to), o.at(to + 0.4))) - 1);
     // From point j on over the land, from u above the edge there: what j is off the land it loses on the way to its end.
     const landOn = (j0, u) => {
-      const m0 = E[j0], off = u - (o.leg ? u : o.at(m0));
+      const m0 = E[j0], off = u - (o.leg ? u : o.at(m0)), end = o.leg || o.water ? o.up : o.at(to);
       for (let j = j0 + 1; j < LAST; j++) {
         const t = (j - j0) / (LAST - 1 - j0), m = m0 + (to - m0) * t ** 1.35;
         // Where only a corner of the water comes up to it, the land beyond that is not lifted as far as the water lies low.
-        const l = o.leg || o.water ? u + (o.up - u) * t : Math.min(o.at(m) + off * (1 - smooth(m0, to, m)), Math.max(u, o.at(m)) + 0.3);
+        const l = o.leg || o.water ? u + (end - u) * t : Math.min(o.at(m) + off * (1 - smooth(m0, to, m)), Math.max(u, o.at(m)) + 0.3);
         // Behind a face it goes on up from its top, or down from its foot, as evenly at least as straight to its end: no trench lies there.
-        const line = u + ((o.up - u) * (m - m0)) / Math.max(0.1, to - m0);
+        const line = u + ((end - u) * (m - m0)) / Math.max(0.1, to - m0);
         set(j, m, o.h < 0 ? Math.min(l, line) : o.h > 0 ? Math.max(l, line) : l);
       }
       dive();

@@ -161,6 +161,18 @@ test("where the land falls beside our road its face stands under the road's edge
   }
 });
 
+test("our side ends on the land also where a path beside it goes off down the slope", () => {
+  const { world: w, route } = world({ z: x => 800 - 0.4 * x, roads: [['footway', null, [[5.5, 0], [5.5, 250], [6.5, 270], [6, 290], [9, 330], [30, 360], [60, 420]]]] });
+  const W = S.raise(w, route, { detail: 1 });
+  let by = 0;
+  for (const [n, p] of W.road.entries()) for (const o of W.beside[n]) if (o?.E && !o.leg && !o.water && !o.deck) {
+    if (o.way) by++;
+    const end = o.E.length - 2;
+    near(o.Z[end], o.z + o.at(o.E[end]), 0.35, `${p.d} m, ${o.s > 0 ? 'right' : 'left'}:`);
+  }
+  assert.ok(by > 60, `${by} samples with the path beside them`);
+});
+
 test('in a town the road has a kerb and a pavement; land built up with no house on it is no town', () => {
   const houses = Array.from({ length: 30 }, (_, i) => [i % 2 ? 14 : -14, 20 + i * 20, 9, 8, 0, 6]), town = world({ z: () => 50, land: 7, style: 'nl', country: 'NL', houses, k: 'residential' });
   let kerbs = 0;
