@@ -20,23 +20,18 @@ async function until(what, fn, ms = 60000) {
 }
 const picture = name => { try { writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26, timeout: 30000 })); } catch (e) { console.log(`no picture ${name}: ${e.message}`); } };
 const t0 = Date.now(), say = text => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(4)} s  ${text}`);
-// The window the keys go to.
-const front = () => /mCurrentFocus=(.*)/.exec(quiet('shell', 'dumpsys', 'window'))?.[1] || 'none';
+// The window the keys go to: the last that is named, as before it may stand
+// how it was when an app last did not answer, one of the emulator's own as it starts.
+const front = () => [...quiet('shell', 'dumpsys', 'window').matchAll(/mCurrentFocus=(.*)/g)].at(-1)?.[1] || 'none';
 const inFront = () => front().includes(APP);
-// The app in front, opened again where it is not: from the home screen, as an
-// emulator that has just started may show the app and give its keys to the
-// home screen still, and then a start changes nothing.
+// The app in front, opened again where it is not.
 async function show() {
-  let last = '';
   await until('the app in front', async () => {
     if (inFront()) return true;
-    last = front();
-    adb('shell', 'input', 'keyevent', 'HOME');
-    await sleep(1500);
     adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`);
-    await sleep(2500);
+    await sleep(2000);
     return inFront();
-  }, 45000).catch(e => { throw new Error(`${e.message}, but ${last}; ${quiet('shell', 'dumpsys', 'window').match(/m(FocusedApp|TopFocusedDisplayId|CurrentFocus)=.*/g)?.join('; ')}`); });
+  }, 30000).catch(e => { throw new Error(`${e.message}, but ${front()}`); });
 }
 
 // The page of the app, over the inspector's socket.
