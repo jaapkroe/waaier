@@ -1,8 +1,8 @@
 // What stands along the road in the 3D world (scenery.js; things.js draws
-// it): street furniture, lines of the map, streams, lamps, posts and kerbs.
+// it): street furniture, lines of the map, lamps, posts and kerbs.
 import { along, HANGS, lamp, SAG, thing } from '../things.js';
-import { FARM, GROUND, MAT, PAINT_MAT, WATER, WATER_MAT } from './land.js';
-import { EX, REACH, STREAMS } from './levels.js';
+import { FARM, PAINT_MAT } from './land.js';
+import { EX, REACH } from './levels.js';
 import { hash, hex } from './maths.js';
 
 const WIRE = hex('#8b8f90');
@@ -47,7 +47,7 @@ export function drawPoints(W) {
   }
 }
 
-// What runs along a line of the map: wires, hedges, walls, streams.
+// What runs along a line of the map: wires, hedges, walls.
 export function drawAlong(W) {
   const { world, DET, mine, near, cls, road, nearRoad, wet, G, penAt, cut, far2, offRoad, offWays, onFace, land, ctx } = W;
   const stood = []; // [x, y, r] of the poles, lamps, posts and trees: no car or person stands in one
@@ -110,41 +110,6 @@ export function drawAlong(W) {
     // On no road: there is a gate there, or a gap; nor by what holds the land beside ours (sides.js).
     const keep = (x, y) => mine(x, y) && !onFace(kind, x, y) && offRoad(0.6)(x, y) && offWays(kind === 'hedge' ? 0.6 : 0.3)(x, y);
     for (const run of onGround(pts, 4, keep)) for (const part of cut(run)) along(ctx, kind, part.map(([x, y, z]) => [x, y, z - 0.1]), dd);
-  }
-  // Ditches, streams and canals: water on the ground, under the roads that
-  // cross them; near our road in a bed (ways.js's bedAt), which it fills in part. It sees less of the sky than a lake, and lies still.
-  const DITCH = GROUND[WATER][0], BANK = hex('#5d6038');
-  // In a bed near ours: there it lies under the lower of its banks, o m aside.
-  const small = (x, y) => !DET.rough && far2(x, y) <= DET.small - 4, lowBank = (run, i, o) => {
-    const [x, y, z] = run[i], [a, b] = [run[Math.max(0, i - 1)], run[Math.min(run.length - 1, i + 1)]], by = o / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1);
-    return small(x, y) ? Math.min(...[-by, by].map(e => G.at(x - (b[1] - a[1]) * e, y + (b[0] - a[0]) * e))) : z;
-  };
-  // Down as the land goes, but hardly up again (RISE m a m): it goes on under what lies higher there, as in a pipe.
-  const RISE = 0.03, downhill = run => {
-    const [first, ...rest] = run.at(-1)[2] > run[0][2] + 1 ? [...run].reverse() : run;
-    let was = first;
-    for (const p of rest) { p[2] = Math.min(p[2], was[2] + RISE * Math.hypot(p[0] - was[0], p[1] - was[1])); was = p; }
-    return run;
-  };
-  // Where it ends by a road, or in the land, it goes into the ground: not where it comes out in a lake, or goes on in the next piece of the world.
-  const intoPipe = run => {
-    for (const [i, j] of [[0, 1], [run.length - 1, run.length - 2]]) {
-      const [x, y] = [0, 1].map(a => 2 * run[i][a] - run[j][a]);
-      if (!wet(cls.nearest(x, y)) && mine(x, y)) run[i][2] -= 1;
-    }
-    return run;
-  };
-  for (const [kind, pts] of world.streams || []) {
-    const w = STREAMS[kind];
-    if (!w || pts.length < 2 || !pts.some(([x, y]) => far2(x, y) <= DET.roads)) continue;
-    // Not down the bank of a cutting of ours: there it is in a pipe.
-    for (const whole of onGround(pts, 4, (x, y) => !wet(cls.nearest(x, y)) && mine(x, y) && offRoad(0.5)(x, y) && G.at(x, y) > land.at(x, y) - 1.2)) {
-      for (const run of cut(intoPipe(downhill(whole.map(([x, y], i) => [x, y, lowBank(whole, i, w / 2 + 1.2)]))))) {
-        const m = penAt(run[0][0], run[0][1], 'road'), bed = small(...run[run.length >> 1]), at = up => run.map(([x, y, z]) => [x, y, z + up]);
-        if (!bed) m.strip(at(0.03), w + 1.2, BANK, MAT.verge);
-        m.strip(at(bed ? -0.25 : 0.06), bed ? w + 1.4 : w, DITCH, WATER_MAT, 0.8);
-      }
-    }
   }
   Object.assign(W, { onGround, poleAt, stood });
 }

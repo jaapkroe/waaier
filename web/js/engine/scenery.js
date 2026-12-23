@@ -35,6 +35,7 @@ import { putRails } from './world/barriers.js';
 import { planRails, shapeSides, tiltRoad } from './world/sides.js';
 import { cutSmall, layGround } from './world/small.js';
 import { putSigns } from './world/signs.js';
+import { drawStreams, planStreams } from './world/streams.js';
 import { drawPoints, drawAlong, drawRoadside, furnish } from './world/things.js';
 import { plantTrees, growPlants } from './world/trees.js';
 import { planSides, joinWays, fileWays, drawWays } from './world/ways.js';
@@ -109,6 +110,7 @@ export function raise(world, route, { detail = 1, step, sky, span, held = span &
   joinWays(W);
   crossRails(W);
   fileWays(W);
+  planStreams(W);
   cutSmall(W);
   shapeSides(W);
   planRails(W);
@@ -126,6 +128,7 @@ export function raise(world, route, { detail = 1, step, sky, span, held = span &
   drawHouses(W);
   drawPoints(W);
   drawAlong(W);
+  drawStreams(W);
   drawOvers(W);
   drawRails(W);
   drawRoofs(W);

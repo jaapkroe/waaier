@@ -68,7 +68,7 @@ export function tiltRoad(W) {
 // The rows of points beside the road, and from them how high the ground lies there.
 export function shapeSides(W) {
   const {
-    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, waterAt, bedAt, small, settled, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past,
+    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, waterAt, bedAt, small, settled, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past, ditched,
   } = W;
   const N = road.length, inTown = Uint8Array.from(road, p => settled(p.x, p.y));
   // A pavement does not come and go: no gap in a town shorter than PATCH, and then no scrap of one.
@@ -317,10 +317,12 @@ export function shapeSides(W) {
       last = o;
     }
   });
-  // A ditch along the fields of the low lands: on runs of 40 m or more where nothing else is and the road hardly climbs.
-  if (S.ditches && detail > 0) along(list => {
+  // A ditch beside the road, on runs of 40 m or more where nothing else is and the road hardly climbs: where the map has one there, and
+  // along the fields of the low lands.
+  if (detail > 0) along(list => {
     const ok = list.map((o, n) => {
       if (!o || o.deck || o.open || o.town || o.leg || o.water || o.way || o.to < 7 || Math.abs(o.up) > 1.2 || Math.hypot(road[n].up[0], road[n].up[1]) > 0.04 * EX) return false;
+      if (ditched[o.s > 0 ? 1 : 0][n]) return true;
       const k = cls.nearest(...across(road[n], o.s * (road[n].q.w / 2 + 6))), j = cls.nearest(...across(road[n], o.s * (road[n].q.w / 2 + 3)));
       return [FARM, MEADOW, GRASS].includes(k) && ![FOREST, TOWN, PAVED, HEATH].includes(j) && noise(road[n].d, o.s * 31 + 5, 260) < S.ditches;
     });
@@ -407,8 +409,7 @@ export function shapeSides(W) {
 
   // A stream that comes under the road has its bed in its sides too, up to the shoulder.
   for (let n = 0; n < N; n++) for (const o of beside[n]) if (o && !o.deck && !o.town) for (let j = FOOT; j <= LAST; j++) {
-    const deep = bedAt(...across(road[n], o.s * (road[n].q.w / 2 + o.E[j])));
-    if (deep) o.Z[j] -= deep * smooth(0.5, 1.6, o.E[j]);
+    o.Z[j] += (bedAt(...across(road[n], o.s * (road[n].q.w / 2 + o.E[j])), o.Z[j]) - o.Z[j]) * smooth(0.5, 1.6, o.E[j]);
   }
 
   // How high the road and its sides lie at (x, y): null where that is the land's.

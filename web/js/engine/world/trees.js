@@ -1,6 +1,7 @@
 // What grows in the 3D world (scenery.js): trees, bushes, vines and plants.
 import { LUMA } from '../sky.js';
 import { CROP, CROPS, KIND, LOW, beltAt, pickOf } from './kinds.js';
+import { growStreams } from './streams.js';
 import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, fieldAt, paint, PARK, PITCH, ROCK, SAND, SCRUB, SHEETS, summer, TOWN, VINEYARD, WATERS, WET } from './land.js';
 import { EX, GROVE, ROAD_STEP, TILE } from './levels.js';
 import { LAST, PAVEMENT, TOP } from './sides.js';
@@ -27,7 +28,7 @@ const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 export function plantTrees(W) {
   const {
     world, detail, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, onYard, noTree,
-    decks, offWays, stood, beside,
+    decks, offWays, stood, beside, onStream,
   } = W;
   phase('trees');
   let treeCount = 0;
@@ -69,6 +70,7 @@ export function plantTrees(W) {
     if (!offWays(size * wide, decks)(x, y)) return false;
     if (dRoad < 30 && Math.hypot(G.at(x + 3, y) - G.at(x - 3, y), G.at(x, y + 3) - G.at(x, y - 3)) > 6.5) return false;
     if (dRoad < 500 && (inHouse(x, y, low ? 0.5 : 1.5) || onYard(x, y) || noTree(x, y))) return false;
+    if (onStream(x, y, low ? 0.6 : 1.4)) return false;
     // Nor on the very edge of water, but willows and bushes.
     if (!low && kind !== 'willow' && dRoad < 160 && SHORE.some(([a, b]) => WATERS.includes(cls.nearest(x + a, y + b)))) return false;
     if (!offWays(low ? size * wide : 0.6)(x, y)) return false;
@@ -159,7 +161,7 @@ export function plantTrees(W) {
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0);
       for (let t = 4; t < l; t += 8) {
-        const x = x0 + ((x1 - x0) * t) / l + ((y1 - y0) / l) * 2.2, y = y0 + ((y1 - y0) * t) / l - ((x1 - x0) / l) * 2.2;
+        const x = x0 + ((x1 - x0) * t) / l + ((y1 - y0) / l) * 3.2, y = y0 + ((y1 - y0) * t) / l - ((x1 - x0) / l) * 3.2;
         if (!near.inside(x, y) || far2(x, y) > 700 || hash(x * 1.7 + y) > 0.22) continue;
         plant(x, y, 'willow', sizeOf('willow', hash(x - y)), x * 3 + y);
       }
@@ -288,6 +290,7 @@ export function growPlants(W) {
         }
       }
     }
+    growStreams(W, (kind, x, y, share, turn, seed) => put(kind, x, y, TALL[kind] * share, turn, seed));
   }
   Object.assign(W, { plantCount });
 }

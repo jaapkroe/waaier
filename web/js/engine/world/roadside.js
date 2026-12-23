@@ -11,6 +11,7 @@ import { EDGE, FOOT, LAST, LIP, SHOULDER, TOP } from './sides.js';
 // The points that are drawn, all of them, and at the low detail these (kerbed: those of a side with a kerb).
 const ALL = [...Array(LAST + 1).keys()], FEW = [EDGE, SHOULDER, FOOT, TOP, LAST - 1, LAST], FEW_KERBED = [EDGE, SHOULDER, TOP, TOP + 1, TOP + 2, LAST - 1, LAST];
 const STRIPE = 1; // m
+const DRY = 0.4; // m: water stands in a ditch as deep as this, not where it comes up at its ends
 // How high a face is at least, m, or it is a slope of the ground: a wall comes down to the ground at its ends.
 const isTall = o => Math.abs(o?.h || 0) >= (o?.of === 'wall' ? 0.3 : 0.9);
 
@@ -58,7 +59,7 @@ export function roadside(W) {
     if (town && j <= TOP) return (inside && j <= FOOT) || (detail && j < FOOT) ? [snowed(kerbOf(p), z), 0, 1] : [snowed(PAVED, z), MAT.slabs, 1];
     if (j === LIP) return [snowed(GRIT, z), MAT.dirt, 0.8];
     if (j === SHOULDER) return [snowed(verge, z), MAT.verge, 1];
-    if (o.ditch > 0 && j === TOP + 1) return [GROUND[WATER][0], WATER_MAT, 0.8];
+    if (o.ditch > DRY && j === TOP + 1) return [GROUND[WATER][0], WATER_MAT, 0.8];
     const [a, b] = [Math.max(1, j - 1), Math.min(LAST - 1, j + 1)], g = ((o.Z[b] - o.Z[a]) * EX) / Math.max(0.2, o.E[b] - o.E[a]);
     const c = colour(x, y, z, 1.6, 1 / Math.hypot(1, g), 0, hill && o.h > 0 ? z - p.z : 0);
     return [c, c[3], (j === o.face && o.h > 0) || (o.ditch > 0 && (j === TOP || j === TOP + 2)) ? 0.7 : 1];

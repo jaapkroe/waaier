@@ -355,6 +355,29 @@ test('a street goes on to its bridge over a river, and a stream into its pipe', 
   for (const [x, y, z] of m.filter(v => Math.abs(v[0]) < out + 0.5)) assert.ok(z < pipe.W.G.at(x, y) - 0.2, `its water ${(z - pipe.W.G.at(x, y)).toFixed(2)} m over the ground ${x} m from the middle of ours`);
 });
 
+// Where its water is drawn: the corners of what is of water on the ground, [x, y, z] each.
+const waterOf = W => [...W.blocks.values()].flatMap(b => { const { nv, p, m } = b.m.road || { nv: 0 }; return Array.from({ length: nv }, (_, i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2], m[i * 4]]); }).filter(v => v[3] === WATER_MAT);
+
+// A stream was a flat band laid over the land: a plank on a slope, a sheet of glass where it ended, loose pieces beside our road.
+test('a stream lies in a bed by our road and on level land beyond it, and is left out on a slope', () => {
+  const across = (z, y = () => 300) => world({ z, land: 1, streams: [['stream', [[6, y(6)], [60, y(60)], [150, y(150)]]]] }).W, flat = across(x => 100 - 0.02 * Math.max(0, x - 8), x => 300 + 0.3 * x), its = waterOf(flat);
+  assert.ok(its.length > 100, 'it shows on level land');
+  for (const [x, y, z] of its) assert.ok(z < flat.G.at(x, y) + 0.09, `its water ${(z - flat.G.at(x, y)).toFixed(2)} m over the ground ${x} m from ours`);
+  for (let x = 14; x < 19; x += 1) assert.ok(flat.G.at(x, 300 + 0.3 * x) < flat.G.at(x, 310 + 0.3 * x) - 0.6, `its bed ${x} m from ours`);
+  const ends = Math.min(...its.map(v => v[0]));
+  for (const [x, y, z] of its.filter(v => v[0] < ends + 1)) assert.ok(z < flat.G.at(x, y), 'at our road it goes in under the land');
+  assert.equal(waterOf(across(x => 100 + 0.25 * Math.max(0, x - 8))).length, 0, 'straight up a slope');
+  assert.equal(waterOf(across((x, y) => 100 + 0.4 * y)).length, 0, 'along a slope');
+  const street = world({ z: () => 100, land: 1, roads: [['residential', null, [[0, 200], [40, 200], [40, 400]]]], streams: [['stream', [[8, 300], [150, 300]]]] }).W;
+  for (const [x] of waterOf(street)) assert.ok(Math.abs(x - 40) > 3.4, `over a street, ${(x - 40).toFixed(1)} m from its middle`);
+});
+
+test('a ditch the map has right beside our road is the ditch of that side', () => {
+  const { W } = world({ z: () => 100, land: 1, streams: [['ditch', [[8, 100], [8, 500]]]] });
+  assert.equal(waterOf(W).length, 0);
+  for (const [n, p] of W.road.entries()) if (p.y > 130 && p.y < 470) assert.ok(W.beside[n][1].ditch > 0.4 && !W.beside[n][0].ditch, `at ${p.y}`);
+});
+
 // Ponds of a few metres and stretches of a brook on a slope were flat pieces with straight edges on the grass, or dug a pit.
 test('a water too small or too steep for the land to have it level is left out', () => {
   const pond = (z, x1, y1) => { const s = world({ z, land: (x, y) => (x > 60 && x < x1 && y > 290 && y < y1 ? 8 : 1) }).s; return top(s, (60 + x1) / 2, (290 + y1) / 2)[1]; };

@@ -214,7 +214,7 @@ export function layGround(W) {
       const line = way[v] < VERGE && !atTip ? lineBy(x, y, d < 1e8 ? offOurs(x, y, d, from[v]) : Infinity) : null;
       if (line) z += (line[1] + (bankAt ? bankAt(x, y) : 0) - z) * line[0] * (steep[j * w + i] || smooth(DET.small - 1, DET.small - 7, out.at(x, y)));
       // The bed of a stream, but where such a road goes over it.
-      if (water === null && !atTip) z -= bedAt(x, y) * (1 - (line?.[0] || 0)) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
+      if (water === null && !atTip) z += (bedAt(x, y, z) - z) * (1 - (line?.[0] || 0)) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
       // Where it is not as the large cells have it, a road on it is cut at the small ones (ways.js).
       if (way[v] < VERGE && Math.abs(z - low.at(x, y)) > 0.02) for (const q of [0, -1, -w, -w - 1]) by[j * w + i + q] |= 4;
       own[v] = z;

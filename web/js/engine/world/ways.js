@@ -4,7 +4,7 @@ import { kerbs, mainOf, rankOf, wayOut } from '../junction.js';
 import { band, covers, outside, pave, shape } from '../paving.js';
 import { sideOf } from './classes.js';
 import { MAT, PAINT_MAT } from './land.js';
-import { BED, LINES, MIN_PIECE, RAIL_DECK, ROAD_STEP, STREAMS, TILE } from './levels.js';
+import { LINES, MIN_PIECE, RAIL_DECK, ROAD_STEP, TILE } from './levels.js';
 import { hex, smooth, spot, toLine } from './maths.js';
 import { LEVEL } from './mesh.js';
 import { deckAt, runOf } from './over.js';
@@ -546,18 +546,7 @@ export function fileWays(W) {
     }
     return true;
   };
-  // The bed of a stream or a ditch: how deep it lies in the ground at (x, y), m, its banks a metre wide.
-  const beds = new Map();
-  for (const [kind, pts] of world.streams || []) if (STREAMS[kind]) for (let i = 1; i < pts.length; i++) {
-    const hw = STREAMS[kind] / 2;
-    file(boxOf([pts[i - 1], pts[i]], hw + 1.2), [pts[i - 1], pts[i], hw], beds);
-  }
-  const bedAt = (x, y) => {
-    let deep = 0;
-    for (const s of beds.get(Math.floor(x / BIN) * 65536 + Math.floor(y / BIN)) || []) deep = Math.max(deep, BED * smooth(s[2] + 1.1, s[2] - 0.3, toLine(x, y, s[0], s[1])));
-    return deep;
-  };
-  Object.assign(W, { allKerbs, selves, offRoad, decks, file, offWays, bedAt });
+  Object.assign(W, { allKerbs, selves, offRoad, decks, file, offWays });
 }
 
 // So that no slit shows between two: how far another road goes on in under ours, whose edge is drawn in longer pieces than its

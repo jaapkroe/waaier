@@ -135,7 +135,7 @@ bridge by itself.
 Beside every few metres of road lies what belongs there (`sides.js`,
 `roadside.js`). In the country a worn edge of asphalt, grit and grass. In town a
 kerb, a pavement and a garden or a wall. In the Low Countries now and then a
-ditch. The road itself is round, so water runs off, and tilts into a bend; what
+ditch, elsewhere where the map has one. The road itself is round, so water runs off, and tilts into a bend; what
 stands or rides on it follows that (`riseOf`).
 
 In the hills the road was cut into the slope. Where the land rises beside it
@@ -194,8 +194,12 @@ not go down to the river beside it, and a brook falls as its valley does
 (`layWater`). A river stays under our road on its quay, though the height map has
 the two as high. Water gives way to a road beside it, also where that comes up to
 its bridge, and none lies up the bank of a cutting of ours. One too small for the
-land's cells, or on a slope, is left out. A stream goes down, never up: under what lies higher, and under a road, it goes on as in a pipe
-(`things.js`).
+land's cells, or on a slope, is left out.
+
+A stream or a ditch goes down, never up, near our road in a bed and further off
+on level land (`streams.js`). Under a road, and under what lies higher, it goes on
+as in a pipe; on a steep slope it is not drawn. Its bed comes up at its ends,
+between reeds or grass, and one right beside our road is the ditch of that side.
 
 The ground is finest beside the road and coarser the further it lies (`small.js`,
 `cells` in `LEVELS`), and far off the earth curves away, so that of a mountain
