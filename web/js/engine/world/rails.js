@@ -86,14 +86,15 @@ export function drawRails(W) {
           const [x, y, z] = run[i], dx = run[i][0] - run[i - 1][0], dy = run[i][1] - run[i - 1][1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
           if (!offRoad(3)(x + nx * 2.6, y + ny * 2.6)) { left = 5; continue; }
           const P2 = penAt(x, y, 'near');
-          P2.box(x + nx * 2.6, y + ny * 2.6, z, 0.3, 0.3, 7, 0, hex('#8d959b'));
+          const foot = Math.min(z, G.at(x + nx * 2.6, y + ny * 2.6)) - 0.3;
+          P2.box(x + nx * 2.6, y + ny * 2.6, foot, 0.3, 0.3, z + 7 - foot, 0, hex('#8d959b'));
           P2.beam([x + nx * 2.6, y + ny * 2.6, z + 6.6], [x - nx * 0.4, y - ny * 0.4, z + 6.6], 0.06, hex('#8d959b'));
         }
       }
     }
   }
-  // A railway's bank where it runs over the ground: from its ballast's edge
-  // down at 2 in 3 to a hand under the ground, in the land's colour.
+  // A railway's bank where it runs over the ground, or along a slope: from its
+  // ballast's edge down at 2 in 3 to a hand under the ground, in the land's colour.
   function bank(run) {
     // How far out a slope goes that is h m high: steeper where our road runs along its foot, there a wall.
     const clear = offRoad(1), OUT = 1.7, wideOf = (P, rx, ry, h) => {
@@ -103,11 +104,13 @@ export function drawRails(W) {
     };
     for (let i = 0; i + 1 < run.length; i++) {
       const A = run[i], B = run[i + 1], dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy);
-      const hA = A[2] - G.at(A[0], A[1]) + 0.3, hB = B[2] - G.at(B[0], B[1]) + 0.3;
-      if ((hA < 0.6 && hB < 0.6) || l < 0.1) continue;
+      if (l < 0.1) continue;
       const b = blockAt((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), m = meshOf(b, 'road');
       for (const e of [-1, 1]) {
-        const rx = (dy / l) * e, ry = (-dx / l) * e, wA = wideOf(A, rx, ry, hA), wB = wideOf(B, rx, ry, hB), h = Math.max(hA, hB), w = Math.max(0.1, wA, wB);
+        // As high as it stands over the ground beside its ballast there: on a slope on one side only.
+        const rx = (dy / l) * e, ry = (-dx / l) * e, [hA, hB] = [A, B].map(P => P[2] - G.at(P[0] + rx * OUT, P[1] + ry * OUT) + 0.3);
+        if (hA < 0.42 && hB < 0.42) continue;
+        const wA = wideOf(A, rx, ry, hA), wB = wideOf(B, rx, ry, hB), h = Math.max(hA, hB), w = Math.max(0.1, wA, wB);
         const k = Math.hypot(h, w), nx = (rx * h) / k, ny = (ry * h) / k, nz = w / k, wall = wA + wB < 2.4 * h;
         const at = (P, o, z) => [P[0] + rx * (OUT + o), P[1] + ry * (OUT + o), z], [fA, fB] = [at(A, wA, A[2] - hA), at(B, wB, B[2] - hB)];
         const pts = e > 0 ? [fA, fB, at(B, 0, B[2]), at(A, 0, A[2])] : [fB, fA, at(A, 0, A[2]), at(B, 0, B[2])];

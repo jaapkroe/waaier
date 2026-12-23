@@ -355,6 +355,15 @@ test("a railway's bank that comes to its bridge over ours is closed there by a w
   }
 });
 
+test("a railway along a slope lies on a bank on its low side, and its masts stand on the ground", () => {
+  const { s } = world({ z: x => 100 - 0.4 * x, land: 4, style: 'nl', country: 'NL', rails: [['standard_gauge', [[60, 100], [60, 500]]]] }), low = [];
+  for (let r = s.runs.road, i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) {
+    const [x, y, z] = s.pos.subarray(s.idx[n] * 3, s.idx[n] * 3 + 3);
+    if (x > 61.8 && x < 65 && y > 110 && y < 490) low.push(z - (100 - 0.4 * x));
+  }
+  assert.ok(low.length > 100 && low.every(z => z < 0.4), `${low.length} corners of a bank, down to ${Math.min(...low)} m over the land`);
+});
+
 test('a stretch of a route has its own lines, rail, red lanes and banks, where its country has others', () => {
   // The colours of the lines right of the middle, m along; and how much of the road's own triangles is red.
   const paint = (s, x0, x1) => { let n = 0; const r = s.runs.mark; for (let i = 0; i < r.length; i += 3) for (let k = r[i + 1]; k < r[i + 1] + r[i + 2]; k++) { const x = s.pos[s.idx[k] * 3]; if (x > x0 && x < x1) n++; } return n; };
