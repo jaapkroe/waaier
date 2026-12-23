@@ -125,11 +125,13 @@ export function pier({ P, F }, { x, y, l, w, ang, z0, zr, side, next }) {
     for (let k = 0; k < 3; k++) {
       const [a, b] = k % 2 ? [u1, u0] : [u0, u1], z = zr + 2.85 * k;
       F.plank(at(a, v, z + 0.1), at(b, v, z + 2.85), 0.8, 0.16, TUBE, TUBE, { of: 'metal', small: false });
-      for (const o of [-0.42, 0.42]) F.beam(at(a, v + o, z + 1.1), at(b, v + o, z + 3.85), 0.03, TUBE);
-      const [lx, ly] = at(b + Math.sign(b - a) * 0.5, v, 0);
+      // A rail each side, on to the tubes at both its ends.
+      const s = Math.sign(b - a), rail = o => [at(a - s * 0.9, v + o, z + 1.1), at(a, v + o, z + 1.1), at(b, v + o, z + 3.85), at(b + s * 0.9, v + o, z + 3.85)];
+      for (const pts of [-0.46, 0.46].map(rail)) for (let i = 0; i < 3; i++) F.beam(pts[i], pts[i + 1], 0.03, TUBE);
+      const [lx, ly] = at(b + s * 0.5, v, 0);
       F.box(lx, ly, z + 2.8, 1, 1, 0.1, ang, TUBE, TUBE, { of: 'metal', small: false });
     }
-    for (const u of [u0 - 0.9, u1 + 0.9]) for (const o of [-0.5, 0.5]) { const [px, py] = at(u, v + o, 0); F.cyl(px, py, zr - 0.5, zr + 9.5, 0.05, 0.05, 6, TUBE); }
+    for (const u of [u0 - 0.9, u1 + 0.9]) for (const o of [-0.5, 0.5]) { const [px, py] = at(u, v + o, 0); F.cyl(px, py, z0 - 0.5, zr + 9.5, 0.05, 0.05, 6, TUBE); }
     const s = l / 2 + 0.04;
     for (const e of [-1, 1]) F.pipe(at(e * (s - 0.02), 0, zr + 7.4), at(e * (s + 0.05), 0, zr + 7.4), 0.55, PALE.map(c => c * 0.8), { small: false });
   }
