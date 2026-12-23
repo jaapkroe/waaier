@@ -56,7 +56,7 @@ try {
     assert.deepEqual(faults, []);
     assert.equal(got.fault, 0);
     if (out) writeFileSync(`${out}/life-${detail}.png`, Buffer.from(got.png, 'base64'));
-    assert.ok(got.first.drew && got.first.life > (detail ? 20000 : 3000) && got.first.life < (detail ? 200000 : 60000), `${got.first.life} triangles of them at detail ${detail}`);
+    assert.ok(got.first.drew && got.first.life > (detail ? 35000 : 8000) && got.first.life < (detail ? 200000 : 60000), `${got.first.life} triangles of them at detail ${detail}`);
     assert.ok(!got.same.drew, 'drawn again though nothing moved');
     if (detail) {
       assert.ok(got.later.drew && got.moved > 300, `${got.moved} pixels moved in half a second`);

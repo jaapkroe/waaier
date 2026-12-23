@@ -219,7 +219,7 @@ export function circling(land) {
 // hills. Each stands level, and none behind a rail.
 // land has besides: road: [{d, x, y, z, dir, w, k (its class)}], every STEP
 // m; town(n), bare(n, side), railed(n, side): whether sample n is in town,
-// whether its side is free of a junction's mouth, a bridge or a bank, and
+// whether its side is free of a junction's mouth or a bridge, and
 // whether a wall or a rail stands along it; houses:
 // [{x, y, ca, sa, l, w}] (half lengths), street(x, y): {d, u} the nearest
 // road's edge and the way to it; views: [{x, y}].
@@ -553,16 +553,24 @@ export function people(land, crowd) {
       const lump = 0.35 + 1.3 * dice(seed, 13, Math.floor(p.d / 11), side)(), want = many * (k > 0.5 ? 1 : lump * lump);
       for (let i = 0; i < want; i++) {
         if (r() > want - i) break;
-        const row = Math.floor(r() * Math.min(3, 1 + k * 2.6)), o = p.w / 2 + (land.fence?.(p.d) ? 1.25 : 0.85) + row * 0.75 + r() * 0.35, along = (r() - 0.5) * step;
-        const x = p.x + Math.cos(p.dir) * side * o + Math.sin(p.dir) * along, y = p.y - Math.sin(p.dir) * side * o + Math.cos(p.dir) * along;
+        const row = Math.floor(r() * Math.min(3, 1 + k * 2.6)), front = p.w / 2 + (land.fence?.(p.d) ? 1.25 : 0.85) + r() * 0.35, along = (r() - 0.5) * step;
         const s = r(), u = r(), rank = r(), child = r() < 0.13, look = r();
-        if (!land.bare(n, side) || near(x, y).d < p.w / 2 + 0.55 || !free(x, y, 0.3)) continue;
-        const h = z(x, y);
-        if (Math.abs(h - p.z) > 0.9 || out.slice(-60).some(q => Math.hypot(q.x - x, q.y - y) < 0.5)) continue;
+        if (!land.bare(n, side)) continue;
+        // In the row that is theirs, or where a wall or a bank leaves no room for it the first with room;
+        // in a thick crowd also on top of a cutting's face.
+        const [o, x, y] = [row, 0, 1, 2].map(j => {
+          const o = front + j * 0.75;
+          return [o, p.x + Math.cos(p.dir) * side * o + Math.sin(p.dir) * along, p.y - Math.sin(p.dir) * side * o + Math.cos(p.dir) * along];
+        }).find(([, x, y]) => {
+          const up = feet(z, x, y, p.dir, 0.4, 0.5).map(h => h - p.z);
+          return near(x, y).d >= p.w / 2 + 0.55 && free(x, y, 0.3) && Math.max(...up) < 0.9 + 4 * k && Math.min(...up) > -0.9 && Math.max(...up) - Math.min(...up) < 0.45
+            && !out.slice(-60).some(q => Math.hypot(q.x - x, q.y - y) < 0.5);
+        }) || [];
+        if (!o) continue;
         // Towards the road, and down it to who comes.
         const to = p.dir + Math.PI + side * (0.5 + 0.9 * look), lively = Math.min(1, 0.25 + k * 1.1);
         const pose = u < 0.06 * lively ? 'flag' : u < 0.36 * lively ? 'cheer' : u < 0.6 * lively ? 'wave' : u < 0.88 * lively ? 'clap' : 'stand';
-        out.push({ kind: 'person', x, y, z: h, dir: wrap(to), size: (child ? 0.66 : 0.94 + 0.13 * s), seed: s, pose, d: p.d, side: side * o, rank,
+        out.push({ kind: 'person', x, y, z: z(x, y), dir: wrap(to), size: (child ? 0.66 : 0.94 + 0.13 * s), seed: s, pose, d: p.d, side: side * o, rank,
           flag: pose === 'flag' ? (home && look < 0.55 ? home : ABROAD[Math.floor(look * 997) % ABROAD.length]) : undefined });
       }
     }
@@ -595,7 +603,7 @@ export function finish(land, lines) {
       if (d < 0 || !q || !land.bare(i, side) || land.again(q.d)) continue;
       const o = side * (q.w / 2 + 0.55), f = d - q.d, x = q.x + Math.cos(q.dir) * o + Math.sin(q.dir) * f, y = q.y - Math.sin(q.dir) * o + Math.cos(q.dir) * f, h = z(x, y);
       if (Math.abs(h - q.z) > 0.6 || !land.free(x, y, 0.1) || land.near(x, y).d < q.w / 2 + 0.3) continue;
-      fences.push({ x, y, z: h, dir: q.dir, d: q.d, side });
+      fences.push({ x, y, z: h, dir: q.dir + (side > 0 ? Math.PI : 0), d: q.d, side }); // its board to the road
     }
   }
   return { gates, fences };

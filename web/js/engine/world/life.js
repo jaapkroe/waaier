@@ -8,7 +8,7 @@ import { hairpins } from './line.js';
 // Who lives, stands and drives along it (actors.js).
 export function fillLife(W) {
   const {
-    world, route, lines, DET, ours, mine, S, riding, near, cls, road, place, around, nearRoad, wet, deck, G, far2, atZebra, onRoad, mouth, boxOf, bankOf,
+    world, route, lines, DET, ours, mine, S, riding, near, cls, road, place, around, nearRoad, wet, deck, G, far2, atZebra, onRoad, mouth, boxOf,
     toStreet, built, inHouse, offRoad, file, offWays, inTown, stood, signs, rails, surface,
   } = W;
   // What they keep off besides the roads and the houses, filed as the ways:
@@ -36,7 +36,7 @@ export function fillLife(W) {
     id: world.id, code: world.land, seed: Math.round(route.lat[0] * 1e5) ^ Math.round(route.lon[0] * 1e5), region: S, keep: riding, total: route.total, loop: route.loop,
     step: ROAD_STEP, road: road.map(p => ({ d: p.d, x: p.x, y: p.y, z: p.z, dir: p.dir, w: p.q.w, k: p.k })), place, ours,
     half: d => road[lifeAt(d)].q.w / 2, again: d => onRoad[lifeAt(d)], town: n => inTown[n],
-    bare: (n, e) => !!road[n] && !mouth[e > 0 ? 1 : 0][n] && !deck[n] && !onRoad[n] && bankOf(n, e).drop < 0.75,
+    bare: (n, e) => !!road[n] && !mouth[e > 0 ? 1 : 0][n] && !deck[n] && !onRoad[n],
     railed: (n, e) => rails[e > 0 ? 1 : 0][n] > 0, rise: (n, off) => surface(road[n], off) - road[n].z,
     // Ridden the other way too, there or within 10 m (around gives all within its squares).
     both: (n, q = road[n]) => {

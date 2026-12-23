@@ -111,7 +111,7 @@ test('on an ordinary ride one or two people stand here and there, and a few at t
 test('the finish of a race has an arch over the road and barriers beside it, and the climb words on it', () => {
   const life = A.actors(climb, flat(), LINES, []);
   assert.equal(life.gates.length, 1);
-  assert.ok(life.fences.length > 30 && life.fences.every(f => Math.abs(f.x) > 3.5));
+  assert.ok(life.fences.length > 30 && life.fences.every(f => Math.abs(f.x) > 3.5 && Math.cos(f.dir) * f.x < 0), 'their boards to the road');
   assert.ok(life.painted.length > 20);
   for (const p of life.painted) {
     assert.ok(Math.abs(p.off) + p.wide / 2 < 3.2, `${p.text} runs off the road`);
@@ -145,6 +145,15 @@ test('cars drive on their own side, each on from where it was, and never on two 
   }
   assert.ok(most > 3 && seen.size > 12, `${seen.size} cars, ${most} at most`);
   assert.deepEqual(A.driving(ways, 123456.7), A.driving(A.ways(flat({ id: 'x' })), 123456.7));
+});
+
+// Beside a pavement with a wall of 2.5 m behind it: a crowd is on the pavement and on top of the wall, none in its face.
+test('where walls stand by the road a crowd finds room before them and on top, and one alone does not climb', () => {
+  const z = x => (Math.abs(x) < 3.2 ? 0 : Math.abs(x) < 4.8 ? 0.12 : 2.5), folk = lines => A.actors(climb, flat({ z }), lines, []).still.filter(a => a.kind === 'person');
+  const race = folk(LINES), high = race.filter(a => a.z > 2);
+  assert.ok(race.every(a => (a.z === 0.12 || a.z === 2.5) && Math.abs(Math.abs(a.x) - 4.8) >= 0.24), 'in the wall');
+  assert.ok(high.length > 50 && race.length - high.length > 100, `${high.length} of ${race.length} on the wall`);
+  assert.ok(folk(QUIET).length > 0 && folk(QUIET).every(a => a.z < 1));
 });
 
 // On land that hangs over to one side, and a road that falls to its edges: all wheels and feet on it.

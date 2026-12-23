@@ -418,21 +418,22 @@ verge of a hill road is level. What is wild keeps away from a crowd (`SHY`). A
 ride with a finish is a race, and then people come to watch (`crowds`): near
 the top, on the steepest ramps and in the hairpins of the climbs everyone knows
 (`FAME`), at the timed lines and more and more towards the finish, with
-barriers beside it. On any other ride one or two stand here and there on such a
-climb, and a few at the end of the route and at a viewpoint. The arch over the
-finish and the names and cheers on those climbs (`painted`) are there on any
-day. None stands on a road, in a house, a tree or, but those that swim, in
-water; an animal and a car lean as the ground lies under their feet or wheels
-(`leanOn`), and people stand upright. A lower detail has fewer of the same ones
-(`life` in `LEVELS`). What moves has a way and a time: `driving` says where the
-cars are at a time of the ride's clock, on the roads near ours but never over
-it, and towards the riders on our own road, on their own side, but not where a
-crowd stands or on a path; where it is narrow (`ROOMY`) only small ones,
-slowly. They drive at the height of the road on their side of it and lean as it
-does, and not where a road hangs over far (`HANG`). They move aside for a rider
-by the middle of the road, the riders make room for them (`makeWay`), and one
-is not there where a rider is on its side all the same (`aside`). `near` lists
-for the sound what is near the road.
+barriers beside it; they stand where the road's side has room, a thick crowd
+also on top of a cutting's face. On any other ride one or two stand here and
+there on such a climb, and a few at the end of the route and at a viewpoint.
+The arch over the finish and the names and cheers on those climbs (`painted`)
+are there on any day. None stands on a road, in a house, a tree or, but those
+that swim, in water; an animal and a car lean as the ground lies under their
+feet or wheels (`leanOn`), and people stand upright. A lower detail has fewer
+of the same ones (`life` in `LEVELS`). What moves has a way and a time:
+`driving` says where the cars are at a time of the ride's clock, on the roads
+near ours but never over it, and towards the riders on our own road, on their
+own side, but not where a crowd stands or on a path; where it is narrow
+(`ROOMY`) only small ones, slowly. They drive at the height of the road on
+their side of it and lean as it does, and not where a road hangs over far
+(`HANG`). They move aside for a rider by the middle of the road, the riders
+make room for them (`makeWay`), and one is not there where a rider is on its
+side all the same (`aside`). `near` lists for the sound what is near the road.
 
 **Materials.** Each corner of the ground and the roads has its material
 beside its colour (`MATERIALS`), for its picture ([below](#materials)): the
