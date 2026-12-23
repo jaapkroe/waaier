@@ -90,7 +90,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   time stay on one line.
 - **A map in the corner**, if you choose it in the settings (Screen): where
   you ride, in its middle, north up, with the route and everyone's dot on
-  it. It stays on for later rides until you turn it off.
+  it. It stays on for later rides until you turn it off; a picture too
+  small for it goes without.
 - **A race**: to a line after a number of laps or kilometres, on real watts
   and kilos. On the bike your place, how far the finish is, and on each
   rider's picture how many seconds they are ahead of you or behind;
