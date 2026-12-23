@@ -142,7 +142,7 @@ export function furnish(W) {
 
 // What its country sets beside our road: lamps, posts, kerbs, wires.
 export function drawRoadside(W) {
-  const { world, detail, ours, C, road, nearRoad, deck, edgeOf, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, known, ctx, rails } = W;
+  const { world, detail, ours, C, road, nearRoad, deck, edgeOf, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, known, ctx, rails, beside } = W;
   const stood = []; // [x, y, r] of the lamps, posts, poles and trees set below: no car or person stands in one
   // Lamps along our road: in town every 32 m, on a bridge each side every
   // 36 m; not where the map has its own lamps.
@@ -191,8 +191,8 @@ export function drawRoadside(W) {
         last[e] = null;
         if (!ours(p.d) || mouth[e][n] || (own ? rails[e][n] > 0 : bankOf(n, s).drop > 0.7)) continue;
         const o = s * (p.q.w / 2 + 1.1), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = G.at(x, y) - 0.05, D = penAt(x, y, 'deco');
-        // Not up on a bank, nor down it.
-        if (own && Math.abs(z - p.z) > 1) continue;
+        // Not in a bank or a face, nor down one.
+        if (own && (beside[n][e]?.h > 0.6 || Math.abs(z - p.z) > 1)) continue;
         stood.push([x, y]);
         D.box(x, y, z, 0.12, 0.12, posts.high, 0, hex(posts.c), null);
         if (posts.band) for (let k = 0.72; k > 0 && (own || k === 0.72); k -= 0.28) D.box(x, y, z + posts.high * k, 0.13, 0.13, posts.high * 0.14, 0, hex(posts.band), null);

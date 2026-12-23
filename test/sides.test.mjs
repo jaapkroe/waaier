@@ -289,6 +289,16 @@ test('a road hewn into a cliff has a roof over it, clear of who rides there, and
   assert.ok(railed(61) && !railed(151.2) && !railed(400));
 });
 
+test('the posts of a stretch stand on both sides of it, but in no bank', t => {
+  t.after(() => { delete STRETCHES.fenced; delete STRETCHES.bare; });
+  STRETCHES.bare = [[0, 600, { rail: {} }]];
+  STRETCHES.fenced = [[0, 600, { rail: {}, posts: { c: '#7d6a50', high: 1.15, every: 5, wire: true } }]];
+  const more = z => { const [a, b] = ['fenced', 'bare'].map(id => world({ z, id }).s.stats.triangles); return a - b; };
+  const flat = more(() => 100), cliff = more(x => (x < -3 ? 100 + Math.min(60, -3 * (x + 3)) : 100));
+  assert.ok(flat > 2 * 100 * 8, `${flat} triangles of posts and wire`);
+  assert.ok(Math.abs(cliff - flat / 2) < flat * 0.05, `${cliff} with a cliff on one side`);
+});
+
 test('the stretches of each route: in order of metres, each of what the build reads', () => {
   const colour = v => /^#[0-9a-f]{6}$/.test(v), line = v => v === null || ((!v.c || colour(v.c)) && (!v.dash || (v.dash[0] > 0 && v.dash[1] > v.dash[0])));
   const valid = { mid: line, edge: line, red: v => v === true, path: colour, kerb: v => v === false, open: v => [-1, 0, 1].includes(v), bare: v => v in CLASS,
