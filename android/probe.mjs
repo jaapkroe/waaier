@@ -23,16 +23,20 @@ const t0 = Date.now(), say = text => console.log(`${((Date.now() - t0) / 1000).t
 // The window the keys go to.
 const front = () => /mCurrentFocus=(.*)/.exec(quiet('shell', 'dumpsys', 'window'))?.[1] || 'none';
 const inFront = () => front().includes(APP);
-// The app in front, opened again where it is not.
+// The app in front, opened again where it is not: from the home screen, as an
+// emulator that has just started may show the app and give its keys to the
+// home screen still, and then a start changes nothing.
 async function show() {
   let last = '';
   await until('the app in front', async () => {
     if (inFront()) return true;
     last = front();
+    adb('shell', 'input', 'keyevent', 'HOME');
+    await sleep(1500);
     adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`);
-    await sleep(2000);
+    await sleep(2500);
     return inFront();
-  }, 30000).catch(e => { throw new Error(`${e.message}, but ${last}`); });
+  }, 45000).catch(e => { throw new Error(`${e.message}, but ${last}; ${quiet('shell', 'dumpsys', 'window').match(/m(FocusedApp|TopFocusedDisplayId|CurrentFocus)=.*/g)?.join('; ')}`); });
 }
 
 // The page of the app, over the inspector's socket.
