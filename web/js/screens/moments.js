@@ -8,7 +8,7 @@ import { COLOUR, marks } from '../engine/lines.js';
 import { spot } from '../engine/route.js';
 import { ranking, standings } from '../engine/race.js';
 import { rainOf } from '../engine/sky.js';
-import { ambience, birds, heard, loudest } from '../engine/sounds.js';
+import { ambience, birds, heard, loudest, stepCue } from '../engine/sounds.js';
 import { at, length, loose, zone } from '../engine/workout.js';
 import { cue, duck, ride, say, surround } from '../sound.js';
 import { store } from '../store.js';
@@ -28,6 +28,7 @@ const spoken = s => {
 
 const SHORT = 30;  // s: before or after a shorter step its flag is up for less long
 const LEAD = 3;    // s before a step its flag comes
+const MOMENT = 3000; // ms: what the lines give within it, as a climb that begins just past the start's line, is on one flag
 const WEIGHT = { sky: 0, line: 1, step: 2, end: 3 }; // a flag that is up gives way only to one as weighty
 
 // The flag itself: a sign with a mark in the colour of the line or the zone,
@@ -52,15 +53,16 @@ function sign() {
     el,
     get on() { return left > 0; },
     // ic: an icon; more: up to three lines under the title; end: chequers;
-    // ink: of the icon on the colour; w: how weighty.
+    // ink: of the icon on the colour; w: how weighty. Whether it came up.
     show({ ic, title, more = [], colour, ink = 'var(--paper)', end = false, ms = 4000, w = WEIGHT.line }) {
-      if (left > 0 && w < weight) return;
+      if (left > 0 && w < weight) return false;
       [left, weight, last] = [ms, w, performance.now()];
       el.className = 'moment show' + (end ? ' end' : '');
       el.style.setProperty('--c', colour);
       el.style.setProperty('--on', ink);
       fill(el, h('i', { 'aria-hidden': 'true' }, icon(ic)), h('div', {}, h('strong', {}, title), more.filter(Boolean).slice(0, 3).map(x => h('small', {}, x))));
       put();
+      return true;
     },
     // Some four times a second. The coach's word goes before it: it waits.
     keep() {
@@ -79,7 +81,6 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
   const flag = sign();
   s.marks = marks(s.route, land);
   ride(true);
-  const segs = s.segs.length ? s.segs : s.marks.filter(m => m.kind !== 'cobbles');
   const book = id => (store.get('records') || {})[`${s.road}:${id}`]?.secs;
 
   // ---------- the lines ----------
@@ -137,18 +138,26 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
       line: time ? `${name}: ${time}${n.pr ? T(', een record!', ', a record!') : ''}` : '' };
   }
 
-  // All that happened since the last look, the weightiest first: one flag
-  // with the rest under it in short, and one sound.
-  function lines(news) {
+  // What the news gives, the weightiest first.
+  function told(news) {
     const timed = id => news.find(n => n.id === id && n.secs);
     const round = news.find(n => n.id === 'round'), done = s.finish > 0 && s.finish <= s.ride.d;
-    const list = [timed('fin') && finish(timed('fin')), (timed('lap') || (round && !done)) && lap(timed('lap'), done ? null : round),
-      ...segs.filter(x => timed(x.id)).map(x => ends(x, timed(x.id))),
+    return [timed('fin') && finish(timed('fin')), (timed('lap') || (round && !done)) && lap(timed('lap'), done ? null : round),
+      ...s.segs.filter(x => timed(x.id)).map(x => ends(x, timed(x.id))),
       ...news.filter(n => n.mark && !(n.mark.end && timed(n.id))).map(({ mark: m }) => (m.end ? ends(m) : begins(m)))].filter(Boolean);
+  }
+  // All of one moment: one flag with the rest under it in short, and one
+  // sound; none where a weightier flag is up.
+  let just = { at: -MOMENT, news: [] };
+  function lines(news) {
+    const now = performance.now(), before = now - just.at < MOMENT ? just : { news: [] };
+    const all = [...before.news, ...news], list = news.length ? told(all) : [];
     if (!list.length) return;
-    const [top, ...rest] = list;
-    flag.show({ ...top, more: [...top.more.filter(Boolean), ...rest.map(x => x.line)] });
-    loudest(list.map(x => x.cue)).forEach(c => cue(c));
+    const [top, ...rest] = list, cues = loudest(list.map(x => x.cue));
+    if (!flag.show({ ...top, more: [...top.more.filter(Boolean), ...rest.map(x => x.line)] })) return;
+    just = { at: now, news: all, cue: cues[0] };
+    if (cues[0] === before.cue) return; // it sounded just now
+    cues.forEach(c => cue(c));
     say(top.say);
     if (top.party) party();
   }
@@ -157,15 +166,16 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
   // ---------- a workout ----------
 
   let step;       // the one under way, as last seen
-  let told = -1;  // the one whose flag was shown
+  let shown = -1; // the one whose flag was shown
   const what = x => (loose(x) ? (x.max ? T('Alles wat je hebt!', 'All you have!') : T('Vrij rijden', 'Ride free')) : aimOf(x));
   function announce(i, ms) {
-    const x = s.workout.steps[i], was = s.workout.steps[i - 1];
-    told = i;
+    const x = s.workout.steps[i];
+    shown = i;
     const n = s.reps.findIndex(([a, b]) => i >= a && i < b);
-    const up = !was || [x.p].flat()[0] > [was.p].flat().at(-1), z = zone(Math.max(...[x.p].flat()));
-    flag.show({ ic: up ? 'up' : 'down', title: `${what(x)} · ${fmt.time(x.s)}`, colour: ZONES[z], ink: z < 6 ? 'var(--ink)' : undefined, ms, w: WEIGHT.step,
-      more: [[n >= 0 && T(`Interval ${n + 1} van ${s.reps.length}`, `Interval ${n + 1} of ${s.reps.length}`), x.rpm && `${x.rpm} rpm`].filter(Boolean).join(' · ')] });
+    const z = zone(Math.max(...[x.p].flat())), ic = { go: 'up', up: 'up', same: 'target' }[stepCue(s.workout, i, s.reps)] || 'down';
+    flag.show({ ic, title: `${what(x)} · ${fmt.time(x.s)}`, colour: ZONES[z], ink: z < 6 ? 'var(--ink)' : undefined, ms, w: WEIGHT.step,
+      more: [[n >= 0 && T(`Interval ${n + 1} van ${s.reps.length}`, `Interval ${n + 1} of ${s.reps.length}`),
+        x.rpm && `${x.rpm} rpm`].filter(Boolean).join(' · ')] });
   }
   const tell = x => {
     if (x.s < SHORT) return;
@@ -191,7 +201,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     const secs = s.rec.samples.length, { on, aimed } = s.hit, reps = against(s.rec.samples, s.reps).filter(x => x.aim);
     const good = reps.filter(x => x.state === 'good').length, share = aimed > 0 && fmt.pct(on / aimed);
     flag.show({ ic: 'check', end: true, title: T('Klaar! Goed gedaan', 'Done! Well ridden'), colour: 'var(--go)', ms: 10000, w: WEIGHT.end,
-      more: [[secs < 60 ? secsOf(secs) : `${Math.round(secs / 60)} min`, share && T(`${share} op doel`, `${share} on target`)].filter(Boolean).join(' · '),
+      more: [!s.watching && [secs < 60 ? secsOf(secs) : `${Math.round(secs / 60)} min`, share && T(`${share} op doel`, `${share} on target`)].filter(Boolean).join(' · '),
         reps.length > 1 && T(`${good} van de ${reps.length} intervallen op doel`, `${good} of ${reps.length} intervals on target`)] });
     say(T('Klaar! Goed gedaan.', 'Done! Well ridden.'));
     if (secs > length(s.workout) / 2) party();
@@ -204,14 +214,15 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
       if (a.done) over();
       else {
         const ended = a.i === step + 1 && !s.watching && verdict(a.i);
-        if (!ended && told !== a.i) announce(a.i, 2500);
+        if (!ended && shown !== a.i) announce(a.i, 2500);
         tell(all[a.i]);
       }
-      told = a.i;
+      shown = a.i;
     }
     step = a.i;
     const lead = Math.min(a.step.s, next?.s) < SHORT ? 1 : LEAD;
-    if (next && !a.done && s.clock.run && told !== a.i + 1 && a.left <= lead) announce(a.i + 1, (a.left + (lead > 1 ? 2 : 1)) * 1000);
+    if (a.left > lead && shown > a.i) shown = a.i; // the clock was set back
+    if (next && !a.done && s.clock.run && shown <= a.i && a.left <= lead) announce(a.i + 1, (a.left + (lead > 1 ? 2 : 1)) * 1000);
   }
 
   // ---------- the weather, where it changes ----------
@@ -238,9 +249,13 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     beat = now;
     return is;
   };
-  // a: where the workout is; pedalling: whether the legs turn.
+  // a: where the workout is; pedalling: whether the legs turn. Of what was
+  // passed while the picture stood still, behind another tab, only the finish.
+  let looked = performance.now();
   function tick(a, pedalling) {
-    lines(s.news.splice(0));
+    const now = performance.now(), slept = now - looked > MOMENT;
+    looked = now;
+    lines(s.news.splice(0).filter(n => !slept || n.id === 'fin'));
     if (a && s.wait === 0) steps(a);
     if (s.wait === 0) turns();
     flag.keep();
@@ -248,7 +263,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     duck(call.in, call.level);
     surround(s.watching || s.wait > 0 || r.d == null ? null : {
       ...ambience({ v: r.speed, cf: r.cf, surface: s.surface, coasting: !pedalling, rain: rainOf(sky()) }),
-      birds: birds(sky(), spot(s.route, d).ele > 1200 ? spot(s.route, d).ele : 0), near: heard(near(d), s.route, d, s.finish) });
+      birds: birds(sky(), spot(s.route, d).ele), near: heard(near(d), s.route, d, s.finish) });
   }
   return { el: flag.el, tick, due, get on() { return flag.on; }, close: () => ride(false) };
 }

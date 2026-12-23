@@ -44,14 +44,16 @@ your place. The lines and the flags come from one list (`marks` in
 `engine/lines.js`), and `crossed` says which were passed.
 
 In a workout a flag shows the next step, its watts and its length in the
-colour of its zone, just before it begins; after an interval your average
-against its target; and at the end how long you rode and how much of it on
-target. The last three seconds of a step count down large in the place of
-its time.
+colour of its zone, just before it begins; after an interval your average against its target;
+and at the end how long you rode and how much of it on target. The last three
+seconds of a step count down large in the place of its time.
 
-One flag is up at a time, and a weightier one takes its place (`WEIGHT`).
-What else happened at that moment stands under it in short. The coach's word
-goes before a flag, which then waits.
+One flag is up at a time, and only one at least as weighty takes its place
+(`WEIGHT`): the finish stays up, and what comes meanwhile is not heard
+either. What happens at one moment, within three seconds, is on one flag,
+the weightiest large and the rest under it in short, as a climb that begins
+just past the start's line. The coach's word goes before a flag, which then
+waits.
 
 Confetti falls at the finish and after a workout of which you rode more than
 half. Zen shows neither flags nor confetti, and there is no confetti for who

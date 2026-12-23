@@ -1,9 +1,10 @@
 // The sounds of a ride and the flags with them: the countdown to a step on
-// the second of the workout's clock, taken back at a pause, kept while the
+// the second of the workout's clock, taken back at a pause, none kept while the
 // browser holds its sound; no cue at volume 0; the next step, the interval
-// and the end on a flag, with confetti; the voice; and the settings.
+// and the end on a flag, with confetti; a lap and a climb of one moment; the
+// voice; and the settings.
 import assert from 'node:assert/strict';
-import { demo, launch, peek, rider, serve, sleep } from './lib.mjs';
+import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
 
 const stop = await serve();
 const b = await launch();
@@ -139,9 +140,33 @@ try {
   await until('done once more', async () => /^Klaar!/.test(await flag()) && (await on()) > 201);
   assert.equal(await party(), false, 'none for who asked for less motion');
   assert.deepEqual(await cues(), [], 'silent at 0');
+
+  // A race of two laps of a road that climbs from 10 m past its start: the
+  // lap and the climb are one moment, on one flag and with one sound, and
+  // after the finish nothing sounds over its fanfare.
+  const plan = { mode: 'ride', route: 'cauberg', even: false, bots: 0, finish: { laps: 2 } };
+  const q = await rider(b, 'Racer', { ftp: 250, kg: 72 }, { set: { world3d: false, solo: { plan, road: null, v: 2 } }, before: listen });
+  all.push(q);
+  await demo(q.page);
+  await legs(q.page, 300);
+  await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await q.page.getByRole('button', { name: 'Start', exact: true }).first().click();
+  await until('on the road', () => peek(q.page, '(app) => app.session?.ride.d > 12'));
+  const near = laps => q.page.evaluate(async n => { const { app } = await import('/js/main.js'); app.session.ride.d = n * app.session.route.total - 8; window.played.splice(0); }, laps);
+  const sounded = async () => (await q.page.evaluate(() => window.played.splice(0))).filter(x => !x.off).map(x => names[x.nth]).filter(x => !calls.has(x));
+  const sign = () => q.page.locator('.moment.show').innerText();
+  await near(1);
+  await until('the last lap, and the climb on the same flag', async () => /^Laatste ronde!\nRonde 1: .*\nKlim 1: 1,4 km · 4,7%$/s.test(await sign()));
+  assert.deepEqual(await sounded(), ['bell']);
+  await near(2);
+  await until('the finish', async () => /^Finish! /.test(await sign()));
+  await until('on the climb after it', () => peek(q.page, '(app) => app.session.ride.d > 2 * app.session.route.total + 45'));
+  assert.match(await sign(), /^Finish! /);
+  assert.deepEqual(await sounded(), ['cheer', 'done']);
   console.log('ok  sounds: every one under its peak; the start and each step on the second, taken back at a pause, none held up, none at 0; '
-    + 'the next step, the interval and the end on a flag, with confetti but not for who wants less motion; the voice of the device alone; how loud, in the settings');
-  assert.deepEqual(r.errors, []);
+    + 'the next step, the interval and the end on a flag, with confetti but not for who wants less motion; '
+    + 'a lap and the climb just past its line on one flag; the voice of the device alone; how loud, in the settings');
+  assert.deepEqual(all.flatMap(x => x.errors), []);
 } catch (e) {
   console.error('FAILED', e.message, all.flatMap(r => r.errors));
   for (const r of all) await r.page.screenshot({ path: `/tmp/sound-${r.name}.png` });
