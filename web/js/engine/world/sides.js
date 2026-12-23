@@ -20,6 +20,7 @@ const camberOf = q => (q.mat === 'setts' || q.mat === 'clinkers' ? 0.04 : /grave
 const CANT = 0.055; // and at most to the inside of a bend
 export const KERB = 0.12, PAVEMENT = 1.6; // m high, and wide with its kerb
 const PATCH = 40; // m
+const QUAY = 6;
 const MOUTH = 2.5; // m: how far the road's own ground goes where another road leaves it
 const CLOSE = 5;   // m between two legs of a hairpin: no further apart one stands over the other on a wall or a bank of its own
 const FALL = 3;    // m the land falls beside a road before it has a rail or a wall
@@ -77,6 +78,17 @@ export function shapeSides(W) {
   // Whether a bank stands over it there (stretches.js's banks).
   const banked = (n, o) => road[n].bank?.[o.s > 0 ? 1 : 0] > 0.8;
   const beside = Array.from({ length: N }, () => [null, null]);
+  // Where the road runs along a quay, each side: the water beside it at once. No gap in it shorter than QUAY samples, and then no scrap of one.
+  const quays = [-1, 1].map(s => {
+    const at = Uint8Array.from(road, p => (wet(cls.nearest(...across(p, s * (p.q.w / 2 + 1.45)))) ? 1 : 0));
+    for (const v of [0, 1]) for (let a = 0; a < N;) {
+      let b = a;
+      while (b + 1 < N && at[b + 1] === at[a]) b++;
+      if (at[a] === v && a > 0 && b < N - 1 && b - a + 1 < QUAY) at.fill(1 - v, a, b + 1);
+      a = b + 1;
+    }
+    return at;
+  });
   // What a side is like, before its points: how far it goes (to), what lies there (leg: another stretch of our road; water),
   // how high the land rises or falls (up), and whether another road runs along in it (way: from, to).
   for (let n = 0; n < N; n++) {
@@ -98,7 +110,7 @@ export function shapeSides(W) {
       if (turn > 0.02) o.to = Math.min(o.to, Math.max(0.5, 1 / turn - hw - 0.4));
       o.short = o.to < OUT;
       // Where the road is a bridge, or a quay, its deck ends there (road.js).
-      o.deck = !!deck[n] || wet(cls.nearest(...across(p, s * (hw + 1.45))));
+      o.deck = !!deck[n] || !!quays[e][n];
       let best = Infinity;
       around(p.x, p.y, hw + CLOSE + 6, (q, k) => {
         if (onRoad[k] || deck[k] === 2 || apart(q.d, p.d) <= 8) return;

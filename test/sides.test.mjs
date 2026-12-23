@@ -364,6 +364,15 @@ test("a railway along a slope lies on a bank on its low side, and its masts stan
   assert.ok(low.length > 100 && low.every(z => z < 0.4), `${low.length} corners of a bank, down to ${Math.min(...low)} m over the land`);
 });
 
+test('a railway level with our road crosses it with its rails', () => {
+  const { s } = world({ z: () => 100, land: 4, rails: [['standard_gauge', [[-150, 300], [150, 306]]]] }), rails = new Set();
+  for (let r = s.runs.mark, i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) {
+    const [x, y, z] = s.pos.subarray(s.idx[n] * 3, s.idx[n] * 3 + 3);
+    if (Math.abs(x) < 3.3 && Math.abs(Math.abs(y - 303 - x * 0.02) - 0.72) < 0.15 && Math.abs(z - 100) < 0.15) rails.add(Math.round(x));
+  }
+  assert.ok(rails.size >= 5, `rails at ${[...rails]} m from its middle`);
+});
+
 test('a stretch of a route has its own lines, rail, red lanes and banks, where its country has others', () => {
   // The colours of the lines right of the middle, m along; and how much of the road's own triangles is red.
   const paint = (s, x0, x1) => { let n = 0; const r = s.runs.mark; for (let i = 0; i < r.length; i += 3) for (let k = r[i + 1]; k < r[i + 1] + r[i + 2]; k++) { const x = s.pos[s.idx[k] * 3]; if (x > x0 && x < x1) n++; } return n; };

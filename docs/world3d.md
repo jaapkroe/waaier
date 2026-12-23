@@ -156,10 +156,11 @@ gives way. The shapes are done by Clipper2 and earcut, in `web/vendor/`.
 A road that crosses over ours gets a bridge that clears it, with the land rising
 to meet it (`over.js`): the map says that there is a bridge, not how high. A
 main road on level land stays level, and there our own route dips under it
-(`routes/under.mjs`). Rails do the same (`rails.js`). Any other bridge of the
-map's runs straight from the land or the bridge it begins on to where it ends
-(`planSides`), on a deck with a rail and columns of its own; where the land comes
-up to it, as on a ramp or a dike, its road lies on the land.
+(`routes/under.mjs`). Rails do the same (`rails.js`), and where a railway
+crosses ours level its rails go over it. Any other bridge of the map's runs
+straight from the land or the bridge it begins on to where it ends
+(`planSides`), on a deck with a rail and columns of its own; where the land
+comes up to it, as on a ramp or a dike, its road lies on the land.
 
 ### The ground
 

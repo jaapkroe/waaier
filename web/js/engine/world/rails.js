@@ -6,7 +6,7 @@ import { lifted, piers, runOf } from './over.js';
 
 // The railways, their bridges and their banks.
 export function drawRails(W) {
-  const { world, detail, mine, C, near, road, nearRoad, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad, known } = W;
+  const { world, detail, mine, C, near, road, nearRoad, surface, deck, onRoad, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad, known } = W;
   // Railways: a bed of ballast, two rails, and masts for the wires in the
   // Netherlands. Over a bridge on a deck on piers, at heights straight from
   // end to end; one over our road RAIL_CLEAR m clear of it, and the railway
@@ -70,6 +70,7 @@ export function drawRails(W) {
       runs = onGround(pts, 4, (x, y) => mine(x, y) && offRoad(-0.5)(x, y))
         .map(run => run.map(([x, y, z]) => [x, y, Math.max(z, ...ends.map(([p, top]) => top - Math.hypot(x - p[0], y - p[1]) / RAIL_GRADE))]));
       for (const run of runs) bank(run);
+      level(pts);
     }
     for (const run of runs) {
       if (run.length < 2) continue;
@@ -91,6 +92,29 @@ export function drawRails(W) {
           P2.beam([x + nx * 2.6, y + ny * 2.6, z + 6.6], [x - nx * 0.4, y - ny * 0.4, z + 6.6], 0.06, hex('#8d959b'));
         }
       }
+    }
+  }
+  // Over our road, level: its rails let into slabs, from the one side to the other.
+  function level(pts) {
+    const slabs = [];
+    let last = null;
+    for (const [x, y] of runOf(pts, () => 0)) {
+      const { n } = nearRoad(x, y, 12), p = road[n], off = p && (x - p.x) * p.ca - (y - p.y) * p.sa, a = last;
+      last = p && { x, y, n, off };
+      // From the last point on one side of ours to this one on the other.
+      if (!a || !last || a.off * off > 0 || Math.abs(n - a.n) > 8 || deck[n] || onRoad[n] || !mine(x, y)) continue;
+      const l = Math.hypot(x - a.x, y - a.y) || 1, ux = (x - a.x) / l, uy = (y - a.y) / l, cos = Math.abs(ux * p.ca - uy * p.sa);
+      if (cos < 0.35) continue; // it runs along ours
+      const t0 = (l * Math.abs(a.off)) / Math.max(0.01, Math.abs(a.off) + Math.abs(off)), half = p.q.w / 2 / cos + 3; // on to where its ballast begins
+      slabs.push(Array.from({ length: 13 }, (_, i) => {
+        const t = t0 + half * (i / 6 - 1), qx = a.x + ux * t, qy = a.y + uy * t, o = road[nearRoad(qx, qy, 20).n], to = (qx - o.x) * o.ca - (qy - o.y) * o.sa;
+        return [qx, qy, Math.abs(to) > o.q.w / 2 ? G.at(qx, qy) + 0.02 : surface(o, to)];
+      }));
+    }
+    for (const run of slabs) {
+      const pen = penAt(run[6][0], run[6][1], 'mark');
+      pen.strip(run.map(([x, y, z]) => [x, y, z + 0.012]), 2.6, hex('#85827a'));
+      for (const e of [-0.72, 0.72]) pen.strip(offset(run, e, 0.02), 0.12, RAILC);
     }
   }
   // A railway's bank where it runs over the ground, or along a slope: from its
