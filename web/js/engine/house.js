@@ -8,7 +8,7 @@ import { FRONTS, area, colourOf, earcut, hash, hex, lookOf, made, parasol, pick 
 
 const BRICK = ['#8f5a49', '#9a5b48', '#7f4b3d', '#a3654f'].map(hex);
 const SLATE = hex('#4a4f57'), THATCH = hex('#8b7a55'), METAL = hex('#7d8790'), ZINC = hex('#8f969a'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), WHITE = hex('#eae7de');
-const COPPER = hex('#6f9c8a'), SOLAR = [hex('#8d959b'), hex('#1f2a3c')], CONCRETE = hex('#a9a69e');
+const COPPER = hex('#6f9c8a'), SOLAR = [hex('#8d959b'), hex('#1f2a3c')], CONCRETE = hex('#a9a69e'), SLAB = hex('#a49d90');
 const SHOPS = ['#8e3a34', '#2f5570', '#35604c', '#b08a3c', '#54425e', '#a5573a', '#3b3b3b'].map(hex);
 const AWNINGS = ['#8e2f2f', '#2f5a3e', '#2a4a6e', '#7a2f4f', '#b8923a', '#555c63'].map(hex), CREAM = hex('#e9e2cf');
 const PARASOLS = ['#e8e1cf', '#a83232', '#2f6b4f', '#e0d2aa', '#30455e'].map(hex);
@@ -25,6 +25,8 @@ const TALL = 10; // m: walls higher are of a house of more than three floors
 const STOREY = 2.9; // m to a floor
 export const PITCHED = new Set(['gabled', 'hipped', 'pyramidal', 'gambrel', 'mansard', 'half_hipped', 'saltbox']);
 export const CHURCHES = new Set(['church', 'chapel', 'cathedral']);
+// Whether a building of so many m² is a church: the map says so, or has a place of that kind in it and does not call it something else (a hotel named after one).
+export const isChurch = (kind, more, area) => CHURCHES.has(kind) || (more.use === 'church' && (!kind || more.s === 'religious') && area > 150);
 // What has a flat roof where the map gives none.
 const FLAT = new Set(['garage', 'garages', 'carport', 'roof']);
 
@@ -69,14 +71,15 @@ class Side {
 // place's colours of its walls and roof, and what they are made of: looks.js's), dx, dy, near (m from the route), street ([x, y] toward
 // the nearest street, or null), gap (m to its edge), town (whether it stands in one), party ([4]: which of its sides another house stands
 // against: its front, right, back and left, of the length along x), seed, kin}. ctx: {pen(x, y, kind, foot), fit(x, y, foot), detail,
-// region (looks.js), land (its country's rules), glass, fine, whole (LEVELS'), blooms (false: no flowers now), terrace(x, y): room for a table, 
+// region (looks.js), land (its country's rules), glass, fine, whole (LEVELS'), blooms (false: no flowers now), terrace(x, y): room for a table,
+// apart(x, y): m to the nearest road's edge (8: as far or further)}.
 export function house(ctx, h) {
   const { x, y, len, wid, ang, kind, more = {}, z0, wet } = h;
   const R = ctx.region, { roof, ht } = form(R, h), look = lookOf(R), seed = h.seed, kin = h.kin ?? seed;
   const P = ctx.pen(x, y, 'near', z0), glazed = h.near < ctx.glass, F = glazed ? ctx.fit(x, y, z0) : null, whole = h.near < ctx.whole;
   const use = more.use || (CHURCHES.has(kind) ? 'church' : kind === 'hotel' ? 'hotel' : kind === 'retail' ? 'shop' : '');
   // A shrine or a temple where there are no churches (Japan) is a house of its own.
-  if (use === 'church' && !wet && look.church && (CHURCHES.has(kind) || len * wid > 150)) return church(ctx, h, P, F, look, kind === 'chapel' || len * wid < 150);
+  if (use === 'church' && !wet && look.church && isChurch(kind, more, len * wid)) return church(ctx, h, P, F, look, kind === 'chapel' || len * wid < 150);
   if (kind === 'windmill' && !wet) return mill(h, P);
   const ca = Math.cos(ang), sa = Math.sin(ang), at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z], at2 = (u, v) => at(u, v, 0).slice(0, 2);
   const blind = BLIND.has(kind), farm = FARM.has(kind), big = BIG.has(kind) || (len * wid > 600 && !PITCHED.has(roof)),
@@ -134,10 +137,11 @@ export function house(ctx, h) {
   const sides = ring.map((a, i) => new Side(a, ring[(i + 1) % ring.length], !!party[i]));
   // The walls: from the ground up, at a whole house in the shade of its eaves. Where the region has them, the
   // upper floors of half its houses of up to three of wood over the render below; the gables too.
-  const upper = look.upper && h.near < 2.5 * ctx.glass && !wet && !blind && shape !== 'poly' && wh > 5 && wh <= TALL + 0.6 && hash(kin * 9.1) < R.uppers, zu = upper ? zf + STOREY : zt;
+  const upper = look.upper && h.near < (ctx.detail ? 2.5 : 1) * ctx.glass && !wet && !blind && shape !== 'poly' && wh > 5 && wh <= TALL + 0.6 && hash(kin * 9.1) < R.uppers,
+    zu = upper ? zf + STOREY : zt;
   const below = wall, belowOf = of, eaves = pitched && !wet && (ctx.detail > 0 || whole) ? (farm ? Math.min(R.eaves, 0.5) : R.eaves) : 0, shade = whole && eaves > 0.15 ? 0.72 : 1;
-  // Far from the route each wall in one.
-  for (const s of sides) if (glazed) P.rise(s.a, s.b, z0, zu, below, belowOf, upper ? 1 : shade); else P.wall(s.a, s.b, z0, zu, below, belowOf);
+  // Far from the route, and at the low detail, each wall in one.
+  for (const s of sides) if (whole || (glazed && ctx.detail)) P.rise(s.a, s.b, z0, zu, below, belowOf, upper ? 1 : shade); else P.wall(s.a, s.b, z0, zu, below, belowOf);
   if (upper) {
     [wall, of] = [pick(look.upper, seed * 3.7), made('wood')];
     for (const s of sides) P.rise(s.a, s.b, zu, zt, wall, of, shade, 0.92);
@@ -468,9 +472,56 @@ function home(D, side, role, i) {
   // Oriels: a bay window on the ground floor, in a garden deep enough.
   if (whole && role === 'front' && R.oriels && !narrow && bays > 2 && D.gap > 3.5 && hash(own * 27.1) < R.oriels) oriel(D, side, (doorAt < bays / 2 ? bays - 1 : 1) * wide,
     wide * 1.35);
+  if (role === 'front') garden(D, side, doorAt < 0 ? -1 : (doorAt + 0.5) * wide);
 }
 const joined = D => D.party[0] || D.party[1] || D.party[2] || D.party[3];
 const BLOOMS = ['#b5342c', '#c2467a', '#c9402f', '#d9b23c'].map(hex);
+
+// Before a house that stands back from the street, its garden: along the footway and back to its corners a hedge, a wall or a fence
+// as its region has them (looks.js's garden), open at the door (s = doorAt), from which a path of slabs leads out.
+const HEDGES = ['#4d5f2e', '#56682f', '#46572c'].map(hex);
+function garden(D, side, doorAt) {
+  const { F, R, look, h, seed, kin, ctx } = D, own = R.alike ? kin : seed, way = side.n[0] * (h.street?.[0] || 0) + side.n[1] * (h.street?.[1] || 0);
+  if (h.near > ctx.fine || !R.garden.length || way < 0.93 || D.gap < 2.4 || D.gap > 13 || !ctx.apart) return;
+  const [a, b] = [D.party[3] || side.party ? 0 : -1.1, side.w + (D.party[1] ? 0 : 1.1)], n = Math.max(2, Math.round((b - a) / 2.2)), step = (b - a) / n;
+  // How far out: as near to the street as leaves room for who walks, all along.
+  let out = D.gap;
+  for (let k = 0; k <= n; k++) { const [x, y] = side.at(a + k * step, 0.4, 0); out = Math.min(out, 0.4 + ctx.apart(x, y) - (h.town ? 2.15 : 0.9)); }
+  if (out < 0.9) return;
+  const free = (s, o) => { const [x, y] = side.at(s, o, 0); return ctx.apart(x, y) > 0.5 && !h.covered?.(x, y); };
+  // The path, and the way in.
+  if (doorAt >= 0) for (let o = 1, l = 1.15; o < Math.min(out + 1.6, D.gap - 0.4); o += l) {
+    const [x, y] = side.at(doorAt, o, 0);
+    if (free(doorAt, o)) F.box(x, y, D.rise(x, y) - 0.14, 1.05, l - 0.03, 0.2, side.turn, SLAB, SLAB, { of: 'stone', small: true });
+  }
+  const [what, high] = R.garden[Math.floor(hash(own * 33.1) * R.garden.length)] || [];
+  if (!what) return;
+  const c = what === 'hedge' ? pick(HEDGES, kin * 3) : what === 'wall' ? look.wall || (made(h.front) === made('brick') ? h.wall : pick(look.plinth || [CONCRETE], kin * 5.1))
+    : what === 'pickets' ? WHITE
+    : look.fence, brick = what === 'wall' && !look.wall && made(h.front) === made('brick');
+  const piece = (s0, o0, s1, o1) => {
+    const mid = [(s0 + s1) / 2, (o0 + o1) / 2], l = Math.hypot(s1 - s0, o1 - o0), turn = side.turn + (o0 === o1 ? 0 : Math.PI / 2);
+    if (l < 0.3 || !free(...mid) || !free(s0, o0) || !free(s1, o1)) return;
+    const [x, y] = side.at(...mid, 0), z = Math.min(D.rise(...side.at(s0, o0, 0)), D.rise(...side.at(s1, o1, 0)), D.rise(x, y));
+    if (what === 'hedge') { F.box(x, y, z - 0.2, l + 0.1, 0.5, high + 0.2, turn, c, undefined, { of: 'leaves', small: false, seed: s0 }); return; }
+    if (what === 'wall') {
+      F.box(x, y, z - 0.4, l + 0.02, 0.24, high + 0.4, turn, c, undefined, { of: brick ? 'brick' : 'stone', small: false });
+      F.box(x, y, z + high, l + 0.04, 0.34, 0.07, turn, SLAB, SLAB, { of: 'stone' });
+      return;
+    }
+    F.box(x, y, z + 0.08, l, 0.045, high - 0.08, turn, c, undefined, { of: what === 'pickets' ? 'slats' : what, small: false });
+    const [px, py] = side.at(s0, o0, 0);
+    F.box(px, py, z - 0.3, 0.09, 0.09, high + 0.36, turn, c, undefined, { small: high < 1.1 });
+  };
+  for (let k = 0; k < n; k++) {
+    const [s0, s1] = [a + k * step, a + (k + 1) * step];
+    // Not before the door.
+    if (doorAt < 0 || s1 < doorAt - 0.75 || s0 > doorAt + 0.75) piece(s0, out, s1, out);
+    else { piece(s0, out, doorAt - 0.75, out); piece(doorAt + 0.75, out, s1, out); }
+  }
+  const m = Math.max(1, Math.round(out / 2.4));
+  for (const s of [...(D.party[3] ? [] : [a]), b]) for (let k = 0; k < m; k++) piece(s, (out * k) / m, s, (out * (k + 1)) / m);
+}
 
 // A bay window: a box of glass on a foot, under a lid.
 function oriel(D, side, s, w) {

@@ -447,7 +447,13 @@ export function along(ctx, kind, pts, near) {
       run(h / 2 - 0.15, 0.75, h + 0.3, hex(hash(y0) < 0.5 ? '#4e6636' : '#58703a'), hex('#66803f'), of);
       return;
     }
-    case 'vines': D(x0, y0).ribbon(pts, 1.1, ctx.vine || VINE); return; // of the season (scenery.js)
+    case 'vines': { // a row: leaves on wires between posts, of the season (scenery.js)
+      if (!F) return;
+      const c = ctx.vine || VINE;
+      run(0.95, 0.45, 0.95, c, c.map(v => v * 1.18), { of: 'leaves' });
+      for (const [x, y, z] of pts) F.box(x, y, z - 0.2, 0.07, 0.07, 1.75, 0, WOOD);
+      return;
+    }
     case 'wall': case 'retaining_wall': {
       if (!F) return;
       const own = lookOf(ctx.region).wall, c = own || pick(BRICK, x0), h = kind === 'wall' ? 1.35 : 1;

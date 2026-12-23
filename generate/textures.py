@@ -70,8 +70,6 @@ WORDS = {
     "enamel": ("the flat face of an old white enamelled road sign seen close, filling the whole frame edge to edge: "
                "smooth white enamel with fine hairline scratches, faint grey streaks of dried rain and a little dust, "
                "all even", 15),
-    "zinc": ("the flat galvanised steel of a road sign's post filling the whole frame edge to edge: dull grey zinc "
-             "with spangles, streaks and a little rust", 1),
     "whitewash": ("the flat face of a roadside kilometre stone filling the whole frame edge to edge: white painted "
                   "concrete, slightly rough, a few small chips, faint grey grime running down and small spots of "
                   "lichen", 2),

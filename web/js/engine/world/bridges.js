@@ -1,8 +1,9 @@
 // Our bridges in the 3D world (scenery.js): their decks, piers, cables and arches.
+import { bridgeAt } from '../landmarks.js';
 import { colourOf } from '../things.js';
 import { sideOf } from './classes.js';
 import { WATER } from './land.js';
-import { JOIN, ROAD_STEP } from './levels.js';
+import { EX, JOIN, M, ROAD_STEP } from './levels.js';
 import { hex } from './maths.js';
 
 // Where our road is a bridge, and how wide its deck is.
@@ -62,12 +63,21 @@ export function findDecks(W) {
   }
   // The outer edge of the deck, or of the road, each side (e: -1 left, 1 right).
   const edgeOf = (n, e) => { const r = beside[e > 0 ? 1 : 0][n]; return r > road[n].q.w / 2 + 1 ? r + 0.3 : road[n].q.w / 2 + 0.45; };
-  Object.assign(W, { deck, edgeOf });
+  // The bridge one knows it by here (landmarks.js), or null; and the railing at the edge of its deck at sample n: [how, colour], of steel
+  // where the map's land is flat; null: a parapet of concrete.
+  const known = (x, y) => bridgeAt(world.lat0 + y / M, world.lon0 + x / W.kx), rail = new Map();
+  const railing = n => {
+    const k = n >> 6;
+    if (!rail.has(k)) rail.set(k, known(road[n].x, road[n].y)?.rail || (S.hill ? null : ['tubes', '#9aa3a8']));
+    return rail.get(k);
+  };
+  Object.assign(W, { deck, edgeOf, known, railing });
 }
 
 // What carries our bridges: cables, piers, arches.
 export function drawBridges(W) {
-  const { world, ours, S, cls, road, place, around, nearRoad, deck, edgeOf, G, blockAt, meshOf, grow, penAt, twice, CONCRETE, buildings } = W;
+  const { world, ours, S, cls, road, place, around, nearRoad, deck, edgeOf, G, blockAt, meshOf, grow, penAt, fitAt, twice, mouth, CONCRETE, buildings, known, railing, overs,
+    wet } = W;
   // A suspension bridge: where our deck runs through two or more of the
   // map's buildings in parts (its towers) that stand TOWER m or more over it,
   // a cable each side of the deck over their tops, in their colour: between
@@ -148,7 +158,15 @@ export function drawBridges(W) {
   // ribs beside our road and beyond the roadway of the bridge, or each side
   // of ours if it has none, with hangers down to the deck and braces
   // between the ribs overhead.
-  for (const [d0, L] of spans) if (ours(d0)) arch(d0, L);
+  for (const [d0, L] of spans) if (ours(d0)) {
+    const at = place(d0 + L / 2);
+    arch(d0, L, known(at.x, at.y) || {});
+  }
+  railings();
+  for (const { run, wide } of overs.values()) {
+    const over = run.length && known(run[0][0], run[0][1])?.over;
+    if (over && W.mine(run[0][0], run[0][1])) hangOver(run.filter(([x, y]) => W.near.inside(x, y)), wide / 2 + 0.7, hex(over));
+  }
   const bridges = {
     decks: deck.reduce((t, v, n) => t + (v && !deck[n - 1] ? 1 : 0), 0), piers, arches: spans.length, hung: hangs.length,
     // Metres of deck with another road beside ours, on the same deck.
@@ -214,8 +232,52 @@ export function drawBridges(W) {
       }
     }
   }
-  function arch(d0, L) {
-    const n0 = Math.round(d0 / ROAD_STEP), n1 = Math.round((d0 + L) / ROAD_STEP), wa = road[n0].q.w / 2;
+  // The railing along our decks, on their kerb: in pieces of 5 m tubes on posts, or bars one sees through.
+  function railings() {
+    for (let n = 0; n + 2 < road.length; n += 2) {
+      if (!deck[n] || !deck[n + 2] || twice[n] || !ours(road[n].d) || !railing(n)) continue;
+      const [how, colour] = railing(n), c = hex(colour), [A, B] = [road[n], road[n + 2]];
+      for (const e of [-1, 1]) {
+        if (mouth[e > 0 ? 1 : 0][n] || mouth[e > 0 ? 1 : 0][n + 2]) continue;
+        const [a, b] = [[A, n], [B, n + 2]].map(([p, m]) => { const o = e * (edgeOf(m, e) - 0.05); return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z]; });
+        const F = fitAt(a[0], a[1]), up = ([x, y, z], h) => [x, y, z + h / EX], mid = [0, 1, 2].map(i => (a[i] + b[i]) / 2), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        F.pipe(up(a, 1.12), up(b, 1.12), 0.05, c, { small: false });
+        if (how === 'tubes') for (const h of [0.52, 0.82]) F.pipe(up(a, h), up(b, h), 0.032, c);
+        else F.box(...up(mid, 0.24), l, 0.04, 0.84, Math.atan2(b[1] - a[1], b[0] - a[0]), c, c, { of: 'rails', small: false });
+        F.box(...up(a, 0.2), 0.09, 0.09, 0.92, Math.atan2(b[1] - a[1], b[0] - a[0]), c, c);
+      }
+    }
+  }
+
+  // One of the map's bridges over ours, hung from two cables over two gates, each at the bank it goes over the water from; deck half `half` m wide.
+  function hangOver(run, half, c) {
+    const len = run.at(-1)[3] - run[0][3], over = run.map(([x, y]) => wet(cls.nearest(x, y))), first = over.indexOf(true), last = over.lastIndexOf(true);
+    if (len < 80 || last - first < 20) return;
+    const gates = [Math.max(1, first - 2), Math.min(run.length - 2, last + 2)], span = run[gates[1]][3] - run[gates[0]][3], H = span / 9 + 1.5;
+    const at = (i, e, up) => {
+      const [p, q] = [run[Math.max(0, i - 1)], run[Math.min(run.length - 1, i + 1)]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      return [run[i][0] - ((q[1] - p[1]) / l) * e * half, run[i][1] + ((q[0] - p[0]) / l) * e * half, run[i][2] + up / EX];
+    };
+    // How high the cable hangs over the deck at point i: from gate to gate, and down to its ends.
+    const high = i => {
+      const s = run[i][3], [g0, g1] = gates.map(g => run[g][3]), t = (s - g0) / (g1 - g0);
+      return t < 0 ? 1 + (H - 1) * Math.max(0, 1 - (g0 - s) / (span * 0.35)) : t > 1 ? 1 + (H - 1) * Math.max(0, 1 - (s - g1) / (span * 0.35)) : 1.5 + (H - 1.5) * (2 * t - 1) ** 2;
+    };
+    const pen = ([x, y]) => penAt(x, y, 'road');
+    for (const e of [-1, 1]) {
+      for (let i = 0; i + 2 < run.length; i += 2) {
+        const h = high(i), k = high(i + 2);
+        if (h > 1.05 || k > 1.05) pen(run[i]).beam(at(i, e, h), at(i + 2, e, k), 0.16, c);
+        if (h > 2 && i % 6 === 0) pen(run[i]).beam(at(i, e, 0), at(i, e, h), 0.05, c);
+      }
+      for (const g of gates) { const p = at(g, e * 1.12, H + 0.6); pen(run[g]).beam([p[0], p[1], G.at(p[0], p[1]) - 0.5], p, 0.55, c); }
+    }
+    for (const g of gates) for (const up of [H * 0.62, H + 0.1]) pen(run[g]).beam(at(g, -1.12, up), at(g, 1.12, up), 0.42, c);
+  }
+
+  // How: 'truss': each rib two chords with posts and struts between; 'rib': one box, wide, on two splayed legs at each end; without: a box each.
+  function arch(d0, L, { ours: how = 'box', c: colour }) {
+    const n0 = Math.round(d0 / ROAD_STEP), n1 = Math.round((d0 + L) / ROAD_STEP), wa = road[n0].q.w / 2, c = colour ? hex(colour) : STEEL;
     // How far the roadway of the bridge lies to the right of ours (- left).
     const offs = [];
     for (const [k, surf, pts, bridge] of world.roads || []) {
@@ -229,43 +291,57 @@ export function drawBridges(W) {
       }
     }
     const e = offs.length ? Math.sign(offs.reduce((t, o) => t + o, 0)) || 1 : 0;
-    const ribs = e ? [e * (wa + 0.9), e * (Math.max(...offs.map(o => o * e)) + 0.9)] : [-(wa + 0.9), wa + 0.9];
-    const H = L / 6, N = 32;
-    const at3 = (t, o, up = 0) => {
-      const p = place(d0 + L * t);
-      return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + 4 * H * t * (1 - t) + up, p.dir];
+    const ribs = e ? [e * (wa + 0.9), e * (Math.max(...offs.map(o => o * e)) + 0.9)] : [-(wa + 0.9), wa + 0.9], mid = (ribs[0] + ribs[1]) / 2;
+    const H = L / (how === 'rib' ? 5 : 6), N = Math.round(L / 12), high = t => 4 * H * t * (1 - t);
+    // A place on it: t of its length on, o m right of our road, up m over the deck, as high as it is.
+    const at = (t, o, up) => { const p = place(d0 + L * t); return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + up / EX]; };
+    const beam = (a, b, r) => penAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'road').beam(a, b, r, c);
+    // A box from a to b, w across and h high.
+    const girder = (t0, t1, o0, o1, z0, z1, w, h) => {
+      const P = penAt(...at((t0 + t1) / 2, (o0 + o1) / 2, 0).slice(0, 2), 'road'), q = (t, o, z, s, d) => at(t, o + (s * w) / 2, z + (d * h) / 2);
+      const [a, b] = [[t0, o0, z0], [t1, o1, z1]], ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      for (let k = 0; k < 4; k++) { const [r0, r1] = [ring[k], ring[(k + 1) % 4]]; P.flat([q(...a, ...r0), q(...b, ...r0), q(...b, ...r1), q(...a, ...r1)].reverse(), c); }
     };
-    const quad = (pts, ...n) => {
-      const b = blockAt((pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2), m = meshOf(b, 'road');
-      const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, n, STEEL); });
-      m.quad(v[0], v[1], v[2], v[3]);
-    };
-    for (const o of ribs) {
-      for (let i = 0; i < N; i++) {
-        // A box 1 m across and 1.6 m high, from one point of the rib to the next.
-        const [ax, ay, az, ad] = at3(i / N, o), [bx, by, bz, bd] = at3((i + 1) / N, o);
-        const ra = [Math.cos(ad) * 0.5, -Math.sin(ad) * 0.5], rb = [Math.cos(bd) * 0.5, -Math.sin(bd) * 0.5];
-        const P = (q, r, s, dz) => [q[0] + r[0] * s, q[1] + r[1] * s, q[2] + dz];
-        const A = [ax, ay, az], B = [bx, by, bz];
-        quad([P(A, ra, -1, 0.8), P(A, ra, 1, 0.8), P(B, rb, 1, 0.8), P(B, rb, -1, 0.8)], 0, 0, 1);
-        quad([P(A, ra, -1, -0.8), P(A, ra, 1, -0.8), P(B, rb, 1, -0.8), P(B, rb, -1, -0.8)], 0, 0, -1);
-        for (const s2 of [-1, 1]) quad([P(A, ra, s2, -0.8), P(B, rb, s2, -0.8), P(B, rb, s2, 0.8), P(A, ra, s2, 0.8)], ra[0] * 2 * s2, ra[1] * 2 * s2, 0);
+    if (how === 'rib') {
+      // Its legs come together where it is LEG m over the deck.
+      const LEG = 15, half = Math.abs(ribs[1] - ribs[0]) / 2;
+      const splay = z => half * Math.max(0, 1 - z / LEG);
+      for (let i = 0; i < 2 * N; i++) {
+        const [t0, t1] = [i / (2 * N), (i + 1) / (2 * N)], [z0, z1] = [high(t0), high(t1)], [s0, s1] = [splay(z0), splay(z1)];
+        for (const s of s0 || s1 ? [-1, 1] : [0]) girder(t0, t1, mid + s * s0, mid + s * s1, z0, z1, s ? 2 : 3.2, 2.6);
       }
-      // Hangers every 12 m, where the rib is 3 m or more over the deck.
-      for (let t = 12 / L; t < 1; t += 12 / L) {
-        const [x, y, z, dir] = at3(t, o), base = place(d0 + L * t).z + 1.05;
-        if (z - 0.8 - base < 3) continue;
-        const ux = Math.sin(dir) * 0.12, uy = Math.cos(dir) * 0.12;
-        quad([[x - ux, y - uy, base], [x + ux, y + uy, base], [x + ux, y + uy, z - 0.8], [x - ux, y - uy, z - 0.8]], Math.cos(dir), -Math.sin(dir), 0, 1);
+      // Its cables, slanting both ways to each edge of the deck.
+      for (let k = 2; k < 2 * N - 1; k++) for (const s of [-1, 1]) for (const lean of [-1, 1]) {
+        const t = k / (2 * N), z = high(t) - 1.2, u = t + (lean * z * 0.35) / L;
+        if (z > LEG && u > 0 && u < 1) beam(at(t, mid, z), at(u, mid + s * half, 0.4), 0.045);
       }
+      return;
+    }
+    const truss = how === 'truss', deep = t => 4.6 + 5 * Math.abs(2 * t - 1) ** 2;
+    for (const o of ribs) for (let i = 0; i < N; i++) {
+      const [t0, t1] = [i / N, (i + 1) / N], [z0, z1] = [high(t0), high(t1)];
+      girder(t0, t1, o, o, z0, z1, 1, truss ? 0.9 : 1.6);
+      if (truss) {
+        const [d1, d2] = [deep(t0), deep(t1)];
+        girder(t0, t1, o, o, z0 + d1, z1 + d2, 1, 0.9);
+        beam(at(t0, o, z0), at(t0, o, z0 + d1), 0.22);
+        beam(...(i < N / 2 ? [at(t0, o, z0), at(t1, o, z1 + d2)] : [at(t0, o, z0 + d1), at(t1, o, z1)]), 0.2);
+      }
+      // A hanger down to the deck, where the rib is 3 m or more over it.
+      if (i && z0 > 4) beam(at(t0, o, 0.3), at(t0, o, z0 - 0.4), truss ? 0.2 : 0.1);
     }
     // Braces between the ribs overhead, where one rides 8 m or more under them.
-    for (let t = 0.1; t < 0.95; t += 24 / L) {
-      const [x0, y0, z0] = at3(t, ribs[0], -0.8), [x1, y1, z1, dir] = at3(t, ribs[1], -0.8);
-      if (z0 - place(d0 + L * t).z < 8) continue;
-      const ux = Math.sin(dir) * 0.4, uy = Math.cos(dir) * 0.4;
-      quad([[x0 - ux, y0 - uy, z0], [x0 + ux, y0 + uy, z0], [x1 + ux, y1 + uy, z1], [x1 - ux, y1 - uy, z1]], 0, 0, -1, 1);
-      quad([[x0 - ux, y0 - uy, z0], [x1 - ux, y1 - uy, z1], [x1 - ux, y1 - uy, z1 + 0.8], [x0 - ux, y0 - uy, z0 + 0.8]], -Math.sin(dir), -Math.cos(dir), 0, 1);
+    for (let i = 1; i < N; i++) {
+      const t = i / N, z = high(t), up = truss ? deep(t) : 0;
+      if (z < 9) continue;
+      beam(at(t, ribs[0], z + up), at(t, ribs[1], z + up), 0.3);
+      if (truss && i + 1 < N && high((i + 1) / N) >= 9) for (const [p, q] of [ribs, [...ribs].reverse()]) beam(at(t, p, z + up),
+        at((i + 1) / N, q, high((i + 1) / N) + deep((i + 1) / N)), 0.16);
+      // The first and the last: a gate, crossed.
+      if (truss && (high((i - 1) / N) < 9 || high((i + 1) / N) < 9)) {
+        beam(at(t, ribs[0], z), at(t, ribs[1], z), 0.35);
+        for (const [p, q] of [ribs, [...ribs].reverse()]) beam(at(t, p, z), at(t, q, z + up), 0.2);
+      }
     }
   }
   Object.assign(W, { bridges });

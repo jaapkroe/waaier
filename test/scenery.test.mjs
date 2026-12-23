@@ -593,13 +593,16 @@ test('a bridge is a deck on piers over the land, not a dike; an arch over the Wa
   }
 });
 
-test('a bridge has its parapets and a deck as wide as both roads in a hilly style too: the Golden Gate', need('hawkhill'), () => {
+test('a bridge has its railings and a deck as wide as both roads in a hilly style too: the Golden Gate', need('hawkhill'), () => {
   // Hawk Hill is of a dry hilly style, with the mountain's walls and rails
   // off a bridge. On the Golden Gate the bikes' path and the cars' roadway
-  // beside it share one deck, from parapet to parapet, with no gap down to
+  // beside it share one deck, from railing to railing, each on its kerb, with no gap down to
   // the sea some 64 m below.
   const hh = load('hawkhill'), s = S.build(hh.world, hh.route, { detail: 0 }), place = S.placer(hh.route, s.lat0, s.lon0);
   const P = v => [s.pos[v * 3], s.pos[v * 3 + 1], s.pos[v * 3 + 2]];
+  // Each of the boxes that stand on it (fittings.js): where, and how high, m.
+  const { box } = s.fits, view = new DataView(box.buffer, box.byteOffset), boxes = Array.from({ length: box.length / 32 }, (_, i) =>
+    [view.getFloat32(i * 32, true), view.getFloat32(i * 32 + 4, true), view.getUint16(i * 32 + 16, true) / 200]);
   for (const d of [1100, 1300, 1800]) {
     const p = place(d), out = (off, z = 0) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, z];
     // The triangles of the road and its marks round here, from above: the highest at a spot.
@@ -620,7 +623,8 @@ test('a bridge has its parapets and a deck as wide as both roads in a hilly styl
       }
       return best - p.z;
     };
-    assert.ok(top(out(-2)) > 0.9, `${d} m: a parapet on our left`);
+    assert.ok(top(out(-2)) > 0.2, `${d} m: a kerb on our left`);
+    assert.ok(boxes.some(([x, y, high]) => high > 0.8 && Math.hypot(x - out(-2)[0], y - out(-2)[1]) < 3.5), `${d} m: a railing on it`);
     for (let off = -1; off <= 22; off++) assert.ok(Math.abs(top(out(off))) < 0.3, `${d} m: the deck ${off} m to the right, at ${top(out(off)).toFixed(1)} m`);
   }
 });

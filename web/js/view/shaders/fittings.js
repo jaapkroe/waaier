@@ -334,7 +334,7 @@ void main() {
   highp float turn = aSize.w * TURN, tilt = float(aOf.x) * TURN;
   float taper = aB.a;
   vec3 p = vec3(aPos.xy * size.xy * mix(1.0, taper, aPos.z), aPos.z * size.z), n = aN.xyz;
-  if (aN.z < 0.5) n.z = (1.0 - taper) * 0.5 * dot(abs(n.xy), size.xy) / max(size.z, 0.01);
+  if (abs(aN.z) < 0.5) n.z = (1.0 - taper) * 0.5 * dot(abs(n.xy), size.xy) / max(size.z, 0.01);
   vOn = p;
   vN = n;
   vHalf = vec3(0.5 * size.xy, size.z);

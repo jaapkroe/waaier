@@ -292,7 +292,7 @@ function signs(f) {
     const ahead = [Math.sin(g.dir), Math.cos(g.dir)];
     gl.uniform3f(prog.u.uFace, -ahead[0], -ahead[1], 0);
     gl.uniform3f(prog.u.uBack, ...hex(g.board.back).map(v => v / 255));
-    f.board(prog, [g.x, g.y, g.z * EX], [ahead[1] * g.board.w, -ahead[0] * g.board.w, 0], [0, 0, g.board.h]);
+    f.board(prog, [g.x, g.y, g.z * EX + g.size[2]], [ahead[1] * g.board.w, -ahead[0] * g.board.w, 0], [0, 0, g.board.h]);
   }
   f.over(false);
 }

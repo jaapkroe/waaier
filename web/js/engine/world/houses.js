@@ -1,9 +1,10 @@
 // The houses of the 3D world (scenery.js): where they stand (house.js
 // draws them), how high, beside what, and the streets they face.
-import { BLIND, CHURCHES, FARM, homes, house, part } from '../house.js';
+import { BLIND, FARM, homes, house, isChurch, part } from '../house.js';
+import { DRAW, landmarks, pier, piersOf } from '../landmarks.js';
 import { sideOf } from './classes.js';
 import { PAVED, TOWN } from './land.js';
-import { EX } from './levels.js';
+import { EX, M } from './levels.js';
 import { blend, hash, hex } from './maths.js';
 
 // The buildings the map has in parts.
@@ -72,14 +73,20 @@ export function planStreets(W) {
   // Free ground for a table on a terrace: off the roads and out of the houses.
   const free = (x, y) => { const s = toStreet(x, y, 8); return (!s || s.d > 0.6) && !inHouse(x, y, 0.3); };
   const ctx = { pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
+    apart: (x, y) => toStreet(x, y, 8)?.d ?? 8,
     blooms: season !== 'winter', vine: now.vine };
   Object.assign(W, { toStreet, facing, built, inHouse, ctx });
 }
 
 // The houses and the parts of buildings, where they stand.
 export function drawHouses(W) {
-  const { world, detail, DET, mine, phase, S, snowAt, near, cls, BUCKET, around, wet, deck, G, penAt, far2, buildings, toStreet, built, inHouse, offWays, ctx } = W;
+  const { world, detail, DET, mine, phase, S, snowAt, near, cls, BUCKET, around, wet, deck, G, penAt, fitAt, road, nearRoad, far2, buildings, toStreet, built, inHouse, offWays,
+    ctx } = W;
   phase('houses');
+  // What one knows the road by (landmarks.js): the map's buildings that make room for it, and those it dresses, in a region of their own.
+  const marks = landmarks(world, W.kx, M, (x, y) => near.inside(x, y)).map(l => ({ ...l, R: l.dress ? { ...S, ...l.dress.look } : S }));
+  const cleared = (x, y) => marks.some(l => l.clear && Math.hypot(x - l.x, y - l.y) < l.clear),
+    dressAt = (x, y) => marks.find(l => l.dress && Math.hypot(x - l.x, y - l.y) < l.dress.r);
   // Never on the road: the map's houses and the route's line can lie a few
   // metres apart. How far a footprint stands into the road and pad m beside
   // it, and the bit of road it stands in most; off(x, y): how far a point is
@@ -112,7 +119,7 @@ export function drawHouses(W) {
   };
   // The place's walls and roofs, picked at (x, y), and what each is made of
   // (looks.js's front and roofing); snow on a roof up high.
-  const coloursAt = (x, y, z, kin = null) => { // kin: the seed of its row, where a region's are alike
+  const coloursAt = (x, y, z, kin = null, S = W.S) => { // kin: the seed of its row, where a region's are alike
     const own = S.alike ? kin : null, i = Math.floor(hash(own ?? x * 0.37 + y * 1.3) * S.walls.length), j = Math.floor(hash(own === null ? x + y : own * 1.9) * S.roofs.length),
       of = (v, k) => (Array.isArray(v) ? v[k] : v);
     return { wall: hex(S.walls[i]), front: of(S.front, i), roofC: blend(hex(S.roofs[j]), [236, 240, 243], snowAt(z) * 0.85), roofing: of(S.roofing, j) };
@@ -131,6 +138,7 @@ export function drawHouses(W) {
   };
   const partsOf = { drawn: 0, moved: 0, left: 0, deck: 0 };
   for (const all of buildings) {
+    if (all.some(q => cleared(q.x, q.y))) continue;
     const ground = (g, to) => Math.min(...g.flatMap(q => q.ring.map(([x, y]) => G.at(x + to[0], y + to[1]))));
     const box = g => [Math.min(...g.map(q => q.box[0])), Math.min(...g.map(q => q.box[1])), Math.max(...g.map(q => q.box[2])), Math.max(...g.map(q => q.box[3]))];
     // Where our road crosses a bridge through a building's parts, a slab 3 m
@@ -199,12 +207,15 @@ export function drawHouses(W) {
   // where the last of them stands.
   const houseOffs = (world.houses || []).map(h => (near.inside(h[0], h[1]) ? far2(h[0], h[1]) : 1e9)).sort((a, b) => a - b);
   const housesTo = houseOffs.length > DET.houses ? houseOffs[DET.houses - 1] : Infinity;
-  for (const [mx, my, long, across, ang, ht, roof, kind, more = {}] of world.houses || []) {
-    if (!near.inside(mx, my) || far2(mx, my) > housesTo) continue;
+  for (const its of world.houses || []) {
+    const [mx, my] = its;
+    if (!near.inside(mx, my) || far2(mx, my) > housesTo || cleared(mx, my)) continue;
+    const mark = dressAt(mx, my), { len: long = its[2], wid: across = its[3], ht = its[5], roof = its[6], kind = its[7] } = mark?.dress || {}, ang = its[4],
+      more = mark?.dress.more ? { ...its[8], ...mark.dress.more } : its[8] || {};
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const [hx0, hy0, len, wid] = far2(mx, my) < 80 ? setBack(mx, my, long, across, ca, sa) : [mx, my, long, across];
     // A church's tower stands out beyond its west end.
-    const churchy = CHURCHES.has(kind) && kind !== 'chapel' || (more.use === 'church' && len * wid > 150);
+    const churchy = kind !== 'chapel' && isChurch(kind, more, len * wid);
     const tower = churchy ? 1.6 * Math.max(4.5, Math.min(8, wid * 0.5)) : kind === 'chapel' ? 1 : 0;
     // With its eaves (its region's) at normal and high.
     const eaves = detail > 0 ? 2 * S.eaves : 0, top = G.at(hx0, hy0) + ht, L = len + tower + eaves, W = wid + eaves;
@@ -214,10 +225,16 @@ export function drawHouses(W) {
     houses.kept++;
     const x = hx0 + to[0], y = hy0 + to[1], key = `${Math.floor(x / BUCKET)},${Math.floor(y / BUCKET)}`, is = [x, y, ca, sa, len / 2, wid / 2];
     (built.get(key) || built.set(key, []).get(key)).push(is);
-    is.of = { x, y, len, wid, ang, ht, roof, kind, more, dx: to[0], dy: to[1], seed: x * 0.37 + y * 1.3, near: far2(x, y), kin: null };
+    is.of = { x, y, len, wid, ang, ht, roof, kind, more, dx: to[0], dy: to[1], seed: x * 0.37 + y * 1.3, near: far2(x, y), kin: null, R: mark?.R || S };
     is.home = !BLIND.has(kind) && !FARM.has(kind) && !churchy && len * wid < 600;
     stand.push(is);
   }
+  // In the water, or out in it with water both sides, or a works building by it (a lock's): of concrete, with a flat top.
+  const inWater = ({ x, y, len, wid, kind }) => {
+    const r = Math.max(len, wid) / 2 + 6, wa = (a, c) => wet(cls.nearest(x + a, y + c));
+    return wet(cls.nearest(x, y)) || (wa(r, 0) && wa(-r, 0)) || (wa(0, r) && wa(0, -r)) || (kind === 'service' && (wa(r, 0) || wa(-r, 0) || wa(0, r) || wa(0, -r)));
+  };
+  const piers = piersOf(stand.filter(one => Math.max(one[4], one[5]) < 6 && one.of.near < 60 && inWater(one.of)));
   // Those that stand against each other are a row: of one height and shape,
   // by the seed of the first of them (the southernmost), and turned with
   // their eaves to the street. against(one, k): the home at its side k (house.js's party).
@@ -240,6 +257,7 @@ export function drawHouses(W) {
   for (const one of stand) {
     const h = one.of;
     if (!mine(h.x, h.y)) continue;
+    if (piers.has(one)) { barrier(one, piers.get(one)); continue; }
     h.kin = first(one).of.seed;
     h.party = (one.party || []).map(Boolean);
     const pitched = h.roof ? h.roof !== 'flat' : !h.more.poly || h.len * h.wid < 300;
@@ -249,7 +267,7 @@ export function drawHouses(W) {
       Object.assign(h, { len: h.wid, wid: h.len, ang: h.ang + Math.PI / 2, party: [b, c, d, a] });
     }
     // A long one is a row itself, as far off as one sees that.
-    const n = h.near < 1.5 * DET.glass ? homes(S, h) : 1, ca = Math.cos(h.ang), sa = Math.sin(h.ang);
+    const n = h.near < (detail ? 1.5 * DET.glass : DET.whole) ? homes(h.R, h) : 1, ca = Math.cos(h.ang), sa = Math.sin(h.ang);
     for (let k = 0; k < n; k++) {
       const u = (k - (n - 1) / 2) * (h.len / n), x = h.x + u * ca, y = h.y + u * sa;
       draw({ ...h, x, y, len: h.len / n, ang: h.ang, seed: h.seed + k * 13.7, party: n > 1 ? [h.party[0], k < n - 1 || h.party[1], h.party[2], k > 0 || h.party[3]] : h.party,
@@ -262,18 +280,29 @@ export function drawHouses(W) {
     const spots = [[-L, -half], [0, -half], [L, -half], [L, 0], [L, half], [0, half], [-L, half], [-L, 0]], lies = spots.map(([u, v]) => G.at(...at(u, v))),
       low = Math.min(...lies), z0 = low - 0.3;
     const rise = (px, py) => z0 + (G.at(px, py) - z0) * EX, high = z0 + (Math.max(...lies) - z0) * EX;
-    // In the water, or out in it with water both sides, or a works building
-    // by it (the piers of a storm barrier, a lock): concrete, with a flat top.
-    const r = Math.max(len, wid) / 2 + 6, wa = (a, c) => wet(cls.nearest(x + a, y + c));
-    const inWater = wet(cls.nearest(x, y)) || (wa(r, 0) && wa(-r, 0)) || (wa(0, r) && wa(0, -r)) || (kind === 'service' && (wa(r, 0) || wa(-r, 0) || wa(0, r) || wa(0, -r)));
     const to = detail > 0 || h.near < DET.glass ? toStreet(x, y, 45) : null, street = to?.u || null;
     // Its ground floor a step over the ground on its street's side; never so low that a hill behind it reaches its eaves.
     const reach = street ? Math.abs(street[0] * ca + street[1] * sa) * L + Math.abs(-street[0] * sa + street[1] * ca) * half : 0;
     const before = street ? Math.max(...[-0.7, 0, 0.7].map(k => rise(x + street[0] * reach - street[1] * k * L, y + street[1] * reach + street[0] * k * L))) : high;
     const floor = Math.max(z0 + 0.45, Math.min(before + 0.16, high + 0.16), high + 1.9 - Math.max(2.8, h.ht || 5));
     const k = cls.nearest(x, y);
-    house(ctx, { ...h, z0, rise, floor, wet: inWater, ...coloursAt(x, y, z0, h.kin), street, gap: to ? to.d - reach : 40, town: k === TOWN || k === PAVED,
+    house(h.R === S ? ctx : { ...ctx, region: h.R }, { ...h, z0, rise, floor, wet: inWater(h), ...coloursAt(x, y, z0, h.kin, h.R), street, gap: to ? to.d - reach : 40,
+      town: k === TOWN || k === PAVED,
       covered: (px, py) => inHouse(px, py, 0, one) });
+  }
+  // A pier of a storm barrier, square to our road and as high over it as it is, and the gate from it to the next.
+  function barrier(one, next) {
+    const { x, y, ang, len, wid, near: off } = one.of, { n } = nearRoad(x, y, 80), p = road[n];
+    const a = Math.atan2(Math.cos(p.dir), Math.sin(p.dir)), z0 = G.at(x, y) - 0.4, along = Math.abs(Math.cos(ang - a)) > 0.7;
+    pier({ P: penAt(x, y, 'near', z0), F: off < DET.glass ? fitAt(x, y, z0) : null }, { x, y, l: along ? len : wid, w: along ? wid : len, ang: a, z0,
+      zr: z0 + (p.z - z0) * EX, side: (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir) > 0 ? 1 : -1, next });
+  }
+  for (const { x, y, ang = 0, draw: how, clear } of marks) {
+    if (!how || !mine(x, y)) continue;
+    const spots = [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].map(([a, b]) => G.at(x + a, y + b)), z0 = Math.min(...spots) - 0.3, turn = (ang * Math.PI) / 180;
+    if (clear < 20) { const key = `${Math.floor(x / BUCKET)},${Math.floor(y / BUCKET)}`;
+      (built.get(key) || built.set(key, []).get(key)).push([x, y, 1, 0, clear * 0.7, clear * 0.7]); }
+    DRAW[how]({ P: penAt(x, y, 'near', z0), F: far2(x, y) < 2 * DET.glass ? fitAt(x, y, z0) : null }, { x, y, ang: turn, z0, rise: (px, py) => z0 + (G.at(px, py) - z0) * EX });
   }
   Object.assign(W, { partsOf, houses });
 }

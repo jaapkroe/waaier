@@ -103,7 +103,7 @@ export function drawAlong(W) {
 
 // What its country sets beside our road: lamps, posts, kerbs, wires.
 export function drawRoadside(W) {
-  const { world, detail, ours, C, road, nearRoad, deck, edgeOf, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, ctx } = W;
+  const { world, detail, ours, C, road, nearRoad, deck, edgeOf, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, known, ctx } = W;
   const stood = []; // [x, y, r] of the lamps, posts, poles and trees set below: no car or person stands in one
   // Lamps along our road: in town every 32 m, on a bridge each side every
   // 36 m; not where the map has its own lamps.
@@ -114,6 +114,7 @@ export function drawRoadside(W) {
     for (let n = 0; n < road.length; n++) {
       const p = road[n];
       if (p.d < next || onRoad[n]) continue;
+      if (known(p.x, p.y)?.dark) { next = p.d + 100; continue; }
       if (deck[n]) {
         next = p.d + 36;
         for (const e of [-1, 1]) {

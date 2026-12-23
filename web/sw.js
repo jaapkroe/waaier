@@ -31,6 +31,7 @@ const FILES = [
   '/js/engine/history.js',
   '/js/engine/house.js',
   '/js/engine/junction.js',
+  '/js/engine/landmarks.js',
   '/js/engine/lands.js',
   '/js/engine/lines.js',
   '/js/engine/looks.js',

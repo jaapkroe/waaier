@@ -208,7 +208,7 @@ export function cutRoad(W) {
 export function drawRoad(W) {
   const {
     phase, ours, road, stops, farCuts, side, across, topOf, surface, deck, edgeOf, blockAt, meshOf, grow, atZebra, twice, onRoad, mouth, bare, beside,
-    rails, detail, C, S,
+    rails, detail, C, S, railing,
   } = W;
   phase('road');
   const CONCRETE = hex('#bdbab2'), DECK = hex('#a9a7a0'), RAIL = hex('#9aa3a8');
@@ -264,9 +264,11 @@ export function drawRoad(W) {
       wall(e * wa, e * (wa + 0.45), e * wb, e * (wb + 0.45), 0, 0, LEVEL, DECK);
       if (!o?.deck || !q?.deck) continue;
       const w0 = e * (ea - 0.15), w1 = e * (ea + 0.05), v0 = e * (eb - 0.15), v1 = e * (eb + 0.05);
-      wall(w0, w0, v0, v0, -0.1, 1.05, aside(-e));
-      wall(w0, w1, v0, v1, 1.05, 1.05, LEVEL);
-      wall(w1, w1, v1, v1, 1.05, -1.1, aside(e));
+      // Of concrete all the way up, or a kerb under a railing (bridges.js).
+      const up = railing(a) ? 0.24 : 1.05;
+      wall(w0, w0, v0, v0, -0.1, up, aside(-e));
+      wall(w0, w1, v0, v1, up, up, LEVEL);
+      wall(w1, w1, v1, v1, up, -1.1, aside(e));
       if (ea > wa + 1 || eb > wb + 1) {
         wall(e * (wa + 0.45), e * (ea - 0.15), e * (wb + 0.45), e * (eb - 0.15), -0.1, -0.1, LEVEL, DECK);
         wall(e * (wa + 0.5), e * (wa + 0.5), e * (wb + 0.5), e * (wb + 0.5), -0.1, 0.75, aside(e, 1), RAIL);
@@ -293,7 +295,7 @@ export function drawRoad(W) {
       if (!decked && !(rails[e][a] && rails[e][c])) continue;
       const [ea, eb] = decked ? [edgeOf(a, s), edgeOf(c, s)] : [wa + 0.6, wb + 0.6];
       if (decked) flat(s * wa, s * ea, s * wb, s * eb, 0, 0, null, DECK);
-      flat(s * ea, s * ea, s * eb, s * eb, decked || wall ? -1.1 : 0.45, decked ? 1.05 : 0.75, out, decked ? CONCRETE : hex(wall ? S.stone : rail.c));
+      flat(s * ea, s * ea, s * eb, s * eb, decked || wall ? -1.1 : 0.45, decked ? (railing(a) ? 0.24 : 1.05) : 0.75, out, decked ? CONCRETE : hex(wall ? S.stone : rail.c));
     }
   }
   // How the side of the road lies in its first metres, for who stands or

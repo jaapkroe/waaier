@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FACE_TRIS, FIT, FITS, Fits, Fitter, OPENINGS, STUFFS, TRIS } from '../web/js/engine/fittings.js';
 import { homes, house } from '../web/js/engine/house.js';
+import { DRAW, LANDMARKS, pier, piersOf } from '../web/js/engine/landmarks.js';
 import { FRONTS, FRONT_AT, Pen, area, earcut, thing, along } from '../web/js/engine/things.js';
 import { MATERIALS } from '../web/js/engine/scenery.js';
 import { OWN, REGIONS, country, region } from '../web/js/engine/looks.js';
@@ -172,7 +173,7 @@ test('each kind of fitting has its model, of as many triangles as is counted', (
 // is the way it faces, one way or the other.
 function madeOf(style, h = {}, colour = 0) {
   const R = region(style), pickOf = (v, n) => (Array.isArray(v) ? v[colour % n] : v);
-  const { m, ctx } = ctxAt(0, { region: R }), got = { walls: new Set(), roof: new Set() };
+  const { m, ctx } = ctxAt(1, { region: R, glass: 30, whole: 0 }), got = { walls: new Set(), roof: new Set() };
   house(ctx, { x: 0, y: 0, len: 10, wid: 8, ang: 0.4, ht: 9, roof: 'gabled', kind: 'house', more: {}, z0: 0, wall: [200, 180, 160], roofC: [90, 90, 90],
     front: pickOf(R.front, R.walls.length), roofing: pickOf(R.roofing, R.roofs.length), seed: 0.3, near: 50, ...h });
   for (const [a, b, c] of m.all.near.t) {
@@ -253,4 +254,36 @@ test('a power line hangs on pylons where the map has its points, its wires only 
   // They are too thin to throw a shadow (shaders/ground.js's CAST_VS); the pylon's legs do.
   assert.ok(normal.m.all.deco.v.every(v => v[5] === 0 && v[7] === 1), 'no shadow of a wire');
   assert.ok(normal.m.all.near.v.some(v => v[7] === 0), 'one of a pylon');
+});
+
+// What one knows a road by (landmarks.js): each draws something whole, stands
+// on the ground, and costs no more than a street of houses.
+test('each landmark stands on its ground, whole, and is not dear', () => {
+  for (const l of LANDMARKS) {
+    assert.ok(l.draw || l.dress, 'it draws, or dresses what the map has');
+    if (!l.draw) continue;
+    for (const detail of [0, 1]) {
+      const { m, ctx } = ctxAt(detail), D = { P: ctx.pen(0, 0, 'near'), F: detail ? ctx.fit(0, 0, 100) : null };
+      DRAW[l.draw](D, { x: 0, y: 0, ang: 0.4, z0: 100, rise: () => 100.3 });
+      const { v, t } = m.all.near, z = v.map(p => p[2]);
+      assert.ok(v.every(p => p.flat().every(Number.isFinite)), `${l.draw}: numbers`);
+      assert.ok(Math.min(...z) <= 100.3 && Math.max(...z) > 107, `${l.draw}: from ${Math.min(...z)} to ${Math.max(...z)}`);
+      assert.ok(t.length < 3000, `${l.draw}: ${t.length} triangles`);
+    }
+  }
+});
+
+// The barrier in the Oosterschelde: of what stands in the water the square
+// ones in a row are its piers, each gate from one to the next once; one
+// alone, or a long quay, is none.
+test('the piers of a storm barrier are found by their row', () => {
+  const row = [0, 45, 90, 135].map(y => [0, y, 1, 0, 4.9, 4.8]), alone = [900, 0, 1, 0, 4.9, 4.8], quay = [0, 180, 1, 0, 30, 4], piers = piersOf([...row, alone, quay]);
+  assert.deepEqual([...piers.keys()], row);
+  assert.deepEqual(row.map(o => piers.get(o)), [row[1], row[2], row[3], null]);
+  const { m, ctx } = ctxAt(1);
+  pier({ P: ctx.pen(0, 0, 'near'), F: ctx.fit(0, 0, 0) }, { x: 0, y: 0, l: 9.8, w: 9.6, ang: Math.PI / 2, z0: 0, zr: 8, side: 1, next: row[1] });
+  // Between the pillars one looks through: no wall across the middle, from the road to the box.
+  const { v, t } = m.all.near, across = t.filter(k => k.every(i => Math.abs(v[i][0]) < 1.6 && v[i][2] > 8.5 && v[i][2] < 13.5 && Math.abs(Math.abs(v[i][1]) - 2.6) > 0.7));
+  assert.equal(across.length, 0);
+  assert.ok(Math.max(...v.map(p => p[2])) > 26, 'its cylinders 19 m over the road');
 });

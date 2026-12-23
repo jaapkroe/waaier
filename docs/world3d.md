@@ -204,9 +204,9 @@ height of the first time, and where the route crosses itself at a junction
   (but along a kerb), and the line down the middle as the country paints it,
   or as that stretch of the route has them;
 - on a bridge (where the road runs high over the land for a while, and over
-  water somewhere on the way) a deck with parapets and piers; another road
+  water somewhere on the way) a deck on piers, at its edge a railing, or in the hills a parapet; another road
   of the map on the same bridge on the same deck; over a wide river a steel
-  arch; where its deck runs through two or more of the map's towers (tall
+  arch, of lattice on the Waalbrug and one rib on De Oversteek (`BRIDGES` in `landmarks.js`); where its deck runs through two or more of the map's towers (tall
   parts of buildings), a suspension bridge: a cable on each side over their
   tops, sagging between them and down to the deck beyond them, with hangers
   to it and no piers under it;
@@ -305,6 +305,9 @@ rows are alike.
   have balconies, a school or an office bands of windows, a farm big doors. A church has
   buttresses, a round end and a tower, a mill sails, houses on the Moselle
   half-timbering.
+- **Its garden.** Before a house that stands back from the street a hedge, a wall or
+  a fence, as its region has them (`garden` in looks.js), along the footway and back to its corners, open where a path of slabs leads to
+  the door.
 
 Houses, lamps and what else stands alone are as high as they
 are, beside the trees and the riders, though the ground is drawn steeper
@@ -325,6 +328,16 @@ light, and are of boards, brick, stone, metal or leaves. What a shop's sign says
 of its country (`wordsOf`). The smallest are drawn only near (`bits` in
 `LEVELS`), and of a window far off its face alone.
 
+**Landmarks** (`web/js/engine/landmarks.js`). The buildings one knows a road by, of
+which the map has a bare outline or nothing, each at its place on the earth (`LANDMARKS`), so
+also beside a road of one's own: the tower on the Ventoux, the Belvédère on the
+Furka, the memorial on the Fuscher Törl, the island church and the castle of Bled, the winding towers of
+Arenberg, the cross on Mount Royal. The map's buildings there make room (`clear`), or look
+as they do in life (`dress`: Monte Sante Marie of brick, the inn on the Ballon
+clad in slate). The piers of the barrier in the Oosterschelde are found by how
+they stand, square ones in the water in a row (`piersOf`): two pillars one looks
+through between, a steel box and two cylinders on them, and a gate from each to the next.
+
 **Things of the map.** Where the map has them, not on the road nor on a
 roof: wind turbines facing the south-west, towers, masts, monuments, crosses,
 fountains, benches, bus shelters, traffic lights, lamps; a crossing on our
@@ -339,9 +352,12 @@ columns, one just beside each road under it; one over our road clears it
 (`RAIL_CLEAR`), and the railway on either side climbs to it on a bank, which
 ends at its own slope where the map's railway ends.
 
-**Town signs.** Where the road comes into a built-up place, a sign with the
+**Signs** (`world/signs.js`). Where the road comes into a built-up place, a sign with the
 nearest place's name as its country signs it, on the side the riders keep
-to.
+to; a stone every kilometre of a climb; and at each hairpin its board, on the
+roads whose hairpins have one (`BENDS` in `landmarks.js`: the Alpe, the
+Stelvio, the Vršič, the Glockner, the Kitzbüheler Horn, each as there). The board, its posts and the stone are fittings; what is on them is a picture
+(`view/signs3d.js`).
 
 **Other roads, as one surface** (`web/js/engine/paving.js`,
 `web/js/engine/junction.js`). Each of the map's roads near ours is a band
@@ -574,14 +590,11 @@ was (`worn` in `RIDER_FS`). The bike's frame, the helmet, the shoes and
 the clothes are their smooth paint alone, and when frames are slow
 (`plain`) all is.
 
-**The signs** (`web/js/view/signs3d.js`) stand on the verge, across the road
-towards the riders as they come: the bends of the Alpe, the kilometres of a
-climb and the names of the towns, each a picture on a board, drawn by the
-app, lit as it faces; the back of a board is metal grey, of a stone the
-stone's white. Their faces and posts are worn by the weather as what they are
-made of is (`SURFACES`, `weather`), of only its light and dark, so they keep
-their paint's colour; with a model's picture of it, where there is one, they
-are drawn again (`surfaceOf`).
+**The signs** (`web/js/view/signs3d.js`): what is on each board or stone, a picture
+drawn by the app, lit as it faces. It is worn by the weather as what it is made of
+is (`SURFACES`, `weather`), of only its light and dark, so it keeps
+its paint's colour; with a model's picture of it, where there is one, it is
+drawn again (`surfaceOf`).
 
 ### Pictures
 

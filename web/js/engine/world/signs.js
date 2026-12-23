@@ -1,13 +1,20 @@
 // The signs along our road in the 3D world (scenery.js).
+import { bendsAt } from '../landmarks.js';
+import { hex } from '../things.js';
 import { camera, hidden } from './camera.js';
 import { PAVED, TOWN } from './land.js';
 import { ROAD_STEP } from './levels.js';
 import { hairpins } from './line.js';
 import { wrap } from './maths.js';
 
+// How big a sign is, m: its board, wide and high, and how far up it hangs (a stone: 0); a town's as long as its name.
+const SIZE = { alpe: [1.5, 0.8, 2.15], stelvio: [0.74, 1.05, 1.5], vrsic: [0.66, 0.6, 1.6], glockner: [1.2, 0.62, 1.55], kitzhorn: [1.05, 0.5, 1.5], km: [0.44, 1, 0] };
+export const sized = g => ({ ...g, size: SIZE[g.look || g.kind] || [Math.min(2.4, 0.5 + g.name.length * 0.13), 0.75, 1.85] });
+const ZINC = hex('#9aa0a6'), OAK = hex('#6b5138'), STONE = hex('#e6e3d8');
+
 // The signs on a climb and at a town.
 export function putSigns(W) {
-  const { world, route, ours, phase, hill, signsOf, riding, cls, road, place, BUCKET, deck, G, L, onRoad, built } = W;
+  const { world, route, ours, phase, hill, signsOf, riding, cls, road, place, BUCKET, deck, G, L, onRoad, built, fitAt } = W;
   phase('signs');
   // On the verge, in front of a wall (it is drawn over the picture, so
   // behind one it would seem to stand on it): the board of a hairpin on the
@@ -16,8 +23,22 @@ export function putSigns(W) {
   // land falls away on theirs (a wall stands there) and not on the other.
   // Each with dir: the way its face looks away from, as place's.
   const signs = [];
+  // The picture on it is signs3d.js's; what it is painted on stands here: a board as thick as it is, on its posts, or a stone.
+  const add = g => {
+    const s = sized(g), [w, h, foot] = s.size, F = fitAt(g.x, g.y, g.z), a = -g.dir, back = o => [g.x + Math.sin(g.dir) * o, g.y + Math.cos(g.dir) * o];
+    signs.push(s);
+    if (!foot) { F.box(...back(0.12), g.z - 0.3, w, 0.22, h + 0.3, a, STONE, STONE, { of: 'stone', small: false }); return; }
+    const wood = g.look === 'kitzhorn', c = wood ? OAK : ZINC;
+    F.box(...back(0.03), g.z + foot, w, 0.04, h, a, c, c, { of: wood ? 'boards' : 'metal', small: false });
+    for (const e of w > 0.7 ? [-0.3, 0.3] : [0]) {
+      const [x, y] = back(0.085), px = x + Math.cos(g.dir) * e * w, py = y - Math.sin(g.dir) * e * w;
+      if (wood) F.box(px, py, g.z - 0.3, 0.1, 0.1, foot + h + 0.35, a, c, c, { small: false }); else F.cyl(px, py, g.z - 0.3, g.z + foot + h - 0.04, 0.035, 0.035, 8, c, c,
+        { of: 'metal', small: false });
+    }
+  };
   const half = d => road[Math.min(road.length - 1, Math.round(d / ROAD_STEP))].q.w / 2;
-  if (signsOf.has('bends')) {
+  const board = bendsAt(world.lat0, world.lon0) || (signsOf.has('bends') ? { look: 'alpe' } : null);
+  if (board) {
     const bends = hairpins(route);
     bends.forEach((bd, i) => {
       if (!ours(bd.d)) return;
@@ -33,7 +54,7 @@ export function putSigns(W) {
       }, 0);
       const inside = bd.turn > 0 ? 1 : -1, e = seen(-inside) > seen(inside) ? -inside : inside;
       const at = at2(e), from = camera(place, bd.d - 40);
-      signs.push({ kind: 'bend', n: bends.length - i, ele: Math.round(z), ...at, z, dir: Math.atan2(at.x - from.x, at.y - from.y) });
+      add({ kind: 'bend', look: board.look, n: board.up ? i + 1 : bends.length - i, ele: Math.round(z), turn: bd.turn, ...at, z, dir: Math.atan2(at.x - from.x, at.y - from.y) });
     });
   }
   if (signsOf.has('km')) {
@@ -42,7 +63,7 @@ export function putSigns(W) {
       const d0 = km * 1000, { x, y, z, dir } = place(d0), q = place(Math.min(route.total - 1e-6, d0 + 1000)), wa = half(d0);
       const falls = e => L.at(x + Math.cos(dir) * e * (wa + 4), y - Math.sin(dir) * e * (wa + 4)) < z - 1.2;
       const e = hill && falls(riding) && !falls(-riding) ? -riding : riding, w = wa + 0.25;
-      signs.push({ kind: 'km', left: Math.round((route.total - d0) / 1000),
+      add({ kind: 'km', left: Math.round((route.total - d0) / 1000),
         grade: ((q.z - z) / Math.max(1, Math.min(1000, route.total - d0))) * 100, x: x + Math.cos(dir) * e * w, y: y - Math.sin(dir) * e * w, z, dir });
     }
   }
@@ -72,7 +93,7 @@ export function putSigns(W) {
         for (const t of towns) { const dd = Math.hypot(t[0] - at0.x, t[1] - at0.y); if (dd < bd) { bd = dd; best = t; } }
         if (best && !(best[2] === last && p.d - lastD < 2500)) {
           const w = riding * (at0.q.w / 2 + 1.2);
-          if (ours(p.d)) signs.push({ kind: 'town', name: best[2], x: at0.x + Math.cos(at0.dir) * w, y: at0.y - Math.sin(at0.dir) * w, z: at0.z, dir: at0.dir });
+          if (ours(p.d)) add({ kind: 'town', name: best[2], x: at0.x + Math.cos(at0.dir) * w, y: at0.y - Math.sin(at0.dir) * w, z: at0.z, dir: at0.dir });
           last = best[2]; lastD = p.d;
         }
         out = 0;

@@ -57,7 +57,7 @@ picture at once, so that is done in tiles that overlap and are blended.
 
 One for each of `MATERIALS` in `engine/scenery.js` (the ground and the
 roads), `KIT` in `view/rider3d.js` (the riders' skin and hair, their
-tyres), `SURFACES` in `view/signs3d.js` (the signs' faces and posts) and
+tyres), `SURFACES` in `view/signs3d.js` (the signs' faces) and
 `FRONTS` in `engine/things.js` (the houses' walls and roofs), from
 the words `WORDS` has for it: a photo straight from above, or of a wall or
 roof straight on, in its own colours, wrapped both ways, kept smaller for what is seen small (`LISTS`).

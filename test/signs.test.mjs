@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LANDS } from '../web/js/engine/looks.js';
+import { sized } from '../web/js/engine/world/signs.js';
 import { SURFACES, boardOf } from '../web/js/view/signs3d.js';
 
 globalThis.DOMMatrix ??= class { scale() { return this; } };
@@ -26,9 +27,9 @@ const context = () => {
 };
 
 const SIGNS = [
-  { kind: 'bend', n: 21, ele: 1850 }, { kind: 'km', left: 13, grade: 10.4 },
+  ...['alpe', 'stelvio', 'vrsic', 'glockner', 'kitzhorn'].map(look => ({ kind: 'bend', look, n: 21, ele: 1850, turn: 1 })), { kind: 'km', left: 13, grade: 10.4 },
   ...Object.keys(LANDS).flatMap(land => ['Ax', 'Saint-Martin-de-la-Porte-sur-Arc'].map(name => ({ kind: 'town', name, land }))),
-];
+].map(sized);
 
 // Every sign, a town's of each country with a short name and a long one,
 // is drawn within the board boardOf gives it, its foot in the middle.

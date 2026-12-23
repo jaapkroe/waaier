@@ -1,0 +1,308 @@
+// The buildings one knows a road by: those of which the map has a bare
+// outline, or nothing. Each has its place on the earth (LANDMARKS), so it
+// stands beside any road that comes by, ours or a rider's own; the map's
+// buildings make room for it (clear) or are dressed as they are (dress).
+// The piers of the Oosterschelde's barrier are found by how they stand
+// (piersOf). Drawn as house.js draws. No DOM. docs/world3d.md, "Landmarks".
+import { hash, hex, made } from './things.js';
+
+const WHITE = hex('#e6e4dc'), RUBBLE = hex('#a89d8a'), OCHRE = hex('#b08f62'), CONCRETE = hex('#8d8370'), PALE = hex('#ccd3d7'), TUBE = hex('#eceeee'), DARK = hex('#3b3f44');
+const RED = hex('#b23a30'), IRON = hex('#4d4a46'), TILES = hex('#8f4a38'), GREEN = hex('#2f5a3e'), CREAM = hex('#e9e2cf'), LEAF = ['#4d5f30', '#586b38', '#43552c'].map(hex);
+
+// at: [latitude, longitude] of its middle; ang: how far its length is turned, degrees anticlockwise from east;
+// clear: the map's own buildings within so many m of it are left out; draw: one of DRAW, below, in their place;
+// dress: how those within r m look, over what the map and their region say (look: of looks.js's REGIONS; the rest of house.js's h).
+export const LANDMARKS = [
+  // The tower on the Ventoux, and the weather station at its foot.
+  { at: [44.173763, 5.277765], ang: 17, clear: 14, draw: 'mast',
+    dress: { r: 80, look: { front: 'plaster', walls: ['#dedbd1'], shuts: 0, balconies: 0, porch: 0, window: [0.9, 1.1] },
+    roof: 'flat' } },
+  // The Belvédère in the hairpin over the Rhone glacier: rubble, green shutters, a roof of zinc, and a round room in red boards.
+  { at: [46.57668, 8.388365], dress: { r: 12, ht: 9.6, roof: 'mansard', more: { fm: 'stone', fc: '#a79f8e', rc: '#858c90', rm: 'metal' },
+    look: { shutters: ['#4a6b4c'], shuts: 1, frame: '#8e4038', panes: ['cross'], uppers: 0, balconies: 0, porch: 0, wide: 2.1, round: ['granite'], band: 0.16, chimneys: 1 } } },
+  { at: [46.576819, 8.388213], clear: 5, draw: 'bay' },
+  // The memorial on the Fuscher Törl.
+  { at: [47.118455, 12.82893], ang: 30, clear: 6, draw: 'cairn' },
+  // The church on the island of Bled, and the castle on its cliff.
+  { at: [46.36240, 14.09012], ang: 13, clear: 95, draw: 'isle' },
+  { at: [46.36985, 14.10060], ang: -36, draw: 'keep', dress: { r: 75, roof: 'hipped', more: { fc: '#ddd2bd', rc: '#8a4a3a', rm: 'roof_tiles' },
+    look: { uppers: 0, balconies: 0, porch: 0, shuts: 0, flowers: 0, pitch: 44, window: [0.8, 1.2], eaves: 0.4 } } },
+  // The winding towers of the mine of Arenberg.
+  { at: [50.38511, 3.42670], ang: 33, clear: 9, draw: 'winding' },
+  { at: [50.38462, 3.42606], ang: 33, clear: 9, draw: 'winding' },
+  // The inn below the Ballon d'Alsace: long, cream under dark slate.
+  { at: [47.832772, 6.840592], dress: { r: 12, wid: 15, ht: 9.4, roof: 'hipped', more: { fc: '#e9e0cc', rc: '#5f5750' },
+    look: { uppers: 1, upper: ['#565a5e'], balconies: 0, shuts: 0.3, row: null } } },
+  // Saint-Ferréol at Huez: a square tower of stone under a pyramid of it.
+  { at: [45.077423, 6.053269], dress: { r: 6, len: 21, wid: 9, kind: 'church',
+    look: { church: { wall: '#b1a793', of: 'stone', roof: '#5b5a57', roofOf: 'slate', spire: 1, copper: 0 } } } },
+  // Monte Sante Marie, all of brick.
+  { at: [43.28150, 11.54834], dress: { r: 260, look: { walls: ['#a5694c', '#9a6048', '#ad7354'], front: 'brick', wall: '#a5694c' } } },
+  // The cross on Mount Royal.
+  { at: [45.5086, -73.5874], ang: 35, draw: 'cross' },
+];
+
+// The roads whose hairpins have a board each (view/signs3d.js draws it): look: how it is there; up: counted from the foot, not down to the top; within r m.
+const BENDS = [{ at: [45.09, 6.07], r: 8000, look: 'alpe' }, { at: [46.53, 10.5], r: 9000, look: 'stelvio' }, { at: [46.44, 13.76], r: 9000, look: 'vrsic', up: true },
+  { at: [47.13, 12.82], r: 9000, look: 'glockner', up: true }, { at: [47.47, 12.42], r: 5000, look: 'kitzhorn', up: true }];
+export const bendsAt = (lat, lon) => BENDS.find(b => Math.hypot(lat - b.at[0], (lon - b.at[1]) * Math.cos((lat * Math.PI) / 180)) * 111195 < b.r) || null;
+
+// Bridges as they are, within r m of a place. ours: how the arch over the river goes on a bridge of our road ('truss': two ribs of lattice;
+// 'rib': one, on splayed legs), of colour c. over: one of the map's over ours, hung from cables between two gates of colour over.
+// dark: no lamps there. rail: at the edge of its deck bars or tubes one looks through, of that colour; without, what is there is as its region's (world/bridges.js).
+const BRIDGES = [
+  { at: [51.8525, 5.8712], r: 700, ours: 'truss', c: '#c9bea6', rail: ['bars', '#d2c8b2'] }, // the Waalbrug
+  { at: [51.8566, 5.8395], r: 700, ours: 'rib', c: '#e3e5e2', rail: ['bars', '#b9bdbc'] }, // De Oversteek
+  { at: [49.9437, 7.0461], r: 300, over: '#56705a' }, // at Wehlen, over the Moselle
+  { at: [37.8199, -122.4786], r: 1500, rail: ['bars', '#a14744'] }, // the Golden Gate
+  { at: [51.62, 3.69], r: 9000, dark: true, rail: ['tubes', '#e9ebea'] }, // the barrier in the Oosterschelde
+];
+export const bridgeAt = (lat, lon) => BRIDGES.find(b => Math.hypot(lat - b.at[0], (lon - b.at[1]) * Math.cos((lat * Math.PI) / 180)) * 111195 < b.r) || null;
+
+// Those a world has: with x, y (m) of its grids, where these reach (inside(x, y)).
+export const landmarks = (world, kx, m, inside) => LANDMARKS.map(l => ({ ...l, x: (l.at[1] - world.lon0) * kx, y: (l.at[0] - world.lat0) * m })).filter(l => inside(l.x, l.y));
+
+// ---------- the storm barrier ----------
+
+// Of the map's buildings in the water ([x, y, , , half length, half width], as world/houses.js stands them) those that are piers of a
+// barrier: some 10 m each way, three or more in a row at most STEP m apart. Gives Map(one -> the next in its row, or null).
+const STEP = 52;
+export function piersOf(wet) {
+  const some = wet.filter(o => Math.min(o[4], o[5]) > 3 && Math.max(o[4], o[5]) < 6), out = new Map();
+  const near = (o, but = []) => some.filter(p => p !== o && !but.includes(p) && Math.hypot(p[0] - o[0], p[1] - o[1]) < STEP);
+  for (const o of some) {
+    const by = near(o);
+    if (by.length > 1 || (by.length && near(by[0], [o]).length)) out.set(o, null);
+  }
+  // Each gate once: toward the neighbour that lies more to the north.
+  for (const o of out.keys()) out.set(o, near(o).filter(p => out.has(p) && (p[1] > o[1] || (p[1] === o[1] && p[0] > o[0])))[0] || null);
+  return out;
+}
+
+// A pier, of l along the road and w across it, turned ang: on the bed of the sea (z0) two pillars one looks through between, up to 6 m over the
+// road (zr), a steel box on them, and the two cylinders that lift its gates, up to 19 m; from it to the next ([x, y]) the gate, a frame of
+// white tubes over a wall, over the water. side: 1 where the road lies to the left of ang, -1 to the right.
+export function pier({ P, F }, { x, y, l, w, ang, z0, zr, side, next }) {
+  const ca = Math.cos(ang), sa = Math.sin(ang), at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z], b2 = v => at(0, v, 0).slice(0, 2);
+  const box = (D, u, v, z, a, b, h, side2, top, o) => { const [px, py] = at(u, v, 0); D.box(px, py, z, a, b, h, ang, side2, top, o); };
+  const deep = 2.9, v0 = w / 2 - deep / 2 + 0.2;
+  // Its foot, wider, to just over the water.
+  box(P, 0, 0, z0 - 5, l + 0.6, w + 1.6, 5 + Math.max(0.7, Math.min(1.6, zr - z0 - 1.8)), CONCRETE.map(c => c * 0.8), CONCRETE.map(c => c * 0.9), made('plaster'));
+  for (const s of [-1, 1]) {
+    const [px, py] = b2(s * v0);
+    P.box(px, py, z0 + 0.4, l * 0.82, deep, zr + 6 - z0 - 0.4, ang, CONCRETE, CONCRETE, made('plaster'));
+    // A collar round its head, and where the road passes.
+    P.box(px, py, zr + 5.5, l * 0.88, deep + 0.4, 0.5, ang, CONCRETE.map(c => c * 1.12), null, 0, true);
+  }
+  // Between them, what carries the machines.
+  box(P, 0, 0, zr - 1.6, l * 0.7, w - 2 * deep + 0.6, 1.2, PALE, PALE, 0);
+  // The steel box, with a ledge under its lid.
+  const [bx, by] = b2(0);
+  P.box(bx, by, zr + 6, l, w + 0.5, 2.7, ang, PALE, PALE.map(c => c * 0.94), 0, true);
+  P.box(bx, by, zr + 8.5, l + 0.5, w + 1, 0.22, ang, TUBE, TUBE, 0, true);
+  const lift = l * 0.27;
+  for (const s of [-1, 1]) {
+    const [cx, cy] = at(s * lift, 0, 0);
+    P.cyl(cx, cy, zr - 0.6, zr + 19, 0.62, 0.62, 10, TUBE, TUBE);
+    for (const z of [9, 18.6]) P.cyl(cx, cy, zr + z, zr + z + 0.45, 0.85, 0.85, 10, PALE, PALE);
+  }
+  if (F) {
+    for (const s of [-1, 1]) {
+      const [cx, cy] = at(s * lift, 0, 0);
+      F.cyl(cx, cy, zr + 13.5, zr + 13.75, 0.76, 0.76, 10, PALE, PALE);
+      F.cyl(cx, cy, zr + 19.05, zr + 19.9, 0.12, 0.06, 6, DARK);
+      // Railings: round the lid, and of a landing halfway up between the pillars.
+      const [rx, ry] = b2(s * (w / 2 + 0.4)), [qx, qy] = at(s * (l / 2 + 0.2), 0, 0);
+      F.box(rx, ry, zr + 8.72, l + 0.4, 0.05, 1, ang, TUBE, TUBE, { of: 'rails', small: false });
+      F.box(qx, qy, zr + 8.72, w + 0.8, 0.05, 1, ang + Math.PI / 2, TUBE, TUBE, { of: 'rails', small: false });
+      const [ux, uy] = at(s * (l * 0.41), 0, 0);
+      F.box(ux, uy, zr + 2.6, 0.9, w - 2 * deep + 0.4, 0.12, ang, TUBE, TUBE, { of: 'metal' });
+      F.box(ux + s * ca * 0.42, uy + s * sa * 0.42, zr + 2.7, w - 2 * deep + 0.4, 0.05, 1, ang + Math.PI / 2, TUBE, TUBE, { of: 'rails' });
+      F.beam(at(s * l * 0.36, -w / 2 + deep, zr + 2.7), at(s * l * 0.36, w / 2 - deep, zr + 5.9), 0.07, TUBE);
+      F.beam(at(s * l * 0.36, w / 2 - deep, zr + 2.7), at(s * l * 0.36, -w / 2 + deep, zr + 5.9), 0.07, TUBE);
+    }
+    // On the road's side the stairs up, in a cage of white tubes; on the box its mark.
+    const v = side * (w / 2 + 0.95), u0 = -l * 0.3, u1 = l * 0.12;
+    for (let k = 0; k < 3; k++) {
+      const [a, b] = k % 2 ? [u1, u0] : [u0, u1], z = zr + 2.85 * k;
+      F.plank(at(a, v, z + 0.1), at(b, v, z + 2.85), 0.8, 0.16, TUBE, TUBE, { of: 'metal', small: false });
+      for (const o of [-0.42, 0.42]) F.beam(at(a, v + o, z + 1.1), at(b, v + o, z + 3.85), 0.03, TUBE);
+      const [lx, ly] = at(b + Math.sign(b - a) * 0.5, v, 0);
+      F.box(lx, ly, z + 2.8, 1, 1, 0.1, ang, TUBE, TUBE, { of: 'metal', small: false });
+    }
+    for (const u of [u0 - 0.9, u1 + 0.9]) for (const o of [-0.5, 0.5]) { const [px, py] = at(u, v + o, 0); F.cyl(px, py, zr - 0.5, zr + 9.5, 0.05, 0.05, 6, TUBE); }
+    const s = l / 2 + 0.04;
+    for (const e of [-1, 1]) F.pipe(at(e * (s - 0.02), 0, zr + 7.4), at(e * (s + 0.05), 0, zr + 7.4), 0.55, PALE.map(c => c * 0.8), { small: false });
+  }
+  if (!next) return;
+  // The gate, along the line to the next: its head under the road, its foot in the water where that is near.
+  const L = Math.hypot(next[0] - x, next[1] - y), ux = (next[0] - x) / L, uy = (next[1] - y) / L, a = l / 2 - 0.6, b = L - l / 2 + 0.6, on = (t, z, o = 0) =>
+    [x + ux * t - uy * o, y + uy * t + ux * o, z], hi = zr - 0.9, lo = Math.min(z0 + 1.3, hi - 2.6), turn = Math.atan2(uy, ux), [mx, my] = on((a + b) / 2, 0);
+  P.box(mx, my, lo, b - a, 0.3, hi - lo, turn, PALE.map(c => c * 0.72), PALE.map(c => c * 0.8));
+  if (!F) return;
+  for (const o of [-1.1, 1.1]) {
+    for (const z of [lo + 0.2, hi]) F.pipe(on(a, z, o), on(b, z, o), 0.24, TUBE, { small: false });
+    const n = Math.max(2, Math.round((b - a) / (1.6 * (hi - lo)))), d = (b - a) / n;
+    for (let k = 0; k < n; k++) F.beam(on(a + d * k, k % 2 ? hi : lo + 0.2, o), on(a + d * (k + 1), k % 2 ? lo + 0.2 : hi, o), 0.11, TUBE, { small: false });
+  }
+}
+
+// ---------- the others ----------
+
+// Each: D: {P, F (null far from the route)}, l: {x, y, ang (rad), z0 (the lowest ground round it), rise(x, y): the ground's height there}.
+const place = ({ x, y, ang }) => { const ca = Math.cos(ang), sa = Math.sin(ang); return (u, v, z = 0) => [x + u * ca - v * sa, y + u * sa + v * ca, z]; };
+const PLASTER = made('plaster'), STONE = made('stone'), ROOF = made('roof_tiles');
+
+export const DRAW = {
+  // The Ventoux's: square, on a flared foot, a wider head, and a mast in red and white.
+  mast({ P, F }, l) {
+    const { x, y, z0, ang } = l, at = place(l), q = ang + Math.PI / 4, r2 = Math.SQRT2 / 2;
+    P.cone(x, y, z0, z0 + 11, 13.5 * r2, 4, WHITE, q, PLASTER, 8.8 * r2);
+    P.cone(x, y, z0 + 11, z0 + 36, 8.8 * r2, 4, WHITE, q, PLASTER, 8 * r2);
+    P.box(x, y, z0 + 36, 10, 10, 1, ang, WHITE, WHITE, 0, true);
+    P.box(x, y, z0 + 37, 7, 7, 4.5, ang, WHITE, WHITE, PLASTER);
+    P.box(x, y, z0 + 41.5, 7.8, 7.8, 0.5, ang, PALE, PALE, 0, true);
+    for (let k = 0; k < 8; k++) P.cyl(x, y, z0 + 42 + k * 4.4, z0 + 46.4 + k * 4.4, 1.25 - k * 0.11, 1.14 - k * 0.11, 8, k % 2 ? WHITE : RED, null);
+    if (!F) return;
+    for (let i = 0; i < 4; i++) {
+      const a = ang + (i * Math.PI) / 2, u = [Math.cos(a), Math.sin(a)], n = [u[1], -u[0]];
+      for (let k = 0; k < 6; k++) {
+        const z = z0 + 13 + k * 3.8, out = (8.8 - (0.8 * (z - z0 - 11)) / 25) / 2 - 0.02;
+        for (const s of [-1.6, 1.6]) F.open(x + n[0] * out + u[0] * s, y + n[1] * out + u[1] * s, z, u, 1.15, 1.7,
+          { what: 'pane', frame: PALE, wall: WHITE, deep: 0.12, seed: hash(k + s) });
+      }
+      const [lx, ly] = [x + n[0] * 5, y + n[1] * 5];
+      F.box(lx, ly, z0 + 37, 10, 0.05, 1.1, a, PALE, PALE, { of: 'rails', small: false });
+      if (i % 2) F.cyl(x + n[0] * 3.6, y + n[1] * 3.6, z0 + 38.4, z0 + 40.6, 1.1, 1.1, 10, WHITE, WHITE);
+    }
+    const [ex, ey] = at(0, -6.6);
+    F.open(ex, ey, z0 + 0.2, [Math.cos(ang), Math.sin(ang)], 1.6, 2.3, { what: 'door', frame: PALE, leaf: DARK, wall: WHITE });
+  },
+  // The Belvédère's round room: windows below, red boards round more windows over them, the name on a green band, a terrace on its roof.
+  bay({ P, F }, l) {
+    const { x, y, z0 } = l, r = 6.2, n = 14, red = hex('#7c332b'), ring = (rr, a) => [x + rr * Math.cos(a), y + rr * Math.sin(a)];
+    P.cyl(x, y, z0, z0 + 3.9, r, r, n, RUBBLE, null);
+    P.cyl(x, y, z0 + 3.9, z0 + 7.4, r + 0.35, r + 0.35, n, red, GREEN);
+    P.cyl(x, y, z0 + 7.4, z0 + 8.1, r + 0.45, r + 0.45, n, GREEN, hex('#8c8a82'));
+    if (!F) return;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.5) / n) * 2 * Math.PI, u = [-Math.sin(a), Math.cos(a)], cut = Math.cos(Math.PI / n);
+      F.open(...ring(r * cut, a), z0 + 0.9, u, 1.9, 2.1, { what: 'pair', frame: WHITE, wall: RUBBLE, deep: 0.16, seed: hash(i) });
+      F.open(...ring((r + 0.35) * cut, a), z0 + 4.9, u, 1.9, 1.7, { what: 'cross', frame: WHITE, wall: red, deep: 0.08, seed: hash(i + 9) });
+      F.box(...ring((r + 0.4) * cut, a), z0 + 8.1, 2.9, 0.05, 0.95, a + Math.PI / 2, PALE, PALE, { of: 'rails', small: false });
+    }
+  },
+  // The Törl's: a steep pyramid of ochre rubble on a square room, an arch through each side; flags beside it.
+  cairn({ P, F }, l) {
+    const { x, y, z0, ang } = l, at = place(l), half = 3.6, h = 3.4, q = ang + Math.PI / 4;
+    P.box(x, y, z0, 2 * half + 1.6, 2 * half + 1.6, 0.5, ang, RUBBLE, RUBBLE, STONE);
+    P.box(x, y, z0 + 0.4, 2 * half, 2 * half, h, ang, OCHRE, null, STONE);
+    P.cone(x, y, z0 + h + 0.4, z0 + 11.5, half * Math.SQRT2, 4, OCHRE.map(c => c * 0.94), q, STONE, 0.4);
+    if (!F) return;
+    for (let i = 0; i < 4; i++) {
+      const a = ang + (i * Math.PI) / 2, u = [Math.cos(a), Math.sin(a)];
+      F.open(x + u[1] * half, y - u[0] * half, z0 + 0.5, u, 2.3, 2.7, { what: 'louvre', frame: DARK, leaf: DARK, wall: OCHRE, deep: 0.7, round: 'sandstone', band: 0.35 });
+    }
+    for (const [k, v] of [[-1, 7], [1, 7.5]]) {
+      const [px, py] = at(k * 3, v), zf = l.rise(px, py);
+      F.cyl(px, py, zf, zf + 8, 0.06, 0.04, 6, TUBE);
+      for (const [j, c] of (k < 0 ? [RED, WHITE, RED] : [RED, WHITE]).entries()) { const [fx, fy] = at(k * 3 + 0.85, v);
+        F.box(fx, fy, zf + 7.4 - 0.42 * j, 1.6, 0.03, 0.42, ang, c); }
+    }
+  },
+  // A winding tower of a mine: four legs drawn together, braced, two great wheels in its head, and two struts back to the engine's house.
+  winding({ P }, l) {
+    const at = place(l), { z0 } = l, H = 27, half = z => 4.2 - (2.6 * z) / H, leg = (i, z) => at((i & 1 ? 1 : -1) * half(z), (i & 2 ? 1 : -1) * half(z), z0 + z);
+    const beam = (a, b, r) => P.beam(a, b, r, IRON), levels = [0, 7, 13.5, 19.5, 25, H], next = [1, 3, 0, 2];
+    for (let i = 0; i < 4; i++) beam(leg(i, 0), leg(i, H), 0.26);
+    levels.forEach((z, k) => { for (let i = 0; i < 4; i++) {
+      if (k) beam(leg(i, z), leg(next[i], z), 0.14);
+      if (levels[k + 1]) { beam(leg(i, z), leg(next[i], levels[k + 1]), 0.1); beam(leg(next[i], z), leg(i, levels[k + 1]), 0.1); }
+    } });
+    const [px, py] = at(0, 0);
+    P.box(px, py, z0 + H, 5.4, 5, 0.3, l.ang, IRON, IRON, 0, true);
+    for (const v of [-1, 1]) {
+      beam(at(1.5, v * 1.6, z0 + H), at(18, v * 3.4, l.rise(...at(18, v * 3.4).slice(0, 2))), 0.32);
+      // Its wheel: a ring, and spokes.
+      const o = v * 1.05, w = a => at(2.6 * Math.cos(a), o, z0 + H + 3 + 2.6 * Math.sin(a)), N = 12;
+      for (let k = 0; k < N; k++) { beam(w((k / N) * 2 * Math.PI), w(((k + 1) / N) * 2 * Math.PI), 0.12); if (k % 2) beam(at(0, o, z0 + H + 3), w((k / N) * 2 * Math.PI), 0.05); }
+      for (const u of [-1, 1]) beam(at(u * 2, o * 1.6, z0 + H), at(0, o * 1.3, z0 + H + 3), 0.13);
+    }
+    for (const u of [-2.4, 2.4]) for (const v of [-2.2, 2.2]) beam(at(u, v, z0 + H), at(u, v, z0 + H + 6.4), 0.12);
+    P.box(px, py, z0 + H + 6.4, 6, 5.6, 0.25, l.ang, IRON, IRON, 0, true);
+  },
+  // Bled's island: a wooded mound, a flight of steps up from the water, the white church with its tower apart from it, and two houses.
+  isle({ P, F }, l) {
+    const { x, y, z0, ang } = l, at = place(l), top = z0 + 12, N = 14, R = k => 50 + 9 * hash(k + 0.3), white = hex('#ece8dc'), rock = hex('#8d8b74');
+    const low = k => { const a = (k / N) * 2 * Math.PI; return at(Math.cos(a) * R(k % N) * 1.15, Math.sin(a) * R(k % N) * 0.8, z0 - 1); },
+      mid = k => { const a = (k / N) * 2 * Math.PI;
+      return at(Math.cos(a) * 27, Math.sin(a) * 19, top); };
+    for (let k = 0; k < N; k++) P.flat([low(k), low(k + 1), mid(k + 1), mid(k)], k % 5 ? hex('#5f6a3a') : rock);
+    P.flat(Array.from({ length: N }, (_, k) => mid(k)), hex('#a89f8c'));
+    // The trees on its slopes, not before the steps.
+    for (let k = 0; k < 34; k++) {
+      const a = (k / 34) * 2 * Math.PI + hash(k) * 0.12, t = 0.25 + 0.65 * hash(k * 3.1);
+      if (Math.abs(Math.sin(a) + 1) < 0.06) continue;
+      const [px, py] = at(Math.cos(a) * (27 + 31 * t), Math.sin(a) * (19 + 21 * t)), r = 4 + 2.4 * hash(k * 7), z = top - 12 * t;
+      P.blob(px, py, z + r * 0.95, r, r, r * 1.25, LEAF[k % 3], 7, hash(k * 5));
+    }
+    for (let k = 0; k < 10; k++) { const [px, py] = at(0, -20 - k * 2.6); P.box(px, py, z0 - 1, 5.5, 2.8, 12.6 - k * 1.2, ang, hex('#b3aa97'), hex('#c2baa8')); }
+    const roofed = (u, v, a, b, h, rh, wall) => {
+      const c = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, q]) => at(u + p, v + q)), e = 0.6, o = [[-a - e, -b - e], [a + e, -b - e], [a + e, b + e], [-a - e, b + e]]
+        .map(([p, q]) => at(u + p, v + q, top + h - 0.3)), r0 = at(u - Math.max(0, a - b), v, top + h + rh), r1 = at(u + Math.max(0, a - b), v, top + h + rh);
+      for (let i = 0; i < 4; i++) P.wall(c[i], c[(i + 1) % 4], top - 0.5, top + h, wall, PLASTER);
+      P.flat([o[0], o[1], r1, r0], TILES, ROOF); P.flat([o[1], o[2], r1], TILES, ROOF); P.flat([o[2], o[3], r0, r1], TILES, ROOF); P.flat([o[3], o[0], r0], TILES, ROOF);
+      return c;
+    };
+    const nave = roofed(3, 2, 12, 5.5, 9, 6, white);
+    roofed(-17, 7, 6.5, 4.5, 6, 3.6, white);
+    roofed(17, -9, 5.5, 4, 5.5, 3.4, CREAM);
+    // The bell tower, its roof a bulb and a needle.
+    const [tx, ty] = at(-7, -8.5), slate = hex('#6a5a4c');
+    P.box(tx, ty, top - 0.5, 6.4, 6.4, 27.5, ang, white, null, PLASTER);
+    for (const z of [9, 18, 26.6]) P.box(tx, ty, top + z, 7, 7, 0.45, ang, WHITE, WHITE, 0, true);
+    P.cone(tx, ty, top + 27, top + 30.5, 4.9, 8, slate, ang, 0, 2);
+    P.cyl(tx, ty, top + 30.5, top + 32.6, 1.7, 2, 8, slate, null);
+    P.cone(tx, ty, top + 32.6, top + 44, 2.1, 8, slate, ang);
+    if (!F) return;
+    for (let i = 0; i < 4; i++) {
+      const a = ang + (i * Math.PI) / 2, u = [Math.cos(a), Math.sin(a)], px = tx + u[1] * 3.2, py = ty - u[0] * 3.2;
+      F.open(px, py, top + 20, u, 1.7, 4, { what: 'louvre', frame: IRON, wall: white, deep: 0.3 });
+      F.open(px, py, top + 13.4, u, 2.6, 2.6, { what: 'clock', frame: WHITE, wall: white, deep: 0.04 });
+    }
+    const u = [Math.cos(ang), Math.sin(ang)];
+    for (let k = 0; k < 4; k++) { const [px, py] = [nave[0][0] + u[0] * (3 + 5.8 * k), nave[0][1] + u[1] * (3 + 5.8 * k)];
+      F.open(px, py, top + 2.6, u, 1.4, 4.4, { what: 'arch', frame: WHITE,
+      wall: white, deep: 0.3 }); }
+  },
+  // Bled's castle: the wall round it along the edge of the cliff, a tower at each end and the square one over them.
+  keep({ P, F }, l) {
+    const at = place(l), wall = hex('#d3c8b2'), ring = [[-46, -14], [-30, -27], [2, -27], [34, -20], [44, -4], [38, 14], [8, 24], [-24, 20], [-44, 6]].map(([u, v]) => at(u, v));
+    const high = ring.map(([x, y]) => l.rise(x, y)), up = Math.max(...high.map(z => z)) - 6;
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length], top = Math.max(up, Math.max(high[i], high[(i + 1) % ring.length]) + 3.5), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z = Math.min(high[i], high[(i + 1) % ring.length], l.rise(...m)) - 4;
+      P.box(m[0], m[1], z, L + 0.9, 0.9, top - z, Math.atan2(b[1] - a[1], b[0] - a[0]), wall, wall.map(c => c * 0.92), STONE);
+    });
+    const tower = (u, v, r, h, roof, n) => {
+      const [x, y] = at(u, v), z = l.rise(x, y);
+      if (n > 4) P.cyl(x, y, z - 5, z + h, r, r, n, wall, null); else P.box(x, y, z - 5, 2 * r, 2 * r, h + 5, l.ang, wall, null, STONE);
+      P.cone(x, y, z + h - 0.2, z + h + roof, (n > 4 ? 1.12 : 1.5) * r, n, TILES, l.ang + (n > 4 ? 0 : Math.PI / 4), ROOF);
+      if (F) for (let i = 0; i < 4; i++) { const a = l.ang + (i * Math.PI) / 2, w = [Math.cos(a), Math.sin(a)]; F.open(x + w[1] * r, y - w[0] * r, z + h - 3.4, w, 0.9, 1.5,
+        { what: 'louvre', frame: IRON, wall, deep: 0.3 }); }
+    };
+    tower(-6, 9, 4.6, 17, 7, 4);
+    tower(38, -10, 4, 10, 6, 10);
+    tower(-41, -8, 3.6, 9, 5.5, 10);
+  },
+  // A cross of iron lattice, 31 m high.
+  cross({ P }, l) {
+    const at = place(l), { z0 } = l, c = hex('#8b9094'), H = 31, r = 1.1, beam = (a, b, t) => P.beam(a, b, t, c);
+    for (const u of [-r, r]) for (const v of [-r, r]) beam(at(u, v, z0), at(u, v, z0 + H), 0.13);
+    for (const z of [z0 + 21, z0 + 23.2]) for (const v of [-r, r]) beam(at(-9, v, z), at(9, v, z), 0.13);
+    for (let k = 0; k < 14; k++) { const [a, b] = [z0 + k * 2.2, z0 + (k + 1) * 2.2], s = k % 2 ? 1 : -1; for (const v of [-r, r]) beam(at(-r * s, v, a), at(r * s, v, b), 0.07);
+      for (const u of [-r, r]) beam(at(u, -r * s, a), at(u, r * s, b), 0.07); }
+    for (let k = 0; k < 8; k++) { const a = -9 + k * 2.25, up = k % 2; for (const v of [-r, r]) beam(at(a, v, z0 + (up ? 23.2 : 21)), at(a + 2.25, v, z0 + (up ? 21 : 23.2)),
+      0.07); }
+  },
+};

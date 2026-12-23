@@ -96,7 +96,7 @@ export const LEAF = {
   fruit: ['#667f3e', '#708846', '#5f7638'], bush: ['#54642f', '#5e6e36', '#657238', '#4c5a2a'],
 };
 // The rows of vines in summer (things.js draws them).
-export const VINE = '#5c6e2c';
+export const VINE = '#6a7744';
 // What loses its leaves in winter: all but the pines and firs.
 export const BARE = ['broad', 'poplar', 'birch', 'willow', 'fruit', 'bush'];
 // The other seasons, over summer: the ground, the five fields, the leaves
