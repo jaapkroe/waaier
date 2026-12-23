@@ -55,13 +55,15 @@ export function layWater(W) {
       const i = k % w, j = (k - i) / w;
       for (let y = Math.max(j0, j - r); y <= Math.min(j1, j + r); y++) flat[k] = Math.min(flat[k], low[y * w + i] + falls * Math.abs(y - j));
     }
-    // A lake or a river on level land, whose lower half lies level, does so up to its shore; and where it was dug since, its bed as high
-    // as the land beside it there: not a ditch that comes out in it, nor its reach over a weir, whose banks are higher. Not one that goes
-    // on in another piece of the world: that may have it at another height.
-    const z = share(0.5, flat);
-    if (z - share(0.1, flat) > 1 || (W.world.piece && (!i0 || !j0 || i1 === w - 1 || j1 === h - 1))) continue;
+    // A lake that the map has at one height is that high up to its shore, also where the brook leaves it. A river on level land, whose
+    // lower half lies level, is so as high as that; and where it was dug since, its bed as high as the land beside it there: not a ditch
+    // that comes out in it, nor its reach over a weir, whose banks are higher. Not one that goes on in another piece of the world: that
+    // may have it at another height.
+    const one = share(0.5) - share(0.2) < 0.1, z = share(0.5, one ? near.data : flat);
+    if ((!one && z - share(0.1, flat) > 1) || (W.world.piece && (!i0 || !j0 || i1 === w - 1 || j1 === h - 1))) continue;
     const beside = k => [k - 1, k + 1, k - w, k + w], wide = k => beside(k).every(q => body[q] === first);
-    const lake = its.filter(k => Math.abs(flat[k] - z) < 1.5), high = its.filter(k => flat[k] >= z + 1.5 && (wide(k) || beside(k).some(q => body[q] === first && wide(q))));
+    const lake = its.filter(k => flat[k] < z + 1.5 && Math.max(flat[k], near.data[k]) > z - (one ? 3 : 1.5));
+    const high = its.filter(k => flat[k] >= z + 1.5 && (wide(k) || beside(k).some(q => body[q] === first && wide(q))));
     let up = 0, banks = 0;
     for (const k of high) for (const q of beside(k)) if (isWet[q] === 0) { up += near.data[q] - near.data[k]; banks++; }
     if (up < banks) for (const k of high) lake.push(k);
@@ -171,7 +173,9 @@ export function shapeLand(W) {
   };
   const land = new Float32Array(N), ground = new Float32Array(N);
   for (let k = 0; k < N; k++) land[k] = (isWet[k] ? flat[k] : near.data[k]) + shift.at(near.x(k % near.w), near.y(Math.floor(k / near.w)));
-  // A lake stays level: moved as a whole, as its part nearest our road is.
+  // A lake stays level: moved as a whole, as its part nearest our road is; but not where the land round it moves by APART m more in one place
+  // than in another (a route whose heights are not the map's).
+  const APART = 8;
   for (const its of lakes) {
     let sum = 0, all = 1e-6;
     for (const k of its) {
@@ -179,8 +183,7 @@ export function shapeLand(W) {
       sum += by * (land[k] - flat[k]);
       all += by;
     }
-    // But no more than 2 m off the land round it, where that is moved by much, and further off not at all.
-    for (const k of its) land[k] += Math.min(2, Math.max(-2, flat[k] + sum / all - land[k]));
+    if (its.every(k => Math.abs(land[k] - flat[k] - sum / all) < APART)) for (const k of its) land[k] = flat[k] + sum / all;
   }
   if (over.length) for (let k = 0; k < N; k++) if (isWet[k]) land[k] -= sunk(near.x(k % near.w), near.y(Math.floor(k / near.w)), land[k]);
   // How far (x, y) lies from our road's edge, d m from its middle at sample n: beyond its end and under its bridges there is none.

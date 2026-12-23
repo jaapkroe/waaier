@@ -88,14 +88,15 @@ export class Solid {
       if (!m) continue;
       const first = this.n, nr = KIND.indexOf(kind);
       for (let i = 0; i < m.ni; i += 3) {
+        // Of the lowest of its corners' materials, but land before what is laid on it, and water only where all three are.
         let mat = 255, most = 0;
         for (let k = 0; k < 3; k++) {
           const v = m.i[i + k], q = m.m[v * 4];
           for (let a = 0; a < 3; a++) c[k * 3 + a] = m.p[v * 3 + a];
           if (q < mat) mat = q;
-          if (q > most) most = q;
+          if (q > most && q !== WATER) most = q;
         }
-        if (this.off(c[0], c[1]) <= far) put(c, isLand(most, kind) && !isLand(mat, kind) ? most : mat, nr, i / 3);
+        if (this.off(c[0], c[1]) <= far) put(c, most && isLand(most, kind) && !isLand(mat, kind) ? most : mat, nr, i / 3);
       }
       if (this.n > first) this.meshes.push({ first, last: this.n, key, m });
     }
@@ -588,7 +589,7 @@ function smears(s, say) {
       const out = nl > 0.01 ? [n[0] / nl, n[1] / nl] : [1, 0], level = kind?.roof || n[2] / Math.hypot(...n) > 0.7;
       u = level ? [-out[1], out[0], 0] : [...snap(...out, 32), 0];
       v = level ? [...out, 0] : [0, 0, -1];
-    } else if (Math.abs(f[2]) / 2 <= 0.66 * area) { u = [...(nl > 1e-2 ? snap(n[0], n[1], 8) : snap(f[0], f[1], 8)), 0]; v = [0, 0, 1]; } else { u = [1, 0, 0]; v = [0, 1, 0]; }
+    } else if (Math.abs(f[2]) / 2 <= 0.66 * area) { u = [...snap(f[0], f[1], 8), 0]; v = [0, 0, 1]; } else { u = [1, 0, 0]; v = [0, 1, 0]; }
     // The picture's area on the face over the face's: 1 over how much it is stretched.
     const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], laid = Math.abs(dot(e1, u) * dot(e2, v) - dot(e1, v) * dot(e2, u)) / 2, by = area / Math.max(laid, area / 50);
     if (by <= 4) continue;

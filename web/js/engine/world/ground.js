@@ -189,7 +189,7 @@ export function drawGround(W) {
         ring.push(own4[t]);
         if (sides[t]) for (let a = 1; a < FINE; a++) ring.push(point(I + at[t][0] + go[t][0] * a, J + at[t][1] + go[t][1] * a, m));
       }
-      const mid = m.v(near.x(i) + near.cell / 2, near.y(j) - near.cell / 2, (gi(i, j) + gi(i + 1, j + 1)) / 2, [0, 0, 1], [0, 0, 0]);
+      const mid = m.v(near.x(i) + near.cell / 2, near.y(j) - near.cell / 2, (m.p[own4[0] * 3 + 2] + m.p[own4[2] * 3 + 2]) / 2, [0, 0, 1], [0, 0, 0]);
       // Of what one of its corners is; not of water, which it lies over, where another is its bank.
       const like = own4.find(v => m.m[v * 4] !== WATER_MAT) ?? own4[0];
       for (const [arr, wide] of [[m.n, 1], [m.c, 4], [m.m, 4]]) arr.copyWithin(mid * wide, like * wide, like * wide + wide);
