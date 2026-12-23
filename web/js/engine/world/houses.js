@@ -1,5 +1,6 @@
 // The houses of the 3D world (scenery.js): where they stand (house.js
 // draws them), how high, beside what, and the streets they face.
+import { DRIVES } from '../actors.js';
 import { BLIND, CHURCHES, FARM, homes, house, isChurch, part } from '../house.js';
 import { DRAW, landmarks, pier, piersOf } from '../landmarks.js';
 import { made } from '../things.js';
@@ -35,15 +36,15 @@ export function planStreets(W) {
   // The other roads, every 4 m in buckets of 25 m, to find the street a
   // house or a bench faces.
   const streets = new Map();
-  for (const [k, surf, pts] of world.roads || []) {
-    const hw = sideOf([k, surf], S).w / 2;
+  for (const [k, surf, pts, bridge] of world.roads || []) {
+    const hw = sideOf([k, surf], S).w / 2, cars = !bridge && k in DRIVES;
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0);
       for (let t = 0; t < l; t += 4) {
         const x = x0 + ((x1 - x0) * t) / l, y = y0 + ((y1 - y0) * t) / l;
         if (!near.inside(x, y) || far2(x, y) > 520) continue;
         const key = cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET));
-        (streets.get(key) || streets.set(key, []).get(key)).push([x, y, hw]);
+        (streets.get(key) || streets.set(key, []).get(key)).push([x, y, hw, cars]);
       }
     }
   }
@@ -75,6 +76,15 @@ export function planStreets(W) {
     }
     return false;
   };
+  // Whether the middle of a road for cars runs through a rectangle len × wid round (x, y), turned ca, sa.
+  const drivenThrough = (x, y, len, wid, ca, sa) => {
+    const r = Math.hypot(len, wid) / 2, [i0, i1, j0, j1] = [x - r, x + r, y - r, y + r].map(v => Math.floor(v / BUCKET));
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const [px, py, , cars] of streets.get(cellKey(i, j)) || []) {
+      const dx = px - x, dy = py - y;
+      if (cars && Math.abs(dx * ca + dy * sa) < len / 2 && Math.abs(-dx * sa + dy * ca) < wid / 2) return true;
+    }
+    return false;
+  };
   // Free ground for a table on a terrace: off the roads, out of the houses and beside a bus stop.
   const stops = (world.points || []).filter(([kind]) => kind === 'bus_stop');
   const free = (x, y) => { const s = toStreet(x, y, 8); return (!s || s.d > 0.6) && !inHouse(x, y, 0.3) && !stops.some(([, a, b]) => Math.hypot(a - x, b - y) < 3); };
@@ -102,13 +112,13 @@ export function planStreets(W) {
   const ctx = { yard, pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
     apart: (x, y) => toStreet(x, y, 8)?.d ?? 8,
     blooms: season !== 'winter' };
-  Object.assign(W, { toStreet, facing, built, inHouse, onYard, ctx });
+  Object.assign(W, { toStreet, facing, drivenThrough, built, inHouse, onYard, ctx });
 }
 
 // The houses and the parts of buildings, where they stand.
 export function drawHouses(W) {
-  const { world, detail, DET, mine, phase, S, snowAt, near, cls, BUCKET, around, wet, deck, G, penAt, fitAt, road, nearRoad, far2, buildings, toStreet, built, inHouse, offWays,
-    ctx } = W;
+  const { world, detail, DET, mine, phase, S, snowAt, near, cls, BUCKET, around, wet, deck, G, penAt, fitAt, road, nearRoad, far2, buildings, toStreet, drivenThrough, built,
+    inHouse, offWays, ctx } = W;
   phase('houses');
   // What one knows the road by (landmarks.js): the map's buildings that make room for it, and those it dresses, in a region of their own.
   const marks = landmarks(world, W.kx, M, (x, y) => near.inside(x, y)).map(l => ({ ...l, R: l.dress ? { ...S, ...l.dress.look } : S }));
@@ -210,10 +220,10 @@ export function drawHouses(W) {
     const dx = px - x, dy = py - y, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
     return Math.hypot(Math.max(0, Math.abs(u) - len / 2), Math.max(0, Math.abs(v) - wid / 2));
   };
-  // Nor on another road near ours, whose width the map does not have: the
-  // side of a rectangle that stands in one is set back to its edge, up to CUT
-  // m and a third of it. Gives [x, y, len, wid]; as it was where that is not enough.
-  const CUT = 2.5, setBack = (x, y, len, wid, ca, sa) => {
+  // Nor on another road near ours: a house is a rectangle here, which it often is not in life, and the map does not have the
+  // road's width. The side of it that stands in one is set back to its edge, up to SET of it. Gives [x, y, len, wid]; as it was
+  // where that is not enough: a path goes in at its wall, as through a gate; where cars drive through it is no house (drivenThrough).
+  const SET = 0.45, setBack = (x, y, len, wid, ca, sa) => {
     let [u0, u1, v0, v1] = [-len / 2, len / 2, -wid / 2, wid / 2];
     const clear = offWays(0.2), row = (a, b, at) => {
       for (let k = 0, n = Math.max(2, Math.ceil(b - a)); k <= n; k++) if (!at(a + ((b - a) * k) / n)) return false;
@@ -223,7 +233,7 @@ export function drawHouses(W) {
     for (let turn = 0; turn < 3; turn++) {
       const sides = [m => row(v0, v1, v => on(u0 + m, v)), m => row(v0, v1, v => on(u1 - m, v)), m => row(u0, u1, u => on(u, v0 + m)), m => row(u0, u1, u => on(u, v1 - m))];
       if (sides.every(free => free(0))) break;
-      const deep = sides.map((free, i) => { for (let m = 0; m <= Math.min(CUT, (i < 2 ? len : wid) / 3); m += 0.25) if (free(m)) return m; return Infinity; });
+      const deep = sides.map((free, i) => { for (let m = 0; m <= SET * (i < 2 ? len : wid); m += 0.25) if (free(m)) return m; return Infinity; });
       const best = deep.reduce((a, m, i) => (m > 0 && m < deep[a] ? i : a), deep.findIndex(m => m > 0));
       if (deep[best] === Infinity) return [x, y, len, wid];
       if (best === 0) u0 += deep[0]; else if (best === 1) u1 -= deep[1]; else if (best === 2) v0 += deep[2]; else v1 -= deep[3];
@@ -254,7 +264,7 @@ export function drawHouses(W) {
     // With its eaves (its region's) at normal and high.
     const eaves = detail > 0 ? 2 * S.eaves : 0, top = G.at(hx0, hy0) + ht, L = len + tower + eaves, W = wid + eaves;
     const to = moveOff(hx0, hy0, (dx, dy) => into(hx0 + dx, hy0 + dy, Math.hypot(L, W) / 2, offBox(hx0 + dx, hy0 + dy, L, W, ca, sa), top));
-    if (!to) { houses.left++; continue; }
+    if (!to || (!mark && drivenThrough(hx0 + to[0], hy0 + to[1], len, wid, ca, sa))) { houses.left++; continue; }
     if (to[0] || to[1]) houses.moved++;
     houses.kept++;
     const x = hx0 + to[0], y = hy0 + to[1], key = cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET)), is = [x, y, ca, sa, len / 2, wid / 2];
@@ -263,10 +273,11 @@ export function drawHouses(W) {
     is.home = !BLIND.has(kind) && !FARM.has(kind) && !churchy && len * wid < 600;
     stand.push(is);
   }
-  // In the water, or out in it with water both sides, or a works building by it (a lock's): of concrete, with a flat top.
+  // In the water, or out in it with water both sides but no hall on an island, or a works building by it (a lock's): of concrete,
+  // with a flat top.
   const inWater = ({ x, y, len, wid, kind }) => {
     const r = Math.max(len, wid) / 2 + 6, wa = (a, c) => wet(cls.nearest(x + a, y + c));
-    return wet(cls.nearest(x, y)) || (wa(r, 0) && wa(-r, 0)) || (wa(0, r) && wa(0, -r)) || (kind === 'service' && (wa(r, 0) || wa(-r, 0) || wa(0, r) || wa(0, -r)));
+    return wet(cls.nearest(x, y)) || (r < 20 && ((wa(r, 0) && wa(-r, 0)) || (wa(0, r) && wa(0, -r)))) || (kind === 'service' && (wa(r, 0) || wa(-r, 0) || wa(0, r) || wa(0, -r)));
   };
   const piers = piersOf(stand.filter(one => Math.max(one[4], one[5]) < 6 && one.of.near < 60 && inWater(one.of)));
   // Those that stand against each other are a row: of one height and shape,

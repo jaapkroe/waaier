@@ -190,7 +190,9 @@ so.
 
 Near the road a house has everything: a thick roof, gutters, steps, a hedge or a
 wall round its garden with a path to the door. Further off it is walls and a
-roof. A house that the map puts in the road is moved off it, or left out.
+roof. A house that the map puts in our road is moved off it, or left out. One
+that stands in another road is set back to its edge, and left out where cars
+would drive through it; a path goes in at its wall.
 
 Some buildings are on the map in parts, as the towers of the Golden Gate. Each
 part is then raised from its lower to its upper height.

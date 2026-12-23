@@ -190,6 +190,17 @@ test('a place of worship close by a church of the map is its office, further off
   assert.ok(high(90) > 18, `${high(90)} m`);
 });
 
+// A house of the map is a rectangle, its road a line with a width we guess: where the two lie through each other the house gives way.
+test('no house stands in a street: its side is set back, and with a street right through it is left out; one at a path stays', () => {
+  const at = x => [[x, 300, 20, 10, 0, 7, '', 'house', {}]], street = k => [[k, null, [[-3, 302], [-120, 302]]]];
+  const { s } = world({ z: () => 50, land: 1, houses: at(-40), roads: street('residential') });
+  for (let x = -49; x <= -31; x += 2) for (const y of [300, 302, 304]) near(top(s, x, y)[0], 50, 0.3, `the street at ${x}, ${y}`);
+  const beside = world({ z: () => 50, land: 1, houses: [[-40, 296, 20, 10, 0, 7, '', 'house', {}]], roads: street('residential') }).s;
+  assert.ok(reach(beside, -40, 293, 12, 50) > 5, 'one that stands in it with a side');
+  for (let x = -49; x <= -31; x += 2) near(top(beside, x, 300.6)[0], 50, 0.3, 'whose side is set back');
+  assert.ok(reach(world({ z: () => 50, land: 1, houses: at(-40), roads: street('footway') }).s, -40, 300, 12, 50) > 5, 'at a path');
+});
+
 test('another road lies on the land with a thickness, level from side to side, and nothing over it', () => {
   // A street that leaves ours to the right, on a slope of 12 % down to the north, and a path beside ours.
   const has = { z: (x, y) => 200 - 0.12 * y + Math.sin(x / 9) * 0.8, roads: [['residential', null, [[0, 300], [60, 300], [120, 300]]], ['cycleway', null, [[-9, 40], [-9, 560]]]] };

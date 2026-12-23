@@ -312,7 +312,7 @@ export function parked(land) {
 const AHEAD = 5, WIDE = 4.5, ROOMY = 5.8, KEEP = 60, HANG = 0.35; // m a m: no car on a road that hangs over more
 export const POINT = 6;
 const NO_CARS = /cycleway|footway|path|bridleway|steps|pedestrian|track/;
-const DRIVES = { primary: 17, secondary: 16, tertiary: 14, unclassified: 11, residential: 8, living_street: 5 };
+export const DRIVES = { primary: 17, secondary: 16, tertiary: 14, unclassified: 11, residential: 8, living_street: 5 };
 export function ways(land, crowd = () => 0) {
   const { road, seed, z, near, ours, keep, step } = land, out = [];
   // A way along `line` ([[x, y]], evenly gap m apart), high(p, o, a) m high o m right of its point p, seen along a;
