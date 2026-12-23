@@ -1,4 +1,5 @@
 // The railways of the 3D world (scenery.js).
+import { FRONTS } from '../things.js';
 import { LINES, RAIL_CLEAR, RAIL_DECK, RAIL_GRADE } from './levels.js';
 import { hex, spot } from './maths.js';
 import { lifted, piers, runOf } from './over.js';
@@ -94,16 +95,23 @@ export function drawRails(W) {
   // A railway's bank where it runs over the ground: from its ballast's edge
   // down at 2 in 3 to a hand under the ground, in the land's colour.
   function bank(run) {
+    // How far out a slope goes that is h m high: steeper where our road runs along its foot, there a wall.
+    const clear = offRoad(1), OUT = 1.7, wideOf = (P, rx, ry, h) => {
+      let o = 0;
+      while (o < 1.5 * h && clear(P[0] + rx * (OUT + o + 0.2), P[1] + ry * (OUT + o + 0.2))) o += 0.2;
+      return Math.min(o, 1.5 * h);
+    };
     for (let i = 0; i + 1 < run.length; i++) {
       const A = run[i], B = run[i + 1], dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy);
-      const hA = A[2] - G.at(A[0], A[1]), hB = B[2] - G.at(B[0], B[1]);
-      if ((hA < 0.3 && hB < 0.3) || l < 0.1) continue;
+      const hA = A[2] - G.at(A[0], A[1]) + 0.3, hB = B[2] - G.at(B[0], B[1]) + 0.3;
+      if ((hA < 0.6 && hB < 0.6) || l < 0.1) continue;
       const b = blockAt((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), m = meshOf(b, 'road');
       for (const e of [-1, 1]) {
-        const rx = (dy / l) * e, ry = (-dx / l) * e, h = Math.max(hA, hB) + 0.3, k = Math.hypot(h, 1.5 * h), nx = (rx * h) / k, ny = (ry * h) / k, nz = (1.5 * h) / k;
-        const top = (P, o = 1.7) => [P[0] + rx * o, P[1] + ry * o, P[2]], foot = (P, hp) => top([P[0], P[1], P[2] - hp - 0.3], 1.7 + 1.5 * (hp + 0.3));
-        const pts = e > 0 ? [foot(A, hA), foot(B, hB), top(B), top(A)] : [foot(B, hB), foot(A, hA), top(A), top(B)];
-        const c = colour(pts[0][0], pts[0][1], pts[0][2], 2.5, nz, 0);
+        const rx = (dy / l) * e, ry = (-dx / l) * e, wA = wideOf(A, rx, ry, hA), wB = wideOf(B, rx, ry, hB), h = Math.max(hA, hB), w = Math.max(0.1, wA, wB);
+        const k = Math.hypot(h, w), nx = (rx * h) / k, ny = (ry * h) / k, nz = w / k, wall = wA + wB < 2.4 * h;
+        const at = (P, o, z) => [P[0] + rx * (OUT + o), P[1] + ry * (OUT + o), z], [fA, fB] = [at(A, wA, A[2] - hA), at(B, wB, B[2] - hB)];
+        const pts = e > 0 ? [fA, fB, at(B, 0, B[2]), at(A, 0, A[2])] : [fB, fA, at(A, 0, A[2]), at(B, 0, B[2])];
+        const c = wall ? [...hex(W.S.stone), FRONTS.find(f => f.name === 'stone').at] : colour(pts[0][0], pts[0][1], pts[0][2], 2.5, nz, 0);
         const v = pts.map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, [nx, ny, nz], c, c[3]); });
         m.quad(v[0], v[1], v[2], v[3]);
       }

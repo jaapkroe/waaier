@@ -357,8 +357,9 @@ hedge on no road; a stream's banks and water; a
 railway's ballast, rails and, where its country has them, the masts of its
 wires. On a bridge it lies on a girder of steel (`RAIL_DECK`) on pairs of
 columns, one just beside each road under it; one over our road clears it
-(`RAIL_CLEAR`), and the railway on either side climbs to it on a bank, which
-ends at its own slope where the map's railway ends.
+(`RAIL_CLEAR`), and the railway on either side climbs to it on a bank, a wall
+where our road runs along its foot, which ends at its own slope where the
+map's railway ends.
 
 **Signs** (`world/signs.js`). Where the road comes into a built-up place, a sign
 with the nearest place's name as its country signs it, on the side the riders
