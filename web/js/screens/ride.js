@@ -39,6 +39,7 @@ import { lockToggle, seatActs, watchMe } from './lobby.js';
 import { chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits } from './coach.js';
 
 const HISTORY = 120; // s of power and heart rate behind their numbers
+const LOST_AGAIN = 120_000; // ms: a 3D world that loses the GPU twice within this is too much for the device
 
 // A short history behind a number: the last HISTORY seconds, quietly.
 function spark(cls) {
@@ -188,6 +189,7 @@ export function rideScreen(app) {
   let world3d = null;
   let was = null;
   let broken = false; // the 3D world failed on this device: not again this ride
+  let lost = -LOST_AGAIN; // when the device last took the GPU away from it
   let meter = null;
   let loading = null;
   const view = el.querySelector('.view');
@@ -200,6 +202,12 @@ export function rideScreen(app) {
     }
     // Back to what the one before was built for: that one again.
     if (!world3d && was?.detail === detail3d() && was.textures === textures3d()) { world3d = was; was = null; }
+    // A phone takes the GPU from an app that is away, or when it is short of memory: built anew.
+    if (world3d?.failed === 'lost' && performance.now() - lost >= LOST_AGAIN) {
+      lost = performance.now();
+      world3d.close();
+      world3d = null;
+    }
     if (id && !world3d) world3d = new World3D(world, id, s.route, sky, across);
     if (world3d?.failed) {
       note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',

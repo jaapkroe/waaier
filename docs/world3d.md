@@ -721,9 +721,11 @@ picture is not drawn again. Pixels: as many per CSS pixel as the screen has,
 up to `SHARP`.
 
 A world is made for a route of `routes.json` by its id (`worldOf`), and only
-when the route lies in it. Without WebGL2, module workers or
-`DecompressionStream`, or when the GPU is lost, the drawn road goes on and
-the setting goes off.
+when the route lies in it. A phone takes the GPU from an app that is away, or
+when it is short of memory: then the world is built anew. Without WebGL2,
+module workers or `DecompressionStream`, or when the GPU is taken again soon
+(`LOST_AGAIN` in `web/js/screens/ride.js`), the drawn road goes on and the
+setting goes off.
 
 ## The drawn road
 

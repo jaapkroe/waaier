@@ -1,6 +1,6 @@
 // The wide view: a tap on the picture takes the camera back and up, over who
 // rides behind me; a tap on a tile does not switch it. In 3D and in 2D. And
-// zen: the picture with the riders alone.
+// zen: the picture with the riders alone; and a 3D world that loses the GPU.
 import assert from 'node:assert/strict';
 import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
 
@@ -185,7 +185,7 @@ try {
     const line = () => q.page.locator('.shelter').evaluate(e => e.textContent);
     const seen = () => q.page.evaluate(() => document.querySelector('canvas.world').riders.map(x => `${x.id} ${Math.round(x.x)},${Math.round(x.y)}`).join(' '));
     for (const d of [2050, 2320]) {
-      await peek(q.page, `app => { const s = app.session; clearInterval(s.timer); Object.assign(s.ride, { d: ${d}, v: 0, cf: 0.59 }); s.last = performance.now();
+      await peek(q.page, `app => { const s = app.session; clearInterval(s.timer); Object.assign(s.ride, { d: ${d}, v: 0, cf: 0.59, passing: false }); s.last = performance.now();
         s.others = [5, -8, -15, -25, -40].map((x, i) => ({ id: 'bot' + i, d: ${d} + x, speed: 0, cadence: 80, power: 200 })); }`);
       await sleep(4500);
       assert.match(await line(), /^41% uit de wind/, `on its side in the hairpin at ${d}, the line over the road`);
@@ -204,6 +204,22 @@ try {
     assert.equal(await seen(), was, 'the line went: the camera stays where it was');
     console.log('ok  on its side, 3D, round two hairpins, in a wheel: all six of us in the picture, under nothing, the line about the wind too; '
       + 'the race in one line; the line goes and the camera stays');
+    // The phone takes the GPU from the page, as it does while the app is
+    // away: the world is built anew, still in 3D. At once again: it is too
+    // much for this phone, and the drawn road goes on.
+    const lose = () => q.page.evaluate(() => {
+      const c = document.querySelector('canvas.world3d');
+      c.dataset.lost = 1;
+      c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+    });
+    const view = () => q.page.evaluate(() => localStorage.getItem('waaier.view'));
+    await lose();
+    await until('the 3D world again', () => q.page.evaluate(() => { const c = document.querySelector('canvas.world3d:not([data-lost])'); return c && !c.hidden && !document.querySelector('.loading'); }), 60000);
+    assert.notEqual(await view(), '"2d"');
+    await lose();
+    await until('the drawn road', () => q.page.evaluate(() => !document.querySelector('canvas.world3d') && !document.querySelector('.dark3d')), 5000);
+    assert.equal(await view(), '"2d"', 'and the next ride starts with it');
+    console.log('ok  the GPU taken from the 3D world: it is built anew, once; taken again at once, the drawn road goes on');
     assert.deepEqual(q.errors, []);
     await q.ctx.close();
   }
