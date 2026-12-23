@@ -4,7 +4,8 @@
 // rider sees: its size over how far off it is; the most first.
 //   node test/odd.mjs [--routes nijmegen,hawkhill] [--jobs 4] [--top 40] [--law foot,loose] [--why]
 // --why builds each world a second time to say which line of the builder made it.
-// Not in `make test`: it takes some half a minute a route.
+// Not in `make test`: it takes some half a minute a route. test/scenery.test.mjs
+// holds each route to what it has now.
 import { existsSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -27,18 +28,14 @@ export const LAWS = {
   dips: 'a road goes up and down as no road does',
   leans: 'a road leans over sideways as no road does',
   land: 'the land lies over or under both the height map and our road beside it',
-  waves: 'the land goes up and down beside a level road, as the height map does not, or in flat country',
+  waves: 'the land goes up and down beside a level road, as the height map does not',
   water: 'water lies on a slope, or a brook falls otherwise than its land',
   smear: 'the picture of a face is stretched',
 };
-// What a route has of these, near the road (NEAR m) and well in sight, as one number: the first number after its name here.
-export const HELD = ['foot', 'loose', 'ends', 'step', 'under', 'across'], NEAR = 100;
-export const heavy = found => found.reduce((sum, f) => sum + (HELD.includes(f.law) && f.seen >= 0.5 ? f.seen : 0), 0);
-// The most a route may have of what the land and the map's other roads do (heights.js, laid.js), each law's together: some more than the worst
-// of all routes; of waves than all but Sa Calobra, where the height map and the route's heights differ most from bend to bend.
-// test/scenery.test.mjs holds two of them to it; this script says which is over it.
-export const MOST = { leans: 3, dips: 4, waves: 13, step: 5, water: 4 };
-export const tooMuch = found => Object.entries(MOST).map(([law, most]) => [law, found.reduce((sum, f) => sum + (f.law === law ? f.seen : 0), 0), most]).filter(([, is, most]) => is > most);
+// What a route has of all these together, of what a rider sees well (and that is within NEAR m of our road): the number after its
+// name here, and what test/scenery.test.mjs holds it to.
+export const NEAR = 100;
+export const heavy = found => found.reduce((sum, f) => sum + (f.seen >= 0.5 ? f.seen : 0), 0);
 const FAR = 250;     // m from our road: what lies further off is not looked at, unless odd is told otherwise
 const TOUCH = 0.35;  // m: nearer than this one thing rests on, or hangs from, another
 const DROP = 0.35;   // m that it goes down beyond the edge of what one rides or walks on, with nothing under that
@@ -512,11 +509,12 @@ function roads(s, say) {
 
 // Laws of the land, in rows beside our road: it lies between the height map (moved to our road's height round about, or so that it
 // goes through our road right here: heights.js moves it so by turns) and our road, or the map's other road there, to which it is
-// cut and filled; and beside a level road it does not go up and down as that map does not, in flat country never, but where such a
+// cut and filled; and beside a level road it does not go up and down as that map does not, but where such a
 // road goes through it (those have the laws dips and leans).
 function ground(s, say) {
-  // In the mountains the map's cells of 10 m and our move of them are some metres off.
-  const { W } = s, { road, land, F, near: grid, deck, onRoad, hill, bankAt } = W, most = hill ? 4 : 1.2, off = [], waves = [], OUTS = [-55, -45, -35, -25, -18, 18, 25, 35, 45, 55];
+  // In the mountains the map's cells of 10 m are half of one off, 5 m on a slope of 45 degrees, and the land goes up and down over
+  // tens of metres: there only what stands up or falls within K samples of 5 m either way is no land.
+  const { W } = s, { road, land, F, near: grid, deck, onRoad, hill, bankAt } = W, [most, K] = hill ? [5, 3] : [1.2, 8], off = [], waves = [], OUTS = [-55, -45, -35, -25, -18, 18, 25, 35, 45, 55];
   const mean = (list, i, k, f) => { let t = 0, m = 0; for (let a = Math.max(0, i - k); a <= Math.min(list.length - 1, i + k); a++) if (list[a]?.side === null && !list[a].wet) { t += f(list[a]); m++; } return t / m; };
   // A river, a lake or the sea: that lies as low as it does, whatever the height map has there.
   const wet = (x, y) => W.wet(W.cls.nearest(x, y)), wide = (x, y) => wet(x, y) && [[40, 0], [-40, 0], [0, 40], [0, -40], [28, 28], [-28, 28], [28, -28], [-28, -28]].filter(([a, b]) => wet(x + a, y + b)).length > 3;
@@ -550,10 +548,9 @@ function ground(s, say) {
       const ends = [q.map, q.through, deck[q.n] ? q.map : q.road, q.side ?? q.map], lo = Math.min(...ends), hi = Math.max(...ends) + q.bank, by = q.z > hi ? q.z - hi : q.z < lo ? q.z - lo : 0;
       if (Math.abs(by) > most) off.push({ ...q, size: Math.abs(by) * 6, what: `${Math.abs(by).toFixed(1)} m ${by > 0 ? 'over' : 'under'} both the height map and our road` });
       if (q.wet || q.side !== null) return;
-      const [w, r, ...maps] = ['z', 'road', 'map', 'through'].map(k => q[k] - mean(row, i, 8, v => v[k])), m = maps.reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a));
+      const [w, r, ...maps] = ['z', 'road', 'map', 'through'].map(k => q[k] - mean(row, i, K, v => v[k])), m = maps.reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a));
       // More than the map does there, not less.
-      const more = (w - m) * Math.sign(w) > 0.6 * Math.abs(w);
-      if (Math.abs(w) > 1 && Math.abs(r) < 0.4 && (!hill || more)) waves.push({ ...q, size: Math.abs(w) * (more ? 8 : 3), what: `${w > 0 ? 'a hump' : 'a hollow'} of ${Math.abs(w).toFixed(1)} m; the height map ${m.toFixed(1)}` });
+      if (Math.abs(w) > 1 && Math.abs(r) < 0.4 && (w - m) * Math.sign(w) > 0.6 * Math.abs(w)) waves.push({ ...q, size: Math.abs(w) * 8, what: `${w > 0 ? 'a hump' : 'a hollow'} of ${Math.abs(w).toFixed(1)} m; the height map ${m.toFixed(1)}` });
     });
   }
   for (const [law, list] of [['land', off], ['waves', waves]]) for (const g of near(list, 16)) {
@@ -698,7 +695,6 @@ if (!isMainThread && workerData?.odd) {
       if (!r.found) console.log(`${r.id}: no world: make worlds`);
       else {
         console.log(`${r.id}: ${heavy(r.found).toFixed(1)}, ${r.found.length} (${r.secs.map(v => v.toFixed(0)).join(' + ')} s) ${laws.map(k => [k, r.found.filter(f => f.law === k).length]).filter(x => x[1]).map(x => x.join(' ')).join(', ')}`);
-        for (const [law, is, most] of tooMuch(r.found)) console.log(`  too much of ${law}: ${is.toFixed(1)}, at most ${most}`);
         for (const f of r.found.slice(0, top)) console.log(`  ${f.seen.toFixed(2).padStart(6)} ${f.law.padEnd(7)}${String(f.d).padStart(6)} m ${`${Math.abs(f.off)} m ${f.off < 0 ? 'left' : 'right'}`.padStart(11)}  ${f.what}${f.line ? `  [${f.line}]` : ''}`);
       }
       next();

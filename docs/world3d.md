@@ -475,6 +475,7 @@ soon, or the browser cannot do WebGL2, the ride goes on on the drawn road.
   stands on nothing, a road that ends in the air, a step in it, a rail across a
   lane, land where the height map has none. Its laws are at its top (`LAWS`). It
   names each place by its metre, the most visible first, and with `--why` the
-  line of the builder that made it.
+  line of the builder that made it. `test/scenery.test.mjs` holds each route to
+  no more of it than it has.
 - `node test/ten.mjs` sends ten riders over every route and counts what is odd.
 - `test/ui/life.mjs` looks who is along the road at the top of the Alpe.

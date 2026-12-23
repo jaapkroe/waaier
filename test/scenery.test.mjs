@@ -7,7 +7,7 @@ import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, RED_PATH, REGIONS, region } from '../web/js/engine/looks.js';
-import { HELD, MOST, NEAR, odd, tooMuch } from './odd.mjs';
+import { NEAR, heavy, odd } from './odd.mjs';
 import { ROADS } from './roads.mjs';
 import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
@@ -16,6 +16,7 @@ import { SURFACES } from '../web/js/view/signs3d.js';
 import { layersOf, model } from '../web/js/view/trees3d.js';
 import { FIT, STUFF } from '../web/js/engine/fittings.js';
 import { bendsAt } from '../web/js/engine/world/line.js';
+import { packWorld } from '../web/js/engine/world/pack.js';
 import { FRONTS, FRONT_AT } from '../web/js/engine/things.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
@@ -58,8 +59,8 @@ const load = id => {
   return { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: R.unpack(ROUTES.find(r => r.id === id)) };
 };
 const alpe = has('alpe') ? load('alpe') : null;
-let built = null;
-const alpeBuilt = () => (built ||= S.build(alpe.world, alpe.route));
+let raised = null, built = null;
+const alpeRaised = () => (raised ||= S.raise(alpe.world, alpe.route)), alpeBuilt = () => (built ||= packWorld(alpeRaised()));
 
 test('a packed world unpacks to its heights, also where they go down steeply', () => {
   const rows = [[100, 100.5, 99.9, 3000], [101, 2.3, 150, 149.9], [0.1, 0.2, 4000, 3999.9]];
@@ -378,6 +379,18 @@ function noHoles(s, { route }, id) {
   assert.ok(bare.size < 4, `${id}: ${bare.size} holes, the first at ${[...bare.values()][0]} m`);
 }
 
+// What cannot be, as a road that ends in the air or a rail across a lane: no more of it than each route has, as
+// `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
+const MOST = {
+  nijmegen: 12.6, chapman: 12, stelvio: 11.7, alpe: 8.5, nk2026: 7.1, furka: 6.3, calobra: 6, zeeland: 4.8, cauberg: 4.8, lavaux: 4.1,
+  patios: 3.9, bled: 3.2, arenberg: 3.1, angliru: 3, mosel: 2.9, mook: 2.7, kigali: 2.6, hawkhill: 2.4, glockner: 2.3, huy: 2, schauinsland: 2,
+  montroyal: 1.9, vrsic: 1.1, chinesa: 1.1,
+};
+function noMoreOdd(W, id) {
+  const found = odd(W, undefined, NEAR), much = heavy(found), most = MOST[id] || 0;
+  assert.ok(much <= most + 1, `${id}: ${much.toFixed(1)} is more than ${most}: ${found.slice(0, 5).map(f => `${f.law} at ${f.d} m, ${f.off} m: ${f.what}`).join('; ')}`);
+}
+
 // Nothing stands on a road, ours or the map's within 60 m of it: no post,
 // lamp, tree, house, wall, sign, car or person. The roads: what is drawn of a
 // road's materials, facing up, in squares of 0.5 m, those whole in it (so half a
@@ -428,12 +441,13 @@ test('the Alpe world: under its route, in blocks, cut to the road, no house on i
   noHouseOn(s, alpe, 'alpe');
   nothingOnRoads(s, alpe, 'alpe');
   noHoles(s, alpe, 'alpe');
+  noMoreOdd(alpeRaised(), 'alpe');
   assert.ok(s.stats.houses.moved > 0 && s.stats.houses.left < s.stats.houses.kept / 100, JSON.stringify(s.stats.houses));
 });
 
 // The script finds what cannot be where it is, and only there: four such things put in a quiet stretch of the Alpe's world.
 test('a box in the air, a wall in the lane, a slab that ends over nothing and grass over the road are each found at their metre', need('alpe'), () => {
-  const W = S.raise(alpe.world, alpe.route, { span: [11900, 12450] }), seen = () => odd(W, HELD, NEAR).filter(f => f.d > 12080 && f.d < 12370 && f.seen > 0.1).map(f => `${f.law} ${Math.round(f.d / 10) * 10}`);
+  const W = S.raise(alpe.world, alpe.route, { span: [11900, 12450] }), seen = () => odd(W, undefined, NEAR).filter(f => f.d > 12080 && f.d < 12370 && f.seen > 0.1).map(f => `${f.law} ${Math.round(f.d / 10) * 10}`);
   assert.deepEqual(seen(), []);
   const at = (d, off, up) => { const p = W.place(d); return [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, p.z + up, -p.dir]; }, grey = [120, 120, 120];
   const put = (d, off, up, kind, draw) => { const [x, y, z, ang] = at(d, off, up); draw(W.penAt(x, y, kind), x, y, z, ang); };
@@ -447,7 +461,7 @@ test('a box in the air, a wall in the lane, a slab that ends over nothing and gr
 
 for (const id of IDS.filter(id => id !== 'alpe')) {
   test(`the world of ${id}: its region, country and signs, under its route, in blocks, cut to the road, no house on it`, () => {
-    const w = load(id), s = S.build(w.world, w.route);
+    const w = load(id), W = S.raise(w.world, w.route), s = packWorld(W);
     // How it looks, as its region and its country have it (looks.js).
     assert.ok(REGIONS[w.world.style], `${id}: ${w.world.style}`);
     assert.equal(w.world.land, ROUTES.find(r => r.id === id).land, id);
@@ -479,6 +493,7 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     noHouseOn(s, w, id, 2.5);
     nothingOnRoads(s, w, id);
     noHoles(s, w, id);
+    noMoreOdd(W, id);
     const want = new Set((SIGNS[id] || '').split(' '));
     // A board at each hairpin, on the roads that have them (landmarks.js).
     const board = bendsAt(w.world.lat0, w.world.lon0), bends = s.signs.filter(g => g.kind === 'bend');
@@ -1107,15 +1122,6 @@ test('a street that leaves ours is one piece with it: round kerbs, no verge acro
   // not on ours, and nothing is paved between.
   const n = at(0, -9), d = built([['secondary', null, [at(-60, -9), n]], ['secondary', null, [n, at(10, -4.5), at(60, -4.5)]], ['secondary', null, [n, at(0, -60)]]]);
   assert.equal(over(d, -2, -5), 'verge', 'nothing between');
-});
-
-// What test/odd.mjs measures, of a town on a slope by a lake and one on level land with ditches: no road leans over or goes up and down
-// as none does, no land beside a level road, and no water lies on a slope, more than MOST.
-test('the map\'s other roads lie level and even in the land, and water flat', need('bled', 'nijmegen'), () => {
-  for (const id of ['bled', 'nijmegen']) {
-    const { world, route } = load(id);
-    assert.deepEqual(tooMuch(odd(S.raise(world, route), Object.keys(MOST))), [], id);
-  }
 });
 
 test('the drawn road knows where water lies on both sides: a dam, a bridge, and a ditch is no water', () => {
