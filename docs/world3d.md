@@ -140,14 +140,15 @@ stands or rides on it follows that (`riseOf`).
 
 In the hills the road was cut into the slope. Where the land rises beside it
 there is a face of rock, a bank of earth, as steep as earth lies and grown over
-as the land it is of but for some bare patches, or a wall of stone (`faces.js`):
-as the region has them, and a wall where the map has one. Where it drops there is one below you. A face
-comes up from nothing at its ends, as at a street's mouth. Along a lake or a
-river the side runs on down into the water, its shore evened out. Inside a
-hairpin the land lies between the two legs, over neither, and where they are
-close it goes up in walls. Over a drop or by the water stands the country's
-guard rail or wall (`barriers.js`). Over a road hewn into a cliff, as Chapman's
-Peak Drive, hangs a gallery or the rock itself (`roofs.js`).
+as the land it is of but for some bare patches, or a wall of stone
+(`faces.js`): as the region has them, a wall where the map has one, and what is
+high without one is rock. Where it drops there is one below you. A face comes
+up from nothing at its ends, as at a street's mouth. Along a lake or a river
+the side runs on down into the water, its shore evened out. Inside a hairpin
+the land lies between the two legs, over neither, and where they are close it
+goes up in walls. Over a drop or by the water stands the country's guard rail
+or wall (`barriers.js`). Over a road hewn into a cliff, as Chapman's Peak
+Drive, hangs a gallery or the rock itself (`roofs.js`).
 
 ### The other roads
 

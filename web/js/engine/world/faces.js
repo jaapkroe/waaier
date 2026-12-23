@@ -38,6 +38,8 @@ export function faces(W, snowed) {
     const turf = up && of === 'earth', R = wall ? 1 : rows, rowAt = i => (turf && i === R - 1 ? 0.9 : i === R ? 1 : (i / R) * (turf ? 0.92 : 1));
     const C = Math.max(1, Math.round(len / (wall ? 5 : long))), point = (o, j) => [o.X[j], o.Y[j], o.Z[j]];
     const foot = [A, B].map(o => point(o, A.face)), top = [A, B].map(o => point(o, A.face + 1));
+    // How much barer a bank is for being steep: by how many m it goes back for each m up.
+    const back = [0, 1].map(i => top[0][i] - foot[0][i] + top[1][i] - foot[1][i]), bare = 0.4 * (1 - smooth(0.4, 0.8, Math.hypot(...back) / Math.max(0.1, Math.abs(A.h + B.h))));
     const mix = ([p, q], t) => p.map((v, i) => v + (q[i] - v) * t);
     // The way out from the road, t of the way along; and the point v of the way up.
     const out = t => { const d = PA.dir + wrap(PB.dir - PA.dir) * t; return [Math.cos(d) * s, -Math.sin(d) * s]; };
@@ -57,8 +59,8 @@ export function faces(W, snowed) {
       let n = [l[1] * w[2] - l[2] * w[1], l[2] * w[0] - l[0] * w[2], l[0] * w[1] - l[1] * w[0]];
       if ((n[0] * u[0] + n[1] * u[1] > 0) === up) n = n.map(k => -k);
       const d = PA.d + len * t, n1 = noise(d + s * 9, P[2] * 1.4, 3), n2 = noise(d * 1.3, P[2] * 2.2, 1.1);
-      // How far a bank is grown over there, least at its foot, and as what land.
-      const grown = Math.max(smooth(0.3, 0.52, 0.4 * v + 0.62 * n1 + 0.04), 1 - (A.own + (B.own - A.own) * t)), land = of === 'earth' && colour(...P, 1.6, 0.9, 0);
+      // How far a bank is grown over there, least at its foot and where it is steep, and as what land.
+      const grown = Math.max(smooth(0.3, 0.52, 0.4 * v + 0.62 * n1 + 0.04 - bare), 1 - (A.own + (B.own - A.own) * t)), land = of === 'earth' && colour(...P, 1.6, 0.9, 0);
       const over = land && (r < R && BARE.has(land[3]) ? [...snowed(verge, P[2]), MAT.verge] : land);
       const [col, mat] = wall ? [STONE.map(k => k * (0.88 + 0.2 * noise(d, s * 5, 5))), wallMat]
         : of === 'rock' ? [blend(rockA, rockB, n1).map(k => k * (0.86 + 0.24 * n2)), MAT.rock]

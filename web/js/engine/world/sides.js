@@ -28,6 +28,7 @@ const LEAST = 1.5; // m a side goes out before a face has room on it, and that i
 const FALL = 3;    // m the land falls beside a road before it has a rail or a wall
 const FACE_LEAST = 20; // m along the road
 const ENDS = 0.5;  // m up a m along the road that a face or a wall has at its ends
+const WALL_MOST = 3; // m: how high a wall over our road is where the map has none
 const TWIST = 0.15, ROUND = 0.8; // m a m up: how much more one leans back than the sample before it; and m, how much nearer its foot is
 const EVEN = 6;    // samples: how far round about the top of a wall is evened out
 const WALLS = new Set(['wall', 'retaining_wall']), HOLDS = new Set([...WALLS, 'guard_rail', 'jersey_barrier']); // of the map's lines
@@ -274,7 +275,11 @@ export function shapeSides(W) {
         const o = list[a], r = Math.min(0.999, (noise(road[a].d, (o?.s || 0) * 77 + 13, 90) - 0.5) * 1.5 + 0.5), cut = cutOf(a);
         if (!up) continue;
         const wall = up < 0 ? (road[a].has.rail.of === 'wall' ? 0.6 : 0.25) : cut.wall, steep = (up < 0 && (o.leg || o.water) && (o.to - 1.2) / -o.h < 0.7) || roomOf(o) < 3.2;
-        o.of = o.town || o.walled ? 'wall' : most < 1 || (banked(a, o) && !road[a].has.cut) ? 'earth' : steep || r < wall ? 'wall' : r < wall + cut.rock ? 'rock' : 'earth';
+        // One builds no wall over the road higher than need be: what stands higher there is as the slope is, unless the stretch says so.
+        const own = !!road[a].has.cut, built = steep || (r < wall && (up < 0 || own || o.h < WALL_MOST));
+        // And no bank of earth stands where there is no room for it to lie back.
+        const rock = cut.rock && (r < wall + cut.rock || (up > 0 && !own && roomOf(o) - 1 < 0.7 * o.h));
+        o.of = o.town || o.walled ? 'wall' : most < 1 || (banked(a, o) && !own) ? 'earth' : built ? 'wall' : rock ? 'rock' : 'earth';
       }
     }
   });

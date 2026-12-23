@@ -101,6 +101,17 @@ test('where the land rises beside a hill road there is a face, where it falls a 
   assert.ok(high.length > 400 && Math.max(...high) < 0.75, `a rail of ${high.length} corners, ${Math.max(...high)} m high`);
 });
 
+test('a high face over the road is the slope itself, no wall, but where the stretch or the map has one', () => {
+  const highest = (slope, more) => {
+    const { W } = world({ z: (x, y) => 800 - slope * x + y * 0.05, style: 'alps', ...more }), h = { wall: 0, rock: 0 };
+    for (const [n, p] of W.road.entries()) { const o = W.beside[n][0]; if (o?.h > 0 && p.d > 100 && p.d < 500) h[o.of] = Math.max(h[o.of] || 0, o.h); }
+    return h;
+  };
+  const bare = highest(0.62), walled = highest(0.62, { lines: [['retaining_wall', [[-5, 90], [-5, 510]]]] });
+  assert.ok(bare.rock > 4 && bare.wall < 3.6, JSON.stringify(bare));
+  assert.ok(walled.wall > 4, JSON.stringify(walled));
+});
+
 test('a bank of earth is grown over as the land it is cut from, bare in patches, and with grass where that is a field', () => {
   const on = land => {
     const { W, s } = world({ z: (x, y) => 800 - 0.3 * x + y * 0.05, land, style: 'vosges' }), n = {};
