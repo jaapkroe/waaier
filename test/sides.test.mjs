@@ -436,7 +436,10 @@ test('on level land ours dips under a main road, which stays level; no hill is b
   for (const x of [-120, 120]) for (const y of [280, 320]) near(top(s, x, y)[0], 100, 0.5, `the land at ${x}, ${y}`);
   // A ditch beside it lies lower than who rides there, and no water runs down to us.
   const wet = world({ ...flat, land: (x, y) => (x > 16 && x < 42 && y > 200 && y < 400 ? WATER : 4), runs: (x, y) => 100 - lower[Math.round(y / 10)], roads: lines('primary') }).s;
-  for (let y = 270; y <= 330; y += 10) assert.ok(over(wet, 30, y).at(-1)[0] < 100 - Math.max(...lower) - 0.2, `water at ${over(wet, 30, y).at(-1)[0]} m`);
+  for (let y = 270; y <= 330; y += 10) {
+    const water = over(wet, 30, y).at(-1)[0], ours = 100 - lower[y / 10];
+    assert.ok(water < ours - 0.05 && water > ours - 1.5, `water at ${water} m, ours at ${ours}`);
+  }
 });
 
 test("a railway's bank that comes to its bridge over ours is closed there by a wall", () => {

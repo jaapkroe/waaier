@@ -163,9 +163,12 @@ export function shapeLand(W) {
     const n = from[k] === 0 ? 0 : from[k] === Math.fround(road[last].d) ? last : -1, on = n < 0 ? 0 : past(n, x, y) / Math.max(1, dist[k]), p = road[n];
     return on < 0.2 ? z : z + (dem + (p.z - near.at(p.x, p.y) - shift.at(p.x, p.y)) * smooth(R, 5, dist[k]) - z) * smooth(0.2, 0.8, on);
   };
-  // Where ours goes down there, the water beside it (within 60 m) lies lower than ours, and at its own height again 150 m off: how
-  // much lower than z.
-  const sunk = (x, y, z) => Math.max(0, ...over.map(([n]) => (z + 0.6 - road[n].z) * smooth(150, 60, Math.hypot(x - road[n].x, y - road[n].y))));
+  // Where ours goes down there, the water beside it lies lower than ours is just there, and at its own height again 60 m aside and 150 m
+  // off: how much lower than z.
+  const sunk = (x, y, z) => {
+    const by = Math.max(0, ...over.map(([n]) => smooth(150, 90, Math.hypot(x - road[n].x, y - road[n].y)))), { n, d } = by ? nearRoad(x, y, 60) : { n: -1 };
+    return n < 0 ? 0 : Math.max(0, z + 0.6 - road[n].z) * by * smooth(60, 40, d);
+  };
   const land = new Float32Array(N), ground = new Float32Array(N);
   for (let k = 0; k < N; k++) land[k] = (isWet[k] ? flat[k] : near.data[k]) + shift.at(near.x(k % near.w), near.y(Math.floor(k / near.w)));
   // A lake stays level: moved as a whole, as its part nearest our road is.
