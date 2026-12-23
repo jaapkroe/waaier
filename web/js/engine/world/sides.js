@@ -52,7 +52,7 @@ export function tiltRoad(W) {
 // The rows of points beside the road, and from them how high the ground lies there.
 export function shapeSides(W) {
   const {
-    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, wet, waterAt, bedAt, small, settled, blendTo, bankAt, surface, detail, past,
+    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, wet, waterAt, bedAt, small, settled, blendTo, spare, bankAt, surface, detail, past,
   } = W;
   const N = road.length, inTown = Uint8Array.from(road, p => settled(p.x, p.y));
   // A pavement does not come and go: no gap in a town shorter than PATCH, and then no scrap of one.
@@ -69,7 +69,7 @@ export function shapeSides(W) {
   const base = (x, y, d, n) => {
     const w = waterAt(x, y);
     if (w !== null) return w;
-    const q = small.other(x, y, n), own = 1 - blendTo(d), its = q ? 1 - blendTo(Math.hypot(q.x - x, q.y - y)) : 0, z = road[n].z;
+    const q = small.other(x, y, n), own = 1 - blendTo(d - spare(n, x, y)), its = q ? 1 - blendTo(Math.hypot(q.x - x, q.y - y)) : 0, z = road[n].z;
     const l = land.at(x, y), bank = bankAt ? bankAt(x, y) : 0;
     const to = its > 0 && own + its > 0 ? (own * own * z + its * its * q.z) / (own * own + its * its) : z;
     return l + (to - l) * Math.max(own, its) + bank;

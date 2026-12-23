@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../web/js/engine/scenery.js';
 import { REGIONS } from '../web/js/engine/looks.js';
-import { CLASS, WATER_MAT } from '../web/js/engine/world/land.js';
+import { CLASS, WATER, WATER_MAT } from '../web/js/engine/world/land.js';
 import { EX } from '../web/js/engine/world/levels.js';
 import { STRETCHES, stretchAt } from '../web/js/engine/stretches.js';
 
@@ -210,6 +210,52 @@ test('a bridge of the map\'s beside ours lies on the land where that comes up to
   const { s } = world({ z: (x, y) => 100 - gap(x, y), land: 4, style: 'nl', country: 'NL', roads: [['tertiary', null, [[26, 100], [26, 500]], 1]] });
   for (let y = 110; y < 490; y += 4) for (const x of [24, 26, 28]) assert.equal(top(s, x, y)[1], 'asphalt', `${x} m aside at ${y} m`);
   assert.ok(over(s, 26, 300).at(-1)[0] < top(s, 26, 300)[0] - 4, 'clear of the land under it');
+});
+
+// Ours over a river 100 m wide in a valley 8 m deep, on a bridge of the map's, and a main road beside it, whose bridge the map begins
+// and ends 10 m further on; more: roads and such.
+const river = ({ roads = [], land = 4, ...more } = {}) => world({
+  z: (x, y) => 100 - 8 * Math.min(1, Math.max(0, (y - 235) / 15, 0) * Math.max(0, (365 - y) / 15)), runs: () => 100, style: 'nl', country: 'NL',
+  land: (x, y) => (y > 255 && y < 345 ? WATER : land), pts: more.pts, roads: [
+    ['cycleway', null, more.line || [[0, 240], [0, 360]], 1],
+    ['primary', null, [[10, 0], [10, 250]]], ['primary', null, [[10, 250], [10, 350]], 1], ['primary', null, [[10, 350], [10, 600]]], ...roads], ...more });
+
+test('the roads beside ours come onto a bridge without a gap or a step, also where the map begins their bridge elsewhere', () => {
+  const { s } = river();
+  for (let y = 150; y < 450; y += 1) {
+    for (const x of [7, 10, 13]) {
+      assert.equal(top(s, x, y)[1], 'asphalt', `the main road at ${x}, ${y}`);
+      near(top(s, x, y)[0], 100, 0.4, `level with ours at ${x}, ${y}`);
+      near(top(s, x, y)[0], top(s, x, y + 1)[0], 0.15, `no step at ${x}, ${y}`);
+    }
+    // Between the two there is land or deck up to there, and no hole.
+    for (const x of [2.5, 4, 5.5]) assert.ok(top(s, x, y)[0] > 99.4, `${top(s, x, y)} between them at ${x}, ${y}`);
+  }
+  // The bridge is one from end to end of the map's, over the bank too, clear of the land; and a wall closes it at its end.
+  assert.ok(over(s, 0, 252).every(([z]) => z > 98.7 || z < 97), 'clear of the bank');
+  assert.ok(over(s, 5, 242, ['road']).some(([z]) => z < 99.5 && z > 99), 'the wall under its end');
+});
+
+test('the edge of a deck follows the roads on it, and no rail or kerb crosses them, where ours goes round the leg of a tower', () => {
+  // Ours swings 6 m out over 30 m, the main road goes straight on.
+  const aside = y => -6 * Math.max(0, Math.cos(((y - 300) / 30) * Math.PI) + 1) / 2 * (Math.abs(y - 300) < 30 ? 1 : 0), line = Array.from({ length: 61 }, (_, i) => [aside(i * 10), i * 10]);
+  const { s } = river({ pts: line, line: line.slice(24, 37) });
+  const { round, box } = s.fits;
+  for (const f of [round, box]) {
+    const v = new DataView(f.buffer, f.byteOffset), n = f.length / 32;
+    for (let i = 0; i < n; i++) {
+      const [x, y, z] = [0, 4, 8].map(o => v.getFloat32(i * 32 + o, true));
+      assert.ok(!(x > 6.5 && x < 13.4 && y > 240 && y < 360 && z < 103), `a rail or a post on the main road at ${x}, ${y}`);
+    }
+  }
+  for (let y = 245; y < 355; y += 1) for (let x = 7; x <= 13; x += 1) near(top(s, x, y)[0], 100, 0.25, `the main road at ${x}, ${y}`);
+  // And its rail stands along the far edge of the main road all the way.
+  for (let y = 250; y < 350; y += 5) assert.ok(Array.from({ length: 15 }, (_, i) => 13.5 + i / 10).some(x => top(s, x, y)[0] > 100.1), `a kerb at ${y} m`);
+});
+
+test("a path on a little bridge under ours lies down there, not beside us in the air", () => {
+  const { s } = river({ land: 4, roads: [['footway', 'paved', [[-40, 250], [-30, 252]]], ['footway', 'paved', [[-30, 252], [-3, 253]], 1]] });
+  for (const x of [-28, -20, -12]) near(top(s, x, 252.5)[0], 92.5, 1.2, `${x} m aside`);
 });
 
 test('along the fields of the low lands there is a ditch here and there, and none in the hills', () => {

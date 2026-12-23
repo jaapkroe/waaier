@@ -3,7 +3,7 @@
 import { Grid, Ground } from './grids.js';
 import { beltAt } from './kinds.js';
 import { GRASS, PAVED, ROCK, SEA, TOWN, WATER } from './land.js';
-import { EX } from './levels.js';
+import { EX, ROAD_STEP } from './levels.js';
 import { cellKey, smooth, toLine } from './maths.js';
 
 // How high the water lies.
@@ -40,7 +40,7 @@ export function layWater(W) {
 
 // How high the ground is drawn: the map's, brought to our road's.
 export function shapeLand(W) {
-  const { phase, near, cls, hill, wet, road, N, flat, isWet, deck, edgeOf, past } = W;
+  const { phase, near, cls, hill, wet, road, N, flat, isWet, deck, edgeOf, tips, past } = W;
   phase('land');
   // The ground under and beside the road follows the road's height (cut and
   // fill): flat to 8 m, the land itself from 40 m; from 5 m to 15 m in a hill
@@ -48,15 +48,26 @@ export function shapeLand(W) {
   // (sides.js). Water keeps its own level (moved as the land round it is),
   // and the land under a bridge.
   const R = 45, blendTo = d => smooth(hill ? 5 : 8, hill ? 15 : 40, d);
-  const dist = new Float32Array(N).fill(1e9), top = new Float32Array(N), from = new Float32Array(N);
+  // Up to a bridge's end it lies as flat as the bridge is wide there, and less and less wide over RAMP m back from it:
+  // spare(n, x, y), how much further it does so at sample n, on the side of (x, y).
+  const RAMP = 80, broad = [new Float32Array(road.length), new Float32Array(road.length)];
+  for (const { n, out, wide } of tips) for (let k = 0; k * ROAD_STEP < RAMP; k++) {
+    const m = n + out * k;
+    if (road[m]) wide.forEach((v, e) => { broad[e][m] = Math.max(broad[e][m], (v - road[m].q.w / 2 - 0.45) * (1 - (k * ROAD_STEP) / RAMP)); });
+  }
+  const spare = (n, x, y) => broad[(x - road[n].x) * road[n].ca - (y - road[n].y) * road[n].sa > 0 ? 1 : 0][n];
+  const dist = new Float32Array(N).fill(1e9), off = new Float32Array(N).fill(1e9), top = new Float32Array(N), from = new Float32Array(N);
   const zn = new Float32Array(N), bridged = new Uint8Array(N);
   for (const [n, p] of road.entries()) if (deck[n] !== 2) {
-    const ci = (p.x - near.x0) / near.cell - 0.5, cj = (near.y1 - p.y) / near.cell - 0.5, r = Math.ceil(R / near.cell);
+    const ci = (p.x - near.x0) / near.cell - 0.5, cj = (near.y1 - p.y) / near.cell - 0.5, r = Math.ceil((R + Math.max(broad[0][n], broad[1][n])) / near.cell);
     for (let j = Math.max(0, Math.floor(cj) - r); j <= Math.min(near.h - 1, Math.ceil(cj) + r); j++) {
       for (let i = Math.max(0, Math.floor(ci) - r); i <= Math.min(near.w - 1, Math.ceil(ci) + r); i++) {
         const u = (i - ci) * near.cell, v = (j - cj) * near.cell, dd = Math.sqrt(u * u + v * v), k = j * near.w + i;
         // Under the road itself a hand lower, so it never shows through between samples.
-        if (dd < dist[k]) { dist[k] = dd; top[k] = p.z - (dd < p.q.w / 2 + 3 ? 0.2 : 0); from[k] = p.d; zn[k] = p.z; bridged[k] = deck[n]; }
+        if (dd < dist[k]) {
+          off[k] = dd - spare(n, near.x(i), near.y(j));
+          dist[k] = dd; top[k] = p.z - (dd < p.q.w / 2 + 3 ? 0.2 : 0); from[k] = p.d; zn[k] = p.z; bridged[k] = deck[n];
+        }
       }
     }
   }
@@ -117,7 +128,7 @@ export function shapeLand(W) {
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
     const k = j * near.w + i, water = isWet[k];
     const dem = (land[k] = (water ? flat[k] : near.data[k]) + shift.at(near.x(i), near.y(j)));
-    const its = dist[k] > R || water || bridged[k] ? dem : beyond(k, near.x(i), near.y(j), dem, top[k] + (dem - top[k]) * blendTo(dist[k]));
+    const its = off[k] > R || water || bridged[k] ? dem : beyond(k, near.x(i), near.y(j), dem, top[k] + (dem - top[k]) * blendTo(off[k]));
     ground[k] = Math.min(cap[k], its);
   }
   raiseBanks(W, ground);
@@ -125,15 +136,17 @@ export function shapeLand(W) {
   // or by the higher leg of a hairpin, lifts the grass through the road's
   // edge. Where it is less than UNDER below the road, the samples round that
   // place go down, each by its share in the height there; as that lifts it
-  // nowhere, once along the road is enough. Under a bridge it stays clear of the whole deck.
+  // nowhere, once along the road is enough. Under a bridge it stays clear of the whole deck, but at its ends.
   const G = new Ground(near, ground), L = new Grid(near, land), UNDER = 0.15, UNDER_DECK = 1.3;
   // The way the ground faces at (x, y), as drawn: over a cell either way, so smooth.
   const upAt = (x, y, e = near.cell) => [((G.at(x - e, y) - G.at(x + e, y)) * EX) / (2 * e), ((G.at(x, y - e) - G.at(x, y + e)) * EX) / (2 * e), 1];
+  const atTip = new Uint8Array(road.length);
+  for (const { n, out } of tips) for (let k = 0; k < 4; k++) if (road[n - out * k]) atTip[n - out * k] = 1;
   for (const [k, p] of road.entries()) {
     const left = deck[k] ? edgeOf(k, -1) : p.q.w / 2 + 0.45, wide = left + (deck[k] ? edgeOf(k, 1) : left), n = Math.ceil(wide / (near.cell / 6));
     for (let m = 0; m <= n; m++) {
       const o = (wide * m) / n - left, x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
-      const over = near.inside(x, y) ? G.at(x, y) - (p.z - (deck[k] ? UNDER_DECK : UNDER)) : 0;
+      const over = near.inside(x, y) ? G.at(x, y) - (p.z - (deck[k] && !atTip[k] ? UNDER_DECK : UNDER)) : 0;
       if (over <= 0) continue;
       const [a, u, b, v, c, w] = G.round(x, y), by = over / (u * u + v * v + w * w);
       ground[a] -= by * u; ground[b] -= by * v; ground[c] -= by * w;
@@ -146,7 +159,7 @@ export function shapeLand(W) {
     const [a, , b, , c] = own.round(x, y), at = [a, b, c].filter(k => isWet[k]);
     return Math.min(...(at.length ? at.map(k => land[k]) : [own.at(x, y) - 0.4]));
   };
-  Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, blendTo, upAt });
+  Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, blendTo, spare, upAt });
 }
 
 // The land over a sunken road, which no map has (stretches.js's banks): from BRINK m from its edge up as steep as earth

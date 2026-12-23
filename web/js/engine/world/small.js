@@ -133,7 +133,7 @@ class Drawn extends Ground {
 
 // How high its points are: W's G from here on.
 export function layGround(W) {
-  const { near, ground, road, reach, onRoad, deck, G: low, DET, beside, sideBase, surface, topAt, waterAt, bedAt, cls, small, past } = W, w = near.w;
+  const { near, ground, road, reach, onRoad, deck, G: low, DET, beside, sideBase, surface, topAt, waterAt, bedAt, cls, small, past, tipAt } = W, w = near.w;
   const { by, slots, far, from, way, mid, id, X0, Y0, e } = small, out = new Grid(near, reach);
   const own = new Float32Array(far.length), drawn = new Float32Array(far.length), cap = new Float32Array(far.length).fill(Infinity), hid = new Uint8Array(far.length);
   // Beside each sample a point stays as low as the road's side is within
@@ -194,16 +194,19 @@ export function layGround(W) {
       const after = d < 18 && past(from[v], x, y);
       if (after) z += (goesOn(from[v], after) - z) * smooth(12, 1, d) * smooth(0.2, 0.8, after / d);
       else if (d < 18 && !deck[from[v]]) z += (sideBase(x, y, d, from[v]) - z) * smooth(18, 14, d);
-      const water = waterAt(x, y);
-      if (water !== null) z = Math.min(z, water);
+      const water = waterAt(x, y), tip = water === null ? tipAt(x, y) : null;
+      // Up to a bridge's end as high as its deck, from side to side.
+      const atTip = tip !== null && tip >= z;
+      if (atTip) z = tip;
+      else if (water !== null) z = Math.min(z, water);
       else if (d > 13 && way[v] > VERGE) {
         const rough = (ROUGH[cls.nearest(x, y)] || 0) * smooth(13, 19, d) * smooth(DET.small - 1, DET.small - 8, out.at(x, y));
         z += rough * (noise(x, y, 6) + 0.4 * noise(y, x, 2.6) - 0.7);
       }
       // Another road goes along a slope level from side to side, its bed cut in and filled up.
-      const bed = way[v] < 2.4 && mid[2 * v] && water === null ? smooth(2.4, 0.3, way[v]) * smooth(10, 15, d) * smooth(DET.small - 1, DET.small - 7, out.at(x, y)) : 0;
-      if (bed > 0) z += (low.at(mid[2 * v], mid[2 * v + 1]) - z) * bed;
-      if (water === null) z -= bedAt(x, y) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
+      const bed = way[v] < 2.4 && mid[2 * v] && water === null && !atTip ? smooth(2.4, 0.3, way[v]) * smooth(10, 15, d) * smooth(DET.small - 1, DET.small - 7, out.at(x, y)) : 0;
+      if (bed > 0) z += (Math.max(low.at(mid[2 * v], mid[2 * v + 1]), tipAt(mid[2 * v], mid[2 * v + 1]) ?? -Infinity) - z) * bed;
+      if (water === null && !atTip) z -= bedAt(x, y) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
       // Where it is not as the large cells have it, a road on it is cut at the small ones (ways.js).
       if (way[v] < VERGE && Math.abs(z - low.at(x, y)) > 0.02) for (const q of [0, -1, -w, -w - 1]) by[j * w + i + q] |= 4;
       own[v] = z;

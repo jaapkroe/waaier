@@ -147,7 +147,7 @@ const like = (p, q) => p.has === q.has && ['w', 'colour', 'mat', 'edge', 'mid'].
 // number; n, the sample it is at or after; p, that sample, or one like it
 // between two; o, its two sides (sides.js)}.
 export function cutRoad(W) {
-  const { detail, route, road, place, onRoad, zebra, mouth, bare, beside, rails, surface } = W, STRAY = 0.05, KINK = 0.11, every = Math.round(LAID / ROAD_STEP);
+  const { detail, route, road, place, onRoad, zebra, mouth, bare, beside, rails, surface, deck, rimAt } = W, STRAY = 0.05, KINK = 0.11, every = Math.round(LAID / ROAD_STEP);
   const across = (p, off) => [p.x + p.ca * off, p.y - p.sa * off];
   Object.assign(W, { across });
   const side = roadside(W), points = [...Array(LAST).keys()];
@@ -160,6 +160,11 @@ export function cutRoad(W) {
   const even = (n, a, c) => [0, 1].every(e => {
     const [o, p, q] = [n, a, c].map(k => beside[k][e]), t = (n - a) / (c - a);
     if (!o || !p || !q) return !o === !p && !p === !q;
+    // The edge of a deck too.
+    if (o.deck && deck[n]) {
+      const [f, g, h] = [n, a, c].map(k => rimAt(k, o.s));
+      if (Math.hypot(g[0] + (h[0] - g[0]) * t - f[0], g[1] + (h[1] - g[1]) * t - f[1]) > 0.12) return false;
+    }
     if (['deck', 'face', 'of'].some(k => o[k] !== p[k] || p[k] !== q[k]) || (rails[e][a] > 0) !== (rails[e][c] > 0)) return false;
     if (side.kerbed(p) !== side.kerbed(q) || side.kerbed(p) !== side.kerbed(o)) return false;
     return points.every(j => Math.abs(p.Z[j] + (q.Z[j] - p.Z[j]) * t - o.Z[j]) < 0.08 + 0.04 * o.E[j]
@@ -224,7 +229,7 @@ export function cutRoad(W) {
 // and the edge of its deck.
 export function drawRoad(W) {
   const {
-    phase, ours, road, stops, farCuts, side, across, topOf, surface, deck, edgeOf, blockAt, meshOf, grow, atZebra, twice, onRoad, mouth, bare, beside,
+    phase, ours, road, stops, farCuts, side, across, topOf, surface, deck, wideAt, rimAt, carsAt, blockAt, meshOf, grow, atZebra, twice, onRoad, mouth, bare, beside,
     rails, detail, C, S, railing,
   } = W;
   phase('road');
@@ -270,36 +275,43 @@ export function drawRoad(W) {
     const { mid } = B.has;
     if (mid && !mid.dash && lines && !atZebra(A.d + 0.01, B.d - 0.01)) for (const [o0, o1] of mid.at) line(o0, o1, mid.c);
     // On a bridge, or over water, the deck's verge and a parapet of
-    // concrete each side, at the deck's outer edge; where the bridge's
-    // roadway lies beside ours, the deck between, a hand lower, and a steel rail at our edge.
+    // concrete each side, at the deck's outer edge; where other roads of the
+    // bridge lie beside ours, the deck between, a hand lower, and before the cars a steel rail.
     for (const e of [-1, 1]) {
-      const o = P.o[e > 0 ? 1 : 0], q = Q.o[e > 0 ? 1 : 0];
-      if (!(o?.deck || q?.deck) || open(e > 0 ? 1 : 0)) continue;
-      const wa = A.q.w / 2, wb = B.q.w / 2, ea = edgeOf(a, e), eb = edgeOf(c, e), aside = (k, both) => [A.ca * k, -A.sa * k, 0, both];
-      const wall = (o0, o1, p0, p1, z0, z1, way, col = CONCRETE) => m.quad(...[[A, o0, z0], [A, o1, z1], [B, p1, z1], [B, p0, z0]]
-        .map(([p, off, z]) => put(m, [...across(p, off), p.z + z], way, col)));
-      wall(e * wa, e * (wa + 0.45), e * wb, e * (wb + 0.45), 0, 0, LEVEL, DECK);
+      const o = P.o[e > 0 ? 1 : 0], q = Q.o[e > 0 ? 1 : 0], off = open(e > 0 ? 1 : 0);
+      if (!(o?.deck || q?.deck)) continue;
+      const wa = A.q.w / 2, wb = B.q.w / 2, aside = (k, both) => [A.ca * k, -A.sa * k, 0, both];
+      // From line [at A, at B] to line, each a place [x, y] and how high over the road.
+      const wall = ([a0, b0], [a1, b1], z0, z1, way, col = CONCRETE) => m.quad(...[[A, a0, z0], [A, a1, z1], [B, b1, z1], [B, b0, z0]]
+        .map(([p, at, z]) => put(m, [...at, p.z + z], way, col)));
+      const verge = [across(A, e * (wa + 0.45)), across(B, e * (wb + 0.45))];
+      if (!off || wideAt(a, e)) wall([across(A, e * wa), across(B, e * wb)], verge, 0, 0, LEVEL, DECK);
       // Over itself it has an arch with a parapet (bridges.js).
       if (!o?.deck || !q?.deck || deck[a] === 2) continue;
-      const w0 = e * (ea - 0.15), w1 = e * (ea + 0.05), v0 = e * (eb - 0.15), v1 = e * (eb + 0.05);
+      const wide = wideAt(a, e) || wideAt(c, e), rim = more => [rimAt(a, e, more), rimAt(c, e, more)];
+      if (off && !wide) continue;
       // Of concrete all the way up, or a kerb under a railing (bridges.js).
-      const up = railing(a) ? 0.24 : 1.05;
-      wall(w0, w0, v0, v0, -0.1, up, aside(-e));
-      wall(w0, w1, v0, v1, up, up, LEVEL);
-      wall(w1, w1, v1, v1, up, -1.1, aside(e));
-      if (ea > wa + 1 || eb > wb + 1) {
-        wall(e * (wa + 0.45), e * (ea - 0.15), e * (wb + 0.45), e * (eb - 0.15), -0.1, -0.1, LEVEL, DECK);
-        wall(e * (wa + 0.5), e * (wa + 0.5), e * (wb + 0.5), e * (wb + 0.5), -0.1, 0.75, aside(e, 1), RAIL);
-        wall(e * (wa + 0.5), e * (wa + 0.62), e * (wb + 0.5), e * (wb + 0.62), 0.75, 0.75, LEVEL, RAIL);
-      }
+      const up = railing(a) ? 0.24 : 1.05, [w0, w1] = [rim(-0.15), rim(0.05)];
+      wall(w0, w0, -0.22, up, aside(-e));
+      wall(w0, w1, up, up, LEVEL);
+      wall(w1, w1, up, -1.1, aside(e));
+      if (!wide) continue;
+      wall(verge, verge, -0.22, 0, aside(e, 1), DECK);
+      wall(verge, w0, -0.22, -0.22, LEVEL, DECK);
+      const cars = [carsAt(a, e), carsAt(c, e)];
+      if (off || !cars[0] || !cars[1]) continue;
+      const over = cars.map(([x, y]) => [x + A.ca * e * 0.12, y - A.sa * e * 0.12]);
+      wall(cars, cars, -0.22, 0.75, aside(e, 1), RAIL);
+      wall(cars, over, 0.75, 0.75, LEVEL, RAIL);
     }
   }
   // The road far off: flat, with its sides plain, its rails a strip, and its deck's edges.
   for (let n = 0; n + 1 < farCuts.length; n++) {
     const a = farCuts[n], c = farCuts[n + 1], A = road[a], B = road[c], b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), m = meshOf(b, 'plain');
     if ((twice[a] && twice[c]) || !ours(A.d)) continue;
+    // From m right of the middle to m right of it, at A and at B; or to a place there.
     const flat = (o0, o1, p0, p1, z0, z1, way, col, mat = 0) => m.quad(...[[A, o0, z0], [A, o1, z1], [B, p1, z1], [B, p0, z0]].map(([p, off, up]) => {
-      const [x, y] = across(p, off), z = surface(p, Math.sign(off) * Math.min(Math.abs(off), p.q.w / 2)) + up;
+      const there = typeof off !== 'number', [x, y] = there ? off : across(p, off), z = (there ? p.z : surface(p, Math.sign(off) * Math.min(Math.abs(off), p.q.w / 2))) + up;
       grow(b, x, y, z);
       return m.v(x, y, z, way || p.up, col, mat);
     }));
@@ -311,9 +323,10 @@ export function drawRoad(W) {
     for (const e of [0, 1]) {
       const s = e ? 1 : -1, decked = beside[a][e]?.deck && beside[c][e]?.deck, out = [A.ca * s, -A.sa * s, 0, 1];
       if (deck[a] === 2 || (!decked && !(rails[e][a] && rails[e][c]))) continue;
-      const [ea, eb] = decked ? [edgeOf(a, s), edgeOf(c, s)] : [wa + 0.6, wb + 0.6];
-      if (decked) flat(s * wa, s * ea, s * wb, s * eb, 0, 0, null, DECK);
-      flat(s * ea, s * ea, s * eb, s * eb, decked || wall ? -1.1 : 0.45, decked ? (railing(a) ? 0.24 : 1.05) : 0.75, out, decked ? CONCRETE : hex(wall ? S.stone : rail.c));
+      // Of a deck its far edge; the deck to there under the roads beside ours on it, well clear of them.
+      const [fa, fb] = decked ? [rimAt(a, s), rimAt(c, s)] : [s * (wa + 0.6), s * (wb + 0.6)];
+      if (decked) flat(s * wa, fa, s * wb, fb, -0.3, -0.3, null, DECK);
+      flat(fa, fa, fb, fb, decked || wall ? -1.1 : 0.45, decked ? (railing(a) ? 0.24 : 1.05) : 0.75, out, decked ? CONCRETE : hex(wall ? S.stone : rail.c));
     }
   }
   // How the side of the road lies in its first metres, for who stands or

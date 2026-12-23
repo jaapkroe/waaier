@@ -120,10 +120,14 @@ riders follow the same line. A stretch you ride twice is drawn once, at one
 height, and where the road passes over itself, as at Sa Calobra's knot, it is a
 bridge. A needless spur into a side street is cut out (`route.js`).
 
-The road is as wide as its class, with the lines its country paints. High over
-the land it is a bridge: a deck on piers with a railing, or a low wall in the
-hills. The big ones look like themselves (`BRIDGES` in `landmarks.js`), and a
-deck that runs through two towers becomes a suspension bridge by itself.
+The road is as wide as its class, with the lines its country paints. Where it
+rides a bridge of the map's, or runs high over water, it is a deck on piers with
+a railing, or a low wall in the hills (`bridges.js`). The other roads of that
+bridge lie on the same deck, which is as wide as all of them, and straight where
+ours goes round the leg of a tower. At its ends the land comes up to it from side
+to side, against a wall. The big ones look like themselves (`BRIDGES` in
+`landmarks.js`), and a deck that runs through two towers becomes a suspension
+bridge by itself.
 
 ### The road's cross-section
 
@@ -151,8 +155,9 @@ gives way. The shapes are done by Clipper2 and earcut, in `web/vendor/`.
 
 A road that crosses over ours gets a bridge that clears it, with the land rising
 to meet it (`over.js`): the map says that there is a bridge, not how high. Rails
-do the same (`rails.js`). Where the land comes up to a bridge of the map's, as on
-a ramp or a dike, its road lies on the land (`partsOf`).
+do the same (`rails.js`). Any other bridge of the map's runs straight from the
+land or the bridge it begins on to where it ends (`planSides`); where the land comes
+up to it, as on a ramp or a dike, its road lies on the land.
 
 ### The ground
 

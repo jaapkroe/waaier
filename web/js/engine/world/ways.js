@@ -13,7 +13,7 @@ const WALKED = /footway|path|bridleway|steps|track|pedestrian/;
 
 // The map's other roads, where they are not ours.
 export function planSides(W) {
-  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, G, land: L, bankAt, far2, past } = W;
+  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, edgeOf, tips, G, land: L, bankAt, far2, past } = W;
   // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
   // the map's own among them (corner): which way, and where they run. Where
   // one runs along ours (its middle on ours, the same way: the same road) it
@@ -26,26 +26,57 @@ export function planSides(W) {
   // under it meets it.
   const raised = new Uint8Array(road.length);
   const sides = [];
-  // How high a bridge of the map's lies that does not go over ours: as ours by it, else straight from end to end.
-  const deckOf = pts => {
-    const run = [0];
-    for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    const z0 = G.at(...pts[0]), z1 = G.at(...pts.at(-1)), all = run.at(-1) || 1;
-    return (x, y) => {
-      const hit = nearRoad(x, y, 30);
-      if (hit.n >= 0) return road[hit.n].z - 0.05;
-      let best = 0, bd = Infinity;
-      for (let i = 0; i < pts.length; i++) { const dd = Math.hypot(pts[i][0] - x, pts[i][1] - y); if (dd < bd) { bd = dd; best = run[i]; } }
-      return z0 + ((z1 - z0) * best) / all;
-    };
-  };
+  // How high the map's bridges lie that do not go over ours, as over.js's runs, and whether each point is on our deck: as that
+  // where they are on it, and from there, or from the land they end on, straight on to the next. An end where only bridges meet
+  // lies between those, one where nothing does as high as its other end: `ends` has each, with the lines to it.
+  const close = (world.roads || []).filter(([, , pts]) => pts.some(([x, y]) => far2(x, y) <= DET.roads));
+  const bridges = new Map(), ends = new Map(), tied = new Map(), landed = new Set();
+  // Down to the land at our deck's ends (bridges.js's tipAt): 1 there, 0 from 10 m on.
+  const nearTip = n => Math.max(0, ...tips.map(t => 1 - Math.abs(n - t.n) / 4));
+  for (const r of world.roads || []) if (r[3] !== 1) for (const p of r[2]) landed.add(spot(p));
+  for (const r of close) if (r[3] === 1 && !overs.has(r)) {
+    const run = runOf(r[2], () => NaN), last = run.length - 1;
+    run.forEach((p, i) => {
+      const a = run[Math.max(0, i - 1)], b = run[Math.min(last, i + 1)], { n } = nearRoad(p[0], p[1], 30), o = road[n];
+      if (!o || deck[n] !== 1 || Math.abs((b[0] - a[0]) * o.sa + (b[1] - a[1]) * o.ca) < 0.9 * Math.hypot(b[0] - a[0], b[1] - a[1])) return;
+      const aside = (p[0] - o.x) * o.ca - (p[1] - o.y) * o.sa;
+      if (Math.abs(aside) < edgeOf(n, aside > 0 ? 1 : -1) + 0.5) {
+        // As high as ours is just there, between two samples.
+        const on = road[n + 1] || road[n - 1], m = (p[0] - o.x) * o.sa + (p[1] - o.y) * o.ca;
+        p[2] = o.z + ((on.z - o.z) * m) / (on.d - o.d) - 0.05 - 0.12 * nearTip(n);
+        p[5] = true;
+        if (p[4]) tied.set(spot(p), p[2]);
+      }
+    });
+    bridges.set(r, run);
+    for (const p of [run[0], run[last]]) { const at = spot(p); (ends.get(at) || ends.set(at, []).get(at)).push([run, p]); }
+  }
+  const known = p => p[2] === p[2];
+  for (const [at, list] of ends) if (!tied.has(at) && landed.has(at)) tied.set(at, G.at(...list[0][1]));
+  const high = new Map([...ends].map(([at, list]) => [at, tied.get(at) ?? G.at(...list[0][1])]));
+  for (let t = 0; t < 40; t++) for (const [at, list] of ends) if (!tied.has(at)) {
+    let sum = 0, all = 0;
+    for (const [run, p] of list) {
+      const out = p === run[0] ? run : [...run].reverse(), q = out.find(known) || out.at(-1), w = 1 / Math.max(1, Math.abs(q[3] - p[3]));
+      sum += w * (known(q) ? q[2] : high.get(spot(q)));
+      all += w;
+    }
+    high.set(at, sum / all);
+  }
+  for (const run of bridges.values()) {
+    for (const p of [run[0], run.at(-1)]) if (!known(p)) p[2] = high.get(spot(p));
+    for (let a = 0, b = 1; b < run.length; b++) if (known(run[b])) {
+      for (let i = a + 1; i < b; i++) run[i][2] = run[a][2] + ((run[b][2] - run[a][2]) * (run[i][3] - run[a][3])) / (run[b][3] - run[a][3]);
+      a = b;
+    }
+  }
   // Such a road in parts, each with how high it lies: where the land comes up to it for a while (a ramp, a dike) it is a road on the land.
   const onLand = (x, y) => G.at(x, y), LANDED = 10; // m
-  const partsOf = (pts, bridge) => {
-    if (bridge !== 1) return [[pts, bridge, onLand]];
-    const zOf = deckOf(pts), line = runOf(pts, () => 0), n = line.length, parts = [], up = line.map(([x, y]) => {
+  const partsOf = r => {
+    if (r[3] !== 1) return [[r[2], r[3], onLand]];
+    const line = bridges.get(r), zOf = deckAt({ run: line }), n = line.length, parts = [], up = line.map(([x, y, z, , , ours]) => {
       const hit = nearRoad(x, y, 30), o = road[hit.n];
-      return !near.inside(x, y) || wet(cls.nearest(x, y)) || !!(o && (deck[hit.n] || hit.d < o.q.w / 2)) || zOf(x, y) - G.at(x, y) >= 1;
+      return ours || !near.inside(x, y) || wet(cls.nearest(x, y)) || !!(o && hit.d < o.q.w / 2) || z - G.at(x, y) >= 1;
     });
     const last = i => { while (i + 1 < n && up[i + 1] === up[i]) i++; return i; };
     for (let i = 0, j; i < n; i = j + 1) { j = last(i); if (!up[i] && i > 0 && j < n - 1 && line[j][3] - line[i][3] < LANDED) up.fill(true, i, j + 1); }
@@ -58,8 +89,7 @@ export function planSides(W) {
     }
     return parts;
   };
-  const close = (world.roads || []).filter(([, , pts]) => pts.some(([x, y]) => far2(x, y) <= DET.roads));
-  const parts = close.flatMap(r => (overs.has(r) ? [[r, r[2], 1, deckAt(overs.get(r))]] : partsOf(r[2], r[3]).map(p => [r, ...p])));
+  const parts = close.flatMap(r => (overs.has(r) ? [[r, r[2], 1, deckAt(overs.get(r))]] : partsOf(r).map(p => [r, ...p])));
   // A path beside a stretch of ours that says how it looks (stretches.js's path): of asphalt, so wide that one rides there.
   const said = road.some(p => p.has.path), ownPath = pts => pts.map(([x, y]) => road[nearRoad(x, y, 20).n]?.has.path).find(Boolean);
   for (const [[k, surf], pts, bridge, zOf] of parts) {

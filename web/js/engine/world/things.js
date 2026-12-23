@@ -142,7 +142,7 @@ export function furnish(W) {
 
 // What its country sets beside our road: lamps, posts, kerbs, wires.
 export function drawRoadside(W) {
-  const { world, detail, ours, C, road, nearRoad, deck, edgeOf, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, known, ctx, rails, beside } = W;
+  const { world, detail, ours, C, road, nearRoad, deck, rimAt, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, known, ctx, rails, beside } = W;
   const stood = []; // [x, y, r] of the lamps, posts, poles and trees set below: no car or person stands in one
   // Lamps along our road: in town every 32 m, on a bridge each side every
   // 36 m; not where the map has its own lamps.
@@ -158,10 +158,9 @@ export function drawRoadside(W) {
         next = p.d + 36;
         for (const e of [-1, 1]) {
           if (!ours(p.d)) break;
-          const o = edgeOf(n, e) - 0.3;
-          stood.push([p.x + Math.cos(p.dir) * o * e, p.y - Math.sin(p.dir) * o * e]);
-          lamp(fitAt(p.x, p.y, p.z), p.x + Math.cos(p.dir) * o * e, p.y - Math.sin(p.dir) * o * e, p.z,
-            Math.atan2(e * Math.sin(p.dir), -e * Math.cos(p.dir)) + Math.PI / 2, C.lamp);
+          const at = rimAt(n, e, -0.3);
+          stood.push(at);
+          lamp(fitAt(p.x, p.y, p.z), ...at, p.z, Math.atan2(e * Math.sin(p.dir), -e * Math.cos(p.dir)) + Math.PI / 2, C.lamp);
         }
         continue;
       }
