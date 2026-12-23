@@ -26,7 +26,9 @@ let resting = 0;
 let spoken = -Infinity; // when someone in the call was last heard
 let inCall = false;
 let talking = false;   // the voice
+let saying = 0;        // ... and what it is about to say
 const cut = new Map(); // name → its sound, rendered once
+const due = new Set(); // the cues that have not ended yet
 let all = false;       // ... each of them
 
 // ---------- the audio clock ----------
@@ -37,6 +39,8 @@ function wake() {
   if (!window.AudioContext || !window.OfflineAudioContext) return Promise.reject(new Error('no Web Audio'));
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' });
+    // Held again, as by a phone call: what was still to come is not kept for after it.
+    ctx.onstatechange = () => { if (ctx.state !== 'running') for (const n of due) n.stop(); };
     const limit = ctx.createDynamicsCompressor();
     for (const [k, v] of Object.entries({ threshold: -6, knee: 4, ratio: 20, attack: 0.002, release: 0.15 })) limit[k].value = v;
     [signals, nature] = [ctx.createGain(), ctx.createGain()];
@@ -52,7 +56,11 @@ function wake() {
 for (const e of ['pointerup', 'keydown']) {
   addEventListener(e, () => { if ((!ctx || (riding && ctx.state !== 'running')) && (volume() || surroundings())) wake().catch(() => {}); }, true);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && riding && ctx) wake().catch(() => {}); });
+// Behind another tab the picture stands still, and the surroundings, which go
+// with it, are quiet; the countdown goes on.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) surround(null); else if (riding && ctx) wake().catch(() => {});
+});
 
 // Without a ride the device's sound is let go after a while.
 function rest() {
@@ -81,6 +89,8 @@ export function cue(name, after = 0) {
   if (ctx?.state !== 'running' || !cut.has(name)) return null;
   rest();
   const n = source(cut.get(name), signals);
+  due.add(n);
+  n.onended = () => due.delete(n);
   n.start(Math.max(ctx.currentTime, ctx.currentTime + after - Math.min(0.4, ctx.outputLatency || 0)));
   return { stop() { n.stop(); } };
 }
@@ -243,9 +253,10 @@ export function say(text) {
   u.onstart = () => { talking = true; mix(); };
   u.onend = u.onerror = () => { talking = false; mix(); };
   // After the cue of the same moment.
-  setTimeout(() => speechSynthesis.speak(u), 400);
+  clearTimeout(saying);
+  saying = setTimeout(() => speechSynthesis.speak(u), 400);
 }
-export const hush = () => { window.speechSynthesis?.cancel(); talking = false; };
+export const hush = () => { clearTimeout(saying); window.speechSynthesis?.cancel(); talking = false; };
 window.speechSynthesis?.getVoices(); // some browsers list them only once asked
 
 // ---------- how a sound is made ----------

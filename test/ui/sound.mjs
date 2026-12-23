@@ -24,6 +24,7 @@ const listen = ctx => ctx.addInitScript(() => {
   };
   AudioBufferSourceNode.prototype.start = function (at = 0, ...rest) {
     const { currentTime, outputLatency } = this.context;
+    window.audio = this.context;
     if (this.buffer?.nth !== undefined) window.played.push(this.is = { nth: this.buffer.nth, at: Date.now() + (Math.max(at, currentTime) - currentTime + (at > currentTime ? Math.min(0.4, outputLatency || 0) : 0)) * 1000 });
     return start.call(this, at, ...rest);
   };
@@ -112,6 +113,15 @@ try {
   await page.evaluate(() => { window.held = false; });
   await sleep(500);
   assert.deepEqual(await cues(), []);
+  // Held again on the way, as by a phone call: what was planned is not kept for after it.
+  await seek(156.4);
+  await until('the countdown planned', () => page.evaluate(() => window.played.length > 2));
+  await page.evaluate(() => window.audio.suspend());
+  await sleep(100);
+  const at = await page.evaluate(() => Date.now());
+  assert.deepEqual((await cues()).filter(x => x[1] > at), []);
+  await until('the step', async () => (await on()) > 161);
+  await page.evaluate(() => window.audio.resume());
 
   // The end: a fanfare, what it came to, and confetti; at volume 0 no cue.
   const party = () => page.evaluate(() => !!document.querySelector('canvas.confetti'));

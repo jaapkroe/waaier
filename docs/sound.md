@@ -31,7 +31,8 @@ they fall on the second of the workout's own clock, however busy the screen
 is, and a headphone's delay is taken off where the browser tells it. A pause,
 a skip or the coach's hand on the clock takes back what was still to come and
 plans it anew (`Countdown`). Browsers hold all sound until the first tap of a
-visit: until then nothing is planned, so nothing piles up.
+visit: until then nothing is planned, so nothing piles up. Where a device
+holds it later, as for a phone call, what was planned is dropped.
 
 ## Flags
 
@@ -62,7 +63,8 @@ The wind grows with your speed and is calmer in a wheel, as it is on the
 road. The tyres hiss on asphalt, rattle over setts and crackle on gravel; the
 freewheel ticks when you stop pedalling; rain falls as hard as the sky has it
 (`ambience`). Birds call by the season, the time of day and the height, and
-not in the rain (`birds`).
+not in the rain (`birds`). Behind another tab the surroundings are quiet, and
+only the countdown goes on.
 
 What stands beside the road is heard from its own side, the nearer the
 louder (`heard`): cows, with bells up in the mountains, sheep, gulls, ducks,
@@ -81,8 +83,8 @@ they obey the silent switch.
 
 ## The voice
 
-Off until you turn it on. It says the next step, the finish and the coach's
-words, and not during a call. Only a voice of the device itself is used, in
+Off until you turn it on. It says the next step, a climb, the finish and the
+coach's words, and not during a call. Only a voice of the device itself is used, in
 the language of the app: others send the text to a server. A device without
 one does not offer it.
 

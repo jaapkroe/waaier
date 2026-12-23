@@ -22,8 +22,8 @@ export function soundFields(draw) {
     level(T('Omgeving', 'Surroundings'), T('Wind, banden, regen en wat langs de weg staat. In een gesprek vanzelf zachter.',
       'Wind, tyres, rain and what stands by the road. Softer by itself in a call.'), 'ambience', surroundings()),
     // Only where the device has a voice of its own in this language (sound.js).
-    hasVoice() && toggle(T('Stem', 'Voice'), T('Zegt de volgende stap en de woorden van de coach. Niet in een gesprek.',
-      'Says the next step and the coach’s words. Not in a call.'), store.get('voice') === true, v => { store.set('voice', v); draw(); }),
+    hasVoice() && toggle(T('Stem', 'Voice'), T('Zegt de volgende stap, een klim, de finish en de woorden van de coach. Niet in een gesprek.',
+      'Says the next step, a climb, the finish and the coach’s words. Not in a call.'), store.get('voice') === true, v => { store.set('voice', v); draw(); }),
     apple && h('p', { class: 'hint' }, T('Hoor je niets? Zet de stilteknop van je iPhone uit.', 'Hear nothing? Turn off the silent switch of your iPhone.')),
   ];
 }
