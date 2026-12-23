@@ -439,10 +439,10 @@ test('the company rides the workout as written, or my last minute', () => {
 
 // Alone with company, as the session rides it: the legs of a demo trainer
 // (±6 W), the company like me (likeYou).
-function withCompany(n, { grade = 0, watts, wkg = 0, secs = 300, seed = 7, calm = false, even = false, at = {}, each = () => {} }) {
+function withCompany(n, { grade = 0, watts, wkg = 0, line = 0, secs = 300, seed = 7, calm = false, even = false, at = {}, each = () => {} }) {
   const ftp = 265, kg = 72;
   const me = new Ride({ ftp, kg, even, d: 7.7 });
-  const company = new Company(Object.keys(RIDERS).slice(0, n), { ftp, kg, even, wkg, random: calm ? () => 0.5 : seeded(seed) });
+  const company = new Company(Object.keys(RIDERS).slice(0, n), { ftp, kg, even, wkg, line, random: calm ? () => 0.5 : seeded(seed) });
   Object.assign(me, at.me);
   company.bots.forEach((b, i) => Object.assign(b.ride, at.bots?.[i]));
   const noise = seeded(seed + 1);
@@ -538,6 +538,45 @@ test('company of a fixed level rides its own pace: hang on, or be dropped', () =
     const front = strong.seen().sort((a, b) => b.d - a.d)[0];
     near(front.power / (wkg * 75), 1, 0.07, `${wkg} W/kg as chosen in the wind, whatever my FTP`);
   }
+});
+
+// In a race: who rides 420 W for a minute out of a group at 200 W has them on
+// the wheel after it, who come no further than a chase without one; up a
+// climb of 10% their legs run out and they let go; and each time as strong as
+// the pace they ride, so that a race against 2.5 W/kg is one too.
+test('in a race the company answers an attack, as long as its legs last', () => {
+  const attack = (over, secs, x) => {
+    const gaps = {};
+    withCompany(5, { ...x, watts: t => (t < 180 ? 200 : over), secs: 180 + secs, each: (t, { me, company }) => { gaps[t - 180] = company.seen().map(o => me.d - o.d); } });
+    return gaps;
+  };
+  const near = gaps => gaps.filter(g => g < 15).length;
+  const flat = attack(420, 60, { line: 1e5 })[60], ride = attack(420, 60)[60];
+  assert.ok(near(flat) >= 3, `a race: on my wheel after a minute ${flat.map(Math.round)}`);
+  assert.equal(near(ride), 0, `no race: ${ride.map(Math.round)}`);
+  const climb = attack(400, 240, { line: 1e5, grade: 0.1 });
+  assert.ok(near(climb[60]) >= 3, `a minute up a climb: ${climb[60].map(Math.round)}`);
+  assert.ok(climb[240].every(g => g > 30), `four minutes up it: ${climb[240].map(Math.round)}`);
+  const slow = attack(300, 40, { line: 1e5, wkg: 2.5 });
+  assert.ok(near(slow[40]) >= 2, `at 2.5 W/kg, 40 s at 300 W: ${slow[40].map(Math.round)}`);
+});
+
+// To the line: at a steady 200 W all of them come past in the last metres,
+// and none beats a sprint of 700 W; without a line nobody sprints.
+test('in a race the company sprints for the line', () => {
+  const race = (watts, line) => {
+    let first = 0, most = 0;
+    withCompany(5, { watts: t => (t > 340 ? watts : 200), secs: 380, line, each: (t, { me, company }) => {
+      if (me.d < 3500 && company.seen().every(o => o.d < 3500)) return;
+      if (!first) first = 1 + company.seen().filter(o => o.d > me.d).length;
+      most = Math.max(most, ...company.bots.map(b => b.ride.power));
+    } });
+    return [first, most];
+  };
+  const [steady, sprint] = [race(200, 3500), race(700, 3500)];
+  assert.ok(steady[0] > 3 && steady[1] > 450, `at 200 W to the line: ${steady}`);
+  assert.equal(sprint[0], 1, 'at 700 W: first');
+  assert.ok(race(200, 0)[1] < 350, 'no line, no sprint');
 });
 
 test('on the FTP % level: 80% of 160 W and of 320 W ride side by side', () => {

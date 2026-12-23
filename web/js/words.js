@@ -117,6 +117,8 @@ const WORDS = {
       'They ride as you do in the wind, or at a pace of their own you pick, in W/kg or watts. Then they do not wait: stay on the wheel, or let them go.'),
     T('Rij je vooraan 10% rustiger, dan komt er een voorbij. Zit je in hun wiel, dan rijden ze daardoor niet rustiger of harder.',
       'Ride 10% easier at the front and one comes past. Sitting on their wheel makes them ride neither easier nor harder.'),
+    T('In een wedstrijd gaan ze mee als je aanvalt, zolang hun benen het houden, en sprinten ze om de finish.',
+      'In a race they go with you when you attack, as long as their legs hold, and sprint for the line.'),
     T('Niemand ziet je: ze bestaan alleen op dit scherm.', 'Nobody sees you: they only exist on this screen.')],
   aim: () => [T('Op doel', 'On target'),
     T('Je trapt op doel als je vermogen, gemiddeld over 3 seconden, binnen 5% van je eigen doel ligt, en minstens binnen 8 watt.',

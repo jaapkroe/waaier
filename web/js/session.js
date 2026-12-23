@@ -202,7 +202,7 @@ export class Session {
   #addBots(n) {
     if (!n) return;
     const names = pickRiders(n, { mine: me.name || '' });
-    this.company = new Company(names, { ftp: myFtp(), kg: me.kg, even: this.ride.even, wkg: this.workout ? 0 : this.plan.pace || 0 });
+    this.company = new Company(names, { ftp: myFtp(), kg: me.kg, even: this.ride.even, wkg: this.workout ? 0 : this.plan.pace || 0, line: this.finish });
     // A jersey of another colour than mine, each its own while there are enough.
     const colors = JERSEYS.map((_, k) => k).filter(k => k !== me.color);
     names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, ...RIDERS[name], color: colors[i % colors.length], ftp: myFtp(),

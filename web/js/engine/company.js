@@ -4,6 +4,8 @@
 // it, closing a gap. Ride easier at the front and the next one comes past;
 // ride harder and they sit on your wheel. Or a company of a fixed level, in
 // W/kg: a group that rides its own pace, to hang on to or be dropped by.
+// In a race they answer an attack and sprint for the line, as long as their
+// legs have it.
 import { BIKE_KG, BIKE_LEN, CRR, HOLD, drag, powerAt, shelter } from './physics.js';
 import { Ride } from './ride.js';
 
@@ -48,6 +50,12 @@ const W0 = 0.4;      // /s: how fast it settles on a wheel
 const EASE = 0.8;    // ... easing to no less than this much of what the wheel needs
 const WALK = 1.6;    // m/s: waiting or easing it goes no slower than this up a climb, while its aim holds it: slower, nobody stays upright
 const RAMP = 0.4;   // of FTP a second: its legs push no sooner harder or softer than this
+// A race (docs/physics.md, "The company"). What legs have over their own
+// strength (W′): LEGS s of it, by the rider's PUNCH more or less; under KEEP
+// of that a rider answers no attack, until it has twice as much again. To
+// hold a wheel that goes too hard for its aim it gives up to HARD times its
+// strength; to the line, from about SPRINT s before it, KICK times it more.
+const LEGS = 80, PUNCH = 0.25, KEEP = 1 / 3, HARD = 1.75, SPRINT = 14, KICK = 1.5;
 // "Like you" counts the seconds I ride with this much of the wind or more.
 export const LIKE_CF = 0.9;
 
@@ -81,14 +89,20 @@ export const PACE = { lo: 1.5, hi: 5 };
 
 export class Company {
   // names: one bot each; ftp, kg and even: as my rider, so that at my effort
-  // they go as fast as I do. wkg: a fixed level instead, of my weight.
-  // random: for a test that wants the same ride twice.
-  constructor(names, { ftp = 240, kg = 75, even = true, wkg = 0, random = Math.random } = {}) {
+  // they go as fast as I do. wkg: a fixed level instead, of my weight. line:
+  // the finish of a race, in metres; 0: no race. random: for a test that
+  // wants the same ride twice.
+  constructor(names, { ftp = 240, kg = 75, even = true, wkg = 0, line = 0, random = Math.random } = {}) {
     this.random = random;
     this.wkg = wkg;
+    this.line = line;
+    // Their strength, of my FTP: as mine, or their fixed level. legs: what
+    // each has over it now, of all it has (1).
+    this.able = wkg > 0 ? (wkg * kg) / ftp : 1;
     this.bots = names.map((name, i) => ({
       id: 'bot' + i, name, ride: new Ride({ ftp, kg, even, d: 10 + i * 2.3 }),
       mood: 0, aim: 0, moodAt: i * 7, spin: 0, cadence: 88, going: null, watts: 0,
+      punch: line ? 1 + (random() * 2 - 1) * PUNCH : 1, legs: 1, spent: false,
     }));
   }
 
@@ -125,19 +139,33 @@ export class Company {
       const least = Math.min(r.watts(r.ftp * full), powerAt(WALK, here.grade, r.body, 1, here.crr));
       const push = r.real(Math.max(least, this.#watts(b, r.watts(r.ftp * mine), others, here)));
       b.watts = clamp(push, b.watts - RAMP * r.ftp * dt, b.watts + RAMP * r.ftp * dt);
+      if (this.line) this.#tire(b, dt);
       b.ride.step(dt, { power: b.watts, ...here, others });
     }
   }
 
-  // A bot's watts, as the physics' rider sees them, for its aim. Its target:
+  // What it rides over its strength comes out of its legs; under it they
+  // come back, the slower the fuller they are.
+  #tire(b, dt) {
+    const over = b.watts / b.ride.ftp / this.able - 1;
+    b.legs = clamp(b.legs - ((over > 0 ? over : over * (1 - b.legs)) * dt) / (LEGS * b.punch), 0, 1);
+    b.spent = b.legs < (b.spent ? 2 * KEEP : KEEP);
+  }
+
+  // A bot's watts, as the physics' rider sees them, for its aim. In a race,
+  // near the line: its sprint, wheel or no wheel. Its target:
   // the nearest rider ahead within REACH, but not one that lets more than
   // LOSE open to the next (it goes round that one). It comes past when the
   // target rides MARGIN under its aim in the wind, and goes on while it rides
   // under it; else it rides to HOLD behind it: up to DIG times its aim to a
-  // wheel it can hold, else up to its aim, and down to EASE of what holding
+  // wheel it can hold, else up to its aim (in a race up to HARD times its
+  // strength while its legs last), and down to EASE of what holding
   // that wheel needs, as a rider eases rather than stop pedalling in a wheel.
   #watts(b, aim, others, { grade, crr }) {
     const r = b.ride;
+    const strong = x => r.watts(r.ftp * this.able * x);
+    const left = this.line - r.d;
+    if (left > 0 && left < r.v * SPRINT * b.punch && b.legs > 0) return Math.max(aim, strong(1 + KICK * b.punch));
     const room = o => o.d - BIKE_LEN - r.d;
     const ahead = others.filter(o => o.d > r.d && o.v > 0.3).sort((x, y) => x.d - y.d);
     const i = ahead.findIndex((o, k) => room(o) <= REACH && !(ahead[k + 1] && room(ahead[k + 1]) <= REACH && ahead[k + 1].d - BIKE_LEN - o.d > LOSE));
@@ -149,8 +177,9 @@ export class Company {
     b.going = null;
     const kg = r.body;
     const need = powerAt(t.v, grade, kg, 1 - shelter(HOLD), crr);
+    const most = left > 0 && !b.spent && need <= strong(HARD) ? Math.max(DIG * aim, strong(HARD)) : need <= aim ? DIG * aim : aim;
     const a = clamp(W0 * W0 * (room(t) - HOLD) + 2 * W0 * (t.v - r.v), -0.5, 0.5);
-    return clamp((drag(r.v, grade, kg, r.cf, crr) + (kg + BIKE_KG) * a) * Math.max(1, r.v), Math.min(EASE * need, aim), need <= aim ? DIG * aim : aim);
+    return clamp((drag(r.v, grade, kg, r.cf, crr) + (kg + BIKE_KG) * a) * Math.max(1, r.v), Math.min(EASE * need, aim), most);
   }
 
   // The bots as my rider and the screen see them.

@@ -214,6 +214,18 @@ rest. Its watts change by at most 40% of FTP a second. So ride 10% easier in
 front and the next one comes past in some 15 s; ride harder and they sit on
 your wheel while their aim holds it.
 
+**In a race** (a finish chosen) they race a little, by their strength: their
+FTP, which is yours, or the level you set. Above it a rider has some 80 s of
+it in the legs (W′ of the critical power model: 20 kJ at 250 W), each 25%
+more or less; what is ridden over that strength comes out of them, and under
+it they fill again, the slower the fuller they are (the W′ balance of
+Froncioni and Clarke). To stay on a wheel that goes too hard for their aim,
+yours in an attack too, they give up to 175% of their strength, until a
+third of their legs is left; then they let go, until they have two thirds
+again. From some 14 s before the line each sprints, at two to three times
+its strength, on a wheel or not. So a steady ride to the line is beaten
+there, and a long hard climb or a sprint of your own wins.
+
 By their effort a rider rides relaxed, racing or sprinting out of the
 saddle ([the 3D world](world3d.md), "The riders"): how they look, not how
 fast they go. A trainer that gives no cadence turns the legs at 85 rpm

@@ -65,7 +65,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   on the *FTP % level* (80% of your FTP as fast as 80% of anyone's), *keep
   together* (within a few metres: who rides harder pulls the others along)
   or *each on their own*, as outside. Alone, up to nine computer riders
-  come along, like you or at a pace you set in W/kg or watts.
+  come along, like you or at a pace you set in W/kg or watts; in a race
+  they answer an attack while their legs last, and sprint for the line.
 - **A wide view**: a tap on the picture takes the camera back and up, over
   the rest of your group and who comes up behind you; a second tap, back.
   It stays on for later rides until you tap again. Not over street photos.

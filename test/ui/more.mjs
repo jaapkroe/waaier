@@ -951,6 +951,7 @@ try {
     return /^Binnen: 1e van 3\n\d:\d\d$/.test(await raceBox());
   }, 100000);
   assert.ok(lead, 'at the front it says so, in yellow');
+    if (lead && gap) await legs(q.page, 420); // they sprint for the line: so do I
   assert.ok(gap, 'the gap to who is behind, in seconds, on their tile');
   assert.ok(handed.every(x => /Rij een poosje 10% rustiger, dan komt de volgende voorbij\.$/.test(x)), `how to hand over: ${handed}`);
   await until('the company in too', () => peek(q.page, '(app) => app.session.room.riders.every(r => r.times?.fin > 0)'), 40000);
