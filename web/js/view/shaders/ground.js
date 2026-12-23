@@ -56,7 +56,8 @@ void main() {
   vec3 p = vec3(aPos.xy - uCam.xy, uBase + vZ - uCam.z);
   vFog = haze(p);
   p.z -= fall(p.xy);
-  p.z += uLift * ${liftOf('length(p)')};
+  float d = length(p);
+  p.z += uLift * ${liftOf('d')};
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
   vW = aPos.xy - uOrigin;
