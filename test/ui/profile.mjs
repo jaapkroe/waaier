@@ -11,8 +11,9 @@
 // a frame, what of it, and the garbage. worlds: of each route and level of
 // detail the build, what lies on the GPU, the triangles and draws of SPOTS
 // spots by kind, what a frame costs the main thread and a software GPU, and the most
-// costly functions. hour: an hour of a ride by a fast clock: the memory after
-// each ten minutes, which should not grow.
+// costly functions. hour: an hour of a ride by a fast clock, some minutes: the
+// memory after each ten minutes, and what made what was added and stayed: the
+// samples of the ride (recorder.js), half a megabyte; little else should.
 //
 // Times are of the processor (a process's or the main thread's own clock), so
 // other work on the machine changes them little; there is no GPU here, so
@@ -120,7 +121,8 @@ try {
       me: { name: 'Ina', color: 0, bio: 'm', weight: 75, ftp: 250 }, lang: 'en', world3d: three, wideSaid: true, gearsSaid: true, detail3d: 1,
       solo: { plan: { mode: 'ride', route: id, even: true, together: true, bots: RIDERS - 1 }, road: null, v: 2 } });
     ctx.on('requestfinished', async r => { const z = await r.sizes().catch(() => null); if (z) files.push([r.url(), z.responseBodySize + z.responseHeadersSize]); });
-    if (clock) await ctx.clock.install();
+    // A picture of the ride each 200 ms, not each 33: enough for what grows.
+    if (clock) { await ctx.clock.install(); await ctx.addInitScript(() => { window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 200); window.cancelAnimationFrame = id => clearTimeout(id); }); }
     const page = await ctx.newPage(), cdp = await attach(page), root = await b.newBrowserCDPSession(), began = await cpu(root);
     page.on('pageerror', e => errors.push(e.stack || e.message));
     await page.goto(URL, { waitUntil: 'networkidle' });
@@ -270,7 +272,17 @@ try {
       const h = await cdp.send('Runtime.getHeapUsage'), m = await MAIN(cdp), g = await page.evaluate(() => ({ ...window.gpu }));
       at.push({ min, heap: MB(h.usedSize), arrays: MB(h.backingStorageSize || 0), nodes: m.Nodes, listeners: m.JSEventListeners, buffers: MB(g.buffers), textures: MB(g.textures) });
     };
-    for (let min = 0; min <= 60; min += MIN) { if (min) for (let k = 0; k < MIN * 4; k++) await page.clock.runFor(15000); await look(min); console.log(three ? '3D' : '2D', JSON.stringify(at.at(-1))); }
+    for (let min = 0; min <= 60; min += MIN) {
+      // From ten minutes on: what is made and still there at the end.
+      if (min === MIN + MIN) await cdp.send('HeapProfiler.startSampling', { samplingInterval: 4096 });
+      if (min) for (let k = 0; k < MIN * 4; k++) await page.clock.runFor(15000);
+      await look(min);
+      console.log(three ? '3D' : '2D', JSON.stringify(at.at(-1)));
+    }
+    const grew = {};
+    const walk = n => { if (n.selfSize) grew[nameOf(n.callFrame)] = (grew[nameOf(n.callFrame)] || 0) + n.selfSize; n.children.forEach(walk); };
+    walk((await cdp.send('HeapProfiler.stopSampling')).profile.head);
+    console.log('  KB more after 50 minutes, by who made it: ' + top(grew, 1024).map(([k, n]) => `${k} ${Math.round(n)}`).join(', '));
     all.hour[three ? '3D' : '2D'] = at;
     if (errors.length) console.log(errors.slice(0, 3).join('\n'));
     await b.close();
