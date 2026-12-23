@@ -13,7 +13,7 @@ It has three levels of detail (*Settings → View → Detail*):
 
 | | Low | Normal | High |
 |---|---|---|---|
-| Houses | those nearest the route, boxes with their roofs | twice as many; windows, doors and shop fronts near the road | twice as many again; dormers, chimneys, solar panels |
+| Houses | those nearest the route; windows and doors by the road | twice as many; windows further; by the road whole: thick roofs, gutters, steps, dormers, chimneys | twice as many again; all of that further |
 | Other roads, streams | near the route | further | further still |
 | Things of the map | towers, wind turbines, churches | and benches, lamps, bus stops, statues near the road | and bins, bollards, bike racks, gates |
 | Fences, hedges, wires | — | near the road | further |
@@ -38,10 +38,12 @@ is in. Each entry says which photos of the route its values rest on.
 
 - **The region** (`REGIONS`, the world's `style`): what the land and its
   builders make. Walls and roofs (the map gives the height of few houses
-  and the roof of fewer, so the region decides most), the road, the verge,
-  setts and gravel, whether it is a hill land, windows, doors, shutters and
-  balconies, the land's colours, whether its bare land is rock or sand, and
-  which trees grow where.
+  and the roof of fewer, so the region decides most), how wide a home in a
+  row is, windows, doors, shutters, balconies and shops, the road, the verge,
+  setts and gravel, whether it is a hill land, the land's colours, whether its
+  bare land is rock or sand, and which trees grow where. Where a country
+  builds otherwise than the rest of its region (the Black Forest, Bled,
+  Lavaux) it has an entry of its own (`OWN`).
 - **The country** (`LANDS`, the route's `land` in `routes.json`): what the
   rules of its roads make. The lines, a low wall or guard rail where the
   land falls away, posts, lamps, the town sign, kerbs and poles with wires
@@ -277,19 +279,51 @@ but with only the road kept clear; a slab where our road crosses a bridge
 through the parts is the bridge's deck, which the road draws. A building
 drawn as its parts is no house.
 
-**What a house looks like** (`web/js/engine/things.js`). Its walls and
+**What a house looks like** (`web/js/engine/house.js`). Its walls and
 roof of the colour and material the map gives, else of one of its region's
 colours and what that is of (looks.js's `front` and `roofing`): brick,
-plaster, stone or wood, roof tiles or slate (`FRONTS`), or plain. A big shed
+plaster, stone or wood, roof tiles, slate or iron (`FRONTS`), or plain. A big shed
 of metal or concrete is plain, a greenhouse and a house on the water too, and
 a house of more than three floors is not of stone or wood. Its roof
-gabled, hipped, a pyramid, a lean-to or flat, or its own outline flat on
-top. Near the road: windows, a door to the street, a shop's or café's glass
-front, awning and terrace, a church's nave and tower, a windmill's sails,
-half-timbering on the Moselle; at the high detail dormers, chimneys and
-solar panels. Houses, lamps and what else stands alone are as high as they
+gabled, with or without its tips cut off, hipped, a mansard, a pyramid, a lean-to
+or flat behind a low wall, or its own outline flat on top. No two are of quite
+the same paint, height, door and windows, but those of a row where its region's
+rows are alike.
+
+- **Rows** (`drawHouses` in `world/houses.js`). Houses that stand against each
+  other are a row: of one shape, their eaves to the street and nothing in the wall
+  between them. A house on the map longer than its region's homes are wide is a
+  row itself (`homes`).
+- **On a slope** its ground floor lies a step over the ground at its front,
+  its foot down to the lowest ground round it, with cellar windows or steps where that is
+  far; nothing opens where the ground covers the wall, and no roof lies in a hill.
+- **Whole**, near the route (`whole` in `LEVELS`): a roof as thick as it is with
+  the boards along its edges, a foot under its walls, gutters and pipes, steps, a lid over
+  the door, a ridge; further off its walls and a sheet over them.
+- **Fronts.** Its side to the street has its door, its windows one to a bay
+  on every floor, or a shop, with its sign, awning and terrace; flats
+  have balconies, a school or an office bands of windows, a farm big doors. A church has
+  buttresses, a round end and a tower, a mill sails, houses on the Moselle
+  half-timbering.
+
+Houses, lamps and what else stands alone are as high as they
 are, beside the trees and the riders, though the ground is drawn steeper
 (`Pen`'s `foot`).
+
+**Fittings** (`web/js/engine/fittings.js`, `web/js/view/fittings3d.js`). What there
+is much of and is of few shapes (windows and doors with their sills and shutters;
+boxes and round things: gutters, chimneys, balconies, steps, posts, lamps, benches,
+hedges, fences) is not made of triangles of its own but one of a few models, drawn as
+often as there are of it: 32 bytes each, for where it stands, its size, how it is turned and
+tilted, two colours and what it is (`OPENINGS`, `STUFFS`). A `Fitter` takes the
+same calls as a `Pen`, so a thing is drawn by either. A window is one flat face, and its shader
+(`view/shaders/fittings.js`) works out for each pixel by where one looks from: how
+deep it lies in the wall, with the shadow of its edges on it; its frame and bars; the
+curtains and the room behind; what of the sky and the street its glass shows. As it gets dark, or in the
+rain, some are lit, and so are the lamps. Boxes have worn edges that catch the
+light, and are of boards, brick, stone, metal or leaves. What a shop's sign says is a word
+of its country (`wordsOf`). The smallest are drawn only near (`bits` in
+`LEVELS`), and of a window far off its face alone.
 
 **Things of the map.** Where the map has them, not on the road nor on a
 roof: wind turbines facing the south-west, towers, masts, monuments, crosses,
@@ -408,8 +442,8 @@ wheels have worn it. MESH_VS there reads it.
 **Blocks.** All of it is gathered by blocks (`BLOCK` tiles a side), each in
 four meshes: the road, paths and walls; the lines; the near ground and
 houses; the far ground and the far view, in bigger blocks of their own
-(`FAR_BLOCK`, `VIEW_BLOCK`). What is small (windows, doors, lamps, fences,
-wires) is kept in blocks of its own (`DECO`), drawn only near. A block is
+(`FAR_BLOCK`, `VIEW_BLOCK`). What is small (wires, garden walls, and the
+fittings) is kept in blocks of its own (`DECO`), drawn only near. A block is
 drawn whole wherever a part of it is in sight, so what runs on for long (a
 hedge, a stream, a railway) is cut to the blocks it goes through (`cut`). The
 data goes to the page as typed arrays, handed over without a copy.
@@ -490,12 +524,12 @@ One WebGL2 canvas fills the screen, under the drawn world's 2D canvas, on
 which the names and the rain are drawn as on the drawn road. Its shaders are
 in `view/shaders/`, by what they draw: the ground, roads and houses, the
 trees, the riders, who is along the road, the boards (signs), the sky. The textures' units: 0 a
-sign's own, 1 the shadows, 3 the sky's, 14 and 15 while the
+sign's own, 1 the shadows, 3 the sky's, 11 the shops' words, 14 and 15 while the
 pictures are painted, and those of the [pictures](#pictures) (`UNITS`).
 
 **A picture, pass by pass** (`web/js/view/passes.js`). `PASSES` is what is
-drawn, in order: into the sun's maps; the land, the roads and the houses; what
-lies flat on the road; the riders, who is along the road, the trees' wood and
+drawn, in order: into the sun's maps; the land, the roads and the houses; their
+fittings; what lies flat on the road; the riders, who is along the road, the trees' wood and
 lumps; the sky, where nothing is; then what one sees through: the leaves and
 plants, the signs, the twigs of bare trees. What is whole comes first and
 throws no pixel away, so a GPU knows soon what is hidden; the leaves have a

@@ -1,4 +1,5 @@
 // The blocks of the 3D world (scenery.js) and the pens that draw into them.
+import { Fits, Fitter } from '../fittings.js';
 import { Pen } from '../things.js';
 import { BLOCK, DECO, EX, TILE } from './levels.js';
 import { Mesh } from './mesh.js';
@@ -14,7 +15,7 @@ export function cutBlocks(W) {
   const blockAt = (x, y, size = blockSize, far = 0) => {
     const bx = Math.floor(x / size), by = Math.floor(y / size), key = `${far}:${size}:${bx},${by}`;
     let b = blocks.get(key);
-    if (!b) blocks.set(key, (b = { far, bx, by, box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], m: {}, trees: {} }));
+    if (!b) blocks.set(key, (b = { far, bx, by, box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], m: {}, trees: {}, fits: {} }));
     return b;
   };
   const meshOf = (b, kind) => b.m[kind] || (b.m[kind] = new Mesh());
@@ -35,6 +36,15 @@ export function cutBlocks(W) {
     pen.foot = foot;
     return pen;
   };
+  // The same for what there is much of (engine/fittings.js), in the small blocks.
+  const fitters = new Map();
+  const fitAt = (x, y, foot = null) => {
+    const b = blockAt(x, y, DECO, 3);
+    let fit = fitters.get(b);
+    if (!fit) fitters.set(b, (fit = new Fitter(kind => (b.fits[kind] ||= new Fits()), (px, py, pz) => grow(b, px, py, pz), EX)));
+    fit.foot = foot;
+    return fit;
+  };
   // A line of points in pieces that each lie in one block, so that a long one
   // is not drawn as a whole wherever its first point is.
   const cut = (pts, size = blockSize) => {
@@ -42,5 +52,5 @@ export function cutBlocks(W) {
     for (let i = 0, a = 0; i + 1 < pts.length; i++) if (i + 2 === pts.length || at(i + 1) !== at(i)) { out.push(pts.slice(a, i + 2)); a = i + 1; }
     return out;
   };
-  Object.assign(W, { cut, blocks, blockAt, meshOf, grow, penAt });
+  Object.assign(W, { cut, blocks, blockAt, meshOf, grow, penAt, fitAt });
 }

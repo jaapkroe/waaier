@@ -351,6 +351,17 @@ vec4 paint(vec2 u) {
   float high = 0.1 + 0.55 * f.y + 0.12 * q.y + 0.14 * split - 0.3 * smoothstep(0.004, 0.001, gap);
   return vec4(tone, 0.0, clamp(0.5 + 0.3 * (r.z - 0.5) + 0.2 * lichen, 0.0, 1.0), clamp(high, 0.0, 1.0));
 }` },
+  // Corrugated iron: waves down the slope, sheet over sheet, nails in rows, rust that runs from them.
+  iron: { worn: true, relief: 0.03, glsl: `
+vec4 paint(vec2 u) {
+  float wave = 0.5 + 0.5 * cos(u.x * 12.0 * 6.2831853), y = fract(u.y * 1.0 + 0.3), n = fbm(u, 4, 3), run = fbm(u, ivec2(30, 2), 7);
+  vec3 sheet = rnd(ivec2(int(floor(u.x * 2.0)), 0), ivec2(2, 1), 5);
+  float lap = smoothstep(0.02, 0.0, y), side = smoothstep(0.012, 0.0, abs(fract(u.x * 2.0) - 0.5) * 0.6);
+  vec2 at = vec2(fract(u.x * 6.0) - 0.5, fract(u.y * 2.0) - 0.5);
+  float nail = smoothstep(0.012, 0.006, length(at * vec2(0.2, 0.6))), rust = smoothstep(0.25, 0.9, n + 0.6 * run + 0.4 * (sheet.x - 0.5));
+  float tone = (0.86 + 0.2 * wave) * (0.94 + 0.12 * sheet.y) * (1.0 - 0.3 * lap - 0.2 * side) * (1.0 - 0.25 * nail) * (1.0 - 0.22 * rust);
+  return vec4(tone, 0.0, clamp(0.5 + 0.5 * rust, 0.0, 1.0), clamp(0.15 + 0.7 * wave + 0.1 * (1.0 - lap), 0.0, 1.0));
+}` },
 };
 
 export const KITS = {

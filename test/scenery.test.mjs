@@ -12,6 +12,7 @@ import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
+import { FIT, STUFF } from '../web/js/engine/fittings.js';
 import { FRONTS, FRONT_AT } from '../web/js/engine/things.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
@@ -437,13 +438,14 @@ const TOWNS = {
   mosel: ['Zeltingen-Rachtig'], bled: ['Mlino'],
 };
 
-test('three levels of detail: low draws nothing small, high more than normal', need('cauberg'), () => {
-  const w = load('cauberg'), tris = s => s.runs.deco.reduce((t, v, i) => t + (i % 3 === 2 ? v / 3 : 0), 0);
+test('three levels of detail: low draws little that is small, high more than normal', need('cauberg'), () => {
+  const w = load('cauberg'), tris = s => s.runs.deco.reduce((t, v, i) => t + (i % 3 === 2 ? v / 3 : 0), 0), fittings = s => s.stats.fittings;
   const [low, normal, high] = [0, 1, 2].map(detail => S.build(w.world, w.route, { detail }));
   assert.deepEqual([low.detail, normal.detail, high.detail], [0, 1, 2]);
-  assert.equal(tris(low), 0, 'no windows, lamps or fences at the low detail');
-  assert.ok(tris(normal) > 20000, `${tris(normal)} small triangles at the normal detail`);
-  assert.ok(tris(high) > tris(normal) * 1.1, `${tris(high)} at the high detail, ${tris(normal)} at the normal`);
+  assert.equal(tris(low), 0, 'no hedges, wires or walls at the low detail');
+  assert.ok(tris(normal) > 1000 && tris(high) > tris(normal) * 1.1, `${tris(high)} small triangles at the high detail, ${tris(normal)} at the normal`);
+  // Windows, doors, lamps, fences: the houses by the route have windows also at the low detail.
+  assert.ok(fittings(low) > 1000 && fittings(normal) > fittings(low) * 2 && fittings(high) > fittings(normal) * 1.1, [low, normal, high].map(fittings).join());
   const trees = s => Object.values(s.trees).reduce((t, a) => t + a.length / 8, 0);
   assert.ok(trees(high) > trees(normal) && trees(normal) >= trees(low), `trees ${trees(low)}, ${trees(normal)}, ${trees(high)}`);
   // The kinds of tree: more than the one of the low detail.
@@ -1279,11 +1281,8 @@ test('no tree, bush or hedge on the map\'s other roads', need('alpe'), () => {
   assert.ok(near.filter(([, x, y]) => Math.abs(left([x, y]) - 52) < 0.5).length >= 15, 'those beside it stand');
   for (const [kind, x, y] of all) assert.ok(Math.abs(left([x, y]) - 40) > 3 || Math.hypot(...[x - q.x, y - q.y]) > 90, `a ${kind} on the street`);
   // The hedge up to the street and on beyond it, not across it.
-  const hedge = [];
-  for (const [, n] of triangles(s, 'deco')) {
-    const [x, y] = [0, 1].map(k => [0, 1, 2].reduce((t, j) => t + s.pos[s.idx[n + j] * 3 + k], 0) / 3);
-    if (Math.hypot(x - at(2, 40)[0], y - at(2, 40)[1]) < 20) hedge.push(left([x, y]));
-  }
+  const hedge = [], f = new Float32Array(s.fits.box.buffer);
+  for (let i = 0; i < f.length; i += FIT / 4) if (s.fits.box[i * 4 + 30] === STUFF.leaves && Math.hypot(f[i] - at(2, 40)[0], f[i + 1] - at(2, 40)[1]) < 20) hedge.push(left([f[i], f[i + 1]]));
   assert.ok(hedge.some(Y => Y < 36) && hedge.some(Y => Y > 44), 'the hedge on both sides');
   assert.ok(hedge.every(Y => Math.abs(Y - 40) > 2.5), `the hedge on the street: ${hedge.filter(Y => Math.abs(Y - 40) <= 2.5)}`);
 });

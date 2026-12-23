@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { LANDS, REGIONS, country, region } from '../web/js/engine/looks.js';
+import { LANDS, OWN, REGIONS, country, region } from '../web/js/engine/looks.js';
 import { ANIMALS } from '../web/js/engine/actors.js';
 import { KINDS } from '../web/js/engine/herds.js';
 import { CLASSES } from '../web/js/engine/scenery.js';
-import { FRONTS, form } from '../web/js/engine/things.js';
+import { OPENINGS, STUFFS, SURROUNDS } from '../web/js/engine/fittings.js';
+import { form } from '../web/js/engine/house.js';
+import { FRONTS } from '../web/js/engine/things.js';
 
 const ROUTES = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
 // A baked world's header (bake.js): its region (style) and country (land);
@@ -23,15 +25,24 @@ const TREES = new Set(['broad', 'pine', 'fir', 'poplar', 'birch', 'willow', 'fru
 // Of FRONTS a wall's (a roof's), or null: one, or one for each of list.
 const madeOf = (v, list, roof) => (!Array.isArray(v) || v.length === list.length)
   && [v].flat().every(n => n === null || FRONTS.some(f => f.name === n && !!f.roof === roof));
+const share = v => v >= 0 && v <= 1, list = (l, ok) => Array.isArray(l) && l.length > 0 && l.every(ok);
 const mix = m => m && Object.keys(m).length > 0 && Object.entries(m).every(([k, v]) => TREES.has(k) && v > 0) && Math.abs(Object.values(m).reduce((a, b) => a + b) - 1) < 1e-9;
 // What each field of a region may hold; a field not here is one no code reads.
 const REGION = {
   walls: colours, roofs: colours, road: colour, path: colour, verge: colour, cobble: colour, gravel: colour, paving: v => ['setts', 'clinkers'].includes(v), hill: v => typeof v === 'boolean',
   floors: l => Array.isArray(l) && l.length > 0 && l.every(f => Number.isInteger(f) && f >= 1 && f <= 4),
-  shapes: l => Array.isArray(l) && l.length > 0 && l.every(s => ['gabled', 'hipped', 'flat', 'skillion', 'pyramidal'].includes(s)),
+  shapes: l => list(l, s => ['gabled', 'hipped', 'half_hipped', 'mansard', 'flat', 'skillion', 'pyramidal'].includes(s)),
   pitch: v => v >= 10 && v <= 50, eaves: v => v >= 0.2 && v <= 1.2, upper: v => v === null || colours(v),
   front: (v, R) => madeOf(v, R.walls, false), roofing: (v, R) => madeOf(v, R.roofs, true),
-  frame: colour, doors: colours, shutters: v => v === null || colours(v), balcony: v => v === null || colour(v), timber: v => v === null || colour(v),
+  uppers: share, row: v => v === null || (v[0] > 3 && v[1] >= v[0] && v[1] < 15), alike: v => typeof v === 'boolean',
+  barge: v => v >= 0 && v <= 1.2, thick: v => v > 0 && v < 0.5, trim: colours, under: v => v === null || colour(v), gutter: v => v === null || colours(v),
+  parapet: v => v >= 0 && v < 1.2, cornice: v => typeof v === 'boolean', plinth: colours, foot: v => v >= 0.2 && v <= 1.2,
+  footOf: v => v === null || FRONTS.some(f => f.name === v && !f.roof), bay: v => v > 2 && v < 5, window: ([w, h]) => w > 0.6 && w < 2 && h > 0.8 && h < 1.9,
+  wide: v => v >= 0 && v < 3, panes: l => list(l, v => OPENINGS.includes(v)), round: l => list(l, v => SURROUNDS.some(s => s.name === v)), band: v => v >= 0 && v <= 0.5,
+  deep: v => v > 0 && v < 0.4, shuts: share, balconies: share, railing: v => STUFFS.includes(v), flowers: share, porch: share, porchOf: v => ['lid', 'roof'].includes(v),
+  toplight: share, boarded: share, oriels: share, dormers: share, dormer: v => v === null || colour(v), chimneys: share, chimney: v => v === 'brick' || colour(v),
+  skylights: share, shops: share, shopWalls: v => v === null || colours(v), stalls: v => typeof v === 'boolean',
+  frame: v => colour(v) || colours(v), doors: colours, shutters: v => v === null || colours(v), balcony: v => v === null || colour(v) || colours(v), timber: v => v === null || colour(v),
   brickFarms: v => typeof v === 'boolean', solar: v => v >= 0 && v <= 1, wall: v => v === 'brick' || colour(v), fence: colour,
   church: v => v === null || ((v.wall === 'brick' || colour(v.wall)) && colour(v.roof) && v.spire >= 0 && v.spire <= 1 && v.copper >= 0 && v.copper <= 1),
   bare: v => ['rock', 'sand'].includes(v),
@@ -63,7 +74,7 @@ test('every route has its region and country in the tables, and every field is o
     assert.ok(REGIONS[h.style], `${r.id}: region ${h.style}`);
     assert.equal(h.land, r.land, `${r.id}: the world's country`);
   }
-  for (const [name, R] of Object.entries(REGIONS)) {
+  for (const [name, R] of Object.entries({ ...REGIONS, ...OWN })) {
     assert.deepEqual(Object.keys(R).sort(), Object.keys(REGION).sort(), name);
     for (const [k, ok] of Object.entries(REGION)) assert.ok(ok(R[k], R), `${name}.${k}: ${JSON.stringify(R[k])}`);
   }
@@ -73,6 +84,8 @@ test('every route has its region and country in the tables, and every field is o
   }
   assert.ok(country('JP').left && country('ZA').left && !country('FR').left && !country('').left, 'who keeps left');
   assert.equal(region('nowhere'), REGIONS.nl);
+  // Where a country builds otherwise than the rest of its region it has its own.
+  assert.ok(region('tyrol', 'SI') !== region('tyrol') && region('tyrol', 'SI').trees === region('tyrol').trees && region('tyrol', 'AT') === region('tyrol'));
 });
 
 // A house the map knows nothing of (no height, no floors, no roof) is built

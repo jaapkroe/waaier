@@ -77,7 +77,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   // How far it is: step(stage) as each of STAGES begins.
   const phase = stage => step?.(stage);
   // How its region looks and its country marks its roads (looks.js).
-  const style = world.style || 'nl', S = region(style), C = country(world.land), hill = S.hill;
+  const style = world.style || 'nl', S = region(style, world.land), C = country(world.land), hill = S.hill;
   const season = sky?.season || 'summer', lat = sky?.lat ?? world.lat0, now = seasonColours(season, lat, hill, S), snowy = snowLine(season, lat);
   const own = now.ground;
   // Snow, 0..1, at height z on a slope this steep (0 flat): from the line
@@ -91,7 +91,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   const { near, cls, far, view } = world;
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
   const W = {
-    world, route, detail, held, lines, t0, DET, within, ours, nearest, mine, phase, style, S, C, hill, now, own, snowAt, signsOf, riding, near, cls, far,
+    world, route, detail, held, lines, season, t0, DET, within, ours, nearest, mine, phase, style, S, C, hill, now, own, snowAt, signsOf, riding, near, cls, far,
     view, kx,
   };
   sampleRoad(W);

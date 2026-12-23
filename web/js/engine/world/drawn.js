@@ -1,6 +1,7 @@
 // What of a piece of the 3D world (scenery.js's build) is in one picture: which
 // of its blocks and groves, as its level of detail has it (LEVELS). The page
 // draws just this (view/passes.js), and test/budget.test.mjs counts it.
+import { FACE_TRIS, FITS, SMALL, TRIS } from '../fittings.js';
 import { sight } from './camera.js';
 import { PLANTS, TREES } from './land.js';
 import { KINDS, LEVELS } from './levels.js';
@@ -17,7 +18,7 @@ export function look(p, view, cam) {
 // 'deco': [first, count] of its indices; one of TREES: of its trees), as few
 // as there can be: what lies next to each other is one.
 export function* inSight(p, kind, lo = 0, hi = Infinity) {
-  const runs = p.runs[kind], far = p.far[kind === 'deco' ? 'decos' : KINDS.includes(kind) ? 'boxes' : 'groves'];
+  const runs = p.runs[kind], far = p.far[kind === 'deco' || FITS.includes(kind) ? 'decos' : KINDS.includes(kind) ? 'boxes' : 'groves'];
   let first = -1, count = 0;
   for (let i = 0; i < runs.length; i += 3) {
     const at = far[runs[i]];
@@ -32,7 +33,8 @@ export function* inSight(p, kind, lo = 0, hi = Infinity) {
 
 // From how far off to how far a kind of mesh is drawn, m.
 export const reachOf = (kind, detail) => {
-  const { deco, marks, plain } = LEVELS[detail];
+  const { deco, marks, plain, fits, bits } = LEVELS[detail];
+  if (FITS.includes(kind)) return [0, SMALL.has(kind) ? bits : fits];
   return { deco: [0, deco], mark: [0, marks], close: [0, plain], plain: [plain, Infinity] }[kind] || [0, Infinity];
 };
 
@@ -55,6 +57,12 @@ export function within(p, kind, cam, r, out) {
 export function trianglesOf(p, detail, cam, models, whole = true) {
   const L = LEVELS[detail], of = {};
   for (const kind of [...KINDS, 'deco']) if (whole || kind !== 'far') { of[kind] = 0; for (const [, n] of inSight(p, kind, ...reachOf(kind, detail))) of[kind] += n / 3; }
+  of.fittings = 0;
+  for (const kind of FITS) {
+    const window = kind === 'window' || kind === 'shuttered';
+    for (const [, n] of inSight(p, kind, 0, window ? L.bits : reachOf(kind, detail)[1])) of.fittings += n * TRIS[kind];
+    if (window) for (const [, n] of inSight(p, kind, L.bits, L.fits)) of.fittings += n * FACE_TRIS;
+  }
   for (const kind of TREES) {
     of[kind] = 0;
     for (const [, n] of inSight(p, kind, 0, L.full)) of[kind] += n * models[kind].full;

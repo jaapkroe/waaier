@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FRONTS, FRONT_AT, Pen, area, earcut, house, thing, along } from '../web/js/engine/things.js';
+import { FACE_TRIS, FIT, FITS, Fits, Fitter, OPENINGS, STUFFS, TRIS } from '../web/js/engine/fittings.js';
+import { homes, house } from '../web/js/engine/house.js';
+import { FRONTS, FRONT_AT, Pen, area, earcut, thing, along } from '../web/js/engine/things.js';
 import { MATERIALS } from '../web/js/engine/scenery.js';
-import { country, region } from '../web/js/engine/looks.js';
+import { OWN, REGIONS, country, region } from '../web/js/engine/looks.js';
+import { models } from '../web/js/view/fittings3d.js';
 
 // A mesh that keeps what is drawn in it: [x, y, z, its normal, its colour, its material, how open, its own first number] per vertex, triangles.
 function meshes() {
@@ -11,9 +14,22 @@ function meshes() {
     const m = (all[kind] ||= { v: [], t: [], v_(...a) { return this.v.push(a) - 1; } });
     return new Pen({ v: (x2, y2, z, n, c, mat, ao, a) => m.v.push([x2, y2, z, n, c, mat, ao, a]) - 1, tri: (a, b, c) => m.t.push([a, b, c]) }, () => {});
   };
-  return { all, pen };
+  // The fittings, by kind, all in one block.
+  const fits = {}, fit = (x, y, foot = null) => { const f = new Fitter(kind => (fits[kind] ||= new Fits()), () => {}); f.foot = foot; return f; };
+  return { all, pen, fits, fit };
 }
-const ctxAt = (detail, more = {}) => { const m = meshes(); return { m, ctx: { pen: m.pen, detail, region: region('nl'), land: country('NL'), glass: detail ? 220 : 0, fine: detail ? 120 : 0, furniture: detail ? 150 : 0, terrace: () => true, ...more } }; };
+const ctxAt = (detail, more = {}) => {
+  const m = meshes();
+  return { m, ctx: { pen: m.pen, fit: m.fit, detail, region: region('nl'), land: country('NL'), glass: detail ? 220 : 0, fine: detail ? 120 : 0, whole: detail ? 70 : 0,
+    furniture: detail ? 150 : 0, terrace: () => true, ...more } };
+};
+// Fittings as they are kept, read back: {x, y, z, l, w, h, turn, tilt, what} each, of the kinds asked for.
+const readBack = (fits, kinds = FITS) => kinds.flatMap(kind => {
+  const { n, f, s, b } = fits[kind] || { n: 0 }, T = (2 * Math.PI) / 65536;
+  return Array.from({ length: n }, (_, i) => ({ kind, x: f[i * 8], y: f[i * 8 + 1], z: f[i * 8 + 2], l: s[i * 16 + 6] / 200, w: s[i * 16 + 7] / 200, h: s[i * 16 + 8] / 200,
+    turn: s[i * 16 + 9] * T, tilt: s[i * 16 + 14] * T, what: (kind === 'window' || kind === 'shuttered' ? OPENINGS : STUFFS)[b[i * FIT + 30]] }));
+});
+const WINDOWS = ['window', 'shuttered'];
 const top = mesh => Math.max(...mesh.v.map(v => v[2]));
 
 test('a ring is cut into triangles that fill it, also one with a corner inward', () => {
@@ -40,18 +56,113 @@ test('a church has its tower at the west end, higher than its roof', () => {
   assert.ok(tip[0] < -15, `its tip at x ${tip[0].toFixed(1)}, west of the nave`);
 });
 
+// One of 10 × 8 m, 40 m from the route, its street to the south, on level ground.
+const HOUSE = { x: 0, y: 0, len: 10, wid: 8, ang: 0.3, ht: 6.5, roof: 'gabled', kind: 'house', z0: 0, floor: 0.3, wall: [200, 120, 90], roofC: [120, 60, 50], front: 'brick', roofing: 'roof_tiles',
+  seed: 0.5, near: 40, street: [0, -1], gap: 6 };
 test('a house near has windows and a door; at the low detail, or far off, none', () => {
-  const h = { x: 0, y: 0, len: 10, wid: 8, ang: 0.3, roof: 'gabled', kind: 'house', z0: 0, wall: [200, 120, 90], roofC: [120, 60, 50], seed: 0.5, near: 40, street: [0, -1] };
   const low = ctxAt(0), normal = ctxAt(1), far = ctxAt(1);
-  house(low.ctx, h);
-  house(normal.ctx, h);
-  house(far.ctx, { ...h, near: 400 });
-  assert.equal(low.m.all.deco, undefined);
-  assert.equal(far.m.all.deco, undefined);
-  assert.ok(normal.m.all.deco.t.length > 40, `${normal.m.all.deco.t.length} triangles of windows and door`);
-  // All of it on its walls: none further than a hand from the house.
-  const R = Math.hypot(5, 4) + 0.4;
-  for (const v of normal.m.all.deco.v) assert.ok(Math.hypot(v[0], v[1]) < R, `a window off the house at ${v[0].toFixed(1)}, ${v[1].toFixed(1)}`);
+  house(low.ctx, HOUSE);
+  house(normal.ctx, HOUSE);
+  house(far.ctx, { ...HOUSE, near: 400 });
+  assert.equal(readBack(low.m.fits).length + readBack(far.m.fits).length, 0);
+  const open = readBack(normal.m.fits, WINDOWS), doors = open.filter(o => /door|boarded/.test(o.what));
+  assert.ok(open.length >= 8 && doors.length === 1, `${open.length} windows, ${doors.length} doors`);
+  // All of it on its walls: none further than a hand from the house, or up its roof.
+  const ca = Math.cos(0.3), sa = Math.sin(0.3);
+  for (const o of open) {
+    const u = o.x * ca + o.y * sa, v = -o.x * sa + o.y * ca;
+    assert.ok(o.what === 'pane' || Math.abs(Math.abs(u) - 5) < 0.1 || Math.abs(Math.abs(v) - 4) < 0.1 || o.z > 6.5, `a window off the house at ${u.toFixed(1)}, ${v.toFixed(1)}`);
+    assert.ok(o.h > 0.5 && o.h < 3 && o.z > 0, 'as large as in life');
+  }
+  // The door on the street side, on the ground.
+  assert.ok(-doors[0].x * sa + doors[0].y * ca < -3.9 && Math.abs(doors[0].z - 0.3) < 0.01, `its door at ${doors[0].x}, ${doors[0].y}, ${doors[0].z}`);
+});
+
+// Near the route a house is built whole: its roof as thick as it is, over
+// walls on a foot, so of more faces, and none of it below the ground's foot.
+test('a house by the route has a roof with a thickness, a foot and gutters', () => {
+  const near = ctxAt(1), off = ctxAt(1);
+  house(near.ctx, HOUSE);
+  house(off.ctx, { ...HOUSE, near: 100 });
+  assert.ok(near.m.all.near.t.length > off.m.all.near.t.length * 2, `${near.m.all.near.t.length} triangles, ${off.m.all.near.t.length} further off`);
+  assert.ok(near.m.all.near.t.length < 200, `${near.m.all.near.t.length} triangles`);
+  // A gutter lies along the eaves: level, as long as the roof.
+  const gutters = readBack(near.m.fits, ['rod']).filter(o => o.what === 'metal' && Math.abs(Math.cos(o.tilt)) < 0.01);
+  assert.ok(gutters.length >= 2 && gutters.every(g => g.h >= 10 && g.h < 11.5 && g.z > 5.5 && g.z < 7.5), JSON.stringify(gutters));
+});
+
+// On a slope its floor lies over the ground at its front; where the hill
+// covers a wall there is no window in it, and none stands before another house.
+test('no window lies in the ground, nor against another house', () => {
+  const rise = (x, y) => Math.max(0, y) * 0.9, on = o => readBack(o.m.fits, WINDOWS);
+  const slope = ctxAt(1), level = ctxAt(1), against = ctxAt(1), H = { ...HOUSE, ang: 0 };
+  house(slope.ctx, { ...H, rise });
+  house(level.ctx, H);
+  house(against.ctx, { ...H, covered: x => x > 5 });
+  assert.ok(on(slope).length < on(level).length, 'fewer where the hill is');
+  for (const o of on(slope)) assert.ok(rise(o.x, o.y + (o.y > 3.9 ? 0.3 : 0)) <= o.z + 0.13, `a window ${o.z.toFixed(1)} m up in the ground at ${o.y.toFixed(1)}`);
+  assert.ok(on(level).some(o => o.x > 4.9) && !on(against).some(o => o.x > 4.9), 'none on the side of its neighbour');
+});
+
+// A house on the map longer than its region's homes are wide is a row of them;
+// a farm, a shop the map names, or a region without rows keeps it one.
+test('a long house is a row of homes, as wide as its region has them', () => {
+  const long = { len: 36, wid: 9, kind: 'house' };
+  assert.equal(homes(region('nl'), long), 6);
+  assert.equal(homes(region('nl'), { ...long, len: 10 }), 1);
+  assert.equal(homes(region('nl'), { ...long, kind: 'farm' }), 1);
+  assert.equal(homes(region('nl'), { ...long, more: { use: 'shop' } }), 1);
+  assert.equal(homes(region('tyrol'), long), 1, 'a long chalet');
+});
+
+// Every region builds each kind of house, near and far, of every roof.
+test('every region builds every kind of house', () => {
+  const kinds = ['', 'house', 'apartments', 'farm', 'garage', 'industrial', 'school', 'retail', 'church', 'chapel', 'hotel', 'shed', 'greenhouse', 'windmill', 'houseboat'];
+  for (const [style, R] of Object.entries({ ...REGIONS, ...OWN })) {
+    kinds.forEach((kind, k) => ['', 'flat', 'hipped', 'half_hipped', 'mansard', 'pyramidal', 'skillion'].forEach((roof, r) => {
+      const { m, ctx } = ctxAt(1, { region: R }), seed = k * 7.3 + r * 1.9;
+      house(ctx, { ...HOUSE, kind, roof, seed, kin: seed, town: true, near: 20 + r * 30, party: [false, r % 2 === 0, false, r % 3 === 0], front: [R.front].flat()[0], roofing: [R.roofing].flat()[0] });
+      assert.ok(m.all.near.v.every(v => v.slice(0, 3).every(Number.isFinite)) && m.all.near.t.length > 5, `${style} ${kind} ${roof}`);
+      for (const o of readBack(m.fits)) assert.ok([o.x, o.y, o.z].every(Number.isFinite) && o.what && Math.hypot(o.x, o.y) < 30, `${style} ${kind} ${roof}: ${JSON.stringify(o)}`);
+    }));
+  }
+});
+
+// A fitting is kept in FIT bytes: a board or a pipe goes from where it was
+// put to where, however it slopes; an opening faces out of its wall.
+test('a fitting is where it was put', () => {
+  const fits = {}, F = new Fitter(kind => (fits[kind] ||= new Fits()), () => {}, 1.25);
+  F.foot = 10;
+  const ends = ({ x, y, z, l, h, turn, tilt }, long) => (long === 'h' ? [[0, 0], [0, h]] : [[-l / 2, 0], [l / 2, 0]]).map(([a, c]) => {
+    const e = Math.cos(tilt) * a - Math.sin(tilt) * c;
+    return [x + Math.cos(turn) * e, y + Math.sin(turn) * e, 10 + (z - 10) * 1.25 + Math.sin(tilt) * a + Math.cos(tilt) * c];
+  });
+  for (const [a, b] of [[[1, 2, 13], [4, -3, 13]], [[1, 2, 13], [4, -3, 16]], [[-2, 5, 17], [1, 5, 12]]]) {
+    F.pipe(a, b, 0.06, [1, 1, 1]);
+    F.plank(a, b, 1.5, 0.05, [1, 1, 1]);
+    for (const [kind, long] of [['rod', 'h'], ['box', 'l']]) {
+      const got = ends(readBack(fits, [kind]).at(-1), long);
+      [a, b].forEach((p, i) => p.forEach((v, k) => assert.ok(Math.abs(got[i][k] - v) < 0.04, `${kind}: ${got[i]} for ${p}`)));
+    }
+  }
+  assert.equal(new Fits().bytes.length, 0);
+  assert.equal(fits.rod.bytes.length, 3 * FIT);
+});
+
+test('each kind of fitting has its model, of as many triangles as is counted', () => {
+  const m = models();
+  assert.deepEqual(Object.keys(m).sort(), [...FITS].sort());
+  for (const kind of FITS) {
+    assert.equal(m[kind].i.length / 3, TRIS[kind], kind);
+    // Each faces out as its normal says: seen from there its corners go round anticlockwise.
+    const at = i => m[kind].v.slice(i * 7, i * 7 + 6);
+    for (let t = 0; t < m[kind].i.length; t += 3) {
+      const [a, b, c] = m[kind].i.slice(t, t + 3).map(at), u = [0, 1, 2].map(k => b[k] - a[k]), v = [0, 1, 2].map(k => c[k] - a[k]);
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], way = [0, 1, 2].map(k => a[3 + k] + b[3 + k] + c[3 + k]);
+      assert.ok(Math.hypot(...n) > 0 && (kind === 'window' || kind === 'shuttered' || n[0] * way[0] + n[1] * way[1] + n[2] * way[2] > 0), `${kind} ${t / 3}`);
+    }
+  }
+  assert.ok(m.window.i.slice(0, 3 * FACE_TRIS).every(i => m.window.v[i * 7 + 6] === 0), 'first the face of a window');
 });
 
 // What a house's walls and roof are made of, as drawn: [walls, roof], each
@@ -79,7 +190,7 @@ function madeOf(style, h = {}, colour = 0) {
 // A house's walls and roof are of what the map says they are made of, else
 // of what its region's colour for them is: brick under tiles in the
 // Netherlands but the pale walls rendered, the red walls among the marl of
-// brick, slate on the Moselle, an iron roof in Kigali plain. A material of
+// brick, slate on the Moselle, iron in Kigali. A material of
 // the map's there is no picture of is plain, and so is a big shed of metal
 // or concrete, walls and roof, a greenhouse and a house on the water. The
 // region's stone is of houses of up to three floors; the upper floors of
@@ -91,9 +202,9 @@ test('a house is made of what the map says, else of what its region\'s colour fo
   assert.deepEqual(madeOf('nl', {}, 4), ['plaster', 'roof_tiles'], 'pale walls rendered');
   assert.deepEqual(madeOf('marl', {}, 4), ['brick', 'roof_tiles'], 'red walls of brick');
   assert.deepEqual(madeOf('mosel'), ['plaster', 'slate']);
-  assert.deepEqual(madeOf('rwanda'), ['plaster', 'plain'], 'an iron roof plain');
+  assert.deepEqual(madeOf('rwanda'), ['plaster', 'iron'], 'an iron roof');
   assert.deepEqual(madeOf('nl', { more: { fm: 'stone', rm: 'slate' } }), ['stone', 'slate']);
-  assert.deepEqual(madeOf('nl', { more: { fm: 'concrete', rm: 'metal' } }), ['plain', 'plain']);
+  assert.deepEqual(madeOf('nl', { more: { fm: 'concrete', rm: 'copper' } }), ['plain', 'plain']);
   assert.deepEqual(madeOf('flemish', { kind: 'farm' }, 4), ['brick', 'roof_tiles'], 'a farm of brick');
   assert.deepEqual(madeOf('flemish', { kind: 'farm', more: { fm: 'timber_framing' } }, 4), ['plain', 'roof_tiles'], 'but not where the map says');
   const sheds = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].map(seed => madeOf('nl', { kind: 'warehouse', len: 40, wid: 20, seed }).join(' under '));

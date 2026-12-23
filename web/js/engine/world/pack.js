@@ -1,4 +1,5 @@
 // The built world as the page and the GPU have it (scenery.js).
+import { FIT, FITS } from '../fittings.js';
 import { leewayOf } from './camera.js';
 import { PLANTS, TREES } from './land.js';
 import { KINDS } from './levels.js';
@@ -20,7 +21,7 @@ export function packWorld(W) {
   const turn = new Map([...blocks.values()].map(b => [b, spread(b.bx) + 2 * spread(b.by)])), order = (a, b) => a.far - b.far || turn.get(a) - turn.get(b);
   const list = [...blocks.values()].filter(b => b.far < 2).sort(order);
   const groves = [...blocks.values()].filter(b => b.far === 2).sort(order);
-  const decos = [...blocks.values()].filter(b => b.far === 3 && b.m.deco?.ni).sort(order);
+  const decos = [...blocks.values()].filter(b => b.far === 3 && (b.m.deco?.ni || Object.keys(b.fits).length)).sort(order);
   const boxes = new Float32Array(list.length * 6), groveBoxes = new Float32Array(groves.length * 6), decoBoxes = new Float32Array(decos.length * 6);
   list.forEach((b, n) => boxes.set(b.box, n * 6));
   groves.forEach((b, n) => groveBoxes.set(b.box, n * 6));
@@ -52,10 +53,25 @@ export function packWorld(W) {
     }
     runs[kind] = Int32Array.from(r);
   }
+  // The fittings, by kind, in the small blocks.
+  const fits = {};
+  for (const kind of FITS) {
+    const r = [], all2 = new Uint8Array(decos.reduce((n, b) => n + (b.fits[kind]?.n || 0), 0) * FIT);
+    let first = 0;
+    decos.forEach((b, n) => {
+      const f = b.fits[kind];
+      if (!f?.n) return;
+      all2.set(f.bytes, first * FIT);
+      r.push(n, first, f.n);
+      first += f.n;
+    });
+    fits[kind] = all2;
+    runs[kind] = Int32Array.from(r);
+  }
   // The width of the road in the middle of its widths (of a piece, of its own stretch).
   const mid = list => { const w = (list.length ? list : road).map(p => p.q.w).sort((a, b) => a - b); return w[w.length >> 1]; };
   return {
-    pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, life,
+    pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, fits, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, life,
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', bare: [...now.bare],
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
@@ -63,7 +79,8 @@ export function packWorld(W) {
     // How the road falls to its sides at each sample, left and right (riseAt).
     falls: Float32Array.from(road.flatMap(p => p.fall)),
     stats: {
-      vertices: all.v, triangles: all.i / 3, trees: treeCount, plants: plantCount, blocks: list.length, groves: groves.length, decos: decos.length, houses,
+      vertices: all.v, triangles: all.i / 3, trees: treeCount, plants: plantCount, fittings: FITS.reduce((n, k) => n + fits[k].length / FIT, 0), blocks: list.length,
+        groves: groves.length, decos: decos.length, houses,
       parts: partsOf, bridges, detail,
       ms: Date.now() - t0,
     },

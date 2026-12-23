@@ -171,6 +171,7 @@ function sunMaps(f) {
     if (part < 2) {
       f.use(mesh);
       for (const kind of part ? ['near', 'close'] : ['road', 'far', ...(k === 1 ? ['deco'] : [])]) f.meshes(kind);
+      if (part && k === 1) world.fittings.draw(f, 'sun');
       return;
     }
     f.use(tree);
@@ -211,6 +212,9 @@ function land(f) {
   }
   f.nearer(0);
 }
+
+// The houses' windows and doors, and what else there is much of.
+function fittings(f) { f.world.fittings.draw(f, f.shaded); }
 
 // What is flat on the road: names and cheers, the patches under who stands there and under the riders.
 function onRoad(f) {
@@ -305,4 +309,4 @@ function twigs(f) {
 }
 
 // In this order: what is whole from near to far, then the sky where nothing is, then what one sees through.
-export const PASSES = [sunMaps, clear, land, onRoad, riders, life, banners, trees, sky, leaves, signs, twigs];
+export const PASSES = [sunMaps, clear, land, fittings, onRoad, riders, life, banners, trees, sky, leaves, signs, twigs];

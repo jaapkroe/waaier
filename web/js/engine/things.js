@@ -1,14 +1,12 @@
-// What stands in the world besides the ground and the road (scenery.js
-// places it): houses with their windows, doors and roofs; churches and
-// their towers, shops and cafés with their fronts and terraces, mills,
-// towers, wind turbines and pylons; lamps, benches and bus stops; hedges,
-// walls, fences, ditches, railways and power lines. As triangles in
-// scenery.js's meshes. No DOM.
+// What stands in the world besides the ground, the road and the houses
+// (house.js), where scenery.js places it: towers, wind turbines and pylons;
+// lamps, benches and bus stops; hedges, walls, fences, railways and power
+// lines. As triangles in scenery.js's meshes (Pen), and small things that
+// come many times as fittings (fittings.js), which take the same calls. No DOM.
 //
 // Three levels of detail (0 low, 1 normal, 2 high): low is the plain
-// shapes; normal adds the windows, doors and shop fronts of what is near,
-// the street furniture, hedges and ditches; high more of it, further off,
-// and chimneys, dormers, solar panels and the like.
+// shapes; normal adds the street furniture, hedges and wires of what is
+// near; high more of it, further off.
 
 export const DETAIL = ['low', 'normal', 'high'];
 
@@ -16,17 +14,17 @@ export const DETAIL = ['low', 'normal', 'high'];
 // a picture of each (generate/textures.py; scenery.js's materialPicture
 // names it), size m to a side, that world3d.js's front() lays on a face.
 export const FRONTS = [{ name: 'brick', size: 1.4 }, { name: 'plaster', size: 3 }, { name: 'stone', size: 2 }, { name: 'wood', size: 1.6 },
-  { name: 'roof_tiles', size: 4, roof: true }, { name: 'slate', size: 2, roof: true }];
+  { name: 'roof_tiles', size: 4, roof: true }, { name: 'slate', size: 2, roof: true }, { name: 'iron', size: 1.2, roof: true }];
 // The material (scenery.js's Mesh.v) of a face of one: from FRONT_AT up, above MATERIALS'.
 export const FRONT_AT = 32;
 FRONTS.forEach((f, i) => { f.at = FRONT_AT + i; });
-const made = name => FRONTS.find(f => f.name === name)?.at || 0;
+export const made = name => FRONTS.find(f => f.name === name)?.at || 0;
 
 export const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
-const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const pick = (list, n) => list[Math.floor(hash(n) * list.length) % list.length];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+export const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+export const pick = (list, n) => list[Math.floor(hash(n) * list.length) % list.length];
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 
 // ---------- drawing ----------
 
@@ -56,12 +54,33 @@ export class Pen {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     this.face([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], c, [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0], of, [FOOT, FOOT, 1, 1]);
   }
-  // A box l × w × h, its foot's middle at (x, y, z0), turned ang.
-  box(x, y, z0, l, w, h, ang, side, top = side) {
+  // A flat face that faces the way its corners go round anticlockwise.
+  flat(pts, c, of = 0, ao = 1) {
+    const [a, b, z] = [pts[0], pts[1], pts.at(-1)];
+    this.face(pts, c, cross(b.map((v, i) => v - a[i]), z.map((v, i) => v - a[i])), of, ao);
+  }
+  // A house's wall, as `wall`: in the shade of the ground at its foot, and of
+  // what hangs over it at its top (from 1.3 m and 1 m off), each so open.
+  rise(a, b, z0, z1, c, of = 0, top = 1, foot = FOOT) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0];
+    const at = [[z0, foot], ...(z1 - z0 > 3 && foot < 0.9 ? [[z0 + 1.3, 0.98]] : []), ...(top < 1 && z1 - z0 > 3 ? [[z1 - 1, 1]] : []), [z1, top]];
+    for (let i = 1; i < at.length; i++) {
+      const [[za, p], [zb, q]] = [at[i - 1], at[i]];
+      this.face([[a[0], a[1], za], [b[0], b[1], za], [b[0], b[1], zb], [a[0], a[1], zb]], c, n, of, [p, p, q, q]);
+    }
+  }
+  // A spire: n flat sides from r0 at z0 to r1 at z1.
+  cone(x, y, z0, z1, r0, n, c, turn = 0, of = 0, r1 = 0) {
+    const at = (i, r, z) => { const a = turn + (i / n) * 2 * Math.PI; return [x + Math.cos(a) * r, y + Math.sin(a) * r, z]; };
+    for (let i = 0; i < n; i++) this.flat(r1 ? [at(i, r0, z0), at(i + 1, r0, z0), at(i + 1, r1, z1), at(i, r1, z1)] : [at(i, r0, z0), at(i + 1, r0, z0), [x, y, z1]], c, of);
+  }
+  // A box l × w × h, its foot's middle at (x, y, z0), turned ang; under: seen from below too.
+  box(x, y, z0, l, w, h, ang, side, top = side, of = 0, under = false) {
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const cs = [[-l / 2, -w / 2], [l / 2, -w / 2], [l / 2, w / 2], [-l / 2, w / 2]].map(([u, v]) => [x + u * ca - v * sa, y + u * sa + v * ca]);
-    for (let i = 0; i < 4; i++) this.wall(cs[i], cs[(i + 1) % 4], z0, z0 + h, side);
+    for (let i = 0; i < 4; i++) this.wall(cs[i], cs[(i + 1) % 4], z0, z0 + h, side, of);
     if (top) this.face(cs.map(([a, b]) => [a, b, z0 + h]), top, [0, 0, 1]);
+    if (under) this.face(cs.map(([a, b]) => [a, b, z0]).reverse(), side, [0, 0, -1], 0, FOOT);
   }
   // Walls round a ring of [x, y], z0 to z1, of material `of`, and a flat top.
   prism(ring, z0, z1, side, top, of = 0) {
@@ -69,14 +88,14 @@ export class Pen {
     for (let i = 0; i < r.length; i++) this.wall(r[i], r[(i + 1) % r.length], z0, z1, side, of);
     if (top) for (const [a, b, c] of earcut(r)) this.face([[...r[a], z1], [...r[b], z1], [...r[c], z1]], top, [0, 0, 1]);
   }
-  // Round, n sides, radius r0 at z0 to r1 at z1 (0: a point).
+  // Round, n sides, radius r0 at z0 to r1 at z1 (0: a point); of eight sides or fewer one sees them.
   cyl(x, y, z0, z1, r0, r1, n, c, top) {
     const k = (r0 - r1) / Math.max(0.01, z1 - z0);
     const at = (i, r, z) => { const a = (i / n) * 2 * Math.PI; return [x + Math.cos(a) * r, y + Math.sin(a) * r, z]; };
     for (let i = 0; i < n; i++) {
-      const m = ((i + 0.5) / n) * 2 * Math.PI, nn = [Math.cos(m), Math.sin(m), k];
-      if (r1 > 0) this.face([at(i, r0, z0), at(i + 1, r0, z0), at(i + 1, r1, z1), at(i, r1, z1)], c, nn);
-      else this.face([at(i, r0, z0), at(i + 1, r0, z0), [x, y, z1]], c, nn);
+      const way = j => { const m = (j / n) * 2 * Math.PI; return [Math.cos(m), Math.sin(m), k]; }, a = way(n > 8 ? i : i + 0.5), b = way(n > 8 ? i + 1 : i + 0.5);
+      if (r1 > 0) this.face([at(i, r0, z0), at(i + 1, r0, z0), at(i + 1, r1, z1), at(i, r1, z1)], c, [a, b, b, a]);
+      else this.face([at(i, r0, z0), at(i + 1, r0, z0), [x, y, z1]], c, [a, b, way(i + 0.5)]);
     }
     if (top && r1 > 0) this.face(Array.from({ length: n }, (_, i) => at(i, r1, z1)), top, [0, 0, 1]);
   }
@@ -111,20 +130,20 @@ export class Pen {
     for (let i = 0; i + 1 < pts.length; i++) this.face([side[i][0], side[i + 1][0], side[i + 1][1], side[i][1]], c, [0, 0, 1], of);
   }
   // A wall w thick and h high along [x, y, z] points (its foot), with a top.
-  band(pts, w, h, c, top = c) {
+  band(pts, w, h, c, top = c, of = 0) {
     const side = sides(pts, w / 2);
     for (let i = 0; i + 1 < pts.length; i++) {
       const [l0, r0] = side[i], [l1, r1] = side[i + 1];
       const dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1], L = Math.hypot(dx, dy) || 1;
       const up = p => [p[0], p[1], p[2] + h];
-      this.face([r0, r1, up(r1), up(r0)], c, [dy / L, -dx / L, 0]);
-      this.face([l1, l0, up(l0), up(l1)], c, [-dy / L, dx / L, 0]);
+      this.face([r0, r1, up(r1), up(r0)], c, [dy / L, -dx / L, 0], of, [FOOT, FOOT, 1, 1]);
+      this.face([l1, l0, up(l0), up(l1)], c, [-dy / L, dx / L, 0], of, [FOOT, FOOT, 1, 1]);
       this.face([up(l0), up(r0), up(r1), up(l1)], top, [0, 0, 1]);
     }
     const end = (i, s) => {
       const [l, r] = side[i];
       const n = [pts[i][0] - pts[i - s][0], pts[i][1] - pts[i - s][1], 0];
-      this.face([l, r, [r[0], r[1], r[2] + h], [l[0], l[1], l[2] + h]], c, n);
+      this.face([l, r, [r[0], r[1], r[2] + h], [l[0], l[1], l[2] + h]], c, n, of);
     };
     if (pts.length > 1) { end(0, -1); end(pts.length - 1, 1); }
   }
@@ -185,34 +204,13 @@ export function earcut(r) {
   return out;
 }
 
-// ---------- how a place builds ----------
+// ---------- colours ----------
 
-// A region's colours (looks.js) as [r, g, b], once each: window frames,
-// doors, shutters, a balcony's wood, half-timbering, upper floors, walls,
-// fences, the church.
-const LOOKED = new Map();
-function lookOf(R) {
-  if (!LOOKED.has(R)) {
-    const c = v => (!v ? null : Array.isArray(v) ? v.map(hex) : hex(v)), own = v => (v === 'brick' ? null : hex(v));
-    LOOKED.set(R, { frame: c(R.frame), doors: c(R.doors), shutters: c(R.shutters), wood: c(R.balcony), timber: c(R.timber), upper: c(R.upper),
-      wall: own(R.wall), fence: hex(R.fence), church: R.church && { ...R.church, wall: own(R.church.wall), roof: hex(R.church.roof) } });
-  }
-  return LOOKED.get(R);
-}
-const GLASS = [hex('#2e3c47'), hex('#6f8a9b')]; // low, and high where it shows the sky
-const OFFICE = [hex('#40586a'), hex('#8fa9ba')];
-const LEADED = [hex('#2f3540'), hex('#55606e')];
-const SHOPS = ['#b23a3a', '#2d5d8a', '#2f6b4f', '#d0a23a', '#5a3f6b', '#c9572f', '#3b3b3b'].map(hex);
-const AWNINGS = ['#8e2f2f', '#2f5a3e', '#2a4a6e', '#7a2f4f', '#c9a227', '#555c63'].map(hex);
-const PARASOLS = ['#f2efe6', '#e8e1cf', '#a83232', '#2f6b4f', '#e7d9b0', '#30455e'].map(hex);
-const BRICK = ['#9c5a48', '#a95b45', '#8a4c3c', '#b8674c'].map(hex);
-const SLATE = hex('#4a4f57'), COPPER = hex('#6f9c8a'), THATCH = hex('#8b7a55'), METAL = hex('#7d8790');
-const SOLAR = [hex('#1f2a3c'), hex('#3b4b66')];
-const WHITE = hex('#eef0ee'), STEEL = hex('#8d959b'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), STONE = hex('#b9b3a7'), VINE = hex('#6a8a3c');
-const WALLS = { brick: BRICK, plaster: ['#efe8da', '#e6dcc6', '#f2eee4'].map(hex), wood: ['#8a6a4a', '#7a5a3c'].map(hex),
-  stone: ['#b9b3a7', '#a8a196'].map(hex), concrete: ['#c9c6be'].map(hex), glass: ['#7f98a8'].map(hex), metal: ['#9aa3a8', '#b8bfc2'].map(hex) };
-const NAMED = { white: '#f2f0ea', black: '#333333', grey: '#9a9a9a', gray: '#9a9a9a', red: '#a34a3c', brown: '#7a5a3c', yellow: '#e3cf8f',
-  beige: '#e3d6b8', green: '#5f7f5a', blue: '#5c6f8a', orange: '#d08a4a' };
+const BRICK = ['#8f5a49', '#9a5b48', '#7f4b3d', '#a3654f'].map(hex);
+const SLATE = hex('#4a4f57');
+const WHITE = hex('#e6e6e1'), STEEL = hex('#8d959b'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), STONE = hex('#b0aa9e'), VINE = hex('#6a8a3c');
+const NAMED = { white: '#ebe8e0', black: '#333333', grey: '#9a9a9a', gray: '#9a9a9a', red: '#9a4a3e', brown: '#7a5a3c', yellow: '#d9c385',
+  beige: '#d9ccb0', green: '#5f7f5a', blue: '#5c6f8a', orange: '#c08048' };
 // A colour as the map gives it, a hex code or one of NAMED's words; else null.
 export const colourOf = s => {
   if (!s) return null;
@@ -221,302 +219,16 @@ export const colourOf = s => {
   return NAMED[t] ? hex(NAMED[t]) : null;
 };
 
-// What has no windows, or but a door.
-const BLIND = new Set(['garage', 'garages', 'shed', 'roof', 'carport', 'parking', 'service', 'bunker', 'storage_tank', 'silo', 'transformer_tower',
-  'toilets', 'greenhouse', 'hut']);
-const BIG = new Set(['industrial', 'warehouse', 'commercial', 'retail', 'office', 'school', 'hospital', 'civic', 'government', 'public',
-  'sports_hall', 'sports_centre', 'transportation', 'train_station', 'university', 'college', 'supermarket']);
-const FARM = new Set(['barn', 'farm_auxiliary', 'stable', 'cowshed', 'farm']);
-const TALL = 10; // m: walls higher are of a house of more than three floors
-const PITCHED = new Set(['gabled', 'hipped', 'pyramidal', 'gambrel', 'mansard', 'half_hipped', 'saltbox']);
-const CHURCHES = new Set(['church', 'chapel', 'cathedral']);
-// What has a flat roof where the map gives none.
-const FLAT = new Set(['garage', 'garages', 'carport', 'roof']);
-
-// How a house stands where the map says little of it, as its region R
-// builds (looks.js): a roof the map does not give ('') one of the region's
-// shapes, flat on 300 m² or more, and on a garage, a row of garages, a
-// carport or a roof on posts; without a height or floors from the map,
-// the region's floors (one more on 400 m² or more), each 2.9 m, unless it is
-// a shed, a farm, a hall, a block of flats or a church, which keep the
-// bake's. h: as house's. Returns {roof, ht}.
-export function form(R, { len, wid, ht, roof, kind, more = {}, seed }) {
-  const area = len * wid;
-  if (!roof) roof = area < 300 && !FLAT.has(kind) ? pick(R.shapes, seed * 1.7) : 'flat';
-  if (more.h || more.f || BLIND.has(kind) || BIG.has(kind) || FARM.has(kind) || CHURCHES.has(kind) || kind === 'apartments') return { roof, ht };
-  return { roof, ht: (pick(R.floors, seed * 2.9) + (area >= 400 ? 1 : 0)) * 2.9 + 0.7 };
-}
-
-// ---------- houses ----------
-
-// h: {x, y, len, wid, ang, ht, roof, kind, more, z0, wet, wall, roofC, front, roofing (the place's colours of its walls and
-// roof, and what they are made of: looks.js's), dx, dy, near (m from the route), street ([x, y] toward the nearest street, or
-// null), seed}. ctx: {pen(x, y, kind, foot), detail, region (looks.js), land (its country's rules), glass (m: windows up
-// to), fine (m: chimneys and the like up to)}
-export function house(ctx, h) {
-  const { x, y, len, wid, ang, kind, more = {}, z0, wet } = h;
-  const R = ctx.region, { roof, ht } = form(R, h);
-  const P = ctx.pen(x, y, 'near', z0), D = ctx.detail > 0 && h.near < ctx.glass ? ctx.pen(x, y, 'deco', z0) : null;
-  const look = lookOf(R), seed = h.seed;
-  const use = more.use || (CHURCHES.has(kind) ? 'church' : kind === 'hotel' ? 'hotel' : kind === 'retail' ? 'shop' : '');
-  // A shrine or a temple where there are no churches (Japan) is a house of its own.
-  if (use === 'church' && !wet && look.church && (CHURCHES.has(kind) || len * wid > 150)) {
-    return church(ctx, h, P, D, look, kind === 'chapel' || len * wid < 150);
+// A region's colours (looks.js) as [r, g, b], once each.
+const LOOKED = new Map();
+export function lookOf(R) {
+  if (!LOOKED.has(R)) {
+    const c = v => (!v ? null : [v].flat().map(hex)), own = v => (v === 'brick' ? null : hex(v));
+    LOOKED.set(R, { frame: c(R.frame), doors: c(R.doors), shutters: c(R.shutters), wood: c(R.balcony), timber: c(R.timber), upper: c(R.upper), plinth: c(R.plinth),
+      trim: c(R.trim), gutter: c(R.gutter), shops: c(R.shopWalls), wall: own(R.wall), fence: hex(R.fence),
+      church: R.church && { ...R.church, wall: own(R.church.wall), roof: hex(R.church.roof) } });
   }
-  if (kind === 'windmill' && !wet) return mill(ctx, h, P);
-  const ca = Math.cos(ang), sa = Math.sin(ang);
-  const at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z];
-  // Its walls and roof: of the map's colour and material where it gives
-  // them, else the place's; a farm of brick where the region's are, a big
-  // shed of metal or concrete or else the place's walls. Of a material that
-  // is none of FRONTS, plain.
-  const ours = (name, roof = false) => (FRONTS.some(f => f.name === name && !f.roof === !roof) ? name : null);
-  let wall = h.wall, roofC = h.roofC, walling = more.fm ? ours(more.fm) : h.front, roofing = more.rm ? ours(more.rm, true) : h.roofing;
-  const fc = colourOf(more.fc), rc = colourOf(more.rc);
-  if (fc || more.fm) wall = fc || (WALLS[more.fm] ? pick(WALLS[more.fm], seed) : wall);
-  else if (FARM.has(kind) && R.brickFarms) [wall, walling] = [pick(BRICK, seed), 'brick'];
-  else if (BIG.has(kind) && len * wid > 500) {
-    const shed = pick([...WALLS.metal, ...WALLS.concrete, null], seed);
-    if (shed) [wall, walling, roofing] = [shed, null, null];
-  }
-  if (kind === 'greenhouse') [wall, roofC, walling, roofing] = [hex('#cfdfe2'), hex('#cfdfe2'), null, null];
-  if (rc) roofC = rc; else if (more.rm === 'thatch') roofC = THATCH; else if (more.rm === 'slate') roofC = SLATE; else if (more.rm === 'metal') roofC = METAL;
-  if (wet) [wall, roofC, walling, roofing] = [hex(kind === 'houseboat' ? '#6d5a46' : '#e2dfd7'), hex('#8e8c86'), null, null];
-  // Its roof: pitched or flat, and how high: at its region's pitch; a
-  // thatched one steep, a barn's big.
-  const shape = more.poly && !PITCHED.has(roof) ? 'poly' : wet ? 'flat' : roof === 'hipped' || roof === 'half_hipped' ? 'hipped'
-    : roof === 'pyramidal' ? 'pyramid' : PITCHED.has(roof) ? 'gabled' : roof === 'skillion' ? 'skillion' : 'flat';
-  const pitched = shape === 'gabled' || shape === 'hipped' || shape === 'pyramid';
-  const rise = Math.tan((R.pitch * Math.PI) / 180) / 2;
-  let rh = pitched ? Math.min(more.rh || 9, wid * (more.rm === 'thatch' ? 0.62 : FARM.has(kind) ? 0.5 : rise), FARM.has(kind) ? 9 : 6) : 0;
-  if (shape === 'skillion') rh = Math.min(3, wid * 0.2);
-  let wh = ht || 6;
-  if (more.h && pitched) wh = Math.max(2.5, wh - rh); // a measured height is to the ridge
-  if (FARM.has(kind) && !more.h) wh = Math.min(wh, 4);
-  const zb = z0 + 0.3, zt = zb + wh;
-  // The place's stone and wood are of houses of up to three floors; a taller
-  // one is rendered.
-  if (!more.fm && wh > TALL && (walling === 'stone' || walling === 'wood')) walling = 'plaster';
-  let of = made(walling);
-  const roofOf = made(roofing);
-  // The walls.
-  let ring;
-  if (shape === 'poly') {
-    ring = more.poly.map(([px, py]) => [px + (h.dx || 0), py + (h.dy || 0)]);
-    if (area(ring) < 0) ring.reverse();
-    P.prism(ring, z0, zt, wall, roofC.map(c => c * 0.6 + 80), of);
-  } else {
-    ring = [[-len / 2, -wid / 2], [len / 2, -wid / 2], [len / 2, wid / 2], [-len / 2, wid / 2]].map(([u, v]) => at(u, v).slice(0, 2));
-    // Where the region has them, the upper floors of half its houses of up
-    // to three of wood over the render below; the gables too.
-    const zu = look.upper && !wet && !BLIND.has(kind) && wh > 5 && wh <= TALL && hash(seed * 9.1) < 0.5 ? zb + 2.9 : zt;
-    for (let i = 0; i < 4; i++) P.wall(ring[i], ring[(i + 1) % 4], z0, zu, wall, of);
-    if (zu < zt) {
-      [wall, of] = [pick(look.upper, seed * 3.7), made('wood')];
-      for (let i = 0; i < 4; i++) P.wall(ring[i], ring[(i + 1) % 4], zu, zt, wall, of);
-    }
-  }
-  // The roof, with its region's eaves at normal and high.
-  const e = ctx.detail > 0 && pitched && !wet ? R.eaves : 0, half = wid / 2, L = len / 2;
-  const slope = side => { const sl = Math.hypot(half, rh); return [(-sa * rh * side) / sl, (ca * rh * side) / sl, half / sl]; };
-  const ze = zt - (e * rh) / Math.max(0.1, half);
-  if (shape === 'gabled') {
-    for (const s of [-1, 1]) {
-      P.face([at(-L - e, s * (half + e), ze), at(L + e, s * (half + e), ze), at(L + e, 0, zt + rh), at(-L - e, 0, zt + rh)], roofC, slope(s), roofOf);
-      // The gable.
-      P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, 0, zt + rh)], wall, [ca * s, sa * s, 0], of);
-    }
-  } else if (shape === 'hipped' || shape === 'pyramid') {
-    const r = shape === 'pyramid' ? 0 : Math.max(0, L - half);
-    for (const s of [-1, 1]) {
-      P.face([at(-L - e, s * (half + e), ze), at(L + e, s * (half + e), ze), at(r, 0, zt + rh), at(-r, 0, zt + rh)], roofC, slope(s), roofOf);
-      const sl = Math.hypot(L - r, rh) || 1;
-      P.face([at(s * (L + e), half + e, ze), at(s * (L + e), -half - e, ze), at(s * r, 0, zt + rh)], roofC, [(ca * s * rh) / sl, (sa * s * rh) / sl, (L - r) / sl],
-        roofOf);
-    }
-  } else if (shape === 'skillion') {
-    P.face([at(-L, -half, zt), at(L, -half, zt), at(L, half, zt + rh), at(-L, half, zt + rh)], roofC, [sa * rh, -ca * rh, wid], roofOf);
-    for (const s of [-1, 1]) P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, half, zt + rh)], wall, [ca * s, sa * s, 0], of);
-  } else if (shape === 'flat') {
-    P.face(ring.map(([a, b]) => [a, b, zt]), roofC.map(c => c * 0.6 + 80), [0, 0, 1]);
-    // A low edge round a big flat roof.
-    if (ctx.detail > 0 && len * wid > 150 && !wet) for (let i = 0; i < 4; i++) P.band([[...ring[i], zt], [...ring[(i + 1) % 4], zt]], 0.3, 0.5, wall.map(c => c * 0.92));
-  }
-  if (kind === 'greenhouse' && ctx.detail > 0) ridges(P, at, len, wid, zt, roofC);
-  // Windows and doors, where near enough to see them.
-  if (!D || wet && kind !== 'houseboat') return;
-  const floors = Math.max(1, Math.min(more.f || 99, Math.round((wh - 0.3) / 2.9)));
-  const blind = BLIND.has(kind), big = BIG.has(kind) || (len * wid > 600 && shape !== 'gabled');
-  const facing = h.street ? ring.map((a, i) => {
-    const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return ((b[1] - a[1]) * h.street[0] - (b[0] - a[0]) * h.street[1]) / l;
-  }) : ring.map(() => 0);
-  const front = facing.indexOf(Math.max(...facing));
-  const garage = kind === 'garage' || kind === 'garages' || kind === 'carport';
-  // Half-timbering on the upper floors of most houses, under the windows.
-  if (look.timber && !blind && !big && !FARM.has(kind) && floors > 1 && hash(seed * 8.3) < 0.65) timber(D, ring, zb, zt, floors, look.timber);
-  ring.forEach((a, i) => {
-    const b = ring[(i + 1) % ring.length], w = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (w < 1.6) return;
-    const isFront = i === front && facing[i] > 0.3;
-    const o = { floors, zb, zt, look, seed: seed + i * 7.7, detail: ctx.detail, high: h.near < ctx.fine };
-    if (garage) return isFront && door(D, a, b, w / 2, zb - 0.3, Math.min(w - 0.6, 2.6 * Math.floor(w / 2.9) || 2.4), 2.2, hex('#d9d6cf'));
-    if (blind) return;
-    if (FARM.has(kind)) return (i % 2 === 1 || isFront) && door(D, a, b, w / 2, zb - 0.3, Math.min(w * 0.4, 4), Math.min(wh - 0.3, 3.6),
-      pick([hex('#5a4535'), hex('#3f5a46'), hex('#7a2f2a')], seed + i));
-    if (use === 'shop' || use === 'cafe' || (use === 'hotel' && isFront) || (kind === 'retail' && isFront)) {
-      if (isFront) return shopFront(D, a, b, w, { ...o, use, terrace: use === 'cafe' && ctx.detail > 0 ? ctx.terrace : null, street: h.street });
-    }
-    windows(D, a, b, w, { ...o, door: isFront && !big, glass: big ? OFFICE : GLASS, pitch: big ? 1.9 : use === 'hotel' ? 2.3 : 2.6,
-      ribbon: big && floors <= 3 && kind !== 'apartments', ground: (use === 'shop' || use === 'cafe') ? 1 : 0 });
-  });
-  // Up the gables, a window in the loft.
-  if (shape === 'gabled' && rh > 2.6 && !blind && !FARM.has(kind)) for (const s of [-1, 1]) {
-    const a = at(s * L, -s * half, 0), b = at(s * L, s * half, 0);
-    pane(D, a, b, wid / 2, zt + rh * 0.2, Math.min(1.0, wid * 0.14), Math.min(1.2, rh * 0.35), look, GLASS, 0);
-  }
-  // On the roof, near enough: dormers, a chimney, solar panels.
-  if (h.near < ctx.fine && pitched && !FARM.has(kind) && !blind) roofThings(P, D, at,
-    { len, wid, half, L, rh, zt, roofC, wall, look, seed, shape, ang, ca, sa, street: h.street, ctx });
-}
-
-// A part of a building as the map has it (a bridge's tower, a church's
-// tower): its ring from z0 to z1, the top rh of that its roof, in the map's
-// colours (fc, rc) else the place's (wall, roofC). Gabled or hipped on four
-// corners, the ridge along the long sides; a pyramid on any other ring, and
-// for a dome or an onion a low one; else flat. One that stands off the
-// ground (under) is closed below.
-const DOMES = new Set(['dome', 'onion', 'round', 'spherical']);
-export function part(P, ring, z0, z1, { roof, rh, fc, rc }, wall, roofC, under) {
-  const r = area(ring) < 0 ? [...ring].reverse() : ring, n = r.length;
-  const box = n === 4 && PITCHED.has(roof) && roof !== 'pyramidal', pyramid = !box && (PITCHED.has(roof) || DOMES.has(roof));
-  const side = (a, b) => Math.hypot(r[b][0] - r[a][0], r[b][1] - r[a][1]);
-  const across = n === 4 ? Math.min(side(0, 1), side(1, 2)) : 2 * Math.sqrt(Math.abs(area(r)) / Math.PI);
-  const h = box || pyramid ? Math.min(rh || across * (DOMES.has(roof) ? 0.25 : 0.42), z1 - z0) : 0, zt = z1 - h;
-  wall = colourOf(fc) || wall;
-  const top = colourOf(rc) || (h ? roofC : roofC.map(c => c * 0.6 + 80));
-  P.prism(r, z0, zt, wall, h ? null : top);
-  if (under) for (const [a, b, c] of earcut(r)) P.face([[...r[c], z0], [...r[b], z0], [...r[a], z0]], wall, [0, 0, -1]);
-  const up = (pts, c) => P.face(pts, c, unit(cross(pts[1].map((v, i) => v - pts[0][i]), pts.at(-1).map((v, i) => v - pts[0][i]))));
-  const at = ([x, y], z) => [x, y, z];
-  if (pyramid) {
-    const tip = [r.reduce((s, p) => s + p[0], 0) / n, r.reduce((s, p) => s + p[1], 0) / n, z1];
-    for (let i = 0; i < n; i++) up([at(r[i], zt), at(r[(i + 1) % n], zt), tip], top);
-  } else if (box) {
-    // The long sides first: a b c d, the ridge from A (by d a) to B (by b c),
-    // short of the ends by half the width where hipped.
-    const [a, b, c, d] = side(0, 1) >= side(1, 2) ? r : [r[1], r[2], r[3], r[0]];
-    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-    const m0 = mid(d, a), m1 = mid(b, c), l = Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) || 1;
-    const k = roof === 'hipped' || roof === 'half_hipped' ? Math.min(0.5, across / 2 / l) : 0;
-    const A = at([m0[0] + (m1[0] - m0[0]) * k, m0[1] + (m1[1] - m0[1]) * k], z1), B = at([m1[0] + (m0[0] - m1[0]) * k, m1[1] + (m0[1] - m1[1]) * k], z1);
-    up([at(a, zt), at(b, zt), B, A], top);
-    up([at(c, zt), at(d, zt), A, B], top);
-    up([at(b, zt), at(c, zt), B], k ? top : wall);
-    up([at(d, zt), at(a, zt), A], k ? top : wall);
-  }
-}
-
-// The ridges of a greenhouse, every 3.2 m across it.
-function ridges(P, at, len, wid, zt, c) {
-  const n = Math.max(1, Math.round(wid / 3.2)), w = wid / n;
-  for (let k = 0; k < n; k++) {
-    const v0 = -wid / 2 + k * w, v1 = v0 + w, m = (v0 + v1) / 2;
-    P.face([at(-len / 2, v0, zt), at(len / 2, v0, zt), at(len / 2, m, zt + 0.7), at(-len / 2, m, zt + 0.7)], c, [0, -0.6, 0.8]);
-    P.face([at(-len / 2, v1, zt), at(len / 2, v1, zt), at(len / 2, m, zt + 0.7), at(-len / 2, m, zt + 0.7)], c, [0, 0.6, 0.8]);
-  }
-}
-
-// The beams of a half-timbered house from its first floor up: one along
-// each floor, a post every metre and a half, a brace at each end of a wall.
-function timber(D, ring, zb, zt, floors, c) {
-  const fh = Math.min(3.4, Math.max(2.5, (zt - zb) / floors)), z0 = zb + fh;
-  if (zt - z0 < 1) return;
-  ring.forEach((a, i) => {
-    const b = ring[(i + 1) % ring.length], w = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (w < 2) return;
-    const n = outOf(a, b, w), at = (u, z) => onWall(a, b, w, u, 0.02, z);
-    const q = (s0, s1, z1, z2) => D.face([at(s0, z1), at(s1, z1), at(s1, z2), at(s0, z2)], c, n);
-    for (let f = 1; f <= floors; f++) { const z = Math.min(zt - 0.09, zb + f * fh); q(0, w, z - 0.09, z + 0.09); }
-    const k = Math.max(1, Math.round(w / 1.5)), z1 = Math.min(zt, z0 + fh);
-    for (let j = 0; j <= k; j++) { const u = Math.min(w - 0.1, Math.max(0.1, (j * w) / k)); q(u - 0.09, u + 0.09, z0, zt); }
-    if (k < 2) return;
-    for (const [u0, u1] of [[w / k, 0.1], [w - w / k, w - 0.1]]) D.face([at(u0 - 0.08, z0), at(u0 + 0.08, z0), at(u1 + 0.08, z1), at(u1 - 0.08, z1)], c, n);
-  });
-}
-
-// A point s m along the wall a → b, o m out of it, at height z.
-const onWall = (a, b, w, s, o, z) => { const ux = (b[0] - a[0]) / w, uy = (b[1] - a[1]) / w; return [a[0] + ux * s + uy * o, a[1] + uy * s - ux * o, z]; };
-const outOf = (a, b, w) => [(b[1] - a[1]) / w, -(b[0] - a[0]) / w, 0];
-
-// One window: its frame, then its glass, s m along the wall, from z up.
-function pane(D, a, b, s, z, ww, wh, look, glass, shutters) {
-  const w = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = outOf(a, b, w);
-  const q = (s0, s1, z0, z1, o, c) => D.face([onWall(a, b, w, s0, o, z0), onWall(a, b, w, s1, o, z0), onWall(a, b, w, s1, o, z1), onWall(a, b, w, s0, o, z1)], c, n);
-  q(s - ww / 2 - 0.09, s + ww / 2 + 0.09, z - 0.09, z + wh + 0.09, 0.03, look.frame);
-  q(s - ww / 2, s + ww / 2, z, z + wh, 0.05, [glass[0], glass[0], glass[1], glass[1]]);
-  if (shutters) for (const e of [-1, 1]) q(s + e * (ww / 2 + 0.1), s + e * (ww + 0.1), z - 0.05, z + wh + 0.05, 0.05, shutters);
-}
-
-// A door (or a garage's, a barn's), its middle s m along the wall.
-function door(D, a, b, s, z, dw, dh, c) {
-  const w = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-  D.face([onWall(a, b, w, s - dw / 2, 0.05, z), onWall(a, b, w, s + dw / 2, 0.05, z), onWall(a, b, w, s + dw / 2, 0.05, z + dh),
-    onWall(a, b, w, s - dw / 2, 0.05, z + dh)], c, outOf(a, b, w));
-}
-
-// The windows of a wall, floor by floor; on the street side a door.
-function windows(D, a, b, w, o) {
-  const fh = Math.min(3.4, Math.max(2.5, (o.zt - o.zb) / o.floors));
-  const n = Math.max(w > 2.2 ? 1 : 0, Math.floor((w - 0.6) / o.pitch));
-  if (!n) return;
-  const step = w / n, ww = Math.min(o.ribbon ? step - 0.25 : 1.4, step - 0.7);
-  const doorAt = o.door ? Math.floor(hash(o.seed) * n) : -1;
-  const shut = o.look.shutters && hash(o.seed * 1.3) < 0.75 ? pick(o.look.shutters, o.seed) : null;
-  for (let f = 0; f < o.floors; f++) {
-    const z = o.zb + f * fh + (f ? 0.9 : 0.8), wh = Math.min(o.ribbon ? 1.6 : 1.5, fh - 1.15);
-    if (z + wh > o.zt - 0.2) break;
-    for (let k = 0; k < n; k++) {
-      const s = (k + 0.5) * step;
-      if (f === 0 && k === doorAt) { door(D, a, b, s, o.zb, Math.min(1.05, step - 0.4), 2.2, pick(o.look.doors, o.seed * 3)); continue; }
-      if (f === 0 && o.ground) continue;
-      pane(D, a, b, s, z, ww, wh, o.look, o.glass, shut && step > ww * 2 + 0.4 ? shut : null);
-    }
-    // A wooden balcony along the upper floor of a chalet.
-    if (o.look.wood && f === 1 && o.detail > 1 && w > 5) D.band([onWall(a, b, w, 0.3, 0.6, z - 0.4), onWall(a, b, w, w - 0.3, 0.6, z - 0.4)], 1.2, 1.0, o.look.wood);
-  }
-}
-
-// A shop's or café's front: glass the width of the wall, a band with its
-// colour over it, an awning; a café's terrace before it.
-function shopFront(D, a, b, w, o) {
-  const n = outOf(a, b, w), c = pick(o.use === 'cafe' ? AWNINGS : SHOPS, o.seed);
-  const q = (s0, s1, z0, z1, off, col) => D.face([onWall(a, b, w, s0, off, z0), onWall(a, b, w, s1, off, z0), onWall(a, b, w, s1, off, z1), onWall(a, b, w, s0, off, z1)], col, n);
-  const s0 = Math.min(0.5, w * 0.1), s1 = w - s0, z = o.zb;
-  q(s0 - 0.1, s1 + 0.1, z, z + 2.85, 0.03, DARK);
-  q(s0, s1, z + 0.35, z + 2.7, 0.05, [GLASS[0], GLASS[0], GLASS[1], GLASS[1]]);
-  // The frames between the panes, and a door in the middle.
-  const panes = Math.max(1, Math.round((s1 - s0) / 2.2));
-  for (let k = 1; k < panes; k++) { const s = s0 + ((s1 - s0) * k) / panes; q(s - 0.05, s + 0.05, z + 0.35, z + 2.7, 0.06, DARK); }
-  door(D, a, b, w / 2, z, 1.1, 2.3, hex('#3a3f45'));
-  q(s0 - 0.1, s1 + 0.1, z + 2.9, z + 3.5, 0.08, c);
-  // The upper floors' windows.
-  if (o.floors > 1) windows(D, a, b, w, { ...o, door: false, glass: GLASS, pitch: 2.6, ground: 1 });
-  // The awning: out 1.3 m, down 0.6 m.
-  if (o.use === 'cafe' || hash(o.seed * 5) < 0.4) {
-    const zA = z + 2.85, A = [onWall(a, b, w, s0, 0.1, zA), onWall(a, b, w, s1, 0.1, zA), onWall(a, b, w, s1, 1.4, zA - 0.6), onWall(a, b, w, s0, 1.4, zA - 0.6)];
-    D.face(A, o.use === 'cafe' ? c : pick(AWNINGS, o.seed * 7), [n[0] * 0.4, n[1] * 0.4, 0.9]);
-    D.face([A[3], A[2], onWall(a, b, w, s1, 1.4, zA - 0.9), onWall(a, b, w, s0, 1.4, zA - 0.9)], o.use === 'cafe' ? c : pick(AWNINGS, o.seed * 7), n);
-  }
-  // The terrace: a table under a parasol every 3 m, 2 to 3 m out, not on the road.
-  if (o.terrace) {
-    const k = Math.max(1, Math.min(5, Math.floor((w - 1) / 3)));
-    for (let i = 0; i < k; i++) {
-      const s = ((i + 0.5) * w) / k, p = onWall(a, b, w, s, 2.6, z - 0.3);
-      if (!o.terrace(p[0], p[1])) continue;
-      parasol(D, p[0], p[1], p[2], pick(PARASOLS, o.seed + i), o.detail);
-    }
-  }
+  return LOOKED.get(R);
 }
 
 // A table under a parasol, with chairs at high.
@@ -527,150 +239,12 @@ export function parasol(D, x, y, z, c, detail) {
   if (detail > 1) for (const [dx, dy] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) D.box(x + dx, y + dy, z, 0.42, 0.42, 0.46, 0, hex('#5b5f64'));
 }
 
-// Dormers on the street side, a chimney, solar panels facing south.
-function roofThings(P, D, at, o) {
-  const { len, wid, half, L, rh, zt, roofC, wall, look, seed, shape, ca, sa, ctx } = o;
-  const roofZ = v => zt + rh * (1 - Math.abs(v) / half);
-  // The street side of the roof: +1 or -1 across.
-  const side = o.street ? (-sa * o.street[0] + ca * o.street[1] >= 0 ? 1 : -1) : hash(seed) < 0.5 ? 1 : -1;
-  if (ctx.detail > 1 && shape === 'gabled' && wid > 6.5 && len > 5.5 && rh > 2.4 && hash(seed * 2.3) < 0.55) {
-    const n = Math.min(3, Math.floor(len / 5)), vf = side * (half - 1.0), zf = roofZ(vf), zh = zf + 1.35;
-    const vb = side * Math.max(0.3, half * (1 - (zh + 0.1 - zt) / rh));
-    for (let k = 0; k < n; k++) {
-      const u = -L + ((k + 0.5) * len) / n, w2 = 0.85;
-      const f0 = at(u - w2, vf, zf), f1 = at(u + w2, vf, zf), t0 = at(u - w2, vf, zh), t1 = at(u + w2, vf, zh);
-      P.face([f0, f1, t1, t0], wall, [-sa * side, ca * side, 0]);
-      for (const e of [-1, 1]) P.face([at(u + e * w2, vf, zf), at(u + e * w2, vf, zh), at(u + e * w2, vb, zh)], wall, [ca * e, sa * e, 0]);
-      P.face([at(u - w2 - 0.1, vf + side * 0.15, zh), at(u + w2 + 0.1, vf + side * 0.15, zh), at(u + w2 + 0.1, vb, zh + 0.05), at(u - w2 - 0.1, vb, zh + 0.05)], roofC, [0, 0, 1]);
-      if (D) {
-        const a = at(u - w2, vf, 0), b = at(u + w2, vf, 0);
-        const [A, B] = side > 0 ? [b, a] : [a, b];
-        pane(D, A, B, w2, zf + 0.25, 1.1, 0.85, look, GLASS, null);
-      }
-    }
-  }
-  if (ctx.detail > 1 && hash(seed * 4.1) < 0.6) {
-    const u = (hash(seed * 5.3) - 0.5) * len * 0.6, v = -side * Math.min(half * 0.5, 1.2);
-    const [cx, cy] = at(u, v, 0), z = roofZ(v) - 0.3;
-    P.box(cx, cy, z, 0.55, 0.75, zt + rh + 0.9 - z, o.ang, pick(BRICK, seed * 9));
-  }
-  // Solar panels on the slope that faces south, at high.
-  if (ctx.detail > 1 && hash(seed * 6.7) < ctx.region.solar) {
-    const s = ca >= 0 ? -1 : 1; // the slope whose normal points south (−y): -v side when the across axis points north
-    const sl = Math.hypot(half, rh), nn = [(-sa * rh * s) / sl, (ca * rh * s) / sl, half / sl];
-    if (nn[1] < 0.1) {
-      const v0 = s * half * 0.2, v1 = s * half * 0.85, u0 = -L * 0.7, u1 = L * 0.7, lift = 0.08;
-      const pt = (u, v) => at(u, v, roofZ(v) + lift);
-      P.face([pt(u0, v1), pt(u1, v1), pt(u1, v0), pt(u0, v0)], [SOLAR[0], SOLAR[0], SOLAR[1], SOLAR[1]], nn);
-    }
-  }
-}
-
-// A church: the nave under a steep roof, tall windows, a tower at its west
-// end with a spire (or a saddle roof), louvres and clocks; a chapel has a
-// turret on its ridge.
-function church(ctx, h, P, D, look, small) {
-  const { x, y, len, wid, ang, z0, more = {}, seed } = h;
-  const ca = Math.cos(ang), sa = Math.sin(ang), L = len / 2, half = wid / 2;
-  const at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z];
-  // Of its region's stone or brick, under its roof (looks.js).
-  const C = look.church, wall = more.fc && colourOf(more.fc) || C.wall || pick(BRICK, seed), roofC = C.roof;
-  const measured = more.h && h.ht > 16 ? h.ht : 0;
-  const wh = small ? 4.5 : Math.max(7, Math.min(14, wid * 0.65)), rh = Math.min(12, wid * (small ? 0.7 : 0.6));
-  const zb = z0 + 0.3, zt = zb + wh;
-  const ring = [[-L, -half], [L, -half], [L, half], [-L, half]].map(([u, v]) => at(u, v).slice(0, 2));
-  for (let i = 0; i < 4; i++) P.wall(ring[i], ring[(i + 1) % 4], z0, zt, wall);
-  for (const s of [-1, 1]) {
-    const sl = Math.hypot(half, rh);
-    P.face([at(-L - 0.3, s * (half + 0.3), zt - (0.3 * rh) / half), at(L + 0.3, s * (half + 0.3), zt - (0.3 * rh) / half),
-      at(L + 0.3, 0, zt + rh), at(-L - 0.3, 0, zt + rh)], roofC, [(-sa * rh * s) / sl, (ca * rh * s) / sl, half / sl]);
-    P.face([at(s * L, -half, zt), at(s * L, half, zt), at(s * L, 0, zt + rh)], wall, [ca * s, sa * s, 0]);
-  }
-  // Its west end: the end of the long axis that lies more to the west.
-  const w = ca > 0 ? -1 : 1;
-  if (small) {
-    const [tx, ty] = at(w * (L - 1.2), 0, 0), zr = zt + rh;
-    P.box(tx, ty, zr - 1, 1.2, 1.2, 2.2, ang, wall);
-    P.cyl(tx, ty, zr + 1.2, zr + 4.5, 0.85, 0, 4, roofC);
-  } else {
-    const t = Math.max(4.5, Math.min(8, wid * 0.5));
-    const body = measured ? measured * 0.6 : Math.max(22, (wh + rh) * 1.7);
-    const [tx, ty] = at(w * (L + t * 0.3), 0, 0), top = zb + body;
-    P.box(tx, ty, z0, t, t, body + 0.3, ang, wall, null);
-    // A ledge under the top.
-    P.box(tx, ty, top - 0.4, t + 0.4, t + 0.4, 0.4, ang, wall.map(c => c * 0.9));
-    const spire = measured ? measured * 0.4 : body * (hash(seed * 3) < C.spire ? 0.85 : 0.35);
-    const sc = hash(seed * 7) < C.copper ? COPPER : SLATE;
-    if (spire > body * 0.5) {
-      // An eight-sided spire from the square top.
-      P.cyl(tx, ty, top, top + 1.2, t * 0.71, t * 0.45, 8, sc);
-      P.cyl(tx, ty, top + 1.2, top + spire, t * 0.45, 0, 8, sc);
-    } else {
-      // A saddle roof: two gables, as many in Limburg.
-      const tt = t / 2;
-      const tat = (u, v, z) => [tx + u * ca - v * sa, ty + u * sa + v * ca, z];
-      for (const s of [-1, 1]) {
-        const sl = Math.hypot(tt, spire);
-        P.face([tat(-tt, s * tt, top), tat(tt, s * tt, top), tat(tt, 0, top + spire), tat(-tt, 0, top + spire)], sc, [(-sa * spire * s) / sl, (ca * spire * s) / sl, tt / sl]);
-        P.face([tat(s * tt, -tt, top), tat(s * tt, tt, top), tat(s * tt, 0, top + spire)], wall, [ca * s, sa * s, 0]);
-      }
-    }
-    // A cross or a weathercock.
-    P.box(tx, ty, top + spire, 0.15, 0.15, 2.2, ang, DARK);
-    if (D || ctx.detail > 0) {
-      const Q = D || P;
-      const tr = [[-t / 2, -t / 2], [t / 2, -t / 2], [t / 2, t / 2], [-t / 2, t / 2]].map(([u, v]) => [tx + u * ca - v * sa, ty + u * sa + v * ca]);
-      for (let i = 0; i < 4; i++) {
-        const a = tr[i], b = tr[(i + 1) % 4];
-        // Louvres for the bells, a clock under them, the door at the foot.
-        for (const e of [-0.22, 0.22]) pane(Q, a, b, t / 2 + e * t, top - 5, t * 0.16, 3.2, { frame: wall.map(c => c * 0.85) }, LEADED, null);
-        clock(Q, a, b, t, top - 8.2, Math.min(1.1, t * 0.17));
-        if (i === (w > 0 ? 1 : 3)) door(Q, a, b, t / 2, z0 + 0.3, 1.6, 3.2, hex('#5a3d2a'));
-      }
-    }
-  }
-  // Tall windows along the nave.
-  if (D) for (let i = 0; i < 4; i += 2) {
-    const a = ring[i], b = ring[i + 1], n = Math.max(1, Math.floor((len - 3) / 3.6));
-    for (let k = 0; k < n; k++) pane(D, a, b, 1.5 + ((k + 0.5) * (len - 3)) / n, zb + 1.8, 1.1, Math.max(1.5, wh - 3.2), { frame: wall.map(c => c * 0.85) }, LEADED, null);
-  }
-}
-
-// A clock face: white, eight-sided, with a dark rim.
-function clock(D, a, b, w, z, r) {
-  const n = outOf(a, b, w), c = onWall(a, b, w, w / 2, 0.07, z);
-  const ux = (b[0] - a[0]) / w, uy = (b[1] - a[1]) / w;
-  const ring = (rr, o) => Array.from({ length: 8 }, (_, i) => {
-    const t = (i / 8) * 2 * Math.PI + Math.PI / 8;
-    return [c[0] + ux * Math.cos(t) * rr + n[0] * o, c[1] + uy * Math.cos(t) * rr + n[1] * o, c[2] + Math.sin(t) * rr];
-  });
-  D.face(ring(r * 1.15, 0), DARK, n);
-  D.face(ring(r, 0.02), WHITE, n);
-}
-
-// A mill: an eight-sided body, its cap, four sails.
-function mill(ctx, h, P) {
-  const { x, y, z0, seed } = h, r = Math.max(3, Math.min(6, Math.min(h.len, h.wid) / 2)), H = Math.max(14, h.ht || 18);
-  P.cyl(x, y, z0, z0 + H, r, r * 0.62, 8, hex('#5b4a3c'));
-  P.cyl(x, y, z0 + H, z0 + H + 2.4, r * 0.7, r * 0.2, 8, hex('#4a4a4a'));
-  const face = hash(seed) * 2 * Math.PI, fx = Math.cos(face), fy = Math.sin(face), hub = [x + fx * r * 0.8, y + fy * r * 0.8, z0 + H + 0.8];
-  const turn = hash(seed * 3) * Math.PI / 2;
-  for (let k = 0; k < 4; k++) {
-    const t = turn + (k * Math.PI) / 2, ex = -fy * Math.cos(t), ey = fx * Math.cos(t), ez = Math.sin(t), l = Math.min(12, H * 0.8);
-    const tip = [hub[0] + ex * l, hub[1] + ey * l, hub[2] + ez * l];
-    P.beam(hub, tip, 0.18, hex('#3a3a3a'));
-    const s = [-fy * -Math.sin(t), fx * -Math.sin(t), Math.cos(t)];
-    P.face([[hub[0] + ex * 2, hub[1] + ey * 2, hub[2] + ez * 2], tip, [tip[0] + s[0] * 1.8, tip[1] + s[1] * 1.8, tip[2] + s[2] * 1.8],
-      [hub[0] + ex * 2 + s[0] * 1.8, hub[1] + ey * 2 + s[1] * 1.8, hub[2] + ez * 2 + s[2] * 1.8]], hex('#e8e2d2'), [fx, fy, 0, 1]);
-  }
-}
-
 // ---------- what stands on its own ----------
 
 // [kind, x, y, height?, more?] at z, near m from the route. dir: which way it faces (the road's).
 export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
   const d = ctx.detail;
-  const P = ctx.pen(x, y, 'near', z), D = d > 0 ? ctx.pen(x, y, 'deco', z) : null;
+  const P = ctx.pen(x, y, 'near', z);
   const ca = Math.cos(dir), sa = Math.sin(dir), seed = x * 0.13 + y * 0.71;
   switch (kind) {
     case 'wind_turbine': {
@@ -722,85 +296,136 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
     case 'pylon': if (d > 0) { const H = ht || 12; P.cyl(x, y, z, z + H, 0.45, 0.3, 6, STEEL); P.box(x, y, z + H, 5, 0.4, 0.4, dir + Math.PI / 2, STEEL); } return;
     case 'aerialway_station': P.box(x, y, z, 12, 8, 6, dir, hex('#8a8f96'), hex('#5e636a')); return;
   }
-  if (!D) return;
   // Street furniture: near only.
-  if (near > ctx.furniture) return;
+  if (!d || near > ctx.furniture) return;
+  const F = ctx.fit(x, y, z), to = (a, b) => [x + ca * a - sa * b, y + sa * a + ca * b]; // a m along it, b m behind it (it faces -b)
+  const box = (a, b, up, l, w, h, c, o) => F.box(...to(a, b), z + up, l, w, h, dir, c, c, o), post = (a, b, h, r, c, up = 0) => F.cyl(...to(a, b), z + up, z + up + h, r, r, 8, c);
   switch (kind) {
-    case 'street_lamp': case 'lighting': lamp(D, x, y, z, dir, ctx.land.lamp); return;
+    case 'street_lamp': case 'lighting': lamp(F, x, y, z, dir, ctx.land.lamp); return;
     case 'bench': {
-      D.box(x, y, z + 0.42, 1.8, 0.45, 0.06, dir, WOOD);
-      D.box(x - sa * 0.22, y + ca * 0.22, z + 0.48, 1.8, 0.06, 0.45, dir, WOOD);
-      for (const e of [-0.75, 0.75]) D.box(x + ca * e, y + sa * e, z, 0.08, 0.45, 0.42, dir, DARK);
+      for (const b of [-0.16, 0, 0.16]) box(0, b - 0.03, 0.43, 1.8, 0.13, 0.04, WOOD, { of: 'boards' });
+      for (const up of [0.58, 0.76]) box(0, 0.24, up, 1.8, 0.035, 0.13, WOOD, { of: 'boards' });
+      for (const a of [-0.72, 0.72]) { box(a, -0.02, 0, 0.06, 0.42, 0.43, DARK); box(a, 0.27, 0.36, 0.06, 0.05, 0.52, DARK); }
       return;
     }
     case 'bus_stop': {
-      // A shelter of glass, its back to the road, and the stop's sign.
-      const g = hex('#a9c0cc');
-      D.box(x - sa * 0.5, y + ca * 0.5, z, 3.2, 0.06, 2.3, dir, g, null);
-      for (const e of [-1.6, 1.6]) D.box(x + ca * e - sa * 0.1, y + sa * e + ca * 0.1, z, 0.06, 1.3, 2.3, dir, g, null);
-      D.box(x - sa * 0.1, y + ca * 0.1, z + 2.3, 3.4, 1.5, 0.12, dir, DARK);
-      D.box(x + ca * 2.2 + sa * 0.5, y + sa * 2.2 - ca * 0.5, z, 0.08, 0.08, 2.6, dir, STEEL);
-      D.box(x + ca * 2.2 + sa * 0.5, y + sa * 2.2 - ca * 0.5, z + 2.1, 0.5, 0.05, 0.5, dir, hex(ctx.land.stop));
+      // A shelter of glass on steel posts, its back to the road, a bench in it; the stop's sign beside it, and its times.
+      const g = hex('#a5b8c1');
+      for (const [a, b] of [[-1.7, 0.62], [1.7, 0.62], [-1.7, -0.62], [1.7, -0.62], [0, 0.62]]) post(a, b, 2.35, 0.035, DARK);
+      for (const a of [-0.85, 0.85]) box(a, 0.62, 0.25, 1.62, 0.025, 1.95, g, { of: 'glass', small: false });
+      for (const a of [-1.7, 1.7]) box(a, 0.05, 0.25, 0.025, 1.05, 1.95, g, { of: 'glass', small: false });
+      box(0, 0, 2.33, 3.7, 1.55, 0.13, DARK, { small: false });
+      box(0, 0.38, 0.44, 2.4, 0.32, 0.05, WOOD, { of: 'boards' });
+      for (const a of [-0.9, 0.9]) box(a, 0.4, 0, 0.05, 0.25, 0.44, DARK);
+      post(2.5, -0.5, 2.7, 0.035, STEEL);
+      box(2.5, -0.5, 2.1, 0.5, 0.04, 0.55, hex(ctx.land.stop));
+      box(2.5, -0.5, 1.15, 0.34, 0.05, 0.5, WHITE, { of: 'print' });
       return;
     }
     case 'traffic_signals': {
-      D.box(x, y, z, 0.12, 0.12, 3.2, dir, DARK);
-      D.box(x, y, z + 2.2, 0.32, 0.25, 0.95, dir, hex('#2a2a2a'));
-      for (const [k, c] of [[0, '#cc3333'], [1, '#d9a326'], [2, '#33aa33']]) D.box(x + sa * 0.13, y - ca * 0.13, z + 2.85 - k * 0.3, 0.16, 0.02, 0.16, dir, hex(c));
+      post(0, 0, 3.2, 0.055, DARK);
+      box(0, -0.02, 2.2, 0.32, 0.2, 0.95, hex('#26282a'));
+      for (const [k, c] of [[0, '#c03a34'], [1, '#6e5a2a'], [2, '#2c4a33']]) { box(0, -0.125, 2.79 - k * 0.3, 0.17, 0.02, 0.17, hex(c), { of: k ? 'paint' : 'lamp' });
+        box(0, -0.17, 2.96 - k * 0.3, 0.2, 0.12, 0.02, DARK); }
       return;
     }
-    case 'artwork': case 'statue': case 'monument': memorial(D, P, kind, x, y, z, dir, seed); return;
-    case 'fountain': D.cyl(x, y, z, z + 0.5, 2.5, 2.5, 10, STONE, hex('#6fa5c4')); D.cyl(x, y, z + 0.5, z + 1.6, 0.35, 0.25, 6, STONE); return;
-    case 'information': D.box(x, y, z, 0.1, 0.1, 1.9, dir, WOOD); D.box(x, y, z + 1.0, 1.2, 0.06, 0.9, dir, hex('#3f5a46')); return;
-    case 'flagpole': D.cyl(x, y, z, z + 8, 0.07, 0.05, 4, WHITE); return;
-    case 'wayside_cross': case 'cross': D.box(x, y, z, 0.18, 0.18, 3.2, dir, WOOD); D.box(x, y, z + 2.3, 1.3, 0.16, 0.16, dir, WOOD); return;
-    case 'wayside_shrine': D.box(x, y, z, 1, 0.8, 2.2, dir, WHITE); D.cyl(x, y, z + 2.2, z + 2.9, 0.8, 0, 4, SLATE); return;
+    case 'artwork': case 'statue': case 'monument': memorial(F, kind, x, y, z, dir, seed); return;
+    case 'fountain': F.cyl(x, y, z - 0.2, z + 0.5, 2.5, 2.4, 10, STONE, STONE, { of: 'stone' }); F.cyl(x, y, z + 0.4, z + 0.52, 2.15, 2.15, 10, hex('#5f8896'), hex('#5f8896'),
+      { of: 'glass' });
+      F.cyl(x, y, z + 0.4, z + 1.3, 0.3, 0.2, 8, STONE, STONE, { of: 'stone' }); F.cyl(x, y, z + 1.3, z + 1.5, 0.35, 0.8, 8, STONE); return;
+    case 'information':
+      for (const a of [-0.55, 0.55]) box(a, 0, 0, 0.09, 0.09, 1.95, WOOD);
+      box(0, 0, 0.85, 1.05, 0.05, 0.9, hex('#d5cdb8'), { of: 'print', small: false });
+      for (const e of [-1, 1]) F.plank([...to(0, 0), z + 2.2], [...to(0, e * 0.35), z + 1.95], 1.5, 0.04, WOOD, WOOD, { of: 'boards' });
+      return;
+    case 'flagpole': F.cyl(x, y, z, z + 8, 0.06, 0.035, 8, WHITE); F.cyl(x, y, z, z + 0.25, 0.16, 0.12, 8, STONE); return;
+    case 'wayside_cross': case 'cross': box(0, 0, 0, 0.6, 0.6, 0.35, STONE, { of: 'stone' }); box(0, 0, 0.3, 0.17, 0.17, 3, WOOD, { small: false });
+      box(0, 0, 2.4, 1.3, 0.14, 0.15, WOOD); return;
+    case 'wayside_shrine': shrine(F, x, y, z, dir); return;
   }
-  if (d < 2 || near > ctx.furniture * 0.6) return;
+  if (d < 2 && near > 40) return;
   switch (kind) {
-    case 'waste_basket': D.cyl(x, y, z, z + 0.85, 0.25, 0.25, 6, hex('#4a5d4f'), DARK); return;
-    case 'bollard': D.cyl(x, y, z, z + 0.9, 0.1, 0.1, 4, hex('#b33a3a'), WHITE); return;
-    case 'bicycle_parking': for (let k = -2; k <= 2; k++) D.box(x + ca * k * 0.7, y + sa * k * 0.7, z, 0.05, 0.9, 0.75, dir, STEEL, null); return;
-    case 'lift_gate': D.box(x, y, z, 0.3, 0.3, 1, dir, WHITE); D.box(x + ca * 2, y + sa * 2, z + 0.9, 4, 0.1, 0.1, dir, hex('#c33a3a')); return;
-    case 'cycle_barrier': case 'gate': D.box(x, y, z, 2.2, 0.06, 1.1, dir, kind === 'gate' ? WOOD : WHITE, null); return;
+    case 'waste_basket': F.cyl(x, y, z + 0.12, z + 0.85, 0.23, 0.26, 8, hex('#46584b')); post(0, 0.2, 1, 0.03, DARK); F.cyl(x, y, z + 0.85, z + 0.92, 0.28, 0.2, 8, DARK); return;
+    case 'bollard': F.cyl(x, y, z, z + 0.85, 0.075, 0.065, 8, hex('#5b5f63')); F.cyl(x, y, z + 0.66, z + 0.76, 0.078, 0.076, 8, WHITE);
+      F.cyl(x, y, z + 0.85, z + 0.92, 0.075, 0.03, 8, hex('#5b5f63')); return;
+    case 'bicycle_parking': for (let k = -2; k <= 2; k++) {
+      for (const b of [-0.35, 0.35]) post(k * 0.75, b, 0.8, 0.025, STEEL);
+      F.pipe([...to(k * 0.75, -0.35), z + 0.8], [...to(k * 0.75, 0.35), z + 0.8], 0.025, STEEL, { of: 'metal' });
+    } return;
+    case 'lift_gate': box(0, 0, 0, 0.32, 0.3, 1.05, WHITE); F.box(...to(2.2, 0), z + 0.88, 4.2, 0.07, 0.11, dir, hex('#b33a34'), WHITE, { small: false });
+      post(4.3, 0, 0.9, 0.04, STEEL); return;
+    case 'cycle_barrier': post(-0.6, 0, 1, 0.03, WHITE); post(0.6, 0, 1, 0.03, WHITE); for (const up of [0.5, 0.98]) F.pipe([...to(-0.6, 0), z + up], [...to(0.6, 0), z + up],
+      0.03, WHITE); return;
+    case 'gate': {
+      for (const a of [-1.6, 1.6]) box(a, 0, 0, 0.15, 0.15, 1.3, WOOD);
+      for (let k = 0; k < 4; k++) box(0, 0, 0.2 + k * 0.27, 3, 0.045, 0.1, WOOD, { of: 'boards' });
+      F.plank([...to(-1.45, 0.03), z + 0.25], [...to(1.45, 0.03), z + 1.05], 0.04, 0.09, WOOD);
+      return;
+    }
   }
+}
+
+// A chapel by the road: white, open in front under an arch, a small steep roof on it.
+function shrine(F, x, y, z, dir) {
+  const ca = Math.cos(dir), sa = Math.sin(dir), to = (a, b) => [x + ca * a - sa * b, y + sa * a + ca * b], c = hex('#dfdacd');
+  F.box(x, y, z - 0.3, 1.5, 1.3, 0.55, dir, STONE, STONE, { of: 'stone', small: false });
+  F.box(x, y, z + 0.25, 1.25, 1.05, 1.9, dir, c, c, { small: false });
+  const [px, py] = to(0, -0.525);
+  F.open(px, py, z + 0.75, [ca, sa], 0.72, 1.15, { what: 'arch', frame: c, wall: c, deep: 0.35, round: 'granite', band: 0.08 });
+  F.box(x, y, z + 2.15, 1.6, 1.4, 0.85, dir, SLATE, SLATE, { taper: 0.05, small: false, of: 'stone' });
+  F.box(x, y, z + 2.95, 0.05, 0.05, 0.5, dir, DARK); F.box(x, y, z + 3.2, 0.26, 0.05, 0.05, dir, DARK);
 }
 
 // A lamp post: grey, 6 m, its head out over the road; or a lantern, as
-// its country has them (looks.js).
-export function lamp(D, x, y, z, dir, kind) {
-  const ca = Math.cos(dir), sa = Math.sin(dir);
+// its country has them (looks.js). It lights up as it gets dark.
+export function lamp(F, x, y, z, dir, kind) {
+  const ca = Math.cos(dir), sa = Math.sin(dir), GREEN = hex('#2f3a35'), GREY = hex('#80878c');
   if (kind === 'lantern') {
-    D.cyl(x, y, z, z + 4, 0.09, 0.06, 6, hex('#2f3a35'));
-    D.cyl(x, y, z + 4, z + 4.7, 0.3, 0.18, 4, hex('#d8d2b8'), DARK);
+    F.cyl(x, y, z, z + 0.75, 0.13, 0.085, 8, GREEN);
+    F.cyl(x, y, z + 0.75, z + 3.95, 0.055, 0.04, 8, GREEN, GREEN, { small: false });
+    F.cyl(x, y, z + 3.85, z + 3.97, 0.05, 0.16, 8, GREEN);
+    F.box(x, y, z + 4.42, 0.4, 0.4, 0.2, dir, GREEN, GREEN, { taper: 0.3 });
+    F.cyl(x, y, z + 3.97, z + 4.42, 0.13, 0.2, 8, hex('#d5cba8'), GREEN, { of: 'lamp' });
     return;
   }
-  D.cyl(x, y, z, z + 6, 0.08, 0.06, 6, hex('#8e969c'));
-  D.beam([x, y, z + 5.9], [x + sa * 1.1, y - ca * 1.1, z + 6.1], 0.04, hex('#8e969c'));
-  D.box(x + sa * 1.25, y - ca * 1.25, z + 5.95, 0.55, 0.25, 0.15, dir, hex('#5c6166'));
+  F.cyl(x, y, z, z + 1, 0.085, 0.08, 8, GREY);
+  F.cyl(x, y, z + 1, z + 5.7, 0.06, 0.045, 8, GREY, GREY, { small: false });
+  const at = (o, up) => [x + sa * o, y - ca * o, z + up];
+  F.pipe(at(0, 5.7), at(0.35, 6.05), 0.035, GREY, { small: false });
+  F.pipe(at(0.35, 6.05), at(1.1, 6.12), 0.035, GREY, { small: false });
+  F.plank(at(1.0, 6.12), at(1.65, 6.16), 0.24, 0.1, hex('#565b60'), undefined, { small: false });
+  F.plank(at(1.12, 6.06), at(1.55, 6.09), 0.17, 0.03, hex('#d9d4c2'), undefined, { of: 'lamp', small: false });
 }
 
 // A statue on a plinth, a sculpture, or an obelisk.
-function memorial(D, P, kind, x, y, z, dir, seed) {
+function memorial(F, kind, x, y, z, dir, seed) {
+  const stone = { of: 'stone', small: false }, pale = hex('#c0b9aa');
   if (kind === 'monument' && hash(seed) < 0.6) {
-    P.box(x, y, z, 3.2, 3.2, 0.5, dir, STONE);
-    P.box(x, y, z + 0.5, 2.2, 2.2, 0.6, dir, STONE);
-    P.cyl(x, y, z + 1.1, z + 7.5, 0.75, 0.45, 4, hex('#c9c3b5'));
-    P.cyl(x, y, z + 7.5, z + 8.3, 0.45, 0, 4, hex('#c9c3b5'));
+    F.box(x, y, z - 0.2, 3.2, 3.2, 0.6, dir, STONE, STONE, stone);
+    F.box(x, y, z + 0.4, 2.4, 2.4, 0.3, dir, STONE, STONE, stone);
+    F.box(x, y, z + 0.7, 1.5, 1.5, 1.5, dir, pale, pale, stone);
+    F.box(x, y, z + 2.2, 1.75, 1.75, 0.2, dir, pale, pale, stone);
+    F.box(x, y, z + 2.4, 1.15, 1.15, 5.4, dir, pale, pale, { ...stone, taper: 0.62 });
+    F.box(x, y, z + 7.8, 0.72, 0.72, 0.6, dir, pale, pale, { ...stone, taper: 0 });
     return;
   }
-  D.box(x, y, z, 1.4, 1.4, 1.5, dir, STONE);
-  const bronze = hex('#4f5a4c');
+  F.box(x, y, z - 0.2, 1.7, 1.7, 0.45, dir, STONE, STONE, stone);
+  F.box(x, y, z + 0.25, 1.2, 1.2, 1.15, dir, pale, pale, stone);
+  F.box(x, y, z + 1.4, 1.35, 1.35, 0.14, dir, pale, pale, stone);
+  const bronze = hex('#4f5a4c'), z1 = z + 1.54;
   if (kind === 'statue' || kind === 'monument' || hash(seed * 3) < 0.5) {
-    // A figure: legs, body, head.
-    D.box(x, y, z + 1.5, 0.45, 0.3, 0.85, dir, bronze);
-    D.box(x, y, z + 2.35, 0.55, 0.32, 0.75, dir, bronze);
-    D.blob(x, y, z + 3.28, 0.15, 0.15, 0.18, bronze, 5);
+    // A figure in a long coat, an arm out.
+    const ca = Math.cos(dir), sa = Math.sin(dir), to = (a, b) => [x + ca * a - sa * b, y + sa * a + ca * b];
+    F.cyl(x, y, z1, z1 + 1.25, 0.3, 0.2, 8, bronze);
+    F.cyl(x, y, z1 + 1.1, z1 + 1.62, 0.2, 0.25, 8, bronze);
+    F.cyl(x, y, z1 + 1.62, z1 + 1.72, 0.25, 0.08, 8, bronze);
+    F.cyl(x, y, z1 + 1.7, z1 + 1.86, 0.08, 0.115, 8, bronze); F.cyl(x, y, z1 + 1.86, z1 + 2, 0.115, 0.06, 8, bronze);
+    F.pipe([...to(0.24, 0), z1 + 1.55], [...to(0.38, -0.3), z1 + 1.2], 0.055, bronze); F.pipe([...to(-0.24, 0), z1 + 1.55], [...to(-0.3, -0.05), z1 + 0.85], 0.055, bronze);
   } else {
     // Something abstract, in weathering steel.
-    const c = hex('#8a4a2c');
-    D.beam([x - 0.3, y, z + 1.5], [x + 0.4, y + 0.2, z + 4.2], 0.25, c);
-    D.beam([x + 0.4, y - 0.2, z + 1.5], [x - 0.5, y + 0.1, z + 3.6], 0.2, c);
+    const c = hex('#7a452c'), o = { of: 'metal', small: false };
+    F.plank([x - 0.4, y, z1], [x + 0.45, y + 0.2, z1 + 2.9], 0.5, 0.09, c, c, o);
+    F.plank([x + 0.45, y - 0.2, z1], [x - 0.5, y + 0.1, z1 + 2.2], 0.45, 0.09, c, c, o);
   }
 }
 
@@ -811,27 +436,40 @@ export function along(ctx, kind, pts, near) {
   const d = ctx.detail;
   const P = (x, y) => ctx.pen(x, y, 'near'), D = (x, y) => ctx.pen(x, y, 'deco');
   const [x0, y0] = pts[0];
+  // Its fittings go with the ground; each(fn): from each point to the next, as fn(the first and second `up` m over the ground).
+  const F = d > 0 ? ctx.fit(x0, y0) : null, over = ([x, y, z], up) => [x, y, z + up / F.tall];
+  const run = (up, w, t, c, top, o) => { for (let i = 0; i + 1 < pts.length; i++) F.plank(over(pts[i], up), over(pts[i + 1], up), w, t, c, top,
+    { small: false, seed: x0 + i, ...o }); };
   switch (kind) {
-    case 'hedge': if (d > 0) D(x0, y0).band(pts, 0.9, 1.3 + hash(x0) * 0.5, hex('#4c7a43'), hex('#5f8f50')); return;
+    case 'hedge': { // trimmed square
+      if (!F) return;
+      const h = 1.15 + hash(x0) * 0.75, of = { of: 'leaves' };
+      run(h / 2 - 0.15, 0.75, h + 0.3, hex(hash(y0) < 0.5 ? '#4e6636' : '#58703a'), hex('#66803f'), of);
+      return;
+    }
     case 'vines': D(x0, y0).ribbon(pts, 1.1, ctx.vine || VINE); return; // of the season (scenery.js)
     case 'wall': case 'retaining_wall': {
-      if (d > 0) {
-        const c = lookOf(ctx.region).wall || pick(BRICK, x0);
-        D(x0, y0).band(pts, 0.4, kind === 'wall' ? 1.5 : 1.1, c);
-      }
+      if (!F) return;
+      const own = lookOf(ctx.region).wall, c = own || pick(BRICK, x0), h = kind === 'wall' ? 1.35 : 1;
+      D(x0, y0).band(pts, 0.36, h, c, c, made(own ? 'stone' : 'brick'));
+      run(h * F.tall + 0.03, 0.5, 0.09, own ? c.map(v => v * 1.06) : STONE, undefined, { of: 'stone' });
       return;
     }
-    case 'city_wall': P(x0, y0).band(pts, 1.6, 6, lookOf(ctx.region).wall || pick(BRICK, x0), hex('#8f8a80')); return;
+    case 'city_wall': P(x0, y0).band(pts, 1.6, 6, lookOf(ctx.region).wall || pick(BRICK, x0), hex('#8f8a80'), made('stone')); return;
     case 'fence': {
-      if (d > 0) {
-        const Q = D(x0, y0), c = lookOf(ctx.region).fence;
-        Q.ribbon(pts.map(([x, y, z]) => [x, y, z + 0.45]), 0.08, c);
-        Q.ribbon(pts.map(([x, y, z]) => [x, y, z + 1.0]), 0.08, c);
-        posts(Q, pts, 2.5, 1.1, 0.05, c);
-      }
+      if (!F) return;
+      const c = lookOf(ctx.region).fence;
+      for (const up of [0.45, 0.95]) run(up, 0.035, 0.1, c, c, { small: true, of: 'boards' });
+      posts(F, pts, 2.5, 1.1, 0.045, c);
       return;
     }
-    case 'guard_rail': if (d > 0) { const Q = D(x0, y0); Q.ribbon(pts.map(([x, y, z]) => [x, y, z + 0.45]), 0.3, STEEL); posts(Q, pts, 4, 0.75, 0.06, STEEL); } return;
+    case 'guard_rail': case 'jersey_barrier': {
+      if (!F) return;
+      if (kind === 'jersey_barrier') return run(0.4, 0.42, 0.85, hex('#a7a59d'), hex('#b0aea6'), { of: 'stone' });
+      run(0.6, 0.05, 0.3, STEEL, STEEL, { of: 'metal' });
+      posts(F, pts, 4, 0.72, 0.05, STEEL);
+      return;
+    }
     case 'power_line': case 'minor_line': return powerLine(ctx, kind, pts);
     case 'gondola': case 'chair_lift': case 'cable_car': case 'mixed_lift': return lift(ctx, pts, near);
     case 'drag_lift': case 'platter': case 't-bar': case 'rope_tow': if (d > 0) lift(ctx, pts, near, 8); return;
@@ -843,7 +481,7 @@ function posts(Q, pts, every, h, r, c) {
   let left = 0;
   for (let i = 0; i + 1 < pts.length; i++) {
     const [ax, ay, az] = pts[i], [bx, by, bz] = pts[i + 1], l = Math.hypot(bx - ax, by - ay);
-    for (let s = left; s < l; s += every) { const t = s / l; Q.box(ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t, r * 2, r * 2, h, 0, c, null); }
+    for (let s = left; s < l; s += every) { const t = s / l; Q.box(ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t, r * 2, r * 2, h, Math.atan2(by - ay, bx - ax), c); }
     left = (left - l) % every; if (left < 0) left += every;
   }
 }
@@ -860,9 +498,14 @@ function powerLine(ctx, kind, pts) {
     const P = ctx.pen(x, y, 'near');
     if (minor) {
       if (ctx.detail === 0) continue;
-      P.cyl(x, y, z, z + H, 0.14, 0.1, 5, pole);
-      P.beam([x - across[0] * 0.8, y - across[1] * 0.8, z + H - 0.4], [x + across[0] * 0.8, y + across[1] * 0.8, z + H - 0.4], 0.05, pole);
-      tops.push([-0.75, 0.75].map(e => [x + across[0] * e, y + across[1] * e, z + H - 0.3]));
+      const F = ctx.fit(x, y, z), of = { small: false, of: ctx.land.wires ? 'stone' : 'planks' };
+      F.cyl(x, y, z, z + H, 0.15, 0.1, 8, pole, pole, of);
+      F.beam([x - across[0] * 0.8, y - across[1] * 0.8, z + H - 0.4], [x + across[0] * 0.8, y + across[1] * 0.8, z + H - 0.4], 0.05, pole, of);
+      for (const e of [-0.72, 0, 0.72]) F.cyl(x + across[0] * e, y + across[1] * e, z + H - 0.35 + (e ? 0 : 0.35), z + H - 0.18 + (e ? 0 : 0.35), 0.04, 0.03, 8, hex('#8a6a5a'));
+      // On some a transformer.
+      if (hash(x * 1.7 + y) < 0.14) F.cyl(x + across[0] * 0.38, y + across[1] * 0.38, z + H - 2.1, z + H - 1.1, 0.27, 0.27, 8, hex('#8b9094'), hex('#7b8084'), { small: false });
+      const drawn = H / F.tall; // the wires hang where the poles, as high as in life, end
+      tops.push([-0.72, 0, 0.72].map(e => [x + across[0] * e, y + across[1] * e, z + drawn - (e ? 0.14 : -0.14)]));
       continue;
     }
     // Four legs from a square 7 m wide to one of 1.5 m, braced; two arms.

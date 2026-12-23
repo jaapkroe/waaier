@@ -17,10 +17,13 @@ import { bending, leaning } from '../engine/bunch.js';
 import { at } from '../engine/route.js';
 import { BACK, EX, Ground, KINDS, LEVELS, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   acrossAt, liftOf, pathAt, riseAt, placer, room, startLevel, within } from '../engine/scenery.js';
+import { FITS } from '../engine/fittings.js';
+import { wordsOf } from '../engine/looks.js';
 import { store } from '../store.js';
 import { heat } from '../where.js';
 import { pieces, served } from '../worlds.js';
 import { Actors } from './actors3d.js';
+import { Fittings } from './fittings3d.js';
 import { Letters } from './letters3d.js';
 import { Light } from './light.js';
 import { indexed } from './indexed.js';
@@ -233,6 +236,7 @@ export class World3D {
       for (const k of [...this.parts.keys()]) this.#drop(k);
       for (const b of this.shared) gl.deleteBuffer(b);
       this.actors?.close();
+      this.fittings?.close();
       this.letters?.close();
       this.light.close();
       this.made?.close();
@@ -324,6 +328,7 @@ export class World3D {
     this.skyP = make(SKY_VS, SKY_FS);
     // Who is along the road, and what they painted on it.
     this.actors = new Actors(gl, make, !!this.shadows, this.#cold);
+    this.fittings = new Fittings(gl, make, !!this.shadows);
     this.letters = new Letters(gl, make, !!this.shadows, target => this.#sharp(target));
     this.linked = this.#link(all);
     this.linked.catch(() => {}); // who waits for it hears of it
@@ -346,6 +351,7 @@ export class World3D {
     if (!(await this.linked)) return false;
     const gl = this.gl;
     this.actors.land = m.land;
+    this.fittings.say(wordsOf(m.style, m.land), target => this.#sharp(target));
     const buffer = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); this.shared.push(b); return b; };
     const numbers = idx => {
       const b = gl.createBuffer();
@@ -377,7 +383,7 @@ export class World3D {
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     // Those a model made, as they come (make views waits for them).
-    this.pictures = Promise.all([this.letters.come, this.light.ask(), this.made.all, ...(this.textures ? [this.#surfaces()] : [])]);
+    this.pictures = Promise.all([this.letters.come, this.fittings.come, this.light.ask(), this.made.all, ...(this.textures ? [this.#surfaces()] : [])]);
     // Of each kind of tree its models (in full, and plain), and the leaves of those near (#leafy); of each plant its cards.
     const bare = new Set(m.bare);
     this.models = {};
@@ -462,6 +468,8 @@ export class World3D {
         const inst = buffer(gl.ARRAY_BUFFER, m.trees[kind].length ? m.trees[kind] : new Float32Array(8));
         part.vaos[kind] = this.models[kind].map(x => { const v = array(); this.#tree(x, inst); return { vao: v, inst, n: x.n, type: x.type }; });
       }),
+      // The houses' windows and what else there is much of.
+      ...FITS.map(kind => () => { (part.fits ||= {})[kind] = this.fittings.upload(kind, m.fits[kind], part); }),
     ];
   }
 
@@ -572,7 +580,7 @@ export class World3D {
     gl.depthFunc(gl.LEQUAL);
     const { plain, light } = this;
     light.write(this.time, this.made.has('wide'));
-    for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS, 'riders', 'life']) this.frame[k] = 0;
+    for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS, 'riders', 'life', 'fittings']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
     const rides = riders.map(({ at: [x, y], r, off }) => ({ x, y, d: at(this.route, r.d).x, off }));
     this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,

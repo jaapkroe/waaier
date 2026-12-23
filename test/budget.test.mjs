@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { FITS } from '../web/js/engine/fittings.js';
 import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
 import { indexed } from '../web/js/view/indexed.js';
@@ -31,7 +32,7 @@ for (const [id, detail] of [['alpe', 0], ['mook', 0], ['alpe', 1], ['nijmegen', 
       const of = S.trianglesOf(w, detail, cam, models), all = Object.values(of).reduce((a, v) => a + v, 0);
       each.push(all);
       if (all > most[0]) most = [all, d, of];
-      draws = Math.max(draws, [...S.KINDS, 'deco'].reduce((n, kind) => n + [...S.inSight(w, kind, ...S.reachOf(kind, detail))].length, 0));
+      draws = Math.max(draws, [...S.KINDS, 'deco', ...FITS].reduce((n, kind) => n + [...S.inSight(w, kind, ...S.reachOf(kind, detail))].length, 0));
     }
     const p90 = each.sort((a, b) => a - b)[Math.floor(0.9 * each.length)];
     assert.ok(p90 <= S.LEVELS[detail].tris, `${Math.round(p90)} at one of ten spots, of at most ${S.LEVELS[detail].tris}`);

@@ -58,7 +58,8 @@ self.onmessage = async ({ data: { url, route, detail, sky, span, held, lines } }
     out.stats.load = Math.round(t1 - t0);
     out.stats.ms = Math.round(performance.now() - t1);
     out.stats.kb = Math.round(packed.byteLength / 1024);
-    postMessage(out, [out.pos.buffer, out.nrm.buffer, out.col.buffer, out.mat.buffer, out.idx.buffer, ...Object.values(out.trees).map(t => t.buffer), out.ground.data.buffer]);
+    postMessage(out, [out.pos.buffer, out.nrm.buffer, out.col.buffer, out.mat.buffer, out.idx.buffer, ...Object.values(out.trees).map(t => t.buffer),
+      ...Object.values(out.fits).map(t => t.buffer), out.ground.data.buffer]);
   } catch (e) {
     postMessage({ error: String(e?.message || e) });
   }

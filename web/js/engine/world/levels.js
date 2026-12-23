@@ -34,17 +34,21 @@ export const REACH = { aerialway_station: 7.5, water_tower: 5, wind_turbine: 3, 
 // route the near ground has cells of 2.5 m, and of 10, 20 and 40 m, and 80
 // beyond; rough: no small cells, and the far ground in cells twice as big, but by its edge.
 //
-// Drawn, m from the camera: what is small (deco), the lines on the roads
-// (marks), the trees in full (full), and all of them (trees); a tree's leaves
-// come out within `leaves`, plants within `plants` (view/trees3d.js); from
-// `plain` on our road and what lies beside it is plain (KINDS).
+// whole: up to how far from the route a house is built with all it has, the
+// thickness of its roof, its foot, gutters and steps.
+//
+// Drawn, m from the camera: what is small (deco), windows, doors, chimneys and
+// balconies (fits; far off only a window's face), what is smaller still (bits),
+// the lines on the roads (marks), the trees in full (full), and all of them
+// (trees); a tree's leaves come out within `leaves`, plants within `plants`
+// (view/trees3d.js); from `plain` on our road and what lies beside it is plain (KINDS).
 export const LEVELS = [
-  { tris: 300e3, houses: 2000, roads: 300, glass: 0, fine: 0, furniture: 0, lines: 0, bushes: 0, vines: 0, woods: 550, life: 0.35,
-    small: 18, cells: [80, 220, 700], rough: true, deco: 0, plain: 30, marks: 320, full: 60, trees: 550, leaves: 0, plants: 0 },
-  { tris: 1e6, houses: 6000, roads: 600, glass: 220, fine: 120, furniture: 150, lines: 320, bushes: 120, vines: 80, woods: 900, life: 0.8,
-    small: 26, cells: [150, 520, 1500], deco: 450, plain: 90, marks: 600, full: 200, trees: 1000, leaves: 140, plants: 60 },
-  { tris: 2e6, houses: 12000, roads: 1200, glass: 450, fine: 300, furniture: 280, lines: 600, bushes: 220, vines: 150, woods: 1300, life: 1,
-    small: 40, cells: [200, 700, 1800], deco: 800, plain: 360, marks: 1000, full: 330, trees: 1300, leaves: 200, plants: 80 },
+  { tris: 300e3, houses: 2000, roads: 300, glass: 60, fine: 60, whole: 25, furniture: 0, lines: 0, bushes: 0, vines: 0, woods: 550, life: 0.35,
+    small: 18, cells: [80, 220, 700], rough: true, deco: 0, fits: 160, bits: 0, plain: 30, marks: 320, full: 60, trees: 550, leaves: 0, plants: 0 },
+  { tris: 1e6, houses: 6000, roads: 600, glass: 220, fine: 120, whole: 70, furniture: 150, lines: 320, bushes: 120, vines: 80, woods: 900, life: 0.8,
+    small: 26, cells: [150, 520, 1500], deco: 450, fits: 450, bits: 130, plain: 90, marks: 600, full: 200, trees: 1000, leaves: 140, plants: 60 },
+  { tris: 2e6, houses: 12000, roads: 1200, glass: 450, fine: 300, whole: 140, furniture: 280, lines: 600, bushes: 220, vines: 150, woods: 1300, life: 1,
+    small: 40, cells: [200, 700, 1800], deco: 800, fits: 800, bits: 220, plain: 360, marks: 1000, full: 330, trees: 1300, leaves: 200, plants: 80 },
 ];
 // The level a device starts at, until the rider chooses: low on a phone or
 // tablet with little memory or few cores, high where a graphics card of its

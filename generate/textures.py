@@ -93,6 +93,9 @@ WORDS = {
     "slate": ("a flat stretch of a roof of natural slate seen straight on, filling the whole frame edge to edge: "
               "level courses of overlapping rectangular dark grey slates one above another, slightly uneven, "
               "weathered", 3),
+    "iron": ("a flat stretch of a roof of corrugated iron sheets seen straight on, filling the whole frame edge to "
+             "edge: even waves running from top to bottom, sheet lapped over sheet, rows of nails, dull grey with a "
+             "little rust running down from the nails", 1),
 }
 
 
