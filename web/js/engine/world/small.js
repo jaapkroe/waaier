@@ -4,6 +4,7 @@
 // what lies on it: the road's sides (sides.js), which it meets where they
 // end, and the other roads.
 import { Grid, Ground } from './grids.js';
+import { CLOSE } from './laid.js';
 import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, PARK, PAVED, PITCH, ROCK, SAND, SCRUB, TOWN } from './land.js';
 import { noise, smooth, toLine } from './maths.js';
 import { LAST, OUT } from './sides.js';
@@ -11,7 +12,7 @@ import { LAST, OUT } from './sides.js';
 export const FINE = 4;
 const STEEP = 3; // times as far from the road as DET.small there can be some by another road
 export const APART = 14; // m along the route: further than this, another stretch of the road
-const VERGE = 3.8; // m beside another road the land is even: as far as a small cell that it lies in goes
+const VERGE = CLOSE[1]; // m beside another road the land is even
 const WALL = 2.6; // m behind the wall of a quay the ground lies as low as its water: a small cell and a bit
 const REACH = 19; // m from the road's middle, within which each point knows its nearest sample
 // How uneven each land is, m.
@@ -114,9 +115,10 @@ export function cutSmall(W) {
   Object.assign(W, { small: { by, slots, steep, far, from, way, id, sample, other, offWay, X0, Y0, e } });
 }
 
-// The ground as high as it is drawn, with what lies on it.
+// The ground as high as it is drawn, with what lies on it; on another road (onWay) as high as that, level from side to side, however steep
+// the land is that the points beside it are of.
 class Drawn extends Ground {
-  constructor(g, data, small, topAt) { super(g, data); Object.assign(this, { small, topAt }); }
+  constructor(g, data, small, topAt, onWay) { super(g, data); Object.assign(this, { small, topAt, onWay }); }
   at(x, y) {
     const { by } = this.small, fi = (x - this.x0) / this.cell - 0.5, fj = (this.y1 - y) / this.cell - 0.5;
     const i = Math.floor(fi), j = Math.floor(fj);
@@ -124,6 +126,7 @@ class Drawn extends Ground {
     const k = j * this.w + i;
     if (!(by[k] & 1)) return super.at(x, y);
     if (by[k] & 2) { const t = this.topAt(x, y); if (t !== null) return t; }
+    if (by[k] & 4) { const t = this.onWay(x, y, k); if (t !== null) return t; }
     // In the small cell's two triangles, as Ground's.
     const a = Math.min(FINE - 1, Math.floor((fi - i) * FINE)), b = Math.min(FINE - 1, Math.floor((fj - j) * FINE));
     const u = (fi - i) * FINE - a, v = (fj - j) * FINE - b;
@@ -140,7 +143,7 @@ class Drawn extends Ground {
 // How high its points are: W's G from here on.
 export function layGround(W) {
   const { near, ground, road, reach, onRoad, deck, G: low, DET, beside, sideBase, surface, topAt, waterAt, bedAt } = W;
-  const { cls, small, past, land, tipAt, pastTip, lineBy, offOurs, bankAt, quayAt } = W, w = near.w;
+  const { cls, small, past, land, tipAt, pastTip, lineBy, roadBy, offOurs, bankAt, quayAt } = W, w = near.w;
   const { by, slots, steep, far, from, way, id, X0, Y0, e } = small, out = new Grid(near, reach);
   const own = new Float32Array(far.length), drawn = new Float32Array(far.length), cap = new Float32Array(far.length).fill(Infinity), hid = new Uint8Array(far.length);
   // Beside each sample a point stays as low as the road's side is within
@@ -192,6 +195,12 @@ export function layGround(W) {
   });
   // The land by itself, as the large cells have it, but at once its own past the end of a bridge.
   const rest = (x, y) => (pastTip(x, y) ? Math.min(low.at(x, y), land.at(x, y)) : low.at(x, y));
+  // How much another road in cell k is one of the small cells, 0..1.
+  const fine = (k, x, y) => steep[k] || smooth(DET.small - 1, DET.small - 7, out.at(x, y));
+  const onWay = (x, y, k) => {
+    const quay = quayAt?.(x, y), z = tipAt(x, y) === null && !(quay && quay[0] < quay[3] + 3) && fine(k, x, y) === 1 ? roadBy(x, y) : null;
+    return z === null ? null : z + (bankAt ? bankAt(x, y) : 0);
+  };
   // How high the road would lie m beyond its end at sample n.
   const goesOn = (n, m) => { const p = road[n], q = road[n ? n - 1 : 1]; return p.z + ((p.z - q.z) * m) / Math.abs(p.d - q.d); };
   for (let j = 0; j < near.h; j++) for (let i = 0; i < w; i++) {
@@ -214,7 +223,7 @@ export function layGround(W) {
       }
       // Another road goes along a slope level from side to side, its bed cut in and filled up; under a deck of ours too.
       const line = way[v] < VERGE && !atTip ? lineBy(x, y, d < 1e8 ? offOurs(x, y, d, from[v]) : Infinity) : null;
-      if (line) z += (line[1] + (bankAt ? bankAt(x, y) : 0) - z) * line[0] * (steep[j * w + i] || smooth(DET.small - 1, DET.small - 7, out.at(x, y)));
+      if (line) z += (line[1] + (bankAt ? bankAt(x, y) : 0) - z) * line[0] * fine(j * w + i, x, y);
       // The bed of a stream, but where such a road goes over it.
       if (water === null && !atTip) z += (bedAt(x, y, z) - z) * (1 - (line?.[0] || 0)) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
       // Under a quay down to the water, behind it up to the land.
@@ -229,5 +238,5 @@ export function layGround(W) {
   Object.assign(small, { own, drawn, hid });
   // At low detail the large cells are drawn, there as well: how high those lie.
   if (DET.rough) W.rough = new Ground(near, ground.map((z, k) => (slots[k] < 0 ? z : Math.min(z, drawn[slots[k] * 16]))));
-  Object.assign(W, { G: new Drawn(near, ground, small, topAt) });
+  Object.assign(W, { G: new Drawn(near, ground, small, topAt, onWay) });
 }

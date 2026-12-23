@@ -259,7 +259,7 @@ export function shapeLand(W) {
   // How far (x, y) lies from our road's edge, d m from its middle at sample n: beyond its end and under its bridges there is none.
   const offOurs = (x, y, d, n) => (past(n, x, y) > 0 || deck[n] === 1 ? Infinity : d - road[n].q.w / 2);
   const railsOver = W.tracks.filter(({ pts, bridge }) => bridge && crossingOf(W, pts) >= 0).map(({ pts }) => pts);
-  const { laid, lineBy, lift, uneven } = layRoads(W, land, [...over.map(([, pts]) => pts), ...railsOver].flatMap(pts => [pts[0], pts.at(-1)]), (x, y) => {
+  const { laid, lineBy, roadBy, lost, lift, uneven } = layRoads(W, land, [...over.map(([, pts]) => pts), ...railsOver].flatMap(pts => [pts[0], pts.at(-1)]), (x, y) => {
     const { n, d } = nearRoad(x, y, R), p = road[n], tip = p ? tipAt(x, y) : null;
     // What comes onto a bridge with ours does so at its end, beside us.
     if (tip !== null && tip > p.z - 0.5) return { off: 0, share: 1, z: tip, dir: p.dir };
@@ -317,11 +317,12 @@ export function shapeLand(W) {
     const z = levelBy(x, y);
     return z === null || G.at(x, y) < z - 0.3 ? null : z;
   };
-  Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, levelBy, lineBy, lift, uneven, offOurs, blendTo, spare, upAt });
+  Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, levelBy, lineBy, roadBy, lost, lift, uneven, offOurs, blendTo, spare, upAt });
 }
 
 // The land over a sunken road, which no map has (stretches.js's banks): from BRINK m from its edge up as steep as earth
-// lies, level to 30 m, and down to its own at 70 m; it comes and goes over some 40 m along, and another road goes through it.
+// lies, level to 30 m, and down to its own at 70 m; it comes and goes over some 40 m along, and another road goes through it,
+// also a path, where that comes to ours: any other goes over it.
 const BRINK = 0.8;
 function raiseBanks(W, ground) {
   const { world, road, near, nearRoad } = W, N = road.length, through = [];
@@ -331,7 +332,8 @@ function raiseBanks(W, ground) {
     p.bank = [0, 1].map(e => { let t = 0; for (let k = -8; k <= 8; k++) t += road[Math.min(N - 1, Math.max(0, n + k))].has.banks?.[e] || 0; return t / 17; });
   }
   const high = (x, y) => { const p = road[nearRoad(x, y, 70).n]; return !!p && p.bank[0] + p.bank[1] > 0; };
-  for (const [k, , pts, bridge] of world.roads || []) if (!bridge && !/footway|path|steps|track|bridleway/.test(k)) for (let i = 1; i < pts.length; i++) {
+  const meets = ([x, y]) => { const { n, d } = nearRoad(x, y, 10); return n >= 0 && d < road[n].q.w / 2 + 1; };
+  for (const [k, , pts, bridge] of world.roads || []) if (!bridge && (!/footway|path|steps|track|bridleway/.test(k) || pts.some(meets))) for (let i = 1; i < pts.length; i++) {
     const [a, b] = [pts[i - 1], pts[i]], hit = nearRoad((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 40);
     const ours = hit.n >= 0 && hit.d < 4 && Math.abs(Math.cos(road[hit.n].dir - Math.atan2(b[0] - a[0], b[1] - a[1]))) > 0.85;
     if (!ours && (high(...a) || high(...b))) through.push([a, b]);
@@ -340,7 +342,8 @@ function raiseBanks(W, ground) {
     const hit = nearRoad(x, y, 70), p = road[hit.n], h = p ? p.bank[(x - p.x) * p.ca - (y - p.y) * p.sa > 0 ? 1 : 0] : 0;
     if (!h) return 0;
     let up = Math.min(h, Math.max(0, hit.d - p.q.w / 2 - BRINK) / 1.15) * smooth(70, 30, hit.d);
-    for (const [a, b] of through) up = Math.min(up, Math.max(0, toLine(x, y, a, b) - 3.5) / 1.4);
+    // Wider further off, where the ground has only its large cells.
+    for (const [a, b] of through) up = Math.min(up, Math.max(0, toLine(x, y, a, b) - 3.5 - near.cell * smooth(12, 22, hit.d)) / 1.4);
     return up;
   };
   // Only round the stretches that have one.

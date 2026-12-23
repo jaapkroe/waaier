@@ -5,7 +5,7 @@
 // along the road, and the ground round it (ground.js) stays under that.
 import { riseOf } from './camera.js';
 import { FARM, FOREST, GRASS, HEATH, MEADOW, PAVED, TOWN } from './land.js';
-import { EX, ROAD_STEP } from './levels.js';
+import { EX, MOUTH, ROAD_STEP } from './levels.js';
 import { noise, smooth, wrap } from './maths.js';
 import { WIDE } from './quays.js';
 import { APART } from './small.js';
@@ -21,7 +21,6 @@ const camberOf = q => (q.mat === 'setts' || q.mat === 'clinkers' ? 0.04 : /grave
 const CANT = 0.055; // and at most to the inside of a bend
 export const KERB = 0.12, PAVEMENT = 1.6; // m high, and wide with its kerb
 const PATCH = 40; // m
-const MOUTH = 2.5; // m: how far the road's own ground goes where another road leaves it
 const NARROW = 14; // m from two stretches of our road: nearer to both the land is no higher than they are
 const SHORE = 5;   // samples: how far round about a shore is evened out
 const CLOSE = 5;   // m between two legs of a hairpin: no further apart one stands over the other on a wall or a bank of its own
@@ -209,13 +208,17 @@ export function shapeSides(W) {
   // Runs along the road: fn(list of a side's) for each side.
   const along = fn => { for (const e of [0, 1]) fn(beside.map(r => r[e])); };
   // Another road within its first metres that runs along with ours lies on our side of it; any other on the land's small cells,
-  // which it follows, so there ours ends before it.
+  // which it follows, so there ours ends before it, as do the sides just before and after that: what lies between them is one ground.
   along(list => {
     const far = list.map(o => o?.way?.[1] ?? 99);
     list.forEach((o, n) => {
       if (!o?.way) return;
       o.along = far[n] <= 4.5 && [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].every(k => Math.abs((far[n + k] ?? 99) - far[n]) < 0.8);
-      if (!o.along && !o.deck && !o.leg) o.to = Math.min(o.to, Math.max(MOUTH, o.way[0] - 0.3));
+    });
+    list.forEach((o, n) => {
+      if (!o || o.deck || o.leg) return;
+      const from = Math.min(...[-1, 0, 1].map(k => list[n + k]).map(q => (q?.way && !q.along ? q.way[0] - 0.3 : Infinity)));
+      if (from < o.to) Object.assign(o, { to: Math.min(o.to, Math.max(MOUTH, from)), cut: true, shut: from < MOUTH });
     });
   });
   // Where the other leg of a hairpin comes nearer, it does so in steps: no end of a side there stands up as a needle over those before and after it.
@@ -236,7 +239,7 @@ export function shapeSides(W) {
       if (!o || o.deck || o.open || o.path || (roomOf(o) < LEAST && !o.water && !(o.leg?.up < -1)) || (o.town && fronts[o.s > 0 ? 1 : 0][n])) return 0;
       if (o.leg) return o.leg.up < -1 ? o.up : 0;
       // Not on the inside of a hairpin; nor where another road goes up through it, only beyond one that runs along with ours.
-      if (road[n].bend * o.s > 0.045 || (o.way && !o.along)) return 0;
+      if (road[n].bend * o.s > 0.045 || o.cut) return 0;
       if (o.up > 1.1 && (hill || banked(n, o))) return Math.min(o.town ? 2.2 : 5.2, o.up * 0.72);
       if (o.up < -1 && o.water) return o.up - 0.2; // down into it
       if (o.up < -1) return Math.max(o.town ? -2.2 : -7, o.up * 0.9);
@@ -248,7 +251,7 @@ export function shapeSides(W) {
       for (let k = -4; k <= 4; k++) if (list[n + k]) { const q = 5 - Math.abs(k); t += raw[n + k] * q; w += q; }
       let h = o.leg?.up < -1 ? raw[n] : t / w;
       if (h > 0) h *= 0.8 + 0.36 * noise(road[n].d, o.s * 40, 14) + 0.16 * noise(road[n].d, o.s * 40, 4);
-      o.shut = o.path || (roomOf(o) < LEAST && h > 0);
+      o.shut ||= o.path || (roomOf(o) < LEAST && h > 0);
       o.h = o.shut ? 0 : h;
     });
     // At its ends, a street's mouth, a bridge or where there is no room for it, it comes up from nothing, not at once.

@@ -420,6 +420,20 @@ test('a path that leaves ours goes down from the land beside it, without a hump'
   for (let x = 5; x < 40; x += 1) assert.ok(top(s, x + 1, 300)[0] < top(s, x, 300)[0] + 0.12, `${x} m from ours it goes up ${top(s, x + 1, 300)[0] - top(s, x, 300)[0]} m`);
 });
 
+// Up a bank steeper than one walks a path went level from ours for 5 m, and then up all of it at once; and as wide as it is, between two points of
+// the ground, it leaned as that does.
+test('a path up a bank beside ours goes up evenly from its edge, level from side to side, with the bank open for it', () => {
+  const line = [[0, 300], [12, 308], [40, 320]], { s } = world({ z: x => 200 + 1.6 * Math.min(1, Math.max(0, (x - 4) / 5)) + 0.25 * Math.max(0, x), roads: [['path', null, line]] });
+  let last = top(s, 3.6, 302.4)[0];
+  for (let x = 4.6; x < 38; x += 1) {
+    const y = x < 12 ? 300 + (x * 8) / 12 : 308 + ((x - 12) * 12) / 28, l = Math.hypot(12, 8), side = 0.35, [z, of] = top(s, x, y);
+    assert.equal(of, 'dirt', `${x} m from ours`);
+    if (x > 6) near(top(s, x - (side * 8) / l, y + (side * 12) / l)[0], top(s, x + (side * 8) / l, y - (side * 12) / l)[0], 0.12, `from side to side ${x} m from ours`);
+    assert.ok(Math.abs(z - last) < 0.7, `${x} m from ours it goes up ${(z - last).toFixed(2)} m in 1.2 m`);
+    last = z;
+  }
+});
+
 // The bank of a road along a slope goes down beyond the footway that runs along it: it went down from the road's edge, with the footway on it.
 test('a footway along our road is level with it, also where the land falls away beyond', () => {
   const { s } = world({ z: x => 200 - 0.6 * Math.max(0, x - 6), roads: [['footway', null, [[5, 60], [5, 540]]]] });
@@ -527,6 +541,13 @@ test('two streets close by up a slope, as the legs of a hairpin, each lie level 
   const { s } = world({ z: x => 200 + 0.4 * x, roads: [60, 74].map(x => ['residential', null, [[x, 100], [x, 500]]]) });
   for (let y = 120; y <= 480; y += 9) for (const x of [60, 74]) near(top(s, x + 1.8, y)[0], top(s, x - 1.8, y)[0], 0.25, `level at ${x}, ${y}`);
   near(top(s, 74, 300)[0] - top(s, 60, 300)[0], 5.6, 1, 'the one over the other');
+});
+
+// The ground's points beside the street were as high as the path: the street's edge went up to them, with its line.
+test('a street stays level beside a path that ends just over it, which stands there on a wall', () => {
+  const { s } = world({ z: x => (x > 19 ? 106 : 100), roads: [['residential', null, [[16.2, 100], [16.2, 500]]], ['footway', null, [[45, 331], [20, 314]]]] });
+  for (let y = 300; y < 330; y += 0.5) near(top(s, 18.5, y)[0], top(s, 13.9, y)[0], 0.1, `the street at ${y} m`);
+  assert.ok(top(s, 22, 315.4)[0] > top(s, 18.5, 315.4)[0] + 2, `the path ${top(s, 22, 315.4)[0]}`);
 });
 
 test('a canal by a street does not pull it over', () => {
@@ -857,6 +878,9 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   assert.equal(red(2.5, 400), 'asphalt');
   assert.ok(top(s, 9, 590)[0] > 101.5 && Math.abs(top(s, -9, 590)[0] - 100) < 0.6, `its bank is ${top(s, 9, 590)[0]} m high`);
   assert.ok(Math.abs(top(s, 9, 400)[0] - 100) < 0.6);
+  // A path that comes to ours goes through it, where it lay over it as a sheet.
+  const through = world({ z: () => 100, style: 'nl', country: 'NL', id: 'cauberg', roads: [['path', null, [[0, 590], [60, 590]]]] }).s;
+  for (let x = 4; x < 19; x += 1) near(top(through, x, 590)[0], 100, 0.25, `the path ${x} m from ours`);
   // Below the Furka guard stones stand over the drop, with room between them.
   const falls = x => (x > 5 ? 100 - 2 * (x - 5) : 100), tall = (s, x, from) => Array.from({ length: 200 }, (_, i) => top(s, x, from + i * 0.1)[0] > 100.4).filter(Boolean).length;
   const stones = tall(world({ z: falls, country: 'CH', id: 'furka' }).s, 3.9, 400);

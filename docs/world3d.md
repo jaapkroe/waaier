@@ -163,11 +163,15 @@ done by Clipper2 and earcut, in
 
 In life a road is level from side to side and even along, and the land is cut and
 filled to it. So are they (`laid.js`): each has a line of its own in height, which
-follows the land but not its bumps, comes from our road where it leaves that, and
-runs level with who lies beside it. The land is then as high as that line, and its
-own again a few metres on. A path and a track follow the land closer. Where two
-roads lie close by at different heights, as the legs of a hairpin, the ground is
-finer there.
+follows the land but not its bumps, goes up or down from our road's edge where it
+leaves that, a path too, and runs level with who lies beside it. The land is then
+as high as that line, and its own again a few metres on; our banks, faces and
+walls are open for it (`sides.js`). A path and a track follow the land closer, and
+are left out where that is too steep to walk.
+Near ours it is drawn as high as its line is just there, not as the points of the
+ground beside it (`small.js`). Where two roads lie close by at different heights, as
+the legs of a hairpin, the ground is finer there, and as high as the lower one: the
+other stands on its edge.
 
 A road that crosses over ours gets a bridge that clears it, with the land rising
 to meet it (`over.js`): the map says that there is a bridge, not how high. A
