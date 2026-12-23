@@ -502,10 +502,11 @@ export function rideScreen(app) {
     const climbing = s.solo && onStairs();
     // Who no longer leads leaves the coach's screen: the watts and the
     // word to everyone are the leader's.
-    if (!s.leads) boardOn = false;
+    if (!s.leads || s.solo) boardOn = false;
     const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask, r.watch, !!r.call, r.own]),
       s.you, riders, room.coach, room.host, room.follows, c.run, c.level, c.rpm, c.hr, c.lt, c.own, call.in, call.mic, call.cam, call.busy, call.up > 0, !!sensors.demo,
-      KINDS().map(([k]) => sensors.slots[k]?.state), !!undo, s.workout && s.elapsed >= length(s.workout), climbing, me.erg, s.shifts, s.gear, boardOn, s.leads, s.watching]);
+      KINDS().map(([k]) => sensors.slots[k]?.state), !!undo, s.workout && s.elapsed >= length(s.workout), climbing, me.erg, s.shifts, s.gear,
+      boardOn, s.leads, s.watching, s.solo]);
     if (key === drawn) return;
     drawn = key;
     el.classList.toggle('boarded', !!board && boardOn);
@@ -558,7 +559,7 @@ export function rideScreen(app) {
     const mine = [bar && btn(T('Extra doelen', 'Extra targets'), targetSheet, { ic: 'target', bare: true, cls: 'aim-btn' + (c.rpm || c.hr || c.lt ? ' on' : '') }),
       s.workout && sensors.controls && h('button', { type: 'button', class: 'btn erg-btn' + (me.erg ? ' on' : ''), 'aria-pressed': String(!!me.erg), onclick: flipErg },
         h('span', {}, 'ERG', h('small', {}, me.erg ? T('aan', 'on') : T('uit', 'off'))))];
-    fill(tools, board && s.leads && !boardOn && btn(T('Coachscherm', 'Coach screen'), () => { boardOn = true; refresh(); board.update(); },
+    fill(tools, board && !s.solo && s.leads && !boardOn && btn(T('Coachscherm', 'Coach screen'), () => { boardOn = true; refresh(); board.update(); },
       { ic: 'list', bare: true, cls: 'board-btn' }), !s.solo && btn(T('Berichten', 'Messages'), chatSheet, { ic: 'chat', bare: true }),
       !boardOn && mine, gear, zenBtn);
     if (board) fill(board.tools, boardOn && mine);

@@ -656,7 +656,7 @@ try {
     await until(`${r.name} rides on`, () => peek(r.page, `(app, net) => app.session.ride.d > ${d} + 20 && app.session.rec.samples.length > ${secs} + 3`));
     const on = await peek(r.page, '(app, net) => app.session.since');
     assert.ok(on > since && on < since + 90, `the clock runs on: ${since.toFixed(0)}, then ${on.toFixed(0)} s`);
-    assert.equal(await r.page.getByRole('button', { name: 'Berichten' }).count(), 0, 'nobody to talk to');
+    assert.equal(await r.page.getByRole('button', { name: /^(Berichten|Coachscherm)$/ }).count(), 0, 'nobody to talk to, or to coach');
     await shot(r, 'group-gone-' + r.name);
   }
   await s.page.getByRole('button', { name: 'Stop', exact: true }).click();
@@ -674,7 +674,7 @@ try {
     await a.page.evaluate(() => { document.getElementById('note').textContent = ''; });
   }
   console.log('ok  the server restarted during a ride: each rides on alone and keeps the ride; a club that went says so');
-  assert.deepEqual(all.flatMap(r => r.errors), []);
+  assert.deepEqual(all.flatMap(r => r.errors).filter(e => !/ERR_CONNECTION_REFUSED/.test(e)), [], 'but that the server was away');
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites: no photos unless chosen');
   console.log('ok  no errors in any browser, and nothing asked of another site');
 } catch (e) {

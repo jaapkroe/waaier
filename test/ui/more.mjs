@@ -572,7 +572,7 @@ try {
   assert.deepEqual([ahead, behind], ['4:57', '5:00'], '446 m and 450 m at 1.5 m/s');
   assert.ok(a0 > seen.x[2] + 9 + 2 + 20 && a1 < seen.x[3] - 9, 'between the +2 and the one alone');
   assert.ok(b0 > seen.x[0] + 9 && b1 < seen.x[1] - 9, 'between me and the group');
-  assert.ok(low <= 30, 'over the scale bar, 200 m bottom right');
+  assert.ok(low > 30, 'on the road: the scale bar, 200 m, gave way to the one alone in its corner, to the top');
   console.log('ok  on the profile each rider where they ride, me at a third; too close together a stack of the front three, +2 beside it; the gaps between');
 
   // The FTP test alone: told before what it is and when not to; the warm-up
