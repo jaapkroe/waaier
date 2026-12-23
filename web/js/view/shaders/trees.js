@@ -124,6 +124,11 @@ vec4 leafy() {
   return vec4(tint(t.rgb, vec4(to.rgb * clamp(chroma(t.rgb) / max(chroma(plain), 0.05), 0.0, 1.0), to.a)), a);
 }`;
 
+// A card of leaves seen from its side is but a spike: it goes. p: a place on it; to: along the look.
+const EDGE = `float edge(highp vec3 p, highp vec3 to) {
+  return vOf.y < 0.5 ? 1.0 : smoothstep(0.13, 0.22, abs(dot(normalize(cross(dFdx(p), dFdy(p))), to)));
+}`;
+
 // How a leaf lies in the light: warm where that falls on the crown, cooler within.
 const CROWN = 'vec3 crown(float tone) { return mix(vec3(0.9, 0.98, 1.1), vec3(1.03, 1.0, 0.95), tone) * tone; }';
 
@@ -141,12 +146,11 @@ ${LIGHT}
 ${PART}
 ${LEAFY}
 ${GRADED}
+${EDGE}
 ${CROWN}
 void main() {
   vec4 c = leafy();
-  // A card seen from its side is but a spike: it goes.
-  if (vOf.y > 0.5) c.a *= smoothstep(0.13, 0.22, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), normalize(vP))));
-  c.a *= part(vShow);
+  c.a *= edge(vP, normalize(vP)) * part(vShow);
   if (c.a < 0.2) discard;
   highp vec3 n = normalize(vN);
   float leaf = vOf.y;
@@ -193,10 +197,12 @@ uniform float uTall;
 out vec3 vCol;
 out float vTone;
 out vec3 vN;
+out highp vec3 vP;
 out vec2 vAt;
 flat out vec2 vOf;
 void main() {
   float leaf = float(aPos.w < 0.5);
+  vP = aPos.xyz;
   gl_Position = vec4(dot(aPos.xy, vec2(-uSide.y, uSide.x)) / uBox.x, 2.0 * (aPos.z - uBox.y) / (uBox.z - uBox.y) - 1.0, -0.5 * dot(aPos.xy, uSide) / uBox.x, 1.0);
   vOf = vec2(leaf > 0.5 ? aCard.z : WOOD[int(aPos.w) - 1].w, leaf);
   vCol = leaf > 0.5 ? SHEET[int(aCard.z + 0.5)] : WOOD[int(aPos.w) - 1].rgb;
@@ -207,13 +213,17 @@ void main() {
 export const SHOT_FS = `#version 300 es
 precision mediump float;
 in vec3 vN;
+in highp vec3 vP;
+uniform highp vec2 uSide;
 ${PART}
 ${LEAFY}
+${EDGE}
 ${CROWN}
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oWay;
 void main() {
   vec4 c = leafy();
+  c.a *= edge(vP, vec3(uSide, 0.0));
   if (c.a < (vOf.x == ${TWIGS} ? 0.1 + 0.8 * dither() : 0.4)) discard;
   vec3 n = normalize(vN);
   n /= abs(n.x) + abs(n.y) + abs(n.z);
@@ -301,12 +311,13 @@ ${PART}
 ${TILE}
 void main() {
   vec3 at = tile(dither() < vSide ? vOf.y : vOf.x);
-  vec4 t = texture(uShots, at);
-  highp vec2 u = at.xy * vec2(textureSize(uShots, 0).xy), x = dFdx(u), y = dFdy(u);
+  // How much of it a pixel covers goes by the tree: from one side to the other its place jumps.
+  highp vec2 g = vAt.xy * vec2(0.25, 0.5), gx = dFdx(g), gy = dFdy(g), size = vec2(textureSize(uShots, 0).xy), x = gx * size, y = gy * size;
+  vec4 t = textureGrad(uShots, at, gx, gy);
   float a = t.a * (1.0 + 0.2 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
   a = (vOf.z == ${TWIGS} ? part(t.a * 0.999) : clamp((a - 0.42) / max(fwidth(a), 0.25) + 0.5, 0.0, 1.0)) * part(vShow);
   if (a < 0.1) discard;
-  vec4 w = texture(uShotWays, at);
+  vec4 w = textureGrad(uShotWays, at, gx, gy);
   vec3 c = t.rgb / max(t.a, 0.01) / 0.9;
   w.xyz /= max(w.a, 0.01);
   highp vec3 n = vec3(w.xy * 2.0 - 1.0, 0.0);

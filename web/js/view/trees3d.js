@@ -106,10 +106,12 @@ class Grower {
     });
     const deep = Math.round(lumps.length * n * inside * (level ? 0.6 : 1));
     for (let i = 0; i < deep; i++) {
-      const l = lumps[i % lumps.length], a = i * GOLDEN, k = this.span(0, 0.55);
-      const at = [l[0] + (C[0] - l[0]) * 0.35 + Math.cos(a) * l[3] * k, l[1] + (C[1] - l[1]) * 0.35 + Math.sin(a) * l[3] * k, l[2] + (this.rnd() - 0.5) * l[4]];
+      // As large as their lump leaves room for: one that came out of it would be a black spot in the light.
+      const l = lumps[i % lumps.length], a = i * GOLDEN, k = this.span(0, 0.45), w = Math.min(big * 1.35, l[3] * 0.85, l[4]);
+      const at = [l[0] + (C[0] - l[0]) * 0.35 + Math.cos(a) * l[3] * k, l[1] + (C[1] - l[1]) * 0.35 + Math.sin(a) * l[3] * k,
+        l[2] + Math.min((this.rnd() - 0.5) * l[4], l[4] * 0.75 - w)];
       const o = unit(at.map((c, m) => (c - C[m]) / R[m] + 1e-3));
-      this.card(at, o, unit([Math.cos(a * 1.3), Math.sin(a * 1.3), (this.rnd() - 0.5) * 0.8]), [0, 0, 1], big * 1.35, big * 1.35, dark * 0.8);
+      this.card(at, o, unit([Math.cos(a * 1.3), Math.sin(a * 1.3), (this.rnd() - 0.5) * 0.8]), [0, 0, 1], w, w, dark * 0.8);
     }
   }
 
@@ -156,7 +158,8 @@ class Grower {
         const a = ((i + row * 0.5 + this.rnd() * 0.45) / n) * 2 * Math.PI, l = r * this.span(0.82, 1.14), o = [Math.cos(a), Math.sin(a), 0], side = [-o[1], o[0], 0];
         const along = unit([o[0], o[1], -droop * this.span(0.6, 1.25)]), flat = unit(cross(side, along).map((c, j) => c + side[j] * (this.rnd() - 0.5) * 1.5));
         const at = [o[0] * l * 0.54, o[1] * l * 0.54, z - droop * l * 0.4];
-        this.card(at, unit([o[0], o[1], 0.5]), flat, along, Math.max(0.028, l * wide) * more, l * 0.52 * (level ? 1.1 : 1), tone * this.span(0.84, 1.08) * (0.86 + 0.14 * t));
+        this.card(at, unit([o[0], o[1], 0.5]), flat, along,
+          Math.max(level ? 0.042 : 0.028, l * wide) * more, l * 0.52 * (level ? 1.1 : 1), tone * this.span(0.84, 1.08) * (0.86 + 0.14 * t));
       }
     }
     // Within, round the trunk: dark, and never quite dark.
@@ -165,7 +168,8 @@ class Grower {
       const t = (i + 0.3) / inner, z = z0 + (z1 - z0) * t * 0.88, h = ((z1 - z0) / inner) * 0.8, a = i * GOLDEN;
       for (const b of [a, a + Math.PI / 2]) {
         const o = [Math.cos(b), Math.sin(b), 0];
-        this.card([0, 0, z + h * 0.55], unit([o[0], o[1], 0.4]), o, [0, 0, 1], reach(t) * (level ? 0.5 : 0.72), h, tone * dark * (level ? 1.2 : 1), this.leaf, 0.1 + z * z);
+        this.card([0, 0, Math.min(z + h * 0.55, z1 - h * 1.3)], unit([o[0], o[1], 0.4]), o, [0, 0, 1], reach(t) * (level ? 0.5 : 0.72), h, tone * dark * (level ? 1.2 : 1),
+          this.leaf, 0.1 + z * z);
       }
     }
   }
@@ -183,7 +187,7 @@ class Grower {
       }
       if (!(i % 2) && !this.bare) for (const b of [i * GOLDEN, i * GOLDEN + 1.57]) {
         const o = [Math.cos(b), Math.sin(b), 0];
-        this.card([0, 0, z], unit([o[0], o[1], 0.3]), o, [0, 0, 1], r(t) * 0.9, big * 1.3, 0.5, this.leaf, 0.1 + z * z);
+        this.card([0, 0, Math.min(z, z1 - big * 1.6)], unit([o[0], o[1], 0.3]), o, [0, 0, 1], r(t) * 0.9, big * 1.3, 0.5, this.leaf, 0.1 + z * z);
       }
     }
   }
@@ -250,7 +254,7 @@ const SHAPES = {
   } },
   larch: { leaf: 'fir', grow: g => {
     g.limb([[0, 0, -0.02], [0.004, 0, 0.4], [0, 0, 0.95]], [0.0135, 0.009, 0.002], PINE);
-    g.tiers(0.26, 0.98, 14, t => 0.165 * Math.min(1, 0.5 + 2.2 * t) * (1 - t) ** 0.7 + 0.012, { gap: 42, droop: 0.24, dark: 0.62, wide: 0.36 });
+    g.tiers(0.26, 0.98, 14, t => 0.165 * Math.min(1, 0.5 + 2.2 * t) * (1 - t) ** 0.7 + 0.012, { gap: 48, droop: 0.24, dark: 0.62, wide: 0.36 });
   } },
   cedar: { leaf: 'fir', grow: g => {
     g.limb([[0, 0, -0.02], [0, 0, 0.5], [0, 0, 0.9]], [0.0125, 0.009, 0.003], RED);

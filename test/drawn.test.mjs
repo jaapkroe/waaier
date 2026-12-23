@@ -237,10 +237,11 @@ test('a rider keeps the look of its name', () => {
 // Every kind of tree is some 1 m tall near by and further on, its crown begins
 // and ends where the build believes it does (KIND's low and wide, by which none
 // hangs in the road), and further on it is as large and as light, of fewer triangles.
+// What is dark within a crown does not stick out of its top, a black hat in the sun.
 test('a tree is as tall, as wide and as light near by as further on, and hangs as low as the build believes', () => {
   for (const kind of TREES) for (const bare of BARE.includes(kind) ? [false, true] : [false]) {
     const [near, mid, high] = [[0, 1], [1, 1], [0, 2]].map(([level, detail]) => {
-      const m = model(kind, level, detail, bare), of = { n: m.length / CORNER / 3, top: 0, low: 9, wide: 0, tone: 0, area: 0 };
+      const m = model(kind, level, detail, bare), of = { n: m.length / CORNER / 3, top: 0, low: 9, wide: 0, tone: 0, area: 0, lit: 0, dark: 0 };
       assert.ok(m.every(Number.isFinite), kind);
       for (let i = 0; i < m.length; i += CORNER) {
         assert.ok(Math.abs(Math.hypot(m[i + 4], m[i + 5], m[i + 6]) - 1) < 1e-3, `${kind}: the way it faces`);
@@ -251,6 +252,8 @@ test('a tree is as tall, as wide and as light near by as further on, and hangs a
         if (r > 0.08) of.low = Math.min(of.low, m[i + 2]);
         of.area++;
         of.tone += m[i + 7];
+        const k = m[i + 7] > 0.62 ? 'lit' : 'dark';
+        of[k] = Math.max(of[k], m[i + 2]);
       }
       return { ...of, tone: of.tone / of.area };
     });
@@ -258,6 +261,7 @@ test('a tree is as tall, as wide and as light near by as further on, and hangs a
     assert.ok(high.n >= near.n, `${kind}: as full at the high detail, or fuller`);
     assert.ok(mid.n < near.n * 0.5, `${kind}: ${mid.n} further on, ${near.n} near by`);
     assert.ok(near.n < 1100 && mid.n <= 280, `${kind}: ${near.n} and ${mid.n} triangles`);
+    for (const m of [near, mid, high]) assert.ok(m.dark < m.lit, `${kind}: what is dark within it stands out of its top, ${m.dark.toFixed(3)} and ${m.lit.toFixed(3)}`);
     for (const m of [near, mid]) {
       // The corners of the larger cards, where their picture is open, stick out further.
       const more = m === mid ? 0.15 : 0.05;
