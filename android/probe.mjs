@@ -23,17 +23,16 @@ const t0 = Date.now(), say = text => console.log(`${((Date.now() - t0) / 1000).t
 // The window the keys go to.
 const front = () => /mCurrentFocus=(.*)/.exec(quiet('shell', 'dumpsys', 'window'))?.[1] || 'none';
 const inFront = () => front().includes(APP);
-// Android's back, with the app in front, until it did what it should. A key
-// is lost where a slow emulator has the app's window drawn but not yet in
-// front, or one of its own over it: then once more.
-async function back(what, done) {
-  for (let left = 3; ; left--) {
-    await until('the app in front', inFront, 30000).catch(e => { throw new Error(`${e.message}, but ${front()}`); });
-    adb('shell', 'input', 'keyevent', 'BACK');
-    if (await until(what, done, 8000).catch(() => false)) return;
-    say(`not yet: ${what}; in front: ${front()}`);
-    if (left === 1) throw new Error('never: ' + what);
-  }
+// The app in front, opened again where it is not.
+async function show() {
+  let last = '';
+  await until('the app in front', async () => {
+    if (inFront()) return true;
+    last = front();
+    adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`);
+    await sleep(2000);
+    return inFront();
+  }, 30000).catch(e => { throw new Error(`${e.message}, but ${last}`); });
 }
 
 // The page of the app, over the inspector's socket.
@@ -80,6 +79,8 @@ try {
   adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable');
   adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', '1800000');
   adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'); // of the emulator's own apps, just started
+  // A phone that has just started brings its home screen late, over an app opened before it.
+  await until('the phone’s home screen', () => /launcher/i.test(front()), 60000).catch(e => say(`${e.message}, but ${front()}`));
   say(adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`).replace(/\s+/g, ' '));
   await sleep(1500);
   picture('start');
@@ -92,11 +93,13 @@ try {
   // Back closes a sheet, and at home puts the app away as it is.
   await page.run("document.querySelector('.home .trainer').click()");
   await until('a sheet', () => page.run("!!document.querySelector('dialog[open]')"));
-  await back('back closing the sheet', () => page.run("!document.querySelector('dialog[open]')"));
+  await show();
+  adb('shell', 'input', 'keyevent', 'BACK');
+  await until('back closing the sheet', () => page.run("!document.querySelector('dialog[open]')"), 10000).catch(e => { throw new Error(`${e.message}; in front: ${front()}`); });
   if (!inFront()) throw new Error('back left the app with a sheet open');
-  await back('back leaving the app', () => !inFront());
-  adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`);
-  await until('the app again', inFront, 20000);
+  adb('shell', 'input', 'keyevent', 'BACK');
+  await until('back leaving the app', () => !inFront(), 10000);
+  await show();
   if (!await page.run("!!document.querySelector('.home .trainer')")) throw new Error('the page started again');
 
   say('back closes a sheet, and leaves the app at home');
