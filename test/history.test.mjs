@@ -225,3 +225,12 @@ test('a few lines about a ride, for where it is sent: how many rode along, not w
     'Posbank. Average 100 W, NP 100 W, TSS 0 (FTP estimated). Ridden with Waaier.']);
   assert.match(H.describe(ride(1, [100], { meta: { name: 'X', partners: ['a'], race: { place: 11, of: 12 } } }))[1], /, with one other\. 11th of 12\./);
 });
+
+// After a ramp test the highest heart rate is offered as the maximum: held for
+// some seconds, as a strap says an odd beat now and then.
+test('the highest heart rate held', () => {
+  const at = hrs => hrs.map((hr, i) => [i, 200, 90, hr, 8, i * 8]);
+  assert.equal(H.topHeart(at([150, 151, 230, 152, 153, 154, 154, 155, 155, 156])), 154);
+  assert.equal(H.topHeart(at([undefined, undefined, 180])), 0, 'too short');
+  assert.equal(H.topHeart(at(Array(20).fill(0))), 0, 'without a strap');
+});

@@ -582,6 +582,14 @@ try {
   // Past where it ends at the FTP, in the 16th stair: no time to go, it is up to you.
   await t.page.evaluate(async () => { const { app } = await import('/js/main.js'); const W = await import('/js/engine/workout.js'); app.session.op('seek', W.startOf(app.session.workout, 16)); });
   await until('no time to go', async () => /^daarna 1:00 op \d+ W$/.test(await t.page.locator('.then').innerText()));
+  // Legs that turn slower and fall short: no word to pedal faster, but that one may stop.
+  await t.page.evaluate(async () => {
+    const { sensors } = await import('/js/ble/sensors.js');
+    clearInterval(sensors.demo.timer);
+    sensors.demo.timer = setInterval(() => sensors.put('trainer', { power: 200, cadence: 55, hr: 170 }), 500);
+  });
+  const line = () => t.page.locator('.shelter').innerText();
+  await until('told that one may stop', async () => (await line()) === 'Kun je niet meer? Dan mag je stoppen: tik op ‘Ik kan niet meer’.');
   await sleep(31000); // a ride is kept from 30 seconds on
   await enough.click();
   await until('cooling down', () => peek(t.page, '(app) => app.session.target().at.i === app.session.workout.steps.length - 1'));

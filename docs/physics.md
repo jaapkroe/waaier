@@ -287,6 +287,8 @@ From what was kept of each second you rode (`web/js/engine/history.js`):
 - **An FTP to take**: from a ramp test, or 0.95 · the best 20 minutes of a ride
   when that is more than you had. A ride can show that you are stronger, not
   that you are weaker.
+- **A maximum heart rate to take**: from a ramp test, the highest beats held for
+  5 s, when that is over the maximum the app counted with.
 - **Fitness, fatigue and form** (Coggan's CTL, ATL and TSB), every day with a
   ride or without:
 

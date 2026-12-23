@@ -470,6 +470,10 @@ export function rideScreen(app) {
     coachEl.classList.toggle('icons', [coachEl, ...coachEl.querySelectorAll('.btn')].some(e => e.scrollWidth > e.clientWidth + 1));
   };
 
+  // On the stairs of a ramp test, ridden until one cannot go on.
+  const stairs = s.test && stairsOf(s.workout);
+  const onStairs = () => !!stairs && s.elapsed >= startOf(s.workout, stairs.from) && s.elapsed < afterStairs(s.workout);
+
   let drawn = '';
   // The map in the corner, where the route is on the map and it is chosen
   // (settings): made as it is turned on.
@@ -491,8 +495,7 @@ export function rideScreen(app) {
     if (!room) return;
     const c = s.clock;
     // A ramp test, alone: on its stairs, who cannot go on ends it.
-    const st = s.test && s.solo && stairsOf(s.workout);
-    const climbing = !!st && s.elapsed >= startOf(s.workout, st.from) && s.elapsed < afterStairs(s.workout);
+    const climbing = s.solo && onStairs();
     // Who no longer leads leaves the coach's screen: the watts and the
     // word to everyone are the leader's.
     if (!s.leads) boardOn = false;
@@ -664,6 +667,10 @@ export function rideScreen(app) {
       `Heart rate above ${t.hr}. Ease off: the watts come down by themselves.`)
       : T(`Hartslag boven ${t.hr}. Doe wat rustiger.`, `Heart rate above ${t.hr}. Ease off a little.`);
     if (jp && offFor.power >= 8) {
+      // Falling short is how a test ends: no word to push on, but that one may stop.
+      if (jp.way > 0 && onStairs() && !(s.erg && v.cadence >= 60)) return s.solo
+        ? T('Kun je niet meer? Dan mag je stoppen: tik op ‘Ik kan niet meer’.', 'Cannot go on? Then you may stop: tap ‘I cannot go on’.')
+        : T('Kun je niet meer? Dan ben je klaar: trap rustig uit.', 'Cannot go on? Then you are done: spin easy.');
       if (s.erg) return (v.cadence || 0) < 60 ? T('De trainer haalt je doel niet: trap sneller.', 'The trainer cannot reach your target: pedal faster.') : '';
       const n = Math.max(5, Math.round(Math.abs(jp.off) / 5) * 5);
       return jp.way > 0 ? T(`Al ${secs(offFor.power)} onder je doel: trap ${n} W harder.`, `${secs(offFor.power)} under your target: push ${n} W more.`)

@@ -1,7 +1,7 @@
 // After the ride: the numbers, and where they go. And the rides before it.
 import { KEPT, backup, merge, read, settle, zip } from '../engine/backup.js';
 import { encode } from '../engine/fit.js';
-import { EFFORTS, against, countWith, describe, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, totals, zoneTimes } from '../engine/history.js';
+import { EFFORTS, against, countWith, describe, efforts, ftpFrom, ftpTrend, hrTimes, load, powerRecords, topHeart, totals, zoneTimes } from '../engine/history.js';
 import { apart } from '../engine/kit.js';
 import { BADGES, earned, ranking, result, roadRecords, streak, update } from '../engine/race.js';
 import { fits } from '../engine/workout.js';
@@ -206,6 +206,22 @@ function ftpBoard(ride, x) {
   return off ? h('div', { class: 'board alert' }, h('p', {}, h('b', {}, T('Geen FTP uit deze test. ', 'No FTP from this test. ')), off)) : null;
 }
 
+// After a ramp test, ridden until one can do no more: a heart rate over the
+// maximum the app counts with is a better one, to take; the ride's own zones
+// count with it then too.
+function heartBoard(ride, last) {
+  const top = Math.min(230, topHeart(ride.samples)), now = myMaxHr();
+  if (!last || !ride.meta.test || top <= now) return null;
+  return h('div', { class: 'board alert' }, h('p', {}, h('b', {}, T(`Je hartslag kwam tot ${top}. `, `Your heart rate went up to ${top}. `)),
+    me.maxhr ? T(`Je maximum staat op ${now}.`, `Your maximum is set at ${now}.`) : T(`Je maximum was geschat op ${now}.`, `Your maximum was estimated at ${now}.`)),
+  btn(T(`Reken voortaan met ${top} als maximum`, `Use ${top} as your maximum from now on`), () => {
+    Object.assign(ride.meta, { maxhr: top, hrEst: false });
+    rides.put(ride).catch(() => note(T('Bewaren lukt niet.', 'Saving failed.'), { kind: 'bad' }));
+    changeMe({ maxhr: top });
+    note(T('Aangepast.', 'Changed.'));
+  }, { cls: 'go' }));
+}
+
 // The best of each effort; PR: more than in any ride before it.
 function effortBoard(ride, before) {
   const e = efforts(ride);
@@ -400,6 +416,8 @@ export function summary(app, { ride, fresh, why = '' }) {
       // Ridden in a group: everyone's ride beside it, as their numbers come in.
       fresh && !!m.code && m.code === net.code && btn(T('De groep na de rit', 'The group after the ride'), () => groupSheet(),
         { ic: 'bars', cls: 'wide' }),
+      // What a test was ridden for comes first.
+      m.test && [ftpBoard(ride, fx), heartBoard(ride, last)],
       h('div', { class: 'stats main' }, stat(fmt.time(s.secs), '', T('gereden', 'ridden')),
         stat(fmt.km(s.dist), 'km', T('afstand', 'distance')), stat(s.power, 'W', T('gemiddeld', 'average'))),
       roadBoard(ride, app.config.tiles),
@@ -408,7 +426,7 @@ export function summary(app, { ride, fresh, why = '' }) {
         fresh && weeks > 1 && h('p', {}, T(`Je rijdt nu ${weeks} weken op rij.`, `You have ridden ${weeks} weeks in a row.`))),
       feltBoard(ride, refresh),
       graphBoard(ride, est, m.est && !me.ftp && !fx?.offer),
-      ftpBoard(ride, fx),
+      !m.test && ftpBoard(ride, fx),
       h('div', { class: 'stats' },
         stat(s.np, 'W', T('genormaliseerd (NP)', 'normalized (NP)'), meaning('np')), stat(fmt.num(s.if, 2), '', T('intensiteit (IF)', 'intensity (IF)'), IF(ride, est)),
         stat(s.tss, '', T('belasting (TSS)', 'load (TSS)'), TSS(m)), stat(s.kj, 'kJ', T('arbeid', 'work')),

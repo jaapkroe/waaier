@@ -571,17 +571,17 @@ try {
 
   // A hard ride: its best 20 minutes say the FTP is higher. Taken, it is said to be set.
   // A test: its target the watts, and the last minute `harder` than that, ERG off.
-  const ridden = (name, watts, secs, meta = {}, harder = 0) => jp.evaluate(async ([n, w, t, m, more]) => {
+  const ridden = (name, watts, secs, meta = {}, harder = 0, hr = 0) => jp.evaluate(async ([n, w, t, m, more, beats]) => {
     const { me, rides } = await import('/js/store.js');
     const { Recorder, stats } = await import('/js/engine/recorder.js');
     const rec = new Recorder({ start: Date.now() - t * 1000, ftp: me.ftp, kg: 72, name: n, ...m });
     for (let k = 0; k < t; k++) {
-      rec.add({ power: w + (k >= t - 60 ? more : 0), cadence: 90, v: 10, d: k * 10, ...(m.test ? { aim: w, step: 1 } : {}) });
+      rec.add({ power: w + (k >= t - 60 ? more : 0), cadence: 90, hr: beats && Math.round(beats - (t - k) / 10), v: 10, d: k * 10, ...(m.test ? { aim: w, step: 1 } : {}) });
       rec.samples.at(-1)[0] = k;
     }
     await rides.put({ id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, rec.meta.ftp) });
     return rec.meta.start;
-  }, [name, watts, secs, meta, harder]);
+  }, [name, watts, secs, meta, harder, hr]);
   const setFtp = ftp => jp.evaluate(async x => (await import('/js/main.js')).changeMe({ ftp: x }), ftp);
   const take = jp.getByRole('button', { name: /^Reken voortaan met/ });
   const hard = await ridden('Hard', 300, 1500);
@@ -636,8 +636,18 @@ try {
 
   // A ramp test ridden as one: its FTP, taken, and then said to be set. Its
   // last minute 110 W harder than the stairs asked counts as the stairs.
-  const rampRide = await ridden('FTP-test (ramp)', 340, 600, { test: true }, 110);
+  // What it was ridden for stands on top; and the heart rate it went up to,
+  // over the maximum the app counted with, is offered as the maximum.
+  const rampRide = await ridden('FTP-test (ramp)', 340, 600, { test: true, maxhr: 185, hrEst: true }, 110, 197);
+  await jp.evaluate(async () => (await import('/js/main.js')).changeMe({ maxhr: 0, age: 0 }));
   await at(rampRide);
+  assert.match(await jp.locator('.page > .board').first().innerText(), /^Je FTP volgens deze test/, 'on top');
+  await jp.getByText('Je hartslag kwam tot 197. Je maximum was geschat op 185.').waitFor();
+  await jp.getByRole('button', { name: 'Reken voortaan met 197 als maximum' }).click();
+  await jp.waitForFunction(() => JSON.parse(localStorage.getItem('waaier.me')).maxhr === 197);
+  for (let i = 0; i < 20 && (await stored(rampRide)).meta.maxhr !== 197; i++) await sleep(100);
+  assert.deepEqual((({ maxhr, hrEst }) => [maxhr, hrEst])((await stored(rampRide)).meta), [197, false], 'the ride counts with it');
+  assert.equal(await jp.getByText('Je hartslag kwam tot 197.').count(), 0, 'taken once');
   await jp.getByText('Je FTP volgens deze test: 255 W.').waitFor();
   await jp.getByText('Dat is 75% van je beste minuut op de trappen, 340 W.').waitFor();
   const was = (await stored(rampRide)).stats;

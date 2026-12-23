@@ -93,6 +93,9 @@ export function countWith(ride, ftp) {
   return ride;
 }
 
+// The highest heart rate held for 5 s: one odd beat of a strap is no maximum.
+export const topHeart = samples => samples.reduce((top, _, i) => (i < 4 ? top : Math.max(top, Math.min(...samples.slice(i - 4, i + 1).map(x => x[3] || 0)))), 0);
+
 // ---------- all rides ----------
 
 const day = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
