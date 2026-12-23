@@ -155,9 +155,9 @@ export class Bunch {
       else till = Math.min(till, o.y - MIN);
     });
     s.busy = near.length > 0;
-    s.tight = false;
+    s.tight = from > till;
     if (!near.length) return home;
-    if (from > till) return clamp((from + till) / 2, s.lo, s.hi); // no room between two: in the middle
+    if (s.tight) return clamp((from + till) / 2, s.lo, s.hi); // no room between two: in the middle, and they make some
     const mine = list.find(o => o.me && o !== s && o.y !== null && Math.abs(o.d - s.d) < 10);
     const at = fresh ? home : s.y, last = fresh ? home : s.to;
     let best = clamp(at, from, till), least = Infinity;
@@ -174,7 +174,7 @@ export class Bunch {
       }
       if (cost < least - 1e-6) [best, least] = [y, cost];
     }
-    s.tight = near.some(n => n.beside && away(best, n) < MIN - 0.05);
+    s.tight = near.some(n => n.beside && Math.min(away(best, n), away(at, n)) < MIN - 0.05);
     return best;
   }
 

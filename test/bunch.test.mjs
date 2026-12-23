@@ -107,6 +107,18 @@ test('where the road narrows on my side, I move in and who rides beside me makes
   assert.ok(close > 0.5, `no closer than ${close.toFixed(2)} m`);
 });
 
+// Two ride 0.7 to 0.85 m apart, and a third comes up between them, too fast to
+// drop behind either in time: they rode 2.2 s in each other.
+test('two with no room between them for who comes up there make room', () => {
+  for (const [y, gap, dx] of [[-0.5, 0.7, 0.6], [-0.2, 0.7, 0.3], [-0.16, 0.85, 0.3], [0, 0.85, 0.3]]) {
+    let secs = 0;
+    ride([{ id: 'a', d: 100, v: 5.2, y: y - gap }, { id: 'b', d: 100, v: 4.9, y }, { id: 'x', d: 98.2, v: 7, y: y - dx }], 12, { each: (t, p) => {
+      if (through(p.a, p.x) || through(p.b, p.x)) secs += 0.05;
+    } });
+    assert.ok(secs < 1, `${secs.toFixed(1)} s in each other, from ${y} m`);
+  }
+});
+
 test('the company of nine on the road, a minute and a half: nobody through another for long, nobody jumps', () => {
   for (const [seed, wkg, grade] of [[7, 0, 0], [8, 2.6, 0], [9, 0, 0.07]]) {
     const ftp = 265, noise = seeded(seed + 101), me = new Ride({ ftp, kg: 72, d: 7.7 }), co = new Company(Object.keys(RIDERS).slice(0, 9), { ftp, kg: 72, even: false, wkg, random: seeded(seed) });
