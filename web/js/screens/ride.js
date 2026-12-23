@@ -708,9 +708,10 @@ export function rideScreen(app) {
     : s.watching ? [x.p].flat().map(p => fmt.pct(p)).join('–') : [x.p].flat().map(p => inUnit(s.wattsAt(p))).join('–') + unit());
 
   // All the ride says at one moment in one note, or each would put out the
-  // one before at once.
+  // one before at once. It is of the ride alone: gone with it (close), not
+  // over the numbers after it.
   function say(list) {
-    if (list.length) note(list.map(x => x[0]).join(' '), { ms: Math.max(...list.map(x => x[1])) });
+    if (list.length) note(list.map(x => x[0]).join(' '), { ms: Math.max(...list.map(x => x[1])), kind: 'passing' });
   }
 
   function numbers() {
@@ -1094,6 +1095,6 @@ export function rideScreen(app) {
   refresh();
   numbers();
   raf = requestAnimationFrame(loop);
-  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); mo.close();
+  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); mo.close(); document.querySelector('#note.passing')?.classList.remove('show');
     street?.close(); world3d?.close(); was?.close(); removeEventListener('keydown', calm); } };
 }

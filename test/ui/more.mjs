@@ -721,7 +721,7 @@ try {
   await z.page.getByRole('button', { name: /^Los/ }).first().click();
   await z.page.locator('dialog[aria-label="Trainingen"]').waitFor({ state: 'detached' });
   await zap('Start');
-  await until('words and riding free, at once', async () => (await flag()) === 'Vrij rijden · 0:30\nDe trainer laat je even los' && (await z.page.locator('#note').innerText()) === 'Welkom.', 15000);
+  await until('words and riding free, at once', async () => (await flag()) === 'Vrij rijden · 0:30\nDe trainer laat je even los' && (await z.page.locator('#note.passing').innerText()) === 'Welkom.', 15000);
   console.log('ok  workout files: .zwo with ramps, free, all out, words and its description; .erg in watts; out as .zwo and FIT; ridden free with the trainer let go, from the first second on');
 
   // A plan: the next workout ready in the list; ridden for the most part,
@@ -958,9 +958,12 @@ try {
   // Two laps more for the list of my times: each counted once.
   await peek(q.page, `(app) => app.session.records.push({ id: 'lap', secs: 754, was: 800, pr: true }, { id: 'lap', secs: 760, was: 754 })`);
   await tap('Stop');
+  // What the ride said last goes with it, not over the numbers after it.
+  await q.page.evaluate(async () => (await import('/js/ui.js')).note('Rij rustig uit.', { ms: 60000, kind: 'passing' }));
   await tap(/Stop en bewaar/);
   const result = q.page.locator('.board', { has: q.page.getByRole('heading', { name: 'Uitslag' }) });
   await result.waitFor();
+  assert.equal(await q.page.locator('#note.show').count(), 0);
   // Read again where the screen was drawn anew meanwhile: what it left has no lines of text.
   let places = [];
   await until('three places', async () => { places = await result.locator('.places li').allInnerTexts(); return places.length === 3 && places.every(x => /^\d\s/.test(x)); });
