@@ -528,7 +528,7 @@ export function fileWays(W) {
     const seg = [[r.P[t - 1].x, r.P[t - 1].y], [r.P[t].x, r.P[t].y]];
     file(boxOf(seg, r.hw), [...seg, r.hw], decks);
   }
-  for (const [, pts] of world.rails || []) for (let i = 1; i < pts.length; i++) {
+  for (const { pts } of W.tracks) for (let i = 1; i < pts.length; i++) {
     file(boxOf(pts.slice(i - 1, i + 1), RAIL_DECK[0] / 2), [pts[i - 1], pts[i], RAIL_DECK[0] / 2], decks);
   }
   const offWays = (pad, at = filed) => (x, y) => {

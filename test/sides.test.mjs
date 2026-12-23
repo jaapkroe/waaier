@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../web/js/engine/scenery.js';
+import { VEHICLES } from '../web/js/engine/actors.js';
 import { REGIONS } from '../web/js/engine/looks.js';
 import { CLASS, WATER, WATER_MAT } from '../web/js/engine/world/land.js';
 import { EX } from '../web/js/engine/world/levels.js';
@@ -29,8 +30,15 @@ function world({ z, k = 'secondary', land = 2, style = 'alps', country = 'FR', b
   const route = { n, step: total / (n - 1), total, loop: false, lat, lon, ele, grade: ele.map(() => 0) };
   const made = { id: 't', lat0: LAT, lon0: LON, style, land: country, near: new S.Grid(g, heights), cls: new S.Grid(c, cls), far: null, view: null, houses: [], trees: [], roads: [],
     own: Array(n).fill([k, null]), ...more };
-  return { world: made, route, s: S.build(made, route, { detail: more.detail ?? 1 }) };
+  const make = { s: S.build, W: S.raise }, once = {}, of = k => (once[k] ||= make[k](made, route, { detail: more.detail ?? 1 }));
+  return { world: made, route, get s() { return of('s'); }, get W() { return of('W'); } };
 }
+// The corners of its triangles of a kind, [x, y, z] each; and its fittings of those kinds, {x, y, z, l, w, h, turn}.
+const corners = (s, kind) => { const out = []; for (let r = s.runs[kind], i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) out.push([...s.pos.subarray(s.idx[n] * 3, s.idx[n] * 3 + 3)]); return out; };
+const fitted = (W, ...kinds) => [...W.blocks.values()].flatMap(b => kinds.flatMap(k => {
+  const { n, f, s } = b.fits[k] || { n: 0 };
+  return Array.from({ length: n }, (_, i) => ({ x: f[i * 8], y: f[i * 8 + 1], z: f[i * 8 + 2], l: s[i * 16 + 6] / 200, w: s[i * 16 + 7] / 200, h: s[i * 16 + 8] / 200, turn: (s[i * 16 + 9] * 2 * Math.PI) / 65536 }));
+}));
 // The triangles over (x, y), topmost first: [its height there, what it is of].
 function over(s, x, y, kinds = ['close', 'road', 'near']) {
   const out = [];
@@ -467,6 +475,34 @@ test('a railway level with our road crosses it with its rails', () => {
     if (Math.abs(x) < 3.3 && Math.abs(Math.abs(y - 303 - x * 0.02) - 0.72) < 0.15 && Math.abs(z - 100) < 0.15) rails.add(Math.round(x));
   }
   assert.ok(rails.size >= 5, `rails at ${[...rails]} m from its middle`);
+});
+
+test('a railway is in a tunnel where the land goes up as none can, with a mouth at each end, and does not come over our road there', () => {
+  // A hill of 40 m under our road, the railway straight through it.
+  const hill = x => 100 + 40 * Math.exp(-((x / 45) ** 2)), { s } = world({ z: hill, land: 4, rails: [['standard_gauge', [[-290, 300], [290, 300]]]] }), rails = corners(s, 'mark').filter(([x, y]) => Math.abs(y - 300) < 0.9 && Math.abs(x) > 4);
+  assert.ok(rails.some(([x]) => x < -120) && rails.some(([x]) => x > 120), 'its rails lie before and behind the hill');
+  assert.ok(rails.every(([x]) => Math.abs(x) > 60), `none over it, the nearest at ${Math.min(...rails.map(([x]) => Math.abs(x)))} m`);
+  for (const e of [-1, 1]) {
+    const high = corners(s, 'near').filter(([x, y, z]) => x * e > 50 && x * e < 110 && Math.abs(y - 300) < 2.6 && z > hill(x) + 3.5);
+    assert.ok(high.length > 8, `${high.length} corners of a mouth`);
+  }
+  // Along a slope with no more than a hump in it, it runs on.
+  const hump = corners(world({ z: x => 100 + 9 * Math.exp(-(((x - 150) / 60) ** 2)), land: 4, rails: [['standard_gauge', [[20, 300], [290, 300]]]] }).s, 'mark');
+  assert.ok(hump.some(([x, y]) => Math.abs(x - 150) < 4 && Math.abs(y - 300) < 0.9));
+});
+
+test('of a railway out of use only the bridge stands, with the banks up to it; one in use lies beside our road, not on it', () => {
+  const laid = kind => world({ z: () => 100, land: 4, rails: [[kind, [[-250, 300], [-20, 300]]], [kind, [[-20, 300], [20, 300]], 1], [kind, [[20, 300], [250, 300]]]] }).s;
+  const at = (s, x) => corners(s, 'mark').some(([a, b]) => Math.abs(a - x) < 5 && Math.abs(Math.abs(b - 300) - 0.72) < 0.1);
+  const [used, gone] = [laid('standard_gauge'), laid('unknown')];
+  assert.ok(at(used, 0) && at(used, 60) && at(used, 130));
+  assert.ok(at(gone, 0) && !at(gone, 60) && !at(gone, 130), 'its rails lie on the bridge alone');
+  assert.ok(top(gone, 40, 300)[0] > 102 && top(gone, 230, 300)[0] < 100.2, `its bank is ${top(gone, 40, 300)[0]} m high at the bridge, ${top(gone, 230, 300)[0]} m further on`);
+  // Mapped 4 m from the middle of a road 6.5 m wide: moved to its edge, all of its bed off the asphalt.
+  const { s } = world({ z: () => 100, land: 4, rails: [['standard_gauge', [[4, 100], [4, 500]]]] });
+  const rails = corners(s, 'mark').filter(([x, y]) => x > 3.4 && x < 8 && y > 110 && y < 490);
+  assert.ok(rails.length > 200, `${rails.length} corners of its rails`);
+  for (let y = 150; y < 450; y += 7) assert.equal(top(s, 3, y)[1], 'asphalt');
 });
 
 test('a stretch of a route has its own lines, rail, red lanes and banks, where its country has others', () => {
