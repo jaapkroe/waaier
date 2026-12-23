@@ -1,6 +1,7 @@
 // Home: a signpost on the cycle path.
 import { sensors } from '../ble/sensors.js';
 import { saveUnfinished, unfinished } from '../main.js';
+import { net } from '../net.js';
 import { myName } from '../session.js';
 import { me, store } from '../store.js';
 import { T, btn, fill, fmt, h, icon, lang, sheet } from '../ui.js';
@@ -58,11 +59,15 @@ export function home(app) {
         'aria-label': me.name ? T(`${me.name}: instellingen`, `${me.name}: settings`) : T('Instellingen', 'Settings') },
       me.name ? h('i', { class: 'jersey', style: { '--c': hexOf(me.color) } }) : icon('tune'), h('span', {}, me.name || T('Instellingen', 'Settings'))));
     signLine();
-    const left = unfinished();
+    const left = unfinished(), was = net.left();
     const t = sensors.slots.trainer || sensors.slots.meter; // pedals that measure ride too
     const linked = linkedNames();
     fill(foot,
       app.config.old && updateBoard(app),
+      was && h('div', { class: 'board alert' }, h('p', {}, T(`Je zit nog in groep ${was}: je ging er niet uit. Je plek wacht nog even.`,
+        `You are still in group ${was}: you did not leave it. Your place waits a while.`)),
+        h('div', { class: 'row' }, btn(T('Terug naar de groep', 'Back to the group'), () => app.open(was), { cls: 'go' }),
+          btn(T('Laat maar', 'Never mind'), () => { net.forget(); refresh(); }))),
       left && h('div', { class: 'board alert' }, h('p', {},
         T(`Er staat nog een rit van ${fmt.time(left.rec.samples.length)} open.`,
         `There is an unfinished ride of ${fmt.time(left.rec.samples.length)}.`)),

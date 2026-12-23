@@ -33,6 +33,13 @@ const seat = {
 };
 if (store.get('room')) { if (!seat.get()) seat.set(store.get('room')); store.set('room', undefined); }
 
+// The group I am in, {code, at: when last, gone: its page closed}: for the
+// home screen, once its tab or app is closed without leaving the group. While
+// at goes on, its page is open still. A place waits for BACK (forgetRide in room.go).
+const BACK = 30 * 60e3;
+const still = gone => { if (net.online && !net.mate) store.set('last', { code: net.room?.club || net.code, at: Date.now(), ...(gone ? { gone } : {}) }); };
+addEventListener('pagehide', () => still(true));
+
 // As a second screen, {code, key}: the key this phone came in with, its own
 // to come back with (the link's works once), in the tab, not the address.
 const paired = {
@@ -73,6 +80,7 @@ export const net = {
   // The host's key of a club of CLUBS, from its link: for the next join there.
   own(code, key) { tried = { code, key }; },
   drop() {
+    if (want) this.forget();
     want = null;
     ws?.close();
     ws = null;
@@ -82,6 +90,12 @@ export const net = {
   },
   send,
   profile(rider) { if (want) want.rider = rider; send({ t: 'me', rider }); },
+  // The group I was in when its page closed, '' for none; forget: not any more.
+  left() {
+    const x = store.get('last'), ago = Date.now() - x?.at;
+    return x && !this.code && ago < BACK && (x.gone || ago > 90e3) ? x.code : '';
+  },
+  forget() { store.set('last', undefined); },
   // The room's address: /ABCD, or a club's /c/<name>.
   path() { return linkOf(this.room?.club || this.code); },
 };
@@ -136,6 +150,7 @@ function hello(s) {
 function ping(s) {
   if (s !== ws || s.readyState !== 1) return;
   send({ t: 'ping', c: performance.now() });
+  still();
   setTimeout(ping, trip === Infinity ? 1000 : 15000, s);
 }
 
