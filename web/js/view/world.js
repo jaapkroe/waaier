@@ -105,7 +105,7 @@ export class World {
   beside(d) {
     if (!this.land || !this.route?.lat) return [];
     const at = Math.round(place(this.route, Math.max(0, d)).x / 20) * 20;
-    if (at !== this.heard?.at || this.heard.land !== this.land) this.heard = { at, land: this.land, near: this.land.near(at) };
+    if (at !== this.heard?.at || this.heard.land !== this.land) this.heard = { at, land: this.land, near: this.land.near(at, this.graze) };
     return this.heard.near;
   }
 
@@ -139,6 +139,7 @@ export class World {
     pen.bare = kind => season === 'winter' && !pen.green(kind);
     pen.poly = this.poly = (p, colour) => this.#poly(p, colour);
     this.snowAt = z => Math.min(1, Math.max(0, (z - L.snow) / 250));
+    this.graze = L.snow + 75; // where snow lies nothing grazes
   }
 
   // How far gone into the haze what is f m off is: in fog soon, on a clear day hardly.
@@ -433,6 +434,7 @@ export class World {
     for (let n = 0; n <= N; n++) for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
       if (Math.max(Math.abs(a), Math.abs(b)) !== n) continue;
       for (const o of land.field(a0 + a, b0 + b, late(n + 4)) || []) {
+        if (o.z > this.graze) continue;
         if (o.what === 'tractor') { const at = drives(o, this.life); stand({ ...o, ...at, z: land.ele(at.x, at.y) }); } else stand(o);
       }
     }

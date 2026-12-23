@@ -114,6 +114,19 @@ test('the sound gets the animals beside the road, and a stream in the hills', ()
   assert.ok(['cow', 'sheep', 'stream'].every(k => heard.has(k)), [...heard].join());
 });
 
+// On a pass under snow no cow stands in the picture, and none is heard.
+test('where snow lies nothing grazes', async () => {
+  const { World } = await import('../web/js/view/world.js'), route = unpack(ROADS.find(p => p.id === 'furka'));
+  const at = season => {
+    const { canvas } = painter(), w = Object.assign(new World(canvas), { patience: Infinity });
+    w.setSky({ season, time: 'day', weather: 'clear', lat: route.lat[0] });
+    w.draw({ route, d: 5150, dt: 0.03, eye: 0.75, riders: [] });
+    return [w.levels.flatMap(l => l.stands).filter(o => o.what === 'animal').length, w.beside(5150).filter(o => o.kind !== 'stream').length];
+  };
+  assert.ok(at('summer').every(n => n > 0), `summer: ${at('summer')}`);
+  assert.deepEqual(at('winter'), [0, 0]);
+});
+
 // A road the map says nothing of: land by rule, along its own line.
 test('a rider’s own road has land made by rule, the open road a polder', () => {
   const hill = build('Berg', Array.from({ length: 300 }, (_, i) => ({ lat: 45 + 0.0008 * Math.sin(i / 12) + i * 1e-5, lon: 6 + i * 1.2e-4, ele: 900 + i * 6 })));

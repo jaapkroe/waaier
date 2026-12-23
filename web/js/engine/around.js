@@ -235,13 +235,13 @@ export class Land {
 
   // What makes a sound beside the road about d m along it, as the 3D world
   // gives it (nearby): the animals on the fields around, and in the hills the
-  // nearest stream; a ditch in flat land stands still.
-  near(d) {
+  // nearest stream; a ditch in flat land stands still. high: where no animal is any more, as snow lies there.
+  near(d, high = Infinity) {
     const p = this.place(d), [sin, cos] = [Math.sin(p.dir), Math.cos(p.dir)], animals = [];
     const by = (x, y) => ({ d: d + (x - p.x) * sin + (y - p.y) * cos, side: (x - p.x) * cos - (y - p.y) * sin });
     const [a, b, i, j] = [p.x / FIELD, p.y / FIELD, p.x / CELL, p.y / CELL].map(Math.floor);
     for (let q = a - 1; q <= a + 1; q++) for (let r = b - 1; r <= b + 1; r++) {
-      for (const o of this.field(q, r)) if (o.what === 'animal') animals.push({ kind: o.kind, herd: `${q} ${r}`, ...by(o.x, o.y) });
+      for (const o of this.field(q, r)) if (o.what === 'animal' && o.z < high) animals.push({ kind: o.kind, herd: `${q} ${r}`, ...by(o.x, o.y) });
     }
     const streams = [];
     if (this.region.hill) for (let q = i - 2; q <= i + 2; q++) for (let r = j - 2; r <= j + 2; r++) {

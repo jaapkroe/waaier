@@ -736,7 +736,7 @@ along the line of the 3D world, with its camera and lens (`line`, `camera`,
 `lens` in `scenery.js`). Its colours are its own, by region
 (`web/js/view/flat.js`), not the photos' of the 3D world.
 
-It loads no world. What it needs is in `roads/<id>.json`, some 5 to 25 kB
+It loads no world. What it needs is in `roads/<id>.json`, some 7 to 33 kB
 gzipped: `around`, which `routes/around.mjs` makes of the route's world when
 `node routes/routes.mjs` builds the routes (its parts are named there), and
 `water`, `[from, to, piers]` in metres of the road, where it has water on both
