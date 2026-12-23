@@ -1,7 +1,7 @@
 // What hangs over our road where that was hewn into a cliff (stretches.js's
 // roof), in the 3D world (scenery.js): a gallery, a slab of concrete on
 // columns, or half a tunnel, the rock itself.
-import { made } from '../things.js';
+import { earcut, made } from '../things.js';
 import { MAT, ROCK } from './land.js';
 import { ROAD_STEP } from './levels.js';
 import { blend, hex, noise } from './maths.js';
@@ -45,7 +45,8 @@ export function drawRoofs(W) {
     for (const [k, f, on] of [[0, -1, road[n - 1]], [1, 1, road[n + 2]]]) {
       if (on?.has.roof === roof) continue;
       const ids = P[k].map((at, j) => put(at, [ends[k].sa * f, ends[k].ca * f, 0], ends[k].d, sharp ? 8 : j, 0.9));
-      for (let i = 0, j = last; j - i > 1;) { if (j - i > 2) { m.quad(ids[i], ids[i + 1], ids[j - 1], ids[j]); i++; j--; } else { m.tri(ids[i], ids[i + 1], ids[j]); i++; } }
+      const flat = P[k].map(([x, y, z]) => [(x - ends[k].x) * ends[k].ca - (y - ends[k].y) * ends[k].sa, z]);
+      for (const t of earcut(flat)) m.tri(...t.map(i => ids[i]));
     }
     if (sharp && Math.floor(p.d / COLUMN) !== Math.floor((p.d - ROAD_STEP) / COLUMN)) {
       const [x, y, z] = across(p, -p.q.w / 2 - 1, -0.4);
