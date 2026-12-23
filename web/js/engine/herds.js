@@ -38,8 +38,10 @@ const table = (herds, k, z) => (herds.high && z > herds.high[0] ? { ...herds[k],
 
 // The animals on field (a, b): [{kind, x, y, dir, seed}]. dir: which way it
 // looks, rad from the north; seed: 0..1, its own, for how it moves. Most of
-// the herds stand on the side of the field by the road, where one sees them.
+// the herds stand on the side of the field by the road, where one sees them;
+// none stands where a tractor works.
 export function herd(land, a, b) {
+  if (tractor(land, a, b)) return [];
   const { herds } = land.region, spots = [];
   for (let q = 0; q < 5; q++) {
     const x = (a + 0.1 + 0.8 * chance(a, b, q + 1)) * FIELD, y = (b + 0.1 + 0.8 * chance(a, b, q + 11)) * FIELD, k = land.kind(x, y);

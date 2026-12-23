@@ -55,13 +55,14 @@ test('birds sit by the road and fly up as one comes: up and away, and gone', () 
   }
 });
 
-test('a tractor goes up and down its field; a train comes by along the rails, and goes back', () => {
+test('a tractor goes up and down its field, where nothing grazes; a train comes by along the rails, and goes back', () => {
   const land = plain();
   let n = 0;
   for (let a = 0; a < 12; a++) for (let b = 0; b < 25; b++) {
     const o = H.tractor(land, a, b);
     if (!o) continue;
     n++;
+    assert.deepEqual(H.herd(land, a, b), []);
     for (let t = 0; t < 100; t += 3) { const p = H.drives(o, t); assert.ok(p.x > 9 && land.kind(p.x) === 'farm' && Math.hypot(p.x - o.x, p.y - o.y) <= o.len + 1e-9); }
   }
   assert.ok(n > 10, `${n} tractors`);
