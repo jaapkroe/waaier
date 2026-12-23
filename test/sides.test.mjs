@@ -188,7 +188,7 @@ test("where the land falls beside our road its face stands under the road's edge
 });
 
 test("our side ends on the land also where a path beside it goes off down the slope", () => {
-  const { world: w, route } = world({ z: x => 800 - 0.4 * x, roads: [['footway', null, [[5.5, 0], [5.5, 250], [6.5, 270], [6, 290], [9, 330], [30, 360], [60, 420]]]] });
+  const { world: w, route } = world({ z: x => 800 - 0.4 * x, roads: [['path', null, [[5.5, 0], [5.5, 250], [6.5, 270], [6, 290], [9, 330], [30, 360], [60, 420]]]] });
   const W = S.raise(w, route, { detail: 1 });
   let by = 0;
   for (const [n, p] of W.road.entries()) for (const o of W.beside[n]) if (o?.E && !o.leg && !o.water && !o.deck) {
@@ -252,6 +252,10 @@ test('in a town a footway of the map right beside our road is its pavement; one 
     return [150, 290, 430].map(y => Array.from({ length: 48 }, (_, i) => (top(s, 2.7 + i * 0.1, y)[1] === 'slabs' ? '#' : '.')).join('').replace(/(.)\1*/g, '$1')); };
   for (const seen of across(5)) assert.equal(seen.replace(/^\./, ''), '#.', 'one pavement');
   for (const seen of across(5.9)) assert.equal(seen.replace(/^\./, ''), '#.#.', 'a pavement and a footway');
+  // Out of town it is what gives our road one.
+  const out = roads => top(world({ z: () => 50, land: 2, roads }).s, 4.3, 300);
+  assert.equal(out([['footway', null, [[5, 0], [5, 600]]]])[1], 'slabs');
+  assert.ok(out([['footway', null, [[5, 0], [5, 600]]]])[0] > 50.02 && out([])[1] !== 'slabs', 'with a kerb');
 });
 
 // Where a shop stands back from the pavement a few metres the ground between is paved; before a farm it is not.
@@ -496,10 +500,10 @@ test('steps up a bank are steps, each as high as one takes', () => {
   assert.ok(rises.length > 8 && rises.length < 16 && rises.every(v => v > 0.12 && v < 0.24), `${rises.map(v => v.toFixed(2))}`);
 });
 
-// The bank of a road along a slope goes down beyond the footway that runs along it: it went down from the road's edge, with the footway on it.
-test('a footway along our road is level with it, also where the land falls away beyond', () => {
-  const { s } = world({ z: x => 200 - 0.6 * Math.max(0, x - 6), roads: [['footway', null, [[5, 60], [5, 540]]]] });
-  for (let y = 80; y < 520; y += 5) near(top(s, 5, y)[0], 200, 0.3, `the footway at ${y} m`);
+// The bank of a road along a slope goes down beyond the path that runs along it: it went down from the road's edge, with the path on it.
+test('a path along our road is level with it, also where the land falls away beyond', () => {
+  const { s } = world({ z: x => 200 - 0.6 * Math.max(0, x - 6), roads: [['path', null, [[5, 60], [5, 540]]]] });
+  for (let y = 80; y < 520; y += 5) near(top(s, 5, y)[0], 200, 0.3, `the path at ${y} m`);
   assert.ok(top(s, 14, 300)[0] < 197, 'the slope beyond it');
 });
 
@@ -669,6 +673,14 @@ test('the roads beside ours come onto a bridge without a gap or a step, also whe
   assert.ok(over(s, 0, 252).every(([z]) => z > 98.7 || z < 97), 'clear of the bank');
   assert.ok(over(s, 5, 242, ['road']).some(([z]) => z < 99.5 && z > 99), 'the wall under its end');
   assert.ok(over(s, 5, 300).some(([z]) => Math.abs(z - 98.9) < 0.05), 'closed from below');
+});
+
+// The map has stairs from the edge of a bridge down to the bank, and the few metres of path to them on the deck: no scrap of paving lies there.
+test('no scrap of a path to its stairs lies on our bridge', () => {
+  const scrap = [['footway', null, [[0, 300], [5, 300]], 1], ['steps', null, [[5, 300], [5, 312]], 1]], slabs = roads => { const { s } = river({ roads }); let n = 0;
+    for (let x = 1.6; x < 6; x += 0.4) for (let y = 296; y < 314; y += 0.7) n += top(s, x, y)[1] === 'slabs';
+    return n; };
+  assert.equal(slabs(scrap), 0);
 });
 
 test('a road that meets ours at the end of a bridge has its corners there, and no railing across it', () => {
@@ -969,7 +981,8 @@ test('where our road joins its earlier pass there is only asphalt, and no side o
     for (let j = 1; j <= k; j++) pts.push([a + ((c - a) * j) / k, b + ((d - b) * j) / k]);
   }
   const { s } = world({ z: () => 100, pts });
-  // Up the first pass, and over the last metres to it.
+  // Up the first pass, and over the last metres to it. Past those, where both are one road, that has its two sides.
+  for (const x of [-4.2, 4.2]) for (const y of [240, 270, 300]) assert.ok(top(s, x, y)[0] > 99.7 && top(s, x, y)[0] < 100.1, `the verge ${top(s, x, y)[0]} m up at ${x}, ${y}`);
   const spots = Array.from({ length: 40 }, (_, i) => [0.5, 170 + i * 2]);
   for (let m = 1; m < 24; m += 0.5) for (const o of [-1.2, 0, 1.2]) spots.push([-0.87 * m - 0.5 * o, 200 - 0.5 * m + 0.87 * o]);
   for (const [x, y] of spots) {

@@ -41,6 +41,23 @@ export function sampleRoad(W) {
     const i = Math.min(kinds.length - 1, Math.round(d / route.step)), [k, src] = kinds[i] || ['', i];
     road.push({ d, ...place(Math.min(d, route.total - 1e-6)), k, q: roadOf([k], S, kindAt(d + (src - i) * route.step)) });
   }
+  // The road's samples in buckets of 25 m, to find the nearest quickly.
+  const BUCKET = 25;
+  const buckets = new Map();
+  road.forEach((p, n) => { const key = cellKey(Math.floor(p.x / BUCKET), Math.floor(p.y / BUCKET)); (buckets.get(key) || buckets.set(key, []).get(key)).push(n); });
+  // Each sample of the road within R m of (x, y).
+  const around = (x, y, R, fn) => {
+    const r = Math.ceil(R / BUCKET), bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
+    for (let i = bx - r; i <= bx + r; i++) for (let j = by - r; j <= by + r; j++) for (const n of buckets.get(cellKey(i, j)) || []) fn(road[n], n);
+  };
+  // Ridden again it is the same road: of the class, and as wide, as the first time.
+  for (const p of road) {
+    let first = null;
+    around(p.x, p.y, 2, o => {
+      if (o.d < p.d - 40 && Math.abs(o.z - p.z) < OVER_SELF && Math.abs(Math.cos(o.dir - p.dir)) > 0.97 && Math.hypot(o.x - p.x, o.y - p.y) < 2) first ||= o;
+    });
+    if (first) Object.assign(p, { k: first.k, q: first.q });
+  }
   // What it has there (stretches.js), its country's lines and rail where that says nothing. Setts and gravel have no lines.
   const has = new Map(), marks = (l, c) => l && { in: C.edgeIn, side: 0, ...marksOf({ c, ...l }) };
   const rail = C.rail === 'wall' ? { of: 'wall' } : { of: C.tubes ? 'tubes' : 'beam', c: C.rail };
@@ -61,15 +78,6 @@ export function sampleRoad(W) {
     p.ca = Math.cos(p.dir);
     p.sa = Math.sin(p.dir);
   });
-  // The road's samples in buckets of 25 m, to find the nearest quickly.
-  const BUCKET = 25;
-  const buckets = new Map();
-  road.forEach((p, n) => { const key = cellKey(Math.floor(p.x / BUCKET), Math.floor(p.y / BUCKET)); (buckets.get(key) || buckets.set(key, []).get(key)).push(n); });
-  // Each sample of the road within R m of (x, y).
-  const around = (x, y, R, fn) => {
-    const r = Math.ceil(R / BUCKET), bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
-    for (let i = bx - r; i <= bx + r; i++) for (let j = by - r; j <= by + r; j++) for (const n of buckets.get(cellKey(i, j)) || []) fn(road[n], n);
-  };
   // The nearest, in the buckets round it, further and further out: what lies
   // k buckets off is k - 1 of them away or more.
   const nearRoad = (x, y, R) => {

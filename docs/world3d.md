@@ -134,7 +134,8 @@ bridge by itself.
 
 Beside every few metres of road lies what belongs there (`sides.js`,
 `roadside.js`). In the country a worn edge of asphalt, grit and grass. In town a
-kerb, a pavement and a garden or a wall. In the Low Countries now and then a
+kerb, a pavement and a garden or a wall; a footway of the map right beside our
+road is that pavement, and not laid a second time. In the Low Countries now and then a
 ditch, elsewhere where the map has one. The road itself is round, so water runs off, and tilts into a bend; what
 stands or rides on it follows that (`riseOf`).
 

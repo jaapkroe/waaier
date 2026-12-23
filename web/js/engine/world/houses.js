@@ -100,6 +100,7 @@ export function planStreets(W) {
   // The ground before a front w m wide paved, from its wall to the pavement or the street where that is `most` m off or nearer (else a
   // lawn): in pieces of a good metre on the ground as it lies; whether it is. at(s, o): the place s m along it, o m out.
   const yards = new Set(), cell = (x, y) => cellKey(Math.round(x), Math.round(y)), onYard = (x, y) => yards.has(cell(x, y));
+  // Off every way, and our pavement.
   const clearOfWays = offWays(0), lawn = (x, y) => { const own = nearRoad(x, y, 12); return (own.n < 0 || own.d > road[own.n].q.w / 2 + PAVEMENT) && clearOfWays(x, y); };
   const yard = (at, w, most) => {
     const n = Math.max(1, Math.round(w / 1.25)), P = penAt(...at(w / 2, 1), 'road'), slabs = hex(SLABS), STEP = 0.4;
@@ -128,7 +129,7 @@ export function planStreets(W) {
   };
   const stands = []; // [a, b, hw] of the gardens' hedges, walls and fences and the steps before the doors: no car or person stands in one
   const stand = (...a) => { stands.push(a); };
-  const ctx = { yard, stand, pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
+  const ctx = { yard, lawn, stand, pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
     apart: (x, y) => Math.min(toStreet(x, y, 8)?.d ?? 8, behind(x, y)),
     blooms: season !== 'winter' };
   Object.assign(W, { toStreet, facing, drivenThrough, built, inHouse, onYard, stands, ctx });

@@ -74,8 +74,8 @@ class Side {
 // the nearest street, or null), gap (m to its edge), town (whether it stands in one), party ([4]: which of its sides another house stands
 // against: its front, right, back and left, of the length along x), seed, kin}. ctx: {pen(x, y, kind, foot), fit(x, y, foot), detail,
 // region (looks.js), land (its country's rules), glass, fine, whole (LEVELS'), blooms (false: no flowers now), terrace(x, y): room for a table,
-// apart(x, y): m to the nearest road's edge, or to what holds the land beside ours (8: as far or further), stand(a, b, hw): told what stands
-// before it on the ground, from place a to b and hw m to each side}.
+// apart(x, y): m to the nearest road's edge, or to what holds the land beside ours (8: as far or further), lawn(x, y): whether that lies off
+// every road and our pavement, stand(a, b, hw): told what stands before it on the ground, from place a to b and hw m to each side}.
 export function house(ctx, h) {
   const { x, y, len, wid, ang, kind, more = {}, z0, wet } = h;
   const R = ctx.region, { roof, ht } = form(R, h), look = lookOf(R), seed = h.seed, kin = h.kin ?? seed;
@@ -461,15 +461,18 @@ function entrance(D, side, s, room) {
   F.box(lx, ly, D.zf + 1.85, 0.12, 0.13, 0.22, side.turn, DARK, DARK, { of: 'lamp' });
 }
 
-// The home's windows and door on one side, floor by floor, each in its bay: role 'front', 'back' or 'side'.
+// The home's windows and door on one side, floor by floor, each in its bay: role 'front', 'back' or 'side'. No door more than MOUNT m over
+// the ground, whose steps would be a tower of their own: its door is on another side then.
+const MOUNT = 3.6;
 function home(D, side, role, i) {
   const { R, look, seed, kin, zf, floors, storey, F, h, whole } = D, own = R.alike ? kin : seed, gable = role === 'side';
   const n = Math.max(1, Math.floor((side.w - 0.5) / R.bay)), step = side.w / n, [ww, wh] = R.window, w = Math.min(ww * (0.92 + 0.16 * hash(own * 19.1)), step - 0.55);
   const what = pick(R.panes, own * 1.9), shut = look.shutters && hash(seed * 1.3) < R.shuts ? pick(look.shutters, seed) : null, first = { what };
   // One narrow front holds its door and a window.
   const narrow = role === 'front' && n === 1 && side.w > 3.1, bays = narrow ? 2 : n, wide = side.w / bays;
-  const doorAt = role === 'front' ? (joined(D) || narrow ? (hash(kin * 3.3 + Math.round(seed * 7) % 2) < 0.5 ? 0 : bays - 1) : bays % 2 && hash(seed) < 0.6 ? (bays - 1) / 2
+  let doorAt = role === 'front' ? (joined(D) || narrow ? (hash(kin * 3.3 + Math.round(seed * 7) % 2) < 0.5 ? 0 : bays - 1) : bays % 2 && hash(seed) < 0.6 ? (bays - 1) / 2
     : Math.floor(hash(seed * 1.1) * bays)) : -1;
+  if (doorAt >= 0 && zf - D.rise(...side.at((doorAt + 0.5) * wide, 0.5, 0)) > MOUNT) doorAt = -1;
   const few = gable ? 0.42 : 1;
   for (let f = 0; f < floors; f++) {
     const z0 = zf + f * storey, top = z0 + storey, tall = Math.min(wh * (f && f === floors - 1 && floors > 2 ? 0.85 : 1), storey - 1.05),
@@ -533,13 +536,12 @@ function garden(D, side, doorAt) {
   const over = (s, o, up) => { const [x, y] = side.at(s, o, 0); return [x, y, D.rise(x, y) + up]; };
   const lay = (s0, o0, s1, o1, up, wide, thick, col, top, opt) => F.plank(over(s0, o0, up), over(s1, o1, up), wide, thick, col, top, opt);
   const bank = (s0, o0, s1, o1) => Math.abs(over(s0, o0, 0)[2] - over(s1, o1, 0)[2]) > STEEP * Math.hypot(s1 - s0, o1 - o0);
-  // The path, from the door on to the way before it; none where a bank or a wall lies between, so that no slab of it lies by itself.
-  const slabs = [], l = 1.15, last = Math.min(out + 1.6, D.gap - 0.4);
-  let whole = doorAt >= 0;
-  for (let o = 1; whole && o < last && ctx.apart(...side.at(doorAt, o, 0)) > 0.5; o += l) {
-    slabs.push([doorAt, o - l / 2 + 0.015, doorAt, o + l / 2 - 0.015]);
-    whole = free(doorAt, o) && !bank(...slabs.at(-1));
-  }
+  // The path, from the door right up to the way before it; none where a bank or a wall lies between: no slab lies by itself in a lawn.
+  let end = 0.4;
+  if (doorAt >= 0) while (end < D.gap + 1 && ctx.lawn?.(...side.at(doorAt, end, 0))) end += 0.2;
+  const many = Math.round((end - 0.4) / 1.15), l = (end - 0.4) / many;
+  const slabs = Array.from({ length: end < D.gap + 1 ? many : 0 }, (_, k) => [doorAt, 0.4 + l * k + 0.015, doorAt, 0.4 + l * (k + 1) - 0.015]);
+  const whole = !slabs.some(ends => h.covered?.(...side.at(doorAt, ends[1], 0).slice(0, 2)) || bank(...ends));
   if (whole) for (const ends of slabs) lay(...ends, -0.04, 1.05, 0.2, SLAB, SLAB, { of: 'stone', small: true });
   if (!what) return;
   const c = what === 'hedge' ? pick(HEDGES, kin * 3) : what === 'wall' ? look.wall || (made(h.front) === made('brick') ? h.wall : pick(look.plinth || [CONCRETE], kin * 5.1))

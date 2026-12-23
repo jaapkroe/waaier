@@ -142,6 +142,10 @@ test('steps go from a door down to the ground', () => {
     const out = -4 - Math.min(...courses.map(o => o.y - o.w / 2));
     assert.ok(straight ? out > 1.5 : out < 1.2, `${out.toFixed(1)} m out, ${floor} m up, ${gap} m from the street`);
   }
+  // Four metres over it there is none on that side.
+  const { m, ctx } = ctxAt(1);
+  house(ctx, { ...HOUSE, ang: 0, near: 20, floor: 4.2, gap: 6, seed: 0.7 });
+  assert.ok(!readBack(m.fits, WINDOWS).some(o => /door|boarded/.test(o.what)));
 });
 
 // A garden's hedge, wall or fence and the path to its door go up and down a slope with the ground, and on a bank there is none.
@@ -158,13 +162,13 @@ test('a garden follows the slope it lies on, and none lies on a bank', () => {
   for (const b of along) assert.ok(Math.abs(Math.abs(Math.sin(b.tilt)) - Math.sin(Math.atan(0.25))) < 0.01, `a piece of ${b.what} turned ${b.tilt} up`);
   for (const [i, b] of slope.entries()) assert.ok(Math.abs(b.over - level[i].over) < 0.2, `${b.what} ${b.over} m over the ground, ${level[i].over} on level ground`);
   assert.equal(pieces(0.6).filter(b => b.along).length, 0, 'on a bank');
-  // The path from its door is whole or not there: before a bank no slab of it lies by itself in the lawn.
+  // The path from its door runs up to the way before it or is not there: before a bank no slab of it lies by itself in the lawn.
   const slabs = drop => [1, 2, 3, 4, 5, 6, 7, 8].map(seed => {
-    const { m, ctx } = ctxAt(1, { apart: (x, y) => y - (HOUSE.y - HOUSE.wid / 2 - 6) });
+    const { m, ctx } = ctxAt(1, { apart: (x, y) => y - (HOUSE.y - HOUSE.wid / 2 - 6), lawn: (x, y) => y > HOUSE.y - HOUSE.wid / 2 - 6 });
     house(ctx, { ...HOUSE, ang: 0, near: 20, gap: 6, kind: 'house', seed, z0: -4, floor: 0.3, rise: (x, y) => (y < HOUSE.y - HOUSE.wid / 2 - 3.6 ? -drop : 0) });
     return readBack(m.fits, ['bit']).filter(b => b.what === 'stone' && b.w > 1 && b.w < 1.1 && b.h < 0.21).length;
   });
-  assert.ok(slabs(0).filter(n => n >= 4).length >= 6, `${slabs(0)} slabs`);
+  assert.ok(slabs(0).filter(n => n === 5).length >= 6, `${slabs(0)} slabs`);
   assert.deepEqual(slabs(1.5), Array(8).fill(0));
 });
 

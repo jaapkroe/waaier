@@ -16,7 +16,7 @@ const STRIP = 0.7; // m of grass between a pavement and a footway, at least
 
 // The map's other roads, where they are not ours.
 export function planSides(W) {
-  const { world, overs, DET, S, near, cls, road, nearRoad, walked, wet, deck, byDeck, tips, G, land: L, waterAt, lineBy, lost, bankAt, far2, past } = W;
+  const { world, overs, DET, S, near, cls, road, nearRoad, inTown, kerbed, footway, wet, deck, byDeck, tips, G, land: L, waterAt, lineBy, lost, bankAt, far2, past } = W;
   // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
   // the map's own among them (corner): which way, and where they run. Where
   // one runs along ours (its middle on ours, the same way: the same road) it
@@ -150,10 +150,13 @@ export function planSides(W) {
             // A little bridge level across ours lies under it.
             else if (bridge === 1 && Math.abs(p.z - o.z) < 1) p.off = true;
           }
-          // In a town a footway beside ours is its pavement, which it has already; one further off, past a strip of grass, is its own.
-          const aside = (p.x - o.x) * o.ca - (p.y - o.y) * o.sa;
-          const pavement = along && bridge !== 1 && !own && FOOT.test(k) && !deck[hit.n] && walked(hit.n, aside > 0 ? 1 : 0);
-          if (pavement && Math.abs(aside) < o.q.w / 2 + PAVEMENT + hw + STRIP) p.off = p.along = true;
+          // A footway right beside ours is its pavement, and not drawn as well; one further off, past a strip of grass, is its own.
+          const aside = (p.x - o.x) * o.ca - (p.y - o.y) * o.sa, e = aside > 0 ? 1 : 0;
+          const walk = FOOT.test(k) && bridge !== 1 && !own && (inTown[hit.n] || k !== 'path') && !deck[hit.n] && kerbed(hit.n, e);
+          if (along && walk && Math.abs(aside) < o.q.w / 2 + PAVEMENT + hw + STRIP) {
+            p.off = p.along = true;
+            footway[e].fill(1, Math.max(0, hit.n - 1), hit.n + 2);
+          }
         }
       }
     }
@@ -182,8 +185,8 @@ export function planSides(W) {
   }
   // Its runs. One under 20 m from a stretch of ours to another, or to its
   // road's end within 10 m of ours (the corner of the map's that ours cuts
-  // where it turns; not where a bridge begins), is ours too; and one on a bridge less than 4 m from ours all along, as the
-  // stairs down from our deck. One that crosses ours where ours is no
+  // where it turns; not where a bridge begins), is ours too; and one on a bridge less than 4 m from ours all along, and the
+  // stairs down from our deck with the few metres of path to them. One that crosses ours where ours is no
   // bridge meets it: a crossing, its two halves two arms (not drawn over ours).
   // Where it is on a deck (or on a little bridge of the map's, just before it and after it): there the others go on under it. At
   // the end of a deck they meet it.
@@ -205,8 +208,9 @@ export function planSides(W) {
       let j = i;
       while (j + 1 < n && !P[j + 1].off) j++;
       const a = i > 0 && P[i - 1].along, b = j + 1 < n && P[j + 1].along;
-      const short = P[j].s - P[i].s < 20, close = () => P.slice(i, j + 1).every(p => nearRoad(p.x, p.y, 15).d < 4 || (r.k === 'steps' && byDeck(p.x, p.y)));
-      if ((short && ((a && b) || (a && j === n - 1 && near10(P[j])) || (b && i === 0 && near10(P[i])))) || (r.bridge === 1 && close())) {
+      const short = P[j].s - P[i].s < 20, close = () => P.slice(i, j + 1).every(p => nearRoad(p.x, p.y, 15).d < 4);
+      const down = () => (r.k === 'steps' || (short && FOOT.test(r.k) && (P[i - 1]?.off || P[j + 1]?.off))) && P.slice(i, j + 1).every(p => byDeck(p.x, p.y));
+      if ((short && ((a && b) || (a && j === n - 1 && near10(P[j])) || (b && i === 0 && near10(P[i])))) || (r.bridge === 1 && (close() || down()))) {
         for (let t = i; t <= j; t++) P[t].off = P[t].along = true;
       } else if (j > i) r.runs.push({ i, j });
       i = j + 1;

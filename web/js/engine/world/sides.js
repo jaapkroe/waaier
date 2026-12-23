@@ -107,9 +107,9 @@ export function shapeSides(W) {
     for (const e of [0, 1]) {
       const hw = p.reach[e], s = e ? 1 : -1, o = { n, s, to: OUT, leg: null, water: false, way: null, face: FOOT, open: !!mouth[e][n], h: 0, ditch: 0 };
       o.town = walked(n, e);
-      // Where it joins another stretch of itself there is no side on that one's asphalt.
-      const [ex, ey] = across(p, s * (hw + 0.2)), on = small.other(ex, ey, n);
-      if (on && Math.abs(on.z - p.z) < 1 && Math.abs((ex - on.x) * on.ca - (ey - on.y) * on.sa) < on.q.w / 2) continue;
+      // Where it joins another stretch of itself there is no side on that one's asphalt, but where that only lies a little aside.
+      const [ex, ey] = across(p, s * (hw + 0.6)), on = small.other(ex, ey, n), [dx, dy] = on ? [ex - on.x, ey - on.y] : [];
+      if (on && Math.abs(on.z - p.z) < 1 && Math.abs(dx * on.ca - dy * on.sa) < on.q.w / 2 && Math.abs(dx * on.sa + dy * on.ca) < 2 * ROAD_STEP) continue;
       beside[n][e] = o;
       o.open ||= !deck[n] && !small.offWay(...across(p, s * (hw + 0.2)), 0.05);
       o.hard = o.town || o.open || !!deck[n];

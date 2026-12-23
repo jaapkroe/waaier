@@ -384,9 +384,10 @@ function narrow({ world, road, cls }, data) {
 // house near: town only where two houses or more stand within 80 m, else
 // rock where it is steep and the land round it where it is not. The other way
 // round no bare rock lies level among houses, but up where nothing grows
-// (looks.js's high): there also what is built on is bare. inTown[n]: whether
-// our road runs through a town there: town or paved land round it.
-// walked(n, e): whether it has a pavement on side e.
+// (looks.js's high): there also what is built on is bare. settled(x, y):
+// whether that is in a town: town or paved land round it; inTown[n]: our road.
+// walked(n, e): whether it has a pavement on side e, there or where the map
+// has a footway right beside it (footway: ways.js).
 // Nobody paves a hillside: what the map has as paved is that only where it
 // lies nearly level (PAVES, over 20 m), else as the rest of the town.
 const PAVES = 0.1; // m a m
@@ -429,7 +430,8 @@ export function settleTowns(W) {
   }
   narrow(W, data);
   const grid = new Grid(cls, data);
-  const inTown = Uint8Array.from(road, ({ x, y }) => [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]].filter(([a, b]) => built(grid.nearest(x + a, y + b))).length >= 3);
+  const settled = (x, y) => [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]].filter(([a, b]) => built(grid.nearest(x + a, y + b))).length >= 3;
+  const inTown = Uint8Array.from(road, p => settled(p.x, p.y));
   // A pavement does not come and go: no gap in a town shorter than PATCH, and then no scrap of one.
   for (const v of [0, 1]) for (let a = 0, N = road.length; a < N;) {
     let b = a;
@@ -438,6 +440,7 @@ export function settleTowns(W) {
     a = b + 1;
   }
   // Whether a bank stands over it there (stretches.js's banks).
-  const bankedAt = (n, e) => road[n].bank?.[e] > 0.8, walked = (n, e) => !!inTown[n] && road[n].q.w > 4.4 && !bankedAt(n, e) && road[n].has.kerb !== false;
-  Object.assign(W, { cls: grid, inTown, bankedAt, walked });
+  const bankedAt = (n, e) => road[n].bank?.[e] > 0.8, kerbed = (n, e) => road[n].q.w > 4.4 && !bankedAt(n, e) && road[n].has.kerb !== false;
+  const footway = [0, 1].map(() => new Uint8Array(road.length)), walked = (n, e) => (inTown[n] || footway[e][n]) && kerbed(n, e);
+  Object.assign(W, { cls: grid, settled, inTown, bankedAt, kerbed, footway, walked });
 }
