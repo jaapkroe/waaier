@@ -11,6 +11,7 @@
 // slopes at each point (`slopes`), for its light.
 
 import { LUMA } from '../engine/sky.js';
+import { linked, pause, program } from './programs.js';
 
 // The noises the paintings are made of. All repeat over a whole number of
 // cells, so a painting's edges meet. u: the place on the painting, 0..1.
@@ -225,42 +226,14 @@ export function wholeOf({ own }, plain) {
   return c.map(v => (v * y(plain)) / y(c));
 }
 
-const pause = () => new Promise(r => setTimeout(r));
-
 export class Painter {
   constructor(gl) {
     this.gl = gl;
-    this.layer = this.#program(LAYER);
+    this.layer = program(gl, VS, LAYER);
     this.frame = gl.createFramebuffer();
     this.sent = []; // fences after its last paintings (keepUp)
     // As fine as the GPU has it: of 8 bits its slopes would show steps.
     this.fine = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-  }
-
-  // A program, not asked yet whether it is well: all compile side by side.
-  #program(fs, vs = VS) {
-    const { gl } = this, p = gl.createProgram();
-    p.shaders = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([type, src]) => {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      gl.attachShader(p, s);
-      return s;
-    });
-    gl.linkProgram(p);
-    return p;
-  }
-
-  // The program once it is linked, its uniforms by name.
-  async #ready(p) {
-    const { gl } = this, side = gl.getExtension('KHR_parallel_shader_compile');
-    while (side && !gl.isContextLost() && !gl.getProgramParameter(p, side.COMPLETION_STATUS_KHR)) await pause();
-    if (gl.isContextLost()) return null;
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${p.shaders.map(s => gl.getShaderInfoLog(s)).join('\n')} ${gl.getProgramInfoLog(p)}`);
-    p.shaders.forEach(s => gl.deleteShader(s));
-    p.shaders = [];
-    p.u ||= new Proxy({}, { get: (known, k) => (k in known ? known[k] : (known[k] = gl.getUniformLocation(p, k))) });
-    return p;
   }
 
   // Waits until the GPU is at most `behind` paintings behind, so that it has time for the page between them.
@@ -332,7 +305,7 @@ export class Painter {
   #put(a, i, sheet, { kind, goal, show = 1, steep = 0, even = false }) {
     const { gl } = this, { u } = this.layer;
     const lay = (n, uGoal, to) => {
-      gl.useProgram(this.layer);
+      gl.useProgram(this.layer.p);
       gl.activeTexture(gl.TEXTURE0 + FROM);
       gl.bindTexture(gl.TEXTURE_2D, sheet.map);
       gl.uniform1i(u.uFrom, FROM);
@@ -364,17 +337,17 @@ export class Painter {
   // The paintings (paintings.js's, or of leaves.js, {draw} on a canvas), each
   // {painting, plain, size}, as the layers of a, one by one, the page free in between. True once all are.
   async paint(a, list) {
-    const { gl } = this, of = ({ painting: { glsl, strew = [] } }) => (glsl ? [this.#program(ground(glsl)), ...strew.map(s => this.#program(...strewn(s).reverse()))] : []);
-    const cloudy = !this.cloudy && this.#program(CLOUDY), programs = list.map(of);
-    if (!(await this.#ready(this.layer))) return false;
+    const { gl } = this, of = ({ painting: { glsl, strew = [] } }) => (glsl ? [program(gl, VS, ground(glsl)), ...strew.map(s => program(gl, ...strewn(s)))] : []);
+    const cloudy = !this.cloudy && program(gl, VS, CLOUDY), programs = list.map(of);
+    if (!(await linked(gl, this.layer))) return false;
     if (cloudy) {
-      if (!(await this.#ready(cloudy))) return false;
+      if (!(await linked(gl, cloudy))) return false;
       this.cloudy = this.#sheet(512).map;
-      gl.useProgram(cloudy);
+      gl.useProgram(cloudy.p);
       this.#draw(512, [[this.cloudy]]);
       gl.bindTexture(gl.TEXTURE_2D, this.cloudy);
       gl.generateMipmap(gl.TEXTURE_2D);
-      gl.deleteProgram(cloudy);
+      gl.deleteProgram(cloudy.p);
     }
     for (const [i, { painting, plain, size = 1 }] of list.entries()) {
       const goal = plain && wholeOf(painting, plain).map(v => v / 255);
@@ -382,8 +355,8 @@ export class Painter {
       else {
         const sheet = this.#sheet(a.n);
         for (const [k, q] of programs[i].entries()) {
-          if (!(await this.#ready(q))) return false;
-          gl.useProgram(q);
+          if (!(await linked(gl, q))) return false;
+          gl.useProgram(q.p);
           gl.activeTexture(gl.TEXTURE0 + FROM + 1);
           gl.bindTexture(gl.TEXTURE_2D, this.cloudy);
           gl.uniform1i(q.u.uNoise, FROM + 1);
@@ -393,7 +366,7 @@ export class Painter {
           const { n } = painting.strew?.[k - 1] || {};
           if (n) { gl.uniform1f(q.u.uMany, n); gl.uniform1i(q.u.uSeed, k); }
           this.#draw(a.n, [[sheet.map]], n);
-          gl.deleteProgram(q);
+          gl.deleteProgram(q.p);
         }
         gl.activeTexture(gl.TEXTURE0 + FROM);
         gl.bindTexture(gl.TEXTURE_2D, sheet.map);
@@ -434,7 +407,7 @@ export class Painter {
 
   close() {
     this.gl.deleteFramebuffer(this.frame);
-    this.gl.deleteProgram(this.layer);
+    this.gl.deleteProgram(this.layer.p);
     this.gl.deleteTexture(this.cloudy || null);
   }
 }

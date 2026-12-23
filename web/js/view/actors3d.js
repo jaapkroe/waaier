@@ -96,9 +96,9 @@ function looks(kind, seed, land, flag, covered) {
 // ---------- drawing them ----------
 
 export class Actors {
-  // program(vs, fs): makes one ({p, u}); shaded: with the sun's shadows; land: the world's country; cold: its season is.
-  constructor(gl, program, shaded, land, cold) {
-    Object.assign(this, { gl, land, cold });
+  // program(vs, fs): makes one ({p, u}); shaded: with the sun's shadows; cold: the season is. land: the world's country, once it is known.
+  constructor(gl, program, shaded, cold) {
+    Object.assign(this, { gl, land: '', cold });
     this.programs = [program(ACTOR_VS, ACTOR_FS.replace(SUNLIT, OPEN)), ...(shaded ? [program(ACTOR_VS, ACTOR_FS)] : [])];
     if (shaded) this.cast = program(ACTOR_VS, DEPTH_FS);
     this.foot = program(FOOT_VS, FOOT_FS);

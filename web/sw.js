@@ -123,6 +123,7 @@ const FILES = [
   '/js/view/paintings.js',
   '/js/view/passes.js',
   '/js/view/pictures.js',
+  '/js/view/programs.js',
   '/js/view/rider3d.js',
   '/js/view/scenery-worker.js',
   '/js/view/shaders/actors.js',

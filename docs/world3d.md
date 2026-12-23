@@ -55,7 +55,10 @@ In headless Chromium with software rendering (no GPU), at 1.5 pixels per CSS pix
 Only drawing happens while riding. The world is built once, by a worker,
 at the start (a route too spread for one world, a piece at a time: [A
 world in pieces](#a-world-in-pieces)); after that it is triangles on the
-GPU, and each frame only says where the camera is.
+GPU, and each frame only says where the camera is. Meanwhile the shaders'
+programs are made, side by side (`web/js/view/programs.js`), and what is
+built goes onto the GPU a part at a time (`#take` in `world3d.js`): the page
+never waits for it, so the ride and its recording go on.
 
 ## From the map to the app
 
