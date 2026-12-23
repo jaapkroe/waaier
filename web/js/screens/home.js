@@ -25,7 +25,7 @@ export function home(app) {
     h('nav', { class: 'post', 'aria-label': 'Menu' },
       sign(T('Samen rijden', 'Ride together'), T('Begin een groep en deel de code', 'Start a group and share the code'), () => app.open(''), 'go'),
       sign(T('Meedoen', 'Join in'), T('Met de code van je groep', 'With your group’s code'), () => joinSheet(app, () => open, f => { relist = f; }), 'left'),
-      sign(T('Alleen rijden', 'Ride alone'), T('Training of route, ook met computerrijders', 'Workout or route, with computer riders if you like'), alone())),
+      sign(T('Alleen rijden', 'Ride alone'), T('Training of route, met computerrijders', 'Workout or route, with computer riders'), alone())),
     foot);
   // A ride alone: first the questions about you, the first time; then the
   // route or workout.
