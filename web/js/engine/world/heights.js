@@ -7,41 +7,72 @@ import { EX, ROAD_STEP } from './levels.js';
 import { cellKey, smooth, toLine } from './maths.js';
 import { crossingOf } from './over.js';
 
-// How high the water lies.
+const POND = 300, NEAR_WATER = 150; // m
+
+// How high the water lies: flat, which the map's heights do not know. They can be older than its water (a channel dug since), and a
+// cell on the shore can have the land's: else it stands up its banks in steps, or on a slope. Each water of the map by itself, what
+// of it hangs together (body: of a cell, the first of it): no pond in a park goes down to the river beside it. One less than POND m
+// long and no brook is as low as its lowest cells; of a longer one each cell as low as the lowest within NEAR_WATER m, and of a
+// river or a brook that falls, from there up by as much as it falls. lakes: the cells of each that lies at one height, a lake too.
 export function layWater(W) {
-  const { phase, near, cls } = W;
+  const { phase, near, cls } = W, { w, h, cell } = near;
   const wet = k => k === WATER || k === SEA;
-  const N = near.w * near.h;
+  const N = w * h;
   phase('water');
-  // Water lies flat: each cell of it as low as the lowest water within
-  // 150 m. A map's heights can be older than its water (a channel dug
-  // since), and a cell on the shore can have the land's height: else the
-  // water stands up its banks in steps, or on a slope.
-  const flat = Float32Array.from(near.data), isWet = new Uint8Array(N);
-  {
-    const { w, h } = near, r = Math.round(150 / near.cell), row = new Float32Array(N).fill(Infinity);
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) isWet[j * w + i] = wet(cls.nearest(near.x(i), near.y(j))) ? 1 : 0;
-    for (let j = 0; j < h; j++) {
-      if (!isWet.subarray(j * w, (j + 1) * w).includes(1)) continue;
-      for (let i = 0; i < w; i++) {
-        let m = Infinity;
-        for (let x = Math.max(0, i - r); x <= Math.min(w - 1, i + r); x++) if (isWet[j * w + x]) m = Math.min(m, near.data[j * w + x]);
-        row[j * w + i] = m;
+  const flat = Float32Array.from(near.data), isWet = new Uint8Array(N), body = new Int32Array(N).fill(-1), lakes = [];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) isWet[j * w + i] = wet(cls.nearest(near.x(i), near.y(j))) ? 1 : 0;
+  const r = Math.round(NEAR_WATER / cell), low = new Float32Array(N);
+  for (let first = 0; first < N; first++) if (isWet[first] && body[first] < 0) {
+    const its = [first];
+    let i0 = w, i1 = 0, j0 = h, j1 = 0;
+    body[first] = first;
+    for (const k of its) {
+      const i = k % w, j = (k - i) / w;
+      i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j);
+      for (let y = Math.max(0, j - 1); y <= Math.min(h - 1, j + 1); y++) for (let x = Math.max(0, i - 1); x <= Math.min(w - 1, i + 1); x++) {
+        const q = y * w + x;
+        if (isWet[q] && body[q] < 0) { body[q] = first; its.push(q); }
       }
     }
-    for (let k = 0; k < N; k++) {
-      if (!isWet[k]) continue;
-      const i = k % w, j = (k - i) / w;
-      for (let y = Math.max(0, j - r); y <= Math.min(h - 1, j + r); y++) flat[k] = Math.min(flat[k], row[y * w + i]);
+    // How long it is, how high its cells lie, and how steeply it falls: from the highest but a few to the lowest.
+    const long = Math.hypot(i1 - i0 + 1, j1 - j0 + 1) * cell, share = (f, data = near.data) => Float32Array.from(its, k => data[k]).sort()[Math.floor(f * (its.length - 1))];
+    if (long < POND && long * long < 4 * cell * cell * its.length) {
+      const z = share(0.2);
+      for (const k of its) flat[k] = z;
+      lakes.push(its);
+      continue;
     }
+    const falls = (1.5 * cell * (share(0.95) - share(0.05))) / long;
+    // Along the rows, then up and down.
+    for (let j = j0; j <= j1; j++) low.fill(Infinity, j * w + i0, j * w + i1 + 1);
+    for (const k of its) {
+      const i = k % w, y = k - i;
+      for (let x = Math.max(i0, i - r); x <= Math.min(i1, i + r); x++) low[y + x] = Math.min(low[y + x], near.data[k] + falls * Math.abs(x - i));
+    }
+    for (const k of its) {
+      const i = k % w, j = (k - i) / w;
+      for (let y = Math.max(j0, j - r); y <= Math.min(j1, j + r); y++) flat[k] = Math.min(flat[k], low[y * w + i] + falls * Math.abs(y - j));
+    }
+    // A lake or a river on level land, whose lower half lies level, does so up to its shore; and where it was dug since, its bed as high
+    // as the land beside it there: not a ditch that comes out in it, nor its reach over a weir, whose banks are higher. Not one that goes
+    // on in another piece of the world: that may have it at another height.
+    const z = share(0.5, flat);
+    if (z - share(0.1, flat) > 1 || (W.world.piece && (!i0 || !j0 || i1 === w - 1 || j1 === h - 1))) continue;
+    const beside = k => [k - 1, k + 1, k - w, k + w], wide = k => beside(k).every(q => body[q] === first);
+    const lake = its.filter(k => Math.abs(flat[k] - z) < 1.5), high = its.filter(k => flat[k] >= z + 1.5 && (wide(k) || beside(k).some(q => body[q] === first && wide(q))));
+    let up = 0, banks = 0;
+    for (const k of high) for (const q of beside(k)) if (isWet[q] === 0) { up += near.data[q] - near.data[k]; banks++; }
+    if (up < banks) for (const k of high) lake.push(k);
+    for (const k of lake) flat[k] = z;
+    lakes.push(lake);
   }
   const F = new Grid(near, flat);
-  Object.assign(W, { wet, N, flat, isWet, F });
+  Object.assign(W, { wet, N, flat, isWet, body, lakes, F });
 }
 
 // How high the ground is drawn: the map's, brought to our road's.
 export function shapeLand(W) {
-  const { phase, near, cls, hill, wet, road, N, flat, isWet, deck, edgeOf, tips, past } = W;
+  const { phase, near, cls, hill, wet, road, N, flat, isWet, body, lakes, deck, edgeOf, tips, past } = W;
   phase('land');
   // The ground under and beside the road follows the road's height (cut and
   // fill): flat to 8 m, the land itself from 40 m; from 5 m to 15 m in a hill
@@ -92,9 +123,9 @@ export function shapeLand(W) {
   // height, smoothly, and less and less up to 300 m from it. On a grid of
   // 50 m of the frame (so the same in every piece of a world), from the
   // difference every 25 m of road, each weighed by how near.
-  // Where a road of the map's goes over ours, our sample there.
-  const under = (W.world.roads || []).filter(r => r[3] === 1).map(r => crossingOf(W, r[2])).filter(n => n >= 0);
-  const shift = (() => {
+  // Where a road of the map's goes over ours: our sample there.
+  const over = (W.world.roads || []).filter(r => r[3] === 1).map(r => [crossingOf(W, r[2])]).filter(([n]) => n >= 0);
+  const [shift, near300] = (() => {
     const C = 50, sx = Math.floor(near.x0 / C) * C, sy = Math.ceil(near.y1 / C) * C;
     const cw = Math.ceil((near.x0 + near.w * near.cell - sx) / C) + 1, ch = Math.ceil((sy - near.y1 + near.h * near.cell) / C) + 1;
     const B = 300, bins = new Map();
@@ -102,12 +133,12 @@ export function shapeLand(W) {
     // ours goes down under another: their height is not the land's.
     const own = new Uint8Array(road.length).fill(1), not = n => own.fill(0, Math.max(0, n - 60), n + 61);
     for (let n = 0; n < road.length; n++) if (deck[n] === 1) not(n);
-    under.forEach(not);
+    for (const [n] of over) not(n);
     for (const p of road.filter((_, n) => n % 10 === 0 && own[n])) {
       const key = cellKey(Math.floor(p.x / B), Math.floor(p.y / B));
       (bins.get(key) || bins.set(key, []).get(key)).push([p.x, p.y, p.z - near.at(p.x, p.y)]);
     }
-    const out = new Float32Array(cw * ch);
+    const out = new Float32Array(cw * ch), close = new Float32Array(cw * ch);
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
       const x = sx + i * C, y = sy - j * C, bx = Math.floor(x / B), by = Math.floor(y / B);
       let sw = 0, so = 0, dmin = Infinity;
@@ -118,9 +149,11 @@ export function shapeLand(W) {
         sw += w; so += w * o;
         if (q < dmin) dmin = q;
       }
-      out[j * cw + i] = sw > 0 ? (so / sw) * smooth(300, 100, Math.sqrt(dmin)) : 0;
+      close[j * cw + i] = sw > 0 ? smooth(300, 100, Math.sqrt(dmin)) : 0;
+      out[j * cw + i] = sw > 0 ? (so / sw) * close[j * cw + i] : 0;
     }
-    return new Grid({ x0: sx - C / 2, y1: sy + C / 2, cell: C, w: cw, h: ch }, out);
+    const g = { x0: sx - C / 2, y1: sy + C / 2, cell: C, w: cw, h: ch };
+    return [new Grid(g, out), new Grid(g, close)];
   })();
   // Beyond an end of our road the land goes on from its height, and is its own again R m on, so that the map's road that goes
   // on there does so without a step: of a cell there, how high.
@@ -128,22 +161,30 @@ export function shapeLand(W) {
     const n = from[k] === 0 ? 0 : from[k] === Math.fround(road[last].d) ? last : -1, on = n < 0 ? 0 : past(n, x, y) / Math.max(1, dist[k]), p = road[n];
     return on < 0.2 ? z : z + (dem + (p.z - near.at(p.x, p.y) - shift.at(p.x, p.y)) * smooth(R, 5, dist[k]) - z) * smooth(0.2, 0.8, on);
   };
-  // Where ours goes down there, the water beside it (within 60 m) lies lower than ours, and at its own height again 150 m off: how much lower.
-  const sinks = under.map(n => {
-    const p = road[n], c = near.cell, i0 = Math.round((p.x - near.x0) / c), j0 = Math.round((near.y1 - p.y) / c), r = Math.ceil(60 / c);
-    let high = -Infinity;
-    for (let j = Math.max(0, j0 - r); j <= Math.min(near.h - 1, j0 + r); j++) for (let i = Math.max(0, i0 - r); i <= Math.min(near.w - 1, i0 + r); i++) {
-      if (isWet[j * near.w + i]) high = Math.max(high, flat[j * near.w + i] + shift.at(near.x(i), near.y(j)));
-    }
-    return [p, high + 0.6 - p.z];
-  }).filter(([, by]) => by > 0);
-  const sunk = (x, y) => Math.max(0, ...sinks.map(([p, by]) => by * smooth(150, 60, Math.hypot(x - p.x, y - p.y))));
+  // Where ours goes down there, the water beside it (within 60 m) lies lower than ours, and at its own height again 150 m off: how
+  // much lower than z.
+  const sunk = (x, y, z) => Math.max(0, ...over.map(([n]) => (z + 0.6 - road[n].z) * smooth(150, 60, Math.hypot(x - road[n].x, y - road[n].y))));
   const land = new Float32Array(N), ground = new Float32Array(N);
+  for (let k = 0; k < N; k++) land[k] = (isWet[k] ? flat[k] : near.data[k]) + shift.at(near.x(k % near.w), near.y(Math.floor(k / near.w)));
+  // A lake stays level: moved as a whole, as its part nearest our road is.
+  for (const its of lakes) {
+    let sum = 0, all = 1e-6;
+    for (const k of its) {
+      const by = near300.at(near.x(k % near.w), near.y(Math.floor(k / near.w))) ** 3;
+      sum += by * (land[k] - flat[k]);
+      all += by;
+    }
+    // But no more than 2 m off the land round it, where that is moved by much, and further off not at all.
+    for (const k of its) land[k] += Math.min(2, Math.max(-2, flat[k] + sum / all - land[k]));
+  }
+  if (over.length) for (let k = 0; k < N; k++) if (isWet[k]) land[k] -= sunk(near.x(k % near.w), near.y(Math.floor(k / near.w)), land[k]);
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
-    const k = j * near.w + i, water = isWet[k];
-    const dem = (land[k] = (water ? flat[k] - sunk(near.x(i), near.y(j)) : near.data[k]) + shift.at(near.x(i), near.y(j)));
-    const its = off[k] > R || water || bridged[k] ? dem : beyond(k, near.x(i), near.y(j), dem, top[k] + (dem - top[k]) * blendTo(off[k]));
-    ground[k] = Math.min(cap[k], its);
+    const k = j * near.w + i, x = near.x(i), y = near.y(j), dem = land[k];
+    const own = off[k] > R || bridged[k] ? 0 : 1 - blendTo(off[k]), its = dem + (top[k] - dem) * own;
+    // Where ours lies in a cutting there is no water up its bank; else that keeps its own height.
+    if (isWet[k] && its < dem - 0.3) isWet[k] = 0;
+    const lies = isWet[k] || off[k] > R || bridged[k] ? (isWet[k] ? dem : its) : beyond(k, x, y, dem, its);
+    ground[k] = Math.min(cap[k], lies);
   }
   raiseBanks(W, ground);
   // It never comes up through the road: one sample up the bank of a cutting,
@@ -166,14 +207,26 @@ export function shapeLand(W) {
       ground[a] -= by * u; ground[b] -= by * v; ground[c] -= by * w;
     }
   }
-  // The land itself, flat between its samples as the ground is drawn; and how high the water lies at (x, y), null where there is none.
-  const own = new Ground(near, land);
-  const waterAt = (x, y) => {
-    if (!wet(cls.nearest(x, y)) || !near.inside(x, y)) return null;
-    const [a, , b, , c] = own.round(x, y), at = [a, b, c].filter(k => isWet[k]);
-    return Math.min(...(at.length ? at.map(k => land[k]) : [own.at(x, y) - 0.4]));
+  // How high the water lies by (x, y), from its samples round there, of the nearest water; null where there is none within a cell or so.
+  const levelBy = (x, y) => {
+    const ci = (x - near.x0) / near.cell - 0.5, cj = (near.y1 - y) / near.cell - 0.5, i = Math.round(ci), j = Math.round(cj);
+    const round = [];
+    for (let b = Math.max(0, j - 1); b <= Math.min(near.h - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(near.w - 1, i + 1); a++) {
+      if (isWet[b * near.w + a]) round.push([b * near.w + a, (a - ci) ** 2 + (b - cj) ** 2 + 0.01]);
+    }
+    let sum = 0, all = 0;
+    const its = round.length && body[round.reduce((p, q) => (q[1] < p[1] ? q : p))[0]];
+    for (const [k, d] of round) if (body[k] === its) { sum += land[k] / d; all += 1 / d; }
+    return all ? sum / all : null;
   };
-  Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, blendTo, spare, upAt });
+  // The land itself, flat between its samples as the ground is drawn; and how high the water lies at (x, y), null where there is none,
+  // as up the bank of a cutting; one narrower than the samples a little under its land.
+  const own = new Ground(near, land), waterAt = (x, y) => {
+    if (!wet(cls.nearest(x, y)) || !near.inside(x, y)) return null;
+    const z = levelBy(x, y) ?? near.at(x, y) + shift.at(x, y) - 0.4;
+    return G.at(x, y) < z - 0.3 ? null : z;
+  };
+  Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, levelBy, blendTo, spare, upAt });
 }
 
 // The land over a sunken road, which no map has (stretches.js's banks): from BRINK m from its edge up as steep as earth

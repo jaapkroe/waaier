@@ -54,7 +54,7 @@ export function sizeTiles(W) {
 
 // What colour the ground has, and of what it is.
 export function mixColours(W) {
-  const { world, S, hill, now, own, snowAt, near, cls, wet, isWet, ground } = W, bare = CLASS[stretchAt(world.id, 0).bare || S.bare];
+  const { world, S, hill, now, own, snowAt, near, cls, wet, levelBy, waterAt } = W, bare = CLASS[stretchAt(world.id, 0).bare || S.bare];
   // The colour of the ground round (x, y), over `foot` m each way: its
   // classes of the material of the one at (x, y) (so the colour is that
   // material's, for its picture: docs/world3d.md, "Materials"), a slope too
@@ -65,14 +65,6 @@ export function mixColours(W) {
   // m: such a road was blasted or walled into the slope, and a bank of a
   // few metres over it is rock.
   const acc = [0, 0, 0], ks = new Int8Array(9);
-  // How far (x, y, z) lies over the water there or beside it, m.
-  const over = (x, y, z) => {
-    const i = Math.round((x - near.x(0)) / near.cell), j = Math.round((near.y(0) - y) / near.cell);
-    let level = Infinity;
-    for (let b = Math.max(0, j - 1); b <= Math.min(near.h - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(near.w - 1, i + 1); a++)
-      if (isWet[b * near.w + a]) level = Math.min(level, ground[b * near.w + a]);
-    return level < Infinity ? z - level : 0;
-  };
   const colour = (x, y, z, foot, nz, dRoad, cut = 0) => {
     acc[0] = acc[1] = acc[2] = 0;
     const wx = (noise(x, y, 14) - 0.5) * 6, wy = (noise(y + 50, x, 14) - 0.5) * 6;
@@ -86,8 +78,8 @@ export function mixColours(W) {
       if (wet(k)) water++;
       ks[n++] = k;
     }
-    // Water does not climb its bank: that is of the land round it. (The map has a lake a metre higher here than there.)
-    if (water && over(x, y, z) > (water < 9 ? 0.6 : 3)) {
+    // Water lies level: what is higher or lower than it is its bank, of the land round it.
+    if (water && near.inside(x, y) && !(Math.abs(z - (waterAt(x, y) ?? levelBy(x, y) ?? Infinity)) < (water < 9 ? 0.06 : 0.25) * foot)) {
       const dry = ks.find(k => !wet(k)) ?? bare;
       ks.forEach((k, i) => { if (wet(k)) ks[i] = dry; });
       water = 0;
@@ -198,7 +190,9 @@ export function drawGround(W) {
         if (sides[t]) for (let a = 1; a < FINE; a++) ring.push(point(I + at[t][0] + go[t][0] * a, J + at[t][1] + go[t][1] * a, m));
       }
       const mid = m.v(near.x(i) + near.cell / 2, near.y(j) - near.cell / 2, (gi(i, j) + gi(i + 1, j + 1)) / 2, [0, 0, 1], [0, 0, 0]);
-      for (const [arr, wide] of [[m.n, 1], [m.c, 4], [m.m, 4]]) arr.copyWithin(mid * wide, own4[0] * wide, own4[0] * wide + wide);
+      // Of what one of its corners is; not of water, which it lies over, where another is its bank.
+      const like = own4.find(v => m.m[v * 4] !== WATER_MAT) ?? own4[0];
+      for (const [arr, wide] of [[m.n, 1], [m.c, 4], [m.m, 4]]) arr.copyWithin(mid * wide, like * wide, like * wide + wide);
       for (let t = 0; t < ring.length; t++) m.tri(ring[t], ring[(t + 1) % ring.length], mid);
     }
     // The skirt, down from each edge (of a piece's, its own part).

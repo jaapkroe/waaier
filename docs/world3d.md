@@ -171,10 +171,16 @@ The height map and the route's own heights never quite agree. So near the road
 the land is moved to the road, and further off it is its own again. Between two
 legs of a hairpin it stays below the lower one, and under a bridge clear of the
 deck. Where a route begins or ends the land goes on from the road, and the map's
-road with it. Water lies flat. The ground is
-finest beside the road and coarser the further it lies (`small.js`, `cells` in
-`LEVELS`), and far off the earth curves away, so that of a mountain 100 km off
-you see only the top.
+road with it.
+
+Water lies level, each lake, pond or river at its own height: a pond in a park does
+not go down to the river beside it, and a brook falls as its valley does
+(`layWater`). None lies up the bank of a cutting of ours. A stream goes down, never
+up: under what lies higher it goes on as in a pipe (`things.js`).
+
+The ground is finest beside the road and coarser the further it lies (`small.js`,
+`cells` in `LEVELS`), and far off the earth curves away, so that of a mountain
+100 km off you see only the top.
 
 `G.at` gives the ground as it is drawn. Whatever stands on it asks that, or it
 floats.

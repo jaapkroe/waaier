@@ -173,6 +173,18 @@ test('no spike of land stands up out of the water beside the road', () => {
   for (let y = 290; y <= 315; y += 1) for (let x = -11; x <= -6; x += 0.5) assert.ok(top(s, x, y)[0] < lake + 0.7, `${top(s, x, y)[0] - lake} m over it at ${x}, ${y}`);
 });
 
+// Each water of the map lies at its own height: before, all of it within 150 m went down to the lowest.
+test('a pond by a river lies level at its own height, and a brook runs down with its land', () => {
+  const pond = (x, y) => Math.abs(x - 60) < 20 && Math.abs(y - 300) < 25, { s } = world({ z: x => (x > 170 ? 90 : 97), land: (x, y) => (x > 180 || pond(x, y) ? 8 : 4), style: 'nl', country: 'NL' });
+  for (const y of [285, 300, 315]) near(top(s, 60, y)[0], 97, 0.1, `the pond at ${y}`);
+  near(top(s, 210, 300)[0], 90, 0.1, 'the river');
+  // Nor does one lie up the bank of a cutting of ours.
+  const cut = world({ z: () => 97, runs: () => 93, land: (x, y) => (Math.abs(x - 24) < 11 && y > 200 && y < 400 ? 8 : 4), style: 'nl', country: 'NL' }).s;
+  for (let x = 14; x < 34; x += 2) assert.ok(top(cut, x + 2, 300)[0] - top(cut, x, 300)[0] < 1.1, `the bank ${x} m from ours`);
+  const fall = (x, y) => 300 - 0.1 * y + 0.2 * Math.max(0, Math.abs(x - 62) - 10), brook = world({ z: fall, land: x => (x > 54 && x < 72 ? 8 : 1) });
+  for (let y = 60; y < 540; y += 20) near(top(brook.s, 63, y)[0], 300 - 0.1 * y, 1, `the brook at ${y}`);
+});
+
 // The waves of a lake are too big for a ditch: between its banks it sees less of the sky, and by that the ground's shader (`waves`) lays it still.
 test('a ditch sees less of the sky than a lake', () => {
   const { s } = world({ z: x => (x > 200 ? 90 : 97), land: x => (x > 200 ? 8 : 1), streams: [['ditch', [[60, 100], [60, 400]]]] }), sky = { ditch: new Set(), lake: new Set() };

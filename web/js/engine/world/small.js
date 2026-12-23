@@ -199,7 +199,7 @@ export function layGround(W) {
       // Up to a bridge's end as high as its deck, from side to side.
       const atTip = tip !== null && tip >= z;
       if (atTip) z = tip;
-      else if (water !== null) z = Math.min(z, water);
+      else if (water !== null) z = water;
       else if (d > 13 && way[v] > VERGE) {
         const rough = (ROUGH[cls.nearest(x, y)] || 0) * smooth(13, 19, d) * smooth(DET.small - 1, DET.small - 8, out.at(x, y));
         z += rough * (noise(x, y, 6) + 0.4 * noise(y, x, 2.6) - 0.7);

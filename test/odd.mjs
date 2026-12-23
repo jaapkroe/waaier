@@ -28,7 +28,7 @@ export const LAWS = {
   leans: 'a road leans over sideways as no road does',
   land: 'the land lies over or under both the height map and our road beside it',
   waves: 'the land goes up and down beside a level road, as the height map does not, or in flat country',
-  water: 'water lies on a slope',
+  water: 'water lies on a slope, or a brook falls otherwise than its land',
   smear: 'the picture of a face is stretched',
 };
 // What a route has of these, near the road (NEAR m) and well in sight, as one number: the first number after its name here.
@@ -529,10 +529,15 @@ function ground(s, say) {
   }
 }
 
-// Law: water lies level, but where it falls into a lower one at a weir: its faces that slope, 1 m² of them or more.
+// Law: water lies level, but where it falls into a lower one at a weir, and a brook (a strip on the land: things.js) falls as the
+// height map does over 30 m: its faces that slope otherwise, 1 m² of them or more.
 function water(s, say) {
-  const { P } = s, list = [];
-  for (let t = 0; t < s.n; t++) if (s.mat[t] === WATER && s.up[t] < 0.995 && s.up[t] > 0.3) {
+  const { P, W } = s, list = [], brook = t => {
+    const o = t * 9, [ux, uy, uz, wx, wy, wz] = [3, 4, 5, 6, 7, 8].map(k => P[o + k] - P[o + (k % 3)]), n = ux * wy - uy * wx || 1e-9;
+    const gx = (uz * wy - wz * uy) / n, gy = (ux * wz - wx * uz) / n, by = Math.hypot(gx, gy) || 1e-9, at = e => W.near.at(P[o] + (gx / by) * e, P[o + 1] + (gy / by) * e), map = (at(15) - at(-15)) / 30;
+    return Math.abs(by - map) < 0.1 + 0.5 * Math.abs(map);
+  };
+  for (let t = 0; t < s.n; t++) if (s.mat[t] === WATER && s.up[t] < 0.995 && s.up[t] > 0.3 && !(KIND[s.kind[t]] === 'road' && brook(t))) {
     const o = t * 9, x = (P[o] + P[o + 3] + P[o + 6]) / 3, y = (P[o + 1] + P[o + 4] + P[o + 7]) / 3, z = (P[o + 2] + P[o + 5] + P[o + 8]) / 3;
     const area = Math.abs((P[o + 3] - P[o]) * (P[o + 7] - P[o + 1]) - (P[o + 4] - P[o + 1]) * (P[o + 6] - P[o])) / 2;
     let over = false;
