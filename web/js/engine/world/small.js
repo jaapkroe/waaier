@@ -153,7 +153,8 @@ export function layGround(W) {
         let z = Math.min(at(m), at(Math.min(to, m + l)), at(m - l));
         for (let q = Math.max(0, Math.ceil((m - l) * 2)), end = Math.min(last, Math.floor((m + l) * 2)); q <= end; q++) z = Math.min(z, step[q]);
         cap[v] = Math.min(cap[v], z - 0.32 * Math.min(1, l / EDGE));
-        if (m < to - 1.2) hid[v] = 1;
+        // Not beside another road: between its edge and the road's sides the ground can show.
+        if (m < to - 1.2 && way[v] > 2.5) hid[v] = 1;
       }
     }
   });
