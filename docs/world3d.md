@@ -554,7 +554,7 @@ slow (`plain`), there are fewer, plainer ones.
 What fans painted on the road (`web/js/view/letters3d.js`) lies on it as
 strips that follow it, all words in one picture made in the app, worn by the
 wheels. In some of the places for a name stands the first name of a rider of
-the group.
+the group, but not of the company, who have those of known riders.
 
 ### Trees and plants
 

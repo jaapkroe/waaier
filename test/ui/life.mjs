@@ -2,8 +2,8 @@
 // road"), on the GPU of a browser, at the end of a race up the Alpe: a crowd
 // and the arch are drawn, fewer at a lower detail and while frames are slow,
 // within the triangles there is room for; they move while nobody rides, but
-// not at the low detail; a rider's own name is among the words on the road;
-// the sound has what is near; and WebGL has no
+// not at the low detail; a rider's own name is among the words on the road,
+// and none of the company's; the sound has what is near; and WebGL has no
 // fault to say of it.
 // node test/ui/life.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
@@ -34,7 +34,8 @@ try {
       await w.pictures;
       // Me alone, standing still, at a time of the ride's clock: what was drawn, and the picture.
       const draw = clock => {
-        w.draw({ route, d, dt: 0, clock, riders: [{ id: 'me', who: 'Wiebe de Vries', name: 'Jij', d, me: true, color: '#1f6feb', cadence: 0 }] });
+        w.draw({ route, d, dt: 0, clock, riders: [{ id: 'me', who: 'Wiebe de Vries', name: 'Jij', d, me: true, color: '#1f6feb', cadence: 0 },
+          { id: 'bot0', who: 'Tadej', d: d + 400, color: '#1f6feb', cadence: 0 }] });
         const px = new Uint8Array(4 * w.c.width * w.c.height);
         if (w.frame.drew) gl.readPixels(0, 0, w.c.width, w.c.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
         return { drew: w.frame.drew, life: w.frame.life, tris: w.frame.tris, draws: w.frame.draws, px };

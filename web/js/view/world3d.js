@@ -472,7 +472,8 @@ export class World3D {
     const riders = this.#riders(view, w, s);
     // Who is along the road moves on also while the riders stand still: some pictures a second for that, but at the low detail.
     this.clock = s.clock ?? this.time;
-    this.letters.riders(s.riders.map(r => r.who || r.name));
+    // Of the company (session.js's bots) nobody's name is on the road: they have those of known riders.
+    this.letters.riders(s.riders.filter(r => !/^bot\d/.test(r.id)).map(r => r.who || r.name));
     const alive = this.detail ? Math.floor(this.clock * ALIVE) : 0;
     // A piece more or less, or another under the rider (its far ground), is another picture.
     const key = [cam.x.toFixed(2), cam.y.toFixed(2), cam.z.toFixed(2), cam.yaw.toFixed(4), cam.pitch.toFixed(4), w, h, scale, fr.x, fr.y, fr.w, fr.h,
