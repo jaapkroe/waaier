@@ -451,6 +451,12 @@ try {
   assert.ok((await lines()).every(x => x != null), 'stays after the tap');
   const efforts = await board('Je beste vermogens').locator('li').allInnerTexts();
   assert.deepEqual(efforts.map(x => x.split(/\s+/)[0] + ' ' + x.split(/\s+/)[1]), ['5 s', '1 min', '5 min', '20 min']);
+  // The watts of a row are as wide as they read, so they stand against what follows.
+  assert.deepEqual(await board('Je beste vermogens').locator('.nums').evaluateAll(els => els.filter(e => {
+    const text = document.createRange();
+    text.selectNodeContents(e);
+    return e.offsetWidth > text.getBoundingClientRect().width + 2;
+  }).map(e => e.textContent)), []);
   const reps = await board('Intervallen').locator('li').allInnerTexts();
   assert.equal(reps.length, 5);
   assert.match(reps[0], /^1\s+28\d W\s+3:00 · doel 288 W · ♡ \d+ · \d+ rpm\s+op doel$/);

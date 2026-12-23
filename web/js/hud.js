@@ -197,7 +197,7 @@ export function screenTab(app, draw) {
     row(T('Grootte', 'Size'), [['normal', T('Normaal', 'Normal')], ['big', T('Groot', 'Large')]], o.size, 'size'),
     row(T('Uiterlijk', 'Look'), [['light', T('Licht', 'Light')], ['dark', T('Donker', 'Dark')], ['clear', T('Doorzichtig', 'See-through')]], o.look, 'look'),
     h('h3', {}, T('De getallen van de fietscomputer', 'The numbers of the cycle computer')),
-    h('div', { class: 'nums' }, o.fields.map((f, i) => h('button', { type: 'button', class: 'num', onclick: () => pick(i) },
+    h('div', { class: 'hud-nums' }, o.fields.map((f, i) => h('button', { type: 'button', onclick: () => pick(i) },
       h('span', { class: 'sr' }, i ? T(`Getal ${i + 1}: `, `Number ${i + 1}: `) : T('Het grote getal: ', 'The large number: ')),
       h('b', {}, all[f][0]), h('small', {}, all[f][1])))),
     h('p', { class: 'hint' }, T('Tik op een getal om te kiezen wat het toont. Onderweg geeft een tik op een getal het volgende van zijn soort.',

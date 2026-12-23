@@ -122,10 +122,10 @@ a.btn { text-decoration: none; }
 .hud-pic .corner { background: var(--draw-land); }
 .hud-pic .corner .way { fill: none; stroke: var(--path); stroke-width: 4; vector-effect: non-scaling-stroke; }
 /* The numbers to choose, as they stand on the cycle computer. */
-.nums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.num { min-height: 56px; padding: 6px 12px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--line); background: var(--field); }
-.num:first-child { grid-column: 1 / -1; }
-.num b, .num small { display: block; line-height: 1.2; }
+.hud-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hud-nums button { min-height: 56px; padding: 6px 12px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--line); background: var(--field); }
+.hud-nums button:first-child { grid-column: 1 / -1; }
+.hud-nums b, .hud-nums small { display: block; line-height: 1.2; }
 .shown .choice { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 /* The devices in the settings, spaced as the sheet's own rows. */
 .kit { display: flex; flex-direction: column; gap: 14px; }
