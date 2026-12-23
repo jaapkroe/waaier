@@ -17,6 +17,7 @@ export const LINES = 150;     // m from ours: further, another road's lines and 
 export const RAIL_CLEAR = 4;  // m a railway's bridge over our road stands clear of it
 export const RAIL_GRADE = 30; // the railway beside it climbs 1 m in this many
 export const RAIL_DECK = [4.4, 1.2]; // m wide and deep, a railway's bridge: a girder of steel
+export const OVER_CLEAR = 4.6, DECK = 0.7, OVER_GRADE = 14; // m the map's road on a bridge over ours stands clear of it, and its deck is deep; it climbs 1 m in so many
 export const JOIN = 8;        // m at most between a road on a bridge and its deck so far, at the map's widths: on the same deck
 export const DECO = 320;     // m: the side of the blocks of what is drawn only near
 // How far a thing on the map reaches from its point, m: kept that far off the road.

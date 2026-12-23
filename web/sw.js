@@ -68,6 +68,7 @@ const FILES = [
   '/js/engine/world/line.js',
   '/js/engine/world/maths.js',
   '/js/engine/world/mesh.js',
+  '/js/engine/world/over.js',
   '/js/engine/world/pack.js',
   '/js/engine/world/pieces.js',
   '/js/engine/world/rails.js',

@@ -23,3 +23,5 @@ export const toLine = (x, y, [ax, ay], [bx, by]) => {
   return Math.hypot(x - ax - t * dx, y - ay - t * dy);
 };
 export const wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+// A point of the map's by its place, to a tenth of a metre: where lines meet.
+export const spot = ([x, y]) => `${Math.round(x * 10)},${Math.round(y * 10)}`;

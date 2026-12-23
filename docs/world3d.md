@@ -175,7 +175,7 @@ view, all round, and a little lower under the pieces held with it (`build`'s
 
 `build` in `scenery.js` goes through the stages in turn; each is a function
 in `web/js/engine/world/`, in the file of what it makes: `heights`,
-`blocks`, `ground`, `road`, `bridges`, `ways` (the other roads), `houses`,
+`over`, `blocks`, `ground`, `road`, `bridges`, `ways` (the other roads), `houses`,
 `things`, `rails`, `trees`, `signs`, `life`, `pack`; and round our own road
 `sides`, `roadside`, `faces`, `barriers` and `small`. They share one object,
 `W`, the world being made: a stage takes from it, in its first lines, what the
@@ -319,7 +319,11 @@ Two arms of a junction are the main road (`mainOf`), its lines on through;
 the others, and their kerbs, end at its edge, in their own colour. The map
 has no right of way: this is the likely one. A road's lines stop where
 another road lies over them. A road on a bridge is its own
-deck, apart from the surface. Where our road comes onto itself, a stretch it
+deck, apart from the surface. One that crosses over ours goes clear over it
+(`world/over.js`): the map does not say how high a bridge is, so it is
+`OVER_CLEAR` m over ours, on a deck with rails and columns that goes on
+along its road to where the land is its own again, and there the land comes
+up to it. Where our road comes onto itself, a stretch it
 rode before, that is a junction like any other. A path stops below a cut too
 steep to walk up.
 

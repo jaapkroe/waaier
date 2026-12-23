@@ -118,3 +118,17 @@ test('along the fields of the low lands there is a ditch here and there, and non
   assert.ok(nl > 10 && nl < 200, `${nl} places by a ditch`);
   assert.equal(deep(world({ z: () => 10, land: 1 }).s), 0);
 });
+
+test('a road of the map on a bridge over ours goes clear over it, on a deck the land comes up to; one that ends beside ours stays', () => {
+  const lines = [['tertiary', null, [[-140, 300], [-8, 300]]], ['tertiary', null, [[-8, 300], [8, 300]], 1], ['tertiary', null, [[8, 300], [140, 300]]]];
+  const { s } = world({ z: () => 100, land: 5, roads: lines });
+  const at = x => over(s, x, 300).filter(([, of]) => of === 'asphalt')[0]?.[0];
+  assert.ok(over(s, 0, 300).at(-1)[0] < 100.1 && at(0) > 105 && at(0) < 106, `over ours at ${at(0)} m`);
+  // Its underside is clear, and it goes down to the land with no step: on its deck, then on the bank there.
+  assert.ok(over(s, 0, 300).every(([z]) => z < 100.1 || z > 104.5), 'nothing between');
+  for (let x = 4; x < 136; x += 2) near(at(x), at(x - 2), 0.32, `${x} m from ours`);
+  near(at(130), 100, 0.3, 'the land');
+  // A footpath's bridge begun beside ours is no bridge over it.
+  const low = world({ z: () => 100, land: 5, roads: [['footway', null, [[2, 200], [14, 200]], 1]] });
+  assert.ok(over(low.s, 0, 200)[0][0] < 100.1);
+});

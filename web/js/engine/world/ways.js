@@ -5,14 +5,15 @@ import { band, covers, outside, pave, shape } from '../paving.js';
 import { sideOf } from './classes.js';
 import { MAT, PAINT_MAT } from './land.js';
 import { BED, LINES, MIN_PIECE, RAIL_DECK, ROAD_STEP, STREAMS, TILE } from './levels.js';
-import { hex, smooth, toLine } from './maths.js';
+import { hex, smooth, spot, toLine } from './maths.js';
 import { LEVEL } from './mesh.js';
+import { deckAt } from './over.js';
 
 const WALKED = /footway|path|bridleway|steps|track|pedestrian/;
 
 // The map's other roads, where they are not ours.
 export function planSides(W) {
-  const { world, DET, S, near, cls, road, nearRoad, wet, deck, G, land: L, far2 } = W;
+  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, G, land: L, far2 } = W;
   // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
   // the map's own among them (corner): which way, and where they run. Where
   // one runs along ours (its middle on ours, the same way: the same road) it
@@ -25,11 +26,12 @@ export function planSides(W) {
   // under it meets it.
   const raised = new Uint8Array(road.length);
   const sides = [];
-  for (const [k, surf, pts, bridge] of world.roads || []) {
+  for (const r of world.roads || []) {
+    const [k, surf, pts, bridge] = r;
     if (!pts.some(([x, y]) => far2(x, y) <= DET.roads)) continue;
-    const q = sideOf([k, surf], S), hw = q.w / 2;
-    let zOf = (x, y) => G.at(x, y);
-    if (bridge === 1) {
+    const q = sideOf([k, surf], S), hw = q.w / 2, over = overs.get(r);
+    let zOf = over ? deckAt(over) : (x, y) => G.at(x, y);
+    if (bridge === 1 && !over) {
       const run = [0];
       for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
       const z0 = G.at(...pts[0]), z1 = G.at(...pts.at(-1)), all = run.at(-1) || 1;
@@ -172,7 +174,7 @@ export function joinWays(W) {
   // ours along them on both sides: what ends at one meets ours, also where
   // ours cuts the corner of the map's (not where the other half of a dual
   // carriageway comes beside ours on one side only).
-  const spot = ([x, y]) => `${Math.round(x * 10)},${Math.round(y * 10)}`, sidesOf = new Map();
+  const sidesOf = new Map();
   sides.forEach(({ P }, k) => {
     const ends = P.filter((p, i) => p.corner || i === P.length - 1);
     for (const p of P) if (p.along) for (const e of ends) if (Math.abs(e.s - p.s) < 15) {
@@ -429,7 +431,7 @@ export function joinWays(W) {
     }
     return out;
   }
-  Object.assign(W, { mouth, bare, spot, ways, knots, boxOf, meet, ourBand, stripsAlong });
+  Object.assign(W, { mouth, bare, ways, knots, boxOf, meet, ourBand, stripsAlong });
 }
 
 // Where the other roads lie, to ask whether something stands on one.
