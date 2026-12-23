@@ -399,6 +399,7 @@ export function summary(app, { ride, fresh, why = '' }) {
         { ic: 'bars', cls: 'wide' }),
       h('div', { class: 'stats main' }, stat(fmt.time(s.secs), '', T('gereden', 'ridden')),
         stat(fmt.km(s.dist), 'km', T('afstand', 'distance')), stat(s.power, 'W', T('gemiddeld', 'average'))),
+      roadBoard(ride, app.config.tiles),
       raceBoard(m.race), stretchBoard(m.race), timesBoard(m),
       (won.length > 0 || (fresh && weeks > 1)) && h('div', { class: 'board' }, h('h2', {}, T('Verdiend', 'Earned')), won.length > 0 && badges(won),
         fresh && weeks > 1 && h('p', {}, T(`Je rijdt nu ${weeks} weken op rij.`, `You have ridden ${weeks} weeks in a row.`))),
@@ -412,7 +413,7 @@ export function summary(app, { ride, fresh, why = '' }) {
         s.cadence > 0 && stat(s.cadence, 'rpm', T('trapfrequentie', 'cadence'), meaning('cadence')),
         s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
       h('p', { class: 'hint' }, T('Tik op een woord met puntjes eronder voor wat het betekent.', 'Tap a word with dots under it for what it means.')),
-      effortBoard(ride, before), repBoard(ride), zoneBoard(ride, est), roadBoard(ride, app.config.tiles),
+      effortBoard(ride, before), repBoard(ride), zoneBoard(ride, est),
       sendBoard());
   }
   // Each way out: sent, or a button; a link to the ride where there is one.
