@@ -523,7 +523,7 @@ try {
 } catch (e) {
   console.error('FAILED', e.message);
   console.error(all.flatMap(r => r.errors).join('\n'));
-  for (const r of all) await shot(r, 'failed-' + r.name);
+  for (const r of all) await shot(r, 'failed-' + r.name).catch(() => {}); // or the server is never stopped
   process.exitCode = 1;
 }
 await b.close();
