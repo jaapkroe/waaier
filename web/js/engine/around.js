@@ -151,6 +151,18 @@ export class Land {
 
   sample(n) { return this.P[n]; }
 
+  // Whether our road is a street at sample n, with houses by it in a town: then it has a pavement along it.
+  street(n) {
+    this.streets ||= new Map();
+    let on = this.streets.get(n);
+    if (on === undefined) {
+      const { x, y } = this.sample(n), i = Math.floor(x / CELL), j = Math.floor(y / CELL);
+      on = this.kind(x, y) === 'town' && [-1, 0, 1].some(a => [-1, 0, 1].some(b => this.houses(i + a, j + b).length > 0));
+      this.streets.set(n, on);
+    }
+    return on;
+  }
+
   // The pieces of our road within r m of (x, y), roughly.
   pieces(x, y, r) {
     const out = [];
@@ -317,7 +329,7 @@ export class Land {
       const px = a.x + dx * t, py = a.y + dy * t, pz = a.z + (b.z - a.z) * t, off = hyp(x - px, y - py) || 1;
       if (pz - z > 0.5 && off < (best?.off ?? 22)) {
         const out = [(x - px) / off, (y - py) / off];
-        best = { ...edgeOf(px, py, pz, Math.atan2(dx, dy), (b.z - a.z) / l, out, this.own(a.d).half + 0.5), off, up: pz - z };
+        best = { ...edgeOf(px, py, pz, Math.atan2(dx, dy), (b.z - a.z) / l, out, this.own(a.d).half + (this.street(n) ? PAVEMENT : VERGE)), off, up: pz - z };
       }
     }
     return best;
@@ -331,8 +343,9 @@ export class Land {
       const a = this.sample(n), b = this.sample(n + 1);
       if (Math.max(a.x, b.x) < i * CELL - 9 || Math.min(a.x, b.x) > (i + 1) * CELL + 9 || Math.max(a.y, b.y) < j * CELL - 9
         || Math.min(a.y, b.y) > (j + 1) * CELL + 9) continue;
-      const own = this.own(a.d), kind = this.surface(a.d), wet = this.wet((a.d + b.d) / 2), last = runs.at(-1);
-      if (last && last.to === n && last.own === own && last.kind === kind && last.wet === wet) last.to = n + 1; else runs.push({ from: n, to: n + 1, own, kind, wet, z: a.z });
+      const own = this.own(a.d), kind = this.surface(a.d), wet = this.wet((a.d + b.d) / 2), street = wet !== 2 && this.street(n), last = runs.at(-1);
+      if (last && last.to === n && last.own === own && last.kind === kind && last.wet === wet && last.street === street) last.to = n + 1;
+      else runs.push({ from: n, to: n + 1, own, kind, wet, street, z: a.z });
     }
     // Two legs of it on one square: the lower one first. What goes on from
     // one to the next, or lies as high as another, is one road: all its banks
@@ -343,7 +356,7 @@ export class Land {
       if (!run.list) lists.push(Object.assign(run.list = [], { z: run.z }));
     }
     lists.sort((a, b) => a.z - b.z);
-    for (const { from, to, own, kind, wet, list } of runs) {
+    for (const { from, to, own, kind, wet, street, list } of runs) {
       const S = [];
       for (let n = from; n <= to; n++) S.push(this.sample(n));
       // It begins a little before, under the end of the stretch before it.
@@ -368,7 +381,7 @@ export class Land {
           a = n;
         }
       };
-      const { half } = own, edge = half + (wet === 2 ? 0.9 : 0.5);
+      const { half } = own, edge = half + (wet === 2 ? 0.9 : street ? PAVEMENT : VERGE);
       const between = (d0, d1) => [d0, ...S.map(q => q.d).filter(d => d > d0 + 0.01 && d < d1 - 0.01), d1].map(d => ({ ...this.place(d), d }));
       const each = (every, len, f) => {
         for (let d = Math.ceil((S[0].d - len) / every) * every; d < S.at(-1).d; d += every) {
@@ -428,17 +441,23 @@ export class Land {
           band('bank', e * edge, drop.map(s => e * (edge + s)), 0, foot, S, 220, edgeOf(x, y, z, dir, (this.place(d + 5).z - this.place(Math.max(0, d - 5)).z) / 10, out, edge));
         }
       }
-      band(wet === 2 ? 'deck' : 'verge', -edge, edge, 0.02, 0.02, S, wet === 2 ? Infinity : 170);
+      if (street) {
+        for (const e of [-1, 1]) for (const T of stretches(e * edge)) band('pavement', e * half, e * edge, 0.02, 0.02, T, 170);
+        band('kerb', -half - 0.15, half + 0.15, 0.03, 0.03, S, 90);
+      } else band(wet === 2 ? 'deck' : 'verge', -edge, edge, 0.02, 0.02, S, wet === 2 ? Infinity : 170);
       const what = kind || (own.path ? 'path' : 'road');
       band(what, -half, half);
-      this.#marks(band, each, S, own, kind);
+      this.#marks(band, each, S, own, kind, street);
       const { posts } = this.rules;
-      if (posts && own.lines) each(50, 0.1, ([q]) => { for (const e of [-1, 1]) if (free(q, e * edge)) { upright('post', q, e * edge, 0.07, 0, posts[2], 130);
+      if (posts && own.lines && !street) each(50, 0.1, ([q]) => { for (const e of [-1, 1]) if (free(q, e * edge)) { upright('post', q, e * edge, 0.07, 0, posts[2], 130);
         upright('band', q, e * edge, 0.07, posts[2] * 0.7, posts[2] * 0.85, 90); } });
       // A rail or a low wall over the drop.
       for (const [e, name, z0, z1] of rails) {
         const at = e * (edge - 0.1);
-        for (const T of stretches(at)) band(name, at, at, z0, z1, T, 220);
+        for (const T of stretches(at)) {
+          band(name, at, at, z0, z1, T, 220);
+          if (!z0) band('wall top', at, at + e * 0.35, z1, z1, T, 90);
+        }
         if (z0) each(name === 'rail' ? 4 : 3, 0.1, ([q]) => { if (free(q, at)) upright(name, q, at, 0.05, 0, z0, 70); });
       }
     }
@@ -446,10 +465,26 @@ export class Land {
   }
 
   // The lines of our road over samples S, or its setts and stones.
-  #marks(band, each, S, { half, path, lines }, kind) {
-    // Setts and loose stones: a few in a darker shade.
+  #marks(band, each, S, { half, path, lines }, kind, street) {
+    // Setts: rows of them across the road, a joint between two rows, and half
+    // of them darker or lighter than the rest.
+    if (kind === 'cobble') {
+      const row = 0.5, end = half - 0.1, w = end / 4; // up to a hair from its edge, which cuts the corners of a bend
+      each(row, 0.07, T => band('joint', -end, end, 0.055, 0.055, T, 30));
+      each(row, row, (T, d) => {
+        const n = Math.round(d / row);
+        for (let q = 0; q < 8; q++) {
+          const r = chance(n, q, 7), e = -end + (q + (n & 1) / 2) * w;
+          if (r < 0.5) band(r < 0.28 ? 'cobble dark' : 'cobble light', e, Math.min(end, e + w), 0.06, 0.06, T, 20);
+        }
+      });
+      return;
+    }
+    // Gravel: the wheels have worn two tracks in it, and loose stones lie beside them.
     if (kind) {
-      each(1, 0.34, (T, d) => { for (let q = 0; q < 3; q++) { const e = (chance(d, q, 7) * 2 - 1) * (half - 0.4); band(`${kind} dark`, e, e + 0.45, 0.06, 0.06, T, 30); } });
+      for (const e of [-1, 1]) band('track', e * 0.55, e * 1.15, 0.055, 0.055, S, 90);
+      each(0.8, 0.14, (T, d) => { for (let q = 0; q < 3; q++) { const r = chance(d * 5, q, 7), e = q ? (q - 1.5) * 2 * (half - 0.1 - r * (half - 1.5)) : (r - 0.5) * 0.8;
+        band('gravel dark', e, e + 0.16, 0.06, 0.06, T, 20); } });
       return;
     }
     if (path) { each(3, 1, T => band('white', -0.05, 0.05, 0.06, 0.06, T, 90)); return; }
@@ -461,7 +496,7 @@ export class Land {
     }
     if (!lines) return;
     const { mid, edge } = this.rules, middle = mid.double ? [-0.12, 0.12] : [0];
-    if (edge) for (const e of [-1, 1]) band('line edge', e * (half - 0.32), e * (half - 0.2), 0.06, 0.06, S, 130);
+    if (edge && !street) for (const e of [-1, 1]) band('line edge', e * (half - 0.32), e * (half - 0.2), 0.06, 0.06, S, 130);
     if (mid.dash) each(mid.dash[1], mid.dash[0], T => { for (const e of middle) band('line mid', e - 0.06, e + 0.06, 0.06, 0.06, T, 140); });
     else for (const e of middle) band('line mid', e - 0.05, e + 0.05, 0.06, 0.06, S, 140);
   }
@@ -508,11 +543,13 @@ export const beside = (e, x, y) => e.z + e.climb * Math.max(-40, Math.min(40, (x
 
 const ROOM = 50; // m: a cell of byRoad
 const BANK = 9;  // m: as wide as a road's bank is at most
+// m: the darker grass and grit along our road, and the pavement along a street.
+const VERGE = 0.35, PAVEMENT = 1.5;
 // What of our road and those beside it lies over what: the banks at the
 // bottom, then the ground of it, its surface, that of its lanes and its
 // setts, its lines; the rest stands on it (5).
-const OVER = { stream: 0, ballast: 0, t: 0, p: 0, r: 0, fence: 0, bank: 0, pier: 0, beam: 0, steel: 1, verge: 1, deck: 1, road: 2, path: 2, cobble: 2, gravel: 2, 'cobble dark': 3,
-  'gravel dark': 3, white: 4, 'line edge': 4, 'line mid': 4 };
+const OVER = { stream: 0, ballast: 0, t: 0, p: 0, r: 0, fence: 0, bank: 0, pier: 0, beam: 0, steel: 1, verge: 1, pavement: 1, kerb: 1, deck: 1,
+  road: 2, path: 2, cobble: 2, gravel: 2, joint: 3, 'cobble dark': 3, 'cobble light': 3, track: 3, 'gravel dark': 3, white: 4, 'line edge': 4, 'line mid': 4 };
 
 // Above it no trees grow, but where the map has a wood: some 2100 m in the Alps.
 const treeline = r => 3600 - 1500 * Math.min(1.8, (r.lat[0] / 46) ** 2);

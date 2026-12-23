@@ -146,6 +146,8 @@ function painter(w = 640, h = 400) {
   });
   return { fills, canvas: { clientWidth: w, clientHeight: h, getContext: () => ctx } };
 }
+// The colours our road is painted in, in dry weather.
+const ours = w => ['path', 'road', 'cobble', 'joint', 'cobble dark', 'cobble light', 'gravel', 'track', 'gravel dark', 'white', 'line mid', 'line edge'].map(what => w.p.C(w.look.paint[what]));
 const inside = (p, x, y) => {
   let on = false;
   for (let a = p.length - 2, b = 0; b < p.length; a = b, b += 2) if (p[a + 1] > y !== p[b + 1] > y && x < ((p[b] - p[a]) * (y - p[a + 1])) / (p[b + 1] - p[a + 1]) + p[a]) on = !on;
@@ -167,8 +169,7 @@ test('the road under the riders is always seen, on every route, in a few thousan
       assert.ok(fills.length < 2600, `${p.id} at ${d} m: ${fills.length} shapes`);
       // Half a metre to the left of my wheel, on the road.
       const [{ x, y, k: m }] = canvas.riders, last = fills.findLast(([, q]) => q.length && inside(q, x - 0.6 * m, y - 1));
-      const roads = ['path', 'road', 'cobble', 'cobble dark', 'gravel', 'gravel dark', 'white', 'line mid', 'line edge'].map(what => w.p.C(w.look.paint[what], '', w.p.wet));
-      assert.ok(last && roads.includes(last[0]), `${p.id} at ${d} m: ${last?.[0]} where the road is`);
+      assert.ok(last && ours(w).includes(last[0]), `${p.id} at ${d} m: ${last?.[0]} where the road is`);
     }
   }
 });
@@ -177,7 +178,7 @@ test('the road under the riders is always seen, on every route, in a few thousan
 // w's camera, of all that was painted.
 function covered(w, fills, d, aheads) {
   const { x, y, z, ground, sy, cy, sp, cp, F, mx, my } = w.v, out = [];
-  const roads = ['road', 'cobble', 'cobble dark', 'gravel', 'gravel dark', 'white', 'line mid', 'line edge'].map(what => w.p.C(w.look.paint[what], '', w.p.wet));
+  const roads = ours(w);
   for (const ahead of aheads) for (const side of [-1.2, 0.4, 1.8]) {
     const p = w.land.place(d + ahead), dx = p.x + Math.cos(p.dir) * side - x, dy = p.y - Math.sin(p.dir) * side - y, dz = ground + (p.z - ground) * EX - z;
     const f = dx * sy + dy * cy, k = F / (f * cp + dz * sp), u = mx + (dx * cy - dy * sy) * k, v = my - (dz * cp - f * sp) * k;
@@ -264,6 +265,29 @@ test('the start and the finish lie across the open road', async () => {
   assert.equal(at(2000, lines(null, 5000)), at(2000, []));
 });
 
+// Setts lie in rows over the width of the road, and gravel has two worn
+// tracks; asphalt has neither.
+test('cobbles are rows of setts, and gravel has tracks', () => {
+  const on = (id, d) => { const land = open(unpack(ROADS.find(p => p.id === id))), { x, y } = land.place(d); return { half: land.own(d).half, flats: land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats }; };
+  const { half, flats } = on('arenberg', 1000), joints = flats.filter(([what]) => what === 'joint');
+  assert.ok(joints.length > 25, `${joints.length} joints in 20 m`);
+  const wide = ([, p]) => Math.max(...p.filter((_, q) => q % 3 === 0).map((x, n) => Math.hypot(x - p[0], p[n * 3 + 1] - p[1])));
+  assert.ok(joints.filter(j => wide(j) > half * 2 - 0.3).length > joints.length / 2);
+  assert.ok(flats.filter(([what]) => what === 'cobble dark').length > 25);
+  assert.ok(on('strade', 3000).flats.filter(([what]) => what === 'track').length >= 2);
+  assert.ok(on('alpe', 3000).flats.every(([what]) => !['joint', 'track'].includes(what)));
+});
+
+// A pavement runs along a street with houses, not where the map says town and nobody lives.
+test('a street has a pavement, a road through the land a dark verge', () => {
+  const what = (id, d) => { const land = open(unpack(ROADS.find(p => p.id === id))), { x, y } = land.place(d); return new Set(land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.map(([k]) => k)); };
+  for (const [id, d, street] of [['kwaremont', 1700, true], ['kigali', 1500, true], ['alpe', 13000, true], ['alpe', 3870, false], ['strade', 3000, false], ['willunga', 2380, false]]) {
+    const all = what(id, d);
+    assert.deepEqual([all.has('pavement'), all.has('verge')], [street, !street], `${id} at ${d} m`);
+    assert.ok(!street || !all.has('line edge'), `${id} at ${d} m: no edge lines in a street`);
+  }
+});
+
 // The drawn road's colours are its own (view/flat.js), so a new region needs them there too.
 test('each region has its flat colours', async () => {
   const flat = await import('../web/js/view/flat.js');
@@ -271,6 +295,9 @@ test('each region has its flat colours', async () => {
   for (const k of Object.keys(REGIONS)) {
     const c = flat.colours(k, LANDS.NL, REGIONS[k].hill), all = [...Object.values(c.ground).flat(), ...Object.values(c.crowns).flat(), ...c.walls, ...c.roofs, c.near, c.down, c.off];
     assert.ok(all.every(v => /^#[0-9a-f]{6}$/.test(v)), `${k}: ${all.find(v => !/^#[0-9a-f]{6}$/.test(v))}`);
+    // The road's edge is darker than the grass beside it: a pale band is on no photo.
+    const light = v => [1, 3, 5].reduce((sum, n) => sum + parseInt(v.slice(n, n + 2), 16), 0);
+    assert.ok(light(c.paint.verge) < light(c.ground.grass[1]) - 40, `${k}: verge ${c.paint.verge}`);
   }
   for (const [k, rules] of Object.entries(LANDS)) for (const [what, v] of Object.entries(flat.colours('nl', rules, false).paint)) {
     assert.ok(/^#[0-9a-f]{6}$/.test(v) || (['post', 'band'].includes(what) && !rules.posts), `${k} ${what}: ${v}`);

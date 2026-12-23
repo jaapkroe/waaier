@@ -66,7 +66,9 @@ export function palette(sky) {
 const SUMMER = palette({ season: 'summer', time: 'day', weather: 'clear', lat: 52 });
 
 // What the rain makes darker, and which land the seasons change.
-const SURFACE = new Set(['path', 'road', 'cobble', 'gravel']);
+const SURFACE = new Set(['path', 'road', 'cobble', 'joint', 'cobble dark', 'cobble light', 'gravel', 'track', 'gravel dark']);
+const DAMP = new Set(['deck', 'pavement', 'kerb']); // half as much
+const WHITE = new Set(['verge', 'pavement', 't']); // where the snow stays lying
 const GROWN = new Set(['grass', 'meadow', 'farm', 'forest', 'town', 'wet', 'orchard', 'park', 'scrub', 'vineyard', 'heath']);
 
 export class World {
@@ -464,9 +466,9 @@ export class World {
           const rank = f => (f[4] === undefined ? 0 : !legs.has(f[4]) ? 3 : up(f) ? 2 : 1);
           for (const [what, p, to] of legs.size ? [...o.flats].sort((a, b) => rank(a) - rank(b)) : o.flats) {
             if (o.f > to + 10 || (what === 'fence' && s.horizon)) continue; // no fence behind the home page's buttons
-            const wetter = SURFACE.has(what) ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1, white = what === 'verge' || what === 't' ? snow : 0;
+            const wetter = SURFACE.has(what) ? wet : DAMP.has(what) ? (1 + wet) / 2 : 1, white = WHITE.has(what) ? snow : 0;
             if (what === 'bank') fill(p, h => C(water ? look.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow, h));
-            else fill(p, h => C(look.paint[what], '', wetter, white, h));
+            else fill(p, h => C(look.paint[what], what === 'verge' ? 'land' : '', wetter, white, h));
           }
         });
       }

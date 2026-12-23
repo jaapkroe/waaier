@@ -69,9 +69,11 @@ export function colours(style, rules, hill) {
   const ground = { ...GROUND, ...Object.fromEntries(Object.entries(R.ground || {}).map(([k, c]) => [k, [c, lighter(c)]])) };
   const crowns = { ...CROWNS, ...Object.fromEntries(Object.entries(R.leaf || {}).map(([k, c]) => [k, [c, mix(c, '#ffffff', 0.13)]])) };
   const paint = {
-    path: R.red ? '#c65d49' : '#9fa1a7', road: '#8e9097', cobble, 'cobble dark': mix(cobble, '#000000', 0.13), gravel, 'gravel dark': mix(gravel, '#000000', 0.09),
-    white: '#ffffff', 'line edge': line(rules.edge || '#ffffff'), 'line mid': line(rules.mid.c), verge: '#d9dfcf', deck: '#cfccc4', beam: '#a9a7a0', pier: '#9a978f',
-    'deck rail': '#eef1f2', rail: rules.rail === 'wall' ? '#c9c3b6' : mix(rules.rail, '#ffffff', 0.15), fence: '#937c5f', post: rules.posts?.[0], band: rules.posts?.[1],
+    path: R.red ? '#c65d49' : '#9fa1a7', road: '#8e9097', cobble, joint: mix(cobble, '#000000', 0.2), 'cobble dark': mix(cobble, '#000000', 0.09),
+    'cobble light': lighter(cobble), gravel, track: mix(gravel, '#ffffff', 0.22), 'gravel dark': mix(gravel, '#000000', 0.2),
+    white: '#ffffff', 'line edge': line(rules.edge || '#ffffff'), 'line mid': line(rules.mid.c),
+    verge: mix(ground.grass[1], '#6d6440', 0.38), pavement: '#bdb9ae', kerb: '#a19d93', deck: '#cfccc4', beam: '#a9a7a0', pier: '#9a978f', 'deck rail': '#eef1f2',
+    rail: rules.rail === 'wall' ? '#b3ac9e' : mix(rules.rail, '#ffffff', 0.15), 'wall top': '#d6d1c5', fence: '#937c5f', post: rules.posts?.[0], band: rules.posts?.[1],
     stream: '#9fd0e6', ballast: '#b3aca1', steel: '#6b6661', r: '#a9abb0', t: mix(gravel, '#ffffff', 0.12), p: R.red ? '#d08a78' : '#b4b6ba',
   };
   const near = mix(ground.grass[0], '#84adb0', hill ? 0.42 : 0.5);

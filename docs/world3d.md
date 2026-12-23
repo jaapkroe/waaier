@@ -709,7 +709,10 @@ lies on the land as in 3D: near it the ground is as high as the road, of two
 legs of a hairpin the lower.
 
 `web/js/engine/around.js` opens it as a `Land`, and makes each square as it
-comes into sight. A rider's own GPX file has no `around`: its land is made by
+comes into sight. Our road is what the map says it is: setts in rows, gravel
+with two worn tracks, a red path or lane in the Low Countries, the lines of its
+country; a pavement along it where houses stand by it in a town (`street`),
+elsewhere an edge of darker grass and grit; a rail or a low wall over a drop. A rider's own GPX file has no `around`: its land is made by
 rule along its real line and heights (`Made`), and the open road and the
 home page go straight through a polder (`Polder`).
 
