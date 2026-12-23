@@ -84,11 +84,11 @@ try {
   const lid2 = ws[1].me;
   assert.equal(await peek(h.page, `(app, net) => net.room.clock.adj['${lid2}']`), 0.95);
   for (const s of ws) s.send(JSON.stringify({ t: 'pos', p: [20, 5, 5, 150, 85, 130, 0, 160] }));
-  await until('the others on the road', () => peek(h.page, '(app) => app.session.others.length === 4'));
+  // Heard at once: who says no more is not shown after some seconds.
+  await until('the others on the road, with their target for the coach', () => peek(h.page, '(app) => app.session.others.length === 4 && app.session.others.every(o => o.aim === 160)'));
   await sleep(2000);
   const lotte = await peek(l.page, '(app, net) => net.you');
   assert.ok(!(await peek(h.page, `(app) => app.session.others.some(o => o.id === '${lotte}')`)), 'who watches is not on the road');
-  assert.equal(await peek(h.page, `(app) => app.session.others.find(o => o.id === '${ws[0].me}').aim`), 160, 'their target, for the coach');
   // Who watches and coaches has no rider: no tile out of the call, no
   // numbers of her own; her screen is the coach's, with everyone's.
   assert.equal(await h.page.locator(`.faces .tile[data-id="${lotte}"]`).count(), 0, 'no tile out of the call');

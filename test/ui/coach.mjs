@@ -30,7 +30,7 @@ try {
   await p.page.getByRole('radio', { name: 'Training' }).click();
   await p.page.getByRole('button', { name: /Start de rit/ }).click();
   await p.page.locator('.cboard').waitFor();
-  const board = p.page.locator('.cboard');
+  let board = p.page.locator('.cboard');
   const row = name => board.locator('.cb-row', { hasText: name }).locator('.cb-state');
   const says = async name => (await row(name).innerText()).replace(/\s+/g, ' ');
   const open = r => r.page.locator('dialog[open]').last();
@@ -92,6 +92,7 @@ try {
   await shot(p, 'home-back');
   await p.page.getByRole('button', { name: 'Terug naar de groep' }).click();
   await p.page.locator('.ride.watching.boarded .cboard').waitFor();
+  board = p.page.locator('.cboard');
   assert.equal(await peek(p.page, '(app, net) => net.room.riders.length'), 4, 'in the same place');
   await until('a ride worth saving', async () => { for (const r of riders) if (!(await peek(r.page, '(app) => app.session.rec.samples.length > 34'))) return false; return true; });
   await p.page.getByRole('button', { name: 'Stop', exact: true }).click();
