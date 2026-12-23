@@ -83,6 +83,7 @@ try {
   adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable');
   adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', '1800000');
   adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'); // of the emulator's own apps, just started
+  adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); // Android's own word on leaving the whole screen, once on each phone
   // A phone that has just started brings its home screen late, over an app opened before it.
   await until('the phone’s home screen', () => /launcher/i.test(front()), 60000).catch(e => say(`${e.message}, but ${front()}`));
   say(adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`).replace(/\s+/g, ' '));
