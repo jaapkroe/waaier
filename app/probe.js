@@ -10,11 +10,15 @@
   line.style.cssText = 'position:fixed;top:40%;left:0;right:0;z-index:2147483647;margin:0;background:#fff;color:#000;font-size:11px;pointer-events:none;overflow-wrap:anywhere';
   const say = text => { line.textContent = 'probe: ' + text; (document.querySelector('dialog[open]') || document.body).append(line); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let doing = '';
   const until = async (what, fn, ms = 60000) => {
+    doing = what;
     for (const t0 = performance.now(); performance.now() - t0 < ms; await sleep(100)) { const v = await fn(); if (v) return v; }
     throw new Error('never: ' + what);
   };
   const found = {};
+  // Each time the browser took a canvas's GPU context away: when (ms from the page's start), and what the probe waited for.
+  document.addEventListener('webglcontextlost', () => (found.lost ||= []).push([Math.round(performance.now()), doing]), true);
   const press = (what, text, root = document) => until(what, () => {
     const b = [...root.querySelectorAll('button')].find(e => text.test(e.textContent) && e.checkVisibility());
     b?.click();
@@ -38,6 +42,7 @@
       app.go('home');
     }
     saveMe({ name: 'Probe', ftp: 220, maxhr: 180 });
+    for (const [k, v] of Object.entries(globalThis.probeSet || {})) store.set(k, v);
     store.set('solo', { plan: { mode: 'ride', route: globalThis.probeRoute || 'zeeland', even: true, together: false, bots: 2 }, road: null, v: 2 });
     // The demo trainer, as a person switches it on.
     document.querySelector('.home .trainer').click();
@@ -50,7 +55,6 @@
     const c = await until('the 3D world', () => { const w = document.querySelector('canvas.world3d'); return w && !w.hidden && w; }, 240000);
     found.built = Math.round(performance.now() - t0);
     const gl = c.getContext('webgl2'), x = gl.getExtension('WEBGL_debug_renderer_info');
-    c.addEventListener('webglcontextlost', () => { found.lost = Math.round(performance.now() - t0); });
     found.gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     let n = 0;
     const d0 = app.session.ride.d, t1 = performance.now(), count = () => { n++; requestAnimationFrame(count); };

@@ -8,9 +8,13 @@ import XCTest
 // the app of before kept for the server's address has come along
 // (TakeOver). The simulator has no Bluetooth.
 final class ProbeTests: XCTestCase {
-    func testARideInTheApp() {
+    func testARideInTheApp() { ride() }
+    func testALowDetail() { ride(#"{"detail3d":0}"#) }
+    func testALowPlain() { ride(#"{"detail3d":0,"textures3d":false,"scale3d":0.5}"#) }
+
+    private func ride(_ set: String = "{}") {
         let app = XCUIApplication()
-        app.launchArguments = ["-probe", "-before", #"{"kept":{"waaier.me":"{\"name\":\"Ina\"}"},"rides":[{"id":1700000000000,"samples":[]}]}"#]
+        app.launchArguments = ["-probe", "-set", set, "-before", #"{"kept":{"waaier.me":"{\"name\":\"Ina\"}"},"rides":[{"id":1700000000000,"samples":[]}]}"#]
         app.launch()
 
         let line = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'probe: ok' OR label BEGINSWITH 'probe: failed'")).firstMatch

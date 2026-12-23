@@ -34,6 +34,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         // The probe (UITests) rides in the page itself and writes on it what came of it.
         if Shell.argument("-probe") != nil, let url = Bundle.main.url(forResource: "probe", withExtension: "js"), let js = try? String(contentsOf: url, encoding: .utf8) {
             content.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+            if let set = Shell.argument("-set") { content.addUserScript(WKUserScript(source: "globalThis.probeSet = " + set, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         }
         #endif
         config.allowsInlineMediaPlayback = true

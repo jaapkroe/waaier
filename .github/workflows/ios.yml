@@ -85,6 +85,11 @@ jobs:
           if not udid:
               sys.exit("::error::no iPhone simulator for iOS %s among %s" % (os.environ["SDK"], ", ".join(d)))
           print(udid)')
+          # Booted here, to keep what WebKit says of the page and its GPU process.
+          echo "udid=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid" && xcrun simctl bootstatus "$udid" -b | tail -1
+          xcrun simctl spawn "$udid" log stream --style compact --predicate \
+            'process CONTAINS "WebKit" OR subsystem == "com.apple.WebKit" OR eventMessage CONTAINS "WebKit.GPU"' > webkit.log 2>&1 &
           set -o pipefail
           xcodebuild test -project ios/Waaier.xcodeproj -scheme Waaier \
             -resultBundlePath probe.xcresult \
@@ -93,7 +98,14 @@ jobs:
           grep -m1 'probe: ok' test.log | sed 's/^/::notice::/' || true
       - name: What the probe saw
         if: always()
-        run: xcrun xcresulttool export attachments --path probe.xcresult --output-path shots || true
+        run: |
+          xcrun xcresulttool export attachments --path probe.xcresult --output-path shots || true
+          wc -l webkit.log || true
+          grep -iE 'lost|unresponsive|terminat|crash|jetsam|memory|timed out|timeout|exceed|ANGLE|metal|WebGL|reset' webkit.log | cut -c1-420 | head -150 || true
+          grep -E ' E  | F  |Error|Fault' webkit.log | cut -c1-300 | sort -k4 | uniq -c -f4 | sort -rn | head -40 || true
+          ls -la ~/Library/Logs/DiagnosticReports || true
+          for f in ~/Library/Logs/DiagnosticReports/*WebKit*; do [ ! -e "$f" ] || head -c 6000 "$f"; done
+          for f in shots/*.png; do sips -Z 480 -s format jpeg -s formatOptions 50 "$f" --out s.jpg >/dev/null && echo "SHOT $f $(base64 < s.jpg | tr -d '\n')"; done || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -101,6 +113,7 @@ jobs:
           path: |
             shots
             server.log
+            webkit.log
           retention-days: 7
       - name: Archive for a device, unsigned
         env:
