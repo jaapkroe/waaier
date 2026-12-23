@@ -132,6 +132,27 @@ export const tailOf = back => Math.max(0, back - WIDE.spare);
 // How high the camera is, back m behind me: UP near, WIDE.rise of the extra further.
 export const upFor = back => UP + Math.max(0, back - BACK) * WIDE.rise;
 
+// How far from its middle a rider may ride, every ROAD_STEP m of a road that is
+// half[k] m wide each way there (place: line.js's placer): to 0.4 m from its
+// edge, and in a tight bend no further than half its radius: further in one
+// would all but stand still, further out fly round. Where it gets less, one
+// moves in beforehand, 1 m every 10 m, not at a jump.
+export function leewayOf(place, half) {
+  const n = half.length, dirs = Float64Array.from({ length: n * ROAD_STEP + 1 }, (_, m) => place(m).dir), out = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    let bend = 0; // the most round here, rad a metre; not where the road turns back on itself (place.ride's half circle)
+    for (let m = Math.max(1, Math.ceil((k - 1) * ROAD_STEP)); m < Math.min(dirs.length, (k + 1) * ROAD_STEP + 1); m++) {
+      const t = Math.abs(wrap(dirs[m] - dirs[m - 1]));
+      if (t < 2.4) bend = Math.max(bend, t);
+    }
+    out[k] = Math.max(0, Math.min(half[k] - 0.4, Math.max(TIGHT, 0.5 / bend)));
+  }
+  for (let k = 1; k < 2 * n; k++) out[k % n] = Math.min(out[k % n], out[(k - 1) % n] + ROAD_STEP / 10);
+  for (let k = 2 * n - 1; k > 0; k--) out[(k - 1) % n] = Math.min(out[(k - 1) % n], out[k % n] + ROAD_STEP / 10);
+  return out;
+}
+const TIGHT = 0.8; // m from the middle: as far as that in any bend
+
 // How far from the middle of the road one can ride at d (leeway: both build's).
 export const leewayAt = ({ leeway }, route, d) => {
   const u = Math.min(leeway.length - 1.001, at(route, d).x / ROAD_STEP), n = Math.floor(u);

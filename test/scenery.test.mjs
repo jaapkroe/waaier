@@ -503,6 +503,31 @@ test('where a road turns back on itself one rides round, from one side of it to 
   for (let d = 2790; d < 2880; d++) if (place.turn(d + 0.5, 1) === null) near(Math.hypot(place(d + 1).x - place(d).x, place(d + 1).y - place(d).y), 1, 0.15, `at ${d} m`);
 });
 
+// The map gives a hairpin a few points, and its corner cut takes metres off the
+// road there. All at one spot, riders all but stood still: on the inside of one
+// on the Stelvio at 0.07 of their speed, on the Mosel at 0.02. And far from the
+// middle of a tight bend one would stand still too, or fly round it.
+test('round a tight bend riders go on at near the speed they ride, on its inside and on its outside', () => {
+  for (const id of ['stelvio', 'mosel', 'angliru', 'japancup', 'kigali']) {
+    const p = ROADS.find(p => p.id === id), r = R.unpack(p), place = S.placer(r, r.lat[0], r.lon[0]), keep = place.keep = keepsLeft(p.land) ? -1 : 1;
+    const path = { lane: 1.1 * keep, leeway: S.leewayOf(place, new Float32Array(Math.ceil(r.total / 2.5) + 2).fill(3)) };
+    for (const side of [-0.95, 0.75]) {
+      let was = null;
+      for (let d = 1; d < r.total; d++) {
+        const q = place.ride(d, S.pathAt(path, r, d, keep * side)), on = was && place.turn(d, 8) === null ? Math.hypot(q.x - was.x, q.y - was.y) : 1;
+        assert.ok(on > 0.33 && on < 1.6, `${id}: ${on.toFixed(2)} m on for 1 m at ${d}, ${side} m aside`);
+        was = q;
+      }
+    }
+    // On a wide road too no further from the middle of a bend than half its radius, or 0.8 m.
+    const wide = S.leewayOf(place, new Float32Array(path.leeway.length).fill(9));
+    for (let d = 3; d < r.total - 3; d += 2.5) {
+      const bend = Math.abs(Math.atan2(Math.sin(place(d + 0.5).dir - place(d - 0.5).dir), Math.cos(place(d + 0.5).dir - place(d - 0.5).dir))), most = Math.min(wide[Math.floor(d / 2.5)], wide[Math.ceil(d / 2.5)]);
+      assert.ok(place.turn(d, 8) !== null || most < Math.max(0.8, 0.5 / bend) + 0.3, `${id}: ${most.toFixed(1)} m aside at ${d}, a bend of ${(1 / bend).toFixed(1)} m`);
+    }
+  }
+});
+
 test('a straight road is drawn straight, whatever the rounding of its points', () => {
   // Points every 10 m along a straight line at 20° north of east, rounded to
   // 1e-5° as routes.json packs them (up to some 0.5 m off), and a corner of

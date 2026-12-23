@@ -192,7 +192,8 @@ meshes (`mesh`) and the camera (`camera`). All others take it from
 **The road.** The route's points are rounded and wobble, so its line is
 thinned and its corners rounded: straight stays straight, and a hairpin is
 a curve. The route's distance is carried over to it, so the camera and the
-riders ride the same line. A stretch ridden again is drawn once, at the
+riders ride the same line; the metres a rounded corner is shorter are spread
+over the road round it. A stretch ridden again is drawn once, at the
 height of the first time, and where the route crosses itself at a junction
 (not a bridge, `CROSS`) the later pass meets the first there (`oneHeight` in
 `route.js`). Along it:
@@ -704,7 +705,8 @@ patch on the road.
 The riders keep to their side of the road (`lane` of the build), each on a
 line of its own across it, and go round each other
 ([physics](physics.md), "Across the road"), on the asphalt also where it is
-narrow (`leeway`, `acrossAt`, `pathAt`); they lean into a bend by their speed,
+narrow, and near its middle in a tight bend (`leewayOf`, `acrossAt`,
+`pathAt`); they lean into a bend by their speed,
 and a little as they move aside (`leaning` in `bunch.js`); in
 a country that keeps left (`keepsLeft` in `lands.js`) the mirror of it, and
 its posts and signs stand on the left. The road and the world are not

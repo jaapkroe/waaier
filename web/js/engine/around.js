@@ -12,7 +12,7 @@ import { nearby } from './actors.js';
 import { FIELD, chance, herd, tractor } from './herds.js';
 import { MOUNTAIN, country, region } from './looks.js';
 import { surfaceAt, waterAt } from './route.js';
-import { EARTH, EX, placer } from './scenery.js';
+import { EARTH, EX, leewayOf, placer } from './scenery.js';
 import { ROAD_STEP } from './world/levels.js';
 
 export const V = 1;        // of how it is packed
@@ -158,9 +158,9 @@ export class Land {
   // wide; leeway, how far from its middle one may ride, every ROAD_STEP m of it.
   get path() {
     if (this.ways) return this.ways;
-    const leeway = Float32Array.from({ length: Math.ceil(this.total / ROAD_STEP) + 2 }, (_, k) => this.own(k * ROAD_STEP).half - 0.4);
-    const mid = Float32Array.from(leeway).sort()[leeway.length >> 1] + 0.4;
-    return this.ways = { lane: (this.rules.left ? -1 : 1) * Math.max(0, mid - 1.9), leeway };
+    const half = Float32Array.from({ length: Math.ceil(this.total / ROAD_STEP) + 2 }, (_, k) => this.own(k * ROAD_STEP).half);
+    const mid = Float32Array.from(half).sort()[half.length >> 1];
+    return this.ways = { lane: (this.rules.left ? -1 : 1) * Math.max(0, mid - 1.9), leeway: leewayOf(this.place, half) };
   }
 
   sample(n) { return this.P[n]; }

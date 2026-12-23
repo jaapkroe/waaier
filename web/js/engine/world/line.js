@@ -30,6 +30,7 @@ export const TURN_R = 1;        // m: who rides near the middle turns back at th
 export const LINE_TOL = 1.2;
 export const CORNER = 2;
 export const TURN = 8;
+const EVEN = 5; // the route's points
 export function line(route, lat0, lon0) {
   const kx = M * Math.cos((lat0 * Math.PI) / 180), n = route.n;
   const X = Float64Array.from(route.lon, v => (v - lon0) * kx), Y = Float64Array.from(route.lat, v => (v - lat0) * M);
@@ -159,6 +160,16 @@ export function line(route, lat0, lon0) {
     }
     if (!ring) S[n - 1] = L;
     else S[n - 1] = S[0] + L;
+    // A corner cut takes metres off the road there, half of them in a hairpin
+    // on the map's few points: spread over EVEN points each way, so that who
+    // rides on does not stand almost still in it. The start stays where it is.
+    const raw = S.slice();
+    for (let i = 0; i < n; i++) {
+      const w = Math.min(EVEN, i, n - 1 - i);
+      let sum = 0;
+      for (let k = i - w; k <= i + w; k++) sum += raw[k];
+      S[i] = sum / (2 * w + 1);
+    }
   }
   return { X: CX, Y: CY, D: CD, N, h, L, ring, S };
 }

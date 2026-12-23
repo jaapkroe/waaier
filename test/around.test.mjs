@@ -289,14 +289,14 @@ test('no building is painted over a rider or a road before it', async () => {
     assert.deepEqual(after.map(([c]) => c), [], `${id} at ${d} m: over the rider ${ahead} m ahead`);
   }
   const { fills, canvas } = painter(), route = unpack(ROADS.find(p => p.id === 'montroyal')), w = Object.assign(new World(canvas), { patience: Infinity });
-  for (const d of [5042, 5046, 5050]) { fills.length = 0; w.cam = null; w.draw({ route, d, dt: 0.03, eye: 0.75 - open(route).path.lane, riders: [] }); assert.deepEqual(covered(w, fills, d, [10, 15]), []); }
+  for (const d of [5042, 5045, 5047]) { fills.length = 0; w.cam = null; w.draw({ route, d, dt: 0.03, eye: 0.75 - open(route).path.lane, riders: [] }); assert.deepEqual(covered(w, fills, d, [10, 15]), []); }
 });
 
 // A house goes out of the picture past its side, never at once while a wall
 // of it is still in sight near by.
 test('a house one rides by stays until it is out of the picture', async () => {
   const { World } = await import('../web/js/view/world.js');
-  for (const [id, d0] of [['nijmegen', 3340], ['mosel', 3030], ['montroyal', 5040]]) {
+  for (const [id, d0] of [['nijmegen', 3340], ['mosel', 3030], ['montroyal', 5043]]) {
     const { canvas } = painter(), route = unpack(ROADS.find(p => p.id === id)), w = Object.assign(new World(canvas), { patience: Infinity });
     const houses = () => w.levels.flatMap(l => [...l.low, ...l.stands]).filter(o => o.what === 'house').map(o => o.whole || o);
     let was = [], n = 0;

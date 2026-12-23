@@ -38,8 +38,8 @@ import { plantTrees, growPlants } from './world/trees.js';
 import { planSides, joinWays, fileWays, drawWays } from './world/ways.js';
 
 export { DETAIL } from './things.js';
-export { BACK, UP, LOOK, DOWN, NEAR, FAR, camera, half, WIDE, wideBack, tailOf, upFor, pathAt, acrossAt, riseAt,
-  liftOf, lens, rays, room, hidden, sight, Pace } from './world/camera.js';
+export { BACK, UP, LOOK, DOWN, NEAR, FAR, camera, half, WIDE, wideBack, tailOf, upFor, leewayOf, pathAt, acrossAt,
+  riseAt, liftOf, lens, rays, room, hidden, sight, Pace } from './world/camera.js';
 export { steady, waters, SURFACES, surfaces } from './world/classes.js';
 export { decode, Grid, Ground } from './world/grids.js';
 export { GROUND, WATER } from './world/land.js';
