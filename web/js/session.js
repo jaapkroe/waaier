@@ -19,6 +19,9 @@ import { JERSEYS, T, note } from './ui.js';
 import { api } from './where.js';
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+// s at most that are ridden at once, when the page was held up: a tab out of
+// sight is called once a minute by some browsers; a computer that slept did not ride.
+const HELD = 90;
 // Virtual gears for a trainer with one cog: the road's pull, 12% a gear.
 export const GEARS = 5; // either way of the road as it is
 export const gearOf = g => 1.12 ** g;
@@ -317,7 +320,7 @@ export class Session {
 
   tick() {
     const t = performance.now();
-    const gone = Math.min(5, (t - this.last) / 1000);
+    const gone = Math.min(HELD, (t - this.last) / 1000);
     let dt = gone;
     this.last = t;
     if (!this.room) return;
@@ -344,6 +347,9 @@ export class Session {
         me: { id: 'me', d: r.d, v: r.v, power: s.power || 0, wind: r.wind, ftp: r.ftp } });
       this.ride.step(step, { power: s.power || 0, ...this.roadAt(r.d), others });
       dt -= step;
+      // Each second as it was ridden: also those the page was held up.
+      this.secs += step;
+      if (this.secs >= 1) { this.secs -= 1; this.#second(s, dt); }
     }
     if (this.company) this.others = this.company.seen(); // where they are now, as I am
     this.#beside(gone);
@@ -360,9 +366,6 @@ export class Session {
     const rounds = d => (this.route?.lat ? Math.floor(d / this.route.total) : 0);
     if (rounds(this.ride.d) > rounds(d0)) this.news.push({ id: 'round', n: rounds(this.ride.d) });
     this.company?.bots.forEach((b, i) => { for (const e of this.botSplits[i]?.step(bots[i], b.ride.d, t0, t1) || []) this.#botTimed(b.id, e); });
-    this.secs += (t - (this.lastSec || t)) / 1000;
-    this.lastSec = t;
-    while (this.secs >= 1) { this.secs -= 1; this.#second(s); }
     // Where I am and what I do, my target too, for the coach; not who watches.
     if (!this.solo && t - (this.told || 0) > 240 && !this.room.riders.find(r => r.id === this.you)?.watch) {
       this.told = t;
@@ -385,7 +388,8 @@ export class Session {
   // The slope and the rolling resistance at d: mine, and each bot's own.
   roadAt(d) { return { grade: spot(this.route, d).grade, crr: crrOf(surfaceAt(this.route, d)) }; }
 
-  #second(s) {
+  // A second ridden, that ended `ago` s back.
+  #second(s, ago) {
     const goal = this.target();
     // My target for the coach's board (pos): the one I ride by, of the FTP
     // the group heard; not lowered by the guard of a guessed maximum heart rate.
@@ -440,7 +444,7 @@ export class Session {
     const plan = goal.at && !goal.at.done && this.clock.run ? { aim: goal.watts, step: goal.at.i } : {};
     // The demo trainer pedalled (some of) it: a ride that goes nowhere by itself.
     if (sensors.demo) this.rec.meta.demo = true;
-    if (pedals || r.speed > 0.5) this.rec.add({ ...s, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d), this.foreign), ...plan });
+    if (pedals || r.speed > 0.5) this.rec.add({ ...s, ago, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d), this.foreign), ...plan });
     if (this.rec.samples.length % 10 === 9) {
       store.set('live', { rec: this.rec, d: r.d, v: r.v, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, you: this.you,
         on: this.hit.on, aimed: this.hit.aimed, times: this.times, records: this.records, booked: this.booked });

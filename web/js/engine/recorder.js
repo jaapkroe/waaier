@@ -11,9 +11,10 @@ export class Recorder {
     this.laps = [0]; // the index of each lap's first sample
   }
 
+  // ago: how many s back it was, when the page was held up.
   add(s) {
     const x = [
-      Math.round((Date.now() - this.meta.start) / 1000), Math.round(s.power || 0), Math.round(s.cadence || 0), Math.round(s.hr || 0),
+      Math.round((Date.now() - this.meta.start) / 1000 - (s.ago || 0)), Math.round(s.power || 0), Math.round(s.cadence || 0), Math.round(s.hr || 0),
       r(s.v, 2), r(s.d, 1), s.lat == null ? null : r(s.lat, 6), s.lon == null ? null : r(s.lon, 6), r(s.ele || 0, 1),
     ];
     if (s.step != null) x.push(Math.round(s.aim || 0), s.step);

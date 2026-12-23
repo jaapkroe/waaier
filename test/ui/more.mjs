@@ -423,6 +423,18 @@ try {
   await until('it follows where I ride', async () => Number(await slide.inputValue()) > half);
   assert.match(await slide.getAttribute('aria-valuetext'), /^km \d+,\d$/);
   console.log('ok  the demo trainer alone on a route: a slide to anywhere on it, which follows where I ride');
+  // The page held up for four seconds, as a slow device is by a picture it
+  // makes: every one of them is recorded, each at its own time and place, and ridden.
+  const held = await peek(s.page, `async (app) => {
+    const { samples } = app.session.rec, n = samples.length, wait = ms => new Promise(r => setTimeout(r, ms));
+    while (samples.length < n + 2) await wait(50);
+    for (const t = performance.now() + 4000; performance.now() < t;);
+    while (samples.length < n + 8) await wait(50);
+    return samples.slice(n, n + 8).map(x => [x[0], x[5]]);
+  }`);
+  const steps = held.slice(1).map((x, i) => [x[0] - held[i][0], x[1] - held[i][1]]);
+  assert.ok(steps.every(([t, m]) => t >= 0 && t <= 2 && m > 1) && held.at(-1)[0] - held[0][0] <= 8, `seconds and metres between samples: ${JSON.stringify(steps)}`);
+  console.log('ok  the page held up for four seconds: each second of it recorded, at its own time and place');
   // The map in the corner: off unless chosen; on in the ride's settings, a
   // square bottom right with the route, my dot in its middle and which way I
   // ride; without tiles (this server has none) the route alone, no credit of
