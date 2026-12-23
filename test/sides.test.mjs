@@ -405,6 +405,16 @@ test("a bridge of the map's away from ours is a deck with a rail on columns, and
   assert.ok(low > 0, 'columns under it');
 });
 
+test('the wires of a line hang clear of the land: on a rise between two poles of the map others stand', () => {
+  const rise = (x, y) => 100 + 14 * Math.max(0, 1 - Math.hypot(x + 60, y - 300) / 90), high = [];
+  const { s } = world({ z: rise, land: 4, lines: [['minor_line', [[-200, 300], [80, 300]]]] });
+  for (let r = s.runs.deco, i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) {
+    const [x, y, z] = s.pos.subarray(s.idx[n] * 3, s.idx[n] * 3 + 3);
+    if (Math.abs(x) > 6 && Math.abs(y - 300) < 1) high.push((z - rise(x, y)) * EX);
+  }
+  assert.ok(high.length > 50 && Math.min(...high) > 5, `${high.length} corners of wires, ${Math.min(...high)} m over the land and more`);
+});
+
 test('along the fields of the low lands there is a ditch here and there, and none in the hills', () => {
   const deep = s => { let n = 0; for (let y = 20; y < 580; y += 5) for (const e of [-1, 1]) if (Math.min(...[5.5, 6, 6.5, 7].map(x => top(s, e * x, y)[0])) < 10 - 0.4) n++; return n; };
   assert.ok(REGIONS.nl.ditches > 0);

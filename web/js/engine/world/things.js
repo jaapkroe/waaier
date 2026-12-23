@@ -1,12 +1,13 @@
 // What stands along the road in the 3D world (scenery.js; things.js draws
 // it): street furniture, lines of the map, streams, lamps, posts and kerbs.
-import { along, lamp, thing } from '../things.js';
+import { along, HANGS, lamp, SAG, thing } from '../things.js';
 import { FARM, GROUND, MAT, PAINT_MAT, WATER, WATER_MAT } from './land.js';
-import { REACH, STREAMS } from './levels.js';
+import { EX, REACH, STREAMS } from './levels.js';
 import { hash, hex } from './maths.js';
 
 const WIRE = hex('#8b8f90');
 const SPANS = { power_line: 60 }, SPAN = 25; // m between two pylons, two poles, at least: the map has every one within a substation
+const WIRE_CLEAR = 5.5; // m over the land: none of the map's wires hangs lower
 
 // What stands on its own: street furniture, towers, monuments.
 export function drawPoints(W) {
@@ -77,6 +78,18 @@ export function drawAlong(W) {
     if (run.length > 1) runs.push(run);
     return runs;
   };
+  // The poles between two of a line's, a and b, its wires `high` m up at each: where they would come lowest, less than WIRE_CLEAR m over
+  // the land, or the nearest to that where one may stand (free); and so on each side of it.
+  const between = (a, b, high, free) => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), spots = [];
+    for (let i = 1, n = Math.ceil(l / 4); i < n; i++) {
+      const t = i / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = G.at(x, y) - 0.1;
+      spots.push({ t, at: [x, y, z], clear: high + (a[2] + (b[2] - a[2]) * t - z) * EX - 4 * SAG * l * t * (1 - t) });
+    }
+    const low = spots.reduce((p, q) => (q.clear < p.clear ? q : p), { clear: WIRE_CLEAR });
+    const one = low.at && spots.sort((p, q) => Math.abs(p.t - low.t) - Math.abs(q.t - low.t)).find(p => free(p.at[0], p.at[1]))?.at;
+    return one ? [...between(a, one, high, free), one, ...between(one, b, high, free)] : [];
+  };
   for (const [kind, pts] of world.lines || []) {
     if (pts.length < 2) continue;
     const mid = pts[pts.length >> 1], dd = far2(...mid);
@@ -87,8 +100,10 @@ export function drawAlong(W) {
       const span = at.reduce((t, p, i) => t + (i ? Math.hypot(p[0] - at[i - 1][0], p[1] - at[i - 1][1]) : 0), 0) / Math.max(1, at.length - 1);
       const as = kind === 'power_line' && span < 120 ? 'minor_line' : kind;
       // A pylon's arms reach 10 m to each side: none over the road.
-      const tops = at.filter(([x, y]) => poleAt(x, y, as, as === 'power_line' ? 10.5 : 1.5)).map(([x, y]) => [x, y, G.at(x, y) - 0.1]);
-      if (tops.length > 1) along(ctx, as, tops, dd);
+      const free = (x, y) => poleAt(x, y, as, as === 'power_line' ? 10.5 : 1.5), tops = at.filter(([x, y]) => free(x, y)).map(([x, y]) => [x, y, G.at(x, y) - 0.1]);
+      // The land between two can lie higher than the map's points tell: where the wires would hang too low, one more stands.
+      const hung = tops.flatMap((b, i) => (i && HANGS[as] ? [...between(tops[i - 1], b, HANGS[as], free), b] : [b]));
+      if (hung.length > 1) along(ctx, as, hung, dd);
       continue;
     }
     if (dd > (kind === 'city_wall' ? DET.lines || 320 : DET.lines)) continue;

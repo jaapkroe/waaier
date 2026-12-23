@@ -515,6 +515,8 @@ function posts(Q, pts, every, h, r, c) {
   }
 }
 
+// How high the lowest wire of a line hangs at its pole or pylon, m, and how much lower in the middle of a span: this part of its length.
+export const HANGS = { minor_line: 8.8, power_line: 27.7 }, SAG = 0.03;
 // A high-voltage line: a lattice pylon at each of its points, wires hung
 // between their arms. A minor line: wooden poles.
 function powerLine(ctx, kind, pts) {
@@ -559,12 +561,12 @@ function powerLine(ctx, kind, pts) {
     P.cyl(x, y, z + H, z + H + 3, 0.4, 0.1, 4, STEEL);
     tops.push(wires);
   }
-  // The wires, hanging 3 % of the span in the middle: near only.
+  // The wires: near only.
   for (let i = 0; i + 1 < tops.length; i++) for (let k = 0; k < Math.min(tops[i].length, tops[i + 1].length); k++) {
     const a = tops[i][k], b = tops[i + 1][k], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (l > 600) continue;
     const n = Math.max(2, Math.ceil(l / 25)), line = [];
-    for (let j = 0; j <= n; j++) { const t = j / n; line.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - 4 * 0.03 * l * t * (1 - t)]); }
+    for (let j = 0; j <= n; j++) { const t = j / n; line.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - 4 * SAG * l * t * (1 - t)]); }
     if (ctx.detail > 0) ctx.pen(a[0], a[1], 'deco').ribbon(line, minor ? 0.05 : 0.09, DARK);
   }
 }
