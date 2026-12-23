@@ -299,7 +299,7 @@ export function drawRoad(W) {
       wall(verge, verge, -0.22, 0, aside(e, 1), DECK);
       wall(verge, w0, -0.22, -0.22, LEVEL, DECK);
       const cars = [carsAt(a, e), carsAt(c, e)];
-      if (off || !cars[0] || !cars[1] || openAt(a, c, e)) continue;
+      if (off || !cars[0] || !cars[1] || Math.hypot(cars[1][0] - cars[0][0], cars[1][1] - cars[0][1]) > 1.3 * (B.d - A.d)) continue;
       const over = cars.map(([x, y]) => [x + A.ca * e * 0.12, y - A.sa * e * 0.12]);
       wall(cars, cars, -0.22, 0.75, aside(e, 1), RAIL);
       wall(cars, over, 0.75, 0.75, LEVEL, RAIL);

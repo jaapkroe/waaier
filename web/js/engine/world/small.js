@@ -203,8 +203,9 @@ export function layGround(W) {
         const rough = (ROUGH[cls.nearest(x, y)] || 0) * smooth(13, 19, d) * smooth(DET.small - 1, DET.small - 8, out.at(x, y));
         z += rough * (noise(x, y, 6) + 0.4 * noise(y, x, 2.6) - 0.7);
       }
-      // Another road goes along a slope level from side to side, its bed cut in and filled up.
-      const bed = way[v] < 2.4 && mid[2 * v] && water === null && !atTip ? smooth(2.4, 0.3, way[v]) * smooth(10, 15, d) * smooth(DET.small - 1, DET.small - 7, out.at(x, y)) : 0;
+      // Another road goes along a slope level from side to side, its bed cut in and filled up; under a deck of ours too.
+      const near2 = deck[from[v]] === 1 ? 1 : smooth(10, 15, d);
+      const bed = way[v] < 2.4 && mid[2 * v] && water === null && !atTip ? smooth(2.4, 0.3, way[v]) * near2 * smooth(DET.small - 1, DET.small - 7, out.at(x, y)) : 0;
       if (bed > 0) z += (Math.max(low.at(mid[2 * v], mid[2 * v + 1]), tipAt(mid[2 * v], mid[2 * v + 1]) ?? -Infinity) - z) * bed;
       if (water === null && !atTip) z -= bedAt(x, y) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
       // Where it is not as the large cells have it, a road on it is cut at the small ones (ways.js).

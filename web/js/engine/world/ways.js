@@ -39,7 +39,7 @@ export function planSides(W) {
     const run = runOf(r[2], () => NaN), last = run.length - 1;
     run.forEach((p, i) => {
       const a = run[Math.max(0, i - 1)], b = run[Math.min(last, i + 1)], { n } = nearRoad(p[0], p[1], 30), o = road[n];
-      if (!byDeck(p[0], p[1]) || Math.abs((b[0] - a[0]) * o.sa + (b[1] - a[1]) * o.ca) < 0.9 * Math.hypot(b[0] - a[0], b[1] - a[1])) return;
+      if (!byDeck(p[0], p[1]) || Math.abs((b[0] - a[0]) * o.sa + (b[1] - a[1]) * o.ca) < 0.7 * Math.hypot(b[0] - a[0], b[1] - a[1])) return;
       // As high as ours is just there, between two samples.
       const on = road[n + 1] || road[n - 1], m = (p[0] - o.x) * o.sa + (p[1] - o.y) * o.ca;
       p[2] = o.z + ((on.z - o.z) * m) / (on.d - o.d) - 0.05 - 0.12 * nearTip(n);
@@ -130,6 +130,7 @@ export function planSides(W) {
       const level = (x, y) => L.at(x, y) + (bankAt ? bankAt(x, y) : 0), climb = () => Math.abs(level(p.x + dx * 4, p.y + dy * 4) - level(p.x - dx * 4, p.y - dy * 4));
       if (bridge !== 1 && WALKED.test(k) && far2(p.x, p.y) < 60 && climb() > 4) p.off = true;
       p.under = p.along = false;
+      p.z = zOf(p.x, p.y);
       if (far2(p.x, p.y) < 30) {
         const hit = nearRoad(p.x, p.y, 25);
         if (hit.n >= 0 && !past(hit.n, p.x, p.y)) {
@@ -138,10 +139,11 @@ export function planSides(W) {
           if (hit.d < o.q.w / 2 - 0.2) {
             p.under = true;
             if (along) { p.off = p.along = true; alongRank[hit.n] = Math.max(alongRank[hit.n], rankOf(k)); if (bridge === 1) raised[hit.n] = 1; }
+            // A little bridge level across ours lies under it.
+            else if (bridge === 1 && Math.abs(p.z - o.z) < 1) p.off = true;
           }
         }
       }
-      p.z = zOf(p.x, p.y);
     }
     sides.push({ k, surf, q, hw, bridge, pts, P, zOf, runs: [] });
   }
@@ -199,7 +201,7 @@ export function planSides(W) {
 
 // Those as ways, and the junctions where they meet each other and ours.
 export function joinWays(W) {
-  const { route, road, place, around, nearRoad, onRoad, sides, rankAt, aloft, decked, ring } = W;
+  const { route, road, place, around, nearRoad, onRoad, deck, sides, rankAt, aloft, decked, ring } = W;
   // Each run a way (paving.js): its line widened to its width, square
   // across where the run was cut off (the water, the edge of the world),
   // round where its road ends. One that comes onto ours (its end on ours,
@@ -458,6 +460,7 @@ export function joinWays(W) {
     if (J.d0 === undefined) continue;
     const { d0, n0, main } = J, by = [...K.kerbs.map(k => k.shape), ...arms.filter(a => a.way?.band).map(a => a.way.band)];
     const open = n => {
+      if (deck[n]) return; // they go under it
       const p = road[n], o = p.q.w / 2 + 0.3, lx = -Math.cos(p.dir), ly = Math.sin(p.dir);
       if (covers(by, p.x + lx * o, p.y + ly * o)) mouth[0][n] = 1;
       if (covers(by, p.x - lx * o, p.y - ly * o)) mouth[1][n] = 1;
@@ -664,7 +667,7 @@ export function drawWays(W) {
     const c = hex(r.q.colour), mid = midOf(r.q), hw = r.hw;
     for (const { i, j } of r.runs) {
       const P = r.P.slice(i, j + 1);
-      if (P.at(-1).s - P[0].s < 2) continue;
+      if (P.at(-1).s - P[0].s < 0.5) continue;
       for (let t = 0; t + 1 < P.length; t++) {
         const A = P[t], B = P[t + 1];
         if (!mine((A.x + B.x) / 2, (A.y + B.y) / 2)) continue;
