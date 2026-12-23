@@ -144,6 +144,22 @@ test('steps go from a door down to the ground', () => {
   }
 });
 
+// A garden's hedge, wall or fence and the path to its door go up and down a slope with the ground, and on a bank there is none.
+test('a garden follows the slope it lies on, and none lies on a bank', () => {
+  const pieces = steep => [1, 2, 3, 4, 5, 6, 7, 8].flatMap(seed => {
+    const { m, ctx } = ctxAt(1, { apart: () => 8 }), up = x => (x - HOUSE.x) * steep;
+    house(ctx, { ...HOUSE, ang: 0, near: 20, gap: 6, kind: 'house', seed, z0: -4, floor: 3, rise: up });
+    // Before its front, further from it than its steps are.
+    return readBack(m.fits, ['box', 'bit']).filter(b => ['leaves', 'stone', 'brick', 'planks', 'slats', 'rails'].includes(b.what) && b.l > 1 && Math.abs(b.y - HOUSE.y) > HOUSE.wid / 2 + 1.5)
+      .map(b => ({ ...b, along: Math.abs(Math.cos(b.turn)) > 0.9, over: b.z - up(b.x) }));
+  });
+  const level = pieces(0), slope = pieces(0.25), along = slope.filter(b => b.along);
+  assert.ok(level.length > 40 && slope.length === level.length && along.length >= 30, `${slope.length} pieces on a slope, ${level.length} on level ground`);
+  for (const b of along) assert.ok(Math.abs(Math.abs(Math.sin(b.tilt)) - Math.sin(Math.atan(0.25))) < 0.01, `a piece of ${b.what} turned ${b.tilt} up`);
+  for (const [i, b] of slope.entries()) assert.ok(Math.abs(b.over - level[i].over) < 0.2, `${b.what} ${b.over} m over the ground, ${level[i].over} on level ground`);
+  assert.equal(pieces(0.6).filter(b => b.along).length, 0, 'on a bank');
+});
+
 // In a town a front on the street stands on paved ground from its wall out, all along it; not out of town, nor behind a garden's hedge,
 // nor where the region's towns stand on earth.
 test('in a town the ground before a front without a garden is paved', () => {

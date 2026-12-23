@@ -2,7 +2,7 @@
 // draws them), how high, beside what, and the streets they face.
 import { DRIVES } from '../actors.js';
 import { inPolygon } from '../geom.js';
-import { BLIND, CHURCHES, FARM, homes, house, isChurch, part } from '../house.js';
+import { BLIND, CHURCHES, FARM, STEEP, homes, house, isChurch, part } from '../house.js';
 import { DRAW, landmarks, pier, piersOf } from '../landmarks.js';
 import { made } from '../things.js';
 import { sideOf } from './classes.js';
@@ -33,7 +33,7 @@ export function joinParts(W) {
 
 // Where the streets run, and where houses stand.
 export function planStreets(W) {
-  const { world, detail, season, DET, S, C, near, road, BUCKET, nearRoad, penAt, fitAt, far2, G, snowAt } = W;
+  const { world, detail, season, DET, S, C, near, road, BUCKET, nearRoad, penAt, fitAt, far2, G, snowAt, behind } = W;
   // The other roads, every 4 m in buckets of 25 m, to find the street a
   // house or a bench faces.
   const streets = new Map();
@@ -102,6 +102,8 @@ export function planStreets(W) {
       for (let o = 0.1, d; o <= most; o += Math.max(0.15, d)) { d = toWalk(...at((i * w) / n, o)); if (d < 0) return o; }
       return 0;
     });
+    // Nobody lays slabs on a bank.
+    if (far.some((o, i) => o && Math.abs(G.at(...at((i * w) / n, o)) - G.at(...at((i * w) / n, 0))) * EX > STEEP * Math.max(1, o))) return false;
     for (let i = 0; i < n; i++) {
       const rows = far[i] && far[i + 1] ? Math.ceil(Math.max(far[i], far[i + 1]) / 1.25) : 0;
       const on = (a, j) => { const [x, y] = at((a * w) / n, (far[a] * j) / rows); return [x, y, G.at(x, y) + 0.05]; };
@@ -116,7 +118,7 @@ export function planStreets(W) {
   const stands = []; // [a, b, hw] of the gardens' hedges, walls and fences and the steps before the doors: no car or person stands in one
   const stand = (...a) => { stands.push(a); };
   const ctx = { yard, stand, pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
-    apart: (x, y) => toStreet(x, y, 8)?.d ?? 8,
+    apart: (x, y) => Math.min(toStreet(x, y, 8)?.d ?? 8, behind(x, y)),
     blooms: season !== 'winter' };
   Object.assign(W, { toStreet, facing, drivenThrough, built, inHouse, onYard, stands, ctx });
 }

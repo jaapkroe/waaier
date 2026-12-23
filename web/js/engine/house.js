@@ -74,8 +74,8 @@ class Side {
 // the nearest street, or null), gap (m to its edge), town (whether it stands in one), party ([4]: which of its sides another house stands
 // against: its front, right, back and left, of the length along x), seed, kin}. ctx: {pen(x, y, kind, foot), fit(x, y, foot), detail,
 // region (looks.js), land (its country's rules), glass, fine, whole (LEVELS'), blooms (false: no flowers now), terrace(x, y): room for a table,
-// apart(x, y): m to the nearest road's edge (8: as far or further), stand(a, b, hw): told what stands before it on the ground, from place a to b and
-// hw m to each side}.
+// apart(x, y): m to the nearest road's edge, or to what holds the land beside ours (8: as far or further), stand(a, b, hw): told what stands
+// before it on the ground, from place a to b and hw m to each side}.
 export function house(ctx, h) {
   const { x, y, len, wid, ang, kind, more = {}, z0, wet } = h;
   const R = ctx.region, { roof, ht } = form(R, h), look = lookOf(R), seed = h.seed, kin = h.kin ?? seed;
@@ -514,6 +514,7 @@ const yard = ({ h, ctx, R }, side, most) => h.near < ctx.fine && h.town && R.yar
 
 // Before a house that stands back from the street, its garden: along the footway and back to its corners a hedge, a wall or a fence
 // as its region has them (looks.js's garden), open at the door (s = doorAt), from which a path of slabs leads out.
+export const STEEP = 0.45; // m a m: a slope steeper than that is a bank, on which no garden lies
 const HEDGES = ['#4d5f2e', '#56682f', '#46572c'].map(hex);
 function garden(D, side, doorAt) {
   const { F, R, look, h, seed, kin, ctx } = D, own = R.alike ? kin : seed, way = side.n[0] * (h.street?.[0] || 0) + side.n[1] * (h.street?.[1] || 0);
@@ -527,29 +528,33 @@ function garden(D, side, doorAt) {
   D.garden = true;
   if (!what && yard(D, side, 6)) return;
   const free = (s, o) => { const [x, y] = side.at(s, o, 0); return ctx.apart(x, y) > 0.5 && !h.covered?.(x, y); };
+  // What lies or stands from (s0, o0) to (s1, o1), `up` m over the ground there (its middle), goes up and down with it: nothing where that is a bank.
+  const over = (s, o, up) => { const [x, y] = side.at(s, o, 0); return [x, y, D.rise(x, y) + up]; };
+  const lay = (s0, o0, s1, o1, up, wide, thick, col, top, opt) => F.plank(over(s0, o0, up), over(s1, o1, up), wide, thick, col, top, opt);
+  const bank = (s0, o0, s1, o1) => Math.abs(over(s0, o0, 0)[2] - over(s1, o1, 0)[2]) > STEEP * Math.hypot(s1 - s0, o1 - o0);
   // The path, and the way in.
   if (doorAt >= 0) for (let o = 1, l = 1.15; o < Math.min(out + 1.6, D.gap - 0.4); o += l) {
-    const [x, y] = side.at(doorAt, o, 0);
-    if (free(doorAt, o)) F.box(x, y, D.rise(x, y) - 0.14, 1.05, l - 0.03, 0.2, side.turn, SLAB, SLAB, { of: 'stone', small: true });
+    const ends = [doorAt, o - l / 2 + 0.015, doorAt, o + l / 2 - 0.015];
+    if (free(doorAt, o) && !bank(...ends)) lay(...ends, -0.04, 1.05, 0.2, SLAB, SLAB, { of: 'stone', small: true });
   }
   if (!what) return;
   const c = what === 'hedge' ? pick(HEDGES, kin * 3) : what === 'wall' ? look.wall || (made(h.front) === made('brick') ? h.wall : pick(look.plinth || [CONCRETE], kin * 5.1))
     : what === 'pickets' ? WHITE
     : look.fence, brick = what === 'wall' && !look.wall && made(h.front) === made('brick');
-  const piece = (s0, o0, s1, o1) => {
-    const mid = [(s0 + s1) / 2, (o0 + o1) / 2], l = Math.hypot(s1 - s0, o1 - o0), turn = side.turn + (o0 === o1 ? 0 : Math.PI / 2);
-    if (l < 0.3 || !free(...mid) || !free(s0, o0) || !free(s1, o1)) return;
-    const [x, y] = side.at(...mid, 0), z = Math.min(D.rise(...side.at(s0, o0, 0)), D.rise(...side.at(s1, o1, 0)), D.rise(x, y));
+  const piece = (...ends) => {
+    const [s0, o0, s1, o1] = ends, mid = [(s0 + s1) / 2, (o0 + o1) / 2], l = Math.hypot(s1 - s0, o1 - o0);
+    if (l < 0.3 || !free(...mid) || !free(s0, o0) || !free(s1, o1) || bank(...ends)) return;
     ctx.stand?.(side.at(s0, o0, 0), side.at(s1, o1, 0), what === 'hedge' ? 0.25 : 0.12);
-    if (what === 'hedge') { F.box(x, y, z - 0.2, l + 0.1, 0.5, high + 0.2, turn, c, undefined, { of: 'leaves', small: false, seed: s0 }); return; }
+    // A little longer than it is, so that none gapes at a bend up or down.
+    const e = 0.05 / l, longer = [s0 - (s1 - s0) * e, o0 - (o1 - o0) * e, s1 + (s1 - s0) * e, o1 + (o1 - o0) * e];
+    if (what === 'hedge') return lay(...longer, high / 2 - 0.1, 0.5, high + 0.2, c, undefined, { of: 'leaves', small: false, seed: s0 });
     if (what === 'wall') {
-      F.box(x, y, z - 0.4, l + 0.02, 0.24, high + 0.4, turn, c, undefined, { of: brick ? 'brick' : 'stone', small: false });
-      F.box(x, y, z + high, l + 0.04, 0.34, 0.07, turn, SLAB, SLAB, { of: 'stone' });
-      return;
+      lay(...longer, high / 2 - 0.2, 0.24, high + 0.4, c, undefined, { of: brick ? 'brick' : 'stone', small: false });
+      return lay(...longer, high + 0.035, 0.34, 0.07, SLAB, SLAB, { of: 'stone' });
     }
-    F.box(x, y, z + 0.08, l, 0.045, high - 0.08, turn, c, undefined, { of: what === 'pickets' ? 'slats' : what, small: false });
-    const [px, py] = side.at(s0, o0, 0);
-    F.box(px, py, z - 0.3, 0.09, 0.09, high + 0.36, turn, c, undefined, { small: high < 1.1 });
+    lay(...ends, high / 2 + 0.04, 0.045, high - 0.08, c, undefined, { of: what === 'pickets' ? 'slats' : what, small: false });
+    const [px, py, pz] = over(s0, o0, -0.3);
+    F.box(px, py, pz, 0.09, 0.09, high + 0.36, side.turn, c, undefined, { small: high < 1.1 });
   };
   for (let k = 0; k < n; k++) {
     const [s0, s1] = [a + k * step, a + (k + 1) * step];
