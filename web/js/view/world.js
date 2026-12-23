@@ -270,8 +270,8 @@ export class World {
     const { n, grey, warm } = L.clouds, c = toward(toward([255, 255, 255], [196, 204, 211], grey), [255, 226, 196], warm * (1 - grey));
     ctx.fillStyle = `rgba(${c.map(Math.round).join()},${0.88 - 0.43 * Math.min(1, Math.max(0, grey - 0.8) * 10)})`;
     for (let i = 0; i < n * 2; i++) {
-      // As their number grows the last one does.
-      const q = this.#way(hash(i) * 6.283 + this.life * 0.0012, 0.12 + 0.36 * hash(i + 40)), r = F * (0.02 + 0.045 * hash(i + 9)) * Math.min(1, n * 2 - i);
+      // As their number grows the last ones do.
+      const q = this.#way(hash(i) * 6.283 + this.life * 0.0012, 0.12 + 0.36 * hash(i + 40)), r = F * (0.02 + 0.045 * hash(i + 9)) * Math.min(1, (n * 2 - i) / 6);
       if (!q || q[0] < -4 * r || q[0] > w + 4 * r) continue;
       const lead = hash(i + 70) < 0.5 ? 1 : -1;
       const blocks = [[-2, 0, 4, 0.75], [-1.2 * lead - (lead < 0 ? 2.2 : 0), -0.6, 2.2, 0.62], [0.1 * lead - (lead < 0 ? 1.2 : 0), -1, 1.2, 0.42]];
