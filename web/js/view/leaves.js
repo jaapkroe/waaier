@@ -159,7 +159,7 @@ export const LEAVES = {
     });
     return s.canvas;
   } },
-  // Spruce and fir: one flat bough up from the foot, side twigs full of short needles.
+  // Spruce and fir: one flat bough up from the foot, side twigs full of short needles, no two as long, one sees through between their ends.
   fir: { draw: (n, c) => {
     const s = new Sheet(n, c, 83);
     const needles = (x, y, way, length, k) => {
@@ -176,8 +176,8 @@ export const LEAVES = {
     };
     // The twigs behind first, then the bough and those over it.
     for (const over of [0, 1]) {
-      for (let i = 0; i < 15; i++) for (const e of [-1, 1]) {
-        const t = (i + (e > 0 ? 0.5 : 0)) / 15, l = 0.43 * (1 - t) ** 0.75 * s.span(0.82, 1.05) + 0.03, way = UP + e * (0.98 - 0.35 * t) + s.span(-0.08, 0.08);
+      for (let i = 0; i < 10; i++) for (const e of [-1, 1]) {
+        const t = (i + (e > 0 ? 0.5 : 0)) / 10, l = 0.46 * (1 - t) ** 0.75 * s.span(0.62, 1.06) + 0.03, way = UP + e * (0.92 - 0.35 * t) + s.span(-0.12, 0.12);
         const x = 0.5, y = 0.97 - 0.9 * t;
         if ((i + (e > 0 ? 1 : 0)) % 2 !== over) continue;
         for (const [f, b] of [[0.45, 0.5], [0.62, -0.5]]) if (l > 0.14) needles(x + Math.cos(way) * l * f, y + Math.sin(way) * l * f, way + b, l * 0.36, 0.72 + 0.25 * over);
