@@ -46,21 +46,32 @@ export function layTracks(W) {
   Object.assign(W, { tracks });
 }
 
-// Where those cross ours level (W.crossings): our sample there, the place, the way the railway runs and how square it crosses (cos). There
-// our sides open as at a street's mouth, with no wall or kerb over the track.
+// Whether the bed of a railway at (x, y) lies off our road.
+const offOurs = ({ road, nearRoad }, x, y) => {
+  const { n, d } = nearRoad(x, y, 12), p = road[n];
+  return !p || d > p.q.w / 2 + BED;
+};
+
+// Where those cross ours level (W.crossings): the place, how square it is (cos), and the line of the track over it (run), from where its bed
+// is off ours to there on the other side. There our sides open as at a street's mouth, with no wall or kerb over the track.
 export function crossRails(W) {
   const { tracks, road, nearRoad, deck, onRoad, mouth } = W, crossings = [];
   for (const { pts, bridge, gone } of tracks) {
     if (bridge || gone) continue;
+    const line = runOf(pts, () => 0);
     let last = null;
-    for (const [x, y] of runOf(pts, () => 0)) {
+    for (const [i, [x, y]] of line.entries()) {
       const { n } = nearRoad(x, y, 12), p = road[n], off = p && (x - p.x) * p.ca - (y - p.y) * p.sa, a = last;
       last = p && { x, y, n, off };
       // From the last point on one side of ours to this one on the other.
       if (!a || !last || !a.off || a.off * off > 0 || Math.abs(n - a.n) > 8 || deck[n] || onRoad[n]) continue;
       const l = Math.hypot(x - a.x, y - a.y) || 1, ux = (x - a.x) / l, uy = (y - a.y) / l, cos = Math.abs(ux * p.ca - uy * p.sa);
       if (cos < 0.35) continue; // it runs along ours
-      const t = (l * Math.abs(a.off)) / Math.max(0.01, Math.abs(a.off) + Math.abs(off)), at = { n, x: a.x + ux * t, y: a.y + uy * t, ux, uy, cos };
+      const t = (l * Math.abs(a.off)) / Math.max(0.01, Math.abs(a.off) + Math.abs(off)), at = { x: a.x + ux * t, y: a.y + uy * t, cos };
+      let [i0, i1] = [i - 1, i];
+      while (i0 > 0 && !offOurs(W, line[i0][0], line[i0][1])) i0--;
+      while (i1 < line.length - 1 && !offOurs(W, line[i1][0], line[i1][1])) i1++;
+      at.run = line.slice(i0, i1 + 1).map(q => q.slice(0, 2));
       crossings.push(at);
       for (let k = Math.max(0, n - 12); k < Math.min(road.length, n + 13); k++) for (const e of [0, 1]) {
         const o = (e ? 1 : -1) * (road[k].q.w / 2), dx = road[k].x + road[k].ca * o - at.x, dy = road[k].y - road[k].sa * o - at.y;
@@ -97,10 +108,7 @@ export function drawRails(W) {
     if (crossings.some(c => Math.hypot(c.x - x, c.y - y) < (need + 1) / c.cos)) return [x, y];
     return [p.x + ((x - p.x) * need) / d, p.y + ((y - p.y) * need) / d];
   };
-  const clear = (x, y) => {
-    const { n, d } = nearRoad(x, y, 12), p = road[n];
-    return !p || d > p.q.w / 2 + BED;
-  };
+  const clear = (x, y) => offOurs(W, x, y);
   for (const { pts, bridge, gone, mouths } of rails) {
     let runs;
     if (bridge) {
@@ -204,14 +212,20 @@ export function drawRails(W) {
     }
   }
   // Where one crosses ours level: its rails let into slabs, from the one side to the other.
-  for (const { n, x, y, ux, uy, cos } of crossings) {
+  for (const { x, y, run } of crossings) {
     if (!mine(x, y)) continue;
-    const half = (road[n].q.w / 2 + BED + 0.3) / cos, pen = penAt(x, y, 'mark'), run = Array.from({ length: 13 }, (_, i) => {
-      const t = half * (i / 6 - 1), qx = x + ux * t, qy = y + uy * t, o = road[nearRoad(qx, qy, 20).n], to = (qx - o.x) * o.ca - (qy - o.y) * o.sa;
-      return [qx, qy, Math.abs(to) > o.q.w / 2 ? G.at(qx, qy) + 0.02 : surface(o, to)];
+    // On ours as round as that is, and as high as its edge to a metre beside it, so that the asphalt does not come up through them.
+    const pen = penAt(x, y, 'mark'), line = run.flatMap((p, i) => { const q = run[i + 1]; return q ? [p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]] : [p]; });
+    const at = (o, up) => offset(line, o).map(([a, b]) => {
+      const p = road[nearRoad(a, b, 20).n], to = (a - p.x) * p.ca - (b - p.y) * p.sa, w = p.q.w / 2;
+      return [a, b, up + (Math.abs(to) > w + 1 ? G.at(a, b) + 0.02 : surface(p, Math.max(-w, Math.min(w, to))))];
     });
-    pen.strip(run.map(([a, b, z]) => [a, b, z + 0.012]), 2.6, hex('#85827a'));
-    for (const e of [-0.72, 0.72]) pen.strip(offset(run, e, 0.02), 0.12, RAILC);
+    const flat = (o0, o1, up, c) => {
+      const [A, B] = [at(o0, up), at(o1, up)];
+      for (let i = 0; i + 1 < line.length; i++) pen.face([A[i], A[i + 1], B[i + 1], B[i]], c, [0, 0, 1]);
+    };
+    for (const o of [-1.3, -0.43, 0.43]) flat(o, o + 0.87, 0.022, hex('#85827a'));
+    for (const o of [-0.78, 0.66]) flat(o, o + 0.12, 0.032, RAILC);
   }
   // The mouth of a tunnel: a box of stone, open in front, from there on into the hill to where the land lies over it; none where a road comes first.
   function mouth(way) {
