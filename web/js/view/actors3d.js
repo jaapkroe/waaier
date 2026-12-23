@@ -105,6 +105,7 @@ export class Actors {
     this.models = new Map();
     this.reaches = [];
     this.ahead = [];
+    this.coming = []; // the cars on our road near by, as the last picture had them: the riders make room for them
     this.parts = new Map();
     this.up = new Map(); // the flocks that flew up: since when, by this.time
     // Who is drawn: what stands still, looked for again now and then; what
