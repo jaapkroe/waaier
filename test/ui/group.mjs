@@ -137,6 +137,7 @@ try {
   // line over the road, until the next. Timed on the phone itself, which a
   // busy machine does not make shorter.
   const noteOf = r => r.page.evaluate(() => { const n = document.getElementById('note'); return n.classList.contains('show') ? n.textContent : ''; });
+  await until('97% said', async () => (await noteOf(a)) === 'Coach: iedereen 97%', 3000); // so 99% is the one on the way up
   const stays = a.page.evaluate(() => new Promise(ok => {
     const n = document.getElementById('note'), on = () => n.classList.contains('show') && n.textContent === 'Coach: iedereen 99%';
     let from = 0;
