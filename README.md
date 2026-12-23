@@ -9,9 +9,9 @@ It runs in the browser, needs no account and costs nothing.
 
 <img src="docs/screenshots/alpe.webp" width="840" alt="Six riders round hairpin 7 of the Alpe d’Huez, with the numbers of the ride over the picture">
 
-| Pick a sign and go | Dress your rider |
-|:---:|:---:|
-| <img src="docs/screenshots/home.webp" width="250" alt="The home screen: a signpost beside a red cycle path in a polder"> | <img src="docs/screenshots/outfit.webp" width="250" alt="The settings: a rider in 3D, and the jerseys to choose from"> |
+| Pick a sign and go | Dress your rider | Suffer |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/home.webp" width="250" alt="The home screen: a signpost beside a red cycle path in a polder"> | <img src="docs/screenshots/outfit.webp" width="250" alt="The settings: a rider in 3D, and the jerseys to choose from"> | <img src="docs/screenshots/workout.webp" width="250" alt="A workout with two others through the vineyards of Lavaux in the evening"> |
 
 ## What you can do
 

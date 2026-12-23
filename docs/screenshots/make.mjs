@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { demo, launch, peek, rider, serve, sleep, PORT } from '../../test/ui/lib.mjs';
 
-const LAPTOP = { width: 1200, height: 675, touch: false }, PHONE = { width: 390, height: 780, scale: 2 };
+const LAPTOP = { width: 1200, height: 675, touch: false }, PHONE = { width: 390, height: 780, scale: 2 }, SMALL = { width: 880, height: 495, touch: false };
 
 // The riders: the host first. A bright bunch, of all sorts.
 const ME = { ftp: 262, kg: 71, color: 6, maxhr: 184, asked: true, kit: { design: 9, second: 9, shorts: 10, helmet: 9, socks: 9, high: 2, bike: 9 } };
@@ -30,16 +30,16 @@ const CREW = [
 // the host watches, and has the coach's screen.
 const RIDES = {
   alpe: { route: 'alpe', at: 8947, with: [3.2, 6.6, 10, 14, 19], watts: 268, v: 4.3, sky: {}, size: { ...LAPTOP, height: 640 } },
-  mosel: { route: 'mosel', at: 4326, with: [1.2, 5, 9], watts: 205, v: 9.4, sky: { season: 'autumn' }, set: { zen: true } },
-  zeeland: { route: 'zeeland', at: 3000, with: [2.5, 5, 7.5, 10, 12.5], watts: 236, v: 10.8, sky: { weather: 'clouds' }, set: { zen: true } },
-  kwaremont: { route: 'kwaremont', at: 2100, with: [3, 5, 9], watts: 291, v: 5.8, sky: { season: 'spring' }, set: { zen: true } },
-  bled: { route: 'bled', at: 1500, with: [4, 9], watts: 176, v: 8.6, sky: { season: 'autumn', time: 'evening' }, set: { zen: true } },
-  stelvio: { route: 'stelvio', at: 6000, with: [1.2, 5, 9], watts: 248, v: 4.1, sky: { weather: 'rain' }, set: { zen: true } },
-  golden: { route: 'hawkhill', at: 1500, with: [1.2, 5, 9, 14], watts: 224, v: 9.1, sky: {}, set: { zen: true } },
-  strade: { route: 'strade', at: 5000, with: [1.2, 5, 9], watts: 233, v: 8.1, sky: { time: 'evening' }, set: { zen: true } },
+  mosel: { route: 'mosel', at: 4326, with: [1.2, 5, 9], watts: 205, v: 9.4, sky: { season: 'autumn' }, size: SMALL, set: { zen: true } },
+  zeeland: { route: 'zeeland', at: 3000, with: [2.5, 5, 7.5, 10, 12.5], watts: 236, v: 10.8, sky: { weather: 'clouds' }, size: SMALL, set: { zen: true } },
+  kwaremont: { route: 'kwaremont', at: 2100, with: [3, 5, 9], watts: 291, v: 5.8, sky: { season: 'spring' }, size: SMALL, set: { zen: true } },
+  bled: { route: 'bled', at: 1500, with: [4, 9], watts: 176, v: 8.6, sky: { season: 'autumn', time: 'evening' }, size: SMALL, set: { zen: true } },
+  stelvio: { route: 'stelvio', at: 6000, with: [1.2, 5, 9], watts: 248, v: 4.1, sky: { weather: 'rain' }, size: SMALL, set: { zen: true } },
+  golden: { route: 'hawkhill', at: 1500, with: [1.2, 5, 9, 14], watts: 224, v: 9.1, sky: {}, size: SMALL, set: { zen: true } },
+  strade: { route: 'strade', at: 5000, with: [1.2, 5, 9], watts: 233, v: 8.1, sky: { time: 'evening' }, size: SMALL, set: { zen: true } },
   finish: { route: 'alpe', at: -60, with: [1.2, 5, 9, 13], watts: 402, v: 7.9, plan: { even: false, together: false, finish: { laps: 1 } }, sky: {} },
   coach: { route: 'posbank', at: 1400, with: [0, 3, 6, 8, 11, 14], watts: 300, v: 8.4, sky: {}, coach: true, workout: ['vo2', 1040], size: { ...LAPTOP, height: 760 }, set: { view: '2d' } },
-  workout: { route: 'lavaux', at: 2700, with: [4, 8], watts: 291, v: 8.6, sky: { season: 'autumn', time: 'evening' }, workout: ['vo2', 1010], size: PHONE },
+  workout: { route: 'lavaux', at: 2700, with: [4, 8], watts: 291, v: 8.6, sky: { season: 'autumn', time: 'evening' }, workout: ['vo2', 1010], size: PHONE, set: { scale3d: 1 } },
   flat: { route: 'cauberg', at: 2200, with: [1.2, 5, 9], watts: 219, v: 8.2, sky: {}, set: { view: '2d' } },
 };
 
@@ -51,7 +51,7 @@ const b = await launch();
 const until = async (what, fn, ms = 60000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(200)) if (await fn()) return; throw new Error('never: ' + what); };
 // As WebP, made by the browser: a tenth of the size, and nobody sees the difference.
 const save = async (page, name) => {
-  const png = (await page.screenshot()).toString('base64'), blank = await b.newPage();
+  const png = (await page.screenshot({ timeout: 300000 })).toString('base64'), blank = await b.newPage();
   const webp = await blank.evaluate(async src => {
     const i = new Image();
     i.src = src;
@@ -95,7 +95,10 @@ async function ride(name) {
   await page.evaluate(async () => {
     const [{ Pace }, { World3D }] = await Promise.all([import('/js/engine/pace.js'), import('/js/view/world3d.js')]), draw = World3D.prototype.draw;
     Pace.prototype.frame = () => {};
-    World3D.prototype.draw = function (...x) { window.w3 = this; window.drawn = (window.drawn || 0) + 1; return draw.apply(this, x); };
+    World3D.prototype.draw = function (...x) {
+      if (!window.still) { window.w3 = this; window.drawn = (window.drawn || 0) + 1; window.last = draw.apply(this, x); }
+      return window.last;
+    };
   });
   await page.addStyleTag({ content: '.slide { display: none !important; }' }); // the demo trainer's own knob, which a real trainer has not
   if (!o.coach) await demo(page);
@@ -148,6 +151,8 @@ async function ride(name) {
   if (!o.coach) await until('the crew is near', () => peek(page, 'app => app.session.others.every(x => Math.abs(x.d - app.session.ride.d) < 25)'), 300000);
   const n = await page.evaluate(() => window.drawn || 0);
   if (o.set?.view !== '2d') await until('drawn', () => page.evaluate(was => window.drawn > was + 2, n), 300000);
+  await page.evaluate(() => { window.still = true; }); // the last one stands, and the page has time for its numbers
+  await sleep(1500);
   await save(page, name);
   for (const c of crew) c.stop();
   await ctx.close();
