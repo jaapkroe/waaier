@@ -209,6 +209,17 @@ test('inside a hairpin the land goes from the one leg to the other, with no hill
   for (let y = 60; y <= 260; y += 8) for (let x = 5; x <= 17; x += 2) assert.ok(top(s, x, y)[0] < 102.5, `${top(s, x, y)[0]} m at ${x}, ${y}`);
 });
 
+test('where the legs of a hairpin lie close the higher stands on walls, whole along the road, and no land comes through them', () => {
+  // The one 13 m beside the other and 5 m higher.
+  const pts = [...Array(28).keys()].map(i => [0, i * 10]);
+  for (let a = 0; a <= 8; a++) pts.push([6.5 - 6.5 * Math.cos((a * Math.PI) / 8), 274 + 6.5 * Math.sin((a * Math.PI) / 8)]);
+  for (let i = 27; i >= 0; i--) pts.push([13, i * 10]);
+  const { s, world: w, route } = world({ z: x => 100 + (5 * x) / 13, land: 1, pts }), W = S.raise(w, route, { detail: 1 });
+  const row = W.road.map((p, n) => ({ p, o: W.beside[n][1] })).filter(({ p }) => p.d > 60 && p.d < 240), { p: { q } } = row[0];
+  for (const { p, o } of row) assert.ok(o.h > 1.3 && o.of === 'wall', `${o.of} ${o.h} m high at ${p.d} m`);
+  for (let y = 60; y <= 240; y += 1) for (const m of [0.2, 0.45]) assert.ok(top(s, q.w / 2 + m, y)[0] < 100.1, `${top(s, q.w / 2 + m, y)[0] - 100} m over the road, ${m} m beside it at ${y}`);
+});
+
 // The map has a shore in steps, now nearer our road and now further off: beside it one wall or bank runs on down into the water, and
 // nothing comes and goes.
 test('along a lake the side of the road runs on down to the water, whole and even, with no piece of a bridge beside it', () => {

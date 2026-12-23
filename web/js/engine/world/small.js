@@ -175,11 +175,12 @@ export function layGround(W) {
           if (v >= 0) cap[v] = Math.min(cap[v], at(to) - 0.3 + 1.2 * Math.max(0, m - to - 1.2));
           continue;
         }
-        if (off < 0 || m > to || Math.abs(dx * sa + dy * ca) > 1.4 * (1 + wide * off)) continue;
+        // Where the side of another stretch of ours goes on from it, as low for as far beyond.
+        if (off < 0 || m > to + (o.meets ? EDGE : 0) || Math.abs(dx * sa + dy * ca) > 1.5 * (1 + wide * off)) continue;
         const v = id(I, J);
         if (v < 0) continue;
-        const l = m < 4 ? EDGE : EDGE * Math.max(0, (to - m) / Math.max(0.5, to - 4));
-        let z = Math.min(at(m), at(Math.min(to, m + l)), at(m - l));
+        const l = m < 4 || o.meets ? EDGE : EDGE * Math.max(0, (to - m) / Math.max(0.5, to - 4));
+        let z = Math.min(at(Math.min(to, m)), at(Math.min(to, m + l)), at(m - l));
         for (let q = Math.max(0, Math.ceil((m - l) * 2)), end = Math.min(last, Math.floor((m + l) * 2)); q <= end; q++) z = Math.min(z, step[q]);
         cap[v] = Math.min(cap[v], z - 0.32 * Math.min(1, l / EDGE));
         // Not beside another road: between its edge and the road's sides the ground can show.
