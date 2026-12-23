@@ -225,7 +225,7 @@ export class Forest {
     if (N) { gl.uniform2f(tree.u.uReach, 0, N); this.#some(f, near); }
     gl.uniform2f(tree.u.uReach, N, M);
     this.#some(f, mid);
-    if (level.plants && !f.plain) { gl.uniform1f(tree.u.uGrow, 1); gl.uniform2f(tree.u.uReach, 0, level.plants); this.#some(f, plants); }
+    if (level.plants && !f.fewer) { gl.uniform1f(tree.u.uGrow, 1); gl.uniform2f(tree.u.uReach, 0, level.plants); this.#some(f, plants); }
     f.use(far);
     gl.uniform2f(far.u.uReach, M, 0);
     gl.uniform1f(far.u.uFar, level.trees);

@@ -47,8 +47,8 @@ try {
       let moved = 0;
       for (let i = 0; i < first.px.length; i += 4) if (Math.abs(first.px[i] - later.px[i]) + Math.abs(first.px[i + 1] - later.px[i + 1]) > 20) moved++;
       const words = [...w.parts.values()].length && w.letters.names, tell = ({ px, ...o }) => o, near = w.near, fault = gl.getError();
-      // As while frames are slow.
-      Object.defineProperty(w, 'plain', { get: () => true });
+      // As while frames are slow, or on a hot phone (engine/pace.js's ladder): first the people.
+      Object.defineProperty(w, 'step', { get: () => [1, 1] });
       w.drawn = '';
       return { first: tell(first), same: tell(same), later: tell(later), moved, words, near, fault, slow: tell(draw(1001)), png };
     });

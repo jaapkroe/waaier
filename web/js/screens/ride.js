@@ -7,6 +7,7 @@ import { hexOf, looksOf } from '../engine/kit.js';
 import { keepsLeft } from '../engine/lands.js';
 import { lines } from '../engine/lines.js';
 import { nameAt, names } from '../engine/names.js';
+import { Beat } from '../engine/pace.js';
 import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, gaps, leads, standings, wheels } from '../engine/race.js';
 import { stats } from '../engine/recorder.js';
@@ -1021,10 +1022,11 @@ export function rideScreen(app) {
   let raf = 0;
   let last = 0;
   let slow = 0;
+  const beat = new Beat();
   let wider = 0; // m further back than usual: the wide view
   const loop = t => {
     raf = requestAnimationFrame(loop);
-    if (t - last < 30) return;
+    if (!beat.due(t)) return;
     const t0 = performance.now();
     const past = last ? (t - last) / 1000 : 0, dt = Math.min(0.2, past);
     last = t;

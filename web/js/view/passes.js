@@ -8,8 +8,8 @@ import { hex } from '../engine/things.js';
 export class Frame {
   // world: the World3D, ready; view: scenery.js's lens, from its cam, W by H pixels; riders: world3d.js's #riders.
   constructor(world, view, W, H, riders) {
-    const { gl, cam, detail, plain, light, shadows } = world;
-    Object.assign(this, { world, gl, view, cam, W, H, riders, plain, made: world.made, level: LEVELS[detail] });
+    const { gl, cam, detail, plain, fewer, light, shadows } = world;
+    Object.assign(this, { world, gl, view, cam, W, H, riders, plain, fewer, made: world.made, level: LEVELS[detail] });
     this.parts = [...world.parts.values()];
     // The shadows while the sun is out, and there is time for them; as it comes out they are drawn before they show (cast).
     this.cast = shadows && !plain && light.L.shine > 0;

@@ -9,9 +9,10 @@ import { CELL, ROUND, beside, beyond, clip, open } from '../engine/around.js';
 import { PATH, bending, leaning } from '../engine/bunch.js';
 import { FIELD, GONE, bird as flight, drives, flocks, startles, train } from '../engine/herds.js';
 import { passes, pattern } from '../engine/lines.js';
+import { Pace } from '../engine/pace.js';
 import { place } from '../engine/route.js';
 import { lightOf, seasonal, shade, tone } from '../engine/sky.js';
-import { BACK, Pace, acrossAt, camera, half, lens, pathAt, room } from '../engine/world/camera.js';
+import { BACK, acrossAt, camera, half, lens, pathAt, room } from '../engine/world/camera.js';
 import { EX } from '../engine/world/levels.js';
 import { animal, bird, coach, house, mill, post, shape, sign, tower, tractor, tree } from './blocks.js';
 import { CROPS, colours } from './flat.js';
@@ -165,10 +166,10 @@ export class World {
     if (!w || !h) return;
     // As sharp as the screen, or less where this device does not keep up (Pace).
     const most = Math.min(2, devicePixelRatio || 1);
-    if (this.pace?.top !== most) this.pace = new Pace([0.75, 1, 1.5, 2].filter(x => x < most).concat(most));
+    if (this.pace?.steps.at(-1) !== most) this.pace = new Pace([0.75, 1, 1.5, 2].filter(x => x < most).concat(most));
     if (this.last) this.pace.frame(now - this.last, now);
     this.last = now;
-    const ratio = this.pace.scale;
+    const ratio = this.pace.step;
     if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
     if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);

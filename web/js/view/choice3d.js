@@ -22,7 +22,7 @@ export const worldOf = (id, route) => (WORLDS.has(id) ? id : id === 'gpx' ? serv
 // How sharp: pixels to a CSS pixel. Unless chosen the screen's own, 1 to 2; a
 // choice goes above the screen's too, and is then drawn finer than it shows
 // (smoother edges). Below 1 for a weak GPU; while frames are slow it goes
-// coarser by itself (engine/world/camera.js's Pace).
+// coarser by itself (engine/pace.js).
 export const SCALES = [0.5, 0.75, 1, 1.5, 2];
 export const screenScale = () => Math.min(SCALES.at(-1), Math.max(1, devicePixelRatio || 1));
 // The one chosen (the nearest of SCALES, as an older app kept others too), or 0: by the screen.

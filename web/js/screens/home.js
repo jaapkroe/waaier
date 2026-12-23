@@ -8,6 +8,7 @@ import { World } from '../view/world.js';
 import { validClub } from '../engine/club.js';
 import { RIDERS } from '../engine/company.js';
 import { COLOURS, hexOf, looksOf, outfit, seeded } from '../engine/kit.js';
+import { Beat } from '../engine/pace.js';
 import { helpSheet } from './help.js';
 import { linkAgain, linkSheet, linkedNames } from './links.js';
 import { clubs, nextText, soloSheet, workoutSheet } from './lobby.js';
@@ -107,9 +108,10 @@ export function home(app) {
   let d = 240;
   let last = 0;
   let raf = 0;
+  const beat = new Beat();
   const frame = t => {
     raf = requestAnimationFrame(frame);
-    if (t - last < 33) return;
+    if (!beat.due(t)) return;
     const dt = last ? Math.min(0.1, (t - last) / 1000) : 0;
     last = t;
     if (!still) d += dt * 6;

@@ -887,8 +887,8 @@ the animals of the region (`herds` in `looks.js`) field by field, the same for
 every rider; also the flocks that fly up as one comes by, the tractor and
 the train. They stand still for who asked the device for less motion.
 
-Where a device does not keep up, the picture is drawn coarser (`Pace`), as the
-3D world.
+Where a device does not keep up, the picture is drawn coarser (`Pace` in
+`engine/pace.js`), as the 3D world.
 
 ## The road's surface
 
@@ -934,13 +934,15 @@ Sharpness* (`SCALES` in `choice3d.js`), the next frame has it. *Automatic*
 is the screen's own, up to 2; a choice above that is drawn finer than the screen and
 shown smaller, which smooths the edges and costs that much more.
 
-A weak GPU, or software rendering, may draw few frames a second. Then the
-world is drawn coarser by itself (`Pace` in `scenery.js`), never sharper
-than chosen, and sharper again when it keeps up, waiting longer each time so
-it does not swing to and fro. Below one pixel to a CSS pixel the shadows,
-the loose leaves and the plants, and the pictures of the ground and the
-riders go too (`plain` in `world3d.js`), which take most of the time there.
-It also measures the drawn road.
+The picture is drawn some 30 times a second, at every so many refreshes of
+the screen (`Beat` in `engine/pace.js`). Where that does not work out, on a
+weak GPU or with software rendering, less is drawn by itself (`Pace` there),
+step by step (`ladder`): fewer pixels, down to one a CSS pixel; no grass and
+fewer people and animals; no shadows, loose leaves and pictures of the ground
+and the houses; and then fewer pixels than one. More again when it keeps
+up, waiting longer each time so it does not swing to and fro, and never more
+than chosen. A phone that gets hot, which only the apps can tell, is down some of
+these steps until it is cooler. The drawn road has fewer pixels the same way.
 
 ## Checking it
 

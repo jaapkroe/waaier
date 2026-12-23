@@ -15,10 +15,11 @@
 import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at } from '../engine/route.js';
-import { BACK, EX, Ground, KINDS, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
+import { BACK, EX, Ground, KINDS, PLANTS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   acrossAt, liftOf, pathAt, riseAt, placer, room } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
 import { wordsOf } from '../engine/looks.js';
+import { Pace, ladder } from '../engine/pace.js';
 import { heat } from '../where.js';
 import { pieces } from '../worlds.js';
 import { Actors } from './actors3d.js';
@@ -175,20 +176,24 @@ export class World3D {
     worker.postMessage({ url: p.url, route, detail, sky, lines, span: many ? [p.from, p.to] : undefined, held: many ? held : undefined });
   }
 
-  // The sharpness chosen, but no more than 1 on a phone too hot for it (in
-  // the app), and the one drawn: that, or coarser while the frames are slow.
-  get chosen() { return Math.min(scale3d() || screenScale(), heat() > 1 ? 1 : Infinity); }
+  // The sharpness chosen; and the one drawn, and what is left out (engine/pace.js's
+  // ladder): less while frames are slow or the phone is hot.
+  get chosen() { return scale3d() || screenScale(); }
 
-  get scale() {
-    const c = this.chosen;
-    if (this.pace?.top !== c) this.pace = new Pace([...SCALES.filter(s => s < c), c]);
-    return this.pace.scale;
+  get step() {
+    const { chosen } = this, hot = heat();
+    if (!this.pace || this.pace.of !== chosen || this.pace.hot !== hot) this.pace = Object.assign(new Pace(ladder(SCALES, chosen, hot)), { of: chosen, hot });
+    return this.pace.step;
   }
 
-  get coarser() { return this.scale < this.chosen; }
+  get scale() { return this.step[0]; }
 
-  // Too slow for a sharpness of 1: then without shadows and loose leaves too.
-  get plain() { return this.scale < 1 && this.coarser; }
+  get coarser() { return this.scale < this.chosen || this.step[1] > 0; }
+
+  // Without the grass and some of the people; and without shadows, loose leaves and pictures too.
+  get fewer() { return this.step[1] > 0; }
+
+  get plain() { return this.step[1] > 1; }
 
   close() {
     this.job?.worker.terminate();
@@ -489,7 +494,7 @@ export class World3D {
     for (const k of [...KINDS, 'deco', 'trees', ...TREES, ...PLANTS, 'riders', 'life', 'fittings']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
     const rides = riders.map(({ at: [x, y], r, off }) => ({ x, y, d: at(this.route, r.d).x, off }));
-    this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
+    this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: this.fewer ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
       rains: light.L.rain > 0.3 });
     this.forest.frame(cam, Math.atan2(w, 2 * view.F), this.made.has('sheets'));
     for (const pass of PASSES) pass(f);
