@@ -1,5 +1,6 @@
 // The ground of the 3D world (scenery.js): its colours, its tiles near the
 // road, the far ground and the far view.
+import { stretchAt } from '../stretches.js';
 import { CLASS, FARM, FOREST, GRASS, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER_MAT } from './land.js';
 import { EX, FAR_BLOCK, M, ROAD_STEP, TILE, VIEW_BLOCK } from './levels.js';
 import { noise, smooth } from './maths.js';
@@ -53,7 +54,7 @@ export function sizeTiles(W) {
 
 // What colour the ground has, and of what it is.
 export function mixColours(W) {
-  const { S, hill, now, own, snowAt, cls, wet } = W, bare = CLASS[S.bare];
+  const { world, S, hill, now, own, snowAt, cls, wet } = W, bare = CLASS[stretchAt(world.id, 0).bare || S.bare];
   // The colour of the ground round (x, y), over `foot` m each way: its
   // classes of the material of the one at (x, y) (so the colour is that
   // material's, for its picture: docs/world3d.md, "Materials"), a slope too

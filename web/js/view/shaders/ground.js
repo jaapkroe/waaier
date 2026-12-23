@@ -161,6 +161,12 @@ vec4 photo(int m, highp vec2 at, float k, highp vec2 dx, highp vec2 dy, float fi
 }
 ${list('float', 'FRONT_SIZE', FRONTS.map(f => f6(f.size)))}
 ${list('bool', 'FRONT_ROOF', FRONTS.map(f => !!f.roof))}
+// Which way a face lies along, seen from its front: in one of so many ways round, so that on a wall that bends a picture is
+// not drawn out by every small turn of it, but goes on a piece at a time.
+highp vec2 along(highp vec2 n, highp float ways) {
+  highp float a = floor(atan(n.y, n.x) * ways * ${f6(1 / (2 * Math.PI))} + 0.5) * ${f6(2 * Math.PI)} / ways;
+  return vec2(-sin(a), cos(a));
+}
 // A house's face of FRONTS k in the paint c: its picture's light and dark,
 // its mortar and its own hues over it (paintings.js), its slopes in n, the
 // way it faces. Its rows lie level along the face, and it goes down the
@@ -172,8 +178,9 @@ ${list('bool', 'FRONT_ROOF', FRONTS.map(f => !!f.roof))}
 vec3 front(int k, vec3 c, inout highp vec3 n, highp vec3 dx, highp vec3 dy, float fine) {
   float s = FRONT_SIZE[k];
   highp vec2 out2 = length(n.xy) > 0.01 ? normalize(n.xy) : vec2(1.0, 0.0);
-  highp vec3 q = vec3(-out2.y, out2.x, 0.0), o = vec3(uOrigin, uBase * ${f3(EX)}), p = vec3(vW, vZ);
-  highp vec3 down = FRONT_ROOF[k] || n.z > 0.7 ? vec3(out2, 0.0) : vec3(0.0, 0.0, -1.0); // the top of a wall as a roof
+  bool level = FRONT_ROOF[k] || n.z > 0.7;
+  highp vec3 q = vec3(level ? vec2(-out2.y, out2.x) : along(out2, 32.0), 0.0), o = vec3(uOrigin, uBase * ${f3(EX)}), p = vec3(vW, vZ);
+  highp vec3 down = level ? vec3(out2, 0.0) : vec3(0.0, 0.0, -1.0); // the top of a wall as a roof
   highp vec3 uv = vec3(vec2(dot(p, q) + mod(dot(o, q), s), dot(p, down) + mod(dot(o, down), s)) / s, float(k));
   highp vec2 ga = vec2(dot(dx, q), dot(dx, down)) / s, gb = vec2(dot(dy, q), dot(dy, down)) / s;
   vec4 w = textureGrad(uFronts, uv, ga, gb);
@@ -208,21 +215,20 @@ void main() {
     if (vOf.z == vOf.x) { w.x += w.z; w.z = 0.0; of3[0] += of3[2]; } else if (vOf.z == vOf.y) { w.y += w.z; w.z = 0.0; of3[1] += of3[2]; }
     for (int i = 0; i < 3; i++) of3[i] /= max(w[i], 1e-4);
     float k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0, all = 0.0;
-    // A steep face has them against it, its rows level, not from above: seen along x or y, which it faces more.
-    // By the way the triangle itself faces: n is the mean of those round it. What is laid in rows on our road
-    // lies as the road runs. (across, up2): the ways a picture lies along.
-    highp vec3 f = abs(cross(ex, ey));
+    // A steep face, by the way the triangle itself faces, has them against it, its rows level, not from above. What is
+    // laid in rows on our road lies as the road runs. (across, up2): the ways a picture lies along.
+    highp vec3 f = cross(ex, ey);
     bool ours = vOf.z == -2;
-    int side = near <= 0.0 || ours || f.z > (0.58 + 0.16 * k) * length(f) ? 0 : f.x > f.y ? 1 : 2;
+    bool face = near > 0.0 && !ours && abs(f.z) <= (0.58 + 0.16 * k) * length(f);
     highp vec2 on = vW, ax = dx, ay = dy;
     highp vec3 across = vec3(1.0, 0.0, 0.0), up2 = vec3(0.0, 1.0, 0.0);
-    if (side > 0) {
-      highp float up = vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)});
-      on = side == 1 ? vec2(vW.y, up) : vec2(vW.x, up);
-      ax = side == 1 ? ex.yz : ex.xz;
-      ay = side == 1 ? ey.yz : ey.xz;
+    if (face) {
+      highp vec2 q = along(dot(n.xy, n.xy) > 1e-4 ? n.xy : f.xy, 8.0);
+      on = vec2(dot(vW, q) + mod(dot(uOrigin, q), ${f3(ORIGIN)}), vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)}));
+      ax = vec2(dot(ex.xy, q), ex.z);
+      ay = vec2(dot(ey.xy, q), ey.z);
       k = noise(on / ${f3(CELL)});
-      across = side == 1 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+      across = vec3(q, 0.0);
       up2 = vec3(0.0, 0.0, 1.0);
     } else if (ours && ROWS[vOf.x]) {
       on = vec2((vOwn.x - 0.5) * 16.0, vOwn.y * ${f3(LAID)});

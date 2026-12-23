@@ -1,6 +1,6 @@
 // What stretches of our routes' roads have that the map does not say, and
 // the rules of their country (looks.js's LANDS) do not either: the lines, the
-// rail beside it, the red lanes, the banks of a sunken road. As photos and
+// rail beside it, the red lanes, the banks of a sunken road, bare land. As photos and
 // videos of them show; the metres to some 50.
 const WHITE = '#dcdcd4', WORN = '#bdbcb2', YELLOW = '#d2a13d', END = Infinity;
 const STEEL = '#8f918c', LOGS = '#6b563f';
@@ -16,6 +16,7 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //         'wall', c: its colour, side: -1 or 1, there also where it does not fall}
 //   red   a red lane for cyclists down each side, a broken white line along it
 //   banks how high the land stands over a sunken road, left and right, m
+//   bare  what the bare land round the route is of, where its region (looks.js) has another; of all of it
 export const STRETCHES = {
   alpe: [[0, END, { edge: every(3, 6.5) }]],
   angliru: [[0, END, { edge: null }]],
@@ -39,6 +40,7 @@ export const STRETCHES = {
   posbank: [[800, 2700, RED], [2950, 4900, RED]],
   schauinsland: [[0, END, { rail: { of: 'double', c: STEEL } }]],
   stelvio: [[0, END, { mid: null }]],
+  strade: [[0, END, { bare: 'grass' }]],
   ventoux: [[0, END, { mid: null, edge: every(3, 6.5) }]],
   vrsic: [[0, END, { edge: every(3, 9) }], [4400, 4700, { rail: { of: 'logs', c: '#6a4a38', side: -1 } }], [8500, END, NONE]],
   willunga: [[0, 3000, { mid: {}, edge: every(3, 9) }]],

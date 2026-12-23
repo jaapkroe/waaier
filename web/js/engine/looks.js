@@ -280,7 +280,7 @@ export const REGIONS = {
   // the open slopes (#2 #7 #9 #3); houses of one floor under iron (few; not
   // seen near).
   otago: { cut: { wall: 0, rock: 0.55 }, soil: '#9b8660',
-    dry: true, walls: ['#f2eee4', '#ece5d4', '#dccaa8', '#9a9184'], road: '#989c9d', roofs: ['#7e8082', '#636664', '#643d36', '#515355'], verge: '#877e5a',
+    dry: true, walls: ['#f2eee4', '#ece5d4', '#dccaa8', '#9a9184'], road: '#969690', roofs: ['#7e8082', '#636664', '#643d36', '#515355'], verge: '#877e5a',
     roofing: [null, null, 'roof_tiles', null], gravel: '#c4b496', hill: true, floors: [1, 1, 2], shapes: ['gabled', 'gabled', 'hipped'], pitch: 25,
     ground: { ...DRY, grass: ['#978c62', '#ab9d74', 0.6], meadow: ['#978c62', '#ab9d74', 0.6], scrub: ['#857b55', '#958a61', 1], rock: ['#817b6e', '#90897c', 1] },
     leaf: DRY_LEAF, trees: { forest: { pine: 0.6, fir: 0.2, broad: 0.2 }, rest: { broad: 0.7, pine: 0.3 }, map: { broad: 0.7, poplar: 0.3 } },
