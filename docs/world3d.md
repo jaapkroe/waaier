@@ -381,8 +381,9 @@ the same animals (`herds.js`), and the same sky.
 It loads no world. What it needs is in `web/roads/<id>.json`, some tens of
 kilobytes, which `routes/around.mjs` takes from the 3D world when the routes are
 built. `web/js/engine/around.js` makes a square of 20 m of it as it comes into
-sight. A GPX of your own has no such file, so its land is made up along its real
-line and heights. The open road and the home page ride through a polder.
+sight, and what it is painted with is kept while it is near. A GPX of your own
+has no such file, so its land is made up along its real line and heights. The
+open road and the home page ride through a polder.
 
 It is painted from far to near, square by square, so a hill hides what is behind
 it without any depth to check.

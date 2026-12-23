@@ -31,6 +31,9 @@ const rect = (ctx, colour, x, y, w, h) => { ctx.fillStyle = colour; ctx.fillRect
 // ---------- trees ----------
 
 const TRUNK = '#7d6a52';
+// Half as wide and as high as its crown is, of its height: far off, as a block, and nearer, round.
+const BLOCK = { poplar: [0.13, 0.95], bush: [0.5, 0.55], birch: [0.2, 0.9], '': [0.32, 0.85] };
+const ROUND = { poplar: [0.14, 0.4], birch: [0.2, 0.36], willow: [0.36, 0.33], '': [0.36, 0.3] };
 
 // s: px tall; seed: 0..1, its own.
 export function tree(pen, kind, x, y, s, seed) {
@@ -51,20 +54,21 @@ export function tree(pen, kind, x, y, s, seed) {
     if (['spring', 'summer'].includes(pen.season)) for (const [a, h] of [[-0.9, 0.5], [0, 0.8], [0.8, 0.45]]) rect(ctx, C(c), x + a * s, y - h * s, s * 0.3, s * 0.3);
     return;
   }
-  const [dark, lit] = (pen.look.crowns[kind] || pen.look.crowns.broad).map(c => pen.leaf(c, kind));
+  const crown = pen.look.crowns[kind] || pen.look.crowns.broad, dark = pen.leaf(crown[0], kind);
   // Far off a tree is a block or two.
   if (s < 13) {
     if (kind === 'pine' || kind === 'fir') return shape(ctx, dark, x - s * 0.24, y - s * 0.08, x, y - s, x + s * 0.24, y - s * 0.08);
-    const [w, h] = { poplar: [0.13, 0.95], bush: [0.5, 0.55], birch: [0.2, 0.9] }[kind] || [0.32, 0.85];
+    const [w, h] = BLOCK[kind] || BLOCK[''];
     return rect(ctx, pen.bare(kind) ? C('#94897a') : dark, x - s * w, y - s * h, 2 * s * w, s * (h - (kind === 'bush' ? 0 : 0.2)));
   }
   if (pen.bare(kind)) return bareTree(pen, kind, x, y, s);
   // Nearer, still small: its trunk and its crown.
-  if (s < 26 && !['bush', 'pine', 'fir'].includes(kind)) {
-    const [w, h] = { poplar: [0.14, 0.4], birch: [0.2, 0.36], willow: [0.36, 0.33] }[kind] || [0.36, 0.3];
+  if (s < 26 && kind !== 'bush' && kind !== 'pine' && kind !== 'fir') {
+    const [w, h] = ROUND[kind] || ROUND[''];
     rect(ctx, C(kind === 'birch' ? '#ece8dd' : TRUNK), x - s * 0.03, y - s * 0.4, Math.max(1, s * 0.06), s * 0.4);
     return blobs(ctx, dark, x, y - s * (0.95 - h), s * w, s * h);
   }
+  const lit = pen.leaf(crown[1], kind);
   if (kind === 'pine' || kind === 'fir') {
     rect(ctx, C(TRUNK), x - s * 0.025, y - s * 0.13, s * 0.05, s * 0.13);
     shape(ctx, dark, x - s * 0.24, y - s * 0.12, x, y - s * 0.7, x + s * 0.24, y - s * 0.12);
@@ -218,86 +222,100 @@ export function bird(pen, x, y, k, flap, colour = '#46525a') {
 // ---------- what people made ----------
 
 // A box l long along `turn` (rad, from the east), w wide, from z0 (one height,
-// or its four corners') to z1: its sides that face you, then its top. side
-// n: 0, 2 along its length, 1, 3 its ends; seen(n, corner a, corner b).
-function box(pen, x, y, l, w, turn, z0, z1, colour, top, seen) {
-  const { eye, poly } = pen, ux = Math.cos(turn), uy = Math.sin(turn), L = l / 2, W = w / 2;
-  const at = [[-L, -W], [L, -W], [L, W], [-L, W]].map(([u, v]) => [x + ux * u - uy * v, y + uy * u + ux * v]), foot = n => (typeof z0 === 'number' ? z0 : z0[n]);
-  const dx = eye.x - x, dy = eye.y - y, su = dx * ux + dy * uy, sv = dy * ux - dx * uy;
+// or its four corners') to z1: its corners on the ground, its sides, 0, 2
+// along its length, 1, 3 its ends, and its top, as flat shapes.
+function cube(x, y, l, w, turn, z0, z1) {
+  const ux = Math.cos(turn), uy = Math.sin(turn), L = l / 2, W = w / 2, foot = n => (typeof z0 === 'number' ? z0 : z0[n]);
+  const at = [[-L, -W], [L, -W], [L, W], [-L, W]].map(([u, v]) => [x + ux * u - uy * v, y + uy * u + ux * v]);
+  const sides = at.map((a, n) => { const m = (n + 1) & 3, c = at[m]; return [a[0], a[1], foot(n), c[0], c[1], foot(m), c[0], c[1], z1, a[0], a[1], z1]; });
+  return { x, y, ux, uy, L, W, z1, at, sides, top: at.flatMap(p => [p[0], p[1], z1]) };
+}
+// It, its sides that face you and then its top; seen(n): of a side that is in the picture. Returns which sides face you.
+function box(pen, { x, y, ux, uy, L, W, z1, sides, top: over }, colour, top, seen) {
+  const { eye, poly } = pen, dx = eye.x - x, dy = eye.y - y, su = dx * ux + dy * uy, sv = dy * ux - dx * uy;
   const faces = [sv < -W, su > L, sv > W, su < -L];
-  for (let n = 0; n < 4; n++) {
-    if (!faces[n]) continue;
-    const a = at[n], b = at[(n + 1) & 3];
-    if (poly([a[0], a[1], foot(n), b[0], b[1], foot((n + 1) & 3), b[0], b[1], z1, a[0], a[1], z1], colour(n)) !== false) seen?.(n, a, b);
-  }
-  if (top && eye.z > z1) poly(at.flatMap(p => [p[0], p[1], z1]), top);
-  return { at, faces };
+  for (let n = 0; n < 4; n++) if (faces[n] && poly(sides[n], colour(n)) !== false) seen?.(n);
+  if (top && eye.z > z1) poly(over, top);
+  return faces;
 }
 
 // A flat patch on a wall from a to b: u0..u1 of the way, from z0 to z1.
-const patch = (pen, a, b, u0, u1, z0, z1, colour) => {
+const patch = (a, b, u0, u1, z0, z1) => {
   const X = u => a[0] + (b[0] - a[0]) * u, Y = u => a[1] + (b[1] - a[1]) * u;
-  pen.poly([X(u0), Y(u0), z0, X(u1), Y(u1), z0, X(u1), Y(u1), z1, X(u0), Y(u0), z1], colour);
+  return [X(u0), Y(u0), z0, X(u1), Y(u1), z0, X(u1), Y(u1), z1, X(u0), Y(u0), z1];
 };
 
-// A house (engine/around.js's), far m off, on ground foot(x, y) m high.
-export function house(pen, o, far, foot) {
-  const { C, top, poly, region: R, look: { walls, roofs } } = pen, { x, y, z, l, w, turn, high, kind } = o, q = Math.floor(Math.abs(x * 3 + y * 7)) % 97;
-  const church = kind === 'church', farm = kind === 'farm', S = church && R.church;
+// The shapes of a house (engine/around.js's), on ground foot(x, y) m high, and its colours: worked out once, as it stands there.
+function built(R, { walls, roofs }, { x, y, z, l, w, turn, high, kind }, foot) {
+  const q = Math.floor(Math.abs(x * 3 + y * 7)) % 97, church = kind === 'church', farm = kind === 'farm', S = church && R.church;
   const wall = S ? (S.wall === 'brick' ? '#a8644e' : S.wall) : farm && R.brickFarms ? '#a95b45' : walls[q % walls.length];
   const roof = S ? S.roof : roofs[(q >> 2) % roofs.length], flat = kind === 'block' || (!church && !farm && R.shapes[q % R.shapes.length] === 'flat');
   const ux = Math.cos(turn), uy = Math.sin(turn), L = l / 2, W = w / 2;
   const z1 = z + (flat ? high : church ? high * 0.7 : Math.max(2.4, high * 0.6)), z2 = z1 + (flat ? 0 : Math.min(high * 0.7, W * 1.15));
   const at = (u, v) => [x + ux * u - uy * v, y + uy * u + ux * v], base = [[-L, -W], [L, -W], [L, W], [-L, W]].map(([u, v]) => Math.min(z, foot(...at(u, v))) - 0.05);
-  const shade = n => C(wall, n & 1 ? 0.88 : 1), glass = C('#e8f1f4');
-  const openings = (n, a, b) => {
-    if (far > 110) return;
-    const long = Math.hypot(b[0] - a[0], b[1] - a[1]), floors = Math.max(1, Math.floor((z1 - z) / 2.8));
+  const body = cube(x, y, l, w, turn, base, z1), spots = list => list.flatMap(([u, v, h]) => [...at(u, v), h]), E = 0.35;
+  // What is in side n: [shape, colour].
+  const openings = n => {
+    const a = body.at[n], b = body.at[(n + 1) & 3], long = Math.hypot(b[0] - a[0], b[1] - a[1]), floors = Math.max(1, Math.floor((z1 - z) / 2.8)), all = [];
     if (church) {
       const m = Math.max(1, Math.round(long / 5));
-      for (let i = 0; i < m; i++) patch(pen, a, b, (i + 0.42) / m, (i + 0.58) / m, z + 1.6, z1 - 1, C('#5b6b7a'));
-      return;
+      for (let i = 0; i < m; i++) all.push([patch(a, b, (i + 0.42) / m, (i + 0.58) / m, z + 1.6, z1 - 1), '#5b6b7a']);
+      return all;
     }
     if (farm && long > 9) { // the barn's door
-      patch(pen, a, b, 0.4, 0.4 + 3.4 / long, z, z + Math.min(3, z1 - z - 0.3), C('#f2f0ea'));
-      patch(pen, a, b, 0.4 + 0.25 / long, 0.4 + 3.15 / long, z, z + Math.min(2.8, z1 - z - 0.5), C('#5a4032'));
-      return;
+      return [[patch(a, b, 0.4, 0.4 + 3.4 / long, z, z + Math.min(3, z1 - z - 0.3)), '#f2f0ea'],
+        [patch(a, b, 0.4 + 0.25 / long, 0.4 + 3.15 / long, z, z + Math.min(2.8, z1 - z - 0.5)), '#5a4032']];
     }
     const m = Math.min(9, Math.max(1, Math.round(long / 3.4)));
     for (let f = 0; f < Math.min(5, floors); f++) for (let i = 0; i < m; i++) {
       const u = (i + 0.5) / m, s = 0.55 / long, z0 = z + 0.9 + f * 2.8;
       if (z0 + 1.3 > z1) continue;
-      if (!f && !(n & 1) && i === q % m) patch(pen, a, b, u - s * 0.9, u + s * 0.9, z, z + 2.1, C(R.doors[q % R.doors.length]));
-      else patch(pen, a, b, u - s, u + s, z0, z0 + 1.2, glass);
+      if (!f && !(n & 1) && i === q % m) all.push([patch(a, b, u - s * 0.9, u + s * 0.9, z, z + 2.1), R.doors[q % R.doors.length]]);
+      else all.push([patch(a, b, u - s, u + s, z0, z0 + 1.2), '#e8f1f4']);
     }
+    return all;
   };
-  if (flat) { box(pen, x, y, l, w, turn, base, z1, shade, top(roof), openings); return; }
-  // The gables, under the roof, then its far side and its near one, eaves out.
-  const { faces } = box(pen, x, y, l, w, turn, base, z1, shade, null, openings), E = 0.35;
-  const spots = list => list.flatMap(([u, v, h]) => [...at(u, v), h]);
-  for (const [n, u] of [[1, L], [3, -L]]) if (faces[n]) poly(spots([[u, -W, z1 - 0.05], [u, W, z1 - 0.05], [u, 0, z2]]), shade(1));
-  const e = (pen.eye.y - y) * ux - (pen.eye.x - x) * uy < 0 ? 1 : -1;
-  const slope = v => spots([[-L - E, v, z1 - 0.2], [L + E, v, z1 - 0.2], [L + E, 0, z2], [-L - E, 0, z2]]);
-  if (pen.eye.z > z1 || faces[1] || faces[3]) poly(slope(e * (W + E)), top(roof, false, 0.86));
-  poly(slope(-e * (W + E)), top(roof));
+  const made = { wall, roof, flat, church, body, openings, inside: [] };
+  if (flat) return made;
+  const slope = v => spots([[-L - E, v, z1 - 0.2], [L + E, v, z1 - 0.2], [L + E, 0, z2], [-L - E, 0, z2]]), gable = u => spots([[u, -W, z1 - 0.05], [u, W, z1 - 0.05], [u, 0, z2]]);
+  Object.assign(made, { gables: [null, gable(L), null, gable(-L)], slopes: [slope(W + E), slope(-W - E)] });
   if (!church) {
-    if (far < 70 && !farm) { const c = at(L * 0.55, 0); box(pen, c[0], c[1], 0.7, 0.7, turn, z2 - 0.7, z2 + 0.8, n => C('#8a5a4a', n & 1 ? 0.88 : 1), null); }
-    return;
+    if (!farm) { const c = at(L * 0.55, 0); made.chimney = cube(c[0], c[1], 0.7, 0.7, turn, z2 - 0.7, z2 + 0.8); }
+    return made;
   }
   // Its tower at the west end, with a spire.
-  const T = Math.max(3.4, Math.min(7, w * 0.62)), [cx, cy] = at(-L - T * 0.4, 0), up = z1 + high * 0.9 + 3, tip = up + T * 1.7;
-  const t = box(pen, cx, cy, T, T, turn, z - 0.6, up, shade, null, (n, a, b) => { if (far < 160) patch(pen, a, b, 0.36, 0.64, up - T * 0.75, up - T * 0.2, C('#4a5560')); });
-  for (let n = 0; n < 4; n++) if (t.faces[n]) poly([...t.at[n], up, ...t.at[(n + 1) & 3], up, cx, cy, tip], top(S?.roof || '#4f5560', false, n & 1 ? 0.88 : 1));
+  const T = Math.max(3.4, Math.min(7, w * 0.62)), [cx, cy] = at(-L - T * 0.4, 0), up = z1 + high * 0.9 + 3, tip = up + T * 1.7, tower = cube(cx, cy, T, T, turn, z - 0.6, up);
+  return Object.assign(made, { tower, spire: S?.roof || '#4f5560', bells: tower.at.map((a, n) => patch(a, tower.at[(n + 1) & 3], 0.36, 0.64, up - T * 0.75, up - T * 0.2)),
+    spires: tower.at.map((a, n) => [...a, up, ...tower.at[(n + 1) & 3], up, cx, cy, tip]) });
+}
+
+// A house, far m off, on ground foot(x, y) m high.
+export function house(pen, o, far, foot) {
+  const { C, top, poly } = pen, it = (o.built ||= built(pen.region, pen.look, o, foot));
+  const { wall, roof, flat, church, body, openings, inside, gables, slopes, chimney, tower, spire, spires, bells } = it;
+  const shade = n => C(wall, n & 1 ? 0.88 : 1);
+  const open = n => { if (far <= 110) for (const [p, colour] of inside[n] ||= openings(n)) poly(p, C(colour)); };
+  if (flat) { box(pen, body, shade, top(roof), open); return; }
+  // The gables, under the roof, then its far side and its near one, eaves out.
+  const faces = box(pen, body, shade, null, open), e = (pen.eye.y - o.y) * body.ux - (pen.eye.x - o.x) * body.uy < 0 ? 0 : 1;
+  for (const n of [1, 3]) if (faces[n]) poly(gables[n], shade(1));
+  if (pen.eye.z > body.z1 || faces[1] || faces[3]) poly(slopes[e], top(roof, false, 0.86));
+  poly(slopes[1 - e], top(roof));
+  if (chimney && far < 70) box(pen, chimney, n => C('#8a5a4a', n & 1 ? 0.88 : 1), null);
+  if (!church) return;
+  const sides = box(pen, tower, shade, null, n => { if (far < 160) poly(bells[n], C('#4a5560')); });
+  for (let n = 0; n < 4; n++) if (sides[n]) poly(spires[n], top(spire, false, n & 1 ? 0.88 : 1));
 }
 
 // A coach of the train, in its country's colours: `front` with its windscreen.
 const TRAINS = { NL: ['#f4c430', '#24457c'], CH: ['#c62f2f', '#8d2226'], DE: ['#d8322c', '#a3241f'], AT: ['#d8322c', '#a3241f'], '': ['#dfe3e6', '#3a5f8a'] };
 export function coach(pen, x, y, dir, z, front, land) {
-  const turn = Math.PI / 2 - dir, [body, band] = TRAINS[land] || TRAINS[''];
-  box(pen, x, y, 17, 2.8, turn, z + 0.9, z + 3.9, n => pen.C(body, n & 1 ? 0.92 : 1), pen.C('#d8dcde'), (n, a, b) => {
-    patch(pen, a, b, 0, 1, z + 0.6, z + 1.5, pen.C(band));
-    if (n & 1) patch(pen, a, b, 0.15, 0.85, z + 2.3, z + 3.4, pen.C(front ? '#2b3b44' : band));
-    else for (let i = 0; i < 6; i++) patch(pen, a, b, (i + 0.2) / 6, (i + 0.8) / 6, z + 2.2, z + 3.2, pen.C('#2b3b44'));
+  const [body, band] = TRAINS[land] || TRAINS[''], it = cube(x, y, 17, 2.8, Math.PI / 2 - dir, z + 0.9, z + 3.9), dark = pen.C('#2b3b44');
+  box(pen, it, n => pen.C(body, n & 1 ? 0.92 : 1), pen.C('#d8dcde'), n => {
+    const a = it.at[n], b = it.at[(n + 1) & 3];
+    pen.poly(patch(a, b, 0, 1, z + 0.6, z + 1.5), pen.C(band));
+    if (n & 1) pen.poly(patch(a, b, 0.15, 0.85, z + 2.3, z + 3.4), front ? dark : pen.C(band));
+    else for (let i = 0; i < 6; i++) pen.poly(patch(a, b, (i + 0.2) / 6, (i + 0.8) / 6, z + 2.2, z + 3.2), dark);
   });
 }
 

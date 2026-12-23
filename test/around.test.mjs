@@ -198,14 +198,15 @@ test('on the drawn road the riders keep to their side, as wide as the road is', 
 
 // ---------- the painter ----------
 
-// A canvas that keeps what was filled: [colour, points].
+// A canvas that keeps what was filled: [colour or fade, points].
+class Fade { stops = []; addColorStop(...stop) { this.stops.push(stop); } }
 function painter(w = 640, h = 400) {
   const fills = [];
   let path = [];
   const ctx = new Proxy({ globalAlpha: 1, fillStyle: '' }, {
     get(o, k) {
       if (k in o) return o[k];
-      if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
+      if (k === 'createLinearGradient') return () => new Fade();
       if (k === 'measureText') return () => ({ width: 10 });
       if (k === 'beginPath') return () => { path = []; };
       if (k === 'moveTo' || k === 'lineTo') return (x, y) => path.push(x, y);
@@ -404,4 +405,25 @@ test('a lap on, the picture is the same', async () => {
   const land = f => f.filter(([c, p]) => typeof c === 'string' && p.length === 8).slice(-200);
   assert.ok(route.loop);
   assert.deepEqual(land(at(2000)).map(f => f[0]), land(at(2000 + route.total)).map(f => f[0]));
+});
+
+// What a square of the land and a house are painted with is kept while one
+// rides by; a world that has ridden there under other skies, from further off
+// and in fog, paints the same as one that is new.
+test('what was painted before is painted anew as the sky or the way to it changes', async () => {
+  const { World } = await import('../web/js/view/world.js');
+  for (const [id, d] of [['nijmegen', 1095], ['alpe', 6897]]) {
+    const route = unpack(ROADS.find(p => p.id === id)), sky = (season, weather) => ({ season, time: 'day', weather, lat: route.lat[0] });
+    const { fills, canvas } = painter(), old = Object.assign(new World(canvas), { patience: Infinity });
+    const at = (w, d, s) => { w.setSky(s); w.cam = null; w.draw({ route, d, dt: 0, riders: [] }); };
+    for (const [m, s] of [[d - 90, sky('summer', 'clear')], [d - 40, sky('summer', 'fog')], [d, sky('winter', 'rain')]]) at(old, m, s);
+    for (const s of [sky('autumn', 'clouds'), sky('winter', 'fog')]) {
+      fills.length = 0;
+      at(old, d, s);
+      const fresh = painter();
+      at(Object.assign(new World(fresh.canvas), { patience: Infinity }), d, s);
+      assert.ok(fills.length > 500, id);
+      assert.deepEqual(fills, fresh.fills, `${id}, ${s.season}, ${s.weather}`);
+    }
+  }
 });

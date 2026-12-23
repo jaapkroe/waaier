@@ -49,11 +49,11 @@ const SNOW = [238, 242, 245];
 // or 'leaf', what the season changes; dark: 1, or how light its shade is;
 // snow, haze: 0..1, how white, and how far gone into the haze.
 export function palette(sky) {
-  const L = lightOf(sky), swap = (seasonal(sky.lat) > 0.5 && SEASON[sky.season]) || {}, made = new Map();
+  const L = lightOf(sky), swap = (seasonal(sky.lat) > 0.5 && SEASON[sky.season]) || {}, made = { '': new Map(), land: new Map(), leaf: new Map() };
   const [top, low, haze] = L.drawn.map(c => c.map(v => v * 255));
   const C = (hex, of = '', dark = 1, snow = 0, far = 0) => {
-    let all = made.get(hex + of);
-    if (!all) made.set(hex + of, all = new Map());
+    let all = made[of].get(hex);
+    if (!all) made[of].set(hex, all = new Map());
     const key = (Math.round(dark * 40) * 16 + Math.round(snow * 8)) * 64 + Math.round(far * 40);
     let c = all.get(key);
     if (!c) {
@@ -147,6 +147,7 @@ export class World {
     pen.top = (hex, given = false, dark = 1) => (given ? (pen.snow > 0.3 ? C('#eef2f5', '', 1, 0, pen.far) : hex) : C(hex, '', dark, pen.snow, pen.far));
     pen.bare = kind => season === 'winter' && !pen.green(kind);
     pen.poly = this.poly = (p, colour) => this.#poly(p, colour);
+    this.foot = (x, y) => this.land.ele(x, y);
     this.snowAt = z => Math.min(1, Math.max(0, (z - L.snow) / 250));
     this.graze = L.snow + 75; // where snow lies nothing grazes
   }
@@ -400,30 +401,28 @@ export class World {
   // That is right whatever the heights, for the leg of a hairpin above or
   // below too.
   #land(s, riders) {
-    const { land, levels, look, pen, p: { C, L, wet, light }, v: { x: ex, y: ey, sy, cy, mx, w, F } } = this;
+    const { land, levels, look, pen, p: { L }, v: { x: ex, y: ey, sy, cy, mx, w, F } } = this;
     const ez = pen.eye.z, I = Math.floor(ex / CELL), J = Math.floor(ey / CELL), wide = Math.max(mx, w - mx) / F, slant = Math.hypot(1, wide);
-    const sight = L.fog ? 180 : SIGHT, flat = light([0, 0, 1]);
+    const sight = L.fog ? 180 : SIGHT;
     for (const l of levels) { l.squares.length = 0; l.low.length = 0; l.over.length = 0; l.stands.length = 0; }
     // As near as what stands there comes: after the nearest square it is on.
     const off = (a, b, i) => Math.max(0, Math.floor(a / CELL) - i, i - Math.floor(b / CELL)), near = (x, y, r) => off(x - r, x + r, I) + off(y - r, y + r, J);
     // Whether [x, y, z] is behind our road's edge from here: that comes before that road is painted.
-    const below = (edge, foot) => {
-      if (!edge) return false;
-      const [x, y, z] = foot;
+    const below = (edge, [x, y, z]) => {
       const a = beyond(edge, ex, ey), t = a / (a - beyond(edge, x, y));
       return a < 0 && ez + (z - ez) * t < beside(edge, ex + (x - ex) * t, ey + (y - ey) * t);
     };
+    const put = (n, o, low) => levels[Math.min(levels.length - 1, n)][low ? 'low' : 'stands'].push(o), to = p => Math.abs(p.i - I) + Math.abs(p.j - J);
     const stand = o => {
       const dx = o.x - ex, dy = o.y - ey, f = o.f = dx * sy + dy * cy, side = Math.abs(dx * cy - dy * sy), r = o.r || 1;
       if (f + r < NEAR || f > Math.min(sight, TO[o.what] || SIGHT) || side - wide * f > (r + 3) * slant || (o.s < 1 && f > 45)) return;
-      const put = (n, o, low) => levels[Math.min(levels.length - 1, n)][low ? 'low' : 'stands'].push(o), to = p => Math.abs(p.i - I) + Math.abs(p.j - J);
       // A house near by, or a long one, comes with each square it stands on, what of it is there.
       if (o.parts?.length > 1 && (r > LONG || f < 60)) {
-        for (const part of o.parts) put(to(part), { what: 'house', whole: o, part, f: (part.x - ex) * sy + (part.y - ey) * cy }, below(part.road, part.foot));
+        for (const part of o.parts) put(to(part), { what: 'house', whole: o, part, f: (part.x - ex) * sy + (part.y - ey) * cy }, !!part.road && below(part.road, part.foot));
         return;
       }
       // A square's paint goes on up to 0.9 m past it.
-      const low = below(o.road, o.foot || [o.x, o.y, o.z]);
+      const low = !!o.road && below(o.road, o.foot || [o.x, o.y, o.z]);
       put(o.parts ? Math.min(...o.parts.map(to)) : near(o.x, o.y, low ? 0 : o.near ?? Math.max(1, r)), o, low);
     };
     // From near to far, so that where there is much to make at once (the first
@@ -431,8 +430,9 @@ export class World {
     const until = s.dt ? clock() + this.patience : Infinity, late = n => n > 4 && clock() > until;
     for (let n = 0, busy = false; n <= 2 * R; n++) {
       busy ||= late(n);
-      for (let a = -Math.min(n, R); a <= Math.min(n, R); a++) for (const b of n === Math.abs(a) ? [0] : [n - Math.abs(a), Math.abs(a) - n]) {
-        if (Math.abs(b) > R) continue;
+      for (let a = -Math.min(n, R); a <= Math.min(n, R); a++) for (let up = 1; up > -2; up -= 2) {
+        const b = up * (n - Math.abs(a));
+        if (b > R || b < -R || (!b && up < 0)) continue;
         const i = I + a, j = J + b, dx = (i + 0.5) * CELL - ex, dy = (j + 0.5) * CELL - ey, f = dx * sy + dy * cy;
         // Just beside the picture, or behind it: only what is long enough to reach into it.
         const past = Math.abs(dx * cy - dy * sy) - wide * Math.max(f, 0), out = past > 26 || f < -15;
@@ -460,12 +460,13 @@ export class World {
     }
     for (const o of riders) stand(o);
     this.#across(s, near);
+    // Whether one looks up at a leg of our road, over us, from below its edge.
+    const above = ([, , , edge]) => edge && beyond(edge, ex, ey) > 0 && ez < beside(edge, ex, ey);
     // From far to near.
     for (let n = levels.length - 1; n >= 0; n--) {
-      const { squares, low, over, stands } = levels[n], lie = [];
+      const { squares, low, over, stands } = levels[n];
       for (const o of squares) {
-        const { i, j, z, k } = o, far = this.#haze(o.f), water = k === 'water', of = GROWN.has(k) ? 'land' : '';
-        const snow = water ? 0 : this.snowAt((z[0] + z[2]) / 2);
+        const { i, j, z, k } = o;
         let two = look.ground[k];
         // Corn on a field, or grass where it has animals.
         if (k === 'farm') {
@@ -478,28 +479,27 @@ export class World {
           o.quad = [x - m, y - m, z[0], x + CELL + m, y - m, z[1], x + CELL + m, y + CELL + m, z[2], x - m, y + CELL + m, z[3]];
           o.faces = [-e / l, -u / l, 1 / l];
         }
-        // Lighter and darker by the way it slopes, against the sun of the ride.
-        const lit = water ? 1 : Math.min(1.12, Math.max(0.76, 1 + 0.55 * (light(o.faces) / flat - 1)));
-        const even = L.fog && o.f < 120, fill = (p, of) => this.#poly(p, even ? of : of(far)), tint = two[(land.endless ? j : i + j) & 1];
-        fill(o.quad, h => C(tint, of, lit, snow, h));
-        if (o.flats.length) lie.push(() => {
-          // One looks up at a leg of our road over us: its bank comes after its surface, and both before the rest of our road.
-          const up = ([, , , edge]) => edge && beyond(edge, ex, ey) > 0 && ez < beside(edge, ex, ey), legs = new Set(o.flats.filter(up).map(f => f[4]));
-          const rank = f => (f[4] === undefined ? 0 : !legs.has(f[4]) ? 3 : up(f) ? 2 : 1);
-          for (const [what, p, to] of legs.size ? [...o.flats].sort((a, b) => rank(a) - rank(b)) : o.flats) {
-            if (o.f > to + 10 || (what === 'fence' && s.horizon)) continue; // no fence behind the home page's buttons
-            const wetter = SURFACE.has(what) ? wet : DAMP.has(what) ? (1 + wet) / 2 : 1, white = WHITE.has(what) ? snow : 0;
-            if (what === 'bank') fill(p, h => C(water ? look.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow, h));
-            else fill(p, h => C(look.paint[what], what === 'verge' ? 'land' : '', wetter, white, h));
-          }
-        });
+        // Its colours stay as they are while the sky does, and how far into the haze it is (in palette's steps); but near by in fog.
+        const step = L.fog && o.f < 120 ? -1 : Math.round(this.#haze(o.f) * 40);
+        if (step < 0 || o.step !== step || o.sky !== this.p || o.two !== two) Object.assign(o, { step, sky: this.p, two, inks: this.#inks(o, two, step) });
+        this.#poly(o.quad, o.inks[0]);
       }
       // A tree behind a house that comes that early comes before it.
       const by = low.reduce((f, o) => (o.what === 'house' ? Math.min(f, o.f) : f), Infinity);
       if (by < Infinity) low.push(...stands.filter(o => o.what === 'tree' && o.f > by));
       if (low.length > 1) low.sort((a, b) => b.f - a.f);
       for (const o of low) this.#stand(o, sight);
-      for (const paint of lie) paint();
+      for (const o of squares) if (o.flats.length) {
+        // One looks up at a leg of our road over us: its bank comes after its surface, and both before the rest of our road.
+        const { flats, inks } = o, legs = flats.some(above) && new Set(flats.filter(above).map(f => f[4]));
+        const rank = n => { const f = flats[n]; return f[4] === undefined ? 0 : !legs.has(f[4]) ? 3 : above(f) ? 2 : 1; };
+        const order = legs && flats.map((_, n) => n).sort((a, b) => rank(a) - rank(b));
+        for (let q = 0; q < flats.length; q++) {
+          const n = order ? order[q] : q, f = flats[n];
+          if (o.f > f[2] + 10 || (f[0] === 'fence' && s.horizon)) continue; // no fence behind the home page's buttons
+          this.#poly(f[1], inks[n + 1]);
+        }
+      }
       for (const [colour, p] of over) this.#poly(p, colour);
       if (stands.length > 1) stands.sort((a, b) => b.f - a.f);
       for (const o of stands) if (!(o.what === 'tree' && o.f > by)) this.#stand(o, sight);
@@ -507,14 +507,35 @@ export class World {
     pen.far = 0;
   }
 
+  // The colours (#poly's) of a square and of each of its flats, step 40ths into the haze; below 0: evenly further into it.
+  #inks({ i, j, k, z, faces, flats }, two, step) {
+    const { land, look, p: { C, wet, light } } = this, water = k === 'water', of = GROWN.has(k) ? 'land' : '', snow = water ? 0 : this.snowAt((z[0] + z[2]) / 2);
+    const ink = (hex, of, dark, snow) => (step < 0 ? h => C(hex, of, dark, snow, h) : C(hex, of, dark, snow, step / 40));
+    // Lighter and darker by the way it slopes, against the sun of the ride.
+    const lit = water ? 1 : Math.min(1.12, Math.max(0.76, 1 + 0.55 * (light(faces) / light([0, 0, 1]) - 1)));
+    return [ink(two[(land.endless ? j : i + j) & 1], of, lit, snow), ...flats.map(([what]) => (what === 'bank'
+      ? ink(water ? look.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow)
+      : ink(look.paint[what], what === 'verge' ? 'land' : '', SURFACE.has(what) ? wet : DAMP.has(what) ? (1 + wet) / 2 : 1, WHITE.has(what) ? snow : 0)))];
+  }
+
   // One of what stands on the land; where one first sees it, it comes in bit by bit.
   #stand(part, sight) {
     const o = part.whole || part;
-    this.pen.poly = part.whole ? (p, colour) => { p = onSquare(p, part.part.i, part.part.j); return p ? this.#poly(p, colour) : false; } : this.poly;
+    this.pen.poly = part.whole ? this.#within(part.part) : this.poly;
     const { ctx } = this, there = Math.min(1, (Math.min(sight, TO[o.what] || SIGHT) - o.f) / FADE);
     if (there < 1) ctx.globalAlpha = Math.max(0.02, there);
     this.#paint(o);
     if (there < 1) ctx.globalAlpha = 1;
+  }
+
+  // What draws of the shapes of a house only what is on the square of one of its parts, each cut to that once.
+  #within(part) {
+    const { i, j } = part, cuts = (part.cuts ||= new Map());
+    return (p, colour) => {
+      let q = cuts.get(p);
+      if (q === undefined) cuts.set(p, q = onSquare(p, i, j));
+      return q ? this.#poly(q, colour) : false;
+    };
   }
 
   // It, where it stands.
@@ -522,7 +543,7 @@ export class World {
     const { pen, ctx, land, v: { x, y, z, ground, sy, cy, sp, cp, F, mx, my, w } } = this;
     pen.far = this.#haze(o.f);
     pen.snow = this.snowAt(o.z);
-    if (o.what === 'house') { house(pen, o, o.f, (px, py) => land.ele(px, py)); return; }
+    if (o.what === 'house') { house(pen, o, o.f, this.foot); return; }
     if (o.what === 'coach') { coach(pen, o.x, o.y, o.dir, o.z, o.front, land.country); return; }
     if (o.what === 'vines') {
       const c = pen.leaf('#7f9f56'), t = pen.leaf('#95b268');
@@ -537,10 +558,10 @@ export class World {
     const reach = (o.s || 3) * k;
     if (px < -reach || px > w + reach) return;
     // Which way it goes, as seen from here.
-    const side = () => Math.sin(o.dir - Math.atan2(dx, dy));
+    const side = o.dir === undefined ? 0 : Math.sin(o.dir - Math.atan2(dx, dy));
     if (o.what === 'tree') tree(pen, o.kind, px, py, k * o.s, o.seed);
-    else if (o.what === 'animal') animal(pen, o.kind, px, py, k * 1.25, side(), o.seed, this.life);
-    else if (o.what === 'tractor') tractor(pen, px, py, k, side(), o.colour, this.life);
+    else if (o.what === 'animal') animal(pen, o.kind, px, py, k * 1.25, side, o.seed, this.life);
+    else if (o.what === 'tractor') tractor(pen, px, py, k, side, o.colour, this.life);
     else if (o.what === 'bird') bird(pen, px, py - o.up * k, k, o.flap, o.colour);
     else if (o.what === 'post') post(pen, px, py, k, o.n);
     else if (o.what === 'sign') sign(pen, px, py, k, o.name, land.rules.sign);

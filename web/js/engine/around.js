@@ -237,7 +237,7 @@ export class Land {
     return o;
   }
 
-  square(i, j, busy = false) { return this.#kept(this.#squares, key(i, j), busy, () => this.#square(i, j)); }
+  square(i, j, busy = false) { return this.#squares[0].get(key(i, j)) ?? this.#kept(this.#squares, key(i, j), busy, () => this.#square(i, j)); }
 
   // The animals on field (a, b), and its tractor.
   field(a, b, busy = false) {
