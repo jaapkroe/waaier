@@ -99,11 +99,11 @@ export function sampleRoad(W) {
     const dir = k => road[Math.min(road.length - 1, Math.max(0, k))].dir, bend = wrap(dir(n + 6) - p.dir) + wrap(p.dir - dir(n - 6));
     if (Math.abs(bend) < TIGHT) return;
     const e = bend > 0 ? 1 : 0, s = e ? 1 : -1, hw = p.q.w / 2, line = [];
-    for (let d = Math.max(0, p.d - ACROSS); d <= Math.min(route.total - 1e-6, p.d + ACROSS); d += 0.5) line.push(place(d));
+    for (let d = Math.max(0, p.d - ACROSS); d <= Math.min(route.total - 1e-6, p.d + ACROSS); d += 0.5) line.push({ ...place(d), half: road[Math.round(d / ROAD_STEP)].q.w / 2 });
     for (let m = 0.5; m < hw + OUT; m += 0.1) {
       const x = p.x + p.ca * s * m, y = p.y - p.sa * s * m;
-      let least = Math.min(m, hw) - 0.03, z = null;
-      for (const q of line) { const d = Math.hypot(q.x - x, q.y - y); if (d < least) { least = d; z = q.z; } }
+      let least = Infinity, z = null;
+      for (const q of line) { const d = Math.hypot(q.x - x, q.y - y); if (d < Math.min(m, q.half) - 0.03 && d < least) { least = d; z = q.z; } }
       if (z === null) continue;
       if (m < hw) { p.reach[e] = m; p.rise[e] = (z - p.z) / 2; }
       p.gap[e] = Math.max(0, m - hw);
