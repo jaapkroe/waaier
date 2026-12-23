@@ -65,18 +65,20 @@ export const reachOf = (kind, detail) => {
 };
 
 // The trees of a kind of a piece within r m of cam, or its plants: their
-// numbers, eight each, put into `out`. Those the camera may see before it goes STEP m or
-// turns by TURN: half, half as wide as it sees, rad; without it all round.
+// numbers, eight each, put into `out` ({a, n}: room for numbers, which grows, and how many there are). Those the
+// camera may see before it goes STEP m or turns by TURN: half, half as wide as it sees, rad; without it all round.
 export const STEP = 8, TURN = 0.2, BY = 14; // BY: m, so near it takes all
 export function within(p, kind, cam, r, out, half = Math.PI) {
   const runs = p.runs[kind], g = p.groves, a = p.trees[kind], most = half + TURN + 0.12, least = most < Math.PI ? Math.cos(most) : -2;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   for (let i = 0; i < runs.length; i += 3) {
     const [b, first, n] = [runs[i] * 6, runs[i + 1], runs[i + 2]];
-    if (Math.hypot(Math.max(0, g[b] - cam.x, cam.x - g[b + 3]), Math.max(0, g[b + 1] - cam.y, cam.y - g[b + 4])) > r) continue;
+    const ex = Math.max(0, g[b] - cam.x, cam.x - g[b + 3]), ey = Math.max(0, g[b + 1] - cam.y, cam.y - g[b + 4]);
+    if (ex * ex + ey * ey > r * r) continue;
+    if (out.n + n * 8 > out.a.length) { const more = new Float32Array(2 * (out.n + n * 8)); more.set(out.a); out.a = more; }
     for (let o = first * 8; o < (first + n) * 8; o += 8) {
       const dx = a[o] - cam.x, dy = a[o + 1] - cam.y, d = Math.sqrt(dx * dx + dy * dy);
-      if (d < r && (d < BY || dx * sy + dy * cy > least * d)) for (let k = 0; k < 8; k++) out.push(a[o + k]);
+      if (d < r && (d < BY || dx * sy + dy * cy > least * d)) for (let k = 0; k < 8; k++) out.a[out.n++] = a[o + k];
     }
   }
   return out;
@@ -101,7 +103,7 @@ export function trianglesOf(p, detail, cam, models, half, whole = true) {
   if (!p.runs.trees) woodsOf(p);
   for (const [, n] of inSight(p, 'trees', 0, L.trees)) of.trees += 2 * n;
   for (const kind of [...TREES, ...PLANTS]) for (const [i, r] of (PLANTS.includes(kind) ? [L.plants] : [L.near, L.mid]).entries()) {
-    if (r) of[kind] = (of[kind] || 0) + (within(p, kind, cam, r + STEP, [], half).length / 8) * models[kind][i];
+    if (r) of[kind] = (of[kind] || 0) + (within(p, kind, cam, r + STEP, { a: new Float32Array(0), n: 0 }, half).n / 8) * models[kind][i];
   }
   return of;
 }

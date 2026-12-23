@@ -21,6 +21,7 @@ export class Forest {
   // program(vs, fs): world3d.js's. shadows: whether there are any. still: the wind does not blow.
   constructor(gl, program, { detail, shadows, still }) {
     Object.assign(this, { gl, detail, shadows, level: LEVELS[detail], still, buffers: [], near: [], parts: new Map(), at: null, shots: null });
+    this.found = { a: new Float32Array(0), n: 0 }; // for within, over and over
     const both = (vs, fs) => [program(vs, fs.replace(SUNLIT, OPEN)), ...(shadows ? [program(vs, fs)] : [])];
     this.tree = both(TREE_VS, TREE_FS);
     this.far = both(FAR_VS(TREES.length), FAR_FS);
@@ -118,15 +119,16 @@ export class Forest {
     if (at && at.half >= half && turned < TURN && Math.hypot(cam.x - at.x, cam.y - at.y) < STEP) return;
     this.at = { x: cam.x, y: cam.y, yaw: cam.yaw, half: half + 0.05 };
     for (const l of this.near) {
-      const all = l.reach === 'cast', r = all ? CAST : this.level[l.reach], out = [];
+      const all = l.reach === 'cast', r = all ? CAST : this.level[l.reach], out = this.found;
+      out.n = 0;
       for (const kind of l.kinds) {
         const o = l.of[kind];
-        o.first = out.length / 8;
+        o.first = out.n / 8;
         if (r) for (const { p } of this.parts.values()) within(p, kind, cam, r + STEP, out, all ? Math.PI : this.at.half);
-        o.count = out.length / 8 - o.first;
+        o.count = out.n / 8 - o.first;
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, l.inst);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, out.a.subarray(0, out.n), gl.DYNAMIC_DRAW);
     }
   }
 
