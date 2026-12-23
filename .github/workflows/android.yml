@@ -121,6 +121,10 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: node android/probe.mjs waaier-test.apk shots
+      # Small, as text in the log too (a JPEG in base64): not everyone who reads it reaches the artifacts.
+      - name: What the probe saw
+        if: always()
+        run: for f in shots/*.png; do echo "SHOT $f $(convert "$f" -resize 270x -quality 50 jpg:- | base64 -w0)"; done || true
       - name: What went wrong
         if: failure()
         run: |
