@@ -38,8 +38,10 @@ export function planSides(W) {
   for (const r of close) if (r[3] === 1 && !overs.has(r)) {
     const run = runOf(r[2], () => NaN), last = run.length - 1;
     run.forEach((p, i) => {
-      const a = run[Math.max(0, i - 1)], b = run[Math.min(last, i + 1)], { n } = nearRoad(p[0], p[1], 30), o = road[n];
-      if (!byDeck(p[0], p[1]) || Math.abs((b[0] - a[0]) * o.sa + (b[1] - a[1]) * o.ca) < 0.7 * Math.hypot(b[0] - a[0], b[1] - a[1])) return;
+      const a = run[Math.max(0, i - 1)], b = run[Math.min(last, i + 1)], { n, d } = nearRoad(p[0], p[1], 30), o = road[n];
+      const along = o && Math.abs((b[0] - a[0]) * o.sa + (b[1] - a[1]) * o.ca) >= 0.7 * Math.hypot(b[0] - a[0], b[1] - a[1]);
+      // On our deck along with us; or on our asphalt where that is no deck, as the map has some bridges that begin on our road.
+      if (!(deck[n] === 1 ? along && byDeck(p[0], p[1]) : o && !deck[n] && d < o.q.w / 2)) return;
       // As high as ours is just there, between two samples.
       const on = road[n + 1] || road[n - 1], m = (p[0] - o.x) * o.sa + (p[1] - o.y) * o.ca;
       p[2] = o.z + ((on.z - o.z) * m) / (on.d - o.d) - 0.05 - 0.12 * nearTip(n);

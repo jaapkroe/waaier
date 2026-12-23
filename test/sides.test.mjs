@@ -571,6 +571,12 @@ test('the wires of a line hang clear of the land: on a rise between two poles of
   assert.ok(high.length > 50 && Math.min(...high) > 5, `${high.length} corners of wires, ${Math.min(...high)} m over the land and more`);
 });
 
+test('a bridge the map begins on our road lies as high as that there, and nothing of it over us', () => {
+  // The road goes down and up again, so that straight on from end to end it would stand 2 m over us.
+  const dip = (x, y) => 100 + 0.08 * Math.abs(y - 280), { s } = world({ z: dip, land: 4, roads: [['track', null, [[8, 244], [1, 262], [1, 290], [12, 304], [34, 310]], 1]] });
+  for (let y = 246; y < 300; y += 1) for (const x of [-2, 0, 1, 2]) for (const [z] of over(s, x, y)) assert.ok(z < dip(x, y) + 0.15, `${z - dip(x, y)} m over us at ${x}, ${y}`);
+});
+
 test('a bridge of the map that lies on the land but for a hand gets no deck there, and no rails', () => {
   const drawn = high => {
     let n = 0;
