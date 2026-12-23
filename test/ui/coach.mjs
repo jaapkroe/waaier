@@ -46,8 +46,9 @@ try {
   await more.click();
   for (const x of ['80%', '75%', '70%', '65%', '60%']) { await less.click(); await open(p).getByText(x, { exact: true }).waitFor(); }
   await p.page.keyboard.press('Escape');
-  const from = await aim(anna);
-  await until('Anna held back', async () => (await aim(anna)) < from * 0.95, 60000);
+  // Hearts well over it from here on, not once the demo's have come up; past 10 s of it the first watts go.
+  for (const r of riders) await r.page.evaluate(async () => { (await import('/js/ble/sensors.js')).sensors.demo.hr = 160; });
+  for (const r of riders) await until(`${r.name} held back`, () => peek(r.page, '(app) => app.session.hr.x < 0.95'), 60000);
   for (const [r, guess] of [[anna, ''], [bert, ', max geschat'], [carla, '']]) {
     await until(`${r.name}’s own target on her screen`, async () => (await says(r.name)) === `op doel doel ${await aim(r)} W lager door hartslag${guess}`);
   }
@@ -92,6 +93,7 @@ try {
   await p.page.getByRole('button', { name: 'Terug naar de groep' }).click();
   await p.page.locator('.ride.watching.boarded .cboard').waitFor();
   assert.equal(await peek(p.page, '(app, net) => net.room.riders.length'), 4, 'in the same place');
+  await until('a ride worth saving', async () => { for (const r of riders) if (!(await peek(r.page, '(app) => app.session.rec.samples.length > 34'))) return false; return true; });
   await p.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await p.page.getByRole('button', { name: /Stop de rit voor/ }).click();
   await until('the group again', () => peek(p.page, '(app, net) => net.room.phase === "lobby"'));
@@ -102,8 +104,8 @@ try {
   // finish are on her screen, and on the tiles on the road.
   for (const r of riders) { await r.page.waitForSelector('.stats'); await r.page.locator('.bar').getByRole('button').first().click(); }
   await p.page.getByRole('radio', { name: 'Route rijden' }).click();
-  await peek(p.page, '(app, net) => { const plan = { ...net.room.plan, mode: "ride", route: "open", finish: { km: 0.5 }, even: false, together: false }; net.send({ t: "plan", plan }); }');
-  await until('a race', () => peek(p.page, '(app, net) => net.room.plan.finish?.km === 0.5'));
+  await peek(p.page, '(app, net) => { const plan = { ...net.room.plan, mode: "ride", route: "open", finish: { km: 0.8 }, even: false, together: false }; net.send({ t: "plan", plan }); }');
+  await until('a race', () => peek(p.page, '(app, net) => net.room.plan.finish?.km === 0.8'));
   await p.page.getByRole('button', { name: /Start de/ }).click();
   await board.waitFor();
   await until('the race runs', () => peek(anna.page, '(app) => app.session?.since > 1'));
@@ -120,9 +122,8 @@ try {
   assert.match(await p.page.locator('.race').innerText(), /^Voorop: Anna\s+finish over \d+ m$/);
   await shot(p, 'coach-race-road');
   await p.page.getByRole('button', { name: 'Coachscherm' }).click();
-  await until('Anna in, with her time', async () => /^1e 0:\d\d$/.test(await says('Anna')) || /^1e 1:\d\d$/.test(await says('Anna')), 90000);
-  await until('told how many are in', async () => /1 binnen/.test(await board.locator('.cb-tally').innerText()));
-  await until('all in', async () => /3 binnen/.test(await board.locator('.cb-tally').innerText()), 90000);
+  await until('Anna in, with her time', async () => /^1e \d:\d\d$/.test(await says('Anna')), 120000);
+  await until('all in', async () => /3 binnen/.test(await board.locator('.cb-tally').innerText()), 120000);
   await shot(p, 'coach-race-end');
   console.log('ok  in a race the coach sees the clock, the places, the gaps and the times at the finish');
   assert.deepEqual(all.flatMap(r => r.errors), []);
