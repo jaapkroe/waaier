@@ -1,0 +1,25 @@
+{
+  "name": "Lavaux",
+  "land": "CH",
+  "kind": "hills",
+  "hint": [
+    "Langs het meer, terug door de wijngaarden",
+    "By the lake, back through the vineyards"
+  ],
+  "note": "Lavaux: along the lake from Lutry to Cully, up the Corniche to Riex, back along the Petite Corniche (under the railway, 50 m) to Lutry: a lap.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [6.68, 46.48, 6.76, 46.51],
+    "zoom": 15,
+    "roads": "road",
+    "costs": { "primary": 1 },
+    "tunnels": 60,
+    "via": [
+      [46.50376, 6.68615], [46.4967, 6.7043], [46.4911, 6.715], [46.4873, 6.724], [46.4895, 6.7275], [46.493, 6.733],
+      [46.4945, 6.7255], [46.4942, 6.718], [46.498, 6.709], [46.501, 6.7005], [46.50376, 6.68615]
+    ]
+  },
+  "world": { "margin": 1500, "zoom": 15, "far": true, "style": "vosges", "fog": 12000 }
+}

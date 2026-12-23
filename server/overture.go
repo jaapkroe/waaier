@@ -61,7 +61,7 @@ var overtureThemes = map[string]struct {
 	"division": {"theme=divisions/type=division", []string{"subtype", "class", "names", "geometry", "country"}},
 }
 
-// The release of the app's worlds (RELEASE in routes/worlds.mjs); the bucket in Amazon's us-west-2,
+// The release of the app's worlds (RELEASE in routes/bake.mjs); the bucket in Amazon's us-west-2,
 // which anyone may read. A plan waits 40 s for an index being built, then
 // says 503: the bake asks again. 16 footers are fetched at once.
 const (
@@ -93,7 +93,7 @@ func newOverture(c config) *overture {
 		get: &http.Client{Transport: tr}, slots: make(chan struct{}, overtureFetches), themes: map[string]*oState{}}
 }
 
-// The heights of a bake: Terrarium tiles (TERRARIUM in routes/worlds.mjs),
+// The heights of a bake: Terrarium tiles (TERRARIUM in routes/bake.mjs),
 // at zoom 10 (its far land) to 15, through a tile proxy of their own, kept
 // in TILE_DIR/dem: GET /api/dem/{z}/{x}/{y}.png. Only the runner asks, a
 // bake or a profile, as much as it needs: no allowance per

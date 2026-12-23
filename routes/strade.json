@@ -1,0 +1,23 @@
+{
+  "name": "Monte Sante Marie",
+  "land": "IT",
+  "kind": "gravel",
+  "hint": [
+    "Strade Bianche: 11 km wit grind",
+    "Strade Bianche: 11 km of white gravel"
+  ],
+  "note": "Monte Sante Marie: the white gravel of the Strade Bianche to Torre a Castello.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [11.5, 43.235, 11.565, 43.32],
+    "zoom": 14,
+    "roads": "road",
+    "costs": { "track": 1.5 },
+    "via": [
+      [43.242, 11.5525], [43.29, 11.537], [43.31, 11.5215]
+    ]
+  },
+  "world": { "margin": 1200, "zoom": 14, "far": false, "style": "med", "fog": 6000 }
+}

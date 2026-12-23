@@ -1,0 +1,13 @@
+{
+  "name": "Oosterscheldekering",
+  "land": "NL",
+  "kind": "flat",
+  "hint": [
+    "Vlak, en altijd wind",
+    "Flat, made for drafting"
+  ],
+  "src": "© OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 500,
+  "world": { "margin": 900, "zoom": 14, "far": false, "style": "coast", "fog": 4500 }
+}

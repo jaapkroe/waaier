@@ -8,7 +8,7 @@
 //   route: { lat, lon }, in degrees, a point every 10 m or so (route.js's);
 //     ele where known, for defaults.
 //   options: defaults(route)'s (margin, zoom, far, coarse), and id, land
-//     (the country), style, fog and signs, as routes/worlds.mjs has them
+//     (the country), style, fog and signs, as routes/<id>.json has them
 //     for the app's routes; else the country from Overture's divisions,
 //     the style from looks.js.
 //     A piece of a longer route also has origin, [lat0, lon0], the frame of

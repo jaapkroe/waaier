@@ -1,0 +1,24 @@
+{
+  "name": "Trouée d’Arenberg",
+  "land": "FR",
+  "kind": "cobbles",
+  "hint": [
+    "Parijs-Roubaix: kasseien door het bos",
+    "Paris–Roubaix: cobbles through the forest"
+  ],
+  "note": "Arenberg: the Drève des Boules d'Hérin (the Trouée, 2.3 km of cobbles), back through Wallers: a lap.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 150,
+  "way": {
+    "bbox": [3.39, 50.372, 3.44, 50.41],
+    "zoom": 15,
+    "roads": "road",
+    "costs": { "residential": 1.5, "tertiary": 1, "primary": 1, "track": 1 },
+    "via": [
+      [50.3888, 3.4245], [50.4054, 3.404], [50.395, 3.4006], [50.3853, 3.3978], [50.384, 3.405], [50.3797, 3.4095],
+      [50.3778, 3.415], [50.38, 3.428], [50.3888, 3.4245]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 15, "far": false, "style": "flemish", "fog": 3500 }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "Bernkastel-Kues",
+  "land": "DE",
+  "kind": "flat",
+  "hint": [
+    "Langs de Moezel en zijn wijnbergen",
+    "Along the Moselle and its vineyards"
+  ],
+  "note": "The Moselle: from Bernkastel-Kues along the river to Zeltingen, over the bridge, and back along the other bank: a lap.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 250,
+  "way": {
+    "bbox": [6.99, 49.905, 7.085, 49.965],
+    "zoom": 15,
+    "roads": "road",
+    "costs": { "secondary": 1, "primary": 1, "trunk": 1.5 },
+    "via": [
+      [49.9157, 7.0745], [49.93, 7.069], [49.94404, 7.04511], [49.95158, 7.02344], [49.95543, 7.00816],
+      [49.95281, 7.00621], [49.947, 7.028], [49.938, 7.05], [49.924, 7.064], [49.9155, 7.0715], [49.9157, 7.0745]
+    ]
+  },
+  "world": { "margin": 1200, "zoom": 15, "far": false, "style": "mosel", "fog": 4000 }
+}

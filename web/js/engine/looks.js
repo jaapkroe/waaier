@@ -1,5 +1,5 @@
 // How a place looks, in two tables (docs/world3d.md, "Region and country"):
-// REGIONS, by the world's style (routes/worlds.mjs chooses one per
+// REGIONS, by the world's style (routes/<id>.json names the one of its
 // route), for what the land and its builders make: houses and roofs, trees,
 // the ground; LANDS, by the route's country (routes.json's land), for what
 // the rules of its roads make: the lines, the rail, posts, lamps, the town
@@ -556,7 +556,7 @@ export const LANDS = {
 for (const k in LANDS) LANDS[k] = { ...LAND, ...LANDS[k] };
 
 // The region of a world the server bakes (bake.js, a prototype), from
-// its country and its route's highest point: the region routes/worlds.mjs
+// its country and its route's highest point: the region routes/<id>.json
 // gives a route of that country by hand, the second from MOUNTAIN m
 // up (the Alps' and Tyrol's passes and Schauinsland lie above it, the Ballon
 // d'Alsace and Lavaux below). A country not here: the Netherlands'.

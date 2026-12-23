@@ -24,9 +24,9 @@ table, `LEVELS` in `web/js/engine/world/levels.js`.
 
 ## From the map to the app
 
+    <id>.json   all of a route: its road's points, the settings of its world
     route.py    Overture's roads → routes/<id>.gpx, for a route over them
     bake.mjs    Overture Maps (OpenStreetMap, ESA WorldCover), Terrarium heights → web/worlds/<id>.bin
-    worlds.mjs  each route's settings for its world
 
 All three are in `routes/` ([how](../routes/README.md)). The worlds are not in
 git: `make worlds` makes them. The bake itself is `web/js/engine/bake.js`, which

@@ -1,0 +1,24 @@
+{
+  "name": "Willunga Hill",
+  "land": "AU",
+  "kind": "hills",
+  "hint": [
+    "De klim van de Tour Down Under",
+    "The Tour Down Under’s climb"
+  ],
+  "note": "Oceania: Willunga Hill (the Tour Down Under's), along Brookman Road, back down Victor Harbor Road into Willunga: a lap.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [138.535, -35.3, 138.59, -35.265],
+    "zoom": 15,
+    "roads": "road",
+    "costs": { "secondary": 1, "primary": 1, "trunk": 1.2 },
+    "via": [
+      [-35.2748, 138.5596], [-35.2918, 138.5799], [-35.2968, 138.5818], [-35.2941, 138.5792], [-35.2769, 138.5446],
+      [-35.2748, 138.5596]
+    ]
+  },
+  "world": { "margin": 1500, "zoom": 15, "far": true, "style": "dry", "fog": 9000 }
+}

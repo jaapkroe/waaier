@@ -1,12 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { png } from '../web/js/engine/png.js';
 import { fill } from '../web/js/engine/geom.js';
 import { bake, defaults, house, SIDE, stretches, withParts, worldBox } from '../web/js/engine/bake.js';
 import { piecesOf } from '../routes/bake.mjs';
-import { WORLDS } from '../routes/worlds.mjs';
 import * as S from '../web/js/engine/scenery.js';
 import { rgb, terrarium } from './png.mjs';
 
@@ -164,8 +162,3 @@ test('an unknown roof is left to the app, and only a mapped height is marked mea
   assert.deepEqual([big[5], big[6], big[8]], [9, 'hipped', { h: 1 }]);
 });
 
-// make worlds bakes each route of the app with its settings, and no others.
-test('every route of the app has the settings of its world', () => {
-  const ids = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8')).map(r => r.id);
-  assert.deepEqual([ids.filter(id => !WORLDS[id]), Object.keys(WORLDS).filter(id => !ids.includes(id))], [[], []]);
-});

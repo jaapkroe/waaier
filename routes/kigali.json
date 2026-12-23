@@ -1,0 +1,23 @@
+{
+  "name": "Mur de Kigali",
+  "land": "RW",
+  "kind": "cobbles",
+  "hint": [
+    "Kasseien in Nyamirambo, 11% steil",
+    "Cobbles in Nyamirambo, 11% steep"
+  ],
+  "note": "Kigali: up the cobbles of KN 20 Avenue in Nyamirambo (the Mur, 600 m at 11%), along the ridge of KN 2 Avenue, back by the cobbles of KN 112 Street: a lap.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 120,
+  "way": {
+    "bbox": [30.045, -1.975, 30.065, -1.94],
+    "zoom": 15,
+    "costs": { "secondary": 1, "tertiary": 1, "primary": 1.2, "residential": 2.5, "unclassified": 2, "living_street": 3, "service": 4 },
+    "via": [
+      [-1.96049, 30.05519], [-1.96328, 30.05057], [-1.96985, 30.04959], [-1.97047, 30.05693], [-1.95625, 30.05834],
+      [-1.94649, 30.0547], [-1.94897, 30.05396], [-1.95984, 30.05653], [-1.96049, 30.05519]
+    ]
+  },
+  "world": { "margin": 1000, "zoom": 15, "far": true, "style": "rwanda", "fog": 4000 }
+}

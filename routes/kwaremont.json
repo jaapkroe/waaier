@@ -1,0 +1,23 @@
+{
+  "name": "Kwaremont en Paterberg",
+  "land": "BE",
+  "kind": "cobbles",
+  "hint": [
+    "De kasseien van de Ronde van Vlaanderen",
+    "The cobbles of the Tour of Flanders"
+  ],
+  "note": "The Kwaremont and the Paterberg: up the cobbles of the Ronde van Vlaanderenstraat, over the Paterberg, back by the Driesstraat: a lap.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 120,
+  "way": {
+    "bbox": [3.5, 50.762, 3.56, 50.798],
+    "zoom": 15,
+    "roads": "road",
+    "via": [
+      [50.7905, 3.5245], [50.7765, 3.525], [50.7697, 3.5313], [50.772, 3.5445], [50.7823, 3.5436], [50.7826, 3.549],
+      [50.7895, 3.538], [50.7905, 3.5245]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 15, "far": false, "style": "flemish", "fog": 3500 }
+}

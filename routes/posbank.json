@@ -1,0 +1,14 @@
+{
+  "name": "Posbank",
+  "land": "NL",
+  "kind": "hills",
+  "hint": [
+    "Op en neer, steeds opnieuw",
+    "Up and down, hill repeats"
+  ],
+  "src": "© OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 250,
+  "back": true,
+  "world": { "margin": 900, "zoom": 14, "far": false, "style": "nl", "fog": 3500 }
+}

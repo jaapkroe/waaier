@@ -7,7 +7,7 @@
 //   node routes/bake.mjs --profile [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->
 //
 // One of the app's routes (web/roads/<id>.json) is baked whole with its
-// settings in routes/worlds.mjs, to web/worlds/<id>.bin; a GPX file with
+// settings in routes/<id>.json, to web/worlds/<id>.bin; a GPX file with
 // bake.js's defaults, to the file beside it (.bin).
 //
 // --pieces bakes a route as the server does: from {"points": [[lat, lon,
@@ -48,11 +48,14 @@ import { bake, defaults, SIDE, THEMES, worldBox } from '../web/js/engine/bake.js
 import { openParquet, groupsInBox } from '../web/js/engine/parquet.js';
 import { crossings, heightsAlong, straighten, BRIDGE, TUNNEL } from '../web/js/engine/profile.js';
 import { build, meters, parseGpx } from '../web/js/engine/route.js';
-import { RELEASE, TERRARIUM, WORLDS } from './worlds.mjs';
 
 const HERE = new URL('.', import.meta.url).pathname;
 const DATA = process.env.ROUTES_DATA || join(HERE, 'data');
 const S3 = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/';
+// Overture Maps' release, as server/overture.go's overtureRelease and route.py's, and the
+// heights: Terrarium tiles (Mapzen, AWS Open Data), as its terrarium.
+const RELEASE = '2026-11-18.0';
+const TERRARIUM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const FETCHES = 16, PART = 1 << 20, PIECE = 5000;
 // The index's version: the server bakes again a world of an older one (server/worlds.go's worldV).
 // 2: a route that fits is one piece; 3: its files named by their bytes; 4: the route's own roads among the roads;
@@ -429,9 +432,8 @@ async function main() {
     const web = join(HERE, '..', 'web'), road = JSON.parse(readFileSync(join(web, 'roads', `${what}.json`), 'utf8'));
     const sum = (a, k) => { let s = 0; return a.map(v => (s += v) / k); };
     route = { lat: sum(road.lat, 1e5), lon: sum(road.lon, 1e5), ele: sum(road.ele, 10) };
-    const land = JSON.parse(readFileSync(join(web, 'routes.json'), 'utf8')).find(p => p.id === what)?.land;
-    if (!WORLDS[what]) throw new Error(`${what}: not in routes/worlds.mjs`);
-    options = { signs: '', ...WORLDS[what], id: what, land: land ?? '' };
+    const { land, world } = JSON.parse(readFileSync(join(HERE, `${what}.json`), 'utf8'));
+    options = { signs: '', ...world, id: what, land };
     out = out0 || join(web, 'worlds', `${what}.bin`);
   }
 

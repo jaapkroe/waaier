@@ -1,6 +1,6 @@
 // Where a route lies, for the route choice: its country (routes.json's
-// "land", ISO 3166-1 alpha-2) and the part of the world that is in; and
-// which side of the road one keeps there. No DOM.
+// "land", ISO 3166-1 alpha-2) and the part of the world that is in; which
+// side of the road one keeps there; and the kinds of route. No DOM.
 import { country } from './looks.js';
 
 // The parts of the world, in the order shown; the two Americas are one.
@@ -14,6 +14,9 @@ const IN = {
     + 'VC VE VG VI',
   oceania: 'AS AU CK FJ FM GU KI MH MP NC NF NR NU NZ PF PG PN PW SB TK TO TV UM VU WF WS',
 };
+// What a route is (routes.json's "kind"): a climb to a top, flat, up and
+// down, cobbles, gravel or a trail, round a city, or a lap of 5 km at most.
+export const KINDS = ['climb', 'flat', 'hills', 'cobbles', 'gravel', 'city', 'short'];
 const PART = new Map(Object.entries(IN).flatMap(([p, list]) => list.split(' ').map(c => [c, p])));
 // The part of the world of a country; one not known counts as Europe's.
 export const partOf = land => PART.get(land) || 'europe';
@@ -28,8 +31,8 @@ export const landOf = r => (typeof r?.land === 'string' && /^[A-Z]{2}$/.test(r.l
 
 // The routes by part of the world and country: [{part, lands: [{land,
 // routes}]}], the parts in their order and only those with routes; in a part
-// the countries with the most routes first, then by name (name(land)); the
-// routes in a country as they came.
+// the countries with the most routes first, then by name (name(land)); in a
+// country the shortest route first.
 export function grouped(routes, name = x => x) {
   const parts = new Map();
   for (const r of routes) {
@@ -41,7 +44,7 @@ export function grouped(routes, name = x => x) {
   }
   return PARTS.filter(p => parts.has(p)).map(part => ({
     part,
-    lands: [...parts.get(part)].map(([land, list]) => ({ land, routes: list }))
+    lands: [...parts.get(part)].map(([land, list]) => ({ land, routes: list.sort((a, b) => a.total - b.total) }))
       .sort((a, b) => b.routes.length - a.routes.length || name(a.land).localeCompare(name(b.land))),
   }));
 }

@@ -1,0 +1,23 @@
+{
+  "name": "Crown Range",
+  "land": "NZ",
+  "kind": "climb",
+  "hint": [
+    "Langs de zigzag naar de hoogste pas",
+    "Up the zigzag to the highest pass"
+  ],
+  "note": "The Crown Range Road from Arrow Junction, by its zigzag, to the summit.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 400,
+  "way": {
+    "bbox": [168.85, -44.99, 169.01, -44.88],
+    "zoom": 14,
+    "roads": "pass",
+    "top": true,
+    "via": [
+      [-44.9818, 168.8553], [-44.884, 169.0028]
+    ]
+  },
+  "world": { "margin": 2500, "zoom": 13, "far": true, "style": "otago", "fog": 14000, "signs": "km" }
+}

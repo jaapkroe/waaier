@@ -1,0 +1,25 @@
+{
+  "name": "Hawk Hill",
+  "land": "US",
+  "kind": "climb",
+  "hint": [
+    "Over de Golden Gate, dan omhoog",
+    "Over the Golden Gate, then up"
+  ],
+  "note": "North America: over the Golden Gate Bridge (its west side, a bridge on the map only in part) and up Conzelman Road to Hawk Hill.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [-122.51, 37.805, -122.47, 37.84],
+    "zoom": 15,
+    "roads": "road",
+    "costs": { "secondary": 1.2 },
+    "top": true,
+    "over": [[[37.8073, -122.4763], [37.829, -122.4797]]],
+    "via": [
+      [37.8068, -122.4755], [37.82, -122.479], [37.8324, -122.4812], [37.8336, -122.484], [37.828, -122.508]
+    ]
+  },
+  "world": { "margin": 1500, "zoom": 15, "far": true, "style": "california", "fog": 9000 }
+}

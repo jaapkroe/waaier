@@ -1,6 +1,7 @@
 // Which rides are in 3D, how that is drawn on this device, and the code of it.
 // Apart from world3d.js, which a page without a ride in 3D does not load.
 import { startLevel } from '../engine/world/levels.js';
+import { app } from '../main.js';
 import { store } from '../store.js';
 import { served } from '../worlds.js';
 
@@ -11,13 +12,10 @@ export let World3D = null;
 let coming = null;
 export const load3d = () => (coming ||= import('./world3d.js').then(m => { World3D = m.World3D; return true; }, err => { console.warn('3D:', err); coming = null; return false; }));
 
-// The routes of routes.json that have a world (web/worlds/<id>.bin).
-const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenheuvelen', 'nk2026', 'cauberg', 'posbank', 'kwaremont', 'huy', 'ventoux',
-  'arenberg', 'angliru', 'calobra', 'stelvio', 'strade', 'furka', 'lavaux', 'schauinsland', 'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn',
-  'patios', 'chinesa', 'chapman', 'kigali', 'azami', 'japancup', 'willunga', 'crown', 'hawkhill', 'montroyal']);
-// A route of one's own has the world the server baked for it, once it is
-// there (worlds.js): 'gpx:' and its key.
-export const worldOf = (id, route) => (WORLDS.has(id) ? id : id === 'gpx' ? served(route) : null);
+// The world of a route: its id for one of ours that has one (`world` in
+// routes.json; web/worlds/<id>.bin); for one of one's own that the server
+// baked, once it is there (worlds.js), 'gpx:' and its key.
+export const worldOf = (id, route) => (id === 'gpx' ? served(route) : app.roads.find(r => r.id === id)?.world ? id : null);
 
 // How sharp: pixels to a CSS pixel. Unless chosen the screen's own, 1 to 2; a
 // choice goes above the screen's too, and is then drawn finer than it shows

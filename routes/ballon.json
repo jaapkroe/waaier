@@ -1,0 +1,23 @@
+{
+  "name": "Ballon d’Alsace",
+  "land": "FR",
+  "kind": "climb",
+  "hint": [
+    "De Vogezen: de eerste berg van de Tour, 1905",
+    "The Vosges: the Tour’s first mountain, 1905"
+  ],
+  "note": "The D465 from Saint-Maurice-sur-Moselle up to the col of the Ballon d'Alsace.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 500,
+  "way": {
+    "bbox": [6.78, 47.79, 6.9, 47.875],
+    "zoom": 14,
+    "costs": { "secondary": 1 },
+    "top": true,
+    "via": [
+      [47.8567, 6.8252], [47.8101, 6.8464]
+    ]
+  },
+  "world": { "margin": 3000, "zoom": 14, "far": true, "style": "vosges", "fog": 9000, "signs": "km" }
+}

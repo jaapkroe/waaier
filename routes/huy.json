@@ -1,0 +1,24 @@
+{
+  "name": "Mur de Huy",
+  "land": "BE",
+  "kind": "hills",
+  "hint": [
+    "De muur van de Waalse Pijl, langs de Maas",
+    "The wall of the Flèche Wallonne"
+  ],
+  "note": "Huy: up the Chemin des Chapelles (the Mur), down the Long Thier, round by the Meuse and the old town: a lap.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 120,
+  "way": {
+    "bbox": [5.233, 50.505, 5.27, 50.526],
+    "zoom": 15,
+    "roads": "road",
+    "costs": { "service": 9, "primary": 1 },
+    "via": [
+      [50.5192, 5.247], [50.517, 5.2492], [50.5128, 5.2543], [50.5104, 5.2633], [50.5165, 5.2593], [50.5192, 5.247],
+      [50.5168, 5.242], [50.518, 5.2375], [50.5215, 5.2425], [50.5192, 5.247]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 15, "far": false, "style": "meuse", "fog": 3000 }
+}
