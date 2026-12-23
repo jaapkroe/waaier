@@ -228,7 +228,8 @@ export function cutRoad(W) {
       const [u, v] = [beside[a][e], beside[c][e]];
       if (!u || !v || u.deck || v.deck) return u && { ...u, z: surface(p, u.s * p.q.w / 2) };
       const all2 = k => u[k].map((q, i) => mix(q, v[k][i], t));
-      const of = { h: mix(u.h, v.h, t), own: mix(u.own, v.own, t), out: mix(u.out, v.out, t), E: all2('E'), Z: all2('Z'), low: u.low & v.low, seam: u.seam || v.seam };
+      const of = { h: mix(u.h, v.h, t), own: mix(u.own, v.own, t), out: mix(u.out, v.out, t), E: all2('E'), Z: all2('Z'),
+        of: u.of || v.of, low: u.low & v.low, seam: u.seam || v.seam };
       return side.placed({ ...u, ...of }, p);
     });
     return [p, o];
