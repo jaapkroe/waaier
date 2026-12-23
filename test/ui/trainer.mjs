@@ -178,6 +178,13 @@ try {
   // Under the time which ride it is, on the FTP % level; the route's name with its profile.
   assert.equal(await n.page.locator('.step span').first().textContent(), 'Vrije rit · FTP %-niveau');
   assert.equal(await n.page.locator('.c-name').textContent(), await n.page.evaluate(async () => (await import('/js/main.js')).app.session.route.name));
+  // In a browser whose own rule puts what is in a button at its left (Chrome 113) that line still fills the profile's width, so what does not fit is seen.
+  assert.ok(await n.page.evaluate(() => {
+    const s = new CSSStyleSheet();
+    s.replaceSync('@layer browser { button { align-items: flex-start; } }');
+    document.adoptedStyleSheets = [s];
+    return document.querySelector('.c-top').offsetWidth === document.querySelector('.course canvas').offsetWidth;
+  }), 'as wide as the profile');
   assert.deepEqual(n.errors, []);
   await n.ctx.close();
   // The same paving stones on the Kwaremont are setts: kasseien, in Dutch.
