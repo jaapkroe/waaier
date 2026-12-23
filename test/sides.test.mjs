@@ -5,6 +5,7 @@ import { VEHICLES } from '../web/js/engine/actors.js';
 import { REGIONS } from '../web/js/engine/looks.js';
 import { CLASS, WATER, WATER_MAT } from '../web/js/engine/world/land.js';
 import { EX } from '../web/js/engine/world/levels.js';
+import { drawOvers } from '../web/js/engine/world/over.js';
 import { STRETCHES, stretchAt } from '../web/js/engine/stretches.js';
 import { goUnder } from '../routes/under.mjs';
 
@@ -413,6 +414,18 @@ test('the wires of a line hang clear of the land: on a rise between two poles of
     if (Math.abs(x) > 6 && Math.abs(y - 300) < 1) high.push((z - rise(x, y)) * EX);
   }
   assert.ok(high.length > 50 && Math.min(...high) > 5, `${high.length} corners of wires, ${Math.min(...high)} m over the land and more`);
+});
+
+test('a bridge of the map that lies on the land but for a hand gets no deck there, and no rails', () => {
+  const drawn = high => {
+    let n = 0;
+    const pen = { band: () => n++, ribbon: () => n++, box: () => n++ }, P = Array.from({ length: 20 }, (_, i) => ({ x: 10, y: i * 2, z: 100 + (i > 8 && i < 12 ? high : 0), s: i * 2 }));
+    drawOvers({ overs: new Map(), sides: [{ bridge: 1, pts: [], P, hw: 3.5, runs: [{ i: 0, j: 19 }] }], mine: () => true, near: { inside: () => true }, G: { at: () => 100 },
+      byDeck: () => false, penAt: () => pen, cut: pts => [pts], CONCRETE: [1, 1, 1] });
+    return n;
+  };
+  assert.equal(drawn(0.3), 0);
+  assert.ok(drawn(1.5) > 5);
 });
 
 test('along the fields of the low lands there is a ditch here and there, and none in the hills', () => {
