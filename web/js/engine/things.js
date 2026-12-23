@@ -125,9 +125,9 @@ export class Pen {
     }
   }
   // A flat band w wide along [x, y, z] points, mitred at the corners, of material `of`.
-  strip(pts, w, c, of = 0) {
+  strip(pts, w, c, of = 0, ao = 1) {
     const side = sides(pts, w / 2);
-    for (let i = 0; i + 1 < pts.length; i++) this.face([side[i][0], side[i + 1][0], side[i + 1][1], side[i][1]], c, [0, 0, 1], of);
+    for (let i = 0; i + 1 < pts.length; i++) this.face([side[i][0], side[i + 1][0], side[i + 1][1], side[i][1]], c, [0, 0, 1], of, ao);
   }
   // A wall w thick and h high along [x, y, z] points (its foot), with a top.
   band(pts, w, h, c, top = c, of = 0) {

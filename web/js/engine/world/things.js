@@ -82,7 +82,7 @@ export function drawAlong(W) {
     for (const run of onGround(pts, 4, keep)) for (const part of cut(run)) along(ctx, kind, part.map(([x, y, z]) => [x, y, z - 0.1]), dd);
   }
   // Ditches, streams and canals: water on the ground, under the roads that
-  // cross them; near our road in a bed (ways.js's bedAt), which it fills in part.
+  // cross them; near our road in a bed (ways.js's bedAt), which it fills in part. It sees less of the sky than a lake, and lies still.
   const DITCH = GROUND[WATER][0], BANK = hex('#5d6038');
   for (const [kind, pts] of world.streams || []) {
     const w = STREAMS[kind];
@@ -91,14 +91,14 @@ export function drawAlong(W) {
       const m = penAt(run[0][0], run[0][1], 'road'), middle = run[run.length >> 1];
       if (DET.rough || far2(...middle) > DET.small - 4) {
         m.strip(run.map(([x, y, z]) => [x, y, z + 0.03]), w + 1.2, BANK, MAT.verge);
-        m.strip(run.map(([x, y, z]) => [x, y, z + 0.06]), w, DITCH, WATER_MAT);
+        m.strip(run.map(([x, y, z]) => [x, y, z + 0.06]), w, DITCH, WATER_MAT, 0.8);
         continue;
       }
       // A hand under the lower of its banks.
       m.strip(run.map(([x, y], i) => {
         const [a, b] = [run[Math.max(0, i - 1)], run[Math.min(run.length - 1, i + 1)]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, o = (w / 2 + 1.2) / l;
         return [x, y, Math.min(...[-1, 1].map(e => G.at(x - (b[1] - a[1]) * o * e, y + (b[0] - a[0]) * o * e))) - 0.25];
-      }), w + 1.4, DITCH, WATER_MAT);
+      }), w + 1.4, DITCH, WATER_MAT, 0.8);
     }
   }
   Object.assign(W, { onGround });

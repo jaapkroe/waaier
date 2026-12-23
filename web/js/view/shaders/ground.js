@@ -206,21 +206,22 @@ float paint(float near) {
 // Water of the colour c in the light l, as far in the sun as s: its waves, warped by the wear's noise, mirror the sky,
 // the more the flatter one looks along it, and the sun. Those too small to see from here turn the mirror still, this
 // way and that (rough: how much): so far off it shows the sky higher up, and a wide path towards a low sun.
+// A ditch between its banks (it sees less than the whole sky: vAo) lies still, and mirrors those too.
 const highp vec4 WAVES[${WAVES.length}] = vec4[](${WAVES.map(w => `vec4(${w.map(f3)})`)});
 vec3 waves(vec3 c, vec3 l, float s, highp vec2 dx, highp vec2 dy) {
   highp vec3 v = normalize(vP);
   highp vec2 t = vW / ${f3(ORIGIN)}, slope = vec2(0.0);
   vec4 warp = textureGrad(uWide, vec3(t * 7.0, 0.0), dx * ${f6(7 / ORIGIN)}, dy * ${f6(7 / ORIGIN)});
-  float pixel = max(length(dx), length(dy)) / ${f3(ORIGIN)}, rough = 0.0015 + 0.004 * uRain;
+  float pixel = max(length(dx), length(dy)) / ${f3(ORIGIN)}, rough = 0.0015 + 0.004 * uRain, open = smoothstep(0.85, 1.0, vAo);
   for (int i = 0; i < ${WAVES.length}; i++) {
     highp vec4 w = WAVES[i];
-    float seen = 1.0 - smoothstep(0.15, 0.5, pixel * length(w.xy)), a = w.w * (0.5 + warp.b);
+    float seen = 1.0 - smoothstep(0.15, 0.5, pixel * length(w.xy)), a = w.w * (0.5 + warp.b) * (0.1 + 0.9 * open);
     slope += normalize(w.xy) * a * seen * cos(6.2831853 * fract(dot(t, w.xy) - uTime / 3600.0 * w.z + 2.0 * warp.g));
     rough += 0.5 * a * a * (1.0 - seen * seen);
   }
   highp vec3 n = normalize(vec3(-slope, 1.0)), r = reflect(v, n), h = normalize(uToSun - v);
   r = normalize(vec3(r.xy, abs(r.z) + 1.2 * rough / max(abs(v.z), 0.05)));
-  float f = 0.02 + 0.98 * pow(1.0 - max(-dot(v, n), 0.02), 5.0) * (1.0 - min(25.0 * rough, 0.5));
+  float f = 0.02 + 0.98 * pow(1.0 - max(-dot(v, n), 0.02), 5.0) * (1.0 - min(25.0 * rough, 0.5)) * (0.55 + 0.45 * open);
   // How much steeper a wave has to stand here to show the sun.
   highp vec2 tilt = h.xy / max(h.z, 0.05) + slope;
   return min(mix(graded(c * l), skyAt(r, 3.0), f) + uSun * uShine * s * min(0.007 / rough, 1.6) * exp(-dot(tilt, tilt) / (2.0 * rough)) * (0.15 + f), 1.0);

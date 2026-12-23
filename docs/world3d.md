@@ -794,7 +794,7 @@ Water (`waves` in `GROUND_FS`) is its own colour under what it mirrors: the
 sky, the more the flatter one looks along it, on waves of a few lengths that
 go as fast as such waves do, and a low sun, in a path as wide as the waves are
 steep. The far ones are too small to see; there they make the mirror rougher
-instead.
+instead. A ditch lies still between its banks, and mirrors less of the sky.
 
 Paving stones are clinkers of baked brick, in herringbone, where a region has
 those (`paving` in `engine/looks.js`), else setts.

@@ -140,6 +140,14 @@ test('water does not climb a steep shore', () => {
   assert.equal(dry, 0);
 });
 
+// The waves of a lake are too big for a ditch: between its banks it sees less of the sky, and by that the ground's shader (`waves`) lays it still.
+test('a ditch sees less of the sky than a lake', () => {
+  const { s } = world({ z: x => (x > 200 ? 90 : 97), land: x => (x > 200 ? 8 : 1), streams: [['ditch', [[60, 100], [60, 400]]]] }), sky = { ditch: new Set(), lake: new Set() };
+  for (let v = 0; v < s.pos.length / 3; v++) if (s.mat[v * 4 + 3] === 3 && s.mat[v * 4] === WATER_MAT) sky[s.pos[v * 3] < 100 ? 'ditch' : 'lake'].add(s.col[v * 4 + 3]);
+  assert.deepEqual([...sky.lake], [255]);
+  assert.ok(sky.ditch.size > 0 && Math.max(...sky.ditch) < 0.85 * 255, `${[...sky.ditch]}`);
+});
+
 // How many m what stands within r m of (x, y) reaches over ground at z0; the build draws heights EX times as big.
 const reach = (s, x, y, r, z0) => {
   let top = -Infinity;
