@@ -151,7 +151,7 @@ try {
   // What the 3D world is built with is kept, for the lines across the road.
   const keep = () => { const post = Worker.prototype.postMessage; window.builds = []; Worker.prototype.postMessage = function (m, ...more) { if (m?.url) window.builds.push(m); return post.call(this, m, ...more); }; };
   const c = await rider(b, 'Foto', { ftp: 250 }, { before: ctx => ctx.addInitScript(keep),
-    set: { view: 'street', solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: false, bots: 0 }, road: null, v: 2 } } });
+    set: { view: 'street', detail3d: 0, scale3d: 0.25, solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: false, bots: 0 }, road: null, v: 2 } } });
   all.push(c);
   const pictures = [];
   c.page.on('response', r => { const p = new URL(r.url()).pathname; if (/^\/(skies|textures|plants)\//.test(p)) pictures.push(`${p} ${r.status()}`); });
@@ -204,7 +204,7 @@ try {
     const sky = await c.page.evaluate(() => window.builds.at(-1).sky), there = existsSync(join('web', skyPicture(sky)));
     await until('the picture of its sky', async () => pictures.includes(`/${skyPicture(sky)} ${there ? 200 : 404}`));
     // And those of its materials, every one: there where make textures made them. They are asked for once all is
-    // painted (pictures.js), which without a GPU takes a while.
+    // painted (pictures.js), which without a GPU takes a while (the less at the low detail, in few pixels).
     const asks = MATERIALS.map(m => `/${materialPicture(m)} ${existsSync(join('web', materialPicture(m))) ? 200 : 404}`);
     await until('the pictures of its materials', async () => asks.every(a => pictures.includes(a)), 120000);
     // And those of its trees and plants: there where make plants made them.
