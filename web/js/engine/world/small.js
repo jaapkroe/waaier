@@ -12,6 +12,7 @@ export const FINE = 4;
 const STEEP = 3; // times as far from the road as DET.small there can be some by another road
 export const APART = 14; // m along the route: further than this, another stretch of the road
 const VERGE = 3.8; // m beside another road the land is even: as far as a small cell that it lies in goes
+const WALL = 2.6; // m behind the wall of a quay the ground lies as low as its water: a small cell and a bit
 const REACH = 19; // m from the road's middle, within which each point knows its nearest sample
 // How uneven each land is, m.
 const ROUGH = { [ROCK]: 0.5, [SCRUB]: 0.34, [FOREST]: 0.3, [HEATH]: 0.36, [MEADOW]: 0.24, [GRASS]: 0.24, [SAND]: 0.3, [ORCHARD]: 0.16, [FARM]: 0.14,
@@ -27,12 +28,13 @@ export function cutSmall(W) {
   const X0 = near.x0 + near.cell / 2, Y0 = near.y1 - near.cell / 2;
   const by = new Uint8Array(N), slots = new Int32Array(N).fill(-1);
   // The cells it takes: those with a corner nearer the road than DET.small. Of each its points but those on its far edges, which the next have.
-  // And further off those by which another road lies in steep land (laid.js), and those round them.
+  // And further off those by which another road lies in steep land (laid.js), and those round them; and those at a quay (quays.js).
   let many = 0;
   const steep = new Uint8Array(N);
   if (!DET.rough) for (let j = 1; j + 2 < near.h; j++) for (let k = j * w + 1; k < j * w + w - 2; k++) {
     if (uneven[k] && reach[k] < STEEP * DET.small) for (const q of [k - w, k, k + w]) steep.fill(1, q - 1, q + 2);
   }
+  for (let k = 0; k < N; k++) if (W.quayed[k]) steep[k] = 1;
   for (let j = 0; j + 1 < near.h; j++) for (let i = 0; i + 1 < w; i++) {
     const k = j * w + i;
     if (Math.min(reach[k], reach[k + 1], reach[k + w], reach[k + w + 1]) >= DET.small && !steep[k]) continue;
@@ -138,7 +140,7 @@ class Drawn extends Ground {
 // How high its points are: W's G from here on.
 export function layGround(W) {
   const { near, ground, road, reach, onRoad, deck, G: low, DET, beside, sideBase, surface, topAt, waterAt, bedAt } = W;
-  const { cls, small, past, land, tipAt, pastTip, lineBy, offOurs, bankAt } = W, w = near.w;
+  const { cls, small, past, land, tipAt, pastTip, lineBy, offOurs, bankAt, quayAt } = W, w = near.w;
   const { by, slots, steep, far, from, way, id, X0, Y0, e } = small, out = new Grid(near, reach);
   const own = new Float32Array(far.length), drawn = new Float32Array(far.length), cap = new Float32Array(far.length).fill(Infinity), hid = new Uint8Array(far.length);
   // Beside each sample a point stays as low as the road's side is within
@@ -215,6 +217,9 @@ export function layGround(W) {
       if (line) z += (line[1] + (bankAt ? bankAt(x, y) : 0) - z) * line[0] * (steep[j * w + i] || smooth(DET.small - 1, DET.small - 7, out.at(x, y)));
       // The bed of a stream, but where such a road goes over it.
       if (water === null && !atTip) z += (bedAt(x, y, z) - z) * (1 - (line?.[0] || 0)) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
+      // Under a quay down to the water, behind it up to the land.
+      const quay = quayAt?.(x, y);
+      if (quay && quay[0] < quay[3] + 3) z = quay[0] < WALL ? quay[2] : quay[1] + (z - quay[1]) * smooth(quay[3] - 0.5, quay[3] + 3, quay[0]);
       // Where it is not as the large cells have it, a road on it is cut at the small ones (ways.js).
       if (way[v] < VERGE && Math.abs(z - low.at(x, y)) > 0.02) for (const q of [0, -1, -w, -w - 1]) by[j * w + i + q] |= 4;
       own[v] = z;

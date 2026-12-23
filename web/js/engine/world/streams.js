@@ -111,7 +111,7 @@ export function drawStreams(W) {
 export function growStreams(W, put) {
   const { streams, S, cls, far2 } = W;
   for (const { w, at } of streams) for (const [i, p] of at.entries()) if (far2(p.x, p.y) < 60) {
-    const kind = cls.nearest(p.x, p.y) === FOREST ? 'fern' : S.hill || S.dry ? 'grass' : 'reed', many = p.end < 1 ? 5 : 1;
+    const kind = cls.nearest(p.x, p.y) === FOREST ? 'fern' : S.dry || (S.hill && p.z > 1000) ? 'grass' : 'reed', many = p.end < 1 ? 5 : 1;
     for (let j = 0; j < many; j++) for (const e of [-1, 1]) {
       const seed = Math.round(p.x * 3) + j * 7 + e, r = k => hash2(seed, i * 5 + k);
       if (many === 1 && r(0) > 0.4) continue;

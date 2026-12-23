@@ -194,7 +194,8 @@ not go down to the river beside it, and a brook falls as its valley does
 (`layWater`). A river stays under our road on its quay, though the height map has
 the two as high. Water gives way to a road beside it, also where that comes up to
 its bridge, and none lies up the bank of a cutting of ours. One too small for the
-land's cells, or on a slope, is left out.
+land's cells, or on a slope, is left out. Where a town comes to a large water its
+shore is a quay, a wall with paving behind it (`quays.js`); elsewhere it is a bank.
 
 A stream or a ditch goes down, never up, near our road in a bed and further off
 on level land (`streams.js`). Under a road, and under what lies higher, it goes on

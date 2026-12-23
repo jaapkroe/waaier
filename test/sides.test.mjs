@@ -386,6 +386,26 @@ test('a water too small or too steep for the land to have it level is left out',
   assert.notEqual(pond(x => 100 + 0.12 * Math.max(0, x - 20), 120, 350), nameOf(WATER_MAT));
 });
 
+// The shore of a river in a town was a bank of grass, ragged as the map's cells are.
+test('a town has a quay by a large water, and open land a bank', () => {
+  const by = (of, shore = 60) => {
+    const land = x => (x > shore ? 8 : of), houses = Array.from({ length: 12 }, (_, i) => [shore > 30 ? 28 : -20, 40 + i * 45, 14, 10, 0, 7, '', 'house', {}]);
+    return world({ z: x => (x > shore ? 97 : 100), land, houses, style: 'nl', country: 'NL' });
+  }, { W, s } = by(CLASS.town);
+  assert.equal(W.quays.length, 1);
+  for (let y = 100; y < 500; y += 5) {
+    assert.equal(top(s, 60, y)[1], 'slabs', `its paving at ${y} m`);
+    near(top(s, 60, y)[0], 100, 0.3, 'its top');
+    near(top(s, 64.5, y)[0], 97, 0.2, `the water at its foot at ${y} m`);
+    near(W.G.at(60, y), top(s, 60, y)[0], 0.05, 'what stands on it');
+  }
+  assert.equal(by(CLASS.grass).W.quays.length, 0);
+  // Of a river right beside our road too: its side ends at the paving of that.
+  const beside = by(CLASS.town, 11);
+  for (let y = 100; y < 500; y += 5) near(top(beside.s, 7, y)[0], 100, 0.2, `beside ours at ${y} m`);
+  for (let y = 100; y < 500; y += 5) near(top(beside.s, 15, y)[0], 97, 0.2, `the water at ${y} m`);
+});
+
 // In level land the ground beside ours is as high as it for 8 m: a path went down at once, and up again onto that.
 test('a path that leaves ours goes down from the land beside it, without a hump', () => {
   const { s } = world({ z: x => 100 - 5 * Math.min(1, Math.abs(x) / 25), land: 4, style: 'nl', country: 'NL', roads: [['footway', null, [[0, 300], [70, 300]]]] });

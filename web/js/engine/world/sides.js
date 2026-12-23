@@ -7,6 +7,7 @@ import { riseOf } from './camera.js';
 import { FARM, FOREST, GRASS, HEATH, MEADOW, PAVED, TOWN } from './land.js';
 import { EX, ROAD_STEP } from './levels.js';
 import { noise, smooth, wrap } from './maths.js';
+import { WIDE } from './quays.js';
 import { APART } from './small.js';
 
 // m from the asphalt's edge to where the road's own ground ends, at most.
@@ -68,7 +69,8 @@ export function tiltRoad(W) {
 // The rows of points beside the road, and from them how high the ground lies there.
 export function shapeSides(W) {
   const {
-    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, waterAt, bedAt, small, settled, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past, ditched,
+    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, waterAt, bedAt, small, settled, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past,
+    ditched, quayAt,
   } = W;
   const N = road.length, inTown = Uint8Array.from(road, p => settled(p.x, p.y));
   // A pavement does not come and go: no gap in a town shorter than PATCH, and then no scrap of one.
@@ -83,7 +85,8 @@ export function shapeSides(W) {
   // The land itself, brought to the road's height, d m from the middle of it
   // at sample n; between two stretches of it to both, each the more the nearer it is.
   const base = (x, y, d, n) => {
-    const w = waterAt(x, y);
+    const w = waterAt(x, y), quay = quayAt?.(x, y);
+    if (quay?.[0] > 0 && quay[0] < WIDE + 4) return quay[1];
     if (w !== null) return w;
     const q = small.other(x, y, n), far = q ? Math.hypot(q.x - x, q.y - y) : Infinity, own = 1 - blendTo(d - spare(n, x, y)), its = 1 - blendTo(far), z = road[n].z;
     const bank = bankAt ? bankAt(x, y) : 0;
@@ -148,7 +151,12 @@ export function shapeSides(W) {
       if (cut) around(p.x, p.y, 12, (_, k) => { o.short ||= deck[k] === 2; });
       const z = (o.z = surface(p, s * hw));
       const at = m => { const [x, y] = across(p, s * (hw + m)); return base(x, y, hw + m, n) - z; };
-      if (!o.deck) for (let m = 1; m <= o.to; m += 1) {
+      // Up to the paving of a quay, or as near its wall as that leaves room for a pavement.
+      if (!o.deck && quayAt) for (let m = 0.5; m <= o.to; m += 0.25) {
+        const off = quayAt(...across(p, s * (hw + m)))?.[0] ?? Infinity;
+        if (off < (m < PAVEMENT + 0.6 ? 0.8 : WIDE + 3)) { o.to = m; o.quay = true; break; }
+      }
+      if (!o.deck && !o.quay) for (let m = 1; m <= o.to; m += 1) {
         const [x, y] = across(p, s * (hw + m));
         const level = waterAt(x, y);
         if (level !== null) { o.shore = Math.max(1.6, m); o.level = level - z; break; }
