@@ -45,7 +45,8 @@ export function roadside(W) {
     o.low = 0;
     if (!o.deck) for (let j = 0; j < LAST; j++) if (!small.offWay(o.X[j], o.Y[j], 0.12)) o.low |= 1 << j;
     const k = kindOf(n, e), alike = m => kindOf(n - m, e) === k && kindOf(n + m, e) === k;
-    o.own = !k || !alike(1) ? 0 : alike(2) ? 1 : 0.6;
+    // Under a roof (roofs.js) it lies flat behind that one's wall.
+    o.own = !k || !alike(1) || road[n].has.roof?.side === o.s ? 0 : alike(2) ? 1 : 0.6;
   }
   const face = faces(W, snowed);
   // What point j is of, as a corner of what lies inside it (from point j - 1)
@@ -94,8 +95,7 @@ export function roadside(W) {
       const row = detail ? ALL : town ? FEW_KERBED : FEW;
       for (let k = 0; k + 1 < row.length; k++) {
         const j = row[k], i = row[k + 1];
-        // Under a roof (roofs.js) that has a face of its own.
-        if (j === o.face && tall) { if (A.p.has.roof?.side !== o.s) face(A, B, e); continue; }
+        if (j === o.face && tall) { face(A, B, e); continue; }
         if (o.E[i] - o.E[j] < 1e-3 && q.E[i] - q.E[j] < 1e-3 && Math.abs(o.Z[i] - o.Z[j]) < 1e-3) continue;
         if (town && KERBS.length > 1 && i <= FOOT) { striped(m, A, B, e, j, i, b); continue; }
         m.quad(corner(m, b, shared, A, e, j, j, town), corner(m, b, shared, A, e, i, j, town),
