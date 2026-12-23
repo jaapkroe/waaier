@@ -105,6 +105,8 @@ export function shapeSides(W) {
         if (far < best) { best = far; o.leg = { far: Math.max(0.05, far), up: q.z - p.z }; }
       });
       if (o.leg && o.leg.far > CLOSE) o.leg = null;
+      // Where the two touch they are one surface: no kerb nor lip between.
+      if (o.leg && o.leg.far < 0.8 && Math.abs(o.leg.up) < 1) o.open = o.hard = true;
       // Where another stretch comes nearer (the other leg of a hairpin, a junction of ours with ours), the ground is that one's.
       if (!o.leg) for (let m = 0.5; m <= o.to; m += 0.5) {
         const k = small.sample(...across(p, s * (hw + m)));

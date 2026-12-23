@@ -55,11 +55,11 @@ export function faces(W, snowed) {
       const [col, mat] = wall ? [STONE.map(k => k * (0.88 + 0.2 * noise(d, s * 5, 5))), wallMat]
         : of === 'rock' ? [blend(rockA, rockB, n1).map(k => k * (0.86 + 0.24 * n2)), MAT.rock]
           : [blend(EARTH, verge, grass).map(k => k * (0.86 + 0.24 * n2)), grass > 0.5 ? MAT.verge : MAT.dirt];
-      // At its top a bank is of the land that goes on there.
-      const over = of === 'earth' && r === R ? colour(...P, 1.6, 0.9, 0) : null;
+      // At its top a bank is of the land that goes on there, but no leaves lie on it.
+      const over = of === 'earth' && r === R ? colour(...P, 1.6, 0.9, 0) : null, laid = over?.[3] === MAT.forest ? MAT.dirt : over?.[3];
       grow(b, ...P);
       // Hardly any snow holds on a face: as much as lies 150 m lower, but on its top.
-      ids.push(m.v(...P, n, over || snowed(col, P[2] - 150 * (1 - v)), over?.[3] ?? mat, up ? 0.66 + 0.34 * smooth(0, 0.35, v) : 0.9));
+      ids.push(m.v(...P, n, over || snowed(col, P[2] - 150 * (1 - v)), laid ?? mat, up ? 0.66 + 0.34 * smooth(0, 0.35, v) : 0.9));
     }
     for (let r = 0; r < R; r++) for (let q = 0; q < C; q++) { const i = r * (C + 1) + q; m.quad(ids[i], ids[i + 1], ids[i + C + 2], ids[i + C + 1]); }
     if (!wall || !detail || high < 0.8) return;

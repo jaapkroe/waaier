@@ -146,8 +146,9 @@ export function layGround(W) {
     const ci = (p.x - X0) / e, cj = (Y0 - p.y) / e, r = Math.ceil((hw + OUT + 1) / e);
     for (const k of [0, 1]) {
       const o = beside[n][k];
-      if (!o || o.deck) continue;
-      const { E, Z, to } = o, at = m => {
+      if (!o || deck[n]) continue;
+      // Along a quay (deck of this side alone) under its edge.
+      const { E, Z } = o, to = o.deck ? 3 : o.to, at = m => {
         if (m <= 0) return inside[k];
         for (let j = 1; j < LAST; j++) if (m <= E[j]) return Z[j - 1] + (Z[j] - Z[j - 1]) * (E[j] > E[j - 1] ? (m - E[j - 1]) / (E[j] - E[j - 1]) : 1);
         return Z[LAST - 1];
@@ -173,7 +174,7 @@ export function layGround(W) {
         for (let q = Math.max(0, Math.ceil((m - l) * 2)), end = Math.min(last, Math.floor((m + l) * 2)); q <= end; q++) z = Math.min(z, step[q]);
         cap[v] = Math.min(cap[v], z - 0.32 * Math.min(1, l / EDGE));
         // Not beside another road: between its edge and the road's sides the ground can show.
-        if (m < least - 1.2 && way[v] > 2.5) hid[v] = 1;
+        if (!o.deck && m < least - 1.2 && way[v] > 2.5) hid[v] = 1;
       }
     }
   });
