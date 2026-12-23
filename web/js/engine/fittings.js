@@ -28,7 +28,7 @@ export const SURROUNDS = [
   { name: 'bluestone', c: '#8b9095', sill: '#848a8f', way: 2 }, { name: 'bluestone band', c: '#8b9095', sill: '#848a8f', way: 3 },
   { name: 'sandstone', c: '#cdb98f', sill: '#c2ae86', way: 3 }, { name: 'white', c: '#e9e5da', sill: '#dcd8cd', way: 3 },
   { name: 'granite', c: '#a7a59c', sill: '#9d9b92', way: 3 }, { name: 'wood', c: '#6b4c33', sill: '#6b4c33', way: 3 },
-    { name: 'white sill', c: '#e9e5da', sill: '#e4e0d5', way: 0 },
+  { name: 'white sill', c: '#e9e5da', sill: '#e4e0d5', way: 0 },
 ];
 export const SURROUND = Object.fromEntries(SURROUNDS.map((s, i) => [s.name, i]));
 

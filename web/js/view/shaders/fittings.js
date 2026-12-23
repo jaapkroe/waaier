@@ -27,7 +27,9 @@ uniform vec3 uCam;
 uniform float uBase;
 uniform float uFar; // m: none is seen beyond
 const float TURN = 6.2831853 / 65536.0;
-vec3 stand() { return vec3(aAt.xy - uCam.xy, uBase + (aAt.z - uBase) * ${f3(EX)} - uCam.z); }`;
+vec3 stand() { return vec3(aAt.xy - uCam.xy, uBase + (aAt.z - uBase) * ${f3(EX)} - uCam.z); }
+// How much of it is there, by how far it is: it comes over the last stretch, not all at once.
+float there(vec3 b) { return clamp((uFar - length(b)) / (0.15 * uFar), 0.0, 1.0); }`;
 
 export const WINDOW_VS = `#version 300 es
 ${SCENE}
@@ -38,7 +40,7 @@ out highp vec3 vN;
 flat out highp vec2 vAlong; // the way its wall runs
 flat out highp vec3 vSize;  // half its width, its height, how deep it is
 flat out vec4 vFrame;       // and how wide the band round it is, m
-flat out vec4 vLeaf;        // and how thick it is with what shines
+flat out vec4 vLeaf;        // and how much of it is there: far off it goes over into its wall
 flat out vec3 vWall;
 flat out ivec3 vWhat;       // which of OPENINGS, of SURROUNDS, which part
 flat out float vSeed;
@@ -64,19 +66,19 @@ void main() {
     p = vec3(s * (l * 0.75 + band + 0.03) + aPos.x * l * 0.5, 0.01 + aPos.y * 0.04, aPos.z * h);
   }
   highp vec2 along = vec2(cos(turn), sin(turn)), out2 = vec2(along.y, -along.x);
-  bool gone = length(b) > uFar;
+  float is = there(b);
   vFog = haze(b);
   b.z -= fall(b.xy);
   // What stands out in the sun of it, and what lies in the wall: nearer the wall when far off, so that it never lies in it.
   b += vec3(along * p.x + out2 * (p.y + 0.0006 * length(b)), p.z);
-  gl_Position = gone ? vec4(0.0, 0.0, -2.0, 1.0) : uM * vec4(b, 1.0);
+  gl_Position = is <= 0.0 ? vec4(0.0, 0.0, -2.0, 1.0) : uM * vec4(b, 1.0);
   vP = b;
   vAt = p.xz;
   vN = vec3(along * aN.x + out2 * aN.y, aN.z);
   vAlong = along;
   vSize = vec3(0.5 * l, h, deep);
   vFrame = vec4(aA.rgb, band);
-  vLeaf = vec4(aB.rgb, 0.0);
+  vLeaf = vec4(aB.rgb, is);
   uint w = aOf.x;
   vWall = vec3(float(w >> 11), float((w >> 5) & 63u) * 0.5, float(w & 31u)) / 31.0;
   vWhat = ivec3(what, round_, part);
@@ -241,13 +243,15 @@ void main() {
         inn = mix(vec3(0.15, 0.145, 0.135), vec3(0.085, 0.085, 0.09), clamp(k.y / m.y, 0.0, 1.0)) * (0.8 + 0.6 * uSky);
         inn = mix(inn, lamp * (0.42 + 0.3 * smoothstep(0.0, m.y, k.y)), on_);
         if (what == ${OPENING.shop} || what == ${OPENING.ribbon}) {
-          // Shelves with wares, under lamps.
-          vec2 r = q + go * 1.1, g = r / vec2(0.32, 0.45);
-          float ware = rnd(floor(g.x) + 17.0 * floor(g.y) + own), tall = 0.35 + 0.5 * rnd(ware * 9.0), is = step(fract(g.y), tall) * step(0.08, fract(g.x)) * step(r.y,
-            1.75) * step(0.0, r.y);
-          vec3 wares = 0.5 + 0.5 * cos(6.28 * (ware * 3.0 + vec3(0.0, 0.33, 0.6)));
-          vec3 hall = mix(vec3(0.2, 0.185, 0.17) * (0.7 + 0.5 * smoothstep(0.0, 2.4, r.y)), mix(vec3(0.42, 0.36, 0.3), wares, 0.28) * (0.5 + 0.35 * rnd(ware * 5.0)),
-            what == ${OPENING.shop} ? is * clamp(1.4 - w / 0.12, 0.3, 1.0) : 0.0);
+          // Under lamps, shelves along the wall behind, a stretch of them with books, the next with boxes or jars, each of one kind of colour.
+          vec2 r = q + go * 1.1;
+          float part = floor(r.x / 0.9 + own * 0.37), row = floor(r.y / 0.42), z = fract(r.y / 0.42) * 0.42 - 0.03, kind = rnd(part + own), wide = kind < 0.35 ? 0.045
+            : kind < 0.7 ? 0.21 : 0.11, x = r.x / wide, one = rnd(floor(x) + 31.0 * row + own), hue = rnd(part * 3.0 + row + own) + 0.12 * one;
+          float tall = kind < 0.35 ? 0.2 + 0.1 * one : kind < 0.7 ? 0.12 + 0.2 * one : 0.19, on_shelf = step(r.y, 2.1) * step(0.0, r.y) * step(fract(one * 7.0), 0.88);
+          float is = on_shelf * step(0.0, z) * step(z, tall) * step(0.1, fract(x)), sharp = clamp(1.7 - w / (0.6 * wide), 0.0, 1.0);
+          vec3 wares = (vec3(0.5, 0.42, 0.34) + 0.2 * cos(6.28 * (hue + vec3(0.0, 0.14, 0.3)))) * (0.5 + 0.7 * fract(one * 13.0));
+          vec3 hall = mix(vec3(0.2, 0.185, 0.17), vec3(0.33, 0.27, 0.21), step(z, 0.0) * step(r.y, 2.12)) * (0.7 + 0.5 * smoothstep(0.0, 2.4, r.y));
+          if (what == ${OPENING.shop}) hall = mix(hall, mix(vec3(0.42, 0.35, 0.27) * 0.62, wares, sharp), is * sharp + 0.45 * on_shelf * (1.0 - sharp));
           inn = hall * mix(uSky * 1.5 + 0.35, vec3(2.0, 1.75, 1.4), max(on_, 0.8 * dark * step(cut, 0.75)));
         } else if (what == ${OPENING.leaded}) inn = mix(vec3(0.06, 0.07, 0.09), vec3(0.16, 0.1, 0.07), rnd(floor(q.y / 0.55) + own)) * (1.0 + 3.0 * on_ * lamp);
         inn = mix(inn, cloth * fold * mix(light(N, s * lit * 0.55, 0.42) * 0.8, lamp * 0.95, on_), hang);
@@ -304,8 +308,9 @@ void main() {
     c = mix(c, mix(hole, b, back), on);
     isGlass *= on * back;
   }
+  c = mix(vWall * light(N, s, 0.95), c, vLeaf.a);
   c = graded(c * wet);
-  c = mix(c, glassy, isGlass);
+  c = mix(c, glassy, isGlass * vLeaf.a);
   o = vec4(hazed(c, vFog, vP), 1.0);
 }`;
 
@@ -341,11 +346,11 @@ void main() {
   vTurned = vec4(cos(turn), sin(turn), cos(tilt), sin(tilt));
   p.xz = vec2(vTurned.z * p.x - vTurned.w * p.z, vTurned.w * p.x + vTurned.z * p.z);
   p.xy = vec2(vTurned.x * p.x - vTurned.y * p.y, vTurned.y * p.x + vTurned.x * p.y);
-  bool gone = length(b) > uFar;
+  float is = there(b);
   vFog = haze(b);
   b.z -= fall(b.xy);
-  b += p;
-  gl_Position = gone ? vec4(0.0, 0.0, -2.0, 1.0) : uM * vec4(b, 1.0);
+  b += p * is;
+  gl_Position = is <= 0.0 ? vec4(0.0, 0.0, -2.0, 1.0) : uM * vec4(b, 1.0);
   vP = b;
   vSide = aA.rgb;
   vTop = aB.rgb;
