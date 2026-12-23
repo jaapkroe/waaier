@@ -152,7 +152,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // after it the result, the climbs, the times and what it earned.
   await tap(/Alleen rijden/); await page.getByRole('radio', { name: 'Route rijden' }).click(); await tap('Finish: meer');
   // The group's choices in a sheet of their own: two more of the company; a pace of their own, and back to mine.
-  await tap(/Rijders van de computer erbij/); await tap('Rijmaatjes: meer'); await tap('Rijmaatjes: meer'); await see('solo-group');
+  await tap(/Wie er meerijdt/); await tap('Computerrijders: meer'); await tap('Computerrijders: meer'); await see('solo-group');
   await page.getByRole('radio', { name: /^Een eigen tempo/ }).click(); await see('solo-group-pace');
   await page.getByRole('radio', { name: /^Zoals jij/ }).click(); await page.keyboard.press('Escape'); await see('solo-race');
   await tap('Start', { exact: true }); await page.locator('.race strong').waitFor({ timeout: 10000 }); await see('solo-race-ride');

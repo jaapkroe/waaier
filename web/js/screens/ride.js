@@ -654,7 +654,7 @@ export function rideScreen(app) {
   // changes the speed; the route's name where no profile carries it.
   const which = () => [s.workout ? s.workout.name
     : s.finish > 0 ? (s.solo && !s.company ? T('Tegen de klok', 'Against the clock') : T('Wedstrijd', 'Race'))
-      : !s.solo ? T('Groepsrit', 'Group ride') : s.company ? T('Met rijmaatjes', 'With company') : T('Vrije rit', 'Free ride'),
+      : !s.solo ? T('Groepsrit', 'Group ride') : s.company ? T('Met computerrijders', 'With computer riders') : T('Vrije rit', 'Free ride'),
   s.route && s.ride.even && T('FTP %-niveau', 'FTP % level'), s.route && !course && s.route.name].filter(Boolean).join(' · ');
   const secs = x => `${Math.floor(x / 5) * 5} s`;
 

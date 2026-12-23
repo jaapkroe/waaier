@@ -104,7 +104,7 @@ function groupRow(ctx, train, line) {
     : T(n === 1 ? '1 computerrijder' : `${n} computerrijders`, n === 1 ? '1 computer rider' : `${n} computer riders`)
       + (train ? '' : ', ' + (plan.pace ? `${fmt.num(plan.pace, 1)} W/kg` : T('zoals jij', 'like you'))));
   const text = h('span', { class: 'grow' }, h('b', {}, [name, company].filter(Boolean).join(' · ')),
-    h('small', {}, !can ? what : solo ? T('Rijders van de computer erbij: hoeveel en hoe hard', 'Riders of the computer along: how many, how hard')
+    h('small', {}, !can ? what : solo ? T('Wie er meerijdt: hoeveel en hoe hard', 'Who rides along: how many, how hard')
       : T('Hoe we samen rijden', 'How we ride together')));
   return can ? h('button', { type: 'button', class: 'pick', onclick: () => waySheet(ctx, train, line) }, text, h('em', {}, T('Kies', 'Pick')))
     : h('div', { class: 'pick' }, text, ask(word));
@@ -117,12 +117,12 @@ function groupRow(ctx, train, line) {
 function waySheet(ctx, train, line) {
   const { solo } = ctx;
   let { plan } = ctx;
-  sheet(solo ? T('Rijmaatjes', 'Company') : T('De groep', 'The group'), draw => {
+  sheet(solo ? T('Computerrijders', 'Computer riders') : T('De groep', 'The group'), draw => {
     const set = (p, again = true) => { plan = p; ctx.set(p); if (again) draw(); };
     const way = wayOf(plan), n = plan.bots || 0, pace = plan.pace || 0;
     const alone = solo && !n;
     const label = !solo ? T('Zo rijden we samen', 'How we ride together') : alone ? T('Je snelheid', 'Your speed') : T('Zo rijden jullie', 'How you ride');
-    const paceLabel = T('Tempo van de rijmaatjes', 'Pace of the company');
+    const paceLabel = T('Tempo van de computerrijders', 'Pace of the computer riders');
     const watt = v => `${Math.round(v * me.kg)} W`;
     // From mine to a pace of their own: 75% of my FTP, in W/kg.
     const start = () => Math.min(PACE.hi, Math.max(PACE.lo, Math.round(((0.75 * myFtp()) / me.kg) * 10) / 10));
@@ -139,9 +139,9 @@ function waySheet(ctx, train, line) {
     const slide = pace > 0 && h('input', { type: 'range', class: 'pace', min: PACE.lo, max: PACE.hi, step: 0.1, value: pace, 'aria-label': paceLabel,
       'aria-valuetext': `${fmt.num(pace, 1)} W/kg, ${watt(pace)}`, oninput: e => { keep(+e.target.value); typed.update(); } });
     return [
-      solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Rijmaatjes', 'Company'), ask('company')),
-        h('small', {}, T('Rijders van de computer: een wiel om achter te zitten', 'Riders of the computer: a wheel to sit behind'))),
-      stepper(T('Rijmaatjes', 'Company'), String(n), x => set({ ...plan, bots: Math.min(MOST, Math.max(0, n + x)) }), { small: true })),
+      solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Computerrijders', 'Computer riders'), ask('company')),
+        h('small', {}, T('Een wiel om achter te zitten', 'A wheel to sit behind'))),
+      stepper(T('Computerrijders', 'Computer riders'), String(n), x => set({ ...plan, bots: Math.min(MOST, Math.max(0, n + x)) }), { small: true })),
       // With nobody along there is nobody to keep together with.
       h('div', { class: 'field tall' }, h('b', {}, label, ask(wayText(way)[2])),
         choice(label, WAYS.filter(x => !alone || x !== 'together').map(x => [x, ...wayText(x, alone).slice(0, 2)]),

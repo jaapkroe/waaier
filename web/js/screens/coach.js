@@ -175,7 +175,7 @@ export function riderBits(s, x, close) {
   const r = s.room;
   return [
     large(x.id, close),
-    x.bot ? h('p', {}, T('Een rijder van de computer, geen echt mens.', 'A rider of the computer, not a real person.')) : x.id !== s.you && h('div', { class: 'row' },
+    x.bot ? h('p', {}, T('Een computerrijder, geen echt mens.', 'A computer rider, not a real person.')) : x.id !== s.you && h('div', { class: 'row' },
       !x.watch && btn(T('Duim omhoog', 'Thumbs-up'), () => { cheer(x); close(); }, { ic: 'thumb', cls: 'go grow' }),
       s.leads && btn(T(`Bericht aan ${x.name}`, `Message to ${x.name}`), () => { close(); saySheet(x); }, { ic: 'chat', cls: 'grow' })),
     // What is on this tile: on a route the gap; else the word in the list of words.
