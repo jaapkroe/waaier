@@ -273,11 +273,11 @@ void main() {
     vec4 worn = ${far ? 'vec4(0.5)' : 'mix(texture(uWide, vec3(dot(t, vec2(39.0, 8.0)), dot(t, vec2(-8.0, 39.0)), 0.0)), vec4(0.5), gone)'};
     vec4 wide = mix(texture(uWide, vec3(dot(t, vec2(5.0, 3.0)), dot(t, vec2(-3.0, 5.0)), 0.0)), texture(uWide, vec3(t.x + t.y, t.y - t.x, 0.0)), 0.75 * gone);
     float old = smoothstep(0.42, 0.6, wide.g); // a road is cracked and mended here and there, not all along
-    // Water ends at a shore, not in a mix with the land: where it is half of what is here, a little more or less by turns.
+    // Water ends at a shore, not in a mix with the land: where it is half of what is here, a little more or less by turns, and at the foot of a steep one.
     vec3 sea = vec3(equal(vOf.xyz, ivec3(${WATER_MAT - 1})));
     float half2 = dot(w, sea);
     if (half2 > 0.0 && half2 < 1.0) {
-      float s = max(0.04, fwidth(half2) * 0.8), at = half2 + near * 0.28 * (noise(vW * 0.8) - 0.5);
+      float s = max(0.04, fwidth(half2) * 0.8), at = half2 + near * 0.28 * (noise(vW * 0.8) - 0.5) - 0.42 * smoothstep(0.015, 0.1, 1.0 - abs(normalize(cross(ex, ey)).z));
       water = smoothstep(0.5 - s, 0.5 + s, at);
       deep = vCols * sea / half2;
       w *= (1.0 - sea) / max(1.0 - half2, 1e-4);

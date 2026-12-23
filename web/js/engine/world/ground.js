@@ -54,7 +54,7 @@ export function sizeTiles(W) {
 
 // What colour the ground has, and of what it is.
 export function mixColours(W) {
-  const { world, S, hill, now, own, snowAt, cls, wet } = W, bare = CLASS[stretchAt(world.id, 0).bare || S.bare];
+  const { world, S, hill, now, own, snowAt, near, cls, wet, isWet, ground } = W, bare = CLASS[stretchAt(world.id, 0).bare || S.bare];
   // The colour of the ground round (x, y), over `foot` m each way: its
   // classes of the material of the one at (x, y) (so the colour is that
   // material's, for its picture: docs/world3d.md, "Materials"), a slope too
@@ -65,6 +65,14 @@ export function mixColours(W) {
   // m: such a road was blasted or walled into the slope, and a bank of a
   // few metres over it is rock.
   const acc = [0, 0, 0], ks = new Int8Array(9);
+  // How far (x, y, z) lies over the water there or beside it, m.
+  const over = (x, y, z) => {
+    const i = Math.round((x - near.x(0)) / near.cell), j = Math.round((near.y(0) - y) / near.cell);
+    let level = Infinity;
+    for (let b = Math.max(0, j - 1); b <= Math.min(near.h - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(near.w - 1, i + 1); a++)
+      if (isWet[b * near.w + a]) level = Math.min(level, ground[b * near.w + a]);
+    return level < Infinity ? z - level : 0;
+  };
   const colour = (x, y, z, foot, nz, dRoad, cut = 0) => {
     acc[0] = acc[1] = acc[2] = 0;
     const wx = (noise(x, y, 14) - 0.5) * 6, wy = (noise(y + 50, x, 14) - 0.5) * 6;
@@ -77,6 +85,12 @@ export function mixColours(W) {
       if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB || (k === HEATH && hill)) wild++;
       if (wet(k)) water++;
       ks[n++] = k;
+    }
+    // Water does not climb its bank: that is of the land round it. (The map has a lake a metre higher here than there.)
+    if (water && over(x, y, z) > (water < 9 ? 0.6 : 3)) {
+      const dry = ks.find(k => !wet(k)) ?? bare;
+      ks.forEach((k, i) => { if (wet(k)) ks[i] = dry; });
+      water = 0;
     }
     // In water or by more of it than of land it is water, of only its colours.
     const land = ks[4], sea = wet(land) || water > 4, mat = sea ? 0 : LAND_MAT[land];

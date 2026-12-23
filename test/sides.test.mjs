@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../web/js/engine/scenery.js';
 import { REGIONS } from '../web/js/engine/looks.js';
-import { CLASS } from '../web/js/engine/world/land.js';
+import { CLASS, WATER_MAT } from '../web/js/engine/world/land.js';
 import { EX } from '../web/js/engine/world/levels.js';
 import { STRETCHES, stretchAt } from '../web/js/engine/stretches.js';
 
@@ -124,6 +124,20 @@ test('bare rock among houses is grass, but up where nothing grows it is rock, wi
   assert.equal(beside({ z: () => 450, land: 6, houses: [] }), 'rock');
   assert.equal(beside({ z: () => 1900, land: 6 }), 'rock');
   assert.equal(beside({ z: () => 1900, land: 7 }), 'rock');
+});
+
+// A lake's shore 14 m off the road's middle: its bank goes up 7 m within a cell of the map's heights. Out on it all is water,
+// also where the map has it higher from one place on (layWater levels it over 150 m).
+test('water does not climb a steep shore', () => {
+  const { s } = world({ z: (x, y) => (x < 14 ? 97 : y < 250 ? 90 : 91.5), land: x => (x > 14 ? 8 : 1), k: 'secondary' });
+  let high = 0, n = 0, dry = 0;
+  for (const kind of ['close', 'near', 'plain']) for (let r = s.runs[kind], i = 0; i < r.length; i += 3) for (let k = r[i + 1]; k < r[i + 1] + r[i + 2]; k++) {
+    const v = s.idx[k], own = s.mat.subarray(v * 4, v * 4 + 4); // mesh.js: its material, or the three of its triangle and which is its own
+    const [x, y, z] = s.pos.subarray(v * 3, v * 3 + 3);
+    if (own[own[3] < 3 ? own[3] : 0] !== WATER_MAT) { if (x > 30) dry++; } else { n++; if (x < 30) high = Math.max(high, z - (y < 390 ? 90 : 91.5)); }
+  }
+  assert.ok(n > 500 && high < 0.7, `${n} corners of water, up to ${high} m over it`);
+  assert.equal(dry, 0);
 });
 
 // How many m what stands within r m of (x, y) reaches over ground at z0; the build draws heights EX times as big.

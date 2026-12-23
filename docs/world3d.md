@@ -248,7 +248,7 @@ have (`raiseBanks` in `world/heights.js`). A pavement over a drop has its wall i
 road the land is moved to the road's height, less and less further off. It
 is brought to the road's height beside it, sooner the land's own again in a
 hill land; between the two legs of a hairpin it stays under the lower one.
-Water keeps its own height and lies flat. Near the road (`small` in
+Water keeps its own height and lies flat: what lies over it on a bank is of the land. Near the road (`small` in
 `LEVELS`) its cells are a quarter as wide (`world/small.js`): as uneven as
 their land is, level from side to side under another road, and under all
 that lies on it: the road's sides, which it meets where they end, and the
@@ -765,7 +765,7 @@ lighter, as snow, its own hues fade. So a picture shows its own colours in
 summer, also where it borders another land, and the season and the region
 change it as they change the world's colour, its details as they are. Where two
 meet, the higher spots of each stand over the lower of the other: grass over
-gravel, not a blur of both. Water ends at a shore, drawn where it is half of
+gravel, not a blur of both. Water ends at a shore, at the foot of a steep one, else drawn where it is half of
 what lies there, with the land dark beside it. On a steep face a picture is
 seen from the face's front, not from above. The lines' paint wears off at its
 edges, and the road shows through (`paint`). A wood's floor and a vineyard's soil (`under`) take
