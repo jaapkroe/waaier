@@ -801,6 +801,9 @@ button.metric { min-height: 44px; }
 .then .togo { flex: none; }
 /* Which session it is: at the end of the line, and first to give way. */
 .step .mode { order: 2; margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 100; }
+/* On a small phone, or with large numbers on any, no name of the workout is left to read there: none. */
+@media (orientation: portrait) and (max-width: 360px) { .ride.training .step .mode { display: none; } }
+@media (orientation: portrait) and (max-width: 520px) { .ride.training.big .step .mode { display: none; } }
 .graph-box { position: relative; }
 .graph-box .graph { height: 34px; }
 .playhead { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
