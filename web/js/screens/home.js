@@ -163,7 +163,8 @@ function joinSheet(app, rides, relisted) {
       h('span', { class: 'grow' }, h('b', {}, name), h('small', {}, sub)));
     const list = h('div', { class: 'col' });
     const relist = () => fill(list,
-      clubs.all().map(c => line('flag', c.name, c.when ? nextText(c.when) : T('Naar de clubrit', 'To the club ride'), c.name)),
+      clubs.all().map(c => line('flag', c.name,
+        c.gone ? T('Is er niet meer op deze server', 'No longer on this server') : c.when ? nextText(c.when) : T('Naar de clubrit', 'To the club ride'), c.name)),
       rides().length > 0 && h('h3', {}, T('Open ritten', 'Open rides')),
       rides().map(o => line('play', o.club || (o.host ? T(`De groep van ${o.host}`, `${o.host}’s group`) : T('Een groep', 'A group')), openText(o), o.code)));
     relist();

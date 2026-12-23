@@ -885,7 +885,8 @@ export const clubs = {
     const was = clubs.all();
     if (JSON.stringify(was[0]) !== JSON.stringify(one)) store.set('clubs', [one, ...was.filter(c => c.name !== r.club)].slice(0, 3));
   },
-  forget: name => store.set('clubs', clubs.all().filter(c => c.name !== name)),
+  // This server no longer has it: it says so the first time, and goes at the next.
+  gone: name => store.set('clubs', clubs.all().filter(c => c.name !== name || !c.gone).map(c => (c.name === name ? { ...c, gone: true } : c))),
 };
 
 const weekday = day => new Date(2026, 0, 4 + day).toLocaleDateString(lang(), { weekday: 'long' }); // 4 January 2026 is a Sunday

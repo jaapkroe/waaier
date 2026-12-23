@@ -10,7 +10,7 @@ import { URL, demo, launch, legs, peek, rider, serve, settings, sleep } from './
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 const shot = async (r, name) => { if (out) await r.page.screenshot({ path: `${out}/${name}.png` }); };
-const stop = await serve();
+let stop = await serve();
 const b = await launch();
 const all = [];
 const until = async (what, fn, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn()) return; throw new Error('never: ' + what); };
@@ -643,6 +643,37 @@ try {
   await a.page.goto(URL + code);
   await until('Jaap kept out', async () => (await noteOf2(a.page)) === 'Je bent uit deze groep gezet.' && !(await peek(a.page, '(app, net) => net.online')));
   console.log('ok  the host puts one out, who cannot come back');
+
+  // The server is restarted while Sanne and Bram ride: their group is gone, and each rides on alone, in the same ride.
+  const then = await Promise.all([s, c].map(r => peek(r.page, '(app, net) => ({ d: app.session.ride.d, secs: app.session.rec.samples.length, since: app.session.since })')));
+  stop();
+  await until('the connection lost', () => peek(s.page, '(app, net) => !net.online'));
+  stop = await serve();
+  for (const [i, r] of [s, c].entries()) {
+    await until(`${r.name} alone`, () => peek(r.page, '(app, net) => app.screen === "ride" && app.session?.solo && !net.room'));
+    assert.match(await noteOf(r), /^De groep is er niet meer op de server\. Je rijdt alleen verder/);
+    const { d, secs, since } = then[i];
+    await until(`${r.name} rides on`, () => peek(r.page, `(app, net) => app.session.ride.d > ${d} + 20 && app.session.rec.samples.length > ${secs} + 3`));
+    const on = await peek(r.page, '(app, net) => app.session.since');
+    assert.ok(on > since && on < since + 90, `the clock runs on: ${since.toFixed(0)}, then ${on.toFixed(0)} s`);
+    assert.equal(await r.page.getByRole('button', { name: 'Berichten' }).count(), 0, 'nobody to talk to');
+    await shot(r, 'group-gone-' + r.name);
+  }
+  await s.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await s.page.getByRole('button', { name: /Stop en bewaar mijn rit/ }).click();
+  await until('Sanne has her ride, with who rode along', () => peek(s.page, `async (app) => app.screen === 'summary'
+    && (await (await import('/js/store.js')).rides.all()).some(r => r.meta.partners?.includes('Bram') && r.stats.secs > ${then[0].secs})`));
+  // A club this server no longer has: said so, also under Meedoen, until the next tap there.
+  await a.page.evaluate(() => localStorage.setItem('waaier.clubs', JSON.stringify([{ name: 'zondagclub', when: null }])));
+  await a.page.goto(URL);
+  for (const [line, left] of [['Naar de clubrit', 1], ['Is er niet meer op deze server', 0]]) {
+    await a.page.getByRole('button', { name: /Meedoen/ }).click();
+    await dialog(a).getByRole('button', { name: `zondagclub ${line}` }).click();
+    await until('told the club is gone', async () => (await noteOf2(a.page)) === 'De club zondagclub is er niet (meer) op deze server. Wie hem maakte, kan hem opnieuw maken.');
+    assert.equal(await a.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.clubs')).length), left);
+    await a.page.evaluate(() => { document.getElementById('note').textContent = ''; });
+  }
+  console.log('ok  the server restarted during a ride: each rides on alone and keeps the ride; a club that went says so');
   assert.deepEqual(all.flatMap(r => r.errors), []);
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites: no photos unless chosen');
   console.log('ok  no errors in any browser, and nothing asked of another site');

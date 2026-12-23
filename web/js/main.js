@@ -2,6 +2,7 @@
 import { sensors } from './ble/sensors.js';
 import { call } from './call.js';
 import { net } from './net.js';
+import { validClub } from './engine/club.js';
 import { leaderOf } from './engine/group.js';
 import { cheered, groupSheet, heard, hush, leadNote, shout } from './screens/coach.js';
 import { home } from './screens/home.js';
@@ -123,11 +124,11 @@ async function finish({ why = '', drop = false } = {}) {
   if (ride && s.sum && net.room) net.send({ t: 'sum', s: s.sum });
   if (ride && s.solo && app.config.games) s.logSolo(ride);
   if (ride) go('summary', { ride, fresh: true, why });
-  else if (watched && net.room) {
-    // Who watched has nothing to save: the group after the ride instead.
+  else if (watched) {
+    // Who watched has nothing to save: the group after the ride instead, if it is still there.
     if (why) note(why);
-    go('lobby');
-    if (net.room.phase !== 'ride') groupSheet(true);
+    go(net.room ? 'lobby' : 'home');
+    if (net.room && net.room.phase !== 'ride') groupSheet(true);
   } else {
     note(drop ? T('De rit is verwijderd.', 'The ride is deleted.') : T('Te kort om te bewaren.', 'Too short to save.'));
     go(net.room ? 'lobby' : 'home');
@@ -224,8 +225,17 @@ net.on('lost', () => {
 });
 net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
   document.querySelectorAll('dialog').forEach(d => d.close()); // waiting for a yes, too
+  // The group we were in is no more, as after a restart of the server: who
+  // rides goes on alone.
+  const s = app.session, on = code === 'unknown' && s && !s.solo && !s.watching;
+  if (on) s.alone();
   note({
-    unknown: T('Deze code bestaat niet (meer). Vraag je groep om een nieuwe.', 'That code does not exist (any more). Ask your group for a new one.'),
+    unknown: on ? T('De groep is er niet meer op de server. Je rijdt alleen verder, je rit loopt door.',
+      'The group is no longer on the server. You ride on alone, and your ride goes on.')
+      : inRoom ? T('De groep is er niet meer op de server. Begin een nieuwe.', 'The group is no longer on the server. Start a new one.')
+      : validClub(room) ? T(`De club ${room} is er niet (meer) op deze server. Wie hem maakte, kan hem opnieuw maken.`,
+        `The club ${room} is not on this server (any more). Whoever made it can make it again.`)
+      : T('Deze code bestaat niet (meer). Vraag je groep om een nieuwe.', 'That code does not exist (any more). Ask your group for a new one.'),
     full: room ? T(`De groep is vol: ${max || 16} rijders is het maximum.`, `The group is full: ${max || 16} riders is the maximum.`)
       : T('Er rijden nu te veel groepen op deze server. Probeer het straks weer.', 'There are too many groups on this server now. Try again later.'),
     rooms: T('Je opende al een paar groepen die er nog zijn. Doe mee met een daarvan, of probeer het over een kwartier weer.',
@@ -239,10 +249,11 @@ net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
       'That link for your second screen no longer works. Ask for a new one on your laptop.'),
     gone: T('Je tweede scherm is gestopt: je ging de groep uit, of vroeg een nieuwe link.',
       'Your second screen has stopped: you left the group, or asked for a new link.'),
-  }[code] || code, { ms: 6000, kind: 'bad' });
+  }[code] || code, { ms: on ? 10000 : 6000, kind: 'bad' });
   if (inRoom) call.hangup(false);
-  if (code === 'unknown') clubs.forget(room); // a club this server no longer has
-  if (app.session && !app.session.solo) finish();
+  if (code === 'unknown') clubs.gone(room);
+  if (on) shown?.refresh?.();
+  else if (s && !s.solo) finish();
   else if (app.screen !== 'home') go('home');
   // Full or locked: one of those away may be me, on another screen; or
   // there is room to watch.

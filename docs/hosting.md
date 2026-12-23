@@ -4,8 +4,9 @@ Waaier is one small program with the web app inside. It needs a machine that
 stays on, a domain name, and a reverse proxy in front for https and websockets.
 No database, no accounts.
 
-Groups live in memory. Restart the server and the rides under way are over, so
-do it when nobody is on the bike. What it does keep on disk is in
+Groups live in memory. Restart the server and they are gone: who rides goes on
+alone and keeps the ride, but without the others and the call, so do it when
+nobody is on the bike. What it does keep on disk is in
 [privacy.md](privacy.md), and what each part of it does in
 [server.md](server.md).
 

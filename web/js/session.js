@@ -136,6 +136,18 @@ export class Session {
   // changes on the way (changeMe in main.js). In a group the room says it.
   renew() { if (this.solo) Object.assign(this.local.riders[0], profile(), { ftp: myFtp(), maxhr: myMaxHr(), lthr: myLthr() }); }
 
+  // The group is gone while we rode, as after a restart of the server: on alone
+  // from where I am, the workout and the race's clock as they ran. The others
+  // stay in the race where they were last seen, and ride along no more.
+  alone() {
+    const { riders, done, clock } = this.seenRoom, off = net.now() - Date.now(), mine = riders.find(r => r.id === this.you);
+    this.local = { riders: [mine, ...riders.filter(r => r !== mine).map(r => ({ ...r, on: false }))], done, host: this.you, coach: '',
+      clock: { ...clock, at: clock.at - off, adj: { [this.you]: (clock.adj?.[this.you] || 1) * (this.test ? 1 : mine.own || 1) } } };
+    this.begins -= off;
+    this.left = new Map(this.others.map(o => [o.id, o.d]));
+    this.solo = true;
+  }
+
   title() { return this.workout ? this.workout.name : this.foreign ? T('Groepsrit', 'Group ride') : this.route?.name || T('Vrije rit', 'Free ride'); }
   get room() { return this.solo ? this.local : net.room; }
   // Each rider's colour on the dots, the tiles and the lists, by their id.
@@ -148,7 +160,7 @@ export class Session {
   // A group that rides along with another is led by that one's coach.
   get leads() { const r = this.room; return !r.follows && (r.coach ? r.coach === this.you : r.host === this.you); }
   // Watching, without a bike: a coach who does not ride, say. No rider of my own.
-  get watching() { return !this.solo && !!this.room?.riders.find(r => r.id === this.you)?.watch; }
+  get watching() { return !this.solo && !!(this.room || this.seenRoom)?.riders.find(r => r.id === this.you)?.watch; }
   // Not in a step without a target: the trainer lets go, as on the road.
   get erg() { return !!this.workout && me.erg && sensors.controls && !W.loose(W.at(this.workout, this.elapsed).step); }
   // Virtual gears: where the trainer follows the road, one does, and they are on.
@@ -314,8 +326,9 @@ export class Session {
     const room = this.room || this.seenRoom;
     const all = [...room.riders.filter(x => !x.watch), ...(room.done || [])];
     const on = [...(this.watching ? [] : [{ id: this.you, d: r.d ?? 0, speed: r.speed, me: true }]), ...this.others.filter(o => o.v > 0.5 || o.d > 30)];
-    const gone = all.filter(x => !on.some(o => o.id === x.id) && (x.times?.fin > 0 || got(x.id) > 30))
-      .map(x => ({ id: x.id, d: x.times?.fin > 0 ? this.finish : got(x.id), speed: 0 }));
+    const far = id => got(id) || this.left?.get(id);
+    const gone = all.filter(x => !on.some(o => o.id === x.id) && (x.times?.fin > 0 || far(x.id) > 30))
+      .map(x => ({ id: x.id, d: x.times?.fin > 0 ? this.finish : far(x.id), speed: 0 }));
     return [...on, ...gone].map(o => {
       const x = all.find(y => y.id === o.id);
       const times = o.me ? { ...x?.times, ...this.times } : x?.times || {};

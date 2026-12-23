@@ -120,7 +120,9 @@ sleeps instead of closing: its plan, route, roles, coach's levels and weekly
 ride are there next time.
 
 Made in the app, a club lasts until the server restarts, or until eight weeks
-went by without anyone (a week and a day when nobody ever rode in it). `CLUBS`
+went by without anyone (a week and a day when nobody ever rode in it). Whoever
+comes to one that is gone is told so, and *Join in* says it too, until the next
+time one taps it there. `CLUBS`
 names clubs that are always there, with the key of their host:
 
     CLUBS=wtc-de-waaier thu 19:30 host=<key>, dinsdagteam

@@ -202,8 +202,8 @@ function hear(m) {
     case 'route': net.route = m.route; net.routeV = m.v; emit('route'); return;
     case 'pack': pack(m.r); emit('pack'); return;
     case 'error': {
-      const was = net.online;
-      const room = want?.code || net.code;
+      const was = net.online || !!net.room; // in it, also when the connection was away
+      const room = net.room?.club || want?.code || net.code;
       net.drop();
       seat.set(undefined);
       emit('error', { code: m.code, was, away: m.away || [], room, max: m.max, watch: !!m.watch });
