@@ -6,11 +6,11 @@
 // season, the light and the weather of the ride (sky). Also draws only the
 // riders, over street photos.
 import { CELL, ROUND, beside, beyond, clip, open } from '../engine/around.js';
-import { bending, leaning } from '../engine/bunch.js';
+import { PATH, bending, leaning } from '../engine/bunch.js';
 import { FIELD, GONE, bird as flight, drives, flocks, startles, train } from '../engine/herds.js';
 import { passes, pattern } from '../engine/lines.js';
 import { place } from '../engine/route.js';
-import { BACK, EX, Pace, camera, half, lens, room } from '../engine/scenery.js';
+import { BACK, EX, Pace, acrossAt, camera, half, lens, pathAt, room } from '../engine/scenery.js';
 import { lightOf, seasonal, shade, tone } from '../engine/sky.js';
 import { animal, bird, coach, house, mill, post, shape, sign, tower, tractor, tree } from './blocks.js';
 import { CROPS, colours } from './flat.js';
@@ -109,6 +109,11 @@ export class World {
     return this.heard.near;
   }
 
+  // The room across the road at d, for engine/bunch.js; and how far right of the
+  // middle of the road who rides `side` m right of the riders' path is. The open road has no path but its middle.
+  across(d) { return this.land && this.route?.lat ? acrossAt(this.land.path, this.route, d) : PATH(); }
+  #off(d, side = 0) { return this.route?.lat ? pathAt(this.land.path, this.route, d, side) : side; }
+
   // Nothing drawn: what lies under it shows.
   clear() {
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -147,7 +152,7 @@ export class World {
 
   // s: {route, d, riders: [{id, who, kg, d, color, name, cadence, racing, sprinting, side, lead, me, woman}], eye, bare, dt, wider, lines, frame, horizon, center}
   // lines: those across the road (engine/lines.js).
-  // side and eye: metres right of the middle of the path, of a rider and of the camera.
+  // side and eye: metres right of the riders' path, of a rider and of the camera.
   // wider: m further back, for the wide view. frame: the part of the picture
   // the numbers leave free; or, on the home page, horizon and center: where
   // the horizon and the road are in it, 0..1 of its height and width.
@@ -168,7 +173,7 @@ export class World {
     const level = s.bare || s.horizon, more = Math.max(0, s.wider || 0);
     const fr = s.horizon ? { x: ((s.center || 0.5) - 0.5) * w, y: (s.horizon - 0.5) * h, w, h }
       : !s.bare && s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
-    const cam = this.cam = camera(this.land.place, s.d, s.eye || 0, this.cam, dt || 0.001, room(fr.w, fr.h), BACK + more, half(fr));
+    const cam = this.cam = camera(this.land.place, s.d, this.#off(s.d, s.eye), this.cam, dt || 0.001, room(fr.w, fr.h), BACK + more, half(fr));
     const view = lens(level ? { ...cam, pitch: 0 } : cam, w, h, fr), pitch = level ? 0 : cam.pitch;
     this.v = { x: cam.x, y: cam.y, z: cam.z, ground: cam.ground, sy: Math.sin(cam.yaw), cy: Math.cos(cam.yaw), sp: Math.sin(pitch), cp: Math.cos(pitch), F: view.F,
       mx: fr.x + fr.w / 2, my: fr.y + fr.h / 2, w, h, horizon: view.horizon };
@@ -178,7 +183,7 @@ export class World {
     const riders = [];
     for (const r of s.riders) {
       // Where it rides, also round the turn at the end of a road; the open road has no end.
-      const { place } = this.land, by = more => (place.ride ? place.ride(Math.max(0, r.d + more), r.side || 0) : { ...place(r.d), x: place(r.d).x + (r.side || 0) });
+      const { place } = this.land, off = this.#off(r.d, r.side), by = more => (place.ride ? place.ride(Math.max(0, r.d + more), off) : { ...place(r.d), x: place(r.d).x + off });
       const p = by(0), { x, y } = p, q = view.project(x, y, p.z);
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * dt;
       this.pedal.set(r.id, turned);

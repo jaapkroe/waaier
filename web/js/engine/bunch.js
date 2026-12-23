@@ -59,7 +59,7 @@ export const leaning = (v, turn, ay = 0) => clamp(Math.atan((v * v * turn + ay) 
 // How far y is outside a..b.
 const away = (y, { a, b }) => (y < a ? a - y : y > b ? y - b : 0);
 // The road where nothing says how wide it is: a path as the drawn road's.
-const PATH = () => ({ lo: -1.5, hi: 1.5, mid: 0 });
+export const PATH = () => ({ lo: -1.5, hi: 1.5, mid: 0 });
 
 export class Bunch {
   // keep: 1 on a road kept on the right, −1 on the left.

@@ -13,6 +13,7 @@ import { FIELD, chance, herd, tractor } from './herds.js';
 import { MOUNTAIN, country, region } from './looks.js';
 import { surfaceAt, waterAt } from './route.js';
 import { EARTH, EX, placer } from './scenery.js';
+import { ROAD_STEP } from './world/levels.js';
 
 export const V = 1;        // of how it is packed
 export const CELL = 20;
@@ -148,6 +149,17 @@ export class Land {
 
   // Our road's class at d (OWN): the last one that begins before it.
   own(d) { let o = this.owns[0][1]; for (const [from, k] of this.owns) if (from <= d + 0.5) o = k; return OWN[o]; }
+
+  // Where we ride across it, as the 3D world's build says it (world/pack.js; pathAt
+  // and acrossAt in world/camera.js): lane, how far right of its middle the riders'
+  // path is, 1.9 m in from its edge on their side, where most of the road is that
+  // wide; leeway, how far from its middle one may ride, every ROAD_STEP m of it.
+  get path() {
+    if (this.ways) return this.ways;
+    const leeway = Float32Array.from({ length: Math.ceil(this.total / ROAD_STEP) + 2 }, (_, k) => this.own(k * ROAD_STEP).half - 0.4);
+    const mid = Float32Array.from(leeway).sort()[leeway.length >> 1] + 0.4;
+    return this.ways = { lane: (this.rules.left ? -1 : 1) * Math.max(0, mid - 1.9), leeway };
+  }
 
   sample(n) { return this.P[n]; }
 
