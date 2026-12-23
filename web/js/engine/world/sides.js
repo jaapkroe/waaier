@@ -165,20 +165,24 @@ export function shapeSides(W) {
       o.h = Math.abs(h) < 0.35 ? 0 : h;
     });
   });
-  // Of what a face is: a wall of stone, rock, or earth (looks.js's cut), a stretch at a time.
+  // Of what a face is: a wall of stone, rock, or earth (looks.js's or the stretch's cut), a piece at a time.
+  const cutOf = n => road[n].has.cut || S.cut;
   along(list => list.forEach((o, n) => {
     if (!o || !o.h) return;
-    const cut = S.cut, r = (noise(road[n].d, o.s * 77 + 13, 90) - 0.5) * 1.5 + 0.5, high = Math.abs(o.h);
+    const cut = cutOf(n), r = Math.min(0.999, (noise(road[n].d, o.s * 77 + 13, 90) - 0.5) * 1.5 + 0.5), high = Math.abs(o.h);
     const wall = o.h < 0 ? (road[n].has.rail.of === 'wall' ? 0.6 : 0.25) : cut.wall;
     const steep = o.h < 0 && o.leg && (o.to - 0.9) / high < 0.7;
     o.of = o.town ? 'wall' : high < 1 || banked(n, o) ? 'earth' : steep || r < wall ? 'wall' : r < wall + cut.rock ? 'rock' : 'earth';
   }));
-  // No scrap of a wall: under WALL_LEAST m it is a bank as those round it.
+  // No scrap of a wall: under WALL_LEAST m it is as the face before it or after it, or else what most of the land's faces are.
   along(list => {
     for (let a = 0; a < N;) {
       let b = a;
       while (b + 1 < N && list[b + 1]?.of === list[a]?.of) b++;
-      if (list[a]?.of === 'wall' && !list[a].town && (b - a) * ROAD_STEP < WALL_LEAST) for (let n = a; n <= b; n++) list[n].of = 'earth';
+      if (list[a]?.of === 'wall' && !list[a].town && (b - a) * ROAD_STEP < WALL_LEAST) {
+        const of = list[a - 1]?.of || list[b + 1]?.of || (cutOf(a).rock * 2 > 1 - cutOf(a).wall ? 'rock' : 'earth');
+        for (let n = a; n <= b; n++) list[n].of = of;
+      }
       a = b + 1;
     }
   });

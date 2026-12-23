@@ -241,7 +241,7 @@ scraps and closes short gaps.
 What neither the map nor a country's rules say of a stretch of one of our
 routes is in one list, `web/js/engine/stretches.js`, by its metres: other
 lines or none, the kind of rail and the side it stands on, red lanes for
-cyclists, and the banks of a sunken road, which the height map does not
+cyclists, what its cut slopes are of, and the banks of a sunken road, which the height map does not
 have (`raiseBanks` in `world/heights.js`). A pavement over a drop has its wall in every country.
 
 **The ground.** The height map and the route's heights differ, so near the

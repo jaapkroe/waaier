@@ -16,7 +16,7 @@ const COPING = [[0.07, 0], [0.07, 0.11], [0.04, 0.14], [-0.34, 0.14], [-0.36, -0
 // face(A, B, e): the face from stop A to stop B (road.js's cutRoad) on side e;
 // snowed: a colour with the snow that lies on it.
 export function faces(W, snowed) {
-  const { detail, S, now, own, verge, blockAt, meshOf, grow } = W;
+  const { detail, S, now, own, verge, colour, blockAt, meshOf, grow } = W;
   const rows = ROWS[detail], long = LONG[detail], wallMat = FRONTS.find(f => f.name === 'stone').at;
   const [rockA, rockB] = own[ROCK], STONE = hex(S.stone), EARTH = blend(hex(S.soil), now.ground[FOREST][0], 0.25);
   // How far a face stands out from its plane, m, at d along the road and y up its h m.
@@ -55,9 +55,11 @@ export function faces(W, snowed) {
       const [col, mat] = wall ? [STONE.map(k => k * (0.88 + 0.2 * noise(d, s * 5, 5))), wallMat]
         : of === 'rock' ? [blend(rockA, rockB, n1).map(k => k * (0.86 + 0.24 * n2)), MAT.rock]
           : [blend(EARTH, verge, grass).map(k => k * (0.86 + 0.24 * n2)), grass > 0.5 ? MAT.verge : MAT.dirt];
+      // At its top a bank is of the land that goes on there.
+      const over = of === 'earth' && r === R ? colour(...P, 1.6, 0.9, 0) : null;
       grow(b, ...P);
       // Hardly any snow holds on a face: as much as lies 150 m lower, but on its top.
-      ids.push(m.v(...P, n, snowed(col, P[2] - 150 * (1 - v)), mat, up ? 0.66 + 0.34 * smooth(0, 0.35, v) : 0.9));
+      ids.push(m.v(...P, n, over || snowed(col, P[2] - 150 * (1 - v)), over?.[3] ?? mat, up ? 0.66 + 0.34 * smooth(0, 0.35, v) : 0.9));
     }
     for (let r = 0; r < R; r++) for (let q = 0; q < C; q++) { const i = r * (C + 1) + q; m.quad(ids[i], ids[i + 1], ids[i + C + 2], ids[i + C + 1]); }
     if (!wall || !detail || high < 0.8) return;

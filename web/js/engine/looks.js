@@ -279,7 +279,7 @@ export const REGIONS = {
   // and sparse pines, dry-stone walls (Calobra #2 #7 #0 #8 #1 #3, #9 #4 #6,
   // #5); houses of stone under low tiles (few by the road; not seen near).
   mallorca: { garden: [['wall', 1.1], ['wall', 1.4], null],
-    cut: { wall: 0.1, rock: 0.85 }, stone: '#aaa794', soil: '#9a7c5c',
+    cut: { wall: 0.1, rock: 0.9 }, stone: '#aaa794', soil: '#9a7c5c',
     row: [6, 9], eaves: 0.35, barge: 0.1, trim: ['#b3a284', '#a08d6f'], plinth: ['#9a8f7b'], foot: 0.3, window: [0.9, 1.3], round: ['sandstone', 'plain'], band: 0.14,
     deep: 0.22,
     shuts: 0.95, porch: 0.08, boarded: 0.5, dormers: 0, chimney: '#c9b79a', chimneys: 0.6, skylights: 0, shops: 0.12,
