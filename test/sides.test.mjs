@@ -302,6 +302,12 @@ test('a street goes on to its bridge over a river, and a stream into its pipe', 
   for (const [x, y, z] of m.filter(v => Math.abs(v[0]) < out + 0.5)) assert.ok(z < pipe.W.G.at(x, y) - 0.2, `its water ${(z - pipe.W.G.at(x, y)).toFixed(2)} m over the ground ${x} m from the middle of ours`);
 });
 
+// In level land the ground beside ours is as high as it for 8 m: a path went down at once, and up again onto that.
+test('a path that leaves ours goes down from the land beside it, without a hump', () => {
+  const { s } = world({ z: x => 100 - 5 * Math.min(1, Math.abs(x) / 25), land: 4, style: 'nl', country: 'NL', roads: [['footway', null, [[0, 300], [70, 300]]]] });
+  for (let x = 5; x < 40; x += 1) assert.ok(top(s, x + 1, 300)[0] < top(s, x, 300)[0] + 0.12, `${x} m from ours it goes up ${top(s, x + 1, 300)[0] - top(s, x, 300)[0]} m`);
+});
+
 // The waves of a lake are too big for a ditch: between its banks it sees less of the sky, and by that the ground's shader (`waves`) lays it still.
 test('a ditch sees less of the sky than a lake', () => {
   const { s } = world({ z: x => (x > 200 ? 90 : 97), land: x => (x > 200 ? 8 : 1), streams: [['ditch', [[60, 100], [60, 400]]]] }), sky = { ditch: new Set(), lake: new Set() };

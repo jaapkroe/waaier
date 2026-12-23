@@ -16,6 +16,7 @@ const FLAT = [5, 3];         // m beside its edge that the land is as high as it
 const BANK = [12, 7];        // m on from there to where that is its own again
 const FROM = [0.5, 5];       // m from ours' edge on which the land is ours' alone; 3 m on it is this one's. A path goes over our banks
 const STEP = 5;              // m between the points of a line, at most
+const LOW = 2;               // m under ours by the land's own height: at a bridge's end of ours such a one goes under it, a higher one crosses it
 const RAMP = 60;             // m of what leads up to a bridge over ours
 const BESIDE = 4;            // m between the edges of two that lie side by side, on one height
 const CLOSE = 2.4;           // m beside its edge that the ground's small cells are as high as it
@@ -35,7 +36,7 @@ const over = (A, B, hw, fn) => {
 
 // The land (a Grid's data, on its samples) with those roads laid in it, in place; water they lie in is land there. ends: where the
 // map's bridges over ours come down. own(x, y): our road there, {off: m from its edge, share: how much the land is brought to it,
-// 0..1, z, dir}, {top: how high they come at most, under its deck}, or null. Gives:
+// 0..1, z, dir, verge: m from its edge that the land is as high as it}, with top, how high they come at most, under its deck, or null. Gives:
 //   laid(k, off)       how much the land at sample k, off m from ours' edge, lies as one of those roads does, 0..1
 //   lineBy(x, y, off)  [how much it does at (x, y), for the ground's small cells, how high the road there is], or null
 //   lift(x, y, z)      one there is no lower than z, on the bank up to a bridge (over.js)
@@ -152,8 +153,8 @@ function setHeights(P, ends, round, own) {
   // Out in the water one is as high as the land is where it comes from and goes to.
   const out = P.filter(p => p.wet && p.next.length);
   for (let t = 0; t < 40; t++) for (const p of t & 1 ? out.toReversed() : out) p.z = p.next.reduce((sum, [q]) => sum + P[q].z, 0) / p.next.length;
-  for (let t = 0; t < EVEN[0]; t++) {
   // The land's own height along them (base), evened out; where a line ends, as it is.
+  for (let t = 0; t < EVEN[0]; t++) {
     const even = P.map(p => {
       if (p.next.length < 2 || t >= EVEN[p.foot]) return p.z;
       let sum = 0, all = 0;
@@ -180,13 +181,14 @@ function setHeights(P, ends, round, own) {
       p.beside = q;
       p.close = smooth(BESIDE, BESIDE / 2, d - p.hw - o.hw) * Math.min(3, o.weight / p.weight);
     });
-    // On ours as high as that (pin Infinity); one that runs along it is drawn to it, the more the nearer it is.
+    // On ours as high as that (pin Infinity), a path also on the land beside it that is, and where it ends by ours; one that
+    // runs along it is drawn to it, the more the nearer it is.
     const o = own(p.x, p.y);
-    if (o?.top) { p.top = o.top; p.z = Math.min(p.z, p.top); }
-    if (!o || o.top) return;
+    if (!o) return;
+    if (o.top && !(p.base > o.z - LOW)) { p.top = o.top; p.z = Math.min(p.z, p.top); return; }
     const along = Math.abs(wx * Math.sin(o.dir) + wy * Math.cos(o.dir));
     const share = o.share * (1 - smooth(0, RAMP / 2, free.get(i) || 0));
-    p.pin = o.off < Math.max(1.5, p.hw + 0.5) && share > 0.5 ? Infinity : 40 * share * share * smooth(0.7, 0.95, along);
+    p.pin = share > 0.5 && (o.off < Math.max(p.foot ? o.verge : 1.5, p.hw + 0.5) || (p.foot && p.next.length < 2)) ? Infinity : 40 * share * share * smooth(0.7, 0.95, along);
     p.to = o.z;
     if (p.pin === Infinity) p.z = p.to;
   });
