@@ -48,7 +48,7 @@ export function layTracks(W) {
 
 // The railways, their bridges and their banks.
 export function drawRails(W) {
-  const { tracks, detail, mine, C, near, road, nearRoad, surface, deck, onRoad, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad, offWays, known } = W;
+  const { tracks, detail, mine, C, near, road, nearRoad, surface, deck, onRoad, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad, offWays, decks, known } = W;
   // Railways: a bed of ballast, two rails, and masts for the wires in the
   // Netherlands. Over a bridge on a deck on piers, at heights straight from
   // end to end; one over our road RAIL_CLEAR m clear of it, and the railway
@@ -146,10 +146,12 @@ export function drawRails(W) {
           left -= Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]);
           if (left > 0) continue;
           left = 60;
-          const [x, y, z] = run[i], dx = run[i][0] - run[i - 1][0], dy = run[i][1] - run[i - 1][1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
-          if (!offRoad(3)(x + nx * 2.6, y + ny * 2.6)) { left = 5; continue; }
-          const P2 = penAt(x, y, 'near');
-          const foot = Math.min(z, G.at(x + nx * 2.6, y + ny * 2.6)) - 0.3;
+          const [x, y, z] = run[i], dx = run[i][0] - run[i - 1][0], dy = run[i][1] - run[i - 1][1], l = Math.hypot(dx, dy) || 1;
+          // On the side where no other track or road lies.
+          const free = [offRoad(3), offWays(0.4), offWays(0.3, decks)], side = [1, -1].map(e => [(-dy / l) * e, (dx / l) * e])
+            .find(([nx, ny]) => free.every(off => off(x + nx * 2.6, y + ny * 2.6)));
+          if (!side) { left = 5; continue; }
+          const [nx, ny] = side, P2 = penAt(x, y, 'near'), foot = Math.min(z, G.at(x + nx * 2.6, y + ny * 2.6)) - 0.3;
           P2.box(x + nx * 2.6, y + ny * 2.6, foot, 0.3, 0.3, z + 7 - foot, 0, hex('#8d959b'));
           P2.beam([x + nx * 2.6, y + ny * 2.6, z + 6.6], [x - nx * 0.4, y - ny * 0.4, z + 6.6], 0.06, hex('#8d959b'));
         }

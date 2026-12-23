@@ -468,6 +468,12 @@ test('a railway along a slope lies level too, the land cut and filled to it', ()
   near(top(s, 90, 300)[0], 64, 0.2, 'and its own again further on');
 });
 
+test('of two tracks side by side each has its masts on its outer side', () => {
+  const { s } = world({ z: () => 100, land: 4, style: 'nl', country: 'NL', rails: [['standard_gauge', [[60, 100], [60, 500]]], ['standard_gauge', [[64, 500], [64, 100]]]] });
+  const high = corners(s, 'near').filter(([x, , z]) => x > 50 && x < 74 && z > 106.8).map(([x]) => x); // the tops of the masts: their arms lie lower
+  assert.ok(high.length > 20 && high.every(x => Math.abs(x - 57.4) < 0.2 || Math.abs(x - 66.6) < 0.2), `${[...new Set(high.map(x => x.toFixed(1)))]}`);
+});
+
 test('a railway level with our road crosses it with its rails', () => {
   const { s } = world({ z: () => 100, land: 4, rails: [['standard_gauge', [[-150, 300], [150, 306]]]] }), rails = new Set();
   for (let r = s.runs.mark, i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) {
