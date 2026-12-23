@@ -147,7 +147,7 @@ a.btn { text-decoration: none; }
 
 .stepper { display: inline-flex; align-items: center; }
 .stepper output { min-width: 76px; text-align: center; font-weight: 800; font-size: 20px; white-space: nowrap; }
-.stepper.small output { min-width: 62px; font-size: 17px; }
+.stepper.small output { min-width: 62px; padding-inline: 6px; font-size: 17px; }
 .stepper.small .btn { min-width: 46px; min-height: 46px; }
 .choice { display: flex; flex-wrap: wrap; gap: 8px; }
 .choice button { flex: 1 1 auto; min-height: 48px; padding: 6px 14px; border-radius: 8px; text-align: center; font-weight: 600; box-shadow: inset 0 0 0 2px var(--line); background: var(--paper); }
@@ -931,6 +931,7 @@ button.metric { min-height: 44px; }
   .big .view { --top: clamp(30px, 8.4vw, 42px); --course: calc(70px + var(--top)); }
   .big .c-top { font-size: clamp(16px, 4.6vw, 24px); line-height: var(--top); }
   .big .c-left b { font-size: clamp(26px, 8vw, 40px); }
+  .big .shelter { font-size: 19px; }
 }
 @media (orientation: landscape) {
   .ride.big { grid-template-columns: minmax(200px, 31%) minmax(0, 1fr); }
