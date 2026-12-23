@@ -60,8 +60,12 @@ export function planSides(W) {
   };
   const close = (world.roads || []).filter(([, , pts]) => pts.some(([x, y]) => far2(x, y) <= DET.roads));
   const parts = close.flatMap(r => (overs.has(r) ? [[r, r[2], 1, deckAt(overs.get(r))]] : partsOf(r[2], r[3]).map(p => [r, ...p])));
+  // A path beside a stretch of ours that says how it looks (stretches.js's path): of asphalt, so wide that one rides there.
+  const said = road.some(p => p.has.path), ownPath = pts => pts.map(([x, y]) => road[nearRoad(x, y, 20).n]?.has.path).find(Boolean);
   for (const [[k, surf], pts, bridge, zOf] of parts) {
-    const q = sideOf([k, surf], S), hw = q.w / 2;
+    const q = sideOf([k, surf], S), own = said && (k === 'path' || k === 'cycleway') && ownPath(pts);
+    if (own) Object.assign(q, { w: Math.max(2.4, q.w), colour: own, mat: 'asphalt' });
+    const hw = q.w / 2;
     const P = [];
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0);

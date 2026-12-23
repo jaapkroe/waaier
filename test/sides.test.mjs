@@ -248,6 +248,9 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   assert.equal(red(2.5, 400), 'asphalt');
   assert.ok(top(s, 9, 590)[0] > 101.5 && Math.abs(top(s, -9, 590)[0] - 100) < 0.6, `its bank is ${top(s, 9, 590)[0]} m high`);
   assert.ok(Math.abs(top(s, 9, 400)[0] - 100) < 0.6);
+  // The path beside the setts of Arenberg, which its map has unpaved, is of asphalt.
+  const path = id => top(world({ z: () => 100, style: 'nl', country: 'FR', id, roads: [['path', 'unpaved', [[7, 0], [7, 200], [7, 600]], 0]] }).s, 7, 311)[1];
+  assert.deepEqual([path('t'), path('arenberg')], ['dirt', 'asphalt']);
 });
 
 test('a road hewn into a cliff has a roof over it, clear of who rides there, and no rail under it', t => {
@@ -267,7 +270,7 @@ test('a road hewn into a cliff has a roof over it, clear of who rides there, and
 
 test('the stretches of each route: in order of metres, each of what the build reads', () => {
   const colour = v => /^#[0-9a-f]{6}$/.test(v), line = v => v === null || ((!v.c || colour(v.c)) && (!v.dash || (v.dash[0] > 0 && v.dash[1] > v.dash[0])));
-  const valid = { mid: line, edge: line, red: v => v === true, kerb: v => v === false, open: v => [-1, 0, 1].includes(v), bare: v => v in CLASS,
+  const valid = { mid: line, edge: line, red: v => v === true, path: colour, kerb: v => v === false, open: v => [-1, 0, 1].includes(v), bare: v => v in CLASS,
     banks: v => v.length === 2 && v.every(h => h >= 0 && h < 8), cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1,
     roof: v => ['gallery', 'rock'].includes(v.of) && [-1, 1].includes(v.side),
     rail: v => !Object.keys(v).length || ['beam', 'double', 'tubes', 'bars', 'logs', 'wall'].includes(v.of) && (v.of === 'wall' || colour(v.c)) };

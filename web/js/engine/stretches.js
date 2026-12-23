@@ -16,6 +16,7 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //         'wall', c: its colour, side: -1 or 1, there also where it does not fall}, or {}: nothing
 //   roof  what hangs over it, {of: 'gallery' (concrete on columns) or 'rock' (half a tunnel), side: -1 or 1, where the cliff is}
 //   kerb  false: no kerb and pavement, though houses stand there
+//   path  the asphalt of the path beside it, where the map or its country has another
 //   red   a red lane for cyclists down each side, a broken white line along it
 //   banks how high the land stands over a sunken road, left and right, m: earth, or what it was cut into (cut)
 //   cut   of what the slopes it was cut into are, where its region (looks.js) has another
@@ -25,6 +26,7 @@ export const STRETCHES = {
   alpe: [[0, END, { edge: every(3, 6.5) }]],
   angliru: [[0, END, { edge: null }], [11800, END, { open: 0 }]],
   azami: [[0, END, { rail: { of: 'bars', c: '#4c443d' } }], ...[[1500, 3900], [5200, 7400], [9200, 10800]].map(([a, b]) => [a, b, { mid: every(5, 10, { c: WHITE }) }])],
+  arenberg: [[80, 2360, { path: '#7d7873' }]],
   ballon: [[0, END, { edge: null }]],
   bled: [[0, END, { edge: null, rail: { of: 'logs', c: '#4a4036' } }]],
   calobra: [[0, END, { mid: null, rail: { of: 'logs', c: LOGS } }]],
@@ -51,7 +53,7 @@ export const STRETCHES = {
   vrsic: [[0, END, { edge: every(3, 9) }], [4400, 4700, { rail: { of: 'logs', c: '#6a4a38', side: -1 } }], [8500, END, NONE]],
   willunga: [[0, 3000, { mid: {}, edge: every(3, 9) }]],
   zeeland: [[840, 2570, { mid: null, edge: every(3, 12, { in: 1.5 }) }], [7320, 8710, { mid: null, edge: every(3, 12, { in: 1.5 }) }]],
-  zevenheuvelen: [[1200, 4700, { mid: {}, edge: every(3, 6) }], [5700, 6300, RED]],
+  zevenheuvelen: [[0, END, { path: '#9e9a97' }], [1200, 4700, { mid: {}, edge: every(3, 6) }], [5700, 6300, RED]],
 };
 
 // All of what d m along the route has: an object, the same one all along a stretch.
