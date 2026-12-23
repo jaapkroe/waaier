@@ -124,7 +124,9 @@ jobs:
       # Small, as text in the log too (a JPEG in base64): not everyone who reads it reaches the artifacts.
       - name: What the probe saw
         if: always()
-        run: for f in shots/*.png; do echo "SHOT $f $(convert "$f" -resize 270x -quality 50 jpg:- | base64 -w0)"; done || true
+        run: |
+          sudo apt-get install -y -qq imagemagick > /dev/null || exit 0
+          for f in shots/*.png; do echo "SHOT $f $(convert "$f" -resize 270x -quality 50 jpg:- | base64 -w0)"; done
       - name: What went wrong
         if: failure()
         run: |
