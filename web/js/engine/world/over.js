@@ -122,7 +122,7 @@ export function liftBridges(W) {
       const from = v => Math.max(0, Math.floor(v) - r), to = (v, n) => Math.min(n - 1, Math.ceil(v) + r);
       for (let j = from(cj); j <= to(cj, near.h); j++) for (let q = from(ci); q <= to(ci, near.w); q++) {
         const m = j * near.w + q, dx = near.x(q) - x, dy = near.y(j) - y, far = Math.hypot(dx, dy), u = (dx * (x1 - x0) + dy * (y1 - y0)) / l;
-        const h = z - 0.15 - Math.max(0, far - BANK) / 1.5 - (i ? 0 : Math.max(0, -u)) - Math.max(0, AWAY - 1 - dist[m]);
+        const h = z - 0.07 - Math.max(0, far - BANK) / 1.5 - (i ? 0 : Math.max(0, -u)) - Math.max(0, AWAY - 1 - dist[m]);
         if (far < R && !isWet[m] && h > ground[m]) ground[m] = land.data[m] = h;
       }
     }
