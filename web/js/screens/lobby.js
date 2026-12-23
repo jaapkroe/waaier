@@ -171,9 +171,10 @@ function finishText(f, road) {
 
 // What a ride takes of a workout: one of ours keeps its id, for a plan to see it was ridden.
 const plain = w => ({ name: nameOf(w), steps: w.steps, ...(w.id ? { id: w.id } : {}), ...(w.about ? { about: w.about } : {}), ...(w.test ? { test: true } : {}) });
-// The workout to start from: the next one of a plan, or sweet spot.
+// The workout to start from: the next one of a plan; without one an easy ride,
+// or for who trains (their level) or knows their FTP sweet spot.
 const ours = id => WORKOUTS.find(w => w.id === id);
-const suggested = () => ours(next(store.get('schedule'))?.id) || ours('sweet');
+const suggested = () => ours(next(store.get('schedule'))?.id) || ours(me.ftp || ['fit', 'race'].includes(me.level) ? 'sweet' : 'easy');
 const top = w => Math.max(...w.steps.map(s => (Array.isArray(s.p) ? Math.max(...s.p) : s.p)));
 // A ramp test has no end of its own: you ride until you cannot go on. How
 // long that is for the FTP it is ridden by, as on the bike.

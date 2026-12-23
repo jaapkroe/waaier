@@ -893,8 +893,17 @@ try {
   const tap = (name, o = {}) => q.page.getByRole('button', { name, exact: true, ...o }).click();
   await demo(q.page);
   await legs(q.page, 300);
-  await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
   const sheet = q.page.getByRole('dialog', { name: 'Alleen rijden' });
+  // The workout set ready the first time: an easy one, but for who trains or knows their FTP.
+  for (const [ftp, level, name] of [[0, 'new', 'Rustig rijden'], [0, 'some', 'Rustig rijden'], [0, 'fit', 'Sweetspot 3×10'], [250, 'some', 'Sweetspot 3×10']]) {
+    await q.page.evaluate(async x => { localStorage.removeItem('waaier.solo'); (await import('/js/main.js')).changeMe(x); }, { ftp, level });
+    await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
+    await sheet.getByRole('radio', { name: 'Training' }).click();
+    assert.equal(await sheet.locator('.pick b').first().innerText(), name, `${ftp} W, ${level}`);
+    await q.page.keyboard.press('Escape');
+  }
+  await q.page.evaluate(() => localStorage.removeItem('waaier.solo'));
+  await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
   const groupRow = sheet.getByRole('button', { name: /Wie er meerijdt/ });
   assert.match(await groupRow.innerText(), /^Ieder voor zich · 2 computerrijders, zoals jij/, 'two riders like you, at first');
   const solo = () => q.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan);
