@@ -5,6 +5,7 @@ import { beltAt } from './kinds.js';
 import { GRASS, PAVED, ROCK, SEA, TOWN, WATER } from './land.js';
 import { EX, ROAD_STEP } from './levels.js';
 import { cellKey, smooth, toLine } from './maths.js';
+import { crossingOf } from './over.js';
 
 // How high the water lies.
 export function layWater(W) {
@@ -95,11 +96,12 @@ export function shapeLand(W) {
     const C = 50, sx = Math.floor(near.x0 / C) * C, sy = Math.ceil(near.y1 / C) * C;
     const cw = Math.ceil((near.x0 + near.w * near.cell - sx) / C) + 1, ch = Math.ceil((sy - near.y1 + near.h * near.cell) / C) + 1;
     const B = 300, bins = new Map();
-    // Not from a bridge, nor from its ramps (within 150 m): their height is
-    // the bridge's, not the land's.
-    const nearDeck = new Uint8Array(road.length);
-    for (let n = 0; n < road.length; n++) if (deck[n] === 1) for (let k = Math.max(0, n - 60); k <= Math.min(road.length - 1, n + 60); k++) nearDeck[k] = 1;
-    for (const p of road.filter((_, n) => n % 10 === 0 && !nearDeck[n])) {
+    // Not from a bridge, nor from its ramps (within 150 m), nor from where
+    // ours goes down under another: their height is not the land's.
+    const own = new Uint8Array(road.length).fill(1), not = n => own.fill(0, Math.max(0, n - 60), n + 61);
+    for (let n = 0; n < road.length; n++) if (deck[n] === 1) not(n);
+    for (const [, , pts, bridge] of W.world.roads || []) if (bridge === 1) { const n = crossingOf(W, pts); if (n >= 0) not(n); }
+    for (const p of road.filter((_, n) => n % 10 === 0 && own[n])) {
       const key = cellKey(Math.floor(p.x / B), Math.floor(p.y / B));
       (bins.get(key) || bins.set(key, []).get(key)).push([p.x, p.y, p.z - near.at(p.x, p.y)]);
     }

@@ -5,6 +5,7 @@ import { REGIONS } from '../web/js/engine/looks.js';
 import { CLASS, WATER, WATER_MAT } from '../web/js/engine/world/land.js';
 import { EX } from '../web/js/engine/world/levels.js';
 import { STRETCHES, stretchAt } from '../web/js/engine/stretches.js';
+import { goUnder } from '../routes/under.mjs';
 
 // The road's cross-section (web/js/engine/world/sides.js) on small worlds
 // made here: a road 600 m north, of the map's class k, over land of class
@@ -278,6 +279,23 @@ test('a road of the map on a bridge over ours goes clear over it, on a deck the 
   // A footpath's bridge begun beside ours is no bridge over it.
   const low = world({ z: () => 100, land: 5, roads: [['footway', null, [[2, 200], [14, 200]], 1]] });
   assert.ok(over(low.s, 0, 200)[0][0] < 100.1);
+});
+
+test('on level land ours dips under a main road, which stays level; no hill is built for it, and a street climbs over ours as before', () => {
+  const lines = (k, x = 30) => [[k, null, [[-250, 300], [-x, 300]]], [k, null, [[-x, 300], [x, 300]], 1], [k, null, [[x, 300], [250, 300]]]];
+  const flat = { z: () => 100, land: 4, style: 'nl', country: 'NL' }, main = world({ ...flat, roads: lines('primary') }), lower = goUnder(main.world, main.route);
+  near(Math.max(...lower), 5.3, 0.4, 'a street with lorries goes 4.6 m under its deck');
+  near(lower.indexOf(Math.max(...lower)), 30, 1, 'where they cross');
+  for (let i = 1; i < lower.length; i++) near(lower[i], lower[i - 1], 10 / 14 + 0.01, 'no steeper than a road goes');
+  const path = world({ ...flat, k: 'cycleway', roads: lines('primary') });
+  near(Math.max(...goUnder(path.world, path.route)), 3.9, 0.4, 'a path less deep');
+  // Not under a street, which may climb; nor where the land it comes from lies as high as its deck.
+  assert.equal(goUnder(...(({ world: w, route }) => [w, route])(world({ ...flat, roads: lines('residential') }))), null);
+  assert.equal(goUnder(...(({ world: w, route }) => [w, route])(world({ ...flat, z: x => 100 + 6 * Math.min(1, Math.max(0, (Math.abs(x) - 10) / 15)), roads: lines('primary') }))), null);
+  // So drawn, the main road is level from end to end, and the land beside it as the map has it.
+  const { s } = world({ ...flat, runs: (x, y) => 100 - lower[Math.round(y / 10)], roads: lines('primary') });
+  for (let x = -240; x <= 240; x += 5) near(over(s, x, 300).find(([, of]) => of === 'asphalt')[0], 100, 0.6, `the main road ${x} m aside`);
+  for (const x of [-120, 120]) for (const y of [280, 320]) near(top(s, x, y)[0], 100, 0.5, `the land at ${x}, ${y}`);
 });
 
 test('a stretch of a route has its own lines, rail, red lanes and banks, where its country has others', () => {

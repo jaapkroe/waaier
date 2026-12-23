@@ -11,6 +11,7 @@ import { build, meters, pack, parseGpx, unpack } from '../web/js/engine/route.js
 import * as scenery from '../web/js/engine/scenery.js';
 import { sketch } from '../web/js/engine/tiles.js';
 import { around as make } from './around.mjs';
+import { goUnder } from './under.mjs';
 
 const NAMES = {
   zeeland: { name: 'Oosterscheldekering', smooth: 500, land: 'NL', hint: ['Vlak, en altijd wind', 'Flat, made for drafting'] },
@@ -117,6 +118,8 @@ const out = Object.entries(NAMES).map(([id, m]) => {
   if (existsSync(world)) {
     const b = gunzipSync(readFileSync(world));
     const w = scenery.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+    const lower = goUnder(w, unpack(pack(r)));
+    if (lower) { r.ele = r.ele.map((z, i) => z - lower[i]); console.log(`${id}: ${Math.max(...lower).toFixed(1)} m down under a main road`); }
     const u = unpack(pack(r));
     water = scenery.waters(w, u);
     if (water.length) console.log(`${id}: water on both sides ${water.map(([a, b, k]) => `${a}–${b} m${k ? ' on piers' : ''}`).join(', ')}`);

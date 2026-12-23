@@ -27,7 +27,7 @@ export function drawRails(W) {
       // between them a point each 2 m, to find where it crosses ours.
       const run = runOf(pts, (x, y) => G.at(x, y)), k = run.length - 1;
       if (!(run[k][3] >= 1)) continue;
-      const up = lifted(W, run, RAIL_CLEAR, DH, RAIL_GRADE);
+      const up = lifted(W, run, () => RAIL_CLEAR, DH, RAIL_GRADE);
       if (up[0][2] > run[0][2]) raised.set(spot(pts[0]), up[0][2]);
       if (up[k][2] > run[k][2]) raised.set(spot(pts.at(-1)), up[k][2]);
       // The map's points, and those between where it rises for ours.

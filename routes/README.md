@@ -8,6 +8,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 | `<id>.gpx` | a route from a GPX file: made by `route.py`, or published by others (the NK 2026 lap) |
 | `routes.mjs` | builds `web/routes.json` and `web/roads/` from both; each route's name, country (`land`), hint and smoothing are in its `NAMES` |
 | `around.mjs` | what stands round a route, small, for the drawn road: `around` in `web/roads/<id>.json`, from its world ([the drawn road](../docs/world3d.md#the-drawn-road)) |
+| `under.mjs` | where a route goes under a main road on level land, for its heights: the height map has the road on top |
 | `route.py` | a route over the roads of Overture Maps, through the points in its `ROUTES`, as `<id>.gpx` |
 | `worlds.mjs` | how each route's world is baked: how far round it, the zoom of its heights, its region, how far one sees, its signs |
 | `bake.mjs` | a route's world, with `web/js/engine/bake.js` → `web/worlds/<id>.bin` ([the format](../docs/world3d.md)); also as the server bakes a rider's own route, in pieces |
@@ -18,7 +19,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
     /tmp/v/bin/python routes/route.py ballon   # → routes/ballon.gpx, for a route over Overture's roads
     node routes/routes.mjs                     # → web/routes.json, web/roads/<id>.json
     make worlds IDS=ballon                     # → web/worlds/ballon.bin
-    node routes/routes.mjs                     # again: the water, the road's surface and what stands round it come from the world
+    node routes/routes.mjs                     # again: the water, the road's surface, what stands round it and its dips come from the world
 
 The worlds are not in git (`.gitignore`): a checkout has none until they are
 made. `make worlds` bakes them all with Node, `IDS="alpe ballon"` some. It

@@ -2,7 +2,7 @@
 // road: a road or a path here, a railway's in rails.js. The map says where a
 // bridge is, not how high (docs/world3d.md, "The other roads").
 import { sideOf } from './classes.js';
-import { DECK, OVER_CLEAR, OVER_GRADE } from './levels.js';
+import { DECK, OVER_CLEAR, OVER_GRADE, PATH_CLEAR, PATH_WIDE } from './levels.js';
 import { hex, spot } from './maths.js';
 
 const AWAY = 18;  // m from the middle of ours to where such a bridge ends: there the land is its own again (heights.js)
@@ -24,11 +24,29 @@ export function runOf(pts, heightAt) {
   return run;
 }
 
-// Such a run, clear of our road where it crosses that, by `clear` m and its own depth, and down from there no steeper than 1 in `grade`.
+// Where one of the map's bridges goes over ours, which is no bridge there itself: our sample there, or -1. Not where ours rides it, or
+// one beside it on the same, nor where it ends beside ours.
+export function crossingOf({ road, around, nearRoad, deck }, pts) {
+  let at = -1, ours = false;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [[x0, y0], [x1, y1]] = [pts[i], pts[i + 1]], dir = Math.atan2(x1 - x0, y1 - y0), n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    around(mx, my, 8, p => { ours ||= Math.abs(Math.cos(dir - p.dir)) > 0.9 && Math.hypot(mx - p.x, my - p.y) < 8; });
+    for (let t = 0; t < n && at < 0; t++) {
+      const hit = nearRoad(x0 + ((x1 - x0) * t) / n, y0 + ((y1 - y0) * t) / n, 5);
+      if (hit.n >= 0 && hit.d < 1.3 && Math.abs(Math.sin(dir - road[hit.n].dir)) > 0.5 && !deck[hit.n]) at = hit.n;
+    }
+  }
+  return at < 0 || ours || [pts[0], pts.at(-1)].some(([x, y]) => nearRoad(x, y, 60).d < road[at].q.w / 2 + 1) ? -1 : at;
+}
+
+// How far such a road stays clear of ours at a sample: of a path for bicycles or on foot less than of a street with its lorries.
+export const clearOf = p => (p.q.w <= PATH_WIDE ? PATH_CLEAR : OVER_CLEAR);
+
+// Such a run, clear of our road where it crosses that, by clear(our sample there) m and its own depth, and down from there no steeper than 1 in `grade`.
 export function lifted({ near, road, nearRoad }, run, clear, depth, grade) {
   const need = run.map(([x, y]) => {
-    const hit = near.inside(x, y) ? nearRoad(x, y, 15) : { n: -1 };
-    return hit.n >= 0 && hit.d < road[hit.n].q.w / 2 + clear ? road[hit.n].z + clear + depth : -Infinity;
+    const hit = near.inside(x, y) ? nearRoad(x, y, 15) : { n: -1 }, p = road[hit.n], m = p && clear(p);
+    return p && hit.d < p.q.w / 2 + m ? p.z + m + depth : -Infinity;
   }), k = run.length - 1;
   for (let i = 1; i <= k; i++) need[i] = Math.max(need[i], need[i - 1] - (run[i][3] - run[i - 1][3]) / grade);
   for (let i = k - 1; i >= 0; i--) need[i] = Math.max(need[i], need[i + 1] - (run[i + 1][3] - run[i][3]) / grade);
@@ -55,27 +73,7 @@ export function piers({ near, mine, G, penAt, offRoad, offWays, CONCRETE }, up, 
 // The map's roads on a bridge over ours: from where the land is its own again on one side to there on the other, clear of
 // ours, with the land raised to their ends. overs: of each such road (world.roads), its run.
 export function liftBridges(W) {
-  const { world, S, near, road, deck, around, nearRoad, ground, land, dist, isWet } = W, overs = new Map(), roads = [...(world.roads || [])];
-  // Where a line crosses ours, which is no bridge there itself, or -1.
-  const crossing = pts => {
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [[x0, y0], [x1, y1]] = [pts[i], pts[i + 1]], dir = Math.atan2(x1 - x0, y1 - y0), n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
-      for (let t = 0; t < n; t++) {
-        const hit = nearRoad(x0 + ((x1 - x0) * t) / n, y0 + ((y1 - y0) * t) / n, 5);
-        if (hit.n >= 0 && hit.d < 1.3 && Math.abs(Math.sin(dir - road[hit.n].dir)) > 0.5 && !deck[hit.n]) return hit.n;
-      }
-    }
-    return -1;
-  };
-  // Ours itself on that bridge (it goes over itself), or beside it on the same.
-  const isOurs = pts => {
-    let hit = false;
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [[x0, y0], [x1, y1]] = [pts[i], pts[i + 1]], dir = Math.atan2(x1 - x0, y1 - y0);
-      around((x0 + x1) / 2, (y0 + y1) / 2, 8, p => { hit ||= Math.abs(Math.cos(dir - p.dir)) > 0.9 && Math.hypot((x0 + x1) / 2 - p.x, (y0 + y1) / 2 - p.y) < 8; });
-    }
-    return hit;
-  };
+  const { world, S, near, nearRoad, ground, land, dist, isWet } = W, overs = new Map(), roads = [...(world.roads || [])];
   const off = ([x, y]) => Math.min(60, nearRoad(x, y, 60).d);
   // Which way a line begins, over its first 2 m: the map can have two points in one place.
   const heading = p => { const b = p.find(q => Math.hypot(q[0] - p[0][0], q[1] - p[0][1]) > 2) || p.at(-1); return Math.atan2(b[0] - p[0][0], b[1] - p[0][1]); };
@@ -131,11 +129,11 @@ export function liftBridges(W) {
   };
   for (let r = 0; r < roads.length; r++) {
     if (!roads[r] || roads[r][3] !== 1 || roads[r][2].length < 2) continue;
-    const [k, surf, pts] = roads[r], n = crossing(pts), wide = sideOf([k, surf], S).w;
-    if (n < 0 || isOurs(pts) || [pts[0], pts.at(-1)].some(p => off(p) < road[n].q.w / 2 + 1)) continue;
+    const [k, surf, pts] = roads[r], n = crossingOf(W, pts), wide = sideOf([k, surf], S).w;
+    if (n < 0) continue;
     const line = [...pts], end = goOn(line, k), back = line.reverse(), begin = goOn(back, k), whole = back.reverse();
     const grade = WALKED.test(k) ? STEEP : OVER_GRADE;
-    const run = lifted(W, runOf(whole, (x, y) => land.at(x, y)), OVER_CLEAR, DECK, grade), all = run.at(-1)[3];
+    const run = lifted(W, runOf(whole, (x, y) => land.at(x, y)), clearOf, DECK, grade), all = run.at(-1)[3];
     roads[r] = [k, surf, whole, 1];
     overs.set(roads[r], { run, wide });
     // Where it ends above the land, that comes up to it, and goes down again along the road that goes on.
