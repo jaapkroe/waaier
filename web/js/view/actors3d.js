@@ -348,6 +348,7 @@ export class Actors {
       if (!sun) {
         gl.uniform1i(u.uCoat, coat.coat || 0);
         gl.uniform1f(u.uShines, folk || coat.of || /^(flag|umbrella)/.test(m.kind) ? 0 : 0.75);
+        gl.uniform1f(u.uThrough, /^(fly|flag)/.test(m.kind) ? 0.6 : 0);
       }
       gl.drawElementsInstanced(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0, n);
       tris += m.tris * n;

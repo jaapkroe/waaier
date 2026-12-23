@@ -195,6 +195,7 @@ uniform int uCoat;
 flat in vec3 vPatch;
 flat in float vLit;
 uniform float uShines; // how much its own paint does
+uniform float uThrough; // how much light comes through it, as through a bird's feathers and a flag; that is in the open, all round
 out vec4 o;
 ${SUNLIT}
 ${LIGHT}
@@ -222,7 +223,7 @@ void main() {
     else c = mix(c, vec3(0.86, 0.8, 0.7), (1.0 - smoothstep(-0.8, -0.35, vN.z)) * 0.8);
   }
   float s = sunlit(n, 1.0) * vSunny;
-  c = graded(c * light(n, s, vAo));
+  c = graded(c * light(n, s, uThrough > 0.0 ? 1.0 : vAo, uThrough));
   if (shines > 0.0) {
     highp vec3 v = normalize(vP), r = reflect(v, n);
     float edge = pow(1.0 - clamp(-dot(v, n), 0.0, 1.0), 4.0);

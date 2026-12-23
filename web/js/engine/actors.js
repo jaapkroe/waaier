@@ -101,6 +101,9 @@ const GENTLE = 0.35, STEEP = 0.7; // the steepest ground (m a m) the big ones st
 const MEADOW = new Set(['meadow', 'grass', 'wet']), SHY = new Set(['deer', 'kangaroo', 'stork', 'heron']);
 
 // What herds.js asks of the land, and its fields near our road, [[a, b]].
+// In a town, HOMES houses or more on a field and those round it, nothing
+// grazes: what is green there is lawns and parks.
+const HOMES = 18;
 function fieldsOf(land) {
   const { region, road, at, z, free, near, ours } = land, wet = (x, y) => WATER.has(at(x, y)), names = new Set(), fields = [], R = Math.ceil(NEAR / FIELD);
   const round = (x, y, r) => [[r, 0], [-r, 0], [0, r], [0, -r]].map(([i, j]) => [x + i, y + j]);
@@ -111,8 +114,16 @@ function fieldsOf(land) {
     names.add(`${a},${b},`);
     for (let i = a - R; i <= a + R; i++) for (let j = b - R; j <= b + R; j++) if (!names.has(`${i},${j}`)) { names.add(`${i},${j}`); fields.push([i, j]); }
   }
+  const homes = new Map(), key = (i, j) => `${i},${j}`;
+  for (const [x, y] of land.homes) { const k = key(Math.floor(x / FIELD), Math.floor(y / FIELD)); homes.set(k, (homes.get(k) || 0) + 1); }
+  const town = (x, y) => {
+    let n = 0;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += homes.get(key(Math.floor(x / FIELD) + i, Math.floor(y / FIELD) + j)) || 0;
+    return n >= HOMES;
+  };
+  const kind = (x, y) => { const k = at(x, y) || ''; return !WATER.has(k) && town(x, y) ? '' : k; };
   const clear = (x, y, r) => (wet(x, y) ? round(x, y, r).every(p => wet(...p)) : free(x, y, r));
-  return { fields, open: { region, ele: z, off: (x, y) => near(x, y).d, kind: (x, y) => at(x, y) || '', clear } };
+  return { fields, open: { region, ele: z, off: (x, y) => near(x, y).d, kind, clear } };
 }
 
 // The animals near our road: herds.js's herds, field by field, those of them
@@ -123,7 +134,7 @@ function fieldsOf(land) {
 // land, z(x, y), free(x, y, r): whether r m round it is off every road,
 // house and thing, and dry, near(x, y) → {d, at}: m to the middle of our
 // road and where along it, ours(d): whether this piece draws it, yards:
-// [{x, y, r}] of farms}. Out: [{kind, x, y, z, dir, size, seed, d, side,
+// [{x, y, r}] of farms, homes: [[x, y]] of all houses, also other pieces'}. Out: [{kind, x, y, z, dir, size, seed, d, side,
 // herd, rank}]; side: m to the right of the road; rank: 0..1, of a detail
 // that draws less than all it draws the lowest.
 export function grazing(land) {
@@ -154,7 +165,7 @@ export function grazing(land) {
     const r = dice(seed, 1, c, side), d = (c + 0.15 + 0.7 * r()) * 100, kind = pick(region.waders, r()), o = side * (land.half(d) + 9 + 45 * r() ** 1.5);
     if (!kind || !ours(d) || land.again(d)) continue;
     const p = land.place(d), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
-    if (MEADOW.has(at(x, y)) && !out.some(a => Math.hypot(a.x - x, a.y - y) < 12)) stand(kind, x, y, r, kind === 'goose' ? 1.5 : 4, k => MEADOW.has(k));
+    if (MEADOW.has(open.kind(x, y)) && !out.some(a => Math.hypot(a.x - x, a.y - y) < 12)) stand(kind, x, y, r, kind === 'goose' ? 1.5 : 4, k => MEADOW.has(k));
   }
   for (const { x, y, r: reach } of land.yards) {
     const r = dice(seed, 2, Math.round(x), Math.round(y)), a = r() * 7;
@@ -176,12 +187,13 @@ export function circling(land) {
     const r = dice(seed, 4, c), d = (c + 0.1 + 0.8 * r()) * CIRCLES, side = r() < 0.5 ? -1 : 1, u = r(), s = r();
     if (!ours(d) || again(d)) continue;
     const water = [30, 80, 140].flatMap(m => [-m, m]).find(m => at(...place(d, m)) === 'sea' || (at(...place(d, m)) === 'water' && at(...place(d, m * 1.4)) === 'water'));
-    const o = water || side * (25 + 45 * r()), [x, y] = place(d, o);
+    // Gulls by a road along the water hang over it as over the water, low: there one sees them.
+    const o = Math.abs(water) === 30 ? Math.sign(water) * 12 : water || side * (25 + 45 * r()), [x, y] = place(d, o);
     if (u > (water ? 0.85 : hill ? 0.35 : 0.1)) continue;
     const wide = water ? 9 + 9 * r() : 12 + 14 * r();
     // Over the ground there, and over the road where that falls away.
     out.push({ bird: water ? 'gull' : raptor, x, y, z: Math.max(z(x, y), land.place(d).z), n: water ? 3 + Math.floor(r() * 5) : 1 + Math.floor(r() * 2.4),
-      over: water ? 9 + 9 * r() : 13 + 17 * r(),
+      over: water ? 5 + 6 * r() : 13 + 17 * r(),
       wide, turn: wide * 0.8, way: r() < 0.5 ? 1 : -1, seed: s, d, side: o });
   }
   return out;

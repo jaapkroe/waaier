@@ -349,8 +349,9 @@ Who lives, stands and drives there, from the map, the route and a seed that
 comes of them, so every rider sees the same cow at the same place. The
 herds, the flocks that fly up and the tractors on the land are those of the
 drawn road (`web/js/engine/herds.js`), field by field, on ground that is not
-too steep for them; besides them storks, herons and geese in the meadows,
-hens by a farm, and birds that circle over the hills and the water. Cars
+too steep for them, and not in a town (`HOMES`); besides them storks, herons and geese in the meadows,
+hens by a farm, and birds that circle over the hills and the water, gulls
+low where the road runs along it. Cars
 stand along a village's streets, on the drives of its houses and, with a
 camper, at a viewpoint and where the verge of a hill road is level. What is
 wild keeps away from a crowd (`SHY`). A ride with a finish is a race, and

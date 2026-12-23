@@ -27,7 +27,7 @@ const flat = (over = {}) => {
     id: 'alpe', code: 'FR', seed: 7, region: REGIONS.nl, keep: 1, total, loop: false, step: STEP, road, houses, yards: [], views: [],
     place: d => ({ x: 0, y: d, z: 0, dir: 0 }), half: () => 3.2, ours: () => true, again: () => false, town: n => n * STEP > 2000, bare: (n, e) => !!road[n] && !wet(e * 13, n * STEP),
     both: () => false, wheels: () => true, at: (x, y) => (wet(x, y) ? 'water' : y > 2000 ? 'town' : 'meadow'), z: () => 0, mine: () => true, inside: (x, y) => y >= 0 && y <= total && Math.abs(x) < 400,
-    far: x => Math.abs(x), near: (x, y) => (y < 0 || y > total ? { d: 1e3, at: -1e9 } : { d: Math.abs(x), at: y }), width: () => 5.8, roads: [['tertiary', null, side, 0]],
+    far: x => Math.abs(x), near: (x, y) => (y < 0 || y > total ? { d: 1e3, at: -1e9 } : { d: Math.abs(x), at: y }), width: () => 5.8, roads: [['tertiary', null, side, 0]], homes: houses.map(h => [h.x, h.y]),
     free: (x, y, r) => !wet(x, y) && !inHouse(x, y, r) && Math.abs(x) > 3.2 + r && Math.abs(x + 60) > 2.9 + r,
     street: (x, y) => ({ d: Math.abs(x) - 3.2, u: [-Math.sign(x), 0] }), inHouse, wet, ...over,
   };
@@ -84,6 +84,15 @@ test('in a race the crowd is full near the top of a climb everyone knows, and th
   assert.ok(low.length < all.length * 0.45 && low.length > all.length * 0.25);
   const key = a => `${a.kind} ${a.x} ${a.y}`, have = new Set(all.map(key));
   assert.ok(low.every(a => have.has(key(a))));
+});
+
+// A town's lawns and parks are no pasture, however green the map has them; and
+// gulls fly where a rider by the water has them in the picture.
+test('nothing grazes in a town, and gulls keep low over the road by the water', () => {
+  const { still, birds } = A.actors(climb, flat({ at: (x, y) => (x > 12 && y > 1000 && y < 1400 ? 'sea' : 'grass'), wet: () => false }), QUIET, []);
+  const grazers = still.filter(a => A.ANIMALS[a.kind] && !A.ANIMALS[a.kind].swims && Math.abs(a.x) < 80).map(a => a.y), gulls = birds.filter(b => b.bird === 'gull');
+  assert.ok(grazers.some(y => y < 1900) && !grazers.some(y => y > 2100 && y < 2900), grazers.map(Math.round).join());
+  assert.ok(gulls.length && gulls.every(b => Math.abs(b.side) < 20 && b.over < 12));
 });
 
 // A ride without a finish is no race: nobody cheers in every bend, but there are some to see.
