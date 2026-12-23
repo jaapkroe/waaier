@@ -172,9 +172,11 @@ export function planSides(W) {
   // road's end within 10 m of ours (the corner of the map's that ours cuts
   // where it turns), is ours too. One that crosses ours where ours is no
   // bridge meets it: a crossing, its two halves two arms (not drawn over ours).
-  // Where it is on a deck of its own, or just before or after it: there the others go on under it.
-  const decked = n => { for (let t = Math.max(0, n - 4); t <= Math.min(road.length - 1, n + 4); t++) if (deck[t]) return true; return false; };
-  const aloft = n => { for (let t = Math.max(0, n - 4); t <= Math.min(road.length - 1, n + 4); t++) if (deck[t] || raised[t]) return true; return false; };
+  // Where it is on a deck (or on a little bridge of the map's, just before it and after it): there the others go on under it. At
+  // the end of a deck they meet it.
+  const by = (n, is) => { for (let t = Math.max(0, n - 4); t <= Math.min(road.length - 1, n + 4); t++) if (is(t)) return true; return false; };
+  const decked = n => deck[n] === 1 || by(n, t => deck[t] === 2), atTip = (n, by) => tips.some(t => Math.abs(t.n - n) <= by);
+  const aloft = n => (deck[n] === 1 && !atTip(n, 1)) || by(n, t => deck[t] === 2 || (raised[t] && !deck[t]));
   for (const r of sides) {
     const { P } = r, n = P.length, near10 = p => { const h = nearRoad(p.x, p.y, 15); return h.n >= 0 && h.d < 10; };
     if (r.bridge !== 1) for (let i = 1; i < n - 1; i++) {
@@ -196,12 +198,12 @@ export function planSides(W) {
       i = j + 1;
     }
   }
-  Object.assign(W, { sides, rankAt, aloft, decked });
+  Object.assign(W, { sides, rankAt, aloft, decked, atTip });
 }
 
 // Those as ways, and the junctions where they meet each other and ours.
 export function joinWays(W) {
-  const { route, road, place, around, nearRoad, onRoad, deck, sides, rankAt, aloft, decked, ring } = W;
+  const { route, road, place, around, nearRoad, onRoad, deck, sides, rankAt, aloft, decked, atTip, ring } = W;
   // Each run a way (paving.js): its line widened to its width, square
   // across where the run was cut off (the water, the edge of the world),
   // round where its road ends. One that comes onto ours (its end on ours,
@@ -460,7 +462,7 @@ export function joinWays(W) {
     if (J.d0 === undefined) continue;
     const { d0, n0, main } = J, by = [...K.kerbs.map(k => k.shape), ...arms.filter(a => a.way?.band).map(a => a.way.band)];
     const open = n => {
-      if (deck[n]) return; // they go under it
+      if (deck[n] && !(atTip(n, 2) && atTip(n0, 5))) return; // they go under it
       const p = road[n], o = p.q.w / 2 + 0.3, lx = -Math.cos(p.dir), ly = Math.sin(p.dir);
       if (covers(by, p.x + lx * o, p.y + ly * o)) mouth[0][n] = 1;
       if (covers(by, p.x - lx * o, p.y - ly * o)) mouth[1][n] = 1;

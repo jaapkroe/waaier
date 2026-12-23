@@ -237,6 +237,17 @@ test('the roads beside ours come onto a bridge without a gap or a step, also whe
   assert.ok(over(s, 5, 242, ['road']).some(([z]) => z < 99.5 && z > 99), 'the wall under its end');
 });
 
+test('a road that meets ours at the end of a bridge has its corners there, and no railing across it', () => {
+  const { s } = river({ line: [[0, 238], [0, 362]], bridges: [['tertiary', null, [[-60, 232], [0, 232], [60, 232]]]] });
+  for (const e of [-1, 1]) assert.equal(top(s, e * 4, 228)[1], 'asphalt', 'the corner is round');
+  near(top(s, 0, 232)[0], 100, 0.02, 'ours lies on top');
+  const { round, box } = s.fits;
+  for (const f of [round, box]) for (let i = 0, v = new DataView(f.buffer, f.byteOffset); i < f.length / 32; i++) {
+    const [x, y] = [v.getFloat32(i * 32, true), v.getFloat32(i * 32 + 4, true)];
+    assert.ok(Math.abs(y - 232) > 2.9 || Math.abs(x) > 8, `something stands on it at ${x}, ${y}`);
+  }
+});
+
 test('a street along the foot of a bridge, just past its wall, goes level under it', () => {
   // Ours comes to it on a bank 2.8 m high over a valley floor.
   const floor = (x, y) => 100 - 2.8 * Math.min(1, Math.max(0, (y - 150) / 30)) * Math.min(1, Math.max(0, (450 - y) / 30));
@@ -327,6 +338,9 @@ test('on level land ours dips under a main road, which stays level; no hill is b
   const { s } = world({ ...flat, runs: (x, y) => 100 - lower[Math.round(y / 10)], roads: lines('primary') });
   for (let x = -240; x <= 240; x += 5) near(over(s, x, 300).find(([, of]) => of === 'asphalt')[0], 100, 0.6, `the main road ${x} m aside`);
   for (const x of [-120, 120]) for (const y of [280, 320]) near(top(s, x, y)[0], 100, 0.5, `the land at ${x}, ${y}`);
+  // A ditch beside it lies lower than who rides there, and no water runs down to us.
+  const wet = world({ ...flat, land: (x, y) => (x > 16 && x < 42 && y > 200 && y < 400 ? WATER : 4), runs: (x, y) => 100 - lower[Math.round(y / 10)], roads: lines('primary') }).s;
+  for (let y = 270; y <= 330; y += 10) assert.ok(over(wet, 30, y).at(-1)[0] < 100 - Math.max(...lower) - 0.2, `water at ${over(wet, 30, y).at(-1)[0]} m`);
 });
 
 test('a stretch of a route has its own lines, rail, red lanes and banks, where its country has others', () => {

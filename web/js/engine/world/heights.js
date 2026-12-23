@@ -92,6 +92,8 @@ export function shapeLand(W) {
   // height, smoothly, and less and less up to 300 m from it. On a grid of
   // 50 m of the frame (so the same in every piece of a world), from the
   // difference every 25 m of road, each weighed by how near.
+  // Where a road of the map's goes over ours, our sample there.
+  const under = (W.world.roads || []).filter(r => r[3] === 1).map(r => crossingOf(W, r[2])).filter(n => n >= 0);
   const shift = (() => {
     const C = 50, sx = Math.floor(near.x0 / C) * C, sy = Math.ceil(near.y1 / C) * C;
     const cw = Math.ceil((near.x0 + near.w * near.cell - sx) / C) + 1, ch = Math.ceil((sy - near.y1 + near.h * near.cell) / C) + 1;
@@ -100,7 +102,7 @@ export function shapeLand(W) {
     // ours goes down under another: their height is not the land's.
     const own = new Uint8Array(road.length).fill(1), not = n => own.fill(0, Math.max(0, n - 60), n + 61);
     for (let n = 0; n < road.length; n++) if (deck[n] === 1) not(n);
-    for (const [, , pts, bridge] of W.world.roads || []) if (bridge === 1) { const n = crossingOf(W, pts); if (n >= 0) not(n); }
+    under.forEach(not);
     for (const p of road.filter((_, n) => n % 10 === 0 && own[n])) {
       const key = cellKey(Math.floor(p.x / B), Math.floor(p.y / B));
       (bins.get(key) || bins.set(key, []).get(key)).push([p.x, p.y, p.z - near.at(p.x, p.y)]);
@@ -126,10 +128,20 @@ export function shapeLand(W) {
     const n = from[k] === 0 ? 0 : from[k] === Math.fround(road[last].d) ? last : -1, on = n < 0 ? 0 : past(n, x, y) / Math.max(1, dist[k]), p = road[n];
     return on < 0.2 ? z : z + (dem + (p.z - near.at(p.x, p.y) - shift.at(p.x, p.y)) * smooth(R, 5, dist[k]) - z) * smooth(0.2, 0.8, on);
   };
+  // Where ours goes down there, the water beside it (within 60 m) lies lower than ours, and at its own height again 150 m off: how much lower.
+  const sinks = under.map(n => {
+    const p = road[n], c = near.cell, i0 = Math.round((p.x - near.x0) / c), j0 = Math.round((near.y1 - p.y) / c), r = Math.ceil(60 / c);
+    let high = -Infinity;
+    for (let j = Math.max(0, j0 - r); j <= Math.min(near.h - 1, j0 + r); j++) for (let i = Math.max(0, i0 - r); i <= Math.min(near.w - 1, i0 + r); i++) {
+      if (isWet[j * near.w + i]) high = Math.max(high, flat[j * near.w + i] + shift.at(near.x(i), near.y(j)));
+    }
+    return [p, high + 0.6 - p.z];
+  }).filter(([, by]) => by > 0);
+  const sunk = (x, y) => Math.max(0, ...sinks.map(([p, by]) => by * smooth(150, 60, Math.hypot(x - p.x, y - p.y))));
   const land = new Float32Array(N), ground = new Float32Array(N);
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
     const k = j * near.w + i, water = isWet[k];
-    const dem = (land[k] = (water ? flat[k] : near.data[k]) + shift.at(near.x(i), near.y(j)));
+    const dem = (land[k] = (water ? flat[k] - sunk(near.x(i), near.y(j)) : near.data[k]) + shift.at(near.x(i), near.y(j)));
     const its = off[k] > R || water || bridged[k] ? dem : beyond(k, near.x(i), near.y(j), dem, top[k] + (dem - top[k]) * blendTo(off[k]));
     ground[k] = Math.min(cap[k], its);
   }
