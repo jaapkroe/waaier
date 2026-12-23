@@ -548,7 +548,7 @@ function ground(s, say) {
       const ends = [q.map, q.through, deck[q.n] ? q.map : q.road, q.side ?? q.map], lo = Math.min(...ends), hi = Math.max(...ends) + q.bank, by = q.z > hi ? q.z - hi : q.z < lo ? q.z - lo : 0;
       if (Math.abs(by) > most) off.push({ ...q, size: Math.abs(by) * 6, what: `${Math.abs(by).toFixed(1)} m ${by > 0 ? 'over' : 'under'} both the height map and our road` });
       if (q.wet || q.side !== null) return;
-      const [w, r, ...maps] = ['z', 'road', 'map', 'through'].map(k => q[k] - mean(row, i, K, v => v[k])), m = maps.reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a));
+      const [w, r, m] = ['z', 'road', 'map'].map(k => q[k] - mean(row, i, K, v => v[k]));
       // More than the map does there, not less.
       if (Math.abs(w) > 1 && Math.abs(r) < 0.4 && (w - m) * Math.sign(w) > 0.6 * Math.abs(w)) waves.push({ ...q, size: Math.abs(w) * 8, what: `${w > 0 ? 'a hump' : 'a hollow'} of ${Math.abs(w).toFixed(1)} m; the height map ${m.toFixed(1)}` });
     });
