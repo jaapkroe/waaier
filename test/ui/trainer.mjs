@@ -513,7 +513,8 @@ try {
     const side = d => {
       // All of it made at once; the busy road lies beside the path on one side.
       Object.assign(w, { cam: null, patience: Infinity }).draw({ route, d, riders: [], dt: 0.03 });
-      return [5, c.width - 5].some(x => { const [r, , b] = c.getContext('2d').getImageData(x, Math.round(c.height * 0.62), 1, 1).data; return b > r + 40; }) ? 'water' : 'land';
+      const blue = (x, y) => { const [r, , b] = c.getContext('2d').getImageData(x, Math.round(c.height * y), 1, 1).data; return b > r + 40; };
+      return [5, c.width - 5].some(x => [0.54, 0.58, 0.62].some(y => blue(x, y))) ? 'water' : 'land'; // at one height it may be the handrail
     };
     const out = [1100, 5000, 8000, 2 * route.total - 1100, 2 * route.total - 5000].map(side);
     c.remove();
