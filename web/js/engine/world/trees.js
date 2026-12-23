@@ -26,7 +26,7 @@ const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 // The trees, the bushes and the vines.
 export function plantTrees(W) {
   const {
-    world, detail, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, onYard,
+    world, detail, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, onYard, noTree,
     decks, offWays, stood, beside,
   } = W;
   phase('trees');
@@ -64,7 +64,7 @@ export function plantTrees(W) {
     }
     if (!offWays(size * wide, decks)(x, y)) return false;
     if (dRoad < 30 && Math.hypot(G.at(x + 3, y) - G.at(x - 3, y), G.at(x, y + 3) - G.at(x, y - 3)) > 6.5) return false;
-    if (dRoad < 500 && (inHouse(x, y, low ? 0.5 : 1.5) || onYard(x, y))) return false;
+    if (dRoad < 500 && (inHouse(x, y, low ? 0.5 : 1.5) || onYard(x, y) || noTree(x, y))) return false;
     // Nor on the very edge of water, but willows and bushes.
     if (!low && kind !== 'willow' && dRoad < 160 && SHORE.some(([a, b]) => WATERS.includes(cls.nearest(x + a, y + b)))) return false;
     if (!offWays(low ? size * wide : 0.6)(x, y)) return false;

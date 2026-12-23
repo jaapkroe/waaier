@@ -7,13 +7,13 @@ import { hash, hex } from './maths.js';
 
 // What stands on its own: street furniture, towers, monuments.
 export function drawPoints(W) {
-  const { world, detail, ours, mine, phase, near, road, nearRoad, deck, G, penAt, far2, offWays, onTop, facing, inHouse, ctx } = W;
+  const { world, detail, ours, mine, phase, near, road, nearRoad, deck, G, penAt, far2, offWays, onTop, facing, inHouse, cleared, ctx } = W;
   phase('things');
   // Street furniture, towers, wind turbines, monuments; a zebra where one
   // crosses our road.
   const ZEBRA = hex('#f2f2ee');
   for (const [kind, x, y, ht = 0, more = 0] of world.points || []) {
-    if (!near.inside(x, y)) continue;
+    if (!near.inside(x, y) || cleared(x, y)) continue;
     const hit = nearRoad(x, y, 30), p = hit.n >= 0 ? road[hit.n] : null;
     if (kind === 'crossing') {
       if (!p || hit.d > p.q.w / 2 || p.q.w < 5 || deck[hit.n] || detail === 0 || !ours(p.d)) continue;

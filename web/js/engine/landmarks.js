@@ -7,10 +7,10 @@
 import { hash, hex, made } from './things.js';
 
 const WHITE = hex('#e6e4dc'), RUBBLE = hex('#a89d8a'), OCHRE = hex('#b08f62'), CONCRETE = hex('#8d8370'), PALE = hex('#ccd3d7'), TUBE = hex('#eceeee'), DARK = hex('#3b3f44');
-const RED = hex('#b23a30'), IRON = hex('#4d4a46'), TILES = hex('#8f4a38'), GREEN = hex('#2f5a3e'), CREAM = hex('#e9e2cf'), LEAF = ['#4d5f30', '#586b38', '#43552c'].map(hex);
+const RED = hex('#b23a30'), IRON = hex('#4d4a46'), TILES = hex('#8f4a38'), GREEN = hex('#2f5a3e'), CREAM = hex('#e9e2cf'), FIRS = ['#33482a', '#3d5430', '#2c4027'].map(hex);
 
 // at: [latitude, longitude] of its middle; ang: how far its length is turned, degrees anticlockwise from east;
-// clear: the map's own buildings within so many m of it are left out; draw: one of DRAW, below, in their place;
+// clear: what the map itself has within so many m of it is left out; bare: no tree stands within so many m; draw: one of DRAW, below, in their place;
 // dress: how those within r m look, over what the map and their region say (look: of looks.js's REGIONS; the rest of house.js's h).
 export const LANDMARKS = [
   // The tower on the Ventoux, and the weather station at its foot.
@@ -25,7 +25,7 @@ export const LANDMARKS = [
   { at: [47.118455, 12.82893], ang: 30, clear: 6, draw: 'cairn' },
   // The church on the island of Bled, and the castle on its cliff.
   { at: [46.36240, 14.09012], ang: 13, clear: 95, draw: 'isle' },
-  { at: [46.36985, 14.10060], ang: -36, draw: 'keep', dress: { r: 75, roof: 'hipped', more: { fc: '#ddd2bd', rc: '#8a4a3a', rm: 'roof_tiles' },
+  { at: [46.36985, 14.10060], ang: -36, bare: 74, draw: 'keep', dress: { r: 75, roof: 'hipped', more: { fc: '#ddd2bd', rc: '#8a4a3a', rm: 'roof_tiles' },
     look: { uppers: 0, balconies: 0, porch: 0, shuts: 0, flowers: 0, pitch: 44, window: [0.8, 1.2], eaves: 0.4 } } },
   // The winding towers of the mine of Arenberg.
   { at: [50.38511, 3.42670], ang: 33, clear: 9, draw: 'winding' },
@@ -41,7 +41,7 @@ export const LANDMARKS = [
   // The name of the slope of the sundial, in white letters among the vines over the Moselle.
   { at: [49.947023, 7.040172], ang: -25, draw: 'letters', text: 'WEHLENER SONNENUHR' },
   // The cross on Mount Royal.
-  { at: [45.5086, -73.5874], ang: 35, draw: 'cross' },
+  { at: [45.5086, -73.5874], ang: 35, bare: 18, draw: 'cross' },
 ];
 
 // Bridges as they are, within r m of a place. ours: how the arch over the river goes on a bridge of our road ('truss': two ribs of lattice;
@@ -250,7 +250,7 @@ export const DRAW = {
       const a = (k / 34) * 2 * Math.PI + hash(k) * 0.12, t = 0.25 + 0.65 * hash(k * 3.1);
       if (Math.abs(Math.sin(a) + 1) < 0.06) continue;
       const [px, py] = at(Math.cos(a) * (27 + 31 * t), Math.sin(a) * (19 + 21 * t)), r = 4 + 2.4 * hash(k * 7), z = top - 12 * t;
-      P.blob(px, py, z + r * 0.95, r, r, r * 1.25, LEAF[k % 3], 7, hash(k * 5));
+      P.cone(px, py, z + 1, z + 7 + 2 * r, r * 0.55, 8, FIRS[k % 3], k);
     }
     for (let k = 0; k < 10; k++) { const [px, py] = at(0, -20 - k * 2.6); P.box(px, py, z0 - 1, 5.5, 2.8, 12.6 - k * 1.2, ang, hex('#b3aa97'), hex('#c2baa8')); }
     const roofed = (u, v, a, b, h, rh, wall) => {

@@ -307,7 +307,8 @@ rows are alike.
   the door, a ridge; further off its walls and a sheet over them.
 - **Fronts.** Its side to the street has its door, its windows one to a bay
   on every floor, or a shop, with its sign, awning and terrace; flats
-  have balconies, a school or an office bands of windows, a farm big doors. A church has
+  have balconies, a school or an office bands of windows, a farm big doors. A church (what the map calls one, or a place of
+  worship with none within 60 m: beside one it is the parish's office) has
   buttresses, a round end and a tower, a mill sails, houses on the Moselle
   half-timbering.
 - **Its garden.** Before a house that stands back from the street a hedge, a wall or
@@ -337,7 +338,7 @@ of its country (`wordsOf`). The smallest are drawn only near (`bits` in
 which the map has a bare outline or nothing, each at its place on the earth (`LANDMARKS`), so
 also beside a road of one's own: the tower on the Ventoux, the Belvédère on the
 Furka, the memorial on the Fuscher Törl, the island church and the castle of Bled, the winding towers of
-Arenberg, the name of the sundial's slope in white letters over the Moselle, the cross on Mount Royal. The map's buildings there make room (`clear`), or look
+Arenberg, the name of the sundial's slope in white letters over the Moselle, the cross on Mount Royal. What the map itself has there makes room (`clear`), and trees do (`bare`), or its buildings look
 as they do in life (`dress`: Monte Sante Marie of brick, the inn on the Ballon
 clad in slate). The piers of the barrier in the Oosterschelde are found by how
 they stand, square ones in the water in a row (`piersOf`): two pillars one looks

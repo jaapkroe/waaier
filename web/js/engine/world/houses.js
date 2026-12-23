@@ -1,6 +1,6 @@
 // The houses of the 3D world (scenery.js): where they stand (house.js
 // draws them), how high, beside what, and the streets they face.
-import { BLIND, FARM, homes, house, isChurch, part } from '../house.js';
+import { BLIND, CHURCHES, FARM, homes, house, isChurch, part } from '../house.js';
 import { DRAW, landmarks, pier, piersOf } from '../landmarks.js';
 import { made } from '../things.js';
 import { sideOf } from './classes.js';
@@ -110,7 +110,7 @@ export function drawHouses(W) {
   // What one knows the road by (landmarks.js): the map's buildings that make room for it, and those it dresses, in a region of their own.
   const marks = landmarks(world, W.kx, M, (x, y) => near.inside(x, y)).map(l => ({ ...l, R: l.dress ? { ...S, ...l.dress.look } : S }));
   const cleared = (x, y) => marks.some(l => l.clear && Math.hypot(x - l.x, y - l.y) < l.clear),
-    dressAt = (x, y) => marks.find(l => l.dress && Math.hypot(x - l.x, y - l.y) < l.dress.r);
+    dressAt = (x, y) => marks.find(l => l.dress && Math.hypot(x - l.x, y - l.y) < l.dress.r), noTree = (x, y) => marks.some(l => Math.hypot(x - l.x, y - l.y) < l.bare);
   // Never on the road: the map's houses and the route's line can lie a few
   // metres apart. How far a footprint stands into the road and pad m beside
   // it, and the bit of road it stands in most; off(x, y): how far a point is
@@ -234,12 +234,15 @@ export function drawHouses(W) {
   const houseOffs = (world.houses || []).map(h => (near.inside(h[0], h[1]) ? far2(h[0], h[1]) : 1e9)).sort((a, b) => a - b);
   const housesTo = houseOffs.length > DET.houses ? houseOffs[DET.houses - 1] : Infinity;
   let taken = 0;
+  // A place of worship close by a church of the map is its parish's office.
+  const churches = (world.houses || []).filter(h => CHURCHES.has(h[7])), office = (x, y) => churches.some(h => Math.hypot(h[0] - x, h[1] - y) < 60);
   for (const its of world.houses || []) {
     const [mx, my] = its;
     if (!near.inside(mx, my) || far2(mx, my) > housesTo || taken >= DET.houses || cleared(mx, my)) continue;
     taken++;
     const mark = dressAt(mx, my), { len: long = its[2], wid: across = its[3], ht = its[5], roof = its[6], kind = its[7] } = mark?.dress || {}, ang = its[4],
-      more = mark?.dress.more ? { ...its[8], ...mark.dress.more } : its[8] || {};
+      more = { ...its[8], ...mark?.dress.more };
+    if (more.use === 'church' && !CHURCHES.has(kind) && office(mx, my)) more.use = '';
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const [hx0, hy0, len, wid] = far2(mx, my) < 80 ? setBack(mx, my, long, across, ca, sa) : [mx, my, long, across];
     // A church's tower stands out beyond its west end.
@@ -333,5 +336,5 @@ export function drawHouses(W) {
     DRAW[how]({ P: penAt(x, y, 'near', z0), F: far2(x, y) < 2 * DET.glass ? fitAt(x, y, z0) : null },
       { x, y, ang: turn, z0, text, rise: (px, py) => z0 + (G.at(px, py) - z0) * EX });
   }
-  Object.assign(W, { partsOf, houses });
+  Object.assign(W, { partsOf, houses, cleared, noTree });
 }

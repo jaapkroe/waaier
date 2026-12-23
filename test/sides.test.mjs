@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as S from '../web/js/engine/scenery.js';
 import { REGIONS } from '../web/js/engine/looks.js';
 import { CLASS } from '../web/js/engine/world/land.js';
+import { EX } from '../web/js/engine/world/levels.js';
 import { STRETCHES, stretchAt } from '../web/js/engine/stretches.js';
 
 // The road's cross-section (web/js/engine/world/sides.js) on small worlds
@@ -11,7 +12,8 @@ import { STRETCHES, stretchAt } from '../web/js/engine/stretches.js';
 const M = 111195.08, LAT = 45, LON = 6, KX = M * Math.cos((LAT * Math.PI) / 180), LONG = 600;
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const nameOf = m => S.MATERIALS[m - 1]?.name || (m >= 32 ? 'front' : 'plain');
-function world({ z, k = 'secondary', land = 2, style = 'alps', country = 'FR', bend = () => 0, ...more }) {
+function world({ z, k = 'secondary', land = 2, style = 'alps', country = 'FR', bend = () => 0, from = [LAT, LON], ...more }) {
+  const [LAT, LON] = from, KX = M * Math.cos((LAT * Math.PI) / 180);
   const cell = 10, w = 60, h = 100, x0 = -300, y1 = 800, n = LONG / 10 + 1;
   const g = { x0, y1, cell, w, h }, at = (i, j) => [x0 + (i + 0.5) * cell, y1 - (j + 0.5) * cell];
   const heights = Float32Array.from({ length: w * h }, (_, i) => z(...at(i % w, Math.floor(i / w))));
@@ -122,6 +124,31 @@ test('bare rock among houses is grass, but up where nothing grows it is rock, wi
   assert.equal(beside({ z: () => 450, land: 6, houses: [] }), 'rock');
   assert.equal(beside({ z: () => 1900, land: 6 }), 'rock');
   assert.equal(beside({ z: () => 1900, land: 7 }), 'rock');
+});
+
+// How many m what stands within r m of (x, y) reaches over ground at z0; the build draws heights EX times as big.
+const reach = (s, x, y, r, z0) => {
+  let top = -Infinity;
+  for (let i = 0; i < s.pos.length; i += 3) if (Math.hypot(s.pos[i] - x, s.pos[i + 1] - y) < r) top = Math.max(top, (s.pos[i + 2] - z0) * EX);
+  return top;
+};
+
+// What a road is known by is drawn once: what the map has there itself (a mast, a church's tower) makes room for it, and so do trees.
+test('where a landmark stands the map\'s own tower is left out, elsewhere it stands', () => {
+  // The Ventoux's tower 40 m beside the road: 77 m high, the map's 90.
+  const from = [44.173763 - 300 / M, 5.277765 - 40 / (M * Math.cos((44.173763 * Math.PI) / 180))];
+  const { s } = world({ z: () => 900, land: 1, style: 'provence', from, points: [['communication_tower', 40, 300, 90], ['communication_tower', 40, 500, 90]] });
+  near(reach(s, 40, 300, 12, 900), 77, 1, 'the landmark');
+  near(reach(s, 40, 500, 12, 900), 90, 1, 'the map\'s');
+});
+
+test('a place of worship close by a church of the map is its office, further off a church', () => {
+  const high = d => {
+    const { s } = world({ z: () => 50, land: 1, houses: [[60, 200, 30, 14, 0, 14, '', 'church', {}], [60, 200 + d, 24, 16, 0, 6.5, '', '', { use: 'church' }]] });
+    return reach(s, 60, 200 + d, 20, 50);
+  };
+  assert.ok(high(45) < 14, `${high(45)} m`);
+  assert.ok(high(90) > 18, `${high(90)} m`);
 });
 
 test('another road lies on the land with a thickness, level from side to side, and nothing over it', () => {
