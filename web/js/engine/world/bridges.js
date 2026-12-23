@@ -473,7 +473,9 @@ export function drawBridges(W) {
       }
     }
     const e = offs.length ? Math.sign(offs.reduce((t, o) => t + o, 0)) || 1 : 0;
-    const by = how === 'rib' ? 1.5 : 1.1, ribs = e ? [e * (wa + by), e * (Math.max(...offs.map(o => o * e)) + by)] : [-(wa + by), wa + by], mid = (ribs[0] + ribs[1]) / 2;
+    // Beside the cars on the deck, or where nothing lies beyond them on it, just outside its edge.
+    const by = how === 'rib' ? 1.5 : 1.1, wide = how === 'rib' ? 1 : 0.5, edge = e && edgeOf((n0 + n1) >> 1, e), far = Math.max(...offs.map(o => o * e)) + by;
+    const ribs = e ? [e * (wa + by), e * (far + wide < edge ? far : Math.max(far, edge + wide))] : [-(wa + by), wa + by], mid = (ribs[0] + ribs[1]) / 2;
     const H = L / (how === 'rib' ? 5 : 6), N = Math.round(L / 12), high = t => 4 * H * t * (1 - t);
     // The k-th of n places along it, the first and the last a little under the deck.
     const step = (k, n) => (k === 0 ? -0.6 / H : k === n ? 1 + 0.6 / H : k / n);
@@ -496,8 +498,8 @@ export function drawBridges(W) {
       }
       // Its cables, slanting both ways to each edge of the deck.
       for (let k = 2; k < 2 * N - 1; k++) for (const s of [-1, 1]) for (const lean of [-1, 1]) {
-        const t = k / (2 * N), z = high(t) - 1.2, u = t + (lean * z * 0.35) / L;
-        if (z > LEG && u > 0 && u < 1) beam(at(t, mid, z), at(u, mid + s * half, -0.3), 0.045);
+        const t = k / (2 * N), z = high(t) - 1.2, u = t + (lean * z * 0.35) / L, o = mid + s * half;
+        if (z > LEG && u > 0 && u < 1) beam(at(t, mid, z), at(u, Math.sign(o) * Math.min(Math.abs(o), edgeOf(Math.round(n0 + u * (n1 - n0)), o) - 0.1), -0.3), 0.045);
       }
       return;
     }

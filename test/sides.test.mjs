@@ -343,6 +343,18 @@ test('on level land ours dips under a main road, which stays level; no hill is b
   for (let y = 270; y <= 330; y += 10) assert.ok(over(wet, 30, y).at(-1)[0] < 100 - Math.max(...lower) - 0.2, `water at ${over(wet, 30, y).at(-1)[0]} m`);
 });
 
+test("a railway's bank that comes to its bridge over ours is closed there by a wall", () => {
+  const { s } = world({ z: () => 100, land: 4, style: 'nl', country: 'NL', rails: [['standard_gauge', [[-150, 300], [-20, 300]]], ['standard_gauge', [[-20, 300], [20, 300]], 1], ['standard_gauge', [[20, 300], [150, 300]]]] });
+  for (const e of [-1, 1]) {
+    const wall = [];
+    for (let v = 0; v < s.pos.length; v += 3) {
+      const [x, y, z] = s.pos.subarray(v, v + 3);
+      if (Math.abs(x - e * 20) < 0.1 && Math.abs(y - 300) < 12 && nameOf(s.mat[(v / 3) * 4]) === 'front') wall.push([y - 300, z]);
+    }
+    assert.ok(wall.some(([y, z]) => y < -5 && z < 100.2) && wall.some(([y, z]) => y > 5 && z < 100.2) && wall.some(([, z]) => z > 104), `${wall.length} corners of it`);
+  }
+});
+
 test('a stretch of a route has its own lines, rail, red lanes and banks, where its country has others', () => {
   // The colours of the lines right of the middle, m along; and how much of the road's own triangles is red.
   const paint = (s, x0, x1) => { let n = 0; const r = s.runs.mark; for (let i = 0; i < r.length; i += 3) for (let k = r[i + 1]; k < r[i + 1] + r[i + 2]; k++) { const x = s.pos[s.idx[k] * 3]; if (x > x0 && x < x1) n++; } return n; };

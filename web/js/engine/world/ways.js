@@ -170,7 +170,7 @@ export function planSides(W) {
   }
   // Its runs. One under 20 m from a stretch of ours to another, or to its
   // road's end within 10 m of ours (the corner of the map's that ours cuts
-  // where it turns), is ours too. One that crosses ours where ours is no
+  // where it turns), is ours too; and one on a bridge less than 4 m from ours all along. One that crosses ours where ours is no
   // bridge meets it: a crossing, its two halves two arms (not drawn over ours).
   // Where it is on a deck (or on a little bridge of the map's, just before it and after it): there the others go on under it. At
   // the end of a deck they meet it.
@@ -192,7 +192,8 @@ export function planSides(W) {
       let j = i;
       while (j + 1 < n && !P[j + 1].off) j++;
       const a = i > 0 && P[i - 1].along, b = j + 1 < n && P[j + 1].along;
-      if (P[j].s - P[i].s < 20 && ((a && b) || (a && j === n - 1 && near10(P[j])) || (b && i === 0 && near10(P[i])))) {
+      const short = P[j].s - P[i].s < 20, close = () => P.slice(i, j + 1).every(p => nearRoad(p.x, p.y, 15).d < 4);
+      if ((short && ((a && b) || (a && j === n - 1 && near10(P[j])) || (b && i === 0 && near10(P[i])))) || (r.bridge === 1 && close())) {
         for (let t = i; t <= j; t++) P[t].off = P[t].along = true;
       } else if (j > i) r.runs.push({ i, j });
       i = j + 1;

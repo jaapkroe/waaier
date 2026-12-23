@@ -116,5 +116,17 @@ export function drawRails(W) {
         m.quad(v[0], v[1], v[2], v[3]);
       }
     }
+    // Its ends closed, by a wall under the bridge it comes to.
+    for (const [P, Q] of [[run[0], run[1]], [run.at(-1), run.at(-2)]]) {
+      const l = Q ? Math.hypot(P[0] - Q[0], P[1] - Q[1]) : 0, h = P[2] - G.at(P[0], P[1]) + 0.3;
+      if (h < 0.6 || l < 0.1) continue;
+      const ux = (P[0] - Q[0]) / l, uy = (P[1] - Q[1]) / l, b = blockAt(P[0], P[1]), m = meshOf(b, 'road'), [wl, wr] = [-1, 1].map(e => OUT + wideOf(P, uy * e, -ux * e, h));
+      const v = [[-wl, -h], [wr, -h], [OUT, 0], [-OUT, 0]].map(([o, up]) => {
+        const [x, y, z] = [P[0] + uy * o, P[1] - ux * o, P[2] + up];
+        grow(b, x, y, z);
+        return m.v(x, y, z, [ux, uy, 0, 1], hex(W.S.stone), FRONTS.find(f => f.name === 'stone').at);
+      });
+      m.quad(v[0], v[1], v[2], v[3]);
+    }
   }
 }
