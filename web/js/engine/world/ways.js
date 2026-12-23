@@ -511,7 +511,7 @@ const RIMS = 32; // m from our road: further off the edge of another is only its
 export function drawWays(W) {
   const {
     DET, mine, phase, near, road, G, upAt, blockAt, meshOf, grow, far2, tileStep, edgeLine, midOf, sides, decked, ways, knots, meet, ourBand,
-    stripsAlong, allKerbs, small: near2, reach, verge, offRoad,
+    stripsAlong, allKerbs, small: near2, reach, verge, offRoad, rough,
   } = W;
   phase('roads');
   // The surface (paving.js) in layers: ours on top, not drawn here (ours
@@ -527,7 +527,7 @@ export function drawWays(W) {
       if (p && !decked(n)) thick = Math.min(THICK, (Math.abs((x - p.x) * p.ca - (y - p.y) * p.sa) - p.q.w / 2) * 0.09 - 0.01);
       if (thick < -0.01) thick = -0.01;
     }
-    return G.at(x, y) + thick + (top ? 0.004 : 0);
+    return (rough ? Math.max(G.at(x, y), rough.at(x, y)) : G.at(x, y)) + thick + (top ? 0.004 : 0);
   };
   const colours = new Map();
   // A layer of a colour and material; of a class (rank), the roads that give way somewhere under those that do not.

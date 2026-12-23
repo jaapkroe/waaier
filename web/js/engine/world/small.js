@@ -205,5 +205,7 @@ export function layGround(W) {
     }
   }
   Object.assign(small, { own, drawn, hid });
+  // At low detail the large cells are drawn, there as well: how high those lie.
+  if (DET.rough) W.rough = new Ground(near, ground.map((z, k) => (slots[k] < 0 ? z : Math.min(z, drawn[slots[k] * 16]))));
   Object.assign(W, { G: new Drawn(near, ground, small, topAt) });
 }

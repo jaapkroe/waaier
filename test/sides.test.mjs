@@ -175,12 +175,19 @@ test('a place of worship close by a church of the map is its office, further off
 
 test('another road lies on the land with a thickness, level from side to side, and nothing over it', () => {
   // A street that leaves ours to the right, on a slope of 12 % down to the north, and a path beside ours.
-  const { s } = world({ z: (x, y) => 200 - 0.12 * y + Math.sin(x / 9) * 0.8, roads: [['residential', null, [[0, 300], [60, 300], [120, 300]]], ['cycleway', null, [[-9, 40], [-9, 560]]]] });
+  const has = { z: (x, y) => 200 - 0.12 * y + Math.sin(x / 9) * 0.8, roads: [['residential', null, [[0, 300], [60, 300], [120, 300]]], ['cycleway', null, [[-9, 40], [-9, 560]]]] };
+  const { s } = world(has);
   for (let x = 6; x <= 100; x += 2) for (const off of [-2, 0, 2]) assert.equal(top(s, x, 300 + off)[1], 'asphalt', `the street at ${x}, ${off}`);
   for (let y = 60; y <= 540; y += 5) assert.equal(top(s, -9, y)[1], 'asphalt', `the path at ${y}`);
   for (let x = 14; x <= 18; x += 1) near(top(s, x, 298)[0], top(s, x, 302)[0], 0.12, `level at ${x} m`);
   // Its mouth: no kerb nor face of ours across it.
   for (const off of [-1.5, 0, 1.5]) near(top(s, 3.4, 300 + off)[0], top(s, 3, 300 + off)[0], 0.05, 'even from ours to it');
+});
+
+test('a street up the slope beside ours is whole at low detail too, whose ground has only large cells', () => {
+  const { s } = world({ z: (x, y) => 200 + Math.max(0, x) * 0.25 + 1.5 * Math.sin(y / 14) * Math.min(1, Math.abs(x) / 12), detail: 0,
+    roads: [['residential', null, [[0, 300], [30, 312], [90, 340]]]] });
+  for (let x = 6; x <= 88; x += 1) assert.equal(top(s, x, x < 30 ? 300 + x * 0.4 : 312 + ((x - 30) * 28) / 60)[1], 'asphalt', `${x} m from ours`);
 });
 
 test('beside a straight road down a slope the land goes down as evenly as the road, in a flat land too', () => {

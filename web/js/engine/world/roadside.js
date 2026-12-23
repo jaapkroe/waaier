@@ -53,7 +53,7 @@ export function roadside(W) {
   const look = (o, p, j, inside, town) => {
     const x = o.X[j], y = o.Y[j], z = o.Z[j];
     if (j === EDGE) return town && !inside ? [kerbOf(p), 0, 0.62] : [hex(p.q.colour), MAT[p.q.mat], o.open ? 1 : 0.86];
-    if (town && j <= TOP) return j < FOOT || (j === FOOT && inside) ? [snowed(kerbOf(p), z), 0, 1] : [snowed(PAVED, z), MAT.slabs, 1];
+    if (town && j <= TOP) return (inside && j <= FOOT) || (detail && j < FOOT) ? [snowed(kerbOf(p), z), 0, 1] : [snowed(PAVED, z), MAT.slabs, 1];
     if (j === LIP) return [snowed(GRIT, z), MAT.dirt, 0.8];
     if (j === SHOULDER) return [snowed(verge, z), MAT.verge, 1];
     if (o.ditch > 0 && j === TOP + 1) return [GROUND[WATER][0], WATER_MAT, 0.8];
