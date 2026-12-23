@@ -118,6 +118,10 @@ test('the finish of a race has an arch over the road and barriers beside it, and
     assert.ok(p.text === p.text.toUpperCase());
   }
   assert.deepEqual(life.painted.filter(p => p.own >= 0).map(p => p.own), [...Array(life.painted.filter(p => p.own >= 0).length).keys()]);
+  // On the Wall of Huy, where it is steep, its name again and again, as on the road itself.
+  const wall = A.actors({ ...climb, id: 'huy', ele: climb.ele.map((_, i) => 0.5 * i + Math.min(60, Math.max(0, i - 200))) }, flat({ id: 'huy', code: 'BE' }), LINES, []).painted;
+  const on = wall.filter(p => p.d > 2020 && p.d < 2580);
+  assert.ok(on.length > 20 && on.every(p => p.text === 'Huy' && p.own < 0) && wall.some(p => p.d < 1980 && p.text !== 'Huy'), `${on.length} times`);
   // None on a road nobody knows.
   assert.equal(A.actors({ ...climb, id: 'x' }, flat({ id: 'x' }), LINES, []).painted.length, 0);
 });

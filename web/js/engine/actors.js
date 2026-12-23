@@ -12,6 +12,7 @@
 // (world/life.js makes it; each function here says what it asks of it).
 import { FIELD, KINDS, chance, flocks, herd, tractor } from './herds.js';
 import { segments } from './race.js';
+import { at as placeOn } from './route.js';
 import { nearby } from './sounds.js';
 
 // ---------- chance that is the same everywhere ----------
@@ -94,8 +95,8 @@ const NAMES = {
   ES: ['PABLO', 'LUCÍA', 'IKER', 'CARMEN', 'PACO', 'NEREA'], CH: ['URS', 'NINA', 'BEAT', 'LENA'], AT: ['SEPP', 'LENA', 'HANNES', 'RESI'],
   DE: ['MAX', 'LENA', 'OTTO', 'MIA'], RW: ['KEZA', 'MANZI', 'GANZA'], JP: ['ユイ', 'ハル', 'ケン'], CA: ['MAËL', 'ZOE', 'LIAM'], SI: ['MIHA', 'ANJA', 'JAKA'],
 };
-// Of a route its own word, which stands on its road in truth.
-const OWN = { huy: 'HUY', kitzhorn: 'KITZBÜHEL' };
+// Of a route its own word, which stands on its road in truth; where it climbs more than `steep` that word alone, one after another.
+const OWN = { huy: { word: 'Huy', steep: 0.09 }, kitzhorn: { word: 'KITZBÜHEL' } };
 const ANYWHERE = { cheers: ['GO GO GO', 'COME ON', 'GO!', 'DIG IN'], names: ['ALEX', 'SAM', 'KIM', 'ROBIN', 'CHARLIE'] };
 // The flags waved there (view/actors3d.js draws them): three colours, side
 // by side (across) or over one another.
@@ -616,22 +617,24 @@ export function finish(land, lines) {
 // road and across it; worn 0..1. own: the number of the rider of the group
 // whose name goes there instead, where there are so many (view/actors3d.js).
 export function painted(route, land, lines, crowd) {
-  const fame = FAME[land.id] ?? FEW, out = [];
+  const fame = FAME[land.id] ?? FEW, known = OWN[land.id], out = [];
   if (fame < PAINTED) return out;
-  const cheers = [...(CHEERS[land.code] || ANYWHERE.cheers), ...(OWN[land.id] ? Array(4).fill(OWN[land.id]) : [])], names = NAMES[land.code] || ANYWHERE.names;
+  const cheers = [...(CHEERS[land.code] || ANYWHERE.cheers), ...(known ? Array(4).fill(known.word) : [])], names = NAMES[land.code] || ANYWHERE.names;
   const taken = lines.map(l => l.at);
   let own = 0;
   for (const c of segments(route)) {
     if (c.kind !== 'kom') continue;
-    const from = Math.max(c.from + Math.min(500, (c.to - c.from) * 0.3), c.to - 5000);
+    const from = Math.max(c.from + Math.min(known ? 120 : 500, (c.to - c.from) * 0.3), c.to - 5000);
     for (let d = from, i = 0; d < c.to - 12; i++) {
       const r = dice(land.seed, 14, Math.round(c.from), i), k = crowd(d), n = Math.round(d / land.step), p = land.road[n], u = r(), worn = 0.05 + 0.6 * r(), a = r(), b = r();
-      const mine = u < 0.34, text = mine || u > 0.72 ? names[Math.floor(a * names.length)] : cheers[Math.floor(a * cheers.length)];
+      const steep = known?.steep < placeOn(route, d).grade, mine = !steep && u < 0.34;
+      const text = steep ? known.word : mine || u > 0.72 ? names[Math.floor(a * names.length)] : cheers[Math.floor(a * cheers.length)];
       const wide = Math.min((p?.w || 0) - 0.9, Math.max(1.5, [...text].length * (0.42 + 0.16 * b))), long = 1.5 + 0.9 * r();
       const off = ((p?.w || 0) - 0.7 - wide) * (r() - 0.5);
       const here = d;
       // Closer together the nearer the top.
-      d += long + 1.5 + (6 + 46 * r()) * (1.15 - Math.min(1, k * 1.3));
+      const room = 6 + 46 * r();
+      d += long + 1.5 + (steep ? 8 + room / 6 : room * (1.15 - Math.min(1, k * 1.3)));
       if (!p || !land.ours(here) || land.again(here) || !land.wheels(n) || taken.some(t => Math.abs(t - here) < long / 2 + 4) || land.crossed?.(here)) continue;
       out.push({ d: here, off, long, wide, text, own: mine ? own++ : -1, worn, seed: r() });
     }

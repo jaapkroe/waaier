@@ -5,7 +5,7 @@
 // along the road, and the ground round it (ground.js) stays under that.
 import { riseOf } from './camera.js';
 import { FARM, FOREST, GRASS, HEATH, MEADOW, PAVED, TOWN } from './land.js';
-import { ROAD_STEP } from './levels.js';
+import { EX, ROAD_STEP } from './levels.js';
 import { noise, smooth, wrap } from './maths.js';
 import { APART } from './small.js';
 
@@ -195,10 +195,10 @@ export function shapeSides(W) {
       a = b + 1;
     }
   });
-  // A ditch along the fields of the low lands: on runs of 40 m or more where nothing else is.
+  // A ditch along the fields of the low lands: on runs of 40 m or more where nothing else is and the road hardly climbs.
   if (S.ditches && detail > 0) along(list => {
     const ok = list.map((o, n) => {
-      if (!o || o.deck || o.open || o.town || o.leg || o.water || o.way || o.to < 7 || Math.abs(o.up) > 1.2) return false;
+      if (!o || o.deck || o.open || o.town || o.leg || o.water || o.way || o.to < 7 || Math.abs(o.up) > 1.2 || Math.hypot(road[n].up[0], road[n].up[1]) > 0.04 * EX) return false;
       const k = cls.nearest(...across(road[n], o.s * (road[n].q.w / 2 + 6))), j = cls.nearest(...across(road[n], o.s * (road[n].q.w / 2 + 3)));
       return [FARM, MEADOW, GRASS].includes(k) && ![FOREST, TOWN, PAVED, HEATH].includes(j) && noise(road[n].d, o.s * 31 + 5, 260) < S.ditches;
     });
