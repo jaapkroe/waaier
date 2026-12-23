@@ -157,9 +157,10 @@ a band as wide as its class. Where they meet, the corners are filled with a
 round kerb, as a road builder would do it. Then all are cut out of each other,
 ours on top, so that no two lie in the same place and flicker. The likeliest
 main road keeps its lines through a junction, since the map does not say who
-gives way; no edge line lies on asphalt that two roads share. The shapes are
-done by Clipper2 and earcut, in
-`web/vendor/`.
+gives way; no edge line lies on asphalt that two roads share. One that comes to
+lie so near ours that it is the same road runs into it, as two carriageways
+come together; one that stops in the map narrows there and is grown over. The
+shapes are done by Clipper2 and earcut, in `web/vendor/`.
 
 In life a road is level from side to side and even along, and the land is cut and
 filled to it. So are they (`laid.js`): each has a line of its own in height, which
@@ -167,7 +168,7 @@ follows the land but not its bumps, goes up or down from our road's edge where i
 leaves that, a path too, and runs level with who lies beside it. The land is then
 as high as that line, and its own again a few metres on; our banks, faces and
 walls are open for it (`sides.js`). A path and a track follow the land closer, and
-are left out where that is too steep to walk.
+are left out where that is too steep to walk. Steps go up in treads.
 Near ours it is drawn as high as its line is just there, not as the points of the
 ground beside it (`small.js`). Where two roads lie close by at different heights, as
 the legs of a hairpin, the ground is finer there, and as high as the lower one: the

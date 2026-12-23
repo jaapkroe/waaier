@@ -8,6 +8,7 @@ import { Clipper64, ClipType, EndType, FillRule, InternalClipper, JoinType, Poin
 import earcut from '../../vendor/earcut.js';
 
 const U = 100;      // Clipper reckons in whole numbers: these to a metre
+const WORN = 0.7;   // m between the bites in the edge of a road that grows over
 const SIMPLE = 0.05; // m: a point of the surface's edge this near the straight past it is left out
 
 // Clipper2's port tells three points in a line by products of BigInts,
@@ -20,13 +21,30 @@ const metres = p => p.map(q => [q.x / U, q.y / U]);
 
 // A road's band: its line [[x, y]] widened hw m to each side, round at its
 // bends and at each end in round [first, last], square across the others.
-// Round in as many points as keep it within a twentieth of hw.
-export function band(line, hw, round = [true, true]) {
-  const p = path(line), d = hw * U, tol = d / 20;
-  if (round[0] && round[1]) return inflatePaths([p], d, JoinType.Round, EndType.Round, 2, tol);
-  const out = inflatePaths([p], d, JoinType.Round, EndType.Butt, 2, tol);
-  for (const e of [0, 1]) if (round[e]) out.push(...inflatePaths([[p[e ? p.length - 1 : 0]]], d, JoinType.Round, EndType.Round, 2, tol));
+// Round in as many points as keep it within a twentieth of hw. At an end in
+// frays [m, m] it grows over: over its last m it narrows, with a worn edge.
+export function band(line, hw, round = [true, true], frays = [0, 0]) {
+  const d = hw * U, tol = d / 20;
+  if (round[0] && round[1] && !frays[0] && !frays[1]) return inflatePaths([path(line)], d, JoinType.Round, EndType.Round, 2, tol);
+  const out = inflatePaths([path([0, 1].reduce((l, e) => cutShort(l, e, frays[e]), line))], d, JoinType.Round, EndType.Butt, 2, tol);
+  const dot = (p, r) => out.push(...inflatePaths([path([p])], r, JoinType.Round, EndType.Round, 2, tol));
+  for (const e of [0, 1]) {
+    if (!frays[e] && round[e]) dot(line.at(-e), d);
+    for (let m = frays[e]; m > 0; m -= WORN) dot(cutShort(line, e, m).at(-e), d * (0.25 + 0.75 * Math.sqrt(m / frays[e])));
+  }
   return out;
+}
+
+// A line [[x, y]] without the last m metres before its end e (0 its first, 1 its last).
+export function cutShort(line, e, m) {
+  if (!m) return line;
+  const out = e ? [...line] : line.toReversed();
+  while (out.length > 1) {
+    const [x, y] = out.pop(), [a, b] = out.at(-1), l = Math.hypot(a - x, b - y);
+    if (l > m) { out.push([x + ((a - x) * m) / l, y + ((b - y) * m) / l]); break; }
+    m -= l;
+  }
+  return e ? out : out.reverse();
 }
 
 // A ring [[x, y]] as a shape, anticlockwise.

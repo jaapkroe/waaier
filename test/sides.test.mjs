@@ -434,6 +434,27 @@ test('a path up a bank beside ours goes up evenly from its edge, level from side
   }
 });
 
+// It began with a square cut, a whole road wide, where the map has it no longer as near ours as to be the same.
+test('a carriageway that comes to lie beside ours runs into it, and does not stop in a square end', () => {
+  const { s } = world({ z: () => 100, land: 4, roads: [['secondary', null, [[-20, 40], [-7, 240], [-5, 340], [-4, 560]]]] }), wide = y => { let m = 0; while (top(s, -3 - m, y)[1] === 'asphalt') m += 0.25; return m; };
+  let last = wide(150);
+  for (let y = 152; y < 420; y += 2) { const m = wide(y); assert.ok(last - m < 1.1, `at ${y} m it is ${last - m} m less wide at once`); last = m; }
+  assert.ok(last < 0.5, 'and then there is ours alone');
+});
+
+test('a road that stops in the land grows over there: it narrows, and its lines end before', () => {
+  const { s } = world({ z: () => 100, land: 4, roads: [['tertiary', null, [[0, 300], [60, 300]]]] }), wide = x => { let m = 0; for (let y = -4; y <= 4; y += 0.2) m += 0.2 * (top(s, x, 300 + y)[1] === 'asphalt'); return m; };
+  assert.ok(wide(40) > 5, `${wide(40)} m wide`);
+  assert.ok(wide(52) < wide(40) && wide(57) < 0.7 * wide(40) && wide(59.5) < 0.5 * wide(40), `${[52, 57, 59.5].map(wide)} m wide at its end`);
+  assert.ok(Math.max(...corners(s, 'mark').filter(([x]) => x > 5).map(([x]) => x)) < 50, 'its lines');
+});
+
+test('steps up a bank are steps, each as high as one takes', () => {
+  const { s } = world({ z: x => 100 + 0.5 * Math.max(0, x - 4), roads: [['steps', null, [[0, 300], [20, 300]]]] }), up = Array.from({ length: 80 }, (_, i) => top(s, 7 + i * 0.05, 300)[0]);
+  const rises = up.map((z, i) => z - (up[i - 1] ?? z)).filter(v => v > 0.01);
+  assert.ok(rises.length > 8 && rises.length < 16 && rises.every(v => v > 0.12 && v < 0.24), `${rises.map(v => v.toFixed(2))}`);
+});
+
 // The bank of a road along a slope goes down beyond the footway that runs along it: it went down from the road's edge, with the footway on it.
 test('a footway along our road is level with it, also where the land falls away beyond', () => {
   const { s } = world({ z: x => 200 - 0.6 * Math.max(0, x - 6), roads: [['footway', null, [[5, 60], [5, 540]]]] });
