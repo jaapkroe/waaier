@@ -33,6 +33,9 @@ const EVEN = 6;    // samples: how far round about the top of a wall is evened o
 const WALLS = new Set(['wall', 'retaining_wall']), HOLDS = new Set([...WALLS, 'guard_rail', 'jersey_barrier']); // of the map's lines
 const RAIL_LEAST = 20, RAIL_GAP = 25; // m: no shorter piece of one, no shorter gap in one
 
+// Whether side e of our road is one surface there with the stretch across a hairpin (road.js's reach).
+const folded = (p, e) => p.reach[e] < p.q.w / 2;
+
 // How the road lies: round, and over to the inside of its bends.
 export function tiltRoad(W) {
   const { road, deck, route } = W, N = road.length;
@@ -48,7 +51,12 @@ export function tiltRoad(W) {
     return s >= 0 ? [outer, inner] : [inner, outer];
   });
   road.forEach((p, n) => {
-    p.fall = [0, 1].map(e => { let t = 0; for (let k = -4; k <= 4; k++) t += raw[on(n + k)][e]; return t / 9; });
+    p.fall = [0, 1].map(e => {
+      if (folded(p, e)) return -p.rise[e] / (Math.hypot(p.reach[e], 0.3) - 0.3);
+      let t = 0;
+      for (let k = -4; k <= 4; k++) t += raw[on(n + k)][e];
+      return t / 9;
+    });
     p.bend = bend[n];
   });
   // The surface at sample p, off m right of its middle.
@@ -101,9 +109,9 @@ export function shapeSides(W) {
   for (let n = 0; n < N; n++) {
     const p = road[n];
     if (onRoad[n]) continue;
-    const hw = p.q.w / 2, ca = Math.cos(p.dir), sa = Math.sin(p.dir);
+    const ca = Math.cos(p.dir), sa = Math.sin(p.dir);
     for (const e of [0, 1]) {
-      const s = e ? 1 : -1, o = { n, s, to: OUT, leg: null, water: false, way: null, face: FOOT, open: !!mouth[e][n], h: 0, ditch: 0 };
+      const hw = p.reach[e], s = e ? 1 : -1, o = { n, s, to: OUT, leg: null, water: false, way: null, face: FOOT, open: !!mouth[e][n], h: 0, ditch: 0 };
       o.town = !!inTown[n] && p.q.w > 4.4 && !banked(n, o) && p.has.kerb !== false;
       // Where it joins another stretch of itself there is no side on that one's asphalt.
       const [ex, ey] = across(p, s * (hw + 0.2)), on = small.other(ex, ey, n);
@@ -153,6 +161,9 @@ export function shapeSides(W) {
         else if (o.leg.up < -1) o.to = Math.min(o.to, Math.max(0.9, o.leg.far - 0.6));
         else o.to = Math.min(o.to, o.leg.far / 2);
       }
+      // Never on the asphalt of the stretch across a hairpin; where ours is one surface with that, the side has no width.
+      o.to = Math.min(o.to, Math.max(0.05, p.gap[e]));
+      if (folded(p, e)) Object.assign(o, { leg: null, hard: true, seam: true });
       // On a side cut short there is no room for a face: the land comes up from the road no steeper than so.
       o.at = o.short && o.to < 3.2 ? m => Math.min(at(m), 1.1 * Math.max(0, m - 0.6)) : at;
       o.up = o.leg ? (o.leg.up > 1 ? -0.1 : o.leg.up < -1 ? o.leg.up - 0.05 : o.leg.up / 2) : o.at(o.to);
@@ -213,7 +224,7 @@ export function shapeSides(W) {
       return 0;
     });
     list.forEach((o, n) => {
-      if (!o || o.deck || o.open) return;
+      if (!o || o.deck || o.open || o.seam) return;
       let t = 0, w = 0;
       for (let k = -4; k <= 4; k++) if (list[n + k]) { const q = 5 - Math.abs(k); t += raw[n + k] * q; w += q; }
       let h = o.leg?.up < -1 ? raw[n] : t / w;
@@ -312,13 +323,14 @@ export function shapeSides(W) {
   for (let n = 0; n < N; n++) for (const e of [0, 1]) {
     const o = beside[n][e];
     if (!o) continue;
-    const p = road[n], hw = p.q.w / 2, { E, Z } = zero(), z = o.z, to = o.to;
+    const p = road[n], { E, Z } = zero(), z = o.z, to = o.to;
     // An old edge wanders: broken off here, a hand of tar further out there.
     o.out = o.hard || o.deck || o.leg ? 0 : (noise(p.d, o.s * 50 + 3, 5) - 0.5) * 0.24;
     o.E = E; o.Z = Z;
     const set = (j, m, up) => { E[j] = m; Z[j] = z + up; };
     set(EDGE, 0, 0);
     if (o.deck) { for (let j = 1; j < COLUMNS; j++) set(j, 0.05, 0); continue; }
+    if (o.seam) { for (let j = 1; j < COLUMNS; j++) set(j, 0.005 * j, j < LAST ? -0.03 : -1); continue; }
     // Its last point, well under the ground beyond its end.
     const dive = () => set(LAST, to + 0.4, (o.leg || o.water ? o.up : Math.min(o.at(to), o.at(to + 0.4))) - 1);
     // From point j on over the land, from u above the edge there: what j is off the land it loses on the way to its end.

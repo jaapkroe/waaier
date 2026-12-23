@@ -115,8 +115,9 @@ ones need. All of it runs in a worker, so the ride goes on.
 ### The road
 
 A route's points wobble a little, so its line is thinned and its corners are
-rounded: straight is straight and a hairpin is a curve. The camera and the
-riders follow the same line. A stretch you ride twice is drawn once, at one
+rounded: straight is straight and a hairpin is a curve. In one tighter than the
+road is wide its two legs share their asphalt, one surface from the lower to the
+higher (`road.js`). The camera and the riders follow the same line. A stretch you ride twice is drawn once, at one
 height, and where the road passes over itself, as at Sa Calobra's knot, it is a
 bridge of rubble that follows it round and up. A needless spur into a side street is cut out (`route.js`).
 

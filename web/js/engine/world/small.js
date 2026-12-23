@@ -147,7 +147,7 @@ export function layGround(W) {
   const EDGE = 3.6, step = new Float32Array(2 * OUT + 4);
   road.forEach((p, n) => {
     if (onRoad[n]) return;
-    const ca = Math.cos(p.dir), sa = Math.sin(p.dir), hw = p.q.w / 2, inside = [surface(p, -hw), surface(p, hw)];
+    const ca = Math.cos(p.dir), sa = Math.sin(p.dir), hw = p.q.w / 2, inside = [-hw, hw].map(off => Math.min(p.z, surface(p, off)));
     const ci = (p.x - X0) / e, cj = (Y0 - p.y) / e, r = Math.ceil((hw + OUT + 1) / e);
     for (const k of [0, 1]) {
       const o = beside[n][k];

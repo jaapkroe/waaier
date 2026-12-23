@@ -10,9 +10,10 @@ import { placer } from './line.js';
 import { cellKey, hex, wrap } from './maths.js';
 import { LEVEL } from './mesh.js';
 import { roadside } from './roadside.js';
-import { LAST } from './sides.js';
+import { LAST, OUT } from './sides.js';
 
 const FAR_CUT = 40, FAR_STRAY = 0.4; // m: how long a piece of the road is far off, at most, and how far it may stray from its line
+const TIGHT = 1.2, ACROSS = 30; // rad that it turns within 15 m either way, to be a hairpin; m along it from a place to the one across, at most
 const PAINTED = 0.004, LINE = 0.12; // m: how thick the lines lie on the road, and how wide those along its edges are
 // The line along edge s (-1 left, 1 right) of our road at p, or null.
 const edgeOn = (p, s) => (p.has.edge && p.has.edge.side !== -s ? p.has.edge : null);
@@ -87,6 +88,28 @@ export function sampleRoad(W) {
     const s = ring ? 0 : n === 0 ? -1 : n === road.length - 1 ? 1 : 0, p = road[n];
     return s && Math.max(0, s * ((x - p.x) * p.sa + (y - p.y) * p.ca));
   };
+  // Round a hairpin tighter than the road is wide its cross-sections would run through each other on the inside: there each goes no
+  // further than halfway to the stretch across from it, reach [left, right] m from the middle (elsewhere half its width), and to
+  // the height halfway to that one's (rise: m over its own), so that the asphalt is one surface. Where it is not that tight,
+  // gap: m from its edge to where that stretch's asphalt begins.
+  road.forEach((p, n) => {
+    p.reach = [p.q.w / 2, p.q.w / 2];
+    p.rise = [0, 0];
+    p.gap = [Infinity, Infinity];
+    const dir = k => road[Math.min(road.length - 1, Math.max(0, k))].dir, bend = wrap(dir(n + 6) - p.dir) + wrap(p.dir - dir(n - 6));
+    if (Math.abs(bend) < TIGHT) return;
+    const e = bend > 0 ? 1 : 0, s = e ? 1 : -1, hw = p.q.w / 2, line = [];
+    for (let d = Math.max(0, p.d - ACROSS); d <= Math.min(route.total - 1e-6, p.d + ACROSS); d += 0.5) line.push(place(d));
+    for (let m = 0.5; m < hw + OUT; m += 0.1) {
+      const x = p.x + p.ca * s * m, y = p.y - p.sa * s * m;
+      let least = Math.min(m, hw) - 0.03, z = null;
+      for (const q of line) { const d = Math.hypot(q.x - x, q.y - y); if (d < least) { least = d; z = q.z; } }
+      if (z === null) continue;
+      if (m < hw) { p.reach[e] = m; p.rise[e] = (z - p.z) / 2; }
+      p.gap[e] = Math.max(0, m - hw);
+      return;
+    }
+  });
   Object.assign(W, { road, place, BUCKET, around, nearRoad, ring, past });
 }
 
@@ -140,12 +163,14 @@ export function planMarks(W) {
   Object.assign(W, { verge, edgeLine, midOf, zebra, sampleAt, painted, atZebra, twice, onRoad, shared });
 }
 
+// Where on it a place `off` m right of its middle lies, inside a hairpin as far in as its surface goes there (sampleRoad's reach).
+const onIt = (p, off) => (off * p.reach[off > 0 ? 1 : 0]) / (p.q.w / 2);
 // How the road's surface is drawn across: straight between these points, m right of its middle; the outer ones of a red lane.
 const RED = hex('#93705f'), LANE = { c: hex('#c8c8c0'), dash: [1, 3] }, laneOf = p => Math.min(1.5, p.q.w * 0.27);
 const crossOf = (p, detail) => {
   const w = p.q.w / 2;
-  if (p.has.red) { const l = w - laneOf(p); return [-w, -l, 0, l, w]; }
-  return detail && w > 1.2 ? [-w, -w + 0.45, 0, w - 0.45, w] : [-w, 0, w];
+  const l = p.has.red ? w - laneOf(p) : detail && w > 1.2 ? w - 0.45 : 0;
+  return (l ? [-w, -l, 0, l, w] : [-w, 0, w]).map(off => onIt(p, off));
 };
 const like = (p, q) => p.has === q.has && ['w', 'colour', 'mat', 'edge', 'mid'].every(k => p.q[k] === q.q[k]);
 
@@ -198,12 +223,13 @@ export function cutRoad(W) {
   const between = (a, c, t) => {
     const A = road[a], C = road[c], d = mix(A.d, C.d, t), { x, y, dir } = place(Math.min(d, route.total - 1e-6));
     const p = { ...A, d, x, y, z: mix(A.z, C.z, t), dir, ca: Math.cos(dir), sa: Math.sin(dir), up: A.up.map((v, i) => mix(v, C.up[i], t)),
-      fall: A.fall.map((v, i) => mix(v, C.fall[i], t)) };
+      fall: A.fall.map((v, i) => mix(v, C.fall[i], t)), reach: A.reach.map((v, i) => mix(v, C.reach[i], t)) };
     const o = [0, 1].map(e => {
       const [u, v] = [beside[a][e], beside[c][e]];
       if (!u || !v || u.deck || v.deck) return u && { ...u, z: surface(p, u.s * p.q.w / 2) };
       const all2 = k => u[k].map((q, i) => mix(q, v[k][i], t));
-      return side.placed({ ...u, h: mix(u.h, v.h, t), own: mix(u.own, v.own, t), out: mix(u.out, v.out, t), E: all2('E'), Z: all2('Z'), low: u.low & v.low }, p);
+      const of = { h: mix(u.h, v.h, t), own: mix(u.own, v.own, t), out: mix(u.out, v.out, t), E: all2('E'), Z: all2('Z'), low: u.low & v.low, seam: u.seam || v.seam };
+      return side.placed({ ...u, ...of }, p);
     });
     return [p, o];
   };
@@ -279,8 +305,8 @@ export function drawRoad(W) {
     const line = (o0, o1, col) => mk.quad(...[[A, o0, 0], [A, o1, 1], [B, o1, 1], [B, o0, 0]]
       .map(([p, off, right]) => put(mk, [...across(p, off), topOf(p, off) + PAINTED], p.up, col, PAINT_MAT, 1, right, 1)));
     for (const e of [0, 1]) {
-      const s = e ? 1 : -1, w = B.q.w / 2, l = edgeOn(B, s);
-      if (l && !l.dash && lines && !open(e) && !onOurs[e][a] && !onOurs[e][c] && !side.kerbed(P.o[e]) && !side.kerbed(Q.o[e])) line(s * (w - l.in - LINE), s * (w - l.in), l.c);
+      const s = e ? 1 : -1, w = B.q.w / 2, l = edgeOn(B, s), none = [P.o[e], Q.o[e]].some(o => o?.seam || side.kerbed(o));
+      if (l && !l.dash && lines && !none && !open(e) && !onOurs[e][a] && !onOurs[e][c]) line(s * (w - l.in - LINE), s * (w - l.in), l.c);
     }
     // A line down the middle that runs on (the dashes: below).
     const { mid } = B.has;

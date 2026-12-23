@@ -30,7 +30,7 @@ export function roadside(W) {
     o.X = new Float64Array(LAST + 1);
     o.Y = new Float64Array(LAST + 1);
     for (let j = 0; j <= LAST; j++) {
-      const off = o.s * (p.q.w / 2 + o.E[j] + o.out * Math.max(0, 1 - o.E[j] / 1.4));
+      const off = o.s * (p.reach[o.s > 0 ? 1 : 0] + o.E[j] + o.out * Math.max(0, 1 - o.E[j] / 1.4));
       o.X[j] = p.x + p.ca * off;
       o.Y[j] = p.y - p.sa * off;
     }
