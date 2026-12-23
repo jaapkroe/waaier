@@ -1,7 +1,9 @@
 /* Waaier. White sign boards, a green signpost, a red cycle path. */
-@font-face { font-family: Overpass; src: url(../fonts/Overpass-Regular.woff2); font-weight: 400; font-display: swap; }
-@font-face { font-family: Overpass; src: url(../fonts/Overpass-SemiBold.woff2); font-weight: 600; font-display: swap; }
-@font-face { font-family: Overpass; src: url(../fonts/Overpass-ExtraBold.woff2); font-weight: 800; font-display: swap; }
+/* The middle dot is the system's: Overpass counts it among the accents, which
+   take no room, and the space after it is lost. */
+@font-face { font-family: Overpass; src: url(../fonts/Overpass-Regular.woff2); font-weight: 400; font-display: swap; unicode-range: U+0-B6, U+B8-10FFFF; }
+@font-face { font-family: Overpass; src: url(../fonts/Overpass-SemiBold.woff2); font-weight: 600; font-display: swap; unicode-range: U+0-B6, U+B8-10FFFF; }
+@font-face { font-family: Overpass; src: url(../fonts/Overpass-ExtraBold.woff2); font-weight: 800; font-display: swap; unicode-range: U+0-B6, U+B8-10FFFF; }
 
 /* The look: colour, the colours of old racing bikes and jerseys: cream,
    celeste, the yellow jersey, the champion's bands. Every colour of the
@@ -557,8 +559,8 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 /* The height where I ride, beside it: a mountain and the metres. */
 .c-ele { margin-left: 8px; white-space: nowrap; }
 .c-ele .icon { width: 16px; height: 16px; margin-right: 3px; vertical-align: -2px; stroke-width: 2.4; }
-.c-right { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-/* The route's name, between them, where it fits whole (course.js). */
+.c-right { flex: none; font-weight: 600; }
+/* The route's name, between them, and the height: where they fit whole (course.js). */
 .c-name { flex: none; color: var(--soft); }
 .view .course canvas { position: static; inset: auto; flex: 1; width: 100%; height: auto; min-height: 0; }
 /* A low view keeps most of the road: a slimmer profile. */
@@ -621,8 +623,11 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .ride.low .race .list { flex-flow: row wrap; gap: 0 10px; }
 /* At the front: the wind is yours. */
 .shelter.lead { background: var(--lead); color: var(--on-lead); }
-/* While the 3D world is built: a bar, how far, and what is being done. */
-.loading { position: absolute; left: 50%; top: max(56px, 16%); z-index: 2; transform: translateX(-50%); width: min(360px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 5px; padding: 10px 14px 9px; border-radius: 10px; background: var(--glass); pointer-events: none; transition: opacity .6s .5s; }
+/* While the 3D world is built: a bar, how far, and what is being done. Low
+   in the picture, over the profile and the line on it: what is said and the
+   flags come at the top, the count in the middle. */
+.loading { position: absolute; left: 50%; bottom: 58px; z-index: 2; transform: translateX(-50%); width: min(360px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 5px; padding: 10px 14px 9px; border-radius: 10px; background: var(--glass); pointer-events: none; transition: opacity .6s .5s; }
+.has-course .loading { bottom: calc(var(--course) + 58px); }
 .loading.done { opacity: 0; }
 .l-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 17px; line-height: 1.2; }
 .l-pct { font-variant-numeric: tabular-nums; }
@@ -630,7 +635,7 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .l-track i { display: block; height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, var(--go), var(--lead)); transition: width .25s; }
 .l-say { font-weight: 600; font-size: 15px; line-height: 1.25; min-height: 1.25em; }
 .loading small { font-size: 13px; }
-@container view (max-height: 260px) { .loading { top: 8px; padding: 6px 12px; gap: 3px; } .loading small { display: none; } }
+@container view (max-height: 260px) { .loading, .has-course .loading { bottom: 84px; padding: 6px 12px; gap: 3px; } .loading small { display: none; } }
 /* While the server still builds the route's world: slim, under the race and
    the buttons, or beside the race (ride.js); the bar of the 3D world shows
    instead while it shows. */
@@ -713,6 +718,8 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .watts, .metric { position: relative; isolation: isolate; }
 .spark { position: absolute; z-index: -1; left: 0; bottom: 0; width: 100%; height: 72%; pointer-events: none; }
 .spark .line { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+/* Behind a small number, clear of the words under it. */
+.metric .spark { top: 2px; bottom: auto; height: 1em; }
 .s-power .area { fill: var(--zone, var(--line)); opacity: .28; }
 .s-power .line { stroke: var(--ink); opacity: .2; }
 .s-hr .area { fill: var(--bad); opacity: .08; }
@@ -895,6 +902,14 @@ button.metric { min-height: 44px; }
 .big .metrics { gap: 2px 22px; flex-grow: 1; justify-content: space-around; }
 .big .step strong { font-size: 38px; }
 .big .step span, .big .then, .big .rep { font-size: 19px; }
+/* The road's too: the slope, what comes, and the gaps to the others. */
+.big .live { font-size: 15px; }
+@media (min-width: 521px) and (min-height: 501px) { .big .live { font-size: 20px; } }
+@media (min-height: 701px) {
+  .big .view { --top: clamp(30px, 8.4vw, 42px); --course: calc(70px + var(--top)); }
+  .big .c-top { font-size: clamp(16px, 4.6vw, 24px); line-height: var(--top); }
+  .big .c-left b { font-size: clamp(26px, 8vw, 40px); }
+}
 @media (orientation: landscape) {
   .ride.big { grid-template-columns: minmax(200px, 31%) minmax(0, 1fr); }
   .big .dash { flex-wrap: nowrap; }

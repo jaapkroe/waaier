@@ -128,7 +128,8 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   climb, a sprint or a stretch of cobbles begins and ends. In the settings
   you choose how steep it feels: 100% is the real slope, 50% half of it; your
   speed follows the real road. The 3D world is built at the start, with a bar
-  of how far it is; meanwhile you ride the drawn road. In it each rider
+  of how far it is; your ride goes on meanwhile, under a dark picture (on the
+  drawn road while the server still makes a route of your own). In it each rider
   wears an outfit of their own, and rides relaxed, racing low in the drops
   as they push, or sprinting out of the saddle. Your own rider is a man or
   a woman, with the skin and the hair you pick in the settings; the known

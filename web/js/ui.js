@@ -167,7 +167,8 @@ export const fmt = {
     const mm = Math.floor(s / 60) % 60;
     return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(s % 60).padStart(2, '0');
   },
-  num: (x, n = 0) => x.toLocaleString(lang(), { minimumFractionDigits: n, maximumFractionDigits: n }),
+  // What rounds to nothing is 0, from below too: a flat road is no -0.0%.
+  num: (x, n = 0) => (Math.abs(x) < 0.5 / 10 ** n ? 0 : x).toLocaleString(lang(), { minimumFractionDigits: n, maximumFractionDigits: n }),
   km: (m, n = 1) => fmt.num(m / 1000, n),
   pct: x => Math.round(x * 100) + '%',
   date: t => new Date(t).toLocaleDateString(lang(), { weekday: 'short', day: 'numeric', month: 'short' }),

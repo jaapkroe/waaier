@@ -38,6 +38,9 @@ try {
   await a.page.unroute('**/api/config');
   await a.page.reload();
   console.log('ok  a new version is loaded by itself, and the home screen says which');
+  // A middle dot takes its room, so that the space after it shows: Overpass has it as an accent, of no width.
+  assert.ok(await a.page.evaluate(async () => { await document.fonts.load('17px Overpass'); const g = document.createElement('canvas').getContext('2d'); g.font = '17px Overpass';
+    return g.measureText('·').width; }) > 2);
   await a.page.getByRole('button', { name: /Samen rijden/ }).click();
   await a.page.getByPlaceholder('Je naam').fill('Jaap');
   // The first time only: how one rides now, in plain words, gives a guess of

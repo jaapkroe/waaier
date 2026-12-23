@@ -1,5 +1,5 @@
 // While the 3D world is built: a bar over the picture, how far it is, and
-// what is being done. The ride goes on meanwhile, on the drawn road.
+// what is being done. The ride goes on meanwhile, under a dark picture.
 import { T, h } from '../ui.js';
 
 // What each stage of the build is doing (engine/scenery.js STAGES, and the

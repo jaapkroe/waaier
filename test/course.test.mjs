@@ -102,3 +102,7 @@ test('the clock goes round 24 hours, in every language', () => {
   assert.equal(fmt.clock(new Date(2026, 11, 12, 19, 45)), '19:45');
   assert.equal(fmt.clock(new Date(2026, 11, 12, 0, 0)), '00:00');
 });
+
+test('a flat road, a little down by the metre, is 0.0% and no less', () => {
+  assert.deepEqual([fmt.num(-0.04, 1), fmt.num(-0.4), fmt.num(-0), fmt.num(-0.06, 1), fmt.num(0.04, 1)], ['0.0', '0', '0', '-0.1', '0.0']);
+});

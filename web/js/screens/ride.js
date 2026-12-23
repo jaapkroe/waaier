@@ -766,7 +766,7 @@ export function rideScreen(app) {
     const NOW = {
       w: () => [String(w)], wkg: () => [fmt.num(w / r.kg, 1)], w3: () => [String(Math.round(last3.reduce((a, x) => a + x[1], 0) / (last3.length || 1)))],
       wavg: () => [String(whole?.power ?? 0)], np: () => [String(whole?.np ?? 0)], kj: () => [String(whole?.kj ?? 0)],
-      rpm: () => [v.cadence === undefined ? none : String(Math.round(v.cadence)), jr, t.rpm && T(`doel ${t.rpm}`, `aim ${t.rpm}`) + (jr ? '' : ' rpm')],
+      rpm: () => [v.cadence === undefined ? none : String(Math.round(v.cadence)), jr, t.rpm ? T(`doel ${t.rpm}`, `aim ${t.rpm}`) + (jr ? '' : ' rpm') : undefined],
       // Under a ceiling, the ceiling; else the zone, of the threshold when it is known.
       hr: () => [v.hr === undefined ? none : String(v.hr), jh, t.hr ? T(`tot ${t.hr}`, `max ${t.hr}`) + (jh ? '' : ' bpm')
         : v.hr && 'bpm · zone ' + hrZone(v.hr, { max: myMaxHr(), lthr: me.lthr })],

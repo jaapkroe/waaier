@@ -47,7 +47,9 @@ export class Course {
     this.finish = finish;
     this.zoom = zoom;
     this.canvas = h('canvas', { 'aria-hidden': 'true' });
-    this.left = h('span', { class: 'c-left' });
+    this.slope = h('span');
+    this.ele = h('span', { class: 'c-ele' });
+    this.left = h('span', { class: 'c-left' }, this.slope, this.ele);
     this.right = h('span', { class: 'c-right' });
     this.name = h('span', { class: 'c-name' }, route.name || '');
     this.top = h('span', { class: 'c-top' }, this.left, this.name, this.right);
@@ -77,8 +79,8 @@ export class Course {
     const grade = (this.grade = (e1 - e0) / 20);
     this.el.classList.toggle('all', this.zoom === 'all');
     const surface = SURFACE[surfaceAt(r, d)]?.(this.land);
-    fill2(this.left, h('b', {}, fmt.num(grade * 100, 1) + '%'), surface && h('span', { class: 'c-surface' }, ` ${surface}`),
-      h('span', { class: 'c-ele' }, icon('peak'), h('span', { class: 'sr' }, T(' hoogte ', ' height ')), `${fmt.num(Math.round(here))} m`));
+    fill2(this.slope, h('b', {}, fmt.num(grade * 100, 1) + '%'), surface && h('span', { class: 'c-surface' }, ` ${surface}`));
+    fill2(this.ele, icon('peak'), h('span', { class: 'sr' }, T(' hoogte ', ' height ')), `${fmt.num(Math.round(here))} m`);
     let what;
     if (this.zoom === 'all') {
       const done = r.loop || !o.back ? r.total - o.toGo : r.total - o.x;
@@ -89,12 +91,11 @@ export class Course {
     else if (r.loop) what = T(`ronde ${o.lap} · nog ${far(o.toGo)}`, `lap ${o.lap} · ${far(o.toGo)} to go`);
     else what = o.back ? T(`terug · nog ${far(o.toGo)}`, `back · ${far(o.toGo)} to go`) : T(`nog ${far(o.toGo)} tot het eind`, `${far(o.toGo)} to the end`);
     fill2(this.right, what);
-    // The name only whole, and only where the rest still has its room (a
-    // pixel apart is rounding).
-    const name = this.name;
-    const cut = el => el.scrollWidth - el.clientWidth > 1;
-    name.hidden = false;
-    name.hidden = !name.textContent || cut(this.right) || cut(this.top);
+    // The slope and what comes always, whole: where there is no room for all
+    // of it the name goes, then the height.
+    this.name.hidden = !this.name.textContent;
+    this.ele.hidden = false;
+    for (const x of [this.name, this.ele]) if (this.top.scrollWidth > this.top.clientWidth) x.hidden = true;
     const tap = this.zoom === 'all' ? T('Tik voor de 1,5 km om je heen.', 'Tap for the 1.5 km around you.') : T('Tik voor de hele route.', 'Tap for the whole route.');
     this.el.setAttribute('aria-label', `${r.name ? r.name + ': ' : ''}${this.left.textContent}, ${what}. ${tap}`);
     this.el.dataset.zoom = this.zoom;
