@@ -177,7 +177,7 @@ test('the road under the riders is always seen, on every route, in a few thousan
 // w's camera, of all that was painted.
 function covered(w, fills, d, aheads) {
   const { x, y, z, ground, sy, cy, sp, cp, F, mx, my } = w.v, out = [];
-  const roads = ['road', 'cobble', 'cobble dark', 'white', 'line mid', 'line edge'].map(what => w.p.C(w.look.paint[what], '', w.p.wet));
+  const roads = ['road', 'cobble', 'cobble dark', 'gravel', 'gravel dark', 'white', 'line mid', 'line edge'].map(what => w.p.C(w.look.paint[what], '', w.p.wet));
   for (const ahead of aheads) for (const side of [-1.2, 0.4, 1.8]) {
     const p = w.land.place(d + ahead), dx = p.x + Math.cos(p.dir) * side - x, dy = p.y - Math.sin(p.dir) * side - y, dz = ground + (p.z - ground) * EX - z;
     const f = dx * sy + dy * cy, k = F / (f * cp + dz * sp), u = mx + (dx * cy - dy * sy) * k, v = my - (dz * cp - f * sp) * k;
@@ -190,19 +190,20 @@ function covered(w, fills, d, aheads) {
 
 // Round hairpins too, where trees stand right below the road's edge, the road
 // comes back on the same square and the next leg lies over it: nothing of all
-// that is painted over the road ahead of me.
+// that is painted over the road ahead of me. Nor where the road leaves a
+// square and comes back on it higher up, and where a leg runs into another.
 test('round a hairpin nothing covers the road ahead: no tree below its edge, no wall, no bank', async () => {
   const { World } = await import('../web/js/view/world.js');
   const over = [];
-  for (const id of ['stelvio', 'alpe', 'vrsic']) {
+  for (const [id, ...spots] of [['stelvio', 1870, 2740], ['alpe'], ['vrsic', 5830, 6670], ['huy', 5470], ['strade', 6990]]) {
     const route = unpack(ROADS.find(p => p.id === id)), { fills, canvas } = painter(), w = Object.assign(new World(canvas), { patience: Infinity });
     w.draw({ route, d: 0, dt: 0.07, riders: [] });
     // The sharpest bends, each ridden into.
     const { land } = w;
     const sharp = land.P.filter(p => { const t = land.place(p.d + 12).dir - land.place(Math.max(0, p.d - 12)).dir; return Math.abs(Math.atan2(Math.sin(t), Math.cos(t))) > 2.3; });
-    const bends = sharp.filter((p, i) => !i || p.d - sharp[i - 1].d > 40).slice(0, 12);
-    assert.ok(bends.length > 2, id);
-    for (const { d } of bends) {
+    const bends = sharp.filter((p, i) => !i || p.d - sharp[i - 1].d > 40).slice(0, 8).map(p => p.d);
+    assert.ok(spots.length || bends.length > 2, id);
+    for (const d of [...bends, ...spots]) {
       const draw = d => w.draw({ route, d, dt: 0.28, eye: 0.75, riders: [] });
       w.cam = null;
       for (let q = 14; q > 0; q -= 2) draw(d - q);

@@ -103,8 +103,9 @@ export function clip(p, i, j, m = 0) {
 // The land round a route, in squares, each made as it comes into sight and
 // kept a while. What a square has (square(i, j)): k, its class (LAND); z,
 // its corners' heights (SW, SE, NE, NW); flats, what lies on it, in the order
-// it is painted: [what, polygon, to], drawn to `to` m off, and of a bank its edge (edgeOf); stands: what stands on
-// it, {what, x, y, z, r (as wide it is each way, m), parts (of a house,
+// it is painted: [what, polygon, to], drawn to `to` m off, of a bank its edge (edgeOf), and of our road which leg; stands: what stands on
+// it, {what, x, y, z, r (as wide it is each way, m), near (how far
+// round it a square may be that it comes with; else r), parts (of a house,
 // ground()), road (above()), ...}.
 // And it is what herds.js's animals live on.
 export class Land {
@@ -159,15 +160,18 @@ export class Land {
     return out.sort((a, b) => a - b);
   }
 
-  off(x, y, r = 99) {
-    let best = r;
+  // How far our road is from (x, y), r at most, and how high it is there.
+  leg(x, y, r = 99) {
+    const best = { off: r, z: null };
     for (const n of this.pieces(x, y, r)) {
       const a = this.sample(n), b = this.sample(n + 1), dx = b.x - a.x, dy = b.y - a.y;
-      const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-      best = Math.min(best, hyp(x - a.x - dx * t, y - a.y - dy * t));
+      const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))), off = hyp(x - a.x - dx * t, y - a.y - dy * t);
+      if (off < best.off) { best.off = off; best.z = a.z + (b.z - a.z) * t; }
     }
     return best;
   }
+
+  off(x, y, r = 99) { return this.leg(x, y, r).off; }
 
   kind(x, y) { return LAND[this.letter(Math.floor(x / CELL), Math.floor(y / CELL))] || ''; }
 
@@ -241,10 +245,10 @@ export class Land {
     const k = LAND[l], z = [this.corner(i, j), this.corner(i + 1, j), this.corner(i + 1, j + 1), this.corner(i, j + 1)];
     const o = { i, j, k, z, flats: [], stands: [] }, x = (i + 0.5) * CELL, y = (j + 0.5) * CELL;
     // Each a little further past the square's edge than what lies under it, so that no seam shows.
-    const put = (what, p, to = Infinity, high = null, list = o.flats, edge = undefined) => {
+    const put = (what, p, to = Infinity, high = null, list = o.flats, edge = undefined, leg = undefined) => {
       p = clip(p, i, j, 0.3 + 0.12 * (OVER[what] ?? 5));
       if (p && high) for (let q = 0; q < p.length; q += 3) p[q + 2] = high(p[q], p[q + 1]);
-      if (p) list.push([what, p, to, edge]);
+      if (p) list.push([what, p, to, edge, leg]);
     };
     const at = (px, py) => {
       const u = px / CELL - i, v = py / CELL - j;
@@ -255,7 +259,7 @@ export class Land {
       const up = Math.abs(z[1] + z[2] - z[0] - z[3]) > Math.abs(z[2] + z[3] - z[0] - z[1]);
       for (let q = 0.125; q < 1; q += 0.25) {
         const [x0, y0, x1, y1] = up ? [i * CELL, (j + q) * CELL, (i + 1) * CELL, (j + q) * CELL] : [(i + q) * CELL, j * CELL, (i + q) * CELL, (j + 1) * CELL];
-        if (Math.min(this.off(x0, y0, 20), this.off(x1, y1, 20), this.off((x0 + x1) / 2, (y0 + y1) / 2, 20)) < 6) continue;
+        if ([0, 0.25, 0.5, 0.75, 1].some(t => this.off(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 20) < 6)) continue;
         o.stands.push({ what: 'vines', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: 0, r: 0, x0, y0, z0: at(x0, y0), x1, y1, z1: at(x1, y1) });
       }
     }
@@ -282,17 +286,21 @@ export class Land {
     }
     for (const t of this.stood(i, j)) o.stands.push({ z: at(t.x, t.y), r: 1, ...t });
     this.#grow(o, l, at, x, y);
+    // Among houses a tree keeps to its own square, so as not to come before the house it stands behind.
+    let built = false;
+    for (let a = i - 2; a <= i + 2 && !built; a++) for (let b = j - 2; b <= j + 2 && !built; b++) built = this.houses(a, b).length > 0;
+    if (built) for (const t of o.stands) if (t.what === 'tree') t.near = 0;
     if (this.pieces(x, y, CELL).length) o.stands = o.stands.filter(t => {
-      if (t.what === 'vines') return true;
-      // A house, and each part of it, where it comes nearest to our road.
+      // Where it comes nearest to our road: a house, and each part of it, by its corners, a row of vines by its ends and middle.
+      const nearest = (o, points) => {
+        for (const [u, v, z] of points) { const road = this.above(u, v, z); if (road && road.off < (o.road?.off ?? 99)) Object.assign(o, { road, foot: [u, v, z] }); }
+      };
       for (const p of t.parts || []) {
-        for (const [u, v] of p.corners) {
-          const z = Math.min(t.z, this.ele(u, v)), road = this.above(u, v, z);
-          if (road && road.off < (p.road?.off ?? 99)) Object.assign(p, { road, foot: [u, v, z] });
-        }
+        nearest(p, p.corners.map(([u, v]) => [u, v, Math.min(t.z, this.ele(u, v))]));
         if (p.road && p.road.off < (t.road?.off ?? 99)) Object.assign(t, { road: p.road, foot: p.foot });
       }
-      if (!t.parts) t.road = this.above(t.x, t.y, t.z);
+      if (t.what === 'vines') nearest(t, [[t.x0, t.y0, t.z0], [t.x, t.y, (t.z0 + t.z1) / 2], [t.x1, t.y1, t.z1]]);
+      else if (!t.parts) t.road = this.above(t.x, t.y, t.z);
       return !(t.what === 'tree' && t.road?.up > 2 && t.road.off < BANK + 3); // none on the road's bank
     });
     return o;
@@ -326,33 +334,38 @@ export class Land {
       const own = this.own(a.d), kind = this.surface(a.d), wet = this.wet((a.d + b.d) / 2), last = runs.at(-1);
       if (last && last.to === n && last.own === own && last.kind === kind && last.wet === wet) last.to = n + 1; else runs.push({ from: n, to: n + 1, own, kind, wet, z: a.z });
     }
-    // Two legs of it on one square: the lower one first. As high as each
-    // other they are one road: the banks of both under both their surfaces.
-    runs.sort((a, b) => a.z - b.z);
+    // Two legs of it on one square: the lower one first. What goes on from
+    // one to the next, or lies as high as another, is one road: all its banks
+    // under all its surfaces.
     const lists = [];
-    for (const [q, run] of runs.entries()) { if (!q || run.z - runs[q - 1].z > 1.5) lists.push([]); run.list = lists.at(-1); }
+    for (const [q, run] of runs.entries()) {
+      run.list = (q && runs[q - 1].to === run.from ? runs[q - 1] : runs.slice(0, q).find(o => Math.abs(o.z - run.z) < 1.5))?.list;
+      if (!run.list) lists.push(Object.assign(run.list = [], { z: run.z }));
+    }
+    lists.sort((a, b) => a.z - b.z);
     for (const { from, to, own, kind, wet, list } of runs) {
       const S = [];
       for (let n = from; n <= to; n++) S.push(this.sample(n));
       // It begins a little before, under the end of the stretch before it.
       if (from) S[0] = { ...S[0], x: S[0].x - Math.sin(S[0].dir) * 0.3, y: S[0].y - Math.cos(S[0].dir) * 0.3 };
-      // A piece for each part of a bend, each begun under the one before it:
-      // round a hairpin the road leaves the square and comes back, higher up,
-      // and in one piece, cut at the square's side, it stood all along that side.
-      const turns = [];
-      for (let n = 1, b = 0; n < S.length; n++) {
-        if (n > 1 && Math.abs(wrap(S[n - 1].dir - S[b].dir)) < 0.6) { turns.at(-1)[1] = n; continue; }
-        b = n - 1;
-        turns.push([Math.max(0, b - 1), n]);
-      }
       // From l to r m right of the middle, [dz] over it; l, r: numbers, or one for each sample.
+      // The road may leave the square and come back, higher up. So its ground
+      // and its surface are in a piece for each part of a bend, each begun under
+      // the one before it; and what goes up or down beside it ends where it is out
+      // of the square: cut in one piece, a wall would stand along the square's side.
       const band = (what, l, r, zl = 0.05, zr = zl, T = S, far = undefined, edge = undefined) => {
-        const of = (v, n) => (typeof v === 'number' ? v : v[n]);
-        for (const [a, b] of T === S ? turns : [[0, T.length - 1]]) {
-          const p = [], at = (n, side, up) => { const { x, y, z, dir } = T[n], e = of(side, n); p.push(x + Math.cos(dir) * e, y - Math.sin(dir) * e, z + of(up, n)); };
-          for (let n = a; n <= b; n++) at(n, l, zl);
-          for (let n = b; n >= a; n--) at(n, r, zr);
-          put(what, p, far, null, list, edge);
+        const at = (n, side, up) => {
+          const { x, y, z, dir } = T[n], of = v => (typeof v === 'number' ? v : v[n]), e = of(side);
+          return [x + Math.cos(dir) * e, y - Math.sin(dir) * e, z + of(up)];
+        };
+        const L = T.map((_, n) => at(n, l, zl)), R = T.map((_, n) => at(n, r, zr));
+        const out = ([x, y]) => Math.max(Math.abs(x - (i + 0.5) * CELL), Math.abs(y - (j + 0.5) * CELL)) > CELL / 2 + 1;
+        const flat = [1, 2].includes(OVER[what]);
+        for (let a = 0, n = 1; n < T.length; n++) {
+          if (n < T.length - 1 && (flat ? Math.abs(wrap(T[n].dir - T[a].dir)) < 0.6 : !out(L[n]) && !out(R[n]))) continue;
+          const m = flat ? Math.max(0, a - 1) : a;
+          put(what, [...L.slice(m, n + 1), ...R.slice(m, n + 1).reverse()].flat(), far, null, list, edge, from);
+          a = n;
         }
       };
       const { half } = own, edge = half + (wet === 2 ? 0.9 : 0.5);
@@ -366,7 +379,17 @@ export class Land {
       // Upright at sample q, e m right of the middle, w m to each side of that.
       const upright = (name, q, e, w, z0, z1, to) => {
         const c = Math.cos(q.dir), v = Math.sin(q.dir), at = (o, z) => [q.x + c * (e + o), q.y - v * (e + o), q.z + z];
-        put(name, [...at(-w, z0), ...at(w, z0), ...at(w, z1), ...at(-w, z1)], to, null, list);
+        put(name, [...at(-w, z0), ...at(w, z0), ...at(w, z1), ...at(-w, z1)], to, null, list, undefined, from);
+      };
+      // Whether e m right of the middle at sample q nothing of our road lies:
+      // not where another leg of it runs into this one, nor inside a sharp
+      // bend. What stands up beside the road stands only there: stretches of S.
+      const free = (q, e) => this.leg(q.x + Math.cos(q.dir) * e, q.y - Math.sin(q.dir) * e, 9).off > Math.abs(e) - 0.6;
+      const stretches = e => {
+        const out = [];
+        let T = null;
+        for (const q of S) if (!free(q, e)) T = null; else if (T) T.push(q); else out.push(T = [q]);
+        return out.filter(T => T.length > 1);
       };
       const rails = [];
       if (wet === 2) {
@@ -377,22 +400,28 @@ export class Land {
         }
       } else for (const e of [-1, 1]) {
         // Down to the land where it lies lower: grass, on a dam to the water;
-        // steeper where that is far down. Not on to the leg of a hairpin below.
+        // steeper where that is far down. Not on to the leg of a hairpin below,
+        // and none where one above comes down to ours.
         const foot = [], drop = S.map(({ x, y, z, dir }) => {
-          for (let s = 0; ; s += 1.5) {
-            const px = x + Math.cos(dir) * e * (edge + s), py = y - Math.sin(dir) * e * (edge + s), g = z - this.ele(px, py);
-            if (g > s / 1.7 + 0.35 && s < BANK && !(s > 2 && this.off(px, py, 24) < edge + s - 1)) continue;
-            foot.push(-Math.max(0, g) - 0.1);
-            return s;
+          const out = s => [x + Math.cos(dir) * e * (edge + s), y - Math.sin(dir) * e * (edge + s)];
+          let last = 0.1, was = 0;
+          if (!(this.region.hill && this.above(...out(3), z + 0.7)?.off < 7)) for (let s = 0; ; s += 1.5) {
+            const p = out(s), leg = this.leg(...p, 24), other = s && leg.off < edge + s - 1;
+            if (leg.off < edge + (s ? 0.4 : -0.6)) break;
+            const g = z - Math.max(this.ele(...p), other ? leg.z - 0.2 : -Infinity);
+            last = Math.max(0, g) + 0.1; was = s;
+            if (g < s / 1.7 + 0.35 || s >= BANK || other) break;
           }
+          foot.push(-last);
+          return was;
         });
         if (Math.max(...drop) > 4 && this.region.hill && !own.path) rails.push([e, 'rail', this.rules.rail === 'wall' ? 0 : 0.45, this.rules.rail === 'wall' ? 0.5 : 0.75]);
         // A fence round a meadow by the road, but where a ditch does for one.
         const out = edge + 2.4, [f] = S, side = [f.x + Math.cos(f.dir) * e * out, f.y - Math.sin(f.dir) * e * out];
         if (this.kind(...side) === 'meadow' && !(this.ditch && e > 0) && chance(Math.floor(side[0] / 80), Math.floor(side[1] / 80), 400) < 0.6) {
           const low = q => this.ele(q.x + Math.cos(q.dir) * e * out, q.y - Math.sin(q.dir) * e * out) - q.z;
-          for (const z of [0.55, 0.95]) band('fence', e * out, e * out, S.map(q => low(q) + z), S.map(q => low(q) + z + 0.05), S, 90);
-          each(4, 0.1, ([q]) => upright('fence', q, e * out, 0.08, low(q) - 0.1, low(q) + 1.15, 90));
+          for (const T of stretches(e * out)) for (const z of [0.55, 0.95]) band('fence', e * out, e * out, T.map(q => low(q) + z), T.map(q => low(q) + z + 0.05), T, 90);
+          each(4, 0.1, ([q]) => { if (free(q, e * out)) upright('fence', q, e * out, 0.08, low(q) - 0.1, low(q) + 1.15, 90); });
         }
         if (Math.max(...drop) > 0.4) {
           const { x, y, z, dir, d } = S[S.length >> 1], out = [Math.cos(dir) * e, -Math.sin(dir) * e];
@@ -404,12 +433,13 @@ export class Land {
       band(what, -half, half);
       this.#marks(band, each, S, own, kind);
       const { posts } = this.rules;
-      if (posts && own.lines) each(50, 0.1, ([q]) => { for (const e of [-1, 1]) { upright('post', q, e * edge, 0.07, 0, posts[2], 130);
+      if (posts && own.lines) each(50, 0.1, ([q]) => { for (const e of [-1, 1]) if (free(q, e * edge)) { upright('post', q, e * edge, 0.07, 0, posts[2], 130);
         upright('band', q, e * edge, 0.07, posts[2] * 0.7, posts[2] * 0.85, 90); } });
       // A rail or a low wall over the drop.
       for (const [e, name, z0, z1] of rails) {
-        band(name, e * (edge - 0.1), e * (edge - 0.1), z0, z1, S, 220);
-        if (z0) each(name === 'rail' ? 4 : 3, 0.1, ([q]) => upright(name, q, e * (edge - 0.1), 0.05, 0, z0, 70));
+        const at = e * (edge - 0.1);
+        for (const T of stretches(at)) band(name, at, at, z0, z1, T, 220);
+        if (z0) each(name === 'rail' ? 4 : 3, 0.1, ([q]) => { if (free(q, at)) upright(name, q, at, 0.05, 0, z0, 70); });
       }
     }
     for (const list of lists) o.flats.push(...list.sort((a, b) => (OVER[a[0]] ?? 5) - (OVER[b[0]] ?? 5)));
@@ -474,7 +504,7 @@ export class Land {
 // road is beside there.
 const edgeOf = (x, y, z, dir, climb, out, by) => ({ x: x + out[0] * by, y: y + out[1] * by, z, climb, out, along: [Math.sin(dir), Math.cos(dir)] });
 export const beyond = (e, x, y) => (x - e.x) * e.out[0] + (y - e.y) * e.out[1];
-export const beside = (e, x, y) => e.z + e.climb * Math.max(-15, Math.min(15, (x - e.x) * e.along[0] + (y - e.y) * e.along[1]));
+export const beside = (e, x, y) => e.z + e.climb * Math.max(-40, Math.min(40, (x - e.x) * e.along[0] + (y - e.y) * e.along[1]));
 
 const ROOM = 50; // m: a cell of byRoad
 const BANK = 9;  // m: as wide as a road's bank is at most

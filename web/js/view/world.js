@@ -406,7 +406,7 @@ export class World {
       }
       // A square's paint goes on up to 0.9 m past it.
       const low = below(o.road, o.foot || [o.x, o.y, o.z]);
-      put(o.parts ? Math.min(...o.parts.map(to)) : near(o.x, o.y, low ? 0 : Math.max(1, r)), o, low);
+      put(o.parts ? Math.min(...o.parts.map(to)) : near(o.x, o.y, low ? 0 : o.near ?? Math.max(1, r)), o, low);
     };
     // From near to far, so that where there is much to make at once (the first
     // frame, a jump) the near land is there first. A picture that stands still has it all.
@@ -459,9 +459,10 @@ export class World {
         const even = L.fog && o.f < 120, fill = (p, of) => this.#poly(p, even ? of : of(far)), tint = two[(land.endless ? j : i + j) & 1];
         fill([x - m, y - m, z[0], x + CELL + m, y - m, z[1], x + CELL + m, y + CELL + m, z[2], x - m, y + CELL + m, z[3]], h => C(tint, of, lit, snow, h));
         if (o.flats.length) lie.push(() => {
-          // The bank of a leg of our road over us is before its surface, as one looks up at it.
-          const up = ([, , , edge]) => edge && beyond(edge, ex, ey) > 0 && ez < beside(edge, ex, ey);
-          for (const [what, p, to] of o.flats.some(up) ? [...o.flats.filter(f => !up(f)), ...o.flats.filter(up)] : o.flats) {
+          // One looks up at a leg of our road over us: its bank comes after its surface, and both before the rest of our road.
+          const up = ([, , , edge]) => edge && beyond(edge, ex, ey) > 0 && ez < beside(edge, ex, ey), legs = new Set(o.flats.filter(up).map(f => f[4]));
+          const rank = f => (f[4] === undefined ? 0 : !legs.has(f[4]) ? 3 : up(f) ? 2 : 1);
+          for (const [what, p, to] of legs.size ? [...o.flats].sort((a, b) => rank(a) - rank(b)) : o.flats) {
             if (o.f > to + 10 || (what === 'fence' && s.horizon)) continue; // no fence behind the home page's buttons
             const wetter = SURFACE.has(what) ? wet : what === 'verge' || what === 'deck' ? (1 + wet) / 2 : 1, white = what === 'verge' || what === 't' ? snow : 0;
             if (what === 'bank') fill(p, h => C(water ? look.ground.grass[1] : two[1], water ? 'land' : of, 0.93, snow, h));
@@ -469,12 +470,15 @@ export class World {
           }
         });
       }
+      // A tree behind a house that comes that early comes before it.
+      const by = low.reduce((f, o) => (o.what === 'house' ? Math.min(f, o.f) : f), Infinity);
+      if (by < Infinity) low.push(...stands.filter(o => o.what === 'tree' && o.f > by));
       if (low.length > 1) low.sort((a, b) => b.f - a.f);
       for (const o of low) this.#stand(o, sight);
       for (const paint of lie) paint();
       for (const [colour, p] of over) this.#poly(p, colour);
       if (stands.length > 1) stands.sort((a, b) => b.f - a.f);
-      for (const o of stands) this.#stand(o, sight);
+      for (const o of stands) if (!(o.what === 'tree' && o.f > by)) this.#stand(o, sight);
     }
     pen.far = 0;
   }
