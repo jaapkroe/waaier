@@ -191,7 +191,7 @@ a.btn { text-decoration: none; }
 .designs button { display: grid; place-items: center; min-height: 54px; border-radius: 8px; background: var(--tint); }
 .designs canvas { width: 44px; height: 44px; }
 .designs [aria-checked=true] { box-shadow: 0 0 0 3px var(--ink); }
-@media (min-height: 700px) { .wardrobe:not(.first) .fit-box { position: sticky; top: 58px; z-index: 1; background: var(--paper); box-shadow: 0 0 0 8px var(--paper); } }
+@media (min-height: 620px) { .wardrobe:not(.first) .fit-box { position: sticky; top: 58px; z-index: 1; background: var(--paper); box-shadow: 0 0 0 8px var(--paper); } }
 @media (max-height: 560px) and (min-width: 560px) {
   .wardrobe { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
   .fit-box { position: sticky; top: 58px; }

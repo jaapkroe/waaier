@@ -236,7 +236,7 @@ float onTorso(int d, highp vec3 p, vec3 n, float w) {
   if (d == D_SASH) return 1.0 - over(abs(p.x + (z - 0.3) * 0.9), 0.05, w);
   if (d == D_CHEVRON) return 1.0 - over(abs(z - 0.36 + x * 0.7), 0.035, w);
   if (d == D_PANEL) return between(z, 0.225, 0.425, w) - between(z, 0.24, 0.252, w) - between(z, 0.398, 0.41, w);
-  if (d == D_STRIPES) return every(p.x + 0.0135, 0.054, 0.5, w);
+  if (d == D_STRIPES) return every((atan(p.x, p.y) / 6.2831853 + 0.25 / 16.0) * 0.85, 0.85 / 16.0, 0.5, w); // 16 round it
   if (d == D_DOTS) return dots(p, 11.0, 0.155, w);
   if (d == D_FADE) return 0.2 * (over(z, 0.14, w) + over(z, 0.215, w) + over(z, 0.29, w) + over(z, 0.365, w) + over(z, 0.44, w));
   return 0.0;
@@ -256,7 +256,7 @@ int dress(int part, highp vec3 p, vec3 n, out int kit, out float two) {
   two = 0.0;
   if (part == P_JERSEY) {
     c = p.z < ${HEM} ? L_SHORTS : p.z > ${NECK} ? L_SKIN : L_JERSEY;
-    if (c == L_JERSEY) two = max(over(p.z, ${COLLAR}, w), onTorso(d, p, n, d == D_STRIPE || d == D_STRIPES ? max(0.0004, wide.x * 0.8) : w));
+    if (c == L_JERSEY) two = max(over(p.z, ${COLLAR}, w), onTorso(d, p, n, w));
   } else if (part == P_SLEEVE) {
     c = p.z > uCut.z * ${UPPER} ? L_SKIN : L_JERSEY;
     if (c == L_JERSEY) two = onSleeve(d, p, uCut.z * ${UPPER}, w);
