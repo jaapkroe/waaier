@@ -160,6 +160,9 @@ export async function settings(page, tab) {
 export async function demo(page) {
   await page.evaluate(async () => { const { sensors } = await import('/js/ble/sensors.js'); const s = await import('/js/session.js'); sensors.startDemo({ ftp: s.myFtp(), maxhr: s.myMaxHr() }); });
 }
+// From here on this ride counts as ridden on a trainer of one's own: what the
+// demo trainer pedals sets no record and earns no badge.
+export const asReal = page => peek(page, `app => { Object.defineProperty(app.session.rec.meta, 'demo', { get() {}, set() {}, enumerable: false }); }`);
 export const legs = (page, watts) => page.evaluate(async w => { (await import('/js/ble/sensors.js')).sensors.demo.watts = w; }, watts);
 export const peek = (page, fn) => page.evaluate(`(async () => { const { app } = await import('/js/main.js'); const { net } = await import('/js/net.js'); const { call } = await import('/js/call.js'); return (${fn})(app, net, call); })()`);
 export const sleep = ms => new Promise(r => setTimeout(r, ms));

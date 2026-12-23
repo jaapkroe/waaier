@@ -191,6 +191,9 @@ test('the best powers over the rides, with the ride each was in', () => {
   const before = H.powerRecords(rides, 3);
   assert.equal(before[60].id, 1, 'only rides before the third');
   assert.equal(H.powerRecords([])[5], undefined);
+  const demo = ride(4, Array(60).fill(900));
+  demo.meta = { ...demo.meta, demo: true };
+  assert.equal(H.powerRecords([...rides, demo])[60].id, 3, 'the watts of the demo trainer are no record');
 });
 
 test('the record book as a list by road: laps, climbs, the sprint and finishes', () => {

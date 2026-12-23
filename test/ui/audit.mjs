@@ -171,7 +171,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
     const { samples } = s.rec;
     for (let i = 0; !samples.length && i < 100; i++) await new Promise(r => setTimeout(r, 100));
     while (samples.length < 40) samples.push([...samples.at(-1)]);
-    // Times as if it was ridden: in, a climb, a record beaten.
+    // Times as if it was ridden, not by the demo trainer: in, a climb, a record beaten.
+    Object.defineProperty(s.rec.meta, 'demo', { get() {}, set() {}, enumerable: false });
     s.times = { fin: 3605, k1: 3100, s: 70 };
     s.records.push({ id: 'k1', secs: 3100, was: 3200, pr: true }, { id: 's', secs: 70, was: 0, pr: false }, { id: 'fin', secs: 3605, was: 3500, pr: false });
     s.local.riders.slice(1).forEach((r, i) => { r.times = { fin: 3600 + i * 40, k1: 3090 + i * 30, s: 72 }; });

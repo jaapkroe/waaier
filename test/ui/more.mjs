@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { crc } from '../../web/js/engine/fit.js';
-import { demo, launch, legs, peek, rider, serve, settings, sleep } from './lib.mjs';
+import { asReal, demo, launch, legs, peek, rider, serve, settings, sleep } from './lib.mjs';
 
 // BAKE=off: the GPX route's world is no bake from S3 beside the check (worlds.mjs plays those).
 const stop = await serve({ BAKE: 'off' });
@@ -414,7 +414,7 @@ try {
   const top = await s.page.locator('.c-left').innerText();
   assert.ok(Math.abs(Number(/(-?[\d.]+) m$/.exec(top)?.[1].replaceAll('.', '')) - ele) <= 2, `${top} at ${ele} m`);
   assert.doesNotMatch(top, /VAM/);
-  assert.match(await s.page.locator('.course').getAttribute('aria-label'), /%\s*hoogte -?[\d.]+ m, /);
+  assert.match(await s.page.locator('.course').getAttribute('aria-label'), /%( \S+)?\s*hoogte -?[\d.]+ m, /);
   console.log('ok  the numbers switch with a tap: W/kg and VAM, each said what it is, time and a 24-hour clock; the profile at 1.5 km and all, with the height');
   // The demo trainer, alone on a route: a slide to anywhere on it, said in
   // km. Let go, I ride on from there, on this lap; while it is not moved it
@@ -754,6 +754,7 @@ try {
   // beaten, one new), the plan not on; home. Then ridden again, and kept.
   await pp('Start');
   await until('riding the plan’s next', () => peek(pl.page, '(app) => app.session?.workout?.id === "easy" && app.session.rec.samples.length > 0'));
+  await asReal(pl.page);
   const book = await pl.page.evaluate(async () => {
     const { app } = await import('/js/main.js');
     const s = app.session;
@@ -939,6 +940,8 @@ try {
   await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await tap('Start');
   const raceBox = () => q.page.locator('.race').innerText().catch(() => '');
+  await until('in the race', () => peek(q.page, '(app) => !!app.session?.rec'));
+  await asReal(q.page);
   await until('the race box', async () => /^\de van 3\n/.test(await raceBox()) && /finish over/.test(await raceBox()), 15000);
   let lead = false;
   let gap = false;
@@ -948,10 +951,10 @@ try {
     lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Jij trekt|Je gaat naar voren)$/.test(await q.page.locator('.shelter').innerText());
     gap ||= (await q.page.locator('.tile:not(.mine) .gap:not(.up)').allTextContents()).some(t => /^\d+ s$/.test(t));
     if (!handed.length && /^Jij trekt: /.test(await noteText())) handed.push(await noteText());
+    if (lead && gap) await legs(q.page, 420); // they sprint for the line: so do I
     return /^Binnen: 1e van 3\n\d:\d\d$/.test(await raceBox());
   }, 100000);
   assert.ok(lead, 'at the front it says so, in yellow');
-    if (lead && gap) await legs(q.page, 420); // they sprint for the line: so do I
   assert.ok(gap, 'the gap to who is behind, in seconds, on their tile');
   assert.ok(handed.every(x => /Rij een poosje 10% rustiger, dan komt de volgende voorbij\.$/.test(x)), `how to hand over: ${handed}`);
   await until('the company in too', () => peek(q.page, '(app) => app.session.room.riders.every(r => r.times?.fin > 0)'), 40000);
@@ -986,6 +989,36 @@ try {
   await q.page.getByText(/· 1e van 3 · PR!$/).waitFor();
   assert.deepEqual(await won(), ['Eerste rit', 'Over de streep', 'Gewonnen', 'Een record']);
   const told = handed.length ? ' (how to hand over: ride 10% easier)' : '';
+  // Again, on the demo trainer's own account, and put just before the line
+  // with its slider: over it there is no finish and no time, the sprint after
+  // it is no record, and the ride earns nothing.
+  const booked = await q.page.evaluate(() => localStorage.getItem('waaier.records'));
+  await tap('Terug');
+  await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await tap('Start');
+  await until('the race box again', async () => /finish over/.test(await raceBox()), 15000);
+  await until('riding', () => peek(q.page, '(app) => app.session.rec.samples.length > 0'));
+  await q.page.getByRole('slider', { name: /^Plek: km / }).evaluate(e => { e.value = 580; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await q.page.getByText('Je bent langs de weg verzet: deze rit heeft geen finish meer.').waitFor();
+  await peek(q.page, `(app) => { const { samples } = app.session.rec; while (samples.length < 40) samples.push([...samples.at(-1)]); }`);
+  await until('over the line', () => peek(q.page, '(app) => app.session.ride.d > 620'), 30000);
+  assert.doesNotMatch(await raceBox(), /finish over|Binnen/);
+  assert.deepEqual(await peek(q.page, '(app) => [app.session.times, app.session.records, app.session.race().line]'), [{}, [], 0]);
+  assert.match(await q.page.locator('.m-rpm').innerText(), /^\d+\s+rpm$/, 'without a target the unit');
+  // Past the sign of a village its name, for a moment.
+  await peek(q.page, '(app) => app.session.jump(5002)');
+  await until('the village', async () => (await q.page.locator('.shelter').innerText()) === 'Valkenlaagte', 5000);
+  await peek(q.page, '(app) => app.session.jump(4000)');
+  await until('and no more', async () => !/Valkenlaagte/.test(await q.page.locator('.shelter').innerText()), 5000);
+  await peek(q.page, `(app) => { const s = app.session, one = [{ id: 's', secs: 1 }]; s.splits = { step: () => one.splice(0), now: () => [] }; }`);
+  await until('the sprint timed', () => peek(q.page, '(app) => app.session.records.length === 1'));
+  await tap('Stop');
+  await tap(/Stop en bewaar/);
+  await q.page.getByText('Van de proeftrainer: geen records van jou.').waitFor();
+  assert.match(await times.locator('li').innerText(), /^Sprint\s+0:01$/);
+  assert.equal(await won().then(x => x.length), 0);
+  assert.equal(await q.page.evaluate(() => localStorage.getItem('waaier.records')), booked, 'the record book as it was');
+  console.log('ok  put along the road by the demo trainer: no finish and no time over what was jumped, and what it pedals is no record');
   console.log(`ok  a race alone against company of 2 W/kg: real watts, the place, the gap, who leads${told}; the line in one flag; the result, laps, a PR and badges after it`);
   assert.deepEqual(all.flatMap(r => r.errors), []);
 } catch (e) {

@@ -97,8 +97,9 @@ function timesBoard(m) {
       h('span', { class: 'grow' }, p.id === 'lap' ? (p.end ? T('De hele route', 'The whole route') : next())
         : p.id === 'fin' && m.race?.line ? T(`Finish · ${fmt.km(m.race.line)} km`, `Finish · ${fmt.km(m.race.line)} km`) : stretchName(p.id, m.race?.segs)),
       h('span', { class: 'nums' }, fmt.time(p.secs)),
-      p.pr ? h('em', {}, T('PR!', 'PR!')) : h('small', {}, p.was ? T(`record ${fmt.time(p.was)}`, `record ${fmt.time(p.was)}`) : T('eerste keer', 'first time'))))),
-    h('p', { class: 'hint' }, T('Je records staan op dit apparaat. PR: sneller dan ooit hier.', 'Your records stay on this device. PR: faster than ever here.')));
+      m.demo ? null : p.pr ? h('em', {}, T('PR!', 'PR!')) : h('small', {}, p.was ? T(`record ${fmt.time(p.was)}`, `record ${fmt.time(p.was)}`) : T('eerste keer', 'first time'))))),
+    h('p', { class: 'hint' }, m.demo ? T('Van de proeftrainer: geen records van jou.', 'Ridden by the demo trainer: no records of yours.')
+      : T('Je records staan op dit apparaat. PR: sneller dan ooit hier.', 'Your records stay on this device. PR: faster than ever here.')));
 }
 
 // What riding earns, in a few words.
@@ -303,7 +304,7 @@ export function summary(app, { ride, fresh, why = '' }) {
     const got = earned(all);
     won = BADGES.filter(b => got[b] === ride.id);
     weeks = streak(all.map(r => r.id));
-    before = powerRecords(all, ride.id);
+    before = ride.meta.demo ? null : powerRecords(all, ride.id);
     refresh();
   }).catch(() => {});
 
@@ -622,7 +623,7 @@ export function list(app) {
     const week = totals(all, { count: 1 })[0];
     // Of a race: the place; a record beaten; how it felt.
     const mark = m => [m.race?.place > 0 && m.race.of > 1 && T(` · ${nth(m.race.place)} van ${m.race.of}`, ` · ${nth(m.race.place)} of ${m.race.of}`),
-      m.records?.some(p => p.pr) && ' · PR!', m.rpe && T(` · gevoel ${m.rpe}/10`, ` · felt ${m.rpe}/10`)];
+      !m.demo && m.records?.some(p => p.pr) && ' · PR!', m.rpe && T(` · gevoel ${m.rpe}/10`, ` · felt ${m.rpe}/10`)];
     fill(el, h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go('home'), { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, T('Mijn ritten', 'My rides'))),
       !all.length && [h('p', { class: 'empty' }, T('Nog geen ritten. Na je eerste rit staat hij hier.', 'No rides yet. Your first one will be here.')),
         keepBoard(app, all, refresh)],

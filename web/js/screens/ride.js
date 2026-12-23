@@ -425,7 +425,12 @@ export function rideScreen(app) {
   const whereText = new Text();
   const kmOf = x => `km ${fmt.km(x, 1)}`;
   const where = s.solo && s.route?.lat && h('input', { type: 'range', min: 0, max: Math.round(s.route.total), step: 10, value: 0,
-    oninput: e => { moving = true; showWhere(+e.target.value); }, onchange: e => { moving = false; s.jump(+e.target.value); } });
+    oninput: e => { moving = true; showWhere(+e.target.value); }, onchange: e => {
+      const race = s.finish > 0;
+      moving = false;
+      s.jump(+e.target.value);
+      if (race && !s.finish) note(T('Je bent langs de weg verzet: deze rit heeft geen finish meer.', 'You were put along the road: this ride has no finish any more.'));
+    } });
   const showWhere = x => {
     const text = T(`Plek: ${kmOf(x)}`, `Place: ${kmOf(x)}`);
     if (whereText.data !== text) { whereText.data = text; where.setAttribute('aria-valuetext', kmOf(x)); }

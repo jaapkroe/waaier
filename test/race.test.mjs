@@ -197,6 +197,8 @@ test('weeks in a row and what riding earns', () => {
     ride(day(2026, 11, 16), 30000, { race: { place: 2, of: 3 }, records: [{ pr: false }] }),
     ride(day(2026, 11, 23), 20000, { race: { place: 1, of: 1 }, records: [{ pr: true }] }),
     ride(day(2026, 11, 30), 10000, { race: { place: 1, of: 4 } }),
+    // The demo trainer earns nothing, first and fastest as it was.
+    ride(day(2026, 11, 1), 200000, { demo: true, race: { place: 1, of: 4 }, records: [{ pr: true }] }),
   ];
   const got = X.earned(rides.reverse());
   assert.deepEqual(got, { first: day(2026, 11, 2), group: day(2026, 11, 9), finish: day(2026, 11, 16), km100: day(2026, 11, 16), pr: day(2026, 11, 23),

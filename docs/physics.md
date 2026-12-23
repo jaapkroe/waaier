@@ -341,7 +341,9 @@ aside, 6% more drag side by side (left out).
   is not a climb. The moment is found between two positions, ten a second.
 - **Records** stay on the device: the best lap of each road (one of ours by
   name, a GPX by its name and length), each climb and sprint of it, and each
-  finish. A time that beats an earlier one is a PR.
+  finish. A time that beats an earlier one is a PR. What the demo trainer
+  pedalled sets no record and earns no badge; put along the road with its
+  slider, there is no time over what was jumped, nor at the finish.
 - **Streak**: weeks in a row, from Monday, with a ride, up to this week, or
   up to the last one while this week has none yet.
 - **Badges**, from the rides on the device: the first ride, the first with

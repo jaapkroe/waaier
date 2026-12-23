@@ -150,11 +150,11 @@ export function ftpTrend(rides, now) {
 
 // The best power of each effort over the rides before `until` (all of them
 // without): {5: {watts, id}, …}, id the ride it was in; none for an effort
-// no ride was long enough for.
+// no ride was long enough for. The demo trainer's watts are nobody's.
 export function powerRecords(rides, until = Infinity) {
   const out = {};
   for (const r of rides) {
-    if (r.id >= until) continue;
+    if (r.id >= until || r.meta?.demo) continue;
     const e = efforts(r);
     for (const d of EFFORTS) if (e[d] > (out[d]?.watts || 0)) out[d] = { watts: e[d], id: r.id };
   }

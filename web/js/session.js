@@ -232,16 +232,18 @@ export class Session {
     return true;
   }
 
-  // The times over the road, mine and the company's, from where each is now.
+  // The times over the road, mine and the company's, from where each is now;
+  // to the finish only when none of the way there was jumped.
   #clocks() {
-    const timer = d => (this.workout ? null : new Splits(this.route, { finish: this.finish, segs: this.segs, start: { d, t: this.since } }));
+    const timer = d => (this.workout ? null : new Splits(this.route, { finish: this.jumped ? 0 : this.finish, segs: this.segs, start: { d, t: this.since } }));
     this.splits = timer(this.ride.d);
     this.botSplits = this.company?.bots.map(b => timer(b.ride.d));
   }
 
   // Alone with the demo trainer: to x m along the route, on this lap and
   // the same way round, the company along by as much. The times start anew
-  // there, as the gaps do: none over a stretch jumped.
+  // there, as the gaps do: none over a stretch jumped, so none at the finish
+  // either: a race not yet ridden to its line is over.
   jump(x) {
     const r = this.ride, total = this.route?.total;
     if (!this.solo || r.d == null || !total) return;
@@ -250,11 +252,15 @@ export class Session {
     r.d += by;
     for (const b of this.company?.bots || []) b.ride.d = Math.max(0, b.ride.d + by);
     this.trails.clear();
+    this.jumped = true;
+    if (!this.times.fin) this.finish = 0;
+    if (this.company) this.company.line = 0;
     this.#clocks();
   }
 
   // A time of mine: to the room, as the best of this ride; and to the record
-  // book, the screen told what it was before.
+  // book, the screen told what it was before. What the demo trainer pedalled
+  // is no record of mine, nor held against one.
   #timed({ id, secs }) {
     secs = round(secs, 1);
     if (id !== 'lap' && !(this.times[id] <= secs)) {
@@ -262,12 +268,18 @@ export class Session {
       if (this.solo) this.local.riders[0].times = { ...this.times };
       else net.send({ t: 'time', id, x: secs });
     }
+    const end = id === 'lap' && !this.route.loop ? { end: true } : {};
+    if (this.rec.meta.demo) {
+      this.records.push({ id, secs, was: 0, pr: false, ...end });
+      this.news.push({ id, secs, was: 0, pr: false });
+      return;
+    }
     const book = store.get('records') || {};
     const key = id === 'lap' ? this.road : id === 'fin' ? `${this.road}:fin:${this.finish}` : `${this.road}:${id}`;
     this.booked[key] ??= book[key] || 0;
     const was = record(book, key, secs);
     store.set('records', book);
-    this.records.push({ id, secs, ...was, ...(id === 'lap' && !this.route.loop ? { end: true } : {}) });
+    this.records.push({ id, secs, ...was, ...end });
     this.news.push({ id, secs, ...was });
   }
 

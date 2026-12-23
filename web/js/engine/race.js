@@ -245,12 +245,13 @@ export function streak(times, now = Date.now()) {
 export const BADGES = ['first', 'group', 'finish', 'win', 'pr', 'km100', 'km1000', 'weeks4', 'weeks12'];
 
 // What the rides on this device have earned: {badge: the ride that did it}.
+// What the demo trainer rode earns nothing.
 export function earned(rides) {
   const out = {};
   const give = (id, r) => { out[id] ??= r.id; };
   const seen = [];
   let km = 0;
-  for (const r of [...rides].sort((a, b) => a.id - b.id)) {
+  for (const r of rides.filter(x => !x.meta?.demo).sort((a, b) => a.id - b.id)) {
     const m = r.meta || {};
     seen.push(r.id);
     km += (r.stats?.dist || 0) / 1000;
