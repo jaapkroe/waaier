@@ -18,10 +18,13 @@ export function noise(x, y, s) {
 }
 export const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 // How far (x, y) lies from the line from a to b.
-export const toLine = (x, y, [ax, ay], [bx, by]) => {
-  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+export const toLine = (x, y, a, b) => {
+  const ax = a[0], ay = a[1], dx = b[0] - ax, dy = b[1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  const u = x - ax - t * dx, v = y - ay - t * dy;
+  return Math.sqrt(u * u + v * v);
 };
+// Square (i, j) of a grid, as one number to keep what lies in it by.
+export const cellKey = (i, j) => i * 65536 + j;
 export const wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 // A point of the map's by its place, to a tenth of a metre: where lines meet.
 export const spot = ([x, y]) => `${Math.round(x * 10)},${Math.round(y * 10)}`;

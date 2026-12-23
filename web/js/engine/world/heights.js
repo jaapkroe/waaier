@@ -3,7 +3,7 @@
 import { Grid, Ground } from './grids.js';
 import { GRASS, PAVED, ROCK, SEA, TOWN, WATER } from './land.js';
 import { EX } from './levels.js';
-import { smooth, toLine } from './maths.js';
+import { cellKey, smooth, toLine } from './maths.js';
 
 // How high the water lies.
 export function layWater(W) {
@@ -88,14 +88,14 @@ export function shapeLand(W) {
     const nearDeck = new Uint8Array(road.length);
     for (let n = 0; n < road.length; n++) if (deck[n]) for (let k = Math.max(0, n - 60); k <= Math.min(road.length - 1, n + 60); k++) nearDeck[k] = 1;
     for (const p of road.filter((_, n) => n % 10 === 0 && !nearDeck[n])) {
-      const key = `${Math.floor(p.x / B)},${Math.floor(p.y / B)}`;
+      const key = cellKey(Math.floor(p.x / B), Math.floor(p.y / B));
       (bins.get(key) || bins.set(key, []).get(key)).push([p.x, p.y, p.z - near.at(p.x, p.y)]);
     }
     const out = new Float32Array(cw * ch);
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
       const x = sx + i * C, y = sy - j * C, bx = Math.floor(x / B), by = Math.floor(y / B);
       let sw = 0, so = 0, dmin = Infinity;
-      for (let a = bx - 1; a <= bx + 1; a++) for (let b = by - 1; b <= by + 1; b++) for (const [px, py, o] of bins.get(`${a},${b}`) || []) {
+      for (let a = bx - 1; a <= bx + 1; a++) for (let b = by - 1; b <= by + 1; b++) for (const [px, py, o] of bins.get(cellKey(a, b)) || []) {
         const q = (px - x) ** 2 + (py - y) ** 2;
         if (q > 90000) continue;
         const w = Math.exp(-q / 12800);
@@ -164,7 +164,15 @@ function raiseBanks(W, ground) {
     for (const [a, b] of through) up = Math.min(up, Math.max(0, toLine(x, y, a, b) - 3.5) / 1.4);
     return up;
   };
-  for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) ground[j * near.w + i] += W.bankAt(near.x(i), near.y(j));
+  // Only round the stretches that have one.
+  const done = new Uint8Array(near.w * near.h), r = Math.ceil(70 / near.cell) + 1;
+  for (const p of road) if (p.bank[0] + p.bank[1] > 0) {
+    const ci = Math.floor((p.x - near.x0) / near.cell), cj = Math.floor((near.y1 - p.y) / near.cell);
+    for (let j = Math.max(0, cj - r); j <= Math.min(near.h - 1, cj + r); j++) for (let i = Math.max(0, ci - r); i <= Math.min(near.w - 1, ci + r); i++) {
+      const k = j * near.w + i;
+      if (!done[k]) { done[k] = 1; ground[k] += W.bankAt(near.x(i), near.y(j)); }
+    }
+  }
 }
 
 // The map has land built up along a cliff road for a wall or a lay-by, with no
@@ -172,7 +180,7 @@ function raiseBanks(W, ground) {
 // rock where it is steep and the land round it where it is not. settled(x, y):
 // whether our road runs through a town there: town or paved land round it.
 export function settleTowns(W) {
-  const { world, near, cls, dist, land } = W, B = 40, houses = new Map(), key = (x, y) => Math.floor(x / B) * 65536 + Math.floor(y / B);
+  const { world, near, cls, dist, land } = W, B = 40, houses = new Map(), key = (x, y) => cellKey(Math.floor(x / B), Math.floor(y / B));
   for (const [x, y] of world.houses || []) { const k = key(x, y); (houses.get(k) || houses.set(k, []).get(k)).push([x, y]); }
   const lived = (x, y) => {
     let n = 0;

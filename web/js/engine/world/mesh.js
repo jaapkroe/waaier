@@ -82,17 +82,16 @@ export class Packed {
     mat.set(m.m.subarray(0, m.nv * 4), v0 * 4);
     this.v += m.nv;
     for (let i = 0; i < m.ni; i += 3) {
-      const t = [m.i[i], m.i[i + 1], m.i[i + 2]], of = t.map(v => m.m[v * 4]);
-      const same = of[0] === of[1] && of[1] === of[2];
-      t.forEach((v, k) => {
-        if (same) { idx[this.i++] = v0 + v; return; }
-        const n = this.v++;
+      const a = m.i[i], b = m.i[i + 1], c = m.i[i + 2], ma = m.m[a * 4], mb = m.m[b * 4], mc = m.m[c * 4];
+      if (ma === mb && mb === mc) { idx[this.i++] = v0 + a; idx[this.i++] = v0 + b; idx[this.i++] = v0 + c; continue; }
+      for (let k = 0; k < 3; k++) {
+        const v = m.i[i + k], n = this.v++;
         pos.copyWithin(n * 3, (v0 + v) * 3, (v0 + v) * 3 + 3);
         nrm[n] = m.n[v];
         col.copyWithin(n * 4, (v0 + v) * 4, (v0 + v) * 4 + 4);
-        mat.set([...of, k], n * 4);
+        mat[n * 4] = ma; mat[n * 4 + 1] = mb; mat[n * 4 + 2] = mc; mat[n * 4 + 3] = k;
         idx[this.i++] = n;
-      });
+      }
     }
     return m.ni;
   }

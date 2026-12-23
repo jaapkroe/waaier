@@ -5,7 +5,7 @@ import { camera, hidden } from './camera.js';
 import { PAVED, TOWN } from './land.js';
 import { ROAD_STEP } from './levels.js';
 import { numbered } from './line.js';
-import { wrap } from './maths.js';
+import { cellKey, wrap } from './maths.js';
 
 // How big a sign is, m: its board, wide and high, and how far up it hangs (a stone: 0); a town's as long as its name.
 const SIZE = { alpe: [1.5, 0.8, 2.15], stelvio: [0.74, 1.05, 1.5], vrsic: [0.66, 0.6, 1.6], glockner: [1.2, 0.62, 1.55], kitzhorn: [1.05, 0.5, 1.5], km: [0.44, 1, 0] };
@@ -77,14 +77,14 @@ export function putSigns(W) {
     const builtUp = p => {
       let n = 0, h = 0;
       for (const [a, b] of [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]]) { const k = cls.nearest(p.x + a, p.y + b); if (k === TOWN || k === PAVED) n++; }
-      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) h += (built.get(`${Math.floor(p.x / BUCKET) + i},${Math.floor(p.y / BUCKET) + j}`) || []).length;
+      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) h += (built.get(cellKey(Math.floor(p.x / BUCKET) + i, Math.floor(p.y / BUCKET) + j)) || []).length;
       return n >= 3 && h >= 8;
     };
     // Where the first of its houses stand by the road, 60 m or less from one to the next, at most 400 m back from n; the sign just before.
     const housed = p => {
       const i0 = Math.floor(p.x / BUCKET), j0 = Math.floor(p.y / BUCKET);
       for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++)
-        if ((built.get(`${i},${j}`) || []).some(([x, y]) => Math.hypot(x - p.x, y - p.y) < 32)) return true;
+        if ((built.get(cellKey(i, j)) || []).some(([x, y]) => Math.hypot(x - p.x, y - p.y) < 32)) return true;
       return false;
     };
     const before = n => {

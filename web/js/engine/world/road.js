@@ -7,7 +7,7 @@ import { roadOf, steady, surfaces } from './classes.js';
 import { MAT, PAINT_MAT } from './land.js';
 import { EX, LAID, ROAD_STEP } from './levels.js';
 import { placer } from './line.js';
-import { hex, wrap } from './maths.js';
+import { cellKey, hex, wrap } from './maths.js';
 import { LEVEL } from './mesh.js';
 import { roadside } from './roadside.js';
 import { LAST } from './sides.js';
@@ -63,15 +63,21 @@ export function sampleRoad(W) {
   // The road's samples in buckets of 25 m, to find the nearest quickly.
   const BUCKET = 25;
   const buckets = new Map();
-  road.forEach((p, n) => { const key = `${Math.floor(p.x / BUCKET)},${Math.floor(p.y / BUCKET)}`; (buckets.get(key) || buckets.set(key, []).get(key)).push(n); });
+  road.forEach((p, n) => { const key = cellKey(Math.floor(p.x / BUCKET), Math.floor(p.y / BUCKET)); (buckets.get(key) || buckets.set(key, []).get(key)).push(n); });
   // Each sample of the road within R m of (x, y).
   const around = (x, y, R, fn) => {
     const r = Math.ceil(R / BUCKET), bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
-    for (let i = bx - r; i <= bx + r; i++) for (let j = by - r; j <= by + r; j++) for (const n of buckets.get(`${i},${j}`) || []) fn(road[n], n);
+    for (let i = bx - r; i <= bx + r; i++) for (let j = by - r; j <= by + r; j++) for (const n of buckets.get(cellKey(i, j)) || []) fn(road[n], n);
   };
+  // The nearest, in the buckets round it, further and further out: what lies
+  // k buckets off is k - 1 of them away or more.
   const nearRoad = (x, y, R) => {
+    const r = Math.ceil(R / BUCKET), bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
     let best = Infinity, at2 = -1;
-    around(x, y, R, (p, n) => { const d = Math.hypot(p.x - x, p.y - y); if (d < best) { best = d; at2 = n; } });
+    for (let k = 0; k <= r && best > (k - 1) * BUCKET; k++) for (let i = bx - k; i <= bx + k; i++) for (let j = by - k; j <= by + k; j += k && Math.abs(i - bx) < k ? 2 * k : 1) {
+      const all = buckets.get(cellKey(i, j));
+      if (all) for (const n of all) { const u = road[n].x - x, v = road[n].y - y, d = Math.sqrt(u * u + v * v); if (d < best) { best = d; at2 = n; } }
+    }
     return { d: best, n: at2 };
   };
   Object.assign(W, { road, place, BUCKET, around, nearRoad });

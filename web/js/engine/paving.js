@@ -150,8 +150,10 @@ function split(pts, tris, a, b, c) {
     return made.get(key);
   };
   for (let k = 0; k < tris.length; k += 3) {
-    const t = [tris[k], tris[k + 1], tris[k + 2]], s = t.map(side);
-    if (Math.max(...s) < 1 || Math.min(...s) > -1) { out?.push(...t); continue; }
+    const s0 = side(tris[k]), s1 = side(tris[k + 1]), s2 = side(tris[k + 2]);
+    // Most lie on one side of it: as they are.
+    if ((s0 < 1 && s1 < 1 && s2 < 1) || (s0 > -1 && s1 > -1 && s2 > -1)) { out?.push(tris[k], tris[k + 1], tris[k + 2]); continue; }
+    const t = [tris[k], tris[k + 1], tris[k + 2]], s = [s0, s1, s2];
     if (!out) { out = tris.slice(0, k); made = new Map(); }
     // Turned so that the first corner is on the line, or alone on its side of it.
     const on = s.indexOf(0), alone = on >= 0 ? on : s.findIndex((v, i) => v !== s[(i + 1) % 3] && v !== s[(i + 2) % 3]);

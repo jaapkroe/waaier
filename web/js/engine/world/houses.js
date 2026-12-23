@@ -5,7 +5,7 @@ import { DRAW, landmarks, pier, piersOf } from '../landmarks.js';
 import { sideOf } from './classes.js';
 import { PAVED, TOWN } from './land.js';
 import { EX, M } from './levels.js';
-import { blend, hash, hex } from './maths.js';
+import { blend, cellKey, hash, hex } from './maths.js';
 
 // The buildings the map has in parts.
 export function joinParts(W) {
@@ -40,7 +40,7 @@ export function planStreets(W) {
       for (let t = 0; t < l; t += 4) {
         const x = x0 + ((x1 - x0) * t) / l, y = y0 + ((y1 - y0) * t) / l;
         if (!near.inside(x, y) || far2(x, y) > 520) continue;
-        const key = `${Math.floor(x / BUCKET)},${Math.floor(y / BUCKET)}`;
+        const key = cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET));
         (streets.get(key) || streets.set(key, []).get(key)).push([x, y, hw]);
       }
     }
@@ -50,9 +50,9 @@ export function planStreets(W) {
     const own = nearRoad(x, y, R);
     let best = own.n >= 0 ? own.d - road[own.n].q.w / 2 : Infinity, to = own.n >= 0 ? [road[own.n].x - x, road[own.n].y - y] : null;
     const r = Math.ceil(R / BUCKET), bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
-    for (let i = bx - r; i <= bx + r; i++) for (let j = by - r; j <= by + r; j++) for (const [sx, sy, hw] of streets.get(`${i},${j}`) || []) {
-      const d = Math.hypot(sx - x, sy - y) - hw;
-      if (d < best) { best = d; to = [sx - x, sy - y]; }
+    for (let i = bx - r; i <= bx + r; i++) for (let j = by - r; j <= by + r; j++) for (const s of streets.get(cellKey(i, j)) || []) {
+      const u = s[0] - x, v = s[1] - y, d = Math.sqrt(u * u + v * v) - s[2];
+      if (d < best) { best = d; to = [u, v]; }
     }
     if (!to || best > R) return null;
     const l = Math.hypot(...to) || 1;
@@ -64,7 +64,7 @@ export function planStreets(W) {
   const built = new Map();
   const inHouse = (x, y, pad = 0, but = null) => { // but: one that does not count
     const bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
-    for (let i = bx - 1; i <= bx + 1; i++) for (let j = by - 1; j <= by + 1; j++) for (const one of built.get(`${i},${j}`) || []) {
+    for (let i = bx - 1; i <= bx + 1; i++) for (let j = by - 1; j <= by + 1; j++) for (const one of built.get(cellKey(i, j)) || []) {
       const [hx, hy, ca, sa, l, w] = one, dx = x - hx, dy = y - hy;
       if (one !== but && Math.abs(dx * ca + dy * sa) < l + pad && Math.abs(-dx * sa + dy * ca) < w + pad) return true;
     }
@@ -171,7 +171,7 @@ export function drawHouses(W) {
     for (const q of g) {
       const ring = q.ring.map(([x, y]) => [x + to[0], y + to[1]]), [qx, qy] = [q.x + to[0], q.y + to[1]];
       if (P) part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, q.map, wall, roofC, q.bottom > 0);
-      const key = `${Math.floor(qx / BUCKET)},${Math.floor(qy / BUCKET)}`;
+      const key = cellKey(Math.floor(qx / BUCKET), Math.floor(qy / BUCKET));
       (built.get(key) || built.set(key, []).get(key)).push([qx, qy, 1, 0, (q.box[2] - q.box[0]) / 2, (q.box[3] - q.box[1]) / 2]);
     }
   }
@@ -225,7 +225,7 @@ export function drawHouses(W) {
     if (!to) { houses.left++; continue; }
     if (to[0] || to[1]) houses.moved++;
     houses.kept++;
-    const x = hx0 + to[0], y = hy0 + to[1], key = `${Math.floor(x / BUCKET)},${Math.floor(y / BUCKET)}`, is = [x, y, ca, sa, len / 2, wid / 2];
+    const x = hx0 + to[0], y = hy0 + to[1], key = cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET)), is = [x, y, ca, sa, len / 2, wid / 2];
     (built.get(key) || built.set(key, []).get(key)).push(is);
     is.of = { x, y, len, wid, ang, ht, roof, kind, more, dx: to[0], dy: to[1], seed: x * 0.37 + y * 1.3, near: far2(x, y), kin: null, R: mark?.R || S };
     is.home = !BLIND.has(kind) && !FARM.has(kind) && !churchy && len * wid < 600;
@@ -244,7 +244,7 @@ export function drawHouses(W) {
   const against = (one, k) => {
     const [hx, hy, ca, sa, l, w] = one, [u, v] = [OUT[k][0] * (l + 0.7), OUT[k][1] * (w + 0.7)], x = hx + u * ca - v * sa, y = hy + u * sa + v * ca,
       bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
-    for (let i = bx - 1; i <= bx + 1; i++) for (let j = by - 1; j <= by + 1; j++) for (const o of built.get(`${i},${j}`) || []) {
+    for (let i = bx - 1; i <= bx + 1; i++) for (let j = by - 1; j <= by + 1; j++) for (const o of built.get(cellKey(i, j)) || []) {
       if (o === one || !o.home) continue;
       const dx = x - o[0], dy = y - o[1], turn = Math.abs(Math.sin(2 * (one.of.ang - o.of.ang)));
       if (turn < 0.35 && Math.abs(dx * o[2] + dy * o[3]) < o[4] && Math.abs(-dx * o[3] + dy * o[2]) < o[5]) return o;
@@ -302,7 +302,7 @@ export function drawHouses(W) {
   for (const { x, y, ang = 0, draw: how, clear, text } of marks) {
     if (!how || !mine(x, y)) continue;
     const spots = [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].map(([a, b]) => G.at(x + a, y + b)), z0 = Math.min(...spots) - 0.3, turn = (ang * Math.PI) / 180;
-    if (clear < 20) { const key = `${Math.floor(x / BUCKET)},${Math.floor(y / BUCKET)}`;
+    if (clear < 20) { const key = cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET));
       (built.get(key) || built.set(key, []).get(key)).push([x, y, 1, 0, clear * 0.7, clear * 0.7]); }
     DRAW[how]({ P: penAt(x, y, 'near', z0), F: far2(x, y) < 2 * DET.glass ? fitAt(x, y, z0) : null },
       { x, y, ang: turn, z0, text, rise: (px, py) => z0 + (G.at(px, py) - z0) * EX });
