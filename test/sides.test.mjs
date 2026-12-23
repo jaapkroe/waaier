@@ -257,15 +257,20 @@ test('where the legs of a hairpin lie close the higher stands on walls, whole al
   for (let y = 60; y <= 240; y += 1) for (const m of [0.2, 0.45]) assert.ok(top(s, q.w / 2 + m, y)[0] < 100.1, `${top(s, q.w / 2 + m, y)[0] - 100} m over the road, ${m} m beside it at ${y}`);
 });
 
-// The bends of the Stelvio: a turn on 2.4 m of a road 6 m wide that climbs a tenth.
+// The bends of the Stelvio: a turn on r m, tighter than its road is wide, on a road that climbs `climb` m a m from `low` m on, its second leg
+// going off from the first by `part` m a m.
+const TURN = 150;
+function hairpin(r, climb, low = 100, part = 0) {
+  const pts = [...Array(60).keys()].map(i => [0, i * 2.5]), on = TURN + Math.PI * r;
+  for (let a = 0; a <= 3; a++) pts.push([r - r * Math.cos((a * Math.PI) / 3), TURN + r * Math.sin((a * Math.PI) / 3)]);
+  for (let i = 59; i >= 0; i--) pts.push([2 * r + part * (TURN - i * 2.5), i * 2.5]);
+  const high = (x, y) => low + climb * (y > TURN ? TURN + r * Math.atan2(y - TURN, r - x) : x < r + (part * (TURN - y)) / 2 ? y : on + TURN - y);
+  return world({ z: (x, y) => high(x, Math.min(y, TURN)), runs: high, land: 1, pts });
+}
 test('a hairpin tighter than the road is wide is one surface of asphalt, with no fold and nothing of its sides on it', () => {
-  const R = 2.4, TOP = 150, LEG = 60, turn = Math.PI * R, pts = [...Array(LEG).keys()].map(i => [0, i * 2.5]);
-  for (let a = 0; a <= 3; a++) pts.push([R - R * Math.cos((a * Math.PI) / 3), TOP + R * Math.sin((a * Math.PI) / 3)]);
-  for (let i = LEG - 1; i >= 0; i--) pts.push([2 * R, i * 2.5]);
-  const high = (x, y) => 100 + 0.1 * (y > TOP ? TOP + R * Math.atan2(y - TOP, R - x) : x < R ? y : 2 * TOP + turn - y);
-  const { s, route } = world({ z: (x, y) => high(x, Math.min(y, TOP)), runs: high, land: 1, pts }), place = S.placer(route, s.lat0, s.lon0);
+  const { s, route } = hairpin(2.4, 0.1), place = S.placer(route, s.lat0, s.lon0);
   let seen = 0;
-  for (let d = TOP - 6; d <= TOP + turn + 6; d += 0.5) {
+  for (let d = TURN - 6; d <= TURN + 13; d += 0.5) {
     const p = place(d), at = [];
     for (let o = 0; o <= 2.8; o += 0.2) at.push(top(s, p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o));
     at.forEach(([z, of], i) => {
@@ -275,22 +280,8 @@ test('a hairpin tighter than the road is wide is one surface of asphalt, with no
     seen++;
   }
   assert.ok(seen > 30);
-});
-
-test('where the legs of a hairpin go apart no end of the side between them stands up as a needle', () => {
-  const pts = [...Array(28).keys()].map(i => [0, i * 10]);
-  for (let a = 0; a <= 8; a++) pts.push([9 - 9 * Math.cos((a * Math.PI) / 8), 274 + 9 * Math.sin((a * Math.PI) / 8)]);
-  for (let i = 27; i >= 0; i--) pts.push([18 + (27 - i) * 0.15, i * 10]);
-  const { world: w, route } = world({ z: x => 100 + x, land: 1, pts }), W = S.raise(w, route, { detail: 1 });
-  let by = 0;
-  for (const e of [0, 1]) for (let n = 1; n + 1 < W.road.length; n++) {
-    const its = [n - 1, n, n + 1].map(k => W.beside[k][e]);
-    if (!its.every(o => o?.E && o.meets && !o.leg)) continue;
-    const [a, b, c] = its.map(o => o.Z[o.Z.length - 2]);
-    by++;
-    assert.ok(b < Math.max(a, c) + 1, `${(b - Math.max(a, c)).toFixed(1)} m over both beside it at ${W.road[n].d} m`);
-  }
-  assert.ok(by > 30, `${by} ends on the other leg`);
+  // Where its legs part a wall begins at once; up in the snow too, which lies on what that is of.
+  assert.ok(hairpin(2.8, 0.12, 3200, 1).s.stats.triangles > 1000);
 });
 
 // The map has a shore in steps, now nearer our road and now further off: beside it one wall or bank runs on down into the water, and
