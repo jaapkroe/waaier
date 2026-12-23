@@ -35,8 +35,9 @@ export const LAWS = {
 export const HELD = ['foot', 'loose', 'ends', 'step', 'under', 'across'], NEAR = 100;
 export const heavy = found => found.reduce((sum, f) => sum + (HELD.includes(f.law) && f.seen >= 0.5 ? f.seen : 0), 0);
 // The most a route may have of what the land and the map's other roads do (heights.js, laid.js), each law's together: some more than the worst
-// of alpe, angliru, bled, lavaux, mosel, nijmegen, nk2026 and patios. test/scenery.test.mjs holds two of them to it; this script says which is over it.
-export const MOST = { leans: 4, dips: 10, waves: 13, step: 8, water: 6 };
+// of all routes; of waves than all but Sa Calobra, where the height map and the route's heights differ most from bend to bend.
+// test/scenery.test.mjs holds two of them to it; this script says which is over it.
+export const MOST = { leans: 3, dips: 4, waves: 13, step: 5, water: 4 };
 export const tooMuch = found => Object.entries(MOST).map(([law, most]) => [law, found.reduce((sum, f) => sum + (f.law === law ? f.seen : 0), 0), most]).filter(([, is, most]) => is > most);
 const FAR = 250;     // m from our road: what lies further off is not looked at, unless odd is told otherwise
 const TOUCH = 0.35;  // m: nearer than this one thing rests on, or hangs from, another
@@ -541,14 +542,15 @@ function ground(s, say) {
     const row = [];
     for (let n = 0; n < road.length; n += 2) {
       const p = road[n], x = p.x + p.ca * o, y = p.y - p.sa * o, hit = W.nearRoad(x, y, 80), z = onRoad[n] || hit.d < Math.abs(o) - 6 || !grid.inside(x, y) || shore(x, y) ? -Infinity : s.land(x, y);
-      row.push(z === -Infinity ? null : { x, y, z, map: grid.at(x, y) + moved[n - (n % 8)], through: deck[n] ? null : grid.at(x, y) + p.z - grid.at(p.x, p.y), road: p.z, bank: bankAt?.(x, y) || 0, wet: wet(x, y), side: side(x, y), n });
+      const map = grid.at(x, y) + moved[n - (n % 8)];
+      row.push(z === -Infinity ? null : { x, y, z, map, through: deck[n] ? map : grid.at(x, y) + p.z - grid.at(p.x, p.y), road: p.z, bank: bankAt?.(x, y) || 0, wet: wet(x, y), side: side(x, y), n });
     }
     row.forEach((q, i) => {
       if (!q) return;
-      const ends = [q.map, q.through, deck[q.n] ? null : q.road, q.side].filter(z => z !== null), lo = Math.min(...ends), hi = Math.max(...ends) + q.bank, by = q.z > hi ? q.z - hi : q.z < lo ? q.z - lo : 0;
+      const ends = [q.map, q.through, deck[q.n] ? q.map : q.road, q.side ?? q.map], lo = Math.min(...ends), hi = Math.max(...ends) + q.bank, by = q.z > hi ? q.z - hi : q.z < lo ? q.z - lo : 0;
       if (Math.abs(by) > most) off.push({ ...q, size: Math.abs(by) * 6, what: `${Math.abs(by).toFixed(1)} m ${by > 0 ? 'over' : 'under'} both the height map and our road` });
       if (q.wet || q.side !== null) return;
-      const K = 8, w = q.z - mean(row, i, K, v => v.z), r = q.road - mean(row, i, K, v => v.road), m = q.map - mean(row, i, K, v => v.map);
+      const [w, r, ...maps] = ['z', 'road', 'map', 'through'].map(k => q[k] - mean(row, i, 8, v => v[k])), m = maps.reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a));
       // More than the map does there, not less.
       const more = (w - m) * Math.sign(w) > 0.6 * Math.abs(w);
       if (Math.abs(w) > 1 && Math.abs(r) < 0.4 && (!hill || more)) waves.push({ ...q, size: Math.abs(w) * (more ? 8 : 3), what: `${w > 0 ? 'a hump' : 'a hollow'} of ${Math.abs(w).toFixed(1)} m; the height map ${m.toFixed(1)}` });
