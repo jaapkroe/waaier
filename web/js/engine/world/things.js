@@ -6,6 +6,7 @@ import { REACH, STREAMS } from './levels.js';
 import { hash, hex } from './maths.js';
 
 const WIRE = hex('#8b8f90');
+const SPANS = { power_line: 60 }, SPAN = 25; // m between two pylons, two poles, at least: the map has every one within a substation
 
 // What stands on its own: street furniture, towers, monuments.
 export function drawPoints(W) {
@@ -48,6 +49,18 @@ export function drawPoints(W) {
 // What runs along a line of the map: wires, hedges, walls, streams.
 export function drawAlong(W) {
   const { world, DET, mine, near, cls, road, nearRoad, wet, G, penAt, cut, far2, offRoad, offWays, land, ctx } = W;
+  const stood = []; // [x, y, r] of the poles, lamps, posts and trees: no car or person stands in one
+  // Whether a pole of wires stands at (x, y): off every road, ours by `pad` m, out of the water, and a span from the others but
+  // for one there already, where two lines meet.
+  const poles = [], poleAt = (x, y, kind, pad) => {
+    if (!mine(x, y) || !offRoad(pad)(x, y) || !offWays(0.4)(x, y)) return false;
+    if ([[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].some(([a, b]) => wet(cls.nearest(x + a, y + b)))) return false;
+    const span = SPANS[kind] || SPAN;
+    if (poles.some(([a, b]) => { const d = Math.hypot(a - x, b - y); return d > 0.5 && d < span; })) return false;
+    poles.push([x, y]);
+    stood.push([x, y]);
+    return true;
+  };
   // A line in pieces of 4 m at most, each point on the ground; cut where it
   // runs on our road (a hedge mapped up to the kerb).
   const onGround = (pts, step, keep = () => true) => {
@@ -74,7 +87,7 @@ export function drawAlong(W) {
       const span = at.reduce((t, p, i) => t + (i ? Math.hypot(p[0] - at[i - 1][0], p[1] - at[i - 1][1]) : 0), 0) / Math.max(1, at.length - 1);
       const as = kind === 'power_line' && span < 120 ? 'minor_line' : kind;
       // A pylon's arms reach 10 m to each side: none over the road.
-      const tops = at.filter(([x, y]) => mine(x, y) && offRoad(as === 'power_line' ? 10.5 : 1.5)(x, y)).map(([x, y]) => [x, y, G.at(x, y) - 0.1]);
+      const tops = at.filter(([x, y]) => poleAt(x, y, as, as === 'power_line' ? 10.5 : 1.5)).map(([x, y]) => [x, y, G.at(x, y) - 0.1]);
       if (tops.length > 1) along(ctx, as, tops, dd);
       continue;
     }
@@ -110,7 +123,7 @@ export function drawAlong(W) {
       }
     }
   }
-  Object.assign(W, { onGround });
+  Object.assign(W, { onGround, poleAt, stood });
 }
 
 // What stands along the footway of a town: letter boxes, bins, benches, tubs of flowers, racks and bollards; and in a field whose
@@ -131,7 +144,7 @@ export function furnish(W) {
       const bx = x + Math.sin(p.dir) * f, by = y + Math.cos(p.dir) * f;
       thing(ctx, what === 'bollards' ? 'bollard' : what, bx, by, G.at(bx, by) - 0.03, 0, 0, 0, dir);
     }
-    stood.push([x, y]);
+    stood.push([x, y, { bollards: 3.3, bicycle_parking: 1.6, bench: 1 }[what] || 0.5]);
   }
   if (season !== 'summer' && season !== 'autumn') return;
   for (const e of [-1, 1]) for (let n = 20; n < road.length; n += 52) {
@@ -149,8 +162,8 @@ export function furnish(W) {
 
 // What its country sets beside our road: lamps, posts, kerbs, wires.
 export function drawRoadside(W) {
-  const { world, detail, ours, C, road, nearRoad, deck, rimAt, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, known, ctx, rails, beside } = W;
-  const stood = []; // [x, y, r] of the lamps, posts, poles and trees set below: no car or person stands in one
+  const { world, detail, ours, C, road, nearRoad, deck, rimAt, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, known, ctx, rails, beside, poleAt,
+    stood } = W;
   // Lamps along our road: in town every 32 m, on a bridge each side every
   // 36 m; not where the map has its own lamps.
   if (detail > 0) {
@@ -217,20 +230,18 @@ export function drawRoadside(W) {
         next = p.d + 35;
         // 2.2 m off the edge: its cross-arm (0.8 m) not over the road.
         const o = -(p.q.w / 2 + 2.2), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
-        const by = nearRoad(x, y, 12);
-        if (!inTown[n] || deck[n] || onRoad[n] || !ours(p.d) || inHouse(x, y, 0.5) || (by.n >= 0 && by.d < road[by.n].q.w / 2 + 1.5)) { hang(); continue; }
-        // In a bend the wires would cut over the road: a new run from here.
+        if (!inTown[n] || deck[n] || onRoad[n] || !ours(p.d) || inHouse(x, y, 0.5)) { hang(); continue; }
+        if (!poleAt(x, y, 'minor_line', 1.5)) { next = p.d + 5; continue; } // the wires hang on to one a little further
+        // In a bend the wires would cut over the road, and none hang 70 m free: a new run from here.
         const last = run.at(-1), k = last ? Math.ceil(Math.hypot(x - last[0], y - last[1]) / 2) : 0;
         const over = Array.from({ length: Math.max(0, k - 1) }, (_, i) => (i + 1) / k).some(t => {
           const hit = nearRoad(last[0] + (x - last[0]) * t, last[1] + (y - last[1]) * t, 12);
           return hit.n >= 0 && hit.d < road[hit.n].q.w / 2 + 0.5;
         });
-        if (over) hang();
+        if (over || k > 35) hang();
         run.push([x, y, G.at(x, y) - 0.1]);
-        stood.push([x, y]);
       }
       hang();
     }
   }
-  Object.assign(W, { stood });
 }

@@ -74,7 +74,8 @@ class Side {
 // the nearest street, or null), gap (m to its edge), town (whether it stands in one), party ([4]: which of its sides another house stands
 // against: its front, right, back and left, of the length along x), seed, kin}. ctx: {pen(x, y, kind, foot), fit(x, y, foot), detail,
 // region (looks.js), land (its country's rules), glass, fine, whole (LEVELS'), blooms (false: no flowers now), terrace(x, y): room for a table,
-// apart(x, y): m to the nearest road's edge (8: as far or further)}.
+// apart(x, y): m to the nearest road's edge (8: as far or further), stand(a, b, hw): told what stands before it on the ground, from place a to b and
+// hw m to each side}.
 export function house(ctx, h) {
   const { x, y, len, wid, ang, kind, more = {}, z0, wet } = h;
   const R = ctx.region, { roof, ht } = form(R, h), look = lookOf(R), seed = h.seed, kin = h.kin ?? seed;
@@ -411,7 +412,8 @@ function steps(D, side, s, w, z) {
   const { F, look, kin, rise } = D, ground = (m, o) => rise(...side.at(m, o, 0).slice(0, 2)), up = z - ground(s, 0.5), n = Math.max(1, Math.round(up / 0.17));
   if (up < 0.1) return;
   const c = blend(pick(look.plinth || [CONCRETE], kin * 5.1), CONCRETE, 0.5), turn = side.turn, o1 = 0.72, TREAD = 0.29;
-  const course = (m, o, l, d, z0, z1) => { const [x, y] = side.at(m, o, 0); F.box(x, y, z0, l, d, z1 - z0, turn, c, c, { of: 'stone', small: l * d * (z1 - z0) < 0.4 }); };
+  const course = (m, o, l, d, z0, z1) => { const [x, y] = side.at(m, o, 0); F.box(x, y, z0, l, d, z1 - z0, turn, c, c, { of: 'stone', small: l * d * (z1 - z0) < 0.4 });
+    D.ctx.stand?.(side.at(m - l / 2, o, 0), side.at(m + l / 2, o, 0), d / 2); };
   const rail = (a, b, za, zb) => {
     F.beam([...side.at(...a, 0).slice(0, 2), za + 0.95], [...side.at(...b, 0).slice(0, 2), zb + 0.95], 0.025, DARK);
     for (const [q, h] of [[a, za], [b, zb]]) { const [x, y] = side.at(...q, 0); F.cyl(x, y, h - 0.1, h + 0.95, 0.025, 0.025, 6, DARK); }
@@ -515,9 +517,9 @@ function garden(D, side, doorAt) {
   const { F, R, look, h, seed, kin, ctx } = D, own = R.alike ? kin : seed, way = side.n[0] * (h.street?.[0] || 0) + side.n[1] * (h.street?.[1] || 0);
   if (h.near > ctx.fine || !R.garden.length || way < 0.93 || D.gap < 2.4 || D.gap > 13 || !ctx.apart) return;
   const [a, b] = [D.party[3] || side.party ? 0 : -1.1, side.w + (D.party[1] ? 0 : 1.1)], n = Math.max(2, Math.round((b - a) / 2.2)), step = (b - a) / n;
-  // How far out: as near to the street as leaves room for who walks, all along.
+  // How far out: as near to the street as leaves room for who walks, and in town for a parked car, all along.
   let out = D.gap;
-  for (let k = 0; k <= n; k++) { const [x, y] = side.at(a + k * step, 0.4, 0); out = Math.min(out, 0.4 + ctx.apart(x, y) - (h.town ? 2.15 : 0.9)); }
+  for (let k = 0; k <= n; k++) { const [x, y] = side.at(a + k * step, 0.4, 0); out = Math.min(out, 0.4 + ctx.apart(x, y) - (h.town ? 2.7 : 0.9)); }
   if (out < 0.9) return;
   const [what, high] = R.garden[Math.floor(hash(own * 33.1) * R.garden.length)] || [];
   D.garden = true;
@@ -537,6 +539,7 @@ function garden(D, side, doorAt) {
     if (l < 0.3 || !free(...mid) || !free(s0, o0) || !free(s1, o1)) return;
     const [x, y] = side.at(...mid, 0), z = Math.min(D.rise(...side.at(s0, o0, 0)), D.rise(...side.at(s1, o1, 0)), D.rise(x, y));
     if (what === 'hedge') { F.box(x, y, z - 0.2, l + 0.1, 0.5, high + 0.2, turn, c, undefined, { of: 'leaves', small: false, seed: s0 }); return; }
+    ctx.stand?.(side.at(s0, o0, 0), side.at(s1, o1, 0), what === 'hedge' ? 0.25 : 0.12);
     if (what === 'wall') {
       F.box(x, y, z - 0.4, l + 0.02, 0.24, high + 0.4, turn, c, undefined, { of: brick ? 'brick' : 'stone', small: false });
       F.box(x, y, z + high, l + 0.04, 0.34, 0.07, turn, SLAB, SLAB, { of: 'stone' });
@@ -672,7 +675,9 @@ function shopFront(D, side, use) {
   // The terrace: a table under a parasol every 3 m, 2 to 3 m out, not on the road.
   if (eats && ctx.terrace && ctx.detail > 0) for (let i = 0, k = Math.max(1, Math.min(5, Math.floor((w - 1) / 3))); i < k; i++) {
     const [x, y] = side.at(((i + 0.5) * w) / k, 2.4, 0), g = D.rise(x, y);
-    if (ctx.terrace(x, y) && Math.abs(g - zf) < 1) parasol(F, x, y, g, pick(PARASOLS, seed + i), ctx.detail);
+    if (!ctx.terrace(x, y) || Math.abs(g - zf) >= 1) continue;
+    parasol(F, x, y, g, pick(PARASOLS, seed + i), ctx.detail);
+    ctx.stand?.([x, y], [x, y], 1.2);
   }
 }
 

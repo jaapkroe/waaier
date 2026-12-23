@@ -9,17 +9,18 @@ import { hairpins } from './line.js';
 export function fillLife(W) {
   const {
     world, route, lines, DET, ours, mine, S, riding, near, cls, road, place, around, nearRoad, wet, deck, G, far2, atZebra, onRoad, mouth, boxOf,
-    toStreet, built, inHouse, offRoad, file, offWays, inTown, stood, signs, rails, surface, tracks,
+    toStreet, built, inHouse, offRoad, file, offWays, inTown, stood, stands, signs, rails, surface, tracks,
   } = W;
   // What they keep off besides the roads and the houses, filed as the ways:
-  // streams, railways, fences and hedges, and what stands (stood, the map's
-  // points, the signs).
+  // streams, railways, fences and hedges, gardens and steps (stands), and what
+  // stands (stood, the map's points, the signs).
   const off = new Map();
   const keepOff = (pts, hw) => { for (let i = 1; i < pts.length; i++) if (far2(...pts[i]) < 400) file(boxOf(pts.slice(i - 1, i + 1), hw), [pts[i - 1], pts[i], hw], off); };
   for (const [kind, pts] of world.streams || []) keepOff(pts, { canal: 3.2, stream: 1.8 }[kind] || 1.5);
   for (const { pts } of tracks) keepOff(pts, 7); // so no herd between the tracks of a yard
   for (const [kind, pts] of world.lines || []) if (!/line|lift|gondola|cable|platter|t-bar|rope/.test(kind)) keepOff(pts, 0.4);
   for (const [x, y, r = 0.3] of [...stood, ...(world.points || []).map(([k, x, y]) => [x, y, REACH[k] || 0.5]), ...signs.map(g => [g.x, g.y, 0.6])]) keepOff([[x, y], [x, y]], r);
+  for (const [a, b, hw] of stands) keepOff([a, b], hw);
   // Where a stream is near enough to hear: its nearest point for every 40 m of our road.
   const murmur = pts => {
     const best = new Map();

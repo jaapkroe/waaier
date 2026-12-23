@@ -245,7 +245,7 @@ export function parked(land) {
     for (let k = n - reach; k <= n + reach; k++) if (!road[k] || !land.bare(k, side) || land.railed?.(k, side)) return false;
     const ax = Math.sin(p.dir), ay = Math.cos(p.dir), l = V.long / 2 - 0.4, climb = Math.abs(road[n + 1].z - road[n - 1].z) / (2 * step);
     if (Math.abs(z(x, y) - p.z) > 0.45 || !level(x, y, p.dir, V.long, V.wide, climb) || near(x, y).d < p.w / 2 + V.wide / 2) return false;
-    if (![-1, 0, 1].every(i => free(x + ax * l * i, y + ay * l * i, V.wide / 2 - 0.05))) return false;
+    if (![-1, 0, 1].every(i => free(x + ax * l * i, y + ay * l * i, V.wide / 2 + 0.05))) return false;
     car(kind, x, y, p.dir + (side === land.keep ? 0 : Math.PI) + (r() - 0.5) * 0.04, r, p.d, side);
     return true;
   };

@@ -109,10 +109,12 @@ export function planStreets(W) {
     }
     return far.some((o, i) => o && far[i + 1]);
   };
-  const ctx = { yard, pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
+  const stands = []; // [a, b, hw] of the gardens' hedges, walls and fences and the steps before the doors: no car or person stands in one
+  const stand = (...a) => { stands.push(a); };
+  const ctx = { yard, stand, pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
     apart: (x, y) => toStreet(x, y, 8)?.d ?? 8,
     blooms: season !== 'winter' };
-  Object.assign(W, { toStreet, facing, drivenThrough, built, inHouse, onYard, ctx });
+  Object.assign(W, { toStreet, facing, drivenThrough, built, inHouse, onYard, stands, ctx });
 }
 
 // The houses and the parts of buildings, where they stand.

@@ -505,6 +505,13 @@ test('of a railway out of use only the bridge stands, with the banks up to it; o
   for (let y = 150; y < 450; y += 7) assert.equal(top(s, 3, y)[1], 'asphalt');
 });
 
+test('no pole of the wires stands in a street or in water, nor closer to the next than a span', () => {
+  const { W } = world({ z: () => 100, land: x => (x > 150 ? WATER : 4), style: 'nl', country: 'NL', roads: [['residential', null, [[90, -100], [90, 700]]]],
+    lines: [['minor_line', [[-40, 100], [0, 100], [40, 100], [43, 100], [46, 100], [49, 100], [70, 100], [90, 100], [120, 100], [170, 100]]]] });
+  const poles = fitted(W, 'round', 'rod').filter(f => Math.abs(f.h - 9) < 0.01).map(f => Math.round(f.x)).sort((a, b) => a - b);
+  assert.deepEqual(poles, [-40, 40, 70, 120]);
+});
+
 test('no edge line of a road lies on another, nor of our road on its other pass', () => {
   // Two roads that cross near ours, with no point in common on the map.
   const lines = corners(world({ z: () => 100, land: 4, style: 'nl', country: 'NL', k: 'residential', roads: [['secondary', null, [[9, 300], [60, 300]]], ['secondary', null, [[18, 200], [18, 400]]]] }).s, 'mark');
@@ -520,6 +527,21 @@ test('no edge line of a road lies on another, nor of our road on its other pass'
   const own = corners(world({ z: () => 100, pts, style: 'nl', country: 'NL' }).s, 'mark'), left = own.filter(([x]) => x < -2.4 && x > -3.4);
   assert.ok(left.some(([, y]) => y > 100 && y < 150) && !left.some(([, y]) => (y > 196 && y < 197.5) || (y > 199.2 && y < 201)), 'the line along the edge stops where the other pass comes on, whose own middle line runs up to it');
   assert.ok(!own.some(([x, y]) => Math.abs(x) > 0.5 && Math.abs(x) < 2.6 && y > 150 && y < 300), 'none of the other pass lies on it');
+});
+
+test('no parked car stands in a hedge, a garden wall or a pole', () => {
+  // A street with houses behind their gardens on both sides, and poles along it (Belgium).
+  const houses = [-1, 1].flatMap(e => Array.from({ length: 38 }, (_, i) => [e * 13, 20 + i * 15, 10, 8, 0, 6, 'gabled', 'house', {}]));
+  const { W } = world({ z: () => 100, land: 7, style: 'nl', country: 'BE', k: 'residential', houses }), cars = W.life.still.filter(c => VEHICLES[c.kind]);
+  const things = fitted(W, 'box', 'bit', 'round', 'rod').filter(f => f.z < 101 && f.z + f.h > 100.4);
+  assert.ok(cars.length > 15 && things.length > 300, `${cars.length} cars, ${things.length} things`);
+  for (const c of cars) {
+    const V = VEHICLES[c.kind], [ux, uy] = [Math.sin(c.dir), Math.cos(c.dir)];
+    for (const f of things) for (let k = 0, n = Math.ceil(f.l / 0.4); k <= n; k++) {
+      const t = (k / n - 0.5) * f.l, dx = f.x + Math.cos(f.turn) * t - c.x, dy = f.y + Math.sin(f.turn) * t - c.y;
+      assert.ok(Math.abs(dx * ux + dy * uy) > V.long / 2 - 0.1 || Math.abs(dx * uy - dy * ux) > V.wide / 2 - 0.1, `a ${c.kind} at ${c.x.toFixed(1)}, ${c.y.toFixed(1)} in what stands at ${f.x.toFixed(1)}, ${f.y.toFixed(1)}`);
+    }
+  }
 });
 
 test('a stretch of a route has its own lines, rail, red lanes and banks, where its country has others', () => {
