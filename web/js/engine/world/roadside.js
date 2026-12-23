@@ -123,6 +123,6 @@ export function roadside(W) {
     }
   };
   const [rock, stone, soil] = [own[ROCK][0], hex(S.stone), hex(S.soil)];
-  const stuffOf = o => (!isTall(o) ? null : o.of === 'rock' ? [rock, MAT.rock] : o.of === 'wall' ? [stone, 0] : [blend(soil, verge, 0.4), MAT.dirt]);
+  const stuffOf = o => (!isTall(o) ? null : o.of === 'rock' ? [rock, MAT.rock] : o.of === 'wall' ? [stone, 0] : [blend(soil, verge, 0.75), MAT.verge]);
   return { strips, plain, kerbed, placed };
 }

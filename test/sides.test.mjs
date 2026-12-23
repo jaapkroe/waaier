@@ -101,6 +101,21 @@ test('where the land rises beside a hill road there is a face, where it falls a 
   assert.ok(high.length > 400 && Math.max(...high) < 0.75, `a rail of ${high.length} corners, ${Math.max(...high)} m high`);
 });
 
+test('a bank of earth is grown over as the land it is cut from, bare in patches, and with grass where that is a field', () => {
+  const on = land => {
+    const { W, s } = world({ z: (x, y) => 800 - 0.3 * x + y * 0.05, land, style: 'vosges' }), n = {};
+    for (const [k, p] of W.road.entries()) {
+      const o = W.beside[k][0];
+      if (o?.of !== 'earth' || o.h < 1.5 || p.d < 100 || p.d > 500) continue;
+      for (const t of [0.15, 0.4, 0.65]) { const of = top(s, o.X[o.face] + (o.X[o.face + 1] - o.X[o.face]) * t, p.y)[1]; if (of !== 'between two') n[of] = (n[of] || 0) + 1; }
+    }
+    return n;
+  };
+  const wood = on(CLASS.forest), field = on(CLASS.farm);
+  assert.ok(wood.forest > wood.dirt && wood.dirt > 5, JSON.stringify(wood));
+  assert.ok(field.verge > field.dirt && !field.field, JSON.stringify(field));
+});
+
 test("where the route's heights are not the map's the land comes along with the road: one still looks out to the valley", () => {
   // A slope of 45 %, up to the left; between 250 and 350 m the route has our road up to 12 m lower, and further on as much higher than the map.
   const z = (x, y) => 800 - 0.45 * x + y * 0.05, wave = y => (y > 200 && y < 440 ? Math.sin(((y - 200) / 120) * Math.PI) : 0);

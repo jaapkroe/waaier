@@ -1,15 +1,17 @@
 // What holds the land beside our road in the 3D world (scenery.js), where it
 // was cut into a slope or stands over one (sides.js's h and of): faces of
-// rock, in beds with ledges; banks of earth with grass here and there and over their tops; and
+// rock, in beds with ledges; banks of earth, grown over as the land they are of but for some bare patches; and
 // walls of stone with a coping.
 import { FRONTS } from '../things.js';
-import { FOREST, MAT, ROCK } from './land.js';
+import { FOREST, MAT, ROCK, WATER_MAT } from './land.js';
 import { EX } from './levels.js';
 import { blend, hex, noise, smooth, wrap } from './maths.js';
 import { LEVEL } from './mesh.js';
 
 // Of each detail: how many rows a face has, and how long its pieces are along the road, m.
 const ROWS = [3, 5, 6], LONG = [2.5, 1.25, 0.9];
+// What a bank is not overgrown with but with grass: it is of a field, a vineyard, a yard or beside water.
+const BARE = new Set([MAT.field, MAT.soil, MAT.slabs, WATER_MAT, 0]);
 // The coping of a wall, seen along it: [m to the road, m over the wall].
 const COPING = [[0.07, 0], [0.07, 0.11], [0.04, 0.14], [-0.34, 0.14], [-0.36, -0.1]];
 
@@ -55,15 +57,15 @@ export function faces(W, snowed) {
       let n = [l[1] * w[2] - l[2] * w[1], l[2] * w[0] - l[0] * w[2], l[0] * w[1] - l[1] * w[0]];
       if ((n[0] * u[0] + n[1] * u[1] > 0) === up) n = n.map(k => -k);
       const d = PA.d + len * t, n1 = noise(d + s * 9, P[2] * 1.4, 3), n2 = noise(d * 1.3, P[2] * 2.2, 1.1);
-      const grass = Math.max(smooth(0.42, 0.72, 0.75 * v + 0.62 * n1 - 0.1), 1 - (A.own + (B.own - A.own) * t));
+      // How far a bank is grown over there, least at its foot, and as what land.
+      const grown = Math.max(smooth(0.3, 0.52, 0.4 * v + 0.62 * n1 + 0.04), 1 - (A.own + (B.own - A.own) * t)), land = of === 'earth' && colour(...P, 1.6, 0.9, 0);
+      const over = land && (r < R && BARE.has(land[3]) ? [...snowed(verge, P[2]), MAT.verge] : land);
       const [col, mat] = wall ? [STONE.map(k => k * (0.88 + 0.2 * noise(d, s * 5, 5))), wallMat]
         : of === 'rock' ? [blend(rockA, rockB, n1).map(k => k * (0.86 + 0.24 * n2)), MAT.rock]
-          : [blend(EARTH, verge, grass).map(k => k * (0.86 + 0.24 * n2)), grass > 0.5 ? MAT.verge : MAT.dirt];
-      // At its top a bank is of the land that goes on there, but no leaves lie on it.
-      const over = of === 'earth' && r === R ? colour(...P, 1.6, 0.9, 0) : null, laid = over?.[3] === MAT.forest ? MAT.dirt : over?.[3];
+          : r === R ? [over, over[3]] : [blend(snowed(EARTH, P[2] - 150 * (1 - v)), over, grown).map(k => k * (0.86 + 0.24 * n2)), grown > 0.5 ? over[3] : MAT.dirt];
       grow(b, ...P);
       // Hardly any snow holds on a face: as much as lies 150 m lower, but on its top.
-      ids.push(m.v(...P, n, over || snowed(col, P[2] - 150 * (1 - v)), laid ?? mat, up ? 0.66 + 0.34 * smooth(0, 0.35, v) : 0.9));
+      ids.push(m.v(...P, n, land ? col : snowed(col, P[2] - 150 * (1 - v)), mat, up ? 0.66 + 0.34 * smooth(0, 0.35, v) : 0.9));
     }
     for (let r = 0; r < R; r++) for (let q = 0; q < C; q++) { const i = r * (C + 1) + q; m.quad(ids[i], ids[i + 1], ids[i + C + 2], ids[i + C + 1]); }
     if (!wall || !detail || high < 0.5) return;
