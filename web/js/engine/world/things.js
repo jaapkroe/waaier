@@ -5,6 +5,8 @@ import { FARM, GROUND, MAT, PAINT_MAT, WATER, WATER_MAT } from './land.js';
 import { REACH, STREAMS } from './levels.js';
 import { hash, hex } from './maths.js';
 
+const WIRE = hex('#8b8f90');
+
 // What stands on its own: street furniture, towers, monuments.
 export function drawPoints(W) {
   const { world, detail, ours, mine, phase, near, road, nearRoad, deck, G, penAt, far2, offWays, onTop, facing, inHouse, cleared, ctx } = W;
@@ -140,7 +142,7 @@ export function furnish(W) {
 
 // What its country sets beside our road: lamps, posts, kerbs, wires.
 export function drawRoadside(W) {
-  const { world, detail, ours, C, road, nearRoad, deck, edgeOf, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, known, ctx } = W;
+  const { world, detail, ours, C, road, nearRoad, deck, edgeOf, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, known, ctx, rails } = W;
   const stood = []; // [x, y, r] of the lamps, posts, poles and trees set below: no car or person stands in one
   // Lamps along our road: in town every 32 m, on a bridge each side every
   // 36 m; not where the map has its own lamps.
@@ -173,22 +175,30 @@ export function drawRoadside(W) {
     }
   }
   // What its country sets beside our road (looks.js), near only: out of
-  // town a post every 50 m each side where the road has edge lines; in
-  // town poles with wires on the far side from the lamps.
+  // town a post every 50 m each side where the road has edge lines, or
+  // those of its stretch (stretches.js); in town poles with wires on the far
+  // side from the lamps.
   if (detail > 0) {
-    const [pc, band, ph] = C.posts || [];
+    const theirs = C.posts && { c: C.posts[0], band: C.posts[1], high: C.posts[2], every: 50 };
     let next = 0;
-    if (pc) for (let n = 0; n < road.length; n++) {
-      const p = road[n];
-      if (p.d < next || !p.q.edge || inTown[n] || deck[n] || onRoad[n]) continue;
-      next = p.d + 50;
-      for (const e of [-1, 1]) {
-        if (!ours(p.d)) break;
-        if (mouth[e > 0 ? 1 : 0][n] || bankOf(n, e).drop > 0.7) continue;
-        const o = e * (p.q.w / 2 + 1.1), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = G.at(x, y) - 0.05, D = penAt(x, y, 'deco');
+    for (let n = 0, last = [null, null]; n < road.length; n++) {
+      const p = road[n], own = p.has.posts, posts = own || (p.q.edge && theirs);
+      if (!posts || inTown[n] || deck[n] || onRoad[n]) { last = [null, null]; continue; }
+      if (p.d < next) continue;
+      next = p.d + posts.every;
+      for (const e of [0, 1]) {
+        const s = e ? 1 : -1, was = last[e];
+        last[e] = null;
+        if (!ours(p.d) || mouth[e][n] || (own ? rails[e][n] > 0 : bankOf(n, s).drop > 0.7)) continue;
+        const o = s * (p.q.w / 2 + 1.1), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = G.at(x, y) - 0.05, D = penAt(x, y, 'deco');
+        // Not up on a bank, nor down it.
+        if (own && Math.abs(z - p.z) > 1) continue;
         stood.push([x, y]);
-        D.box(x, y, z, 0.12, 0.12, ph, 0, hex(pc), null);
-        D.box(x, y, z + ph * 0.72, 0.13, 0.13, ph * 0.14, 0, hex(band), null);
+        D.box(x, y, z, 0.12, 0.12, posts.high, 0, hex(posts.c), null);
+        if (posts.band) for (let k = 0.72; k > 0 && (own || k === 0.72); k -= 0.28) D.box(x, y, z + posts.high * k, 0.13, 0.13, posts.high * 0.14, 0, hex(posts.band), null);
+        if (!posts.wire) continue;
+        last[e] = [x, y, z];
+        if (was) for (const up of [0.5, 0.92]) D.ribbon([was, last[e]].map(([a, b, c]) => [a, b, c + posts.high * up]), 0.025, WIRE);
       }
     }
     if (C.wires) {

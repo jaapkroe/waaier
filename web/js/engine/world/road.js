@@ -303,7 +303,7 @@ export function drawRoad(W) {
       grow(b, x, y, z);
       return m.v(x, y, z, way || p.up, col, mat);
     }));
-    const wa = A.q.w / 2, wb = B.q.w / 2, dz = onRoad[a] && onRoad[c] ? -0.05 : 0, { rail } = A.has, wall = rail.of === 'wall', la = A.has.red && !dz ? laneOf(A) : 0;
+    const wa = A.q.w / 2, wb = B.q.w / 2, dz = onRoad[a] && onRoad[c] ? -0.05 : 0, { rail } = A.has, wall = !rail.c, la = A.has.red && !dz ? laneOf(A) : 0;
     flat(la - wa, wa - la, la - wb, wb - la, dz, dz, null, hex(B.q.colour), MAT[B.q.mat]);
     if (la) for (const s of [-1, 1]) flat(s > 0 ? wa - la : -wa, s > 0 ? wa : la - wa, s > 0 ? wb - la : -wb, s > 0 ? wb : la - wb, 0, 0, null, RED, MAT.asphalt);
     if (dz) continue;

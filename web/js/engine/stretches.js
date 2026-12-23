@@ -13,7 +13,8 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //   edge  the lines along the edges, {c, dash, in: m in from the asphalt's edge, side: -1 only left, 1 only right}, or null;
 //         both in the country's colour where they have no c
 //   rail  what stands where the land falls away, {of: 'beam', 'double' (two of them), 'tubes', 'bars' (three round ones), 'logs' or
-//         'wall', c: its colour, side: -1 or 1, there also where it does not fall}, or {}: nothing
+//         'wall' or 'stones' (guard stones in a row), c: its colour, side: -1, 1 or 0, both: there also where it does not fall}, or {}: nothing
+//   posts a post each side, {c: its colour, band: that of the bands round it, high, every, m, wire: whether wires run along them}
 //   roof  what hangs over it, {of: 'gallery' (concrete on columns) or 'rock' (half a tunnel), side: -1 or 1, where the cliff is}
 //   kerb  false: no kerb and pavement, though houses stand there
 //   path  the asphalt of the path beside it, where the map or its country has another
@@ -34,13 +35,14 @@ export const STRETCHES = {
   chapman: [[6490, 6640, { roof: { of: 'gallery', side: -1 }, rail: {} }], [6640, 6890, { roof: { of: 'rock', side: -1 }, rail: {} }]],
   chinesa: [[2000, END, { mid: { c: YELLOW }, edge: null }]],
   crown: [[0, 2500, { rail: { of: 'logs', c: '#8a7355' } }]],
-  glockner: [[13343, END, { rail: { of: 'beam', c: '#6f93b4' } }]],
+  furka: [[300, 2000, { rail: { of: 'stones' } }]],
+  glockner: [[5500, 13000, { rail: { of: 'stones' } }], [13343, END, { rail: { of: 'beam', c: '#6f93b4' } }]],
   hawkhill: [[0, 2700, NONE]],
   japancup: [[1300, 2800, { rail: { of: 'beam', c: '#56765c', side: -1 } }], [0, END, { mid: every(5, 10, { c: WORN }), edge: { c: WORN } }]],
   kigali: [[2980, 3380, { ...NONE, kerb: false }]],
-  kitzhorn: [[0, END, NONE]],
+  kitzhorn: [[0, END, NONE], [3800, 7000, { rail: {}, posts: { c: '#7d6a50', high: 1.15, every: 5, wire: true } }]],
   kwaremont: [[1150, 1350, { banks: [1.8, 1.8] }], [2200, 2400, { banks: [1.8, 1.8] }], [5950, 6350, { open: 0 }]],
-  lavaux: [[4260, 8880, NONE]],
+  lavaux: [[4260, 8880, { ...NONE, rail: { of: 'wall', side: 0 }, cut: { wall: 1, rock: 0 } }]],
   montroyal: [[1640, 1720, { banks: [7, 7], cut: { wall: 0, rock: 1 } }]],
   mosel: [[300, 12000, { rail: { of: 'beam', c: STEEL, side: -1 } }]],
   mook: [[6700, 8700, RED], [6650, 7000, { banks: [5.5, 5.5] }], [14300, 16200, RED]],
@@ -49,7 +51,7 @@ export const STRETCHES = {
   schauinsland: [[0, END, { rail: { of: 'double', c: STEEL } }]],
   stelvio: [[0, END, { mid: null }]],
   strade: [[0, END, { bare: 'grass', cut: { wall: 0, rock: 0 } }]],
-  ventoux: [[0, END, { mid: null, edge: every(3, 6.5) }]],
+  ventoux: [[0, END, { mid: null, edge: every(3, 6.5) }], [15500, END, { cut: { wall: 0.1, rock: 0.9 }, posts: { c: '#d3ae33', band: '#26262a', high: 2.4, every: 40 } }]],
   vrsic: [[0, END, { edge: every(3, 9) }], [4400, 4700, { rail: { of: 'logs', c: '#6a4a38', side: -1 } }], [8500, END, NONE]],
   willunga: [[0, 3000, { mid: {}, edge: every(3, 9) }]],
   zeeland: [[840, 2570, { mid: null, edge: every(3, 12, { in: 1.5 }) }], [7320, 8710, { mid: null, edge: every(3, 12, { in: 1.5 }) }]],

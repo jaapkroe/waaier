@@ -10,7 +10,7 @@ const BEAM = [[0, 0.44], [0.07, 0.5], [0.07, 0.54], [0.01, 0.595], [0.07, 0.65],
 const POST = 4; // m from post to post
 // Rails that are round: how high their middles, how thick, how far out from the asphalt's edge, and on what posts.
 const ROUND = { tubes: { up: [0.42, 0.72], r: 0.05, post: 0.05 }, bars: { up: [0.28, 0.52, 0.76], r: 0.04, post: 0.06 }, logs: { up: [0.72], r: 0.1, post: 0.09 } };
-const OUT = 0.6;
+const OUT = 0.6, STONES = 5; // m from the asphalt; and between guard stones
 
 // The coping of a wall: [m out from the asphalt's edge, m over the wall], and the way each piece of it faces: to the road, up.
 const SLAB = [[0.46, -0.01], [0.46, 0.08], [0.5, 0.11], [0.94, 0.11], [0.96, -0.01]], FACES = [[1, 0], [1, 1], [0, 1], [-1, 0]];
@@ -21,7 +21,7 @@ export function putRails(W) {
   for (const e of [0, 1]) for (let n = 0; n + 1 < road.length; n++) {
     const high = [rails[e][n], rails[e][n + 1]], A = road[n], B = road[n + 1], s = e ? 1 : -1;
     if (!high[0] || !high[1] || twice[n] || !ours(A.d)) continue;
-    const { of, c } = A.has.rail, steel = of === 'wall' ? null : hex(c), round = ROUND[of];
+    const { of, c } = A.has.rail, steel = c ? hex(c) : null, round = ROUND[of];
     const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), m = meshOf(b, 'close'), mix = ([p, q], t) => p + (q - p) * t;
     // It stands on the shoulder, or at the back of a town's pavement: a point
     // o m out from the asphalt's edge and up m over the ground there, t of the way along.
@@ -56,6 +56,17 @@ export function putRails(W) {
         side([t - w, o], [t - w, o + deep], way(0, 0, -1, 1));
         side([t - w, o], [t + w, o], way(1, 0));
         side([t - w, o + deep], [t + w, o + deep], way(-1, 0));
+      }
+      continue;
+    }
+    // Guard stones: a row of them, square, a little narrower at their top.
+    if (of === 'stones') {
+      for (let d = Math.ceil(A.d / STONES) * STONES; d < B.d - 1e-6; d += STONES) {
+        const t = (d - A.d) / (B.d - A.d), up = (0.66 + 0.12 * hash2(Math.round(d), e)) * mix(high, t), pale = stone.map(v => v * (0.95 + 0.25 * hash2(Math.round(d), 7 + e)));
+        const at = (a, o, z, k) => pt(t + (a * k) / ROAD_STEP, 0.7 + o * k, z);
+        const side = (a, o, a1, o1, n3) => quad([at(a, o, -0.3, 0.17), at(a1, o1, -0.3, 0.17), at(a1, o1, up, 0.13), at(a, o, up, 0.13)], n3, pale, wallMat, [0.7, 0.7, 1, 1]);
+        side(-1, -1, 1, -1, way(1, 0)); side(-1, 1, 1, 1, way(-1, 0)); side(-1, -1, -1, 1, way(0, 0, -1)); side(1, -1, 1, 1, way(0, 0, 1));
+        quad([at(-1, -1, up, 0.13), at(1, -1, up, 0.13), at(1, 1, up, 0.13), at(-1, 1, up, 0.13)], way(0, 1), pale, wallMat);
       }
       continue;
     }

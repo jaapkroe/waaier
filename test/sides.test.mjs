@@ -248,6 +248,10 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   assert.equal(red(2.5, 400), 'asphalt');
   assert.ok(top(s, 9, 590)[0] > 101.5 && Math.abs(top(s, -9, 590)[0] - 100) < 0.6, `its bank is ${top(s, 9, 590)[0]} m high`);
   assert.ok(Math.abs(top(s, 9, 400)[0] - 100) < 0.6);
+  // Below the Furka guard stones stand over the drop, with room between them.
+  const falls = x => (x > 5 ? 100 - 2 * (x - 5) : 100), tall = (s, x, from) => Array.from({ length: 200 }, (_, i) => top(s, x, from + i * 0.1)[0] > 100.4).filter(Boolean).length;
+  const stones = tall(world({ z: falls, country: 'CH', id: 'furka' }).s, 3.9, 400);
+  assert.ok(stones > 5 && stones < 40, `${stones} of 200 places have a stone`);
   // The path beside the setts of Arenberg, which its map has unpaved, is of asphalt.
   const path = id => top(world({ z: () => 100, style: 'nl', country: 'FR', id, roads: [['path', 'unpaved', [[7, 0], [7, 200], [7, 600]], 0]] }).s, 7, 311)[1];
   assert.deepEqual([path('t'), path('arenberg')], ['dirt', 'asphalt']);
@@ -273,7 +277,8 @@ test('the stretches of each route: in order of metres, each of what the build re
   const valid = { mid: line, edge: line, red: v => v === true, path: colour, kerb: v => v === false, open: v => [-1, 0, 1].includes(v), bare: v => v in CLASS,
     banks: v => v.length === 2 && v.every(h => h >= 0 && h < 8), cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1,
     roof: v => ['gallery', 'rock'].includes(v.of) && [-1, 1].includes(v.side),
-    rail: v => !Object.keys(v).length || ['beam', 'double', 'tubes', 'bars', 'logs', 'wall'].includes(v.of) && (v.of === 'wall' || colour(v.c)) };
+    rail: v => !Object.keys(v).length || ['beam', 'double', 'tubes', 'bars', 'logs', 'wall', 'stones'].includes(v.of) && (['wall', 'stones'].includes(v.of) || colour(v.c)),
+    posts: v => colour(v.c) && (!v.band || colour(v.band)) && v.high > 0.5 && v.every > 2 };
   for (const [id, list] of Object.entries(STRETCHES)) for (const [a, b, what] of list) {
     assert.ok(a >= 0 && b > a, `${id} ${a}`);
     for (const [k, v] of Object.entries(what)) assert.ok(valid[k]?.(v), `${id} ${a}: ${k}`);

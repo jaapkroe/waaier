@@ -195,9 +195,9 @@ export const REGIONS = {
   meuse: { row: [5.4, 7.4], trim: ['#d8d2c4', '#6a6f73', '#4a4038'], plinth: ['#7d8287', '#73777b'], foot: 0.7, footOf: 'stone', window: [0.95, 1.65],
     panes: ['pair', 'pane', 'bars'],
     round: ['bluestone band', 'bluestone', 'bluestone'], band: 0.16, toplight: 0.95, porch: 0.05, dormers: 0.3, dormer: '#4a4d52', chimneys: 0.9, skylights: 0.2, shops: 0.25,
-    walls: ['#8a5343', '#a8a194', '#e2dbcc', '#7c4b3e', '#b3ab9c'], road: '#726e6a', roofs: ['#434447', '#4c4d50', '#3c3d3f'], path: RED_PATH, verge: '#6b6e42',
+    walls: ['#a8a194', '#8a5343', '#e2dbcc', '#7c4b3e', '#b3ab9c'], road: '#726e6a', roofs: ['#434447', '#4c4d50', '#3c3d3f'], path: RED_PATH, verge: '#6b6e42',
     cobble: '#7f786c', floors: [2, 2, 3], doors: ['#4a3a2e', '#2f3a45', '#5a2e2a', '#3f4a3a'], frame: '#e8e4da', roofing: 'slate',
-    front: ['brick', 'stone', 'plaster', 'brick', 'stone'],
+    front: ['stone', 'brick', 'plaster', 'brick', 'stone'],
     church: { wall: '#b3ab9c', roof: '#4f5560', spire: 0.65, copper: 0.3 }, trees: { ...LOW, forest: { ...LOW.forest, pine: 0.02, birch: 0.19 }, rest: { birch: 0.12,
       broad: 0.88 } } },
   // The Moselle: half-timbering, white between dark beams, under slate
