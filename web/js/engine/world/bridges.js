@@ -477,23 +477,23 @@ export function drawBridges(W) {
     const by = how === 'rib' ? 1.5 : 1.1, wide = how === 'rib' ? 1 : 0.5, edge = e && edgeOf((n0 + n1) >> 1, e), far = Math.max(...offs.map(o => o * e)) + by;
     const ribs = e ? [e * (wa + by), e * (far + wide < edge ? far : Math.max(far, edge + wide))] : [-(wa + by), wa + by], mid = (ribs[0] + ribs[1]) / 2;
     const H = L / (how === 'rib' ? 5 : 6), N = Math.round(L / 12), high = t => 4 * H * t * (1 - t);
-    // The k-th of n places along it, the first and the last a little under the deck.
-    const step = (k, n) => (k === 0 ? -0.6 / H : k === n ? 1 + 0.6 / H : k / n);
     // A place on it: t of its length on, o m right of our road, up m over the deck, as high as it is.
     const at = (t, o, up) => { const p = place(d0 + L * t); return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + up / EX]; };
     const beam = (a, b, r) => penAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'road').beam(a, b, r, c);
-    // A box from a to b, w across and h high.
+    // A box from a to b, w across and h high; closed at the arch's two ends.
     const girder = (t0, t1, o0, o1, z0, z1, w, h) => {
       const P = penAt(...at((t0 + t1) / 2, (o0 + o1) / 2, 0).slice(0, 2), 'road'), q = (t, o, z, s, d) => at(t, o + (s * w) / 2, z + (d * h) / 2);
       const [a, b] = [[t0, o0, z0], [t1, o1, z1]], ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
       for (let k = 0; k < 4; k++) { const [r0, r1] = [ring[k], ring[(k + 1) % 4]]; P.flat([q(...a, ...r0), q(...b, ...r0), q(...b, ...r1), q(...a, ...r1)].reverse(), c); }
+      if (t0 === 0) P.flat(ring.map(r => q(...a, ...r)).reverse(), c);
+      if (t1 === 1) P.flat(ring.map(r => q(...b, ...r)), c);
     };
     if (how === 'rib') {
       // Its legs come together where it is LEG m over the deck.
       const LEG = 15, half = Math.abs(ribs[1] - ribs[0]) / 2;
       const splay = z => half * Math.min(1, Math.max(0, 1 - z / LEG));
       for (let i = 0; i < 2 * N; i++) {
-        const [t0, t1] = [step(i, 2 * N), step(i + 1, 2 * N)], [z0, z1] = [high(t0), high(t1)], [s0, s1] = [splay(z0), splay(z1)];
+        const [t0, t1] = [i / (2 * N), (i + 1) / (2 * N)], [z0, z1] = [high(t0), high(t1)], [s0, s1] = [splay(z0), splay(z1)];
         for (const s of s0 || s1 ? [-1, 1] : [0]) girder(t0, t1, mid + s * s0, mid + s * s1, z0, z1, s ? 2 : 3.2, 2.6);
       }
       // Its cables, slanting both ways to each edge of the deck.
@@ -505,7 +505,7 @@ export function drawBridges(W) {
     }
     const truss = how === 'truss', deep = t => 4.6 + 5 * Math.abs(2 * t - 1) ** 2;
     for (const o of ribs) for (let i = 0; i < N; i++) {
-      const [t0, t1] = [step(i, N), step(i + 1, N)], [z0, z1] = [high(t0), high(t1)];
+      const [t0, t1] = [i / N, (i + 1) / N], [z0, z1] = [high(t0), high(t1)];
       girder(t0, t1, o, o, z0, z1, 1, truss ? 0.9 : 1.6);
       if (truss) {
         const [d1, d2] = [deep(t0), deep(t1)];

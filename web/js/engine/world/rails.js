@@ -37,7 +37,7 @@ export function drawRails(W) {
       // With the roads: over ours it is a road over a road. Its railings.
       const pen = penAt(...runs[0][0].slice(0, 2), 'road');
       const steel = hex(known(...runs[0][0])?.girder || '#6b6058'), post = steel.map(v => v * 0.85);
-      pen.band(runs[0].map(([x, y, z]) => [x, y, z - DH * 0.7]), DW, DH * 0.7, steel.map(v => v * 0.8));
+      pen.band(runs[0].map(([x, y, z]) => [x, y, z - DH * 0.7]), DW, DH * 0.7, steel.map(v => v * 0.8), undefined, 0, true);
       // At each side a girder: a plate with a lip along its top and its foot, ribs on it, and a thin railing.
       for (const e of [-1, 1]) {
         const at = (o, dz) => offset(runs[0], e * (DW / 2 + o), dz), posts = [];

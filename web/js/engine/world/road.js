@@ -304,6 +304,10 @@ export function drawRoad(W) {
       wall(cars, cars, -0.22, 0.75, aside(e, 1), RAIL);
       wall(cars, over, 0.75, 0.75, LEVEL, RAIL);
     }
+    // And the deck from below.
+    if (deck[a] === 1 && deck[c] === 1) {
+      m.quad(...[[A, a, -1], [B, c, -1], [B, c, 1], [A, a, 1]].map(([p, n, e]) => put(m, [...rimAt(n, e, 0.05), p.z - 1.1], [0, 0, -1], CONCRETE, 0, 0.6)));
+    }
   }
   // The road far off: flat, with its sides plain, its rails a strip, and its deck's edges.
   for (let n = 0; n + 1 < farCuts.length; n++) {

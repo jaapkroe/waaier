@@ -129,8 +129,8 @@ export class Pen {
     const side = sides(pts, w / 2);
     for (let i = 0; i + 1 < pts.length; i++) this.face([side[i][0], side[i + 1][0], side[i + 1][1], side[i][1]], c, [0, 0, 1], of, ao);
   }
-  // A wall w thick and h high along [x, y, z] points (its foot), with a top.
-  band(pts, w, h, c, top = c, of = 0) {
+  // A wall w thick and h high along [x, y, z] points (its foot), with a top; under: seen from below too.
+  band(pts, w, h, c, top = c, of = 0, under = false) {
     const side = sides(pts, w / 2);
     for (let i = 0; i + 1 < pts.length; i++) {
       const [l0, r0] = side[i], [l1, r1] = side[i + 1];
@@ -139,6 +139,7 @@ export class Pen {
       this.face([r0, r1, up(r1), up(r0)], c, [dy / L, -dx / L, 0], of, [FOOT, FOOT, 1, 1]);
       this.face([l1, l0, up(l0), up(l1)], c, [-dy / L, dx / L, 0], of, [FOOT, FOOT, 1, 1]);
       this.face([up(l0), up(r0), up(r1), up(l1)], top, [0, 0, 1]);
+      if (under) this.face([l0, l1, r1, r0], c, [0, 0, -1], of, FOOT);
     }
     const end = (i, s) => {
       const [l, r] = side[i];

@@ -192,7 +192,7 @@ export function drawOvers(W) {
       return [x - ((b[1] - a[1]) / l) * o, y + ((b[0] - a[0]) / l) * o, z + up];
     });
     const each = (pts, fn) => { for (const part of cut(pts)) fn(penAt(part[0][0], part[0][1], 'road'), part); };
-    each(aside(0, -deep - 0.03), (pen, p) => pen.band(p, w, deep, CONCRETE));
+    each(aside(0, -deep - 0.03), (pen, p) => pen.band(p, w, deep, CONCRETE, CONCRETE, 0, true));
     for (const e of [-1, 1]) {
       each(aside(e * (w / 2 - 0.12), -0.03), (pen, p) => pen.band(p, 0.3, 0.28, CONCRETE.map(v => v * 1.06)));
       const line = aside(e * (w / 2 - 0.12), 0.25);

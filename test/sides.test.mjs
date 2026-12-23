@@ -235,6 +235,7 @@ test('the roads beside ours come onto a bridge without a gap or a step, also whe
   // The bridge is one from end to end of the map's, over the bank too, clear of the land; and a wall closes it at its end.
   assert.ok(over(s, 0, 252).every(([z]) => z > 98.7 || z < 97), 'clear of the bank');
   assert.ok(over(s, 5, 242, ['road']).some(([z]) => z < 99.5 && z > 99), 'the wall under its end');
+  assert.ok(over(s, 5, 300).some(([z]) => Math.abs(z - 98.9) < 0.05), 'closed from below');
 });
 
 test('a road that meets ours at the end of a bridge has its corners there, and no railing across it', () => {
@@ -293,6 +294,7 @@ test("a bridge of the map's away from ours is a deck with a rail on columns, and
   way.slice(1).forEach((z, i) => near(z, way[i], 0.2, `no step ${13 + i} m aside`));
   assert.ok(over(s, 50, 300).at(-1)[0] < 94.6 && way[38] > 99, 'over the dell');
   assert.ok(over(s, 50, 300).some(([z, of]) => of === 'plain' && z < way[38] && z > way[38] - 0.2), 'on a deck of its own');
+  assert.ok(over(s, 50, 300).some(([z]) => Math.abs(z - (way[38] - 0.38)) < 0.05), 'closed from below');
   let low = 0;
   for (const kind of ['road', 'close']) for (let r = s.runs[kind], i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) {
     const [x, y, z] = s.pos.subarray(s.idx[n] * 3, s.idx[n] * 3 + 3);
