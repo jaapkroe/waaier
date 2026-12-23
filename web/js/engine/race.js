@@ -68,10 +68,10 @@ export function gaps(me, others, now, order) {
 
 // Where everyone in a ride is, as one screen shows it: from, whom the gaps
 // are to (me; for who watches and on the coach's screen, front, the first
-// still on the road), and of each by id the place, the time of who is in, and
+// still on the road, or null: not who has gone before the line), and of each by id the place, the time of who is in, and
 // the gap (gaps) of who is not. all: as Session.racers.
 export function field(all, now, order, front = false) {
-  const list = standings(all, order), from = (!front && all.find(o => o.me)) || list.find(o => !o.fin) || null;
+  const list = standings(all, order), from = (!front && all.find(o => o.me)) || list.find(o => !o.fin && !o.gone) || null;
   const far = new Map(from ? gaps(from, all.filter(o => o !== from), now, order).map(o => [o.id, o]) : []);
   return { from, by: new Map(list.map((o, i) => [o.id, { ...o, ...far.get(o.id), place: i + 1 }])) };
 }

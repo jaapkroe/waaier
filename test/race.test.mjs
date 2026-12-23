@@ -223,6 +223,8 @@ test('each one\'s place and gap, for a rider and for who watches', () => {
   assert.equal(done.from, null, 'all in');
   assert.equal(done.by.size, 4);
   assert.equal(X.field([], 0).from, null, 'nobody there');
+  const left = X.field(all.map(o => (o.id === 'a' ? { ...o, gone: true } : o)), 80);
+  assert.deepEqual([left.from.id, left.by.get('a').place], ['b', 2], 'who stopped before the line keeps the place, and leads nobody');
 });
 
 // The lines across the road lie where the finish and the segments are timed,

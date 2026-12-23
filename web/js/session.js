@@ -314,8 +314,8 @@ export class Session {
 
   // Everyone in the race as the screen shows it: me and who rides on the
   // road, who has finished and rides no more, and who stopped before the
-  // line, where they stopped: [{id, d, speed, name, color, est, times, fin,
-  // trail, me}]. So everyone counts in the place of how many, on every
+  // line, where they stopped (gone): [{id, d, speed, gone, name, color, est,
+  // times, fin, trail, me}]. So everyone counts in the place of how many, on every
   // phone and the coach's.
   // Who watches rides in no race; a place that went in it, freed or off the
   // road, is still in it with its times (the room's done), also as a watcher
@@ -328,7 +328,7 @@ export class Session {
     const on = [...(this.watching ? [] : [{ id: this.you, d: r.d ?? 0, speed: r.speed, me: true }]), ...this.others.filter(o => o.v > 0.5 || o.d > 30)];
     const far = id => got(id) || this.left?.get(id);
     const gone = all.filter(x => !on.some(o => o.id === x.id) && (x.times?.fin > 0 || far(x.id) > 30))
-      .map(x => ({ id: x.id, d: x.times?.fin > 0 ? this.finish : far(x.id), speed: 0 }));
+      .map(x => ({ id: x.id, d: x.times?.fin > 0 ? this.finish : far(x.id), speed: 0, gone: true }));
     return [...on, ...gone].map(o => {
       const x = all.find(y => y.id === o.id);
       const times = o.me ? { ...x?.times, ...this.times } : x?.times || {};

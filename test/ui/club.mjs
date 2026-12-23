@@ -200,7 +200,7 @@ try {
   lid.send(JSON.stringify({ t: 'pos', p: [100, 8, 8, 200, 85, 130, 0] }));
   lid.send(JSON.stringify({ t: 'time', id: 'fin', x: 300 }));
   quit.send(JSON.stringify({ t: 'pos', p: [500, 8, 8, 200, 85, 130, 0] }));
-  const slowly = setInterval(() => slow.send(JSON.stringify({ t: 'pos', p: [300, 3, 3, 90, 70, 110, 0] })), 400);
+  const slowly = setInterval(() => slow.send(JSON.stringify({ t: 'pos', p: [300, 3, 3, 90, 70, 110, 0] })), 400).unref();
   await peek(o.page, "(app, net) => net.send({ t: 'time', id: 'fin', x: 290 })");
   await peek(m.page, "(app, net) => net.send({ t: 'time', id: 'fin', x: 100 })");
   await until('the others in, not her', () => peek(m.page, `(app, net) => {
@@ -208,7 +208,7 @@ try {
     return net.room.riders.filter(r => r.times?.fin > 0).length === 2 && !net.room.riders.find(r => r.id === net.you).times
       && s.racers.length === 4 && !s.racers.some(o => o.me);
   }`));
-  assert.equal(await m.page.locator('.race strong').textContent(), '', 'no place of her own');
+  assert.match(await m.page.locator('.race strong').textContent(), /^Voorop: (Lid 6|Lid 7)$/, 'who is in front, no place of her own');
   // Lid 5, in, turns to watching the others finish: his time stays in the race.
   lid.send(JSON.stringify({ t: 'me', rider: { name: 'Lid 5', ftp: 250, maxhr: 185, watch: true } }));
   await until('Lid watches, in the race with his time', () => peek(o.page, `(app, net) => net.room.riders.find(r => r.name === 'Lid 5')?.watch
@@ -217,6 +217,7 @@ try {
     const { where } = await import('/js/net.js');
     return where('${quit.me}') === undefined && app.session.racers.find(x => x.name === 'Lid 6')?.d === 500;
   }`), 25000);
+  await until('Lid 7 in front, who rides still', async () => (await m.page.locator('.race strong').textContent()) === 'Voorop: Lid 7');
   await o.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await o.page.getByRole('button', { name: /Stop de rit voor/ }).click();
   clearInterval(slowly);

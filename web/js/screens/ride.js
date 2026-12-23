@@ -714,7 +714,7 @@ export function rideScreen(app) {
   function racing(road) {
     const at = s.splits?.now(s.since)[0];
     const { from, by } = road || { by: new Map() }, place = road && placeOf(road);
-    const head = !by.size ? '' : !from ? T('Iedereen is binnen', 'Everyone is in') : s.watching ? T(`Voorop: ${from.name}`, `In front: ${from.name}`)
+    const head = !by.size ? '' : !from ? T('Niemand meer onderweg', 'Nobody on the way any more') : s.watching ? T(`Voorop: ${from.name}`, `In front: ${from.name}`)
       : !from.fin ? place : place ? T(`Binnen: ${place}`, `In: ${place}`) : T('Binnen', 'In');
     const lines = !from ? [] : from.fin ? [fmt.time(from.fin)] : [s.finish > 0 && toGo(s.finish - from.d), at && `${stretch(at)} · ${fmt.time(at.secs)}`].filter(Boolean);
     const key = [head, ...lines].join('|');
