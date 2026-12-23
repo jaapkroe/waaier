@@ -70,7 +70,7 @@ void main() {
   else { vOf = ivec4(of.xyz - 1, -1); vPart = vec3(equal(ivec3(0, 1, 2), ivec3(of.w))); vOwn = vec2(0.0); }
   vWet = vec3(WET[m], m == ${WATER_MAT} ? 1.0 : 0.0);
   vTo = m < 1 || m > ${N} ? vec4(0.0, 0.0, 0.0, 1.0)
-    : toward(mix(PLAIN[m - 1] * dot(aCol.rgb, LUMA) / max(dot(PLAIN[m - 1], LUMA), 0.02), aCol.rgb, max(HUE[m - 1], smoothstep(200.0, 500.0, d))), PLAIN[m - 1]);
+    : toward(mix(PLAIN[m - 1] * dot(aCol.rgb, LUMA) / max(dot(PLAIN[m - 1], LUMA), 0.02), aCol.rgb, max(HUE[m - 1], smoothstep(200.0, 500.0, length(p)))), PLAIN[m - 1]);
 }`;
 
 // A shadow on water, as a part of one on land: most of what water shows is

@@ -193,7 +193,7 @@ export class World3D {
     this.progress = { stage: 'fetch', at: 0, to: 0.22, t: performance.now() };
     worker.onmessage = e => {
       if (this.job !== job) return;
-      if (e.data.progress?.at > 0) this.#begin(); // there is a world
+      if (e.data.progress?.at > 0) this.begin(); // there is a world
       if (e.data.progress) { this.progress = { ...e.data.progress, t: performance.now() }; return; }
       worker.terminate();
       if (e.data.error) { this.failed = e.data.error; return; }
@@ -246,7 +246,7 @@ export class World3D {
   // goes on, and records, meanwhile. Not kept when it is no longer wanted.
   async #take(job, m) {
     const k = job.i, part = { buffers: [], arrays: [] };
-    this.#begin();
+    this.begin();
     if (!(await (this.set ||= this.#setup(m)))) return;
     for (const step of this.#steps(m, part)) {
       step();
@@ -289,8 +289,9 @@ export class World3D {
 
   // What every piece draws with is begun while the first is built, so that it
   // is there when that is: the pictures of what the world is made of
-  // (pictures.js), painted from now on, and the programs (#linked waits).
-  #begin() {
+  // (pictures.js), painted from now on, and the programs, side by side
+  // (linked: once they are all done; false when the GPU is gone).
+  begin() {
     if (this.made) return;
     const { gl } = this;
     if (this.textures) this.surfaces = weathered();
@@ -299,8 +300,7 @@ export class World3D {
       // The shadows of the crowns again, now with their leaves.
       this.shadows?.layers.forEach(l => { l.key = null; });
     } });
-    this.programs = [];
-    const make = (vs, fs) => { const q = program(gl, vs, fs); this.programs.push(q); return q; };
+    const all = [], make = (vs, fs) => { const q = program(gl, vs, fs); all.push(q); return q; };
     // Shadows where the sun is seen, and not at the lowest detail.
     if (this.detail > 0) this.shadows = new Shadows(gl);
     // Of what takes shadows two: in the open, and with them.
@@ -323,12 +323,14 @@ export class World3D {
     // Who is along the road, and what they painted on it.
     this.actors = new Actors(gl, make, !!this.shadows, this.#cold);
     this.letters = new Letters(gl, make, !!this.shadows, target => this.#sharp(target));
+    this.linked = this.#link(all);
+    this.linked.catch(() => {}); // who waits for it hears of it
   }
 
-  // Once every program is done, each with its block of the light and its samplers' units. False when the GPU is gone.
-  async #linked() {
+  // Each program once it is done, with its block of the light and its samplers' units.
+  async #link(all) {
     const { gl } = this;
-    for (const q of this.programs.splice(0)) {
+    for (const q of all) {
       if (!(await linked(gl, q))) return false;
       this.light.bind(q.p, q.u);
       gl.useProgram(q.p);
@@ -339,7 +341,7 @@ export class World3D {
 
   // And their shapes: the riders, each kind of tree's models (in full, and plain), as the season has them.
   async #setup(m) {
-    if (!(await this.#linked())) return false;
+    if (!(await this.linked)) return false;
     const gl = this.gl;
     this.actors.land = m.land;
     const buffer = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); this.shared.push(b); return b; };
