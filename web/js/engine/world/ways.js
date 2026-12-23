@@ -13,7 +13,7 @@ const WALKED = /footway|path|bridleway|steps|track|pedestrian/;
 
 // The map's other roads, where they are not ours.
 export function planSides(W) {
-  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, byDeck, tips, G, land: L, bankAt, far2, past } = W;
+  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, byDeck, tips, G, land: L, waterAt, lineBy, bankAt, far2, past } = W;
   // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
   // the map's own among them (corner): which way, and where they run. Where
   // one runs along ours (its middle on ours, the same way: the same road) it
@@ -50,12 +50,14 @@ export function planSides(W) {
     for (const p of [run[0], run[last]]) { const at = spot(p); (ends.get(at) || ends.set(at, []).get(at)).push([run, p]); }
   }
   const known = p => p[2] === p[2];
+  // As high as the road lies that goes on there (laid.js), else as the land.
+  const endAt = ([x, y]) => { const line = lineBy(x, y, Infinity); return line?.[0] > 0.9 ? line[1] : G.at(x, y); };
   for (const [at, list] of ends) {
     const [run, p] = list[0];
     if (tied.has(at) || (!landed.has(at) && (list.length > 1 || run[0][5] || run.at(-1)[5]))) continue;
-    tied.set(at, G.at(p[0], p[1]) + (!landed.has(at) && wet(cls.nearest(p[0], p[1])) ? 0.6 : 0));
+    tied.set(at, endAt(p) + (!landed.has(at) && wet(cls.nearest(p[0], p[1])) ? 0.6 : 0));
   }
-  const high = new Map([...ends].map(([at, list]) => [at, tied.get(at) ?? G.at(...list[0][1])]));
+  const high = new Map([...ends].map(([at, list]) => [at, tied.get(at) ?? endAt(list[0][1])]));
   for (let t = 0; t < 40; t++) for (const [at, list] of ends) if (!tied.has(at)) {
     let sum = 0, all = 0;
     for (const [run, p] of list) {
@@ -125,7 +127,8 @@ export function planSides(W) {
       }
       p.s = i ? P[i - 1].s + Math.hypot(p.x - P[i - 1].x, p.y - P[i - 1].y) : 0;
       p.rx = dy * k2; p.ry = -dx * k2;
-      p.off = !near.inside(p.x, p.y) || (bridge !== 1 && wet(cls.nearest(p.x, p.y)));
+      // Out in the water there is none that is no bridge, but a road on its quay, or up to its bridge (laid.js).
+      p.off = !near.inside(p.x, p.y) || (bridge !== 1 && wet(cls.nearest(p.x, p.y)) && (WALKED.test(k) || G.at(p.x, p.y) < (waterAt(p.x, p.y) ?? -Infinity) + 0.2));
       // Nobody walks up a wall: a path the map has over a cut beside our road ends below it, and goes on above.
       const level = (x, y) => L.at(x, y) + (bankAt ? bankAt(x, y) : 0), climb = () => Math.abs(level(p.x + dx * 4, p.y + dy * 4) - level(p.x - dx * 4, p.y - dy * 4));
       if (bridge !== 1 && WALKED.test(k) && far2(p.x, p.y) < 60 && climb() > 4) p.off = true;

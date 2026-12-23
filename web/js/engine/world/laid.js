@@ -54,8 +54,9 @@ export function layRoads(W, land, ends, own) {
     for (let i = i0; i * BIN <= hi[0] + hw + CLOSE; i++) for (let j = j0; j * BIN <= hi[1] + hw + CLOSE; j++) file(filed, cellKey(i, j), [A, B, hw, foot]);
     for (let j = Math.max(0, Math.floor((near.y1 - hi[1] - R) / cell)); j < h && near.y(j) > lo[1] - R; j++) {
       for (let i = Math.max(0, Math.floor((lo[0] - R - near.x0) / cell)); i < w && near.x(i) < hi[0] + R; i++) {
-        // Of the water beside it, the samples whose ground reaches under it are its bank, the others lie as low as that does.
-        const k = j * w + i, [d, t] = onLine(A, B, near.x(i), near.y(j)), by = isWet[k] ? +(d < hw + cell) : smooth(R, hw + FLAT[foot], d);
+        // Of the water beside it, the samples whose ground reaches under it are its bank; the others, as those under a bridge it goes on
+        // over, lie as low as that does.
+        const k = j * w + i, [d, t] = onLine(A, B, near.x(i), near.y(j)), by = isWet[k] ? +(d < (t > 0 && t < 1 ? hw + cell : cell / 2)) : smooth(R, hw + FLAT[foot], d);
         if (by <= 0) continue;
         const share = Math.exp(-((d / 5) ** 2)) * (foot ? 0.3 : 1) + 1e-6;
         sum[k] += share * (A.z + (B.z - A.z) * t);
@@ -100,7 +101,8 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
     }
   }
   const away = (x, y) => (near.inside(x, y) ? off[Math.floor((near.y1 - y) / C) * cw + Math.floor((x - near.x0) / C)] : Infinity);
-  // The land's height at (x, y), not that of the water beside it.
+  // The land's height at (x, y), not that of the water beside it; wet: out in that, where the map has a road on
+  // its quay, or up to its bridge.
   const dry = (x, y) => {
     const u = Math.min(w - 1.001, Math.max(0, (x - near.x0) / cell - 0.5)), v = Math.min(h - 1.001, Math.max(0, (near.y1 - y) / cell - 0.5)), i = Math.floor(u), j = Math.floor(v);
     let sum = 0, all = 0;
@@ -109,11 +111,11 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
       sum += by * land[k];
       all += by;
     }
-    return sum / all;
+    return { z: sum / all, wet: all < 1e-7 };
   };
   const point = (x, y, of) => {
     const key = spot([x, y]), there = at.get(key);
-    if (there === undefined) { at.set(key, P.length); return P.push({ x, y, ...of, z: dry(x, y), next: [], beside: -1, close: 0, pin: 0, to: 0, top: Infinity }) - 1; }
+    if (there === undefined) { at.set(key, P.length); return P.push({ x, y, ...of, ...dry(x, y), next: [], beside: -1, close: 0, pin: 0, to: 0, top: Infinity }) - 1; }
     if (of.weight > P[there].weight) Object.assign(P[there], of);
     return there;
   };
@@ -130,7 +132,7 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
       const [x0, y0] = pts[Math.max(0, i - 1)], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / STEP));
       for (let t = i ? 1 : n; t <= n; t++) {
         const x = x0 + ((x1 - x0) * t) / n, y = y0 + ((y1 - y0) * t) / n;
-        if (away(x, y) > SEEN[foot] || wet(cls.nearest(x, y))) { last = -1; continue; }
+        if (away(x, y) > SEEN[foot] || (foot && wet(cls.nearest(x, y)))) { last = -1; continue; }
         const p = point(x, y, of);
         if (last >= 0 && last !== p) {
           const l = Math.max(1, Math.hypot(P[last].x - x, P[last].y - y));
@@ -147,8 +149,11 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
 
 // How high they lie. ends: the points where a bridge over ours comes down; round(x, y, fn): the points round there.
 function setHeights(P, ends, round, own) {
-  // The land's own height along them (base), evened out; where a line ends, as it is.
+  // Out in the water one is as high as the land is where it comes from and goes to.
+  const out = P.filter(p => p.wet && p.next.length);
+  for (let t = 0; t < 40; t++) for (const p of t & 1 ? out.toReversed() : out) p.z = p.next.reduce((sum, [q]) => sum + P[q].z, 0) / p.next.length;
   for (let t = 0; t < EVEN[0]; t++) {
+  // The land's own height along them (base), evened out; where a line ends, as it is.
     const even = P.map(p => {
       if (p.next.length < 2 || t >= EVEN[p.foot]) return p.z;
       let sum = 0, all = 0;

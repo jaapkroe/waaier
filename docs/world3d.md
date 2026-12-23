@@ -189,9 +189,11 @@ or ends the land goes on from the road, and the map's road with it.
 
 Water lies level, each lake, pond or river at its own height: a pond in a park does
 not go down to the river beside it, and a brook falls as its valley does
-(`layWater`). It gives way to a road beside it, and none lies up the bank of a
-cutting of ours. A stream goes down, never up: under what lies higher it goes on as
-in a pipe (`things.js`).
+(`layWater`). A river stays under our road on its quay, though the height map has
+the two as high. Water gives way to a road beside it, also where that comes up to
+its bridge, and none lies up the bank of a cutting of ours. A stream goes down,
+never up: under what lies higher, and under a road, it goes on as in a pipe
+(`things.js`).
 
 The ground is finest beside the road and coarser the further it lies (`small.js`,
 `cells` in `LEVELS`), and far off the earth curves away, so that of a mountain

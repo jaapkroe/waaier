@@ -69,6 +69,11 @@ export function layWater(W) {
     if (up < banks) for (const k of high) lake.push(k);
     for (const k of lake) flat[k] = z;
     lakes.push(lake);
+    // A brook that leaves such a lake, or comes to it, falls by itself: a water of its own (it comes further on in the list).
+    if (one && lake.length) {
+      const of = new Set(lake);
+      for (const k of its) if (!of.has(k)) { body[k] = -1; flat[k] = near.data[k]; }
+    }
   }
   const F = new Grid(near, flat);
   Object.assign(W, { wet, N, flat, isWet, body, lakes, F });
@@ -175,15 +180,20 @@ export function shapeLand(W) {
   }
   // A lake stays level: moved as a whole, as its part nearest our road is; but not where the land round it moves by APART m more in one place
   // than in another (a route whose heights are not the map's).
-  const APART = 8;
+  // Up a river or a large lake goes no further than UNDER_QUAY m under our road beside it: the height map can have the quay as low as the river,
+  // and the route some 6 m higher.
+  const APART = 8, UNDER_QUAY = 2, LARGE = 300; // m; cells
   for (const its of lakes) {
-    let sum = 0, all = 1e-6;
+    let sum = 0, all = 1e-6, quay = Infinity;
     for (const k of its) {
+      if (dist[k] < R && !bridged[k]) quay = Math.min(quay, zn[k]);
       const by = near300.at(near.x(k % near.w), near.y(Math.floor(k / near.w))) ** 3;
       sum += by * (land[k] - flat[k]);
       all += by;
     }
-    if (its.every(k => Math.abs(land[k] - flat[k] - sum / all) < APART)) for (const k of its) land[k] = flat[k] + sum / all;
+    if (its.some(k => Math.abs(land[k] - flat[k] - sum / all) > APART)) continue;
+    const up = Math.min(sum / all, its.length < LARGE ? Infinity : Math.max(0, quay - UNDER_QUAY - flat[its[0]]));
+    for (const k of its) land[k] = flat[k] + up;
   }
   if (over.length) for (let k = 0; k < N; k++) if (isWet[k]) land[k] -= sunk(near.x(k % near.w), near.y(Math.floor(k / near.w)), land[k]);
   // How far (x, y) lies from our road's edge, d m from its middle at sample n: beyond its end and under its bridges there is none.

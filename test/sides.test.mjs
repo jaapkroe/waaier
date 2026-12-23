@@ -277,6 +277,31 @@ test('a pond by a river lies level at its own height, and a brook runs down with
   for (let y = 60; y < 540; y += 20) near(top(brook.s, 63, y)[0], 300 - 0.1 * y, 1, `the brook at ${y}`);
 });
 
+// A lake the map has at one height lies at that all over, also where a brook leaves it and by a shore that is lower in the map; before it sloped down
+// to those over 150 m. A river that the map has as high as its quay does not go up all the way with that, to our road.
+test('a lake lies level up to its shore, and a river under its quay', () => {
+  const wet = (x, y) => x > 60 && x < 260 && y > 100 && y < 500, brook = (x, y) => Math.abs(x - 165) < 10 && y <= 100;
+  const z = (x, y) => (brook(x, y) ? 86 + 0.04 * y : wet(x, y) ? (x < 80 && y > 280 && y < 320 ? 88 : 90) : 94);
+  const { s } = world({ z, land: (x, y) => (wet(x, y) || brook(x, y) ? 8 : 1) });
+  for (const [x, y] of [[72, 300], [85, 300], [165, 115], [165, 200], [200, 480]]) near(top(s, x, y)[0], 90, 0.05, `the lake at ${x}, ${y}`);
+  near(top(s, 165, 25)[0], 87, 0.7, 'the brook that leaves it');
+  const river = world({ z: () => 100, runs: () => 105, land: x => (x > 30 ? 8 : 4), style: 'nl', country: 'NL' }).s;
+  for (const y of [150, 300, 450]) near(top(river, 80, y)[0], 103, 0.1, `the river at ${y}`);
+});
+
+// A street that the map's land has in the water up to where its bridge begins was left out there: a gap with the river in it. And a stream
+// goes into the ground at our road, where it was cut off square.
+test('a street goes on to its bridge over a river, and a stream into its pipe', () => {
+  const land = x => (x > 40 && x < 70 ? 8 : 4), z = x => (x > 40 && x < 70 ? 98 : 100);
+  const { s } = world({ z, land, style: 'nl', country: 'NL', roads: [['residential', null, [[0, 300], [47, 300]]], ['residential', null, [[47, 300], [63, 300]], 1], ['residential', null, [[63, 300], [140, 300]]]] });
+  for (let x = 6; x < 135; x += 1) assert.equal(top(s, x, 300)[1], 'asphalt', `the street ${x} m from ours`);
+  near(top(s, 55, 260)[0], 98, 0.1, 'the river beside it');
+  const pipe = world({ z: () => 100, land: 4, style: 'nl', country: 'NL', streams: [['stream', [[-60, 300], [60, 300]]]] });
+  const m = [...pipe.W.blocks.values()].flatMap(b => { const { nv, p, m } = b.m.road || { nv: 0 }; return Array.from({ length: nv }, (_, i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2], m[i * 4]]); }).filter(v => v[3] === WATER_MAT);
+  const out = Math.min(...m.map(v => Math.abs(v[0])));
+  for (const [x, y, z] of m.filter(v => Math.abs(v[0]) < out + 0.5)) assert.ok(z < pipe.W.G.at(x, y) - 0.2, `its water ${(z - pipe.W.G.at(x, y)).toFixed(2)} m over the ground ${x} m from the middle of ours`);
+});
+
 // The waves of a lake are too big for a ditch: between its banks it sees less of the sky, and by that the ground's shader (`waves`) lays it still.
 test('a ditch sees less of the sky than a lake', () => {
   const { s } = world({ z: x => (x > 200 ? 90 : 97), land: x => (x > 200 ? 8 : 1), streams: [['ditch', [[60, 100], [60, 400]]]] }), sky = { ditch: new Set(), lake: new Set() };

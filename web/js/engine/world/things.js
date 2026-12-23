@@ -126,12 +126,20 @@ export function drawAlong(W) {
     for (const p of rest) { p[2] = Math.min(p[2], was[2] + RISE * Math.hypot(p[0] - was[0], p[1] - was[1])); was = p; }
     return run;
   };
+  // Where it ends by a road, or in the land, it goes into the ground: not where it comes out in a lake, or goes on in the next piece of the world.
+  const intoPipe = run => {
+    for (const [i, j] of [[0, 1], [run.length - 1, run.length - 2]]) {
+      const [x, y] = [0, 1].map(a => 2 * run[i][a] - run[j][a]);
+      if (!wet(cls.nearest(x, y)) && mine(x, y)) run[i][2] -= 1;
+    }
+    return run;
+  };
   for (const [kind, pts] of world.streams || []) {
     const w = STREAMS[kind];
     if (!w || pts.length < 2 || !pts.some(([x, y]) => far2(x, y) <= DET.roads)) continue;
     // Not down the bank of a cutting of ours: there it is in a pipe.
     for (const whole of onGround(pts, 4, (x, y) => !wet(cls.nearest(x, y)) && mine(x, y) && offRoad(0.5)(x, y) && G.at(x, y) > land.at(x, y) - 1.2)) {
-      for (const run of cut(downhill(whole.map(([x, y], i) => [x, y, lowBank(whole, i, w / 2 + 1.2)])))) {
+      for (const run of cut(intoPipe(downhill(whole.map(([x, y], i) => [x, y, lowBank(whole, i, w / 2 + 1.2)]))))) {
         const m = penAt(run[0][0], run[0][1], 'road'), bed = small(...run[run.length >> 1]), at = up => run.map(([x, y, z]) => [x, y, z + up]);
         if (!bed) m.strip(at(0.03), w + 1.2, BANK, MAT.verge);
         m.strip(at(bed ? -0.25 : 0.06), bed ? w + 1.4 : w, DITCH, WATER_MAT, 0.8);
