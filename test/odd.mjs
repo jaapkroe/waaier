@@ -391,8 +391,10 @@ function* lines(W) {
   let own = [];
   for (let d = 0; d < route.total; d++) {
     const n = Math.min(road.length - 1, Math.round(d / 2.5)), p = place(d);
-    if (onRoad[n]) { if (own.length > 4) yield { k: 'ours', hw: own[0].hw, pts: own, ends: [false, false], ours: true, drives: true }; own = []; continue; }
-    own.push({ x: p.x, y: p.y, z: p.z, hw: road[n].q.w / 2, s: d });
+    const hw = road[n].q.w / 2;
+    // A piece ends where ours goes on on itself, or gets another width.
+    if (onRoad[n] || (own.length && own[0].hw !== hw)) { if (own.length > 4) yield { k: 'ours', hw: own[0].hw, pts: own, ends: [false, false], ours: true, drives: true }; own = []; }
+    if (!onRoad[n]) own.push({ x: p.x, y: p.y, z: p.z, hw, s: d });
   }
   if (own.length > 4) yield { k: 'ours', hw: own[0].hw, pts: own, ends: [false, false], ours: true, drives: true };
   for (const r of sides) for (const { i, j } of r.runs) {
