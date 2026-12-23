@@ -171,7 +171,7 @@ export function shapeSides(W) {
       let t = 0, w = 0;
       for (let k = -4; k <= 4; k++) if (list[n + k]) { const q = 5 - Math.abs(k); t += raw[n + k] * q; w += q; }
       let h = o.leg?.up < -1 ? raw[n] : t / w;
-      if (h > 0) h *= 0.85 + 0.4 * noise(road[n].d, o.s * 40, 14);
+      if (h > 0) h *= 0.8 + 0.36 * noise(road[n].d, o.s * 40, 14) + 0.16 * noise(road[n].d, o.s * 40, 4);
       if (o.to < 3.2 && h > 0) h = 0;
       o.h = Math.abs(h) < 0.35 ? 0 : h;
     });
@@ -267,7 +267,7 @@ export function shapeSides(W) {
     set(FOOT, Math.max(f, sh + 0.02), -lip - 0.045);
     if (o.h) {
       const high = Math.abs(o.h), room = Math.max(0.1, to - E[FOOT] - 0.3);
-      const lean = Math.min(room, high * (o.of === 'wall' ? 0.12 : o.of === 'rock' ? 0.24 : o.h > 0 ? 0.62 : 1.15));
+      const lean = Math.min(room, high * (o.of === 'wall' ? 0.12 : o.of === 'rock' ? 0.24 : o.h > 0 ? 1 : 1.15));
       // A bank of earth goes down no steeper than it lies, so not as deep.
       const h = o.of === 'earth' && o.h < 0 && !o.leg ? Math.max(o.h, -lean / 1.15) : o.h;
       set(TOP, E[FOOT] + lean, h - lip - 0.045);

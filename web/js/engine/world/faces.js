@@ -18,13 +18,13 @@ const COPING = [[0.07, 0], [0.07, 0.11], [0.04, 0.14], [-0.34, 0.14], [-0.36, -0
 export function faces(W, snowed) {
   const { detail, S, now, own, verge, colour, blockAt, meshOf, grow } = W;
   const rows = ROWS[detail], long = LONG[detail], wallMat = FRONTS.find(f => f.name === 'stone').at;
-  const [rockA, rockB] = own[ROCK], STONE = hex(S.stone), EARTH = blend(hex(S.soil), now.ground[FOREST][0], 0.25);
+  const [rockA, rockB] = own[ROCK], STONE = hex(S.stone), EARTH = blend(hex(S.soil), now.ground[FOREST][0], 0.12).map(k => Math.min(255, k * 1.18));
   // How far a face stands out from its plane, m, at d along the road and y up its h m.
   const swell = (of, d, s, y, h) => {
     if (of === 'wall') return 0;
     const big = noise(d + s * 31, y * 1.3, 3.4) - 0.5, small = noise(d - s * 31, y * 1.6 + 9, 1.25) - 0.5;
     const on = Math.min(1, (6 * y) / h, 5 * (1 - y / h)) * Math.min(1, h / 1.6);
-    if (of === 'earth') return on * (0.5 * big + 0.24 * small);
+    if (of === 'earth') return on * (1.1 * big + 0.55 * small);
     // Rock lies in beds: each stands out over the one above it.
     const bed = y / 1.25 + 1.3 * noise(d, s * 31, 8);
     return on * (0.75 * big + 0.42 * small + 0.34 * (0.5 - smooth(0.55, 1, bed - Math.floor(bed))));
@@ -32,20 +32,23 @@ export function faces(W, snowed) {
   return (from, to, e) => {
     const A = from.o[e], B = to.o[e], of = Math.abs(A.h) >= Math.abs(B.h) ? A.of : B.of, up = A.h + B.h > 0, s = A.s;
     const PA = from.p, PB = to.p, len = PB.d - PA.d, wall = of === 'wall', high = Math.max(Math.abs(A.h), Math.abs(B.h));
-    const R = wall ? 1 : rows, C = Math.max(1, Math.round(len / (wall ? 5 : long))), point = (o, j) => [o.X[j], o.Y[j], o.Z[j]];
+    // The rows of a bank lie closest at its top, where the turf hangs over it in rags.
+    const turf = up && of === 'earth', R = wall ? 1 : rows, rowAt = i => (turf && i === R - 1 ? 0.9 : i === R ? 1 : (i / R) * (turf ? 0.92 : 1));
+    const C = Math.max(1, Math.round(len / (wall ? 5 : long))), point = (o, j) => [o.X[j], o.Y[j], o.Z[j]];
     const foot = [A, B].map(o => point(o, A.face)), top = [A, B].map(o => point(o, A.face + 1));
     const mix = ([p, q], t) => p.map((v, i) => v + (q[i] - v) * t);
     // The way out from the road, t of the way along; and the point v of the way up.
     const out = t => { const d = PA.dir + wrap(PB.dir - PA.dir) * t; return [Math.cos(d) * s, -Math.sin(d) * s]; };
     const at = (t, v) => {
       const f = mix(foot, t), g = mix(top, t), h = Math.abs(A.h + (B.h - A.h) * t), k = A.own + (B.own - A.own) * t, u = out(t);
-      const w = k && h > 0.1 ? k * swell(of, PA.d + len * t, s, v * h, h) : 0;
+      const lip = turf ? 0.34 * smooth(0.76, 0.88, v) * (1 - smooth(0.92, 1, v)) * noise(PA.d + len * t, s * 19, 1.3) * Math.min(1, h) : 0;
+      const w = k && h > 0.1 ? k * (swell(of, PA.d + len * t, s, v * h, h) + lip) : 0;
       return [f[0] + (g[0] - f[0]) * v - u[0] * w, f[1] + (g[1] - f[1]) * v - u[1] * w, f[2] + (g[2] - f[2]) * v];
     };
     const b = blockAt((foot[0][0] + foot[1][0]) / 2, (foot[0][1] + foot[1][1]) / 2), m = meshOf(b, 'close'), ids = [];
     const span = (p, q) => [q[0] - p[0], q[1] - p[1], (q[2] - p[2]) * EX];
     for (let r = 0; r <= R; r++) for (let q = 0; q <= C; q++) {
-      const t = q / C, v = r / R, P = at(t, v), dt = 0.35 / Math.max(0.35, len), dv = 0.5 / R, u = out(t);
+      const t = q / C, v = rowAt(r), P = at(t, v), dt = 0.35 / Math.max(0.35, len), dv = 0.5 / R, u = out(t);
       // The way it faces: across the ways along it and up it, to the road where the land rises, from it where it falls.
       const l = span(at(t - dt, v), at(t + dt, v)), w = span(at(t, Math.max(0, v - dv)), at(t, Math.min(1, v + dv)));
       let n = [l[1] * w[2] - l[2] * w[1], l[2] * w[0] - l[0] * w[2], l[0] * w[1] - l[1] * w[0]];
