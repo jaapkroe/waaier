@@ -958,3 +958,10 @@ views that changed most, beside what was approved, and some other changed
 ones at random; with `--refs` beside a street photo of the place and
 Google's 3D map of it, where a token and key are given. The pictures stay
 outside git, with the worlds' data.
+
+`node test/ui/profile.mjs` says what it all costs, to look for waste after a
+large change: what the home page and a ride load, the main thread's time and
+the garbage of a picture and by which functions, and of each world and level
+of detail its build, its memory, its triangles and draws by kind; with
+`--parts hour`, whether an hour's ride leaks. `--root` measures another
+checkout, `--beside` sets the numbers of an earlier run beside these.
