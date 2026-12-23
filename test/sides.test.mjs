@@ -505,6 +505,23 @@ test('of a railway out of use only the bridge stands, with the banks up to it; o
   for (let y = 150; y < 450; y += 7) assert.equal(top(s, 3, y)[1], 'asphalt');
 });
 
+test('no edge line of a road lies on another, nor of our road on its other pass', () => {
+  // Two roads that cross near ours, with no point in common on the map.
+  const lines = corners(world({ z: () => 100, land: 4, style: 'nl', country: 'NL', k: 'residential', roads: [['secondary', null, [[9, 300], [60, 300]]], ['secondary', null, [[18, 200], [18, 400]]]] }).s, 'mark');
+  const edge = lines.filter(([x, y]) => Math.abs(x - 18) > 2 && Math.abs(x - 18) < 4), on = edge.filter(([, y]) => Math.abs(y - 300) > 0.5 && Math.abs(y - 300) < 2);
+  const by = edge.filter(([, y]) => Math.abs(y - 300) > 6);
+  assert.ok(by.length > 100 && on.length === 0, `${by.length} corners of its lines, ${on.length} of the one's lines on the other`);
+  // Ours north, round, and back onto it from the side.
+  const way = [[0, 0], [0, 400], [-60, 460], [-140, 400], [-140, 120], [0, 200], [0, 330]], pts = [way[0]];
+  for (let i = 1; i < way.length; i++) {
+    const [[a, b], [c, d]] = [way[i - 1], way[i]], k = Math.round(Math.hypot(c - a, d - b) / 10);
+    for (let j = 1; j <= k; j++) pts.push([a + ((c - a) * j) / k, b + ((d - b) * j) / k]);
+  }
+  const own = corners(world({ z: () => 100, pts, style: 'nl', country: 'NL' }).s, 'mark'), left = own.filter(([x]) => x < -2.4 && x > -3.4);
+  assert.ok(left.some(([, y]) => y > 100 && y < 150) && !left.some(([, y]) => (y > 196 && y < 197.5) || (y > 199.2 && y < 201)), 'the line along the edge stops where the other pass comes on, whose own middle line runs up to it');
+  assert.ok(!own.some(([x, y]) => Math.abs(x) > 0.5 && Math.abs(x) < 2.6 && y > 150 && y < 300), 'none of the other pass lies on it');
+});
+
 test('a stretch of a route has its own lines, rail, red lanes and banks, where its country has others', () => {
   // The colours of the lines right of the middle, m along; and how much of the road's own triangles is red.
   const paint = (s, x0, x1) => { let n = 0; const r = s.runs.mark; for (let i = 0; i < r.length; i += 3) for (let k = r[i + 1]; k < r[i + 1] + r[i + 2]; k++) { const x = s.pos[s.idx[k] * 3]; if (x > x0 && x < x1) n++; } return n; };

@@ -92,7 +92,7 @@ export function sampleRoad(W) {
 
 // The lines on our road, and where it runs over itself.
 export function planMarks(W) {
-  const { world, route, detail, lines, ours, S, C, near, road, around, nearRoad, deck } = W;
+  const { world, route, detail, lines, ours, S, C, near, road, around, nearRoad, deck, ring } = W;
   const verge = hex(S.verge);
   // The lines of the roads beside it as its country paints them: down the
   // middle (two, side by side, where it has a double one; a path's as paths
@@ -126,7 +126,18 @@ export function planMarks(W) {
   // road; the lines, the verges and what stands along it are that road's.
   // Else where laps part, the edge lines of both cross over each other.
   const onRoad = road.map((A, n) => twice[n] || before(A, 8, p => p.q.w / 2));
-  Object.assign(W, { verge, edgeLine, midOf, zebra, sampleAt, painted, atZebra, twice, onRoad });
+  // Where its edge, left and right, lies on the asphalt of another pass of ours: there neither has a line, or the two would cross.
+  const shared = [-1, 1].map(s => road.map(A => {
+    const off = s * (A.q.w / 2 - LINE), x = A.x + A.ca * off, y = A.y - A.sa * off;
+    let hit = false;
+    around(x, y, 8, (p, k) => {
+      const back = Math.abs(p.d - A.d), dx = x - p.x, dy = y - p.y;
+      hit ||= !onRoad[k] && Math.min(back, ring ? route.total - back : back) > 40 && Math.abs(p.z - A.z) < OVER_SELF && Math.abs(dx * p.sa + dy * p.ca) < ROAD_STEP
+        && Math.abs(dx * p.ca - dy * p.sa) < p.q.w / 2;
+    });
+    return hit;
+  }));
+  Object.assign(W, { verge, edgeLine, midOf, zebra, sampleAt, painted, atZebra, twice, onRoad, shared });
 }
 
 // How the road's surface is drawn across: straight between these points, m right of its middle; the outer ones of a red lane.
@@ -230,7 +241,7 @@ export function cutRoad(W) {
 export function drawRoad(W) {
   const {
     phase, ours, road, stops, farCuts, side, across, topOf, surface, deck, wideAt, rimAt, openAt, carsAt, blockAt, meshOf, grow, atZebra, twice, onRoad, mouth, bare, beside,
-    rails, detail, C, S, railing,
+    shared: onOurs, rails, detail, C, S, railing,
   } = W;
   phase('road');
   const CONCRETE = hex('#bdbab2'), DECK = hex('#a9a7a0'), RAIL = hex('#9aa3a8');
@@ -269,7 +280,7 @@ export function drawRoad(W) {
       .map(([p, off, right]) => put(mk, [...across(p, off), topOf(p, off) + PAINTED], p.up, col, PAINT_MAT, 1, right, 1)));
     for (const e of [0, 1]) {
       const s = e ? 1 : -1, w = B.q.w / 2, l = edgeOn(B, s);
-      if (l && !l.dash && lines && !open(e) && !side.kerbed(P.o[e]) && !side.kerbed(Q.o[e])) line(s * (w - l.in - LINE), s * (w - l.in), l.c);
+      if (l && !l.dash && lines && !open(e) && !onOurs[e][a] && !onOurs[e][c] && !side.kerbed(P.o[e]) && !side.kerbed(Q.o[e])) line(s * (w - l.in - LINE), s * (w - l.in), l.c);
     }
     // A line down the middle that runs on (the dashes: below).
     const { mid } = B.has;
@@ -348,7 +359,7 @@ export function drawRoad(W) {
 
 // The dashes down the middle, and the lines across.
 export function drawLines(W) {
-  const { route, ours, road, blockAt, meshOf, grow, sampleAt, painted, atZebra, onRoad, bare, onTop, cutsAt, side, beside, mouth } = W;
+  const { route, ours, road, blockAt, meshOf, grow, sampleAt, painted, atZebra, onRoad, bare, onTop, cutsAt, side, beside, mouth, shared } = W;
   // A piece of paint: [m along, m right of the middle, whether that is its right edge, of a line whose edges wear] of each corner.
   const paint = (b, mk, up, col, lift, corners, worn = 0) => mk.quad(...corners.map(([d, off, right]) => {
     const [x, y, z] = onTop(d, off);
@@ -357,7 +368,7 @@ export function drawLines(W) {
   }));
   // The dashes down the middle, along the edges, and of the red lanes: `on` m of every `every`, as the country, a path or the
   // stretch has them; cut where the road's cross-sections are, so that they lie on it.
-  const none = () => false, kerbed = (n, e) => side.kerbed(beside[n][e]) || side.kerbed(beside[Math.min(road.length - 1, n + 1)][e]) || !!mouth[e][n];
+  const none = () => false, kerbed = (n, e) => side.kerbed(beside[n][e]) || side.kerbed(beside[Math.min(road.length - 1, n + 1)][e]) || !!mouth[e][n] || shared[e][n];
   const dashes = (n, line, spans, where = none) => {
     const A = road[n], [on, every] = line?.dash || [0, 0];
     if (!on || onRoad[n] || bare[n] || !ours(A.d) || n + 1 >= road.length || where()) return;

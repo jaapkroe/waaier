@@ -154,7 +154,9 @@ a band as wide as its class. Where they meet, the corners are filled with a
 round kerb, as a road builder would do it. Then all are cut out of each other,
 ours on top, so that no two lie in the same place and flicker. The likeliest
 main road keeps its lines through a junction, since the map does not say who
-gives way. The shapes are done by Clipper2 and earcut, in `web/vendor/`.
+gives way; no edge line lies on asphalt that two roads share. The shapes are
+done by Clipper2 and earcut, in
+`web/vendor/`.
 
 In life a road is level from side to side and even along, and the land is cut and
 filled to it. So are they (`laid.js`): each has a line of its own in height, which

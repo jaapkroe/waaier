@@ -655,7 +655,7 @@ export function drawWays(W) {
   for (const w of ways) {
     const q = w.r.q, mid = midOf(q);
     if (w.gone || (!q.edge && !mid) || !w.pts.some(([x, y]) => far2(x, y) < LINES)) continue;
-    // What lies over it: ours, and the other roads and kerbs of its junctions.
+    // What lies over it: ours, the other roads there, of one junction with it or not, and the kerbs of its junctions.
     const ours = ourBand.filter(b => meet(b.box, w.box)).map(b => b.shape), arms = w.knots.flatMap(J => J.arms.filter(a => a.way?.band && a.way !== w));
     if (mid) {
       const main = w.knots.flatMap(J => (J.main && !J.main.some(i => J.arms[i].way === w) ? J.main.map(i => J.arms[i].way).filter(o => o?.band) : []));
@@ -666,7 +666,8 @@ export function drawWays(W) {
       }
     }
     if (q.edge) {
-      const over = [...ours, ...arms.map(a => a.way.band), ...w.knots.flatMap(J => J.K.kerbs.map(k => k.shape))], o = w.r.hw - 0.24;
+      const others = ways.filter(o => o !== w && !o.gone && o.band && meet(o.box, w.box)).map(o => o.band), o = w.r.hw - 0.24;
+      const over = [...ours, ...others, ...w.knots.flatMap(J => J.K.kerbs.map(k => k.shape))];
       for (const piece of outside([aside(w.pts, o), aside(w.pts, -o)], over)) for (const quad of stripsAlong(piece, -0.06, 0.06)) markAt(quad, edgeLine);
     }
   }
