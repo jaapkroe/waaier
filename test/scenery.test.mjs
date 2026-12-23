@@ -856,7 +856,8 @@ test('a railway bridge over our road stands 4 m clear of it, and no tree on a ra
       if (h > 3.8 && h < 8) over++;
     }
     assert.ok(over > 0, `${id}: the railway's deck over the road`);
-    const rails = (w.world.rails || []).flatMap(([, pts]) => pts.slice(1).map((p, i) => [pts[i], p]));
+    // But what is out of use, which is grown over but for its bridges (rails.js).
+    const rails = (w.world.rails || []).filter(([k, , bridge]) => k !== 'unknown' || bridge).flatMap(([, pts]) => pts.slice(1).map((p, i) => [pts[i], p]));
     for (const kind of S.TREES) for (let i = 0; i < s.trees[kind].length; i += 8) {
       const [x, y] = s.trees[kind].subarray(i, i + 2);
       for (const [[ax, ay], [bx, by]] of rails) {
