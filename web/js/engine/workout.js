@@ -282,9 +282,12 @@ export const zoneOf = (w, ftp, map = 0) => BOUNDS.filter(z => w > base(ftp, z, m
 // grows less than weight does, as kg^(2/3) (allometric): a heavy beginner is
 // not asked for the watts of a light racer. To 25 W: the guess is no finer
 // than that, and finer it would give the weight back to whoever sees the
-// watts it is ridden by (a group, in a workout on ERG).
+// watts it is ridden by (a group, in a workout on ERG). With the age (0: not
+// given) FALL less for each ten years over PEAK (docs/physics.md).
 export const LEVELS = [['new', 1.7], ['some', 2.4], ['fit', 3.1], ['race', 3.9]];
-export const ftpFor = (level, kg) => Math.round(((LEVELS.find(l => l[0] === level) || LEVELS[1])[1] * 75 * (kg / 75) ** (2 / 3)) / 25) * 25;
+const PEAK = 35, FALL = 0.07;
+export const ftpFor = (level, kg, age = 0) => Math.round(((LEVELS.find(l => l[0] === level) || LEVELS[1])[1] * 75 * (kg / 75) ** (2 / 3)
+  * (1 - FALL) ** (Math.max(0, age - PEAK) / 10)) / 25) * 25;
 
 // The ramp test: 75% of the best minute.
 const OF_BEST = 0.75;

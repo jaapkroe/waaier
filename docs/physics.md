@@ -418,13 +418,15 @@ VAM is the height gained over the last minute of riding, per hour.
   down to 55%; 20 s at 4 beats below it gives back 2%.
 - **Stalled legs**: under 50 rpm for 3 s halves the target; above 60 rpm it
   comes back by a tenth a second.
-- **FTP until you set it**: a guess from your level and weight, said so
+- **FTP until you set it**: a guess from your level, weight and age, said so
   everywhere it shows. W/kg at 75 kg (1.7 just started, 2.4 now and then, 3.1
   trained, 3.9 racing), times (kg/75)^(2/3), to 25 W: power grows less than
   weight does (allometric), so a heavy beginner is not asked too much; and a
   guess is no finer than that, so the watts it is ridden by (ERG, in a group)
   do not give the weight back. 2.4 W/kg: 150 W at 58 kg, 175 W at 75, 225 W
-  at 110.
+  at 110. From 35 on 7% less for each ten years, as the power of cyclists of
+  25 to 63 over an indoor time trial falls (Balmer, Bird and Davison, J Sports
+  Sci 2008): 191 W at 82 kg is 156 W at 63, so 150 W.
 
 ## The ramp test
 

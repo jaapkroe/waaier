@@ -25,7 +25,7 @@ const colour = p => ZONES[zone(Array.isArray(p) ? (p[0] + p[1]) / 2 : p)];
 // delete it, when `old` says it is one's own already.
 export function editor(workout, done, old = false) {
   let ftp = myFtp();
-  const guess = !me.ftp; // a guess from level and weight: said so, and here to set
+  const guess = !me.ftp; // a guess from level, weight and age: said so, and here to set
   const w = { name: workout?.name || T('Mijn training', 'My workout'),
     blocks: structuredClone(workout?.blocks || (workout ? blocksOf(workout.steps) : [KINDS.warm(), KINDS.interval(), KINDS.cool()])) };
   let open = workout ? -1 : 1;
@@ -182,8 +182,8 @@ export function editor(workout, done, old = false) {
       list,
       yours,
       guess && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Je FTP', 'Your FTP')),
-        h('small', {}, T('Geschat uit je niveau en gewicht. Weet je hem? Typ hem hier. Of doe de FTP-test bij Trainingen.',
-          'Estimated from your level and weight. Know it? Type it here. Or do the FTP test in Workouts.'))),
+        h('small', {}, T('Geschat uit je niveau, gewicht en leeftijd. Weet je hem? Typ hem hier. Of doe de FTP-test bij Trainingen.',
+          'Estimated from your level, weight and age. Know it? Type it here. Or do the FTP test in Workouts.'))),
       dial({ label: T('Je FTP', 'Your FTP'), named: false, get: () => ftp, lo: 50, hi: 600, step: 5,
         show: v => [v + ' W', !me.ftp && T('geschat', 'estimated')], set: v => { ftp = Math.round(v); changeMe({ ftp }); render(); } })),
       h('div', { class: 'adds', role: 'group', 'aria-label': T('Toevoegen', 'Add') },

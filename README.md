@@ -43,7 +43,7 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   also on another screen when a phone dies. The host or coach hands a role
   over, frees a place, puts someone out, or locks the group.
 - **Your own watts**: workouts go by your FTP; until you set it, a guess
-  from your level and weight, marked as one. The FTP test (a ramp) goes on
+  from your level, weight and age, marked as one. The FTP test (a ramp) goes on
   until you cannot. Your heart rate from your maximum, your age or your
   threshold.
 - **Your trainer**: Bluetooth FTMS, or Tacx FE-C (which also hears your

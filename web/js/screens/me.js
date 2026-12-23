@@ -83,8 +83,8 @@ export function profileSheet(app, { first = false, then } = {}) {
     const ftpDial = number('ftp', 'FTP', 50, 600, ' W', { step: 5, get: myFtp, show: v => [v + ' W', !me.ftp && guessed],
       set: v => { const was = me.ftp; changeMe({ ftp: Math.round(v) }); if (!was) draw(); else fit(); } });
     const ftp = field(['FTP', ask('ftp')], me.ftp ? T('Wat je een uur lang volhoudt', 'What you can hold for an hour')
-      : T('Geschat uit je niveau en gewicht. Weet je hem? Typ hem. Of doe de FTP-test bij Trainingen.',
-      'Estimated from your level and weight. Know it? Type it. Or do the FTP test in Workouts.'), ftpDial);
+      : T('Geschat uit je niveau, gewicht en leeftijd. Weet je hem? Typ hem. Of doe de FTP-test bij Trainingen.',
+      'Estimated from your level, weight and age. Know it? Type it. Or do the FTP test in Workouts.'), ftpDial);
     // The guess, in plain words, and that it may stay as it is.
     const est = h('span');
     const guess = h('p', { class: 'hint', 'aria-live': 'polite' }, est, ask('ftp'));
@@ -108,9 +108,9 @@ export function profileSheet(app, { first = false, then } = {}) {
     const maxhr = field([T('Maximale hartslag', 'Maximum heart rate'), ask('heart')],
       !me.maxhr && T('Weet je hem? Typ hem. Anders schatten we hem uit je leeftijd.', 'Know it? Type it. Otherwise we estimate it from your age.'),
       hrDial);
-    const age = field(T('Leeftijd', 'Age'), T('Voor de schatting van je maximale hartslag. Die blijft op je toestel: een groep hoort hem niet.',
-      'To estimate your maximum heart rate. That stays on your device: a group does not hear it.'),
-      number('age', T('Leeftijd', 'Age'), 12, 99, '', { free: 40, show: unset, set: v => { changeMe({ age: Math.round(v) }); hrDial.update(); } }));
+    const age = field(T('Leeftijd', 'Age'), T('Voor de schatting van je FTP en je maximale hartslag. Je leeftijd blijft op je toestel: een groep hoort hem niet.',
+      'To estimate your FTP and your maximum heart rate. Your age stays on your device: a group does not hear it.'),
+      number('age', T('Leeftijd', 'Age'), 12, 99, '', { free: 40, show: unset, set: v => { changeMe({ age: Math.round(v) }); hrDial.update(); ftpDial.update(); say(); } }));
     const lthr = h('div', { class: 'field tall' }, h('span', {}, h('b', {}, T('Drempelhartslag', 'Threshold heart rate'), ask('lthr')), h('small', {},
       T('Je hartslag als je een uur zo hard rijdt als je kunt, meestal rond 90% van je maximum. Hoeft niet: met je eigen getal kloppen je hartslagzones beter.',
         'Your heart rate riding as hard as you can for an hour, usually around 90% of your maximum. Optional: with your own number your heart rate zones fit better.'))),
@@ -140,14 +140,14 @@ export function profileSheet(app, { first = false, then } = {}) {
       return [
         h('p', {}, T('Een paar vragen, zodat trainingen en je snelheid bij je passen. Alles kun je later veranderen bij Instellingen.',
           'A few questions, so that workouts and your speed suit you. You can change it all later in Settings.')),
-        named, weight,
+        named, weight, age,
         h('div', { class: 'field tall' }, h('b', {}, T('Hoe fiets je nu?', 'How do you ride now?')),
           choice(T('Hoe fiets je nu?', 'How do you ride now?'),
             [...LEVELS.map(([id]) => [id, ...LEVEL()[id]]), ['own', T('Ik weet mijn FTP', 'I know my FTP'),
             T('Uit een test of een andere app', 'From a test or another app')]], own ? 'own' : me.level,
             v => { own = v === 'own'; if (own) draw(); else set({ level: v, ftp: 0 }); }),
           own ? ftp : guess),
-        age, maxhr,
+        maxhr,
         h('h3', {}, T('Op de fiets', 'On the bike')),
         steep,
         toggle(T('FTP %-niveau als je alleen rijdt', 'FTP % level when you ride alone'),

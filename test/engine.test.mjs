@@ -714,6 +714,8 @@ test('the FTP until it is known: a level, allometric in the weight', () => {
   // weight no finer, as 71 to 79 kg are all 175 W now and then.
   for (const [level] of W.LEVELS) for (let kg = 35; kg <= 160; kg++) assert.equal(W.ftpFor(level, kg) % 25, 0, `${level} ${kg} kg`);
   assert.deepEqual(new Set([71, 73, 76, 79].map(kg => W.ftpFor('some', kg))), new Set([175]));
+  // Seven percent less for each ten years over 35; no age given: none.
+  assert.deepEqual([0, 20, 35, 45, 63, 80].map(age => W.ftpFor('some', 82, age)), [200, 200, 200, 175, 150, 150]);
   assert.equal(W.rampFtp(347), 260);
 });
 

@@ -31,7 +31,7 @@ export const gearsOn = () => store.get('gears') === true;
 // Until it is set, the FTP is a guess from the level and the weight, to 25 W
 // (ftpFor); the maximum heart rate one from the age (or 185); the threshold
 // heart rate 90% of the maximum.
-export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg);
+export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg, me.age);
 export const myMaxHr = () => me.maxhr || (me.age ? W.tanaka(me.age) : 185);
 export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 // est: the FTP is a guess, for the coach and the others to know; the
