@@ -587,7 +587,7 @@ const WORDS = {
     'TAILOR', 'AIRTIME', 'BAKERY'],
   ja: ['そば', 'うどん', '喫茶', '酒', '理容', '食堂', 'パン', '薬', '花', '旅館', 'ラーメン', '商店', '茶', '自転車', '寿司', '米'],
 };
-const SPOKEN = { NL: 'nl', BE: 'nl', FR: 'fr', CH: 'fr', DE: 'de', AT: 'de', IT: 'it', SI: 'sl', ES: 'es', CO: 'es', BR: 'pt', RW: 'rw', JP: 'ja' };
+const SPOKEN = { NL: 'nl', BE: 'nl', FR: 'fr', CH: 'fr', DE: 'de', AT: 'de', IT: 'it', SI: 'sl', ES: 'es', CO: 'es', BR: 'pt', RW: 'rw', JP: 'ja', CA: 'fr' };
 export const wordsOf = (style, land) => WORDS[(style === 'meuse' && 'fr') || (style === 'tyrol' && land === 'CH' && 'de') || SPOKEN[land] || 'en'];
 
 // The region of a style, the rules of a country: the Netherlands' where
