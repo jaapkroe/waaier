@@ -48,10 +48,11 @@ const seeded = text => {
 const clear = dy => Math.abs(dy) > MIN - 0.02;
 const need = dy => (BIKE_LEN + TAIL) * clamp((MIN - 0.02 - Math.abs(dy)) / 0.05, 0, 1);
 // How sharp the road bends where one rides, rad to the right a metre; dir(m):
-// which way one goes m further on. In two halves: at the end of a road one
-// turns right round in some 4 m, which all at once has no side.
+// which way one goes m further on. Over some metres, as a rider leans in and
+// comes up again, not at once; and in steps: at the end of a road one turns
+// right round in some 4 m, which all at once has no side.
 const between = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-export const bending = dir => (between(dir(-2), dir(0)) + between(dir(0), dir(2))) / 4;
+export const bending = dir => [-5, -2.5, 0, 2.5].reduce((sum, m) => sum + between(dir(m), dir(m + 2.5)), 0) / 10;
 // How far a rider leans over, rad to the right: as far as the bend (turn, rad
 // to the right a metre) at v m/s takes, and moving aside (ay, m/s² to the
 // right); no further than a rider dares.
