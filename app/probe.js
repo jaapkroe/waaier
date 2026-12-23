@@ -19,6 +19,9 @@
   const found = {};
   // Each time the browser took a canvas's GPU context away: when (ms from the page's start), and what the probe waited for.
   document.addEventListener('webglcontextlost', () => (found.lost ||= []).push([Math.round(performance.now()), doing]), true);
+  // And why the page says that it has no 3D world (pickWorld in js/screens/ride.js).
+  const warn = console.warn;
+  console.warn = (...a) => { if (a[0] === '3D:') (found.said ||= []).push(String(a[1]).slice(0, 300)); warn.apply(console, a); };
   const press = (what, text, root = document) => until(what, () => {
     const b = [...root.querySelectorAll('button')].find(e => text.test(e.textContent) && e.checkVisibility());
     b?.click();
@@ -52,7 +55,11 @@
     await press('the start', /^Start$/, await until('the sheet', () => document.querySelector('dialog[open]')));
     const t0 = performance.now();
     await until('the ride', () => app.session);
-    const c = await until('the 3D world', () => { const w = document.querySelector('canvas.world3d'); return w && !w.hidden && w; }, 240000);
+    const c = await until('the 3D world', () => {
+      if (found.said) throw new Error('no 3D world');
+      const w = document.querySelector('canvas.world3d');
+      return w && !w.hidden && w;
+    }, 240000);
     found.built = Math.round(performance.now() - t0);
     const gl = c.getContext('webgl2'), x = gl.getExtension('WEBGL_debug_renderer_info');
     found.gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));

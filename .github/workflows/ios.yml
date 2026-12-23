@@ -100,11 +100,16 @@ jobs:
         if: always()
         run: |
           xcrun xcresulttool export attachments --path probe.xcresult --output-path shots || true
-          wc -l webkit.log || true
-          grep -iE 'lost|unresponsive|terminat|crash|jetsam|memory|timed out|timeout|exceed|ANGLE|metal|WebGL|reset' webkit.log | cut -c1-420 | head -150 || true
-          grep -E ' E  | F  |Error|Fault' webkit.log | cut -c1-300 | sort -k4 | uniq -c -f4 | sort -rn | head -40 || true
-          ls -la ~/Library/Logs/DiagnosticReports || true
-          for f in ~/Library/Logs/DiagnosticReports/*WebKit*; do [ ! -e "$f" ] || head -c 6000 "$f"; done
+          grep -E 'gpuProcessExited|didBecomeUnresponsive|jetsam' webkit.log | cut -c1-300 | head -20 || true
+          python3 - ~/Library/Logs/DiagnosticReports/*.ips <<'EOF' || true
+          import json, sys
+          for f in sys.argv[1:]:
+              if not any(n in f for n in ("SimMetalHost", "WebKit", "Waaier")): continue
+              d = json.loads(open(f).read().split("\n", 1)[1])
+              t = d.get("threads", [{}])[d.get("faultingThread", 0)]
+              at = [d["usedImages"][x["imageIndex"]].get("name", "?") + " " + x.get("symbol", hex(x["imageOffset"])) for x in t.get("frames", [])[:24]]
+              print("CRASH", f.split("/")[-1], json.dumps({k: d.get(k) for k in ("captureTime", "exception", "termination", "asi")}), *at, sep="\n    ")
+          EOF
           for f in shots/*.png; do sips -Z 480 -s format jpeg -s formatOptions 50 "$f" --out s.jpg >/dev/null && echo "SHOT $f $(base64 < s.jpg | tr -d '\n')"; done || true
       - uses: actions/upload-artifact@v7
         if: always()
@@ -115,7 +120,9 @@ jobs:
             server.log
             webkit.log
           retention-days: 7
+      # Also when the probe failed: whether the app is whole is another question.
       - name: Archive for a device, unsigned
+        if: ${{ !cancelled() }}
         env:
           # Only for TestFlight: never in what a push builds.
           APP_SERVER_WAAIER: ${{ env.RELEASE == 'true' && secrets.APP_SERVER_WAAIER || '' }}

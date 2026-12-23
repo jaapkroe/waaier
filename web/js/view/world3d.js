@@ -197,7 +197,7 @@ export class World3D {
       if (e.data.progress) { this.progress = { ...e.data.progress, t: performance.now() }; return; }
       worker.terminate();
       if (e.data.error) { this.failed = e.data.error; return; }
-      this.#take(job, e.data).catch(err => { if (this.job === job) this.failed = String(err?.message || err); })
+      this.#take(job, e.data).catch(err => { if (this.job === job) this.failed = this.gl.isContextLost() ? 'lost' : String(err?.message || err); })
         .finally(() => { if (this.job === job) this.job = null; });
     };
     worker.onerror = e => { if (this.job === job) this.failed = e.message || 'worker'; };
