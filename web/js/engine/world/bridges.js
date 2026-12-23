@@ -309,7 +309,7 @@ export function drawBridges(W) {
   // The cables of a suspension bridge, in colour c, each side 0.6 m beyond
   // the deck's edge, evened out over 25 m either way, less near its ends (not
   // round a tower's legs), a tube 0.8 m across from one point to the next,
-  // 5 m on, from a block of concrete at each end; the hangers every 15 m,
+  // 5 m on, from a pillar of concrete at each end; the hangers every 15 m,
   // from the side of the deck up to the cable, where that is 2 m or more over the parapet.
   function hang(c, runs) {
     const step = Math.round(5 / ROAD_STEP), every = Math.round(15 / ROAD_STEP), even = Math.round(25 / ROAD_STEP), r = 0.4;
@@ -346,8 +346,8 @@ export function drawBridges(W) {
     };
     for (const n of [a, b]) for (const e of [-1, 1]) {
       if (!ours(road[n].d)) continue;
-      const p = road[n], [x, y] = rimAt(n, e, 1.3); // outside the railing
-      penAt(x, y, 'road').box(x, y, p.z - 1.1, 5, 2.4, LOW + 2.6, Math.atan2(Math.cos(p.dir), Math.sin(p.dir)), CONCRETE);
+      const p = road[n], [x, y] = rimAt(n, e, 1.3), foot = Math.min(p.z - 1.1, G.at(x, y) - 1); // outside the railing
+      penAt(x, y, 'road').box(x, y, foot, 5, 2.4, p.z + LOW + 1.5 - foot, Math.atan2(Math.cos(p.dir), Math.sin(p.dir)), CONCRETE);
     }
     for (const [n0, z0, n1, z1, sag] of runs) {
       const zAt = n => { const t = (n - n0) / Math.max(1, n1 - n0); return Math.max(road[n].z + LOW, z0 + (z1 - z0) * t - 4 * sag * t * (1 - t)); };

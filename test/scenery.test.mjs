@@ -842,6 +842,9 @@ test('the Golden Gate hangs from its cables over its towers, with no pier in the
   const here = road.filter(([x, y]) => Math.hypot(x - mid.x, y - mid.y) < 25);
   assert.ok(here.some(([, , z]) => z > mid.z + 1 && z < mid.z + 5), 'the cables low over the middle of the span');
   assert.ok(!here.some(([, , z]) => z < mid.z - 3), 'no pier under the middle of the span');
+  // The cables end on pillars, which stand on the ground or in the sea, not in the air.
+  const end = place(ds[0] - (ds.at(-1) - ds[0]) / 4), low = Math.min(...road.filter(([x, y]) => Math.hypot(x - end.x, y - end.y) < 30).map(([, , z]) => z));
+  assert.ok(low < 10, `the cable's end stands ${low.toFixed(0)} m up`);
 });
 
 test('a railway bridge over our road stands 4 m clear of it, and no tree on a railway: the Trouée d\'Arenberg, Nijmegen\'s cycle path', need('arenberg', 'nijmegen'), () => {
