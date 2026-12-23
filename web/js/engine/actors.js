@@ -446,16 +446,28 @@ export function driving(list, t, to = () => true) {
 // right is straight ahead of a car): [m it moves aside, to its verge, how far
 // it is there, 0..1]. Where that is not room enough (someone rides on its side
 // of the road), it is not there: by the time it is near, it is gone.
+const MEET = 70, PAST = 15; // m before a car the riders move over for it; and past it, back out
 const ROOM_BY = 0.65, ASIDE = 0.5; // m between them, over half a car and with half a rider; m to the verge at most: not into who stands there
 export function aside(car, riders, keep = 1) {
   const wide = VEHICLES[car.kind].wide / 2 + ROOM_BY;
   let to = 0, there = 1;
   for (const { d, off } of riders) {
-    const right = -(off + car.off) * keep, near = 1 - smooth(14, 40, Math.abs(d - car.d));
+    const right = -(off + car.off) * keep, by = d - car.d, near = 1 - (by > 0 ? smooth(PAST / 3, PAST, by) : smooth(14, 40, -by));
     if (!near || right < -wide || right > wide) continue;
     if (right + wide > ASIDE) there = Math.min(there, 1 - near); else to = Math.max(to, (right + wide) * near);
   }
   return [to * keep, there];
+}
+// And the riders make room for it: the room across the road at d (scenery.js's
+// acrossAt) without what those of the cars that meet them soon need.
+export function makeWay(room, d, cars) {
+  let { lo, hi, mid } = room;
+  for (const { kind, d: at, off } of cars) {
+    if (at < d - PAST || at > d + MEET) continue;
+    const y = VEHICLES[kind].wide / 2 + ROOM_BY - ASIDE + 0.1 - Math.abs(off); // from the middle, toward the riders' verge
+    if (off > 0) lo = Math.max(lo, mid + y); else hi = Math.min(hi, mid - y);
+  }
+  return { lo, hi, mid };
 }
 
 // ---------- people ----------

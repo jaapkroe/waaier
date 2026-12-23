@@ -294,9 +294,11 @@ export class Actors {
   // fly up as a rider comes, and the birds that circle.
   #movers(cam, { clock, time, riders }) {
     const rows = [], put = (kind, x, y, z, size, dir, seed, extra, lean) => rows.push([kind, x, y, z, size, dir, seed, extra, lean]);
+    this.coming = [];
     for (const [key, { life }] of this.parts) {
       for (const c of driving(life.ways, clock, (x, y) => Math.abs(x - cam.x) < 420 && Math.abs(y - cam.y) < 420)) {
         const up = Math.tan(c.up) * EX, way = life.ways[c.way], [to, there] = c.d === null ? [0, 1] : aside(c, riders, Math.sign(c.off));
+        if (c.d !== null) this.coming.push(c);
         if (there) put(c.kind, c.x + Math.cos(c.dir) * to, c.y - Math.sin(c.dir) * to, c.z, 1, c.dir, c.seed, c.gone % 1e4,
           [up * Math.sin(c.dir), up * Math.cos(c.dir), c.fade * there, way.field ? 0 : 1]);
       }

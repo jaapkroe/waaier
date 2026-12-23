@@ -12,6 +12,7 @@
 // all while nothing moves. The season (engine/sky.js) is in the build's
 // colours; the time of day and the weather are light.js's, a few numbers the
 // shaders (shaders/) have, and may change while one rides (setSky).
+import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at } from '../engine/route.js';
 import { BACK, EX, Ground, KINDS, LEVELS, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
@@ -464,8 +465,8 @@ export class World3D {
     ];
   }
 
-  // The room across the road at d, for engine/bunch.js.
-  across(d) { return acrossAt(this.path, this.route, d); }
+  // The room across the road at d, for engine/bunch.js: less where a car comes.
+  across(d) { return makeWay(acrossAt(this.path, this.route, d), at(this.route, d).x, this.actors.coming); }
 
   // s: as World's: {route, d, dt, eye, riders, wider}, and clock: the ride's, s, the same for all in it (engine/actors.js's driving).
   draw(s) {

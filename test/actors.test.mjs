@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as A from '../web/js/engine/actors.js';
+import { Bunch } from '../web/js/engine/bunch.js';
 import { lines } from '../web/js/engine/lines.js';
 import { REGIONS } from '../web/js/engine/looks.js';
 import * as R from '../web/js/engine/route.js';
@@ -174,6 +175,25 @@ test('a car moves aside for riders by the middle of the road, and is gone where 
   // Where one keeps left, the mirror of it.
   const [to] = A.aside({ kind: 'suv', d: 103, off: -1.7 }, up(0.4), -1);
   assert.ok(to < 0 && 1.7 - to > 1.7);
+});
+
+// Four side by side on a road of 5 m, one of them over its middle: when a car
+// comes they move over in time, on either side of the road, and it need not be gone.
+test('riders who ride wide on a narrow road make room for a car before it is there', () => {
+  for (const keep of [1, -1]) {
+    const bunch = new Bunch({ keep }), car = { kind: 'suv', d: 180, off: 1.42 * keep }, v = 6, wide = [];
+    let least = 1;
+    for (let t = 0; t < 30; t += 0.05) {
+      car.d -= 8.5 * 0.05;
+      const all = [0, 0.3, -0.2, 0.1].map((x, i) => ({ id: `r${i}`, d: 20 + x + v * t, v, me: !i }));
+      bunch.step(0.05, all, d => A.makeWay({ lo: -2.1 - 0.6 * keep, hi: 2.1 - 0.6 * keep, mid: -0.6 * keep }, d, [car]));
+      const at = all.map(r => ({ d: r.d, off: bunch.of(r.id, r.d).side + 0.6 * keep }));
+      least = Math.min(least, A.aside(car, at, keep)[1]);
+      wide.push(Math.min(...at.map(r => r.off * keep)));
+    }
+    assert.ok(least === 1, `keeping ${keep > 0 ? 'right' : 'left'}: ${least} of the car`);
+    assert.ok(wide[60] < -0.35, `${wide[60]} m from the middle: there was room already`);
+  }
 });
 
 test('the sound gets what is near, in order along the road', () => {

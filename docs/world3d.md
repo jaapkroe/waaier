@@ -370,8 +370,8 @@ has a way and a time: `driving` says where the cars are at a time of the
 ride's clock, on the roads near ours but never over it, and towards the
 riders on our own road, on their own side, but not where a crowd stands or
 on a path; where it is narrow (`ROOMY`) only small ones, slowly. They move aside for
-a rider by the middle of the road, and are not there where one rides on
-theirs (`aside`). `near` lists for the sound what is near the road.
+a rider by the middle of the road, the riders make room for them (`makeWay`),
+and one is not there where a rider is on its side all the same (`aside`). `near` lists for the sound what is near the road.
 
 **Materials.** Each corner of the ground and the roads has its material
 beside its colour (`MATERIALS`), for its picture ([below](#materials)): the
