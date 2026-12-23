@@ -655,7 +655,8 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .l-track i { display: block; height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, var(--go), var(--lead)); transition: width .25s; }
 .l-say { font-weight: 600; font-size: 15px; line-height: 1.25; min-height: 1.25em; }
 .loading small { font-size: 13px; }
-@container view (max-height: 260px) { .loading, .has-course .loading { bottom: 84px; padding: 6px 12px; gap: 3px; } .loading small { display: none; } }
+@container view (max-height: 400px) { .loading { padding: 6px 12px; gap: 3px; } .loading small { display: none; } }
+@container view (max-height: 260px) { .has-course .loading { bottom: 118px; } }
 /* While the server still builds the route's world: slim, under the race and
    the buttons, or beside the race (ride.js); the bar of the 3D world shows
    instead while it shows. */
@@ -665,8 +666,8 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .view:has(.loading) .bake-bar { visibility: hidden; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .count:empty { display: none; }
-/* In a low picture the count is where the bar of the world is: first the count. */
-.ride.low .view:has(> .count:not(:empty)) > .loading { visibility: hidden; }
+/* First the count, then the bar of the world under it. */
+.view:has(> .count:not(:empty)) > .loading { visibility: hidden; }
 .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; font-weight: 800; color: #fff; background: rgba(20, 48, 61, .35); }
 
 /* The riders: small, side by side; more than fit go on a row below, so
@@ -882,7 +883,7 @@ button.metric { min-height: 44px; }
      the profile beside it. A label may take two lines: the pane keeps to
      its column. */
   .dash { gap: 1.5vh; padding: 6px 6px 4px; }
-  .metrics { gap: 4px 8px; }
+  .metrics { gap: 4px; }
   .metric { margin: -4px; padding: 2px 2px 0; min-width: 44px; }
   .metric span { font-size: 13px; white-space: normal; line-height: 1.15; }
   .top { padding-top: calc(4px + var(--t)); }
@@ -923,7 +924,7 @@ button.metric { min-height: 44px; }
 .big .step strong { font-size: 38px; }
 .big .step span, .big .then, .big .rep { font-size: 19px; }
 /* The road's too: the slope, what comes, and the gaps to the others. */
-.big .live { font-size: 15px; }
+.big .live .gap { font-size: 15px; }
 @media (min-width: 521px) and (min-height: 501px) { .big .live { font-size: 20px; } }
 @media (min-height: 701px) {
   .big .view { --top: clamp(30px, 8.4vw, 42px); --course: calc(70px + var(--top)); }
