@@ -49,7 +49,7 @@ export function drawPoints(W) {
 
 // What runs along a line of the map: wires, hedges, walls, streams.
 export function drawAlong(W) {
-  const { world, DET, mine, near, cls, road, nearRoad, wet, G, penAt, cut, far2, offRoad, offWays, land, ctx } = W;
+  const { world, DET, mine, near, cls, road, nearRoad, wet, G, penAt, cut, far2, offRoad, offWays, onFace, land, ctx } = W;
   const stood = []; // [x, y, r] of the poles, lamps, posts and trees: no car or person stands in one
   // Whether a pole of wires stands at (x, y): off every road, ours by `pad` m, out of the water, and a span from the others but
   // for one there already, where two lines meet.
@@ -107,8 +107,8 @@ export function drawAlong(W) {
       continue;
     }
     if (dd > (kind === 'city_wall' ? DET.lines || 320 : DET.lines)) continue;
-    // On no road: there is a gate there, or a gap.
-    const keep = (x, y) => mine(x, y) && offRoad(0.6)(x, y) && offWays(kind === 'hedge' ? 0.6 : 0.3)(x, y);
+    // On no road: there is a gate there, or a gap; nor by what holds the land beside ours (sides.js).
+    const keep = (x, y) => mine(x, y) && !onFace(kind, x, y) && offRoad(0.6)(x, y) && offWays(kind === 'hedge' ? 0.6 : 0.3)(x, y);
     for (const run of onGround(pts, 4, keep)) for (const part of cut(run)) along(ctx, kind, part.map(([x, y, z]) => [x, y, z - 0.1]), dd);
   }
   // Ditches, streams and canals: water on the ground, under the roads that

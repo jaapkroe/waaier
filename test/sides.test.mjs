@@ -111,6 +111,35 @@ test("where the route's heights are not the map's the land comes along with the 
   }
 });
 
+test('a wall of the map along our road is what holds the land beside it, not one more before that', () => {
+  const lines = [['retaining_wall', [[-5, 200], [-5, 400]]], ['wall', [[5, 200], [5, 400]]]], slope = x => 800 + 0.3 * x;
+  // How many triangles what stands there takes; and of how many metres along the face on the uphill side is of stone.
+  const all = w => w.s.runs.deco.reduce((t, v, i) => t + (i % 3 === 2 ? v / 3 : 0), 0);
+  const stone = w => { let n = 0; for (let y = 210; y < 390; y += 4) if ([4.2, 4.5, 4.8, 5.1, 5.4].some(x => over(w.s, x, y)[0][1] === 'front')) n += 4; return n; };
+  const as = z => [undefined, lines].map(l => world({ z, lines: l })), [bare, walled] = as(slope), [field, fenced] = as(() => 800);
+  assert.equal(all(walled), all(bare), 'on a slope none stands before the face');
+  assert.ok(stone(walled) === 180 && stone(bare) < 150, `${stone(walled)} m of wall, and ${stone(bare)} m where the map has none`);
+  assert.ok(all(fenced) > all(field) + 400, 'in a field it stands by itself');
+});
+
+test('beyond the foot of a wall the land goes on down with no trench, and a bank rises to the wall it comes to over some metres', () => {
+  const { s, world: w, route } = world({ z: (x, y) => 800 - 0.2 * x + y * 0.02, k: 'secondary' }), W = S.raise(w, route, { detail: 1 });
+  for (let y = 60; y <= 540; y += 12) for (let x = 5.2, was = Infinity; x < 12; x += 0.4) {
+    const [z] = top(s, x, y);
+    assert.ok(z < was + 0.06, `${(z - was).toFixed(2)} m up at ${x.toFixed(1)}, ${y}`);
+    was = z;
+  }
+  let kinds = 0;
+  for (const e of [0, 1]) for (let n = 1; n < W.road.length; n++) {
+    const [a, b] = [W.beside[n - 1][e], W.beside[n][e]];
+    if (!(a?.h * b?.h > 0)) continue;
+    if (a.of !== b.of) kinds++;
+    const lean = o => (o.E[o.face + 1] - o.E[o.face]) / Math.abs(o.h);
+    assert.ok(Math.abs(lean(a) - lean(b)) < 0.2, `from ${lean(a).toFixed(2)} to ${lean(b).toFixed(2)} at ${W.road[n].d} m`);
+  }
+  assert.ok(kinds > 2, `${kinds} places where one kind of face goes over into another`);
+});
+
 test('in a town the road has a kerb and a pavement; land built up with no house on it is no town', () => {
   const houses = Array.from({ length: 30 }, (_, i) => [i % 2 ? 14 : -14, 20 + i * 20, 9, 8, 0, 6]), town = world({ z: () => 50, land: 7, style: 'nl', country: 'NL', houses, k: 'residential' });
   let kerbs = 0;
