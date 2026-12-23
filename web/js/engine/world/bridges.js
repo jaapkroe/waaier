@@ -170,14 +170,16 @@ export function findDecks(W) {
   // (x, y) from such an end: m along ours off the deck, - on it, and m right of ours.
   const fromTip = ({ n, out }, x, y) => { const p = road[n], dx = x - p.x, dy = y - p.y; return [(dx * p.sa + dy * p.ca) * out, dx * p.ca - dy * p.sa]; };
   // How high the land lies there at (x, y), or null: as high as the deck, from its one side to the other and ABUT m in under it, where a wall
-  // stands (drawBridges), its sides down at 2 in 3 from 3 m beyond it; a hand lower where the deck lies on it.
+  // stands (drawBridges), its sides down as steep as earth lies from 3 m beyond it, and steeper the further down, to be the land's own
+  // again 20 m on; a hand lower where the deck lies on it.
   const tipAt = (x, y) => {
     let z = null;
     for (const tip of tips) {
       const [t, o] = fromTip(tip, x, y), { n, out, wide } = tip, spare = t < 0 ? 0 : 3;
       if (t < -ABUT || t > 20 || Math.abs(o) > 60) continue;
       const at = Math.min(N - 1, Math.max(0, n + (out * t) / ROAD_STEP)), k = Math.min(N - 2, Math.floor(at)), high = road[k].z + (road[k + 1].z - road[k].z) * (at - k);
-      z = Math.max(z ?? -Infinity, high - 0.08 - 0.19 * smooth(10, 3, t) - Math.max(0, -o - wide[0] - spare, o - wide[1] - spare) / 1.5);
+      const s = Math.max(0, -o - wide[0] - spare, o - wide[1] - spare), down = (s + (s * s) / 25) / 1.15 / Math.max(0.01, 1 - smooth(8, 20, t));
+      z = Math.max(z ?? -Infinity, high - 0.08 - 0.19 * smooth(10, 3, t) - down);
     }
     return z;
   };

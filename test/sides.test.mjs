@@ -713,6 +713,15 @@ test('at the end of our bridge the ground beside the road comes up to the deck, 
   for (let y = p.y - 0.5; y < p.y; y += 0.1) assert.ok(top(s, hw + 0.7, y)[0] > 99.2, `${top(s, hw + 0.7, y)} beside the road at ${y.toFixed(1)}, the bridge's end at ${p.y}`);
 });
 
+test('along a steep slope the land beside the end of our bridge goes down from the road without a spike', () => {
+  const { s } = world({ z: (x, y) => 1000 - 1.1 * Math.max(-20, x) - (y > 250 && y < 350 ? 25 : 0), runs: () => 1000, roads: [['secondary', null, [[0, 240], [0, 360]], 1]] });
+  for (let y = 362; y <= 390; y += 1) for (let x = 5, low = Infinity; x < 24; x += 0.5) {
+    const [z] = top(s, x, y);
+    assert.ok(z < low + 0.7, `${(z - low).toFixed(1)} m up again at ${x}, ${y}`);
+    low = Math.min(low, z);
+  }
+});
+
 test('the roads beside ours come onto a bridge without a gap or a step, also where the map begins their bridge elsewhere', () => {
   const { s } = river();
   for (let y = 150; y < 450; y += 1) {

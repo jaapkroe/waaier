@@ -69,7 +69,7 @@ export function tiltRoad(W) {
 export function shapeSides(W) {
   const {
     world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, waterAt, bedAt, small, walked, bankedAt, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past,
-    ditched, quayAt,
+    ditched, quayAt, tipAt,
   } = W;
   const N = road.length;
   const apart = (a, b) => { const d = Math.abs(a - b); return route.loop ? Math.min(d, route.total - d) : d; };
@@ -90,7 +90,8 @@ export function shapeSides(W) {
     if (q) l -= Math.max(0, l - Math.max(z, q.z)) * smooth(NARROW + 6, NARROW, Math.max(d, far));
     const to = its > 0 && own + its > 0 ? (own * own * z + its * its * q.z) / (own * own + its * its) : z;
     const lies = l + (to - l) * Math.max(own, its) + bank, line = lineBy(x, y, offOurs(x, y, d, n));
-    return line ? lies + (line[1] + bank - lies) * line[0] : lies;
+    // At a bridge's end it lies as high as that has it (bridges.js).
+    return Math.max(line ? lies + (line[1] + bank - lies) * line[0] : lies, tipAt(x, y) ?? -Infinity);
   };
   const banked = (n, o) => bankedAt(n, o.s > 0 ? 1 : 0);
   const beside = Array.from({ length: N }, () => [null, null]);
